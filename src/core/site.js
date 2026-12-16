@@ -14,7 +14,7 @@ export function marketGrid(u,v){
 export function marketFloor(){
   const c=Math.cos(marketAngle),t=Math.sin(marketAngle)
   const datum=surveyPoint(...world(411.35,276.5))[2]
-  gradeTerrain((x,z,h)=>{
+  gradeTerrain(340,150,465,305,(x,z,h)=>{
     const [a,b]=grid(x,z)
     const u=c*(a-411.35)+t*(b-276.5),v=35-t*(a-411.35)+c*(b-276.5)
     const dist=Math.max(Math.abs(u)-25.5,v-35,-48-.35*u-v)

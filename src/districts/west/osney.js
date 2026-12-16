@@ -58,7 +58,7 @@ export function osneyDeck(a,b){
   return v<=5.325?deckLevel+(v>3.865?.12:0):null
 }
 export function gradeOsney(){
-  gradeTerrain((x,z,h)=>{
+  gradeTerrain(-725,250,-650,290,(x,z,h)=>{
     const [a,b]=grid(x,z)
     const u=Math.abs(a+688),v=Math.abs(b-270+.079*(a+688))
     if(u>36||v>15)return h

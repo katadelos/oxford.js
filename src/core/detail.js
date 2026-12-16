@@ -19,14 +19,16 @@ export function sceneDetail(scene){
     else batches.push({mesh,levels,sphere})
   })
   const last=new T.Vector3(Infinity,Infinity,Infinity)
-  let lastFov
-  return (camera,modelVisible)=>{
+  let lastScale
+  return (camera,modelVisible,pixels)=>{
     const eye=camera.position
-    if(!modelVisible){lastFov=null;return}
-    if(eye.distanceToSquared(last)<4&&camera.fov===lastFov)return
+    if(!modelVisible){lastScale=null;return}
+    // The ranges assume a 1080-pixel view at 60 degrees. A smaller drawing
+    // buffer or a wider field of view makes the same feature cover fewer pixels.
+    const scale=T.MathUtils.clamp(1080/pixels,1,1.75)*Math.tan(T.MathUtils.degToRad(camera.fov/2))/.58
+    if(eye.distanceToSquared(last)<4&&scale===lastScale)return
     last.copy(eye)
-    lastFov=camera.fov
-    const scale=Math.tan(T.MathUtils.degToRad(camera.fov/2))/.58
+    lastScale=scale
     for(const {mesh,levels,sphere} of batches){
       const distance=sphere.distanceToPoint(eye)*scale
       if(levels){
@@ -34,7 +36,15 @@ export function sceneDetail(scene){
         while(i>=0&&levels[i].range<distance)i--
         mesh.visible=i>=0
         if(i>=0)mesh.count=levels[i].count
-      }else mesh.visible=distance<135
+      }else{
+        mesh.visible=distance<135
+        if(distance>180&&mesh.userData.sign&&mesh.material.map.image){
+          const texture=mesh.material.map
+          texture.dispose()
+          texture.image.width=0
+          texture.image=null
+        }
+      }
     }
     for(const {geometry,levels,sphere} of tiles){
       const d=sphere.distanceToPoint(eye)*scale

@@ -15,16 +15,16 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 | Command | Result |
 | --- | --- |
 | `make dev` | Serve the source [viewer](http://127.0.0.1:8000/) on localhost. Reload after editing. |
-| `make build` | Generate a self-contained `dist/index.html`. Open it directly or serve `dist/` as the site root. |
-| `make clean` | Remove the generated viewer. |
+| `make build` | Open `dist/index.html` directly for offline use or serve `dist/pages/` over HTTP. |
+| `make clean` | Remove both generated builds. |
 
-Edit the root `index.html` and its source modules. The build reads the import map and module entry from that page and embeds the referenced assets. Git ignores `dist/`.
+Edit the root `index.html` and its source modules. The standalone file embeds all modules, terrain and images. The hosted site loads OS sheets when you open the map. The viewer keeps the overview and up to two nearby insets while the map is open. Rendering resolution adapts to the viewport and frame times. Git ignores `dist/`.
 
 ## GitHub Pages
 
 Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for pushes, pull requests and manual runs. Each successful build provides an **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch also deploy `dist/` to GitHub Pages. The deployment job links to the published site.
+The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for pushes, pull requests and manual runs. Each successful build provides an **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch also deploy `dist/pages/` to GitHub Pages. The deployment job links to the published site.
 
 ## Development
 
@@ -33,7 +33,7 @@ The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for push
 - `src/districts/` groups streets, neighbourhoods and landmarks by area. The south and west modules assemble their respective areas.
 - `src/landscape/`, `src/water/` and `src/activity/` contain terrain, planting, surfaces, waterways, people and traffic.
 - `src/core/`, `src/lighting/` and `src/viewer/` contain scene construction, rendering, lighting, controls and map comparison.
-- `src/survey/` holds registered geometry and street plans. `src/data/` holds generated terrain and plots. `assets/maps/` holds the map plates and ground cover.
+- `src/survey/` holds registered geometry and street plans. `src/data/` holds generated plots, terrain metadata and the losslessly compressed terrain grids in `terrain.bin`. `assets/maps/` holds the map plates and ground cover.
 - `lib/` contains Three.js and its MIT licence.
 
 Use relative module imports for project code and `three` for Three.js. The packer follows static imports from the entry point.

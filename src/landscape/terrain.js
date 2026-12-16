@@ -1,9 +1,9 @@
 import {valleyBed,basin,berth} from '../water/valley.js'
 import {pound,lower,sheepwash} from '../survey/canalSurvey.js'
 import {streamLine} from '../survey/castleSurvey.js'
-import {grid} from '../survey/southRoads.js'
+import {grid,world} from '../survey/southRoads.js'
 import * as T from 'three'
-import {extent,heights,hills} from '../data/heights.js'
+import {extent} from '../data/heights.js'
 
 // One extent for the land mesh, street surfaces, plot outlines and walking.
 const [west,north,step,n,rows]=extent
@@ -16,9 +16,9 @@ export const atlasUV=`vec2 atlasUV(vec2 p){
   return (p-vec2(${west}.,${north}.))/vec2(${width}.,${depth}.);
 }`
 
-const samples=new Uint16Array(Uint8Array.from(atob(heights),c=>c.charCodeAt(0)).buffer),field=new Float32Array(n*rows)
+const field=new Float32Array(n*rows)
 const smooth=T.MathUtils.smoothstep
-const valley=new Uint16Array(Uint8Array.from(atob(hills),c=>c.charCodeAt(0)).buffer)
+let valley
 function valleyHeight(x,z){
   const u=T.MathUtils.clamp((x+6200)/20,0,599.99999)
   const v=T.MathUtils.clamp((z+5600)/20,0,599.99999)
@@ -39,39 +39,60 @@ levelWater(lower,9,-7.18)
 levelWater(sheepwash,7,-7.18)
 levelWater(pound,5.4,-6.7)
 levelWater(streamLine,8,-7.18)
-for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
-  const x=west+i*step,z=north+j*step
-  const k=j*n+i
-  let h=samples[k]/16-24
-  // Preserve level water, the bridge decks and the plinths on the steep
-  // approach from New Road. The intervening streets retain the measured fall.
-  const [a,b]=grid(x,z)
-  function platform(u,v,w,d,level,blend){
-    const dist=Math.max(Math.abs(a-u)-w,Math.abs(b-v)-d)
-    h=T.MathUtils.lerp(level,h,smooth(dist,0,blend))
+function buildField(samples){
+  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+    const x=west+i*step,z=north+j*step
+    const k=j*n+i
+    let h=samples[k]/16-24
+    // Preserve level water, the bridge decks and the plinths on the steep
+    // approach from New Road. The intervening streets retain the measured fall.
+    const [a,b]=grid(x,z)
+    function platform(u,v,w,d,level,blend){
+      const dist=Math.max(Math.abs(a-u)-w,Math.abs(b-v)-d)
+      h=T.MathUtils.lerp(level,h,smooth(dist,0,blend))
+    }
+    if(a> -90&&a<90&&b>270&&b<415){
+      platform(2,376,31,20,-4.3,18)
+      platform(51,347,18,12,-3.5,14)
+      platform(-44,361,26,9,-5.83,19)
+      platform(-33,303,17,17,-5.35,14)
+    }
+    let floor=Infinity
+    if(a<35&&a> -710&&b> -965&&b<520)for(const {x,z,dx,dz,width,height} of channels){
+      if(Math.abs(a-x)>Math.abs(dx)+22||Math.abs(b-z)>Math.abs(dz)+22)continue
+      const t=T.MathUtils.clamp(((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz),0,1)
+      const dist=Math.hypot(a-x-t*dx,b-z-t*dz)
+      if(dist<=width)floor=Math.min(floor,height)
+      h=T.MathUtils.lerp(height,h,smooth(dist,width,width+12))
+    }
+    h=Math.min(floor,valleyBed(a,b,h))
+    // Blend once at the sample points, before either CPU or GPU interpolation.
+    const edge=Math.min(x-west,east-x,z-north,south-z)
+    field[k]=edge<80?T.MathUtils.lerp(valleyHeight(x,z),h,smooth(edge,0,80)):h
   }
-  platform(2,376,31,20,-4.3,18)
-  platform(51,347,18,12,-3.5,14)
-  platform(-44,361,26,9,-5.83,19)
-  platform(-33,303,17,17,-5.35,14)
-  let floor=Infinity
-  if(a<35&&a> -710&&b> -965&&b<520)for(const {x,z,dx,dz,width,height} of channels){
-    if(Math.abs(a-x)>Math.abs(dx)+22||Math.abs(b-z)>Math.abs(dz)+22)continue
-    const t=T.MathUtils.clamp(((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz),0,1)
-    const dist=Math.hypot(a-x-t*dx,b-z-t*dz)
-    if(dist<=width)floor=Math.min(floor,height)
-    h=T.MathUtils.lerp(height,h,smooth(dist,width,width+12))
-  }
-  h=Math.min(floor,valleyBed(a,b,h))
-  // Blend once at the sample points, before either CPU or GPU interpolation.
-  const edge=Math.min(x-west,east-x,z-north,south-z)
-  field[k]=edge<80?T.MathUtils.lerp(valleyHeight(x,z),h,smooth(edge,0,80)):h
 }
+// The same preloaded stream contains the town grid in sixteenths of
+// a metre and the surrounding valley in centimetres. Keep only the
+// valley samples once the town grid has been graded.
+async function readTerrain(){
+  const response=await fetch(document.getElementById('terrain').href)
+  if(!response.ok)throw new Error('Cannot load terrain')
+  const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+  const samples=new Uint16Array(await new Response(stream).arrayBuffer())
+  valley=samples.slice(n*rows)
+  buildField(samples)
+}
+await readTerrain()
 export const terrain=new T.DataTexture(field,n,rows,T.RedFormat,T.FloatType)
 terrain.needsUpdate=true
 
-export function gradeTerrain(adjust){
-  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+// Project the four survey corners before iterating the rotated height field.
+export function gradeTerrain(a,b,A,B,adjust){
+  const corners=[world(a,b),world(A,b),world(A,B),world(a,B)]
+  const xs=corners.map(([x])=>(x-west)/step),zs=corners.map(([,z])=>(z-north)/step)
+  const left=Math.max(0,Math.floor(Math.min(...xs))),right=Math.min(n-1,Math.ceil(Math.max(...xs)))
+  const top=Math.max(0,Math.floor(Math.min(...zs))),bottom=Math.min(rows-1,Math.ceil(Math.max(...zs)))
+  for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
     const k=j*n+i
     field[k]=adjust(west+i*step,north+j*step,field[k])
   }
@@ -162,19 +183,19 @@ export function ground(s){
     if(!grids.has(key))grids.set(key,tileIndices(w,d))
     const {index,levels}=grids.get(key)
     const geo=new T.BufferGeometry()
-    const pos=new Float32Array((w+1)*(d+1)*3),norm=new Float32Array(pos.length)
+    const pos=new Float32Array((w+1)*(d+1)*3),norm=new Int8Array(pos.length)
     let k=0
     for(let b=j;b<=j+d;b++)for(let a=i;a<=i+w;a++){
       const l=Math.max(0,a-1),r=Math.min(cols-1,a+1),u=Math.max(0,b-1),v=Math.min(zs.length-1,b+1)
       const dx=(heights[b*cols+l]-heights[b*cols+r])/(xs[r]-xs[l])
       const dz=(heights[u*cols+a]-heights[v*cols+a])/(zs[v]-zs[u])
-      const scale=1/Math.sqrt(dx*dx+1+dz*dz)
-      pos[k]=xs[a];norm[k++]=dx*scale
-      pos[k]=heights[b*cols+a];norm[k++]=scale
-      pos[k]=zs[b];norm[k++]=dz*scale
+      const scale=127/Math.sqrt(dx*dx+1+dz*dz)
+      pos[k]=xs[a];norm[k++]=Math.round(dx*scale)
+      pos[k]=heights[b*cols+a];norm[k++]=Math.round(scale)
+      pos[k]=zs[b];norm[k++]=Math.round(dz*scale)
     }
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
-    geo.setAttribute('normal',new T.BufferAttribute(norm,3))
+    geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
     geo.setIndex(index)
     geo.setDrawRange(0,levels[0].count)
     const tile=new T.Mesh(geo,mat)

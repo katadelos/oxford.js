@@ -25,10 +25,9 @@ function yard(s,rand){
   const g=image.getContext('2d')
   g.scale(scale,scale)
   g.translate(-left,-top)
-  g.beginPath()
+  const outline=new Path2D()
   for(const [x,z] of [[-15,52],[23,56.4],[48,60.1],[74,62.4],[77.4,66],
-    [77.4,99.8],[72,102.3],[32,110.4],[-20,106.3],[-22.4,102],[-15,52]])g.lineTo(x,z)
-  g.clip()
+    [77.4,99.8],[72,102.3],[32,110.4],[-20,106.3],[-22.4,102],[-15,52]])outline.lineTo(x,z)
   g.fillStyle='#ad9977'
   g.fillRect(left,top,width,depth)
   function patch(x,z,w,h,c){
@@ -44,11 +43,16 @@ function yard(s,rand){
     g.fillStyle='#6950362b'
     g.fillRect(0,0,w,d)
     for(let i=0;i<170;i++)patch(rand()*w,rand()*d,.15+rand()*1.85,.18+rand()*.89,i%3?'#4c38232a':'#d6b46e4f')
+    const straw=[new Path2D(),new Path2D(),new Path2D()]
     for(let i=0;i<1600;i++){
       const u=rand()*w,v=rand()*d
-      g.strokeStyle=i%3?'#dec47d95':'#54452c76'
-      g.lineWidth=.06
-      g.beginPath();g.moveTo(u,v);g.lineTo(u+.48*rand()-.24,v+.48*rand()-.24);g.stroke()
+      const path=straw[i%3]
+      path.moveTo(u,v);path.lineTo(u+.48*rand()-.24,v+.48*rand()-.24)
+    }
+    g.lineWidth=.06
+    for(const [i,path] of straw.entries()){
+      g.strokeStyle=i?'#dec47d95':'#54452c76'
+      g.stroke(path)
     }
     g.restore()
   }
@@ -64,6 +68,9 @@ function yard(s,rand){
       }
     }
   }
+  // Apply the outline once instead of clipping every straw and scuff.
+  g.globalCompositeOperation='destination-in'
+  g.fillStyle='black';g.fill(outline)
   const pixels=g.getImageData(0,0,image.width,image.height)
   for(let i=0;i<pixels.data.length;i+=4){
     const noise=(rand()-.5)*41

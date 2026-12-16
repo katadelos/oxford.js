@@ -48,7 +48,7 @@ export function inChannel(x,z){
 }
 const level=54.86-64
 export function gradeSouth(){
-  gradeTerrain((X,Z,h)=>{
+  gradeTerrain(130,-140,1550,1450,(X,Z,h)=>{
     if((Z<68&&X<294)||X< -480)return h
     const [x,z]=grid(X,Z)
     if(x<130||x>1550||z< -140||z>1450)return h

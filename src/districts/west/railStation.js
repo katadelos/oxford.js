@@ -19,9 +19,11 @@ const gauges=[-5.55,-1.85,1.85,5.55]
 // Keep the railway horizontal across the platforms and over the two spans.
 // The lower Botley carriageway and the separate southern footway pass below.
 export function gradeRail(){
-  gradeTerrain((X,Z,h)=>{
+  const approach=(X,Z,h)=>approachGrade(...grid(X,Z),h)
+  gradeTerrain(-1190,-2600,-676,-946,approach)
+  gradeTerrain(-448,660,460,2130,approach)
+  gradeTerrain(-685,-176,-435,326,(X,Z,h)=>{
     const [x,z]=grid(X,Z)
-    if(z>660||z< -946)return approachGrade(x,z,h)
     if(x< -685||x> -435||z< -176||z>326)return h
     const u=x-centre(z),road=z-249+(x+523)*.058
     const mix=(base,d,w)=>T.MathUtils.lerp(base,h,T.MathUtils.smoothstep(d,0,w))

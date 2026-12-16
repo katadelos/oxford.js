@@ -43,7 +43,7 @@ import {streets} from './districts/central/streets.js'
 import {cart} from './activity/cart.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
-const renderer=new T.WebGLRenderer({canvas,antialias:true})
+const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 const air=environment(scene,renderer),{sun}=air
 const s=workshop(scene)
@@ -56,12 +56,17 @@ radcliffe(s);highSouth(s);highNorth(s)
 newCollege(s);holywell(s);longwallStreet(s);magdalenCollege(s)
 rosePlots(s);botanic(s)
 plainWest(s);plainSouth(s);plainEast(s);plainNorth(s);plainBacks(s)
+// Yield between construction passes so the browser can paint and reclaim
+// temporary instance buffers before allocating terrain and textures.
+await new Promise(requestAnimationFrame)
 west(s)
 s.finish()
 south(scene)
+await new Promise(requestAnimationFrame)
 paving(s)
 traceBuildings(scene,s.footprints)
 const {inPlot,pavement}=plotscape(scene)
+await new Promise(requestAnimationFrame)
 const animate=life(s,elevation)
 function free(x,z){
   const [a,b]=grid(x,z)
@@ -106,9 +111,8 @@ function layout(){
   document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
 }
 addEventListener('pointerdown',layout)
-// Large Retina canvases can spend most of a frame shading extra pixels.
-// Lower the drawing-buffer resolution only after sustained slow frames.
-// Keep CSS, pointer coordinates and the map controls at display resolution.
+// Cap the drawing buffer at two megapixels. Adjust after sustained frame
+// times while keeping pointer coordinates and controls at CSS resolution.
 let maxRatio,frames=0,elapsed=0
 function adaptResolution(ms){
   if(ms<=0||ms>250)return
@@ -123,11 +127,15 @@ function adaptResolution(ms){
 }
 function resize(){
   layout()
-  maxRatio=Math.min(devicePixelRatio,document.body.classList.contains('mobile')?1.2:1.5)
+  // Pin the CSS dimensions before resizing the backing store. Otherwise
+  // a high-DPI canvas can expand the layout viewport during this pass.
+  const {clientWidth:width,clientHeight:height}=document.documentElement
+  canvas.style.width=width+'px'
+  canvas.style.height=height+'px'
+  maxRatio=Math.min(devicePixelRatio,1.5,Math.sqrt(2073600/(width*height)))
   elapsed=frames=0
-  renderer.setPixelRatio(maxRatio)
-  renderer.setSize(innerWidth,innerHeight)
-  camera.aspect=innerWidth/innerHeight;nav.resize();camera.updateProjectionMatrix()
+  renderer.setDrawingBufferSize(width,height,maxRatio)
+  camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
 const places=[
@@ -232,6 +240,7 @@ linkedView()
 addEventListener('hashchange',linkedView)
 renderer.setAnimationLoop(t=>{
   if(last)adaptResolution(t-last)
+  else $('#loading')?.remove()
   const dt=Math.min(.05,(t-last)/1000);last=t
   let focus=pos,distance=0
   if(nav.controls.enabled){
@@ -263,7 +272,7 @@ renderer.setAnimationLoop(t=>{
     shadows.render(camera,lamps,walkers)
   }
   air.update(dt,x,height,z,distance)
-  compare(pos,yaw,pitch)
-  updateDetail(camera,sun.castShadow)
+  compare(pos,yaw,pitch,focus)
+  updateDetail(camera,sun.castShadow,canvas.height)
   renderer.render(scene,camera)
 })

@@ -36,7 +36,7 @@ const line=[
 ]
 const level=55.94-64
 export function gradeFerry(){
-  gradeTerrain((X,Z,h)=>{
+  gradeTerrain(495,-2818,992,-1998,(X,Z,h)=>{
     const [x,z]=grid(X,Z)
     if(z< -2818||z> -1998||x<495||x>992)return h
     let bank=100

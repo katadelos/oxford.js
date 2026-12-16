@@ -213,7 +213,7 @@ export function tree(s,x,z,height,planting=0){
     near.position.copy(lod.position).negate()
     far.position.copy(near.position)
     lod.addLevel(near,0)
-    lod.addLevel(far,470,.08)
+    lod.addLevel(far,320,.08)
     s.add(lod)
     patch={near,far,meshes:new Map(),count:0}
     patchesForSite.set(key,patch)

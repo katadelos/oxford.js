@@ -1,5 +1,6 @@
 """Sample Environment Agency 1 m DTM tiles in Oxford's High Street frame."""
 import base64
+import gzip
 from pathlib import Path
 import sys
 
@@ -85,16 +86,15 @@ data = np.rint((height-40)*16).astype('<u2')
 out = DATA / 'heights.js'
 out.write_text('// Environment Agency LiDAR composite DTM, Open Government Licence v3.0\n'
                f'export const extent=[{int(x.min())},{int(z.min())},{step},{x.shape[1]},{x.shape[0]}]\n'
-               "export const heights='"+base64.b64encode(data).decode()+"'\n"
                "export const relief='"+base64.b64encode(relief).decode()+"'\n")
 
 # Resample the surrounding valley into the same local axes as the town.
 z,x = np.mgrid[-5600:6401:20,-6200:5801:20].astype('float32')
 hills = region(*survey(x,z))
 assert hills.min()>40 and hills.max()<200
-with out.open('a') as stream:
-    encoded = np.rint((hills-40)*100).astype('<u2')
-    stream.write("export const hills='"+base64.b64encode(encoded).decode()+"'\n")
+# One lossless stream, with the detailed grid first and the valley second.
+encoded = np.rint((hills-40)*100).astype('<u2')
+(DATA / 'terrain.bin').write_bytes(gzip.compress(data.tobytes()+encoded.tobytes(), mtime=0))
 
 # Broad vegetation patterns only. Suppress streets and individual modern
 # structures by pooling tall returns and excluding the urban survey core.

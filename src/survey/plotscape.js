@@ -62,6 +62,7 @@ export function plotscape(scene){
     g.closePath();g.fill()
   }
   const rgba=g.getImageData(0,0,cols,rows).data
+  canvas.width=canvas.height=0
   const cells=new Uint8Array(cols*rows)
   for(let i=0;i<cells.length;i++)cells[i]=rgba[4*i+3]>64?1:0
   const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)

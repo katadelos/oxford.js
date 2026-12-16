@@ -1,3 +1,4 @@
+import {raster} from '../core/raster.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
 import {projectAtlas} from './terrain.js'
 import {outlines,roads} from '../survey/plan.js'
@@ -9,10 +10,10 @@ import {setts} from './sett.js'
 // green selects setts and blue records course direction or yard coverage.
 export function streetAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=4096
+  canvas.width=canvas.height=2048
   const g=canvas.getContext('2d')
   g.fillStyle='black'
-  g.fillRect(0,0,4096,4096)
+  g.fillRect(0,0,canvas.width,canvas.height)
   projectAtlas(g)
   function yard(x,z,w,d){
     g.fillStyle='#000064'
@@ -93,13 +94,15 @@ export function streetAtlas(){
   atlas.flipY=false
   atlas.anisotropy=4
   // Store contact shade in road alpha so the lamp depth map and all
-  // survey plates fit the sixteen fragment texture units on mobile.
+  // survey plates fit within sixteen fragment texture units.
   g.globalCompositeOperation='destination-out'
   g.fillStyle='rgba(0,0,0,.57)'
-  g.shadowColor='rgba(0,0,0,.59)'
-  g.shadowBlur=8
   paint(g,0)
-  const cover=new T.TextureLoader().load(document.getElementById('blend').dataset.cover)
+  const cover=new T.Texture()
+  raster(document.getElementById('blend').dataset.cover,1024).then(image=>{
+    cover.image=image
+    cover.needsUpdate=true
+  })
   cover.flipY=false
   return {atlas,stone:setts(),cover}
 }

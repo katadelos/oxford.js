@@ -4,7 +4,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>oxford.js</title>
 <link rel="icon" href="data:,">
+<link id="terrain" rel="preload" as="fetch" crossorigin href="src/data/terrain.bin">
 <style>
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#212923;z-index:10}
 *{box-sizing:border-box}body{margin:0;background:#212923;color:#fff6dc;font:16px Georgia}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 nav,footer{position:fixed;display:flex;align-items:center;gap:6px;left:16px;flex-wrap:wrap;right:12px;pointer-events:none}nav{top:16px}footer{bottom:16px}
 button,select,strong,a,small{pointer-events:auto;background:#172722ed;color:inherit;border:1px solid #f9dfab50;border-radius:6px;padding:10px 14px;font:inherit;text-decoration:none}strong{font-weight:normal;color:#f5d493}button,a,select{cursor:pointer}button:hover,a:hover{background:#405648}small{font:13px system-ui}
@@ -61,6 +63,7 @@ body.walking #scale{display:none}
 }
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<div id="loading" role="status">Loading Oxford…</div>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
 <nav><strong>oxford.js</strong><select aria-label="Viewpoint"></select><button id="mode">Walk</button><button id="survey" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)">OS map</button><select id="time" aria-label="Time of day" title="Time of day"></select><select id="weather" aria-label="Weather" title="Weather"></select></nav>
 <footer><small>Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to fly</small><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></footer>

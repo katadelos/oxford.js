@@ -1,3 +1,4 @@
+import {raster} from '../core/raster.js'
 import {projectAtlas} from '../landscape/terrain.js'
 import {outlines,roads} from '../survey/plan.js'
 import * as T from 'three'
@@ -16,22 +17,17 @@ const plates=[
   ['north',-425,-640,1175,715],
   ['city',-425,75,1175,420]
 ]
-const sheets=plates.map(()=>{
-  const sheet=new T.Texture()
-  sheet.colorSpace=T.SRGBColorSpace
-  sheet.anisotropy=8
-  sheet.flipY=false
-  return sheet
-})
+const sheets=plates.map(()=>({value:null}))
+const sheetMask={value:0}
 const opacity={value:0},contours={value:0}
 
 const plots={value:0},overlay={value:null}
 function plotAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=4096
+  canvas.width=canvas.height=2048
   const g=canvas.getContext('2d')
   projectAtlas(g)
-  g.lineWidth=.45
+  g.lineWidth=1.2
   g.lineJoin='round'
   function line(path,close){
     g.beginPath()
@@ -52,10 +48,10 @@ function plotAtlas(){
 // Survey rasters are north-up, sampled after street registration.
 // Use the same local grid transform as the roads and model footprints.
 export function surveyShader(shader){
-  Object.assign(shader.uniforms,{plots,overlay,mapOpacity:opacity,contours})
-  let samplers='uniform sampler2D overlay;', layers=''
+  Object.assign(shader.uniforms,{sheetMask,plots,overlay,mapOpacity:opacity,contours})
+  let samplers='uniform int sheetMask;uniform sampler2D overlay;', layers=''
   for(const [i,[key,a,b,w,d]] of plates.entries()){
-    shader.uniforms[key+'Sheet']={value:sheets[i]}
+    shader.uniforms[key+'Sheet']=sheets[i]
     samplers+=`uniform sampler2D ${key}Sheet;\n`
     const mask=key==='cherwell'?`
         && ((os.x>=1050. && os.y>=-1600. && os.y<=150.)
@@ -63,7 +59,7 @@ export function surveyShader(shader){
          || (os.x>=1450. && os.x<=2100. && os.y>=50.))`:''
     layers+=`
       uv=(os-vec2(${a}.,${b}.))/vec2(${w}.,${d}.);
-      if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))${mask}){
+      if((sheetMask & ${1<<i})!=0&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))${mask}){
         paper=texture2D(${key}Sheet,uv).rgb;
         edge=${i===0?'max(abs(uv.x-.5),abs(uv.y-.5))':'0.'};
       }
@@ -104,26 +100,59 @@ export function surveyMap(scene,sun,renderer){
   const $=id=>document.getElementById(id)
   const button=$('survey'),blend=$('blend'),slider=$('mix'),output=$('percent')
   const model=scene.children.filter(o=>!o.isLight&&o!==sun.target&&o.name!=='Sky'&&o.material?.name!=='Oxford ground'&&o.visible)
-  let ready=false,loading=false
+  // Keep the overview underneath the closest insets. A single decode at
+  // a time bounds peak memory even while flying across several districts.
+  const last=new T.Vector3(),lastFocus=new T.Vector3(Infinity,Infinity,Infinity)
+  let wanted=[],loading=false,settle
+  function release(i){
+    const texture=sheets[i].value
+    if(!texture)return
+    texture.dispose()
+    texture.image.close()
+    sheets[i].value=null
+    sheetMask.value&=~(1<<i)
+  }
   async function load(){
+    if(loading)return
     loading=true
     try{
-      const images=await Promise.all(plates.map(async ([id])=>{
-        const image=new Image()
-        image.src=blend.dataset[id]
-        await image.decode()
-        return image
-      }))
-      sheets.forEach((sheet,i)=>{sheet.image=images[i];sheet.needsUpdate=true})
-      ready=true
-      update()
+      for(;;){
+        const i=wanted.find(i=>!sheets[i].value)
+        if(i===undefined)break
+        const [key,,,width,height]=plates[i]
+        const image=await raster(blend.dataset[key],i===0?2048:2560,width,height)
+        if(!wanted.includes(i)){image.close();continue}
+        const sheet=new T.Texture(image)
+        sheet.colorSpace=T.SRGBColorSpace
+        sheet.anisotropy=4
+        sheet.flipY=false
+        sheet.needsUpdate=true
+        sheets[i].value=sheet
+        sheetMask.value|=1<<i
+        update()
+      }
     }catch{
       output.value='Map unavailable'
     }finally{loading=false}
   }
+  function selectSheets(){
+    const [x,z]=grid(lastFocus.x,lastFocus.z)
+    const insets=[]
+    for(let i=plates.length-1;i>0;i--){
+      const [key,a,b,w,d]=plates[i]
+      const distance=Math.hypot(Math.max(a-x,0,x-a-w),Math.max(b-z,0,z-b-d))
+      // The Marston sheet extends north of the overview's boundary.
+      if(key==='marston'&&z-last.y< -2100&&distance<last.y)insets.push({i,distance:0})
+      else if(last.y<1800&&distance<150)insets.push({i,distance})
+    }
+    insets.sort((a,b)=>a.distance-b.distance)
+    wanted=[0,...insets.slice(0,2).map(item=>item.i)]
+    for(let i=1;i<sheets.length;i++)if(!wanted.includes(i))release(i)
+    load()
+  }
   function update(){
+    const ready=!!sheets[0].value
     const pct=plots.value?100:Number(slider.value)
-    if(!blend.hidden&&!ready&&!loading)load()
     output.value=ready?pct+'%':'Loading…'
     opacity.value=blend.hidden||!ready?0:pct/100
     const visible=opacity.value<1
@@ -135,6 +164,21 @@ export function surveyMap(scene,sun,renderer){
   }
   button.onclick=()=>{
     blend.hidden=!blend.hidden
+    lastFocus.set(Infinity,Infinity,Infinity)
+    if(blend.hidden){
+      clearTimeout(settle)
+      wanted=[]
+      sheets.forEach((_,i)=>release(i))
+      if(overlay.value){
+        overlay.value.dispose()
+        overlay.value.image.width=0
+        overlay.value=null
+      }
+    }else{
+      if(plots.value&&!overlay.value)overlay.value=plotAtlas()
+      wanted=[0]
+      load()
+    }
     button.setAttribute('aria-pressed',String(!blend.hidden))
     update()
   }
@@ -156,10 +200,16 @@ export function surveyMap(scene,sun,renderer){
     contours.value=1-contours.value
     $('lines').setAttribute('aria-pressed',String(!!contours.value))
   }
-  const last=new T.Vector3()
   let lastHeading,lastTilt
-  return (pos,yaw,pitch)=>{
-    if(blend.hidden||last.equals(pos)&&lastHeading===yaw&&lastTilt===pitch)return
+  return (pos,yaw,pitch,focus)=>{
+    if(blend.hidden)return
+    // Wait for a pan or flight to settle before requesting new insets.
+    if(Math.hypot(focus.x-lastFocus.x,focus.z-lastFocus.z,pos.y-lastFocus.y)>5){
+      lastFocus.set(focus.x,pos.y,focus.z)
+      clearTimeout(settle)
+      settle=setTimeout(selectSheets,160)
+    }
+    if(last.equals(pos)&&lastHeading===yaw&&lastTilt===pitch)return
     last.copy(pos)
     lastHeading=yaw
     lastTilt=pitch

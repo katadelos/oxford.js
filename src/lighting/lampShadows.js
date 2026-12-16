@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Each row holds the six directions seen from a lantern. The upper half
 // is redrawn for moving figures, leaving the street geometry cached.
-const slots=6,faceSize=256,near=.83,far=12,extent=1.04
+const slots=4,faceSize=192,near=.83,far=12,extent=1.04
 const directions=[
   [1,0,0,0,1,0],[-1,0,0,0,1,0],[0,1,0,0,0,1],
   [0,-1,0,0,0,-1],[0,0,1,0,1,0],[0,0,-1,0,1,0]
@@ -13,11 +13,12 @@ export function lampShadows(scene,air,lamps,renderer){
   for(let i=0;i<lamps.length;i+=3)lights.push(new T.Vector3().fromArray(lamps,i))
   const rows=Array.from({length:slots},()=>new T.Vector4(0,0,0,0))
   const width=faceSize*6,height=faceSize*slots*2
-  const depth=new T.DepthTexture(width,height)
+  // Daylight needs a valid comparison sampler. Allocate the full atlas
+  // only when the first visible lantern actually casts a shadow.
+  const depth=new T.DepthTexture(1,1)
   depth.compareFunction=T.LessEqualCompare
   depth.minFilter=depth.magFilter=T.LinearFilter
-  const atlas=new T.WebGLRenderTarget(width,height,{depthTexture:depth,format:T.RedFormat})
-  // Even in daylight WebGL requires a complete comparison sampler.
+  const atlas=new T.WebGLRenderTarget(1,1,{depthTexture:depth,format:T.RedFormat})
   renderer.initRenderTarget(atlas)
   atlas.scissorTest=true
   air.lampDepth={value:depth}
@@ -28,7 +29,7 @@ export function lampShadows(scene,air,lamps,renderer){
   const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere(undefined,11)
   const cache=Array(slots).fill(null)
   // Share the existing GPU buffers and terrain-aware depth materials.
-  scene.traverse(mesh=>{
+  function collectCaster(mesh){
     if(!mesh.isMesh||(!mesh.castShadow&&!mesh.userData.walkers)||mesh.userData.source==='gas')return
     const lod=mesh.parent?.parent
     if(lod?.isLOD&&mesh.parent!==lod.levels[0].object)return
@@ -43,7 +44,7 @@ export function lampShadows(scene,air,lamps,renderer){
       const bounds=(mesh.boundingSphere||mesh.geometry.boundingSphere).clone().applyMatrix4(mesh.matrixWorld)
       casters.push({mesh,bounds})
     }
-  })
+  }
   function draw(objects,row,face){
     const [x,y,z,u,v,w]=directions[face]
     eye.up.set(u,v,w)
@@ -101,6 +102,10 @@ export function lampShadows(scene,air,lamps,renderer){
   function render(camera,selected,walkers){
     for(const row of rows)row.w=0
     if(!selected.length)return
+    if(atlas.width!==width){
+      atlas.setSize(width,height)
+      scene.traverse(collectCaster)
+    }
     const clear=renderer.autoClear,update=renderer.shadowMap.needsUpdate
     renderer.autoClear=false
     renderer.shadowMap.needsUpdate=false

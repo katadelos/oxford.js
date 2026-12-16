@@ -22,8 +22,7 @@ const skies={
 export function environment(scene,renderer){
   const dome=new T.HemisphereLight(),sun=new T.DirectionalLight()
   sun.castShadow=true
-  const size=matchMedia('(any-pointer:coarse)').matches||innerHeight*devicePixelRatio<900?2048:3072
-  sun.shadow.mapSize.set(size,size)
+  sun.shadow.mapSize.set(2048,2048)
   Object.assign(sun.shadow.camera,{left:-95,right:95,bottom:-95,top:95,near:1,far:330})
   sun.shadow.normalBias=.045
   sun.shadow.bias=-.00008

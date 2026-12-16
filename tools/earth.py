@@ -10,7 +10,7 @@ Ticks measure distance in the image plane. Downloads last for one render.
 Requires Pillow, PROJ, a C++17 compiler, pkg-config, libcurl and libjpeg-turbo 3.
 """
 import argparse
-from base64 import b64decode
+import gzip
 import json
 import math
 from pathlib import Path
@@ -65,9 +65,9 @@ def target(a, b):
     col, row = round((x-west)/step), round((z-north)/step)
     if not (0 <= col < width and 0 <= row < height):
         raise ValueError('Target outside the detailed Oxford survey. Use east and south offsets, not full grid references.')
-    samples = b64decode(fields['heights'].strip("'"))
-    offset = 2 * (row*width + col)
-    ground = 40 + int.from_bytes(samples[offset:offset+2], 'little') / 16
+    with gzip.open(DATA / 'terrain.bin', 'rb') as samples:
+        samples.seek(2 * (row*width + col))
+        ground = 40 + int.from_bytes(samples.read(2), 'little') / 16
     result = subprocess.check_output(
         ['cs2cs', 'EPSG:27700', 'EPSG:4326', '-f', '%.8f'],
         input=f'{451000+a} {206500-b}\n', text=True)

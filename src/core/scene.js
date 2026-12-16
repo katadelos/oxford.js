@@ -6,6 +6,8 @@ import * as T from 'three'
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
 const shapes=new Map(),palette=new Map()
 const ranges=[Infinity,800,380,185,90,48,26]
+const unitBox=()=>new T.BoxGeometry()
+const unitBall=()=>new T.SphereGeometry(1,9,6)
 function detail(m){
   const x=m[0]**2+m[1]**2+m[2]**2,y=m[4]**2+m[5]**2+m[6]**2,z=m[8]**2+m[9]**2+m[10]**2
   // Area of the largest face. A long thin rail should outlast a button.
@@ -21,6 +23,10 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     return rigid
   }
   const batches=new Map(),matrix=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Euler()
+  // Four affine columns (xyz) and one RGB tint. Only slot indices are
+  // sorted into the detail bands, keeping each transform in one place.
+  const pages=[],capacity=4096,stride=15
+  let used=0
   function batch(key,geometry,transform,color){
     const m=transform.elements,x=m[12],z=m[14]
     const source=color?.gas?'gas':color?.display?'display':''
@@ -40,9 +46,15 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
       c=new T.Color(tint)
       if(typeof tint!=='object')palette.set(tint,c)
     }
-    const band=group.bands[bandIndex]??={poses:[],colors:[]}
-    band.poses.push(m[0],m[1],m[2],0,m[4],m[5],m[6],0,m[8],m[9],m[10],0,x,m[13],z,1)
-    band.colors.push(c.r,c.g,c.b)
+    const slot=used%capacity
+    if(slot===0)pages.push(new Float32Array(capacity*stride))
+    const page=pages[pages.length-1],start=slot*stride
+    for(let i=0,j=start;i<16;i+=4,j+=3){
+      page[j]=m[i];page[j+1]=m[i+1];page[j+2]=m[i+2]
+    }
+    c.toArray(page,start+12)
+    const band=group.bands[bandIndex]??=[]
+    band.push(used++)
     group.count++
   }
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
@@ -56,9 +68,10 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     batch(key,geometry,matrix,color)
   }
   // Only terrain-following surfaces need intermediate vertices.
-  function box(x,y,z,w,h,d,...rest){
+  function box(x,y,z,w,h,d,color,ry,rz,rx){
     const nx=fixed?1:Math.max(1,Math.ceil(w/6)),nz=fixed?1:Math.max(1,Math.ceil(d/6))
-    place('box'+nx+','+nz,()=>new T.BoxGeometry(1,1,1,nx,1,nz),x,y,z,w,h,d,...rest)
+    if(nx===1&&nz===1)place('box1,1',unitBox,x,y,z,w,h,d,color,ry,rz,rx)
+    else place('box'+nx+','+nz,()=>new T.BoxGeometry(1,1,1,nx,1,nz),x,y,z,w,h,d,color,ry,rz,rx)
   }
   // Unit triangular prism. Ridge along X, springing from y=0.
   function gableGeometry(){
@@ -86,7 +99,7 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
   }
   const api={
     box,blocks,footprints,
-    boxMatrix:(transform,color)=>batch('box1,1',()=>new T.BoxGeometry(),transform,color),
+    boxMatrix:(transform,color)=>batch('box1,1',unitBox,transform,color),
     level:(a,b)=>level(buildings(),a,b),
     obstacle(x,z,w,d,yaw){
       blocks.push([x,z,w/2+.23,d/2+.23,Math.cos(yaw),Math.sin(yaw)])
@@ -101,22 +114,30 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     },
     cyl(x,y,z,a,b,h,c,n=10,rz=0,rx=0,ry=0){
       const r=Math.max(a,b), k=a/r,l=b/r
-      place('c'+[k,l,n],()=>new T.CylinderGeometry(k,l,1,n),x,y,z,r,h,r,c,ry,rz,rx)
+      place('c'+k+','+l+','+n,()=>new T.CylinderGeometry(k,l,1,n),x,y,z,r,h,r,c,ry,rz,rx)
     },
-    ball:(x,y,z,w,h,d,c,a=0)=>place('ball',()=>new T.SphereGeometry(1,9,6),x,y,z,w,h,d,c,a),
+    ball:(x,y,z,w,h,d,c,a=0)=>place('ball',unitBall,x,y,z,w,h,d,c,a),
     beam(x,y,z,X,Y,Z,w,c){
       const dx=X-x,dy=Y-y,dz=Z-z
       box((x+X)/2,(y+Y)/2,(z+Z)/2,w,Math.hypot(dx,dy,dz),w,c,Math.atan2(dx,dz),0,Math.atan2(Math.hypot(dx,dz),dy))
     },
     sign(text,x,y,z,w,h,bg,fg,ry=0){
-      const canvas=document.createElement('canvas')
-      canvas.width=Math.min(1024,Math.ceil(64*w/h));canvas.height=64
-      const g=canvas.getContext('2d')
-      g.fillStyle=bg;g.fillRect(0,0,canvas.width,64)
-      g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,canvas.width-8,56)
-      g.font='bold 40px Georgia';g.textAlign='center';g.fillText(text,canvas.width/2,46,canvas.width-20)
-      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+      // Materialise lettering only when the sign survives frustum and detail culling.
+      const map=new T.Texture()
+      map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
       const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
+      m.userData.sign=true
+      m.onBeforeRender=()=>{
+        if(map.image)return
+        const canvas=document.createElement('canvas')
+        canvas.width=Math.min(1024,Math.ceil(64*w/h));canvas.height=64
+        const g=canvas.getContext('2d')
+        g.fillStyle=bg;g.fillRect(0,0,canvas.width,64)
+        g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,canvas.width-8,56)
+        g.font='bold 40px Georgia';g.textAlign='center';g.fillText(text,canvas.width/2,46,canvas.width-20)
+        map.image=canvas
+        map.needsUpdate=true
+      }
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)
     },
     add(o){if(fixed)o.traverse(m=>m.userData.level=true);scene.add(o)},
@@ -127,26 +148,41 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     free,
     finish(){
       rigid?.finish()
-      const mat=new T.MeshLambertMaterial()
+      const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
       for(const {geometry,fabric,source,bands,count} of batches.values()){
         const mesh=new T.InstancedMesh(geometry,fabric||mat,count)
         if(source)mesh.userData.source=source
         mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
-        const levels=[]
+        const levels=[],poses=mesh.instanceMatrix.array,colors=mesh.instanceColor.array
+        if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+        const bounds=new T.Sphere()
         let offset=0
         for(let i=0;i<bands.length;i++){
           const band=bands[i]
           if(!band)continue
-          mesh.instanceMatrix.array.set(band.poses,offset*16)
-          mesh.instanceColor.array.set(band.colors,offset*3)
-          offset+=band.colors.length/3
+          for(const index of band){
+            const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
+            // InstancedMesh initialises the last row to (0,0,0,1).
+            for(let k=offset*16,j=start;j<start+12;k+=4,j+=3){
+              poses[k]=page[j];poses[k+1]=page[j+1];poses[k+2]=page[j+2]
+            }
+            for(let k=0;k<3;k++)colors[offset*3+k]=page[start+12+k]
+            // Most small fittings are already enclosed by the larger forms.
+            mesh.getMatrixAt(offset,matrix)
+            instance.copy(geometry.boundingSphere).applyMatrix4(matrix)
+            const room=bounds.radius-instance.radius
+            if(room<0||bounds.center.distanceToSquared(instance.center)>room*room)bounds.union(instance)
+            offset++
+          }
           levels.push({range:ranges[i],count:offset})
         }
         mesh.userData.levels=levels
-        mesh.computeBoundingSphere();mesh.boundingSphere.radius+=fixed?0:16
+        if(!fixed)bounds.radius+=16
+        mesh.boundingSphere=bounds
         mesh.receiveShadow=mesh.castShadow=true;api.add(mesh)
       }
       batches.clear()
+      pages.length=used=0
     }
   }
   return api

@@ -64,12 +64,13 @@ function playingFields(s,random){
     g.beginPath()
     for(const [x,z] of points)g.lineTo(x,z)
   }
-  trace([[181,-787],[183,-798],[270,-841],[382,-898],[462,-943],[566,-1026],
+  const outline=new Path2D()
+  for(const [x,z] of [[181,-787],[183,-798],[270,-841],[382,-898],[462,-943],[566,-1026],
     [657,-1092],[734,-1141],[778,-1150],[788,-1098],[782,-1030],[783,-976],
     [798,-922],[821,-880],[857,-844],[891,-792],[928,-738],[956,-697],
     [981,-643],[993,-589],[946,-570],[809,-516],[745,-478],[663,-444],
     [564,-511],[558,-639],[282,-639],[254,-673],[212,-721]])
-  g.closePath();g.clip()
+    outline.lineTo(x,z)
   g.fillStyle='#819255';g.fillRect(160,-1160,896,736)
   for(let i=0;i<4700;i++){
     g.beginPath()
@@ -89,6 +90,8 @@ function playingFields(s,random){
   for(const [line,width] of parksRoads){
     trace(line);g.lineWidth=width+.37;g.stroke()
   }
+  g.globalCompositeOperation='destination-in'
+  g.fillStyle='black';g.fill(outline)
   const pixels=g.getImageData(0,0,canvas.width,canvas.height)
   for(let j=0;j<pixels.data.length;j+=4){
     const v=(random()-.5)*27
