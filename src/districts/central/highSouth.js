@@ -1,3 +1,4 @@
+import {blueBoar} from './blueBoar.js'
 import {universityCollege} from '../../colleges/highSouthUniversity.js'
 import {examinationSchools} from '../../university/highSouthSchools.js'
 import {tree} from '../../landscape/trees.js'
@@ -5,6 +6,16 @@ import {world} from '../../survey/southRoads.js'
 import {run,face,shell,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from './highSouthStone.js'
 
 export const highSouthViews=[
+  ['Blue Boar Street',418.1,393.64,77,1.7,6],
+  ['Wheatsheaf Yard',437.46,383.44,349,1.7,8],
+  ['The Bear Inn',487.62,364.1,271,1.7,8],
+  ['University Gymnasium',472.31,373.1,42,1.7,15],
+  ['Alfred Street stables',475.27,349.42,316,1.7,9],
+  ['Bear Lane',517,358.95,263.2,1.7,10],
+  ['Stable gate',402,393.85,173.5,1.7,6],
+  ['Christ Church stables',403.04,410.96,63,1.7,8],
+  ['Canons’ gardens',485,436.91,222,1.7,10],
+  ['Blue Boar from above',463,421,0,198,-79],
   ['King Edward Street',547.67,275.37,232,1.7,17],
   ['High Street shops',616.41,253.29,214,1.68,14],
   ['Oxford Old Bank',634.14,247.44,126,1.7,14],
@@ -17,6 +28,8 @@ export const highSouthViews=[
   ['The High from above',803,177,186,95,-42]
 ]
 export const highSouthRoads=[
+  [[[423.36,311.72],[425.83,327.06],[432.14,351.69],[436.15,374.8],[438.12,388.56]],2.13,true],
+  [[[402,394.52],[403.55,408.1],[406.14,412.96],[434.14,409.76]],2.87,true],
   [[[790,238.22],[790.29,247.88],[789.25,261],[787.86,277.6],[786.28,295.8],[784.41,317.3],[784.68,330.4],[785.17,343.96],[783.35,352.14],[783.52,354.83],[784.35,361.7],[784.62,372.04]],3.18,true],
   [[[910.8,263.3],[911.41,272.39],[907.86,284.12],[901.67,303.8],[895.34,325.77],[890.12,341.56],[886.98,355.9]],6.55,true]
 ]
@@ -321,6 +334,7 @@ function backPlots(g){
     stack(f,f.w*.5-.681,h+r-.334,-d/2,2,c===brick?brick:shadow)
     return f
   }
+  blueBoar(g,row)
   // West side. The footpath behind the grocer runs through to Bear Lane.
   for(const [p,q,h,n] of [
     [[550.391,349.612],[547.815,338.589],10.992,4],

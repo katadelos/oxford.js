@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {placed} from '../core/placement.js'
 import {tree as plant} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
 import {millStream,inChannel} from '../water/waterways.js'
@@ -20,12 +21,24 @@ export function meadow(s){
   }
   for(const side of [-1,1]){
     along(newWalk,side*6.5,13.6,(x,z)=>{if(z>645)tree(x,z,13+rand()*6)})
-    along(broad,side*9,16.3,(x,z)=>{if(x>495&&Math.abs(x-563)>8)tree(x,z,13+rand()*8)})
+    along(broad,side*9,16.3,(x,z)=>{if(x>690)tree(x,z,13+rand()*8)})
+  }
+  // OS 25-inch, plots 18.355 and 1.689. The two avenues split at
+  // the gate. The north row resumes beyond the end of the east wing.
+  // The older 1873–74 sheet (Insall pl. 2.8) also leaves the front open.
+  for(const [x,z] of [[524,626],[532,626],[543,623],[553,622],[575,622],[589,621],[601,621],[609,620],[623,618],[634,618],[647,618],[657,617],[668,617],[684,616],
+    [555,636],[572,635],[580,634],[592,633],[604,633],[622,632],[637,631],[651,630],[670,630],[686,629],
+    [621,610],[632,609],[643,608],[654,608],[665,607],[678,606]]){
+    tree(x,z,13+rand()*6)
   }
   along(bankWalk,-4,8.3,(x,z)=>{if(rand()>.29)tree(x,z,7+rand()*9)})
   // The OS shows an open field below the city wall. The trees run around
   // the eastern boundary and curve west along the north edge of Broad Walk.
   along([[947,501],[950,530],[938,551],[887,569],[837,582],[770,594],[680,600]],0,8.35,(x,z)=>tree(x,z,11+rand()*10))
+  // Trill Mill Stream. The cart track turns between the outbuildings
+  // and the thatched barn (Insall pl. 2.8, OS 25-inch college sheet).
+  barn(s)
+  for(const [x,z] of [[531,678],[543,682],[546,699],[545,714],[526,720]])tree(x,z,10+rand()*5)
   // The industrial plots abut the western bank. Keep the willows on the
   // meadow side, clear of the schools approach and the landing.
   along(millStream,-6.2,14,(x,z)=>{if(z>699&&z<932&&Math.abs(z-771)>7)tree(x,z,9+rand()*8)})
@@ -58,7 +71,7 @@ export function meadow(s){
     })
   }
   railing([[575,638],[894,628],[888,675],[900,734],[939,792],[946,870],[1021,1000],[1020,1119],[872,1140],[797,1113],[610,1005],[601,922],[592,806],[582,699],[575,638]],0)
-  const western=[[555,638],[525,639],[547,690],[543,721],[527,762],[510,821],[518,889],[512,934],[570,976],[584,981],[571,807],[555,638]]
+  const western=[[555,642],[511,646],[524,678],[545,686],[544,715],[528,720],[527,762],[510,821],[518,889],[512,934],[570,976],[584,981],[571,807],[555,638]]
   railing(western,0)
   // A few square metres of grazed pasture repeated with different
   // orientations. The taller tussocks collect beside the iron fences.
@@ -140,4 +153,33 @@ export function meadow(s){
     }
     s.beam(...P(-.93,1.24,0),...P(-1.05,.36,.21),.043,hide)
   }
+}
+
+// Early C19 thatched barn. OS footprint and the surviving ridge in EA
+// DSM and Earth (534,701). West doors and braces are interpretive.
+// Omit both recent end extensions (Purcell, Christ Church Visitor Centre).
+function barn(ground){
+  const b=placed(ground.level(537,700),537,700,Math.PI/2-.113,0)
+  const {box,beam,block,gable}=b,oak='#5b412c',reed='#8a7455'
+  box(0,1.26,0,25,4.36,7.77,'#9f8565')
+  block(0,0,25,7.77)
+  for(const e of [-1,1]){
+    gable(e*12.35,3.44,0,.31,4.29,7.77,'#a18a69')
+    box(0,5.54,e*2.01,25.88,.45,6.25,reed,0,0,e*.826)
+    for(let j=0;j<9;j++){
+      const t=j/9
+      box(0,3.29+4.47*t,e*(4.33-t*4.1),25.91,.16,.23,j%2?'#756346':'#7d674f',0,0,e*.826)
+    }
+    box(0,.33,e*3.89,25,.83,.24,'#827463')
+    for(let j=-6;j<=6;j++)box(j*2.02,1.96,e*3.9,.145,2.71,.138,oak)
+    for(const y of [.9,3.09])box(0,y,e*3.89,25,.163,.19,oak)
+    for(const u of [-7,0,7]){
+      for(let j=-6;j<=6;j++)box(u+.226*j,1.54,e*3.99,.221,3.1,.13,j%2?oak:'#654d37')
+      for(const k of [-1,1]){
+        beam(u+1.38*k,.31,e*4.09,u,2.74,e*4.09,.104,'#947456')
+        for(const y of [.31,2.74])box(u+.71*k,y,e*4.1,1.39,.128,.12,'#7a5a40')
+      }
+    }
+  }
+  box(0,7.83,0,26,.39,.64,'#776347')
 }

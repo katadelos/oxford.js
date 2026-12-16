@@ -1,0 +1,85 @@
+// Great Quadrangle. OS 33.15.22 / 39.3.2, the 25-inch cross and circuit,
+// and EA DTM 60.7 m lawn, 61.45 m terrace. The piers stop at the plinth.
+// Dearmer (1899), pp. 44–47, and Jackson's Oxford Journal, 11 Oct 1890, 6a.
+const step=.18, walk=4*step+.065, edge=36.8, gate=2.75
+const stone='#ad9877',coping='#d7c4a1',gravel='#baa98b',grass='#768745'
+const sides=[-1,1]
+export const tomAngle=.092
+const c=Math.cos(tomAngle),t=Math.sin(tomAngle)
+
+// Measure the walk from the same edges as the masonry. Steps down at
+// the west gate, at the lawn crossings and in the covered passages.
+export function tomHeight(a,b){
+  const x=c*(a-464)-t*(b-508),z=t*(a-464)+c*(b-508)
+  if(x< -41.5||x>53.5||z< -52||z>42)return 0
+  if(z< -41)return x>34?Math.max(0,walk-(-41-z)*.11):0
+  if(x>42.5)return Math.max(0,walk-(x-42.5)*.11)
+  if(x< -edge&&Math.abs(z-gate)<4.8)
+    return .065+step*Math.max(0,Math.ceil((Math.abs(z-gate)-4.8)/.41+3))
+  const r=Math.max(Math.abs(x),Math.abs(z))
+  if(r>=edge)return walk
+  return .065+Math.max(0,Math.ceil((r-edge)/.41+3))*step
+}
+
+export function tomTerrace(f){
+  const cx=.93,cz=gate
+  f.box(0,.012,0,74,.067,74,grass)
+  for(let i=-9;i<=9;i+=2)f.box(i*3.67,.045,0,3.67,.01,73.6,'#778947')
+  f.box(cx,.058,0,1.83,.023,74,gravel)
+  f.box(-1,.057,cz,76,.021,1.87,gravel)
+  // Match the circuit to the steps without extending its north edge into them.
+  for(let j=0;j<128;j++){
+    const b=Math.PI*j/64
+    f.box(cx+32.55*Math.sin(b),.061,cz+32.55*Math.cos(b),1.72,.028,3.37,gravel,b)
+  }
+  f.box(-37.5,.048,cz,8.2,.065,9.64,gravel)
+  f.cyl(cx,.064,cz,8,8,.045,gravel,64)
+  // The previous Mercury was destroyed in 1817. Its replacement arrived
+  // in 1928 (Christ Church, Restoration of Mercury, 20 April 2023).
+  f.cyl(cx,.172,cz,6.71,6.85,.26,stone,64)
+  f.cyl(cx,.327,cz,6.8,6.77,.12,coping,64)
+  f.cyl(cx,.392,cz,6.37,6.37,.016,'#354a43',64)
+  f.cyl(cx,.404,cz,6.25,6.25,.016,'#526c65',64)
+  for(let j=0;j<36;j++){
+    const a=j*Math.PI/18
+    f.box(cx+6.59*Math.sin(a),.4,cz+6.59*Math.cos(a),1.128,.064,.42,j%3?coping:'#c6b28e',a)
+    f.obstacle(cx+3.4*Math.sin(a),cz+3.4*Math.cos(a),1.18,6.7,a)
+  }
+
+  for(const side of sides)for(const ns of [false,true]){
+    const west=ns&&side<0
+    function slab(u,v,w,d,y,h,col){
+      f.box(ns?side*v:u,y,ns?u:side*v,ns?d:w,h,ns?w:d,col)
+    }
+    const start=ns?-41:-edge,end=ns?42:edge
+    for(const [lo,hi] of west?[[start,gate-4.8],[gate+4.8,end]]:[[start,end]]){
+      const depth=(ns?(side<0?41.5:42.5):(side<0?41:42))-edge
+      slab((lo+hi)/2,edge+depth/2,hi-lo,depth,.28,.89,stone)
+      const n=Math.ceil((hi-lo)/1.48)
+      for(let j=0;j<n;j++){
+        const w=(hi-lo)/n
+        slab(lo+(j+.5)*w,edge+depth/2,w-.015,depth,walk-.039,.078,j%3?'#b9aa93':'#b1a089')
+      }
+      for(let j=0;j<3;j++)slab((lo+hi)/2,edge-.06,hi-lo,.21,.16+j*.27,.18,coping)
+    }
+    if(!west){
+      for(const u of [-9.6,0,9.6]){
+        for(let j=1;j<=3;j++){
+          const h=.065+j*step
+          slab(u,edge-(3.5-j)*.41,3.71,.42,h/2,h,coping)
+        }
+      }
+    }else for(const e of sides)for(let j=1;j<=3;j++){
+      const h=.065+j*step
+      slab(gate+e*(4.8-(3.5-j)*.41),39.15,.42,4.7,h/2,h,coping)
+    }
+    for(let j=-7.5;j<=7.5;j++){
+      const u=j*4.8
+      if(west&&Math.abs(u-gate)<5.3)continue
+      slab(u,edge-.72,1.07,1.59,.36,.72,stone)
+      slab(u,edge-.72,1.24,1.65,.74,.14,coping)
+      slab(u,edge-.69,.86,1.33,.89,.18,stone)
+      f.obstacle(ns?side*(edge-.72):u,ns?u:side*(edge-.72),ns?1.58:1.07,ns?1.07:1.58)
+    }
+  }
+}

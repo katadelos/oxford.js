@@ -96,7 +96,7 @@ function elevation(x,z){
     const deck=parksBridgeHeight(a,b)
     if(deck!==null)return deck
   }
-  const h=walkingHeight(x,z,surveyPoint(x,z)[2])
+  const h=walkingHeight(a,b,surveyPoint(x,z)[2])
   if(Math.abs(.906*(a+548)-.423*(b+80))<2.25){
     const run=Math.abs(.423*(a+548)+.906*(b+80))
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)

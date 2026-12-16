@@ -4,10 +4,12 @@ import {merton} from '../colleges/merton.js'
 import {barges} from '../water/barges.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
+import {tomHeight} from '../colleges/tomTerrace.js'
+import {meadowBuilding} from '../colleges/meadowBuilding.js'
 import {tom} from '../colleges/tom.js'
 import {cathedral} from '../colleges/cathedral.js'
 import {aldates} from './central/aldates.js'
-import {angle,grid,world} from '../survey/southRoads.js'
+import {angle,world} from '../survey/southRoads.js'
 import {meadow} from '../landscape/meadow.js'
 import {plainWestDeck} from './east/plainWest.js'
 import {onBridge} from '../survey/botanicSurvey.js'
@@ -20,23 +22,39 @@ function view(name,x,z,heading,tilt=0,height=1.65){
 export const southPlaces=[
   view('St Aldate’s',346,357,156,7),
   view('Town Hall',350,374,70,19),
+  view('City Library',371.15,400.71,55,17),
   view('New Inn',364,398,255,12),
   view('Post Office',374,422,263,18),
   view('Pembroke Street',391,474,302,13),
-  view('Tom Tower',405,548,21,25),
+  view('Pembroke Square',389,518,291,12),
+  view('Wolsey’s almshouses',405,552,302,10),
+  view('Cathedral School',344,559,220,22),
+  view('Old Palace',406,628.9,237,24),
+  view('Tom Tower',399,566,18,17),
   view('Tom Gate',403,516.7,85,3),
-  view('Tom Quad',449,510,279,23),
-  view('Great Hall',479,532,152,17),
+  view('Tom Quad',482,512,267,14),
+  view('Christ Church',431,506,105,9),
+  view('Great Hall',468,509,154,11),
+  view('Bodley Tower',478,510,128,14),
+  view('Cathedral doors',481,522,86,10),
+  view('Killcanon',499.84,485,354.73,13),
+  view('Peckwater north range',528,409,353,8),
   view('Peckwater Quad',525,388,174,11),
-  view('Canterbury Quad',565,417,79,11),
-  view('Cathedral',590,547,300,16),
-  view('Cloister',530,544,126,5),
+  view('Canterbury Quad',565,417,90,11),
+  view('Deanery Garden',542,473,343,12),
+  view('Cathedral',588,526,282,21),
+  view('Cathedral Spire',516,567,36,-12,38),
+  view('Chapter House',539.9,551.8,38,6),
+  view('Latin Chapel',539,488,145,17),
+  view('Cloister',523,544,121,6),
   view('Corpus Christi',607.5,412.2,154,16),
   view('Oriel College',607,386.87,87,13),
   view('Mob Quad',708.3,450.1,318,18),
   view('Fellows’ Quad',758.54,452.28,330,14),
   view('Merton Field',774,488,333,12),
-  view('Meadow Building',564,649,356,10),
+  view('Chaplains’ Quad',547,582,135,18),
+  view('Meadow Gate',566.65,636.5,354,17),
+  view('Meadow Building',530,619,66,12),
   view('Broad Walk',638,614,267),
   view('New Walk',585.2,849,355),
   view('Christ Church Meadow',670,812,320),
@@ -44,7 +62,7 @@ export const southPlaces=[
   view('The Isis',596.8,1006,161),
   view('College barges',654,1066,166,2),
   view('Folly Bridge',440.1,943,102,-10),
-  view('Christ Church from above',500,655,3,-43,122)
+  view('Christ Church from above',473,710,3,-43,188)
 ]
 const group=new T.Group(),bridge=new T.Group()
 for(const g of [group,bridge]){
@@ -56,9 +74,8 @@ const deckLevel=54.86+3.65-64
 bridge.position.y=deckLevel
 const builder=workshop(group),deck=workshop(bridge)
 function crossing(x,z){return z>=922&&z<=996&&Math.abs(x-432-.086*(z-900))<5.85}
-export function walkingHeight(x,z,h){
-  if(z<555)return h
-  const [a,b]=grid(x,z)
+export function walkingHeight(a,b,h){
+  if(a>400&&a<528&&b>445&&b<559)return h+tomHeight(a,b)
   return crossing(a,b)?deckLevel:h
 }
 export function inSouth(a,b){
@@ -71,7 +88,7 @@ export function clearSouth(a,b){
 export function south(scene){
   aldates(builder,deck)
   pembroke(builder)
-  tom(builder);cathedral(builder);oriel(builder);merton(builder);meadow(builder)
+  tom(builder);meadowBuilding(builder);cathedral(builder);oriel(builder);merton(builder);meadow(builder)
   builder.blocks.push(...deck.blocks)
   barges(deck)
   builder.finish();deck.finish()
