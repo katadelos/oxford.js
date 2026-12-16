@@ -4,6 +4,7 @@ import {norhamNorthViews} from '../districts/north/norhamNorth.js'
 import {norhamSouthViews} from '../districts/north/norhamSouth.js'
 // British National Grid metres from SP 51000 06500. These are street views
 // and rigid plot baselines. No model vertex is projected onto a control grid.
+import {crossViews} from '../survey/stCrossSurvey.js'
 import {mansfieldViews} from '../colleges/mansfield.js'
 import {manchesterViews} from '../colleges/manchester.js'
 import {somervilleViews} from '../colleges/somerville.js'
@@ -81,6 +82,7 @@ export const townViews=[
   ['University Parks',376,-485,85,1.7,6],
   ['Parks Road from above',497,-70,346,249,-46],
   ...mansfieldViews,
+  ...crossViews,
   ...manchesterViews,
   ...somervilleViews,
   ...norhamViews,

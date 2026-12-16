@@ -5,12 +5,12 @@ import {lancet} from './collegeGothic.js'
 // OS 25-inch (north sheet), with the Champneys ranges still open to the
 // south. The EA 1 m DSM less DTM puts the tower at 18.3 m, the chapel at
 // 16.4, library 15.4 and east range 10.8. North front bay groups from
-// Mansfield: Past & Present, exhibition panel 5. Rear lights, carving,
-// lodge elevation and the Principal's garden boundary are inferred.
+// Mansfield: Past & Present, exhibition panel 5. Rear lights, carving
+// and the Principal's garden boundary are inferred.
 const yaw=.392,c=Math.cos(yaw),t=Math.sin(yaw)
 const at=(x,z)=>[654+c*x+t*z,-317-t*x+c*z]
-const road=[[745,-17],[745.1,-42],[744.9,-91],[744,-146],[741.9,-181],[737.5,-221],[730.6,-266],[724,-299],[713.9,-332],[698.6,-368],[679.5,-405],[661.5,-443]]
-const savile=[[744,-146],[704,-149.7],[669,-151],[644,-150],[627,-145]]
+const road=[[745,-17],[745.1,-42],[744.9,-91],[744,-146],[741.9,-181],[737.5,-221],[730.6,-266],[724,-299],[713.9,-332],[698.6,-368],[679.5,-405],[670.1,-421.7]]
+const savile=[[744,-146],[704,-149.7],[675,-149.4]]
 export const mansfieldRoads=[
   [road,9.4,true],[savile,9.2,true],
   [[[730,-270],[715,-266],[706,-262],[666,-246],[647,-249],[635,-268],[636,-285],[640,-295],[657,-308],[678,-313],[691,-303],[699,-289],[704,-279],[711,-280]],3.1,false],
@@ -158,12 +158,7 @@ function lodgings(){
   const shed=run(669.17,-332.49,681.18,-337.52)
   shell(shed,2.64,2.63,1.05,stone)
   for(const x of [-4.2,0,4.2])opening(shed,x,1.47,2.68,1.17,3,0)
-  const lodge=run(704.04,-263.25,712.17,-265.64)
-  shell(lodge,7.38,4.08,2.51)
-  door(lodge,1.91)
-  opening(lodge,-1.45,1.89,2.39,1.64,3)
-  opening(face(lodge,4.21,-3.69,pi/2),0,1.81,2.56,1.86,3)
-  stack(lodge,-2.91,6.57,-3.75,2,stone)
+  // The detached Champneys lodge dates to 1902 (Heritage Walks 3 p.12).
 }
 export function mansfield(){
   north()

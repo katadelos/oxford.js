@@ -11,6 +11,7 @@ import {norhamEast} from './north/norhamEast.js'
 import {bradmoreVillas} from './north/bradmore.js'
 import {norhamNorth} from './north/norhamNorth.js'
 import {norhamSouth} from './north/norhamSouth.js'
+import {holywellDistrict} from './east/stCross.js'
 import {mansfield} from '../colleges/mansfield.js'
 import {manchester} from '../colleges/manchester.js'
 import {somerville} from '../colleges/somerville.js'
@@ -292,6 +293,7 @@ export function west(s){
   universityMuseum(lots)
   parksNorth(lots)
   keble(lots)
+  holywellDistrict(lots)
   mansfield()
   manchester(lots)
   somerville(lots)

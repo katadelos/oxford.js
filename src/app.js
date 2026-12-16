@@ -71,7 +71,7 @@ const animate=life(s,elevation)
 function free(x,z){
   const [a,b]=grid(x,z)
   const central=(a>=-800&&a<=0&&b>=-950&&b<=350)||a>=-425&&a<=750&&b>=-640&&b<=(a<255?495:355)
-  const east=a>750&&a<=1242&&b>=-91&&b<=588
+  const east=a>750&&a<=1242&&b>=-120&&b<=588
   const westBank=a>=-1240&&a<=-210&&b>=-780&&b<=825
   const manor=a>=-12&&a<110&&b>=-1250&&b<=-750
   const parks=a>=110&&a<=1430&&b>=-1650&&b<=-120

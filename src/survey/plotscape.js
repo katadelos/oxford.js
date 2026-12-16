@@ -1,3 +1,4 @@
+import {crossStreets} from './stCrossSurvey.js'
 import {manorRoads} from './manorRoads.js'
 import {mansfieldRoads} from '../colleges/mansfield.js'
 import {linkRoads} from '../districts/east/clemLink.js'
@@ -53,7 +54,8 @@ export function plotscape(scene){
     // Remove the later Infirmary extensions and the modern college blocks.
     [[-306,-640],[150,-640],[157,-505],[99,-498],[64,-554],[-117,-448]],
     [[699,-141],[739,-141],[739,-54],[699,-54]],
-    [[566,-336],[686,-389],[726,-238],[601,-205]],
+    // The Savile Road school and its neighbours post-date 1897.
+    [[550,-360],[750,-465],[750,-143],[623,-146],[566,-308]],
     [[-425,-640],[-271,-640],[-143,-489],[-63,-366],[-48,-157],[-177,-118],[-268,38],[-425,-61]],
     [[-425,-62],[-285,27],[-118,125],[-142,157],[-327,211],[-425,239]],
     [[215,-250],[244,-109],[311,-98],[484,-154],[429,-281],[329,-242],[273,-220],[270,-251]],
@@ -157,7 +159,7 @@ export function plotscape(scene){
   const rails=[marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
-  for(const street of [...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
+  for(const street of [...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
     const [line,width]=street
     const walk=width?Math.min(2.26,width*.19):1.73
     const normals=line.slice(1).map(([a,b],i)=>{

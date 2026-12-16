@@ -1,3 +1,4 @@
+import {crossStreets} from '../survey/stCrossSurvey.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
@@ -105,6 +106,7 @@ export function life(s,elevation) {
   walkers(northRoads[13][0],5.96,2)
   walkers(northRoads[14][0],4.81,2)
   for(const [line,w] of gilesRoads.slice(0,5))walkers(line,w/2+.88,2)
+  for(const [line,w] of crossStreets)walkers(line,w/2+.82,1)
   for(const [line,w] of eastStreets)walkers(line,w>9?w/2+.97:3.06,2)
   for(const [line,w] of plainStreets)walkers(line,w/2+.91,2)
   walkers([[558.44,129.64],[565.72,157.33],[573.12,184.77]],.52,1)

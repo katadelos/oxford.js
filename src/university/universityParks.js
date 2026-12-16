@@ -392,6 +392,7 @@ function bridge(x,z,X,Z,w,rise){
   return [x,z,X,Z,w,surface(x,z),surface(X,Z),rise]
 }
 const decks=[
+  bridge(1128,-243.35,1156,-250.3,2.62,.54), // Napper’s Bridge, Manor Road
   bridge(1262,-498,1274,-466,1.86,.53),
   bridge(1656,-165.8,1680,-166,2.37,.52),
   [1020,-580,1037,-585.18,2.42,-7.04,-7.62,.46],
