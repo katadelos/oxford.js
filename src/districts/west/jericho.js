@@ -34,7 +34,7 @@ export const jerichoRoads=[
   road(5.1,[-174,674],[-123,763],[-98,798],[-8,742]),
   road(4.2,[-8,742],[52,812]),
   road(4.6,[-218,57],[-53,-48]),
-  road(7.1,[66,-244],[0,-257],[-112,-301],[-209,-337],[-310,-342],[-413,-361]),
+  road(7.1,[60,-246],[-10,-272],[-124,-318],[-209,-337],[-324,-356],[-413,-361]),
   road(5.1,[-209,-337],[-213,-455])
 ]
 export function jericho(s){
@@ -235,8 +235,7 @@ export function jericho(s){
   row(30,-240,39,-271,1,3,red,7.64)
   row(64,-207,84,-145,-1,6,red,7.883)
   row(87,-136,125,-89,-1,6,stock,7.638)
-  row(133,-82,191,-24,-1,8,clay,7.34)
-  row(215,-6,235,17,-1,3,red,7.359)
+  // The returns from Juxon to Cranham are built with the Walton shops.
   // Victoria, Canal Street, the schools and the south of Great Clarendon.
   row(-158,492,-28,396,1,17,stock,5.609)
   row(-143,518,-11,420,-1,17,red,5.32)

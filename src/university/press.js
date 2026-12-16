@@ -184,31 +184,4 @@ export function press(s){
   church.box(0,5.05,.19,3.44,.39,.6,pale)
   church.cyl(0,12,.28,1.19,1.31,2.44,ash,8)
   church.cyl(0,14.1,.28,.066,1.53,1.89,lead,8)
-  // Walton end of the former infirmary site and its detached ranges.
-  p=datum(50,-98)
-  shell(46,60,-118,-77.5,7.73,3.21,brick,true)
-  for(const k of D)row(face(p,k===1?60:46,-97.75,k*R),40.5,11,2,[2,6],3.65)
-  for(const z of [-115,-92]){
-    shell(34,46,z-4,z+4,7.72,2.77,brick)
-    row(face(p,34,z,-R),8,2,2,[],3.65)
-    row(face(p,40,z+4),12,3,2,[2],3.65)
-  }
-  shell(64.3,106,-64,-53,7.72,3.11,brick)
-  row(face(p,85.15,-53),41.7,12,2,[2,8],3.63)
-  const lane=p
-  p=face(lane,90,-103,-.213)
-  shell(-6.8,6.8,-35,35,8.11,3.11,brick,true)
-  for(const k of D)row(face(p,k*6.8,0,k*R),70,18,2,[2,10,14],3.91)
-  p=face(lane,56,-126,-.26)
-  shell(-5.3,5.3,-15,9,7.74,2.78,brick,true)
-  shell(-23,5.3,-15,-6,7.74,2.31,brick)
-  row(face(p,-23,-10.5,-R),9,3,2,[],3.7)
-  row(face(p,-8.85,-15,P),28.3,7,2,[3],3.7)
-  p=datum(57,-22)
-  shell(33,57,-45.6,-39.3,5.3,1.71,ash)
-  row(face(p,45,-39.3),24,6,1,[2],4.72)
-  shell(48,65,-32,-11,8,3.4,brick,true)
-  row(face(p,48,-21.5,-R),21,5,2,[2],3.8)
-  shell(59,80,-36,-26,8,3.91,brick)
-  row(face(p,69.5,-36,P),21,5,2,[1],3.8)
 }

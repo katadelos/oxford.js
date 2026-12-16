@@ -1,3 +1,9 @@
+import {banburySouth} from './north/banburySouth.js'
+import {bevington} from './north/bevington.js'
+import {waltonManor} from './north/waltonManor.js'
+import {infirmary} from './north/infirmary.js'
+import {observatoryStreet} from './north/observatoryStreet.js'
+import {radcliffeObservatory} from '../university/radcliffeObservatory.js'
 import {norhamEast} from './north/norhamEast.js'
 import {bradmoreVillas} from './north/bradmore.js'
 import {norhamNorth} from './north/norhamNorth.js'
@@ -124,6 +130,35 @@ export const westPlaces=[
   view('Ashmolean galleries',109,-142,144,-35,57),
   view('Ashmolean to Somerville',172,128,343,-49,382),
   view('St Giles yards from above',89,-205,337,-89.95,270),
+  view('Radcliffe quarter',-15,-342,339,-51,394),
+  view('Radcliffe Infirmary',47,-600,247,11),
+  view('St Luke’s Chapel',36,-604,328,15),
+  view('Radcliffe Infirmary from above',45,-478,320,-45,126),
+  view('Radcliffe Observatory',-95.4,-619,0,21),
+  view('Tower of the Winds',-132,-627,45,0,25),
+  view('Observatory from above',-166,-565,32,-36,83),
+  view('Oxford Eye Hospital',-155,-462,40,8),
+  view('St Paul’s School',-138,-431,51,12),
+  view('Park Villas',163,-572,263,13),
+  view('Oxford High School',157,-625,264,16),
+  view('Felstead House',157,-646,276,17),
+  view('Acland Home',98,-669,342,17),
+  view('The Victoria',-399,-768,120,8),
+  view('Holy Trinity Convent',-64,-847,26,14),
+  view('Bevington Road',18,-870,190,17),
+  view('Walton Street shops',-333,-662,139,7),
+  view('Walton Street chapel',-383.3,-717,66,24),
+  view('Observatory Street',-225,-686,55,6),
+  view('Adelaide Street',-245,-724,235,7),
+  view('St John’s Road',-328,-779,77,6),
+  view('South Parade shops',-34,-822,283,10),
+  view('Plume of Feathers',-89,-781,310,12),
+  view('Horse and Jockey',-51,-844,284,7),
+  view('St John’s Terrace',-21,-783,254,11),
+  view('Royal Oak',43.8,-630,64,10),
+  view('Woodstock Road',57,-587,340,7),
+  view('Observatory Street from above',-298,-556,35,-48,178),
+  view('Walton Manor',-229,-711,337,-89.9,244),
   view('St John Street',74,-45,344,8),
   view('Clarendon Press Institute',-61,-190,75,17),
   view('Alfred Street',43,-174,69,6),
@@ -233,6 +268,12 @@ export function west(s){
   mansfield()
   manchester(lots)
   somerville(lots)
+  banburySouth(lots)
+  bevington(lots)
+  waltonManor(lots)
+  infirmary(lots)
+  observatoryStreet(lots)
+  radcliffeObservatory(lots)
   bradmoreVillas(lots)
   norham(lots)
   norhamEast(lots)
