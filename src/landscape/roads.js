@@ -1,0 +1,141 @@
+import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
+import {projectAtlas} from './terrain.js'
+import {outlines,roads} from '../survey/plan.js'
+import * as T from 'three'
+import {world,C,S} from '../survey/southRoads.js'
+import {setts} from './sett.js'
+
+// Atlas in projected survey coordinates. Red is carriageway profile,
+// green selects setts and blue records course direction or yard coverage.
+export function streetAtlas(){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=4096
+  const g=canvas.getContext('2d')
+  g.fillStyle='black'
+  g.fillRect(0,0,4096,4096)
+  projectAtlas(g)
+  function yard(x,z,w,d){
+    g.fillStyle='#000064'
+    g.fillRect(x,z,w,d)
+  }
+  yard(-285,-38,180,195)
+  yard(-110,-164,223,266)
+  yard(-82,-123,153,92)
+  yard(-171,56,85,34)
+  g.fillStyle='black'
+  for(const [x,z,w,d] of [[-60,-107,42,51],[-3,-108,43,58],[-284,15,40,35]])g.fillRect(x,z,w,d)
+  g.beginPath()
+  for(const p of [[180,184],[217,168],[228,197],[217,212],[187,216]])g.lineTo(...world(...p))
+  g.fill()
+  function paint(ctx,margin){
+    ctx.lineWidth=margin
+    ctx.lineJoin='round'
+    for(const poly of outlines){
+      ctx.beginPath()
+      for(const [x,z] of poly)ctx.lineTo(x,z)
+      ctx.closePath()
+      ctx.fill()
+      if(margin)ctx.stroke()
+    }
+  }
+  g.fillStyle=g.strokeStyle='#000064'
+  paint(g,5)
+  // Gravel and setts between kerbs and irregular plot edges.
+  for(const points of [
+    // Rewley station forecourt, coal sidings and the Fisher Row yards
+    [[-472,244],[-486,150],[-512,28],[-493,22],[-422,83],[-320,115],[-270,136],[-289,151],[-348,165],[-339,244]],
+    [[-338,205],[-343,163],[-270,146],[-293,99],[-263,105],[-198,159],[-181,174],[-210,199],[-284,211],[-316,222]],
+    [[-557,-338],[-536,-359],[-505,-314],[-534,-297],[-548,-307]],
+    [[-532,-254],[-504,-260],[-475,-229],[-514,-216]],
+    [[-585,-744],[-521,-771],[-508,-731],[-551,-706],[-572,-673],[-582,-680]],
+    [[-575,-488],[-555,-500],[-534,-432],[-569,-418]],
+    [[205,-87],[245,-98],[216,-245],[201,-308],[186,-372],[177,-412],[125,-412],[144,-310],[158,-228],[191,-120]],
+    [[262,84],[284,67],[386,43],[457,32],[508,15],[542,-1],[571,10],[506,46],[460,62],[405,78],[350,80],[295,83],[269,91]],
+    // Old Schools and the forecourts between the Sheldonian and Clarendon.
+    [[541,69],[580,59],[590,101],[551,111]],
+    [[498,53],[533,34],[567,25],[583,57],[511,75]],
+    [[-57,47],[19,46],[90,53],[88,115],[34,125],[-30,123],[-55,119]],
+    [[86,83],[103,80],[115,84],[129,84],[159,69],[164,79],[121,99],[138,125],[126,134],[106,98],[98,89]],
+    [[84,114],[123,104],[132,125],[157,120],[189,113],[195,129],[95,151]],
+    [[195,110],[245,89],[253,97],[195,124]],
+    [[-61,134],[10,146],[37,144],[75,137],[86,152],[28,166],[-62,153]],
+    [[-49,-12],[9,-16],[74,-20],[85,-16],[94,-4],[18,2],[-45,4]],
+    [[87,-19],[206,-44],[222,-31],[214,-23],[146,-9],[89,-2]]
+  ]){
+    g.beginPath()
+    for(const p of points)g.lineTo(...world(...p))
+    g.fill()
+  }
+  function fillParcel(points,color){
+    g.fillStyle=color
+    g.beginPath()
+    for(const p of points)g.lineTo(...world(...p))
+    g.fill()
+  }
+  g.lineWidth=18
+  g.beginPath()
+  for(const p of clements[0])g.lineTo(...world(...p))
+  g.stroke()
+  g.lineCap=g.lineJoin='round'
+  for(let band=0;band<14;band++){
+    for(const [points,width,stone] of roads){
+      const [x,z]=points[0],[u,v]=points.at(-1)
+      g.strokeStyle='rgb('+(band?48+band*15:15)+','+(stone?255:0)+','+(Math.abs(u-x)>Math.abs(v-z)?255:0)+')'
+      g.lineWidth=band?width*(1-(band-1)/14):width+2.7
+      g.beginPath()
+      for(const [a,b] of points)g.lineTo(a,b)
+      g.stroke()
+    }
+  }
+  fillParcel(plainApron,'#9affff')
+  fillParcel(churchyard,'black')
+  const atlas=new T.CanvasTexture(canvas)
+  atlas.flipY=false
+  atlas.anisotropy=4
+  // Store contact shade in road alpha so the lamp depth map and all
+  // survey plates fit the sixteen fragment texture units on mobile.
+  g.globalCompositeOperation='destination-out'
+  g.fillStyle='rgba(0,0,0,.57)'
+  g.shadowColor='rgba(0,0,0,.59)'
+  g.shadowBlur=8
+  paint(g,0)
+  const cover=new T.TextureLoader().load(document.getElementById('blend').dataset.cover)
+  cover.flipY=false
+  return {atlas,stone:setts(),cover}
+}
+
+export const pavingShader=`
+  vec2 p=survey.xz;
+  vec2 roadUV=atlasUV(p);
+  vec3 lanes=texture2D(roadMap,roadUV).rgb;
+  if(any(lessThan(roadUV,vec2(0.)))||any(greaterThan(roadUV,vec2(1.))))lanes=vec3(0.);
+  vec2 uv=mix(p,p.yx,step(.5,lanes.b))*.25;
+  vec4 setts=texture2D(roadStone,uv);
+  float grit=setts.a-.5;
+  float stain=mottled(p*.28)-.5;
+  float dust=mottled(p*2.)-.5;
+  float shoulder=smoothstep(.015,.06,lanes.r);
+  float street=smoothstep(.10,.23,lanes.r);
+  float rut=1.-smoothstep(.03,.12,abs(lanes.r-.79+stain*.06));
+  vec3 turf=mix(vec3(.085,.12,.042),vec3(.30,.285,.115),.52+stain*.65+dust*.28);
+  turf*=1.+grit*.63;
+  float fringe=smoothstep(280.,880.,length(p));
+  float heath=.63*mottled(p*.003)+.37*mottled(p*.016);
+  vec3 grass=mix(vec3(.14,.19,.074),vec3(.35,.315,.14),heath);
+  vec3 woods=vec3(.065,.112,.047)*(.72+.55*mottled(p*.17));
+  vec2 land=vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(p-vec2(-83.,58.));
+  vec3 cover=texture2D(landCover,(land+vec2(7750.,7500.))/16000.).rgb;
+  float canopy=smoothstep(.035,.49,cover.g)*smoothstep(600.,1050.,length(p));
+  vec3 pasture=mix(grass,woods,canopy);
+  vec3 town=mix(vec3(.31,.26,.19),vec3(.082,.064,.052),smoothstep(.045,.38,cover.b));
+  float townEdge=max(abs(land.x-300.),abs(land.y-400.));
+  float distant=1.-smoothstep(2210.,2490.,townEdge);
+  turf=mix(turf,mix(pasture,town,cover.r*distant),fringe*.94);
+
+  vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25);
+  vec3 verge=mix(turf,yard,smoothstep(.01,.29,lanes.b));
+  vec3 gravel=vec3(.37,.305,.227)*(1.+grit*.98+stain*.35+dust*.19);
+  vec3 road=mix(gravel,setts.rgb*vec3(1.01,.95,.89),lanes.g);
+  road*=.77+.26*lanes.r-.16*rut+stain*.28;
+  diffuseColor.rgb=mix(verge,mix(yard*.81,road,street),shoulder);
+`

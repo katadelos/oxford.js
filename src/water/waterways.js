@@ -1,0 +1,179 @@
+import {spatialIndex} from '../core/spatial.js'
+import {reaches,worcesterLake,lakeLevel} from './valley.js'
+import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
+import {streamLine} from '../survey/castleSurvey.js'
+import {radii} from './stream.js'
+import * as T from 'three'
+import {cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
+import {gradeTerrain} from '../landscape/terrain.js'
+import {grid,world} from '../survey/southRoads.js'
+
+// Plan centreline and half widths, checked against breaks of slope on the DTM.
+// Traced between the two printed banks. Preserve the valley join and
+// the two deck crossings at Folly Bridge. Widths are normal to the reach.
+const isis=[[190,835,14],[224,841,16],[246,853,17],[268,873,17],[284,901,18],
+  [301,934,19],[320,952,19],[344,957,15],[364,954,14],[397,946,16],
+  [423,943,18],[436,942,19],[465,943,18],[483,955,16],[504,972,15],
+  [536,993,15],[559,1016,19],[580,1051,23],[600,1070,24.5],
+  [645,1106,25],[720,1167,26],[780,1211,26],[890,1286,30],[1010,1360,32]]
+const back=[[296,926,11],[315,957,15],[343,979,13],[363,990,13],
+  [391,998,13],[416,992,9],[440,989,7],[479,990,9],[507,994,11],[534,1003,15],[557,1020,16]]
+const cherwell=[[1144,-61,6],[1144,-11,6],[1164,14,7],[1180,41,7],[1188,68,8],...cherwellNorth,[949,617,7],[914,688,7],[920,714,6],[965,728,8],[973,757,8],[966,815,8],[979,863,8],[1022,953,10],[1063,1014,12],[1078,1087,12],[1067,1138,11],[1030,1170,9],[981,1194,10],[939,1170,9],[900,1188,10],[828,1170,10],[776,1151,10],[749,1168,12]]
+const branch=[[1067,1138,9],[1094,1162,10],[1111,1206,10],[1129,1260,10]]
+export const millStream=[[466,624,2],[474,636,2],[490,663,2],[510,690,2],[517,709,2],
+  [516,723,2],[505,752,2],[490,796,2],[488,824,2.5],[495,858,2],
+  [501,885,2],[499,898,2],[489,927,2.5],[490,941,3],[498,957,3]]
+export const channels=[isis,back,cherwell,branch,millStream,...cherwellHead]
+// The bank grades reach ten metres past the waterline, plus the
+// irregular shoreline and the change of width between survey points.
+const banks=spatialIndex(64)
+for(const line of channels)for(let i=1;i<line.length;i++){
+  const [a,b,r]=line[i-1],[c,d,R]=line[i],u=c-a,v=d-b
+  const pad=Math.max(r,R)+12
+  banks.add({a,b,r,u,v,dr:R-r,length2:u*u+v*v},
+    Math.min(a,c)-pad,Math.min(b,d)-pad,Math.max(a,c)+pad,Math.max(b,d)+pad)
+}
+function signedDistance(x,z){
+  const nearby=banks.at(x,z)
+  if(!nearby)return 100
+  let best=100
+  for(const {a,b,r,u,v,dr,length2} of nearby){
+    const t=T.MathUtils.clamp(((x-a)*u+(z-b)*v)/length2,0,1)
+    best=Math.min(best,Math.hypot(x-a-u*t,z-b-v*t)-r-t*dr)
+  }
+  return best+.53*Math.sin(x*.29+z*.33)+.41*Math.cos(z*.57-x*.14)+.66*Math.sin(.13*x+.2*z)
+}
+export function inChannel(x,z){
+  return signedDistance(x,z)<.25
+}
+const level=54.86-64
+export function gradeSouth(){
+  gradeTerrain((X,Z,h)=>{
+    if((Z<68&&X<294)||X< -480)return h
+    const [x,z]=grid(X,Z)
+    if(x<130||x>1550||z< -140||z>1450)return h
+    // Masonry follows stepped building platforms, not every dip in the DTM.
+    function terrace(a,b,w,d,datum,turn){
+      const u=(x-a)*Math.cos(turn)-(z-b)*Math.sin(turn)
+      const v=(z-b)*Math.cos(turn)+(x-a)*Math.sin(turn)
+      const dist=Math.max(Math.abs(u)-w/2,Math.abs(v)-d/2)
+      if(dist<9)h=T.MathUtils.lerp(datum-64,h,T.MathUtils.smoothstep(dist,0,9))
+    }
+    if(x<875&&z<660){
+      terrace(742.4,80.72,57.4,41.55,63.28,-.13963)
+      terrace(796.44,87.99,44.38,22.48,62.67,-.13963)
+      terrace(464,509,106,98,60.93,.092)
+      terrace(547,526,68,68,60.8,.092)
+      terrace(527,396,79,80,62,.12)
+      terrace(559,594,107,24,57.86,.092)
+      terrace(616,447,83,73,60.4,.12)
+      terrace(621,360,56,99,61.2,.02)
+      terrace(703,431,83,76,60,.22)
+      terrace(751,438,66,66,59.85,.22)
+    }
+    if(z>455||x>950){
+      const dist=signedDistance(x,z)
+      if(dist<10){
+        const bank=level+Math.min(1.35,dist*.195)
+        h=T.MathUtils.lerp(bank,h,T.MathUtils.smoothstep(dist,1,10))
+      }
+      if(x>361&&x<478&&z>960&&z<982)h=level+2.14
+      if(z>=961&&z<=981&&x>404&&x<448)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(Math.abs(x-436),6,11))
+      if(z>885&&z<1040){
+        const ramp=Math.max(Math.abs(x-432-.086*(z-900))-9,Math.abs(z-959)-43)
+        if(z<922||z>996||z>962&&z<982)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(ramp,0,21))
+      }
+    }
+    // The New Building stands directly above a retained bank at the
+    // bend in the Cherwell. Keep its eastern pavilion on the same sill.
+    if(x>1080&&z<254)terrace(1150.09,198.07,96.7,13.4,57.5,-.454)
+    // The surveyed road rises to each end of the eleven-arch bridge.
+    // Keep the bed under the deck open to the two arms of the Cherwell.
+    if(x>1050&&x<1260&&z>325&&z<520){
+      for(const end of [0,bridgeLength]){
+        const [a,b]=bridge(end,0),c=Math.cos(bridgeBearing),s=Math.sin(bridgeBearing)
+        const along=((x-a)*c+(z-b)*s)*(end?1:-1),across=(z-b)*c-(x-a)*s
+        // Support every corner of the 4 m cells under the end flags, even
+        // where the abutment crosses a cell diagonally above the bank.
+        const dist=Math.max((Math.abs(across)-11.6)/5,(-along-4.1)/5,(along-7)/25)
+        h=T.MathUtils.lerp(deck(end)-.004,h,T.MathUtils.smoothstep(dist,0,1))
+      }
+    }
+    return h
+  })
+}
+
+// Water is added after the land materials are bound. Keep it horizontal across
+// both channels, with the banks providing the actual waterline.
+export function river(scene,air){
+  const clock={value:0}
+  const material=new T.ShaderMaterial({
+    uniforms:{clock,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
+    vertexShader:`
+      #include <fog_pars_vertex>
+      varying vec3 p;
+      void main(){
+        p=position;
+        vec4 mvPosition=viewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader:`varying vec3 p;uniform float clock,wetness,sunlight,dusk,night;
+    uniform vec3 skyLight,sunDir,sunColor;
+    #include <fog_pars_fragment>
+    void main(){
+      vec3 v=cameraPosition-p;float dist=length(v);v/=dist;
+      float s=p.x*.79+p.z*.61,t=p.z*.79-p.x*.61;
+      s+=.16*sin(1.9*t+.38*s)+.14*sin(t*3.1-s*1.4)+.25*sin(1.6*s-.7*t);
+      float a=sin(s*6.+t*.89-clock*2.+sin(t*5.))+.6*sin(s*21.-t*3.-clock*3.4)+.45*sin(17.*t+s*37.-clock*4.);
+      a+=wetness*.62*sin(56.*s+clock*9.)*sin(81.*t-clock*14.);
+      vec3 n=normalize(vec3(.038*a,1.,.04*sin(t*3.+s*13.-clock*2.)));
+      vec3 r=reflect(-v,n);
+      float horizon=smoothstep(.04,.45,r.y+.07*sin(16.*r.x)+.08*sin(9.*r.z));
+      vec3 c=mix(vec3(.065,.106,.077),skyLight,horizon);
+      c=mix(vec3(.04,.088,.067),c,.32+.65*pow(1.-abs(v.y),3.));
+      c*=1.-.68*dusk-.18*wetness;
+      c+=sunColor*sunlight*pow(max(0.,dot(r,sunDir)),160.)+.007*a;
+      gl_FragColor=vec4((1.-.64*night)*mix(c,vec3(.045,.094,.081)*(1.-.7*dusk),smoothstep(200.,750.,dist)),1.);
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`
+  })
+  function surface(points,indices){
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+    geo.setIndex(indices)
+    scene.add(new T.Mesh(geo,material))
+  }
+  // Intersect successive bank offsets at each bend. Limit the extension at
+  // acute turns so a tight mill race cannot project across the next bank.
+  function ribbon(line,radius,height){
+    const vertices=[],faces=[]
+    const normals=line.slice(1).map(([x,z],i)=>{
+      const dx=x-line[i][0],dz=z-line[i][1],length=Math.hypot(dx,dz)
+      return [dz/length,-dx/length]
+    })
+    for(let i=0;i<line.length;i++){
+      const [x,z]=line[i],r=radius(line[i],i)
+      const [a,b]=normals[Math.max(0,i-1)],[c,d]=normals[Math.min(i,line.length-2)]
+      const k=r/Math.max(.55,1+a*c+b*d)
+      for(const side of [-1,1]){
+        const [u,v]=world(x+side*k*(a+c),z+side*k*(b+d))
+        vertices.push(u,height(z),v)
+      }
+      const n=2*i
+      if(i)faces.push(n-2,n-1,n,n,n-1,n+1)
+    }
+    surface(vertices,faces)
+  }
+  for(const line of channels)ribbon(line,p=>p[2]*1.12+3,()=>level)
+  for(const {points,width,level} of reaches)ribbon(points,()=>width/2,level)
+  ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
+  ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
+  const lake=worcesterLake.map(([x,z])=>new T.Vector2(x,z))
+  surface(worcesterLake.flatMap(([x,z])=>{
+    const [u,v]=world(x,z)
+    return [u,lakeLevel,v]
+  }),T.ShapeUtils.triangulateShape(lake,[]).flat())
+  return t=>clock.value=t
+}

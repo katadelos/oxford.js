@@ -1,0 +1,248 @@
+import * as THREE from 'three'
+
+// Leaf sprays, bark and forked crowns batched in the Oxford district frame.
+function random(seed) {
+  return () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296)
+}
+
+const V = THREE.Vector3;
+const tau = Math.PI*2;
+const pick = (a,sample) => a[Math.floor(sample()*a.length)];
+
+// Infill in one wood shouldn't change trees in every other village.
+function seed(x,y){
+  return Math.imul(Math.round(x*40),73856093)^Math.imul(Math.round(y*40),19349663);
+}
+
+// Rasterise the overlapping leaves straight into the texture. This keeps
+// the cutout independent of the large canvas backing stores for the map.
+function spray() {
+  const n=256,pixels=new Uint8ClampedArray(n*n*4);
+  const rand=random(1642);
+  // Stagger opposite leaves along outward-running twigs. The outer
+  // shoots taper to a few separate leaves against the sky.
+  for(let i=0;i<148;i++){
+    const a=i*2.4,r=Math.sqrt(rand())*84;
+    const x=128+Math.cos(a)*r,y=128+Math.sin(a)*r;
+    const branch=a+(rand()-.5)*1.78,reach=23+rand()*20,shade=118+rand()*62;
+    for(let j=0;j<21;j++) {
+      const t=j/21,l=(t-.18)*reach,sign=j%2?1:-1;
+      const b=branch+sign*(.42+rand()*.94)*(1-.6*t);
+      const rx=3.1+rand()*3.1,ry=rx*(.38+rand()*.31),c=Math.cos(b),s=Math.sin(b);
+      const offset=(.48+rand()*1.86)*rx;
+      const cx=x+l*Math.cos(branch)+offset*c,cy=y+l*Math.sin(branch)+offset*s;
+      const gray=shade+rand()*50+25*t,edge=rx+.5;
+      const left=Math.max(0,Math.floor(cx-edge)),right=Math.min(n,cx+edge);
+      for(let v=Math.max(0,Math.floor(cy-edge));v<Math.min(n,cy+edge);v++){
+        for(let u=left;u<right;u++){
+          const dx=u+.5-cx,dy=v+.5-cy;
+          const p=(dx*c+dy*s)/rx,q=(dy*c-dx*s)/ry;
+          const alpha=Math.min(1,.5+(1-p*p-q*q)*ry*.5);
+          if(alpha<=0)continue;
+          // Source-over in straight alpha. Map rows start at the bottom.
+          const k=4*((n-1-v)*n+u),behind=(1-alpha)*pixels[k+3]/255;
+          pixels[k]=pixels[k+1]=pixels[k+2]=(gray*alpha+pixels[k]*behind)/(alpha+behind);
+          pixels[k+3]=255*(alpha+behind);
+        }
+      }
+    }
+  }
+  const map=new THREE.DataTexture(new Uint8Array(pixels.buffer),n,n);
+  map.generateMipmaps=true;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.anisotropy=2;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Draw the forks in tree-height units. A complete trunk, roots and
+// branches use a single instance and turn with the crown. The high forks
+// in a stand leave daylight below mature crowns on the edge of a wood.
+function framework(high,pine){
+  const g=new THREE.BufferGeometry(),p=[],n=[],indices=[],uv=[];
+  function limb(a,b,r,t,count){
+    const axis=b.clone().sub(a),length=axis.length();
+    axis.normalize();
+    const cross=new V(0,0,1).cross(axis).normalize(),side=new V().crossVectors(axis,cross);
+    for(let i=0;i<=count;i++){
+      const angle=i*tau/count,v=cross.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side,Math.sin(angle));
+      const j=p.length/3;
+      for(const [centre,radius] of [[a,r],[b,t]]){
+        p.push(centre.x+radius*v.x,centre.y+radius*v.y,centre.z+radius*v.z);
+        n.push(v.x,v.y,v.z);
+      }
+      uv.push(i/count,0,i/count,length/(r*tau));
+      if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
+    }
+  }
+  const foot=new V(0,-.09,0),base=new V(0,.055,0);
+  const fork=new V(.009,high?.385:.233,-.01),leader=new V(-.012,pine?.94:.79,.01);
+  limb(foot,base,.036,.022,8);
+  limb(base,fork,.022,.015,8);
+  limb(fork,leader,.015,.0033,6);
+  for(let j=0;j<5;j++){
+    const a=j*2.4;
+    limb(base,new V(.061*Math.cos(a),-.019,.061*Math.sin(a)),.015,.006,4);
+  }
+  for(let j=0;j<(pine?10:6);j++){
+    const a=j*2.4,r=pine?.17-j*.013:.205+.035*Math.cos(j*7.1);
+    const node=fork.clone().lerp(leader,j*(pine?.067:.097));
+    const top=pine?node.y+.073:node.y+.266;
+    const tip=new V(r*Math.cos(a),top,r*Math.sin(a));
+    const elbow=node.clone().lerp(tip,.48);
+    elbow.x+=.028*Math.sin(a);
+    elbow.y-=.041;
+    limb(node,elbow,.010,.0067,4);
+    limb(elbow,tip,.0068,.0017,3);
+    if(!pine)limb(elbow,new V(.17*Math.cos(a+.68),top+.056,.17*Math.sin(a+.68)),.005,.0014,3);
+  }
+  for(const [key,data,k] of [['position',p,3],['normal',n,3],['uv',uv,2]])g.setAttribute(key,new THREE.Float32BufferAttribute(data,k));
+  g.setIndex(indices);
+  return g;
+}
+
+function barkMaterial(){
+  const n=128,data=new Uint8Array(n*n*4);
+  const grain=random(627);
+  for(let i=0;i<n*n;i++){
+    const x=i%n,y=Math.floor(i/n);
+    const u=x+.95*Math.sin(tau*y/n)+.42*Math.sin(tau*(x*4+y*3)/n);
+    const furrow=Math.sin(tau*u*12/n)+.56*Math.cos(tau*u*21/n);
+    const c=151+grain()*74+Math.min(.4,furrow)*51;
+    data.set([c,c,c,255],i*4);
+  }
+  const map=new THREE.DataTexture(data,n,n);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.generateMipmaps=true;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  return new THREE.MeshLambertMaterial({map});
+}
+
+// Radius, height of lowest bough, stem form and relative leaf size.
+// Neighbouring stems can share a palette without sharing a silhouette.
+const forms=[
+  [.26,.408,0,1], [.325,.39,0,1.07], [.188,.392,0,.9],
+  [.23,.565,1,.98], [.177,.51,1,.89], [.267,.491,1,1.04],
+  [.167,.239,2,1], [.119,.296,2,.89], [.183,.409,2,.88]
+];
+function sprays(width,centre,draw) {
+  const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
+  draw((x,y,z,r,h,a,tilt,tone)=>{
+    const base=pos.length/3;
+    const c=Math.cos(a),s=Math.sin(a),rise=Math.cos(tilt),lean=Math.sin(tilt);
+    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+      const dx=x+r*u*c+h*v*s*lean,dy=y+v*h*rise,dz=z+r*u*s-h*v*c*lean;
+      pos.push(dx,dy,dz);
+      const n=new V(dx,(dy-centre)*width*3.5,dz).normalize();
+      norm.push(n.x,n.y,n.z);
+      const t=tone*(.44+.81*dy+.067*v);
+      colors.push(t*.98,t,t*(1.09-.17*dy));
+      uv.push(.5+.5*u,.5+.5*v);
+    }
+    indices.push(base,base+1,base+2,base,base+2,base+3);
+  });
+  for (const [key,a,k] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]]) {
+    geo.setAttribute(key,new THREE.Float32BufferAttribute(a,k));
+  }
+  geo.setIndex(indices);
+  return geo;
+}
+function crown(variant) {
+  const [width,low,stem,leaf]=forms[variant],pine=stem===2;
+  const sample=random(1739+391*variant);
+  return sprays(width,low+.07,sprayAt=>{
+    // A group of sprays follows each main branch. Smaller outlying
+    // leaves describe the edge while broader inner sprays close the crown.
+    const layers=pine?27:18;
+    for(let i=0;i<layers;i++){
+      const t=i/(layers-1),angle=i*2.4+.37*(sample()-.5);
+      const spread=pine?1-t:Math.sin((.34+.66*t)*Math.PI)**.63;
+      const radial=width*spread*(.73+.42*sample());
+      const r=pine?.109*leaf*(1-.7*t):(.097+.043*sample())*leaf;
+      const cy=low+(1-low-r)*t+(sample()-.5)*.063;
+      const tone=.84+sample()*.3;
+      const count=pine?4:6;
+      for(let j=0;j<count;j++){
+        const a=angle+j*2.4,x=Math.cos(angle)*radial,z=Math.sin(angle)*radial;
+        const d=j===0?.46:1;
+        const w=r*(j===0?1.5:.71+.4*sample());
+        sprayAt(x*d+.42*r*Math.cos(a),cy+(sample()-.5)*r,z*d+.42*r*Math.sin(a),w,
+          w*(pine?.65:.95),a+(sample()-.5)*1.13,(sample()-.5)*2.75,tone*(j===0?.78:1));
+      }
+    }
+  });
+}
+
+const foliage=new THREE.MeshLambertMaterial({
+  map:spray(),vertexColors:true,side:THREE.DoubleSide,alphaTest:.34
+})
+foliage.userData.canopy=true
+const bark=barkMaterial()
+const trunks=[0x746147,0x675d4c,0x65513e,0x5a503e,0x8a826b]
+const greens=[0x70803c,0x859143,0x647d37,0x729437,0x9f9d49,0x5d793c,0x537235,0x758336]
+const frames=[framework(false,false),framework(true,false),framework(false,true)]
+const shapes=forms.map((_,i)=>crown(i))
+// Distant stands share one trunk and one crown draw per patch. Scale the
+// crown by the original form so slender trees stay distinct in the skyline.
+const farCrown=sprays(.25,.5,add=>{
+  for(let j=0;j<24;j++){
+    const a=j*2.4,t=(j+.5)/24,r=.16*Math.sin(Math.PI*t)
+    add(r*Math.cos(a),.42+.49*t,r*Math.sin(a),.18,.19,a,Math.sin(a)*1.15,.96)
+  }
+})
+const farTrunk=new THREE.CylinderGeometry(.009,.024,.75,5,1,true).translate(0,.29,0)
+const patches=new WeakMap()
+
+export function tree(s,x,z,height,planting=0){
+  const rand=random(seed(x,z)^planting)
+  const variant=rand()<.09?6+Math.floor(rand()*3):Math.floor(rand()*6)
+  const w=height*(.85+.28*rand())
+  const matrix=new THREE.Matrix4().compose(new V(x,0,z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*.14,rand()*tau,(rand()-.5)*.1,'YXZ')),
+    new V(w,height,w*(.83+.32*rand())))
+  if(!patches.has(s))patches.set(s,new Map())
+  const patchesForSite=patches.get(s)
+  const i=Math.floor(x/180),j=Math.floor(z/180),key=i*4096+j
+  let patch=patchesForSite.get(key)
+  if(!patch||patch.count===64){
+    const lod=new THREE.LOD(),near=new THREE.Group(),far=new THREE.Group()
+    lod.position.set((i+.5)*180,0,(j+.5)*180)
+    near.position.copy(lod.position).negate()
+    far.position.copy(near.position)
+    lod.addLevel(near,0)
+    lod.addLevel(far,470,.08)
+    s.add(lod)
+    patch={near,far,meshes:new Map(),count:0}
+    patchesForSite.set(key,patch)
+  }
+  patch.count++
+  function add(group,geo,mat,tint){
+    let mesh=patch.meshes.get(geo)
+    if(!mesh||mesh.count===mesh.instanceMatrix.count){
+      mesh=new THREE.InstancedMesh(geo,mat,group===patch.far?64:16)
+      mesh.count=0
+      mesh.name=mat===foliage?'Tree crowns':'Trunks and boughs'
+      mesh.castShadow=mesh.receiveShadow=true
+      mesh.boundingSphere=new THREE.Sphere()
+      patch.meshes.set(geo,mesh)
+      group.add(mesh)
+    }
+    mesh.setMatrixAt(mesh.count,matrix)
+    mesh.setColorAt(mesh.count++,tint)
+    mesh.boundingSphere.union(new THREE.Sphere(new V(x,height*.5,z),height*.9+18))
+  }
+  const [width,low,stem]=forms[variant]
+  const wood=new THREE.Color(pick(trunks,rand))
+  const leaves=new THREE.Color(stem===2?0x476339:pick(greens,rand)).multiplyScalar(.88+.24*rand())
+  add(patch.near,frames[stem],bark,wood)
+  add(patch.near,shapes[variant],foliage,leaves)
+  add(patch.far,farTrunk,bark,wood)
+  const tall=(1-low)/.6
+  matrix.elements[13]+=height*(1-tall)
+  matrix.scale(new V(width/.26,tall,width/.26))
+  add(patch.far,farCrown,foliage,leaves)
+  s.block(x,z,height*.051,height*.051)
+}

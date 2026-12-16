@@ -1,0 +1,234 @@
+import {norhamEast} from './north/norhamEast.js'
+import {bradmoreVillas} from './north/bradmore.js'
+import {norhamNorth} from './north/norhamNorth.js'
+import {norhamSouth} from './north/norhamSouth.js'
+import {mansfield} from '../colleges/mansfield.js'
+import {manchester} from '../colleges/manchester.js'
+import {somerville} from '../colleges/somerville.js'
+import {norham} from './north/norham.js'
+import {clemLink} from './east/clemLink.js'
+import {clemChurch} from './east/clemChurch.js'
+import {osney} from './west/osney.js'
+import {railStation} from './west/railStation.js'
+import {universityParks} from '../university/universityParks.js'
+import {marstonFerry} from './east/marstonFerry.js'
+import {marston} from './east/marston.js'
+import {sepulchre} from './west/sepulchre.js'
+import {hythe} from './west/hythe.js'
+import {navigation} from '../water/navigation.js'
+import {worcesterGrounds} from '../colleges/worcesterGrounds.js'
+import {jericho} from './west/jericho.js'
+import {barnabas} from './west/barnabas.js'
+import {press} from '../university/press.js'
+import {rewley} from './west/rewley.js'
+import {stJohns} from '../colleges/stJohns.js'
+import {wadham} from '../colleges/wadham.js'
+import {gilesWest} from './north/gilesWest.js'
+import {gilesEast} from './north/gilesEast.js'
+import {universityMuseum} from '../university/universityMuseum.js'
+import {parksNorth} from '../university/parksNorth.js'
+import {keble} from '../colleges/keble.js'
+import {museumStreet} from './north/museumRoad.js'
+import {balliol} from '../colleges/balliol.js'
+import {trinity} from '../colleges/trinity.js'
+import {broadNorth} from './broad/broadNorth.js'
+import {broadSouth} from './broad/broadSouth.js'
+import {broadYards} from './broad/broadYards.js'
+import {oldAsh} from '../university/oldAsh.js'
+import {greenFront} from './central/greenFront.js'
+import {cattleMarket} from './central/cattleMarket.js'
+import {magdalen} from './north/magdalen.js'
+import {exeter} from '../colleges/exeter.js'
+import {lincoln} from '../colleges/lincoln.js'
+import {jesus} from '../colleges/jesus.js'
+import {redLion} from './north/redLion.js'
+import {randolph} from './north/randolph.js'
+import {beaumontEast} from './north/beaumontEast.js'
+import {worcesterCollege} from '../colleges/worcesterCollege.js'
+import {ashmolean} from '../university/ashmolean.js'
+import {beaumont} from './north/beaumont.js'
+import {worcester} from './west/worcester.js'
+import {newRoad} from './west/newRoad.js'
+import {tidmarsh} from './west/tidmarsh.js'
+import {millStream} from '../water/stream.js'
+import {motte} from './west/motte.js'
+import {angle,world} from '../survey/southRoads.js'
+import {union} from '../union/union.js'
+import {finishSites} from '../core/site.js'
+import {georgeNorth} from './george/georgeNorth.js'
+import {georgeSE} from './george/georgeSE.js'
+import {georgeSW} from './george/georgeSW.js'
+import * as T from 'three'
+import {workshop} from '../core/scene.js'
+import {queen} from './central/queen.js'
+import {castle} from './west/castle.js'
+import {thomas,thomasYards} from './west/thomas.js'
+import {wharf,millQuarter,fisherRow,parkEnd} from './west/mill.js'
+
+const yards=new T.Group(),lots=workshop(yards)
+export const freeYards=lots.free
+function view(name,a,b,heading,tilt=0,height=1.65){
+  return [name,...world(a,b),heading+angle*180/Math.PI,height,tilt]
+}
+export const westPlaces=[
+  view('Great Western Railway',-493,144,290,8),
+  view('Steam goods train',-548.64,49.5,209,1),
+  view('Botley Road bridge',-557,250.8,87,4),
+  view('Oxford stations',-467,295,338,-34,98),
+  view('Hanley’s maltings',-432,368,161,20),
+  view('Marston Ferry',927,-2469,91,2),
+  view('Victoria Arms',988,-2484,116,8),
+  view('Osney Bridge',-702,271.2,104,5),
+  view('Bridge Street',-767,350,175,5),
+  view('East Street',-688,410,355,4),
+  view('Cripley Place',-639,152.3,85,6),
+  view('Mill Street',-585,358,177,4),
+  view('Osney Town',-696,609,340,-43,192),
+  view('Cricket Pavilion',567,-768,147,7),
+  view('University Parks from above',606,-535,355,-55,354),
+  view('Parson’s Pleasure',1081,-582,88,3),
+  view('Cherwell footbridge',1168,-649,232,4),
+  view('Mesopotamia Walk',1216,-461,107,2),
+  view('King’s Mill',1689,-166.4,284,5),
+  view('St Clement’s Church',1728,194,311,6),
+  view('Port Mahon',1564.8,468.7,155,21),
+  view('Cherwell Street',1700,279,295,7),
+  view('Headington junction',1634,435.7,57,6),
+  view('Riverside Walk',778,-1007,158,2),
+  view('Old Marston',1686,-2210,335,4),
+  view('St Nicholas Church',1737,-2353,325,8),
+  view('Old Marston from above',1825,-2077,338,-41,209),
+  view('New Marston',1846,-510,78,5),
+  view('Somerset House',1836,-514,312,7),
+  view('George Street',146,130,285,6),
+  view('New Theatre',195,119,294,15),
+  view('City High School',55,146,130,14),
+  view('Gloucester Green',9,113,157,11),
+  view('Cattle market',36.4,79.9,36,-4),
+  view('Market from above',22,164,4,-50,95),
+  view('Corn Exchange',-1,158,61,16),
+  view('George Street from above',114,243,355,-52,138),
+  view('Red Lion Square',109.7,93.3,71,7),
+  view('Magdalen Street',245.3,64.3,324,9),
+  view('St Mary Magdalen',240,58,22,14),
+  view('Martyrs’ Memorial',220,-44,132,16),
+  view('Worcester Street',-64,119,61,8),
+  view('Worcester College',-38,-5,275,14),
+  view('Beaumont Street',70,-10,266,8),
+  view('Randolph Hotel',168,-31,112,14),
+  view('Ashmolean Museum',175,-30,346,14),
+  view('Merton College from above',738,441,0,-89.95,198),
+  view('Oxford from above',373,972,355,-58,1000),
+  view('Thames valley',300,3000,0,-45,2900),
+  view('Queen Street',204,366,76),
+  view('Wilberforce Hotel',247,361,346,24),
+  view('New Road',12,282,297,5),
+  view('Prison gate',23,327,211,9),
+  view('County Hall',69,326,212,12),
+  view('Castle mound',-29,304,205,-8,19.65),
+  view('St George’s Tower',-72,334,170,17),
+  view('Castle Mill',-119,351,119,9),
+  view('Tidmarsh Lane',-112,237,117,9),
+  view('Coal Wharf',-93,221,105),
+  view('Park End Street',-271,241,292,7),
+  view('Lion Brewery',-164,362,180,8),
+  view('Lion Brewery to Jericho',-168,450,336,-41,335),
+  view('Rewley Road Station',-365,234,328,11),
+  view('Hythe Bridge',-179,157,277,8),
+  view('Upper Fisher Row',-226,118,308,6),
+  view('Oxford Canal',-220,54,304,3),
+  view('Worcester College lake',-166,8,254,4),
+  view('Rewley swing bridge',-533.6,-49.2,335,5),
+  view('Isis Lock',-477,-137,139,2),
+  view('Walton Street',-74,-330,340,9),
+  view('Oxford University Press',-139.44,-450.74,228,13),
+  view('Clarendon Press court',-175.82,-417.92,48,12),
+  view('Jericho',-275,-228,324,8),
+  view('Jericho terraces',-338,-460,50,7),
+  view('St Barnabas Church',-537,-314,52,19),
+  view('Jericho Wharf',-556,-305,346,6),
+  view('St Sepulchre’s Cemetery',-411,-695.6,239,12),
+  view('Eagle Ironworks',-601,-716,89,12),
+  view('Jericho from above',-392,-133,345,-49,292),
+  view('Swan Bridge',-59,422,299,4),
+  view('St Thomas’s',-353,351,264,7),
+  view('Castle from above',-70,412,23,-37,76)
+]
+export function west(s){
+  const [x,z]=world(0,0)
+  yards.position.set(x,0,z)
+  yards.rotation.y=-angle
+  yards.userData.surveyed=true
+  yards.userData.footprints=lots.footprints
+  millStream(lots)
+  motte(lots)
+  wharf(lots)
+  tidmarsh(lots)
+  newRoad(lots)
+  parkEnd(lots)
+  hythe(lots)
+  navigation(lots)
+  worcesterGrounds(lots)
+  jericho(lots)
+  sepulchre(lots)
+  barnabas(lots)
+  press(lots)
+  rewley(lots)
+  railStation(lots)
+  osney(lots)
+  universityParks(lots)
+  marston(lots)
+  clemLink(lots)
+  clemChurch(lots)
+  marstonFerry(lots)
+
+  thomasYards(lots)
+  georgeNorth(lots)
+  georgeSE(lots)
+  georgeSW(lots)
+  worcester(lots)
+  magdalen(lots)
+  greenFront(lots)
+  cattleMarket(lots)
+  redLion(lots)
+  randolph(lots)
+  beaumontEast(lots)
+  worcesterCollege(lots)
+  ashmolean(lots)
+  beaumont(lots)
+  queen(s)
+  castle(s)
+  millQuarter()
+  fisherRow()
+  thomas(s)
+  union(lots)
+  balliol(lots)
+  stJohns(lots)
+  wadham(lots)
+  gilesWest(lots)
+  gilesEast(lots)
+  universityMuseum(lots)
+  parksNorth(lots)
+  keble(lots)
+  mansfield()
+  manchester(lots)
+  somerville(lots)
+  bradmoreVillas(lots)
+  norham(lots)
+  norhamEast(lots)
+  norhamNorth(lots)
+  norhamSouth(lots)
+  museumStreet(lots)
+
+  trinity(lots)
+  broadNorth(lots)
+  broadSouth(lots)
+  broadYards(lots)
+  oldAsh(lots)
+  exeter(lots)
+  lincoln(lots)
+  jesus(lots)
+  finishSites(yards,lots.footprints)
+  lots.finish()
+  s.add(yards)
+}

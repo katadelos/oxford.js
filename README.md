@@ -1,0 +1,69 @@
+# oxford.js
+
+oxford.js is a Three.js street viewer of Oxford, England as it might have existing around 1897 to 1914.
+
+It is a test case to explore the geospatial capabilities of modern frontier LLMs.
+
+The viewer is entirely AI generated with no human intervention other than steering.
+
+See the [research guide](research_material/README.md) for historical maps, photographs, directories and building records. [AGENTS.md](AGENTS.md) covers survey coordinates, modelling and visual checks.
+
+## Build and run
+
+Run these commands from the project root with Make and Python 3.10 or later. The viewer build uses the Python standard library and the supplied assets. It works offline.
+
+| Command | Result |
+| --- | --- |
+| `make dev` | Serve the source [viewer](http://127.0.0.1:8000/) on localhost. Reload after editing. |
+| `make build` | Generate a self-contained `dist/index.html`. Open it directly or serve `dist/` as the site root. |
+| `make clean` | Remove the generated viewer. |
+
+Edit the root `index.html` and its source modules. The build reads the import map and module entry from that page and embeds the referenced assets. Git ignores `dist/`.
+
+## GitHub Pages
+
+Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for pushes, pull requests and manual runs. Each successful build provides an **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch also deploy `dist/` to GitHub Pages. The deployment job links to the published site.
+
+## Development
+
+- `src/app.js` assembles the scene and starts the render loop.
+- `src/colleges/`, `src/university/` and `src/union/` contain the college models, university buildings and gardens, and Oxford Union.
+- `src/districts/` groups streets, neighbourhoods and landmarks by area. The south and west modules assemble their respective areas.
+- `src/landscape/`, `src/water/` and `src/activity/` contain terrain, planting, surfaces, waterways, people and traffic.
+- `src/core/`, `src/lighting/` and `src/viewer/` contain scene construction, rendering, lighting, controls and map comparison.
+- `src/survey/` holds registered geometry and street plans. `src/data/` holds generated terrain and plots. `assets/maps/` holds the map plates and ground cover.
+- `lib/` contains Three.js and its MIT licence.
+
+Use relative module imports for project code and `three` for Three.js. The packer follows static imports from the entry point.
+
+## Earth references
+
+`tools/earth.py` renders present-day Oxford from live Google Earth tiles. It uses the included terrain for aim height. It needs network access, Python 3.10+, Pillow 10.1+, PROJ (`cs2cs`), a C++17 compiler (`c++`) and `pkg-config` with development files for libcurl and libjpeg-turbo 3. On macOS with Command Line Tools, install the native dependencies with `brew install proj pkg-config jpeg-turbo`.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r tools/requirements.txt
+pkg-config --modversion libturbojpeg libcurl
+python3 tools/earth.py Carfax --span 100 --level 20 --views 0:90 90:30 -o /tmp/carfax.png
+```
+
+The first render builds `.cache/earth-viewer` from the included C++ sources. Tiles stay in memory for that render only. The command prints the image path. See [extractor controls](AGENTS.md#measure-with-the-earth-tile-extractor) for other locations and angles. The offline viewer runs independently of this tool.
+
+## Optional survey preparation
+
+The generated files are included. To regenerate them, use Python 3.10 or later with the packages in `tools/requirements.txt` and PROJ's `cs2cs` on PATH. The tools download missing map tiles and elevation rasters into the supplied cache and replace project data files. Run the following from the project root.
+
+```sh
+python3 tools/prepare_map.py .cache
+python3 tools/prepare_college.py .cache
+python3 tools/prepare_outskirts.py .cache
+python3 tools/prepare_wide.py .cache
+python3 tools/prepare_terrain.py .cache
+python3 tools/prepare_buildings.py .cache
+make build
+```
+
+Survey coordinates use British National Grid metres east and south of E451000 N206500. The Ordnance Survey 25-inch sheets supplied by the National Library of Scotland include revisions after 1897. Elevation and land cover use Environment Agency LiDAR composite data under the Open Government Licence v3.0.

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>oxford.js</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#212923;color:#fff6dc;font:16px Georgia}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+nav,footer{position:fixed;display:flex;align-items:center;gap:6px;left:16px;flex-wrap:wrap;right:12px;pointer-events:none}nav{top:16px}footer{bottom:16px}
+button,select,strong,a,small{pointer-events:auto;background:#172722ed;color:inherit;border:1px solid #f9dfab50;border-radius:6px;padding:10px 14px;font:inherit;text-decoration:none}strong{font-weight:normal;color:#f5d493}button,a,select{cursor:pointer}button:hover,a:hover{background:#405648}small{font:13px system-ui}
+@media(max-width:700px){small{display:none}button,select,strong,a{font-size:14px;padding:8px}}
+#stick{display:none}
+body{overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media(any-pointer:coarse),(max-width:760px){
+ body{--mobile:1}
+}
+body.touch{--mobile:1}
+body.mobile nav{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
+body.mobile nav>*{min-height:44px;display:grid;place-items:center;font-size:16px;padding:8px}
+nav select{min-width:0;text-overflow:ellipsis}
+nav select:first-of-type{flex:1 1 300px;max-width:360px}
+nav{flex-wrap:nowrap}
+nav button,nav strong,nav #weather,nav #time{flex:none;white-space:nowrap}
+body.mobile footer{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left))}
+body.mobile footer a{padding:8px 10px;font-size:14px}
+body.mobile small{display:none}
+body.mobile.walking #stick{display:grid;position:fixed;bottom:max(62px,env(safe-area-inset-bottom));touch-action:none;place-items:center}
+#stick{width:124px;height:124px;border-radius:50%;background:#11221f66;border:1px solid #fff9;left:max(22px,env(safe-area-inset-left));box-shadow:inset 0 0 0 8px #fff1}
+#stick span{background:#fffae7c9;border-radius:50%;width:44px;height:44px;box-shadow:0 2px 9px #0005;pointer-events:none}
+#stick:before,#stick:after{position:absolute;color:white;font-size:17px;pointer-events:none}
+#stick:before{content:'↑';top:4px}#stick:after{content:'↓';bottom:4px}
+
+button[aria-pressed=true]{background:#e8d6a9;color:#192a23}
+#blend{position:fixed;top:69px;left:16px;background:#172722ed;border:1px solid #f9dfab50;padding:11px 13px;border-radius:7px;width:min(346px,94vw);font:14px system-ui}
+#blend div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#blend input{display:block;accent-color:#edcf88;margin:5px 0 8px;width:100%;height:25px}
+#blend a,#blend button{padding:8px 7px;font-size:13px}
+#blend p{margin:9px 0 0;color:#efdfbd;font-size:12px}
+body.mobile #blend{top:max(110px,calc(env(safe-area-inset-top) + 96px));left:max(10px,env(safe-area-inset-left))}
+body.mobile #blend button,body.mobile #blend a{padding:9px 6px}
+@media(max-height:460px) and (orientation:landscape){
+ body.mobile #blend{left:auto;right:max(10px,env(safe-area-inset-right));top:max(62px,calc(env(safe-area-inset-top) + 52px));width:310px}
+ body.mobile #blend p{margin-top:4px}
+}
+@media(max-width:370px){#blend div{flex-wrap:wrap}}
+#orbit{position:fixed;right:16px;bottom:70px;display:grid;gap:5px}
+#orbit button{font:21px Georgia;width:44px;height:44px;padding:0}
+#scale{position:fixed;right:16px;bottom:16px;text-align:center;font:13px system-ui;background:#172722da;border-radius:5px;padding:5px 9px;pointer-events:none}
+#ruler{border:solid currentColor;border-width:0 1px 2px;height:6px}
+#orbit #north{border-radius:50%}
+#north text{fill:currentColor;font:600 11px system-ui}
+#needle path:last-child{fill:#bb6143}
+body.walking #scale{display:none}
+@media(max-width:550px){#scale{bottom:64px}#orbit{bottom:116px}}
+@media(max-width:960px){body nav strong,body.mobile nav strong{display:none}}
+@media(max-width:580px){
+ body.mobile nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ body.mobile nav select:first-of-type{width:100%}
+ body.mobile nav #weather{grid-column:2/4}
+ body.mobile #blend{top:max(110px,calc(env(safe-area-inset-top) + 100px));max-height:calc(100dvh - 120px);overflow:auto}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
+<nav><strong>oxford.js</strong><select aria-label="Viewpoint"></select><button id="mode">Walk</button><button id="survey" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)">OS map</button><select id="time" aria-label="Time of day" title="Time of day"></select><select id="weather" aria-label="Weather" title="Weather"></select></nav>
+<footer><small>Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to fly</small><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></footer>
+<div id="stick" aria-label="Move"><span></span></div>
+<div id="scale"><span id="metres"></span><div id="ruler"></div></div>
+<div id="orbit"><button class="glass" id="north" title="Face north" aria-label="Face north"><svg viewBox="0 0 48 48"><g id="needle"><text x="24" y="11" text-anchor="middle">N</text><path fill="currentColor" d="M24 15L32 39L24 33Z"/><path d="M24 15L16 39L24 33Z"/></g></svg></button><button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button></div>
+<section id="blend" hidden data-cover="assets/maps/cover.webp" data-east="assets/maps/east.webp" data-north="assets/maps/north.webp" data-cherwell="assets/maps/cherwell.webp" data-marston="assets/maps/marston.webp" data-osney="assets/maps/osney.webp" data-jericho="assets/maps/jericho.webp" data-wide="assets/maps/wide.webp" data-city="assets/maps/city.webp" data-college="assets/maps/college.webp" aria-label="Survey map">
+<div><label for="mix">Map opacity</label><output id="percent" for="mix">65%</output></div>
+<input type="range" id="mix" min="0" max="100" value="65">
+<div><button id="plan">Top view</button><button id="lines" aria-pressed="false" title="Five-metre contours">Contours</button><a id="kml" download="oxford.js.kml">KML ↓</a><a id="nls" target="_blank" rel="noopener">NLS map ↗</a></div>
+<p><button id="plots" aria-pressed="false">Plot outlines</button> Red plots · Blue road centres</p>
+<p>OS 25 inch · National Library of Scotland<br>Includes revisions after 1897</p>
+</section>
+<script type="module" src="./src/app.js"></script>
+</html>

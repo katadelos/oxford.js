@@ -1,0 +1,186 @@
+import {valleyBed,basin,berth} from '../water/valley.js'
+import {pound,lower,sheepwash} from '../survey/canalSurvey.js'
+import {streamLine} from '../survey/castleSurvey.js'
+import {grid} from '../survey/southRoads.js'
+import * as T from 'three'
+import {extent,heights,hills} from '../data/heights.js'
+
+// One extent for the land mesh, street surfaces, plot outlines and walking.
+const [west,north,step,n,rows]=extent
+const width=(n-1)*step,depth=(rows-1)*step,east=west+width,south=north+depth
+export function projectAtlas(ctx){
+  const sx=ctx.canvas.width/width,sz=ctx.canvas.height/depth
+  ctx.setTransform(sx,0,0,sz,-west*sx,-north*sz)
+}
+export const atlasUV=`vec2 atlasUV(vec2 p){
+  return (p-vec2(${west}.,${north}.))/vec2(${width}.,${depth}.);
+}`
+
+const samples=new Uint16Array(Uint8Array.from(atob(heights),c=>c.charCodeAt(0)).buffer),field=new Float32Array(n*rows)
+const smooth=T.MathUtils.smoothstep
+const valley=new Uint16Array(Uint8Array.from(atob(hills),c=>c.charCodeAt(0)).buffer)
+function valleyHeight(x,z){
+  const u=T.MathUtils.clamp((x+6200)/20,0,599.99999)
+  const v=T.MathUtils.clamp((z+5600)/20,0,599.99999)
+  const i=Math.floor(u)+601*Math.floor(v)
+  const row=j=>T.MathUtils.lerp(valley[j],valley[j+1],u%1)
+  return valleyBed(...grid(x,z),T.MathUtils.lerp(row(i),row(i+601),v%1)/100-24)
+}
+const channels=[]
+function levelWater(points,width,height){
+  for(let i=1;i<points.length;i++){
+    const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
+    channels.push({x,z,dx,dz,width,height})
+  }
+}
+levelWater(basin,11,-6.7)
+levelWater(berth,11,-6.7)
+levelWater(lower,9,-7.18)
+levelWater(sheepwash,7,-7.18)
+levelWater(pound,5.4,-6.7)
+levelWater(streamLine,8,-7.18)
+for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+  const x=west+i*step,z=north+j*step
+  const k=j*n+i
+  let h=samples[k]/16-24
+  // Preserve level water, the bridge decks and the plinths on the steep
+  // approach from New Road. The intervening streets retain the measured fall.
+  const [a,b]=grid(x,z)
+  function platform(u,v,w,d,level,blend){
+    const dist=Math.max(Math.abs(a-u)-w,Math.abs(b-v)-d)
+    h=T.MathUtils.lerp(level,h,smooth(dist,0,blend))
+  }
+  platform(2,376,31,20,-4.3,18)
+  platform(51,347,18,12,-3.5,14)
+  platform(-44,361,26,9,-5.83,19)
+  platform(-33,303,17,17,-5.35,14)
+  let floor=Infinity
+  if(a<35&&a> -710&&b> -965&&b<520)for(const {x,z,dx,dz,width,height} of channels){
+    if(Math.abs(a-x)>Math.abs(dx)+22||Math.abs(b-z)>Math.abs(dz)+22)continue
+    const t=T.MathUtils.clamp(((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz),0,1)
+    const dist=Math.hypot(a-x-t*dx,b-z-t*dz)
+    if(dist<=width)floor=Math.min(floor,height)
+    h=T.MathUtils.lerp(height,h,smooth(dist,width,width+12))
+  }
+  h=Math.min(floor,valleyBed(a,b,h))
+  // Blend once at the sample points, before either CPU or GPU interpolation.
+  const edge=Math.min(x-west,east-x,z-north,south-z)
+  field[k]=edge<80?T.MathUtils.lerp(valleyHeight(x,z),h,smooth(edge,0,80)):h
+}
+export const terrain=new T.DataTexture(field,n,rows,T.RedFormat,T.FloatType)
+terrain.needsUpdate=true
+
+export function gradeTerrain(adjust){
+  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+    const k=j*n+i
+    field[k]=adjust(west+i*step,north+j*step,field[k])
+  }
+  terrain.needsUpdate=true
+}
+
+// PlaneGeometry splits each cell along the NE–SW diagonal. Use those same
+// two planes for the camera, sills, moving figures, paving and their shadows.
+export function heightAt(x,z){
+  if(x<west||x>east||z<north||z>south)return valleyHeight(x,z)
+  const a=(x-west)/step,b=(z-north)/step
+  const i=Math.min(n-2,Math.floor(a)),j=Math.min(rows-2,Math.floor(b))
+  const k=i+n*j,u=a-i,v=b-j
+  if(u+v<=1)return (1-u-v)*field[k]+u*field[k+1]+v*field[k+n]
+  return (u+v-1)*field[k+n+1]+(1-v)*field[k+1]+(1-u)*field[k+n]
+}
+export const terrainShader=`
+  uniform highp sampler2D terrain;
+  float heightAt(vec2 p){
+    ivec2 last=textureSize(terrain,0)-1;
+    vec2 q=clamp((p-vec2(${west}.,${north}.))/${step}.,vec2(0.),vec2(last));
+    ivec2 cell=min(ivec2(q),last-1);
+    vec2 f=q-vec2(cell);
+    float ne=texelFetch(terrain,cell+ivec2(1,0),0).r;
+    float sw=texelFetch(terrain,cell+ivec2(0,1),0).r;
+    if(f.x+f.y<=1.)return (1.-f.x-f.y)*texelFetch(terrain,cell,0).r+f.x*ne+f.y*sw;
+    return (f.x+f.y-1.)*texelFetch(terrain,cell+ivec2(1),0).r+(1.-f.y)*ne+(1.-f.x)*sw;
+  }
+`
+export function surveyPoint(x,z){return [x,z,heightAt(x,z)]}
+
+// Share a single set of triangle indices across equal-sized tiles. Keep
+// every perimeter vertex at every scale to meet finer neighbours exactly.
+function tileIndices(w,d){
+  const indices=[],levels=[]
+  const at=(x,z)=>z*(w+1)+x
+  for(const stride of [1,2,4,8]){
+    const start=indices.length
+    for(let z=0;z<d;z+=stride)for(let x=0;x<w;x+=stride){
+      const u=Math.min(w,x+stride),v=Math.min(d,z+stride)
+      const a=at(x,z),b=at(u,z),c=at(x,v),e=at(u,v)
+      if(stride===1||x&&z&&u<w&&v<d){
+        indices.push(a,c,b,c,e,b)
+        continue
+      }
+      // A fan per boundary cell bridges the sparse interior to the full
+      // edge. In the last partial row or column the centre can lie on it.
+      const mid=at((x+u)>>1,(z+v)>>1)
+      if(x===0)for(let j=z;j<v;j++)indices.push(mid,at(x,j),at(x,j+1))
+      else indices.push(mid,a,c)
+      if(u===w)for(let j=z;j<v;j++)indices.push(mid,at(u,j+1),at(u,j))
+      else indices.push(mid,e,b)
+      if(z===0)for(let i=x;i<u;i++)indices.push(mid,at(i+1,z),at(i,z))
+      else indices.push(mid,b,a)
+      if(v===d)for(let i=x;i<u;i++)indices.push(mid,at(i,v),at(i+1,v))
+      else indices.push(mid,c,e)
+    }
+    levels.push({start,count:indices.length-start})
+  }
+  return {index:new T.Uint16BufferAttribute(indices,1),levels}
+}
+
+export function ground(s){
+  // Shared rows and columns at every resolution change keep tile edges closed.
+  function axis(lo,hi,count,start,end){
+    const points=Array.from({length:count},(_,i)=>lo+i*step)
+    for(let q=10;lo-q>start||hi+q<end;q+=q<400?10:30){
+      if(lo-q>start)points.unshift(lo-q)
+      if(hi+q<end)points.push(hi+q)
+    }
+    points.unshift(start)
+    points.push(end)
+    return points
+  }
+  const xs=axis(west,east,n,-6200,5800),zs=axis(north,south,rows,-5600,6400)
+  const mat=new T.MeshLambertMaterial()
+  mat.name='Oxford ground'
+  const cols=xs.length,heights=new Float32Array(cols*zs.length)
+  const left=xs.indexOf(west),top=zs.indexOf(north)
+  for(let j=0;j<zs.length;j++)for(let i=0;i<cols;i++){
+    const x=i-left,z=j-top
+    heights[j*cols+i]=x>=0&&x<n&&z>=0&&z<rows?field[z*n+x]:valleyHeight(xs[i],zs[j])
+  }
+  const grids=new Map()
+  for(let j=0;j<zs.length-1;j+=64)for(let i=0;i<cols-1;i+=64){
+    const w=Math.min(64,cols-1-i),d=Math.min(64,zs.length-1-j)
+    const key=w*100+d
+    if(!grids.has(key))grids.set(key,tileIndices(w,d))
+    const {index,levels}=grids.get(key)
+    const geo=new T.BufferGeometry()
+    const pos=new Float32Array((w+1)*(d+1)*3),norm=new Float32Array(pos.length)
+    let k=0
+    for(let b=j;b<=j+d;b++)for(let a=i;a<=i+w;a++){
+      const l=Math.max(0,a-1),r=Math.min(cols-1,a+1),u=Math.max(0,b-1),v=Math.min(zs.length-1,b+1)
+      const dx=(heights[b*cols+l]-heights[b*cols+r])/(xs[r]-xs[l])
+      const dz=(heights[u*cols+a]-heights[v*cols+a])/(zs[v]-zs[u])
+      const scale=1/Math.sqrt(dx*dx+1+dz*dz)
+      pos[k]=xs[a];norm[k++]=dx*scale
+      pos[k]=heights[b*cols+a];norm[k++]=scale
+      pos[k]=zs[b];norm[k++]=dz*scale
+    }
+    geo.setAttribute('position',new T.BufferAttribute(pos,3))
+    geo.setAttribute('normal',new T.BufferAttribute(norm,3))
+    geo.setIndex(index)
+    geo.setDrawRange(0,levels[0].count)
+    const tile=new T.Mesh(geo,mat)
+    tile.userData.level=true
+    tile.userData.groundLevels=levels
+    tile.receiveShadow=true
+    s.add(tile)
+  }
+}

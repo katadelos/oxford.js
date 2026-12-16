@@ -1,0 +1,95 @@
+"""Project the NLS 25-inch sheets onto a five-kilometre British National Grid square.
+
+Run python3 prepare_wide.py CACHE with Pillow and PROJ's cs2cs installed.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import subprocess
+import sys
+from urllib.request import urlretrieve
+
+from PIL import Image
+
+from paths import MAPS
+
+SOURCE = "https://mapseries-tilesets.s3.amazonaws.com/25_inch"
+GAPS = "25_inch_holes_england"
+ZOOM = 16
+SIZE = 4096
+STEP = 256
+# Grid origin SP 51000 06500, offsets a = -2200..2800, b = -2100..2900.
+WEST, NORTH = 448800, 208600
+SPAN = 5000
+
+
+def control_points():
+    """Project a mesh so meridian convergence and Mercator scale vary over the sheet."""
+    grid = [(x, y) for y in range(0, SIZE + 1, STEP) for x in range(0, SIZE + 1, STEP)]
+    coords = ''.join(f'{WEST+x*SPAN/SIZE} {NORTH-y*SPAN/SIZE}\n' for x, y in grid)
+    result = subprocess.run(['cs2cs', '-f', '%.5f', 'EPSG:27700', 'EPSG:3857'],
+                            input=coords, capture_output=True, text=True, check=True)
+    pixels = {}
+    scale = (1 << ZOOM) * 256
+    for key, line in zip(grid, result.stdout.splitlines(), strict=True):
+        e, n, _ = map(float, line.split())
+        pixels[key] = (scale * (.5 + e/40075016.69), scale * (.5 - n/40075016.69))
+    return pixels
+
+
+# Inclusive tile ranges. At sheet joins both layers have antialiased edges.
+# These are the NLS Oxford and England gap layers intersecting this square.
+SHEETS = [
+    (GAPS, 32537, 21714, 32543, 21715),
+    (GAPS, 32532, 21716, 32545, 21721),
+    (GAPS, 32543, 21722, 32545, 21727),
+    (GAPS, 32532, 21725, 32537, 21727),
+    ('oxford', 32532, 21714, 32537, 21716),
+    ('oxford', 32543, 21714, 32545, 21716),
+    ('oxford', 32532, 21721, 32543, 21725),
+    ('oxford', 32537, 21726, 32543, 21727),
+]
+
+
+def tile(cache, x, y):
+    image = Image.new('RGBA', (256, 256))
+    for layer, left, top, right, bottom in SHEETS:
+        if left <= x <= right and top <= y <= bottom:
+            path = cache / f'{layer}-{ZOOM}-{x}-{y}.png'
+            if not path.exists():
+                urlretrieve(f'{SOURCE}/{layer}/{ZOOM}/{x}/{y}.png', path)
+            with Image.open(path) as piece:
+                image.alpha_composite(piece.convert('RGBA'))
+    if not image.getchannel('A').getextrema()[0]:
+        raise ValueError(f'Incomplete 25-inch coverage at {x}, {y}')
+    return image
+
+
+def main(cache):
+    cache.mkdir(parents=True, exist_ok=True)
+    pixels = control_points()
+    xs, ys = zip(*pixels.values())
+    x0, y0 = int(min(xs)) // 256, int(min(ys)) // 256
+    x1, y1 = int(max(xs)) // 256, int(max(ys)) // 256
+    source = Image.new('RGB', (256*(x1-x0+1), 256*(y1-y0+1)))
+    positions = [(x, y) for y in range(y0, y1+1) for x in range(x0, x1+1)]
+    with ThreadPoolExecutor(6) as pool:
+        images = pool.map(lambda xy: tile(cache, *xy), positions)
+        for (x, y), image in zip(positions, images):
+            source.paste(image, (256*(x-x0), 256*(y-y0)))
+
+    def local(x, y):
+        u, v = pixels[x, y]
+        return u - x0*256, v - y0*256
+
+    mesh = []
+    for y in range(0, SIZE, STEP):
+        for x in range(0, SIZE, STEP):
+            X, Y = x + STEP, y + STEP
+            mesh.append(((x, y, X, Y), (*local(x, y), *local(x, Y), *local(X, Y), *local(X, y))))
+    sheet = source.transform((SIZE, SIZE), Image.Transform.MESH, mesh, Image.Resampling.BICUBIC)
+    sheet.save(MAPS / 'wide.webp', quality=92, method=6)
+
+
+if __name__ == '__main__':
+    main(Path(sys.argv[1]))

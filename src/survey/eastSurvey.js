@@ -1,0 +1,68 @@
+import {bridge} from './botanicSurvey.js'
+
+// OS tram centre line. Preserve the changes of bearing either side of
+// Eastgate and the long curve past the entrance to Magdalen.
+export const upperHigh=[[[543,272.1],[565,266.4],[590,259.38],[608,254.48],[627,249.65],
+  [641.8,246.39],[662.3,242.03],[682.9,238.41],[706.1,235.51],[729.6,234.03],
+  [750,234.26],[770,235.73],[790,238.22],[806.8,241.1],[827.5,245.2]],11.8,true]
+export const lowerHigh=[[[827.5,245.2],[860,252.2],[884.8,257.8],[910.8,263.3],
+  [935.5,269],[955.5,275.76],[975,283.7],[994.5,292.3],[1011.5,300.2],
+  [1018,303.4],[1030.7,310.95],[1044.1,321.3],[1057.4,334.3],[1074,351],
+  [1098,372.8],bridge(0,0)],10.08,true]
+export const longwall=[[[955.5,275.76],[958.8,252.22],[963.5,221.5],[966.8,186.2],
+  [967.98,142],[969.4,105.2],[969.6,79.5],[964.6,62.1],[952.5,36.7],
+  [938.2,18.8],[925.9,8.9]],8.85,true]
+function grid(a,b,bearing){
+  const c=Math.cos(bearing),t=Math.sin(bearing)
+  const at=(x,z)=>[a+x*c-z*t,b+x*t+z*c]
+  at.bearing=bearing
+  return at
+}
+export const court=grid(1060,318.2,.454),swithun=grid(991,272,.314)
+export const streetGate=grid(1084.8,341.6,.698),wykeham=grid(705,99,8*Math.PI/180)
+const lane=(line,w)=>[line.map(p=>wykeham(...p)),w,false]
+export const holywellLine=[[[675,-24],[709,-22.6],[731,-19.8],[759,-14.5],[807,-8],[865,-1],[899,3],[925.9,8.9]],7.76,true]
+export const eastStreets=[upperHigh,lowerHigh,longwall,holywellLine]
+export const eastRoads=[...eastStreets,
+  [[[633.1,41.6],[634.4,34.1],[638.8,31.9],[649.4,32.5],[650.8,20],[653.2,-18.8],[653.2,-24.6]],1.5,false],
+  [[[650.41,22.53],[647.12,22.17],[645.83,21.84]],1.41,false],
+  lane([[-12,-23.44],[10,-23.44]],2.9),
+  lane([[57,-23.44],[110,-23.44],[119,-23.44]],3.22),
+  lane([[97,-116],[97,-60],[102,-57],[120,-56],[128,-52],[128,-43]],3.13),
+  lane([[-4,-69],[97,-72]],2.82),
+  [[[826,93.1],[836.9,83],[839,70.52],[840.4,64.8],[867,68.1],[901.5,74],[924.5,77.4],[928.9,80],[927.4,117.1],[921.9,144.4],[922,170],[912,185.8],[888,187.8],[885.3,181.4]],2.45,false],
+  [[[826,93.1],[835.9,111.8],[874,113.3],[892.73,118.4],[887.52,153],[884.3,175],[885.3,181.4]],2.45,false],
+  [[swithun(-35,-86),swithun(-18,-88),swithun(-2,-89),swithun(17,-87)],3.4,false],
+  [[swithun(-1,12),swithun(-1,-34.82),swithun(-1,-64),swithun(-31,-64)],2.2,false],
+  [[swithun(-1,-34.82),swithun(15,-34.82),court(-24,-32.3),court(0,-32.3)],2.35,false],
+  [[[1042.35,321.11],[1047.44,315.04],[1053.1,308.3],court(-17.3,-32.3)],3.25,false],
+  [[court(0,-32.3),court(0,-42),court(19.32,-42)],2.4,false],
+  [[swithun(15,-15),swithun(15,-78),swithun(17,-87),court(-30,-92),court(77.6,-92)],4.55,false],
+  [[court(4.59,-92),court(4.59,-137)],2.88,false],
+  [[court(29.73,-92),court(29.73,-137)],4.75,false],
+  [[court(56.08,-92),court(56.08,-137)],2.88,false],
+  [[court(-18,-137),court(74,-137)],4.2,false]
+]
+export const eastViews=[
+  ['New College Lane',...wykeham(-22,-23.44),98,1.7,14],
+  ['New College',...wykeham(55,-8.61),313,1.7,9],
+  ['New College cloister',...wykeham(-44,-35.4),40,1.7,13],
+  ['Garden Quad',...wykeham(116,-23.4),278,1.7,8],
+  ['King’s Arms',573,-14.8,343,1.7,20],
+  ['Holywell Music Room',644.3,-21.58,345,1.7,16],
+  ['Turf Tavern',646.64,23.15,347,1.7,15],
+  ['Holywell Street',836.46,-5.3,247,1.7,13],
+  ['New College from above',...wykeham(52,64),8,120,-48],
+  ['New College plan',752,63,0,235,-89.95],
+  ['Long Wall Street',967,170,343,1.69,8],
+  ['Rose Lane Nursery',971.29,390.7,301,1.7,9],
+  ['Meadow Cottages',942.76,449.52,271,1.68,12],
+  ['Magdalen College School',971,280,20,1.69,19],
+  ['Magdalen College',1018,304,113,1.7,10],
+  ['Magdalen Tower',...bridge(14,3.8),323,1.7,17],
+  ['Magdalen Cloister',...court(49,-43),294,1.7,15],
+  ['The New Building',...court(29,-92),26,1.7,9],
+  ['Magdalen from above',1085,480,2,221,-49],
+  ['Magdalen plan',1060,309,0,351,-89.95],
+  ['View from Magdalen Tower',1081.62,341.69,295,37.8,-11.8]
+]
