@@ -1,3 +1,5 @@
+import {arch} from '../central/highSouthStone.js'
+import {eagleAndChild} from './eagle.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -90,7 +92,7 @@ export function gilesWest(s){
     if(col===brick||style==='bath'||style==='gothic')masonry(p,0,(h-.79)/2,-depth/2,w,h+.79,depth,col,0,col===brick?'brick':'ashlar')
     else p.box(0,(h-.79)/2,-depth/2,w,h+.79,depth,col)
     p.block(0,-depth/2,w,depth)
-    roof(p,0,h,-depth/2,w,depth,r,style==='old'?'#775d50':slate,col)
+    if(r)roof(p,0,h,-depth/2,w,depth,r,style==='old'?'#775d50':slate,col)
     for(let k of (w>12?two:[1])){
       let sx=k*(w/2-.62),sz=-depth*.52
       p.box(sx,h+r,sz,1.14,3.19,.796,brick)
@@ -120,11 +122,12 @@ export function gilesWest(s){
           continue
         }
       }
-      let v=Math.min(w/n*.558,1.487),hh=Math.min(h/f*.57,j===f-1?1.469:2.118)
-      const arch=(!j&&(style==='bath'||style==='balcony'))||style==='roman'
+      const v=style==='wide'&&j===1?2.18:Math.min(w/n*.558,1.487)
+      const hh=Math.min(h/f*.57,j===f-1?1.469:2.118)
+      const arched=style==='roman'||(!j&&(style==='bath'||style==='balcony'))||(style==='pair'&&j===1)
       const bay=(style==='gothic'&&i%2===0||style==='old'&&i===1)&&j===1
       if(bay)p.box(a,y,.365,v+.582,h/f,.804,col)
-      sash(p,a,y, bay?.764:0,v,hh,style==='old'?oak:pale,style==='gothic'?2:3,arch)
+      sash(p,a,y, bay?.764:0,v,hh,style==='old'?oak:pale,style==='gothic'?2:3,arched)
       if(style==='gothic'||style==='bath')p.box(a,y+hh/2+.21,.119,v+.43,.136,.396,pale)
     }
     if(style==='balcony'||style==='bath'||style==='pair'){
@@ -157,6 +160,8 @@ export function gilesWest(s){
   next(104.83,-419.64,10.68,8.37,2.75,'#d8bfae',2,3,'','',green)
   next(106.69,-411.57,11.26,9.13,2.73,white,3,3,'','G. BLAKE & CO.',oak)
   next(107.72,-406.68,10.41,9.16,2.67,white,2,3,'','A. T. WALKER','#3b4549','jars')
+  // The entrance to Bridgwater’s Yard beside 33A.
+  a=[108.13,-405.19]
   for(let [x,z] of [[109.21,-400.71],[110.83,-394.78],[112.56,-388.37]])next(x,z,11.87,11.89,3.25,buff,3,3,'bath')
   a=[114.09,-386.21]
   next(117.86,-374.11,13.54,10.51,2.15,buff,5,3,'central',null,'#2f3e51')
@@ -178,28 +183,63 @@ export function gilesWest(s){
   p=next(144.51,-288.89,10.19,8.99,2.29,white,3,3,'')
   p.sign('W   P   1660',1.51,7.56,.14,1.259,.39,white,oak)
   next(146.07,-282.57,10.06,10.65,2.82,'#b5926c',2,3,'')
-  next(149.13,-267.27,11.22,10.65,3.16,white,4,3,'pair')
-  // The Eagle & Child, trades and the grocery on Alfred Street
-  a=[150.03,-262.89]
-  p=next(151.91,-253.24,9.67,6.8,3.78,white,3,2,'pub',null,oak)
-  p.sign('THE EAGLE AND CHILD',.19,3.361,.175,6.97,.505,white,iron)
-  p.beam(2.97,5.13,0,2.97,5.13,1.72,.073,iron)
+  // Nos. 45–46: recessed iron balcony, first-floor arches and paired
+  // doors in the view north from Matthews (POX0108738, c.1915).
+  p=next(149.13,-267.27,11.22,10.65,3.16,'#e5dfcf',4,3,'pair')
   for(let k of two){
-    p.beam(2.97,5.14,.985+k*.461,2.97,4.91,.985+k*.461,.031,iron)
-    p.sign('EAGLE & CHILD',2.97+.062*k,4.54,.985,1.36,.77,green,gold,k*pi/2)
+    for(let j=0;j<25;j++)p.box(k*7.34,.27+j*.417,.033,j%2?.58:.94,.384,.183,white)
+    p.box(k*5.82,1.48,.21,2.47,2.74,.42,white)
+    sash(p,k*5.82,1.57,.42,1.92,1.94)
+    p.box(k*5.82,2.9,.24,2.65,.19,.76,ash)
   }
-  p.box(2.97,4.54,.985,.109,.77,1.36,green)
-  flank(p,9.83,9.67,1,3,2,6.8)
-  next(152.79,-248.54,10.56,8.23,2.08,'#b8a685',1,3,'','M. E. BELLAMY',oak,'pictures')
-  next(153.59,-244.27,10.56,8.23,2.08,'#b8a685',1,3,'','F. W. GIBBS','#5f3931','jars')
-  next(154.38,-240.21,9.23,8.99,2.64,white,1,3,'roman','F. MATTHEWS',green,'jars')
-  next(155.58,-233.13,11.38,6.96,3.59,buff,2,2,'twin','J. LISEMORE',oak,'jars')
+  // The Eagle & Child, trades and the grocery on Alfred Street
+  eagleAndChild(s)
+  // Insall, 49–51 St Giles, pp.21–22, pl.2.21, Minn c.1910.
+  // Bellamy recorded 1896, Godfrey by 1898. Twin gables above one
+  // stone cornice. The southern first-floor sash was widened earlier.
+  a=[151.68,-254.42]
+  for(const [x,z,name,c,kind,style] of [[152.69,-249.35,'M. E. BELLAMY',oak,'pictures',''],[153.59,-244.27,'F. W. GIBBS','#5f3931','jars','wide']]){
+    const w=Math.hypot(x-a[0],z-a[1])
+    p=next(x,z,9.45,9.36,0,ash,1,3,style,name,c,kind)
+    p.gable(0,9.36,-4.71,9.52,2.18,w,white,pi/2)
+    for(const k of two){
+      p.box(k*w/4,10.45,-4.72,Math.hypot(w/2,2.18),.15,9.48,slate,0,-k*Math.atan2(4.36,w))
+      p.beam(k*w/2,9.41,.039,0,11.61,.039,.14,pale)
+    }
+    p.box(0,9.32,.11,w,.23,.48,buff)
+    p.box(0,6.68,.114,w,.174,.39,buff)
+  }
+  // Oxford History, Nos 52 and 53–54. Tanner's 1868 shop is the tall,
+  // narrow one with three pairs of round lights in Minn's photograph.
+  p=next(154.33,-240.49,9.23,12.48,0,brick,0,4,'','F. MATTHEWS',green,'jars')
+  p.gable(0,12.48,-4.61,9.23,1.97,3.85,brick,pi/2)
+  for(const k of two){
+    p.box(k*.963,13.47,-4.61,2.91,.141,9.47,slate,0,-k*.797)
+    p.beam(k*1.98,12.48,.118,0,14.54,.118,.194,white)
+    p.box(k*1.81,6.31,.028,.197,12.52,.24,buff)
+  }
+  for(const y of [4.66,7.93,11.17]){
+    for(const k of two)sash(p,k*.53,y,0,.74,1.56,buff,2,true)
+    p.box(0,y-1.13,.1,3.88,.153,.33,buff)
+    arch(p,0,y+.38,1.32,1.27,.148,.153,white)
+  }
+  // The overhanging bay spans the entry to Drewett's Yard.
+  a=[154.62,-239.06]
+  p=next(156,-231.42,10.55,6.96,3.59,buff,2,2,'twin','J. LISEMORE',oak,'jars')
+  p.box(4.59,4.92,-4.53,1.51,4.07,9.06,buff)
+  p.box(4.59,7,-4.53,1.66,.15,9.24,slate)
+  p.sign('DREWETT’S YARD',4.59,3.14,.05,1.46,.25,iron,white)
+  for(const x of [-1.94,1.94]){
+    p.box(x,5.02,.39,2.56,2.96,.76,white)
+    sash(p,x,5.03,.77,2.16,2.11,white,4)
+    p.box(x,6.55,.38,2.78,.17,1.08,slate)
+  }
   next(156.79,-226.31,10.03,10.36,2.93,white,3,3,'central')
   p=next(159.65,-219.86,13.45,10.48,2.91,white,2,3,'mansard','MRS A. COOK   •   TEA & GROCERY',green,'jars')
   flank(p,7.05,13.45,-1,4,3,10.48)
   // Original houses before Pusey's 1912 chapel, the 1918 library
-  // and the Dominican priory. The commercial passage to Wyatt's Yard
-  // separates 73 from the Taylorian.
+  // and the Dominican priory. The University acquired the former
+  // Wyatt's Yard beyond No. 73 in 1883.
   a=[161.39,-210.82]
   p=next(163.93,-202.78,12.12,9.81,2.68,buff,3,3,'','W. FORSHAW   •   PHOTOGRAPHER',oak,'pictures')
   flank(p,8.43,12.12,1,3,3,9.81)

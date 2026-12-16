@@ -23,6 +23,9 @@ import {press} from '../university/press.js'
 import {rewley} from './west/rewley.js'
 import {stJohns} from '../colleges/stJohns.js'
 import {wadham} from '../colleges/wadham.js'
+import {alfred} from './north/alfred.js'
+import {stJohnStreet} from './north/stJohnStreet.js'
+import {wellington} from './north/wellington.js'
 import {gilesWest} from './north/gilesWest.js'
 import {gilesEast} from './north/gilesEast.js'
 import {universityMuseum} from '../university/universityMuseum.js'
@@ -117,6 +120,20 @@ export const westPlaces=[
   view('Beaumont Street',70,-10,266,8),
   view('Randolph Hotel',168,-31,112,14),
   view('Ashmolean Museum',175,-30,346,14),
+  view('Taylor Institution',242,-57,280,13),
+  view('Ashmolean galleries',109,-142,144,-35,57),
+  view('Ashmolean to Somerville',172,128,343,-49,382),
+  view('St Giles yards from above',89,-205,337,-89.95,270),
+  view('St John Street',74,-45,344,8),
+  view('Clarendon Press Institute',-61,-190,75,17),
+  view('Alfred Street',43,-174,69,6),
+  view('Alfred Lane',110,-131,23,-37,58),
+  view('St Giles shops',172,-236,299,12),
+  view('Wellington Place',130,-258.92,248,6),
+  view('Eagle and Child Yard',119,-241.8,249,6),
+  view('Wellington Square',12,-270,318,7),
+  view('Wellington Square from above',61,-221,333,-47,94),
+  view('Little Clarendon Street',22,-388.6,57,8),
   view('Merton College from above',738,441,0,-89.95,198),
   view('Oxford from above',373,972,355,-58,1000),
   view('Thames valley',300,3000,0,-45,2900),
@@ -205,6 +222,9 @@ export function west(s){
   balliol(lots)
   stJohns(lots)
   wadham(lots)
+  stJohnStreet(lots)
+  wellington(lots)
+  alfred(lots)
   gilesWest(lots)
   gilesEast(lots)
   universityMuseum(lots)

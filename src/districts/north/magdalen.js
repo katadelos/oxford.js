@@ -136,5 +136,33 @@ function memorial(s){
 export function magdalen(s){
   church(s)
   memorial(s)
+  railings(s)
   for(const [x,z,h] of [[246,10,12],[258,9,10],[263,12,13],[251,48,9],[266,61,11]])tree(s,x,z,h)
+}
+
+// OS north sheet, “Lav.” The footprint is the entrance to the 1895
+// underground conveniences, not a house. Oxford History, Gentlemen's
+// public conveniences: Jackson's Oxford Journal, 12 Oct 1895, the
+// 1920s street view and Lucy's ironwork detail. The cab shelter was
+// still at the north end in 1897. Model only the part above ground.
+function railings(s){
+  const f=placed(s.level(227.33,-67.83),227.33,-67.83,.195,0)
+  const iron='#303632'
+  f.block(0,0,3.79,7.62)
+  f.box(0,-.19,0,4.27,.57,8.41,stone)
+  f.box(0,.106,0,3.47,.057,7.44,'#383530')
+  for(const k of both){
+    const side=placed(f,k*1.86,0,k*pi/2,0)
+    const end=placed(f,0,k*3.77,k>0?0:pi,0)
+    for(const [g,w,n] of [[side,7.54,38],[end,3.72,19]]){
+      g.box(0,.13,0,w,.26,.34,stone)
+      for(const y of [.47,1.17])g.box(0,y,0,w,.054,.07,iron)
+      for(let i=0;i<n;i++){
+        const x=w*(i/n-.5),r=i===0||i===19?.084:.034
+        g.box(x,.86,0,1.7*r,1.26,1.7*r,iron)
+        for(const y of [.47,.78,1.17,1.39])g.box(x,y,0,2*r+.05,.087,2*r+.05,iron,pi/4)
+        g.cyl(x,1.52,0,.006,r+.045,.19,iron,4)
+      }
+    }
+  }
 }

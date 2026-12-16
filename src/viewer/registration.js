@@ -66,7 +66,7 @@ export const townViews=[
   ['St John’s Canterbury Quad',311.44,-141.54,79,1.7,12],
   ['St John’s gardens',386,-190,253,1.7,5],
   ['St Giles',205,-128,279,1.7,13],
-  ['Eagle and Child',172,-249,286,1.7,12],
+  ['Eagle and Child',164,-260.5,263,1.7,13],
   ['Lamb and Flag',190,-280,76,1.7,10],
   ['St Giles Church',144,-460,347,1.7,16],
   ['St Giles from above',216,-75,350,210,-48],

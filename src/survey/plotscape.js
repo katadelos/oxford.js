@@ -46,6 +46,9 @@ export function plotscape(scene){
   for(const p of [[262,-93],[479,-156],[514,-65],[540,-14],[550,19],[485,55],[417,87],[294,121],[266,109],[280,62]])g.lineTo(...p)
   g.closePath();g.fill()
   for(const grounds of [
+    // The hand-traced courts and gardens west of St Giles replace the
+    // later ranges on the plate, including the two twentieth-century quads.
+    [[-84,-389],[95,-450],[206,-40],[-44,-7],[-60,-233]],
     [[-119,-453],[-16,-533],[61,-571],[75,-539],[36,-523],[45,-459],[-90,-408]],
     [[699,-141],[739,-141],[739,-54],[699,-54]],
     [[566,-336],[686,-389],[726,-238],[601,-205]],
