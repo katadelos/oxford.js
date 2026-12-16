@@ -9,7 +9,7 @@ export const gilesRoads=[gilesAvenue,woodstock,banbury,parks,museumRoad,
   // St John's Road before the change to St Bernard's. The stagger
   // across Woodstock Road continues into Bevington Road.
   [[[-395,-763],[-338.6,-776.7],[-276,-789.9],[-227.3,-801.4],[-149.3,-819.6],[-124.8,-824.4],[-84,-834.8],[-59,-842]],7.7,true],
-  [[[-300.8,-629],[-264,-658.7],[-210.5,-697.2],[-140.7,-747.5],[-99.3,-777.3],[-79,-788],[-37,-799]],8.8,true],
+  [[[-296.8,-625.5],[-264,-658.7],[-210.5,-697.2],[-140.7,-747.5],[-99.3,-777.3],[-79,-788],[-37,-799]],8.8,true],
   [[[-331.8,-660.4],[-288,-691.9],[-221.4,-739.9],[-164.6,-780.8],[-140.7,-747.5]],5.4,true],
   [[[-243.1,-633.1],[-264,-658.7],[-288,-691.9],[-305.1,-714.1],[-331,-741]],3.3,true],
   // Little Clarendon Street, the approach to Wellington Square and its

@@ -149,10 +149,6 @@ function walton(s){
   row(s,[-352.5,-694.16],[-335.48,-670.62],6,9.37,8.64,2.65,stock,6,12)
   row(s,[-323,-660.7],[-301.18,-638.12],6,11.19,9.06,2.92,stock,6,9)
   row(s,[-293.06,-628.6],[-267.54,-603.71],7,10.19,8.67,2.86,red,7,8)
-  // West of the crossing, close the gaps between the existing Jericho
-  // rows with the returning shop, back court and passage to the cemetery.
-  row(s,[-311.6,-630.1],[-334.5,-653.65],6,8.32,6.21,2.28,stock,2)
-  row(s,[-342,-662.64],[-355.33,-679.22],4,9,6.01,2.42,red)
   // The large blocks beside Walton on the late OS plate postdate the
   // 1924 plan. Jericho Study, appendix 2 pp.2–3, plots 19–27. Retain
   // the enclosure, grass, tree line and Walton entrance of the earlier plan.

@@ -1,3 +1,6 @@
+import {jerichoPoint} from './west/jerichoCourts.js'
+import {jerichoWharf} from './west/jerichoWharf.js'
+import {jerichoWalton} from './west/jerichoWalton.js'
 import {banburySouth} from './north/banburySouth.js'
 import {bevington} from './north/bevington.js'
 import {waltonManor} from './north/waltonManor.js'
@@ -195,6 +198,28 @@ export const westPlaces=[
   view('Walton Street',-74,-330,340,9),
   view('Oxford University Press',-139.44,-450.74,228,13),
   view('Clarendon Press court',-175.82,-417.92,48,12),
+  view('Albert Street',...jerichoPoint(99.1,-73),278,11),
+  view('Cranham Street',...jerichoPoint(43,-100),66,10),
+  view('Juxon Street School',...jerichoPoint(245,-195),111,10),
+  view('Allam Street',...jerichoPoint(104,-150),205,11),
+  view('Northern Jericho',...jerichoPoint(117,3),334,-49,153),
+  view('Great Clarendon Street',...jerichoPoint(114,71.4),50,6),
+  view('Union Street',...jerichoPoint(180,72),307,9),
+  view('Cardigan Street',...jerichoPoint(67,-3),232,10),
+  view('Jericho Gardens',...jerichoPoint(216.25,-59),142,7),
+  view('Cranham Terrace',...jerichoPoint(174,-134),186,8),
+  view('Harcourt Arms',...jerichoPoint(176,-101),5,14),
+  view('Juxon Street',...jerichoPoint(128,-194),184,10),
+  view('Victor Street',...jerichoPoint(32,-52.5),52,6),
+  view('Bookbinders Arms',...jerichoPoint(.8,-54),93,10),
+  view('Jericho House',-261.5,-590.9,278,10),
+  view('Walton traders',-208.15,-517.42,261,9),
+  view('King Street',-233.33,-548.51,231,6),
+  view('University Ink Works',-577,-594,65,7),
+  view('Tallow Factory',-549,-482,279,8),
+  view('Mount Street timber yard',-576,-448,136,5),
+  view('Ferry House',-583,-367,99,4),
+  view('Jericho Wharf from above',-601,-276,42,-38,70),
   view('Jericho',-275,-228,324,8),
   view('Jericho terraces',-338,-460,50,7),
   view('St Barnabas Church',-537,-314,52,19),
@@ -222,6 +247,8 @@ export function west(s){
   navigation(lots)
   worcesterGrounds(lots)
   jericho(lots)
+  jerichoWharf(lots)
+  jerichoWalton(lots)
   sepulchre(lots)
   barnabas(lots)
   press(lots)
