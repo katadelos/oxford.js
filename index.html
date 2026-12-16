@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <link id="terrain" rel="preload" as="fetch" crossorigin href="src/data/terrain.bin">
 <style>
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#212923;z-index:10}
+#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;background:#212923;z-index:10}
 *{box-sizing:border-box}body{margin:0;background:#212923;color:#fff6dc;font:16px Georgia}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 nav,footer{position:fixed;display:flex;align-items:center;gap:6px;left:16px;flex-wrap:wrap;right:12px;pointer-events:none}nav{top:16px}footer{bottom:16px}
 button,select,strong,a,small{pointer-events:auto;background:#172722ed;color:inherit;border:1px solid #f9dfab50;border-radius:6px;padding:10px 14px;font:inherit;text-decoration:none}strong{font-weight:normal;color:#f5d493}button,a,select{cursor:pointer}button:hover,a:hover{background:#405648}small{font:13px system-ui}
@@ -62,8 +62,8 @@ body.walking #scale{display:none}
  body.mobile #blend{top:max(110px,calc(env(safe-area-inset-top) + 100px));max-height:calc(100dvh - 120px);overflow:auto}
 }
 </style>
+<div id="loading" role="status"><span>Loading Oxford…</span><button hidden>Retry</button></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
-<div id="loading" role="status">Loading Oxford…</div>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
 <nav><strong>oxford.js</strong><select aria-label="Viewpoint"></select><button id="mode">Walk</button><button id="survey" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)">OS map</button><select id="time" aria-label="Time of day" title="Time of day"></select><select id="weather" aria-label="Weather" title="Weather"></select></nav>
 <footer><small>Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to fly</small><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></footer>
@@ -77,5 +77,16 @@ body.walking #scale{display:none}
 <p><button id="plots" aria-pressed="false">Plot outlines</button> Red plots · Blue road centres</p>
 <p>OS 25 inch · National Library of Scotland<br>Includes revisions after 1897</p>
 </section>
-<script type="module" src="./src/app.js"></script>
+<script type="module">
+  import('./src/app.js').catch(error=>{
+    console.error(error)
+    const loading=document.getElementById('loading')
+    loading.querySelector('span').textContent=error.status
+      ?'Could not load the terrain (HTTP '+error.status+').'
+      :'Oxford could not start. Please try again.'
+    const retry=loading.querySelector('button')
+    retry.onclick=()=>location.reload()
+    retry.hidden=false
+  })
+</script>
 </html>

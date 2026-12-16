@@ -20,7 +20,7 @@ def uri(data, mime):
 def main():
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
-    entry = re.search(r'<script type="module" src="([^"]+)"></script>', html)
+    entry = re.search(r"""import\(['"](\./[^'"]+\.js)['"]\)""", html)
     if not import_map or not entry:
         raise SystemExit('index.html must specify an import map and a module entry point')
     aliases = {
@@ -28,12 +28,10 @@ def main():
         for name, path in json.loads(import_map[1])['imports'].items()
     }
     imports = {}
-    modules = []
 
     def bundle(path):
         key = aliases.get(path) or 'oxford/' + path.relative_to(ROOT).as_posix()
         if key not in imports:
-            modules.append(path.relative_to(ROOT))
             imports[key] = None  # Reserve the name before following cyclic imports.
 
             def link(match):
@@ -47,23 +45,22 @@ def main():
     for path in aliases:
         bundle(path)
     module = bundle((ROOT / entry[1]).resolve())
-    # Serve ordinary modules over HTTP. Preload the graph in parallel and
-    # leave the survey images as URLs until the map control requests them.
+    # Both builds carry the complete module graph in the entry page.
+    # A cold start on Pages shouldn't need a request for every source file.
+    html = html.replace(entry[0], f'import("{module}")')
+    packed = json.dumps({'imports': imports}, separators=(',', ':'))
+    html = html.replace(import_map[0], f'<script type="importmap">{packed}</script>')
+
     if SITE.exists():
         shutil.rmtree(SITE)
-    for path in [*modules, *MAP.findall(html), TERRAIN, 'lib/LICENSE']:
+    for path in [*MAP.findall(html), TERRAIN, 'lib/LICENSE']:
         dest = SITE / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, dest)
-    preload = ''.join(f'<link rel="modulepreload" href="./{path.as_posix()}">\n' for path in modules)
-    site = html.replace(import_map[0], import_map[0] + '\n' + preload)
-    (SITE / 'index.html').write_text(site, encoding='utf-8')
+    (SITE / 'index.html').write_text(html, encoding='utf-8')
 
-    html = html.replace(entry[0], f'<script type="module" >import "{module}"</script>')
     html = MAP.sub(lambda m: uri((ROOT / m[0]).read_bytes(), 'image/webp'), html)
     html = html.replace(TERRAIN, uri((ROOT / TERRAIN).read_bytes(), 'application/octet-stream'))
-    packed = json.dumps({'imports': imports}, separators=(',', ':'))
-    html = html.replace(import_map[0], f'<script type="importmap">{packed}</script>')
     OUTPUT.write_text(html, encoding='utf-8')
     print(f'Built {SITE.relative_to(ROOT)}/ and {OUTPUT.relative_to(ROOT)} with {len(imports)} modules')
 

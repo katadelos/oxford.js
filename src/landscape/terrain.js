@@ -2,6 +2,7 @@ import {valleyBed,basin,berth} from '../water/valley.js'
 import {pound,lower,sheepwash} from '../survey/canalSurvey.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {grid,world} from '../survey/southRoads.js'
+import {fetchRaster} from '../core/raster.js'
 import * as T from 'three'
 import {extent} from '../data/heights.js'
 
@@ -75,8 +76,7 @@ function buildField(samples){
 // a metre and the surrounding valley in centimetres. Keep only the
 // valley samples once the town grid has been graded.
 async function readTerrain(){
-  const response=await fetch(document.getElementById('terrain').href)
-  if(!response.ok)throw new Error('Cannot load terrain')
+  const response=await fetchRaster(document.getElementById('terrain').href)
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
   const samples=new Uint16Array(await new Response(stream).arrayBuffer())
   valley=samples.slice(n*rows)

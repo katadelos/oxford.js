@@ -102,7 +102,7 @@ export function streetAtlas(){
   raster(document.getElementById('blend').dataset.cover,1024).then(image=>{
     cover.image=image
     cover.needsUpdate=true
-  })
+  }).catch(error=>console.warn('Ground cover unavailable',error))
   cover.flipY=false
   return {atlas,stone:setts(),cover}
 }
