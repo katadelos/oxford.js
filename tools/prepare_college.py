@@ -37,9 +37,9 @@ def piece(xy):
     return image
 
 
-def plate(name, west, north, span):
+def plate(name, west, north, width, height):
     def corners():
-        return [pixel(west + i*span, north + j*span)
+        return [pixel(west + i*width, north + j*height)
                 for i,j in [(0,0), (0,1), (1,1), (1,0)]]
 
     points = corners()
@@ -52,11 +52,11 @@ def plate(name, west, north, span):
         for (x, y), image in zip(positions, pool.map(piece, positions)):
             mosaic.paste(image, ((x - x0)*256, (y - y0)*256))
     quad = tuple(v for x,y in points for v in (x-x0*256, y-y0*256))
-    projected = mosaic.transform((3*span, 3*span), Image.Transform.QUAD, quad, Image.Resampling.BICUBIC)
+    projected = mosaic.transform((3*width, 3*height), Image.Transform.QUAD, quad, Image.Resampling.BICUBIC)
     projected.save(MAPS / name, quality=95)
 
 
 if __name__ == '__main__':
     Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)
-    plate('east.webp', 600, -100, 1050)
-    plate('college.webp', 150, 300, 1000)
+    plate('east.webp', 600, -100, 1050, 1050)
+    plate('college.webp', -200, 300, 1350, 1000)

@@ -1,3 +1,5 @@
+import {ebbesRoads} from '../districts/west/ebbes.js'
+import {friarsRoads} from '../districts/west/friars.js'
 import {crossStreets} from './stCrossSurvey.js'
 import {manorRoads} from './manorRoads.js'
 import {mansfieldRoads} from '../colleges/mansfield.js'
@@ -47,6 +49,8 @@ export function plotscape(scene){
   for(const p of [[262,-93],[479,-156],[514,-65],[540,-14],[550,19],[485,55],[417,87],[294,121],[266,109],[280,62]])g.lineTo(...p)
   g.closePath();g.fill()
   for(const grounds of [
+    // Castle Ditch, the schools and the courts behind Queen Street.
+    [[-74,392],[48,351],[165,366],[285,355],[294,495],[-74,495]],
     // The hand-traced courts and gardens west of St Giles replace the
     // later ranges on the plate, including the two twentieth-century quads.
     [[-84,-389],[95,-450],[206,-40],[-44,-7],[-60,-233]],
@@ -159,7 +163,7 @@ export function plotscape(scene){
   const rails=[marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
-  for(const street of [...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
+  for(const street of [...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
     const [line,width]=street
     const walk=width?Math.min(2.26,width*.19):1.73
     const normals=line.slice(1).map(([a,b],i)=>{

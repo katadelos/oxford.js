@@ -1,12 +1,12 @@
 # oxford.js
 
-Reconstruct the place as it stood in **1897**. A connected, walkable street establishes coverage. Historical and visual fidelity require evidence for each recognisable frontage.
+Reconstruct the place at any point from **1897 through 1914**, inclusive. Maps, photographs, directories and other sources from throughout this period are equally valid. An exact 1897 match is unnecessary. Where the evidence shows changes within the period, choose a coherent date for the site and note it alongside the model. A connected, walkable street establishes coverage. Historical and visual fidelity require evidence for each recognisable frontage.
 
 ## Start with the evidence
 
 1. Read the [Oxford research guide](research_material/README.md) for dated maps, photo collections, directories, building records and worked examples. Search the place, street and neighbours in `src/` for existing survey points and source notes. Skip the generated `src/data/` and packed HTML when searching.
-2. Locate the plot on the [1876 town plans](https://www.oxfordshirehistory.org.uk/public/maps/oxford_OS500_map.htm) and the viewer’s **OS map**. Compare revisions on either side of 1897. The bundled 25-inch mosaic includes later changes. Preserve street bends, width changes, offsets, entrances, courts and passages.
-3. Match a dated image to a sightline, verify the street numbering and check the occupier against a directory. Use Earth, Street View and Environment Agency LiDAR to measure surviving fabric. Check for later alterations before carrying any modern detail into 1897.
+2. Locate the plot on the [1876 town plans](https://www.oxfordshirehistory.org.uk/public/maps/oxford_OS500_map.htm) and the viewer’s **OS map**. Compare revisions across and around the period. The bundled 25-inch mosaic includes later changes. Preserve street bends, width changes, offsets, entrances, courts and passages.
+3. Match a dated image to a sightline, verify the street numbering and check the occupier against a directory. Use Earth, Street View and Environment Agency LiDAR to measure surviving fabric. Check for later alterations before carrying any modern detail into the model.
 4. Put concise source references and material uncertainties beside the model. Give the sheet, plate, page or archive ID and the date where available. Report which sources and views you actually examined and what remains approximate. A comparison link alone does not establish that the image was inspected.
 
 ## Measure with the Earth tile extractor

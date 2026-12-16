@@ -1,3 +1,6 @@
+import {ebbes} from './west/ebbes.js'
+import {friars} from './west/friars.js'
+import {castleStreet} from './west/castleStreet.js'
 import {jerichoPoint} from './west/jerichoCourts.js'
 import {jerichoWharf} from './west/jerichoWharf.js'
 import {jerichoWalton} from './west/jerichoWalton.js'
@@ -179,9 +182,10 @@ export const westPlaces=[
   view('Queen Street',204,366,76),
   view('Wilberforce Hotel',247,361,346,24),
   view('New Road',12,282,297,5),
-  view('Prison gate',23,327,211,9),
-  view('County Hall',69,326,212,12),
-  view('Castle mound',-29,304,205,-8,19.65),
+  view('Prison gate',27,337,205,11),
+  view('County Hall',68,319,212,12),
+  view('County Hall from New Road',85,321,274,10),
+  view('Castle mound',-29,304,151,-8,19.65),
   view('St George’s Tower',-72,334,170,17),
   view('Castle Mill',-119,351,119,9),
   view('Tidmarsh Lane',-112,237,117,9),
@@ -230,7 +234,33 @@ export const westPlaces=[
   view('Jericho from above',-392,-133,345,-49,292),
   view('Swan Bridge',-59,422,299,4),
   view('St Thomas’s',-353,351,264,7),
-  view('Castle from above',-70,412,23,-37,76)
+  view('St George’s Tower',-72,334,170,17),
+  view('Castle yards',-12,421,22,-24,21),
+  view('Castle from above',-113,502,40,-40,140),
+  view('Castle Street',122,388,250,10),
+  view('Castle Ditch',16,457,279,7),
+  view('Queen Street courts',143,511,3,-52,107),
+  view('St Ebbe’s plan',128,589,0,-89.95,387),
+  view('Salvation Army Citadel',95,410,294,17),
+  view('Church Street',164,466,267,9),
+  view('St Ebbe’s Street',211,433,340,8),
+  view('Castle to the Friars',90,882,359,-48,427),
+  view('Paradise Square',-20,565,68,6),
+  view('St Ebbe’s Church',220,492,317,17),
+  view('Paradise Street',-14,475,41,9),
+  view('Blackfriars Road',-33,791,65,6),
+  view('Holy Trinity Church',9,768,95,14),
+  view('Trinity Street',15,769,159,6),
+  view('St Ebbe’s from above',-93,812,43,-43,190),
+  view('Gas Street',141,758,248,8),
+  view('Littlegate Street',211,618,2,7),
+  view('Commercial Road',185,645,138,12),
+  view('Friars Wharf',195,733,147,7),
+  view('Speedwell Street',251,721,85,7),
+  view('Cambridge Terrace',253,654,83,7),
+  view('Cromwell Street',337,710,172,7),
+  view('Thames Street',390,864,274,7),
+  view('Friars district',195,843,32,-46,177)
 ]
 export function west(s){
   const [x,z]=world(0,0)
@@ -247,6 +277,9 @@ export function west(s){
   hythe(lots)
   navigation(lots)
   worcesterGrounds(lots)
+  friars(lots)
+  ebbes(lots)
+  castleStreet(lots)
   jericho(lots)
   jerichoWharf(lots)
   jerichoWalton(lots)

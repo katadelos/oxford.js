@@ -2,6 +2,7 @@ import {basin,berth} from '../../water/valley.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from './castle.js'
+import {face,sash,pitch} from '../central/highSouthStone.js'
 // The Castle Mill was still working in 1897. Its lost elevations and the
 // wharf buildings here are interpretations. County Hall follows HE 1047201.
 const stone='#b6a589',trim='#decbab',iron='#353633',slate='#514f50',brick='#96563e',glass='#324042'
@@ -54,11 +55,13 @@ function frontage(s,x,z,bearing){
   return {builder:s,bearing,point,box,body,cylinder,prism}
 }
 function countyHall(s){
-  // HE 1047201: Plowman's five-bay single-storey front, with round
-  // headed Georgian sashes, paired fasces lights and curved screens.
-  const {box,body,cylinder,point}=frontage(s,-323,42,.55)
+  // HE 1047201 and Oxfordshire County Council's County Hall commemorative
+  // collection, New Road postcard c.1910: two tiers of turreted porch,
+  // paired fasces lights, iron enclosure and stone gate standards.
+  const {box,body,cylinder,point}=frontage(s,0,0,.55)
   body(0,9,31,10.4,18,stone)
-  body(0,-1,7,12,3,stone)
+  body(0,-1,7,13.44,3,stone)
+  body(0,-3.05,9.04,6.96,1.73,stone)
   for(const y of [.6,1.15,8.95,9.34,10.42])box(0,y,0,31.5,.23,.53,trim)
   box(0,10.45,9,30.2,.15,17.2,slate)
   function arch(u,y,v,r,w){
@@ -93,52 +96,97 @@ function countyHall(s){
       box(u*k,6.62,-.38,.12,1.67,.08,iron)
       box(u*k,6.88,-.38,.59,.13,.08,iron)
     }
-    for(const x of [3.54*k,24*k]){
-      const v=Math.abs(x)>10?-5:-2.13,h=v===-5?6.4:13
-      cylinder(x,h/2,v,1.31,1.4,h,stone,14)
-      for(const y of [.5,h-1,h-.35,h])cylinder(x,y,v,1.51,1.51,.18,trim,14)
+    for(const [u,v,h,r] of [[3.35,-2.13,14.26,.86],[4.51,-3.36,8.41,1.09],[19.56,-2.42,5.7,1.19]]){
+      const x=k*u
+      cylinder(x,h/2-.39,v,r,r+.07,h+.78,stone,16)
+      cylinder(x,h-.69,v,r+.31,r+.31,1.41,stone,16)
+      for(const y of [.5,h-1.48,h-.35,h])cylinder(x,y,v,r+.38,r+.38,.18,trim,16)
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4
-        box(x+1.14*Math.sin(a),h+.36,v+1.14*Math.cos(a),.57,.72,.37,stone,a)
-        if(i%2===0)box(x+1.34*Math.sin(a),h-2.5,v+1.34*Math.cos(a),.19,1.63,.08,iron,a)
+        box(x+(r+.14)*Math.sin(a),h+.36,v+(r+.14)*Math.cos(a),.57,.72,.37,stone,a)
+        box(x+(r+.09)*Math.sin(a),h-1.81,v+(r+.09)*Math.cos(a),.31,.68,.33,trim,a)
+        if(i%2===0)box(x+r*Math.sin(a),h-2.92,v+r*Math.cos(a),.16,1.29,.12,iron,a)
       }
-      s.block(...point(x,v),2.65,2.65)
+      s.block(...point(x,v),r*2,r*2)
     }
-    for(let i=0;i<11;i++){
-      const a=i*.1,u=k*(15+10.5*Math.sin(a)),v=-10.5*(1-Math.cos(a))
-      box(u,1.82,v,1.17,3.64,.69,stone,k*a)
-      box(u,3.65,v,1.17,.21,.86,trim,k*a)
-      box(u,4,v,.56,.72,.71,stone,k*a)
+    for(let i=0;i<6;i++){
+      const a=i*.172,u=k*(15.15+5.7*Math.sin(a)),v=-5.7*(1-Math.cos(a))
+      box(u,2.09,v,1.17,4.69,.69,stone,k*a)
+      box(u,4.46,v,1.17,.21,.86,trim,k*a)
+      box(u,4.91,v,.56,.72,.71,stone,k*a)
       s.block(...point(u,v),1,.8)
     }
     for(let i=0;i<11;i++){
       const u=(i+.5)*.17,h=3.6+Math.sqrt(3.6-u*u)
-      box(k*u,h/2,-2.56,.162,h,.18,i%2?'#614533':'#543d2e')
+      box(k*u,h/2-.31,-3.98,.171,h+.62,.18,i%2?'#614533':'#543d2e')
     }
-    for(const y of [.5,2.87])box(k,y,-2.71,1.78,.14,.12,iron)
-    for(const r of [2.11,2.45])cylinder(k*r,1.8,-2.71,.17,.2,3.6,trim)
-    for(let i=-2;i<=2;i++)cylinder(k*2.84+i*.073,1.68,-3.45,.042,.047,3.36,iron)
-    for(const h of [.4,1.5,3.22])cylinder(k*2.84,h,-3.45,.23,.23,.13,'#917547')
-    cylinder(k*2.84,3.74,-3.45,.39,.19,.84,'#f3e7bf',6)
-    cylinder(k*2.84,4.32,-3.45,.06,.47,.36,iron,6)
+    for(const y of [.5,2.87])box(k,y,-4.12,1.78,.14,.12,iron)
+    for(const r of [2.11,2.45])cylinder(k*r,1.8,-4.12,.17,.2,3.6,trim)
+    for(let i=-2;i<=2;i++)cylinder(k*2.84+i*.073,1.69,-4.62,.039,.047,3.64,iron)
+    for(const h of [.4,1.5,3.41])cylinder(k*2.84,h,-4.62,.23,.23,.13,'#917547')
+    cylinder(k*2.84,3.93,-4.62,.39,.19,.84,'#f3e7bf',6)
+    cylinder(k*2.84,4.52,-4.62,.06,.47,.36,iron,6)
   }
-  for(const r of [2.11,2.45])arch(0,3.6,-2.73,r,.34)
-  for(let j=-2;j<=2;j++){
-    box(j*1.14,12.45,-2.22,.63,.91,.59,stone)
-    box(j*.75,9.03,-2.55,.22,1.86,.19,iron)
+  for(const r of [2.11,2.45,2.82])arch(0,3.6,-4.13,r,.278)
+  for(let j=-3;j<=3;j++){
+    box(j*.91,13.86,-2.27,.55,.91,.59,stone)
+    box(j*1.05,7.36,-3.69,.61,.86,.57,stone)
   }
-  for(const y of [6.6,11.6,12])box(0,y,-2.5,7.15,.23,.57,trim)
+  for(const y of [6.68,6.93])box(0,y,-3.92,8.71,.181,.54,trim)
+  for(const y of [12.91,13.38])box(0,y,-2.51,7.08,.23,.57,trim)
+  for(const r of [1.52,1.91])arch(0,10.08,-2.71,r,.27)
+  for(let j=-7;j<=7;j++){
+    const h=2.06+Math.sqrt(2.1-(j*.19)**2)
+    box(j*.19,8.02+h/2,-2.55,.19,h,.16,glass)
+    if(j%4===0)box(j*.19,8.02+h/2,-2.67,.087,h,.119,trim)
+  }
+  // The lower offices and record rooms behind the two courts follow
+  // POX0582104 and the 25-inch plate. Their roof forms are approximate.
+  const hall=face(s,0,0,-.55)
+  for(const k of [-1,1]){
+    const side=face(hall,k*15.52,9,k*Math.PI/2)
+    for(let i=-2;i<=2;i++)sash(side,3.22*i,5.34,1.49,3.58)
+    side.box(0,9.89,.07,18.24,.293,.44,trim)
+  }
+  const back=face(hall,0,18,0)
+  for(let i=-4;i<=4;i++)sash(back,i*3.23,8.12,1.36,2.17)
+  body(1.66,21.05,26,6.66,6.13,stone)
+  pitch(hall,1.66,6.66,21.05,26,6.13,1.61,slate,stone)
+  for(let j=-3;j<=3;j++)for(const h of [1.72,4.97])sash(face(hall,1.66,24.13),j*3.47,h,1.25,1.72)
+  box(0,10.76,9,5.16,.67,9.23,glass)
+  for(let i=-4;i<=4;i++)box(0,11.14,9+i*1.1,5.33,.11,.119,iron)
+}
+function enclosure(){
+  function fence(x,z,X,Z){
+    const w=Math.hypot(X-x,Z-z),f=site(0,0,(x+X)/2,(z+Z)/2,Math.atan2(Z-z,X-x))
+    f.box(0,-.18,0,w,1.21,.399,stone)
+    f.block(0,0,w,.38)
+    for(const y of [.4,1.03,2.08])f.box(0,y,0,w+.07,.089,.125,iron)
+    const n=Math.ceil(w/.256)
+    for(let i=0;i<=n;i++){
+      const a=(i/n-.5)*w
+      f.box(a,1.39,0,.041,2.04,.051,iron)
+      f.cyl(a,2.48,0,.004,.061,.184,iron,4)
+    }
+  }
+  fence(43.41,310.48,60.63,320.63)
+  fence(67.45,324.66,72.01,327.26)
+  for(const [x,z] of [[43.41,310.48],[60.63,320.63],[67.45,324.66],[72.01,327.26]]){
+    const f=site(0,0,x,z,.54)
+    f.box(0,.96,0,.69,2.76,.68,stone)
+    for(const h of [.24,2.07,2.31])f.box(0,h,0,.82,.153,.82,trim)
+    f.cyl(0,2.94,0,.071,.123,1.23,iron,8)
+    f.cyl(0,3.97,0,.41,.224,.86,'#ede1bd',6)
+    f.cyl(0,4.55,0,.032,.47,.33,iron,6)
+    f.block(0,0,.74,.74)
+  }
 }
 
 export function millQuarter(){
-  countyHall(site(-323,42,57,337))
-  for(const [x,z,h] of [[-59,337,9],[-65,391,12],[-57,407,11],[26,310,9],[50,318,12],[84,347,10]])
+  countyHall(site(0,0,56.93,335.87))
+  enclosure()
+  for(const [x,z,h] of [[-59,337,9],[-65,391,12],[-57,407,11],[47,317,7],[84,347,10]])
     tree(site(x,z,x,z),x,z,h)
-  // Short row at Castle Ditch, southeast of the lock.
-  for(let i=0;i<5;i++){
-    const x=-60+i*8.3,z=401+i*7.08
-    range(site(0,0,x,z,.707),0,0,10.86,6.3,6.45+i%2,i%2?brick:stone,1,3)
-  }
 }
 
 export function fisherRow(){

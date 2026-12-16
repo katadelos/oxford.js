@@ -72,13 +72,14 @@ function free(x,z){
   const [a,b]=grid(x,z)
   const central=(a>=-800&&a<=0&&b>=-950&&b<=350)||a>=-425&&a<=750&&b>=-640&&b<=(a<255?495:355)
   const east=a>750&&a<=1242&&b>=-120&&b<=588
+  const ebbes=a>=-210&&a<255&&b>=495&&b<=960
   const westBank=a>=-1240&&a<=-210&&b>=-780&&b<=825
   const manor=a>=-12&&a<110&&b>=-1250&&b<=-750
   const parks=a>=110&&a<=1430&&b>=-1650&&b<=-120
   const marston=a>=0&&a<=2520&&b>=-2795&&b<=(a<1050?-1490:150)
   const plain=a>=1083&&a<=1586&&b>=356&&b<=824&&(a<1445||b<835-(a-1445)*.69)
   const approach=b>150&&b<518&&a>1535&&a<1860&&Math.abs(a-1814+.76*(b-150))<168
-  if(!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
+  if(!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
   if(inValleyWater(a,b)&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }

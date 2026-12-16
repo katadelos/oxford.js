@@ -689,9 +689,6 @@ export function aldates(s,deck) {
   terrace(424,680,432,777,1,[9,6,8,10,5,9,5,7,6,8,5,7,12],[8.3,7.91,6.46,9.07,7.16])
   terrace(433,782,438,834,1,[7,8,5,6,6,9,7],[8.35,7.31,7.77,9.01])
   terrace(438,840,440,888,1,[6,5,8,11,8,10],[7.5,8.61,6.85,9.3],true)
-  for(const [x,z,d] of [[404,695,92],[414,751,78],[420,863,98],[424,906,67]]){
-    for(let side of [-1,1]) terrace(x-d,z+side*4+4,x-13,z+side*4,-side,[6,8,6,4,7,8,4,6,8],[6.4,7.18,6.3])
-  }
   // The yards on the east side stop at the mill stream. Coordinates
   // are wall corners on the OS sheet, not extensions of the shop plots.
   function yardRange(x,z,X,Z,d,h,n,col){
