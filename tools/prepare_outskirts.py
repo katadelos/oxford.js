@@ -43,7 +43,7 @@ def fetch(pair):
             sleep(n+1)
 
 def inset(name,x,y,w,h,scale):
-    target=MAPS if name in ('osney','grandpont','headington','botley') else cache
+    target=MAPS if name in ('osney','southhinksey','grandpont','headington','botley') else cache
     output=target/(name+'.webp')
     if target==cache and output.exists(): return
     a,b=pixel(x,y)
@@ -64,6 +64,7 @@ def inset(name,x,y,w,h,scale):
 if __name__=='__main__':
     inset('botley',-3250,-200,2000,1200,2)
     inset('headington',1200,-600,1800,2000,2)
+    inset('southhinksey',-1700,1500,2000,1800,2)
     inset('grandpont',-600,800,2000,1400,2)
     inset('victoria',0,-2800,1300,1300,3)
     inset('marston',1300,-2800,1300,1300,3)

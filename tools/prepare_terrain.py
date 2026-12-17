@@ -40,7 +40,7 @@ mix = np.clip((23-np.hypot(u-901,v-94))/7,0,1)
 patch = grid[560:630,1865:1935]
 patch += (mound-patch)*mix
 step = 4
-z,x = np.mgrid[-3000:1801:step,-3800:3001:step].astype('float32')
+z,x = np.mgrid[-3000:3001:step,-3800:3001:step].astype('float32')
 c,s = np.array([.972,.235],dtype='float32') / np.hypot(.972,.235).astype('float32')
 bare = lidar(cache, 'ox-hills', 443250, 214000, 16000, 16000, step=5)
 valley = cv2.GaussianBlur(bare, (0,0), 1.6)
@@ -68,9 +68,10 @@ north=cv2.GaussianBlur(extension,(0,0),2.6)
 fraction=np.clip(np.minimum.reduce([e,1999-e,n+500,20-n])/20,0,1)
 height+=fraction*(cv2.remap(north,e,np.minimum(n+500,499),cv2.INTER_LINEAR)-height)
 # Use metre samples for the Cherwell floodplain, both Marstons and
-# Osney and Botley. Feather the new surveys into the existing city grades.
+# Osney, Botley and South Hinksey. Feather the new surveys into the existing city grades.
 for district,west,north,w,d in [('marston',451000,209500,3000,3000),
                                 ('osney',449500,207500,1000,2000),
+                                ('southhinksey',449500,205000,2000,1800),
                                 ('botley',447500,207000,2100,1500)]:
     folder=cache/district
     folder.mkdir(exist_ok=True)
@@ -80,6 +81,21 @@ for district,west,north,w,d in [('marston',451000,209500,3000,3000),
     margin=np.minimum.reduce([u,v,w-1-u,d-1-v])
     if district=='marston':
         margin=np.minimum(margin,np.maximum(-b-950,a-1000))
+    elif district=='southhinksey':
+        margin=np.minimum(margin,b-1880)
+        # Remove the 1938 bypass embankment and modern access ramp.
+        # Interpolate between the adjoining pasture levels, feathering
+        # both verges. Keep the church and village on the measured ground.
+        rows=np.arange(d)
+        axis=np.interp(rows+1500,[1980,2160,2300,2400,2500,2600,2700,2830],
+                       [-640,-415,-326,-245,-168,-91,-6,117])+1500
+        radius=np.interp(rows+1500,[2050,2160,2250,2350,2700,2800],[48,96,75,52,53,65])
+        left=surface[rows,(axis-radius).astype(int)]
+        right=surface[rows,(axis+radius).astype(int)]
+        offset=(np.arange(w)[None,:]-axis[:,None])/radius[:,None]
+        slope=left[:,None]+(right-left)[:,None]*(offset+1)/2
+        blend=np.clip((1-np.abs(offset))*4,0,1)*np.clip((2840-1500-rows[:,None])/70,0,1)
+        surface+=blend*(slope-surface)
     elif district=='botley':
         margin=np.minimum(margin,-a-1430)
     else:

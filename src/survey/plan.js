@@ -1,3 +1,5 @@
+import {backboneRoads} from '../districts/west/backbone.js'
+import {villageRoads} from './southHinkseySurvey.js'
 import {headingtonRoads} from './headingtonSurvey.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -35,7 +37,7 @@ import {world,southRoads,grid} from './southRoads.js'
 
 // The survey is the common space for road surfaces, footprint exclusion,
 // walking and the printed sheet.
-export const streets=[...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads,...plainRoads,...plainWestRoads,
+export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads,...plainRoads,...plainWestRoads,
   [[[41,227],[44,244],[66,254],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
   [[[140,218],[133,220],[97,235],[78,243],[59,250]],2.1,false],
   [[[144,234],[131,239]],2.1,true],

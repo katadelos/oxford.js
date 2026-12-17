@@ -11,7 +11,7 @@ import {setts} from './sett.js'
 export function streetAtlas(){
   const canvas=document.createElement('canvas')
   canvas.width=2944
-  canvas.height=2048
+  canvas.height=2560
   const g=canvas.getContext('2d')
   g.fillStyle='black'
   g.fillRect(0,0,canvas.width,canvas.height)

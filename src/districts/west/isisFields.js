@@ -107,7 +107,7 @@ function sheds(s){
 const green='#485443'
 // Uneven field divisions and clipped willows, rather than a continuous
 // avenue. OS plots 28, 36 and 42. Planting density is interpretive.
-function boundary(s,points,kind){
+export function boundary(s,points,kind){
   for(let j=1;j<points.length;j++){
     const [a,b]=points[j-1],[x,z]=points[j],w=Math.hypot(x-a,z-b)
     const f=face(s,(a+x)/2,(b+z)/2,Math.atan2(b-z,x-a))
@@ -139,7 +139,7 @@ export function isisFields(s){
     [[-511,1289],[-438,1195],[-370,1102]], [[-148,1260],[-31,1212],[106,1178],[195,1287]],
     [[-140,1337],[-49,1412],[33,1455]],[[54,1449],[111,1469],[191,1483],[184,1518],[143,1569]],
     [[57,1435],[77,1379],[146,1361],[206,1327],[267,1297]],
-    [[-38,1872],[42,1799],[146,1736]],[[114,2079],[205,2103],[312,2110],[377,2071]]
+    [[-38,1872],[42,1799],[146,1736]],[[134,2084.3],[205,2103],[312,2110],[377,2071]]
   ])boundary(s,line,'hedge')
   for(const line of [
     [[548,1096],[651,1171],[733,1231],[847,1322],[894,1371]],

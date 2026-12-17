@@ -1,3 +1,7 @@
+import {hinkseyHill} from './west/hinkseyHill.js'
+import {hinkseyVillage} from './west/hinkseyVillage.js'
+import {stLaurence} from './west/stLaurence.js'
+import {backbone} from './west/backbone.js'
 import {headington} from './east/headington.js'
 import {cowley} from './east/cowley.js'
 import {headingtonHall} from './east/headingtonHall.js'
@@ -387,6 +391,25 @@ export const westPlaces=[
   view('New Hinksey from above',378,2032,39,-34,189),
   view('Hinksey Lake',283,2010,355,-25,118),
   view('Devil’s Backbone',390,1860.35,240,4),
+  view('South Hinksey',-63,2350,22,5),
+  view('South Hinksey village',-154,2201,147,-34,158),
+  view('South Hinksey plan',-48,2363,0,-89.95,585),
+  view('General Eliott',27.5,2268,307,10),
+  view('Manor Road cottages',-23,2295,115,6),
+  view('Manor Road farmhouse',-45.5,2331,297,8),
+  view('Cross Keys',-60,2377,210,7),
+  view('Church Lane farms',-7,2512,91,3),
+  view('St Laurence, South Hinksey',-32,2556,356,12),
+  view('South Hinksey churchyard',-57,2544,72,10),
+  view('St Laurence from the lane',-10,2535,261,12),
+  view('St Laurence porch',-35.5,2515,179,7),
+  view('Hinksey Stream footbridge',169.1,2055.3,65,2),
+  view('Devil’s Backbone from above',277,2070,266,-27,75),
+  view('South Hinksey causeway',98,2122.5,222,2),
+  view('Hinksey Hill farmhouse',-926,2252,27,8),
+  view('Hinksey Hill Farm',-897,2198,13,8),
+  view('Hinksey Hill Farm from above',-826,2305,323,-35,94),
+  view('Hinksey meadows',-444,2555,66,-8,12),
   view('Hinksey Halt',365,1992,325,-13,17),
   view('Dale Street',-54,935,64,6),
   view('Gasworks railway bridge',-24,1000,290,-7,9),
@@ -418,6 +441,10 @@ export function west(s){
   southWorks(lots)
   grandpont(lots)
   hinksey(lots)
+  backbone(lots)
+  stLaurence(lots)
+  hinkseyVillage(lots)
+  hinkseyHill(lots)
   abingdon(lots)
   jericho(lots)
   jerichoWharf(lots)
