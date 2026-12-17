@@ -88,19 +88,28 @@ export function lampShadows(scene,air,lamps,renderer){
   // Select by the visible pool, so a lantern behind the eye can still
   // throw a pedestrian's shadow into the frame.
   function select(camera){
-    if(!air.dusk.value)return []
+    for(const row of rows)row.w=0
+    const fast=air.fast.value
+    if(!air.dusk.value||fast&&!air.snow.value)return []
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const nearby=[]
+    const nearby=[],reach=fast?26:90
     for(const lamp of lights){
       pool.center.copy(lamp)
-      if(lamp.distanceToSquared(camera.position)<90*90&&frustum.intersectsSphere(pool))nearby.push(lamp)
+      if(lamp.distanceToSquared(camera.position)<reach*reach&&frustum.intersectsSphere(pool))nearby.push(lamp)
     }
     nearby.sort((a,b)=>a.distanceToSquared(camera.position)-b.distanceToSquared(camera.position))
-    return nearby.slice(0,slots)
+    const selected=nearby.slice(0,slots)
+    if(!fast)return selected
+    // Light flakes in the camera's snow volume without rendering shadow
+    // faces or collecting extra pedestrians for the depth pass.
+    for(const [i,lamp] of selected.entries()){
+      const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),16,reach)
+      rows[i].set(lamp.x,lamp.y,lamp.z,weight)
+    }
+    return []
   }
   function render(camera,selected,walkers){
-    for(const row of rows)row.w=0
     if(!selected.length)return
     if(atlas.width!==width){
       atlas.setSize(width,height)

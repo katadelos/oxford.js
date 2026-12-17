@@ -1,5 +1,6 @@
 import {shadowShader} from './lampShadows.js'
 import * as T from 'three'
+import {mobile} from '../core/device.js'
 import {heightAt} from '../landscape/terrain.js'
 
 // World-space light lists. Each eight-metre square addresses only the
@@ -31,11 +32,11 @@ export function streetLights(scene,air){
     const {source,level}=mesh.userData
     if(!source&&mesh.geometry.type!=='BoxGeometry')return
     let fixtures
-    const colors=mesh.instanceColor.array
+    const colors=mesh.instanceColor
     for(let i=0;i<mesh.count;i++){
       // Match the thin blue-grey glazing used by the masonry shader.
       if(!source){
-        const r=colors[i*3],g=colors[i*3+1],b=colors[i*3+2]
+        const r=colors.getX(i),g=colors.getY(i),b=colors.getZ(i)
         if(r>.09||g<r||b<=1.09*r)continue
       }
       mesh.getMatrixAt(i,matrix)
@@ -57,7 +58,7 @@ export function streetLights(scene,air){
         const shop=source==='display'||(width>2.3&&h<3)
         if(roll<(shop ? .21 : h<3 ? .51 : .67))continue
         power=(.48+.52*roll)*(shop ? .82 : 1)
-        if(h<5.8){
+        if(h<5.8&&(!mobile||shop||width>=1.2)){
           const u=w>d?0:8
           register(x,y,z,6+width*.55,[power,m[u]/width,m[u+2]/width,width*.5,h])
         }
@@ -124,6 +125,7 @@ export function streetLights(scene,air){
 export const lightingShader=`
   ${shadowShader}
   uniform highp sampler2D localLights;
+  uniform bool fast;
   vec4 recordAt(int index){
     return texelFetch(localLights,ivec2(index%1024,index/1024),0);
   }
@@ -143,7 +145,7 @@ export const lightingShader=`
       if(source.w==0.){
         float falloff=(1.-smoothstep(36.,121.,rr))/(2.+rr);
         if(falloff<=0.)continue;
-        falloff*=visibilityAt(source.xyz,-delta,incidence);
+        if(!fast)falloff*=visibilityAt(source.xyz,-delta,incidence);
         float flame=1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
         light+=flame*falloff*20.*(.14+.86*incidence);
         if(wetness>0. && incidence>0.){

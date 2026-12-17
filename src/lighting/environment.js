@@ -36,7 +36,8 @@ export function environment(scene,renderer){
   wide.shadow.bias=-.00021
   sun.shadow.bias=-.00008
   scene.add(dome,sun,sun.target,wide)
-  function quality({street,town,shadow}){
+  function quality({street,town,shadow,range}){
+    uniforms.fast.value=range<1
     uniforms.detail.value=Number(town>0)
     const size=Math.min(shadow,renderer.capabilities.maxTextureSize)
     if(sun.shadow.mapSize.x!==size){
@@ -69,7 +70,7 @@ export function environment(scene,renderer){
   const uniforms={
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
-    detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
+    fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
   const rain=rainfall(uniforms)
@@ -142,6 +143,7 @@ export function environment(scene,renderer){
   }
   change()
   function update(dt,x,height,z,distance){
+    const fast=uniforms.fast.value
     uniforms.windTime.value+=dt
     if(uniforms.aurora.value&&sun.castShadow){
       panorama??=auroraPanorama(renderer,uniforms)
@@ -154,12 +156,15 @@ export function environment(scene,renderer){
       flakes=snowfall(sun,uniforms)
       scene.add(flakes)
     }
-    if(flakes)flakes.visible=!!uniforms.snow.value&&sun.castShadow
+    if(flakes){
+      flakes.visible=!!uniforms.snow.value&&sun.castShadow
+      flakes.geometry.setDrawRange(0,fast?10000:Infinity)
+    }
     wide.visible=!!uniforms.detail.value&&sun.castShadow
     // Increase coverage in steps during an ascent, keeping both cached
     // projections stable during small movements and orbit gestures.
     const radius=wide.visible?Math.min(1800,Math.max(townRadius,2**Math.ceil(Math.log2(distance)))):0
-    if(dirty||wide.visible&&radius!==wide.shadow.camera.right||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>44){
+    if(dirty||wide.visible&&radius!==wide.shadow.camera.right||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>(fast?30:44)){
       sun.target.position.set(x,height,z)
       sun.target.updateMatrixWorld()
       project(sun,streetRadius)
@@ -167,6 +172,13 @@ export function environment(scene,renderer){
       renderer.shadowMap.needsUpdate=true
       dirty=false
     }
+    // In fast mode, finish the view in haze before submitting distant
+    // districts. Lift the horizon with the camera for flight and maps.
+    if(fast){
+      scene.fog.density=Math.max(scene.fog.density,2.3/(620+distance*4))
+      return Math.min(28000,2.3/scene.fog.density)
+    }
+    return 28000
   }
   return {sun,uniforms,update,quality}
 }

@@ -1,6 +1,5 @@
-import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {grid} from '../../survey/southRoads.js'
+import {playingSurface} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 import {crossLine,crossRoads} from '../../survey/stCrossSurvey.js'
 import {site} from '../../core/site.js'
@@ -62,20 +61,7 @@ function turf(s){
   for(const [path,width] of crossRoads){
     line(path);ctx.lineWidth=width+.5;ctx.stroke()
   }
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
-  const geo=new T.PlaneGeometry(1,1,155,160)
-  const {position,uv}=geo.attributes
-  for(let j=0;j<=160;j++)for(let i=0;i<=155;i++){
-    const n=j*156+i,[a,b]=grid(300+4*i,-784+4*j)
-    position.setXYZ(n,a,.047,b)
-    uv.setXY(n,(a-670)/480,1-(b+600)*3/1600)
-  }
-  geo.computeVertexNormals()
-  const grass=new T.Mesh(geo,new T.MeshLambertMaterial({map,alphaTest:.45}))
-  grass.receiveShadow=true
-  s.add(grass)
+  playingSurface(s,canvas,[300,-784,155,160],[670,-600,480,1600/3],.047,.45)
 }
 
 // Low rails are divided at garden entrances and follow the bank along

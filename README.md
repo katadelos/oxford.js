@@ -22,9 +22,11 @@ Edit the root `index.html` and its source modules. Both builds embed the JavaScr
 
 On mobile, tap the up chevron to hide the top bar. The map and down chevron stay in the top-left corner. Tap the down chevron to restore the bar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
 
-Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K and draws finer detail farther away. **Performance** is the default on touch devices and skips the extra rendering passes. High and Performance adjust resolution to frame times.
+Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K on desktop and draws finer detail farther away. High and both Performance modes adjust resolution to frame times.
 
-Turn on **More controls → Northern Lights** to switch to night while keeping the selected weather. Try **Snow** for flurries under the aurora or **Clear** for an unobstructed sky. Look toward the northern skyline for the brightest curtains. Choosing another time of day turns the lights off.
+Phones and tablets start in **Performance (fast)**. It keeps lamp glow on the snow, shortens the street-level view and skips individual lamp shadows. Choose **Performance** for longer views, sharper shadows and denser snowfall. All mobile modes use smaller maps, omit the finest architectural fittings and limit the resolution of the scene and shadows to reduce memory use.
+
+The viewer starts with **Northern Lights** and **Snow**. Look toward the northern skyline for the brightest curtains, or choose **Clear** for an unobstructed sky. Choosing another time of day turns the lights off. Re-enable **More controls → Northern Lights** to return to night while keeping the selected weather.
 
 ## Illustrated map
 

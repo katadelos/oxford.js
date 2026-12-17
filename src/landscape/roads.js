@@ -1,4 +1,5 @@
 import {raster} from '../core/raster.js'
+import {mobile} from '../core/device.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
 import {projectAtlas} from './terrain.js'
 import {outlines,roads} from '../survey/plan.js'
@@ -10,8 +11,8 @@ import {setts} from './sett.js'
 // green selects setts and blue records course direction or yard coverage.
 export function streetAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=2944
-  canvas.height=2560
+  canvas.width=mobile?2024:2944
+  canvas.height=mobile?1760:2560
   const g=canvas.getContext('2d')
   g.fillStyle='black'
   g.fillRect(0,0,canvas.width,canvas.height)
@@ -129,7 +130,7 @@ export function streetAtlas(){
   g.fillStyle='rgba(0,0,0,.57)'
   paint(g,0)
   const cover=new T.Texture()
-  raster(document.getElementById('blend').dataset.cover).then(image=>{
+  raster(document.getElementById('blend').dataset.cover,mobile?2048:0,3,4).then(image=>{
     cover.image=image
     cover.needsUpdate=true
   }).catch(error=>console.warn('Ground cover unavailable',error))

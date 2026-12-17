@@ -429,7 +429,8 @@ renderer.setAnimationLoop(t=>{
     const walkers=animate(t*.001,camera,lamps)
     shadows.render(camera,lamps,walkers)
   }
-  air.update(dt,x,height,z,distance)
+  const far=air.update(dt,x,height,z,distance)
+  if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   crops(camera)
   updateDetail(camera,sun.castShadow,canvas.height,display.range,renderer.shadowMap.needsUpdate)

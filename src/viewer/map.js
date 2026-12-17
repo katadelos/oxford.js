@@ -1,4 +1,5 @@
 import {raster} from '../core/raster.js'
+import {mobile} from '../core/device.js'
 import {projectAtlas} from '../landscape/terrain.js'
 import {outlines,roads} from '../survey/plan.js'
 import * as T from 'three'
@@ -31,8 +32,8 @@ const opacity={value:0},contours={value:0}
 const plots={value:0},overlay={value:null}
 function plotAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=2944
-  canvas.height=2560
+  canvas.width=mobile?1472:2944
+  canvas.height=mobile?1280:2560
   const g=canvas.getContext('2d')
   projectAtlas(g)
   g.lineWidth=1.2
@@ -146,7 +147,8 @@ export function surveyMap(scene,sun,renderer){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const image=await raster(blend.dataset[key],key==='wide'?2048:(key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington')?4000:key==='college'?3456:2560,width,height)
+        const limit=key==='wide'?2048:(key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington')?4000:key==='college'?3456:2560
+        const image=await raster(blend.dataset[key],mobile?limit/2:limit,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
         sheet.colorSpace=T.SRGBColorSpace

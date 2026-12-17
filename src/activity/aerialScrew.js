@@ -11,7 +11,7 @@ function polar(a,y,r){
 }
 
 function sail(rotor){
-  const s=workshop(rotor,true)
+  const s=workshop(rotor,true,{compact:false})
   s.cyl(0,3.74,0,.034,.084,3.48,walnut,16)
   for(const y of [2.09,2.2,4.81,5.22,5.31])s.cyl(0,y,0,y>4?.056:.11,y>4?.056:.11,.06,brass,16)
   s.ball(0,5.5,0,.062,.08,.062,brass)
@@ -101,7 +101,7 @@ function platform(s){
 // described by the Library of Congress, Wright Papers, “The Wrights Go Public”.
 function pilot(body,head){
   const coat=0x693820,leather=0x38221c,boots=0x261e19,wool=0x43473e,skin=0xc68b62,scarf=0xac3120
-  const s=workshop(body,true),h=workshop(head,true)
+  const s=workshop(body,true,{compact:false}),h=workshop(head,true,{compact:false})
   for(const side of [-1,1]){
     const x=side*.118,z=.09*side
     s.ball(x,.069,z-.045,.091,.07,.163,boots)
@@ -191,7 +191,7 @@ function compass(frame){
 
 export function aerialScrew(){
   const frame=new T.Group(),rotor=new T.Group(),body=new T.Group(),head=new T.Group()
-  const s=workshop(frame,true)
+  const s=workshop(frame,true,{compact:false})
   platform(s)
   const card=compass(frame)
   s.finish()

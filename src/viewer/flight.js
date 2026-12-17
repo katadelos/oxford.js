@@ -10,11 +10,21 @@ const ceiling=450
 // of roofs and walls so a diagonal terrace doesn't close the street below.
 function skyline(scene){
   const index=spatialIndex(12),matrix=new T.Matrix4(),rotate=new T.Matrix4(),box=new T.Box3()
+  // Hundreds of thousands of obstacles can share several grid cells each.
+  // Store one packed footprint and put only its offset in the cell lists.
+  const batches=[]
+  let capacity=0
   scene.traverse(mesh=>{
     if(!mesh.isInstancedMesh)return
     const {levels,level}=mesh.userData
     const count=levels?.findLast(l=>l.range>=800)?.count??(mesh.name==='Tree crowns'?mesh.count:0)
     if(!count)return
+    batches.push({mesh,count,level})
+    capacity+=count
+  })
+  const shapes=new Float32Array(capacity*7)
+  let offset=0
+  for(const {mesh,count,level} of batches){
     if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
     for(let k=0;k<count;k++){
       mesh.getMatrixAt(k,matrix)
@@ -31,16 +41,24 @@ function skyline(scene){
       const w=(max.x-min.x)/2,d=(max.z-min.z)/2
       const a=x+c*(min.x+w)-s*(min.z+d),b=z+s*(min.x+w)+c*(min.z+d)
       const u=Math.abs(c*w)+Math.abs(s*d)+3,v=Math.abs(s*w)+Math.abs(c*d)+3
-      index.add({a,b,c,s,w,d,top},a-u,b-v,a+u,b+v)
+      index.add(offset,a-u,b-v,a+u,b+v)
+      shapes[offset++]=top
+      shapes[offset++]=a
+      shapes[offset++]=b
+      shapes[offset++]=c
+      shapes[offset++]=s
+      shapes[offset++]=w
+      shapes[offset++]=d
     }
-  })
+  }
   return (x,z,r=2.85)=>{
     let h=-Infinity
     const nearby=index.at(x,z)
-    if(nearby)for(const {a,b,c,s,w,d,top} of nearby){
+    if(nearby)for(const i of nearby){
+      const top=shapes[i]
       if(top<=h)continue
-      const dx=x-a,dz=z-b
-      if(Math.abs(c*dx+s*dz)<w+r&&Math.abs(c*dz-s*dx)<d+r)h=top
+      const dx=x-shapes[i+1],dz=z-shapes[i+2],c=shapes[i+3],s=shapes[i+4]
+      if(Math.abs(c*dx+s*dz)<shapes[i+5]+r&&Math.abs(c*dz-s*dx)<shapes[i+6]+r)h=top
     }
     return h
   }

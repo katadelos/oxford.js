@@ -36,7 +36,7 @@ export function sceneDetail(scene){
     const sphere=(mesh.boundingSphere||mesh.geometry.boundingSphere).clone().applyMatrix4(mesh.matrixWorld)
     if(groundLevels){
       mesh.geometry.computeBoundingBox()
-      const {min,max}=mesh.geometry.boundingBox
+      const {min,max}=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
       tiles.push({mesh,levels:groundLevels,sphere,low:min.y,high:max.y})
     }else{
       const m=mesh.matrixWorld.elements,vertical=mesh.userData.vertical
@@ -60,7 +60,7 @@ export function sceneDetail(scene){
     // hedges and trees already have kilometre-scale coverage.
     const landRange=Math.sqrt(range)
     if(range!==lastRange){
-      for(const {level,distance} of lods)level.distance=distance*landRange
+      for(const {level,distance} of lods)level.distance=distance*(range<1?.5:landRange)
       lastRange=range
     }
     const density=range===1?T.MathUtils.clamp(1080/pixels,1,1.75):1/range

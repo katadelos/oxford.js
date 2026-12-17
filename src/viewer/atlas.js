@@ -201,7 +201,12 @@ export function atlas(places,visit){
       redraw()
     }
   }
-  page.onclose=()=>{pointers.clear();dismiss();$('view').focus()}
+  page.onclose=()=>{
+    pointers.clear()
+    dismiss()
+    page.querySelector('canvas').width=0
+    $('view').focus()
+  }
   addEventListener('resize',()=>{if(page.open)redraw()})
   return {get open(){return page.open},show(position,flying){
     here=grid(position.x,position.z)

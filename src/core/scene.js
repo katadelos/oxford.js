@@ -1,4 +1,5 @@
 import {spatialIndex} from './spatial.js'
+import {mobile} from './device.js'
 import {level} from './placement.js'
 import {ground} from '../landscape/terrain.js'
 import * as T from 'three'
@@ -19,10 +20,10 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 // horizon. Share a draw across several streets, keeping dense window and
 // shop fittings in small, independently culled batches.
 function batchSize(key,band){
-  if(key==='ball')return 18
-  if(key==='box1,1')return band===0?178:64
+  if(key==='ball')return mobile?64:18
+  if(key==='box1,1')return band===0?178:mobile?40:64
   if(key==='gable')return 256
-  return key.startsWith('box')?320:144
+  return key.startsWith('box')?320:mobile?80:144
 }
 function detail(m){
   const x=m[0]**2+m[1]**2+m[2]**2,y=m[4]**2+m[5]**2+m[6]**2,z=m[8]**2+m[9]**2+m[10]**2
@@ -30,11 +31,11 @@ function detail(m){
   const a=Math.max(x*y,x*z,y*z)
   return a>=16?0:a>=1?1:a>=.0625?2:a>=.004?3:a>=.00025?4:a>=.000016?5:6
 }
-export function workshop(scene,fixed=false,blocks=[],footprints=[]){
+export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=[]}={}){
   let rigid
   function buildings(){
     if(!rigid){
-      rigid=workshop(scene,true,blocks,footprints)
+      rigid=workshop(scene,true,{compact,blocks,footprints})
     }
     return rigid
   }
@@ -47,6 +48,8 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     const m=transform.elements,x=m[12],z=m[14]
     const source=color?.gas?'gas':color?.display?'display':''
     const bandIndex=detail(m)
+    // Omit small ornaments, keeping the aircraft and lights intact.
+    if(compact&&bandIndex>=4&&!source)return
     const size=batchSize(key,bandIndex)
     const fabric=color?.fabric
     const id=key+(fabric?'/'+fabric.id:source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
@@ -170,7 +173,9 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
       for(const {geometry,fabric,source,bands,count} of batches.values()){
         const mesh=new T.InstancedMesh(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
         if(source)mesh.userData.source=source
-        mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+        mesh.instanceColor=mobile
+          ?new T.InstancedBufferAttribute(new Uint8Array(count*3),3,true)
+          :new T.InstancedBufferAttribute(new Float32Array(count*3),3)
         const levels=[],poses=mesh.instanceMatrix.array,colors=mesh.instanceColor.array
         if(!geometry.boundingSphere)geometry.computeBoundingSphere()
         const bounds=new T.Sphere()
@@ -184,7 +189,10 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
             for(let k=offset*16,j=start;j<start+12;k+=4,j+=3){
               poses[k]=page[j];poses[k+1]=page[j+1];poses[k+2]=page[j+2]
             }
-            for(let k=0;k<3;k++)colors[offset*3+k]=page[start+12+k]
+            for(let k=0;k<3;k++){
+              const c=page[start+12+k]
+              colors[offset*3+k]=mobile?Math.round(255*T.MathUtils.clamp(c,0,1)):c
+            }
             // Most small fittings are already enclosed by the larger forms.
             mesh.getMatrixAt(offset,matrix)
             instance.copy(geometry.boundingSphere).applyMatrix4(matrix)

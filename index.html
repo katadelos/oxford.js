@@ -43,10 +43,11 @@ option{background:var(--panel)}
 #more{width:42px;flex:none;padding:0;order:1}
 #tools{display:contents}
 .panel{position:absolute;right:0;top:calc(100% + 9px);width:min(280px,100%);padding:10px;background:var(--panel)}
-#settings{display:none}
+#settings{display:none;width:min(310px,100%)}
 .open #settings{display:block}
 #settings label{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px}
 #settings select{background-color:#ffffff0e;padding:0 8px;width:135px;height:40px}
+#settings #quality{width:196px;padding-inline:4px}
 #settings label:has(#aurora){min-height:44px;cursor:pointer}
 #aurora{appearance:none;cursor:pointer;width:42px;height:24px;margin:0 6px;background:#ffffff29;border-radius:12px;padding:3px}
 #aurora:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff9e8}
@@ -111,7 +112,7 @@ body.mobile{--edge:10px}
 .mobile #tools{display:none}
 .mobile .open #tools{
   display:grid;gap:6px;position:absolute;top:calc(100% + 8px);right:0;
-  background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:15px;box-shadow:0 6px 18px #0004;width:min(280px,100%)
+  background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:15px;box-shadow:0 6px 18px #0004;width:min(310px,100%)
 }
 #survey{width:100%;margin-bottom:4px}
 .mobile .mapTools{display:flex;gap:6px;margin-bottom:4px}
@@ -225,7 +226,7 @@ body.mobile{--edge:10px}
       <output id="fullscreenError" hidden></output>
       <label>Time of day<select id="time"></select></label>
       <label>Weather<select id="weather"></select></label>
-      <label>Northern Lights<input id="aurora" type="checkbox" role="switch"></label>
+      <label>Northern Lights<input id="aurora" type="checkbox" role="switch" checked></label>
       <label>Graphics<select id="quality"></select></label>
       <div class="links"><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></div>
     </div>

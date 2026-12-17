@@ -3,6 +3,7 @@ import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
 import {channels} from '../water/waterways.js'
 import {boundaries} from '../data/fields.js'
+import {mobile} from '../core/device.js'
 
 // Print in the survey grid, north up. Widths and tiny roof silhouettes
 // are deliberately exaggerated to keep the town legible at page scale.
@@ -68,7 +69,7 @@ export function illustrationMap(canvas){
     g.restore()
   }
   return (cx,cy,scale,w,h)=>{
-    const d=Math.min(devicePixelRatio,2)
+    const d=Math.min(devicePixelRatio,mobile?1.25:2)
     if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
       canvas.width=w*d;canvas.height=h*d
     }

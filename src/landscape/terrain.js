@@ -3,6 +3,7 @@ import {pound,lower,sheepwash} from '../survey/canalSurvey.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {grid,world} from '../survey/southRoads.js'
 import {fetchRaster} from '../core/raster.js'
+import {mobile} from '../core/device.js'
 import * as T from 'three'
 import {extent} from '../data/heights.js'
 
@@ -170,6 +171,34 @@ function tileIndices(w,d){
   return {index:new T.Uint16BufferAttribute(indices,1),levels}
 }
 
+// Follow the same four-metre triangles as the land. Cull distant parts of
+// large pitches independently and omit tiles outside the painted sheet.
+export function playingSurface(s,canvas,[x,z,cols,rows],[a,b,width,depth],lift,alphaTest){
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  const material=new T.MeshLambertMaterial({map,alphaTest})
+  const span=48
+  for(let j=0;j<rows;j+=span)for(let i=0;i<cols;i+=span){
+    const w=Math.min(span,cols-i),d=Math.min(span,rows-j)
+    const geometry=new T.PlaneGeometry(1,1,w,d)
+    const {position,uv}=geometry.attributes
+    let inside=false
+    for(let v=0;v<=d;v++)for(let u=0;u<=w;u++){
+      const k=v*(w+1)+u,px=x+step*(i+u),pz=z+step*(j+v)
+      const [east,south]=grid(px,pz)
+      position.setXYZ(k,px,lift,pz)
+      uv.setXY(k,(east-a)/width,1-(south-b)/depth)
+      if(east>=a&&east<=a+width&&south>=b&&south<=b+depth)inside=true
+    }
+    if(!inside)continue
+    geometry.computeVertexNormals()
+    const tile=new T.Mesh(geometry,material)
+    tile.receiveShadow=true
+    s.add(tile)
+  }
+}
+
 export function ground(s){
   // Shared rows and columns at every resolution change keep tile edges closed.
   function axis(lo,hi,count,start,end){
@@ -192,28 +221,36 @@ export function ground(s){
     heights[j*cols+i]=x>=0&&x<n&&z>=0&&z<rows?field[z*n+x]:valleyHeight(xs[i],zs[j])
   }
   const grids=new Map()
+  // A tile spans at most 64 × 30 m. Signed shorts centred on the tile
+  // leave room for the widest valley grid and preserve 1/128 m heights.
+  const horizontal=mobile?32:1,vertical=mobile?128:1
+  const Position=mobile?Int16Array:Float32Array
   for(let j=0;j<zs.length-1;j+=64)for(let i=0;i<cols-1;i+=64){
     const w=Math.min(64,cols-1-i),d=Math.min(64,zs.length-1-j)
     const key=w*100+d
     if(!grids.has(key))grids.set(key,tileIndices(w,d))
     const {index,levels}=grids.get(key)
     const geo=new T.BufferGeometry()
-    const pos=new Float32Array((w+1)*(d+1)*3),norm=new Int8Array(pos.length)
+    const x0=mobile?(xs[i]+xs[i+w])*.5:0,z0=mobile?(zs[j]+zs[j+d])*.5:0
+    const pos=new Position((w+1)*(d+1)*3),norm=new Int8Array(pos.length)
     let k=0
     for(let b=j;b<=j+d;b++)for(let a=i;a<=i+w;a++){
       const l=Math.max(0,a-1),r=Math.min(cols-1,a+1),u=Math.max(0,b-1),v=Math.min(zs.length-1,b+1)
       const dx=(heights[b*cols+l]-heights[b*cols+r])/(xs[r]-xs[l])
       const dz=(heights[u*cols+a]-heights[v*cols+a])/(zs[v]-zs[u])
-      const scale=127/Math.sqrt(dx*dx+1+dz*dz)
-      pos[k]=xs[a];norm[k++]=Math.round(dx*scale)
-      pos[k]=heights[b*cols+a];norm[k++]=Math.round(scale)
-      pos[k]=zs[b];norm[k++]=Math.round(dz*scale)
+      // Compensate for the normal matrix's inverse scale.
+      const up=horizontal/vertical,scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
+      pos[k]=(xs[a]-x0)*horizontal;norm[k++]=Math.round(dx*scale)
+      pos[k]=mobile?Math.round(heights[b*cols+a]*vertical):heights[b*cols+a];norm[k++]=Math.round(up*scale)
+      pos[k]=(zs[b]-z0)*horizontal;norm[k++]=Math.round(dz*scale)
     }
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
     geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
     geo.setIndex(index)
     geo.setDrawRange(0,levels[0].count)
     const tile=new T.Mesh(geo,mat)
+    tile.position.set(x0,0,z0)
+    tile.scale.set(1/horizontal,1/vertical,1/horizontal)
     tile.userData.level=true
     tile.userData.groundLevels=levels
     tile.receiveShadow=true

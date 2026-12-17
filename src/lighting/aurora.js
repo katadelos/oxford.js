@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mobile} from '../core/device.js'
 import {cloudField} from './sky.js'
 
 // Draw thin, folded sheets into one panorama shared by the sky and river.
@@ -64,7 +65,8 @@ const fragmentShader=`
 `
 
 export function auroraPanorama(renderer,{windTime,curtains}){
-  const target=new T.WebGLRenderTarget(3072,512,{
+  const width=mobile?1536:3072
+  const target=new T.WebGLRenderTarget(width,width/6,{
     depthBuffer:false,wrapS:T.RepeatWrapping,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   curtains.value=target.texture
@@ -73,12 +75,12 @@ export function auroraPanorama(renderer,{windTime,curtains}){
     uniforms:{windTime},vertexShader,fragmentShader,
     blending:T.AdditiveBlending,side:T.DoubleSide,depthTest:false,depthWrite:false
   })
-  const sheets=new T.InstancedMesh(new T.PlaneGeometry(1,1,3072,1),material,2)
+  const sheets=new T.InstancedMesh(new T.PlaneGeometry(1,1,width,1),material,2)
   sheets.frustumCulled=false
   scene.add(sheets)
   let last=-1
   return ()=>{
-    if(windTime.value-last<1/30)return
+    if(windTime.value-last<1/(mobile?15:30))return
     last=windTime.value
     const refresh=renderer.shadowMap.needsUpdate
     renderer.shadowMap.needsUpdate=false

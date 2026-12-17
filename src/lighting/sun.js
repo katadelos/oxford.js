@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mobile} from '../core/device.js'
 
 // Both shadow coordinates are orthographic. Fade across the perimeter and
 // depth limits, including the end of the volume at low solar elevations.
@@ -52,11 +53,12 @@ const cascade=`
       DirectionalLightShadow s=directionalLightShadows[0];
       vec2 stepUV=.76*s.shadowRadius/s.shadowMapSize;
       float total=0.;
-      for(int i=0;i<9;i++){
-        vec2 offset=vec2(i%3,i/3)-1.;
+      const int side=${mobile?2:3};
+      for(int i=0;i<side*side;i++){
+        vec2 offset=vec2(i%side,i/side)-float(side-1)*.5;
         total+=texture2DCompare(directionalShadowMap[0],p.xy+offset*stepUV,p.z+s.shadowBias);
       }
-      return total/9.;
+      return total/float(side*side);
     }
   #endif
 `

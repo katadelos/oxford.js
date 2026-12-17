@@ -1,9 +1,8 @@
-import * as T from 'three'
 import {tree} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
-import {grid,world} from '../survey/southRoads.js'
-import {surveyPoint} from '../landscape/terrain.js'
+import {world} from '../survey/southRoads.js'
+import {playingSurface,surveyPoint} from '../landscape/terrain.js'
 
 // Metres from SP 51000 06500. OS 25-inch walks, with the later High
 // Bridge, northern lily pond, science laboratories and Rhodes Pavilion omitted.
@@ -98,20 +97,7 @@ function playingFields(s,random){
     for(let c=0;c<3;c++)pixels.data[j+c]+=v
   }
   g.putImageData(pixels,0,0)
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
-  const geometry=new T.PlaneGeometry(1,1,254,230)
-  const {position,uv}=geometry.attributes
-  for(let j=0;j<=230;j++)for(let i=0;i<=254;i++){
-    const k=j*255+i,[x,z]=grid(-136+4*i,-1480+4*j)
-    position.setXYZ(k,x,.027,z)
-    uv.setXY(k,(x-160)/896,1-(z+1160)/736)
-  }
-  geometry.computeVertexNormals()
-  const turf=new T.Mesh(geometry,new T.MeshLambertMaterial({map,alphaTest:.49}))
-  turf.receiveShadow=true
-  s.add(turf)
+  playingSurface(s,canvas,[-136,-1480,254,230],[160,-1160,896,736],.027,.49)
   const wicket=placed(s,542,-815,.542,0)
   for(const k of D){
     for(const i of [-1,0,1])wicket.cyl(i*.096,.367,k*10.058,.017,.02,.729,cream,7)
