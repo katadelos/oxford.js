@@ -23,10 +23,10 @@ WEST, NORTH = 448800, 208600
 SPAN = 5000
 
 
-def control_points():
+def control_points(west=WEST, north=NORTH, span=SPAN, size=SIZE):
     """Project a mesh so meridian convergence and Mercator scale vary over the sheet."""
-    grid = [(x, y) for y in range(0, SIZE + 1, STEP) for x in range(0, SIZE + 1, STEP)]
-    coords = ''.join(f'{WEST+x*SPAN/SIZE} {NORTH-y*SPAN/SIZE}\n' for x, y in grid)
+    grid = [(x, y) for y in range(0, size + 1, STEP) for x in range(0, size + 1, STEP)]
+    coords = ''.join(f'{west+x*span/size} {north-y*span/size}\n' for x, y in grid)
     result = subprocess.run(['cs2cs', '-f', '%.5f', 'EPSG:27700', 'EPSG:3857'],
                             input=coords, capture_output=True, text=True, check=True)
     pixels = {}
@@ -65,16 +65,14 @@ def tile(cache, x, y):
     return image
 
 
-def main(cache):
-    cache.mkdir(parents=True, exist_ok=True)
-    pixels = control_points()
+def project_sheet(pixels, size, mode, read_tile):
     xs, ys = zip(*pixels.values())
     x0, y0 = int(min(xs)) // 256, int(min(ys)) // 256
     x1, y1 = int(max(xs)) // 256, int(max(ys)) // 256
-    source = Image.new('RGB', (256*(x1-x0+1), 256*(y1-y0+1)))
+    source = Image.new(mode, (256*(x1-x0+1), 256*(y1-y0+1)))
     positions = [(x, y) for y in range(y0, y1+1) for x in range(x0, x1+1)]
     with ThreadPoolExecutor(6) as pool:
-        images = pool.map(lambda xy: tile(cache, *xy), positions)
+        images = pool.map(read_tile, positions)
         for (x, y), image in zip(positions, images):
             source.paste(image, (256*(x-x0), 256*(y-y0)))
 
@@ -83,11 +81,16 @@ def main(cache):
         return u - x0*256, v - y0*256
 
     mesh = []
-    for y in range(0, SIZE, STEP):
-        for x in range(0, SIZE, STEP):
+    for y in range(0, size, STEP):
+        for x in range(0, size, STEP):
             X, Y = x + STEP, y + STEP
             mesh.append(((x, y, X, Y), (*local(x, y), *local(x, Y), *local(X, Y), *local(X, y))))
-    sheet = source.transform((SIZE, SIZE), Image.Transform.MESH, mesh, Image.Resampling.BICUBIC)
+    return source.transform((size, size), Image.Transform.MESH, mesh, Image.Resampling.BICUBIC)
+
+
+def main(cache):
+    cache.mkdir(parents=True, exist_ok=True)
+    sheet = project_sheet(control_points(), SIZE, 'RGB', lambda xy: tile(cache, *xy))
     sheet.save(MAPS / 'wide.webp', quality=92, method=6)
 
 

@@ -32,6 +32,12 @@ Choose a destination while aboard to fly there on autopilot. The aircraft lands 
 
 During automatic flight, the right stick looks around for as long as you like. Hold the left stick off centre for five continuous seconds to take control. Returning it to centre resets the countdown. **Cancel** or a flight key takes control immediately.
 
+## Countryside
+
+Choose **Vale from above** to see the patchwork west of Oxford, or **Marston pasture** and **North Hinksey fields** to see grazing cattle. Select **Midday** and **Clear** under **More controls** to see the field colours.
+
+The field shapes come from the National Library of Scotland’s OS 25-inch mosaic across a 16 km square. Automated tracing can merge adjoining plots or follow a path or sheet join. Crop colours, furrow directions and cattle placements are illustrative. Low ground favours hay and pasture, with more cereals, stubble and turned soil on higher ground.
+
 ## GitHub Pages
 
 Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

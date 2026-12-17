@@ -7,13 +7,13 @@ import {placed} from '../core/placement.js'
 const material=new T.MeshLambertMaterial({vertexColors:true})
 const coats=['#673824','#9c5132','#47352a','#bc8258','#422e25','#7a3f28','#372e27','#ac6943']
 const cream='#eadac2',hoof='#392c24',horn='#dfc692'
-export function cow(s,x,z,yaw,seed){
+export function cow(s,x,z,yaw,seed,grazing=false){
   const g=placed(s.level(x,z),x,z,-yaw,0)
   let state=Math.imul(seed+17,0x9e3779b1)
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const size=.889+.106*rand(),coat=coats[Math.floor(rand()*coats.length)]
   const white=rand()<.42,face=white&&rand()<.73?cream:coat
-  const turn=(rand()-.5)*.51,dip=rand()**2*.7,step=(rand()-.5)*.23
+  const turn=(rand()-.5)*.51,dip=grazing?1.11+rand()*.09:rand()**2*.7,step=(rand()-.5)*.23
   const positions=[],colors=[],indices=[]
   // Rings advance from rump to brisket, or from hip to foot. Radii
   // describe the profile and the half-width independently at each station.
@@ -108,4 +108,22 @@ export function cow(s,x,z,yaw,seed){
   mesh.castShadow=mesh.receiveShadow=true
   g.add(mesh)
   g.obstacle(.134*size,0,2.09*size,.712*size)
+}
+
+// OS 25-inch NLS mosaic, open plots west of Old Marston, south of
+// Medley Manor, below North Hinksey and beside the towpath at Iffley.
+// The locations within the pastures, herd sizes and coats are conjectural.
+export function grazingHerds(s){
+  let seed=1897
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(const [a,b,n] of [[1550,-1930,11],[-1530,-608,7],[-1220,1870,9],[1250,1450,8]]){
+    const heading=rand()*Math.PI*2
+    const herd=[]
+    while(herd.length<n){
+      const x=a+(rand()-.5)*34,z=b+(rand()-.5)*21
+      if(herd.some(([u,v])=>Math.hypot(x-u,z-v)<3.4))continue
+      herd.push([x,z])
+      cow(s,x,z,heading+(rand()-.5)*2.8,seed,rand()<.76)
+    }
+  }
 }

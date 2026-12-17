@@ -7,6 +7,7 @@ import sys
 import cv2
 import numpy as np
 from lidar import lidar
+from prepare_fields import land_cover
 from paths import DATA, MAPS
 
 cache = Path(sys.argv[1])
@@ -131,4 +132,5 @@ cover = np.zeros((3200,3200,3),'uint8')
 cover[:,:,1] = np.rint(crowns*255)
 cover[1080:2080,1110:2110,2] = np.rint(town*255)
 cover[1080:2080,1110:2110,0] = np.rint(tone*255)
-cv2.imwrite(str(MAPS / 'cover.webp'),cover,[cv2.IMWRITE_WEBP_QUALITY,88])
+atlas = land_cover(cache,cover,valley)
+cv2.imwrite(str(MAPS / 'cover.webp'),atlas,[cv2.IMWRITE_WEBP_QUALITY,101])

@@ -1,3 +1,4 @@
+import {grazingHerds} from '../activity/cattle.js'
 import {hinkseyHill} from './west/hinkseyHill.js'
 import {hinkseyVillage} from './west/hinkseyVillage.js'
 import {stLaurence} from './west/stLaurence.js'
@@ -195,6 +196,7 @@ export const westPlaces=[
   view('Cowley from above',1650,1127,39,-38,312),
   view('Headington junction',1634,435.7,57,6),
   view('Riverside Walk',778,-1007,158,2),
+  view('Marston pasture',1531,-1915,52,-6,3),
   view('Old Marston',1686,-2210,335,4),
   view('St Nicholas Church',1737,-2353,325,8),
   view('Old Marston from above',1825,-2077,338,-41,209),
@@ -409,6 +411,8 @@ export const westPlaces=[
   view('Hinksey Hill farmhouse',-926,2252,27,8),
   view('Hinksey Hill Farm',-897,2198,13,8),
   view('Hinksey Hill Farm from above',-826,2305,323,-35,94),
+  view('Vale from above',-920,1630,245,-36,430),
+  view('North Hinksey fields',-1210,1902,343,-13,10),
   view('Hinksey meadows',-444,2555,66,-8,12),
   view('Hinksey Halt',365,1992,325,-13,17),
   view('Dale Street',-54,935,64,6),
@@ -473,6 +477,7 @@ export function west(s){
   magdalen(lots)
   greenFront(lots)
   cattleMarket(lots)
+  grazingHerds(lots)
   redLion(lots)
   randolph(lots)
   beaumontEast(lots)
