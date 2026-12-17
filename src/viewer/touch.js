@@ -1,7 +1,14 @@
 // Touch input is independent of the look pointer so both thumbs can move together.
 export function touchControls(){
   const stick=document.querySelector('#stick'),knob=stick.firstElementChild
-  const state={forward:0,right:0}
+  const state={forward:0,right:0,lift:0,release}
+  for(const button of document.querySelectorAll('#lift button')){
+    button.onpointerdown=e=>{
+      button.setPointerCapture(e.pointerId)
+      state.lift=Number(button.value)
+    }
+    button.onlostpointercapture=()=>state.lift=0
+  }
   let pointer
   function steer(e){
     if(e.pointerId!==pointer)return
@@ -19,11 +26,12 @@ export function touchControls(){
     pointer=e.pointerId;stick.setPointerCapture(pointer);steer(e)
   }
   stick.onpointermove=steer
-  function release(){
+  function centre(){
     pointer=undefined;knob.style.transform=''
     state.forward=state.right=0
   }
-  stick.onlostpointercapture=release
+  stick.onlostpointercapture=centre
+  function release(){centre();state.lift=0}
   addEventListener('blur',release)
   addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch')document.body.classList.add('touch')

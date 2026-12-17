@@ -20,6 +20,14 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 
 Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Rendering resolution adapts to the viewport and frame times. Git ignores `dist/`.
 
+## Flying over Oxford
+
+Choose **Fly** or press **F** to board Leonardo’s aerial screw at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The solo pilot and powered flight are an imaginative addition to the period scene.
+
+Hold **E** or **Space** to lift off. Use **W/S** for forward and reverse, **A/D** to turn, **Shift** for extra speed and **Q** to descend. Release the controls to hover. Drag to look around and press **C** to switch cameras. On touchscreens, steer with the stick and hold **Up** or **Down** to change height.
+
+Hold **Q** over clear, level ground to touch down manually. Choose **Land** or press **L** for an assisted approach to a nearby clear spot. Steer or choose **Cancel** to regain control. Once grounded, choose **Walk** to step out or take off again. **Escape** returns to orbit.
+
 ## GitHub Pages
 
 Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

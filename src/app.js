@@ -26,6 +26,7 @@ import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
 import {radcliffe,radcliffeViews} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
+import {flight} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
 import {traceBuildings} from './survey/plan.js'
 import {plotscape} from './survey/plotscape.js'
@@ -151,16 +152,26 @@ const places=[
   ...westPlaces
 ]
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
-let yaw,pitch,drag
+const fly=$('#fly'),keys=new Set()
+let yaw,pitch,drag,aircraft,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const compare=surveyMap(scene,sun,renderer)
 const updateDetail=sceneDetail(scene)
-function walking(on){
-  nav.controls.enabled=!on
-  document.body.classList.toggle('walking',on)
-  mode.textContent=on?'Fly':'Walk'
-  $('small').textContent=on?'Drag to look · WASD to move · Shift to hurry':'Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to fly'
+function setMode(next){
+  const walking=next==='walk'
+  flying=next==='flight'
+  nav.controls.enabled=next==='orbit'
+  document.body.classList.toggle('walking',walking)
+  document.body.classList.toggle('flying',flying)
+  mode.textContent=walking?'Orbit':'Walk'
+  fly.textContent=flying?'Orbit':'Fly'
+  if(!flying)aircraft?.hide()
+  $('small').classList.remove('notice')
+  $('small').textContent=flying?'E to lift off · Q to descend · W/S to fly · A/D to turn · Shift for speed'
+    :walking?'Drag to look · WASD to move · Shift to hurry':'Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to approach'
+  keys.clear()
+  touch.release()
   drag=null
   canvas.focus()
 }
@@ -168,7 +179,7 @@ function visit(i,instant=false){
   i=(i+places.length)%places.length
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const [lat,lon]=coordinates(x,z)
-  walking(false)
+  setMode('orbit')
   nav.visit(x,z,elevation(x,z)+Math.max(y,1.7),heading*Math.PI/180,tilt*Math.PI/180,instant?0:1200)
   menu.selectedIndex=i
   const anchor=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
@@ -178,14 +189,43 @@ function visit(i,instant=false){
 }
 places.forEach(([name])=>menu.add(new Option(name)))
 menu.onchange=()=>visit(menu.selectedIndex)
-function enableOrbit(){
+function enableOrbit(top=false){
   if(nav.controls.enabled)return
-  walking(false)
-  nav.visit(pos.x,pos.z,camera.position.y,yaw,pitch,0)
+  if(flying)pitch=top?-Math.PI/2:aircraft.grounded?0:-.55
+  setMode('orbit')
+  nav.visit(pos.x,pos.z,elevation(pos.x,pos.z)+pos.y,yaw,pitch,0)
 }
+fly.onclick=()=>{
+  if(flying)return enableOrbit()
+  if(!$('#blend').hidden)$('#survey').click()
+  aircraft??=flight(scene,camera,free,elevation)
+  const start=nav.controls.enabled&&pos.y>15?nav.controls.target:pos
+  if(!aircraft.board(start.x,start.z,yaw)){
+    const help=$('small')
+    help.textContent='Move closer to an open street to fly'
+    help.classList.add('notice')
+    setTimeout(()=>help.classList.remove('notice'),3500)
+    return
+  }
+  setMode('flight')
+}
+$('#viewpoint').onclick=()=>{aircraft.toggle();canvas.focus()}
+canvas.addEventListener('wheel',e=>{
+  if(!flying)return
+  e.preventDefault()
+  aircraft.zoom(Math.exp(Math.sign(e.deltaY)*.1))
+},{passive:false})
 mode.onclick=()=>{
-  if(!nav.controls.enabled)return enableOrbit()
-  if(!free(pos.x,pos.z)){
+  if(flying){
+    if(!aircraft.grounded){
+      aircraft.land()
+      canvas.focus()
+      return
+    }
+    pos.copy(aircraft.position)
+    pitch=0
+  }else if(!nav.controls.enabled)return enableOrbit()
+  else if(!free(pos.x,pos.z)){
     const {x,z}=nav.controls.target
     let landing=free(x,z)?[x,z]:null
     // A roof or yard wall can be under the orbit target. Look for a nearby
@@ -202,26 +242,43 @@ mode.onclick=()=>{
     }
     pos.set(landing[0],1.65,landing[1])
   }
-  walking(true)
+  pos.y=1.65
+  setMode('walk')
   scene.fog.density=.00044
   pitch=T.MathUtils.clamp(pitch,-.46,.46)
   camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
 }
-$('#plan').onclick=()=>{enableOrbit();nav.north(true)}
-$('#north').onclick=()=>{enableOrbit();nav.north(false)}
-$('#closer').onclick=()=>{enableOrbit();nav.zoom(.67)}
-$('#farther').onclick=()=>{enableOrbit();nav.zoom(1.5)}
-const keys=new Set()
+$('#plan').onclick=()=>{enableOrbit(true);nav.north(true)}
+$('#north').onclick=()=>{
+  if(flying)return aircraft.faceNorth()
+  enableOrbit()
+  nav.north(false)
+}
+function zoom(by){
+  if(flying)return aircraft.zoom(by)
+  enableOrbit()
+  nav.zoom(by)
+}
+$('#closer').onclick=()=>zoom(.67)
+$('#farther').onclick=()=>zoom(1.5)
 addEventListener('keydown',e=>{
   if(e.target.tagName==='SELECT'||e.target.id==='mix'||e.ctrlKey||e.altKey||e.metaKey)return
-  const action={m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
+  if(e.key==='Escape'){enableOrbit();return}
+  if(flying&&e.code==='KeyL'&&!aircraft.grounded){
+    if(!e.repeat)mode.click()
+    return
+  }
+  const action={KeyF:'fly',KeyC:flying?'viewpoint':null}[e.code]||{m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
   if(action){if(!e.repeat)$('#'+action).click();e.preventDefault();return}
   if(e.key==='Home'){visit(0);return}
   if(nav.controls.enabled){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       visit(menu.selectedIndex+(e.key==='ArrowLeft'?-1:1));e.preventDefault()
     }
-  }else keys.add(e.code)
+  }else{
+    if(flying&&e.code==='Space'&&e.target===canvas)e.preventDefault()
+    keys.add(e.code)
+  }
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>keys.clear())
@@ -229,8 +286,11 @@ canvas.onpointerdown=e=>{if(nav.controls.enabled||drag)return;canvas.focus();can
 canvas.onlostpointercapture=()=>drag=null
 canvas.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.pointerId)return
-  yaw+=(e.clientX-drag.clientX)*.0035
-  pitch=T.MathUtils.clamp(pitch+(drag.clientY-e.clientY)*.0035,-1.54,1.54);drag=e
+  const dx=e.clientX-drag.clientX,dy=drag.clientY-e.clientY
+  drag=e
+  if(flying)return aircraft.drag(dx,dy)
+  yaw+=dx*.0035
+  pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,1.54)
 }
 function move(a,b){
   if(!a&&!b)return
@@ -257,12 +317,20 @@ renderer.setAnimationLoop(t=>{
     const label=span+' m'
     if(metres.textContent!==label)metres.textContent=label
     ruler.style.width=span*px+'px'
-    needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(nav.controls.getAzimuthalAngle()+angle)+' 24 24)')
     focus=nav.controls.target
     const {x,y,z}=camera.position
     pos.set(x,y-elevation(x,z),z)
     yaw=-nav.controls.getAzimuthalAngle()
     pitch=nav.controls.getPolarAngle()-Math.PI/2
+  }else if(flying){
+    const forward=touch.forward+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')
+    const steer=touch.right+k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft')
+    const rise=touch.lift+k('KeyE')+k('Space')-k('KeyQ')
+    yaw=aircraft.fly(dt,t*.001,forward,steer,rise,k('ShiftLeft')||k('ShiftRight'))
+    pos.copy(aircraft.position)
+    pos.y-=elevation(pos.x,pos.z)
+    pitch=camera.rotation.x
+    distance=pos.y
   }else{
     const d=dt*2.6*(k('ShiftLeft')?2.5:1)
     yaw+=dt*1.6*(k('ArrowRight')-k('ArrowLeft'))
@@ -271,6 +339,7 @@ renderer.setAnimationLoop(t=>{
     camera.position.set(pos.x,pos.y+elevation(pos.x,pos.z),pos.z)
     camera.rotation.set(pitch,-yaw,0,'YXZ')
   }
+  needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
   const {x,z}=focus,height=elevation(x,z)
   flow(t*.001)
   if(sun.castShadow){

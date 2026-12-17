@@ -26,7 +26,8 @@ nav button,nav strong,nav #weather,nav #time{flex:none;white-space:nowrap}
 body.mobile footer{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left))}
 body.mobile footer a{padding:8px 10px;font-size:14px}
 body.mobile small{display:none}
-body.mobile.walking #stick{display:grid;position:fixed;bottom:max(62px,env(safe-area-inset-bottom));touch-action:none;place-items:center}
+body.mobile small.notice{display:block}
+body.mobile:is(.walking,.flying) #stick{display:grid;position:fixed;bottom:max(62px,env(safe-area-inset-bottom));touch-action:none;place-items:center}
 #stick{width:124px;height:124px;border-radius:50%;background:#11221f66;border:1px solid #fff9;left:max(22px,env(safe-area-inset-left));box-shadow:inset 0 0 0 8px #fff1}
 #stick span{background:#fffae7c9;border-radius:50%;width:44px;height:44px;box-shadow:0 2px 9px #0005;pointer-events:none}
 #stick:before,#stick:after{position:absolute;color:white;font-size:17px;pointer-events:none}
@@ -52,22 +53,34 @@ body.mobile #blend button,body.mobile #blend a{padding:9px 6px}
 #orbit #north{border-radius:50%}
 #north text{fill:currentColor;font:600 11px system-ui}
 #needle path:last-child{fill:#bb6143}
-body.walking #scale{display:none}
+body:is(.walking,.flying) #scale,#flight,#lift{display:none}
+body.flying #flight{position:fixed;right:16px;bottom:16px;display:flex;align-items:center;gap:6px}
+#instruments{font:13px system-ui;font-variant-numeric:tabular-nums;background:#172722ed;border:1px solid #f9dfab50;border-radius:6px;padding:10px;color:#f5d493}
+body.mobile.flying #lift{display:grid;position:fixed;right:16px;bottom:74px;gap:6px}
+#lift button{touch-action:none;width:66px;height:50px}
+body.mobile.flying #orbit{bottom:194px}
+body.mobile.flying #flight{bottom:max(12px,env(safe-area-inset-bottom))}
+body.flying footer a{display:none}
+@media(max-height:420px){
+ body.mobile.flying #orbit{bottom:74px;right:94px}
+}
 @media(max-width:550px){#scale{bottom:64px}#orbit{bottom:116px}}
 @media(max-width:960px){body nav strong,body.mobile nav strong{display:none}}
-@media(max-width:580px){
- body.mobile nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+@media(max-width:650px){
+ body.mobile nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto}
  body.mobile nav select:first-of-type{width:100%}
- body.mobile nav #weather{grid-column:2/4}
+ body.mobile nav #weather{grid-column:2/5}
  body.mobile #blend{top:max(110px,calc(env(safe-area-inset-top) + 100px));max-height:calc(100dvh - 120px);overflow:auto}
 }
 </style>
 <div id="loading" role="status"><span>Loading Oxford…</span><button hidden>Retry</button></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
-<nav><strong>oxford.js</strong><select aria-label="Viewpoint"></select><button id="mode">Walk</button><button id="survey" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)">OS map</button><select id="time" aria-label="Time of day" title="Time of day"></select><select id="weather" aria-label="Weather" title="Weather"></select></nav>
-<footer><small>Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to fly</small><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></footer>
+<nav><strong>oxford.js</strong><select aria-label="Viewpoint"></select><button id="mode">Walk</button><button id="fly" title="Toggle Leonardo’s aerial screw (F)">Fly</button><button id="survey" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)">OS map</button><select id="time" aria-label="Time of day" title="Time of day"></select><select id="weather" aria-label="Weather" title="Weather"></select></nav>
+<footer><small>Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to approach</small><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></footer>
 <div id="stick" aria-label="Move"><span></span></div>
+<div id="flight"><output id="instruments" aria-live="off" aria-label="Height above ground and speed"></output><button id="viewpoint" title="Change flight camera (C)">Pilot view</button></div>
+<div id="lift"><button value="1">Up</button><button value="-1">Down</button></div>
 <div id="scale"><span id="metres"></span><div id="ruler"></div></div>
 <div id="orbit"><button class="glass" id="north" title="Face north" aria-label="Face north"><svg viewBox="0 0 48 48"><g id="needle"><text x="24" y="11" text-anchor="middle">N</text><path fill="currentColor" d="M24 15L32 39L24 33Z"/><path d="M24 15L16 39L24 33Z"/></g></svg></button><button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button></div>
 <section id="blend" hidden data-cover="assets/maps/cover.webp" data-east="assets/maps/east.webp" data-north="assets/maps/north.webp" data-cherwell="assets/maps/cherwell.webp" data-marston="assets/maps/marston.webp" data-osney="assets/maps/osney.webp" data-jericho="assets/maps/jericho.webp" data-wide="assets/maps/wide.webp" data-city="assets/maps/city.webp" data-grandpont="assets/maps/grandpont.webp" data-college="assets/maps/college.webp" aria-label="Survey map">
