@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {angle} from '../survey/southRoads.js'
 
 // Directions at infinity are the same for the main and reflected cameras.
 const vertexShader=`
@@ -37,13 +38,31 @@ export const cloudField=`
   }
 `
 
+// Tilt the ray columns towards the magnetic zenith. The river samples
+// the same panorama as the sky through its rippled reflection vector.
+export const auroraField=`
+  uniform float aurora;
+  uniform sampler2D curtains;
+  vec3 northernLights(vec3 d){
+    const vec2 north=vec2(${Math.sin(angle)},${-Math.cos(angle)});
+    vec2 p=vec2(dot(d.xz,vec2(-north.y,north.x)),dot(d.xz,north)+.27*d.y);
+    float radius=length(p);
+    if(radius<.01||d.y<=0.)return vec3(0.);
+    vec2 uv=vec2(.5+atan(p.x,p.y)/6.2831853,atan(d.y,radius)/1.5707963);
+    vec3 light=textureLod(curtains,uv,.9).rgb;
+    light+=.49*textureLod(curtains,uv,3.).rgb+.40*textureLod(curtains,uv,5.).rgb;
+    return light*smoothstep(.012,.085,d.y)*smoothstep(.01,.31,radius);
+  }
+`
+
 const fragmentShader=`
   varying vec3 ray;
   uniform vec3 sunDir, horizon, zenith, sunColor;
   uniform float cloud, haze, windTime, dusk, night;
 
-  uniform float detail;
+  uniform float detail,snow;
   ${cloudField}
+  ${auroraField}
 
   // Integrate through a shallow layer of cumulus. The base is nearly
   // level. The denser parts of a bank grow taller and shade their bases.
@@ -105,7 +124,9 @@ const fragmentShader=`
       float seed=billow(floor(stars)).x;
       float radius=length(fract(stars)-.5);
       float star=step(.989,seed)*(1.-smoothstep(.01,.12,radius))*(seed-.989)*52.;
-      sky+=visibility*direct*(star+sunColor*(disc*2.+halo*.21+glow*.052));
+      // In snow the shadow projector points straight up for shelter.
+      sky+=visibility*direct*(star+(1.-snow)*sunColor*(disc*2.+halo*.21+glow*.052));
+      if(aurora>.5)sky+=visibility*northernLights(d);
     }else sky+=sunColor*visibility*(glow*(.18+.24*haze)+direct*(halo+4.2*disc));
 
     // A wind-stretched, thin upper veil behind the lower broken cloud.
@@ -159,9 +180,9 @@ const fragmentShader=`
     gl_FragColor.rgb+=(grain-.5)/255.;
   }`;
 
-export function addSky(scene,{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail}) {
+export function addSky(scene,{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains}) {
   const material=new THREE.ShaderMaterial({
-    uniforms:{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail},
+    uniforms:{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains},
     side:THREE.BackSide,depthWrite:false,vertexShader,fragmentShader
   });
   const sky=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),material);

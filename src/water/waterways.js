@@ -1,4 +1,5 @@
 import {spatialIndex} from '../core/spatial.js'
+import {auroraField} from '../lighting/sky.js'
 import {reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
@@ -118,8 +119,9 @@ export function river(scene,air){
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader:`varying vec3 p;uniform float clock,wetness,sunlight,dusk,night;
+    fragmentShader:`varying vec3 p;uniform float clock,wetness,sunlight,dusk,night,haze;
     uniform vec3 skyLight,sunDir,sunColor;
+    ${auroraField}
     #include <fog_pars_fragment>
     void main(){
       vec3 v=cameraPosition-p;float dist=length(v);v/=dist;
@@ -133,6 +135,7 @@ export function river(scene,air){
       vec3 c=mix(vec3(.065,.106,.077),skyLight,horizon);
       c=mix(vec3(.04,.088,.067),c,.32+.65*pow(1.-abs(v.y),3.));
       c*=1.-.68*dusk-.18*wetness;
+      if(aurora>.5 && horizon>0.)c+=northernLights(r)*horizon*(1.-haze)*(.81-.53*abs(v.y));
       c+=sunColor*sunlight*pow(max(0.,dot(r,sunDir)),160.)+.007*a;
       gl_FragColor=vec4((1.-.64*night)*mix(c,vec3(.045,.094,.081)*(1.-.7*dusk),smoothstep(200.,750.,dist)),1.);
       #include <colorspace_fragment>

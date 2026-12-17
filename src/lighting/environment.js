@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
+import {auroraPanorama} from './aurora.js'
 import {snowfall} from './snow.js'
 
 // Illustrative summer light. Bearings run clockwise from grid north.
@@ -68,7 +69,7 @@ export function environment(scene,renderer){
   const uniforms={
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
-    detail:{value:0},night:{value:0},sunlight:{value:0},skyLight:{value:new T.Color()}
+    detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
   const rain=rainfall(uniforms)
@@ -81,12 +82,19 @@ export function environment(scene,renderer){
     return select
   }
   const time=control('time',times,'Night'),weather=control('weather',skies,'Snow')
-  let density,dirty,flakes,streetRadius,townRadius
+  const lights=document.getElementById('aurora')
+  lights.onchange=()=>{
+    if(lights.checked)time.value='Night'
+    change()
+  }
+  let density,dirty,flakes,panorama,streetRadius,townRadius
   function change(){
     const light=times[time.value],sky=skies[weather.value]
-    const {cloud,haze,grey,beam}=sky
+    const {grey,beam}=sky
     const wet=weather.value==='Rain',snow=weather.value==='Snow'
     const late=time.value==='Twilight',night=time.value==='Night'
+    if(!night)lights.checked=false
+    const aurora=lights.checked
     density=sky.density*(night?1.55:1)
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
     sun.color.setHex(light.tint).lerp(new T.Color(0xe7f0ff),grey)
@@ -112,12 +120,22 @@ export function environment(scene,renderer){
       dir.set(0,1,0)
       if(!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
     }
+    // Break up a closed deck without changing precipitation or the
+    // overhead depth map used for snow shelter. Keep mist near the ground.
+    if(aurora){
+      if(snow)density=.0012
+      rim.setHex(0x203547)
+      dome.color.lerp(new T.Color(0x59f4bd),.32)
+      dome.groundColor.lerp(new T.Color(0x699caa),snow?.45:.15)
+      dome.intensity*=snow?1.28:1.1
+    }
+    uniforms.aurora.value=Number(aurora)
     uniforms.snow.value=Number(snow)
     uniforms.night.value=Number(night)
     uniforms.skyLight.value.copy(rim).lerp(top,.46)
     uniforms.sunlight.value=sun.intensity/3
-    uniforms.cloud.value=cloud
-    uniforms.haze.value=haze
+    uniforms.cloud.value=aurora?Math.min(sky.cloud,snow?.32:.51):sky.cloud
+    uniforms.haze.value=aurora?sky.haze*(snow?.35:.63):sky.haze
     uniforms.wetness.value=Number(wet)
     uniforms.dusk.value=late||night ? 1 : time.value==='Sunset' ? .28 : 0
     dirty=true
@@ -125,6 +143,10 @@ export function environment(scene,renderer){
   change()
   function update(dt,x,height,z,distance){
     uniforms.windTime.value+=dt
+    if(uniforms.aurora.value&&sun.castShadow){
+      panorama??=auroraPanorama(renderer,uniforms)
+      panorama()
+    }
     scene.fog.density=Math.min(density,.72/Math.max(1,distance))
     rain.visible=!!uniforms.wetness.value&&sun.castShadow
     // The lamp positions are available after the town has been assembled.

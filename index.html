@@ -47,6 +47,12 @@ option{background:var(--panel)}
 .open #settings{display:block}
 #settings label{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px}
 #settings select{background-color:#ffffff0e;padding:0 8px;width:135px;height:40px}
+#settings label:has(#aurora){min-height:44px;cursor:pointer}
+#aurora{appearance:none;cursor:pointer;width:42px;height:24px;margin:0 6px;background:#ffffff29;border-radius:12px;padding:3px}
+#aurora:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff9e8}
+#aurora:checked{background:var(--gold)}
+#aurora:checked:before{transform:translateX(18px);background:#172622}
+#aurora:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .links{display:flex;justify-content:space-around;border-top:1px solid var(--line);margin-top:8px;padding-top:6px;color:var(--gold)}
 .flying .links{display:none}
 #blend{position:fixed;z-index:2;left:50%;transform:translateX(-50%);top:calc(var(--top) + 64px);width:min(368px,100% - 2 * var(--side));max-height:calc(100dvh - var(--top) - var(--bottom) - 66px);overflow:auto;padding:11px 14px}
@@ -219,6 +225,7 @@ body.mobile{--edge:10px}
       <output id="fullscreenError" hidden></output>
       <label>Time of day<select id="time"></select></label>
       <label>Weather<select id="weather"></select></label>
+      <label>Northern Lights<input id="aurora" type="checkbox" role="switch"></label>
       <label>Graphics<select id="quality"></select></label>
       <div class="links"><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></div>
     </div>

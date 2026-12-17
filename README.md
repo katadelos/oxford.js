@@ -24,6 +24,8 @@ On mobile, tap the up chevron to hide the top bar. The map and down chevron stay
 
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K and draws finer detail farther away. **Performance** is the default on touch devices and skips the extra rendering passes. High and Performance adjust resolution to frame times.
 
+Turn on **More controls → Northern Lights** to switch to night while keeping the selected weather. Try **Snow** for flurries under the aurora or **Clear** for an unobstructed sky. Look toward the northern skyline for the brightest curtains. Choosing another time of day turns the lights off.
+
 ## Illustrated map
 
 Open **Map** (**G**) to explore Oxford. Drag to pan and pinch or scroll to zoom. Zoom in for smaller places or search for any viewpoint. The blue dot marks your position or orbit target. Select a place and choose **Visit** or, aboard the aerial screw, **Fly here**. Closing the map resumes the scene.
