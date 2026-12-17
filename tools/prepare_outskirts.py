@@ -15,13 +15,15 @@ def composite(pair):
     x,y=pair
     im=Image.new('RGBA',(256,256))
     layers=['oxford','25_inch_holes_england'] if y>4 or y<-23 else ['25_inch_holes_england','oxford']
+    # The western end of the Botley Road crosses onto the Berkshire sheets.
+    if x < -18: layers.insert(0,'berkshire')
     for layer in layers:
         try:
-            if layer=='oxford':
+            if layer!='25_inch_holes_england':
                 i,j=130148+x,86880+y
-                path=cache/f'oxford-18-{i}-{j}.png'
+                path=cache/f'{layer}-18-{i}-{j}.png'
                 if not path.exists():
-                    urlretrieve(f'https://mapseries-tilesets.s3.amazonaws.com/25_inch/oxford/18/{i}/{j}.png',path)
+                    urlretrieve(f'https://mapseries-tilesets.s3.amazonaws.com/25_inch/{layer}/18/{i}/{j}.png',path)
                 im.alpha_composite(Image.open(path).convert('RGBA'))
             else:
                 im.alpha_composite(tile(pair)[0])
@@ -41,7 +43,7 @@ def fetch(pair):
             sleep(n+1)
 
 def inset(name,x,y,w,h,scale):
-    target=MAPS if name in ('osney','grandpont','headington') else cache
+    target=MAPS if name in ('osney','grandpont','headington','botley') else cache
     output=target/(name+'.webp')
     if target==cache and output.exists(): return
     a,b=pixel(x,y)
@@ -60,6 +62,7 @@ def inset(name,x,y,w,h,scale):
     im.transform((W,H),Image.Transform.AFFINE,((c-a)/W,(e-a)/H,a-u,(d-b)/W,(f-b)/H,b-v),Image.Resampling.BICUBIC).save(output,quality=93)
     print(name,flush=True)
 if __name__=='__main__':
+    inset('botley',-3250,-200,2000,1200,2)
     inset('headington',1200,-600,1800,2000,2)
     inset('grandpont',-600,800,2000,1400,2)
     inset('victoria',0,-2800,1300,1300,3)

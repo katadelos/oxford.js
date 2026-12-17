@@ -40,7 +40,7 @@ mix = np.clip((23-np.hypot(u-901,v-94))/7,0,1)
 patch = grid[560:630,1865:1935]
 patch += (mound-patch)*mix
 step = 4
-z,x = np.mgrid[-3000:1801:step,-1800:3001:step].astype('float32')
+z,x = np.mgrid[-3000:1801:step,-3800:3001:step].astype('float32')
 c,s = np.array([.972,.235],dtype='float32') / np.hypot(.972,.235).astype('float32')
 bare = lidar(cache, 'ox-hills', 443250, 214000, 16000, 16000, step=5)
 valley = cv2.GaussianBlur(bare, (0,0), 1.6)
@@ -68,9 +68,10 @@ north=cv2.GaussianBlur(extension,(0,0),2.6)
 fraction=np.clip(np.minimum.reduce([e,1999-e,n+500,20-n])/20,0,1)
 height+=fraction*(cv2.remap(north,e,np.minimum(n+500,499),cv2.INTER_LINEAR)-height)
 # Use metre samples for the Cherwell floodplain, both Marstons and
-# Osney. Feather the new surveys into the existing city grades.
+# Osney and Botley. Feather the new surveys into the existing city grades.
 for district,west,north,w,d in [('marston',451000,209500,3000,3000),
-                                ('osney',449500,207500,1000,2000)]:
+                                ('osney',449500,207500,1000,2000),
+                                ('botley',447500,207000,2100,1500)]:
     folder=cache/district
     folder.mkdir(exist_ok=True)
     dtm=lidar(folder,'dtm',west,north,w,d)
@@ -79,6 +80,8 @@ for district,west,north,w,d in [('marston',451000,209500,3000,3000),
     margin=np.minimum.reduce([u,v,w-1-u,d-1-v])
     if district=='marston':
         margin=np.minimum(margin,np.maximum(-b-950,a-1000))
+    elif district=='botley':
+        margin=np.minimum(margin,-a-1430)
     else:
         margin=np.minimum(margin,-a-875)
     height+=np.clip(margin/40,0,1)*(cv2.remap(surface,u,v,cv2.INTER_LINEAR)-height)

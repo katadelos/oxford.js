@@ -174,7 +174,7 @@ export function plotscape(scene){
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
   for(const street of [...clementRoads.filter(([,w])=>w>=4.5),...cowleyRoads.filter(([,w])=>w>=4.5),aldatesTrack,bridgeApproach,...grandpontRoads.filter(([,w])=>w>=4.5),...hinkseyRoads.filter(([,w])=>w>=4.5),...abingdonRoads,...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,...thomasRoads.filter(([,w])=>w>=4.5),castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
-    const [line,width]=street
+    const [line,width]=street,osney=osneyRoads.includes(street)
     const walk=width?Math.min(2.26,width*.19):1.73
     const normals=line.slice(1).map(([a,b],i)=>{
       const dx=a-line[i][0],dz=b-line[i][1],l=Math.hypot(dx,dz)
@@ -199,7 +199,7 @@ export function plotscape(scene){
         const half=(length+(rail?.025:-.013))*.5
         for(let j=0;j<count;j++){
           const t=(j+.5)/count,u=x+t*dx,v=z+t*dz
-          if(street===osneyRoads[0]&&osneyDeck(a+t*(A-a),b+t*(B-b))!==null)continue
+          if(osney&&osneyDeck(a+t*(A-a),b+t*(B-b))!==null)continue
           // Check the inner edge, middle and back of each flag against
           // adjoining carriageways, including oblique lane entrances.
           if(!rail&&near.some(e=>{

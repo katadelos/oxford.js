@@ -10,6 +10,7 @@ const plates=[
   ['wide',-2200,-2100,5000,5000],
   ['cherwell',150,-1650,2400,2250],
   ['marston',0,-2800,2600,1300],
+  ['botley',-3250,-200,2000,1200],
   ['osney',-1300,-300,1100,1200],
   ['jericho',-800,-950,800,1300],
   ['grandpont',-600,800,2000,1400],
@@ -29,7 +30,8 @@ const opacity={value:0},contours={value:0}
 const plots={value:0},overlay={value:null}
 function plotAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=2048
+  canvas.width=2944
+  canvas.height=2048
   const g=canvas.getContext('2d')
   projectAtlas(g)
   g.lineWidth=1.2
@@ -143,7 +145,7 @@ export function surveyMap(scene,sun,renderer){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const image=await raster(blend.dataset[key],key==='wide'?2048:(key==='grandpont'||key==='headington')?4000:key==='college'?3456:2560,width,height)
+        const image=await raster(blend.dataset[key],key==='wide'?2048:(key==='grandpont'||key==='botley'||key==='headington')?4000:key==='college'?3456:2560,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
         sheet.colorSpace=T.SRGBColorSpace
@@ -164,8 +166,9 @@ export function surveyMap(scene,sun,renderer){
     for(let i=plates.length-1;i>0;i--){
       const [key,a,b,w,d]=plates[i]
       const distance=Math.hypot(Math.max(a-x,0,x-a-w),Math.max(b-z,0,z-b-d))
-      // The Marston sheet extends north of the overview's boundary.
-      if(key==='marston'&&z-last.y< -2100&&distance<last.y)insets.push({i,distance:0})
+      // Load peripheral plates before their edge of the overview comes into view.
+      if(key==='botley'&&x-last.y< -2200&&distance<last.y)insets.push({i,distance:0})
+      else if(key==='marston'&&z-last.y< -2100&&distance<last.y)insets.push({i,distance:0})
       else if(last.y<1800&&distance<150)insets.push({i,distance})
     }
     insets.sort((a,b)=>a.distance-b.distance)

@@ -10,7 +10,8 @@ import {setts} from './sett.js'
 // green selects setts and blue records course direction or yard coverage.
 export function streetAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=2048
+  canvas.width=2944
+  canvas.height=2048
   const g=canvas.getContext('2d')
   g.fillStyle='black'
   g.fillRect(0,0,canvas.width,canvas.height)
@@ -66,6 +67,12 @@ export function streetAtlas(){
     [[-422,406],[-378,405],[-374,444],[-419,453]],
     [[-474,269],[-443,265],[-435,454],[-484,463]],
     [[-477,83],[-411,52],[-350,60],[-295,86],[-241,134],[-316,155],[-426,116]],
+    // Osney Mill loading court, station cab road and timber yards.
+    [[-595,565],[-619,567],[-630,578],[-623,600],[-609,594],[-588,587]],
+    [[-581,249],[-550,241],[-550,172],[-576,172]],
+    [[-673,314],[-624,305],[-613,347],[-669,356]],
+    [[-673,382],[-645,380],[-643,447],[-659,453]],
+    [[-681,177],[-662,171],[-652,235],[-677,238]],
     // Rewley station forecourt, coal sidings and the Fisher Row yards
     [[-472,244],[-486,150],[-512,28],[-493,22],[-422,83],[-320,115],[-270,136],[-289,151],[-348,165],[-339,244]],
     [[-338,205],[-343,163],[-270,146],[-293,99],[-263,105],[-198,159],[-181,174],[-210,199],[-284,211],[-316,222]],
