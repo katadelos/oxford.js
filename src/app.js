@@ -1,3 +1,4 @@
+import {atlas} from './viewer/atlas.js'
 import {farmland} from './landscape/fields.js'
 import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
 import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
@@ -223,6 +224,15 @@ function visit(i,instant=false){
 }
 places.forEach(([name])=>menu.add(new Option(name)))
 menu.onchange=()=>visit(menu.selectedIndex)
+const guide=atlas(places,visit)
+$('#atlasButton').onclick=()=>{
+  options(false)
+  if(!$('#blend').hidden)$('#survey').click()
+  keys.clear()
+  touch.left.release();touch.right.release()
+  drag=null
+  guide.show(nav.controls.enabled?nav.controls.target:pos,flying)
+}
 function enableOrbit(top=false){
   if(nav.controls.enabled)return
   if(flying)pitch=top?-Math.PI/2:aircraft.grounded?0:-.55
@@ -299,6 +309,7 @@ function zoom(by){
 $('#closer').onclick=()=>zoom(.67)
 $('#farther').onclick=()=>zoom(1.5)
 addEventListener('keydown',e=>{
+  if(guide.open)return
   if(e.key==='Escape'&&toolbar.classList.contains('open')){options(false);canvas.focus();return}
   if(e.target.tagName==='SELECT'||e.target.id==='mix'||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Escape'){enableOrbit();return}
@@ -306,7 +317,7 @@ addEventListener('keydown',e=>{
     if(!e.repeat)mode.click()
     return
   }
-  const action={KeyF:'fly',KeyC:flying?'viewpoint':null}[e.code]||{m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
+  const action={KeyG:'atlasButton',KeyF:'fly',KeyC:flying?'viewpoint':null}[e.code]||{m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
   if(action){if(!e.repeat)$('#'+action).click();e.preventDefault();return}
   if(e.key==='Home'){visit(0);return}
   if(nav.controls.enabled){
@@ -344,6 +355,7 @@ function linkedView(){
 linkedView()
 addEventListener('hashchange',linkedView)
 renderer.setAnimationLoop(t=>{
+  if(guide.open){last=t;return}
   if(last)adaptResolution(t-last)
   else $('#loading')?.remove()
   const dt=Math.min(.05,(t-last)/1000);last=t

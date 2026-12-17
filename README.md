@@ -18,7 +18,13 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 | `make build` | Open `dist/index.html` directly for offline use or serve `dist/pages/` over HTTP. |
 | `make clean` | Remove both generated builds. |
 
-Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Rendering resolution adapts to the viewport and frame times. Git ignores `dist/`.
+Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Rendering resolution adapts to the viewport and frame times. Git ignores `dist/`.
+
+## Illustrated map
+
+Open **Map** (**G**) to explore Oxford. Drag to pan and pinch or scroll to zoom. Zoom in for smaller places or search for any viewpoint. The blue dot marks your position or orbit target. Select a place and choose **Visit** or, aboard the aerial screw, **Fly here**. Closing the map resumes the scene.
+
+For the historic survey overlay, choose **More controls → OS map** (**M**).
 
 ## Flying over Oxford
 

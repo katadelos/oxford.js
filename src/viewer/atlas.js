@@ -1,0 +1,218 @@
+import {grid} from '../survey/southRoads.js'
+import {illustrationMap} from './illustration.js'
+import {landmarks,illustration} from './landmarks.js'
+
+export function atlas(places,visit){
+  const $=id=>document.getElementById(id)
+  const page=$('atlas'),pins=$('pins'),input=$('find').querySelector('input'),results=$('results')
+  const choice=$('choice'),go=choice.querySelector('button'),you=$('you')
+  const simplify=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
+  const entries=places.map(([name,x,z],i)=>{
+    const [a,b]=grid(x,z)
+    return {name,i,a,b,key:simplify(name)}
+  })
+  const featured=[]
+  for(const [name,kind,label] of landmarks){
+    const place=entries.find(p=>p.name===name)
+    if(!place)continue
+    place.art=illustration(kind)
+    place.label=label
+    if(label)place.alias=simplify(label)
+    featured.push(place)
+  }
+  const others=entries.filter(p=>!p.art)
+  const pointers=new Map()
+  let centreX,centreY,zoom,here,selected,draw,frame,dragged
+  const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
+  function redraw(){
+    if(!frame)frame=requestAnimationFrame(paint)
+  }
+  function paint(){
+    frame=0
+    if(!page.open)return
+    const w=page.clientWidth,h=page.clientHeight
+    centreX=clamp(centreX,-3550,3400)
+    centreY=clamp(centreY,-3050,3350)
+    draw(centreX,centreY,zoom,w,h)
+    const small=w<621||h<431
+    const art=clamp(68*Math.sqrt(zoom/.55),small?34:44,small?58:83)
+    pins.style.setProperty('--art',art+'px')
+    const balloon=$('balloon')
+    balloon.style.width=art*1.56+'px'
+    balloon.style.left=(w/2+(1355-centreX)*zoom-art*.8)+'px'
+    balloon.style.top=(h/2+(-139-centreY)*zoom-art*1.2)+'px'
+    balloon.style.display=zoom<.23?'none':''
+    const bounds=[$('find'),$('closeAtlas'),$('cartouche'),$('rose'),page.querySelector('.controls'),choice.hidden?$('mapHint'):choice]
+      .map(el=>el.getBoundingClientRect()).filter(r=>r.width)
+    const buttons=[]
+    const ctx=page.querySelector('canvas').getContext('2d')
+    function place(p){
+      const x=w/2+(p.a-centreX)*zoom
+      let y=h/2+(p.b-centreY)*zoom
+      // The Camera and the Bodleian share a very short stretch of map.
+      // Stack their miniatures above and below the square at town scale.
+      if(p.name==='Bodleian')y-=Math.max(0,(art+25)*.32+15-20*zoom)
+      if(p.name==='Radcliffe Camera')y+=Math.max(0,(art+25)*.68+10-117*zoom)
+      if(x<0||y<0||x>w||y>h)return
+      const title=p.label||p.name
+      ctx.font='bold '+(p.art?(small?14:16):13)+'px Georgia'
+      const half=Math.max(p.art?art*.65:0,ctx.measureText(title).width/2+10)
+      const height=p.art?art+25:42
+      const top=y-height*.68,bottom=top+height,left=x-half,right=x+half
+      if(p!==selected&&(top<10||left<10||right>w-10||bottom>h-10||
+        bounds.some(r=>left<r.right+6&&right>r.left-6&&top<r.bottom+5&&bottom>r.top-5)))return
+      bounds.push({left,right,top,bottom})
+      if(!p.el){
+        const el=p.el=document.createElement('button')
+        if(p.art)el.innerHTML=p.art
+        else el.className='minor'
+        const text=document.createElement('span')
+        text.textContent=title
+        el.append(text)
+        el.onclick=e=>{if(!dragged||!e.detail)choose(p)}
+      }
+      p.el.classList.toggle('chosen',selected===p)
+      p.el.style.left=x+'px'
+      p.el.style.top=(top+height/2)+'px'
+      buttons.push(p.el)
+    }
+    if(selected)place(selected)
+    for(const p of featured)if(p!==selected)place(p)
+    if(zoom>.74||buttons.length<5)for(const p of others)if(p!==selected)place(p)
+    const focus=document.activeElement
+    pins.replaceChildren(...buttons)
+    if(pins.contains(focus))focus.focus({preventScroll:true})
+    you.style.left=w/2+(here[0]-centreX)*zoom+'px'
+    you.style.top=h/2+(here[1]-centreY)*zoom+'px'
+  }
+  function dismiss(){
+    results.hidden=true
+    input.value=''
+    input.blur()
+  }
+  function choose(p){
+    dismiss()
+    selected=p
+    centreX=p.a;centreY=p.b
+    zoom=Math.max(zoom,.64)
+    choice.hidden=false
+    choice.querySelector('span').textContent=p.name
+    go.focus({preventScroll:true})
+    redraw()
+  }
+  go.onclick=()=>{page.close();visit(selected.i)}
+  $('closeAtlas').onclick=()=>page.close()
+  function locate(){
+    centreX=here[0];centreY=here[1]
+    zoom=Math.max(zoom,.68)
+    selected=null;choice.hidden=true
+    redraw()
+  }
+  $('locate').onclick=locate
+  function search(){
+    const q=simplify(input.value)
+    const score=p=>p.alias?.includes(q)?p.alias.indexOf(q):p.key.indexOf(q)
+    const matches=q?entries.filter(p=>score(p)>=0).sort((a,b)=>score(a)-score(b)):featured
+    results.replaceChildren()
+    for(const p of matches){
+      const item=document.createElement('button')
+      item.textContent=p.name
+      item.onclick=()=>choose(p)
+      results.append(item)
+    }
+    if(!matches.length){
+      const empty=document.createElement('p')
+      empty.textContent='No places found'
+      results.append(empty)
+    }
+    results.hidden=false
+    results.scrollTop=0
+  }
+  input.onfocus=input.oninput=search
+  page.onpointerdown=e=>{if(!e.target.closest('#find'))dismiss()}
+  page.onkeydown=e=>{
+    if(e.key==='Escape'&&!results.hidden){dismiss();e.preventDefault();return}
+    if(e.target.closest('#find')){
+      if(e.key==='Enter'&&e.target===input){
+        e.preventDefault()
+        results.querySelector('button')?.click()
+      }
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault()
+        const target=e.target===input?results.firstElementChild:e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||input
+        target?.focus()
+      }
+      return
+    }
+    if(e.key==='+'||e.key==='=')magnify(1.5)
+    if(e.key==='-')magnify(1/1.5)
+    if(!e.key.startsWith('Arrow'))return
+    e.preventDefault()
+    centreX+=((e.key==='ArrowRight')-(e.key==='ArrowLeft'))*90/zoom
+    centreY+=((e.key==='ArrowDown')-(e.key==='ArrowUp'))*90/zoom
+    redraw()
+  }
+  function magnify(factor,x=0,y=0){
+    const next=clamp(zoom*factor,.085,6)
+    centreX+=x*(1/zoom-1/next)
+    centreY+=y*(1/zoom-1/next)
+    zoom=next
+    redraw()
+  }
+  $('mapIn').onclick=()=>magnify(1.5)
+  $('mapOut').onclick=()=>magnify(1/1.5)
+  pins.onwheel=e=>{
+    e.preventDefault()
+    magnify(Math.exp(-clamp(e.deltaY,-150,150)*.003),e.clientX-innerWidth/2,e.clientY-innerHeight/2)
+  }
+  pins.onpointerdown=e=>{
+    if(e.button||pointers.size>=2)return
+    dragged=pointers.size>0
+    pointers.set(e.pointerId,e)
+    if(dragged){
+      for(const id of pointers.keys())pins.setPointerCapture(id)
+    }else{
+      const target=e.target.closest('button')||pins
+      target.setPointerCapture(e.pointerId)
+    }
+  }
+  pins.onpointermove=e=>{
+    const prev=pointers.get(e.pointerId)
+    if(!prev)return
+    const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY
+    if(!dragged&&Math.hypot(dx,dy)<5)return
+    dragged=true
+    pins.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId,e)
+    if(pointers.size===2){
+      const other=[...pointers.values()].find(q=>q!==e)
+      const distance=q=>Math.hypot(q.clientX-other.clientX,q.clientY-other.clientY)
+      magnify(distance(e)/Math.max(1,distance(prev)),(prev.clientX+other.clientX-innerWidth)/2,(prev.clientY+other.clientY-innerHeight)/2)
+    }
+    centreX-=dx/zoom/pointers.size
+    centreY-=dy/zoom/pointers.size
+    redraw()
+  }
+  page.onpointercancel=page.onpointerup=e=>pointers.delete(e.pointerId)
+  pins.onclick=e=>{
+    if(!dragged&&e.target===pins){
+      selected=null
+      choice.hidden=true
+      redraw()
+    }
+  }
+  page.onclose=()=>{pointers.clear();dismiss();$('view').focus()}
+  addEventListener('resize',()=>{if(page.open)redraw()})
+  return {get open(){return page.open},show(position,flying){
+    here=grid(position.x,position.z)
+    selected=null
+    choice.hidden=true
+    $('mapHint').textContent=flying?'Choose a place to fly to':'Choose a place to visit'
+    go.textContent=flying?'Fly here':'Visit'
+    centreX=420;centreY=210
+    zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
+    draw??=illustrationMap(page.querySelector('canvas'))
+    page.showModal()
+    redraw()
+  }}
+}
