@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
+import {churchGlass} from './maryGlass.js'
 
 // St Mary the Virgin. The 25-inch plan fixes the tower and the west and south
 // walls. Local X follows the nave east, Z points across it towards the High.
@@ -14,6 +15,7 @@ export function radcliffeMary(){
   const lead='#7a7e7e',oak='#4e3928',iron='#35312c',gilt='#d9b568',fresh='#d2c4ac'
   const face=(x,z,a=0)=>placed(s,x,z,a,0)
   const vertices=[],colors=[]
+  const stained=churchGlass()
 
   // Faceted pointed lights share one mesh. Their projecting hoods, reveals
   // and the cusps at the heads of the lights cast independent shadows.
@@ -40,11 +42,12 @@ export function radcliffeMary(){
       f.beam(x,y,d,X,Y,d,t,c)
     }
   }
-  function light(f,x,y,w,h,n,rise=w*.53,color=glass,bar=false){
+  function light(f,x,y,w,h,n,rise=w*.53,{color=glass,bar=false,panel,triplet}={}){
     const spring=y+h-rise,l=x-w/2,r=x+w/2
     const head=arch(x,spring,w,rise)
     const outline=[[l,y],...head,[r,y]]
-    glassPanel(f,outline,.035,color)
+    if(panel)stained.add(f,outline,x,y,w,h,panel,triplet)
+    else glassPanel(f,outline,.035,color)
     mould(f,outline,.09,.21,old)
     mould(f,outline,.196,.103,trim)
     mould(f,arch(x,spring,w+.42,rise+.22),.15,.126,trim)
@@ -79,7 +82,7 @@ export function radcliffeMary(){
   }
   function door(f,x,y,w,h){
     f.box(x,y+(h-w*.68)/2,.112,w,h-w*.68,.137,oak)
-    light(f,x,y,w,h,0,w*.68,oak)
+    light(f,x,y,w,h,0,w*.68,{color:oak})
     for(let i=-3;i<4;i++){
       const length=h-w*.45-Math.abs(i)*.12
       f.box(x+i*w/8,y+length/2,.189,.022,length,.03,iron)
@@ -163,12 +166,12 @@ export function radcliffeMary(){
         pinnacle(aisle,u,8.13,.22,2.78,.32)
       }
       if(i===6)continue
-      if(k>0||i<5)light(top,m,9.79,3.38,4.02,4,1.77)
+      if(k>0||i<5)light(top,m,9.79,3.38,4.02,4,1.77,{panel:'clerestory'})
       if(k>0&&i===1)door(aisle,m,.27,2.05,3.82)
       else if(k>0&&i===5){
-        light(aisle,m,4.42,2.53,3.08,3,1.27)
+        light(aisle,m,4.42,2.53,3.08,3,1.27,{panel:'choir'})
         door(aisle,m,.11,1.4,3.13)
-      }else if(k>0||i===0)light(aisle,m,2.06,3.14,5.31,4,1.6)
+      }else if(k>0||i===0)light(aisle,m,2.06,3.14,5.31,4,1.6,{panel:i===4?'south':'aisle'})
     }
     const choir=face((cross+east)/2,k>0?17.55:8.64,a),step=(east-cross)/5
     choir.box(0,14.07,-.08,east-cross,.78,.31,wall)
@@ -178,19 +181,20 @@ export function radcliffeMary(){
       if(k>0)buttress(choir,x,14.25,1.09)
       else choir.box(x,11.82,.14,.47,5.26,.42,wall)
       pinnacle(choir,x,14.17,.15,2.86)
-      if(i<5)light(choir,x+step/2,k>0?3.38:6.63,2.79,k>0?9.02:5.77,3,1.58,glass,true)
+      if(i<5)light(choir,x+step/2,k>0?3.38:6.63,2.79,k>0?9.02:5.77,3,1.58,
+        {panel:'choir',bar:true,triplet:i===1?0:i===3?4:undefined})
     }
   }
   const westEnd=face(west,13,-pi/2),eastEnd=face(east,13.095,pi/2)
   for(const k of sides){
     buttress(westEnd,k*4.2,14.45,.9)
-    light(westEnd,k*6.94,2,3.21,5.43,4,1.64)
+    light(westEnd,k*6.94,2,3.21,5.43,4,1.64,{panel:'aisle'})
     buttress(eastEnd,k*4.13,14.32,.86)
   }
-  light(westEnd,0,4.65,6.05,9.13,7,3.08)
+  light(westEnd,0,4.65,6.05,9.13,7,3.08,{panel:'west'})
   parapet(westEnd,8.88,14.54,9)
   door(westEnd,0,.24,2.65,3.94)
-  light(eastEnd,0,3.08,6.21,10.92,7,3.16,glass,true)
+  light(eastEnd,0,3.08,6.21,10.92,7,3.16,{panel:'east',bar:true})
   for(const k of sides)eastEnd.beam(0,15.18,.12,k*4.46,14.33,.12,.26,trim)
 
   // Adam de Brome chapel and the Old Congregation House flank the tower.
@@ -198,7 +202,7 @@ export function radcliffeMary(){
   body(-18.16,-4.1,-3.3,3.71,8.66,'#bdaa88')
   roof(-18.16,-4.1,-3.3,3.71,8.66,.72)
   const chapel=face(-11.13,-3.3,pi)
-  for(const x of [-3.36,2.15])light(chapel,x,2.08,3.69,5.4,4,1.87)
+  for(const x of [-3.36,2.15])light(chapel,x,2.08,3.69,5.4,4,1.87,{panel:'clerestory'})
   door(chapel,5.53,.27,1.64,3.44)
   for(const x of [-5.99,-.51,4.78]){
     buttress(chapel,x,8.65)
@@ -243,6 +247,7 @@ export function radcliffeMary(){
   const windows=new T.Mesh(panes,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
   windows.receiveShadow=true
   s.add(windows)
+  s.add(stained.mesh())
 
   function figure(f,x,y,z,size,child=false){
     f.cyl(x,y+size*.39,z,size*.118,size*.181,size*.78,trim,9)
@@ -290,7 +295,7 @@ export function radcliffeMary(){
     }
     for(let j=0;j<4;j++){
       const a=j*pi/2,f=face(4.1*Math.sin(a),4.16*Math.cos(a),a)
-      light(f,0,14.64,2.88,9.14,3,2.14,'#494139')
+      light(f,0,14.64,2.88,9.14,3,2.14,{color:'#494139'})
       for(let i=0;i<15;i++)for(const k of [-1,0,1])
         f.box(k*.96,18.63+i*.153,.095,.835,.083,.106,old,0,0,.27)
       for(let i=0;i<3;i++)f.box(0,14.21+.142*i,.21,3.61-i*.198,.16,.67-.145*i,recess)
@@ -318,7 +323,7 @@ export function radcliffeMary(){
       const opening=placed(f,0,-.14,0,0)
       // Use the church's coordinates for the batched glazing.
       const [X,Z]=f.point(0,-.14)
-      light(face(X,Z,a),0,27.19,1.47,5.7,2,1.42,glass,true)
+      light(face(X,Z,a),0,27.19,1.47,5.7,2,1.42,{bar:true})
       for(const k of sides){
         opening.box(k*.97,29.6,0,.204,5.54,.33,trim)
         opening.beam(k*1.03,32.17,.062,0,34.63,.062,.21,trim)

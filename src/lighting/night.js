@@ -28,6 +28,14 @@ export function streetLights(scene,air){
   const litBox=new T.MeshLambertMaterial()
   litBox.defines={FIXTURES:1,BOX:1}
   scene.traverse(mesh=>{
+    if(mesh.userData.openings)for(const {centre,along,w,h,power} of mesh.userData.openings){
+      const {x,y,z}=centre.clone().applyMatrix4(mesh.matrixWorld)
+      const axis=along.clone().transformDirection(mesh.matrixWorld)
+      // A transomed opening also casts light from the upper register.
+      const sill=y-heightAt(x,z)-h*.42
+      register(x,y,z,6+w*.55,[power*2.1,axis.x,axis.z,w*.5,sill])
+      if(h>5)register(x,y+h*.4,z,6+w*.55,[power*1.2,axis.x,axis.z,w*.5,sill])
+    }
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
     const {source,level}=mesh.userData
     if(!source&&mesh.geometry.type!=='BoxGeometry')return

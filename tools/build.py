@@ -53,7 +53,7 @@ def main():
 
     if SITE.exists():
         shutil.rmtree(SITE)
-    for path in [*MAP.findall(html), TERRAIN, 'lib/LICENSE']:
+    for path in [*MAP.findall(html), 'assets/preview.jpg', TERRAIN, 'lib/LICENSE']:
         dest = SITE / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, dest)
