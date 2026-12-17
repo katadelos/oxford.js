@@ -91,7 +91,7 @@ import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {queen} from './central/queen.js'
 import {castle} from './west/castle.js'
-import {thomas,thomasYards} from './west/thomas.js'
+import {thomas} from './west/thomas.js'
 import {wharf,millQuarter,fisherRow,parkEnd} from './west/mill.js'
 
 const yards=new T.Group(),lots=workshop(yards)
@@ -252,9 +252,25 @@ export const westPlaces=[
   view('Tidmarsh Lane',-112,237,117,9),
   view('Coal Wharf',-93,221,105),
   view('Park End Street',-271,241,292,7),
-  view('Lion Brewery',-164,362,180,8),
+  view('Victoria Works',-360,242,187,16),
+  view('Victoria Buildings',-402,247,204,14),
+  view('Eagle Brewery',-281,239,184,10),
+  view('St Thomas Street',-283,346,94,6),
+  view('St Thomas from above',-285,443,0,-68,309),
+  view('Woodbine Place',-276,384,161,7),
+  view('The Hamel',-222.7,414,8,7),
+  view('Osney Lane School',-263,429,122,10),
+  view('Lion Brewery',-154.7,356.6,175,10),
+  view('Lion Brewery from above',-176,475,0,-47,88),
+  view('Christ Church Old Buildings',-267,404,85,10),
+  view('Lion Brewery yard',-154,371,176,9),
+  view('Lion Brewery chimney',-160,397,244,2,18),
   view('Lion Brewery to Jericho',-168,450,336,-41,335),
-  view('Rewley Road Station',-365,234,328,11),
+  view('Rewley Road Station',-363,239,328,6),
+  view('Rewley goods yard',-412,215,276,9),
+  view('Becket Street sidings',-445,370,337,0,6),
+  view('Rewley coal wharf',-348,155,342,-17,22),
+  view('Station and St Thomas',-312,289,0,-89.95,488),
   view('Hythe Bridge',-179,157,277,8),
   view('Upper Fisher Row',-226,118,308,6),
   view('Oxford Canal',-220,54,304,3),
@@ -403,7 +419,7 @@ export function west(s){
   clemChurch(lots)
   marstonFerry(lots)
 
-  thomasYards(lots)
+  thomas(lots)
   georgeNorth(lots)
   georgeSE(lots)
   georgeSW(lots)
@@ -421,7 +437,6 @@ export function west(s){
   castle(s)
   millQuarter()
   fisherRow()
-  thomas(s)
   union(lots)
   balliol(lots)
   stJohns(lots)

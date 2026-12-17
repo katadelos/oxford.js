@@ -4,206 +4,12 @@ import {world} from '../../survey/southRoads.js'
 import {surveyPoint} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
-import {thomasTies,thomasRoads} from '../../survey/thomasSurvey.js'
-export const thomasRoad=[[-500,81],[-535,87],[-566,90],[-575,89],[-608,77],[-620,74],[-649,74],[-695,77],[-730,78]]
-// Oxford Heritage Walks IV, ch. 4, for the sequence of brewery buildings.
-// Plot dimensions, courts and individual cottage elevations are interpretive.
-export function thomas(){
-  // Interpolate only the frontage anchor between street junctions. The
-  // building behind each sill keeps its surveyed bearing and a level roof.
-  const anchors=thomasTies.slice(0,9)
-  const centre=[...thomasRoads[0][0].slice(0,-1),...thomasRoads[1][0]]
-  function streetSite(x,z,offset){
-    const i=anchors.findIndex(([u])=>u<x)
-    const [u,,a]=anchors[i-1],[v,,b]=anchors[i]
-    const e=a+(b-a)*(x-u)/(v-u)
-    const j=centre.findIndex(([q])=>q<e)
-    const [A,B]=centre[j-1],[C,D]=centre[j]
-    const theta=Math.atan((D-B)/(C-A))
-    return site(x,z,e-offset*Math.sin(theta),B+(e-A)*(D-B)/(C-A)+offset*Math.cos(theta),theta)
-  }
-  const brick='#98543c',stone='#bdac8f',chalk='#e4d6bc',iron='#302f2b',glass='#3c4849',slate='#56545a'
-  function mass(s,x,z,w,d,h,c){
-    s.box(x,h/2-.325,z,w,h+.65,d,c)
-    s.block(x,z,w,d)
-  }
-  function roof(s,x,z,w,d,h,r,c=slate){
-    const {box}=s
-    for(const k of [-1,1]){
-      box(x,h+r/2,z+k*d/4,w+.25,.19,Math.hypot(r,d/2)+.28,c,0,0,k*Math.atan2(r,d/2))
-      s.gable(x+k*(w/2-.08),h,z,.16,r,d,stone)
-    }
-    box(x,h+r,z,w+.3,.2,.21,'#81736a')
-  }
-  function house(s,x,f,w,d,n,c,side,industrial=false){
-    const {box,cyl}=s
-    const h=n*3+.5,z=f-side*d/2,bays=Math.round(w/2.6)
-    mass(s,x,z,w,d,h,c)
-    roof(s,x,z,w,d,h,d*.26,c===stone?'#806157':slate)
-    const trim=industrial?stone:chalk
-    box(x,h-.18,f,w,.22,.35,trim)
-    box(x,.28,f,w,.54,.18,'#715d50')
-    for(let j=0;j<n;j++)for(let i=0;i<bays;i++){
-      const u=x+w*((i+.5)/bays-.5),y=1.65+3*j,t=f+side*.1
-      if(!j&&i===0){
-        const a=industrial?2:1
-        box(u,1.22,t,a+.25,2.44,.16,trim)
-        box(u,1.16,t+side*.1,a,2.32,.09,industrial?'#56392d':'#2e443f')
-        for(const v of [.35,1.94])box(u,v,t+side*.16,a,.08,.06,iron)
-        box(u,.12,f+side*.34,a+.32,.24,.69,stone)
-        continue
-      }
-      box(u,y,t,1.36,1.83,.14,trim)
-      box(u,y,t+side*.09,1.16,1.6,.06,glass)
-      box(u,y,t+side*.14,.055,1.61,.05,trim)
-      box(u,y,t+side*.14,1.17,.065,.05,trim)
-      box(u,y-.93,t,1.54,.13,.4,trim)
-      if(industrial)for(let a=-3;a<=3;a++)
-        box(u+a*.21,y+1.1-a*a*.022,t,.2,.25,.23,'#ba7953',0,-a*.18)
-    }
-    if(!industrial){
-      const u=x+w/2-.48
-      box(u,h+d*.26,z,.81,2.83,1.15,brick)
-      for(const k of [-1,1])cyl(u,h+d*.26+1.72,z+.28*k,.155,.19,.69,'#af6042')
-    }
-  }
-  // Survey bends and side passages. North and south fronts step back at the Hamel.
-  const street=x=>{
-    const i=thomasRoad.findIndex(([u])=>u<x)
-    const [a,b]=thomasRoad[i-1],[c,d]=thomasRoad[i]
-    return b+(x-a)*(d-b)/(c-a)
-  }
-  function frontage(x,w,d,n,c,k,deep=false,setback=4.85){
-    const f=street(x)-k*setback
-    const plot=streetSite(x,f,-k*setback),{box,cyl,ball}=plot
-    house(plot,x,f,w,d,n,c,k,deep)
-    const h=n*3+.5
-    const rain=x+w/2-.22
-    cyl(rain,h/2,f+k*.18,.065,.065,h,iron,7)
-    for(const y of [.4,h/2,h-.36])cyl(rain,y,f+k*.18,.087,.087,.1,iron,7)
-    box(x,h,f+k*.14,w,.13,.2,iron)
-    for(let i=0;i<w/.42;i++)box(x-w/2+.13+i*.42,h-.36,f,.16,.2,.27,c)
-    const bays=Math.round(w/2.6)
-    for(let i=0;i<bays;i++){
-      const u=x+w*((i+.5)/bays-.5)
-      for(let j=0;j<n;j++){
-        const y=1.65+3*j
-        if(!i&&!j){
-          for(const a of [-1,1])for(const v of [.7,1.48]){
-            box(u+a*.21,v,f+k*.16,.37,.68,.08,iron)
-            box(u+a*.21,v,f+k*.22,.28,.58,.06,'#364941')
-          }
-          ball(u+.38,1.08,f+k*.29,.065,.065,.07,'#ba9252')
-          continue
-        }
-        for(const a of [-1,1]){
-          box(u+.19*a,y,f+k*.27,.03,1.56,.04,chalk)
-          box(u,y+.41*a,f+k*.27,1.14,.03,.04,chalk)
-        }
-        box(u,y+.99,f+k*.08,1.46,.17,.21,deep?brick:stone)
-      }
-    }
-    return plot
-  }
-  // Fisher Row through Bookbinders' Bridge. Wareham is open north of the parapet.
-  for(const k of [-1,1]){
-    frontage(-507,7.9,10,3,'#9e5843',k,false,4)
-    frontage(-518,7.4,9,k>0?2:1,'#a86647',k,k<0,4.24)
-    const pub=frontage(-525,4.6,8,2,brick,k,false,4.42)
-    if(k<0)pub.sign('MARLBOROUGH ARMS',-525,3.15,street(-525)+4.12,4.46,.71,'#45362c',chalk,Math.PI)
-  }
-  // Lion Brewery. Oxford History, streets/ghost_signs/morrells.html:
-  // open iron towers, rolled arch, gold lettering, paired lions and folding leaves.
-  const gate=-550,gz=street(gate)+4.36,gold='#d9a644'
-  frontage(-541.3,6.6,18,3,brick,-1,true,4.75)
-  const office=frontage(-559,11.7,11,3,'#a46548',-1,false,4.65)
-  frontage(-571.3,12.8,14,3,'#9a5e47',-1,true,5.18)
-  const s=site(gate,gz,...thomasTies[2].slice(2),-.134)
-  const {box,block,cyl,ball,beam}=s
-  for(const k of [-1,1]){
-    const x=gate+k*3.14
-    for(const a of [-1,1])for(const b of [-1,1]){
-      const u=x+a*.24,t=gz+b*.24
-      box(u,1.99,t,.066,3.98,.066,iron)
-      beam(u,3.98,t,x+.08*a,4.61,gz+.08*b,.074,iron)
-    }
-    for(const y of [.17,.66,1.64,2.81,3.96,4.63])box(x,y,gz,.61,.085,.61,iron)
-    for(let j=0;j<7;j++){
-      const v=.49+j*.47
-      for(let i=0;i<10;i++){
-        const a=i*Math.PI/5,b=a+Math.PI/5
-        beam(x+.15*Math.cos(a),v+.21*Math.sin(a),gz-.24,x+.15*Math.cos(b),v+.21*Math.sin(b),gz-.24,.026,iron)
-      }
-    }
-    ball(x,4.96,gz,.124,.33,.16,gold)
-    ball(x,5.29,gz,.18,.2,.18,gold)
-    ball(x-k*.135,5.26,gz-.085,.14,.09,.105,gold)
-    for(const b of [-1,1])beam(x,5.1,gz+b*.068,x-k*.36,4.97,gz+b*.1,.081,gold)
-    for(let j=0;j<=17;j++){
-      const z=gz+.15*j
-      box(x,1.38,z,.04,2.7,.04,iron)
-      cyl(x,2.8,z,.008,.059,.19,iron,5)
-    }
-    for(const y of [.19,1.13,2.52])box(x,y,gz+1.27,.066,.073,2.6,iron)
-    block(x,gz+1.27,.5,3)
-    const u=-559+k*2.93
-    office.gable(u,9.42,street(-559)+4.6,.46,2.64,5.8,brick,Math.PI/2)
-    for(const a of [-1,1])office.beam(u,12.06,street(-559)+4.31,u+3*a,9.42,street(-559)+4.31,.23,chalk)
-    office.box(u,10.21,street(-559)+4.25,1.13,1.32,.16,glass)
-    for(const j of [-1,0,1])office.box(u+.41*j,10.2,street(-559)+4.14,.066,1.34,.09,chalk)
-  }
-  const arch=u=>5.14-.152*u*u
-  for(let i=-18;i<18;i++){
-    const u=i*.16
-    for(const y of [0,.32])beam(gate+u,arch(u)+y,gz,gate+u+.16,arch(u+.16)+y,gz,.054,iron)
-    if(!(i%2))cyl(gate+u,arch(u)+.48,gz,.007,.064,.29,iron,5)
-  }
-  const title='THE LION BREWERY'
-  for(let i=0;i<title.length;i++){
-    const u=((title.length-1)/2-i)*.284
-    s.sign(title[i],gate+u,arch(u)+.16,gz-.055,.283,.35,iron,gold,Math.PI)
-  }
-  // Maltings, tun yard, engine house, stack and cooperage
-  cyl(-559,15,110,1.06,1.9,30,'#8c4d39',16)
-  block(-559,110,4,4)
-  for(const y of [27.8,28.5,29.7])cyl(-559,y,110,1.33,1.33,.34,'#644238',16)
-  for(let i=0;i<15;i++){
-    const x=-545+i%5,z=116+Math.floor(i/5)
-    cyl(x,.32,z,.44,.38,.64,'#876042')
-    cyl(x,.89,z,.38,.44,.51,'#a57b53')
-    for(const y of [.15,.56,1.02])cyl(x,y,z,y===.56?.46:.423,y===.56?.46:.423,.062,iron)
-  }
-  block(-543,117,5,3)
-  for(const [x,w,n] of [[-542,6,1],[-552,8,1],[-562,9,2],[-571,8,2]])
-    frontage(x,w,10,n,stone,1,true)
-  // Lanes to the Hamel, Woodbine Place and Hollybush Row
-  const render=['#cbb793','#ac765b','#d3c4a9','#96533c','#ccab83']
-  for(const [a,b,k,widths] of [
-    [-578,0,1,[5.4,6.1,4.6,5.3,5.7,6.5,5.2,5.8]],
-    [-581,1,-1,[4.6,3.5]],[-606,3,-1,[4.7,5.1,4.8,5.5,6.1,4.9,4.7,5.2]],
-    [-627,2,1,[6.1,5.4,6.2,5.8,6.1,5.4,5.1,6.7,5,5.4,5.8]],
-    [-664,2,-1,[4.3,5.2,5.4,4.7,5.2]],
-    [-703,1,1,[6.8,4.9,6.4,6.2]]]){
-    let end=a
-    widths.forEach((w,i)=>{
-      const x=end-w/2
-      frontage(x,w-.035,8.6+(i%3)*1.28,(i+b)%4===1?3:2,render[(i+b)%5],k,false,5.15+(i%3)*.35)
-      end-=w
-    })
-  }
-  for(const [x,k] of [[-515,-1],[-546,1],[-580,-1],[-616,1],[-649,-1],[-689,1],[-719,-1]]){
-    const offset=k*(x< -593?4.31:3.24),z=street(x)+offset
-    const {block,cyl,beam,ball}=streetSite(x,z,offset)
-    block(x,z,.25,.25)
-    cyl(x,1.87,z,.065,.12,3.74,iron)
-    cyl(x,.41,z,.15,.21,.82,iron)
-    cyl(x,4.06,z,.34,.18,.65,{gas:'#ece1bf'},4)
-    cyl(x,4.5,z,.06,.45,.28,iron,4)
-    for(const a of [-1,1])for(const b of [-1,1])
-      beam(x+a*.13,3.73,z+b*.13,x+a*.25,4.38,z+b*.25,.042,iron)
-    ball(x,4.74,z,.077,.13,.077,iron)
-  }
-}
+import {run,face,pitch,wall,opening,arch,sash,stack,door,passage,pediment,slate,brick,cream,iron,stone,pi,sides} from '../central/highSouthStone.js'
+import {light} from '../north/magdalen.js'
+import {frontage} from '../george/georgeSE.js'
+import {range,works,terrace,dormer} from './thomasFabric.js'
+import {lion} from './lion.js'
+import {parkEndSouth} from './parkEndSouth.js'
 
 // St Thomas the Martyr: OS 25-inch sheet, 1 m EA DSM minus DTM and
 // HE 1047122. The 1846 aisle precedes the 1898 vestry, omitted here.
@@ -328,112 +134,297 @@ function churchyard(s){
   for(const [x,z,height] of [[-367,336,12],[-423,365,14],[-391,377,10],[-375,362,11],[-412,331,9]])tree(s,x,z,height,1897)
 }
 
-// Ranges traced on the OS grid, including the long returns into the courts.
-// Each record gives the ridge ends and plan width at 3 px/m, in the western
-// sheet crop beginning at E450575, N206361 2/3. Eaves and bay layouts inferred.
-export function thomasYards(s){
-  churchyard(s)
-  for(const [a,b,h] of [[-219,316,13],[-205,298,10],[-185,284,9],[-197,330,12],[-262,380,8]])tree(s,a,b,h,1897)
-  const {box,block}=s
-  const pt=(u,v)=>[u/3-425,(v+415)/3]
-  const iron='#3d3b36',brick='#96543d',stone='#bcab8d',slate='#57575c'
-  function line(u,v,U,V,width,building=false){
-    const [x,z]=pt(u,v),angle=Math.atan2(V-v,U-u)
-    const c=Math.cos(angle),t=Math.sin(angle),w=Math.hypot(U-u,V-v)/3,d=width/3
-    const plot=building?s.level(x+c*w/2,z+t*w/2):s
-    function part(i,y,j,W,H,D,col,pitch=0){
-      plot.box(x+c*i-t*j,y,z+t*i+c*j,W,H,D,col,-angle,0,pitch)
-    }
-    s.footprint(x+c*w/2,z+t*w/2,w,d,-angle)
-    // Short collision slices follow the diagonal walls without closing lanes.
-    const n=Math.ceil(w/3)
-    for(let i=0;i<n;i++){
-      const a=(i+.5)*w/n
-      block(x+c*a,z+t*a,Math.abs(c)*w/n+Math.abs(t)*d,Math.abs(t)*w/n+Math.abs(c)*d,false)
-    }
-    function roof(h,rise,col){
-      for(const i of [.11,w-.11])plot.gable(x+c*i,h,z+t*i,.22,rise,d,col,-angle)
-    }
-    return {w,d,part,roof}
-  }
-  const ranges=[
-    // Park End south frontage, estate yards and vicarage west of Hollybush.
-    [12,395,184,386,24,7.3],[22,408,22,466,16,5.4],[79,405,78,447,14,5.2],
-    [116,405,116,458,11,4.8],[163,401,163,446,23,6.1],[191,395,244,393,33,7.6],
-    [151,448,248,452,24,5],[223,463,224,506,11,4.6],[80,511,151,511,19,6.2],
-    [134,469,134,502,26,7],[254,490,255,536,19,6.5],
-    // Eagle Brewery, its brewhouse, stores, sheds and passage to the rear.
-    [288,368,383,361,37,8.1],[395,360,468,357,35,7.2],[501,336,504,463,37,11],
-    [308,483,408,474,30,8.2],[422,399,423,485,30,10],[439,432,483,430,61,9.4],
-    [313,511,341,509,13,5.7],[389,493,389,552,33,6.5],[483,491,530,489,22,6.8],
-    [551,349,665,344,30,7.1],[628,365,635,436,19,6.2],[585,379,585,418,17,6],
-    [541,391,562,462,14,5.7],[754,326,759,401,24,7.2],[791,319,798,372,13,5.2],
-    // Western convent ranges, chapel, service yards and Osney Lane.
-    [205,670,300,675,33,8],[270,695,269,756,19,7.3],[215,686,214,748,16,6.9],
-    [202,769,263,769,20,7.1],[239,820,303,822,23,7.2],[245,881,304,880,19,5.8],
-    [179,794,180,846,21,6.3],
-    [99,851,108,928,26,6.4],[144,912,189,903,15,5.5],
-    // Cottages backing onto Woodbine Place and the two faces of the Hamel.
-    [352,712,356,811,25,6.25],[412,714,436,793,25,6],[348,863,460,836,27,6.3],
-    [500,830,589,812,20,6.5],[586,743,583,814,17,6],[637,742,633,828,21,6.3],
-    [697,735,697,814,13,5.5],[382,934,468,914,25,5.7],[532,894,535,976,26,6.6],
-    // Lion Brewery south range, engine house, east wall and outbuildings.
-    [623,850,688,850,33,9],[691,843,853,843,46,11.4],[859,742,881,867,30,9.8],
-    [624,904,716,905,38,7.4],[753,967,902,940,39,9.1],[915,833,954,896,22,6.4]
-  ]
-  for(const [u,v,U,V,width,h] of ranges){
-    const {w,d,part,roof}=line(u,v,U,V,width,true)
-    const col=[brick,'#ae6a4b',stone,'#b48261'][(u+v)%4]
-    const r=d*.248
-    part(w/2,h/2-.325,0,w,h+.65,d,col)
-    roof(h,r,col)
-    part(w/2,h+r,0,w+.25,.19,.24,'#867265')
-    for(const k of [-1,1]){
-      part(w/2,h+r/2,k*d/4,w+.27,.2,Math.hypot(r,d/2)+.28,slate,k*Math.atan2(r,d/2))
-      part(w/2,h-.21,k*d/2,w,.2,.33,stone)
-      const count=Math.max(1,Math.floor(w/3))
-      for(let i=0;i<count;i++){
-        const x=w*(i+.5)/count
-        for(let y=1.69;y<h-.6;y+=2.97){
-          if(!i&&y<2){
-            part(x,1.29,k*(d/2+.04),1.61,2.58,.16,iron)
-            part(x,1.17,k*(d/2+.16),1.37,2.34,.11,'#5e493b')
-            part(x,2.64,k*d/2,1.94,.22,.42,stone)
-            continue
+// Oxford Heritage Walks IV pp 4–6, 24–27. Use the 1898–1900 1:500
+// extract (8 Hollybush Row heritage assessment p 7) for the court before
+// Staircase 5, the mission hall, South Court and the convent. Building
+// heights checked against 1 m EA DSM/DTM along Woodbine Place and the Hamel.
+function tenements(f,d,n,floors){
+  const h=floors*3.08,w=f.w,col='#9d4935',buff='#d5b074'
+  const back=range(f,d,h,3.31,col)
+  for(const side of [f,back]){
+    for(let j=0;j<floors;j++){
+      const y=j*3.08
+      for(const dy of [.62,2.44,2.69])side.box(0,y+dy,.04,w,.126,.114,buff)
+      for(let i=0;i<n;i++){
+        const x=w*((i+.5)/n-.5)
+        if(i===Math.floor(n/2)||(n>12&&i%6===1)){
+          side.box(x,y+1.33,.11,2.35,2.75,.142,'#2d2622')
+          for(let m=0;m<7;m++)side.box(x-.78+m*.26,y+.17+m*.227,.201,.32,.19,.084,'#786458')
+          for(const k of sides)side.box(x+k*1.23,y+1.52,.165,.29,3.06,.41,col)
+          arch(side,x,y+2.44,1.21,.39,.192,.204,buff)
+          if(j){
+            for(let m=-5;m<=5;m++)side.box(x+m*.198,y+.47,.264,.039,.91,.07,iron)
+            side.box(x,y+.94,.263,2.37,.084,.111,iron)
           }
-          part(x,y,k*(d/2+.04),1.2,1.57,.11,'#414b4b')
-          part(x,y,k*(d/2+.12),1.21,.06,.08,stone)
-          part(x,y,k*(d/2+.12),.058,1.57,.08,stone)
-          part(x,y-.83,k*d/2,1.39,.14,.38,stone)
-        }
-        if(k>0&&i%3===1&&h<7.2){
-          part(x,h+r,0,.83,2.53,1.15,brick)
-          part(x,h+r+1.24,0,.98,.18,1.29,stone)
+        }else{
+          sash(side,x,y+1.56,1.24,1.59,2)
+          arch(side,x,y+2.42,.706,.217,.157,.148,buff)
         }
       }
     }
+    for(let i=0;i<w/.49;i++)side.box(.29-w/2+i*.49,h-.28,.101,.223,.21,.28,buff)
   }
-  // Back Stream leaves the covered channel behind Park End, rounds the
-  // brewery buildings and disappears beneath Bookbinders' Bridge.
-  // Stop both water and collision at the two bridge parapets. The road
-  // surfaces continue on top of the culverts. Round the water at each bend
-  // so adjoining rectangles leave no wedge of dry land between them.
-  const channel=[[691,320],[701,370],[711,413],[681,446],[676,480],[707,513],[770,553],[796,591],[816,652]]
-  for(const [u,v] of channel.slice(1,-1)){
-    const [x,z]=pt(u,v)
-    s.cyl(x,.055,z,2.5,2.5,.091,'#506966',18)
-  }
-  for(const [u,v,U,V,h] of [[681,321,701,319,1.04],[806,654,826,650,1.05],[816,680,836,676,2.86]]){
-    const {w,part}=line(u,v,U,V,1.5)
-    part(w/2,h/2,0,w,h,.5,h>2?brick:stone)
-    part(w/2,h,0,w+.1,.16,.67,stone)
-  }
-  for(let i=1;i<channel.length;i++){
-    const {w,d,part}=line(...channel[i-1],...channel[i],15)
-    part(w/2,.055,0,w+1.4,.09,d,'#506966')
-    for(const k of [-1,1]){
-      part(w/2,.31,k*d/2,w+.74,.61,.45,'#947f68')
-      part(w/2,.67,k*d/2,w+.8,.14,.6,stone)
+  for(const k of sides){
+    const end=face(f,k*w/2,-d/2,k*pi/2)
+    for(let j=0;j<floors;j++){
+      for(const a of sides)sash(end,a*1.71,1.6+j*3.08,1.17,1.57,2)
+      end.box(0,.62+j*3.08,.04,d,.144,.134,buff)
     }
+    opening(end,0,h+.85,1.06,1.19,2)
+  }
+  for(let i=1;i<n;i+=3)stack(f,w*(i/n-.5),h+3.32,-d/2,4,col)
+}
+
+function woodbine(){
+  tenements(run(-259,419,-228,413.14),8.4,11,3)
+  tenements(run(-227.43,404.8,-227,385.2),8.3,7,3)
+  tenements(run(-227,385.4,-264,392.24),7.74,13,3)
+  for(const z of [395,401]){
+    const f=site(0,0,-249,z,-.165)
+    for(const k of sides)f.box(8*k,1.13,0,.092,2.43,.09,'#754e2f')
+    f.box(0,2.14,0,16,.037,.035,iron)
+    for(let i=0;i<8;i++){
+      const x=-6.95+i*1.71,col=i%3?'#d3c9b5':'#98989a'
+      f.box(x,1.65,.05,1.43,.97,.046,col,0,0,.115)
+      f.box(x,1.96,-.039,1.43,.37,.048,col,0,0,-.195)
+    }
+  }
+  terrace(-217.89,384.1,-218,414.78,7,8.53,5.84,'#9e4933',{attics:true,yard:12})
+  terrace(-312,368,-310.61,410.82,9,7.66,5.85,'#9d5842',{yard:7})
+  terrace(-277.2,399,-283.4,371.2,6,7.54,5.96,'#ac5940',{bays:true,yard:5})
+  terrace(-311,433,-269.69,423.7,9,7.64,6.12,'#8d4b38',{attics:true})
+  terrace(-285.06,351.72,-314.44,354.9,6,8.51,6.46,brick,{bays:true})
+  const creche=run(-283.42,370.98,-284.34,360.21)
+  range(creche,8.91,6.46,3.25,brick,'#844936',2)
+  for(const k of sides){
+    opening(creche,k*2.62,1.84,3.23,1.81,4)
+    opening(creche,k*2.62,5.12,2.41,1.59)
+    opening(creche,k*2.62,7.44,1.24,1.36,2)
+  }
+  door(creche,0,1.28,2.51)
+  creche.sign('OXFORD  CRÈCHE   &   INVALID  KITCHEN',0,3.47,.18,9.53,.53,'#824433',cream)
+  // Hoole's four-storey New Buildings and the GWR stables across the lane.
+  tenements(run(-314.21,445.52,-362.04,455.24),10.32,17,4)
+  works(-309,473,-355,482,10.96,4.43,11,'#98583b',true)
+  works(-352.18,465.03,-350.05,476.21,6.86,4.24,3)
+  // Temporary iron church reused as the miniature rifle range in 1908.
+  const rifle=run(-270,435.8,-300,442.5)
+  range(rifle,8.45,3.61,3.64,'#858079','#625e5b')
+  for(let i=-14;i<=14;i++)rifle.box(i,1.83,.063,.073,3.56,.093,'#615c57')
+  for(let i=-2;i<=2;i++)opening(rifle,5.57*i,2.26,1.51,1.63,3)
+}
+
+function fence(a,b,A,B){
+  const f=run(a,b,A,B)
+  f.box(0,.07,0,f.w,.6,.37,stone)
+  f.block(0,0,f.w,.35,false)
+  for(const y of [.42,1.46])f.box(0,y,0,f.w,.076,.11,iron)
+  for(let i=0;i<f.w/.191;i++){
+    const x=i*.191-f.w/2
+    f.box(x,.96,0,.041,1.33,.041,iron)
+    if(i%5===0){
+      f.cyl(x,1.61,0,.017,.091,.31,iron,5)
+      for(const k of sides)f.beam(x,1.18,0,x+k*.38,1.48,0,.041,iron)
+    }
+  }
+}
+
+function school(){
+  // Robson's 1904 school, City Engineer's Plan 497 NS. The entrances and
+  // playground railings are recorded, the roof ventilators are inferred.
+  const f=run(-231,433,-257,438.47)
+  range(f,14.4,5.47,4.27,'#a85840','#804a39')
+  for(const i of [-1,0,1])opening(f,i*3.36,2.88,2.78,3.77,4,2)
+  for(const k of sides){
+    const g=face(f,k*9.68,2.84)
+    g.w=7.72
+    range(g,21.19,5.69,3.86,'#aa563a','#754735',1)
+    door(g,0,1.92,2.64,'#2d4240')
+    arch(g,0,2.68,1.22,1.19,.23,.236)
+    g.sign(k===1?'BOYS':'GIRLS',0,3.33,.174,1.62,.52,cream,iron)
+    for(const j of sides){
+      opening(g,j*2.42,2.22,1.17,2.83,2,2)
+      g.beam(0,9.58,.22,j*3.88,5.67,.22,.242,cream)
+      g.box(j*3.51,2.69,.133,.39,5.73,.43,cream)
+    }
+    opening(g,0,6.01,2.31,1.82,3)
+    const side=face(g,k*3.86,-10.6,k*pi/2)
+    for(let i=-2;i<=2;i++)opening(side,i*3.94,2.86,2.93,3.61,4,2)
+    g.cyl(0,10.07,-6.4,.73,.73,1.25,iron,8)
+    for(let i=0;i<5;i++)g.cyl(0,9.69+i*.2,-6.4,.78,.78,.071,cream,8)
+    g.cyl(0,11.28,-6.4,.04,1.15,1.46,slate,8)
+    g.ball(0,12.1,-6.4,.152,.24,.152,cream)
+  }
+  works(-253,464,-230,459.48,7.33,4.55,5)
+  fence(-262,433.05,-255.2,431.63)
+  fence(-252.3,431,-236.65,427.77)
+  fence(-233.45,427.1,-226.7,425.7)
+  fence(-226.7,425.7,-219.86,459.9)
+}
+
+function parish(s){
+  // Rolfe's L-plan vicarage (1893, OHC 2061 OS), parish hall, former
+  // schools and Community of St Thomas. Lost convent elevations conjectural.
+  const vicar=run(-398,312.6,-375,311.24)
+  range(vicar,8.55,7.01,4.44,'#9b4733','#884231')
+  const cross=run(-384.6,313.5,-375.22,313)
+  range(cross,18.53,7.84,5.12,'#a44f33','#85412e',1)
+  for(const x of [-8.7,-4.4,.02]){
+    opening(vicar,x,1.86,2.53,1.86,3)
+    opening(vicar,x,5.04,2.12,1.67,3)
+    dormer(vicar,x,7.01,4.44,8.55)
+  }
+  for(const y of [1.91,5.24])opening(cross,0,y,4.58,2.19,5)
+  opening(cross,0,9.07,2.27,2.11)
+  stack(cross,0,13,-11.26,5,brick)
+  stack(vicar,-8.7,11.58,-4.3,4,brick)
+  const side=face(cross,cross.w/2,-9.26,pi/2)
+  for(let i=-2;i<=2;i++){
+    if(i)opening(side,3.55*i,1.84,1.86,1.93)
+    else door(side,0,1.59,2.86)
+    opening(side,3.55*i,5.35,1.85,1.91)
+  }
+  const hall=run(-353.83,306.19,-335.33,305.2)
+  range(hall,6.73,5.43,3.49,brick)
+  for(let i=-2;i<=2;i++)light(hall,i*3.37,1.3,1.99,2.6,3)
+  const girls=run(-347.04,339.13,-333.74,338.45)
+  range(girls,19.5,7.23,3.35,stone,slate,1,'rubble')
+  for(const k of sides){
+    for(const y of [1.81,5.12])opening(girls,k*3.94,y,3.24,2.13,4)
+    const end=face(girls,k*girls.w/2,-9.75,k*pi/2)
+    for(let i=-2;i<=2;i++)for(const y of [1.83,5.23])opening(end,i*3.65,y,2.21,2.09)
+  }
+  door(girls,0)
+  light(girls,0,4.53,2.03,3,3)
+  fence(-356,346.6,-343.8,345.9)
+  fence(-341.1,345.72,-328.1,344.86)
+  tree(s,-352,339,14,1897)
+  const coombe=run(-361.54,356.12,-370.95,355.89)
+  range(coombe,7.03,5.94,3.94,'#a09075','#756858',0,'rubble')
+  for(const k of sides){
+    for(const y of [1.54,4.52])opening(coombe,k*2.98,y,1.87,1.6)
+    dormer(coombe,k*2.64,5.94,3.94,7.03,stone)
+  }
+  door(coombe,0,1.17,2.36)
+  pediment(coombe,0,2.63,1.81,.61)
+  coombe.sign('1702',0,4.52,.141,1.32,.91,cream,iron)
+  const boys=run(-369.7,364,-369.7,379.2)
+  range(boys,8.62,4.96,3.9,stone,slate,0,'rubble')
+  for(let i=-1;i<=1;i++)light(boys,i*4.59,1.18,2.61,2.49,3)
+  const gate=run(-355.4,357.23,-361.5,357.18)
+  passage(gate,1.1,4.26,1.47,2.16,1.74,brick)
+  pitch(face(gate,0,-.55,pi/2),0,4.26,0,1.58,6.44,2.11,'#874531',brick)
+  gate.box(0,6.49,-.55,.164,1.7,.18,cream)
+  gate.box(0,6.87,-.55,.97,.177,.18,cream)
+  const convent=run(-324.3,355.5,-355.42,357.24)
+  range(convent,11.17,8.83,4.12,'#a67455')
+  for(let i=-4;i<=4;i++){
+    if(!i)door(convent,0,1.43,2.79)
+    else opening(convent,i*3.32,1.61,1.67,1.93,2)
+    for(const y of [4.69,7.32])opening(convent,i*3.32,y,1.42,1.59,2)
+    if(i%2===0)dormer(convent,i*3.32,8.83,4.12,11.17)
+    else stack(convent,i*3.32,12.88,-5.6,3,brick)
+  }
+  terrace(-324.07,393.4,-324.33,366.34,5,8.29,8.72,'#a67455',{attics:true})
+  terrace(-345.2,369.53,-345.15,394.57,5,7.33,7.23,'#995540')
+  terrace(-355.11,400,-332.3,399.12,4,7.08,7.12,'#aa7358')
+  const chapel=run(-344.72,415.84,-324,414.88)
+  range(chapel,8.38,6.96,5.54,stone,slate,0,'rubble')
+  for(let i=-2;i<=2;i++)light(chapel,i*3.98,1.47,2.17,3.57,3)
+  const transept=run(-345.1,419,-335.76,418.67)
+  range(transept,16.88,7.07,5.68,stone,slate,1,'rubble')
+  light(transept,0,2.04,4.14,4.62,4)
+  terrace(-343.42,438.69,-323.75,435.26,4,6.76,6.93,'#955442')
+  tree(s,-350.56,429.7,13,1897)
+  wall(-357.6,395.7,-356,440.54,1.93)
+  wall(-356,440.54,-343.4,438.69,1.91)
+  wall(-322.84,355.13,-322.12,435.71,1.75)
+  // Simonds' depot and the return to the south of Hanley's malthouse.
+  works(-412.54,449.83,-418.09,408.48,9.93,7.16,9)
+  works(-386.8,417.36,-404.2,418.34,11.98,8.33,4)
+  const depot=run(-406.7,446.94,-408.99,424.18)
+  range(depot,4.35,4.09,1.23,brick)
+  for(let i=-2;i<=2;i++)opening(depot,i*4.45,2.22,2.18,1.72)
+  depot.sign('SIMONDS',0,3.51,.172,7.24,.67,'#50332b',cream)
+  works(-385,410,-380.8,442.4,6.51,6.68,7)
+  works(-374,413,-373.48,438.74,6.43,4.64,5)
+  wall(-411.84,450.34,-403.6,448.79,2.14,brick)
+  wall(-396.51,447.62,-363.11,441.34,2.14,brick)
+}
+
+function street(){
+  // St Thomas Street before the Chequers rebuild. The divisions within
+  // the old bakehouse and the eastward run of cottages are interpretive.
+  const pub=run(-317.49,343.31,-307.9,342.31)
+  range(pub,9.3,6.69,3.04,'#af9371')
+  frontage(pub,[-4.76,0],[4.76,0]).shop('THE  CHEQUERS','grocer','#294034',0)
+  for(let i=-1;i<=1;i++)sash(pub,i*2.91,5.07,1.54,1.78)
+  stack(pub,-3.97,9.75,-4.65,3,brick)
+  terrace(-307.9,342.31,-290.7,340.41,4,9.29,5.79,'#ae744e')
+  terrace(-290.7,340.41,-269,338.64,5,7,6.12,'#ae8966',{attics:true})
+  const bakery=run(-268.97,338.62,-247.39,339.28)
+  range(bakery,10.33,7.12,3.22,'#9e5b3f',slate,3)
+  frontage(bakery,[-10.65,0],[-.05,0]).shop('COOPER  &  BOFFIN','baker','#533324',1.9,true)
+  for(const x of [2.76,7.83])opening(bakery,x,1.76,3.47,1.88,4)
+  for(let i=-3;i<=3;i++)sash(bakery,i*2.96,5.3,1.6,1.87)
+  for(let i=-1;i<=1;i++)opening(bakery,i*7.2,8.19,1.62,1.31,2)
+  works(-257.6,328,-257.6,310,6,6.59,5,'#a86348',true)
+  works(-247.51,309.96,-265.9,309.58,5.9,6.46,4)
+  terrace(-246,339.49,-239.49,340.08,1,14,6.27,'#b8916d')
+  terrace(-248.72,349.97,-259.44,350.03,2,9.07,6.41,'#a25e43',{bays:true,yard:7})
+  terrace(-265.53,350.08,-275.81,350.16,2,9.07,6.41,'#a25e43',{bays:true,yard:7})
+  const shop=run(-259.44,350.03,-265.53,350.08)
+  range(shop,9.07,6.41,3.08,'#a25e43')
+  door(shop,0,1.04,2.51,'#314237')
+  for(const k of sides){
+    sash(shop,k*1.82,1.68,1.75,2.06,3)
+    sash(shop,k*1.43,4.95,1.34,1.64,2)
+  }
+  shop.sign('BUTT',0,3.23,.214,5.73,.53,'#314237',cream)
+  const mission=run(-239.28,350.56,-246.91,349.94)
+  range(mission,14,5.09,4.14,brick,slate,1)
+  door(mission,0,1.56,2.51)
+  light(mission,0,3.77,2.57,2.31,3)
+  for(const k of sides){
+    light(mission,k*2.53,1.19,1.09,2.39,2)
+    mission.beam(k*3.99,5.04,.16,0,9.33,.16,.216,cream)
+  }
+  mission.sign('BAPTIST  MISSION',0,3.17,.29,3.64,.5,cream,iron)
+  terrace(-213.58,359.39,-239.24,350.69,5,8.47,5.72,'#a57856',{yard:4.7})
+  terrace(-327.97,255.42,-324.71,282.24,6,9.77,6.29,'#b48f70',{attics:true})
+  terrace(-324.37,283.54,-322.76,293.79,2,9.36,6.72,'#985638')
+  const albion=run(-322.67,294,-320.91,303.78)
+  range(albion,11.47,7.26,3.03,brick,'#844230',2)
+  frontage(albion,[-4.85,0],[4.85,0]).shop('THE   ALBION','grocer','#562d2d',.17)
+  for(const k of sides){
+    opening(albion,k*2.47,5.36,2.99,1.88,4)
+    opening(albion,k*2.47,8,1.18,1.29,2)
+    stack(albion,k*2.47,10.29,-8.43,3,brick)
+  }
+  terrace(-319.58,307.48,-317.41,333.92,6,8.03,5.67,'#b49373')
+  terrace(-309.77,311.31,-293.86,310.64,4,6.21,5.32,brick)
+  terrace(-307.88,331.69,-291.46,330,4,6.82,5.44,'#b5805d')
+}
+
+export function thomas(s){
+  churchyard(s)
+  parish(s)
+  woodbine()
+  school()
+  street()
+  lion(s)
+  parkEndSouth()
+  for(const [a,b,h] of [[-219,316,13],[-205,301,10],[-191,301,9],[-197,330,12],[-262,378,8],
+    [-367,320,10],[-348,314,9],[-357,300,8],[-359,422,9],[-242,396,7]])tree(s,a,b,h,1897)
+  for(const [x,z] of [[-145,355],[-170,359.5],[-195,363.8],[-223,347.74],[-248,340.51],[-282,341.46],
+    [-310,353.4],[-344,346.8],[-320,389],[-264.46,412],[-271,426.8],[-218.62,398]]){
+    const f=site(0,0,x,z)
+    f.cyl(0,1.87,0,.065,.12,3.74,iron,7)
+    f.cyl(0,.41,0,.15,.21,.82,iron)
+    f.cyl(0,4.06,0,.34,.18,.65,{gas:'#ece1bf'},4)
+    f.cyl(0,4.5,0,.06,.45,.28,iron,4)
+    for(const a of sides)for(const b of sides)f.beam(a*.13,3.73,b*.13,a*.25,4.38,b*.25,.042,iron)
+    f.ball(0,4.74,0,.077,.13,.077,iron)
+    f.block(0,0,.25,.25,false)
   }
 }

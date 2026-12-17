@@ -357,7 +357,58 @@ function engineYard(s){
     for(let j=0;j<4;j++)wagon(placed(f,j*6.91,0,0,0),j+d)
   }
 }
+// Timber pens by the LNWR goods road and at the foot of Becket Street.
+// OS 25-inch, cattle pens and weigh machines. Partitions are inferred.
+function pens(f,n){
+  const w=n*5.4
+  f.box(0,.26,0,w,1.02,6.44,'#877564')
+  f.block(0,0,w,6.44)
+  for(let i=0;i<=n;i++){
+    const x=5.4*i-w/2
+    for(const z of [-3.16,0,3.16])f.box(x,1.42,z,.19,1.97,.19,wood)
+    for(let j=0;j<4;j++)f.box(x,1.07+.37*j,0,.137,.139,6.38,wood)
+    if(!i)continue
+    for(const k of K){
+      const z=3.16*k
+      for(let j=0;j<4;j++)f.box(x-2.7,1.07+.37*j,z,5.26,.139,.12,wood)
+      f.beam(x-5.26,1.06,z,x-.16,2.19,z,.151,wood)
+      f.box(x-.26,1.67,z,.22,1.43,.23,iron)
+    }
+  }
+  for(const k of K)f.box(0,.78,k*3.14,w,.14,.29,stone)
+}
 function southernSidings(s){
+  pens(placed(s.level(-463,145),-463,145,-1.09,0),6)
+  pens(placed(s.level(-448,428),-448,428,-1.31,0),7)
+  office(placed(s.level(-437,411),-437,411,1.68,0),8.25,4.36,4.54,3)
+  office(placed(s.level(-449,273),-449,273,1.56,0),9.8,4.51,4.47,3)
+  const dock=placed(s.level(-457,321),-457,321,1.595,0)
+  dock.box(0,.279,0,69,1.22,4.08,stone)
+  dock.block(0,0,69,4.08)
+  for(const k of K)dock.box(0,.91,k*1.94,69,.151,.31,wood)
+  for(const [x,z,n] of [[-21,0,4],[-6,-.34,3],[18,.11,5]]){
+    for(let i=0;i<n;i++)for(let j=0;j<2;j++){
+      const a=x+i*1.43,b=z+j*1.25-.6
+      dock.box(a,1.51,b,1.32,1.11,1.17,'#976b44')
+      for(const k of K){
+        dock.box(a+k*.52,1.51,b,.097,1.16,1.21,wood)
+        dock.beam(a-.56,1.02,b+k*.59,a+.56,2.02,b+k*.59,.084,wood)
+      }
+    }
+  }
+  track(s,[[-460,272],[-461,351],[-459,390],[-472,449]])
+  track(s,[[-453,278],[-453,366],[-451,401],[-457,427]])
+  for(let i=0;i<4;i++)wagon(placed(s.level(-453,336),-453,325+i*6.81,pi/2,0),i+1)
+  // A pair of hand cranes on the open transfer bank.
+  for(const x of [-28,9]){
+    dock.cyl(x,2.34,0,.21,.38,3.18,iron,12)
+    dock.cyl(x,1.32,0,.59,.7,.67,iron,12)
+    dock.beam(x,1.66,0,x,5.94,4.36,.268,wood)
+    dock.beam(x,3.94,0,x,5.94,4.36,.081,iron)
+    dock.cyl(x,5.94,4.36,.27,.27,.19,iron,12,pi/2)
+    dock.box(x,4.92,4.61,.043,2.17,.043,iron)
+    dock.ball(x,3.81,4.61,.12,.18,.12,iron)
+  }
   for(const x of [-530,-525])track(s,[[x,282],[x+14,365],[-483,444]])
   for(const x of [-493,-487,-480]){
     track(s,[[x,274],[x+11,342],[x+14,393],[-475,447],[-479,467]])
