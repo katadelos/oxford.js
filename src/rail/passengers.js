@@ -1,0 +1,117 @@
+import * as T from 'three'
+import {aisle,bays,coachFloor,doorZ} from './coach.js'
+
+// Six pairs exchange places at Oxford. Three more travellers per car
+// stay aboard, and one walks between compartments during the run.
+export const riderCount=22
+
+const {smoothstep,lerp,clamp}=T.MathUtils
+const seatX=.81,hip=.503
+// Each bench occupied by a through passenger still has a place towards
+// the corridor. Reserve the window end even while its occupant is walking.
+const steady=[2,4,7]
+function side(i,n){return (i+n)%2?-1:1}
+export function seatPosition(i,bay,bench,x){
+  const n=bays.indexOf(bay)
+  const used=steady.includes(n)||doorZ.includes(bay)||(n===3&&i!==1)
+  return used&&bench===side(i,n)?.145:x>.05?.78:.36
+}
+
+// C8 compartment doors, saloon and seat spacing follow coach.js. The
+// numbers, movements and patterns of boarding at Oxford are illustrative.
+export function passengers(cars,centre,platform,carPoint){
+  platform.updateMatrixWorld()
+  const riders=Array.from({length:riderCount},(_,i)=>({
+    x:0,y:0,z:0,heading:0,gait:0,step:i*2.13,sit:0,hidden:false
+  }))
+  const world=new T.Vector3()
+  let exchange=0,boarding=1,trip=0
+  function arrive(reset=false){
+    exchange=0
+    boarding=reset?1:1-boarding
+    if(reset)trip=0
+  }
+
+  // A raised footboard between the platform coping and the sill.
+  function floor(x){
+    return .514+.094*smoothstep(x,-2.065,-1.86)+.246*smoothstep(x,-1.75,-1.49)
+      +(coachFloor-.854)*smoothstep(x,-1.46,-1.12)
+  }
+
+  function step(dt,doors,moving,player){
+    if(doors||exchange>0)exchange=Math.min(12,exchange+dt)
+    if(player?.cab)player=null
+    let index=0
+    function pose(x,z,yaw,sit=0,gait=0){
+      const person=riders[index++]
+      const outside=x<=-1.91
+      // Turn sideways to pass in the corridor, taking the opposite edge
+      // from the observer. Leave their view clear at the narrow threshold.
+      if(player&&!sit&&!outside&&!player.seat){
+        const dz=Math.abs(player.z-z)
+        if(dz<1.32&&Math.abs(player.x-x)<.64){
+          const away=player.x>aisle?-1:1
+          const give=1-smoothstep(dz,.25,1.32)
+          if(Math.abs(x-aisle)<.025){
+            x+=away*.197*give
+            // Turn a quarter-turn in either direction of travel.
+            yaw-=away*Math.cos(yaw)*Math.PI/2*give
+          }
+        }
+      }
+      person.hidden=!!player&&!sit&&Math.hypot(x-player.x,z-player.z)<.26
+      let angle
+      if(outside){
+        world.set(x,floor(x),z).applyMatrix4(platform.matrixWorld)
+        angle=platform.rotation.y
+      }else angle=carPoint(world,x,floor(x),z)
+      person.x=world.x;person.y=world.y;person.z=world.z
+      const turn=yaw+angle-person.heading
+      person.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(dt?1-Math.exp(-12*dt):1)
+      person.sit=sit
+      person.gait=gait
+      person.step+=dt*gait*6.16
+    }
+
+    // On alternate arrivals the pair trade roles. Alighters clear the open
+    // leaf before the queue advances. Complete the crossing even on the
+    // short dwell when the viewer boards immediately.
+    for(let i=0;i<cars.length;i++){
+      for(const door of doorZ){
+        const z=centre(i)+door,bench=side(i,bays.indexOf(door))
+        for(let j=0;j<2;j++){
+          const enter=j===boarding
+          const elapsed=exchange-.39*i-(door>0?.53:0)
+          const t=enter?8.49-elapsed:elapsed
+          const sit=1-smoothstep(t,0,.7)
+          const cross=clamp((t-.65)/3.03,0,1)
+          const walk=clamp((t-3.68)/1.62,0,1)
+          const x=lerp(seatX,-2.87,cross)
+          const localZ=z+bench*hip*sit+(j?1:-1)*walk*1.94
+          let yaw=enter?Math.PI/2:-Math.PI/2
+          if(t<.66)yaw=bench>0?Math.PI:0
+          if(t>3.68)yaw=t>5.3?Math.PI/2:(j===1)!==enter?0:Math.PI
+          pose(x,localZ,yaw,sit,smoothstep(t,.49,.88)*(1-smoothstep(t,5.16,5.46)))
+        }
+      }
+      for(const n of steady){
+        const k=side(i,n)
+        pose(seatX,centre(i)+bays[n]+hip*k,k===1?Math.PI:0,1)
+      }
+    }
+
+    // Walk the length of the rake between two seats. The waiting interval
+    // is spent seated. A station stop never strands a walker in a doorway.
+    const from=centre(0)+bays[3],to=centre(cars.length-1)+bays[3]
+    const span=(to-from)/1.12,travel=4.3+span,leg=travel+18
+    if(moving||trip%leg<travel&&trip>0)trip+=dt
+    const forward=Math.floor(trip/leg)%2===0,t=trip%leg
+    const edge=Math.min(t,travel-t)
+    const sit=1-smoothstep(edge,0,.66)
+    const x=lerp(seatX,aisle,clamp((edge-.66)/1.49,0,1))
+    const z=lerp(from,to,clamp(((forward?t:travel-t)-2.15)/span,0,1))
+    const yaw=edge<.66?0:edge<2.15?(t<travel/2?-Math.PI/2:Math.PI/2):forward?0:Math.PI
+    pose(x,z-hip*sit,yaw,sit,smoothstep(edge,.49,.8))
+  }
+  return {riders,step,arrive}
+}

@@ -40,17 +40,31 @@ Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passi
 
 A click, tap or keypress starts the sound. Footsteps, hoofbeats, wheels and crowd murmur follow nearby activity, including people behind you. Listen for water by the banks, occasional birds in daylight and a bell near Carfax. The flyer's sail and hub follow its rotation, with more wind as you pick up speed. **More controls → Sound** mutes everything. The illustrated map pauses playback. All sounds are synthesised locally and work offline.
 
+## Hailing a carriage
+
+In **Walk**, choose the nearest cab or ask for a covered hansom, an open Victoria or an enclosed brougham. Select **Hail carriage** (**H**). A passing driver can pull up or a carriage will approach along the nearest street.
+
+Use **Choose destination** to search for a place or tap the map. Check the route and choose **Ride here**. For places away from a road the map shows the approximate distance from the drop-off point. **Ride route** takes a passing carriage around its regular circuit, or a dispatched cab across town to another rank. Drag to look around, use **C** for the outside view and choose **Alight** or press **Esc** at any time.
+
+The carriage designs draw on [High Street in 1905](https://www.oxfordhistory.org.uk/high/history/transport_1905.html) and the [National Trust Carriage Museum guide](https://www.devonmuseums.net/includes/documents/The%20National%20Trust%20Carriage%20Museum%20Guide.pdf). The routes and availability of private carriages for hire are illustrative.
+
 ## Riding the Great Western Railway
 
 Choose **Train** (**T**) or **Oxford station** to start on the west platform with a train ready to board. Walk through an open door or choose **Board train** (**B**). The train leaves automatically, reverses near each end of the 5.94 km line and stops at Oxford in both directions. Choose **Alight** at Oxford to step back onto the platform. If the train is away, **Next train** skips the wait.
 
 Walk with **WASD** or the touch stick and drag to look around. Follow the side corridor through all three carriages. Use the highlighted action (**E**) to sit down, stand up or open a lavatory. At either end, face the end door and choose **Open engine door**, then **Enter cab**. The cab view moves you across the coal bunker to the footplate. **R** operates the second door or gate control when shown. **C** switches between the interior and an outside view. **Orbit** leaves the train camera.
 
+Passengers leave and board at Oxford, take their seats and occasionally walk between carriages. Choosing **Sit down** leaves room for passengers sharing the bench.
+
 The whistle sounds before departure and on approach to Oxford. Press **H** aboard or choose **Whistle** in either cab to sound it yourself. Carriages muffle the engines, wheels and sounds from outside. Switch off **More controls → Train sounds** to mute the railway separately.
 
 The early 1908 reconstruction pairs GWR small Prairie tanks with Dean C8 corridor thirds. The train formation, timetable and reversals on one track are illustrative. The [Oxford district railmotor services](https://www.culhamticketoffice.co.uk/bits/lost.html) used different stock. The route follows the OS plans with gradients estimated from Environment Agency terrain profiles. The precise historical levels, pointwork, cab and carriage fittings are uncertain.
 
 ## Flying over Oxford
+
+Choose **HMA No. 1 Mayfly** to visit the airship moored on Christ Church Meadow. **Board Mayfly** puts you in the forward gondola. **Imagined flight** takes a circuit over Oxford and returns to the mooring. Drag to look around, press **C** to switch views and choose **Alight** or press **Esc** to return to the meadow.
+
+The model follows [Mayfly at Cavendish Dock](https://www.sankeyphotoarchive.uk/collection/view/?id=8839) in 1911. [The real airship](https://airshipsonline.com/airships/hma-1/) never flew. The Oxford mooring and flight are fictional.
 
 The viewer opens on a snowy night aboard Leonardo’s aerial screw in the Bodleian’s Old Schools Quadrangle. Press **Home** to return to this viewpoint. From other locations, choose **Fly** or press **F** to board at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The solo pilot and powered flight are an imaginative addition to the period scene.
 

@@ -68,6 +68,7 @@ export function environment(scene,renderer){
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const uniforms={
+    cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
@@ -186,7 +187,7 @@ export function environment(scene,renderer){
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind
 // walls and roofs out of view, including when looking down from a tower.
-function rainfall({windTime,skyLight,trainFrames}){
+function rainfall({windTime,skyLight,trainFrames,cabFrame}){
   const vertices=new Float32Array(9000*6)
   for(let i=0;i<vertices.length;i+=6){
     for(let j=0;j<3;j++)vertices[i+j]=vertices[i+j+3]=Math.random()*32
@@ -194,7 +195,7 @@ function rainfall({windTime,skyLight,trainFrames}){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(vertices,3))
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,skyLight,trainFrames},transparent:true,depthWrite:false,
+    uniforms:{windTime,skyLight,trainFrames,cabFrame},transparent:true,depthWrite:false,
     vertexShader:`
       ${movingShelter}
       uniform float windTime;
@@ -203,7 +204,7 @@ function rainfall({windTime,skyLight,trainFrames}){
         vec3 velocity=vec3(1.65,-8.-position.x*.06,.64);
         vec3 p=mod(position+velocity*windTime-cameraPosition+16.,32.)-16.;
         opacity=.28*smoothstep(.6,2.,length(p))*(1.-smoothstep(6.,16.,length(p)));
-        opacity*=outsideTrain(cameraPosition+p);
+        opacity*=outsideVehicle(cameraPosition+p);
         p+=float(gl_VertexID%2)*velocity*.017;
         gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
       }`,

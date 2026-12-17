@@ -2,6 +2,7 @@ import * as T from 'three'
 import {northEnd,southEnd,sample} from './line.js'
 import {engine,engineLength,cabFloor,cabFree} from './engine.js'
 import {railSound} from './sound.js'
+import {passengers,seatPosition} from './passengers.js'
 import {coach,coachLength,coachFloor,aisle,bogieOffset,doorZ,coachFree,bays,lavatoryZ} from './coach.js'
 
 // Early 1908. Culham Ticket Office, 'Oxford to Didcot line', Down
@@ -76,6 +77,7 @@ export function shuttle(scene,camera,air,audio){
   let leg=0,distance=0,speed=0,wait=30,opening=1
   let passenger=null,outside=false,azimuth=0
   const centre=i=>(i+.5)*coachLength-half
+  const travellers=passengers(cars,centre,platform,carPoint)
   const sound=railSound(audio,camera,cars,engines,centre,topSpeed)
   const whistleButton=document.getElementById('whistle')
   const index=z=>clamp(Math.floor((z+half)/coachLength),0,count-1)
@@ -170,7 +172,7 @@ export function shuttle(scene,camera,air,audio){
     if(bay!==undefined&&x>=-1.05)offer('Sit down',()=>{
       const side=Math.cos(heading)>0?1:-1
       passenger.seat={z:centre(i)+bay,forward:side>0?0:Math.PI}
-      passenger.x=x>.05?.78:.36
+      passenger.x=seatPosition(i,bay,side,x)
       passenger.z=centre(i)+bay+side*.515
       return face(Math.PI/2-side*.63,-.09)
     })
@@ -198,6 +200,7 @@ export function shuttle(scene,camera,air,audio){
       distance=stops[leg]
       speed=0
       wait=distance===0?24:6
+      if(distance===0)travellers.arrive()
     }else distance+=speed*dt
   }
   function place(dt){
@@ -218,6 +221,7 @@ export function shuttle(scene,camera,air,audio){
       update(k*distance,k*speed,dt,k===direction())
     })
     train.updateMatrixWorld(true)
+    travellers.step(dt,available(),speed!==0,passenger)
     bodies.forEach(({group},i)=>air.trainFrames.value[i].copy(group.matrixWorld).invert())
   }
   function nextTrain(){
@@ -225,6 +229,7 @@ export function shuttle(scene,camera,air,audio){
     distance=speed=0
     wait=30
     opening=1
+    travellers.arrive(true)
     place(0)
   }
   function nearestDoor(z){
@@ -296,20 +301,25 @@ export function shuttle(scene,camera,air,audio){
     }
   }
   const eye=new T.Vector3(),other=new T.Vector3()
-  function ride(pos,yaw,pitch){
-    const {x,z}=passenger,i=index(z),car=cars[i].group
+  function carPoint(point,x,height,z){
+    const i=index(z),car=cars[i].group
     const u=z-centre(i),j=i+Math.sign(u)
     let angle=car.rotation.y
-    const height=coachFloor+(passenger.seat?1.17:1.61)-.52*smoothstep(-x,1.07,1.72)
-    eye.set(x,height,u).applyMatrix4(car.matrixWorld)
+    point.set(x,height,u).applyMatrix4(car.matrixWorld)
     // Interpolate both gangway ends so there is no jump in the view
     // or the steering axis when stepping onto the next vehicle.
     if(cars[j]&&Math.abs(u)>coachLength/2-1){
       const adjacent=cars[j].group,t=smoothstep(Math.abs(u),coachLength/2-1,coachLength/2+1)
       other.set(x,height,z-centre(j)).applyMatrix4(adjacent.matrixWorld)
-      eye.lerp(other,t)
+      point.lerp(other,t)
       angle+=(adjacent.rotation.y-angle)*t
     }
+    return angle
+  }
+  function ride(pos,yaw,pitch){
+    const {x,z}=passenger
+    const height=coachFloor+(passenger.seat?1.17:1.61)-.52*smoothstep(-x,1.07,1.72)
+    let angle=carPoint(eye,x,height,z)
     if(passenger.cab){
       const {x,z,i}=passenger.cab,engine=engines[i].group
       eye.set(x,cabFloor+1.65,z).applyMatrix4(engine.matrixWorld)
@@ -376,7 +386,9 @@ export function shuttle(scene,camera,air,audio){
       if(level)mesh.count=level.count
     }
   }
+  place(0)
   return {step,display,interact,ride,controls,walk,entry,clear,alight,leave,toggle,nextTrain,board,available,
+    get riders(){return travellers.riders},
     get enclosed(){return !!passenger&&!outside&&!passenger.cab},
     whistle:()=>sound.whistle(passenger?.cab?.i??(direction()>0?1:0)),
     get riding(){return !!passenger},get outside(){return outside}}

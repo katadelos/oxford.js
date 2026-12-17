@@ -1,4 +1,4 @@
-import {grid} from '../survey/southRoads.js'
+import {grid,world} from '../survey/southRoads.js'
 import {illustrationMap} from './illustration.js'
 import {landmarks,illustration} from './landmarks.js'
 
@@ -22,6 +22,7 @@ export function atlas(places,visit){
   }
   const others=entries.filter(p=>!p.art)
   const pointers=new Map()
+  let fare,trip
   let centreX,centreY,zoom,here,selected,draw,frame,dragged
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
   function redraw(){
@@ -46,6 +47,18 @@ export function atlas(places,visit){
       .map(el=>el.getBoundingClientRect()).filter(r=>r.width)
     const buttons=[]
     const ctx=page.querySelector('canvas').getContext('2d')
+    if(fare&&selected&&trip){
+      ctx.save()
+      ctx.beginPath()
+      for(const [x,z] of trip.points){
+        const [a,b]=grid(x,z)
+        ctx.lineTo(w/2+(a-centreX)*zoom,h/2+(b-centreY)*zoom)
+      }
+      ctx.lineCap=ctx.lineJoin='round'
+      ctx.lineWidth=7;ctx.strokeStyle='#fff3d3';ctx.stroke()
+      ctx.lineWidth=3.4;ctx.strokeStyle='#a33e27';ctx.stroke()
+      ctx.restore()
+    }
     function place(p){
       const x=w/2+(p.a-centreX)*zoom
       let y=h/2+(p.b-centreY)*zoom
@@ -93,15 +106,31 @@ export function atlas(places,visit){
   function choose(p){
     dismiss()
     selected=p
-    go.textContent=p.name==='Oxford station'?'To platform':travel
-    centreX=p.a;centreY=p.b
-    zoom=Math.max(zoom,.64)
+    trip=fare?.plan(p)
+    go.disabled=!!fare&&!trip
+    go.textContent=fare?'Ride here':p.name==='Oxford station'?'To platform':travel
+    let text=p.name
+    if(fare){
+      text+=trip?' · '+Math.ceil(trip.length)+' m':' · Already nearby'
+      if(trip?.walk>15)text+=' · '+trip.walk+' m on foot'
+      if(trip){
+        const a=trip.points.map(([x,z])=>grid(x,z))
+        const xs=a.map(p=>p[0]),ys=a.map(p=>p[1])
+        const west=Math.min(p.a,...xs),east=Math.max(p.a,...xs)
+        const north=Math.min(p.b,...ys),south=Math.max(p.b,...ys)
+        centreX=(west+east)/2;centreY=(north+south)/2
+        zoom=clamp(Math.min((innerWidth-130)/(east-west),(innerHeight-220)/(south-north)),.085,1.9)
+      }
+    }else{
+      centreX=p.a;centreY=p.b
+      zoom=Math.max(zoom,.64)
+    }
     choice.hidden=false
-    choice.querySelector('span').textContent=p.name
+    choice.querySelector('span').textContent=text
     go.focus({preventScroll:true})
     redraw()
   }
-  go.onclick=()=>{page.close();visit(selected.i)}
+  go.onclick=()=>{page.close();if(fare)fare.book(trip);else visit(selected.i)}
   $('closeAtlas').onclick=()=>page.close()
   function locate(){
     centreX=here[0];centreY=here[1]
@@ -197,6 +226,11 @@ export function atlas(places,visit){
   page.onpointercancel=page.onpointerup=e=>pointers.delete(e.pointerId)
   pins.onclick=e=>{
     if(!dragged&&e.target===pins){
+      if(fare){
+        const a=centreX+(e.clientX-innerWidth/2)/zoom,b=centreY+(e.clientY-innerHeight/2)/zoom
+        choose({a,b,name:'Map point'})
+        return
+      }
       selected=null
       choice.hidden=true
       redraw()
@@ -210,11 +244,12 @@ export function atlas(places,visit){
   }
   addEventListener('resize',()=>{if(page.open)redraw()})
   let travel
-  return {get open(){return page.open},show(position,flying){
+  return {get open(){return page.open},show(position,flying,booking=null){
+    fare=booking?{plan:p=>{const [x,z]=world(p.a,p.b);return booking.plan({x,z,name:p.name})},book:booking.book}:null
     here=grid(position.x,position.z)
     selected=null
     choice.hidden=true
-    $('mapHint').textContent=flying?'Choose a place to fly to':'Choose a place to visit'
+    $('mapHint').textContent=fare?'Choose a stop or tap the map':flying?'Choose a place to fly to':'Choose a place to visit'
     travel=flying?'Fly here':'Visit'
     centreX=420;centreY=210
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)

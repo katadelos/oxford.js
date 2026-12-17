@@ -1,0 +1,82 @@
+import {MathUtils,Vector3} from 'three'
+
+export function carriage(cabs,camera,free,air){
+  const {clamp}=MathUtils,$=id=>document.getElementById(id)
+  const panel=$('cab'),type=$('cabKind'),hail=$('hail'),info=$('cabInfo')
+  const map=$('cabMap'),route=$('cabRoute'),view=$('cabView'),exit=$('cabLeave')
+  let look=0,tilt=0
+  const target=new Vector3()
+  function offer(pos){
+    type.blur()
+    return cabs.hail(pos,type.value,air.night.value)
+  }
+  function controls(walking){
+    if(cabs.covered){
+      const p=cabs.pose()
+      air.cabFrame.value.set(p.x,p.y,p.z,p.heading)
+    }else air.cabFrame.value.y=-1000
+    panel.hidden=(!walking&&!cabs.busy)||!$('blend').hidden
+    if(panel.hidden)return
+    type.hidden=hail.hidden=cabs.busy
+    info.hidden=exit.hidden=!cabs.busy
+    view.hidden=!cabs.riding
+    map.hidden=route.hidden=!cabs.busy||!!cabs.destination
+    if(!cabs.busy)return
+    const label=cabs.riding?cabs.destination.name+' · '+(cabs.state==='arrived'?'Arrived':cabs.remaining+' m')
+      :cabs.name+' · '+(cabs.state==='waiting'?'Waiting':cabs.remaining+' m away')
+    if(info.value!==label)info.value=label
+    const action=cabs.riding?'Alight':'Cancel'
+    if(exit.textContent!==action)exit.textContent=action
+    const cameraLabel=cabs.outside?'Inside':'Outside'
+    if(view.textContent!==cameraLabel)view.textContent=cameraLabel
+    if(!route.hidden)route.title=cabs.routeName
+  }
+  function reset(){
+    look=cabs.outside?.35:cabs.vehicle.kind==='hansom'?0:-.52
+    tilt=cabs.outside?-.28:-.09
+  }
+  function drag(dx,dy){
+    look+=dx*.004
+    tilt=clamp(tilt+dy*.004,-1.23,cabs.outside?-.12:1.25)
+  }
+  function ride(pos){
+    const p=cabs.pose(),s=Math.sin(p.heading),c=Math.cos(p.heading)
+    const yaw=Math.PI-p.heading+look
+    camera.rotation.set(tilt,-yaw,0,'YXZ')
+    if(cabs.outside){
+      target.set(p.x+1.32*s,p.y+1.39,p.z+1.32*c)
+      const range=6.9/Math.min(1,camera.aspect*1.52)
+      camera.position.set(0,0,range).applyQuaternion(camera.quaternion).add(target)
+      // Keep the chase lens on the street when looking broadside in a lane.
+      for(let t=2;t<range;t+=.4){
+        const u=t/range
+        if(!free(target.x+(camera.position.x-target.x)*u,target.z+(camera.position.z-target.z)*u)){
+          camera.position.lerp(target,1-(t-.4)/range)
+          break
+        }
+      }
+    }else{
+      const [x,y,z]=cabs.seat
+      const bob=.014*Math.sin(cabs.vehicle.travel*5.87)*cabs.vehicle.pace/3.6
+      const dx=x-y*Math.sin(p.grade)
+      camera.position.set(p.x+dx*s-c*z,p.y+y+x*Math.sin(p.grade)+bob,p.z+dx*c+s*z)
+    }
+    pos.copy(camera.position)
+    return yaw
+  }
+  function alight(pos){
+    const p=cabs.pose(),s=Math.sin(p.heading),c=Math.cos(p.heading)
+    for(const r of [2.1,2.8,3.5,4.3,5,6,8,10,14]){
+      for(const k of [1,-1])for(const u of [0,-1,1,-2,2]){
+        const x=p.x+k*r*c+u*s,z=p.z-k*r*s+u*c
+        if(free(x,z)){
+          pos.set(x,1.65,z)
+          return Math.atan2(-k*c,-k*s)
+        }
+      }
+    }
+    pos.set(p.x-2*s,1.65,p.z-2*c)
+    return Math.PI-p.heading
+  }
+  return {offer,controls,ride,reset,drag,alight}
+}

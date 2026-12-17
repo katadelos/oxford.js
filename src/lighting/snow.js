@@ -3,8 +3,14 @@ import * as T from 'three'
 // The static roof map cannot follow rolling stock. Transform drops and
 // flakes to each vehicle's frame, including its pitch on gradients.
 export const movingShelter=`
+  uniform vec4 cabFrame;
   uniform mat4 trainFrames[5];
-  float outsideTrain(vec3 world){
+  float outsideVehicle(vec3 world){
+    vec3 d=world-cabFrame.xyz;
+    if(d.y>0. && d.y<2.31){
+      float s=sin(cabFrame.w), c=cos(cabFrame.w);
+      if(abs(s*d.x+c*d.z-.13)<.72 && abs(c*d.x-s*d.z)<.69)return 0.;
+    }
     for(int i=0;i<5;i++){
       vec3 p=(trainFrames[i]*vec4(world,1.)).xyz;
       if(i<3){
@@ -65,14 +71,14 @@ export function snowCover(shader,snow,canopy=false){
 
 // Wrap independent flakes around the camera in world space. The envelope
 // fades to zero before a flake crosses a boundary of the moving volume.
-export function snowfall(sun,{windTime,night,lampRows,trainFrames}){
+export function snowfall(sun,{windTime,night,lampRows,trainFrames,cabFrame}){
   const seeds=new Float32Array(24000*3)
   for(let i=0;i<seeds.length;i++)seeds[i]=Math.random()
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(seeds,3))
   const pixels={value:1},roofs={value:null}
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,night,lampRows,pixels,roofs,trainFrames,overhead:{value:sun.shadow.matrix}},
+    uniforms:{windTime,night,lampRows,pixels,roofs,trainFrames,cabFrame,overhead:{value:sun.shadow.matrix}},
     transparent:true,depthWrite:false,
     vertexShader:`
       #include <common>
@@ -93,7 +99,7 @@ export function snowfall(sun,{windTime,night,lampRows,trainFrames}){
         vec3 world=cameraPosition+p;
         float dist=length(p);
         float fade=smoothstep(.45,1.55,dist)*(1.-smoothstep(8.,16.,dist));
-        fade*=outsideTrain(world)*exposed(roofs,(overhead*vec4(world,1.)).xyz);
+        fade*=outsideVehicle(world)*exposed(roofs,(overhead*vec4(world,1.)).xyz);
         float glow=0.;
         for(int i=0;i<${lampRows.value.length};i++){
           vec3 delta=world-lampRows[i].xyz;

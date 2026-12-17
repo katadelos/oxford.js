@@ -58,6 +58,10 @@ function ambience(output,camera,air){
   const loop=buffer=>voice(buffer,0,0,1,true)
   const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
   const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
+  // Two slightly out-of-step engines under the propeller beat.
+  const engines=loop(make(4,(t,l,m)=>(
+    .26*Math.sin(tau*60*t)+.22*Math.sin(tau*60.75*t)+.13*Math.sin(tau*120*t)+2.3*l+.25*m
+  )*(.81+.19*Math.sin(tau*10.75*t))))
   const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
   const rain=loop(make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*Math.sin(27000*t)))
   const stream=loop(make(4.6,(t,l,m,h)=>(1.5*l+.63*m+.29*h)*(.7+.2*Math.sin(7*t)+.1*Math.cos(17*t))
@@ -111,7 +115,7 @@ function ambience(output,camera,air){
     wheels(cartLevel*.16,cartSpeed/2.3,cartPan)
   }
   const listeners={person,cart,finish}
-  return (flight,walking,enclosed)=>{
+  return (flight,walking,enclosed,covered)=>{
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=cartLevel=cartPan=0
@@ -119,8 +123,8 @@ function ambience(output,camera,air){
     snow=air.snow.value
     const ground=1-smoothstep(eye.y,12,76)
     const wet=air.wetness.value
-    ease(street.frequency,enclosed?640:snow?4300:15500)
-    ease(volume.gain,enclosed?.14:1)
+    ease(street.frequency,enclosed?640:covered?2800:snow?4300:15500)
+    ease(volume.gain,enclosed?.14:covered?.77:1)
     const moved=eye.distanceTo(last)
     if(walking&&wasWalking&&moved<1){
       steps+=moved
@@ -142,6 +146,7 @@ function ambience(output,camera,air){
     const spoke=Math.floor(phase*6/tau)
     if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*load,0,random(.82,1.05))
     lastSpoke=spoke
+    engines(flight?.airship?.19:0,.88+travel*.007)
     wind(.031+.038*(1-ground)+.098*Math.min(1,travel/32),.81+Math.min(.5,travel/62))
     rain(.115*wet)
     const [a,b]=grid(eye.x,eye.z)
@@ -167,19 +172,36 @@ function ambience(output,camera,air){
 export function soundscape(camera,air){
   const enabled=document.getElementById('sound')
   let master,mix,standby,active=false
-  function unlock(){
-    if(!enabled.checked)return
+  function resume(){
+    const context=master.context
+    if(context.state==='suspended'||context.state==='interrupted')context.resume()
+  }
+  function unlock(event){
+    if(!enabled.checked||document.hidden||event&&!event.isTrusted)return
     if(!master){
+      // Use the media volume on iOS. Ambient Web Audio follows the ringer.
+      if(navigator.audioSession)navigator.audioSession.type='playback'
       const context=new AudioContext()
       master=context.createGain()
       master.gain.value=0
       master.connect(context.destination)
+      // Start a source in the gesture itself. The full mix is built on
+      // the next animation frame, outside Safari's activation window.
+      const start=context.createBufferSource()
+      start.buffer=context.createBuffer(1,1,context.sampleRate)
+      start.connect(master)
+      start.start()
     }
-    if(!standby&&master.context.state!=='running')master.context.resume()
+    if(!standby)resume()
   }
-  addEventListener('pointerup',unlock)
-  addEventListener('keydown',unlock)
-  enabled.onchange=()=>enabled.checked?unlock():quiet()
+  for(const event of ['pointerup','touchend','click','keydown'])
+    addEventListener(event,unlock,{capture:true,passive:true})
+  enabled.onchange=()=>{
+    if(!enabled.checked)return quiet()
+    clearTimeout(standby)
+    standby=null
+    unlock()
+  }
   function quiet(){
     if(!active)return
     active=false
@@ -187,17 +209,20 @@ export function soundscape(camera,air){
     standby=setTimeout(()=>master.context.suspend(),2200)
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
-  function frame(flight,walking,enclosed){
+  addEventListener('focus',()=>{if(active)resume()})
+  function frame(flight,walking,enclosed,covered){
     if(!master||!enabled.checked||document.hidden)return
     if(!active){
       clearTimeout(standby)
       standby=null
       active=true
-      if(master.context.state==='suspended')master.context.resume()
-      mix??=ambience(master,camera,air)
+      resume()
       master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
     }
-    return mix(flight,walking,enclosed)
+    // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
+    if(master.context.state!=='running')return
+    mix??=ambience(master,camera,air)
+    return mix(flight,walking,enclosed,covered)
   }
-  return {frame,quiet,get output(){return active?master:null}}
+  return {frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
 }

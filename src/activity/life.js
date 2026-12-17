@@ -1,3 +1,4 @@
+import {riderCount} from '../rail/passengers.js'
 import {traffic} from './traffic.js'
 import {grandpontRoads} from '../districts/west/grandpont.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
@@ -24,9 +25,9 @@ export function life(s,elevation,free,air) {
   const skin=['#c69272','#bc8664','#d3a485','#b78260']
   const linen='#e5d9bc', black='#252222'
   const people=[]
-  function person(x,z,heading,vendor=false,route=null,place=0,market=false){
+  function person(x,z,heading,vendor=false,route=null,place=0,market=false,passenger=false){
     const id=people.length, lady=id%3===1||id%7===2
-    const scholar=!vendor&&!lady&&id%6===3,casework=!vendor&&!scholar&&id%4===2
+    const scholar=!vendor&&!lady&&id%6===3,casework=!passenger&&!vendor&&!scholar&&id%4===2
     const suit=scholar?'#24232a':vendor?'#60707b':lady?gowns[id%5]:coats[id%6]
     const hat=vendor?linen:lady?gowns[(id+2)%5]:black
     const face=skin[id%4], locks=hair[id%5]
@@ -34,7 +35,7 @@ export function life(s,elevation,free,air) {
     const pace=.94+.057*(id*7%11),wait=1.8+id*13%6
     const offset=route?place*2*((route.length-2)/pace+.8+wait):0
     const umbrella=route&&!market&&!casework&&id%3!==0
-    people.push({id,x,z,heading,route,pace,wait,offset,parts,market,umbrella,casework,delay:0,yielding:false,
+    people.push({id,x,z,heading,route,pace,wait,offset,parts,market,umbrella,casework,passenger,delay:0,yielding:false,
       scale:(lady?.91:.97)+(id*7%11)*.009,phase:id*2.39,talking:!route})
     function part(type,c,x,y,z,w,h,d,joint=0){
       if(!joint&&y>1.49)joint=3
@@ -50,6 +51,11 @@ export function life(s,elevation,free,air) {
       part(2,suit,0,.563,0,.353,.89,.313,4)
       tube(hat,0,.155,0,.351,.044,.314,4)
       tube(black,0,1,0,.188,.064,.153)
+      if(passenger){
+        oval(suit,0,.82,.135,.28,.139,.307,7)
+        part(2,suit,0,.623,.389,.287,.492,.156,7)
+        tube(hat,0,.401,.389,.282,.041,.148,7)
+      }
     }else part(2,suit,0,.9,0,.235,.302,.184)
     if(vendor){
       part(3,linen,0,.924,.179,.33,.71,.041)
@@ -191,7 +197,18 @@ export function life(s,elevation,free,air) {
     [29,71,-1.35],[33,79,2.73],[43,79,3.24],[55,81,.12],[70,81,.22],
     [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
     person(...world(a,b),heading-angle)
+  const firstRider=people.length
+  for(let i=0;i<riderCount;i++)person(0,0,0,false,null,0,false,true)
+  person(0,0,0,false,null,0,false,true)
+  const fare=people.at(-1)
+  fare.scale=.93
   const carts=traffic(batches,elevation)
+  function cabPassenger(){
+    const {cabs}=carts
+    const {x,y,z,heading,grade}=cabs.pose(),[u,,v]=cabs.seat
+    const s=Math.sin(heading),c=Math.cos(heading),dx=u-1.17*Math.sin(grade)
+    return {x:x+dx*s-v*c,y:y+.75+u*Math.sin(grade),z:z+dx*c+v*s,heading,sit:1,step:0}
+  }
   for(const b of batches){
     b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial(),b.count)
     b.mesh.frustumCulled=false
@@ -235,19 +252,19 @@ export function life(s,elevation,free,air) {
     return m
   }
   function pose(p){
-    const {x,y,z,gait,heading,step,distance}=p
+    const {x,y,z,gait,heading,step,distance,sit=0}=p
     const stride=Math.sin(step)*gait,beat=time+p.phase
     const breath=Math.sin(beat*2.08)
     const rain=air.wetness.value&&p.umbrella
-    const talk=p.talking||gait<.1
+    const talk=p.passenger?sit>.9:p.talking||gait<.1
     const gesture=talk?smoothstep(Math.sin(beat*1.39),.37,.99):0
     root.makeRotationY(heading+.045*stride).scale(scale.setScalar(p.scale))
-    root.setPosition(x,y-.034*stride*stride+.004*(1+breath),z)
-    if(distance<60)shade(x,y,z,.49,.65,heading)
+    root.setPosition(x,y-.363*sit-.034*stride*stride+.004*(1+breath),z)
+    if(distance<60&&!p.passenger)shade(x,y,z,.49,.65,heading)
     for(const part of p.parts){
       const {b,color,matrix,joint,size}=part
       if(size*1000<distance)continue
-      if(joint===5&&!rain)continue
+      if(joint===5&&!rain||joint===4&&sit>.56||joint===7&&sit<=.56)continue
       if(joint===3){
         rotation.makeRotationY(p.look+.19*Math.sin(.92*beat))
         rotation.multiply(swing(hip,1.46,.042*breath+.087*gesture))
@@ -255,14 +272,14 @@ export function life(s,elevation,free,air) {
         swing(rotation,1,.084*stride)
       }else if(Math.abs(joint)===6){
         const sign=Math.sign(joint)
-        swing(rotation,.86,sign*stride*.36)
-        rotation.multiply(swing(hip,.437,.53*gait*Math.max(0,-sign*Math.cos(step))))
+        swing(rotation,.86,sign*stride*.36-1.52*sit)
+        rotation.multiply(swing(hip,.437,1.52*sit+.53*gait*Math.max(0,-sign*Math.cos(step))))
       }else if(Math.abs(joint)===2){
-        swing(rotation,.86,joint*stride*.18)
+        swing(rotation,.86,joint*stride*.18-1.52*sit)
       }else if(Math.abs(joint)===1){
         const held=joint<0&&(p.casework||rain)
         swing(rotation,1.34,held?(rain?-.14:.043*stride):
-          joint*stride*.45+.027*breath-(joint>0?.73:.29)*gesture)
+          joint*stride*.45-.46*sit+.027*breath-(joint>0?.73:.29)*gesture)
       }else rotation.identity()
       local.multiplyMatrices(rotation,matrix).premultiply(root)
       const index=b.mesh.count++
@@ -298,7 +315,7 @@ export function life(s,elevation,free,air) {
     p.shift=damp(p.shift??0,side,7,dt)
     p.x+=c*p.shift;p.z-=s*p.shift
   }
-  return (dt,camera,lamps,street,walking)=>{
+  function animate(dt,camera,lamps,street,walking,riders){
     const casters=[],visible=[],near=[],localPeople=[]
     const eye=camera.position
     time+=dt
@@ -307,14 +324,20 @@ export function life(s,elevation,free,air) {
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
     for(const p of people){
-      if(eye.y>260||air.night.value&&(p.market?p.id%5!==0:p.route&&p.id*17%29<12))continue
+      if(eye.y>260||!p.passenger&&air.night.value&&(p.market?p.id%5!==0:p.route&&p.id*17%29<12))continue
       if(p.yielding)p.delay+=dt
-      const state=p.route?journey(p,time-p.delay,eye):p
+      if(p===fare&&!carts.cabs.outside)continue
+      const state=p===fare?cabPassenger():p.passenger?riders[p.id-firstRider]:p.route?journey(p,time-p.delay,eye):p
+      if(p.passenger&&state.hidden)continue
       if((eye.x-state.x)**2+(eye.z-state.z)**2>240**2)continue
       p.x=state.x;p.z=state.z;p.heading=state.heading
-      p.gait=p.yielding?0:state.gait??0;p.step=state.phase??0
+      p.gait=p.yielding?0:state.gait??0;p.step=p.passenger?state.step:state.phase??0
       p.yielding=false
-      p.y=elevation(p.x,p.z)
+      if(p.passenger){
+        p.y=state.y
+        p.sit=state.sit
+        p.talking=state.sit>.9
+      }else p.y=elevation(p.x,p.z)
       bounds.center.set(p.x,p.y+.94,p.z)
       p.distance=eye.distanceTo(bounds.center)
       if(p.distance>240)continue
@@ -322,9 +345,9 @@ export function life(s,elevation,free,air) {
       localPeople.push(p)
     }
     for(const p of localPeople){
-      if(p.distance<14)pass(p,eye,walking,near,dt)
+      if(!p.passenger&&p.distance<14)pass(p,eye,walking,near,dt)
       else {p.look=0;p.shift=0}
-      if(p.distance<31&&street){
+      if(p!==fare&&p.distance<31&&street){
         const beat=Math.floor(p.step/Math.PI+.5)
         street.person(p,p.distance,p.gait>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat)
         p.lastBeat=beat
@@ -336,7 +359,7 @@ export function life(s,elevation,free,air) {
       if(casting||!lamps.length)pose(p)
       else visible.push(p)
     }
-    carts(dt,eye,view,street,air.night.value,walking,shade,lamps,casters,localPeople)
+    carts.render(dt,eye,view,street,air.night.value,walking,shade,lamps,casters,localPeople)
     // Depth draws only need the leading instances under active lamps.
     for(const {mesh} of batches)mesh.userData.shadowCount=mesh.count
     for(const p of visible)pose(p)
@@ -351,4 +374,5 @@ export function life(s,elevation,free,air) {
     shadows.instanceMatrix.needsUpdate=true
     return casters
   }
+  return {animate,carts}
 }

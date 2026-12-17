@@ -47,7 +47,7 @@ button:active,#more[aria-expanded=true],button[aria-pressed=true],#mode{backgrou
 #mode{min-width:69px;font-weight:650}
 #mode:hover{background:#ffebbd}
 svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-nav,.panel,#orbit,#scale,#flight,#rail,small{
+nav,.panel,#orbit,#scale,#flight,#rail,#cab,#airship,small{
   border:1px solid var(--line);border-radius:15px;background:#0f211feb;
   box-shadow:0 4px 16px #0003,inset 0 1px #fff1;backdrop-filter:blur(15px)
 }
@@ -100,12 +100,22 @@ footer,.flying #flight{position:fixed;display:flex;left:50%;transform:translateX
 footer{bottom:var(--bottom);max-width:calc(100% - 260px);width:max-content;text-align:center}
 small{font:inherit;padding:9px 15px;color:#fffae5dc}
 .flying #flight{top:calc(var(--top) + 62px);padding:7px 14px;gap:4px;flex-direction:column;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-#rail{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
+#rail,#cab,#airship{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
+#cab,#airship{justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 2 * var(--side))}
+#cab select{height:40px;padding:0 6px 0 10px;cursor:pointer}
+#cab button,#airship button{padding:0 11px;background:#fff1;color:var(--gold)}
+#cab #hail,#cab #cabMap,#airship #gondola{background:var(--gold);color:#172622;font-weight:650}
+#cab output,#airship output{max-width:100%;padding:0 9px;text-overflow:ellipsis;overflow:hidden}
+#cab output[hidden],#airship output[hidden]{display:none}
+#cab button:disabled,#choice button:disabled{opacity:.55;cursor:default}
+.mobile :is(#cab,#airship) button{min-height:44px}
+.mobile :is(#cab,#airship) output{line-height:24px}
+body:has(#rail:not([hidden])) #cab{top:calc(var(--top) + 118px)}
 #service{padding:0 10px;font-variant-numeric:tabular-nums}
 #boarding,#interact{background:var(--gold);color:#172622;font-weight:650}
 #boarding:hover,#interact:hover{background:#ffebbd}
 #carriageView,#connect,.riding #boarding{color:var(--gold);background:#fff1}
-.riding #orbit,.riding #train,.riding #fly,.exterior #stick{display:none!important}
+.passenger #mode,.riding #orbit,.riding #train,.riding #fly,.exterior #stick{display:none!important}
 #instruments:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin:0 8px 2px 0;box-shadow:0 0 7px #f4d69980}
 #hold{color:var(--gold)}
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
@@ -277,6 +287,27 @@ body.mobile{--edge:10px}
   <button id="connect" hidden title="Door (R)"></button>
   <button id="whistle" hidden title="Sound the whistle (H)">Whistle</button>
   <button id="boarding" title="Platform action (B)">Board train</button>
+</div>
+<div id="airship" hidden>
+  <output id="shipInfo" aria-live="off"></output>
+  <button id="gondola">Board Mayfly</button>
+  <button id="tour">Imagined flight</button>
+  <button id="shipView" hidden title="Change camera (C)">Outside</button>
+  <button id="disembark" hidden>Alight</button>
+</div>
+<div id="cab" hidden>
+  <select id="cabKind" aria-label="Type of carriage">
+    <option value="">Nearest cab</option>
+    <option value="hansom">Covered hansom</option>
+    <option value="victoria">Open Victoria</option>
+    <option value="brougham">Enclosed brougham</option>
+  </select>
+  <button id="hail" title="Hail a carriage (H)">Hail carriage</button>
+  <output id="cabInfo" aria-live="off" hidden></output>
+  <button id="cabMap" hidden>Choose destination</button>
+  <button id="cabRoute" hidden>Ride route</button>
+  <button id="cabView" hidden title="Change view (C)">Outside</button>
+  <button id="cabLeave" hidden>Cancel</button>
 </div>
 <div class="stick" id="stick">
   <svg viewBox="0 0 120 120"><g id="axes"><circle cx="60" cy="60" r="39" stroke="currentColor" opacity=".32" stroke-width="1" stroke-dasharray="1 5.808"/><path d="m55 14 5-5 5 5m41 41 5 5-5 5m-41 41-5 5-5-5M14 65l-5-5 5-5"/></g></svg>

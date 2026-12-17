@@ -6,7 +6,7 @@ export const landmarks=[
   ['University Museum','gothic'],['Folly Bridge','bridge'],['Botanic Garden','garden'],
   ['Carfax Tower','clock'],['Jericho','houses'],['Covered Market','market'],
   ['Oxford Canal','boat'],['University Parks','trees'],['Holywell Manor','houses'],
-  ['Christ Church Meadow','trees'],['New College','library'],['Osney Mill','mill'],
+  ['HMA No. 1 Mayfly','mayfly','Airship Mayfly'],['Christ Church Meadow','trees'],['New College','library'],['Osney Mill','mill'],
   ['Old Marston','houses'],['Marston Ferry','boat'],['Marston cornfield','farm'],
   ['Headington Hill Hall','museum'],['Botley village','houses'],['North Hinksey fields','trees'],
   ['South Hinksey','houses'],['Hinksey Hill Farm','farm'],['Cowley Road shops','market'],
@@ -35,6 +35,11 @@ function house(x,y,c){
     windows(x+4,y+10,2,8,5)+box(x+8,57,6,9,slate)
 }
 const icons={
+  mayfly:path('M67 29 80 16H87L84 31 88 53H82L68 42',slate)+
+    path('M3 35Q5 24 22 23H64Q78 24 92 34Q75 46 57 46H22Q5 45 3 35Z','#fff3c4')+
+    path('M3 35Q8 24 22 23H64Q78 24 92 34Q74 32 53 32Q21 31 3 35Z','#adc4bd')+
+    path('M5 37Q55 45 90 35M17 24Q13 34 17 45M70 25Q66 35 70 44M20 46 27 55 34 46M56 46 63 55 70 44M26 53H64')+
+    box(21,54,12,4,red)+box(57,54,12,4,red),
   sighs:house(4,28,slate)+house(71,28,slate)+
     path('M23 61V30L48 18L73 30V61Q48 31 23 61Z',stone)+
     path('M23 61Q48 24 73 61M21 30L48 17L75 30',shade,2)+

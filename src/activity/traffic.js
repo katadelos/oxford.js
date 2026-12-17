@@ -1,8 +1,9 @@
 import * as T from 'three'
-import {tradeCart} from './cart.js'
+import {tradeCart,cabTypes} from './cart.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
 import {aldatesLine} from '../survey/southRoads.js'
+import {cabService} from './cabs.js'
 import {lane,path} from './routes.js'
 
 // Illustrative delivery rounds on the surveyed carriageways. Join the
@@ -23,7 +24,7 @@ function round(line,width){
 
 // Retain the same instance batches as the pedestrians and their moving
 // shadows. Only the joint transforms change between frames.
-function model(batches,colour,coat,loaded){
+function model(batches,colour,coat,kind){
   const pieces=[]
   let joint=0
   const axis=new T.Vector3(0,1,0),q=new T.Quaternion()
@@ -33,7 +34,11 @@ function model(batches,colour,coat,loaded){
     q.identity()
   }
   tradeCart({
-    box:(...args)=>shape(3,...args),ball:(...args)=>shape(0,...args),
+    box(x,y,z,w,h,d,tint,ry=0,rz=0,rx=0){
+      q.setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))
+      shape(3,x,y,z,w,h,d,tint)
+    },
+    ball:(...args)=>shape(0,...args),
     cyl(x,y,z,r,R,h,tint,n,rz=0,rx=0){
       q.setFromEuler(new T.Euler(rx,0,rz))
       shape(1,x,y,z,r,h,R,tint)
@@ -43,12 +48,12 @@ function model(batches,colour,coat,loaded){
       q.setFromUnitVectors(axis,dir.normalize())
       shape(3,(x+u)/2,(y+v)/2,(z+w)/2,size,l,size,tint)
     }
-  },i=>joint=i,colour,coat,loaded)
+  },i=>joint=i,colour,coat,!kind,kind)
   return pieces
 }
 
 const tau=Math.PI*2
-const bones=Array.from({length:11},()=>new T.Matrix4()),matrix=new T.Matrix4()
+const bones=Array.from({length:12},()=>new T.Matrix4()),matrix=new T.Matrix4()
 function pivot(m,x,y,r){
   m.makeRotationZ(r)
   return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
@@ -58,6 +63,7 @@ function draw(cart,x,y,z,yaw,grade,d){
   const phase=travel*tau/2.14,weight=cart.pace/cart.speed
   const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   pivot(bones[1],0,.73,-travel/.73).premultiply(root)
+  pivot(bones[11],1.38,.47,-travel/.47).premultiply(root)
   // Four-beat walk. The hooves fold up on the return stroke.
   for(let i=2;i<=8;i+=2){
     const hind=i===2||i===6,hip=hind?2.29:3.45
@@ -76,40 +82,63 @@ function draw(cart,x,y,z,yaw,grade,d){
 }
 
 export function traffic(batches,elevation){
-  const models=[model(batches,'#294539','#683f29',true),model(batches,'#69322b','#43332b',false),
-    model(batches,'#30435a','#987156',false)]
+  const freight=model(batches,'#294539','#683f29')
+  const models={
+    hansom:model(batches,'#1b3436','#683f29','hansom'),
+    victoria:model(batches,'#6c2327','#342727','victoria'),
+    brougham:model(batches,'#243952','#936444','brougham')
+  }
+  const types=Object.keys(cabTypes)
+  // Space for the hired vehicle, which can be dispatched from a rank.
+  for(const parts of Object.values(models))for(const piece of parts)piece.batch.count++
   const carts=[]
-  function service(route,count,speed){
+  function service(route,count,speed,name){
     const first=carts.length
     for(let i=0;i<count;i++){
-      const pieces=models[carts.length%models.length]
+      const kind=i%4===0?null:types[(i-1)%types.length]
+      const pieces=kind?models[kind]:freight
       for(const piece of pieces)piece.batch.count++
       const next=first+(i+1)%count
-      carts.push({route,pieces,speed,pace:speed,next,start:(i+.18)*route.length/count,travel:0})
+      carts.push({route,pieces,kind,name,speed,pace:speed,next,start:(i+.18)*route.length/count,travel:0})
     }
   }
   service(round([...northRoads[1][0].slice(1,-1),...northRoads[3][0].slice(0,-1),
-    ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),16,1.95)
-  service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),4,1.74)
+    ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),16,2.3,'Hythe Bridge to St Aldate’s')
+  service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),4,2.1,'Broad Street')
+  const cabs=cabService(carts,models,elevation)
+  carts.push(cabs.vehicle)
   const bounds=new T.Sphere(new T.Vector3(),3.5)
-  return (dt,eye,view,street,night,walking,shade,lamps,casters,people)=>{
+  function render(dt,eye,view,street,night,walking,shade,lamps,casters,people){
     for(const [i,cart] of carts.entries()){
-      if(night&&i%3){cart.travel+=dt*cart.speed;continue}
+      const hired=cart===cabs.vehicle
+      if(hired&&!cart.active)continue
       const {route,speed,start,travel}=cart
       const rear=route.at((start+travel)%route.length)
       const dx=eye.x-rear.x,dz=eye.z-rear.z
-      if(dx*dx+dz*dz>150**2){cart.pace=speed;cart.travel+=dt*speed;continue}
+      if(dx*dx+dz*dz>150**2){
+        if(hired)continue
+        cart.pace=speed
+        cart.travel+=dt*speed
+        if(cart.away&&!cabs.busy)cart.away=false
+        continue
+      }
+      if(!hired&&(cart.away||night&&i%3)){
+        cart.travel+=dt*speed
+        continue
+      }
       const horse=route.at((start+travel+2.91)%route.length)
       const yaw=Math.atan2(rear.z-horse.z,horse.x-rear.x)
       const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
-      const ahead=dx*Math.cos(yaw)-dz*Math.sin(yaw)
-      const blocked=walking&&Math.abs(eye.y-y)<3&&ahead>3&&ahead<7&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.24
-      const lead=carts[cart.next]
-      const gap=(lead.start+lead.travel-start-travel+route.length)%route.length
-      const stop=blocked||gap<8&&(!night||cart.next%3===0)
-      cart.pace=T.MathUtils.damp(cart.pace,stop?0:speed,stop?5:1.7,dt)
-      cart.travel+=dt*cart.pace
-      const beat=Math.floor(travel/.535)!==Math.floor(cart.travel/.535)
+      if(!hired){
+        const ahead=dx*Math.cos(yaw)-dz*Math.sin(yaw)
+        const blocked=walking&&Math.abs(eye.y-y)<3&&ahead>3&&ahead<7&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.24
+        const lead=carts[cart.next]
+        const gap=(lead.start+lead.travel-start-travel+route.length)%route.length
+        const stop=blocked||!lead.away&&gap<8&&(!night||cart.next%3===0)
+        cart.pace=T.MathUtils.damp(cart.pace,stop?0:speed,stop?5:1.7,dt)
+        cart.travel+=dt*cart.pace
+      }
+      const beat=hired?cart.beat:Math.floor(travel/.535)!==Math.floor(cart.travel/.535)
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
       // People approaching from the side wait at the kerb until the
@@ -126,7 +155,7 @@ export function traffic(batches,elevation){
       if(d<50&&cart.pace>.1)street?.cart(horse.x,horse.z,d,beat,cart.pace)
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
       if(casting)casters.push(bounds.center.clone())
-      if(d<140&&(casting||view.intersectsSphere(bounds))){
+      if(hired||d<140&&(casting||view.intersectsSphere(bounds))){
         draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),d)
         if(d<70){
           shade(rear.x,y,rear.z,1.87,1.46,yaw)
@@ -135,4 +164,5 @@ export function traffic(batches,elevation){
       }
     }
   }
+  return {render,cabs}
 }

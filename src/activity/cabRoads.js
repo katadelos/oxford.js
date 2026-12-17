@@ -1,0 +1,170 @@
+import {streets} from '../survey/plan.js'
+import {broad,newWalk,world} from '../survey/southRoads.js'
+import {spatialIndex} from '../core/spatial.js'
+
+const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
+const along=(a,b,t)=>({x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)})
+function project({x,z},{a,b}){
+  const dx=b.x-a.x,dz=b.z-a.z
+  return Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
+}
+
+// Most roads share survey vertices. A side street can also end at the
+// kerb between two vertices. Split the through road there and at true
+// crossroads (particularly the long straight streets off Cowley Road).
+function network(){
+  const index=spatialIndex(8),segments=[]
+  function node(x,z){
+    const match=index.at(x,z)?.find(p=>(x-p.x)**2+(z-p.z)**2<1.5**2)
+    if(match)return match
+    const p={x,z,links:[]}
+    index.add(p,x-1.5,z-1.5,x+1.5,z+1.5)
+    return p
+  }
+  // The station drive and Botley Road share a paved mouth east of the
+  // retaining wall. A westbound cab turns across it before the two
+  // surveyed centrelines meet at the acute, city-facing end.
+  const stationTurn=[[[-470,243],[-470,248.2]],6]
+  for(const [line,width] of [...streets,stationTurn]){
+    // Christ Church Meadow's two broad walks are pedestrian avenues.
+    if(width<4.8||[broad,newWalk].some(([[u,v]])=>Math.hypot(u-line[0][0],v-line[0][1])<.1))continue
+    let a=node(...world(...line[0]))
+    for(let i=1;i<line.length;i++){
+      const b=node(...world(...line[i]))
+      if(a===b)continue
+      segments.push({a,b,width,points:[a,b],left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
+        top:Math.min(a.z,b.z),bottom:Math.max(a.z,b.z)})
+      a=b
+    }
+  }
+  function join(p,road){
+    const t=project(p,road)
+    if(t>0&&t<1&&distance(p,along(road.a,road.b,t))<2.5)road.points.push(p)
+  }
+  segments.sort((a,b)=>a.left-b.left)
+  for(let i=0;i<segments.length;i++){
+    const r=segments[i],{a,b}=r
+    for(let j=i+1;j<segments.length;j++){
+      const s=segments[j],{a:c,b:d}=s
+      if(s.left>r.right+2.5)break
+      if(s.top>r.bottom+2.5||r.top>s.bottom+2.5||a===c||a===d||b===c||b===d)continue
+      const dx=b.x-a.x,dz=b.z-a.z,u=d.x-c.x,v=d.z-c.z,det=dx*v-dz*u
+      if(Math.abs(det)>.001){
+        const t=((c.x-a.x)*v-(c.z-a.z)*u)/det,f=((c.x-a.x)*dz-(c.z-a.z)*dx)/det
+        if(t>0&&t<1&&f>0&&f<1){
+          const p=node(a.x+t*dx,a.z+t*dz)
+          r.points.push(p)
+          s.points.push(p)
+          continue
+        }
+      }
+      join(a,s);join(b,s);join(c,r);join(d,r)
+    }
+  }
+  for(const road of segments){
+    const {points,width}=road
+    points.sort((p,q)=>project(p,road)-project(q,road))
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i]
+      if(a===b||a.links.some(e=>e.a===b||e.b===b))continue
+      const length=distance(a,b)
+      const edge={a,b,width,length,cost:length*Math.max(1,7/width)}
+      a.links.push(edge)
+      b.links.push(edge)
+    }
+  }
+  // Isolated village roads and drives must never be offered as stops.
+  const reached=new Set([node(...world(333,323))]),edges=[]
+  for(const p of reached)for(const edge of p.links){
+    if(edge.a===p)edges.push(edge)
+    reached.add(edge.a)
+    reached.add(edge.b)
+  }
+  return edges
+}
+
+// Round a turn within the available carriageway. Limit the tangent
+// lengths on short streets so adjacent turns cannot double back.
+function corners(route){
+  // Some junctions such as Carfax have a short link between surveys.
+  // Treat it as part of one turn so the inner lane cannot fold back.
+  const points=[route[0]]
+  for(const p of route.slice(1,-1)){
+    if(distance(p,points.at(-1))>4.5&&distance(p,route.at(-1))>4.5)points.push(p)
+  }
+  points.push(route.at(-1))
+  const out=[]
+  for(let i=0;i<points.length;i++){
+    const b=points[i],a=points[i-1],c=points[i+1]
+    if(!a||!c){out.push([b.x,b.z,b.width]);continue}
+    const dx=b.x-a.x,dz=b.z-a.z,u=c.x-b.x,v=c.z-b.z
+    const heading=Math.atan2(dz,dx),turn=Math.atan2(dx*v-dz*u,dx*u+dz*v)
+    if(Math.abs(turn)<.14){
+      out.push([b.x,b.z,b.width])
+      continue
+    }
+    const d=distance(a,b),trim=Math.min(8,b.width*.83,d*.45,distance(b,c)*.45)
+    const entry=along(b,a,trim/d),radius=trim/Math.tan(turn/2)
+    const x=entry.x-radius*dz/d,z=entry.z+radius*dx/d
+    // On an inside turn leave the cab room to track the arc. The
+    // usable width here is smaller than the distance between kerbs.
+    const width=radius<0?Math.min(b.width,3+Math.abs(radius)):b.width
+    const steps=Math.max(2,Math.ceil(Math.abs(turn)/.3))
+    for(let j=0;j<=steps;j++){
+      const angle=heading+turn*j/steps
+      out.push([x+radius*Math.sin(angle),z-radius*Math.cos(angle),width])
+    }
+  }
+  return out
+}
+
+export function cabRoads(){
+  const edges=network()
+  function nearest(x,z){
+    let best=Infinity,stop
+    for(let edge=0;edge<edges.length;edge++){
+      const r=edges[edge],{a,b,width}=r,t=project({x,z},r)
+      const u=a.x+t*(b.x-a.x),v=a.z+t*(b.z-a.z),d=(u-x)**2+(v-z)**2
+      if(d>=best)continue
+      best=d
+      stop={x:u,z:v,edge,width,heading:Math.atan2(b.x-a.x,b.z-a.z)}
+    }
+    return stop
+  }
+
+  // Dijkstra from the projected pickup to the projected destination.
+  // Partial first and last edges allow both directions without detours
+  // to a junction. Prefer the wider carriageways on longer journeys.
+  function trip(from,to){
+    if(from.edge===to.edge)return corners([from,to])
+    const start=edges[from.edge],end=edges[to.edge]
+    const queue=new Set(),cost=new Map(),prev=new Map()
+    function visit(p,q,width,weight){
+      const next=(cost.get(p)??0)+weight
+      if(next>=(cost.get(q)??Infinity))return
+      cost.set(q,next)
+      prev.set(q,{p,width})
+      queue.add(q)
+    }
+    for(const q of [start.a,start.b])visit(from,q,start.width,distance(from,q)*start.cost/start.length)
+    while(queue.size){
+      let p
+      for(const q of queue)if(!p||cost.get(q)<cost.get(p))p=q
+      if(p===to)break
+      queue.delete(p)
+      if(p===end.a||p===end.b)visit(p,to,end.width,distance(p,to)*end.cost/end.length)
+      for(const e of p.links)visit(p,p===e.a?e.b:e.a,e.width,e.cost)
+    }
+    const points=[to]
+    let q=to
+    while(q!==from){
+      const {p,width}=prev.get(q)
+      if(p!==from&&distance(p,to)>.2&&distance(p,from)>.2)
+        points.push({x:p.x,z:p.z,width:Math.min(width,prev.get(p).width)})
+      q=p
+    }
+    points.push(from)
+    return corners(points.reverse())
+  }
+  return {nearest,trip}
+}
