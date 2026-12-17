@@ -1,3 +1,5 @@
+import {surfacePass} from './surfaces.js'
+import {mobile} from '../core/device.js'
 import {cellarCut} from '../university/sheldonianPlan.js'
 import {cloudField} from './sky.js'
 import {sunShadows} from './sun.js'
@@ -18,52 +20,71 @@ export function daylight(scene,air,renderer){
       varying vec4 along;
     #endif
   `
+  const location=`
+    varying vec3 site;
+    #ifndef LEVEL
+      varying float clearance;
+    #endif
+  `
   const vertex=`
-    varying vec3 survey,site;
+    ${location}
     #ifdef FIXTURES
       attribute float fixture;
       varying float vFixture;
     #endif
-    ${terrainShader}
-    vec3 alignStreet(vec3 p){
-      #ifndef LEVEL
-        p.y+=heightAt(p.xz);
-      #endif
-      return p;
-    }
+    #ifndef LEVEL
+      ${terrainShader}
+    #endif
   `
   const project=`
-    #include <project_vertex>
     vec4 localPoint=vec4(transformed,1.);
     #ifdef USE_INSTANCING
       localPoint=instanceMatrix*localPoint;
     #endif
-    survey=(modelMatrix*localPoint).xyz;
-    vec3 aligned=alignStreet(survey);
-    survey.xz=aligned.xz;
-    #ifdef GROUND
-      survey.y=0.;
-    #elif defined(LEVEL)
-      survey.y-=heightAt(survey.xz);
+    site=(modelMatrix*localPoint).xyz;
+    #ifndef LEVEL
+      clearance=site.y;
+      site.y+=heightAt(site.xz);
     #endif
     #ifdef FIXTURES
       vFixture=fixture;
     #endif
-    site=aligned;
-    mvPosition=viewMatrix*vec4(aligned,1.);
+    vec4 mvPosition=viewMatrix*vec4(site,1.);
     gl_Position=projectionMatrix*mvPosition;
   `
+  // Rigid ranges only use terrain for shading. Sample it at the visible
+  // surface instead of fetching three heights per submitted vertex.
+  const survey=`
+    #include <clipping_planes_fragment>
+    vec3 survey=site;
+    #ifdef GROUND
+      survey.y=0.;
+    #elif defined(LEVEL)
+      survey.y-=heightAt(site.xz);
+    #else
+      survey.y=clearance;
+    #endif
+  `
   const surface=`
-    varying vec3 survey,site;
+    #ifndef RESOLVE
+      ${location}
+    #endif
+    #if defined(LEVEL) && !defined(GROUND)
+      ${terrainShader}
+    #endif
     ${atlasUV}
     uniform sampler2D roadMap;
     uniform vec3 skyLight,sunDir,sunColor;
     ${edges}
     uniform float wetness,dusk,sunlight,cloud,windTime,night;
-    #ifdef FIXTURES
+    #if defined(FIXTURES) && !defined(RESOLVE)
       varying float vFixture;
     #endif
     ${cloudField}
+    float sunlightThroughCloud(vec3 p){
+      if(cloud<=.2||cloud>=.55||sunlight<=.4)return 1.;
+      return 1.-.68*smoothstep(.43,.64,bank(cloudBase(p,sunDir,windTime)));
+    }
     ${lightingShader}
     float grain(vec2 p){
       vec3 h=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -77,28 +98,39 @@ export function daylight(scene,air,renderer){
   `
   const relief=`
     #include <normal_fragment_maps>
+    #ifndef RESOLVE
     // Differentiate in camera space to keep sash reflections stable hundreds
     // of metres from the origin. Use the nominal wall axis for masonry UVs.
     vec3 outward=inverseTransformDirection(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),viewMatrix);
     vec3 axis=inverseTransformDirection(normal,viewMatrix);
+    #endif
     vec3 face=abs(outward);
     // Absolute elevation keeps the courses level across sloping pavements.
     vec2 uvM=face.y>.74?survey.xz:vec2(dot(survey.xz,normalize(vec2(axis.z,-axis.x)+vec2(.000001))),site.y);
     float distanceFade=1.-smoothstep(15.,75.,length(vViewPosition));
     float fleck=mottled(uvM*11.)-.5;
     float weather=.97+.19*(mottled(uvM*2.)-.5)+.11*fleck;
-    float fine=1.-smoothstep(.004,.018,length(fwidth(uvM)));
-    weather+=fine*.11*(mottled(uvM*95.)-.5);
+    #ifdef RESOLVE
+      vec2 texel=span.xy;
+    #else
+      vec2 texel=fwidth(uvM);
+    #endif
+    float fine=1.-smoothstep(.004,.018,length(texel));
+    if(fine>0.)weather+=fine*.11*(mottled(uvM*95.)-.5);
     float relief=.005*fleck;
     #ifdef GROUND
       relief+=mix(.008*grit,.026*setts.g,street*lanes.g);
     #elif defined(MASONRY)
       relief-=.006*joints.a;
     #endif
+    #ifdef GROUND
+      if(all(greaterThan(roadUV,vec2(0)))&&all(lessThan(roadUV,vec2(1))))weather*=paving.a;
+    #else
     if(survey.y<.14){
       vec2 loc=atlasUV(survey.xz);
       if(all(greaterThan(loc,vec2(0)))&&all(lessThan(loc,vec2(1))))weather*=texture2D(roadMap,loc).a;
     }
+    #endif
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
       vec3 c=vColor.rgb;
       if(face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
@@ -111,7 +143,7 @@ export function daylight(scene,air,renderer){
       if(face.y<.25 && survey.y>.3 && c.r>.215 && c.b<c.r*.78 && c.g>c.b && c.g<c.r*.93){
         bool brick=c.g<c.r*.52;
         vec2 grid=uvM/(brick?vec2(.227,.078):vec2(.54,.25));
-        vec2 pixelSize=fwidth(grid);
+        vec2 pixelSize=texel/(brick?vec2(.227,.078):vec2(.54,.25));
         grid.x+=.5*mod(floor(grid.y),2.);
         vec2 f=abs(fract(grid)-.5);
         vec2 joint=brick?vec2(.05,.11):vec2(.025,.055);
@@ -242,7 +274,7 @@ export function daylight(scene,air,renderer){
   function bind(shader){
     shader.uniforms.terrain={value:terrain}
     shader.vertexShader=vertex+shader.vertexShader.replace('#include <project_vertex>',project)
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n worldPosition.xyz=aligned;\n#endif')
+      .replace('#include <worldpos_vertex>', 'vec4 worldPosition=vec4(site,1.);')
   }
   depth.onBeforeCompile=bind
   const levelDepth=depth.clone()
@@ -314,9 +346,18 @@ export function daylight(scene,air,renderer){
         `)
       }
       if(o.material.defines?.BOX||o.material.defines?.MASONRY){
-        shader.vertexShader=edges+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+        // On a box each normal selects one column of the instance matrix.
+        // Normalising it removes that scale without dividing all three axes.
+        shader.vertexShader=edges+shader.vertexShader
+          .replace('#include <defaultnormal_vertex>',`
+            vec3 transformedNormal=normalMatrix*(mat3(instanceMatrix)*objectNormal);
+            #ifdef FLIP_SIDED
+              transformedNormal=-transformedNormal;
+            #endif
+          `)
+          .replace('#include <beginnormal_vertex>',`
           #include <beginnormal_vertex>
-          #if NUM_DIR_LIGHT_SHADOWS == 1 && defined(BOX) && defined(LEVEL)
+          #if (NUM_DIR_LIGHT_SHADOWS == 1 || defined(CAPTURE)) && defined(BOX) && defined(LEVEL)
             // Cross the two tangents so this also works for sheared paving.
             mat3 basis=mat3(instanceMatrix);
             vec3 axis=mat3(modelViewMatrix)*cross(basis*normal.zxy,basis*normal.yzx);
@@ -325,7 +366,7 @@ export function daylight(scene,air,renderer){
           #endif
         `).replace('#include <begin_vertex>',`
           #include <begin_vertex>
-          #if NUM_DIR_LIGHT_SHADOWS == 1 && defined(BOX) && defined(LEVEL)
+          #if (NUM_DIR_LIGHT_SHADOWS == 1 || defined(CAPTURE)) && defined(BOX) && defined(LEVEL)
             // Rotate 180 degrees to preserve winding and the face diagonal.
             if(opposite)transformed*=normal.y>.5?vec3(1.,-1.,-1.):vec3(-1.,1.,-1.);
           #elif NUM_DIR_LIGHT_SHADOWS == 2
@@ -364,13 +405,10 @@ export function daylight(scene,air,renderer){
       // Broken cloud attenuates the direct beam, leaving the diffuse
       // skylight in shade and the reflections in glass intact.
       shader.fragmentShader=surface+shader.fragmentShader
+        .replace('#include <clipping_planes_fragment>',survey)
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
-          if(cloud>.2 && cloud<.55 && sunlight>.4){
-            vec2 base=cloudBase(site,sunDir,windTime);
-            float shade=smoothstep(.43,.64,bank(base));
-            reflectedLight.directDiffuse*=1.-.68*shade;
-          }
+          reflectedLight.directDiffuse*=sunlightThroughCloud(site);
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
@@ -378,5 +416,8 @@ export function daylight(scene,air,renderer){
       if(o.material.name==='Oxford ground')surveyShader(shader)
     }
   })
-  return lampShadows(scene,air,lamps,renderer)
+  const shadows=lampShadows(scene,air,lamps,renderer)
+  const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
+    ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null
+  return {shadows,surfaces}
 }

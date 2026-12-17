@@ -1,5 +1,6 @@
 import {riderCount} from '../rail/passengers.js'
 import {traffic} from './traffic.js'
+import {spatialIndex} from '../core/spatial.js'
 import {grandpontRoads} from '../districts/west/grandpont.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
 import {hinkseyRoads} from '../districts/west/hinksey.js'
@@ -24,6 +25,14 @@ export function life(s,elevation,free,air) {
   const hair=['#583826','#31231e','#765339','#3e2c21','#918474']
   const skin=['#c69272','#bc8664','#d3a485','#b78260']
   const linen='#e5d9bc', black='#252222'
+  const root=new THREE.Matrix4(),head=new THREE.Matrix4(),skirt=new THREE.Matrix4()
+  const limbs=[-1,1].map(side=>({side,arm:new THREE.Matrix4(),thigh:new THREE.Matrix4(),shin:new THREE.Matrix4()}))
+  const bones={0:root,3:head,4:skirt,5:root,7:root}
+  for(const {side,arm,thigh,shin} of limbs){
+    bones[side]=arm
+    bones[side*2]=thigh
+    bones[side*6]=shin
+  }
   const people=[]
   function person(x,z,heading,vendor=false,route=null,place=0,market=false,passenger=false){
     const id=people.length, lady=id%3===1||id%7===2
@@ -42,7 +51,7 @@ export function life(s,elevation,free,air) {
       const b=batches[type]
       b.count++
       const matrix=new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
-      parts.push({b,color:new THREE.Color(c),matrix,joint,size:Math.max(w,h,d)})
+      parts.push({b,color:new THREE.Color(c),matrix,joint,bone:bones[joint],size:Math.max(w,h,d)})
     }
     const oval=(...a)=>part(0,...a), tube=(...a)=>part(1,...a)
     oval(suit,0,1.19,0,.21,.341,.155)
@@ -198,11 +207,22 @@ export function life(s,elevation,free,air) {
     [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
     person(...world(a,b),heading-angle)
   const firstRider=people.length
+  // Journey uses absolute time. A walker can be skipped for the entire
+  // length of a distant route, including two metres of kerb correction.
+  const streets=spatialIndex(128)
+  for(const p of people){
+    const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
+    streets.add(p,left-242,top-242,right+242,bottom+242)
+  }
   for(let i=0;i<riderCount;i++)person(0,0,0,false,null,0,false,true)
   person(0,0,0,false,null,0,false,true)
   const fare=people.at(-1)
+  const passengers=people.slice(firstRider)
   fare.scale=.93
   const carts=traffic(batches,elevation)
+  const small={geometry:new THREE.SphereGeometry(1,6,4),count:batches[0].count}
+  batches[0].small=small
+  batches.push(small)
   function cabPassenger(){
     const {cabs}=carts
     const {x,y,z,heading,grade}=cabs.pose(),[u,,v]=cabs.seat
@@ -233,6 +253,7 @@ export function life(s,elevation,free,air) {
   }),people.length+48)
   shadows.userData.level=true
   shadows.frustumCulled=false
+  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   group.add(shadows)
   function shade(x,y,z,w,d,yaw){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
@@ -240,7 +261,7 @@ export function life(s,elevation,free,air) {
   }
   group.traverse(o=>o.userData.surveyed=true)
   s.add(group)
-  const root=new THREE.Matrix4(), local=new THREE.Matrix4(), rotation=new THREE.Matrix4()
+  const local=new THREE.Matrix4()
   const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),1.35)
   const scale=new THREE.Vector3()
   const {damp,smoothstep,clamp}=THREE.MathUtils
@@ -261,30 +282,26 @@ export function life(s,elevation,free,air) {
     root.makeRotationY(heading+.045*stride).scale(scale.setScalar(p.scale))
     root.setPosition(x,y-.363*sit-.034*stride*stride+.004*(1+breath),z)
     if(distance<60&&!p.passenger)shade(x,y,z,.49,.65,heading)
+    // Every part attached to a joint shares one transform in world space.
+    head.makeRotationY(p.look+.19*Math.sin(.92*beat))
+    head.multiply(swing(hip,1.46,.042*breath+.087*gesture)).premultiply(root)
+    swing(skirt,1,.084*stride).premultiply(root)
+    for(const {side,arm,thigh,shin} of limbs){
+      const held=side<0&&(p.casework||rain)
+      swing(arm,1.34,held?(rain?-.14:.043*stride):
+        side*stride*.45-.46*sit+.027*breath-(side>0?.73:.29)*gesture).premultiply(root)
+      swing(thigh,.86,side*stride*.18-1.52*sit).premultiply(root)
+      swing(shin,.86,side*stride*.36-1.52*sit)
+      shin.multiply(swing(hip,.437,1.52*sit+.53*gait*Math.max(0,-side*Math.cos(step)))).premultiply(root)
+    }
     for(const part of p.parts){
-      const {b,color,matrix,joint,size}=part
+      const {b,color,matrix,joint,bone,size}=part
       if(size*1000<distance)continue
       if(joint===5&&!rain||joint===4&&sit>.56||joint===7&&sit<=.56)continue
-      if(joint===3){
-        rotation.makeRotationY(p.look+.19*Math.sin(.92*beat))
-        rotation.multiply(swing(hip,1.46,.042*breath+.087*gesture))
-      }else if(joint===4){
-        swing(rotation,1,.084*stride)
-      }else if(Math.abs(joint)===6){
-        const sign=Math.sign(joint)
-        swing(rotation,.86,sign*stride*.36-1.52*sit)
-        rotation.multiply(swing(hip,.437,1.52*sit+.53*gait*Math.max(0,-sign*Math.cos(step))))
-      }else if(Math.abs(joint)===2){
-        swing(rotation,.86,joint*stride*.18-1.52*sit)
-      }else if(Math.abs(joint)===1){
-        const held=joint<0&&(p.casework||rain)
-        swing(rotation,1.34,held?(rain?-.14:.043*stride):
-          joint*stride*.45-.46*sit+.027*breath-(joint>0?.73:.29)*gesture)
-      }else rotation.identity()
-      local.multiplyMatrices(rotation,matrix).premultiply(root)
-      const index=b.mesh.count++
-      b.mesh.setMatrixAt(index,local)
-      b.mesh.setColorAt(index,color)
+      const mesh=b.small&&size<p.small?b.small.mesh:b.mesh
+      const index=mesh.count++
+      mesh.setMatrixAt(index,local.multiplyMatrices(bone,matrix))
+      mesh.setColorAt(index,color)
     }
   }
 
@@ -315,16 +332,26 @@ export function life(s,elevation,free,air) {
     p.shift=damp(p.shift??0,side,7,dt)
     p.x+=c*p.shift;p.z-=s*p.shift
   }
-  function animate(dt,camera,lamps,street,walking,riders){
+  function animate(dt,camera,lamps,street,walking,riders,hidden,pixels){
     const casters=[],visible=[],near=[],localPeople=[]
     const eye=camera.position
     time+=dt
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    // Use the coarser smooth sphere only for parts under three pixels
+    // across. Include perspective stretch at the sides of a wide view.
+    const focal=.5*pixels*camera.projectionMatrix.elements[5]
+    const m=camera.matrixWorldInverse.elements
+    function smallRadius({center,radius},distance){
+      const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
+      return 1.5*depth*depth/(focal*(distance+radius))
+    }
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
-    for(const p of people){
-      if(eye.y>260||!p.passenger&&air.night.value&&(p.market?p.id%5!==0:p.route&&p.id*17%29<12))continue
+    const nearby=streets.at(eye.x,eye.z)??[]
+    for(let i=0;eye.y<=260&&i<nearby.length+passengers.length;i++){
+      const p=i<nearby.length?nearby[i]:passengers[i-nearby.length]
+      if(!p.passenger&&air.night.value&&(p.market?p.id%5!==0:p.route&&p.id*17%29<12))continue
       if(p.yielding)p.delay+=dt
       if(p===fare&&!carts.cabs.outside)continue
       const state=p===fare?cabPassenger():p.passenger?riders[p.id-firstRider]:p.route?journey(p,time-p.delay,eye):p
@@ -337,7 +364,7 @@ export function life(s,elevation,free,air) {
         p.y=state.y
         p.sit=state.sit
         p.talking=state.sit>.9
-      }else p.y=elevation(p.x,p.z)
+      }else if(p.route||p.y===undefined)p.y=elevation(p.x,p.z)
       bounds.center.set(p.x,p.y+.94,p.z)
       p.distance=eye.distanceTo(bounds.center)
       if(p.distance>240)continue
@@ -353,15 +380,18 @@ export function life(s,elevation,free,air) {
         p.lastBeat=beat
       }
       bounds.center.set(p.x,p.y+.94,p.z)
+      bounds.radius=p.umbrella&&air.wetness.value?1.65:1.35
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
       if(casting)casters.push(bounds.center.clone())
-      else if(!view.intersectsSphere(bounds))continue
+      else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
+      p.small=casting?0:smallRadius(bounds,p.distance)/p.scale
       if(casting||!lamps.length)pose(p)
       else visible.push(p)
     }
-    carts.render(dt,eye,view,street,air.night.value,walking,shade,lamps,casters,localPeople)
+    const unlit=carts.render(dt,eye,view,street,air.night.value,walking,shade,lamps,casters,localPeople,hidden,smallRadius)
     // Depth draws only need the leading instances under active lamps.
     for(const {mesh} of batches)mesh.userData.shadowCount=mesh.count
+    for(const draw of unlit)draw()
     for(const p of visible)pose(p)
     for(const {mesh} of batches){
       if(!mesh.count)continue
@@ -371,7 +401,11 @@ export function life(s,elevation,free,air) {
         attribute.needsUpdate=true
       }
     }
-    shadows.instanceMatrix.needsUpdate=true
+    if(shadows.count){
+      shadows.instanceMatrix.clearUpdateRanges()
+      shadows.instanceMatrix.addUpdateRange(0,16*shadows.count)
+      shadows.instanceMatrix.needsUpdate=true
+    }
     return casters
   }
   return {animate,carts}

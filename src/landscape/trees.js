@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import {groundRange} from './terrain.js'
+import {mobile} from '../core/device.js'
 
 // Leaf sprays, bark and forked crowns batched in the Oxford district frame.
 function random(seed) {
@@ -227,6 +229,7 @@ export function tree(s,x,z,height,planting=0,conifer=false){
       mesh=new THREE.InstancedMesh(geo,mat,group===patch.far?64:16)
       mesh.count=0
       mesh.name=mat===foliage?'Tree crowns':'Trunks and boughs'
+      mesh.userData.plant=true
       mesh.castShadow=mesh.receiveShadow=true
       mesh.boundingSphere=new THREE.Sphere()
       patch.meshes.set(geo,mesh)
@@ -247,4 +250,136 @@ export function tree(s,x,z,height,planting=0,conifer=false){
   matrix.scale(new V(width/.26,tall,width/.26))
   add(patch.far,farCrown,foliage,leaves)
   s.block(x,z,height*.051,height*.051)
+}
+
+// Keep shadow casters and each patch's LOD switch intact. In the colour
+// pass draw the surviving trees together by shape, material and survey frame.
+export function visiblePlants(scene){
+  const streams=new Map(),sources=new WeakMap(),updated=new Set(),active=[]
+  const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
+  if(mobile)scene.traverse(source=>{
+    if(!source.userData.plant&&!source.userData.field)return
+    const key=source.geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
+    let stream=streams.get(key)
+    if(!stream){
+      stream={capacity:0,order:[],first:Infinity,end:0}
+      streams.set(key,stream)
+    }
+    // A field shape can occur more than 100,000 times across the valley.
+    // Reserve space for the local stands and retain whole draws beyond it.
+    stream.capacity=Math.min(8192,stream.capacity+source.count)
+    sources.set(source,stream)
+  })
+  function allocate(source,capacity){
+    const mesh=new THREE.InstancedMesh(source.geometry,source.material,capacity)
+    mesh.name=source.name
+    mesh.visible=false
+    mesh.count=0
+    mesh.matrixAutoUpdate=false
+    mesh.matrix.copy(source.matrixWorld)
+    mesh.updateMatrixWorld(true)
+    mesh.frustumCulled=false
+    mesh.receiveShadow=true
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(3*capacity),3).setUsage(THREE.DynamicDrawUsage)
+    scene.add(mesh)
+    return mesh
+  }
+  function bounds(source){
+    const {geometry}=source
+    if(!geometry.boundingBox)geometry.computeBoundingBox()
+    const patches=[]
+    let plants
+    for(let i=0;i<source.count;i++){
+      if(i%12===0){
+        patch.makeEmpty()
+        plants=[]
+      }
+      source.getMatrixAt(i,matrix)
+      matrix.premultiply(source.matrixWorld)
+      box.copy(geometry.boundingBox).applyMatrix4(matrix)
+      const sphere=box.getBoundingSphere(new THREE.Sphere())
+      if(!source.userData.level){
+        const [base,top]=groundRange(sphere)
+        box.min.y+=base
+        box.max.y+=top
+        box.getBoundingSphere(sphere)
+      }
+      patch.union(box)
+      plants.push({sphere,low:box.min.y,high:box.max.y})
+      if(plants.length===12||i+1===source.count){
+        patches.push({plants,first:i+1-plants.length,sphere:patch.getBoundingSphere(new THREE.Sphere()),low:patch.min.y,high:patch.max.y})
+      }
+    }
+    return patches
+  }
+  function add(item,camera,view,walls){
+    const source=item.mesh
+    const stream=sources.get(source)
+    if(stream.capacity===1||source.count+(stream.mesh?.count??0)>stream.capacity)return
+    source.visible=false
+    if(source.userData.plant){
+      const group=source.parent,lod=group.parent
+      if(!updated.has(lod)){
+        lod.update(camera)
+        updated.add(lod)
+      }
+      if(!group.visible)return
+    }
+    const mesh=stream.mesh??=allocate(source,stream.capacity)
+    if(item.inside&&!walls){
+      const j=mesh.count
+      if(!j)active.push(stream)
+      mesh.count+=source.count
+      // Every source has one fixed instance count. Remember intact runs
+      // so an orbit can retain a whole stand without a CPU or GPU copy.
+      if(stream.order[j]===source)return
+      stream.order.fill(null,j+1,mesh.count)
+      stream.order[j]=source
+      stream.first=Math.min(stream.first,j)
+      stream.end=mesh.count
+      mesh.instanceMatrix.array.set(source.instanceMatrix.array.subarray(0,source.count*16),j*16)
+      mesh.instanceColor.array.set(source.instanceColor.array.subarray(0,source.count*3),j*3)
+      return
+    }
+    const patches=item.plants??=bounds(source)
+    for(const {plants,first,sphere,low,high} of patches){
+      if(!view.intersectsSphere(sphere)||walls&&walls.hidden(camera.position,sphere,low,high))continue
+      for(let n=0;n<plants.length;n++){
+        const plant=plants[n]
+        if(!view.intersectsSphere(plant.sphere)||walls&&walls.hidden(camera.position,plant.sphere,plant.low,plant.high))continue
+        const j=mesh.count++
+        if(!j)active.push(stream)
+        if(stream.order[j]===plant)continue
+        stream.order[j]=plant
+        stream.first=Math.min(stream.first,j)
+        stream.end=j+1
+        const i=first+n,matrices=source.instanceMatrix.array,colors=source.instanceColor.array
+        for(let k=0;k<16;k++)mesh.instanceMatrix.array[j*16+k]=matrices[i*16+k]
+        for(let k=0;k<3;k++)mesh.instanceColor.array[j*3+k]=colors[i*3+k]
+      }
+    }
+  }
+  function clear(){
+    updated.clear()
+    for(const stream of active){
+      stream.first=Infinity
+      stream.end=0
+      stream.mesh.visible=false
+      stream.mesh.count=0
+    }
+    active.length=0
+  }
+  function finish(){
+    for(const {mesh,first,end} of active){
+      mesh.visible=true
+      if(!end)continue
+      for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(first*attr.itemSize,(end-first)*attr.itemSize)
+        attr.needsUpdate=true
+      }
+    }
+  }
+  return {add,clear,finish}
 }

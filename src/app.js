@@ -65,6 +65,7 @@ const $=q=>document.querySelector(q),canvas=$('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 const air=environment(scene,renderer),{sun}=air
+const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
 gradeSouth()
 gradeOsney()
@@ -109,7 +110,7 @@ function free(x,z){
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const crops=farmland(scene,(a,b)=>freeYards(a,b)&&!inPlot(a,b))
-const shadows=daylight(scene,air.uniforms,renderer)
+const {shadows,surfaces}=daylight(scene,air.uniforms,renderer)
 const flow=water(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
@@ -143,7 +144,7 @@ function layout(){
   document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
 }
 addEventListener('pointerdown',layout)
-const display=graphics(renderer,air,resize)
+const display=graphics(renderer,air,resize,surfaces)
 let maxRatio,minRatio,frames=0,elapsed=0
 function adaptResolution(ms){
   if(minRatio===maxRatio||ms<=0||ms>250)return
@@ -169,6 +170,7 @@ function resize(){
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
+const updateDetail=sceneDetail(scene,surfaces)
 const ship=airship(scene,camera)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
@@ -182,8 +184,6 @@ let yaw,pitch,drag,aircraft,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const compare=surveyMap(scene,sun,renderer)
-const updateDetail=sceneDetail(scene)
-const audio=soundscape(camera,air.uniforms)
 const train=shuttle(scene,camera,air.uniforms,audio)
 const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)
@@ -610,17 +610,17 @@ renderer.setAnimationLoop(t=>{
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
   const {x,z}=focus,height=elevation(x,z)
   flow(t*.001)
-  if(sun.castShadow){
-    const lamps=shadows.select(camera)
-    const walkers=animate(seconds,camera,lamps,street,walking,train.riders)
-    shadows.render(camera,lamps,walkers)
-  }
-  street?.finish()
   const far=air.update(dt,x,height,z,distance)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
   crops(camera)
-  updateDetail(camera,sun.castShadow,canvas.height,display.range,renderer.shadowMap.needsUpdate)
+  const hidden=updateDetail(camera,sun.castShadow,canvas.height,display.range,renderer.shadowMap.needsUpdate)
+  if(sun.castShadow){
+    const lamps=shadows.select(camera)
+    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,canvas.height)
+    shadows.render(camera,lamps,walkers)
+  }
+  street?.finish()
   display.render(scene,camera)
 })

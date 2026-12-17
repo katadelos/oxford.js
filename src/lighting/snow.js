@@ -51,7 +51,12 @@ export function snowCover(shader,snow,canopy=false){
       ${exposure}
     `)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      if(snow>0.){
+      #ifdef RESOLVE
+        bool settled=colour.a>0.;
+      #else
+        bool settled=true;
+      #endif
+      if(snow>0. && settled){
         float slope=inverseTransformDirection(normal,viewMatrix).y;
         if(slope>.35){
           float drift=.65*mottled(site.xz*.64)+.35*mottled(site.xz*5.);

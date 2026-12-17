@@ -12,6 +12,7 @@ export function lampShadows(scene,air,lamps,renderer){
   const lights=[]
   for(let i=0;i<lamps.length;i+=3)lights.push(new T.Vector3().fromArray(lamps,i))
   const rows=Array.from({length:slots},()=>new T.Vector4(0,0,0,0))
+  const movingFaces=new Int32Array(slots)
   const width=faceSize*6,height=faceSize*slots*2
   // Daylight needs a valid comparison sampler. Allocate the full atlas
   // only when the first visible lantern actually casts a shadow.
@@ -23,6 +24,7 @@ export function lampShadows(scene,air,lamps,renderer){
   atlas.scissorTest=true
   air.lampDepth={value:depth}
   air.lampRows={value:rows}
+  air.movingFaces={value:movingFaces}
 
   const eye=new T.PerspectiveCamera(2*Math.atan(extent)*180/Math.PI,1,near,far)
   const street=new T.Scene(),people=new T.Scene(),casters=[],moving=[]
@@ -34,8 +36,8 @@ export function lampShadows(scene,air,lamps,renderer){
     const lod=mesh.parent?.parent
     if(lod?.isLOD&&mesh.parent!==lod.levels[0].object)return
     if(mesh.userData.walkers){
-      const copy=new T.InstancedMesh(mesh.geometry,mesh.customDepthMaterial,0)
-      copy.instanceMatrix=mesh.instanceMatrix
+      const copy=new T.InstancedMesh(mesh.geometry,mesh.customDepthMaterial,128)
+      copy.instanceMatrix.setUsage(T.StreamDrawUsage)
       copy.frustumCulled=false
       people.add(copy)
       moving.push({mesh,copy})
@@ -53,6 +55,40 @@ export function lampShadows(scene,air,lamps,renderer){
     atlas.scissor.copy(atlas.viewport)
     renderer.setRenderTarget(atlas)
     renderer.render(objects,eye)
+  }
+  // A figure in one pool needn't draw into every other lamp or every
+  // direction of the cube. Test the actual posed parts against each face.
+  // Their local shapes all fit in a unit cube of half-extent one.
+  function movingFace(lamp,face){
+    const [x,y,z]=directions[face]
+    let occupied=false
+    for(const {mesh,copy} of moving){
+      const m=mesh.instanceMatrix.array
+      const limit=mesh.userData.shadowCount*16
+      if(copy.instanceMatrix.array.length<limit){
+        copy.dispose()
+        copy.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(limit*2),16).setUsage(T.StreamDrawUsage)
+      }
+      const attribute=copy.instanceMatrix
+      let end=0
+      for(let i=0;i<limit;i+=16){
+        const a=m[i+12]-lamp.x,b=m[i+13]-lamp.y,c=m[i+14]-lamp.z
+        const w=Math.abs(m[i])+Math.abs(m[i+4])+Math.abs(m[i+8])
+        const h=Math.abs(m[i+1])+Math.abs(m[i+5])+Math.abs(m[i+9])
+        const d=Math.abs(m[i+2])+Math.abs(m[i+6])+Math.abs(m[i+10])
+        const depth=a*x+b*y+c*z+(x?w:y?h:d)
+        if(depth<near||Math.max(Math.abs(a)-w,Math.abs(b)-h,Math.abs(c)-d)>extent*depth)continue
+        for(let k=i;k<i+16;k++)attribute.array[end++]=m[k]
+      }
+      copy.visible=!!end
+      if(!end)continue
+      copy.count=end/16
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0,end)
+      attribute.needsUpdate=true
+      occupied=true
+    }
+    return occupied
   }
   function clearRows(first,count){
     atlas.scissor.set(0,first*faceSize,width,count*faceSize)
@@ -118,8 +154,10 @@ export function lampShadows(scene,air,lamps,renderer){
     const clear=renderer.autoClear,update=renderer.shadowMap.needsUpdate
     renderer.autoClear=false
     renderer.shadowMap.needsUpdate=false
-    clearRows(slots,slots)
-    for(const {mesh,copy} of moving)copy.count=mesh.userData.shadowCount
+    // Empty cube faces need neither a depth clear nor a second set of
+    // comparison samples. Ignore their previous contents until redrawn.
+    movingFaces.fill(0)
+    if(walkers.length)clearRows(slots,slots)
     // Spread cache misses across frames during flights between districts.
     let baked=false
     for(const lamp of selected){
@@ -133,6 +171,7 @@ export function lampShadows(scene,air,lamps,renderer){
       }
       const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),60,90)
       rows[row].set(lamp.x,lamp.y,lamp.z,weight)
+      if(!walkers.length)continue
       eye.position.copy(lamp)
       const close=walkers.filter(p=>p.distanceToSquared(lamp)<12*12)
       for(let f=0;f<6;f++){
@@ -141,7 +180,10 @@ export function lampShadows(scene,air,lamps,renderer){
           const a=p.x-lamp.x,b=p.y-lamp.y,c=p.z-lamp.z
           return a*x+b*y+c*z+1.8>=Math.max(Math.abs(a),Math.abs(b),Math.abs(c))/extent
         })
-        if(occupied)draw(people,row+slots,f)
+        if(occupied&&movingFace(lamp,f)){
+          movingFaces[row]|=1<<f
+          draw(people,row+slots,f)
+        }
       }
     }
     renderer.setRenderTarget(null)
@@ -154,6 +196,7 @@ export function lampShadows(scene,air,lamps,renderer){
 export const shadowShader=`
   uniform highp sampler2DShadow lampDepth;
   uniform vec4 lampRows[${slots}];
+  uniform int movingFaces[${slots}];
   float visibilityAt(vec3 lamp,vec3 ray,float incidence){
     int row=-1;
     float strength=0.;
@@ -187,12 +230,13 @@ export const shadowShader=`
     float bias=.015+d*(.003+.012*(1.-incidence));
     float depth=${far/(far-near)}*(1.-${near}/(d-bias));
     vec2 texel=1./vec2(textureSize(lampDepth,0));
+    bool moving=(movingFaces[row]&(1<<face))!=0;
     float sum=0.;
     for(int i=0;i<8;i++){
       float angle=float(i)*2.39996;
       vec2 q=uv+texel*sqrt(float(i)+.5)*vec2(cos(angle),sin(angle));
       float fixedShadow=texture(lampDepth,vec3(q,depth));
-      float movingShadow=texture(lampDepth,vec3(q+vec2(0.,.5),depth));
+      float movingShadow=moving?texture(lampDepth,vec3(q+vec2(0.,.5),depth)):1.;
       sum+=min(fixedShadow,movingShadow);
     }
     return mix(1.,.075+.925*sum/8.,strength);

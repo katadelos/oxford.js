@@ -21,7 +21,10 @@ export function lane(line,offset){
 export function path(points){
   let length=0
   const segments=[]
+  let [left,top]=points[0],right=left,bottom=top
   for(let i=1;i<points.length;i++){
+    left=Math.min(left,points[i][0]);right=Math.max(right,points[i][0])
+    top=Math.min(top,points[i][1]);bottom=Math.max(bottom,points[i][1])
     const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
     const l=Math.hypot(dx,dz)
     if(l<.01)continue
@@ -33,7 +36,7 @@ export function path(points){
     d-=s.start
     return {x:s.x+d*s.dx,z:s.z+d*s.dz,heading:s.heading}
   }
-  return {length,at}
+  return {length,at,left,right,top,bottom}
 }
 
 // A little clearance for posts, walls and shop displays. Share the same
@@ -51,7 +54,7 @@ export function pavement(points,free){
     cache.set(i,p)
     return p
   }
-  return {length:route.length,at(d,eye){
+  return {...route,at(d,eye){
     const raw=route.at(d)
     if((raw.x-eye.x)**2+(raw.z-eye.z)**2>10000)return raw
     const i=Math.min(count-1,Math.floor(d/stride)),t=d/stride-i

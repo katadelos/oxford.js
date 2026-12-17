@@ -142,7 +142,8 @@ export function streetAtlas(){
 export const pavingShader=`
   vec2 p=survey.xz;
   vec2 roadUV=atlasUV(p);
-  vec3 lanes=texture2D(roadMap,roadUV).rgb;
+  vec4 paving=texture2D(roadMap,roadUV);
+  vec3 lanes=paving.rgb;
   if(any(lessThan(roadUV,vec2(0.)))||any(greaterThan(roadUV,vec2(1.))))lanes=vec3(0.);
   vec2 uv=mix(p,p.yx,step(.5,lanes.b))*.25;
   vec4 setts=texture2D(roadStone,uv);
@@ -155,36 +156,39 @@ export const pavingShader=`
   vec3 turf=mix(vec3(.085,.12,.042),vec3(.30,.285,.115),.52+stain*.65+dust*.28);
   turf*=1.+grit*.63;
   float fringe=smoothstep(280.,880.,length(p));
-  float heath=.63*mottled(p*.003)+.37*mottled(p*.016);
-  vec3 grass=mix(vec3(.14,.19,.074),vec3(.35,.315,.14),heath);
-  vec3 woods=vec3(.065,.112,.047)*(.72+.55*mottled(p*.17));
-  vec2 land=vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(p-vec2(-83.,58.));
-  vec2 valleyUV=clamp((land+vec2(7750.,7500.))/16000.,.001,.999);
-  vec3 cover=texture2D(landCover,valleyUV*vec2(1./3.,.25)).rgb;
-  // The lower square holds OS enclosures. Divide out the coverage at
-  // margins so filtering doesn't turn a narrow verge into a different crop.
-  vec3 plot=texture2D(landCover,vec2(valleyUV.x,.25+.75*valleyUV.y)).rgb;
-  vec2 crop=plot.rg/max(plot.b,.01);
-  float bearing=crop.y*3.141593;
-  float across=dot(land,vec2(cos(bearing),sin(bearing)));
-  float grainRows=cos(across*11.)*(1.-smoothstep(.08,.32,fwidth(across)));
-  float ridges=cos(across*1.53)*(1.-smoothstep(.6,2.,fwidth(across)));
-  vec3 ley=mix(vec3(.083,.155,.046),vec3(.32,.32,.105),smoothstep(0.,.47,crop.x));
-  vec3 cereal=mix(vec3(.22,.275,.065),vec3(.56,.392,.132),smoothstep(.49,.75,crop.x));
-  vec3 tilth=mix(vec3(.26,.151,.077),vec3(.125,.074,.043),smoothstep(.84,1.,crop.x));
-  vec3 arable=mix(cereal,tilth,smoothstep(.78,.87,crop.x));
-  arable*=1.+.15*grainRows+.105*ridges;
-  vec3 fieldColour=mix(ley,arable,smoothstep(.42,.53,crop.x));
-  fieldColour*=.78+.44*heath+stain*.32+dust*.23+grit*.29;
-  float margin=smoothstep(.08,.55,plot.b)*(1.-smoothstep(.55,.96,plot.b));
-  grass=mix(grass,fieldColour,smoothstep(.31,.76,plot.b));
-  grass=mix(grass,woods,margin*(.68+.45*stain));
-  float canopy=smoothstep(.035,.49,cover.g)*smoothstep(600.,1050.,length(p));
-  vec3 pasture=mix(grass,woods,canopy);
-  vec3 town=mix(vec3(.31,.26,.19),vec3(.082,.064,.052),smoothstep(.045,.38,cover.b));
-  float townEdge=max(abs(land.x-300.),abs(land.y-400.));
-  float distant=1.-smoothstep(2210.,2490.,townEdge);
-  turf=mix(turf,mix(pasture,town,cover.r*distant),fringe*.94);
+  // The central street atlas has no contribution from farmland.
+  if(fringe>0.){
+    float heath=.63*mottled(p*.003)+.37*mottled(p*.016);
+    vec3 grass=mix(vec3(.14,.19,.074),vec3(.35,.315,.14),heath);
+    vec3 woods=vec3(.065,.112,.047)*(.72+.55*mottled(p*.17));
+    vec2 land=vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(p-vec2(-83.,58.));
+    vec2 valleyUV=clamp((land+vec2(7750.,7500.))/16000.,.001,.999);
+    vec3 cover=texture2D(landCover,valleyUV*vec2(1./3.,.25)).rgb;
+    // The lower square holds OS enclosures. Divide out the coverage at
+    // margins so filtering doesn't turn a narrow verge into a different crop.
+    vec3 plot=texture2D(landCover,vec2(valleyUV.x,.25+.75*valleyUV.y)).rgb;
+    vec2 crop=plot.rg/max(plot.b,.01);
+    float bearing=crop.y*3.141593;
+    float across=dot(land,vec2(cos(bearing),sin(bearing)));
+    float grainRows=cos(across*11.)*(1.-smoothstep(.08,.32,fwidth(across)));
+    float ridges=cos(across*1.53)*(1.-smoothstep(.6,2.,fwidth(across)));
+    vec3 ley=mix(vec3(.083,.155,.046),vec3(.32,.32,.105),smoothstep(0.,.47,crop.x));
+    vec3 cereal=mix(vec3(.22,.275,.065),vec3(.56,.392,.132),smoothstep(.49,.75,crop.x));
+    vec3 tilth=mix(vec3(.26,.151,.077),vec3(.125,.074,.043),smoothstep(.84,1.,crop.x));
+    vec3 arable=mix(cereal,tilth,smoothstep(.78,.87,crop.x));
+    arable*=1.+.15*grainRows+.105*ridges;
+    vec3 fieldColour=mix(ley,arable,smoothstep(.42,.53,crop.x));
+    fieldColour*=.78+.44*heath+stain*.32+dust*.23+grit*.29;
+    float margin=smoothstep(.08,.55,plot.b)*(1.-smoothstep(.55,.96,plot.b));
+    grass=mix(grass,fieldColour,smoothstep(.31,.76,plot.b));
+    grass=mix(grass,woods,margin*(.68+.45*stain));
+    float canopy=smoothstep(.035,.49,cover.g)*smoothstep(600.,1050.,length(p));
+    vec3 pasture=mix(grass,woods,canopy);
+    vec3 town=mix(vec3(.31,.26,.19),vec3(.082,.064,.052),smoothstep(.045,.38,cover.b));
+    float townEdge=max(abs(land.x-300.),abs(land.y-400.));
+    float distant=1.-smoothstep(2210.,2490.,townEdge);
+    turf=mix(turf,mix(pasture,town,cover.r*distant),fringe*.94);
+  }
 
   vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25);
   vec3 verge=mix(turf,yard,smoothstep(.01,.29,lanes.b));

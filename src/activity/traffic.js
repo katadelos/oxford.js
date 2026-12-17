@@ -58,7 +58,7 @@ function pivot(m,x,y,r){
   m.makeRotationZ(r)
   return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
 }
-function draw(cart,x,y,z,yaw,grade,d){
+function draw(cart,x,y,z,yaw,grade,d,small){
   const {travel,pieces}=cart
   const phase=travel*tau/2.14,weight=cart.pace/cart.speed
   const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
@@ -75,9 +75,10 @@ function draw(cart,x,y,z,yaw,grade,d){
   pivot(bones[10],3.61,1.67,.062*Math.sin(2*phase)).premultiply(root)
   for(const {batch,matrix:local,colour,joint,size} of pieces){
     if(size*800<d)continue
-    const i=batch.mesh.count++
-    batch.mesh.setMatrixAt(i,matrix.multiplyMatrices(bones[joint],local))
-    batch.mesh.setColorAt(i,colour)
+    const mesh=batch.small&&size<small?batch.small.mesh:batch.mesh
+    const i=mesh.count++
+    mesh.setMatrixAt(i,matrix.multiplyMatrices(bones[joint],local))
+    mesh.setColorAt(i,colour)
   }
 }
 
@@ -107,8 +108,9 @@ export function traffic(batches,elevation){
   service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),4,2.1,'Broad Street')
   const cabs=cabService(carts,models,elevation)
   carts.push(cabs.vehicle)
-  const bounds=new T.Sphere(new T.Vector3(),3.5)
-  function render(dt,eye,view,street,night,walking,shade,lamps,casters,people){
+  const bounds=new T.Sphere(new T.Vector3(),3.8)
+  function render(dt,eye,view,street,night,walking,shade,lamps,casters,people,hidden,smallRadius){
+    const unlit=[]
     for(const [i,cart] of carts.entries()){
       const hired=cart===cabs.vehicle
       if(hired&&!cart.active)continue
@@ -128,10 +130,11 @@ export function traffic(batches,elevation){
       }
       const horse=route.at((start+travel+2.91)%route.length)
       const yaw=Math.atan2(rear.z-horse.z,horse.x-rear.x)
+      const c=Math.cos(yaw),s=Math.sin(yaw)
       const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
       if(!hired){
-        const ahead=dx*Math.cos(yaw)-dz*Math.sin(yaw)
-        const blocked=walking&&Math.abs(eye.y-y)<3&&ahead>3&&ahead<7&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.24
+        const ahead=dx*c-dz*s
+        const blocked=walking&&Math.abs(eye.y-y)<3&&ahead>3&&ahead<7&&Math.abs(dx*s+dz*c)<1.24
         const lead=carts[cart.next]
         const gap=(lead.start+lead.travel-start-travel+route.length)%route.length
         const stop=blocked||!lead.away&&gap<8&&(!night||cart.next%3===0)
@@ -146,23 +149,28 @@ export function traffic(batches,elevation){
       if(d<44)for(const p of people){
         if(!p.route||Math.abs(p.y-y)>1)continue
         const u=p.x-rear.x,v=p.z-rear.z
-        const along=u*Math.cos(yaw)-v*Math.sin(yaw)
-        const across=u*Math.sin(yaw)+v*Math.cos(yaw)
-        const towards=Math.cos(p.heading-yaw)
-        if(along> -2&&along<8&&Math.abs(across)>1.34&&Math.abs(across)<2.5&&towards*across<-.77)
+        const along=u*c-v*s,across=u*s+v*c
+        if(along> -2&&along<8&&Math.abs(across)>1.34&&Math.abs(across)<2.5&&Math.cos(p.heading-yaw)*across<-.77)
           p.yielding=true
       }
       if(d<50&&cart.pace>.1)street?.cart(horse.x,horse.z,d,beat,cart.pace)
-      const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
-      if(casting)casters.push(bounds.center.clone())
-      if(hired||d<140&&(casting||view.intersectsSphere(bounds))){
-        draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),d)
+      // The horse leads the vehicle. Include the rear wheel and the
+      // elevated driver's seat in the wall, frustum and lamplight tests.
+      bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
+      const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
+      if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
+      if(hired||d<140&&(casting||view.intersectsSphere(bounds)&&!(hidden&&hidden(bounds)))){
+        const small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
+        const paint=()=>draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),d,small)
+        if(casting||!lamps.length)paint()
+        else unlit.push(paint)
         if(d<70){
           shade(rear.x,y,rear.z,1.87,1.46,yaw)
           shade(horse.x,h,horse.z,1.71,.79,yaw)
         }
       }
     }
+    return unlit
   }
   return {render,cabs}
 }

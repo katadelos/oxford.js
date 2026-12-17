@@ -218,6 +218,8 @@ export function hall() {
     [[5,6],[6,1],[4,2,2],[2,2,2],[2,2,4,1,3],[2,2,3,5,6]]
   ]
   const glass=new THREE.MeshBasicMaterial({color:'#cfdfdf',side:THREE.DoubleSide,transparent:true,opacity:.28,depthWrite:false})
+  // Flat panes never expose both sides to the same camera.
+  glass.forceSinglePass=true
   function panes(x,y,z,w,h,angle){
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h,Math.ceil(w/2),1),glass)
     m.rotation.y=angle

@@ -10,7 +10,7 @@ const modes={
   Ultra:{pixels:mobile?2073600:8294400,ratio:2.5,floor:1,minRatio:1.25,range:2.25,shadow:mobile?2048:4096,street:96,town:660,samples:10}
 }
 
-export function graphics(renderer,air,resize){
+export function graphics(renderer,air,resize,surfaces){
   const select=document.getElementById('quality')
   for(const name in modes)select.add(new Option(name))
   select.value=mobile?'Performance (fast)':'High'
@@ -34,7 +34,8 @@ export function graphics(renderer,air,resize){
       return [Math.min(max,Math.max(minimum,max*floor)),max]
     },
     render(scene,camera){
-      if(finish&&air.sun.castShadow)finish.draw(scene,camera)
+      if(!finish&&surfaces)surfaces.render(camera)
+      else if(finish&&air.sun.castShadow)finish.draw(scene,camera)
       else {
         finish?.reset()
         renderer.render(scene,camera)

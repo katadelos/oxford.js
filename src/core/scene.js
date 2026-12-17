@@ -19,9 +19,14 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
 // shop fittings in small, independently culled batches.
-function batchSize(key,band){
+function batchSize(key,band,rigid){
   if(key==='ball')return mobile?64:18
-  if(key==='box1,1')return band===0?178:mobile?40:64
+  if(key==='box1,1'){
+    // Large rigid boxes survive to the horizon. Give the dense permanent
+    // shell its own street-sized cells without splitting sparse fabrics.
+    if(band===0)return mobile&&rigid?80:178
+    return mobile?40:64
+  }
   if(key==='gable')return 256
   return key.startsWith('box')?320:mobile?80:144
 }
@@ -39,6 +44,7 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     }
     return rigid
   }
+  const globes=new Map()
   const batches=new Map(),matrix=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Euler()
   // Four affine columns (xyz) and one RGB tint. Only slot indices are
   // sorted into the detail bands, keeping each transform in one place.
@@ -50,8 +56,8 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     const bandIndex=detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(compact&&bandIndex>=4&&!source)return
-    const size=batchSize(key,bandIndex)
     const fabric=color?.fabric
+    const size=batchSize(key,bandIndex,fixed&&!fabric)
     const id=key+(fabric?'/'+fabric.id:source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
     let group=batches.get(id)
     if(!group){
@@ -159,7 +165,18 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
       }
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)
     },
-    add(o){if(fixed)o.traverse(m=>m.userData.level=true);scene.add(o)},
+    add(o){
+      // Rigid, untextured lamp globes share a draw within each room.
+      if(fixed&&!o.isInstancedMesh&&o.geometry?.type==='SphereGeometry'&&o.material.isMeshBasicMaterial){
+        const {radius,widthSegments,heightSegments}=o.geometry.parameters
+        const key=[o.material.id,radius,widthSegments,heightSegments].join(',')
+        if(!globes.has(key))globes.set(key,[])
+        globes.get(key).push(o)
+        return
+      }
+      if(fixed)o.traverse(m=>m.userData.level=true)
+      scene.add(o)
+    },
     block(x,z,w,d,trace=true){
       blocks.push([x,z,w/2+.23,d/2+.23])
       if(trace)footprints.push([x,z,w/2,d/2])
@@ -167,12 +184,26 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     free,
     finish(){
       rigid?.finish()
+      for(const lamps of globes.values()){
+        const {geometry,material}=lamps[0]
+        const mesh=new T.InstancedMesh(geometry,material,lamps.length)
+        lamps.forEach((lamp,i)=>{
+          lamp.updateMatrix()
+          mesh.setMatrixAt(i,lamp.matrix)
+        })
+        mesh.computeBoundingSphere()
+        api.add(mesh)
+      }
+      globes.clear()
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
       for(const {geometry,fabric,source,bands,count} of batches.values()){
         const mesh=new T.InstancedMesh(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
         if(source)mesh.userData.source=source
+        // Fixture lighting wraps the geometry with an extra attribute.
+        // Retain the common shape identity for the visible instance stream.
+        if(mobile)mesh.userData.stream=geometry.id
         mesh.instanceColor=mobile
           ?new T.InstancedBufferAttribute(new Uint8Array(count*3),3,true)
           :new T.InstancedBufferAttribute(new Float32Array(count*3),3)

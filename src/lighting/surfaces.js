@@ -1,0 +1,181 @@
+import * as T from 'three'
+import {sunShadows} from './sun.js'
+import {snowCover} from './snow.js'
+
+// The workshops submit thousands of overlapping, often subpixel faces.
+// Rasterise their attributes together. Only the nearest surface at a pixel
+// needs the full material, weather, window and lantern calculations.
+const capture=`
+  #include <common>
+  #include <color_pars_fragment>
+  #include <normal_pars_fragment>
+  varying vec3 site;
+  varying vec3 vViewPosition;
+  #ifndef LEVEL
+    varying float clearance;
+  #endif
+  #ifdef FIXTURES
+    varying float vFixture;
+  #endif
+  layout(location=1) out vec4 basis;
+  layout(location=2) out vec4 faceData;
+  layout(location=3) out vec4 footprint;
+  void main(){
+    #include <normal_fragment_begin>
+    vec3 outward=inverseTransformDirection(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),viewMatrix);
+    vec3 axis=inverseTransformDirection(normal,viewMatrix);
+    vec2 uv=abs(outward.y)>.74?site.xz:vec2(dot(site.xz,normalize(vec2(axis.z,-axis.x)+vec2(.000001))),site.y);
+    float f=0.;
+    #ifdef FIXTURES
+      f=vFixture;
+    #endif
+    #ifdef LEVEL
+      float h=site.y-heightAt(site.xz);
+    #else
+      float h=clearance;
+    #endif
+    #ifdef WALKERS
+      gl_FragColor=vec4(vColor,0.);
+    #else
+      gl_FragColor=vec4(vColor,1.);
+    #endif
+    basis=vec4(normal,f);
+    faceData=vec4(outward,h);
+    // Preserve linear depth beyond half precision. Compute derivatives
+    // here, before neighbouring pixels can belong to a different wall.
+    float z=vViewPosition.z;
+    float coarse=unpackHalf2x16(packHalf2x16(vec2(z,0.))).x;
+    footprint=vec4(fwidth(uv),coarse,z-coarse);
+  }
+`
+
+export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}){
+  const target=new T.WebGLRenderTarget(1,1,{
+    count:4,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,
+    depthTexture:new T.DepthTexture(1,1)
+  })
+  const [paint,basis,faces,footprint]=target.textures
+  const lens=new T.Vector2()
+  const resolve=new T.MeshLambertMaterial()
+  resolve.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,air,{paint:{value:paint},basis:{value:basis},faces:{value:faces},
+      footprint:{value:footprint},depth:{value:target.depthTexture},lens:{value:lens},roadMap:{value:atlas}})
+    shader.vertexShader='void main(){gl_Position=vec4(position.xy,0.,1.);}'
+    shader.fragmentShader=`
+      #define USE_COLOR
+      #define FIXTURES
+      #define RESOLVE
+      ${surface}
+      uniform highp sampler2D paint,basis,faces,footprint,depth;
+      uniform mat4 directionalShadowMatrix[1];
+      uniform vec2 lens;
+      uniform vec3 fogColor;
+      uniform float fogDensity;
+      #include <common>
+      #include <packing>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      void main(){
+        ivec2 pixel=ivec2(gl_FragCoord.xy);
+        float z=texelFetch(depth,pixel,0).r;
+        if(z>=1.)discard;
+        gl_FragDepth=z;
+        vec4 colour=texelFetch(paint,pixel,0);
+        vec4 axes=texelFetch(basis,pixel,0);
+        vec4 facet=texelFetch(faces,pixel,0);
+        vec4 span=texelFetch(footprint,pixel,0);
+        float vFogDepth=span.z+span.w;
+        vec2 ray=1.-gl_FragCoord.xy*2./vec2(textureSize(paint,0));
+        vec3 vViewPosition=vec3(ray*lens,1.)*vFogDepth;
+        vec3 site=cameraPosition-vViewPosition*mat3(viewMatrix);
+        vec3 survey=vec3(site.x,facet.w,site.z);
+        vec3 vColor=colour.rgb;
+        vec4 diffuseColor=vec4(vColor,1.);
+        float vFixture=axes.w;
+        vec3 normal=normalize(axes.xyz);
+        vec3 axis=inverseTransformDirection(normal,viewMatrix);
+        vec3 outward=normalize(facet.xyz);
+        DirectionalLightShadow sun=directionalLightShadows[0];
+        vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(site+axis*sun.shadowNormalBias,1.);
+        ${relief}
+        float incidence=max(0.,dot(normal,directionalLights[0].direction));
+        vec3 direct=directionalLights[0].color*incidence;
+        if(incidence>0.)direct*=sunlightAt();
+        direct*=sunlightThroughCloud(site);
+        vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal);
+        vec3 outgoingLight=(direct+sky)*diffuseColor.rgb*RECIPROCAL_PI;
+        ${finish}
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }
+    `
+    sunShadows(shader)
+    snowCover(shader,air.snow)
+    // In this pass the shadow projection is evaluated at the recovered
+    // surface, not interpolated between the corners of the screen.
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>',T.ShaderChunk.shadowmap_pars_fragment.replace('varying vec4 vDirectionalShadowCoord','vec4 vDirectionalShadowCoord'))
+      .replace('#include <normal_fragment_maps>','')
+  }
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),resolve)
+  quad.visible=false
+  quad.receiveShadow=true
+  quad.frustumCulled=false
+  quad.renderOrder=-1
+  scene.add(quad)
+
+  const materials=new Map(),batch=new T.Scene(),actors=[]
+  batch.matrixWorldAutoUpdate=false
+  function material(mesh){
+    const source=mesh.material
+    let output=materials.get(source)
+    if(output)return output
+    output=new T.MeshLambertMaterial()
+    output.defines={...source.defines,CAPTURE:1}
+    if(mesh.userData.walkers)output.defines.WALKERS=1
+    output.onBeforeCompile=shader=>{
+      source.onBeforeCompile(shader)
+      shader.fragmentShader=source.defines?.LEVEL?terrainShader+capture:capture
+    }
+    materials.set(source,output)
+    return output
+  }
+  scene.traverse(o=>{if(o.userData.walkers)actors.push(o)})
+  // The colour list shares the original mesh transforms and GPU buffers.
+  // Shadow refreshes and higher quality modes use the complete scene.
+  const list=batch.children,original=[]
+  function add(mesh){
+    if(mesh.visible&&!mesh.material.map)list.push(mesh)
+  }
+  function render(camera){
+    if(!list.length)return renderer.render(scene,camera)
+    const count=list.length
+    for(const actor of actors)if(actor.count)add(actor)
+    for(let i=0;i<list.length;i++){
+      const mesh=list[i]
+      original[i]=mesh.material
+      mesh.material=material(mesh)
+    }
+    const {width,height}=renderer.domElement
+    target.setSize(width,height)
+    const m=camera.projectionMatrix.elements
+    lens.set(1/m[0],1/m[5])
+    try{
+      renderer.setRenderTarget(target)
+      renderer.render(batch,camera)
+      renderer.setRenderTarget(null)
+      for(const mesh of list)mesh.visible=false
+      quad.visible=true
+      renderer.render(scene,camera)
+    }finally{
+      if(renderer.getRenderTarget()===target)renderer.setRenderTarget(null)
+      for(let i=0;i<list.length;i++){
+        list[i].material=original[i]
+        list[i].visible=true
+      }
+      list.length=count
+      quad.visible=false
+    }
+  }
+  return {clear(){list.length=0},add,render}
+}

@@ -194,7 +194,9 @@ export function soundscape(camera,air){
     }
     if(!standby)resume()
   }
-  for(const event of ['pointerup','touchend','click','keydown'])
+  // Start on contact where possible. Some browsers grant activation
+  // only on release, and a drag may never generate a click.
+  for(const event of ['pointerdown','touchstart','pointerup','touchend','click','keydown'])
     addEventListener(event,unlock,{capture:true,passive:true})
   enabled.onchange=()=>{
     if(!enabled.checked)return quiet()

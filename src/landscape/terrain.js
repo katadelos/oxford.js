@@ -143,11 +143,13 @@ export function surveyPoint(x,z){return [x,z,heightAt(x,z)]}
 // Share a single set of triangle indices across equal-sized tiles. Keep
 // every perimeter vertex at every scale to meet finer neighbours exactly.
 function tileIndices(w,d){
-  const indices=[],levels=[]
+  const all=[],levels=[]
   const at=(x,z)=>z*(w+1)+x
   for(const stride of [1,2,4,8]){
-    const start=indices.length
+    const start=all.length
+    const blocks=Array.from({length:16},()=>[])
     for(let z=0;z<d;z+=stride)for(let x=0;x<w;x+=stride){
+      const indices=blocks[(z>>4)*4+(x>>4)]
       const u=Math.min(w,x+stride),v=Math.min(d,z+stride)
       const a=at(x,z),b=at(u,z),c=at(x,v),e=at(u,v)
       if(stride===1||x&&z&&u<w&&v<d){
@@ -166,9 +168,64 @@ function tileIndices(w,d){
       if(v===d)for(let i=x;i<u;i++)indices.push(mid,at(i,v),at(i+1,v))
       else indices.push(mid,c,e)
     }
-    levels.push({start,count:indices.length-start})
+    // Both orders let a narrow street cut across a tile in either axis
+    // using one contiguous draw range, with no per-frame index uploads.
+    function order(columns){
+      const offsets=[all.length]
+      for(let i=0;i<16;i++){
+        all.push(...blocks[columns?(i%4)*4+(i>>2):i])
+        offsets.push(all.length)
+      }
+      return offsets
+    }
+    const rows=order(false),columns=mobile?order(true):rows
+    levels.push({start,count:rows[16]-start,rows,columns})
   }
-  return {index:new T.Uint16BufferAttribute(indices,1),levels}
+  return {index:new T.Uint16BufferAttribute(all,1),levels}
+}
+
+function terrainBlocks(geo,w,d,x0,z0,horizontal,vertical){
+  const blocks=[]
+  const pos=geo.attributes.position.array,point=new T.Vector3()
+  for(let v=0;v<d;v+=16)for(let u=0;u<w;u+=16){
+    const box=new T.Box3()
+    for(let j=v;j<=Math.min(v+16,d);j++)for(let i=u;i<=Math.min(u+16,w);i++){
+      const k=3*(j*(w+1)+i)
+      box.expandByPoint(point.set(x0+pos[k]/horizontal,pos[k+1]/vertical,z0+pos[k+2]/horizontal))
+    }
+    blocks.push({row:(v>>4)*4+(u>>4),column:(u>>4)*4+(v>>4),box,sphere:box.getBoundingSphere(new T.Sphere())})
+  }
+  return blocks
+}
+
+// Orbit's double-click ray can target ground behind a wall.
+function groundRaycast(ray,hits){
+  const {start,count}=this.geometry.drawRange
+  this.geometry.setDrawRange(0,this.userData.groundLevels[0].count)
+  T.Mesh.prototype.raycast.call(this,ray,hits)
+  this.geometry.setDrawRange(start,count)
+}
+
+export function groundDetail(mesh,levels,index,view,walls,eye){
+  const {start,count,rows,columns}=levels[index]
+  const blocks=mesh.userData.terrain
+  mesh.visible=true
+  if(!blocks||!view){
+    mesh.geometry.setDrawRange(start,count)
+    return
+  }
+  let r0=16,r1=0,c0=16,c1=0
+  for(const {box,sphere,row,column} of blocks){
+    if(!view.intersectsBox(box)||walls&&walls.hidden(eye,sphere,box.min.y,box.max.y))continue
+    r0=Math.min(r0,row)
+    r1=Math.max(r1,row+1)
+    c0=Math.min(c0,column)
+    c1=Math.max(c1,column+1)
+  }
+  if(!r1){mesh.visible=false;return}
+  const across=rows[r1]-rows[r0],along=columns[c1]-columns[c0]
+  if(across<along)mesh.geometry.setDrawRange(rows[r0],across)
+  else mesh.geometry.setDrawRange(columns[c0],along)
 }
 
 // Follow the same four-metre triangles as the land. Cull distant parts of
@@ -253,6 +310,10 @@ export function ground(s){
     tile.scale.set(1/horizontal,1/vertical,1/horizontal)
     tile.userData.level=true
     tile.userData.groundLevels=levels
+    if(mobile){
+      tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
+      tile.raycast=groundRaycast
+    }
     tile.receiveShadow=true
     s.add(tile)
   }

@@ -11,14 +11,23 @@ export function streetLights(scene,air){
   let size=cells*cells
   function register(x,y,z,range,light){
     const col=v=>Math.floor(v/step)+cells/2
+    // A pane only lights surfaces below it. Include the full reach of
+    // gas lamps above the lantern as well as below.
+    const ceiling=light[0]?y:y+range
+    if(light[0])light[4]=Math.min(1,2.3/light[4])
     for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
       if(i<0||j<0||i>=cells||j>=cells)continue
       const dx=Math.max(0,Math.abs((i+.5-cells/2)*step-x)-step/2)
       const dz=Math.max(0,Math.abs((j+.5-cells/2)*step-z)-step/2)
       if(dx*dx+dz*dz>range*range)continue
       const index=j*cells+i
-      if(!lists.has(index))lists.set(index,[])
-      lists.get(index).push(x,y,z,...light)
+      let cell=lists.get(index)
+      if(!cell){
+        cell={records:[],ceiling}
+        lists.set(index,cell)
+      }
+      cell.ceiling=Math.max(cell.ceiling,ceiling)
+      cell.records.push(x,y,z,...light)
       size+=2
     }
   }
@@ -89,11 +98,12 @@ export function streetLights(scene,air){
   // Header and source records share one sampler to leave room for OS plates.
   const rows=Math.ceil(size/1024),data=new Float32Array(rows*1024*4)
   let offset=cells*cells
-  for(const [key,list] of lists){
+  for(const [key,{records,ceiling}] of lists){
     data[key*4]=offset
-    data[key*4+1]=list.length/8
-    data.set(list,offset*4)
-    offset+=list.length/4
+    data[key*4+1]=records.length/8
+    data[key*4+2]=ceiling
+    data.set(records,offset*4)
+    offset+=records.length/4
   }
   const texture=new T.DataTexture(data,1024,rows,T.RGBAFormat,T.FloatType)
   texture.needsUpdate=true
@@ -140,7 +150,9 @@ export const lightingShader=`
   vec3 streetLight(vec3 p,vec3 n,vec3 albedo){
     ivec2 cell=ivec2(floor(p.xz/8.))+256;
     if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(512))))return vec3(0.);
-    ivec2 list=ivec2(recordAt(cell.y*512+cell.x).xy);
+    vec4 header=recordAt(cell.y*512+cell.x);
+    if(header.y==0.||p.y>=header.z)return vec3(0.);
+    ivec2 list=ivec2(header.xy);
     vec3 eye=normalize(cameraPosition-p);
     float light=0.,shine=0.;
     for(int i=0;i<list.y;i++){
@@ -177,7 +189,7 @@ export const lightingShader=`
         float reach=1.15+.42*delta.y;
         float spread=depth/reach;
         float spill=source.w*aperture/(1.+spread*spread);
-        spill*=smoothstep(0.,.65,delta.y)*min(1.,2.3/pane.w);
+        spill*=smoothstep(0.,.65,delta.y)*pane.w;
         spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
         light+=spill*(.12+.78*incidence);
         shine+=wetness*spill*.17*max(n.y,0.)*smoothstep(0.,.2,incidence);

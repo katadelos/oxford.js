@@ -1,15 +1,32 @@
 import * as T from 'three'
 import {spatialIndex} from './spatial.js'
+import {groundRange} from '../landscape/terrain.js'
 
 // At street level most distant batches are behind the first row of houses.
 // For each compass interval record slopes fully covered above and below
 // the eye by solid walls. A gap in any interval keeps the batch visible.
-const reach=64,bins=512,scale=bins/(2*Math.PI)
+const reach=88,bins=1024,scale=bins/(2*Math.PI)
 export function occlusion(){
   const walls=spatialIndex(reach),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)
+  const topDepth=new Float32Array(bins),baseDepth=new Float32Array(bins)
+  const blocks=bins/8
+  const tops=new Float32Array(blocks),bases=new Float32Array(blocks),depths=new Float32Array(blocks)
+  const cos=new Float64Array(bins),sin=new Float64Array(bins)
+  for(let i=0;i<bins;i++){
+    cos[i]=Math.cos(i/scale)
+    sin[i]=Math.sin(i/scale)
+  }
+  const steps=16384
+  const angles=new Float32Array(steps+1),spans=new Float32Array(steps+1)
+  for(let i=0;i<=steps;i++){
+    angles[i]=Math.atan(i/steps)*scale
+    spans[i]=Math.asin(i/steps)*scale
+  }
+  let ceiling=-Infinity,revision=0
   function collect(mesh){
-    if(!mesh.userData.level||!mesh.material.defines?.BOX||mesh.material.transparent)return
+    const {BOX,MASONRY}=mesh.material.defines||{}
+    if(!(BOX||MASONRY)||mesh.material.transparent||mesh.parent.parent?.isLOD)return
     const first=mesh.userData.levels?.[0]
     if(first?.range!==Infinity)return
     for(let i=0;i<first.count;i++){
@@ -18,19 +35,36 @@ export function occlusion(){
       const m=matrix.elements
       if(m[5]<2||m[1]||m[9]||m[4]||m[6]||matrix.determinant()<=0)continue
       const x=m[12],y=m[13],z=m[14]
+      let low=y-m[5]/2,high=y+m[5]/2
+      if(!mesh.userData.level){
+        // Keep only the band guaranteed solid along the entire wall,
+        // including every intermediate terrain sample on long faces.
+        const radius=.5*(Math.hypot(m[0],m[2])+Math.hypot(m[8],m[10]))
+        const [base,top]=groundRange({center:{x,z},radius})
+        low+=top
+        high+=base
+        if(high<=low)continue
+      }
       // Index the two pairs of opposite faces. Only the nearer face
       // of each pair can block a view, and only from outside the box.
       for(const k of [0,8]){
         const u=m[k]/2,v=m[k+2]/2,length=Math.hypot(u,v)
         if(length<1)continue
         const a=m[8-k]/2,b=m[10-k]/2
-        const extent=reach+Math.hypot(a,b)
-        walls.add({x,z,u,v,a,b,length,low:y-m[5]/2,high:y+m[5]/2},
+        // Only broad multi-storey facades are worth indexing down a long
+        // street. At 384 m an 8 m frontage still spans three whole bins
+        // when viewed square on, before rounding the endpoints inwards.
+        const radius=high-low>=6&&length>=4?384:reach
+        const extent=radius+Math.hypot(a,b)
+        ceiling=Math.max(ceiling,high)
+        walls.add({x,z,u,v,a,b,length,low,high,radius},
           x-extent,z-extent,x+extent,z+extent)
       }
     }
   }
   function update(eye,near){
+    revision++
+    if(eye.y>=ceiling)return false
     above.fill(0)
     below.fill(0)
     let active=false
@@ -38,35 +72,85 @@ export function occlusion(){
       const up=wall.high-eye.y,down=eye.y-wall.low
       if(up<=0||down<=0)continue
       const {u,v}=wall,dx=wall.x-eye.x,dz=wall.z-eye.z
-      const side=Math.sign(dx*wall.a+dz*wall.b)
+      // Project onto the face normal, including on sheared boxes.
+      const centre=dx*v-dz*u,offset=wall.a*v-wall.b*u
+      if(Math.abs(centre)-Math.abs(offset)<=near*wall.length)continue
+      const side=Math.sign(centre*offset)
       const x=dx-side*wall.a,z=dz-side*wall.b
-      if(side*(x*wall.a+z*wall.b)<=0||Math.abs(x*v-z*u)<=near*wall.length)continue
-      const far=Math.max(Math.hypot(x-u,z-v),Math.hypot(x+u,z+v))
-      if(far>=reach)continue
+      // Squared distance to the farther of the two endpoints.
+      const far2=x*x+z*z+wall.length*wall.length+2*Math.abs(x*u+z*v)
+      if(far2>=wall.radius*wall.radius)continue
       let a=Math.atan2(z-v,x-u)*scale,b=Math.atan2(z+v,x+u)*scale
       if(a-b>bins/2)b+=bins
       if(b-a>bins/2)a+=bins
       const end=Math.floor(Math.max(a,b))
-      for(let j=Math.ceil(Math.min(a,b));j<end;j++){
-        const i=j&(bins-1)
-        above[i]=Math.max(above[i],up/far)
-        below[i]=Math.max(below[i],down/far)
+      const start=Math.ceil(Math.min(a,b))
+      // The farther intersection of the two boundary rays bounds the
+      // entire interval. Using the far end of a long wall would miss
+      // much of the cover provided by the near end.
+      const depth=Math.abs(x*v-z*u)+.001*wall.length
+      let k=start&(bins-1),edge=Math.abs(cos[k]*v-sin[k]*u)
+      for(let j=start;j<end;j++){
+        const i=k
+        k=(j+1)&(bins-1)
+        const next=Math.abs(cos[k]*v-sin[k]*u)
+        const far=depth/Math.min(edge,next)
+        edge=next
+        const top=up/far,base=down/far
+        // The upper and lower silhouettes can come from different walls.
+        if(top>above[i]){above[i]=top;topDepth[i]=far}
+        if(base>below[i]){below[i]=base;baseDepth[i]=far}
         active=true
       }
     }
+    // Summarise eight adjacent bins at a time for broad, nearby bounds.
+    if(active)for(let i=0;i<blocks;i++){
+      let top=Infinity,base=Infinity,depth=0
+      for(let k=i*8;k<i*8+8;k++){
+        top=Math.min(top,above[k])
+        base=Math.min(base,below[k])
+        depth=Math.max(depth,topDepth[k],baseDepth[k])
+      }
+      tops[i]=top
+      bases[i]=base
+      depths[i]=depth
+    }
     return active
   }
-  function hidden(eye,sphere,low,high){
+  function test(eye,sphere,low,high){
     const x=sphere.center.x-eye.x,z=sphere.center.z-eye.z
     const r=sphere.radius,d=Math.sqrt(x*x+z*z),near=d-r
-    if(near<=reach)return false
-    const centre=Math.atan2(z,x)*scale,span=Math.asin(r/d)*scale
+    if(near<=0)return false
+    // Fold into the first octant. Rounding the tangent to its nearest
+    // sample shifts the centre by at most scale/(2*steps) bins. Widen
+    // the span outward to include that error and table rounding.
+    const ax=Math.abs(x),az=Math.abs(z)
+    let centre=ax>=az?angles[Math.round(steps*az/ax)]:bins/4-angles[Math.round(steps*ax/az)]
+    if(x<0)centre=bins/2-centre
+    if(z<0)centre=-centre
+    const span=spans[Math.ceil(steps*r/d)]+.006
     const up=(high-eye.y)/near,down=(eye.y-low)/near
-    for(let j=Math.floor(centre-span);j<=centre+span;j++){
+    const end=Math.floor(centre+span)
+    for(let j=Math.floor(centre-span);j<=end;){
       const i=j&(bins-1)
-      if(above[i]<=up||below[i]<=down)return false
+      if(!(i&7)&&j+7<=end){
+        const k=i>>3
+        if(tops[k]<=up||bases[k]<=down||depths[k]>=near)return false
+        j+=8
+      }else{
+        if(above[i]<=up||below[i]<=down||topDepth[i]>=near||baseDepth[i]>=near)return false
+        j++
+      }
     }
     return true
   }
-  return {collect,update,hidden}
+  // Looking around from a fixed point only changes the frustum. Cache
+  // visibility of static bounds for that eye position. Moving actors
+  // share temporary spheres and always use the uncached test.
+  function hidden(eye,sphere,low,high){
+    if(Math.abs(sphere.horizon)!==revision)
+      sphere.horizon=test(eye,sphere,low,high)?revision:-revision
+    return sphere.horizon===revision
+  }
+  return {collect,update,test,hidden}
 }
