@@ -234,6 +234,7 @@ export function aerialScrew(){
     tail.geometry.computeVertexNormals()
     cloth.needsUpdate=true
     frame.updateMatrixWorld(true)
+    return spin
   }
   return {frame,head,card,animate}
 }

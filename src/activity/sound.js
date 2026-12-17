@@ -1,0 +1,203 @@
+import {Vector3,MathUtils} from 'three'
+import {grid,world} from '../survey/southRoads.js'
+import {nearestBank} from '../water/valley.js'
+import {signedDistance} from '../water/waterways.js'
+import {sampler,rate} from './samples.js'
+
+const {smoothstep,clamp}=MathUtils
+const tau=2*Math.PI
+const [towerX,towerZ]=world(306.25,322.05) // central/carfax.js
+const random=(a,b)=>a+(b-a)*Math.random()
+
+// Overlapping groups of voiced syllables. Vary pitch and the two strongest
+// vowel resonances together within each phrase. No intelligible dialogue.
+function murmur(context){
+  const buffer=context.createBuffer(1,7*rate,rate),data=buffer.getChannelData(0)
+  for(let i=0;i<78;i++){
+    const fundamental=random(88,194)
+    let start=Math.floor(Math.random()*data.length)
+    for(let j=0;j<5;j++){
+      const hz=fundamental*random(.82,1.2),length=Math.floor(rate*random(.05,.19))
+      const vowel=random(320,760),second=random(900,2000)
+      const a=Math.round(vowel/hz),b=Math.round(second/hz)
+      const slope=random(-.068,.064)
+      let breath=0
+      for(let k=0;k<length;k++){
+        const t=k/length,w=tau*hz*k/rate*(1+slope*t)
+        breath+=.28*(random(-1,1)-breath)
+        data[(start+k)%data.length]+=.029*Math.sin(Math.PI*t)*
+          (.84*Math.sin(w)+.51*Math.sin(w*a)+.39*Math.sin(w*(a+1))+.24*Math.sin(w*b)+1.86*breath)
+      }
+      start+=length+Math.floor(rate*random(0,.075))
+    }
+  }
+  return buffer
+}
+
+function ambience(output,camera,air){
+  const context=output.context,make=sampler(context)
+  const street=context.createBiquadFilter(),volume=context.createGain()
+  street.type='lowpass'
+  street.connect(volume).connect(output)
+  const ease=(param,value,time=.09)=>param.setTargetAtTime(value,context.currentTime,time)
+  function voice(buffer,level,pan,pitch,loop=false){
+    const source=context.createBufferSource(),gain=context.createGain(),stereo=context.createStereoPanner()
+    source.buffer=buffer
+    source.loop=loop
+    source.playbackRate.value=pitch
+    gain.gain.value=level
+    stereo.pan.value=pan
+    source.connect(gain).connect(stereo).connect(street)
+    source.start(0,loop?Math.random()*buffer.duration:0)
+    return (level,pitch=1,pan=0)=>{
+      ease(gain.gain,level)
+      ease(source.playbackRate,pitch)
+      ease(stereo.pan,pan)
+    }
+  }
+  const loop=buffer=>voice(buffer,0,0,1,true)
+  const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
+  const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
+  const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
+  const rain=loop(make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*Math.sin(27000*t)))
+  const stream=loop(make(4.6,(t,l,m,h)=>(1.5*l+.63*m+.29*h)*(.7+.2*Math.sin(7*t)+.1*Math.cos(17*t))
+    +.09*Math.sin(1700*t+12*Math.sin(71*t))*Math.sin(t*18)**12))
+  const voices=murmur(context),left=loop(voices),right=loop(voices)
+  const shoe=make(.23,(t,l,m,h)=>{
+    const heel=Math.max(0,t-.065)
+    return (.43*Math.sin(tau*124*t)+.89*m+.52*h)*Math.exp(-44*t)
+      +(l+.6*m+.29*h)*Math.min(1,heel*400)*Math.exp(-21*heel)
+  })
+  const crunch=make(.31,(t,l,m,h,a)=>(2.5*l+.91*m+.58*h+.12*a)*Math.sin(t*116)**2*Math.exp(-t*9))
+  const hoof=make(.22,(t,l,m,h)=>Math.exp(-t*28)*(.54*Math.sin(1100*t)+.41*Math.sin(2580*t)+.62*m+.3*h)
+    +.24*Math.sin(4900*t)*Math.exp(-45*t))
+  const wheels=loop(make(2.7,(t,l,m,h)=>(l*2.3+.35*m+.09*h)*(.88+.12*Math.sin(63*t))
+    +(.58*m+.39*h)*Math.sin(38*t)**12))
+  const bird=make(.86,t=>{
+    const u=t%.215
+    return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
+  })
+  const bell=make(5.1,t=>.24*Math.sin(1010*t)*Math.exp(-t)+
+    (.29*Math.sin(2043*t)+.22*Math.sin(2039*t))*Math.exp(-t*.82)
+    +(.22*Math.sin(2451*t)+.13*Math.sin(3084*t)+.22*Math.sin(4216*t))*Math.exp(-1.74*t))
+  const east=new Vector3(),last=new Vector3()
+  const pan=(x,z,d)=>clamp(((x-camera.position.x)*east.x+(z-camera.position.z)*east.z)/Math.max(2,d),-.88,.88)
+  let nearLeft,nearRight,cartLevel,cartPan,cartSpeed,snow,steps=0
+  const bearing=make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
+  let lastSpoke=0
+  let nextBird=0,nextBell=0,wasWalking=false
+  function foot(distance,side,pitch){
+    const level=.16/(1+distance*.56)
+    voice(snow?crunch:shoe,level,side,pitch)
+  }
+  function person(p,d,stepped){
+    const side=pan(p.x,p.z,d)
+    const weight=(p.talking?2.2:.46)*(1-smoothstep(d,4,31))
+    nearLeft+=weight*(1-side)
+    nearRight+=weight*(1+side)
+    if(stepped&&d<13)foot(d,side,random(.88,1.11)/p.scale)
+  }
+  function cart(x,z,d,beat,speed){
+    const level=Math.min(1,speed/1.7)/(1+(d/9)**1.65)
+    const side=pan(x,z,d)
+    if(level>cartLevel){
+      cartLevel=level;cartPan=side;cartSpeed=speed
+    }
+    if(beat&&d<49)voice(hoof,level*(snow?.13:.26),side,random(.86,1.12))
+  }
+  function finish(){
+    left(.16*nearLeft/(nearLeft+4),.93,-.58)
+    right(.16*nearRight/(nearRight+4),1.04,.58)
+    wheels(cartLevel*.16,cartSpeed/2.3,cartPan)
+  }
+  const listeners={person,cart,finish}
+  return (flight,walking,enclosed)=>{
+    const {position:eye}=camera,now=context.currentTime
+    east.set(1,0,0).applyQuaternion(camera.quaternion)
+    nearLeft=nearRight=cartLevel=cartPan=0
+    cartSpeed=2.3
+    snow=air.snow.value
+    const ground=1-smoothstep(eye.y,12,76)
+    const wet=air.wetness.value
+    ease(street.frequency,enclosed?640:snow?4300:15500)
+    ease(volume.gain,enclosed?.14:1)
+    const moved=eye.distanceTo(last)
+    if(walking&&wasWalking&&moved<1){
+      steps+=moved
+      if(steps>.81){
+        steps-=.81
+        foot(0,0,random(.9,1.08))
+      }
+    }else steps=.47
+    last.copy(eye)
+    wasWalking=walking
+
+    // A single linen helix with twelve radial battens per turn. Follow
+    // the animated rim, including the coast down after touching earth.
+    const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
+    const load=Math.min(1.42,spin/2.3)*(flight?.pilot?1:.73)
+    const sweep=.72+.28*Math.cos(phase)+.23*Math.cos(phase*12)
+    canvas(.27*load*sweep,.54+spin*.18,.29*Math.sin(phase))
+    hub(.16*load*(.84+.29*Math.cos(phase*6)),.48+spin*.22)
+    const spoke=Math.floor(phase*6/tau)
+    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*load,0,random(.82,1.05))
+    lastSpoke=spoke
+    wind(.031+.038*(1-ground)+.098*Math.min(1,travel/32),.81+Math.min(.5,travel/62))
+    rain(.115*wet)
+    const [a,b]=grid(eye.x,eye.z)
+    const bank=ground?Math.min(nearestBank(a,b)?.distance??6,signedDistance(a,b)):6
+    stream(.18*ground*(1-smoothstep(bank,-1,6)))
+    if(now>=nextBird){
+      nextBird=now+random(6,19)
+      if(!air.dusk.value&&!snow&&!wet&&ground>.7)
+        voice(bird,random(.009,.023),random(-.85,.85),random(.79,1.22))
+    }
+    // Occasional strokes from the modelled Carfax tower, on an illustrative clock.
+    const d=Math.hypot(towerX-eye.x,towerZ-eye.z,19-eye.y)
+    if(d<340&&now>=nextBell){
+      voice(bell,.17/(1+(d/88)**1.7),pan(towerX,towerZ,d),1)
+      nextBell=now+random(64,116)
+    }
+    return listeners
+  }
+}
+
+// One gesture-unlocked clock for street, flyer and train. The map and
+// background tabs fade every source together, then stop the audio thread.
+export function soundscape(camera,air){
+  const enabled=document.getElementById('sound')
+  let master,mix,standby,active=false
+  function unlock(){
+    if(!enabled.checked)return
+    if(!master){
+      const context=new AudioContext()
+      master=context.createGain()
+      master.gain.value=0
+      master.connect(context.destination)
+    }
+    if(!standby&&master.context.state!=='running')master.context.resume()
+  }
+  addEventListener('pointerup',unlock)
+  addEventListener('keydown',unlock)
+  enabled.onchange=()=>enabled.checked?unlock():quiet()
+  function quiet(){
+    if(!active)return
+    active=false
+    master.gain.setTargetAtTime(0,master.context.currentTime,.028)
+    standby=setTimeout(()=>master.context.suspend(),2200)
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
+  function frame(flight,walking,enclosed){
+    if(!master||!enabled.checked||document.hidden)return
+    if(!active){
+      clearTimeout(standby)
+      standby=null
+      active=true
+      if(master.context.state==='suspended')master.context.resume()
+      mix??=ambience(master,camera,air)
+      master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
+    }
+    return mix(flight,walking,enclosed)
+  }
+  return {frame,quiet,get output(){return active?master:null}}
+}

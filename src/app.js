@@ -55,6 +55,7 @@ import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
 import {streets} from './districts/central/streets.js'
 import {cart} from './activity/cart.js'
+import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -84,7 +85,7 @@ paving(s)
 traceBuildings(scene,s.footprints)
 const {inPlot,pavement}=plotscape(scene)
 await new Promise(requestAnimationFrame)
-const animate=life(s,elevation)
+const animate=life(s,elevation,free,air.uniforms)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z,elevation(x,z)))return false
@@ -175,7 +176,8 @@ const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const compare=surveyMap(scene,sun,renderer)
 const updateDetail=sceneDetail(scene)
-const train=shuttle(scene,camera,air.uniforms)
+const audio=soundscape(camera,air.uniforms)
+const train=shuttle(scene,camera,air.uniforms,audio)
 const toolbar=$('nav'),more=$('#more')
 function options(open){
   if(open&&!$('#blend').hidden)$('#survey').click()
@@ -452,7 +454,7 @@ function linkedView(){
 linkedView()
 addEventListener('hashchange',linkedView)
 renderer.setAnimationLoop(t=>{
-  if(guide.open){train.quiet();last=t;return}
+  if(guide.open){audio.quiet();last=t;return}
   if(last)adaptResolution(t-last)
   else $('#loading')?.remove()
   const seconds=last?Math.min(.25,(t-last)/1000):0
@@ -496,15 +498,18 @@ renderer.setAnimationLoop(t=>{
       camera.rotation.set(pitch,-yaw,0,'YXZ')
     }
   }
+  const walking=!nav.controls.enabled&&!flying&&!train.riding
+  const street=audio.frame(flying?aircraft.motion:null,walking,train.enclosed)
   train.controls(pos,flying,yaw)
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
   const {x,z}=focus,height=elevation(x,z)
   flow(t*.001)
   if(sun.castShadow){
     const lamps=shadows.select(camera)
-    const walkers=animate(t*.001,camera,lamps)
+    const walkers=animate(seconds,camera,lamps,street,walking)
     shadows.render(camera,lamps,walkers)
   }
+  street?.finish()
   const far=air.update(dt,x,height,z,distance)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)

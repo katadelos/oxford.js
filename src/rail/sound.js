@@ -1,29 +1,16 @@
+import {sampler,rate} from '../activity/samples.js'
 import {Vector3,MathUtils} from 'three'
 import {exhaustStride} from './engine.js'
 import {axleOffset,bogieOffset} from './coach.js'
 
 // Synthesised effects. Pressure, whistle pitch and the 40 ft spacing
 // between rail joints are illustrative. Wheel dimensions come from the stock.
-const joint=12.192,rate=24000,tau=2*Math.PI
+const joint=12.192,tau=2*Math.PI
 const axles=[-bogieOffset-axleOffset,-bogieOffset+axleOffset,bogieOffset-axleOffset,bogieOffset+axleOffset]
 const accents=[1,.69,.86,.69]
 const {smoothstep}=MathUtils
 function samples(context){
-  // Split the turbulent noise into low rumble, body and air. Store the
-  // short sounds once so individual wheels need no real-time filters.
-  function make(seconds,voice){
-    const buffer=context.createBuffer(1,Math.ceil(seconds*rate),rate)
-    const data=buffer.getChannelData(0)
-    let low=0,mid=0,high=0
-    for(let i=0;i<data.length;i++){
-      const n=Math.random()*2-1,t=i/rate
-      low+=(n-low)*.022
-      mid+=(n-mid)*.17
-      high+=(n-high)*.53
-      data[i]=voice(t,low,mid-low,high-mid,n-high)*Math.min(1,(seconds-t)*100)
-    }
-    return buffer
-  }
+  const make=sampler(context)
   const hiss=make(3.7,(t,l,m,h,a)=>1.26*l+(.45*m+.66*h+.29*a)*(1+.17*Math.sin(5*t)+.08*Math.sin(11*t)))
   const rolling=make(4.1,(t,l,m,h)=>(3*l+.36*m+.082*h)*(1+.11*Math.sin(29*t)))
   const beat=make(.33,(t,l,m,h,a)=>{
@@ -53,13 +40,13 @@ function samples(context){
   return {hiss,rolling,beat,clack,whistle}
 }
 
-function mixer(context,camera,cars,engines,centre,topSpeed){
-  const sounds=samples(context)
+function mixer(output,camera,cars,engines,centre,topSpeed){
+  const context=output.context,sounds=samples(context)
   const cabin=context.createBiquadFilter(),master=context.createGain()
   cabin.type='lowpass'
   cabin.Q.value=-3
   master.gain.value=0
-  cabin.connect(master).connect(context.destination)
+  cabin.connect(master).connect(output)
   const right=new Vector3(),offset=new Vector3()
   const ease=(param,value)=>param.setTargetAtTime(value,context.currentTime,.045)
 
@@ -142,34 +129,15 @@ function mixer(context,camera,cars,engines,centre,topSpeed){
   return {update,quiet,whistle}
 }
 
-export function railSound(camera,cars,engines,centre,topSpeed){
+export function railSound(audio,camera,cars,engines,centre,topSpeed){
   const enabled=document.getElementById('trainSound')
-  let context,mix,standby
-  function unlock(){
-    if(!enabled.checked)return
-    context??=new AudioContext()
-    if(!standby&&context.state!=='running')context.resume()
-  }
-  addEventListener('pointerup',unlock)
-  addEventListener('keydown',unlock)
-  enabled.onchange=()=>enabled.checked?unlock():quiet()
-  function quiet(){
-    mix?.quiet()
-    // Let even the longest whistle expire under the fade before sleeping.
-    if(context&&!standby)standby=setTimeout(()=>context.suspend(),2100)
-  }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
+  let mix
   function update(distance,speed,direction,inside,outside){
-    if(!enabled.checked||!context||document.hidden)return
+    if(!enabled.checked||!audio.output)return mix?.quiet()
     const range=camera.position.distanceTo(cars[1].group.position)
-    if(range>=360)return quiet()
-    if(standby){
-      clearTimeout(standby)
-      standby=null
-      context.resume()
-    }
-    mix??=mixer(context,camera,cars,engines,centre,topSpeed)
+    if(range>=360)return mix?.quiet()
+    mix??=mixer(audio.output,camera,cars,engines,centre,topSpeed)
     mix.update(distance,speed,direction,inside,outside,range)
   }
-  return {update,quiet,whistle:i=>mix?.whistle(i)}
+  return {update,whistle:i=>mix?.whistle(i)}
 }

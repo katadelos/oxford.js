@@ -73,6 +73,7 @@ export function flight(scene,camera,free,elevation,touch){
   const eye=new T.Vector3(-.62,1.615,-.155)
   const readout=document.querySelector('#instruments'),view=document.querySelector('#viewpoint')
   const action=document.querySelector('#mode')
+  const motion={spin:0,phase:0,travel:0,pilot:false}
   let heading,turn,look,tilt,inside,range,grounded,approach,notice=0
 
   function clear(x,z){
@@ -278,7 +279,10 @@ export function flight(scene,camera,free,elevation,touch){
     const bank=smoothstep(altitude,0,2)
     frame.rotation.set(bank*(pitch+.012*Math.sin(time*1.7)),-heading,-bank*turn*(.036+travel*.003),'YXZ')
     card.rotation.z=heading-angle
-    animate(dt,time,travel,velocity.y,grounded,altitude)
+    motion.spin=animate(dt,time,travel,velocity.y,grounded,altitude)
+    motion.phase+=dt*motion.spin
+    motion.travel=travel
+    motion.pilot=inside
     updateCamera()
     notice-=dt
     let label=Math.ceil(altitude)+' m · '+Math.round(travel*3.6)+' km/h'
@@ -294,6 +298,6 @@ export function flight(scene,camera,free,elevation,touch){
     if(readout.textContent!==label)readout.textContent=label
     return heading
   }
-  return {board,land,travelTo,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
+  return {motion,board,land,travelTo,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
     hide(){approach=null;frame.visible=false}}
 }

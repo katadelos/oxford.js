@@ -1,3 +1,4 @@
+import {traffic} from './traffic.js'
 import {grandpontRoads} from '../districts/west/grandpont.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
 import {hinkseyRoads} from '../districts/west/hinksey.js'
@@ -8,13 +9,14 @@ import {gilesRoads} from '../survey/gilesSurvey.js'
 import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
 import {world,angle,aldatesLine,broad,newWalk} from '../survey/southRoads.js'
+import {lane,path,pavement,journey} from './routes.js'
 import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
-export function life(s,elevation) {
+export function life(s,elevation,free,air) {
   const group=new THREE.Group()
   const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
-    new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry()]
+    new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
     .map(geometry=>({geometry,count:0}))
   const coats=['#423934','#2c3441','#52423a','#373739','#5d443a','#3c423d']
   const gowns=['#5a3036','#3c5452','#534357','#334357','#6d5033']
@@ -22,14 +24,20 @@ export function life(s,elevation) {
   const skin=['#c69272','#bc8664','#d3a485','#b78260']
   const linen='#e5d9bc', black='#252222'
   const people=[]
-  function person(x,z,heading,vendor=false,distance=0){
+  function person(x,z,heading,vendor=false,route=null,place=0,market=false){
     const id=people.length, lady=id%3===1||id%7===2
-    const suit=vendor?'#60707b':lady?gowns[id%5]:coats[id%6]
+    const scholar=!vendor&&!lady&&id%6===3,casework=!vendor&&!scholar&&id%4===2
+    const suit=scholar?'#24232a':vendor?'#60707b':lady?gowns[id%5]:coats[id%6]
     const hat=vendor?linen:lady?gowns[(id+2)%5]:black
     const face=skin[id%4], locks=hair[id%5]
     const parts=[]
-    people.push({x,z,heading,distance,parts,scale:(lady?.93:.99)+(id*7%11)*.007,phase:id*2.39})
+    const pace=.94+.057*(id*7%11),wait=1.8+id*13%6
+    const offset=route?place*2*((route.length-2)/pace+.8+wait):0
+    const umbrella=route&&!market&&!casework&&id%3!==0
+    people.push({id,x,z,heading,route,pace,wait,offset,parts,market,umbrella,casework,delay:0,yielding:false,
+      scale:(lady?.91:.97)+(id*7%11)*.009,phase:id*2.39,talking:!route})
     function part(type,c,x,y,z,w,h,d,joint=0){
+      if(!joint&&y>1.49)joint=3
       const b=batches[type]
       b.count++
       const matrix=new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
@@ -39,7 +47,8 @@ export function life(s,elevation) {
     oval(suit,0,1.19,0,.21,.341,.155)
     oval(suit,0,1.34,0,.246,.136,.146)
     if(lady){
-      part(2,suit,0,.563,0,.353,.89,.313)
+      part(2,suit,0,.563,0,.353,.89,.313,4)
+      tube(hat,0,.155,0,.351,.044,.314,4)
       tube(black,0,1,0,.188,.064,.153)
     }else part(2,suit,0,.9,0,.235,.302,.184)
     if(vendor){
@@ -50,6 +59,17 @@ export function life(s,elevation) {
       oval('#713429',0,1.393,.164,.061,.026,.019)
       for(const y of [1.08,1.16,1.24])oval('#ae9263',0,y,.155,.013,.013,.012)
     }
+    if(scholar)part(2,'#222128',0,.948,-.124,.287,.93,.155)
+    if(casework){
+      part(3,'#6b3e26',.315,.544,.08,.144,.32,.46,-1)
+      for(const k of [-1,1])part(3,'#39281c',.315,.544,.08+k*.136,.155,.33,.023,-1)
+      part(3,'#30231a',.294,.746,.08,.039,.119,.122,-1)
+    }
+    if(umbrella){
+      tube('#654331',.26,1.444,.17,.012,1.31,.012,5)
+      part(4,id%2?'#36343b':'#253a40',.26,2.004,.17,.651,.252,.651,5)
+      tube('#473228',.26,2.157,.17,.019,.096,.019,5)
+    }
     tube(linen,0,1.457,0,.101,.094,.094)
     oval(face,0,1.594,.02,.114,.151,.124)
     oval(locks,0,1.644,-.024,.123,.123,.118)
@@ -58,14 +78,23 @@ export function life(s,elevation) {
       oval(black,d*.046,1.614,.135,.009,.007,.005)
       oval(face,d*.113,1.589,.009,.02,.032,.021)
       const leg=d*2, arm=-d
-      if(!lady) tube('#393634',d*.104,.445,0,.086,.769,.082,leg)
-      oval(black,d*.104,.073,.064,.086,.068,.155,leg)
+      if(!lady){
+        tube('#393634',d*.104,.628,0,.086,.446,.082,leg)
+        tube('#393634',d*.104,.255,0,.079,.412,.079,d*6)
+      }
+      oval(black,d*.104,.073,.064,.086,.068,.155,d*6)
       oval(suit,d*.243,1.197,0,.081,.233,.092,arm)
       oval(suit,d*.254,.938,.054,.068,.169,.075,arm)
       oval(face,d*.255,.798,.092,.054,.089,.049,arm)
     }
     if(!lady && id%4) oval(locks,0,1.548,.139,.066,.021,.017)
     if(lady)oval(locks,0,1.576,-.131,.085,.089,.079)
+    if(scholar){
+      tube(black,0,1.747,0,.128,.115,.122)
+      part(3,black,0,1.807,0,.329,.017,.329)
+      tube('#b79861',-.164,1.741,.025,.009,.149,.009)
+      return
+    }
     const brim=vendor?.137:lady?.215:.173
     tube(hat,0,1.697,0,brim,.024,brim)
     if(id%4===0&&!vendor&&!lady)tube(hat,0,1.784,0,.132,.174,.136)
@@ -74,7 +103,9 @@ export function life(s,elevation) {
     if(lady)oval('#c49a90',.119,1.749,.07,.045,.043,.044)
   }
   function inMarket(x,z,heading,vendor=false,distance=0){
-    person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,distance)
+    const at=v=>world(...marketGrid(x,v))
+    const route=distance?path([at(z-distance),at(z+distance)]):null
+    person(...at(z),heading-marketAngle-angle,vendor,route,(people.length*.381966)%1,true)
   }
   for(const [row,x] of aisles.entries()){
     for(const d of [-1,1]){
@@ -86,22 +117,29 @@ export function life(s,elevation) {
       inMarket(x+.65*d,-23*d,0,false,7)
     }
   }
-  // Walkers keep to one straight section of each kerb or avenue.
-  function walkers(route,offset,count){
-    for(let i=1;i<route.length;i++){
-      const [a,b]=route[i-1],[c,d]=route[i]
-      const u=c-a,v=d-b,L=Math.hypot(u,v)
-      if(L<20)continue
-      for(let j=0;j<count;j++){
-        const side=(j+i)%2?1:-1,t=(j+.5)/count
-        const [x,z]=world(a+u*t+v/L*offset*side,b+v*t-u/L*offset*side)
-        person(x,z,Math.atan2(u,v)-angle,false,L*.38/count)
+  // Follow each surveyed pavement around corners, including short
+  // segments. A mix of speeds and wait times breaks up regular spacing.
+  function walkers(line,offset,count){
+    if(line.length<2)return
+    for(const side of [1,-1]){
+      const points=lane(line,side*offset),route=pavement(points,free)
+      if(route.length<9)continue
+      const n=Math.max(1,Math.round(route.length*count/58))
+      for(let j=0;j<n;j++){
+        const place=(j+.18+.61*(people.length*.618034%1))/n
+        person(...points[0],0,false,route,place)
       }
     }
   }
   for(const i of [0,2,4,6,8]){
     const [line,w]=marketRoads[i]
-    walkers(line,w/2-.76,2)
+    walkers(line,w/2+.68,i===0||i===2?5:3)
+  }
+  // Small conversations at opposite sides of Carfax and Broad Street.
+  for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,68.7,1.8],[304,220,.5]]){
+    const [x,z]=world(a,b)
+    person(x,z,h)
+    person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
   }
   walkers(northRoads[3][0],4.59,3)
   walkers(northRoads[13][0],5.96,2)
@@ -112,6 +150,12 @@ export function life(s,elevation) {
   for(const [line,w] of plainStreets)walkers(line,w/2+.91,2)
   walkers([[558.44,129.64],[565.72,157.33],[573.12,184.77]],.52,1)
   walkers([[601.15,122.51],[608.73,151.7],[617.07,179.56]],1.69,1)
+  // Along the open strips of both GWR platforms, inside the coping.
+  for(const u of [-8.56,8.56]){
+    const line=[32,178].map(v=>[-571.6+(u+.196*v)/Math.hypot(1,.196),(v-.196*u)/Math.hypot(1,.196)])
+    const route=pavement(lane(line,0),free)
+    for(let i=0;i<6;i++)person(...world(...line[0]),0,false,route,(i+.27)/6)
+  }
   // The forecourt, Osney pavements, gravel walks and village lanes.
   walkers([[-499,228],[-500,206],[-503,187],[-508.7,157],[-513.9,130],[-520,98]],1.9,2)
   walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
@@ -147,6 +191,7 @@ export function life(s,elevation) {
     [29,71,-1.35],[33,79,2.73],[43,79,3.24],[55,81,.12],[70,81,.22],
     [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
     person(...world(a,b),heading-angle)
+  const carts=traffic(batches,elevation)
   for(const b of batches){
     b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial(),b.count)
     b.mesh.frustumCulled=false
@@ -158,58 +203,143 @@ export function life(s,elevation) {
     b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     group.add(b.mesh)
   }
+  // Ground contact moves with the feet even between cached sun passes.
+  const patch=new THREE.RingGeometry(0,1,14,3).rotateX(-Math.PI/2)
+  const rgba=[],vertices=patch.attributes.position
+  for(let i=0;i<vertices.count;i++){
+    const r=Math.hypot(vertices.getX(i),vertices.getZ(i))
+    rgba.push(0,0,0,.47*Math.max(0,1-r)**1.35)
+  }
+  patch.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4))
+  const shadows=new THREE.InstancedMesh(patch,new THREE.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthWrite:false
+  }),people.length+48)
+  shadows.userData.level=true
+  shadows.frustumCulled=false
+  group.add(shadows)
+  function shade(x,y,z,w,d,yaw){
+    local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
+    shadows.setMatrixAt(shadows.count++,local)
+  }
   group.traverse(o=>o.userData.surveyed=true)
   s.add(group)
   const root=new THREE.Matrix4(), local=new THREE.Matrix4(), rotation=new THREE.Matrix4()
   const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),1.35)
   const scale=new THREE.Vector3()
-  function pose(p,x,y,z,phase,travel,distance){
-    const walking=p.distance>0
-    const yaw=p.heading+(walking?Math.PI/2*(1-Math.tanh(12*Math.cos(phase))):0)
-    const stride=walking?Math.sin(travel*5.3)*Math.min(1,Math.abs(Math.cos(phase))*4):0
-    root.makeRotationY(yaw).scale(scale.setScalar(p.scale))
-    root.setPosition(x,y+.018*stride*stride,z)
+  const {damp,smoothstep,clamp}=THREE.MathUtils
+  const hip=new THREE.Matrix4()
+  let time=0
+  function swing(m,pivot,angle){
+    m.makeRotationX(angle)
+    m.setPosition(0,pivot*(1-m.elements[5]),-pivot*m.elements[6])
+    return m
+  }
+  function pose(p){
+    const {x,y,z,gait,heading,step,distance}=p
+    const stride=Math.sin(step)*gait,beat=time+p.phase
+    const breath=Math.sin(beat*2.08)
+    const rain=air.wetness.value&&p.umbrella
+    const talk=p.talking||gait<.1
+    const gesture=talk?smoothstep(Math.sin(beat*1.39),.37,.99):0
+    root.makeRotationY(heading+.045*stride).scale(scale.setScalar(p.scale))
+    root.setPosition(x,y-.034*stride*stride+.004*(1+breath),z)
+    if(distance<60)shade(x,y,z,.49,.65,heading)
     for(const part of p.parts){
       const {b,color,matrix,joint,size}=part
       if(size*1000<distance)continue
-      if(joint && walking){
-        const pivot=Math.abs(joint)===2?.86:1.34
-        rotation.makeRotationX(joint*stride*(pivot<1?.164:.36))
-        rotation.setPosition(0,pivot*(1-rotation.elements[5]),-pivot*rotation.elements[6])
-        local.multiplyMatrices(rotation,matrix).premultiply(root)
-      }else local.multiplyMatrices(root,matrix)
+      if(joint===5&&!rain)continue
+      if(joint===3){
+        rotation.makeRotationY(p.look+.19*Math.sin(.92*beat))
+        rotation.multiply(swing(hip,1.46,.042*breath+.087*gesture))
+      }else if(joint===4){
+        swing(rotation,1,.084*stride)
+      }else if(Math.abs(joint)===6){
+        const sign=Math.sign(joint)
+        swing(rotation,.86,sign*stride*.36)
+        rotation.multiply(swing(hip,.437,.53*gait*Math.max(0,-sign*Math.cos(step))))
+      }else if(Math.abs(joint)===2){
+        swing(rotation,.86,joint*stride*.18)
+      }else if(Math.abs(joint)===1){
+        const held=joint<0&&(p.casework||rain)
+        swing(rotation,1.34,held?(rain?-.14:.043*stride):
+          joint*stride*.45+.027*breath-(joint>0?.73:.29)*gesture)
+      }else rotation.identity()
+      local.multiplyMatrices(rotation,matrix).premultiply(root)
       const index=b.mesh.count++
       b.mesh.setMatrixAt(index,local)
       b.mesh.setColorAt(index,color)
     }
   }
-  return (t,camera,lamps)=>{
-    const casters=[],visible=[]
-    // Keep each walk on its absolute timeline, but only pose and upload the
-    // people visible directly or casting into a visible pool of light.
+
+  // Look towards passers-by and give them room, even when the approaching
+  // person is behind the camera. Only test nearby walkers for avoidance.
+  function pass(p,eye,walking,near,dt){
+    const c=Math.cos(p.heading),s=Math.sin(p.heading)
+    let turn=0,side=0
+    function avoid(x,z,r,id=-1){
+      const dx=x-p.x,dz=z-p.z,across=dx*c-dz*s,ahead=dx*s+dz*c
+      if(ahead<-.7||ahead>2.1||Math.abs(across)>r)return
+      const left=Math.abs(across)<.06?p.id>id:across<0
+      const room=(left?1:-1)*(r-Math.abs(across))*(1-smoothstep(Math.abs(ahead),.4,2.1))
+      if(Math.abs(room)>Math.abs(side))side=room
+    }
+    if(walking&&Math.abs(eye.y-p.y-1.6)<1.1){
+      const dx=eye.x-p.x,dz=eye.z-p.z
+      const angle=Math.atan2(dx*c-dz*s,dx*s+dz*c)
+      if(Math.abs(angle)<1.85)turn=clamp(angle,-.78,.78)*(1-smoothstep(p.distance,2,5))
+      avoid(eye.x,eye.z,.92)
+    }
+    p.look=damp(p.look??0,turn,6,dt)
+    if(!p.route)return
+    for(const q of near){
+      if(q!==p&&Math.abs(q.y-p.y)<.6)avoid(q.baseX,q.baseZ,q.route?.68:.83,q.id)
+    }
+    if(side&&!free(p.x+c*side,p.z-s*side))side=0
+    p.shift=damp(p.shift??0,side,7,dt)
+    p.x+=c*p.shift;p.z-=s*p.shift
+  }
+  return (dt,camera,lamps,street,walking)=>{
+    const casters=[],visible=[],near=[],localPeople=[]
+    const eye=camera.position
+    time+=dt
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    shadows.count=0
     for(const {mesh} of batches)mesh.count=0
     for(const p of people){
-      const walking=p.distance>0
-      const range=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)
-      if(range>240+p.distance||camera.position.y>260)continue
-      const phase=walking?t*1.08/p.distance+p.phase:0
-      const travel=p.distance*Math.sin(phase)
-      const x=p.x+Math.sin(p.heading)*travel,z=p.z+Math.cos(p.heading)*travel
-      const y=elevation(x,z)
-      bounds.center.set(x,y+.94,z)
-      const casting=lamps.length>0&&lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
+      if(eye.y>260||air.night.value&&(p.market?p.id%5!==0:p.route&&p.id*17%29<12))continue
+      if(p.yielding)p.delay+=dt
+      const state=p.route?journey(p,time-p.delay,eye):p
+      if((eye.x-state.x)**2+(eye.z-state.z)**2>240**2)continue
+      p.x=state.x;p.z=state.z;p.heading=state.heading
+      p.gait=p.yielding?0:state.gait??0;p.step=state.phase??0
+      p.yielding=false
+      p.y=elevation(p.x,p.z)
+      bounds.center.set(p.x,p.y+.94,p.z)
+      p.distance=eye.distanceTo(bounds.center)
+      if(p.distance>240)continue
+      if(p.distance<16){p.baseX=p.x;p.baseZ=p.z;near.push(p)}
+      localPeople.push(p)
+    }
+    for(const p of localPeople){
+      if(p.distance<14)pass(p,eye,walking,near,dt)
+      else {p.look=0;p.shift=0}
+      if(p.distance<31&&street){
+        const beat=Math.floor(p.step/Math.PI+.5)
+        street.person(p,p.distance,p.gait>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat)
+        p.lastBeat=beat
+      }
+      bounds.center.set(p.x,p.y+.94,p.z)
+      const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
       if(casting)casters.push(bounds.center.clone())
       else if(!view.intersectsSphere(bounds))continue
-      const distance=camera.position.distanceTo(bounds.center)
-      if(distance>240)continue
-      if(casting||!lamps.length)pose(p,x,y,z,phase,travel,distance)
-      else visible.push({p,x,y,z,phase,travel,distance})
+      if(casting||!lamps.length)pose(p)
+      else visible.push(p)
     }
+    carts(dt,eye,view,street,air.night.value,walking,shade,lamps,casters,localPeople)
     // Depth draws only need the leading instances under active lamps.
     for(const {mesh} of batches)mesh.userData.shadowCount=mesh.count
-    for(const v of visible)pose(v.p,v.x,v.y,v.z,v.phase,v.travel,v.distance)
+    for(const p of visible)pose(p)
     for(const {mesh} of batches){
       if(!mesh.count)continue
       for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
@@ -218,6 +348,7 @@ export function life(s,elevation) {
         attribute.needsUpdate=true
       }
     }
+    shadows.instanceMatrix.needsUpdate=true
     return casters
   }
 }

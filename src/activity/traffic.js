@@ -1,0 +1,138 @@
+import * as T from 'three'
+import {tradeCart} from './cart.js'
+import {marketRoads} from '../survey/marketSurvey.js'
+import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
+import {aldatesLine} from '../survey/southRoads.js'
+import {lane,path} from './routes.js'
+
+// Illustrative delivery rounds on the surveyed carriageways. Join the
+// left-hand lanes with half circles where the street opens out.
+function round(line,width){
+  const out=lane(line,width),back=lane(line,-width).reverse()
+  function turn(points){
+    const [x,z]=points.at(-1),[u,v]=points.at(-2)
+    const angle=Math.atan2(z-v,x-u),arc=[]
+    for(let i=1;i<12;i++){
+      const t=angle+i*Math.PI/12
+      arc.push([x+width*(Math.sin(t)-Math.sin(angle)),z-width*(Math.cos(t)-Math.cos(angle))])
+    }
+    return arc
+  }
+  return path([...out,...turn(out),...back,...turn(back),out[0]])
+}
+
+// Retain the same instance batches as the pedestrians and their moving
+// shadows. Only the joint transforms change between frames.
+function model(batches,colour,coat,loaded){
+  const pieces=[]
+  let joint=0
+  const axis=new T.Vector3(0,1,0),q=new T.Quaternion()
+  function shape(type,x,y,z,w,h,d,tint){
+    const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(w,h,d))
+    pieces.push({batch:batches[type],matrix,colour:new T.Color(tint),joint,size:Math.max(w,h,d)})
+    q.identity()
+  }
+  tradeCart({
+    box:(...args)=>shape(3,...args),ball:(...args)=>shape(0,...args),
+    cyl(x,y,z,r,R,h,tint,n,rz=0,rx=0){
+      q.setFromEuler(new T.Euler(rx,0,rz))
+      shape(1,x,y,z,r,h,R,tint)
+    },
+    beam(x,y,z,u,v,w,size,tint){
+      const dir=new T.Vector3(u-x,v-y,w-z),l=dir.length()
+      q.setFromUnitVectors(axis,dir.normalize())
+      shape(3,(x+u)/2,(y+v)/2,(z+w)/2,size,l,size,tint)
+    }
+  },i=>joint=i,colour,coat,loaded)
+  return pieces
+}
+
+const tau=Math.PI*2
+const bones=Array.from({length:11},()=>new T.Matrix4()),matrix=new T.Matrix4()
+function pivot(m,x,y,r){
+  m.makeRotationZ(r)
+  return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
+}
+function draw(cart,x,y,z,yaw,grade,d){
+  const {travel,pieces}=cart
+  const phase=travel*tau/2.14,weight=cart.pace/cart.speed
+  const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
+  pivot(bones[1],0,.73,-travel/.73).premultiply(root)
+  // Four-beat walk. The hooves fold up on the return stroke.
+  for(let i=2;i<=8;i+=2){
+    const hind=i===2||i===6,hip=hind?2.29:3.45
+    const t=phase+(i>=6?Math.PI:0)+(hind?0:Math.PI/2)
+    const lift=Math.max(0,Math.cos(t))
+    pivot(bones[i],hip,1.08,weight*(-.31*Math.sin(t)+.27*lift)).premultiply(root)
+    pivot(bones[i+1],hip+(hind?-.19:.04),.58,-.63*lift*weight).premultiply(bones[i])
+  }
+  pivot(bones[10],3.61,1.67,.062*Math.sin(2*phase)).premultiply(root)
+  for(const {batch,matrix:local,colour,joint,size} of pieces){
+    if(size*800<d)continue
+    const i=batch.mesh.count++
+    batch.mesh.setMatrixAt(i,matrix.multiplyMatrices(bones[joint],local))
+    batch.mesh.setColorAt(i,colour)
+  }
+}
+
+export function traffic(batches,elevation){
+  const models=[model(batches,'#294539','#683f29',true),model(batches,'#69322b','#43332b',false),
+    model(batches,'#30435a','#987156',false)]
+  const carts=[]
+  function service(route,count,speed){
+    const first=carts.length
+    for(let i=0;i<count;i++){
+      const pieces=models[carts.length%models.length]
+      for(const piece of pieces)piece.batch.count++
+      const next=first+(i+1)%count
+      carts.push({route,pieces,speed,pace:speed,next,start:(i+.18)*route.length/count,travel:0})
+    }
+  }
+  service(round([...northRoads[1][0].slice(1,-1),...northRoads[3][0].slice(0,-1),
+    ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),16,1.95)
+  service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),4,1.74)
+  const bounds=new T.Sphere(new T.Vector3(),3.5)
+  return (dt,eye,view,street,night,walking,shade,lamps,casters,people)=>{
+    for(const [i,cart] of carts.entries()){
+      if(night&&i%3){cart.travel+=dt*cart.speed;continue}
+      const {route,speed,start,travel}=cart
+      const rear=route.at((start+travel)%route.length)
+      const dx=eye.x-rear.x,dz=eye.z-rear.z
+      if(dx*dx+dz*dz>150**2){cart.pace=speed;cart.travel+=dt*speed;continue}
+      const horse=route.at((start+travel+2.91)%route.length)
+      const yaw=Math.atan2(rear.z-horse.z,horse.x-rear.x)
+      const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
+      const ahead=dx*Math.cos(yaw)-dz*Math.sin(yaw)
+      const blocked=walking&&Math.abs(eye.y-y)<3&&ahead>3&&ahead<7&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.24
+      const lead=carts[cart.next]
+      const gap=(lead.start+lead.travel-start-travel+route.length)%route.length
+      const stop=blocked||gap<8&&(!night||cart.next%3===0)
+      cart.pace=T.MathUtils.damp(cart.pace,stop?0:speed,stop?5:1.7,dt)
+      cart.travel+=dt*cart.pace
+      const beat=Math.floor(travel/.535)!==Math.floor(cart.travel/.535)
+      bounds.center.set(horse.x,h+1,horse.z)
+      const d=eye.distanceTo(bounds.center)
+      // People approaching from the side wait at the kerb until the
+      // back wheel passes. Anyone already in the lane keeps crossing.
+      if(d<44)for(const p of people){
+        if(!p.route||Math.abs(p.y-y)>1)continue
+        const u=p.x-rear.x,v=p.z-rear.z
+        const along=u*Math.cos(yaw)-v*Math.sin(yaw)
+        const across=u*Math.sin(yaw)+v*Math.cos(yaw)
+        const towards=Math.cos(p.heading-yaw)
+        if(along> -2&&along<8&&Math.abs(across)>1.34&&Math.abs(across)<2.5&&towards*across<-.77)
+          p.yielding=true
+      }
+      if(d<50&&cart.pace>.1)street?.cart(horse.x,horse.z,d,beat,cart.pace)
+      const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
+      if(casting)casters.push(bounds.center.clone())
+      if(d<140&&(casting||view.intersectsSphere(bounds))){
+        draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),d)
+        if(d<70){
+          shade(rear.x,y,rear.z,1.87,1.46,yaw)
+          shade(horse.x,h,horse.z,1.71,.79,yaw)
+        }
+      }
+    }
+  }
+}

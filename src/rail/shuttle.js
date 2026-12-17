@@ -53,7 +53,7 @@ function station(x,z){
 }
 export const stationView=['Oxford station',...platformPoint(-3.04,-18.4),T.MathUtils.radToDeg(.39-bearing),1.65,0]
 
-export function shuttle(scene,camera,air){
+export function shuttle(scene,camera,air,audio){
   const train=new T.Group()
   scene.add(train)
   const cars=Array.from({length:count},(_,i)=>coach(i,count,air.dusk))
@@ -76,7 +76,7 @@ export function shuttle(scene,camera,air){
   let leg=0,distance=0,speed=0,wait=30,opening=1
   let passenger=null,outside=false,azimuth=0
   const centre=i=>(i+.5)*coachLength-half
-  const sound=railSound(camera,cars,engines,centre,topSpeed)
+  const sound=railSound(audio,camera,cars,engines,centre,topSpeed)
   const whistleButton=document.getElementById('whistle')
   const index=z=>clamp(Math.floor((z+half)/coachLength),0,count-1)
   const docked=()=>distance===0&&wait>0
@@ -377,6 +377,7 @@ export function shuttle(scene,camera,air){
     }
   }
   return {step,display,interact,ride,controls,walk,entry,clear,alight,leave,toggle,nextTrain,board,available,
-    quiet:sound.quiet,whistle:()=>sound.whistle(passenger?.cab?.i??(direction()>0?1:0)),
+    get enclosed(){return !!passenger&&!outside&&!passenger.cab},
+    whistle:()=>sound.whistle(passenger?.cab?.i??(direction()>0?1:0)),
     get riding(){return !!passenger},get outside(){return outside}}
 }

@@ -34,7 +34,7 @@ for(const line of channels)for(let i=1;i<line.length;i++){
   banks.add({a,b,r,u,v,dr:R-r,length2:u*u+v*v},
     Math.min(a,c)-pad,Math.min(b,d)-pad,Math.max(a,c)+pad,Math.max(b,d)+pad)
 }
-function signedDistance(x,z){
+export function signedDistance(x,z){
   const nearby=banks.at(x,z)
   if(!nearby)return 100
   let best=100

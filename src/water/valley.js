@@ -243,7 +243,7 @@ function lakeDistance(x,z,outline){
   }
   return inside?-d:d
 }
-function nearestBank(x,z,grading=false){
+export function nearestBank(x,z,grading=false){
   let distance=6,y,lock=false
   if(x>-315&&x< -154&&z> -100&&z<36){
     distance=lakeDistance(x,z,worcesterLake)

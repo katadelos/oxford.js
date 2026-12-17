@@ -34,13 +34,19 @@ Open **Map** (**G**) to explore Oxford. Drag to pan and pinch or scroll to zoom.
 
 For the historic survey overlay, choose **More controls → OS map** (**M**).
 
+## Street life and sound
+
+Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Pedestrians follow the bends in the pavements, pause, gesture and give way. Fewer people are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
+
+A click, tap or keypress starts the sound. Footsteps, hoofbeats, wheels and crowd murmur follow nearby activity, including people behind you. Listen for water by the banks, occasional birds in daylight and a bell near Carfax. The flyer's sail and hub follow its rotation, with more wind as you pick up speed. **More controls → Sound** mutes everything. The illustrated map pauses playback. All sounds are synthesised locally and work offline.
+
 ## Riding the Great Western Railway
 
 Choose **Train** (**T**) or **Oxford station** to start on the west platform with a train ready to board. Walk through an open door or choose **Board train** (**B**). The train leaves automatically, reverses near each end of the 5.94 km line and stops at Oxford in both directions. Choose **Alight** at Oxford to step back onto the platform. If the train is away, **Next train** skips the wait.
 
 Walk with **WASD** or the touch stick and drag to look around. Follow the side corridor through all three carriages. Use the highlighted action (**E**) to sit down, stand up or open a lavatory. At either end, face the end door and choose **Open engine door**, then **Enter cab**. The cab view moves you across the coal bunker to the footplate. **R** operates the second door or gate control when shown. **C** switches between the interior and an outside view. **Orbit** leaves the train camera.
 
-After a click, tap or keypress, you can hear the engines and wheels as the train passes. The whistle sounds before departure and on approach to Oxford. Press **H** aboard or choose **Whistle** in either cab to sound it yourself. Carriages muffle the sound. Switch off **More controls → Train sounds** to mute it. The sounds are synthesised locally and work offline.
+The whistle sounds before departure and on approach to Oxford. Press **H** aboard or choose **Whistle** in either cab to sound it yourself. Carriages muffle the engines, wheels and sounds from outside. Switch off **More controls → Train sounds** to mute the railway separately.
 
 The early 1908 reconstruction pairs GWR small Prairie tanks with Dean C8 corridor thirds. The train formation, timetable and reversals on one track are illustrative. The [Oxford district railmotor services](https://www.culhamticketoffice.co.uk/bits/lost.html) used different stock. The route follows the OS plans with gradients estimated from Environment Agency terrain profiles. The precise historical levels, pointwork, cab and carriage fittings are uncertain.
 
