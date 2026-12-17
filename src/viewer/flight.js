@@ -5,6 +5,7 @@ import {heightAt} from '../landscape/terrain.js'
 import {spatialIndex} from '../core/spatial.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
+const ceiling=450
 // Walking footprints alone admit covered passages. Keep the actual bearings
 // of roofs and walls so a diagonal terrace doesn't close the street below.
 function skyline(scene){
@@ -45,7 +46,7 @@ function skyline(scene){
   }
 }
 
-export function flight(scene,camera,free,elevation){
+export function flight(scene,camera,free,elevation,touch){
   const roof=skyline(scene)
   const {frame,head,card,animate}=aerialScrew()
   frame.visible=false
@@ -81,7 +82,10 @@ export function flight(scene,camera,free,elevation){
     camera.near=inside?.045:.23
     camera.updateProjectionMatrix()
     head.visible=!on
-    view.textContent=on?'Chase view':'Pilot view'
+    view.querySelector('span').textContent=on?'Chase view':'Pilot view'
+    view.title=on?'Chase view (C)':'Pilot view (C)'
+    view.setAttribute('aria-label',view.title)
+    if(approach)approach.follow=false
     look=0
     tilt=on?-.39:-.16
   }
@@ -103,24 +107,45 @@ export function flight(scene,camera,free,elevation){
     heading=bearing-look
     return true
   }
+  function disengage(keepLeft=false){
+    approach=null
+    touch.mode('flight',keepLeft)
+  }
   function land(){
-    if(approach){approach=null;return}
+    if(approach)return disengage()
     notice=0
     const {x,z}=position
     const target=site(x,z)
     if(!target){notice=3;return}
-    // Clear the whole approach before moving sideways across a roof.
+    route(target)
+  }
+  function travelTo(x,z,bearing,height){
+    const landing=height<6&&site(x,z)
+    const target=landing||{x,z}
+    // An elevated viewpoint, or a destination with no landing site, ends
+    // in a hover above the actual skyline.
+    const hover=landing?0:clamp(Math.max(height,roof(x,z)+5-elevation(x,z)),8,ceiling)
+    route(target,bearing,hover)
+  }
+  function route(target,bearing,hover=0){
+    const trip=bearing!==undefined
+    const {x,z}=position
     const dx=target.x-x,dz=target.z-z,n=Math.ceil(Math.hypot(dx,dz))
-    let y=position.y
+    let y=-Infinity
+    // Lift clear of the whole corridor before travelling horizontally.
     for(let i=0;i<n;i++){
       const a=x+dx*i/n,b=z+dz*i/n
-      y=Math.max(y,elevation(a,b)+4,roof(a,b)+2)
+      y=Math.max(y,elevation(a,b)+(trip?24:4),roof(a,b)+(trip?7:2))
     }
-    approach={...target,y}
+    approach={...target,y,trip,bearing,hover,follow:trip&&!inside,speed:trip?clamp(n/8,18,85):10}
+    notice=turn=0
+    grounded=false
     velocity.setScalar(0)
+    touch.mode('auto')
   }
   function faceNorth(){heading=angle;look=turn=0}
   function drag(dx,dy){
+    if(approach)approach.follow=false
     look+=dx*.005
     if(inside)look=clamp(look,-1.65,1.65)
     tilt=clamp(tilt+dy*.005,inside?-1.3:-1.48,inside?.88:.34)
@@ -142,7 +167,9 @@ export function flight(scene,camera,free,elevation){
       let pitch=tilt
       for(let d=1;d<=distance*Math.cos(pitch)+.5;d+=.5){
         const x=position.x-Math.sin(yaw)*d,z=position.z+Math.cos(yaw)*d
-        const top=Math.max(roof(x,z,.4),heightAt(x,z))+.6
+        // The sightline spans the sail near the mast and narrows at the lens.
+        const margin=1-smoothstep(d,3,distance*.8)
+        const top=Math.max(roof(x,z,.4+2*margin)+2.2*margin,heightAt(x,z))+.6
         const above=Math.atan2(position.y+2.66-top,d)
         const inFront=-Math.acos((d-.6)/distance)
         pitch=Math.min(pitch,Math.max(inFront,above))
@@ -153,33 +180,59 @@ export function flight(scene,camera,free,elevation){
     }
   }
 
+  function guide(dt,height){
+    const {x,z,y,bearing,hover,speed,trip,follow}=approach
+    const dx=x-position.x,dz=z-position.z,d=Math.hypot(dx,dz)
+    if(trip){
+      const aim=d>1?Math.atan2(dx,-dz):bearing
+      const delta=aim-heading
+      heading+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta))*3,-1.5,1.5)*dt
+      if(follow){
+        look=damp(Math.atan2(Math.sin(look),Math.cos(look)),0,2,dt)
+        tilt=damp(tilt,-.28,2,dt)
+      }
+    }
+    if(d<.05){
+      position.x=x;position.z=z
+      velocity.x=velocity.z=0
+      thrust.y=hover?clamp((hover-height)*1.4,-30,24):-clamp(height,5,30)
+      if(hover&&Math.abs(hover-height)<.1){
+        velocity.y=thrust.y=0
+        disengage()
+      }
+    }else if(position.y<y-.01){
+      thrust.y=Math.min(16,(y-position.y)*4)
+    }else{
+      const scale=Math.min(speed,Math.sqrt(38*d),2.6*d)/d
+      thrust.set(dx*scale,0,dz*scale)
+    }
+  }
   function fly(dt,time,forward,steer,rise,fast){
-    if(forward||steer||rise)approach=null
-    if(rise>0)grounded=false
-    turn=damp(turn,clamp(steer,-1,1)*1.36,6,dt)
-    heading+=turn*dt
+    const {left,right}=touch
+    if(approach){
+      if(right.x||right.y)drag(right.x*dt*340,right.y*dt*240)
+      if(touch.takeover(time))disengage(true)
+      else if(forward||steer||rise)disengage()
+    }
     const ground=elevation(position.x,position.z)+deckHeight
     const height=position.y-ground
-    const speed=clamp(forward,-1,1)*(fast?36:16)*smoothstep(height,.45,6)
-    thrust.set(Math.sin(heading)*speed,clamp(rise,-1,1)*(fast?19:9),-Math.cos(heading)*speed)
-    if(approach){
-      const dx=approach.x-position.x,dz=approach.z-position.z,d=Math.hypot(dx,dz)
-      if(d<.05){
-        position.x=approach.x;position.z=approach.z
-        velocity.x=velocity.z=0
-        thrust.y=-clamp(height,5,30)
-      }else if(position.y<approach.y-.01){
-        thrust.y=Math.min(12,(approach.y-position.y)*5)
-      }else{
-        const scale=Math.min(10/d,3)
-        thrust.set(dx*scale,0,dz*scale)
-      }
+    thrust.setScalar(0)
+    if(approach)guide(dt,height)
+    else{
+      rise+=left.y
+      forward=clamp(forward+right.y,-1,1)
+      if(rise>0)grounded=false
+      turn=damp(turn,clamp(steer+left.x,-1,1)*1.36,6,dt)
+      heading+=turn*dt
+      const speed=(fast?36:16)*smoothstep(height,.45,6)/Math.max(1,Math.hypot(forward,right.x))
+      const s=Math.sin(heading),c=Math.cos(heading)
+      thrust.set((s*forward+c*right.x)*speed,clamp(rise,-1,1)*(fast?19:9),(s*right.x-c*forward)*speed)
     }
     // Ease off the descent near the skids. Keep the craft in a hover over
     // unsuitable surfaces, including water and roofs.
     const supported=grounded||height<4&&clear(position.x,position.z)
     const floor=supported?ground:Math.max(ground+1.5,roof(position.x,position.z)+1)
-    if(!approach&&height>5&&speed){
+    if(!approach&&height>5&&(thrust.x||thrust.z)){
       for(let t=.25;t<=2;t+=.25){
         const h=roof(position.x+velocity.x*t,position.z+velocity.z*t)
         if(h+2>position.y)thrust.y=Math.max(thrust.y,Math.min(17,(h+2-position.y)/t))
@@ -187,12 +240,12 @@ export function flight(scene,camera,free,elevation){
     }
     velocity.lerp(thrust,1-Math.exp(-4*dt))
     velocity.y=Math.max(velocity.y,-Math.max(.55,1.5*(position.y-floor)))
-    position.y=clamp(position.y+velocity.y*dt,floor,ground+450)
+    position.y=clamp(position.y+velocity.y*dt,floor,ground+ceiling)
     if(position.y<=floor&&velocity.y<=0){
       velocity.y=0
       if(supported){
         grounded=true
-        approach=null
+        if(approach)disengage()
         velocity.setScalar(0)
       }
     }
@@ -213,12 +266,16 @@ export function flight(scene,camera,free,elevation){
     let label=Math.ceil(altitude)+' m · '+Math.round(travel*3.6)+' km/h'
     if(grounded)label='Grounded'
     else if(notice>0)label='No clear site nearby'
-    else if(approach)label='Landing · '+Math.ceil(altitude)+' m'
-    else if(rise<0&&position.y<=floor)label='Find open ground'
+    else if(approach){
+      const remaining=Math.ceil(Math.hypot(approach.x-position.x,approach.z-position.z))
+      if(approach.trip&&remaining)label='Autopilot · '+remaining+' m to go'
+      else label=(approach.hover?'Autopilot':'Landing')+' · '+Math.ceil(altitude)+' m'
+    }else if(rise<0&&position.y<=floor)label='Find open ground'
     const button=grounded?'Walk':approach?'Cancel':'Land'
     if(action.textContent!==button)action.textContent=button
     if(readout.textContent!==label)readout.textContent=label
     return heading
   }
-  return {board,land,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),hide:()=>frame.visible=false}
+  return {board,land,travelTo,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
+    hide(){approach=null;frame.visible=false}}
 }

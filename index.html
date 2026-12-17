@@ -1,90 +1,159 @@
 <!doctype html>
 <html lang="en-GB">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>oxford.js</title>
 <link rel="icon" href="data:,">
 <link id="terrain" rel="preload" as="fetch" crossorigin href="src/data/terrain.bin">
 <style>
-#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;background:#212923;z-index:10}
-*{box-sizing:border-box}body{margin:0;background:#212923;color:#fff6dc;font:16px Georgia}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-nav,footer{position:fixed;display:flex;align-items:center;gap:6px;left:16px;flex-wrap:wrap;right:12px;pointer-events:none}nav{top:16px}footer{bottom:16px}
-button,select,strong,a,small{pointer-events:auto;background:#172722ed;color:inherit;border:1px solid #f9dfab50;border-radius:6px;padding:10px 14px;font:inherit;text-decoration:none}strong{font-weight:normal;color:#f5d493}button,a,select{cursor:pointer}button:hover,a:hover{background:#405648}small{font:13px system-ui}
-@media(max-width:700px){small{display:none}button,select,strong,a{font-size:14px;padding:8px}}
-#stick{display:none}
-body{overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-@media(any-pointer:coarse),(max-width:760px){
- body{--mobile:1}
+*{box-sizing:border-box}
+body{
+  --gold:#f4d699;--line:#f8e6ba35;--panel:#10211ffc;--edge:18px;
+  --top:max(var(--edge),env(safe-area-inset-top));--bottom:max(var(--edge),env(safe-area-inset-bottom));
+  --side:max(var(--edge),env(safe-area-inset-left),env(safe-area-inset-right));
+  margin:0;background:#172622;color:#fff9e8;font:500 14px system-ui,sans-serif;
+  overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 }
-body.touch{--mobile:1}
-body.mobile nav{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
-body.mobile nav>*{min-height:44px;display:grid;place-items:center;font-size:16px;padding:8px}
-nav select{min-width:0;text-overflow:ellipsis}
-nav select:first-of-type{flex:1 1 300px;max-width:360px}
-nav{flex-wrap:nowrap}
-nav button,nav strong,nav #weather,nav #time{flex:none;white-space:nowrap}
-body.mobile footer{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left))}
-body.mobile footer a{padding:8px 10px;font-size:14px}
-body.mobile small{display:none}
-body.mobile small.notice{display:block}
-body.mobile:is(.walking,.flying) #stick{display:grid;position:fixed;bottom:max(62px,env(safe-area-inset-bottom));touch-action:none;place-items:center}
-#stick{width:124px;height:124px;border-radius:50%;background:#11221f66;border:1px solid #fff9;left:max(22px,env(safe-area-inset-left));box-shadow:inset 0 0 0 8px #fff1}
-#stick span{background:#fffae7c9;border-radius:50%;width:44px;height:44px;box-shadow:0 2px 9px #0005;pointer-events:none}
-#stick:before,#stick:after{position:absolute;color:white;font-size:17px;pointer-events:none}
-#stick:before{content:'↑';top:4px}#stick:after{content:'↓';bottom:4px}
-
-button[aria-pressed=true]{background:#e8d6a9;color:#192a23}
-#blend{position:fixed;top:69px;left:16px;background:#172722ed;border:1px solid #f9dfab50;padding:11px 13px;border-radius:7px;width:min(346px,94vw);font:14px system-ui}
-#blend div{display:flex;align-items:center;justify-content:space-between;gap:5px}
-#blend input{display:block;accent-color:#edcf88;margin:5px 0 8px;width:100%;height:25px}
-#blend a,#blend button{padding:8px 7px;font-size:13px}
+[hidden]{display:none!important}
+#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:#172622;z-index:10;font:22px Georgia}
+canvas{display:block;touch-action:none;cursor:grab;outline:0}
+canvas:active{cursor:grabbing}
+button,select,a{color:inherit;background:transparent;border:0;border-radius:9px;cursor:pointer;font:inherit;text-decoration:none;touch-action:manipulation}
+button,a{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;min-height:40px;white-space:nowrap}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+@media(hover:hover){button:hover,a:hover,select:hover{background:#fff1}}
+button:active,button[aria-expanded=true],button[aria-pressed=true],#mode{background:var(--gold);color:#172622}
+#mode{min-width:69px;font-weight:650}
+#mode:hover{background:#ffebbd}
+svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+nav,.panel,#orbit,#scale,#flight,small{
+  border:1px solid var(--line);border-radius:15px;background:#0f211feb;
+  box-shadow:0 4px 16px #0003,inset 0 1px #fff1;backdrop-filter:blur(15px)
+}
+nav{position:fixed;z-index:3;top:var(--top);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:5px;max-width:calc(100% - 2 * var(--side));white-space:nowrap}
+strong{padding:0 18px 0 12px;font:22px Georgia;color:var(--gold);letter-spacing:-.6px;border-right:1px solid var(--line)}
+.destination{position:relative;display:flex;width:clamp(230px,25vw,360px);margin-right:4px;min-width:0}
+select{min-width:0;color-scheme:dark;text-overflow:ellipsis}
+option{background:var(--panel)}
+.destination select{width:100%;appearance:none;padding:0 32px 0 36px;height:40px;font-size:15px}
+.destination svg{position:absolute;top:50%;transform:translateY(-50%);left:10px;color:var(--gold);width:18px}
+.destination svg:last-child{left:auto;right:9px;width:16px}
+#viewpoint{display:none}
+.flying #viewpoint{display:inline-flex}
+#more{width:42px;flex:none;padding:0;order:1}
+#tools{display:contents}
+.panel{position:absolute;right:0;top:calc(100% + 9px);width:min(280px,100%);padding:10px;background:var(--panel)}
+#settings{display:none}
+.open #settings{display:block}
+#settings label{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px}
+#settings select{background-color:#ffffff0e;padding:0 8px;width:135px;height:40px}
+.links{display:flex;justify-content:space-around;border-top:1px solid var(--line);margin-top:8px;padding-top:6px;color:var(--gold)}
+.flying .links{display:none}
+#blend{position:fixed;z-index:2;left:50%;transform:translateX(-50%);top:calc(var(--top) + 64px);width:min(368px,100% - 2 * var(--side));max-height:calc(100dvh - var(--top) - var(--bottom) - 66px);overflow:auto;padding:11px 14px}
+#blend div{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#blend input{display:block;accent-color:var(--gold);margin:5px 0 8px;width:100%;height:25px}
+#blend a,#blend button{padding:0 8px;min-height:36px;font-size:13px;background-color:#ffffff10}
+#blend button[aria-pressed=true]{background-color:var(--gold)}
+#blend #closeMap{font-size:20px;padding:0;width:36px}
+#percent{margin-left:auto;margin-right:8px}
 #blend p{margin:9px 0 0;color:#efdfbd;font-size:12px}
-body.mobile #blend{top:max(110px,calc(env(safe-area-inset-top) + 96px));left:max(10px,env(safe-area-inset-left))}
-body.mobile #blend button,body.mobile #blend a{padding:9px 6px}
-@media(max-height:460px) and (orientation:landscape){
- body.mobile #blend{left:auto;right:max(10px,env(safe-area-inset-right));top:max(62px,calc(env(safe-area-inset-top) + 52px));width:310px}
- body.mobile #blend p{margin-top:4px}
-}
-@media(max-width:370px){#blend div{flex-wrap:wrap}}
-#orbit{position:fixed;right:16px;bottom:70px;display:grid;gap:5px}
-#orbit button{font:21px Georgia;width:44px;height:44px;padding:0}
-#scale{position:fixed;right:16px;bottom:16px;text-align:center;font:13px system-ui;background:#172722da;border-radius:5px;padding:5px 9px;pointer-events:none}
-#ruler{border:solid currentColor;border-width:0 1px 2px;height:6px}
-#orbit #north{border-radius:50%}
+#orbit,#scale{position:fixed;right:var(--side);display:grid;padding:4px}
+#orbit{bottom:calc(var(--bottom) + 54px)}
+#orbit button{font-size:22px;width:42px;height:42px;padding:0}
+#orbit button+button{border-top:1px solid var(--line);border-radius:0}
+#north svg{width:40px;height:40px;stroke:none}
 #north text{fill:currentColor;font:600 11px system-ui}
-#needle path:last-child{fill:#bb6143}
-body:is(.walking,.flying) #scale,#flight,#lift{display:none}
-body.flying #flight{position:fixed;right:16px;bottom:16px;display:flex;align-items:center;gap:6px}
-#instruments{font:13px system-ui;font-variant-numeric:tabular-nums;background:#172722ed;border:1px solid #f9dfab50;border-radius:6px;padding:10px;color:#f5d493}
-body.mobile.flying #lift{display:grid;position:fixed;right:16px;bottom:74px;gap:6px}
-#lift button{touch-action:none;width:66px;height:50px}
-body.mobile.flying #orbit{bottom:194px}
-body.mobile.flying #flight{bottom:max(12px,env(safe-area-inset-bottom))}
-body.flying footer a{display:none}
-@media(max-height:420px){
- body.mobile.flying #orbit{bottom:74px;right:94px}
+#needle path:last-child{fill:#d67b58}
+#scale{bottom:var(--bottom);text-align:center;font-size:12px;padding:5px 10px;pointer-events:none;border-radius:9px}
+#ruler{border:solid currentColor;border-width:0 1px 2px;height:6px}
+:is(.walking,.flying) #scale,#flight,.stick{display:none}
+:is(.walking,.flying) #orbit{bottom:var(--bottom)}
+footer,.flying #flight{position:fixed;display:flex;left:50%;transform:translateX(-50%);pointer-events:none;font-size:13px}
+footer{bottom:var(--bottom);max-width:calc(100% - 260px);width:max-content;text-align:center}
+small{font:inherit;padding:9px 15px;color:#fffae5dc}
+.flying #flight{top:calc(var(--top) + 62px);padding:7px 14px;gap:4px;flex-direction:column;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#instruments:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin:0 8px 2px 0;box-shadow:0 0 7px #f4d69980}
+#hold{color:var(--gold)}
+@media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
+body.touch{--mobile:1}
+body.mobile{--edge:10px}
+.mobile nav{width:min(510px,100% - 2 * var(--side))}
+.mobile .destination{flex:1;margin:0}
+.mobile select{font-size:16px}
+.mobile nav button,.mobile .destination select,.mobile #settings select{min-height:44px}
+.mobile nav button{padding:0 9px;min-width:44px}
+.mobile #mode{min-width:60px}
+.mobile strong,.mobile #viewpoint span,.mobile small,.mobile.flying #orbit{display:none}
+.mobile small.notice{display:block}
+.mobile footer{max-width:90%}
+.mobile.flying #flight{top:calc(var(--top) + 64px);font-size:12px}
+.mobile #tools{display:none}
+.mobile .open #tools{
+  display:grid;gap:6px;position:absolute;top:calc(100% + 8px);right:0;
+  background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:15px;box-shadow:0 6px 18px #0004;width:min(280px,100%)
 }
-@media(max-width:550px){#scale{bottom:64px}#orbit{bottom:116px}}
-@media(max-width:960px){body nav strong,body.mobile nav strong{display:none}}
-@media(max-width:650px){
- body.mobile nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto}
- body.mobile nav select:first-of-type{width:100%}
- body.mobile nav #weather{grid-column:2/5}
- body.mobile #blend{top:max(110px,calc(env(safe-area-inset-top) + 100px));max-height:calc(100dvh - 120px);overflow:auto}
+.mobile.flying .open #tools{grid-template-columns:1fr 1fr}
+.mobile #tools button{background:#fff1;color:var(--gold)}
+.mobile #settings{position:static;grid-column:1/-1;width:auto;background:none;border:0;box-shadow:none;padding:0}
+.mobile #tools,.panel{max-height:calc(100dvh - var(--top) - var(--bottom) - 66px);overflow:auto}
+.mobile .stick{
+  --size:clamp(104px,min(33vw,34dvh),148px);
+  position:fixed;bottom:calc(var(--bottom) + 33px);width:var(--size);height:var(--size);border-radius:50%;
+  touch-action:none;place-items:center;color:#fff3cf;
+  background:radial-gradient(circle,#0b18184d 32%,#10201fb8 70%);
+  border:1px solid #f7e9c27a;box-shadow:inset 0 0 0 4px #0c191986,0 3px 16px #0004
 }
+.stick>*{pointer-events:none}
+.stick svg{position:absolute;width:100%;height:100%;stroke-width:1.6}
+.stick span{position:absolute;width:35%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#fff7de,#d5bc8a);box-shadow:0 2px 8px #0007,inset 0 0 0 2px #fff5;display:grid;place-items:center}
+.stick span:after{content:"";border-radius:50%;width:68%;height:68%;border:1px solid #79552755}
+.stick.active{border-color:var(--gold);background-color:#13272277}
+.stick.active span{background:#ffdfa0}
+.stick b{position:absolute;top:calc(100% + 6px);font-size:12px;font-weight:550;white-space:nowrap;text-shadow:0 1px 4px black;background:#0f211fb0;border-radius:12px;padding:3px 10px}
+#stick{left:calc(var(--side) + 4vw)}
+#rightStick{right:calc(var(--side) + 4vw)}
+.mobile:is(.walking,.flying) #stick,.mobile.flying #rightStick{display:grid}
+@media(max-width:930px){strong{display:none}}
+@media(max-width:380px){.mobile .destination svg:first-child{display:none}.mobile .destination select{padding-left:8px}}
+@media(max-height:420px){.mobile .stick{bottom:calc(var(--bottom) + 26px)}}
 </style>
 <div id="loading" role="status"><span>Loading Oxford…</span><button hidden>Retry</button></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
-<nav><strong>oxford.js</strong><select aria-label="Viewpoint"></select><button id="mode">Walk</button><button id="fly" title="Toggle Leonardo’s aerial screw (F)">Fly</button><button id="survey" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)">OS map</button><select id="time" aria-label="Time of day" title="Time of day"></select><select id="weather" aria-label="Weather" title="Weather"></select></nav>
-<footer><small>Drag to orbit · Right drag to pan · Scroll to zoom · Double-click to approach</small><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></footer>
-<div id="stick" aria-label="Move"><span></span></div>
-<div id="flight"><output id="instruments" aria-live="off" aria-label="Height above ground and speed"></output><button id="viewpoint" title="Change flight camera (C)">Pilot view</button></div>
-<div id="lift"><button value="1">Up</button><button value="-1">Down</button></div>
+<nav aria-label="Viewer">
+  <strong>oxford.js</strong>
+  <label class="destination">
+    <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+    <select aria-label="Viewpoint"></select>
+    <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+  </label>
+  <button id="mode">Walk</button>
+  <button id="viewpoint"><svg viewBox="0 0 24 24"><path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12H2v-12a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg><span>Pilot view</span></button>
+  <button id="fly" title="Toggle Leonardo’s aerial screw (F)">Fly</button>
+  <button id="more" title="More controls" aria-label="More controls" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg></button>
+  <div id="tools">
+    <button id="survey" aria-label="OS map" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></svg><span>OS map</span></button>
+    <div class="panel" id="settings">
+      <label>Time of day<select id="time"></select></label>
+      <label>Weather<select id="weather"></select></label>
+      <div class="links"><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></div>
+    </div>
+  </div>
+</nav>
+<footer><small></small></footer>
+<div id="flight"><output id="instruments" aria-live="off" aria-label="Flight status"></output><output id="hold" hidden></output></div>
+<div class="stick" id="stick">
+  <svg viewBox="0 0 120 120"><g id="axes"><circle cx="60" cy="60" r="39" stroke="currentColor" opacity=".32" stroke-width="1" stroke-dasharray="1 5.808"/><path d="m55 14 5-5 5 5m41 41 5 5-5 5m-41 41-5 5-5-5M14 65l-5-5 5-5"/></g></svg>
+  <span></span><b>Lift · Turn</b>
+</div>
+<div class="stick" id="rightStick">
+  <svg viewBox="0 0 120 120"><use href="#axes"/></svg>
+  <span></span><b>Move</b>
+</div>
 <div id="scale"><span id="metres"></span><div id="ruler"></div></div>
 <div id="orbit"><button class="glass" id="north" title="Face north" aria-label="Face north"><svg viewBox="0 0 48 48"><g id="needle"><text x="24" y="11" text-anchor="middle">N</text><path fill="currentColor" d="M24 15L32 39L24 33Z"/><path d="M24 15L16 39L24 33Z"/></g></svg></button><button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button></div>
-<section id="blend" hidden data-cover="assets/maps/cover.webp" data-headington="assets/maps/headington.webp" data-east="assets/maps/east.webp" data-north="assets/maps/north.webp" data-cherwell="assets/maps/cherwell.webp" data-marston="assets/maps/marston.webp" data-botley="assets/maps/botley.webp" data-osney="assets/maps/osney.webp" data-jericho="assets/maps/jericho.webp" data-wide="assets/maps/wide.webp" data-city="assets/maps/city.webp" data-southhinksey="assets/maps/southhinksey.webp" data-grandpont="assets/maps/grandpont.webp" data-college="assets/maps/college.webp" aria-label="Survey map">
-<div><label for="mix">Map opacity</label><output id="percent" for="mix">65%</output></div>
+<section class="panel" id="blend" hidden data-cover="assets/maps/cover.webp" data-headington="assets/maps/headington.webp" data-east="assets/maps/east.webp" data-north="assets/maps/north.webp" data-cherwell="assets/maps/cherwell.webp" data-marston="assets/maps/marston.webp" data-botley="assets/maps/botley.webp" data-osney="assets/maps/osney.webp" data-jericho="assets/maps/jericho.webp" data-wide="assets/maps/wide.webp" data-city="assets/maps/city.webp" data-southhinksey="assets/maps/southhinksey.webp" data-grandpont="assets/maps/grandpont.webp" data-college="assets/maps/college.webp" aria-label="Survey map">
+<div><label for="mix">Map opacity</label><output id="percent" for="mix">65%</output><button id="closeMap" aria-label="Close map">×</button></div>
 <input type="range" id="mix" min="0" max="100" value="65">
 <div><button id="plan">Top view</button><button id="lines" aria-pressed="false" title="Five-metre contours">Contours</button><a id="kml" download="oxford.js.kml">KML ↓</a><a id="nls" target="_blank" rel="noopener">NLS map ↗</a></div>
 <p><button id="plots" aria-pressed="false">Plot outlines</button> Red plots · Blue road centres</p>
