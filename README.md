@@ -18,7 +18,9 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 | `make build` | Open `dist/index.html` directly for offline use or serve `dist/pages/` over HTTP. |
 | `make clean` | Remove both generated builds. |
 
-Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Rendering resolution adapts to the viewport and frame times. Git ignores `dist/`.
+Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
+
+Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K and draws finer detail farther away. **Performance** is the default on touch devices and skips the extra rendering passes. High and Performance adjust resolution to frame times.
 
 ## Illustrated map
 

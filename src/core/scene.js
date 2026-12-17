@@ -6,8 +6,24 @@ import * as T from 'three'
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
 const shapes=new Map(),palette=new Map()
 const ranges=[Infinity,800,380,185,90,48,26]
-const unitBox=()=>new T.BoxGeometry()
+function unitBox(){
+  // Positive faces first. The street shader can select the visible
+  // member of each opposing pair without submitting the other three.
+  const shape=new T.BoxGeometry(),index=shape.index.array
+  const faces=[0,2,4,1,3,5]
+  shape.setIndex(faces.flatMap(i=>Array.from(index.subarray(i*6,i*6+6))))
+  return shape
+}
 const unitBall=()=>new T.SphereGeometry(1,9,6)
+// Roof ends and subdivided terrain strips are sparse and persist to the
+// horizon. Share a draw across several streets, keeping dense window and
+// shop fittings in small, independently culled batches.
+function batchSize(key,band){
+  if(key==='ball')return 18
+  if(key==='box1,1')return band===0?178:64
+  if(key==='gable')return 256
+  return key.startsWith('box')?320:144
+}
 function detail(m){
   const x=m[0]**2+m[1]**2+m[2]**2,y=m[4]**2+m[5]**2+m[6]**2,z=m[8]**2+m[9]**2+m[10]**2
   // Area of the largest face. A long thin rail should outlast a button.
@@ -31,7 +47,7 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     const m=transform.elements,x=m[12],z=m[14]
     const source=color?.gas?'gas':color?.display?'display':''
     const bandIndex=detail(m)
-    const size=key==='ball'?18:key==='box1,1'?(bandIndex===0?178:64):100
+    const size=batchSize(key,bandIndex)
     const fabric=color?.fabric
     const id=key+(fabric?'/'+fabric.id:source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
     let group=batches.get(id)
@@ -149,14 +165,16 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
     finish(){
       rigid?.finish()
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
+      const boxMaterial=new T.MeshLambertMaterial()
+      boxMaterial.defines={BOX:1}
       for(const {geometry,fabric,source,bands,count} of batches.values()){
-        const mesh=new T.InstancedMesh(geometry,fabric||mat,count)
+        const mesh=new T.InstancedMesh(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
         if(source)mesh.userData.source=source
         mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
         const levels=[],poses=mesh.instanceMatrix.array,colors=mesh.instanceColor.array
         if(!geometry.boundingSphere)geometry.computeBoundingSphere()
         const bounds=new T.Sphere()
-        let offset=0
+        let offset=0,low=Infinity,high=-Infinity
         for(let i=0;i<bands.length;i++){
           const band=bands[i]
           if(!band)continue
@@ -170,6 +188,11 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
             // Most small fittings are already enclosed by the larger forms.
             mesh.getMatrixAt(offset,matrix)
             instance.copy(geometry.boundingSphere).applyMatrix4(matrix)
+            const extent=geometry.type==='BoxGeometry'
+              ?(Math.abs(matrix.elements[1])+Math.abs(matrix.elements[5])+Math.abs(matrix.elements[9]))*.5
+              :instance.radius
+            low=Math.min(low,instance.center.y-extent)
+            high=Math.max(high,instance.center.y+extent)
             const room=bounds.radius-instance.radius
             if(room<0||bounds.center.distanceToSquared(instance.center)>room*room)bounds.union(instance)
             offset++
@@ -177,6 +200,7 @@ export function workshop(scene,fixed=false,blocks=[],footprints=[]){
           levels.push({range:ranges[i],count:offset})
         }
         mesh.userData.levels=levels
+        mesh.userData.vertical=[low,high]
         if(!fixed)bounds.radius+=16
         mesh.boundingSphere=bounds
         mesh.receiveShadow=mesh.castShadow=true;api.add(mesh)

@@ -5,30 +5,61 @@ import {snowfall} from './snow.js'
 
 // Illustrative summer light. Bearings run clockwise from grid north.
 const times={
-  Morning:   {bearing:98, altitude:22, tint:0xffdfa8, power:2.8, sky:0xbad7fb, bounce:0xe1bf9f, fill:1.54, top:0x6295c4, rim:0xffebce},
-  Midday:    {bearing:180,altitude:61, tint:0xfff5df, power:2.9, sky:0xd0e4ff, bounce:0xe4c5a3, fill:1.63, top:0x3779b7, rim:0xdbe7ed},
-  Afternoon: {bearing:232,altitude:45, tint:0xffedcf, power:2.95,sky:0xd4e6ff, bounce:0xe3bc96, fill:1.56, top:0x3979b6, rim:0xeee7da},
+  Morning:   {bearing:98, altitude:22, tint:0xffdea5, power:3.55,sky:0xaecfff, bounce:0xd7b9a6, fill:1.68, top:0x497fc0, rim:0xffecd3},
+  Midday:    {bearing:180,altitude:61, tint:0xfff8eb, power:3.65,sky:0xb5d4ff, bounce:0xd8c2ad, fill:1.72, top:0x2766ae, rim:0xd2e5f1},
+  Afternoon: {bearing:232,altitude:45, tint:0xffefd6, power:3.65,sky:0xb3d2ff, bounce:0xdbc2ac, fill:1.66, top:0x2768b2, rim:0xe1e9ee},
   Sunset:    {bearing:296,altitude:7,  tint:0xffac63, power:3.35,sky:0xb6c8fc, bounce:0xe9a380, fill:1.16, top:0x475e94, rim:0xffbf90},
   Twilight:  {bearing:306,altitude:-5, tint:0xff9670, power:0,   sky:0x91b4fc, bounce:0xb29297, fill:.81, top:0x203761, rim:0x96849b},
   Night:     {bearing:142,altitude:34, tint:0xadcaff, power:.31, sky:0x849fdc, bounce:0x615775, fill:.32, top:0x060e22, rim:0x29354b}
 }
 const skies={
-  Clear:    {cloud:.07,haze:.08,density:.00032,beam:1, grey:0},
-  Scattered:{cloud:.45,haze:.17,density:.00047,beam:.92,grey:.04},
-  Overcast: {cloud:.99,haze:.44,density:.0011, beam:.09,grey:.86},
-  Mist:     {cloud:.68,haze:.93,density:.006,  beam:.32,grey:.64},
-  Rain:     {cloud:1,  haze:.72,density:.0033, beam:.04,grey:.97},
-  Snow:     {cloud:1,  haze:.81,density:.0042, beam:.07,grey:.94}
+  Clear:    {cloud:.04,haze:.07,density:.00021,beam:1,  grey:0,  fill:1},
+  Scattered:{cloud:.46,haze:.14,density:.00032,beam:.94,grey:.10,fill:1.14},
+  Overcast: {cloud:.99,haze:.44,density:.00078,beam:.17,grey:.84,fill:1.52},
+  Mist:     {cloud:.68,haze:.93,density:.0041, beam:.24,grey:.72,fill:1.42},
+  Rain:     {cloud:1,  haze:.72,density:.0021, beam:.06,grey:.97,fill:1.18},
+  Snow:     {cloud:1,  haze:.81,density:.0032, beam:.07,grey:.94,fill:1.42}
 }
 
 export function environment(scene,renderer){
   const dome=new T.HemisphereLight(),sun=new T.DirectionalLight()
   sun.castShadow=true
-  sun.shadow.mapSize.set(2048,2048)
-  Object.assign(sun.shadow.camera,{left:-95,right:95,bottom:-95,top:95,near:1,far:330})
-  sun.shadow.normalBias=.045
+  // A second, unlit directional source supplies a wide shadow projection.
+  // The material blends it with the street projection before lighting once.
+  const wide=new T.DirectionalLight(0xffffff,0)
+  wide.target=sun.target
+  wide.castShadow=true
+  wide.shadow.mapSize.set(2048,2048)
+  wide.shadow.radius=1.1
+  wide.shadow.normalBias=.18
+  wide.shadow.bias=-.00021
   sun.shadow.bias=-.00008
-  scene.add(dome,sun,sun.target)
+  scene.add(dome,sun,sun.target,wide)
+  function quality({street,town,shadow}){
+    uniforms.detail.value=Number(town>0)
+    const size=Math.min(shadow,renderer.capabilities.maxTextureSize)
+    if(sun.shadow.mapSize.x!==size){
+      sun.shadow.map?.dispose()
+      sun.shadow.map=null
+      sun.shadow.mapSize.set(size,size)
+    }
+    if(!town){
+      wide.shadow.map?.dispose()
+      wide.shadow.map=null
+    }
+    sun.shadow.normalBias=town?.027:.045
+    streetRadius=street
+    townRadius=town
+    dirty=true
+  }
+  function project(light,radius){
+    const camera=light.shadow.camera
+    const depth=radius+100
+    Object.assign(camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:2*depth})
+    camera.updateProjectionMatrix()
+    light.position.copy(sun.target.position).addScaledVector(dir,depth)
+    light.updateMatrixWorld()
+  }
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
@@ -37,7 +68,7 @@ export function environment(scene,renderer){
   const uniforms={
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
-    night:{value:0},sunlight:{value:0},skyLight:{value:new T.Color()}
+    detail:{value:0},night:{value:0},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
   const rain=rainfall(uniforms)
@@ -50,7 +81,7 @@ export function environment(scene,renderer){
     return select
   }
   const time=control('time',times,'Night'),weather=control('weather',skies,'Snow')
-  let density,dirty,flakes
+  let density,dirty,flakes,streetRadius,townRadius
   function change(){
     const light=times[time.value],sky=skies[weather.value]
     const {cloud,haze,grey,beam}=sky
@@ -60,12 +91,13 @@ export function environment(scene,renderer){
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
     sun.color.setHex(light.tint).lerp(new T.Color(0xe7f0ff),grey)
     sun.intensity=light.power*beam
-    sun.shadow.radius=1.45+grey*3
-    dome.color.setHex(light.sky).lerp(new T.Color(0xdce8f4),grey)
-    dome.groundColor.setHex(light.bounce).lerp(new T.Color(0xb3aba0),grey)
-    dome.intensity=light.fill*(1+grey*.51)*(wet ? .68 : 1)*(late?1-grey*.52:1)
+    sun.shadow.radius=1.65+grey*2.6
+    dome.color.setHex(light.sky).lerp(new T.Color(0xe4eefb),grey)
+    dome.groundColor.setHex(light.bounce).lerp(new T.Color(0xa6a098),grey)
+    dome.intensity=light.fill*sky.fill*(late?1-grey*.52:1)
     top.setHex(light.top).lerp(new T.Color(wet?0x586574:0x8193a5),grey)
     rim.setHex(light.rim).lerp(new T.Color(wet?0xa5b2bb:0xd4dce0),grey)
+    if(weather.value==='Mist')top.lerp(rim,.64)
     if(late){top.multiplyScalar(1-grey*.88);rim.multiplyScalar(1-grey*.77)}
     if(night){
       // The same directional source casts the moon shadows.
@@ -101,16 +133,20 @@ export function environment(scene,renderer){
       scene.add(flakes)
     }
     if(flakes)flakes.visible=!!uniforms.snow.value&&sun.castShadow
-    if(dirty||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>44){
+    wide.visible=!!uniforms.detail.value&&sun.castShadow
+    // Increase coverage in steps during an ascent, keeping both cached
+    // projections stable during small movements and orbit gestures.
+    const radius=wide.visible?Math.min(1800,Math.max(townRadius,2**Math.ceil(Math.log2(distance)))):0
+    if(dirty||wide.visible&&radius!==wide.shadow.camera.right||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>44){
       sun.target.position.set(x,height,z)
-      sun.position.copy(sun.target.position).addScaledVector(dir,165)
       sun.target.updateMatrixWorld()
-      sun.updateMatrixWorld()
+      project(sun,streetRadius)
+      if(wide.visible)project(wide,radius)
       renderer.shadowMap.needsUpdate=true
       dirty=false
     }
   }
-  return {sun,uniforms,update}
+  return {sun,uniforms,update,quality}
 }
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind

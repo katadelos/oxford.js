@@ -6,6 +6,7 @@ import {clementDeck} from './districts/east/stClements.js'
 import {southDeck} from './survey/grandpontSurvey.js'
 import {sceneDetail} from './core/detail.js'
 import {inValleyWater} from './water/valley.js'
+import {graphics} from './lighting/quality.js'
 import {environment} from './lighting/environment.js'
 import {parksBridgeHeight} from './university/universityParks.js'
 import {gradeFerry,landingHeight} from './districts/east/marstonFerry.js'
@@ -129,17 +130,16 @@ function layout(){
   document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
 }
 addEventListener('pointerdown',layout)
-// Cap the drawing buffer at two megapixels. Adjust after sustained frame
-// times while keeping pointer coordinates and controls at CSS resolution.
-let maxRatio,frames=0,elapsed=0
+const display=graphics(renderer,air,resize)
+let maxRatio,minRatio,frames=0,elapsed=0
 function adaptResolution(ms){
-  if(ms<=0||ms>250)return
+  if(minRatio===maxRatio||ms<=0||ms>250)return
   elapsed+=ms
   if(++frames<30)return
   const average=elapsed/frames
   elapsed=frames=0
   const ratio=renderer.getPixelRatio()
-  const next=average>24?Math.max(maxRatio*.65,ratio*.84)
+  const next=average>24?Math.max(minRatio,ratio*.84)
     :average<18?Math.min(maxRatio,ratio*1.08):ratio
   if(Math.abs(next-ratio)>.01)renderer.setPixelRatio(next)
 }
@@ -150,7 +150,7 @@ function resize(){
   const {clientWidth:width,clientHeight:height}=document.documentElement
   canvas.style.width=width+'px'
   canvas.style.height=height+'px'
-  maxRatio=Math.min(devicePixelRatio,1.5,Math.sqrt(2073600/(width*height)))
+  ;[minRatio,maxRatio]=display.resolution(width,height)
   elapsed=frames=0
   renderer.setDrawingBufferSize(width,height,maxRatio)
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
@@ -292,7 +292,6 @@ mode.onclick=()=>{
   }
   pos.y=1.65
   setMode('walk')
-  scene.fog.density=.00044
   pitch=T.MathUtils.clamp(pitch,-.46,.46)
   camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
 }
@@ -401,6 +400,6 @@ renderer.setAnimationLoop(t=>{
   air.update(dt,x,height,z,distance)
   compare(pos,yaw,pitch,focus)
   crops(camera)
-  updateDetail(camera,sun.castShadow,canvas.height)
-  renderer.render(scene,camera)
+  updateDetail(camera,sun.castShadow,canvas.height,display.range,renderer.shadowMap.needsUpdate)
+  display.render(scene,camera)
 })

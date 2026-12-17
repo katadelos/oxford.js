@@ -12,6 +12,9 @@ export function streetLights(scene,air){
     const col=v=>Math.floor(v/step)+cells/2
     for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
       if(i<0||j<0||i>=cells||j>=cells)continue
+      const dx=Math.max(0,Math.abs((i+.5-cells/2)*step-x)-step/2)
+      const dz=Math.max(0,Math.abs((j+.5-cells/2)*step-z)-step/2)
+      if(dx*dx+dz*dz>range*range)continue
       const index=j*cells+i
       if(!lists.has(index))lists.set(index,[])
       lists.get(index).push(x,y,z,...light)
@@ -21,6 +24,8 @@ export function streetLights(scene,air){
   scene.updateMatrixWorld(true)
   const lit=new T.MeshLambertMaterial()
   lit.defines={FIXTURES:1}
+  const litBox=new T.MeshLambertMaterial()
+  litBox.defines={FIXTURES:1,BOX:1}
   scene.traverse(mesh=>{
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
     const {source,level}=mesh.userData
@@ -69,7 +74,7 @@ export function streetLights(scene,air){
       for(const key in shape.attributes)mesh.geometry.setAttribute(key,shape.attributes[key])
       mesh.geometry.boundingSphere=shape.boundingSphere
       mesh.geometry.setAttribute('fixture',new T.InstancedBufferAttribute(fixtures,1))
-      mesh.material=lit
+      mesh.material=shape.type==='BoxGeometry'?litBox:lit
     }
   })
   // Header and source records share one sampler to leave room for OS plates.
@@ -131,6 +136,7 @@ export const lightingShader=`
     for(int i=0;i<list.y;i++){
       vec4 source=recordAt(list.x+2*i);
       vec3 delta=source.xyz-p;
+      if(source.w>0. && delta.y<=0.)continue;
       float rr=dot(delta,delta);
       vec3 l=delta*inversesqrt(max(.001,rr));
       float incidence=max(0.,dot(l,n));
@@ -140,14 +146,18 @@ export const lightingShader=`
         falloff*=visibilityAt(source.xyz,-delta,incidence);
         float flame=1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
         light+=flame*falloff*20.*(.14+.86*incidence);
-        vec3 halfDir=normalize(eye+l);
-        if(incidence>0.)shine+=wetness*falloff*39.*pow(max(0.,dot(halfDir,n)),38.);
+        if(wetness>0. && incidence>0.){
+          vec3 halfDir=normalize(eye+l);
+          shine+=falloff*39.*pow(max(0.,dot(halfDir,n)),38.);
+        }
       }else{
         // The projected pool and its wet reflection both fall below the pane.
-        if(delta.y<=0.)continue;
         vec4 pane=recordAt(list.x+2*i+1);
         float across=abs(dot(delta.xz,pane.xy));
         float depth=abs(dot(delta.xz,vec2(-pane.y,pane.x)));
+        vec2 outside=vec2(max(across-pane.z,0.),depth);
+        float radius2=dot(outside,outside);
+        if(radius2>=5.9*5.9)continue;
         // Integrate a broad source over the width of the opening. The
         // angular width tapers continuously into the sides of the pool.
         float blur=.32+.29*delta.y+.48*depth;
@@ -158,7 +168,7 @@ export const lightingShader=`
         float spread=depth/reach;
         float spill=source.w*aperture/(1.+spread*spread);
         spill*=smoothstep(0.,.65,delta.y)*min(1.,2.3/pane.w);
-        spill*=1.-smoothstep(3.,5.9,length(vec2(max(across-pane.z,0.),depth)));
+        spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
         light+=spill*(.12+.78*incidence);
         shine+=wetness*spill*.17*max(n.y,0.)*smoothstep(0.,.2,incidence);
       }

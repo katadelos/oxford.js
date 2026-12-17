@@ -24,23 +24,31 @@ function lanes(){
 // Overlap six differently shaded bushes along a unit length of hedge.
 // Bury the lower edge to follow the grade between terrain samples.
 function hedge(rand){
-  const positions=[],colors=[],points=new T.IcosahedronGeometry(1).attributes.position
+  const positions=[],colors=[],normals=[],indices=[],points=new T.IcosahedronGeometry(1).attributes.position
   for(let i=0;i<6;i++){
     const x=(i-2.5)*.165,z=rand()*.36-.18,h=1.12+rand()*.36,d=.91+rand()*.34,tint=.78+.26*rand()
+    // Reuse the twelve corners of each crown across its twenty faces.
+    const corners=new Map()
     for(let k=0;k<points.count;k++){
+      const key=points.getX(k)+','+points.getY(k)+','+points.getZ(k)
+      if(corners.has(key)){indices.push(corners.get(key));continue}
+      corners.set(key,positions.length/3)
+      indices.push(positions.length/3)
       const v=points.getY(k),light=tint*(.77+.23*v)
       positions.push(x+.19*points.getX(k),.58+h*v,z+d*points.getZ(k))
       colors.push(light,light,light)
+      normals.push(points.getX(k),v,points.getZ(k))
     }
   }
-  return geometry(positions,colors)
+  return geometry(positions,colors,normals).setIndex(indices)
 }
 
-function geometry(positions,colors){
+function geometry(positions,colors,normals){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.computeVertexNormals()
+  if(normals)geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  else geo.computeVertexNormals()
   return geo
 }
 
@@ -100,6 +108,7 @@ export function farmland(scene,clear){
       mesh.setColorAt(i/7,color.setHex(kind?0x799143:0x697c3d).multiplyScalar(.67+.48*rand()))
     }
     mesh.userData.level=true
+    mesh.userData.field=true
     mesh.userData.levels=[{range:kind?2700:1700,count:mesh.count}]
     mesh.computeBoundingSphere()
     mesh.castShadow=mesh.receiveShadow=true
@@ -108,6 +117,7 @@ export function farmland(scene,clear){
       const stems=new T.InstancedMesh(trunk,bark,mesh.count)
       stems.instanceMatrix=mesh.instanceMatrix
       stems.userData.level=true
+      stems.userData.field=true
       stems.userData.levels=mesh.userData.levels
       stems.boundingSphere=mesh.boundingSphere
       stems.castShadow=stems.receiveShadow=true

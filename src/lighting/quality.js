@@ -1,0 +1,221 @@
+import * as T from 'three'
+
+// Distances scale independently of adaptive resolution. Brief frame drops
+// shouldn't strip the windows or chimneys from the far side of a street.
+const modes={
+  Performance:{pixels:2073600,ratio:1.5,floor:.65,minRatio:0,range:1,shadow:2048,street:95,town:0,samples:0},
+  High:{pixels:3686400,ratio:2,floor:.8,minRatio:1,range:1.6,shadow:4096,street:119,town:460,samples:6},
+  Ultra:{pixels:8294400,ratio:2.5,floor:1,minRatio:1.25,range:2.25,shadow:4096,street:96,town:660,samples:10}
+}
+
+export function graphics(renderer,air,resize){
+  const select=document.getElementById('quality')
+  for(const name in modes)select.add(new Option(name))
+  select.value=matchMedia('(pointer:coarse), (hover:none)').matches?'Performance':'High'
+  let mode,finish
+  function choose(){
+    mode=modes[select.value]
+    air.quality(mode)
+    finish?.dispose()
+    finish=mode.samples?temporal(renderer,mode.samples,air.uniforms):null
+  }
+  choose()
+  select.onchange=()=>{choose();resize()}
+  return {
+    get range(){return mode.range},
+    resolution(width,height){
+      const {pixels,ratio,floor,minRatio}=mode
+      const max=Math.min(Math.max(minRatio,devicePixelRatio),ratio,Math.sqrt(pixels/(width*height)))
+      // Keep smaller windows crisp. On large displays allow the buffer
+      // to back off under load while retaining at least 1.2 MP on High.
+      const minimum=Math.min(minRatio,Math.sqrt(1200000/(width*height)))
+      return [Math.min(max,Math.max(minimum,max*floor)),max]
+    },
+    render(scene,camera){
+      if(finish&&air.sun.castShadow)finish.draw(scene,camera)
+      else {
+        finish?.reset()
+        renderer.render(scene,camera)
+      }
+    }
+  }
+}
+
+// Sample a different point within each pixel each frame. The history
+// holds linear-light colour (sRGB storage) and contact shade in alpha.
+// Neither the scene nor its depth buffer needs multisample storage.
+const offsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
+function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
+  const colour=new T.WebGLRenderTarget(1,1,{
+    colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1)
+  })
+  let current=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace,depthBuffer:false})
+  let previous=current.clone()
+  const lastView=new T.Matrix4()
+  let frame=0,lastCloud,lastDusk
+  const uniforms={
+    horizon,haze,dusk,cloud,snow,wetness,image:{value:colour.texture},depth:{value:colour.depthTexture},
+    history:{value:null},resolved:{value:null},reproject:{value:new T.Matrix4()},phase:{value:0},weight:{value:0},
+    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()}
+  }
+  const vertexShader=`
+    varying vec2 coord;
+    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}
+  `
+  const common=`
+    varying vec2 coord;
+    uniform sampler2D depth;
+    uniform vec2 pixel;
+    uniform vec4 lens;
+    float distanceAt(vec2 uv){
+      return lens.w/(2.*texture2D(depth,uv).r-1.+lens.z);
+    }
+    vec3 point(vec2 uv){
+      return vec3((2.*uv-1.)*lens.xy,-1.)*distanceAt(uv);
+    }
+  `
+  function pass(fragment){
+    return new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:common+fragment,depthTest:false,depthWrite:false})
+  }
+  const accumulate=pass(`
+    uniform sampler2D image,history;
+    uniform mat4 reproject;
+    uniform float phase,weight,snow,wetness;
+    // Recover the local tangent plane from the closer neighbour on
+    // each axis, avoiding false creases on silhouettes.
+    vec3 tangentAt(vec3 p,vec2 delta){
+      vec3 a=p-point(coord-delta),b=point(coord+delta)-p;
+      return abs(a.z)<abs(b.z)?a:b;
+    }
+    float shade(vec3 p){
+      if(-p.z>420.)return 0.;
+      vec3 n=normalize(cross(tangentAt(p,vec2(pixel.x,0.)),tangentAt(p,vec2(0.,pixel.y))));
+      float metres=-2.*lens.y*pixel.y*p.z;
+      float radius=min(1.45-.013*p.z,metres*76.);
+      float seed=fract(phase+52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+      float sum=0.;
+      vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
+      for(int i=0;i<${samples};i++){
+        float t=(float(i)+seed)/${samples}.;
+        vec2 offset=round(dir*(1.5+t*t*radius/metres))*pixel;
+        vec3 v=point(coord+offset)-p;
+        float d=length(v);
+        float cosine=(dot(n,v)-.08*metres)/max(d,.0001);
+        sum+=max(0.,cosine-.08)*(1.-smoothstep(.15*radius,radius,d));
+        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+      }
+      return min(.68,sum*(2.65/${samples}.))*(1.-smoothstep(155.,420.,-p.z));
+    }
+    void main(){
+      vec3 p=point(coord);
+      vec4 fresh=vec4(texture2D(image,coord).rgb,shade(p));
+      gl_FragColor=fresh;
+      vec4 clip=reproject*vec4(p,1.);
+      if(weight==0.||clip.w<=0.||any(greaterThan(abs(clip.xy),clip.ww)))return;
+      vec2 uv=.5+.5*clip.xy/clip.w;
+      vec4 old=texture2D(history,uv);
+      // Reject stale detail where moving objects or the camera expose
+      // new surfaces. Only colours still present locally can survive.
+      vec3 a=texture2D(image,coord+vec2(pixel.x,0.)).rgb;
+      vec3 b=texture2D(image,coord-vec2(pixel.x,0.)).rgb;
+      vec3 c=texture2D(image,coord+vec2(0.,pixel.y)).rgb;
+      vec3 d=texture2D(image,coord-vec2(0.,pixel.y)).rgb;
+      vec3 lo=min(fresh.rgb,min(min(a,b),min(c,d)));
+      vec3 hi=max(fresh.rgb,max(max(a,b),max(c,d)));
+      old=clamp(old,vec4(lo,fresh.a-.25),vec4(hi,fresh.a+.25));
+      float motion=length((uv-coord)/pixel);
+      float keep=weight*(1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion));
+      // Fast bright streaks and flakes change independently of depth.
+      float flash=max(0.,fresh.g-max(max(a.g,b.g),max(c.g,d.g)));
+      keep*=1.-.85*max(snow,wetness)*smoothstep(.035,.18,flash);
+      gl_FragColor=mix(fresh,old,keep);
+    }
+  `)
+  const composite=pass(`
+    uniform sampler2D resolved;
+    uniform vec3 horizon;
+    uniform float haze,dusk,cloud;
+    void main(){
+      vec3 c=texture2D(resolved,coord).rgb;
+      float z=distanceAt(coord);
+      if(z<420.){
+        float sum=0.,weight=0.;
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec2 uv=coord+vec2(i,j)*pixel;
+          float dz=(distanceAt(uv)-z)/(.018+4.*pixel.y*lens.y*z);
+          float w=1./(1.+dz*dz);
+          sum+=texture2D(resolved,uv).a*w;
+          weight+=w;
+        }
+        c*=1.-sum/weight;
+      }
+      // Average the jittered cloud samples only within the sky.
+      if(z>20000. && cloud>.2 && cloud<.55){
+        vec3 sum=c;
+        float weight=1.;
+        for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
+          vec2 uv=coord+vec2(i,j)*pixel;
+          if(distanceAt(uv)>20000.){
+            sum+=texture2D(resolved,uv).rgb;
+            weight+=1.;
+          }
+        }
+        c=sum/weight;
+      }
+      // A little aerial perspective between successive rows of rooftops.
+      // The scene fog takes over on long sightlines and in heavy weather.
+      float air=.16*(1.-exp(-z*.0017))*(1.-smoothstep(900.,2800.,z));
+      c=mix(c,horizon,air*(1.-haze)*(1.-dusk));
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }
+  `)
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),accumulate)
+  quad.frustumCulled=false
+  const screen=new T.OrthographicCamera()
+  return {
+    reset(){frame=0},
+    draw(scene,camera){
+      const {width,height}=renderer.domElement
+      if(colour.width!==width||colour.height!==height||cloud.value!==lastCloud||dusk.value!==lastDusk)frame=0
+      lastCloud=cloud.value
+      lastDusk=dusk.value
+      colour.setSize(width,height)
+      previous.setSize(width,height)
+      current.setSize(width,height)
+      uniforms.pixel.value.set(1/width,1/height)
+      const m=camera.projectionMatrix.elements
+      uniforms.lens.value.set(1/m[0],1/m[5],m[10],m[14])
+      // Jitter only the colour pass. Reprojection and controls use the
+      // original pixel centres, even when changing the field of view.
+      const [x,y]=offsets[frame%offsets.length]
+      m[8]=x/(4*width)
+      m[9]=y/(4*height)
+      renderer.setRenderTarget(colour)
+      renderer.render(scene,camera)
+      m[8]=m[9]=0
+      uniforms.reproject.value.multiplyMatrices(lastView,camera.matrixWorld)
+      lastView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      uniforms.phase.value=frame*.618034%1
+      uniforms.weight.value=Math.min(.84,frame/(frame+1))
+      uniforms.history.value=previous.texture
+      quad.material=accumulate
+      renderer.setRenderTarget(current)
+      renderer.render(quad,screen)
+      uniforms.resolved.value=current.texture
+      quad.material=composite
+      renderer.setRenderTarget(null)
+      renderer.render(quad,screen)
+      ;[previous,current]=[current,previous]
+      frame++
+    },
+    dispose(){
+      colour.dispose()
+      previous.dispose()
+      current.dispose()
+      quad.geometry.dispose()
+      accumulate.dispose()
+      composite.dispose()
+    }
+  }
+}

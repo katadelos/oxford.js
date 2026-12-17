@@ -109,6 +109,21 @@ export function heightAt(x,z){
   if(u+v<=1)return (1-u-v)*field[k]+u*field[k+1]+v*field[k+n]
   return (u+v-1)*field[k+n+1]+(1-v)*field[k+1]+(1-u)*field[k+n]
 }
+// Include every sample which could contribute to a terrain-following
+// batch. The shader interpolates within the same triangles.
+export function groundRange({center,radius}){
+  const start=T.MathUtils.clamp(Math.floor((center.x-radius-west)/step),0,n-1)
+  const end=T.MathUtils.clamp(Math.ceil((center.x+radius-west)/step),0,n-1)
+  const top=T.MathUtils.clamp(Math.floor((center.z-radius-north)/step),0,rows-1)
+  const bottom=T.MathUtils.clamp(Math.ceil((center.z+radius-north)/step),0,rows-1)
+  let low=Infinity,high=-Infinity
+  for(let j=top;j<=bottom;j++)for(let i=start;i<=end;i++){
+    const h=field[j*n+i]
+    low=Math.min(low,h)
+    high=Math.max(high,h)
+  }
+  return [low,high]
+}
 export const terrainShader=`
   uniform highp sampler2D terrain;
   float heightAt(vec2 p){
