@@ -1,3 +1,5 @@
+import {clementRoads} from '../districts/east/stClements.js'
+import {cowleyRoads} from '../districts/east/cowley.js'
 import {hinkseyRoads} from '../districts/west/hinksey.js'
 import {grandpontRoads} from '../districts/west/grandpont.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
@@ -167,10 +169,10 @@ export function plotscape(scene){
   // flags and Folly Bridge carries its own rails above both channels.
   const aldatesTrack=[[...aldatesLine.slice(0,-3),[433.89,922]],9.2]
   const bridgeApproach=[[[440.26,996],[443,1010],[448,1095]],9.2]
-  const rails=[aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
+  const rails=[cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
-  for(const street of [aldatesTrack,bridgeApproach,...grandpontRoads.filter(([,w])=>w>=4.5),...hinkseyRoads.filter(([,w])=>w>=4.5),...abingdonRoads,...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
+  for(const street of [...clementRoads.filter(([,w])=>w>=4.5),...cowleyRoads.filter(([,w])=>w>=4.5),aldatesTrack,bridgeApproach,...grandpontRoads.filter(([,w])=>w>=4.5),...hinkseyRoads.filter(([,w])=>w>=4.5),...abingdonRoads,...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
     const [line,width]=street
     const walk=width?Math.min(2.26,width*.19):1.73
     const normals=line.slice(1).map(([a,b],i)=>{

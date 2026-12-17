@@ -1,3 +1,5 @@
+import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
+import {clementDeck} from './districts/east/stClements.js'
 import {southDeck} from './survey/grandpontSurvey.js'
 import {sceneDetail} from './core/detail.js'
 import {inValleyWater} from './water/valley.js'
@@ -53,6 +55,7 @@ gradeSouth()
 gradeOsney()
 gradeRail()
 gradeFerry()
+gradeHeadington()
 hall();streets();high();cart()
 radcliffe(s);highSouth(s);highNorth(s)
 newCollege(s);holywell(s);longwallStreet(s);magdalenCollege(s)
@@ -80,10 +83,10 @@ function free(x,z){
   const parks=a>=110&&a<=1430&&b>=-1650&&b<=-120
   const marston=a>=0&&a<=2520&&b>=-2795&&b<=(a<1050?-1490:150)
   const plain=a>=1083&&a<=1586&&b>=356&&b<=824&&(a<1445||b<835-(a-1445)*.69)
-  const approach=b>150&&b<518&&a>1535&&a<1860&&Math.abs(a-1814+.76*(b-150))<168
+  const approach=a>=1400&&a<=3000&&b>=-600&&b<=1400
   const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400
   if(!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  if(inValleyWater(a,b)&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const shadows=daylight(scene,air.uniforms,renderer)
@@ -111,7 +114,7 @@ function elevation(x,z){
   }
   const surface=h+pavement(x,z)
   if(a< -350)return osneyDeck(a,b)??railHeight(a,b,surface)
-  return a>1050?plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
+  return a>1050?headingtonDeck(a,b)??clementDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
 }
 const ground=scene.children.filter(o=>o.material?.name==='Oxford ground')
 const nav=orbit(camera,canvas,elevation,ground)

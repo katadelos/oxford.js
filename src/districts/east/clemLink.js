@@ -1,4 +1,4 @@
-import {run,face,shell,stack,sash,door,wall,arch,pitch,pediment,brick,cream,iron,oak,slate,trim,stone,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,stack,opening,sash,door,wall,arch,pitch,pediment,brick,cream,iron,oak,slate,trim,stone,sides,pi} from '../central/highSouthStone.js'
 import {premises} from './plainEast.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -11,8 +11,8 @@ export const linkRoads=[
   lane(5.2,[266,807],[215,724],[151,612],[88,511],[76,484]),
   lane(6.1,[396,716],[337,611],[260,496],[189,397],[150,337]),
   lane(4.3,[88,511],[202,435]),
-  lane(3.9,[164,315],[213,281],[246,245],[276,156],[300,82]),
-  lane(6.2,[258,188],[308,202],[413,245],[541,297],[652,344],[705,351]),
+  lane(3.9,[164,315],[224,281],[257,245],[285,198],[306,142],[323,101]),
+  lane(6.2,[285,198],[308,202],[413,245],[541,297],[652,344],[705,351]),
   lane(4.4,[541,297],[508,355],[448,472],[430,495]),
   lane(3.6,[329,595],[438,524]),
   lane(5.3,[493,662],[543,744],[620,818],[648,838],[664,920]),
@@ -41,11 +41,15 @@ export function clemLink(s){
   row([185,819],[233,797],4,8.3,7.91,null,'shops')
   row([274,773],[328,749],4,7.84,6.16,brick)
   row([328,749],[381,712],3,8.9,7.97,null,'shops')
-  row([406,689],[445,656],3,8.21,6.45,null,'shops')
-  row([445,656],[485,593],6,8.97,6.34,stock,'band')
-  row([506,565],[565,498],7,8.4,6.17,red)
-  row([565,498],[627,432],6,8.27,6.18,brick,'band')
-  row([627,432],[682,379],6,8.88,6.53,lime)
+  // London Place. NHLE 1047210 and the city conservation area
+  // appraisal, p.14. EA 1 m ridges 10.4–11.7 m, with the stuccoed
+  // pilasters and attic parapet before the break to the yellow brick.
+  row([406,689],[445,656],3,8.21,8.24,lime,'band')
+  row([445,656],[485,593],5,8.97,8.71,cream,'band')
+  row([485,593],[506,565],2,8.19,8.48,lime)
+  londonPlace()
+  row([577,483],[609,449],2,8.88,8.37,lime,'band')
+  row([609,449],[682,379],8,8.64,8.39,stock,'gable')
   row([475,710],[431,741],3,7.83,6.24,stock)
   row([425,748],[309,814],8,8.52,6.51,null)
   row([610,846],[512,750],9,6.64,5.77,brick)
@@ -72,10 +76,18 @@ export function clemLink(s){
     for(let j=0;j<n;j++){
       const u=f.w*((j+.5)/n-.5)
       if(!j)door(f,u,2.09,3.1,oak)
-      for(let y=1.93;y<h-.5;y+=3.05){
+      for(let y=1.93;y<h-1.03;y+=3.05){
         if(j||y>3)sash(f,u,y,1.49,1.42)
         sash(rear,u,y,1.33,1.27)
       }
+    }
+    for(const k of sides){
+      const g=face(f,k*f.w/2,-d/2,k*pi/2)
+      const n=Math.max(2,Math.floor(d/3.46))
+      for(let i=0;i<n;i++)for(let y=1.97;y<h-.99;y+=3.19)
+        opening(g,d*((i+.5)/n-.5),y,1.37,1.54,3,2,stone)
+      g.box(0,h+.71,.074,1.41,1.2,.182,oak)
+      for(let j=-2;j<=2;j++)g.box(0,h+.71+.21*j,.199,1.43,.081,.109,stock)
     }
     return f
   }
@@ -86,6 +98,29 @@ export function clemLink(s){
   range([414,346],[342,309],8.51,5.03,6)
   range([359,436],[280,491],11.8,7.19,7)
   range([340,422],[259,476],4.66,4.22,7)
+  // Louvred ventilator above the maltings, grain hoist and kiln cowls.
+  // Only the outlines are secure. Hall's took over Wootten's in 1896
+  // (Oxford History, Richard Wootten, Mayor of Oxford).
+  for(const y of [.78,8.94,11.39])
+    brewhouse.box(0,y,.077,brewhouse.w+.159,.171,.287,stock)
+  for(const k of sides)for(let j=0;j<12;j++)
+    brewhouse.box(k*(brewhouse.w/2-.329),j*.787+.481,.084,.646,.411,.271,stock)
+  const ridge=face(brewhouse,0,-13.3)
+  ridge.box(0,15.48,0,18.88,1.45,3.42,stock)
+  pitch(ridge,0,16.19,0,19.04,3.86,1.09,slate,brick)
+  for(const k of sides){
+    for(let j=-4;j<=4;j++)for(let i=0;i<4;i++)
+      ridge.box(j*2.03,15.41+i*.199,k*1.731,1.71,.109,.213,oak)
+    ridge.cyl(k*10.95,16.03,0,.7,1.693,2.74,slate,12)
+    ridge.cyl(k*10.95,17.95,0,.66,.66,1.12,iron,12)
+    ridge.cyl(k*10.95,18.78,0,.113,1.01,.66,slate,12)
+  }
+  const loft=face(brewhouse,9.67,1.02)
+  loft.box(0,10.51,-.526,2.99,2.74,1.21,brick)
+  loft.box(0,10.46,.107,2.13,2.17,.15,oak)
+  pitch(face(loft,0,-.857,pi/2),0,11.84,0,2.46,3.21,.97,slate,red)
+  loft.box(0,11.77,1.11,.19,.186,2.34,iron)
+  loft.cyl(0,8.87,2.13,.022,.022,5.81,iron,5)
   const chimney=run(1656,306,1660,306)
   chimney.cyl(0,12.1,0,.769,1.487,25.62,brick,14)
   chimney.cyl(0,24.74,0,.962,.962,.472,red,14)
@@ -123,7 +158,41 @@ export function clemLink(s){
   wall(1576,471.5,1605,463.3,1.22)
   wall(1608,462.5,1612,461,1.22)
   wall(1612,461,1620,477.6,1.51)
-  wall(1705,395,1752,341,1.42)
-  wall(1752,341,1764,409,1.45)
+  wall(1708,398,1757,341,1.42)
+  wall(1757,341,1764,409,1.45)
   for(const p of [[1586,476,9],[1603,469,8],[1596,483,12],[1720,391,12],[1746,367,10],[1756,397,13]])tree(s,...p)
+}
+
+function londonPlace(){
+  const f=run(1688.67,368.26,1712.33,341.08)
+  const rear=shell(f,8.49,9.32,1.81,brick),w=f.w/6
+  f.box(0,4.57,.076,f.w,10.92,.179,cream)
+  for(const y of [.58,3.49,8.98,9.27,10.07])f.box(0,y,.198,f.w+.311,.137,.423,trim)
+  const a=face(f,0,.182)
+  for(let i=0;i<=6;i++){
+    const u=(i-3)*w
+    a.box(u,4.65,.073,.568,8.91,.312,trim)
+    a.box(u,4.83,.232,.32,7.84,.043,'#bfae90')
+    for(const y of [.78,8.69,8.87])a.box(u,y,.159,.781,.172,.394,cream)
+    if(i===6)break
+    const x=u+w/2,d=x-1.38
+    door(a,d,1.11,2.64,[green,blue,oak][i%3])
+    arch(a,d,2.58,.715,.641,.268,.171,stone)
+    for(let j=0;j<4;j++)a.box(d,.32-.116*j,.521+j*.293,1.84,.329,.557,stone)
+    for(const y of [1.82,4.94,7.91]){
+      sash(a,x+.79,y,1.51,y>7?1.31:1.86)
+      sash(rear,-x,y,1.24,1.55)
+    }
+    arch(a,x+.79,2.71,.841,.632,.223,.153,stone)
+    a.box(x,9.642,.135,w-.85,.435,.287,stone)
+    for(const [h,z,width] of [[.39,2.43,w-2.08],[3.61,.994,w-.527]]){
+      const b=face(a,x+(h<1?.94:0),z)
+      b.box(0,h,-.43,width,.166,1.08,trim)
+      b.box(0,h+.932,0,width,.058,.058,iron)
+      const count=Math.ceil(width/.176)
+      for(let j=0;j<=count;j++)b.box(width*(j/count-.5),h+.478,0,.032,.957,.044,iron)
+      for(const k of sides)b.box(k*width/2,h+.932,-.479,.063,.058,.982,iron)
+    }
+    stack(f,u+.87,10.97,-4.31,3,brick)
+  }
 }

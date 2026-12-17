@@ -13,6 +13,7 @@ const plates=[
   ['osney',-1300,-300,1100,1200],
   ['jericho',-800,-950,800,1300],
   ['grandpont',-600,800,2000,1400],
+  ['headington',1200,-600,1800,2000],
   ['east',600,-100,1050,1050],
   ['college',-200,300,1350,1000],
   ['north',-425,-640,1175,715],
@@ -142,7 +143,7 @@ export function surveyMap(scene,sun,renderer){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const image=await raster(blend.dataset[key],key==='wide'?2048:key==='grandpont'?4000:key==='college'?3456:2560,width,height)
+        const image=await raster(blend.dataset[key],key==='wide'?2048:(key==='grandpont'||key==='headington')?4000:key==='college'?3456:2560,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
         sheet.colorSpace=T.SRGBColorSpace

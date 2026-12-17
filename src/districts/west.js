@@ -1,3 +1,7 @@
+import {headington} from './east/headington.js'
+import {cowley} from './east/cowley.js'
+import {headingtonHall} from './east/headingtonHall.js'
+import {stClements} from './east/stClements.js'
 import {isisFields} from './west/isisFields.js'
 import {southWorks} from './west/southWorks.js'
 import {hinksey} from './west/hinksey.js'
@@ -118,6 +122,54 @@ export const westPlaces=[
   view('St Clement’s Church',1728,194,311,6),
   view('Port Mahon',1564.8,468.7,155,21),
   view('Cherwell Street',1700,279,295,7),
+  view('Headington Hill Hall',2211,-48,266,10),
+  view('Morrell’s garden',2130,-18,53,9),
+  view('Headington Hill estate',2008,181,32,-29,133),
+  view('Headington Hill bridge',2235,43,59,10),
+  view('Top Lodge',2363,-40,344,8),
+  view('Lower Lodge',1892,211,21,7),
+  view('Headington Hill dairy',2052,161,331,9),
+  view('Headington Hill from above',2160,592,0,-49,548),
+  view('Headington Hill plan',2150,5,0,-89.95,765),
+  view('South Park',2410,355,265,-8,10),
+  view('The Rise',2098,162,266,7),
+  view('Warneford gardens',2719,464,46,7),
+  view('Cheney Lane',2119,160,278,4),
+  view('Raised footpath',2310,-16,237,-4),
+  view('Headington Reservoir',2343,64,26,-22,41),
+  view('Hill Top House',2393,-31,68,7),
+  view('Training School',2535,-26,317,8),
+  view('Warneford Asylum',2844,384,230,9),
+  view('Warneford from above',2655,569,38,-42,172),
+  view('Warneford Chapel',2732,386,237,14),
+  view('Leopold Street depot',2092,1086,303,-34,57),
+  view('Cowley Road nursery',1890,1040,10,-28,88),
+  view('Cheney Farm',2650,228,130,5),
+  view('Pullen’s Lane',2432,-384,250,8),
+  view('The Pullens',2443,-350,56,8),
+  view('The Croft',2494,-432,29,8),
+  view('Cuckoo Lane',2412,-220,51,1),
+  view('St Clement’s plan',1635,420,0,-89.95,526),
+  view('London Place',1698,381,321,10),
+  view('Cherwell Street',1745,286,285,7),
+  view('St Clement’s Brewery',1674,237,211,-14,18),
+  view('Bath Street',1558,365,332,8),
+  view('Pembroke Street East',1645,543,346,6),
+  view('Cross Street',1797,517,254,4),
+  view('St Ignatius Chapel',1602,512,312,7),
+  view('St Clement’s bathing place',1607,189,98,2),
+  view('St Clement’s from above',1761,670,326,-38,298),
+  view('Wesley Hall',1598,684,333,15),
+  view('Elm Tree Tavern',1602,691,67,8),
+  view('East Oxford Music Hall',1641,708,264,10),
+  view('Cowley Road shops',1733,751,111,6),
+  view('James Street',1752,760,206,6),
+  view('Union Street, Cowley',1794,780,120,6),
+  view('East Avenue',1959,866,31,7),
+  view('Oxford Workhouse',2118,828,35,6),
+  view('St Mary and St John',2149,987,144,15),
+  view('Divinity Road',2204.7,898.9,36,5),
+  view('Cowley from above',1650,1127,39,-38,312),
   view('Headington junction',1634,435.7,57,6),
   view('Riverside Walk',778,-1007,158,2),
   view('Old Marston',1686,-2210,335,4),
@@ -343,6 +395,10 @@ export function west(s){
   osney(lots)
   universityParks(lots)
   marston(lots)
+  stClements(lots)
+  cowley(lots)
+  headingtonHall(lots)
+  headington(lots)
   clemLink(lots)
   clemChurch(lots)
   marstonFerry(lots)
