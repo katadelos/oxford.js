@@ -172,6 +172,12 @@ export function daylight(scene,air,renderer){
       }
     #endif
     outgoingLight*=weather;
+    #ifdef CLEAR_QUARRY
+      // Light scattered by individual leaded panes in the Divinity School.
+      float quarry=grain(floor(uvM*vec2(3.,2.7)));
+      vec3 through=(.68+.35*quarry)*vec3(1.45,1.28,1.05)*(.42+skyLight);
+      outgoingLight=mix(through,vec3(.24,.14,.073),night);
+    #endif
     #ifdef LEADED_GLASS
       // Exterior reflections dominate by day. At dusk the light inside
       // passes through the painted glass, falling off at grazing angles.

@@ -7,7 +7,7 @@ import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
-import {lawn,cameraCentre,cameraYaw} from '../../survey/radcliffeSurvey.js'
+import {lawn,cameraCentre,cameraYaw,schoolsPoint,schoolsAngle} from '../../survey/radcliffeSurvey.js'
 import {radcliffeCamera} from './radcliffeCamera.js'
 import {radcliffeMary} from './radcliffeMary.js'
 import {oldSchools} from '../../university/oldSchools.js'
@@ -15,6 +15,18 @@ import {oldSchools} from '../../university/oldSchools.js'
 // Crossing of the two passage axes in Old Schools, looking at the Five Orders.
 export const bodleianView=['Bodleian',564.34,88.77,72.6]
 
+// These close views need the pedestrian field of view and an unrestricted
+// upward look, especially under the pendants and at the foot of the tower.
+export const schoolsWalkViews=[
+  ['Tower of Five Orders',...schoolsPoint(4.35,-25.25),76,1.65,22],
+  ['Arts End',...schoolsPoint(24.9,-25.25),256,1.65,15],
+  ['Proscholium',...schoolsPoint(-2.38,-14.8),346,1.65,14],
+  ['Divinity School',...schoolsPoint(-8.45,-25.25),256,1.65,9],
+  ['Divinity School vault',...schoolsPoint(-24.31,-25.25),76,1.65,63],
+  ['Divinity School north door',...schoolsPoint(-18.7,-44.5),167,1.65,22],
+  ['Duke Humfrey’s Library exterior',...schoolsPoint(-19.37,-6),346,1.65,24],
+  ['Great Gate',...schoolsPoint(52.53,-25.25),256,1.65,24]
+]
 export const radcliffeViews=[
   ['Radcliffe Camera',581.4,205.7,9.5,1.68,20.8],
   ['Camera steps',572.24,114.81,158,1.7,21],
@@ -24,7 +36,12 @@ export const radcliffeViews=[
   ['All Souls',619.55,157.22,75,1.7,14],
   ['Old Schools',578.45,145.4,346,1.7,12],
   ['Schools passage',571.53,117.4,346,1.7,2],
-  ['Tower of Five Orders',551.81,91.11,76,1.7,22],
+  ...schoolsWalkViews,
+  ['Proscholium west door',...schoolsPoint(-15.18,-37.27),85,1.7,12],
+  ['Theatre court',...schoolsPoint(36.6,-60.7),250,1.7,9],
+  ['Catte Street gates',...schoolsPoint(50.88,-61.55),255,1.7,6],
+  ['Exeter Fellows’ Garden',...schoolsPoint(-31,-4.85),44,1.7,13],
+  ['Bodleian from above',...schoolsPoint(6,37),346,69,-42],
   ['Catte Street',597.2,104.4,342,1.7,14],
   ['Bridge of Sighs',591.8,39.65,92,1.7,13.5],
   ['Hertford Bridge east',625,41.8,264,1.7,11],
@@ -94,7 +111,7 @@ function enclosure(){
     }
   }
   // Exeter Fellows' Garden raised walk and the wall to Brasenose Lane.
-  const edge=[[481.5,123.46],[489.18,147.17],[515.3,142.8],[540.1,139.5],[557.42,136.37],[552.4,117.8],[547,119.15],[544.1,107.8]]
+  const edge=[[481.5,123.46],[489.18,147.17],[515.3,142.8],[540.1,139.5],[557.42,136.37],[552.4,117.8],schoolsPoint(-6.14,-.19)]
   for(let i=1;i<edge.length;i++)fence(edge[i-1],edge[i],i===5?3.6:2.79,0)
   for(const p of [edge[4],edge[5],edge[6]])pier(p,3.67,.58)
   // Churchyard. Leave the gate on each axis open to its steps.
@@ -104,6 +121,46 @@ function enclosure(){
   for(const [p,q] of [[sw,south[0]],[south[1],se]])fence(p,q,1.11,.69)
   for(const p of [...north,...south])pier(p)
   for(const p of [nw,ne,sw,se])pier(p,1.57,.53)
+}
+// OS 25-inch north and city sheets, the court seen from Catte Street
+// and the 2013 conservation plan. Keep the central gravel and the two
+// straight crossings before the 1972 repaving. Iron profiles, lanterns
+// and planting within the garden wall are interpreted.
+function schoolsCourt(s){
+  const p=schoolsPoint
+  // Return to the Clarendon along the old Catte Street boundary.
+  // The centre gate stands open between a pair of narrower leaves.
+  const piers=[-73.4,-65.79,-63.57,-58.69,-56.47,-50.65]
+  for(const z of piers)pier(p(40.45,z),2.63,.64)
+  for(const [a,b] of [[-73.4,-65.79],[-56.47,-50.65]])fence(p(40.45,a),p(40.45,b),.54,1.89)
+  for(const z of [-63.57,-58.69]){
+    fence(p(40.45,z),p(38.3,z),.09,2.25)
+    lamp(p(39.64,z+(z< -60?-1:1)*.39))
+  }
+  fence(p(40.45,-73.4),p(35.38,-77.02),.54,1.89)
+  fence(p(-41.5,-39.48),p(-41.5,-57.55),2.38,0)
+  fence(p(-41.5,-57.55),p(-34.6,-57.55),.56,1.82)
+  for(const x of [-41.5,-34.6])pier(p(x,-57.55),2.66,.69)
+  flags(s,p(-19.1,-31.26),p(-18.76,-49.58),2.01)
+  flags(s,p(-6.1,-35.93),p(-10.3,-35.93),1.83)
+  for(const x of [12.04,25.23]){
+    flags(s,p(x,-10),p(x,-11.29),1.92)
+    flags(s,p(x,-40.5),p(x,-39.21),1.92)
+  }
+  // Old garden wall returns behind the south end of the vestibule.
+  fence(p(-6.14,-11.2),p(-6.14,-.19),2.66,0)
+  for(const [x,z,h] of [[-46,-11.9,8],[-33,-5,6.9],[-7.98,-9.71,4.9],[-25,-14.8,3.8],[-13.2,-14.36,4.37]]){
+    tree(s,...world(...p(x,z)),h)
+  }
+  for(const x of [-29.5,-24.3,-19.1,-13.9,-8.7]){
+    const bed=site(0,0,...p(x,-17.38),-schoolsAngle)
+    bed.box(0,-.08,0,4.14,.31,2.62,'#534632')
+    for(let i=0;i<8;i++){
+      const t=i*2.41,h=.39+.17*Math.cos(t)
+      bed.ball((i-3.5)*.48,h*.51,.57*Math.cos(t),.57,h,.74,i%2?'#526138':'#435532')
+    }
+    bed.obstacle(0,0,4.14,2.61)
+  }
 }
 function walks(s){
   for(const [p,q,w] of [
@@ -116,7 +173,7 @@ function walks(s){
     [[578.2,207.3],[621.8,199.37],1.65],[[601.9,118.13],[615.1,159.47],1.03],
     [[615.1,159.47],[625.41,198.37],1.03],[[584.49,254.3],[638.27,239.89],1.71],
     [[540.21,67.58],[583.49,56.94],1.42],[[584.08,58.47],[596.63,106.84],1.56],
-    [[558.19,64.28],[570.5,113.2],1.84],[[548.21,92.81],[592.6,81.67],1.94],
+    [schoolsPoint(18.65,-50.5),schoolsPoint(18.65,0),1.84],[schoolsPoint(1.51,-25.25),schoolsPoint(44.5,-25.25),1.94],
     [[602.85,202.9],[604.94,212.45],2.83],[lawn(0,-39.32),lawn(0,-20.8),2.51]
   ])flags(s,p,q,w)
   // Return the pavement around the rounded corner of Hertford.
@@ -133,6 +190,7 @@ export function radcliffe(s){
   radcliffeMary()
   radcliffeColleges(s)
   enclosure()
+  schoolsCourt(s)
   walks(s)
   for(const p of [[613,43.12],[555.8,135.72],[578.35,207.12],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
   // Planting inferred from the Fellows' Garden and early views of the High.

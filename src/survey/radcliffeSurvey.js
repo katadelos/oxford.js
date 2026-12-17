@@ -5,6 +5,20 @@ export function lawn(x,z){
   const c=Math.cos(cameraYaw),t=Math.sin(cameraYaw)
   return [cameraCentre[0]+x*c+z*t,cameraCentre[1]-x*t+z*c]
 }
+// Old Schools south-west corner and the two perpendicular public ways.
+// The internal stone floor is level above the gentle fall to Catte Street.
+export const schoolsOrigin=[552.4,117.8],schoolsAngle=.246
+const c=Math.cos(schoolsAngle),t=Math.sin(schoolsAngle)
+export const schoolsPoint=(x,z)=>[schoolsOrigin[0]+x*c+z*t,schoolsOrigin[1]-x*t+z*c]
+export function schoolsHeight(a,b,h){
+  const x=(a-schoolsOrigin[0])*c-(b-schoolsOrigin[1])*t
+  const z=(a-schoolsOrigin[0])*t+(b-schoolsOrigin[1])*c+25.25
+  if(x< -32.1||x>2.8)return h
+  if(x< -6.1&&Math.abs(z+10.68)<1.04)
+    return Math.max(h,h+(.572-h)*Math.max(0,Math.min(1,x+7.1)))
+  const depth=x< -6.1?5.9:13.42
+  return Math.max(h,h+(.572-h)*Math.max(0,Math.min(1,depth-Math.abs(z),2.8-x)))
+}
 const ring=Array.from({length:49},(_,i)=>{
   const a=(i/24-.5)*Math.PI
   const bend=5.37*Math.max(0,1-3*(1+Math.sin(a)))
@@ -27,10 +41,16 @@ export const radcliffeRoads=[
   [[[602.9,198.9],[605.1,213.4]],4.08,false],
   // Broad Street to Radcliffe Square via Clarendon and Old Schools.
   [[[545.5,12.72],[558.19,64.28],[570.49,113.26],[571.57,117.9]],2.69,false],
-  [[[548,92.89],[563.62,88.97],[594.1,81.32]],3.5,false],
+  [[schoolsPoint(1.51,-25.25),schoolsPoint(18.65,-25.25),schoolsPoint(44.5,-25.25),[594.1,81.32]],3.5,false],
+  [[schoolsPoint(-19.1,-30.72),schoolsPoint(-19.1,-40.9),schoolsPoint(-18.76,-48.9)],2.09,false],
   [[[509,29],[512,34.5],[514.7,45.1]],4.8,false],
   [[[534.6,68.9],[537,61.5],[544,59.3],[558,55.4],[581.3,46.9]],3.1,false],
   [[[600,114],[611.9,114.55],[619.9,112.2],[633.2,105.4],[660,105.4]],2.2,true],
-  [[[487.7,130],[507,124.6],[517,121.6],[527,116.2],[537,113.6],[545.4,119.4]],2,false],
-  [[[487.7,130],[492.3,142.1],[509.9,141.2],[528,138.3],[539,132],[549,130.4]],1.55,false]
+  // The two broken lines across Exeter mark the edges of one curving walk.
+  [[[487.7,130],[497,124.8],...[
+    [-47,-8.41],[-39,-8.55],[-33,-8.53],[-26,-9.58],[-21,-9.7],[-15,-9.1],
+    [-11.7,-7.74],[-9.43,-5.8],[-7.2,-.21]
+  ].map(([x,z])=>schoolsPoint(x,z))],2.97,false],
+  [[[487.7,130],[492.3,142.1],[509.9,141.2],[528,138.3],[539,132],[549,130.4]],1.55,false],
+  [[schoolsPoint(-6.1,-35.93),schoolsPoint(-10.3,-35.93),schoolsPoint(-10.3,-43.6),schoolsPoint(-5.36,-51.76)],1.89,false]
 ]

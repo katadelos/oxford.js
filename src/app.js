@@ -35,7 +35,8 @@ import {gradeSouth} from './water/waterways.js'
 import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
-import {radcliffe,radcliffeViews,bodleianView} from './districts/radcliffe/radcliffe.js'
+import {schoolsHeight} from './survey/radcliffeSurvey.js'
+import {radcliffe,radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
 import {airship,mooring} from './viewer/airship.js'
@@ -132,6 +133,7 @@ function elevation(x,z){
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)
   }
   const surface=kebleHeight(a,b,h+pavement(x,z))
+  if(a>500&&a<556&&b>68&&b<122)return schoolsHeight(a,b,surface)
   if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
   return a>1050?headingtonDeck(a,b)??clementDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
 }
@@ -340,16 +342,17 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
 function visit(i,instant=false){
   i=(i+places.length)%places.length
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
+  const theatre=theatreViews.includes(places[i])
   const [lat,lon]=coordinates(x,z)
   const bearing=T.MathUtils.degToRad(heading)
   if(name===mooring[0]){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(theatreViews.includes(places[i])){
+  }else if(theatre||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
-    startWalking(y)
+    startWalking(theatre?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
   }else if(places[i]===stationView){
     if(!$('#blend').hidden)$('#survey').click()
