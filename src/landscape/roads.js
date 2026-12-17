@@ -43,6 +43,10 @@ export function streetAtlas(){
   paint(g,5)
   // Gravel and setts between kerbs and irregular plot edges.
   for(const points of [
+    // Museum service courts and the Dyson Perrins building site, 1914.
+    [[425,-441],[410,-474],[486,-514],[537,-526],[554,-471],[462,-432]],
+    [[456,-395],[547,-431],[563,-403],[546,-381],[515,-363],[490,-353],[480,-381]],
+    [[567,-391],[618,-420],[630,-408],[577,-380]],
     // Coal delivery and maintenance yards, either side of the Isis.
     [[-221,944],[-195,919],[-168,913],[-153,957],[-115,994],[-149,1013],[-201,992]],
     [[-218,1025],[-153,1038],[-72,1018],[-7,1036],[9,1087],[-116,1114],[-185,1110]],

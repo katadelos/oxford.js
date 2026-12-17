@@ -1,10 +1,12 @@
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
-import {tree} from '../landscape/trees.js'
+import {face,opening,pitch,door,stack} from '../districts/central/highSouthStone.js'
 
 // Deane and Woodward's University Museum, with the 1880s Pitt Rivers
 // extension. West front and iron roofs measured on the EA ridge profile.
-// The 1901–03 library wing on the OS sheet is outside the reconstruction.
+// Museum precinct c.1914. Earth at 500,-438 (plan, 190:33 and 55:27),
+// EA 1m DSM minus DTM. Frith 1922 west front for the north turret,
+// upper gable lights, tower vents and ridge guard.
 export function universityMuseum(s){
   const m=placed(s.level(448,-416),448,-416,-1.208,0)
   const pi=Math.PI,D=[-1,1],ash='#cba874',cream='#e7d1a4',pale='#d9bb86',shadow='#9d7f58'
@@ -78,6 +80,26 @@ export function universityMuseum(s){
     for(const x of [-3.23,0,3.23])for(const y of [2.16,7.09])lancet(end,x,y,.93,3.89,.06)
     roundel(end,0,14.09,1.29,.16)
   }
+  // Projecting circular stair behind the north gable.
+  m.cyl(-30.35,5.83,-6.3,3.56,3.69,13.9,shadow,20)
+  for(const y of [.75,6.94,10.71,12.52])m.cyl(-30.35,y,-6.3,3.77,3.77,.24,cream,20)
+  m.cyl(-30.35,17.38,-6.3,.11,3.93,9.53,slate,20)
+  m.cyl(-30.35,22.32,-6.3,.061,.133,1.15,lead)
+  for(let j=0;j<6;j++){
+    const u=face(face(m,-30.35,-6.3,-pi*j/5),0,3.48)
+    for(const k of D)lancet(u,k*.61,7.36,.45,2.39,.084)
+    arch(u,0,9.06,1.28,1.71,.18,.175,pale)
+  }
+  for(const k of D){
+    const g=face(m,k*25.97,0)
+    g.gable(0,12.27,-2.89,5.78,7.34,7.68,ash,pi/2)
+    for(const j of D){
+      g.beam(j*3.97,12.2,.25,0,19.84,.25,.213,cream)
+      g.box(j*1.92,15.94,-2.94,8.43,.17,6.13,slate,0,-j*1.089)
+    }
+    roundel(g,0,14.81,1.07,.21)
+    g.cyl(0,19.96,0,.079,.241,.996,pale,8)
+  }
   const tower=placed(m,0,1.56,0,0)
   masonry(tower,0,10.14,-5.19,8.16,21.55,10.38,pale,0,'ashlar')
   tower.block(0,-5.19,8.16,10.38)
@@ -101,6 +123,16 @@ export function universityMuseum(s){
   }
   for(const k of D)lancet(tower,k*.67,13.67,.613,3.05,.139)
   for(let j=-8;j<=8;j++)tower.box(j*.474,20.09,.21,.18,.52,.29,cream)
+  // Paired ranks of projecting vents below the ridge crest.
+  for(const k of D){
+    for(let j=1;j<=4;j++){
+      const d=j*1.98,r=(6.24-6.13*d/11.43)*Math.SQRT1_2
+      tower.box(k*r,26.61-11.43/2+d,-5.18+r,.33,.32,.34,pale)
+    }
+    tower.cyl(k*.7,32.52,-5.18,.059,.088,1.41,lead,8)
+  }
+  tower.box(0,32.14,-5.18,1.61,.16,.17,lead)
+  for(let j=-3;j<=3;j++)tower.box(j*.207,32.42,-5.18,.092,.66,.15,lead)
   // Glazed court, transverse wings and Pitt Rivers galleries.
   for(const k of D){
     const side=placed(m,k*25.97,-34.19,pi/2,0)
@@ -117,6 +149,76 @@ export function universityMuseum(s){
     }
   }
   range(placed(m,0,-56.1,0,0),44.11,9.38,12.67,3.79)
-  range(placed(m,-15.22,-79.56,pi/2,0),37.56,25.08,10.44,5.7,shadow)
-  for(const [x,z,h] of [[398,-448,11],[403,-435,9],[414,-409,8.86],[425,-385,11.6],[427,-375,9.1],[440,-389,6.8]])tree(s,x,z,h)
+  // JOJ 17 Oct 1885 6a,b, 100 by 67 feet. Oxford Estates, Pitt
+  // Rivers Conservation Plan (May 2012) pp.17,27,32,54 and 73.
+  // The seven-bay iron roof retained its glass until the 1970s.
+  // North arcade and lancet documented; glazing divisions inferred.
+  const yellow='#bf9e69',ochre='#a58055'
+  const pitt=face(m,-2.33,-76.01,pi/2)
+  const w=30.48,d=22.34,e=12.19,rise=6.22
+  masonry(pitt,0,e/2-.63,0,w,e+1.26,d,yellow,0,'brick')
+  pitt.block(0,0,w,d)
+  const slope=Math.atan2(rise,d/2),span=Math.hypot(rise,d/2)
+  for(const k of D){
+    const end=face(pitt,k*w/2,0,k*pi/2)
+    end.gable(0,e,-.16,.32,rise+.24,d,yellow,pi/2)
+    for(const j of D)end.beam(j*(d/2+.06),e,.11,0,e+rise+.31,.11,.235,pale)
+    for(let j=-3;j<=3;j++)lancet(end,j*1.57,12.45,.615,4.26-Math.abs(j)*.84,.16)
+    const roof=face(pitt,0,0,k>0?0:pi)
+    function strip(t,a,b,x,width,col,lift=0){
+      roof.box(x,e+rise*(1-t)+lift,d*t/2,width,a,b,col,0,0,slope)
+    }
+    strip(.125,.146,.25*span,0,w,slate)
+    strip(.56,.146,.62*span,0,w,'#789299')
+    strip(.94,.146,.14*span+.09,0,w,slate)
+    for(let j=-21;j<=21;j++)strip(.56,.079,.62*span,w*j/42,.063,lead,.112)
+    for(let j=0;j<=4;j++)strip(.25+.155*j,.11,.099,0,w,lead,.117)
+    const side=face(roof,0,d/2)
+    for(let j=0;j<=7;j++){
+      const x=w*(j/7-.5)
+      side.box(x,5.63,.1,.58,12.6,.52,yellow)
+      if(!j)continue
+      const u=x-w/14
+      arch(side,u,9.12,1.92,2.14,.178,.31,ochre)
+      if(k<0&&j===1){
+        lancet(side,u,.11,1.49,4.96,.09,true)
+        side.box(u,1.87,.21,2.91,3.81,.11,dark)
+        side.box(u,1.88,.29,.083,3.71,.07,lead)
+      }
+    }
+    for(let j=0;j<69;j++)side.box((j-34)*.435,11.66,.22,.215,.4,.38,yellow)
+    side.box(0,11.97,.19,w,.24,.54,ochre)
+    stack(side,w/2-.38,13.17,-.23,2,yellow)
+  }
+  pitt.box(0,18.45,0,w+.3,.19,.33,lead)
+  // Moore's 1891–93 Anatomy Building. OS north plate, rounded
+  // north-east stair and short return. Rebuilt 1954–56. Window
+  // rhythm and slate colour on this lost range are interpretive.
+  const anatomy=face(m,-2.21,-96.86)
+  masonry(anatomy,0,5.57,0,22.4,12.7,11.27,pale,0,'ashlar')
+  anatomy.block(0,0,22.4,11.27)
+  pitch(anatomy,0,11.89,0,22.4,11.27,3.79,slate,pale)
+  anatomy.cyl(-10.91,5.86,-2.33,3.54,3.54,13.21,pale,16)
+  anatomy.cyl(-10.91,15.23,-2.33,.071,3.8,5.68,slate,16)
+  anatomy.block(-11.93,-2.33,4.91,5.63)
+  for(let j=-2;j<=2;j++){
+    const turret=face(face(anatomy,-10.91,-2.33,-pi/2+j*.514),0,3.46)
+    for(const h of [2.03,6.09,10.08])opening(turret,0,h,.78,1.89,1)
+  }
+  const g=face(anatomy,0,-5.64,pi)
+  for(let j=-3;j<=3;j++){
+    for(const y of [2,5.99,9.99]){
+      if(!j&&y===2)door(g,0,1.64,3.15)
+      else opening(g,j*2.79,y,1.82,2.62,3)
+    }
+  }
+  for(const k of D){
+    const side=face(anatomy,k*11.2,0,k*pi/2)
+    for(const y of [4,8,11.85]){
+      side.box(0,y,.08,11.48,.22,.32,cream)
+      if(k>0)for(let j=-1;j<=1;j++)opening(side,j*3.15,y-2,1.86,2.61,3)
+      g.box(0,y,.08,22.65,.22,.32,cream)
+    }
+    for(let j=-3;j<=3;j++)if(j*k>0)g.box(j*2.79+k*1.39,5.96,.123,.26,11.69,.36,ash)
+  }
 }

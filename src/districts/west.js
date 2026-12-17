@@ -46,6 +46,9 @@ import {stJohnStreet} from './north/stJohnStreet.js'
 import {wellington} from './north/wellington.js'
 import {gilesWest} from './north/gilesWest.js'
 import {gilesEast} from './north/gilesEast.js'
+import {parksEnvirons} from '../university/parksEnvirons.js'
+import {museumLabs} from '../university/museumLabs.js'
+import {museumGrounds} from '../university/museumGrounds.js'
 import {universityMuseum} from '../university/universityMuseum.js'
 import {parksNorth} from '../university/parksNorth.js'
 import {keble} from '../colleges/keble.js'
@@ -373,6 +376,9 @@ export function west(s){
   gilesWest(lots)
   gilesEast(lots)
   universityMuseum(lots)
+  parksEnvirons(lots)
+  museumLabs()
+  museumGrounds(lots)
   parksNorth(lots)
   keble(lots)
   holywellDistrict(lots)

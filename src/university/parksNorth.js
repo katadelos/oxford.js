@@ -1,12 +1,14 @@
+import {electricalLaboratory} from './electricalLaboratory.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
 
 // Deane's Clarendon Laboratory and the first museum laboratories. OS revised
 // c.1898, plate 2.2 in Insall's Townsend Building heritage assessment.
-// Heights from EA 1 m surface minus terrain where fabric survives. The
-// later Electrical Laboratory and twentieth-century physics ranges are absent.
+// Heights from EA 1 m surface minus terrain where fabric survives. Site
+// c.1914, including Jackson’s 1910 building on former parkland.
 export function parksNorth(s){
+  electricalLaboratory(s)
   const ash='#c3ae8b',trim='#dfd1b3',brick='#a46048',pane='#394346',slate='#626064'
   const D=[-1,1],pi=Math.PI
   function plot(x,z,a=.342){return placed(s.level(x,z),x,z,a,0)}
@@ -26,7 +28,7 @@ export function parksNorth(s){
     f.block(0,0,w,d)
     f.box(0,.11,0,w+.27,1.33,d+.27,'#a28e74')
     f.box(0,h-.21,0,w+.47,.38,d+.47,trim)
-    f.gable(0,h,0,w,r,d,c)
+    for(const k of D)f.gable(k*(w/2-.1),h,0,.21,r,d,c)
     for(const k of D){
       f.box(0,h+r/2,k*d/4,w+.16,.19,Math.hypot(r,d/2)+.21,slate,0,0,k*Math.atan2(2*r,d))
       f.box(0,h,k*d/2,w+.21,.216,.39,'#564e44')
@@ -82,15 +84,28 @@ export function parksNorth(s){
   block(plot(498.13,-492.39,-1.23),39.56,9.29,11.73,4.47,11,2,brick)
   block(plot(483.92,-504.11),15.04,7.94,10.55,3.43,4,1,brick)
   block(plot(488.68,-480.77,-1.23),15.48,6.55,8.73,2.53,4,1,brick)
-  // Curving park walks through the pre-expansion recreation ground
+  // 1907 plan and 1911 OS, Insall Townsend report plates 2.3, 2.8.
+  // Pitt Rivers conservation plan (2012), annexe 1. Morphology and
+  // Zoology, 1898–1901. The side and back windows are inferred.
+  block(plot(424.4,-519.35),32.93,8.36,12.35,3.57,8,2,brick)
+  block(plot(420.64,-505.48,-1.23),18.39,8.73,10.97,3.29,5,2,brick)
+  block(plot(432.88,-509.67,-1.23),18.41,15.78,10.97,4.79,5,3,brick)
+  block(plot(447.31,-522.56,-1.23),17.66,3.11,3.26,1.11,6,1)
+  // Physiology's new east wing. OS marks the narrow link on its
+  // southern extremity and the angular service yard on the west.
+  block(plot(536.05,-507.93,-1.23),33.24,18.23,10.32,4.28,8,4,brick)
+  block(plot(522.45,-485.71),13.91,11.72,8.35,3.11,4,2,brick)
+  block(plot(512.58,-480.22),7.05,3.98,5.34,1.48,2,1)
+  block(plot(467.06,-475.99),10.48,3.93,4.38,1.04,3,1)
+  block(plot(453.62,-489.51,-1.23),17.17,5.17,6.35,1.86,4,1)
+  block(plot(475.85,-483.44,-1.23),10.25,3.24,4.83,1.74,3,0)
+  block(plot(482.68,-513.93),11.54,6.97,7.44,2.04,3,2,brick)
+  // Gate and boundary of the recreation ground
   function run(pts,fn){
     for(let j=1;j<pts.length;j++){
       const [x,z]=pts[j-1],[X,Z]=pts[j]
       fn((x+X)/2,(z+Z)/2,Math.hypot(X-x,Z-z),Math.atan2(z-Z,X-x))
     }
-  }
-  function path(w,...pts){
-    run(pts,(x,z,d,a)=>s.box(x,.054,z,d+.56,.124,w,'#bca989',a))
   }
   function rail(...pts){
     run(pts,(x,z,d,a)=>{
@@ -100,18 +115,10 @@ export function parksNorth(s){
       f.block(0,0,d,.113)
     })
   }
-  for(let z=-638;z< -490;z+=2){
-    const left=z< -552?356+(z+552)*1.14:356+(z+552)*.465
-    const right=z< -525?559:z< -510?474:437-(z+510)*2.27
-    s.box((left+right)/2,.005,z,right-left,.112,2,z%6?'#77864b':'#78884d')
-  }
-  path(3.51,[379,-488],[391,-501],[413,-515],[434,-524],[462,-530],[481,-532],[501,-527],[530,-509],[544,-488])
-  path(2.6,[441,-507],[422,-514],[417,-518],[424,-521])
-  path(2.82,[384,-495],[392,-513],[402,-542],[406,-567],[403,-586],[393,-610],[375,-640])
-  path(2.54,[381,-553],[404,-547],[439,-545],[467,-548],[486,-546],[509,-532],[533,-507])
   rail([386,-456],[380,-479],[379,-482])
   rail([376,-489],[371,-506],[365,-523],[351,-545],[323,-568])
-  rail([394,-486],[440,-503],[481,-522])
+  rail([347,-559],[373,-574])
+  rail([380,-578],[428,-595],[456,-605],[470,-579])
   for(const k of D){
     const p=plot(377.9+k*.93,-485.53+k*3.01)
     masonry(p,0,1.11,0,.79,3.17,.79,ash,0,'ashlar')
@@ -119,5 +126,5 @@ export function parksNorth(s){
     p.ball(0,3.09,0,.33,.37,.33,trim)
     p.block(0,0,.84,.84)
   }
-  for(const [x,z,h] of [[391,-456,9],[388,-468,8],[383,-499,7],[373,-521,10],[369,-531,9],[353,-550,11],[342,-561,9],[386,-551,9],[396,-553,13],[412,-549,8],[431,-551,10],[446,-541,11],[456,-563,12],[473,-537,10],[481,-542,8],[502,-535,10],[512,-521,14],[529,-520,11],[538,-503,12],[546,-496,11],[432,-494,7],[444,-498,9],[467,-507,10],[449,-477,6],[470,-480,5]])tree(s,x,z,h)
+  for(const [x,z,h] of [[391,-456,9],[388,-468,8],[383,-499,7],[373,-523,8],[353,-550,11],[342,-561,9],[378,-531,7],[387,-535,8],[411,-543,7],[436,-548,10],[442,-536,11],[456,-563,12],[473,-537,10],[481,-538,8],[502,-535,10],[513,-526,14],[526,-531,11],[553,-503,12],[549,-496,11],[437,-490,7],[444,-496,9],[467,-507,10],[449,-477,6],[471,-479,5]])tree(s,x,z,h)
 }
