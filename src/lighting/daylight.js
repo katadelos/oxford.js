@@ -1,3 +1,4 @@
+import {cellarCut} from '../university/sheldonianPlan.js'
 import {cloudField} from './sky.js'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
@@ -98,7 +99,7 @@ export function daylight(scene,air,renderer){
       vec2 loc=atlasUV(survey.xz);
       if(all(greaterThan(loc,vec2(0)))&&all(lessThan(loc,vec2(1))))weather*=texture2D(roadMap,loc).a;
     }
-    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL)
+    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
       vec3 c=vColor.rgb;
       if(face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
         vec2 tile=vec2(uvM.x/.28,uvM.y/.21);
@@ -142,7 +143,7 @@ export function daylight(scene,air,renderer){
     #endif
   `
   const finish=`
-    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL)
+    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
       if(face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
         vec3 eye=normalize(cameraPosition-site);
         float angle=abs(dot(eye,outward));
@@ -183,6 +184,19 @@ export function daylight(scene,air,renderer){
       vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*facing);
       outgoingLight=mix(reflected,transmitted,dusk);
     #endif
+    #ifdef AUDITORIUM
+      // Warm reflected light under the galleries and in the stair wells.
+      // Plain boards stay dry under cover, even during a snowstorm.
+      vec3 pigment=diffuseColor.rgb;
+      if(pigment.r>1.58*pigment.g && pigment.g>1.25*pigment.b){
+        vec2 wood=face.y>.7?uvM:uvM.yx;
+        float waviness=mottled(wood*vec2(2.,.68));
+        float grain=mottled(wood*vec2(49.,1.27)+waviness*3.1);
+        outgoingLight*=.84+.27*grain+.09*waviness;
+      }
+      float bounce=.26+.12*max(0.,outward.y);
+      outgoingLight+=pigment*mix(vec3(.18,.145,.11),vec3(1.,.65,.36)*bounce,night);
+    #else
     if(wetness>0.){
       outgoingLight*=.82;
       float wet=smoothstep(.6,.98,outward.y);
@@ -193,8 +207,15 @@ export function daylight(scene,air,renderer){
       float grazing=pow(1.-clamp(dot(normalize(cameraPosition-site),outward),0.,1.),4.);
       outgoingLight=mix(outgoingLight*.84,skyLight,wet*sheet*(.07+.55*grazing));
     }
+    #endif
     if(dusk>0.){
-      if(survey.y<13.)outgoingLight+=dusk*streetLight(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb)*weather;
+      if(survey.y<13.){
+        vec3 spill=streetLight(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);
+        #ifdef AUDITORIUM
+          spill=spill/(1.+2.4*spill.r);
+        #endif
+        outgoingLight+=dusk*spill*weather;
+      }
       #ifdef FIXTURES
         if(vFixture<0.){
           outgoingLight+=vec3(2.,1.31,.57)*dusk;
@@ -232,6 +253,7 @@ export function daylight(scene,air,renderer){
   }
   scene.traverse(o=>{
     if(!o.isMesh||o.name==='Sky')return
+    if(o.material.userData.transmit)o.castShadow=false
     if(o.userData.level){
       const original=o.material
       if(!fixed.has(original)){
@@ -331,7 +353,7 @@ export function daylight(scene,air,renderer){
       if(o.material.name==='Oxford ground'){
         shader.uniforms.landCover={value:cover}
         shader.uniforms.roadStone={value:stone}
-        shader.fragmentShader='uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',pavingShader)
+        shader.fragmentShader='uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+pavingShader)
       }
       // Broken cloud attenuates the direct beam, leaving the diffuse
       // skylight in shade and the reflections in glass intact.
@@ -346,7 +368,7 @@ export function daylight(scene,air,renderer){
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
-      if(!o.userData.walkers)snowCover(shader,air.snow)
+      if(!o.userData.walkers&&!o.material.defines?.AUDITORIUM)snowCover(shader,air.snow)
       if(o.material.name==='Oxford ground')surveyShader(shader)
     }
   })

@@ -33,6 +33,7 @@ import {magdalenCollege} from './colleges/magdalenCollege.js'
 import {eastViews} from './survey/eastSurvey.js'
 import {gradeSouth} from './water/waterways.js'
 import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
+import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
 import {radcliffe,radcliffeViews,bodleianView} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
@@ -167,7 +168,7 @@ resize();addEventListener('resize',resize)
 const places=[
   ...[bodleianView,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  stationView,...westPlaces
+  ...theatreViews,stationView,...westPlaces
 ]
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
@@ -244,7 +245,9 @@ function setMode(next){
   drag=null
   canvas.focus()
 }
-function startWalking(){
+let indoorFloor
+function startWalking(floor){
+  indoorFloor=floor
   pos.y=1.65
   setMode('walk')
   pitch=T.MathUtils.clamp(pitch,-.46,.46)
@@ -291,7 +294,12 @@ function visit(i,instant=false){
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const [lat,lon]=coordinates(x,z)
   const bearing=T.MathUtils.degToRad(heading)
-  if(places[i]===stationView){
+  if(theatreViews.includes(places[i])){
+    if(!$('#blend').hidden)$('#survey').click()
+    pos.set(x,1.65,z)
+    startWalking(y)
+    yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
+  }else if(places[i]===stationView){
     if(!$('#blend').hidden)$('#survey').click()
     train.nextTrain()
     pos.set(x,y,z)
@@ -371,6 +379,8 @@ mode.onclick=()=>{
     pitch=0
   }else if(!nav.controls.enabled)return enableOrbit()
   else if(!free(pos.x,pos.z)){
+    const floor=theatreFloor(pos.x,pos.z,camera.position.y-1.65,true)
+    if(floor!=null)return startWalking(floor)
     const {x,z}=nav.controls.target
     let landing=free(x,z)?[x,z]:null
     // A roof or yard wall can be under the orbit target. Look for a nearby
@@ -439,9 +449,24 @@ canvas.onpointermove=e=>{
   yaw+=dx*.0035
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
 }
+function indoorStep(x,z){
+  const floor=theatreFloor(x,z,indoorFloor??elevation(pos.x,pos.z))
+  if(floor===null||floor===undefined&&!free(x,z))return
+  indoorFloor=floor
+  pos.x=x;pos.z=z
+}
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
+  if(nearTheatre(pos.x,pos.z)){
+    // Sample even a running diagonal more finely than the narrow winders.
+    const steps=Math.ceil(Math.hypot(dx,dz)/.075)
+    for(let i=0;i<steps;i++){
+      indoorStep(pos.x+dx/steps,pos.z)
+      indoorStep(pos.x,pos.z+dz/steps)
+    }
+    return
+  }
   if(free(pos.x+dx,pos.z))pos.x+=dx
   if(free(pos.x,pos.z+dz))pos.z+=dz
   if(train.entry(pos.x,pos.z,dx,dz))embark(true)
@@ -493,8 +518,9 @@ renderer.setAnimationLoop(t=>{
       yaw=train.ride(pos,yaw,pitch)
       pos.y-=elevation(pos.x,pos.z)
     }else{
-      pos.y=1.65
-      camera.position.set(pos.x,pos.y+elevation(pos.x,pos.z),pos.z)
+      const ground=elevation(pos.x,pos.z)
+      pos.y=1.65+(indoorFloor??ground)-ground
+      camera.position.set(pos.x,pos.y+ground,pos.z)
       camera.rotation.set(pitch,-yaw,0,'YXZ')
     }
   }

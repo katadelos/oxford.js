@@ -35,7 +35,9 @@ export const radcliffeViews=[
   ['Hertford from above',552,55,78,60,-41],
   ['Hertford College',592,82,80,1.7,16],
   ['Clarendon Building',541.92,3.2,166,1.7,19],
-  ['Sheldonian Theatre',524.67,84.7,346,1.7,27],
+  ['Sheldonian Theatre',519.32,85.72,356,1.7,25],
+  ['Sheldonian from Broad Street',505.62,39.65,147,1.7,27],
+  ['Sheldonian from above',483.14,29.82,130,27,-15],
   ['University Church',570.5,165.3,146,1.7,25],
   ['Radcliffe Square from above',624,246,340,105,-46],
   ['Radcliffe plan',589.5,156.9,0,254,-89.95]

@@ -8,7 +8,7 @@ from paths import ROOT
 
 OUTPUT = ROOT / 'dist/index.html'
 SITE = ROOT / 'dist/pages'
-MAP = re.compile(r'assets/maps/[\w.-]+\.webp')
+IMAGE = re.compile(r'assets/(?:maps|sheldonian)/[\w.-]+\.webp')
 TERRAIN = 'src/data/terrain.bin'
 MODULE = re.compile(r"""(\b(?:from|import)\s*['"])(\.{1,2}/[^'"]+\.js)(?=['"])""")
 
@@ -53,13 +53,13 @@ def main():
 
     if SITE.exists():
         shutil.rmtree(SITE)
-    for path in [*MAP.findall(html), 'assets/preview.jpg', TERRAIN, 'lib/LICENSE']:
+    for path in [*IMAGE.findall(html), 'assets/preview.jpg', TERRAIN, 'lib/LICENSE']:
         dest = SITE / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, dest)
     (SITE / 'index.html').write_text(html, encoding='utf-8')
 
-    html = MAP.sub(lambda m: uri((ROOT / m[0]).read_bytes(), 'image/webp'), html)
+    html = IMAGE.sub(lambda m: uri((ROOT / m[0]).read_bytes(), 'image/webp'), html)
     html = html.replace(TERRAIN, uri((ROOT / TERRAIN).read_bytes(), 'application/octet-stream'))
     OUTPUT.write_text(html, encoding='utf-8')
     print(f'Built {SITE.relative_to(ROOT)}/ and {OUTPUT.relative_to(ROOT)} with {len(imports)} modules')
