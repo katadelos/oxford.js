@@ -9,6 +9,9 @@ import {radcliffeCamera} from './radcliffeCamera.js'
 import {radcliffeMary} from './radcliffeMary.js'
 import {oldSchools} from '../../university/oldSchools.js'
 
+// Crossing of the two passage axes in Old Schools, looking at the Five Orders.
+export const bodleianView=['Bodleian',564.34,88.77,72.6]
+
 export const radcliffeViews=[
   ['Radcliffe Camera',581.4,205.7,9.5,1.68,20.8],
   ['Camera steps',572.24,114.81,158,1.7,21],

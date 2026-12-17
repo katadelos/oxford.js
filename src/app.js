@@ -23,7 +23,7 @@ import {eastViews} from './survey/eastSurvey.js'
 import {gradeSouth} from './water/waterways.js'
 import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
-import {radcliffe,radcliffeViews} from './districts/radcliffe/radcliffe.js'
+import {radcliffe,radcliffeViews,bodleianView} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
 import {flight} from './viewer/flight.js'
@@ -147,7 +147,7 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 const places=[
-  ...[...townViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
+  ...[bodleianView,...townViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
   ...westPlaces
 ]
@@ -179,8 +179,14 @@ function visit(i,instant=false){
   i=(i+places.length)%places.length
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const [lat,lon]=coordinates(x,z)
-  setMode('orbit')
-  nav.visit(x,z,elevation(x,z)+Math.max(y,1.7),heading*Math.PI/180,tilt*Math.PI/180,instant?0:1200)
+  const bearing=T.MathUtils.degToRad(heading)
+  if(name===bodleianView[0]){
+    // Look back at the pilot from the Arts End, low over the paving.
+    board(x,z,bearing,{look:-2.36,tilt:.26})
+  }else{
+    setMode('orbit')
+    nav.visit(x,z,elevation(x,z)+Math.max(y,1.7),bearing,T.MathUtils.degToRad(tilt),instant?0:1200)
+  }
   menu.selectedIndex=i
   const anchor=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
   history.replaceState(null,'','#'+anchor)
@@ -197,10 +203,13 @@ function enableOrbit(top=false){
 }
 fly.onclick=()=>{
   if(flying)return enableOrbit()
+  const start=nav.controls.enabled&&pos.y>15?nav.controls.target:pos
+  board(start.x,start.z,yaw)
+}
+function board(x,z,bearing,view){
   if(!$('#blend').hidden)$('#survey').click()
   aircraft??=flight(scene,camera,free,elevation)
-  const start=nav.controls.enabled&&pos.y>15?nav.controls.target:pos
-  if(!aircraft.board(start.x,start.z,yaw)){
+  if(!aircraft.board(x,z,bearing,view)){
     const help=$('small')
     help.textContent='Move closer to an open street to fly'
     help.classList.add('notice')

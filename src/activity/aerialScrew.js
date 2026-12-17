@@ -196,6 +196,7 @@ export function aerialScrew(){
   const card=compass(frame)
   s.finish()
   sail(rotor)
+  rotor.rotation.y=-3.2
   pilot(body,head)
   body.position.x=-.62
   body.add(head)

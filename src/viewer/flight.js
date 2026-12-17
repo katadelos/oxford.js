@@ -85,10 +85,9 @@ export function flight(scene,camera,free,elevation){
     look=0
     tilt=on?-.39:-.16
   }
-  function board(x,z,yaw){
+  function board(x,z,bearing,view){
     const start=site(x,z)
     if(!start)return false
-    heading=yaw
     turn=notice=0
     velocity.setScalar(0)
     grounded=true
@@ -97,6 +96,11 @@ export function flight(scene,camera,free,elevation){
     frame.visible=true
     range=10.6
     changeView(false)
+    if(view){
+      look=view.look
+      tilt=view.tilt
+    }
+    heading=bearing-look
     return true
   }
   function land(){

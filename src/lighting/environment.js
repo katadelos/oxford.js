@@ -47,7 +47,7 @@ export function environment(scene,renderer){
     select.onchange=change
     return select
   }
-  const time=control('time',times,'Afternoon'),weather=control('weather',skies,'Scattered')
+  const time=control('time',times,'Night'),weather=control('weather',skies,'Clear')
   let density,dirty
   function change(){
     const light=times[time.value],sky=skies[weather.value]
