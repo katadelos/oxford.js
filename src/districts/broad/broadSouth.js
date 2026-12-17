@@ -89,7 +89,7 @@ export function broadSouth(s){
   const pts=[[264,92],[268,87.7],[273,85.28],[280,83.2],[287,81.86],[294,80.55],[301,79.88],[307,79.55],[313.4,79],[319.4,78.18],[326.4,77.61],[333,77.43],[340.24,78],[344.58,78.18],[349,78.6],[354.25,78.96],[355.53,79],[360.2,79.13],[365.26,79.24],[369.18,79.23],[373.74,79.16],[378.31,79.08],[382.24,78.87],[386.58,78.5],[390.73,78.04],[394.71,77.71],[396,77.55],[400.8,76.94],[404.47,76.46]]
   // Number, fascia, eaves, storeys above ground, depth and wall finish.
   const plots=[
-    [0,'OXFORD DRUG CO.',10.6,2,10.2,ash],[0,'R. BUCKELL',10.6,2,10,stone],[1,'W. BAKER & CO.',11,2,12,cream],
+    null,null,[1,'W. BAKER & CO.',11,2,12,cream],
     [2,'E. STANILAND',10.84,2,11,pale],[3,'W. C. GARDNER',10.84,2,10.48,stone],
     [4,'',11.69,2,13,red],[5,'',11.91,2,11.25,ash],[6,'',11.3,2,9.87,cream],
     [7,'WILLIAMS & NORGATE',11.3,2,10.8,cream],[8,'LINDSEY & SONS',11.3,2,12,cream],
@@ -140,7 +140,7 @@ export function broadSouth(s){
         f.beam(u-k*w*.095,4,-.898,u+k*w*.095,4.77,-.898,.077,cream)
       }
     }
-    if(no===26||no===0||no===25){
+    if(no===26||no===25){
       const side=placed(f,no===25?w/2:-w/2,d/2,no===25?-pi/2:pi/2,0)
       for(let i=-1;i<=1;i++)for(const y of [2,5.54,8.69])sash(side,i*d*.31,y,1.55,1.98)
       if(no===26)peak(side,0,h,d,4.47)

@@ -54,6 +54,7 @@ import {balliol} from '../colleges/balliol.js'
 import {trinity} from '../colleges/trinity.js'
 import {broadNorth} from './broad/broadNorth.js'
 import {broadSouth} from './broad/broadSouth.js'
+import {northgate} from './central/northgate.js'
 import {broadYards} from './broad/broadYards.js'
 import {oldAsh} from '../university/oldAsh.js'
 import {greenFront} from './central/greenFront.js'
@@ -395,6 +396,7 @@ export function west(s){
   broadNorth(lots)
   broadSouth(lots)
   broadYards(lots)
+  northgate(lots)
   oldAsh(lots)
   exeter(lots)
   lincoln(lots)

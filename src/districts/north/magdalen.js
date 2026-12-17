@@ -13,7 +13,7 @@ function pinnacle(p,x,y,z,r,h){
   p.cyl(x,y+h*.67,z,.02,r,h*.63,trim,4,0,0,pi/4)
   p.ball(x,y+h,z,r*.24,r*.38,r*.24,stone)
 }
-function light(p,x,y,w,h,n,louvres=false){
+export function light(p,x,y,w,h,n,louvres=false){
   const {box,beam}=p,r=w*.62
   box(x,y+h/2,.04,w+.28,h+.35,.23,trim)
   box(x,y+h/2,.18,w,h,.11,louvres?oak:pane)

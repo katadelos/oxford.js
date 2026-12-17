@@ -1,84 +1,149 @@
-import {placed} from '../core/placement.js'
+import {face,run,sides,pi,sash,opening,door,pitch,arch,stack,pediment,slate,oak,cream,iron,gilt,pane} from '../districts/central/highSouthStone.js'
+import {bay,shop,range,gables,balcony} from '../districts/central/cornmarketWest.js'
 
-// Open lane between 51 and 52, as on the 25-inch sheet. The 1879
-// rebuilding returned the wine merchant's shop to the north side.
-export function frewinGate(s){
-  const p=placed(s.level(282.4,208.5),282.4,208.5,.363,0)
-  const ash='#cdb798',pale='#ecdab8',glass='#364044',oak='#543425',brick='#975740',iron='#303533',gilt='#ecc781'
-  function sash(f,x,y,w,h){
-    f.box(x,y,.047,w+.25,h+.29,.17,pale)
-    f.box(x,y,.157,w,h,.067,glass)
-    f.box(x,y-h*.5-.16,.171,w+.52,.136,.42,ash)
-    for(const d of [-1,1])f.box(x+d*w/6,y,.207,.041,h,.069,pale)
-    for(let j=-1;j<2;j++)f.box(x,y+j*h*.25,.21,w,j?.046:.082,.072,pale)
-    f.box(x,y+h*.5+.18,.154,w+.47,.18,.35,pale)
+const white='#d0bf9e',stone='#d6c4a5',light='#e6d8be',shade='#9b886d',green='#214039'
+const wine='#642e28',paving='#a8997e',leadRoof='#565558'
+
+// Cornmarket 47–51. Jackson's Oxford Journal 23 Oct 1880 quoted by
+// Oxford History. c.1900 postcard, Taunt HT13856 (1910, caption) and
+// surviving four gables. The two corner turrets are unequal. Heights
+// from EA DSM and the L20 east elevation. Rear division conjectural.
+function bocardo(){
+  const f=run(281.89,207.16,274.941,185.442),d=15.43,w=f.w/4
+  range(f,13.13,d,white,'brick')
+  gables(f,13.13,d,4,3.58,stone,'#594d46')
+  for(const y of [3.68,6.87,10.058,13.13]){
+    f.box(0,y,.081,f.w,.182,.402,stone)
+    for(let i=-26;i<=26;i++)f.box(i*.422,y-.19,.152,.15,.213,.233,shade)
   }
-  function shop(f,x,w,name,tint,bottles){
-    f.box(x,1.71,.069,w,3.47,.18,tint)
-    f.box(x,1.75,.18,w-.36,2.28,.089,glass)
-    for(const k of [-1,1]){
-      f.box(x+k*(w/2-.14),1.74,.207,.24,3.43,.38,tint)
-      f.box(x+k*(w/2-.14),2.99,.341,.38,.31,.43,ash)
-      for(const h of [.24,2.76])f.box(x+k*(w/2-.14),h,.34,.31,.104,.39,gilt)
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*w
+    const outer=i===0||i===3
+    const u=x+(outer?(i===0?.39:-.39):(i===1?-.86:.86))
+    const span=outer?3.42:3.16
+    for(const y of [5.233,8.49]){
+      if(i===1||i===2||i===0)bay(f,u,y,span,2.29,stone,cream,3,.647)
+      else opening(f,u,y,span,2.29,3,1,oak)
     }
-    f.box(x,3.27,.283,w,.61,.35,tint)
-    f.sign(name,x,3.27,.476,w-.18,.51,tint,gilt)
-    f.box(x,3.69,.272,w+.04,.184,.63,pale)
-    const door=x-w/2+1
-    f.box(door,1.36,.248,1.18,2.89,.12,oak)
-    f.box(door,1.86,.341,.91,1.34,.07,glass)
-    f.ball(door+.41,1.14,.416,.055,.054,.054,gilt)
-    const n=Math.floor((w-2)/.26)
-    for(let j=0;j<n;j++){
-      const u=x-w/2+1.77+j*.26
-      if(bottles){
-        const c=['#263c2d','#65402d','#736148'][j%3]
-        f.cyl(u,.84,.309,.083,.087,.44,c)
-        f.cyl(u,1.118,.309,.033,.035,.17,c)
-        f.cyl(u,.84,.309,.089,.089,.13,pale)
-      }else{
-        f.cyl(u,.75,.312,.113,.084,.22,pale)
-        f.cyl(u,.85,.312,.117,.117,.034,'#556781')
-      }
+    opening(f,u,11.589,span-.31,1.944,3,1,stone)
+    opening(f,x,14.184,outer?1.177:1.84,1.39,2,1,stone)
+    if(outer)arch(f,x,14.924,.667,.571,.229,.133)
+    f.box(x,16.74,.071,.226,.289,.28,stone)
+    f.ball(x,16.98,.05,.136,.157,.139,stone)
+    if(i<3){
+      const a=x+w/2
+      f.cyl(a,8.281,.237,.075,.086,9.53,iron,8)
+      f.cyl(a,13.33,.194,.294,.169,.497,shade,6)
+      stack(f,a,15.052,-4.67,3,white)
     }
-    for(let j=0;j<=3;j++)f.box(x-w/2+1.59+(w-1.84)*j/3,1.71,.411,.074,2.41,.13,tint)
-    f.box(x,2.41,.399,w,.074,.128,tint)
   }
-  for(const d of [-1,1]){
-    const width=d<0?9.26:7.84,h=d<0?12.09:13.59,depth=d<0?15.43:19.14
-    const v=d*(1.43+width/2)
-    p.box(-depth/2,h/2-.62,v,depth,h+1.24,width,d<0?brick:ash)
-    p.block(-depth/2,v,depth,width)
-    for(const k of [-1,1]){
-      p.box(-depth/2,h+1.17,v+k*width/4,depth,.17,Math.hypot(width/2,2.34)+.16,'#544f4b',0,0,k*Math.atan2(4.68,width))
-      p.gable(k<0?-depth+.18:-.18,h,v,.36,2.34,width,d<0?brick:ash)
+  for(const k of sides){
+    const r=k<0?.914:.654,x=k*(f.w/2-.202)
+    f.cyl(x,7.95,0,r,r,7.25,stone,8,0,0,pi/8)
+    f.cyl(x,3.983,0,r,.14,.71,shade,8,0,0,pi/8)
+    f.cyl(x,12.917,0,.048,r+.15,2.8,slate,8,0,0,pi/8)
+    f.cyl(x,14.57,0,.035,.06,.638,iron,7)
+    for(const y of [4.279,6.842,9.648,11.452])
+      f.cyl(x,y,0,r+.094,r+.112,.175,light,8,0,0,pi/8)
+    for(const j of [-1,0,1,2]){
+      const a=k*j*pi/4
+      for(const y of [5.54,8.231,10.561])
+        f.box(x+r*.928*Math.sin(a),y,r*.928*Math.cos(a),r*.597,y>9?1.146:1.832,.071,pane,a)
     }
-    const face=placed(p,0,v,Math.PI/2,0)
-    const lane=placed(p,-depth/2,1.43*d,d<0?0:Math.PI,0)
-    for(const [f,W,n] of [[face,width,4],[lane,depth,6]]){
-      for(const y of [3.76,h-.36,h+.06])f.box(0,y,.086,W,.196,.38,pale)
-      for(let i=0;i<n;i++){
-        const x=W*((i+.5)/n-.5)
-        for(const y of [5.32,8.08,h-1.57])sash(f,x,y,1.17,y>9?1.42:1.83)
-        if(f===lane&&(d===1||i>=4))sash(f,x,1.91,1.14,1.74)
-      }
-      for(let j=.3;j<W;j+=.47)f.box(j-W/2,h-.57,.186,.146,.268,.32,pale)
-      for(const k of [-1,1])f.cyl(k*(W/2-.19),h/2,.149,.064,.064,h,iron)
-    }
-    if(d<0){
-      shop(face,-width/4,width/2,'J. HOPKINS','#24433f',false)
-      shop(face,width/4,width/2,'BOSWELL','#583830',false)
-      shop(lane,-depth/6,depth*2/3,'GAMMON, WICKS & CO.',oak,true)
-      lane.sign('FREWIN COURT',depth/2-1.25,3.17,.125,2.24,.381,iron,pale)
-      face.sign('51',-width/2+.39,3.96,.323,.46,.31,iron,pale)
-    }else{
-      for(const x of [-2.61,0,2.61])sash(face,x,1.86,1.59,2.31)
-      face.sign('CLARENDON HOTEL',0,3.39,.27,width-.52,.51,oak,gilt)
-      lane.box(depth/2-2,1.4,.282,1.43,2.96,.26,oak)
-      lane.box(depth/2-2,3.02,.33,1.9,.16,.53,pale)
-    }
-    p.box(-5.24,h+1.82,v,1.36,3.87,.86,brick)
-    p.box(-5.24,h+3.74,v,1.56,.17,1.05,pale)
-    for(let j=-1;j<=1;j++)p.cyl(-5.24+j*.41,h+4.1,v,.124,.151,.67,'#a96143')
+    opening(f,k*.922,11.645,.769,1.883,1)
   }
+  shop(f,-1.5*w,w,'51    WOODWARD    51','cloth',green,-1.132)
+  shop(f,-w/2-.579,w-1.158,'HENRY BOSWELL','trunks',wine,-1.225)
+  shop(f,w/2+.579,w-1.158,'LILLINGSTON','boots',oak,1.256)
+  shop(f,1.5*w,w,'FOORT & SON','hardware','#263440',1.42,true)
+  f.sign('LONG’S REGISTRY',w/2+.86,5.366,1.004,2.255,.501,green,cream)
+  // Office entrance at 49 within the two central bays. The public
+  // through route lies south of Woodward's, not through the office.
+  door(face(f,0,.194),0,1.68,2.707)
+  f.cyl(0,2.632,.119,.846,.846,.118,pane,24,0,pi/2)
+  arch(f,0,2.617,.947,.911,.34,.234)
+  f.sign('BOCARDO CHAMBERS',0,3.805,.459,2.429,.318,oak,gilt)
+  for(const k of sides){
+    f.cyl(k*.986,1.213,.356,.146,.192,2.867,stone,8)
+    for(const y of [5.259,8.446])sash(f,k*.839,y,.923,1.986,2)
+  }
+  const lane=face(f,-f.w/2,-d/2,-pi/2)
+  for(let j=-2;j<=2;j++)for(const y of [5.26,8.49,11.687])sash(lane,j*2.76,y,1.36,1.86)
+  shop(lane,-2.529,10.244,'GAMMON, WICKS & CO.','wine',oak,2.49)
+  for(const x of [3.728,5.873])sash(lane,x,1.739,1.287,1.87)
+  lane.sign('FREWIN COURT',5.95,3.29,.128,2.476,.411,iron,cream)
+}
+
+// 1876 plan and c.1905 postcard at Oxford History, Cornmarket 52.
+// Derek Collier's 1906 photograph gives the ironwork, pair of lanterns
+// and lettered covered approach. The right-hand three bays are narrower.
+function clarendon(){
+  const f=run(294.43,241.06,282.91,209.84),d=17.95
+  const w=f.w-6.44,x=-3.22
+  range(f,10.732,d,stone)
+  for(const z of [-4.5,-13.45])pitch(f,0,10.731,z,f.w,8.98,1.946,slate,stone)
+  const main=face(f,x,0)
+  main.box(0,1.598,-.07,w,4.556,.183,shade)
+  main.box(0,3.883,.05,w,.18,.278,light)
+  for(const y of [3.931,7.24,10.49,10.87,11.22])
+    f.box(0,y,y>10?-.052:.112,f.w,.17,y>10?.631:.371,light)
+  f.box(0,10.913,-.16,f.w,.717,.242,stone)
+  for(const k of [-1,0,1]){
+    const u=k*w*.386
+    main.box(u,7.578,.115,5.162,7.215,.349,light)
+    main.box(u,1.699,.124,5.162,4.404,.398,shade)
+    for(const y of [5.634,8.887]){
+      sash(face(main,u,.302),0,y,2.562,2.031,4)
+      if(k)balcony(main,u,y-1.132,.827,3.109)
+    }
+    if(k)opening(face(main,u,.331),0,1.983,2.714,2.28,3,1,cream)
+    for(const j of sides){
+      for(let i=0;i<8;i++)main.box(u+j*2.406,.273+i*.487,.333,.548,.336,.283,stone)
+    }
+    main.box(u,11.188,.1,5.38,.264,.731,light)
+    stack(main,u+1.178,12.391,-12.913,4,shade)
+  }
+  for(const k of sides)for(const u of [3.667,6.313]){
+    for(const y of [1.989,5.626,8.927])sash(main,k*u,y,1.368,2.068)
+  }
+  const end=face(f,f.w/2-3.22,0)
+  for(const u of [-2.076,0,2.076])for(const y of [1.897,5.574,8.881])sash(end,u,y,1.217,1.95)
+  balcony(main,0,4.12,1.014,14.032)
+  const entry=face(main,0,.341)
+  door(entry,0,2.359,2.94)
+  for(const k of sides){
+    opening(entry,k*1.736,1.863,.771,2.269,1,1,oak)
+    entry.cyl(k*2.008,1.707,2.536,.064,.089,3.754,iron,10)
+    entry.cyl(k*2.008,.355,2.536,.107,.176,1.071,iron,8)
+    entry.obstacle(k*2.008,2.536,.235,.235)
+    entry.cyl(k*2.008,4.072,2.536,.236,.149,.436,{gas:cream},6)
+    entry.cyl(k*2.008,4.411,2.536,.057,.302,.231,iron,6)
+    entry.sign('CLARENDON HOTEL',k*2.214,3.331,1.366,2.56,.389,green,cream,k*pi/2)
+    entry.box(k*2.121,3.353,1.352,.153,.468,2.743,green)
+  }
+  entry.box(0,3.35,2.628,4.356,.521,.213,green)
+  entry.sign('CLARENDON HOTEL',0,3.35,2.758,4.239,.422,green,cream)
+  pitch(face(entry,0,1.357,pi/2),0,3.609,0,2.68,4.259,.602,leadRoof,green)
+  pediment(face(entry,0,2.631),0,3.627,4.192,.607,green)
+  entry.box(0,4.258,2.9,.592,.592,.115,iron,0,pi/4)
+  entry.sign('C',0,4.258,2.974,.456,.413,iron,gilt)
+  const lane=face(f,f.w/2,-d/2,pi/2)
+  for(const x of [-7.411,-4.435,-1.478,1.478,4.435,7.411]){
+    for(const y of [1.959,5.583,8.81])if(x!==7.411||y>3)sash(lane,x,y,1.29,1.814)
+  }
+  door(lane,7.411)
+  // Long service wing west of the main block, leaving the yard open.
+  const rear=face(f,-3.96,-d)
+  rear.w=12.91
+  range(rear,8.91,18.85,paving)
+  gables(rear,8.91,18.85,2,2.273,paving)
+  for(const k of sides){
+    const side=face(rear,k*rear.w/2,-9.43,k*pi/2)
+    for(let j=-3;j<=3;j++)for(const y of [1.78,4.716,7.438])sash(side,j*2.551,y,1.184,1.635)
+  }
+}
+
+export function frewinGate(){
+  bocardo()
+  clarendon()
 }

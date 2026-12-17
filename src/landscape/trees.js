@@ -196,9 +196,9 @@ const farCrown=sprays(.25,.5,add=>{
 const farTrunk=new THREE.CylinderGeometry(.009,.024,.75,5,1,true).translate(0,.29,0)
 const patches=new WeakMap()
 
-export function tree(s,x,z,height,planting=0){
+export function tree(s,x,z,height,planting=0,conifer=false){
   const rand=random(seed(x,z)^planting)
-  const variant=rand()<.09?6+Math.floor(rand()*3):Math.floor(rand()*6)
+  const variant=conifer||rand()<.09?6+Math.floor(rand()*3):Math.floor(rand()*6)
   const w=height*(.85+.28*rand())
   const matrix=new THREE.Matrix4().compose(new V(x,0,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*.14,rand()*tau,(rand()-.5)*.1,'YXZ')),

@@ -1,3 +1,4 @@
+import {cornmarketWest} from './cornmarketWest.js'
 import {site,addAtLevel} from '../../core/site.js'
 import {baseline} from '../../viewer/registration.js'
 import * as T from 'three'
@@ -6,15 +7,11 @@ import * as T from 'three'
 export function streets() {
   // Anchors for the shop lines either side of the highway. The site rotation
   // is constant across the full depth of a house, including its rear range.
-  const west=[[-118,263,150],[-79,278,191],[-53,286,217],[-24,297,246],[0,307,276],[35,320,306]]
   const eastLine=[[-116.5,278,151],[-79,292,187],[-43,306.5,224],[-35,310,232],[-3,323,266],[3,325,273],[35,334,302]]
   const marketCorner=site(61,-43,432,167,-.294)
-  const michael=site(-76,-130,271,126,-.27)
   const passage=site(-76,0,324,270,-.411)
   function anchor(x,z){
-    if(x===-90)return baseline(x,z,z,west)
     if(x===-76&&z>=-116.5)return baseline(x,z,z,eastLine)
-    if(x< -42&&z< -121)return michael
     if(x< -39&&Math.abs(z)<5)return passage
     if(x===61&&z> -36)return baseline(x,z,z,[[-35,433,176],[26,456,250],[50,458,283]])
     if(x===69&&z> -36)return baseline(x,z,z,[[-35,444,173],[26,466,248],[50,464,282]])
@@ -29,7 +26,7 @@ export function streets() {
   const walls=['#aa6449','#dbc7a3','#ccad87','#90533e','#ddd1bb','#bfa58a','#d4b58e']
   const names=['STATIONER','GROCER','DRAPER','HATTER','IRONMONGER','WATCHMAKER','CHEMIST','BOOT MAKER','TEA DEALER','BOOKSELLER','TAILOR','TOBACCONIST','CONFECTIONER','HOSIER','OUTFITTER']
   const windows=[]
-  let serial=0
+  let serial=23 // Keep the palette of the remaining east-side houses.
   // Local u runs right looking at the building, f points out into the street.
   function front(x,z,turn,s=anchor(x,z)) {
     const a=turn*Math.PI/2, c=Math.round(Math.cos(a)), d=Math.round(Math.sin(a))
@@ -79,11 +76,10 @@ export function streets() {
         for(let i=0;i<n;i++) pane(((i+.5)/n-.5)*w,5.1+j*2.93,Math.min(1.38,w/n*.58),j===floors-1?1.39:1.87,frame?wood:cream,2)
       }
       const trade=name||names[k*7%names.length], gilt='#cba26b'
-      // Bow fronts, crowning dormers and the tall blind at the White Hart
-      // follow the Cornmarket views collected by Oxford History.
-      const bay=style==='bow'||(!style&&!frame&&!name&&k%6===0)
-      if(bay)for(const u of style==='bow'?[-w*.255,w*.255]:[0]){
-        const width=style==='bow'?w*.34:w*.55
+      // Bow fronts and dormers after the views collected by Oxford History.
+      const bay=!style&&!frame&&!name&&k%6===0
+      if(bay){
+        const u=0,width=w*.55
         for(let j=0;j<floors;j++){
           const y=5.1+j*2.93
           b(u,y,.33,width,2.91,.84,cream)
@@ -161,10 +157,10 @@ export function streets() {
         b(mid,y-.035,.42,span,.063,.52,'#ae865b')
         for(let j=0;j<count;j++){
           const u=mid+((j+.5)/count-.5)*span,col=walls[(k+j+tier)%7]
-          if(/MARGETTS|HATTER|BOOT|GILLMAN/.test(trade)){
+          if(/MARGETTS|HATTER|BOOT/.test(trade)){
             s.cyl(X(u,.45),y+.04,Z(u,.45),.207,.207,.054,wood,10)
             s.cyl(X(u,.45),y+.16,Z(u,.45),.137,.144,.23,paints[j%5],10)
-          }else if(/CHEMIST|LUFF|GROCER|TEA|HART|ANCHOR/.test(trade)){
+          }else if(/CHEMIST|GROCER|TEA/.test(trade)){
             for(const side of [-1,1]){
               const p=u+side*.12,r=.08+.01*((j+k)%3)
               s.cyl(X(p,.43),y+.14,Z(p,.43),r,r,.28,j%2?'#604129':'#425337',8)
@@ -201,37 +197,15 @@ export function streets() {
       front(turn%2?x:u,turn%2?u:z,turn).house((to-from)/n,depth,null,serial%9===3)
     }
   }
-  row(-90,0,1,-118,-72.75,7,19)
-  row(-90,0,1,-24,35,8,19)
-  const clarendon=front(-90,-38.5,1)
-  clarendon.solid(0,29,23,13.6,'#b39777')
-  for(let i=-4;i<=4;i++){
-    for(let j=0;j<3;j++) {
-      clarendon.pane(i*3.15,5.3+j*3.15,1.66,2.04,ashlar,2)
-      clarendon.b(i*3.15,6.55+j*3.15,.24,2.26,.17,.51,ashlar)
-    }
-    clarendon.b(i*3.15,2,.06,2.43,3.82,.18,i===0?wood:glass)
-    for(let d of [-1,1]) clarendon.b(i*3.15+d*1.4,2,.24,.3,4,.48,ashlar)
-  }
-  for(const y of [4.06,7.02,13.55])clarendon.b(0,y,.21,29,.31,.66,ashlar)
-  for(const i of [-1,1]){
-    clarendon.b(10*i,14.89,-7,1.93,3.3,1.43,'#815440')
-    clarendon.gable(10*i,6.7,13.6,2.8,'#b39777')
-  }
-  clarendon.sign('CLARENDON HOTEL',0,3.53,.59,12,.76,wood,cream)
-  // Numbering runs north from Carfax. No. 21 was the White Hart until
-  // 1900. Shops 23–28 follow the late-1890s view of the Saxon tower.
+  cornmarketWest()
+  // The upper shops and the Ship Street corner are in northgate.js.
   function east(start,depth,plots){
     for(const [end,trade,style,levels] of plots){
       front(-76,(start+end)/2,-1).house(end-start,depth,trade,false,style,levels)
       start=end
     }
   }
-  east(-116.5,23,[
-    [-112,'HARVEY BROS.  •  TEAS','gable',2],[-105,'ZACHARIAS','gable',2],
-    [-101,'BLUE ANCHOR','gable',2],[-96,'FRANK LONG  •  CUTLER','gable',2],
-    [-89,'LUFF  •  CHEMIST','bow',3],[-83,'GILLMAN & SON','blind',3],
-    [-78,'MILLINERY','blind',2],[-72,'WHITE HART','blind',2],
+  east(-72,23,[
     [-68,'STATIONER'],[-63,'WOOLLENS'],[-59,'IRONMONGER'],
     [-53,'HOSIER'],[-48,'GROCER'],[-43,'DRAPER']
   ])
@@ -270,8 +244,8 @@ export function streets() {
   row(61,0,1,-35,35,10,21)
   row(0,-35,2,-55,-40,2,31)
   row(0,-43,0,-53,-21,5,22)
-  row(0,-116.5,2,-53,-21,4,21)
-  row(0,-123.5,0,-44,61,14,9)
+  row(0,-116.5,2,-46,-21,4,16)
+  row(0,-123.5,0,-43,61,14,9)
   const glazing=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshPhongMaterial({
     color:'#a5bac3',specular:'#eef4f2',shininess:44,transparent:true,depthWrite:false,opacity:.22
   }),windows.length)
@@ -321,30 +295,4 @@ export function streets() {
     for(let i=-6;i<8;i+=4) yard.b(i,4.96,.12,1.48,1.74,.21,glass)
   }
   front(-40,0,-1).solid(0,6,.15,6,stone)
-  // Paired belfry openings and clock as photographed in the late 1890s.
-  const church=front(-76,-130,-1)
-  church.solid(0,8,8,19.1,'#a29073')
-  front(-68,-132,-1).solid(0,15,24,11,stone)
-  for(let d of [-1,1]) michael.box(-56,12.5,-132+d*3.75,24,.26,8.1,slate,0,0,d*.38)
-  for(const face of [church,front(-72,-126,0),front(-72,-134,2)]){
-    for(let i=0;i<96;i++){
-      const u=(i*37%79)*.09-3.53,y=(i*41%97)*.183+.38
-      if(y>9&&Math.abs(u)<1.64)continue
-      face.b(u,y,.015,.31+i%4*.094,.191,.064,i%3?'#978467':'#bdab8c')
-    }
-    for(const y of [11.5,14.84])for(let i of [-1,1]){
-      face.b(i*.53,y,.04,.84,1.45,.14,glass)
-      for(let j=0;j<5;j++) face.b(i*.53,y+.75+j*.08,.04,.84-.1*j,.12,.14,glass)
-    }
-    face.b(0,18.9,0,8.21,.24,.38,ashlar)
-    for(let d of [-1,1])face.b(d*3.54,19.25,-.21,.82,.75,.79,stone)
-  }
-  michael.cyl(-76.11,17.32,-130,1.14,1.14,.19,wood,24,Math.PI/2)
-  for(let i=0;i<12;i++) {
-    const t=i*Math.PI/6
-    church.line(.82*Math.sin(t),17.32+.82*Math.cos(t),.99*Math.sin(t),17.32+.99*Math.cos(t),.23,.081,cream)
-  }
-  church.line(0,17.32,-.41,17.78,.24,.065,cream)
-  church.line(0,17.32,.77,17.32,.24,.073,cream)
-  michael.cyl(-72,21.62,-130,.047,.082,5.04,wood)
 }

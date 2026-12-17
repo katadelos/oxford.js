@@ -1,3 +1,4 @@
+import {carfax} from './carfax.js'
 import {site} from '../../core/site.js'
 
 // The High. Nos 10–16 follow the occupier tables in Stephanie Jenkins,
@@ -402,31 +403,5 @@ export function high() {
     s.sign('MARKET',x,3.82,50.59,3.22,.43,'#233a34',gilt)
   }
 
-  // St Martin's surviving west tower at Carfax, with clock facing east.
-  const x=0,z=0,s=site(0,0,317,315,-.31)
-  s.box(x,10.6,z,7.5,22.8,7.5,stone)
-  s.block(x,z,8.4,8.4)
-  for(const y of [1,7,15,20.7,21.2])s.box(x,y,z,7.97,.29,7.97,cream)
-  for(const d of [-1,1]){
-    for(const q of [-1,1])s.box(x+d*3.58,7.6,z+q*3.58,1.15,16.8,1.15,'#bca582')
-    for(let i=-3;i<=3;i++){
-      s.box(x+i,22.35,z+d*3.52,.59,.82,.53,stone)
-      s.box(x+d*3.52,22.35,z+i,.53,.82,.59,stone)
-    }
-    for(const p of [-.8,.8]){
-      s.box(x+p,17.78,z+d*3.77,1.24,3,.12,dark)
-      s.box(x+d*3.77,17.78,z+p,.12,3,1.24,dark)
-      for(let y=16.4;y<19.25;y+=.29){
-        s.box(x+p,y,z+d*3.86,1.25,.08,.12,'#74644f')
-        s.box(x+d*3.86,y,z+p,.12,.08,1.25,'#74644f')
-      }
-    }
-  }
-  s.cyl(x+3.98,12,z,2.03,2.03,.32,gilt,36,Math.PI/2)
-  s.cyl(x+4.16,12,z,1.88,1.88,.11,'#1c2e38',36,Math.PI/2)
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6
-    s.box(x+4.24,12+1.6*Math.cos(a),z+1.6*Math.sin(a),.08,.39,.095,gilt,0,0,a)
-  }
-  for(const [dy,dz] of [[.51,.91],[1.34,-.77]])s.beam(x+4.31,12,z,x+4.31,12+dy,z+dz,.125,gilt)
+  carfax()
 }

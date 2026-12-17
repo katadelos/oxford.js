@@ -23,7 +23,7 @@ export function union(s){
   unionChamber(s)
   writingRoom(s)
   frewin(s)
-  frewinGate(s)
+  frewinGate()
   frewinSouth(s)
   const ash='#cab591',stone='#e2d2af',iron='#293632',wood='#73472e',slate='#514f50'
   // Street-facing elevations on independent OS baselines. Tenants from

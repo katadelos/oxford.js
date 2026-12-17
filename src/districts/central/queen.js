@@ -1,3 +1,4 @@
+import {face,opening,arch as archHead} from './highSouthStone.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import * as T from 'three'
@@ -159,6 +160,16 @@ export function queen() {
         s.box(u+1.16*Math.sin(t),10.24,1.16*Math.cos(t),.67,1.24,.075,glass,t)
       }
       window(u,5.43,.06,.63,1.25,1,stone)
+      // The Ballard photo at Oxford History / Queen Street / Tower House
+      // shows the return facing the exposed south wall of St Martin's.
+      const east=face(s,w/2,0,Math.PI/2)
+      for(const y of [3.817,7.476])east.box(2.251,y,.081,4.628,.192,.421,stone)
+      opening(east,2.446,1.649,3.466,2.311,4,1,wood)
+      archHead(east,2.446,2.797,1.812,.638,.227,.207,stone)
+      opening(east,1.232,5.361,.59,1.293,1,1,stone)
+      opening(east,3.566,9.187,.809,1.852,1,1,stone)
+      east.cyl(4.289,5.22,.171,.066,.066,10.871,iron,8)
+      east.sign('CAFÉ ROYALE',2.452,3.116,.296,3.39,.382,wood,cream)
       shop(0,w,'CAFÉ ROYALE',wood,true)
       return
     }
@@ -236,9 +247,9 @@ export function queen() {
       a=A;b=B
     }
   }
-  row(311,324,1,[
-    [304.3,327,'TOWER HOUSE',10.86,'tower'],[297.1,330.4,'SILVERSMITH',11.9,'dormer',17],
-    [292,332.8,'MERCER',10.9,'gable'],[287.7,334.8,'FRUIT & FLOWERS',7.9,'blind'],
+  row(304.42,330.35,1,[
+    [297.57,332.82,'TOWER HOUSE',10.86,'tower'],[293.01,334.28,'SILVERSMITH',11.9,'dormer',17],
+    [288.89,335.68,'MERCER',10.9,'gable'],[285.21,336.91,'FRUIT & FLOWERS',7.9,'blind'],
     [281,338,'TAILOR',9.4,'oriel',16],[276,339.7,'WINES & SPIRITS',8.3,'frame'],
     [270.6,341.2,'MUSIC',7.56,'parapet'],[265.6,342.45,'BOOKBINDER',8.24,'gable',18],
     [259.6,343.8,'HATTER',10.2,'bays'],[253,345.37,'DRAPERY',10.48,'arcade',15],
