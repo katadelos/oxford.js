@@ -117,9 +117,58 @@ export function frewinSouth(s){
     }
     stack(r,r.w*.37)
   }
-  service(229.7,239.17,234.7,253.74,7.64,7.13,4,false)
-  service(224.7,255.57,247.53,248.53,11.18,7.83,6,false)
-  service(247.53,248.53,264.71,243.13,11.17,8.73,5,false)
-  service(217.65,269.91,239.07,263.21,9.28,6.97,6,true)
-  service(239.07,263.21,259.64,256.46,9.28,6.97,6,true)
+  // Clarendon Hotel and Shoe Lane, 25-inch OS. The south flank of
+  // the assembly room meets a shallow kitchen range, then a cart yard,
+  // then the long row on the north edge of the lane. No surviving hotel
+  // backs here on the Earth plan. The looser roof divisions, stacks,
+  // lanterns and use of the western buildings are inferred.
+  service(232.24,238.63,240.59,262.63,7.63,7.13,7,false)
+  service(241.99,248.05,269.24,238.57,5.97,5.97,7,true)
+
+  // The hatched end of the narrow court is covered, with the open
+  // through-way below the loft. Keep both passages clear of obstacles.
+  const bridge=placed(s.level(242.2,258.25),242.2,258.25,.335,0)
+  masonry(bridge,0,4.62,0,6.36,2.64,8.05,brick,0,'brick')
+  bridge.footprint(0,0,6.36,8.05)
+  for(const k of D){
+    bridge.box(k*1.56,6.59,0,3.57,.178,8.31,roof,0,-k*.422)
+    bridge.gable(0,5.94,k*3.95,.19,1.39,6.31,brick,pi/2)
+    light(bridge,k*1.4,4.61,1.04,1.53,4.06)
+    // The carriage drive enters from Cornmarket on the east. Leave
+    // the middle of that wall open as well as the north passage.
+    bridge.box(3.02,1.46,k*3.08,.32,3.79,1.91,ash)
+    bridge.block(3.02,k*3.08,.32,1.91)
+    bridge.box(3.02,.28,k*2.33,.46,.77,.53,buff)
+    bridge.beam(3.02,2.29,k*2.11,3.02,3.02,k*1.39,.19,dark)
+  }
+  bridge.box(3.02,3.14,0,.35,.32,4.42,dark)
+  bridge.box(-3.02,1.52,0,.26,3.69,8.06,ash)
+  bridge.block(-3.02,0,.26,8.06)
+  bridge.box(0,7.34,0,.21,.17,8.32,buff)
+  for(let j=-3;j<=3;j++)bridge.box(0,3.18,j*1.12,6.23,.22,.19,dark)
+  const yard=placed(s.level(258.63,252.42),258.63,252.42,.335,0)
+  yard.box(0,-.021,0,28.48,.134,7.41,'#aa9378')
+  yard.footprint(0,0,28.48,7.41)
+
+  // Twin ranges step with Frewin Hall's garden boundary. The shorter,
+  // deeper west return follows the bend opposite the end of the lane.
+  for(const [x,z,X,Z,h] of [[208.23,257.53,228.06,250.63,6.14],[209.95,264.61,230.44,257.47,7.51]]){
+    const b=range(x,z,X,Z,h>7?6.46:7.25,h,1.89,brick,roof)
+    const end=placed(b.f,-b.w/2,3.51,pi/2,0)
+    for(const j of D)for(const y of [1.83,4.47])light(end,j*1.61,y,1.16,1.63)
+    if(h<7)for(let j=-3;j<=3;j++)light(b.f,j*2.91,h-1.64,1.59,1.87)
+    stack(b,7.68)
+  }
+  const west=range(210.84,271.13,232.56,263.56,13.89,8.67,3.56,brick)
+  for(let i=-3;i<=3;i++){
+    const x=i*3.25
+    light(west.f,x,6.13,1.89,2.51,west.d,true)
+    if(i===-2||i===2)door(west.f,x,west.d,2.45,dark)
+    else light(west.f,x,2.27,1.83,2.09,west.d)
+    west.f.box(x-1.63,4.27,west.d+.08,.37,8.57,.35,buff)
+  }
+  for(const y of [4.09,8.36])west.f.box(0,y,west.d+.09,west.w,.23,.46,buff)
+  stack(west,-9.7)
+  service(233.14,265.23,247.31,260.28,11.82,6.97,5,true)
+  service(247.31,260.28,263.74,254.56,11.82,7.61,5,true)
 }

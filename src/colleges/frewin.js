@@ -111,13 +111,37 @@ export function frewin(s){
   const end=placed(south,-11.57,0,-pi/2,0)
   for(const y of [2.02,5.24])window(end,0,y,2.28,1.85,2)
   window(end,0,7.66,1.11,1.08)
-  // Low service wings around Frewin Court. Through arch to the garden.
-  house(26.09,-5.51,8.14,4.87,3.58,1.83,slate)
+  // The 25-inch OS shows the narrow west outbuilding and a return
+  // around a small open yard north of the entrance, also visible against
+  // the library on the Earth plan. Heights and fenestration inferred.
+  const shed=house(-2.99,-1.55,5.61,2.88,2.89,1.22,slate)
+  for(const k of D)window(shed,k*1.41,1.59,1.13,1.34,1,1.44)
+  const service=house(26.37,-3.05,8.62,5.87,4.43,1.83,slate)
+  for(const k of D)window(service,k*2.88,1.98,1.21,1.74,1,2.94)
+  door(placed(service,0,2.94,0,0),0)
+  const rear=house(26.49,-13.32,8.36,3.15,4.91,1.28,'#775248')
+  window(rear,-1.99,2.18,1.57,1.78,2,1.58)
+  const side=house(28.46,-8.86,5.84,4.41,6.21,1.86,slate,-pi/2)
+  for(const k of D)window(side,k*1.42,4.63,1.08,1.43,1,2.21)
+  stack(side,.79,-.52,7.48,.98)
+
+  // Through arch to the garden. The cross-hatching on the south face
+  // is treated as a covered walk, open under a light timber roof.
   house(23.82,10.44,3.74,5.87,3.66,1.73,slate)
   house(29.39,10.44,2.92,5.87,3.66,1.73,slate)
   hall.box(26.8,3.42,10.44,2.24,.48,5.87,ash)
   roof(placed(hall,26.8,10.44,0,0),2.23,5.87,3.66,1.73,slate)
   for(const u of [23.53,29.48])window(hall,u,1.92,1.11,1.56,1,13.37)
+
+  const porch=placed(hall,26.17,15.08,0,0)
+  roof(porch,5.73,3.51,3.08,.82,slate)
+  porch.footprint(0,0,5.73,3.51)
+  for(const k of D){
+    porch.box(k*2.67,1.41,1.51,.19,3.42,.21,oak)
+    porch.block(k*2.67,1.51,.23,.25,false)
+    porch.beam(k*2.67,2.08,1.51,k*1.78,2.96,1.51,.15,oak)
+  }
+  porch.box(0,2.96,1.51,5.69,.24,.23,oak)
 
   // The 1666 elliptical doorway. Open wicket within the panelled leaves.
   const gate=placed(s.level(220,231),220,231,pi/2+.302,0)

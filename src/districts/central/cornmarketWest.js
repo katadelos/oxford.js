@@ -1,3 +1,4 @@
+import {cornmarketYards} from './cornmarketYards.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {frontage} from '../george/georgeSE.js'
@@ -198,7 +199,8 @@ export function cornmarketWest(){
   const isons=run(308.94,281.24,306.43,274.56)
   const bank=run(314.31,296.23,309.81,283.7)
   grocers(run(306.43,274.56,301.61,261.39),isons)
-  crown(isons,bank)
+  crownGate(isons,bank)
+  cornmarketYards()
   metropolitan(bank)
   eastCorner()
 }
@@ -277,7 +279,14 @@ function grocers(f,isons){
   range(f,15.192,17.3,red,'brick')
   gables(f,15.192,17.3,2,3.103,bath,tile)
   for(const k of sides){
-    shop(f,k*w,2*w,k<0?'GRIMBLY, HUGHES & CO.':'TEA & PROVISIONS','grocer',green,-k*1.963)
+    // Break the fascias at the granite piers. The pair of doors
+    // occupies the two inner arches beneath the balcony lettering.
+    shop(f,k*w,2*w,'','grocer',green,-k*1.963)
+    for(const j of [0,1]){
+      const x=k*(j+.5)*w
+      const label=k<0?['WINES','GROCERIES'][j]:['TEAS','PROVISIONS'][j]
+      f.sign(label,x,3.01,.71,w-.61,.53,green,gilt)
+    }
     opening(f,k*w,15.99,2.019,1.565,2,1,cream)
     f.ball(k*w,17.316,.16,.247,.247,.132,bath)
     stack(f,k*5.942,16.913,-5.677,4,brick)
@@ -292,6 +301,10 @@ function grocers(f,isons){
     if(j===2)continue
     const u=x+w/2
     pointed(f,u,3.492,w/2,1.74,.771,.204)
+    for(const k of sides){
+      f.beam(u,3.53,.812,u+k*.97,4.72,.812,.052,oak)
+      f.beam(u,3.53,.812,u+k*1.46,4.09,.812,.052,oak)
+    }
     for(const k of sides){
       const v=u+k*w*.224
       opening(f,v,6.799,1.211,2.026,2,1,cream)
@@ -319,10 +332,8 @@ function grocers(f,isons){
   stack(isons,-2.522,16.777,-8.762,3,brick)
 }
 
-// Stables converted to the Crown, OS 1876 yard extract at 58/59.
-// Limit the bridge to the sign and crosspiece at the mouth. The yard
-// widens beyond the returns. Its back elevation is interpretive.
-function crown(isons,bank){
+// Retain the narrow entry between the ironmonger and the bank.
+function crownGate(isons,bank){
   const gate=run(309.81,283.7,308.94,281.24)
   gate.box(0,3.727,-.029,gate.w+.35,.229,.44,oak)
   gate.box(0,3.226,.093,gate.w+.052,.821,.243,green)
@@ -334,25 +345,16 @@ function crown(isons,bank){
       else opening(side,u,1.733,1.143,1.361,2,1,oak)
     }
   }
-  const inn=face(gate,0,-27.47)
-  inn.w=10.58
-  range(inn,6.106,9.7,pale)
-  pitch(inn,0,6.106,-4.85,inn.w,9.7,2.971,tile,pale)
-  stack(inn,-3.78,8.329,-4.273,3,brick)
-  for(const x of [-3.732,-1.223,1.223,3.732])sash(inn,x,4.667,1.265,1.834)
+  // Rooms over the inner end of the passage, behind the street sign.
+  gate.box(0,4.98,-13.83,2.89,3.74,4.96,pale)
+  gate.footprint(0,-13.83,2.6,4.96)
+  pitch(gate,0,6.85,-13.83,3.08,5,1.37,slate,pale)
   for(const k of sides){
-    opening(inn,k*2.933,1.655,2.549,1.857,4,2,oak)
-    const wing=face(gate,k*4.833,-21.912,-k*pi/2)
-    wing.w=11.136
-    range(wing,4.873,5.883,brick,'brick')
-    pitch(wing,0,4.873,-2.941,wing.w,5.882,1.876,slate,brick)
-    for(const x of [-3.623,0,3.623]){
-      door(wing,x,2.374,2.402)
-      opening(wing,x,3.733,1.251,1.087,2,1)
-    }
+    const room=face(gate,0,-13.83+2.48*k,k>0?0:pi)
+    sash(room,0,5.21,1.26,1.51,2)
+    room.box(0,3.44,.09,2.84,.69,.29,oak)
+    room.sign('THE  CROWN',0,3.44,.251,2.41,.47,iron,gilt)
   }
-  door(inn,0,1.522)
-  inn.sign('THE CROWN INN',0,3.138,.301,6.484,.532,green,gilt)
 }
 
 // H. G. W. Drinkwater's Metropolitan Bank, Jackson's Oxford Journal
@@ -463,6 +465,14 @@ function eastCorner(){
       facet.box(0,y+.361,.091,.764,.066,.061,cream)
     }
   }
+  // Bull’s-eye electric lamp on East’s corner for the Carfax clock
+  // (Jackson’s Oxford Journal, 15 Oct 1898, Oxfordshire Buildings
+  // Index, Carfax Tower). Fitting and mounting height inferred.
+  const lamp=face(corner,-1.62,1.53,-pi/4)
+  lamp.box(0,7.34,-.27,.12,.15,1.55,iron)
+  lamp.beam(0,6.47,-.94,0,7.34,.41,.081,iron)
+  lamp.cyl(0,7.76,.35,.39,.39,.58,iron,12,0,pi/2)
+  lamp.ball(0,7.76,.64,.31,.31,.135,{gas:'#fff0cd'})
   corner.cyl(0,14.083,0,.057,1.925,3.954,'#635247',10)
   for(let j=0;j<9;j++){
     const r=1.934-j*.201

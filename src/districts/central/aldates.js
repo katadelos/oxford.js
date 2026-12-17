@@ -1,3 +1,4 @@
+import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
 import {towerHill} from './towerHill.js'
 import {aldatesLine} from '../../survey/southRoads.js'
@@ -394,8 +395,8 @@ export function aldates(s,deck) {
   // Oxford Heritage Walks 6 pp.53–55. The bank and gas showrooms on the
   // west side post-date this scene. Lost shop subdivisions are estimates.
   const plaster='#ddd1b9', buff='#c2a379', soot='#54463e', green='#28463d'
-  function premises(x,z,X,Z,h,n,floors,col,paint,label,form,depth=12){
-    const f=range(x,z,X,Z,-1,depth,h,col,form==='gable'?3.63:2.29,form==='gable'?'#855744':lead)
+  function premises(x,z,X,Z,h,n,floors,col,paint,label,form,depth=12,side=-1){
+    const f=range(x,z,X,Z,side,depth,h,col,form==='gable'?3.63:2.29,form==='gable'?'#855744':lead)
     const step=(h-3.48)/floors,pitch=f.w/n
     shopfront(f,n,paint,label)
     const door=.89-f.w/2
@@ -467,16 +468,16 @@ export function aldates(s,deck) {
   // Taylor & Co. cab and omnibus proprietors. The surviving stables
   // are the south side. Infer lost roofs and the office from the 1876
   // plan in Graham fig.5, before the later large north-side premises.
-  const stable=range(319.19,409.41,342.91,405.93,-1,5.16,4.91,brick,2.07,lead)
-  for(let i=-2;i<=2;i++){
-    const u=i*4.58
+  const stable=range(304.67,416.74,336.63,410.88,-1,5.16,4.91,brick,2.07,lead)
+  for(let i=-3;i<=3;i++){
+    const u=i*4.47
     stable.b(u,1.43,.08,3.76,2.96,.21,oak)
     for(let j=-7;j<=7;j++)stable.b(u+j*.243,1.43,.21,.028,2.91,.047,iron)
     for(const y of [.38,2.62])stable.b(u,y,.25,3.58,.091,.06,iron)
     stable.b(u,3.87,.14,1.41,1.13,.13,iron)
     for(let j=-2;j<=2;j++)stable.b(u,3.87+j*.204,.22,1.36,.097,.173,stone,.49)
   }
-  const office=range(295.56,402.97,296.18,415.08,-1,7.71,6.77,stone,2.67,tiles)
+  const office=range(295.37,409.68,295.93,421.83,-1,5.51,6.77,stone,2.67,tiles)
   office.peak(0,6.64,5.33,2.57,brick)
   office.sash(0,7.47,1.21,1.27,2,light,.21)
   for(const u of [-3.86,0,3.86]){
@@ -485,32 +486,42 @@ export function aldates(s,deck) {
     else office.b(0,1.35,.12,1.67,2.73,.23,oak)
   }
   office.sign('TAYLOR & CO.   •   OMNIBUS OFFICE',0,3.26,.31,10.75,.69,oak,light)
-  court(296.18,415.08,319.19,412.12,5.52,6.16,1.84,6,-1)
+  // Double-height cart entry beneath the link to the stable loft.
+  const linkYard=range(296.41,414.01,303.45,413.16,-1,6.88,5.76,brick,1.97,lead,3.65)
+  for(const u of [-2.14,2.14]){
+    linkYard.sash(u,4.83,1.51,1.14)
+    linkYard.line(u-1.52,3.68,u+1.52,5.78,.166,.131,oak)
+  }
+  linkYard.column(-3.65,1.74,.04,.132,.184,4.11,iron)
+  court(295.93,421.83,307.69,420.12,6.74,6.16,1.84,3,-1)
+  court(337.17,411.05,342.91,409.33,6.09,5.26,1.97,2,-1)
   court(297.47,406.36,311.52,403.37,9.57,5.33,2.74,4,1,brick,lead)
   court(311.52,403.37,327.8,399.83,6.14,7.37,2.53,5,1,ash)
   court(327.8,399.83,341.64,398.09,9.32,6.02,2.61,4)
-  court(297.63,393.08,313.28,389.31,5.43,5.86,2.47,4)
-  court(313.28,389.31,332.6,385.34,6.68,6.27,2.21,5,1,stone,lead)
-  // South sorting office and the service wings turning back to Pembroke Street.
-  court(334.17,415.61,344.49,413.41,5.53,7.89,2.34,3,-1,stone,lead)
-  court(318.43,437.82,345.92,427.04,10.49,7.41,3.28,7,-1)
-  court(304.46,422.61,305.57,453.64,6.12,7.12,2.23,7,-1)
-  court(315.71,433.23,316.85,457.94,3.93,4.18,1.25,5,1,stone,lead)
-  court(331.49,447.93,332.13,457.65,5.11,6.68,2.37,3)
-  for(const [x,z,X,Z,h] of [[294.84,462.33,303.27,463.04,8.61],[303.27,463.04,313.82,463.88,9.82],
-    [313.82,463.88,319.44,464.33,7.1],[319.44,464.33,328.62,465.07,8.19],[328.62,465.07,334.11,465.52,8.23],
-    [334.11,465.52,340.68,466.05,8.61],[340.68,466.05,347.34,466.6,8.37],[347.34,466.6,354.39,467.19,7.23],
-    [354.39,467.19,363.56,468.03,7.88]]){
-    const arched=x===334.11
-    const f=range(x,z,X,Z,1,8.41,h,x===354.39?ash:brick,2.42,tiles,arched?3.32:0)
-    for(const u of [-1.52,1.52]){
+  court(297.63,393.08,313.28,389.31,3.99,5.86,2.47,4)
+  court(313.28,389.31,332.6,385.34,4.11,6.27,2.21,5,1,stone,lead)
+  // Glazed slopes over the narrow workshops behind the carriage sheds.
+  // These are separate roofs on the early layout, before the enlarged
+  // north range shown as a single building on the city plate.
+  const shop=court(313.54,389.32,332.74,385.29,6.56,6.72,1.97,5,-1,brick,lead)
+  for(let i=-2;i<=2;i++)shop.b(i*3.71,7.84,-1.62,2.78,.14,2.89,'#778788',.54)
+  court(297.13,393.15,312.66,389.67,3.29,4.52,1.23,4,-1,brick,lead)
+  const innBack=range(340.85,395.55,342.9,400.53,1,3.39,7.24,brick,1.24,lead)
+  innBack.sash(0,5.49,1.59,1.81)
+  innBack.b(0,1.36,.12,1.61,2.97,.32,oak)
+  innBack.b(0,3.18,.44,2.34,.21,1.16,lead)
+  // Rear of the postal buildings and the narrow plots beyond Rochester House.
+  court(308.73,430.04,327.52,427.51,3.17,4.38,1.34,5,1,stone,lead)
+  court(336.29,418.63,344.61,417.02,3.98,5.71,1.49,2,-1)
+  for(const [x,z,X,Z,h] of [[342.32,468.46,347.34,469,8.37],[347.34,469,353.64,469.49,7.23],
+    [353.64,469.49,359.81,470.02,7.88],[359.81,470.02,367.51,470.74,8.41]]){
+    const f=range(x,z,X,Z,1,6.21,h,x===353.64?ash:brick,2.19,tiles)
+    for(const u of [-1.28,1.28]){
       f.sash(u,h-1.48,1.15,1.59)
-      if(arched)continue
       if(u>0)f.b(u,1.31,.123,1.09,2.63,.22,oak)
       else f.sash(u,1.64,1.39,1.77)
     }
-    if(x===354.39)f.peak(0,h-.14,8.98,3.49,ash)
-    f.b(-2.13,h+2.32,-4.33,.83,2.91,1.45,brick)
+    f.b(-1.83,h+2.32,-3.33,.83,2.91,1.45,brick)
   }
   premises(353.65,402,355.2,406.6,9.07,2,2,plaster,green,'','plain')
   premises(355.2,406.6,358.75,417.1,12.13,4,3,ash,iron,'','parapet',15)
@@ -576,23 +587,35 @@ export function aldates(s,deck) {
   premises(369.7,443.7,371.55,448.4,11.45,1,3,soot,oak,'','black')
   premises(371.55,448.4,373.3,453.1,11.45,1,3,soot,iron,'','black')
   premises(373.3,453.1,375.6,459,9.48,2,2,plaster,green,'','parapet')
-  premises(375.6,459,380.8,472.4,10.62,6,2,buff,iron,'','corner',17)
-  // Return of the white-brick corner premises down Pembroke Street.
-  const corner=range(380.8,472.4,363.6,471.3,1,.51,10.62,buff)
+  // The southern return follows Pembroke Street. Extending the oblique
+  // St Aldate’s frontage to its full depth would block the roadway.
+  premises(367.51,470.74,377.07,471.93,10.62,3,2,buff,iron,'','corner',8.31,1)
+  const shopEnd=range(377.07,471.93,380.8,472.4,1,3.05,10.62,buff,0)
+  for(const y of [5.35,8.67])shopEnd.sash(0,y,1.42,2.13)
+  shopEnd.b(0,1.69,.18,3.69,3.37,.37,iron)
+  shopEnd.b(0,1.74,.36,3.27,2.29,.11,glass)
+  shopEnd.b(0,3.41,.22,3.74,.24,.66,ash)
+  shopEnd.b(0,10.83,.05,3.74,.61,.46,buff)
+  const corner=range(375.6,459,380.8,472.4,-1,1.79,10.62,buff)
   for(let i=-2;i<=2;i++){
     for(let y of [5.35,8.67]){
-      corner.sash(i*3.17,y,1.42,2.13)
-      corner.b(i*3.17,y+1.18,.21,1.81,.23,.31,ash)
+      corner.sash(i*2.83,y,1.42,2.13)
+      corner.b(i*2.83,y+1.18,.21,1.81,.23,.31,ash)
     }
-    corner.b(i*3.17,1.65,.19,2.96,3.3,.38,iron)
-    corner.b(i*3.17,1.64,.41,2.63,2.24,.09,glass)
-    corner.b(i*3.17,1.64,.48,.076,2.27,.08,oak)
+    corner.b(i*2.83,1.65,.19,2.83,3.3,.38,iron)
+    corner.b(i*2.83,1.64,.41,2.63,2.24,.09,glass)
+    corner.b(i*2.83,1.64,.48,.076,2.27,.08,oak)
   }
-  corner.b(0,3.41,.21,17.31,.24,.66,ash)
-  corner.b(0,10.83,.05,17.31,.61,.46,buff)
+  corner.b(0,3.41,.21,14.37,.24,.66,ash)
+  corner.b(0,10.83,.05,14.37,.61,.46,buff)
+  pembrokeStreet({range,face,court,premises})
   // Rivers' 1879 elevation and Oxford History's c.1905 postcard. The
   // posting clock sits in the arcade. The tower contains the southern door.
   const post=range(358.75,417.1,366.5,435,-1,17,13.52,'#b9a887',2.75)
+  // The rear office steps round the western boundary on the city plate.
+  const rear=court(330.22,427.31,336.53,441.24,16.15,10.68,2.87,4,1,buff,lead)
+  for(let j=-1;j<=1;j++)rear.b(j*4.1,12.34,-4.04,3.14,.15,6.37,'#798587',.34)
+  court(329.56,427.26,342.37,425.14,3.58,5.37,1.51,4,1,brick,lead)
   const plinth=-5.8
   for(let y of [5.38,6.16,10.39,12.98,13.44])post.b(0,y,.17,post.w,.23,.52,ash)
   for(let i=0;i<48;i++)post.b((i-23.5)*.4,12.76,.19,.17,.31,.33,light)

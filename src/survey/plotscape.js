@@ -56,6 +56,8 @@ export function plotscape(scene){
   for(const p of [[262,-93],[479,-156],[514,-65],[540,-14],[550,19],[485,55],[417,87],[294,121],[266,109],[280,62]])g.lineTo(...p)
   g.closePath();g.fill()
   for(const grounds of [
+    // Frewin and the shop courts between Cornmarket and New Inn Hall Street.
+    [[132,195],[194,170],[245,152],[270,148],[301,231],[333,323],[278,348],[194,368]],
     // The Market block, including the open yards off the Golden Cross and Turl.
     [[301,231],[372,206],[437,170],[461,251],[461,291],[333,323]],
     // Castle Ditch, the schools and the courts behind Queen Street.

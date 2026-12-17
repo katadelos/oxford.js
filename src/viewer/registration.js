@@ -9,7 +9,7 @@ import {manchesterViews} from '../colleges/manchester.js'
 import {somervilleViews} from '../colleges/somerville.js'
 import {norhamViews} from '../districts/north/norham.js'
 import {marketHighViews} from '../districts/central/high.js'
-import {marketGrid,aisles} from '../survey/marketSurvey.js'
+import {marketGrid,aisles,crownGrid} from '../survey/marketSurvey.js'
 
 export const townViews=[
   ['Covered Market',...marketGrid(aisles[1],17),347.57,1.7,5],
@@ -34,6 +34,18 @@ export const townViews=[
   ['Gillett’s Bank',313.7,244.8,236,2.31,17],
   ['Grimbly Hughes',316.4,254.1,232,2.69,17],
   ['The Crown passage',322,278,250.5,1.7,15],
+  ['Clarendon Yard',269.45,248.8,271,1.7,12],
+  ['Crown Yard',...crownGrid(-18.22,-.72),225,1.71,10],
+  ['Shoe Lane',...crownGrid(-128.36,-27.16),71,1.71,9],
+  ['Hyde’s factory',...crownGrid(-93.35,12.2),193,1.71,24],
+  ['Queen Street yards',...crownGrid(-71,80),341,98,-54],
+  ['Three Cups passage',295.23,345.1,341,1.7,8],
+  ['Wilberforce Hotel',244,359,329,1.7,27],
+  ['Electra Palace',249,352,171,1.7,11],
+  ['City Brewery',224,415,137,1.7,17],
+  ['Pembroke Street west',269,466.8,73,1.7,11],
+  ['Royal Blenheim',211,464,50,1.7,18],
+  ['New Inn Yard',325,407,272,1.7,9],
   ['Frank East',337,323,307,1.7,17],
   ['Cornmarket from above',367,211,259,85,-42],
   ['St Michael at the North Gate',270,159,11,1.7,18],

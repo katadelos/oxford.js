@@ -147,8 +147,8 @@ export function unionStreet(s){
       for(const y of [.61,2.59])gate.box(x-k*.38,y,1.58,.057,.105,2.62,iron)
     }
     board(gate,'J. R. STROUD',0,3.54,span-.25,oak)
-    gate.box(0,1.22,14.35,span+.53,3.31,.38,brick)
-    gate.block(0,14.35,span+.53,.38)
+    gate.footprint(0,4.66,span,9.32)
+    gate.box(0,3.22,4.66,span,.13,9.32,oak)
   }
   {
     const [p,w]=house(f,g,10.45,9.24,2.75,ash)
@@ -264,5 +264,19 @@ export function unionStreet(s){
     board(p,'J. J. CHENNELL    •    TAILOR',0,3.51,w-.34,red)
     sash(p,0,5.4,1.43,2.08)
     for(const y of [7.11,7.66])p.box(0,y,-.15,w,.21,.46,cream)
+  }
+  // Last narrow plot before the Plough's return. No further named
+  // address in the 1899 list. Treat as an ancillary range with a cart door.
+  {
+    const [p,w]=house(j,[251.46,154.08],7.58,6.52,1.79,brick)
+    for(const k of sides){
+      sash(p,k*1.52,4.97,1.29,1.66,0,ash,2)
+      p.box(k*.83,1.53,-.11,1.63,3.11,.18,oak)
+      for(const y of [.59,2.42])p.box(k*1.15,y,-.23,1.05,.127,.073,iron)
+      p.box(k*1.82,1.57,-.12,.32,3.2,.32,buff)
+    }
+    p.box(0,3.16,-.11,4,.26,.33,ash)
+    p.box(0,4.04,-.63,.16,.19,1.33,oak)
+    p.beam(0,3.49,-.17,0,4.04,-.98,.134,oak)
   }
 }

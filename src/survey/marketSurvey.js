@@ -11,6 +11,13 @@ export function marketGrid(u,v){
   return [411.35+c*u-t*(v-35),276.5+t*u+c*(v-35)]
 }
 
+// Chainages from the Crown passage, x east across the frontage line,
+// z south along it. The rear boundaries skew away from this alignment.
+export function crownGrid(x,z){
+  const c=Math.cos(.34),s=Math.sin(.34)
+  return [309.37+c*x+s*z,282.47-s*x+c*z]
+}
+
 // British National Grid metres east and south of E451000 N206500.
 // Traced in the target grid. Width is the carriageway between footways.
 // The runs share vertices at junctions even where a street changes width.
@@ -32,8 +39,9 @@ export const marketRoads=[
   [[[333,323],[319,330],[299,339],[278,348],[257,353],[244,357],
     [221,364],[206,366],[194,368],[171,371]],10.9,true],
   [[[149,246],[162,280],[173,310],[178,324],[185,344],[194,368]],7.2,false],
-  [[[194,368],[191,379],[197,391],[204,410],[213,439],[218,461]],7.4,false],
+  [[[194,368],[191,379],[192,385],[193.5,391],[200.57,410],[205.96,426],
+    [210.65,439],[215.38,453],[218,461]],6.15,false],
   [[[171,371],[152,377],[134,383],[121,390],[103,396],[96,400],[88,407],[76,420],[69,434],[59,452.5]],8.1,false],
   // Crown passage and yard, between 58 and 59 Cornmarket.
-  [[[318.37,279.28],[309.37,282.47],[293.93,287.93],[284.27,291.36]],2.31,true]
+  [[[9.55,0],[0,0],[-16.5,0],[-28,-.28],[-43,-1.59],[-65,-3.98]].map(p=>crownGrid(...p)),2.31,true]
 ]

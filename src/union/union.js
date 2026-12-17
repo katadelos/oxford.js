@@ -9,6 +9,7 @@ import {tree} from '../landscape/trees.js'
 import {unionLibrary} from './unionLibrary.js'
 import {unionChamber} from './unionChamber.js'
 import {writingRoom} from './writingRoom.js'
+import {unionCourts} from './unionCourts.js'
 import {unionStreet} from './unionStreet.js'
 import {unionWest} from './unionWest.js'
 import {frewin} from '../colleges/frewin.js'
@@ -25,54 +26,10 @@ export function union(s){
   frewin(s)
   frewinGate()
   frewinSouth(s)
-  const ash='#cab591',stone='#e2d2af',iron='#293632',wood='#73472e',slate='#514f50'
-  // Street-facing elevations on independent OS baselines. Tenants from
-  // Kelly's 1899 Frewin Court entry, individual shop divisions inferred.
-  function range(x,z,X,Z,d,h,n,col,label){
-    const w=Math.hypot(X-x,Z-z),p=placed(s.level((x+X)/2,(z+Z)/2),x,z,Math.atan2(z-Z,X-x),0)
-    const b=p.box,r=d*.31
-    masonry(p,w/2,h/2-.28,-d/2,w,h+.56,d,col,0,'brick')
-    p.block(w/2,-d/2,w,d)
-    for(const k of [-1,1]){
-      b(w/2,h+r/2,-d/2+k*d/4,w+.16,.16,Math.hypot(d/2,r)+.26,slate,0,0,k*Math.atan2(r,d/2))
-      p.gable(w/2+k*(w/2-.1),h,-d/2,.21,r,d,col)
-      b(w/2,h-.15,-d/2+k*d/2,w+.14,.31,.37,ash)
-    }
-    b(w/2,h+r,-d/2,w+.23,.17,.24,wood)
-    b(w/2,.36,0,w,.48,.28,ash)
-    const u=w*.78
-    masonry(p,u,h+r-.24,-d*.36,.78,3.6,1.23,col,0,'brick')
-    b(u,h+r+1.49,-d*.36,.95,.18,1.38,ash)
-    for(const k of [-1,1])p.cyl(u,h+r+1.84,-d*.36+k*.29,.155,.205,.58,'#98543b')
-    for(let i=0;i<n;i++){
-      const a=(i+.5)*w/n
-      for(let j=0;j<(h>9?3:2);j++){
-        if(!j&&i===0&&label){
-          b(a,1.44,.11,1.72,2.92,.25,stone)
-          b(a,1.38,.26,1.36,2.71,.08,iron)
-          for(const k of [-1,1])for(const y of [.62,1.74])b(a+.31*k,y,.32,.5,.94,.06,'#41453c')
-          b(a,2.98,.22,2,.17,.56,ash)
-          continue
-        }
-        const y=1.91+j*3.19
-        b(a,y,.02,1.62,2.31,.24,ash)
-        b(a,y,.155,1.31,2,.05,'#384345')
-        b(a,y-1.12,.18,1.88,.16,.37,stone)
-        for(const k of [-1,1])b(a+.218*k,y,.2,.044,2,.066,stone)
-        for(let k=-2;k<=2;k++)b(a,y+k*.34,.21,1.33,k?.032:.072,.067,stone)
-        for(let k=-2;k<=2;k++)b(a+k*.307,y+1.16,.16,.281,.29,.18,k?ash:stone,0,0,-k*.09)
-      }
-    }
-    if(label)p.sign(label,w/2,3.48,.24,w-.38,.61,iron,'#edce90')
-  }
-  range(244.57,221.8,255.93,217.29,14,9.61,4,'#90503b','FRANKLIN & JONES  •  AUCTIONEERS')
-  range(255.93,217.29,265.58,213.49,9,7.19,3,'#ae7354','W. T. & T. FRANKLIN  •  LAND AGENTS')
-  range(239.86,208.33,252,203.5,9.2,9.7,4,'#915541')
-  range(223.35,175.46,230.24,193.66,9.6,9.88,6,'#984f38')
-  range(239.5,186.7,253.7,181.51,15,7.72,5,'#b07c59')
-  range(233.6,198,259.6,188.47,7.35,6.74,8,'#a75539')
+  unionCourts(s)
+  const ash='#cab591',iron='#293632',wood='#73472e'
   // Enclose the north side of the Frewin grounds along the plot line.
-  for(const [x,z,X,Z] of [[168.5,190,176,214],[176,214,185,210.7],[176,214,179.2,226.6],[179.2,226.6,211,215.3],[211,215.3,214,223]]){
+  for(const [x,z,X,Z] of [[179.19,221.52,179.2,226.6],[179.2,226.6,211,215.3],[211,215.3,214,223]]){
     const w=Math.hypot(X-x,Z-z)
     const p=placed(s.level((x+X)/2,(z+Z)/2),x,z,Math.atan2(z-Z,X-x),0)
     masonry(p,w/2,.87,0,w,2.62,.41,'#b7a587')

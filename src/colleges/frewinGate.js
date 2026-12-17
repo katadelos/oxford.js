@@ -79,8 +79,26 @@ function bocardo(){
 // and lettered covered approach. The right-hand three bays are narrower.
 function clarendon(){
   const f=run(294.43,241.06,282.91,209.84),d=17.95
-  const w=f.w-6.44,x=-3.22
-  range(f,10.732,d,stone)
+  // The covered way at the left of the postcard continues into the
+  // livery yard (Oxford History, 52 Cornmarket, 1876 plan and Attwood's
+  // 1878 notice). Preserve the shop at 53 and carry rooms over the drive.
+  const span=2.72,body=face(f,span/2,0),w=f.w-6.44-span,x=-3.22+span/2
+  body.w=f.w-span
+  range(body,10.732,d,stone)
+  const drive=face(f,(span-f.w)/2,0)
+  drive.box(0,7.136,-d/2,span,7.192,d,stone)
+  drive.footprint(0,-d/2,span,d)
+  for(const y of [5.626,8.927])sash(drive,0,y,1.27,2.068)
+  for(let j=0;j<8;j++)drive.box(0,3.465,-.21-j*2.49,span,.19,.17,oak)
+  for(const k of sides){
+    drive.box(k*1.282,1.47,-d/2,.16,4.19,d,shade)
+    drive.block(k*1.282,-d/2,.16,d,false)
+    drive.box(k*1.193,1.49,-1.46,.106,3.18,2.42,green)
+    for(const y of [.47,2.6])drive.box(k*1.118,y,-1.46,.074,.117,2.39,iron)
+    drive.beam(k*.78,3.38,.046,k*1.262,2.78,.046,.153,oak)
+    drive.cyl(k*1.15,.254,.08,.116,.18,.732,iron,8)
+  }
+
   for(const z of [-4.5,-13.45])pitch(f,0,10.731,z,f.w,8.98,1.946,slate,stone)
   const main=face(f,x,0)
   main.box(0,1.598,-.07,w,4.556,.183,shade)
@@ -103,7 +121,7 @@ function clarendon(){
     main.box(u,11.188,.1,5.38,.264,.731,light)
     stack(main,u+1.178,12.391,-12.913,4,shade)
   }
-  for(const k of sides)for(const u of [3.667,6.313]){
+  for(const k of sides)for(const u of [3.548,5.68]){
     for(const y of [1.989,5.626,8.927])sash(main,k*u,y,1.368,2.068)
   }
   const end=face(f,f.w/2-3.22,0)
@@ -132,14 +150,15 @@ function clarendon(){
     for(const y of [1.959,5.583,8.81])if(x!==7.411||y>3)sash(lane,x,y,1.29,1.814)
   }
   door(lane,7.411)
-  // Long service wing west of the main block, leaving the yard open.
+  // 25-inch OS. The return only spans the gap up to the assembly
+  // rooms. Their ridge runs across it, continuing towards Frewin Hall.
   const rear=face(f,-3.96,-d)
   rear.w=12.91
-  range(rear,8.91,18.85,paving)
-  gables(rear,8.91,18.85,2,2.273,paving)
+  range(rear,8.91,4.65,paving)
+  pitch(rear,0,8.91,-2.325,12.91,4.65,1.77,slate,paving)
   for(const k of sides){
-    const side=face(rear,k*rear.w/2,-9.43,k*pi/2)
-    for(let j=-3;j<=3;j++)for(const y of [1.78,4.716,7.438])sash(side,j*2.551,y,1.184,1.635)
+    const side=face(rear,k*rear.w/2,-2.325,k*pi/2)
+    for(const j of sides)for(const y of [1.78,4.716,7.438])sash(side,j*1.07,y,1.184,1.635)
   }
 }
 
