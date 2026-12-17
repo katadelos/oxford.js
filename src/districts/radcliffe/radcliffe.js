@@ -1,10 +1,11 @@
+import {flags,lamp} from '../central/pavement.js'
 import {hertfordBridge} from '../../colleges/hertfordBridge.js'
 import {hertfordNorth} from '../../colleges/hertfordNorth.js'
 import {radcliffeHertford} from '../../colleges/radcliffeHertford.js'
 import {radcliffeBroad} from './radcliffeBroad.js'
 import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
 import {site} from '../../core/site.js'
-import {world,angle} from '../../survey/southRoads.js'
+import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 import {lawn,cameraCentre,cameraYaw} from '../../survey/radcliffeSurvey.js'
 import {radcliffeCamera} from './radcliffeCamera.js'
@@ -39,7 +40,7 @@ export const radcliffeViews=[
   ['Radcliffe Square from above',624,246,340,105,-46],
   ['Radcliffe plan',589.5,156.9,0,254,-89.95]
 ]
-const iron='#32322c',plinth='#94846d',cap='#d1c3a4',brass='#977c45'
+const iron='#32322c',plinth='#94846d',cap='#d1c3a4'
 function between(p,q){
   const [a,b]=p,[x,z]=q,w=Math.hypot(x-a,z-b)
   return [site(w/2,0,(x+a)/2,(z+b)/2,Math.atan2(z-b,x-a)),w]
@@ -102,17 +103,9 @@ function enclosure(){
   for(const p of [...north,...south])pier(p)
   for(const p of [nw,ne,sw,se])pier(p,1.57,.53)
 }
-function flags(s,p,q,width){
-  const d=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.round(d/.91)
-  const yaw=-angle-Math.atan2(q[1]-p[1],q[0]-p[0])
-  for(let i=0;i<n;i++){
-    const t=(i+.5)/n,[x,z]=world(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t)
-    s.box(x,-.055,z,d/n-.013,.25,width,['#b6aa95','#cabda4','#b8ab91','#b9b09e','#c4b596'][i%5],yaw)
-  }
-}
 function walks(s){
   for(const [p,q,w] of [
-    [[587.8,35.5],[612.5,36.1],1.88],[[612.5,36.1],[628.8,37.1],1.88],
+    [[587.8,35.5],[612.5,36.1],1.88],[[612.5,36.1],[629.5,37.36],1.88],
     [[602.05,45.51],[611.78,43.88],1.88],[[611.78,43.88],[631.61,44.76],1.88],
     [[599.86,49.13],[604.1,75.22],1.89],
     [[442.9,162.94],[477,152.44],.84],[[477,152.44],[560.21,141.31],.84],
@@ -127,20 +120,6 @@ function walks(s){
   // Return the pavement around the rounded corner of Hertford.
   const [x,z]=world(602.72,48.46)
   s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
-}
-function lamp(p){
-  const s=site(0,0,...p)
-  s.cyl(0,.16,0,.143,.21,1.06,iron)
-  s.cyl(0,1.95,0,.057,.092,2.82,iron)
-  for(const h of [.73,.86,2.81,3.28])s.cyl(0,h,0,.13,.13,.088,iron)
-  s.cyl(0,3.62,0,.308,.19,.64,{gas:'#e3dabc'},4)
-  for(let k=0;k<4;k++){
-    const a=k*Math.PI/2,c=Math.cos(a),t=Math.sin(a)
-    s.beam(.19*c,3.3,.19*t,.32*c,3.94,.32*t,.031,iron)
-  }
-  s.cyl(0,4.03,0,.12,.39,.218,iron,4)
-  s.cyl(0,4.17,0,.082,.12,.11,brass)
-  s.obstacle(0,0,.36,.36)
 }
 export function radcliffe(s){
   radcliffeBroad(s)

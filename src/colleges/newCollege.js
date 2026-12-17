@@ -1,10 +1,12 @@
+import {pendant} from '../districts/central/pavement.js'
+import {newCollegeLane} from '../districts/central/newCollegeLane.js'
+import {holywellBuildings} from './newCollegeHolywell.js'
+import {newCollegeGrounds} from './newCollegeGrounds.js'
 import * as T from 'three'
 import {wykeham as at} from '../survey/eastSurvey.js'
 import {world,angle} from '../survey/southRoads.js'
-import {site} from '../core/site.js'
-import {tree} from '../landscape/trees.js'
 import {crest,lancet,range,tip} from './collegeGothic.js'
-import {face,run,wall,pitch,shell,passage,opening,door,sash,surface,stack,
+import {face,run,arch,iron,wall,pitch,shell,passage,opening,door,surface,stack,
   ash,trim,shadow,stone,lead,slate,cream,oak,pi,sides} from '../districts/central/highSouthStone.js'
 
 // The west gate, the arch under the east range and the garden share a
@@ -23,99 +25,260 @@ function rooms(f,n,d,h=11.23,r=1.74,c=stone){
     coping(side,f.w,h)
     for(let i=0;i<n;i++){
       const u=(i+.5-n/2)*step
-      if(i%5===2)door(side,u,1.35,2.56)
-      else opening(side,u,2.08,1.48,1.74,2)
       opening(side,u,5.92,1.51,1.93,2)
       opening(side,u,h-1.73,1.43,1.66,2,0)
       if(side===f&&i%3===1)stack(f,u+step*.33,h+r-.1,-d*.47,i%2+2,stone)
+      if(i%5===2){
+        door(side,u,1.35,2.56)
+        arch(side,u,2.49,.748,.449,.178,.17)
+        side.box(u,2.59,.135,1.27,.41,.085,oak)
+        for(const k of sides)side.box(u+k*.427,2.561,.209,.033,.33,.079,iron)
+      }else opening(side,u,2.08,1.48,1.74,2)
+      for(const y of [2.08,5.92,h-1.73]){
+        if(y===2.08&&i%5===2)continue
+        for(const k of sides)side.box(u+k*.367,y,.163,.029,1.61,.048,lead)
+      }
     }
     side.box(0,7.87,.07,f.w,.17,.26,pale)
+    side.box(0,3.69,.062,f.w,.194,.312,trim)
+    side.box(0,.43,.071,f.w,.171,.27,stone)
+  }
+}
+// New College, Our Buildings & Gardens, original entrance. Compare the
+// court side in Cornell A.D. White 1813.001/5t1k (c.1890–1925): the three
+// figures are repeated, but the wings have a crenellated parapet within.
+// Niches and folded robes are schematic. The gates stand open for access.
+function images(s){
+  s.box(0,8.07,.118,7.43,.196,.47,trim)
+  for(const k of sides){
+    opening(s,k*1.52,5.8,1.35,2.64,2)
+    opening(s,k*1.39,9.28,.65,1.96,1,0)
+    s.box(k*1.39,9.26,.19,.035,1.91,.05,lead)
+    for(const j of sides)s.box(k*1.52+j*.34,5.8,.19,.033,2.61,.044,lead)
+  }
+  for(const k of [-1,0,1]){
+    const u=k*2.62,y=k?9.12:10.01,h=k?2.02:3.79
+    s.box(u,8.15+h/2,.145,1.07,h,.31,dark)
+    s.box(u,y-.93,.31,1.19,.202,.79,pale)
+    s.cyl(u,y-.18,.471,.211,.396,1.21,cream,8)
+    s.ball(u,y+.61,.485,.207,.269,.21,pale)
+    for(const j of sides){
+      s.beam(u+j*.16,y+.31,.52,u+j*.31,y-.07,.57,.147,cream)
+      s.beam(u+j*.31,y-.07,.57,u+j*.09,y+.04,.72,.137,pale)
+      s.ball(u+j*.09,y+.04,.72,.093,.112,.098,cream)
+      s.box(u+j*.49,8.15+h/2,.35,.132,h,.26,pale)
+      s.beam(u+j*.49,y+.71,.45,u,y+1.14,.45,.18,trim)
+      s.beam(u+j*.087,y-.02,.703,u+j*.22,y-.79,.773,.077,trim)
+      if(!k)tip(s,u+j*.431,y+1.09,.571,1.21,.139)
+    }
+    if(!k){
+      s.cyl(u,y+1.52,.41,.18,.77,.84,trim,6)
+      tip(s,u,y+1.94,.34,1.53,.208)
+      s.cyl(u,y-.998,.35,.582,.19,1.461,trim,6)
+    }
   }
 }
 function gate(x,z,w,d,h,turn,west=false){
-  const f=span(x,z,w,turn)
-  passage(f,d,h,1.71,2.48,1.17)
+  const f=span(x,z,w,turn),r=west?1.98:1.71
+  passage(f,d,h,r,2.83,1.11)
   f.box(0,h-.03,-d*.5,w,.19,d,lead)
   for(const s of [f,face(f,0,-d,pi)]){
     coping(s,w,h)
+    s.box(0,4.217,.073,w,.158,.39,trim)
     for(const k of sides){
-      s.box(k*(w/2-.31),h*.5,.09,.57,h,.32,pale)
-      opening(s,k*w*.224,5.68,1.45,2.27,2)
+      s.box(k*(w/2-.19),h*.5,.09,.38,h,.32,pale)
+      s.box(k*(r+.166),1.39,.11,.124,2.91,.27,stone)
+      s.box(k*(r+.29),1.39,.119,.121,2.91,.32,trim)
+      s.box(k*(r+.829),.31,.057,1.06,.36,.257,ash)
     }
-    if(west&&s===f){
-      // Three canopied figures above the original gate. The central
-      // niche rises into the string course above its two neighbours.
-      for(const k of [-1,0,1]){
-        const u=k*2.12,y=k?9.11:9.94
-        s.box(u,y,.186,1.11,2.72,.34,dark)
-        s.box(u,y-1.35,.31,1.26,.21,.74,pale)
-        s.cyl(u,y-.29,.46,.205,.409,1.41,cream,8)
-        s.ball(u,y+.63,.49,.23,.272,.219,pale)
-        for(const j of sides){
-          s.beam(u+j*.19,y+.32,.52,u+j*.31,y-.07,.57,.147,cream)
-          s.beam(u+j*.31,y-.07,.57,u+j*.09,y+.04,.72,.137,pale)
-          s.ball(u+j*.09,y+.04,.72,.093,.112,.098,cream)
-          s.box(u+j*.49,y,.35,.132,2.49,.26,pale)
-        }
-        s.cyl(u,y+1.61,.41,.17,.83,1.04,trim,6)
-        tip(s,u,y+2.1,.34,1.07,.175)
-      }
-      for(const k of sides){
-        s.box(k*1.67,1.32,.09,.19,2.68,.44,oak)
-        s.box(k*3.11,4.04,.2,2.21,.21,.45,shadow)
-      }
-    }else opening(s,0,h-1.91,2.72,2.06,4)
+    arch(s,0,2.83,r+.237,1.275,.146,.173,trim)
+    if(west)images(s)
+    else{
+      for(const k of sides)opening(s,k*w*.224,5.89,1.45,2.27,2)
+      opening(s,0,h-1.91,2.72,2.06,4)
+    }
+  }
+  // Ribs and bosses along the through-vault.
+  for(let i=0;i<=3;i++){
+    const b=face(f,0,-d*i/3)
+    arch(b,0,2.83,r,1.11,0,.146,pale)
+    b.ball(0,3.871,0,.176,.121,.177,trim)
+  }
+  for(const z of [-d/6,-5*d/6])pendant(f,0,3.94,z)
+  if(!west)return
+  for(const k of sides){
+    const leaf=face(f,k*(r-.07),-1.21,-k*pi/2)
+    for(let j=-4;j<=4;j++){
+      const h=3.17+.056*j*k
+      leaf.box(.21*j,h/2,0,.204,h,.11,oak)
+      for(const y of [.39,1.45,2.92])leaf.ball(.21*j,y,.104,.031,.031,.032,iron)
+    }
+    for(const y of [.39,1.45,2.92])leaf.box(0,y,.069,1.89,.083,.058,iron)
   }
 }
+function lodgings(){
+  // 25-inch OS, splayed Queen’s Lane return. The Warden's bridge meets
+  // the first three metres of the flank wall. Back windows are inferred.
+  const f=span(-8.72,-20,7.36,pi)
+  shell(f,3.12,9.43,1.54,stone,lead)
+  const flank=run(...at(-12.4,-17),...at(-8.18,-5.62))
+  shell(flank,3.47,9.43,1.23,stone,lead)
+  const infill=span(-7.19,-16.93,4.31,pi)
+  shell(infill,9.07,9.43,1.37,stone,lead)
+  coping(flank,flank.w,9.43)
+  for(let i=0;i<3;i++){
+    opening(flank,-1.47+i*2.97,2.03,1.14,1.64,2)
+    opening(flank,-1.47+i*2.97,5.53,1.67,2.31,3)
+    opening(flank,-1.47+i*2.97,8.23,1.19,1.26,2,0)
+  }
+  coping(f,7.36,9.43)
+  for(const u of [-2.37,1.8]){
+    opening(f,u,1.83,1.23,1.79,2)
+    opening(f,u,8.18,1.42,1.53,2,0)
+  }
+  // Projecting window on the right of the gatehouse.
+  const bay=face(f,-1.23,.71)
+  f.box(-1.23,5.28,.34,4.04,3.25,.74,ash)
+  opening(bay,0,5.43,3.68,2.64,6)
+  for(const k of sides){
+    opening(face(bay,k*2.02,-.35,k*pi/2),0,5.43,.49,2.64,1)
+    f.box(-1.23,5.31+k*1.61,.423,4.42,.206,1.023,trim)
+    f.beam(-1.23+k*1.63,3.66,.63,-1.23+k*1.63,2.86,0,.266,stone)
+  }
+  stack(f,-1.23,11.3,-6.12,4)
+  const west=span(8,-10.39,18.76,pi/2)
+  rooms(west,5,13.27,12.56,1.14)
+  const north=span(8,-30.19,6.16,pi/2)
+  rooms(north,3,12.58,12.51,1.11)
+  // Narrow north return towards the cloister above its east end.
+  const returnEnd=face(north,3.08,-6.29,pi/2)
+  coping(returnEnd,12.58,12.51)
+  for(const u of [-4.73,-1.72,1.44,4.61])opening(returnEnd,u,10.41,1.42,1.92,2)
+  const shoulder=face(west,9.38,-6.635,pi/2)
+  for(const u of [-5.94,5.94])opening(shoulder,u,10.47,.97,1.53,2,0)
+  for(const [side,w] of [[west,18.76],[north,6.16]])crest(side,w,12.39,Math.ceil(w/1.21))
+  const link=span(8,-34.77,3,pi/2)
+  passage(link,8.2,12.51,1.162,2.16,1.11)
+  pitch(link,0,12.51,-4.1,3,8.2,1.11,lead)
+  crest(link,3,12.39,3)
+  for(const y of [5.92,10.53])opening(link,0,y,1.37,1.95,2)
+  // Octagonal staircase cap above the inner facade.
+  const stair=span(5.41,-27.84,3)
+  stair.cyl(0,14.47,0,1.37,1.37,3.39,stone,8)
+  stair.cyl(0,15.97,0,1.54,1.54,.257,trim,8)
+  stair.cyl(0,18.17,0,.08,1.55,4.29,slate,8)
+  for(let j=0;j<8;j++)stair.beam(1.55*Math.sin(j*pi/4),16.04,1.55*Math.cos(j*pi/4),0,20.31,0,.096,trim)
+}
+// The chapel lights split into paired cusped heads, with narrow vertical
+// tracery above. Cornell view and the college's Great Quad photograph.
+// Lead lines, glazing tone and carved details are interpretive.
+function light(f,x,y,w,h,n,rise){
+  const spring=y+h-rise,r=w/2
+  const head=u=>spring+rise*Math.sqrt((1-u)*(1+.59*u))
+  const glass=new T.Shape()
+  glass.moveTo(x-r,y)
+  glass.lineTo(x+r,y)
+  for(let i=16;i>=-16;i--)glass.lineTo(x+i*r/16,head(Math.abs(i)/16))
+  const panes=new T.Mesh(new T.ShapeGeometry(glass),new T.MeshLambertMaterial({color:'#383739'}))
+  panes.position.z=.095
+  f.add(panes)
+  for(const k of sides){
+    f.box(x+k*(r+.08),(y+spring)/2,.167,.206,spring-y,.342,trim)
+    for(let i=0;i<12;i++){
+      const a=1-(i/12)**2,b=1-((i+1)/12)**2
+      f.beam(x+k*(r+.08)*a,head(a),.167,x+k*(r+.08)*b,head(b),.167,.224,trim)
+      f.beam(x+k*(r+.24)*a,head(a)+.129,.156,x+k*(r+.24)*b,head(b)+.129,.156,.098,ash)
+    }
+  }
+  f.box(x,y-.105,.156,w+.49,.237,.393,trim)
+  const p=w/n
+  for(let i=0;i<n;i++){
+    const u=x-r+p*i,v=head(Math.abs(2*i/n-1))
+    if(i)f.box(u,(v+y)/2,.196,.116,v-y,.159,trim)
+    const top=head(Math.abs(2*(i+.5)/n-1))
+    f.box(u+p/2,(top+spring)/2-.134,.163,.071,top-spring+.269,.097,ash)
+    for(const k of sides){
+      f.beam(u+p/2,spring-.217,.196,u+p/2+k*p*.39,spring-.49,.196,.092,trim)
+      f.beam(u+p/2+k*p*.39,spring-.49,.196,u+p/2+k*p*.5,spring-.85,.196,.082,trim)
+    }
+  }
+  for(let v=y+.61;v<spring-.12;v+=.608)f.box(x,v,.122,w,.034,.044,iron)
+  if(n>3){
+    f.box(x,y+(spring-y)*.459,.207,w,.14,.179,trim)
+    for(const k of sides)for(let i=0;i<6;i++){
+      const a=i/6,b=(i+1)/6
+      f.beam(x+k*r*Math.pow(a,.63),spring+rise*(.98-a),.213,
+             x+k*r*Math.pow(b,.63),spring+rise*(.98-b),.213,.118,trim)
+    }
+  }
+}
+function buttress(f,u,height){
+  for(const [y,Y,d] of [[-.62,3.05,1.77],[3.05,10.92,1.41],[10.92,height,.996]]){
+    f.box(u,(Y+y)/2,d/2-.12,.68+d*.21,Y-y,d,stone)
+    f.box(u,Y,.5*d-.111,.817+d*.21,.213,d+.211,trim)
+    f.box(u,Y+.207,d-.261,.737+d*.21,.177,.571,ash,0,0,.443)
+  }
+  for(const k of sides)f.box(u+k*.319,height-1.38,.896,.079,2.74,.132,trim)
+  tip(f,u,height+.04,.41,4.26,.719)
+  f.obstacle(u,.731,1.042,1.62)
+}
+function chapel(){
+  // T-shaped chapel. EA composite DSM shows a continuous east–west
+  // ridge at c.21 m, with lower roofs on the arms of the ante-chapel.
+  const west=span(-.2,-50.085,27.63,-pi/2)
+  const inner=shell(west,14.53,17.85,1.31,pale,lead)
+  const choir=span(30.17,-41.7,31.68)
+  const north=shell(choir,12.04,17.85,2.98,pale,lead)
+  pitch(choir,-23.104,17.85,-6.02,14.529,12.04,2.98,lead,pale)
+  for(const side of [choir,north]){
+    coping(side,31.68,17.81)
+    for(let i=-2;i<=2;i++)light(side,i*6.27,3.04,4.29,13.51,4,2.97)
+    for(let i=-3;i<=2;i++)buttress(side,(i+.5)*6.27,17.96)
+    for(const h of [2.87,17.19])side.box(0,h,.091,31.67,.192,.324,ash)
+  }
+  for(const side of [span(7.065,-36.27,14.53),span(7.065,-63.9,14.53,pi)]){
+    light(side,0,3.15,7.63,13.01,6,3.31)
+    coping(side,14.53,17.8)
+    for(const k of sides)buttress(side,k*5.84,18.31)
+  }
+  // Three great lights over the cloister, with single returns into court.
+  coping(west,27.63,17.81)
+  light(west,2.34,8.02,8.66,8.79,7,3.02)
+  for(const u of [-7.46,10.08])light(west,u,8.28,4.43,8.16,4,2.32)
+  for(const u of [-13.16,-3.69,7.68,13.15])buttress(west,u,18.22)
+  for(const u of [-11.09,8.28]){
+    light(inner,u,3.14,3.69,13.12,4,2.39)
+    buttress(inner,u<0?-13.19:13.19,18.06)
+  }
+  light(inner,11.68,3.14,2.47,13.12,2,1.93)
+  coping(inner,27.63,17.81)
+}
 function greatQuad(g){
-  // Stone lodgings south of the lane and the short, oblique return
-  // behind the warden's range.
-  rooms(span(-37.81,-20,31.43,pi),8,6.81,9.66,3.24)
-  // All Souls garden and the angled outside of the turn into Queen’s Lane.
-  wall(648.01,78.79,686.13,80.11,3.27)
-  wall(686.13,80.11,693.14,110.54,3.27)
-  wall(693.14,110.54,714.52,115.7,3.27)
-  wall(...at(-22.12,-20),...at(-19.91,-20),4.03)
-  wall(...at(-12.4,-20),...at(-2.63,6.15),4.03)
+  wall(...at(-8.18,-5.62),...at(-2.63,6.15),4.03)
   wall(...at(-2.63,6.15),...at(43.61,6.48),3.71)
   wall(...at(43.61,6.48),...at(81.04,3.68),3.2)
-  rooms(span(8,-10.46,18.87,pi/2),5,13.27,12.56,1.14)
-  rooms(span(8,-30.28,6.45,pi/2),2,12.58,13.02,1.11)
+  lodgings()
   gate(-4.53,axis,7.34,12.62,14.61,-pi/2,true)
   const south=span(38.16,-4.31,62.51,pi)
   rooms(south,16,7.62)
-  rooms(span(61.34,-13.09,13.64,-pi/2),3,8.25)
+  rooms(span(61.34,-13.09,13.82,-pi/2),3,8.25)
   rooms(span(61.34,-34.94,16.27,-pi/2),4,8.25)
   gate(61.34,axis,6.95,8.25,12.87,-pi/2)
-  // Chapel transept, five great choir windows and hall windows.
-  const transept=span(7.06,-36.27,14.53)
-  shell(span(-.2,-50.07,27.63,-pi/2),14.53,17.85,2.98,pale,lead)
-  const choir=span(30.17,-41.7,31.53)
-  const north=shell(choir,11.98,17.85,2.98,pale,lead)
-  for(const side of [choir,north]){
-    coping(side,31.57,17.81)
-    for(let i=-2;i<=2;i++)lancet(side,i*6.26,3.04,4.29,13.71,5,3.01)
-    for(let i=-3;i<=2;i++){
-      const u=(i+.5)*6.26
-      side.box(u,8.76,.42,.93,19.11,1.31,stone)
-      for(const v of [2.45,10.92,17.74])side.box(u,v,.47,1.16,.28,1.58,trim)
-      tip(side,u,18.22,.68,4.26,.724)
-    }
-  }
-  for(const side of [transept,face(transept,0,-27.63,pi)]){
-    lancet(side,0,3.15,7.61,13.08,7,3.46)
-    coping(side,14.55,17.8)
-    for(const k of sides){
-      side.box(k*5.82,8.86,.32,1.12,19.81,1.6,ash)
-      tip(side,k*5.82,18.71,.44,4.99,.78)
-    }
-  }
+  chapel()
+  // Hall above the undercroft and the projecting Muniment Tower.
   const hall=span(59.73,-41.51,27.81)
-  shell(hall,13.59,16.02,3.03,pale,lead)
-  for(let i=-2;i<=2;i++){
-    lancet(hall,i*5.51,6.06,2.81,8.74,3,1.61)
-    opening(hall,i*5.51,2.45,1.47,1.96,2)
-    hall.box(i*5.51-2.75,7.83,.35,.78,17.21,.95,ash)
+  const rear=shell(hall,13.59,17.24,2.73,pale,lead)
+  for(const side of [hall,rear]){
+    coping(side,27.81,17.17)
+    side.box(0,5.52,.131,27.81,.239,.381,ash)
+    for(let i=-2;i<=2;i++){
+      const u=i*5.51
+      if(side===hall&&i===1)continue
+      light(side,u,6.24,2.73,9.12,3,1.69)
+      opening(side,u,2.45,1.47,1.96,2)
+      side.box(u-2.75,8.18,.35,.78,18.09,.95,ash)
+      for(const y of [5.41,11.56,17.16])side.box(u-2.75,y,.35,.89,.241,1.21,trim)
+    }
   }
   const turret=span(64.98,-36.33,7.84)
   turret.box(0,9.61,-3.47,7.84,21.52,6.94,pale)
@@ -124,181 +287,31 @@ function greatQuad(g){
     const a=i*pi/2,f=face(turret,3.92*Math.sin(a),-3.47+3.47*Math.cos(a),a)
     crest(f,i%2?6.94:7.84,20.24,5)
     lancet(f,0,15.39,1.33,2.73,2,.51,true)
-    tip(f,3.44,21.36,0,3.61,.56)
+    if(i!==2){
+      for(const y of [4.07,9.18,14.22])f.box(0,y,.12,i%2?6.94:7.84,.228,.481,trim)
+      for(const y of [6.57,11.88])opening(f,0,y,1.34,2.39,2)
+    }
+    if(i===3)door(f,0,1.84,3.32)
+    tip(f,i%2?3.11:3.44,21.36,0,3.61,.56)
   }
-  // A flat surveyed court lets the arch thresholds meet the paths.
-  surface(g,...at(34.57,axis),55.21,39.16,at.bearing,.06,gravel)
-  const lawn=new T.Mesh(new T.CircleGeometry(1,72),new T.MeshLambertMaterial({color:grass}))
-  lawn.geometry.rotateX(-pi/2)
-  lawn.scale.set(19.95,1,13.99)
+  // Sample the same grade on both sides of the turf edge. The long
+  // triangles of a simple disc would cut through the sloping gravel.
   const [x,z]=world(...at(34.52,axis))
-  lawn.position.set(x,.085,z)
-  lawn.rotation.y=-angle-at.bearing
-  lawn.receiveShadow=true
-  g.add(lawn)
-}
-function cloister(g){
-  // A blind outside wall and open galleries with a low stone sill.
-  function gallery(f,n,end=false){
-    const w=f.w,d=4.95
-    f.box(0,1.66,-d+.21,w,5.37,.42,stone)
-    f.block(0,-d+.21,w,.42)
-    f.box(0,.04,0,w,1.34,.55,pale)
-    f.obstacle(0,0,w,.55)
-    f.box(0,4.08,-d/2,w,.49,d,ash)
-    pitch(f,0,4.33,-d/2,w,d,1.66,slate)
-    for(let i=0;i<n;i++){
-      const x=w*((i+.5)/n-.5),b=w/n
-      for(const k of sides){
-        f.box(x+k*b/2,2.21,.02,.32,3.69,.45,pale)
-        f.beam(x+k*(b/2-.09),2.76,.11,x,3.91,.11,.218,trim)
-        f.beam(x+k*(b/2-.09),2.56,.07,x+k*b/4,3.11,.07,.117,trim)
-        f.beam(x,2.57,.07,x+k*b/4,3.11,.07,.117,trim)
-      }
-      f.box(x,1.9,0,.11,2.74,.24,trim)
-    }
-    if(end)f.box(0,4.19,-d,w,.29,.71,trim)
+  function court(geometry,y,color){
+    const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color}))
+    geometry.rotateX(-pi/2)
+    mesh.position.set(x,y,z)
+    mesh.rotation.y=-angle-at.bearing
+    mesh.receiveShadow=true
+    g.add(mesh)
   }
-  gallery(span(-29.76,-59.81,53.41),15)
-  gallery(span(-29.76,-31.57,53.41,pi),15,true)
-  gallery(span(-51.78,-45.66,28.41,pi/2),8,true)
-  gallery(span(-10.13,-48.45,22.76,-pi/2),7)
-  gallery(span(-10.13,-32.43,1.87,-pi/2),1)
-  const entry=span(-10.13,-35.14,3.86,-pi/2)
-  passage(entry,10.22,5.76,1.26,2.07,.97)
-  surface(g,...at(-30.73,-45.71),40.62,27.63,at.bearing,.065,grass)
-  tree(g,...world(...at(-42.62,-54.39)),14.24)
-  // Detached bell tower north of the gallery. The pointed corner
-  // pinnacles rise above the low-pitched roof seen in the surface survey.
-  const b=span(-19.67,-64.71,9.47)
-  b.box(0,13.62,-4.94,9.47,30.01,9.88,stone)
-  b.block(0,-4.94,9.47,9.88)
-  for(let i=0;i<4;i++){
-    const a=i*pi/2,f=face(b,4.74*Math.sin(a),-4.94+4.94*Math.cos(a),a)
-    const w=i%2?9.88:9.47
-    crest(f,w,28.46,6)
-    for(const h of [7.34,15.61,21.59,27.83])f.box(0,h,.12,w,.19,.49,pale)
-    for(const k of sides)lancet(f,k*1.39,22.73,1.59,4.04,2,.87,true)
-    for(const h of [9.32,18.16])opening(f,0,h,.72,1.33,1,0)
-    f.box(w/2-.34,13.92,.19,.77,30.24,.78,ash)
-    tip(f,w/2-.34,29.66,.18,3.86,.59)
-  }
-}
-function gardenQuad(g){
-  // The ends turn outwards. Leave the opening to the garden between
-  // them as shown on the town plan.
-  rooms(span(89.51,-33.04,40.12),11,6.94,10.86,1.47,pale)
-  rooms(span(89.34,-14.38,39.92,pi),11,6.33,10.74,1.44,pale)
-  for(const k of sides){
-    const z=k<0?-27.54:-19.86
-    const wing=span(74.94,z,11.11,k===1?pi:0)
-    rooms(wing,3,10.83,11.86,1.63,ash)
-    for(const u of [-4.99,4.99])tip(wing,u,12.59,.15,3.54,.47)
-    const end=span(116.45,k<0?-40.08:-6.47,14.45,k===1?pi:0)
-    rooms(end,4,8.73,11.19,1.45,pale)
-    const outer=face(end,k<0?7.23:-7.23,-4.36,-k*pi/2)
-    crest(outer,8.71,11.07,7)
-    for(const i of [-1,0,1])for(const y of [2.21,5.67,9.23])sash(outer,i*2.4,y,1.49,1.97)
-  }
-  surface(g,...at(89,-23.84),40,19.77,at.bearing,.046,gravel)
-  // The service wing north of the quad meets a bastion of the city wall.
-  rooms(span(86.67,-44.72,26.32),7,11.46,9.55,3.15)
-  const back=span(55.66,-54.51,10.56,pi)
-  shell(back,6.39,9.2,3.61,stone)
-  for(let i=-1;i<=1;i++)opening(back,i*3.16,6.51,1.76,2.02)
-  // Along Queen's Lane, the plot turns independently of the quad.
-  const library=run(783.21,118.51,808.96,117.98)
-  rooms(library,7,8.05,9.1,3.57)
-  wall(808.96,117.98,827.97,117.69,2.21)
-}
-function rampart(a,b,A,B){
-  const f=run(a,b,A,B)
-  f.box(0,1.24,0,f.w+.12,5.51,1.61,dark)
-  f.block(0,0,f.w,1.62)
-  const n=Math.max(1,Math.round(f.w/3.01))
-  for(let i=0;i<n;i++){
-    const u=f.w*((i+.5)/n-.5)
-    f.box(u,4.53,.35,2.12,1.25,.82,stone)
-    f.box(u,5.14,.35,2.18,.135,.93,ash)
-    f.box(u,4.06,.32,f.w/n,.19,.89,stone)
-  }
-}
-function gardens(g){
-  // The wall is broken by the entrances from Holywell. The straight
-  // continuation to Longwall turns south behind the houses.
-  rampart(...at(-15.3,-65.17),...at(94.22,-65.92))
-  rampart(...at(99.75,-65.92),...at(148.49,-66.2))
-  for(const line of [[861.31,54.18,898.12,59.63],[898.12,59.63,925.86,63.58],
-    [925.86,63.58,933.31,61.52],[933.31,61.52,931.37,119.47],[931.37,119.47,929.53,151.37],[929.53,151.37,927.48,182.51]])rampart(...line)
-  for(const [a,b] of [[...at(47.48,-65.51)],[...at(106.29,-66.17)],[877.31,55.83],[933.31,61.52],[930.98,129.36],[927.48,182.51]]){
-    const r=site(0,0,a,b)
-    r.cyl(0,1.42,0,3,3.4,5.57,dark,16)
-    r.cyl(0,4.18,0,3.24,3.24,.28,ash,16)
-    r.obstacle(0,0,5.57,5.57)
-    for(let j=0;j<8;j++){
-      const t=j*pi/4
-      r.box(2.63*Math.sin(t),4.91,2.63*Math.cos(t),1.45,1.35,.88,stone,t)
-    }
-  }
-  // The 19th-century wooded mound rises from open lawn. Its slopes
-  // come from the terrain tile so the trees and walking height agree.
-  for(const [a,b,h] of [[839,58,9],[853,59,11],[871,63,12],[887,65,9],[906,67,11],[919,70,9],
-    [887,91,8],[891,99,10],[896,87,7],[902,87,10],[910,94,7],[904,104,9],[896,107,6],
-    [835,108,8],[844,113,7],[913,177,10],[900,177,7],[891,170,9]])
-    tree(g,...world(a,b),h)
-}
-function holywellBuildings(){
-  // The gables of Scott's range face the court as well as Holywell.
-  // Robinson Tower has a through arch and an octagonal staircase.
-  const tower=span(97,-101.43,9.26)
-  passage(tower,13.23,20.52,1.95,2.68,1.64)
-  for(const f of [tower,face(tower,0,-13.23,pi)]){
-    crest(f,tower.w,20.37,6)
-    for(const k of sides){
-      f.cyl(k*4.16,10.28,.02,1.23,1.29,22.26,stone,8)
-      for(const y of [5.04,12.57,18.23,21.32])f.cyl(k*4.16,y,.02,1.38,1.41,.23,trim,8)
-      for(let j=0;j<8;j++)if(j%2===0)f.box(k*4.16+Math.sin(j*pi/4),21.84,Math.cos(j*pi/4),.73,.78,.67,pale,j*pi/4)
-    }
-    for(const h of [7.07,11.66,16.45])opening(f,0,h,4.03,2.86,4)
-    f.box(0,19.27,.18,7.81,.29,.56,pale)
-  }
-  function rangeOfGables(x,X,n,h){
-    const f=span((x+X)/2,-101.87,X-x),w=f.w/n
-    const rear=shell(f,12.46,h,4.07,pale)
-    for(const side of [f,rear]){
-      for(let i=0;i<n;i++){
-        const u=w*(i+.5-n/2)
-        side.gable(u,h-.03,-1.91,3.96,3.87,w-.1,ash,pi/2)
-        for(const k of sides){
-          side.beam(u+k*w/2,h,.19,u,h+3.98,.19,.18,trim)
-          side.box(u+k*w/4,h+1.92,-1.95,Math.hypot(w/2,3.93)+.22,.16,4.18,slate,0,-k*Math.atan2(7.86,w))
-        }
-        opening(side,u,h+1.23,1.86,1.69,3,0)
-        for(let y=h-2.15;y>1;y-=3.92){
-          if(y<4&&i%5===2)door(side,u)
-          else opening(side,u,y,w*.495,2.23,3)
-        }
-        side.box(u-w/2,h*.5,.119,.34,h,.39,stone)
-        if(i%2===0&&side===f)stack(f,u+w*.44,h+4.08,-6.33,4,ash)
-      }
-      for(let y=h-4.01;y>1;y-=3.92)side.box(0,y,.082,f.w,.17,.41,trim)
-    }
-  }
-  rangeOfGables(11.42,42.09,6,15.68)
-  rangeOfGables(50.94,92.44,8,15.68)
-  rangeOfGables(101.5,145.14,9,11.62)
-  const oriel=span(46.52,-96.54,9.19)
-  shell(oriel,17.82,17.89,2.53,pale,lead)
-  crest(oriel,9.21,17.81,6)
-  for(const f of [oriel,face(oriel,0,-17.82,pi)]){
-    for(const h of [2.56,6.58,10.61,14.79])opening(f,0,h,4.79,2.77,6)
-    for(const k of sides)f.box(k*4.23,8.47,.26,.69,18.67,.87,stone)
-  }
+  court(new T.PlaneGeometry(55.21,39.16,36,26),.06,gravel)
+  court(new T.RingGeometry(0,1,80,13).scale(19.95,13.99,1),.106,grass)
+  for(const x of [8.52,60.82])surface(g,...at(x,axis),1.21,37.29,at.bearing,.077,'#c5b797')
 }
 export function newCollege(g){
+  newCollegeLane(g)
   greatQuad(g)
-  cloister(g)
-  gardenQuad(g)
-  gardens(g)
-  holywellBuildings()
+  newCollegeGrounds(g)
+  holywellBuildings(g)
 }
