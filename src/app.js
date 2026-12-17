@@ -1,3 +1,4 @@
+import {kebleHeight} from './colleges/kebleLawn.js'
 import {hayfieldDeck} from './districts/north/hayfieldCanal.js'
 import {northOxford,northOxfordViews} from './districts/north/northOxford.js'
 import {aristotleDeck} from './districts/north/aristotle.js'
@@ -124,7 +125,7 @@ function elevation(x,z){
     const run=Math.abs(.423*(a+548)+.906*(b+80))
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)
   }
-  const surface=h+pavement(x,z)
+  const surface=kebleHeight(a,b,h+pavement(x,z))
   if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
   return a>1050?headingtonDeck(a,b)??clementDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
 }

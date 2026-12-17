@@ -1,4 +1,6 @@
 import {tree} from '../landscape/trees.js'
+import {masonry} from '../districts/west/castle.js'
+import {lamp} from '../districts/central/pavement.js'
 import {run,face,wall,shell,pitch,door,opening,sash,stack,pediment,slate,stone,cream,trim,iron,brick,oak,sides,pi} from '../districts/central/highSouthStone.js'
 
 // 1914. OS 25-inch north plate and 1876 town plan index XXXIII.15.7/12.
@@ -6,7 +8,7 @@ import {run,face,wall,shell,pitch,door,opening,sash,stack,pediment,slate,stone,c
 // 1871 6c, Oxford City conservation boundary review fig.33 (1898).
 // Earth 342:20 and plan at 249,-535, EA 1 m surface minus terrain
 // 17–19 m. Rear service rooms and the garden divisions are inferred.
-const buff='#c8af82',red='#985840',roof='#734e40',green='#28493e'
+const buff='#c8af82',red='#985840',roof='#734e40',green='#30492e'
 
 function crossGable(f,x,y,w,r,d,c){
   const g=face(f,x,.35)
@@ -25,18 +27,55 @@ function bay(f,x,w,c){
   a.box(0,3.58,-.54,w+.34,.13,1.59,slate)
 }
 
+// Oxford City, Central Conservation Area Boundary Review (Jan 2019),
+// §2.2.2. Yellow brick, stone dressings, pointed doors and cast-iron
+// first-floor balconies. The ironwork pattern and fanlights are inferred.
+function entrance(f,x,c){
+  const p=face(f,x,0)
+  door(p,0,1.19,2.51,c)
+  p.box(0,2.89,.12,1.27,.47,.18,'#37454a')
+  p.gable(0,3.12,.12,.18,.49,1.27,'#37454a',pi/2)
+  p.box(0,3.12,.22,.058,.93,.051,trim)
+  for(const k of sides){
+    p.box(k*.738,1.19,.15,.21,3.24,.36,cream)
+    p.box(k*.738,2.69,.17,.34,.19,.44,stone)
+    p.beam(k*.738,2.7,.17,k*.56,3.24,.17,.211,cream)
+    p.beam(k*.56,3.24,.17,0,3.68,.17,.211,cream)
+    p.beam(k*.49,2.74,.22,0,3.24,.22,.054,trim)
+  }
+  for(let j=0;j<3;j++)p.box(0,-.02+j*.12,.54-j*.16,1.81-j*.1,.27,1.12-j*.32,stone)
+}
+
+function balcony(f,x){
+  const p=face(f,x,1.43)
+  for(const y of [3.72,4.49]){
+    p.box(0,y,0,3.52,.059,.068,iron)
+    for(const k of sides)p.box(k*1.73,y,-.708,.066,.059,1.44,iron)
+  }
+  for(const k of sides)for(let j=1;j<=5;j++)p.box(k*1.73,4.1,-j*.253,.041,.81,.041,iron)
+  for(let i=-6;i<=6;i++){
+    const u=i*.288
+    p.box(u,4.1,0,.042,.81,.042,iron)
+    if(i<6)for(const k of sides)p.beam(u,4.11+k*.29,0,u+.288,4.11-k*.29,0,.025,iron)
+  }
+}
+
 function terrace(s){
-  const f=run(226.72,-513.54,295.07,-536.04)
+  // The stepped outline on the OS is the line of projecting bays.
+  const f=run(226.16,-515.25,294.51,-537.75)
   const w=f.w/11,d=11.38
-  const back=shell(f,d,14.46,3.18,buff)
+  masonry(f,0,6.52,-d/2,f.w,15.88,d,buff,0,'brick')
+  f.block(0,-d/2,f.w,d)
+  pitch(f,0,14.46,-d/2,f.w,d,3.18,slate,buff)
+  const back=face(f,0,-d,pi)
   for(const y of [3.97,7.57,11.11,14.39])f.box(0,y,.053,f.w,.22,.37,trim)
   for(let i=0;i<11;i++){
     const x=(i-5)*w,k=i%2?1:-1
     const gabled=[2,3,6,7,10].includes(i)
     const g=gabled?crossGable(f,x,14.43,w-.09,3.7,6.37,buff):f
-    door(f,x+1.84*k,1.19,2.81,i%3===1?green:oak)
-    pediment(f,x+1.84*k,3.02,1.73,.61)
+    entrance(f,x+1.84*k,i%3===1?green:oak)
     bay(f,x-1.19*k,3.36,buff)
+    balcony(f,x-1.19*k)
     for(const j of sides){
       const u=x+j*1.58
       for(const y of [5.84,9.48,12.73]){
@@ -53,18 +92,29 @@ function terrace(s){
     door(rear,0)
     sash(rear,0,5.09,1.12,1.55)
     const a=x-w/2
+    if(i%2===0)f.box(a+.09,7.16,.258,.108,14.53,.109,iron)
+    wall(...f.point(a,0),...f.point(a,5.35),.49,buff)
     wall(...f.point(a,-d),...f.point(a,-42),1.46,brick)
     for(const j of [0,1]){
       const z=-20-j*14+3*Math.cos(i)
       tree(s,...f.point(x,z),5.86+2.1*Math.sin(i*1.3+j))
     }
-    const gate=face(f,x-1.28*k,5.35)
-    gate.box(0,.15,0,3.98,.97,.35,stone)
-    gate.block(0,0,3.98,.35,false)
-    for(const y of [.72,1.26])gate.box(0,y,0,4.04,.066,.064,iron)
-    for(let j=-9;j<=9;j++)gate.box(j*.212,.99,0,.039,.93,.039,iron)
+    const gate=face(f,x+1.84*k,5.35)
+    for(const j of sides){
+      const width=w/2-j*k*1.84-.83,u=j*(.83+width/2)
+      gate.box(u,.04,0,width,.97,.35,stone)
+      gate.box(u,.51,0,width,.12,.426,trim)
+      gate.block(u,0,width,.35,false)
+      gate.box(j*.83,.54,0,.31,1.78,.39,buff)
+      gate.box(j*.83,1.44,0,.41,.139,.48,cream)
+      for(const y of [.72,1.26])gate.box(u,y,0,width,.066,.064,iron)
+      const bars=Math.ceil(width/.222)
+      for(let b=0;b<bars;b++)gate.box(j*(.83+width*(b+.5)/bars),.99,0,.039,.93,.039,iron)
+    }
+    for(let j=0;j<5;j++)gate.box(0,-.093,-.43-j*.86,1.38,.32,.849,j%2?stone:'#b7a68a')
     if(i%3===0)tree(s,...f.point(x-1.41*k,3.6),6.42+i*.31)
   }
+  wall(...f.point(f.w/2,0),...f.point(f.w/2,5.35),.49,buff)
   wall(...f.point(f.w/2,-d),...f.point(f.w/2,-42),1.46,brick)
   wall(...f.point(-f.w/2,-42),...f.point(f.w/2,-42),1.64,brick)
   const end=face(f,f.w/2,-d/2,pi/2)
@@ -237,7 +287,25 @@ function garden(s){
   }
 }
 
+function streetFurniture(){
+  // OS north plate, L.B. at the north kerb of Keble Road. The cylindrical
+  // pattern follows Oxford History, Victorian post boxes (1889–1901).
+  // The maker, exact fittings and lamp positions are uncertain.
+  const p=run(323.4,-543.4,324.3,-543.7),paint='#a32f23'
+  p.cyl(0,.14,0,.259,.281,.65,iron,16)
+  p.cyl(0,.87,0,.253,.253,.88,paint,16)
+  p.cyl(0,1.32,0,.295,.304,.079,paint,16)
+  p.cyl(0,1.391,0,.093,.291,.089,paint,16)
+  p.box(0,1.17,.253,.29,.071,.043,iron)
+  p.box(0,1.229,.255,.326,.055,.104,paint)
+  p.box(0,.93,.255,.158,.207,.026,cream)
+  p.obstacle(0,0,.56,.56)
+  for(const at of [[198,-498.8],[239,-503.3],[277,-524.2],[308,-524.7],
+    [229,-480],[232,-438],[272,-410.3],[304,-373],[334,-340]])lamp(at)
+}
+
 export function parksEnvirons(s){
+  streetFurniture()
   terrace(s)
   blackhall(s)
   school()

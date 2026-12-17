@@ -7,7 +7,7 @@ import {masonry} from '../west/castle.js'
 // racquet courts where 33–41 stand on the later OS. Their heights,
 // and the lost villas' detailing, are interpreted.
 export function museumStreet(s){
-  const cream='#e6dcc6',buff='#cbb99c',stone='#bea783',red='#9d5c48',slate='#565c61',glass='#3d4a4e',green='#334738',iron='#343431',oak='#634638',two=[-1,1],pi=Math.PI
+  const cream='#e6dcc6',buff='#cbb99c',stone='#bea783',red='#9d5c48',slate='#565c61',glass='#3d4a4e',green='#33472e',iron='#343431',oak='#634638',two=[-1,1],pi=Math.PI
   function face(A,B){
     const [x,z]=A,[X,Z]=B
     return placed(s.level((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0)
@@ -45,12 +45,13 @@ export function museumStreet(s){
       }
     }
   }
-  function door(p,x,c){
+  function door(p,x,c,number){
     p.box(x,1.53,.018,1.354,2.823,.174,cream)
-    p.box(x,1.546,.125,1.149,2.658,.111,glass)
+    p.box(x,2.726,.125,1.149,.298,.111,glass)
     p.box(x,1.417,.182,1.113,2.317,.111,c)
     for(let k of two)for(let y of [.94,1.873])p.box(x+k*.257,y,.252,.386,.779,.068,'#352f29')
     p.ball(x+.34,1.33,.32,.052,.049,.07,'#dbb575')
+    if(number)p.sign(String(number),x,1.433,.255,.258,.164,iron,cream)
     p.box(x,.117,.419,1.438,.254,1.296,stone)
   }
   function rails(p,x,z,w){
@@ -60,6 +61,7 @@ export function museumStreet(s){
   }
   function oriel(p,x,y){
     p.box(x,y,.349,1.41,2.589,.69,buff)
+    for(let k of two)p.box(x+k*.902,y,.334,.929,2.557,.135,buff,k*.831)
     p.box(x,y-1.266,.424,2.01,.193,.92,cream)
     p.box(x,y+1.339,.424,2.11,.132,1.03,slate)
     sash(placed(p,x,.722,0,0),0,y,1.048,2.073)
@@ -78,7 +80,7 @@ export function museumStreet(s){
       const n=first+2*i,x=w*(i-1.5),f=placed(p,x,0,0,0),k=i%2?1:-1
       const bay=n===1||n===7||(n>=9&&n<=15)||n===31
       stack(f,w/2-.257,h+r-.039,-d/2)
-      door(f,k*w*.245,[green,'#713934','#393d4a',oak][i])
+      door(f,k*w*.245,[green,'#713934','#393649',oak][i],n)
       sash(f,-k*w*.228,1.851,1.198,1.887)
       rails(f,-k*w*.198,1.064,w*.581)
       rails(placed(f,k*w*.095,.514,pi/2,0),0,0,1.077)
@@ -87,28 +89,45 @@ export function museumStreet(s){
       if(n===1||n===7)for(let j of two)sash(f,-k*w*.13+j*.501,8.271,.664,1.293,true)
       else for(let j of two)sash(f,j*w*.223,h-1.364,1.148,n>=17&&n<=23?1.103:1.601)
       const back=placed(f,0,-d,pi,0)
-      for(let j=0;j<(n>=19&&n<=23?2:3);j++)sash(back,0,1.82+j*3.04,1.138,1.629)
+      // OS 25-inch north plate. Narrow rear yards, with small projections
+      // in the end groups. Scullery roofs and dividing wall heights inferred.
+      const yard=8.46
+      for(let j=0;j<(n>=19&&n<=23?2:3);j++)sash(back,k*w*.213,1.82+j*3.04,1.138,1.629)
+      back.box(0,.545,yard,w+.17,2.12,.221,red)
+      back.box(0,1.63,yard,w+.17,.13,.294,buff)
+      back.block(0,yard,w,.221,false)
+      for(const side of n===31?two:[1]){
+        back.box(side*w/2,.545,yard/2,.211,2.12,yard,red)
+        back.box(side*w/2,1.63,yard/2,.28,.13,yard,buff)
+        back.block(side*w/2,yard/2,.211,yard,false)
+      }
+      if(n<=7||n>=25){
+        const scullery=placed(back,-k*w*.221,1.95,0,0)
+        shell(scullery,w*.471,2.01,3.04,.72,red)
+        door(scullery,0,green)
+      }else door(back,-k*w*.221,green)
     }
   }
   terrace([383.47,-334.15],[365.75,-325.68],1)
   terrace([365.75,-325.68],[347.91,-317.35],9)
   terrace([347.91,-317.35],[329.73,-308.25],17)
   terrace([329.73,-308.25],[311.73,-299.21],25)
-  // Paired Museum Villas, three on each side of Blackhall Road.
-  for(const [x,z,X,Z,h,c] of [
+  // Oxford History, Museum Road number changes, by 1899. The even
+  // numbers increase westwards from Parks Road, crossing Blackhall at 14.
+  for(const [pair,[x,z,X,Z,h,c]] of [
     [280.07,-312.96,293.82,-319.21,10.51,'#d2bc99'],
     [296.51,-320.31,307.54,-325.73,10.31,'#c5ac89'],
     [309.09,-326.47,321.68,-332.31,10.43,'#d8c6ab'],
     [335.34,-328.57,346.71,-333.44,9.331,buff],
     [350.35,-335.53,360.63,-340.24,9.488,red],
-    [363.38,-342.62,373.52,-347.54,9.57,red]]){
+    [363.38,-342.62,373.52,-347.54,9.57,red]].entries()){
     // West of Blackhall the villas meet the slanting road further south.
     const shift=x<330?9.49:0
     const A=[x,z+shift],B=[X,Z+shift],p=face(A,B),w=length(A,B),d=9.38
     shell(p,w,d,h,3.014,c)
     for(let k of two){
       const a=k*w*.331
-      door(p,k*w*.109,k>0?green:oak)
+      door(p,k*w*.109,k>0?green:oak,24-pair*4-(k>0?2:0))
       stack(p,k*(w/2-.436),h+2.59,-d/2)
       oriel(p,a,1.77)
       sash(p,a,5.221,1.54,2.053,true)

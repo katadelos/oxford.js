@@ -1,3 +1,4 @@
+import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {tree} from '../landscape/trees.js'
 
@@ -16,9 +17,42 @@ function railing(s,line){
   }
 }
 
-// University Parks, “Gardeners restore Museum lawn”, 1861 Baxter receipt
-// for three sequoias and Frith's 1922 west view. One distinct specimen
-// visible in that view. Heights and survival of individual trees inferred.
+// The photograph labelled c.1909 in University Parks' “Gardeners restore
+// Museum lawn” shows a striped cut on the open lawn. Sections follow the
+// inside edge of the two curving drives in gilesSurvey, in facade metres.
+function lawn(m){
+  const edges=[[-25.6,19.5],[-19.4,14.5],[-7.4,11.8],
+    [.72,9.97],[7.03,6.1],[16.8,5.9],[21.47,6.78],
+    [25.32,10.49],[30.55,21.43],[33.5,35.7]]
+  const vertices=[],colours=[]
+  const turf=['#778446','#7d8a4e'].map(c=>new T.Color(c))
+  // Short strips keep the grass close to the sampled ground around
+  // the turn at the south gate. Fade the cut at the railings.
+  for(let j=1;j<edges.length;j++){
+    const [l,a]=edges[j-1],[r,b]=edges[j]
+    const strips=Math.ceil((r-l)/1.75)
+    for(let i=0;i<strips;i++){
+      const col=turf[i%2]
+      for(let k=0;k<12;k++)for(const [u,v] of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){
+        const t=(i+u)/strips,x=l+(r-l)*t,z=a+(b-a)*t,q=(k+v)/12
+        vertices.push(x,.047,z+(44-z)*q)
+        const c=col.clone().lerp(turf[0],q**4)
+        colours.push(c.r,c.g,c.b)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+  geo.computeVertexNormals()
+  const grass=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true}))
+  grass.receiveShadow=true
+  m.add(grass)
+}
+
+// The Baxter receipt of 1861 records three sequoias. Two smaller
+// conifers appear beyond the redwood in the SW photograph. Heights,
+// species of the smaller specimens and growth by 1914 are inferred.
 export function museumGrounds(s){
   railing(s,[[386,-456],[395,-428]])
   railing(s,[[397,-423],[406,-397],[416,-369]])
@@ -30,7 +64,9 @@ export function museumGrounds(s){
     f.ball(0,2.39,0,.25,.25,.25,'#d3bf96')
     f.block(0,0,.62,.62,false)
   }
-  tree(s,426,-398,16,0,true)
+  tree(s,426,-398,12.4,0,true)
+  tree(s,427,-419,3.24,0,true)
+  tree(s,407,-424,3.81,0,true)
   for(const [x,z,h] of [[397,-439,10],[402,-419,9],[407,-409,8],[411,-399,10],[416,-389,9],[420,-381,8],
     [554,-478,8],[560,-463,9],[559,-450,7],[561,-443,9],[574,-447,9],[580,-458,8],
     [585,-471,11],[594,-464,8],[594,-452,9],[601,-433,8],[589,-428,11],[575,-420,7],
@@ -53,7 +89,11 @@ export function museumGrounds(s){
     }
   }
   const m=placed(s,448,-416,-1.208,0)
-  for(const k of [-1,1])shrubs(...m.point(k*6,1.62),...m.point(k*29,1.62),17)
+  lawn(m)
+  // Frith 1922 shows separated banks beneath groups of windows, with a
+  // broad opening onto the path and a narrow margin at the south return.
+  for(const [x,X,z,n] of [[-28,-20,1.82,8],[-18,-13,1.56,6],[-10,-6,1.74,5],
+    [6,10,.71,4],[17,21,.81,4],[25,28,1.44,4]])shrubs(...m.point(x,z),...m.point(X,z),n)
   shrubs(397,-443,400,-433,8)
   shrubs(409,-439,422,-441,9)
   shrubs(572,-482,591,-476,13)

@@ -95,6 +95,7 @@ function glazing(){
   return map
 }
 
+let glassMap
 export function churchGlass(){
   const positions=[],uv=[],colours=[],openings=[]
   function add(f,outline,x,y,w,h,kind,triplet){
@@ -121,7 +122,8 @@ export function churchGlass(){
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.computeVertexNormals()
-    const material=new T.MeshLambertMaterial({map:glazing(),side:T.DoubleSide,vertexColors:true})
+    glassMap??=glazing()
+    const material=new T.MeshLambertMaterial({map:glassMap,side:T.DoubleSide,vertexColors:true})
     material.defines={LEADED_GLASS:1}
     const windows=new T.Mesh(geometry,material)
     windows.userData.openings=openings
