@@ -774,9 +774,50 @@ export function aldates(s,deck) {
   }
   bridge(922,962,true)
   bridge(982,996,false)
+  // Continuous rails on the raised deck, including the island approach.
+  for(const k of [-1,1]){
+    deck.box(ax(959)+k*.61,.047,959,.106,.04,74.3,iron,.086)
+    deck.box(ax(959)+k*.63,.071,959,.045,.011,74.3,lead,.086)
+  }
   // Folly island. The round castellated house sits at its upstream end.
-  const folly=range(427,963,409,964,1,13,7.23,brick,2.38)
+  // The former 1844 toll house was George Harris's punt office by 1907.
+  // South Oxford History, Folly Bridge toll house, 1907 caption and
+  // Vellum Book p.231. The fascia and lateral lights are interpretations.
+  const hire=range(431.3,968.6,430.59,960.39,1,4.73,3.58,ash,1.53,lead,0,deck)
+  for(const k of [-1,1]){
+    hire.sash(k*2.51,1.65,2.12,1.78,3,oak)
+    hire.b(k*3.89,1.79,.08,.29,3.51,.24,light)
+    hire.b(k*4.14,1.74,-2.38,.108,1.87,2.36,oak)
+    hire.b(k*4.23,1.74,-2.38,.08,1.65,2.12,glass)
+    for(let j=-1;j<=1;j++)hire.b(k*4.29,1.73,-2.38+j*.56,.077,1.66,.067,light)
+    hire.b(k*4.29,1.73,-2.38,.077,.085,2.21,light)
+  }
+  hire.b(0,1.19,.14,1.31,2.49,.23,oak)
+  hire.b(0,1.73,.28,1.04,1.16,.06,glass)
+  hire.b(0,3,.22,7.91,.68,.25,'#344742')
+  hire.sign('G. HARRIS   ·   PUNTS FOR HIRE',0,3,.36,7.77,.57,'#344742',light)
+  hire.b(2.71,5.06,-2.21,.76,2.01,.75,brick)
+  hire.b(2.71,6.09,-2.21,.94,.18,.92,ash)
+  const folly=range(425.4,963,409,964,1,13,7.23,brick,2.38)
   for(let i=-2;i<=2;i++)for(let y of [2,5.21])folly.sash(i*3.33,y,1.4,1.78)
+  const back=face(folly.xx(-8.2,-13),folly.zz(-8.2,-13),folly.xx(8.2,-13),folly.zz(8.2,-13),-1,folly.model)
+  for(const u of [-6.4,-3.2,0,3.2,6.4]){
+    back.sash(u,5.21,1.27,1.76)
+    if(u)back.sash(u,1.88,1.34,1.61)
+    else back.b(0,1.13,.11,1.36,2.55,.24,oak)
+  }
+  for(const k of [-1,1]){
+    for(const v of [-3,-6.5,-10]){
+      folly.b(k*8.2,5.18,v,.19,1.96,1.61,light)
+      folly.b(k*8.31,5.18,v,.1,1.72,1.36,glass)
+      folly.b(k*8.38,5.18,v,.058,1.74,.074,light)
+      folly.b(k*8.38,5.18,v,.058,.081,1.38,light)
+      folly.b(k*8.31,4.22,v,.36,.135,1.84,ash)
+    }
+    folly.b(k*6.33,9.34,-6.5,.86,2.72,1.54,brick)
+    folly.b(k*6.33,10.68,-6.5,1.11,.19,1.77,ash)
+    for(let j=-1;j<=1;j++)folly.column(k*6.33,11.09,-6.5+j*.48,.13,.16,.72,brick)
+  }
   const landing=range(447,967,471,968,-1,10,5.83,stone,2.36)
   for(let j=-2;j<=2;j++){
     landing.sash(j*4.5,4.22,2.08,1.81,3)
@@ -798,6 +839,14 @@ export function aldates(s,deck) {
     }
     for(let j=0;j<6;j++)landing.b(d*12,6.01+j*.38,-5,.17,.39,9.6-j*1.6,stone)
   }
+  // Revetment, mooring posts and the narrow stepped landing on the backwater.
+  for(const [a,b,A,B] of [[368,963,425,960],[367,977,403,978],[404,984,430,985],[446,987,476,988],[476,988,480,970]]){
+    const quay=face(a,b,A,B,1,deck)
+    quay.b(0,-3.04,0,quay.w+.17,2.94,.87,stone)
+    quay.b(0,-1.59,0,quay.w+.23,.235,1.09,ash)
+    for(let i=1;i<quay.w;i+=4.09)quay.column(i-quay.w/2,-1.25,0,.116,.142,.52,iron)
+  }
+  for(let j=0;j<9;j++)deck.box(449,-1.58-.188*j,962.97-j*.53,4,.29,.55,stone)
   const island=s.level(383,969)
   island.cyl(383,5.22,969,7.07,7.07,10.6,ash,18)
   s.block(383,969,13.3,13.3)

@@ -12,13 +12,17 @@ const plates=[
   ['marston',0,-2800,2600,1300],
   ['osney',-1300,-300,1100,1200],
   ['jericho',-800,-950,800,1300],
+  ['grandpont',-600,800,2000,1400],
   ['east',600,-100,1050,1050],
   ['college',-200,300,1350,1000],
   ['north',-425,-640,1175,715],
   ['city',-425,75,1175,420]
 ]
-const sheets=plates.map(()=>({value:null}))
-const sheetMask={value:0}
+// The overview and the two nearest insets are the only textures resident
+// at once. One sampler per plate exceeds the WebGL 2 fragment-unit budget.
+const slots=Array.from({length:3},()=>({
+  sheet:{value:null},bounds:{value:new T.Vector4()},cherwell:{value:false}
+}))
 const opacity={value:0},contours={value:0}
 
 const plots={value:0},overlay={value:null}
@@ -48,20 +52,23 @@ function plotAtlas(){
 // Survey rasters are north-up, sampled after street registration.
 // Use the same local grid transform as the roads and model footprints.
 export function surveyShader(shader){
-  Object.assign(shader.uniforms,{sheetMask,plots,overlay,mapOpacity:opacity,contours})
-  let samplers='uniform int sheetMask;uniform sampler2D overlay;', layers=''
-  for(const [i,[key,a,b,w,d]] of plates.entries()){
-    shader.uniforms[key+'Sheet']=sheets[i]
-    samplers+=`uniform sampler2D ${key}Sheet;\n`
-    const mask=key==='cherwell'?`
-        && ((os.x>=1050. && os.y>=-1600. && os.y<=150.)
-         || (os.x<=1450. && os.y<=-150.)
-         || (os.x>=1450. && os.x<=2100. && os.y>=50.))`:''
+  Object.assign(shader.uniforms,{plots,overlay,mapOpacity:opacity,contours})
+  let samplers='uniform sampler2D overlay;', layers=''
+  for(const [i,slot] of slots.entries()){
+    for(const [key,type] of [['sheet','sampler2D'],['bounds','vec4'],['cherwell','bool']]){
+      shader.uniforms[key+i]=slot[key]
+      samplers+=`uniform ${type} ${key}${i};\n`
+    }
     layers+=`
-      uv=(os-vec2(${a}.,${b}.))/vec2(${w}.,${d}.);
-      if((sheetMask & ${1<<i})!=0&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))${mask}){
-        paper=texture2D(${key}Sheet,uv).rgb;
-        edge=${i===0?'max(abs(uv.x-.5),abs(uv.y-.5))':'0.'};
+      if(bounds${i}.z>0.){
+        uv=(os-bounds${i}.xy)/bounds${i}.zw;
+        if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))
+          && (!cherwell${i} || (os.x>=1050. && os.y>=-1600. && os.y<=150.)
+            || (os.x<=1450. && os.y<=-150.)
+            || (os.x>=1450. && os.x<=2100. && os.y>=50.))){
+          paper=texture2D(sheet${i},uv).rgb;
+          edge=${i===0?'max(abs(uv.x-.5),abs(uv.y-.5))':'0.'};
+        }
       }
     `
   }
@@ -104,31 +111,46 @@ export function surveyMap(scene,sun,renderer){
   // a time bounds peak memory even while flying across several districts.
   const last=new T.Vector3(),lastFocus=new T.Vector3(Infinity,Infinity,Infinity)
   let wanted=[],loading=false,settle
+  const sheets=plates.map(()=>null)
+  function bindSheets(){
+    let n=0
+    for(const [i,texture] of sheets.entries()){
+      if(!texture)continue
+      const slot=slots[n++],[key,x,z,w,h]=plates[i]
+      slot.sheet.value=texture
+      slot.bounds.value.set(x,z,w,h)
+      slot.cherwell.value=key==='cherwell'
+    }
+    for(;n<slots.length;n++){
+      slots[n].sheet.value=null
+      slots[n].bounds.value.set(0,0,0,0)
+    }
+  }
   function release(i){
-    const texture=sheets[i].value
+    const texture=sheets[i]
     if(!texture)return
     texture.dispose()
     texture.image.close()
-    sheets[i].value=null
-    sheetMask.value&=~(1<<i)
+    sheets[i]=null
+    bindSheets()
   }
   async function load(){
     if(loading)return
     loading=true
     try{
       for(;;){
-        const i=wanted.find(i=>!sheets[i].value)
+        const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const image=await raster(blend.dataset[key],i===0?2048:key==='college'?3456:2560,width,height)
+        const image=await raster(blend.dataset[key],key==='wide'?2048:key==='grandpont'?4000:key==='college'?3456:2560,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
         sheet.colorSpace=T.SRGBColorSpace
         sheet.anisotropy=4
         sheet.flipY=false
         sheet.needsUpdate=true
-        sheets[i].value=sheet
-        sheetMask.value|=1<<i
+        sheets[i]=sheet
+        bindSheets()
         update()
       }
     }catch{
@@ -146,12 +168,12 @@ export function surveyMap(scene,sun,renderer){
       else if(last.y<1800&&distance<150)insets.push({i,distance})
     }
     insets.sort((a,b)=>a.distance-b.distance)
-    wanted=[0,...insets.slice(0,2).map(item=>item.i)]
+    wanted=[0,...insets.slice(0,slots.length-1).map(item=>item.i)]
     for(let i=1;i<sheets.length;i++)if(!wanted.includes(i))release(i)
     load()
   }
   function update(){
-    const ready=!!sheets[0].value
+    const ready=!!sheets[0]
     const pct=plots.value?100:Number(slider.value)
     output.value=ready?pct+'%':'Loading…'
     opacity.value=blend.hidden||!ready?0:pct/100

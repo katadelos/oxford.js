@@ -1,3 +1,6 @@
+import {hinkseyRoads} from '../districts/west/hinksey.js'
+import {grandpontRoads} from '../districts/west/grandpont.js'
+import {abingdonRoads} from '../districts/west/abingdon.js'
 import {ebbesRoads} from '../districts/west/ebbes.js'
 import {friarsRoads} from '../districts/west/friars.js'
 import {crossStreets} from './stCrossSurvey.js'
@@ -14,7 +17,7 @@ import {gilesRoads} from './gilesSurvey.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {heightAt} from '../landscape/terrain.js'
-import {world,grid,angle} from './southRoads.js'
+import {aldatesLine,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
 import {upperHigh,lowerHigh,eastStreets} from './eastSurvey.js'
 import {marketRoads} from './marketSurvey.js'
@@ -160,10 +163,14 @@ export function plotscape(scene){
     }
     return 0
   }
-  const rails=[marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
+  // Tramways Order 1886, route 11. St Aldate’s already has individual
+  // flags and Folly Bridge carries its own rails above both channels.
+  const aldatesTrack=[[...aldatesLine.slice(0,-3),[433.89,922]],9.2]
+  const bridgeApproach=[[[440.26,996],[443,1010],[448,1095]],9.2]
+  const rails=[aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
-  for(const street of [...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
+  for(const street of [aldatesTrack,bridgeApproach,...grandpontRoads.filter(([,w])=>w>=4.5),...hinkseyRoads.filter(([,w])=>w>=4.5),...abingdonRoads,...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...manorRoads.slice(0,6),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
     const [line,width]=street
     const walk=width?Math.min(2.26,width*.19):1.73
     const normals=line.slice(1).map(([a,b],i)=>{
@@ -218,6 +225,7 @@ export function plotscape(scene){
           strip(k*.61,.014,.028,.104,'#443b33',true)
           strip(k*.63,.031,.009,.037,'#aaa9a1',true)
         }
+        if(street===aldatesTrack)continue
         if(!width&&k<0 || street===cowley&&i<=10 || street===iffley&&i<=2 ||
           street===cowleyPlace&&i<=2 || street===clements&&i<=(k>0?5:4))continue
         strip(k*(width/2+.095),.06,.12,.19,'#c6bba4')

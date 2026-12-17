@@ -1,3 +1,8 @@
+import {isisFields} from './west/isisFields.js'
+import {southWorks} from './west/southWorks.js'
+import {hinksey} from './west/hinksey.js'
+import {grandpont} from './west/grandpont.js'
+import {abingdon} from './west/abingdon.js'
 import {ebbes} from './west/ebbes.js'
 import {friars} from './west/friars.js'
 import {castleStreet} from './west/castleStreet.js'
@@ -260,7 +265,45 @@ export const westPlaces=[
   view('Cambridge Terrace',253,654,83,7),
   view('Cromwell Street',337,710,172,7),
   view('Thames Street',390,864,274,7),
-  view('Friars district',195,843,32,-46,177)
+  view('Friars district',195,843,32,-46,177),
+  view('Grandpont from above',360,1347,344,-40,206),
+  view('Grandpont and New Hinksey',403,2070,355,-44,619),
+  view('Folly Bridge from Grandpont',487,1085,336,-24,62),
+  view('Folly Bridge punt office',437,978,327,5),
+  view('Grandpont House',518,1065,305,12),
+  view('Salter’s boatyard',437,1040,66,7,3.8),
+  view('Marlborough Road',238.3,1059,351,6),
+  view('Buckingham Street',327.5,1088,351,6),
+  view('Cobden Crescent',234.5,980,68,5),
+  view('Western Road',362,1105,261,6),
+  view('St Matthew’s, Grandpont',264,1195,66,14),
+  view('St Matthew’s Infants School',287,1279,131,9),
+  view('Whitehouse Ground',306,1258,57,-13,11),
+  view('White House Inn',475,1209,232,5),
+  view('Grandpont Villas',502,1360,38,8),
+  view('Abingdon Road',528,1438,310,8),
+  view('Eastwyke Farm',634,1567,89,9),
+  view('Berkshire House',670,1756,295,12),
+  view('New Hinksey',710,1847,314,8),
+  view('Marlborough Road South',335,1509,350,5),
+  view('Edith Road',406,1524,58,5),
+  view('Kineton Road',377,1352,70,5),
+  view('Lake Street',597,1635,231,5),
+  view('St John the Evangelist',462,1905,111,14),
+  view('Lake Street pumping station',405.6,1785.2,32,10),
+  view('Waterworks',365,1581,154,-28,76),
+  view('Gordon Street',501,1740,142,5),
+  view('New Hinksey from above',378,2032,39,-34,189),
+  view('Hinksey Lake',283,2010,355,-25,118),
+  view('Devil’s Backbone',390,1860.35,240,4),
+  view('Hinksey Halt',365,1992,325,-13,17),
+  view('Dale Street',-54,935,64,6),
+  view('Gasworks railway bridge',-24,1000,290,-7,9),
+  view('Grandpont gasworks',102,1133,317,-30,109),
+  view('University Boat House',942,1371,236,-6,11),
+  view('Longbridges',1166,1778,252,-11,13),
+  view('Isis towpath',812,1284,134,-11,24),
+  view('South Oxford survey',400,1410,0,-89.95,1020)
 ]
 export function west(s){
   const [x,z]=world(0,0)
@@ -280,6 +323,11 @@ export function west(s){
   friars(lots)
   ebbes(lots)
   castleStreet(lots)
+  isisFields(lots)
+  southWorks(lots)
+  grandpont(lots)
+  hinksey(lots)
+  abingdon(lots)
   jericho(lots)
   jerichoWharf(lots)
   jerichoWalton(lots)

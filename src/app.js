@@ -1,3 +1,4 @@
+import {southDeck} from './survey/grandpontSurvey.js'
 import {sceneDetail} from './core/detail.js'
 import {inValleyWater} from './water/valley.js'
 import {environment} from './lighting/environment.js'
@@ -79,8 +80,9 @@ function free(x,z){
   const marston=a>=0&&a<=2520&&b>=-2795&&b<=(a<1050?-1490:150)
   const plain=a>=1083&&a<=1586&&b>=356&&b<=824&&(a<1445||b<835-(a-1445)*.69)
   const approach=b>150&&b<518&&a>1535&&a<1860&&Math.abs(a-1814+.76*(b-150))<168
-  if(!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400
+  if(!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
+  if(inValleyWater(a,b)&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const shadows=daylight(scene,air.uniforms,renderer)
@@ -89,6 +91,10 @@ renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 function elevation(x,z){
   const [a,b]=grid(x,z)
+  if(b>950){
+    const deck=southDeck(a,b)
+    if(deck!==null)return deck
+  }
   if(b< -2400){
     const landing=landingHeight(a,b)
     if(landing!==null)return landing

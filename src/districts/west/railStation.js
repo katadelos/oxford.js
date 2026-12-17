@@ -1,3 +1,4 @@
+import {coalSpur} from '../../survey/grandpontSurvey.js'
 import * as T from 'three'
 import {grid,world} from '../../survey/southRoads.js'
 import {gradeTerrain,surveyPoint} from '../../landscape/terrain.js'
@@ -469,6 +470,16 @@ const grandpont=[
   [232,1777,-7.46],[307,1900,-7.51],[365,2000,-7.54],[440,2130,-7.57]
 ]
 function approachGrade(x,z,h){
+  // Coal spur peels east from the embankment. Stop grading at the
+  // abutment so that the towpath and the river remain below the rails.
+  if(z>919&&z<1042&&x> -282&&x< -80){
+    for(let i=3;i<=11;i++){
+      const [a,b,y]=coalSpur[i-1],[A,B,Y]=coalSpur[i]
+      const u=A-a,v=B-b,t=T.MathUtils.clamp(((x-a)*u+(z-b)*v)/(u*u+v*v),0,1)
+      const d=Math.hypot(x-a-u*t,z-b-v*t)
+      if(d<8)h=T.MathUtils.lerp(y+t*(Y-y),h,T.MathUtils.smoothstep(d,3,8))
+    }
+  }
   const south=z>660
   if(south?(x< -448||x>460):(x< -1190||x> -676))return h
   for(const way of south?[grandpont]:[northWay,branchWay]){
@@ -523,14 +534,16 @@ function approaches(s){
   const fixed=placed(p,0,0,0,-p.height)
   function strip(line,offset=0){
     const vertices=[],uv=[],indices=[]
+    // Hold the same side through the hairpin on the gasworks branch.
+    const direction=line[1][1]<line[0][1]?-1:1
     let run=0
     for(let i=0;i<line.length;i++){
       const [x,z,y]=line[i], [u,v]=line[Math.max(0,i-1)],[U,V]=line[Math.min(i+1,line.length-1)]
       const norm=Math.hypot(U-u,V-v)
       if(i)run+=Math.hypot(x-u,z-v)
       for(const k of K){
-        const off=offset+k*1.765
-        vertices.push(x+off*Math.abs(V-v)/norm,y+.137,z-off*(U-u)*Math.sign(V-v)/norm)
+        const off=(offset+k*1.765)*direction
+        vertices.push(x+off*(V-v)/norm,y+.137,z-off*(U-u)/norm)
         uv.push((k+1)/2,run/7.28)
       }
       const n=i*2
@@ -556,6 +569,7 @@ function approaches(s){
     [-340.98,832,-5.68],[-308.78,878,-5.64],[-268.18,936,-5.68],
     [-217.35,1021,-5.88],[-150.13,1139,-6.35]])
   strip([[-415.34,677,-6.08],[-393.95,727,-5.94],[-366.72,783,-5.81],[-331.94,832,-5.68]])
+  strip(coalSpur)
   // Paired plate girders over the Thames with the towpath on the south.
   function span(a,b,y,angle,length,width){
     const f=placed(fixed,a,b,angle,y)
@@ -590,7 +604,7 @@ function approaches(s){
     lane.box(k*50.52,2.83,0,56.31,.31,2.83,wood,0,-k*.095)
     for(let j=0;j<7;j++)lane.box(k*(26.5+j*8),1.86-j*.38,0,7.96,6.08-j*.76,3.21,stone)
   }
-  for(const [a,b,y,r,w] of [[-840,-1782,-5.6,.26,35],[-1004,-2296,-5.43,.31,37],[307,1900,-7.51,.54,12]]){
+  for(const [a,b,y,r,w] of [[-840,-1782,-5.6,.26,35],[-1004,-2296,-5.43,.31,37]]){
     const crossing=placed(fixed,a,b,r,y)
     crossing.box(0,.112,0,w,.12,2.16,wood)
     for(const k of K){

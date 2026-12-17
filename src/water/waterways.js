@@ -1,5 +1,5 @@
 import {spatialIndex} from '../core/spatial.js'
-import {reaches,worcesterLake,lakeLevel} from './valley.js'
+import {reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
@@ -15,7 +15,7 @@ const isis=[[190,835,14],[224,841,16],[246,853,17],[268,873,17],[284,901,18],
   [301,934,19],[320,952,19],[344,957,15],[364,954,14],[397,946,16],
   [423,943,18],[436,942,19],[465,943,18],[483,955,16],[504,972,15],
   [536,993,15],[559,1016,19],[580,1051,23],[600,1070,24.5],
-  [645,1106,25],[720,1167,26],[780,1211,26],[890,1286,30],[1010,1360,32]]
+  [645,1106,25],[720,1167,26],[780,1211,26],[851,1269,27],[902,1320,27],[949,1379,27],[986,1430,29],[1016,1490,29]]
 const back=[[296,926,11],[315,957,15],[343,979,13],[363,990,13],
   [391,998,13],[416,992,9],[440,989,7],[479,990,9],[507,994,11],[534,1003,15],[557,1020,16]]
 const cherwell=[[1182,-108,6],[1189,-82,6],[1191,-57,6],[1188,-21,6],[1187,4,5],[1190,32,7],[1188,68,8],...cherwellNorth,[949,617,7],[914,688,7],[920,714,6],[965,728,8],[973,757,8],[966,815,8],[979,863,8],[1022,953,10],[1063,1014,12],[1078,1087,12],[1067,1138,11],[1030,1170,9],[981,1194,10],[939,1170,9],[900,1188,10],[828,1170,10],[776,1151,10],[749,1168,12]]
@@ -48,10 +48,10 @@ export function inChannel(x,z){
 }
 const level=54.86-64
 export function gradeSouth(){
-  gradeTerrain(130,-140,1550,1450,(X,Z,h)=>{
+  gradeTerrain(130,-140,1550,1500,(X,Z,h)=>{
     if((Z<68&&X<294)||X< -480)return h
     const [x,z]=grid(X,Z)
-    if(x<130||x>1550||z< -140||z>1450)return h
+    if(x<130||x>1550||z< -140||z>1500)return h
     // Masonry follows stepped building platforms, not every dip in the DTM.
     function terrace(a,b,w,d,datum,turn){
       const u=(x-a)*Math.cos(turn)-(z-b)*Math.sin(turn)
@@ -170,10 +170,12 @@ export function river(scene,air){
   for(const {points,width,level} of reaches)ribbon(points,()=>width/2,level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
-  const lake=worcesterLake.map(([x,z])=>new T.Vector2(x,z))
-  surface(worcesterLake.flatMap(([x,z])=>{
-    const [u,v]=world(x,z)
-    return [u,lakeLevel,v]
-  }),T.ShapeUtils.triangulateShape(lake,[]).flat())
+  for(const [outline,y] of [[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],[coolingPond,pondLevel]]){
+    const lake=outline.map(([x,z])=>new T.Vector2(x,z))
+    surface(outline.flatMap(([x,z])=>{
+      const [u,v]=world(x,z)
+      return [u,y,v]
+    }),T.ShapeUtils.triangulateShape(lake,[]).flat())
+  }
   return t=>clock.value=t
 }

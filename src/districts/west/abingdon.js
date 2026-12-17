@@ -1,0 +1,502 @@
+import * as T from 'three'
+import {masonry} from './castle.js'
+import {tree} from '../../landscape/trees.js'
+import {face,sash,opening,door,pitch,stack,arch,trim,oak,iron,slate,pi,sides} from '../central/highSouthStone.js'
+
+// OS Berkshire VI.3 and adjoining 25-inch sheets. Centreline follows the
+// horse tram as far as Lake Street, then the bend into New Hinksey.
+// Use the turn-of-the-century plots, with the rebuilt Berkshire House.
+export const abingdonRoads=[
+  [[[448,1095],[452.3,1130],[457.3,1170],[465.3,1220],[469.6,1243],
+    [476.7,1274],[489.8,1320],[503.4,1360],[516.3,1399],[530.8,1440],
+    [545.4,1478],[557.4,1506],[575,1546],[595.1,1590],[610.06,1623]],9.2,true],
+  [[[610.06,1623],[614.1,1632],[634.1,1674],[653.1,1715],[671.6,1755],
+    [691.9,1800],[716.6,1858],[735.3,1903],[748.9,1940],[765.2,1986],
+    [779.1,2026],[796.4,2070]],9.56,false]
+]
+const red='#a05f48',dark='#884d3c',buff='#c09d70',brown='#865443',cream='#dcd1b9',stone='#b1a28a'
+const paint=['#374c48','#5b3d33','#3b4349','#654133','#45544d']
+function plot(s,x,z,yaw=0){return face(s.level(x,z),x,z,yaw)}
+function front(s,x,z,X,Z){
+  const p=plot(s,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))
+  p.w=Math.hypot(X-x,Z-z)
+  return p
+}
+function wall(s,points,h,col=red){
+  for(let j=1;j<points.length;j++){
+    const p=front(s,...points[j-1],...points[j])
+    p.box(0,h/2-.58,0,p.w+.05,h+1.16,.298,col)
+    p.box(0,h,0,p.w+.11,.128,.417,trim)
+    p.block(0,0,p.w,.3)
+  }
+}
+function hip(p,w,d,h,r,c){
+  const x=w/2+.109,z=d/2+.109,l=Math.max(0,x-z)
+  const points=[[-x,h,.109],[x,h,.109],[x,h,-d-.109],[-x,h,-d-.109],[-l,h+r,-d/2],[l,h+r,-d/2]]
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3))
+  geo.setIndex([0,1,5,0,5,4,1,2,5,2,3,4,2,4,5,0,4,3])
+  const g=geo.toNonIndexed()
+  g.computeVertexNormals()
+  const roof=new T.Mesh(g,new T.MeshLambertMaterial({color:c,side:T.DoubleSide}))
+  roof.castShadow=roof.receiveShadow=true
+  p.add(roof)
+  for(const [a,b] of [[0,4],[1,5],[2,5],[3,4],[4,5]])if(l||a!==4)p.beam(...points[a],...points[b],.139,c)
+}
+function range(p,w,d,h,r,col,roof=slate,hipped=false){
+  if(col===cream)p.box(0,h/2-1,-d/2,w,h+2,d,col)
+  else masonry(p,0,h/2-1,-d/2,w,h+2,d,col,0,col===stone?'rubble':'brick')
+  p.block(0,-d/2,w,d)
+  if(hipped)hip(p,w,d,h,r,roof)
+  else if(r)pitch(p,0,h,-d/2,w,d,r,roof,col)
+  for(const k of [0,-d])p.box(0,h-.11,k,w+.12,.171,.319,iron)
+  return face(p,0,-d,pi)
+}
+function gable(p,x,width,h,r,col){
+  const a=face(p,x,.21)
+  a.gable(0,h,-.21,.6,r,width,col,pi/2)
+  for(const k of sides){
+    a.box(k*width/4,h+r/2,-1.16,Math.hypot(r,width/2)+.165,.152,2.66,slate,0,-k*Math.atan2(2*r,width))
+    a.beam(k*(width/2+.032),h,.212,0,h+r+.059,.212,.151,trim)
+  }
+  const apron=Math.min(.824,h-4.929)
+  if(apron>0)a.box(0,h-apron/2,.026,width,apron,.161,col)
+  sash(face(a,0,.111),0,h+.43,.873,1.087,2)
+}
+function bay(f,x,h,col){
+  const p=face(f,x,1.06)
+  p.box(0,h/2-.28,-.58,1.29,h+.56,1.17,col)
+  for(const k of sides)p.box(k*.727,h/2-.28,-.548,1.073,h+.56,.52,col,k*.916)
+  for(const y of [1.611,4.59,7.52]){
+    if(y>h)break
+    sash(p,0,y,1.07,1.62,2)
+    for(const k of sides)sash(face(p,k*.919,-.376,k*.915),0,y,.63,1.62,1)
+    p.box(0,y+1.06,-.48,2.71,.145,1.29,trim)
+  }
+  p.box(0,h+.039,-.44,2.91,.13,1.44,slate,0,0,.141)
+}
+function fence(p,w,z){
+  p.box(0,.041,z,w,.749,.277,red)
+  p.box(0,.423,z,w+.02,.092,.352,trim)
+  p.box(0,1.074,z,w,.071,.077,iron)
+  for(let i=0;i<w/.229;i++)p.box(i*.229-w/2,.78,z,.031,.84,.045,iron)
+  for(const k of sides){
+    p.box(k*w/2,.418,z,.306,1.59,.309,red)
+    p.box(k*w/2,1.217,z,.407,.119,.399,trim)
+  }
+  p.block(0,z,w,.28)
+}
+// Ridges from EA composite 1 m, façades checked in Earth L20 at
+// 292:21 and 113:21. The bay types survive in groups. Individual
+// openings, back additions, garden railings and colours are inferred.
+function houses(s,line,n,h,col,type='',depth=8.17){
+  const f=front(s,...line),w=f.w,lot=w/n,back=range(f,w,depth,h,2.36,col,slate,type==='villa')
+  const levels=h>7.39?3:2,tall=type==='gables',villa=type==='villa'
+  for(let i=0;i<n;i++){
+    const x=lot*(i+.5-n/2),k=i%2?1:-1,u=x-k*lot*.154
+    const down=x+k*lot*.282
+    door(f,down,1,2.24,paint[(i+n)%paint.length])
+    f.box(down,.069,.389,1.31,.299,.761,stone)
+    arch(f,down,2.37,.697,.323,.14,.156,col===red?buff:red)
+    const boxed=tall||type==='bay'
+    if(boxed)bay(f,u,tall?5.86:2.92,col)
+    for(let j=0;j<levels;j++){
+      const y=1.59+j*2.94
+      if(!boxed||(!tall&&j>0)){
+        sash(f,u,y,1.21,1.62,2)
+        f.box(u,y+.96,.12,1.55,.172,.347,villa?trim:buff)
+      }
+      if(j>0&&(villa||lot>5.9))sash(f,down,y,.973,1.45,2)
+      sash(back,-x,y,1.067,1.46,2)
+    }
+    if(tall)gable(f,u,3.71,h-.917,2.67,col)
+    if(i){
+      const u=x-lot/2
+      f.box(u,.386,-depth-2.99,.182,1.77,6.01,brown)
+      f.box(u,1.277,-depth-2.99,.228,.103,6.09,stone)
+      f.block(u,-depth-2.99,.18,6)
+    }
+    if(i%2===0)stack(f,x+(i===n-1?0:lot*.5),h+2.19,-depth/2,4,dark)
+    const a=face(back,-x+k*lot*.21,3.6)
+    range(a,lot*.47,3.6,3.16,1.08,col)
+    sash(a,0,1.65,1.12,1.42,2)
+    if(boxed||villa)fence(face(f,x-k*.679,0),lot-1.59,villa?2.56:1.96)
+    if(villa){
+      f.box(down,2.831,.71,1.98,.184,1.59,slate,0,0,.163)
+      for(const j of sides)f.cyl(down+j*.813,1.33,1.27,.075,.099,2.67,trim,8)
+    }
+  }
+  if(villa){
+    for(const y of [3.24,6.21,h-.33])f.box(0,y,.066,w+.11,.159,.239,trim)
+    for(const k of sides){
+      const end=face(f,k*w/2,-depth/2,k*pi/2)
+      for(let j=0;j<levels;j++)for(const u of [-1.89,1.89])sash(end,u,1.58+j*2.94,1.15,1.58,2)
+    }
+  }
+  return f
+}
+// Grandpont House. NHLE 1299941. Donald Insall Associates, figs
+// 2.11–12 (1876 and 1910 OS), 2.17 (Taunt 1900, east facade),
+// 2.15 (OHC POX0251036). Retain the service roofs before 1911.
+function grandpont(s){
+  const f=plot(s,503.73,1052.79,1.224),course='#776858'
+  const rear=range(f,15.89,8.66,10.37,0,cream)
+  hip(f,15.44,8.31,9.84,1.11,slate)
+  for(const x of [-4.64,4.64]){
+    const b=face(f,x,.802)
+    b.box(0,5.06,-.47,1.45,10.69,.946,cream)
+    for(const k of sides)b.box(k*1.039,5.06,-.54,1.304,10.69,.487,cream,k*.687)
+    for(const [y,h] of [[1.79,2.37],[5.59,2.64],[8.64,1.46]]){
+      sash(b,0,y,1.21,h,2)
+      for(const k of sides)sash(face(b,k*1.19,-.344,k*.687),0,y,.883,h,2)
+    }
+    for(const y of [3.56,7.29,9.82,10.41])b.box(0,y,-.374,3.84,.197,1.123,course)
+    stack(f,x*1.37,10.23,-5.83,3,buff)
+  }
+  for(const y of [3.56,7.29,9.82,10.41])f.box(0,y,-4.33,16.13,.187,9.02,course)
+  for(const k of sides){
+    const end=face(f,7.94*k,-4.33,k*pi/2)
+    for(const y of [1.88,5.51,8.66])for(const u of [-2.24,2.24])sash(end,u,y,1.27,y>8?1.48:1.93)
+    for(const y of [5.49,8.64])sash(rear,k*5.68,y,1.29,1.55)
+    arch(f,k*2.29,-1.54,1.72,1.25,.14,.29,stone)
+  }
+  // Garden trellis visible behind the planting in Taunt's photograph.
+  for(const k of sides)for(const [x,w] of [[1.93,1.609],[7.11,1.251]]){
+    const t=face(f,x*k,.091)
+    for(const i of sides)for(let j=-4;j<8;j++){
+      const a=Math.max(0,-.5*j),b=Math.min(w,3.19-.5*j)
+      if(b>a)t.beam(i*(a-w/2),.5*j+a,.03,i*(b-w/2),.5*j+b,.03,.039,'#766751')
+    }
+  }
+  door(f,0,1.68,2.73,oak)
+  for(let i=0;i<3;i++)f.box(0,-.163-i*.103,.298+i*.312,2.32+i*.215,.867,.62,stone)
+  sash(f,0,5.47,1.84,2.45)
+  arch(f,0,6.62,.77,.54,.19,.169,trim)
+  sash(f,0,8.64,1.74,1.47)
+  const wing=plot(s,488.21,1058.72,.352)
+  range(wing,12.51,9.1,8.41,1.92,buff)
+  for(const x of [-3.9,0,3.9])for(const y of [1.68,4.52,7.08])sash(wing,x,y,1.28,1.56)
+  const stable=front(s,450.72,1056.08,481.97,1053.11)
+  range(stable,stable.w,5.94,4.39,1.82,buff)
+  for(let i=-3;i<=3;i++){
+    const x=i*4.27
+    if(i<0)stable.box(x,1.42,.084,3.16,3.28,.22,oak)
+    else sash(stable,x,2.21,1.28,1.51,2)
+  }
+  gable(stable,0,4.24,4.11,2.05,buff)
+  wall(s,[[451,1055],[451.54,1068.46]],2.17,buff)
+  wall(s,[[451.93,1073.28],[454.67,1101.92],[457.06,1119.84]],2.17,buff)
+  for(const z of [1068.46,1073.28]){
+    const p=plot(s,451.72,z,-1.49)
+    p.box(0,1.04,0,.71,3.36,.71,buff)
+    p.box(0,2.78,0,.921,.18,.918,trim)
+    p.ball(0,3.13,0,.265,.271,.265,stone)
+  }
+  // Hogacre Ditch and the island garden, before the later buildings.
+  // The narrow channels follow the graded land at this resolution.
+  function strip(points,w,c,water=false){
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[X,Z]=points[i],l=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x)
+      const p=face(s,(x+X)/2,(z+Z)/2,a)
+      p.box(0,-.048,0,l+.48,.21,w,c)
+      if(water){
+        for(const k of sides)p.box(0,.036,k*w/2,l+.29,.29,.33,'#74694e')
+        if(x===481){
+          for(const k of sides)p.block(k*(l+2.21)/4,0,(l-2.21)/2,w-.29,false)
+        }else p.block(0,0,l,w-.29,false)
+      }
+    }
+  }
+  strip([[452,1071],[469,1068],[478,1065],[488,1061],[499,1057]],2.77,'#beab86')
+  strip([[457,1123],[475,1128],[493,1132],[506,1131],[520,1125],[532,1115],[542,1098],[547,1078],[547,1059]],3.09,'#596d65',true)
+  strip([[503,1057],[499,1077],[494,1094],[488,1105],[481,1110],[470,1112],[456,1111]],2.83,'#586e67',true)
+  const draw=plot(s,475.6,1111.25,.127)
+  for(let j=-6;j<=6;j++)draw.box(0,.307,j*.414,2.02,.17,.403,'#816348')
+  for(const k of sides){
+    draw.box(k*.91,1.21,0,.087,.101,5.51,oak)
+    for(const z of [-2.54,0,2.54])draw.box(k*.91,.54,z,.131,1.51,.131,oak)
+  }
+  for(const [x,z,h] of [[473,1082,6],[461,1094,5],[509,1081,6],[522,1086,7],[536,1078,8],
+    [532,1069,5],[500,1104,6],[520,1111,8],[486,1119,5],[505,1117,6],[531,1097,7]])tree(s,x,z,h,1900)
+}
+// Salter's dock and crane occupy the two narrow strips south of the cut.
+// Compare the 1876 plan and OHC POX0251036, c.1919. Lost shop openings,
+// board lettering, timber siding and the form of the jib are inferred.
+function boatyard(s){
+  for(const [x,z,X,Z,d,h] of [[449.12,1023.26,479.43,1023.13,10.66,5.54],
+    [449.72,1039.02,499.08,1040.47,8.08,5.68],[501,1039.84,516.88,1039.82,8.8,4.98]]){
+    const p=front(s,x,z,X,Z)
+    range(p,p.w,d,h,d*.272,brown)
+    for(const k of sides){
+      const a=face(p,k*p.w/2,-d/2,k*pi/2)
+      a.box(0,1.59,.107,d*.627,3.94,.287,oak)
+      for(let j=-8;j<=8;j++)a.box(j*d*.035,1.72,.262,.058,3.61,.056,'#886744')
+      for(const t of sides)a.beam(t*d*.286,.05,.316,0,3.5,.316,.127,oak)
+      a.box(0,3.73,.247,d*.791,.235,.257,iron)
+      for(let j=-2;j<=2;j++)a.box(0,h+.35+j*.21,.152,1.52,.112,.25,iron)
+    }
+    const n=Math.round(p.w/3.51)
+    for(const a of [p,face(p,0,-d,pi)]){
+      for(let i=0;i<n;i++){
+        const u=p.w*((i+.5)/n-.5)
+        opening(a,u,h*.642,2.11,1.43,4,2,stone)
+        a.box(u-p.w/(2*n),h*.49,.19,.16,h,.29,oak)
+      }
+      a.box(0,1.54,.149,p.w,.118,.21,oak)
+    }
+  }
+  const sign=plot(s,449.57,1034.98,-1.60)
+  sign.sign('SALTER BROS.',0,4.64,.036,7.19,.94,'#37342f','#f2e4c0')
+  const quay=plot(s,468.34,1011.51,-.016)
+  quay.box(0,.063,-.36,38.37,.42,2.32,'#8a6e50')
+  for(let j=-8;j<=8;j++)quay.cyl(j*2.21,-.027,-1.42,.154,.187,1.49,oak,8)
+  const crane=plot(s,481.33,1013.27,1.51)
+  crane.cyl(0,2.39,0,.229,.32,5.79,iron,10)
+  crane.beam(0,1.71,0,0,6.63,6.17,.318,'#795e3d')
+  crane.beam(0,5.02,0,0,6.63,6.17,.092,iron)
+  crane.cyl(0,6.61,6.17,.274,.274,.36,iron,12,pi/2)
+  crane.cyl(0,5.54,6.38,.033,.033,2.22,iron,6)
+  crane.box(0,4.41,6.38,.22,.36,.23,iron)
+  for(let j=0;j<10;j++)crane.box(-4.19,.17+j*.174,-.82,2.4-.06*j,.159,8.71,'#9f7852')
+}
+// Liz Woolley, South Oxford, Pubs: Hare's White House Inn at 38
+// (1897), Grandpont Arms at 1–3 Edith Road, New Hinksey Inn at 216.
+// The earlier White House west of Hare's building survived until 1919.
+// The Berkshire House elevation is inferred: Woolley dates the surviving
+// building to 1938, Oxford Drinker 111, p.16 to 1900.
+function inn(s,line,d,h,name,col,roof){
+  const f=front(s,...line),w=f.w
+  range(f,w,d,h,2.68,col,roof,true)
+  const sign='#672e26'
+  for(const a of [f,face(f,-w/2,-d/2,-pi/2)]){
+    const l=a===f?w:d
+    a.box(0,1.35,.044,l+.05,3.27,.14,sign)
+    for(const k of sides){
+      opening(a,k*l*.261,1.53,l*.286,1.95,4,2,cream)
+      a.box(k*(l/2-.214),1.39,.17,.24,3.37,.32,trim)
+      a.box(k*(l/2-.216),2.81,.181,.43,.162,.486,trim)
+    }
+    for(const i of [-1,0,1])sash(a,i*l*.319,4.73,1.39,1.68)
+    door(a,0,1.26,2.46,oak)
+    a.box(0,3.06,.193,l+.17,.674,.344,sign)
+    a.sign(name,0,3.07,.397,l-.41,.596,sign,'#ebd6a0')
+    a.box(0,3.44,.231,l+.36,.129,.591,trim)
+  }
+  for(const k of sides)stack(f,k*(w/2-1.52),h+1.63,-d/2,4,red)
+  f.box(-w*.399,4.27,1.04,.103,.096,2.22,iron)
+  f.box(-w*.399,3.49,1.68,.147,1.32,1.05,sign)
+  return f
+}
+// White House Inn, H.T. Hare. The Builder's 1898 plate reproduced
+// in the 2024 Heritage Statement (fig 4, p.3) looks SW across the tram
+// line. Use the original cross gable, projecting porch and garden wall.
+function whiteHouse(s){
+  const f=front(s,454.64,1231.85,453.35,1219.31)
+  const tile='#864931',render='#e2d7ba',w=f.w,d=9.23
+  range(f,w,d,6.29,3.97,cream,tile)
+  for(const k of sides){
+    stack(f,k*(w/2-.77),10.06,-d/2,3,buff)
+    const g=face(f,k*w/2,-d/2,k*pi/2)
+    for(const t of sides)g.beam(t*4.77,6.18,.133,0,10.38,.133,.207,render)
+    for(const y of [.61,3.47])g.box(0,y,.038,d+.03,.154,.249,trim)
+    opening(g,0,5.87,1.74,1.16,3,1,trim)
+    arch(g,0,6.34,.68,.51,.211,.142,trim)
+    opening(g,0,1.83,2.03,1.13,3,1,cream)
+    g.box(0,2.71,.184,2.86,.174,.616,tile,0,0,.211)
+    for(const x of [-3.88,3.88]){
+      for(let j=0;j<9;j++)g.box(x,1.31+j*.22,.057,.76-j*.041,.192,.149,buff)
+    }
+  }
+  for(const y of [.61,3.47])f.box(0,y,.081,w+.04,.172,.271,trim)
+  for(const [x,l] of [[-4.09,2.65],[3.56,3.89]]){
+    opening(f,x,1.99,l,1.42,5,1,cream)
+    opening(f,x,5.31,l*.599,1.34,3,1,trim)
+  }
+  const porch=face(f,-.873,1.31)
+  porch.box(0,3.12,-.657,4.59,6.59,1.37,render)
+  porch.gable(0,6.26,-.72,1.52,2.693,4.62,render,pi/2)
+  porch.box(0,3.44,-.626,4.85,.194,1.69,trim)
+  for(const k of sides){
+    porch.box(k*1.182,7.613,-2.01,3.81,.178,4.69,tile,0,-k*.851)
+    porch.beam(k*2.42,6.17,.362,0,9.08,.362,.186,cream)
+    porch.box(k*1.944,1.54,.116,.484,3.59,.436,buff)
+  }
+  opening(porch,0,5.23,3.57,1.472,6,1,trim)
+  porch.ball(0,7.51,.111,.399,.557,.107,trim)
+  porch.sign('1897',0,7.49,.239,.607,.258,trim,oak)
+  door(porch,.613,1.38,2.54,oak)
+  arch(porch,.613,2.34,1.057,.813,.357,.172,trim)
+  opening(porch,-1.18,2.01,.87,1.46,2,1,cream)
+  const wing=front(s,436.14,1227.94,445.19,1226.85)
+  range(wing,wing.w,8.26,5.65,3.09,cream,tile)
+  for(const k of sides)for(const y of [1.94,4.53])sash(wing,k*2.12,y,1.24,1.54)
+  const oriel=face(wing,1.64,-9.11,pi)
+  oriel.box(0,4.17,-.451,2.66,2.31,.936,render)
+  oriel.box(0,5.41,-.411,2.94,.189,1.39,slate)
+  opening(oriel,0,4.51,2.33,1.34,4,1,cream)
+  wall(s,[[434.86,1234.74],[432.72,1214.21],[454.74,1208.53],[457.99,1223.61]],1.22,brown)
+  wall(s,[[458.71,1228.32],[459.45,1232.34],[451.61,1233.62]],1.22,brown)
+  for(const z of [1223.61,1228.32]){
+    const p=plot(s,457.99+(z-1223.61)*.153,z,-.151)
+    p.box(0,.755,0,.57,2.21,.57,brown)
+    p.box(0,1.915,0,.716,.164,.716,trim)
+    p.ball(0,2.19,0,.195,.217,.195,trim)
+  }
+  const post=plot(s,458.44,1231.39,1.72)
+  post.box(0,2.47,0,.159,5.71,.159,oak)
+  post.box(0,5.21,.733,.139,.121,1.83,oak)
+  for(const k of sides){
+    const a=face(post,0,1.046,k*pi/2)
+    a.box(0,4.52,0,1.14,1.29,.095,oak)
+    a.sign('WHITE',0,4.73,.058,1.04,.372,'#39413a','#f4e3bb')
+    a.sign('HOUSE',0,4.31,.058,1.04,.417,'#39413a','#f4e3bb')
+  }
+  tree(s,440,1216,8,1897)
+  tree(s,450,1213,6,1897)
+}
+function street(s){
+  houses(s,[419.79,1086.28,438.02,1084.01],4,5.89,red)
+  houses(s,[440.58,1122.81,439.05,1099.21],4,6.37,buff,'bay')
+  houses(s,[431.11,1099.54,420.15,1101.11],2,5.89,red)
+  whiteHouse(s)
+  // Liz Woolley, Victorian Development in South Oxford: Grandpont
+  // Villas, nos.65–85, c.1859. Five pairs and a detached eleventh.
+  for(const [i,x,z,X,Z] of [[0,501.32,1322.31,504.86,1332.05],
+    [1,507.15,1337.97,510.71,1348.32],[2,512.52,1353.24,515.78,1363.12],
+    [3,516.16,1367.43,519.43,1377.23],[4,520.34,1380.32,523.86,1390.41],
+    [5,524.46,1392.82,527.36,1399.99]])houses(s,[x,z,X,Z],i===5?1:2,i<3?8.86:8.35,i===3?buff:cream,'villa',9.07)
+  houses(s,[504.4,1396.22,497.13,1375.63],4,8.61,buff,'bay')
+  houses(s,[535.25,1470.83,510.23,1406.71],13,8.83,red,'gables')
+  inn(s,[524.91,1487.26,538.23,1482.18],8.96,5.94,'GRANDPONT ARMS',red,slate)
+  houses(s,[552.82,1520.52,547.69,1505.91],3,6.18,buff,'bay')
+  houses(s,[621.47,1665.26,606.84,1633.42],6,5.69,buff)
+  houses(s,[639.02,1701.39,634.81,1690.13],2,5.73,red,'bay')
+  houses(s,[653.63,1733.97,640.29,1703.31],6,5.93,buff,'bay')
+  inn(s,[660.14,1748.21,654.16,1735.33],10.19,6.05,'BERKSHIRE HOUSE',cream,'#834b3b')
+  houses(s,[669.03,1771.61,663.42,1760.11],2,5.91,red)
+  inn(s,[680.25,1796.37,674.84,1781.25],8.38,6.31,'NEW HINKSEY INN',buff,slate)
+  houses(s,[702.45,1848.08,681.18,1797.48],10,8.24,red,'bay')
+  houses(s,[731.28,1924.12,719.23,1892.15],6,5.79,buff,'bay')
+  houses(s,[740.01,1953.63,736.07,1942.93],1,5.8,red,'bay')
+}
+export function abingdon(s){
+  grandpont(s)
+  boatyard(s)
+  street(s)
+  eastwyke(s)
+  pavilion(s)
+  meadowEdges(s)
+}
+
+// NHLE 1369700, RCHM 293. Stone T-plan with the irregular attic gables
+// on the west side, and a two-light in the cross-wing. EA ridge 8.5 m.
+// The working yard and barn outlines follow the OS before the hotel.
+function eastwyke(s){
+  const west=front(s,665.29,1559.45,670.03,1571.33)
+  range(west,west.w,8.42,5.31,3.41,stone,'#857560')
+  door(west,-.822,1.21,2.16)
+  for(const x of [-4.18,2.92])for(const y of [1.52,4.21])opening(west,x,y,1.61,1.44,2,1,trim)
+  gable(west,-3.62,3.01,5.06,2.17,stone)
+  stack(west,2.27,8.05,-4.13,3,buff)
+  const cross=front(s,666.12,1576.41,682.38,1569.46)
+  range(cross,cross.w,7.17,5.61,3.06,stone,'#857560')
+  for(let i=-2;i<=2;i++)for(const y of [1.56,4.23])opening(cross,i*3.25,y,1.46,1.21,2,1,trim)
+  const end=face(cross,-cross.w/2,-3.57,-pi/2)
+  for(const y of [1.56,4.26,6.58])opening(end,0,y,1.67,1.38,2,1,trim)
+  for(const k of sides)end.beam(3.61*k,5.62,.141,0,8.74,.14,.163,trim)
+  stack(cross,5.68,7.9,-3.59,3,red)
+  function barn(line,d,h,r,col){
+    const p=front(s,...line)
+    range(p,p.w,d,h,r,col,col===red?'#80533c':slate)
+    const n=Math.round(p.w/4.17)
+    for(let i=0;i<n;i++){
+      const x=p.w*((i+.5)/n-.5)
+      if(i===Math.floor(n/2)){
+        p.box(x,h*.383,.114,3.43,h*.868,.25,oak)
+        for(const k of sides)p.beam(x+k*1.62,.14,.269,x,h*.739,.269,.149,'#927454')
+      }else opening(p,x,h*.64,1.41,1.11,3,1,buff)
+    }
+    for(const k of sides){
+      const g=face(p,k*p.w/2,-d/2,k*pi/2)
+      g.box(0,h+.68,.082,1.33,1.03,.217,oak)
+      for(let j=-2;j<=2;j++)g.box(0,h+.68+j*.198,.226,1.39,.081,.138,brown)
+    }
+  }
+  barn([690.44,1570.54,679.69,1549.81],6.18,4.58,2.37,stone)
+  barn([690.42,1575.65,710.63,1567.19],6.46,4.49,2.43,red)
+  barn([700.74,1588.09,716.11,1582.54],5.14,3.33,2.06,red)
+  barn([721.84,1597.52,733.91,1592.91],5.92,3.71,2.24,brown)
+  barn([695.81,1556.87,700.46,1564.83],5.92,3.78,2.24,brown)
+  wall(s,[[658.79,1556.21],[662.78,1568.38],[645.66,1574.11],[638.29,1557.21]],1.14,stone)
+  wall(s,[[668.42,1576.16],[674.78,1589.04],[690.41,1584.72]],1.39,stone)
+  wall(s,[[679.51,1550.91],[690.74,1545.82],[702.61,1559.38]],1.58)
+  for(const [x,z,h] of [[625,1551,8],[645,1589,6],[653,1557,6],[679,1544,8],[689,1590,7],[728,1579,9]])tree(s,x,z,h,1903)
+  for(const [x,z] of [[712,1566],[704,1592],[717,1574]]){
+    const p=plot(s,x,z,.35)
+    p.cyl(0,1.26,0,2.31,1.79,3.33,'#b69b5d',12)
+    p.cyl(0,3.63,0,.27,2.45,1.77,'#907745',12)
+  }
+}
+
+// Brasenose cricket field. The OS marks the detached pavilion and
+// keeper's lodge, 63 Abingdon Road (H.T. Hare, 1902). Veranda
+// and decorative details approximate. Keep the meadow side open.
+function pavilion(s){
+  const house=front(s,479.47,1239.19,483.28,1252.82)
+  range(house,house.w,6.48,4.84,2.62,cream,'#894a32')
+  door(house,-1.11,1.09,2.19)
+  for(const x of [-4.23,2.88,5.08])opening(house,x,1.71,1.49,1.46,3,1,cream)
+  gable(house,3.15,4.17,4.09,2.59,cream)
+  stack(house,-4.2,7.26,-3.31,3,red)
+  const f=front(s,529.21,1299.6,543.98,1306.42)
+  range(f,f.w,8.15,3.84,2.68,red,'#8a5542',true)
+  const open=face(f,0,-8.15,pi)
+  for(const k of sides){
+    opening(open,k*4.68,1.91,4.58,2.11,6,2,cream)
+    stack(f,k*6.08,5.54,-4.1,2,red)
+  }
+  door(open,0,1.71,2.62)
+  open.box(0,3.28,1.27,16.52,.185,2.88,'#815339',0,0,.246)
+  open.box(0,-.17,1.18,16.44,.63,2.74,stone)
+  for(let i=-4;i<=4;i++){
+    open.box(i*2,1.49,2.46,.149,2.99,.156,cream)
+    for(const k of sides)open.beam(i*2,2.21,2.46,i*2+k*.69,2.91,2.46,.091,cream)
+    if(i!==0&&i!==-1)open.box(i*2+.93,.981,2.46,1.92,.085,.145,cream)
+  }
+}
+
+// Keep views over the water meadows through the post and rail fences.
+// Fences follow the OS field edges. Planting and gate widths inferred.
+function meadowEdges(s){
+  const centre=abingdonRoads.flatMap(([path],i)=>path.slice(i))
+  function margin(z,offset){
+    const j=centre.findIndex(q=>q[1]>=z)
+    const [x0,z0]=centre[j-1],[x1,z1]=centre[j]
+    return [x0+(x1-x0)*(z-z0)/(z1-z0)+offset,z]
+  }
+  for(const [start,end,offset,hedge] of [
+    [1127,1228,8.89,1],[1255,1313,8.95],[1403,1507,9.06],[1515,1541,9.07,1],
+    [1550,1616,9.98],[1629,1738,9.79],[1746,1810,9.8,1],[1820,1934,9.68],
+    [1939,2001,9.63,1],[2012,2068,9.61],
+    [1129,1207,-9.07],[1251,1326,-9.21,1],[1340,1371,-9.84],[1542,1609,-9.74],
+    [1669,1685,-9.49],[1858,1886,-9.81],[1960,2013,-9.89],[2021,2069,-9.75]
+  ]){
+    const n=Math.ceil((end-start)/8.8)
+    for(let i=0;i<n;i++){
+      const z=start+i*(end-start)/n,Z=start+(i+1)*(end-start)/n
+      const p=front(s,...margin(z,offset),...margin(Z,offset))
+      for(const h of [.49,.978])p.box(0,h,0,p.w+.112,.111,.089,'#72634f')
+      for(let j=0;j<=3;j++)p.box(p.w*(j/3-.5),.292,0,.146,1.762,.141,'#67553d')
+      p.block(0,0,p.w,.163,false)
+      if(hedge)for(let j=0;j<7;j++){
+        const t=j*9.12+i*5.43
+        p.ball(p.w*((j+.5)/7-.5),.51,.551*Math.sign(offset),1.18,.821+.213*Math.sin(t),.764,j%3?'#606638':'#747442')
+      }
+    }
+  }
+  for(const z of [1139,1160,1167,1203,1221,1271,1293,1310,1423,1434,1478,1525,1533,
+    1561,1598,1638,1688,1699,1734,1761,1795,1803,1854,1871,1915,1942,1956,1984,2021,2060]){
+    const [x]=margin(z,13.79+1.71*Math.sin(z))
+    tree(s,x,z,5.96+2.09*Math.cos(z),1897)
+  }
+}

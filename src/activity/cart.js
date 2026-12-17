@@ -1,3 +1,6 @@
+import {grandpontRoads} from '../districts/west/grandpont.js'
+import {abingdonRoads} from '../districts/west/abingdon.js'
+import {hinkseyRoads} from '../districts/west/hinksey.js'
 import {aldatesLine} from '../survey/southRoads.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
@@ -20,7 +23,7 @@ export function cart() {
     s.ball(x,4.27,z,.065,.085,.065,iron)
   }
   for(const [line,width] of [marketRoads[0],marketRoads[2],marketRoads[4],marketRoads[6],marketRoads[9],
-    [aldatesLine.slice(0,15),9.2],northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
+    [aldatesLine.slice(0,15),9.2],...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6),northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)

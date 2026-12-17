@@ -13,6 +13,24 @@ export const worcesterLake=[
 const clamp=t=>Math.max(0,Math.min(1,t))
 const thames=z=>-7.112-2.028*clamp((z-275)/580)
 const cherwell=z=>-8.06-1.08*clamp((z+900)/825)
+// New Hinksey reservoir. OS Oxford 25-inch depicts the embankment but
+// omits the basin. EA DTM 54.75 m pool, checked against Earth from
+// (260,1780). Keep the western bank by the original pair of GWR tracks.
+export const hinkseyLake=[
+  [125,1577],[138,1583],[161,1599],[191,1607],[222,1619],[244,1629],
+  [267,1647],[286,1669],[323,1692],[353,1717],[370,1740],[381,1767],
+  [391,1808],[404,1850],[413,1881],[417,1924],[413,1942],[402,1951],
+  [390,1950],[369,1938],[349,1920],[329,1901],[294,1846],[244,1761],
+  [185,1662],[140,1600],[126,1588]
+]
+export const hinkseyLevel=-9.25
+// Steam return pond, not the later municipal boating lake and baths.
+export const coolingPond=[
+  [297,1637],[298,1626],[303,1621],[323,1605],[335,1588],[341,1585],
+  [352,1587],[356,1597],[353,1614],[343,1630],[345,1645],[356,1664],
+  [358,1675],[354,1682],[345,1682],[332,1668],[321,1657],[299,1644]
+]
+export const pondLevel=-8.67
 export const lakeLevel=-7.04
 export const reaches=[]
 function add(points,width,level){
@@ -57,8 +75,9 @@ add(lockCut,4.6,lockLevel)
 
 // Osney Lock, mill race and the split around the railway bridge
 const lock=inset(-1200,200,thames)
-lock(23,312,248,391,297,410,327,447,339,511,329,527,334,534,348,534,367,544,379,585,398,600,397,629,363,653,345,674,333)
-lock(28,675,332,687,320,695,317.5)
+lock(23,312,248,391,297,410,327,447,339)
+add([[-306,878],[-255,857],[-213,847],[-178,845],[-150,850],[-135,863],[-130,882],[-132,912],[-125,932],[-104,950],[-66,971],[-35,989],[-14,995],[3,989],[24,970],[61,922],[91,895],[148,866]],32,thames)
+lock(31,674,333,687,320,695,317.5)
 lock(12,266.5,160,260,184,259,198,266,208,287,239,315,268,389,311,411,332)
 const millRace=inset(-1200,200,z=>-7.112-2.028*clamp((z-495)/360))
 // Castle Mill Stream at Abbey Place. Follow the two bends past the
@@ -71,11 +90,33 @@ add([[-688,283],[-723,288],[-775,289],[-790,291],[-803,307],[-824,333],
   [-892,518],[-887,527],[-870,529],[-847,525],[-835,526],[-827,544],
   [-818,560],[-799,573],[-762,593],[-742,613],[-716,627],[-688,616],[-668,616]],8,thames)
 add([[-870,286],[-881,304],[-888,347],[-879,377],[-867,408]],4,thames)
+// Hogacre Ditch and the backwaters across the Hinksey flood meadows.
+// OS 25-inch, from the GWR culvert north of the waterworks to Cold Harbour.
+const flats=()=>-9.14
+add([[-628,1281],[-493,1300],[-464,1348],[-384,1341],[-355,1353],
+  [-331,1296],[-298,1289],[-253,1248],[-231,1216],[-192,1226],[-186,1196],
+  [-154,1163],[-145,1142],[-113,1134],[-67,1132],[-47,1118],[-19,1119],
+  [19,1108],[37,1076],[72,1048],[100,1041],[130,1039],[178,1018],[191,999]],6,flats)
+add([[-355,1353],[-341,1412],[-326,1446],[-209,1501],[-151,1578],
+  [-123,1616],[-116,1689],[-79,1729],[-31,1719],[-5,1792],[24,1852],
+  [76,1909],[104,1987],[156,2054],[195,2078],[232,2071]],6,flats)
+add([[-52,1123],[5,1166],[62,1157],[118,1210],[168,1263],[203,1306],
+  [237,1335],[275,1356]],4,flats)
+add([[-199,1225],[-204,1266],[-141,1254],[-109,1348],[-36,1411],
+  [42,1450],[91,1471],[196,1495],[188,1516],[247,1544],[306,1561],[329,1581]],5,flats)
 // Isis below the college boathouses, Longbridges and Iffley
 const south=inset(800,1000,()=>-9.14)
-south(59,105,171,104,199,111,223,122,254,149,291,183,321,209,378,248,399,275,450,303,490,319,536,328,590,336,657,353,735,350,804,361,834,399,894,392,933,381,958)
-south(23,183,321,186,402,210,458,216,490,205,520,217,554,214,572,193,591,193,613,182,642,155,677,167,733,174,794,150,855,153,884,140,915,157,959)
-south(9,189,402,172,418,164,438,173,470,204,504,190,525,162,572,184,601,164,636,181,644)
+south(59,93,215,108,245,119,274,145,312,167,346,187,379,214,400,229,438,253,472,275,500,305,541,328,590,336,657,353,735,350,804,361,834,399,894,392,933,381,958)
+// Longbridges: the Isis divides beside the college sheds. The smaller
+// western arm passes beneath the towpath to the west of the bathing place.
+add([[1104,1642],[1118,1685],[1136,1721],[1158,1760],[1169,1795],
+  [1189,1826],[1211,1865],[1219,1910],[1210,1956],[1210,2040],
+  [1234,2108],[1228,2144],[1186,2182],[1186,2226],[1164,2284],
+  [1110,2354],[1134,2466],[1148,2588],[1100,2710],[1106,2768],
+  [1080,2830],[1114,2918]],23,flats)
+add([[1162,1772],[1148,1790],[1126,1813],[1128,1838],[1150,1880],
+  [1173,1932],[1210,1996]],14,flats)
+south(9,205,498,204,504,190,525,162,572,184,601,164,636,181,644)
 south(8,164.5,130,184,116,208,121,243,129,260,157,266,190,258,213,307,280,304,293,260,335,242,330,226,349,230,380,257,401)
 
 // Cherwell at the Parks, Parson's Pleasure and the Magdalen channels
@@ -137,10 +178,10 @@ for(const {points,width,level} of reaches){
     cells.add(segment,Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
   }
 }
-function lakeDistance(x,z){
+function lakeDistance(x,z,outline){
   let inside=false,d=Infinity
-  let [a,b]=worcesterLake.at(-1)
-  for(const [u,v] of worcesterLake){
+  let [a,b]=outline.at(-1)
+  for(const [u,v] of outline){
     if((b>z)!==(v>z)&&x<a+(z-b)*(u-a)/(v-b))inside=!inside
     const dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
     d=Math.min(d,Math.hypot(x-a-t*dx,z-b-t*dz))
@@ -151,8 +192,16 @@ function lakeDistance(x,z){
 function nearestBank(x,z,grading=false){
   let distance=6,y,lock=false
   if(x>-315&&x< -154&&z> -100&&z<36){
-    distance=lakeDistance(x,z)
+    distance=lakeDistance(x,z,worcesterLake)
     y=lakeLevel
+  }
+  if(x>118&&x<424&&z>1570&&z<1958){
+    distance=lakeDistance(x,z,hinkseyLake)
+    y=hinkseyLevel
+  }
+  if(x>290&&x<365&&z>1578&&z<1689){
+    distance=lakeDistance(x,z,coolingPond)
+    y=pondLevel
   }
   const nearby=cells.at(x,z)
   if(nearby)for(const {x:a,z:b,dx,dz,r,level} of nearby){

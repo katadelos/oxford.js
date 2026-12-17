@@ -1,3 +1,6 @@
+import {grandpontRoads} from '../districts/west/grandpont.js'
+import {abingdonRoads} from '../districts/west/abingdon.js'
+import {hinkseyRoads} from '../districts/west/hinksey.js'
 import {crossStreets} from '../survey/stCrossSurvey.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
@@ -126,6 +129,9 @@ export function life(s,elevation) {
   walkers([[1835,-509],[1919,-518],[2028,-526]],1.89,2)
   walkers(broadCarriageway[0],8.9,3)
   walkers(aldatesLine.filter(p=>p[1]<=900),3.55,2)
+  for(const [line,w] of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])walkers(line,w/2+.97,1)
+  walkers([[317,1902.39],[401,1854.01]],.32,1)
+  walkers([[587,1107],[650,1156],[718,1207],[774,1248],[849,1315]],.57,1)
   walkers(newWalk,1.06,2)
   walkers(broad,.98,3)
   walkers([[429,510],[433,474],[494,469]],.35,2)
