@@ -196,6 +196,7 @@ export const westPlaces=[
   view('Cowley from above',1650,1127,39,-38,312),
   view('Headington junction',1634,435.7,57,6),
   view('Riverside Walk',778,-1007,158,2),
+  view('Marston cornfield',2451,-1775,43,-9,2),
   view('Marston pasture',1531,-1915,52,-6,3),
   view('Old Marston',1686,-2210,335,4),
   view('St Nicholas Church',1737,-2353,325,8),

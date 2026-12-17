@@ -79,7 +79,7 @@ export function daylight(scene,air,renderer){
       vec2 loc=atlasUV(survey.xz);
       if(all(greaterThan(loc,vec2(0)))&&all(lessThan(loc,vec2(1))))weather*=texture2D(roadMap,loc).a;
     }
-    #if defined(USE_COLOR) && !defined(MASONRY)
+    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL)
       vec3 c=vColor.rgb;
       if(face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
         vec3 eye=normalize(cameraPosition-site);
@@ -204,6 +204,14 @@ export function daylight(scene,air,renderer){
         snowCover(shader,air.snow,true)
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
         return
+      }
+      // Thin stalks transmit sunlight. Shade both faces as a stand of
+      // grain so changing the viewing direction cannot flip a whole row.
+      if(o.material.defines?.CEREAL){
+        shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+          #include <normal_fragment_begin>
+          normal=normalize(normal*.27+mat3(viewMatrix)*vec3(0.,1.,0.));
+        `)
       }
       if(o.material.defines?.MASONRY){
         // Preserve a four-metre texture repeat on every scaled wall and

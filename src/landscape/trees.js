@@ -194,6 +194,8 @@ const farCrown=sprays(.25,.5,add=>{
   }
 })
 const farTrunk=new THREE.CylinderGeometry(.009,.024,.75,5,1,true).translate(0,.29,0)
+// Field trees use these same assets in larger, terrain-levelled batches.
+export const fieldTree={crown:farCrown,trunk:farTrunk,foliage,bark}
 const patches=new WeakMap()
 
 export function tree(s,x,z,height,planting=0,conifer=false){

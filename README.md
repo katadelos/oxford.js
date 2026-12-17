@@ -34,9 +34,9 @@ During automatic flight, the right stick looks around for as long as you like. H
 
 ## Countryside
 
-Choose **Vale from above** to see the patchwork west of Oxford, or **Marston pasture** and **North Hinksey fields** to see grazing cattle. Select **Midday** and **Clear** under **More controls** to see the field colours.
+Choose **Vale from above** to see the patchwork west of Oxford, or **Marston pasture** and **North Hinksey fields** to see grazing cattle. **Marston cornfield** starts among the cereal rows. Select **Midday** and **Clear** under **More controls** to see the field colours.
 
-The field shapes come from the National Library of Scotland’s OS 25-inch mosaic across a 16 km square. Automated tracing can merge adjoining plots or follow a path or sheet join. Crop colours, furrow directions and cattle placements are illustrative. Low ground favours hay and pasture, with more cereals, stubble and turned soil on higher ground.
+The field shapes come from the National Library of Scotland’s OS 25-inch mosaic across a 16 km square. Automated tracing can merge adjoining plots or follow a path or sheet join. Neighbouring fields meet along their mapped divisions. Hedgerows, trees and occasional gaps interpret those lines. Individual crops, furrow directions and cattle placements are illustrative. Close to the ground the cereal rows have stalks, leaves and ears. From higher up the same rows are shaded into the ground. Low ground favours hay and pasture, with more cereals, stubble and turned soil on higher ground.
 
 ## GitHub Pages
 

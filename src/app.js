@@ -1,3 +1,4 @@
+import {farmland} from './landscape/fields.js'
 import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
 import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
 import {clementDeck} from './districts/east/stClements.js'
@@ -92,6 +93,7 @@ function free(x,z){
   if(inValleyWater(a,b)&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
+const crops=farmland(scene,(a,b)=>freeYards(a,b)&&!inPlot(a,b))
 const shadows=daylight(scene,air.uniforms,renderer)
 const flow=water(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
@@ -385,6 +387,7 @@ renderer.setAnimationLoop(t=>{
   }
   air.update(dt,x,height,z,distance)
   compare(pos,yaw,pitch,focus)
+  crops(camera)
   updateDetail(camera,sun.castShadow,canvas.height)
   renderer.render(scene,camera)
 })
