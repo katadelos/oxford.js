@@ -144,12 +144,49 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   // The colour list shares the original mesh transforms and GPU buffers.
   // Shadow refreshes and higher quality modes use the complete scene.
   const list=batch.children,original=[]
+  // Reuse the street selection for the forward pass too. Reference the
+  // same world matrices without moving objects out of the shadow scene.
+  const forward=new T.Scene(),trees=new Set()
+  forward.matrixWorldAutoUpdate=false
+  const draws=forward.children
+  let fixed,roots
+  function partition(cells,tiles){
+    const managed=new Set()
+    function mark({mesh}){
+      for(let node=mesh;node&&!managed.has(node);node=node.parent)managed.add(node)
+    }
+    tiles.forEach(mark)
+    for(const cell of cells.values())cell.items.forEach(mark)
+    function collect(node){
+      if(!managed.has(node))draws.push(node)
+      else for(const child of node.children)collect(child)
+    }
+    scene.children.forEach(collect)
+    fixed=draws.length
+    roots=scene.children.length
+    forward.fog=scene.fog
+  }
+  function clear(){
+    list.length=0
+    draws.length=fixed
+    trees.clear()
+  }
+  function include(mesh,stream){
+    if(stream&&!mesh.material.map)list.push(mesh)
+    else if(mesh.userData.plant)trees.add(mesh.parent.parent)
+    else draws.push(mesh)
+  }
   function add(mesh){
     if(mesh.visible&&!mesh.material.map)list.push(mesh)
   }
   function render(camera){
     if(!list.length)return renderer.render(scene,camera)
     const count=list.length
+    const selected=draws.length
+    for(const tree of trees)draws.push(tree)
+    // Vehicles, weather and on-demand instance buffers are appended
+    // to the scene after the static district survey.
+    for(let i=roots;i<scene.children.length;i++)draws.push(scene.children[i])
     for(const actor of actors)if(actor.count)add(actor)
     for(let i=0;i<list.length;i++){
       const mesh=list[i]
@@ -164,9 +201,12 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       renderer.setRenderTarget(target)
       renderer.render(batch,camera)
       renderer.setRenderTarget(null)
+      // Let WebKit submit the surface pass while the CPU builds the
+      // lighting and transparency draws. There is no readback or wait.
+      renderer.getContext().flush()
       for(const mesh of list)mesh.visible=false
       quad.visible=true
-      renderer.render(scene,camera)
+      renderer.render(forward,camera)
     }finally{
       if(renderer.getRenderTarget()===target)renderer.setRenderTarget(null)
       for(let i=0;i<list.length;i++){
@@ -174,8 +214,9 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         list[i].visible=true
       }
       list.length=count
+      draws.length=selected
       quad.visible=false
     }
   }
-  return {clear(){list.length=0},add,render}
+  return {partition,clear,include,add,render}
 }

@@ -85,7 +85,9 @@ export function orbit(camera,canvas,elevation,ground){
     }
     const floor=elevation(eye.x,eye.z)+1.7
     if(eye.y<floor){eye.y=floor;camera.lookAt(target)}
-    const k=controls.getDistance()
+    // A round trip through spherical coordinates moves the last few
+    // bits of the radius. Keep the projection stable during pure turns.
+    const k=Math.round(controls.getDistance()*1e6)/1e6
     const close=(1-smoothstep(k,26,67))*(1-smoothstep((eye.y-target.y)/k,.1,.25))
     camera.fov=lerp(43,clamp(54/camera.aspect,55,78),close)
     camera.near=clamp(k*.001,.25,10)

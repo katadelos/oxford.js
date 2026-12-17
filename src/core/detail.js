@@ -3,7 +3,7 @@ import {mobile} from './device.js'
 import {visibleInstances} from './visible.js'
 import {occlusion} from './occlusion.js'
 import {visiblePlants} from '../landscape/trees.js'
-import {groundDetail,groundRange} from '../landscape/terrain.js'
+import {heightAt,groundDetail,groundRange} from '../landscape/terrain.js'
 
 // The district groups and their bounds stay fixed after survey registration.
 // Select detail by the nearest point of each batch, never its far edge.
@@ -109,8 +109,9 @@ export function sceneDetail(scene,surfaces){
       cell.groups.push(group)
     }
   }
+  surfaces?.partition(cells,tiles)
   const last=new T.Vector3(Infinity,Infinity,Infinity)
-  const view=new T.Frustum(),projection=new T.Matrix4(),previous=new T.Matrix4()
+  const view=new T.Frustum(),projection=new T.Matrix4()
   // A batch fully inside the view needs no further clipping of its
   // individual runs. This is common looking down across whole streets.
   function coverage({center,radius}){
@@ -123,7 +124,60 @@ export function sceneDetail(scene,surfaces){
     return result
   }
   const hidden=sphere=>walls.test(last,sphere,sphere.center.y-sphere.radius,sphere.center.y+sphere.radius)
-  let lastScale,lastRange,lastFog,lastNear,cull
+  // Cache a conservative colour list, never a rendered frame. Walking
+  // admits a small step in any direction. While turning or above the roofs,
+  // cover a short segment of the expected arc.
+  const facing=new T.Quaternion(),forward=new T.Vector3(),lens=new T.Matrix4()
+  const prior=new T.Vector3(),attitude=new T.Quaternion(),step=new T.Vector3()
+  const path=new T.Line3(),closest=new T.Vector3(),midpoint=new T.Matrix4(),drift=.17
+  let lastScale,lastRange,lastFog,lastNear,cull,radius=0,lift=0,turn=0,arc=false
+  function covers(eye,rotation){
+    if(!radius||Math.abs(eye.y-last.y)>lift||eye.distanceToSquared(last)>radius*radius)return false
+    if(arc&&radius>drift){
+      path.closestPointToPoint(eye,true,closest)
+      if(eye.distanceToSquared(closest)>drift*drift)return false
+    }
+    return facing.angleTo(rotation)<=turn
+  }
+  function setView(camera,diagonal,moving,same){
+    const {position:eye,quaternion:rotation}=camera
+    const distance=step.length()
+    const angle=moving?attitude.angleTo(rotation):0
+    const elevated=moving&&eye.y-heightAt(eye.x,eye.z)>=14
+    arc=elevated||angle>.018
+    if(arc&&(!same||distance>12||Math.abs(step.y)>.02||angle>(elevated?.04:.095)))moving=false
+    const steps=angle>.04||distance>6?1:2.2
+    radius=moving?(arc?steps*distance+drift:.32):0
+    lift=moving?.025:0
+    turn=moving?.03:0
+    facing.copy(rotation)
+    if(arc&&moving){
+      // Centre the angular allowance halfway between the current and
+      // projected orientations. A direction change simply misses the cache.
+      step.multiplyScalar(steps)
+      path.start.copy(eye)
+      path.end.addVectors(eye,step)
+      facing.slerp(attitude,-.5*steps)
+      turn=facing.angleTo(rotation)+.0015
+      midpoint.makeRotationFromQuaternion(facing).setPosition(eye).invert()
+    }
+    projection.multiplyMatrices(camera.projectionMatrix,arc&&moving?midpoint:camera.matrixWorldInverse)
+    view.setFromProjectionMatrix(projection)
+    if(!moving)return
+    // A visible point is at most diagonal times its forward depth from
+    // the eye. Rotation by turn can change that depth by at most turn
+    // times the distance. Widen each side by the resulting slope bound.
+    forward.set(0,0,-1).applyQuaternion(facing)
+    const extra=turn/(1/diagonal-turn)
+    for(let i=0;i<6;i++){
+      const plane=view.planes[i]
+      if(i<4){
+        plane.normal.addScaledVector(forward,extra).normalize()
+        plane.constant=-plane.normal.dot(eye)
+      }else plane.constant+=turn*diagonal*(i===4?camera.far:camera.near)
+      plane.constant+=arc?Math.max(0,-plane.normal.dot(step))+drift:radius
+    }
+  }
   return (camera,modelVisible,pixels,range,casting)=>{
     const eye=camera.position
     if(!modelVisible){
@@ -137,7 +191,8 @@ export function sceneDetail(scene,surfaces){
     // The ranges assume a 1080-pixel view at 60 degrees. Terrain,
     // hedges and trees already have kilometre-scale coverage.
     const landRange=Math.sqrt(range)
-    if(range!==lastRange){
+    const changed=range!==lastRange
+    if(changed){
       for(const {level,distance} of lods)level.distance=distance*(range<1?.5:landRange)
       lastRange=range
     }
@@ -151,16 +206,26 @@ export function sceneDetail(scene,surfaces){
     // A shadow refresh needs casters outside the visible street too.
     const near=casting?0:camera.near*diagonal+.05
     camera.updateMatrixWorld()
-    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if(near===lastNear&&scale===lastScale&&lastFog===fog&&projection.equals(previous))return cull&&hidden
-    view.setFromProjectionMatrix(projection)
-    previous.copy(projection)
+    const same=!changed&&near===lastNear&&scale===lastScale&&
+      lens.equals(camera.projectionMatrix)&&Math.abs(lastFog-fog)<1e-12
+    const moved=!eye.equals(prior)||!camera.quaternion.equals(attitude)
+    // Converge to the exact view on the first stationary frame.
+    const reuse=same&&(moved?covers(eye,camera.quaternion):!radius)
+    const oldRadius=radius
+    if(!reuse){
+      step.subVectors(eye,prior)
+      setView(camera,diagonal,moved&&mobile&&near>0&&range<=1,same)
+      lens.copy(camera.projectionMatrix)
+    }
+    prior.copy(eye)
+    attitude.copy(camera.quaternion)
+    if(reuse)return cull&&hidden
     if(near&&!walls){
       walls=occlusion()
       for(const cell of cells.values())for(const {mesh} of cell.items)walls.collect(mesh)
     }
-    if(near!==lastNear||!eye.equals(last)){
-      cull=near&&walls.update(eye,near)
+    if(near!==lastNear||!eye.equals(last)||radius!==oldRadius){
+      cull=near&&walls.update(eye,near,radius,lift)
       // Lettering is generated lazily. Release canvases even if the street
       // has already gone out of view by the time we walk away from it.
       for(const item of signs){
@@ -196,9 +261,9 @@ export function sceneDetail(scene,surfaces){
         const span=cover===2?2:coverage(sphere)
         if(!span)continue
         if(near&&item.bounds&&!view.intersectsBox(item.bounds))continue
-        if(near&&item.front&&item.front.distanceToPoint(eye)<-.01)continue
+        if(near&&item.front&&item.front.distanceToPoint(eye)<-.01-radius)continue
         if(!item.fixed){
-          const metres=sphere.distanceToPoint(eye)
+          const metres=sphere.distanceToPoint(eye)-radius
           const path=Math.max(0,metres)*fog
           // At 2.6 optical depths less than 0.12% survives.
           if(path>2.6)continue
@@ -218,8 +283,8 @@ export function sceneDetail(scene,surfaces){
         if(item.plant&&near&&range<=1)plants.add(item,camera,view,cull&&walls)
         if(item.stream&&near&&range<=1){
           boxes.add(item,view,cull&&walls,eye)
-          pass?.add(mesh)
         }
+        if(mesh.visible)pass?.include(mesh,item.stream)
       }
     }
     boxes.finish(pass)
@@ -228,8 +293,9 @@ export function sceneDetail(scene,surfaces){
       const cover=near?coverage(sphere):2
       mesh.visible=cover!==0&&!(cull&&walls.hidden(eye,sphere,low,high))
       if(!mesh.visible)continue
-      const d=sphere.distanceToPoint(eye)*landScale
+      const d=(sphere.distanceToPoint(eye)-radius)*landScale
       groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover===1||cull)&&view,cull&&walls,eye)
+      pass?.include(mesh)
     }
     return cull&&hidden
   }

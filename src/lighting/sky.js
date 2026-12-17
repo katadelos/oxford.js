@@ -15,9 +15,13 @@ const vertexShader=`
 export const cloudField=`
   // One lattice sample provides both density and its analytic gradient.
   // Use integer mixing for repeatable small-scale detail under camera motion.
-  vec3 billow(vec2 p) {
+  const uint east=0x27d4eb2du,south=0x165667b1u;
+  uint lattice(vec2 p){
     uvec2 i=uvec2(ivec2(floor(p)));
-    uvec4 h=(i.x+uvec4(0,1,0,1))*0x27d4eb2du+(i.y+uvec4(0,0,1,1))*0x165667b1u;
+    return i.x*east+i.y*south;
+  }
+  vec3 billow(vec2 p) {
+    uvec4 h=lattice(p)+uvec4(0u,east,south,east+south);
     h=(h^(h>>16u))*0x85ebca6bu;
     vec4 v=vec4(h^(h>>13u))*(1./4294967296.);
     vec2 f=fract(p), u=f*f*(3.-2.*f);
@@ -83,6 +87,7 @@ const fragmentShader=`
       float noise=.12*billow(q).x+.082*billow(side).x+.067*billow(turn*q*2.18).x+.041*billow(q*4.64).x;
       float mass=.69*large+noise-.492-.21*h*h-.05*exp(-h*18.);
       float alpha=smoothstep(-.028,.12,mass)*.58;
+      if(alpha==0.)continue;
       float occluder=bank(p+light)-.46-.26*h;
       float brightness=.13+.59*h+.37*(1.-smoothstep(-.09,.24,occluder))-.8*mass;
       vec3 c=mix(shade,lit,clamp(brightness,0.,1.));
@@ -121,7 +126,10 @@ const fragmentShader=`
     float direct=(1.-overcast)*smoothstep(-.02,.05,sunDir.y)*(1.-haze*.87);
     if(night>.5){
       vec2 stars=d.xz/(1.+d.y)*370.;
-      float seed=billow(floor(stars)).x;
+      // Stars use the lattice corner directly, with no interpolation.
+      uint cell=lattice(stars);
+      cell=(cell^(cell>>16u))*0x85ebca6bu;
+      float seed=float(cell^(cell>>13u))*(1./4294967296.);
       float radius=length(fract(stars)-.5);
       float star=step(.989,seed)*(1.-smoothstep(.01,.12,radius))*(seed-.989)*52.;
       // In snow the shadow projector points straight up for shelter.
@@ -140,9 +148,9 @@ const fragmentShader=`
 
     // A shallow curved deck foreshortens into banks at the horizon.
     // Rotate successive scales so the lattice has no preferred compass axis.
-    vec2 p=cloudBase(cameraPosition,d,windTime);
     if(cloud<.1)return sky;
     if(haze>.9)return mix(sky,horizon,.44);
+    vec2 p=cloudBase(cameraPosition,d,windTime);
     if(detail>.5 && cloud<.55 && night<.5){
       vec4 bankLight=cumulus(p,d,lit,glow);
       return mix(sky,sky*(1.-bankLight.a)+bankLight.rgb,visibility);

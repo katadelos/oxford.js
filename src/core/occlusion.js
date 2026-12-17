@@ -62,19 +62,22 @@ export function occlusion(){
       }
     }
   }
-  function update(eye,near){
+  let margin=0,lift=0
+  function update(eye,near,radius,height){
+    margin=radius
+    lift=height
     revision++
     if(eye.y>=ceiling)return false
     above.fill(0)
     below.fill(0)
     let active=false
     for(const wall of walls.at(eye.x,eye.z)||[]){
-      const up=wall.high-eye.y,down=eye.y-wall.low
+      const up=wall.high-eye.y-lift,down=eye.y-wall.low-lift
       if(up<=0||down<=0)continue
       const {u,v}=wall,dx=wall.x-eye.x,dz=wall.z-eye.z
       // Project onto the face normal, including on sheared boxes.
       const centre=dx*v-dz*u,offset=wall.a*v-wall.b*u
-      if(Math.abs(centre)-Math.abs(offset)<=near*wall.length)continue
+      if(Math.abs(centre)-Math.abs(offset)<=(near+margin)*wall.length)continue
       const side=Math.sign(centre*offset)
       const x=dx-side*wall.a,z=dz-side*wall.b
       // Squared distance to the farther of the two endpoints.
@@ -83,12 +86,15 @@ export function occlusion(){
       let a=Math.atan2(z-v,x-u)*scale,b=Math.atan2(z+v,x+u)*scale
       if(a-b>bins/2)b+=bins
       if(b-a>bins/2)a+=bins
-      const end=Math.floor(Math.max(a,b))
-      const start=Math.ceil(Math.min(a,b))
+      // Each endpoint subtends a cone of possible bearings as the
+      // camera moves. Only bins within the face for every eye count.
+      const trim=margin?scale*Math.asin(margin/Math.sqrt(far2-4*Math.abs(x*u+z*v))):0
+      const end=Math.floor(Math.max(a,b)-trim)
+      const start=Math.ceil(Math.min(a,b)+trim)
       // The farther intersection of the two boundary rays bounds the
       // entire interval. Using the far end of a long wall would miss
       // much of the cover provided by the near end.
-      const depth=Math.abs(x*v-z*u)+.001*wall.length
+      const depth=Math.abs(x*v-z*u)+(.001+margin)*wall.length
       let k=start&(bins-1),edge=Math.abs(cos[k]*v-sin[k]*u)
       for(let j=start;j<end;j++){
         const i=k
@@ -119,7 +125,7 @@ export function occlusion(){
   }
   function test(eye,sphere,low,high){
     const x=sphere.center.x-eye.x,z=sphere.center.z-eye.z
-    const r=sphere.radius,d=Math.sqrt(x*x+z*z),near=d-r
+    const r=sphere.radius+margin,d=Math.sqrt(x*x+z*z),near=d-r
     if(near<=0)return false
     // Fold into the first octant. Rounding the tangent to its nearest
     // sample shifts the centre by at most scale/(2*steps) bins. Widen
@@ -129,7 +135,7 @@ export function occlusion(){
     if(x<0)centre=bins/2-centre
     if(z<0)centre=-centre
     const span=spans[Math.ceil(steps*r/d)]+.006
-    const up=(high-eye.y)/near,down=(eye.y-low)/near
+    const up=(high-eye.y+lift)/near,down=(eye.y-low+lift)/near
     const end=Math.floor(centre+span)
     for(let j=Math.floor(centre-span);j<=end;){
       const i=j&(bins-1)

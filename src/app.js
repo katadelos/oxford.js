@@ -8,6 +8,7 @@ import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
 import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
 import {clementDeck} from './districts/east/stClements.js'
 import {southDeck} from './survey/grandpontSurvey.js'
+import {mobile} from './core/device.js'
 import {sceneDetail} from './core/detail.js'
 import {inValleyWater} from './water/valley.js'
 import {graphics} from './lighting/quality.js'
@@ -63,7 +64,10 @@ import {cart} from './activity/cart.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
-const renderer=new T.WebGLRenderer({canvas})
+// Let mobile WebKit present completed frames independently of scene
+// submission. Keep layout and gestures on the original canvas element.
+const buffer=mobile?canvas.transferControlToOffscreen():canvas
+const renderer=new T.WebGLRenderer({canvas:buffer})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 const air=environment(scene,renderer),{sun}=air
 const audio=soundscape(camera,air.uniforms)
@@ -620,10 +624,10 @@ renderer.setAnimationLoop(t=>{
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
   crops(camera)
-  const hidden=updateDetail(camera,sun.castShadow,canvas.height,display.range,renderer.shadowMap.needsUpdate)
+  const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,renderer.shadowMap.needsUpdate)
   if(sun.castShadow){
     const lamps=shadows.select(camera)
-    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,canvas.height)
+    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height)
     shadows.render(camera,lamps,walkers)
   }
   street?.finish()

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
 import {auroraPanorama} from './aurora.js'
-import {snowfall,movingShelter} from './snow.js'
+import {snowfall,movingShelter,nearTrain} from './snow.js'
 
 // Illustrative summer light. Bearings run clockwise from grid north.
 const times={
@@ -188,6 +188,7 @@ export function environment(scene,renderer){
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind
 // walls and roofs out of view, including when looking down from a tower.
 function rainfall({windTime,skyLight,trainFrames,cabFrame}){
+  const trainNearby={value:false}
   const vertices=new Float32Array(9000*6)
   for(let i=0;i<vertices.length;i+=6){
     for(let j=0;j<3;j++)vertices[i+j]=vertices[i+j+3]=Math.random()*32
@@ -195,7 +196,7 @@ function rainfall({windTime,skyLight,trainFrames,cabFrame}){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(vertices,3))
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,skyLight,trainFrames,cabFrame},transparent:true,depthWrite:false,
+    uniforms:{windTime,skyLight,trainFrames,trainNearby,cabFrame},transparent:true,depthWrite:false,
     vertexShader:`
       ${movingShelter}
       uniform float windTime;
@@ -203,8 +204,9 @@ function rainfall({windTime,skyLight,trainFrames,cabFrame}){
       void main(){
         vec3 velocity=vec3(1.65,-8.-position.x*.06,.64);
         vec3 p=mod(position+velocity*windTime-cameraPosition+16.,32.)-16.;
-        opacity=.28*smoothstep(.6,2.,length(p))*(1.-smoothstep(6.,16.,length(p)));
-        opacity*=outsideVehicle(cameraPosition+p);
+        float dist=length(p);
+        opacity=.28*smoothstep(.6,2.,dist)*(1.-smoothstep(6.,16.,dist));
+        if(opacity>0.)opacity*=outsideVehicle(cameraPosition+p);
         p+=float(gl_VertexID%2)*velocity*.017;
         gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
       }`,
@@ -217,6 +219,9 @@ function rainfall({windTime,skyLight,trainFrames,cabFrame}){
       }`
   })
   const drops=new T.LineSegments(geometry,material)
+  drops.onBeforeRender=(renderer,scene,camera)=>{
+    trainNearby.value=nearTrain(camera,trainFrames.value)
+  }
   drops.frustumCulled=false
   drops.visible=false
   return drops
