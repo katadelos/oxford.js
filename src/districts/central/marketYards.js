@@ -1,0 +1,236 @@
+import * as T from 'three'
+import {setts} from '../../landscape/sett.js'
+import {site} from '../../core/site.js'
+import {grid} from '../../survey/southRoads.js'
+import {gradeTerrain} from '../../landscape/terrain.js'
+import {run,face,wall,shell,pitch,sash,opening,stack,door,arch,pi,sides,brick,trim,stone,slate,oak,iron,gilt,pane} from './highSouthStone.js'
+
+const lime='#e0d2b8',tile='#854f39',green='#31433e'
+
+// OS 1873–4 town plan (published 1878), Oxford Archaeology OXGOX19
+// fig. 3, compared with the 25-inch City plate. Follow the later back
+// ranges but retain the inn yards and the narrow passage off Market St.
+// Lost roofs, service doors, stores and yard furniture are inferred.
+function range(a,b,A,B,d,h,n,c=brick,sign){
+  const s=run(a,b,A,B)
+  const rear=shell(s,d,h,d*.33,c,h>7?slate:tile)
+  for(let i=0;i<n;i++){
+    const x=((i+.5)/n-.5)*s.w
+    for(let y=4.38;y<h-.48;y+=2.8){
+      sash(s,x,y,1.06,1.43,2)
+      opening(rear,-x,y,.91,1.23,2)
+    }
+    if(i===0)door(s,x,Math.min(1.59,s.w/n-.6),2.45,green)
+    else opening(s,x,1.62,Math.min(sign?2.27:1.38,s.w/n-.54),sign?2:1.36,3,1,sign?green:oak)
+  }
+  if(h>5)stack(s,s.w/2-.84,h+d*.32,-d/2,2,brick)
+  if(sign){
+    s.box(0,3.02,.17,s.w,.79,.43,green)
+    s.sign(sign,0,3.02,.42,s.w-.38,.62,green,gilt)
+    s.box(0,3.48,.19,s.w+.09,.16,.65,trim)
+  }
+  return s
+}
+
+export function marketYards(){
+  // North side up to the narrow strip beside the west range of Jesus.
+  range(318,219.82,325,217.4,11.8,8.47,3,lime)
+  range(325,217.4,330,215.7,9.3,6.2,2)
+  range(330,215.7,339.3,212.45,12.5,9.8,3,stone)
+  range(339.3,212.45,348,209.45,16.3,8.61,3,lime)
+  range(348,209.45,354.9,207.1,10.6,6.23,2,stone)
+  range(310,208.24,321.3,204.46,10.4,5.82,4)
+  range(321.3,204.46,342.1,197.4,10.6,7.24,7,stone)
+  range(311,197.4,342.1,186.9,11.8,6.1,9,brick)
+  range(341.7,185.9,347,184.1,9.7,5.9,2,lime)
+  range(342.5,188.8,348.2,186.84,3.6,3.52,2)
+  wall(354.9,207.1,350,192,2.15)
+
+  // South side. The irregular gap beyond the vaults extends into
+  // the former coaching yard. Oxford History, Inns and hotels, Roebuck.
+  range(332.2,224.44,322.3,228,13.7,8.4,3,lime)
+  range(339.5,221.9,332.2,224.44,10.3,6.12,2)
+  range(350.3,218.06,339.5,221.9,8.35,8.22,4,stone,'ROEBUCK VAULTS')
+  range(357.2,215.63,353.2,217.04,8.4,5.5,1,brick)
+  range(370.7,210.98,360.1,214.73,10.35,6.37,3,lime)
+  range(331.4,245.7,344.3,241.2,6.6,5.79,4)
+  range(345,240.96,353.1,238.04,9.77,6.03,3,lime)
+  range(367.1,224.7,372.7,223.1,2.6,4.86,2)
+  range(367.9,237.5,374.85,235.9,12.16,5.17,2)
+  range(360.4,240.1,369.4,237.4,5.54,6.29,3,stone)
+  range(357.5,234.93,325,246.85,6.5,8.33,9,lime)
+  range(360.2,240.7,339.2,248.31,4.86,5.91,6)
+  range(339.2,248.31,327.1,252.63,4.88,6.73,4,stone)
+  range(342.5,257.14,331,260.7,3.83,4.53,3,brick)
+  range(359.4,251.91,351.31,254.41,4.36,4.31,2,stone)
+  range(369.5,246.3,377.27,243.99,8.11,4.21,3)
+  // West wall of the market follows an independent bearing.
+  range(376,245.41,377.7,253.81,3.54,4.17,2,stone)
+  range(378.5,254,384.52,280.9,1.82,4.28,7)
+  // The long outbuilding is the return of the L-shaped stable block.
+  // Separate its service court from the enclosed yard behind the High.
+  range(365.1,255.98,370.21,254.6,9.18,5.18,2,brick)
+  range(370.21,254.6,373.8,267.04,4.07,4.53,3,stone)
+  const stable=run(373.8,267.04,377.72,265.91)
+  opening(stable,0,2.42,1.27,1.2,3,1,oak)
+  wall(377.72,265.91,381.05,265,2.14)
+  wall(369.45,272.33,373.8,267.04,2.22)
+  wall(369.45,272.33,371.22,280.51,2.22)
+  wall(371.22,280.51,372.76,283.14,2.22)
+  const court=site(0,0,375.1,274.04,-.28)
+  // Paving and a shallow planted bed inside the division. The garden
+  // shown on the earlier plan may have been a working yard by 1909.
+  court.box(0,-.37,0,8.7,.88,10.4,'#a7957c')
+  court.box(0,.18,0,3.5,.33,4.62,stone)
+  court.box(0,.34,0,3.18,.063,4.29,'#685437')
+  court.block(0,0,3.5,4.62,false)
+  for(const k of sides)for(let i=-2;i<=2;i++)
+    court.ball(k*.89,.57,i*.82,.59,.33,.48,i%2?'#697541':'#576034')
+  // Open timber gates flank the passage into the Roebuck yard.
+  for(const k of sides){
+    const gate=run(352.51+k*1.17,220.84-k*.4,352.85+k*1.17,221.85-k*.4)
+    gate.box(0,1.17,0,gate.w,2.76,.14,oak)
+    gate.block(0,0,gate.w,.14,false)
+    gate.box(-.51,1.17,0,.17,3.04,.24,iron)
+    gate.beam(-.48,.18,k*.106,.48,2.32,k*.106,.095,stone)
+    for(const y of [.22,2.38])gate.box(0,y,k*.114,gate.w,.11,.11,stone)
+  }
+  range(363.1,283.01,371.22,280.51,4.42,3.94,3)
+  range(344.22,286.94,361.8,281.49,2.96,4.07,5,stone)
+  range(365.28,273.64,369.45,272.33,6.71,4.15,1)
+  wall(372.76,283.14,380,278.92,2.15)
+  wall(380,278.92,385.6,281.78,2.15)
+  goldenCross()
+}
+
+function goldenCross(){
+  // Keep one level through the carriage entrance and across the flags.
+  const bearing=-.3,c=Math.cos(bearing),t=Math.sin(bearing)
+  const yard=site(0,0,327,278.5,bearing)
+  gradeTerrain(316,250,374,293,(x,z,h)=>{
+    const [a,b]=grid(x,z)
+    const u=c*(a-327)+t*(b-278.5),v=c*(b-278.5)-t*(a-327)
+    const d=Math.max(0,-u-2,u-38,Math.abs(v)-7)
+    return yard.height+(h-yard.height)*Math.min(1,d/6)
+  })
+  const b=yard.box
+  // Ground, wheel courses and drainage channel in the carriageway.
+  const stones=new T.PlaneGeometry(36,8.66)
+  const uv=stones.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*9,uv.getY(i)*2.165)
+  const paving=new T.Mesh(stones,new T.MeshLambertMaterial({map:setts()}))
+  paving.rotation.x=-Math.PI/2
+  paving.position.set(18,.052,0)
+  paving.receiveShadow=true
+  yard.add(paving)
+  for(const k of sides)for(let i=0;i<38;i++)
+    b((i+.5)*.92,.047,k*.93,.90,.039,.3,i%3?'#a49b8a':'#afa490')
+  b(17.5,.056,0,35,.016,.11,'#675e4e')
+  const entrance=face(yard,0,0,-pi/2)
+  const e=entrance.box
+  e(0,7.28,-5.27,3.85,7.44,10.54,lime)
+  e(0,3.55,-5.27,3.89,.22,10.55,oak)
+  entrance.footprint(0,-5.27,3.89,10.54)
+  pitch(entrance,0,11,-5.27,3.85,10.54,2.38,slate,lime)
+  for(const k of sides){
+    e(k*1.87,1.41,-5.27,.69,4.37,10.55,stone)
+    entrance.block(k*1.87,-5.27,.69,10.55)
+    for(let z=0;z>=-10.5;z-=2.6){
+      e(k*1.49,1.52,z,.18,3.76,.21,oak)
+      e(k*1.5,.46,z,.29,.88,.36,stone)
+      entrance.beam(k*1.41,2.46,z,k*.74,3.33,z,.15,oak)
+    }
+  }
+  for(let z=0;z>=-10.5;z-=2.6)e(0,3.36,z,3.07,.24,.23,oak)
+  sash(entrance,0,6.34,1.41,1.58)
+  sash(entrance,0,8.96,1.41,2.05)
+  arch(entrance,0,2.45,1.52,.94,.15,.27,stone)
+  entrance.sign('GOLDEN CROSS HOTEL',0,3.96,.34,4.03,.66,green,gilt)
+  e(0,4.37,.31,4.14,.18,.7,oak)
+  e(0,4.86,.34,.16,.96,.15,gilt)
+  e(0,5.06,.34,.68,.16,.15,gilt)
+  innRanges(yard)
+  // Tether rails and mounting block along the enclosed yard.
+  for(const x of [16.25,27.41]){
+    for(const k of sides){
+      b(x+k*1.81,.54,-3.02,.19,1.31,.19,oak)
+      b(x+k*1.81,1.21,-3.02,.24,.09,.24,iron)
+    }
+    b(x,1,-3.02,3.94,.13,.13,oak)
+    yard.block(x,-3.02,3.94,.19,false)
+  }
+  for(let i=0;i<3;i++)b(11.4+i*.38,.13+i*.104,2.53,.39,.33+i*.21,.91,stone)
+  yard.block(11.78,2.53,1.14,.91,false)
+  for(const [x,z] of [[33.62,2.75],[32.78,2.74],[33.4,1.96],[11.42,-2.92]]){
+    for(const k of sides){
+      yard.cyl(x,.56+k*.23,z,k>0?.32:.389,k<0?.32:.389,.46,'#805631',12)
+      for(const dy of [.17,.38])yard.cyl(x,.56+k*dy,z,.4-dy*.14,.4-dy*.14,.058,iron,12)
+    }
+    yard.block(x,z,.71,.71,false)
+  }
+  for(const x of [10.95,23.88,34.35]){
+    b(x,3.41,-3.61,.074,.074,1.21,iron)
+    b(x,3.06,-3.08,.35,.46,.35,{gas:'#ebc585'})
+    for(const k of sides)b(x,3.06+k*.26,-3.08,.44,.09,.44,iron)
+    yard.cyl(x,3.43,-3.08,.063,.34,.21,iron,4)
+  }
+}
+function innRanges(yard){
+  // Gill, OXGOX19 (2020) §§2.2.5–7, 3.1–2 and plates 1–3.
+  // Surviving ridges checked in Earth at 346,262 and EA 1 m DSM–DTM.
+  // Enclosed northern range, no modern passage to the Covered Market.
+  const north=face(yard,22.6,-4.1)
+  north.w=25.4
+  const rear=shell(north,7.88,6.29,3.41,lime,tile)
+  for(let i=-4;i<=4;i++){
+    const x=i*2.76
+    opening(north,x,4.51,1.78,1.48,3,1,oak)
+    sash(rear,x,4.46,1.13,1.36,2)
+    if(i===-3||i===1||i===4)door(north,x)
+    else opening(north,x,1.67,1.63,1.55,3,1,oak)
+    north.box(x-1.32,4.61,.06,.16,3.26,.2,oak)
+    if(i%3===0)stack(north,x,9.44,-3.91,2,brick)
+  }
+  for(const y of [3.02,6.08])north.box(0,y,.091,25.47,.19,.23,oak)
+  const end=face(yard,35.1,-1.65,-pi/2)
+  end.w=15.26
+  shell(end,7.05,5.79,2.55,stone,slate)
+  for(let i=-2;i<=2;i++){
+    sash(end,i*2.94,4.22,1.2,1.53)
+    if(i===0)door(end,0,2.25,2.63)
+    else sash(end,i*2.94,1.62,1.17,1.45)
+  }
+  for(const [x,w,h] of [[14.08,8.36,8.78],[20.78,5.04,8.27],[25.82,5.04,8.27],[30.24,3.8,7.86]]){
+    const s=face(yard,x,3.67,pi)
+    s.box(0,h/2-.42,-3.41,w,h+.84,6.82,lime)
+    s.block(0,-3.41,w,6.82)
+    const g=face(s,0,-3.41,pi/2)
+    pitch(g,0,h,0,6.84,w,w*.39,tile,lime)
+    for(const k of sides)s.beam(k*w/2,h,.11,0,h+w*.39,.11,.18,oak)
+    const u=x<16?-1.34:0
+    if(x<16){
+      sash(s,1.56,10.03,1.23,1.26)
+      door(s,2.44)
+      for(const y of [4.36,7.13])sash(s,2.44,y,1.12,1.66)
+    }
+    for(const y of [4.36,7.13]){
+      if(w<4){sash(s,0,y,1.19,1.56);continue}
+      s.box(u,y,.32,2.38,2.25,.66,lime)
+      const bay=face(s,u,.65)
+      opening(bay,0,y,2.08,1.69,3,1,oak)
+      arch(bay,0,y+.45,.35,.38,.23,.074,trim)
+      for(const k of sides){
+        s.box(u+k*1.21,y,.33,.06,1.56,.48,pane)
+        s.box(u,y+k*1.14,.39,2.58,.16,.88,oak)
+      }
+    }
+    const ground=face(s,u,x<22?.45:0)
+    if(x<22)s.box(u,1.38,.21,3.52,3.12,.45,lime)
+    sash(ground,0,1.71,2.32,1.99,4)
+    stack(s,w/2-.71,h+.97,-4.63,2,brick)
+  }
+  const link=face(yard,33.62,3.67,pi)
+  link.w=2.96
+  shell(link,6.7,5.53,1.91,brick)
+  door(link,0);sash(link,0,4.28,1.04,1.46)
+}

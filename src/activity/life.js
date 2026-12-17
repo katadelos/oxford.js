@@ -5,9 +5,8 @@ import {crossStreets} from '../survey/stCrossSurvey.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
-import {marketRoads} from '../survey/marketSurvey.js'
+import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
-import {marketAngle,marketGrid} from '../core/site.js'
 import {world,angle,aldatesLine,broad,newWalk} from '../survey/southRoads.js'
 import * as THREE from 'three'
 
@@ -77,12 +76,11 @@ export function life(s,elevation) {
   function inMarket(x,z,heading,vendor=false,distance=0){
     person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,distance)
   }
-  for(let x of [-21,-7,7,21]){
+  for(const [row,x] of aisles.entries()){
     for(const d of [-1,1]){
-      for(const z of [-36,-22,-15,2,15,28]){
-        if(x===21&&z< -33)continue
-        inMarket(x+2.86*d,z,-d*Math.PI/2,true)
-        if((x+z)%3===0)inMarket(x+1.31*d,z,d*Math.PI/2)
+      for(const z of [-39,-25,-18,4,15,23]){
+        inMarket(x+3.57*d,z,-d*Math.PI/2,true)
+        if((row+z)%3===0)inMarket(x+1.31*d,z,d*Math.PI/2)
       }
       inMarket(x+.65*d,7*d,0,false,20)
       inMarket(x+.65*d,-23*d,0,false,7)

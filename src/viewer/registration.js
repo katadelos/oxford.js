@@ -2,18 +2,23 @@ import {norhamEastViews} from '../districts/north/norhamEast.js'
 import {bradmoreVillasViews} from '../districts/north/bradmore.js'
 import {norhamNorthViews} from '../districts/north/norhamNorth.js'
 import {norhamSouthViews} from '../districts/north/norhamSouth.js'
-// British National Grid metres from SP 51000 06500. These are street views
-// and rigid plot baselines. No model vertex is projected onto a control grid.
+// British National Grid metres from SP 51000 06500. Headings clockwise from north.
 import {crossViews} from '../survey/stCrossSurvey.js'
 import {mansfieldViews} from '../colleges/mansfield.js'
 import {manchesterViews} from '../colleges/manchester.js'
 import {somervilleViews} from '../colleges/somerville.js'
 import {norhamViews} from '../districts/north/norham.js'
-import {site} from '../core/site.js'
+import {marketHighViews} from '../districts/central/high.js'
+import {marketGrid,aisles} from '../survey/marketSurvey.js'
 
 export const townViews=[
-  ['Covered Market',400.63875,260.42925,347.567],
-  ['Fish market',372,205,94,1.7,11],
+  ['Covered Market',...marketGrid(aisles[1],17),347.57,1.7,5],
+  ['Fish market',...marketGrid(-21.5,-45.2),99,1.7,13],
+  ['Market clock',...marketGrid(-19,-4),77.57,1.7,14],
+  ['Central cross avenue',...marketGrid(17,-10),257.57,1.7,11],
+  ['Market Street',397,187.8,98,1.7,11],
+  ['Covered Market from above',...marketGrid(0,81),347.57,92,-46],
+  ...marketHighViews,
   ['High Street',384,309,57],
   ['Carfax',333,323,341,1.7,10],
   ['Carfax Tower',337,323,270,1.7,19],
@@ -47,7 +52,10 @@ export const townViews=[
   ['Frewin Court',275,211.3,248,1.7,6],
   ['Frewin Hall',192,249,20,1.7,9],
   ['Union from above',202,260,5,90,-54],
-  ['Golden Cross',314,274,65],
+  ['Golden Cross',317,281.3,73,1.7,6],
+  ['Golden Cross yard',344,271,127,1.7,18],
+  ['The Turl shops',456.9,217,301,1.7,16],
+  ['Market yard',441,186,253,1.7,4],
   ['Pembroke College',329.1,508.8,188,1.7,20],
   ['Pembroke Old Quad',337,545,333,1.73,20],
   ['Pembroke Chapel Quad',271,535,54,1.73,12],
@@ -128,13 +136,3 @@ export const townViews=[
   ['Ship Street',284,144,74],
   ['Rooftops',392,350,5,83,-39]
 ]
-
-// Each row of coordinates describes a straight run between bends. The
-// station gives the division along that run in the architectural draught.
-export function baseline(x,z,station,line){
-  let i=1
-  while(i<line.length-1&&line[i][0]<station)i++
-  const [p,a,b]=line[i-1],[q,A,B]=line[i]
-  const t=(station-p)/(q-p)
-  return site(x,z,a+t*(A-a),b+t*(B-b),Math.atan2(B-b,A-a)-Math.PI/2)
-}

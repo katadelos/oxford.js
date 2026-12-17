@@ -45,6 +45,7 @@ import {surveyPoint} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving} from './core/scene.js'
 import {hall} from './districts/central/hall.js'
+import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
 import {streets} from './districts/central/streets.js'
 import {cart} from './activity/cart.js'
@@ -60,7 +61,7 @@ gradeRail()
 gradeFerry()
 gradeHeadington()
 gradeBackbone()
-hall();streets();high();cart()
+hall();streets();high();marketEast();cart()
 radcliffe(s);highSouth(s);highNorth(s)
 newCollege(s);holywell(s);longwallStreet(s);magdalenCollege(s)
 rosePlots(s);botanic(s)

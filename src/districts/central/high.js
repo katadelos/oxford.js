@@ -1,8 +1,18 @@
+import {salterBank} from './salterBank.js'
+import {marketAngle,marketGrid,portals} from '../../survey/marketSurvey.js'
+import {mitre,backElevation,passageFittings} from './marketHigh.js'
 import {carfax} from './carfax.js'
 import {site} from '../../core/site.js'
 
-// The High. Nos 10–16 follow the occupier tables in Stephanie Jenkins,
-// Oxford History, The High. Shop displays and neighbouring trades are inferred.
+// The High in 1909. Stephanie Jenkins, Oxford History, The High Nos 1–18:
+// Mowbray replaced Standen at No. 9 this year, Johnson and Bradbury share
+// No. 13 and Slatter & Rose have moved to 16. Shop displays are inferred.
+export const marketHighViews=[
+  ['Market Parade',419,303,330,1.78,16],
+  ['Market passage',...marketGrid(portals[2],49),347.57,1.67,3],
+  ['Mitre Hotel',446,297,14,1.7,13],
+  ['Lloyds Bank',330,321,48,1.69,18]
+]
 export function high() {
   const cream='#e1d4b8', stone='#c3ad89', dark='#34302a', gilt='#e6ca86', slate='#505157'
   const paint=['#2b4740','#632f28','#304052','#534335','#303537']
@@ -29,20 +39,15 @@ export function high() {
     for(const v of [-1.19,1.19])b(0,v,.54,3.35,.14,1,stone)
     if(cap)pediment(s,x,y+1.27,z+.79*side,3.23,.72,side,stone)
   }
-  // Individual pre-bank plots. Numbers identify street addresses, including
-  // the paired shops where the 1897 proprietor occupied two adjacent units.
-  // Frontages are fitted to marketSurvey ties using the 1772 widths where
-  // recorded. The 1900 engraving supplies the lost corner return at No. 1.
-  // Modern DSM ridge bands constrain surviving ranges, not later bank sites.
+  // Addresses, including paired shops. Widths are apportioned from
+  // the recorded plot group and the 1772 widths where applicable.
   const premises={
-    1: ['A. SAVAGE',3,3,13.22,'#dfd2bb','#2c453f','stationer',true],
-    2: ['SLATTER & ROSE',3,4,12.67,'#d7c8ac','#533332','books'],
     4: ['GILL & CO.   •   IRONMONGERS',3,5,13.47,'#b79e7c','#263732','iron'],
     6: ['W. CLEAVER',3,2,12.86,'#d4c9b3','#4d392f','boots'],
     7: ['H. M. J. UNDERHILL',3,3,12.86,'#d4c9b3','#314332','tea',true],
     8: ['S. KING & SON',3,1,12.22,'#beaa8c','#303e50','china'],
-    9: ['STANDEN & CO.',3,3,13.02,'#d1b69b','#514239','tailor',true],
-    10:['CITY  DRAPERY  STORES',3,6,13.04,'#ded7c8','#503432','drapery',true],
+    9: ['A. R. MOWBRAY & CO.',3,3,13.02,'#d1b69b','#514239','books',true],
+    10:['CHARLES  WEBBER',3,6,13.04,'#ded7c8','#503432','drapery',true],
     143:['WYATT & JACKSON',3,3,12.88,'#a57d64','#364339','cloth',true],
     142:['MORRELL’S',3,2,12.02,'#d0b797','#413933','beer',true],
     141:['H. ANDREWS',2,3,10.74,'#cebda1','#5b382c','saddles'],
@@ -76,13 +81,14 @@ export function high() {
     const no=name,spec=premises[no],trade=spec?.[6]
     if(spec)name=spec[0]
     const i=index++
-    const bank=name.includes('COUNTY'), draper=name.includes('DRAPERY'), hotel=name.includes('MITRE')
-    const color=spec?.[5]??paint[i%5], wall=spec?.[4]??((parade||hotel)?'#cab89a':walls[(i*3)%5])
-    const floors=spec?.[1]??((parade||hotel)?2:2+(i%3===1||bank?1:0)), h=spec?.[3]??4+floors*2.95+((parade||hotel)?0:[.22,.64,-.12,.36][i%4])
+    const bank=name.includes('COUNTY'), draper=no===10
+    const color=spec?.[5]??paint[i%5], wall=spec?.[4]??(parade?'#cab89a':walls[(i*3)%5])
+    const floors=spec?.[1]??(parade?2:2+(i%3===1||bank?1:0)), h=spec?.[3]??4+floors*2.95+(parade?0:[.22,.64,-.12,.36][i%4])
     const box=(u,y,t,W,H,D,c)=>s.box(x+u,y,z+t*side,W,H,D,c)
     box(0,h/2-.35,-depth/2,w,h+.7,depth,wall)
     s.block(x,z-side*depth/2,w,depth)
     roof(s,x,z-side*depth/2,w,depth,h,wall)
+    if(side===1)backElevation(s,x,z-depth,w,h)
     for(const d of [-1,1]){
       const u=d*(w/2-.43)
       box(u,h+1.34,-6,.72,3.15,1.43,'#96573d')
@@ -93,7 +99,7 @@ export function high() {
     box(0,h+.31,0,w,.44,.33,wall)
     box(0,h+.56,0,w,.1,.46,cream)
     if(spec){
-      if(no===1||no===143){
+      if(no===143){
         // Wrap the shop and upper sash windows round into the crossing.
         const left=x-w/2
         for(const y of [3.88,6.91,9.88,h-.17,h+.08]){
@@ -115,7 +121,7 @@ export function high() {
           for(let j=-2;j<=2;j++)s.box(left-.28,1.85,p+j*.49,.09,2.49,.054,cream)
           for(const y of [.62,1.47,2.23,3.03])s.box(left-.28,y,p,.14,.069,2.65,cream)
         }
-        s.sign(no===1?'STATIONERY    •    A. SAVAGE    •    POST CARDS':'WYATT & JACKSON     •     DRAPERS',left-.26,3.4,z-side*depth/2,depth-.33,.58,color,gilt,-Math.PI/2)
+        s.sign('WYATT & JACKSON     •     DRAPERS',left-.26,3.4,z-side*depth/2,depth-.33,.58,color,gilt,-Math.PI/2)
       }
       if(no===137||no===130){
         const n=no===137?1:2, oak='#312e2b'
@@ -170,7 +176,7 @@ export function high() {
         for(let j=0;j<19;j++)box(d*(w/2-.21),4.18+j*.46,.11,j%2?.46:.72,.39,.29,cream)
         if(draper)for(let row=0;row<2;row++)oriel(s,x+d*w*.241,5.56+row*2.95,z,side,row===1)
       }
-    }else if(!spec&&!hotel&&!parade){
+    }else if(!spec&&!parade){
       if(i%4===0){
         pediment(s,x,h+.54,z,w,2.95,side,wall)
         box(0,h+1.45,.23,.93,1.19,.17,cream)
@@ -242,14 +248,14 @@ export function high() {
             s.cyl(x+p,y+.172,z-.323,.084,.105,.344,trade==='dairy'?cream:['#73513c','#41504a','#653036'][j+1])
             s.cyl(x+p,y+.374,z-.323,.057,.057,.07,stone)
             box(p,y+.175,.426,.126,.116,.021,cream)
-          }else if(name==='A. SAVAGE'||name.includes('SLATTER')||name.includes('BOOKSELLER')){
+          }else if(trade==='books'||name.includes('SLATTER')||name.includes('BOOKSELLER')){
             for(let t=-2;t<=2;t++){
               const h=.214+.041*((k+3+j+t+2)%4)
               const a=p+t*pane*.049
               box(a,y+h/2,.319,pane*.045,h,.126,['#674039','#283c33','#815036','#353640'][(j+t+k+4)%4])
               box(a,y+h*.69,.39,pane*.044,.018,.01,gilt)
             }
-          }else if(trade==='cloth'||trade==='tailor'||name.includes('SLADE')||draper||name.includes('TAILOR')){
+          }else if(trade==='cloth'||trade==='tailor'||name.includes('JOHNSON')||draper||name.includes('TAILOR')){
             const cloth=['#bc8b78','#826772','#cbbba3','#76634a','#47656a'][(k+j+r+2)%5]
             s.cyl(x+p,y+.12,z+side*.29,.025,.047,.24,gilt)
             s.cyl(x+p,y+.26,z+side*.29,.175,.18,.025,cloth)
@@ -259,7 +265,7 @@ export function high() {
             s.cyl(x+p,y+.148,z+side*.302,.083,.09,.296,'#3f5232')
             s.cyl(x+p,y+.358,z+side*.302,.035,.044,.127,'#354832')
             s.cyl(x+p,y+.152,z+side*.302,.092,.093,.123,gilt)
-          }else if(name.includes('WEBB')||name.includes('PAYNE')){
+          }else if(name.includes('PAYNE')){
             s.cyl(x+p,y+.083,z+side*.313,.024,.11,.166,gilt)
             s.cyl(x+p,y+.252,z+side*.313,.133,.043,.179,'#c9c6b5')
           }else if(trade==='china'||name.includes('GREATBATCH')||(!spec&&i%4===0)){
@@ -278,7 +284,6 @@ export function high() {
       for(const y of [.21,3.04])box(u,y,.34,.28,.23,.37,color)
     }
     for(const y of [.6,2.48,3.12,3.78])box(0,y,.32,w,.1,.33,color)
-    if(hotel)s.sign('MITRE   HOTEL',x,7.16,z+.32,w-.9,.67,wall,'#694738')
     if(name)s.sign(name,x,3.45,z+side*.4,w-.36,.57,color,gilt,side===1?0:Math.PI)
     if(spec?spec[7]:((i%3===1&&!bank)||parade)){
       const count=Math.round(w*2)
@@ -307,27 +312,58 @@ export function high() {
     }
   }
 
-  // The four avenues meet the south edge of the hall on 14 m centres.
-  // Carry the same bearing through to the High and preserve the 4 m portals.
-  const depth=19.4, market=site(0,50-depth,411.35,276.5,-.217)
-  const front=u=>[411.35+u*Math.cos(.217)+depth*Math.sin(.217),
-                   276.5-u*Math.sin(.217)+depth*Math.cos(.217)]
-  row(339,312,...front(-23),1,[
-    [7,1,15],[8.6,2,15],[11.2,4,17],[5.4,6,17],[6.4,7,17],[3.83,8,16],[6.5,9,depth]
+  // OS 25-inch city plate, including Salter’s rounded Carfax corner.
+  const market=site(0,35,...marketGrid(0,35),marketAngle)
+  const front=51.6, shoulder=41.8, depth=front-shoulder
+  const [first,second,third,fourth]=portals
+  const [a,b]=marketGrid(first-2,front)
+  const bearing=Math.atan2(b-311.2,a-340.1)
+  const yard=site(0,0,340.1,311.2,bearing)
+  salterBank(yard)
+  row(340.1+17.14*Math.cos(bearing),311.2+17.14*Math.sin(bearing),a,b,1,[
+    [11.2,4,12.3],[5.4,6,14.5],[6.4,7,15],[3.83,8,20.4],[6.5,9,17.1]
   ])
-  shop(market,10,10,1,depth,-14,50)
-  shop(market,5,'A. SLADE   •   MILLINER',1,depth,-2.5,50,true)
-  shop(market,5,'G. T. JONES',1,depth,2.5,50,true)
-  shop(market,5,'GREATBATCH',1,depth,11.5,50,true)
-  shop(market,5,'WEBB   •   JEWELLER',1,depth,16.5,50,true)
-  row(...front(23),458,283,1,[[5,'WINES',18],[11,'THE   MITRE   HOTEL',18],[5,'COFFEE ROOMS',14]])
-  pediment(market,7,10.54,50.1,14.78,3.71,1,'#cbb997')
-  market.cyl(7,12.08,50.28,1.16,1.16,.18,cream,36,0,Math.PI/2)
-  market.cyl(7,12.08,50.39,.97,.97,.09,dark,36,0,Math.PI/2)
-  market.box(7,11.57,50.49,2.5,1.06,.2,'#cbb997')
-  market.box(7,12.5,50.48,.09,.95,.09,cream)
-  market.box(7,12.07,50.62,2.49,.11,.23,cream)
+  // Low, long workrooms behind Gill's, with a small light court between.
+  for(const [x,w,d,h] of [[19.46,4,5.9,6.2],[27.91,3.9,5.6,4.3],[32.94,6,3.35,7.4],[39.55,7.1,4.74,7.7]]){
+    const z=x<30?-12.2:x<36?-14.4:-14.9
+    yard.box(x,h/2-.35,z-d/2,w,h+.7,d,'#a27155')
+    yard.block(x,z-d/2,w,d)
+    roof(yard,x,z-d/2,w,d,h,stone)
+    backElevation(yard,x,z-d,w,h)
+  }
+  // Keep the light well open below the ironmonger's rear windows.
+  yard.box(23.72,-.17,-15.48,4.58,.41,6.64,'#958671')
+  yard.box(23.72,.82,-18.61,4.72,2.54,.26,'#a47152')
+  yard.box(23.72,2.13,-18.61,4.84,.13,.37,stone)
+  yard.block(23.72,-18.61,4.72,.26)
+  for(const x of [21.54,22.52,23.5]){
+    yard.box(x,.51,-17.85,.89,.96,.84,'#815630')
+    yard.box(x,.99,-17.85,.93,.07,.9,'#a17545')
+    yard.block(x,-17.85,.89,.84,false)
+  }
+  // Shop divisions between each pair of passage party walls.
+  const parade=(a,b,tenants)=>{
+    const w=(b-a)/tenants.length
+    tenants.forEach((name,i)=>shop(market,w,name,1,depth,a+w*(i+.5),front,name!==10))
+  }
+  parade(first+2,second-2,[10])
+  parade(second+2,third-2,['JOHNSON BROS.  •  DYERS','G. T. JONES'])
+  parade(third+2,fourth-2,['GREATBATCH','SLATTER & ROSE'])
+  mitre(market,fourth+2,front)
+  passageFittings(market,portals,shoulder,front)
+  // Oxford History, Market: 1904 photograph and Matthison c.1903.
+  // The hotel's upper rooms continue over the two eastern shops.
+  market.sign('MITRE  HOTEL',(third+fourth)/2,7.11,front+.09,fourth-third-4.25,.78,'#cab89a','#684e37')
+  market.gable(third,10.38,front-3,6,3.71,14.78,slate,Math.PI/2)
+  pediment(market,third,10.54,front+.1,14.78,3.71,1,'#cbb997')
+  market.cyl(third,12.08,front+.28,1.16,1.16,.18,cream,36,0,Math.PI/2)
+  market.cyl(third,12.08,front+.39,.97,.97,.09,dark,36,0,Math.PI/2)
+  market.box(third,11.57,front+.49,2.5,1.06,.2,'#cbb997')
+  market.box(third,12.5,front+.48,.09,.95,.09,cream)
+  market.box(third,12.07,front+.62,2.49,.11,.23,cream)
 
+  // Independent palette sequence for the opposite side of the High.
+  index=15
   // Returns on St Aldate’s meet the shops at 334,346 and the former
   // savings bank at 348.6,344. Leave the two passage mouths clear.
   row(318,339,329,333,-1,[[12,'BOFFIN',13.93]])
@@ -342,20 +378,21 @@ export function high() {
   row(453,303,460,301,-1,[[7,'LONDON & COUNTY BANK',11]])
   row(467,299,506,292,-1,[[6,'GROCERS',14],[6,'GLASS & CHINA',14],[5,'FLORIST',14],[6,'CONFECTIONER',16],[6,'MERCER',16],[5,'WINES',13],[6,'TAILOR',13]])
 
-  for(const x of [-21,-7,7,21]){
-    const s=market, mid=50-depth/2
-    const bays=[50-depth+.3,35.6,40.4,45.2,49.9]
-    const h=x===-21?13.19:9.9
-    s.box(x,(h+3.98)/2,mid,4,h-3.98,depth,x===-21?'#d8cfc0':'#c9b698')
+  for(const x of portals){
+    const s=market, mid=front-depth/2
+    const bays=[shoulder+.1,front-depth/2,front-.22]
+    const h=x===first?13.19:9.9
+    s.box(x,(h+3.98)/2,mid,4,h-3.98,depth,x===first?'#d8cfc0':'#c9b698')
     roof(s,x,mid,4,depth,h,stone)
-    s.box(x,h+.31,50,4,.44,.33,stone)
-    s.box(x,h+.56,50,4,.1,.46,cream)
-    for(const y of [4,h-.2,h+.13])s.box(x,y,50.13,4,.18,.38,cream)
-    for(const y of [5.6,8.36]){
-      s.box(x,y,50.06,1.45,1.94,.14,cream)
-      s.box(x,y,50.15,1.26,1.75,.06,'#444e52')
-      s.box(x,y,50.21,.05,1.75,.07,cream)
-      s.box(x,y,50.21,1.26,.07,.07,cream)
+    s.box(x,h+.31,front,4,.44,.33,stone)
+    s.box(x,h+.56,front,4,.1,.46,cream)
+    for(const y of [4,h-.2,h+.13])s.box(x,y,front+.13,4,.18,.38,cream)
+    if(x!==first){
+      const y=8.36
+      s.box(x,y,front+.06,1.45,1.94,.14,cream)
+      s.box(x,y,front+.15,1.26,1.75,.06,'#444e52')
+      s.box(x,y,front+.21,.05,1.75,.07,cream)
+      s.box(x,y,front+.21,1.26,.07,.07,cream)
     }
     for(const d of [-1,1]){
       s.box(x+d*1.9,1.625,mid,.2,4.55,depth,'#a68b70')
@@ -372,35 +409,35 @@ export function high() {
         s.beam(x+1.76*Math.cos(a),3.21+.48*Math.sin(a),z+.24,x+1.76*Math.cos(b),3.21+.48*Math.sin(b),z+.24,.22,cream)
       }
     }
-    if(x===-21){
+    if(x===first){
       for(const y of [5.51,8.57]){
-        s.box(x,y,50.43,3.89,2.66,.78,cream)
+        s.box(x,y,front+.43,3.89,2.66,.78,cream)
         for(const j of [-1.5,-.5,.5,1.5]){
-          s.box(x+j*.91,y,50.86,.8,2.16,.09,'#354346')
-          for(const d of [-1,0,1])s.box(x+j*.91,y+d*.54,50.93,.81,.05,.06,cream)
+          s.box(x+j*.91,y,front+.86,.8,2.16,.09,'#354346')
+          for(const d of [-1,0,1])s.box(x+j*.91,y+d*.54,front+.93,.81,.05,.06,cream)
         }
-        s.box(x,y-1.27,50.56,4.05,.18,1.04,stone)
+        s.box(x,y-1.27,front+.56,4.05,.18,1.04,stone)
       }
       for(let j=0;j<16;j++){
         const a=j*Math.PI/16,b=a+Math.PI/16
-        s.beam(x+.86*Math.cos(a),9+.86*Math.sin(a),51,x+.86*Math.cos(b),9+.86*Math.sin(b),51,.139,cream)
+        s.beam(x+.86*Math.cos(a),9+.86*Math.sin(a),front+1,x+.86*Math.cos(b),9+.86*Math.sin(b),front+1,.139,cream)
       }
-      pediment(s,x,9.93,50.82,4.09,.93,1,stone)
+      pediment(s,x,9.93,front+.82,4.09,.93,1,stone)
       for(const d of [-1,1]){
-        s.box(x+d*.9,11.75,50.16,1.13,1.59,.19,dark)
-        s.box(x+d*.9,11.75,50.28,1.13,.054,.05,cream)
+        s.box(x+d*.9,11.75,front+.16,1.13,1.59,.19,dark)
+        s.box(x+d*.9,11.75,front+.28,1.13,.054,.05,cream)
       }
-      s.box(x,13.11,50.17,4,.32,.52,cream)
+      s.box(x,13.11,front+.17,4,.32,.52,cream)
     }else{
-      oriel(s,x,5.56,50,1,true)
-      for(let j=-5;j<=5;j++)s.cyl(x+j*.286,4.25,50.98,.066,.086,.49,stone)
-      s.box(x,4.51,50.99,3.36,.105,.17,cream)
+      oriel(s,x,5.56,front,1,true)
+      for(let j=-5;j<=5;j++)s.cyl(x+j*.286,4.25,front+.98,.066,.086,.49,stone)
+      s.box(x,4.51,front+.99,3.36,.105,.17,cream)
       for(const d of [-1,1]){
-        s.cyl(x+d*1.82,1.465,50.27,.148,.212,4.23,cream)
-        for(const y of [.28,3.51])s.cyl(x+d*1.82,y,50.27,.26,.28,.215,stone)
+        s.cyl(x+d*1.82,1.465,front+.27,.148,.212,4.23,cream)
+        for(const y of [.28,3.51])s.cyl(x+d*1.82,y,front+.27,.26,.28,.215,stone)
       }
     }
-    s.sign('MARKET',x,3.82,50.59,3.22,.43,'#233a34',gilt)
+    s.sign('MARKET',x,3.82,front+.59,3.22,.43,'#233a34',gilt)
   }
 
   carfax()

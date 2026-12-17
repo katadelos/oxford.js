@@ -1,46 +1,21 @@
 import {cornmarketWest} from './cornmarketWest.js'
-import {site,addAtLevel} from '../../core/site.js'
-import {baseline} from '../../viewer/registration.js'
+import {addAtLevel} from '../../core/site.js'
+import {run,shell,sash,door,stack,pi,brick} from './highSouthStone.js'
+import {marketYards} from './marketYards.js'
 import * as T from 'three'
 // Frontages are interpreted from Oxford History's Cornmarket listings and
 // Oxford Heritage Walks vol. 2. Trades illustrate the period.
 export function streets() {
-  // Anchors for the shop lines either side of the highway. The site rotation
-  // is constant across the full depth of a house, including its rear range.
-  const eastLine=[[-116.5,278,151],[-79,292,187],[-43,306.5,224],[-35,310,232],[-3,323,266],[3,325,273],[35,334,302]]
-  const marketCorner=site(61,-43,432,167,-.294)
-  const passage=site(-76,0,324,270,-.411)
-  function anchor(x,z){
-    if(x===-76&&z>=-116.5)return baseline(x,z,z,eastLine)
-    if(x< -39&&Math.abs(z)<5)return passage
-    if(x===61&&z> -36)return baseline(x,z,z,[[-35,433,176],[26,456,250],[50,458,283]])
-    if(x===69&&z> -36)return baseline(x,z,z,[[-35,444,173],[26,466,248],[50,464,282]])
-    if(z===-35)return site(x,z,308+(x+76)*.95,232-(x+76)*.32,-.32)
-    if(z===-43&&x< -21)return site(x,z,306+(x+76)*.95,224-(x+76)*.32,-.32)
-    if(z===-116.5&&x< -21)return site(x,z,278+(x+76)*.96,151-(x+76)*.28,-.28)
-    if(z===-123.5)return site(x,z,286+(x+65)*.99,136-(x+65)*.295,-.29)
-    return marketCorner
-  }
   const stone='#c2ae87', ashlar='#d9c8a5', slate='#534f50', wood='#4a3328', cream='#ede1c4', glass='#354044'
   const paints=['#293932','#632e26','#24374a','#514033','#274a45']
   const walls=['#aa6449','#dbc7a3','#ccad87','#90533e','#ddd1bb','#bfa58a','#d4b58e']
   const names=['STATIONER','GROCER','DRAPER','HATTER','IRONMONGER','WATCHMAKER','CHEMIST','BOOT MAKER','TEA DEALER','BOOKSELLER','TAILOR','TOBACCONIST','CONFECTIONER','HOSIER','OUTFITTER']
   const windows=[]
-  let serial=23 // Keep the palette of the remaining east-side houses.
+  let serial=23
   // Local u runs right looking at the building, f points out into the street.
-  function front(x,z,turn,s=anchor(x,z)) {
-    const a=turn*Math.PI/2, c=Math.round(Math.cos(a)), d=Math.round(Math.sin(a))
-    const X=(u,f)=>x+c*u+d*f, Z=(u,f)=>z-d*u+c*f
-    function b(u,y,f,w,h,l,col,pitch=0) {
-      s.box(X(u,f),y,Z(u,f),w,h,l,col,a,0,pitch)
-    }
-    function solid(u,w,l,h,col) {
-      b(u,h/2-.34,-l/2,w,h+.68,l,col)
-      s.block(X(u,-l/2),Z(u,-l/2),c?w:l,c?l:w)
-    }
-    function sign(text,u,y,f,w,h,col,ink) {
-      s.sign(text,X(u,f),y,Z(u,f),w,h,col,ink,a)
-    }
+  function front(s){
+    const b=(u,y,f,w,h,l,col,pitch=0)=>s.box(u,y,f,w,h,l,col,0,0,pitch)
+    const sign=s.sign
     function pane(u,y,w,h,trim,lights) {
       b(u,y,.055,w+.21,h+.2,.15,trim)
       b(u,y,.14,w,h,.05,glass)
@@ -49,24 +24,24 @@ export function streets() {
       for(let i=1;i<lights;i++) b(u-w/2+w*i/lights,y,.18,.055,h,.043,trim)
     }
     function line(x1,y1,x2,y2,f,w,col) {
-      s.beam(X(x1,f),y1,Z(x1,f),X(x2,f),y2,Z(x2,f),w,col)
+      s.beam(x1,y1,f,x2,y2,f,w,col)
     }
     function gable(u,width,base,rise,col) {
-      s.gable(X(u,-.35),base,Z(u,-.35),.79,rise,width,col,a+Math.PI/2)
+      s.gable(u,base,-.35,.79,rise,width,col,pi/2)
       for(let i of [-1,1]) line(u+i*width/2,base,u,base+rise,.1,.23,ashlar)
     }
     function house(w,l,name,frame,style='',levels) {
       const k=serial++, paint=paints[(k*3)%5], col=frame?cream:walls[k*5%7]
       const floors=levels??[2,2,3,2,1,2,3][k%7], h=3.65+floors*2.93+(k%3)*.23
-      solid(0,w,l,h,col)
-      const depth=Math.min(l,11)
-      for(const side of [-1,1]) b(0,h+depth*.135,-depth/2+side*depth/4,w, .22,depth*.59,k%3?slate:'#73483a',side*.50)
-      s.gable(X(0,-depth/2),h,Z(0,-depth/2),w-.06,depth*.27,depth,col,a)
-      b(0,h,-.05,w,.29,.57,frame?wood:ashlar)
-      const ch=w/2-.64
-      b(ch,h+2,-depth/2,.89,4.3,1.45,'#85513b')
-      b(ch,h+4.1,-depth/2,1.03,.17,1.59,'#ae7758')
-      for(let i=-1;i<2;i++) s.cyl(X(ch,-depth/2+i*.44),h+4.48,Z(ch,-depth/2+i*.44),.135,.175,.65,'#9b5438')
+      const rear=shell(s,l,h,Math.min(3.1,l*.26),col,k%3?slate:'#73483a')
+      const backBays=Math.floor(w/2.1)
+      for(let i=0;i<backBays;i++){
+        const u=((i+.5)/backBays-.5)*w
+        for(let j=0;j<floors;j++)sash(rear,u,5+j*2.93,1.04,1.53,2)
+        if(!i)door(rear,u,1.02,2.28)
+        else sash(rear,u,1.71,.96,1.2,2)
+      }
+      stack(s,w/2-.72,h+2.9,-l/2,3,brick)
       const n=Math.max(2,Math.round(w/2.65))
       for(let j=0;j<floors;j++){
         if(frame) {
@@ -125,7 +100,7 @@ export function streets() {
         b(0,4.46,1.34,w,.067,.069,wood)
         for(let j=.08;j<w;j+=.17)b(j-w/2,4.03,1.34,.036,.84,.036,wood)
       }
-      const door=k%2?1:-1,entrance=door*(w/2-.96)
+      const sideOfDoor=k%2?1:-1,entrance=sideOfDoor*(w/2-.96)
       b(entrance,1.38,.07,1.34,2.76,.16,wood)
       b(entrance,1.71,.17,1.02,1.66,.053,glass)
       b(entrance,.53,.19,.95,.52,.063,paint)
@@ -134,22 +109,22 @@ export function streets() {
       b(0,3.04,.33,w,.78,.76,paint)
       b(0,3.47,.44,w,.16,.99,wood)
       sign(trade,0,3.04,.72,w-.39,.66,paint,'#f2d59e')
-      for(const u of [w/2-.14,.14-w/2,entrance-door*.78]){
+      for(const u of [w/2-.14,.14-w/2,entrance-sideOfDoor*.78]){
         b(u,1.41,.4,.21,2.82,.83,paint)
         b(u,.28,.46,.32,.56,.85,paint)
         b(u,2.53,.48,.34,.24,.91,paint)
         b(u,2.43,.93,.34,.057,.061,gilt)
       }
-      const mid=-door*.8,span=w-2.13
+      const mid=-sideOfDoor*.8,span=w-2.13
       b(mid,1.54,.065,span,2.22,.14,{display:'#302a24'})
       b(mid,.31,.36,span,.62,.76,paint)
       b(mid,.58,.42,span,.1,.86,wood)
       b(mid,2.2,.75,span,.069,.09,gilt)
       const bays=Math.ceil(span/1.53)
       for(let i=1;i<bays;i++)b(mid+(i/bays-.5)*span,1.6,.74,.062,2.07,.094,paint)
-      const sheet=new T.Matrix4().makeRotationY(a)
+      const sheet=new T.Matrix4()
       sheet.scale(new T.Vector3(span,2.03,1))
-      sheet.setPosition(X(mid,.708),1.63,Z(mid,.708))
+      sheet.setPosition(mid,1.63,.708)
       windows.push(sheet.premultiply(s.matrix))
       const count=Math.max(3,Math.floor(span/.51))
       for(let tier=0;tier<2;tier++){
@@ -158,13 +133,13 @@ export function streets() {
         for(let j=0;j<count;j++){
           const u=mid+((j+.5)/count-.5)*span,col=walls[(k+j+tier)%7]
           if(/MARGETTS|HATTER|BOOT/.test(trade)){
-            s.cyl(X(u,.45),y+.04,Z(u,.45),.207,.207,.054,wood,10)
-            s.cyl(X(u,.45),y+.16,Z(u,.45),.137,.144,.23,paints[j%5],10)
+            s.cyl(u,y+.04,.45,.207,.207,.054,wood,10)
+            s.cyl(u,y+.16,.45,.137,.144,.23,paints[j%5],10)
           }else if(/CHEMIST|GROCER|TEA/.test(trade)){
             for(const side of [-1,1]){
               const p=u+side*.12,r=.08+.01*((j+k)%3)
-              s.cyl(X(p,.43),y+.14,Z(p,.43),r,r,.28,j%2?'#604129':'#425337',8)
-              s.cyl(X(p,.43),y+.34,Z(p,.43),.049,r,.12,col,8)
+              s.cyl(p,y+.14,.43,r,r,.28,j%2?'#604129':'#425337',8)
+              s.cyl(p,y+.34,.43,.049,r,.12,col,8)
               b(p,y+.15,.43+r,.11,.11,.014,cream)
             }
           }else if(/DULAKE|STATIONER|BOOK/.test(trade)){
@@ -176,7 +151,7 @@ export function streets() {
           }
         }
       }
-      s.block(X(0,.37),Z(0,.37),c?w:.74,c?.74:w)
+      s.block(0,.37,w,.74)
       if(style==='blind'||name==='MARGETTS'||(!style&&k%4===1)){
         for(let i=0;i<16;i++){
           const u=(i-7.5)*(w-.21)/16,cloth=i%2?cream:paint
@@ -185,114 +160,79 @@ export function streets() {
         }
         for(const side of [-1,1]){
           const u=side*(w/2-.23)
-          s.beam(X(u,.79),1.72,Z(u,.79),X(u,2.14),2.21,Z(u,2.14),.046,wood)
+          s.beam(u,1.72,.79,u,2.21,2.14,.046,wood)
         }
       }
     }
-    return {house,b,sign,solid,pane,gable,line}
+    return {house,b,sign,pane}
   }
-  function row(x,z,turn,from,to,n,depth) {
-    for(let i=0;i<n;i++) {
-      const u=from+(to-from)*(i+.5)/n
-      front(turn%2?x:u,turn%2?u:z,turn).house((to-from)/n,depth,null,serial%9===3)
+  function shops(a,b,A,B,plots){
+    const total=plots.reduce((sum,[w])=>sum+w,0)
+    const pt=t=>[a+(A-a)*t/total,b+(B-b)*t/total]
+    let x=0
+    for(const [w,d,name,style,levels] of plots){
+      const s=run(...pt(x),...pt(x+w))
+      front(s).house(s.w,d,name,!name&&serial%9===3,style,levels)
+      x+=w
     }
   }
   cornmarketWest()
-  // The upper shops and the Ship Street corner are in northgate.js.
-  function east(start,depth,plots){
-    for(const [end,trade,style,levels] of plots){
-      front(-76,(start+end)/2,-1).house(end-start,depth,trade,false,style,levels)
-      start=end
-    }
-  }
-  east(-72,23,[
-    [-68,'STATIONER'],[-63,'WOOLLENS'],[-59,'IRONMONGER'],
-    [-53,'HOSIER'],[-48,'GROCER'],[-43,'DRAPER']
+  // Ship Street, keeping clear of Buol's south party wall at 294.76,193.89.
+  shops(330.8,135.6,306.8,142.6,Array.from({length:4},()=>[1,16]))
+  shops(307.8,130.4,410.8,99.7,Array.from({length:14},()=>[1,9]))
+  // Oxford History, Cornmarket old views, 7799 S and 8288, and the
+  // view south past Margetts. The bank corner follows the 1901–03 rebuild.
+  // Nos 13–15 follow Jenkins, Clarendon Chambers occupier tables.
+  shops(294.76,193.89,307,224,[
+    [5,12,'HOSIER'],[4,10,'GROCER','gable',1],[5,9,'WOOLLENS'],
+    [4,12,'DRAPER'],[5,10,'CONFECTIONER','blind',1],[9,12,'WINE & SPIRIT MERCHANT','blind',3]
   ])
-  // Margetts, Dulake and the flat front of the Roebuck in the archive photograph.
-  front(-76,-32,-1).house(6,21,'MARGETTS',false,'blind',2)
-  const agent=front(-76,-26.5,-1)
-  agent.house(5,21,'DULAKE',false,'flat',2)
-  for(let y of [5.13,8.1]) {
+  shops(311,232,314.8,242.6,[[6,12,'MARGETTS','blind',2],[5,12,'DULAKE','flat',3]])
+  const agent=front(run(313.07,237.78,314.8,242.6))
+  for(const y of [5.13,8.1,11.03]){
     agent.b(0,y,.43,2.2,2.79,1,cream)
     agent.b(0,y,.95,1.73,1.86,.09,glass)
     for(let i=-1;i<=1;i++)agent.b(i*.44,y,1.02,.051,1.88,.05,cream)
     agent.b(0,y,1.02,1.78,.071,.05,cream)
   }
-  const buck=front(-76,-13.5,-1)
-  buck.solid(0,21,21,10.6,'#dbc9a9')
+  const hotel=run(314.8,242.6,322,262.5)
+  const rear=shell(hotel,10.8,10.6,2.84,'#dbc9a9')
+  const buck=front(hotel)
   for(let i=-3;i<=3;i++){
     let u=i*2.93
+    for(const y of [5.33,8.72])sash(rear,u,y,1.15,1.71)
     buck.pane(u,5.33,1.45,2.28,wood,3)
     buck.pane(u,8.72,1.26,1.79,wood,3)
     buck.b(u,1.69,.085,2.36,3.14,.21,i===1?wood:glass)
     buck.b(u-1.36,1.87,.23,.39,3.66,.44,wood)
     buck.b(u,3.7,.46,2.9,.27,.68,paints[0])
-    if(i%2===0) {
+    if(i%2===0){
       buck.b(u,11.33,-.84,1.46,1.7,1.85,stone)
       buck.b(u,11.37,.09,1.01,1.34,.11,glass)
       buck.b(u,12.24,-.83,1.68,.14,2.15,slate)
+      stack(hotel,u,13.28,-5.4,4,brick)
     }
   }
-  buck.b(0,11.46,-3.3,21.03,.24,7.4,slate,.32)
   buck.sign('R O E B U C K',0,3.39,.85,9.5,.82,paints[0],cream)
-  east(3,21,[
-    [7.5,'THE CIVET CAT','gable',2],[12,'A. SHEPHERD','flat',2],
-    [19,'PILL’S DINING ROOMS','flat',2],
-    [26,'HOOKHAM','blind',3],[35,'DAVIS’S  •  FANCY STORES','blind',3]
+  shops(322,262.5,326.5,276.9,[[7,10,'THE CIVET CAT','gable',2],[8,10,'GOODALL & SHERRATT','gable',2]])
+  shops(327.6,280.2,332.6,295,[
+    [5,10,'CITY RESTAURANT','flat',2],[5,10,'HOOKHAM','blind',3],[6,10,'DAVIS’S','blind',3]
   ])
-  row(61,0,1,-35,35,10,21)
-  row(0,-35,2,-55,-40,2,31)
-  row(0,-43,0,-53,-21,5,22)
-  row(0,-116.5,2,-46,-21,4,16)
-  row(0,-123.5,0,-43,61,14,9)
+  // Market Street returns share the depth and slope of the corner shops.
+  for(const [s,n,sign] of [[run(307,224,318.12,219.48),3,'WINES & SPIRITS'],[run(322.3,227.95,311,232),2,'MARGETTS']]){
+    const f=front(s)
+    for(const y of [3.58,9.36])f.b(0,y,.08,s.w,.2,.38,ashlar)
+    for(let i=-2;i<=2;i++){
+      for(let j=0;j<n;j++)f.pane(i*2.26,5.15+j*2.92,1.21,1.77,cream,2)
+      if(i===-1)door(s,i*2.26)
+      else f.pane(i*2.26,1.67,1.87,2.15,wood,3)
+    }
+    f.sign(sign,0,3.16,.28,7.7,.62,paints[0],'#f1d395')
+  }
+  marketYards()
   const glazing=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshPhongMaterial({
     color:'#a5bac3',specular:'#eef4f2',shininess:44,transparent:true,depthWrite:false,opacity:.22
   }),windows.length)
   windows.forEach((matrix,i)=>glazing.setMatrixAt(i,matrix))
   addAtLevel(glazing)
-  // Return elevations at the top of the High and the Market Street corners.
-  for(const [x,z,turn,width,sign] of [
-    [-76,42.5,-1,15,'A. SAVAGE   •   STATIONER'],
-    [-76,73.5,-1,15,'LOMMAN & PRESTON'],
-    [61,42.5,1,15,'COFFEE ROOMS'],
-    [-65.5,-35,2,21,'MARGETTS'],[-64.5,-43,0,23,'MARKET STREET'],
-    [50.5,-35,2,21,'TURL STREET']
-  ]){
-    const f=front(x,z,turn),n=Math.floor(width/3)
-    const paint=paints[n%5]
-    f.b(0,4.72,-.13,width,9.44,.26,stone)
-    f.b(0,1.86,.08,width,3.72,.2,paint)
-    for(let i=0;i<n;i++){
-      const a=width*((i+.5)/n-.5)
-      for(const y of [5.18,8.06])f.pane(a,y,1.36,1.84,cream,2)
-      f.pane(a,1.82,width/n-.63,2.09,wood,3)
-      f.b(a,1.58,.25,width/n-.64,.082,.25,cream)
-      for(let j=-3;j<=3;j++){
-        const h=.21+((j+i+4)%4)*.067
-        f.b(a+j*.28,.8+h/2,.24,.22,h,.126,walls[(i+j+7)%7])
-      }
-    }
-    f.sign(sign,0,3.32,.29,Math.min(8,width-.3),.56,paint,'#f1d395')
-    for(const y of [.46,3.74,6.67,9.38])f.b(0,y,.12,width,.16,.38,ashlar)
-    for(const d of [-1,1])f.b(d*(width/2-.16),1.83,.19,.29,3.7,.34,paint)
-  }
-  // Golden Cross Hotel. The passage to the market only opened in 1986.
-  const inn=front(-76,0,-1,passage)
-  inn.b(0,6.68,-10,6,6.56,20,cream)
-  inn.b(0,10,-10,6,.46,20,slate)
-  inn.sign('GOLDEN CROSS HOTEL',0,3.92,.22,6,.79,wood,'#f0c06c')
-  for(let u of [-1.45,1.45]) {
-    inn.b(u,6.2,.12,1.67,2.32,.19,wood)
-    inn.b(u,6.2,.25,1.4,2.08,.12,glass)
-    inn.b(u,6.2,.34,.09,2.16,.1,cream)
-  }
-  for(let side of [-1,1]){
-    let yard=front(-47.5,side*3,side<0?0:2,passage)
-    yard.solid(0,15,10,8,cream)
-    for(let i=-7;i<8;i+=2) yard.b(i,4,.1,.16,8,.19,wood)
-    for(let y of [3.1,6.5]) yard.b(0,y,.1,15,.19,.23,wood)
-    for(let i=-6;i<8;i+=4) yard.b(i,4.96,.12,1.48,1.74,.21,glass)
-  }
-  front(-40,0,-1).solid(0,6,.15,6,stone)
 }

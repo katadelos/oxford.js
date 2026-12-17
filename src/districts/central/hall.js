@@ -1,16 +1,31 @@
-import {site,marketFloor} from '../../core/site.js'
+import {site} from '../../core/site.js'
+import {marketGrid,marketAngle,aisles,portals,north,edge} from '../../survey/marketSurvey.js'
+import {grid,world} from '../../survey/southRoads.js'
+import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
 import * as THREE from 'three'
 
-// MBA conservation assessment, pp 11–18. The north extension of Avenue 4 dates to 1898.
-// Repeated bay sizes and the stock of individual traders are interpretive.
+// One sill datum across the stone flags. Limit the grading to this plot
+// and blend over two terrain cells outside the entrances.
+function marketFloor(){
+  const [a,b]=marketGrid(0,35),datum=heightAt(...world(a,b))
+  const c=Math.cos(marketAngle),t=Math.sin(marketAngle)
+  gradeTerrain(350,160,460,317,(x,z,h)=>{
+    const [A,B]=grid(x,z)
+    const u=c*(A-a)+t*(B-b),v=35-t*(A-a)+c*(B-b)
+    const dist=Math.max(Math.abs(u)-edge,v-51.6,north(u)-v)
+    return THREE.MathUtils.lerp(datum,h,THREE.MathUtils.smoothstep(dist,4,12))
+  })
+}
+
+// 1909, after Bruton's extension to Market Street. Oxford City Council,
+// Covered Market Heritage Statement (2015), figs 7–9, 12–16, 18, 21–24.
+// Compare the 1898–1900 OS block with Graham's plan before the 1986
+// Golden Cross opening. Stall divisions and stock are interpretive.
 export function hall() {
   marketFloor()
-  // The offsets share the centreline and rear building line of the four
-  // passages from the High. Market Street cuts across the ridges obliquely.
-  const s=site(0,35,411.35,276.5,-.217)
-  const north=x=>-48-.35*x
-  const aisles=[-21,-7,7,21], edge=25.5
-  const depth=(x,d)=>Math.min(7,edge-x*d)
+  const s=site(0,35,...marketGrid(0,35),marketAngle)
+  const partitions=[-edge,-11,2.55,15.4,edge]
+  const depth=(x,d)=>Math.abs(partitions[aisles.indexOf(x)+(d>0?1:0)]-x)
   const iron='#344641', oak='#805337', cream='#eedbb7', stone='#d5c19d', slate='#525658'
   const sides=[-1,1], pi=Math.PI
   const canvas=document.createElement('canvas')
@@ -19,7 +34,7 @@ export function hall() {
   g.fillStyle='#685c51'
   g.fillRect(0,0,512,512)
   for(let i=0;i<16;i++) for(let j=-1;j<8;j++){
-    g.fillStyle=['#a49984','#978e79','#a09a8c','#b1a794'][(i*7+j*j+Math.floor(i*j/3)+40)%4]
+    g.fillStyle=['#ab8d74','#a07f68','#af9681','#b6997f'][(i*7+j*j+Math.floor(i*j/3)+40)%4]
     g.fillRect(j*64+(i%2)*32,i*32,63,31)
   }
   const map=new THREE.CanvasTexture(canvas)
@@ -38,6 +53,15 @@ export function hall() {
   floor.position.y=.025
   floor.receiveShadow=true
   s.add(floor)
+
+  // A strip of clay tiles survives at No. 98 (Heritage Statement, fig. 23).
+  // The drainage runs, worn paving colours and grating intervals are inferred.
+  for(const x of aisles)for(const d of sides){
+    const u=x+1.78*d,start=north(u)+.5
+    s.box(u,.026,(start+32)/2,.15,.012,32-start,'#544739')
+    for(const k of sides)s.box(u+k*.092,.032,(start+32)/2,.05,.013,32-start,'#b19c82')
+    for(let v=start+2;v<32;v+=1.8)s.box(u,.035,v,.154,.012,.035,iron)
+  }
 
   // Product names and prices suggest a trade. Smith's 119–120 are documented
   // in the Oxford directories cited by St Sepulchre's Cemetery.
@@ -65,13 +89,14 @@ export function hall() {
   })
   function stall(x,z,d,len,k) {
     const [names,tint,goods]=trades[k], list=names.split('|'), n=counts[k]++
-    const trade=k===2&&n===3?'A. F. SMITH   •   119 & 120':list[n%list.length]
-    const X=t=>x+d*t, edge=len/2, wood=['#976338','#ae7b4c','#c08f5b'][n%3]
+    const clark=x===aisles[1]&&d<0&&Math.abs(z-13)<2.9
+    const trade=clark?'CHARLES   CLARK':k===2&&n===1?'A. F. SMITH   •   119 & 120':list[n%list.length]
+    const X=t=>x+d*t, half=len/2, wood=['#976338','#ae7b4c','#c08f5b'][n%3]
     const paint=n%4===2?'#52362b':n%4===3?'#263437':tint
     const butcher=k===2, cold=k===0||butcher, brass='#c69b55'
     const counter=cold?'#ebdfcc':wood
     const height=2.88+rand()*.25
-    const back=depth(x,d),rear=Math.min(5.32,back-.16),shelf=rear-.32
+    const back=Math.min(depth(x,d),edge-x*d-.2),rear=Math.min(5.32,back-.16),shelf=rear-.32
     s.box(X((back+rear)/2),1.8,z,back-rear,3.6,len,'#935d46')
     s.box(X(rear-.03),1.65,z,.08,3.3,len,cold?'#bcb9a8':'#483326')
     s.box(X((back+2.5)/2),3.55,z,back-2.5,.18,len,oak)
@@ -80,9 +105,9 @@ export function hall() {
     s.box(X(2.56),3.08,z,.16,.89,len,paint)
     s.sign(trade,X(2.452),height,z,len-.2,.54,paint,'#ffe0a0',-d*pi/2)
     for(const side of sides){
-      const end=z+side*(edge-.08)
+      const end=z+side*(half-.08)
       s.box(X(2.55),1.7,end,.19,3.4,.15,paint)
-      s.box(X((rear+2.5)/2),1.65,z+side*(edge-.06),rear-2.5,3.3,.1,oak)
+      s.box(X((rear+2.5)/2),1.65,z+side*(half-.06),rear-2.5,3.3,.1,oak)
       s.box(X(2.52),height+side*.31,z,.28,.078,len,n%2?wood:cream)
       for(const y of [.23,2.54])s.box(X(2.52),y,end,.29,.14,.23,wood)
       s.box(X(2.439),1.41,end,.03,2.11,.04,brass)
@@ -175,23 +200,22 @@ export function hall() {
     s.box(X(2.41),1.055,a,.029,.27,.033,wood)
   }
 
-  // The transepts interrupt the long ridges. A single continuous roof
-  // would obscure both the change of truss and the cross-avenue daylight.
-  // [north, south, ridge, eaves, framing]. The fourth northern bay was
-  // still a yard in 1897. Bruton's roof extension is one year later.
+  // Longitudinal ridges terminate at the transepts. The 1839 iron U
+  // wraps the New Market. To its east the crossing is six metres north.
+  // [north, south, ridge, eaves, framing], in metres above the flags.
   const avenues=[
-    [[north(-21)+1,-32,7.69,6.13,'fish'],[-26,-12,7.83,6.34,'wyatt'],[-6,19,8.03,6.48,'wyatt'],[25,35,7.94,6.42,'wyatt']],
-    [[north(-7)+1,-32,7.55,6.07,'fish'],[-26,-12,8.48,6.82,'king'],[-6,19,8.78,7.15,'gallery'],[25,35,8.78,7.15,'gallery']],
-    [[north(7)+1,-32,8.81,7.05,'king'],[-26,-12,8.81,7.05,'king'],[-6,19,8.64,7.03,'gallery'],[25,35,8.64,7.03,'gallery']],
-    [[-26,-12,7.3,5.92,'queen'],[-6,19,7.17,5.88,'king'],[25,35,7.17,5.88,'king']]
+    [[north(aisles[0])+2.3,-37,6.85,5.65,'fish'],[-31,-7,7.94,6.38,'wyatt'],[-1,27,8.22,6.64,'gallery']],
+    [[north(aisles[1])+2.3,-37,7.14,5.78,'fish'],[-31,-13,8.16,6.59,'wyatt'],[-7,27,8.62,7,'gallery']],
+    [[north(aisles[2])+2.3,-37,8.79,7.05,'king'],[-31,-13,8.81,7.05,'king'],[-7,27,8.72,7.03,'gallery']],
+    [[north(aisles[3])+2.3,-37,9.11,7.25,'king'],[-31,-13,9.06,7.28,'queen'],[-7,27,7.17,5.88,'king']]
   ]
   // Distinct blocks arranged around the New Court and the 1774 market.
   // Individual subdivisions are estimates where the OS hatches the whole plot.
   const blocks=[
-    [[0,0],[0,0],[1,1,6],[6,1,6],[3,3,4],[2,2,4],[5,5],[6,6]],
-    [[0,0],[0,0],[6,6,5],[5,5,1],[2,2,2],[4,4,2],[1,6],[3,4]],
-    [[6,1],[4,4],[2,2,4],[2,2,2],[3,2,2],[2,2,2],[4,3],[5,1]],
-    [[5,6],[6,1],[4,2,2],[2,2,2],[2,2,4],[2,2,3],[5,4],[3,3]]
+    [[0],[0],[1,1,6],[6,1,6],[3,3,4,1,6],[2,2,4,3,5]],
+    [[0],[0],[6,6,5],[5,5,1],[2,2,2,2,4],[4,2,2,2,4]],
+    [[6,1],[4,4],[2,2,4],[2,2,2],[3,2,2,2,4],[2,2,2,4,3]],
+    [[5,6],[6,1],[4,2,2],[2,2,2],[2,2,4,1,3],[2,2,3,5,6]]
   ]
   const glass=new THREE.MeshBasicMaterial({color:'#cfdfdf',side:THREE.DoubleSide,transparent:true,opacity:.28,depthWrite:false})
   function panes(x,y,z,w,h,angle){
@@ -203,21 +227,24 @@ export function hall() {
   function pendant(x,z,y){
     s.cyl(x,y-.53,z,.018,.018,1.19,iron)
     s.cyl(x,y-1.15,z,.062,.31,.19,iron,8)
-    s.cyl(x,y-1.4,z,.247,.158,.39,'#ffe8ba',8)
+    s.cyl(x,y-1.4,z,.247,.158,.39,{gas:'#ffe8ba'},8)
     s.cyl(x,y-1.64,z,.19,.072,.095,iron,8)
   }
   function roof(x,start,end,ridge,eaves,kind){
     const z=(start+end)/2,len=end-start,rise=ridge-eaves
     const wyatt=kind==='wyatt',gallery=kind==='gallery'||kind==='king',queen=kind==='queen'
-    const trim=wyatt?iron:queen?'#884b38':kind==='fish'?'#b8ab90':'#784331'
-    const tie=eaves-1.25,span=3.04,bays=Math.round(len/3)
+    const trim=wyatt?'#e2d9c4':queen?'#884b38':kind==='fish'?'#b8ab90':'#784331'
+    const tie=eaves-1.25,span=3.04,bays=Math.max(1,Math.round(len/3))
     for(const d of sides){
       const X=t=>x+d*t,back=depth(x,d),run=(back-3)/2
       // Central valleys in the paired, low W roofs behind the shop fronts.
       for(const k of sides){
         s.box(X(3+run*(1+k/2)),4.87,z,Math.hypot(run,.99)+.035,.14,len,slate,0,-d*k*Math.atan(.99/run))
       }
-      s.box(X(3+run),4.47,z,.264,1.8,len,oak)
+      // Close the loft at the wall plate, with boards at the ends of the valleys.
+      s.box(X(3+run),4.02,z,run*2,.78,len,'#73543c')
+      for(const v of [start,end])s.gable(X(3+run),4.38,v,.14,.99,run*2,oak,pi/2)
+      s.box(X(3+run),5.38,z,.15,.13,len,'#776256')
       s.box(X(back-.15),4.42,z,.39,.14,len,'#484543')
       s.box(X(1.52),ridge-rise/2,z,Math.hypot(span,rise)+.056,.14,len,slate,0,-d*Math.atan(rise/span))
       s.box(X(3),eaves,z,.2,.22,len,trim)
@@ -228,16 +255,27 @@ export function hall() {
         panes(X(3),(eaves+5.42)/2,z,len,eaves-5.42,pi/2)
         for(let j=0;j<2*bays;j++)s.box(X(3),(eaves+5.42)/2,start+j*len/(2*bays),.096,eaves-5.42,.08,trim)
       }
-      if(gallery){
-        s.box(X(2.64),4.17,z,.11,1.28,len,'#556060')
+      if(gallery||queen){
+        s.box(X(2.68),4.17,z,.12,1.28,len,'#405052')
+        s.box(X(2.77),5.08,z,.56,.52,len,trim)
+        for(let j=0;j<bays;j++){
+          const v=start+(j+.5)*len/bays
+          s.box(X(2.595),4.19,v,.06,1.19,len/bays-.21,j%3?'#657675':'#9e9171')
+          s.box(X(2.55),4.78,v,.18,.095,len/bays,oak)
+        }
         for(let j=0;j<bays*5;j++)s.box(X(2.56),4.17,start+j*len/(bays*5),.15,1.31,.068,cream)
         for(const y of [3.53,4.25,4.81])s.box(X(2.56),y,z,.15,.098,len,cream)
+      }
+      if(!gallery&&!queen){
+        panes(X(2.6),4.45,z,len,1.77,pi/2)
+        for(const y of [3.62,4.86,5.29])s.box(X(2.6),y,z,.13,.1,len,trim)
+        for(let j=0;j<=bays*4;j++)s.box(X(2.6),4.45,start+j*len/(bays*4),.12,1.77,.07,trim)
       }
       s.box(X(2.16),tie,z,.19,.23,len,trim)
       for(let j=0;j<=bays;j++){
         const v=start+j*len/bays
         s.box(X(3),(eaves+tie)/2,v,.17,eaves-tie,.18,trim)
-        s.beam(X(3),eaves,v,x,ridge,v,.153,trim)
+        s.beam(X(3),eaves-.13,v,x,ridge-.13,v,.153,trim)
         s.beam(X(3),tie,v,X(queen?1.22:0),queen?eaves+.71:ridge-.62,v,wyatt?.061:.121,trim)
         if(queen)s.box(X(1.22),tie+(eaves+.89-tie)/2,v,.148,eaves+.89-tie,.146,trim)
         if(j%2===0){
@@ -263,12 +301,13 @@ export function hall() {
         s.beam(x+u,h(u),v,x+u+.5,h(u+.5),v,.13,trim)
       }
       if(!queen)s.box(x,(tie+ridge)/2,v,.11,ridge-tie,.12,trim)
-      if(j===2)pendant(x,v,tie)
+      if(j%3===1)pendant(x,v,tie)
     }
     s.box(x,ridge+.04,z,.19,.16,len,'#847265')
     for(const v of [start,end]){
       s.gable(x,eaves,v,.12,rise,2*span,oak,Math.PI/2)
       for(const d of sides)s.beam(x+d*span,eaves,v,x,ridge,v,.18,cream)
+      panes(x,(tie+eaves)/2,v,6,eaves-tie,0)
       for(let i=-5;i<=5;i++)s.box(x+i*.53,(tie+eaves)/2,v,.069,eaves-tie,.13,trim)
       s.box(x,eaves,v,6,.16,.15,trim)
     }
@@ -278,50 +317,74 @@ export function hall() {
     for(const section of avenues[row])roof(x,...section)
     for(const d of sides){
       const back=depth(x,d),width=back-2.3
-      const start=north(x+Math.min(2.3*d,back*d))+.44
-      const lots=[[start,-31.75],[-26.25,-11.6],[-6.4,19.25],[24.75,34.94]]
-      for(let j=0;j<4;j++){
+      const start=north(x+(d<0?-back:2.3))+.54
+      const cross=row===0||row===1&&d<0?-4:-10
+      const lots=[[start,-36.6],[-31.4,cross-2.75],[cross+2.75,27.45]]
+      for(let j=0;j<lots.length;j++){
         const [a,b]=lots[j],plan=blocks[row][j*2+(d>0?1:0)]
         s.block(x+d*(back-width/2),(a+b)/2,width,b-a)
-        let at=a
+        // The upper boards run square over the chamfered entrances.
+        const splayed=j>0&&back>5
+        let at=splayed?a+.82:a
         for(let i=0;i<plan.length;i++){
-          const to=i===plan.length-1?b:a+(i+1)*(b-a)/plan.length+Math.sin(3*row+j+i+d)*.36
+          const to=i===plan.length-1?b-(splayed?.82:0):a+(i+1)*(b-a)/plan.length+Math.sin(3*row+j+i+d)*.36
           stall(x,(at+to)/2,d,to-at,plan[i])
           at=to
         }
         // Exposed shop returns on the three cross avenues.
         for(const v of [a,b]){
-          if(v===start||v>34)continue
+          if(v===start)continue
           const sign=v===a?-1:1, u=x+(back+3.3)/2*d,w=back-3.35
+          if(splayed){
+            const paint=trades[plan[v===a?0:plan.length-1]][1]
+            const yaw=Math.atan2(-d,sign),corner=x+d*2.9
+            const leaf=(y,f,width,h,c)=>s.box(corner-d*f,y,v+sign*(f-.4),width,h,.095,c,yaw)
+            leaf(1.76,0,1.31,3.49,paint)
+            leaf(1.86,.057,1,1.48,cream)
+            leaf(1.86,.098,.89,1.37,'#3c5050')
+            leaf(1.89,.137,.93,.052,cream)
+            leaf(1.86,.137,.048,1.38,cream)
+            leaf(.64,.057,.98,.75,oak)
+            leaf(.64,.098,.84,.64,paint)
+            leaf(2.86,.072,1.32,.11,cream)
+            s.ball(corner-d*.44,1.1,v+sign*.06,.064,.064,.064,'#dfa853')
+            s.box(u,1.73,v-sign*.42,w,3.48,.84,paint)
+            s.box(x+d*(back+2.5)/2,3.59,v-sign*.39,back-2.5,.24,.89,oak)
+          }
           s.box(u,1.65,v,w,3.27,.141,'#8a6952')
           s.box(u,1.73,v+.093*sign,w*.8,1.96,.08,'#445049')
           for(let k=-3;k<=3;k++)s.box(u+k*w*.13,1.73,v+.157*sign,.071,2.04,.08,cream)
           for(const h of [.75,2.17,2.76])s.box(u,h,v+.17*sign,w*.85,.092,.13,cream)
-          s.box(u,3.16,v+.15*sign,w,.38,.21,'#383e32')
+          const [names,paint]=trades[plan[v===a?0:plan.length-1]]
+          s.box(u,3.16,v+.15*sign,w,.38,.21,paint)
+          if(w>2)s.sign(names.split('|')[0],u,3.16,v+.269*sign,w-.1,.34,paint,cream,sign===1?0:pi)
+          s.box(u,4.08,v,w,.91,.21,oak)
+          s.box(u,4.09,v+sign*.14,w*.94,.67,.1,'#55615e')
+          for(let k=-2;k<=2;k++)s.box(u+k*w*.21,4.09,v+sign*.24,.068,.71,.09,cream)
         }
       }
     }
-    // Flashing cut to the sloping north boundary. Leave the unroofed
-    // run of Avenue 4 between the two rows of market sheds.
-    for(const d of sides){
-      const left=x+d*(row===3?2.25:0),right=x+d*depth(x,d)
-      const end=row===3?-32:north(x)+3
-      const corners=[
-        left,3.81,north(left),right,3.81,north(right),
-        right,3.97,end,left,3.97,end
-      ]
-      const sheet=new THREE.BufferGeometry()
-      sheet.setAttribute('position',new THREE.Float32BufferAttribute(corners,3))
-      sheet.setIndex([0,1,2,0,2,3])
-      sheet.computeVertexNormals()
-      const flashing=new THREE.Mesh(sheet,new THREE.MeshLambertMaterial({color:slate,side:THREE.DoubleSide}))
-      flashing.castShadow=flashing.receiveShadow=true
-      s.add(flashing)
+    // Lead aprons carry the square ends of the roofs to the oblique
+    // building line. A single mesh includes the triangular infill cheeks.
+    const left=partitions[row],right=partitions[row+1]
+    const [end,,ridge,eaves]=avenues[row][0]
+    const vertices=[]
+    for(const [l,r,y,h] of [[left,x-3,4.4,4.4],[x-3,x,eaves,ridge],[x,x+3,ridge,eaves],[x+3,right,4.4,4.4]]){
+      const a=[l,y-.25,north(l)],b=[r,h-.25,north(r)],c=[r,h,end],d=[l,y,end]
+      vertices.push(...a,...b,...c,...a,...c,...d,
+        ...a,...b,r,3.61,north(r),...a,r,3.61,north(r),l,3.61,north(l))
     }
+    for(const u of [x-3,x+3])vertices.push(u,eaves-.25,north(u),u,eaves,end,u,4.4,end,
+      u,eaves-.25,north(u),u,4.4,end,u,4.15,north(u))
+    const sheet=new THREE.BufferGeometry()
+    sheet.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3))
+    sheet.computeVertexNormals()
+    const flashing=new THREE.Mesh(sheet,new THREE.MeshLambertMaterial({color:slate,side:THREE.DoubleSide}))
+    flashing.castShadow=flashing.receiveShadow=true
+    s.add(flashing)
   }
-  // Cross roofs: Wyatt's shallow U, the tall timber central range and
-  // the narrower links alongside the High.
-  for(const [z,left,right,ridge] of [[-29,-edge,edge,8.68],[-9,-edge,-9,7.91],[-9,-9,edge,10.12],[22,-edge,edge,8.05]]){
+  // Cross roofs and the short northward step at the second avenue.
+  for(const [z,left,right,ridge] of [[-34,-edge,edge,8.54],[-4,-edge,-4.25,7.98],[-10,-7.25,edge,10.12],[30,-edge,edge,8.49]]){
     const mid=(left+right)/2,w=right-left,base=ridge-1.61
     for(const d of sides){
       s.box(mid,ridge-.8,z+d*1.5,w,.17,3.46,slate,0,0,d*.493)
@@ -330,23 +393,58 @@ export function hall() {
       panes(mid,(base+5.17)/2,z+d*3,w,base-5.17,0)
       for(let u=left;u<right;u+=1.5)s.box(u,(base+5.17)/2,z+d*3,.085,base-5.17,.13,oak)
     }
+    // Close the strip between the stall lofts and the glazed lantern.
+    // Leave the full arch open where the longitudinal roofs meet it.
+    for(const [i,x] of aisles.entries()){
+      for(const d of sides){
+        const a=Math.max(left,d<0?partitions[i]:x+3)
+        const b=Math.min(right,d<0?x-3:partitions[i+1])
+        if(b<=a)continue
+        for(const k of sides){
+          s.box((a+b)/2,4.8,z+k*3,b-a,.84,.15,oak)
+          for(let j=0;j<4;j++)s.box((a+b)/2,4.55+.17*j,z+k*2.9,b-a,.073,.13,cream,0,0,k*.6)
+        }
+      }
+    }
     for(let u=left;u<=right;u+=5){
       s.box(u,5.19,z,.14,.12,6.18,oak)
       s.box(u,(5.19+ridge)/2,z,.1,ridge-5.19,.12,oak)
       for(const d of sides)s.beam(u,5.19,z+d*3,u,ridge-.44,z,.14,oak)
     }
     s.box(mid,ridge,z,w,.14,.18,'#776256')
+    for(const u of [left,right]){
+      s.gable(u,base,z,.19,1.61,6,oak)
+      panes(u,(base+4.35)/2,z,6,base-4.35,pi/2)
+      for(let i=-5;i<=5;i++)s.box(u,(base+4.35)/2,z+i*.58,.21,base-4.35,.084,cream)
+      for(const d of sides)s.beam(u,base,z+d*3,u,ridge,z,.18,cream)
+    }
   }
+  // The inside elbow of the stepped crossing has a short lean-to
+  // over the last return of the New Market.
+  s.box(-9.13,4.85,-10,3.84,.15,6.16,slate,0,.29)
+  s.box(-10.94,4.12,-10,.16,.88,6.15,oak)
   // The lane between Cornmarket and the west wall was still a blind yard.
   for(const d of sides){
     const x=d*(edge-.09),start=north(x)
     s.box(x,2.2,(35+start)/2,.18,4.4,35-start,stone)
     s.block(x,(35+start)/2,.18,35-start)
+    s.box(x,4.4,(35+start)/2,.44,.19,35-start,slate)
+    for(let v=start+1;v<34;v+=5.76){
+      s.box(x+d*.14,2.16,v,.31,4.48,.53,'#a16b54')
+      s.box(x+d*.17,4.42,v,.4,.18,.63,stone)
+      s.box(x+d*.23,2.21,v+.32,.11,4.46,.11,iron)
+      for(const h of [.56,2.94,4.19])s.box(x+d*.24,h,v+.32,.16,.076,.16,iron)
+      if(v>30)continue
+      s.box(x+d*.09,3.52,v+2.73,.1,.85,2.24,'#403b31')
+      for(let k=0;k<6;k++)s.box(x+d*.16,3.15+k*.144,v+2.73,.13,.07,2.26,oak,0,d*.48)
+      s.box(x+d*.15,3.04,v+2.73,.33,.13,2.49,stone)
+    }
   }
+  southLinks(s,stone,cream,oak,iron)
   s.box(-14,6.62,26,1.33,5.74,1.54,'#954f37')
   s.box(-14,9.56,26,1.62,.27,1.78,'#aa7654')
   for(const d of sides)s.cyl(-14+d*.35,10,26,.2,.26,.74,'#995835')
-  s.sign('DEWER   •   LONDON   •   1839',-21,5.02,-11.84,4.39,.276,iron,cream)
+  s.sign('DEWER   •   LONDON   •   1839',aisles[0],5.13,-6.88,4.39,.276,iron,cream)
   // Sawdust at the meat stalls, projecting hanging advertisements and
   // curved braces follow Taunt's 1909 view (Oxford Studies HT11025).
   for(const x of aisles.slice(1)){
@@ -355,39 +453,41 @@ export function hall() {
       s.cyl(u,.026,v,.18,.18,.011,i%2?'#c5ac80':'#ac936c',7)
     }
     for(const d of sides){
-      const u=x+d*1.94,v=x===-7?7:12
+      const u=x+d*1.94,v=x===aisles[1]?7:12
+      const label=d===1?'PRIME BEEF':x===aisles[1]?'CHARLES CLARK':'OXFORD SAUSAGES'
       s.box(u,2.62,v,1.15,.079,.085,iron)
       s.box(u,2.21,v,1.14,.56,.077,oak)
       for(const side of sides){
         s.box(u+side*.39,2.54,v,.034,.193,.044,iron)
-        s.sign(d===1?'PRIME BEEF':'OXFORD SAUSAGES',u,2.21,v+side*.045,1.13,.55,'#392923','#f3ddaf',side===1?0:pi)
+        s.sign(label,u,2.21,v+side*.045,1.13,.55,'#392923','#f3ddaf',side===1?0:pi)
       }
     }
   }
-  s.box(-8.93,.68,10.64,1.17,1.25,.087,cream)
+  carrier(s,aisles[1]+1.77,10.6)
+  s.box(aisles[1]-1.93,.68,10.64,1.17,1.25,.087,cream)
   for(let i=0;i<3;i++){
-    const u=-8.93,v=10.64
+    const u=aisles[1]-1.93,v=10.64
     s.sign(['REAL','OXFORD','SAUSAGES'][i],u,1.08-i*.374,v+.05,1.15,.391,cream,iron)
   }
-  s.block(-8.93,10.64,1.14,.1)
+  s.block(aisles[1]-1.93,10.64,1.14,.1)
   // Cast-iron tie and suspended clock at the junction with New Court.
-  s.box(-11,5.54,-9,.17,.16,6.2,iron)
-  s.cyl(-11,4.93,-9,.038,.038,1.12,iron)
-  s.cyl(-11,3.97,-9,.679,.679,.26,iron,32,pi/2)
+  s.box(-11,5.54,-4,.17,.16,6.2,iron)
+  s.cyl(-11,4.93,-4,.038,.038,1.12,iron)
+  s.cyl(-11,3.97,-4,.679,.679,.26,iron,32,pi/2)
   for(const d of sides){
     const u=-11+d*.152
-    s.cyl(u,3.97,-9,.585,.585,.07,cream,32,pi/2)
+    s.cyl(u,3.97,-4,.585,.585,.07,cream,32,pi/2)
     for(let i=0;i<12;i++){
       const b=i*pi/6
-      s.beam(u+d*.05,3.97+Math.cos(b)*.43,-9+Math.sin(b)*.43,u+d*.05,3.97+Math.cos(b)*.539,-9+Math.sin(b)*.539,.033,iron)
+      s.beam(u+d*.05,3.97+Math.cos(b)*.43,-4+Math.sin(b)*.43,u+d*.05,3.97+Math.cos(b)*.539,-4+Math.sin(b)*.539,.033,iron)
     }
-    for(const [y,z] of [[4.21,.21],[4.19,-.36]])s.beam(u+d*.068,3.97,-9,u+d*.068,y,-9+z*d,.046,iron)
+    for(const [y,z] of [[4.21,.21],[4.19,-.36]])s.beam(u+d*.068,3.97,-4,u+d*.068,y,-4+z*d,.046,iron)
   }
 
   // Market Street frontage. Use the same datum as the hall and measure
   // along the slope of the north wall instead of rotating the building.
   const slope=Math.atan(.35),stretch=1/Math.cos(slope)
-  const front=site(-83*Math.sin(slope),83*Math.cos(slope)-35,411.35,276.5,-.217-slope)
+  const front=site(-83*Math.sin(slope),83*Math.cos(slope)-35,...marketGrid(0,35),marketAngle-slope)
   const west=aisles[0]*stretch,east=aisles[3]*stretch
   for(const x of aisles){
     const middle=x*stretch
@@ -397,7 +497,14 @@ export function hall() {
       front.box(u,1.84,-34.74,width,3.68,.52,stone)
       front.block(u,-34.74,width,.52)
       front.box(u,3.64,-34.94,width,.22,.28,cream)
-      if(x===21)continue
+      front.box(u,.23,-35.03,width,.48,.17,'#a49377')
+      front.box(u,.51,-35.09,width,.09,.19,stone)
+      if(x>0){
+        const down=middle+d*(1.86+width*.75)
+        front.cyl(down,1.94,-35.21,.073,.073,3.91,iron,8)
+        front.cyl(down,3.88,-35.21,.164,.071,.27,iron,8)
+        for(const y of [.42,2.36,3.57])front.cyl(down,y,-35.21,.1,.1,.1,iron,8)
+      }
       front.box(middle+d*2,2,-34.89,.57,4,.65,stone)
       front.box(middle+d*2,4,-34.89,.73,.23,.81,cream)
       front.block(middle+d*2,-34.89,.57,.65)
@@ -411,8 +518,6 @@ export function hall() {
       for(const h of [.32,2.44])s.box(hinge,h,north(hinge)+1.16,.068,.068,1.71,iron)
     }
   }
-  front.box(east,1.82,-34.74,3.74,3.64,.52,stone)
-  front.block(east,-34.74,3.74,.52)
   // Market Street. The west gable frames the gate, the others have blind arcades.
   function arch(u,y,r,z,width){
     for(let j=0;j<16;j++){
@@ -464,6 +569,34 @@ export function hall() {
     front.cyl(west+.22+d*.052,3.834,-35.41,.004,.021,.085,cream,5)
     for(const y of [3.39,3.46])front.beam(west,y,-35.41,west+d*.3,y-.037,-35.41,.031,cream)
   }
+  // The projecting timber canopies sit on diagonal knee braces. The
+  // white frame and glazing are visible from the approach down the Turl.
+  for(const x of aisles.slice(1)){
+    const u=x*stretch
+    front.box(u,3.76,-35.21,5.34,.26,.44,cream)
+    front.box(u,4.35,-35.3,4.75,1.05,.13,'#516664')
+    for(let j=-4;j<=4;j++)front.box(u+j*.57,4.35,-35.42,.073,1.12,.14,cream)
+    front.box(u,4.29,-35.43,4.86,.069,.15,cream)
+    // Fit the clerestory to the cut end of each ridge. The surviving
+    // timberwork suggests the spacing, not the exact original lights.
+    const [,,ridge,eaves]=avenues[aisles.indexOf(x)][0]
+    const top=eaves-.25,peak=ridge-.25,base=x===aisles[3]?6.18:5.13
+    const w=6*stretch
+    front.box(u,(top+base)/2,-35.04,w,top-base,.1,'#526665')
+    for(let j=-5;j<=5;j++){
+      const high=peak-Math.abs(j)*(peak-top)/5
+      front.box(u+j*w/10,(high+base)/2,-35.11,.086,high-base,.13,cream)
+    }
+    for(const h of [base,top])front.box(u,h,-35.12,w+.16,.14,.19,cream)
+    for(const d of sides)front.beam(u+d*w/2,top,-35.13,u,peak,-35.13,.17,cream)
+    if(x===aisles[3])continue
+    front.box(u,5.09,-35.79,6.25,.16,2.07,slate,0,0,-.24)
+    front.box(u,4.84,-36.76,6.34,.22,.16,cream)
+    for(const d of sides){
+      front.box(u+d*2.29,4.22,-35.29,.21,2.15,.31,cream)
+      front.beam(u+d*2.29,3.39,-35.39,u+d*2.29,4.84,-36.72,.17,cream)
+    }
+  }
   // Hipped louvred head facing Market Street and the capped north wall.
   const hip=new THREE.BufferGeometry()
   hip.setAttribute('position',new THREE.Float32BufferAttribute([
@@ -480,4 +613,69 @@ export function hall() {
     front.beam(east+d*4,3.41,-34.79,east+d*4,4.89,-36.67,.19,oak)
   }
   for(let j=0;j<11;j++)front.box(east,3.72+j*.13,-34.89,8.59,.085,.26,oak,0,0,.46)
+}
+
+// The early shop backs rise above the southern transept. The passage
+// mouths sit under their own transoms and are clear through to the High.
+function southLinks(s,stone,cream,oak,iron){
+  const ends=[-edge,...portals.flatMap(x=>[x-2,x+2]),edge]
+  for(let i=0;i<ends.length;i+=2){
+    const a=ends[i],b=ends[i+1],w=b-a,u=(a+b)/2
+    s.box(u,2,34,w,4,2,stone)
+    s.block(u,34,w,2)
+    const bays=Math.max(1,Math.round(w/2.9))
+    for(let j=0;j<bays;j++){
+      const x=a+(j+.5)*w/bays,width=w/bays-.32
+      s.box(x,1.66,32.95,width,3.29,.18,oak)
+      s.box(x,1.92,32.83,width-.21,1.86,.09,'#425454')
+      for(let k=-1;k<=1;k++)s.box(x+k*width*.23,1.92,32.74,.063,1.86,.11,cream)
+      for(const y of [.95,2.35,2.87,3.37])s.box(x,y,32.75,width,.084,.15,cream)
+      s.box(x,.54,32.79,width-.25,.62,.11,iron)
+    }
+  }
+  s.box(0,5.44,34,2*edge,3.19,2,stone)
+  s.box(0,7.12,33.96,2*edge,.15,2.26,'#585459')
+  for(const x of portals){
+    for(const d of [-1,1]){
+      s.box(x+d*1.93,1.91,32.87,.25,3.82,.39,stone)
+      for(const y of [.28,3.54])s.box(x+d*1.93,y,32.87,.36,.21,.47,cream)
+    }
+    s.box(x,3.81,32.84,4.34,.33,.48,cream)
+    s.sign('HIGH STREET',x,3.44,32.79,2.43,.45,iron,cream,Math.PI)
+    for(const d of [-1,1])s.box(x+d,3.67,32.81,.045,.44,.045,iron)
+    s.box(x,5.18,32.93,2.9,1.93,.21,oak)
+    s.box(x,5.18,32.77,2.66,1.72,.15,'#485764')
+    for(const d of [-1,1])s.box(x+d*.44,5.18,32.67,.1,1.78,.13,cream)
+    s.box(x,5.4,32.67,2.67,.085,.12,cream)
+    s.box(x,4.16,32.71,3.12,.14,.49,cream)
+  }
+}
+
+// Carrier's cycle beside the butcher's counter, Taunt HT11025. The frame
+// board is left unlettered as the delivery address is indistinct.
+function carrier(s,x,z){
+  const tyre='#302d28',frame='#293e38',rim='#b7ac99'
+  const tube=(a,b,c,d,w=.034)=>s.beam(x,b,z+a,x,d,z+c,w,frame)
+  for(const offset of [-.54,.54]){
+    const v=z+offset
+    const spoke=t=>[x,.388+.346*Math.cos(t),v+.346*Math.sin(t)]
+    for(let j=0;j<24;j++){
+      const a=spoke(j*Math.PI/12),b=spoke((j+1)*Math.PI/12)
+      s.beam(...a,...b,.042,tyre)
+      if(j%2===0)s.beam(x,.388,v,...a,.009,rim)
+    }
+    s.cyl(x,.388,v,.054,.054,.12,rim,10,Math.PI/2)
+  }
+  tube(-.54,.388,-.39,1.05)
+  tube(-.41,.86,.29,.86)
+  tube(-.41,.78,.11,.344)
+  tube(.11,.344,.54,.388)
+  tube(.54,.388,.32,1)
+  tube(.11,.344,.32,1)
+  s.cyl(x,.344,z+.11,.098,.098,.07,tyre,12,Math.PI/2)
+  s.box(x,1.01,z+.33,.18,.064,.28,'#6c4431')
+  s.box(x,1.07,z-.39,.58,.036,.04,rim)
+  for(const d of [-1,1])s.box(x+d*.28,1.07,z-.32,.044,.05,.18,tyre)
+  s.box(x,.718,z-.071,.052,.22,.51,'#e6d6b0')
+  s.block(x,z,.38,1.75,false)
 }

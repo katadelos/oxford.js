@@ -49,12 +49,14 @@ export function plotscape(scene){
     g.closePath();g.fill()
   }
   // Keep the market halls, castle, colleges and mapped open spaces intact.
-  for(const rect of [[447,37,303,254],[561,-47,189,84],[540,275,210,117],[425,99,66,153],[350,127,82,51],[235,501,117,53],[-241,-96,189,171],[65,-127,148,102],[136,-10,94,64],[174,174,83,110],[95,191,85,109],[127,290,38,26],[217,156,52,87],[-292,207,46,18],[349,186,111,108],[-101,280,185,150],[281,123,142,85],[146,335,43,27],[280,347,385,150],[-425,314,70,63]])g.fillRect(...rect)
+  for(const rect of [[447,37,303,254],[561,-47,189,84],[540,275,210,117],[425,99,66,153],[350,127,82,51],[235,501,117,53],[-241,-96,189,171],[65,-127,148,102],[136,-10,94,64],[174,174,83,110],[95,191,85,109],[127,290,38,26],[217,156,52,87],[-292,207,46,18],[-101,280,185,150],[281,123,142,85],[146,335,43,27],[280,347,385,150],[-425,314,70,63]])g.fillRect(...rect)
   // Keep the college grounds and the pre-library Broad Street plots open.
   g.beginPath()
   for(const p of [[262,-93],[479,-156],[514,-65],[540,-14],[550,19],[485,55],[417,87],[294,121],[266,109],[280,62]])g.lineTo(...p)
   g.closePath();g.fill()
   for(const grounds of [
+    // The Market block, including the open yards off the Golden Cross and Turl.
+    [[301,231],[372,206],[437,170],[461,251],[461,291],[333,323]],
     // Castle Ditch, the schools and the courts behind Queen Street.
     [[-74,392],[48,351],[165,366],[285,355],[294,495],[-74,495]],
     // The hand-traced courts and gardens west of St Giles replace the
