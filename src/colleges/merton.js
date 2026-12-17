@@ -1,5 +1,12 @@
+import {placed} from '../core/placement.js'
+import {masonry} from '../districts/west/castle.js'
+import {mertonChapel} from './mertonChapel.js'
+import {courtRange,collegeGate,southGate,hallPorch} from './mertonCourts.js'
 import {tree} from '../landscape/trees.js'
-// Merton on the OS 25-inch plan. Building heights from the EA surface model.
+// Merton c.1900. OS college plate, checked against the boundaries in
+// the 1876 index XXXIII.15.23. Earth plan and opposite obliques at
+// 729,429. EA 1 m DSM–DTM profiles give 10–11 m library ridges,
+// 12–13 m Fellows’ and a 16 m Hall. The lodge and inner yards are estimates.
 // The east lawn follows the period boundary before the twentieth-century additions.
 export function merton(ground){
   let s=ground.level(703,431)
@@ -13,112 +20,61 @@ export function merton(ground){
       s.footprint(x,z,w,d,a)
       s.obstacle(x,z,w,d,a)
     }
-    function pointed(u,y,w,h,n){
-      const foot=y+h-w*.62
-      b(u,(foot+y)/2,.09,w,foot-y,.18,pane)
-      for(let i=0;i<13;i++){
-        const t=(i+.5)/13
-        b(u,foot+t*w*.62,.09,w*(1-t*t*.5-t*.5),w*.62/13+.01,.18,pane)
-      }
-      for(let i=0;i<=n;i++){
-        const r=i/n-.5,l=foot-y+w*.45*(1-Math.abs(r)*2)
-        b(u+r*w,y+l/2,.24,.12,l,.15,trim)
-      }
-      for(let j=y+.6;j<foot;j+=.89)b(u,j,.19,w,.047,.08,ash)
-      for(const k of [-1,1]){
-        const U=t=>u+k*w*.5*(1-t*t*.5-t*.5)
-        for(let j=0;j<7;j++)line(U(j/7),foot+j*w*.62/7,U((j+1)/7),foot+(j+1)*w*.62/7,.24,.19)
-      }
-      for(let i=0;i<12;i++){
-        const t=i*pi/6,r=t+pi/6
-        line(u+.14*w*Math.cos(t),foot+w*(.26+.14*Math.sin(t)),u+.14*w*Math.cos(r),foot+w*(.26+.14*Math.sin(r)),.29,.11)
-      }
-      b(u,y,.16,w+.44,.18,.45,trim)
-    }
-    return {b,line,X,Z,solid,pointed}
+    return {b,line,X,Z,solid}
   }
   function range(x,z,X,Z,d,h,rise,n,style){
     s=ground.level((x+X)/2,(z+Z)/2)
     const a=Math.atan2(z-Z,X-x),w=Math.hypot(X-x,Z-z),f=view((x+X)/2,(z+Z)/2,a)
+    if(style!=='service')return courtRange(s,(x+X)/2,(z+Z)/2,a,w,d,h,rise,n,style)
     f.solid(w,d,h)
-    const church=style==='chapel'||style==='hall',late=style==='fellows'
     for(const k of [-1,1]){
-      f.b(0,h+rise/2,k*d/4,w+.24,.24,Math.hypot(d/2,rise)+.28,church?'#76807e':grey,k*Math.atan2(rise,d/2))
+      f.b(0,h+rise/2,k*d/4,w+.24,.24,Math.hypot(d/2,rise)+.28,grey,k*Math.atan2(rise,d/2))
       const end=view(f.X(k*w/2,0),f.Z(k*w/2,0),a+k*pi/2)
       s.gable(end.X(0,0),h,end.Z(0,0),.28,rise,d,ash,a)
       for(const l of [-1,1])end.line(l*d/2,h,0,h+rise,.22,.23)
-      if(church)end.pointed(0,2.15,d*.64,h-1,6)
       const g=view(f.X(0,d*k/2),f.Z(0,d*k/2),a+(k<0?pi:0))
       for(const y of [.44,h-.3])g.b(0,y,0,w,.22,.63,trim)
-      if(late)for(const y of [3.47,6.59])g.b(0,y,.09,w,.17,.47,trim)
       for(let j=0;j<n;j++){
         const u=w*((j+.5)/n-.5)
-        if(church){
-          g.pointed(u,style==='hall'?3.71:2.01,w/n*.63,h-(style==='hall'?4.62:3),3)
-          const p=u-w/n/2
-          for(let l=0;l<3;l++){
-            const H=h*(.94-l*.31)
-            g.b(p,H/2,.25+l*.29,.81,H,.63)
-            g.b(p,H,.29+l*.29,.93,.23,.74,trim,.39)
-          }
-        }else{
-          for(const y of late?[1.92,5.05,8.15]:h<7?[h*.26,h*.73]:[1.97,5.44]){
-            const count=j%4===1?3:2
-            g.b(u,y,.09,count*.55+.24,1.89,.22,trim)
-            for(let i=0;i<count;i++)g.b(u+(i-(count-1)/2)*.55,y,.218,.43,1.62,.065,pane)
-            g.b(u,y+.33,.26,count*.55,.081,.089,trim)
-            g.b(u,y+1,.14,count*.55+.51,.16,.45,trim)
-          }
-          if(j%2===0&&style!=='mob'&&rise>2.1){
-            g.b(u,h+.76,-.85,1.92,1.79,1.76,ash)
-            g.b(u,h+.73,.09,1.18,1.29,.14,pane)
-            g.b(u,h+.73,.18,.12,1.29,.11,trim)
-            for(const l of [-1,1])g.line(u+l*1.06,h+1.59,u,h+2.81,.13,.2)
-            s.gable(g.X(u,-.85),h+1.59,g.Z(u,-.85),1.82,1.22,1.92,ash,a+pi/2)
-          }
-          if(k===1&&j%3===1){
-            f.b(u,h+rise,0,1.33,4.12,.91)
-            f.b(u,h+rise+2,0,1.62,.24,1.11,trim)
-          }
+        for(const y of h<7?[h*.26,h*.73]:[1.97,5.44]){
+          const count=j%4===1?3:2
+          g.b(u,y,.09,count*.55+.24,1.89,.22,trim)
+          for(let i=0;i<count;i++)g.b(u+(i-(count-1)/2)*.55,y,.218,.43,1.62,.065,pane)
+          g.b(u,y+.33,.26,count*.55,.081,.089,trim)
+          g.b(u,y+1,.14,count*.55+.51,.16,.45,trim)
+        }
+        if(j%2===0&&rise>2.1){
+          g.b(u,h+.76,-.85,1.92,1.79,1.76,ash)
+          g.b(u,h+.73,.09,1.18,1.29,.14,pane)
+          g.b(u,h+.73,.18,.12,1.29,.11,trim)
+          for(const l of [-1,1])g.line(u+l*1.06,h+1.59,u,h+2.81,.13,.2)
+          s.gable(g.X(u,-.85),h+1.59,g.Z(u,-.85),1.82,1.22,1.92,ash,a+pi/2)
+        }
+        if(k===1&&j%3===1){
+          f.b(u,h+rise,0,1.33,4.12,.91)
+          f.b(u,h+rise+2,0,1.62,.24,1.11,trim)
         }
       }
     }
   }
-  // Chapel choir, transepts and square crossing with paired belfry openings.
-  // Each pair is a ridge baseline in sheet metres. The choir and transepts
-  // meet at the EA belfry centroid, rather than sharing the court bearings.
-  range(679.65,419.65,714.4,411.15,10.6,13.9,4.1,7,'chapel')
-  range(675.17,405.35,683.76,438.16,12.8,13.48,4.04,5,'chapel')
-  s=ground.level(679.65,419.65)
-  const tower=view(679.65,419.65,.248)
-  tower.b(0,20,0,10.8,21,10.8)
-  for(const y of [18.51,20.3,28.9,30.38])tower.b(0,y,0,11.5,.38,11.5,trim)
-  for(let j=0;j<4;j++){
-    const t=view(679.65,419.65,.248+j*pi/2),g=view(t.X(0,5.41),t.Z(0,5.41),.248+j*pi/2)
-    for(const k of [-1,1]){
-      g.pointed(k*2.09,21.24,3.31,6.96,3)
-      for(let l=0;l<13;l++)g.b(k*2.09,21.55+l*.34,.22,3.14,.102,.09,'#726654')
-    }
-    for(let l=-4;l<=4;l++)g.b(l*1.23,30.94,0,.72,1.15,.61,trim)
-    g.b(5,24,0,1.13,16,1.13)
-    s.cyl(g.X(5,0),32.85,g.Z(5,0),.069,.94,4.02,trim,8)
-  }
+  mertonChapel(ground)
 
   // The OS convention marks roofed passages with diagonals. Keep a real
   // opening in the walk mesh while recording the whole covered footprint.
-  function passage(a,b,A,B,d,h,rise,clear){
+  function passage(a,b,A,B,d,h,rise,clear,detail){
     const x=(a+A)/2,z=(b+B)/2,w=Math.hypot(A-a,B-b),yaw=Math.atan2(b-B,A-a)
     s=ground.level(x,z)
     const f=view(x,z,yaw),half=(w-clear)/2
     s.footprint(x,z,w,d,yaw)
     for(const k of [-1,1]){
       const u=k*(w+clear)/4
-      f.b(u,h/2-.58,0,half,h+1.16,d)
+      masonry(s,f.X(u,0),h/2-.58,f.Z(u,0),half,h+1.16,d,ash,yaw,'ashlar')
       s.obstacle(f.X(u,0),f.Z(u,0),half,d,yaw)
       f.b(k*clear/2,1.27,0,.11,2.66,d,'#605040')
     }
     const spring=2.29,r=clear/2
-    f.b(0,(h+spring+r)/2,0,clear,h-spring-r,d)
+    masonry(s,x,(h+spring+r)/2,z,clear,h-spring-r,d,ash,yaw,'ashlar')
+    if(detail)detail(placed(s,x,z,yaw,0))
     for(let j=0;j<16;j++){
       const t=j*pi/16,v=t+pi/16
       const u=r*(Math.cos(t)+Math.cos(v))/2,y=spring+r*Math.sin((t+v)/2)
@@ -128,6 +84,7 @@ export function merton(ground){
     for(const k of [-1,1]){
       f.b(0,h+rise/2,k*d/4,w+.16,.19,Math.hypot(rise,d/2)+.14,grey,k*Math.atan2(rise,d/2))
       f.b(0,h-.14,k*d/2,w+.21,.22,.45,trim)
+      if(detail===collegeGate||detail===southGate&&k<0)continue
       f.b(0,5.49,k*(d/2+.038),2.21,1.98,.19,pane)
       for(let i=-1;i<=1;i++)f.b(i*.67,5.49,k*(d/2+.16),.097,2,.16,trim)
       f.b(0,5.66,k*(d/2+.16),2.25,.114,.171,trim)
@@ -137,15 +94,15 @@ export function merton(ground){
 
   // Mob Quad: the sacristy abuts the choir. The old library returns on
   // the south and west, broken at the covered passage to the Grove.
-  range(688.7,431.53,706.08,428.02,6.28,7.98,3.29,5,'mob')
-  passage(685.73,438.09,686.65,441.38,8.58,7.94,3.33,2.18)
-  range(686.65,441.38,692.97,463.96,8.58,7.94,3.33,7,'mob')
-  range(692.09,462.13,706.03,458.46,8.65,8.05,3.31,4,'mob')
-  passage(706.03,458.46,710.04,457.41,8.65,8.05,3.31,2.42)
-  range(710.04,457.41,715.63,455.91,8.65,8.05,3.31,2,'mob')
+  range(688.7,431.53,706.08,428.02,6.28,6.84,3.88,5,'north')
+  passage(685.73,438.09,686.65,441.38,8.58,7.21,3.88,2.18)
+  range(686.65,441.38,692.97,463.96,8.58,7.21,3.88,7,'library')
+  range(692.09,462.13,706.03,458.46,8.65,7.21,3.88,4,'library')
+  passage(706.03,458.46,710.04,457.41,8.65,7.21,3.88,2.42)
+  range(710.04,457.41,715.63,455.91,8.65,7.21,3.88,2,'library')
   range(709.72,418.18,712.04,432.03,7.88,8.59,3.5,3,'mob')
   passage(712.04,432.03,713.05,435.59,7.86,8.49,3.54,2.35)
-  range(713.05,435.59,718.22,456.11,7.71,8.17,3.4,5,'mob')
+  range(713.05,435.59,718.22,456.11,7.71,7.33,3.69,5,'east')
   // Treasury and the narrow service court east of the library.
   range(714.12,426.71,721.42,424.8,3.09,6.75,1.65,2,'mob')
   range(718.25,442.03,723.16,455.22,7.31,7.31,2.75,3,'mob')
@@ -157,9 +114,9 @@ export function merton(ground){
   range(676.1,494.14,686.01,491.3,5.65,9.76,3.15,3,'fellows')
 
   // Front Quad south: buttery, hall, screens passage, eastern stair.
-  range(723.31,419.51,725.07,430.18,8.17,9.07,3.26,3,'mob')
-  range(726.19,425.01,747.74,419.28,10.76,12.06,4.6,5,'hall')
-  passage(747.74,419.28,755.14,417.29,8.18,8.64,3.19,3.43)
+  range(723.31,419.51,725.07,430.18,8.17,9.07,2.19,3,'stairs')
+  range(726.19,425.01,747.74,419.28,10.76,9.91,6.33,5,'hall')
+  passage(747.74,419.28,755.14,417.29,8.18,8.64,3.19,3.43,hallPorch)
   range(754.02,416.82,761.33,414.94,10.51,9.48,3.47,2,'fellows')
 
   // Fellows' Quad narrows towards the hall. Its eastern range turns at
@@ -167,26 +124,21 @@ export function merton(ground){
   range(727.29,434.37,736.81,465.41,9.38,9.74,3.51,8,'fellows')
   passage(725.72,429.28,727.29,434.37,9.38,9.74,3.51,2.63)
   range(734.08,466.14,754.97,460.24,9.67,9.78,3.47,6,'fellows')
-  passage(754.97,460.24,759.08,459.05,9.67,9.78,3.47,2.45)
+  passage(754.97,460.24,759.08,459.05,9.67,9.78,3.47,2.45,southGate)
   range(759.08,459.05,780.38,452.78,9.67,9.78,3.47,6,'fellows')
-  range(764.05,419.01,776.99,453.19,9.51,9.75,3.48,9,'fellows')
-  range(760.22,395.74,764.13,419.3,13.27,9.33,3.61,6,'fellows')
-  range(756.35,391.2,757.39,397.52,7.08,8.92,3.35,2,'gate')
+  range(764.05,419.01,776.99,453.19,9.51,9.75,3.48,9,'fellowsEast')
+  range(760.22,395.74,764.13,419.3,13.27,9.33,3.61,6,'fellowsEast')
+  range(756.35,391.2,757.39,397.52,7.08,8.92,3.35,2,'street')
 
   // Street gate, then the pre-Champneys two-storey St Alban Hall frontage.
   // The 1904–07 top storey and new warden's lodgings are excluded.
-  range(709.44,398.17,716.88,396.19,7.26,8.13,2.64,2,'gate')
-  passage(716.88,396.19,720.33,395.27,7.26,10.67,2.52,2.66)
-  range(720.33,395.27,743.14,389.15,7.55,8.21,2.76,7,'gate')
-  range(743.14,389.15,762.62,385.74,9.34,8.43,3.11,5,'gate')
-  range(762.62,385.74,788.09,381.12,8.64,8.26,3.02,7,'gate')
-  range(787.33,377.14,792.82,407.92,9.73,8.87,3.48,7,'gate')
-  range(792.72,393.61,797.42,392.69,5.81,8.42,2.2,1,'gate')
-  s=ground.level(718.6,395.73)
-  const gate=view(718.6,395.73,.26)
-  for(let j=-2;j<=2;j++)gate.b(j*.733,11.15,-3.68,.411,.91,.59,trim)
-  for(const k of [-1,1])gate.b(k*1.655,5.25,-3.73,.356,10.51,.6,trim)
-
+  range(709.44,398.17,715.63,396.53,7.26,7.51,3.28,2,'street')
+  passage(715.63,396.53,721.58,394.93,7.26,10.67,2.52,2.66,collegeGate)
+  range(721.58,394.93,743.14,389.15,7.55,7.51,3.28,7,'street')
+  range(743.14,389.15,762.62,385.74,9.34,8.43,3.11,5,'street')
+  range(762.62,385.74,788.09,381.12,8.64,8.26,3.02,7,'street')
+  range(787.33,377.14,792.82,407.92,9.73,8.87,3.48,7,'street')
+  range(792.72,393.61,797.42,392.69,5.81,8.42,2.2,1,'street')
   // Kybald Street and the houses across Merton Street. Each street end
   // stays fixed while the back ranges follow their own party walls.
   function dwelling(x,z,X,Z,depth,h,rise,n,finish,door=0){
@@ -234,8 +186,8 @@ export function merton(ground){
   dwelling(654.52,350.99,661.87,348.95,11.14,7.93,2.76,3,ash,1)
   dwelling(663.91,348.29,672.09,345.63,7.69,6.27,2.14,3,brick)
   dwelling(672.09,345.63,682.56,342.49,7.11,6.47,2.64,4,plaster,2)
-  range(648.94,331.53,680.42,327.28,5.04,6.44,2.27,8,'gate')
-  range(653.81,333.94,655.24,340.42,5.41,7.11,2.32,2,'gate')
+  range(648.94,331.53,680.42,327.28,5.04,6.44,2.27,8,'service')
+  range(653.81,333.94,655.24,340.42,5.41,7.11,2.32,2,'service')
   dwelling(667.16,395.51,681.33,391.64,10.84,8.56,2.91,5,ash,3)
   dwelling(681.33,391.64,700.19,386.65,9.85,7.56,2.49,6,plaster,1)
   dwelling(700.19,386.65,707.87,384.66,10.16,6.39,2.11,3,trim,2)
@@ -258,23 +210,23 @@ export function merton(ground){
   dwelling(875.18,353.82,884.94,351.93,7.92,8.79,3.07,4,ash,2)
   // Rear and service ranges. The breaks onto the street remain walled
   // forecourts and lanes, including the livery yard.
-  range(662.77,362.47,669.26,385.29,8.39,7.19,2.58,6,'gate')
-  range(658.81,360.84,682.34,353.98,7.44,7.06,2.94,6,'gate')
-  range(678.16,354.97,680.12,362.37,7.09,6.14,2.05,2,'gate')
-  range(693.92,349.35,712.96,344.55,5.49,6.53,2.21,5,'gate')
-  range(696.48,351.19,699.02,359.52,6.78,6.08,2.46,2,'gate')
-  range(703.97,373.51,706.11,382.59,4.53,5.57,1.86,2,'gate')
-  range(703.24,356.22,707.33,374.18,8.69,6.56,2.46,4,'gate')
-  range(716.84,351.55,747.74,344.28,13.24,8.06,3.23,7,'gate')
-  range(748.14,351.13,750.18,362.04,5.53,7.31,2.44,3,'gate')
-  range(717.82,356.91,720.57,370.17,2.16,5.24,1.25,3,'mob')
-  range(721.66,370.67,738.25,366.77,5.63,5.96,2.03,4,'gate')
-  range(760.18,357.6,777.84,354.76,12.49,7.44,3.04,5,'gate')
-  range(772.42,367.59,782.29,365.51,3.94,5.41,1.61,3,'gate')
-  range(789.67,334.46,813.39,333.65,7.15,8.51,2.72,6,'gate')
-  range(800.37,339.05,801.38,352.51,9.41,8.23,2.97,4,'gate')
-  range(789.68,347.89,791.12,354.67,4.84,5.85,1.59,2,'gate')
-  range(812.68,325.41,814.49,348.07,7.06,8.11,2.63,5,'gate')
+  range(662.77,362.47,669.26,385.29,8.39,7.19,2.58,6,'service')
+  range(658.81,360.84,682.34,353.98,7.44,7.06,2.94,6,'service')
+  range(678.16,354.97,680.12,362.37,7.09,6.14,2.05,2,'service')
+  range(693.92,349.35,712.96,344.55,5.49,6.53,2.21,5,'service')
+  range(696.48,351.19,699.02,359.52,6.78,6.08,2.46,2,'service')
+  range(703.97,373.51,706.11,382.59,4.53,5.57,1.86,2,'service')
+  range(703.24,356.22,707.33,374.18,8.69,6.56,2.46,4,'service')
+  range(716.84,351.55,747.74,344.28,13.24,8.06,3.23,7,'service')
+  range(748.14,351.13,750.18,362.04,5.53,7.31,2.44,3,'service')
+  range(717.82,356.91,720.57,370.17,2.16,5.24,1.25,3,'service')
+  range(721.66,370.67,738.25,366.77,5.63,5.96,2.03,4,'service')
+  range(760.18,357.6,777.84,354.76,12.49,7.44,3.04,5,'service')
+  range(772.42,367.59,782.29,365.51,3.94,5.41,1.61,3,'service')
+  range(789.67,334.46,813.39,333.65,7.15,8.51,2.72,6,'service')
+  range(800.37,339.05,801.38,352.51,9.41,8.23,2.97,4,'service')
+  range(789.68,347.89,791.12,354.67,4.84,5.85,1.59,2,'service')
+  range(812.68,325.41,814.49,348.07,7.06,8.11,2.63,5,'service')
 
   function boundary(x,z,X,Z,height,width=.73){
     const a=Math.atan2(z-Z,X-x),w=Math.hypot(X-x,Z-z)
@@ -309,6 +261,12 @@ export function merton(ground){
 
   // Surveyed central turf and gravel margin of Fellows' Quad. The older
   // Mob Quad and Front Quad retain hard paving without clipping the portals.
+  const front=view(736.44,405.81,.247)
+  front.b(0,.024,0,43.09,.077,22.91,'#b7a482')
+  front.b(-15.851,.042,-11.32,2.79,.079,15.99,'#ab997b')
+  front.b(-.36,.039,.11,40,.071,2.38,'#c4b596')
+  const mob=view(700.98,444.15,.261)
+  mob.b(0,.024,0,19.96,.081,23.54,'#b4a082')
   const lawn=view(751.13,441.39,.301)
   lawn.b(0,.024,0,22.74,.093,25.21,'#73824b')
   for(const k of [-1,1]){

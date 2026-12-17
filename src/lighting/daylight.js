@@ -176,7 +176,11 @@ export function daylight(scene,air,renderer){
       // passes through the painted glass, falling off at grazing angles.
       float facing=abs(dot(outward,normalize(cameraPosition-site)));
       vec3 reflected=outgoingLight*.14+skyLight*(.045+.24*pow(1.-facing,4.));
-      vec3 transmitted=diffuseColor.rgb*vec3(1.84,1.31,.93)*(.48+.52*facing);
+      vec3 enamel=diffuseColor.rgb;
+      #ifdef GRISAILLE
+        enamel=vec3(1.,.83,.58)*dot(enamel,vec3(.28,.56,.16));
+      #endif
+      vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*facing);
       outgoingLight=mix(reflected,transmitted,dusk);
     #endif
     if(wetness>0.){
