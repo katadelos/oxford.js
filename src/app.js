@@ -35,6 +35,7 @@ import {gradeSouth} from './water/waterways.js'
 import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
+import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
 import {schoolsHeight} from './survey/radcliffeSurvey.js'
 import {radcliffe,radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
@@ -175,7 +176,7 @@ const ship=airship(scene,camera)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...theatreViews,stationView,...westPlaces
+  ...libraryViews,...theatreViews,stationView,...westPlaces
 ]
 const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
@@ -342,17 +343,17 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
 function visit(i,instant=false){
   i=(i+places.length)%places.length
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
-  const theatre=theatreViews.includes(places[i])
+  const indoor=theatreViews.includes(places[i])||libraryViews.includes(places[i])
   const [lat,lon]=coordinates(x,z)
   const bearing=T.MathUtils.degToRad(heading)
   if(name===mooring[0]){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(theatre||schoolsWalkViews.some(v=>v[0]===name)){
+  }else if(indoor||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
-    startWalking(theatre?y:undefined)
+    startWalking(indoor?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
   }else if(places[i]===stationView){
     if(!$('#blend').hidden)$('#survey').click()
@@ -437,9 +438,10 @@ mode.onclick=()=>{
     pos.copy(aircraft.position)
     pitch=0
   }else if(!nav.controls.enabled)return enableOrbit()
-  else if(!free(pos.x,pos.z)){
-    const floor=theatreFloor(pos.x,pos.z,camera.position.y-1.65,true)
+  else{
+    const floor=indoorLevel(pos.x,pos.z,camera.position.y-1.65,true)
     if(floor!=null)return startWalking(floor)
+    if(free(pos.x,pos.z))return startWalking()
     const {x,z}=nav.controls.target
     let landing=free(x,z)?[x,z]:null
     // A roof or yard wall can be under the orbit target. Look for a nearby
@@ -512,8 +514,11 @@ canvas.onpointermove=e=>{
   yaw+=dx*.0035
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
 }
+function indoorLevel(x,z,feet,snap=false){
+  return nearLibrary(x,z)?libraryFloor(x,z,feet,snap):theatreFloor(x,z,feet,snap)
+}
 function indoorStep(x,z){
-  const floor=theatreFloor(x,z,indoorFloor??elevation(pos.x,pos.z))
+  const floor=indoorLevel(x,z,indoorFloor??elevation(pos.x,pos.z))
   if(floor===null||floor===undefined&&!free(x,z))return
   indoorFloor=floor
   pos.x=x;pos.z=z
@@ -521,7 +526,7 @@ function indoorStep(x,z){
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(nearTheatre(pos.x,pos.z)){
+  if(nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){

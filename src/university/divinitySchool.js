@@ -1,4 +1,5 @@
-import {face,pi,sides,pitch,opening} from '../districts/central/highSouthStone.js'
+import {face,pi,sides,pitch} from '../districts/central/highSouthStone.js'
+import {dukeHumfrey} from './dukeHumfrey.js'
 import {masonry} from '../districts/west/castle.js'
 import {arcade,archHead,ash,curve,dark,gold,honey,lead,oak,pale,shade,spire,tracery,vault} from './schoolsFabric.js'
 
@@ -33,6 +34,12 @@ function portal(f,r,h,rise,depth,top){
   }
 }
 
+function upperWindow(f,w,y,h,top,n,d=.7){
+  f.box(0,(7.66+y)/2,-d/2,w,y-7.66,d,ash)
+  archHead(f,w/2,y+.68*(h-y),.32*(h-y),top,d,ash,.33)
+  tracery(f,0,y,w,h-y,n,true)
+}
+
 function artsEnd(s,facade){
   // The eastern screen is blind except for the central seven-light
   // window. The two projecting western stairs mask the outer panels.
@@ -57,7 +64,14 @@ function artsEnd(s,facade){
   }
   portal(east,1.11,2.13,1.16,1.14,7.72)
   portal(face(east,0,-6.55),1.11,2.27,1.33,1.06,7.72)
-  masonry(s,-2.295,11.54,0,7.61,7.76,28.1,ash,0,'ashlar')
+  // Leave the stair doors and the seven-light window open through Arts End.
+  for(const k of sides){
+    east.box(k*6.875,11.54,-.57,7.41,7.76,1.14,ash)
+    east.box(k*13.10,11.54,-.57,1.9,7.76,1.14,ash)
+    east.box(k*11.365,13.135,-.57,1.57,4.57,1.14,ash)
+    east.box(k*8.31,11.54,-7.08,11.48,7.76,1.06,ash)
+  }
+  upperWindow(east,6.34,8.79,14.81,15.42,7,1.14)
   pitch(face(s,-2.295,0,right),0,15.42,0,28.1,7.61,1.61,lead,ash)
   vault(face(s,-2.335,0,right),26.7,5.41,4.1,2.75,5)
   const front=facade(1.51,0,right)
@@ -71,8 +85,6 @@ function artsEnd(s,facade){
     east.box(k*5.91,.48,.18,8.94,.93,.46,shade)
     east.box(k*5.91,.89,.21,9.02,.16,.55,pale)
   }
-  east.box(0,11.57,.073,6.31,7.38,.164,honey)
-  tracery(face(east,0,.16),0,8.79,5.91,6.02,7)
   arcade(east,0,7.75,.21,6.36,.97,7)
   arcade(east,0,6.1,.17,3.91,1.48,5)
   east.box(0,4.02,.27,3.97,1.09,.56,honey)
@@ -112,7 +124,8 @@ function artsEnd(s,facade){
     g.block(0,-.35,4.2,.7)
     archHead(g,2.1,5.03,1.83,7.77,.7,ash,.33)
     tracery(g,0,1.22,4.2,5.64,4,true)
-    opening(g,0,11.54,4.12,5.34,4,2,honey)
+    for(const j of sides)g.box(j*2.94,11.55,-.35,1.73,7.74,.7,ash)
+    upperWindow(g,4.16,8.87,14.21,15.42,4)
     facade(-2.295,k*14.05,k>0?0:pi).parapet(-3.8,3.8,[-3.41,3.41],15.81)
     for(const x of [-4.93,.22])for(const i of [k,2*k]){
       if(x<0&&i===2)continue
@@ -176,7 +189,6 @@ function hall(s){
   // Five equal window bays between the end walls. The pendants on
   // Orchard's transverse arches are halfway between wall and ridge.
   const m=face(s,-19.1,0)
-  masonry(m,0,11.03,0,26,6.86,10.94,ash,0,'ashlar')
   pitch(m,0,14.46,0,26,10.94,2.03,lead,ash)
   vault(m,26,9.5,4.38,3.19,5,'pendants')
   for(const k of sides){
@@ -202,7 +214,13 @@ function hall(s){
       }
       archHead(f,2.12,y+(7.16-y)*.68,(7.16-y)*.32,7.66,.72,ash,.33)
       tracery(f,0,y,4.24,7.16-y,6,true)
-      tracery(f,0,8.76,3.34,4.93,4)
+      // Each structural bay has two reading bays, each with its own light.
+      for(const j of sides){
+        upperWindow(face(f,j*1.3,0),1.65,8.94,13.62,14.5,2,.72)
+        f.box(j*2.36,11.05,-.36,.48,6.9,.72,ash)
+      }
+      f.box(0,11.05,-.36,.955,6.9,.72,ash)
+      f.box(0,11.16,.13,.47,6.16,.36,honey)
       // A ruled transom and drip course separate Duke Humfrey's floor.
       f.box(0,7.96,.091,5.2,.22,.42,pale)
       f.box(0,14.49,.04,5.2,.26,.58,honey)
@@ -250,14 +268,15 @@ function hall(s){
 
 function selden(s,facade){
   const m=face(s,-36.9,0)
-  masonry(m,0,7.22,0,9.6,16.56,28.65,ash,0,'ashlar')
+  masonry(m,0,3.33,0,9.6,8.79,28.65,ash,0,'ashlar')
   m.block(0,0,9.6,28.65)
   pitch(face(m,0,0,right),0,15.5,0,28.65,9.6,1.34,lead,ash)
   for(const k of sides){
     const end=face(m,0,k*14.325,k>0?0:pi)
     facade(-36.9,k*14.325,k>0?0:pi).parapet(-4.8,4.8,[-4.46,4.46],15.83)
     tracery(end,0,1.23,5.38,5.74,6)
-    opening(end,0,11.75,4.76,5.3,6,2,honey)
+    for(const j of sides)end.box(j*3.59,11.58,-.35,2.42,7.84,.7,ash)
+    upperWindow(end,4.76,9.1,14.4,15.5,6)
     for(const j of sides)end.box(j*3.77,7.77,.05,.47,15.72,.45,honey)
   }
   for(const [x,turn] of [[-4.8,-right],[4.8,right]]){
@@ -270,12 +289,13 @@ function selden(s,facade){
           curve(f,u,2.45,.26,1.01,1.11,.15,pale)
         }
       }else tracery(f,u,1.51,2.69,5.33,3)
-      if(x>0)opening(f,u,11.37,2.61,4.97,3,2,honey)
     }
+    if(x>0)for(const k of sides)f.box(k*8.51,11.58,-.43,11.63,7.84,.86,ash)
     for(const y of [.61,7.85,14.79])f.box(0,y,.08,28.63,.194,.48,pale)
     if(x<0){
       tracery(f,0,1.31,3.78,5.56,4)
-      tracery(f,0,8.61,3.78,5.75,4)
+      upperWindow(f,3.78,8.61,14.36,15.5,4)
+      for(const k of sides)f.box(k*8.11,11.58,-.35,12.44,7.84,.7,ash)
       for(const k of sides)arcade(f,k*6.47,8.61,.089,3.39,5.76,4,ash)
     }
   }
@@ -286,6 +306,7 @@ export function divinitySchool(s,facade){
   artsEnd(f,(x,z,a)=>facade(x,z-25.25,a))
   hall(f)
   selden(f,(x,z,a)=>facade(x,z-25.25,a))
+  dukeHumfrey(f)
   for(const [x,w,d,n] of [[-19.1,26,9.5,26],[-2.34,5.43,26.7,6]]){
     const m=Math.round(d/.92)
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){

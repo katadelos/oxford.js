@@ -2,7 +2,7 @@ import {schoolsOrigin,schoolsAngle} from '../survey/radcliffeSurvey.js'
 import {fiveOrders} from './fiveOrders.js'
 import {placed} from '../core/placement.js'
 import {divinitySchool} from './divinitySchool.js'
-import {arcade,archHead,curve,spire,vault} from './schoolsFabric.js'
+import {arcade,archHead,curve,spire,tracery,vault} from './schoolsFabric.js'
 import {face as plane,sides,pi} from '../districts/central/highSouthStone.js'
 import {masonry} from '../districts/west/castle.js'
 import {site} from '../core/site.js'
@@ -100,17 +100,18 @@ export function oldSchools(){
   }
   // Painted school titles and studded leaves. Door positions follow the
   // inventory plan. Lettering, colour and abbreviated legends inferred.
-  function door(f,x,title){
+  function door(f,x,title,open=false){
     const g=plane(f,x,0)
-    g.box(0,1.32,.12,1.89,2.98,.32,iron)
+    if(!open)g.box(0,1.32,.12,1.89,2.98,.32,iron)
     for(const k of sides){
       g.box(k*1.04,1.38,.185,.218,3.11,.33,light)
-      g.box(k*.44,1.36,.256,.846,2.79,.112,oak)
+      const leaf=open?plane(g,k*.844,-.342,-k*right):plane(g,k*.44,.256)
+      leaf.box(0,1.36,0,.846,2.79,.112,oak)
       for(let i=0;i<4;i++){
         const y=i*.66+.39
-        g.box(k*.44,y,.312,.682,.542,.079,'#432c1e')
-        g.box(k*.44,y,.365,.566,.425,.055,oak)
-        g.ball(k*.44,y,.413,.036,.036,.03,light)
+        leaf.box(0,y,.056,.682,.542,.079,'#432c1e')
+        leaf.box(0,y,.109,.566,.425,.055,oak)
+        leaf.ball(0,y,.157,.036,.036,.03,light)
       }
       g.beam(0,2.94,.35,k*.95,2.59,.35,.123,pale)
       g.box(k*.948,3.39,.25,.21,.59,.32,honey)
@@ -242,7 +243,25 @@ export function oldSchools(){
   for(const x of [4.28,32.53])for(const z of [-12.45,-38.05]){
     const w=x<10?5.64:5,dir=z> -25?-1:1
     const a=dir===1?0:pi,b=x<10?right:-right
-    masonry(s,x,7.82,z,w,16.5,4.95,stone,0,'ashlar')
+    if(x>10)masonry(s,x,7.82,z,w,16.5,4.95,stone,0,'ashlar')
+    else{
+      masonry(s,x,13.72,z,w,4.7,4.95,stone,0,'ashlar')
+      const flank=plane(s,7.1,z,right)
+      const centre=dir*1.12
+      for(const [l,r] of [[-2.475,centre-.74],[centre+.74,2.475]])
+        flank.box((l+r)/2,5.46,-.19,r-l,12.12,.38,stone)
+      let sill=-.6
+      for(const y of [3.21,6.96,10.82]){
+        flank.box(centre,(sill+y-.64)/2,-.19,1.48,y-.64-sill,.38,stone)
+        tracery(plane(flank,centre,.157),0,y-.64,1.48,1.28,3,true)
+        sill=y+.64
+      }
+      const wall=plane(s,0,z+dir*2.475,a)
+      for(const [l,r] of [[1.51,4.8],[6.6,6.72]])
+        wall.box(dir*(l+r)/2,5.46,-.21,r-l,12.12,.42,stone)
+      wall.box(dir*5.7,7.22,-.21,1.8,8.58,.42,stone)
+      archHead(plane(wall,dir*5.7,0),.9,2.55,.38,3,.42,stone,.13)
+    }
     s.block(x,z,w,4.95)
     const end=face(x,z+dir*2.475,a),edge=face(x+Math.sign(b)*w/2,z,b)
     const out=plane(s,x,z+dir*2.475,a),side=plane(s,x+Math.sign(b)*w/2,z,b)
@@ -254,14 +273,15 @@ export function oldSchools(){
     }
     for(const y of [2.68,6.43,10.29,13.94]){
       if(x<10){
-        arcade(out,0,y-1.78,.11,w-.14,3.45,7)
+        if(y>3)arcade(out,0,y-1.78,.11,w-.14,3.45,7)
+        else arcade(out,-dir*1.17,y-1.78,.11,2.93,3.45,4)
         arcade(side,0,y-1.78,.11,4.74,3.45,6)
       }
-      const u=x>10?0:dir*1.12
+      const u=x>10?0:-dir*1.12
       if(y>3||x>10)end.pane(u,y,1.57,1.81,3,1,.079)
-      if(y>3||x<10)edge.pane(-u,y+.53,1.48,1.28,3,0,.079)
+      if(x>10?y>3:y>12.5)edge.pane(-u,y+.53,1.48,1.28,3,0,.079)
     }
-    if(x<10)door(out,0,dir===1?'SCHOLA IVRISPRVDENTIÆ':'SCHOLA MEDICINÆ')
+    if(x<10)door(out,dir*1.42,dir===1?'SCHOLA IVRISPRVDENTIÆ':'SCHOLA MEDICINÆ',true)
     else door(side,0,dir===1?'SCHOLA LINGVARVM':'SCHOLA ASTRONOMIÆ')
     s.box(x,16.09,z,w,.21,4.95,lead)
   }
