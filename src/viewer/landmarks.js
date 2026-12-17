@@ -2,7 +2,7 @@
 export const landmarks=[
   ['Radcliffe Camera','dome'],['Bodleian','library'],['Christ Church','tom'],
   ['St George’s Tower','castle','Oxford Castle'],['Magdalen Tower','spire'],
-  ['Ashmolean Museum','museum','Ashmolean'],['Great Western Railway','train','G.W.R. Station'],
+  ['Bridge of Sighs','sighs'],['Ashmolean Museum','museum','Ashmolean'],['Great Western Railway','train','G.W.R. Station'],
   ['University Museum','gothic'],['Folly Bridge','bridge'],['Botanic Garden','garden'],
   ['Carfax Tower','clock'],['Jericho','houses'],['Covered Market','market'],
   ['Oxford Canal','boat'],['University Parks','trees'],['Holywell Manor','houses'],
@@ -35,6 +35,10 @@ function house(x,y,c){
     windows(x+4,y+10,2,8,5)+box(x+8,57,6,9,slate)
 }
 const icons={
+  sighs:house(4,28,slate)+house(71,28,slate)+
+    path('M23 61V30L48 18L73 30V61Q48 31 23 61Z',stone)+
+    path('M23 61Q48 24 73 61M21 30L48 17L75 30',shade,2)+
+    windows(28,42,6,7,7)+path('M40 25Q43 23 43 17L48 13L53 17Q53 23 56 25Z',stone)+circle(48,20,3,red),
   library:wing+tower(6,38,20)+tower(70,38,20)+tower(35,24,26)+flag(48,20)+
     path('M41 67V56Q48 43 55 56V67Z',ink)+path('M33 47h30M7 38V27M25 38V27M71 38V27M89 38V27'),
   tom:wing+box(35,29,26,38)+path('M32 30Q47 22 41 15Q48 10 48 4Q48 10 55 15Q49 22 64 30Z',slate)+

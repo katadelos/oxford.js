@@ -279,8 +279,10 @@ export function broadNorth(s){
   turret.ball(0,18.49,0,1.58,1.29,1.58,'#70796f')
   turret.cyl(0,20.06,0,.062,.32,1.21,iron,8)
   turret.ball(0,20.69,0,.153,.175,.153,gold)
-  // Smith Gate before Jackson's college extension.
-  b=house(574.31,12.1,577.56,18.25,8.14,6.37,3.06,buff,2,2,'',oak,'')
+  // Oxford History, Broad Street 29–30: the c.1905 postcard, c.1920
+  // photograph and directory tables. Retain both shops until the 1923
+  // college extension. The west angle of No.28 is in hertfordNorth.
+  b=house(574.31,12.1,577.56,18.25,8.14,6.37,3.06,buff,2,2,'E. & A. WILLIAMS',oak,'')
   dormer(b,0,6.43,1.62,.84,-1,buff)
   const oct=placed(s.level(583.32,19.39),583.32,19.39,-1.03,0)
   oct.cyl(0,4.38,0,4.77,4.77,10.26,stone,8,0,0,pi/8)
@@ -288,12 +290,9 @@ export function broadNorth(s){
   oct.block(0,0,8.58,6.79)
   for(let i of [-1,0,1,2]){
     const p=placed(placed(oct,0,0,i*pi/4,0),0,4.38,0,0)
-    shop(p,3.71,i===0?'T. R. HAYCROFT':'',oak,'')
+    shop(p,3.71,i===0?'HOLYWELL PRESS':'',oak,'')
     sash(p,0,4.79,0,1.77,2.03)
     sash(p,0,8.02,0,1.34,1.49)
   }
   stack(oct,1.34,12.16,-.77)
-  b=house(582.77,24.24,587.71,34.36,10.71,9.13,3.61,'#b7a485',3,3,null,null,'')
-  const lane=placed(b,5.64,-5.35,pi/2,0)
-  for(let x of [-3.48,-1.19,1.19,3.48])for(let y of [1.75,4.77,7.59])sash(lane,x,y,0,1.31,1.85)
 }

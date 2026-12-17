@@ -1,3 +1,5 @@
+import {hertfordBridge} from '../../colleges/hertfordBridge.js'
+import {hertfordNorth} from '../../colleges/hertfordNorth.js'
 import {radcliffeHertford} from '../../colleges/radcliffeHertford.js'
 import {radcliffeBroad} from './radcliffeBroad.js'
 import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
@@ -23,6 +25,13 @@ export const radcliffeViews=[
   ['Schools passage',571.53,117.4,346,1.7,2],
   ['Tower of Five Orders',551.81,91.11,76,1.7,22],
   ['Catte Street',597.2,104.4,342,1.7,14],
+  ['Bridge of Sighs',591.8,39.65,92,1.7,13.5],
+  ['Hertford Bridge east',625,41.8,264,1.7,11],
+  ['Hertford Old Quad',621,67,150,1.7,12],
+  ['Hertford Chapel',623,76,142,1.7,21],
+  ['Hertford New Quad',594.3,10.1,145,1.7,20],
+  ['Smith Gate',569.8,31.5,78,1.7,19],
+  ['Hertford from above',552,55,78,60,-41],
   ['Hertford College',592,82,80,1.7,16],
   ['Clarendon Building',541.92,3.2,166,1.7,19],
   ['Sheldonian Theatre',524.67,84.7,346,1.7,27],
@@ -103,6 +112,9 @@ function flags(s,p,q,width){
 }
 function walks(s){
   for(const [p,q,w] of [
+    [[587.8,35.5],[612.5,36.1],1.88],[[612.5,36.1],[628.8,37.1],1.88],
+    [[602.05,45.51],[611.78,43.88],1.88],[[611.78,43.88],[631.61,44.76],1.88],
+    [[599.86,49.13],[604.1,75.22],1.89],
     [[442.9,162.94],[477,152.44],.84],[[477,152.44],[560.21,141.31],.84],
     [[557.5,143.4],[571,191.38],1.15],[[571,191.38],[575.88,222.52],1.01],
     [[575.88,222.52],[579.81,253.2],1.01],[[552.95,118.72],[596.02,107.84],1.6],
@@ -112,6 +124,9 @@ function walks(s){
     [[558.19,64.28],[570.5,113.2],1.84],[[548.21,92.81],[592.6,81.67],1.94],
     [[602.85,202.9],[604.94,212.45],2.83],[lawn(0,-39.32),lawn(0,-20.8),2.51]
   ])flags(s,p,q,w)
+  // Return the pavement around the rounded corner of Hertford.
+  const [x,z]=world(602.72,48.46)
+  s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
 }
 function lamp(p){
   const s=site(0,0,...p)
@@ -130,13 +145,15 @@ function lamp(p){
 export function radcliffe(s){
   radcliffeBroad(s)
   radcliffeHertford(s)
+  hertfordNorth(s)
+  hertfordBridge()
   oldSchools()
   radcliffeCamera(s,...cameraCentre,cameraYaw)
   radcliffeMary()
   radcliffeColleges(s)
   enclosure()
   walks(s)
-  for(const p of [[555.8,135.72],[578.35,207.12],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
+  for(const p of [[613,43.12],[555.8,135.72],[578.35,207.12],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
   // Planting inferred from the Fellows' Garden and early views of the High.
   for(const [x,z,h] of [[503,135,12],[511,130,14],[524,126,10],[540,123,8],
     [588.8,249.2,4.9],[601.63,246.29,5.78],[610.25,244.4,5.16],[631,237,4.3],[585.14,218.6,5]]){
