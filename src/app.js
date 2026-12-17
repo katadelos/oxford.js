@@ -175,6 +175,38 @@ function options(open){
   more.setAttribute('aria-expanded',String(open))
 }
 more.onclick=()=>options(!toolbar.classList.contains('open'))
+const barToggle=$('#barToggle'),fullscreen=$('#fullscreen'),fullscreenError=$('#fullscreenError')
+function compactBar(compact){
+  options(false)
+  toolbar.classList.toggle('compact',compact)
+  barToggle.title=barToggle.ariaLabel=compact?'Show top bar':'Hide top bar'
+  barToggle.setAttribute('aria-expanded',String(!compact))
+  if(compact)$('#atlasButton').after(fullscreen)
+  else $('#survey').before(fullscreen)
+}
+barToggle.onclick=()=>compactBar(!toolbar.classList.contains('compact'))
+function fullscreenState(){
+  const label=document.fullscreenElement?'Exit fullscreen':'Fullscreen'
+  fullscreen.title=fullscreen.ariaLabel=label
+  fullscreen.querySelector('span').textContent=label
+  fullscreen.hidden=!document.fullscreenEnabled
+}
+fullscreenState()
+document.addEventListener('fullscreenchange',fullscreenState)
+fullscreen.onclick=async()=>{
+  fullscreenError.hidden=true
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+    options(false)
+    canvas.focus()
+  }catch{
+    compactBar(false)
+    options(true)
+    fullscreenError.textContent='This browser blocked the fullscreen change.'
+    fullscreenError.hidden=false
+  }
+}
 addEventListener('pointerdown',e=>{
   if(toolbar.classList.contains('open')&&!e.target.closest('#tools,#more'))options(false)
 })

@@ -20,6 +20,8 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 
 Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 
+On mobile, tap the up chevron to hide the top bar. The map and down chevron stay in the top-left corner. Tap the down chevron to restore the bar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
+
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K and draws finer detail farther away. **Performance** is the default on touch devices and skips the extra rendering passes. High and Performance adjust resolution to frame times.
 
 ## Illustrated map

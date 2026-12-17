@@ -22,7 +22,7 @@ button,select,a{color:inherit;background:transparent;border:0;border-radius:9px;
 button,a{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;min-height:40px;white-space:nowrap}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 @media(hover:hover){button:hover,a:hover,select:hover{background:#fff1}}
-button:active,button[aria-expanded=true],button[aria-pressed=true],#mode{background:var(--gold);color:#172622}
+button:active,#more[aria-expanded=true],button[aria-pressed=true],#mode{background:var(--gold);color:#172622}
 #mode{min-width:69px;font-weight:650}
 #mode:hover{background:#ffebbd}
 svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
@@ -77,22 +77,41 @@ small{font:inherit;padding:9px 15px;color:#fffae5dc}
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
 body.touch{--mobile:1}
 body.mobile{--edge:10px}
-.mobile nav{width:min(510px,100% - 2 * var(--side))}
+#barToggle,#fullscreen{display:none}
+.mobile nav{width:min(510px,100% - 2 * var(--side));padding:3px;gap:0}
 .mobile .destination{flex:1;margin:0}
 .mobile select{font-size:16px}
 .mobile nav button,.mobile .destination select,.mobile #settings select{min-height:44px}
 .mobile nav button{padding:0 9px;min-width:44px}
 .mobile #mode{min-width:60px}
+.mobile #barToggle{display:inline-flex;order:2}
+.mobile #fullscreen{display:inline-flex}
+#fullscreen .exit,:fullscreen #fullscreen .enter{display:none}
+:fullscreen #fullscreen .exit{display:block}
+.mobile nav.compact{
+  left:var(--side);transform:none;width:auto;gap:0;padding:2px
+}
+.mobile .compact :is(.destination,#mode,#viewpoint,#fly,#more){display:none}
+.mobile .compact #barToggle svg{transform:rotate(180deg)}
+.mobile .compact #fullscreen span{display:none}
 .mobile strong,.mobile #viewpoint span,.mobile small,.mobile.flying #orbit{display:none}
 .mobile small.notice{display:block}
 .mobile footer{max-width:90%}
 .mobile.flying #flight{top:calc(var(--top) + 64px);font-size:12px}
+.mobile.flying nav.compact~#flight{
+  top:calc(var(--top) + 8px);left:auto;right:var(--side);transform:none;
+  max-width:calc(100% - 2 * var(--side) - 146px);white-space:normal;text-align:center
+}
 .mobile #tools{display:none}
 .mobile .open #tools{
   display:grid;gap:6px;position:absolute;top:calc(100% + 8px);right:0;
   background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:15px;box-shadow:0 6px 18px #0004;width:min(280px,100%)
 }
-#settings #survey{width:100%;margin-bottom:4px}
+#survey{width:100%;margin-bottom:4px}
+.mobile .mapTools{display:flex;gap:6px;margin-bottom:4px}
+.mobile .mapTools button{flex:auto;background:#fff1;color:var(--gold)}
+.mobile .mapTools #survey{width:auto;margin:0}
+.mobile #fullscreenError{display:block;padding:6px 8px}
 .mobile #tools button[aria-pressed=false],.mobile #tools #fly{background:#fff1;color:var(--gold)}
 .mobile #settings{position:static;grid-column:1/-1;width:auto;background:none;border:0;box-shadow:none;padding:0}
 .mobile #tools,.panel{max-height:calc(100dvh - var(--top) - var(--bottom) - 66px);overflow:auto}
@@ -114,7 +133,17 @@ body.mobile{--edge:10px}
 #rightStick{right:calc(var(--side) + 4vw)}
 .mobile:is(.walking,.flying) #stick,.mobile.flying #rightStick{display:grid}
 @media(max-width:930px){strong{display:none}}
-@media(max-width:380px){.mobile .destination svg:first-child{display:none}.mobile .destination select{padding-left:8px}}
+@media(max-width:435px){
+  .mobile .destination svg:first-child{display:none}
+  .mobile .destination select{padding:0 23px 0 8px}
+  .mobile .destination svg:last-child{right:4px}
+}
+@media(max-width:359px){
+  .mobile .destination select{color:transparent;padding:0}
+  .mobile .destination option{color:#fff9e8}
+  .mobile .destination svg:first-child{display:block;left:calc(50% - 16px)}
+  .mobile .destination svg:last-child{right:calc(50% - 18px);width:13px}
+}
 @media(max-height:420px){.mobile .stick{bottom:calc(var(--bottom) + 26px)}}
 .mobile #atlasButton span{display:none}
 #atlasButton{color:var(--gold)}
@@ -180,10 +209,14 @@ body.mobile{--edge:10px}
   <button id="viewpoint"><svg viewBox="0 0 24 24"><path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12H2v-12a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg><span>Pilot view</span></button>
   <button id="fly" title="Toggle Leonardo’s aerial screw (F)">Fly</button>
   <button id="more" title="More controls" aria-label="More controls" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg></button>
+  <button id="barToggle" title="Hide top bar" aria-label="Hide top bar" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
   <div id="tools">
-
     <div class="panel" id="settings">
-    <button id="survey" aria-label="OS map" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></svg><span>OS map</span></button>
+      <div class="mapTools">
+        <button id="fullscreen" hidden><svg viewBox="0 0 24 24"><path class="enter" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="exit" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg><span>Fullscreen</span></button>
+        <button id="survey" aria-label="OS map" aria-controls="blend" aria-pressed="false" title="Compare the Ordnance Survey plan (M)"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></svg><span>OS map</span></button>
+      </div>
+      <output id="fullscreenError" hidden></output>
       <label>Time of day<select id="time"></select></label>
       <label>Weather<select id="weather"></select></label>
       <label>Graphics<select id="quality"></select></label>
