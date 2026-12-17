@@ -34,6 +34,16 @@ Open **Map** (**G**) to explore Oxford. Drag to pan and pinch or scroll to zoom.
 
 For the historic survey overlay, choose **More controls → OS map** (**M**).
 
+## Riding the Great Western Railway
+
+Choose **Train** (**T**) or **Oxford station** to start on the west platform with a train ready to board. Walk through an open door or choose **Board train** (**B**). The train leaves automatically, reverses near each end of the 5.94 km line and stops at Oxford in both directions. Choose **Alight** at Oxford to step back onto the platform. If the train is away, **Next train** skips the wait.
+
+Walk with **WASD** or the touch stick and drag to look around. Follow the side corridor through all three carriages. Use the highlighted action (**E**) to sit down, stand up or open a lavatory. At either end, face the end door and choose **Open engine door**, then **Enter cab**. The cab view moves you across the coal bunker to the footplate. **R** operates the second door or gate control when shown. **C** switches between the interior and an outside view. **Orbit** leaves the train camera.
+
+After a click, tap or keypress, you can hear the engines and wheels as the train passes. The whistle sounds before departure and on approach to Oxford. Press **H** aboard or choose **Whistle** in either cab to sound it yourself. Carriages muffle the sound. Switch off **More controls → Train sounds** to mute it. The sounds are synthesised locally and work offline.
+
+The early 1908 reconstruction pairs GWR small Prairie tanks with Dean C8 corridor thirds. The train formation, timetable and reversals on one track are illustrative. The [Oxford district railmotor services](https://www.culhamticketoffice.co.uk/bits/lost.html) used different stock. The route follows the OS plans with gradients estimated from Environment Agency terrain profiles. The precise historical levels, pointwork, cab and carriage fittings are uncertain.
+
 ## Flying over Oxford
 
 The viewer opens on a snowy night aboard Leonardo’s aerial screw in the Bodleian’s Old Schools Quadrangle. Press **Home** to return to this viewpoint. From other locations, choose **Fly** or press **F** to board at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The solo pilot and powered flight are an imaginative addition to the period scene.
@@ -64,6 +74,7 @@ The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for push
 - `src/colleges/`, `src/university/` and `src/union/` contain the college models, university buildings and gardens, and Oxford Union.
 - `src/districts/` groups streets, neighbourhoods and landmarks by area. The south and west modules assemble their respective areas.
 - `src/landscape/`, `src/water/` and `src/activity/` contain terrain, planting, surfaces, waterways, people and traffic.
+- `src/rail/` contains the railway alignment, rolling stock and passenger controls. The station, tracks and railway earthworks are in `src/districts/west/railStation.js`.
 - `src/core/`, `src/lighting/` and `src/viewer/` contain scene construction, rendering, lighting, controls and map comparison.
 - `src/survey/` holds registered geometry and street plans. `src/data/` holds generated plots, terrain metadata and the losslessly compressed terrain grids in `terrain.bin`. `assets/maps/` holds the map plates and ground cover.
 - `lib/` contains Three.js and its MIT licence.

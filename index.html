@@ -41,7 +41,7 @@ button:active,#more[aria-expanded=true],button[aria-pressed=true],#mode{backgrou
 #mode{min-width:69px;font-weight:650}
 #mode:hover{background:#ffebbd}
 svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-nav,.panel,#orbit,#scale,#flight,small{
+nav,.panel,#orbit,#scale,#flight,#rail,small{
   border:1px solid var(--line);border-radius:15px;background:#0f211feb;
   box-shadow:0 4px 16px #0003,inset 0 1px #fff1;backdrop-filter:blur(15px)
 }
@@ -63,12 +63,12 @@ option{background:var(--panel)}
 #settings label{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px}
 #settings select{background-color:#ffffff0e;padding:0 8px;width:135px;height:40px}
 #settings #quality{width:196px;padding-inline:4px}
-#settings label:has(#aurora){min-height:44px;cursor:pointer}
-#aurora{appearance:none;cursor:pointer;width:42px;height:24px;margin:0 6px;background:#ffffff29;border-radius:12px;padding:3px}
-#aurora:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff9e8}
-#aurora:checked{background:var(--gold)}
-#aurora:checked:before{transform:translateX(18px);background:#172622}
-#aurora:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#settings label:has([role=switch]){min-height:44px;cursor:pointer}
+[role=switch]{appearance:none;cursor:pointer;width:42px;height:24px;margin:0 6px;background:#ffffff29;border-radius:12px;padding:3px}
+[role=switch]:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff9e8}
+[role=switch]:checked{background:var(--gold)}
+[role=switch]:checked:before{transform:translateX(18px);background:#172622}
+[role=switch]:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .links{display:flex;justify-content:space-around;border-top:1px solid var(--line);margin-top:8px;padding-top:6px;color:var(--gold)}
 .flying .links{display:none}
 #blend{position:fixed;z-index:2;left:50%;transform:translateX(-50%);top:calc(var(--top) + 64px);width:min(368px,100% - 2 * var(--side));max-height:calc(100dvh - var(--top) - var(--bottom) - 66px);overflow:auto;padding:11px 14px}
@@ -94,6 +94,12 @@ footer,.flying #flight{position:fixed;display:flex;left:50%;transform:translateX
 footer{bottom:var(--bottom);max-width:calc(100% - 260px);width:max-content;text-align:center}
 small{font:inherit;padding:9px 15px;color:#fffae5dc}
 .flying #flight{top:calc(var(--top) + 62px);padding:7px 14px;gap:4px;flex-direction:column;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#rail{position:fixed;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;gap:3px;white-space:nowrap;font-size:13px}
+#service{padding:0 10px;font-variant-numeric:tabular-nums}
+#boarding,#interact{background:var(--gold);color:#172622;font-weight:650}
+#boarding:hover,#interact:hover{background:#ffebbd}
+#carriageView,#connect,.riding #boarding{color:var(--gold);background:#fff1}
+.riding #orbit,.riding #train,.riding #fly,.exterior #stick{display:none!important}
 #instruments:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin:0 8px 2px 0;box-shadow:0 0 7px #f4d69980}
 #hold{color:var(--gold)}
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
@@ -113,7 +119,13 @@ body.mobile{--edge:10px}
 .mobile nav.compact{
   left:var(--side);transform:none;width:auto;gap:0;padding:2px
 }
-.mobile .compact :is(.destination,#mode,#viewpoint,#fly,#more){display:none}
+.mobile .compact :is(.destination,#mode,#viewpoint,#fly,#train,#more){display:none}
+.mobile #rail{font-size:12px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 2 * var(--side))}
+.mobile #rail button{padding:0 9px;min-height:44px}
+.mobile #service{padding:0 7px}
+.mobile #train{min-width:0}
+.mobile:has(#rail:not([hidden])) #train{display:none}
+@media(max-width:380px){.mobile #train{padding:0 5px}.mobile #service{white-space:normal;min-width:83px;text-align:center}}
 .mobile .compact #barToggle svg{transform:rotate(180deg)}
 .mobile .compact #fullscreen span{display:none}
 .mobile strong,.mobile #viewpoint span,.mobile small,.mobile.flying #orbit{display:none}
@@ -230,6 +242,7 @@ body.mobile{--edge:10px}
   <button id="mode">Walk</button>
   <button id="viewpoint"><svg viewBox="0 0 24 24"><path d="M3 6.5h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12H2v-12a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg><span>Pilot view</span></button>
   <button id="fly" title="Toggle Leonardo’s aerial screw (F)">Fly</button>
+  <button id="train" title="Go to Oxford station (T)">Train</button>
   <button id="more" title="More controls" aria-label="More controls" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg></button>
   <button id="barToggle" title="Hide top bar" aria-label="Hide top bar" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
   <div id="tools">
@@ -242,6 +255,7 @@ body.mobile{--edge:10px}
       <label>Time of day<select id="time"></select></label>
       <label>Weather<select id="weather"></select></label>
       <label>Northern Lights<input id="aurora" type="checkbox" role="switch" checked></label>
+      <label>Train sounds<input id="trainSound" type="checkbox" role="switch" checked></label>
       <label>Graphics<select id="quality"></select></label>
       <div class="links"><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></div>
     </div>
@@ -249,6 +263,14 @@ body.mobile{--edge:10px}
 </nav>
 <footer><small></small></footer>
 <div id="flight"><output id="instruments" aria-live="off" aria-label="Flight status"></output><output id="hold" hidden></output></div>
+<div id="rail" hidden>
+  <output id="service" aria-live="off"></output>
+  <button id="carriageView" title="Switch train camera (C)">Outside</button>
+  <button id="interact" hidden title="Use (E)"></button>
+  <button id="connect" hidden title="Door (R)"></button>
+  <button id="whistle" hidden title="Sound the whistle (H)">Whistle</button>
+  <button id="boarding" title="Platform action (B)">Board train</button>
+</div>
 <div class="stick" id="stick">
   <svg viewBox="0 0 120 120"><g id="axes"><circle cx="60" cy="60" r="39" stroke="currentColor" opacity=".32" stroke-width="1" stroke-dasharray="1 5.808"/><path d="m55 14 5-5 5 5m41 41 5 5-5 5m-41 41-5 5-5-5M14 65l-5-5 5-5"/></g></svg>
   <span></span><b>Lift · Turn</b>

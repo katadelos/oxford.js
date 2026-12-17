@@ -2,7 +2,7 @@ import * as T from 'three'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
 import {auroraPanorama} from './aurora.js'
-import {snowfall} from './snow.js'
+import {snowfall,movingShelter} from './snow.js'
 
 // Illustrative summer light. Bearings run clockwise from grid north.
 const times={
@@ -68,6 +68,7 @@ export function environment(scene,renderer){
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const uniforms={
+    trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
     fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
@@ -185,7 +186,7 @@ export function environment(scene,renderer){
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind
 // walls and roofs out of view, including when looking down from a tower.
-function rainfall({windTime,skyLight}){
+function rainfall({windTime,skyLight,trainFrames}){
   const vertices=new Float32Array(9000*6)
   for(let i=0;i<vertices.length;i+=6){
     for(let j=0;j<3;j++)vertices[i+j]=vertices[i+j+3]=Math.random()*32
@@ -193,14 +194,16 @@ function rainfall({windTime,skyLight}){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(vertices,3))
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,skyLight},transparent:true,depthWrite:false,
+    uniforms:{windTime,skyLight,trainFrames},transparent:true,depthWrite:false,
     vertexShader:`
+      ${movingShelter}
       uniform float windTime;
       varying float opacity;
       void main(){
         vec3 velocity=vec3(1.65,-8.-position.x*.06,.64);
         vec3 p=mod(position+velocity*windTime-cameraPosition+16.,32.)-16.;
         opacity=.28*smoothstep(.6,2.,length(p))*(1.-smoothstep(6.,16.,length(p)));
+        opacity*=outsideTrain(cameraPosition+p);
         p+=float(gl_VertexID%2)*velocity*.017;
         gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
       }`,

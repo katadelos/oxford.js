@@ -2,7 +2,7 @@
 export const landmarks=[
   ['Radcliffe Camera','dome'],['Bodleian','library'],['Christ Church','tom'],
   ['St George’s Tower','castle','Oxford Castle'],['Magdalen Tower','spire'],
-  ['Bridge of Sighs','sighs'],['Ashmolean Museum','museum','Ashmolean'],['Great Western Railway','train','G.W.R. Station'],
+  ['Bridge of Sighs','sighs'],['Ashmolean Museum','museum','Ashmolean'],['Oxford station','train','G.W.R. Station'],
   ['University Museum','gothic'],['Folly Bridge','bridge'],['Botanic Garden','garden'],
   ['Carfax Tower','clock'],['Jericho','houses'],['Covered Market','market'],
   ['Oxford Canal','boat'],['University Parks','trees'],['Holywell Manor','houses'],

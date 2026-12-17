@@ -1,4 +1,5 @@
 import {placed} from '../../core/placement.js'
+import {onRailway} from '../../rail/line.js'
 import {tree} from '../../landscape/trees.js'
 import {face,opening,stack,pitch,sides,pi,trim,oak,brick,iron,slate} from '../central/highSouthStone.js'
 import {masonry} from './castle.js'
@@ -112,10 +113,11 @@ export function boundary(s,points,kind){
     const [a,b]=points[j-1],[x,z]=points[j],w=Math.hypot(x-a,z-b)
     const f=face(s,(a+x)/2,(b+z)/2,Math.atan2(b-z,x-a))
     const n=Math.ceil(w/(kind==='willows'?9.7:4.6)),step=w/n
-    if(kind==='rail')for(const h of [.51,1.04])f.box(0,h,0,w,.1,.1,oak)
     for(let i=0;i<n;i++){
       const u=(i+.5)*step-w/2,r=Math.sin(a*7+z*.4+i*19.83)
+      if(onRailway(...f.point(u,0)))continue
       if(kind==='rail'){
+        for(const h of [.51,1.04])f.box(u,h,0,step,.1,.1,oak)
         f.box(u-step/2,.49,0,.153,1.41,.15,oak)
         continue
       }
@@ -145,7 +147,7 @@ export function isisFields(s){
     [[548,1096],[651,1171],[733,1231],[847,1322],[894,1371]],
     [[919,1410],[969,1489],[1002,1566],[1061,1665],[1103,1733]],
     [[860,1409],[899,1456],[935,1427]],[[219,984],[230,1067],[244,1155],[260,1248]],
-    [[-210,914],[-220,981],[-193,1038],[-174,1109],[-116,1102],[-23,1094],[91,1053],[169,1027]],
+    [[-210,914],[-221,978]],[[-194,1024],[-162,1099],[-116,1102],[-23,1094],[91,1053],[169,1027]],
     [[-177,1154],[-109,1269],[-19,1423],[78,1584],[152,1706],[256,1881]],
     [[114,1569],[197,1603],[256,1623],[288,1644]],[[324,1686],[364,1739],[393,1840]]
   ])boundary(s,line,'rail')

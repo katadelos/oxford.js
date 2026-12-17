@@ -15,7 +15,7 @@ function skyline(scene){
   const batches=[]
   let capacity=0
   scene.traverse(mesh=>{
-    if(!mesh.isInstancedMesh)return
+    if(!mesh.isInstancedMesh||mesh.userData.rollingStock)return
     const {levels,level}=mesh.userData
     const count=levels?.findLast(l=>l.range>=800)?.count??(mesh.name==='Tree crowns'?mesh.count:0)
     if(!count)return

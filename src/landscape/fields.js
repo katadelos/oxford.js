@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {boundaries,cereals} from '../data/fields.js'
+import {onRailway} from '../rail/line.js'
 import {streets} from '../survey/plan.js'
 import {world,grid,angle} from '../survey/southRoads.js'
 import {spatialIndex} from '../core/spatial.js'
@@ -59,7 +60,7 @@ export function farmland(scene,clear){
   const material=new T.MeshLambertMaterial({vertexColors:true})
   const bush=hedge(rand)
   const {crown,trunk,foliage,bark}=fieldTree
-  const available=(a,b)=>!road(a,b)&&!inValleyWater(a,b)&&clear(a,b)
+  const available=(a,b)=>!road(a,b)&&!onRailway(a,b)&&!inValleyWater(a,b)&&clear(a,b)
   function plant(tree,x,y,z,yaw,length,h,d){
     const key=Math.floor(x/560)+100*Math.floor(z/560)
     if(!tiles.has(key))tiles.set(key,[[],[]])

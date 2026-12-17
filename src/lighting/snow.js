@@ -1,5 +1,20 @@
 import * as T from 'three'
 
+// The static roof map cannot follow rolling stock. Transform drops and
+// flakes to each vehicle's frame, including its pitch on gradients.
+export const movingShelter=`
+  uniform mat4 trainFrames[5];
+  float outsideTrain(vec3 world){
+    for(int i=0;i<5;i++){
+      vec3 p=(trainFrames[i]*vec4(world,1.)).xyz;
+      if(i<3){
+        if(abs(p.x)<1.36 && abs(p.z)<8.49 && p.y<3.74)return 0.;
+      }else if(abs(p.x)<1.36 && abs(p.z+2.72)<1.54 && p.y<3.94)return 0.;
+    }
+    return 1.;
+  }
+`
+
 // In diffuse winter light the directional shadow map looks straight down.
 // Use that same depth for shelter, both in the air and on the ground.
 const exposure=`
@@ -50,19 +65,20 @@ export function snowCover(shader,snow,canopy=false){
 
 // Wrap independent flakes around the camera in world space. The envelope
 // fades to zero before a flake crosses a boundary of the moving volume.
-export function snowfall(sun,{windTime,night,lampRows}){
+export function snowfall(sun,{windTime,night,lampRows,trainFrames}){
   const seeds=new Float32Array(24000*3)
   for(let i=0;i<seeds.length;i++)seeds[i]=Math.random()
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(seeds,3))
   const pixels={value:1},roofs={value:null}
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,night,lampRows,pixels,roofs,overhead:{value:sun.shadow.matrix}},
+    uniforms:{windTime,night,lampRows,pixels,roofs,trainFrames,overhead:{value:sun.shadow.matrix}},
     transparent:true,depthWrite:false,
     vertexShader:`
       #include <common>
       #include <packing>
       ${exposure}
+      ${movingShelter}
       uniform float windTime,night,pixels;
       uniform vec4 lampRows[${lampRows.value.length}];
       uniform mat4 overhead;
@@ -77,7 +93,7 @@ export function snowfall(sun,{windTime,night,lampRows}){
         vec3 world=cameraPosition+p;
         float dist=length(p);
         float fade=smoothstep(.45,1.55,dist)*(1.-smoothstep(8.,16.,dist));
-        fade*=exposed(roofs,(overhead*vec4(world,1.)).xyz);
+        fade*=outsideTrain(world)*exposed(roofs,(overhead*vec4(world,1.)).xyz);
         float glow=0.;
         for(int i=0;i<${lampRows.value.length};i++){
           vec3 delta=world-lampRows[i].xyz;

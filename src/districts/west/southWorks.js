@@ -35,7 +35,7 @@ function holder(s,x,z,r,h,lift){
 // Only the rail and cart bridge was present here before 1927.
 function gasworks(s,fixed){
   holder(s,-184,951,19.8,20.1,14.6)
-  holder(s,-155,1069,24.3,23.7,10.9)
+  holder(s,-149,1066,24.3,23.7,10.9)
   holder(s,-90,1064,21.4,19.6,16.9)
   const span=placed(fixed,-66,987.2,.893,-5.48)
   span.box(0,-.49,0,57,.62,7.67,iron)
@@ -59,8 +59,8 @@ function gasworks(s,fixed){
   }
   span.box(0,-1,0,1.62,.51,8.22,iron)
   // Timber staging between the bridge and the north retort house.
-  for(let i=10;i<coalSpur.length-1;i++){
-    if(i===11)continue
+  for(let i=7;i<coalSpur.length-1;i++){
+    if(i===8)continue
     const [a,b,y]=coalSpur[i],[A,B,Y]=coalSpur[i+1]
     const w=Math.hypot(A-a,B-b),n=Math.ceil(w/4.2)
     const f=placed(fixed,(a+A)/2,(b+B)/2,Math.atan2(b-B,A-a),(y+Y)/2)
@@ -74,7 +74,7 @@ function gasworks(s,fixed){
       }
     }
   }
-  for(const [x,z,w,d,t] of [[-39,1049,26,9,.31],[-19,1067,15,8,.15],[-123,1097,34,11,.13],[-201,1045,17,8,.58]]){
+  for(const [x,z,w,d,t] of [[-39,1049,26,9,.31],[-19,1067,15,8,.15],[-123,1097,34,11,.13],[-177,1040,17,8,-.24]]){
     const f=face(s.level(x,z),x,z,t)
     masonry(f,0,1.6,0,w,6.6,d,brick,0,'brick')
     pitch(f,0,4.9,0,w,d,d*.3,slate,brick)
@@ -140,6 +140,7 @@ function backbone(fixed){
   walk(21.5,110.3,-8.11,plank)
   walk(-32,-20.6,-7.7,plank)
   walk(-9,9,-2.08,iron)
+  const halt=placed(fixed,336.6,1949,.526,-7.52)
   for(const k of sides){
     const run=k>0?12.5:11.6,rise=k>0?6.03:5.62
     const n=Math.ceil(rise/.19)
@@ -151,7 +152,8 @@ function backbone(fixed){
       for(let j=0;j<=6;j++)f.box(k*(9+j*run/6),-1.78-j*rise/6,m*1.07,.097,1.58,.1,iron)
     }
     // Short timber platforms, enamel nameboards and corrugated pagodas.
-    const p=placed(fixed,336.6,1949,.526,-7.52)
+    // Match Oxford's 1.62 m platform clearance from the running centre.
+    const p=placed(halt,k*.24,0,0,0)
     p.box(k*4.86,.8,0,3.18,.24,44,plank)
     p.box(k*3.35,.915,0,.235,.073,44,trim)
     for(let j=-21;j<=21;j+=3){

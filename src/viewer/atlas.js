@@ -93,6 +93,7 @@ export function atlas(places,visit){
   function choose(p){
     dismiss()
     selected=p
+    go.textContent=p.name==='Oxford station'?'To platform':travel
     centreX=p.a;centreY=p.b
     zoom=Math.max(zoom,.64)
     choice.hidden=false
@@ -208,12 +209,13 @@ export function atlas(places,visit){
     $('view').focus()
   }
   addEventListener('resize',()=>{if(page.open)redraw()})
+  let travel
   return {get open(){return page.open},show(position,flying){
     here=grid(position.x,position.z)
     selected=null
     choice.hidden=true
     $('mapHint').textContent=flying?'Choose a place to fly to':'Choose a place to visit'
-    go.textContent=flying?'Fly here':'Visit'
+    travel=flying?'Fly here':'Visit'
     centreX=420;centreY=210
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
     draw??=illustrationMap(page.querySelector('canvas'))

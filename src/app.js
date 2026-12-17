@@ -15,6 +15,7 @@ import {environment} from './lighting/environment.js'
 import {parksBridgeHeight} from './university/universityParks.js'
 import {gradeFerry,landingHeight} from './districts/east/marstonFerry.js'
 import {gradeRail,railHeight} from './districts/west/railStation.js'
+import {stationView,shuttle} from './rail/shuttle.js'
 import {gradeOsney,osneyDeck} from './districts/west/osney.js'
 import {plainNorth,plainViews} from './districts/east/plainNorth.js'
 import {plainBacks} from './districts/east/plainBacks.js'
@@ -86,6 +87,7 @@ await new Promise(requestAnimationFrame)
 const animate=life(s,elevation)
 function free(x,z){
   const [a,b]=grid(x,z)
+  if(!train.clear(x,z,elevation(x,z)))return false
   const central=(a>=-800&&a<=0&&b>=-950&&b<=350)||a>=-425&&a<=750&&b>=-640&&b<=(a<255?495:355)
   const east=a>750&&a<=1242&&b>=-120&&b<=588
   const ebbes=a>=-210&&a<255&&b>=495&&b<=960
@@ -164,7 +166,7 @@ resize();addEventListener('resize',resize)
 const places=[
   ...[bodleianView,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...westPlaces
+  stationView,...westPlaces
 ]
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
@@ -173,6 +175,7 @@ const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const compare=surveyMap(scene,sun,renderer)
 const updateDetail=sceneDetail(scene)
+const train=shuttle(scene,camera,air.uniforms)
 const toolbar=$('nav'),more=$('#more')
 function options(open){
   if(open&&!$('#blend').hidden)$('#survey').click()
@@ -219,6 +222,8 @@ $('#survey').addEventListener('click',()=>options(false))
 $('#closeMap').onclick=()=>$('#survey').click()
 function setMode(next){
   options(false)
+  train.leave()
+  document.body.classList.remove('riding','exterior')
   const walking=next==='walk'
   flying=next==='flight'
   nav.controls.enabled=next==='orbit'
@@ -237,12 +242,60 @@ function setMode(next){
   drag=null
   canvas.focus()
 }
+function startWalking(){
+  pos.y=1.65
+  setMode('walk')
+  pitch=T.MathUtils.clamp(pitch,-.46,.46)
+  camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
+}
+function embark(walkIn=false){
+  if(!walkIn)startWalking()
+  const heading=train.board(pos,walkIn)
+  if(!walkIn){yaw=heading;pitch=0}
+  camera.near=.04;camera.fov=76;camera.updateProjectionMatrix()
+  document.body.classList.add('riding')
+  $('#carriageView').textContent='Outside'
+  $('small').textContent='WASD to walk · E to interact · C for the outside view'
+}
+function alight(){
+  train.alight(pos)
+  pitch=0
+  startWalking()
+}
+$('#train').onclick=()=>visit(places.indexOf(stationView))
+$('#whistle').onclick=()=>{
+  train.whistle()
+  canvas.focus()
+}
+$('#boarding').onclick=()=>{
+  if(train.riding)alight()
+  else if(train.available())embark()
+  else train.nextTrain()
+  canvas.focus()
+}
+$('#carriageView').onclick=()=>{
+  ;[yaw,pitch]=train.toggle(yaw,pitch)
+  document.body.classList.toggle('exterior',train.outside)
+  $('small').textContent=train.outside?'Drag to look around · C to return inside':'WASD to walk · E to interact · C for the outside view'
+  canvas.focus()
+}
+for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
+  const look=train.interact(button.id==='connect')
+  if(look)[yaw,pitch]=look
+  canvas.focus()
+}
 function visit(i,instant=false){
   i=(i+places.length)%places.length
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const [lat,lon]=coordinates(x,z)
   const bearing=T.MathUtils.degToRad(heading)
-  if(flying){
+  if(places[i]===stationView){
+    if(!$('#blend').hidden)$('#survey').click()
+    train.nextTrain()
+    pos.set(x,y,z)
+    yaw=bearing;pitch=0
+    startWalking()
+  }else if(flying){
     options(false)
     if(!$('#blend').hidden)$('#survey').click()
     aircraft.travelTo(x,z,bearing,y)
@@ -274,6 +327,11 @@ $('#atlasButton').onclick=()=>{
 function enableOrbit(top=false){
   if(nav.controls.enabled)return
   if(flying)pitch=top?-Math.PI/2:aircraft.grounded?0:-.55
+  if(train.riding&&!train.outside){
+    ;[yaw,pitch]=train.toggle(yaw,pitch)
+    yaw=train.ride(pos,yaw,pitch)
+    pos.y-=elevation(pos.x,pos.z)
+  }
   setMode('orbit')
   nav.visit(pos.x,pos.z,elevation(pos.x,pos.z)+pos.y,yaw,pitch,0)
 }
@@ -327,10 +385,7 @@ mode.onclick=()=>{
     }
     pos.set(landing[0],1.65,landing[1])
   }
-  pos.y=1.65
-  setMode('walk')
-  pitch=T.MathUtils.clamp(pitch,-.46,.46)
-  camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
+  startWalking()
 }
 $('#plan').onclick=()=>{enableOrbit(true);nav.north(true)}
 $('#north').onclick=()=>{
@@ -354,7 +409,11 @@ addEventListener('keydown',e=>{
     if(!e.repeat)mode.click()
     return
   }
-  const action={KeyG:'atlasButton',KeyF:'fly',KeyC:flying?'viewpoint':null}[e.code]||{m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
+  const platform=!$('#rail').hidden&&!$('#boarding').hidden?'boarding':null
+  const action={KeyG:'atlasButton',KeyF:train.riding?null:'fly',KeyT:'train',
+    KeyC:flying?'viewpoint':train.riding?'carriageView':null,KeyH:train.riding?'whistle':null,
+    KeyB:platform,KeyE:train.riding?'interact':platform,KeyR:train.riding?'connect':null
+  }[e.code]||{m:'survey','+':'closer','=':'closer','-':'farther'}[e.key]
   if(action){if(!e.repeat)$('#'+action).click();e.preventDefault();return}
   if(e.key==='Home'){visit(0);return}
   if(nav.controls.enabled){
@@ -376,13 +435,14 @@ canvas.onpointermove=e=>{
   drag=e
   if(flying)return aircraft.drag(dx,dy)
   yaw+=dx*.0035
-  pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,1.54)
+  pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
 }
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
   if(free(pos.x+dx,pos.z))pos.x+=dx
   if(free(pos.x,pos.z+dz))pos.z+=dz
+  if(train.entry(pos.x,pos.z,dx,dz))embark(true)
 }
 const k=key=>Number(keys.has(key))
 let last=0
@@ -392,10 +452,12 @@ function linkedView(){
 linkedView()
 addEventListener('hashchange',linkedView)
 renderer.setAnimationLoop(t=>{
-  if(guide.open){last=t;return}
+  if(guide.open){train.quiet();last=t;return}
   if(last)adaptResolution(t-last)
   else $('#loading')?.remove()
-  const dt=Math.min(.05,(t-last)/1000);last=t
+  const seconds=last?Math.min(.25,(t-last)/1000):0
+  const dt=Math.min(.05,seconds);last=t
+  train.step(seconds)
   let focus=pos,distance=0
   if(nav.controls.enabled){
     distance=nav.frame(t)
@@ -421,11 +483,20 @@ renderer.setAnimationLoop(t=>{
   }else{
     const d=dt*2.6*(k('ShiftLeft')?2.5:1)
     yaw+=dt*1.6*(k('ArrowRight')-k('ArrowLeft'))
-    move(d*(touch.left.y+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')),d*(touch.left.x+k('KeyD')-k('KeyA')))
-    pos.y=1.65
-    camera.position.set(pos.x,pos.y+elevation(pos.x,pos.z),pos.z)
-    camera.rotation.set(pitch,-yaw,0,'YXZ')
+    const forward=d*(touch.left.y+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'))
+    const side=d*(touch.left.x+k('KeyD')-k('KeyA'))
+    if(!train.riding)move(forward,side)
+    else if(train.walk(forward,side,yaw))alight()
+    if(train.riding){
+      yaw=train.ride(pos,yaw,pitch)
+      pos.y-=elevation(pos.x,pos.z)
+    }else{
+      pos.y=1.65
+      camera.position.set(pos.x,pos.y+elevation(pos.x,pos.z),pos.z)
+      camera.rotation.set(pitch,-yaw,0,'YXZ')
+    }
   }
+  train.controls(pos,flying,yaw)
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
   const {x,z}=focus,height=elevation(x,z)
   flow(t*.001)
@@ -437,6 +508,7 @@ renderer.setAnimationLoop(t=>{
   const far=air.update(dt,x,height,z,distance)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
+  train.display(sun.castShadow)
   crops(camera)
   updateDetail(camera,sun.castShadow,canvas.height,display.range,renderer.shadowMap.needsUpdate)
   display.render(scene,camera)
