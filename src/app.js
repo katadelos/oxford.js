@@ -1,3 +1,6 @@
+import {hayfieldDeck} from './districts/north/hayfieldCanal.js'
+import {northOxford,northOxfordViews} from './districts/north/northOxford.js'
+import {aristotleDeck} from './districts/north/aristotle.js'
 import {atlas} from './viewer/atlas.js'
 import {farmland} from './landscape/fields.js'
 import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
@@ -70,6 +73,7 @@ plainWest(s);plainSouth(s);plainEast(s);plainNorth(s);plainBacks(s)
 // Yield between construction passes so the browser can paint and reclaim
 // temporary instance buffers before allocating terrain and textures.
 await new Promise(requestAnimationFrame)
+northOxford(s)
 west(s)
 s.finish()
 south(scene)
@@ -85,7 +89,7 @@ function free(x,z){
   const east=a>750&&a<=1242&&b>=-120&&b<=588
   const ebbes=a>=-210&&a<255&&b>=495&&b<=960
   const westBank=a>=-1300&&a<=-210&&b>=-780&&b<=900||a>=-3250&&a< -1300&&b>=-200&&b<=1000
-  const manor=a>=-12&&a<110&&b>=-1250&&b<=-750
+  const manor=a>=-650&&a<110&&b>=-1800&&b<=-640
   const parks=a>=110&&a<=1430&&b>=-1650&&b<=-120
   const marston=a>=0&&a<=2520&&b>=-2795&&b<=(a<1050?-1490:150)
   const plain=a>=1083&&a<=1586&&b>=356&&b<=824&&(a<1445||b<835-(a-1445)*.69)
@@ -93,7 +97,7 @@ function free(x,z){
   const southHinksey=b>=1500&&b<=3300&&a>=-1700&&a<=300
   const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400
   if(!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  if(inValleyWater(a,b)&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const crops=farmland(scene,(a,b)=>freeYards(a,b)&&!inPlot(a,b))
@@ -121,7 +125,7 @@ function elevation(x,z){
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)
   }
   const surface=h+pavement(x,z)
-  if(a< -350)return osneyDeck(a,b)??railHeight(a,b,surface)
+  if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
   return a>1050?headingtonDeck(a,b)??clementDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
 }
 const ground=scene.children.filter(o=>o.material?.name==='Oxford ground')
@@ -157,7 +161,7 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 const places=[
-  ...[bodleianView,...townViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
+  ...[bodleianView,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
   ...westPlaces
 ]

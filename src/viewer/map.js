@@ -13,6 +13,7 @@ const plates=[
   ['marston',0,-2800,2600,1300],
   ['botley',-3250,-200,2000,1200],
   ['osney',-1300,-300,1100,1200],
+  ['northward',-700,-1850,1300,1150],
   ['jericho',-800,-950,800,1300],
   ['southhinksey',-1700,1500,2000,1800],
   ['grandpont',-600,800,2000,1400],
@@ -147,7 +148,7 @@ export function surveyMap(scene,sun,renderer){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const limit=key==='wide'?2048:(key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington')?4000:key==='college'?3456:2560
+        const limit=key==='wide'?2048:(key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='northward')?4000:key==='college'?3456:2560
         const image=await raster(blend.dataset[key],mobile?limit/2:limit,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)

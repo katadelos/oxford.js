@@ -86,11 +86,22 @@ function drive(s,start,[line,width],span,c){
     p.box(1.51*k,.69,length,.49,2.01,.49,c)
     p.box(1.51*k,1.73,length,.66,.16,.66,trim)
     p.obstacle(k*1.51,length,.49,.49)
-    fence(s,p.point(k*1.71,length),p.point(k*span,length),.58,c,true)
+    // The gate follows the doorway, even on asymmetric villa plots.
+    const extent=typeof span==='number'?span:span.half-k*span.offset
+    const hedge=span.hedge
+    fence(s,p.point(k*1.71,length),p.point(k*extent,length),.58,c,!hedge)
+    if(hedge){
+      p.box(k*(extent+1.71)/2,.58,length,extent-1.71,.11,.48,trim)
+      p.box(k*(extent+1.71)/2,.89,length-.5,extent-1.71,hedge,.91,'#415333')
+      p.ball(k*(extent+1.71)/2,.89+hedge/2,length-.5,(extent-1.71)/2,.24,.47,'#4b6038')
+    }
   }
 }
 function villa(s,road,[u,v,a,w,d,ridge,c,gable,bays,entry,span]){
-  const f=front(s,u,v,a,d)
+  return surveyVilla(s,road,...manorPoint([u,v]),-a,w,d,ridge,c,gable,bays,entry,span)
+}
+export function surveyVilla(s,road,x,z,bearing,w,d,ridge,c,gable,bays,entry,span){
+  const f=placed(s.level(x,z),x,z,-bearing,0,0,-d/2)
   const h=ridge-(gable?4.16:3.05),roof=c===rose?tile:slate
   f.w=w
   const back=shell(f,d,h,ridge-h,c,roof)
@@ -329,28 +340,6 @@ function banburyWest(s){
     }
     if(i%2)stack(row,x+2.31,12.34,-4.58,4,brick)
     for(const y of [3.53,9.32])row.box(x,y,.14,4.7,.19,.29,cream)
-  }
-  // The two short returns on North Parade Avenue. Shop use follows
-  // the directory; the timber fronts and fascia colours are conjectural.
-  for(const [u,v,a,w,n,c] of [[-56,450,.35,29.42,5,stock],[-68,503,pi+.37,32.37,6,pale]]){
-    const parade=front(s,u,v,a,10.26)
-    parade.w=w
-    shell(parade,10.26,9.13,2.63,c)
-    const bayWidth=w/n
-    for(let i=0;i<n;i++){
-      const x=bayWidth*(i-(n-1)/2),paint=['#384338','#623c32','#2e3f42'][i%3]
-      for(const k of sides)for(const y of [4.62,7.61])sash(parade,x+k*1.16,y,1.11,1.77,2)
-      if(i%2)stack(parade,x-1.79,11.41,-5,3,brick)
-      if(i===1||i===3||i===n-1){
-        parade.box(x,1.54,.16,bayWidth-.15,3.48,.39,paint)
-        opening(face(parade,0,.38),x-.74,1.66,bayWidth-2.19,1.87,3,1)
-        door(face(parade,0,.38),x+bayWidth*.32,1.01,2.57,paint)
-        parade.box(x,3.23,.37,bayWidth-.07,.42,.38,paint)
-      }else{
-        door(parade,x-1.32)
-        sash(parade,x+1,1.88,1.51,1.99)
-      }
-    }
   }
   // Victoria Nursery glass, iron ribs and low brick plinth.
   for(const [u,v,w,d] of [[47,538,14.62,5.83],[-4,557,26.18,6.46]]){

@@ -170,7 +170,7 @@ export function river(scene,air){
     surface(vertices,faces)
   }
   for(const line of channels)ribbon(line,p=>p[2]*1.12+3,()=>level)
-  for(const {points,width,level} of reaches)ribbon(points,()=>width/2,level)
+  for(const {points,width,level} of reaches)ribbon(points,([,,w=width])=>w/2,level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
   for(const [outline,y] of [[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],[coolingPond,pondLevel]]){

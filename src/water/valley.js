@@ -93,8 +93,12 @@ add([[-1280,656],[-1256,689],[-1228,706],[-1181,764],[-1122,825],
   [-1096,871],[-1046,892],[-978,1068]],8,thames)
 
 // The Oxford Canal and the Castle Mill Stream above Hythe Bridge
-const north=inset(-1100,-2100,()=>-6.632)
-north(10,177,-5,237,116,265,183,283,268,289,351,278,416,267,459,265,486,255,514,253,574)
+// OS north ward inset, towpath bend at the swing bridge and the
+// narrower cutting beneath bridge 240. Keep the water at pound level.
+add([[-746,-2110],[-626,-1868],[-571,-1800],[-555.5,-1741],[-552.4,-1700],[-555,-1683],
+  [-540.3,-1629],[-531,-1560],[-526,-1508],[-524,-1434],
+  [-521.5,-1415,7],[-522,-1407,5],[-522,-1400,5],[-521,-1393,7],[-518,-1379],[-522,-1335],[-535,-1258],[-552,-1200],
+  [-561,-1139],[-578,-1096],[-590,-1060],[-594,-1010],pound[0]],10,()=>-6.632)
 add(pound,10,()=>-6.632)
 export const basin=[[-144.4,160],[-135,178],[-103,206],[-88,215],[-60,226],[-29,233],[6,245]]
 export const berth=[[-135,178],[-118,178],[-102,175]]
@@ -221,9 +225,10 @@ for(const {points,width,level} of reaches){
   // Quays and towpaths here already use level platforms in terrain.js.
   if(points===basin||points===berth||points===pound||points===lower||points===sheepwash)continue
   for(let i=1;i<points.length;i++){
-    const [x,z]=points[i-1],[u,v]=points[i],dx=u-x,dz=v-z,r=width/2
-    const segment={x,z,dx,dz,r,level}
-    const pad=r+6
+    // An inset can taper the width at bridges. Match the rendered banks.
+    const [x,z,w=width]=points[i-1],[u,v,W=width]=points[i]
+    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level}
+    const pad=Math.max(w,W)/2+6
     cells.add(segment,Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
   }
 }
@@ -253,10 +258,11 @@ function nearestBank(x,z,grading=false){
     y=pondLevel
   }
   const nearby=cells.at(x,z)
-  if(nearby)for(const {x:a,z:b,dx,dz,r,level} of nearby){
+  if(nearby)for(const {x:a,z:b,dx,dz,r,dr,level} of nearby){
     const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
     // Narrow brooks need clearance between samples on the 4 m grid.
-    const d=Math.hypot(x-a-t*dx,z-b-t*dz)-(grading?Math.max(3,r):r)
+    const radius=r+t*dr
+    const d=Math.hypot(x-a-t*dx,z-b-t*dz)-(grading?Math.max(3,radius):radius)
     if(d<distance){
       distance=d
       y=level(b+t*dz)

@@ -1,3 +1,5 @@
+import {parade} from './north/parade.js'
+import {woodstockVillas} from './north/woodstock.js'
 import {grazingHerds} from '../activity/cattle.js'
 import {hinkseyHill} from './west/hinkseyHill.js'
 import {hinkseyVillage} from './west/hinkseyVillage.js'
@@ -515,6 +517,8 @@ export function west(s){
   observatoryStreet(lots)
   radcliffeObservatory(lots)
   bradmoreVillas(lots)
+  parade(lots)
+  woodstockVillas(lots)
   norham(lots)
   norhamEast(lots)
   norhamNorth(lots)
