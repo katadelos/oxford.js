@@ -22,7 +22,7 @@ Edit the root `index.html` and its source modules. Both builds embed the JavaScr
 
 ## Flying over Oxford
 
-The viewer opens on a clear night aboard Leonardo’s aerial screw in the Bodleian’s Old Schools Quadrangle. Press **Home** to return to this viewpoint. From other locations, choose **Fly** or press **F** to board at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The solo pilot and powered flight are an imaginative addition to the period scene.
+The viewer opens on a snowy night aboard Leonardo’s aerial screw in the Bodleian’s Old Schools Quadrangle. Press **Home** to return to this viewpoint. From other locations, choose **Fly** or press **F** to board at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The solo pilot and powered flight are an imaginative addition to the period scene.
 
 Hold **E** or **Space** to lift off. Use **W/S** for forward and reverse, **A/D** to turn, **Shift** for extra speed and **Q** to descend. Release the controls to hover. Drag to look around and press **C** to switch cameras. On touchscreens, steer with the stick and hold **Up** or **Down** to change height.
 

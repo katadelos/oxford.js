@@ -1,3 +1,4 @@
+import {snowCover} from './snow.js'
 import {lampShadows} from './lampShadows.js'
 import {streetLights,lightingShader} from './night.js'
 import {surveyShader} from '../viewer/map.js'
@@ -177,6 +178,7 @@ export function daylight(scene,air,renderer){
       o.material=fixed.get(original)
     }
     if(o.material.name==='Oxford ground')o.material.customProgramCacheKey=()=>'street atlas'
+    if(o.userData.walkers)o.material.customProgramCacheKey=()=>'walkers'
     if(o.material.alphaTest && o.material.map){
       if(!cutouts.has(o.material)){
         const leafDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:o.material.map,alphaTest:o.material.alphaTest,side:T.DoubleSide})
@@ -199,6 +201,7 @@ export function daylight(scene,air,renderer){
         return
       }
       if(o.material.userData.canopy){
+        snowCover(shader,air.snow,true)
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
         return
       }
@@ -225,6 +228,7 @@ export function daylight(scene,air,renderer){
         shader.fragmentShader='uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',pavingShader)
       }
       shader.fragmentShader=surface+shader.fragmentShader.replace('#include <opaque_fragment>',finish)
+      if(!o.userData.walkers)snowCover(shader,air.snow)
       if(o.material.name==='Oxford ground')surveyShader(shader)
     }
   })

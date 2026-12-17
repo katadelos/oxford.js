@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
+import {snowfall} from './snow.js'
 
 // Illustrative summer light. Bearings run clockwise from grid north.
 const times={
@@ -16,7 +17,8 @@ const skies={
   Scattered:{cloud:.45,haze:.17,density:.00047,beam:.92,grey:.04},
   Overcast: {cloud:.99,haze:.44,density:.0011, beam:.09,grey:.86},
   Mist:     {cloud:.68,haze:.93,density:.006,  beam:.32,grey:.64},
-  Rain:     {cloud:1,  haze:.72,density:.0033, beam:.04,grey:.97}
+  Rain:     {cloud:1,  haze:.72,density:.0033, beam:.04,grey:.97},
+  Snow:     {cloud:1,  haze:.81,density:.0042, beam:.07,grey:.94}
 }
 
 export function environment(scene,renderer){
@@ -34,7 +36,7 @@ export function environment(scene,renderer){
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const uniforms={
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
-    cloud:{value:0},haze:{value:0},wetness:{value:0},dusk:{value:0},windTime:{value:0},
+    cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
     night:{value:0},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
@@ -47,12 +49,13 @@ export function environment(scene,renderer){
     select.onchange=change
     return select
   }
-  const time=control('time',times,'Night'),weather=control('weather',skies,'Clear')
-  let density,dirty
+  const time=control('time',times,'Night'),weather=control('weather',skies,'Snow')
+  let density,dirty,flakes
   function change(){
     const light=times[time.value],sky=skies[weather.value]
     const {cloud,haze,grey,beam}=sky
-    const wet=weather.value==='Rain',late=time.value==='Twilight',night=time.value==='Night'
+    const wet=weather.value==='Rain',snow=weather.value==='Snow'
+    const late=time.value==='Twilight',night=time.value==='Night'
     density=sky.density*(night?1.55:1)
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
     sun.color.setHex(light.tint).lerp(new T.Color(0xe7f0ff),grey)
@@ -66,12 +69,18 @@ export function environment(scene,renderer){
     if(late){top.multiplyScalar(1-grey*.88);rim.multiplyScalar(1-grey*.77)}
     if(night){
       // The same directional source casts the moon shadows.
-      top.setHex(light.top).lerp(new T.Color(0x192031),grey)
-      rim.setHex(light.rim).lerp(new T.Color(0x37394a),grey)
+      // Snow already reflects the lamps. Keep the unlit sky and fog dark.
+      top.setHex(light.top).lerp(new T.Color(0x192031),snow?0:grey)
+      rim.setHex(light.rim).lerp(new T.Color(0x37394a),snow?0:grey)
       dome.color.setHex(light.sky)
       dome.groundColor.setHex(light.bounce)
-      dome.intensity=light.fill*(1+grey*.23)
+      dome.intensity=light.fill*(snow?.74:1+grey*.23)
     }
+    if(snow){
+      dir.set(0,1,0)
+      if(!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
+    }
+    uniforms.snow.value=Number(snow)
     uniforms.night.value=Number(night)
     uniforms.skyLight.value.copy(rim).lerp(top,.46)
     uniforms.sunlight.value=sun.intensity/3
@@ -86,6 +95,12 @@ export function environment(scene,renderer){
     uniforms.windTime.value+=dt
     scene.fog.density=Math.min(density,.72/Math.max(1,distance))
     rain.visible=!!uniforms.wetness.value&&sun.castShadow
+    // The lamp positions are available after the town has been assembled.
+    if(uniforms.snow.value&&!flakes){
+      flakes=snowfall(sun,uniforms)
+      scene.add(flakes)
+    }
+    if(flakes)flakes.visible=!!uniforms.snow.value&&sun.castShadow
     if(dirty||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>44){
       sun.target.position.set(x,height,z)
       sun.position.copy(sun.target.position).addScaledVector(dir,165)
