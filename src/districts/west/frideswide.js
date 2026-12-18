@@ -132,31 +132,86 @@ function vicarage(){
   for(const x of sides)opening(join,x*1.7,3.28,1.33,1.29,2)
 }
 
-// OS 25-inch. Projections and entrances follow the school plot on the
-// Ferry Hinksey Road bend. The classroom elevations are conjectural.
+// West Oxford Council Schools, January 1914. Oxford Journal Illustrated,
+// 14 Jan, SW photograph and opening report transcribed by the school
+// https://westoxford.greenhousecms.co.uk/Our-School-s-History/
+// OS plot 34, Earth plan and obliques (-923,439), EA DSM–DTM ridge ~12.5 m.
+// Rear lights, stair positions, arms relief and garden divisions inferred.
 function school(){
-  const f=run(-918.3,423.1,-927.34,458.37)
-  range(f,16.31,4.52,2.88,brick,slate,4)
-  for(let j=0;j<4;j++){
-    const x=(j-1.5)*f.w/4
-    for(const k of sides){
-      light(f,x+k*1.53,1.04,2.04,2.37,3)
-      pier(f,x+3.94*k,3.87)
-      f.beam(x+k*4.59,4.56,.08,x,7.45,.08,.17,trim)
+  const f=run(-918.8,424.1,-927.5,458),red='#9e4e39',iron='#313539',white='#e7dec8'
+  const h=8.84,rise=3.54
+  function lights(g,x,w=2.28){
+    for(const y of [2.48,6.82]){
+      opening(g,x,y,w,3.02,4,5,white)
+      g.box(x,y+.9,.126,w,.119,.069,white)
+      g.box(x,y,.123,.105,3.05,.073,white)
     }
-    rose(f,x,5.42,.52)
   }
-  const entry=face(f,-9.12,1.64)
-  entry.w=3.92
-  range(entry,1.67,2.96,1.84,brick,slate,1)
-  portal(entry)
+  for(const [x,z,w,d] of [[-14,0,7,11.3],[-7,.43,7,19.24],[4.4,.71,9.4,19.57],[13.3,-.32,8.4,16.32]]){
+    const front=face(f,x,z)
+    front.w=w
+    const rear=range(front,d,h,rise,red,slate,1)
+    for(const k of sides){
+      if(x<9)lights(front,k*w*.225,2.04)
+      lights(rear,k*w*.224,1.91)
+      front.beam(k*w/2,h,.115,0,h+rise,.115,.177,white)
+      front.cyl(k*(w/2-.114),h/2,.142,.078,.078,h,iron,8)
+    }
+    if(x>9)lights(front,0,2.54)
+    front.box(0,h+1.04,.033,1.13,.3,.13,trim)
+    front.box(0,h+1.04,.041,.3,1.17,.15,trim)
+    front.cyl(0,h+1.04,.147,.235,.235,.083,red,12,0,pi/2)
+  }
+  const link=face(f,-1.9,-1.36)
+  masonry(link,0,3.66,-7.95,3.2,9.03,15.9,red,0,'brick')
+  link.block(0,-7.95,3.2,15.9)
+  link.box(0,8.24,-7.95,3.49,.22,16.21,lead)
+  for(const entry of [link,face(link,0,-15.9,pi)]){
+    door(entry,0,1.94,2.76,oak)
+    entry.box(0,3.04,.72,3.22,.17,1.63,lead)
+    entry.box(0,3.76,.12,.89,.91,.22,stone)
+    entry.cyl(0,3.78,.265,.334,.334,.141,trim,8,0,pi/2)
+    opening(entry,0,6.18,1.89,2.62,3,4,white)
+  }
+  const hall=face(f,17.5,-8.48,pi/2)
+  for(let i=-2;i<=2;i++){
+    const x=i*3.23
+    if(i%2){
+      const bay=face(hall,x,.38)
+      masonry(bay,0,4.32,-.19,3.39,9.33,.42,red,0,'brick')
+      pitch(face(bay,0,-1.85,pi/2),0,8.96,0,3.73,3.41,1.66,slate,red)
+      lights(bay,0)
+    }else lights(hall,x)
+  }
+  const north=face(f,-17.5,-5.65,-pi/2)
+  for(const x of [-3.64,0,3.64])lights(north,x)
+  for(const x of [-7,4.4]){
+    const g=face(f,x,-18.86,pi)
+    g.box(-2.34,4.33,1,1.81,.17,2.03,iron)
+    for(let i=0;i<22;i++){
+      const u=i*.215-1.39,y=4.31-i*.196
+      g.box(u,y,1.23,.23,.109,1.44,iron)
+      if(i%3===0)for(const k of sides)g.cyl(u,y+.49,1.23+k*.7,.027,.027,1,iron,6)
+    }
+    for(const k of sides)g.beam(-1.47,5.35,1.23+k*.7,3.27,1.03,1.23+k*.7,.065,iron)
+    g.block(0,1.22,6.65,1.45,false)
+    stack(f,x,11.66,-14.83,3,red)
+  }
+
+  // Keep the recreation ground north of the asphalt and both gates open.
+  f.box(0,-.075,-7,49,.21,42,'#766f65')
+  f.box(-18,.072,8,5.4,.118,4.16,'#cdb17c')
   for(const k of sides){
-    const end=face(f,k*f.w/2,-8.16,k*pi/2)
-    for(let i=-2;i<=2;i++)opening(end,i*2.98,2.51,1.93,2.84,3,3)
-    end.box(0,.81,.079,16.48,.241,.23,stone)
-    stack(f,k*9.08,6.72,-10.42,3,brick)
+    const shed=face(f,k*26,-8,-k*pi/2)
+    shed.box(0,3.05,0,10,.17,3.89,slate,0,0,.16)
+    for(const x of [-4.8,-1.6,1.6,4.8])for(const z of [-1.68,1.68]){
+      shed.box(x,1.12,z,.156,3.9,.156,oak)
+      shed.block(x,z,.156,.156,false)
+    }
+    for(let i=0;i<7;i++)f.box(k*21,.07,-25+i*2.34,5.65,.077,1.76,'#59493a')
   }
-  for(const [a,b,A,B] of [[-933,408,-901,417],[-927,465,-899,471],[-938,408,-942,422],[-949,438,-954,449]])wall(a,b,A,B,1.21,brick)
+  for(const line of [[-932,406,-874,424],[-874,424,-888,459],[-891,467,-896,485],
+    [-896,485,-954,465],[-932,406,-939,432],[-941,437,-954,465]])wall(...line,1.14,red)
 }
 
 export function frideswide(s){
@@ -166,5 +221,5 @@ export function frideswide(s){
   for(const [a,b,A,B] of [[-875,291,-866,290],[-861,290,-812,287],[-869,300,-872,350],[-872,350,-861,383],[-861,383,-849,367]])wall(a,b,A,B,.92)
   for(const [a,b,h] of [[-867,303,8],[-862,324,9],[-870,343,9],[-864,370,11],[-855,371,12],
     [-844,328,10],[-831,319,8],[-822,306,12],[-819,293,8],[-850,291,8],[-857,297,6],
-    [-883,380,10],[-888,355,12],[-896,378,8],[-919,403,9],[-911,417,7],[-931,447,8],[-902,455,8]])tree(s,a,b,h)
+    [-883,380,10],[-888,355,12],[-896,378,8],[-919,403,9]])tree(s,a,b,h)
 }

@@ -1,15 +1,7 @@
 name: Modelling atlas and city lints
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'assets/**'
-      - 'lib/**'
-      - 'tools/**'
-      - 'index.html'
-      - '.github/workflows/modelling.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:

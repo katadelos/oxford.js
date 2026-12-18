@@ -13,8 +13,8 @@ import {osneyMill,millDeck} from './osneyMill.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {masonry} from './castle.js'
-import {gradeTerrain} from '../../landscape/terrain.js'
-import {grid} from '../../survey/southRoads.js'
+import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
+import {grid,world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 
 // BNG offsets from SP 51000 06500. OS frontage runs, splits and service
@@ -24,7 +24,9 @@ import {tree} from '../../landscape/trees.js'
 // Osney inset. The dotted kerbs converge on the iron span. The
 // stone walks on the bridge continue at full width onto each bank.
 export const botley=profiledStreet([
-  [-977,284,9.7,2,2],[-875,283.9,8.3,1.56,1.47],
+  [-1245,277,9.7,2.34,2.2],[-1180,285,9.5,2.69,2.24],[-1110.4,293.3,9.49,2.56,1.96],
+  [-1095,294,9.51,2.58,2.15],[-1046,293.8,9.48,2.68,1.98],[-987,291.8,9.4,2.7,2.45],
+  [-945,290,9.26,2.65,1.61],[-925,289,9.16,2.27,1.48],[-889,285.4,8.67,1.75,1.49],[-875,283.9,8.3,1.56,1.47],
   [-848,282.96,7.42,1.57,1.38],[-835,282.52,7.15,1.54,1.29],[-825,282.2,7.31,1.55,1.4],
   [-797,280.18,7.8,1.58,1.46],[-773,278.5,7.9,1.65,1.46],[-734,273.95,8.6,1.74,1.74],
   [-716.91,272.29,7.73,1.46,1.46],[-671.05,268.66,7.73,1.46,1.46],
@@ -66,9 +68,11 @@ const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
   [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
 export const osneyRoads=[
   botley,[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
-  // Access to the parish school, St Frideswide's and the vicarage.
+  // The 1914 school footbridge connects to the rear yard. Swan Street
+  // stops at the east bank, leaving the assembly hall and playground clear.
+  [[[-875,463.38],[-886,465],[-895.5,465.5],[-901,460],[-901,445],[-906,443.7]],1.95,false],
   [[[-864,284],[-864.2,297],[-859,302],[-858,307]],2.12,false],
-  [[[-948,431],[-928,432],[-922,432]],2.16,false],
+  [[[-948.5,431],[-940,435],[-921,440]],2.16,false],
   // The cemetery paths run past the lodge to Underwood's chapel.
   [[[-532,480],[-530.94,486.45],[-528,501],[-522.4,525],[-513,567],[-503,613]],2.36,false],
   [[[-523,525],[-494,525],[-467,604],[-513,615]],1.68,false],
@@ -100,7 +104,7 @@ export const osneyRoads=[
     [-754.1,528.83,5.07,2.31,1.29],[-747.53,527.8,5.22,1.81,1.49],
     [-718,524.63,5.66,1.78,1.65],[-692.7,522.5,5.25,2.04,1.6]],true),
   profiledStreet([[-826.33,461,4.3,1.05,1.42],[-853,461.76,4.18,1.09,1.36],
-    [-875,463.38,4.13,1.05,1.24],[-883.5,464.2,4.46,1.24,1.24],[-899,462,5.2,1.38,1.38],[-958,452,5.2,1.38,1.38]],true),
+    [-875,463.38,4.13,1.05,1.24]],true),
   [mill,6.76,true],
   [[[-584,365.9],[-628.5,376.1],[-669.9,381.3]],5.44,true],
   [[[-628.5,376.1],[-621.4,420.2],[-616,462.1]],5.1,true],
@@ -129,7 +133,7 @@ const footYaw=-1.34,footDrop=2.71,footLength=17.5
 function footLevel(u){return deckLevel+.12-footDrop*u/footLength}
 // Short spans over the backwater at Bridge Street and Swan Street.
 // Deck heights and simple timber parapets are inferred from the approaches.
-const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,.052,19,5.6,-7.15]]
+const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,.052,19,2.36,-7.15]]
 export function osneyDeck(a,b){
   const deck=botleyDeck(a,b)??millDeck(a,b)
   if(deck!=null)return deck
@@ -161,6 +165,13 @@ export function osneyWalk(a,b){
 }
 export function gradeOsney(){
   gradeBotley()
+  // One level across the asphalt, blending back before the stream.
+  const schoolLevel=heightAt(...world(-923.15,441.05))
+  gradeTerrain(-954,404,-880,481,(x,z,h)=>{
+    const [a,b]=grid(x,z),u=a+923.15,v=b-441.05
+    const edge=Math.max(Math.abs(.968*v-.249*u)-25,Math.abs(.968*u+.249*v-7)-22)
+    return T.MathUtils.lerp(schoolLevel,h,T.MathUtils.smoothstep(edge,0,4))
+  })
   // OS XXXIII.14, Mill Cottage and the lock keeper's plot. The EA
   // 1 m DTM puts the two door yards around 56.8–57.0 m. Keep their
   // sills above the pool without flattening the neighbouring channels.

@@ -1,3 +1,4 @@
+import {estateStreets} from '../districts/west/botley.js'
 import {matches,cricketCapacity} from './cricket.js'
 import {contactShadows} from './figures.js'
 import {punts} from './punts.js'
@@ -233,8 +234,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   walkers(castleRoads[0][0],6.36,2)
   streetWalkers(castleRoads[1],2)
   walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
-  walkers([[-980,284],[-1048,285],[-1113,284]],4.04,3)
-  walkers([[-1048,253],[-1109,114]],2.15,2)
+  for(const road of estateStreets)streetWalkers(road,.55)
   // Local foot traffic shares the quiet island carriageways. Keep
   // Botley Road walkers on its kerbs and take the narrow F.B. singly.
   for(const road of [bridgeStreet,eastStreet,westStreet]){

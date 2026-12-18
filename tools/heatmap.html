@@ -8,6 +8,8 @@ h1{font:30px Georgia;margin:0 0 20px}h2{font-size:17px;margin:18px 0 7px}p,summa
 select,button,input{font:inherit;accent-color:#155d63}select,button{background:#fffdf8;color:inherit;padding:9px;border:1px solid #a7b6b4;border-radius:6px;cursor:pointer}
 select,input[type=range]{width:100%}button:hover{background:#dce9e5}
 main{flex:1;position:relative;min-width:0}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#distance{position:absolute;top:59px;right:12px;background:#fffdf8ee;padding:8px;border-radius:6px;pointer-events:none}
+#measure[aria-pressed=true]{background:#155d63;color:white}
 nav{position:absolute;top:12px;right:12px}nav button{padding:10px 14px}
 footer{position:absolute;bottom:6px;right:8px;padding:5px;background:#fffdf8dd;font-size:12px;pointer-events:none}
 #ramp{height:10px;border-radius:6px;margin:14px 0 4px}.row{display:flex;justify-content:space-between;padding:4px 0}
@@ -15,11 +17,16 @@ output{display:block;line-height:1.7;font-variant-numeric:tabular-nums;margin:12
 @media(max-width:720px){body{flex-direction:column-reverse}aside{width:100%;height:40%;padding:12px}h1{font-size:21px;margin:0 0 6px}main{min-height:0}}
 label{display:block;margin-top:10px}input{accent-color:#155d63}
 #controls{background:#edf3f1;border-radius:8px;padding:2px 12px 10px;margin-top:10px}
+#review{display:flex;align-items:center;gap:6px}
+#review select{min-width:0}
+#review button{white-space:nowrap}
+#summary{display:block;margin:7px 0;line-height:1.5}
+#details{font-size:13px}
 label span{float:right;font-variant-numeric:tabular-nums}
 </style>
 <aside>
 <h1>Oxford modelling atlas</h1>
-<select id="mode" aria-label="Map layer"><option>Modelling complexity</option><option>OS footprint match</option><option>Footprint comparison</option></select>
+<select id="mode" aria-label="Map layer"><option>Modelling complexity</option><option>OS footprint match</option><option>Footprint comparison</option><option>Differences beyond 1 m</option></select>
 <div id="ramp"></div><div class="row" id="legend"></div>
 <p id="hint"></p>
 <label>Overlay opacity<input id="opacity" type="range" min="0" max="100" value="78"></label>
@@ -33,16 +40,21 @@ label span{float:right;font-variant-numeric:tabular-nums}
 </div>
 <h2>Go to a viewpoint</h2>
 <select id="place" aria-label="Viewpoint"><option value="">Choose a place</option></select>
+<h2>Review this view</h2>
+<div id="review"><select id="priority" aria-label="Rank visible squares by"><option>Largest differences</option><option>OS only</option><option>Model only</option></select><button id="next">Next ↗</button></div>
+<small id="summary"></small>
 <h2>Selected 25 m square</h2>
 <output id="details">Click any square to inspect it.</output>
 <details><summary>How scores work</summary>
 <p>Complexity adds one point per piece, three per distinct shape and one per twelve retained custom mesh edges. Scores are uncapped. The colour scale expands the lower values. Each piece counts in its centre square. Shape combines geometry type and dimensions rounded to 10 cm.</p>
 <p>OS match is twice the common building area divided by the combined areas of the model and the map, measured at 0.5 m resolution. Cells need full sheet coverage and at least 10 m² of footprint on one side.</p>
+<p>The differences layer highlights footprint pixels more than 1 m from the nearest pixel in the other mask. Next ranks visible scored squares by this area, skipping incomplete map edges. The view match pools footprint areas across scored squares whose centres are visible.</p>
 <p>Check the comparison layer for misread text, hatching, registration errors and later revisions. Model outlines can include walls and omit untraced structures.</p>
 </details>
 </aside>
 <main><canvas></canvas>
-<nav><button id="fit">All Oxford</button> <button id="less" aria-label="Zoom out">−</button> <button id="more" aria-label="Zoom in">+</button></nav>
+<nav><button id="measure" aria-pressed="false">Measure</button> <button id="fit">All Oxford</button> <button id="less" aria-label="Zoom out">−</button> <button id="more" aria-label="Zoom in">+</button></nav>
+<div id="distance" hidden></div>
 <footer>OS 25-inch · National Library of Scotland</footer>
 </main>
 <script>
@@ -79,17 +91,17 @@ function schedule(){
   if(!queued)requestAnimationFrame(draw)
   queued=true
 }
-function paint(layers,type,{rx,rz}){
+function paint(layers,type,{rx,rz},index=4){
   for(const layer of layers){
     const [a,b,w,h]=layer
     if(sx(a+w)<width/2-rx||sy(b+h)<height/2-rz||sx(a)>width/2+rx||sy(b)>height/2+rz)continue
-    if(!layer.image){
-      const im=layer.image=new Image()
+    if(typeof layer[index]==='string'){
+      const im=new Image()
       im.onload=schedule
-      im.src='data:image/'+type+';base64,'+layer[4]
-      layer[4]=null
+      im.src='data:image/'+type+';base64,'+layer[index]
+      layer[index]=im
     }
-    if(layer.image.naturalWidth)ctx.drawImage(layer.image,sx(a),sy(b),w*scale,h*scale)
+    if(layer[index].naturalWidth)ctx.drawImage(layer[index],sx(a),sy(b),w*scale,h*scale)
   }
 }
 
@@ -178,16 +190,17 @@ function draw(){
   ctx.translate(-width/2,-height/2)
   paint(data.images,'webp',camera)
   ctx.globalAlpha=opacity
-  if(mode===2)paint(data.tiles,'png',camera)
+  if(mode>=2)paint(data.tiles,'png',camera,mode===2?4:5)
+  review(camera)
   for(const [i,j,heat,match] of data.cells){
     const a=sx(i*25),b=sy(j*25),value=mode?match:heat
     if(value==null||a>width/2+rx||b>height/2+rz||a+n<width/2-rx||b+n<height/2-rz)continue
     const colour=mode?matches[Math.min(9,Math.floor(value/10))]:cellColours.get(heat)
-    if(mode!==2){
+    if(mode<2){
       ctx.fillStyle=colour
       ctx.fillRect(a,b,n,n)
     }
-    if(n*k>48&&$('labels').checked&&(mode!==2||three)){
+    if(n*k>48&&$('labels').checked&&mode<2){
       const u=a+n/2-width/2,v=b+n/2-height/2
       labels.push([value,width/2+c*u-s*v,height/2+k*(s*u+c*v),colour])
     }
@@ -199,6 +212,23 @@ function draw(){
   }
   ctx.restore()
   if(three)models(camera)
+  if(ruler?.length){
+    const points=ruler.map(([a,b])=>{
+      const u=(a-x)*scale,v=(b-z)*scale
+      return [width/2+c*u-s*v,height/2+k*(s*u+c*v)]
+    })
+    ctx.save()
+    for(const [colour,line] of [['white',6],['#7b1d33',3]]){
+      ctx.strokeStyle=colour;ctx.lineWidth=line
+      ctx.beginPath()
+      for(const p of points)ctx.lineTo(...p)
+      ctx.stroke()
+      for(const p of points){
+        ctx.beginPath();ctx.arc(...p,4,0,2*Math.PI);ctx.stroke()
+      }
+    }
+    ctx.restore()
+  }
   // Keep text upright and independent of both layer opacities. No shadow
   // state may leak into subsequent grid fills at the label zoom threshold.
   ctx.save()
@@ -216,16 +246,70 @@ function draw(){
   ctx.font='bold 13px system-ui';ctx.textAlign='left'
   ctx.fillText(metres+' m',15,height-26)
 }
+let ruler=null
+$('measure').onclick=()=>{
+  ruler=ruler?null:[]
+  $('measure').setAttribute('aria-pressed',String(!!ruler))
+  $('distance').hidden=!ruler
+  $('distance').textContent='Select two points on the ground'
+  schedule()
+}
+function measure(a,b){
+  if(ruler.length===2)ruler=[]
+  ruler.push([a,b])
+  const [u,v]=ruler[0]
+  const coords=(x,z)=>x.toFixed(1)+', '+z.toFixed(1)
+  $('distance').textContent=coords(u,v)+(ruler.length===1?' m · Select endpoint':
+    ' → '+coords(a,b)+' · '+Math.hypot(a-u,b-v).toFixed(1)+' m')
+  schedule()
+}
+
+let ranked=[],currentReview
+function review({c,s,k}){
+  const priority=$('priority').selectedIndex
+  const difference=cell=>priority===0?cell[10]+cell[11]:cell[9+priority]
+  ranked=[]
+  let model=0,survey=0,common=0,gaps=0,extra=0,count=0
+  for(const cell of data.cells){
+    if(cell[3]==null)continue
+    const u=(cell[0]*25+12.5-x)*scale,v=(cell[1]*25+12.5-z)*scale
+    if(Math.abs(c*u-s*v)>width/2||Math.abs(k*(s*u+c*v))>height/2)continue
+    count++
+    model+=cell[6];survey+=cell[7];common+=cell[8]
+    if(cell[10]==null)continue
+    gaps+=cell[10];extra+=cell[11]
+    if(difference(cell)>0)ranked.push(cell)
+  }
+  ranked.sort((a,b)=>difference(b)-difference(a))
+  $('next').disabled=!ranked.length
+  $('summary').textContent=count?Math.round(200*common/(model+survey))+'% match across '+count+' scored squares. Beyond 1 m, '+Math.round(gaps)+' m² OS only and '+Math.round(extra)+' m² model only.':'No scored squares in view.'
+}
+$('priority').onchange=()=>{currentReview=null;schedule()}
+$('next').onclick=()=>{
+  if(!ranked.length)return
+  const i=(ranked.indexOf(currentReview)+1)%ranked.length
+  const [a,b]=ranked[i]
+  $('mode').selectedIndex=3
+  $('mode').onchange()
+  select(a*25+12.5,b*25+12.5)
+  currentReview=ranked[i]
+}
 function select(a,b){
   const i=Math.floor(a/25),j=Math.floor(b/25)
+  currentReview=null
   selection=[i,j]
   const cell=cells.get(selection.join(','))
   const place=data.places.reduce((best,p)=>Math.hypot(p[1]-a,p[2]-b)<Math.hypot(best[1]-a,best[2]-b)?p:best)
   const info=$('details')
   info.textContent='Near '+place[0]+' · '+i*25+', '+j*25+' m'
   if(cell){
-    const [,,heat,match,n,k,m,s,o,detail]=cell
-    for(const [label,value] of [['Complexity',heat.toLocaleString('en-GB')],['OS match',match==null?'Unscored':match+'/100'],['Pieces / shapes',n+' / '+k],['Custom edges',detail],['Model area',m+' m²'],['Detected OS area',s+' m²'],['Shared area',o+' m²']]){
+    const [,,heat,match,n,k,m,s,o,detail,gap,extra]=cell
+    const percent=area=>area?Math.round(100*o/area)+'%':'—'
+    const fit=match==null?[]:[
+      ['OS area covered',percent(s)],['Model inside OS',percent(m)],
+      ['OS only',s-o+' m²'],['Model only',m-o+' m²']]
+    if(gap!=null)fit.push(['OS only beyond 1 m',gap+' m²'],['Model only beyond 1 m',extra+' m²'])
+    for(const [label,value] of [['Complexity',heat.toLocaleString('en-GB')],['OS match',match==null?'Unscored':match+'/100'],...fit,['Pieces / shapes',n+' / '+k],['Custom edges',detail],['Model area',m+' m²'],['Detected OS area',s+' m²'],['Shared area',o+' m²']]){
       const row=document.createElement('div'),v=document.createElement('b')
       row.className='row';v.textContent=value;row.append(label,v);info.append(row)
     }
@@ -234,9 +318,10 @@ function select(a,b){
 }
 $('mode').onchange=()=>{
   const k=$('mode').selectedIndex
-  $('ramp').style.background='linear-gradient(90deg,'+[colours,matches,['#00a8fa','#f0a8fa','#f00000']][k].join(',')+')'
-  $('legend').replaceChildren(...[['0','650','2,600',maximum.toLocaleString('en-GB')],['0 · No overlap','100 · Exact'],['Model only','Shared','OS only']][k].map(t=>Object.assign(document.createElement('small'),{textContent:t})))
-  $('hint').textContent=['Drag to pan and scroll to zoom. Grey squares have no scored detail.','Uncoloured squares have insufficient evidence. Zoom in to inspect the scores.','Blue shows the model, pink the overlap and red the estimated OS footprint.'][k]
+  $('labels').parentElement.hidden=k>=2
+  $('ramp').style.background='linear-gradient(90deg,'+[colours,matches,['#008bf0','#f096fa','#fa0000'],['#008bf0','#fffdf8','#ee3600']][k].join(',')+')'
+  $('legend').replaceChildren(...[['0','650','2,600',maximum.toLocaleString('en-GB')],['0 · No overlap','100 · Exact'],['Model only','Shared','OS only'],['Model only','Over 1 m','OS only']][k].map(t=>Object.assign(document.createElement('small'),{textContent:t})))
+  $('hint').textContent=['Drag to pan and scroll to zoom. Grey squares have no scored detail.','Uncoloured squares have insufficient evidence. Zoom in to inspect the scores.','Blue shows the model, pink the overlap and red the estimated OS footprint.','Blue extends beyond the OS footprint. Red marks possible omissions. Check the sheet for lettering or later changes.'][k]
   schedule()
 }
 for(const key of ['opacity','ink','labels'])$(key).oninput=schedule
@@ -253,10 +338,12 @@ $('wire').onchange=()=>{
   }
   orbit()
 }
+const slug=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'')
 for(const [i,p] of data.places.entries())$('place').add(new Option(p[0],i))
 $('place').onchange=e=>{
   if(!e.target.value)return
   ;[,x,z]=data.places[e.target.value]
+  if(location.protocol!=='file:')history.replaceState(null,'','#'+slug(data.places[e.target.value][0]))
   scale=$('wire').checked?4:3
   select(x,z)
 }
@@ -292,7 +379,8 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=e=>{
   if(drag&&!drag[4]&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4){
     const [u,v]=groundOffset(e.offsetX-width/2,e.offsetY-height/2)
-    select(x+u/scale,z+v/scale)
+    if(ruler)measure(x+u/scale,z+v/scale)
+    else select(x+u/scale,z+v/scale)
   }
   drag=null
 }
@@ -300,6 +388,12 @@ canvas.onpointercancel=()=>drag=null
 window.onresize=resize
 resize()
 scale=Math.min(width,height)/1100
+const start=data.places.findIndex(([name])=>slug(name)===location.hash.slice(1))
+if(start>=0){
+  $('place').value=start
+  $('mode').selectedIndex=3
+  $('place').dispatchEvent(new Event('change'))
+}
 $('mode').onchange()
 </script>
 </html>

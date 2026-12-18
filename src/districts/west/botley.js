@@ -1,31 +1,43 @@
+import {bulstake,bulstakeRoads} from './bulstake.js'
 import {masonry} from './castle.js'
 import {run,face,pitch,wall,door,opening,sash,stack,brick,iron,cream,stone,slate,pi,sides} from '../central/highSouthStone.js'
-import {frontage} from '../george/georgeSE.js'
+import {profiledStreet} from '../../survey/streetProfile.js'
+import {botleyNorth} from './botleyNorth.js'
+import {botleySouth} from './botleySouth.js'
+import {botleyParade} from './botleyParade.js'
 import {range,works,loading,terrace} from './thomasFabric.js'
 import {tree} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 
-const red='#9e5139',buff='#b79362',tile='#824537',blue='#393e44'
+const red='#9e5139',buff='#b79362',blue='#393e44'
 
 // New Botley, c.1914. OHC City Engineers Deposited Estate Plans 2 and 30,
 // reproduced in Woolley, Kingerlee 150, pp 26–28. Use the OS streets as
 // built rather than extending Oatlands Road to its projected length.
+// Osney inset, OS 25-inch. Kerbs are dotted along the parade and
+// at the junction mouths. Infer side-street flags inside the plot lines.
+export const estateStreets=[
+  profiledStreet([[-925,289,7,1.58,1.76],[-929.5,321,6.4,1.65,2.19],[-932,350,6.3,1.6,2.22],
+    [-936.3,380,6.32,1.52,2.25],[-939.6,400,6.52,1.42,2.08],[-944.4,420,6.79,1.41,2.1],
+    [-948.5,431,7,1.38,2.12],[-953,442,7.2,1.43,2.1],[-960.5,455,7.5,1.55,2.25],
+    [-963.5,466,6.93,1.57,2],[-974,485,6.5,1.6,1.87],[-986,502,6.1,1.43,1.58],
+    [-1019,561,5.9,1.27,1.35],[-1059,672,5.9,1.24,1.29]],true),
+  profiledStreet([[-987,291.8,6,1.67,1.91],[-988.1,312,5.83,1.76,1.78],[-988.9,319,5.87,1.77,1.81],[-990.3,326,5.9,1.78,1.91],[-994.8,383,5.82,1.81,1.86],
+    [-996.5,400,5.8,1.9,1.87],[-1006,454,5.75,1.87,1.91]],true),
+  profiledStreet([[-1046,293.8,6.9,1.85,1.96],[-1049,330,6.57,2,2.1],
+    [-1051,386,6.6,2.05,1.98],[-1054.2,451,6.46,2.04,2.06]],true),
+  profiledStreet([[-1110.4,293.3,6.2,1.8,1.92],[-1110.4,328,5.9,1.81,1.86],[-1113,383.7,5.82,1.86,1.89]],true),
+  profiledStreet([[-987,291.8,6.14,1.62,1.73],[-984.86,255,5.88,1.61,1.7],[-1033.94,145.49,5.78,1.65,1.74]],true),
+  profiledStreet([[-1046,293.8,6.14,1.67,1.95],[-1046,255,6.1,1.87,1.7],
+    [-1080,179,6.16,2.09,1.67],[-1107.7,118.3,6,2.34,1.66]],true)
+]
 const estate=[
-  [[[-927,283.8],[-933,351],[-937,393],[-944,422],[-962,460],[-986,502],[-1019,561],[-1059,672]],5.9,true],
-  [[[-991,284.5],[-992,320],[-998,396],[-1006.5,453]],5.6,true],
-  [[[-1048,285],[-1050,333],[-1054,450]],5.66,true],
-  [[[-1113,284],[-1114,324],[-1116,384]],5.4,true],
-  [[[-991,284.5],[-988.3,255],[-1031.3,158]],5.8,true],
-  [[[-1048,285],[-1048,251],[-1111,110]],5.77,true],
-  [[[-1092,285],[-1130,210],[-1178,105],[-1210,71],[-1263,22],[-1306,-44]],4.84,false],
-  [[[-889,283.5],[-897,266],[-937,221],[-978,188],[-1031.3,158],[-1111,110],[-1161,91],[-1204,87]],3.74,false],
-  [[[-1048,255],[-1098,256]],1.68,false],
-  [[[-992,255],[-1048,255]],1.68,false],
-  [[[-991,255],[-945,253]],1.68,false],
-  [[[-1079,297],[-1077,354],[-1082,450]],1.34,false],
-  [[[-1020,324],[-1022,396],[-1029,451]],1.38,false]
+  ...estateStreets,
+  [[[-1095,294],[-1113.4,255.5],[-1169.9,129.7],[-1175.7,113.6],[-1183,101],[-1190.3,88.4],[-1201,76],[-1237,50],[-1263,22],[-1306,-44]],5.08,false],
+  [[[-889,285.4],[-901,266],[-937,221],[-978,188],[-1033.94,145.49],[-1075,125],
+    [-1107.7,118.3],[-1121,107],[-1161,98],[-1170,102],[-1175.7,113.6]],4.46,false]
 ]
 
 // Ryan Cowan's Helen Road photograph, p 28. The 1905–06 houses have
@@ -63,7 +75,7 @@ function houses(a,b,A,B,n,col,garden,backDepth,front=false){
       bay(f,v,3.04,2.51)
       const g=face(f,v,.47)
       pitch(face(g,0,-2.09,pi/2),0,h-.79,0,5.64,3.37,2.14,slate,col)
-      opening(g,0,6.23,1.25,1.06,2)
+      opening(face(g,0,.74),0,6.37,1.25,.91,2)
       for(const side of sides)g.beam(side*1.8,h-.88,.879,0,h+1.46,.879,.152,cream)
     }else{
       opening(f,v,4.28,2.1,1.6,3)
@@ -104,102 +116,8 @@ function houses(a,b,A,B,n,col,garden,backDepth,front=false){
   return f
 }
 
-function newBotley(){
-  // Site plan, 3 px/m Osney plate. The break on the west side of
-  // Helen Road leaves the small school facing across from the terraces.
-  houses(-1056.44,252,-1077.86,207,9,'#9c5038',2.14,15)
-  houses(-1088.74,182.1,-1114.51,124.7,13,red,2.14,14)
-  houses(-1097.2,122,-1040.9,248.5,26,red,2.15,13)
-  houses(-999,253,-1038.5,161.8,19,'#a7553a',2.24,12)
-  houses(-1013,169,-999.63,199.44,6,'#a7553a',2.11,8)
-  houses(-1042,327,-1044,394,13,buff,2.1,9)
-  houses(-1044.5,397,-1045,450,10,brick,2.1,8)
-  houses(-1061,354,-1060,327,5,red,2.15,10)
-  houses(-1064.9,449,-1062.4,369,16,red,2.15,10)
-  houses(-1006,394,-1000,321,14,buff,2.19,7)
-  houses(-1014,451,-1006,394,11,buff,2.21,7)
-  houses(-990.5,396,-998.5,451,11,buff,2.17,14)
-  houses(-984,322,-990.5,396,14,buff,2.17,14)
-  houses(-1122,383,-1121,328,11,buff,2.16,10)
-  houses(-1105,328,-1106,393,13,buff,2.21,11)
-}
-
-// The taller fronts on the main road have stone bay windows running
-// up to half-timbered dormers. The surviving hipped corner opposite
-// Hill View and the deep red brick gables on its return set the scale.
-function parade(){
-  houses(-1039.8,276.03,-996,275.5,8,buff,2.96,3.5,true)
-  houses(-1075.96,276.38,-1061.77,276.07,3,buff,2.86,3.4,true)
-  houses(-1036.6,294.6,-1043.27,294.58,1,buff,2.54,4,true)
-  terrace(-1005,294.2,-1036.6,294.6,6,8.68,6.43,buff,{bays:true,yard:5})
-  houses(-1055.4,294.57,-1082.5,294.8,5,buff,2.6,4.64,true)
-  terrace(-937.3,292.95,-985.1,293.89,9,8.75,6.27,'#b0966d',{bays:true,yard:6})
-  terrace(-976.87,275.16,-948.33,274.23,6,8.2,6.08,buff,{bays:true,yard:5})
-  const shop=run(-986,275.42,-976.87,275.16)
-  range(shop,11.11,6.62,2.81,buff)
-  frontage(shop,[-4.55,0],[4.55,0]).shop('','grocer','#37463e',-1.98)
-  for(const x of [-2.5,.29,2.86])sash(shop,x,5.11,1.82,1.99,2)
-  shop.cyl(-2.11,8.93,-1.94,.06,3.19,4.96,slate,4,0,0,pi/4)
-  stack(shop,-3.69,8.91,-7.93,3,red)
-  const side=face(shop,-shop.w/2,-5.55,-pi/2)
-  for(const y of [1.75,5])for(const x of [-3.1,0,3.1])sash(side,x,y,1.34,1.89,2)
-
-  // Hill View corner public house. Trade identified from the OS,
-  // precise lettering and the glazing of the original bar unknown.
-  const pub=run(-996,294.1,-1005,294.2)
-  range(pub,12.26,6.25,3.19,red,tile)
-  frontage(pub,[-4.41,0],[4.41,0]).shop('','grocer','#543028',-.42)
-  for(const k of sides){
-    const g=face(pub,k*2.16,.08)
-    pitch(face(g,0,-2.23,pi/2),0,6.06,0,5.29,3.67,2.07,tile,red)
-    opening(g,0,5.23,2.47,2.33,3)
-    for(const j of sides)g.beam(j*1.91,6.04,.535,0,8.26,.535,.141,cream)
-    g.box(0,7.25,.54,.143,1.88,.141,cream)
-  }
-  // Deep corner plot on the Binsey Lane fork.
-  const corner=run(-1089,277,-1078,276.86)
-  range(corner,12.33,6.74,3.04,red,tile,2)
-  for(const k of sides){
-    opening(corner,2.66*k,1.64,3.72,1.94,4)
-    opening(corner,2.66*k,5.14,2.68,1.87,3)
-    opening(corner,2.66*k,7.56,1.21,1.23,2)
-  }
-  door(corner,0,1.15,2.62)
-  stack(corner,2.61,9.68,-9.33,4,red)
-  const flank=face(pub,-4.5,-6.13,-pi/2)
-  for(const x of [-3.66,0,3.66]){
-    opening(flank,x,5.02,2.38,1.74)
-    if(x===0)door(flank,0)
-    else opening(flank,x,1.72,2.76,2.16,4)
-  }
-  stack(pub,2.8,9.44,-6.1,4,red)
-  // Hall, Helen Road school and workshops in the Binsey Lane wedge.
-  const hall=run(-1061.6,276,-1052.22,276)
-  range(hall,19.77,4.85,3.46,red,slate,1)
-  door(hall,0,1.76,2.54)
-  opening(hall,0,5.02,3.48,2.76,4,2)
-  for(const k of sides){
-    const end=face(hall,k*hall.w/2,-9.88,k*pi/2)
-    for(let i=-2;i<=2;i++)opening(end,i*3.77,2.52,2.42,3,3,2)
-  }
-  const school=run(-1080.87,202,-1087.21,188.04)
-  range(school,23.04,5.76,2.96,red,tile,2)
-  for(const k of sides){
-    opening(school,k*3.87,3.11,4.67,3.93,5,2)
-    opening(school,k*3.87,6.74,1.66,1.43,2)
-    const end=face(school,k*school.w/2,-11.52,k*pi/2)
-    for(let i=-2;i<=2;i++)opening(end,i*4.41,2.97,2.87,3.51,4,2)
-  }
-  const laundry=works(-1162,128,-1149,153,14.72,5.87,6,'#9a5a43',true)
-  laundry.cyl(9,8.44,-11,.55,1.03,17.51,red,12)
-  laundry.cyl(9,17.1,-11,.72,.72,.33,iron,12)
-  terrace(-1144.8,156,-1128,194,8,8.05,5.88,red,{bays:true})
-  const bake=works(-983,207.45,-963.81,245.32,14.08,6.78,8,'#a86249',true)
-  bake.cyl(-12,7.61,-11,.46,.9,15.9,red,10)
-  bake.cyl(-12,15.56,-11,.6,.6,.24,iron,10)
-  works(-962.1,212.88,-952.5,201.56,11.61,4.98,3)
-  wall(-932,252,-974,263,1.63,brick)
-  for(const [x,z] of [[-1098,278],[-1043,278],[-994,290.6],[-1020,278],[-1060,291],[-985,278],[-942,288.9],[-1352,273],[-1407,249.5]]){
+function lamps(){
+  for(const [x,z] of [[-1103,288.9],[-1054,288.3],[-996,296.85],[-1020,287.7],[-1060,298.99],[-977,286.1],[-942,294.9],[-1352,273],[-1407,249.5]]){
     const lamp=site(0,0,x,z)
     lamp.cyl(0,1.74,0,.074,.116,3.71,iron)
     lamp.cyl(0,.35,0,.153,.21,.82,iron)
@@ -210,27 +128,6 @@ function parade(){
   }
 }
 
-// Earl Street and Duke Street predate the Oatlands estate. OS 1899
-// as described in Oxfordshire Gardens Trust, Oatlands report p 4.
-// Preserve the open field south of both terraces and the Corporation slips.
-function bulstake(){
-  for(const [x,z,X,Z,n] of [
-    [-1420.5,378.7,-1413.4,294.9,17],[-1400.18,296.55,-1407.37,381,17],
-    [-1359.4,384.36,-1352.02,299.83,17],[-1338.06,282,-1346,386.71,21]
-  ])terrace(x,z,X,Z,n,7.77,5.63,buff,{yard:13})
-  terrace(-1350,275,-1397,270.89,9,8.19,6.31,'#a66b49',{bays:true})
-  terrace(-1408,270,-1431,267.96,4,9.01,6.53,brick,{bays:true})
-  works(-1322,235,-1321,243,7.36,4.17,2)
-  works(-1346,225,-1322,227,6.32,3.81,5,'#916854')
-  works(-1291,300,-1287,280,8.65,5.88,4)
-  wall(-1351,260,-1337,141,1.41)
-  for(const y of [188,221]){
-    const f=site(0,0,-1305,y,.16)
-    f.box(0,.21,0,10,.3,3.5,'#796045')
-    for(const k of sides)for(const x of [-4,0,4])f.cyl(x,.39,k*1.65,.194,.244,2.17,'#563e2d',8)
-  }
-}
-
 // Road from the Botley sheet at 2 px/m. The developed ribbon ends at
 // Poplar Road. Leave the low meadows between the bridges open.
 export const botleyRoads=[
@@ -238,12 +135,9 @@ export const botleyRoads=[
     [-2394,300],[-2358,274],[-2320,250],[-2250,220],[-2176,193],
     [-2134,186],[-2074,189],[-1998,197],[-1943,204],[-1901,209],
     [-1772,218],[-1624,234],[-1457,250],[-1405,256],[-1343,267],
-    [-1309,271],[-1245,277],[-1113,284],[-1092,285],[-1048,285],
-    [-991,284.5],[-977,284]],9.7,true],
+    [-1309,271],[-1245,277]],9.7,true],
   ...estate,
-  [[[-1405,256],[-1416,380]],5.6,true],
-  [[[-1343,267],[-1351,385]],5.6,true],
-  [[[-1354,265],[-1344,175],[-1337,141]],2.67,false],
+  ...bulstakeRoads,
   [[[-2176,193],[-2171,220],[-2154,243],[-2131,292],[-2097,343],[-2059,390],[-2016,466]],5.44,true],
   [[[-2154,243],[-2110,228],[-2067,209],[-2050,191]],4.1,false],
   [[[-2131,292],[-2097,254],[-2067,209]],2.44,false],
@@ -267,29 +161,59 @@ export const botleyRoads=[
 const crossings=[
   [-1943,204,.112,36,3,-5.14],
   [-1624,234,.103,44,7,-5.21],
-  [-1309,271,.101,27,3,-5.37]
+  // EA 1 m DTM at Bulstake gives a bed near -8.95. Hold the
+  // approach grade one terrain sample past the masonry.
+  [-1293.4,272.5,.101,27,3,-5.37,3.54,3.8]
 ]
+// Binsey Lane by the laundry. OS BM 189.4 ft. Infer a simple
+// timber-railed deck between masonry abutments on the narrow crossing.
+const binsey=[-1183,101,Math.atan2(12.6,7.3),29.12,1,189.4*.3048-64,2.55,4.15,2.58]
+const decks=[...crossings,binsey]
 export function botleyDeck(a,b){
-  for(const [x,z,t,w,,level] of crossings){
+  for(const [x,z,t,w,,level,,,halfWidth=6.55] of decks){
     const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
-    if(Math.abs(u*c+v*s)<=w*.5&&Math.abs(v*c-u*s)<=6.55)return level
+    if(Math.abs(u*c+v*s)<=w*.5&&Math.abs(v*c-u*s)<=halfWidth)return level
   }
   return null
 }
 export function gradeBotley(){
-  for(const [x,z,t,w,,level] of crossings){
+  // The four-metre terrain samples straddle the backwater at the east
+  // corner of the plot 33 store. Hold the bank up to the sill here.
+  gradeTerrain(-899,349,-885,368,(X,Z,h)=>{
+    const [a,b]=grid(X,Z)
+    const edge=Math.max(Math.abs(a+893)-3.4,Math.abs(b-360)-5)
+    return h+Math.max(0,-7.14-h)*Math.min(1,Math.max(0,1-edge/2.7))
+  })
+  for(const [x,z,t,w,,level,depth=2.04,landing=2.1] of decks){
     const c=Math.cos(t),s=Math.sin(t)
     gradeTerrain(x-w/2-24,z-28,x+w/2+24,z+28,(X,Z,h)=>{
       const [a,b]=grid(X,Z),u=Math.abs((a-x)*c+(b-z)*s),v=Math.abs((b-z)*c-(a-x)*s)
       const dist=Math.max(u-w/2,v-6.7)
       if(dist>=17)return h
-      const core=Math.max(0,Math.min(1,(w/2-u-2.1)/3.5))
-      const target=level-.056-2.04*core
+      const core=Math.max(0,Math.min(1,(w/2-u-landing)/3.5))
+      const target=level-.056-depth*core
       return h+(target-h)*(1-Math.max(0,dist/17))
     })
   }
+  // Bring the park path onto the south landing without grading the channel.
+  gradeTerrain(-1180,92,-1154,117,(X,Z,h)=>{
+    const [a,b]=grid(X,Z)
+    const edge=Math.hypot(a+1170,b-102)
+    const ramp=-6.99+.063*(b-102)
+    return h+Math.max(0,ramp-h)*Math.min(1,Math.max(0,(12-edge)/9))
+  })
 }
 function causeway(s){
+  const [a,b,angle,length,,height]=binsey
+  const bridge=site(0,0,a,b,angle),y=height-bridge.height
+  bridge.box(0,y-.17,0,length,.34,5.34,'#876f55')
+  for(const k of sides){
+    bridge.box(k*11.58,y-1.81,0,1.42,3.28,5.68,stone)
+    const z=2.57*k
+    for(let i=-7;i<=7;i++)bridge.box(i*2.05,y+.41,z,.17,1.33,.17,'#534637')
+    for(const h of [.52,1.04])bridge.box(0,y+h,z,length,.124,.14,'#75604b')
+    bridge.obstacle(0,z,length,.18)
+  }
   for(const [x,z,t,w,n,level] of crossings){
     const p=site(0,0,x,z,t),bay=w/n
     // Shift the bridge onto the fixed crossing datum after terrain grading.
@@ -646,8 +570,10 @@ function village(s){
 
 export function botleyWest(s){
   causeway(s)
-  newBotley()
-  parade()
+  botleyNorth(houses)
+  botleySouth(houses,bay)
+  botleyParade(houses)
+  lamps()
   bulstake()
   village(s)
 }

@@ -216,11 +216,13 @@ Survey coordinates use British National Grid metres east and south of E451000 N2
 
 ## Modelling atlas
 
-The separate [Modelling atlas and city lints](https://github.com/katadelos/oxford.js/actions/workflows/modelling.yml) workflow runs on changes to the viewer, survey inputs or tools on `main`, and on manual dispatch. Download and extract the **oxford-modelling** artifact for the offline `heatmap.html` and the three scored checks in `oxford-city.json`. The Pages build runs independently.
+The [oxford.js workflow](.github/workflows/build.yml) publishes the [modelling atlas](https://katadelos.github.io/oxford.js/heatmap.html) and [city checks](https://katadelos.github.io/oxford.js/oxford-city.json) alongside the viewer on pushes and manual runs on `main`. Download the **oxford-modelling** artifact for offline use. To generate just that artifact without deploying, run [Modelling atlas and city lints](https://github.com/katadelos/oxford.js/actions/workflows/modelling.yml) manually.
 
 Run `python3 tools/heatmap.py` with the alignment lint dependencies. Open `dist/heatmap.html` directly in a browser. The standalone file embeds the local OS sheets and scores. Use `-o` for another output path. For repeated analysis, save `node tools/lint-pavements.cjs --complexity > /tmp/complexity.json` and pass `--geometry /tmp/complexity.json` to the generator.
 
 Choose a viewpoint or pan and zoom. Click a 25 m square for its scores and area measurements. Complexity adds one point per static piece, three per distinct combination of geometry and dimensions, and one per twelve retained custom mesh edges. Piece centres and edge midpoints determine cell membership. The colour ramp uses unequal intervals to distinguish sparse districts and the most elaborate towers without clipping scores. The score measures density and variety. Repeated details, street furniture and the modelling technique affect it.
+
+Use **Differences beyond 1 m** to highlight potential omissions in red and model overhangs in blue. The search crosses grid lines and excludes uncertain sheet margins. **Next** steps through visible scored squares by disagreement area, with separate filters for either direction. The view score pools footprint areas across scored squares with visible centres. **Measure** gives the ground distance and survey coordinates of two clicks, including in tilted views. Link directly to a viewpoint with a fragment such as [New Botley](https://katadelos.github.io/oxford.js/heatmap.html#new-botley).
 
 Enable **3D wireframe** to project structural elements, roofs and custom mesh edges above the map. Shift-drag to rotate and tilt, or use the sliders. Zoom in for more detail. The model uses local ground heights above a flat map and omits small fittings. Overlay opacity, wire opacity and score visibility are independent. Scores remain anchored to the ground grid.
 

@@ -26,6 +26,19 @@ def building_mask(image):
     return cv2.dilate(solid, np.ones((3, 3), "uint8"))
 
 
+def rasterise(model, polygon):
+    # Even–odd scanlines through half-metre pixel centres. Filling rounded
+    # polygon vertices inclusively adds an extra row to many narrow ranges.
+    x, y = polygon.T - 0.5
+    X, Y = np.roll(polygon.T, 1, axis=1) - 0.5
+    rows = np.arange(np.ceil(y.min()), np.ceil(y.max()), dtype=int)
+    j, i = np.nonzero((rows[:, None] >= y) != (rows[:, None] >= Y))
+    cuts = x[i] + (rows[j] - y[i]) * (X[i] - x[i]) / (Y[i] - y[i])
+    spans = np.ceil(cuts[np.lexsort((cuts, j))]).astype(int).reshape(-1, 2)
+    for row, (left, right) in zip(rows[j[::2]], spans):
+        model[row, left:right] = 1
+
+
 def build(data):
     # Match streets and sheet joins in the same BNG frame, half-metre pixels.
     pieces = {(x, z): (n, k) for x, z, n, k in data["cells"]}
@@ -39,7 +52,7 @@ def build(data):
     size = np.ceil((np.max(bounds, 0)[2:] - origin) / 25).astype(int) * 25
     model = np.zeros(tuple(size[::-1] * 2), "uint8")
     for p in polygons:
-        cv2.fillPoly(model, [np.rint((p - origin) * 2 - 0.5).astype("int32")], 1)
+        rasterise(model, (p - origin) * 2)
     survey = np.zeros_like(model)
     known = np.zeros_like(model)
     images = []
@@ -69,6 +82,15 @@ def build(data):
         return arr.reshape(size[1] // 25, 50, size[0] // 25, 50).sum((1, 3), dtype=np.int32)
 
     area, reference, overlap, covered = map(totals, [model, survey, model & survey, known])
+    # Compare across cell boundaries. A pixel counts as a definite discrepancy
+    # only if the other mask is absent throughout its 1 m disc. Avoid scoring
+    # margins where that search would extend outside the survey.
+    y, x = np.ogrid[-2:3, -2:3]
+    disc = (x*x + y*y <= 4).astype("uint8")
+    interior = cv2.erode(known, disc, borderValue=0)
+    missing = survey & interior & (1 - cv2.dilate(model, disc))
+    excess = model & interior & (1 - cv2.dilate(survey, disc))
+    gaps, extra, complete = map(totals, (missing, excess, interior))
     cells = []
     # A box has twelve edges. Use retained custom creases as fractional
     # pieces so a bespoke dome contributes even without instanced boxes.
@@ -85,7 +107,10 @@ def build(data):
             continue
         score = n + 3 * k + round(detail / 12)
         match = round(200 * o / (m + s)) if covered[j, i] == 2500 and max(m, s) >= 40 else None
-        cells.append([x, z, score, match, n, k, m / 4, s / 4, o / 4, detail])
+        comparable = match is not None and complete[j, i] == 2500
+        cells.append([x, z, score, match, n, k, m / 4, s / 4, o / 4, detail,
+                      gaps[j, i] / 4 if comparable else None,
+                      extra[j, i] / 4 if comparable else None])
     print(
         len(cells),
         "cells,",
@@ -102,7 +127,10 @@ def build(data):
             b = survey[j : j + 1024, i : i + 1024]
             if not (a.any() or b.any()):
                 continue
-            rgba = np.dstack([a * 240, (a & b) * 150, b * 250, (a | b) * 190])
+            region = np.s_[j : j + 1024, i : i + 1024]
+            gap, over = missing[region], excess[region]
+            rgba = np.dstack([a * 240, (a & b) * 150, b * 250, (a | b) * known[region] * 190])
+            errors = np.dstack([over * 240, over * 139 + gap * 54, gap * 238, (gap | over) * 235])
             tiles.append(
                 [
                     int(origin[0] + i // 2),
@@ -110,6 +138,7 @@ def build(data):
                     a.shape[1] / 2,
                     a.shape[0] / 2,
                     encode(rgba, ".png"),
+                    encode(errors, ".png"),
                 ]
             )
     # Keep the standalone atlas compact. Largest faces come first so a

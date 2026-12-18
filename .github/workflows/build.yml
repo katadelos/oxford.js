@@ -9,7 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  atlas:
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    uses: ./.github/workflows/modelling.yml
+
   build:
+    needs: atlas
+    # Keep standalone viewer builds when the atlas is skipped or fails.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     outputs:
       pages_artifact: ${{ steps.pages.outputs.artifact_id }}
@@ -23,9 +30,15 @@ jobs:
           name: oxford.js
           path: dist/index.html
           if-no-files-found: error
+      - name: Add the atlas and city checks to Pages
+        if: needs.atlas.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: oxford-modelling
+          path: dist/pages
       - name: Package the default branch for Pages
         id: pages
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: needs.atlas.result == 'success'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist/pages
