@@ -1,3 +1,4 @@
+import {collegePitch} from '../../landscape/pitches.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import * as T from 'three'
 import {masonry} from './castle.js'
@@ -394,6 +395,8 @@ export function abingdon(s){
   boatyard(s)
   street(s)
   eastwyke(s)
+  // Grandpont OS plate, field 29 in front of the pavilion. Square inferred.
+  collegePitch(s,585,1210,-.37,61,51)
   pavilion(s)
   meadowEdges(s)
 }

@@ -51,6 +51,7 @@ export const crossViews=[
   ['Racket courts',998,-226,348,1.7,12],
   ['Balliol houses',970,-103,308,1.7,9],
   ['Jowett Walk',751,-84,97,1.7,3],
+  ['Cricket at Balliol',855,-154,324,1.7,-6],
   ['Balliol cricket ground',883,-137,130,1.7,3],
   ['King’s Mound',734,-208,61,1.7,9],
   ['Savile House',737,-225,219,1.7,11],

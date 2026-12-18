@@ -1,6 +1,7 @@
+import {collegePitch} from '../../landscape/pitches.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
-import {world} from '../../survey/southRoads.js'
+import {world,angle as rotation} from '../../survey/southRoads.js'
 import {surveyPoint} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -558,6 +559,8 @@ export function plainWest(s){
   oldHall()
   cowleyGrange()
   serviceYards()
+  // East OS plate, Christ Church ground 14. Square inferred south of the pavilion.
+  collegePitch(placed(s,...world(0,0),-rotation,0),1242,855,-.127,72,72)
   cricket()
   grounds(s)
   for(const b of crossings)footbridge(b)

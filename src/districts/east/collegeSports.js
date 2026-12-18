@@ -1,6 +1,6 @@
 import {placed} from '../../core/placement.js'
 import {parcel} from '../../landscape/cover.js'
-import {cricket} from '../../landscape/pitches.js'
+import {collegePitch} from '../../landscape/pitches.js'
 import {tree} from '../../landscape/trees.js'
 import {crossLine} from '../../survey/stCrossSurvey.js'
 import {site} from '../../core/site.js'
@@ -23,14 +23,7 @@ const green='#354e42',wood='#e3d4ad',tile='#874e39'
 function turf(s){
   for(const [outline,x,z,a,w,d,colour] of plots){
     parcel(outline,{colour,height:.11})
-    cricket(x,z,a,w,d,8)
-    const p=placed(s,x,z,-a,0)
-    for(const k of sides){
-      for(const j of [-1,0,1])p.cyl(j*.095,.43,k*10.058,.018,.02,.75,cream,7)
-      for(const j of sides)p.box(j*.048,.806,k*10.058,.094,.018,.024,cream)
-      for(const [l,v] of [[3.45,8.84],[2.65,10.058]])p.box(0,.074,k*v,l,.024,.075,cream)
-      for(const j of sides)p.box(j*1.32,.071,k*10.21,.07,.02,2.76,cream)
-    }
+    collegePitch(s,x,z,a,w,d)
   }
 }
 

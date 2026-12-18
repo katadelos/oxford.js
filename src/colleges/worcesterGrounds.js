@@ -1,3 +1,4 @@
+import {collegePitch} from '../landscape/pitches.js'
 import {parcel,path} from '../landscape/cover.js'
 import {worcesterLake} from '../water/valley.js'
 import {tree} from '../landscape/trees.js'
@@ -6,6 +7,8 @@ import {placed} from '../core/placement.js'
 // OS lake paths and the old garden boundary. Worcester dates the conversion
 // of the Provost's water meadow to cricket ground to 1900.
 export function worcesterGrounds(s){
+  // Jericho OS plate, cricket ground 205. Square and limits inferred.
+  collegePitch(s,-335,-126,.05,55,54)
   const pale='#d7c39f',ash='#a7967b',grey='#877960'
   function segments(pts,fn){
     for(let i=1;i<pts.length;i++){

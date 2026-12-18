@@ -1,3 +1,4 @@
+import {matches,cricketCapacity} from './cricket.js'
 import {contactShadows} from './figures.js'
 import {punts} from './punts.js'
 import {taunt} from './taunt.js'
@@ -279,6 +280,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   fare.scale=.93
   peak+=passengers.length
   for(const b of batches)b.count*=peak
+  const play=matches(batches,air,elevation)
   const afloat=punts(group,batches)
   const photograph=taunt(batches,elevation,air)
   const carts=traffic(batches,elevation)
@@ -303,7 +305,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     group.add(b.mesh)
   }
-  const shadows=contactShadows(peak+2*carts.count+2)
+  const shadows=contactShadows(peak+2*carts.count+2+cricketCapacity)
   group.add(shadows)
   function shade(x,y,z,w,d,yaw){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
@@ -660,6 +662,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       else {p.look=0;p.shift=0;p.passing=null}
       localPeople.push(p)
     }
+    play(time,eye,view,shade)
     afloat(time,eye,view)
     photograph(time,dt,eye,view,near,shade)
     // Sweep the five-metre neighbourhood, even at the busy covered market.

@@ -40,6 +40,8 @@ For the historic survey overlay, choose **More controls → OS map** (**M**).
 
 Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Six carriage routes serve the centre and run out towards the station, Cowley Road, Woodstock Road and New Hinksey. Pedestrians walk alone, in pairs and in threes. They slow down behind other walkers and make room to pass. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
 
+Choose **Cricket at Balliol** for a view from beside the wicket. Matches also take place at Merton, New College, Worcester, Christ Church, Brasenose and University Parks. Play runs from **Morning** through **Afternoon** in **Clear**, **Scattered** or **Overcast** weather.
+
 Choose **Punts on the Cherwell** to look upstream from Magdalen Bridge. Watch the punters plant their poles, push off and lift them clear of the water. Other punts pass **Cherwell bank** and the college barges below **Folly Bridge**.
 
 At **Midday**, walk towards the pigeons feeding on the cobbles at **Carfax**. Look for cats on the kerbs, sometimes with a kitten following. A cat may crouch and rush at a feeding pigeon. Nearby people, horses, carriages and the flyer can also startle birds into flight. Watch for magpies and jackdaws on college ledges. Over town they fly alone or in pairs. Look for flocks of rooks over **Marston pasture**, kestrels over the meadows and grey herons along **Cherwell bank**. Barn owls fly at twilight and at night. Bird numbers and flight paths are illustrative. The red kites are a deliberate modern addition to the period scene. Watch cattle graze at **Marston pasture**.
