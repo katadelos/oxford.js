@@ -31,6 +31,17 @@ plain = cache / 'plain'
 plain.mkdir(exist_ok=True)
 grid[500:1500,2000:] = lidar(plain,'dtm',452000,206500,1000,1000)
 grid = cv2.inpaint(grid, (grid < 40).astype('uint8'), 5, cv2.INPAINT_NS)
+# OS 25-inch city plate, Cornmarket between Ship and Market Streets.
+# The EA composite has a flat ~60.1 m basin behind the east shops while
+# Cornmarket rises from 64 to 64.8 m. Fill the low returns before the
+# 12 m blur spreads them into the street. Infer the lost courtyard grade
+# between the measured street crown and the intact ground to the east.
+for b in range(138, 225):
+    crown = round(np.interp(b, [132, 148, 174, 189, 231], [266, 270, 279, 285, 301]))
+    row = grid[500+b, 1000+crown:1366]
+    grade = np.linspace(row[0], row[-1], row.size)
+    np.maximum(row, grade, out=row)
+
 # Keep the district grades but suppress modern embankment edges under old plots.
 grid = cv2.GaussianBlur(grid,(0,0),12)
 # Preserve New College's garden mound, which is narrower than the
