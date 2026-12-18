@@ -412,6 +412,9 @@ function setMode(next){
   canvas.focus()
 }
 let indoorFloor
+function walkable(x,z){
+  return carts.clearForWalker(x,z)&&free(x,z)
+}
 function startWalking(floor){
   pos.y=1.65
   setMode('walk')
@@ -625,15 +628,15 @@ mode.onclick=()=>{
   else{
     const floor=indoorLevel(pos.x,pos.z,camera.position.y-1.65,true)
     if(floor!=null)return startWalking(floor)
-    if(free(pos.x,pos.z))return startWalking()
+    if(walkable(pos.x,pos.z))return startWalking()
     const {x,z}=nav.controls.target
-    let landing=free(x,z)?[x,z]:null
+    let landing=walkable(x,z)?[x,z]:null
     // A roof or yard wall can be under the orbit target. Look for a nearby
     // open point before dropping the eye to pedestrian height.
     for(let radius=1;!landing&&radius<=24;radius++){
       for(let j=0;j<24;j++){
         const a=x+Math.cos(j*Math.PI/12)*radius,b=z+Math.sin(j*Math.PI/12)*radius
-        if(free(a,b)){landing=[a,b];break}
+        if(walkable(a,b)){landing=[a,b];break}
       }
     }
     if(!landing){
@@ -718,7 +721,7 @@ function indoorStep(x,z){
     return
   }
   const floor=indoorLevel(x,z,indoorFloor??elevation(pos.x,pos.z))
-  if(floor===null||floor===undefined&&!free(x,z))return
+  if(floor===null||floor===undefined&&!walkable(x,z))return
   indoorFloor=floor
   pos.x=x;pos.z=z
 }
@@ -734,8 +737,8 @@ function move(a,b){
     }
     return
   }
-  if(carts.clearRank(pos.x+dx,pos.z)&&free(pos.x+dx,pos.z))pos.x+=dx
-  if(carts.clearRank(pos.x,pos.z+dz)&&free(pos.x,pos.z+dz))pos.z+=dz
+  if(walkable(pos.x+dx,pos.z))pos.x+=dx
+  if(walkable(pos.x,pos.z+dz))pos.z+=dz
   if(!cabs.busy&&train.entry(pos.x,pos.z,dx,dz))embark(true)
 }
 const k=key=>Number(keys.has(key))
@@ -766,7 +769,8 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   patron.hide()
   ship.step(seconds)
   train.step(seconds)
-  carts.advance(seconds,camera.position,air.uniforms.night.value,!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below)
+  const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
+  carts.advance(seconds,onStreet?pos:camera.position,air.uniforms.night.value,onStreet)
   if(cabs.riding&&!inCab){
     setMode('carriage')
     document.body.classList.add('riding','exterior')

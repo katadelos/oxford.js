@@ -9,7 +9,7 @@ import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
 import {cowley} from '../survey/plainSurvey.js'
 import {gilesAvenue,woodstock} from '../survey/gilesSurvey.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
-import {advanceTraffic,clearOfCab} from './vehicleSpacing.js'
+import {advanceTraffic,body,clearOfCab} from './vehicleSpacing.js'
 import {cabService} from './cabs.js'
 import {lane,path} from './routes.js'
 
@@ -158,7 +158,8 @@ export function traffic(batches,elevation){
       const kind=i%4===0?null:types[(i-1)%types.length]
       const pieces=kind?models[kind]:freight
       for(const piece of pieces)piece.batch.count++
-      carts.push({route,pieces,kind,name,speed,pace:speed,start:(i+.18)*route.length/count,travel:0})
+      const cruise=speed*(kind?1+.08*(i%3):.8)
+      carts.push({route,pieces,kind,name,speed:cruise,pace:cruise,start:(i+.18)*route.length/count,travel:0})
     }
   }
   service(round([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
@@ -198,12 +199,13 @@ export function traffic(batches,elevation){
   let time=0
   function advance(dt,eye,night,walking){
     time+=dt
-    advanceTraffic(carts,cabs,elevation,dt,eye,night,walking)
+    advanceTraffic(carts,cabs,dt,eye,night,walking)
   }
-  function clearRank(x,z){
-    for(const c of nearby){
-      if(!c.body||!(c.parked||c===cabs.vehicle&&!cabs.moving))continue
-      if(!clearOfCab(c.body,x,z))return false
+  // Use the live poses, even between frames or when entering Walk from
+  // a distant orbit. The render list belongs to the previous camera.
+  function clearForWalker(x,z){
+    for(const {body:b} of carts){
+      if(b&&Math.abs(b.x-x)<5&&Math.abs(b.z-z)<5&&!clearOfCab(b,x,z))return false
     }
     return true
   }
@@ -214,12 +216,14 @@ export function traffic(batches,elevation){
   // stationary cart pulling away while a walker is outside the kerb.
   function clear(x,z,seconds){
     for(const cart of nearby){
-      const reach=5+cart.speed*seconds
-      if((x-cart.rear.x)**2+(z-cart.rear.z)**2>(reach+2)**2)continue
-      const {route,start,travel}=cart
-      for(let d=-2;d<=reach;d+=.8){
-        const at=route.at((start+travel+d+route.length)%route.length)
-        if((at.x-x)**2+(at.z-z)**2<1.52**2)return false
+      const b=cart.body
+      if(!b)continue
+      const reach=(cart.overtake?.speed??cart.speed)*seconds
+      if((x-b.x)**2+(z-b.z)**2>(reach+6)**2)continue
+      if(!clearOfCab(b,x,z))return false
+      for(let d=0;d<reach;d+=.6){
+        const future=body(cart,Math.min(d+.6,reach))
+        if(!clearOfCab(future,x,z))return false
       }
     }
     return true
@@ -240,7 +244,7 @@ export function traffic(batches,elevation){
       const hired=cart===cabs.vehicle
       if(!cart.body)continue
       const {rear,horse}=cart.body
-      if(!hired&&(eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
+      if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
       const yaw=Math.atan2(rear.z-horse.z,horse.x-rear.x)
       const c=Math.cos(yaw),s=Math.sin(yaw)
       const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
@@ -265,7 +269,7 @@ export function traffic(batches,elevation){
       bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
       if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
-      if(hired||d<140&&(casting||view.intersectsSphere(bounds)&&!(hidden&&hidden(bounds)))){
+      if(hired&&cabs.riding||d<140&&(casting||view.intersectsSphere(bounds)&&!(hidden&&hidden(bounds)))){
         const small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
         const paint=()=>draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),d,small,time)
         if(casting||!lamps.length)paint()
@@ -278,5 +282,5 @@ export function traffic(batches,elevation){
     }
     return unlit
   }
-  return {render,advance,clearRank,cabs,count:carts.length,disturbance,clear}
+  return {render,advance,clearForWalker,cabs,count:carts.length,disturbance,clear}
 }

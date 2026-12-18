@@ -141,28 +141,51 @@ export function cabRoads(){
     return stop
   }
 
+  // Price queues in equivalent metres of unobstructed travel. A team at a
+  // walking pace adds a small delay; a stopped line can justify another street.
+  function delays(carts,driver){
+    const queues=new Map()
+    for(const c of carts){
+      if(!c.body||c===driver||c.parked||c.away||c.pace>=2.8)continue
+      const {x,z,u,v}=c.body,p=nearest(x,z,true)
+      if(!p||distance(p,c.body)>p.width/2)continue
+      const along=u*Math.sin(p.heading)+v*Math.cos(p.heading)
+      if(Math.abs(along)<.7)continue
+      const edge=edges[p.edge]
+      if(!queues.has(edge))queues.set(edge,[])
+      queues.get(edge).push({at:project(p,edge),forward:along>0,delay:4+40*(1-c.pace/2.8)**2})
+    }
+    return queues
+  }
+
   // Dijkstra from the projected pickup to the projected destination.
   // Partial first and last edges allow both directions without detours
   // to a junction. Prefer the wider carriageways on longer journeys.
-  function trip(from,to){
-    if(from.edge===to.edge)return corners([from,to])
+  function trip(from,to,carts,driver){
+    const queues=delays(carts,driver)
     const start=edges[from.edge],end=edges[to.edge]
     const queue=new Set(),cost=new Map(),prev=new Map()
-    function visit(p,q,width,weight){
-      const next=(cost.get(p)??0)+weight
+    function visit(p,q,edge){
+      const a=p===edge.a?0:p===edge.b?1:project(p,edge)
+      const b=q===edge.a?0:q===edge.b?1:project(q,edge)
+      let next=(cost.get(p)??0)+Math.abs(b-a)*edge.cost
+      if(queues.has(edge))for(const team of queues.get(edge)){
+        if(team.forward===(b>a)&&team.at>=Math.min(a,b)&&team.at<=Math.max(a,b))next+=team.delay
+      }
       if(next>=(cost.get(q)??Infinity))return
       cost.set(q,next)
-      prev.set(q,{p,width})
+      prev.set(q,{p,width:edge.width})
       queue.add(q)
     }
-    for(const q of [start.a,start.b])visit(from,q,start.width,distance(from,q)*start.cost/start.length)
+    if(start===end)visit(from,to,start)
+    for(const q of [start.a,start.b])visit(from,q,start)
     while(queue.size){
       let p
       for(const q of queue)if(!p||cost.get(q)<cost.get(p))p=q
       if(p===to)break
       queue.delete(p)
-      if(p===end.a||p===end.b)visit(p,to,end.width,distance(p,to)*end.cost/end.length)
-      for(const e of p.links)visit(p,p===e.a?e.b:e.a,e.width,e.cost)
+      if(p===end.a||p===end.b)visit(p,to,end)
+      for(const e of p.links)visit(p,p===e.a?e.b:e.a,e)
     }
     const points=[to]
     let q=to

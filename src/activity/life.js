@@ -655,7 +655,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       return 1.5*depth*depth/(focal*(distance+radius))
     }
     marker.count=0
-    if(carts.cabs.busy&&!carts.cabs.riding){
+    const pickup=carts.cabs.vehicle.body
+    if(pickup&&!carts.cabs.riding&&(pickup.x-eye.x)**2+(pickup.z-eye.z)**2<140**2){
       const {x,y,z,heading,grade}=carts.cabs.pose()
       local.makeRotationY(heading).multiply(root.makeRotationX(-grade)).scale(scale.set(1.85,1,2.6))
       local.setPosition(x+.47*Math.sin(heading),y+.065+.47*Math.sin(grade),z+.47*Math.cos(heading))

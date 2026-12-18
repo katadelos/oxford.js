@@ -97,11 +97,13 @@ Choose **More controls → Music** to loop one of five original ambient pieces. 
 
 ## Hailing a carriage
 
-In **Walk**, approach a road on the carriage network. Within three metres of the kerb or on the road, select **Hail a carriage** (**H**). Choose a **Hansom**, **Victoria**, **Brougham** or **First cab at hand**, then use the button below the list to summon it. A passing driver can pull up, or a cab will appear at a clear stop nearby. A soft gold light pulses under your cab until you board.
+In **Walk**, approach a road on the carriage network. Within three metres of the kerb or on the road, select **Hail a carriage** (**H**). Choose a **Hansom**, **Victoria**, **Brougham** or **First cab at hand**, then use the button below the list to summon it. A passing driver can pull up, or a cab will drive in from farther along the street. The distance shown counts down as the cab approaches. A soft gold light pulses under your cab until you board. You can give directions while you wait.
 
 Choose **Broad Street cab rank**, **St Giles cab rank** or **Station cab rank** and enter **Walk** to find standing cabs. Select **Hire a waiting cab** and look for **Awaiting hire at the rank**. The driver waits while you choose a journey.
 
 Use **Give directions** to search for a place or tap the map. Check the route and choose **Drive here**. For places away from a road the map shows the approximate distance from the drop-off point. **Take a drive** takes a passing carriage around its regular circuit, or a dispatched cab across town to another rank. Drag to look around, use **C** for the outside view and choose **Alight** or press **Esc** at any time. The cab returns to its rank or rejoins its round.
+
+Drivers keep left and can overtake on the right when the road is wide and straight enough, with room to pass and return before oncoming traffic arrives. They take queues into account when choosing a route and can divert during a journey. In **Walk**, leave space for horses and carriages. Drivers stop if you step into their path.
 
 The carriage designs draw on [High Street in 1905](https://www.oxfordhistory.org.uk/high/history/transport_1905.html) and the [National Trust Carriage Museum guide](https://www.devonmuseums.net/includes/documents/The%20National%20Trust%20Carriage%20Museum%20Guide.pdf). The stands follow accounts of the [Broad Street cabmen’s shelter](https://www.oxfordhistory.org.uk/broad/history/cabmen_shelter.html) and [Jesse Barguss’s cabs in St Giles and at the station](https://www.oxfordhistory.org.uk/stsepulchre/burials/barguss_jesse_eliza.html). Exact stopping positions, routes and availability of private carriages for hire are illustrative.
 

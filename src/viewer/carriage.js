@@ -1,4 +1,4 @@
-import {MathUtils,Vector3} from 'three'
+import {MathUtils,Vector3,Frustum,Matrix4,Sphere} from 'three'
 
 export function carriage(cabs,camera,free,air){
   const {clamp}=MathUtils,$=id=>document.getElementById(id)
@@ -7,7 +7,12 @@ export function carriage(cabs,camera,free,air){
   let look=0,tilt=0
   const target=new Vector3()
   function offer(pos,kind){
-    return cabs.hail(pos,kind,air.night.value)
+    const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const team=new Sphere(new Vector3(),6)
+    return cabs.hail(pos,kind,(x,y,z)=>{
+      team.center.set(x,y,z)
+      return view.intersectsSphere(team)
+    })
   }
   function controls(walking,waiting){
     if(cabs.covered){
@@ -25,7 +30,7 @@ export function carriage(cabs,camera,free,air){
       if(hail.textContent!==action)hail.textContent=action
       return
     }
-    const yards=Math.ceil(cabs.remaining/.9144)
+    const yards=Math.ceil(cabs.distanceLeft/.9144)
     const distance=yards+(yards===1?' yard':' yards')
     const label=cabs.riding?cabs.destination.name+' · '+(cabs.state==='arrived'?'Arrived':distance)
       :cabs.name+' · '+(cabs.state==='waiting'?'At your service':distance+' off')
@@ -49,7 +54,7 @@ export function carriage(cabs,camera,free,air){
     const yaw=Math.PI-p.heading+look
     camera.rotation.set(tilt,-yaw,0,'YXZ')
     const [x,y,z]=cabs.seat
-    const bob=.014*Math.sin(cabs.vehicle.travel*5.87)*cabs.vehicle.pace/3.6
+    const bob=.014*Math.sin(cabs.vehicle.odometer*5.87)*cabs.vehicle.pace/3.6
     const dx=x-y*Math.sin(p.grade)
     camera.position.set(p.x+dx*s-c*z,p.y+y+x*Math.sin(p.grade)+bob,p.z+dx*c+s*z)
     patron.ride(camera.position,p.heading-Math.PI,!cabs.outside,true,p.grade)
