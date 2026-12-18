@@ -43,14 +43,14 @@ import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
 import {airship,mooring} from './viewer/airship.js'
 import {carriage} from './viewer/carriage.js'
-import {flight} from './viewer/flight.js'
+import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
 import {traceBuildings} from './survey/plan.js'
 import {plotscape} from './survey/plotscape.js'
 import {surveyMap,coordinates} from './viewer/map.js'
 import {world,grid,angle} from './survey/southRoads.js'
 import {south,water,inSouth,clearSouth,southPlaces,walkingHeight} from './districts/south.js'
-import {west,westPlaces,freeYards} from './districts/west.js'
+import {west,outskirts,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
 import {daylight} from './lighting/daylight.js'
 import {surveyPoint} from './landscape/terrain.js'
@@ -61,6 +61,8 @@ import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
 import {streets} from './districts/central/streets.js'
 import {cart} from './activity/cart.js'
+import {graze} from './activity/cattle.js'
+import {birds} from './activity/birds.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
@@ -87,6 +89,32 @@ buffer.addEventListener('webglcontextlost',releaseInstances)
 const air=environment(scene,renderer),{sun}=air
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
+const places=[
+  ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
+  ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
+  ...libraryViews,...theatreViews,stationView,...westPlaces
+]
+function linkedIndex(){
+  return Math.max(0,places.findIndex(([name])=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-')===location.hash.slice(1)))
+}
+function centralView([,x,z,,height=1.7]){
+  const [a,b]=grid(x,z)
+  return a>100&&a<745&&b> -100&&b<535&&height<65
+}
+const staged=mobile&&centralView(places[linkedIndex()])
+function complete(steps){
+  let step
+  do step=steps.next()
+  while(!step.done)
+  return step.value
+}
+// Give WebKit a paint between passes, before the next district allocates
+// its temporary instance buffers.
+function loading(message){
+  $('#loading span').textContent=message
+  return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+}
+await loading('Building central Oxford…')
 gradeSouth()
 gradeOsney()
 gradeRail()
@@ -98,19 +126,20 @@ radcliffe(s);highSouth(s);highNorth(s)
 newCollege(s);holywell(s);longwallStreet(s);magdalenCollege(s)
 rosePlots(s);botanic(s)
 plainWest(s);plainSouth(s);plainEast(s);plainNorth(s);plainBacks(s)
-// Yield between construction passes so the browser can paint and reclaim
-// temporary instance buffers before allocating terrain and textures.
-await new Promise(requestAnimationFrame)
-northOxford(s)
+await loading('Building the colleges and streets…')
 west(s)
+if(!staged){
+  northOxford(s)
+  complete(outskirts(s))
+}
 s.finish()
 south(scene)
-await new Promise(requestAnimationFrame)
+await loading('Laying out streets and terrain…')
 paving(s)
 traceBuildings(scene,s.footprints)
 const {inPlot,pavement}=plotscape(scene)
-await new Promise(requestAnimationFrame)
-const {animate,carts}=life(s,elevation,free,air.uniforms)
+await loading('Adding people, fields and lighting…')
+const {animate,carts,disturbance}=life(s,elevation,free,air.uniforms)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z,elevation(x,z)))return false
@@ -129,8 +158,42 @@ function free(x,z){
   if(inValleyWater(a,b)&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
-const crops=farmland(scene,(a,b)=>freeYards(a,b)&&!inPlot(a,b))
-const {shadows,surfaces}=daylight(scene,air.uniforms,renderer)
+const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)
+let crops,remaining
+if(staged){
+  // Reserve a root before the survey map and surface pass take their
+  // snapshots. Build into a detached group until it can be lit and culled.
+  const outer=new T.Group()
+  scene.add(outer)
+  remaining=surroundings(outer)
+}else{
+  crops=complete(farmland(scene,clearField))
+}
+const {shadows,surfaces,extend}=daylight(scene,air.uniforms,renderer,staged)
+function* surroundings(outer){
+  const group=new T.Group(),builder=workshop(group,false,{blocks:s.blocks})
+  northOxford(builder)
+  yield
+  yield* outskirts(builder)
+  builder.finish()
+  yield
+  traceBuildings(group,builder.footprints)
+  const fields=yield* farmland(group,clearField)
+  outer.add(group)
+  extend(outer)
+  updateDetail.extend(outer)
+  roof.clear()
+  crops=fields
+}
+// Spend spare time between frames on the next street. A jump outside
+// the centre must finish construction before moving the camera there.
+function buildMore(budget=Infinity){
+  const end=performance.now()+budget
+  while(remaining){
+    if(remaining.next().done)remaining=null
+    if(performance.now()>=end)return
+  }
+}
 const flow=water(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
@@ -191,22 +254,27 @@ function resize(){
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
+await loading('Preparing the view…')
 const updateDetail=sceneDetail(scene,surfaces)
+const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
 const shadowView=surfaces&&new T.ArrayCamera()
 const ship=airship(scene,camera)
-const places=[
-  ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
-  ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...theatreViews,stationView,...westPlaces
-]
 const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
 let yaw,pitch,drag,aircraft,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
+const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation)
+function nearbyActivity(x,y,z){
+  if(flying){
+    const p=aircraft.position
+    if((x-p.x)**2+(z-p.z)**2+(y-p.y-2)**2<49)return true
+  }
+  return disturbance(x,y,z)
+}
 const compare=surveyMap(scene,sun,renderer)
 const train=shuttle(scene,camera,air.uniforms,audio)
 const {cabs}=carts
@@ -254,7 +322,10 @@ fullscreen.onclick=async()=>{
 addEventListener('pointerdown',e=>{
   if(toolbar.classList.contains('open')&&!e.target.closest('#tools,#more'))options(false)
 })
-$('#survey').addEventListener('click',()=>options(false))
+$('#survey').addEventListener('click',()=>{
+  if(remaining)buildMore()
+  options(false)
+})
 $('#closeMap').onclick=()=>$('#survey').click()
 function setMode(next){
   options(false)
@@ -365,6 +436,7 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
 }
 function visit(i,instant=false){
   i=(i+places.length)%places.length
+  if(remaining&&!centralView(places[i]))buildMore()
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const indoor=theatreViews.includes(places[i])||libraryViews.includes(places[i])
   const [lat,lon]=coordinates(x,z)
@@ -433,7 +505,7 @@ fly.onclick=()=>{
 }
 function board(x,z,bearing,view){
   if(!$('#blend').hidden)$('#survey').click()
-  aircraft??=flight(scene,camera,free,elevation,touch)
+  aircraft??=flight(scene,camera,free,elevation,touch,roof)
   if(!aircraft.board(x,z,bearing,view)){
     const help=$('small')
     help.textContent='Move closer to an open street to fly'
@@ -565,9 +637,10 @@ function move(a,b){
 const k=key=>Number(keys.has(key))
 let last=0
 function linkedView(){
-  visit(Math.max(0,places.findIndex(([name])=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-')===location.hash.slice(1))),!last)
+  visit(linkedIndex(),!last)
 }
 linkedView()
+let startEye
 addEventListener('hashchange',linkedView)
 renderer.setAnimationLoop(t=>{
   if(guide.open){audio.quiet();last=t;return}
@@ -631,18 +704,24 @@ renderer.setAnimationLoop(t=>{
     }
   }
   const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
-  const street=audio.frame(flying?aircraft.motion:ship.motion,walking,train.enclosed,cabs.inside)
+  const street=audio.frame(flying?aircraft.motion:ship.motion,walking,train.enclosed,cabs.inside,roof)
   train.controls(pos,flying||cabs.busy,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
   cab.controls(walking&&indoorFloor==null&&$('#airship').hidden)
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
+  // A fast flight or an orbit can leave the centre without using Visit.
+  if(remaining){
+    if(!startEye)startEye=camera.position.clone()
+    if(distance>100||camera.position.distanceToSquared(startEye)>280**2)buildMore()
+  }
   const {x,z}=focus,height=elevation(x,z)
   flow(t*.001)
   const far=air.update(dt,x,height,z,distance)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
-  crops(camera)
+  crops?.(camera)
+  graze(t*.001,camera.position)
   if(shadowView&&sun.castShadow&&renderer.shadowMap.needsUpdate&&display.range<=1){
     // Keep the viewer's distance switches and off-screen casters for
     // shadows, then select the ordinary visible batches for colour.
@@ -654,8 +733,10 @@ renderer.setAnimationLoop(t=>{
   if(sun.castShadow){
     const lamps=shadows.select(camera)
     const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height)
+    flyBirds(seconds,camera,nearbyActivity,buffer.height)
     shadows.render(camera,lamps,walkers)
   }
   street?.finish()
   display.render(scene,camera)
+  if(remaining&&seconds)setTimeout(()=>buildMore(8),0)
 })

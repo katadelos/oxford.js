@@ -26,12 +26,11 @@ export function valleyDraws(tiles){
     }
     let page=pages.at(-1)
     if(!page||page.size+shape.vertices.length>65535){
-      page={tiles:[],size:0,capacity:0,count:0}
+      page={first:mesh,size:0,capacity:0,count:0}
       pages.push(page)
     }
     const tile={page,mesh,shape,base:page.size,start:level.start}
     ranges.set(mesh,tile)
-    page.tiles.push(tile)
     page.size+=shape.vertices.length
     page.capacity+=level.count
   }
@@ -40,25 +39,12 @@ export function valleyDraws(tiles){
     const y=new T.BufferAttribute(new Int16Array(page.size),1)
     const xz=new T.BufferAttribute(new Float32Array(page.size*2),2)
     const normals=new T.BufferAttribute(new Int8Array(page.size*3),3,true)
-    const first=page.tiles[0].mesh
+    const first=page.first
     const batch=new T.Mesh(geometry,first.material)
     batch.receiveShadow=true
     batch.frustumCulled=false
     batch.scale.copy(first.scale)
     batch.updateMatrixWorld(true)
-    for(const {mesh,shape,base} of page.tiles){
-      const {position,normal,groundXZ}=mesh.geometry.attributes
-      const x=mesh.position.x/batch.scale.x,z=mesh.position.z/batch.scale.z
-      let i=base
-      for(const v of shape.vertices){
-        xz.setXY(i,x+groundXZ.getX(v),z+groundXZ.getY(v))
-        y.setX(i,position.array[v])
-        normals.array[3*i]=normal.array[3*v]
-        normals.array[3*i+1]=normal.array[3*v+1]
-        normals.array[3*i+2]=normal.array[3*v+2]
-        i++
-      }
-    }
     geometry.setAttribute('groundXZ',xz)
     geometry.setAttribute('position',y)
     geometry.setAttribute('normal',normals)
@@ -68,12 +54,33 @@ export function valleyDraws(tiles){
     geometry.boundingSphere=new T.Sphere()
     return batch
   }
+  // A page can span several kilometres. Fill each slice on its
+  // first use, after the tile has acquired its own height samples.
+  function fill({mesh,shape,base},batch){
+    const {groundXZ:xz,position:y,normal:normals}=batch.geometry.attributes
+    const {position,normal,groundXZ}=mesh.geometry.attributes
+    const x=mesh.position.x/batch.scale.x,z=mesh.position.z/batch.scale.z
+    let i=base
+    for(const v of shape.vertices){
+      xz.setXY(i,x+groundXZ.getX(v),z+groundXZ.getY(v))
+      y.setX(i,position.array[v])
+      normals.array[3*i]=normal.array[3*v]
+      normals.array[3*i+1]=normal.array[3*v+1]
+      normals.array[3*i+2]=normal.array[3*v+2]
+      i++
+    }
+    for(const attribute of [xz,y,normals]){
+      attribute.addUpdateRange(base*attribute.itemSize,shape.vertices.length*attribute.itemSize)
+      attribute.needsUpdate=true
+    }
+  }
   function add(mesh,draws){
     const tile=ranges.get(mesh)
     const {page,base,shape}=tile
     const {start,count}=mesh.geometry.drawRange
     if(start<tile.start)return false
     const batch=page.batch??=allocate(page)
+    if(tile.frame===undefined)fill(tile,batch)
     const g=batch.geometry
     if(!page.count)draws.push(batch)
     const src=start-tile.start,offset=page.count

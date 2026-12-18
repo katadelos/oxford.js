@@ -53,7 +53,7 @@ function geometry(positions,colors,normals){
   return geo
 }
 
-export function farmland(scene,clear){
+export function* farmland(scene,clear){
   let seed=1906
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const road=lanes(),tiles=new Map()
@@ -66,7 +66,9 @@ export function farmland(scene,clear){
     if(!tiles.has(key))tiles.set(key,[[],[]])
     tiles.get(key)[tree].push(x,y,z,yaw,length,h,d)
   }
+  let lines=0
   for(const line of boundaries){
+    if(++lines%64===0)yield
     const size=.62+rand()*.52
     let next=15+rand()*95
     for(let i=2;i<line.length;i+=2){
@@ -90,7 +92,7 @@ export function farmland(scene,clear){
     }
   }
   const pose=new T.Object3D(),color=new T.Color()
-  for(const groups of tiles.values())groups.forEach((data,kind)=>{
+  function stand(data,kind){
     if(!data.length)return
     const mesh=new T.InstancedMesh(kind?crown:bush,kind?foliage:material,data.length/7)
     for(let i=0;i<data.length;i+=7){
@@ -125,7 +127,11 @@ export function farmland(scene,clear){
       for(let i=0;i<stems.count;i++)stems.setColorAt(i,color.setHex(0x635136))
       scene.add(stems)
     }
-  })
+  }
+  for(const groups of tiles.values()){
+    groups.forEach(stand)
+    yield
+  }
   // The corn callback keeps the road and terrain tests alive. Drop the
   // staging coordinates once the static hedge and trunk matrices own them.
   tiles.clear()

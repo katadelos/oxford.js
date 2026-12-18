@@ -6,7 +6,7 @@ import {heightAt} from '../landscape/terrain.js'
 // World-space light lists. Each eight-metre square addresses only the
 // lanterns and low windows that can reach it, even in a city-wide view.
 const cells=512,step=8
-export function streetLights(scene,air){
+export function streetLights(scene,air,staged){
   const lists=new Map(),lamps=[],matrix=new T.Matrix4()
   let size=cells*cells
   function register(x,y,z,range,light){
@@ -44,12 +44,11 @@ export function streetLights(scene,air){
       size+=record.length/4
     }
   }
-  scene.updateMatrixWorld(true)
   const lit=new T.MeshLambertMaterial()
   lit.defines={FIXTURES:1}
   const litBox=new T.MeshLambertMaterial()
   litBox.defines={FIXTURES:1,BOX:1}
-  scene.traverse(mesh=>{
+  function collect(mesh){
     if(mesh.userData.openings)for(const {centre,along,w,h,power} of mesh.userData.openings){
       const {x,y,z}=centre.clone().applyMatrix4(mesh.matrixWorld)
       const axis=along.clone().transformDirection(mesh.matrixWorld)
@@ -107,27 +106,33 @@ export function streetLights(scene,air){
       mesh.geometry.setAttribute('fixture',new T.InstancedBufferAttribute(fixtures,1))
       mesh.material=shape.type==='BoxGeometry'?litBox:lit
     }
-  })
-  // Header and source records share one sampler to leave room for OS plates.
-  const rows=Math.ceil(size/1024),data=new Float32Array(rows*1024*4)
-  let offset=cells*cells
-  // Lamps need one texel each. Keep the two-texel windows together,
-  // highest first, so the shader can stop at the first sill below it.
-  for(const [key,{lamps,panes,ceiling}] of lists){
-    data[key*4]=offset
-    for(const light of lamps)data.set(light,offset++*4)
-    data[key*4+1]=offset
-    data[key*4+2]=ceiling
-    panes.sort((a,b)=>b[1]-a[1])
-    for(const pane of panes){
-      data.set(pane,offset*4)
-      offset+=2
-    }
-    data[key*4+3]=offset
   }
-  const texture=new T.DataTexture(data,1024,rows,T.RGBAFormat,T.FloatType)
-  texture.needsUpdate=true
-  air.localLights={value:texture}
+  function lightMap(){
+    // Header and source records share one sampler to leave room for OS plates.
+    const rows=Math.ceil(size/1024),data=new Float32Array(rows*1024*4)
+    let offset=cells*cells
+    // Lamps need one texel each. Keep the two-texel windows together,
+    // highest first, so the shader can stop at the first sill below it.
+    for(const [key,{lamps,panes,ceiling}] of lists){
+      data[key*4]=offset
+      for(const light of lamps)data.set(light,offset++*4)
+      data[key*4+1]=offset
+      data[key*4+2]=ceiling
+      panes.sort((a,b)=>b[1]-a[1])
+      for(const pane of panes){
+        data.set(pane,offset*4)
+        offset+=2
+      }
+      data[key*4+3]=offset
+    }
+    const texture=new T.DataTexture(data,1024,rows,T.RGBAFormat,T.FloatType)
+    texture.needsUpdate=true
+    return texture
+  }
+  scene.updateMatrixWorld(true)
+  scene.traverse(collect)
+  air.localLights={value:lightMap()}
+  if(!staged)lists.clear()
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(lamps,3))
   const glow=new T.Points(geometry,new T.ShaderMaterial({
@@ -157,7 +162,18 @@ export function streetLights(scene,air){
     glow.material.uniforms.pixels.value=renderer.domElement.height*camera.projectionMatrix.elements[5]*.5
   }
   scene.add(glow)
-  return lamps
+  function extend(group){
+    group.updateMatrixWorld(true)
+    group.traverse(collect)
+    const previous=air.localLights.value
+    air.localLights.value=lightMap()
+    previous.dispose()
+    lists.clear()
+    glow.geometry.dispose()
+    glow.geometry=new T.BufferGeometry()
+    glow.geometry.setAttribute('position',new T.Float32BufferAttribute(lamps,3))
+  }
+  return {lamps,extend}
 }
 
 export const lightingShader=`

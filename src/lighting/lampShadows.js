@@ -11,11 +11,15 @@ const directions=[
 
 export function lampShadows(scene,air,lamps,renderer){
   const lights=[]
-  for(let i=0;i<lamps.length;i+=3){
-    const lamp=new T.Vector3().fromArray(lamps,i)
-    lamp.id=lights.length+1
-    lights.push(lamp)
+  function extend(group){
+    for(let i=lights.length*3;i<lamps.length;i+=3){
+      const lamp=new T.Vector3().fromArray(lamps,i)
+      lamp.id=lights.length+1
+      lights.push(lamp)
+    }
+    if(group&&atlas.width===width)group.traverse(collectCaster)
   }
+  extend()
   const lampIds=new T.Vector4(0,0,0,0)
   const rows=Array.from({length:slots},()=>new T.Vector4(0,0,0,0))
   const movingFaces=new Int32Array(slots)
@@ -330,7 +334,7 @@ export function lampShadows(scene,air,lamps,renderer){
     renderer.autoClear=clear
     renderer.shadowMap.needsUpdate=update
   }
-  return {select,render}
+  return {select,render,extend}
 }
 
 // Convert the eight points on the shadow filter disc to atlas UV offsets

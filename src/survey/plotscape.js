@@ -87,9 +87,7 @@ export function plotscape(scene){
   canvas.width=canvas.height=0
   // Road and frontage exclusions are only used during construction.
   // Keep one bit per accepted half-metre cell for the walking test.
-  const excluded=new Uint8Array(Math.ceil(cols*rows/8))
-  const cells=new Uint8Array(excluded.length)
-  for(let i=0;i<cols*rows;i++)if(rgba[4*i+3]>64)excluded[i>>3]|=1<<(i&7)
+  const cells=new Uint8Array(Math.ceil(cols*rows/8))
   const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)
   const claimed=i=>!!(cells[i>>3]&(1<<(i&7)))
   const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
@@ -101,7 +99,7 @@ export function plotscape(scene){
     let blocked=false
     for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
       const key=index(a+c*i-t*j,b+t*i+c*j)
-      if((excluded[key>>3]&(1<<(key&7)))||claimed(key)){blocked=true;break}
+      if(rgba[4*key+3]>64||claimed(key)){blocked=true;break}
       occupied.push(key)
     }
     if(blocked)continue
@@ -137,11 +135,19 @@ export function plotscape(scene){
   }
   // The tram rails and flagstones share the OS centreline. Intersect the
   // offset lines at bends so the kerb stays continuous on the outside.
-  const segments=[]
+  // Index segments by easting so each flagstone run only tests nearby
+  // junctions. Include the full width and mitre allowance in each band.
+  const bands=new Map()
+  const band=x=>Math.floor(x/64)
   for(const [line,w] of streets){
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],da=line[j][0]-a,db=line[j][1]-b
-      segments.push({line,a,b,da,db,length2:da*da+db*db,r:w/2})
+      const pad=w/2+10
+      const segment={line,a,b,da,db,length2:da*da+db*db,r:w/2}
+      for(let k=band(Math.min(a,a+da)-pad);k<=band(Math.max(a,a+da)+pad);k++){
+        if(!bands.has(k))bands.set(k,[])
+        bands.get(k).push(segment)
+      }
     }
   }
   // Only flags left after clipping at intersections support feet and the camera.
@@ -196,10 +202,13 @@ export function plotscape(scene){
     })
     for(let i=1;i<line.length;i++){
       const [a,b]=line[i-1],[A,B]=line[i]
-      const near=!width?[]:segments.filter(e=>e.line!==line&&
-        !(street===lowerHigh&&e.line===botanicRoads[1][0])&&
-        Math.max(e.a,e.a+e.da)+e.r+10>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-10<=Math.max(a,A)&&
-        Math.max(e.b,e.b+e.db)+e.r+10>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-10<=Math.max(b,B))
+      const near=[]
+      if(width)for(let k=band(Math.min(a,A));k<=band(Math.max(a,A));k++){
+        for(const e of bands.get(k)??[])if(e.line!==line&&
+          !(street===lowerHigh&&e.line===botanicRoads[1][0])&&
+          Math.max(e.a,e.a+e.da)+e.r+10>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-10<=Math.max(a,A)&&
+          Math.max(e.b,e.b+e.db)+e.r+10>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-10<=Math.max(b,B)&&!near.includes(e))near.push(e)
+      }
       function strip(offset,y,h,w,col,rail=false){
         const x=a+offset*mitres[i-1][0],z=b+offset*mitres[i-1][1]
         const dx=A+offset*mitres[i][0]-x,dz=B+offset*mitres[i][1]-z

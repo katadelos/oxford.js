@@ -12,7 +12,8 @@ export function sceneDetail(scene,surfaces){
   // Rigid buildings, water and animated instances have static parent
   // transforms. Only the lights and their targets move in world space.
   scene.matrixWorldAutoUpdate=false
-  const tiles=[],cells=new Map(),lods=[],signs=new Set()
+  const tiles=[],allCells=[],lods=[],signs=new Set()
+  let cells
   // A cell can reject whole streets before touching the individual
   // mesh and instance buffers.
   function register(batch){
@@ -46,7 +47,7 @@ export function sceneDetail(scene,surfaces){
     curves.set(geometry,fine)
     return fine
   }
-  scene.traverse(mesh=>{
+  function inspect(mesh){
     if(mesh.isLOD)for(const level of mesh.levels)lods.push({level,distance:level.distance})
     if(!mesh.isMesh)return
     const {levels,groundLevels}=mesh.userData
@@ -59,8 +60,10 @@ export function sceneDetail(scene,surfaces){
     if(!mesh.boundingSphere&&!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
     const sphere=(mesh.boundingSphere||mesh.geometry.boundingSphere).clone().applyMatrix4(mesh.matrixWorld)
     if(groundLevels){
-      mesh.geometry.computeBoundingBox()
-      const {min,max}=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
+      if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
+      const box=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
+      const {min,max}=box
+      if(mobile)box.getBoundingSphere(sphere)
       tiles.push({mesh,levels:groundLevels,sphere,low:min.y,high:max.y})
     }else{
       const m=mesh.matrixWorld.elements,vertical=mesh.userData.vertical
@@ -88,28 +91,38 @@ export function sceneDetail(scene,surfaces){
       const plant=mobile&&(mesh.userData.plant||mesh.userData.field)
       register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,plant,inside:false,shape:mesh.geometry,fine:levels&&fineShape(mesh.geometry)})
     }
-  })
-  // Mirror cells under the district transforms. Three can then prune
-  // entire hidden branches on every render, including a stationary view.
-  // Keep the LOD hierarchy intact for the separate lamp shadow pass.
-  for(const cell of cells.values()){
-    const districts=new Map()
-    for(const {mesh} of cell.items){
-      const {parent}=mesh
-      if(!parent.isGroup||parent.parent?.isLOD||parent.children.length<32)continue
-      if(!districts.has(parent))districts.set(parent,[])
-      districts.get(parent).push(mesh)
-    }
-    for(const [parent,meshes] of districts){
-      if(meshes.length<4)continue
-      const group=new T.Group()
-      parent.add(group)
-      group.updateMatrixWorld(true)
-      group.add(...meshes)
-      cell.groups.push(group)
-    }
   }
-  surfaces?.partition(cells,tiles)
+  function attach(root){
+    cells=new Map()
+    if(root!==scene)root.traverse(plants.register)
+    root.traverse(inspect)
+    // Mirror cells under the district transforms. Three can then prune
+    // entire hidden branches on every render, including a stationary view.
+    // Keep the LOD hierarchy intact for the separate lamp shadow pass.
+    for(const cell of cells.values()){
+      const districts=new Map()
+      for(const {mesh} of cell.items){
+        const {parent}=mesh
+        if(!parent.isGroup||parent.parent?.isLOD||parent.children.length<32)continue
+        if(!districts.has(parent))districts.set(parent,[])
+        districts.get(parent).push(mesh)
+      }
+      for(const [parent,meshes] of districts){
+        if(meshes.length<4)continue
+        const group=new T.Group()
+        parent.add(group)
+        group.updateMatrixWorld(true)
+        group.add(...meshes)
+        cell.groups.push(group)
+      }
+    }
+    surfaces?.partition(cells,tiles,root)
+    for(const cell of cells.values())allCells.push(cell)
+    cells=null
+    walls=null
+    lastRange=lastScale=null
+  }
+  update.extend=attach
   const last=new T.Vector3(Infinity,Infinity,Infinity)
   const view=new T.Frustum(),projection=new T.Matrix4()
   // A batch fully inside the view needs no further clipping of its
@@ -197,7 +210,16 @@ export function sceneDetail(scene,surfaces){
     }
     return sphere.distanceToPoint(eye)-radius
   }
-  return (camera,modelVisible,pixels,range,casting,shadowView)=>{
+  // Perches need the surrounding roofs even when the camera faces away.
+  // Share the existing world-space bounds without changing the draw list.
+  update.nearby=(x,z,range,visit)=>{
+    const near=({center,radius})=>(center.x-x)**2+(center.z-z)**2<=(range+radius)**2
+    for(const cell of allCells){
+      if(!near(cell.bounds))continue
+      for(const item of cell.items)if(near(item.sphere))visit(item.mesh)
+    }
+  }
+  function update(camera,modelVisible,pixels,range,casting,shadowView){
     const eye=camera.position
     if(mobile)boxes.travel(eye)
     if(!modelVisible){
@@ -252,7 +274,7 @@ export function sceneDetail(scene,surfaces){
     if(reuse)return cull&&hidden
     if(near&&!walls){
       walls=occlusion()
-      for(const cell of cells.values())for(const {mesh} of cell.items)walls.collect(mesh)
+      for(const cell of allCells)for(const {mesh} of cell.items)walls.collect(mesh)
     }
     if(changed||near!==lastNear||camera.zoom!==lastZoom||!eye.equals(last)||radius!==oldRadius||lift!==oldLift){
       cull=near&&walls.update(camera,near,radius,lift)
@@ -282,7 +304,7 @@ export function sceneDetail(scene,surfaces){
     // A separate sun pass can reject whole districts outside the light's
     // projection. Keep the eye's distance bands for the remaining casters.
     if(shadowView)view.copy(shadowView)
-    for(const cell of cells.values()){
+    for(const cell of allCells){
       const cover=near||shadowView?coverage(cell.bounds):2
       const active=cover!==0&&!(cull&&walls.hidden(eye,cell.bounds,cell.low,cell.high))
       if(!active&&!cell.active)continue
@@ -324,14 +346,28 @@ export function sceneDetail(scene,surfaces){
     }
     boxes.finish(pass)
     plants.finish()
-    for(const {mesh,levels,sphere,low,high} of tiles){
-      const cover=near||shadowView?coverage(sphere):2
+    // Ground receives the sun shadow but never casts it. Only generate
+    // its vertices for the colour view, including on shadow refreshes.
+    if(shadowView)return
+    for(const tile of tiles){
+      const {mesh,levels,sphere,low,high}=tile
+      const cover=coverage(sphere)
       mesh.visible=cover!==0&&!(cull&&walls.hidden(eye,sphere,low,high))
       if(!mesh.visible)continue
+      if(mesh.userData.prepare){
+        mesh.userData.prepare()
+        const box=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
+        box.getBoundingSphere(sphere)
+        tile.low=box.min.y
+        tile.high=box.max.y
+        if(!coverage(sphere)){mesh.visible=false;continue}
+      }
       const d=nearest(eye,sphere)*landScale
       groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover===1||cull)&&view,cull&&walls,eye)
       pass?.include(mesh)
     }
     return cull&&hidden
   }
+  attach(scene)
+  return update
 }

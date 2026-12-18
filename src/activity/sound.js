@@ -64,6 +64,18 @@ function ambience(output,camera,air){
   )*(.81+.19*Math.sin(tau*10.75*t))))
   const hub=loop(make(3,(t,l,m)=>.23*Math.sin(tau*86*t)+.09*Math.sin(tau*171*t)+1.9*l+.13*m))
   const rain=loop(make(4.1,(t,l,m,h,a)=>.6*l+.5*m+.31*h+.23*a+(a>.46?.55*a:0)*Math.sin(27000*t)))
+  // A second, resonant layer for individual drops hitting a roof.
+  // Vary the pitch and spacing so the impacts do not form a beat.
+  let strike=0,tone=0,force=0,nextDrop=0
+  const patter=loop(make(5.2,(t,l,m,h)=>{
+    if(t>=nextDrop){
+      strike=t
+      nextDrop=t+random(.006,.057)
+      tone=tau*random(390,1230)
+      force=random(.12,.66)
+    }
+    return 1.15*l+.33*m+force*Math.exp(-94*(t-strike))*(.68*Math.sin(tone*(t-strike))+.56*h)
+  }))
   const stream=loop(make(4.6,(t,l,m,h)=>(1.5*l+.63*m+.29*h)*(.7+.2*Math.sin(7*t)+.1*Math.cos(17*t))
     +.09*Math.sin(1700*t+12*Math.sin(71*t))*Math.sin(t*18)**12))
   const voices=murmur(context),left=loop(voices),right=loop(voices)
@@ -115,7 +127,7 @@ function ambience(output,camera,air){
     wheels(cartLevel*.16,cartSpeed/2.3,cartPan)
   }
   const listeners={person,cart,finish}
-  return (flight,walking,enclosed,covered)=>{
+  return (flight,walking,enclosed,covered,roof)=>{
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=cartLevel=cartPan=0
@@ -140,15 +152,19 @@ function ambience(output,camera,air){
     // the animated rim, including the coast down after touching earth.
     const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
     const load=Math.min(1.42,spin/2.3)*(flight?.pilot?1:.73)
+    const level=.16*load
     const sweep=.72+.28*Math.cos(phase)+.23*Math.cos(phase*12)
-    canvas(.27*load*sweep,.54+spin*.18,.29*Math.sin(phase))
-    hub(.16*load*(.84+.29*Math.cos(phase*6)),.48+spin*.22)
+    canvas(.27*level*sweep,.54+spin*.18,.29*Math.sin(phase))
+    hub(.16*level*(.84+.29*Math.cos(phase*6)),.48+spin*.22)
     const spoke=Math.floor(phase*6/tau)
-    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*load,0,random(.82,1.05))
+    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,0,random(.82,1.05))
     lastSpoke=spoke
     engines(flight?.airship?.19:0,.88+travel*.007)
-    wind(.031+.038*(1-ground)+.098*Math.min(1,travel/32),.81+Math.min(.5,travel/62))
-    rain(.115*wet)
+    const gust=flight&&!flight.airship ? .24 : 1
+    wind(.031+gust*(.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
+    const sheltered=wet&&(enclosed||covered||roof(eye.x,eye.z,0)>eye.y+.12)
+    rain((sheltered?.021:.115)*wet)
+    patter(sheltered?.135:0)
     const [a,b]=grid(eye.x,eye.z)
     const bank=ground?Math.min(nearestBank(a,b)?.distance??6,signedDistance(a,b)):6
     stream(.18*ground*(1-smoothstep(bank,-1,6)))
@@ -167,11 +183,33 @@ function ambience(output,camera,air){
   }
 }
 
-// One gesture-unlocked clock for street, flyer and train. The map and
-// background tabs fade every source together, then stop the audio thread.
+// One gesture-unlocked mix for street, flyer, train and music. The map and
+// background tabs pause the music and fade the effects before suspension.
 export function soundscape(camera,air){
   const enabled=document.getElementById('sound')
+  const music=document.getElementById('music'),score=document.getElementById('score')
   let master,mix,standby,active=false
+  // Stream only the selected piece. Decoding five full stereo buffers
+  // would cost hundreds of megabytes on a phone.
+  function play(){
+    if(!music.selectedIndex||!score.paused)return
+    score.play().catch(error=>{
+      // A new selection can interrupt loading. Retry a blocked resume
+      // in the next gesture, e.g. after returning to a mobile browser.
+      if(error.name!=='AbortError'&&error.name!=='NotAllowedError')console.warn(error)
+    })
+  }
+  music.onchange=()=>{
+    score.pause()
+    if(!music.selectedIndex){
+      score.removeAttribute('src')
+      score.load()
+      return
+    }
+    score.src=music.value
+    if(active)play()
+  }
+  if(music.selectedIndex)music.onchange()
   function resume(){
     const context=master.context
     if(context.state==='suspended'||context.state==='interrupted')context.resume()
@@ -185,6 +223,9 @@ export function soundscape(camera,air){
       master=context.createGain()
       master.gain.value=0
       master.connect(context.destination)
+      const level=context.createGain()
+      level.gain.value=.18
+      context.createMediaElementSource(score).connect(level).connect(master)
       // Start a source in the gesture itself. The full mix is built on
       // the next animation frame, outside Safari's activation window.
       const start=context.createBufferSource()
@@ -193,6 +234,7 @@ export function soundscape(camera,air){
       start.start()
     }
     if(!standby)resume()
+    if(active)play()
   }
   // Start on contact where possible. Some browsers grant activation
   // only on release, and a drag may never generate a click.
@@ -207,24 +249,26 @@ export function soundscape(camera,air){
   function quiet(){
     if(!active)return
     active=false
+    score.pause()
     master.gain.setTargetAtTime(0,master.context.currentTime,.028)
     standby=setTimeout(()=>master.context.suspend(),2200)
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
   addEventListener('focus',()=>{if(active)resume()})
-  function frame(flight,walking,enclosed,covered){
+  function frame(flight,walking,enclosed,covered,roof){
     if(!master||!enabled.checked||document.hidden)return
     if(!active){
       clearTimeout(standby)
       standby=null
       active=true
       resume()
+      play()
       master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
     }
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(master.context.state!=='running')return
     mix??=ambience(master,camera,air)
-    return mix(flight,walking,enclosed,covered)
+    return mix(flight,walking,enclosed,covered,roof)
   }
   return {frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
 }

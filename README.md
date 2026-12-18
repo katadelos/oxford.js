@@ -18,13 +18,13 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 | `make build` | Open `dist/index.html` directly for offline use or serve `dist/pages/` over HTTP. |
 | `make clean` | Remove both generated builds. |
 
-Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes all terrain and images. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
+Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 
 On mobile, tap the up chevron to hide the top bar. The map and down chevron stay in the top-left corner. Tap the down chevron to restore the bar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
 
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K on desktop and draws finer detail farther away. High and both Performance modes adjust resolution to frame times.
 
-Phones and tablets start in **Performance (fast)**. It keeps lamp glow on the snow, shortens the street-level view and skips individual lamp shadows. Choose **Performance** for longer views, sharper shadows and denser snowfall. All mobile modes use smaller maps, omit the finest architectural fittings and limit the resolution of the scene and shadows to reduce memory use.
+Phones and tablets start in **Performance (fast)**. From a central street, you can explore while the outer districts finish loading. Jumping directly to an outlying destination loads those districts before the view opens. It keeps lamp glow on the snow, shortens the street-level view and skips individual lamp shadows. Choose **Performance** for longer views, sharper shadows and denser snowfall. All mobile modes use smaller maps, omit the finest architectural fittings and limit the resolution of the scene and shadows to reduce memory use.
 
 The viewer starts with **Northern Lights** and **Snow**. Look toward the northern skyline for the brightest curtains, or choose **Clear** for an unobstructed sky. Choosing another time of day turns the lights off. Re-enable **More controls → Northern Lights** to return to night while keeping the selected weather.
 
@@ -36,9 +36,13 @@ For the historic survey overlay, choose **More controls → OS map** (**M**).
 
 ## Street life and sound
 
-Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Pedestrians follow the bends in the pavements, pause, gesture and give way. Fewer people are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
+Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Six carriage routes serve the centre and run out towards the station, Cowley Road, Woodstock Road and New Hinksey. Pedestrians walk alone, in pairs and in threes. They slow down behind other walkers and make room to pass. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
 
-A click, tap or keypress starts the sound. Footsteps, hoofbeats, wheels and crowd murmur follow nearby activity, including people behind you. Listen for water by the banks, occasional birds in daylight and a bell near Carfax. The flyer's sail and hub follow its rotation, with more wind as you pick up speed. **More controls → Sound** mutes everything. The illustrated map pauses playback. All sounds are synthesised locally and work offline.
+At **Midday**, walk towards the pigeons feeding on the cobbles at **Carfax**. Nearby people, horses, carriages and the flyer can startle birds into flight. Watch for magpies and jackdaws on college ledges. Over town they fly alone or in pairs. Look for flocks of rooks over **Marston pasture**, kestrels over the meadows and grey herons along **Cherwell bank**. Barn owls fly at twilight and at night. Bird numbers and flight paths are illustrative. The red kites are a deliberate modern addition to the period scene. Watch cattle graze at **Marston pasture**.
+
+A click, tap or keypress starts the sound. Footsteps, hoofbeats, wheels and crowd murmur follow nearby activity, including people behind you. Listen for water by the banks, occasional birds in daylight and a bell near Carfax. In rain, step inside the **Covered Market** to hear drops pattering on the roof. The flyer's sail and hub follow its rotation, with more wind as you pick up speed.
+
+Choose **More controls → Music** to loop one of five original ambient pieces. **Off** leaves the street sounds playing. **More controls → Sound** mutes everything. The illustrated map pauses playback. Music and sound effects work offline.
 
 ## Hailing a carriage
 

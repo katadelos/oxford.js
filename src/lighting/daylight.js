@@ -11,9 +11,9 @@ import {streetAtlas,pavingShader} from '../landscape/roads.js'
 import * as T from 'three'
 
 import {terrain,terrainShader,atlasUV} from '../landscape/terrain.js'
-export function daylight(scene,air,renderer){
-  const lamps=streetLights(scene,air)
-  const {atlas,stone,cover}=streetAtlas(renderer)
+export function daylight(scene,air,renderer,staged){
+  const lights=streetLights(scene,air,staged)
+  const {atlas,stone,cover,refresh}=streetAtlas(renderer)
   const edges=`
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
       varying vec4 panel;
@@ -102,11 +102,21 @@ export function daylight(scene,air,renderer){
     #include <normal_fragment_maps>
     #if defined(RESOLVE)
       bool indoors=colour.a<0.;
-    #elif defined(AUDITORIUM)
-      const bool indoors=true;
+      bool actor=colour.a==0.;
     #else
-      const bool indoors=false;
+      #ifdef AUDITORIUM
+        const bool indoors=true;
+      #else
+        const bool indoors=false;
+      #endif
+      #ifdef ACTOR
+        const bool actor=true;
+      #else
+        const bool actor=false;
+      #endif
     #endif
+    // Coat and clothing colours can fall inside the masonry palette.
+    bool exterior=!indoors&&!actor;
     #ifndef RESOLVE
     // Differentiate in camera space to keep sash reflections stable hundreds
     // of metres from the origin. Use the nominal wall axis for masonry UVs.
@@ -145,9 +155,9 @@ export function daylight(scene,air,renderer){
       // In performance modes only the weather multiplier uses the
       // tile and mortar patterns. Beyond its fade the multiplier is 1.
       #if NUM_DIR_LIGHT_SHADOWS == 2
-        bool courses=!indoors;
+        bool courses=exterior;
       #else
-        bool courses=!indoors&&distanceFade>0.;
+        bool courses=exterior&&distanceFade>0.;
       #endif
       if(courses && face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
         vec2 tile=vec2(uvM.x/.28,uvM.y/.21);
@@ -171,6 +181,10 @@ export function daylight(scene,air,renderer){
         weather*=mix(1.,joints,distanceFade*smoothstep(.24,1.,survey.y)*(1.-smoothstep(.28,.78,pixelSize.y)));
       }
     #endif
+    if(actor){
+      weather=1.;
+      relief=0.;
+    }
     #if NUM_DIR_LIGHT_SHADOWS == 2
       // Surface gradient in view space. Relief is in metres, so the same
       // joints and chipped setts respond to the sun on any street bearing.
@@ -192,7 +206,7 @@ export function daylight(scene,air,renderer){
   `
   const finish=`
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
-      if(!indoors && face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
+      if(exterior && face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
         vec3 eye=normalize(cameraPosition-site);
         float angle=abs(dot(eye,outward));
         vec3 ray=reflect(-eye,outward);
@@ -212,7 +226,7 @@ export function daylight(scene,air,renderer){
         reflected*=1.-.89*night*(1.-sky);
         outgoingLight=mix(inside,reflected,.14+.44*pow(1.-angle,2.))+.27*outgoingLight;
       }
-      if(!indoors && face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
+      if(exterior && face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
         vec3 gaze=normalize(cameraPosition-site);
         float ripples=.08*sin(survey.z*21.+survey.x*4.)+.04*sin(survey.x*14.-survey.z*11.);
         float fresnel=pow(clamp(1.-gaze.y+ripples,0.,1.),3.);
@@ -250,7 +264,7 @@ export function daylight(scene,air,renderer){
       }
       float bounce=.26+.12*max(0.,outward.y);
       outgoingLight+=pigment*mix(vec3(.18,.145,.11),vec3(1.,.65,.36)*bounce,night);
-    }else if(wetness>0.){
+    }else if(exterior && wetness>0.){
       outgoingLight*=.82;
       float wet=smoothstep(.6,.98,outward.y);
       #ifdef GROUND
@@ -301,8 +315,8 @@ export function daylight(scene,air,renderer){
   function allFaces(){
     this.geometry.drawRange.count=Infinity
   }
-  scene.traverse(o=>{
-    if(!o.isMesh||o.name==='Sky')return
+  function shade(o){
+    if(!o.isMesh||o.name==='Sky'||o.name==='Rain')return
     if(o.material.userData.transmit)o.castShadow=false
     if(o.userData.level){
       const original=o.material
@@ -317,7 +331,7 @@ export function daylight(scene,air,renderer){
       o.material=fixed.get(original)
     }
     if(o.material.name==='Oxford ground')o.material.customProgramCacheKey=()=>'street atlas'
-    if(o.userData.walkers)o.material.customProgramCacheKey=()=>'walkers'
+    if(o.userData.walkers)o.material.defines.ACTOR=1
     if(o.material.alphaTest && o.material.map){
       if(!cutouts.has(o.material)){
         const leafDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:o.material.map,alphaTest:o.material.alphaTest,side:T.DoubleSide})
@@ -426,12 +440,20 @@ export function daylight(scene,air,renderer){
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
-      if(!o.userData.walkers&&!o.material.defines?.AUDITORIUM)snowCover(shader,air.snow)
+      if(!o.material.defines?.ACTOR&&!o.material.defines?.AUDITORIUM)snowCover(shader,air.snow)
       if(o.material.name==='Oxford ground')surveyShader(shader)
     }
-  })
-  const shadows=lampShadows(scene,air,lamps,renderer)
+  }
+  scene.traverse(shade)
+  const shadows=lampShadows(scene,air,lights.lamps,renderer)
   const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
     ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null
-  return {shadows,surfaces}
+  function extend(group){
+    lights.extend(group)
+    group.traverse(shade)
+    shadows.extend(group)
+    refresh()
+    renderer.shadowMap.needsUpdate=true
+  }
+  return {shadows,surfaces,extend}
 }

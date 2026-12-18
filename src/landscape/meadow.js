@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
 import {tree as plant} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
@@ -129,29 +130,10 @@ export function meadow(s){
       s.add(lod)
     }
   }
-  // Grazing shorthorns. Body, withers, dewlap, split leg and horn profiles.
+  // Stagger grazing across the herd without changing the meadow layout.
   for(let i=0;i<22;i++){
-    const x=625+rand()*195,z=701+rand()*228,a=rand()*6.28
-    const hide=['#9d4f2f','#743721','#653a27','#e1d5b7'][i%4],pale='#d9c9ac'
-    const P=(u,h,v)=>[x+u*Math.cos(a)+v*Math.sin(a),h,z-u*Math.sin(a)+v*Math.cos(a)]
-    const ball=(u,h,v,w,H,d,c)=>s.ball(...P(u,h,v),w,H,d,c)
-    function ell(u,h,v,w,H,d,c){
-      for(let j=-1;j<=1;j++)ball(u+j*w*.45,h,v,d,H,d,c)
-    }
-    ell(0,1,0,1.24,.48,.42,hide)
-    const grazing=i%4!==1,y=grazing?.5:1.31
-    s.beam(...P(.54,1.21,0),...P(1.11,y,0),.42,hide)
-    ball(1.12,y,0,.24,.28,.24,hide);ball(1.26,y-.216,0,.177,.124,.16,pale)
-    for(const d of [-1,1]){
-      s.beam(...P(1.12,y+.13,d*.17),...P(1.15,y+.25,d*.39),.05,pale)
-      ball(1.24,y+.046,d*.18,.031,.031,.031,'#32241d')
-      for(const u of [-.61,.63]){
-        s.beam(...P(u,1,d*.21),...P(u-.07,.4,d*.22),.164,hide)
-        s.beam(...P(u-.07,.4,d*.22),...P(u,.06,d*.22),.092,pale)
-        ball(u,.06,d*.22,.087,.077,.073,'#453b30')
-      }
-    }
-    s.beam(...P(-.93,1.24,0),...P(-1.05,.36,.21),.043,hide)
+    const x=625+rand()*195,z=701+rand()*228,a=rand()*Math.PI*2
+    cow(s,x,z,-a,i+1897,(i*7%22)/22)
   }
 }
 

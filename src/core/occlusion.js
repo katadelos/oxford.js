@@ -6,6 +6,8 @@ import {groundRange} from '../landscape/terrain.js'
 // For each compass interval record slopes fully covered above and below
 // the eye by solid walls. A gap in any interval keeps the batch visible.
 const reach=88,bins=1024,scale=bins/(2*Math.PI)
+// Keep cached sphere results distinct when the districts expand.
+let revision=0
 export function occlusion(){
   const walls=spatialIndex(reach),faces=[],rooms=new Map(),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)
@@ -23,7 +25,7 @@ export function occlusion(){
     angles[i]=Math.atan(i/steps)*scale
     spans[i]=Math.asin(i/steps)*scale
   }
-  let ceiling=-Infinity,revision=0
+  let ceiling=-Infinity,packed=false
   function collect(mesh){
     const {BOX,MASONRY}=mesh.material.defines||{}
     if(!(BOX||MASONRY)||mesh.material.transparent)return
@@ -80,7 +82,10 @@ export function occlusion(){
     lift=height
     // A broad wall reaches dozens of cells. Keep its full precision
     // once and pack just the indices in the original survey order.
-    if(!revision)walls.compact(faces.length<=65536?Uint16Array:Uint32Array)
+    if(!packed){
+      walls.compact(faces.length<=65536?Uint16Array:Uint32Array)
+      packed=true
+    }
     revision++
     if(eye.y>=ceiling)return false
     // The library and theatre disappear as whole rooms. Only count their

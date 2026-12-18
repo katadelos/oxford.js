@@ -1,8 +1,14 @@
 import * as T from 'three'
 import {tradeCart,cabTypes} from './cart.js'
 import {marketRoads} from '../survey/marketSurvey.js'
-import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
+import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
+import {thomasRoads} from '../survey/thomasSurvey.js'
+import {waterRoads} from '../survey/canalSurvey.js'
 import {aldatesLine} from '../survey/southRoads.js'
+import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
+import {cowley} from '../survey/plainSurvey.js'
+import {gilesAvenue,woodstock} from '../survey/gilesSurvey.js'
+import {abingdonRoads} from '../districts/west/abingdon.js'
 import {cabService} from './cabs.js'
 import {lane,path} from './routes.js'
 
@@ -103,21 +109,43 @@ export function traffic(batches,elevation){
       carts.push({route,pieces,kind,name,speed,pace:speed,next,start:(i+.18)*route.length/count,travel:0})
     }
   }
-  service(round([...northRoads[1][0].slice(1,-1),...northRoads[3][0].slice(0,-1),
-    ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),16,2.3,'Hythe Bridge to St Aldate’s')
-  service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),4,2.1,'Broad Street')
+  service(round([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
+    ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),40,2.3,'Hythe Bridge to St Aldate’s')
+  service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),10,2.1,'Broad Street')
+  // Turn short of Carfax on either side so the north-south round has
+  // a clear crossing. The High continues over Magdalen Bridge to the Plain.
+  service(round([...marketRoads[2][0].slice(1,-1),...upperHigh[0].slice(0,-1),
+    ...lowerHigh[0],...cowley[0]],2.15),42,2.5,'The High to Cowley Road')
+  service(round([...waterRoads[6][0].slice(0,-1).reverse(),...thomasRoads[4][0].slice(1).reverse(),
+    ...castleRoads[0][0].slice(0,-1),...castleRoads[1][0].slice(0,-1),
+    ...marketRoads[8][0].slice(1).reverse()],1.7),32,2.2,'Oxford station to Queen Street')
+  service(round([...northRoads[14][0].slice(2),...northRoads[20][0].slice(0,-1),
+    ...gilesAvenue[0].slice(0,-1),...woodstock[0]],2.3),32,2.6,'St Giles to Woodstock Road')
+  service(round([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
+    ...abingdonRoads[1][0]],2.05),24,2.5,'Folly Bridge to New Hinksey')
   const cabs=cabService(carts,models,elevation)
   carts.push(cabs.vehicle)
   const bounds=new T.Sphere(new T.Vector3(),3.8)
+  const nearby=[]
+  function disturbance(x,y,z){
+    for(let i=0;i<nearby.length;i++){
+      const c=nearby[i]
+      if((x-c.rear.x)**2+(y-c.y)**2+(z-c.rear.z)**2<4.5**2||
+         (x-c.horse.x)**2+(y-c.h)**2+(z-c.horse.z)**2<4.5**2)return true
+    }
+    return false
+  }
   function render(dt,eye,view,street,night,walking,shade,lamps,casters,people,hidden,smallRadius){
     const unlit=[]
-    for(const [i,cart] of carts.entries()){
+    nearby.length=0
+    for(let i=0;i<carts.length;i++){
+      const cart=carts[i]
       const hired=cart===cabs.vehicle
       if(hired&&!cart.active)continue
       const {route,speed,start,travel}=cart
-      const rear=route.at((start+travel)%route.length)
-      const dx=eye.x-rear.x,dz=eye.z-rear.z
-      if(dx*dx+dz*dz>150**2){
+      const far=eye.x<route.left-150||eye.x>route.right+150||eye.z<route.top-150||eye.z>route.bottom+150
+      const rear=far?null:route.at((start+travel)%route.length)
+      if(!rear||(eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2){
         if(hired)continue
         cart.pace=speed
         cart.travel+=dt*speed
@@ -133,6 +161,7 @@ export function traffic(batches,elevation){
       const c=Math.cos(yaw),s=Math.sin(yaw)
       const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
       if(!hired){
+        const dx=eye.x-rear.x,dz=eye.z-rear.z
         const ahead=dx*c-dz*s
         const blocked=walking&&Math.abs(eye.y-y)<3&&ahead>3&&ahead<7&&Math.abs(dx*s+dz*c)<1.24
         const lead=carts[cart.next]
@@ -144,6 +173,10 @@ export function traffic(batches,elevation){
       const beat=hired?cart.beat:Math.floor(travel/.535)!==Math.floor(cart.travel/.535)
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
+      if(d<48){
+        cart.rear=rear;cart.horse=horse;cart.y=y;cart.h=h
+        nearby.push(cart)
+      }
       // People approaching from the side wait at the kerb until the
       // back wheel passes. Anyone already in the lane keeps crossing.
       if(d<44)for(const p of people){
@@ -172,5 +205,5 @@ export function traffic(batches,elevation){
     }
     return unlit
   }
-  return {render,cabs}
+  return {render,cabs,count:carts.length,disturbance}
 }

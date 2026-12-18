@@ -7,58 +7,11 @@ const {clamp,damp,smoothstep}=T.MathUtils
 const ceiling=450
 // Walking footprints alone admit covered passages. Keep the actual bearings
 // of roofs and walls so a diagonal terrace doesn't close the street below.
-function skyline(scene){
+export function skyline(nearby){
   const matrix=new T.Matrix4()
-  // Index loose horizontal bounds first. Only the blocks the aircraft
-  // visits need exact roof bearings, terrain heights and landing tests.
-  const width=270,starts=new Uint32Array(width*width+1)
-  const block=x=>clamp(Math.floor(x/48)+width/2,0,width-1)
-  const batches=[]
-  let capacity=0
-  scene.traverse(mesh=>{
-    if(!mesh.isInstancedMesh||mesh.userData.rollingStock)return
-    const {levels,level}=mesh.userData
-    // Only original tree stands are fixed. Their visible draw buffers
-    // contain a changing subset of those same crowns.
-    const count=levels?.findLast(l=>l.range>=800)?.count??(mesh.userData.plant&&mesh.name==='Tree crowns'?mesh.count:0)
-    if(!count)return
-    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
-    batches.push({mesh,count,level,first:capacity,bounds:mesh.geometry.boundingBox})
-    capacity+=count
-  })
-  const owners=batches.length<=65536?new Uint16Array(capacity):new Uint32Array(capacity)
-  const spans=new Uint16Array(capacity*4)
-  for(let id=0;id<batches.length;id++){
-    const {mesh,count,first,bounds:{min,max}}=batches[id]
-    const w=Math.max(-min.x,max.x),h=Math.max(-min.y,max.y),d=Math.max(-min.z,max.z)
-    const m=mesh.matrixWorld.elements,a=matrix.elements
-    const u=Math.abs(m[0])+Math.abs(m[2]),v=Math.abs(m[4])+Math.abs(m[6]),t=Math.abs(m[8])+Math.abs(m[10])
-    owners.fill(id,first,first+count)
-    for(let k=0,p=first*4;k<count;k++){
-      mesh.getMatrixAt(k,matrix)
-      const x=m[0]*a[12]+m[4]*a[13]+m[8]*a[14]+m[12]
-      const z=m[2]*a[12]+m[6]*a[13]+m[10]*a[14]+m[14]
-      // The sum of both horizontal extents encloses the footprint even
-      // after fitting a rectangle along the local bearing and rotating back.
-      const r=3+u*(Math.abs(a[0])*w+Math.abs(a[4])*h+Math.abs(a[8])*d)
-        +v*(Math.abs(a[1])*w+Math.abs(a[5])*h+Math.abs(a[9])*d)
-        +t*(Math.abs(a[2])*w+Math.abs(a[6])*h+Math.abs(a[10])*d)
-      const left=block(x-r),right=block(x+r),north=block(z-r),south=block(z+r)
-      spans[p++]=left
-      spans[p++]=right
-      spans[p++]=north
-      spans[p++]=south
-      for(let j=north;j<=south;j++)for(let i=left;i<=right;i++)starts[j*width+i]++
-    }
-  }
-  // Prefix sums give exclusive ends. Filling backwards leaves the starts
-  // in place and the last entry points just beyond the final block.
-  for(let i=1;i<starts.length;i++)starts[i]+=starts[i-1]
-  const indices=new Uint32Array(starts[starts.length-1])
-  for(let k=0,p=0;k<capacity;k++,p+=4){
-    for(let j=spans[p+2];j<=spans[p+3];j++)for(let i=spans[p];i<=spans[p+1];i++)
-      indices[--starts[j*width+i]]=k
-  }
+  // Query the same district bounds used for visibility and perches.
+  // Cache only the 48 m squares the aircraft actually visits.
+  const width=270,block=x=>clamp(Math.floor(x/48)+width/2,0,width-1)
   const cache=new Map()
   // Each extreme of the transformed box is one corner. Choose it by
   // the signs of the three coefficients along that axis.
@@ -66,60 +19,62 @@ function skyline(scene){
     return x*(x<0?a.x:b.x)+y*(y<0?a.y:b.y)+z*(z<0?a.z:b.z)
   }
   function build(key){
-    const start=starts[key],end=starts[key+1]
-    const shapes=new Float32Array((end-start)*7),cells=Array.from({length:16},()=>[])
+    const values=[],cells=Array.from({length:16},()=>[])
     const x0=(key%width-width/2)*4,z0=(Math.floor(key/width)-width/2)*4
-    let offset=0
-    for(let j=start;j<end;j++){
-      const index=indices[j],{mesh,first,level,bounds:{min,max}}=batches[owners[index]]
-      mesh.getMatrixAt(index-first,matrix)
-      matrix.premultiply(mesh.matrixWorld)
-      const m=matrix.elements,x=m[12],y=m[13],z=m[14]
-      // Use the instance's original datum, including rigid building levels.
-      const ground=heightAt(x,z)
-      const top=y+extreme(min,max,m[1],m[5],m[9])+(level?0:ground)
-      if(top<ground+.65)continue
-      const yaw=Math.atan2(m[2],m[0]),c=Math.cos(yaw),s=Math.sin(yaw)
-      const ax=c*m[0]+s*m[2],ay=c*m[4]+s*m[6],az=c*m[8]+s*m[10]
-      const bx=c*m[2]-s*m[0],by=c*m[6]-s*m[4],bz=c*m[10]-s*m[8]
-      const lo=extreme(max,min,ax,ay,az),back=extreme(max,min,bx,by,bz)
-      const w=(extreme(min,max,ax,ay,az)-lo)/2,d=(extreme(min,max,bx,by,bz)-back)/2
-      const a=x+c*(lo+w)-s*(back+d),b=z+s*(lo+w)+c*(back+d)
-      const u=Math.abs(c*w)+Math.abs(s*d)+3,v=Math.abs(s*w)+Math.abs(c*d)+3
-      const left=Math.max(0,Math.floor((a-u)/12)-x0),right=Math.min(3,Math.floor((a+u)/12)-x0)
-      const north=Math.max(0,Math.floor((b-v)/12)-z0),south=Math.min(3,Math.floor((b+v)/12)-z0)
-      if(left>right||north>south)continue
-      for(let row=north;row<=south;row++)for(let i=left;i<=right;i++)cells[row*4+i].push(offset)
-      shapes[offset++]=top
-      shapes[offset++]=a
-      shapes[offset++]=b
-      shapes[offset++]=c
-      shapes[offset++]=s
-      shapes[offset++]=w
-      shapes[offset++]=d
-    }
+    nearby(x0*12+24,z0*12+24,38,mesh=>{
+      if(!mesh.isInstancedMesh||mesh.userData.rollingStock)return
+      const {levels,level,plant}=mesh.userData
+      const count=levels?.findLast(l=>l.range>=800)?.count??(plant&&mesh.name==='Tree crowns'?mesh.count:0)
+      if(!count)return
+      if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
+      const {min,max}=mesh.geometry.boundingBox
+      for(let i=0;i<count;i++){
+        mesh.getMatrixAt(i,matrix)
+        matrix.premultiply(mesh.matrixWorld)
+        const m=matrix.elements,x=m[12],y=m[13],z=m[14]
+        // Use the instance's original datum, including rigid building levels.
+        const ground=heightAt(x,z)
+        const top=y+extreme(min,max,m[1],m[5],m[9])+(level?0:ground)
+        if(top<ground+.65)continue
+        const yaw=Math.atan2(m[2],m[0]),c=Math.cos(yaw),s=Math.sin(yaw)
+        const ax=c*m[0]+s*m[2],ay=c*m[4]+s*m[6],az=c*m[8]+s*m[10]
+        const bx=c*m[2]-s*m[0],by=c*m[6]-s*m[4],bz=c*m[10]-s*m[8]
+        const lo=extreme(max,min,ax,ay,az),back=extreme(max,min,bx,by,bz)
+        const w=(extreme(min,max,ax,ay,az)-lo)/2,d=(extreme(min,max,bx,by,bz)-back)/2
+        const a=x+c*(lo+w)-s*(back+d),b=z+s*(lo+w)+c*(back+d)
+        const u=Math.abs(c*w)+Math.abs(s*d)+3,v=Math.abs(s*w)+Math.abs(c*d)+3
+        const left=Math.max(0,Math.floor((a-u)/12)-x0),right=Math.min(3,Math.floor((a+u)/12)-x0)
+        const north=Math.max(0,Math.floor((b-v)/12)-z0),south=Math.min(3,Math.floor((b+v)/12)-z0)
+        if(left>right||north>south)continue
+        const offset=values.length
+        values.push(top,a,b,c,s,w,d,plant||mesh.userData.field?0:1)
+        for(let row=north;row<=south;row++)for(let col=left;col<=right;col++)cells[row*4+col].push(offset)
+      }
+    })
+    const shapes=new Float32Array(values)
     const tile={shapes,cells}
     if(cache.size===32)cache.delete(cache.keys().next().value)
     cache.set(key,tile)
     return tile
   }
-  return (x,z,r=2.85)=>{
+  function roof(x,z,r=2.85){
     let h=-Infinity
     const key=block(z)*width+block(x)
     const {shapes,cells}=cache.get(key)??build(key)
     const nearby=cells[(Math.floor(z/12)&3)*4+(Math.floor(x/12)&3)]
     for(const i of nearby){
       const top=shapes[i]
-      if(top<=h)continue
+      if(top<=h||!r&&!shapes[i+7])continue
       const dx=x-shapes[i+1],dz=z-shapes[i+2],c=shapes[i+3],s=shapes[i+4]
       if(Math.abs(c*dx+s*dz)<shapes[i+5]+r&&Math.abs(c*dz-s*dx)<shapes[i+6]+r)h=top
     }
     return h
   }
+  roof.clear=()=>cache.clear()
+  return roof
 }
 
-export function flight(scene,camera,free,elevation,touch){
-  const roof=skyline(scene)
+export function flight(scene,camera,free,elevation,touch,roof){
   const {frame,head,card,animate}=aerialScrew()
   frame.visible=false
   scene.add(frame)

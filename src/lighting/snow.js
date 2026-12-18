@@ -34,9 +34,9 @@ export const movingShelter=`
   }
 `
 
-// In diffuse winter light the directional shadow map looks straight down.
+// In diffuse snow or rain the directional shadow map looks straight down.
 // Use that same depth for shelter, both in the air and on the ground.
-const exposure=`
+export const exposure=`
   float exposed(sampler2D roofs,vec3 p){
     if(any(lessThan(p.xy,vec2(0.)))||any(greaterThan(p.xy,vec2(1.))))return 1.;
     float depth=unpackRGBAToDepth(texture2D(roofs,p.xy));

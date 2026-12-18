@@ -68,7 +68,7 @@ option{background:var(--panel)}
 .open #settings{display:block}
 #settings label{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 4px 4px 10px}
 #settings select{background-color:#ffffff0e;padding:0 8px;width:135px;height:40px}
-#settings #quality{width:196px;padding-inline:4px}
+#settings #quality,#settings #music{width:196px;padding-inline:4px}
 #settings label:has([role=switch]){min-height:44px;cursor:pointer}
 [role=switch]{appearance:none;cursor:pointer;width:42px;height:24px;margin:0 6px;background:#ffffff29;border-radius:12px;padding:3px}
 [role=switch]:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff9e8}
@@ -247,6 +247,7 @@ body.mobile{--edge:10px}
 <div id="loading" role="status"><span>Loading Oxford…</span><button hidden>Retry</button></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
+<audio id="score" loop hidden></audio>
 <nav aria-label="Viewer">
   <strong>oxford.js</strong>
   <label class="destination">
@@ -272,6 +273,14 @@ body.mobile{--edge:10px}
       <label>Weather<select id="weather"></select></label>
       <label>Northern Lights<input id="aurora" type="checkbox" role="switch" checked></label>
       <label>Sound<input id="sound" type="checkbox" role="switch" checked></label>
+      <label>Music<select id="music">
+        <option value="">Off</option>
+        <option value="assets/music/first-snow.mp3">First Snow</option>
+        <option value="assets/music/cherwell.mp3">Cherwell</option>
+        <option value="assets/music/after-evensong.mp3">After Evensong</option>
+        <option value="assets/music/port-meadow.mp3">Port Meadow</option>
+        <option value="assets/music/lamplight.mp3">Lamplight</option>
+      </select></label>
       <label>Train sounds<input id="trainSound" type="checkbox" role="switch" checked></label>
       <label>Graphics<select id="quality"></select></label>
       <div class="links"><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></div>

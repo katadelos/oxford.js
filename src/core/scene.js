@@ -102,6 +102,10 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     group.count++
   }
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
+    // Reject fine fittings by their unrotated dimensions before doing
+    // any trigonometry. Retain lights and borderline sizes for detail().
+    if(compact&&!color?.gas&&!color?.display&&
+      Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324)return
     if(!rx&&!rz){
       const c=Math.cos(ry),s=Math.sin(ry)
       matrix.set(w*c,0,d*s,x, 0,h,0,y, -w*s,0,d*c,z, 0,0,0,1)
@@ -236,7 +240,8 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
         const levels=[],poses=mesh.instanceMatrix.array,colors=mesh.instanceColor.array
         const column=mesh.instanceMatrix.itemSize/4
         if(!geometry.boundingSphere)geometry.computeBoundingSphere()
-        const bounds=new T.Sphere()
+        const bounds=new T.Sphere(),unit=geometry.boundingSphere
+        const centred=unit.center.lengthSq()===0,box=geometry.type==='BoxGeometry'
         let offset=0,low=Infinity,high=-Infinity
         for(let i=0;i<bands.length;i++){
           const band=bands[i]
@@ -252,10 +257,20 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
               colors[offset*3+k]=mobile?Math.round(255*T.MathUtils.clamp(c,0,1)):c
             }
             // Most small fittings are already enclosed by the larger forms.
-            mesh.getMatrixAt(offset,matrix)
-            instance.copy(geometry.boundingSphere).applyMatrix4(matrix)
-            const extent=geometry.type==='BoxGeometry'
-              ?(Math.abs(matrix.elements[1])+Math.abs(matrix.elements[5])+Math.abs(matrix.elements[9]))*.5
+            // Centred shapes need only the translation and longest
+            // basis vector. Read both directly from the packed columns.
+            if(centred){
+              instance.center.fromArray(page,start+9)
+              let longest=0
+              for(let j=start;j<start+9;j+=3)
+                longest=Math.max(longest,page[j]**2+page[j+1]**2+page[j+2]**2)
+              instance.radius=unit.radius*Math.sqrt(longest)
+            }else{
+              mesh.getMatrixAt(offset,matrix)
+              instance.copy(unit).applyMatrix4(matrix)
+            }
+            const extent=box
+              ?(Math.abs(page[start+1])+Math.abs(page[start+4])+Math.abs(page[start+7]))*.5
               :instance.radius
             low=Math.min(low,instance.center.y-extent)
             high=Math.max(high,instance.center.y+extent)

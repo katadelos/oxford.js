@@ -44,7 +44,7 @@ const capture=`
       gl_FragColor=vec4(texture2D(map,vMapUv).rgb,-1.);
     #elif defined(AUDITORIUM)
       gl_FragColor=vec4(vColor,-1.);
-    #elif defined(WALKERS)
+    #elif defined(ACTOR)
       gl_FragColor=vec4(vColor,0.);
     #else
       gl_FragColor=vec4(vColor,1.);
@@ -145,7 +145,6 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     output.side=source.side
     output.vertexColors=source.vertexColors
     output.defines={...source.defines,CAPTURE:1}
-    if(mesh.userData.walkers)output.defines.WALKERS=1
     output.onBeforeCompile=shader=>{
       source.onBeforeCompile(shader)
       shader.fragmentShader=source.defines?.LEVEL?terrainShader+capture:capture
@@ -187,7 +186,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     renderer.setRenderTarget(null)
     list.length=draws.length=0
   }
-  function partition(cells,tiles){
+  function partition(cells,tiles,root){
     const managed=new Set(),stands=new Set()
     function mark({mesh}){
       if(mesh.userData.plant)stands.add(mesh.parent.parent)
@@ -205,11 +204,18 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         node.traverse(child=>{if(child.isMesh)nested.add(child)})
       }else for(const child of node.children)collect(child)
     }
-    scene.children.forEach(collect)
-    valley=valleyDraws(tiles)
-    glazing(cells,forward,quad)
+    if(root===scene){
+      scene.children.forEach(collect)
+      valley=valleyDraws(tiles)
+      glazing(cells,forward,quad)
+      roots=scene.children.length
+    }else{
+      // Replace the empty district root with its managed contents.
+      draws.length=fixed
+      draws.splice(draws.indexOf(root),1)
+      root.children.forEach(collect)
+    }
     fixed=draws.length
-    roots=scene.children.length
     forward.fog=scene.fog
   }
   function clear(){

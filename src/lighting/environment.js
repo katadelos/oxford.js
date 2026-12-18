@@ -2,7 +2,7 @@ import * as T from 'three'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
 import {auroraPanorama} from './aurora.js'
-import {snowfall,movingShelter,nearTrain} from './snow.js'
+import {snowfall,movingShelter,nearTrain,exposure} from './snow.js'
 
 // Illustrative summer light. Bearings run clockwise from grid north.
 const times={
@@ -75,7 +75,7 @@ export function environment(scene,renderer){
     fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
-  const rain=rainfall(uniforms)
+  const rain=rainfall(sun,uniforms)
   scene.add(rain)
   function control(id,choices,initial){
     const select=document.getElementById(id)
@@ -122,9 +122,9 @@ export function environment(scene,renderer){
       dome.groundColor.setHex(light.bounce)
       dome.intensity=light.fill*(snow?.74:1+grey*.23)
     }
-    if(snow){
+    if(wet||snow){
       dir.set(0,1,0)
-      if(!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
+      if(snow&&!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
     }
     // Break up a closed deck without changing precipitation or the
     // overhead depth map used for snow shelter. Keep mist near the ground.
@@ -190,39 +190,66 @@ export function environment(scene,renderer){
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind
 // walls and roofs out of view, including when looking down from a tower.
-function rainfall({windTime,skyLight,trainFrames,cabFrame}){
+function rainfall(sun,{windTime,skyLight,trainFrames,cabFrame}){
   const trainNearby={value:false}
-  const vertices=new Float32Array(9000*6)
-  for(let i=0;i<vertices.length;i+=6){
-    for(let j=0;j<3;j++)vertices[i+j]=vertices[i+j+3]=Math.random()*32
-  }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.BufferAttribute(vertices,3))
+  // A WebGL line is one backing pixel wide. Give each streak a
+  // tapered ribbon whose width survives dynamic resolution changes.
+  const count=9000,origins=new Float32Array(count*3)
+  for(let i=0;i<origins.length;i++)origins[i]=Math.random()*32
+  const geometry=new T.InstancedBufferGeometry()
+  geometry.instanceCount=count
+  geometry.setAttribute('origin',new T.InstancedBufferAttribute(origins,3))
+  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,-1,1,0,1,1,0],3))
+  geometry.setIndex([0,1,2,2,1,3])
+  const pixel={value:0},roofs={value:null},overhead={value:sun.shadow.matrix}
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,skyLight,trainFrames,trainNearby,cabFrame},transparent:true,depthWrite:false,
+    uniforms:{windTime,skyLight,trainFrames,trainNearby,cabFrame,pixel,roofs,overhead},
+    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
+      #include <common>
+      #include <packing>
+      ${exposure}
       ${movingShelter}
-      uniform float windTime;
+      uniform mat4 overhead;
+      uniform sampler2D roofs;
+      attribute vec3 origin;
+      uniform float windTime,pixel;
       varying float opacity;
+      varying vec2 edge;
       void main(){
-        vec3 velocity=vec3(1.65,-8.-position.x*.06,.64);
-        vec3 p=mod(position+velocity*windTime-cameraPosition+16.,32.)-16.;
+        vec3 velocity=vec3(1.65,-8.-origin.x*.06,.64);
+        vec3 p=mod(origin+velocity*windTime-cameraPosition+16.,32.)-16.;
         float dist=length(p);
-        opacity=.28*smoothstep(.6,2.,dist)*(1.-smoothstep(6.,16.,dist));
-        if(opacity>0.)opacity*=outsideVehicle(cameraPosition+p);
-        p+=float(gl_VertexID%2)*velocity*.017;
-        gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
+        opacity=.48*smoothstep(.65,2.3,dist)*(1.-smoothstep(6.,16.,dist));
+        if(opacity>0.){
+          vec3 world=cameraPosition+p;
+          opacity*=outsideVehicle(world)*exposed(roofs,(overhead*vec4(world,1.)).xyz);
+        }
+        vec3 eye=mat3(viewMatrix)*p;
+        vec3 speed=mat3(viewMatrix)*velocity;
+        vec2 axis=speed.xy*eye.z-eye.xy*speed.z;
+        vec2 side=vec2(axis.y,-axis.x)/max(length(axis),.001);
+        edge=position.xy;
+        eye+=speed*edge.y*.031;
+        float radius=mix(1.85,1.05,smoothstep(2.,12.,dist));
+        eye.xy+=side*edge.x*radius*pixel*abs(eye.z)/projectionMatrix[1][1];
+        gl_Position=projectionMatrix*vec4(eye,1.);
       }`,
     fragmentShader:`
       uniform vec3 skyLight;
       varying float opacity;
+      varying vec2 edge;
       void main(){
-        gl_FragColor=vec4(skyLight*1.8,opacity);
+        float alpha=(1.-edge.x*edge.x)*smoothstep(0.,.7,edge.y)*(1.-smoothstep(.88,1.,edge.y));
+        gl_FragColor=vec4(skyLight*1.95+vec3(.085,.1,.13),opacity*alpha);
         #include <colorspace_fragment>
       }`
   })
-  const drops=new T.LineSegments(geometry,material)
+  const drops=new T.Mesh(geometry,material)
+  drops.name='Rain'
   drops.onBeforeRender=(renderer,scene,camera)=>{
+    roofs.value=sun.shadow.map.texture
+    pixel.value=2./Math.min(renderer.domElement.height,innerHeight)
     trainNearby.value=nearTrain(camera,trainFrames.value)
   }
   drops.frustumCulled=false

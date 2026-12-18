@@ -75,7 +75,6 @@ export const roads=streets.map(([line,w,stone])=>[line.map(p=>world(...p)),w,sto
 export const outlines=[]
 
 export function traceBuildings(scene,blocks){
-  outlines.length=0
   function trace(rects,transform){
     for(const footprint of rects){
       let corners=footprint

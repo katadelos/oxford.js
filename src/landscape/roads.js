@@ -146,17 +146,20 @@ export function streetAtlas(renderer){
   atlas.flipY=false
   atlas.anisotropy=4
   const cover={value:landCover()}
+  function refresh(){
+    atlas.image=roadSheet()
+    atlas.needsUpdate=true
+  }
   if(mobile){
     // These two sheets are immutable. Keep only their GPU copies once
     // uploaded and recreate the source pixels after context loss.
     atlas.onUpdate=texture=>{texture.image.width=0}
     renderer.domElement.addEventListener('webglcontextrestored',()=>{
-      atlas.image=roadSheet()
-      atlas.needsUpdate=true
+      refresh()
       cover.value=landCover()
     })
   }
-  return {atlas,stone:setts(),cover}
+  return {atlas,stone:setts(),cover,refresh}
 }
 
 export const pavingShader=`

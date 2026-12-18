@@ -101,8 +101,9 @@ import {castle} from './west/castle.js'
 import {thomas} from './west/thomas.js'
 import {wharf,millQuarter,fisherRow,parkEnd} from './west/mill.js'
 
-const yards=new T.Group(),lots=workshop(yards)
-export const freeYards=lots.free
+const blocks=[]
+const centre=district()
+export const freeYards=centre.lots.free
 function view(name,a,b,heading,tilt=0,height=1.65){
   return [name,...world(a,b),heading+angle*180/Math.PI,height,tilt]
 }
@@ -426,12 +427,38 @@ export const westPlaces=[
   view('Isis towpath',812,1284,134,-11,24),
   view('South Oxford survey',400,1410,0,-89.95,1020)
 ]
-export function west(s){
+function district(){
+  const yards=new T.Group(),lots=workshop(yards,false,{blocks})
   const [x,z]=world(0,0)
   yards.position.set(x,0,z)
   yards.rotation.y=-angle
   yards.userData.surveyed=true
   yards.userData.footprints=lots.footprints
+  return {lots,finish(s){
+    finishSites(yards,lots.footprints)
+    lots.finish()
+    s.add(yards)
+  }}
+}
+
+// Build the outer streets separately from the continuous central ranges.
+// Each yield leaves a complete street in the staging group.
+export function* outskirts(s){
+  const {lots,finish}=district()
+  for(const build of [
+    isisFields,southWorks,grandpont,hinksey,backbone,stLaurence,hinkseyVillage,hinkseyHill,abingdon,
+    jericho,jerichoWharf,jerichoWalton,sepulchre,barnabas,press,rewley,railStation,osney,
+    universityParks,marston,stClements,cowley,headingtonHall,headington,clemLink,clemChurch,marstonFerry,
+    grazingHerds,waltonManor,bradmoreVillas,parade,woodstockVillas,norham,norhamEast,norhamNorth,norhamSouth
+  ]){
+    build(lots)
+    yield
+  }
+  finish(s)
+}
+
+export function west(s){
+  const {lots,finish}=centre
   millStream(lots)
   motte(lots)
   wharf(lots)
@@ -444,34 +471,6 @@ export function west(s){
   friars(lots)
   ebbes(lots)
   castleStreet(lots)
-  isisFields(lots)
-  southWorks(lots)
-  grandpont(lots)
-  hinksey(lots)
-  backbone(lots)
-  stLaurence(lots)
-  hinkseyVillage(lots)
-  hinkseyHill(lots)
-  abingdon(lots)
-  jericho(lots)
-  jerichoWharf(lots)
-  jerichoWalton(lots)
-  sepulchre(lots)
-  barnabas(lots)
-  press(lots)
-  rewley(lots)
-  railStation(lots)
-  osney(lots)
-  universityParks(lots)
-  marston(lots)
-  stClements(lots)
-  cowley(lots)
-  headingtonHall(lots)
-  headington(lots)
-  clemLink(lots)
-  clemChurch(lots)
-  marstonFerry(lots)
-
   thomas(lots)
   georgeNorth(lots)
   georgeSE(lots)
@@ -480,7 +479,6 @@ export function west(s){
   magdalen(lots)
   greenFront(lots)
   cattleMarket(lots)
-  grazingHerds(lots)
   redLion(lots)
   randolph(lots)
   beaumontEast(lots)
@@ -512,17 +510,9 @@ export function west(s){
   somerville(lots)
   banburySouth(lots)
   bevington(lots)
-  waltonManor(lots)
   infirmary(lots)
   observatoryStreet(lots)
   radcliffeObservatory(lots)
-  bradmoreVillas(lots)
-  parade(lots)
-  woodstockVillas(lots)
-  norham(lots)
-  norhamEast(lots)
-  norhamNorth(lots)
-  norhamSouth(lots)
   museumStreet(lots)
 
   trinity(lots)
@@ -534,7 +524,5 @@ export function west(s){
   exeter(lots)
   lincoln(lots)
   jesus(lots)
-  finishSites(yards,lots.footprints)
-  lots.finish()
-  s.add(yards)
+  finish(s)
 }

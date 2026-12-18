@@ -1,4 +1,4 @@
-import {valleyBed,basin,berth} from '../water/valley.js'
+import {valleyBed,basin,berth,reaches,worcesterLake,hinkseyLake,coolingPond} from '../water/valley.js'
 import {pound,lower,sheepwash} from '../survey/canalSurvey.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {grid,world} from '../survey/southRoads.js'
@@ -25,8 +25,10 @@ function valleyHeight(x,z){
   const u=T.MathUtils.clamp((x+6200)/20,0,599.99999)
   const v=T.MathUtils.clamp((z+5600)/20,0,599.99999)
   const i=Math.floor(u)+601*Math.floor(v)
-  const row=j=>T.MathUtils.lerp(valley[j],valley[j+1],u%1)
-  return valleyBed(...grid(x,z),T.MathUtils.lerp(row(i),row(i+601),v%1)/100-24)
+  // All surveyed banks are inside the finer grid, clear of its 80 m seam.
+  const a=T.MathUtils.lerp(valley[i],valley[i+1],u%1)
+  const b=T.MathUtils.lerp(valley[i+601],valley[i+602],u%1)
+  return T.MathUtils.lerp(a,b,v%1)/100-24
 }
 const channels=[]
 function levelWater(points,width,height){
@@ -42,10 +44,39 @@ levelWater(sheepwash,7,-7.18)
 levelWater(pound,5.4,-6.7)
 levelWater(streamLine,8,-7.18)
 function buildField(samples){
+  // Only grade near the surveyed water and quays. Mark 16×16 sample
+  // tiles once, avoiding millions of coordinate conversions on dry land.
+  const cols=Math.ceil(n/16),size=16*step
+  const wet=new Uint8Array(cols*Math.ceil(rows/16))
+  function mark(x,z,X,Z,pad){
+    const left=Math.max(0,Math.floor((Math.min(x,X)-pad-west)/size))
+    const right=Math.min(cols-1,Math.floor((Math.max(x,X)+pad-west)/size))
+    const top=Math.max(0,Math.floor((Math.min(z,Z)-pad-north)/size))
+    const bottom=Math.min(Math.ceil(rows/16)-1,Math.floor((Math.max(z,Z)+pad-north)/size))
+    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++)wet[j*cols+i]=1
+  }
+  for(const {points,width} of reaches){
+    for(let i=1;i<points.length;i++){
+      const [a,b,w=width]=points[i-1],[c,d,W=width]=points[i]
+      mark(...world(a,b),...world(c,d),Math.max(w,W)/2+10)
+    }
+  }
+  for(const lake of [worcesterLake,hinkseyLake,coolingPond]){
+    const points=lake.map(([a,b])=>world(a,b))
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+    mark(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),10)
+  }
+  for(const {x,z,dx,dz} of channels)mark(...world(x,z),...world(x+dx,z+dz),24)
+  const [quayX,quayZ]=world(0,340)
+  mark(quayX,quayZ,quayX,quayZ,120)
   for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
-    const x=west+i*step,z=north+j*step
     const k=j*n+i
     let h=samples[k]/16-24
+    if(!wet[(j>>4)*cols+(i>>4)]&&i*step>=80&&j*step>=80&&width-i*step>=80&&depth-j*step>=80){
+      field[k]=h
+      continue
+    }
+    const x=west+i*step,z=north+j*step
     // Preserve level water, the bridge decks and the plinths on the steep
     // approach from New Road. The intervening streets retain the measured fall.
     const [a,b]=grid(x,z)
@@ -198,20 +229,37 @@ class GroundPosition extends T.BufferAttribute{
 
 function terrainBlocks(geo,w,d,x0,z0,horizontal,vertical){
   const blocks=[]
-  const pos=geo.attributes.position,point=new T.Vector3()
+  const pos=geo.attributes.position,stride=w+1
+  // The plan is a regular grid in increasing X and Z. Only the height
+  // needs a scan. Keep the tile bounds too, in local (packed) units.
+  const bounds=new T.Box3()
   for(let v=0;v<d;v+=16)for(let u=0;u<w;u+=16){
-    const box=new T.Box3()
-    for(let j=v;j<=Math.min(v+16,d);j++)for(let i=u;i<=Math.min(u+16,w);i++){
-      const k=j*(w+1)+i
-      box.expandByPoint(point.set(x0+pos.getX(k)/horizontal,pos.getY(k)/vertical,z0+pos.getZ(k)/horizontal))
+    const right=Math.min(u+16,w),bottom=Math.min(v+16,d)
+    let low=Infinity,high=-Infinity
+    for(let j=v;j<=bottom;j++)for(let k=j*stride+u,end=j*stride+right;k<=end;k++){
+      const y=pos.array[k]
+      if(y<low)low=y
+      if(y>high)high=y
     }
+    const a=v*stride+u,b=bottom*stride+right
+    const box=new T.Box3(new T.Vector3(pos.getX(a),low,pos.getZ(a)),new T.Vector3(pos.getX(b),high,pos.getZ(b)))
+    bounds.union(box)
+    for(const p of [box.min,box.max])p.set(x0+p.x/horizontal,p.y/vertical,z0+p.z/horizontal)
     blocks.push({row:(v>>4)*4+(u>>4),column:(u>>4)*4+(v>>4),box,sphere:box.getBoundingSphere(new T.Sphere())})
   }
+  geo.boundingBox=bounds
+  geo.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
   return blocks
 }
 
 // Orbit's double-click ray can target ground behind a wall.
+const pickBounds=new T.Box3()
 function groundRaycast(ray,hits){
+  if(this.userData.prepare){
+    pickBounds.copy(this.geometry.boundingBox).applyMatrix4(this.matrixWorld)
+    if(!ray.ray.intersectsBox(pickBounds))return
+    this.userData.prepare()
+  }
   const {start,count}=this.geometry.drawRange
   this.geometry.setDrawRange(0,this.userData.groundLevels[0].count)
   T.Mesh.prototype.raycast.call(this,ray,hits)
@@ -220,6 +268,7 @@ function groundRaycast(ray,hits){
 
 export function groundDetail(mesh,levels,index,view,walls,eye){
   const {start,count,rows,columns}=levels[index]
+  mesh.userData.prepare?.()
   const blocks=mesh.userData.terrain
   mesh.visible=true
   if(!blocks||!view){
@@ -295,21 +344,30 @@ export function ground(s){
   const xs=axis(west,east,n,-6200,5800),zs=axis(north,south,rows,-5600,6400)
   const mat=new T.MeshLambertMaterial()
   mat.name='Oxford ground'
-  // A strip covers 65 rows of vertices and one neighbour for the
-  // normals on each side. Carry the three overlapping rows forward.
-  const cols=xs.length,heights=new Float32Array(cols*67)
+  // A tile needs one neighbouring sample on each side for the normals.
+  // Reuse the scratch space even when tiles are requested out of order.
+  const cols=xs.length,pitch=67,heights=new Float32Array(pitch*pitch)
   const left=xs.indexOf(west),top=zs.indexOf(north)
-  function strip(first){
-    if(first)heights.copyWithin(0,64*cols)
-    for(let j=first?first+2:0;j<Math.min(zs.length,first+66);j++)for(let i=0;i<cols;i++){
-      const x=i-left,z=j-top
-      heights[(j-first+1)*cols+i]=x>=0&&x<n&&z>=0&&z<rows?field[z*n+x]:valleyHeight(xs[i],zs[j])
+  function sample(i,j,w,d){
+    const first=Math.max(0,i-1),end=Math.min(cols,i+w+2)
+    for(let row=Math.max(0,j-1);row<Math.min(zs.length,j+d+2);row++){
+      const offset=(row-j+1)*pitch+1-i,z=row-top
+      const start=Math.max(first,left),stop=Math.min(end,left+n)
+      if(z>=0&&z<rows&&start<stop){
+        heights.set(field.subarray(z*n+start-left,z*n+stop-left),offset+start)
+        for(let a=first;a<start;a++)heights[offset+a]=valleyHeight(xs[a],zs[row])
+        for(let a=stop;a<end;a++)heights[offset+a]=valleyHeight(xs[a],zs[row])
+      }else for(let a=first;a<end;a++)heights[offset+a]=valleyHeight(xs[a],zs[row])
     }
   }
   const grids=new Map(),plans=new Map()
   // A tile spans at most 64 × 30 m. Signed shorts centred on the tile
   // leave room for the widest valley grid and preserve 1/128 m heights.
   const horizontal=mobile?32:1,vertical=mobile?128:1
+  // Reuse the same differences across every row. The outermost vertices
+  // use a one-sided difference because the strip ends at the valley edge.
+  const span=xs.map((x,i)=>(xs[i+1]??x)-(xs[i-1]??x))
+  const up=horizontal/vertical
   function plan(i,j,w,d,x0,z0){
     const x=xs.slice(i,i+w+1).map(a=>(a-x0)*horizontal)
     const z=zs.slice(j,j+d+1).map(b=>(b-z0)*horizontal)
@@ -322,34 +380,44 @@ export function ground(s){
     }
     return plans.get(key)
   }
+  function populate(tile,i,j,w,d){
+    const {geometry:geo,position:{x:x0,z:z0}}=tile
+    sample(i,j,w,d)
+    const count=(w+1)*(d+1),norm=new Int8Array(count*3)
+    const pos=mobile?new GroundPosition(plan(i,j,w,d,x0,z0)):new T.BufferAttribute(new Float32Array(count*3),3)
+    let k=0
+    for(let b=j;b<=j+d;b++){
+      const row=(b-j+1)*pitch+1-i
+      const u=Math.max(0,b-1),v=Math.min(zs.length-1,b+1)
+      const prev=row+(u-b)*pitch,next=row+(v-b)*pitch,depth=zs[v]-zs[u]
+      for(let a=i;a<=i+w;a++,k++){
+        const p=row+a
+        const dx=(heights[a?p-1:p]-heights[a<cols-1?p+1:p])/span[a]
+        const dz=(heights[prev+a]-heights[next+a])/depth
+        // Compensate for the normal matrix's inverse scale.
+        const scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
+        if(mobile)pos.array[k]=Math.round(heights[p]*vertical)
+        else pos.setXYZ(k,xs[a],heights[p],zs[b])
+        norm[3*k]=Math.round(dx*scale)
+        norm[3*k+1]=Math.round(up*scale)
+        norm[3*k+2]=Math.round(dz*scale)
+      }
+    }
+    geo.setAttribute('position',pos)
+    if(mobile)geo.setAttribute('groundXZ',pos.plan)
+    geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
+    if(mobile){
+      tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
+      delete tile.userData.prepare
+    }
+  }
   for(let j=0;j<zs.length-1;j+=64)for(let i=0;i<cols-1;i+=64){
-    if(!i)strip(j)
     const w=Math.min(64,cols-1-i),d=Math.min(64,zs.length-1-j)
     const key=w*100+d
     if(!grids.has(key))grids.set(key,tileIndices(w,d))
     const {index,levels}=grids.get(key)
     const geo=new T.BufferGeometry()
     const x0=mobile?(xs[i]+xs[i+w])*.5:0,z0=mobile?(zs[j]+zs[j+d])*.5:0
-    const count=(w+1)*(d+1),norm=new Int8Array(count*3)
-    const pos=mobile?new GroundPosition(plan(i,j,w,d,x0,z0)):new T.BufferAttribute(new Float32Array(count*3),3)
-    let k=0
-    for(let b=j;b<=j+d;b++)for(let a=i;a<=i+w;a++){
-      const row=(b-j+1)*cols
-      const l=Math.max(0,a-1),r=Math.min(cols-1,a+1),u=Math.max(0,b-1),v=Math.min(zs.length-1,b+1)
-      const dx=(heights[row+l]-heights[row+r])/(xs[r]-xs[l])
-      const dz=(heights[row+(u-b)*cols+a]-heights[row+(v-b)*cols+a])/(zs[v]-zs[u])
-      // Compensate for the normal matrix's inverse scale.
-      const up=horizontal/vertical,scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
-      if(mobile)pos.array[k]=Math.round(heights[row+a]*vertical)
-      else pos.setXYZ(k,xs[a],heights[row+a],zs[b])
-      norm[3*k]=Math.round(dx*scale)
-      norm[3*k+1]=Math.round(up*scale)
-      norm[3*k+2]=Math.round(dz*scale)
-      k++
-    }
-    geo.setAttribute('position',pos)
-    if(mobile)geo.setAttribute('groundXZ',pos.plan)
-    geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
     geo.setIndex(index)
     geo.setDrawRange(0,levels[0].count)
     const tile=new T.Mesh(geo,mat)
@@ -358,9 +426,14 @@ export function ground(s){
     tile.userData.level=true
     tile.userData.groundLevels=levels
     if(mobile){
-      tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
+      // Only meshes that enter the view need vertex buffers. Start
+      // with a conservative box for the full relief of the valley.
+      const x=(xs[i+w]-xs[i])*.5*horizontal,z=(zs[j+d]-zs[j])*.5*horizontal
+      geo.boundingBox=new T.Box3(new T.Vector3(-x,-24*vertical,-z),new T.Vector3(x,160*vertical,z))
+      geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
+      tile.userData.prepare=()=>populate(tile,i,j,w,d)
       tile.raycast=groundRaycast
-    }
+    }else populate(tile,i,j,w,d)
     tile.receiveShadow=true
     s.add(tile)
   }

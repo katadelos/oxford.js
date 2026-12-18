@@ -258,7 +258,7 @@ export function visiblePlants(scene){
   const streams=new Map(),sources=new WeakMap(),updated=new Set(),active=[]
   const switches=[],centre=new THREE.Vector3()
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
-  if(mobile)scene.traverse(source=>{
+  function register(source){
     if(!source.userData.plant&&!source.userData.field)return
     // The tree builder reserves 16 or 64 slots per species in a stand.
     // Trim unused space before either the shadow or colour pass uploads it.
@@ -270,7 +270,7 @@ export function visiblePlants(scene){
     }
     const key=source.geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
     let stream=streams.get(key)
-    if(!stream){
+    if(!stream||stream.mesh){
       stream={capacity:0,order:[],first:Infinity,end:0}
       streams.set(key,stream)
     }
@@ -278,7 +278,8 @@ export function visiblePlants(scene){
     // Reserve space for the local stands and retain whole draws beyond it.
     stream.capacity=Math.min(8192,stream.capacity+source.count)
     sources.set(source,stream)
-  })
+  }
+  if(mobile)scene.traverse(register)
   function allocate(source,capacity){
     const mesh=new THREE.InstancedMesh(source.geometry,source.material,capacity)
     mesh.name=source.name
@@ -425,5 +426,5 @@ export function visiblePlants(scene){
       }
     }
   }
-  return {add,clear,finish,covers}
+  return {add,clear,finish,covers,register}
 }
