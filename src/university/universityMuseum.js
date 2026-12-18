@@ -41,9 +41,17 @@ export function universityMuseum(s){
     f.cyl(x,y,v+.075,r*.77,r*.77,.09,glass,16,0,pi/2)
     for(let j=0;j<6;j++)f.beam(x,y,v+.138,x+r*.8*Math.cos(j*pi/3),y+r*.8*Math.sin(j*pi/3),v+.138,.046,pale)
   }
-  function range(f,w,d,h,r,col=ash,c=slate){
-    masonry(f,0,h/2-.52,0,w,h+1.04,d,col,0,'ashlar')
-    f.block(0,0,w,d)
+  function range(f,w,d,h,r,col=ash,c=slate,towerWidth=0,towerDepth=0){
+    function wall(x,z,width,depth){
+      masonry(f,x,h/2-.52,z,width,h+1.04,depth,col,0,'ashlar')
+      f.block(x,z,width,depth)
+    }
+    if(towerWidth){
+      // OS museum plan. The entrance tower occupies the central bay
+      // under the continuous ridge, leaving a shallow bay behind it.
+      for(const k of D)wall(k*(w+towerWidth)/4,0,(w-towerWidth)/2,d)
+      wall(0,-towerDepth/2,towerWidth,d-towerDepth)
+    }else wall(0,0,w,d)
     for(const k of D){
       f.gable(k*(w/2-.14),h,0,.29,r,d,col)
       f.box(0,h+r/2,k*d/4,w+.22,.179,Math.hypot(d/2,r)+.33,c,0,0,k*Math.atan2(2*r,d))
@@ -90,7 +98,7 @@ export function universityMuseum(s){
     }
     foil(f,x,spring+rise*.43,.165,.249*rise)
   }
-  range(face(m,0,-5.98),59.62,11.96,12.26,8.22,stone)
+  range(face(m,0,-5.98),59.62,11.96,12.26,8.22,stone,slate,8.16,10.38-1.56)
   for(const y of [.78,1.91,6.42,6.69,8.63,12.1])m.box(0,y,.068,59.8,.145,.41,y===6.42?shadow:pale)
   for(const k of D){
     for(let j=0;j<6;j++){

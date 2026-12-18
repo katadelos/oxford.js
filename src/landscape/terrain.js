@@ -1,5 +1,4 @@
-import {valleyBed,basin,berth,reaches,worcesterLake,hinkseyLake,coolingPond} from '../water/valley.js'
-import {pound,lower,sheepwash} from '../survey/canalSurvey.js'
+import {valleyBed,reaches,worcesterLake,hinkseyLake,coolingPond} from '../water/valley.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {grid,world} from '../survey/southRoads.js'
 import {fetchRaster} from '../core/raster.js'
@@ -37,11 +36,6 @@ function levelWater(points,width,height){
     channels.push({x,z,dx,dz,width,height})
   }
 }
-levelWater(basin,11,-6.7)
-levelWater(berth,11,-6.7)
-levelWater(lower,9,-7.18)
-levelWater(sheepwash,7,-7.18)
-levelWater(pound,5.4,-6.7)
 levelWater(streamLine,8,-7.18)
 function buildField(samples){
   // Only grade near the surveyed water and quays. Mark 16×16 sample
@@ -129,6 +123,23 @@ export function gradeTerrain(a,b,A,B,adjust){
     field[k]=adjust(west+i*step,north+j*step,field[k])
   }
   terrain.needsUpdate=true
+}
+
+// OS 25-inch north and Jericho sheets. Interpolate from the adjacent
+// EA 1 m street levels across isolated below-grade returns in built plots.
+// Only lift low samples, preserving the street gradient and higher ground.
+export function gradeNorthPlots(){
+  for(const [a,b,w,d,y] of [
+    [214,-516,9,6,-.45], // Rear of the corner house on Keble Road
+    [125,-650,9,11,-.55], // Banbury Road, west side
+    [-91,-850,12,10,-.82] // Horse & Jockey and the yard behind
+  ]){
+    gradeTerrain(a-w-12,b-d-12,a+w+12,b+d+12,(x,z,h)=>{
+      const [u,v]=grid(x,z)
+      const edge=Math.max(Math.abs(u-a)-w,Math.abs(v-b)-d)
+      return T.MathUtils.lerp(Math.max(h,y),h,smooth(edge,0,12))
+    })
+  }
 }
 
 // PlaneGeometry splits each cell along the NE–SW diagonal. Use those same

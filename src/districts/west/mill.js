@@ -444,23 +444,13 @@ export function wharf(s){
   bank([[50,247],[62,256],[69,267],[74,282],[81,304]],2.25)
   bank([[56,298],[70,306]],1.84)
 
-  const bridge=frontage(s,-103,206,-.84)
-  bridge.box(0,.35,0,16,.68,11,'#9c907b')
-  for(const k of [-1,1]){
-    bridge.box(0,1.19,k*5.27,16,1.1,.57,stone)
-    bridge.box(0,1.8,k*5.27,16,.19,.71,trim)
-    for(let j=-7;j<=7;j++){
-      block(...bridge.point(j,k*5.27),1,.59)
-      bridge.box(j,.51,k*5.59,.87,.28,.12,trim,0,-.055*j)
-    }
-    for(let i=0;i<6;i++)bridge.box(k*(8.5+i),.33-i*.058,0,1.02,.66-i*.116,10.4,'#9c907b')
-  }
-
   // Canal-side warehouses. Loading doors occupy both floors. The post-1900
   // warehouse adjoining the north side of Bridge 245 is absent.
   function store(x,z,w,d,a,h,bays){
     const f=frontage(s.level(x,z),x,z,a)
     f.body(0,0,w,h,d,'#aa7857','brick')
+    // Goods Wharf. The western gable stands on the end wall of the berth.
+    if(x===-92)f.box(-w/2+2.5,-1.42,0,5,1.56,d+.08,'#776959')
     for(const k of [-1,1]){
       f.prism(k*(w/2-.14),h,0,.28,d*.258,d,brick)
       f.box(0,h+d*.129,k*d/4,w+.49,.21,d*.58,slate,0,0,k*.477)

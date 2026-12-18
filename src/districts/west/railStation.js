@@ -22,6 +22,14 @@ function waltonHeight(u){
   const d=Math.abs(u)-20
   return waltonTop-Math.max(0,d)*(u<0?.093:.046)
 }
+// OS Jericho sheet, Walton Bridge. Continue the railway approach over
+// the next channel to the EA east bank at 61.4 m. The intermediate
+// DTM samples follow the bed. The precise deck construction is inferred.
+const waltonLanding=81,waltonEast=-2.6
+function crossingHeight(u){
+  if(u<=44)return waltonHeight(u)
+  return T.MathUtils.lerp(waltonHeight(44),waltonEast,(u-44)/(waltonLanding-44))
+}
 function roadCoordinates(a,b){
   const dx=a-centre(248),dz=b-248
   return [dx*co-dz*si,dx*si+dz*co]
@@ -68,10 +76,10 @@ export function gradeRail(){
 // Invert the rigid station frames. A point on Botley Road or the raised
 // footway must stay at street level below the bridge, even on the rail axis.
 export function railHeight(a,b,h){
-  if(b> -853&&b< -825&&a> -757&&a< -659){
+  if(b> -853&&b< -819&&a> -760&&a< -620){
     const x=a+704,z=b+838,c=Math.cos(waltonAngle),t=Math.sin(waltonAngle)
     const u=x*c-z*t
-    if(Math.abs(z*c+x*t)<=2.96&&u>=-52&&u<=44)return Math.max(h,waltonHeight(u))
+    if(Math.abs(z*c+x*t)<=2.96&&u>=-52&&u<=waltonLanding)return Math.max(h,crossingHeight(u))
   }
   if(a< -610||a> -364||b< -15||b>282)return h
   if(b>229){
@@ -830,6 +838,16 @@ function railSurface(){
 // widths and springing of the surviving arches in 1908 are conjectural.
 function waltonBridge(fixed){
   const f=placed(fixed,-704,-838,waltonAngle,waltonTop)
+  const length=waltonLanding-44,drop=waltonHeight(44)-waltonEast
+  const mid=44+length/2,span=Math.hypot(length,drop),slope=-Math.atan2(drop,length)
+  const deck=placed(f,mid,0,0,crossingHeight(mid)-waltonTop)
+  deck.box(0,-.18,0,span,.36,6.08,'#988773',0,slope)
+  for(const side of K){
+    for(const y of [.44,1.08])deck.box(0,y,side*3,span,.1,.12,iron,0,slope)
+    for(let j=-9;j<=9;j++)deck.box(2*j,.54-2*j*drop/length,side*3,.13,1.14,.13,iron)
+    deck.obstacle(0,side*3,length,.14)
+    deck.box(15*side,-3.26-15*side*drop/length,0,2.4,6.08,6.18,red)
+  }
   f.box(0,-.174,0,40,.35,6.08,'#988773')
   for(const x of [-19.3,2.6,19.3]){
     f.box(x,-3.43,0,1.36,6.2,6.56,red)

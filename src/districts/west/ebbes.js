@@ -353,7 +353,10 @@ function works(s){
   hall(s,121,807,94,817,8.91,6.01,dark)
   hall(s,90,806,95,816,6.68,5.44,brick)
   hall(s,87,822,79,826,6.67,5.67,clay)
-  for(let i=0;i<3;i++)hall(s,122-i*8.7,819+i*3.44,138-i*8.7,855+i*3.44,9.01,9.43,clay)
+  // OS Grandpont plate. The outer shed stops at the yard return,
+  // the other two at the oblique river wall, short of the channel.
+  for(const [i,x,z] of [[0,132,841.5],[1,125.6,850.2],[2,118.2,856.5]])
+    hall(s,122-i*8.7,819+i*3.44,x,z,9.01,9.43,clay)
   for(let i=0;i<3;i++)hall(s,90+i*3.25,846+i*8.48,21+i*3.25,873+i*8.48,8.87,8.91,brick)
   for(const [x,z,h] of [[116,831,24],[58,867,29],[105,810,15.5]]){
     const p=plot(s,x,z,0)

@@ -71,7 +71,8 @@ export function millStream(s){
   s.add(walk)
   // Intersect each parapet with both banks. At Swan Bridge the two
   // upstream abutments are displaced by nearly six metres along the road.
-  for(const [x,z,yaw,width] of bridges){
+  // Hythe shares a rigid roadway with the adjoining canal span.
+  for(const [x,z,yaw,width] of bridges.slice(1)){
     const c=Math.cos(yaw),t=Math.sin(yaw),deck=[],indices=[]
     // Sample both abutments across the full width. The channel bends
     // under Swan Bridge, so a straight edge between posts exposes water.

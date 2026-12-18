@@ -198,7 +198,13 @@ export function plotscape(scene){
   const bridgeApproach=profiledStreet([[440.26,996,9.2,1.94,1.94],[443,1010,9.2,1.94,1.94],[448,1095,7.6,1.4,2.3]],true)
   const rails=[cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
-  const edges=plainKerbs.map(line=>[line,0])
+  // Outside return on the North Street / East Street bend. The two
+  // square street ends leave the outer quadrant between them unpaved.
+  const islandReturn=Array.from({length:9},(_,i)=>{
+    const a=-.084-i*(Math.PI/2-.034)/8
+    return [-699.4+2.65*Math.cos(a),294.3+2.65*Math.sin(a)]
+  })
+  const edges=[...plainKerbs,islandReturn].map(line=>[line,0])
   const wide=([,width])=>width>=4.5
   const paved=new Set([
     ...clementRoads.filter(wide),...cowleyRoads.filter(wide),aldatesTrack,bridgeApproach,

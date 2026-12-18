@@ -365,6 +365,9 @@ function works(s){
   for(let i=0;i<3;i++){
     const shopfront=face(sheds,0,(i-1)*8.34)
     shed(shopfront,36.43,8.32,7.55,2.43)
+    // OS Jericho, Eagle Ironworks. Continue the plinth down the
+    // falling east end of the quay without tilting the roof trusses.
+    shopfront.box(0,-2,0,36.42,2,8.31,'#744737')
     const a=face(shopfront,-18.215,0,-pi/2)
     a.box(0,1.23,.088,3.88,5.88,.21,'#201f1e')
     a.box(0,4.34,.31,7.52,.19,.28,iron)

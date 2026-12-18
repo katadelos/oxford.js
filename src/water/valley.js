@@ -11,7 +11,12 @@ export const worcesterLake=[
 // Levels relative to the viewer's 64 m datum. Interpolate the falls between
 // the existing ferry, lock, Castle Mill and southern river levels.
 const clamp=t=>Math.max(0,Math.min(1,t))
-const thames=z=>-7.112-2.028*clamp((z-275)/580)
+// EA 1 m returns at Osney, 56.14 m south of the bridge. Hold the
+// pool through East Street. The intervening river gradients are inferred.
+export const osneyPool=56.14-64
+export const canalLevel=-6.632
+const thames=z=>-7.112+(osneyPool+7.112)*clamp((z+80)/281)
+  +(-9.14-osneyPool)*clamp((z-436)/419)
 const cherwell=z=>-8.06-1.08*clamp((z+900)/825)
 // New Hinksey reservoir. OS Oxford 25-inch depicts the embankment but
 // omits the basin. EA DTM 54.75 m pool, checked against Earth from
@@ -49,23 +54,71 @@ const meadow=inset(-2200,-2100,thames)
 meadow(49,108,-10,128,14,140,61,157,99,160,144,180,185,201,239,217,296,240,342,266,382,302,400,373,406,401,413,433,437,449,475,474,511,494,542,517,609)
 meadow(13,199,233,220,259,229,255,221,198)
 const osney=inset(-1500,-900,thames)
-osney(30,167,9,181,47,198,102,210,122,260,165,276,186,297,242,319,274,393,360,402,379,406,414,426,435,426,453,415,474,404,505)
-// Osney plate at 3 px/m. The west bank follows the outer edge of
-// East Street, with the channel widening opposite Barrett Street.
-add([[-692,110],[-701,134],[-699,160],[-695,201],[-690,248],[-688,270]],17,thames)
-add([[-688,270],[-685,290],[-682,330],[-678,367],[-674,407],[-672,436]],14,thames)
-add([[-672,436],[-672,460],[-669,487],[-667,520]],19,thames)
-// Osney, OS XXXIII.14. The upstream pool divides at the tip of the
-// island. Keep the lock chamber separate from the mill head and tail
-// races, before the latter was dredged for a marina in the 1970s.
-add([[-667,520],[-671,545],[-669,570],[-667,580]],27,thames)
-add([[-660,575],[-655,593],[-653,609],[-652,622]],15,thames)
-add([[-659,525],[-647,550],[-635,573],[-629,592],[-627,602],
-  [-621,615],[-615,625],[-606,637],[-593,656],[-585,666]],8.4,thames)
-add([[-652,622],[-631.8,650.2]],5.28,thames)
-add([[-631.8,650.2],[-614,672],[-592,696],[-563,721],[-503,761],[-415,821]],14,thames)
-add([[-585,666],[-570,685],[-548,703],[-518,722],[-447,764],[-392,805],[-369,826],[-349,850],[-335,873]],12,thames)
-osney(13,178,45,269,125,288,151,293,206,308,241,353,302,405,358,422,373,432,414)
+// Osney 25-inch inset (3 px/m). Below the Twenty Pound Meadow
+// ferry, follow both banks behind Abbey Road, including the shallow
+// S bend and narrowing at the Cripley Place gardens. Round each join
+// between half-segments so the mesh and the graded bed share tangents.
+const abbeyReach=[
+  [-714,-180,30],[-701,-153,24],[-694,-120,22],[-691,-91,21],
+  [-686,-70,29],[-672,-58,38],[-662,-42,28],[-651,-26,16],[-649,-10,15],
+  [-648,9,16],[-655,27,16],[-669,57,16],[-682,85,17],
+  [-695,116,17],[-701,131,16],[-701,149,16],[-698,180,17],
+  [-694,215,17],[-690,250,18],[-688,270,18.29]
+]
+function roundedReach(points){
+  const line=[points[0]]
+  for(let i=1;i<points.length-1;i++){
+    const a=points[i-1],b=points[i],c=points[i+1]
+    for(let j=0;j<6;j++){
+      const t=j/6
+      line.push(b.map((v,k)=>v+.5*((1-t)**2*(a[k]-v)+t*t*(c[k]-v))))
+    }
+  }
+  const [a,b]=points.slice(-2)
+  line.push(a.map((v,k)=>(v+b[k])/2),b)
+  return line
+}
+osney(30,167,9,181,47,198,102,210,122,260,165,276,186,297,242,319,274,393,360)
+add(roundedReach(abbeyReach),17,thames)
+// OS XXXIII.14 and Grandpont inset. Measure both banks, tapering
+// continuously from East Street into the two arms at Barrett Street.
+// The EA 1 m DTM shows the upper pool continuing to the mill head,
+// with the lower river near 54.8 m. Put the fall at the controls.
+const pool=()=>osneyPool,tail=()=>-9.14
+function osneyArm(points,height=pool){
+  add(roundedReach(points),points[0][2],height)
+}
+osneyArm([[-688,270,18.29],[-686,283,16],[-685,293,15],[-682.7,319,14.2],
+  [-680,348,14],[-676,386,14.5],[-673.6,409,14.6],[-671.6,430,14.8],
+  [-671,447,16],[-669.7,467,19.5],[-667.7,490,25],[-666.4,504,28]])
+// The narrow tongue starts opposite South Street. Keep its west
+// channel against the weir and the east one against the mill yard.
+osneyArm([[-674,498,13],[-674.7,519,15],[-675.6,550,18],
+  [-674,580,17],[-672.6,592,16.5],[-669,602,15],[-661,612,12],
+  [-654.91,617.94,6.2],[-652,622,5.28]])
+// OS 25-inch, Osney Mill, and Earth -644,610 (plan and upstream
+// oblique). The lock takes its water from the western arm above the
+// weir. The mill leat is east of the cottage, with dry land between.
+// Carry the last tangent straight through the mitre gates so both
+// edges of the head cut meet the full chamber at the same level.
+osneyArm([[-660,498,12],[-656.7,520,11],[-651,541,12],[-642,560,12],
+  [-635,573,10],[-629,592,8.4],[-627,602,8.4],[-623,609,6.5],[-621,615,6.5]])
+// The lower leaves meet 1 m upstream of their hinges. Stop the
+// upper pool at their point and carry the tail beneath the gate.
+add([[-652,622],[-632.82,648.78]],5.28,pool)
+// OS parcels 105 and 106 flank the long island. The two arms
+// rejoin above the railway, rather than splitting again in the meadow.
+osneyArm([[-621,615,6.5],[-615,625,8.4],[-606,637,8.4],[-593,656,10],
+  [-571,681,11],[-548,703,12],[-518,722,12],[-447,764,12],[-405,793,12],
+  [-395,804,11],[-388,826,10],[-376,846,9]],tail)
+osneyArm([[-632.82,648.78,5.28],[-631.8,650.2,5.28],[-628.9,654.3,6],[-622,661,10],[-614,676,17],[-602,694,25],
+  [-587,707,24],[-563,725,20],[-538,744,19],[-503,765,20],[-455,796,21],
+  [-415,824,21],[-389,844,20],[-372,853,20],[-345,861,22],[-306,878,23],
+  [-285,870,27],[-255,857,30],[-213,847,32],[-178,845,32],[-150,850,32],
+  [-135,863,32],[-130,882,32],[-132,912,32],[-125,932,32],[-104,950,32],
+  [-66,971,32],[-35,989,32],[-14,995,32],[3,989,32],[24,970,32],
+  [61,922,32],[91,895,32],[148,866,31],[174,840,30],[190,835,28]],tail)
+osney(13,178,45,269,125,288,151,293,206,308,241,353,302,405,358,422,373,431,416)
 osney(14,405,414,369,424,326,428,261,449,216,452,198,478,173,485,131,525,110,528,104,587)
 osney(11,110,528,74,506,60,489,39,480,-5,435)
 
@@ -98,41 +151,47 @@ add([[-1280,656],[-1256,689],[-1228,706],[-1181,764],[-1122,825],
 add([[-746,-2110],[-626,-1868],[-571,-1800],[-555.5,-1741],[-552.4,-1700],[-555,-1683],
   [-540.3,-1629],[-531,-1560],[-526,-1508],[-524,-1434],
   [-521.5,-1415,7],[-522,-1407,5],[-522,-1400,5],[-521,-1393,7],[-518,-1379],[-522,-1335],[-535,-1258],[-552,-1200],
-  [-561,-1139],[-578,-1096],[-590,-1060],[-594,-1010],pound[0]],10,()=>-6.632)
-add(pound,10,()=>-6.632)
+  [-561,-1139],[-578,-1096],[-590,-1060],[-594,-1010],pound[0]],10,()=>canalLevel)
+add(pound,10,()=>canalLevel)
 export const basin=[[-144.4,160],[-135,178],[-103,206],[-88,215],[-60,226],[-29,233],[6,245]]
-export const berth=[[-135,178],[-118,178],[-102,175]]
-add(basin,10,()=>-6.632)
-add(berth,8,()=>-6.632)
+export const berth=[[-135,178],[-118,178],[-105,175]]
+add(basin,10,()=>canalLevel)
+add(berth,8,()=>canalLevel)
 add(lower,17,()=>-7.112)
 add(sheepwash,14,()=>-7.112)
-export const lockLevel=z=>-6.632-.48*clamp((z+136)/27)
-add(lockCut,4.6,lockLevel)
+// OS Osney inset, Isis Lock. The chamber is full, with the fall
+// behind the closed tail gates. Both surfaces terminate at the gates.
+export const lockLevel=z=>z<=-111?canalLevel:-7.112
+add(lockCut.slice(0,3),4.6,()=>canalLevel)
+add(lockCut.slice(2),4.6,()=>-7.112)
 
 // Osney Lock, mill race and the split around the railway bridge
 const lock=inset(-1200,200,thames)
-add([[-415,821],[-380,854],[-378,864],[-306,878]],23,thames)
-add([[-306,878],[-255,857],[-213,847],[-178,845],[-150,850],[-135,863],[-130,882],[-132,912],[-125,932],[-104,950],[-66,971],[-35,989],[-14,995],[3,989],[24,970],[61,922],[91,895],[148,866]],32,thames)
-lock(31,674,333,687,320,695,317.5)
-// Western weir and towpath arm below Osney Lock.
-add([[-675,573],[-677,586],[-675,596],[-675,605],[-682,614],[-689,622]],12,thames)
-// Sluice cut and broad pool below the weir, with the narrow tongue
-// of land west of the lock. The spillway rejoins below the tail gates.
-add([[-677,538],[-691,556],[-705,578],[-711,601],[-714,618],[-708,640]],7,thames)
-add([[-710,610],[-696,607],[-683,605],[-675,605]],13,thames)
-add([[-701,607],[-706,628],[-712,644],[-700,657],[-674,659]],27,thames)
-add([[-680,659],[-657,663],[-638,675],[-621,693],[-594,726],[-548,754],[-422,822],[-378,864]],16,thames)
+// OS XXXIII.14, plots 108 and 105. The weir discharges west into
+// the sluice pool. The Posts and keeper's plot form one dry island.
+// The outlet crosses the footbridge and meets the tail downstream.
+const fall=z=>osneyPool+(-9.14-osneyPool)*clamp((z-598.23)/2.5)
+add([[-673.3,600.2],[-678.3,603.4]],9.45,pool)
+add([[-678.3,603.4],[-681.6,605.51]],9.45,z=>osneyPool+(-9.14-osneyPool)*clamp((z-603.4)/2.11))
+osneyArm([[-680,537,7],[-691,556,7],[-705,578,7],[-710.4,597.8,7]])
+add([[-710.4,597.8],[-711,600.73]],7,fall)
+osneyArm([[-711,600.73,7],[-710,609,18],[-709,624,33],[-713,641,34],
+  [-707,654,31],[-682,660,25],[-662,661,20],[-647,666,14],
+  [-636,675,14],[-629,685,16],[-613,693,20],[-597,699,19]],tail)
+osneyArm([[-681.6,605.51,9.45],[-691,611.52,17],[-702,619,26],[-710,625,27]],tail)
 const millRace=inset(-1200,200,z=>-7.112-2.028*clamp((z-495)/360))
 // Castle Mill Stream at Abbey Place. Follow the two bends past the
 // end of Thames Street and the old bathing place on the Oxford sheet.
 millRace(15,564.75,147.5,562,160,557,171,551,181,546,191,545,201,547,210,552,214,567,215,575,217,578,222,578,228,574,235,569,238,560,240,556,244,555,250,556,255,556,263,550,283,550,296,556,311,557,327,559,343,561,357,566,372,568,390)
 lock(21,-6,430,52,426,77,438,111,434,195,396,216,400,243,405,281,402,352,383,408,361,447,339)
 // Backwater outside West Street and the cut behind South Street.
-add([[-688,283],[-723,288],[-775,289],[-790,291],[-803,307],[-824,333],
+// OS Osney inset. The lasher feeds the backwater from ABOVE the
+// bridge, through the stone openings west of the navigation arch.
+osneyArm([[-693,254,10],[-699,260,12],[-708,264,13],[-706,280,12],[-711,287,8],[-723,288],[-775,289],[-790,291],[-803,307],[-824,333],
   [-835,354],[-847,386],[-864,411],[-874,444],[-886,465],[-892,493],
   [-892,518],[-887,527],[-870,529],[-847,525],[-835,526],[-827,544],
-  [-818,560],[-799,573],[-762,593],[-742,613],[-723,636],[-709,645]],8,thames)
-add([[-876,292],[-881,304],[-888,347],[-879,377],[-867,408]],4,thames)
+  [-818,560],[-799,573],[-762,593],[-742,613],[-723,636],[-709,645]].map(([x,z,w=8])=>[x,z,w]),z=>osneyPool+(-9.14-osneyPool)*clamp((z-280)/25))
+osneyArm([[-876,292,4],[-881,304,4],[-888,347,4],[-879,377,4],[-867,408,4]],tail)
 // Hogacre Ditch and the backwaters across the Hinksey flood meadows.
 // OS 25-inch, from the GWR culvert north of the waterworks to Cold Harbour.
 const flats=()=>-9.14
@@ -220,12 +279,13 @@ reach(7,1644,-157,1654,-132,1658,-116,1660,-94,1658,-86,1654,-74,1655,-66,1665,-
 // signed so that tributaries cut through the bank of the receiving river.
 const cells=spatialIndex(64)
 for(const {points,width,level} of reaches){
-  // Quays and towpaths here already use level platforms in terrain.js.
-  if(points===basin||points===berth||points===pound||points===lower||points===sheepwash)continue
+  // Quay obstacles leave gaps for street and railway decks. Grade their
+  // banks with the other rivers without closing those crossing gaps.
+  const managed=[basin,berth,pound,lower,sheepwash].includes(points)
   for(let i=1;i<points.length;i++){
     // An inset can taper the width at bridges. Match the rendered banks.
     const [x,z,w=width]=points[i-1],[u,v,W=width]=points[i]
-    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level}
+    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed}
     const pad=Math.max(w,W)/2+6
     cells.add(segment,Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
   }
@@ -242,7 +302,7 @@ function lakeDistance(x,z,outline){
   return inside?-d:d
 }
 export function nearestBank(x,z,grading=false){
-  let distance=6,y,lock=false
+  let distance=6,y
   if(x>-315&&x< -154&&z> -100&&z<36){
     distance=lakeDistance(x,z,worcesterLake)
     y=lakeLevel
@@ -256,7 +316,8 @@ export function nearestBank(x,z,grading=false){
     y=pondLevel
   }
   const nearby=cells.at(x,z)
-  if(nearby)for(const {x:a,z:b,dx,dz,r,dr,level} of nearby){
+  if(nearby)for(const {x:a,z:b,dx,dz,r,dr,level,managed} of nearby){
+    if(managed&&!grading)continue
     const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
     // Narrow brooks need clearance between samples on the 4 m grid.
     const radius=r+t*dr
@@ -264,10 +325,9 @@ export function nearestBank(x,z,grading=false){
     if(d<distance){
       distance=d
       y=level(b+t*dz)
-      lock=level===lockLevel
     }
   }
-  return distance<6?{distance,y,lock}:null
+  return distance<6?{distance,y}:null
 }
 export function inValleyWater(x,z){
   const bank=nearestBank(x,z)
@@ -277,7 +337,6 @@ export function valleyBed(x,z,h){
   const bank=nearestBank(x,z,true)
   if(!bank)return h
   const {distance,y}=bank
-  if(bank.lock)return Math.min(h,lockLevel(z)-.12+.13*Math.max(0,distance-1))
   const bed=y+Math.max(-1.1,Math.min(.46,distance*.25-.09))
   const t=clamp((distance-1)/5)
   return bed+(h-bed)*t*t*(3-2*t)

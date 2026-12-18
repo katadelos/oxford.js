@@ -109,8 +109,19 @@ export function gradeSouth(){
       if(z>=961&&z<=981&&x>404&&x<448)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(Math.abs(x-436),6,11))
       if(z>885&&z<1040){
         const ramp=Math.max(Math.abs(x-432-.086*(z-900))-9,Math.abs(z-959)-43)
-        if(z<922||z>996||z>962&&z<982)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(ramp,0,21))
+        // OS Grandpont, Folly Bridge. Carry both abutments and the
+        // island across the last 4 m grid cell under each deck. The EA
+        // bed samples between them belong to the channels below.
+        if(z<926.5||z>991.5||z>957.5&&z<986.5)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(ramp,0,21))
       }
+    }
+    // OS college sheet and EA DTM (57.0–57.3 m). Retain the kitchen
+    // yard on the west bank. The graded channel had cut into its sill.
+    if(x>1114&&x<1153&&z>312&&z<358){
+      const u=(x-1134.6)*.899+(z-334.5)*.438
+      const v=(z-334.5)*.899-(x-1134.6)*.438
+      const edge=Math.max(Math.abs(u)-7,Math.abs(v)-9.7)
+      h=Math.max(h,T.MathUtils.lerp(-6.94,h,T.MathUtils.smoothstep(edge,0,4)))
     }
     // The surveyed road rises to each end of the eleven-arch bridge.
     // Keep the bed under the deck open to the two arms of the Cherwell.
@@ -158,7 +169,7 @@ export function river(scene,air){
       // Depth gives both arms the same colour at a confluence, including
       // where the water meshes overlap beneath the banks.
       float shore=0.;
-      if(p.y< -9.13 && dist<200.){
+      if(dist<200.){
         float depth=p.y-heightAt(p.xz);
         shore=(1.-smoothstep(.04,.83,depth))*(1.-smoothstep(90.,200.,dist));
       }

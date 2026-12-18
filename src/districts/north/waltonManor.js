@@ -287,7 +287,9 @@ function parade(s){
   for(let i=-3;i<=3;i++)opening(rear,i*4.92,2.71,1.62,1.7)
   fence(s,[[-111,-822],[-110,-811],[-105,-799]],2.01)
   // Horse & Jockey rebuilt in brick in 1880 (WMRA, Woodstock Road).
-  const inn=range(s,[-70.3,-845.33],[-77.65,-863.28])
+  // Jericho sheet, west of the refuge at spot height 208. The
+  // frontage stands behind the open triangular apron.
+  const inn=range(s,[-80.5,-842.2],[-87.85,-860.15])
   const back=build(inn,inn.w,11.4,9.74,3.26,red)
   for(const p of [inn,back,face(inn,-inn.w/2,-5.7,-pi/2)]){
     const n=p===inn||p===back?5:3

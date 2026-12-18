@@ -170,8 +170,9 @@ function backQuad(ground){
   range(766.96,125.29,765.43,159.46,11.59,13.54,2.39,8,2,stone)
   range(765.43,159.46,763.04,177.67,12.35,13.91,2.13,4,3,stone)
   const north=range(780.48,129.91,814.15,130.97,5.35,10.7,2.39,9,3)
+  // OS east plate, Queen’s Lane. The inner elevation is the return
+  // of the same east range. The lane wall splays out to the south.
   const east=range(830.37,165.78,824.24,124.04,12.38,11.49,3.01,10,3,stone)
-  range(813.75,130.32,813.52,157.69,6.62,11.26,2.39,7,3,stone)
   for(const [s,n,h] of [[north,9,10.7],[east,10,11.49]]){
     for(let i=0;i<n;i++){
       const x=(i+.5)*s.w/n

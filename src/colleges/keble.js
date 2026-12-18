@@ -59,9 +59,11 @@ export function keble(s){
   for(const x of [-71,-58,-47])stack(p,x,-70,12.96,R)
 
   p=datum(-57,11)
-  range(-80,-70,-59,4.69,9.98,3.03,true)
-  rooms(face(p,-70,-27.155,R),63.69,'121312121212121321',[3,10],[3,10,15])
-  rooms(face(p,-80,-27.155,-R),63.69,'212131212121312121',[4,12],[4,12])
+  // The raised stair occupies the north end of this range on the OS
+  // north inset. Stop the lower roof and both elevations at its return.
+  range(-80,-70,-47.58,4.69,9.98,3.03,true)
+  rooms(face(p,-70,-21.445,R),52.27,'121312121212121',[3,10],[3,10])
+  rooms(face(p,-80,-21.445,-R),52.27,'131212121312121',[1,9],[1,9])
   for(const u of [-22.49,-7.49,7.49,26.22])creeper(face(p,-70,-27.155,R),u,7.9+Math.sin(u)*2.1)
   for(const z of [-40,-26,-11,1])stack(p,-75,z,12.91)
 

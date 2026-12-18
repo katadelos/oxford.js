@@ -1,7 +1,7 @@
 import {Vector3,MathUtils} from 'three'
 import {grid,world} from '../survey/southRoads.js'
-import {nearestBank} from '../water/valley.js'
-import {signedDistance} from '../water/waterways.js'
+import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/valley.js'
+import {signedDistance,level as riverLevel} from '../water/waterways.js'
 import {sampler,rate,doppler} from './samples.js'
 
 const {smoothstep,clamp}=MathUtils
@@ -82,8 +82,25 @@ function ambience(output,camera,air){
     }
     return 1.15*l+.33*m+force*Math.exp(-94*(t-strike))*(.68*Math.sin(tone*(t-strike))+.56*h)
   }))
-  const stream=loop(make(4.6,(t,l,m,h)=>(1.5*l+.63*m+.29*h)*(.7+.2*Math.sin(7*t)+.1*Math.cos(17*t))
-    +.09*Math.sin(1700*t+12*Math.sin(71*t))*Math.sin(t*18)**12))
+  // Independent washes of filtered noise. Let the brighter eddies rise
+  // and subside at irregular intervals while the low current continues.
+  function wash(seconds,body,edge){
+    let swell=.5,target=.5,next=0
+    return loop(make(seconds,(t,l,m,h)=>{
+      if(t>=next){
+        target=Math.random()
+        next=t+random(.14,1.6)
+      }
+      swell+=(target-swell)*.00022
+      return body*(1.24*l+.42*m)*(.76+.33*swell)+edge*(.53*m+.27*h)*(.16+swell)
+    }))
+  }
+  const current=wash(9.7,1,.35),ripples=wash(7.13,.26,1)
+  const laps=[.36,.59,.83].map(duration=>make(duration,(t,l,m,h)=>{
+    const u=t/duration
+    return Math.min(1,u*9)*(1-u)**2*(1.5*l+.74*m+.33*h*(1-u))
+  }))
+  let nextLap=0
   const voices=murmur(context),left=loop(voices),right=loop(voices)
   const shoe=make(.23,(t,l,m,h)=>{
     const heel=Math.max(0,t-.065)
@@ -256,8 +273,21 @@ function ambience(output,camera,air){
     rain((sheltered?.021:.115)*wet*(1+.46*air.storm.value))
     patter(sheltered?.135:0)
     const [a,b]=grid(eye.x,eye.z)
-    const bank=ground?Math.min(nearestBank(a,b)?.distance??6,signedDistance(a,b)):6
-    stream(.18*ground*(1-smoothstep(bank,-1,6)))
+    // Include the managed quays omitted by the pedestrian collision query.
+    const bank=ground?nearestBank(a,b,true):null
+    const south=ground?signedDistance(a,b):100
+    const valley=bank&&bank.distance<south
+    const waterY=valley?bank.y:riverLevel
+    const still=valley&&(waterY===canalLevel||waterY===lakeLevel||waterY===hinkseyLevel||waterY===pondLevel)
+    const reach=still?5:6
+    const distance=Math.hypot(Math.max(0,valley?bank.distance:south),Math.max(0,eye.y-waterY-2))
+    const shore=1-smoothstep(distance,0,reach)
+    current(shore*(still?.011:.076),.82,-.21)
+    ripples(shore*(still?.017:.045),.93,.24)
+    if(shore>0&&now>=nextLap){
+      nextLap=now+(still?random(2.2,8):random(.48,3.3))
+      voice(laps[Math.floor(Math.random()*laps.length)],shore*random(.021,.058),random(-.65,.65),random(.65,1.16))
+    }
     if(now>=nextBird){
       nextBird=now+random(6,19)
       if(!air.dusk.value&&!snow&&!wet&&ground>.7)

@@ -1,3 +1,7 @@
+import {osneyWest} from './osneyWest.js'
+import {osneySouth} from './osneySouth.js'
+import {osneyEast} from './osneyEast.js'
+import {osneyBridgeStreet} from './osneyBridgeStreet.js'
 import {entrance} from '../../activity/doors.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {framedSash} from '../../core/sash.js'
@@ -17,36 +21,51 @@ import {tree} from '../../landscape/trees.js'
 // alleys. Oxford City Council, Osney Town Conservation Area Appraisal and
 // West Oxford Character Study part 1. Heights based on EA surface profiles.
 // The survey postdates the scene. Plot divisions and finishes are inferred.
-const botley=[[-977,284],[-875,284],[-825,282.2],[-773,278.5],[-703,271.2],
-  [-640,267.7],[-591,265.2],[-580,257.3],[-568,253],[-552,250.7],[-535,248.9]]
+// Osney inset. The dotted kerbs converge on the iron span. The
+// stone walks on the bridge continue at full width onto each bank.
+export const botley=profiledStreet([
+  [-977,284,9.7,2,2],[-875,283.9,8.3,1.56,1.47],
+  [-848,282.96,7.42,1.57,1.38],[-835,282.52,7.15,1.54,1.29],[-825,282.2,7.31,1.55,1.4],
+  [-797,280.18,7.8,1.58,1.46],[-773,278.5,7.9,1.65,1.46],[-734,273.95,8.6,1.74,1.74],
+  [-716.91,272.29,7.73,1.46,1.46],[-671.05,268.66,7.73,1.46,1.46],
+  [-653,268.2,8.6,1.74,1.74],[-640,267.7,8.98,1.63,1.62],[-610,265.6,8.86,1.55,1.61],[-591,264.54,9.4,1.8,1.67],
+  [-580,256.5,9.2,1.57,1.76],[-574.4,254.62,8.6,1.5,1.89],
+  [-568,253.57,8.81,1.45,1.89],[-552,251.21,9.35,1.42,1.89],[-535,248.9,9.7,1.45,1.89]
+],true)
 // NLS OS Osney inset, SP 502 060. Fit the terrace runs and the
 // convex bank separately. The river walk widens below North Street.
 // The footway split is inferred where the plate shows only plot lines.
 export const eastStreet=profiledStreet([
-  [-697.6,271,5.25,1.64,1.87],[-699.4,294.3,5.4,1.76,2.21],[-697.3,321,5.5,2.36,3.36],
-  [-694.6,350,5.6,2.77,3.31],[-690.8,385,5.6,2.87,2.93],[-688.6,405,5.5,2.97,3.42],
-  [-686.5,432,5.4,3.25,3.06],[-686.3,448,5.3,3.26,2.57],[-687.2,476,5.2,2.76,3.15],
-  [-690.6,499,5.2,2.51,2.72],[-692.7,522.5,5.25,2.16,2.24]
+  [-699.4,294.3,5.4,1.76,1.74],[-697,321,5.3,2.11,2.36],
+  [-694.2,350,5.4,2.38,2.39],[-690.9,385,5.4,2.4,2.71],[-688.6,405,5.3,2.51,2.79],
+  [-685.7,432,4.8,1.84,1.89],[-684.6,448,4.3,1.38,1.49],[-684.49,460,4.2,1.35,1.33],[-685.26,469,4.34,1.62,1.43],
+  [-686.2,476,4.7,1.8,1.94],[-687.86,494,4.8,2.1,1.38],[-692.7,522.5,5.25,2.16,2.24]
 ],true)
 export const bridgeStreet=profiledStreet([
-  [-773,278.5,5.4,1.35,1.35],[-773,289,5.4,1.35,1.35],[-771.8,297.9,5.4,1.81,1.83],
-  [-768.7,322,5.5,1.89,1.75],[-766.5,340,5.4,1.73,1.62],[-765.5,350,5.4,1.62,1.52],
-  [-761.9,388,5.4,1.99,1.79],[-759,412,5.4,1.58,1.52],[-756.2,438,5.5,1.61,1.85],
-  [-753.5,464,5.6,1.98,2.05],[-750.3,495,5.6,2.18,1.79],[-747,527.8,5.5,1.86,1.72],
-  [-735.4,596.7,5.4,1.46,1.36]
+  [-773,278.5,3.62,1.04,1.04],[-773,289,3.62,1.04,1.04],[-773,297.2,3.62,1.04,1.04],
+  [-772.48,300.23,4.41,1.22,1.21],[-770.88,305,4.4,1.35,1.26],[-769.54,317.9,4.43,1.29,1.37],
+  [-768.7,322,4.79,1.51,1.34],[-766.61,340,4.71,1.46,1.28],[-765.6,350,4.67,1.39,1.35],
+  [-761.88,388,4.56,1.41,1.36],[-760.37,401,4.66,1.39,1.43],
+  [-759.14,412,4.67,1.46,1.36],[-756.36,438,4.9,1.65,1.32],
+  [-753.42,464,4.94,1.66,1.32],[-750.65,490,5,1.72,1.25],[-749.36,504,4.8,1.61,1.18],
+  [-749.24,514,4.66,1.22,1.66],[-748.53,521.4,4.76,1.31,1.75],[-747.53,527.8,5.08,1.43,1.72],[-747.11,536.8,4.77,1.12,1.52],
+  [-746.36,549.1,4.86,1.27,1.58],[-745.7,557.1,5.3,1.67,1.6],[-744.7,564,5.4,1.59,1.7],[-735.12,596.7,5.22,1.43,1.34]
 ],true)
-const west=profiledStreet([
-  [-771.8,297.9,5.5,1.7,1.6],[-787,298.6,5.5,1.65,1.23],[-794.2,303.5,5.4,1.7,1.26],
-  [-813.7,327,5.3,1.61,1.39],[-822.9,340.1,5.2,1.46,1.44],[-830.2,354,5.2,1.51,1.46],
-  [-833.9,366,5.3,1.85,1.61],[-833.2,386,5.4,1.98,1.67],[-830.7,420,5.7,1.69,2.09],
-  [-826.7,461,5.8,1.78,1.61],[-824.4,486,5.8,2.16,1.6],[-822.4,512,5.6,2.86,1.54],
+// The centre shifts east opposite the riverside plots, then follows
+// the stagger at the rear lane below Swan Street. Kerb split inferred.
+export const westStreet=profiledStreet([
+  [-772.48,300.23,4.33,1.31,1.13],[-777,300.14,4.26,1.35,1.15],[-787,298.6,5.5,1.65,1.23],[-794.2,303.5,5.4,1.7,1.26],
+  [-814.2,325.5,4.95,1.36,1.39],[-824,339.6,4.86,1.31,1.44],[-830.1,354,4.93,1.36,1.46],
+  [-834.3,366,4.8,1.34,1.61],[-833.63,377,4.9,1.38,1.56],[-832.8,386,5,1.55,1.61],
+  [-831.56,404,4.9,1.53,1.33],[-829.62,421,4.8,1.64,1.28],[-828.1,438,4.9,1.39,1.68],
+  [-826.33,461,5.1,1.94,1.51],[-824.67,475,4.87,1.73,1.26],[-824,486,5.1,2.15,1.34],[-821.45,512,5.1,3.12,1.57],
   [-822.4,537,5.4,1.86,1.52]
 ],true)
 const mill=[[-601,265.7],[-595.1,302.4],[-590.1,338],[-584,365.9],[-578,404],[-565,486.5],[-561.1,514.5]]
 const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
   [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
 export const osneyRoads=[
-  [botley,9.7,true],[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
+  botley,[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
   // Access to the parish school, St Frideswide's and the vicarage.
   [[[-864,284],[-864.2,297],[-859,302],[-858,307]],2.12,false],
   [[[-948,431],[-928,432],[-922,432]],2.16,false],
@@ -61,15 +80,27 @@ export const osneyRoads=[
   [[[-561.1,514.5],[-572,522],[-581,548],[-591,568],[-602,587],[-611,598]],4.55,false],
   [[[-591,568],[-605,574],[-622,570]],2.8,false],
   // Riverside path, sluice and lock approaches on the Osney sheet.
-  [[[-692.7,522.5],[-686.5,526],[-683,551],[-685,580],[-683.5,598.93]],1.84,false],
-  [[[-735.4,596.7],[-716,598],[-705,597.5],[-684,599],[-666,593],[-664,606],[-662,620],[-643,640],[-631,656],[-631,666],[-642,684],[-639,693],[-607,724]],1.87,false],
-  [[[-662,620],[-665,621],[-669,632]],1.58,false],
+  [[[-692.7,522.5],[-686.5,526],[-694.7,551],[-709.8,577],[-716.4,597.8]],1.84,false],
+  [[[-735.12,596.7],[-716,598],[-705,597.5],[-684,598.4],[-676.2,610.7],[-664.5,619],[-657.2,623],[-645.6,639],[-635.9,653.6],[-631,666],[-642,684],[-639,693],[-607,724]],1.87,false],
+  [[[-664.5,619],[-665,621],[-669,632]],1.58,false],
   [[[-622,594],[-637,599.3],[-641,595.2],[-648,585]],1.73,false],
   [[[-646,624],[-630,646],[-619,649],[-611,643]],1.81,false],
-  eastStreet,bridgeStreet,west,
-  [[[-771.8,297.9],[-735,296],[-699.4,294.3]],5.2,true],
-  [[[-822.4,537],[-747,527.8],[-692.7,522.5]],6.3,true],
-  [[[-826.7,461],[-853,462.2],[-883.5,464.2],[-899,462],[-958,452]],5.2,true],
+  eastStreet,bridgeStreet,westStreet,
+  // The short cul-de-sac is later than the southern OS strip. Earth
+  // centreline, inferred kerbs. Leave the pair's entrance open at the end.
+  profiledStreet([[-745.7,557.1,4.5,1.23,1.29],[-767,560.1,4.4,1.21,1.28],[-780,563.5,4.3,1.31,1.32]],true),
+  [[[-713,277.3],[-709.6,291.8],[-709,294.8]],1.64,false],
+  // The Manor House stands closer to the kerb than the railed bays
+  // to its east. Keep the north walk connected to the footbridge.
+  profiledStreet([[-772.48,300.23,4.1,1.14,1.17],[-766.5,299.19,4.61,1.42,1.38],
+    [-755,297.96,4.74,1.45,1.52],[-735,296,5.2,1.58,1.55],
+    [-709,294.8,5.2,1.47,1.42],[-699.4,294.3,5.2,1.52,1.44]],true),
+  // South Street, south kerb tight to the gabled terrace walls.
+  profiledStreet([[-822.4,537,5.55,1.86,1.42],[-798.6,533.46,5.17,2.09,1.23],
+    [-754.1,528.83,5.07,2.31,1.29],[-747.53,527.8,5.22,1.81,1.49],
+    [-718,524.63,5.66,1.78,1.65],[-692.7,522.5,5.25,2.04,1.6]],true),
+  profiledStreet([[-826.33,461,4.3,1.05,1.42],[-853,461.76,4.18,1.09,1.36],
+    [-875,463.38,4.13,1.05,1.24],[-883.5,464.2,4.46,1.24,1.24],[-899,462,5.2,1.38,1.38],[-958,452,5.2,1.38,1.38]],true),
   [mill,6.76,true],
   [[[-584,365.9],[-628.5,376.1],[-669.9,381.3]],5.44,true],
   [[[-628.5,376.1],[-621.4,420.2],[-616,462.1]],5.1,true],
@@ -79,7 +110,7 @@ export const osneyRoads=[
   // Rear access to the timber yards and the two breaks in Arthur Street.
   [[[-595.1,302.4],[-607,303.2],[-622.4,305.3],[-631.8,306.1]],2.38,false],
   [[[-616,462.1],[-628.2,464.1],[-655.3,468.1]],2.13,false],
-  [[[-879.5,488.6],[-850.8,487.4],[-824.2,486]],1.69,false],
+  [[[-879.5,488.6],[-850.8,487.4],[-824,486]],1.69,false],
   [[[-797,280.6],[-798.9,225],[-803.5,116],[-809,-32]],2.15,false],
   [[[-743.3,275.6],[-746.5,207],[-752.2,81.5],[-739,-39]],2.15,false],
   [[[-752.2,81.5],[-718.4,82.2],[-709,-39]],1.92,false],
@@ -90,7 +121,12 @@ export const osneyRoads=[
 ]
 
 // Give the carriageway, stone footways and handrails one level over the river.
-const deckLevel=58.65-64,turn=.079,cos=Math.cos(turn),sin=Math.sin(turn)
+// 1929 Thames Survey (transcribed at thames.me.uk/s01770.htm)
+// gives 8 ft 9 in headway before the 1932 pipeline. Use as a proxy
+// for 1909 at the EA 56.14 m pool. Allow for the deck and rib flange.
+const deckLevel=56.14-64+8.75*.3048+.516,turn=.079,cos=Math.cos(turn),sin=Math.sin(turn)
+const footYaw=-1.34,footDrop=2.71,footLength=17.5
+function footLevel(u){return deckLevel+.12-footDrop*u/footLength}
 // Short spans over the backwater at Bridge Street and Swan Street.
 // Deck heights and simple timber parapets are inferred from the approaches.
 const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,.052,19,5.6,-7.15]]
@@ -102,17 +138,65 @@ export function osneyDeck(a,b){
     if(Math.abs(u*c-v*s)<=length/2&&Math.abs(u*s+v*c)<=width/2)return h
   }
   const x=a+688,z=b-270
-  if(Math.abs(x*cos-z*sin)>17)return null
+  const along=(a+713)*Math.cos(footYaw)-(b-277.3)*Math.sin(footYaw)
+  const cross=(a+713)*Math.sin(footYaw)+(b-277.3)*Math.cos(footYaw)
+  if(along>=0&&along<=footLength&&Math.abs(cross)<=.88)return footLevel(along)
+  const u=x*cos-z*sin
+  if(u< -29||u>17)return null
   const v=Math.abs(x*sin+z*cos)
-  return v<=5.325?deckLevel+(v>3.865?.12:0):null
+  return v<=5.56?deckLevel+(v>3.865?.12:0):null
+}
+// Keep procedural hedges and tree trunks outside the crossings and
+// the narrow space between East Street and the surveyed waterline.
+export function osneyWalk(a,b){
+  if(a< -760||a> -620||b<240||b>535)return false
+  if(Math.abs(b-270+.079*(a+688))<8)return true
+  if(a> -716&&a< -706&&b>=275&&b<298)return true
+  const line=eastStreet[0]
+  for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1],[X,Z]=line[i]
+    if(b>=z-2&&b<=Z+2&&Math.abs(a-x-(X-x)*(b-z)/(Z-z))<6.5)return true
+  }
+  return false
 }
 export function gradeOsney(){
   gradeBotley()
-  gradeTerrain(-725,250,-650,290,(x,z,h)=>{
+  // OS XXXIII.14, Mill Cottage and the lock keeper's plot. The EA
+  // 1 m DTM puts the two door yards around 56.8–57.0 m. Keep their
+  // sills above the pool without flattening the neighbouring channels.
+  for(const [x,z,w,d,y] of [[-641.7,606.8,10.25,5,-7.14],[-662.6,639.4,7.3,4.9,-7.08]]){
+    gradeTerrain(x-16,z-16,x+16,z+16,(X,Z,h)=>{
+      const [a,b]=grid(X,Z)
+      const u=(a-x)*.552+(b-z)*.834,v=(a-x)*.834-(b-z)*.552
+      const edge=Math.max(Math.abs(u)-w,Math.abs(v)-d)
+      return T.MathUtils.lerp(Math.max(h,y),h,T.MathUtils.smoothstep(edge,0,2.6))
+    })
+  }
+  // The four-metre terrain grid otherwise drops the ends of the
+  // sluice and weir paths into the pools. Grade the landings only.
+  for(const [a,b] of [[-717.4,598.1],[-703.4,597.5],[-684.7,597.3],[-675.5,611.8]]){
+    gradeTerrain(a-6,b-6,a+6,b+6,(x,z,h)=>{
+      const [u,v]=grid(x,z),r=Math.hypot(u-a,v-b)
+      return T.MathUtils.lerp(Math.max(h,-7.14),h,T.MathUtils.smoothstep(r,2.4,5.4))
+    })
+  }
+  // Bridge Street. The timber deck meets the bank before the rails
+  // reach either junction. Keep the middle of the backwater open.
+  gradeTerrain(-782,272,-764,305,(x,z,h)=>{
+    const [a,b]=grid(x,z),u=Math.abs(a+773),v=Math.abs(b-289)
+    if(v<4.8)return h
+    const blend=T.MathUtils.smoothstep(Math.max(u-3,v-10),0,5)
+    return T.MathUtils.lerp(-6.88,h,blend)
+  })
+  gradeTerrain(-737,250,-650,296,(x,z,h)=>{
     const [a,b]=grid(x,z)
-    const u=Math.abs(a+688),v=Math.abs(b-270+.079*(a+688))
-    if(u>36||v>15)return h
-    const blend=Math.max(0,(u-21)/15,(v-9.6)/5.4,Math.min(1,(15-u)/5))
+    const u=(a+688)*cos-(b-270)*sin,v=Math.abs((a+688)*sin+(b-270)*cos)
+    if(u< -48||u>36||v>15)return h
+    // Leave both waterways clear. The cutwaters, island pier and
+    // abutments carry the road independently of the terrain grid.
+    if(u> -26&&u<10)return v<7?Math.min(h,-8.48):h
+    if(v>7&&u< -26&&b>278)return h
+    const blend=Math.min(1,Math.max(0,(u-19)/17,(-30-u)/18,(v-6)/8))
     return h+(deckLevel-.004-h)*(1-blend)
   })
 }
@@ -155,7 +239,8 @@ export function osney(s){
     entrance(box,u,.14,1,2.08,col,ash,.18)
     box(u,2.483,.062,1.23,.324,.17,ash)
     box(u,2.488,.178,.97,.213,.064,glass)
-    box(u,.062,.25,1.31,.236,.62,ash)
+    box(u,.038,.144,1.26,.184,.41,ash)
+    g.obstacle(u,.144,1.26,.41)
     if(arch)for(let j=0;j<9;j++){
       const a=(j+.5)*pi/9
       box(u+.607*Math.cos(a),2.43+.327*Math.sin(a),.132,.214,.168,.204,cream,0,Math.atan2(-.327*Math.cos(a),.607*Math.sin(a)))
@@ -188,7 +273,7 @@ export function osney(s){
     s.box((x+X)/2,h/2-.16,(z+Z)/2,L,h+.32,w,col,yaw)
     if(solid)s.obstacle((x+X)/2,(z+Z)/2,L,w,yaw)
   }
-  function backPlot(g,u,pitch,depth,entry,c,d,last){
+  function backPlot(g,u,pitch,depth,entry,c,d,last,swan){
     const a=g.point(u-pitch/2,-depth),b=g.point(u+pitch/2,-depth)
     const len=lengths(mix(a,b,.5),mix(c,d,.5))
     if(len<1.45)return
@@ -216,16 +301,16 @@ export function osney(s){
     divide(c,d,.89,.16,sample(boundary))
     if(last)divide(b,d,1.04,.16,sample(boundary))
     if(len>4.2){
-      const extension=Math.min(len*.56,2.1+rand()*2.73)
-      const w=Math.min(pitch*.48,2.38),H=rand()>.82?4.66:2.64+rand()*.46
+      const extension=swan?4.3:Math.min(len*.56,2.1+rand()*2.73)
+      const w=Math.min(pitch*.48,2.38),H=swan?3.06:rand()>.82?4.66:2.64+rand()*.46
       const U=u+Math.sign(entry-u)*(pitch-w-.2)/2
       g.box(U,H/2-.49,-depth-extension/2,w,H+.98,extension,sample([brick,red,stock]))
       g.box(U,H+.098,-depth-extension/2,w+.22,.16,extension+.29,slate,0,0,-.115)
       g.box(U,H-.43,-depth-extension-.051,.787,.617,.104,glass)
-      g.obstacle(U,-depth-extension/2,w,extension)
+      g.block(U,-depth-extension/2,w,extension)
       if(H>4)g.box(U,1.12,-depth-extension-.08,.95,2.23,.14,sample(paint))
     }
-    if(len>9&&rand()<.42){
+    if(!swan&&len>9&&rand()<.42){
       const [x,z]=point(entry>u?.7:.3,1-1.26/len)
       const yaw=Math.atan2(c[1]-d[1],d[0]-c[0])
       s.box(x,.868,z,1.72,2.12,1.9,sample(boundary),yaw)
@@ -248,12 +333,12 @@ export function osney(s){
       const {box}=g,W=w*m-(pair&&m===2?.66:0),pitch=W/m,r=.302*d
       shell(g,W,d,h,r,c)
       const accent=c===stock?red:stock
-      if(style)box(0,2.94,.049,W,.154,.15,accent)
+      if(band||bay)box(0,2.94,.049,W,.154,.15,accent)
       if(band||pair)for(const y of [2.32,h-.47])box(0,y,-.054,W,.103,.14,accent)
       for(let j=0;j<m;j++){
         const u=(j+.5)*pitch-W/2,k=(j+i)%2?-1:1,win=u-k*pitch*.19,entry=u+k*pitch*.26
         const colour=paint[Math.floor(rand()*paint.length)],tall=h>7.6
-        door(g,entry,colour,style!=='')
+        door(g,entry,colour,band||bay)
         for(const [l,r] of [[u-pitch/2,entry-.5],[entry+.5,u+pitch/2]]){
           box((l+r)/2,.271,.019,r-l,.294,.107,red)
           if(band||pair)box((l+r)/2,1.12,-.054,r-l,.103,.14,accent)
@@ -267,12 +352,18 @@ export function osney(s){
         for(let l=1;l<=(tall?2:1);l++){
           const y=l*(tall?h/3:h/2)+1.383
           sash(g,win,y,0,1.047,l===2?1.17:1.361)
-          if(pitch>4.75||style==='pair')sash(g,entry,y,0,.801,1.17)
+          if((pitch>4.75&&style!=='stone')||pair)sash(g,entry,y,0,.801,1.17)
         }
         if(band||pair)for(let l=-2;l<=2;l++)
           box(win+.26*l,5.232-.022*l*l,.133,.222,.173,.106,accent,0,-l*.095)
+        if(style==='swan'){
+          for(let t=-2;t<=2;t++)box(win+t*.264,2.57-.018*t*t,.148,.253,.15,.114,red,0,-t*.119)
+        }
         if(j%2===0)stack(g,u+pitch*.37,h+r,-d*.52,brick)
-        if(j%2===0)g.cyl(u-pitch*.48,h/2,.145,.043,.053,h,iron,6)
+        if(j%2===0){
+          g.cyl(u-pitch*.48,h/2,.145,.043,.053,h,iron,6)
+          g.obstacle(u-pitch*.48,.145,.106,.106)
+        }
         for(const y of [1.53,4.08]){
           box(win,y,-d-.054,1.036,1.298,.139,cream)
           box(win,y,-d-.136,.88,1.133,.062,glass)
@@ -281,7 +372,7 @@ export function osney(s){
         if(rear){
           const index=i+j
           const end=t=>[rear[0]+(rear[2]-rear[0])*t/n,rear[1]+(rear[3]-rear[1])*t/n]
-          backPlot(g,u,pitch,d,entry,end(index),end(index+1),index===n-1)
+          backPlot(g,u,pitch,d,entry,end(index),end(index+1),index===n-1,style==='swan')
         }
         if(bay){
           box(win,.347,2.31,pitch*.55,.83,.173,c)
@@ -297,56 +388,13 @@ export function osney(s){
       i+=m
     }
   }
+  osneyEast(s,row)
+  osneyBridgeStreet(s,row)
+  osneySouth(s,row)
+  osneyWest({row,frontage,shell,sash,door,stack})
+
   // The last four numbers, when present, are the two rear boundary corners.
-  // Osney Town. Bridge Street, East Street and West Street run with
-  // the bend of the cut. Keep the breaks for stabling and the river steps.
   const houses=[
-    [-730,300,-748.6,301.5,4,stock,5.87,7.66,'band',[-728,331,-747,333]],
-    [-753.8,303,-766.7,303.5,2,ash,6.24,10.58,'',[-752,334,-764,335]],
-    [-704.4,320.8,-705.7,303.1,1,cream,8.5,11.4,'bay',[-718,324,-719,304]],
-    [-696.5,389.6,-700.7,351,8,stock,5.51,7.9,'',[-727,392,-731.2,354]],
-    [-701.1,350.7,-701.7,329.5,4,red,5.67,7.11,'band',[-731.2,354,-733,332]],
-    [-695.6,405.3,-696.4,390.1,3,cream,5.6,6.41,'',[-725.5,409,-727,392.4]],
-    [-691.6,447.8,-694.1,417.4,6,brick,5.67,7.2,'band',[-722.1,451,-724.9,420.7]],
-    [-693,460.4,-692,448.2,2,stock,5.67,7.93,'',[-721.4,463,-722.1,451]],
-    [-693.6,475,-693.4,464.3,2,ash,5.81,7.1,'',[-720.2,477,-721.3,466]],
-    [-696.1,499.6,-693.9,475.2,5,red,5.69,7.9,'',[-718.5,501,-720.2,477]],
-    // Bridge Street east, including the narrow yards behind East Street.
-    [-761.4,349.3,-757.1,388.5,8,stock,5.83,7.17,'',[-733.5,346,-728.4,385.5]],
-    [-757,388.5,-754.8,411.5,5,brick,5.63,7.7,'',[-728.4,385.5,-726.6,408.6]],
-    [-754.6,411.8,-753.1,418.2,1,ash,5.93,11.2,'',[-726.6,408.6,-726.1,415.2]],
-    [-753.1,418.2,-751.4,447.2,6,red,5.79,7.67,'band',[-726.1,415.2,-723.7,444]],
-    [-751.2,447.3,-748.6,462.7,3,brick,5.73,8.9,'',[-723.7,444,-722.4,459.9]],
-    [-748.5,462.8,-745.3,501.2,8,stock,5.73,7.5,'',[-722.4,459.9,-719.9,498.1]],
-    // West frontage and the exposed side of the school plot.
-    [-770.6,339.6,-772.6,325.1,3,red,5.5,7.4,'',[-801.5,343,-802.8,330]],
-    [-769.5,353.5,-770.6,339.6,3,cream,5.6,7.73,'',[-800.4,357,-801.5,343]],
-    [-766.4,388.2,-769.4,353.5,7,stock,5.64,7.8,'',[-796.8,391.2,-800.4,357]],
-    [-763,411.6,-766.4,388.2,5,brick,5.59,7.54,'',[-794.5,415.4,-796.8,391.2]],
-    [-761.1,428.2,-763,411.6,4,stock,5.5,7.4,'',[-793.2,431.6,-794.5,415.4]],
-    [-758,454.6,-761,428.2,5,red,5.88,8.26,'band',[-790.4,458.4,-793.2,431.6]],
-    [-755.3,480.5,-758,454.6,5,brick,5.75,7.58,'',[-788,483.6,-790.4,458.4]],
-    [-753.7,505.1,-755.3,480.5,5,stock,5.61,7.6,'',[-785.7,508,-788,483.6]],
-    // West Street. Narrow triangular lots at the northern bend.
-    [-811.1,329.4,-819.7,342,3,ash,5.54,7.8],
-    [-820,342.3,-829.1,364.2,5,brick,5.69,8,'',[-801.8,338.1,-799.8,361.4]],
-    [-829.1,364.3,-826.2,394.5,6,red,5.75,8.2,'',[-799.8,361.4,-796.7,391.2]],
-    [-826.2,394.6,-823.6,428.5,7,stock,5.7,8.14,'',[-796.7,391.2,-793.6,425.3]],
-    [-823.6,428.5,-820.5,458.5,6,brick,5.62,7.44,'',[-793.6,425.3,-791,455.5]],
-    [-820.5,458.5,-818.3,478.8,4,cream,5.66,9,'',[-791,455.5,-788.9,475.8]],
-    [-818.2,478.8,-814.9,512.3,7,stock,5.53,7.61,'',[-788.9,475.8,-786.3,509.6]],
-    [-833.1,434,-836.2,396,8,stock,5.87,8.81,'band',[-862,436.3,-848.3,398]],
-    [-831.1,456.7,-832.8,437.3,4,red,5.89,9.53,'band',[-872.4,458.6,-862,439.7]],
-    [-828.4,483.3,-830.6,464.6,4,stock,5.65,9.14,'band'],
-    [-826.8,514.7,-829.3,488.3,5,brick,5.76,9.37,'band',[-850.5,516,-850.6,489.8]],
-    [-847.7,465.1,-878.8,467,6,red,5.55,8.46,'',[-846.4,485.8,-879.7,487]],
-    // South Street and its continuation towards the weir.
-    [-817.8,530.2,-754.3,522.9,13,ash,7.94,8.51,'band'],
-    [-744.2,521.4,-713.8,517.3,6,cream,7.89,8.82],
-    [-753.6,533.4,-816.3,540.2,13,brick,5.78,8.93,'band',[-748.2,557.9,-813.7,561.5]],
-    [-697.4,527.6,-742.5,532.7,9,stock,5.48,8.24,'',[-700.4,542,-738.7,548.9]],
-    [-739,591.2,-745,563.7,6,red,5.42,8.82,'',[-752.5,594.1,-759.9,566.7]],
-    [-738.7,559.6,-731.2,590,6,brick,5.61,8.73,'',[-723.4,555.6,-717.2,586.6]],
     // Castle's Mill Street houses and the railway-facing ends.
     [-590,279.3,-585.4,312.2,7,stock,5.5,7.89,'',[-555.7,276.7,-548.8,307.2]],
     [-585.4,312.2,-580.8,340.6,6,red,5.54,7.56,'',[-548.8,307.2,-542.3,334.3]],
@@ -368,11 +416,13 @@ export function osney(s){
     [-571.1,271.8,-589.4,273.5,3,brick,7.92,7.33,'band'],
     // 1877–86 Cripley estate. East and west faces of Abbey Road.
     [-617.1,-58.5,-611,35.5,18,brick,6.1,9.31,'pair',[-601,-58.8,-594.7,34.9]],
-    [-623.1,22.6,-629.4,-57.1,16,stock,6.02,8.87,'pair',[-639,19.1,-644.6,-56.1]],
-    [-640.5,66,-623.1,22.6,8,red,6.05,9.43,'pair',[-660.8,57.7,-639,19.1]],
+    // OS Osney, west plots terminate inside the riverside path.
+    // Keep the boundary clear through the northern bend.
+    [-623.1,22.6,-629.4,-57.1,16,stock,6.02,8.87,'pair',[-636.8,19.1,-644.6,-56.1]],
+    [-640.5,66,-623.1,22.6,8,red,6.05,9.43,'pair',[-657.4,57.7,-636.8,19.1]],
     [-645.3,78.7,-640.8,66.4,2,ash,6.03,10.32],
-    [-662.5,126.9,-650.1,93.4,6,brick,6.18,9.81,'pair',[-687,121.2,-672,84.2]],
-    [-661.8,150.5,-662.5,128.1,4,stock,6.16,9.33,'pair',[-688,151.7,-687,122.8]],
+    [-662.5,126.9,-650.1,93.4,6,brick,6.18,9.81,'pair',[-684.9,121.2,-669.1,84.2]],
+    [-661.8,150.5,-662.5,128.1,4,stock,6.16,9.33,'pair',[-688,151.7,-684.9,122.8]],
     [-659,170.1,-661.6,156.1,2,red,6.27,10.75,'pair',[-684.9,172.3,-687.1,158.9]],
     [-630.6,77.2,-641.7,102.5,5,brick,5.98,9.73,'pair',[-620.2,80.4,-623.2,108.4]],
     [-641.7,102.5,-649.9,133,6,brick,6.05,8.83,'pair',[-623.2,108.4,-622.4,131]],
@@ -411,11 +461,11 @@ export function osney(s){
   allotments([-795,269],[-747,265],[-801,86],[-755,86],22)
   allotments([-801,80],[-755,80],[-805,-27],[-742,-32],14)
   allotments([-748,79],[-722,79],[-736,-34],[-713,-33],14)
-  allotments([-746,264],[-703,260],[-749,143],[-713,143],15)
+  allotments([-746,264],[-716,253],[-749,143],[-713,143],15)
   allotments([-749,141],[-713,141],[-749,86],[-699,86],7)
   // The hedgerow follows the outer ditch, leaving the field entrances open.
   for(const line of [[[-858,-25],[-854,63],[-850,151],[-845,274]],
-    [[-749,-36],[-785,-32],[-854,-25]],[[-717,139],[-709,190],[-704,252]],
+    [[-749,-36],[-785,-32],[-854,-25]],[[-717,139],[-711,190],[-713,251]],
     [[-846,399],[-857,424],[-873,458]],[[-737,601],[-782,580],[-809,565]]]){
     for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i],n=Math.ceil(lengths(a,b)/5)
@@ -434,33 +484,6 @@ export function osney(s){
   gardens.receiveShadow=true
   s.add(gardens)
 
-  function inn(a,b,A,B,d,h,name,paint){
-    const g=frontage(a,b,A,B),W=Math.hypot(A-a,B-b)
-    shell(g,W,d,h,d*.289,ash)
-    g.box(0,1.63,.06,W-.08,3.31,.25,paint)
-    door(g,0,paint,false)
-    const n=W>14?3:2
-    for(const k of both){
-      for(let i=0;i<n;i++){
-        const u=k*(.9+(W/2-1.1)*(i+.5)/n)
-        sash(g,u,1.664,.19,(W/2-1.1)/n-.38,1.72)
-        sash(g,u,4.589,.038,1.24,1.57)
-        if(h>8)sash(g,u,7.39,.038,1.18,1.27)
-      }
-      stack(g,k*(W/2-.71),h+d*.289,-d*.5,brick)
-      const end=placed(g,k*W/2,-d/2,k*pi/2,0)
-      for(const u of [-d*.23,d*.23])for(const y of [1.62,4.56])sash(end,u,y,0)
-      end.box(0,3.13,.09,d,.39,.29,paint)
-    }
-    g.box(0,3.22,.261,W+.16,.751,.369,paint)
-    for(const y of [2.837,3.62])g.box(0,y,.307,W+.24,.111,.429,cream)
-    g.sign(name,0,3.235,.469,Math.min(W-.39,8.26),.687,paint,'#ecd094')
-    g.box(-W*.39,4.4,.886,.082,.109,1.92,iron)
-    g.box(-W*.39,3.68,1.28,.128,1.132,.939,paint)
-    for(const k of both)g.sign('ALES',-W*.39+k*.074,3.69,1.28,.919,.534,paint,cream,k*pi/2)
-  }
-  inn(-773.78,317.56,-774.94,304.31,9.31,6.19,'HOLLY BUSH INN','#2c4433')
-  inn(-711.96,516.62,-697.31,515.47,9.02,6.43,'THE WATERMAN','#484155')
   row(-665.36,261.84,-649.83,260.05,2,ash,6.24,10.76,'band')
   function works(a,b,A,B,d,h,n,material=red){
     const g=frontage(a,b,A,B),w=Math.hypot(A-a,B-b)
@@ -494,14 +517,6 @@ export function osney(s){
     const g=placed(s.level(-661,183+j*7),-661+j*.84,183+j*7,.128,0)
     for(let i=0;i<7;i++)g.box(0,.11+i*.186,0,8.16-rand(),.158,1.434,'#ad7951')
   }
-  // Baptist Sunday school on Bridge Street (1864).
-  const school=works(-754.46,514.3,-755.38,505.72,20.81,4.46,3,brick)
-  school.sign('SUNDAY SCHOOL',0,4.17,.249,4.76,.594,iron,cream)
-  for(const k of both){
-    const side=placed(school,k*4.32,-10.41,k*pi/2,0)
-    for(let i=-2;i<=2;i++)sash(side,i*3.65,2.32,0,1.74,2.71)
-  }
-  works(-804.7,518.51,-784.89,516.42,4.21,2.59,4)
   // The sorting office on the later sheet replaced the industrial plots
   // in 1930. Oxford Preservation Trust, Heritage Walks 4, p.25 describes
   // Hanley’s 1883 maltings, three working floors and two barley lofts.
@@ -539,60 +554,133 @@ export function osney(s){
   for(const [x,z,t,length,width,h] of spans){
     const base=s.level(x,z),f=placed(base,x,z,t,h-base.height)
     f.box(0,-.12,0,length,.24,width,'#95866e')
+    const railLength=x===-773?10.6:length
     for(const k of both){
       const v=k*width/2
-      for(let i=-4;i<=4;i++)f.box(i*length/8,.37,v,.145,1.19,.145,'#524638')
-      for(const y of [.45,.93])f.box(0,y,v,length+.13,.105,.12,'#766650')
-      f.obstacle(0,v,length,.16)
+      for(let i=-4;i<=4;i++)f.box(i*railLength/8,.37,v,.145,1.19,.145,'#524638')
+      for(const y of [.45,.93])f.box(0,y,v,railLength+.13,.105,.12,'#766650')
+      f.obstacle(0,v,railLength,.16)
     }
   }
   const base=s.level(-688,270)
   const deck=placed(base,-688,270,turn,deckLevel-base.height-.133)
-  // W. H. White's 1888 arch. ADS 1004829 (2021–22 survey) records
-  // six ribs on dressed abutments. Macfarlane's loop casting and the
-  // Local Board tablet follow Oxford History, Town and Gown, Osney
-  // Bridge. The small armorial devices are simplified at this scale.
-  const metal='#696b68',rim='#8a877c'
-  for(const k of both){
-    masonry(deck,k*13.5,-1.34,0,7,2.89,10.64,'#897e70',0,'ashlar')
-    deck.box(k*13.5,-1.15,0,7.52,.4,10.88,ash)
-    deck.box(k*13.5,-.14,0,7.28,.32,10.91,ash)
+  // W. H. White, 1888. Oxford directory, Seven Bridges Road, 60 ft
+  // span. Thacker, The Stripling Thames (1909). OS lasher, sluice and
+  // F.B. Stantec ADS 1004829, OBO_BR_11–13, 30, 33–34. The 2021–22
+  // south face retains the six-rib span. Exclude the 1.91 m north
+  // extension for the 1932 pipe from the c.12.5 m Earth measurement.
+  // Paint, gate gear, timber walk and simplified arms are inferred.
+  const half=30*.3048,metal='#30405a',rim='#d4c9ab',rail='#d9d5c6'
+  for(const [left,right] of [[-29,-25],[-19.5,-18.5],[-13,-half],[half,17]]){
+    const x=(left+right)/2,w=right-left
+    masonry(deck,x,-1.87,0,w,3.83,10.68,'#918675',0,'ashlar')
+    deck.box(x,-1.54,0,w+.15,.23,10.95,ash)
+    deck.box(x,-.15,0,w+.17,.29,10.96,ash)
+    for(const k of both){
+      deck.box(x,-1.89,k*5.46,Math.min(w,.94),3.76,.36,'#a99c84')
+      deck.box(x,-.07,k*5.49,Math.min(w+.14,1.11),.21,.59,ash)
+    }
   }
+  for(const x of [-22.25,-15.75]){
+    for(let j=-11;j<11;j++){
+      const u=(j+.5)/4,soffit=-.89-2.65+Math.sqrt(2.78**2-u*u)
+      deck.box(x+u,soffit/2,0,.252,-soffit,10.62,'#776c5b')
+      for(const k of both){
+        const a=-Math.asin(u/2.78)
+        deck.box(x+u,soffit+.135,k*5.34,.26/Math.cos(a),.32,.21,ash,0,a)
+      }
+    }
+    for(let i=-7;i<=7;i++)deck.box(x+i*.36,-3.19,-3.85,.352,1.51,.14,'#523e30')
+    for(const y of [-2.54,-3.28])deck.box(x,y,-3.76,5.46,.15,.15,iron)
+    for(const k of both)deck.box(x+k*2.55,-1.48,-3.72,.15,2.97,.17,iron)
+  }
+  const arch=x=>-.248-1.81*(x/half)**2
   for(let i=0;i<6;i++){
     const z=(i-2.5)*1.94
-    const arch=x=>-.248-.0113*x*x
     for(let j=-10;j<10;j++){
-      deck.beam(j,arch(j),z,j+1,arch(j+1),z,.27,iron)
-      if(Math.abs(j)>2)deck.box(j,arch(j)/2,z,.109,-arch(j),.186,iron)
+      const a=j*half/10,b=(j+1)*half/10
+      deck.beam(a,arch(a),z,b,arch(b),z,.27,metal)
+      if(Math.abs(j)>2)deck.box(a,arch(a)/2,z,.109,-arch(a),.186,iron)
+      if(i<5&&j%4===0){
+        deck.beam(a,arch(a)+.09,z,a,-.09,z+1.94,.095,iron)
+        deck.beam(a,-.09,z,a,arch(a)+.09,z+1.94,.095,iron)
+      }
     }
-    deck.box(0,-.137,z,20.31,.228,.368,metal)
+    deck.box(0,-.137,z,2*half,.228,.368,metal)
   }
-  deck.box(0,.067,0,34,.14,10.65,'#94846c')
+  deck.box(-6,.067,0,46,.14,10.65,'#94846c')
+  // Timber walk from the south parapet to North Street, kept clear
+  // of the carriage road. East Street ends at the island corner.
+  const walk=placed(base,-713,277.3,footYaw,footLevel(0)-base.height)
+  const slope=-Math.atan2(footDrop,footLength)
+  for(let i=0;i<70;i++){
+    const u=footLength*(i+.5)/70
+    walk.box(u,-.07-u*footDrop/footLength,0,.246,.14,1.76,'#896e51',0,slope)
+  }
   for(const k of both){
+    for(const y of [-.2,.54,1.01])walk.beam(0,y,k*.84,footLength,y-footDrop,k*.84,.106,'#634b36')
+    for(let i=0;i<=10;i++)walk.box(footLength*i/10,.43-footDrop*i/10,k*.84,.105,1.21,.105,metal)
+    walk.obstacle(footLength/2,k*.84,footLength,.1)
     const z=5.26*k
-    deck.box(0,.142,k*4.58,34,.23,1.43,ash)
-    deck.box(0,.258,z,34,.4,.34,ash)
-    deck.obstacle(0,z,34,.38)
-    for(const y of [.49,1.38])deck.box(0,y,z,34,.092,.127,metal)
-    for(let j=-4;j<=4;j++){
-      const x=j*4.18
-      deck.box(x,.87,z,.147,1.16,.149,metal)
-      for(const y of [.62,1.29])deck.box(x,y,z,.196,.092,.201,rim)
-      deck.ball(x,1.48,z,.099,.122,.1,metal)
+    deck.box(-6,.142,k*4.58,46,.23,1.43,ash)
+    // Two open stone panels west and one east. Leave the landing
+    // through the south wall at the far end of the western culvert.
+    function parapet(left,right,panels){
+      const mid=(left+right)/2,w=right-left
+      deck.box(mid,.46,z,w,.48,.47,'#998b73')
+      deck.box(mid,1.37,z,w,.15,.55,ash)
+      deck.obstacle(mid,z,w,.46)
+      let start=left
+      for(const x of panels){
+        const end=x-.56
+        masonry(deck,(start+end)/2,1,z,end-start,.61,.46,'#aa9c82',0,'ashlar')
+        for(const d of [-.21,.21]){
+          deck.cyl(x+d,.98,z,.098,.076,.59,ash,8)
+          deck.ball(x+d,.93,z,.123,.173,.123,ash)
+          for(const y of [.75,1.24])deck.box(x+d,y,z,.25,.105,.27,ash)
+        }
+        start=x+.56
+      }
+      masonry(deck,(start+right)/2,1,z,right-start,.61,.46,'#aa9c82',0,'ashlar')
     }
-    for(let j=-40;j<40;j++){
-      const x=(j+.5)*.418
+    if(k>0)parapet(-29,-26.58,[])
+    parapet(k>0?-24.38:-29,-half,[-22.25,-15.75])
+    parapet(half,17,[13.3])
+    // Projecting dressed piers and pierced iron spandrels.
+    for(const side of both){
+      const x=side*(half+.67)
+      masonry(deck,x,-.99,k*5.48,1.34,5.08,.82,'#a4967d',0,'ashlar')
+      for(const y of [-.53,.01,.18,1.54])deck.box(x,y,k*5.48,1.49,.13,.98,ash)
+      for(let j=0;j<8;j++){
+        const a=side*(half-.52*j),b=a-side*.52
+        const h=arch(a)
+        deck.beam(a,h,z,b,arch(b),z,.29,metal)
+        deck.box(a,(h-.19)/2,z,.106,-.19-h,.17,metal)
+        for(const t of [0,1]){
+          const u=a+(b-a)*t
+          deck.beam(u,-.44,z,u+side*(t?-.11:.11),-.31,z,.11,metal)
+        }
+        deck.cyl(a,-.084,z+k*.16,.064,.064,.046,metal,8,0,pi/2)
+      }
+      deck.beam(side*(half-4.16),arch(half-4.16),z,0,arch(0),z,.26,metal)
+    }
+    deck.box(0,.035,z,2*half,.57,.26,metal)
+    for(const y of [-.235,.15,1.38])deck.box(0,y,z,2*half,.09,.34,metal)
+    deck.obstacle(0,z,2*half,.27)
+    for(const y of [.43,1.29])deck.box(0,y,z,2*half,.106,.14,rail)
+    for(let j=-22;j<22;j++){
+      const x=(j+.5)*half/22
       for(const m of both){
-        const h=.933+m*.218
+        const h=.866+m*.218
         for(let i=0;i<6;i++){
           const t=i*pi/6,T=t+pi/6
           deck.beam(x+.193*Math.cos(t),h+m*.186*Math.sin(t),z,
-            x+.193*Math.cos(T),h+m*.186*Math.sin(T),z,.055,metal)
+            x+.193*Math.cos(T),h+m*.186*Math.sin(T),z,.055,rail)
         }
-        for(const l of both)deck.beam(x+.193*l,h,z,x+.06*l,.933,z,.053,metal)
+        for(const l of both)deck.beam(x+.193*l,h,z,x+.06*l,.866,z,.053,rail)
       }
-      deck.cyl(x,.933,z,.076,.076,.122,rim,10,0,pi/2)
-      deck.cyl(x,.933,z,.052,.052,.139,'#9d4832',8,0,pi/2)
+      deck.cyl(x,.866,z,.076,.076,.122,rim,10,0,pi/2)
+      deck.cyl(x,.866,z,.052,.052,.139,'#9d4832',8,0,pi/2)
     }
     const plate=placed(deck,0,z,k<0?0:pi,0)
     plate.box(0,.946,.121,.714,.623,.116,'#927d50')
@@ -604,6 +692,6 @@ export function osney(s){
     plate.sign('OXFORD LOCAL BOARD',0,.798,.194,.649,.1,cream,iron)
     plate.sign('1888',0,.696,.194,.24,.081,'#927d50',iron)
   }
-  // Keep the island promenade unobstructed along the inside of the bend.
-  for(const [a,b] of [[-694,311],[-691.6,338],[-689,360],[-685,386],[-683.7,429],[-684.9,454],[-688.6,493],[-688.7,520],[-682,561],[-723,309],[-737,323],[-788,332],[-809,355],[-790,469],[-879,410],[-867,432],[-707,195],[-713,139],[-706,112],[-699,78],[-675,35],[-667,-4]])tree(s,a,b,8+rand()*6)
+  // Keep the river walk and both ends of the footbridge open.
+  for(const [a,b] of [[-723,309],[-737,323],[-788,332],[-809,355],[-790,469],[-879,410],[-867,432],[-707,195],[-713,139],[-706,112],[-699,78],[-675,35],[-667,-4]])tree(s,a,b,8+rand()*6)
 }

@@ -1,5 +1,6 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
+import {inValleyWater} from '../../water/valley.js'
 import {run,face,pitch,wall,passage,arch,opening,sash,door,stack,slate,cream,iron,oak,sides,pi} from '../central/highSouthStone.js'
 import {masonry} from './castle.js'
 import {range,loading,worksLight} from './thomasFabric.js'
@@ -104,6 +105,10 @@ function flourMill(m){
   const turbine=face(end,1.05,4.69)
   turbine.w=5.42
   range(turbine,4.78,3.43,1.64,'#8d513c',slate,1)
+  // OS Osney sheet, turbine house over the tailrace. Side cheeks
+  // carry the floor to the bed and leave the central outflow open.
+  turbine.box(0,-1.09,-2.39,5.42,.44,4.78,ash)
+  for(const k of sides)turbine.box(k*2.39,-2.06,-2.39,.64,2.06,4.78,'#857862')
   for(const k of sides)worksLight(turbine,k*1.27,1.83,1.37,1.61)
   const engine=face(m,-.63,-12.71,pi)
   engine.w=10.77
@@ -163,15 +168,20 @@ function abbey(m){
 
 // Crossing positions follow the 25-inch plate. Light timber spans are
 // inferred, as are the walkways alongside the sluice gates.
+const lockX=-641.9,lockZ=636.1,lockYaw=.622,coping=-7.23
 const spans=[
   [-629.2,596.6,.35,14.9,2.34,-7.03],
   [-607.4,637.3,.632,14.41,2.03,-7.32],
-  [-675.2,596.13,.339,16.72,2.28,-7.16],
+  [-680.1,604.55,-1.002,14.6,2.28,-7.16],
   [-710.4,597.8,.043,11.82,1.86,-7.11],
   [-637,675,1.01,20.51,2.15,-7.63]
 ]
 export function millDeck(a,b){
   if(a< -718||a> -596||b<586||b>686)return null
+  // Walk on the coping along both sides of the chamber.
+  const dx=a-lockX,dz=b-lockZ,c=Math.cos(lockYaw),s=Math.sin(lockYaw)
+  const across=Math.abs(dx*c-dz*s)
+  if(across>=2.56&&across<=4.12&&Math.abs(dx*s+dz*c)<=17.96)return coping
   for(const [x,z,t,w,d,y] of spans){
     const c=Math.cos(t),s=Math.sin(t),u=a-x,v=b-z
     if(Math.abs(u*c-v*s)<w/2&&Math.abs(u*s+v*c)<d/2)return y
@@ -201,7 +211,7 @@ function bridges(s){
 function lock(s){
   // Thames Conservancy 1905 rebuilding (Osney Town Conservation Area
   // Appraisal p 7). Chamber 113 ft 8 by 17 ft 3, thames.me.uk/s01760.
-  const f=level(s,-641.9,636.1,-7.23,.622)
+  const f=level(s,lockX,lockZ,coping,lockYaw)
   for(const k of sides){
     const x=k*2.64
     masonry(f,k*3.34,-1.31,0,1.49,2.41,35.92,'#817667',0,'ashlar')
@@ -234,22 +244,24 @@ function lock(s){
   door(keeper,0,1.19,2.17)
   keeper.sign('OSNEY   LOCK',0,3.24,.27,3.94,.62,'#283a30',cream)
   // The weir has sliding stop boards and a bank of hand lifting screws.
-  const weir=level(s,-674.46,598.23,-7.19,.339)
-  for(let j=-3;j<=3;j++){
+  const weir=level(s,-678.3,603.4,-7.19,-1.002)
+  for(let j=-2;j<=2;j++){
     const x=j*1.89
     weir.box(x,-.61,0,1.83,1.78,.213,wood)
     weir.box(x+.932,-.32,0,.16,2.87,.31,iron)
     weir.cyl(x,.763,0,.057,.057,2.06,iron,7)
     weir.cyl(x,1.79,0,.29,.29,.068,iron,10)
   }
-  weir.box(0,1.12,0,13.56,.236,.36,iron)
-  weir.box(-6.56,-.32,0,.16,2.87,.31,iron)
+  weir.box(0,1.12,0,9.72,.236,.36,iron)
+  weir.box(-4.71,-.32,0,.16,2.87,.31,iron)
 }
 
 function cottage(){
   // Mill Cottage, HE 1120787. Keep the early plastered range and a
   // slate roof (1864 valuation, OA p 15). Omit the conservatory.
-  const f=run(-632.94,610.07,-641.06,597.81)
+  // Place the east wall on the hatch of OS XXXIII.14, leaving
+  // the path to the footbridge clear on the mill side.
+  const f=run(-635.64,611.47,-643.76,599.21)
   const rear=range(f,5.31,5.42,2.67,'#d3c6ab',slate,0,'ashlar')
   for(const g of [f,rear]){
     g.box(0,2.84,.064,f.w,.146,.15,frame)
@@ -321,7 +333,7 @@ export function osneyMill(s){
   range(hut,5.18,2.58,1.31,'#845d43')
   door(hut,-2.72,1.22,2.13)
   for(const i of [0,2.68])opening(hut,i,1.64,1.31,1.01,2)
-  for(const [a,b,A,B] of [[-687,553,-688,571],[-688,571,-686,584],[-703,595,-697,583],[-555,523,-555,566],[-555,566,-548,654]]){
+  for(const [a,b,A,B] of [[-686,560,-688,571],[-688,571,-686,584],[-703,595,-697,583],[-555,523,-555,566],[-555,566,-548,654]]){
     const f=run(a,b,A,B)
     for(const h of [.43,.95])f.box(0,h,0,f.w,.092,.099,wood)
     const n=Math.ceil(f.w/3.15)
@@ -342,10 +354,12 @@ export function osneyMill(s){
   wall(-595.32,525.78,-643.34,534.29,1.62)
   wall(-596.2,636.7,-581.9,654.8,1.31)
   for(const [x,z,h] of [[-651,559,9],[-649,568,11],[-644,579,13],[-643,591,7],
-    [-688,570,12],[-664,614,10],[-673,625,9],[-671,646,9],[-638,625,8],
+    [-688,570,12],[-671,617,10],[-673,625,9],[-671,646,9],[-638,625,8],
     [-616,641,9],[-588,640,8],[-581,649,9],[-574,613,11],[-571,639,10],
     [-724,590,8],[-700,589,9],[-693,580,11],[-683,620,10],[-675,637,7],
     [-707,677,10],[-690,674,12],[-669,679,9],[-661,682,8],[-643,691,12],
     [-629,704,10],[-615,715,9],[-610,723,12],[-589,674,7],[-599,666,9],
-    [-561,553,9],[-558,565,10],[-560,572,8],[-562,582,12],[-578,662,10]])tree(s,x,z,h,1897)
+    [-561,553,9],[-558,565,10],[-560,572,8],[-562,582,12],[-578,662,10]]){
+    if(!inValleyWater(x,z))tree(s,x,z,h,1897)
+  }
 }

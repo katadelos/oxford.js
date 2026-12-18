@@ -11,6 +11,7 @@ import {cherwellDeck} from './districts/east/magdalenLandscape.js'
 import {southDeck} from './survey/grandpontSurvey.js'
 import {mobile} from './core/device.js'
 import {sceneDetail} from './core/detail.js'
+import {canalDeck} from './water/navigation.js'
 import {inValleyWater} from './water/valley.js'
 import {graphics} from './lighting/quality.js'
 import {environment} from './lighting/environment.js'
@@ -18,7 +19,7 @@ import {parksBridgeHeight} from './university/universityParks.js'
 import {gradeFerry,landingHeight} from './districts/east/marstonFerry.js'
 import {gradeRail,railHeight} from './districts/west/railStation.js'
 import {stationView,shuttle} from './rail/shuttle.js'
-import {gradeOsney,osneyDeck} from './districts/west/osney.js'
+import {gradeOsney,osneyDeck,osneyWalk} from './districts/west/osney.js'
 import {plainNorth,plainViews} from './districts/east/plainNorth.js'
 import {plainBacks} from './districts/east/plainBacks.js'
 import {plainSouth,plainSouthViews} from './districts/east/plainSouth.js'
@@ -56,7 +57,7 @@ import {south,water,inSouth,clearSouth,southPlaces,walkingHeight} from './distri
 import {west,outskirts,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
 import {daylight} from './lighting/daylight.js'
-import {surveyPoint} from './landscape/terrain.js'
+import {gradeNorthPlots,surveyPoint} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving} from './core/scene.js'
 import {cellar,clearCellar,threshold,outside} from './districts/central/cellar.js'
@@ -137,6 +138,7 @@ function loading(percent,message){
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
 await loading(15,'Building central Oxford…')
+gradeNorthPlots()
 gradeSouth()
 gradeOsney()
 gradeRail()
@@ -180,10 +182,10 @@ function free(x,z){
   const southHinksey=b>=1500&&b<=3300&&a>=-1700&&a<=300
   const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400
   if(!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  if(inValleyWater(a,b)&&canalDeck(a,b)===null&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
-const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)
+const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
 const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
   &&s.free(x,z)&&!pavement(x,z))
 let remaining
@@ -238,6 +240,8 @@ function elevation(x,z){
     const deck=parksBridgeHeight(a,b)
     if(deck!==null)return deck
   }
+  const canal=canalDeck(a,b)
+  if(canal!==null)return canal
   const h=walkingHeight(a,b,surveyPoint(x,z)[2])
   if(Math.abs(.906*(a+548)-.423*(b+80))<2.25){
     const run=Math.abs(.423*(a+548)+.906*(b+80))

@@ -8,7 +8,7 @@ import {passing} from './passing.js'
 import {buildingDoors} from './doors.js'
 import {visits} from './visits.js'
 import {marstonLink} from '../survey/marstonSurvey.js'
-import {eastStreet,bridgeStreet} from '../districts/west/osney.js'
+import {eastStreet,bridgeStreet,westStreet,botley} from '../districts/west/osney.js'
 import {riderCount} from '../rail/passengers.js'
 import {traffic} from './traffic.js'
 import {spatialIndex} from '../core/spatial.js'
@@ -235,7 +235,16 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
   walkers([[-980,284],[-1048,285],[-1113,284]],4.04,3)
   walkers([[-1048,253],[-1109,114]],2.15,2)
-  for(const road of [bridgeStreet,eastStreet])streetWalkers(road,1)
+  // Local foot traffic shares the quiet island carriageways. Keep
+  // Botley Road walkers on its kerbs and take the narrow F.B. singly.
+  for(const road of [bridgeStreet,eastStreet,westStreet]){
+    streetWalkers(road,.74)
+    populate([lane(road[0],1.08)],.46,false,false)
+  }
+  streetWalkers(botley,.55)
+  populate([lane([[-767,297.7],[-735,296],[-710,294.8],[-700,294.4],[-699,300]],-.74)],.8,false,false)
+  populate([lane([[-726,277.6],[-716.6,276.86],[-713.2,276.55],[-713,277.3],
+    [-709,294.35],[-706.9,295.25],[-700.8,294.85]],0)],1.25,false,false)
   walkers([[-595.1,302.4],[-590.1,338],[-584,365.9]],3.99,1)
   walkers([[334,-575],[376,-596],[414,-623],[463,-650],[509,-676],[554,-701],[592,-720]],.48,1)
   walkers([[556,-974],[569,-940],[591,-900],[615,-860],[638,-818],[662,-778]],.52,1)
