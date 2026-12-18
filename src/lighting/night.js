@@ -16,7 +16,9 @@ export function streetLights(scene,air){
     const ceiling=light[0]?y:y+range
     const pane=light[0]>0
     if(pane)light[4]=Math.min(1,2.3/light[4])
-    const record=pane?[x,y,z,...light]:[x,y,z,0]
+    // The fourth lamp component is its one-based index in the shadow
+    // selector. All cells referring to this lamp carry the same index.
+    const record=pane?[x,y,z,...light]:[x,y,z,lamps.length/3]
     const halfTile=.5*step*(Math.abs(light[1])+Math.abs(light[2]))
     for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
       if(i<0||j<0||i>=cells||j>=cells)continue
@@ -173,14 +175,14 @@ export const lightingShader=`
     ivec3 list=ivec3(header.xyw);
     float light=0.,shine=0.;
     for(int i=list.x;i<list.y;i++){
-      vec3 source=recordAt(i).xyz;
-      vec3 delta=source-p;
+      vec4 source=recordAt(i);
+      vec3 delta=source.xyz-p;
       float rr=dot(delta,delta);
       if(rr>=121.)continue;
       vec3 l=delta*inversesqrt(max(.001,rr));
       float incidence=max(0.,dot(l,n));
       float falloff=(1.-smoothstep(36.,121.,rr))/(2.+rr);
-      if(lampShadowsActive)falloff*=visibilityAt(source,-delta,incidence);
+      if(lampShadowsActive)falloff*=visibilityAt(source.w,-delta,incidence);
       float flame=1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
       light+=flame*falloff*20.*(.14+.86*incidence);
       if(wetness>0. && incidence>0.){

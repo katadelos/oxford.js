@@ -98,6 +98,13 @@ export function daylight(scene,air,renderer){
   `
   const relief=`
     #include <normal_fragment_maps>
+    #if defined(RESOLVE)
+      bool indoors=colour.a<0.;
+    #elif defined(AUDITORIUM)
+      const bool indoors=true;
+    #else
+      const bool indoors=false;
+    #endif
     #ifndef RESOLVE
     // Differentiate in camera space to keep sash reflections stable hundreds
     // of metres from the origin. Use the nominal wall axis for masonry UVs.
@@ -133,14 +140,14 @@ export function daylight(scene,air,renderer){
     #endif
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
       vec3 c=vColor.rgb;
-      if(face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
+      if(!indoors && face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
         vec2 tile=vec2(uvM.x/.28,uvM.y/.21);
         tile.x+=.5*mod(floor(tile.y),2.);
         float lip=smoothstep(.84,.98,fract(tile.y));
         weather*=1.+distanceFade*(.14*(grain(floor(tile))-.5)-.24*lip);
         relief+=.008*(fract(tile.y)-lip);
       }
-      if(face.y<.25 && survey.y>.3 && c.r>.215 && c.b<c.r*.78 && c.g>c.b && c.g<c.r*.93){
+      if(!indoors && face.y<.25 && survey.y>.3 && c.r>.215 && c.b<c.r*.78 && c.g>c.b && c.g<c.r*.93){
         bool brick=c.g<c.r*.52;
         vec2 grid=uvM/(brick?vec2(.227,.078):vec2(.54,.25));
         vec2 pixelSize=texel/(brick?vec2(.227,.078):vec2(.54,.25));
@@ -176,7 +183,7 @@ export function daylight(scene,air,renderer){
   `
   const finish=`
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
-      if(face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
+      if(!indoors && face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
         vec3 eye=normalize(cameraPosition-site);
         float angle=abs(dot(eye,outward));
         vec3 ray=reflect(-eye,outward);
@@ -196,7 +203,7 @@ export function daylight(scene,air,renderer){
         reflected*=1.-.89*night*(1.-sky);
         outgoingLight=mix(inside,reflected,.14+.44*pow(1.-angle,2.))+.27*outgoingLight;
       }
-      if(face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
+      if(!indoors && face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
         vec3 gaze=normalize(cameraPosition-site);
         float ripples=.08*sin(survey.z*21.+survey.x*4.)+.04*sin(survey.x*14.-survey.z*11.);
         float fresnel=pow(clamp(1.-gaze.y+ripples,0.,1.),3.);
@@ -222,7 +229,7 @@ export function daylight(scene,air,renderer){
       vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*facing);
       outgoingLight=mix(reflected,transmitted,dusk);
     #endif
-    #ifdef AUDITORIUM
+    if(indoors){
       // Warm reflected light under the galleries and in the stair wells.
       // Plain boards stay dry under cover, even during a snowstorm.
       vec3 pigment=diffuseColor.rgb;
@@ -234,8 +241,7 @@ export function daylight(scene,air,renderer){
       }
       float bounce=.26+.12*max(0.,outward.y);
       outgoingLight+=pigment*mix(vec3(.18,.145,.11),vec3(1.,.65,.36)*bounce,night);
-    #else
-    if(wetness>0.){
+    }else if(wetness>0.){
       outgoingLight*=.82;
       float wet=smoothstep(.6,.98,outward.y);
       #ifdef GROUND
@@ -245,13 +251,10 @@ export function daylight(scene,air,renderer){
       float grazing=pow(1.-clamp(dot(normalize(cameraPosition-site),outward),0.,1.),4.);
       outgoingLight=mix(outgoingLight*.84,skyLight,wet*sheet*(.07+.55*grazing));
     }
-    #endif
     if(dusk>0.){
       if(survey.y<13.){
         vec3 spill=streetLight(site,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);
-        #ifdef AUDITORIUM
-          spill=spill/(1.+2.4*spill.r);
-        #endif
+        if(indoors)spill=spill/(1.+2.4*spill.r);
         outgoingLight+=dusk*spill*weather;
       }
       #ifdef FIXTURES

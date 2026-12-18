@@ -11,7 +11,12 @@ const directions=[
 
 export function lampShadows(scene,air,lamps,renderer){
   const lights=[]
-  for(let i=0;i<lamps.length;i+=3)lights.push(new T.Vector3().fromArray(lamps,i))
+  for(let i=0;i<lamps.length;i+=3){
+    const lamp=new T.Vector3().fromArray(lamps,i)
+    lamp.id=lights.length+1
+    lights.push(lamp)
+  }
+  const lampIds=new T.Vector4(0,0,0,0)
   const rows=Array.from({length:slots},()=>new T.Vector4(0,0,0,0))
   const movingFaces=new Int32Array(slots)
   // Daylight needs a valid comparison sampler. Allocate the full atlas
@@ -24,6 +29,7 @@ export function lampShadows(scene,air,lamps,renderer){
   atlas.scissorTest=true
   air.lampDepth={value:depth}
   air.lampRows={value:rows}
+  air.lampIds={value:lampIds}
   air.lampShadowsActive={value:false}
   air.movingFaces={value:movingFaces}
 
@@ -251,6 +257,7 @@ export function lampShadows(scene,air,lamps,renderer){
     // Empty cube faces need neither a depth clear nor a second set of
     // comparison samples. Ignore their previous contents until redrawn.
     movingFaces.fill(0)
+    lampIds.set(0,0,0,0)
     for(const {copy} of moving)copy.count=0
     // Spread cache misses across frames during flights between districts.
     let baked=false
@@ -264,6 +271,7 @@ export function lampShadows(scene,air,lamps,renderer){
         cache[row]=lamp
       }
       const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),60,90)
+      lampIds.setComponent(row,lamp.id)
       rows[row].set(lamp.x,lamp.y,lamp.z,weight)
       if(!walkers.length)continue
       const close=walkers.filter(p=>p.distanceToSquared(lamp)<12*12)
@@ -302,19 +310,13 @@ export const shadowShader=`
   const vec2 lampFilter[8]=vec2[8](${taps.join(',')});
   uniform highp sampler2DShadow lampDepth;
   uniform vec4 lampRows[${slots}];
+  uniform vec4 lampIds;
   uniform int movingFaces[${slots}];
-  float visibilityAt(vec3 lamp,vec3 ray,float incidence){
-    int row=-1;
-    float strength=0.;
-    for(int i=0;i<${slots};i++){
-      vec4 entry=lampRows[i];
-      if(entry.w>0. && all(lessThan(abs(entry.xyz-lamp),vec3(.01)))){
-        row=i;
-        strength=entry.w;
-        break;
-      }
-    }
-    if(row<0)return 1.;
+  float visibilityAt(float lamp,vec3 ray,float incidence){
+    bvec4 hit=equal(lampIds,vec4(lamp));
+    if(!any(hit))return 1.;
+    int row=hit.x?0:hit.y?1:hit.z?2:3;
+    float strength=lampRows[row].w;
     vec3 a=abs(ray);
     float d=max(max(a.x,a.y),a.z);
     if(d<=${near})return 1.;

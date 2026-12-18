@@ -129,8 +129,8 @@ export function sceneDetail(scene,surfaces){
   // cover a short segment of the expected arc.
   const facing=new T.Quaternion(),forward=new T.Vector3(),lens=new T.Matrix4()
   const prior=new T.Vector3(),attitude=new T.Quaternion(),step=new T.Vector3()
-  const path=new T.Line3(),closest=new T.Vector3(),midpoint=new T.Matrix4(),drift=.17
-  let lastScale,lastRange,lastFog,lastNear,cull,radius=0,lift=0,turn=0,arc=false
+  const path=new T.Line3(),closest=new T.Vector3(),midpoint=new T.Matrix4()
+  let lastScale,lastRange,lastFog,lastNear,lastZoom,cull,radius=0,lift=0,turn=0,drift=0,arc=false
   function covers(eye,rotation){
     if(!radius||Math.abs(eye.y-last.y)>lift||eye.distanceToSquared(last)>radius*radius)return false
     if(arc&&radius>drift){
@@ -146,12 +146,17 @@ export function sceneDetail(scene,surfaces){
     const elevated=moving&&eye.y-heightAt(eye.x,eye.z)>=14
     arc=elevated||angle>.018
     if(arc&&(!same||distance>12||Math.abs(step.y)>.02||angle>(elevated?.04:.095)))moving=false
-    const steps=angle>.04||distance>6?1:2.2
-    radius=moving?(arc?steps*distance+drift:.32):0
-    lift=moving?.025:0
-    turn=moving?.03:0
+    radius=moving?.43:0
+    lift=moving?.05:0
+    turn=moving?.042:0
     facing.copy(rotation)
     if(arc&&moving){
+      // Bound both the sweep and its length. In a steady orbit each
+      // step turns by another angle relative to the last measured step.
+      // Allow for that accumulated drift from the straight segment.
+      const steps=Math.min(4.2,.14/angle,22/distance)
+      drift=.11+.5*steps*(steps+1)*distance*angle
+      radius=steps*distance+drift
       // Centre the angular allowance halfway between the current and
       // projected orientations. A direction change simply misses the cache.
       step.multiplyScalar(steps)
@@ -177,6 +182,16 @@ export function sceneDetail(scene,surfaces){
       }else plane.constant+=turn*diagonal*(i===4?camera.far:camera.near)
       plane.constant+=arc?Math.max(0,-plane.normal.dot(step))+drift:radius
     }
+  }
+  // Measure detail from the nearest point of the accepted segment.
+  // A wide orbit can move tens of metres sideways without coming any
+  // closer to its target. Only the lateral allowance then affects LOD.
+  function nearest(eye,sphere){
+    if(arc&&radius>drift){
+      path.closestPointToPoint(sphere.center,true,closest)
+      return sphere.distanceToPoint(closest)-drift
+    }
+    return sphere.distanceToPoint(eye)-radius
   }
   return (camera,modelVisible,pixels,range,casting)=>{
     const eye=camera.position
@@ -206,11 +221,11 @@ export function sceneDetail(scene,surfaces){
     // A shadow refresh needs casters outside the visible street too.
     const near=casting?0:camera.near*diagonal+.05
     camera.updateMatrixWorld()
-    const same=!changed&&near===lastNear&&scale===lastScale&&
+    const same=!changed&&near===lastNear&&scale===lastScale&&camera.zoom===lastZoom&&
       lens.equals(camera.projectionMatrix)&&Math.abs(lastFog-fog)<1e-12
     const moved=!eye.equals(prior)||!camera.quaternion.equals(attitude)
     // Converge to the exact view on the first stationary frame.
-    const reuse=same&&(moved?covers(eye,camera.quaternion):!radius)
+    const reuse=same&&(moved?covers(eye,camera.quaternion)&&plants.covers(eye,camera.zoom):!radius)
     const oldRadius=radius
     if(!reuse){
       step.subVectors(eye,prior)
@@ -224,8 +239,9 @@ export function sceneDetail(scene,surfaces){
       walls=occlusion()
       for(const cell of cells.values())for(const {mesh} of cell.items)walls.collect(mesh)
     }
-    if(near!==lastNear||!eye.equals(last)||radius!==oldRadius){
-      cull=near&&walls.update(eye,near,radius,lift)
+    if(changed||near!==lastNear||camera.zoom!==lastZoom||!eye.equals(last)||radius!==oldRadius){
+      cull=near&&walls.update(camera,near,radius,lift)
+      lastZoom=camera.zoom
       // Lettering is generated lazily. Release canvases even if the street
       // has already gone out of view by the time we walk away from it.
       for(const item of signs){
@@ -263,7 +279,7 @@ export function sceneDetail(scene,surfaces){
         if(near&&item.bounds&&!view.intersectsBox(item.bounds))continue
         if(near&&item.front&&item.front.distanceToPoint(eye)<-.01-radius)continue
         if(!item.fixed){
-          const metres=sphere.distanceToPoint(eye)-radius
+          const metres=nearest(eye,sphere)
           const path=Math.max(0,metres)*fog
           // At 2.6 optical depths less than 0.12% survives.
           if(path>2.6)continue
@@ -280,7 +296,7 @@ export function sceneDetail(scene,surfaces){
         if(!mesh.visible)continue
         item.inside=span===2&&!cull
         if(mesh.userData.sign&&!mesh.material.map.isCanvasTexture)signs.add(item)
-        if(item.plant&&near&&range<=1)plants.add(item,camera,view,cull&&walls)
+        if(item.plant&&near&&range<=1)plants.add(item,camera,view,cull&&walls,radius)
         if(item.stream&&near&&range<=1){
           boxes.add(item,view,cull&&walls,eye)
         }
@@ -293,7 +309,7 @@ export function sceneDetail(scene,surfaces){
       const cover=near?coverage(sphere):2
       mesh.visible=cover!==0&&!(cull&&walls.hidden(eye,sphere,low,high))
       if(!mesh.visible)continue
-      const d=(sphere.distanceToPoint(eye)-radius)*landScale
+      const d=nearest(eye,sphere)*landScale
       groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover===1||cull)&&view,cull&&walls,eye)
       pass?.include(mesh)
     }

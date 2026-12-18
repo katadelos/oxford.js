@@ -78,14 +78,14 @@ function paint(map){
   // Use the four period likenesses already packed with the theatre as
   // stand-ins for the gallery portraits. The actual hanging is uncertain.
   const art=document.getElementById('sheldonian').dataset
+  // Draw the bindings immediately, then upload the completed portraits
+  // together. Each upload rebuilds the entire atlas and its mipmaps.
+  const portraits=new T.ImageLoader(new T.LoadingManager(()=>{map.needsUpdate=true}))
   for(const [i,url] of [art.wren,art.sheldon,art.ormonde,art.crewe].entries()){
     const x=512+i%2*256,y=Math.floor(i/2)*224
     rect(gilt,x+4,y+4,248,216)
     rect('#43281a',x+8,y+8,240,208)
-    new T.ImageLoader().load(url,image=>{
-      g.drawImage(image,x+12,y+12,232,200)
-      map.needsUpdate=true
-    })
+    portraits.load(url,image=>g.drawImage(image,x+12,y+12,232,200))
   }
   return canvas
 }

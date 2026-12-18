@@ -7,7 +7,7 @@ import {groundRange} from '../landscape/terrain.js'
 // the eye by solid walls. A gap in any interval keeps the batch visible.
 const reach=88,bins=1024,scale=bins/(2*Math.PI)
 export function occlusion(){
-  const walls=spatialIndex(reach),matrix=new T.Matrix4()
+  const walls=spatialIndex(reach),rooms=new Map(),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)
   const topDepth=new Float32Array(bins),baseDepth=new Float32Array(bins)
   const blocks=bins/8
@@ -26,9 +26,19 @@ export function occlusion(){
   let ceiling=-Infinity,revision=0
   function collect(mesh){
     const {BOX,MASONRY}=mesh.material.defines||{}
-    if(!(BOX||MASONRY)||mesh.material.transparent||mesh.parent.parent?.isLOD)return
+    if(!(BOX||MASONRY)||mesh.material.transparent)return
     const first=mesh.userData.levels?.[0]
     if(first?.range!==Infinity)return
+    const lod=mesh.parent.parent
+    let room
+    if(lod?.isLOD){
+      if(lod.levels[0].object!==mesh.parent)return
+      room=rooms.get(lod)
+      if(!room){
+        room={center:new T.Vector3().setFromMatrixPosition(lod.matrixWorld),active:false}
+        rooms.set(lod,room)
+      }
+    }
     for(let i=0;i<first.count;i++){
       mesh.getMatrixAt(i,matrix)
       matrix.premultiply(mesh.matrixWorld)
@@ -57,21 +67,29 @@ export function occlusion(){
         const radius=high-low>=6&&length>=4?384:reach
         const extent=radius+Math.hypot(a,b)
         ceiling=Math.max(ceiling,high)
-        walls.add({x,z,u,v,a,b,length,low,high,radius},
+        walls.add({x,z,u,v,a,b,length,low,high,radius,room},
           x-extent,z-extent,x+extent,z+extent)
       }
     }
   }
   let margin=0,lift=0
-  function update(eye,near,radius,height){
+  function update(camera,near,radius,height){
+    const eye=camera.position
     margin=radius
     lift=height
     revision++
     if(eye.y>=ceiling)return false
+    // The library and theatre disappear as whole rooms. Only count their
+    // walls while the entire cached camera path stays on the near level.
+    for(const [lod,room] of rooms){
+      const {distance,hysteresis}=lod.levels[1]
+      room.active=room.center.distanceTo(eye)+margin<distance*(1-hysteresis)*camera.zoom
+    }
     above.fill(0)
     below.fill(0)
     let active=false
     for(const wall of walls.at(eye.x,eye.z)||[]){
+      if(wall.room&&!wall.room.active)continue
       const up=wall.high-eye.y-lift,down=eye.y-wall.low-lift
       if(up<=0||down<=0)continue
       const {u,v}=wall,dx=wall.x-eye.x,dz=wall.z-eye.z

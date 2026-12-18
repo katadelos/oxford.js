@@ -62,21 +62,48 @@ function runs(mesh){
   return parts
 }
 
+// Workshop shafts use unit height and two independently scaled radii.
+// Share a cylinder across tapers with the same facet count. Only its side
+// normals acquire the slope, and the original caps stay horizontal.
+function tapered(source){
+  const material=source.clone()
+  material.defines={...source.defines,TAPER:1}
+  material.onBeforeCompile=shader=>{
+    source.onBeforeCompile(shader)
+    shader.vertexShader='attribute vec2 radii;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        transformed.xz*=position.y>0.?radii.x:radii.y;
+      `)
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        if(normal.y==0.)objectNormal=normalize(vec3(normal.x,radii.y-radii.x,normal.z));
+      `)
+  }
+  return material
+}
+
 // A short stream for each shared material and survey frame. Only colour
 // draws use these buffers. Lamp and sun passes retain all original casters.
 export function visibleInstances(scene){
   const streams=[]
   // Materials, survey frames and fixture attributes are final by this point.
   // Size buffers from their own group, especially the many sparse road shapes.
-  const groups=new Map()
+  const groups=new Map(),tapers=new Map()
   function register(mesh){
     const shape=mesh.userData.stream
     if(shape===undefined)return
     for(let p=mesh.parent;p;p=p.parent)if(p.isLOD)return
-    const key=mesh.material.id+':'+shape
+    const {type,parameters}=mesh.geometry
+    let sides
+    if(type==='CylinderGeometry'){
+      const {radiusTop,radiusBottom,radialSegments}=parameters
+      if(radiusTop>0&&radiusBottom>0&&radiusTop!==radiusBottom)sides=radialSegments
+    }
+    const key=mesh.material.id+':'+(sides?'shaft'+sides:shape)
     let group=groups.get(key)
     if(!group){
-      group={count:0,batches:0,slots:[]}
+      group={count:0,batches:0,slots:[],sides}
       groups.set(key,group)
     }
     group.count+=mesh.count
@@ -84,14 +111,24 @@ export function visibleInstances(scene){
     return group
   }
   let frame=0
-  function allocate(source,count){
-    const n=Math.min(count,source.geometry.attributes.fixture?8192:4096)
-    const shape=new T.BufferGeometry()
-    shape.setIndex(source.geometry.index)
-    for(const [name,attr] of Object.entries(source.geometry.attributes)){
-      shape.setAttribute(name,name==='fixture'?new T.InstancedBufferAttribute(new Float32Array(n),1):attr)
+  function allocate(source,group){
+    const {count,sides}=group
+    // A wide orbit can expose over 50,000 window fittings across the
+    // four buffers. Keep those streets eligible for fine run culling.
+    const n=Math.min(count,source.geometry.attributes.fixture?16384:4096)
+    const shape=sides?new T.CylinderGeometry(1,1,1,sides):new T.BufferGeometry()
+    let material=source.material
+    if(sides){
+      shape.setAttribute('radii',new T.InstancedBufferAttribute(new Float32Array(2*n),2))
+      if(!tapers.has(material))tapers.set(material,tapered(material))
+      material=tapers.get(material)
+    }else{
+      shape.setIndex(source.geometry.index)
+      for(const [name,attr] of Object.entries(source.geometry.attributes)){
+        shape.setAttribute(name,name==='fixture'?new T.InstancedBufferAttribute(new Float32Array(n),1):attr)
+      }
     }
-    const mesh=new T.InstancedMesh(shape,source.material,n)
+    const mesh=new T.InstancedMesh(shape,material,n)
     mesh.instanceColor=new T.InstancedBufferAttribute(new Uint8Array(3*n),3,true)
     mesh.count=0
     mesh.matrixAutoUpdate=false
@@ -104,6 +141,7 @@ export function visibleInstances(scene){
     scene.add(mesh)
     const buffers=[mesh.instanceMatrix,mesh.instanceColor]
     if(shape.attributes.fixture)buffers.push(shape.attributes.fixture)
+    if(sides)buffers.push(shape.attributes.radii)
     for(const attr of buffers)attr.setUsage(T.DynamicDrawUsage)
     return {mesh,buffers,dirty:n,end:0}
   }
@@ -117,7 +155,7 @@ export function visibleInstances(scene){
     const tile=count<16384?0:(Math.floor(x/80)+Math.floor(z/80))&3
     let stream=slots[tile]
     if(!stream){
-      stream=allocate(source,count)
+      stream=allocate(source,item.stream)
       slots[tile]=stream
       streams.push(stream)
     }
@@ -145,6 +183,11 @@ export function visibleInstances(scene){
     mesh.instanceMatrix.array.set(part.poses,dst*16)
     mesh.instanceColor.array.set(part.colours,dst*3)
     if(part.fixture)mesh.geometry.attributes.fixture.array.set(part.fixture,dst)
+    const radii=mesh.geometry.attributes.radii
+    if(radii){
+      const {radiusTop,radiusBottom}=source.geometry.parameters
+      for(let i=dst;i<mesh.count;i++)radii.setXY(i,radiusTop,radiusBottom)
+    }
   }
   function add(item,view,walls,eye){
     if(item.buffer===undefined)item.buffer=find(item)

@@ -14,11 +14,14 @@ export function radcliffeCamera(s,x,z,angle){
   const rustics=['#b49b74','#c2a87c','#bca17b','#c9af86','#b6976f']
   const lead='#828b93',roll='#abb0b1',seam='#626970',iron='#211e1b',brass='#bc8e47',glass='#2d383f',sash='#795639'
 
-  // All curved surfaces share a mesh. A strip joins two sections of
-  // masonry, from the jamb reveals up to the courses of lead on the dome.
-  const xyz=[],colors=[],index=[],tint=new T.Color()
+  // Cull the basement, order and roof separately. Above the surrounding
+  // courts the dome can be visible while the arcades are fully hidden.
+  const bands=Array.from({length:3},()=>({xyz:[],colors:[],index:[]}))
+  const tint=new T.Color()
   let yaw=0
   function quad(color,...points){
+    const height=(points[0][1]+points[1][1]+points[2][1]+points[3][1])/4
+    const {xyz,colors,index}=bands[height<8?0:height<22?1:2]
     const i=xyz.length/3,c=Math.cos(yaw),t=Math.sin(yaw)
     tint.set(color)
     for(const [u,y,v] of points){
@@ -383,12 +386,15 @@ export function radcliffeCamera(s,x,z,angle){
     }
   }
   s.footprints.push(perimeter)
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geometry.setIndex(index)
-  geometry.computeVertexNormals()
-  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  mesh.castShadow=mesh.receiveShadow=true
-  m.add(mesh)
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  for(const {xyz,colors,index} of bands){
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    geometry.setIndex(index)
+    geometry.computeVertexNormals()
+    const mesh=new T.Mesh(geometry,material)
+    mesh.castShadow=mesh.receiveShadow=true
+    m.add(mesh)
+  }
 }

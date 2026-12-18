@@ -256,6 +256,7 @@ export function tree(s,x,z,height,planting=0,conifer=false){
 // pass draw the surviving trees together by shape, material and survey frame.
 export function visiblePlants(scene){
   const streams=new Map(),sources=new WeakMap(),updated=new Set(),active=[]
+  const switches=[],centre=new THREE.Vector3()
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
   if(mobile)scene.traverse(source=>{
     if(!source.userData.plant&&!source.userData.field)return
@@ -313,7 +314,16 @@ export function visiblePlants(scene){
     }
     return patches
   }
-  function add(item,camera,view,walls){
+  // Only revisit stands whose LOD switch intersects the cached camera
+  // movement. Let Three apply the same hysteresis as in lod.update().
+  function covers(eye,zoom){
+    for(const lod of switches){
+      const d=eye.distanceTo(centre.setFromMatrixPosition(lod.matrixWorld))
+      if(!lod.getObjectForDistance(d/zoom).visible)return false
+    }
+    return true
+  }
+  function add(item,camera,view,walls,radius){
     const source=item.mesh
     const stream=sources.get(source)
     if(stream.capacity===1||source.count+(stream.mesh?.count??0)>stream.capacity)return
@@ -323,6 +333,11 @@ export function visiblePlants(scene){
       if(!updated.has(lod)){
         lod.update(camera)
         updated.add(lod)
+        if(radius){
+          const d=camera.position.distanceTo(centre.setFromMatrixPosition(lod.matrixWorld))
+          if(lod.getObjectForDistance((d-radius)/camera.zoom)!==lod.getObjectForDistance((d+radius)/camera.zoom))
+            switches.push(lod)
+        }
       }
       if(!group.visible)return
     }
@@ -362,6 +377,7 @@ export function visiblePlants(scene){
   }
   function clear(){
     updated.clear()
+    switches.length=0
     for(const stream of active){
       stream.first=Infinity
       stream.end=0
@@ -381,5 +397,5 @@ export function visiblePlants(scene){
       }
     }
   }
-  return {add,clear,finish}
+  return {add,clear,finish,covers}
 }

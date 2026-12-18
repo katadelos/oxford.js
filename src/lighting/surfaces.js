@@ -8,6 +8,8 @@ import {snowCover} from './snow.js'
 const capture=`
   #include <common>
   #include <color_pars_fragment>
+  #include <uv_pars_fragment>
+  #include <map_pars_fragment>
   #include <normal_pars_fragment>
   varying vec3 site;
   varying vec3 vViewPosition;
@@ -34,7 +36,13 @@ const capture=`
     #else
       float h=clearance;
     #endif
-    #ifdef WALKERS
+    // Alpha selects sheltered wood and paintings, moving figures or
+    // outdoor surfaces. Only the last group collects snow.
+    #ifdef USE_MAP
+      gl_FragColor=vec4(texture2D(map,vMapUv).rgb,-1.);
+    #elif defined(AUDITORIUM)
+      gl_FragColor=vec4(vColor,-1.);
+    #elif defined(WALKERS)
       gl_FragColor=vec4(vColor,0.);
     #else
       gl_FragColor=vec4(vColor,1.);
@@ -131,6 +139,9 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     let output=materials.get(source)
     if(output)return output
     output=new T.MeshLambertMaterial()
+    output.map=source.map
+    output.side=source.side
+    output.vertexColors=source.vertexColors
     output.defines={...source.defines,CAPTURE:1}
     if(mesh.userData.walkers)output.defines.WALKERS=1
     output.onBeforeCompile=shader=>{
@@ -146,20 +157,27 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   const list=batch.children,original=[]
   // Reuse the street selection for the forward pass too. Reference the
   // same world matrices without moving objects out of the shadow scene.
-  const forward=new T.Scene(),trees=new Set()
+  const forward=new T.Scene(),trees=new Set(),nested=new Set(),rooms=[]
   forward.matrixWorldAutoUpdate=false
   const draws=forward.children
   let fixed,roots
   function partition(cells,tiles){
-    const managed=new Set()
+    const managed=new Set(),stands=new Set()
     function mark({mesh}){
+      if(mesh.userData.plant)stands.add(mesh.parent.parent)
       for(let node=mesh;node&&!managed.has(node);node=node.parent)managed.add(node)
     }
     tiles.forEach(mark)
     for(const cell of cells.values())cell.items.forEach(mark)
     function collect(node){
       if(!managed.has(node))draws.push(node)
-      else for(const child of node.children)collect(child)
+      else if(node.isLOD&&!stands.has(node)){
+        // Keep the library and theatre under their distance switches.
+        // Tree stands have already selected their level in visiblePlants.
+        draws.push(node)
+        rooms.push(node)
+        node.traverse(child=>{if(child.isMesh)nested.add(child)})
+      }else for(const child of node.children)collect(child)
     }
     scene.children.forEach(collect)
     fixed=draws.length
@@ -172,12 +190,27 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     trees.clear()
   }
   function include(mesh,stream){
-    if(stream&&!mesh.material.map)list.push(mesh)
-    else if(mesh.userData.plant)trees.add(mesh.parent.parent)
-    else draws.push(mesh)
+    if(mesh.userData.plant){
+      trees.add(mesh.parent.parent)
+      return
+    }
+    if(nested.has(mesh))return
+    // Curved masonry carries its tint per vertex instead of per instance.
+    const m=mesh.material
+    const stone=!mesh.isInstancedMesh&&m.isMeshLambertMaterial&&m.vertexColors&&mesh.receiveShadow
+    if((stream||stone)&&add(mesh))return
+    draws.push(mesh)
   }
   function add(mesh){
-    if(mesh.visible&&!mesh.material.map)list.push(mesh)
+    // Transparent panes need their own shading and ordered blending.
+    if(!mesh.visible||mesh.material.map||mesh.material.transparent)return false
+    list.push(mesh)
+    return true
+  }
+  function interior(mesh){
+    if(mesh.isMesh&&mesh.receiveShadow&&mesh.material.defines?.AUDITORIUM&&
+       mesh.material.isMeshLambertMaterial&&!mesh.material.transparent&&
+       (mesh.instanceColor||mesh.material.vertexColors||mesh.material.map))list.push(mesh)
   }
   function render(camera){
     if(!list.length)return renderer.render(scene,camera)
@@ -188,6 +221,10 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     // to the scene after the static district survey.
     for(let i=roots;i<scene.children.length;i++)draws.push(scene.children[i])
     for(const actor of actors)if(actor.count)add(actor)
+    for(const room of rooms){
+      room.update(camera)
+      room.traverseVisible(interior)
+    }
     for(let i=0;i<list.length;i++){
       const mesh=list[i]
       original[i]=mesh.material
