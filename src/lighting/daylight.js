@@ -39,7 +39,9 @@ export function daylight(scene,air,renderer){
   const project=`
     vec4 localPoint=vec4(transformed,1.);
     #ifdef USE_INSTANCING
-      localPoint=instanceMatrix*localPoint;
+      // Visible workshop streams supply only xyz per affine column.
+      // Keep the original point's w instead of the attribute defaults.
+      localPoint.xyz=(instanceMatrix*localPoint).xyz;
     #endif
     site=(modelMatrix*localPoint).xyz;
     #ifndef LEVEL
@@ -140,14 +142,21 @@ export function daylight(scene,air,renderer){
     #endif
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
       vec3 c=vColor.rgb;
-      if(!indoors && face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
+      // In performance modes only the weather multiplier uses the
+      // tile and mortar patterns. Beyond its fade the multiplier is 1.
+      #if NUM_DIR_LIGHT_SHADOWS == 2
+        bool courses=!indoors;
+      #else
+        bool courses=!indoors&&distanceFade>0.;
+      #endif
+      if(courses && face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
         vec2 tile=vec2(uvM.x/.28,uvM.y/.21);
         tile.x+=.5*mod(floor(tile.y),2.);
         float lip=smoothstep(.84,.98,fract(tile.y));
         weather*=1.+distanceFade*(.14*(grain(floor(tile))-.5)-.24*lip);
         relief+=.008*(fract(tile.y)-lip);
       }
-      if(!indoors && face.y<.25 && survey.y>.3 && c.r>.215 && c.b<c.r*.78 && c.g>c.b && c.g<c.r*.93){
+      if(courses && face.y<.25 && survey.y>.3 && c.r>.215 && c.b<c.r*.78 && c.g>c.b && c.g<c.r*.93){
         bool brick=c.g<c.r*.52;
         vec2 grid=uvM/(brick?vec2(.227,.078):vec2(.54,.25));
         vec2 pixelSize=texel/(brick?vec2(.227,.078):vec2(.54,.25));
@@ -401,6 +410,8 @@ export function daylight(scene,air,renderer){
       Object.assign(shader.uniforms,air)
       shader.uniforms.roadMap={value:atlas}
       if(o.material.name==='Oxford ground'){
+        if(mobile)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
+          .replace('#include <begin_vertex>','vec3 transformed=vec3(groundXZ.x,position.x,groundXZ.y);')
         shader.uniforms.landCover=cover
         shader.uniforms.roadStone={value:stone}
         shader.fragmentShader='uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+pavingShader)

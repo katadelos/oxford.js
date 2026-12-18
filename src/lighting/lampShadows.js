@@ -135,6 +135,11 @@ export function lampShadows(scene,air,lamps,renderer){
   // A city block can contain thousands of instances outside one lamp's
   // reach. Keep world-space extents for the six face tests.
   const shapes=new Map(),matrix=new T.Matrix4(),point=new T.Vector3(),half=new T.Vector3()
+  // Shadow copies live outside the main scene and can grow on later trips.
+  renderer.domElement.addEventListener('webglcontextlost',()=>{
+    for(const batches of shapes.values())for(const batch of batches)batch.dispose()
+    for(const {copy} of moving)copy.dispose()
+  })
   function staticBatch(mesh,layer){
     const {geometry,customDepthMaterial}=mesh
     const key=geometry.attributes.position
@@ -181,12 +186,13 @@ export function lampShadows(scene,air,lamps,renderer){
     // Each rigid face batch has a camera layer. Terrain-following
     // geometry has no fixed height, so all faces share it on layer 0.
     const rigid=mesh.userData.level,faces=rigid?6:1
-    for(let k=0,i=0;k<limits.length;k+=6,i+=16){
+    for(let k=0,i=0;k<limits.length;k+=6,i++){
       const a=limits[k]-lamp.x,b=limits[k+1]-lamp.y,c=limits[k+2]-lamp.z
       const w=limits[k+3],h=limits[k+4],d=limits[k+5]
       const x=Math.max(0,Math.abs(a)-w),z=Math.max(0,Math.abs(c)-d)
       // Keep a guard beyond the 11 m pool for the shadow filter.
       if(x*x+z*z>far*far)continue
+      mesh.getMatrixAt(i,matrix)
       const side=Math.max(x,z,Math.abs(b)-h)
       for(let f=0;f<faces;f++){
         if(rigid){
@@ -196,7 +202,7 @@ export function lampShadows(scene,air,lamps,renderer){
         }
         const batch=batches[f]??=staticBatch(mesh,rigid?f+1:0)
         if(!batch.count)street.add(batch)
-        append(batch,mesh.instanceMatrix.array,i)
+        append(batch,matrix.elements,0)
       }
     }
   }

@@ -8,47 +8,88 @@ const ceiling=450
 // Walking footprints alone admit covered passages. Keep the actual bearings
 // of roofs and walls so a diagonal terrace doesn't close the street below.
 function skyline(scene){
-  const matrix=new T.Matrix4(),rotate=new T.Matrix4(),box=new T.Box3()
-  // The flight envelope fits in 12 km square. Keep one packed range per
-  // 12 m cell instead of hundreds of thousands of separate arrays.
-  const width=1080,starts=new Uint32Array(width*width+1)
-  const cell=x=>clamp(Math.floor(x/12)+width/2,0,width-1)
+  const matrix=new T.Matrix4()
+  // Index loose horizontal bounds first. Only the blocks the aircraft
+  // visits need exact roof bearings, terrain heights and landing tests.
+  const width=270,starts=new Uint32Array(width*width+1)
+  const block=x=>clamp(Math.floor(x/48)+width/2,0,width-1)
   const batches=[]
   let capacity=0
   scene.traverse(mesh=>{
     if(!mesh.isInstancedMesh||mesh.userData.rollingStock)return
     const {levels,level}=mesh.userData
-    const count=levels?.findLast(l=>l.range>=800)?.count??(mesh.name==='Tree crowns'?mesh.count:0)
+    // Only original tree stands are fixed. Their visible draw buffers
+    // contain a changing subset of those same crowns.
+    const count=levels?.findLast(l=>l.range>=800)?.count??(mesh.userData.plant&&mesh.name==='Tree crowns'?mesh.count:0)
     if(!count)return
-    batches.push({mesh,count,level})
+    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
+    batches.push({mesh,count,level,first:capacity,bounds:mesh.geometry.boundingBox})
     capacity+=count
   })
-  const shapes=new Float32Array(capacity*7)
+  const owners=batches.length<=65536?new Uint16Array(capacity):new Uint32Array(capacity)
   const spans=new Uint16Array(capacity*4)
-  let offset=0,used=0
-  for(const {mesh,count,level} of batches){
-    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
-    for(let k=0;k<count;k++){
+  for(let id=0;id<batches.length;id++){
+    const {mesh,count,first,bounds:{min,max}}=batches[id]
+    const w=Math.max(-min.x,max.x),h=Math.max(-min.y,max.y),d=Math.max(-min.z,max.z)
+    const m=mesh.matrixWorld.elements,a=matrix.elements
+    const u=Math.abs(m[0])+Math.abs(m[2]),v=Math.abs(m[4])+Math.abs(m[6]),t=Math.abs(m[8])+Math.abs(m[10])
+    owners.fill(id,first,first+count)
+    for(let k=0,p=first*4;k<count;k++){
       mesh.getMatrixAt(k,matrix)
+      const x=m[0]*a[12]+m[4]*a[13]+m[8]*a[14]+m[12]
+      const z=m[2]*a[12]+m[6]*a[13]+m[10]*a[14]+m[14]
+      // The sum of both horizontal extents encloses the footprint even
+      // after fitting a rectangle along the local bearing and rotating back.
+      const r=3+u*(Math.abs(a[0])*w+Math.abs(a[4])*h+Math.abs(a[8])*d)
+        +v*(Math.abs(a[1])*w+Math.abs(a[5])*h+Math.abs(a[9])*d)
+        +t*(Math.abs(a[2])*w+Math.abs(a[6])*h+Math.abs(a[10])*d)
+      const left=block(x-r),right=block(x+r),north=block(z-r),south=block(z+r)
+      spans[p++]=left
+      spans[p++]=right
+      spans[p++]=north
+      spans[p++]=south
+      for(let j=north;j<=south;j++)for(let i=left;i<=right;i++)starts[j*width+i]++
+    }
+  }
+  // Prefix sums give exclusive ends. Filling backwards leaves the starts
+  // in place and the last entry points just beyond the final block.
+  for(let i=1;i<starts.length;i++)starts[i]+=starts[i-1]
+  const indices=new Uint32Array(starts[starts.length-1])
+  for(let k=0,p=0;k<capacity;k++,p+=4){
+    for(let j=spans[p+2];j<=spans[p+3];j++)for(let i=spans[p];i<=spans[p+1];i++)
+      indices[--starts[j*width+i]]=k
+  }
+  const cache=new Map()
+  // Each extreme of the transformed box is one corner. Choose it by
+  // the signs of the three coefficients along that axis.
+  function extreme(a,b,x,y,z){
+    return x*(x<0?a.x:b.x)+y*(y<0?a.y:b.y)+z*(z<0?a.z:b.z)
+  }
+  function build(key){
+    const start=starts[key],end=starts[key+1]
+    const shapes=new Float32Array((end-start)*7),cells=Array.from({length:16},()=>[])
+    const x0=(key%width-width/2)*4,z0=(Math.floor(key/width)-width/2)*4
+    let offset=0
+    for(let j=start;j<end;j++){
+      const index=indices[j],{mesh,first,level,bounds:{min,max}}=batches[owners[index]]
+      mesh.getMatrixAt(index-first,matrix)
       matrix.premultiply(mesh.matrixWorld)
       const m=matrix.elements,x=m[12],y=m[13],z=m[14]
-      const yaw=Math.atan2(m[2],m[0]),c=Math.cos(yaw),s=Math.sin(yaw)
-      matrix.setPosition(0,0,0).premultiply(rotate.makeRotationY(yaw))
-      box.copy(mesh.geometry.boundingBox).applyMatrix4(matrix)
-      const {min,max}=box
       // Use the instance's original datum, including rigid building levels.
       const ground=heightAt(x,z)
-      const top=y+max.y+(level?0:ground)
+      const top=y+extreme(min,max,m[1],m[5],m[9])+(level?0:ground)
       if(top<ground+.65)continue
-      const w=(max.x-min.x)/2,d=(max.z-min.z)/2
-      const a=x+c*(min.x+w)-s*(min.z+d),b=z+s*(min.x+w)+c*(min.z+d)
+      const yaw=Math.atan2(m[2],m[0]),c=Math.cos(yaw),s=Math.sin(yaw)
+      const ax=c*m[0]+s*m[2],ay=c*m[4]+s*m[6],az=c*m[8]+s*m[10]
+      const bx=c*m[2]-s*m[0],by=c*m[6]-s*m[4],bz=c*m[10]-s*m[8]
+      const lo=extreme(max,min,ax,ay,az),back=extreme(max,min,bx,by,bz)
+      const w=(extreme(min,max,ax,ay,az)-lo)/2,d=(extreme(min,max,bx,by,bz)-back)/2
+      const a=x+c*(lo+w)-s*(back+d),b=z+s*(lo+w)+c*(back+d)
       const u=Math.abs(c*w)+Math.abs(s*d)+3,v=Math.abs(s*w)+Math.abs(c*d)+3
-      const left=cell(a-u),right=cell(a+u),first=cell(b-v),last=cell(b+v)
-      spans[used++]=left
-      spans[used++]=right
-      spans[used++]=first
-      spans[used++]=last
-      for(let j=first;j<=last;j++)for(let i=left;i<=right;i++)starts[j*width+i]++
+      const left=Math.max(0,Math.floor((a-u)/12)-x0),right=Math.min(3,Math.floor((a+u)/12)-x0)
+      const north=Math.max(0,Math.floor((b-v)/12)-z0),south=Math.min(3,Math.floor((b+v)/12)-z0)
+      if(left>right||north>south)continue
+      for(let row=north;row<=south;row++)for(let i=left;i<=right;i++)cells[row*4+i].push(offset)
       shapes[offset++]=top
       shapes[offset++]=a
       shapes[offset++]=b
@@ -57,20 +98,17 @@ function skyline(scene){
       shapes[offset++]=w
       shapes[offset++]=d
     }
-  }
-  // Prefix sums give exclusive ends. Filling backwards leaves the starts
-  // in place and the last entry points just beyond the final cell.
-  for(let i=1;i<starts.length;i++)starts[i]+=starts[i-1]
-  const indices=new Uint32Array(starts[starts.length-1])
-  for(let k=0,p=0;k<used;k+=4,p+=7){
-    for(let j=spans[k+2];j<=spans[k+3];j++)for(let i=spans[k];i<=spans[k+1];i++)
-      indices[--starts[j*width+i]]=p
+    const tile={shapes,cells}
+    if(cache.size===32)cache.delete(cache.keys().next().value)
+    cache.set(key,tile)
+    return tile
   }
   return (x,z,r=2.85)=>{
     let h=-Infinity
-    const key=cell(z)*width+cell(x)
-    for(let j=starts[key];j<starts[key+1];j++){
-      const i=indices[j]
+    const key=block(z)*width+block(x)
+    const {shapes,cells}=cache.get(key)??build(key)
+    const nearby=cells[(Math.floor(z/12)&3)*4+(Math.floor(x/12)&3)]
+    for(const i of nearby){
       const top=shapes[i]
       if(top<=h)continue
       const dx=x-shapes[i+1],dz=z-shapes[i+2],c=shapes[i+3],s=shapes[i+4]

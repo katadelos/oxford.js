@@ -189,6 +189,47 @@ function compass(frame){
   return card
 }
 
+// The workshop groups pieces by shape and district. In the air all the
+// fittings on one moving part share a transform, so bake its wood, brass
+// and rigging into one indexed draw. Leave the cloth and instruments alone.
+function assemble(part){
+  const pieces=part.children.filter(m=>m.isInstancedMesh)
+  let vertices=0,indices=0
+  for(const {geometry:g,count} of pieces){
+    vertices+=count*g.attributes.position.count
+    indices+=count*g.index.count
+  }
+  const geometry=new T.BufferGeometry()
+  const position=new T.BufferAttribute(new Float32Array(3*vertices),3)
+  const normal=new T.BufferAttribute(new Float32Array(3*vertices),3)
+  const colour=new T.BufferAttribute(new Float32Array(3*vertices),3)
+  const index=new T.BufferAttribute(new Uint16Array(indices),1)
+  const matrix=new T.Matrix4(),basis=new T.Matrix3(),v=new T.Vector3(),tint=new T.Color()
+  let base=0,k=0
+  for(const piece of pieces){
+    const g=piece.geometry
+    for(let i=0;i<piece.count;i++){
+      piece.getMatrixAt(i,matrix)
+      tint.fromBufferAttribute(piece.instanceColor,i)
+      basis.getNormalMatrix(matrix)
+      for(const j of g.index.array)index.setX(k++,base+j)
+      for(let j=0;j<g.attributes.position.count;j++,base++){
+        v.fromBufferAttribute(g.attributes.position,j).applyMatrix4(matrix).toArray(position.array,3*base)
+        v.fromBufferAttribute(g.attributes.normal,j).applyNormalMatrix(basis).toArray(normal.array,3*base)
+        tint.toArray(colour.array,3*base)
+      }
+    }
+    part.remove(piece)
+  }
+  geometry.setAttribute('position',position)
+  geometry.setAttribute('normal',normal)
+  geometry.setAttribute('color',colour)
+  geometry.setIndex(index)
+  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true}))
+  mesh.receiveShadow=true
+  part.add(mesh)
+}
+
 export function aerialScrew(){
   const frame=new T.Group(),rotor=new T.Group(),body=new T.Group(),head=new T.Group()
   const s=workshop(frame,true,{compact:false})
@@ -198,6 +239,7 @@ export function aerialScrew(){
   sail(rotor)
   rotor.rotation.y=-3.2
   pilot(body,head)
+  for(const part of [frame,rotor,body,head])assemble(part)
   body.position.x=-.62
   body.add(head)
   frame.add(rotor,body)

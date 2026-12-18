@@ -126,6 +126,9 @@ export function farmland(scene,clear){
       scene.add(stems)
     }
   })
+  // The corn callback keeps the road and terrain tests alive. Drop the
+  // staging coordinates once the static hedge and trunk matrices own them.
+  tiles.clear()
   return standingCorn(scene,available,rand)
 }
 

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {glazing} from './glass.js'
+import {valleyDraws} from './valley.js'
 
 // The workshops submit thousands of overlapping, often subpixel faces.
 // Rasterise their attributes together. Only the nearest surface at a pixel
@@ -160,7 +161,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   const forward=new T.Scene(),trees=new Set(),nested=new Set(),rooms=[]
   forward.matrixWorldAutoUpdate=false
   const draws=forward.children
-  let fixed,roots
+  let fixed,roots,valley
   // Queue the lighting programs before indexing the districts. WebKit
   // can link them without drawing or uploading any of the textures.
   function prepare(camera,sun){
@@ -205,6 +206,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       }else for(const child of node.children)collect(child)
     }
     scene.children.forEach(collect)
+    valley=valleyDraws(tiles)
     glazing(cells,forward,quad)
     fixed=draws.length
     roots=scene.children.length
@@ -214,6 +216,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     list.length=0
     draws.length=fixed
     trees.clear()
+    valley.clear()
   }
   // Curved masonry carries its tint per vertex instead of per instance.
   function stone(mesh){
@@ -221,6 +224,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     return !mesh.isInstancedMesh&&m.isMeshLambertMaterial&&m.vertexColors&&mesh.receiveShadow
   }
   function include(mesh,stream){
+    if(mesh.userData.groundLevels&&(!mesh.visible||valley.add(mesh,draws)))return
     if(mesh.userData.plant){
       trees.add(mesh.parent.parent)
       return

@@ -184,14 +184,26 @@ function tileIndices(w,d){
   return {index:new T.Uint16BufferAttribute(all,1),levels}
 }
 
+// Equal tile grids share their eastings and northings. Only heights vary
+// per tile. Expose full XYZ to Three's bounds and triangle ray tests.
+class GroundPosition extends T.BufferAttribute{
+  constructor(plan){
+    super(new Int16Array(plan.count),1)
+    this.plan=plan
+  }
+  getX(i){return this.plan.getX(i)}
+  getY(i){return this.array[i]}
+  getZ(i){return this.plan.getY(i)}
+}
+
 function terrainBlocks(geo,w,d,x0,z0,horizontal,vertical){
   const blocks=[]
-  const pos=geo.attributes.position.array,point=new T.Vector3()
+  const pos=geo.attributes.position,point=new T.Vector3()
   for(let v=0;v<d;v+=16)for(let u=0;u<w;u+=16){
     const box=new T.Box3()
     for(let j=v;j<=Math.min(v+16,d);j++)for(let i=u;i<=Math.min(u+16,w);i++){
-      const k=3*(j*(w+1)+i)
-      box.expandByPoint(point.set(x0+pos[k]/horizontal,pos[k+1]/vertical,z0+pos[k+2]/horizontal))
+      const k=j*(w+1)+i
+      box.expandByPoint(point.set(x0+pos.getX(k)/horizontal,pos.getY(k)/vertical,z0+pos.getZ(k)/horizontal))
     }
     blocks.push({row:(v>>4)*4+(u>>4),column:(u>>4)*4+(v>>4),box,sphere:box.getBoundingSphere(new T.Sphere())})
   }
@@ -230,10 +242,21 @@ export function groundDetail(mesh,levels,index,view,walls,eye){
 
 // Follow the same four-metre triangles as the land. Cull distant parts of
 // large pitches independently and omit tiles outside the painted sheet.
-export function playingSurface(s,canvas,[x,z,cols,rows],[a,b,width,depth],lift,alphaTest){
+export function playingSurface(s,canvas,[x,z,cols,rows],[a,b,width,depth],lift,alphaTest,repaint){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
+  // One immutable turf sheet serves every tile. Once uploaded, only
+  // context restoration needs the full-resolution canvas again.
+  if(mobile)map.onUpdate=texture=>{texture.image.width=0}
+  function restore(){
+    map.image=repaint()
+    map.needsUpdate=true
+  }
+  function bind(renderer){
+    renderer.domElement.addEventListener('webglcontextrestored',restore)
+    delete this.onBeforeRender
+  }
   const material=new T.MeshLambertMaterial({map,alphaTest})
   const span=48
   for(let j=0;j<rows;j+=span)for(let i=0;i<cols;i+=span){
@@ -252,6 +275,7 @@ export function playingSurface(s,canvas,[x,z,cols,rows],[a,b,width,depth],lift,a
     geometry.computeVertexNormals()
     const tile=new T.Mesh(geometry,material)
     tile.receiveShadow=true
+    if(mobile)tile.onBeforeRender=bind
     s.add(tile)
   }
 }
@@ -271,37 +295,60 @@ export function ground(s){
   const xs=axis(west,east,n,-6200,5800),zs=axis(north,south,rows,-5600,6400)
   const mat=new T.MeshLambertMaterial()
   mat.name='Oxford ground'
-  const cols=xs.length,heights=new Float32Array(cols*zs.length)
+  // A strip covers 65 rows of vertices and one neighbour for the
+  // normals on each side. Carry the three overlapping rows forward.
+  const cols=xs.length,heights=new Float32Array(cols*67)
   const left=xs.indexOf(west),top=zs.indexOf(north)
-  for(let j=0;j<zs.length;j++)for(let i=0;i<cols;i++){
-    const x=i-left,z=j-top
-    heights[j*cols+i]=x>=0&&x<n&&z>=0&&z<rows?field[z*n+x]:valleyHeight(xs[i],zs[j])
+  function strip(first){
+    if(first)heights.copyWithin(0,64*cols)
+    for(let j=first?first+2:0;j<Math.min(zs.length,first+66);j++)for(let i=0;i<cols;i++){
+      const x=i-left,z=j-top
+      heights[(j-first+1)*cols+i]=x>=0&&x<n&&z>=0&&z<rows?field[z*n+x]:valleyHeight(xs[i],zs[j])
+    }
   }
-  const grids=new Map()
+  const grids=new Map(),plans=new Map()
   // A tile spans at most 64 × 30 m. Signed shorts centred on the tile
   // leave room for the widest valley grid and preserve 1/128 m heights.
   const horizontal=mobile?32:1,vertical=mobile?128:1
-  const Position=mobile?Int16Array:Float32Array
+  function plan(i,j,w,d,x0,z0){
+    const x=xs.slice(i,i+w+1).map(a=>(a-x0)*horizontal)
+    const z=zs.slice(j,j+d+1).map(b=>(b-z0)*horizontal)
+    const key=x+'|'+z
+    if(!plans.has(key)){
+      const points=new T.BufferAttribute(new Int16Array((w+1)*(d+1)*2),2)
+      let k=0
+      for(const b of z)for(const a of x)points.setXY(k++,a,b)
+      plans.set(key,points)
+    }
+    return plans.get(key)
+  }
   for(let j=0;j<zs.length-1;j+=64)for(let i=0;i<cols-1;i+=64){
+    if(!i)strip(j)
     const w=Math.min(64,cols-1-i),d=Math.min(64,zs.length-1-j)
     const key=w*100+d
     if(!grids.has(key))grids.set(key,tileIndices(w,d))
     const {index,levels}=grids.get(key)
     const geo=new T.BufferGeometry()
     const x0=mobile?(xs[i]+xs[i+w])*.5:0,z0=mobile?(zs[j]+zs[j+d])*.5:0
-    const pos=new Position((w+1)*(d+1)*3),norm=new Int8Array(pos.length)
+    const count=(w+1)*(d+1),norm=new Int8Array(count*3)
+    const pos=mobile?new GroundPosition(plan(i,j,w,d,x0,z0)):new T.BufferAttribute(new Float32Array(count*3),3)
     let k=0
     for(let b=j;b<=j+d;b++)for(let a=i;a<=i+w;a++){
+      const row=(b-j+1)*cols
       const l=Math.max(0,a-1),r=Math.min(cols-1,a+1),u=Math.max(0,b-1),v=Math.min(zs.length-1,b+1)
-      const dx=(heights[b*cols+l]-heights[b*cols+r])/(xs[r]-xs[l])
-      const dz=(heights[u*cols+a]-heights[v*cols+a])/(zs[v]-zs[u])
+      const dx=(heights[row+l]-heights[row+r])/(xs[r]-xs[l])
+      const dz=(heights[row+(u-b)*cols+a]-heights[row+(v-b)*cols+a])/(zs[v]-zs[u])
       // Compensate for the normal matrix's inverse scale.
       const up=horizontal/vertical,scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
-      pos[k]=(xs[a]-x0)*horizontal;norm[k++]=Math.round(dx*scale)
-      pos[k]=mobile?Math.round(heights[b*cols+a]*vertical):heights[b*cols+a];norm[k++]=Math.round(up*scale)
-      pos[k]=(zs[b]-z0)*horizontal;norm[k++]=Math.round(dz*scale)
+      if(mobile)pos.array[k]=Math.round(heights[row+a]*vertical)
+      else pos.setXYZ(k,xs[a],heights[row+a],zs[b])
+      norm[3*k]=Math.round(dx*scale)
+      norm[3*k+1]=Math.round(up*scale)
+      norm[3*k+2]=Math.round(dz*scale)
+      k++
     }
-    geo.setAttribute('position',new T.BufferAttribute(pos,3))
+    geo.setAttribute('position',pos)
+    if(mobile)geo.setAttribute('groundXZ',pos.plan)
     geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
     geo.setIndex(index)
     geo.setDrawRange(0,levels[0].count)

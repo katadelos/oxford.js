@@ -127,7 +127,7 @@ export function sceneDetail(scene,surfaces){
   // Cache a conservative colour list, never a rendered frame. Walking
   // admits a small step in any direction. While turning or above the roofs,
   // cover a short segment of the expected arc.
-  const facing=new T.Quaternion(),forward=new T.Vector3(),lens=new T.Matrix4()
+  const facing=new T.Quaternion(),forward=new T.Vector3(),lens=new T.Matrix4(),clip=new T.Matrix4()
   const prior=new T.Vector3(),attitude=new T.Quaternion(),step=new T.Vector3()
   const path=new T.Line3(),closest=new T.Vector3(),midpoint=new T.Matrix4()
   let lastScale,lastRange,lastFog,lastNear,lastZoom,cull,radius=0,lift=0,turn=0,drift=0,arc=false
@@ -139,7 +139,7 @@ export function sceneDetail(scene,surfaces){
     }
     return facing.angleTo(rotation)<=turn
   }
-  function setView(camera,diagonal,moving,same){
+  function setView(camera,diagonal,moving,same,far){
     const {position:eye,quaternion:rotation}=camera
     const distance=step.length()
     const angle=moving?attitude.angleTo(rotation):0
@@ -170,7 +170,7 @@ export function sceneDetail(scene,surfaces){
       turn=facing.angleTo(rotation)+.0015
       midpoint.makeRotationFromQuaternion(facing).setPosition(eye).invert()
     }
-    projection.multiplyMatrices(camera.projectionMatrix,arc&&moving?midpoint:camera.matrixWorldInverse)
+    projection.multiplyMatrices(clip,arc&&moving?midpoint:camera.matrixWorldInverse)
     view.setFromProjectionMatrix(projection)
     if(!moving)return
     // A visible point is at most diagonal times its forward depth from
@@ -183,7 +183,7 @@ export function sceneDetail(scene,surfaces){
       if(i<4){
         plane.normal.addScaledVector(forward,extra).normalize()
         plane.constant=-plane.normal.dot(eye)
-      }else plane.constant+=turn*diagonal*(i===4?camera.far:camera.near)
+      }else plane.constant+=turn*diagonal*(i===4?far:camera.near)
       plane.constant+=arc?Math.max(0,-plane.normal.dot(step))+drift:radius
     }
   }
@@ -222,20 +222,30 @@ export function sceneDetail(scene,surfaces){
     // FogExp2 uses forward depth, not radial distance. Use the ray at
     // the corner of the viewport to keep even the outermost pixels safe.
     const diagonal=Math.hypot(1,.58*fov,.58*fov*camera.aspect)
-    const fog=scene.fog.density/diagonal
     // A shadow refresh needs casters outside the visible street too.
     const near=casting?0:camera.near*diagonal+.05
     camera.updateMatrixWorld()
-    const same=!changed&&near===lastNear&&scale===lastScale&&camera.zoom===lastZoom&&
-      lens.equals(camera.projectionMatrix)&&Math.abs(lastFog-fog)<1e-12
     const moved=!eye.equals(prior)||!camera.quaternion.equals(attitude)
+    let far=camera.far,fog=scene.fog.density/diagonal
+    clip.copy(camera.projectionMatrix)
+    if(mobile&&near&&range<1&&moved&&far<28000){
+      // Fast's fog horizon moves with altitude. Cull to the outer edge
+      // of a band so a small climb can reuse the same visible streets.
+      // The camera and rendered fog retain their exact distances.
+      far=Math.ceil(far/32)*32
+      fog=2.3/(far*diagonal)
+      clip.elements[10]=-(far+camera.near)/(far-camera.near)
+      clip.elements[14]=-2*far*camera.near/(far-camera.near)
+    }
+    const same=!changed&&near===lastNear&&scale===lastScale&&camera.zoom===lastZoom&&
+      lens.equals(clip)&&Math.abs(lastFog-fog)<1e-12
     // Converge to the exact view on the first stationary frame.
     const reuse=!shadowView&&same&&(moved?covers(eye,camera.quaternion)&&plants.covers(eye,camera.zoom):!radius)
     const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
-      setView(camera,diagonal,moved&&mobile&&near>0&&range<=1,same)
-      lens.copy(camera.projectionMatrix)
+      setView(camera,diagonal,moved&&mobile&&near>0&&range<=1,same,far)
+      lens.copy(clip)
     }
     prior.copy(eye)
     attitude.copy(camera.quaternion)
@@ -265,7 +275,7 @@ export function sceneDetail(scene,surfaces){
     lastFog=fog
     last.copy(eye)
     lastScale=scale
-    boxes.clear()
+    boxes.clear(casting)
     plants.clear()
     surfaces?.clear()
     const pass=near&&range<=1?surfaces:null

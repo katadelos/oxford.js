@@ -36,7 +36,26 @@ function detail(m){
   const a=Math.max(x*y,x*z,y*z)
   return a>=16?0:a>=1?1:a>=.0625?2:a>=.004?3:a>=.00025?4:a>=.000016?5:6
 }
+// Static workshop transforms have a constant last row. Three divides
+// itemSize across the four matrix locations, so each column uploads xyz.
+// Restore the row for bounds, lighting and flight collision queries.
+class AffineInstances extends T.InstancedMesh{
+  constructor(geometry,material,count){
+    super(geometry,material,0)
+    this.count=count
+    this.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(12*count),12)
+  }
+  getMatrixAt(index,matrix){
+    const source=this.instanceMatrix.array,m=matrix.elements
+    for(let i=index*12,j=0;j<16;i+=3,j+=4){
+      m[j]=source[i];m[j+1]=source[i+1];m[j+2]=source[i+2]
+      m[j+3]=j===12?1:0
+    }
+  }
+}
+
 export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=[]}={}){
+  const Instances=mobile&&compact?AffineInstances:T.InstancedMesh
   let rigid
   function buildings(){
     if(!rigid){
@@ -206,7 +225,7 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
       for(const {geometry,fabric,source,bands,count} of batches.values()){
-        const mesh=new T.InstancedMesh(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
+        const mesh=new Instances(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
         if(source)mesh.userData.source=source
         // Fixture lighting wraps the geometry with an extra attribute.
         // Retain the common shape identity for the visible instance stream.
@@ -215,6 +234,7 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
           ?new T.InstancedBufferAttribute(new Uint8Array(count*3),3,true)
           :new T.InstancedBufferAttribute(new Float32Array(count*3),3)
         const levels=[],poses=mesh.instanceMatrix.array,colors=mesh.instanceColor.array
+        const column=mesh.instanceMatrix.itemSize/4
         if(!geometry.boundingSphere)geometry.computeBoundingSphere()
         const bounds=new T.Sphere()
         let offset=0,low=Infinity,high=-Infinity
@@ -223,8 +243,8 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
           if(!band)continue
           for(const index of band){
             const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
-            // InstancedMesh initialises the last row to (0,0,0,1).
-            for(let k=offset*16,j=start;j<start+12;k+=4,j+=3){
+            // A full InstancedMesh already has (0,0,0,1) in its last row.
+            for(let k=offset*4*column,j=start;j<start+12;k+=column,j+=3){
               poses[k]=page[j];poses[k+1]=page[j+1];poses[k+2]=page[j+2]
             }
             for(let k=0;k<3;k++){

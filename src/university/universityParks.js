@@ -52,9 +52,13 @@ export const parksRoads=[
 const D=[-1,1],pi=Math.PI,cream='#e5dcc2',stone='#bdad8b',tile='#92452f',brick='#a6573f',
   dark='#403731',glass='#37494b',iron='#353a37',green='#385347',gold='#c79f58',slate='#555659'
 
+function parkRandom(){
+  let seed=1881
+  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+}
 // The field uses the terrain's own grid and triangle diagonals. The alpha
 // openings expose the surveyed gravel paths, including their rounded joins.
-function playingFields(s,random){
+function fieldSheet(random=parkRandom()){
   const canvas=document.createElement('canvas')
   canvas.width=1792;canvas.height=1472
   const g=canvas.getContext('2d')
@@ -97,7 +101,10 @@ function playingFields(s,random){
     for(let c=0;c<3;c++)pixels.data[j+c]+=v
   }
   g.putImageData(pixels,0,0)
-  playingSurface(s,canvas,[-136,-1480,254,230],[160,-1160,896,736],.027,.49)
+  return canvas
+}
+function playingFields(s,random){
+  playingSurface(s,fieldSheet(random),[-136,-1480,254,230],[160,-1160,896,736],.027,.49,fieldSheet)
   const wicket=placed(s,542,-815,.542,0)
   for(const k of D){
     for(const i of [-1,0,1])wicket.cyl(i*.096,.367,k*10.058,.017,.02,.729,cream,7)
@@ -275,8 +282,7 @@ function observatory(s){
 }
 
 export function universityParks(s){
-  let seed=1881
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const random=parkRandom()
   playingFields(s,random)
   pavilion(s)
   lodge(s,184.41,-790.08,0,true)

@@ -115,7 +115,8 @@ export function visibleInstances(scene){
       mesh.dispose()
       // Fresh attribute identities make Three rebind the new buffers
       // even if the old shape is still the last one in a vertex array.
-      mesh.instanceMatrix=new T.InstancedBufferAttribute(mesh.instanceMatrix.array,16).onUpload(uploaded)
+      const {array,itemSize}=mesh.instanceMatrix
+      mesh.instanceMatrix=new T.InstancedBufferAttribute(array,itemSize).onUpload(uploaded)
       mesh.instanceColor=new T.InstancedBufferAttribute(mesh.instanceColor.array,3,true)
     }
   }
@@ -133,7 +134,7 @@ export function visibleInstances(scene){
       const {radiusTop,radiusBottom,radialSegments}=parameters
       if(radiusTop>0&&radiusBottom>0&&radiusTop!==radiusBottom)sides=radialSegments
     }
-    const key=mesh.material.id+':'+(sides?'shaft'+sides:shape)
+    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:shape)
     let group=groups.get(key)
     if(!group){
       group={count:0,batches:0,slots:[],sides}
@@ -161,9 +162,10 @@ export function visibleInstances(scene){
         shape.setAttribute(name,name==='fixture'?new T.InstancedBufferAttribute(new Float32Array(n),1):attr)
       }
     }
-    const mesh=new T.InstancedMesh(shape,material,n)
-    mesh.instanceColor=new T.InstancedBufferAttribute(new Uint8Array(3*n),3,true)
+    // Use the source workshop's matrix layout so runs copy directly.
+    const mesh=new source.constructor(shape,material,n)
     mesh.count=0
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Uint8Array(3*n),3,true)
     mesh.matrixAutoUpdate=false
     mesh.matrix.copy(source.matrixWorld)
     mesh.updateMatrixWorld(true)
@@ -208,12 +210,13 @@ export function visibleInstances(scene){
     stream.end=mesh.count
     // Keep views of the static source arrays. Sliding the visible window
     // shouldn't allocate a new typed array for every copied range.
+    const stride=mesh.instanceMatrix.itemSize
     if(!part.poses){
-      part.poses=source.instanceMatrix.array.subarray(first*16,end*16)
+      part.poses=source.instanceMatrix.array.subarray(first*stride,end*stride)
       part.colours=source.instanceColor.array.subarray(first*3,end*3)
       part.fixture=source.geometry.attributes.fixture?.array.subarray(first,end)
     }
-    mesh.instanceMatrix.array.set(part.poses,dst*16)
+    mesh.instanceMatrix.array.set(part.poses,dst*stride)
     mesh.instanceColor.array.set(part.colours,dst*3)
     if(part.fixture)mesh.geometry.attributes.fixture.array.set(part.fixture,dst)
     const radii=mesh.geometry.attributes.radii
@@ -263,8 +266,10 @@ export function visibleInstances(scene){
       append(stream,source,part)
     }
   }
-  function clear(){
-    frame++
+  function clear(casting){
+    // Only colour passes write the streams. A sun refresh in between
+    // leaves the previous offsets intact for the next colour pass.
+    if(!casting)frame++
     for(const stream of streams){
       stream.mesh.visible=false
       stream.mesh.count=stream.end=0

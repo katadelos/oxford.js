@@ -19,7 +19,7 @@ const plots=[
 ]
 const green='#354e42',wood='#e3d4ad',tile='#874e39'
 
-function turf(s){
+function turfSheet(){
   // Map the mowing and the crease colours onto the same four metre
   // triangles as the terrain, clipping at every gate and drive.
   const canvas=document.createElement('canvas')
@@ -49,6 +49,15 @@ function turf(s){
     ctx.fillStyle='#a4ab64';ctx.fillRect(-8.1,-13,16.2,26)
     ctx.fillStyle='#b8b073';ctx.fillRect(-1.54,-11.33,3.08,22.66)
     ctx.restore()
+  }
+  ctx.globalCompositeOperation='destination-out'
+  for(const [path,width] of crossRoads){
+    line(path);ctx.lineWidth=width+.5;ctx.stroke()
+  }
+  return canvas
+}
+function turf(s){
+  for(const [,x,z,a] of plots){
     const p=placed(s,x,z,-a,0)
     for(const k of sides){
       for(const j of [-1,0,1])p.cyl(j*.095,.43,k*10.058,.018,.02,.75,cream,7)
@@ -57,11 +66,7 @@ function turf(s){
       for(const j of sides)p.box(j*1.32,.071,k*10.21,.07,.02,2.76,cream)
     }
   }
-  ctx.globalCompositeOperation='destination-out'
-  for(const [path,width] of crossRoads){
-    line(path);ctx.lineWidth=width+.5;ctx.stroke()
-  }
-  playingSurface(s,canvas,[300,-784,155,160],[670,-600,480,1600/3],.047,.45)
+  playingSurface(s,turfSheet(),[300,-784,155,160],[670,-600,480,1600/3],.047,.45,turfSheet)
 }
 
 // Low rails are divided at garden entrances and follow the bank along

@@ -7,7 +7,7 @@ import {groundRange} from '../landscape/terrain.js'
 // the eye by solid walls. A gap in any interval keeps the batch visible.
 const reach=88,bins=1024,scale=bins/(2*Math.PI)
 export function occlusion(){
-  const walls=spatialIndex(reach),rooms=new Map(),matrix=new T.Matrix4()
+  const walls=spatialIndex(reach),faces=[],rooms=new Map(),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)
   const topDepth=new Float32Array(bins),baseDepth=new Float32Array(bins)
   const blocks=bins/8
@@ -67,8 +67,9 @@ export function occlusion(){
         const radius=high-low>=6&&length>=4?384:reach
         const extent=radius+Math.hypot(a,b)
         ceiling=Math.max(ceiling,high)
-        walls.add({x,z,u,v,a,b,length,low,high,radius,room},
-          x-extent,z-extent,x+extent,z+extent)
+        const id=faces.length
+        faces.push({x,z,u,v,a,b,length,low,high,radius,room})
+        walls.add(id,x-extent,z-extent,x+extent,z+extent)
       }
     }
   }
@@ -77,6 +78,9 @@ export function occlusion(){
     const eye=camera.position
     margin=radius
     lift=height
+    // A broad wall reaches dozens of cells. Keep its full precision
+    // once and pack just the indices in the original survey order.
+    if(!revision)walls.compact(faces.length<=65536?Uint16Array:Uint32Array)
     revision++
     if(eye.y>=ceiling)return false
     // The library and theatre disappear as whole rooms. Only count their
@@ -88,7 +92,8 @@ export function occlusion(){
     above.fill(0)
     below.fill(0)
     let active=false
-    for(const wall of walls.at(eye.x,eye.z)||[]){
+    for(const id of walls.at(eye.x,eye.z)||[]){
+      const wall=faces[id]
       if(wall.room&&!wall.room.active)continue
       const up=wall.high-eye.y-lift,down=eye.y-wall.low-lift
       if(up<=0||down<=0)continue

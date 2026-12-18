@@ -13,6 +13,10 @@ export function spatialIndex(size){
         bucket.push(item)
       }
     },
+    // Freeze integer references after the last insertion.
+    compact(Type){
+      for(const [k,bucket] of cells)cells.set(k,new Type(bucket))
+    },
     at:(x,z)=>cells.get(key(cell(x),cell(z)))
   }
 }

@@ -85,9 +85,13 @@ export function plotscape(scene){
   }
   const rgba=g.getImageData(0,0,cols,rows).data
   canvas.width=canvas.height=0
-  const cells=new Uint8Array(cols*rows)
-  for(let i=0;i<cells.length;i++)cells[i]=rgba[4*i+3]>64?1:0
+  // Road and frontage exclusions are only used during construction.
+  // Keep one bit per accepted half-metre cell for the walking test.
+  const excluded=new Uint8Array(Math.ceil(cols*rows/8))
+  const cells=new Uint8Array(excluded.length)
+  for(let i=0;i<cols*rows;i++)if(rgba[4*i+3]>64)excluded[i>>3]|=1<<(i&7)
   const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)
+  const claimed=i=>!!(cells[i>>3]&(1<<(i&7)))
   const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
   for(const [a,b,bearing,w,d,ridge] of plots){
     const rad=bearing*Math.PI/180,c=Math.cos(rad),t=Math.sin(rad)
@@ -97,11 +101,11 @@ export function plotscape(scene){
     let blocked=false
     for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
       const key=index(a+c*i-t*j,b+t*i+c*j)
-      if(cells[key]){blocked=true;break}
+      if((excluded[key>>3]&(1<<(key&7)))||claimed(key)){blocked=true;break}
       occupied.push(key)
     }
     if(blocked)continue
-    for(const key of occupied)cells[key]=2
+    for(const key of occupied)cells[key>>3]|=1<<(key&7)
     const point=(i,j)=>world(a+c*i-t*j,b+t*i+c*j)
     outlines.push([point(-w/2,-d/2),point(w/2,-d/2),point(w/2,d/2),point(-w/2,d/2)])
     const seed=Math.round(Math.abs(a*13+b*23)),col=palette[seed%palette.length]
@@ -245,6 +249,6 @@ export function plotscape(scene){
   paving.finish()
   s.finish()
   scene.add(group)
-  const inPlot=(a,b)=>a>=-425&&a<750&&b>=-640&&b<495&&cells[index(a,b)]===2
+  const inPlot=(a,b)=>a>=-425&&a<750&&b>=-640&&b<495&&claimed(index(a,b))
   return {inPlot,pavement}
 }

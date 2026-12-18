@@ -73,10 +73,17 @@ const renderer=new T.WebGLRenderer({canvas:buffer})
 addEventListener('pagehide',event=>{
   if(event.persisted)return
   renderer.setAnimationLoop(null)
+  buffer.removeEventListener('webglcontextlost',releaseInstances)
   renderer.dispose()
   renderer.forceContextLoss()
 })
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
+// Detach Three's per-instance disposal listeners while their GL context
+// is lost. Travel can retire these buffers long after a new one is live.
+function releaseInstances(){
+  scene.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
+}
+buffer.addEventListener('webglcontextlost',releaseInstances)
 const air=environment(scene,renderer),{sun}=air
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
