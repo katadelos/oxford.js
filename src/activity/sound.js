@@ -326,10 +326,13 @@ export function soundscape(camera,air){
     if(!standby)resume()
     if(active)play()
   }
-  // Start on contact where possible. Some browsers grant activation
-  // only on release, and a drag may never generate a click.
-  for(const event of ['pointerdown','touchstart','pointerup','touchend','click','keydown'])
-    addEventListener(event,unlock,{capture:true,passive:true})
+  function start(){
+    // Both the context and the media element need the entry gesture on iOS.
+    unlock()
+    if(master)activate()
+    for(const event of ['pointerdown','touchstart','pointerup','touchend','click','keydown'])
+      addEventListener(event,unlock,{capture:true,passive:true})
+  }
   enabled.onchange=()=>{
     if(!enabled.checked)return quiet()
     clearTimeout(standby)
@@ -345,20 +348,21 @@ export function soundscape(camera,air){
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet()})
   addEventListener('focus',()=>{if(active)resume()})
+  function activate(){
+    clearTimeout(standby)
+    standby=null
+    active=true
+    resume()
+    play()
+    master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
+  }
   function frame(flight,walking,enclosed,covered,roof){
     if(!master||!enabled.checked||document.hidden)return
-    if(!active){
-      clearTimeout(standby)
-      standby=null
-      active=true
-      resume()
-      play()
-      master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
-    }
+    if(!active)activate()
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(master.context.state!=='running')return
     mix??=ambience(master,camera,air)
     return mix(flight,walking,enclosed,covered,roof)
   }
-  return {frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
+  return {start,frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
 }

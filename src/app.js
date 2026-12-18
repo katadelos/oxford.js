@@ -117,13 +117,26 @@ function complete(steps){
   while(!step.done)
   return step.value
 }
+const splash=$('#loading'),enter=$('#enter')
+const entry=new Promise(resolve=>{
+  if(review)return resolve()
+  enter.hidden=false
+  enter.focus()
+  splash.onclick=()=>{
+    splash.onclick=null
+    enter.hidden=true
+    resolve()
+    audio.start()
+  }
+})
 // Give WebKit a paint between passes, before the next district allocates
 // its temporary instance buffers.
-function loading(message){
-  $('#loading span').textContent=message
+function loading(percent,message){
+  splash.querySelector('progress').value=percent
+  splash.querySelector('span').textContent=message
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
-await loading('Building central Oxford…')
+await loading(15,'Building central Oxford…')
 gradeSouth()
 gradeOsney()
 gradeRail()
@@ -135,7 +148,7 @@ radcliffe(s);highSouth(s);highNorth(s)
 newCollege(s);holywell(s);longwallStreet(s);magdalenCollege(s)
 rosePlots(s);botanic(s)
 plainWest(s);plainSouth(s);plainEast(s);plainNorth(s);plainBacks(s)
-await loading('Building the colleges and streets…')
+await loading(35,'Building the colleges and streets…')
 west(s)
 if(!staged){
   northOxford(s)
@@ -143,14 +156,14 @@ if(!staged){
 }
 s.finish()
 south(scene)
-await loading('Laying out streets and terrain…')
+await loading(55,'Laying out streets and terrain…')
 paving(s)
 traceBuildings(scene,s.footprints)
 const {inPlot,pavement,footways,kerb}=plotscape(scene)
 // Record static geometry before lighting replaces window batches and before
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
-await loading('Adding people, fields and lighting…')
+await loading(70,'Adding people, fields and lighting…')
 const {animate,carts,disturbance,crowded,addDoors,walkingRoutes}=life(s,elevation,free,air.uniforms,footways,pavement,kerb)
 function free(x,z){
   const [a,b]=grid(x,z)
@@ -268,7 +281,7 @@ function resize(){
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
-await loading('Preparing the view…')
+await loading(90,'Preparing the view…')
 const updateDetail=sceneDetail(scene,surfaces)
 const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
@@ -661,7 +674,7 @@ function zoom(by){
 $('#closer').onclick=()=>zoom(.67)
 $('#farther').onclick=()=>zoom(1.5)
 addEventListener('keydown',e=>{
-  if(guide.open||hire.open)return
+  if(splash.open||guide.open||hire.open)return
   if(writer?.open){
     if(e.key==='Escape')writer.show(false)
     return
@@ -748,7 +761,7 @@ function linkedView(){
 }
 linkedView()
 if(review){
-  await loading('Checking pavements and pedestrian routes…')
+  await loading(95,'Checking pavements and pedestrian routes…')
   review.inspect(streetSolids,walkingRoutes(),places,elevation,(x,z,heading,focus,near)=>{
     setMode('orbit')
     menu.selectedIndex=places.findIndex(([name])=>name===near)
@@ -758,12 +771,14 @@ if(review){
   })
   streetSolids=null
 }
+if(!enter.hidden)await loading(100,'Oxford is ready')
+await entry
+await loading(100,'Opening Oxford…')
 let startEye
 addEventListener('hashchange',linkedView)
 if(!review?.batch)renderer.setAnimationLoop(t=>{
   if(guide.open){audio.quiet();last=t;return}
   if(last)adaptResolution(t-last)
-  else $('#loading')?.remove()
   const seconds=last?Math.min(.25,(t-last)/1000):0
   const dt=Math.min(.05,seconds);last=t
   patron.hide()
@@ -874,5 +889,10 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   }
   street?.finish()
   display.render(scene,camera)
+  if(splash.open){
+    splash.close()
+    splash.remove()
+    canvas.focus()
+  }
   if(remaining&&seconds)setTimeout(()=>buildMore(8),0)
 })

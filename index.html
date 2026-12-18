@@ -36,7 +36,25 @@ body{
   overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 }
 [hidden]{display:none!important}
-#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:#172622;z-index:10;font:22px Georgia}
+#loading{
+  width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:16px;
+  display:grid;place-content:safe center;justify-items:center;text-align:center;color:inherit;
+  background:radial-gradient(ellipse at 50% 40%,#23493f,#112823 62%,#0b1d1a)
+}
+#loading::before{content:"";position:fixed;inset:10px;border:3px double var(--line);pointer-events:none}
+#loading .skyline{width:min(74vw,310px);height:clamp(64px,18vh,132px);color:var(--gold);stroke-width:1.5}
+#loading h1{font:normal clamp(48px,12vw,78px)/1.12 Georgia,serif;letter-spacing:-.055em;margin:0}
+#loading i{color:var(--gold);font:normal 17px Georgia,serif;letter-spacing:.18em;margin:6px 0 clamp(18px,5vh,42px)}
+#loading progress{appearance:none;border:0;width:min(75vw,320px);height:5px;border-radius:4px;overflow:hidden;background:#fff2}
+#loading progress::-webkit-progress-bar{background:transparent}
+#loading progress::-webkit-progress-value{background:var(--gold);transition:width .18s}
+#loading progress::-moz-progress-bar{background:var(--gold)}
+#loading span{margin:12px 0 20px;color:#efe8d6;font-size:14px}
+#loading button{background:var(--gold);color:#132c25;min-height:46px;padding:0 40px;font-weight:650;border-radius:24px}
+#loading button:hover{background:#ffe9bd}
+#loading button:focus-visible{outline-offset:4px}
+#loading .action{height:52px}
+#loading:has(#enter:not([hidden])){cursor:pointer}
 canvas{display:block;touch-action:none;cursor:grab;outline:0}
 canvas:active{cursor:grabbing}
 button,select,a{color:inherit;background:transparent;border:0;border-radius:9px;cursor:pointer;font:inherit;text-decoration:none;touch-action:manipulation}
@@ -286,7 +304,23 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 #hire button:focus-visible{outline-color:#9b7130}
 @media(max-height:480px){#hire header{min-height:44px}.coaches label{min-height:48px;padding-block:2px}.coaches svg{width:66px}}
 </style>
-<div id="loading" role="status"><span>Loading Oxford…</span><button hidden>Retry</button></div>
+<dialog id="loading" aria-labelledby="title" closedby="none">
+  <svg class="skyline" viewBox="0 0 300 128" aria-hidden="true">
+    <path d="M2 122h296M16 117h268M25 117V95l13-11 13 11v22m0-17h30l12-12 16 12v17M56 95V70h20v25M54 70l5-9 7-41 7 41 5 9M62 70l4-17 4 17M61 83v-6m10 6v-6M32 104h12m-6-6v12"/>
+    <path d="M112 117V83h76v34M108 83l4-6h76l4 6zM115 77V64h70v13M112 64h76M116 61q3-28 28-36h12q25 8 28 36M129 61q2-25 17-36m25 36q-2-25-17-36M150 61V25m-8 0h16m-13-1V14h10v10m-12-10 7-7 7 7M150 7V2"/>
+    <path d="M121 69v4m9-4v4m10-4v4m10-4v4m10-4v4m10-4v4m9-4v4M118 88v25m12-25v25m10-25v25m20-25v25m10-25v25m12-25v25M145 117v-16a5 5 0 0 1 10 0v16M123 96v7m12-7v7m30-7v7m12-7v7"/>
+    <path d="M192 117V92l13-12 12 12v25m0-12h18V67h23v50m-23-50-3-6 3-18 3 18h5l4-25 4 25h4l3-18 3 18-3 6M240 86v-9q2-6 4 0v9m5 0v-9q2-6 4 0v9M235 92h23m0 9 11-10 11 10v16M200 100v8m9-8v8"/>
+  </svg>
+  <h1 id="title">oxford.js</h1>
+  <i>1897–1914</i>
+  <progress max="100" value="5" aria-label="Loading Oxford"></progress>
+  <span role="status">Loading Oxford…</span>
+  <div class="action">
+    <button id="enter" hidden>Enter</button>
+    <button id="retry" hidden>Retry</button>
+  </div>
+</dialog>
+<script>document.getElementById('loading').showModal()</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <canvas id="view" tabindex="0" aria-label="Oxford in 1897"></canvas>
 <audio id="score" loop hidden></audio>
@@ -317,7 +351,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       <label>Sound<input id="sound" type="checkbox" role="switch" checked></label>
       <label>Music<select id="music">
         <option value="">Off</option>
-        <option value="assets/music/first-snow.mp3">First Snow</option>
+        <option value="assets/music/first-snow.mp3" selected>First Snow</option>
         <option value="assets/music/cherwell.mp3">Cherwell</option>
         <option value="assets/music/after-evensong.mp3">After Evensong</option>
         <option value="assets/music/port-meadow.mp3">Port Meadow</option>
@@ -499,7 +533,10 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
     loading.querySelector('span').textContent=error.status
       ?'Could not load the terrain (HTTP '+error.status+').'
       :'Oxford could not start. Please try again.'
-    const retry=loading.querySelector('button')
+    loading.onclick=null
+    loading.querySelector('#enter').hidden=true
+    loading.querySelector('progress').hidden=true
+    const retry=loading.querySelector('#retry')
     retry.onclick=()=>location.reload()
     retry.hidden=false
   })
