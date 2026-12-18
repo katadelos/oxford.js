@@ -119,7 +119,15 @@ osneyArm([[-632.82,648.78,5.28],[-631.8,650.2,5.28],[-628.9,654.3,6],[-622,661,1
   [-66,971,32],[-35,989,32],[-14,995,32],[3,989,32],[24,970,32],
   [61,922,32],[91,895,32],[148,866,31],[174,840,30],[190,835,28]],tail)
 osney(13,178,45,269,125,288,151,293,206,308,241,353,302,405,358,422,373,431,416)
-osney(14,405,414,369,424,326,428,261,449,216,452)
+// Tumbling Bay, OS Osney plots 19 and 27. Hold the upper pool level
+// with the Thames at the ferry. EA 1 m DTM gives a 0.65 m difference
+// across the lasher. The absolute level follows the simulated Thames.
+export const bayHead=thames(-58),bayTail=bayHead-.65
+add([[-687,-58,20],[-704,-49,18],[-715,-47.4,16.4],[-732,-51.6,16],
+  [-752,-54.7,18],[-767,-58.84,16.2],[-775,-56.8,20]],18,()=>bayHead)
+add([[-775,-56.8,20],[-793,-52.2,19],[-816,-48.2,15.5],[-855,-40.4,14.6],
+  [-899,-28,15],[-935,-12,13],[-985,1,11],[-1041,5,14],[-1068,4,14]],14,
+  z=>bayTail+(thames(4)-bayTail)*clamp((z+39)/43))
 // OS Osney, parcels 40 and 82. Follow the turn above Binsey Lane
 // and meet the Bulstake branch at the junction west of the allotments.
 add(roundedReach([[-1068,4,14],[-1083,18,13],[-1096,54,14],[-1127,62,13],
@@ -171,6 +179,10 @@ add(basin,10,()=>canalLevel)
 add(berth,8,()=>canalLevel)
 add(lower,17,()=>-7.112)
 add(sheepwash,14,()=>-7.112)
+// West of the railway, OS Osney inset, B.M. 190.2. Use the valley
+// bank mask here so the ferry footbridge can override the water.
+add(roundedReach([[-599,-80,14],[-604,-78.75,14],[-612,-70,13],[-624,-67.7,13],
+  [-649,-67.8,14],[-665,-69.5,16],[-680,-72,19],[-688,-75,20]]),14,()=>-7.112)
 // OS Osney inset, Isis Lock. The chamber is full, with the fall
 // behind the closed tail gates. Both surfaces terminate at the gates.
 export const lockLevel=z=>z<=-111?canalLevel:-7.112

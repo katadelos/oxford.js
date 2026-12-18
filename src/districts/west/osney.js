@@ -1,3 +1,4 @@
+import {bayPaths,bayDeck,gradeBay,tumblingBay,meadowPlots} from './tumblingBay.js'
 import {osneyWest} from './osneyWest.js'
 import {osneySouth} from './osneySouth.js'
 import {osneyEast} from './osneyEast.js'
@@ -121,6 +122,7 @@ export const osneyRoads=[
   [abbey,6.35,true],
   [[[-591,265.2],[-588.2,215.6],[-586.5,176],[-592.1,150],[-598.7,92.1],[-603.6,49],[-608,45],[-618.3,43.8]],6.7,true],
   [[[-655.9,153.4],[-592.1,150]],5.9,true],
+  ...bayPaths,
   ...botleyRoads
 ]
 
@@ -135,7 +137,7 @@ function footLevel(u){return deckLevel+.12-footDrop*u/footLength}
 // Deck heights and simple timber parapets are inferred from the approaches.
 const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,.052,19,2.36,-7.15]]
 export function osneyDeck(a,b){
-  const deck=botleyDeck(a,b)??millDeck(a,b)
+  const deck=botleyDeck(a,b)??millDeck(a,b)??bayDeck(a,b)
   if(deck!=null)return deck
   for(const [x,z,t,length,width,h] of spans){
     const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
@@ -165,6 +167,7 @@ export function osneyWalk(a,b){
 }
 export function gradeOsney(){
   gradeBotley()
+  gradeBay()
   // One level across the asphalt, blending back before the stream.
   const schoolLevel=heightAt(...world(-923.15,441.05))
   gradeTerrain(-954,404,-880,481,(x,z,h)=>{
@@ -220,6 +223,7 @@ export function osney(s){
   osneyFrontages(s)
   osneyMill(s)
   botleyWest(s)
+  tumblingBay()
   let seed=1851
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   // A left-to-right baseline viewed from the street, positive v outwards.
@@ -458,14 +462,37 @@ export function osney(s){
       const m=3+Math.floor(rand()*4)
       for(let j=0;j<m;j++){
         const lo=(j+.04)/m,hi=(j+.96)/m
-        surface(mix(near,right,lo),mix(near,right,hi),mix(far,end,lo),mix(far,end,hi),.06,rand()<.54?sample(greens):sample(earth))
+        const left=mix(near,right,lo),edge=mix(near,right,hi)
+        const top=mix(far,end,lo),corner=mix(far,end,hi)
+        const planted=rand()<.54
+        surface(left,edge,top,corner,.06,planted?sample(greens):sample(earth))
+        // Individual drills follow the slope on the same terrain mesh.
+        if(planted&&lengths(left,edge)>3){
+          for(let k=1;k<=5;k++){
+            const t=k/6
+            surface(mix(left,top,t-.028),mix(edge,corner,t-.028),
+              mix(left,top,t+.028),mix(edge,corner,t+.028),.103,greens[(k+i)%greens.length])
+          }
+        }
       }
       const [x,z]=mix(mix(near,far,.54),mix(right,end,.54),i%2?.087:.91)
+      const yaw=Math.atan2(near[1]-right[1],right[0]-near[0])
       if(rand()<.23){
-        s.box(x,.826,z,2.83,2.41,2.55,sample(boundary),.05)
-        s.box(x,2.071,z,3.17,.152,2.85,slate,.05,0,.177)
-        s.obstacle(x,z,2.83,2.55,.05)
+        const g=placed(s.level(x,z),x,z,yaw,0)
+        g.box(0,.826,0,2.83,2.41,2.55,sample(boundary))
+        g.box(0,2.071,0,3.17,.152,2.85,slate,0,0,.177)
+        g.box(-.6,.86,1.3,.82,1.81,.09,'#534438')
+        g.box(.62,1.25,1.3,.94,.71,.09,cream)
+        for(const k of both)g.box(.62+k*.21,1.25,1.36,.38,.59,.04,glass)
+        g.block(0,0,2.83,2.55,false)
       }else if(rand()<.14)tree(s,x,z,3.44+rand()*2.61,seed)
+      else if(i%3===1&&lengths(near,right)>22){
+        const g=placed(s.level(x,z),x,z,yaw,0)
+        for(let k=-2;k<=2;k++)for(const side of both)
+          g.beam(k*.76,-.12,side*.62,k*.76,1.88,-side*.08,.05,'#af9065')
+        g.box(0,1.69,0,3.64,.067,.067,'#937250')
+        g.block(0,0,3.2,1.1,false)
+      }
     }
   }
   allotments([-841,272],[-801,269],[-855,-22],[-813,-27],35)
@@ -486,6 +513,10 @@ export function osney(s){
       }
     }
   }
+  // Keep the established Osney gardens and subsequent tree choices stable.
+  const savedSeed=seed
+  meadowPlots(allotments)
+  seed=savedSeed
   const soil=new T.BufferGeometry()
   soil.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   soil.setAttribute('color',new T.Float32BufferAttribute(colours,3))
