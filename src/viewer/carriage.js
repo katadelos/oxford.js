@@ -9,7 +9,7 @@ export function carriage(cabs,camera,free,air){
   function offer(pos,kind){
     return cabs.hail(pos,kind,air.night.value)
   }
-  function controls(walking){
+  function controls(walking,waiting){
     if(cabs.covered){
       const p=cabs.pose()
       air.cabFrame.value.set(p.x,p.y,p.z,p.heading)
@@ -20,9 +20,15 @@ export function carriage(cabs,camera,free,air){
     info.hidden=exit.hidden=!cabs.busy
     view.hidden=!cabs.riding
     map.hidden=route.hidden=!cabs.busy||!!cabs.destination
-    if(!cabs.busy)return
-    const label=cabs.riding?cabs.destination.name+' · '+(cabs.state==='arrived'?'Arrived':Math.ceil(cabs.remaining*1.094)+' yards')
-      :cabs.name+' · '+(cabs.state==='waiting'?'At your service':Math.ceil(cabs.remaining*1.094)+' yards off')
+    if(!cabs.busy){
+      const action=waiting?'Hire a waiting cab':'Hail a carriage'
+      if(hail.textContent!==action)hail.textContent=action
+      return
+    }
+    const yards=Math.ceil(cabs.remaining/.9144)
+    const distance=yards+(yards===1?' yard':' yards')
+    const label=cabs.riding?cabs.destination.name+' · '+(cabs.state==='arrived'?'Arrived':distance)
+      :cabs.name+' · '+(cabs.state==='waiting'?'At your service':distance+' off')
     if(info.value!==label)info.value=label
     const action=cabs.riding?'Alight':'Cancel'
     if(exit.textContent!==action)exit.textContent=action
@@ -63,12 +69,12 @@ export function carriage(cabs,camera,free,air){
     pos.copy(camera.position)
     return yaw
   }
-  function alight(pos){
+  function alight(pos,clear){
     const p=cabs.pose(),s=Math.sin(p.heading),c=Math.cos(p.heading)
     for(const r of [2.1,2.8,3.5,4.3,5,6,8,10,14]){
       for(const k of [1,-1])for(const u of [0,-1,1,-2,2]){
         const x=p.x+k*r*c+u*s,z=p.z-k*r*s+u*c
-        if(free(x,z)){
+        if(free(x,z)&&clear(x,z,.35)){
           pos.set(x,1.65,z)
           return Math.atan2(-k*c,-k*s)
         }

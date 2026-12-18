@@ -1,3 +1,5 @@
+import * as T from 'three'
+
 // Francis Frith 45181, Oxford High Street (1905), hansoms at Queen's.
 // National Trust Carriage Museum, Arlington Court guide pp. 6–8, Turrill
 // single brougham and early 1900s Chevening Victoria. The latter two are
@@ -6,22 +8,51 @@
 const sides=[-1,1],iron='#202125',leather='#30251f',gold='#d8a651',oak='#956138'
 const satin='#923538',wine='#5b1f24',trim='#b77f39'
 
+// Revolve an axial section about local Z. The tyre and painted felloe
+// share a bearing surface but have different widths and edge bevels.
+function rim(s,x,y,z,inner,outer,w,c){
+  const section=[[inner,-w],[outer-.004,-w],[outer,.004-w],[outer,w-.004],
+    [outer-.004,w],[inner,w],[inner,-w]].map(([a,b])=>new T.Vector2(a,b))
+  const ring=new T.LatheGeometry(section,outer<.2?16:36)
+  s.surface(ring.rotateX(Math.PI/2).translate(x,y,z),c)
+}
+
 export function axle(s,joint,x,r,paint){
-  const {box,beam,cyl}=s
-  box(x,r,0,.17,.16,1.92,iron)
+  s.box(x,r,0,.17,.16,1.92,iron)
+  joint(x===0?1:11)
   for(const d of sides){
     const z=d*.85
-    cyl(x,r,z,.13,.13,.27,paint,12,0,Math.PI/2)
-    cyl(x,r,d*.99,.071,.071,.045,paint===oak?iron:gold,10,0,Math.PI/2)
-    joint(x===0?1:11)
-    for(let i=0;i<32;i++){
-      const a=i*Math.PI/16,b=a+Math.PI/16
-      const u=x+(r-.04)*Math.cos(a),v=r+(r-.04)*Math.sin(a)
-      beam(u,v,z,x+(r-.04)*Math.cos(b),r+(r-.04)*Math.sin(b),z,.085,iron)
-      if(i%2===0)beam(x,r,z,u,v,z,.047,paint)
+    rim(s,x,r,z,r-.023,r,.041,iron)
+    rim(s,x,r,z,r-.077,r-.023,.037,paint)
+    rim(s,x,r,z+d*.037,r-.052,r-.042,.005,trim)
+    const count=x===0?16:12
+    for(let i=0;i<count;i++){
+      const angle=i*2*Math.PI/count
+      const spoke=new T.CylinderGeometry(.018,.031,r-.14,6)
+      spoke.scale(1,1,.76).translate(0,(r+.012)/2,0).rotateZ(angle)
+      s.surface(spoke.translate(x,r,z),paint)
     }
-    joint(0)
+    const hub=new T.LatheGeometry([[0,-.129],[.091,-.129],[.127,-.03],[.116,.059],
+      [.089,.088],[.075,.147],[0,.147]].map(([u,v])=>new T.Vector2(u,v)),16)
+    s.surface(hub.rotateX(d*Math.PI/2).translate(x,r,z),paint)
+    rim(s,x,r,z+d*.049,.108,.123,.017,iron)
+    s.cyl(x,r,d*.997,.071,.071,.036,paint===oak?iron:gold,12,0,Math.PI/2)
   }
+  joint(0)
+}
+
+// Cambered panels are subdivided across the bend before the normals are
+// calculated. Keep the roof lining visible from the passenger's seat.
+function panel(s,x,y,z,w,h,d,c,bend){
+  const geo=new T.BoxGeometry(w,h,d,w>.3?10:1,h>.3?6:1,d>.3?12:1)
+  const p=geo.attributes.position
+  for(let i=0;i<p.count;i++)p.setXYZ(i,...bend(p.getX(i),p.getY(i),p.getZ(i)))
+  geo.computeVertexNormals()
+  s.surface(geo.translate(x,y,z),c)
+}
+function moulding(s,c,r,points){
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+  s.surface(new T.TubeGeometry(curve,points.length*3,r,6),c)
 }
 
 function seat(s,colour){
@@ -60,12 +91,15 @@ function lamps(s,x,h){
 function covered(s,body,hansom){
   const {box,beam,ball}=s
   const h=hansom?2.258:2.29
-  box(-.499,1.54,0,.076,1.46,1.266,body)
-  box(-.454,1.953,0,.035,.519,1.123,hansom?'#44392f':'#704835')
-  for(let i=-3;i<=3;i++){
-    const z=i*.204
-    box(.126,h-.147*z*z,z,1.435,.068,.216,iron,0,0,.292*z)
-    box(.126,h-.147*z*z-.044,z,1.272,.027,.216,'#805f45',0,0,.292*z)
+  const bow=(x,y,z)=>[x-.17*(.4-z*z),y,z]
+  panel(s,-.499,1.54,0,.076,1.46,1.266,body,bow)
+  panel(s,-.454,1.953,0,.035,.519,1.123,hansom?'#44392f':'#704835',bow)
+  const crown=(x,y,z)=>[x*(1-1.3*Math.max(0,Math.abs(z)-.56)**2),y-.132*z*z-.052*x*x,z]
+  panel(s,.126,h+.03,0,1.50,.065,1.41,iron,crown)
+  panel(s,.126,h-.011,0,1.393,.032,1.28,'#805f45',crown)
+  for(const d of sides){
+    moulding(s,trim,.012,[-.69,-.35,0,.35,.69].map(x=>[.126+x,h-.034-.052*x*x,d*.703]))
+    moulding(s,trim,.012,[-.59,-.3,0,.3,.59].map(z=>[-.538-.17*(.4-z*z),1.52,z]))
   }
   // Pelmet over the forward opening, with the leather blind rolled up.
   box(.704,h-.115,0,.068,.079,1.21,body)
@@ -73,14 +107,15 @@ function covered(s,body,hansom){
   box(.623,h-.164,0,.018,.021,1.117,trim)
   for(const d of sides){
     const z=d*.609
-    box(.11,1.188,z,1.213,.736,.059,body)
+    const bevel=(x,y,v)=>[x,y,v+d*(.044-.325*y*y)]
+    panel(s,.11,1.188,z,1.213,.736,.059,body,bevel)
     box(.104,1.532,z,1.227,.051,.087,oak)
     box(.104,2.179,z,1.27,.069,.097,body)
     for(const x of [-.447,.692]){
       box(x,1.863,z,.081,.692,.072,body)
       box(x+.041,1.872,z,.009,.582,.074,trim)
     }
-    for(const y of [.901,1.474])box(.098,y,z+d*.033,1.09,.012,.012,gold)
+    for(const y of [.901,1.474])box(.098,y,z+d*.049,1.09,.012,.012,gold)
     if(hansom){
       // Folding apron, windows at the sides and front step.
       box(-.34,1.845,z,.212,.671,.049,body)
@@ -94,9 +129,9 @@ function covered(s,body,hansom){
     }else{
       // The door's fixed quarter light, raised window sash, pull and step.
       box(.108,1.486,z,.055,1.373,.088,body)
-      for(const y of [.924,1.45])box(.398,y,z+d*.036,.464,.021,.012,trim)
-      for(const x of [.165,.632])box(x,1.187,z+d*.036,.016,.543,.012,trim)
-      box(.496,1.379,z,.157,.029,.152,gold)
+      for(const y of [.924,1.45])box(.398,y,z+d*.058,.464,.021,.012,trim)
+      for(const x of [.165,.632])panel(s,x,1.187,z+d*.033,.016,.543,.012,trim,bevel)
+      box(.496,1.379,z,.157,.029,.16,gold)
       ball(.496,1.384,z+d*.078,.092,.024,.019,gold)
       box(.82,.54,d*.782,.188,.057,.264,iron)
       box(.82,.572,d*.798,.164,.026,.227,oak)
@@ -129,23 +164,30 @@ function victoria(s,body){
   // Folded leather head and hinged stays above the sprung seat.
   for(let i=0;i<4;i++){
     const x=-.702+i*.061,h=1.489+i*.066
-    box(x,h,0,.141,.082,1.29,leather,0,-.23)
-    for(const k of sides)beam(x,h,.634*k,-.022,1.246,.623*k,.072,leather)
+    const fold=[[-.022,1.246,-.61],[x+.154,h-.046,-.635],[x,h,-.57],
+      [x-.048,h+.049,0],[x,h,.57],[x+.154,h-.046,.635],[-.022,1.246,.61]]
+    moulding(s,i%2?leather:'#44332d',.055,fold)
   }
   for(const d of sides){
     const z=.638*d
-    box(-.173,1.093,z,.781,.54,.067,body)
-    box(-.175,1.337,z,.813,.061,.103,wine)
+    // Swept cutaway at the boarding step, edged with a narrow gilt bead.
+    const bodySide=new T.Shape()
+    bodySide.moveTo(-.58,1.36)
+    bodySide.bezierCurveTo(-.22,1.4,.12,1.4,.186,1.29)
+    bodySide.bezierCurveTo(.27,1.13,.212,.90,.428,.90)
+    bodySide.bezierCurveTo(.77,.90,.675,1.29,.878,1.355)
+    bodySide.lineTo(.878,.789)
+    bodySide.lineTo(-.426,.789)
+    bodySide.quadraticCurveTo(-.59,.868,-.58,1.36)
+    const cheek=new T.ExtrudeGeometry(bodySide,{depth:.052,bevelSize:.013,bevelThickness:.012,bevelSegments:2,curveSegments:7})
+    s.surface(cheek.translate(0,0,z-.026),body)
+    moulding(s,gold,.012,[[-.52,1.32],[-.15,1.34],[.147,1.27],[.255,.92],
+      [.428,.862],[.672,.909],[.84,1.264]].map(([x,y])=>[x,y,z+d*.041]))
     beam(-.642,1.677,z,-.077,1.258,z,.026,gold)
     beam(-.44,1.701,z,-.077,1.258,z,.027,gold)
     ball(-.077,1.258,z+d*.048,.042,.042,.026,gold)
-    beam(.17,1.32,z,.316,.9,z,.067,body)
-    beam(.634,.887,z,.868,1.355,z,.067,body)
     box(.478,.658,z,.729,.066,.252,iron)
     box(.478,.696,z,.651,.022,.224,trim)
-    beam(.193,1.265,z+d*.045,.346,.862,z+d*.045,.02,gold)
-    beam(.346,.862,z+d*.045,.643,.862,z+d*.045,.02,gold)
-    beam(.643,.862,z+d*.045,.875,1.285,z+d*.045,.02,gold)
   }
   lamps(s,.93,1.562)
 }
@@ -158,26 +200,40 @@ export function coachwork(s,joint,kind){
   box(.13,.792,0,1.442,.107,1.256,body)
   box(.315,.86,0,.738,.031,1.119,hansom?'#625146':'#733634')
   for(const d of sides){
-    const z=d*.571
-    // The spring leaves rise clear of the rear axle.
+    const z=d*.684
+    // Graduated spring leaves and their binding clips.
     for(let i=0;i<3;i++){
-      const y=.921+i*.037
-      beam(-.488,y,z,0,y-.102,z,.034,iron)
-      beam(0,y-.102,z,.631,y,z,.034,iron)
+      const y=.73+i*.032,l=.61-i*.078
+      panel(s,.07,y,z+.028*d,l*2,.029,.074,iron,(u,v,w)=>[u,v+.36*u*u,w])
     }
+    for(const x of [-.28,.28])box(.07+x,.79,z+.028*d,.037,.125,.093,trim)
+    // Curled splash board over each rear wheel, with a rolled outer edge.
+    const arc=[-1.14,-.82,-.42,0,.42,.68]
+    if(hansom)arc.push(.93,1.14)
+    const radius=.807,start=arc[0],end=arc.at(-1)
+    const guard=new T.BoxGeometry(radius*(end-start),.029,.193,24,1,1)
+    const p=guard.attributes.position
+    for(let i=0;i<p.count;i++){
+      const a=p.getX(i)/radius+(end+start)/2,r=radius+p.getY(i)
+      p.setXYZ(i,r*Math.sin(a),.73+r*Math.cos(a),d*.836+p.getZ(i))
+    }
+    guard.computeVertexNormals()
+    s.surface(guard,iron)
+    moulding(s,trim,.009,arc.map(a=>[radius*Math.sin(a),.73+radius*Math.cos(a),d*.935]))
+    for(const x of [-.45,.45])beam(x*.76,1.11,d*.649,x,1.382,d*.773,.031,iron)
   }
   seat(s,open?satin:hansom?'#664432':'#773a39')
   if(!hansom){
     axle(s,joint,1.38,.47,open?'#ac492a':body)
-    box(1.133,1.092,0,.589,.511,1.134,body)
+    panel(s,1.133,1.092,0,.589,.511,1.134,body,(x,y,z)=>[x*(1+.52*y),y,z*(1+.29*y)])
     box(1.162,1.384,0,.506,.098,1.158,leather)
     box(1.516,.947,0,.429,.074,1.166,iron)
-    box(1.713,1.071,0,.046,.342,1.18,leather,0,.09)
-    box(1.707,1.237,0,.061,.03,1.205,gold)
+    panel(s,1.713,1.071,0,.046,.342,1.18,leather,(x,y,z)=>[x-.16*z*z-.64*y*y,y,z])
+    moulding(s,gold,.019,[-.59,-.3,0,.3,.59].map(z=>[1.697-.16*z*z,1.237,z]))
     for(const d of sides){
       beam(.362,.759,.54*d,1.403,.47,.54*d,.083,iron)
       beam(1.378,.47,.54*d,1.149,.966,.54*d,.069,iron)
-      box(1.133,1.276,.569*d,.53,.022,.024,trim)
+      box(1.133,1.276,.597*d,.53,.022,.024,trim)
     }
   }
   if(open)victoria(s,body)

@@ -279,6 +279,8 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .coaches label:has(:focus-visible){outline:2px solid #265948;outline-offset:-3px}
 .coaches svg{flex:none;width:clamp(68px,21vw,96px);height:auto;stroke:#29241c;stroke-width:1.4}
 .coaches em{display:block;font-size:14px;color:#594c3b;margin-top:3px}
+.coaches label.waiting em{display:none}
+.coaches label.waiting span:after{content:'Awaiting hire at the rank';display:block;font:italic 14px Georgia,serif;color:#235038;margin-top:3px}
 .coaches input{width:18px;height:18px;flex:none;accent-color:#214937;margin:0 0 0 auto}
 #summon{margin-top:6px;min-height:48px;background:#183a31;color:#ffedbd;border:4px double #d6b474}
 #hire button:focus-visible{outline-color:#9b7130}

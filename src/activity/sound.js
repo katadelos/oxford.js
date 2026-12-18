@@ -2,7 +2,7 @@ import {Vector3,MathUtils} from 'three'
 import {grid,world} from '../survey/southRoads.js'
 import {nearestBank} from '../water/valley.js'
 import {signedDistance} from '../water/waterways.js'
-import {sampler,rate} from './samples.js'
+import {sampler,rate,doppler} from './samples.js'
 
 const {smoothstep,clamp}=MathUtils
 const tau=2*Math.PI
@@ -40,7 +40,7 @@ function ambience(output,camera,air){
   street.type='lowpass'
   street.connect(volume).connect(output)
   const ease=(param,value,time=.09)=>param.setTargetAtTime(value,context.currentTime,time)
-  function voice(buffer,level,pan,pitch,loop=false){
+  function voice(buffer,level,pan,pitch,loop=false,when=0){
     const source=context.createBufferSource(),gain=context.createGain(),stereo=context.createStereoPanner()
     source.buffer=buffer
     source.loop=loop
@@ -48,12 +48,18 @@ function ambience(output,camera,air){
     gain.gain.value=level
     stereo.pan.value=pan
     source.connect(gain).connect(stereo).connect(street)
-    source.start(0,loop?Math.random()*buffer.duration:0)
-    return (level,pitch=1,pan=0)=>{
+    source.start(when,loop?Math.random()*buffer.duration:0)
+    if(!loop)return
+    const play=(level,pitch=1,pan=0)=>{
       ease(gain.gain,level)
       ease(source.playbackRate,pitch)
       ease(stereo.pan,pan)
     }
+    play.stop=()=>{
+      ease(gain.gain,0,.025)
+      source.stop(context.currentTime+.16)
+    }
+    return play
   }
   const loop=buffer=>voice(buffer,0,0,1,true)
   const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
@@ -85,10 +91,36 @@ function ambience(output,camera,air){
       +(l+.6*m+.29*h)*Math.min(1,heel*400)*Math.exp(-21*heel)
   })
   const crunch=make(.31,(t,l,m,h,a)=>(2.5*l+.91*m+.58*h+.12*a)*Math.sin(t*116)**2*Math.exp(-t*9))
-  const hoof=make(.22,(t,l,m,h)=>Math.exp(-t*28)*(.54*Math.sin(1100*t)+.41*Math.sin(2580*t)+.62*m+.3*h)
-    +.24*Math.sin(4900*t)*Math.exp(-45*t))
-  const wheels=loop(make(2.7,(t,l,m,h)=>(l*2.3+.35*m+.09*h)*(.88+.12*Math.sin(63*t))
-    +(.58*m+.39*h)*Math.sin(38*t)**12))
+  // The hoof lands heel first. A second, harder edge of the shoe meets
+  // the stone a few milliseconds later, over the hollow knock of the foot.
+  const hooves=[168,143,176,149].map(hz=>{
+    const delay=random(.009,.021),iron=random(1750,2380)
+    return make(.28,(t,l,m,h,a)=>{
+      const toe=Math.max(0,t-delay)
+      const strike=(.93*m+.61*h+.29*a)*Math.exp(-182*t)
+      const body=(.5*Math.sin(tau*(hz*t+.24*(1-Math.exp(-80*t))))+
+        .26*Math.sin(tau*hz*2.37*t)+.78*l)*Math.exp(-34*t)
+      const shoe=Math.min(1,toe*2300)*(
+        (.64*m+.52*h+.23*a)*Math.exp(-132*toe)
+        +.28*Math.sin(tau*hz*3.2*toe)*Math.exp(-63*toe)
+        +.094*Math.sin(tau*iron*toe)*Math.exp(-32*toe))
+      return strike+body+shoe
+    })
+  })
+  // Iron tyres rumble between irregular stone joints. The wooden frame
+  // knocks on the larger ridges, with a brief loose fitting rattle.
+  let joint=0,nextJoint=0,bump=0
+  const wheels=make(4.3,(t,l,m,h,a)=>{
+    if(t>=nextJoint){
+      joint=t
+      nextJoint=t+random(.042,.151)
+      bump=random(.12,.62)
+    }
+    const u=t-joint,after=Math.max(0,u-.025)
+    const wood=(.53*Math.sin(tau*91*u)+.35*Math.sin(tau*217*u)+m)*Math.exp(-52*u)
+    const rattle=(.39*h+.14*a+.12*Math.sin(tau*1290*after))*Math.min(1,after*800)*Math.exp(-95*after)
+    return (1.6*l+.25*m+.053*h)*(.77+.15*Math.sin(7*t)+.08*Math.sin(33*t))+bump*(wood+rattle)
+  })
   const bird=make(.86,t=>{
     const u=t%.215
     return Math.sin(Math.PI*u/.215)**3*Math.sin(tau*((2360-320*t)*u+560*u*u)+3*Math.sin(138*t))
@@ -98,8 +130,9 @@ function ambience(output,camera,air){
     +(.22*Math.sin(2451*t)+.13*Math.sin(3084*t)+.22*Math.sin(4216*t))*Math.exp(-1.74*t))
   const east=new Vector3(),last=new Vector3()
   const pan=(x,z,d)=>clamp(((x-camera.position.x)*east.x+(z-camera.position.z)*east.z)/Math.max(2,d),-.88,.88)
-  let nearLeft,nearRight,cartLevel,cartPan,cartSpeed,snow,steps=0
+  let nearLeft,nearRight,snow,steps=0
   const bearing=make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
+  const flyerShift=doppler()
   let lastSpoke=0
   let nextBird=0,nextBell=0,wasWalking=false
   function foot(distance,side,pitch){
@@ -113,18 +146,56 @@ function ambience(output,camera,air){
     nearRight+=weight*(1+side)
     if(stepped&&d<13)foot(d,side,random(.88,1.11)/p.scale)
   }
-  function cart(x,z,d,beat,speed){
-    const level=Math.min(1,speed/1.7)/(1+(d/9)**1.65)
-    const side=pan(x,z,d)
-    if(level>cartLevel){
-      cartLevel=level;cartPan=side;cartSpeed=speed
+  const rolling=new Map()
+  function cart(vehicle,horse,rear,h,y){
+    const {pace,odometer:travel}=vehicle,now=context.currentTime,eye=camera.position
+    let track=rolling.get(vehicle)
+    if(!track){
+      track={wheel:loop(wheels),axleShift:doppler(),horseShift:doppler(),travel,time:now}
+      rolling.set(vehicle,track)
     }
-    if(beat&&d<49)voice(hoof,level*(snow?.13:.26),side,random(.86,1.12))
+    track.active=true
+    const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
+    const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
+    const strength=Math.min(1,pace/1.7)
+    const rumble=(snow?.041:.135)*strength/(1+(distance/8)**1.8)
+    track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
+
+    // Lift reaches zero at pi/2 on each leg in traffic.draw. In order
+    // the contacts are left fore, left hind, right fore and right hind.
+    // The horse may already be receding while the wheels still approach.
+    const shift=track.horseShift(now,eye,horse.x,h,horse.z)
+    const stride=2.14/4,elapsed=now-track.time
+    if(elapsed<.35&&travel-track.travel<2){
+      for(let i=Math.floor(track.travel/stride)+1;i*stride<=travel;i++){
+        const {u,v}=vehicle.body
+        const foot=i%4,lateral=foot<2?-.215:.215
+        const fore=foot%2===0,late=travel-i*stride
+        const rest=(foot<2?-1:1)*(fore?-.14:.13)
+        const reach=MathUtils.lerp(rest,stride,smoothstep(pace,0,1.9))
+        const along=(fore?3.45:2.29)+reach-late
+        const x=rear.x+u*along-v*lateral,z=rear.z+v*along+u*lateral
+        const range=Math.hypot(x-eye.x,h-eye.y,z-eye.z)
+        const level=strength/(1+(range/9)**1.7),side=pan(x,z,range)
+        // Interpolate within slow frames and add the travel time of sound.
+        const lag=elapsed*late/(travel-track.travel)
+        const when=now+range/343+Math.max(0,elapsed-.05-lag)
+        const pitch=shift*random(.985,1.015)
+        voice(hooves[foot],level*(snow?.094:.29)*random(.84,1),side,pitch,false,when)
+        if(snow)voice(crunch,level*.14,side,pitch*.84,false,when)
+      }
+    }
+    track.travel=travel
+    track.time=now
   }
   function finish(){
     left(.16*nearLeft/(nearLeft+4),.93,-.58)
     right(.16*nearRight/(nearRight+4),1.04,.58)
-    wheels(cartLevel*.16,cartSpeed/2.3,cartPan)
+    for(const [vehicle,track] of rolling){
+      if(track.active){track.active=false;continue}
+      track.wheel.stop()
+      rolling.delete(vehicle)
+    }
   }
   // A short crack and successive low echoes from the length of the bolt.
   // Delay in the audio clock so a slow frame cannot stretch the interval.
@@ -141,8 +212,7 @@ function ambience(output,camera,air){
   return (flight,walking,enclosed,covered,roof)=>{
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
-    nearLeft=nearRight=cartLevel=cartPan=0
-    cartSpeed=2.3
+    nearLeft=nearRight=0
     snow=air.snow.value
     const ground=1-smoothstep(eye.y,12,76)
     const wet=air.wetness.value
@@ -171,12 +241,13 @@ function ambience(output,camera,air){
     const load=Math.min(1.42,spin/2.3)*(flight?.pilot?1:.73)
     const source=flight?.source,range=source?eye.distanceTo(source):0
     const side=source?pan(source.x,source.z,range):0
+    const shift=source?flyerShift(now,eye,source.x,source.y,source.z):1
     const level=.16*load/(1+(range/16)**2)
     const sweep=.72+.28*Math.cos(phase)+.23*Math.cos(phase*12)
-    canvas(.27*level*sweep,.54+spin*.18,source?side:.29*Math.sin(phase))
-    hub(.16*level*(.84+.29*Math.cos(phase*6)),.48+spin*.22,side)
+    canvas(.27*level*sweep,(.54+spin*.18)*shift,source?side:.29*Math.sin(phase))
+    hub(.16*level*(.84+.29*Math.cos(phase*6)),(.48+spin*.22)*shift,side)
     const spoke=Math.floor(phase*6/tau)
-    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,random(.82,1.05))
+    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,shift*random(.82,1.05))
     lastSpoke=spoke
     engines(flight?.airship?.19:0,.88+travel*.007)
     const gust=flight&&!source&&!flight.airship ? .24 : 1

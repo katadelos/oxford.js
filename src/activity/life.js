@@ -308,7 +308,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     return {x:x+dx*s-v*c,y:y+.75+u*Math.sin(grade),z:z+dx*c+v*s,heading,sit:1,step:0}
   }
   for(const b of batches){
-    b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial(),b.count)
+    b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial({vertexColors:!!b.geometry.attributes.color}),b.count)
     b.mesh.frustumCulled=false
     b.mesh.userData.level=true
     b.mesh.userData.walkers=true
@@ -319,7 +319,22 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     group.add(b.mesh)
   }
   const shadows=contactShadows(peak+2*carts.count+2+cricketCapacity)
-  group.add(shadows)
+  // Like the contact shadows, the hire marker follows a rigid axle
+  // without entering the street batches or the lamp shadow pass.
+  const halo=new THREE.RingGeometry(0,1,36,10).rotateX(-Math.PI/2)
+  const rgba=[],vertices=halo.attributes.position
+  for(let i=0;i<vertices.count;i++){
+    const r=Math.hypot(vertices.getX(i),vertices.getZ(i))
+    rgba.push(1,.65,.18,Math.min(1,(1-r)*2))
+  }
+  halo.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4))
+  const marker=new THREE.InstancedMesh(halo,new THREE.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+  }),1)
+  marker.userData.level=true
+  marker.frustumCulled=false
+  marker.count=0
+  group.add(shadows,marker)
   function shade(x,y,z,w,d,yaw){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
     shadows.setMatrixAt(shadows.count++,local)
@@ -638,6 +653,16 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     function smallRadius({center,radius},distance){
       const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
       return 1.5*depth*depth/(focal*(distance+radius))
+    }
+    marker.count=0
+    if(carts.cabs.busy&&!carts.cabs.riding){
+      const {x,y,z,heading,grade}=carts.cabs.pose()
+      local.makeRotationY(heading).multiply(root.makeRotationX(-grade)).scale(scale.set(1.85,1,2.6))
+      local.setPosition(x+.47*Math.sin(heading),y+.065+.47*Math.sin(grade),z+.47*Math.cos(heading))
+      marker.setMatrixAt(0,local)
+      marker.instanceMatrix.needsUpdate=true
+      marker.count=1
+      marker.material.opacity=.37+.16*Math.sin(time*3.7)
     }
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0

@@ -448,31 +448,43 @@ $('#tour').onclick=()=>boardShip(true)
 $('#shipView').onclick=()=>{ship.toggle();canvas.focus()}
 $('#disembark').onclick=()=>visit(mooringIndex,true)
 const hire=$('#hire'),hireForm=$('#hireForm')
+function updateSummons(){
+  $('#summon').textContent=hireForm.querySelector(':checked').dataset.call
+}
 $('#hail').onclick=()=>{
-  if($('#hail').hidden||$('#cab').hidden||cabs.busy||!cabs.pickup(pos))return
+  if($('#hail').hidden||$('#cab').hidden||cabs.busy)return
+  const roadside=cabs.pickup(pos)
+  // On the far side of a wide rank only the cabs standing there are in reach.
+  if(!roadside&&!cabs.rank(pos))return
+  for(const input of hireForm.elements.kind){
+    const label=input.closest('label'),waiting=cabs.rank(pos,input.value)
+    input.disabled=label.hidden=!roadside&&!waiting
+    if(input.checked&&label.hidden)hireForm.elements.kind.value=''
+    label.classList.toggle('waiting',!!waiting)
+  }
+  updateSummons()
   keys.clear();touch.release();drag=null
   options(false)
   hire.showModal()
 }
-hireForm.onchange=()=>$('#summon').textContent=hireForm.querySelector(':checked').dataset.call
+hireForm.onchange=updateSummons
 hireForm.querySelector('header button').onclick=()=>hire.close()
 hire.onclick=e=>{if(e.target===hire)hire.close()}
 hire.onclose=()=>canvas.focus()
 hireForm.onsubmit=e=>{
   e.preventDefault()
-  if(cab.offer(pos,hireForm.elements.kind.value)){
-    hire.close()
-    const p=cabs.pose()
-    yaw=Math.atan2(p.x-pos.x,pos.z-p.z)
-    pitch=-.04
-  }
+  if(cab.offer(pos,hireForm.elements.kind.value))hire.close()
+  else $('#summon').textContent='No cab free · Try again'
 }
 $('#cabMap').onclick=()=>$('#atlasButton').click()
-$('#cabRoute').onclick=()=>{cabs.book();canvas.focus()}
+$('#cabRoute').onclick=()=>{
+  if(cabs.busy&&!cabs.destination)cabs.book()
+  canvas.focus()
+}
 $('#cabView').onclick=()=>{cabs.toggle();cab.reset();canvas.focus()}
 function leaveCarriage(){
   if(inCab){
-    yaw=cab.alight(pos)
+    yaw=cab.alight(pos,carts.clear)
     pitch=0
     startWalking()
   }else cabs.leave()
@@ -722,9 +734,9 @@ function move(a,b){
     }
     return
   }
-  if(free(pos.x+dx,pos.z))pos.x+=dx
-  if(free(pos.x,pos.z+dz))pos.z+=dz
-  if(train.entry(pos.x,pos.z,dx,dz))embark(true)
+  if(carts.clearRank(pos.x+dx,pos.z)&&free(pos.x+dx,pos.z))pos.x+=dx
+  if(carts.clearRank(pos.x,pos.z+dz)&&free(pos.x,pos.z+dz))pos.z+=dz
+  if(!cabs.busy&&train.entry(pos.x,pos.z,dx,dz))embark(true)
 }
 const k=key=>Number(keys.has(key))
 let last=0
@@ -754,7 +766,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   patron.hide()
   ship.step(seconds)
   train.step(seconds)
-  cabs.advance(seconds)
+  carts.advance(seconds,camera.position,air.uniforms.night.value,!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below)
   if(cabs.riding&&!inCab){
     setMode('carriage')
     document.body.classList.add('riding','exterior')
@@ -825,7 +837,9 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,walking,train.enclosed,cabs.inside,roof)
   train.controls(pos,flying||cabs.busy,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
-  cab.controls(walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden&&!!cabs.pickup(pos))
+  const roadside=walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden
+  const waiting=roadside&&cabs.rank(pos)
+  cab.controls(roadside&&(waiting||cabs.pickup(pos)),waiting)
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
   // A fast flight or an orbit can leave the centre without using Visit.
   if(remaining){

@@ -2,6 +2,7 @@ import {MathUtils} from 'three'
 import {world} from '../survey/southRoads.js'
 import {path} from './routes.js'
 import {cabRoads} from './cabRoads.js'
+import {clearStart} from './vehicleSpacing.js'
 import {cabTypes} from './cart.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -30,16 +31,20 @@ function drive(line,origin){
   if(origin){
     const s=Math.sin(origin.heading),c=Math.cos(origin.heading)
     const reverse=Math.cos(origin.heading-first.heading)<-.45
-    const start=[[origin.x,origin.z]]
+    // The first axle-to-horse span must retain the heading at pickup.
+    const x0=origin.x+s*2.91,z0=origin.z+c*2.91
+    const start=[[origin.x,origin.z],[x0,z0]]
     if(reverse){
+      // Swing all the way into the outbound lane from a kerbside rank.
+      const radius=clamp(((first.z-origin.z)*s-(first.x-origin.x)*c)/2,1.88,5)
       for(let j=1;j<=10;j++){
-        const a=j*Math.PI/10,u=2.1*Math.sin(a),v=1.88*(1-Math.cos(a))
-        start.push([origin.x+s*u-c*v,origin.z+c*u+s*v])
+        const a=j*Math.PI/10,u=2.1*Math.sin(a),v=radius*(1-Math.cos(a))
+        start.push([x0+s*u-c*v,z0+c*u+s*v])
       }
-    }else start.push([origin.x+1.9*s,origin.z+1.9*c])
+    }
     for(let i=3;i<route.length;i+=1.5){
       const p=route.at(i),t=smoothstep(i,0,8)
-      const [x,z]=start[reverse?10:0]
+      const [x,z]=start[reverse?11:0]
       const sign=reverse?-1:1
       start.push([(x+sign*s*i)*(1-t)+p.x*t,(z+sign*c*i)*(1-t)+p.z*t])
     }
@@ -51,7 +56,7 @@ function drive(line,origin){
 }
 
 export function cabService(carts,models,elevation){
-  let roads,state='idle',end=0,view=false,goal,regular,scheduled
+  let source,roads,state='idle',end=0,view=false,goal,regular,scheduled
   const vehicle={active:false}
   const at=d=>vehicle.route.at((vehicle.start+d)%vehicle.route.length)
   function pose(){
@@ -61,10 +66,19 @@ export function cabService(carts,models,elevation){
     rear.grade=Math.atan2(elevation(horse.x,horse.z)-rear.y,2.91)
     return rear
   }
+  function rank(eye,kind){
+    let best=14,found
+    for(const c of carts){
+      if(!c.parked||!c.body||c.away||kind&&kind!==c.kind)continue
+      const d=Math.min(length(c.body.rear,eye),length(c.body.horse,eye))
+      if(d<best){best=d;found=c}
+    }
+    return found
+  }
   function passing(eye,kind,night){
     let best=29,car
     carts.forEach((c,i)=>{
-      if(!c.kind||c===vehicle||c.away||night&&i%3||kind&&kind!==c.kind)return
+      if(!c.body||c.home||c.parked||!c.kind||c===vehicle||c.away||night&&i%3||kind&&kind!==c.kind)return
       const d=c.start+c.travel,p=c.route.at(d%c.route.length)
       if(length(p,eye)>30)return
       for(let run=1;run<=24;run++){
@@ -80,28 +94,41 @@ export function cabService(carts,models,elevation){
     return roads.nearest(eye.x,eye.z,true)
   }
   function hail(eye,kind,night){
-    const stop=pickup(eye)
+    const parked=rank(eye,kind)
+    const stop=pickup(eye)??(rank(eye)&&roads.nearest(eye.x,eye.z))
     if(!stop)return false
-    const nearby=passing(eye,kind,night)
+    const nearby=parked?{c:parked,run:0}:passing(eye,kind,night)
     scheduled=null
     if(nearby){
       const {c,run}=nearby
-      c.away=true
+      source=c
       Object.assign(vehicle,{kind:c.kind,route:c.route,start:c.start+c.travel,travel:0,pace:c.pace})
       end=run
-      regular={route:c.route,start:vehicle.start+run,name:c.name,length:c.route.length}
+      regular=parked?null:{route:c.route,start:vehicle.start+run,name:c.name,length:c.route.length}
     }else{
-      // A rank cab enters from the street and draws up at the kerb.
+      // Offer a clear kerbside stop, working back from the caller.
       const rank=ranks.find(r=>length(r,stop)>220)
       const from=roads.nearest(rank.x,rank.z)
       const route=drive(roads.trip(from,stop))
       if(!route)return false
-      end=Math.min(18,route.length-5)
-      Object.assign(vehicle,{kind:kind||'hansom',route,start:route.length-5-end,travel:0,pace:3.2})
+      Object.assign(vehicle,{kind:kind||'hansom',route,travel:0,pace:0,start:route.length-5})
+      end=0
+      while(!clearStart(carts,vehicle,eye)){
+        if(vehicle.start<2)return false
+        vehicle.start-=2
+      }
+      // Borrow an off-stage service slot of the same type. Each returning
+      // cab can finish its own journey while the next hire starts.
+      source=carts.find(c=>c!==vehicle&&c.kind===vehicle.kind&&!c.parked&&!c.home&&
+        (!c.body||length(c.body,eye)>160))
+      if(!source)return false
       regular=null
     }
+    vehicle.odometer=source.odometer
+    source.away=true
     Object.assign(vehicle,{active:true,speed:3.6,pieces:models[vehicle.kind]})
-    state='coming'
+    vehicle.body=null
+    state=end?'coming':'waiting'
     return true
   }
   function plan(point){
@@ -128,36 +155,65 @@ export function cabService(carts,models,elevation){
     scheduled=destination??regular??plan(ranks.find(r=>length(r,at(end))>500))
     if(state==='waiting')board()
   }
-  function advance(dt){
-    vehicle.beat=false
-    if(state!=='coming'&&state!=='riding')return
-    const before=vehicle.travel,remaining=end-before
-    const target=Math.min(vehicle.speed,Math.sqrt(3.6*remaining))
-    vehicle.pace=Math.min(target,vehicle.pace+dt*1.16)
-    vehicle.travel=Math.min(end,before+dt*vehicle.pace)
-    vehicle.beat=Math.floor(before/.535)!==Math.floor(vehicle.travel/.535)
-    if(remaining<.01||vehicle.travel>=end){
-      vehicle.travel=end
-      vehicle.pace=0
-      if(state==='riding')state='arrived'
-      else if(scheduled)board()
+  function arrive(){
+    if(vehicle.travel<end)return
+    vehicle.pace=0
+    if(state==='riding')state='arrived'
+    else if(state==='coming'){
+      if(scheduled)board()
       else state='waiting'
     }
   }
   function leave(){
     if(state==='idle')return
+    // Resume an interrupted round in place. A cab which turned off its
+    // original route instead drives back to its own rank or delivery lane.
+    source.odometer=vehicle.odometer
+    source.away=false
+    if(vehicle.route===source.route){
+      if(!source.parked){
+        source.travel=vehicle.start+vehicle.travel-source.start
+        source.pace=vehicle.pace
+      }
+    }else{
+      const {route,start,travel,speed,parked}=source
+      source.home={route,start,travel,speed,parked}
+      if(parked&&vehicle.travel<3){
+        // A fare cancelled just as the horse stepped out: back the few
+        // paces along the same trace rather than turning across the street.
+        Object.assign(source,{route:vehicle.route,start:vehicle.travel,travel:0,
+          speed:.7,pace:0,parked:false,backing:true})
+      }else{
+        const p=pose(),stop=source.route.at((source.start+source.travel)%source.route.length)
+        const u=Math.sin(stop.heading),v=Math.cos(stop.heading)
+        const from=roads.nearest(p.x,p.z),to=roads.nearest(stop.x-9*u,stop.z-9*v)
+        const approach=drive(roads.trip(from,to),p)
+        const line=[[p.x,p.z],[p.x+2.91*Math.sin(p.heading),p.z+2.91*Math.cos(p.heading)]]
+        if(approach){
+          for(let i=3;i<approach.length-5;i+=1.5){
+            const q=approach.at(i)
+            line.push([q.x,q.z])
+          }
+        }
+        line.push([stop.x-3*u,stop.z-3*v],[stop.x,stop.z],[stop.x+5*u,stop.z+5*v])
+        Object.assign(source,{route:path(line),start:0,travel:0,speed:3,pace:vehicle.pace,parked:false})
+      }
+    }
+    source.body=null
     state='idle'
+    vehicle.active=false
+    vehicle.body=null
     vehicle.pace=0
-    vehicle.beat=false
     scheduled=goal=regular=null
     view=false
   }
-  return {vehicle,pickup,hail,advance,leave,pose,plan,book,
+  return {vehicle,pickup,rank,hail,arrive,leave,pose,plan,book,
     get name(){return cabTypes[vehicle.kind].name},
     get seat(){return cabTypes[vehicle.kind].seat},
     get state(){return state},get busy(){return state!=='idle'},
     get riding(){return state==='riding'||state==='arrived'},
-    get remaining(){return Math.ceil(end-vehicle.travel)},
+    get moving(){return state==='coming'||state==='riding'},
+    get remaining(){return end-vehicle.travel},
     get covered(){return vehicle.active&&vehicle.kind!=='victoria'},
     get inside(){return this.riding&&!view&&this.covered},
     get outside(){return view},toggle(){view=!view},

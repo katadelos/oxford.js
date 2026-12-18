@@ -16,3 +16,25 @@ export function sampler(context){
     return buffer
   }
 }
+
+// Velocities projected along the line from listener to source. Sample over
+// several audio quanta and discard camera jumps, pauses and route resets.
+export function doppler(){
+  let last=-1,sx,sy,sz,lx,ly,lz,ratio=1
+  return (now,eye,x,y,z)=>{
+    const dt=now-last
+    if(last>=0&&dt>=0&&dt<.035)return ratio
+    ratio=1
+    if(last>=0&&dt>0&&dt<.35){
+      const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z
+      const scale=dt*Math.max(.5,Math.hypot(dx,dy,dz))
+      const listener=((eye.x-lx)*dx+(eye.y-ly)*dy+(eye.z-lz)*dz)/scale
+      const source=((x-sx)*dx+(y-sy)*dy+(z-sz)*dz)/scale
+      if(Math.abs(listener)<90&&Math.abs(source)<90)ratio=(343+listener)/(343+source)
+    }
+    sx=x;sy=y;sz=z
+    lx=eye.x;ly=eye.y;lz=eye.z
+    last=now
+    return ratio
+  }
+}

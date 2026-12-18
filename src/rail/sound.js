@@ -1,4 +1,4 @@
-import {sampler,rate} from '../activity/samples.js'
+import {sampler,rate,doppler} from '../activity/samples.js'
 import {Vector3,MathUtils} from 'three'
 import {exhaustStride} from './engine.js'
 import {axleOffset,bogieOffset} from './coach.js'
@@ -53,12 +53,18 @@ function mixer(output,camera,cars,engines,centre,topSpeed){
   function vehicle({group},loop){
     const pan=context.createStereoPanner(),level=context.createGain()
     level.connect(pan).connect(cabin)
+    const shift=doppler()
+    let ratio=1,whistle
     function play(buffer,volume,pitch=1,when=context.currentTime){
       const source=context.createBufferSource(),gain=context.createGain()
       source.buffer=buffer
-      source.playbackRate.value=pitch
+      source.playbackRate.value=pitch*ratio
       gain.gain.value=volume
       source.loop=buffer===loop
+      if(buffer===sounds.whistle){
+        whistle={source,pitch}
+        source.onended=()=>{if(whistle?.source===source)whistle=null}
+      }
       source.connect(gain).connect(level)
       source.start(when,source.loop?Math.random()*buffer.duration:0)
       return {source,gain}
@@ -72,7 +78,10 @@ function mixer(output,camera,cars,engines,centre,topSpeed){
       ease(level.gain,1/(1+(d/falloff)**1.55))
       ease(pan.pan,.78*offset.dot(right)/Math.max(5,d))
       ease(bed.gain.gain,volume)
-      ease(bed.source.playbackRate,pitch)
+      const {x,y,z}=group.position
+      ratio=shift(context.currentTime,camera.position,x,y,z)
+      ease(bed.source.playbackRate,pitch*ratio)
+      if(whistle)ease(whistle.source.playbackRate,whistle.pitch*ratio)
     }
     return {play,move}
   }
