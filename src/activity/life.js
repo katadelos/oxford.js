@@ -1,3 +1,4 @@
+import {taunt} from './taunt.js'
 import {quads} from './quads.js'
 import {passages} from './passages.js'
 import {passing} from './passing.js'
@@ -276,6 +277,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   fare.scale=.93
   peak+=passengers.length
   for(const b of batches)b.count*=peak
+  const photograph=taunt(batches,elevation,air)
   const carts=traffic(batches,elevation)
   const passes=passing(kerb,onFootway,free,carts)
   const small={geometry:new THREE.SphereGeometry(1,6,4),count:batches[0].count}
@@ -308,7 +310,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   patch.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4))
   const shadows=new THREE.InstancedMesh(patch,new THREE.MeshBasicMaterial({
     vertexColors:true,transparent:true,depthWrite:false
-  }),peak+2*carts.count)
+  }),peak+2*carts.count+2)
   shadows.userData.level=true
   shadows.frustumCulled=false
   shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -668,6 +670,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       else {p.look=0;p.shift=0;p.passing=null}
       localPeople.push(p)
     }
+    photograph(time,dt,eye,view,near,shade)
     // Sweep the five-metre neighbourhood, even at the busy covered market.
     near.sort(byX)
     let first=0
