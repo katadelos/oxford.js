@@ -719,7 +719,7 @@ renderer.setAnimationLoop(t=>{
   }
   const {x,z}=focus,height=elevation(x,z)
   flow(t*.001)
-  const far=air.update(dt,x,height,z,distance)
+  const far=air.update(seconds,x,height,z,distance,camera,street)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)

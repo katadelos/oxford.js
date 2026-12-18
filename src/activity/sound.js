@@ -126,7 +126,18 @@ function ambience(output,camera,air){
     right(.16*nearRight/(nearRight+4),1.04,.58)
     wheels(cartLevel*.16,cartSpeed/2.3,cartPan)
   }
-  const listeners={person,cart,finish}
+  // A short crack and successive low echoes from the length of the bolt.
+  // Delay in the audio clock so a slow frame cannot stretch the interval.
+  let pending,rumble
+  function thunder(x,z,distance){
+    pending={x,z,distance,at:context.currentTime+distance/343}
+    rumble??=make(5.6,(t,l,m,h)=>{
+      const crack=Math.exp(-t*8)*(.83*m+.32*h)
+      const roll=.83+.21*Math.sin(9*t)+.19*Math.sin(15*t)
+      return crack+(2.4*l+.14*m)*roll*Math.exp(-t*.84)
+    })
+  }
+  const listeners={person,cart,finish,thunder}
   return (flight,walking,enclosed,covered,roof)=>{
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
@@ -135,6 +146,12 @@ function ambience(output,camera,air){
     snow=air.snow.value
     const ground=1-smoothstep(eye.y,12,76)
     const wet=air.wetness.value
+    if(!air.storm.value)pending=null
+    if(pending&&now>=pending.at){
+      const {x,z,distance,at}=pending
+      if(now-at<.5)voice(rumble,.84/(1+distance/820),pan(x,z,distance),random(.76,1.03))
+      pending=null
+    }
     ease(street.frequency,enclosed?640:covered?2800:snow?4300:15500)
     ease(volume.gain,enclosed?.14:covered?.77:1)
     const moved=eye.distanceTo(last)
@@ -161,9 +178,9 @@ function ambience(output,camera,air){
     lastSpoke=spoke
     engines(flight?.airship?.19:0,.88+travel*.007)
     const gust=flight&&!flight.airship ? .24 : 1
-    wind(.031+gust*(.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
+    wind(.031+.084*air.storm.value+gust*(.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
     const sheltered=wet&&(enclosed||covered||roof(eye.x,eye.z,0)>eye.y+.12)
-    rain((sheltered?.021:.115)*wet)
+    rain((sheltered?.021:.115)*wet*(1+.46*air.storm.value))
     patter(sheltered?.135:0)
     const [a,b]=grid(eye.x,eye.z)
     const bank=ground?Math.min(nearestBank(a,b)?.distance??6,signedDistance(a,b)):6

@@ -28,6 +28,8 @@ Phones and tablets start in **Performance (fast)**. From a central street, you c
 
 The viewer starts with **Northern Lights** and **Snow**. Look toward the northern skyline for the brightest curtains, or choose **Clear** for an unobstructed sky. Choosing another time of day turns the lights off. Re-enable **More controls → Northern Lights** to return to night while keeping the selected weather.
 
+Choose **More controls → Weather → Thunderstorm** for driving rain, stronger gusts and forked lightning. Thunder follows each flash with a delay that depends on distance. The storm clouds obscure the Northern Lights. The viewer softens flashes when your device requests reduced motion.
+
 ## Illustrated map
 
 Open **Map** (**G**) to explore Oxford. Drag to pan and pinch or scroll to zoom. Zoom in for smaller places or search for any viewpoint. The blue dot marks your position or orbit target. Select a place and choose **Visit** or, aboard the aerial screw, **Fly here**. Closing the map resumes the scene.

@@ -8,6 +8,7 @@ import {lampShadows} from './lampShadows.js'
 import {streetLights,lightingShader} from './night.js'
 import {surveyShader,mapOpacity} from '../viewer/map.js'
 import {groundPlan,planting,coverShader} from '../landscape/cover.js'
+import {windShader} from '../landscape/wind.js'
 import {groundAtlas,groundShader} from '../landscape/ground.js'
 import * as T from 'three'
 
@@ -29,9 +30,7 @@ export function daylight(scene,air,renderer,staged){
   `
   const vertex=`
     ${location}
-    #ifdef GROWTH
-      uniform float windTime,mapOpacity,snow;
-    #endif
+    ${windShader}
     #ifdef FIXTURES
       attribute float fixture;
       varying float vFixture;
@@ -49,14 +48,17 @@ export function daylight(scene,air,renderer,staged){
     #endif
     site=(modelMatrix*localPoint).xyz;
     #ifdef GROWTH
-      float h=max(0.,transformed.y*instanceMatrix[1].y);
-      float gust=sin(dot(site.xz,vec2(.53,.38))+windTime*1.9)+.47*sin(3.1*windTime+site.z*1.3);
-      site.xz+=vec2(.12,.054)*gust*h*max(0.,transformed.y);
-      site.y-=h*max(mapOpacity,min(.94,snow*.16/max(.05,instanceMatrix[1].y)));
+      bendStems(site,transformed.y,instanceMatrix[1].y);
     #endif
     #ifndef LEVEL
       clearance=site.y;
       site.y+=heightAt(site.xz);
+    #endif
+    #ifdef TREE
+      // Sample the terrain before bending. Cached shadow maps describe
+      // the resting pose, so retain that position for shadow lookups.
+      vec3 restingSite=site;
+      site+=treeMotion(site);
     #endif
     #ifdef FIXTURES
       vFixture=fixture;
@@ -313,7 +315,13 @@ export function daylight(scene,air,renderer,staged){
   function bind(shader){
     shader.uniforms.terrain={value:terrain}
     shader.vertexShader=vertex+shader.vertexShader.replace('#include <project_vertex>',project)
-      .replace('#include <worldpos_vertex>', 'vec4 worldPosition=vec4(site,1.);')
+      .replace('#include <worldpos_vertex>', `
+        #ifdef TREE
+          vec4 worldPosition=vec4(restingSite,1.);
+        #else
+          vec4 worldPosition=vec4(site,1.);
+        #endif
+      `)
   }
   depth.onBeforeCompile=bind
   const levelDepth=depth.clone()
@@ -371,7 +379,10 @@ export function daylight(scene,air,renderer,staged){
         return
       }
       sunShadows(shader)
-      if(o.material.userData.canopy){
+      if(o.material.defines?.CANOPY){
+        shader.uniforms.windTime=air.windTime
+        shader.uniforms.wetness=air.wetness
+        shader.uniforms.storm=air.storm
         snowCover(shader,air.snow,true)
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
         return

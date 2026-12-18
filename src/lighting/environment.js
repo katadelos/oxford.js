@@ -1,3 +1,4 @@
+import {thunderstorm} from './storm.js'
 import * as T from 'three'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
@@ -19,6 +20,7 @@ const skies={
   Overcast: {cloud:.99,haze:.44,density:.00078,beam:.17,grey:.84,fill:1.52},
   Mist:     {cloud:.68,haze:.93,density:.0041, beam:.24,grey:.72,fill:1.42},
   Rain:     {cloud:1,  haze:.72,density:.0021, beam:.06,grey:.97,fill:1.18},
+  Thunderstorm:{cloud:1,haze:.75,density:.00185,beam:.025,grey:1,fill:.58},
   Snow:     {cloud:1,  haze:.81,density:.0032, beam:.07,grey:.94,fill:1.42}
 }
 
@@ -68,6 +70,7 @@ export function environment(scene,renderer){
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const uniforms={
+    storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
@@ -90,6 +93,8 @@ export function environment(scene,renderer){
     if(lights.checked)time.value='Night'
     change()
   }
+  const restingRim=new T.Color(),restingSky=new T.Color(),glow=new T.Color(0xadc5ff)
+  let storm,fill
   let density,dirty,flakes,panorama,streetRadius,townRadius
   // The camera may still be inside the cached shadow projection after
   // a restore, but the depth used by sunlight and snow shelter is gone.
@@ -97,10 +102,14 @@ export function environment(scene,renderer){
   function change(){
     const light=times[time.value],sky=skies[weather.value]
     const {grey,beam}=sky
-    const wet=weather.value==='Rain',snow=weather.value==='Snow'
+    const electric=weather.value==='Thunderstorm'
+    const wet=electric||weather.value==='Rain',snow=weather.value==='Snow'
     const late=time.value==='Twilight',night=time.value==='Night'
     if(!night)lights.checked=false
-    const aurora=lights.checked
+    uniforms.storm.value=Number(electric)
+    rain.geometry.instanceCount=electric?14500:9000
+    storm?.reset()
+    const aurora=lights.checked&&!electric
     density=sky.density*(night?1.55:1)
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
     sun.color.setHex(light.tint).lerp(new T.Color(0xe7f0ff),grey)
@@ -122,6 +131,12 @@ export function environment(scene,renderer){
       dome.groundColor.setHex(light.bounce)
       dome.intensity=light.fill*(snow?.74:1+grey*.23)
     }
+    if(electric){
+      top.multiplyScalar(.29)
+      rim.multiplyScalar(.43)
+      dome.color.lerp(new T.Color(0xa2b5d6),.46)
+      if(night)dome.intensity*=.7
+    }
     if(wet||snow){
       dir.set(0,1,0)
       if(snow&&!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
@@ -139,6 +154,9 @@ export function environment(scene,renderer){
     uniforms.snow.value=Number(snow)
     uniforms.night.value=Number(night)
     uniforms.skyLight.value.copy(rim).lerp(top,.46)
+    fill=dome.intensity
+    restingRim.copy(rim)
+    restingSky.copy(uniforms.skyLight.value)
     uniforms.sunlight.value=sun.intensity/3
     uniforms.cloud.value=aurora?Math.min(sky.cloud,snow?.32:.51):sky.cloud
     uniforms.haze.value=aurora?sky.haze*(snow?.35:.63):sky.haze
@@ -147,9 +165,17 @@ export function environment(scene,renderer){
     dirty=true
   }
   change()
-  function update(dt,x,height,z,distance){
+  function update(dt,x,height,z,distance,camera,street){
     const fast=uniforms.fast.value
-    uniforms.windTime.value+=dt
+    uniforms.windTime.value+=Math.min(.05,dt)
+    if(uniforms.storm.value){
+      storm??=thunderstorm(scene,uniforms.flash)
+      if(!sun.castShadow)storm.reset()
+      const pulse=sun.castShadow?storm.update(dt,camera,street):0
+      dome.intensity=fill+1.65*pulse
+      rim.copy(restingRim).lerp(glow,.24*pulse)
+      uniforms.skyLight.value.copy(restingSky).lerp(glow,.61*pulse)
+    }
     if(uniforms.aurora.value&&sun.castShadow){
       panorama??=auroraPanorama(renderer,uniforms)
       panorama()
@@ -190,11 +216,11 @@ export function environment(scene,renderer){
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind
 // walls and roofs out of view, including when looking down from a tower.
-function rainfall(sun,{windTime,skyLight,trainFrames,cabFrame}){
+function rainfall(sun,{windTime,storm,skyLight,trainFrames,cabFrame}){
   const trainNearby={value:false}
   // A WebGL line is one backing pixel wide. Give each streak a
   // tapered ribbon whose width survives dynamic resolution changes.
-  const count=9000,origins=new Float32Array(count*3)
+  const count=14500,origins=new Float32Array(count*3)
   for(let i=0;i<origins.length;i++)origins[i]=Math.random()*32
   const geometry=new T.InstancedBufferGeometry()
   geometry.instanceCount=count
@@ -203,7 +229,7 @@ function rainfall(sun,{windTime,skyLight,trainFrames,cabFrame}){
   geometry.setIndex([0,1,2,2,1,3])
   const pixel={value:0},roofs={value:null},overhead={value:sun.shadow.matrix}
   const material=new T.ShaderMaterial({
-    uniforms:{windTime,skyLight,trainFrames,trainNearby,cabFrame,pixel,roofs,overhead},
+    uniforms:{windTime,storm,skyLight,trainFrames,trainNearby,cabFrame,pixel,roofs,overhead},
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
       #include <common>
@@ -213,11 +239,11 @@ function rainfall(sun,{windTime,skyLight,trainFrames,cabFrame}){
       uniform mat4 overhead;
       uniform sampler2D roofs;
       attribute vec3 origin;
-      uniform float windTime,pixel;
+      uniform float windTime,pixel,storm;
       varying float opacity;
       varying vec2 edge;
       void main(){
-        vec3 velocity=vec3(1.65,-8.-origin.x*.06,.64);
+        vec3 velocity=vec3(1.65,-8.-origin.x*.06,.64)+storm*vec3(3.5,-2.6,1.6);
         vec3 p=mod(origin+velocity*windTime-cameraPosition+16.,32.)-16.;
         float dist=length(p);
         opacity=.48*smoothstep(.65,2.3,dist)*(1.-smoothstep(6.,16.,dist));

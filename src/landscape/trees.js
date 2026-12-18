@@ -130,25 +130,34 @@ const forms=[
   [.23,.565,1,.98], [.177,.51,1,.89], [.267,.491,1,1.04],
   [.167,.239,2,1], [.119,.296,2,.89], [.183,.409,2,.88]
 ];
-function sprays(width,centre,draw) {
+function sprays(width,centre,draw,detailed=true) {
   const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
+  const offsets=[]
+  // A fifth vertex holds the twig while the four leaf tips flex. The
+  // distant stand keeps simple quads with the same wind phase.
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
+  if(detailed)corners.push([0,0])
   draw((x,y,z,r,h,a,tilt,tone)=>{
     const base=pos.length/3;
     const c=Math.cos(a),s=Math.sin(a),rise=Math.cos(tilt),lean=Math.sin(tilt);
-    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+    for(const [u,v] of corners) {
       const dx=x+r*u*c+h*v*s*lean,dy=y+v*h*rise,dz=z+r*u*s-h*v*c*lean;
       pos.push(dx,dy,dz);
+      offsets.push(dx-x,dy-y,dz-z)
       const n=new V(dx,(dy-centre)*width*3.5,dz).normalize();
       norm.push(n.x,n.y,n.z);
       const t=tone*(.44+.81*dy+.067*v);
       colors.push(t*.98,t,t*(1.09-.17*dy));
       uv.push(.5+.5*u,.5+.5*v);
     }
-    indices.push(base,base+1,base+2,base,base+2,base+3);
+    if(detailed){
+      for(let k=0;k<4;k++)indices.push(base+k,base+(k+1)%4,base+4)
+    }else indices.push(base,base+1,base+2,base,base+2,base+3);
   });
   for (const [key,a,k] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]]) {
     geo.setAttribute(key,new THREE.Float32BufferAttribute(a,k));
   }
+  geo.setAttribute('twigOffset',new THREE.Float32BufferAttribute(offsets,3))
   geo.setIndex(indices);
   return geo;
 }
@@ -181,8 +190,9 @@ function crown(variant) {
 const foliage=new THREE.MeshLambertMaterial({
   map:spray(),vertexColors:true,side:THREE.DoubleSide,alphaTest:.34
 })
-foliage.userData.canopy=true
 const bark=barkMaterial()
+bark.defines={TREE:1}
+foliage.defines={TREE:1,CANOPY:1}
 const trunks=[0x746147,0x675d4c,0x65513e,0x5a503e,0x8a826b]
 const greens=[0x70803c,0x859143,0x647d37,0x729437,0x9f9d49,0x5d793c,0x537235,0x758336]
 const frames=[framework(false,false),framework(true,false),framework(false,true)]
@@ -194,7 +204,7 @@ const farCrown=sprays(.25,.5,add=>{
     const a=j*2.4,t=(j+.5)/24,r=.16*Math.sin(Math.PI*t)
     add(r*Math.cos(a),.42+.49*t,r*Math.sin(a),.18,.19,a,Math.sin(a)*1.15,.96)
   }
-})
+},false)
 const farTrunk=new THREE.CylinderGeometry(.009,.024,.75,5,1,true).translate(0,.29,0)
 // Field trees use these same assets in larger, terrain-levelled batches.
 export const fieldTree={crown:farCrown,trunk:farTrunk,foliage,bark}

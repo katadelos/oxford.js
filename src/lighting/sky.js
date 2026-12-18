@@ -64,7 +64,8 @@ const fragmentShader=`
   uniform vec3 sunDir, horizon, zenith, sunColor;
   uniform float cloud, haze, windTime, dusk, night;
 
-  uniform float detail,snow;
+  uniform float detail,snow,storm;
+  uniform vec4 flash;
   ${cloudField}
   ${auroraField}
 
@@ -177,6 +178,14 @@ const fragmentShader=`
     cotton+=sunColor*(.07+.4*edge)*glow*(1.-.8*dusk);
     cotton=mix(cotton,cotton*.35,night);
     vec3 stratus=mix(zenith,horizon,clamp(.91-.86*density+.19*face+.26*glow,0.,1.));
+    if(storm>.5){
+      // Ragged banks catch the discharge from within the cloud.
+      stratus*=.52+.76*face+.9*edge;
+      vec3 offset=d-normalize(flash.xyz-cameraPosition);
+      float burst=.34*flash.w/(.42+5.4*dot(offset,offset));
+      stratus+=vec3(.59,.7,1.)*burst*(.53+.78*face+.54*edge);
+      sky+=vec3(.54,.65,1.)*burst*.48;
+    }
     return mix(sky,mix(cotton,stratus,overcast),coverage*visibility);
   }
 
@@ -188,9 +197,9 @@ const fragmentShader=`
     gl_FragColor.rgb+=(grain-.5)/255.;
   }`;
 
-export function addSky(scene,{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains}) {
+export function addSky(scene,{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash}) {
   const material=new THREE.ShaderMaterial({
-    uniforms:{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains},
+    uniforms:{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash},
     side:THREE.BackSide,depthWrite:false,vertexShader,fragmentShader
   });
   const sky=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),material);
