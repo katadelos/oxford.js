@@ -122,12 +122,19 @@ function corners(route){
 
 export function cabRoads(){
   const edges=network()
-  function nearest(x,z){
+  // Include the pavement up to three metres beyond either kerb.
+  const pickups=spatialIndex(16)
+  edges.forEach(({a,b,width},i)=>{
+    const reach=width/2+3
+    pickups.add(i,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
+      Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach)
+  })
+  function nearest(x,z,pickup=false){
     let best=Infinity,stop
-    for(let edge=0;edge<edges.length;edge++){
+    for(const edge of pickup?pickups.at(x,z)??[]:edges.keys()){
       const r=edges[edge],{a,b,width}=r,t=project({x,z},r)
       const u=a.x+t*(b.x-a.x),v=a.z+t*(b.z-a.z),d=(u-x)**2+(v-z)**2
-      if(d>=best)continue
+      if(d>=best||pickup&&d>(width/2+3)**2)continue
       best=d
       stop={x:u,z:v,edge,width,heading:Math.atan2(b.x-a.x,b.z-a.z)}
     }

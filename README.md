@@ -20,7 +20,7 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 
 Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 
-On mobile, tap the up chevron to hide the top bar. The map and down chevron stay in the top-left corner. Tap the down chevron to restore the bar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
+On mobile, tap the down chevron to collapse the bottom toolbar. The map stays in the bottom-right corner. Tap the up chevron to restore the toolbar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
 
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K on desktop and draws finer detail farther away. High and both Performance modes adjust resolution to frame times.
 
@@ -97,9 +97,9 @@ Choose **More controls → Music** to loop one of five original ambient pieces. 
 
 ## Hailing a carriage
 
-In **Walk**, choose the nearest cab or ask for a covered hansom, an open Victoria or an enclosed brougham. Select **Hail carriage** (**H**). A passing driver can pull up or a carriage will approach along the nearest street.
+In **Walk**, approach a road on the carriage network. Within three metres of the kerb or on the road, select **Hail a carriage** (**H**). Choose a **Hansom**, **Victoria**, **Brougham** or **First cab at hand**, then use the button below the list to summon it. A passing driver can pull up or a carriage will approach along the nearest street.
 
-Use **Choose destination** to search for a place or tap the map. Check the route and choose **Ride here**. For places away from a road the map shows the approximate distance from the drop-off point. **Ride route** takes a passing carriage around its regular circuit, or a dispatched cab across town to another rank. Drag to look around, use **C** for the outside view and choose **Alight** or press **Esc** at any time.
+Use **Give directions** to search for a place or tap the map. Check the route and choose **Drive here**. For places away from a road the map shows the approximate distance from the drop-off point. **Take a drive** takes a passing carriage around its regular circuit, or a dispatched cab across town to another rank. Drag to look around, use **C** for the outside view and choose **Alight** or press **Esc** at any time.
 
 The carriage designs draw on [High Street in 1905](https://www.oxfordhistory.org.uk/high/history/transport_1905.html) and the [National Trust Carriage Museum guide](https://www.devonmuseums.net/includes/documents/The%20National%20Trust%20Carriage%20Museum%20Guide.pdf). The routes and availability of private carriages for hire are illustrative.
 

@@ -75,9 +75,13 @@ export function cabService(carts,models,elevation){
     })
     return car
   }
-  function hail(eye,kind,night){
+  function pickup(eye){
     roads??=cabRoads()
-    const stop=roads.nearest(eye.x,eye.z)
+    return roads.nearest(eye.x,eye.z,true)
+  }
+  function hail(eye,kind,night){
+    const stop=pickup(eye)
+    if(!stop)return false
     const nearby=passing(eye,kind,night)
     scheduled=null
     if(nearby){
@@ -148,7 +152,7 @@ export function cabService(carts,models,elevation){
     scheduled=goal=regular=null
     view=false
   }
-  return {vehicle,hail,advance,leave,pose,plan,book,
+  return {vehicle,pickup,hail,advance,leave,pose,plan,book,
     get name(){return cabTypes[vehicle.kind].name},
     get seat(){return cabTypes[vehicle.kind].seat},
     get state(){return state},get busy(){return state!=='idle'},

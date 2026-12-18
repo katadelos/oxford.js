@@ -59,6 +59,8 @@ import {daylight} from './lighting/daylight.js'
 import {surveyPoint} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving} from './core/scene.js'
+import {cellar,clearCellar,threshold,outside} from './districts/central/cellar.js'
+import {typewriter} from './activity/typewriter.js'
 import {hall} from './districts/central/hall.js'
 import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
@@ -307,7 +309,7 @@ const barToggle=$('#barToggle'),fullscreen=$('#fullscreen'),fullscreenError=$('#
 function compactBar(compact){
   options(false)
   toolbar.classList.toggle('compact',compact)
-  barToggle.title=barToggle.ariaLabel=compact?'Show top bar':'Hide top bar'
+  barToggle.title=barToggle.ariaLabel=compact?'Expand toolbar':'Collapse toolbar'
   barToggle.setAttribute('aria-expanded',String(!compact))
   if(compact)$('#atlasButton').after(fullscreen)
   else $('#survey').before(fullscreen)
@@ -343,7 +345,47 @@ $('#survey').addEventListener('click',()=>{
   options(false)
 })
 $('#closeMap').onclick=()=>$('#survey').click()
+const cellarAction=$('#cellarAction')
+let basement,writer,below=false
+function offerAction(walking){
+  const enter=walking&&!below&&!cabs.busy&&indoorFloor==null&&pos.x<threshold[0]&&Math.hypot(pos.x-threshold[0],pos.z-threshold[1])<2.85
+  const leave=below&&pos.z>5.45
+  const write=below&&!writer.open&&Math.abs(pos.x)<1.32&&pos.z<.68
+  cellarAction.hidden=!(enter||leave||write)
+  if(!cellarAction.hidden){
+    const label=enter?'Open private door':leave?'Return to market':'Use typewriter'
+    if(cellarAction.textContent!==label+' · E')cellarAction.textContent=label+' · E'
+  }
+}
+cellarAction.onclick=()=>{
+  keys.clear();drag=null;touch.release()
+  canvas.focus()
+  if(!below){
+    if(!basement){
+      basement=cellar(elevation(...outside)+.025)
+      writer=typewriter(basement,audio,canvas)
+    }
+    cab.controls(false)
+    below=true
+    pos.set(1.225,1.65,threshold[1])
+    yaw=0;pitch=-.38
+    indoorFloor=basement.level(pos.z)
+  }else if(pos.z>5.45){
+    below=false
+    pos.set(outside[0],1.65,outside[1])
+    indoorFloor=undefined
+    yaw=-Math.PI/2;pitch=0
+  }else writer.show(true)
+  cellarAction.hidden=true
+}
 function setMode(next){
+  if(hire.open)hire.close()
+  if(below){
+    writer.show(false)
+    below=false
+    indoorFloor=undefined
+  }
+  cellarAction.hidden=true
   options(false)
   train.leave()
   if(next!=='ship')ship.leave()
@@ -371,9 +413,9 @@ function setMode(next){
 }
 let indoorFloor
 function startWalking(floor){
-  indoorFloor=floor
   pos.y=1.65
   setMode('walk')
+  indoorFloor=floor
   pitch=T.MathUtils.clamp(pitch,-.46,.46)
   camera.near=.06;camera.fov=68;camera.updateProjectionMatrix()
 }
@@ -405,17 +447,26 @@ $('#gondola').onclick=()=>boardShip(false)
 $('#tour').onclick=()=>boardShip(true)
 $('#shipView').onclick=()=>{ship.toggle();canvas.focus()}
 $('#disembark').onclick=()=>visit(mooringIndex,true)
+const hire=$('#hire'),hireForm=$('#hireForm')
 $('#hail').onclick=()=>{
-  if(nav.controls.enabled)mode.click()
-  if(nav.controls.enabled||flying||train.riding||cabs.busy||indoorFloor!=null)return
-  if(cab.offer(pos)){
+  if($('#hail').hidden||$('#cab').hidden||cabs.busy||!cabs.pickup(pos))return
+  keys.clear();touch.release();drag=null
+  options(false)
+  hire.showModal()
+}
+hireForm.onchange=()=>$('#summon').textContent=hireForm.querySelector(':checked').dataset.call
+hireForm.querySelector('header button').onclick=()=>hire.close()
+hire.onclick=e=>{if(e.target===hire)hire.close()}
+hire.onclose=()=>canvas.focus()
+hireForm.onsubmit=e=>{
+  e.preventDefault()
+  if(cab.offer(pos,hireForm.elements.kind.value)){
+    hire.close()
     const p=cabs.pose()
     yaw=Math.atan2(p.x-pos.x,pos.z-p.z)
     pitch=-.04
   }
-  canvas.focus()
 }
-$('#cabKind').onchange=()=>canvas.focus()
 $('#cabMap').onclick=()=>$('#atlasButton').click()
 $('#cabRoute').onclick=()=>{cabs.book();canvas.focus()}
 $('#cabView').onclick=()=>{cabs.toggle();cab.reset();canvas.focus()}
@@ -497,11 +548,15 @@ $('#atlasButton').onclick=()=>{
   options(false)
   if(!$('#blend').hidden)$('#survey').click()
   keys.clear()
-  touch.left.release();touch.right.release()
+  touch.release()
   drag=null
   guide.show(nav.controls.enabled?nav.controls.target:pos,flying,cabs.busy&&!cabs.destination?cabs:null)
 }
 function enableOrbit(top=false){
+  if(below){
+    pos.set(outside[0],1.65,outside[1])
+    yaw=Math.PI/2;pitch=0
+  }
   if(ship.aboard)return visit(mooringIndex,true)
   if(inCab)leaveCarriage()
   if(nav.controls.enabled)return
@@ -591,7 +646,15 @@ function zoom(by){
 $('#closer').onclick=()=>zoom(.67)
 $('#farther').onclick=()=>zoom(1.5)
 addEventListener('keydown',e=>{
-  if(guide.open)return
+  if(guide.open||hire.open)return
+  if(writer?.open){
+    if(e.key==='Escape')writer.show(false)
+    return
+  }
+  if(e.code==='KeyE'&&!cellarAction.hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.target.tagName!=='SELECT'){
+    if(!e.repeat)cellarAction.click()
+    e.preventDefault();return
+  }
   if(e.key==='Escape'&&toolbar.classList.contains('open')){options(false);canvas.focus();return}
   if(e.target.tagName==='SELECT'||e.target.id==='mix'||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Escape'&&cabs.busy){leaveCarriage();return}
@@ -619,7 +682,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>keys.clear())
-canvas.onpointerdown=e=>{if(nav.controls.enabled||drag)return;canvas.focus();canvas.setPointerCapture(e.pointerId);drag=e}
+canvas.onpointerdown=e=>{if(nav.controls.enabled||drag||writer?.open)return;canvas.focus();canvas.setPointerCapture(e.pointerId);drag=e}
 canvas.onlostpointercapture=()=>drag=null
 canvas.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.pointerId)return
@@ -635,6 +698,13 @@ function indoorLevel(x,z,feet,snap=false){
   return nearLibrary(x,z)?libraryFloor(x,z,feet,snap):theatreFloor(x,z,feet,snap)
 }
 function indoorStep(x,z){
+  if(below){
+    if(clearCellar(x,z)){
+      pos.x=x;pos.z=z
+      indoorFloor=basement.level(z)
+    }
+    return
+  }
   const floor=indoorLevel(x,z,indoorFloor??elevation(pos.x,pos.z))
   if(floor===null||floor===undefined&&!free(x,z))return
   indoorFloor=floor
@@ -643,7 +713,7 @@ function indoorStep(x,z){
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
+  if(below||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){
@@ -738,12 +808,24 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     }
   }
   const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
+  offerAction(walking)
+  writer?.tick(t,below)
+  if(below){
+    audio.frame(null,false,true,true,roof)?.finish()
+    if(writer.open){
+      const distance=Math.max(1.12,.99/camera.aspect)
+      camera.position.set(0,-.25+distance*.49,-1.28+distance)
+      camera.lookAt(0,-.25,-1.28)
+    }
+    renderer.render(basement.scene,camera)
+    return
+  }
   const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
   flyerPosition=flying?aircraft.position:visiting?.source
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,walking,train.enclosed,cabs.inside,roof)
   train.controls(pos,flying||cabs.busy,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
-  cab.controls(walking&&indoorFloor==null&&$('#airship').hidden)
+  cab.controls(walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden&&!!cabs.pickup(pos))
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
   // A fast flight or an orbit can leave the centre without using Visit.
   if(remaining){

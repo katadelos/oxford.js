@@ -108,7 +108,7 @@ export function atlas(places,visit){
     selected=p
     trip=fare?.plan(p)
     go.disabled=!!fare&&!trip
-    go.textContent=fare?'Ride here':p.name==='Oxford station'?'To platform':travel
+    go.textContent=fare?'Drive here':p.name==='Oxford station'?'To platform':travel
     let text=p.name
     if(fare){
       text+=trip?' · '+Math.ceil(trip.length)+' m':' · Already nearby'
@@ -253,7 +253,7 @@ export function atlas(places,visit){
     here=grid(position.x,position.z)
     selected=null
     choice.hidden=true
-    $('mapHint').textContent=fare?'Choose a stop or tap the map':flying?'Choose a place to fly to':'Choose a place to visit'
+    $('mapHint').textContent=fare?'Where shall the coachman take you?':flying?'Choose a place to fly to':'Choose a place to visit'
     travel=flying?'Fly here':'Visit'
     centreX=420;centreY=210
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)

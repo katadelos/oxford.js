@@ -21,6 +21,8 @@ function marketFloor(){
 // Covered Market Heritage Statement (2015), figs 7–9, 12–16, 18, 21–24.
 // Compare the 1898–1900 OS block with Graham's plan before the 1986
 // Golden Cross opening. Stall divisions and stock are interpretive.
+// Fictional private stair between two stalls in the second aisle.
+export const stairDoor=13.81
 export function hall() {
   marketFloor()
   const s=site(0,35,...marketGrid(0,35),marketAngle)
@@ -200,6 +202,21 @@ export function hall() {
     s.box(X(2.41),1.055,a,.029,.27,.033,wood)
   }
 
+  const doorX=aisles[1]+2.34
+  const panel=(y,z,h,w,offset,c)=>s.box(doorX-offset,y,stairDoor+z,.08,h,w,c)
+  panel(1.76,0,3.5,1.66,0,'#183933')
+  for(const d of sides){
+    panel(1.35,d*.685,2.7,.16,.08,oak)
+    for(const [y,h] of [[.55,.71],[1.73,1.26]]){
+      panel(y,d*.28,h,.46,.05,'#986239')
+      panel(y,d*.28,h-.07,.39,.068,'#254940')
+    }
+  }
+  panel(2.66,0,.15,1.62,.1,oak)
+  panel(.08,0,.09,1.36,.14,stone)
+  s.sign('P R I V A T E',doorX-.16,1.65,stairDoor,.95,.21,'#332118','#ffda81',-pi/2)
+  s.ball(doorX-.2,1.07,stairDoor+.5,.083,.083,.083,'#e1af59')
+
   // Longitudinal ridges terminate at the transepts. The 1839 iron U
   // wraps the New Market. To its east the crossing is six metres north.
   // [north, south, ridge, eaves, framing], in metres above the flags.
@@ -330,7 +347,10 @@ export function hall() {
         let at=splayed?a+.82:a
         for(let i=0;i<plan.length;i++){
           const to=i===plan.length-1?b-(splayed?.82:0):a+(i+1)*(b-a)/plan.length+Math.sin(3*row+j+i+d)*.36
-          stall(x,(at+to)/2,d,to-at,plan[i])
+          const privateBay=row===1&&j===2&&d===1
+          const left=privateBay&&i===3?stairDoor+.82:at
+          const right=privateBay&&i===2?stairDoor-.82:to
+          stall(x,(left+right)/2,d,right-left,plan[i])
           at=to
         }
         // Exposed shop returns on the three cross avenues.

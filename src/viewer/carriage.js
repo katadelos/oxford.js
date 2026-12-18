@@ -2,13 +2,12 @@ import {MathUtils,Vector3} from 'three'
 
 export function carriage(cabs,camera,free,air){
   const {clamp}=MathUtils,$=id=>document.getElementById(id)
-  const panel=$('cab'),type=$('cabKind'),hail=$('hail'),info=$('cabInfo')
+  const panel=$('cab'),hail=$('hail'),info=$('cabInfo')
   const map=$('cabMap'),route=$('cabRoute'),view=$('cabView'),exit=$('cabLeave')
   let look=0,tilt=0
   const target=new Vector3()
-  function offer(pos){
-    type.blur()
-    return cabs.hail(pos,type.value,air.night.value)
+  function offer(pos,kind){
+    return cabs.hail(pos,kind,air.night.value)
   }
   function controls(walking){
     if(cabs.covered){
@@ -17,13 +16,13 @@ export function carriage(cabs,camera,free,air){
     }else air.cabFrame.value.y=-1000
     panel.hidden=(!walking&&!cabs.busy)||!$('blend').hidden
     if(panel.hidden)return
-    type.hidden=hail.hidden=cabs.busy
+    hail.hidden=cabs.busy
     info.hidden=exit.hidden=!cabs.busy
     view.hidden=!cabs.riding
     map.hidden=route.hidden=!cabs.busy||!!cabs.destination
     if(!cabs.busy)return
-    const label=cabs.riding?cabs.destination.name+' · '+(cabs.state==='arrived'?'Arrived':cabs.remaining+' m')
-      :cabs.name+' · '+(cabs.state==='waiting'?'Waiting':cabs.remaining+' m away')
+    const label=cabs.riding?cabs.destination.name+' · '+(cabs.state==='arrived'?'Arrived':Math.ceil(cabs.remaining*1.094)+' yards')
+      :cabs.name+' · '+(cabs.state==='waiting'?'At your service':Math.ceil(cabs.remaining*1.094)+' yards off')
     if(info.value!==label)info.value=label
     const action=cabs.riding?'Alight':'Cancel'
     if(exit.textContent!==action)exit.textContent=action

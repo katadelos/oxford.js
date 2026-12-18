@@ -64,5 +64,5 @@ export function touchControls(){
   addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch')document.body.classList.add('touch')
   })
-  return {left,right,mode,takeover}
+  return {left,right,mode,takeover,release}
 }
