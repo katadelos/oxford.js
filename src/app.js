@@ -44,6 +44,8 @@ import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
 import {airship,mooring} from './viewer/airship.js'
 import {carriage} from './viewer/carriage.js'
+import {traveller} from './activity/aerialScrew.js'
+import {patrol} from './activity/patrol.js'
 import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
 import {traceBuildings} from './survey/plan.js'
@@ -263,17 +265,18 @@ const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
 const shadowView=surfaces&&new T.ArrayCamera()
+const patron=traveller(scene)
 const ship=airship(scene,camera)
 const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
-let yaw,pitch,drag,aircraft,flying=false
+let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation)
 function nearbyActivity(x,y,z){
-  if(flying){
-    const p=aircraft.position
+  if(flyerPosition){
+    const p=flyerPosition
     if((x-p.x)**2+(z-p.z)**2+(y-p.y-2)**2<49)return true
   }
   return disturbance(x,y,z)
@@ -495,7 +498,7 @@ function enableOrbit(top=false){
   if(flying)pitch=top?-Math.PI/2:aircraft.grounded?0:-.55
   if(train.riding&&!train.outside){
     ;[yaw,pitch]=train.toggle(yaw,pitch)
-    yaw=train.ride(pos,yaw,pitch)
+    yaw=train.ride(pos,yaw,pitch,patron)
     pos.y-=elevation(pos.x,pos.z)
   }
   setMode('orbit')
@@ -506,9 +509,15 @@ fly.onclick=()=>{
   const start=nav.controls.enabled&&pos.y>15?nav.controls.target:pos
   board(start.x,start.z,yaw)
 }
+function flyer(){
+  aircraft??=flight(scene,camera,free,elevation,touch,roof,crowded)
+  return aircraft.machine
+}
+const inspectTown=patrol(flyer,elevation,roof)
 function board(x,z,bearing,view){
   if(!$('#blend').hidden)$('#survey').click()
-  aircraft??=flight(scene,camera,free,elevation,touch,roof,crowded)
+  inspectTown.stop()
+  flyer()
   if(!aircraft.board(x,z,bearing,view)){
     const help=$('small')
     help.textContent='Move closer to an open street to fly'
@@ -651,6 +660,7 @@ renderer.setAnimationLoop(t=>{
   else $('#loading')?.remove()
   const seconds=last?Math.min(.25,(t-last)/1000):0
   const dt=Math.min(.05,seconds);last=t
+  patron.hide()
   ship.step(seconds)
   train.step(seconds)
   cabs.advance(seconds)
@@ -677,7 +687,7 @@ renderer.setAnimationLoop(t=>{
   }else if(inCab||ship.aboard){
     const vehicle=inCab?cab:ship
     vehicle.drag(dt*360*(k('ArrowRight')-k('ArrowLeft')),dt*280*(k('ArrowUp')-k('ArrowDown')))
-    yaw=vehicle.ride(pos)
+    yaw=vehicle.ride(pos,patron)
     pos.y-=elevation(pos.x,pos.z)
     pitch=camera.rotation.x
   }else if(flying){
@@ -697,7 +707,7 @@ renderer.setAnimationLoop(t=>{
     if(!train.riding)move(forward,side)
     else if(train.walk(forward,side,yaw))alight()
     if(train.riding){
-      yaw=train.ride(pos,yaw,pitch)
+      yaw=train.ride(pos,yaw,pitch,patron)
       pos.y-=elevation(pos.x,pos.z)
     }else{
       const ground=elevation(pos.x,pos.z)
@@ -707,7 +717,9 @@ renderer.setAnimationLoop(t=>{
     }
   }
   const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
-  const street=audio.frame(flying?aircraft.motion:ship.motion,walking,train.enclosed,cabs.inside,roof)
+  const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
+  flyerPosition=flying?aircraft.position:visiting?.source
+  const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,walking,train.enclosed,cabs.inside,roof)
   train.controls(pos,flying||cabs.busy,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
   cab.controls(walking&&indoorFloor==null&&$('#airship').hidden)
@@ -735,7 +747,7 @@ renderer.setAnimationLoop(t=>{
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,renderer.shadowMap.needsUpdate)
   if(sun.castShadow){
     const lamps=shadows.select(camera)
-    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height,flying?aircraft.position:null)
+    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height,flyerPosition)
     flyBirds(seconds,camera,nearbyActivity,buffer.height)
     shadows.render(camera,lamps,walkers)
   }

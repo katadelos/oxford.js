@@ -316,7 +316,7 @@ export function shuttle(scene,camera,air,audio){
     }
     return angle
   }
-  function ride(pos,yaw,pitch){
+  function ride(pos,yaw,pitch,patron){
     const {x,z}=passenger
     const height=coachFloor+(passenger.seat?1.17:1.61)-.52*smoothstep(-x,1.07,1.72)
     let angle=carPoint(eye,x,height,z)
@@ -325,6 +325,8 @@ export function shuttle(scene,camera,air,audio){
       eye.set(x,cabFloor+1.65,z).applyMatrix4(engine.matrixWorld)
       angle=engine.rotation.y
     }
+    const facing=passenger.seat?passenger.seat.forward:outside?insideLook[0]:yaw+azimuth
+    patron.ride(eye,angle-facing,!outside,!!passenger.seat)
     yaw+=azimuth-angle
     azimuth=angle
     camera.position.copy(eye)

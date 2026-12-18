@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {aerialScrew,deckHeight} from '../activity/aerialScrew.js'
+import {aerialScrew,deckHeight,topSpeed} from '../activity/aerialScrew.js'
 import {angle} from '../survey/southRoads.js'
 import {heightAt} from '../landscape/terrain.js'
 
@@ -75,7 +75,8 @@ export function skyline(nearby){
 }
 
 export function flight(scene,camera,free,elevation,touch,roof,crowded){
-  const {frame,head,card,animate}=aerialScrew()
+  const machine=aerialScrew()
+  const {frame,head,card,animate}=machine
   frame.visible=false
   scene.add(frame)
   const position=frame.position,velocity=new T.Vector3(),thrust=new T.Vector3()
@@ -111,7 +112,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     camera.updateProjectionMatrix()
     head.visible=!on
     view.querySelector('span').textContent=on?'Chase view':'Pilot view'
-    view.title=on?'Chase view (C)':'Pilot view (C)'
+    view.title=on?'Chase view (C)':'Pilot view · The Patron (C)'
     view.setAttribute('aria-label',view.title)
     if(approach)approach.follow=false
     look=0
@@ -252,7 +253,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
       if(rise>0)grounded=false
       turn=damp(turn,clamp(steer+left.x,-1,1)*1.36,6,dt)
       heading+=turn*dt
-      const speed=(fast?36:16)*smoothstep(height,.45,6)/Math.max(1,Math.hypot(forward,right.x))
+      const speed=(fast?topSpeed:16)*smoothstep(height,.45,6)/Math.max(1,Math.hypot(forward,right.x))
       const s=Math.sin(heading),c=Math.cos(heading)
       thrust.set((s*forward+c*right.x)*speed,clamp(rise,-1,1)*(fast?19:9),(s*right.x-c*forward)*speed)
     }
@@ -308,6 +309,6 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     if(readout.textContent!==label)readout.textContent=label
     return heading
   }
-  return {motion,board,land,travelTo,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
+  return {machine,motion,board,land,travelTo,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
     hide(){approach=null;frame.visible=false}}
 }

@@ -169,15 +169,17 @@ function ambience(output,camera,air){
     // the animated rim, including the coast down after touching earth.
     const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
     const load=Math.min(1.42,spin/2.3)*(flight?.pilot?1:.73)
-    const level=.16*load
+    const source=flight?.source,range=source?eye.distanceTo(source):0
+    const side=source?pan(source.x,source.z,range):0
+    const level=.16*load/(1+(range/16)**2)
     const sweep=.72+.28*Math.cos(phase)+.23*Math.cos(phase*12)
-    canvas(.27*level*sweep,.54+spin*.18,.29*Math.sin(phase))
-    hub(.16*level*(.84+.29*Math.cos(phase*6)),.48+spin*.22)
+    canvas(.27*level*sweep,.54+spin*.18,source?side:.29*Math.sin(phase))
+    hub(.16*level*(.84+.29*Math.cos(phase*6)),.48+spin*.22,side)
     const spoke=Math.floor(phase*6/tau)
-    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,0,random(.82,1.05))
+    if(load>.1&&spoke!==lastSpoke)voice(bearing,.12*level,side,random(.82,1.05))
     lastSpoke=spoke
     engines(flight?.airship?.19:0,.88+travel*.007)
-    const gust=flight&&!flight.airship ? .24 : 1
+    const gust=flight&&!source&&!flight.airship ? .24 : 1
     wind(.031+.084*air.storm.value+gust*(.038*(1-ground)+.098*Math.min(1,travel/32)),.81+Math.min(.5,travel/62))
     const sheltered=wet&&(enclosed||covered||roof(eye.x,eye.z,0)>eye.y+.12)
     rain((sheltered?.021:.115)*wet*(1+.46*air.storm.value))

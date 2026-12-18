@@ -72,7 +72,9 @@ Choose **HMA No. 1 Mayfly** to visit the airship moored on Christ Church Meadow.
 
 The model follows [Mayfly at Cavendish Dock](https://www.sankeyphotoarchive.uk/collection/view/?id=8839) in 1911. [The real airship](https://airshipsonline.com/airships/hma-1/) never flew. The Oxford mooring and flight are fictional.
 
-The viewer opens on a snowy night aboard Leonardo’s aerial screw in the Bodleian’s Old Schools Quadrangle. Press **Home** to return to this viewpoint. From other locations, choose **Fly** or press **F** to board at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The solo pilot and powered flight are an imaginative addition to the period scene.
+The viewer opens on a snowy night aboard Leonardo’s aerial screw in the Bodleian’s Old Schools Quadrangle. Press **Home** to return to this viewpoint. From other locations, choose **Fly** or press **F** to board at street level. If the sail would hit a roof or tree, the viewer looks for open ground within 80 metres. The fictional pilot, **The Patron**, also travels with you as your character in hired carriages, on trains and aboard Mayfly.
+
+On foot, you may occasionally spot The Patron circling a nearby building, rising and dipping to inspect it. Every district is in range, from college courts to residential back streets. On clear stretches of road the machine sometimes races past at 36 m/s, about six metres above the street.
 
 On a touchscreen, move the left stick up or down to lift off or descend and sideways to turn. The right stick flies forward, backward or sideways. Drag the scene to look around and tap the camera to switch between pilot and chase views. Open **More controls** for Orbit, the OS map, time of day and weather.
 
