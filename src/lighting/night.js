@@ -3,13 +3,76 @@ import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {heightAt} from '../landscape/terrain.js'
 
+// Shared by the glass, its halo and the coloured pool on nearby surfaces.
+const shimmerShader=`
+  vec3 shimmer(float t){
+    float phase=.5+.5*sin(.67*t+.32*sin(1.61*t));
+    vec3 hue=mix(vec3(.06,.94,.88),vec3(.72,.24,1.),phase);
+    return hue*(1.+.1*sin(3.7*t)*sin(2.4*t));
+  }
+`
+
+// Each point stores a starting phase, orbit angle and drift seed. Fade
+// through the ends of the spiral so that recycling a spark is invisible.
+function lanternSparks(air,x,y,z){
+  const geometry=new T.BufferGeometry(),seeds=[]
+  const count=mobile?48:72
+  for(let i=0;i<count;i++)seeds.push(i/count,i*2.39996,i*.754878%1)
+  geometry.setAttribute('position',new T.Float32BufferAttribute(seeds,3))
+  geometry.boundingSphere=new T.Sphere(new T.Vector3(),2.25)
+  const sparks=new T.Points(geometry,new T.ShaderMaterial({
+    uniforms:{windTime:air.windTime,dusk:air.dusk,pixels:{value:1}},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float windTime,dusk,pixels;
+      ${shimmerShader}
+      varying vec3 tint;
+      varying float fade,glint;
+      void main(){
+        float t=windTime,seed=position.z;
+        float age=fract(position.x+t*(.095+.095*seed));
+        float angle=position.y+t*(.32+.46*seed)+.38*sin(4.*age+position.y);
+        float radius=.41+(.16+.61*seed)*age+.055*sin(2.*t+position.y);
+        float h=mix(-1.13,1.55,age)+.19*sin(angle*2.);
+        vec3 offset=vec3(radius*cos(angle),h,radius*sin(angle));
+        vec4 p=modelViewMatrix*vec4(offset,1.);
+        gl_Position=projectionMatrix*p;
+        float pulse=.5+.5*sin(t*(2.4+seed*2.)+position.y);
+        glint=pow(pulse,6.);
+        float size=(.08+.06*seed+.105*glint)*pixels/max(.1,-p.z);
+        gl_PointSize=clamp(size,5.,56.);
+        fade=smoothstep(0.,.18,age)*(1.-smoothstep(.68,1.,age))
+            *(1.-smoothstep(22.,42.,length(p.xyz)))*(.36+.6*pulse+.26*dusk);
+        tint=shimmer(t-2.6*age+seed);
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      varying float fade,glint;
+      void main(){
+        vec2 uv=abs(2.*gl_PointCoord-1.);
+        float r=length(uv);
+        float core=exp(-32.*r*r);
+        float rays=glint*exp(-20.*min(uv.x,uv.y)-3.*r);
+        float halo=.35*exp(-5.*r*r);
+        gl_FragColor=vec4(tint+.64*core,fade*(halo+core+rays)*(1.-smoothstep(.8,1.,r)));
+      }`
+  }))
+  sparks.position.set(x,y,z)
+  sparks.onBeforeRender=scalePoints
+  return sparks
+}
+
+function scalePoints(renderer,scene,camera){
+  this.material.uniforms.pixels.value=renderer.domElement.height*camera.projectionMatrix.elements[5]*.5
+}
+
 // World-space light lists. Each eight-metre square addresses only the
 // lanterns and low windows that can reach it, even in a city-wide view.
 const cells=512,step=8
 export function streetLights(scene,air,staged){
-  const lists=new Map(),lamps=[],matrix=new T.Matrix4()
+  const lists=new Map(),lamps=[],prismatic=[],matrix=new T.Matrix4()
   let size=cells*cells
-  function register(x,y,z,range,light){
+  function register(x,y,z,range,light,shimmer=false){
     const col=v=>Math.floor(v/step)+cells/2
     // A pane only lights surfaces below it. Include the full reach of
     // gas lamps above the lantern as well as below.
@@ -17,8 +80,8 @@ export function streetLights(scene,air,staged){
     const pane=light[0]>0
     if(pane)light[4]=Math.min(1,2.3/light[4])
     // The fourth lamp component is its one-based index in the shadow
-    // selector. All cells referring to this lamp carry the same index.
-    const record=pane?[x,y,z,...light]:[x,y,z,lamps.length/3]
+    // selector. Its sign distinguishes a shimmering lantern.
+    const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*lamps.length/3]
     const halfTile=.5*step*(Math.abs(light[1])+Math.abs(light[2]))
     for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
       if(i<0||j<0||i>=cells||j>=cells)continue
@@ -58,7 +121,7 @@ export function streetLights(scene,air,staged){
       if(h>5)register(x,y+h*.4,z,6+w*.55,[power*1.2,axis.x,axis.z,w*.5,sill])
     }
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
-    const {source,level}=mesh.userData
+    const {source,level,shimmer}=mesh.userData
     if(!source&&mesh.geometry.type!=='BoxGeometry')return
     let fixtures
     const colors=mesh.instanceColor
@@ -75,8 +138,9 @@ export function streetLights(scene,air,staged){
       let power
       if(source==='gas'){
         lamps.push(x,y,z)
-        register(x,y,z,11,[0,0,0,0,0])
-        power=-1
+        prismatic.push(shimmer?1:0)
+        register(x,y,z,11,[0,0,0,0,0],shimmer)
+        power=shimmer?-2:-1
       }else{
         const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
         const width=Math.max(w,d)
@@ -133,34 +197,54 @@ export function streetLights(scene,air,staged){
   scene.traverse(collect)
   air.localLights={value:lightMap()}
   if(!staged)lists.clear()
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(lamps,3))
-  const glow=new T.Points(geometry,new T.ShaderMaterial({
-    uniforms:{dusk:air.dusk,haze:air.haze,pixels:{value:1}},
+  // Add effects after traversal, including lamps in later district loads.
+  let processed=0
+  function halos(){
+    for(;processed<prismatic.length;processed++){
+      if(!prismatic[processed])continue
+      const i=processed*3
+      scene.add(lanternSparks(air,lamps[i],lamps[i+1],lamps[i+2]))
+    }
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(lamps,3))
+    geometry.setAttribute('prismatic',new T.Float32BufferAttribute(prismatic,1))
+    return geometry
+  }
+  const glow=new T.Points(halos(),new T.ShaderMaterial({
+    uniforms:{windTime:air.windTime,dusk:air.dusk,haze:air.haze,pixels:{value:1}},
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
       uniform float pixels,haze;
-      varying float fade;
+      attribute float prismatic;
+      varying float fade,magic;
       void main(){
         vec4 p=viewMatrix*vec4(position,1.);
         float dist=length(p.xyz);
         p.xyz-=normalize(p.xyz)*.34;
         gl_Position=projectionMatrix*p;
         gl_PointSize=clamp((2.4+2.*haze)*pixels/max(.1,-p.z),3.,360.);
+        magic=prismatic;
         fade=(1.-smoothstep(70.,340.,dist))*smoothstep(.3,1.,dist);
       }`,
     fragmentShader:`
-      uniform float dusk,haze;
-      varying float fade;
+      uniform float dusk,haze,windTime;
+      ${shimmerShader}
+      varying float fade,magic;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
         float glow=(exp(-r*5.)+.48*exp(-r*r*55.))*(1.-smoothstep(.75,1.,r));
-        gl_FragColor=vec4(1.,.69,.32,glow*fade*dusk*(.55+.32*haze));
+        vec3 tint=vec3(1.,.69,.32);
+        float intensity=dusk*(.55+.32*haze);
+        if(magic>.5){
+          tint=shimmer(windTime-1.6*r);
+          intensity=.32+.72*dusk;
+          vec2 uv=gl_PointCoord-.5;
+          glow+=.34*exp(-abs(uv.x*uv.y)*650.-5.*r);
+        }
+        gl_FragColor=vec4(tint,glow*fade*intensity);
       }`
   }))
-  glow.onBeforeRender=(renderer,scene,camera)=>{
-    glow.material.uniforms.pixels.value=renderer.domElement.height*camera.projectionMatrix.elements[5]*.5
-  }
+  glow.onBeforeRender=scalePoints
   scene.add(glow)
   function extend(group){
     group.updateMatrixWorld(true)
@@ -170,14 +254,14 @@ export function streetLights(scene,air,staged){
     previous.dispose()
     lists.clear()
     glow.geometry.dispose()
-    glow.geometry=new T.BufferGeometry()
-    glow.geometry.setAttribute('position',new T.Float32BufferAttribute(lamps,3))
+    glow.geometry=halos()
   }
   return {lamps,extend}
 }
 
 export const lightingShader=`
   ${shadowShader}
+  ${shimmerShader}
   uniform highp sampler2D localLights;
   uniform bool lampShadowsActive;
   vec4 recordAt(int index){
@@ -190,6 +274,7 @@ export const lightingShader=`
     if(header.w==0.||p.y>=header.z)return vec3(0.);
     ivec3 list=ivec3(header.xyw);
     float light=0.,shine=0.;
+    vec3 colour=vec3(0.);
     for(int i=list.x;i<list.y;i++){
       vec4 source=recordAt(i);
       vec3 delta=source.xyz-p;
@@ -198,12 +283,18 @@ export const lightingShader=`
       vec3 l=delta*inversesqrt(max(.001,rr));
       float incidence=max(0.,dot(l,n));
       float falloff=(1.-smoothstep(36.,121.,rr))/(2.+rr);
-      if(lampShadowsActive)falloff*=visibilityAt(source.w,-delta,incidence);
+      if(lampShadowsActive)falloff*=visibilityAt(abs(source.w),-delta,incidence);
       float flame=1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
-      light+=flame*falloff*20.*(.14+.86*incidence);
+      float diffuse=flame*falloff*20.*(.14+.86*incidence),specular=0.;
       if(wetness>0. && incidence>0.){
         vec3 halfDir=normalize(normalize(cameraPosition-p)+l);
-        shine+=falloff*39.*pow(max(0.,dot(halfDir,n)),38.);
+        specular=falloff*39.*pow(max(0.,dot(halfDir,n)),38.);
+      }
+      if(source.w<0.){
+        colour+=shimmer(windTime-.18*sqrt(rr))*(albedo*diffuse+specular);
+      }else{
+        light+=diffuse;
+        shine+=specular;
       }
     }
     for(int i=list.y;i<list.z;i+=2){
@@ -232,6 +323,6 @@ export const lightingShader=`
       light+=spill*(.12+.78*incidence);
       shine+=wetness*spill*.17*max(n.y,0.)*smoothstep(0.,.2,incidence);
     }
-    return vec3(1.,.54,.205)*(albedo*light+shine);
+    return colour+vec3(1.,.54,.205)*(albedo*light+shine);
   }
 `

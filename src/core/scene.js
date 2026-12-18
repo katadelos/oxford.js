@@ -83,17 +83,18 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const source=color?.gas?'gas':color?.display?'display':''
     const bandIndex=detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
-    if(compact&&bandIndex>=4&&!source)return
+    if(compact&&bandIndex>=4&&!source&&!color?.ornament)return
     const fabric=color?.fabric
     const size=batchSize(key,bandIndex,fixed&&!fabric)
-    const id=key+(fabric?'/'+fabric.id:source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
+    const shimmer=color?.shimmer
+    const id=key+(fabric?'/'+fabric.id:shimmer?'shimmer':source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
     let group=batches.get(id)
     if(!group){
       if(!shapes.has(key))shapes.set(key,geometry())
-      group={geometry:shapes.get(key),fabric,source,bands:[],count:0}
+      group={geometry:shapes.get(key),fabric,source,shimmer,bands:[],count:0}
       batches.set(id,group)
     }
-    const tint=fabric?color.tint:source?color[source]:color
+    const tint=fabric?color.tint:source?color[source]:color?.ornament??color
     const c=colour(tint)
     const slot=used%capacity
     if(slot===0)pages.push(new Float32Array(capacity*stride))
@@ -109,7 +110,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Reject fine fittings by their unrotated dimensions before doing
     // any trigonometry. Retain lights and borderline sizes for detail().
-    if(compact&&!color?.gas&&!color?.display&&
+    if(compact&&!color?.gas&&!color?.display&&!color?.ornament&&
       Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324)return
     if(!rx&&!rz){
       const c=Math.cos(ry),s=Math.sin(ry)
@@ -130,7 +131,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     }
     if(color?.inset)return solid(x,y,z,w,h,d,color.inset,ry,rz,rx)
     const tint=color?.glass??color
-    if(joinery&&!rx&&!rz&&!color?.gas){
+    if(joinery&&!rx&&!rz&&!color?.gas&&!color?.ornament){
       let glazed=color?.glass||color?.display
       if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=.2&&!color?.fabric){
         const c=colour(color)
@@ -258,9 +259,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
-      for(const {geometry,fabric,source,bands,count} of batches.values()){
+      for(const {geometry,fabric,source,shimmer,bands,count} of batches.values()){
         const mesh=new Instances(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
         if(source)mesh.userData.source=source
+        if(shimmer)mesh.userData.shimmer=true
         // Fixture lighting wraps the geometry with an extra attribute.
         // Retain the common shape identity for the visible instance stream.
         if(mobile)mesh.userData.stream=geometry.id

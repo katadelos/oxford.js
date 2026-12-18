@@ -281,7 +281,7 @@ export function daylight(scene,air,renderer,staged){
         outgoingLight+=dusk*spill*weather;
       }
       #ifdef FIXTURES
-        if(vFixture<0.){
+        if(vFixture<0. && vFixture>=-1.5){
           outgoingLight+=vec3(2.,1.31,.57)*dusk;
         }else if(vFixture>0. && face.y<.15){
           float folds=.78+.12*sin(uvM.x*13.)+.1*mottled(uvM*2.);
@@ -289,6 +289,9 @@ export function daylight(scene,air,renderer,staged){
         }
       #endif
     }
+    #ifdef FIXTURES
+      if(vFixture< -1.5)outgoingLight+=(.36+.62*dusk)*shimmer(windTime);
+    #endif
     // Compress bright stone and snow before the colour buffer clips.
     float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
     if(peak>.67 && dusk<1.){

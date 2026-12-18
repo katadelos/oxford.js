@@ -1,3 +1,4 @@
+import {marysEntry} from '../districts/radcliffe/marysPassage.js'
 import {site} from '../core/site.js'
 import {world,angle} from '../survey/southRoads.js'
 
@@ -258,13 +259,21 @@ function newQuad(ground){
   rooms(house,10.91,9.24,2.42,3,grey)
   oriel(house,5.07,5.1,2.26,2.34,3,.37)
   const entry=run(579.46,254.08,576.25,233.02)
-  rooms(entry,6.79,10.59,3.41,5,trim)
-  entry.box(17.13,1.51,.24,1.54,3.46,.39,oak)
-  for(const k of both){
-    entry.box(17.13+k*.91,1.6,.29,.27,3.63,.54,grey)
-    entry.beam(17.13+k*1.16,3.36,.34,17.13,3.99,.34,.22,trim)
+  shell(entry,6.79,8.98,3.48,trim)
+  for(const x of [2.02,5.95]){
+    for(const y of [1.9,4.68,7.5])lightwell(entry,x,y,2.22,1.65,3)
   }
-  entry.ball(17.13,1.63,.48,.16,.23,.11,gold)
+  for(const x of [9.67,13.08,16.53,19.8]){
+    entry.gable(x,8.94,-1.38,3.68,2.64,3.4,trim,pi/2)
+    lightwell(entry,x,9.65,1.26,1.08,2,.46)
+    for(const k of both)entry.beam(x+k*1.74,8.96,.505,x,11.65,.505,.141,light)
+  }
+  for(const x of [8.45,17.66]){
+    entry.box(x,12.01,-3.28,.86,2.9,1.33,'#92523d')
+    entry.box(x,13.37,-3.28,1.01,.22,1.48,grey)
+    for(const k of both)entry.cyl(x,13.76,-3.28+k*.34,.15,.19,.61,'#ab6344')
+  }
+  marysEntry(entry)
   const high=run(550.56,260.86,579.46,254.08)
   const gate=run(550.56,260.86,556.98,259.36)
   passage(gate,gate.w/2,gate.w,10.65,17.45,1.51,2.88,1.08)

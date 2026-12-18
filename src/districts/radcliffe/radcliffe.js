@@ -1,3 +1,4 @@
+import {passageLamp} from './marysPassage.js'
 import {flags,lamp} from '../central/pavement.js'
 import {hertfordBridge} from '../../colleges/hertfordBridge.js'
 import {hertfordNorth} from '../../colleges/hertfordNorth.js'
@@ -30,6 +31,9 @@ export const schoolsWalkViews=[
 export const radcliffeViews=[
   ['Radcliffe Camera',581.4,205.7,9.5,1.68,20.8],
   ['Camera steps',572.24,114.81,158,1.7,21],
+  ['St Mary’s Passage',578.51,240.93,351,1.58,6],
+  ['St Mary’s lamp',576.56,219,170,1.65,16],
+  ['St Mary’s Entry',580.82,237.16,261.35,1.53,0],
   ['St Mary’s tower',605.9,215.9,344,32.45,-9.5],
   ['Radcliffe Square',619.1,187.7,309,1.68,19.8],
   ['Brasenose Lane',541,143.17,82,1.7,9],
@@ -117,7 +121,7 @@ function enclosure(){
   // Churchyard. Leave the gate on each axis open to its steps.
   const nw=[577.15,208.51],ne=[622.68,200.3],sw=[585.67,252.41],se=[637.99,238.13]
   const north=[[600.87,204.24],[604.8,203.52]],south=[[591.8,250.74],[595.7,249.68]]
-  for(const [p,q] of [[nw,north[0]],[north[1],ne],[ne,se],[sw,nw]])fence(p,q,.49,1.26)
+  for(const [p,q] of [[nw,north[0]],[north[1],ne],[ne,se],[[581.08,229.96],nw],[sw,[585.08,248.12]]])fence(p,q,.49,1.26)
   for(const [p,q] of [[sw,south[0]],[south[1],se]])fence(p,q,1.11,.69)
   for(const p of [...north,...south])pier(p)
   for(const p of [nw,ne,sw,se])pier(p,1.57,.53)
@@ -168,14 +172,20 @@ function walks(s){
     [[602.05,45.51],[611.78,43.88],1.88],[[611.78,43.88],[631.61,44.76],1.88],
     [[599.86,49.13],[604.1,75.22],1.89],
     [[442.9,162.94],[477,152.44],.84],[[477,152.44],[560.21,141.31],.84],
-    [[557.5,143.4],[571,191.38],1.15],[[571,191.38],[575.88,222.52],1.01],
-    [[575.88,222.52],[579.81,253.2],1.01],[[552.95,118.72],[596.02,107.84],1.6],
+    [[557.5,143.4],[571,191.38],1.15],[[571,191.38],[573.93,208.5],1.01],
+    [[552.95,118.72],[596.02,107.84],1.6],
     [[578.2,207.3],[621.8,199.37],1.65],[[601.9,118.13],[615.1,159.47],1.03],
     [[615.1,159.47],[625.41,198.37],1.03],[[584.49,254.3],[638.27,239.89],1.71],
     [[540.21,67.58],[583.49,56.94],1.42],[[584.08,58.47],[596.63,106.84],1.56],
     [schoolsPoint(18.65,-50.5),schoolsPoint(18.65,0),1.84],[schoolsPoint(1.51,-25.25),schoolsPoint(44.5,-25.25),1.94],
     [[602.85,202.9],[604.94,212.45],2.83],[lawn(0,-39.32),lawn(0,-20.8),2.51]
   ])flags(s,p,q,w)
+  // Full-width staggered flags between the Brasenose walls and the
+  // church, running up to the west porch at the south end.
+  for(let j=0;j<7;j++){
+    const a=j*.77
+    flags(s,[572.8+a,208.76+(j%2)*.4],[579.49+a,253.84-a*.22],.749)
+  }
   // Return the pavement around the rounded corner of Hertford.
   const [x,z]=world(602.72,48.46)
   s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
@@ -188,11 +198,12 @@ export function radcliffe(s){
   oldSchools()
   radcliffeCamera(s,...cameraCentre,cameraYaw)
   radcliffeMary()
+  passageLamp()
   radcliffeColleges(s)
   enclosure()
   schoolsCourt(s)
   walks(s)
-  for(const p of [[613,43.12],[555.8,135.72],[578.35,207.12],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
+  for(const p of [[613,43.12],[555.8,135.72],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
   // Planting inferred from the Fellows' Garden and early views of the High.
   for(const [x,z,h] of [[503,135,12],[511,130,14],[524,126,10],[540,123,8],
     [588.8,249.2,4.9],[601.63,246.29,5.78],[610.25,244.4,5.16],[631,237,4.3],[585.14,218.6,5]]){
