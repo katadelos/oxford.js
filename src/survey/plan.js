@@ -35,7 +35,7 @@ import {radcliffeRoads} from './radcliffeSurvey.js'
 import {marketRoads,crownGrid} from './marketSurvey.js'
 import {castleRoads,northRoads} from './castleSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
-import {world,southRoads,grid} from './southRoads.js'
+import {world,southRoads} from './southRoads.js'
 
 // The survey is the common space for road surfaces, footprint exclusion,
 // walking and the printed sheet.
@@ -71,7 +71,7 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   [[[210,182],[211,194],[213,202],[217,206]],1.55,false],
   [[[153.1,250],[180,241],[190,244],[195,245]],2.6,false]
 ]
-southRoads((points,width,stone)=>streets.push([points.map(p=>grid(...p)),width,stone]))
+southRoads(street=>streets.push(street))
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.

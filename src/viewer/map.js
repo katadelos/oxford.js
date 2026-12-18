@@ -3,13 +3,13 @@ import {mobile} from '../core/device.js'
 import {mitres} from '../survey/streetProfile.js'
 import {extent} from '../data/heights.js'
 import {heightAt} from '../landscape/terrain.js'
-import {outlines,roads} from '../survey/plan.js'
+import {outlines,roads,streets} from '../survey/plan.js'
 import * as T from 'three'
-import {grid,C,S,angle} from '../survey/southRoads.js'
+import {grid,C,S,angle,world} from '../survey/southRoads.js'
 
 // Inset extents, in order of priority. Offsets from E451000 N206500,
 // followed by width and depth in metres.
-const plates=[
+export const plates=[
   ['wide',-2200,-2100,5000,5000],
   ['cherwell',150,-1650,2400,2250],
   ['marston',0,-2800,2600,1300],
@@ -35,7 +35,7 @@ const contours={value:0}
 
 // Project the survey at display resolution. A city-sized texture loses
 // individual walls and kerbs as soon as the camera approaches a street.
-function plotOverlay(camera){
+function plotOverlay(camera,footways,trace){
   const canvas=document.createElement('canvas')
   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
   canvas.setAttribute('aria-hidden','true')
@@ -44,11 +44,11 @@ function plotOverlay(camera){
   const view=new T.Matrix4(),previous=new T.Matrix4()
   const a=new T.Vector4(),b=new T.Vector4()
   const edges=[]
-  for(const [line,,,sections] of roads){
-    if(!sections)continue
+  for(const [index,[line,width,,sections]] of roads.entries()){
+    if(!sections&&!footways.has(streets[index][0]))continue
     const normals=mitres(line)
     for(const side of [-1,1])edges.push(line.map(([x,z],i)=>{
-      const r=side*sections[i].width/2
+      const r=side*(sections?sections[i].width:width)/2
       return [x+r*normals[i][0],z+r*normals[i][1]]
     }))
   }
@@ -109,6 +109,12 @@ function plotOverlay(camera){
     stroke('#007952')
     for(const [path] of roads)line(path)
     stroke('#075a96')
+    if(trace){
+      for(const side of [0,1])line(trace.map(row=>row[side]))
+      stroke('#ff8000')
+      line(trace.map(row=>row[2]))
+      stroke('#c000ac')
+    }
   }
   return {draw,remove:()=>canvas.remove()}
 }
@@ -161,12 +167,12 @@ export function coordinates(x,z){
     (-1.26253608+.00001448614*a-.00000014631*b).toFixed(7)]
 }
 
-export function surveyMap(scene,sun,renderer,camera){
+export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
   const $=id=>document.getElementById(id)
   const button=$('survey'),blend=$('blend'),slider=$('mix'),output=$('percent')
   // Draw the actual terrain in isolation at 100%, independent of when
   // a district or moving object enters the scene or changes visibility.
-  let plots=false,overlay
+  let plots=false,overlay,trace
   const surveyLayer=30
   scene.traverse(o=>{
     if(o.isLight||o.name==='Sky'||o.userData.groundLevels)o.layers.enable(surveyLayer)
@@ -281,6 +287,45 @@ export function surveyMap(scene,sun,renderer,camera){
     showPlots(!plots)
     if(plots)$('plan').click()
   }
+  if(new URLSearchParams(location.search).has('alignment')){
+    const file=document.createElement('input'),sites=document.createElement('select')
+    const note=document.createElement('p')
+    file.type='file'
+    file.accept='.json'
+    file.setAttribute('aria-label','Load alignment report')
+    sites.setAttribute('aria-label','Alignment sites')
+    sites.style.maxWidth='100%'
+    sites.hidden=true
+    note.textContent='Load an alignment report to review inferred OS kerbs.'
+    blend.append(note,file,sites)
+    file.onchange=async()=>{
+      if(!file.files.length)return
+      sites.hidden=true
+      overlay?.remove()
+      overlay=trace=null
+      try{
+        const {issues}=JSON.parse(await file.files[0].text())
+        const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
+        if(!issues.every(r=>point(r.at)&&Array.isArray(r.trace)&&r.trace.length>=3&&
+            r.trace.every(row=>Array.isArray(row)&&row.length===3&&row.every(point))))throw Error()
+        sites.replaceChildren(...issues.map((r,i)=>new Option((i+1)+'. '+r.score+' · '+r.near,i)))
+        sites.onchange=()=>{
+          const r=issues[sites.selectedIndex]
+          trace=r.trace.map(row=>row.map(p=>world(...p)))
+          overlay?.remove()
+          overlay=null
+          if(!plots)showPlots(true)
+          visitAlignment(...world(...r.at))
+          note.textContent='Orange OS kerbs · Magenta midpoint · '+r.reasons.join(', ')
+        }
+        sites.hidden=!issues.length
+        if(issues.length)sites.onchange()
+        else note.textContent='No alignment findings.'
+      }catch{
+        note.textContent='Could not read the alignment report.'
+      }
+    }
+  }
   slider.oninput=update
   $('lines').onclick=()=>{
     contours.value=1-contours.value
@@ -290,7 +335,7 @@ export function surveyMap(scene,sun,renderer,camera){
   return (pos,yaw,pitch,focus)=>{
     if(blend.hidden)return
     if(plots&&mapOpacity.value===1){
-      overlay??=plotOverlay(camera)
+      overlay??=plotOverlay(camera,footways,trace)
       overlay.draw()
     }
     // Wait for a pan or flight to settle before requesting new insets.

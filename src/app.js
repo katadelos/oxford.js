@@ -288,7 +288,10 @@ function nearbyActivity(x,y,z){
   }
   return disturbance(x,y,z)
 }
-const compare=surveyMap(scene,sun,renderer,camera)
+const compare=surveyMap(scene,sun,renderer,camera,footways,(x,z)=>{
+  enableOrbit(true)
+  nav.visit(x,z,elevation(x,z)+95,angle,-Math.PI/2+.001,0)
+})
 const train=shuttle(scene,camera,air.uniforms,audio)
 const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)

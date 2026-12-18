@@ -1,3 +1,5 @@
+import {profiledStreet} from './streetProfile.js'
+
 // British National Grid metres from E451000 N206500, positive z south.
 // Rotate into the High Street frame about the Carfax junction.
 export const angle=Math.atan2(.235,.972), C=Math.cos(angle), S=Math.sin(angle)
@@ -7,23 +9,37 @@ export function world(a,b){
 export function grid(x,z){
   return [336+C*(x+83)+S*(z-58),326-S*(x+83)+C*(z-58)]
 }
-export const aldatesLine=[[336,326],[341,345],[351.6,374],[361,399],[368,418],[375,440],[385.4,465],[389.5,479],[393,491],[397,515],[401.5,543],[410,640],[418,735],[427,790],[430,845],[432,900],[438,970],[443,1010],[448,1095]]
-// OS city plate. The projecting Post Office tower pinches the west walk.
-// Interpolate the kerb and back edge together for paving and walkers.
-export function postOfficeWalk(z){
-  const t=Math.max(0,Math.min(1,(z-399)/19,(465-z)/25))
-  return [4.74-.99*t,5.9-4.7*t]
+// OS city inset. The western dotted kerb crosses the former model axis.
+// Ease the approach past the projecting civic bays and back into Pembroke.
+export const aldatesLine=[[336,326],[341,345],[355.6,374],[365.5,399],[373,418],[380,440],
+  [388,465],[391,479],[393,491],[397,515],[401.5,543],[410,640],[418,735],[427,790],
+  [430,845],[432,900],[438,970],[443,1010],[448,1095]]
+export function aldatesWalk(z,side){
+  if(z>=478)return [4.74,z<511?(side>0?10:4.4):z<630?6:z<783?2.5:2]
+  const north=Math.max(0,Math.min(1,(399-z)/54))
+  const tower=Math.max(0,Math.min(1,(z-399)/19,(447-z)/29))
+  const south=Math.max(0,Math.min(1,(z-418)/47))
+  if(side>0)return [5.4-.66*north-.66*south,2.1+1.8*tower+1.4*south]
+  return [5.4-.66*north-.66*south,6.9-2.1*tower-4.8*south]
 }
 export const broad=[[407,591],[441,598],[460,602],[487,620],[560,616],[693,612],[778,609],[878,580],[938,558]]
 export const newWalk=[[564,615.88],[565,638],[571.5,699],[581.7,805],[591.2,924],[594.6,973],[597.4,1016]]
 export const bankWalk=[[502,940],[511,950],[534,967],[571,992],[597.4,1016],[624,1032],[652,1050],[694,1075],[725,1101],[761,1128],[806,1148],[897,1170],[940,1148],[993,1152],[1032,1132],[1051,1035],[1032,995],[992,921],[962,870],[949,817],[956,773],[939,748],[912,719],[899,681],[930,621],[942,558]]
 export function southRoads(road){
-  function line(points,width,sett=false){road(points.map(p=>world(...p)),width,sett)}
-  line(aldatesLine,9.2,true)
+  function line(points,width,sett=false){road([points,width,sett])}
+  const sections=aldatesLine.map(([,z])=>{
+    const [kerb,left]=aldatesWalk(z,1)
+    return {width:2*kerb-.28,left:left+.31,right:aldatesWalk(z,-1)[1]+.31}
+  })
+  road([aldatesLine,10.52,true,sections])
   // Four ways down from the High to Bear Lane and Oriel Square.
   line([[466,314],[470,333.5],[475.4,349.4],[482.6,365.4]],4.1,true)
-  line([[543,272.1],[548.4,307.5],[553,331],[556.9,347],[560,353.4]],6.8,true)
-  line([[361,399],[389,396.1],[420,392.5],[441.6,387.8],[465.7,376.9],[482.6,365.4],
+  // OS city inset. The two kerbs separate towards the Bear Lane junction.
+  road(profiledStreet([
+    [539.4,273,6,2,1.5],[541,280.5,6,2,1.5],[547.2,312,6,2,1.5],
+    [550.4,327.7,6,2,1.5],[554.7,343.3,6,2,1.5],[560,353.4,6,1.8,1.5]
+  ],true))
+  line([[365.5,399],[389,396.1],[420,392.5],[441.6,387.8],[465.7,376.9],[482.6,365.4],
     [487,362.3],[521.3,358.3],[551.2,353.6],[560,353.4],[572.8,359.2],[592,360]],4.8,true)
   line([[590,259.38],[593.3,288.5],[595.8,313],[596.4,317],[595.4,333],[592,360],
     [590.65,387.3],[590.24,414]],4.4,true)

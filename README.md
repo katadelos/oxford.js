@@ -67,6 +67,20 @@ node tools/lint-pavements.cjs > /tmp/oxford-pavements.json
 
 The command prints counts to stderr and returns a nonzero status on scan failure. Each entry groups nearby hits over up to 12 m. `at` locates the worst walker contact or deepest intrusion in survey metres. `from` and `to` locate the first and last samples. `depth` and `footprintDepth` are maximum measured reaches into the paving, overall and within traced footprints respectively. Negative `walkerGap` means penetration. `streetIndex` refers to `streets` in `src/survey/plan.js`, `routeIndex` to the unique walking routes in population order and `along` to metres along that route. Indices can change when the model changes.
 
+## OS kerb alignment
+
+Use the same Playwright setup as the pavement scan, plus Python with NumPy and OpenCV. Run from the project root.
+
+```sh
+python3 tools/lint_alignment.py -o /tmp/oxford-alignment.json
+```
+
+Open [alignment review](http://127.0.0.1:8000/?alignment#carfax) with `make dev`, press **M** and load the JSON. Select a ranked site. Blue shows the model centre, green the model kerbs, orange the inferred OS kerbs and magenta their midpoint. Toggle **Plot outlines** to check the underlying dashes. The label is the closest viewpoint. `shift` is the median in metres towards the right looking along the registered line. Check `shiftRange` for changes of direction. `kerbFraction` measures how often the model centre is within 1.25 m of either detected kerb.
+
+The scan samples 20 m windows every 8 m on reasonably straight runs at least 16 m long and 3 m wide. It needs paired dashed lines in at least three consecutive windows on detailed sheets. Check `coverage` for confirmed samples. Gaps in evidence remain unassessed. Keble Road illustrates a centre following a kerb. Broad Street checks that varying carriageway widths and setbacks can coexist with a centred road.
+
+Priority combines discrepancy (45 points), dash strength (20), length (20) and proximity of the centre to a kerb (15). Where a solid boundary persists, the scan compares the intervening strip with actual paving and nearby footprints. Misplaced paving indicates flags beside the model road but absent from the inferred strip. Walls, field boundaries, lettering and map registration can mislead the detector. Review the evidence before moving a road, pavement or frontage.
+
 ## Street life and sound
 
 Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Six carriage routes serve the centre and run out towards the station, Cowley Road, Woodstock Road and New Hinksey. Pedestrians walk alone, in pairs and in threes. They slow down behind other walkers and make room to pass. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.

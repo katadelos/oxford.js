@@ -16,11 +16,13 @@ async function main(){
       if(!file.startsWith(root+path.sep))return route.abort()
       return route.fulfill({path:file})
     })
-    await page.goto('http://localhost/index.html?lint=pavements&format=json#carfax')
+    const geometry=process.argv.includes('--geometry')
+    await page.goto('http://localhost/index.html?lint=pavements&format='+(geometry?'geometry':'json')+'#carfax')
     const result=await page.locator('body > pre,#loading button:not([hidden])').evaluate(node=>{
       if(node.tagName!=='PRE')throw Error(node.parentElement.innerText)
       return JSON.parse(node.textContent)
     })
+    if(geometry){process.stdout.write(JSON.stringify(result));return}
     const {flags,routes,issues}=result
     const centres=issues.filter(q=>q.walker==='Centre').length
     const urgent=issues.filter(q=>q.score>=90).length

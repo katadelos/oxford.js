@@ -211,7 +211,7 @@ export function plotscape(scene){
     ...edges,...thomasRoads.filter(wide),castleRoads[1],
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
-  for(const street of streets)if(street[3])paved.add(street)
+  for(const street of streets)if(street[3]&&street[0]!==aldatesLine)paved.add(street)
   for(const street of paved){
     const [line,width,,sections]=street,osney=osneyRoads.includes(street)
     const walk=width?Math.min(2.26,width*.19):1.73

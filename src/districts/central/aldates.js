@@ -3,7 +3,7 @@ import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
 import {towerHill} from './towerHill.js'
 import {recordFlag} from '../../survey/streetProfile.js'
-import {aldatesLine,angle,world,postOfficeWalk} from '../../survey/southRoads.js'
+import {aldatesLine,angle,world,aldatesWalk} from '../../survey/southRoads.js'
 // Coordinates in the Oxford survey frame. The Town Hall, St Aldate's tower
 // and the college ranges use EA surface heights above the adjacent terrain.
 export function aldates(s,deck) {
@@ -17,8 +17,7 @@ export function aldates(s,deck) {
       if(v<345||v>920)continue
       for(const d of [-1,1]){
         if((d<0?[474,517,566,594,631,650,695,751,803,863,907]:[400,592,665,779,837,906]).some(y=>Math.abs(v-y)<3.8))continue
-        const [kerb,width]=d<0&&v<478?postOfficeWalk(v):
-          [4.74,v<478?8.6:v<511?(d>0?10:4.4):v<630?6:v<783?2.5:2]
+        const [kerb,width]=aldatesWalk(v,d)
         const start=kerb+.17
         const slab=(off,h,w,len,col)=>s.box(u+d*off*Math.cos(a),h/2-.025,v-d*off*Math.sin(a),w,h,len,col,a)
         if(recordFlag){
@@ -81,7 +80,7 @@ export function aldates(s,deck) {
     return {...f,gable}
   }
   // Buckeridge's former savings bank between the High return and Hare's offices.
-  const clerk=range(348.6,344,354.4,351,1,14,12.85,'#b8a688',4.1)
+  const clerk=range(348.6,344,357.7,351,1,14,12.85,'#b8a688',4.1)
   for(let j=-1;j<=1;j++){
     const u=j*2.03
     for(let y of [2.34,6.71,10.29]){
@@ -94,7 +93,7 @@ export function aldates(s,deck) {
   clerk.sash(0,14.11,1.39,1.84,2,light,.22)
   // St Aldate's postcard in Oxford History's street lamp collection. The
   // centre has three round heads, oriels on brackets and recessed roof lights.
-  const hall=range(354.4,351,374.2,395.5,1,15,14.6,ash,4.35)
+  const hall=range(357.7,351,374.2,395.5,1,15,14.6,ash,4.35)
   const {b,column,sash,arch,line}=hall
   // The OS frontage follows the narrower street line at the northern end.
   for(let j=0;j<17;j++)b(0,-.65+j*.35,.087,hall.w,.323,.143,'#beac8b')

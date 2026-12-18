@@ -3,11 +3,13 @@ import {spatialIndex} from '../src/core/spatial.js'
 import {heightAt} from '../src/landscape/terrain.js'
 import {outlines,streets} from '../src/survey/plan.js'
 import {collectFlags} from '../src/survey/streetProfile.js'
-import {grid} from '../src/survey/southRoads.js'
+import {plates} from '../src/viewer/map.js'
+import {grid,angle} from '../src/survey/southRoads.js'
 import {journey} from '../src/activity/routes.js'
 
 const params=new URLSearchParams(location.search)
-export const batch=params.get('format')==='json'
+const geometry=params.get('format')==='geometry'
+export const batch=geometry||params.get('format')==='json'
 const flags=[],radius=.23,minDepth=.12
 collectFlags((x,z,yaw,length,width,side,line)=>{
   flags.push({x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line})
@@ -16,6 +18,7 @@ collectFlags((x,z,yaw,length,width,side,line)=>{
 // Keep the rendered walls and fittings independent of the collision data
 // under test. A floor above a passage or a doorstep isn't a standing wall.
 export function solids(scene){
+  if(geometry)return
   const index=spatialIndex(5),matrix=new Matrix4()
   scene.updateMatrixWorld(true)
   scene.traverse(mesh=>{
@@ -208,6 +211,17 @@ function findings(samples,places){
 }
 
 export function inspect(gap,routes,places,elevation,visit){
+  if(geometry){
+    // Export the finished strips, including manually laid and clipped flags.
+    const output=document.createElement('pre')
+    output.textContent=JSON.stringify({plates,streets,
+      places:places.map(([name,x,z])=>[name,...grid(x,z)]),
+      outlines:outlines.map(poly=>poly.map(p=>grid(...p))),
+      flags:flags.map(f=>[...grid(f.x,f.z),Math.atan2(f.s,f.c)+angle,f.length,f.width,f.side])
+    })
+    document.body.replaceChildren(output)
+    return
+  }
   const nearby=checkFlags(gap,footprints())
   const other=checkWalkers(routes,nearby,gap,elevation)
   const rows=findings([...flags,...other],places)

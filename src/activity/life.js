@@ -25,7 +25,7 @@ import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {waterRoads} from '../survey/canalSurvey.js'
-import {world,angle,aldatesLine,broad,newWalk,postOfficeWalk} from '../survey/southRoads.js'
+import {world,angle,aldatesLine,broad,newWalk,aldatesWalk} from '../survey/southRoads.js'
 import {lane,pavement,journey} from './routes.js'
 import * as THREE from 'three'
 
@@ -245,11 +245,12 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   walkers([[1686,-2210],[1721,-2160]],1.98,2)
   walkers([[1835,-509],[1919,-518],[2028,-526]],1.89,2)
   streetWalkers(broadCarriageway,3)
-  const west=lane(aldatesLine,z=>{
-    const [kerb,width]=postOfficeWalk(z)
-    return -Math.min(5.74,kerb+.17+width/2)
-  })
-  populate([lane(aldatesLine,z=>z>1010?5.74-(z-1010)*.015:5.74),west],2,false,true)
+  const walks=[1,-1].map(side=>lane(aldatesLine,z=>{
+    if(z<=345||z>=478)return side*(z>1010?5.74-(z-1010)*.015:5.74)
+    const [kerb,width]=aldatesWalk(z,side)
+    return side*(kerb+.17+Math.min(1.4,width/2))
+  }))
+  populate(walks,2,false,true)
   for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
   walkers([[20,2259],[3,2278]],1.2,1)
   walkers([[-65,2382],[-43,2404]],1.46,1)

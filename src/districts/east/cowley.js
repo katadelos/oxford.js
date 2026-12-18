@@ -71,7 +71,8 @@ export const cowleyRoads=[
   road(5.8,e(84,85),e(193,91)),
   road(6.4,e(226,16),e(193,91),e(176,143),w(564,230),w(535,285)),
   road(6,e(82,149),e(176,175)),
-  road(6.4,e(387,21),e(337,147),e(306,241),w(666,351),w(627,427),w(602,480)),
+  // Headington sheet, straight kerbs west of the depot.
+  road(6.75,e(387,21),[2252.7,1103.4],[2203,1143.9],e(337,147),e(306,241),w(666,351),w(627,427),w(602,480)),
   path(e(337,147),e(189,111))
 ]
 const red='#a4533f',clay='#955842',brown='#835442',buff='#bc9869',pale='#dbc8a5',cream='#d9ccae',tile='#87493b'
