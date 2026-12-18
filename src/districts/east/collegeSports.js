@@ -13,10 +13,14 @@ import {face,shell,pitch,door,opening,oak,cream,brick,slate,iron,pi,sides} from 
 const merton=[[708,-350],[857,-422],[901,-304],[919,-262],[759,-234],[749,-246],[740,-245],[728,-301]]
 const balliol=[[792,-235],[918,-258],[926,-239],[939,-216],[968,-191],[974,-185],[944,-152],[929,-108],[922,-87],[860,-101],[857,-80],[812,-87],[751,-92],[748,-190],[791,-183],[797,-201]]
 const newCollege=[[854,-455],[922,-476],[900,-528],[1017,-573],[1034,-563],[1057,-478],[1092,-350],[1101,-337],[931,-275],[917,-302],[899,-351],[883,-395],[866,-439]]
+// Headington plate 1042, south of Trinity's ground. The pavilion
+// faces the square from the south-east corner by the mill lane.
+const magdalen=[[1587,-321],[1840,-326],[1844,-179],[1678,-174],[1652,-221]]
 const plots=[
   [merton,812,-320,-.25,62,55,'#83934f'],
   [balliol,852,-166,.074,63,59,'#869656'],
-  [newCollege,974,-416,-.3,77,75,'#81934e']
+  [newCollege,974,-416,-.3,77,75,'#81934e'],
+  [magdalen,1747,-252,-.045,73,67,'#82924c']
 ]
 const green='#354e42',wood='#e3d4ad',tile='#874e39'
 
@@ -41,7 +45,7 @@ export function rails(s,points,wooden=false){
   }
 }
 
-function seat(p,x,z){
+export function seat(p,x,z){
   for(let j=-1;j<=1;j++)p.box(x,.52,z+j*.145,2.6,.056,.123,wood)
   for(const k of sides){
     p.box(x+k*.95,.34,z,.116,.59,.46,green)
@@ -104,6 +108,23 @@ export function collegeSports(s){
   pavilion(755,-252,-2.39,13.1,8.18,5,green,slate)
   pavilion(913.5,-112,2.36,15.27,6.82,5,'#773c39',tile)
   pavilion(1004.6,-322,2.8,15.8,10.4,5,'#2c484d',tile)
+  pavilion(1830,-187,2.17,13.8,9.1,5,'#394941',slate)
+  rails(s,magdalen.slice(0,3))
+  // The sheet shows an enclosure for lawn tennis, individual nets inferred.
+  for(const x of [1630,1645,1660]){
+    const z=-304
+    parcel([[x-7.5,z-17],[x+7.5,z-17],[x+7.5,z+17],[x-7.5,z+17]],{colour:'#758b45',height:.034,priority:2})
+    for(const k of sides){
+      for(const u of [4.115,5.485])s.box(x+k*u,.051,z,.074,.027,23.77,cream)
+      s.box(x,.051,z+k*11.885,11.03,.027,.084,cream)
+      s.box(x,.051,z+k*6.4,8.25,.027,.071,cream)
+      s.box(x+k*6.4,.54,z,.084,1.08,.084,green)
+      s.beam(x,.91,z,x+k*6.4,1.06,z,.054,cream)
+      for(let i=1;i<7;i++)s.beam(x,i*.13,z,x+k*6.4,i*.15,z,.019,green)
+    }
+    s.box(x,.051,z,.071,.027,12.8,cream)
+    s.obstacle(x,z,12.8,.1)
+  }
   const hut=site(0,0,1022,-327,2.8)
   hut.w=9.15
   shell(hut,9.79,3.08,2.41,wood,slate)

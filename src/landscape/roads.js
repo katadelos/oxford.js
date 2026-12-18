@@ -2,7 +2,7 @@ import {drawStreet} from '../survey/streetProfile.js'
 import {mobile} from '../core/device.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
 import {projectAtlas} from './terrain.js'
-import {outlines,roads} from '../survey/plan.js'
+import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 
 // Atlas in projected survey coordinates. Red is carriageway profile,
@@ -109,7 +109,7 @@ export function roadSheet(){
   g.stroke()
   g.lineCap=g.lineJoin='round'
   for(let band=0;band<14;band++){
-    for(const street of roads){
+    for(const street of roadSurfaces){
       const [points,,stone]=street
       const [x,z]=points[0],[u,v]=points.at(-1)
       g.strokeStyle='rgb('+(band?48+band*15:15)+','+(stone?255:0)+','+(Math.abs(u-x)>Math.abs(v-z)?255:0)+')'

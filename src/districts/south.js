@@ -1,4 +1,4 @@
-import {clementDeck} from './east/stClements.js'
+import {cherwellDeck} from './east/magdalenLandscape.js'
 import {pembroke} from '../colleges/pembroke.js'
 import {oriel} from '../colleges/oriel.js'
 import {merton} from '../colleges/merton.js'
@@ -90,7 +90,7 @@ export function inSouth(a,b){
   return (a>=225&&a<255&&b>=495&&b<=565)||b>=340&&a>=255&&b<=1158&&a<=1085&&(b>=360||a<=684)&&(b<=1012||a>=465)
 }
 export function clearSouth(a,b){
-  if(!crossing(a,b)&&!onBridge(a,b)&&inChannel(a,b)&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  if(!crossing(a,b)&&!onBridge(a,b)&&inChannel(a,b)&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return builder.free(a,b)
 }
 export function south(scene){

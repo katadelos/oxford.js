@@ -26,6 +26,7 @@ import {waterRoads} from './canalSurvey.js'
 import {gilesRoads} from './gilesSurvey.js'
 import {highNorthRoads} from '../districts/central/highNorth.js'
 import {highSouthRoads} from '../districts/central/highSouth.js'
+import {grovePaths} from './magdalenSurvey.js'
 import {eastRoads} from './eastSurvey.js'
 import {plainRoads} from './plainSurvey.js'
 import {plainWestRoads} from '../districts/east/plainWest.js'
@@ -71,7 +72,11 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   [[[153.1,250],[180,241],[190,244],[195,245]],2.6,false]
 ]
 southRoads((points,width,stone)=>streets.push([points.map(p=>grid(...p)),width,stone]))
-export const roads=streets.map(([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections])
+const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
+export const roadSurfaces=streets.map(projectRoad)
+// Gravel walks have their own ground cover, without carriageway shoulders.
+streets.push(...grovePaths)
+export const roads=[...roadSurfaces,...grovePaths.map(projectRoad)]
 export const outlines=[]
 
 export function traceBuildings(scene,blocks){

@@ -30,6 +30,7 @@ import {norhamEast} from './north/norhamEast.js'
 import {bradmoreVillas} from './north/bradmore.js'
 import {norhamNorth} from './north/norhamNorth.js'
 import {norhamSouth} from './north/norhamSouth.js'
+import {magdalenLandscape} from './east/magdalenLandscape.js'
 import {holywellDistrict} from './east/stCross.js'
 import {mansfield} from '../colleges/mansfield.js'
 import {manchester} from '../colleges/manchester.js'
@@ -145,6 +146,14 @@ export const westPlaces=[
   view('Parson’s Pleasure',1081,-582,88,3),
   view('Cherwell footbridge',1168,-649,232,4),
   view('Mesopotamia Walk',1216,-461,107,2),
+  view('Addison’s Walk',1171.1,265,102,1),
+  view('Magdalen Grove',1044,98,139,1),
+  view('Deer Park',1353,158,239,-8,9),
+  view('Water Walks',1272,33,96,0),
+  view('St Clement’s recreation grounds',1614,78,75,1),
+  view('Magdalen cricket ground',1791,-222,306,-7,6),
+  view('King’s Mill wood',1668,30,24,2),
+  view('Magdalen meadows from above',1374,352,356,-49,311),
   view('King’s Mill',1689,-166.4,284,5),
   view('St Clement’s Church',1728,194,311,6),
   view('Port Mahon',1564.8,468.7,155,21),
@@ -509,6 +518,7 @@ export function west(s){
   parksNorth(lots)
   keble(lots)
   holywellDistrict(lots)
+  magdalenLandscape(lots)
   mansfield()
   manchester(lots)
   somerville(lots)

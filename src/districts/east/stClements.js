@@ -1,7 +1,6 @@
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,iron,slate,brick,cream,oak,stone,trim,sides,pi} from '../central/highSouthStone.js'
 import {premises} from './plainEast.js'
-import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 
 // NLS OS 25-inch. The revision changes in the middle of this block.
@@ -52,43 +51,8 @@ export const clementRoads=[
 
 const red='#9f563e',buff='#ba9161',stock='#b8a180',tile='#854532',timber='#836a4c',green='#354338'
 const fences=['#60412f',green,'#36414b','#642f26']
-const bridges=[
-  [1610.7,175.1,1633.4,183.81,2.19],
-  [1513.5,290.21,1525.83,312.45,2.11]
-].map(([x,z,X,Z,w])=>{
-  const dx=X-x,dz=Z-z,l=Math.hypot(dx,dz)
-  return {x,z,X,Z,w,l,c:dx/l,t:dz/l}
-})
-export function clementDeck(x,z){
-  if(x<1511||x>1636||z<173||z>315)return null
-  for(const b of bridges){
-    const dx=x-b.x,dz=z-b.z,u=dx*b.c+dz*b.t
-    if(u>=0&&u<=b.l&&Math.abs(dx*b.t-dz*b.c)<b.w/2)return b.h
-  }
-  return null
-}
-
-function footbridges(){
-  for(const b of bridges){
-    // The bank supplies the deck datum for the entire span.
-    const p=site(-b.l/2,0,b.x,b.z,Math.atan2(b.t,b.c)),n=Math.round(b.l/.249)
-    b.h=p.height+.162
-    for(let i=0;i<n;i++)p.box(b.l*((i+.5)/n-.5),.091,0,b.l/n-.007,.142,b.w,timber)
-    for(const k of sides){
-      const t=k*(b.w/2-.061)
-      p.box(0,-.173,t,b.l,.381,.163,oak)
-      for(const y of [.61,1.19])p.box(0,y,t,b.l,.078,.098,oak)
-      for(let j=-6;j<=6;j++){
-        const post=j%3===0
-        p.box(j*b.l/12,post?-.751:.643,t,.118,post?4.1:1.27,.116,oak)
-      }
-      p.obstacle(0,t,b.l,.11)
-    }
-  }
-}
 
 export function stClements(s){
-  footbridges()
   south()
   chapels(s)
   bathStreet(s)

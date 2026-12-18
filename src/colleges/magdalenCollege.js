@@ -3,6 +3,7 @@ import {masonry} from '../districts/west/castle.js'
 import {magdalenCloister,arcade} from './magdalenCloister.js'
 import {crest,range,lancet,tip} from './collegeGothic.js'
 import {court} from '../survey/eastSurvey.js'
+import {parcel} from '../landscape/cover.js'
 import {tree} from '../landscape/trees.js'
 import {world} from '../survey/southRoads.js'
 import {run,face,surface,pitch,arch,opening,sash,door,pediment,stack,
@@ -120,13 +121,16 @@ function lodgings(){
 // Historic England 1199727 / Oxford UAD MOX15418. Twenty-seven bays,
 // the Harrison wings before the 1925 refacing. Earth 26:9 and 206:12
 // at 1150,200. End pavilions each take three bays and the portico five.
-function newBuilding(g){
+function newBuilding(){
   const n=span(28.66,-141.07,97.2),step=3.6
   const back=face(n,0,-4.1)
   back.w=n.w
   const grove=face(back,0,-9.32,pi)
   masonry(back,0,6.83,-4.66,n.w,16.16,9.32,'#c2ac88',0,'ashlar')
   back.block(0,-4.66,n.w,9.32)
+  // The retained end descends below the millstream waterline. Keep the
+  // stone footing inside the pavilion instead of extending the lawn.
+  masonry(n,n.w/2-5.4,-2.45,-6.18,10.8,2.57,14.49,'#a89370',0,'ashlar')
   pitch(n,0,14.91,-6.125,n.w,14.59,3.08,lead)
   const warm='#c7ac80'
   for(const [start,count,z] of [[-13,3,1.07],[-10,8,0],[-2,5,1.17],[3,8,0],[11,3,1.07]]){
@@ -188,7 +192,8 @@ function newBuilding(g){
     for(const x of [-4.1,0,4.1])for(const y of [2.51,7.44,11.95])sash(end,x,y,1.386,2.54)
   }
   for(const [x,w] of [[-5.87,17.48],[17.1,21.76],[43.32,22.34],[67.19,19.13]])
-    surface(g,...court(x,-114.57),w,41.2,court.bearing,.038,'#788b46')
+    parcel([court(x-w/2,-135.17),court(x+w/2,-135.17),court(x+w/2,-93.97),court(x-w/2,-93.97)],
+      {colour:'#788b46',height:.052})
 }
 
 export function magdalenCollege(g){
@@ -196,7 +201,7 @@ export function magdalenCollege(g){
   magdalenCloister(g)
   lodgings()
   riverside(g)
-  newBuilding(g)
+  newBuilding()
   // Low coped wall with intermittent piers and a clipped hedge, as
   // seen in the view from west of the chapel. Leave the lodge opening.
   for(const line of [[991.38,278.98,1018.45,292.15],[1018.45,292.15,1036.81,305.45]]){
@@ -213,11 +218,5 @@ export function magdalenCollege(g){
       f.box(x,1.18,.024,.39,.31,.85,shadow)
     }
     for(const y of [1.14,1.45])f.box(0,y,0,f.w,.052,.052,iron)
-  }
-  // Widely spaced trees of the Grove, leaving the long walk and lawns clear.
-  for(let i=0;i<102;i++){
-    const x=979+((i*73.7)%186),z=4+((i*i*7.89+i*53.9)%188)
-    if(z<.39*(x-985)-14||z>130&&x<1005||z>164&&x>1091||z>144&&z>.49*(x-1100)+170)continue
-    tree(g,...world(x,z),11.1+(i*7.4)%10)
   }
 }

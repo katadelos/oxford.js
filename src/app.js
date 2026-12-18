@@ -7,7 +7,7 @@ import {growth} from './landscape/growth.js'
 import {farmland} from './landscape/fields.js'
 import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
 import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
-import {clementDeck} from './districts/east/stClements.js'
+import {cherwellDeck} from './districts/east/magdalenLandscape.js'
 import {southDeck} from './survey/grandpontSurvey.js'
 import {mobile} from './core/device.js'
 import {sceneDetail} from './core/detail.js'
@@ -154,7 +154,7 @@ function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z,elevation(x,z)))return false
   const central=(a>=-800&&a<=0&&b>=-950&&b<=350)||a>=-425&&a<=750&&b>=-640&&b<=(a<255?495:355)
-  const east=a>750&&a<=1242&&b>=-120&&b<=588
+  const east=a>750&&a<=1400&&b>=-120&&b<=588
   const ebbes=a>=-210&&a<255&&b>=495&&b<=960
   const westBank=a>=-1300&&a<=-210&&b>=-780&&b<=900||a>=-3250&&a< -1300&&b>=-200&&b<=1000
   const manor=a>=-650&&a<110&&b>=-1800&&b<=-640
@@ -165,7 +165,7 @@ function free(x,z){
   const southHinksey=b>=1500&&b<=3300&&a>=-1700&&a<=300
   const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400
   if(!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&clementDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  if(inValleyWater(a,b)&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)
@@ -231,7 +231,7 @@ function elevation(x,z){
   const surface=kebleHeight(a,b,h+pavement(x,z))
   if(a>500&&a<556&&b>68&&b<122)return schoolsHeight(a,b,surface)
   if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
-  return a>1050?headingtonDeck(a,b)??clementDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
+  return a>1050?headingtonDeck(a,b)??cherwellDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
 }
 const ground=scene.children.filter(o=>o.material?.name==='Oxford ground')
 const nav=orbit(camera,canvas,elevation,ground)

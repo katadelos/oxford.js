@@ -1,12 +1,13 @@
+import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
 import {auroraField} from '../lighting/sky.js'
-import {reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel} from './valley.js'
+import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
 import * as T from 'three'
 import {cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
-import {gradeTerrain} from '../landscape/terrain.js'
+import {gradeTerrain,terrain,terrainShader} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 
 // Plan centreline and half widths, checked against breaks of slope on the DTM.
@@ -19,7 +20,7 @@ const isis=[[190,835,14],[224,841,16],[246,853,17],[268,873,17],[284,901,18],
   [645,1106,25],[720,1167,26],[780,1211,26],[851,1269,27],[902,1320,27],[949,1379,27],[986,1430,29],[1016,1490,29]]
 const back=[[296,926,11],[315,957,15],[343,979,13],[363,990,13],
   [391,998,13],[416,992,9],[440,989,7],[479,990,9],[507,994,11],[534,1003,15],[557,1020,16]]
-const cherwell=[[1182,-108,6],[1189,-82,6],[1191,-57,6],[1188,-21,6],[1187,4,5],[1190,32,7],[1188,68,8],...cherwellNorth,[949,617,7],[914,688,7],[920,714,6],[965,728,8],[973,757,8],[966,815,8],[979,863,8],[1022,953,10],[1063,1014,12],[1078,1087,12],[1067,1138,11],[1030,1170,9],[981,1194,10],[939,1170,9],[900,1188,10],[828,1170,10],[776,1151,10],[749,1168,12]]
+const cherwell=[[1182,-108,6],[1189,-82,6],[1191,-57,6],[1188,-21,6],[1187,4,5],[1189,23,5.6],[1191,36,5.6],[1189,47,5.4],[1187,58,5.3],[1185,68,5.1],...cherwellNorth,[949,617,7],[914,688,7],[920,714,6],[965,728,8],[973,757,8],[966,815,8],[979,863,8],[1022,953,10],[1063,1014,12],[1078,1087,12],[1067,1138,11],[1030,1170,9],[981,1194,10],[939,1170,9],[900,1188,10],[828,1170,10],[776,1151,10],[749,1168,12]]
 const branch=[[1067,1138,9],[1094,1162,10],[1111,1206,10],[1129,1260,10]]
 export const millStream=[[466,624,2],[474,636,2],[490,663,2],[510,690,2],[517,709,2],
   [516,723,2],[505,752,2],[490,796,2],[488,824,2.5],[495,858,2],
@@ -42,17 +43,36 @@ export function signedDistance(x,z){
     const t=T.MathUtils.clamp(((x-a)*u+(z-b)*v)/length2,0,1)
     best=Math.min(best,Math.hypot(x-a-u*t,z-b-v*t)-r-t*dr)
   }
-  return best+.53*Math.sin(x*.29+z*.33)+.41*Math.cos(z*.57-x*.14)+.66*Math.sin(.13*x+.2*z)
+  const ripple=.53*Math.sin(x*.29+z*.33)+.41*Math.cos(z*.57-x*.14)+.66*Math.sin(.13*x+.2*z)
+  return best+ripple*(x>1100&&z<400 ? .46 : 1)
 }
 export function inChannel(x,z){
   return signedDistance(x,z)<.25
 }
 export const level=54.86-64
+// Raise the gravel circuit above the flood meadow without filling the
+// river. Keep the inside drain shallow enough for the 4 m terrain grid.
+function waterMeadow(x,z,h,bank){
+  function distance(line){
+    let best=36
+    for(let i=1;i<line.length;i++){
+      const [a,b]=line[i-1],[A,B]=line[i]
+      if(x<Math.min(a,A)-6||x>Math.max(a,A)+6||z<Math.min(b,B)-6||z>Math.max(b,B)+6)continue
+      const u=A-a,v=B-b,t=T.MathUtils.clamp(((x-a)*u+(z-b)*v)/(u*u+v*v),0,1)
+      best=Math.min(best,(x-a-u*t)**2+(z-b-v*t)**2)
+    }
+    return Math.sqrt(best)
+  }
+  const shoulder=(1-T.MathUtils.smoothstep(distance(waterWalk),1,6))*T.MathUtils.smoothstep(bank,0,2.5)
+  const drain=1-T.MathUtils.smoothstep(distance(ditch),0,4)
+  return T.MathUtils.lerp(h,Math.max(h,level+1.31),shoulder)-.39*drain
+}
+
 export function gradeSouth(){
-  gradeTerrain(130,-140,1550,1500,(X,Z,h)=>{
+  gradeTerrain(130,-140,1660,1500,(X,Z,h)=>{
     if((Z<68&&X<294)||X< -480)return h
     const [x,z]=grid(X,Z)
-    if(x<130||x>1550||z< -140||z>1500)return h
+    if(x<130||x>1660||z< -140||z>1500)return h
     // Masonry follows stepped building platforms, not every dip in the DTM.
     function terrace(a,b,w,d,datum,turn){
       const u=(x-a)*Math.cos(turn)-(z-b)*Math.sin(turn)
@@ -72,12 +92,19 @@ export function gradeSouth(){
       terrace(703,431,83,76,60,.22)
       terrace(751,438,66,66,59.85,.22)
     }
+    // Set the New Building sill before cutting the millstream. The
+    // masonry plinth retains the east end where the bank falls away.
+    if(x>1080&&z<254)terrace(1150.09,198.07,96.7,13.4,57.5,-.454)
     if(z>455||x>950){
       const dist=signedDistance(x,z)
       if(dist<10){
         const bank=level+Math.min(1.35,dist*.195)
-        h=T.MathUtils.lerp(bank,h,T.MathUtils.smoothstep(dist,1,10))
+        // At a junction the landward slope of one arm must never fill
+        // the other arm, already excavated by valleyBed.
+        const graded=T.MathUtils.lerp(bank,h,T.MathUtils.smoothstep(dist,1,10))
+        h=nearestBank(x,z,true) ? Math.min(h,graded) : graded
       }
+      if(x>1136&&x<1545&&z>24&&z<385)h=waterMeadow(x,z,h,dist)
       if(x>361&&x<478&&z>960&&z<982)h=level+2.14
       if(z>=961&&z<=981&&x>404&&x<448)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(Math.abs(x-436),6,11))
       if(z>885&&z<1040){
@@ -85,9 +112,6 @@ export function gradeSouth(){
         if(z<922||z>996||z>962&&z<982)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(ramp,0,21))
       }
     }
-    // The New Building stands directly above a retained bank at the
-    // bend in the Cherwell. Keep its eastern pavilion on the same sill.
-    if(x>1080&&z<254)terrace(1150.09,198.07,96.7,13.4,57.5,-.454)
     // The surveyed road rises to each end of the eleven-arch bridge.
     // Keep the bed under the deck open to the two arms of the Cherwell.
     if(x>1050&&x<1260&&z>325&&z<520){
@@ -109,7 +133,7 @@ export function gradeSouth(){
 export function river(scene,air){
   const clock={value:0}
   const material=new T.ShaderMaterial({
-    uniforms:{clock,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
+    uniforms:{clock,terrain:{value:terrain},...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
     vertexShader:`
       #include <fog_pars_vertex>
       varying vec3 p;
@@ -122,6 +146,7 @@ export function river(scene,air){
     fragmentShader:`varying vec3 p;uniform float clock,wetness,sunlight,dusk,night,haze;
     uniform vec3 skyLight,sunDir,sunColor;
     uniform vec4 flash;
+    ${terrainShader}
     ${auroraField}
     #include <fog_pars_fragment>
     void main(){
@@ -130,11 +155,20 @@ export function river(scene,air){
       s+=.16*sin(1.9*t+.38*s)+.14*sin(t*3.1-s*1.4)+.25*sin(1.6*s-.7*t);
       float a=sin(s*6.+t*.89-clock*2.+sin(t*5.))+.6*sin(s*21.-t*3.-clock*3.4)+.45*sin(17.*t+s*37.-clock*4.);
       a+=wetness*.62*sin(56.*s+clock*9.)*sin(81.*t-clock*14.);
+      // Depth gives both arms the same colour at a confluence, including
+      // where the water meshes overlap beneath the banks.
+      float shore=0.;
+      if(p.y< -9.13 && dist<200.){
+        float depth=p.y-heightAt(p.xz);
+        shore=(1.-smoothstep(.04,.83,depth))*(1.-smoothstep(90.,200.,dist));
+      }
+      a*=1.-.42*shore;
       vec3 n=normalize(vec3(.038*a,1.,.04*sin(t*3.+s*13.-clock*2.)));
       vec3 r=reflect(-v,n);
       float horizon=smoothstep(.04,.45,r.y+.07*sin(16.*r.x)+.08*sin(9.*r.z));
       vec3 c=mix(vec3(.065,.106,.077),skyLight,horizon);
       c=mix(vec3(.04,.088,.067),c,.32+.65*pow(1.-abs(v.y),3.));
+      c=mix(c,vec3(.036,.073,.034)+c*.34,shore*(.53+.12*sin(s*.52+t)));
       c*=1.-.68*dusk-.18*wetness;
       if(aurora>.5 && horizon>0.)c+=northernLights(r)*horizon*(1.-haze)*(.81-.53*abs(v.y));
       if(flash.w>0.){
@@ -175,7 +209,7 @@ export function river(scene,air){
     surface(vertices,faces)
   }
   for(const line of channels)ribbon(line,p=>p[2]*1.12+3,()=>level)
-  for(const {points,width,level} of reaches)ribbon(points,([,,w=width])=>w/2,level)
+  for(const {points,width,level} of reaches)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
   for(const [outline,y] of [[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],[coolingPond,pondLevel]]){
