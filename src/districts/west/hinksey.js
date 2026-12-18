@@ -19,7 +19,7 @@ export const hinkseyRoads=[
   street(6.4,[355,1269],grand(63,82),grand(60,125),grand(62,174),grand(69,255)),
   street(6.9,grand(63,82),grand(123,81),[494,1333]),
   street(6.1,grand(62,174),grand(135,164),[516.3,1399]),
-  street(6.4,grand(69,255),grand(160,243),[546.35,1478]),
+  street(6.4,grand(69,255),grand(160,243),[535,1480],[546.35,1478]),
   street(6.3,lake(0,2),lake(114,-2),lake(176,-5),lake(246,-7),[610.9,1623]),
   lane(lake(59,0),lake(59,-41),lake(134,-44)),
   street(4.2,lake(114,-2),lake(114,35),lake(114,126)),

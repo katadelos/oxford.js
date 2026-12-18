@@ -185,7 +185,8 @@ function courts(s){
   for(let i=-4;i<=4;i++)opening(side,i*4.26,3.36,2.71,2.04,3)
   for(const x of [-6.2,6.2])opening(rink,x,2.75,2.27,2.17,3)
   door(rink,0,2.63,3.16)
-  house(965,-211,969.4,-229,6.39,4.78,2.23,stone,5)
+  // OS Cherwell plate, west limit of the block east of the lane.
+  house(976.2,-206,980.6,-224,6.39,4.78,2.23,stone,5)
   house(941.9,-254,934,-251.8,6.9,4.72,2.25,stone,2)
   house(978,-201.64,992,-211.34,6.89,5.1,2.07,stone,4)
   boundary([[941,-238],[962,-236],[981,-233],[985,-231]],1.49)

@@ -25,7 +25,7 @@ import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {waterRoads} from '../survey/canalSurvey.js'
-import {world,angle,aldatesLine,broad,newWalk} from '../survey/southRoads.js'
+import {world,angle,aldatesLine,broad,newWalk,postOfficeWalk} from '../survey/southRoads.js'
 import {lane,pavement,journey} from './routes.js'
 import * as THREE from 'three'
 
@@ -64,7 +64,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     const key=[style,vendor,passenger,!!route,market].join()
     const parts=outfits.get(key)??[]
     const pace=.78+.075*((seed>>>16)%13),wait=1.5+.42*(id*13%6)
-    const offset=route?place*2*((route.length-2)/pace+.8+wait):0
+    const run=route?(route.length-2)/pace:0
+    const offset=route?(place>=.5?run+.8+wait:0)+.4+(place*2%1)*run:0
     const umbrella=route&&!market&&!casework&&(seed>>14&3)!==0
     const slot=party?id-party.id:0
     people.push({id,x,z,heading,route,pace,wait,offset,parts,market,umbrella:umbrella&&!slot,casework,passenger,
@@ -176,26 +177,33 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     populate([lane(line,offset),lane(line,-offset)],count,false,offset>=.5)
   }
   function streetWalkers([line],count){
-    populate(footways.get(line),count,true,true)
+    for(const paths of footways.get(line))populate(paths,count/paths.length,true,true)
   }
   function populate(paths,count,paved,groups,market=false){
-    for(const points of paths){
+    for(const [index,points] of paths.entries()){
       const route=pavement(points,free,paved?onFootway:undefined,kerb)
       if(route.length<9)continue
       const n=Math.max(1,Math.round(route.length*count/24))
+      const spread=(index+.5)/paths.length-.5
+      let reverse=people.length%2===1
       for(let j=0;j<n;){
         const roll=people.length*.41421356%1
         const size=Math.min(n-j,!groups?1:roll<.07?3:roll<.27?2:1)
         const party=size>1?{id:people.length,size,file:0,reverse:1,check:0,squeeze:0}:null
-        const place=(j+size*.5-.25+.5*(people.length*.618034%1))/n
-        for(let k=0;k<size;k++)person(...points[0],0,false,route,j%2?1-place/2:place/2,market,false,party)
+        // Stagger neighbouring paths where forecourts taper to one walk.
+        const jitter=(people.length*.618034%1-.5)*.5/paths.length
+        const place=(j+size*.5+spread+jitter)/n
+        // Alternate parties, including after pairs. Start on the moving
+        // part of the journey so slow turns don't collect the end slots.
+        for(let k=0;k<size;k++)person(...points[0],0,false,route,reverse?1-place/2:place/2,market,false,party)
+        reverse=!reverse
         j+=size
       }
     }
   }
   for(const i of [0,2,3,4,5,6,8])streetWalkers(marketRoads[i],i===0||i===2?5:3)
   // Small conversations at opposite sides of Carfax and Broad Street.
-  for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,68.7,1.8],[304,220,.5]]){
+  for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,74.6,1.8],[304,220,.5]]){
     const [x,z]=world(a,b)
     person(x,z,h)
     person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
@@ -237,7 +245,11 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   walkers([[1686,-2210],[1721,-2160]],1.98,2)
   walkers([[1835,-509],[1919,-518],[2028,-526]],1.89,2)
   streetWalkers(broadCarriageway,3)
-  walkers(aldatesLine,5.74,2)
+  const west=lane(aldatesLine,z=>{
+    const [kerb,width]=postOfficeWalk(z)
+    return -Math.min(5.74,kerb+.17+width/2)
+  })
+  populate([lane(aldatesLine,z=>z>1010?5.74-(z-1010)*.015:5.74),west],2,false,true)
   for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
   walkers([[20,2259],[3,2278]],1.2,1)
   walkers([[-65,2382],[-43,2404]],1.46,1)
@@ -372,7 +384,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     if(!p.slot){
       const c=Math.cos(state.tangent),s=Math.sin(state.tangent)
       g.reverse=p.cos*c+p.sin*s<0?-1:1
-      if(time>=g.check&&(eye.x-state.x)**2+(eye.z-state.z)**2<58**2){
+      if(time>=g.check&&(eye.x-state.x)**2+(eye.z-state.z)**2<interactionRange**2){
         g.check=time+.19
         const x=state.x+.83*p.sin,z=state.z+.83*p.cos
         if(!roomFor(p,x-.49*c,z+.49*s)||!roomFor(p,x+.49*c,z-.49*s))g.squeeze=time+.95
@@ -392,7 +404,13 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       if(lag>.68){
         const step=clamp(distance-g.reverse*(lag-.5),0,p.route.length)
         at=p.route.at(step,eye)
-        if(lag>1.2)people[g.id].target=Math.min(people[g.id].target,1-smoothstep(lag,1.2,2.1))
+        // A passer can split a party in file. Let the front draw the
+        // passer forward while the rear catches up around the bend.
+        if(lag>1.2){
+          const pace=followingInFile(p)?.65:0
+          const lead=leader(p)
+          lead.target=Math.min(lead.target,1-(1-pace)*smoothstep(lag,1.2,2.1))
+        }
       }
     }
     const c=Math.cos(at.heading),s=Math.sin(at.heading)
@@ -448,7 +466,10 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
         if(followingInFile(p))continue
         if(ahead>.04||Math.abs(ahead)<=.04&&lead.id>leader(q).id){
           const pace=leader(q).speed*q.motion
-          lead.target=Math.min(lead.target,clamp((pace+1.55*(ahead-1.12))/lead.pace,0,1))
+          // Match pace before reaching the person in front. Vary the
+          // following distance so a slow walker doesn't form a tight file.
+          const gap=2.2+1.1*(lead.id*.618034%1)
+          lead.target=Math.min(lead.target,clamp((pace+1.15*(ahead-gap))/lead.pace,0,1))
         }
         continue
       }
@@ -553,13 +574,17 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
         if(p.baseX-q.baseX>2.5)break
         if(Math.abs(p.y-q.y)>.6||!p.route&&!q.route)continue
         const dx=p.x-q.x,dz=p.z-q.z,d2=dx*dx+dz*dz
-        if(d2>=.78**2)continue
-        // Allow opposing walkers to turn a shoulder at a narrow passage.
-        const clearance=p.sin*q.sin+p.cos*q.cos<-.72?.67:.78
+        if(d2>=1.45**2)continue
+        // Keep unrelated walkers apart along the line of travel, while
+        // retaining shoulder clearance for passing and companions.
+        const alignment=p.sin*q.sin+p.cos*q.cos
+        const file=p.route&&q.route&&alignment>.72&&leader(p)!==leader(q)
+        const lateral=Math.abs(dx*p.cos-dz*p.sin)
+        const clearance=file?1.45-.67*smoothstep(lateral,.2,.75):alignment<-.72?.67:.78
         const d=Math.sqrt(d2),gap=clearance-d
         if(gap<=0)continue
         const x=d?dx/d:p.cos,z=d?dz/d:-p.sin
-        const following=p.sin*q.sin+p.cos*q.cos>.72
+        const following=alignment>.72
         const yieldP=following?x*p.sin+z*p.cos<0:leader(p).id>leader(q).id
         const moveP=p.route&&!p.visit,moveQ=q.route&&!q.visit
         let a=!moveP?0:!moveQ?1:yieldP?.85:.15
@@ -580,6 +605,9 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   }
   // Kerb yielding and birds both need nearby positions, including walkers
   // behind the camera. Keep these independent of visibility and audio.
+  // Include the far end of a street viewed from above. Keep the sweep
+  // within the 100 m radius of the corrected pavement samples.
+  const interactionRange=90
   const crossing=[],near=[],localPeople=[]
   const byX=(a,b)=>a.baseX-b.baseX||a.id-b.id
   function disturbance(x,y,z){
@@ -653,7 +681,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       bounds.center.set(p.x,p.y+.94,p.z)
       p.distance=eye.distanceTo(bounds.center)
       if(p.distance>240)continue
-      if(!p.passenger&&p.distance<54){
+      if(!p.passenger&&p.distance<interactionRange){
         p.tracked=p.lastFrame===frame-1
         p.baseX=p.tracked?p.lastX:p.x
         p.baseZ=p.tracked?p.lastZ:p.z
@@ -674,7 +702,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     }
     separate(near,dt)
     for(const p of localPeople){
-      if(p.route&&!p.visit&&p.distance<54){
+      if(p.route&&!p.visit&&p.distance<interactionRange){
         p.y=elevation(p.x,p.z)
         crossing.push(p)
       }
@@ -713,5 +741,6 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     }
     return casters
   }
-  return {animate,carts,disturbance,crowded,addDoors}
+  const walkingRoutes=()=>new Set(people.map(p=>p.route).filter(Boolean))
+  return {animate,carts,disturbance,crowded,addDoors,walkingRoutes}
 }

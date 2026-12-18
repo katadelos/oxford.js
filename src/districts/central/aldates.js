@@ -2,7 +2,8 @@ import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
 import {towerHill} from './towerHill.js'
-import {aldatesLine} from '../../survey/southRoads.js'
+import {recordFlag} from '../../survey/streetProfile.js'
+import {aldatesLine,angle,world,postOfficeWalk} from '../../survey/southRoads.js'
 // Coordinates in the Oxford survey frame. The Town Hall, St Aldate's tower
 // and the college ranges use EA surface heights above the adjacent terrain.
 export function aldates(s,deck) {
@@ -16,14 +17,20 @@ export function aldates(s,deck) {
       if(v<345||v>920)continue
       for(const d of [-1,1]){
         if((d<0?[474,517,566,594,631,650,695,751,803,863,907]:[400,592,665,779,837,906]).some(y=>Math.abs(v-y)<3.8))continue
-        const width=v<478?(d>0?8.6:5.9):v<511?(d>0?10:4.4):v<630?6:v<783?2.5:2
+        const [kerb,width]=d<0&&v<478?postOfficeWalk(v):
+          [4.74,v<478?8.6:v<511?(d>0?10:4.4):v<630?6:v<783?2.5:2]
+        const start=kerb+.17
         const slab=(off,h,w,len,col)=>s.box(u+d*off*Math.cos(a),h/2-.025,v-d*off*Math.sin(a),w,h,len,col,a)
+        if(recordFlag){
+          const off=d*(start+width/2)
+          recordFlag(...world(u+off*Math.cos(a),v-off*Math.sin(a)),a-angle-Math.PI/2,L/N-.019,width,-d,aldatesLine)
+        }
         const flags=Math.ceil(width/1.28)
-        for(let k=0;k<flags;k++)slab(4.91+(k+.5)*width/flags,.156,width/flags-.014,L/N-.019,['#afa591','#b1a792','#a89e8b','#b5aa95'][(i+j+3*k)%4])
-        slab(4.74,.178,.305,L/N-.013,'#98907e')
+        for(let k=0;k<flags;k++)slab(start+(k+.5)*width/flags,.156,width/flags-.014,L/N-.019,['#afa591','#b1a792','#a89e8b','#b5aa95'][(i+j+3*k)%4])
+        slab(kerb,.178,.305,L/N-.013,'#98907e')
         if(i%16===6) {
-          slab(4.44,.082,.31,.67,iron)
-          for(let k=-2;k<=2;k++)s.box(u+d*4.44*Math.cos(a)+k*.113*Math.sin(a),.067,v-d*4.44*Math.sin(a)+k*.113*Math.cos(a),.32,.021,.033,lead,a)
+          slab(kerb-.3,.082,.31,.67,iron)
+          for(let k=-2;k<=2;k++)s.box(u+d*(kerb-.3)*Math.cos(a)+k*.113*Math.sin(a),.067,v-d*(kerb-.3)*Math.sin(a)+k*.113*Math.cos(a),.32,.021,.033,lead,a)
         }
       }
     }

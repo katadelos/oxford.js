@@ -1,6 +1,8 @@
 import {raster} from '../core/raster.js'
 import {mobile} from '../core/device.js'
-import {projectAtlas} from '../landscape/terrain.js'
+import {mitres} from '../survey/streetProfile.js'
+import {extent} from '../data/heights.js'
+import {heightAt} from '../landscape/terrain.js'
 import {outlines,roads} from '../survey/plan.js'
 import * as T from 'three'
 import {grid,C,S,angle} from '../survey/southRoads.js'
@@ -31,36 +33,91 @@ const slots=Array.from({length:3},()=>({
 export const mapOpacity={value:0}
 const contours={value:0}
 
-const plots={value:0},overlay={value:null}
-function plotAtlas(){
+// Project the survey at display resolution. A city-sized texture loses
+// individual walls and kerbs as soon as the camera approaches a street.
+function plotOverlay(camera){
   const canvas=document.createElement('canvas')
-  canvas.width=mobile?1472:2944
-  canvas.height=mobile?1280:2560
+  canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
+  canvas.setAttribute('aria-hidden','true')
+  document.getElementById('view').after(canvas)
   const g=canvas.getContext('2d')
-  projectAtlas(g)
-  g.lineWidth=1.2
-  g.lineJoin='round'
-  function line(path,close){
-    g.beginPath()
-    for(const [x,z] of path)g.lineTo(x,z)
-    if(close)g.closePath()
-    g.stroke()
+  const view=new T.Matrix4(),previous=new T.Matrix4()
+  const a=new T.Vector4(),b=new T.Vector4()
+  const edges=[]
+  for(const [line,,,sections] of roads){
+    if(!sections)continue
+    const normals=mitres(line)
+    for(const side of [-1,1])edges.push(line.map(([x,z],i)=>{
+      const r=side*sections[i].width/2
+      return [x+r*normals[i][0],z+r*normals[i][1]]
+    }))
   }
-  g.strokeStyle='#bd2117'
-  for(const poly of outlines)line(poly,true)
-  g.strokeStyle='#075a96'
-  for(const [path] of roads)line(path,false)
-  const texture=new T.CanvasTexture(canvas)
-  texture.flipY=false
-  texture.colorSpace=T.SRGBColorSpace
-  return texture
+  // Split visible lines at the terrain grid and its NE–SW diagonals.
+  // A straight chord between endpoints would float over changes of grade.
+  const [west,north,step]=extent
+  const cuts=[],point=new T.Vector4()
+  function crossGrid(start,end){
+    for(let v=(Math.floor(Math.min(start,end)/step)+1)*step;v<Math.max(start,end);v+=step)
+      cuts.push((v-start)/(end-start))
+  }
+  let count=-1
+  function line(points,closed=false){
+    for(let i=closed?0:1;i<points.length;i++){
+      const [x,z]=points[i?i-1:points.length-1],[X,Z]=points[i]
+      a.set(x,heightAt(x,z),z,1).applyMatrix4(view)
+      b.set(X,heightAt(X,Z),Z,1).applyMatrix4(view)
+      if(a.w<camera.near&&b.w<camera.near)continue
+      if(a.w<camera.near)a.lerp(b,(camera.near-a.w)/(b.w-a.w))
+      if(b.w<camera.near)b.lerp(a,(camera.near-b.w)/(a.w-b.w))
+      if(a.x>a.w&&b.x>b.w||a.x< -a.w&&b.x< -b.w)continue
+      if(a.y>a.w&&b.y>b.w||a.y< -a.w&&b.y< -b.w)continue
+      g.moveTo((1+a.x/a.w)*canvas.width/2,(1-a.y/a.w)*canvas.height/2)
+      cuts.length=0
+      crossGrid(x-west,X-west)
+      crossGrid(z-north,Z-north)
+      crossGrid(x+z-west-north,X+Z-west-north)
+      cuts.sort((u,v)=>u-v)
+      for(const t of cuts){
+        const u=x+t*(X-x),v=z+t*(Z-z)
+        point.set(u,heightAt(u,v),v,1).applyMatrix4(view)
+        if(point.w>=camera.near)g.lineTo((1+point.x/point.w)*canvas.width/2,(1-point.y/point.w)*canvas.height/2)
+      }
+      g.lineTo((1+b.x/b.w)*canvas.width/2,(1-b.y/b.w)*canvas.height/2)
+    }
+  }
+  function draw(){
+    camera.updateMatrixWorld()
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    const w=Math.round(canvas.clientWidth*devicePixelRatio),h=Math.round(canvas.clientHeight*devicePixelRatio)
+    if(view.equals(previous)&&count===outlines.length&&canvas.width===w&&canvas.height===h)return
+    previous.copy(view)
+    count=outlines.length
+    if(canvas.width!==w)canvas.width=w
+    if(canvas.height!==h)canvas.height=h
+    g.clearRect(0,0,w,h)
+    g.lineWidth=1.25*devicePixelRatio
+    g.lineCap='round'
+    function stroke(color){
+      g.strokeStyle=color
+      g.stroke()
+      g.beginPath()
+    }
+    g.beginPath()
+    for(const poly of outlines)line(poly,true)
+    stroke('#bd2117')
+    for(const path of edges)line(path)
+    stroke('#007952')
+    for(const [path] of roads)line(path)
+    stroke('#075a96')
+  }
+  return {draw,remove:()=>canvas.remove()}
 }
 
 // Survey rasters are north-up, sampled after street registration.
 // Use the same local grid transform as the roads and model footprints.
 export function surveyShader(shader){
-  Object.assign(shader.uniforms,{plots,overlay,mapOpacity,contours})
-  let samplers='uniform sampler2D overlay;', layers=''
+  Object.assign(shader.uniforms,{mapOpacity,contours})
+  let samplers='', layers=''
   for(const [i,slot] of slots.entries()){
     for(const [key,type] of [['sheet','sampler2D'],['bounds','vec4'],['cherwell','bool']]){
       shader.uniforms[key+i]=slot[key]
@@ -79,7 +136,7 @@ export function surveyShader(shader){
       }
     `
   }
-  shader.fragmentShader=samplers+'uniform float plots,mapOpacity,contours;\n'+
+  shader.fragmentShader=samplers+'uniform float mapOpacity,contours;\n'+
     shader.fragmentShader.replace('#include <opaque_fragment>',`
       if(mapOpacity>0.){
         vec2 os=vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(survey.xz-vec2(-83.,58.));
@@ -90,12 +147,6 @@ export function surveyShader(shader){
         float relief=dot(outward,normalize(vec3(-.8,1.,.43)));
         paper*=mix(1.,clamp(.52+.61*relief,.46,1.04),smoothstep(.01,.24,1.-outward.y));
         outgoingLight=mix(outgoingLight,paper*.986,mapOpacity*(1.-smoothstep(.49,.5,edge)));
-        if(plots>0.){
-          uv=atlasUV(survey.xz);
-          vec4 ink=texture2D(overlay,uv);
-          if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))
-            outgoingLight=mix(outgoingLight,ink.rgb,ink.a);
-        }
       }
       float elevation=site.y+64.;
       float iso=1.-smoothstep(0.,max(.012,fwidth(elevation)),abs(mod(elevation+2.5,5.)-2.5));
@@ -115,6 +166,7 @@ export function surveyMap(scene,sun,renderer,camera){
   const button=$('survey'),blend=$('blend'),slider=$('mix'),output=$('percent')
   // Draw the actual terrain in isolation at 100%, independent of when
   // a district or moving object enters the scene or changes visibility.
+  let plots=false,overlay
   const surveyLayer=30
   scene.traverse(o=>{
     if(o.isLight||o.name==='Sky'||o.userData.groundLevels)o.layers.enable(surveyLayer)
@@ -189,9 +241,13 @@ export function surveyMap(scene,sun,renderer,camera){
   }
   function update(){
     const ready=!!sheets[0]
-    const pct=plots.value?100:Number(slider.value)
+    const pct=plots?100:Number(slider.value)
     output.value=ready?pct+'%':'Loading…'
     mapOpacity.value=blend.hidden||!ready?0:pct/100
+    if(!plots||blend.hidden){
+      overlay?.remove()
+      overlay=null
+    }
     const visible=mapOpacity.value<1
     if(sun.castShadow!==visible){
       camera.layers.set(visible?0:surveyLayer)
@@ -206,13 +262,7 @@ export function surveyMap(scene,sun,renderer,camera){
       clearTimeout(settle)
       wanted=[]
       sheets.forEach((_,i)=>release(i))
-      if(overlay.value){
-        overlay.value.dispose()
-        overlay.value.image.width=0
-        overlay.value=null
-      }
     }else{
-      if(plots.value&&!overlay.value)overlay.value=plotAtlas()
       wanted=[0]
       load()
     }
@@ -220,7 +270,7 @@ export function surveyMap(scene,sun,renderer,camera){
     update()
   }
   function showPlots(active){
-    plots.value=Number(active)
+    plots=active
     $('plots').setAttribute('aria-pressed',String(active))
     slider.disabled=active
     if(active){slider.dataset.previous=slider.value;slider.value=100}
@@ -228,9 +278,8 @@ export function surveyMap(scene,sun,renderer,camera){
     update()
   }
   $('plots').onclick=()=>{
-    if(!overlay.value)overlay.value=plotAtlas()
-    showPlots(!plots.value)
-    if(plots.value)$('plan').click()
+    showPlots(!plots)
+    if(plots)$('plan').click()
   }
   slider.oninput=update
   $('lines').onclick=()=>{
@@ -240,6 +289,10 @@ export function surveyMap(scene,sun,renderer,camera){
   let lastHeading,lastTilt
   return (pos,yaw,pitch,focus)=>{
     if(blend.hidden)return
+    if(plots&&mapOpacity.value===1){
+      overlay??=plotOverlay(camera)
+      overlay.draw()
+    }
     // Wait for a pan or flight to settle before requesting new insets.
     if(Math.hypot(focus.x-lastFocus.x,focus.z-lastFocus.z,pos.y-lastFocus.y)>5){
       lastFocus.set(focus.x,pos.y,focus.z)

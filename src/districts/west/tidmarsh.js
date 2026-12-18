@@ -91,7 +91,8 @@ export function tidmarsh(lots){
 
   // St Peter-le-Bailey's former school was bought from the parish in
   // 1897 (Oxford Archaeology, OXTL94). Its later advertising is omitted.
-  const school=range(-92.9,246.98,18.52,8.34,6.34,5.15,.143,brick,true)
+  // North wall follows the New Road frontage on the OS city plate.
+  const school=range(-92.9,250.15,18.52,8.34,6.34,5.15,.143,brick,true)
   for(const u of [-5.9,-2.24,2.24,5.9]){
     school.window(u,3.59,-4.17,2.17,3.39,3)
     school.box(u,1.31,-4.24,2.64,.17,.31,dress)

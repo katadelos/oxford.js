@@ -166,7 +166,8 @@ export function museumStreet(s){
       sash(g,0,11.84,1.05,1.42,true)
     }
   }
-  const lodge=face([414.02,-332.26],[421.16,-314.98])
+  // OS north plate, lodge west of Parks Road with entrance facing east.
+  const lodge=face([421.16,-314.98],[414.02,-332.26])
   shell(lodge,18.69,9.34,7.923,3.53,buff)
   door(lodge,-3.12,green)
   for(let j=0;j<2;j++)for(let i of [-2,-1,0,1,2])if(j||i!==-1)sash(lodge,i*3.119,2.079+j*3.681,1.542,2.095,true)

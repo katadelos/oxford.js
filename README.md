@@ -36,6 +36,37 @@ Open **Map** (**G**) to explore Oxford. Drag to pan and pinch or scroll to zoom.
 
 For the historic survey overlay, choose **More controls → OS map** (**M**).
 
+## Pavement review
+
+Run `make dev` and open [Pavement review](http://127.0.0.1:8000/?lint=pavements#carfax) in a desktop browser. The source viewer scans the full model before drawing. Filter by **Centre** to start with walkers inside solids. **Shoulder** means less than 23 cm from the walking line to a solid. Search by nearby viewpoint or enter survey metres such as [443, 198](http://127.0.0.1:8000/?lint=pavements&at=443,198#carfax) for sites within 50 m. Choose **Show site** for a daylight view. Use **M**, **Top view** and **Plot outlines** to compare against the OS map.
+
+The review queue and JSON are sorted by priority out of 100. [Start with scores of 90 or more](http://127.0.0.1:8000/?lint=pavements&min=90#carfax) or use the minimum score filter. Coordinate searches show the nearest match first. The score estimates the impact of a collision. Historical accuracy still needs review.
+
+| Contact | Base | Penetration | Width | Length | Score range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Centre | 70 | 0–15 | 0–10 | 0–5 | 70–100 |
+| Shoulder | 40 | 0–14 | 0–10 | 0–5 | 40–69 |
+| Paving only | 0 | 0 | 0–25 | 0–14 | 0–39 |
+
+Each component in `points` is rounded to whole points and added to give `score`. Penetration scales with the distance inside a solid for centre contacts, or the shortfall from 23 cm clearance for shoulder contacts, capped at 23 cm. Width scales with the largest fraction of a flag’s width reached by an obstruction (`widthFraction`). Length scales with the sampled length of affected paving (`affectedLength` in metres), capped at 6 m. Ties favour smaller walker gaps, then deeper paving intrusions.
+
+| Review | What to check first |
+| --- | --- |
+| Building | Projecting display, bay, wall, street furniture or missing footprint |
+| Pavement | Width or bearing where flags extend into the solid footprint |
+| Both | Footprint overlap with less than 46 cm left or an additional projection over 25 cm |
+| Route | Walking line and collision boundary where the pavement has little or no measured overlap |
+
+These are review suggestions. Verify the frontage and kerb against period evidence before editing. The lint samples clipped survey flags and registered hand-laid strips every 16 cm along and 8 cm across, reporting intrusions from 12 cm. It ignores isolated narrow fittings outside footprints unless a walker makes contact. It samples both directions of registered pedestrian journeys at up to 15 cm intervals against upright instanced boxes and cylinders at body height. Custom meshes, small details, crowd avoidance and unscripted detours can escape detection. Tapered posts and intentional thresholds can produce false positives.
+
+**Save JSON** exports the full list. For an unattended scan, use Node with the `playwright` package and its Chromium browser, or set `CHROME` to a local Chromium executable. No running server is needed.
+
+```sh
+node tools/lint-pavements.cjs > /tmp/oxford-pavements.json
+```
+
+The command prints counts to stderr and returns a nonzero status on scan failure. Each entry groups nearby hits over up to 12 m. `at` locates the worst walker contact or deepest intrusion in survey metres. `from` and `to` locate the first and last samples. `depth` and `footprintDepth` are maximum measured reaches into the paving, overall and within traced footprints respectively. Negative `walkerGap` means penetration. `streetIndex` refers to `streets` in `src/survey/plan.js`, `routeIndex` to the unique walking routes in population order and `along` to metres along that route. Indices can change when the model changes.
+
 ## Street life and sound
 
 Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Six carriage routes serve the centre and run out towards the station, Cowley Road, Woodstock Road and New Hinksey. Pedestrians walk alone, in pairs and in threes. They slow down behind other walkers and make room to pass. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.

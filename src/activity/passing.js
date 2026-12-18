@@ -15,9 +15,9 @@ export function passing(kerb,paved,free,traffic){
   }
 
   function begin(p,q,ahead,across,opposed,room,time){
-    if(p.passing||q.passing||p.visit||q.visit||!p.tracked||ahead<-.1||ahead>2.8)return
-    const speed=p.pace-q.pace
-    if(!opposed&&(p.party||q.party||speed<.18||ahead>2.15))return
+    if(p.passing||q.passing||p.visit||q.visit||!p.tracked||ahead<-.1||ahead>3.35)return
+    const speed=p.pace-q.pace*q.speed
+    if(!opposed&&(p.party||q.party||speed<.13||ahead>3.15))return
     const edge=p.onPaving?kerb(p.x,p.z,p.sin,p.cos):undefined
     // In an opposing pair the person already walking on the kerb side
     // makes the detour. The other keeps to the frontage.

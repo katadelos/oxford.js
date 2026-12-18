@@ -33,10 +33,17 @@ python3 tools/earth.py "Radcliffe Camera" --span 80 --above 15 --level 21 --view
 - Model the evidenced silhouette, bay spacing, materials, windows, inscriptions and shop use. Generic rows, repeated trades and distant massing remain provisional. Mark conjecture and avoid invented tenants.
 - Register roads through `src/survey/plan.js`. Trace footprints so `src/survey/plotscape.js` can exclude infill. Check `free` and `elevation` in `src/app.js` for walking, bridge decks and boundaries. Keep gateways passable. Follow the nearest viewpoint list and its conversion in `places` before adding a view.
 
+## Pavements and pedestrian clearance
+
+- For new work and alterations, trace both dotted kerbs on the OS sheet independently of the building fronts. Check where each line continues through bends and junctions. On Broad Street the carriageway widens while the pavements follow the frontages. Keep open forecourts, private setbacks and carriageway distinct. Note inferred edges where lettering or later revisions obscure them.
+- Use `profiledStreet` in `src/survey/streetProfile.js` for changing widths. Each row gives easting, southing, carriageway width between kerbs, then left and right footway widths including the 0.19 m kerb, looking along the line. Share junction coordinates with side streets. Let the profile drive paving and walking routes. Register hand-laid flags with `recordFlag` and keep their walking lines aligned.
+- Check walls, gates, bays, shop displays and railings at body height against the footprints and collision geometry. Correct the frontage, kerb or both according to the evidence. Check walkers in both directions, including groups passing at pinch points and spreading across wider flags.
+- Run `node tools/lint-pavements.cjs > /tmp/oxford-pavements.json` before and after changes (see README for setup). Review the affected stretch and adjacent junctions in `?lint=pavements` by survey coordinates. Scores prioritise inspection. Check centre contacts and the 23 cm shoulder clearance even when a score drops.
+
 ## Check and package scene changes
 
 Run `make dev` and open [Carfax](http://127.0.0.1:8000/#carfax) or the relevant viewpoint in a WebGL 2 browser.
 
-1. Press **M** and select **Top view**. Blend the OS sheet into the scene, then inspect at 100% with the model hidden. **Plot outlines** shows red footprints and blue road centres. Toggle it off to restore the blend. **Contours** marks five-metre intervals.
+1. Press **M** and select **Top view**. Blend the OS sheet into the scene, then inspect at 100% with the model hidden. **Plot outlines** shows red footprints, blue road and path centres, and green kerbs for profiled streets. Toggle it off to restore the blend. **Contours** marks five-metre intervals.
 2. Match the reference views from above and at pedestrian height. Inspect light, material scale, shop display depth, street furniture and sightlines. Select **Walk**, drag to look and use WASD to cross joins into adjacent districts. Check thresholds, collisions and changes of grade.
 3. Run `make build` and open `dist/index.html` directly to check the changed area offline. Check the GitHub Pages build at [dist/pages/](http://127.0.0.1:8000/dist/pages/) with `make dev` running. Both builds use the root `index.html` and source modules. Keep `dist/` out of version control. Regenerate survey data only when its inputs change, following the [README](README.md#optional-survey-preparation). Keep temporary outputs outside the project.

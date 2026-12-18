@@ -10,7 +10,8 @@ export function lane(line,offset){
   const offsets=mitres(line)
   return line.map(([x,z],i)=>{
     const [dx,dz]=offsets[i]
-    return world(x-dx*offset,z-dz*offset)
+    const d=typeof offset==='function'?offset(z):offset
+    return world(x-dx*d,z-dz*d)
   })
 }
 
@@ -87,7 +88,7 @@ export function pavement(points,free,onFootway,kerb){
   }
   return {...route,onFootway,free,at(d,eye){
     const raw=route.at(d)
-    if((raw.x-eye.x)**2+(raw.z-eye.z)**2>10000)return raw
+    if(eye&&(raw.x-eye.x)**2+(raw.z-eye.z)**2>10000)return raw
     const i=Math.min(count-1,Math.floor(d/stride)),t=d/stride-i
     const a=point(i),b=point(i+1)
     const heading=a.heading+t*Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))

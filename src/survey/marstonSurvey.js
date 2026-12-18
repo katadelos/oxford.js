@@ -11,7 +11,7 @@ export const marstonLink=[
   // NLS 25-inch east and Headington plates. Keep the northern kerb
   // past the brewery. Infer the older south edge at the later junction.
   profiledStreet([
-    [1564.8,469.43,9.3,2.1,2.2],[1578.5,464.1,9.1,2.6,2.6],
+    [1564.8,467.5,7.9,2.5,1.7],[1578.5,462.6,8,2.6,1.75],
     [1599,456,9.4,2.7,2.7],[1612,449.5,9.6,2.8,2.8],
     [1634,438,10.3,3,2.5],[1652.1,427.2,10.5,3.1,2.6],
     [1671,414.2,10.9,2.7,2.7],[1684.4,402,11.4,2.8,2.9],

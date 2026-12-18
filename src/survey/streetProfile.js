@@ -1,3 +1,8 @@
+// The source viewer can collect finished flag rectangles for pavement review.
+// Leave the collector unset during normal construction.
+export let recordFlag
+export function collectFlags(callback){recordFlag=callback}
+
 // Easting, southing, carriageway width and clear footways (including kerb)
 // on the left and right looking along the line. Keep the enclosing width
 // for spatial indexing. Each cross-section is perpendicular to the street.

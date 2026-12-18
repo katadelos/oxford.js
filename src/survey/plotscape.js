@@ -1,4 +1,4 @@
-import {drawStreet,mitres} from './streetProfile.js'
+import {drawStreet,mitres,recordFlag,profiledStreet} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -195,7 +195,7 @@ export function plotscape(scene){
   // Tramways Order 1886, route 11. St Aldate’s already has individual
   // flags and Folly Bridge carries its own rails above both channels.
   const aldatesTrack=[[...aldatesLine.slice(0,-3),[433.89,922]],9.2]
-  const bridgeApproach=[[[440.26,996],[443,1010],[448,1095]],9.2]
+  const bridgeApproach=profiledStreet([[440.26,996,9.2,1.94,1.94],[443,1010,9.2,1.94,1.94],[448,1095,7.6,1.4,2.3]],true)
   const rails=[cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
@@ -216,17 +216,23 @@ export function plotscape(scene){
     const [line,width,,sections]=street,osney=osneyRoads.includes(street)
     const walk=width?Math.min(2.26,width*.19):1.73
     const offsets=mitres(line)
-    // Route walkers along the actual flag centres, including the tapered
-    // approaches. Keep unpaved paths and hand-laid crossings independent.
-    const sides=[-1,1].map(k=>line.map(([a,b],i)=>{
+    const sides=[-1,1].map(k=>line.map((_,i)=>{
       const section=sections?.[i]
       const r=section?section.width/2:width/2
       const w=section?section[k<0?'left':'right']-.19:walk
       const offset=k*(r+.19+w/2)
-      const [dx,dz]=offsets[i]
-      return {kerb:k*(r+.095),offset,w,centre:world(a+dx*offset,b+dz*offset)}
+      return {kerb:k*(r+.095),offset,w}
     }))
-    if(width&&street!==aldatesTrack)footways.set(line,sides.map(side=>side.map(p=>p.centre)))
+    // Fan out across open forecourts and merge again at narrow returns.
+    // Keep a margin for shoulders and the two directions of travel.
+    if(width&&street!==aldatesTrack)footways.set(line,sides.map(side=>{
+      const lanes=side.some(p=>p.w>5)?[-1,1]:[0]
+      return lanes.map(lane=>side.map(({offset,w},i)=>{
+        const [a,b]=line[i],[dx,dz]=offsets[i]
+        const d=offset+lane*Math.max(0,w/2-1.35)
+        return world(a+dx*d,b+dz*d)
+      }))
+    }))
     for(let i=1;i<line.length;i++){
       const [a,b]=line[i-1],[A,B]=line[i]
       const near=[]
@@ -276,6 +282,7 @@ export function plotscape(scene){
           const u=x+t*dx,v=z+t*dz,w=startWidth+t*(endWidth-startWidth)
           const [X,Z]=world(u,v)
           if(!rail&&w>.2){
+            recordFlag?.(X,Z,turn,half*2,w,side,line)
             const flag=[X,Z,cos,sin,length/2,w/2,side]
             const r=Math.hypot(length,w)/2
             for(let m=Math.floor((X-r)/5);m<=Math.floor((X+r)/5);m++)for(let n=Math.floor((Z-r)/5);n<=Math.floor((Z+r)/5);n++){

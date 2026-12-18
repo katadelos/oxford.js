@@ -104,7 +104,11 @@ function centralView([,x,z,,height=1.7]){
   const [a,b]=grid(x,z)
   return a>100&&a<745&&b> -100&&b<535&&height<65
 }
-const staged=mobile&&centralView(places[linkedIndex()])
+// The local review tool needs every district and the full instance buffers
+// before the first frame applies distance culling.
+const review=import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
+  ?await import('../tools/pavements.js'):null
+const staged=!review&&mobile&&centralView(places[linkedIndex()])
 function complete(steps){
   let step
   do step=steps.next()
@@ -141,8 +145,11 @@ await loading('Laying out streets and terrain…')
 paving(s)
 traceBuildings(scene,s.footprints)
 const {inPlot,pavement,footways,kerb}=plotscape(scene)
+// Record static geometry before lighting replaces window batches and before
+// moving actors enter the scene.
+let streetSolids=review?.solids(scene)
 await loading('Adding people, fields and lighting…')
-const {animate,carts,disturbance,crowded,addDoors}=life(s,elevation,free,air.uniforms,footways,pavement,kerb)
+const {animate,carts,disturbance,crowded,addDoors,walkingRoutes}=life(s,elevation,free,air.uniforms,footways,pavement,kerb)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z,elevation(x,z)))return false
@@ -652,9 +659,20 @@ function linkedView(){
   visit(linkedIndex(),!last)
 }
 linkedView()
+if(review){
+  await loading('Checking pavements and pedestrian routes…')
+  review.inspect(streetSolids,walkingRoutes(),places,elevation,(x,z,heading,focus,near)=>{
+    setMode('orbit')
+    menu.selectedIndex=places.findIndex(([name])=>name===near)
+    nav.visit(x,z,elevation(x,z)+1.7,heading,-.09,0)
+    nav.controls.target.set(focus.x,elevation(focus.x,focus.z)+1.05,focus.z)
+    nav.controls.update()
+  })
+  streetSolids=null
+}
 let startEye
 addEventListener('hashchange',linkedView)
-renderer.setAnimationLoop(t=>{
+if(!review?.batch)renderer.setAnimationLoop(t=>{
   if(guide.open){audio.quiet();last=t;return}
   if(last)adaptResolution(t-last)
   else $('#loading')?.remove()

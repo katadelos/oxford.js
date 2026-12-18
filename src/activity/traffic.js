@@ -111,7 +111,7 @@ export function traffic(batches,elevation){
   }
   service(round([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
     ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),40,2.3,'Hythe Bridge to St Aldate’s')
-  service(round([[280,75.7],[298,73.5],[317,70.4],...broadCarriageway[0]],2.81),10,2.1,'Broad Street')
+  service(round(broadCarriageway[0],2.81),10,2.1,'Broad Street')
   // Turn short of Carfax on either side so the north-south round has
   // a clear crossing. The High continues over Magdalen Bridge to the Plain.
   service(round([...marketRoads[2][0].slice(1,-1),...upperHigh[0].slice(0,-1),

@@ -462,7 +462,7 @@ function villas(s){
     [[-47,-843],[-37,-825]]
   ])fence(s,line,1.18,ash)
   // Terrace-end boundaries return along the garden plots to Banbury.
-  fence(s,[[11,-714],[32,-719],[59,-727],[81,-734]],1.36,stock)
+  fence(s,[[18,-717],[32,-719],[59,-727],[81,-734]],1.36,stock)
   fence(s,[[-24,-803],[4,-814],[30,-821],[73,-832]],1.29,stock)
   fence(s,[[-2,-762],[37,-775],[77,-783]],1.32,stock)
   fence(s,[[54,-662],[70,-667],[79,-671]],1.41,stock)
