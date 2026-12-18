@@ -6,6 +6,7 @@ import numpy as np
 
 from heatmap import rasterise
 from oxfit import fit, masks
+from oxreference import reference_stamp
 from oxsession import lock, stamp
 
 
@@ -59,19 +60,20 @@ def iterate(session, bounds, source, limit, suggestions):
         if suggestions:
             candidates = fit(plan, box, limit)
             result.update({k: v for k, v in candidates.items() if k != "score"})
+        reference = list(map(list, reference_stamp(plan["plates"])))
         if state.exists():
             old = json.loads(state.read_text())
-            if old["score"]["bounds"] == box:
+            if old["score"]["bounds"] == box and old.get("reference") == reference:
                 result.update(
                     delta={
                         k: round(v - old["score"][k], 2)
                         for k, v in score.items()
-                        if isinstance(v, (float, int)) and old["score"][k] is not None
+                        if isinstance(v, (float, int)) and old["score"].get(k) is not None
                     },
                     removed=changes(old["rows"], rows, limit),
                     added=changes(rows, old["rows"], limit),
                 )
         pending = state.with_suffix(".tmp")
-        pending.write_text(json.dumps(dict(score=score, rows=rows)))
+        pending.write_text(json.dumps(dict(score=score, rows=rows, reference=reference)))
         pending.replace(state)
         return result

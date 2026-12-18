@@ -9,21 +9,13 @@ import cv2
 import numpy as np
 
 import subprocess
-from paths import ROOT, MAPS
+from paths import ROOT
+from oxreference import plate_masks, native_crop
+import oxnative
 
 
 def encode(image, ext, options=()):
     return base64.b64encode(cv2.imencode(ext, image, options)[1]).decode()
-
-
-def building_mask(image):
-    # Grey stipple test from prepare_buildings, on a common 2 px/m grid.
-    def count(test):
-        return cv2.boxFilter(test.astype("uint8"), cv2.CV_16U, (5, 5), normalize=False)
-
-    ink = (count(image < 224) >= 21) & (count((image > 123) & (image < 221)) >= 14)
-    solid = cv2.morphologyEx(ink.astype("uint8"), cv2.MORPH_OPEN, np.ones((5, 5), "uint8"))
-    return cv2.dilate(solid, np.ones((3, 3), "uint8"))
 
 
 def rasterise(model, polygon, *, accumulate=False):
@@ -44,32 +36,19 @@ def rasterise(model, polygon, *, accumulate=False):
             span[:] = 1
 
 
-def plate_masks(key, x, z, w, h):
-    image = cv2.imread(str(MAPS / (key + ".webp")), 0)
-    image = cv2.resize(image, (2 * w, 2 * h), interpolation=cv2.INTER_AREA)
-    mask = building_mask(image)
-    if key == "cherwell":
-        b, a = np.ogrid[: 2 * h, : 2 * w]
-        a = x + a / 2
-        b = z + b / 2
-        valid = (
-            ((a >= 1050) & (b >= -1600) & (b <= 150))
-            | ((a <= 1450) & (b <= -150))
-            | ((a >= 1450) & (a <= 2100) & (b >= 50))
-        )
-        image[~valid] = 255
-        mask[~valid] = 0
-    else:
-        valid = True
-    return image, mask, valid
+# Pixel centres within one metre on the shared 0.5 m grid.
+_y, _x = np.ogrid[-2:3, -2:3]
+DISC = (_x*_x + _y*_y <= 4).astype("uint8")
+
+
+def interior_mask(known):
+    return cv2.erode(known, DISC, borderValue=0)
 
 
 def discrepancies(model, survey, known):
-    y, x = np.ogrid[-2:3, -2:3]
-    disc = (x*x + y*y <= 4).astype("uint8")
-    interior = cv2.erode(known, disc, borderValue=0)
-    missing = survey & interior & (1 - cv2.dilate(model, disc))
-    excess = model & interior & (1 - cv2.dilate(survey, disc))
+    interior = interior_mask(known)
+    missing = survey & interior & (1 - cv2.dilate(model, DISC))
+    excess = model & interior & (1 - cv2.dilate(survey, DISC))
     return missing, excess, interior
 
 
@@ -89,23 +68,35 @@ def build(data):
         rasterise(model, (p - origin) * 2)
     survey = np.zeros_like(model)
     known = np.zeros_like(model)
+    unresolved = np.zeros_like(model)
     images = []
     for key, x, z, w, h in plates:
-        image, mask, valid = plate_masks(key, x, z, w, h)
+        image, mask, valid, unsure = plate_masks(key, x, z, w, h)
         i, j = 2 * ([x, z] - origin)
         survey[j : j + 2 * h, i : i + 2 * w] = mask
         known[j : j + 2 * h, i : i + 2 * w] = valid
+        unresolved[j : j + 2 * h, i : i + 2 * w] = unsure
         images.append([x, z, w, h, encode(image, ".webp", [cv2.IMWRITE_WEBP_QUALITY, 65])])
+        if key == "college":
+            a, b, A, B = native_crop()
+            k = oxnative.PPM
+            crop = oxnative.load()[k:-k, k:-k]
+            images.append([a, b, A-a, B-b, encode(crop, ".webp", [cv2.IMWRITE_WEBP_QUALITY, 95])])
 
     def totals(arr):
         return arr.reshape(size[1] // 25, 50, size[0] // 25, 50).sum((1, 3), dtype=np.int32)
 
-    area, reference, overlap, covered = map(totals, [model, survey, model & survey, known])
+    # Keep the full model inventory in cells beyond the mapped extent.
+    # Only cells entirely on the map can receive a match score.
+    area, reference, overlap, covered = map(totals, [model & ~unresolved, survey, model & survey, known])
+    excluded = totals(unresolved)
     # Compare across cell boundaries. A pixel counts as a definite discrepancy
     # only if the other mask is absent throughout its 1 m disc. Avoid scoring
     # margins where that search would extend outside the survey.
     missing, excess, interior = discrepancies(model, survey, known)
     gaps, extra, complete = map(totals, (missing, excess, interior))
+    # Exclusion for weak ink is local. Still reject incomplete sheet edges.
+    full = totals(interior_mask(known | unresolved))
     cells = []
     # A box has twelve edges. Use retained custom creases as fractional
     # pieces so a bespoke dome contributes even without instanced boxes.
@@ -118,14 +109,18 @@ def build(data):
         n, k = pieces.get((x, z), (0, 0))
         m, s, o = map(int, (area[j, i], reference[j, i], overlap[j, i]))
         detail = creases.get((x, z), 0)
-        if not n and not detail and max(m, s) < 40:
+        if not n and not detail and max(m, s) < 40 and not excluded[j, i]:
             continue
         score = n + 3 * k + round(detail / 12)
-        match = round(200 * o / (m + s)) if covered[j, i] == 2500 and max(m, s) >= 40 else None
-        comparable = match is not None and complete[j, i] == 2500
+        unknown = int(excluded[j, i])
+        enough = covered[j, i] + unknown == 2500 and covered[j, i] >= 2000
+        match = round(200 * o / (m + s)) if enough and max(m, s) >= 40 else None
+        comparable = match is not None and full[j, i] == 2500 and complete[j, i] > 0
         cells.append([x, z, score, match, n, k, m / 4, s / 4, o / 4, detail,
                       gaps[j, i] / 4 if comparable else None,
                       extra[j, i] / 4 if comparable else None])
+        if unknown or (comparable and complete[j, i] < 2500):
+            cells[-1].extend([unknown / 4, int(complete[j, i]) / 4])
     print(
         len(cells),
         "cells,",
@@ -140,12 +135,15 @@ def build(data):
         for i in range(0, model.shape[1], 1024):
             a = model[j : j + 1024, i : i + 1024]
             b = survey[j : j + 1024, i : i + 1024]
-            if not (a.any() or b.any()):
+            uncertain = unresolved[j : j + 1024, i : i + 1024] != 0
+            if not (a.any() or b.any() or uncertain.any()):
                 continue
             region = np.s_[j : j + 1024, i : i + 1024]
             gap, over = missing[region], excess[region]
             rgba = np.dstack([a * 240, (a & b) * 150, b * 250, (a | b) * known[region] * 190])
             errors = np.dstack([over * 240, over * 139 + gap * 54, gap * 238, (gap | over) * 235])
+            # PNG encoder uses BGRA. Amber means neither building nor clear ground.
+            rgba[uncertain] = errors[uncertain] = [0, 170, 245, 176]
             tiles.append(
                 [
                     int(origin[0] + i // 2),

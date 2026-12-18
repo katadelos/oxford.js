@@ -1,6 +1,5 @@
 """Compare local survey footprints in metres east and south, on heatmap's 0.5 m grid."""
 
-from functools import lru_cache
 import math
 
 from oxquery import compact
@@ -10,10 +9,6 @@ import numpy as np
 
 from heatmap import discrepancies, plate_masks, rasterise
 from lint_alignment import detect, windows
-
-
-# Successive edits share the survey, never the model.
-plate = lru_cache(maxsize=3)(plate_masks)
 
 
 def xy(p):
@@ -39,6 +34,7 @@ def masks(data, bounds, padding):
     origin = np.array([a, b]) / 2
     survey = np.zeros((B - b, A - a), "B")
     known = np.zeros_like(survey)
+    unresolved = np.zeros_like(survey)
     image = np.full_like(survey, 255)
     for key, x, y, w, h in data["plates"]:
         left, top = max(a, 2 * x), max(b, 2 * y)
@@ -47,9 +43,9 @@ def masks(data, bounds, padding):
             continue
         src = np.s_[top - 2 * y : bottom - 2 * y, left - 2 * x : right - 2 * x]
         dst = np.s_[top - b : bottom - b, left - a : right - a]
-        pixels, mask, valid = plate(key, x, y, w, h)
+        pixels, mask, valid, unsure = plate_masks(key, x, y, w, h)
         image[dst], survey[dst] = pixels[src], mask[src]
-        known[dst] = valid if valid is True else valid[src]
+        known[dst], unresolved[dst] = valid[src], unsure[src]
 
     # Counts retain shared walls when considering the removal of one range.
     counts = np.zeros_like(survey, dtype=np.uint16)
@@ -86,6 +82,8 @@ def masks(data, bounds, padding):
         missing_m2=area(missing) if complete else None,
         excess_m2=area(excess) if complete else None,
     )
+    if area(unresolved):
+        result["unresolved_m2"] = area(unresolved)
     return result, origin, image, survey, counts, known, outlines
 
 

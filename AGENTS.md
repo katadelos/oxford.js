@@ -27,6 +27,12 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_module
 6. Compare `./oxford score --district new-botley --compare HEAD` and `./oxford lint --district new-botley --regressions --compare HEAD`. Use the same bounds before and after. Dice measures overlap with detected OS building ink. Missing and excess areas allow 1 m tolerance. Inspect outstanding issues with `./oxford lint --module west/botleySouth` or `./oxford lint --changed`. The latter scopes to the bounding box of changed geometry against HEAD or the supplied local revision, falling back to traced modules for unchanged geometry. Use explicit bounds for shared builders or widely separated edits. Check road gaps, water drops and bridge clearance in context, especially at gates, locks and weirs.
 7. Capture matching cameras with `./oxford render --place new-botley --views street,reverse,plan,oblique,os,plots --span 120 --compare HEAD -o /tmp/botley.png`. Use `--compare earth` for plan and oblique references. Keep outputs outside the repository. Complete the interactive checks below.
 
+### Reading the OS reference
+
+Use `./oxford fit --bounds -68 490 46 575 --limit 3` for the Paradise Square sheet join. The atlas, `survey`, `score`, `fit` and `iterate` share map-only polygons in `.cache/oxford/references`. Changes to map inputs or extraction code refresh that cache and reset the iteration comparison. No network access is needed for normal scoring.
+
+Grey stipple and diagonal hatching have different detectors. Check amber areas in the atlas against the original sheet before adjusting a frontage. `unresolved_m2` is excluded from both sides of the score, and `comparable_m2` excludes the surrounding 1 m margin for missing and excess area. A low score can still indicate a sheet join, lettering, an untraced structure or a difference in date. Run `python3 tools/oxnative.py` to check the registered Paradise Square crop against six independent patches of the college inset. This measures relative alignment only.
+
 ### Fast edit loop
 
 Run `./oxford iterate --district new-botley` before the first edit and after each save. Use `--at -1100 345 --radius 60` for a smaller window. Add `--fit --limit 3` to request geometry suggestions in the same pass. Keep bounds fixed for comparable deltas. `--module west/botleySouth` follows the module's footprint extent and starts a new comparison when the extent changes.

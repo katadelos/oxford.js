@@ -1,0 +1,141 @@
+"""Map-only reference polygons in the common half-metre survey grid."""
+
+from functools import lru_cache
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import cv2
+import numpy as np
+
+from paths import MAPS, ROOT
+import oxhatch
+import oxnative
+
+
+def building_mask(image):
+    # Grey stipple test from prepare_buildings, on a common 2 px/m grid.
+    def count(test):
+        return cv2.boxFilter(test.astype("uint8"), cv2.CV_16U, (5, 5), normalize=False)
+
+    ink = (count(image < 224) >= 21) & (count((image > 123) & (image < 221)) >= 14)
+    solid = cv2.morphologyEx(ink.astype("uint8"), cv2.MORPH_OPEN, np.ones((5, 5), "uint8"))
+    return cv2.dilate(solid, np.ones((3, 3), "uint8"))
+
+
+def native_crop():
+    # Leave the printed border and one metre of processing margin out.
+    a, b, A, B = oxnative.BOUNDS
+    return a + 1, b + 1, A - 1, B - 1
+
+
+def extract(key, x, z, w, h):
+    raw = cv2.imread(str(MAPS / (key + ".webp")), 0)
+    image = cv2.resize(raw, (2 * w, 2 * h), interpolation=cv2.INTER_AREA)
+    mask = building_mask(image)
+    unsure = np.zeros_like(mask)
+    # Protect the northern stipple up to the printed rule on XXXIII.15.
+    # Its measured crossing goes from b≈509 at a=-100 to b≈497 at a=1000.
+    # This differs from the horizontal inset boundary in the viewer.
+    south = 508.2 - .011 * (x + (np.arange(w * 2) + .5) / 2)
+    if z + h > south.min() and raw.shape[1] >= 2 * w:
+        region, solid, uncertain = oxhatch.extract(raw, raw.shape[1] / w)
+
+        def resize(src):
+            return cv2.resize(src.astype("f"), (2 * w, 2 * h), interpolation=cv2.INTER_AREA) >= .5
+
+        use = resize(region) & (z + (np.arange(h * 2)[:, None] + .5) / 2 > south)
+        # Parallel drains, field boundaries and rail tracks can trigger
+        # the frequency test. Switch only coherent neighbourhoods with
+        # at least 4% enclosing building fill, measured from ink alone.
+        fill = resize(solid)
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(use.astype("B"))
+        area = np.bincount(labels[fill & use], minlength=n)
+        supported = area >= .04 * stats[:, cv2.CC_STAT_AREA]
+        use &= supported[labels]
+        mask[use] = fill[use]
+        unsure[use] = resize(uncertain)[use]
+
+    if key == "college":
+        raw = oxnative.load()
+        ppm = oxnative.PPM
+        _, solid, uncertain = oxhatch.extract(raw, ppm)
+        a, b, A, B = native_crop()
+        dst = np.s_[2*(b-z):2*(B-z), 2*(a-x):2*(A-x)]
+
+        def downsample(field):
+            return cv2.resize(field[ppm:-ppm, ppm:-ppm], (2*(A-a), 2*(B-b)), interpolation=cv2.INTER_AREA)
+
+        image[dst] = downsample(raw)
+        # The two samplings of the same print resolve fine strokes
+        # differently. Accept native wall edges when supported nearby.
+        # Isolated conflicts (e.g. lettering) stay out of the score.
+        fine = downsample(solid.astype("f"))
+        coarse = mask[dst].copy()
+        edge = cv2.dilate(coarse, np.ones((3, 3), "B"))
+        agreed = (fine >= .5) & (edge != 0)
+        agreed |= (coarse != 0) & (fine >= 1/3)
+        disputed = ((coarse != 0) | (fine >= .5)) & ~agreed
+        mask[dst] = agreed
+        unsure[dst] = disputed | (downsample(uncertain.astype("f")) >= .5)
+
+    if key == "cherwell":
+        b, a = np.ogrid[: 2 * h, : 2 * w]
+        a = x + a / 2
+        b = z + b / 2
+        valid = (
+            ((a >= 1050) & (b <= 150) & (b >= -1600))
+            | ((a <= 1450) & (b <= -150))
+            | ((a >= 1450) & (a <= 2100) & (b >= 50))
+        )
+        image[~valid] = 255
+        mask[~valid] = 0
+        unsure[~valid] = 0
+    else:
+        valid = np.ones_like(mask)
+    mask[unsure != 0] = 0
+    return image, mask, valid.astype("B") - unsure, unsure
+
+
+def reference_stamp(plates):
+    # One stamp per input rather than per scene. Rebuilding a district
+    # must never invalidate survey work, or vice versa.
+    sources = [Path(__file__), Path(oxhatch.__file__)]
+    if any(name == "college" for name, *_ in plates):
+        sources.extend([Path(oxnative.__file__), oxnative.PATH])
+    sources.extend(MAPS / (name + ".webp") for name, *_ in plates if name != "wide")
+    return tuple((info.st_mtime_ns, info.st_size) for info in map(Path.stat, sources))
+
+
+def plate_masks(key, x, z, w, h):
+    args = (key, x, z, w, h)
+    return cached_plate(args, reference_stamp([args]))
+
+
+@lru_cache(maxsize=3)
+def cached_plate(args, stamp):
+    # Store integer rings (including holes) without geometric simplification.
+    # Both the CLI and atlas fill the same polygons. No model enters this cache.
+    folder = ROOT / ".cache/oxford/references"
+    folder.mkdir(exist_ok=True, parents=True)
+    path = folder / (args[0] + ".npz")
+    signature = np.array([*args[1:], *np.ravel(stamp)], dtype=np.int64)
+    if path.exists():
+        with np.load(path) as ref:
+            if np.array_equal(ref["stamp"], signature):
+                image = ref["image"]
+                mask = np.zeros_like(image)
+                if len(ref["ends"]):
+                    rings = np.split(ref["points"], ref["ends"][:-1])
+                    cv2.fillPoly(mask, rings, 1)
+                known, unsure = (np.unpackbits(ref[key], count=image.size).reshape(image.shape)
+                                 for key in ("known", "unsure"))
+                return image, mask, known, unsure
+
+    image, mask, known, unsure = extract(*args)
+    rings, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    points = np.concatenate(rings) if rings else np.empty((0, 1, 2), "i")
+    with NamedTemporaryFile(dir=folder, delete=False) as temp:
+        np.savez(temp, stamp=signature, image=image, known=np.packbits(known), unsure=np.packbits(unsure),
+                 points=points, ends=np.cumsum([len(ring) for ring in rings], dtype=np.int32))
+    Path(temp.name).replace(path)
+    return image, mask, known, unsure

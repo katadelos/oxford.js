@@ -47,10 +47,11 @@ label span{float:right;font-variant-numeric:tabular-nums}
 <output id="details">Click any square to inspect it.</output>
 <details><summary>How scores work</summary>
 <p>Complexity adds one point per piece, three per distinct shape and one per twelve retained custom mesh edges. Scores are uncapped. The colour scale expands the lower values. Each piece counts in its centre square. Shape combines geometry type and dimensions rounded to 10 cm.</p>
-<p>OS match is twice the common building area divided by the combined areas of the model and the map, measured at 0.5 m resolution. Cells need full sheet coverage and at least 10 m² of footprint on one side.</p>
-<p>The differences layer highlights footprint pixels more than 1 m from the nearest pixel in the other mask. Next ranks visible scored squares by this area, skipping incomplete map edges. The view match pools footprint areas across scored squares whose centres are visible.</p>
+<p>OS match is twice the common building area divided by the combined areas of the model and the map, measured at 0.5 m resolution. Cells need full sheet coverage, at least 80% resolved area and 10 m² of footprint on one side. Amber marks unresolved ink in comparison and difference views. Neither side scores there.</p>
+<p>The differences layer highlights footprint pixels more than 1 m from the nearest pixel in the other mask. Next ranks visible scored squares by this area, skipping incomplete map edges and the 1 m margin around unresolved ink. The view match pools footprint areas across scored squares whose centres are visible.</p>
 <p>Check the comparison layer for misread text, hatching, registration errors and later revisions. Model outlines can include walls and omit untraced structures.</p>
 </details>
+<p><small>Registered greyscale crop of <a href="https://maps.nls.uk/view/106017510">Oxfordshire XXXIX.3</a> (1898 revision). Reproduced with the permission of the National Library of Scotland, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small></p>
 </aside>
 <main><canvas></canvas>
 <nav><button id="measure" aria-pressed="false">Measure</button> <button id="fit">All Oxford</button> <button id="less" aria-label="Zoom out">−</button> <button id="more" aria-label="Zoom in">+</button></nav>
@@ -303,13 +304,15 @@ function select(a,b){
   const info=$('details')
   info.textContent='Near '+place[0]+' · '+i*25+', '+j*25+' m'
   if(cell){
-    const [,,heat,match,n,k,m,s,o,detail,gap,extra]=cell
+    const [,,heat,match,n,k,m,s,o,detail,gap,extra,unknown,comparable]=cell
     const percent=area=>area?Math.round(100*o/area)+'%':'—'
     const fit=match==null?[]:[
       ['OS area covered',percent(s)],['Model inside OS',percent(m)],
       ['OS only',s-o+' m²'],['Model only',m-o+' m²']]
+    if(unknown)fit.push(['Unresolved ink',unknown+' m²'])
+    if(comparable!=null)fit.push(['Compared beyond 1 m',comparable+' m²'])
     if(gap!=null)fit.push(['OS only beyond 1 m',gap+' m²'],['Model only beyond 1 m',extra+' m²'])
-    for(const [label,value] of [['Complexity',heat.toLocaleString('en-GB')],['OS match',match==null?'Unscored':match+'/100'],...fit,['Pieces / shapes',n+' / '+k],['Custom edges',detail],['Model area',m+' m²'],['Detected OS area',s+' m²'],['Shared area',o+' m²']]){
+    for(const [label,value] of [['Complexity',heat.toLocaleString('en-GB')],['OS match',match==null?'Unscored':match+'/100'],...fit,['Pieces / shapes',n+' / '+k],['Custom edges',detail],[unknown?'Resolved model area':'Model area',m+' m²'],['Detected OS area',s+' m²'],['Shared area',o+' m²']]){
       const row=document.createElement('div'),v=document.createElement('b')
       row.className='row';v.textContent=value;row.append(label,v);info.append(row)
     }
@@ -321,7 +324,7 @@ $('mode').onchange=()=>{
   $('labels').parentElement.hidden=k>=2
   $('ramp').style.background='linear-gradient(90deg,'+[colours,matches,['#008bf0','#f096fa','#fa0000'],['#008bf0','#fffdf8','#ee3600']][k].join(',')+')'
   $('legend').replaceChildren(...[['0','650','2,600',maximum.toLocaleString('en-GB')],['0 · No overlap','100 · Exact'],['Model only','Shared','OS only'],['Model only','Over 1 m','OS only']][k].map(t=>Object.assign(document.createElement('small'),{textContent:t})))
-  $('hint').textContent=['Drag to pan and scroll to zoom. Grey squares have no scored detail.','Uncoloured squares have insufficient evidence. Zoom in to inspect the scores.','Blue shows the model, pink the overlap and red the estimated OS footprint.','Blue extends beyond the OS footprint. Red marks possible omissions. Check the sheet for lettering or later changes.'][k]
+  $('hint').textContent=['Drag to pan and scroll to zoom. Grey squares have no scored detail.','Uncoloured squares have insufficient evidence. Zoom in to inspect the scores.','Blue shows the model, pink the overlap and red the estimated OS footprint. Amber is unresolved.','Blue extends beyond the OS footprint. Red marks possible omissions. Amber is unresolved. Check the sheet for lettering or later changes.'][k]
   schedule()
 }
 for(const key of ['opacity','ink','labels'])$(key).oninput=schedule
