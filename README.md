@@ -67,6 +67,22 @@ node tools/lint-pavements.cjs > /tmp/oxford-pavements.json
 
 The command prints counts to stderr and returns a nonzero status on scan failure. Each entry groups nearby hits over up to 12 m. `at` locates the worst walker contact or deepest intrusion in survey metres. `from` and `to` locate the first and last samples. `depth` and `footprintDepth` are maximum measured reaches into the paving, overall and within traced footprints respectively. Negative `walkerGap` means penetration. `streetIndex` refers to `streets` in `src/survey/plan.js`, `routeIndex` to the unique walking routes in population order and `along` to metres along that route. Indices can change when the model changes.
 
+## Terrain and building review
+
+Run all three checks against the finished static scene with the Playwright setup above.
+
+```sh
+node tools/lint-pavements.cjs --city > /tmp/oxford-city.json
+```
+
+The command prints coverage and leading sites to stderr. The JSON contains `coverage`, `findings` grouped by check and `shells` with plan polygons. Survey coordinates are metres east and south of E451000 N206500. The nearest viewpoint can be some distance from the finding. Use `at` for the exact sample. Scores out of 100 rank inspection priority. Each site retains the strongest hit within 12 m for terrain or 6 m for buildings.
+
+- **Terrain** compares the middle walking elevation to the mean of two flanking samples on roads, paths, cross-sections, flags and walking routes. It requires at least 23 cm deviation and 12% grade. Deviation contributes 55 points, grade 30 and the smaller change on either side 15. Compare `groundDeviation` with `deviation` to identify deck or surface effects. Cross-sections and flag probes can extend beyond a bridge edge and receive a penalty when the surface diverges from the terrain.
+- **Grounding** samples exposed rigid shell perimeters at intervals of at most 50 cm. It flags apparent unsupported gaps from 15 cm and ground rising at least 80 cm above the median exposed perimeter level. Peak discrepancy contributes 60 points, affected length 25 and footprint evidence up to 15. Inspect cellars, arches, piers and adjoining levels before changing foundations.
+- **Intersections** clips oriented rectangles and tests common above-ground height. Shared area contributes 30 points, penetration 20, fraction of the smaller plan 20, common height 15 and footprint evidence up to 15. Nested, perpendicular and shared-level joins receive lower priority. Separate boxes can represent parts of the same structure.
+
+Building checks use upright instanced boxes at least 2 m across both axes, 10 m² in plan and 2.6 m tall near ground level. Thin wall assemblies, roofs, curved and custom meshes may be missed. Invalid box transforms and footprints are counted separately. Shell and footprint indices refer to this run only.
+
 ## OS kerb alignment
 
 Use the same Playwright setup as the pavement scan, plus Python with NumPy and OpenCV. Run from the project root.
@@ -197,3 +213,15 @@ make build
 ```
 
 Survey coordinates use British National Grid metres east and south of E451000 N206500. The Ordnance Survey 25-inch sheets supplied by the National Library of Scotland include revisions after 1897. Elevation and land cover use Environment Agency LiDAR composite data under the Open Government Licence v3.0.
+
+## Modelling atlas
+
+The separate [Modelling atlas and city lints](https://github.com/katadelos/oxford.js/actions/workflows/modelling.yml) workflow runs on changes to the viewer, survey inputs or tools on `main`, and on manual dispatch. Download and extract the **oxford-modelling** artifact for the offline `heatmap.html` and the three scored checks in `oxford-city.json`. The Pages build runs independently.
+
+Run `python3 tools/heatmap.py` with the alignment lint dependencies. Open `dist/heatmap.html` directly in a browser. The standalone file embeds the local OS sheets and scores. Use `-o` for another output path. For repeated analysis, save `node tools/lint-pavements.cjs --complexity > /tmp/complexity.json` and pass `--geometry /tmp/complexity.json` to the generator.
+
+Choose a viewpoint or pan and zoom. Click a 25 m square for its scores and area measurements. Complexity adds one point per static piece, three per distinct combination of geometry and dimensions, and one per twelve retained custom mesh edges. Piece centres and edge midpoints determine cell membership. The colour ramp uses unequal intervals to distinguish sparse districts and the most elaborate towers without clipping scores. The score measures density and variety. Repeated details, street furniture and the modelling technique affect it.
+
+Enable **3D wireframe** to project structural elements, roofs and custom mesh edges above the map. Shift-drag to rotate and tilt, or use the sliders. Zoom in for more detail. The model uses local ground heights above a flat map and omits small fittings. Overlay opacity, wire opacity and score visibility are independent. Scores remain anchored to the ground grid.
+
+OS footprint match measures spatial overlap at 0.5 m resolution using the Dice coefficient. It requires full detail sheet coverage and at least 10 m² of detected or traced footprint. Compare the masks against the original map with the opacity slider. Grey stipple detection can miss hatched buildings or include lettering. Survey outlines can omit untraced structures or include boundary walls. Allow for sheet revisions and registration errors when reviewing a poor match.

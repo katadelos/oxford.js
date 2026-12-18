@@ -16,13 +16,23 @@ async function main(){
       if(!file.startsWith(root+path.sep))return route.abort()
       return route.fulfill({path:file})
     })
-    const geometry=process.argv.includes('--geometry')
-    await page.goto('http://localhost/index.html?lint=pavements&format='+(geometry?'geometry':'json')+'#carfax')
-    const result=await page.locator('body > pre,#loading button:not([hidden])').evaluate(node=>{
+    const format=['city','geometry','complexity'].find(name=>process.argv.includes('--'+name))??'json'
+    await page.goto('http://localhost/index.html?lint=pavements&format='+format+'#carfax')
+    const raw=await page.locator('body > pre,#loading button:not([hidden])').evaluate(node=>{
       if(node.tagName!=='PRE')throw Error(node.parentElement.innerText)
-      return JSON.parse(node.textContent)
+      return node.textContent
     })
-    if(geometry){process.stdout.write(JSON.stringify(result));return}
+    if(format==='geometry'||format==='complexity'){process.stdout.write(raw);return}
+    const result=JSON.parse(raw)
+    if(format==='city'){
+      console.error(result.coverage)
+      for(const [name,sites] of Object.entries(result.findings)){
+        console.error(name,sites.length,'sites,',sites.filter(s=>s.score>=90).length,'scoring 90+')
+        for(const s of sites.slice(0,5))console.error(s.score,s.near,s.at.join(','),s.reason)
+      }
+      process.stdout.write(JSON.stringify(result,null,2)+'\n')
+      return
+    }
     const {flags,routes,issues}=result
     const centres=issues.filter(q=>q.walker==='Centre').length
     const urgent=issues.filter(q=>q.score>=90).length

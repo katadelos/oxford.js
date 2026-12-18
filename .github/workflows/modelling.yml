@@ -1,0 +1,49 @@
+name: Modelling atlas and city lints
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'lib/**'
+      - 'tools/**'
+      - 'index.html'
+      - '.github/workflows/modelling.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install survey dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+          python -m pip install -r tools/requirements.txt
+      - name: Check terrain, grounding and intersections
+        run: |
+          mkdir -p dist
+          node tools/lint-pavements.cjs --city > dist/oxford-city.json
+      - name: Generate standalone modelling atlas
+        run: python tools/heatmap.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oxford-modelling
+          path: |
+            dist/heatmap.html
+            dist/oxford-city.json
+          if-no-files-found: error
