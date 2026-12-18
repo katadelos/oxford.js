@@ -2,7 +2,9 @@ import {tree} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {world} from '../survey/southRoads.js'
-import {playingSurface,surveyPoint} from '../landscape/terrain.js'
+import {parcel} from '../landscape/cover.js'
+import {cricket} from '../landscape/pitches.js'
+import {surveyPoint} from '../landscape/terrain.js'
 
 // Metres from SP 51000 06500. OS 25-inch walks, with the later High
 // Bridge, northern lily pond, science laboratories and Rhodes Pavilion omitted.
@@ -52,58 +54,16 @@ const D=[-1,1],pi=Math.PI,cream='#e5dcc2',stone='#bdad8b',tile='#92452f',brick='
   dark='#403731',glass='#37494b',iron='#353a37',green='#385347',gold='#c79f58',slate='#555659'
 
 function parkRandom(){
-  let seed=1881
+  let seed=239189157 // Tree placement, independent of the turf texture.
   return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
-// The field uses the terrain's own grid and triangle diagonals. The alpha
-// openings expose the surveyed gravel paths, including their rounded joins.
-function fieldSheet(random=parkRandom()){
-  const canvas=document.createElement('canvas')
-  canvas.width=1792;canvas.height=1472
-  const g=canvas.getContext('2d')
-  g.setTransform(2,0,0,2,-320,2320)
-  function trace(points){
-    g.beginPath()
-    for(const [x,z] of points)g.lineTo(x,z)
-  }
-  const outline=new Path2D()
-  for(const [x,z] of [[181,-787],[183,-798],[270,-841],[382,-898],[462,-943],[566,-1026],
+function playingFields(s){
+  parcel([[181,-787],[183,-798],[270,-841],[382,-898],[462,-943],[566,-1026],
     [657,-1092],[734,-1141],[778,-1150],[788,-1098],[782,-1030],[783,-976],
     [798,-922],[821,-880],[857,-844],[891,-792],[928,-738],[956,-697],
     [981,-643],[993,-589],[946,-570],[809,-516],[745,-478],[663,-444],
-    [564,-511],[558,-639],[282,-639],[254,-673],[212,-721]])
-    outline.lineTo(x,z)
-  g.fillStyle='#819255';g.fillRect(160,-1160,896,736)
-  for(let i=0;i<4700;i++){
-    g.beginPath()
-    g.ellipse(160+random()*896,-1160+random()*672,4+22*random(),2+13*random(),random()*pi,0,pi*2)
-    g.fillStyle=i%3?'#364b2112':'#dad07a22';g.fill()
-  }
-  g.save();g.translate(542,-815);g.rotate(-.542)
-  g.beginPath();g.ellipse(0,0,76,78,0,0,2*pi);g.clip()
-  for(let j=-14;j<14;j++){
-    g.fillStyle=j%2?'#83994e':'#7d934a'
-    g.fillRect(6*j,-78,6.04,156)
-  }
-  g.fillStyle='#a6aa61';g.fillRect(-10,-13,20,26)
-  g.fillStyle='#b8ad70';g.fillRect(-1.65,-11.3,3.3,22.6)
-  g.restore()
-  g.lineCap=g.lineJoin='round';g.globalCompositeOperation='destination-out'
-  for(const [line,width] of parksRoads){
-    trace(line);g.lineWidth=width+.37;g.stroke()
-  }
-  g.globalCompositeOperation='destination-in'
-  g.fillStyle='black';g.fill(outline)
-  const pixels=g.getImageData(0,0,canvas.width,canvas.height)
-  for(let j=0;j<pixels.data.length;j+=4){
-    const v=(random()-.5)*27
-    for(let c=0;c<3;c++)pixels.data[j+c]+=v
-  }
-  g.putImageData(pixels,0,0)
-  return canvas
-}
-function playingFields(s,random){
-  playingSurface(s,fieldSheet(random),[-136,-1480,254,230],[160,-1160,896,736],.027,.49,fieldSheet)
+    [564,-511],[558,-639],[282,-639],[254,-673],[212,-721]],{colour:'#819255',height:.13})
+  cricket(542,-815,-.542,76,78,6,false)
   const wicket=placed(s,542,-815,.542,0)
   for(const k of D){
     for(const i of [-1,0,1])wicket.cyl(i*.096,.367,k*10.058,.017,.02,.729,cream,7)
@@ -282,7 +242,7 @@ function observatory(s){
 
 export function universityParks(s){
   const random=parkRandom()
-  playingFields(s,random)
+  playingFields(s)
   pavilion(s)
   lodge(s,184.41,-790.08,0,true)
   lodge(s,822.55,-515.89,-1.112,false)

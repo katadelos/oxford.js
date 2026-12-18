@@ -35,7 +35,7 @@ export function graphics(renderer,air,resize,surfaces){
       return [Math.min(max,Math.max(minimum,max*floor)),max]
     },
     render(scene,camera){
-      if(!finish&&surfaces)surfaces.render(camera)
+      if(!finish&&surfaces&&air.sun.castShadow)surfaces.render(camera)
       else if(finish&&air.sun.castShadow)finish.draw(scene,camera)
       else {
         finish?.reset()

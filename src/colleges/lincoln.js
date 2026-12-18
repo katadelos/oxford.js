@@ -1,3 +1,4 @@
+import {bed,lawn as turf,surround} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
@@ -89,13 +90,13 @@ function range(m,x,z,w,d,h,r,bays,turn=false,gate=null,kind='rooms'){
 }
 function lawn(g,x,z,w,d,border){
   g.footprint(x,z,w,d)
-  g.box(x,.028,z,w,.105,d,'#bda987')
+  bed(g,x,z,w,d,surround)
   const a=w-border*2,b=d-border*2
-  g.box(x,.043,z,a+.36,.128,b+.36,'#d4c39e')
-  for(let j=0;j<10;j++)g.box(x+(j-4.5)*a/10,.054,z,a/10+.005,.148,b,j%2?'#748544':'#7b8c49')
+  bed(g,x,z,a+.36,b+.36,{colour:'#d4c39e',height:0,priority:-1})
+  bed(g,x,z,a,b,turf,10)
   for(const k of D){
-    g.box(x+k*(a/2+.12),.104,z,.084,.095,b+.24,shadow)
-    g.box(x,.104,z+k*(b/2+.12),a+.31,.095,.084,shadow)
+    g.box(x+k*(a/2+.12),.002,z,.084,.095,b+.24,shadow)
+    g.box(x,.002,z+k*(b/2+.12),a+.31,.095,.084,shadow)
   }
 }
 export function lincoln(s){

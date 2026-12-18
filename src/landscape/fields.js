@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {boundaries,cereals} from '../data/fields.js'
+import {boundaries} from '../data/fields.js'
 import {onRailway} from '../rail/line.js'
 import {streets} from '../survey/plan.js'
-import {world,grid,angle} from '../survey/southRoads.js'
+import {world,angle} from '../survey/southRoads.js'
 import {spatialIndex} from '../core/spatial.js'
 import {inValleyWater} from '../water/valley.js'
 import {fieldTree} from './trees.js'
@@ -133,117 +133,5 @@ export function* farmland(scene,clear){
     groups.forEach(stand)
     yield
   }
-  // The corn callback keeps the road and terrain tests alive. Drop the
-  // staging coordinates once the static hedge and trunk matrices own them.
   tiles.clear()
-  return standingCorn(scene,available,rand)
-}
-
-// One square metre of drill rows. Thin folded leaves and ears near the
-// eye give way to broader sheaves, then to the same rows in the ground map.
-function stems(close,rand){
-  const p=[],c=[]
-  function point(x,y,z,light){
-    p.push(x,y,z)
-    c.push(light,light*(1.07-.15*y),light*.78)
-  }
-  for(let row=0;row<4;row++)for(let i=0;i<6;i++){
-    const x=(row-1.5)*.25+rand()*.1-.05,z=(i+rand())/6-.5
-    const h=.78+rand()*.31,bend=.03+rand()*.12
-    const w=close?.014:.088
-    point(x-w,-.08,z-w,.35);point(x+w,-.08,z+w,.4);point(x+bend,h,z,.99)
-    point(x,-.08,z+w,.32);point(x+bend,h,z-w,.86);point(x+bend+w,h,z,1)
-    if(!close)continue
-    for(const sign of [-1,1]){
-      point(x+bend*.4,h*.32,z,.42)
-      point(x+bend*.48,h*.55,z+sign*.06,.75)
-      point(x+sign*.16,h*.72,z+sign*.21,.86)
-      point(x+bend,h-.06,z,.84)
-      point(x+bend+.026,h+.13,z,1.36)
-      point(x+bend+sign*.026,h+.035,z+.022,1.19)
-    }
-  }
-  return geometry(p,c)
-}
-
-function standingCorn(scene,available,rand){
-  const index=spatialIndex(96)
-  for(const [tone,direction,...line] of cereals){
-    const points=[]
-    for(let i=0;i<line.length;i+=2)points.push(new T.Vector2(line[i],line[i+1]))
-    const {min,max}=new T.Box2().setFromPoints(points)
-    const bearing=direction*Math.PI/255
-    const color=new T.Color(0x93a440).lerp(new T.Color(0xe1b359),(tone-130)/70)
-    index.add({points,color,bearing},min.x-70,min.y-70,max.x+70,max.y+70)
-  }
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  material.defines={CEREAL:1}
-  const batches=[true,false].map(close=>{
-    const mesh=new T.InstancedMesh(stems(close,rand),material,close?1200:4200)
-    mesh.userData.level=true
-    mesh.frustumCulled=false
-    mesh.count=0
-    mesh.receiveShadow=true
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    scene.add(mesh)
-    return mesh
-  })
-  const pose=new T.Object3D(),tint=new T.Color()
-  const last=new T.Vector3(Infinity,0,0)
-  return camera=>{
-    const {x,y,z}=camera.position
-    const [a,b]=grid(x,z)
-    const nearby=index.at(a,b)
-    if(!nearby||y-heightAt(x,z)>75){
-      for(const mesh of batches)mesh.count=0
-      last.x=Infinity
-      return
-    }
-    if(camera.position.distanceToSquared(last)<4)return
-    last.copy(camera.position)
-    for(const mesh of batches)mesh.count=0
-    for(const {points,bearing,color} of nearby){
-      const cos=Math.cos(bearing),sin=Math.sin(bearing)
-      const u=a*cos+b*sin,v=b*cos-a*sin
-      pose.rotation.y=-bearing-angle
-      // Clip rows to each enclosure. Keep a headland at the hedge.
-      for(const step of [1,2]){
-        const fine=step===1,radius=fine?17:67,mesh=batches[fine?0:1]
-        for(let i=Math.floor((u-radius)/step)*step;i<=u+radius;i+=step){
-          const cuts=[]
-          let prev=points.at(-1),s=prev.x*cos+prev.y*sin
-          for(const pt of points){
-            const t=pt.x*cos+pt.y*sin
-            if((s<i)!==(t<i)){
-              const mix=(i-s)/(t-s)
-              cuts.push((prev.y+mix*(pt.y-prev.y))*cos-(prev.x+mix*(pt.x-prev.x))*sin)
-            }
-            prev=pt;s=t
-          }
-          cuts.sort((a,b)=>a-b)
-          for(let k=1;k<cuts.length;k+=2){
-            const start=Math.ceil(Math.max(v-radius,cuts[k-1]+1)/step)*step
-            for(let j=start;j<=Math.min(v+radius,cuts[k]-1);j+=step){
-              const d=(i-u)**2+(j-v)**2
-              if(d>radius*radius||!fine&&d<16*16)continue
-              const east=i*cos-j*sin,south=i*sin+j*cos
-              if(!available(east,south)||mesh.count>=mesh.instanceMatrix.count)continue
-              const [px,pz]=world(east,south)
-              const variation=Math.sin(i*73+j*17)
-              pose.position.set(px,heightAt(px,pz),pz)
-              const fade=T.MathUtils.smoothstep(d+(y-pose.position.y)**2,1050,4489)
-              if(fade>=1)continue
-              pose.scale.set(step,(1+.06*variation)*(1-fade),step)
-              pose.updateMatrix()
-              mesh.setMatrixAt(mesh.count,pose.matrix)
-              mesh.setColorAt(mesh.count++,tint.copy(color).multiplyScalar(.93+.09*variation))
-            }
-          }
-        }
-      }
-    }
-    for(const mesh of batches)if(mesh.count){
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
-    }
-  }
 }

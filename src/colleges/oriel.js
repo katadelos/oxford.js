@@ -1,3 +1,4 @@
+import {bed,parcel,surround} from '../landscape/cover.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
@@ -175,7 +176,7 @@ export function oriel(ground){
   // OS city sheet. Pair of clipped lawns aligned on the steps. Keep
   // the front walk and the link to the library clear of the grass.
   const quad=face(ground,617.76,386.72,.019)
-  quad.box(0,.024,0,33.46,.095,30.54,'#b6a486')
+  bed(quad,0,0,33.46,30.54,surround)
   for(const k of D){
     const lawn=face(quad,0,k*5.77)
     const outline=new T.Shape()
@@ -185,21 +186,16 @@ export function oriel(ground){
     outline.absarc(7.89,2.06,2,0,pi/2)
     outline.absarc(-7.89,2.06,2,pi/2,pi)
     outline.absarc(-7.89,-2.06,2,pi,pi*1.5)
-    const turf=new T.ShapeGeometry(outline,5)
-    turf.rotateX(-pi/2)
-    turf.translate(0,.145,0)
-    const patch=new T.Mesh(turf,new T.MeshLambertMaterial({color:'#728445'}))
-    patch.receiveShadow=true
-    lawn.add(patch)
     const pts=outline.getPoints(5)
+    parcel(pts.map(p=>quad.point(p.x,k*5.77-p.y)),{colour:'#728445',height:.068})
     for(let i=1;i<pts.length;i++){
       const a=pts[i-1],b=pts[i]
-      lawn.beam(a.x,.118,-a.y,b.x,.118,-b.y,.139,trim)
+      lawn.beam(a.x,.03,-a.y,b.x,.03,-b.y,.139,trim)
     }
   }
-  quad.box(0,.074,0,32,.044,2.53,'#c5b595')
-  for(let i=-10;i<=10;i++)quad.box(i*1.43,.096,0,.023,.014,2.53,'#8c806a')
-  ground.box(617.76,.036,341.53,17.64,.17,28.63,'#728252',.027)
+  quad.box(0,.007,0,32,.044,2.53,'#c5b595')
+  for(let i=-10;i<=10;i++)quad.box(i*1.43,.029,0,.023,.014,2.53,'#8c806a')
+  bed(face(ground,617.76,341.53,.027),0,0,17.64,28.63)
   tree(ground,605.17,329.64,8.91,4)
   tree(ground,630.43,330.62,8.58,3)
 

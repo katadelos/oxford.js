@@ -1,6 +1,6 @@
+import {bed,surround} from '../landscape/cover.js'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
-import {world,angle} from '../survey/southRoads.js'
 
 // Front Quad is laid out on the centre of the High Street entrance. The
 // 1791 Universal British Directory gives 140 by 130 feet between the ranges.
@@ -227,16 +227,12 @@ function hall(root){
   pediment(s,0,15.09,1.58,12,2.59)
   clock(s)
 }
-export function queensCollege(ground){
+export function queensCollege(){
   const s=site(0,0,792.81,225.12,.0612)
   screen(s)
   wing(s,-1)
   wing(s,1)
   hall(s)
-  const [x,z]=world(...s.point(0,-25.47))
-  ground.box(x,.024,z,40.05,.08,40.66,'#b1a288',-angle-.0612)
-  for(const k of both){
-    const [u,v]=world(...s.point(k*9.61,-25.47))
-    ground.box(u,.076,v,17.26,.086,37.14,'#74814b',-angle-.0612)
-  }
+  bed(s,0,-25.47,40.05,40.66,surround)
+  for(const k of both)bed(s,k*9.61,-25.47,17.26,37.14)
 }

@@ -28,7 +28,8 @@ const plates=[
 const slots=Array.from({length:3},()=>({
   sheet:{value:null},bounds:{value:new T.Vector4()},cherwell:{value:false}
 }))
-const opacity={value:0},contours={value:0}
+export const mapOpacity={value:0}
+const contours={value:0}
 
 const plots={value:0},overlay={value:null}
 function plotAtlas(){
@@ -58,7 +59,7 @@ function plotAtlas(){
 // Survey rasters are north-up, sampled after street registration.
 // Use the same local grid transform as the roads and model footprints.
 export function surveyShader(shader){
-  Object.assign(shader.uniforms,{plots,overlay,mapOpacity:opacity,contours})
+  Object.assign(shader.uniforms,{plots,overlay,mapOpacity,contours})
   let samplers='uniform sampler2D overlay;', layers=''
   for(const [i,slot] of slots.entries()){
     for(const [key,type] of [['sheet','sampler2D'],['bounds','vec4'],['cherwell','bool']]){
@@ -109,10 +110,15 @@ export function coordinates(x,z){
     (-1.26253608+.00001448614*a-.00000014631*b).toFixed(7)]
 }
 
-export function surveyMap(scene,sun,renderer){
+export function surveyMap(scene,sun,renderer,camera){
   const $=id=>document.getElementById(id)
   const button=$('survey'),blend=$('blend'),slider=$('mix'),output=$('percent')
-  const model=scene.children.filter(o=>!o.isLight&&o!==sun.target&&o.name!=='Sky'&&o.material?.name!=='Oxford ground'&&o.visible)
+  // Draw the actual terrain in isolation at 100%, independent of when
+  // a district or moving object enters the scene or changes visibility.
+  const surveyLayer=30
+  scene.traverse(o=>{
+    if(o.isLight||o.name==='Sky'||o.userData.groundLevels)o.layers.enable(surveyLayer)
+  })
   // Keep the overview underneath the closest insets. A single decode at
   // a time bounds peak memory even while flying across several districts.
   const last=new T.Vector3(),lastFocus=new T.Vector3(Infinity,Infinity,Infinity)
@@ -185,10 +191,10 @@ export function surveyMap(scene,sun,renderer){
     const ready=!!sheets[0]
     const pct=plots.value?100:Number(slider.value)
     output.value=ready?pct+'%':'Loading…'
-    opacity.value=blend.hidden||!ready?0:pct/100
-    const visible=opacity.value<1
+    mapOpacity.value=blend.hidden||!ready?0:pct/100
+    const visible=mapOpacity.value<1
     if(sun.castShadow!==visible){
-      for(const item of model)item.visible=visible
+      camera.layers.set(visible?0:surveyLayer)
       sun.castShadow=visible
       renderer.shadowMap.needsUpdate=true
     }

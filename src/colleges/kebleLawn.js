@@ -1,3 +1,4 @@
+import {parcel,path,bed,surround,lawn} from '../landscape/cover.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {gradeTerrain} from '../landscape/terrain.js'
@@ -27,7 +28,7 @@ export function kebleHeight(a,b,h){
   if(edge>0)return h
   if(depth<=0)return walk
   const path=Math.abs(u-px)<=half||Math.abs(v-pz)<=half
-  if(depth>=bank)return path?turf+.02:turf
+  if(depth>=bank)return turf
   const fraction=depth/bank
   return walk-(walk-turf)*(path?Math.floor(fraction*steps)/steps:fraction)
 }
@@ -38,7 +39,7 @@ export function kebleLawn(lots){
   gradeTerrain(270,-525,370,-425,(x,z,h)=>{
     const {edge,depth}=coordinates(...grid(x,z))
     if(edge>3.5)return h
-    return Math.min(h,depth> -2.6?turf-.12:walk-.07)
+    return depth> -2.6?turf:Math.min(h,walk-.07)
   })
   const datum=lots.level(330,-460)
   const college=placed(datum,367,-455,yaw,-datum.height)
@@ -76,20 +77,22 @@ export function kebleLawn(lots){
   for(let i=0;i<edge.length;i++){
     const j=(i+1)%edge.length
     points.push(...lip(i),...toe(i),...lip(j),...toe(i),...toe(j),...lip(j))
-    points.push(0,turf,0,...toe(j),...toe(i))
+
   }
   const basin=new T.BufferGeometry()
   basin.setAttribute('position',new T.Float32BufferAttribute(points,3))
   basin.computeVertexNormals()
   surface(quad,basin,grass)
 
-  // Split the shorter path about the intersection to avoid overlapping
-  // coplanar faces. Run treads down to the same level as the gravel.
-  quad.box(px,turf-.03,0,2*half,.1,2*(B-bank),gravel)
+  // Keep the steep bank as a retaining surface. Expose the actual
+  // graded ground inside its toe, including the crossing of the paths.
+  const at=(u,v)=>college.point(...quad.point(u,v))
+  bed(college,(left+right)/2,(top+bottom)/2,right-left,bottom-top,surround)
+  parcel(foot.map(p=>at(...p)),lawn)
+  path([at(px,bank-B),at(px,B-bank)],2*half)
+  path([at(bank-A,pz),at(A-bank,pz)],2*half)
   const tread=bank/steps,rise=(walk-turf)/steps
   for(const k of [-1,1]){
-    const end=k*(A-bank),start=px+k*half
-    quad.box((start+end)/2,turf-.03,pz,Math.abs(end-start),.1,2*half,gravel)
     for(let i=0;i<steps;i++){
       const inset=(i+.5)*tread,y=walk-i*rise
       quad.box(k*(A-inset),y-rise,pz,tread,2*rise,2*half,stone)

@@ -1,3 +1,4 @@
+import {bed} from '../landscape/cover.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 
@@ -283,7 +284,7 @@ export function exeter(s){
   crenels(north,7.14,15,5)
   // Keep the grass at ground level on the sloping courtyard.
   const lawn=placed(s,...origin,yaw,0)
-  lawn.box(21.4,.046,-3.31,27.9,.139,30.48,'#667842')
+  bed(lawn,21.4,-3.31,27.9,30.48)
   for(let d of D){
     lawn.box(21.4,.084,-3.31+d*15.26,28.19,.149,.21,stone)
     lawn.box(21.4+d*14.02,.084,-3.31,.21,.149,30.73,stone)

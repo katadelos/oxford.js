@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {parcel,pasture} from './cover.js'
 import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
 import {tree as plant} from './trees.js'
@@ -74,62 +74,9 @@ export function meadow(s){
   railing([[575,638],[894,628],[888,675],[900,734],[939,792],[946,870],[1021,1000],[1020,1119],[872,1140],[797,1113],[610,1005],[601,922],[592,806],[582,699],[575,638]],0)
   const western=[[555,642],[511,646],[524,678],[545,686],[544,715],[528,720],[527,762],[510,821],[518,889],[512,934],[570,976],[584,981],[571,807],[555,638]]
   railing(western,0)
-  // A few square metres of grazed pasture repeated with different
-  // orientations. The taller tussocks collect beside the iron fences.
-  const tufts=[],colors=[]
-  function blade(x,z,h,w,c){
-    const a=rand()*Math.PI,dx=w*Math.cos(a),dz=w*Math.sin(a)
-    tufts.push(x-dx,-.025,z-dz,x+dx,-.025,z+dz,x+.42*h,h,z+.16*h)
-    colors.push(c.r*.38,c.g*.38,c.b*.38,c.r*.56,c.g*.56,c.b*.56,c.r,c.g,c.b)
-  }
-  for(let i=0;i<62;i++){
-    const x=rand()*4-2,z=rand()*4-2
-    const grass=new T.Color(['#999449','#aaa253','#7a8343','#b1af65','#6d783c'][i%5])
-    for(let j=0;j<6;j++)blade(x+rand()*.2,z+rand()*.2,.07+rand()*.19,.026,grass)
-    if(i%9===0)blade(x+.13,z+.13,.29,.018,new T.Color('#ffda61'))
-  }
-  const grass=new T.BufferGeometry()
-  grass.setAttribute('position',new T.Float32BufferAttribute(tufts,3))
-  grass.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const up=new Float32Array(tufts.length)
-  for(let i=1;i<up.length;i+=3)up[i]=1
-  grass.setAttribute('normal',new T.BufferAttribute(up,3))
-  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  const pose=new T.Object3D()
   const eastern=[[577,640],[890,638],[902,722],[931,791],[939,880],[1018,1012],[1010,1116],[869,1136],[802,1107],[614,982],[594,806]]
-  function pasture(x,z){
-    const paddock=x<565+.091*(z-638)?western:eastern
-    let inside=false
-    for(let i=0,j=paddock.length-1;i<paddock.length;j=i++){
-      const [a,b]=paddock[i],[c,d]=paddock[j]
-      if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
-    }
-    return inside
-  }
-  for(let x=504;x<1025;x+=64)for(let z=630;z<1135;z+=64){
-    const patch=new T.InstancedMesh(grass,mat,256)
-    patch.count=0
-    for(let i=0;i<256;i++){
-      const u=x+i%16*4+rand(),v=z+Math.floor(i/16)*4+rand()
-      if(!pasture(u,v))continue
-      pose.position.set(u,0,v)
-      pose.rotation.y=rand()*Math.PI*2
-      pose.scale.y=.49+rand()*.53+.21*Math.cos(u*.22+v*.17)
-      pose.updateMatrix()
-      patch.setMatrixAt(patch.count++,pose.matrix)
-    }
-    if(patch.count){
-      patch.receiveShadow=true
-      patch.computeBoundingSphere()
-      patch.boundingSphere.radius+=10
-      const lod=new T.LOD()
-      lod.position.copy(patch.boundingSphere.center)
-      patch.position.copy(lod.position).negate()
-      lod.addLevel(patch,0)
-      lod.addLevel(new T.Object3D(),112)
-      s.add(lod)
-    }
-  }
+  parcel(western,pasture)
+  parcel(eastern,pasture)
   // Stagger grazing across the herd without changing the meadow layout.
   for(let i=0;i<22;i++){
     const x=625+rand()*195,z=701+rand()*228,a=rand()*Math.PI*2

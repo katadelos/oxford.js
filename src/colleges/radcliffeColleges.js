@@ -1,3 +1,4 @@
+import {bed,surround} from '../landscape/cover.js'
 import {marysEntry} from '../districts/radcliffe/marysPassage.js'
 import {site} from '../core/site.js'
 import {world,angle} from '../survey/southRoads.js'
@@ -123,10 +124,10 @@ function rooms(s,d,h,rise,n,color=ash){
     s.box(x,y+1.49,-d/2,.89,.21,1.38,trim)
   }
 }
-function court(ground,a,b,w,d,bearing){
-  const [x,z]=world(a,b),yaw=-angle-bearing
-  ground.box(x,.022,z,w,.084,d,'#b2a183',yaw)
-  ground.box(x,.074,z,w-5,.063,d-5,'#778443',yaw)
+function court(a,b,w,d,bearing){
+  const frame=site(0,0,a,b,bearing)
+  bed(frame,0,0,w,d,surround)
+  bed(frame,0,0,w-5,d-5)
 }
 
 function brasenose(ground){
@@ -204,7 +205,7 @@ function brasenose(ground){
   rooms(run(510,157.8,516.55,187.75),7.61,9.25,.91,8)
   rooms(run(516.45,194.75,558.53,187.6),8.64,8.5,2.11,9)
   rooms(run(529.92,194.55,533.13,209.2),9.85,6.73,2.76,3,grey)
-  court(ground,537.9,169.87,36.22,25.04,-.168)
+  court(537.9,169.87,36.22,25.04,-.168)
 
   // Deer Park, the former open cloister (enclosed by 1807), and the chapel.
   const library=run(572.79,208.5,568.44,185.53)
@@ -229,7 +230,7 @@ function brasenose(ground){
     pinnacle(end,x,10.47,.18,.39,3.62)
   }
   pinnacle(end,6,15.1,.18,.34,2.1)
-  court(ground,554.51,199.87,17.41,20.75,-.213)
+  court(554.51,199.87,17.41,20.75,-.213)
   newQuad(ground)
 }
 
@@ -318,7 +319,7 @@ function newQuad(ground){
     }
     f.sign(name,f.w/2,3.52,.31,f.w-.08,.63,'#363f39','#eac981')
   }
-  court(ground,542.98,230.79,21.13,39.15,-.19)
+  court(542.98,230.79,21.13,39.15,-.19)
 }
 
 function towers(){
@@ -571,7 +572,7 @@ function southQuad(ground){
     }
     for(const y of [.66,4.19,9.06])range.box(range.w/2,y,.09,range.w,.21,.39,trim)
   }
-  court(ground,653.97,205.12,22.64,36.33,-.281)
+  court(653.97,205.12,22.64,36.33,-.281)
 }
 export function radcliffeColleges(ground){
   brasenose(ground)

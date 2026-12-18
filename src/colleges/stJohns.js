@@ -1,3 +1,4 @@
+import {bed,parcel,path} from '../landscape/cover.js'
 import {tree as plant} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
 
@@ -248,13 +249,12 @@ export function stJohns(s){
   rooms(face(p,-4.51,-31.91,-R),11.8,3,8.17,[],2,false)
   rooms(face(p,9.52,-35.68,R),19.25,5,8.17,[3],2,false)
   function line(w,pts,isWall=false){
+    if(!isWall)return path(pts.map(p=>ground.point(...p)),w)
     for(let i=1;i<pts.length;i++){
       const [x,z]=pts[i-1],[X,Z]=pts[i],a=(x+X)/2,d=(z+Z)/2,l=Math.hypot(X-x,Z-z),r=Math.atan2(z-Z,X-x)
-      if(isWall){
-        ground.box(a,1.19,d,l+.15,3.15,w,warm,r)
-        ground.box(a,2.81,d,l+.17,.21,w+.14,trim,r)
-        ground.obstacle(a,d,l,w,r)
-      }else ground.box(a,.061,d,l+.31,.061,w,'#b7a78c',r)
+      ground.box(a,1.19,d,l+.15,3.15,w,warm,r)
+      ground.box(a,2.81,d,l+.17,.21,w+.14,trim,r)
+      ground.obstacle(a,d,l,w,r)
     }
   }
   for(const pts of [
@@ -264,14 +264,9 @@ export function stJohns(s){
   ])line(.48,pts,true)
   for(const [x,z,w,d] of [
     [21,2.9,36,35.8],[69.3,8.9,43,33.8],[18,-57,27,47],[73,-43,47,54]
-  ])ground.box(x,.019,z,w,.092,d,'#77864a')
-  // The garden tapers towards Parks Road. Keep the turf inside its walls.
-  for(let i=0;i<48;i++){
-    const x=95.5+i*3
-    const north=x<100?-22:x<213?-83-(x-99)*22/114:-105+(x-213)*137/28
-    const south=x<105?35+(x-94)*7/11:42-(x-105)*10/136
-    ground.box(x,.019,(north+south)/2,3,.092,south-north,'#77864a')
-  }
+  ])bed(ground,x,z,w,d)
+  parcel([[94,-22],[100,-22],[100,-83],[213,-105],[241,32],[105,42],[94,35]]
+    .map(p=>ground.point(...p)),{colour:'#77864a',height:.102})
   line(3.12,[[-5,4],[10,4],[33,8.8],[109,8.8]])
   line(3.25,[[6,4],[6,-12],[36,-12],[36,18],[6,18],[6,4]])
   line(2.83,[[21.35,-12],[21.35,-38],[18,-55],[18,-78],[-5,-78]])

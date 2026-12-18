@@ -1,3 +1,4 @@
+import {bed} from '../../landscape/cover.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -216,7 +217,7 @@ function tennis(plot,g){
   for(let i=0;i<6;i++)for(let j=0;j<3;j++){
     if(i===1&&j===0)continue
     const x=77.24+i*15.67,z=7.19+j*31.19
-    g.box(x,.019,z,14.98,.043,30.51,(i+j)%2?'#798743':'#7e8b4b')
+    bed(g,x,z,14.98,30.51,{colour:(i+j)%2?'#798743':'#7e8b4b',height:.033})
     for(const k of [-1,1]){
       for(const u of [4.115,5.485])g.box(x+k*u,.051,z,.074,.027,23.77,cream)
       g.box(x,.051,z+k*11.885,11.03,.027,.084,cream)

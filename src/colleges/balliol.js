@@ -1,3 +1,4 @@
+import {bed,path as footpath} from '../landscape/cover.js'
 import * as T from 'three'
 import {passage as passageVault,sash} from '../districts/central/highSouthStone.js'
 import {masonry} from '../districts/west/castle.js'
@@ -535,14 +536,8 @@ export function balliol(s){
   wall(-12.65,-134.6,-10.89,-111.27)
   wall(-76.28,-126.7,-77.35,-119)
   // Dashed gravel paths and lawns on the survey
-  const gravel='#c2ae8f',grass='#74844b'
-  function lawn(x,z,w,d){ground.box(x,.016,z,w,.09,d,grass)}
-  function path(w,...points){
-    for(let i=1;i<points.length;i++){
-      const [x,z]=points[i-1],[X,Z]=points[i]
-      ground.box((x+X)/2,.062,(z+Z)/2,Math.hypot(X-x,Z-z)+.59,.052,w,gravel,Math.atan2(z-Z,X-x))
-    }
-  }
+  function lawn(x,z,w,d){bed(ground,x,z,w,d)}
+  function path(w,...points){footpath(points.map(p=>ground.point(...p)),w)}
   lawn(-4,-16.47,38,21.73)
   for(const z of [-8.53,-24.29])path(4,[-22.97,z],[14.9,z])
   for(const x of [-20.51,0,12.93])path(3.7,[x,-25.47],[x,-7.36])

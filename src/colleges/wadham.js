@@ -1,3 +1,4 @@
+import {bed,lawn,surround,parcel,path} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
@@ -192,9 +193,7 @@ function gardens(s){
       fn((x+a)/2,(z+b)/2,Math.hypot(x-a,z-b),Math.atan2(b-z,x-a))
     }
   }
-  function walk(...pts){
-    segments(pts,(x,z,w,a)=>s.box(x,.052,z,w+.46,.131,2.13,'#bda988',a))
-  }
+  function walk(...pts){path(pts,2.13)}
   function wall(...pts){
     segments(pts,(x,z,w,a)=>{
       const f=placed(s.level(x,z),x,z,a,0)
@@ -206,15 +205,7 @@ function gardens(s){
   // Cut the turf along the irregular property lines rather than projecting
   // rectangular lawns through the walls into Parks Road and Love Lane.
   function turf(...points){
-    const segs=points.map(([x,z],i)=>[x,z,...points[(i+1)%points.length]])
-    const start=Math.min(...points.map(p=>p[1])),end=Math.max(...points.map(p=>p[1]))
-    for(let z=start+.5;z<end;z++){
-      const hits=segs.filter(([,a,,b])=>(a>z)!==(b>z)).map(([x,a,X,b])=>x+(X-x)*(z-a)/(b-a)).sort((a,b)=>a-b)
-      for(let i=0;i<hits.length;i+=2){
-        const x=hits[i],X=hits[i+1]
-        s.box((x+X)/2,.012,z,X-x,.118,1.005,Math.floor(z/6)%2?'#76874c':'#718249')
-      }
-    }
+    parcel(points,{colour:'#76874c',height:.085})
   }
   turf([513,-132],[477,-206],[479,-228],[468,-249],[504,-262],[485,-322],[548,-346],[600,-214],[611,-151],[634,-108],[596,-98],[577,-141],[526,-123])
   turf([545,-72],[590,-90],[600,-92],[604,-49],[590,-53],[555,-47])
@@ -255,14 +246,14 @@ export function wadham(s){
   const m=placed(s.level(563.6,-110),563.6,-110,.35,0)
   const g=placed(s,563.6,-110,.35,0)
   g.footprint(4,0,85,61)
-  g.box(0,.019,1.14,42,.114,40.45,'#bca98a')
-  g.box(0,.036,1.14,32.22,.14,31.68,light)
-  for(let i=0;i<12;i++)g.box((i-5.5)*2.64,.055,1.14,2.644,.165,31.22,i%2?'#798b48':'#748645')
+  bed(g,0,1.14,42,40.45,surround)
+  bed(g,0,1.14,32.22,31.68,{...surround,colour:light})
+  bed(g,0,1.14,31.73,31.22,lawn,12)
   for(const k of D){
-    g.box(-35.7,.03,1.14+k*13.14,13.35,.116,22.33,'#758549')
-    g.box(-35.7,.066,1.14+k*2.02,13.33,.129,.21,light)
+    bed(g,-35.7,1.14+k*13.14,13.35,22.33)
+    g.box(-35.7,.018,1.14+k*2.02,13.33,.129,.21,light)
   }
-  g.box(-35.84,.046,1.14,14.42,.129,3.84,'#c8b99c')
+  bed(g,-35.84,1.14,14.42,3.84,surround)
   for(const k of D){
     g.box(-42.4,.092,1.14+k*13.19,.27,.17,22.4,dark)
     g.box(-35.67,.092,1.14+k*24.28,13.42,.17,.27,dark)

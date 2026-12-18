@@ -1,3 +1,4 @@
+import {bed} from '../landscape/cover.js'
 import {pendant} from '../districts/central/pavement.js'
 import {wykeham as at} from '../survey/eastSurvey.js'
 import {world} from '../survey/southRoads.js'
@@ -11,7 +12,7 @@ import {face,run,wall,pitch,shell,passage,opening,door,sash,surface,stack,pedime
 // EA 1 m DSM minus DTM, checked against Earth plan and obliques centred
 // on 451757,206431. Returns hidden by trees and yard details are inferred.
 const span=range.bind(null,at),axis=-23.44
-const pale='#d4c19e',dark='#a38d6e',grass='#748043',gravel='#b7a385'
+const pale='#d4c19e',dark='#a38d6e',gravel='#b7a385'
 
 // Geograph 1943726 and Historic England 1200452, south face. The stair
 // turret rises above the parapet at one corner only.
@@ -108,7 +109,7 @@ function cloister(g){
     [-54.25,-45.69,4.95,28.24],[-7.65,-45.69,4.95,28.24],[-2.64,-34.77,4.95,3.86]]){
     surface(g,...at(x,z),w,d,at.bearing,.063,'#afa28d')
   }
-  surface(g,...at(-30.95,-45.71),41.65,28.26,at.bearing,.065,grass)
+  bed(site(0,0,...at(-30.95,-45.71),at.bearing),0,0,41.65,28.26)
   tree(g,...world(...at(-42.62,-54.39)),14.24)
   bellTower()
 }

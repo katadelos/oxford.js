@@ -1,7 +1,8 @@
 import {placed} from '../../core/placement.js'
-import {playingSurface} from '../../landscape/terrain.js'
+import {parcel} from '../../landscape/cover.js'
+import {cricket} from '../../landscape/pitches.js'
 import {tree} from '../../landscape/trees.js'
-import {crossLine,crossRoads} from '../../survey/stCrossSurvey.js'
+import {crossLine} from '../../survey/stCrossSurvey.js'
 import {site} from '../../core/site.js'
 import {face,shell,pitch,door,opening,oak,cream,brick,slate,iron,pi,sides} from '../central/highSouthStone.js'
 
@@ -19,45 +20,10 @@ const plots=[
 ]
 const green='#354e42',wood='#e3d4ad',tile='#874e39'
 
-function turfSheet(){
-  // Map the mowing and the crease colours onto the same four metre
-  // triangles as the terrain, clipping at every gate and drive.
-  const canvas=document.createElement('canvas')
-  canvas.width=1440;canvas.height=1600
-  const ctx=canvas.getContext('2d')
-  ctx.setTransform(3,0,0,3,-2010,1800)
-  function line(points){
-    ctx.beginPath()
-    for(const [x,z] of points)ctx.lineTo(x,z)
-  }
-  for(const [outline,x,z,a,w,d,c] of plots){
-    ctx.save()
-    line(outline);ctx.clip()
-    ctx.fillStyle=c
-    ctx.fillRect(670,-600,480,540)
-    ctx.translate(x,z);ctx.rotate(a)
-    ctx.beginPath()
-    ctx.ellipse(0,0,w,d,0,0,2*pi)
-    ctx.fillStyle='#829954'
-    ctx.fill()
-    ctx.strokeStyle='#d9d5a2';ctx.lineWidth=.23;ctx.stroke()
-    ctx.clip()
-    for(let j=-10;j<10;j++){
-      ctx.fillStyle=j%2?'#809552':'#889f59'
-      ctx.fillRect(j*8,-80,8.02,160)
-    }
-    ctx.fillStyle='#a4ab64';ctx.fillRect(-8.1,-13,16.2,26)
-    ctx.fillStyle='#b8b073';ctx.fillRect(-1.54,-11.33,3.08,22.66)
-    ctx.restore()
-  }
-  ctx.globalCompositeOperation='destination-out'
-  for(const [path,width] of crossRoads){
-    line(path);ctx.lineWidth=width+.5;ctx.stroke()
-  }
-  return canvas
-}
 function turf(s){
-  for(const [,x,z,a] of plots){
+  for(const [outline,x,z,a,w,d,colour] of plots){
+    parcel(outline,{colour,height:.11})
+    cricket(x,z,a,w,d,8)
     const p=placed(s,x,z,-a,0)
     for(const k of sides){
       for(const j of [-1,0,1])p.cyl(j*.095,.43,k*10.058,.018,.02,.75,cream,7)
@@ -66,7 +32,6 @@ function turf(s){
       for(const j of sides)p.box(j*1.32,.071,k*10.21,.07,.02,2.76,cream)
     }
   }
-  playingSurface(s,turfSheet(),[300,-784,155,160],[670,-600,480,1600/3],.047,.45,turfSheet)
 }
 
 // Low rails are divided at garden entrances and follow the bank along

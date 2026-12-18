@@ -1,3 +1,4 @@
+import {bed} from '../landscape/cover.js'
 import {tree} from '../landscape/trees.js'
 import {kebleLawn} from './kebleLawn.js'
 import {kebleChapel} from './kebleChapel.js'
@@ -198,8 +199,8 @@ export function keble(s){
     [[-77,-75],[-131,-75],[-133,-28],[-107,6],[-80,-.4]],
     [[-107,6],[-92,29],[-59,22],[-59,17]], [[-47,30],[-47,22]]
   ])strip(.49,pts,true)
-  ground.box(-21.47,.019,51,29,.117,57,'#708640')
-  ground.box(-103,.019,-38,44,.117,66,'#708640')
+  bed(ground,-21.47,51,29,57)
+  bed(ground,-103,-38,44,66)
   // Keble archive, Gardens and Grounds. Two apple trees and the
   // servants' diagonal across Pusey. Their exact positions are uncertain.
   tree(s,...ground.point(-21,31),5.3,3)

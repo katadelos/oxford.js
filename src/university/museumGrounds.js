@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {parcel,surface} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {tree} from '../landscape/trees.js'
 
@@ -24,30 +24,18 @@ function lawn(m){
   const edges=[[-25.6,19.5],[-19.4,14.5],[-7.4,11.8],
     [.72,9.97],[7.03,6.1],[16.8,5.9],[21.47,6.78],
     [25.32,10.49],[30.55,21.43],[33.5,35.7]]
-  const vertices=[],colours=[]
-  const turf=['#778446','#7d8a4e'].map(c=>new T.Color(c))
-  // Short strips keep the grass close to the sampled ground around
-  // the turn at the south gate. Fade the cut at the railings.
-  for(let j=1;j<edges.length;j++){
-    const [l,a]=edges[j-1],[r,b]=edges[j]
-    const strips=Math.ceil((r-l)/1.75)
-    for(let i=0;i<strips;i++){
-      const col=turf[i%2]
-      for(let k=0;k<12;k++)for(const [u,v] of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){
-        const t=(i+u)/strips,x=l+(r-l)*t,z=a+(b-a)*t,q=(k+v)/12
-        vertices.push(x,.047,z+(44-z)*q)
-        const c=col.clone().lerp(turf[0],q**4)
-        colours.push(c.r,c.g,c.b)
-      }
-    }
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3))
-  geo.computeVertexNormals()
-  const grass=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true}))
-  grass.receiveShadow=true
-  m.add(grass)
+  const boundary=[...edges,[33.5,44],[-25.6,44]].map(p=>m.point(...p))
+  parcel(boundary,{colour:'#778446',height:.065})
+  const xs=boundary.map(p=>p[0]),zs=boundary.map(p=>p[1])
+  surface([Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],
+    {colour:'#7d8a4e',height:.065},g=>{
+      g.beginPath()
+      for(const p of boundary)g.lineTo(...p)
+      g.clip()
+      const e=m.matrix.elements
+      g.transform(e[0],e[2],e[8],e[10],e[12],e[14])
+      for(let i=-8;i<=9;i++)g.fillRect(i*3.5,0,1.75,44)
+    })
 }
 
 // The Baxter receipt of 1861 records three sequoias. Two smaller

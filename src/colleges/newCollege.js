@@ -4,7 +4,8 @@ import {holywellBuildings} from './newCollegeHolywell.js'
 import {newCollegeGrounds} from './newCollegeGrounds.js'
 import * as T from 'three'
 import {wykeham as at} from '../survey/eastSurvey.js'
-import {world,angle} from '../survey/southRoads.js'
+import {site} from '../core/site.js'
+import {bed,oval,lawn,surround} from '../landscape/cover.js'
 import {crest,lancet,range,tip} from './collegeGothic.js'
 import {face,run,arch,iron,wall,pitch,shell,passage,opening,door,surface,stack,
   ash,trim,shadow,stone,lead,slate,cream,oak,pi,sides} from '../districts/central/highSouthStone.js'
@@ -12,7 +13,7 @@ import {face,run,arch,iron,wall,pitch,shell,passage,opening,door,surface,stack,
 // The west gate, the arch under the east range and the garden share a
 // sightline. The chapel and the medieval wall have different alignments.
 const span=range.bind(null,at),axis=-23.44
-const pale='#d4c19e',dark='#a38d6e',grass='#748043',gravel='#b7a385'
+const pale='#d4c19e',dark='#a38d6e'
 function coping(f,w,y){
   f.box(0,y-.14,.074,w,.14,.44,shadow)
   f.box(0,y,.105,w+.122,.19,.54,trim)
@@ -294,19 +295,9 @@ function greatQuad(g){
     if(i===3)door(f,0,1.84,3.32)
     tip(f,i%2?3.11:3.44,21.36,0,3.61,.56)
   }
-  // Sample the same grade on both sides of the turf edge. The long
-  // triangles of a simple disc would cut through the sloping gravel.
-  const [x,z]=world(...at(34.52,axis))
-  function court(geometry,y,color){
-    const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color}))
-    geometry.rotateX(-pi/2)
-    mesh.position.set(x,y,z)
-    mesh.rotation.y=-angle-at.bearing
-    mesh.receiveShadow=true
-    g.add(mesh)
-  }
-  court(new T.PlaneGeometry(55.21,39.16,36,26),.06,gravel)
-  court(new T.RingGeometry(0,1,80,13).scale(19.95,13.99,1),.106,grass)
+  const [centreX,centreZ]=at(34.52,axis)
+  bed(site(0,0,centreX,centreZ,at.bearing),0,0,55.21,39.16,surround)
+  oval(centreX,centreZ,19.95,13.99,at.bearing,lawn)
   for(const x of [8.52,60.82])surface(g,...at(x,axis),1.21,37.29,at.bearing,.077,'#c5b797')
 }
 export function newCollege(g){

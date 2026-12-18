@@ -1,3 +1,4 @@
+import {bed} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
@@ -153,10 +154,10 @@ export function pembroke(s){
   }
   function lawn(x,z,w,d,a){
     const f=placed(s,x,z,a,0)
-    f.box(0,.055,0,w,.087,d,'#727f42')
+    bed(f,0,0,w,d)
     for(const k of D){
-      f.box(k*w/2,.083,0,.19,.089,d+.13,ash)
-      f.box(0,.083,k*d/2,w,.089,.19,ash)
+      f.box(k*w/2,.012,0,.19,.089,d+.13,ash)
+      f.box(0,.012,k*d/2,w,.089,.19,ash)
     }
   }
   lawn(328.59,539.56,23.47,12.78,-.13)

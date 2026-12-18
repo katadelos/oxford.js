@@ -3,6 +3,7 @@ import {hayfieldDeck} from './districts/north/hayfieldCanal.js'
 import {northOxford,northOxfordViews} from './districts/north/northOxford.js'
 import {aristotleDeck} from './districts/north/aristotle.js'
 import {atlas} from './viewer/atlas.js'
+import {growth} from './landscape/growth.js'
 import {farmland} from './landscape/fields.js'
 import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
 import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
@@ -159,15 +160,17 @@ function free(x,z){
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)
-let crops,remaining
+const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
+  &&s.free(x,z)&&!pavement(x,z))
+let remaining
 if(staged){
-  // Reserve a root before the survey map and surface pass take their
-  // snapshots. Build into a detached group until it can be lit and culled.
+  // Reserve a root for the surface pass. Build into a detached group
+  // until it can be lit and culled.
   const outer=new T.Group()
   scene.add(outer)
   remaining=surroundings(outer)
 }else{
-  crops=complete(farmland(scene,clearField))
+  complete(farmland(scene,clearField))
 }
 const {shadows,surfaces,extend}=daylight(scene,air.uniforms,renderer,staged)
 function* surroundings(outer){
@@ -179,12 +182,11 @@ function* surroundings(outer){
   addDoors(builder)
   yield
   traceBuildings(group,builder.footprints)
-  const fields=yield* farmland(group,clearField)
+  yield* farmland(group,clearField)
   outer.add(group)
   extend(outer)
   updateDetail.extend(outer)
   roof.clear()
-  crops=fields
 }
 // Spend spare time between frames on the next street. A jump outside
 // the centre must finish construction before moving the camera there.
@@ -276,7 +278,7 @@ function nearbyActivity(x,y,z){
   }
   return disturbance(x,y,z)
 }
-const compare=surveyMap(scene,sun,renderer)
+const compare=surveyMap(scene,sun,renderer,camera)
 const train=shuttle(scene,camera,air.uniforms,audio)
 const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)
@@ -721,7 +723,7 @@ renderer.setAnimationLoop(t=>{
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
-  crops?.(camera)
+  if(sun.castShadow)vegetation(camera)
   graze(t*.001,camera.position)
   if(shadowView&&sun.castShadow&&renderer.shadowMap.needsUpdate&&display.range<=1){
     // Keep the viewer's distance switches and off-screen casters for

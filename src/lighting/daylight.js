@@ -6,14 +6,15 @@ import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {lampShadows} from './lampShadows.js'
 import {streetLights,lightingShader} from './night.js'
-import {surveyShader} from '../viewer/map.js'
-import {streetAtlas,pavingShader} from '../landscape/roads.js'
+import {surveyShader,mapOpacity} from '../viewer/map.js'
+import {groundPlan,planting,coverShader} from '../landscape/cover.js'
+import {groundAtlas,groundShader} from '../landscape/ground.js'
 import * as T from 'three'
 
 import {terrain,terrainShader,atlasUV} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged){
   const lights=streetLights(scene,air,staged)
-  const {atlas,stone,cover,refresh}=streetAtlas(renderer)
+  const {atlas,stone,cover,refresh}=groundAtlas(renderer)
   const edges=`
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
       varying vec4 panel;
@@ -28,6 +29,9 @@ export function daylight(scene,air,renderer,staged){
   `
   const vertex=`
     ${location}
+    #ifdef GROWTH
+      uniform float windTime,mapOpacity,snow;
+    #endif
     #ifdef FIXTURES
       attribute float fixture;
       varying float vFixture;
@@ -44,6 +48,12 @@ export function daylight(scene,air,renderer,staged){
       localPoint.xyz=(instanceMatrix*localPoint).xyz;
     #endif
     site=(modelMatrix*localPoint).xyz;
+    #ifdef GROWTH
+      float h=max(0.,transformed.y*instanceMatrix[1].y);
+      float gust=sin(dot(site.xz,vec2(.53,.38))+windTime*1.9)+.47*sin(3.1*windTime+site.z*1.3);
+      site.xz+=vec2(.12,.054)*gust*h*max(0.,transformed.y);
+      site.y-=h*max(mapOpacity,min(.94,snow*.16/max(.05,instanceMatrix[1].y)));
+    #endif
     #ifndef LEVEL
       clearance=site.y;
       site.y+=heightAt(site.xz);
@@ -138,19 +148,19 @@ export function daylight(scene,air,renderer,staged){
     if(fine>0.)weather+=fine*.11*(mottled(uvM*95.)-.5);
     float relief=.005*fleck;
     #ifdef GROUND
-      relief+=mix(.008*grit,.026*setts.g,street*lanes.g);
+      relief+=mix(.008*grit,.026*setts.g,street*lanes.g)+.009*thatch;
     #elif defined(MASONRY)
       relief-=.006*joints.a;
     #endif
     #ifdef GROUND
-      if(all(greaterThan(roadUV,vec2(0)))&&all(lessThan(roadUV,vec2(1))))weather*=paving.a;
+      if(all(greaterThan(roadUV,vec2(0)))&&all(lessThan(roadUV,vec2(1))))weather*=mix(paving.a,1.,treatment.a);
     #else
     if(survey.y<.14){
       vec2 loc=atlasUV(survey.xz);
       if(all(greaterThan(loc,vec2(0)))&&all(lessThan(loc,vec2(1))))weather*=texture2D(roadMap,loc).a;
     }
     #endif
-    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
+    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       vec3 c=vColor.rgb;
       // In performance modes only the weather multiplier uses the
       // tile and mortar patterns. Beyond its fade the multiplier is 1.
@@ -205,7 +215,7 @@ export function daylight(scene,air,renderer,staged){
     #endif
   `
   const finish=`
-    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(CEREAL) && !defined(AUDITORIUM)
+    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       if(exterior && face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
         vec3 eye=normalize(cameraPosition-site);
         float angle=abs(dot(eye,outward));
@@ -368,7 +378,8 @@ export function daylight(scene,air,renderer,staged){
       }
       // Thin stalks transmit sunlight. Shade both faces as a stand of
       // grain so changing the viewing direction cannot flip a whole row.
-      if(o.material.defines?.CEREAL){
+      if(o.material.defines?.GROWTH){
+        shader.uniforms.mapOpacity=mapOpacity
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
           #include <normal_fragment_begin>
           normal=normalize(normal*.27+mat3(viewMatrix)*vec3(0.,1.,0.));
@@ -430,8 +441,10 @@ export function daylight(scene,air,renderer,staged){
         if(mobile)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
           .replace('#include <begin_vertex>','vec3 transformed=vec3(groundXZ.x,position.x,groundXZ.y);')
         shader.uniforms.landCover=cover
+        shader.uniforms.groundPlan=groundPlan
+        shader.uniforms.planting=planting
         shader.uniforms.roadStone={value:stone}
-        shader.fragmentShader='uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+pavingShader)
+        shader.fragmentShader=coverShader+'uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+groundShader)
       }
       // Broken cloud attenuates the direct beam, leaving the diffuse
       // skylight in shade and the reflections in glass intact.

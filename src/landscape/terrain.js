@@ -289,46 +289,6 @@ export function groundDetail(mesh,levels,index,view,walls,eye){
   else mesh.geometry.setDrawRange(columns[c0],along)
 }
 
-// Follow the same four-metre triangles as the land. Cull distant parts of
-// large pitches independently and omit tiles outside the painted sheet.
-export function playingSurface(s,canvas,[x,z,cols,rows],[a,b,width,depth],lift,alphaTest,repaint){
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
-  // One immutable turf sheet serves every tile. Once uploaded, only
-  // context restoration needs the full-resolution canvas again.
-  if(mobile)map.onUpdate=texture=>{texture.image.width=0}
-  function restore(){
-    map.image=repaint()
-    map.needsUpdate=true
-  }
-  function bind(renderer){
-    renderer.domElement.addEventListener('webglcontextrestored',restore)
-    delete this.onBeforeRender
-  }
-  const material=new T.MeshLambertMaterial({map,alphaTest})
-  const span=48
-  for(let j=0;j<rows;j+=span)for(let i=0;i<cols;i+=span){
-    const w=Math.min(span,cols-i),d=Math.min(span,rows-j)
-    const geometry=new T.PlaneGeometry(1,1,w,d)
-    const {position,uv}=geometry.attributes
-    let inside=false
-    for(let v=0;v<=d;v++)for(let u=0;u<=w;u++){
-      const k=v*(w+1)+u,px=x+step*(i+u),pz=z+step*(j+v)
-      const [east,south]=grid(px,pz)
-      position.setXYZ(k,px,lift,pz)
-      uv.setXY(k,(east-a)/width,1-(south-b)/depth)
-      if(east>=a&&east<=a+width&&south>=b&&south<=b+depth)inside=true
-    }
-    if(!inside)continue
-    geometry.computeVertexNormals()
-    const tile=new T.Mesh(geometry,material)
-    tile.receiveShadow=true
-    if(mobile)tile.onBeforeRender=bind
-    s.add(tile)
-  }
-}
-
 export function ground(s){
   // Shared rows and columns at every resolution change keep tile edges closed.
   function axis(lo,hi,count,start,end){

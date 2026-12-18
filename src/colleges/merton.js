@@ -1,3 +1,4 @@
+import {bed} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {mertonChapel} from './mertonChapel.js'
@@ -268,13 +269,12 @@ export function merton(ground){
   const mob=view(700.98,444.15,.261)
   mob.b(0,.024,0,19.96,.081,23.54,'#b4a082')
   const lawn=view(751.13,441.39,.301)
-  lawn.b(0,.024,0,22.74,.093,25.21,'#73824b')
+  bed(placed(ground,751.13,441.39,.301,0),0,0,22.74,25.21)
   for(const k of [-1,1]){
     lawn.b(k*11.93,.026,0,1.09,.082,27.41,'#b0a087')
     lawn.b(0,.026,k*13.17,22.74,.082,1.09,'#b0a087')
   }
-  const garden=view(843.94,404.49,.172)
-  garden.b(0,.014,0,69,.064,44,'#7b8754')
+  bed(placed(ground,843.94,404.49,.172,0),0,0,69,44)
   for(const [x,z] of [[810,380],[821,378],[833,376],[844,374],[854,372],[868,370],[880,369],
     [844,386],[854,384],[869,382],[878,396],[874,410],[865,419],[834,427]]){
     tree(s,x,z,8.84+Math.abs(Math.sin(x*1.65))*4.17)

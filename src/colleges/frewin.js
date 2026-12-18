@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {bed,parcel,surround} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
@@ -183,33 +183,22 @@ export function frewin(s){
   wall(182.46,245.11,179.73,243.12,2.33)
   wall(179.8,239.43,185.63,237.06,2.26)
   // The curved gravel carriage drive is visible in the pre-Jackson view.
-  const greens='#77864f',gravel='#baa482'
   function court(x,z,w,d,a){
-    s.box(x,-.024,z,w,.14,d,gravel,a)
+    bed(placed(s,x,z,a,0),0,0,w,d,surround)
     s.footprint(x,z,w,d,a)
   }
   court(198.34,264.47,22.54,46.22,.193)
   court(193.53,241.63,22.47,8.77,.302)
   court(213.76,247.27,17.7,9.62,.302)
   court(214.88,232.66,10.48,8.04,.302)
-  // Subdivide along the length so the worn path edge follows the ground.
-  const verts=[]
-  for(let j=0;j<=48;j++){
-    const v=j/48*37.92-19.27
-    const w=Math.sqrt(Math.max(0,7.55**2-Math.max(v-11.1,0)**2))
-    for(let k=0;k<7;k++)verts.push((k/3-1)*w,.106,-v)
+  const strip=placed(s,198.2,264.47,.193,0)
+  const edge=[strip.point(-7.55,19.27)]
+  for(let i=0;i<=24;i++){
+    const t=i*Math.PI/24
+    edge.push(strip.point(-7.55*Math.cos(t),-11.1-7.55*Math.sin(t)))
   }
-  const turf=new T.BufferGeometry(),indices=[]
-  for(let j=0;j<48;j++)for(let k=0;k<6;k++){
-    const i=j*7+k
-    indices.push(i,i+1,i+7,i+1,i+8,i+7)
-  }
-  turf.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-  turf.setIndex(indices);turf.computeVertexNormals()
-  const green=new T.Mesh(turf,new T.MeshLambertMaterial({color:greens}))
-  green.position.set(198.2,0,264.47)
-  green.rotation.y=.193;green.receiveShadow=true
-  s.add(green)
+  edge.push(strip.point(7.55,19.27))
+  parcel(edge,{colour:'#77864f',height:.07})
   for(const [x,z,h] of [[185.84,248.24,8.4],[189.7,267.8,9.2],[193.74,282.18,10.8],[211.2,278.6,8.86],[208.23,263.4,7.3],[220.65,247.67,7.86]])
     tree(s,x,z,h)
   for(let i=0;i<45;i++){

@@ -86,6 +86,12 @@ Choose **Vale from above** to see the patchwork west of Oxford, or **Marston pas
 
 The field shapes come from the National Library of Scotland’s OS 25-inch mosaic across a 16 km square. Automated tracing can merge adjoining plots or follow a path or sheet join. Neighbouring fields meet along their mapped divisions. Hedgerows, trees and occasional gaps interpret those lines. Individual crops, furrow directions and cattle placements are illustrative. Close to the ground the cereal rows have stalks, leaves and ears. From higher up the same rows are shaded into the ground. Low ground favours hay and pasture, with more cereals, stubble and turned soil on higher ground.
 
+### Ground surfaces
+
+Register flat ground in [cover.js](src/landscape/cover.js) during district construction. Use survey metres for `parcel(points, material)`, `path(points, width, material)` and `oval(x, z, radiusX, radiusZ, angle, material)`. For a rectangular lawn or walk, `bed(frame, x, z, width, depth, material)` takes a frame whose `point` returns survey coordinates. For more intricate markings, [the cricket pitch](src/landscape/pitches.js) demonstrates clipping and stripes. The drawing callback runs once for colour and once for planting, so keep it deterministic and leave paint styles to the material.
+
+A material supplies a CSS `colour`, a plant `height` in metres (zero for bare ground) and an optional `priority`. Higher priorities cover lower ones, with registration order breaking ties. A gravel path can cut through a lawn. Surveyed streets take precedence over both. The terrain carries the colour and fine texture at every distance. Nearby grass and cereal plants follow its slope. Use geometry for features with a physical profile such as steps, retaining walls and raised banks.
+
 ## GitHub Pages
 
 Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

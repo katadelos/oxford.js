@@ -1,8 +1,12 @@
+import {bed,lawn,path,oval,gravel} from '../landscape/cover.js'
+import {gradeTerrain,heightAt} from '../landscape/terrain.js'
+import {grid,world} from '../survey/southRoads.js'
+
 // Great Quadrangle. OS 33.15.22 / 39.3.2, the 25-inch cross and circuit,
 // and EA DTM 60.7 m lawn, 61.45 m terrace. The piers stop at the plinth.
 // Dearmer (1899), pp. 44–47, and Jackson's Oxford Journal, 11 Oct 1890, 6a.
 const step=.18, walk=4*step+.065, edge=36.8, gate=2.75
-const stone='#ad9877',coping='#d7c4a1',gravel='#baa98b',grass='#768745'
+const stone='#ad9877',coping='#d7c4a1'
 const sides=[-1,1]
 export const tomAngle=.092
 const c=Math.cos(tomAngle),t=Math.sin(tomAngle)
@@ -18,22 +22,26 @@ export function tomHeight(a,b){
     return .065+step*Math.max(0,Math.ceil((Math.abs(z-gate)-4.8)/.41+3))
   const r=Math.max(Math.abs(x),Math.abs(z))
   if(r>=edge)return walk
-  return .065+Math.max(0,Math.ceil((r-edge)/.41+3))*step
+  return r<edge-3*.41?0:.065+Math.max(0,Math.ceil((r-edge)/.41+3))*step
 }
 
 export function tomTerrace(f){
   const cx=.93,cz=gate
-  f.box(0,.012,0,74,.067,74,grass)
-  for(let i=-9;i<=9;i+=2)f.box(i*3.67,.045,0,3.67,.01,73.6,'#778947')
-  f.box(cx,.058,0,1.83,.023,74,gravel)
-  f.box(-1,.057,cz,76,.021,1.87,gravel)
-  // Match the circuit to the steps without extending its north edge into them.
-  for(let j=0;j<128;j++){
-    const b=Math.PI*j/64
-    f.box(cx+32.55*Math.sin(b),.061,cz+32.55*Math.cos(b),1.72,.028,3.37,gravel,b)
-  }
-  f.box(-37.5,.048,cz,8.2,.065,9.64,gravel)
-  f.cyl(cx,.064,cz,8,8,.045,gravel,64)
+  // Keep the lower lawn level with the surveyed plinth. The raised
+  // terrace and its individual steps remain independent of the land.
+  const level=heightAt(...world(464,508))
+  gradeTerrain(415,459,513,557,(x,z,h)=>{
+    const [a,b]=grid(x,z)
+    const r=Math.max(Math.abs(c*(a-464)-t*(b-508)),Math.abs(t*(a-464)+c*(b-508)))
+    return h+(level-h)*Math.max(0,Math.min(1,(44-r)/5))
+  })
+  bed(f,0,0,74,74,lawn,20)
+  path([f.point(cx,-37),f.point(cx,37)],1.83)
+  path([f.point(-39,cz),f.point(37,cz)],1.87)
+  const centre=f.point(cx,cz)
+  oval(...centre,33.41,33.41,0,gravel,31.69/33.41)
+  bed(f,-37.5,cz,8.2,9.64,gravel)
+  oval(...centre,8,8,0,gravel)
   // The previous Mercury was destroyed in 1817. Its replacement arrived
   // in 1928 (Christ Church, Restoration of Mercury, 20 April 2023).
   f.cyl(cx,.172,cz,6.71,6.85,.26,stone,64)

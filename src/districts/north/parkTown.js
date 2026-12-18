@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {oval as gardenOval,path,lawn,gravel} from '../../landscape/cover.js'
 import {banburyNorth,manorRoads} from '../../survey/manorRoads.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
@@ -200,23 +200,14 @@ function row(points,east=false){
 // Three gardens drawn from the 1876 inset. The central walk, cross paths
 // and perimeter planting are shown there. Plant sizes and species inferred.
 function gardens(g){
-  function ellipse(a,b,w,d,turn,y,c,inner=0){
-    const geo=new T.RingGeometry(inner,1,64,10).scale(w,d,1).rotateX(-pi/2)
-    const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:c}))
-    const [x,z]=world(a,b)
-    m.rotation.y=-angle-turn
-    m.position.set(x,y,z)
-    m.receiveShadow=true
-    g.add(m)
-  }
-  const grass='#7c904e',gravel='#b9a989'
-  ellipse(248.86,-1299.78,36.4,17.74,axis,.077,grass)
-  ellipse(248.86,-1299.78,33.66,14.97,axis,.135,gravel,.925)
-  ellipse(248.86,-1299.78,5.71,5.71,axis,.172,gravel)
-  ellipse(248.86,-1299.78,3.44,3.44,axis,.212,grass)
+  gardenOval(248.86,-1299.78,36.4,17.74,axis,lawn)
+  gardenOval(248.86,-1299.78,33.66,14.97,axis,gravel,.925)
+  gardenOval(248.86,-1299.78,5.71,5.71,axis,gravel)
+  gardenOval(248.86,-1299.78,3.44,3.44,axis,{...lawn,priority:21})
   for(const k of sides)for(const j of sides){
-    const [x,z]=world(...oval(j*.766,k*18.67,k*7.61))
-    g.box(x,.117,z,20,.092,1.27,gravel,-angle-axis-j*.376)
+    const [a,b]=oval(j*.766,k*18.67,k*7.61)
+    const t=axis+j*.376
+    path(sides.map(d=>[a+10*d*Math.cos(t),b+10*d*Math.sin(t)]),1.27)
   }
   for(let i=0;i<48;i++){
     const a=i*pi/24
@@ -235,7 +226,7 @@ function gardens(g){
     g.ball(x,.937,z,.37,.128,.39,j%2?'#c88683':'#f4dfa4')
   }
   for(const [x,z,w,d,b] of [[96,-1230,7.56,18.32,-.168],[350,-1360,4.81,12.8,-.562],[360,-1333,4.83,13.3,-.22]]){
-    ellipse(x,z,w,d,b,.087,grass)
+    gardenOval(x,z,w,d,b,lawn)
     // June 2026 Street View from Banbury Road (85,-1242), high
     // conifers flanking the Bellmouth. Plant age and species inferred.
     for(const k of [-.64,-.15,.61])tree(g,...world(x-d*k*Math.sin(b),z+d*k*Math.cos(b)),(x===96?16:10)+k*2,0,x===96)
