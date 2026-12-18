@@ -3,14 +3,14 @@ import {masonry} from './castle.js'
 import {tree} from '../../landscape/trees.js'
 
 const wash='#dac7a3',tile='#794936',tar='#352b28',paint='#364339',chalk='#e6d9bd'
-function casement(f,x,y,w,h,n,rows=4){
+function casement(f,x,y,w,h,n,rows=4,glazing=tar){
   f.box(x,y,.015,w,h,.04,pane)
   for(const k of sides){
     f.box(x+k*w/2,y,.047,.085,h+.14,.118,tar)
     f.box(x,y+k*h/2,.058,w+.19,.103,.165,tar)
   }
-  for(let i=1;i<n;i++)f.box(x+w*(i/n-.5),y,.052,.058,h,.092,tar)
-  for(let i=1;i<rows;i++)f.box(x,y+h*(i/rows-.5),.044,w,.021,.032,oak)
+  for(let i=1;i<n;i++)f.box(x+w*(i/n-.5),y,.052,.058,h,.092,glazing)
+  for(let i=1;i<rows;i++)f.box(x,y+h*(i/rows-.5),.044,w,.027,.032,glazing)
   f.box(x,y-h/2-.086,.078,w+.26,.078,.25,stone)
 }
 
@@ -162,12 +162,86 @@ function greyfriars(s){
   wall(19.21,469.1,20.34,461.13,2.32,stone)
   wall(20.29,469.2,31.42,470.78,2.17,stone)
   tree(s,26.45,465.2,7.6)
-  const end=house(45.11,460.18,38.94,459.16,13.1,6.08,2.42,brick,slate)
-  door(end,1.98,1.06,2.31,paint)
-  for(const y of [1.58,4.27])sash(end,-1.33,y,1.13,1.57)
-  const flank=face(end,-end.w/2,-6.58,-pi/2)
-  for(const x of [-4.3,-.57,3.68])for(const y of [1.64,4.24])sash(flank,x,y,1.1,1.43)
-  stack(end,1.8,8.28,-6.5,3,brick)
+  paradiseHouse()
+}
+
+// Paradise House, H.G.W. Drinkwater 1892. Oxford Heritage Walks 5,
+// ch.5 n.241. Castle Tavern photographs (OpenTable 84559081 east and
+// 86795698-1 corner) give the framing, basement and recessed entrance.
+// OS PH range, EA surface 9–10 m with stacks to 11 m. Omit the modern
+// terrace, signs and lamps. Glazing, lettering and porch lamps are inferred.
+function paradiseHouse(){
+  const p=run(45.11,460.18,38.94,459.16),w=p.w,d=13.1,h=6.44
+  const dark='#302729',plaster='#e2d4b9',red='#9f563a'
+  // Two returns enclose the lobby under the projecting corner.
+  for(const [x,z,width,depth] of [[.77,-d/2,w-1.54,d],[-w/2+.77,-d/2-.77,1.54,d-1.54]]){
+    masonry(p,x,.06,z,width,2.78,depth,red,0,'brick')
+    p.box(x,2.49,z,width,2.08,depth,plaster)
+    p.block(x,z,width,depth)
+  }
+  const lobby=face(p,-w/2+.77,-.77,-pi/4)
+  lobby.box(0,1.64,0,2.17,3.85,.11,dark)
+  door(face(lobby,0,.08),0,1.17,2.49,paint)
+  for(const k of sides){
+    lobby.box(k*.97,1.43,.095,.18,4.11,.24,dark)
+    lobby.beam(k*.93,2.65,.19,k*.27,3.38,.19,.14,dark)
+    lobby.cyl(k*.89,2.29,.33,.137,.096,.33,{gas:'#ffd58a'},4)
+    lobby.cyl(k*.89,2.52,.33,.033,.188,.14,iron,4)
+  }
+  opening(lobby,0,2.91,1.12,.44,3,0,cream)
+  for(let i=0;i<3;i++)lobby.box(0,.04+i*.086,.45-i*.15,1.56,.16,.36,stone)
+  p.box(0,4.97,-d/2,w,2.98,d,plaster)
+  pitch(face(p,0,-d/2,pi/2),0,h,0,d,w,2.84,tile,plaster)
+  const east=face(p,-w/2,-d/2,-pi/2)
+  function frame(f,width,corner){
+    const cut=corner*1.54
+    for(const y of [1.39,3.33])f.box(-cut/2,y,.067,width-1.54,.17,.16,dark)
+    for(let i=0;i<=8;i++)f.box(-cut/2+(i/8-.5)*(width-1.54),2.37,.043,.089,1.87,.117,dark)
+    for(const y of [3.54,4.38,6.41])f.box(0,y,.086,width+.04,.141,.21,dark)
+    const n=Math.round(width/.49)
+    for(let i=0;i<=n;i++){
+      const x=width*(i/n-.5)
+      f.box(x,4.96,.046,.104,2.96,.121,dark)
+      if(i%2===0)f.beam(x,3.23,.02,x,3.52,.34,.107,dark)
+    }
+    f.box(corner*(width/2-.86),2.99,.082,.164,1.86,.206,dark,0,corner*-.81)
+  }
+  frame(p,w,-1)
+  frame(east,d,1)
+  const bar=(f,x,y,width,height,n)=>casement(face(f,x,.13),0,y,width,height,n,4,chalk)
+  for(const x of [-.59,1.66])bar(p,x,2.21,.96,1.21,3)
+  for(const x of [-5.39,-3.08,-.21,3.67])bar(east,x,2.21,1.05,1.21,3)
+  for(const x of [-5.39,-3.08])bar(east,x,.66,1.03,.46,4)
+  bar(east,-.64,5.33,1.46,1.32,4)
+  // Close-studded cross gable with a two-tier oriel above the bar.
+  function gable(f,width,rise){
+    for(let i=-4;i<=4;i++){
+      const top=rise*(1-Math.abs(i)/5)
+      f.box(i*width/10,h+top/2,.084,.126,top,.18,dark)
+    }
+    for(const k of sides){
+      f.beam(k*width/2,h,.15,0,h+rise,.15,.181,dark)
+      f.beam(k*.82,h+rise*.63,.15,0,h+rise*.29,.15,.11,dark)
+    }
+    f.box(0,h+rise*.29,.118,width*.71,.14,.23,dark)
+  }
+  gable(p,w,2.84)
+  bar(p,1.54,5.33,2,1.56,4)
+  const bay=face(east,4.25,.36)
+  bay.box(0,4.97,-.33,4.55,2.98,.66,plaster)
+  pitch(face(bay,0,-1.81,pi/2),0,h,0,3.75,4.55,2.72,tile,plaster)
+  gable(bay,4.55,2.72)
+  for(const y of [3.55,4.39,6.39])bay.box(0,y,.047,4.61,.15,.191,dark)
+  for(let i=-5;i<=5;i++){
+    bay.box(i*.439,4.97,.046,.112,2.89,.139,dark)
+    bay.beam(i*.439,3.17,-.39,i*.439,3.54,.08,.117,dark)
+  }
+  bar(bay,0,5.38,2.33,1.66,6)
+  for(const z of [-3.95,-10.85])stack(p,.29,9.17,z,3,red)
+  stack(p,-2.34,8.73,-4.67,2,red)
+  east.cyl(1.88,3.26,.19,.072,.072,6.67,iron,8)
+  east.box(-3.93,5.51,.198,3.87,.75,.18,paint)
+  east.sign('PARADISE  HOUSE',-3.93,5.51,.297,3.67,.57,paint,chalk)
 }
 
 // OS 25-inch Baths. First-edition layout in Hassall et al., Oxoniensia
