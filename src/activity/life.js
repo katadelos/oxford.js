@@ -1,3 +1,5 @@
+import {contactShadows} from './figures.js'
+import {punts} from './punts.js'
 import {taunt} from './taunt.js'
 import {quads} from './quads.js'
 import {passages} from './passages.js'
@@ -277,6 +279,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   fare.scale=.93
   peak+=passengers.length
   for(const b of batches)b.count*=peak
+  const afloat=punts(group,batches)
   const photograph=taunt(batches,elevation,air)
   const carts=traffic(batches,elevation)
   const passes=passing(kerb,onFootway,free,carts)
@@ -300,20 +303,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     group.add(b.mesh)
   }
-  // Ground contact moves with the feet even between cached sun passes.
-  const patch=new THREE.RingGeometry(0,1,14,3).rotateX(-Math.PI/2)
-  const rgba=[],vertices=patch.attributes.position
-  for(let i=0;i<vertices.count;i++){
-    const r=Math.hypot(vertices.getX(i),vertices.getZ(i))
-    rgba.push(0,0,0,.47*Math.max(0,1-r)**1.35)
-  }
-  patch.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4))
-  const shadows=new THREE.InstancedMesh(patch,new THREE.MeshBasicMaterial({
-    vertexColors:true,transparent:true,depthWrite:false
-  }),peak+2*carts.count+2)
-  shadows.userData.level=true
-  shadows.frustumCulled=false
-  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  const shadows=contactShadows(peak+2*carts.count+2)
   group.add(shadows)
   function shade(x,y,z,w,d,yaw){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
@@ -670,6 +660,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       else {p.look=0;p.shift=0;p.passing=null}
       localPeople.push(p)
     }
+    afloat(time,eye,view)
     photograph(time,dt,eye,view,near,shade)
     // Sweep the five-metre neighbourhood, even at the busy covered market.
     near.sort(byX)

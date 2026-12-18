@@ -47,7 +47,7 @@ export function signedDistance(x,z){
 export function inChannel(x,z){
   return signedDistance(x,z)<.25
 }
-const level=54.86-64
+export const level=54.86-64
 export function gradeSouth(){
   gradeTerrain(130,-140,1550,1500,(X,Z,h)=>{
     if((Z<68&&X<294)||X< -480)return h

@@ -273,7 +273,7 @@ const fly=$('#fly'),keys=new Set()
 let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
-const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation)
+const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free)
 function nearbyActivity(x,y,z){
   if(flyerPosition){
     const p=flyerPosition

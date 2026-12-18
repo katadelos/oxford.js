@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cats} from './cats.js'
 import {grid,world} from '../survey/southRoads.js'
 import {roads} from '../survey/plan.js'
 import {schoolsPoint,schoolsOrigin} from '../survey/radcliffeSurvey.js'
@@ -372,9 +373,11 @@ function neighbourhood(){
 // flights along the same side, with enough room to land beyond a cart.
 function feedingPlaces(elevation){
   let west,north
-  const groups=[]
+  const groups=[],sites=[]
+  const neighbourhood={groups,sites}
   function add(x,z,dx,dz,length,width,seed){
     const size=5+Math.floor(2*sin(seed))
+    if(sin(3*seed)<-.8)sites.push({x,z,dx,dz,length,width,seed,first:groups.length,size})
     for(let i=0;i<size;i++){
       const phase=seed+2.4*i
       const offset=Math.min(width*.27,1.5)*sin(phase)
@@ -388,9 +391,9 @@ function feedingPlaces(elevation){
     }
   }
   return (x,z)=>{
-    if(Math.abs(x-west)<12&&Math.abs(z-north)<12)return groups
+    if(Math.abs(x-west)<12&&Math.abs(z-north)<12)return neighbourhood
     west=x;north=z
-    groups.length=0
+    groups.length=sites.length=0
     for(const [line,width] of roads){
       if(width<3.25)continue
       for(let i=1;i<line.length;i++){
@@ -406,11 +409,12 @@ function feedingPlaces(elevation){
         }
       }
     }
-    return groups
+    return neighbourhood
   }
 }
 
-export function birds(scene,air,nearby,elevation){
+export function birds(scene,air,nearby,elevation,free){
+  const streetCats=cats(scene,elevation,free)
   // A fixed pool shared across the whole view. Upload just the visible
   // prefix of each species. Each pose adds three joint controls.
   const material=plumage(),batches=new Map(),group=new T.Group()
@@ -473,7 +477,8 @@ export function birds(scene,air,nearby,elevation){
     const start=state.back?b:a
     if(time<state.depart){
       if(resting)state.depart=time+3
-      if(time-state.rest>1.1&&(eye.distanceToSquared(start)<16||disturbance(start.x,start.y,start.z)))
+      if(time-state.rest>1.1&&(eye.distanceToSquared(start)<16||disturbance(start.x,start.y,start.z)||
+        ground&&streetCats.startles(start)))
         state.depart=time
     }
     const t=Math.max(0,(time-state.depart)/duration)
@@ -504,9 +509,11 @@ export function birds(scene,air,nearby,elevation){
     viewer.copy(eye)
     metresPerPixel=2/(pixels*camera.projectionMatrix.elements[5])
     const low=eye.y-heightAt(eye.x,eye.z)<100
+    const streets=low?feeding(eye.x,eye.z):null
+    streetCats.update(seconds,time,eye,view,streets,night?null:states)
     if(low){
       for(const pair of roofs.update(eye.x,eye.z))perch(pair,night,eye,disturbance)
-      if(!night)for(const pair of feeding(eye.x,eye.z))perch(pair,night,eye,disturbance)
+      if(!night)for(const pair of streets.groups)perch(pair,night,eye,disturbance)
     }
     states.forEach(prune)
     for(const cell of cells(eye.x,eye.z)){

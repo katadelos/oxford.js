@@ -72,5 +72,6 @@ export const botanicViews=[
   ['The glasshouses',...garden(71.82,3.96),342,1.67,5],
   ['Rose Lane',...garden(-63,-2.4),100,1.66,7],
   ['Magdalen Bridge',...bridge(51,5.64),306.5,1.69,9],
+  ['Punts on the Cherwell',...bridge(20,-6.32),12,1.69,-15],
   ['Botanic Garden from above',...garden(0,114.3),29,113,-44]
 ]

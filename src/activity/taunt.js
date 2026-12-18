@@ -1,3 +1,4 @@
+import {figures} from './figures.js'
 import * as T from 'three'
 import {world} from '../survey/southRoads.js'
 import {cameraCentre} from '../survey/radcliffeSurvey.js'
@@ -29,26 +30,9 @@ export function taunt(batches,elevation,air){
   let index=Math.floor(Math.random()*stops.length),next=90,exposureTime=0
   const bounds=new T.Sphere(new T.Vector3(),1.55)
   const root=new T.Matrix4(),body=new T.Matrix4(),camera=new T.Matrix4()
-  const local=new T.Matrix4(),scale=new T.Vector3(),color=new T.Color()
-  const axis=new T.Vector3(0,1,0),direction=new T.Vector3(),rotation=new T.Quaternion()
+  const {local,scale,instance,part,rod}=figures(batches,root)
   const wood=0x834126,brass=0xd9a554,black=0x211e20,coat=0x302e33,skin=0xc78e6c
   const hair=0xdad3c3,beard=0xf0e9d9
-  function instance(parent,type,c){
-    const mesh=batches[type].mesh,i=mesh.count++
-    mesh.setMatrixAt(i,local.premultiply(parent))
-    mesh.setColorAt(i,color.setHex(c))
-  }
-  function part(parent,type,c,x,y,z,w,h,d,roll=0){
-    local.makeRotationZ(roll).scale(scale.set(w,h,d)).setPosition(x,y,z)
-    instance(parent,type,c)
-  }
-  function rod(c,x,y,z,a,b,d,r){
-    const length=direction.set(a-x,b-y,d-z).length()
-    rotation.setFromUnitVectors(axis,direction.normalize())
-    local.makeRotationFromQuaternion(rotation).scale(scale.set(r,length,r))
-      .setPosition((a+x)/2,(b+y)/2,(d+z)/2)
-    instance(root,1,c)
-  }
   const {smoothstep}=T.MathUtils
   function draw(t,pitch){
     // Extend the bed, inspect the screen, seat the plate holder, pull
