@@ -144,8 +144,9 @@ export function sceneDetail(scene,surfaces){
     const distance=step.length()
     const angle=moving?attitude.angleTo(rotation):0
     const elevated=moving&&eye.y-heightAt(eye.x,eye.z)>=14
-    arc=elevated||angle>.018
-    if(arc&&(!same||distance>12||Math.abs(step.y)>.02||angle>(elevated?.04:.095)))moving=false
+    const climbing=moving&&Math.abs(step.y)>.02
+    arc=elevated||climbing||angle>.018
+    if(arc&&(!same||distance>12||angle>(elevated?.04:.095)))moving=false
     radius=moving?.43:0
     lift=moving?.05:0
     turn=moving?.042:0
@@ -160,6 +161,9 @@ export function sceneDetail(scene,surfaces){
       // Centre the angular allowance halfway between the current and
       // projected orientations. A direction change simply misses the cache.
       step.multiplyScalar(steps)
+      // Use the full 3D segment for climbs and descents. The wall test
+      // needs the vertical extent as well as its horizontal allowance.
+      if(climbing)lift=Math.abs(step.y)+drift
       path.start.copy(eye)
       path.end.addVectors(eye,step)
       facing.slerp(attitude,-.5*steps)
@@ -193,8 +197,9 @@ export function sceneDetail(scene,surfaces){
     }
     return sphere.distanceToPoint(eye)-radius
   }
-  return (camera,modelVisible,pixels,range,casting)=>{
+  return (camera,modelVisible,pixels,range,casting,shadowView)=>{
     const eye=camera.position
+    if(mobile)boxes.travel(eye)
     if(!modelVisible){
       if(lastScale!=null)for(const {mesh,levels} of tiles)groundDetail(mesh,levels,0)
       surfaces?.clear()
@@ -225,8 +230,8 @@ export function sceneDetail(scene,surfaces){
       lens.equals(camera.projectionMatrix)&&Math.abs(lastFog-fog)<1e-12
     const moved=!eye.equals(prior)||!camera.quaternion.equals(attitude)
     // Converge to the exact view on the first stationary frame.
-    const reuse=same&&(moved?covers(eye,camera.quaternion)&&plants.covers(eye,camera.zoom):!radius)
-    const oldRadius=radius
+    const reuse=!shadowView&&same&&(moved?covers(eye,camera.quaternion)&&plants.covers(eye,camera.zoom):!radius)
+    const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
       setView(camera,diagonal,moved&&mobile&&near>0&&range<=1,same)
@@ -239,10 +244,10 @@ export function sceneDetail(scene,surfaces){
       walls=occlusion()
       for(const cell of cells.values())for(const {mesh} of cell.items)walls.collect(mesh)
     }
-    if(changed||near!==lastNear||camera.zoom!==lastZoom||!eye.equals(last)||radius!==oldRadius){
+    if(changed||near!==lastNear||camera.zoom!==lastZoom||!eye.equals(last)||radius!==oldRadius||lift!==oldLift){
       cull=near&&walls.update(camera,near,radius,lift)
       lastZoom=camera.zoom
-      // Lettering is generated lazily. Release canvases even if the street
+      // Lettering is generated lazily. Release pixels even if the street
       // has already gone out of view by the time we walk away from it.
       for(const item of signs){
         const {mesh,sphere}=item
@@ -264,8 +269,11 @@ export function sceneDetail(scene,surfaces){
     plants.clear()
     surfaces?.clear()
     const pass=near&&range<=1?surfaces:null
+    // A separate sun pass can reject whole districts outside the light's
+    // projection. Keep the eye's distance bands for the remaining casters.
+    if(shadowView)view.copy(shadowView)
     for(const cell of cells.values()){
-      const cover=near?coverage(cell.bounds):2
+      const cover=near||shadowView?coverage(cell.bounds):2
       const active=cover!==0&&!(cull&&walls.hidden(eye,cell.bounds,cell.low,cell.high))
       if(!active&&!cell.active)continue
       if(active!==cell.active)for(const group of cell.groups)group.visible=active
@@ -273,7 +281,7 @@ export function sceneDetail(scene,surfaces){
       for(const item of cell.items){
         const {mesh,sphere,levels}=item
         mesh.visible=false
-        if(!active)continue
+        if(!active||shadowView&&!mesh.castShadow)continue
         const span=cover===2?2:coverage(sphere)
         if(!span)continue
         if(near&&item.bounds&&!view.intersectsBox(item.bounds))continue
@@ -297,8 +305,9 @@ export function sceneDetail(scene,surfaces){
         item.inside=span===2&&!cull
         if(mesh.userData.sign&&!mesh.material.map.isCanvasTexture)signs.add(item)
         if(item.plant&&near&&range<=1)plants.add(item,camera,view,cull&&walls,radius)
-        if(item.stream&&near&&range<=1){
-          boxes.add(item,view,cull&&walls,eye)
+        if(item.stream){
+          boxes.touch(item)
+          if(near&&range<=1)boxes.add(item,view,cull&&walls,eye)
         }
         if(mesh.visible)pass?.include(mesh,item.stream)
       }
@@ -306,7 +315,7 @@ export function sceneDetail(scene,surfaces){
     boxes.finish(pass)
     plants.finish()
     for(const {mesh,levels,sphere,low,high} of tiles){
-      const cover=near?coverage(sphere):2
+      const cover=near||shadowView?coverage(sphere):2
       mesh.visible=cover!==0&&!(cull&&walls.hidden(eye,sphere,low,high))
       if(!mesh.visible)continue
       const d=nearest(eye,sphere)*landScale

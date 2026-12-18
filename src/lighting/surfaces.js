@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
+import {glazing} from './glass.js'
 
 // The workshops submit thousands of overlapping, often subpixel faces.
 // Rasterise their attributes together. Only the nearest surface at a pixel
@@ -151,7 +152,6 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     materials.set(source,output)
     return output
   }
-  scene.traverse(o=>{if(o.userData.walkers)actors.push(o)})
   // The colour list shares the original mesh transforms and GPU buffers.
   // Shadow refreshes and higher quality modes use the complete scene.
   const list=batch.children,original=[]
@@ -161,6 +161,31 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   forward.matrixWorldAutoUpdate=false
   const draws=forward.children
   let fixed,roots
+  // Queue the lighting programs before indexing the districts. WebKit
+  // can link them without drawing or uploading any of the textures.
+  function prepare(camera,sun){
+    const seen=new Set()
+    forward.fog=scene.fog
+    scene.traverse(mesh=>{
+      if(mesh===sun||mesh.isHemisphereLight)draws.push(mesh)
+      if(mesh.userData.walkers)actors.push(mesh)
+      if(!mesh.isMesh||mesh.children.length)return
+      const m=mesh.material
+      if(seen.has(m)||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial))return
+      seen.add(m)
+      if(isInterior(mesh)||!m.map&&!m.transparent&&(mesh.userData.walkers||
+         mesh.userData.stream!==undefined||stone(mesh))){
+        const sample=Object.create(mesh)
+        sample.material=material(mesh)
+        list.push(sample)
+      }else draws.push(mesh)
+    })
+    renderer.compile(forward,camera)
+    renderer.setRenderTarget(target)
+    renderer.compile(batch,camera)
+    renderer.setRenderTarget(null)
+    list.length=draws.length=0
+  }
   function partition(cells,tiles){
     const managed=new Set(),stands=new Set()
     function mark({mesh}){
@@ -180,6 +205,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       }else for(const child of node.children)collect(child)
     }
     scene.children.forEach(collect)
+    glazing(cells,forward,quad)
     fixed=draws.length
     roots=scene.children.length
     forward.fog=scene.fog
@@ -189,16 +215,18 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     draws.length=fixed
     trees.clear()
   }
+  // Curved masonry carries its tint per vertex instead of per instance.
+  function stone(mesh){
+    const m=mesh.material
+    return !mesh.isInstancedMesh&&m.isMeshLambertMaterial&&m.vertexColors&&mesh.receiveShadow
+  }
   function include(mesh,stream){
     if(mesh.userData.plant){
       trees.add(mesh.parent.parent)
       return
     }
     if(nested.has(mesh))return
-    // Curved masonry carries its tint per vertex instead of per instance.
-    const m=mesh.material
-    const stone=!mesh.isInstancedMesh&&m.isMeshLambertMaterial&&m.vertexColors&&mesh.receiveShadow
-    if((stream||stone)&&add(mesh))return
+    if((stream||stone(mesh))&&add(mesh))return
     draws.push(mesh)
   }
   function add(mesh){
@@ -207,10 +235,13 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     list.push(mesh)
     return true
   }
-  function interior(mesh){
-    if(mesh.isMesh&&mesh.receiveShadow&&mesh.material.defines?.AUDITORIUM&&
+  function isInterior(mesh){
+    return mesh.isMesh&&mesh.receiveShadow&&mesh.material.defines?.AUDITORIUM&&
        mesh.material.isMeshLambertMaterial&&!mesh.material.transparent&&
-       (mesh.instanceColor||mesh.material.vertexColors||mesh.material.map))list.push(mesh)
+       (mesh.instanceColor||mesh.material.vertexColors||mesh.material.map)
+  }
+  function interior(mesh){
+    if(isInterior(mesh))list.push(mesh)
   }
   function render(camera){
     if(!list.length)return renderer.render(scene,camera)
@@ -255,5 +286,10 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       quad.visible=false
     }
   }
-  return {partition,clear,include,add,render}
+  // High and Ultra allocate their own temporal targets. Free the four
+  // half-float attachments and depth until a performance mode draws again.
+  function release(){
+    target.dispose()
+  }
+  return {prepare,partition,clear,include,add,render,release}
 }

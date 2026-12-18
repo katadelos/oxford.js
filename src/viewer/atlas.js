@@ -237,8 +237,12 @@ export function atlas(places,visit){
     }
   }
   page.onclose=()=>{
+    if(page.open)return
     pointers.clear()
     dismiss()
+    results.replaceChildren()
+    // Drop the town's print paths and paper texture while travelling.
+    draw=trip=fare=null
     page.querySelector('canvas').width=0
     $('view').focus()
   }
@@ -253,7 +257,7 @@ export function atlas(places,visit){
     travel=flying?'Fly here':'Visit'
     centreX=420;centreY=210
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
-    draw??=illustrationMap(page.querySelector('canvas'))
+    draw=illustrationMap(page.querySelector('canvas'))
     page.showModal()
     redraw()
   }}

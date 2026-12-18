@@ -13,7 +13,7 @@ import * as T from 'three'
 import {terrain,terrainShader,atlasUV} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer){
   const lamps=streetLights(scene,air)
-  const {atlas,stone,cover}=streetAtlas()
+  const {atlas,stone,cover}=streetAtlas(renderer)
   const edges=`
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
       varying vec4 panel;
@@ -401,7 +401,7 @@ export function daylight(scene,air,renderer){
       Object.assign(shader.uniforms,air)
       shader.uniforms.roadMap={value:atlas}
       if(o.material.name==='Oxford ground'){
-        shader.uniforms.landCover={value:cover}
+        shader.uniforms.landCover=cover
         shader.uniforms.roadStone={value:stone}
         shader.fragmentShader='uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+pavingShader)
       }

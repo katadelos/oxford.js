@@ -260,6 +260,14 @@ export function visiblePlants(scene){
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
   if(mobile)scene.traverse(source=>{
     if(!source.userData.plant&&!source.userData.field)return
+    // The tree builder reserves 16 or 64 slots per species in a stand.
+    // Trim unused space before either the shadow or colour pass uploads it.
+    if(source.userData.plant&&source.count<source.instanceMatrix.count){
+      for(const attr of [source.instanceMatrix,source.instanceColor]){
+        attr.array=attr.array.slice(0,source.count*attr.itemSize)
+        attr.count=source.count
+      }
+    }
     const key=source.geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
     let stream=streams.get(key)
     if(!stream){
@@ -286,33 +294,53 @@ export function visiblePlants(scene){
     scene.add(mesh)
     return mesh
   }
+  // Flights can expose over 200,000 plant instances. Store their spheres,
+  // height limits and occlusion revisions in one array per stand. Keep
+  // the same precision as the original world coordinates.
+  const groupSize=12,stride=7,groupStride=(groupSize+1)*stride
+  const sphere=new THREE.Sphere()
+  let nextPlant=0
+  function store(data,k,box){
+    box.getBoundingSphere(sphere)
+    sphere.center.toArray(data,k)
+    data[k+3]=sphere.radius
+    data[k+4]=box.min.y
+    data[k+5]=box.max.y
+  }
   function bounds(source){
     const {geometry}=source
     if(!geometry.boundingBox)geometry.computeBoundingBox()
-    const patches=[]
-    let plants
-    for(let i=0;i<source.count;i++){
-      if(i%12===0){
-        patch.makeEmpty()
-        plants=[]
+    const {count}=source,base=nextPlant
+    nextPlant+=count
+    // Each group of up to twelve plants starts with its common bounds.
+    const data=new Float64Array(stride*(count+Math.ceil(count/groupSize)))
+    for(let first=0,k=0;first<count;first+=groupSize,k+=groupStride){
+      patch.makeEmpty()
+      for(let i=first;i<Math.min(first+groupSize,count);i++){
+        source.getMatrixAt(i,matrix)
+        matrix.premultiply(source.matrixWorld)
+        box.copy(geometry.boundingBox).applyMatrix4(matrix)
+        if(!source.userData.level){
+          const [low,high]=groundRange(box.getBoundingSphere(sphere))
+          box.min.y+=low
+          box.max.y+=high
+        }
+        patch.union(box)
+        store(data,k+(i-first+1)*stride,box)
       }
-      source.getMatrixAt(i,matrix)
-      matrix.premultiply(source.matrixWorld)
-      box.copy(geometry.boundingBox).applyMatrix4(matrix)
-      const sphere=box.getBoundingSphere(new THREE.Sphere())
-      if(!source.userData.level){
-        const [base,top]=groundRange(sphere)
-        box.min.y+=base
-        box.max.y+=top
-        box.getBoundingSphere(sphere)
-      }
-      patch.union(box)
-      plants.push({sphere,low:box.min.y,high:box.max.y})
-      if(plants.length===12||i+1===source.count){
-        patches.push({plants,first:i+1-plants.length,sphere:patch.getBoundingSphere(new THREE.Sphere()),low:patch.min.y,high:patch.max.y})
-      }
+      store(data,k,patch)
     }
-    return patches
+    return {base,data}
+  }
+  function visible(data,k,view,walls,eye){
+    sphere.center.fromArray(data,k)
+    sphere.radius=data[k+3]
+    if(!view.intersectsSphere(sphere))return false
+    if(!walls)return true
+    sphere.horizon=data[k+6]
+    const hidden=walls.hidden(eye,sphere,data[k+4],data[k+5])
+    data[k+6]=sphere.horizon
+    return !hidden
   }
   // Only revisit stands whose LOD switch intersects the cached camera
   // movement. Let Three apply the same hysteresis as in lod.update().
@@ -357,19 +385,19 @@ export function visiblePlants(scene){
       mesh.instanceColor.array.set(source.instanceColor.array.subarray(0,source.count*3),j*3)
       return
     }
-    const patches=item.plants??=bounds(source)
-    for(const {plants,first,sphere,low,high} of patches){
-      if(!view.intersectsSphere(sphere)||walls&&walls.hidden(camera.position,sphere,low,high))continue
-      for(let n=0;n<plants.length;n++){
-        const plant=plants[n]
-        if(!view.intersectsSphere(plant.sphere)||walls&&walls.hidden(camera.position,plant.sphere,plant.low,plant.high))continue
+    const {base,data}=item.plants??=bounds(source)
+    for(let first=0,k=0;first<source.count;first+=groupSize,k+=groupStride){
+      if(!visible(data,k,view,walls,camera.position))continue
+      for(let i=first;i<Math.min(first+groupSize,source.count);i++){
+        if(!visible(data,k+(i-first+1)*stride,view,walls,camera.position))continue
+        const plant=base+i
         const j=mesh.count++
         if(!j)active.push(stream)
         if(stream.order[j]===plant)continue
         stream.order[j]=plant
         stream.first=Math.min(stream.first,j)
         stream.end=j+1
-        const i=first+n,matrices=source.instanceMatrix.array,colors=source.instanceColor.array
+        const matrices=source.instanceMatrix.array,colors=source.instanceColor.array
         for(let k=0;k<16;k++)mesh.instanceMatrix.array[j*16+k]=matrices[i*16+k]
         for(let k=0;k<3;k++)mesh.instanceColor.array[j*3+k]=colors[i*3+k]
       }

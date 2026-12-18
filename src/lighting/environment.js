@@ -91,6 +91,9 @@ export function environment(scene,renderer){
     change()
   }
   let density,dirty,flakes,panorama,streetRadius,townRadius
+  // The camera may still be inside the cached shadow projection after
+  // a restore, but the depth used by sunlight and snow shelter is gone.
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{dirty=true})
   function change(){
     const light=times[time.value],sky=skies[weather.value]
     const {grey,beam}=sky

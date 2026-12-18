@@ -9,7 +9,7 @@ import {setts} from './sett.js'
 
 // Atlas in projected survey coordinates. Red is carriageway profile,
 // green selects setts and blue records course direction or yard coverage.
-export function streetAtlas(){
+function roadSheet(){
   const canvas=document.createElement('canvas')
   canvas.width=mobile?2024:2944
   canvas.height=mobile?1760:2560
@@ -122,20 +122,40 @@ export function streetAtlas(){
   }
   fillParcel(plainApron,'#9affff')
   fillParcel(churchyard,'black')
-  const atlas=new T.CanvasTexture(canvas)
-  atlas.flipY=false
-  atlas.anisotropy=4
   // Store contact shade in road alpha so the lamp depth map and all
   // survey plates fit within sixteen fragment texture units.
   g.globalCompositeOperation='destination-out'
   g.fillStyle='rgba(0,0,0,.57)'
   paint(g,0)
+  return canvas
+}
+
+function landCover(){
   const cover=new T.Texture()
   raster(document.getElementById('blend').dataset.cover,mobile?2048:0,3,4).then(image=>{
     cover.image=image
     cover.needsUpdate=true
   }).catch(error=>console.warn('Ground cover unavailable',error))
   cover.flipY=false
+  if(mobile)cover.onUpdate=texture=>texture.image.close()
+  return cover
+}
+
+export function streetAtlas(renderer){
+  const atlas=new T.CanvasTexture(roadSheet())
+  atlas.flipY=false
+  atlas.anisotropy=4
+  const cover={value:landCover()}
+  if(mobile){
+    // These two sheets are immutable. Keep only their GPU copies once
+    // uploaded and recreate the source pixels after context loss.
+    atlas.onUpdate=texture=>{texture.image.width=0}
+    renderer.domElement.addEventListener('webglcontextrestored',()=>{
+      atlas.image=roadSheet()
+      atlas.needsUpdate=true
+      cover.value=landCover()
+    })
+  }
   return {atlas,stone:setts(),cover}
 }
 

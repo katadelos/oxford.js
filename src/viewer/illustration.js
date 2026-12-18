@@ -13,7 +13,7 @@ export function illustrationMap(canvas){
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   function trace(p,line){
     p.moveTo(...line[0])
-    for(const [x,y] of line.slice(1))p.lineTo(x,y)
+    for(let i=1;i<line.length;i++)p.lineTo(line[i][0],line[i][1])
   }
   const fields=new Path2D(),roads=[new Path2D(),new Path2D()],water=[new Path2D(),new Path2D(),new Path2D()]
   for(const line of boundaries){
@@ -46,7 +46,8 @@ export function illustrationMap(canvas){
   const ctx=paper.getContext('2d'),noise=ctx.createImageData(220,220)
   for(let i=0;i<noise.data.length;i+=4){
     const grey=rand()>.5?255:30
-    noise.data.set([grey,grey,grey,rand()*18],i)
+    noise.data[i]=noise.data[i+1]=noise.data[i+2]=grey
+    noise.data[i+3]=rand()*18
   }
   ctx.putImageData(noise,0,0)
   const grain=g.createPattern(paper,'repeat')
@@ -70,9 +71,11 @@ export function illustrationMap(canvas){
   }
   return (cx,cy,scale,w,h)=>{
     const d=Math.min(devicePixelRatio,mobile?1.25:2)
-    if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
-      canvas.width=w*d;canvas.height=h*d
-    }
+    // Canvas dimensions truncate fractions. Round down so a fractional
+    // pixel ratio cannot force a new backing store on every drag.
+    const width=Math.floor(w*d),height=Math.floor(h*d)
+    if(canvas.width!==width)canvas.width=width
+    if(canvas.height!==height)canvas.height=height
     g.setTransform(d,0,0,d,0,0)
     g.fillStyle='#eddfac';g.fillRect(0,0,w,h)
     g.save();g.translate(w/2,h/2);g.scale(scale,scale);g.translate(-cx,-cy)

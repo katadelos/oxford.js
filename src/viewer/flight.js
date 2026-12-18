@@ -2,16 +2,17 @@ import * as T from 'three'
 import {aerialScrew,deckHeight} from '../activity/aerialScrew.js'
 import {angle} from '../survey/southRoads.js'
 import {heightAt} from '../landscape/terrain.js'
-import {spatialIndex} from '../core/spatial.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
 const ceiling=450
 // Walking footprints alone admit covered passages. Keep the actual bearings
 // of roofs and walls so a diagonal terrace doesn't close the street below.
 function skyline(scene){
-  const index=spatialIndex(12),matrix=new T.Matrix4(),rotate=new T.Matrix4(),box=new T.Box3()
-  // Hundreds of thousands of obstacles can share several grid cells each.
-  // Store one packed footprint and put only its offset in the cell lists.
+  const matrix=new T.Matrix4(),rotate=new T.Matrix4(),box=new T.Box3()
+  // The flight envelope fits in 12 km square. Keep one packed range per
+  // 12 m cell instead of hundreds of thousands of separate arrays.
+  const width=1080,starts=new Uint32Array(width*width+1)
+  const cell=x=>clamp(Math.floor(x/12)+width/2,0,width-1)
   const batches=[]
   let capacity=0
   scene.traverse(mesh=>{
@@ -23,7 +24,8 @@ function skyline(scene){
     capacity+=count
   })
   const shapes=new Float32Array(capacity*7)
-  let offset=0
+  const spans=new Uint16Array(capacity*4)
+  let offset=0,used=0
   for(const {mesh,count,level} of batches){
     if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
     for(let k=0;k<count;k++){
@@ -41,7 +43,12 @@ function skyline(scene){
       const w=(max.x-min.x)/2,d=(max.z-min.z)/2
       const a=x+c*(min.x+w)-s*(min.z+d),b=z+s*(min.x+w)+c*(min.z+d)
       const u=Math.abs(c*w)+Math.abs(s*d)+3,v=Math.abs(s*w)+Math.abs(c*d)+3
-      index.add(offset,a-u,b-v,a+u,b+v)
+      const left=cell(a-u),right=cell(a+u),first=cell(b-v),last=cell(b+v)
+      spans[used++]=left
+      spans[used++]=right
+      spans[used++]=first
+      spans[used++]=last
+      for(let j=first;j<=last;j++)for(let i=left;i<=right;i++)starts[j*width+i]++
       shapes[offset++]=top
       shapes[offset++]=a
       shapes[offset++]=b
@@ -51,10 +58,19 @@ function skyline(scene){
       shapes[offset++]=d
     }
   }
+  // Prefix sums give exclusive ends. Filling backwards leaves the starts
+  // in place and the last entry points just beyond the final cell.
+  for(let i=1;i<starts.length;i++)starts[i]+=starts[i-1]
+  const indices=new Uint32Array(starts[starts.length-1])
+  for(let k=0,p=0;k<used;k+=4,p+=7){
+    for(let j=spans[k+2];j<=spans[k+3];j++)for(let i=spans[k];i<=spans[k+1];i++)
+      indices[--starts[j*width+i]]=p
+  }
   return (x,z,r=2.85)=>{
     let h=-Infinity
-    const nearby=index.at(x,z)
-    if(nearby)for(const i of nearby){
+    const key=cell(z)*width+cell(x)
+    for(let j=starts[key];j<starts[key+1];j++){
+      const i=indices[j]
       const top=shapes[i]
       if(top<=h)continue
       const dx=x-shapes[i+1],dz=z-shapes[i+2],c=shapes[i+3],s=shapes[i+4]

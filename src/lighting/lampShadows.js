@@ -37,6 +37,10 @@ export function lampShadows(scene,air,lamps,renderer){
   const street=new T.Scene(),people=new T.Scene(),casters=[],moving=[]
   const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere(undefined,11)
   const cache=Array(slots).fill(null)
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    cache.fill(null)
+    renderer.initRenderTarget(atlas)
+  })
   // Draw all occupied moving faces together. Each instance retains its
   // affine xyz columns, leaving the last row for lamp and tile coordinates.
   const movingDepth=new T.ShaderMaterial({
@@ -85,6 +89,8 @@ export function lampShadows(scene,air,lamps,renderer){
   }
   function drawStreet(row,face){
     const [x,y,z,u,v,w]=directions[face]
+    eye.layers.set(0)
+    eye.layers.enable(face+1)
     eye.up.set(u,v,w)
     eye.lookAt(eye.position.x+x,eye.position.y+y,eye.position.z+z)
     atlas.viewport.set(face*faceSize,row*faceSize,faceSize,faceSize)
@@ -127,17 +133,18 @@ export function lampShadows(scene,air,lamps,renderer){
     renderer.clearDepth()
   }
   // A city block can contain thousands of instances outside one lamp's
-  // reach. Keep horizontal bounds as terrain only changes the height.
+  // reach. Keep world-space extents for the six face tests.
   const shapes=new Map(),matrix=new T.Matrix4(),point=new T.Vector3(),half=new T.Vector3()
-  function staticBatch(mesh){
+  function staticBatch(mesh,layer){
     const {geometry,customDepthMaterial}=mesh
     const key=geometry.attributes.position
     let batches=shapes.get(key)
     if(!batches)shapes.set(key,batches=[])
     for(const batch of batches){
-      if(batch.geometry.index===geometry.index&&batch.material===customDepthMaterial&&batch.matrix.equals(mesh.matrixWorld))return batch
+      if(batch.layers.isEnabled(layer)&&batch.geometry.index===geometry.index&&batch.material===customDepthMaterial&&batch.matrix.equals(mesh.matrixWorld))return batch
     }
-    const batch=new T.InstancedMesh(geometry,customDepthMaterial,128)
+    const batch=new T.InstancedMesh(geometry,customDepthMaterial,32)
+    batch.layers.set(layer)
     batch.instanceMatrix.setUsage(T.StreamDrawUsage)
     batch.matrixAutoUpdate=false
     batch.matrix.copy(mesh.matrixWorld)
@@ -152,30 +159,45 @@ export function lampShadows(scene,air,lamps,renderer){
     if(!geometry.boundingBox)geometry.computeBoundingBox()
     const center=geometry.boundingBox.getCenter(new T.Vector3())
     geometry.boundingBox.getSize(half).multiplyScalar(.5)
-    const limits=new Float32Array(4*count)
+    const limits=new Float32Array(6*count)
     for(let i=0;i<count;i++){
       mesh.getMatrixAt(i,matrix)
       matrix.premultiply(mesh.matrixWorld)
       point.copy(center).applyMatrix4(matrix)
       const m=matrix.elements
-      limits[i*4]=point.x
-      limits[i*4+1]=point.z
-      limits[i*4+2]=Math.abs(m[0])*half.x+Math.abs(m[4])*half.y+Math.abs(m[8])*half.z
-      limits[i*4+3]=Math.abs(m[2])*half.x+Math.abs(m[6])*half.y+Math.abs(m[10])*half.z
+      limits[i*6]=point.x
+      limits[i*6+1]=point.y
+      limits[i*6+2]=point.z
+      limits[i*6+3]=Math.abs(m[0])*half.x+Math.abs(m[4])*half.y+Math.abs(m[8])*half.z
+      limits[i*6+4]=Math.abs(m[1])*half.x+Math.abs(m[5])*half.y+Math.abs(m[9])*half.z
+      limits[i*6+5]=Math.abs(m[2])*half.x+Math.abs(m[6])*half.y+Math.abs(m[10])*half.z
     }
     return limits
   }
   function collectLocal(caster,lamp){
     const {mesh}=caster
     const limits=caster.limits??=boundsFor(mesh)
-    const batch=caster.batch??=staticBatch(mesh)
-    for(let k=0;k<limits.length;k+=4){
-      const x=Math.max(0,Math.abs(limits[k]-lamp.x)-limits[k+2])
-      const z=Math.max(0,Math.abs(limits[k+1]-lamp.z)-limits[k+3])
+    const batches=caster.batches??=[]
+    // Each rigid face batch has a camera layer. Terrain-following
+    // geometry has no fixed height, so all faces share it on layer 0.
+    const rigid=mesh.userData.level,faces=rigid?6:1
+    for(let k=0,i=0;k<limits.length;k+=6,i+=16){
+      const a=limits[k]-lamp.x,b=limits[k+1]-lamp.y,c=limits[k+2]-lamp.z
+      const w=limits[k+3],h=limits[k+4],d=limits[k+5]
+      const x=Math.max(0,Math.abs(a)-w),z=Math.max(0,Math.abs(c)-d)
       // Keep a guard beyond the 11 m pool for the shadow filter.
       if(x*x+z*z>far*far)continue
-      if(!batch.count)street.add(batch)
-      append(batch,mesh.instanceMatrix.array,k*4)
+      const side=Math.max(x,z,Math.abs(b)-h)
+      for(let f=0;f<faces;f++){
+        if(rigid){
+          const centre=f<2?a:f<4?b:c,depth=f%2?-centre:centre
+          const radius=f<2?w:f<4?h:d
+          if(depth-radius>far||depth+radius<near||side>extent*(depth+radius))continue
+        }
+        const batch=batches[f]??=staticBatch(mesh,rigid?f+1:0)
+        if(!batch.count)street.add(batch)
+        append(batch,mesh.instanceMatrix.array,i)
+      }
     }
   }
   function append(batch,m,i){
@@ -195,11 +217,16 @@ export function lampShadows(scene,air,lamps,renderer){
     attribute.addUpdateRange(0,mesh.count*16)
     attribute.needsUpdate=true
   }
-  function bake(lamp,row){
+  function bake(lamp,row,viewer){
     eye.position.copy(lamp)
     for(const caster of casters){
       const {mesh,bounds}=caster
-      if(bounds.distanceToPoint(lamp)>11)continue
+      if(bounds.distanceToPoint(lamp)>11){
+        // Retain the six floats per instance only around the current
+        // street. Even the farthest selected light reaches just 101 m.
+        if(caster.limits&&bounds.distanceToPoint(viewer)>120)caster.limits=null
+        continue
+      }
       if(mesh.isInstancedMesh){
         collectLocal(caster,lamp)
       }else{
@@ -267,7 +294,7 @@ export function lampShadows(scene,air,lamps,renderer){
         if(baked)continue
         baked=true
         row=cache.findIndex(old=>!selected.includes(old))
-        bake(lamp,row)
+        bake(lamp,row,camera.position)
         cache[row]=lamp
       }
       const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),60,90)

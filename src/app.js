@@ -68,6 +68,14 @@ const $=q=>document.querySelector(q),canvas=$('canvas')
 // submission. Keep layout and gestures on the original canvas element.
 const buffer=mobile?canvas.transferControlToOffscreen():canvas
 const renderer=new T.WebGLRenderer({canvas:buffer})
+// On reload the next city can start building before WebKit has collected
+// this one. Release the GL context early unless Back can resume the page.
+addEventListener('pagehide',event=>{
+  if(event.persisted)return
+  renderer.setAnimationLoop(null)
+  renderer.dispose()
+  renderer.forceContextLoss()
+})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 const air=environment(scene,renderer),{sun}=air
 const audio=soundscape(camera,air.uniforms)
@@ -150,6 +158,7 @@ function layout(){
 }
 addEventListener('pointerdown',layout)
 const display=graphics(renderer,air,resize,surfaces)
+surfaces?.prepare(camera,sun)
 let maxRatio,minRatio,frames=0,elapsed=0
 function adaptResolution(ms){
   if(minRatio===maxRatio||ms<=0||ms>250)return
@@ -176,6 +185,9 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 const updateDetail=sceneDetail(scene,surfaces)
+// An ArrayCamera with no colour views lets Three update the sun map
+// without compiling and drawing a second, forward version of the city.
+const shadowView=surfaces&&new T.ArrayCamera()
 const ship=airship(scene,camera)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
@@ -624,6 +636,13 @@ renderer.setAnimationLoop(t=>{
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
   crops(camera)
+  if(shadowView&&sun.castShadow&&renderer.shadowMap.needsUpdate&&display.range<=1){
+    // Keep the viewer's distance switches and off-screen casters for
+    // shadows, then select the ordinary visible batches for colour.
+    sun.shadow.updateMatrices(sun)
+    updateDetail(camera,true,buffer.height,display.range,true,sun.shadow.getFrustum())
+    renderer.render(scene,shadowView.copy(camera,false))
+  }
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,renderer.shadowMap.needsUpdate)
   if(sun.castShadow){
     const lamps=shadows.select(camera)

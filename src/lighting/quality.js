@@ -19,6 +19,7 @@ export function graphics(renderer,air,resize,surfaces){
     mode=modes[select.value]
     air.quality(mode)
     finish?.dispose()
+    if(mode.samples)surfaces?.release()
     finish=mode.samples?temporal(renderer,mode.samples,air.uniforms):null
   }
   choose()

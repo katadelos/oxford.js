@@ -32,7 +32,15 @@ export function path(points){
     length+=l
   }
   function at(d){
-    const s=segments.findLast(s=>s.start<=d)
+    // Booked cabs sample the whole journey at 1.5 m intervals. Find
+    // the last start at or before d, including at an exact junction.
+    let lo=0,hi=segments.length
+    while(hi-lo>1){
+      const mid=(lo+hi)>>>1
+      if(segments[mid].start<=d)lo=mid
+      else hi=mid
+    }
+    const s=segments[lo]
     d-=s.start
     return {x:s.x+d*s.dx,z:s.z+d*s.dz,heading:s.heading}
   }

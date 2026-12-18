@@ -148,7 +148,12 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     },
     sign(text,x,y,z,w,h,bg,fg,ry=0){
       // Materialise lettering only when the sign survives frustum and detail culling.
-      const map=new T.Texture()
+      // Upload the small raster directly. Importing a canvas during a
+      // draw forces WebKit to finish pending GPU work for each new sign.
+      const map=new T.DataTexture()
+      map.image=null
+      map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+      map.generateMipmaps=map.flipY=true
       map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
       const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
       m.userData.sign=true
@@ -156,11 +161,13 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
         if(map.image)return
         const canvas=document.createElement('canvas')
         canvas.width=Math.min(1024,Math.ceil(64*w/h));canvas.height=64
-        const g=canvas.getContext('2d')
+        const g=canvas.getContext('2d',{willReadFrequently:true})
         g.fillStyle=bg;g.fillRect(0,0,canvas.width,64)
         g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,canvas.width-8,56)
         g.font='bold 40px Georgia';g.textAlign='center';g.fillText(text,canvas.width/2,46,canvas.width-20)
-        map.image=canvas
+        const {width,height,data}=g.getImageData(0,0,canvas.width,64)
+        canvas.width=0
+        map.image={width,height,data:new Uint8Array(data.buffer)}
         map.needsUpdate=true
       }
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)

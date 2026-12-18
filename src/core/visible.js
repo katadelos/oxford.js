@@ -87,6 +87,38 @@ function tapered(source){
 // draws use these buffers. Lamp and sun passes retain all original casters.
 export function visibleInstances(scene){
   const streams=[]
+  // A travelling sun map uploads the original workshop instances as well
+  // as the shared colour streams. Retire cold GPU copies and run bounds
+  // gradually, keeping the survey arrays for the return trip.
+  const visited=new Set(),origin=new T.Vector3()
+  let sweep,region=0
+  function uploaded(){this.resident=true}
+  function touch(item){
+    if(item.region===region)return
+    item.region=region
+    visited.add(item)
+  }
+  function travel(eye){
+    if(origin.distanceToSquared(eye)>128*128){
+      origin.copy(eye)
+      region++
+      sweep??=visited.values()
+    }
+    for(let i=0;sweep&&i<96;i++){
+      const {value:item,done}=sweep.next()
+      if(done){sweep=null;break}
+      if(item.region>=region-1)continue
+      visited.delete(item)
+      item.parts=item.prefix=null
+      const {mesh}=item
+      if(!mesh.instanceMatrix.resident)continue
+      mesh.dispose()
+      // Fresh attribute identities make Three rebind the new buffers
+      // even if the old shape is still the last one in a vertex array.
+      mesh.instanceMatrix=new T.InstancedBufferAttribute(mesh.instanceMatrix.array,16).onUpload(uploaded)
+      mesh.instanceColor=new T.InstancedBufferAttribute(mesh.instanceColor.array,3,true)
+    }
+  }
   // Materials, survey frames and fixture attributes are final by this point.
   // Size buffers from their own group, especially the many sparse road shapes.
   const groups=new Map(),tapers=new Map()
@@ -94,6 +126,7 @@ export function visibleInstances(scene){
     const shape=mesh.userData.stream
     if(shape===undefined)return
     for(let p=mesh.parent;p;p=p.parent)if(p.isLOD)return
+    mesh.instanceMatrix.onUpload(uploaded)
     const {type,parameters}=mesh.geometry
     let sides
     if(type==='CylinderGeometry'){
@@ -252,5 +285,5 @@ export function visibleInstances(scene){
       }
     }
   }
-  return {register,add,clear,finish}
+  return {register,add,clear,finish,touch,travel}
 }
