@@ -1,0 +1,303 @@
+"""Agent commands. One survey supplies all numeric queries, without rendering."""
+
+from collections import Counter
+import math
+from pathlib import Path
+import tempfile
+
+from oxquery import (
+    DISTRICTS,
+    building,
+    centre,
+    compact,
+    counts,
+    findings,
+    inventory,
+    inside,
+    matches,
+    overlaps,
+    place,
+    regressions,
+    scope,
+    slug,
+)
+from oxsession import ROOT, Session, changed, revision
+from oxwork import work
+
+
+def modules_for(args, commit):
+    if args.module:
+        suffix = args.module.removesuffix(".js") + ".js"
+        options = [
+            str(p.relative_to(ROOT)) for p in (ROOT / "src").rglob("*.js") if str(p).endswith("/" + suffix)
+        ]
+        if len(options) != 1:
+            raise ValueError(f"Expected one source module for {suffix}. Matches: {options}")
+        return options
+    if args.changed:
+        return changed(commit or "HEAD")
+    return []
+
+
+def references(args, data=None, bounds=None):
+    from oxevidence import evidence
+
+    query = getattr(args, "query", None)
+    aliases = getattr(args, "alias", []).copy()
+    if not query:
+        if args.district or args.place:
+            query = (args.district or args.place).replace("-", " ")
+        else:
+            nearby = sorted(data["places"], key=lambda p: math.dist(p[1:3], centre(bounds)))
+            query = nearby[0][0]
+            aliases.extend(p[0] for p in nearby[1:4] if math.dist(p[1:3], centre(bounds)) < args.radius)
+    years = getattr(args, "years", None)
+    n = min(args.limit, 2) if args.command == "survey" else args.limit
+    result = evidence(
+        query,
+        roots=args.roots,
+        aliases=aliases,
+        limit=n,
+        years=years,
+        ocr=getattr(args, "ocr", False),
+        refresh=getattr(args, "refresh", False),
+    )
+    if years:
+        result["excerpt_years"] = years
+    return result
+
+
+def split(items):
+    return [v.strip() for item in items or [] for v in item.split(",")]
+
+
+def render(args, data, box, commit, polygon):
+    at = centre(box)
+    heading, pitch, above = 0, 0, 1.7
+    if args.place:
+        p = place(data, args.place)
+        at = [round(v, 3) for v in p[1:3]]
+        heading, above, pitch = p[3:6]
+    span = args.span or max(box[2] - box[0], (box[3] - box[1]) * args.size[0] / max(1, args.size[1]))
+    if args.heading is not None:
+        heading = args.heading
+    out = args.out or Path(tempfile.mkdtemp(prefix="ox-render-")) / "sheet.png"
+    out = out.resolve()
+    if out.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+        raise ValueError("Choose a PNG, JPEG or WebP output")
+    out.parent.mkdir(exist_ok=True, parents=True)
+    images = {}
+    names = split(args.views) or (["street"] if args.place or args.at else ["plan"])
+    if args.overlay:
+        names += split([args.overlay])
+    if args.compare == "earth":
+        if args.pitch is not None or args.above is not None or args.span is not None:
+            raise ValueError(
+                "Earth comparison uses the selected bounds, 30° oblique pitch and 4 m aim height"
+            )
+        # Earth reference panels are square. Keep the same vertical extent.
+        args.size = [args.size[0]] * 2
+        from oxmeasure import earth_reference
+        import numpy as np
+
+        reference = out.with_name(out.stem + "-earth.png")
+        shot = earth_reference(
+            np.array(polygon), ["0:90", f"{heading}:30"], args.level, reference, args.offline
+        )
+        images["earth"] = str(reference)
+        at, span = shot["at"], shot["span_m"]
+        names = ["plan", "oblique"]
+    views = []
+    for name in names:
+        mode = {"plan": "top", "oblique": "top", "reverse": "street", "footprints": "plots"}.get(name, name)
+        if mode not in ("street", "top", "plots", "os"):
+            raise ValueError(f"Unknown view {name}. Choose street, reverse, oblique, plan, os or plots")
+        view = dict(
+            mode=mode,
+            at=at,
+            span=span,
+            weather=args.weather,
+            time=float(args.time) if args.time.isdigit() else args.time,
+        )
+        if mode == "street":
+            view.update(
+                heading=(heading + (180 if name == "reverse" else 0)) % 360,
+                above=args.above if args.above is not None else above,
+                pitch=args.pitch if args.pitch is not None else pitch,
+            )
+        elif name == "oblique":
+            view.update(
+                heading=heading,
+                pitch=args.pitch if args.pitch is not None else -30,
+                above=args.above if args.above is not None else 4,
+            )
+        views.append(view)
+    w, h = args.size
+    if not 0 < args.columns <= 8 or not 0 < min(w, h) or w * h * len(views) > 32000000:
+        raise ValueError("Choose 1–8 columns and a sheet up to 32 megapixels")
+    for label, session, path in [("current", Session(), out)] + (
+        [("before", Session(commit), out.with_name(out.stem + "-before" + out.suffix))] if commit else []
+    ):
+        session.command("render", output=str(path), views=views, width=w, height=h, columns=args.columns)
+        images[label] = str(path)
+    return dict(files=images, views=views)
+
+
+def metrics(data, box, rows):
+    from oxfit import score
+
+    return {**score(data, box), "issues": counts(rows)}
+
+
+def run(args):
+    op = args.command
+    live = Session()
+    if op in ("status", "stop"):
+        return live.command(op)
+    if op in ("reload", "start"):
+        sources = modules_for(args, None) if op == "reload" else []
+        if op == "reload" and not sources:
+            live.command("reload")
+        data = live.survey(refresh=True, modules=sources)
+        result = dict(**live.command("status"), coverage=data["city"]["coverage"])
+        if op == "reload" and (args.module or args.changed):
+            result.update(modules=sources, plots=sum(matches(o, sources) is True for o in data["owners"]))
+        return result
+    if op == "places":
+        return [p[0] for p in live.survey()["places"] if slug(args.filter) in slug(p[0])]
+    if args.limit < 1:
+        raise ValueError("--limit must be positive")
+    if op == "work" and (args.action in ("list", "release") or args.action == "neighbours" and args.name):
+        return work(args, None)
+    if op == "evidence" and args.query:
+        return references(args)
+    if op == "iterate":
+        from oxiterate import iterate
+
+        source = modules_for(args, None)[0] if args.module else None
+        if args.district and slug(args.district) not in DISTRICTS:
+            raise ValueError("Select a district from " + ", ".join(DISTRICTS))
+        box = None if source else scope(args, None)
+        return iterate(live, box, source, args.limit, args.fit)
+    ref = getattr(args, "compare", None) or ("HEAD" if getattr(args, "regressions", False) else None)
+    commit = revision(ref) if ref and not (op == "render" and ref == "earth") else None
+    modules = modules_for(args, commit)
+    if args.changed and not modules:
+        return dict(modules=[], message="No changed model inputs")
+    needs_scene = (
+        op not in ("work", "measure", "render", "evidence")
+        or modules
+        or args.building
+        or args.place
+        or op == "evidence"
+        or args.district
+        and slug(args.district) not in DISTRICTS
+    )
+    data = live.survey() if needs_scene else None
+    previous = Session(commit).survey() if commit and (op != "render" or args.changed) else None
+    if args.changed and not previous:
+        previous = Session(revision("HEAD")).survey()
+    if op == "measure" and args.polygon:
+        polygon = args.polygon
+    else:
+        box = scope(args, data, modules, previous)
+        if op == "work":
+            return work(args, box)
+        if op == "evidence":
+            return references(args, data, box)
+        x, y, X, Y = box
+        exact = building(data, args.building) if args.building else None
+        polygon = data["outlines"][exact] if exact is not None else [[x, y], [X, y], [X, Y], [x, Y]]
+    if op == "measure":
+        from oxmeasure import measure
+
+        return measure(
+            polygon,
+            out=args.out,
+            earth=args.earth,
+            level=args.level,
+            views=split(args.views),
+            lidar_dir=args.lidar_dir,
+            offline=args.offline,
+            refresh=args.refresh,
+        )
+    if op == "render":
+        return render(args, data, box, commit, polygon)
+    if op == "inspect":
+        return inventory(data, box, args.limit, exact)
+    if op == "fit":
+        from oxfit import fit
+
+        return fit(data, box, args.limit)
+    rows = findings(data, box, modules)
+    old = findings(previous, box, modules) if commit else []
+    if op == "lint":
+        if args.regressions:
+            rows = regressions(rows, old)
+        if args.kind:
+            rows = [r for r in rows if r["kind"] in args.kind]
+        rows.sort(key=lambda r: -r.get("score", 100 if r["kind"] == "invalid" else 50))
+        return dict(
+            bounds=box,
+            counts=counts(rows),
+            total=len(rows),
+            findings=rows[: args.limit],
+            baseline=commit,
+            before=counts(old) if commit else None,
+        )
+    if op == "score":
+        current = metrics(data, box, rows)
+        if not commit:
+            return current
+        before = metrics(previous, box, old)
+        delta = {
+            k: round(v - before[k], 2)
+            for k, v in current.items()
+            if isinstance(v, (float, int)) and before[k] is not None
+        }
+        delta["issues"] = dict(Counter(current["issues"]))
+        for key, n in before["issues"].items():
+            delta["issues"][key] = delta["issues"].get(key, 0) - n
+        return dict(baseline=commit, before=before, after=current, delta=delta)
+    from oxfit import components, masks
+    from oxmeasure import CACHE
+
+    # Show candidate omissions separately from the aggregate match.
+    current, origin, _, survey, model, _, _ = masks(data, box, 24)
+    current["issues"] = counts(rows)
+    _, stats, candidates = components(survey, model, 24)
+    missing = []
+    for gap, size, label, _ in candidates:
+        if gap / size < 0.65:
+            continue
+        x, z, w, h = map(int, stats[label, :4])
+        missing.append(
+            dict(
+                at=(origin + [(x + w / 2) / 2, (z + h / 2) / 2]).tolist(),
+                os_m2=size / 4,
+                uncovered_m2=gap / 4,
+            )
+        )
+    sheets = [
+        key for key, a, b, w, h in data["plates"] if key != "wide" and overlaps(box, [a, b, a + w, b + h])
+    ]
+    lidar = []
+    for tile in sorted((CACHE / "lidar").glob("*_*")):
+        if (tile / "dsm.tif").exists() and (tile / "dtm.tif").exists():
+            a, b = map(int, tile.name.split("_"))
+            if overlaps(box, [a, b, a + 128, b + 128]):
+                lidar.append(str(tile))
+    earth = [
+        str(image)
+        for image in (CACHE / "earth").glob("*.png")
+        if inside(box, list(map(int, image.stem.split("_")[:2])))
+    ]
+    return dict(
+        **inventory(data, box, args.limit, exact),
+        score=current,
+        possible_omissions=missing[: args.limit],
+        sheets=sheets,
+        cached_lidar=lidar[: args.limit],
+        cached_earth=earth[: args.limit],
+        evidence=references(args, data, box),
+    )

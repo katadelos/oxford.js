@@ -1,0 +1,194 @@
+"""Local scene session and immutable revision snapshots for the Oxford CLI."""
+
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tarfile
+import tempfile
+import time
+
+from paths import ROOT
+
+CACHE = ROOT / ".cache/oxford"
+TOOLS = ROOT / "tools"
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+@contextmanager
+def lock(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def changed(rev):
+    files = git("diff", "--name-only", rev, "--", "src", "index.html", "assets").splitlines()
+    return sorted(
+        set(files + git("ls-files", "--others", "--exclude-standard", "--", "src", "assets").splitlines())
+    )
+
+
+def revision(ref):
+    return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+
+
+def inputs(root):
+    for directory in ("src", "lib", "assets"):
+        yield from (p for p in (root / directory).rglob("*") if p.is_file())
+    yield root / "index.html"
+    yield from TOOLS.glob("*.js")
+    yield from TOOLS.glob("ox*.cjs")
+
+
+def stamp(root):
+    files = {}
+    for path in inputs(root):
+        info = path.stat()
+        files[str(path)] = [info.st_size, info.st_mtime_ns]
+    return files
+
+
+def export(root, commit):
+    # No worktree or branch changes. Compare historical model inputs through
+    # the same analysis code, including for revisions before these tools.
+    if not root.exists():
+        with tempfile.TemporaryDirectory(dir=root.parent) as temp:
+            path = Path(temp) / "scene"
+            path.mkdir()
+            with subprocess.Popen(
+                ["git", "archive", commit, "src", "index.html", "assets", "lib"],
+                cwd=ROOT,
+                stdout=subprocess.PIPE,
+            ) as archive:
+                with tarfile.open(fileobj=archive.stdout, mode="r|") as files:
+                    files.extractall(path, filter="data")
+            if archive.returncode:
+                raise ValueError(f"Could not read model inputs at {commit}")
+            path.rename(root)
+    (root / "tools").mkdir(exist_ok=True)
+    for p in TOOLS.glob("*.js"):
+        shutil.copy2(p, root / "tools" / p.name)
+
+
+class Session:
+    def __init__(self, commit=None):
+        self.commit = commit
+        self.cache = CACHE / (commit or "live")
+        self.root = self.cache / "scene" if commit else ROOT
+        self.lock = self.cache / "lock"
+        self.address = self.cache / "scene.sock"
+        self.log = self.cache / "server.log"
+        self.snapshot = self.cache / "survey.json"
+        self.state = self.cache / "inputs.json"
+
+    def request(self, op, **params):
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(300)
+            try:
+                client.connect(str(self.address))
+            except (FileNotFoundError, ConnectionRefusedError):
+                if op in ("status", "stop"):
+                    return {"running": False}
+                raise
+            client.sendall(json.dumps({"op": op, **params}).encode() + b"\n")
+            line = client.makefile("rb").readline()
+            if not line:
+                raise RuntimeError(f"Scene server exited. Check {self.log}")
+            result = json.loads(line)
+            if not result.pop("ok", False):
+                raise ValueError(result.get("error", "Scene request failed"))
+            return result
+
+    def ensure(self):
+        server = TOOLS / "oxserver.cjs"
+        if self.commit:
+            export(self.root, self.commit)
+        status = self.request("status")
+        if status.get("staleRestart"):
+            self.request("stop")
+            status = {"running": False}
+        if status.get("running"):
+            return status
+        # Only the locked launcher may remove a dead server's socket.
+        if self.address.is_socket():
+            self.address.unlink()
+        env = os.environ.copy()
+        env["NODE_PATH"] = os.pathsep.join(filter(None, [env.get("NODE_PATH"), str(CACHE / "node_modules")]))
+        if (CACHE / "browsers").exists():
+            env.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(CACHE / "browsers"))
+        with self.log.open("w") as log:
+            proc = subprocess.Popen(
+                ["node", server, self.address],
+                cwd=self.root,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+            )
+        for _ in range(300):
+            if proc.poll() is not None:
+                raise RuntimeError(self.log.read_text()[-1500:])
+            if self.address.exists():
+                status = self.request("status")
+                if status.get("running"):
+                    return status
+            time.sleep(0.1)
+        raise RuntimeError(f"Server did not start. Check {self.log}")
+
+    def command(self, op, **params):
+        with lock(self.lock):
+            if op in ("status", "stop"):
+                return self.request(op)
+            self.ensure()
+            try:
+                return self.request(op, **params)
+            finally:
+                if self.commit:
+                    self.request("stop")
+
+    def survey(self, refresh=False, modules=None):
+        # Existing survey readers need not wait for an unrelated render.
+        # The writer swaps complete files and only then publishes the stamp.
+        if not refresh and self.state.exists() and self.snapshot.exists() and self.root.exists():
+            current = stamp(self.root)
+            if json.loads(self.state.read_text()) == current:
+                payload = self.snapshot.read_bytes()
+                if json.loads(self.state.read_text()) == current:
+                    return json.loads(payload)
+        with lock(self.lock):
+            if self.commit and not self.root.exists():
+                export(self.root, self.commit)
+            current = stamp(self.root)
+            if refresh or not (
+                self.snapshot.exists()
+                and self.state.exists()
+                and json.loads(self.state.read_text()) == current
+            ):
+                self.ensure()
+                output = self.cache / "survey.tmp"
+                try:
+                    self.request("lint", format="survey", output=str(output), modules=modules or [])
+                finally:
+                    if self.commit:
+                        self.request("stop")
+                if stamp(self.root) != current:
+                    raise ValueError(
+                        "Inputs changed while surveying. Rerun to collect a consistent snapshot."
+                    )
+                pending = self.cache / "inputs.tmp"
+                pending.write_text("null")
+                pending.replace(self.state)
+                output.replace(self.snapshot)
+                pending.write_text(json.dumps(current))
+                pending.replace(self.state)
+            return json.loads(self.snapshot.read_bytes())

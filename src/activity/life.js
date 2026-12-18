@@ -233,6 +233,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   streetWalkers(thomasRoads[4],2)
   walkers(castleRoads[0][0],6.36,2)
   streetWalkers(castleRoads[1],2)
+  for(const road of castleRoads.slice(-2))streetWalkers(road,2)
   walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
   for(const road of estateStreets)streetWalkers(road,.55)
   // Local foot traffic shares the quiet island carriageways. Keep

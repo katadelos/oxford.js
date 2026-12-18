@@ -1,3 +1,4 @@
+import {paradise} from './paradise.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from './castle.js'
@@ -193,14 +194,11 @@ function churches(s){
 function terraces(s){
   // Paradise Square. The school, smithy and rectory interrupt the rows.
   for(const r of [
-    [-38,443,-56,431,3,8,5.36,clay],[-20.8,454,-34,445,2,7.7,5.63,buff],
-    [-53,479,-30,463,5,6.21,5.41,brick],[-26.4,475,-42,487,4,5.43,5.19,clay],
-    [-20,502,-18,477,5,5.7,5.43,buff],[-54,499,-43,491,3,5.9,4.84,clay],
+    [-30.84,464.33,-52.38,480.68,5,4.44,5.41,brick],
+    [-26.98,474.66,-43.57,487.86,4,5.12,5.19,clay],
+    [-20,502,-18.92,490.3,2,5.7,5.43,buff],[-54,499,-43,491,3,5.9,4.84,clay],
     [-25,537,-19.8,509,6,7.19,5.3,brick,10],[-31.1,568,-25.1,537,7,7.1,5.11,buff,13],
     [-56,508,-54,536,5,6.23,5.24,clay],[-62,482,-62,491,2,6,5.02,dark],
-    [26,461.26,.1,462.1,5,8.4,5.61,buff],
-    [46,458.83,27,461.2,3,11,7.5,clay],[40.2,493,44,472,4,8.1,5.46,buff],
-    [-1,492,3,472,3,5.2,5.63,brick],[5,483,28,487,4,5.91,5.3,clay],
     [46.5,509,41.2,533,5,6.1,5.42,clay],[41,533,35.3,572,9,7.3,5.27,brick,7],
     [17,577.9,-20,570.25,8,7.34,5.41,brick,12],[59,586,17.4,578,9,6.75,5.24,buff,4.4],
     // Church Street and the turn into Penson's Gardens.
@@ -297,7 +295,7 @@ function schools(s){
   hall(s,129,690,124,671,9.55,5.64)
   hall(s,143,675,148,691,9.1,5.78,clay)
   wall(s,123,662,144,657)
-  farmers(s)
+  paradise(s)
   for(const [x,z,h] of [[9,528,9],[31,516,7],[-8,539,8],[20,547,11],[12,559,6],[111,490,7],[190,495,6],[208,489,8],[139,666,6],[52,790,7],[-56,545,7],[-56,561,9]])tree(s,x,z,h)
 }
 export function ebbes(s){
@@ -307,34 +305,6 @@ export function ebbes(s){
   works(s)
 }
 
-// Museum of Oxford, City Stories 920, image 2, early 1900s.
-// Two unequal cross gables over a dark painted, jettied ground floor.
-function farmers(s){
-  const p=line(s,-7.38,461.88,-9.34,471.42),w=p.w
-  p.box(0,.91,-3.51,w,3.61,7.02,'#46372c')
-  p.box(0,4.12,-3.29,w,2.97,7.39,'#c3ad88')
-  p.block(0,-3.42,w,7.14)
-  pitch(p,0,5.57,-3.28,w,7.43,2.56,tile,stone)
-  for(const x of [-3.12,2.91]){
-    pitch(face(p,x,-1.08,pi/2),0,5.52,0,3.39,3.25,2.21,slate,stone)
-    opening(face(p,0,.61),x,6.17,1.05,.88,2,1,oak)
-    opening(face(p,0,.42),x,4.19,1.35,1.4,3,1,oak)
-  }
-  opening(face(p,0,.42),-.13,4.22,.74,1.07,2,1,oak)
-  opening(p,-3.12,1.48,2.03,1.37,4,1,oak)
-  opening(p,2.9,1.44,1.26,1.24,3,1,oak)
-  door(p,.63,1.04,2.22)
-  p.sign('THE  JOLLY  FARMERS',-2,2.56,.372,5.31,.49,iron,trim)
-  const side=face(p,w/2,-3.5,pi/2)
-  opening(side,0,4.13,1.25,1.3,2,1,oak)
-  side.sign('JOLLY   FARMERS',0,2.39,.123,4.9,.53,iron,trim)
-  for(const k of sides)opening(side,1.57*k,1.35,1.39,1.14,3,1,oak)
-  stack(p,-4.13,7.85,-3,3,dark)
-  stack(p,4.3,7.64,-3.2,2,dark)
-  p.box(3.95,2.42,.61,.09,.08,1.31,iron)
-  p.cyl(3.95,2.19,1.17,.21,.16,.47,{gas:'#f0c27b'},4)
-  p.cyl(3.95,2.54,1.17,.05,.31,.24,iron,4)
-}
 function works(s){
   // The Jolly Bargeman occupied the Gas Street corner. See Oxford
   // Drinker 127 (2025), pp.10–11. The sign lettering is conjectural.

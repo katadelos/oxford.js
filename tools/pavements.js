@@ -10,10 +10,9 @@ import {complexity} from './complexity.js'
 import {buildings,scanCity} from './city.js'
 
 const params=new URLSearchParams(location.search)
-const city=params.get('format')==='city'
-const heatmap=params.get('format')==='complexity'
-const geometry=heatmap||params.get('format')==='geometry'
-export const batch=city||geometry||params.get('format')==='json'
+const format=params.get('format')
+const agent=params.has('agent')?await import('./oxsurvey.js'):null
+export const batch=['city','geometry','complexity','json','server'].includes(format)
 const flags=[],radius=.23,minDepth=.12
 collectFlags((x,z,yaw,length,width,side,line)=>{
   flags.push({x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line})
@@ -22,9 +21,13 @@ collectFlags((x,z,yaw,length,width,side,line)=>{
 // Keep the rendered walls and fittings independent of the collision data
 // under test. A floor above a passage or a doorstep isn't a standing wall.
 export function solids(scene){
-  if(city)return buildings(scene)
-  if(heatmap)return complexity(scene)
-  if(geometry)return
+  if(format==='city')return buildings(scene)
+  if(format==='complexity')return complexity(scene)
+  if(format==='geometry'||format==='server')return
+  return clearance(scene)
+}
+
+function clearance(scene){
   const index=spatialIndex(5),matrix=new Matrix4()
   scene.updateMatrixWorld(true)
   scene.traverse(mesh=>{
@@ -93,6 +96,7 @@ function checkFlags(gap,inside){
     const {x,z,c,s,width,length,side}=f
     const r=Math.hypot(width,length)/2+1
     nearby.add(f,x-r,z-r,x+r,z+r)
+    f.walk=f.hit=undefined
     f.depth=f.core=f.coverage=0
     const n=Math.ceil(length/.16),m=Math.ceil(width/.08)
     for(let i=0;i<n;i++){
@@ -216,36 +220,59 @@ function findings(samples,places){
   }).sort(({issue:a},{issue:b})=>b.score-a.score||(a.walkerGap??1)-(b.walkerGap??1)||b.depth-a.depth)
 }
 
-export function inspect(gap,routes,places,elevation,visit){
-  if(city){
-    const output=document.createElement('pre')
-    output.textContent=JSON.stringify(scanCity(gap,flags,routes,places,elevation))
-    document.body.replaceChildren(output)
-    return
+function geometry(places){
+  return {plates,streets,
+    places:places.map(([name,x,z])=>[name,...grid(x,z)]),
+    outlines:outlines.map(poly=>poly.map(p=>grid(...p))),
+    flags:flags.map(f=>[...grid(f.x,f.z),Math.atan2(f.s,f.c)+angle,f.length,f.width,f.side])
   }
-  if(geometry){
-    // Export the finished strips, including manually laid and clipped flags.
-    const output=document.createElement('pre')
-    output.textContent=JSON.stringify({plates,streets,...gap,
-      places:places.map(([name,x,z])=>[name,...grid(x,z)]),
-      outlines:outlines.map(poly=>poly.map(p=>grid(...p))),
-      flags:flags.map(f=>[...grid(f.x,f.z),Math.atan2(f.s,f.c)+angle,f.length,f.width,f.side])
-    })
-    document.body.replaceChildren(output)
-    return
-  }
+}
+
+function pavements(gap,routes,places,elevation,visit){
   const nearby=checkFlags(gap,footprints())
   const other=checkWalkers(routes,nearby,gap,elevation)
   const rows=findings([...flags,...other],places)
   const report={flags:flags.length,routes:routes.size,radius,minDepth,issues:rows.map(r=>r.issue)}
+  if(visit)panel(rows,report,visit)
+  return report
+}
+
+// A static city can serve several queries. Never scan the live rendering
+// buffers: the renderer replaces and culls instances on its first frame.
+export function survey(scene,routes,places,elevation){
+  const terrainCache={}
+  let city,report,plan
+  function data(kind){
+    switch(kind){
+      case 'city':return city??=scanCity(buildings(scene),flags,routes,places,elevation,terrainCache)
+      case 'json':return report??=pavements(clearance(scene),routes,places,elevation)
+      case 'geometry':return plan??=geometry(places)
+      case 'complexity':return {...data('geometry'),...complexity(scene)}
+      case 'survey':return {plates,streets,outlines:outlines.map(poly=>poly.map(p=>grid(...p))),...agent.agentSurvey(scene,elevation),
+        places:places.map(([name,x,z,h,y=1.7,t=0])=>[name,...grid(x,z),h-angle*180/Math.PI,y,t]),
+        city:data('city'),pavements:data('json')}
+      default:throw Error('Unknown lint '+kind)
+    }
+  }
+  data.replace=async paths=>{
+    if(!await window.ox.parts.replace(paths,routes))return false
+    city=report=plan=undefined
+    return true
+  }
+  return data
+}
+
+export function inspect(gap,routes,places,elevation,visit){
+  let result
+  if(format==='city')result=scanCity(gap,flags,routes,places,elevation)
+  else if(format==='geometry'||format==='complexity')result={...geometry(places),...gap}
+  else result=pavements(gap,routes,places,elevation,batch?null:visit)
   flags.length=0
   if(batch){
     const output=document.createElement('pre')
-    output.textContent=JSON.stringify(report)
+    output.textContent=JSON.stringify(result)
     document.body.replaceChildren(output)
-    return
   }
-  panel(rows,report,visit)
 }
 
 function panel(rows,report,visit){

@@ -57,7 +57,7 @@ export function buildings(scene){
   return {shells,solids,invalidPlots,invalidBoxes}
 }
 
-function terrain(flags,routes,elevation,coverage){
+function terrain(flags,routes,elevation,coverage,cache){
   const hits=[]
   coverage.surfaceSamples=0
   coverage.invalidSamples=0
@@ -80,30 +80,39 @@ function terrain(flags,routes,elevation,coverage){
       surface,span:round(span),from:point(X,Z),to:point(U,V),
       deviation:round(residual),groundDeviation:round(raw),grade:round(slope),levels:[a,b,c].map(round)})
   }
-  for(const [index,[line,width,,sections]] of roads.entries()){
-    for(let i=1;i<line.length;i++){
-      const [x,z]=line[i-1],[X,Z]=line[i],len=Math.hypot(X-x,Z-z)
-      if(len<.01)continue
-      const dx=(X-x)/len,dz=(Z-z)/len
-      for(let t=0;t<len;t+=.5){
-        const a=x+t*dx,b=z+t*dz
-        const w=sections?sections[i-1].width+(sections[i].width-sections[i-1].width)*t/len:width
-        const r=Math.min(5,w*.42)
-        if(r>=1)test(a,b,a+r*dz,b-r*dx,a-r*dz,b+r*dx,r,'Crossfall',index)
+  // Streets and flags are fixed during frontage edits. Walkers may
+  // change course around new obstacles, so always resample their lines.
+  if(cache?.hits){
+    hits.push(...cache.hits)
+    coverage.surfaceSamples=cache.surfaceSamples
+    coverage.invalidSamples=cache.invalidSamples
+  }else{
+    for(const [index,[line,width,,sections]] of roads.entries()){
+      for(let i=1;i<line.length;i++){
+        const [x,z]=line[i-1],[X,Z]=line[i],len=Math.hypot(X-x,Z-z)
+        if(len<.01)continue
+        const dx=(X-x)/len,dz=(Z-z)/len
+        for(let t=0;t<len;t+=.5){
+          const a=x+t*dx,b=z+t*dz
+          const w=sections?sections[i-1].width+(sections[i].width-sections[i-1].width)*t/len:width
+          const r=Math.min(5,w*.42)
+          if(r>=1)test(a,b,a+r*dz,b-r*dx,a-r*dz,b+r*dx,r,'Crossfall',index)
+        }
+      }
+      const route=path(line)
+      for(let t=0;t<route.length;t+=.5){
+        for(const span of [1,3,6]){
+          if(t<span||t+span>route.length)continue
+          const p=route.at(t),a=route.at(t-span),b=route.at(t+span)
+          test(p.x,p.z,a.x,a.z,b.x,b.z,span,'Street',index)
+        }
       }
     }
-    const route=path(line)
-    for(let t=0;t<route.length;t+=.5){
-      for(const span of [1,3,6]){
-        if(t<span||t+span>route.length)continue
-        const p=route.at(t),a=route.at(t-span),b=route.at(t+span)
-        test(p.x,p.z,a.x,a.z,b.x,b.z,span,'Street',index)
-      }
+    for(const [i,f] of flags.entries()){
+      for(const span of [1,3])test(f.x,f.z,f.x-span*f.c,f.z+span*f.s,
+        f.x+span*f.c,f.z-span*f.s,span,'Pavement',i)
     }
-  }
-  for(const [i,f] of flags.entries()){
-    for(const span of [1,3])test(f.x,f.z,f.x-span*f.c,f.z+span*f.s,
-      f.x+span*f.c,f.z-span*f.s,span,'Pavement',i)
+    if(cache)Object.assign(cache,{hits:hits.slice(),surfaceSamples:coverage.surfaceSamples,invalidSamples:coverage.invalidSamples})
   }
   for(const [i,route] of [...routes].entries()){
     for(let t=1;t<route.length-1;t+=.5){
@@ -230,13 +239,13 @@ function intersections({shells,solids}){
   return hits
 }
 
-export function scanCity(model,flags,routes,places,elevation){
+export function scanCity(model,flags,routes,places,elevation,terrainCache){
   const {shells}=model
   const coverage={invalidBoxes:model.invalidBoxes,invalidPlots:model.invalidPlots,streets:roads.length,flags:flags.length,routes:routes.size,footprints:outlines.length,
     shells:shells.length,rigid:shells.filter(b=>b.fixed).length,matched:shells.filter(b=>b.footprint!==undefined).length}
   const findings={}
   for(const [name,hits] of Object.entries({
-    terrain:terrain(flags,routes,elevation,coverage),
+    terrain:terrain(flags,routes,elevation,coverage,terrainCache),
     grounding:grounding(model,coverage),
     intersections:intersections(model)
   })){

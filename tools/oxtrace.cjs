@@ -1,0 +1,49 @@
+// Instrument source responses in the survey browser only. Keep original line
+// numbers and module paths, including when inspecting an older local revision.
+module.exports=function instrument(path,source,replay=false){
+  const original=source
+  if(path.endsWith('/core/scene.js')){
+    source=source.replace('const bandIndex=detail(m)',
+      'if(!Number.isFinite(m[0]+m[1]+m[2]+m[4]+m[5]+m[6]+m[8]+m[9]+m[10]+m[12]+m[13]+m[14])) oxTrace.invalid(key,x,z);const bandIndex=detail(m)')
+  }
+  source=source.replace(/\b((?:\w+\.)?footprints)\.push\((?!\.\.\.)/g,'oxTrace.record($1,')
+  for(const match of original.matchAll(/^export const (\w+(?:Roads|Paths)|marstonLink|streets)\s*=\s*\[/gm)){
+    const line=original.slice(0,match.index).split('\n').length
+    source+='\noxTrace.roads('+match[1]+',"'+path+'",'+line+',"'+match[1]+'")'
+  }
+  if(path.endsWith('/survey/plan.js')){
+    source=source.replace('southRoads(street=>streets.push(street))',
+      'southRoads(street=>{oxTrace.mark(street[0]);streets.push(street)})')
+    source=source.replace('outlines.push(transform?', 'oxTrace.transfer(outlines,footprint,transform?')
+  }
+  if(path.endsWith('/survey/plotscape.js')){
+    source=source.replace('outlines.push(', 'oxTrace.record(outlines,')
+  }
+  if(path.endsWith('/survey/streetProfile.js')){
+    source=source.replace('return [line,Math.max','oxTrace.mark(line);return [line,Math.max')
+  }
+  if(path.endsWith('/core/site.js')){
+    source+='\nexport function withSite(next,fn){const previous=build;try{if(next)build=next;return fn(group,previous)}finally{build=previous}}'
+  }
+  // Only independent architecture. Never wrap a shared road, grading or route builder.
+  const leaf=path.match(/^src\/districts\/(?:west|north|east)\/(\w+)\.js$/)?.[1]
+  const isolated=['botleyNorth','botleySouth','botleyParade','osneyFrontages','frideswide',
+    'jerichoWharf','barnabas','rewley','jerichoWalton','stLaurence','hinkseyVillage',
+    'hinkseyHill','sepulchre','southWorks','parade','waltonManor','woodstock','marston']
+  const part=isolated.includes(leaf)&&original.match(/^export function (\w+)\(/m)?.[1]
+  if(path.endsWith('/activity/routes.js')){
+    source=source.replace('return {...route,onFootway,free,at(', 'return {...route,onFootway,free,reset:()=>cache.clear(),at(')
+  }
+  if(path.endsWith('/activity/doors.js')){
+    // The paused survey never consumes animated doors. Do not retain discarded parents.
+    source=source.replace('entries.push({parent,door})','')
+  }
+  if(part&&!replay){
+    const signature='export function '+part+'('
+    if(source.includes(signature)){
+      source=source.replace(signature,'function '+part+'(')
+      source+='\nimport {register as oxRegister} from "/tools/oxparts.js";export function oxBuild(...args){return oxRegister("'+path+'","'+part+'",'+part+',args)};export {oxBuild as '+part+'}'
+    }
+  }
+  return original===source?source:"import * as oxTrace from '/tools/oxowners.js';"+source
+}

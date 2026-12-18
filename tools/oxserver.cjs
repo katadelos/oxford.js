@@ -1,0 +1,327 @@
+// A Unix socket owned by the local CLI. No TCP server, remote browser
+// access, or writes to the project are required to inspect a revision.
+const {chromium}=require('playwright')
+const net=require('node:net')
+const fs=require('node:fs')
+const path=require('node:path')
+const root=process.cwd(),socket=process.argv[2]
+const origin='http://localhost'
+const pages=new Map(),started=stamp(__filename)
+let browser
+
+// Pause the local source build at the survey or render boundary. These
+// hooks also work in a git archive without changing that revision's app.
+function hook(source,survey){
+  const marker=survey?'const clearField=':'linkedView()\nif(review)'
+  if(!source.includes(marker))throw Error('Missing scene hook in src/app.js: '+marker)
+  if(survey){
+    // Route clearance needs the train. Keep only the static roots from
+    // before life(), just as the interactive and one-shot scans do.
+    const train=source.match(/^const train=shuttle\(.*$/m)?.[0]
+    if(!train||!source.includes('let streetSolids='))throw Error('Missing static scene boundary')
+    if(!source.includes('&&clearSites(a,b)'))throw Error('Missing route clearance hook')
+    source=source.replace('&&clearSites(a,b)','&&clearSites(a,b)&&oxParts.free(a,b)')
+      .replace('let streetSolids=',  'const oxParts=await import("/tools/oxparts.js");const roots=scene.children.slice();let streetSolids=')
+      .replace(train,'').replace(marker,train+';scene.children=roots;'+marker)
+  }
+  const api=survey?'parts:oxParts,lint:review.survey(scene,walkingRoutes(),places,elevation)':
+    'T,scene,renderer,updateDetail,shadows,vegetation,flow,air,patron'
+  return source.replace(marker,'globalThis.ox={places,world,grid,angle,elevation,'+api+'};await new Promise(()=>{});\n'+marker)
+}
+
+function stamp(file){
+  const stat=fs.statSync(file,{throwIfNoEntry:false})
+  return stat&&stat.mtimeMs+':'+stat.size
+}
+function stale(state){
+  return state.page.isClosed()||[...state.files].some(([file,value])=>stamp(file)!==value)
+}
+
+async function load(kind,force=[]){
+  const old=pages.get(kind)
+  if(old&&!old.page.isClosed()){
+    const changed=[...old.files].filter(([file,value])=>stamp(file)!==value).map(([file])=>path.relative(root,file))
+    const paths=[...new Set([...changed,...force])]
+    if(!paths.length){old.update='cached';return old}
+    if(kind==='survey'&&paths.every(file=>old.parts.includes(file))){
+      try{
+        const updated=await old.page.evaluate(paths=>window.ox.lint.replace(paths),paths)
+        if(updated){
+          old.cache.clear()
+          old.checkRoutes=true
+          old.update=paths
+          return old
+        }
+      }catch(error){
+        pages.delete(kind)
+        await old.page.close()
+        throw error
+      }
+    }
+  }
+  pages.delete(kind)
+  await old?.page.close()
+  if(!browser?.isConnected())browser=await chromium.launch({
+    executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']
+  })
+  const survey=kind==='survey',files=new Map()
+  const page=await browser.newPage({viewport:{width:800,height:480}})
+  const state={page,files,cache:new Map(),update:'full'}
+  let failure
+  page.on('pageerror',error=>{failure=error})
+  page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
+  page.on('crash',()=>page.close().catch(()=>{}))
+  try{
+    let trace
+    if(survey){
+      const file=require.resolve('./oxtrace.cjs')
+      files.set(file,stamp(file))
+      delete require.cache[file]
+      trace=require(file)
+    }
+    await page.addInitScript(()=>{
+      let seed=1897
+      Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+    })
+    await page.route('**/*',async route=>{
+      const url=new URL(route.request().url())
+      if(url.origin!==origin)return route.abort()
+      const file=path.resolve(root,'.'+decodeURIComponent(url.pathname))
+      if(!file.startsWith(root+path.sep))return route.abort()
+      const name=path.relative(root,file)
+      try{
+        files.set(file,stamp(file))
+        if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
+          let source=fs.readFileSync(file,'utf8')
+          if(survey)source=trace(name,source,url.searchParams.has('part'))
+          if(name==='src/app.js')source=hook(source,survey)
+          await route.fulfill({body:source,contentType:'text/javascript'})
+        }else await route.fulfill({path:file})
+      }catch(error){
+        failure=error
+        await route.abort().catch(()=>{})
+      }
+    })
+    await page.goto(origin+'/index.html?lint=pavements&format=server'+(survey?'&agent=1':''),{waitUntil:'commit'})
+    await page.waitForFunction(()=>!!window.ox||document.querySelector('#retry')?.hidden===false,null,{timeout:120000})
+    if(!await page.evaluate(()=>!!window.ox))throw failure??Error('Scene failed to start')
+    // The atlas loads the terrain mask asynchronously. The first exposure
+    // needs the same roads and vegetation as all subsequent exposures.
+    if(!survey){
+      await page.evaluate(async()=>{window.ox.ground=await import('/src/landscape/ground.js')})
+      await page.waitForFunction(()=>window.ox.ground.landRevision>=2)
+    }
+    if(survey)state.parts=await page.evaluate(()=>window.ox.parts.modules())
+    pages.set(kind,state)
+    return state
+  }catch(error){
+    await page.close()
+    throw failure??error
+  }
+}
+
+async function lint(state,format){
+  if(!state.cache.has(format)){
+    const result=await state.page.evaluate(kind=>JSON.stringify(window.ox.lint(kind)),format)
+    state.cache.set(format,Buffer.from(result+'\n'))
+  }
+  return state.cache.get(format)
+}
+
+async function dispatch(req){
+  if(req.op==='stop')return {}
+  if(req.op==='reload'){
+    await Promise.all([...pages.values()].map(state=>state.page.close()))
+    pages.clear()
+    // Recreate each page only when a client requests it.
+  }
+  if(req.op==='status'||req.op==='reload')return {
+    root,running:true,parts:pages.get('survey')?.parts,update:pages.get('survey')?.update,staleRestart:started!==stamp(__filename),pages:[...pages.keys()],stale:[...pages.values()].some(stale),
+    cached:[...pages.get('survey')?.cache.keys()??[]]
+  }
+  if(req.op==='plan'){
+    const state=await load('survey')
+    const result=await state.page.evaluate(({bounds,source,streets})=>window.ox.parts.windowPlan(bounds,source,streets),req)
+    return {...result,update:state.update}
+  }
+  if(req.op!=='lint'&&req.op!=='render')throw Error('Unknown request: '+req.op)
+  if(!path.isAbsolute(req.output))throw Error('An absolute output path is required')
+  const isLint=req.op==='lint'
+  let state=await load(isLint?'survey':'render',req.modules)
+  if(isLint&&state.checkRoutes){
+    if(!await state.page.evaluate(()=>window.ox.parts.routesValid())){
+      await state.page.close()
+      state=await load('survey')
+      state.update='full: routes changed'
+    }
+    state.checkRoutes=false
+  }
+  const cached=isLint&&state.cache.has(req.format)
+  const result=isLint?await lint(state,req.format):
+    Buffer.from(await state.page.evaluate(render,req),'base64')
+  fs.writeFileSync(req.output,result)
+  return {cached,output:req.output,bytes:result.length}
+}
+
+// Serialise clients to keep survey snapshots and renderer state coherent.
+let queue=Promise.resolve()
+const server=net.createServer({allowHalfOpen:true},client=>{
+  let input=''
+  client.on('error',()=>{})
+  client.setEncoding('utf8')
+  client.on('data',chunk=>{
+    input+=chunk
+    if(!input.includes('\n'))return
+    client.pause()
+    queue=queue.then(async()=>{
+      const start=Date.now()
+      let reply,req
+      try{
+        req=JSON.parse(input)
+        reply={ok:true,...await dispatch(req)}
+      }catch(error){reply={ok:false,error:error.message}}
+      client.end(JSON.stringify({...reply,pid:process.pid,elapsedMs:Date.now()-start})+'\n')
+      if(req?.op==='stop')await stop()
+    })
+  })
+  client.on('end',()=>{if(!input.includes('\n'))client.end()})
+})
+async function stop(){
+  server.close()
+  await browser?.close()
+}
+process.umask(0o077)
+process.once('SIGINT',stop)
+process.once('SIGTERM',stop)
+server.listen(socket)
+
+// Runs in Chromium. Grid metres increase east/south; camera bearings
+// increase clockwise from grid north. Each shot uses the same instant.
+async function render({views,width=800,height=480,columns=1,output}){
+  const {T,scene,renderer,air,shadows,patron,places,world,grid,angle,elevation,updateDetail,flow,vegetation}=window.ox
+  if(!views?.length||![width,height,columns].every(n=>Number.isInteger(n)&&n>0))throw Error('Invalid image dimensions or empty view list')
+  columns=Math.min(columns,views.length)
+  const sheet=document.createElement('canvas')
+  sheet.width=width*columns
+  sheet.height=height*Math.ceil(views.length/columns)
+  const g=sheet.getContext('2d')
+  g.fillStyle='#eeeeea'
+  g.fillRect(0,0,sheet.width,sheet.height)
+  const rad=Math.PI/180
+  const slug=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
+  function choose(id,value){
+    const select=document.getElementById(id)
+    const option=[...select.options].find(o=>o.value.toLowerCase()===String(value).toLowerCase())
+    if(!option)throw Error('Unknown '+id+': '+value)
+    select.value=option.value
+  }
+
+  async function plan(a,b,span,heading,plots){
+    const {plates}=await import('/src/viewer/map.js')
+    const radius=span*Math.hypot(1,height/width)/2
+    g.translate(width/2,height/2)
+    g.scale(width/span,width/span)
+    g.rotate(-heading*rad)
+    g.translate(-a,-b)
+    const maps=window.ox.maps??=new Map()
+    for(const [name,x,y,w,h] of plates){
+      if(x>a+radius||x+w<a-radius||y>b+radius||y+h<b-radius)continue
+      if(!maps.has(name)){
+        if(maps.size>=4)maps.delete(maps.keys().next().value)
+        const image=new Image()
+        image.src='/assets/maps/'+name+'.webp'
+        await image.decode()
+        maps.set(name,image)
+      }
+      g.save()
+      if(name==='cherwell'){
+        g.beginPath()
+        g.rect(1050,-1600,1500,1750)
+        g.rect(150,-1650,1300,1500)
+        g.rect(1450,50,650,550)
+        g.clip()
+      }
+      g.drawImage(maps.get(name),x,y,w,h)
+      g.restore()
+    }
+    if(!plots)return
+    const {outlines,streets}=await import('/src/survey/plan.js')
+    const {mitres}=await import('/src/survey/streetProfile.js')
+    g.lineWidth=1.35*span/width
+    const stroke=color=>{g.strokeStyle=color;g.stroke();g.beginPath()}
+    g.beginPath()
+    for(const poly of outlines){
+      const [x,y]=grid(...poly[0])
+      g.moveTo(x,y)
+      for(let j=1;j<poly.length;j++)g.lineTo(...grid(...poly[j]))
+      g.closePath()
+    }
+    stroke('#bc2117')
+    for(const [line,,,sections] of streets){
+      if(!sections)continue
+      const normals=mitres(line)
+      for(const k of [-1,1])line.forEach(([x,y],i)=>{
+        const r=k*sections[i].width/2
+        g[i?'lineTo':'moveTo'](x+normals[i][0]*r,y+normals[i][1]*r)
+      })
+    }
+    stroke('#007952')
+    for(const [line] of streets){
+      g.moveTo(...line[0])
+      for(const [x,y] of line)g.lineTo(x,y)
+    }
+    stroke('#075a96')
+  }
+
+  for(const [i,view] of views.entries()){
+    const {mode='street',span=100,place,at,fov=68,weather='Clear',time='Midday'}=view
+    const item=place&&places.find(([name])=>slug(name)===slug(place.replace(/^#/,'')))
+    if(place&&!item)throw Error('Unknown place: '+place)
+    if(!item&&!at)throw Error('Provide a place or survey coordinates')
+    const [x,z]=at?world(...at):item.slice(1,3)
+    const heading=view.heading??(item&&mode==='street'?item[3]-angle/rad:0)
+    const pitch=view.pitch??(mode==='top'?-90:item?.[5]??0)
+    const above=view.above??(mode==='top'?0:item?.[4]??1.7)
+    if(![x,z,heading,pitch,above,span,fov].every(Number.isFinite)||span<=0||fov<=0||fov>=180)throw Error('Invalid camera')
+    g.save()
+    g.translate(i%columns*width,Math.floor(i/columns)*height)
+    g.beginPath()
+    g.rect(0,0,width,height)
+    g.clip()
+    if(mode==='plots'||mode==='os'){
+      await plan(...grid(x,z),span,heading,mode==='plots')
+    }else{
+      if(mode!=='street'&&mode!=='top')throw Error('Unknown view mode: '+mode)
+      choose('time',typeof time==='number'?
+        time<5||time>=21?'Night':time<11?'Morning':time<14?'Midday':time<18?'Afternoon':time<20?'Sunset':'Twilight':time)
+      choose('weather',weather)
+      document.getElementById('time').onchange()
+      renderer.setDrawingBufferSize(width,height,1)
+      const top=mode==='top',aspect=width/height,r=span/2
+      const camera=top?new T.OrthographicCamera(-r,r,r/aspect,-r/aspect,.1,28000):new T.PerspectiveCamera(fov,aspect,.07,28000)
+      const ground=elevation(x,z)
+      camera.position.set(x,ground+above,z)
+      camera.rotation.set(pitch*rad,-(heading*rad+angle),0,'YXZ')
+      if(top){
+        const distance=Math.max(140,span)
+        camera.translateZ(distance)
+        // sceneDetail uses the apparent vertical field to choose its LOD.
+        camera.fov=2*Math.atan(r/aspect/distance)/rad
+        camera.aspect=aspect
+      }
+      patron.hide()
+      flow(0)
+      air.update(0,x,ground,z,top?span:above,camera,null)
+      vegetation(camera)
+      updateDetail(camera,true,height,1.6,true)
+      shadows.render(camera,shadows.select(camera),[])
+      renderer.render(scene,camera)
+      g.drawImage(renderer.domElement,0,0,width,height)
+    }
+    g.restore()
+  }
+  const type=/\.jpe?g$/i.test(output)?'image/jpeg':/\.webp$/i.test(output)?'image/webp':'image/png'
+  const data=sheet.toDataURL(type,.93)
+  if(!data.startsWith('data:image/'))throw Error('Could not encode image')
+  return data.split(',')[1]
+}

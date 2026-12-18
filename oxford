@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Survey, measure and verify Oxford geometry from the local checkout."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+from oxcli import run
+
+
+def parser():
+    root = argparse.ArgumentParser(description=__doc__)
+    commands = root.add_subparsers(dest="command", required=True)
+    for op in ("start", "stop", "status"):
+        commands.add_parser(op, help=f"{op} the local survey server")
+    p = commands.add_parser("reload", help="rebuild loaded scene and survey cache")
+    p.add_argument(
+        "module",
+        nargs="?",
+        help="rebuild a registered survey part, or replay the whole survey for shared builders",
+    )
+    p.add_argument("--changed", action="store_true")
+    p = commands.add_parser("places", help="list known viewpoints and grid coordinates")
+    p.add_argument("filter", nargs="?", default="")
+    for op, summary in {
+        "iterate": "fast footprint score and changes since the last pass in this window",
+        "survey": "inventory, coverage, reference notes and issues",
+        "inspect": "identify footprint owners, shells, roads, channels and crossings",
+        "fit": "extract OS shapes, divisions, road edges and candidate corrections",
+        "score": "measure footprint fit and issue counts",
+        "lint": "rank geometry, pedestrian, terrain and network issues",
+        "evidence": "search local documents, directories and source notes",
+        "measure": "estimate roof dimensions and render LiDAR sections",
+        "render": "capture reproducible model and reference images",
+        "work": "coordinate local assignments",
+    }.items():
+        p = commands.add_parser(op, help=summary, description=summary)
+        group = p.add_mutually_exclusive_group()
+        group.add_argument("--at", type=float, nargs=2, metavar=("EAST", "SOUTH"))
+        group.add_argument("--bounds", type=float, nargs=4, metavar=("W", "N", "E", "S"))
+        group.add_argument("--district", help="new-botley, bulstake, osney or a viewpoint")
+        p.set_defaults(building=None, place=None, changed=False)
+        if op != "iterate":
+            group.add_argument("--place", help="viewpoint name or URL fragment")
+            group.add_argument("--building", "--footprint", help="outline index or landmark viewpoint")
+        group.add_argument("--module", help="source path or unique suffix, e.g. west/botleySouth")
+        if op != "iterate":
+            group.add_argument("--changed", action="store_true", help="scope to edited model modules")
+        p.add_argument("--radius", type=float, default=60, help="half-width around a point, metres")
+        p.add_argument("--limit", type=int, default=8, help="maximum results per list")
+        if op == "iterate":
+            p.add_argument("--fit", action="store_true", help="also extract OS correction candidates")
+        if op in ("lint", "score", "render"):
+            p.add_argument(
+                "--compare",
+                "--before",
+                metavar="REV",
+                help="local git revision" + (" or earth" if op == "render" else ""),
+            )
+        if op == "lint":
+            p.add_argument(
+                "--regressions",
+                action="store_true",
+                help="new or higher-scoring issues vs REV (default HEAD)",
+            )
+            p.add_argument("--kind", action="append", help="restrict to a category, repeatable")
+        if op in ("measure", "render"):
+            p.add_argument("--level", type=int, default=20)
+            p.add_argument("--offline", action="store_true", help="only use cached references")
+            p.add_argument("--views", nargs="+", help="space or comma separated camera choices")
+            p.add_argument("-o", "--out", type=Path, help="contact sheet file or measurement directory")
+        if op in ("measure", "evidence"):
+            p.add_argument("--refresh", action="store_true")
+        if op == "measure":
+            group.add_argument("--polygon", type=json.loads, help="JSON array of [east,south] pairs")
+            p.add_argument("--lidar-dir", type=Path, help="local directory containing dsm.tif and dtm.tif")
+            p.add_argument("--earth", action="store_true", help="also render Earth views (AZ:PITCH)")
+        if op == "render":
+            p.add_argument("--overlay", help="additional OS or footprints views")
+            p.add_argument("--size", type=int, nargs=2, default=[720, 480], metavar=("W", "H"))
+            p.add_argument("--columns", type=int, default=2)
+            for item in ("heading", "pitch", "above", "span"):
+                p.add_argument("--" + item, type=float)
+            p.add_argument("--time", default="Midday")
+            p.add_argument("--weather", default="Clear")
+        if op in ("evidence", "survey"):
+            p.add_argument(
+                "--root",
+                dest="roots",
+                type=Path,
+                action="append",
+                default=[],
+                help="additional local file or directory",
+            )
+        if op == "evidence":
+            p.add_argument("query", nargs="?")
+            p.add_argument("--alias", action="append", default=[])
+            p.add_argument("--years", type=int, nargs=2, metavar=("FIRST", "LAST"))
+            p.add_argument("--ocr", action="store_true")
+        if op == "work":
+            p.add_argument("action", choices=["list", "claim", "neighbours", "release"])
+            p.add_argument("name", nargs="?")
+            p.add_argument("--modules", nargs="+")
+            p.add_argument("--note", default="")
+            p.add_argument("--gap", type=float, default=25)
+            p.add_argument("--update", action="store_true")
+    return root
+
+
+if __name__ == "__main__":
+    try:
+        result = run(parser().parse_args())
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
+    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, ImportError) as exc:
+        sys.exit(f"oxford: {exc}")

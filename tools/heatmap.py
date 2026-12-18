@@ -26,17 +26,51 @@ def building_mask(image):
     return cv2.dilate(solid, np.ones((3, 3), "uint8"))
 
 
-def rasterise(model, polygon):
+def rasterise(model, polygon, *, accumulate=False):
     # Even–odd scanlines through half-metre pixel centres. Filling rounded
     # polygon vertices inclusively adds an extra row to many narrow ranges.
-    x, y = polygon.T - 0.5
-    X, Y = np.roll(polygon.T, 1, axis=1) - 0.5
-    rows = np.arange(np.ceil(y.min()), np.ceil(y.max()), dtype=int)
+    # Keep a centre exactly on an edge on the same side in a local crop.
+    x, y = np.round(polygon.T - 0.5, 9)
+    X, Y = np.roll([x, y], 1, axis=1)
+    rows = np.arange(max(0, np.ceil(y.min())), min(len(model), np.ceil(y.max())), dtype=int)
     j, i = np.nonzero((rows[:, None] >= y) != (rows[:, None] >= Y))
     cuts = x[i] + (rows[j] - y[i]) * (X[i] - x[i]) / (Y[i] - y[i])
-    spans = np.ceil(cuts[np.lexsort((cuts, j))]).astype(int).reshape(-1, 2)
+    spans = np.ceil(cuts[np.lexsort((cuts, j))].round(9)).astype(int).reshape(-1, 2)
     for row, (left, right) in zip(rows[j[::2]], spans):
-        model[row, left:right] = 1
+        span = model[row, max(left, 0):max(right, 0)]
+        if accumulate:
+            span += 1
+        else:
+            span[:] = 1
+
+
+def plate_masks(key, x, z, w, h):
+    image = cv2.imread(str(MAPS / (key + ".webp")), 0)
+    image = cv2.resize(image, (2 * w, 2 * h), interpolation=cv2.INTER_AREA)
+    mask = building_mask(image)
+    if key == "cherwell":
+        b, a = np.ogrid[: 2 * h, : 2 * w]
+        a = x + a / 2
+        b = z + b / 2
+        valid = (
+            ((a >= 1050) & (b >= -1600) & (b <= 150))
+            | ((a <= 1450) & (b <= -150))
+            | ((a >= 1450) & (a <= 2100) & (b >= 50))
+        )
+        image[~valid] = 255
+        mask[~valid] = 0
+    else:
+        valid = True
+    return image, mask, valid
+
+
+def discrepancies(model, survey, known):
+    y, x = np.ogrid[-2:3, -2:3]
+    disc = (x*x + y*y <= 4).astype("uint8")
+    interior = cv2.erode(known, disc, borderValue=0)
+    missing = survey & interior & (1 - cv2.dilate(model, disc))
+    excess = model & interior & (1 - cv2.dilate(survey, disc))
+    return missing, excess, interior
 
 
 def build(data):
@@ -57,22 +91,7 @@ def build(data):
     known = np.zeros_like(model)
     images = []
     for key, x, z, w, h in plates:
-        image = cv2.imread(str(MAPS / (key + ".webp")), 0)
-        image = cv2.resize(image, (2 * w, 2 * h), interpolation=cv2.INTER_AREA)
-        mask = building_mask(image)
-        if key == "cherwell":
-            b, a = np.ogrid[: 2 * h, : 2 * w]
-            a = x + a / 2
-            b = z + b / 2
-            valid = (
-                ((a >= 1050) & (b >= -1600) & (b <= 150))
-                | ((a <= 1450) & (b <= -150))
-                | ((a >= 1450) & (a <= 2100) & (b >= 50))
-            )
-            image[~valid] = 255
-            mask[~valid] = 0
-        else:
-            valid = True
+        image, mask, valid = plate_masks(key, x, z, w, h)
         i, j = 2 * ([x, z] - origin)
         survey[j : j + 2 * h, i : i + 2 * w] = mask
         known[j : j + 2 * h, i : i + 2 * w] = valid
@@ -85,11 +104,7 @@ def build(data):
     # Compare across cell boundaries. A pixel counts as a definite discrepancy
     # only if the other mask is absent throughout its 1 m disc. Avoid scoring
     # margins where that search would extend outside the survey.
-    y, x = np.ogrid[-2:3, -2:3]
-    disc = (x*x + y*y <= 4).astype("uint8")
-    interior = cv2.erode(known, disc, borderValue=0)
-    missing = survey & interior & (1 - cv2.dilate(model, disc))
-    excess = model & interior & (1 - cv2.dilate(survey, disc))
+    missing, excess, interior = discrepancies(model, survey, known)
     gaps, extra, complete = map(totals, (missing, excess, interior))
     cells = []
     # A box has twelve edges. Use retained custom creases as fractional

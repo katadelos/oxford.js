@@ -9,6 +9,33 @@ Reconstruct the place at any point from **1897 through 1914**, inclusive. Maps, 
 3. Match a dated image to a sightline, verify the street numbering and check the occupier against a directory. Use Earth, Street View and Environment Agency LiDAR to measure surviving fabric. Check for later alterations before carrying any modern detail into the model.
 4. Put concise source references and material uncertainties beside the model. Give the sheet, plate, page or archive ID and the date where available. Report which sources and views you actually examined and what remains approximate. A comparison link alone does not establish that the image was inspected.
 
+## Survey and iterate with the agent CLI
+
+Run `./oxford` from this checkout. Commands print JSON. Use `--limit 3` for a short first pass and `./oxford COMMAND --help` for options. On macOS or Linux use Python 3.12+, Node 22 and Playwright Chromium. If the dependencies are missing, install them locally.
+
+```sh
+python3 -m pip install -r tools/requirements.txt
+npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
+```
+
+1. Check `./oxford work list`. For shared work use `./oxford work claim botley-south --bounds -1150 310 -980 460 --modules west/botleySouth --note "south frontages"`, then `./oxford work neighbours botley-south`. Agree shared endpoints and file ownership with adjacent agents. Claims are advisory and local to the checkout. Use `./oxford work release botley-south` when finished.
+2. Start with `./oxford survey --district new-botley --limit 3` for plots, streets, water, sheets, possible omissions, cached references and scores. The New Botley window is `--bounds -1200 80 -875 525` in west, north, east, south order. Use `--at -1100 345 --radius 40` for a square with 40 m half-width. `./oxford places botley` finds viewpoint names for `--place`.
+3. Use `./oxford inspect --at -1100 345 --radius 20` to find outlines and source locations. Pass the returned index to `./oxford inspect --building INDEX` for the construction stack. Indices can change after edits. Named buildings are matched heuristically near viewpoints. Check the polygon and owner before editing.
+4. Search `./oxford evidence "Botley Road" --alias "New Botley" --years 1897 1914`. The index covers source notes and research material. Repeat `--root PATH` for additional local books or directories. PDF text uses pdftotext. Add `--ocr` for scans with pdftoppm and Tesseract. Years filter mentions in excerpts. Open the original page and verify its date and sightline.
+5. Run `./oxford fit --at -1100 345 --radius 60 --limit 3`. Check suggested polygons, rotations, divisions, wings and kerb candidates against the plate. Each suggested correction is evaluated separately. Verify roof sections with `./oxford measure --bounds -1104 333 -1096 363 --earth --views 0:90 90:30 -o /tmp/botley-roof`. Prefer a single outline or `--polygon` for irregular roofs. Use `--offline` to require cached data. Inspect the images for trees, neighbouring roofs and modern changes.
+6. Compare `./oxford score --district new-botley --compare HEAD` and `./oxford lint --district new-botley --regressions --compare HEAD`. Use the same bounds before and after. Dice measures overlap with detected OS building ink. Missing and excess areas allow 1 m tolerance. Inspect outstanding issues with `./oxford lint --module west/botleySouth` or `./oxford lint --changed`. The latter scopes to the bounding box of changed geometry against HEAD or the supplied local revision, falling back to traced modules for unchanged geometry. Use explicit bounds for shared builders or widely separated edits. Check road gaps, water drops and bridge clearance in context, especially at gates, locks and weirs.
+7. Capture matching cameras with `./oxford render --place new-botley --views street,reverse,plan,oblique,os,plots --span 120 --compare HEAD -o /tmp/botley.png`. Use `--compare earth` for plan and oblique references. Keep outputs outside the repository. Complete the interactive checks below.
+
+### Fast edit loop
+
+Run `./oxford iterate --district new-botley` before the first edit and after each save. Use `--at -1100 345 --radius 60` for a smaller window. Add `--fit --limit 3` to request geometry suggestions in the same pass. Keep bounds fixed for comparable deltas. `--module west/botleySouth` follows the module's footprint extent and starts a new comparison when the extent changes.
+
+- The first call opens a headless browser on demand. The `update` field reports `full`, `cached` or the source files rebuilt. Leave the browser running between edits. `./oxford status` lists registered builders in `parts`. Shared inputs and edits affecting central infill require a full replay.
+- The delta compares against the previous successful pass for that window in this checkout, shared by all agents. Changed polygons appear as removed and added shapes with source locations and OS coverage. An outline number belongs to its own survey. A road owner marked `scope: collection` identifies the declaring array.
+- `iterate` measures footprints only. Check heights, fittings, intersections and walking clearance with `score` and `lint` after each group of edits. They refresh the survey automatically. A changed route decision triggers a full rebuild. Rendered views load separately.
+- Use `./oxford reload west/botleySouth` to force a builder refresh and physical checks. Use `./oxford reload` for a clean survey and `./oxford stop` when other agents are finished. Numeric queries reuse snapshots in `.cache/oxford`. Compare only trusted local revisions because the browser executes their scene code.
+
 ## Measure with the Earth tile extractor
 
 Run from the project root. See [setup and dependencies](README.md#earth-references). The extractor fetches live 3D tiles and renders a labelled orthographic image. Keep reference images outside the project.
@@ -38,7 +65,7 @@ python3 tools/earth.py "Radcliffe Camera" --span 80 --above 15 --level 21 --view
 - For new work and alterations, trace both dotted kerbs on the OS sheet independently of the building fronts. Check where each line continues through bends and junctions. On Broad Street the carriageway widens while the pavements follow the frontages. Keep open forecourts, private setbacks and carriageway distinct. Note inferred edges where lettering or later revisions obscure them.
 - Use `profiledStreet` in `src/survey/streetProfile.js` for changing widths. Each row gives easting, southing, carriageway width between kerbs, then left and right footway widths including the 0.19 m kerb, looking along the line. Share junction coordinates with side streets. Let the profile drive paving and walking routes. Register hand-laid flags with `recordFlag` and keep their walking lines aligned.
 - Check walls, gates, bays, shop displays and railings at body height against the footprints and collision geometry. Correct the frontage, kerb or both according to the evidence. Check walkers in both directions, including groups passing at pinch points and spreading across wider flags.
-- Run `node tools/lint-pavements.cjs > /tmp/oxford-pavements.json` before and after changes (see README for setup). Review the affected stretch and adjacent junctions in `?lint=pavements` by survey coordinates. Scores prioritise inspection. Check centre contacts and the 23 cm shoulder clearance even when a score drops.
+- Run `./oxford lint --district new-botley --kind pavement --limit 50` before and after changes, substituting your area and including adjacent junctions. For the full city use `node tools/lint-pavements.cjs > /tmp/oxford-pavements.json` (see README for setup). Review the affected stretch and adjacent junctions in `?lint=pavements` by survey coordinates. Scores prioritise inspection. Check centre contacts and the 23 cm shoulder clearance even when a score drops.
 
 ## Check and package scene changes
 

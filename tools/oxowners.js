@@ -1,0 +1,40 @@
+// Keep names on the original arrays until the model has projected them.
+const sources=new WeakMap(),projected=new WeakMap()
+export const errors=[]
+function caller(){
+  const frames=[]
+  for(const line of new Error().stack.split('\n')){
+    const match=line.match(/at (?:(.*?) \()?https?:\/\/[^/]+\/(src\/.*?\.js)(?:\?[^:]*)?:(\d+):\d+/)
+    if(!match||match[2].startsWith('src/core/')||match[2].endsWith('/streetProfile.js'))continue
+    const [,name,source,n]=match
+    frames.push({source,line:+n,function:name||'<module>'})
+  }
+  // Retain both the district call and shared factory so changes to either
+  // can locate affected plots. Rows in loops share a source location.
+  const primary=frames.find(f=>!['range','wall','shell','houses','terrace','works','row','south','Object.block'].includes(f.function))||frames[0]
+  return primary?{...primary,frames:frames.slice(0,6)}:null
+}
+export function mark(item){sources.set(item,caller())}
+export function record(target,item){
+  mark(item)
+  return target.push(item)
+}
+export function transfer(target,item,poly){
+  projected.set(item,poly)
+  sources.set(poly,sources.get(item))
+  return target.push(poly)
+}
+export function projection(item){return projected.get(item)}
+export function owner(item){return sources.get(item)??null}
+export function invalid(shape,x,z){errors.push({shape,x,z,owner:caller()})}
+
+// Keep the closest declaration, even when another district spreads the
+// entire array into its own road list. Profiled streets retain their call site.
+export function roads(rows,source,line,name){
+  for(const row of rows){
+    const path=row?.[0]
+    if(!Array.isArray(path?.[0])||sources.has(path))continue
+    const frame={source,line,function:name}
+    sources.set(path,{...frame,frames:[frame],scope:'collection'})
+  }
+}
