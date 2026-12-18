@@ -1,3 +1,5 @@
+import {framedSash} from '../../core/sash.js'
+import {hallFront} from '../../union/hallFront.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -19,7 +21,9 @@ export function innEast(s){
   }
   function range(x,z,X,Z,d,h,r,c,slates=slate){
     const [f,w]=line(x,z,X,Z)
-    masonry(f,0,h/2-.41,d/2,w,h+.82,d,c,0,c===brick?'brick':'rubble')
+    const bond=c===brick?'brick':'rubble'
+    masonry(f,0,h/2-.41,d/2+.08,w,h+.82,d-.16,c,0,bond)
+    f.street=hallFront(f,w,h,c,bond)
     f.block(0,d/2,w,d)
     for(const k of both){
       f.gable(k*(w/2-.1),h,d/2,.2,r,d,c)
@@ -31,12 +35,8 @@ export function innEast(s){
     return f
   }
   function light(f,u,y,w=1.08,h=1.64,v=0){
-    const k=v>0?1:-1
-    f.box(u,y,v+k*.05,w+.2,h+.21,.166,cream)
-    f.box(u,y,v+k*.16,w,h,.071,glass)
-    for(const j of both)f.box(u+j*w/6,y,v+k*.206,.037,h,.038,cream)
-    for(const j of [-1,0,1])f.box(u,y+j*h*.25,v+k*.219,w,j?.036:.074,.04,cream)
-    f.box(u,y-h/2-.11,v+k*.134,w+.391,.14,.33,ash)
+    if(!v&&f.street)return f.street.light(u,y,w,h)
+    framedSash(f.box,u,y,v,w,h,glass,cream,ash,3,4,v>0?1:-1)
   }
   function door(f,u,c=oak){
     f.box(u,1.31,-.073,1.44,2.67,.18,ash)
@@ -94,11 +94,19 @@ export function innEast(s){
   }
   // Short northern return of Shoe Lane. The open yard between the two
   // buildings narrows towards the rear of the end house.
-  const north=range(171.76,287.87,169.33,281.63,8.41,6.68,2.43,ash)
+  // HE 1322814, RCHM 127. No.20, stuccoed brick and Welsh slate.
+  // A single upper sash. Shutters and the plain lower opening are
+  // inferred before the modern shop fitting recorded in 1972.
+  const north=range(171.76,287.87,169.33,281.63,8.41,6.25,2.43,'#d9c9b1')
   light(north,-1.6,1.94,2.18,1.91)
   door(north,1.48,'#364a43')
-  for(const x of [-1.89,.09,2.07])light(north,x,5.05,1.12,1.73)
-  stack(north,-2.39,3.96,8.88)
+  light(north,0,4.69,1.41,1.81)
+  for(const k of both){
+    north.box(k*1.17,4.69,-.034,.69,1.99,.161,'#4b5848')
+    for(let i=-6;i<=6;i++)north.box(k*1.17,4.69+i*.131,-.131,.56,.089,.082,'#394537',0,0,.31)
+  }
+  north.box(0,3.07,-.132,5.81,.29,.42,oak)
+  stack(north,-2.39,3.96,8.46)
   const corner=range(175.83,298.34,171.76,287.87,4.91,7.23,1.82,brick)
   for(const u of [-4.16,-1.39,1.39,4.16]){
     light(corner,u,5.32,1.17,2.04)

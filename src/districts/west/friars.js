@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from './castle.js'
@@ -42,12 +43,7 @@ function range(f,w,d,h,t,c,roof=slate){
   f.box(0,h-.09,.03,w,.134,.24,iron)
 }
 function light(f,x,y,w,h,small=false){
-  f.box(x,y,.046,w+.141,h+.152,.135,trim)
-  f.box(x,y,.124,w,h,.046,pane)
-  f.box(x,y,.162,.048,h,.046,trim)
-  f.box(x,y,.162,w,.069,.046,trim)
-  if(small)for(const k of sides)f.box(x,y+k*h/4,.163,w,.035,.045,trim)
-  f.box(x,y-h/2-.106,.121,w+.321,.118,.326,trim)
+  framedSash(f.box,x,y,0,w,h,pane,trim,trim,2,small?4:2)
 }
 function shop(f,w,label,col){
   f.box(0,1.34,.087,w,3.44,.192,col)

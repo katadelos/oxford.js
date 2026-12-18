@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -27,14 +28,7 @@ export function greenFront(s){
     B(0,.26,.05,w,.57,.17,stone)
     cyl(-w/2+.11,h/2,.14,.059,.082,h,iron,7)
     function sash(u,y,W,H,v=0,frame=chalk,side=1){
-      B(u,y,v+.039*side,W+.17,H+.21,.18,frame)
-      B(u,y,v+.136*side,W,H,.085,glass)
-      B(u,y,v+.19*side,W,.069,.066,frame)
-      for(const k of both){
-        B(u+k*W/6,y,v+.19*side,.039,H,.056,frame)
-        B(u,y+k*H/4,v+.193*side,W,.038,.054,frame)
-      }
-      B(u,y-H/2-.128,v+.1*side,W+.37,.124,.33,stone)
+      framedSash(B,u,y,v,W,H,glass,frame,stone,3,4,side)
     }
     function door(u,paint){
       B(u,1.27,.065,1.48,2.63,.21,chalk)

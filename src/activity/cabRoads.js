@@ -25,13 +25,15 @@ function network(){
   // retaining wall. A westbound cab turns across it before the two
   // surveyed centrelines meet at the acute, city-facing end.
   const stationTurn=[[[-470,243],[-470,248.2]],6]
-  for(const [line,width] of [...streets,stationTurn]){
+  for(const [line,maxWidth,,sections] of [...streets,stationTurn]){
     // Christ Church Meadow's two broad walks are pedestrian avenues.
-    if(width<4.8||[broad,newWalk].some(([[u,v]])=>Math.hypot(u-line[0][0],v-line[0][1])<.1))continue
+    if(maxWidth<4.8||[broad,newWalk].some(([[u,v]])=>Math.hypot(u-line[0][0],v-line[0][1])<.1))continue
     let a=node(...world(...line[0]))
     for(let i=1;i<line.length;i++){
       const b=node(...world(...line[i]))
       if(a===b)continue
+      const width=sections?Math.min(sections[i-1].width,sections[i].width):maxWidth
+      if(width<4.8){a=b;continue}
       segments.push({a,b,width,points:[a,b],left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
         top:Math.min(a.z,b.z),bottom:Math.max(a.z,b.z)})
       a=b

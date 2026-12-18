@@ -1,3 +1,4 @@
+import {profiledStreet} from './streetProfile.js'
 import {bridge} from './botanicSurvey.js'
 
 // OS tram centre line. Preserve the changes of bearing either side of
@@ -9,9 +10,14 @@ export const lowerHigh=[[[827.5,245.2],[860,252.2],[884.8,257.8],[910.8,263.3],
   [935.5,269],[955.5,275.76],[975,283.7],[994.5,292.3],[1011.5,300.2],
   [1018,303.4],[1030.7,310.95],[1044.1,321.3],[1057.4,334.3],[1074,351],
   [1098,372.8],bridge(0,0)],10.08,true]
-export const longwall=[[[955.5,275.76],[958.8,252.22],[963.5,221.5],[966.8,186.2],
-  [967.98,142],[969.4,105.2],[969.6,79.5],[964.6,62.1],[952.5,36.7],
-  [938.2,18.8],[925.9,8.9]],8.85,true]
+// NLS OS 25-inch east plate, SP 519 063. The dashed kerbs open
+// out north of the entrance to Magdalen, then tighten at Holywell.
+export const longwall=profiledStreet([
+  [955.5,275.76,6.5,2,2],[958.2,252.22,6.2,3.9,2.2],[963.5,221.5,5.4,1.5,2.3],
+  [966,186.2,7.1,2.4,2.5],[967.1,142,10.4,2.1,3.1],[968.7,105.2,12.6,1.9,2.7],
+  [969.6,79.5,13.4,1.9,1.9],[964.2,62.1,10.3,2,2.1],[951.4,37.2,9,2.5,1.5],
+  [937.2,19.6,8.2,2.3,1.7],[925.9,8.9,7.8,3,1.8]
+],true)
 function grid(a,b,bearing){
   const c=Math.cos(bearing),t=Math.sin(bearing)
   const at=(x,z)=>[a+x*c-z*t,b+x*t+z*c]
@@ -21,7 +27,11 @@ function grid(a,b,bearing){
 export const court=grid(1060,318.2,.454),swithun=grid(991,272,.314)
 export const streetGate=grid(1084.8,341.6,.698),wykeham=grid(705,99,8*Math.PI/180)
 const lane=(line,w)=>[line.map(p=>wykeham(...p)),w,false]
-export const holywellLine=[[[675,-24],[709,-22.6],[731,-19.8],[759,-14.5],[807,-8],[865,-1],[899,3],[925.9,8.9]],7.76,true]
+export const holywellLine=profiledStreet([
+  [675,-24,6.6,1.4,2.9],[709,-21.3,6.4,2.1,2.1],[731,-19,6.2,2.3,1.7],
+  [759,-14.1,6.3,2.5,2.5],[807,-7.4,6,2.3,2],[865,-.4,7,2.2,1.9],
+  [899,4,7,1.5,1.6],[925.9,8.9,7.8,1.9,1.8]
+],true)
 export const eastStreets=[upperHigh,lowerHigh,longwall,holywellLine]
 export const eastRoads=[...eastStreets,
   [[[621,40.55],[621.88,24],[622.1,21.4],[637.5,22.4],[643,21.8],[650.8,20],[653.2,-18.8],[653.2,-24.6]],1.5,false],

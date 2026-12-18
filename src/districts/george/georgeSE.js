@@ -1,3 +1,6 @@
+import {entrance} from '../../activity/doors.js'
+import {framedSash} from '../../core/sash.js'
+import {facade} from '../../core/facade.js'
 import * as T from 'three'
 import {masonry} from '../west/castle.js'
 
@@ -42,9 +45,15 @@ export function frontage(p,[x,z],[X,Z]){
       box(u+r*Math.cos(f),y+rise*Math.sin(f),v,Math.hypot(dx,dy)*.202,.112,.14,col,Math.atan2(dy,dx))
     }
   }
+  let opening
   function shell(depth,h,rise,material,across=false){
     const [a,b]=point(0,-depth/2)
-    masonry(p,a,(h-.65)/2,b,w,h+.65,depth,material,yaw,material===brick||material===buff?'brick':'ashlar')
+    function build(x,y,z,W,H,D){
+      const [A,B]=point(x,z)
+      masonry(p,A,y,B,W,H,D,material,yaw,material===brick||material===buff?'brick':'ashlar')
+    }
+    opening=facade(p,w,h,-.65,build)
+    build(0,(h-.65)/2,-depth/2-.08,w,h+.65,depth-.16)
     p.footprint(a,b,w,depth,yaw)
     p.obstacle(a,b,w,depth,yaw)
     if(across){
@@ -61,18 +70,17 @@ export function frontage(p,[x,z],[X,Z]){
     box(pos,base+1.79,-depth*.55,1.04,.19,1.41,buff)
     for(const k of sides)cyl(pos,base+2.26,-depth*.55+k*.32,.115,.168,.77,'#9a4e34')
     for(let y=h-1.58;y>1.6;y-=3.21)for(const k of sides){
-      box(k*w*.24,y,-depth-.02,1.24,1.76,.17,cream)
-      box(k*w*.24,y,-depth-.12,1.02,1.57,.064,glass)
-      box(k*w*.24,y,-depth-.17,1.04,.068,.054,stone)
+      framedSash(box,k*w*.24,y,-depth,1.02,1.57,glass,cream,stone,1,2,-1)
     }
   }
   function sash(u,y,W,H,n=2,v=0,trim=cream){
-    box(u,y,v+.03,W+.32,H+.28,.19,trim)
-    box(u,y,v+.141,W+.067,H+.071,.06,dark)
-    box(u,y,v+.19,W,H,.054,glass)
-    for(let i=1;i<n;i++)box(u+W*(i/n-.5),y,v+.24,.056,H,.05,trim)
-    for(const k of [-1,0,1])box(u,y+.073+k*H*.243,v+.23,W,k?.035:.078,.063,trim)
-    box(u,y-H/2-.155,v+.135,W+.5,.147,.43,trim)
+    const z=opening&&v===0?opening(u,y,W,H):v+.065
+    for(const k of sides)box(u+k*(W/2+.067),y,v+.026,.134,H+.18,.19,trim)
+    box(u,y+H/2+.062,v+.042,W+.32,.124,.232,trim)
+    box(u,y,z-.019,W,H,.038,z<v?{inset:glass}:glass)
+    for(let i=1;i<n;i++)box(u+W*(i/n-.5),y,z+.031,.056,H,.069,trim)
+    for(const k of [-1,0,1])box(u,y+.073+k*H*.243,z+.037,W,k?.035:.078,.077,trim)
+    box(u,y-H/2-.088,v+.057,W+.5,.176,.46,trim)
   }
   function bow(u,y,W,H){
     box(u,y,.37,W,H,.84,stone)
@@ -122,6 +130,19 @@ export function frontage(p,[x,z],[X,Z]){
               cyl(q+k*.084,y+.17,.429,.066,.066,.019,glass,14,Math.PI/2)
             }
             box(q,y+.19,.44,.064,.017,.022,gold)
+            break
+          case 'grocer':
+            if((tier+j)%2){
+              cyl(q,y+.213,.36,.179,.179,.404,green,12)
+              cyl(q,y+.435,.36,.187,.187,.054,gold,12)
+              box(q,y+.223,.537,.208,.162,.026,cream)
+              box(q,y+.226,.553,.167,.034,.012,wine)
+            }else{
+              for(const k of sides){
+                box(q+k*.103,y+.209,.347,.197,.397,.315,k<0?buff:cream)
+                box(q+k*.103,y+.211,.507,.153,.108,.023,k<0?wine:blue)
+              }
+            }
             break
           case 'corn':
             cyl(q,y+.224,.34,.139,.201,.404,'#c0a277',10)
@@ -193,11 +214,14 @@ export function frontage(p,[x,z],[X,Z]){
     box(u,2.26,.65,width,.064,.086,gold)
     box(u,.59,.64,width,.071,.14,tint)
   }
-  function shop(name,trade,tint,door,blind=false){
+  function shop(name,trade,tint,door,blind=false,cut=opening){
     box(0,3.015,.314,w,.806,.68,tint)
     box(0,3.45,.41,w,.16,.94,dark)
     label(name,0,3.016,.668,w-.38,.629,tint)
-    p.obstacle(...point(0,.337),w,.674,yaw)
+    // The structural block still closes the doorway to the player.
+    // Leave room for visitors between the two projecting shop windows.
+    for(const [l,r] of [[-w/2,door-.59],[door+.59,w/2]])
+      if(r>l)p.obstacle(...point((l+r)/2,.337),r-l,.674,yaw)
     const jambs=[-w/2+.131,door-.689,door+.689,w/2-.131]
     for(const q of jambs){
       box(q,1.33,.324,.193,2.79,.751,tint)
@@ -205,10 +229,8 @@ export function frontage(p,[x,z],[X,Z]){
       box(q,2.548,.407,.316,.275,.813,tint)
       box(q,2.446,.819,.301,.054,.08,gold)
     }
-    box(door,1.339,.079,1.26,2.679,.163,brown)
-    box(door,1.664,.184,.969,1.63,.071,glass)
-    box(door,.518,.17,.928,.49,.074,tint)
-    box(door+.413,1.043,.241,.054,.316,.073,gold)
+    cut?.(door,1.35,1.04,2.38)
+    entrance(box,door,.119,1.04,2.38,brown,tint,.16,0,true)
     box(door,.052,.418,1.311,.221,.836,stone)
     for(const j of [0,2]){
       const span=jambs[j+1]-jambs[j]-.17
@@ -260,6 +282,10 @@ function grapes(f){
 }
 
 export function georgeSE(s){
+  // NLS 25-inch city plate, 1900 OS inset in Oxford History's
+  // boys_high_school.html. The upper storeys at the grocer's corner
+  // use the modern Earth oblique (160°) and EA DSM at E451121 as
+  // height guides only. The return towards Liberal Hall is inferred.
   // The shop boundaries run from Cornmarket towards New Inn Hall Street.
   // Names are period occupiers; displays and lost elevations are interpreted.
   // Each row gives west end, depth, eaves, roof rise, finish and joinery.
@@ -353,6 +379,18 @@ export function georgeSE(s){
     if(style==='gable')sash(0,h+.95,1.12,1.27)
     if(style==='corner'){
       const corner=frontage(p,stop,f.point(w/2,-depth))
+      for(const y of [3.58,6.48,9.24])box(0,y,.079,w,.195,.39,stone)
+      for(const k of sides){
+        for(let j=0;j<17;j++){
+          const span=j%2?.46:.69
+          box(k*(w-span)/2,3.81+j*.485,.087,span,.429,.336,stone)
+          corner.box(k*(depth-span)/2,3.81+j*.485,.087,span,.429,.336,stone)
+        }
+      }
+      corner.sash(0,h+1.12,1.07,1.34,2)
+      corner.box(0,h+1.93,.11,1.56,.145,.32,cream)
+      corner.label('NEW INN HALL STREET',-5.85,3.981,.214,3.28,.398,iron,cream)
+      label('GEORGE STREET',w/2-1.89,3.981,.214,2.66,.398,iron,cream)
       for(let j=0;j<3;j++)for(let i=-2;i<=2;i++)corner.sash(i*2.913,5.049+2.81*j,1.235,1.664)
       for(let i=-2;i<=2;i++)corner.sash(i*2.913,1.71,2.071,2.09,3,.057,green)
       corner.box(0,3.143,.108,depth,.761,.363,green)
@@ -589,7 +627,6 @@ function stMichaels(s){
   // OS cross-hatching distinguishes buildings from open courts. Eaves
   // and materials are inferred, especially under later rebuilt premises.
   for(const [a,b,A,B,d,h,finish=buff] of [
-    [122.33,162.44,132.78,158.89,3.16,7.52,brick],
     [141.54,170.32,145.44,168.78,9.25,5.91,stone],
     [145.78,167.33,152.44,164.67,6.96,4.73,brick],
     [145.45,174.51,152.26,171.49,3.6,4.14,stone],
@@ -607,8 +644,6 @@ function stMichaels(s){
     [233.67,135.22,238.56,133.56,8.47,6.13,stone],
     [238.67,133.44,242.22,132.22,7.15,5.83,buff],
     [239.0,135.89,241.0,142.78,3.66,5.31,stone],
-    [126.23,166.52,130.23,176.13,12.64,7.014],
-    [130.04,176.64,130.82,181.56,5.03,6.217],
     [137.1,161.97,155.13,155.33,3.51,4.035],
     [158.92,167.01,166.12,163.99,4.383,4.814],
     [182.84,152.88,187.43,151.86,2.35,4.35],

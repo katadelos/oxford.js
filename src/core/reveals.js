@@ -1,0 +1,169 @@
+import {registerDoor} from '../activity/doors.js'
+import {spatialIndex} from './spatial.js'
+import {facingDepth,panels} from './facade.js'
+
+// All dimensions are in the rigid workshop frame. A pane may be on any of
+// the four faces, including the returns of a projecting bay. Compare planes
+// before cutting so glazing in freestanding fittings stays independent.
+function indexFace(index,face){
+  const {x,z,c,s,w}=face
+  const dx=Math.abs(c)*w/2+.35,dz=Math.abs(s)*w/2+.35
+  index.add(face,x-dx,z-dz,x+dx,z+dz)
+}
+function local(f,p){
+  const dx=p.x-f.x,dz=p.z-f.z
+  return [dx*f.c-dz*f.s,p.y-f.y,dx*f.s+dz*f.c]
+}
+function opening(f,p,x,y){
+  const cuts=f.cuts??=[]
+  cuts.push({left:x-p.w/2,right:x+p.w/2,bottom:y-p.h/2,head:y+p.h/2})
+}
+function skin(box,f,depth,offset=0){
+  const {x,y,z,w,h,c,s,a,color,cuts}=f
+  panels(w,-h/2,h/2,cuts,(u,v,width,height)=>{
+    box(x+c*u+s*offset,y+v,z-s*u+c*offset,width,height,depth,color,a)
+  })
+}
+
+export function windowJoinery(box,parent){
+  const doors=[]
+  function door(x,y,z,w,h,d,color,a){
+    doors.push({x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)})
+  }
+  const walls=[],panes=[],backs=[],bars=[]
+  function collect(x,y,z,w,h,d,color,a,glazed){
+    if(w<=.3&&d>=.29&&w<d){[w,d]=[d,w];a+=Math.PI/2}
+    if(w>=.34&&d>=.34&&h>=.65){
+      walls.push({x,y,z,w,h,d,color,a})
+    }else if(d<=.3&&w>=.29&&h>=.48){
+      const part={x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)}
+      if(glazed&&d<=.2&&w<=14&&h<=6)panes.push(part)
+      else backs.push(part)
+    }else if(d<=.2&&Math.min(w,h)<=.16&&Math.max(w,h)>=.25){
+      bars.push({x,y,z,w,h,d,color,a})
+    }else return false
+    return true
+  }
+  function draw(p){
+    box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.a)
+  }
+  function finish(){
+    if(!panes.length&&!doors.length){
+      walls.forEach(draw);backs.forEach(draw);bars.forEach(draw)
+      walls.length=backs.length=bars.length=0
+      return
+    }
+    const faces=spatialIndex(4),windows=spatialIndex(3)
+    for(const wall of walls){
+      const {x,y,z,w,h,d,color,a}=wall
+      wall.faces=[]
+      for(let i=0;i<4;i++){
+        const yaw=a+i*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw),r=(i%2?w:d)/2
+        const f={x:x+r*s,y,z:z+r*c,w:i%2?d:w,depth:2*r,h,color,a:yaw,c,s}
+        wall.faces.push(f)
+        indexFace(faces,f)
+      }
+    }
+    // Reserve space for a second recess on the opposite elevation and
+    // the window leaf of each return. The collision box stays intact.
+    for(const p of doors){
+      let face,u,v,gap=.66
+      for(const f of faces.at(p.x,p.z)??[]){
+        if(f.depth<4.14||f.c*p.c+f.s*p.s<.99999)continue
+        const [x,y,z]=local(f,p)
+        if(z<-.01||z>=gap||Math.abs(x)+p.w/2+facingDepth>f.w/2||Math.abs(y)+p.h/2>f.h/2)continue
+        face=f;u=x;v=y;gap=z
+      }
+      if(!face){
+        draw({...p,color:p.color.door})
+        continue
+      }
+      registerDoor(parent,p)
+      opening(face,p,u,v)
+      const deep=face.thresholds??=[]
+      deep.push(face.cuts.at(-1))
+      // Dark rear wall and wooden floor beyond the shadow of the lintel.
+      box(p.x-1.96*p.s,p.y,p.z-1.96*p.c,p.w,p.h,.07,'#221c19',p.a)
+      box(p.x-.96*p.s,p.y-p.h/2-.027,p.z-.96*p.c,p.w,.067,1.95,'#564437',p.a)
+    }
+    doors.length=0
+    for(const p of panes){
+      let best=.31,face,u,v,gap
+      for(const f of faces.at(p.x,p.z)??[]){
+        if(Math.abs(f.c*p.c+f.s*p.s)<.99999)continue
+        const [x,y,z]=local(f,p)
+        if(z<-.5*p.d-.006||Math.abs(z)>=best||
+          Math.abs(x)+p.w/2>f.w/2+.001||Math.abs(y)+p.h/2>f.h/2+.001)continue
+        face=f;best=Math.abs(z);u=x;v=y;gap=z
+      }
+      if(face){
+        opening(face,p,u,v)
+        p.c=face.c;p.s=face.s
+        p.shift=-.12-gap
+        indexFace(windows,p)
+      }
+    }
+    for(const b of backs){
+      // Solid surrounds originally filled the whole opening. Retain just
+      // the perimeter, at its original depth and in its original material.
+      for(const p of windows.at(b.x,b.z)??[]){
+        if(Math.abs(b.c*p.c+b.s*p.s)<.99999)continue
+        const [x,y,z]=local(b,p)
+        if(Math.abs(z)>.28||Math.abs(x)+p.w/2>b.w/2+.002||
+          Math.abs(y)+p.h/2>b.h/2+.002)continue
+        opening(b,p,x,y)
+      }
+      if(b.cuts)skin(box,b,b.d)
+      else draw(b)
+    }
+    for(const b of bars){
+      for(const p of windows.at(b.x,b.z)??[]){
+        const [x,y,z]=local(p,b)
+        if(z<-.03||z>.18||Math.abs(y)+b.h/2>p.h/2+.035)continue
+        const alignment=Math.abs(p.c*Math.cos(b.a)+p.s*Math.sin(b.a))
+        // A vertical bar may have its thin axis along either local axis.
+        if(alignment<.99999&&(alignment>.00001||b.w>.2))continue
+        const width=alignment>.5?b.w:b.d
+        if(Math.abs(x)+width/2>p.w/2+.035)continue
+        const shift=p.shift+.017-p.d/2
+        b.x+=p.s*shift;b.z+=p.c*shift
+        break
+      }
+      draw(b)
+    }
+    for(const p of panes){
+      if(p.shift!==undefined){
+        p.x+=p.s*(p.shift-.017);p.z+=p.c*(p.shift-.017)
+        p.d=.034
+      }
+      draw(p)
+    }
+    for(const wall of walls){
+      // Peel one outer leaf per glazed face. Trim the following returns
+      // back to that leaf so the mitres never duplicate a wall corner.
+      for(const [side,f] of wall.faces.entries()){
+        if(!f.cuts)continue
+        const along=side%2===0
+        const span=along?'w':'d',depth=along?'d':'w'
+        const [u]=local(f,wall)
+        f.x+=u*f.c;f.z-=u*f.s
+        f.w=wall[span]
+        for(const o of f.cuts){o.left-=u;o.right-=u}
+        skin(box,f,facingDepth,-facingDepth/2)
+        // The second cut leaves full masonry behind windows and only
+        // extends the entrance. Keep the original collision footprint.
+        let inset=facingDepth
+        if(f.thresholds){
+          f.cuts=f.thresholds
+          skin(box,f,2-facingDepth,-1-facingDepth/2)
+          inset=2
+        }
+        wall[depth]-=inset
+        wall.x-=f.s*inset/2;wall.z-=f.c*inset/2
+      }
+      draw(wall)
+    }
+    walls.length=panes.length=backs.length=bars.length=0
+  }
+  return {collect,door,finish}
+}

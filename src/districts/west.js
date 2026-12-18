@@ -207,6 +207,7 @@ export const westPlaces=[
   view('New Marston',1846,-510,78,5),
   view('Somerset House',1836,-514,312,7),
   view('George Street',146,130,285,6),
+  view('George Street looking east',34,153.7,81,5),
   view('New Theatre',195,119,294,15),
   view('City High School',55,146,130,14),
   view('Gloucester Green',9,113,157,11),

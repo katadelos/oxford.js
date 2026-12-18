@@ -40,10 +40,10 @@ import {world,southRoads,grid} from './southRoads.js'
 // walking and the printed sheet.
 export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...northOxfordRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads,...plainRoads,...plainWestRoads,
   [[[41,227],[44,244],[66,254],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
-  [[[140,218],[133,220],[97,235],[78,243],[59,250]],2.1,false],
-  [[[144,234],[131,239]],2.1,true],
-  [[[149,246],[137,250],[111,263],[103,266],[113,285],[140,273],[150,268],[157,266]],1.65,false],
-  [[[169,306.8],[156,311.8],[142,317.4],[126,323]],2.7,true],
+  [[[140.8,218],[133,220],[97,235],[78,243],[59,250]],2.1,false],
+  [[[146.9,234],[131,239]],2.1,true],
+  [[[151.7,246],[137,250],[111,263],[103,266],[113,285],[140,273],[150,268],[158.7,266]],1.65,false],
+  [[[174.4,306.8],[156,311.8],[142,317.4],[126,323]],2.7,true],
   // Brewery, Victoria Place and the Pembroke Street entries.
   [[[207.9,422.1],[223.6,416.7],[230.2,415.4]],3.4,true],
   [[[253.86,362.97],[256.21,374.1],[256.44,375.15],[262.4,405]],1.3,true],
@@ -60,7 +60,7 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
     [[[-91.5,-26.3],[-93.7,-3.7],[-93.5,10],[-93.98,17.67]],2.31],
     [[[-92.21,-9.7],[-82.1,-9.39],[-80.36,-12.84],[-73.1,-12.4]],1.79]
   ].map(([path,width])=>[path.map(p=>crownGrid(...p)),width,true]),
-  [[[141,232],[154,226.8],[163,223.4],[167,221]],2.95,true],
+  [[[146.2,232],[154,226.8],[163,223.4],[167,221]],2.95,true],
   [[[164,181],[168.44,194.5],[169.35,197.75],[165.5,200.5],[167.5,206],[165.5,216.5]],2.1,true],
   [[[291,205.25],[282.4,208.5],[264,215.5],[244,224],[222,231.34],[220,231]],3.4,true],
   [[[239.24,210.13],[240.46,209.71],[242.04,214.26],[242.33,217.78],[242.15,220.26],[242.8,224]],2.1,true],
@@ -68,10 +68,10 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   [[[177,174],[181,182],[194,186],[210,182],[219,175]],1.85,false],
   [[[210,182],[201,190],[197.3,191.27]],2,false],
   [[[210,182],[211,194],[213,202],[217,206]],1.55,false],
-  [[[152,250],[180,241],[190,244],[195,245]],2.6,false]
+  [[[153.1,250],[180,241],[190,244],[195,245]],2.6,false]
 ]
 southRoads((points,width,stone)=>streets.push([points.map(p=>grid(...p)),width,stone]))
-export const roads=streets.map(([line,w,stone])=>[line.map(p=>world(...p)),w,stone])
+export const roads=streets.map(([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections])
 export const outlines=[]
 
 export function traceBuildings(scene,blocks){

@@ -1,16 +1,39 @@
+import {profiledStreet} from '../../survey/streetProfile.js'
 import {hayfieldCanal} from './hayfieldCanal.js'
 import {kingston,kingstonViews,kingstonRoads} from './kingston.js'
 import {northWard,northWardViews,northWardRoads} from './northWard.js'
 import {parkTown,parkTownViews,parkTownRoads} from './parkTown.js'
 import {aristotle} from './aristotle.js'
 
-export const canterbury=[[[-164,-1101],[-124,-1117],[-86,-1134],[-58,-1150],[12,-1169],[53,-1184],[91,-1192]],7.2,false]
-export const stMargaret=[[[-219,-1346],[-180,-1356],[-115,-1373],[-74,-1384],[-7,-1400],[21,-1407],[43,-1421]],8.4,false]
-export const rawlinson=[[[-234,-1505],[-208,-1509],[-171,-1518],[-106,-1538],[-47,-1555],[29,-1569]],7.4,false]
-// OS 25-inch. Linton Road at St Andrew's, and Northmoor Road
-// continuing north from the Park Town sheet.
-export const linton=[[[20,-1621],[33,-1625],[85,-1644],[142,-1665],[162,-1672],[202,-1690]],8.1,false]
-export const northmoor=[[[175,-1540],[174,-1586],[172,-1613],[168,-1644],[162,-1672],[149,-1720]],7.2,false]
+// NLS OS 25-inch northward inset (SP 509 079–511 082). Trace the
+// dashed kerbs between villa boundaries, interpolating across gateways.
+// The top of Northmoor Road is still narrow beyond the vicarage.
+export const canterbury=profiledStreet([
+  [-163.9,-1103,9.1,2.8,2.8],[-129,-1119.8,9.6,2.8,2.8],[-109,-1128.6,9.6,2.8,2.8],
+  [-89,-1137.7,9.5,2.8,2.8],[-69,-1146.8,9.5,2.8,2.8],[-58,-1151.5,9.2,2.7,2.7],
+  [-29,-1157.6,8.8,2.5,2.5],[11,-1166.9,8.9,2.6,2.7],[31,-1173.9,9,2.6,2.6],
+  [51,-1182,9.1,2.6,2.7],[91,-1196,9.3,2.6,2.7]
+],false)
+export const stMargaret=profiledStreet([
+  [-219,-1346,8.9,2.6,2.6],[-177,-1356.3,8.8,2.6,2.6],[-137,-1368.1,9.1,2.6,2.6],
+  [-97,-1379.9,9.2,2.6,2.6],[-57,-1391.6,9.1,2.5,2.6],[-17,-1403.4,9,2.5,2.6],
+  [23,-1414.6,9.2,2.6,2.6],[43,-1421,9.3,2.7,2.7]
+],false)
+export const rawlinson=profiledStreet([
+  [-235.6,-1505,8,2.6,2.6],[-211,-1510.2,8,2.6,2.6],[-171,-1519.5,8.1,2.6,2.6],
+  [-131,-1532.1,7.8,2.5,2.5],[-91,-1545.6,7.8,2.5,2.5],[-51,-1557.3,7.8,2.5,2.5],
+  [-31,-1560.8,8,2.6,2.6],[-11,-1563.8,8.1,2.6,2.6],[29,-1569,8.1,2.6,2.6]
+],false)
+export const linton=profiledStreet([
+  [20,-1621,9.6,2,2.3],[42,-1628.3,9.4,2.1,2.3],[82,-1643.3,9.3,2,2.2],
+  [122,-1658.3,9.3,2,2.2],[162.6,-1673.6,9.5,2.1,2.3],[202,-1690.6,9.4,2.1,2.3]
+],false)
+export const northmoor=profiledStreet([
+  [175,-1540,9.5,2,2],[177,-1570,9.6,2,2],[177.3,-1590,9.6,2,2],
+  [176.6,-1610,9.7,2,2],[174.3,-1630,9.6,2,2],[170.3,-1650,9.5,2,2],
+  [162.6,-1673.6,8,2,2],[157,-1685,5.7,1.6,1.6],[154,-1700,4,1.6,1.6],
+  [149,-1720,3.8,1.6,1.6]
+],false)
 export const northOxfordRoads=[...kingstonRoads,...northWardRoads,...parkTownRoads,
   canterbury,stMargaret,rawlinson,linton,northmoor]
 export const northOxfordViews=[...kingstonViews,...northWardViews,...parkTownViews,

@@ -1,3 +1,4 @@
+import {profiledStreet} from '../../survey/streetProfile.js'
 import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,iron,slate,brick,cream,oak,stone,trim,sides,pi} from '../central/highSouthStone.js'
 import {premises} from './plainEast.js'
 import {site} from '../../core/site.js'
@@ -6,15 +7,33 @@ import {tree} from '../../landscape/trees.js'
 // NLS OS 25-inch. The revision changes in the middle of this block.
 // Follow the older Cross Street plots and the pre-Morrell Avenue glebe.
 // Pembroke Street was renamed Rectory Road in 1959.
-const road=(w,...path)=>[path,w,true]
 const path=(w,...points)=>[points,w,false]
 export const clementRoads=[
-  road(6.96,[1632.33,494.33],[1640,518],[1646.62,550.27],[1656.1,591.4],
-    [1666.9,640.3],[1667.3,654.9],[1664.8,681.7],[1657.19,715.76]),
-  road(6.61,[1741.33,486.67],[1747.6,510],[1754.7,527.6],[1766,574.1],[1773.3,608.8],
-    [1774.19,625.6],[1772,646.4],[1766.2,669],[1733.5,750.8]),
-  road(7.3,[1646.62,550.27],[1707.5,537.8],[1754.7,527.6],[1816.45,510.21]),
-  road(5.6,[1563.3,544],[1577.31,595.32],[1596,650.4],[1599.9,684.53]),
+  // East and Headington plates meet just east of Pembroke Street.
+  // Keep its stagger at Cross Street and the bend around the chapel.
+  // Footway widths are inferred between the fence and the kerb.
+  profiledStreet([
+    [1632.33,494.33,6.3,1.7,1.6],[1640.5,518,6.2,1.8,1.8],
+    [1647,550.6,6.2,1.65,1.9],[1656.2,591.4,6.1,1.8,1.8],
+    [1666.9,640.3,6,1.7,1.9],[1667.3,654.9,6,1.7,1.9],
+    [1665.4,681.7,6.2,1.8,1.8],[1657.35,715.28,6.4,1.8,2]
+  ],true),
+  profiledStreet([
+    [1741.33,486.67,6.6,1.7,1.7],[1747.6,510,6.6,1.7,1.8],
+    [1754.7,527.6,6.7,2,1.9],[1766,574.1,6.4,1.8,1.8],
+    [1773.3,608.8,6.5,2,1.8],[1774.19,625.6,6.4,1.9,1.9],
+    [1772,646.4,6.5,1.8,2],[1766.2,669,6.6,2,2],
+    [1733.5,750.8,6.8,2,2.1]
+  ],true),
+  profiledStreet([
+    [1647,550.6,6.1,1.8,1.9],[1707.5,537.8,6.3,2,2],
+    [1754.7,527.6,6.4,2,2],[1816.45,510.21,6,1.5,1.7]
+  ],true),
+  profiledStreet([
+    [1563.3,544,5.4,1.5,1.6],[1576.6,594,5.6,1.6,1.8],
+    [1588.2,628.4,5.8,1.8,1.7],[1596,650.4,5.9,1.7,1.8],
+    [1597.42,685.08,6,1.9,1.9]
+  ],true),
   path(2.78,[1641,522],[1563.3,544],[1552.7,515.6],[1586,506.54]),
   path(2.46,[1563.3,544],[1530,552.4],[1518.2,553.9]),
   path(2.54,[1550.1,350.3],[1532,363],[1517,373]),

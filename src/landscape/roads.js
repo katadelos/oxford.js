@@ -1,3 +1,4 @@
+import {drawStreet} from '../survey/streetProfile.js'
 import {raster} from '../core/raster.js'
 import {mobile} from '../core/device.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
@@ -111,13 +112,11 @@ function roadSheet(){
   g.stroke()
   g.lineCap=g.lineJoin='round'
   for(let band=0;band<14;band++){
-    for(const [points,width,stone] of roads){
+    for(const street of roads){
+      const [points,,stone]=street
       const [x,z]=points[0],[u,v]=points.at(-1)
       g.strokeStyle='rgb('+(band?48+band*15:15)+','+(stone?255:0)+','+(Math.abs(u-x)>Math.abs(v-z)?255:0)+')'
-      g.lineWidth=band?width*(1-(band-1)/14):width+2.7
-      g.beginPath()
-      for(const [a,b] of points)g.lineTo(a,b)
-      g.stroke()
+      drawStreet(g,street,band?1-(band-1)/14:1,band?0:1.35)
     }
   }
   fillParcel(plainApron,'#9affff')

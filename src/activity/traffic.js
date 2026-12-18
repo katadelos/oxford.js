@@ -127,6 +127,21 @@ export function traffic(batches,elevation){
   carts.push(cabs.vehicle)
   const bounds=new T.Sphere(new T.Vector3(),3.8)
   const nearby=[]
+  // Sweep the vehicle from its tail past the horse, following bends
+  // along the actual route. Include the hired cab and allow for a
+  // stationary cart pulling away while a walker is outside the kerb.
+  function clear(x,z,seconds){
+    for(const cart of nearby){
+      const reach=5+cart.speed*seconds
+      if((x-cart.rear.x)**2+(z-cart.rear.z)**2>(reach+2)**2)continue
+      const {route,start,travel}=cart
+      for(let d=-2;d<=reach;d+=.8){
+        const at=route.at((start+travel+d+route.length)%route.length)
+        if((at.x-x)**2+(at.z-z)**2<1.52**2)return false
+      }
+    }
+    return true
+  }
   function disturbance(x,y,z){
     for(let i=0;i<nearby.length;i++){
       const c=nearby[i]
@@ -173,7 +188,7 @@ export function traffic(batches,elevation){
       const beat=hired?cart.beat:Math.floor(travel/.535)!==Math.floor(cart.travel/.535)
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
-      if(d<48){
+      if(d<88){
         cart.rear=rear;cart.horse=horse;cart.y=y;cart.h=h
         nearby.push(cart)
       }
@@ -205,5 +220,5 @@ export function traffic(batches,elevation){
     }
     return unlit
   }
-  return {render,cabs,count:carts.length,disturbance}
+  return {render,cabs,count:carts.length,disturbance,clear}
 }

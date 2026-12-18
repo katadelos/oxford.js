@@ -23,18 +23,22 @@ export function cart() {
     s.box(x,2.83,z,.75,.046,.046,iron)
     s.ball(x,4.27,z,.065,.085,.065,iron)
   }
-  for(const [line,width] of [marketRoads[0],marketRoads[2],marketRoads[4],marketRoads[6],marketRoads[9],
+  for(const [line,width,,sections] of [marketRoads[0],marketRoads[2],marketRoads[4],marketRoads[6],northRoads[4],
     [aldatesLine.slice(0,15),9.2],...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6),northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)
       if(length<14)continue
       if(a<1300&&b<559&&plainStreets.some(([path])=>path===line))continue
-      const side=(j%2?1:-1)*(width/2+.35)/length
+      const side=(j%2?1:-1)/length
       // Inferred kerb positions along the surveyed carriageways.
       const count=Math.ceil(length/38)
       for(let i=0;i<count;i++){
-        const t=(i+.5)/count,k=i%2?-side:side
+        // Stagger lamps away from the middle of each frontage, where
+        // courts and schools often have their main entrance.
+        const t=(i+(sections?.31:.5))/count
+        const w=sections?(1-t)*sections[j-1].width+t*sections[j].width:width
+        const k=(i%2?-side:side)*(w/2+.42)
         lamp(a+dx*t-k*dz,b+dz*t+k*dx)
       }
     }

@@ -74,7 +74,7 @@ export function skyline(nearby){
   return roof
 }
 
-export function flight(scene,camera,free,elevation,touch,roof){
+export function flight(scene,camera,free,elevation,touch,roof,crowded){
   const {frame,head,card,animate}=aerialScrew()
   frame.visible=false
   scene.add(frame)
@@ -86,7 +86,7 @@ export function flight(scene,camera,free,elevation,touch,roof){
   let heading,turn,look,tilt,inside,range,grounded,approach,notice=0
 
   function clear(x,z){
-    if(!free(x,z))return false
+    if(!free(x,z)||crowded(x,z))return false
     const y=elevation(x,z)
     if(roof(x,z)>y+.4)return false
     for(let i=0;i<12;i++){
@@ -259,7 +259,8 @@ export function flight(scene,camera,free,elevation,touch,roof){
     // Ease off the descent near the skids. Keep the craft in a hover over
     // unsuitable surfaces, including water and roofs.
     const supported=grounded||height<4&&clear(position.x,position.z)
-    const floor=supported?ground:Math.max(ground+1.5,roof(position.x,position.z)+1)
+    const occupied=!grounded&&height<5&&crowded(position.x,position.z)
+    const floor=supported?ground:Math.max(ground+(occupied?3:1.5),roof(position.x,position.z)+1)
     if(!approach&&height>5&&(thrust.x||thrust.z)){
       for(let t=.25;t<=2;t+=.25){
         const h=roof(position.x+velocity.x*t,position.z+velocity.z*t)
@@ -278,7 +279,7 @@ export function flight(scene,camera,free,elevation,touch,roof){
       }
     }
     const x=clamp(position.x+velocity.x*dt,-6100,5700),z=clamp(position.z+velocity.z*dt,-5500,6300)
-    if(position.y>=Math.max(roof(x,z)+1,elevation(x,z)+deckHeight+1.5)){
+    if(position.y>=Math.max(roof(x,z)+1,elevation(x,z)+deckHeight+(height<5&&crowded(x,z)?3:1.5))){
       position.x=x;position.z=z
     }else velocity.x=velocity.z=0
 

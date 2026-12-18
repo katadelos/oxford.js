@@ -137,9 +137,9 @@ south(scene)
 await loading('Laying out streets and terrain…')
 paving(s)
 traceBuildings(scene,s.footprints)
-const {inPlot,pavement}=plotscape(scene)
+const {inPlot,pavement,footways,kerb}=plotscape(scene)
 await loading('Adding people, fields and lighting…')
-const {animate,carts,disturbance}=life(s,elevation,free,air.uniforms)
+const {animate,carts,disturbance,crowded,addDoors}=life(s,elevation,free,air.uniforms,footways,pavement,kerb)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z,elevation(x,z)))return false
@@ -176,6 +176,7 @@ function* surroundings(outer){
   yield
   yield* outskirts(builder)
   builder.finish()
+  addDoors(builder)
   yield
   traceBuildings(group,builder.footprints)
   const fields=yield* farmland(group,clearField)
@@ -505,7 +506,7 @@ fly.onclick=()=>{
 }
 function board(x,z,bearing,view){
   if(!$('#blend').hidden)$('#survey').click()
-  aircraft??=flight(scene,camera,free,elevation,touch,roof)
+  aircraft??=flight(scene,camera,free,elevation,touch,roof,crowded)
   if(!aircraft.board(x,z,bearing,view)){
     const help=$('small')
     help.textContent='Move closer to an open street to fly'
@@ -732,7 +733,7 @@ renderer.setAnimationLoop(t=>{
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,renderer.shadowMap.needsUpdate)
   if(sun.castShadow){
     const lamps=shadows.select(camera)
-    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height)
+    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height,flying?aircraft.position:null)
     flyBirds(seconds,camera,nearbyActivity,buffer.height)
     shadows.render(camera,lamps,walkers)
   }

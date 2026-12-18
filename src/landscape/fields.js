@@ -12,8 +12,9 @@ import {heightAt} from './terrain.js'
 // also be a ditch or fence. Hedge species, gaps and standards are inferred.
 function lanes(){
   const index=spatialIndex(32)
-  for(const [line,width] of streets)for(let i=1;i<line.length;i++){
-    const [x,z]=line[i-1],[a,b]=line[i],dx=a-x,dz=b-z,r=width/2+2
+  for(const [line,width,,sections] of streets)for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1],[a,b]=line[i],dx=a-x,dz=b-z
+    const r=(sections?Math.max(sections[i-1].width,sections[i].width):width)/2+2
     index.add({x,z,dx,dz,r},Math.min(x,a)-r,Math.min(z,b)-r,Math.max(x,a)+r,Math.max(z,b)+r)
   }
   return (a,b)=>index.at(a,b)?.some(({x,z,dx,dz,r})=>{

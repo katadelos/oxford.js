@@ -1,3 +1,4 @@
+import {mitres} from '../survey/streetProfile.js'
 import {world} from '../survey/southRoads.js'
 import {MathUtils} from 'three'
 
@@ -6,15 +7,10 @@ const {smoothstep}=MathUtils
 // Offset both ends of every segment to the same side of the street.
 // Intersect the adjoining kerbs at a bend, limiting the mitre at corners.
 export function lane(line,offset){
-  const points=line.map(([a,b])=>world(a,b))
-  const normals=points.slice(1).map(([x,z],i)=>{
-    const dx=x-points[i][0],dz=z-points[i][1],length=Math.hypot(dx,dz)
-    return [dz/length,-dx/length]
-  })
-  return points.map(([x,z],i)=>{
-    const [a,b]=normals[i-1]??normals[0],[c,d]=normals[i]??normals.at(-1)
-    const k=offset/Math.max(.85,1+a*c+b*d)
-    return [x+(a+c)*k,z+(b+d)*k]
+  const offsets=mitres(line)
+  return line.map(([x,z],i)=>{
+    const [dx,dz]=offsets[i]
+    return world(x-dx*offset,z-dz*offset)
   })
 }
 
@@ -49,25 +45,59 @@ export function path(points){
 
 // A little clearance for posts, walls and shop displays. Share the same
 // corrected pavement between walkers and only survey it near the camera.
-export function pavement(points,free){
+export function pavement(points,free,onFootway,kerb){
   const route=path(points),cache=new Map()
-  const count=Math.ceil(route.length/1.15),stride=route.length/count
+  const count=Math.ceil(route.length/.52),stride=route.length/count
   function point(i){
     if(cache.has(i))return cache.get(i)
     const p=route.at(i*stride),c=Math.cos(p.heading),s=Math.sin(p.heading)
-    for(const side of [0,.46,-.46,.93,-.93,1.4,-1.4]){
+    const paved=onFootway?.(p.x,p.z)
+    // Find the clear strip beside a projecting shop or post. Where the
+    // entire flag is obstructed, take the closest clear point by the kerb.
+    const edge=paved&&kerb(p.x,p.z,s,c)
+    let best=Infinity,shift=0
+    for(const side of [0,.18,-.18,.34,-.34,.5,-.5,.67,-.67,.85,-.85,1.05,-1.05,1.3,-1.3,1.6,-1.6,2,-2]){
       const x=p.x+side*c,z=p.z-side*s
-      if(free(x,z)){p.x=x;p.z=z;break}
+      if(!free(x,z))continue
+      const outside=paved&&!onFootway(x,z,.12)
+      if(outside&&edge&&side*edge<0)continue
+      // A clear centre inside a row of obstacles can be a dead end.
+      // Require shoulder room and a clear step either side of the sample.
+      const narrow=!free(x+.135*c,z-.135*s)||!free(x-.135*c,z+.135*s)
+      const corner=!free(x+.43*s,z+.43*c)||!free(x-.43*s,z-.43*c)
+      const cost=Math.abs(side)+(outside?1.45:0)+(corner?4:0)+(narrow?3:0)
+      if(cost<best){best=cost;shift=side}
+      if(!narrow&&!corner&&!outside)break
+    }
+    p.x+=shift*c;p.z-=shift*s
+    p.bypass=!!edge&&!onFootway(p.x,p.z)
+    // Cache the usable offset on each side. Interpolating these samples
+    // lets walkers ease around a post instead of changing lanes in one frame.
+    if(onFootway)for(const sign of [-1,1]){
+      let width=0
+      for(const d of [.14,.26,.38,.48]){
+        const x=p.x+sign*d*c,z=p.z-sign*d*s
+        if((paved&&!onFootway(x,z,.14))||!free(x,z))break
+        width=d
+      }
+      p[sign<0?'left':'right']=width
     }
     cache.set(i,p)
     return p
   }
-  return {...route,at(d,eye){
+  return {...route,onFootway,free,at(d,eye){
     const raw=route.at(d)
     if((raw.x-eye.x)**2+(raw.z-eye.z)**2>10000)return raw
     const i=Math.min(count-1,Math.floor(d/stride)),t=d/stride-i
     const a=point(i),b=point(i+1)
-    return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,heading:Math.atan2(b.x-a.x,b.z-a.z)}
+    const heading=a.heading+t*Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))
+    const p={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,heading}
+    if(onFootway){
+      p.bypass=a.bypass||b.bypass
+      p.left=a.left+(b.left-a.left)*t
+      p.right=a.right+(b.right-a.right)*t
+    }
+    return p
   }}
 }
 
@@ -80,11 +110,18 @@ export function journey(p,time,eye){
   const edge=Math.max(0,Math.min(leg,run-leg,.8))
   const ramp=edge*edge/.8*(1-edge/1.6)
   const travel=pace*(leg<.8?ramp:leg>run-.8?run-.8-ramp:leg-.4)
-  const at=route.at(1+(back?length-travel:travel),eye)
+  const distance=1+(back?length-travel:travel)
+  const at=route.at(distance,eye)
+  at.distance=distance
+  at.tangent=at.heading
   const turn=smoothstep(leg,period-1.25,period-.11)
   const direction=(back?-1:1)*(1-2*turn)
-  at.x+=.31*direction*Math.cos(at.heading)
-  at.z-=.31*direction*Math.sin(at.heading)
+  const side=direction*(direction<0?at.left??.38:at.right??.38)
+  const x=at.x+side*Math.cos(at.heading),z=at.z-side*Math.sin(at.heading)
+  if((!route.onFootway||at.left===undefined||!route.onFootway(at.x,at.z)||route.onFootway(x,z,.12))&&route.free(x,z)){
+    at.offset=side
+    at.x=x;at.z=z
+  }
   at.heading+=Math.PI*(back?1-turn:turn)
   at.gait=smoothstep(edge,0,.8)
   at.phase=(back?length+travel:travel)*Math.PI*Math.round(length/(.57+.11*pace))/length

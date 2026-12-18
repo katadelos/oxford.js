@@ -1,3 +1,6 @@
+import {entrance} from '../../activity/doors.js'
+import {profiledStreet} from '../../survey/streetProfile.js'
+import {framedSash} from '../../core/sash.js'
 import {jerichoCourts,jerichoPoint} from './jerichoCourts.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from './castle.js'
@@ -13,9 +16,26 @@ const point=(x,z)=>[x/2-425,z/2-640]
 const road=(w,...points)=>[points.map(t=>point(...t)),w,true]
 const lane=(width,...points)=>[points.map(([u,v])=>jerichoPoint(u,v)),width,true]
 export const jerichoRoads=[
-  road(7,[729,793],[629,802],[455,825],[350,827],[298,824],[52,812],[-59,806],[-123,811]),
-  road(6.1,[298,824],[333,790],[370,760],[415,727],[464,695],[500,677],[556,654],[616,635],[702,620]),
-  road(4.6,[616,635],[629,802],[658,958]),
+  // NLS OS Jericho inset, SP 508 067. Richmond Road and Walton
+  // Crescent, measured in BNG metres. Keep the planted strips outside
+  // the dashed kerbs and the setback of the Crescent's south gardens.
+  profiledStreet([
+    [-60.5,-243.5,7.1,1.86,1.76],[-85,-240.7,7.1,1.91,1.97],[-105.8,-239.5,7.1,1.95,2.12],
+    [-151,-234.8,7.1,1.91,1.99],[-187,-229,7.1,2.14,1.91],[-197.5,-227.5,7,2.3,1.93],
+    [-220,-226.6,7,2.18,1.98],[-250,-227.2,7.2,2.24,1.99],[-276,-228,7.1,2.18,1.89],
+    [-311,-230,6.8,2.15,1.96],[-399,-234,6.5,1.82,1.93],[-454.5,-237,6.4,1.73,1.86],
+    [-486.5,-234.5,6.4,1.73,1.86]
+  ],true),
+  profiledStreet([
+    [-276,-228,6.5,2.15,2],[-260.8,-246,6.7,2.24,2.2],[-240,-263.4,6.5,2.15,2.32],
+    [-217.5,-279.6,6.4,2.11,2.37],[-193,-294.9,6.5,2.11,2.36],[-175,-304.2,6.7,2.2,2.38],
+    [-147,-315.1,6.7,2.13,2.36],[-116.4,-324.2,6.6,1.96,2.31],[-94,-327.8,6.5,1.91,2.31],
+    [-74,-330,6.3,1.92,2.23]
+  ],true),
+  profiledStreet([
+    [-116.4,-324.2,4.6,1.51,1.47],[-113.6,-301,3.96,1.12,1.14],[-110,-272,3.85,1.11,1.12],
+    [-105.8,-239.5,4.3,1.26,1.33],[-101.7,-210,4.4,1.29,1.35],[-96,-161.4,4.4,1.39,1.42]
+  ],true),
   road(4.9,[455,825],[471,975]),
   // OS frontage to frontage. Albert turns north beyond Victor Street.
   // Keep Union, the commercial lane behind Walton, and Allam distinct.
@@ -55,18 +75,13 @@ export function jericho(s){
     p.box(0,h+r,-d/2,w+.165,.154,.213,slate)
   }
   function window(p,x,y,w,h,z=0,trim=pale){
-    p.box(x,y,z+.021,w+.17,h+.145,.15,trim)
-    p.box(x,y,z+.134,w,h,.088,glass)
-    p.box(x,y,z+.191,w,.069,.055,trim)
-    p.box(x,y,z+.191,.046,h,.055,trim)
-    p.box(x,y-h/2-.089,z+.138,w+.292,.127,.33,trim)
+    framedSash(p.box,x,y,z,w,h,glass,trim,trim,2)
   }
   function door(p,x,c,high){
-    let y=high?.518:.12
-    p.box(x,y+1.154,.04,1.213,2.408,.171,pale)
-    p.box(x,y+1.033,.159,.983,2.122,.128,c)
-    p.box(x,y+2.172,.147,.931,.194,.114,glass)
-    for(let k of two)p.box(x+k*.225,y+1.173,.226,.312,1.336,.041,'#302b26')
+    const y=high?.518:.12
+    entrance(p.box,x,.14,.983,2.04,c,pale,y)
+    p.box(x,y+2.286,.055,1.213,.244,.19,pale)
+    p.box(x,y+2.282,.17,.931,.174,.114,glass)
     p.box(x,y-.074,.209,1.347,.155,.533,ash)
     if(high)for(let j of [1,2])p.box(x,y-j*.19-.083,.257+j*.248,1.433,.217,.569,ash)
   }
@@ -85,13 +100,17 @@ export function jericho(s){
     p.block(0,-d/2,w,d)
     roof(p,w,d,h,r,c)
     p.box(0,h-.119,.033,w+.191,.213,.358,iron)
-    p.box(0,.294,.022,w,.34,.118,dark)
     if(c===stock||style)p.box(0,h/levels+.107,.066,w,.136,.195,c===stock?red:ash)
-    if(style==='band')for(let y of [1.135,4.362,h-.382])p.box(0,y,.064,w,.111,.084,'#484442')
+    if(style==='band')for(let y of [4.362,h-.382])p.box(0,y,-.026,w,.111,.084,'#484442')
     for(let i=0;i<n;i++){
       const u=(i+.5)*v-w/2,k=i%2?-1:1,a=u-k*v*.19
       if(i%2===0)stack(p,u+v*.5-.357,h+r-.175,-d*.517)
-      door(p,u+k*v*.267,doors[(i+n)%5],tall)
+      const entry=u+k*v*.267
+      door(p,entry,doors[(i+n)%5],tall)
+      for(const [l,r] of [[u-v/2,entry-.49],[entry+.49,u+v/2]]){
+        p.box((l+r)/2,.294,.022,r-l,.34,.118,dark)
+        if(style==='band')p.box((l+r)/2,1.135,-.026,r-l,.111,.084,'#484442')
+      }
       for(let j=0;j<levels;j++){
         const y=j*h/levels+(tall?1.868:1.525),bay=(style==='bay'||style==='villa')&&j===0
         if(bay){
@@ -99,7 +118,7 @@ export function jericho(s){
           p.box(a,3.15,.528,2.181,.181,1.291,slate)
           for(let k of two)window(placed(p,a+k*.99,.45,k*pi/2,0),0,y,.577,1.478)
         }
-        window(p,a,y,tall?1.197:1.064,j===2?1.189:tall?1.552:1.383,bay?.889:0)
+        window(p,a,y,tall?1.197:1.064,j===2?1.189:tall?1.552:1.383,bay?.874:0)
         if(j&&v>4.59)window(p,u+k*v*.267,y,.811,j===2?1.17:1.332)
         if(c===stock||style==='band')p.box(a,y+.852,bay?.924:.107,1.461,.139,.27,trim)
         p.box(a,y,-d-.041,.977,1.34,.11,glass)
@@ -108,7 +127,7 @@ export function jericho(s){
       if(style==='villa'||style==='attic'){
         p.box(u,h+.69,-1.373,1.721,1.595,1.917,c)
         roof(placed(p,u,-1.37,pi/2,0,0,-.869),2,1.738,h+1.445,.898,c)
-        window(p,u,h+.738,1.04,1.172,-.385)
+        window(p,u,h+.738,1.04,1.172,-.4145)
       }
       if(style==='villa'||style==='bay'){
         p.box(a,.314,1.98,v-1.53,1.179,.211,c)

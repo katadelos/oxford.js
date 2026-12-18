@@ -1,0 +1,37 @@
+// Local street face at z=0. Leave 16 cm in front of the structural core.
+// Cut openings before batching so reveals cast shadows and the same geometry
+// is visible from the side, at night and in reflections.
+export const facingDepth=.16
+
+export function facade(s,w,top,base,material){
+  const openings=[]
+  const panel=typeof material==='function'?material:(...args)=>s.box(...args,material)
+  s.beforeBatch(()=>{
+    panels(w,base,top,openings,(x,y,width,height)=>panel(x,y,-facingDepth/2,width,height,facingDepth))
+  })
+  return (x,y,width,height)=>{
+    const left=x-width/2,right=x+width/2,bottom=y-height/2,head=y+height/2
+    if(left< -w/2||right>w/2||bottom<base||head>top)return .01
+    openings.push({left,right,bottom,head})
+    return -.12
+  }
+}
+
+export function panels(w,base,top,openings,panel){
+  const levels=[...new Set([base,top,...openings.flatMap(o=>[o.bottom,o.head])])].sort((a,b)=>a-b)
+  openings.sort((a,b)=>a.left-b.left)
+  for(let i=1;i<levels.length;i++){
+    const low=levels[i-1],high=levels[i]
+    let start=-w/2
+    function fill(end){
+      if(end-start>.001&&high-low>.001)
+        panel((start+end)/2,(low+high)/2,end-start,high-low)
+    }
+    for(const o of openings){
+      if(o.head<=low||o.bottom>=high)continue
+      fill(Math.min(w/2,o.left))
+      start=Math.max(start,o.right)
+    }
+    fill(w/2)
+  }
+}

@@ -67,7 +67,7 @@ export function castle(){
   }
   function light(f,x,y,w,h){
     f.box(x,y,.047,w+.31,h+.31,.179,ashlar)
-    f.box(x,y,.147,w,h,.098,dark)
+    f.box(x,y,.147,w,h,.098,{glass:dark})
     f.box(x,y-h/2-.08,.149,w+.46,.16,.34,pale)
     for(let i=-1;i<=1;i++)f.box(x+i*w*.25,y,.217,.052,h,.051,iron)
     f.box(x,y+.11,.221,w,.054,.053,iron)

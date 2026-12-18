@@ -16,7 +16,7 @@ import {parkEndSouth} from './parkEndSouth.js'
 function churchyard(s){
   const church=new Group()
   church.position.y=surveyPoint(...world(-400,349))[2]
-  const fixed=workshop(church,true)
+  const fixed=workshop(church,true,{architecture:true})
   const {box,beam}=fixed
   const rubble='#b3a284',stone='#bdac8f',chalk='#dfceb2',iron='#302f2b',glass='#384247',lead='#5a5d60'
   function mass(x,z,w,d,h,col=rubble){

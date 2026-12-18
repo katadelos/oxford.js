@@ -1,3 +1,8 @@
+import {entrance} from '../activity/doors.js'
+import {framedSash} from '../core/sash.js'
+import {hallFront} from './hallFront.js'
+import {centralGirls} from './centralGirls.js'
+import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
 
@@ -193,21 +198,18 @@ export function unionWest(s){
     tower.cyl(-2.64,23.17,-2.54,.04,1.1,1.12,slate,8)
   }
   function sash(f,x,y,w,h,z=0){
-    const v=z===0?-1:1
-    f.box(x,y,z,w+.24,h+.25,.14,cream)
-    f.box(x,y,z+.09*v,w,h,.092,glass)
-    f.box(x,y-h/2-.14,z+.13*v,w+.44,.19,.32,stone)
-    for(const k of D)f.box(x+k*w/6,y,z+.163*v,.043,h,.049,cream)
-    for(const k of [-1,0,1])f.box(x,y+h*k/4,z+.164*v,w,k?.036:.087,.061,cream)
+    framedSash(f.box,x,y,z,w,h,glass,cream,stone,3,4,z===0?-1:1)
   }
-  function building(A,B,d,h,r,mat,windows,door,hip=false){
+  function building(A,B,d,h,r,mat,windows,door){
     const f=line(A,B),w=length(A,B)
-    f.box(0,h/2-.52,d/2,w,h+1.04,d,mat)
+    masonry(f,0,h/2-.52,d/2+.08,w,h+1.04,d-.16,mat,0,mat===brick?'brick':'ashlar')
+    const face=hallFront(f,w,h,mat,mat===brick?'brick':'ashlar')
     f.block(0,d/2,w,d)
-    f.box(0,.38,-.09,w,.57,.27,marl)
+    for(const [l,r] of door===undefined?[[-w/2,w/2]]:[[-w/2,door-.57],[door+.57,w/2]])
+      f.box((l+r)/2,.38,-.09,r-l,.57,.27,marl)
     for(const y of [3.23,h-.24])f.box(0,y,0,w,.18,.42,cream)
     for(const k of D){
-      if(!hip)f.gable(k*(w-.2)/2,h,d/2,.27,r,d,mat)
+      f.gable(k*(w-.2)/2,h,d/2,.27,r,d,mat)
       f.box(0,h+r/2,d/2+k*d/4,w,.173,Math.hypot(d/2,r)+.3,slate,0,0,k*Math.atan2(r,d/2))
       f.box(0,h,d/2+k*d/2,w,.18,.31,lead)
     }
@@ -217,19 +219,23 @@ export function unionWest(s){
     f.box(stack,h+r+.91,d/2,1.61,.21,1.08,stone)
     for(let k=-1;k<=1;k++)f.cyl(stack+k*.45,h+r+1.4,d/2,.144,.17,.84,'#a46341',8)
     for(const x of windows){
-      for(const y of [1.84,4.97,7.91,10.69]){
+      for(const y of [1.84,4.97,7.91,10.31]){
         if(y>h-.86)continue
-        if(y!==1.84||x!==door)sash(f,x,y,Math.min(1.35,w/windows.length*.57),y>h-1.96?1.38:1.91)
+        if(y!==1.84||x!==door)face.light(x,y,Math.min(1.35,w/windows.length*.57),y>h-1.96?1.38:1.91)
         else{
-          f.box(x,1.45,-.12,1.52,2.94,.33,cream)
-          f.box(x,1.33,-.31,1.21,2.61,.14,iron)
-          for(const k of D)for(const v of [.79,1.81])f.box(x+k*.256,v,-.414,.43,.81,.111,dark)
+          face.cut(x,1.34,1.14,2.42)
+          entrance(f.box,x,-.128,1.14,2.42,iron,cream,.13,pi)
+          f.box(x,.035,-.239,1.52,.19,.51,stone)
           f.box(x,2.73,-.302,1.17,.3,.17,glass)
           f.box(x,3.01,-.24,1.8,.18,.69,cream)
-          f.ball(x-.26,1.34,-.5,.054,.056,.064,'#c09f59')
         }
         if(y<h-1.22)sash(f,x,y,1.16,1.58,d)
       }
+    }
+    for(const k of D){
+      const x=k*(w/2-.169)
+      f.cyl(x,h/2,-.142,.059,.059,h,lead,7)
+      for(const y of [.82,3.47,h-.56])f.cyl(x,y,-.142,.087,.087,.093,lead,7)
     }
     return f
   }
@@ -277,51 +283,60 @@ export function unionWest(s){
     s.box(x,1.8,z,.67,.16,.67,cream,.38)
     s.ball(x,2.05,z,.22,.23,.22,ash)
   }
-  // Stone-built New Inn Hall range between the church and Queen Street.
-  const inn=building([153.16,266.15],[158.14,282.26],11.41,10.94,3.56,stone,[-6.32,-3.09,0,3.09,6.32],0)
-  for(const k of D){
-    const bay=placed(inn,k*5.14,-.88,0,0)
-    bay.box(0,3.78,.49,3.44,6.32,1.02,ash)
-    for(const y of [2.49,5.51])sash(bay,0,y,2.56,2.28)
-    for(const y of [.81,3.92,6.91])bay.box(0,y,.34,3.71,.17,1.14,cream)
-    for(let j=-2;j<=2;j++)bay.box(j*.71,7.19,-.12,.42,.47,.25,ash)
+  // Hannington Hall, after the 1879 conversion. HE 1369710 describes
+  // Bath ashlar, two storeys, four pilaster strips and a dentilled parapet.
+  // Pilaster spacing and central entrance inferred before the 1971 changes.
+  {
+    const inn=line([153.6,266.05],[160.11,283.05]),w=18.2
+    masonry(inn,0,4.98,5.8,w,11.96,11.28,'#d0b891',0,'ashlar')
+    inn.block(0,5.72,w,11.44)
+    const front=hallFront(inn,w,10.96,'#d0b891')
+    for(const k of D){
+      inn.gable(k*9,10.96,5.72,.2,3.21,11.44,stone)
+      inn.box(0,12.565,5.72+k*2.86,w,.18,6.71,slate,0,0,k*.511)
+      for(const x of [2.29,8.66]){
+        inn.box(k*x,5.24,-.13,.62,10.6,.37,stone)
+        for(const y of [.83,5.25,10.02])inn.box(k*x,y,-.21,.84,.24,.54,cream)
+      }
+      for(const x of [4.02,6.9]){
+        front.light(k*x,2.87,2.07,2.99,3,1,true)
+        front.light(k*x,7.67,2.07,3.61,3,1,true)
+      }
+    }
+    front.light(0,7.67,2.95,3.61,4,1,true)
+    gothic(inn,0,0,2.59,3.91,1,true)
+    for(const k of D)inn.box(k*5.03,.62,-.18,8.14,.24,.65,cream)
+    for(const y of [5.27,10.39,11.32])inn.box(0,y,-.18,w+.18,.24,.65,cream)
+    inn.box(0,10.85,0,w,.89,.43,stone)
+    for(let i=-24;i<=24;i++)inn.box(i*.37,10.12,-.261,.173,.224,.283,cream)
   }
-  gothic(inn,0,0,2.59,3.91,1,true)
-  inn.box(0,11.11,0,16.85,.84,.5,ash)
-  for(let i=-10;i<=10;i++)inn.box(i*.8,11.72,0,.46,.54,.51,stone)
-  // School hall and service wing. The large hall faces the yard,
-  // with the small entrance range returning to New Inn Hall Street.
-  const school=line([135.7,307.55],[153.6,300.55])
-  const sw=19.2
-  school.box(0,3.54,0,sw,8.58,15.43,brick)
-  school.block(0,0,sw,15.43)
-  const hall=placed(school,0,0,pi/2,0)
-  roof(placed(hall,0,-sw/2,0,0),15.43,sw,7.8,4.68)
-  for(const k of D){
-    const face=placed(school,0,k*7.72,k>0?pi:0,0)
-    for(let i=-2;i<=2;i++)gothic(face,i*3.67,1.4,2.38,5.49,3)
-    for(let i=-2;i<=3;i++)buttress(face,(i-.5)*3.66,6.88)
-    face.box(0,7.47,0,sw,.31,.34,cream)
-    const end=placed(school,k*sw/2,0,-k*pi/2,0)
-    wheel(end,0,9.02,1.34,8)
-    for(const j of [-1,0,1])gothic(end,j*3.7,1.51,2.46,5.35,3)
-  }
-  building([158.14,282.26],[160.05,287.69],17.92,6.68,2.91,brick,[-1.34,1.34],1.34)
-  building([161.3,291.4],[165.3,304.68],3.16,4.06,1.14,stone,[-5,-2.5,0,2.5,5],0)
-  wall([160.05,287.69],[161.3,291.4],1.96,brick)
-  // South from the auction rooms. The broad centre carriage opening
+  building([160.11,283.05],[161.44,286.74],17.92,6.68,2.91,brick,[-.94,.94],.94)
+  centralGirls(line([161.44,286.74],[169.93,307.39]))
+  // 25-inch OS, short return south of the school, recessed service
+  // yard and the last pair against the Baptist churchyard. Lost elevations.
+  const south=[169.93,307.39],bend=[172.04,312.42],end=[177.74,326.92]
+  building(south,bend,5.78,8.81,2.97,brick,[-1.24,1.24],-1.24)
+  building(bend,end,8.22,9.32,2.83,'#d5c5a9',[-6.24,-3.12,0,3.12,6.24],0)
+  building(end,[178.33,328.41],19.26,4.13,1.57,stone,[])
+  building([178.33,328.41],[180.88,332.91],9.62,7.01,2.76,brick,[-1.24,1.24],1.24)
+  wall([180.88,332.91],[163.64,339.38],1.82,ash)
+  railing([180.88,332.91],[187.96,352.18])
+  // South from the auction rooms. Earth L20 and EA DSM–DTM (1 m)
+  // show a 15 m northern ridge stepping to 12 m near Frewin.
+  // Bay divisions and finishes inferred. The centre carriage opening
   // links the back courts without cutting through Frewin's garden walls.
   const q=[141.43,207.76],r=[144.05,214.29],u=[146.48,220.5],v=[148.72,226.06]
   const w=[150.41,230.52],x=[153.02,237.05],z=[156.49,245.54]
-  building(r,q,10.37,10.62,3.28,brick,[-2.32,0,2.32],2.32)
-  building(u,r,11.61,11.92,3.16,'#c8b08a',[-1.71,1.71],-1.71)
-  building(v,u,10.03,10.76,3.48,ash,[-1.49,1.49],1.49)
-  building(x,w,10.71,10.2,2.72,stone,[-2.28,0,2.28],0)
+  building(r,q,10.37,11.62,3.28,brick,[-2.32,0,2.32],2.32)
+  building(u,r,11.61,11.43,3.16,'#c8b08a',[-1.71,1.71],-1.71)
+  building(v,u,10.03,11.68,3.48,ash,[-1.49,1.49],1.49)
+  building(x,w,10.71,9.69,2.72,stone,[-2.28,0,2.28],0)
   building(z,x,11.75,9.88,3.19,'#aa6247',[-3,0,3],-3)
   const port=line(w,v)
-  port.box(0,6.66,5.19,length(w,v),6.14,10.38,stone)
+  port.box(0,6.66,5.27,length(w,v),6.14,10.22,stone)
   port.box(0,9.83,5.19,length(w,v),.26,10.38,slate)
-  for(const y of [5.04,8.04])sash(port,0,y,1.58,1.92)
+  const passage=hallFront(port,length(w,v),9.73,stone,'ashlar',3.59)
+  for(const y of [5.04,8.04])passage.light(0,y,1.58,1.92)
   for(const k of D){
     port.box(k*1.99,1.54,5.19,.75,4.19,10.38,ash)
     port.block(k*1.99,5.19,.75,10.38)
@@ -356,10 +371,59 @@ export function unionWest(s){
   gate.box(1.67,2.14,4.64,.11,1.59,1.33,stone)
   wall([166.17,242.78],[178.79,238.66],2.08,stone)
   wall([167.67,247.28],[179.55,243.51],2.12,brick)
-  const a=[158.95,250.49],b=[160.34,254.47],c=[162.42,261.78],d=[165.02,269.49],e=[166.53,273.64],f=[169.33,281.63]
+  const a=[158.95,250.49],b=[160.34,254.47],d=[165.02,269.49],e=[166.53,273.64],f=[169.33,281.63]
   wall(a,b,2.53,stone)
-  building(c,b,9.02,7.45,2.54,brick,[-2.2,.1,2.2],.1)
-  building(d,c,8.47,8.56,2.78,ash,[-2.71,-.55,2.36],2.36)
-  wall(d,e,2.31,brick)
-  building(f,e,7.44,8.2,2.41,'#cfc1a2',[-2.64,0,2.64],-2.64)
+  // Former Methodist meeting house, HE 1047200. Retain the rubble
+  // below the sashes before the documented 1949 stucco repair.
+  const pair=line(d,b),width=length(d,b)
+  masonry(pair,0,2.66,4.56,width,7.14,8.8,ash)
+  pair.block(0,4.48,width,8.96)
+  const front=hallFront(pair,width,6.23,ash,'rubble')
+  for(const x of [-5.72,-.08,5.83])front.light(x,1.74,1.47,1.75)
+  for(const k of D){
+    front.light(k*3.79,4.59,1.64,1.88)
+    const x=k*2.56
+    front.cut(x,1.38,1.19,2.43)
+    entrance(pair.box,x,-.13,1.19,2.43,k===1?iron:oak,cream,.165,pi)
+    pair.box(x,.07,-.28,1.68,.19,.64,stone)
+    pair.box(0,7.57,4.48+k*2.24,width,.18,5.48,slate,0,0,k*.539)
+    pair.gable(k*(width/2-.1),6.23,4.48,.2,2.68,8.96,ash)
+    pair.box(0,6.21,4.48+k*4.48,width,.19,.31,lead)
+  }
+  pair.box(-2.56,2.84,-.17,2.03,.23,.54,cream)
+  pair.gable(-2.56,2.96,-.17,.47,.51,2,cream,pi/2)
+  pair.box(0,8.68,4.48,1.46,3.01,.94,brick)
+  pair.box(0,10.13,4.48,1.69,.19,1.12,stone)
+  // Preserve the side passage through to the rear workshop.
+  // HE 1369403, RCHM 128. One timber-framed house with two street
+  // gables and a common stack. No.22 has a hooded casement, 24 a sash.
+  const twin=line(f,e),span=length(f,e)/2
+  for(const k of D){
+    const house=placed(twin,k*span/2,0,0,0)
+    masonry(house,0,2.84,3.8,span,7.28,7.28,'#d8ccb6',0,'ashlar')
+    house.block(0,3.72,span,7.44)
+    const face=hallFront(house,span,6.48,'#d8ccb6')
+    face.light(-k*.69,1.71,k<0?1.91:1.38,1.65,k<0?2:3,3)
+    face.light(0,4.71,1.41,1.92)
+    face.cut(k*1.14,1.295,1.08,2.39)
+    entrance(house.box,k*1.14,-.115,1.08,2.39,k<0?oak:iron,cream,.1,pi)
+    for(const j of D){
+      house.box(j*span/4,7.79,3.7,3.51,.17,7.95,'#754c3d',0,-j*Math.atan2(2.62,span/2))
+      house.beam(j*span/2,6.49,-.223,0,9.11,-.223,.153,cream)
+    }
+    house.gable(0,6.48,3.72,7.44,2.62,span,'#d8ccb6',pi/2)
+    if(k<0){
+      house.box(0,7.31,-.028,1.25,1.34,.08,cream)
+      house.box(0,7.31,-.081,1.09,1.18,.056,glass)
+      house.box(0,7.31,-.121,.096,1.18,.095,oak)
+      for(const y of [7.11,7.51])house.box(0,y,-.124,1.12,.037,.047,oak)
+    }else sash(house,0,7.31,1.08,1.19)
+    if(k<0){
+      house.box(0,8.05,-.254,1.73,.157,.69,oak,0,0,-.24)
+      for(const j of D)house.beam(j*.66,7.62,0,j*.66,7.99,-.45,.087,oak)
+    }
+  }
+  twin.box(0,8.17,3.6,1.14,3.59,1.49,stone)
+  twin.box(0,10.28,3.6,1.26,.93,1.53,brick)
+  twin.box(0,10.81,3.6,1.46,.19,1.73,cream)
 }

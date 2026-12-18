@@ -1,3 +1,5 @@
+import {entrance} from '../../activity/doors.js'
+import {facade,facingDepth} from '../../core/facade.js'
 import {face,opening,arch as archHead} from './highSouthStone.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
@@ -42,7 +44,8 @@ export function queen() {
     const passage=style==='cups',cinema=style==='electra'
     const sill=passage||cinema?3.28:0
     const bottom=sill||-.86
-    b(0,(h+bottom)/2,-depth/2,w,h-bottom,depth,wall)
+    b(0,(h+bottom)/2,-(depth+facingDepth)/2,w,h-bottom,depth-facingDepth,wall)
+    const cut=facade(s,w,h,bottom,wall)
     if(sill){
       // The Three Cups carriageway goes right through. The Electra's
       // dark ticket vestibule is closed off behind the street entrance.
@@ -58,7 +61,7 @@ export function queen() {
       b(0,3.24,-opening/2,w,.12,opening,wood)
     }else{
       s.block(0,-depth/2,w,depth)
-      if(name)s.block(0,.43,w,.86,false)
+      if(style==='morris')s.block(0,.43,w,.86,false)
     }
     const rise=hotel?3.9:corner||cinema?1.52:style==='morris'?3.74:2.18+i%4*.41
     const d=Math.min(12,depth),z=-d/2
@@ -85,19 +88,20 @@ export function queen() {
       }
     }
     function window(u,y,v,width,height,n,trim=cream){
-      b(u,y,v+.05,width+.22,height+.25,.18,trim)
-      b(u,y,v+.15,width,height,.05,glass)
-      for(let j=1;j<n;j++)b(u+width*(j/n-.5),y,v+.21,hotel||tower?.12:.052,height,.11,trim)
-      b(u,y+(hotel?.39:.08),v+.21,width,.075,.09,trim)
-      b(u,y-height/2-.16,v+.11,width+.45,.16,.39,trim)
-      b(u,y+height/2+.17,v+.1,width+.36,.14,.31,trim)
+      const z=v>=0&&v<=.06?cut(u,y,width,height):v+.027
+      for(const k of [-1,1])b(u+k*(width/2+.055),y,v+.01,.11,height+.16,.138,trim)
+      b(u,y,z-.017,width,height,.034,z<0?{inset:glass}:glass)
+      for(let j=1;j<n;j++)b(u+width*(j/n-.5),y,z+.041,hotel||tower?.12:.052,height,.11,trim)
+      b(u,y+(hotel?.39:.08),z+.041,width,.075,.09,trim)
+      b(u,y-height/2-.08,v+.036,width+.45,.16,.39,trim)
+      b(u,y+height/2+.07,v+.024,width+.36,.14,.31,trim)
       if(hotel)for(let j=0;j<n;j++){
         const p=u+width*((j+.5)/n-.5)
-        for(const k of [-1,1])rod(p+k*width*.43/n,y+height*.35,v+.23,p,y+height*.48,v+.23,.056,stone)
+        for(const k of [-1,1])rod(p+k*width*.43/n,y+height*.35,z+.063,p,y+height*.48,z+.063,.056,stone)
       }
       if(tower)for(let row=-3;row<=3;row++)for(let col=-6;col<=6;col++)for(const k of [-1,1]){
         const p=u+col*.23,q=y+row*.23
-        if(Math.abs(p-u)<width/2-.08&&Math.abs(q-y)<height/2-.07)rod(p-.11,q-k*.11,v+.19,p+.11,q+k*.11,v+.19,.016,iron)
+        if(Math.abs(p-u)<width/2-.08&&Math.abs(q-y)<height/2-.07)rod(p-.11,q-k*.11,z+.029,p+.11,q+k*.11,z+.029,.016,iron)
       }
     }
     function bay(u,y,width,height){
@@ -157,14 +161,12 @@ export function queen() {
       s.add(pane)
     }
     function shop(u,width,trade,tint,awning=false){
-      const door=u+(width>6.6?(i%3-1)*width*.15:0)
+      const door=style==='hall'&&u===0?1.39:u+(width>6.6?(i%3-1)*width*.15:0)
       b(u,3.17,.38,width,.87,.83,tint)
       b(u,3.65,.47,width,.16,1.05,wood)
       if(trade)text(trade,u,3.17,.81,width-.22,.68,tint,'#f3d798')
-      b(door,1.37,.09,1.28,2.74,.16,wood)
-      b(door,1.71,.19,1.01,1.75,.053,glass)
-      b(door,.51,.19,.96,.5,.06,tint)
-      b(door+.45,1.1,.26,.055,.31,.095,gilt)
+      cut(door,1.39,1.12,2.4)
+      entrance(s.box,door,.16,1.12,2.4,wood,tint,.19,0,true)
       b(door,.108,.5,1.41,.16,1,stone)
       for(const k of [-1,1]){
         const edge=u+k*(width/2-.14),jamb=door+k*.71
@@ -173,6 +175,7 @@ export function queen() {
           for(const y of [.25,2.61])b(p,y,.49,.27,.29,.96,tint)
           b(p,2.51,.94,.27,.05,.1,gilt)
         }
+        s.block((edge+jamb)/2,.449,Math.abs(edge-jamb)+.18,.898,false)
         display((edge+jamb)/2,Math.abs(edge-jamb)-.17,trade,tint)
         if(awning)rod(edge,1.99,.95,edge,2.28,2.44,.042,iron)
       }
@@ -214,6 +217,7 @@ export function queen() {
     }
     if(hotel){
       // Wilberforce: three dormers, projecting centre, twin shopfronts.
+      s.block(0,.49,4.08,.98,false)
       for(const k of [-1,1]){
         shop(k*(w/4+1.02),w/2-2.04,k<0?'RADBONE & SON':'T. H. KINGERLEE & SONS',k<0?paint[3]:paint[1])
         for(const j of [0,1,2])for(const u of [3.86,7.22])window(k*u,5.59+3.35*j,.04,2.07,2.31-j*.14,2,stone)
@@ -394,6 +398,7 @@ export function queen() {
       }
       shop(0,5.53,'',iron)
       b(0,1.55,.94,.23,3.1,.24,stone)
+      s.block(0,.94,.23,.24,false)
       text(name,0,3.69,.99,6.86,.5,stone,wood)
       return
     }
@@ -543,7 +548,6 @@ export function queen() {
     [171.43,379.74,'CORN MERCHANT',10.31,'dormer']
   ],39)
 
-  row(169.88,317.73,-1,[[166.91,309.49]],47)
   row(188.71,390,1,[
     [192.26,397.66],[195.07,404.55],[198.24,412.42],[200.95,420.47],
     [203.55,428.32],[206.27,436.43],[209.26,445.47],[211.87,453.45]

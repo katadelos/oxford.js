@@ -69,16 +69,23 @@ function fence(s,[x,z],[X,Z],h,c,rail=false){
   }
 }
 // Project only the drive end onto its own street, keeping the house rigid.
-function drive(s,start,[line,width],span,c){
-  let end,dist=Infinity
+function drive(s,start,[line,width,,sections],span,c){
+  let end,dist=Infinity,setback=width*.69
   const [x,z]=start
   for(let i=1;i<line.length;i++){
     const [a,b]=line[i-1],dx=line[i][0]-a,dz=line[i][1]-b
     const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)))
     const u=a+t*dx,v=b+t*dz,d=Math.hypot(x-u,z-v)
-    if(d<dist){end=[u,v];dist=d}
+    if(d>=dist)continue
+    end=[u,v]
+    dist=d
+    if(sections){
+      const side=dx*(z-v)-dz*(x-u)<0?'left':'right'
+      const edge=section=>section.width/2+section[side]
+      setback=(1-t)*edge(sections[i-1])+t*edge(sections[i])
+    }
   }
-  const length=dist-width*.69
+  const length=dist-setback
   if(length<1)return
   const p=placed(s,x,z,Math.atan2(end[0]-x,end[1]-z),0)
   p.box(0,.012,length/2,2.12,.085,length,'#bba989')

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {masonry} from './castle.js'
 
 // British National Grid, metres east and south of SP 51000 06500.
@@ -37,14 +38,7 @@ export function newRoad(lots){
       b(0,h,.05,w+.21,.21,.39,light)
     }
     function sash(u,y,W,H,v=0,trim=light){
-      b(u,y,v+.04,W+.24,H+.26,.18,trim)
-      b(u,y,v+.14,W,H,.065,glass)
-      b(u,y-H/2-.12,v+.15,W+.4,.14,.34,trim)
-      b(u,y+.01,v+.21,W,.078,.075,trim)
-      for(const k of [-1,1]){
-        b(u+k*W/6,y,v+.19,.036,H,.045,trim)
-        b(u,y+k*H/4,v+.19,W,.038,.049,trim)
-      }
+      framedSash(b,u,y,v,W,H,glass,trim,trim,3,4)
     }
     function round(u,y,r,h,v=0,col=glass){
       b(u,y-h/2,v+.05,2*r+.35,h,.19,light)

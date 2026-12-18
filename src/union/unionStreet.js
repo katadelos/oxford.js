@@ -1,3 +1,4 @@
+import {framedSash} from '../core/sash.js'
 import {placed} from '../core/placement.js'
 
 // New Inn Hall Street East in Kelly's 1899 directory (south side 21–30).
@@ -13,12 +14,7 @@ export function unionStreet(s){
     return [placed(s.level(a,b),a,b,Math.atan2(z-Z,X-x),0),Math.hypot(X-x,Z-z)]
   }
   function sash(p,x,y,w,h,z=0,stonework=cream,panes=3){
-    const dir=z===0?-1:1
-    p.box(x,y,z,w+.25,h+.24,.17,stonework)
-    p.box(x,y,z+.099*dir,w,h,.058,glass)
-    p.box(x,y-h/2-.11,z+.115*dir,w+.39,.154,.321,ash)
-    for(let i=1;i<panes;i++)p.box(x+w*(i/panes-.5),y,z+.14*dir,.034,h,.057,cream)
-    for(let i=-1;i<=1;i++)p.box(x,y+h*i/4,z+.15*dir,w,i?.031:.076,.063,cream)
+    framedSash(p.box,x,y,z,w,h,glass,stonework,ash,panes,4,z===0?-1:1)
   }
   function roof(p,w,d,h,r,color=slate){
     const half=d/2,L=Math.hypot(half,r)

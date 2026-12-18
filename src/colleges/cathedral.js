@@ -23,7 +23,7 @@ export function cathedral(ground){
     }
     function sash(u,y,v,w,h){
       b(u,y,v,w+.29,h+.3,.24,shade)
-      b(u,y,v+.13,w,h,.11,glass)
+      b(u,y,v+.13,w,h,.11,{glass})
       b(u,y-h/2-.12,v+.16,w+.51,.16,.4,pale)
       for(const k of [-1,0,1])b(u,y+k*h/4,v+.244,w,.058,.078,pale)
       for(const k of signs)b(u+k*w/6,y,v+.244,.057,h,.078,pale)

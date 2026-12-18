@@ -14,6 +14,7 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
     builder[method](u,y+height,v,w,h,d,color,ry+yaw,...args)
   }
   return {
+    beforeBatch:builder.beforeBatch,
     matrix,point,height,box:shape('box'),gable:shape('gable'),
     cyl(a,y,b,r,R,h,color,n,rz,rx,ry=0){
       const [u,v]=point(a,b)

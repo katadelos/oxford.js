@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
 import {towerHill} from './towerHill.js'
@@ -36,11 +37,7 @@ export function aldates(s,deck) {
     function column(u,y,f,r,R,H,c,n=8){model.cyl(xx(u,f),y,zz(u,f),r,R,H,c,n)}
     function sign(text,u,y,f,l,t,c,ink){model.sign(text,xx(u,f),y,zz(u,f),l,t,c,ink,yaw)}
     function sash(u,y,l,t,n=2,c=light,f=0){
-      b(u,y,f+.079,l+.22,t+.2,.18,c)
-      b(u,y,f+.193,l,t,.068,glass)
-      b(u,y-t/2-.13,f+.21,l+.45,.16,.41,c)
-      for(let i=1;i<n;i++) b(u+l*(i/n-.5),y,f+.25,.072,t,.09,c)
-      b(u,y+t*.1,f+.25,l,.083,.09,c)
+      framedSash(b,u,y,f,l,t,glass,c,c,n)
     }
     function peak(u,y,l,t,c){
       model.gable(xx(u,.07),y,zz(u,.07),.36,t,l,c,yaw+Math.PI/2)

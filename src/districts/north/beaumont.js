@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 
 // Beaumont Street. Party walls from the 25-inch sheet. Historic
@@ -36,23 +37,19 @@ export function terrace(s,corners,depths,side){
     box(stack*(w/2-.41),eave+4.19,-d*.48,.99,.23,1.89,stone)
     for(const k of [-1,0,1])cyl(stack*(w/2-.41),eave+4.59,-d*.48+k*.52,.15,.2,.68,'#aa6745',8)
     function sash(u,y,v,W,H,face=1){
-      box(u,y,v,W+.21,H+.19,.17,cream)
-      box(u,y,v+face*.096,W,H,.077,glass)
-      for(const t of [-1,1])box(u+t*W/6,y,v+face*.148,.036,H,.048,cream)
-      for(const t of [-2,-1,0,1,2])box(u,y+H*t/6,v+face*.149,W,t?.033:.08,.05,cream)
-      box(u,y-H/2-.11,v+face*.083,W+.36,.13,.32,stone)
+      framedSash(box,u,y,v,W,H,glass,cream,stone,3,6,face)
     }
     const bays=w>6.45?3:2
     for(let j=0;j<bays;j++){
       const u=w*((j+.5)/bays-.5)
-      if(j!==(i%2?0:bays-1))sash(u,2.45,.1,1.17,2.12)
-      sash(u,6.04,.1,1.25,2.39)
-      sash(u,9.29,.1,1.15,1.54)
+      if(j!==(i%2?0:bays-1))sash(u,2.45,.045,1.17,2.12)
+      sash(u,6.04,.045,1.25,2.39)
+      sash(u,9.29,.045,1.15,1.54)
       for(const y of [2.38,5.95,9.23])sash(u,y,-d,.99,1.61,-1)
       if(mansard&&j!==1){
         box(u,11.87,-.72,1.39,1.83,1.38,slate)
         box(u,12.83,-.74,1.54,.13,1.72,stone)
-        sash(u,12,.025,.91,1.13)
+        sash(u,12,-.03,.91,1.13)
       }
     }
     const door=(i%2?-1:1)*w*(.5-.5/bays)

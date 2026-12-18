@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from './castle.js'
 import {tree} from '../../landscape/trees.js'
@@ -63,11 +64,7 @@ function shell(p,w,d,h,r,c,slates=roof){
   p.box(0,h-.088,0,w+.14,.168,.267,iron)
 }
 function light(f,x,y,w,h,c=lime){
-  f.box(x,y,.052,w+.174,h+.17,.149,c)
-  f.box(x,y,.14,w,h,.047,pane)
-  f.box(x,y,.179,.044,h,.051,c)
-  f.box(x,y,.179,w,.067,.056,c)
-  f.box(x,y-h/2-.078,.177,w+.29,.113,.27,c)
+  framedSash(f.box,x,y,0,w,h,pane,c,c,2)
 }
 // Lanes retain their differing plot widths and rear courts. Roof lines,
 // window divisions, trades and most privies are interpretive. Divide

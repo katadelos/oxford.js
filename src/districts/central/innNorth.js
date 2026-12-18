@@ -1,3 +1,6 @@
+import {entrance as doorway} from '../../activity/doors.js'
+import {framedSash} from '../../core/sash.js'
+import {hallFront} from '../../union/hallFront.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -10,42 +13,45 @@ export function innNorth(s){
     return placed(s.level((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0)
   }
   function sash(p,x,y,z,w,h,side){
-    p.box(x,y,z,w+.19,h+.23,.23,stone)
-    const f=z+side*.159
-    p.box(x,y,f,w,h,.104,glass)
-    for(let j of [-1,1])p.box(x+j*w/6,y,f+side*.066,.043,h,.055,cream)
-    for(let j of [-1,0,1])p.box(x,y+j*h/4,f+side*.069,w,j?.036:.087,.066,cream)
-    p.box(x,y-h/2-.1,f,w+.36,.14,.35,cream)
+    framedSash(p.box,x,y,z,w,h,glass,cream,stone,3,4,side)
   }
-  function door(p,x,z,side){
-    p.box(x,1.43,z,1.86,2.93,.36,stone)
-    p.box(x,1.26,z+side*.21,1.43,2.52,.15,oak)
-    for(const k of [-1,1]){
-      for(let y of [.75,1.82])p.box(x+k*.332,y,z+side*.305,.52,.92,.08,'#392e29')
-      p.ball(x+k*.122,1.21,z+side*.38,.043,.046,.066,'#b1854c')
-    }
-    p.box(x,2.66,z+side*.21,1.41,.23,.12,glass)
-    p.box(x,2.98,z+side*.21,2.19,.18,.63,cream)
-    p.box(x,.114,z+side*.31,2.07,.22,.74,stone)
+  function door(p,x,side,front){
+    front.cut(-side*x,1.39,1.24,2.34)
+    doorway(p.box,x,side*.13,1.24,2.34,oak,stone,.22,side<0?Math.PI:0)
+    for(const k of [-1,1])p.box(x+k*.773,1.43,0,.306,2.93,.36,stone)
+    p.box(x,2.72,0,1.41,.34,.36,stone)
+    p.box(x,2.72,side*.21,1.35,.23,.12,glass)
+    p.box(x,2.98,side*.21,2.19,.18,.63,cream)
+    p.box(x,.114,side*.31,2.07,.22,.74,stone)
   }
   // Baseline faces the observer. Depth extends away from its exposed face.
   function range(x,z,X,Z,d,h,r,col,bays,entrance,school=false){
     const p=frame(x,z,X,Z),w=Math.hypot(X-x,Z-z)
-    masonry(p,0,h/2-.51,-d/2,w,h+1.02,d,col,0,'brick')
+    masonry(p,0,h/2-.51,-d/2-.08,w,h+1.02,d-.16,col,0,'brick')
+    const front=hallFront(placed(p,0,0,Math.PI,0),w,h,col,'brick')
     p.block(0,-d/2,w,d)
     p.gable(0,h,-d/2,w,r,d,col)
     for(const side of [-1,1]){
       const v=(side-1)*d/2
       p.box(0,h+r/2,-d/2+side*d/4,w+.22,.158,Math.hypot(d/2,r)+.39,'#595859',0,0,side*Math.atan2(2*r,d))
       p.box(0,h-.18,v,w,.23,.42,cream)
-      p.box(0,.39,v,w,.67,.28,stone)
+      if(side<0)p.box(0,.39,v,w,.67,.28,stone)
+      else{
+        const centre=((entrance+.5)/bays-.5)*w
+        for(const k of [-1,1]){
+          const span=w/2-k*centre-.62
+          p.box(k*(w-span)/2,.39,v,span,.67,.28,stone)
+        }
+      }
       if(h>6)p.box(0,3.33,v,w,.16,.29,stone)
       for(let i=0;i<bays;i++){
         const u=((i+.5)/bays-.5)*w
-        if(i===entrance&&side>0)door(p,u,v,side)
+        if(i===entrance&&side>0)door(p,u,side,front)
+        else if(side>0)front.light(-u,1.83,Math.min(w/bays*.53,1.24),1.76)
         else sash(p,u,1.83,v,Math.min(w/bays*.53,1.24),1.76,side)
         if(h>6){
-          sash(p,u,5.21,v,school?1.57:1.23,school?2.47:1.73,side)
+          if(side>0)front.light(-u,5.21,school?1.57:1.23,school?2.47:1.73)
+          else sash(p,u,5.21,v,school?1.57:1.23,school?2.47:1.73,side)
           if(school){
             for(let j=-5;j<=5;j++)p.box(u+j*.164,6.74-j*j*.011,v+side*.137,.148,.26,.23,stone,0,-j*.119)
           }
@@ -77,7 +83,7 @@ export function innNorth(s){
   // leaves the path to the high school and the Royal Champion yard clear.
   range(89.47,199.03,116.86,187.51,8.17,7.43,2.91,red,9,4,true)
   const entry=range(122.91,185.08,120.64,179.79,6.32,5.91,2.19,buff,1,0)
-  entry.sign('SCHOOL',0,3.59,.17,2.69,.47,oak,cream)
+  entry.sign('HALL',0,3.59,.17,2.69,.47,oak,cream)
   entry.cyl(0,4.84,.06,.67,.67,.18,cream,24,0,Math.PI/2)
   entry.cyl(0,4.84,.17,.49,.49,.15,glass,24,0,Math.PI/2)
   for(let k=0;k<4;k++)entry.box(0,4.84,.264,.964,.047,.054,cream,0,k*Math.PI/4)
@@ -87,6 +93,39 @@ export function innNorth(s){
   range(101.91,175.51,96.24,157.54,1.57,3.22,.69,red,5,2)
   range(105.15,157.94,110.24,155.86,1.71,4.58,1.31,buff,2,0)
 
+  // Kelly's Oxfordshire 1895, Oxford, clubs, describes the 1877
+  // stone Liberal Hall. Kelly's 1899 New Inn Hall Street East no.12
+  // places the Reform Club at the corner premises. The 25-inch 'Club'
+  // extends west from their yard to this frontage. The order of the
+  // openings, pediment and lettering are conjectural.
+  const hall=frame(129.17,177.86,124.91,167.05),w=11.62
+  masonry(hall,0,3.69,7.31,w,8.98,14.30,stone,0,'ashlar')
+  hall.block(0,7.23,w,14.46)
+  const club=hallFront(hall,w,8.18,stone)
+  for(const k of [-1,1]){
+    hall.gable(k*5.69,8.18,7.23,.24,3.63,14.46,stone)
+    hall.box(0,9.995,7.23+k*3.615,w+.08,.17,8.37,'#565154',0,0,k*.465)
+    for(const x of [2.39,4.48]){
+      club.light(k*x,1.85,1.23,2.09)
+      club.light(k*x,5.67,1.33,2.84,2,3)
+    }
+    for(const x of [1.39,5.52]){
+      hall.box(k*x,3.89,-.128,.44,8.12,.37,stone)
+      for(const y of [.74,3.46,7.51])hall.box(k*x,y,-.193,.61,.26,.47,cream)
+    }
+  }
+  club.light(0,5.67,1.81,2.84)
+  door(hall,0,-1,club)
+  for(const y of [3.46,7.91,8.52])hall.box(0,y,-.13,w+.15,.21,.57,cream)
+  hall.box(0,8.23,0,w,.61,.42,stone)
+  hall.gable(0,8.59,0,.47,1.02,4.06,cream,Math.PI/2)
+  hall.sign('REFORM CLUB',0,3.47,-.441,2.93,.41,iron,cream,Math.PI)
+  // Narrow return beside the club and the separately hatched yard
+  // behind the grocer. Preserve access from the street at both ends.
+  range(129.26,178.04,130.96,181.87,4.27,4.79,1.32,buff,2,1)
+  wall(122.49,161.88,124.91,167.05,1.81)
+  wall(122.91,185.08,126.79,193.49,1.18)
+  wall(118.46,174.33,120.64,179.79,1.84)
   // Small rear court between the George Street workshops and the club.
   range(140.39,163.18,146.83,160.92,2.44,4.27,.87,red,3,0)
   function wall(x,z,X,Z,h){

@@ -1,3 +1,6 @@
+import {entrance} from '../../activity/doors.js'
+import {frontage as shopfront} from './georgeSE.js'
+import {facade} from '../../core/facade.js'
 import {masonry} from '../west/castle.js'
 
 // Oxford History, Kelly's 1895/6 and 1896/7 directories, George Street.
@@ -21,9 +24,16 @@ function frontage(p,x,z,a){
     const [X,Z]=at(u,v)
     p.sign(text,X,y,Z,w,h,bg,fg,pi-a)
   }
-  function body(u,v,w,d,h,col){
+  let opening
+  function body(u,v,w,d,h,col,recess=false){
     const [X,Z]=at(u,v)
-    masonry(p,X,(h-.65)/2,Z,w,h+.65,d,col,-a,col===stone?'rubble':'brick')
+    function build(x,y,z,W,H,D){
+      const [A,B]=at(x,z)
+      masonry(p,A,y,B,W,H,D,col,-a,col===stone?'rubble':'brick')
+    }
+    if(recess)opening=facade(p,w,h,-.65,(x,y,z,W,H,D)=>build(x,y,-z,W,H,D))
+    const inset=recess?.16:0
+    build(u,(h-.65)/2,v+inset/2,w,h+.65,d-inset)
     p.footprint(X,Z,w,d,-a)
     p.obstacle(X,Z,w,d,-a)
   }
@@ -34,14 +44,19 @@ function frontage(p,x,z,a){
     box(u,h+rise+.1,v,w+.25,.17,.29,'#86776a')
   }
   function sash(u,y,v,w,h,n=2,trim=pale){
-    box(u,y,v,w+.21,h+.25,.18,trim)
+    const z=opening&&v===0?-opening(u,y,w,h):v-.065
+    for(const k of sides)box(u+k*(w/2+.049),y,v-.03,.098,h+.17,.19,trim)
+    box(u,y,z+.016,w,h,.032,iron)
     for(let i=0;i<n;i++){
       const q=u+((i+.5)/n-.5)*w
-      for(const k of sides)box(q,y+k*h/4,v-.115,w/n-.068,h/2-.07,.08,panes[(i+(k+1)+Math.floor(y))%4])
-      box(q,y,v-.174,.037,h,.063,trim)
-      for(const k of sides)box(q,y+k*h*.25,v-.17,w/n,.034,.06,trim)
+      for(const k of sides){
+        const glass=panes[(i+k+1+Math.floor(y))%4]
+        box(q,y+k*h/4,z-.008,w/n-.068,h/2-.07,.032,z>v?{inset:glass}:glass)
+      }
+      box(q,y,z-.035,.037,h,.063,trim)
+      for(const k of sides)box(q,y+k*h*.25,z-.035,w/n,.034,.06,trim)
     }
-    box(u,y,v-.176,w,.077,.08,trim)
+    box(u,y,z-.046,w,.077,.08,trim)
     box(u,y-h/2-.11,v-.08,w+.39,.18,.38,trim)
     box(u,y+h/2+.12,v-.06,w+.33,.18,.29,trim)
   }
@@ -51,7 +66,7 @@ function frontage(p,x,z,a){
       box(u+r*Math.cos(b),y+r*Math.sin(b),v,.22,(r+.13)*.19,.23,col,b)
     }
   }
-  return {at,box,round,label,body,roof,sash,arch}
+  return {at,box,round,label,body,roof,sash,arch,cutDoor:(...args)=>opening(...args)}
 }
 
 // New numbers run westwards. The gaps at 19 and 31 m are George Street
@@ -68,11 +83,13 @@ const plots=[
   [63,-10.4,-4.8,8.3,7.29,2,'#bdae94','#744640','E. H. HARRIS'],
   [61,-4.8,6.2,10.1,8.23,3,'#ab704c','#4e4e36','J. CORBETT  ·  TOYS'],
   [59,6.2,17.1,25.5,11.49,4,rust,'#354448','W. F. LUCAS & CO.'],
-  [57,21.6,25.6,9,7.07,2,'#bd8469','#3c4947','J. T. TIMMS'],
-  [55,25.6,30.1,10.5,7.54,2,'#a4533e','#572f2a','PUNCH BOWL'],
-  [53,32.5,36.1,7.8,6.21,1,'#b9906c','#31433a','H. BRYANT'],
-  [51,36.1,40.5,10.7,6.24,2,'#b78970','#536444','C. LARDNER'],
-  [49,40.5,44.8,8,6.36,2,'#ad6242','#514032',''],
+  // Oxford History pubs.html, Four Candles view looking west. Retain
+  // two tiers of sashes and wedge lintels over the narrower trades.
+  [57,21.6,25.6,9,9.38,2,'#bd8469','#3c4947','J. T. TIMMS'],
+  [55,25.6,30.1,10.5,9.38,2,'#a4533e','#572f2a','PUNCH BOWL'],
+  [53,32.5,36.1,7.8,9.54,1,'#b9906c','#31433a','H. BRYANT'],
+  [51,36.1,40.5,10.7,9.54,2,'#b78970','#536444','C. LARDNER'],
+  [49,40.5,44.8,8,9.54,2,'#ad6242','#514032',''],
   [47,44.8,49.1,7.6,6.62,2,rust,'#504038','A. BATTS'],
   [45,49.1,52.9,10.4,6.73,1,'#b56f50','#414d42',''],
   [43,52.9,56.5,6.2,6.9,1,'#a26249','#424136','W. WOOD'],
@@ -80,22 +97,27 @@ const plots=[
   [39,97.4,103.7,9.4,8.62,2,'#b3624a','#682d25','ROYAL CHAMPION']
 ]
 function street(x){
-  if(x< -18)return 153+(x+57)*.204
-  if(x<18)return 160.956+(x+18)*.055
-  if(x<62)return 162-(x-22)*.148
-  return 156.08-(x-62)*.218
+  // OS city plate. Step back across George Street Place, then take
+  // a steeper bearing from the school railings to the Royal Champion.
+  if(x< -10.4)return 153+(x+57.2)*.184
+  if(x<18)return 161.61+(x+10.4)*.055
+  if(x<60)return 160.6-(x-21.6)*.184
+  return 145.76-(x-97.4)*.218
 }
 function shop(s,[no,L,R,d,h,n,col,paint,name]){
-  const x=(L+R)/2,z=street(x),a=Math.atan2(street(R)-street(L),R-L)
+  const x=(L+R)/2,z=(street(L)+street(R))/2,a=Math.atan2(street(R)-street(L),R-L)
   const p=s.level(x,z),f=frontage(p,x,z,a),{box,round,body,roof,sash,label}=f
-  const w=(R-L)/Math.cos(a)-.07, factory=no===59, pub=[39,55,69,73,77].includes(no)
-  body(0,d/2,w,d,h,col)
+  const w=(R-L)/Math.cos(a), factory=no===59, pub=[39,55,69,73,77].includes(no)
+  body(0,d/2,w,d,h,col,true)
   if(factory){
     const [X,Z]=f.at(0,d/2)
     p.gable(X,h,Z,d,1.56,w,col,pi/2-a)
     for(const k of sides)box(k*w/4,h+.8,d/2,Math.hypot(w/2,1.56)+.34,.21,d+.36,slate,-k*.28)
     box(0,h+.27,0,w,.77,.52,stone)
-    for(let j=0;j<=4;j++)box(w*(j/4-.5),h/2,-.13,.37,h,.36,stone)
+    for(let j=0;j<=4;j++){
+      const base=j===2?3.47:0
+      box(w*(j/4-.5),(h+base)/2,-.13,.37,h-base,.36,stone)
+    }
     const end=frontage(p,...f.at(w/2,d/2),a+pi/2)
     for(let i=-4;i<=4;i++)for(const y of [2.19,5.88,9.17])end.sash(i*2.62,y,0,1.68,2.31,3,stone)
   }else roof(0,d/2,w,d,h,d*(no%4===1?.23:.29),col)
@@ -104,7 +126,9 @@ function shop(s,[no,L,R,d,h,n,col,paint,name]){
     const u=((i+.5)/n-.5)*w,y=3.45+(j+.5)*(h-3.45)/floors
     const width=Math.min(w/n*.63,factory?1.82:1.36)
     sash(u,y,0,width,Math.min(1.98,(h-3.45)/floors-.61),factory?3:2)
-    if(pub||factory)f.arch(u,y+.85,-.11,width*.61,stone)
+    if(no>=49&&no<=57){
+      for(let k=-2;k<=2;k++)box(u+k*.307,y+1.214,-.084,.297,.388,.233,pale,-k*.092)
+    }else if(pub||factory)f.arch(u,y+.85,-.11,width*.61,stone)
   }
   for(const y of [3.48,h-.18,h])box(0,y,0,w+.1,.15,.38,pale)
   box(0,h+.05,-.23,w,.13,.18,iron)
@@ -115,47 +139,58 @@ function shop(s,[no,L,R,d,h,n,col,paint,name]){
     box(u,top+1.39,d/2,1.26,.21,.94,stone)
     for(const k of sides)round(u+k*.29,top+1.89,d/2,.15,.2,.82,'#9c563b')
   }
-  const door=w>6?0:(w/2-.81)*(no%4===1?1:-1)
-  box(door,1.41,-.13,1.24,2.93,.29,paint)
-  box(door,1.68,-.31,.94,1.33,.13,panes[0])
-  box(door,2.61,-.31,.94,.34,.12,panes[2])
-  for(const k of sides)box(door+.23*k,.53,-.28,.39,.69,.12,'#493e2f')
-  box(door+.42,1,-.4,.09,.22,.095,'#c79452')
-  box(door,.03,-.35,1.49,.24,.79,stone)
-  for(const [l,r] of [[-w/2,door-.68],[door+.68,w/2]]){
-    const b=r-l,u=(l+r)/2
-    if(b<.67)continue
-    if(!name){sash(u,1.7,0,Math.min(b-.44,1.37),1.78);continue}
-    box(u,1.42,-.09,b,2.85,.29,paint)
-    const lights=Math.max(2,Math.round(b/.9))
-    for(let j=0;j<lights;j++){
-      const q=l+(j+.5)*b/lights
-      box(q,1.69,-.26,b/lights-.094,1.94,.088,panes[(no+j)%4])
-      box(q,2.41,-.321,b/lights-.08,.058,.077,pale)
-      if(pub){
-        box(q,1.34,-.32,b/lights-.14,1.03,.06,'#acaa87')
-        box(q,1.9,-.34,b/lights-.14,.048,.047,'#c7a15e')
-      }else if(no===57){
-        box(q,1.14,-.36,.47,.49,.17,iron)
-        round(q,1.57,-.36,.088,.13,.37,iron)
-        round(q,1.17,-.48,.12,.12,.24,'#ae8950',12,pi/2)
-      }else for(let m=-1;m<=1;m++){
-        const t=(j+m+no)%4
-        box(q+m*.21,.93+t*.051,-.344,.19,.31+t*.1,.1,['#a57948','#b5a163','#a05c43','#c0af8b'][t])
+  // Multi-tiered displays stand behind the glass, set back from the
+  // transoms. Timms's lanterns and the factory retain their own fittings.
+  const trade={65:'grocer',51:'grocer',47:'boots'}[no]
+  if(trade){
+    shopfront(p,f.at(w/2,0),f.at(-w/2,0)).shop(name,trade,paint,w>6?0:w/2-.91,false,(x,...rest)=>f.cutDoor(-x,...rest))
+  }else{
+    const door=w>6?0:(w/2-.81)*(no%4===1?1:-1)
+    f.cutDoor(door,1.32,1.04,2.34)
+    const [X,Z]=f.at(door,-.14)
+    entrance(p.box,X,Z,1.04,2.34,paint,paint,.15,pi-a,true)
+    box(door,2.74,-.13,1.24,.41,.29,paint)
+    box(door,2.74,-.31,.94,.26,.12,panes[2])
+    box(door,.03,-.35,1.49,.24,.79,stone)
+    for(const [l,r] of [[-w/2,door-.68],[door+.68,w/2]]){
+      const b=r-l,u=(l+r)/2
+      if(b<.67)continue
+      if(!name){sash(u,1.7,0,Math.min(b-.44,1.37),1.78);continue}
+      box(u,1.42,-.09,b,2.85,.29,paint)
+      const lights=Math.max(2,Math.round(b/.9))
+      for(let j=0;j<lights;j++){
+        const q=l+(j+.5)*b/lights
+        box(q,1.69,-.26,b/lights-.094,1.94,.088,panes[(no+j)%4])
+        box(q,2.41,-.321,b/lights-.08,.058,.077,pale)
+        if(pub){
+          box(q,1.34,-.32,b/lights-.14,1.03,.06,'#acaa87')
+          box(q,1.9,-.34,b/lights-.14,.048,.047,'#c7a15e')
+        }else if(no===57){
+          box(q,1.14,-.36,.47,.49,.17,iron)
+          round(q,1.57,-.36,.088,.13,.37,iron)
+          round(q,1.17,-.48,.12,.12,.24,'#ae8950',12,pi/2)
+        }else for(let m=-1;m<=1;m++){
+          const t=(j+m+no)%4
+          box(q+m*.21,.93+t*.051,-.344,.19,.31+t*.1,.1,['#a57948','#b5a163','#a05c43','#c0af8b'][t])
+        }
       }
+      box(u,.69,-.29,b,.14,.33,pale)
+      for(const k of sides)box(u+k*(b/2-.064),1.46,-.28,.138,2.91,.23,paint)
     }
-    box(u,.69,-.29,b,.14,.33,pale)
-    for(const k of sides)box(u+k*(b/2-.064),1.46,-.28,.138,2.91,.23,paint)
-  }
-  if(name){
-    box(0,3.08,-.22,w,.62,.35,paint)
-    label(name,0,3.08,-.409,w-.19,.53,paint,'#f1deae')
-    box(0,3.44,-.31,w+.11,.13,.62,paint)
+    if(name){
+      box(0,3.08,-.22,w,.62,.35,paint)
+      label(name,0,3.08,-.409,w-.19,.53,paint,'#f1deae')
+      box(0,3.44,-.31,w+.11,.13,.62,paint)
+    }
   }
   if(pub){
     box(w/2-.41,4.09,-.83,.084,.084,1.76,iron)
     box(w/2-.41,3.52,-1.28,.11,1,.87,paint)
-    for(const k of sides)box(w/2-.41,3.52+k*.45,-1.28,.14,.054,.9,'#bb9251')
+    for(const k of sides){
+      box(w/2-.41,3.52+k*.45,-1.28,.14,.054,.9,'#bb9251')
+      const [A,B]=f.at(w/2-.41+k*.063,-1.28)
+      p.sign(name.split(' ').at(-1),A,3.49,B,.79,.34,paint,pale,k*pi/2-a)
+    }
   }
   // Upper sashes overlook the separate courts. At Lucas the loading
   // entrance opens towards the mews beneath a projecting hoist.
@@ -323,25 +358,43 @@ function school(s){
   round(0,19.81,7,.071,.73,1.11,'#4e595f',8)
   round(0,20.94,7,.035,.069,1.39,iron)
   box(0,21.27,7,1.15,.055,.07,iron)
+  // OS 1900 school plan (Oxford History, boys_high_school.html):
+  // the railings run on the street line from No. 41 to the Champion.
+  const rail=frontage(p,71.18,151.38,Math.atan2(145.76-153.65,97.4-59.8))
   for(const k of sides){
-    const start=k===1?2.23:-13.42,end=k===1?20.21:-2.23
+    const start=k===1?2.23:-11.62,end=k===1?26.82:-2.23
     const u=(start+end)/2,w=end-start
-    body(u,-3.42,w,.47,.61,stone)
-    for(const y of [.7,1.41,1.84])box(u,y,-3.42,w,.066,.088,iron)
+    rail.body(u,0,w,.47,.61,stone)
+    for(const y of [.7,1.41,1.84])rail.box(u,y,0,w,.066,.088,iron)
     for(let j=start;j<end;j+=.18){
-      box(j,1.31,-3.42,.036,1.35,.041,iron)
-      round(j,2.02,-3.42,.009,.059,.18,iron,4)
+      rail.box(j,1.31,0,.036,1.35,.041,iron)
+      rail.round(j,2.02,0,.009,.059,.18,iron,4)
     }
-    body(k*2.23,-3.42,.86,.86,2.52,stone)
-    for(const y of [.46,2.12,2.48])box(k*2.23,y,-3.42,1,.17,1,pale)
-    const [x,z]=at(k*2.23,-3.42)
-    round(k*2.23,2.61,-3.42,.17,.29,.22,pale,8)
+    rail.body(k*2.23,0,.86,.86,2.52,stone)
+    for(const y of [.46,2.12,2.48])rail.box(k*2.23,y,0,1,.17,1,pale)
+    const [x,z]=rail.at(k*2.23,0)
+    rail.round(k*2.23,2.61,0,.17,.29,.22,pale,8)
     p.ball(x,2.89,z,.24,.26,.24,pale)
   }
 }
 
 export function georgeSW(s){
   for(const plot of plots)shop(s,plot)
+  // Oxford History pubs.html, Four Candles view. The narrow signed
+  // passage between 53 and 55 runs beneath the upper brickwork. Extent
+  // behind the threshold and treatment of the soffit are inferred.
+  const a=Math.atan(-.184),p=s.level(31.3,street(31.3))
+  const f=frontage(p,31.3,street(31.3),a)
+  const width=2.4/Math.cos(a),depth=7.8
+  const [x,z]=f.at(0,depth/2)
+  masonry(p,x,6.18,z,width,6.48,depth,rust,-a,'brick')
+  p.footprint(x,z,width,depth,-a)
+  f.roof(0,depth/2,width,depth,9.42,1.91,rust)
+  f.box(0,3.08,-.16,width,.46,.43,iron)
+  f.label('QUEEN’S COURT',0,3.08,-.39,2.08,.35,iron,pale)
+  for(const v of [.14,2.72,5.28,7.67])f.box(0,2.91,v,width,.21,.21,'#524531')
+  for(const y of [4.97,7.91])f.sash(0,y,0,1.09,1.84)
+  f.box(0,9.38,-.08,width,.196,.34,iron)
   school(s)
   mews(s)
 }
@@ -356,7 +409,7 @@ function mews(s){
     const a=Math.atan2(Z-z,X-x),w=Math.hypot(X-x,Z-z)
     const p=s.level((x+X)/2,(z+Z)/2)
     const f=frontage(p,(x+X)/2,(z+Z)/2,a)
-    f.body(0,d/2,w,d,h,col)
+    f.body(0,d/2,w,d,h,col,true)
     f.roof(0,d/2,w,d,h,d*.256,col)
     f.box(0,.37,-.06,w,.69,.15,'#877663')
     f.box(0,h,-.14,w,.19,.34,iron)
@@ -436,7 +489,8 @@ function mews(s){
   range(32.72,182.75,41.52,180.76,3.07,3.02,stone,3)
   // New Inn Hall Street side of the Royal Champion, leaving the rear
   // passage and the school's eastern court open.
-  range(108.65,159.01,114.43,174.09,7.32,6.09,red,5)
+  range(108.91,154.02,111.24,159.01,7.91,4.16,buff,2)
+  range(111.24,159.01,118.29,174.09,9.05,6.09,red,5)
   range(114.75,178.55,103.25,182.68,3.97,4.14,buff,3)
 
   function wall(x,z,X,Z,h){

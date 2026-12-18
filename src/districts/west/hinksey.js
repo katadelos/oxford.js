@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {masonry} from './castle.js'
@@ -18,8 +19,8 @@ export const hinkseyRoads=[
   street(6.4,[355,1269],grand(63,82),grand(60,125),grand(62,174),grand(69,255)),
   street(6.9,grand(63,82),grand(123,81),[494,1333]),
   street(6.1,grand(62,174),grand(135,164),[516.3,1399]),
-  street(6.4,grand(69,255),grand(160,243),[545.4,1478]),
-  street(6.3,lake(0,2),lake(114,-2),lake(176,-5),lake(246,-7),[610,1623]),
+  street(6.4,grand(69,255),grand(160,243),[546.35,1478]),
+  street(6.3,lake(0,2),lake(114,-2),lake(176,-5),lake(246,-7),[610.9,1623]),
   lane(lake(59,0),lake(59,-41),lake(134,-44)),
   street(4.2,lake(114,-2),lake(114,35),lake(114,126)),
   street(4.8,lake(176,-5),lake(177,48),lake(177,89)),
@@ -55,16 +56,12 @@ function fence(s,a,b,h=1.5){
   p.block(0,0,p.w,.25)
 }
 function window(p,x,y,w,h=1.38,z=0){
-  p.box(x,y,z+.064,w+.16,h+.19,.15,trim)
-  p.box(x,y,z+.144,w,h,.052,pane)
-  p.box(x,y,z+.18,w,.067,.05,trim)
-  p.box(x,y-h/2-.08,z+.18,w+.3,.13,.24,sand)
-  if(w>1.18)p.box(x,y,z+.18,.053,h,.055,trim)
+  framedSash(p.box,x,y,z,w,h,pane,trim,sand,w>1.18?2:1)
 }
 function bay(p,x,c){
   p.box(x,.16,.39,1.96,1.26,.84,c)
   p.box(x,1.52,.4,1.94,1.52,.79,trim)
-  window(p,x,1.55,1.52,1.4,.765)
+  window(p,x,1.55,1.52,1.4,.795)
   for(const k of sides)p.box(x+.98*k,1.54,.43,.024,1.36,.55,pane)
   p.box(x,2.39,.45,2.19,.17,1.07,sand)
   p.box(x,2.69,.47,2.23,.11,1.24,slate,0,0,.39)
@@ -101,7 +98,7 @@ function terraces(s,map,rows){
         if(h>=7.5)window(p,b,6.85,1.14,1.21)
         if(bays===2){
           pitch(face(p,b,-.97,pi/2),0,h-.3,0,2.21,2.63,1.87,slate,c)
-          window(p,b,h+.14,.63,.61,.23)
+          window(p,b,h+.14,.63,.61,.139)
         }
         if(i%2===1||i===n-1){
           const f=i%2?u-.46*w:u

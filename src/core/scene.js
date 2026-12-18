@@ -1,3 +1,4 @@
+import {windowJoinery} from './reveals.js'
 import {spatialIndex} from './spatial.js'
 import {mobile} from './device.js'
 import {level} from './placement.js'
@@ -7,6 +8,14 @@ import * as T from 'three'
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
 const shapes=new Map(),palette=new Map()
 const ranges=[Infinity,800,380,185,90,48,26]
+function colour(tint){
+  let c=palette.get(tint)
+  if(!c){
+    c=new T.Color(tint)
+    if(typeof tint!=='object')palette.set(tint,c)
+  }
+  return c
+}
 function unitBox(){
   // Positive faces first. The street shader can select the visible
   // member of each opposing pair without submitting the other three.
@@ -54,12 +63,12 @@ class AffineInstances extends T.InstancedMesh{
   }
 }
 
-export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=[]}={}){
+export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,blocks=[],footprints=[]}={}){
   const Instances=mobile&&compact?AffineInstances:T.InstancedMesh
   let rigid
   function buildings(){
     if(!rigid){
-      rigid=workshop(scene,true,{compact,blocks,footprints})
+      rigid=workshop(scene,true,{compact,architecture,blocks,footprints})
     }
     return rigid
   }
@@ -85,11 +94,7 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
       batches.set(id,group)
     }
     const tint=fabric?color.tint:source?color[source]:color
-    let c=palette.get(tint)
-    if(!c){
-      c=new T.Color(tint)
-      if(typeof tint!=='object')palette.set(tint,c)
-    }
+    const c=colour(tint)
     const slot=used%capacity
     if(slot===0)pages.push(new Float32Array(capacity*stride))
     const page=pages[pages.length-1],start=slot*stride
@@ -115,8 +120,28 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     }
     batch(key,geometry,matrix,color)
   }
+  const joinery=architecture?windowJoinery(solid,scene):null
+  function box(x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
+    // Explicitly cut windows already have a reveal. Custom glass can
+    // opt into the same cut even when tinted outside the daylight palette.
+    if(color?.door){
+      if(joinery)return joinery.door(x,y,z,w,h,d,color,ry)
+      return solid(x,y,z,w,h,d,color.door,ry)
+    }
+    if(color?.inset)return solid(x,y,z,w,h,d,color.inset,ry,rz,rx)
+    const tint=color?.glass??color
+    if(joinery&&!rx&&!rz&&!color?.gas){
+      let glazed=color?.glass||color?.display
+      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=.2&&!color?.fabric){
+        const c=colour(color)
+        glazed=c.r<.09&&c.g>=c.r&&c.b>1.09*c.r
+      }
+      if(joinery.collect(x,y,z,w,h,d,tint,ry,glazed))return
+    }
+    solid(x,y,z,w,h,d,tint,ry,rz,rx)
+  }
   // Only terrain-following surfaces need intermediate vertices.
-  function box(x,y,z,w,h,d,color,ry,rz,rx){
+  function solid(x,y,z,w,h,d,color,ry,rz,rx){
     const nx=fixed?1:Math.max(1,Math.ceil(w/6)),nz=fixed?1:Math.max(1,Math.ceil(d/6))
     if(nx===1&&nz===1)place('box1,1',unitBox,x,y,z,w,h,d,color,ry,rz,rx)
     else place('box'+nx+','+nz,()=>new T.BoxGeometry(1,1,1,nx,1,nz),x,y,z,w,h,d,color,ry,rz,rx)
@@ -145,7 +170,9 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
       return Math.abs(dx*c-dz*t)<w&&Math.abs(dx*t+dz*c)<d
     })
   }
+  const pending=[]
   const api={
+    beforeBatch:draw=>pending.push(draw),
     box,blocks,footprints,
     boxMatrix:(transform,color)=>batch('box1,1',unitBox,transform,color),
     level:(a,b)=>level(buildings(),a,b),
@@ -213,6 +240,9 @@ export function workshop(scene,fixed=false,{compact=mobile,blocks=[],footprints=
     },
     free,
     finish(){
+      for(const draw of pending)draw()
+      pending.length=0
+      joinery?.finish()
       rigid?.finish()
       for(const lamps of globes.values()){
         const {geometry,material}=lamps[0]

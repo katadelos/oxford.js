@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -34,12 +35,7 @@ export function redLion(lots){
       for(const k of both)cyl(u+k*.27,y+1.52,v,.146,.182,.71,'#a55c40',8)
     }
     function sash(u,y,W,H,v=0,frame=cream,n=3){
-      B(u,y,v+.06,W+.19,H+.19,.155,frame)
-      B(u,y,v+.146,W,H,.075,glass)
-      B(u,y,v+.21,W,.065,.065,frame)
-      for(let j=1;j<n;j++)B(u+W*(j/n-.5),y,v+.2,.036,H,.052,frame)
-      for(const k of both)B(u,y+k*H*.25,v+.198,W,.038,.058,frame)
-      B(u,y-H/2-.13,v+.152,W+.41,.126,.352,cream)
+      framedSash(B,u,y,v,W,H,glass,frame,cream,n,4)
     }
     function pitchTop(u,y,v,W,H,col){
       f.gable(u,y,v,.26,H,W,col,Math.PI/2)
@@ -153,7 +149,7 @@ export function redLion(lots){
     const u=w*j/7
     for(let i=0;i<3;i++){
       const y=5.92+i*3.22
-      store.sash(u,y,1.5,2.25,.13,cream,2)
+      store.sash(u,y,1.5,2.25,0,cream,2)
       B(u,y+1.27,.29,1.95,.16,.51,cream)
       if(!i)store.pitchTop(u,y+1.34,.31,1.97,.41,cream)
     }
@@ -169,15 +165,13 @@ export function redLion(lots){
   }
   B(0,15.44,.12,4.65,2.42,.56,ash)
   store.pitchTop(0,16.62,.29,5.23,1.36,cream)
-  for(const j of [-1,0,1])store.sash(j*1.17,15.47,.81,1.54,.45)
+  for(const j of [-1,0,1])store.sash(j*1.17,15.47,.81,1.54,.4)
+  const side=placed(store,w/2,0,Math.PI/2,0)
   for(let i=0;i<5;i++){
-    const z=-1.59-i*3.16
+    const x=1.59+i*3.16
     for(let j=0;j<4;j++){
       const y=2.41+j*3.24
-      B(w/2+.09,y,z,.19,2.51,1.79,cream)
-      B(w/2+.2,y,z,.1,2.24,1.57,glass)
-      B(w/2+.29,y,z,.11,2.24,.077,cream)
-      B(w/2+.28,y,z,.11,.081,1.6,cream)
+      framedSash(side.box,x,y,0,1.57,2.24,glass,cream,cream,2)
     }
   }
   // Nos 8 and 7. Separate jetties, projecting casements and timber gables
@@ -193,7 +187,7 @@ export function redLion(lots){
     }
     for(const y of [4.88,7.71]){
       B(0,y,.36,w*.76,2.48,.83,plaster)
-      f.sash(0,y,w*.66,1.71,.805,oak,5)
+      f.sash(0,y,w*.66,1.71,.775,oak,5)
       B(0,y+1.15,.46,w*.87,.2,1.09,oak)
     }
     B(0,1.55,.18,w-.31,3.26,.28,oak)
@@ -208,7 +202,7 @@ export function redLion(lots){
   const bazaar=plot(235.54,65.75,232.37,55.25,13.18,10.92,brown,2.93)
   shop(bazaar,3,black,'THE DOMESTIC BAZAAR')
   for(const k of both){
-    for(const y of [5.68,8.97])bazaar.sash(k*bazaar.w*.24,y,3.68,2.57,.08,ash,3)
+    for(const y of [5.68,8.97])bazaar.sash(k*bazaar.w*.24,y,3.68,2.57,0,ash,3)
     bazaar.stack(k*4,-6.51,13.58)
   }
   for(const y of [4.03,7.31,10.69])bazaar.B(0,y,.18,bazaar.w+.18,.22,.56,cream)

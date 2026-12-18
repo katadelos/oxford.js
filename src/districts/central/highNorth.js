@@ -1,3 +1,5 @@
+import {facade,facingDepth} from '../../core/facade.js'
+import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {world,angle} from '../../survey/southRoads.js'
@@ -37,12 +39,8 @@ function wall(a,b,A,B,h){
   obstacle(w/2,0,w,.57)
 }
 function sash(s,x,y,z,w,h,n=2,col=trim){
-  s.box(x,y,z+.067,w+.18,h+.18,.156,col)
-  s.box(x,y,z+.171,w,h,.095,pane)
-  s.box(x,y-h/2-.08,z+.119,w+.36,.135,.335,col)
-  for(let j=1;j<n;j++)s.box(x+w*(j/n-.5),y,z+.233,.071,h,.082,col)
-  s.box(x,y+.05,z+.234,w,.061,.08,col)
-  if(h>2.08)for(const k of both)s.box(x,y+k*h/4,z+.231,w,.039,.079,col)
+  const depth=z===0?s.cut?.(x-s.w/2,y,w,h):undefined
+  framedSash(s.box,x,y,z,w,h,pane,col,col,n,h>2.08?4:2,1,depth)
 }
 function bay(s,x,y,w,h,z=.55){
   s.box(x,y,z*.5,w,h+.25,z,ash)
@@ -67,7 +65,8 @@ function pitched(s,d,h,r,c,slate=roof){
   }
 }
 function shell(s,d,h,r,c,slate){
-  s.box(s.w/2,h/2-.52,-d/2,s.w,h+1.04,d,c)
+  s.box(s.w/2,h/2-.52,-(d+facingDepth)/2,s.w,h+1.04,d-facingDepth,c)
+  s.cut=facade(placed(s,s.w/2,0,0,0),s.w,h,-1.04,c)
   s.block(s.w/2,-d/2,s.w,d)
   pitched(s,d,h,r,c,slate)
 }

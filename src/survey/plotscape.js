@@ -1,3 +1,4 @@
+import {drawStreet,mitres} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -39,11 +40,7 @@ export function plotscape(scene){
   const g=canvas.getContext('2d')
   g.setTransform(2,0,0,2,850,1280)
   g.lineJoin=g.lineCap='round'
-  for(const [line,w] of streets){
-    g.beginPath()
-    for(const [a,b] of line)g.lineTo(a,b)
-    g.lineWidth=w+1.8;g.stroke()
-  }
+  for(const street of streets)drawStreet(g,street,1,.9)
   for(const poly of outlines){
     g.beginPath()
     for(const p of poly)g.lineTo(...grid(...p))
@@ -139,11 +136,13 @@ export function plotscape(scene){
   // junctions. Include the full width and mitre allowance in each band.
   const bands=new Map()
   const band=x=>Math.floor(x/64)
-  for(const [line,w] of streets){
+  for(const [line,w,,sections] of streets){
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],da=line[j][0]-a,db=line[j][1]-b
       const pad=w/2+10
-      const segment={line,a,b,da,db,length2:da*da+db*db,r:w/2}
+      const start=sections?sections[j-1].width/2:w/2,end=sections?sections[j].width/2:start
+      const segment={line,a,b,da,db,length2:da*da+db*db,r:Math.max(start,end),start,change:end-start,
+        square:!!sections}
       for(let k=band(Math.min(a,a+da)-pad);k<=band(Math.max(a,a+da)+pad);k++){
         if(!bands.has(k))bands.set(k,[])
         bands.get(k).push(segment)
@@ -151,7 +150,7 @@ export function plotscape(scene){
     }
   }
   // Only flags left after clipping at intersections support feet and the camera.
-  const flags=new Map()
+  const flags=new Map(),footways=new Map()
   // Bake the road furniture into world space. Keep vertical edges plumb,
   // fitting a plane to the four corners. Split only where a change of grade
   // would leave a visible gap between that plane and the terrain triangles.
@@ -173,13 +172,25 @@ export function plotscape(scene){
     transform.set(2*dx,0,2*wx,x, (b+d-a-c)/2,h,(c+d-a-b)/2,base+y, 2*dz,0,2*wz,z, 0,0,0,1)
     paving.boxMatrix(transform,color)
   }
-  function pavement(x,z){
+  function flagAt(x,z,clearance=0){
     const nearby=flags.get(Math.floor(x/5)*4096+Math.floor(z/5))
-    if(nearby)for(const [a,b,c,t,w,d] of nearby){
+    if(nearby)for(const flag of nearby){
+      const [a,b,c,t,w,d]=flag
       const dx=x-a,dz=z-b
-      if(Math.abs(dx*c-dz*t)<w&&Math.abs(dx*t+dz*c)<d)return .09
+      if(Math.abs(dx*c-dz*t)<w&&Math.abs(dx*t+dz*c)<d-clearance)return flag
     }
-    return 0
+  }
+  function pavement(x,z,clearance){
+    return flagAt(x,z,clearance) ? .09 : 0
+  }
+  // Signed offset from the walking line to the carriageway side of
+  // the kerb. Reject transverse flags at intersecting streets.
+  function kerb(x,z,sin,cos){
+    const flag=flagAt(x,z)
+    if(!flag)return
+    const [a,b,c,t,,half,k]=flag
+    const alignment=t*cos-c*sin
+    if(k&&Math.abs(alignment)>.85)return (-k*(half+.19)-(x-a)*t-(z-b)*c)/alignment
   }
   // Tramways Order 1886, route 11. St Aldate’s already has individual
   // flags and Folly Bridge carries its own rails above both channels.
@@ -188,18 +199,34 @@ export function plotscape(scene){
   const rails=[cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   const edges=plainKerbs.map(line=>[line,0])
-  for(const street of [...clementRoads.filter(([,w])=>w>=4.5),...cowleyRoads.filter(([,w])=>w>=4.5),aldatesTrack,bridgeApproach,...grandpontRoads.filter(([,w])=>w>=4.5),...hinkseyRoads.filter(([,w])=>w>=4.5),...abingdonRoads,...friarsRoads.filter(([,w])=>w>=4.5),...ebbesRoads.filter(([,w])=>w>=4.5),...crossStreets,...northOxfordRoads.filter(([,w])=>w>=4.5),...manorRoads.filter(([,w])=>w>=4.5),...mansfieldRoads.slice(0,2),walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),...edges,...thomasRoads.filter(([,w])=>w>=4.5),castleRoads[1],...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)]){
-    const [line,width]=street,osney=osneyRoads.includes(street)
+  const wide=([,width])=>width>=4.5
+  const paved=new Set([
+    ...clementRoads.filter(wide),...cowleyRoads.filter(wide),aldatesTrack,bridgeApproach,
+    ...grandpontRoads.filter(wide),...hinkseyRoads.filter(wide),...abingdonRoads,
+    ...friarsRoads.filter(wide),...ebbesRoads.filter(wide),...crossStreets,
+    ...northOxfordRoads.filter(wide),...manorRoads.filter(wide),...mansfieldRoads.slice(0,2),
+    walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),
+    ...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,
+    ...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),
+    ...edges,...thomasRoads.filter(wide),castleRoads[1],
+    ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
+  ])
+  for(const street of streets)if(street[3])paved.add(street)
+  for(const street of paved){
+    const [line,width,,sections]=street,osney=osneyRoads.includes(street)
     const walk=width?Math.min(2.26,width*.19):1.73
-    const normals=line.slice(1).map(([a,b],i)=>{
-      const dx=a-line[i][0],dz=b-line[i][1],l=Math.hypot(dx,dz)
-      return [-dz/l,dx/l]
-    })
-    const mitres=line.map((p,i)=>{
-      const [a,b]=normals[Math.max(0,i-1)],[c,d]=normals[Math.min(i,normals.length-1)]
-      const scale=1/(1+a*c+b*d)
-      return [(a+c)*scale,(b+d)*scale]
-    })
+    const offsets=mitres(line)
+    // Route walkers along the actual flag centres, including the tapered
+    // approaches. Keep unpaved paths and hand-laid crossings independent.
+    const sides=[-1,1].map(k=>line.map(([a,b],i)=>{
+      const section=sections?.[i]
+      const r=section?section.width/2:width/2
+      const w=section?section[k<0?'left':'right']-.19:walk
+      const offset=k*(r+.19+w/2)
+      const [dx,dz]=offsets[i]
+      return {kerb:k*(r+.095),offset,w,centre:world(a+dx*offset,b+dz*offset)}
+    }))
+    if(width&&street!==aldatesTrack)footways.set(line,sides.map(side=>side.map(p=>p.centre)))
     for(let i=1;i<line.length;i++){
       const [a,b]=line[i-1],[A,B]=line[i]
       const near=[]
@@ -209,28 +236,47 @@ export function plotscape(scene){
           Math.max(e.a,e.a+e.da)+e.r+10>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-10<=Math.max(a,A)&&
           Math.max(e.b,e.b+e.db)+e.r+10>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-10<=Math.max(b,B)&&!near.includes(e))near.push(e)
       }
-      function strip(offset,y,h,w,col,rail=false){
-        const x=a+offset*mitres[i-1][0],z=b+offset*mitres[i-1][1]
-        const dx=A+offset*mitres[i][0]-x,dz=B+offset*mitres[i][1]-z
-        const len=Math.hypot(dx,dz),count=Math.ceil(len/(rail?2:1.18)),length=len/count
+      function strip(offset,y,h,startWidth,col,rail=false,endOffset=offset,endWidth=startWidth,side=0){
+        const x=a+offset*offsets[i-1][0],z=b+offset*offsets[i-1][1]
+        const dx=A+endOffset*offsets[i][0]-x,dz=B+endOffset*offsets[i][1]-z
+        const len=Math.hypot(dx,dz),count=Math.ceil(len/(rail?2:1.18)),step=len/count
         const turn=-angle-Math.atan2(dz,dx),cos=Math.cos(turn),sin=Math.sin(turn)
-        const half=(length+(rail?.025:-.013))*.5
         for(let j=0;j<count;j++){
-          const t=(j+.5)/count,u=x+t*dx,v=z+t*dz
+          let t=(j+.5)/count
           if(osney&&osneyDeck(a+t*(A-a),b+t*(B-b))!==null)continue
-          // Check the inner edge, middle and back of each flag against
-          // adjoining carriageways, including oblique lane entrances.
-          if(!rail&&near.some(e=>{
-            for(const across of [-w*.5,0,w*.5]){
-              const du=u-e.a-across*dz/len,dv=v-e.b+across*dx/len
-              const f=Math.max(0,Math.min(1,(du*e.da+dv*e.db)/e.length2))
-              if((du-f*e.da)**2+(dv-f*e.db)**2<(e.r+length*.45)**2)return true
+          // Trim the stone at the crossing instead of losing a whole flag.
+          // At narrow yard entries the pavement continues past a low kerb.
+          let start=-step/2,end=step/2,crossover=false
+          const span=startWidth+t*(endWidth-startWidth)
+          if(!rail)for(const e of near){
+            const u=x+t*dx-e.a,v=z+t*dz-e.b
+            // Profiled streets have square ends, not a round cap across
+            // the next street (especially visible at wide forks).
+            const along=(u*e.da+v*e.db)/e.length2
+            if(e.square&&(along<0||along>1))continue
+            const f=Math.max(0,Math.min(1,along))
+            if((u-f*e.da)**2+(v-f*e.db)**2>(e.r+(step+span)/2)**2)continue
+            if(e.r<1.65){crossover=true;continue}
+            for(const across of [-span/2,0,span/2]){
+              const du=u-across*dz/len,dv=v+across*dx/len
+              const at=Math.max(0,Math.min(1,(du*e.da+dv*e.db)/e.length2))
+              const U=du-at*e.da,V=dv-at*e.db,distance=Math.hypot(U,V)
+              const gap=distance-e.start-at*e.change
+              const slope=distance?(U*dx+V*dz)/(len*distance):0
+              if(slope>.01)start=Math.max(start,-gap/slope)
+              else if(slope<-.01)end=Math.min(end,-gap/slope)
+              else if(gap<0)end=start
             }
-            return false
-          }))continue
+            if(end-start<.12)break
+          }
+          const length=end-start
+          if(length<.12)continue
+          t+=(start+end)/(2*len)
+          const half=(length+(rail?.025:-.013))*.5
+          const u=x+t*dx,v=z+t*dz,w=startWidth+t*(endWidth-startWidth)
           const [X,Z]=world(u,v)
           if(!rail&&w>.2){
-            const flag=[X,Z,cos,sin,length/2,w/2]
+            const flag=[X,Z,cos,sin,length/2,w/2,side]
             const r=Math.hypot(length,w)/2
             for(let m=Math.floor((X-r)/5);m<=Math.floor((X+r)/5);m++)for(let n=Math.floor((Z-r)/5);n<=Math.floor((Z+r)/5);n++){
               const key=m*4096+n
@@ -238,7 +284,13 @@ export function plotscape(scene){
               flags.get(key).push(flag)
             }
           }
-          slab(X,y,Z,cos*half,-sin*half,sin*w/2,cos*w/2,h,col||slabs[(i*7+j*3)%slabs.length])
+          const drop=crossover&&w<=.2?.03:0
+          const rows=col?1:Math.max(1,Math.round(w/1.35)),depth=w/rows
+          for(let row=0;row<rows;row++){
+            const shift=(row+.5)*depth-w/2
+            slab(X+sin*shift,y-drop,Z+cos*shift,cos*half,-sin*half,sin*depth/2,cos*depth/2,
+              h,col||slabs[(i*7+j*3+row)%slabs.length])
+          }
         }
       }
       for(const k of [-1,1]){
@@ -250,8 +302,9 @@ export function plotscape(scene){
         if(street===aldatesTrack)continue
         if(!width&&k<0 || street===cowley&&i<=10 || street===iffley&&i<=2 ||
           street===cowleyPlace&&i<=2 || street===clements&&i<=(k>0?5:4))continue
-        strip(k*(width/2+.095),.06,.12,.19,'#c6bba4')
-        strip(k*(width/2+.19+walk/2),.045,.09,walk)
+        const side=sides[k<0?0:1],from=side[i-1],to=side[i]
+        strip(from.kerb,.06,.12,.19,'#c6bba4',false,to.kerb)
+        strip(from.offset,.045,.09,from.w,null,false,to.offset,to.w,width?k:0)
       }
     }
   }
@@ -259,5 +312,5 @@ export function plotscape(scene){
   s.finish()
   scene.add(group)
   const inPlot=(a,b)=>a>=-425&&a<750&&b>=-640&&b<495&&claimed(index(a,b))
-  return {inPlot,pavement}
+  return {inPlot,pavement,footways,kerb}
 }

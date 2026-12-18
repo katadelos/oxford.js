@@ -1,4 +1,8 @@
-import {site} from '../../core/site.js'
+import * as T from 'three'
+import {entrance} from '../../activity/doors.js'
+import {framedSash} from '../../core/sash.js'
+import {placed} from '../../core/placement.js'
+import {marketAngle} from '../../survey/marketSurvey.js'
 
 const cream='#e5dabf',ash='#c7b597',chalk='#d8ccb3',slate='#525454',brick='#9b6552'
 const wine='#5c3429',iron='#333934',oak='#60402c',glass='#3d4c4f',gold='#ead098'
@@ -119,13 +123,15 @@ export function passageFittings(s,portals,shoulder,front){
 
 // Oxford History, The High 17, 18: Frith postcard (1907), coach office
 // through 1912, corner incorporated in 1895. OS city inset and EA 1 m DSM
-// at SP5145 0623. Back wings, service doors and fittings reconstructed.
+// at SP5145 0623. The return north of b=264 is about 8–10 m high.
+// The uniform high surface to its south obscures the historic roofs.
+// Back wings, service doors and fittings reconstructed.
 export function mitre(s,left,front){
   const end=44.7,office=left+2.9,corner=end-4.7
   range(s,(office+left)/2,front-7,office-left,14,10.2,2.1,chalk)
   range(s,24.55,36.3,1.9,2.6,5.32,.82,brick)
   range(s,(office+corner)/2,front-5.9,corner-office,11.8,9.82,2.3,chalk)
-  range(s,(corner+end)/2,front-5.9,end-corner,11.8,12.42,2.5,chalk)
+  mitreCorner(s,front,end)
   const b=(x,y,f,w,h,d,c)=>s.box(x,y,front+f,w,h,d,c)
   const middle=(office+left)/2
   for(const y of [5.17,8.33])sash(s,middle,y,front,1.49,1.83)
@@ -183,29 +189,21 @@ export function mitre(s,left,front){
   for(let j=0;j<40;j++)b(26.61+j*.34,3.57,2.06,.043,.55,.062,iron)
   for(const x of [26.68,33.73,36.02,39.83])s.beam(x,2.51,front+.25,x,3.14,front+2,.083,iron)
   s.sign('THE  MITRE',34.89,3.22,front+2.16,3.27,.4,iron,gold)
-  for(const x of [25.48,31.26,39.55,43.87]){
-    const h=x>40?15.65:13.3
+  for(const x of [25.48,31.26,39.55]){
+    const h=13.3
     b(x,h-1.64,-5.45,.67,3.78,1.58,brick)
     b(x,h+.29,-5.45,.86,.15,1.73,ash)
     for(const z of [-6,-5.45,-4.9])s.cyl(x,h+.65,front+z,.14,.17,.62,brick)
   }
-  // The Turl runs almost due north. Take the return from its own
-  // baseline, including the narrow wedge behind the High corner.
-  const t=site(0,0,458,260,Math.atan2(23,.6))
-  range(t,6.3,-3.8,12.6,7.6,9.78,2.43,ash)
-  t.box(17.77,5.76,-1.41,10.46,13.32,2.82,chalk)
-  t.block(17.77,-1.41,10.46,2.82)
-  for(const x of [1.51,4.43,7.36,10.31,14.16,17.12,21.94]){
-    for(const y of x>12?[5.02,8.04,11.09]:[5,8.02])sash(t,x,y,0,1.28,1.69)
-    if(x===10.31){
-      t.box(x,1.31,.06,1.65,2.89,.17,iron)
-      t.box(x,1.18,.18,1.33,2.43,.12,oak)
-      t.box(x,2.81,.19,1.98,.18,.34,cream)
-    }else sash(t,x,1.71,0,1.61,2.02,0,true)
+  // Frith shows the lantern just below the fine ironwork on the canopy.
+  for(let i=0;i<39;i++){
+    const x=26.78+i*.34
+    for(const k of [-1,1])s.beam(x,3.62,front+2.064,x+k*.161,3.78,front+2.064,.028,iron)
   }
-  for(const y of [3.27,9.71])t.box(11.5,y,.1,23,.16,.31,ash)
-  t.box(17.77,12.43,.06,10.47,.18,.28,cream)
-  t.sign('TURL STREET',21.41,3.07,.29,2.52,.33,iron,cream)
+  b(34.89,2.97,1.64,.044,.43,.044,iron)
+  s.cyl(34.89,2.72,front+1.64,.18,.13,.37,{gas:'#f9deae'},6)
+  s.cyl(34.89,2.95,front+1.64,.047,.23,.143,iron,6)
+  s.cyl(34.89,2.49,front+1.64,.153,.047,.092,iron,6)
   // Rear court and a lower kitchen range alongside the last passage.
   range(s,29.27,34.46,7.54,7.95,8.43,2.22,brick)
   range(s,27.58,27.74,4.16,5.49,6.45,1.28,ash)
@@ -221,4 +219,98 @@ export function mitre(s,left,front){
     s.block(x,34.1,.81,.81,false)
   }
   for(const z of [32.04,34.48,37.01])for(const y of [2.01,4.86,7.19])sash(s,33.04,y,z,1.14,1.44,pi/2)
+}
+
+// The former No.18/1 Turl was incorporated in 1895. Oxford History,
+// High Street, 17–18: Frith 1907, 1901 and 1911 censuses, and the 1868
+// sale (private Turl entrance). Use the surviving sash rhythm and hipped
+// return from the 2026 corner photo and Earth at 452,272. The service
+// elevation, door details and ground-floor joinery are reconstructed.
+function mitreCorner(s,front,end){
+  // The two surveys meet at the High corner. Looking at the Turl face
+  // from All Saints, positive x goes NORTH. Keep every depth to the west.
+  const turn=pi/2+.034+marketAngle
+  const t=placed(s,end,front,turn,0)
+  const length=15.9,h=12.48
+  const width=4.7,depth=(width*Math.cos(turn)+length)/Math.sin(turn)
+  // Two street faces, a splayed west wall and a short northern end.
+  // The private entrance needs a deep return behind the jambs.
+  const run=length-.64
+  t.box(run/2,h/2-.45,-2.17,run,h+.9,4.34,chalk)
+  t.block(run/2,-2.17,run,4.34)
+  s.box(end-width/2,h/2-.45,front-.41,width,h+.9,.82,chalk)
+  s.block(end-width/2,front-.41,width,.82)
+  s.box(end-width+.29,h/2-.45,front-depth/2,.58,h+.9,depth,chalk)
+  s.block(end-width+.29,front-depth/2,.58,depth)
+  const backWidth=width*Math.sin(turn)+depth*Math.cos(turn)
+  t.box(length-.32,h/2-.45,-backWidth/2,.64,h+.9,backWidth,chalk)
+  t.block(length-.32,-backWidth/2,.64,backWidth)
+  // Four slate planes with a short southern hip and a wider northern
+  // hip. The ridge follows the taper of the plot, not the High.
+  const a=[-.12,h,.14],b=[length+.14,h,.14],c=[length+.14,h,-backWidth-.13]
+  const d=[-width*Math.cos(turn)-.13,h,-width*Math.sin(turn)-.11]
+  const u=[2.16,h+1.56,-2.52],v=[length-3.58,h+1.56,-3.47]
+  const roof=new T.BufferGeometry()
+  roof.setAttribute('position',new T.Float32BufferAttribute([a,b,v,a,v,u,b,c,v,c,d,u,c,u,v,d,a,u].flat(),3))
+  roof.computeVertexNormals()
+  const hip=new T.Mesh(roof,new T.MeshLambertMaterial({color:slate,side:T.DoubleSide}))
+  hip.castShadow=hip.receiveShadow=true
+  t.add(hip)
+  for(const [p,q] of [[a,u],[b,v],[c,v],[d,u],[u,v]])t.beam(...p,...q,.115,'#66686a')
+  t.box(length/2,h-.03,.036,length+.19,.18,.19,iron)
+  t.cyl(8.26,6.21,.086,.051,.051,12.48,iron,8)
+  t.box(8.26,12.18,.091,.21,.23,.2,iron)
+  // The long blank panel separates the corner lights from the three
+  // closely spaced stacks at the rear. Quoins wrap around the corner.
+  for(let j=0;j<20;j++)t.box(.16,3.58+j*.45,.032,j%2?.32:.49,.42,.13,cream)
+  for(const x of [1.05,7.19,10.28,13.85]){
+    for(const [y,height] of [[4.94,1.94],[8.02,1.77],[11.12,1.48]])
+      framedSash(t.box,x,y,0,1.17,height,glass,cream,ash,3,4)
+  }
+  t.box(.96,9.72,.052,2.01,.21,.25,cream)
+  t.box(7.93,3.18,.036,16.04,.24,.26,iron)
+  t.sign('TURL STREET',1.25,3.51,.083,2.18,.301,iron,cream)
+  // Panelled dado and small-paned coffee-room lights below the fascia.
+  for(const [x,w,n] of [[2.88,5.32,5],[10.34,3.26,3],[13.81,3.34,3]]){
+    const pitch=w/n
+    for(let j=0;j<n;j++){
+      const u=x+(j+.5)*pitch-w/2
+      t.box(u,.393,.023,pitch-.018,.845,.134,wine)
+      t.box(u,.414,.094,pitch-.14,.531,.041,oak)
+      t.box(u,.414,.116,pitch-.234,.433,.033,wine)
+      framedSash(t.box,u,1.922,0,pitch-.17,2.074,glass,iron,oak,2,4)
+    }
+    for(const k of [-1,1]){
+      const u=x+k*w/2
+      t.box(u,1.56,.084,.155,3.14,.23,iron)
+      for(const y of [.26,2.91])t.box(u,y,.1,.23,.195,.28,oak)
+    }
+  }
+  entrance(t.box,7.13,.016,1.23,2.39,wine,cream)
+  for(const k of [-1,1]){
+    t.box(7.13+k*.83,1.36,.041,.19,2.68,.184,ash)
+    t.box(7.13+k*.83,2.57,.09,.29,.196,.25,cream)
+    t.beam(7.13+k*.89,2.61,.13,7.13,2.98,.13,.107,cream)
+  }
+  t.box(7.13,.084,.139,1.92,.156,.39,ash)
+  t.box(7.13,2.69,.035,1.98,.134,.278,cream)
+  // The lower range north of the hipped roof abuts 2 Turl Street.
+  const wing=placed(t,length,0,0,0)
+  range(wing,3.59,-3.79,7.18,7.58,7.54,2.27,brick)
+  for(const x of [1.34,3.61,5.86]){
+    for(const y of [3.67,6.06])framedSash(wing.box,x,y,0,1.13,1.48,glass,cream,ash,3,4)
+    if(x!==3.61)framedSash(wing.box,x,1.46,0,1.22,1.58,glass,cream,ash,3,4)
+  }
+  entrance(wing.box,3.61,0,1.04,2.18,oak,ash)
+  wing.box(3.59,2.59,.025,7.18,.13,.19,ash)
+  wing.box(3.59,7.49,.057,7.29,.18,.23,iron)
+  wing.cyl(6.96,3.73,.08,.058,.058,7.55,iron,8)
+  const north=placed(t,length,-backWidth/2,pi/2,0)
+  for(const x of [-1.82,.92])framedSash(north.box,x,10.95,0,1.02,1.44,glass,cream,ash,3,4)
+  north.box(0,h-.08,.01,backWidth,.169,.236,iron)
+  // Short sash returns above the roof of the dining rooms.
+  for(const z of [front-7.6,front-11.1,front-14.39])sash(s,end-width,11.22,z,.94,1.32,-pi/2)
+  t.box(9.94,13.03,-5.23,1.57,3.58,.77,brick)
+  for(const y of [14.43,14.79])t.box(9.94,y,-5.23,1.71,.154,.89,ash)
+  for(const x of [9.48,9.94,10.4])t.cyl(x,15.14,-5.23,.133,.171,.65,brick,9)
 }

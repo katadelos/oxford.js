@@ -1,3 +1,6 @@
+import {entrance} from '../../activity/doors.js'
+import {profiledStreet} from '../../survey/streetProfile.js'
+import {framedSash} from '../../core/sash.js'
 import {osneyCemetery} from './osneyCemetery.js'
 import {osneyFrontages} from './osneyFrontages.js'
 import {frideswide} from './frideswide.js'
@@ -16,10 +19,29 @@ import {tree} from '../../landscape/trees.js'
 // The survey postdates the scene. Plot divisions and finishes are inferred.
 const botley=[[-977,284],[-875,284],[-825,282.2],[-773,278.5],[-703,271.2],
   [-640,267.7],[-591,265.2],[-580,257.3],[-568,253],[-552,250.7],[-535,248.9]]
-const east=[[-697.6,271],[-699.4,294.3],[-695.7,321],[-690.2,383],[-687.5,432],[-692,497],[-692.7,522.5]]
-const bridge=[[-773,278.5],[-771.8,297.9],[-766.2,337.2],[-761.8,383.7],[-756.2,438],[-751.3,488],[-747,527.8],[-735.4,596.7]]
-const west=[[-771.8,297.9],[-787,298.6],[-794.2,303.5],[-813.7,327],[-821.8,340.1],
-  [-833.9,366],[-830.7,420],[-826.7,461],[-822.4,537]]
+// NLS OS Osney inset, SP 502 060. Fit the terrace runs and the
+// convex bank separately. The river walk widens below North Street.
+// The footway split is inferred where the plate shows only plot lines.
+export const eastStreet=profiledStreet([
+  [-697.6,271,5.25,1.64,1.87],[-699.4,294.3,5.4,1.76,2.21],[-697.3,321,5.5,2.36,3.36],
+  [-694.6,350,5.6,2.77,3.31],[-690.8,385,5.6,2.87,2.93],[-688.6,405,5.5,2.97,3.42],
+  [-686.5,432,5.4,3.25,3.06],[-686.3,448,5.3,3.26,2.57],[-687.2,476,5.2,2.76,3.15],
+  [-690.6,499,5.2,2.51,2.72],[-692.7,522.5,5.25,2.16,2.24]
+],true)
+export const bridgeStreet=profiledStreet([
+  [-773,278.5,5.4,1.35,1.35],[-773,289,5.4,1.35,1.35],[-771.8,297.9,5.4,1.81,1.83],
+  [-768.7,322,5.5,1.89,1.75],[-766.5,340,5.4,1.73,1.62],[-765.5,350,5.4,1.62,1.52],
+  [-761.9,388,5.4,1.99,1.79],[-759,412,5.4,1.58,1.52],[-756.2,438,5.5,1.61,1.85],
+  [-753.5,464,5.6,1.98,2.05],[-750.3,495,5.6,2.18,1.79],[-747,527.8,5.5,1.86,1.72],
+  [-735.4,596.7,5.4,1.46,1.36]
+],true)
+const west=profiledStreet([
+  [-771.8,297.9,5.5,1.7,1.6],[-787,298.6,5.5,1.65,1.23],[-794.2,303.5,5.4,1.7,1.26],
+  [-813.7,327,5.3,1.61,1.39],[-822.9,340.1,5.2,1.46,1.44],[-830.2,354,5.2,1.51,1.46],
+  [-833.9,366,5.3,1.85,1.61],[-833.2,386,5.4,1.98,1.67],[-830.7,420,5.7,1.69,2.09],
+  [-826.7,461,5.8,1.78,1.61],[-824.4,486,5.8,2.16,1.6],[-822.4,512,5.6,2.86,1.54],
+  [-822.4,537,5.4,1.86,1.52]
+],true)
 const mill=[[-601,265.7],[-595.1,302.4],[-590.1,338],[-584,365.9],[-578,404],[-565,486.5],[-561.1,514.5]]
 const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
   [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
@@ -44,7 +66,7 @@ export const osneyRoads=[
   [[[-662,620],[-665,621],[-669,632]],1.58,false],
   [[[-622,594],[-637,599.3],[-641,595.2],[-648,585]],1.73,false],
   [[[-646,624],[-630,646],[-619,649],[-611,643]],1.81,false],
-  [east,5.25,true],[bridge,5.43,true],[west,5.6,true],
+  eastStreet,bridgeStreet,west,
   [[[-771.8,297.9],[-735,296],[-699.4,294.3]],5.2,true],
   [[[-822.4,537],[-747,527.8],[-692.7,522.5]],6.3,true],
   [[[-826.7,461],[-853,462.2],[-883.5,464.2],[-899,462],[-958,452]],5.2,true],
@@ -120,13 +142,8 @@ export function osney(s){
     g.box(0,h-.07,.04,w,.17,.26,iron)
   }
   function sash(g,u,y,v,W=1.03,H=1.38,bar=true){
-    const {box}=g
-    box(u,y,v+.029,W+.21,H+.21,.14,cream)
-    box(u,y,v+.123,W,H,.072,glass)
-    box(u,y,v+.17,W,.071,.061,cream)
-    if(bar)box(u,y,v+.17,.04,H,.062,cream)
-    box(u,y-H/2-.135,v+.151,W+.39,.124,.337,ash)
-    box(u,y+H/2+.181,v+.06,W+.42,.166,.202,ash)
+    framedSash(g.box,u,y,v,W,H,glass,cream,ash,bar?2:1)
+    g.box(u,y+H/2+.175,v+.037,W+.42,.166,.152,ash)
   }
   function stack(g,u,y,v,c){
     g.box(u,y+.31,v,.69,1.87,1.21,c)
@@ -135,15 +152,10 @@ export function osney(s){
   }
   function door(g,u,col,arch){
     const {box}=g
-    box(u,1.31,.05,1.23,2.64,.18,ash)
-    box(u,1.21,.174,1,2.09,.122,col)
-    box(u,2.433,.178,.97,.286,.064,glass)
+    entrance(box,u,.14,1,2.08,col,ash,.18)
+    box(u,2.483,.062,1.23,.324,.17,ash)
+    box(u,2.488,.178,.97,.213,.064,glass)
     box(u,.062,.25,1.31,.236,.62,ash)
-    for(const k of both)for(const h of [.69,1.687]){
-      box(u+k*.216,h,.239,.348,.817,.05,iron)
-      box(u+k*.216,h,.272,.276,.733,.044,col)
-    }
-    box(u,1.15,.288,.317,.08,.025,'#b99659')
     if(arch)for(let j=0;j<9;j++){
       const a=(j+.5)*pi/9
       box(u+.607*Math.cos(a),2.43+.327*Math.sin(a),.132,.214,.168,.204,cream,0,Math.atan2(-.327*Math.cos(a),.607*Math.sin(a)))
@@ -236,19 +248,22 @@ export function osney(s){
       const {box}=g,W=w*m-(pair&&m===2?.66:0),pitch=W/m,r=.302*d
       shell(g,W,d,h,r,c)
       const accent=c===stock?red:stock
-      box(0,.271,.019,W,.294,.107,red)
       if(style)box(0,2.94,.049,W,.154,.15,accent)
-      if(band||pair)for(const y of [1.12,2.32,h-.47])box(0,y,.056,W,.103,.14,accent)
+      if(band||pair)for(const y of [2.32,h-.47])box(0,y,-.054,W,.103,.14,accent)
       for(let j=0;j<m;j++){
         const u=(j+.5)*pitch-W/2,k=(j+i)%2?-1:1,win=u-k*pitch*.19,entry=u+k*pitch*.26
         const colour=paint[Math.floor(rand()*paint.length)],tall=h>7.6
         door(g,entry,colour,style!=='')
+        for(const [l,r] of [[u-pitch/2,entry-.5],[entry+.5,u+pitch/2]]){
+          box((l+r)/2,.271,.019,r-l,.294,.107,red)
+          if(band||pair)box((l+r)/2,1.12,-.054,r-l,.103,.14,accent)
+        }
         if(bay){
           box(win,1.51,.396,1.89,3.06,.861,ash)
           box(win,3.107,.462,2.088,.204,1.159,slate)
           for(const t of both)sash(placed(g,win+t*.945,.45,t*pi/2,0),0,1.643,0,.439,1.41,false)
         }
-        sash(g,win,1.647,bay?.836:0,bay?1.312:1.086,1.484)
+        sash(g,win,1.647,bay?.8265:0,bay?1.312:1.086,1.484)
         for(let l=1;l<=(tall?2:1);l++){
           const y=l*(tall?h/3:h/2)+1.383
           sash(g,win,y,0,1.047,l===2?1.17:1.361)

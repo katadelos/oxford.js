@@ -1,3 +1,4 @@
+import {facade,facingDepth} from '../../core/facade.js'
 import {crownGrid} from '../../survey/marketSurvey.js'
 import {masonry} from '../west/castle.js'
 import {run,face,pitch,stack,opening,door,sash,arch,pi,sides,cream,oak,iron,slate,pane,brick,gilt} from './highSouthStone.js'
@@ -11,7 +12,9 @@ const clay='#815142',stock='#bc916d',red='#a25540',lime='#deceb2',ink='#24302c'
 const line=(x,z,X,Z)=>run(...crownGrid(x,z),...crownGrid(X,Z))
 function shed(x,z,X,Z,d,h,r,c,roof=slate){
   const f=line(x,z,X,Z)
-  masonry(f,0,h/2-.5,-d/2,f.w,h+1,d,c,0,c===lime?'ashlar':'brick')
+  const panel=(...args)=>masonry(f,...args,c,0,c===lime?'ashlar':'brick')
+  panel(0,h/2-.5,-(d+facingDepth)/2,f.w,h+1,d-facingDepth)
+  f.cut=facade(f,f.w,h,-1,panel)
   f.block(0,-d/2,f.w,d)
   pitch(f,0,h,-d/2,f.w,d,r,roof,c)
   for(const v of [0,-d])f.box(0,h-.08,v,f.w+.08,.17,.24,iron)

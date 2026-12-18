@@ -1,3 +1,10 @@
+import {quads} from './quads.js'
+import {passages} from './passages.js'
+import {passing} from './passing.js'
+import {buildingDoors} from './doors.js'
+import {visits} from './visits.js'
+import {marstonLink} from '../survey/marstonSurvey.js'
+import {eastStreet,bridgeStreet} from '../districts/west/osney.js'
 import {riderCount} from '../rail/passengers.js'
 import {traffic} from './traffic.js'
 import {spatialIndex} from '../core/spatial.js'
@@ -15,11 +22,14 @@ import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {waterRoads} from '../survey/canalSurvey.js'
 import {world,angle,aldatesLine,broad,newWalk} from '../survey/southRoads.js'
-import {lane,path,pavement,journey} from './routes.js'
+import {lane,pavement,journey} from './routes.js'
 import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
-export function life(s,elevation,free,air) {
+export function life(s,elevation,free,air,footways,onFootway,kerb) {
+  const destinations=visits(free,elevation)
+  function addDoors(builder){destinations.add(buildingDoors(builder))}
+  addDoors(s)
   const group=new THREE.Group()
   const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
     new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
@@ -49,7 +59,7 @@ export function life(s,elevation,free,air) {
     const casework=!passenger&&!vendor&&!scholar&&(seed>>8&3)===0
     const key=[style,vendor,passenger,!!route,market].join()
     const parts=outfits.get(key)??[]
-    const pace=.94+.057*(id*7%11),wait=1.5+.42*(id*13%6)
+    const pace=.78+.075*((seed>>>16)%13),wait=1.5+.42*(id*13%6)
     const offset=route?place*2*((route.length-2)/pace+.8+wait):0
     const umbrella=route&&!market&&!casework&&(seed>>14&3)!==0
     const slot=party?id-party.id:0
@@ -145,10 +155,8 @@ export function life(s,elevation,free,air) {
     tube(band,0,1.725,0,.138,.033,.144)
     if(lady)oval(shirts[seed>>25&3],.119,1.749,.07,.045,.043,.044)
   }
-  function inMarket(x,z,heading,vendor=false,distance=0){
-    const at=v=>world(...marketGrid(x,v))
-    const route=distance?path([at(z-distance),at(z+distance)]):null
-    person(...at(z),heading-marketAngle-angle,vendor,route,(people.length*.381966)%1,true)
+  function inMarket(x,z,heading,vendor=false){
+    person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,null,0,true)
   }
   for(const [row,x] of aisles.entries()){
     for(const d of [-1,1]){
@@ -156,48 +164,44 @@ export function life(s,elevation,free,air) {
         inMarket(x+3.57*d,z,-d*Math.PI/2,true)
         if((row+z)%3===0)inMarket(x+1.31*d,z,d*Math.PI/2)
       }
-      inMarket(x+.65*d,7*d,0,false,20)
-      inMarket(x+.65*d,-23*d,0,false,7)
     }
   }
   // Follow each surveyed pavement around corners, including short
   // segments. A mix of speeds and wait times breaks up regular spacing.
   function walkers(line,offset,count){
-    if(line.length<2)return
-    for(const side of [1,-1]){
-      const points=lane(line,side*offset),route=pavement(points,free)
+    populate([lane(line,offset),lane(line,-offset)],count,false,offset>=.5)
+  }
+  function streetWalkers([line],count){
+    populate(footways.get(line),count,true,true)
+  }
+  function populate(paths,count,paved,groups,market=false){
+    for(const points of paths){
+      const route=pavement(points,free,paved?onFootway:undefined,kerb)
       if(route.length<9)continue
       const n=Math.max(1,Math.round(route.length*count/24))
       for(let j=0;j<n;){
         const roll=people.length*.41421356%1
-        const size=Math.min(n-j,offset<.5?1:roll<.07?3:roll<.27?2:1)
-        const party=size>1?{id:people.length,file:0,reverse:1,check:0,squeeze:0}:null
+        const size=Math.min(n-j,!groups?1:roll<.07?3:roll<.27?2:1)
+        const party=size>1?{id:people.length,size,file:0,reverse:1,check:0,squeeze:0}:null
         const place=(j+size*.5-.25+.5*(people.length*.618034%1))/n
-        for(let k=0;k<size;k++)person(...points[0],0,false,route,j%2?1-place/2:place/2,false,false,party)
+        for(let k=0;k<size;k++)person(...points[0],0,false,route,j%2?1-place/2:place/2,market,false,party)
         j+=size
       }
     }
   }
-  for(const i of [0,2,3,4,5,6,8]){
-    const [line,w]=marketRoads[i]
-    walkers(line,w/2+.68,i===0||i===2?5:3)
-  }
+  for(const i of [0,2,3,4,5,6,8])streetWalkers(marketRoads[i],i===0||i===2?5:3)
   // Small conversations at opposite sides of Carfax and Broad Street.
   for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,68.7,1.8],[304,220,.5]]){
     const [x,z]=world(a,b)
     person(x,z,h)
     person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
   }
-  walkers(northRoads[1][0],6.05,2)
-  walkers(northRoads[3][0],4.59,3)
-  walkers(northRoads[13][0],5.96,2)
-  walkers(northRoads[14][0],4.81,2)
-  walkers(northRoads[20][0],15.4,2)
-  for(const [line,w] of gilesRoads.slice(0,5))walkers(line,w/2+.88,2)
-  for(const [line,w] of crossStreets)walkers(line,w/2+.82,1)
-  for(const [line,w] of eastStreets)walkers(line,w>9?w/2+.97:3.06,w>9?4:2)
+  for(const i of [1,3,4,5,13,14,20])streetWalkers(northRoads[i],2)
+  for(const road of gilesRoads.slice(0,5))streetWalkers(road,2)
+  for(const road of crossStreets)streetWalkers(road,1)
+  for(const road of eastStreets)streetWalkers(road,road[1]>9?4:2)
   walkers([bridge(0,0),bridge(bridgeLength,0)],6.14,3)
-  for(const [line,w] of plainStreets)walkers(line,w/2+.91,2)
+  for(const road of plainStreets)streetWalkers(road,2)
   // Catte Street, Brasenose Lane and the two ways through Old Schools.
   walkers(radcliffeRoads[0][0],4.14,3)
   walkers(radcliffeRoads[3][0],1.29,2)
@@ -213,23 +217,24 @@ export function life(s,elevation,free,air) {
   }
   // The forecourt, Osney pavements, gravel walks and village lanes.
   walkers(waterRoads[6][0],3.57,2)
-  for(const [line,w] of [thomasRoads[4],castleRoads[0],castleRoads[1]])walkers(line,w/2+.76,2)
+  streetWalkers(thomasRoads[4],2)
+  walkers(castleRoads[0][0],6.36,2)
+  streetWalkers(castleRoads[1],2)
   walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
   walkers([[-980,284],[-1048,285],[-1113,284]],4.04,3)
   walkers([[-1048,253],[-1109,114]],2.15,2)
-  walkers([[-771.8,298],[-768.6,337.2],[-763.6,383.7],[-757.5,438],[-752.4,488]],3.35,1)
-  walkers([[-692,497],[-687.5,432],[-690.2,383],[-695.7,321]],3.14,1)
+  for(const road of [bridgeStreet,eastStreet])streetWalkers(road,1)
   walkers([[-595.1,302.4],[-590.1,338],[-584,365.9]],3.99,1)
   walkers([[334,-575],[376,-596],[414,-623],[463,-650],[509,-676],[554,-701],[592,-720]],.48,1)
   walkers([[556,-974],[569,-940],[591,-900],[615,-860],[638,-818],[662,-778]],.52,1)
-  walkers([[1577.3,460.9],[1599,453],[1634,435.7],[1652.1,425.2],[1671,412]],3.63,2)
+  streetWalkers(marstonLink[0],2)
   walkers([[1755,297],[1761,269],[1778,232],[1798,191],[1814,150]],2.51,1)
   walkers([[1653,-2323],[1705,-2330],[1748,-2332],[1780,-2331]],1.65,1)
   walkers([[1686,-2210],[1721,-2160]],1.98,2)
   walkers([[1835,-509],[1919,-518],[2028,-526]],1.89,2)
-  walkers(broadCarriageway[0],8.9,3)
-  walkers(aldatesLine,3.55,2)
-  for(const [line,w] of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])walkers(line,w/2+.97,1)
+  streetWalkers(broadCarriageway,3)
+  walkers(aldatesLine,5.74,2)
+  for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
   walkers([[20,2259],[3,2278]],1.2,1)
   walkers([[-65,2382],[-43,2404]],1.46,1)
   walkers([[-31,2497],[-9,2542]],1.12,1)
@@ -239,14 +244,14 @@ export function life(s,elevation,free,air) {
   walkers([[587,1107],[650,1156],[718,1207],[774,1248],[849,1315]],.57,1)
   walkers(newWalk,1.06,2)
   walkers(broad,.98,3)
-  walkers([[429,510],[433,474],[494,469]],.35,2)
-  walkers([[454,478],[451,501]],.65,1)
   walkers([[589,414],[629,412]],.61,2)
   // Market visitors stand in the two passages between the mapped pens.
   for(const [a,b,heading] of [[-14,67,1.4],[-15,76,1.8],[-4,82,2.9],[5,83,.4],
     [29,71,-1.35],[33,79,2.73],[43,79,3.24],[55,81,.12],[70,81,.22],
     [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
     person(...world(a,b),heading-angle)
+  populate(passages(),.84,true,false,true)
+  populate(quads(),.72,true,false)
   const firstRider=people.length
   // Journey uses absolute time. A walker can be skipped for the entire
   // length of a distant route, including two metres of kerb correction.
@@ -272,6 +277,7 @@ export function life(s,elevation,free,air) {
   peak+=passengers.length
   for(const b of batches)b.count*=peak
   const carts=traffic(batches,elevation)
+  const passes=passing(kerb,onFootway,free,carts)
   const small={geometry:new THREE.SphereGeometry(1,6,4),count:batches[0].count}
   batches[0].small=small
   batches.push(small)
@@ -318,7 +324,7 @@ export function life(s,elevation,free,air) {
   const scale=new THREE.Vector3()
   const {damp,smoothstep,clamp}=THREE.MathUtils
   const hip=new THREE.Matrix4()
-  let time=0
+  let time=0,frame=0
   function swing(m,pivot,angle){
     m.makeRotationX(angle)
     m.setPosition(0,pivot*(1-m.elements[5]),-pivot*m.elements[6])
@@ -359,35 +365,60 @@ export function life(s,elevation,free,air) {
     }
   }
 
-  // One journey per party. The pair walk abreast with a third just behind.
-  // At the end of a run turn in place, keeping each person's place on the
-  // pavement. Tuck into file to pass other walkers or a narrow opening.
+  let flyer
+  function roomFor(p,x,z){
+    if(flyer&&(x-flyer.x)**2+(z-flyer.z)**2<1.95**2)return false
+    if(p.onPaving&&!onFootway(x,z,.1)&&!(p.passing?.road&&carts.clear(x,z,.8)))return false
+    return free(x,z)
+  }
+  // Keep each companion's place along the path, even while facing back
+  // the other way. In single file they follow the bend around a corner.
   function formation(p,state,eye,dt){
     const g=p.party
     if(!p.slot){
-      if(g.heading===undefined||state.gait){
-        if(g.heading!==undefined&&Math.cos(state.heading-g.heading)<0)g.reverse*=-1
-        g.heading=state.heading
+      const c=Math.cos(state.tangent),s=Math.sin(state.tangent)
+      g.reverse=p.cos*c+p.sin*s<0?-1:1
+      if(time>=g.check&&(eye.x-state.x)**2+(eye.z-state.z)**2<58**2){
+        g.check=time+.19
+        const x=state.x+.83*p.sin,z=state.z+.83*p.cos
+        if(!roomFor(p,x-.49*c,z+.49*s)||!roomFor(p,x+.49*c,z-.49*s))g.squeeze=time+.95
       }
-      g.c=Math.cos(g.heading)*g.reverse
-      g.s=Math.sin(g.heading)*g.reverse
-      if(time>=g.check&&(eye.x-state.x)**2+(eye.z-state.z)**2<54**2){
-        g.check=time+.21+.02*(g.id%5)
-        const x=state.x+.65*p.sin,z=state.z+.65*p.cos
-        if(!free(x-.46*g.c,z+.46*g.s)||!free(x+.46*g.c,z-.46*g.s))g.squeeze=time+.8
-      }
-      g.file=damp(g.file,g.squeeze>time?1:0,5,dt)
+      g.file=damp(g.file,g.squeeze>time?1:0,g.squeeze>time?4:2,dt)
     }
-    const side=(p.slot===0?-.46:p.slot===1?.46:0)*(1-g.file)
-    const along=p.slot===0?.22+.65*g.file:p.slot===1?-.22+.18*g.file:-1.14
-    p.x+=side*g.c+along*g.s
-    p.z+=along*g.c-side*g.s
+    // Rotate the pair into file without collapsing the spacing mid-turn.
+    const angle=.46+g.file*1.11
+    const side=(p.slot===0?-1:p.slot===1?1:0)*.49*Math.cos(angle)
+    const along=p.slot===0?.49*Math.sin(angle)+.45*g.file:p.slot===1?-.22*(1-g.file):-1.14+.15*g.file
+    const distance=clamp(state.distance+along,0,p.route.length)
+    let at=p.route.at(distance,eye)
+    // A companion held up behind a corner needs to follow the same bend
+    // as the leader. Aim at the next step instead of cutting the corner.
+    if(p.lastFrame===frame-1){
+      const lag=(at.x-p.lastX)*p.sin+(at.z-p.lastZ)*p.cos
+      if(lag>.68){
+        const step=clamp(distance-g.reverse*(lag-.5),0,p.route.length)
+        at=p.route.at(step,eye)
+        if(lag>1.2)people[g.id].target=Math.min(people[g.id].target,1-smoothstep(lag,1.2,2.1))
+      }
+    }
+    const c=Math.cos(at.heading),s=Math.sin(at.heading)
+    const offset=side+g.file*(state.offset??0)
+    const x=at.x+offset*c,z=at.z-offset*s
+    p.onPaving=p.route.onFootway?.(at.x,at.z)
+    p.bypass=at.bypass
+    p.x=at.x;p.z=at.z
+    if(roomFor(p,x,z)){p.x=x;p.z=z}
+    else if(Math.abs(side)>.04)g.squeeze=time+.95
   }
   function leader(p){return p.party?people[p.party.id]:p}
 
-  // Predict the closest approach over the next short stretch. Opposing
-  // walkers keep right, followers match the speed ahead and one party at
-  // a crossing yields. Use unshifted positions so steering can't oscillate.
+  function followingInFile(p){
+    const g=p.party
+    return g&&g.file>.5&&p.slot!==(g.reverse>0?0:g.size-1)
+  }
+
+  // Plan against the previous frame, before anyone has moved. The front
+  // walker sets the queue's pace. A party has one priority at crossings.
   function pass(p,eye,walking,near,first,dt){
     const c=p.cos,s=p.sin,lead=leader(p)
     let turn=0,side=0
@@ -401,7 +432,8 @@ export function life(s,elevation,free,air) {
       }
     }
     p.look=damp(p.look??0,turn,6,dt)
-    if(!p.route)return
+    if(!p.route||p.visit)return
+    passes.update(p,time)
     for(let j=first;j<near.length;j++){
       const q=near[j]
       if(q.baseX-p.baseX>5)break
@@ -410,63 +442,152 @@ export function life(s,elevation,free,air) {
       if(dx*dx+dz*dz>25||Math.abs(q.y-p.y)>.6)continue
       const across=dx*c-dz*s,ahead=dx*s+dz*c
       const alignment=s*q.sin+c*q.cos
-      if(p.party&&Math.abs(across)<1.6&&ahead> -1.2&&ahead<4.5)p.party.squeeze=time+.9
-      if(ahead<-.64)continue
-      const room=p.umbrella&&q.umbrella&&air.wetness.value?1.32:.84
-      if(q.route&&alignment>.72&&ahead>.05&&Math.abs(across)<room){
-        // Leave enough room for a leader stopping at the kerb.
-        const pace=leader(q).speed*q.motion
-        const limit=pace+1.5*(ahead-1.1)
-        lead.target=Math.min(lead.target,clamp(limit/lead.pace,0,1))
-        if(ahead>.79)continue
-      }else if(q.route&&Math.abs(alignment)<=.72){
+      if(p.party&&Math.abs(across)<1.6&&ahead> -1.2&&ahead<4.5)p.party.squeeze=time+.95
+      if(ahead<-.8)continue
+      const room=p.umbrella&&q.umbrella&&air.wetness.value?1.3:.86
+      if(q.route&&Math.abs(alignment)>.72&&Math.abs(across)<room)
+        passes.begin(p,q,ahead,across,alignment<0,room,time)
+      if(p.passing?.other===q||q.passing?.other===p)continue
+      if(q.route&&alignment>.72&&Math.abs(across)<room){
+        // Someone can merge between companions. Only the front member
+        // paces the file, or the rear member can stop the entire queue.
+        if(followingInFile(p))continue
+        if(ahead>.04||Math.abs(ahead)<=.04&&lead.id>leader(q).id){
+          const pace=leader(q).speed*q.motion
+          lead.target=Math.min(lead.target,clamp((pace+1.55*(ahead-1.12))/lead.pace,0,1))
+        }
+        continue
+      }
+      if(q.route&&Math.abs(alignment)<=.72){
         const vx=q.sin*q.motion-s*p.motion,vz=q.cos*q.motion-c*p.motion
-        const t=clamp(-(vx*dx+vz*dz)/(.001+vx*vx+vz*vz),0,1.7)
-        if((dx+t*vx)**2+(dz+t*vz)**2<room**2&&lead.id>leader(q).id&&ahead>.6&&q.motion>.1)
-          lead.target=Math.min(lead.target,smoothstep(t,.65,1.6))
+        const t=clamp(-(vx*dx+vz*dz)/(.001+vx*vx+vz*vz),0,1.9)
+        if((dx+t*vx)**2+(dz+t*vz)**2<room**2&&lead.id>leader(q).id&&ahead>.4&&q.motion>.1)
+          lead.target=Math.min(lead.target,smoothstep(t,.67,1.7))
         if(ahead>1.1)continue
       }
       if(Math.abs(across)>=room)continue
-      const direction=Math.abs(across)<.12?(alignment<0||p.id>q.id?1:-1):Math.sign(-across)
-      const space=(room-Math.abs(across))*(q.route?.58:1)
-      const shift=direction*space*(1-smoothstep(Math.abs(ahead),.8,3.2))
+      // Approach on the same hand for both directions. A walker already
+      // well to one side of a stationary obstacle stays on that side.
+      const opposed=q.route&&alignment<-.72
+      if(!q.route){
+        // A stallholder can stand hard against the counter. Check the
+        // far shoulder too, so the chosen gap actually leads past them.
+        const lateral=(q.x-p.x)*c-(q.z-p.z)*s
+        for(const sign of across>0?[-1,1]:[1,-1]){
+          const shift=lateral+sign*room
+          if(!roomFor(p,q.x+sign*c*room,q.z-sign*s*room)||!roomFor(p,p.x+c*shift,p.z-s*shift))continue
+          const d=shift*(1-smoothstep(Math.abs(ahead),.92,3.6))
+          if(Math.abs(d)>Math.abs(side))side=d
+          break
+        }
+        continue
+      }
+      const direction=opposed?1:Math.abs(across)<.16?(lead.id>leader(q).id?1:-1):Math.sign(-across)
+      const space=(room-Math.abs(across))*.63
+      const shift=direction*space*(1-smoothstep(Math.abs(ahead),.92,3.6))
       if(Math.abs(shift)>Math.abs(side))side=shift
     }
-    if(side&&!free(p.x+c*side,p.z-s*side)){
-      if(free(p.x-c*side,p.z+s*side))side=-side
-      else {side=0;lead.target=0}
+    if(p.passing)side=p.passing.shift
+    if(flyer){
+      const dx=flyer.x-p.baseX,dz=flyer.z-p.baseZ
+      const ahead=dx*s+dz*c,across=dx*c-dz*s
+      if(ahead> -1.9&&ahead<5&&Math.abs(across)<2.35){
+        if(p.party)p.party.squeeze=time+.95
+        p.passSide??=across>.05?-1:1
+        const clearance=2.22+across*p.passSide
+        side=p.passSide*Math.max(0,clearance)*(1-smoothstep(Math.abs(ahead),1.85,5))
+        if(ahead>0&&Math.abs(across)<1.95&&!roomFor(p,p.x+side*c,p.z-side*s))
+          lead.target=Math.min(lead.target,smoothstep(ahead,2.3,3.35))
+      }else p.passSide=null
+    }else p.passSide=null
+    p.shift=damp(p.shift??0,side,5,dt)
+    // Use the available margin instead of flipping the avoidance vector
+    // when a proposed step would land in a shop or over the kerb.
+    for(let d=p.shift;Math.abs(d)>.012;d*=.5){
+      const x=p.x+c*d,z=p.z-s*d
+      if(roomFor(p,x,z)){p.x=x;p.z=z;break}
     }
-    p.shift=damp(p.shift??0,side,7,dt)
-    p.x+=c*p.shift;p.z-=s*p.shift
   }
-  // Resolve any remaining shoulder contact at turns and crowded junctions.
-  // Standing figures stay put. Never push a walker through a building.
-  function separate(near){
-    for(let i=1;i<near.length;i++){
+
+  // Carry the actual positions forward. Bound every step (including
+  // collision corrections), so an abrupt change of target can't teleport
+  // a walker past a companion, round a corner or through a waiting crowd.
+  function move(p,x,z){
+    const dx=x-p.baseX,dz=z-p.baseZ,d=Math.hypot(dx,dz)
+    if(d>p.limit){
+      x=p.baseX+dx*p.limit/d
+      z=p.baseZ+dz*p.limit/d
+    }
+    if(roomFor(p,x,z)){p.x=x;p.z=z;return true}
+    return false
+  }
+  const detours=[.48,-.48,.98,-.98,1.48,-1.48]
+  function separate(near,dt){
+    for(const p of near)if(p.route&&!p.visit){
+      p.goalX=p.x;p.goalZ=p.z
+      p.limit=p.tracked?dt*(leader(p).pace+.55):Infinity
+      // A shop return or rail can occupy the whole walkable strip.
+      // Wait on the flags until there is also room past the obstruction.
+      if(p.tracked&&p.bypass&&onFootway(p.baseX,p.baseZ)&&
+        (!carts.clear(p.x,p.z,2.5)||!carts.clear(p.x+1.5*p.sin,p.z+1.5*p.cos,2.5))){
+        leader(p).target=0
+        p.x=p.baseX;p.z=p.baseZ
+        continue
+      }
+      // The route may have rejoined the flags while the walker is
+      // still crossing the side street. Let them take that last step.
+      if(p.tracked&&p.onPaving&&!onFootway(p.baseX,p.baseZ,.1))p.onPaving=false
+      if(!move(p,p.x,p.z)&&p.tracked){
+        p.x=p.baseX;p.z=p.baseZ
+        // Slide round obstructions in the direction of travel. At a
+        // pinch point use the kerb if there is no clear step on a flag.
+        const a=Math.atan2(p.goalX-p.x,p.goalZ-p.z)
+        const step=t=>move(p,p.baseX+p.limit*Math.sin(a+t),p.baseZ+p.limit*Math.cos(a+t))
+        const clearStep=t=>roomFor(p,p.baseX+.46*Math.sin(a+t),p.baseZ+.46*Math.cos(a+t))&&step(t)
+        if(!detours.some(clearStep)&&!detours.some(step)&&carts.clear(p.baseX,p.baseZ,1.7)){
+          p.onPaving=false
+          if(!step(0))detours.some(step)
+        }
+      }
+    }
+    // A few local constraint passes propagate stops down a queue. Choose
+    // the same yielding party even when two people trade places in x.
+    for(let iteration=0;iteration<3;iteration++)for(let i=1;i<near.length;i++){
       const p=near[i]
       for(let j=i-1;j>=0;j--){
         const q=near[j]
-        if(p.baseX-q.baseX>4)break
+        if(p.baseX-q.baseX>2.5)break
+        if(Math.abs(p.y-q.y)>.6||!p.route&&!q.route)continue
         const dx=p.x-q.x,dz=p.z-q.z,d2=dx*dx+dz*dz
-        if(d2>=.78**2||Math.abs(p.y-q.y)>.6||!p.route&&!q.route)continue
-        const d=Math.sqrt(d2),gap=.78-d
-        const x=d?dx*gap/d:gap,z=d?dz*gap/d:0
-        let a=q.route?.5:1
-        if(!p.route||!free(p.x+a*x,p.z+a*z))a=0
-        let b=q.route?1-a:0
-        if(b&&!free(q.x-b*x,q.z-b*z)){
-          b=0
-          if(a&&free(p.x+x,p.z+z))a=1
-        }
-        p.x+=a*x;p.z+=a*z
-        q.x-=b*x;q.z-=b*z
+        if(d2>=.78**2)continue
+        // Allow opposing walkers to turn a shoulder at a narrow passage.
+        const clearance=p.sin*q.sin+p.cos*q.cos<-.72?.67:.78
+        const d=Math.sqrt(d2),gap=clearance-d
+        if(gap<=0)continue
+        const x=d?dx/d:p.cos,z=d?dz/d:-p.sin
+        const following=p.sin*q.sin+p.cos*q.cos>.72
+        const yieldP=following?x*p.sin+z*p.cos<0:leader(p).id>leader(q).id
+        const moveP=p.route&&!p.visit,moveQ=q.route&&!q.visit
+        let a=!moveP?0:!moveQ?1:yieldP?.85:.15
+        if(a&&!move(p,p.x+a*x*gap,p.z+a*z*gap))a=0
+        if(moveQ&&a<1&&!move(q,q.x-(1-a)*x*gap,q.z-(1-a)*z*gap)&&moveP)
+          move(p,p.x+(1-a)*x*gap,p.z+(1-a)*z*gap)
       }
+    }
+    for(const p of near)if(p.route&&!p.visit){
+      const lead=leader(p)
+      const lag=(p.goalX-p.x)*p.sin+(p.goalZ-p.z)*p.cos
+      if(lag>.16){
+        const slack=followingInFile(p)?1.35:0
+        lead.target=Math.min(lead.target,1-smoothstep(lag-slack,.16,.65))
+      }
+      p.lastX=p.x;p.lastZ=p.z;p.lastFrame=frame
     }
   }
   // Kerb yielding and birds both need nearby positions, including walkers
   // behind the camera. Keep these independent of visibility and audio.
   const crossing=[],near=[],localPeople=[]
-  const byX=(a,b)=>a.baseX-b.baseX
+  const byX=(a,b)=>a.baseX-b.baseX||a.id-b.id
   function disturbance(x,y,z){
     for(let i=0;i<crossing.length;i++){
       const p=crossing[i]
@@ -474,11 +595,17 @@ export function life(s,elevation,free,air) {
     }
     return carts.disturbance(x,y,z)
   }
-  function animate(dt,camera,lamps,street,walking,riders,hidden,pixels){
+  function crowded(x,z){
+    return localPeople.some(p=>(x-p.x)**2+(z-p.z)**2<1.88**2)
+  }
+  function animate(dt,camera,lamps,street,walking,riders,hidden,pixels,aircraft){
+    flyer=aircraft&&aircraft.y-elevation(aircraft.x,aircraft.z)<4.6?aircraft:null
     const casters=[],visible=[]
-    crossing.length=near.length=localPeople.length=0
     const eye=camera.position
+    destinations.update(time,dt,eye,near,air.wetness.value,flyer)
+    crossing.length=near.length=localPeople.length=0
     time+=dt
+    frame++
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     // Use the coarser smooth sphere only for parts under three pixels
@@ -499,10 +626,15 @@ export function life(s,elevation,free,air) {
       if(p===fare&&!carts.cabs.outside)continue
       let state=p
       if(p.passenger)state=p===fare?cabPassenger():riders[p.id-firstRider]
-      else if(p.slot)state=p.party.state
+      else if(p.visit){
+        state=p.visit.state
+        if(!state)continue
+      }else if(p.slot)state=p.party.state
       else if(p.route){
-        p.speed=p.yielding?0:damp(p.speed,p.target,p.target<p.speed?8:3,dt)
-        p.delay+=(1-p.speed)*dt
+        const target=p.passing&&p.target===1?1+.25/p.pace:p.target
+        p.speed=p.yielding?0:damp(p.speed,target,target<p.speed?8:3,dt)
+        // Queueing slows travel, never the clock for a stopped turn.
+        if(p.motion!==0)p.delay+=(1-p.speed)*dt
         p.target=1
         state=journey(p,time-p.delay,eye)
         if(p.party)p.party.state=state
@@ -515,17 +647,25 @@ export function life(s,elevation,free,air) {
       p.motion=p.route?lead.pace*state.gait:0
       p.gait=lead.speed*(state.gait??0)
       p.step=p.passenger?state.step:(state.phase??0)+p.slot*1.73
+      p.onPaving=p.route?.onFootway?.(p.x,p.z)
+      p.bypass=state.bypass
       if(p.party)formation(p,state,eye,dt)
       if(p.passenger){
         p.y=state.y
         p.sit=state.sit
         p.talking=state.sit>.9
-      }else if(p.route||p.y===undefined)p.y=elevation(p.x,p.z)
+      }else if(p.visit)p.y=state.y
+      else if(p.route||p.y===undefined)p.y=elevation(p.x,p.z)
       bounds.center.set(p.x,p.y+.94,p.z)
       p.distance=eye.distanceTo(bounds.center)
       if(p.distance>240)continue
-      if(!p.passenger&&p.distance<54){p.baseX=p.x;p.baseZ=p.z;near.push(p)}
-      else {p.look=0;p.shift=0}
+      if(!p.passenger&&p.distance<54){
+        p.tracked=p.lastFrame===frame-1
+        p.baseX=p.tracked?p.lastX:p.x
+        p.baseZ=p.tracked?p.lastZ:p.z
+        near.push(p)
+      }
+      else {p.look=0;p.shift=0;p.passing=null}
       localPeople.push(p)
     }
     // Sweep the five-metre neighbourhood, even at the busy covered market.
@@ -535,9 +675,12 @@ export function life(s,elevation,free,air) {
       while(p.baseX-near[first].baseX>5)first++
       pass(p,eye,walking,near,first,dt)
     }
-    separate(near)
+    separate(near,dt)
     for(const p of localPeople){
-      if(p.route&&p.distance<54)crossing.push(p)
+      if(p.route&&!p.visit&&p.distance<54){
+        p.y=elevation(p.x,p.z)
+        crossing.push(p)
+      }
       if(p!==fare&&p.distance<31&&street){
         const beat=Math.floor(p.step/Math.PI+.5)
         street.person(p,p.distance,p.gait>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat)
@@ -573,5 +716,5 @@ export function life(s,elevation,free,air) {
     }
     return casters
   }
-  return {animate,carts,disturbance}
+  return {animate,carts,disturbance,crowded,addDoors}
 }

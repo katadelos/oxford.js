@@ -5,7 +5,7 @@ import {surveyPoint} from '../landscape/terrain.js'
 import {world} from '../survey/southRoads.js'
 
 const blocks=[]
-let group=new T.Group(),build=workshop(group,true,{blocks})
+let group=new T.Group(),build=workshop(group,true,{blocks,architecture:true})
 export function site(x,z,a,b,bearing=0){
   return placed(build,a,b,-bearing,surveyPoint(...world(a,b))[2],x,z)
 }
@@ -17,5 +17,5 @@ export function finishSites(parent,footprints){
   footprints.push(...build.footprints)
   parent.add(group)
   group=new T.Group()
-  build=workshop(group,true,{blocks})
+  build=workshop(group,true,{blocks,architecture:true})
 }
