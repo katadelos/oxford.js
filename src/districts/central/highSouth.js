@@ -1,3 +1,4 @@
+import {rhodes} from '../../colleges/rhodes.js'
 import {blueBoar} from './blueBoar.js'
 import {universityCollege} from '../../colleges/highSouthUniversity.js'
 import {examinationSchools} from '../../university/highSouthSchools.js'
@@ -17,13 +18,16 @@ export const highSouthViews=[
   ['Canons’ gardens',485,436.91,222,1.7,10],
   ['Blue Boar from above',463,421,0,198,-79],
   ['King Edward Street',547.67,275.37,232,1.7,17],
-  ['High Street shops',616.41,253.29,214,1.68,14],
+  ['High Street shops',559,266,105,1.68,13],
+  ['Rhodes Building',598.4,248.87,143,1.68,21],
   ['Oxford Old Bank',634.14,247.44,126,1.7,14],
   ['University College',715.23,235.61,122,1.7,17],
   ['University College quad',731.28,278.39,355,1.7,13],
   ['Logic Lane',789.42,253.8,185,1.68,8],
   ['Frank Cooper’s shop',842.28,247.88,214,1.7,14],
-  ['Examination Schools',838.69,246.49,123,1.68,17],
+  ['Examination Schools',841.5,244.6,131,1.68,20],
+  ['Ruskin – Delegacy',884,252,143,1.7,18],
+  ['Schools quadrangle',880,311,282,1.7,15],
   ['Eastgate',947.23,272.15,248,1.68,10],
   ['The High from above',803,177,186,95,-42]
 ]
@@ -215,17 +219,7 @@ function westShops(){
   const side=face(tailor,-tailor.w/2,-7.692,-pi/2)
   shop(side,15.276,'ADAMSON  &  CO.     TAILORS',green)
   for(const y of [5.282,8.395,11.234])for(let i=-2;i<=2;i++)sash(side,2.97*i,y,1.416,2.047)
-  // The shops in the 1909 photograph before the demolition for Rhodes.
-  const soame=premises('101    SOAME    101',oak,'cards',0,592.8,266.65,599.16,265.3,12.154,12.984,2.361,1,3,stucco,'bow')
-  const returnWall=face(soame,soame.w/2,-6.097,pi/2)
-  shop(face(returnWall,3,0),6.111,'SOAME',oak,'cards',-1)
-  for(const y of [5.512,8.618,11.51])for(let i=-1;i<=1;i++)sash(returnWall,i*3.675,y,1.083,1.785)
-  premises('100   SAUNDERS   100',oak,'cards',0,599.16,265.3,604.86,264.14,9.944,11.707,2.997,1,2,stucco,'bow')
-  premises('ELLEN  DAVIS',green,'',1,604.86,264.14,609.35,263.1,9.261,9.077,3.44,1,2,warm,'dormers')
-  premises('W. HEDDERLY',claret,'',1,609.35,263.1,614,262.3,10.457,9.288,2.26,1,2,stucco,'bow')
-  premises('CONFECTIONER',green,'',-1,614,262.3,617.9,261.6,9.88,9.288,2.26,1,2,stucco,'bow')
-  premises('JOSEPH  VINCENT',oak,'cards',1,617.9,261.6,622.9,260.1,11.411,12.391,2.242,1,3,warm,'wide')
-  premises('M. H. BEESLEY',blue,'',-1,622.9,260.1,627.2,258.94,19.848,10.677,3.203,2,2,ash,'classical')
+  rhodes()
   // No.94 is the predecessor of Salter's 1902 half-timbered shop.
   premises('FLACK  &  SMITH',oak,'',0,629.9,257.8,636.08,256.88,10.169,9.81,3.13,2,2,warm,'pitched')
   bank()

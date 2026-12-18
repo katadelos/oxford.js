@@ -56,6 +56,13 @@ function porch(f){
   p.box(0,1.563,.058,2.356,3.796,.137,iron)
   p.cyl(0,3.432,.078,1.179,1.179,.114,iron,28,0,pi/2)
   arch(p,0,3.414,1.235,1.253,.224,.213)
+  for(const k of sides){
+    for(let i=0;i<5;i++)p.box(k*(.14+i*.219),1.76,.14,.047,3.39,.058,'#65503b')
+    for(const y of [.44,1.49,2.77])p.box(k*.57,y,.176,1.086,.079,.068,'#907657')
+    p.box(k*1.43,2.07,.28,.276,4.312,.47,trim)
+    p.box(k*2.13,3.43,.279,1.53,.181,.51,trim)
+    p.box(k*2.13,3.72,.208,1.39,.296,.39,stone)
+  }
   for(const x of [1.331,2.847,-1.331,-2.847]){
     p.cyl(x,1.706,.338,.167,.232,3.542,trim,10)
     for(const y of [.424,3.408])p.box(x,y,.309,.581,.333,.579,trim)
@@ -72,7 +79,7 @@ function porch(f){
   pinnacle(p,0,8.691)
 }
 function entrance(){
-  const f=run(881.55,266.45,845.89,259.94)
+  const f=run(882.34,266.23,845.89,259.94)
   shell(f,12.781,14.087,4.985,ash,slate)
   for(const y of [.679,1.628,12.977,13.971])f.box(0,y,.103,f.w,.249,.428,trim)
   const span=f.w/5
@@ -92,11 +99,26 @@ function entrance(){
       pediment(end,0,14.253,11.536,4.762)
       opening(end,0,16.251,1.243,2.291,2,1)
     }
-    opening(b,0,7.155,5.161,10.226,4,4)
-    for(let j=0;j<5;j++)for(let n=0;n<4;n++){
-      const u=(n-1.5)*1.296,y=3.772+j*2.026
-      for(const k of sides)b.beam(u+k*.632,y-.141,.193,u,y+.343,.193,.093,ash)
-      if(corner&&j===2)crest(b,u,y-.563,.486)
+    // The projecting rooms have a solid band of carving between
+    // the registers. Only the recessed centre has uninterrupted glass.
+    if(corner){
+      opening(b,0,4.11,5.16,4.18,4,1)
+      opening(b,0,10.32,5.16,4.08,4,1)
+      b.box(0,7.241,.058,5.34,2.05,.213,stone)
+      for(let j=0;j<4;j++){
+        const x=(j-1.5)*1.29
+        b.box(x,7.23,.186,1.122,1.69,.17,ash)
+        crest(b,x,7.28,.464)
+        for(const k of sides)b.box(x+k*.59,7.24,.238,.082,2.01,.151,trim)
+      }
+    }else opening(b,0,7.155,5.161,10.226,4,4)
+    for(let n=0;n<4;n++){
+      const u=(n-1.5)*1.29
+      for(const y of corner?[6.15,12.32]:[12.32]){
+        arch(b,u,y-.59,.549,.56,.131,.11)
+        for(const k of sides)b.beam(u+k*.544,y-.55,.148,u+k*.544,y,.148,.115,trim)
+      }
+      if(n<3)b.box(u+.645,7.175,.071,.139,10.31,.212,trim)
     }
     for(const k of sides){
       const u=k*(span/2-.217)
@@ -105,12 +127,52 @@ function entrance(){
       if(!corner)pinnacle(b,u,13.987)
     }
   }
+  // High elevation on the c.1905 postcard (Oxford History 77–82).
+  for(const k of sides){
+    const b=face(f,k*span*2,1.085)
+    for(const y of [6.261,8.244]){
+      b.box(0,y,.166,span,.182,.61,trim)
+    }
+    for(const x of [-2.62,2.62])for(let j=0;j<5;j++)
+      b.box(x,2.93+j*2.02,.212,.17,1.83,.46,stone)
+    chimney(f,k*span*1.41,16.62,-8.11)
+  }
+  for(let i=-1;i<=1;i++){
+    const x=i*span
+    for(const k of sides)f.box(x+k*2.69,7.161,.15,.236,10.57,.57,trim)
+    for(const y of [4.08,6.13,8.19,10.24])f.box(x,y,.109,5.33,.134,.298,trim)
+  }
   porch(f)
   lantern(f)
 }
+// Jackson's Delegacy, 1887–88 (HE 1369365). Oxford History 74–76,
+// 2018 elevation and transcription of the five inscription stones.
+// Arcaded spandrels, shields and gable crosses are simplified.
 function delegacy(){
-  const s=run(906.4,270.32,885.57,267.15)
-  shell(s,10.87,10.949,4.014)
+  const s=run(906.74,270.61,886.74,266.99)
+  const back=shell(s,10.87,10.949,4.014)
+  for(let j=-2;j<=2;j++)for(const y of [2.4,6.1,9.42])opening(back,j*3.66,y,1.94,2.16,2,1)
+  for(const k of sides){
+    const x=k*(s.w/2-.14)
+    s.cyl(x,7.74,.143,.292,.292,5.98,stone,8)
+    for(const y of [5.32,7.72,10.44])s.cyl(x,y,.143,.41,.41,.19,trim,8)
+    s.cyl(x,11.27,.143,.032,.38,1.54,slate,8)
+    for(const u of [1.58,2.96])opening(s,k*u,2.44,.446,2.53,1,1)
+  }
+  const words=['THOMAS GRAHAM JACKSON A.M.','ARCHITECTUS COLL. WADH. NUP. SOC.','A.D. 1887','HAS AEDES A','FUNDAMENTIS EREXIT']
+  for(let i=-2;i<=2;i++){
+    const x=i*s.w/5
+    s.box(x,4.396,.133,s.w/5-.039,.42,.29,stone)
+    s.sign(words[i+2],x,4.393,.288,3.88,.282,stone,'#604f37')
+  }
+  for(let i=0;i<36;i++){
+    const w=s.w/36,x=(i-17.5)*w
+    for(const y of [5.04,7.43]){
+      s.box(x,y,.054,w-.076,.55,.132,shadow)
+      for(const k of sides)s.beam(x+k*.23,y+.092,.181,x,y+.33,.181,.068,trim)
+      s.box(x-w/2,y,.143,.077,.7,.135,trim)
+    }
+  }
   for(const y of [.851,4.106,4.627,7.811])s.box(0,y,.121,s.w,.19,.451,trim)
   for(const i of [-1,0,1]){
     const w=s.w/3,x=i*w,b=face(s,x,0)
@@ -123,13 +185,26 @@ function delegacy(){
     }
     b.gable(0,10.924,-.051,.312,4.096,w,ash,pi/2)
     for(const k of sides)b.beam(k*w/2,10.939,.086,0,15.064,.086,.177,trim)
-    pinnacle(b,0,14.713)
+    b.box(0,15.417,0,.125,1.61,.173,trim)
+    b.box(0,15.79,0,.95,.121,.16,trim)
+    for(const k of sides){
+      b.ball(k*.46,15.8,0,.12,.16,.108,trim)
+      b.beam(k*.66,14.45,.18,k*.19,15.32,.18,.136,trim)
+    }
     opening(b,0,9.526,3.127,2.854,4,1)
     pediment(b,0,11.145,3.517,1.102)
     opening(b,0,6.212,3.342,2.103,4,0)
+    for(let j=-1.5;j<=1.5;j++)arch(b,j*.821,6.827,.367,.394,.153,.079)
+    for(const k of sides)for(let j=0;j<2;j++){
+      const x=k*(2.08+j*.66)
+      arch(b,x,6.79,.308,.38,.14,.071)
+      b.box(x-.309,6.18,.139,.074,2.07,.093,trim)
+    }
     if(i)opening(b,0,2.472,2.126,2.096,3,1)
     else{
       door(b,0,1.83,3.126)
+      for(const k of sides)b.box(k*1.135,1.772,.157,.27,3.646,.445,trim)
+      for(let j=0;j<3;j++)b.box(0,.076+j*.117,.78-j*.236,2.43,.164,.53,stone)
       arch(b,0,3.005,1.041,.751,.242,.196)
     }
     if(i)chimney(s,x,13.773,-6.188)
@@ -137,29 +212,95 @@ function delegacy(){
   const end=face(s,-s.w/2,-5.437,-pi/2)
   for(const j of sides)for(const y of [2.612,6.438,9.679])opening(end,j*2.28,y,2.105,2.488,3,1)
 }
-function range(a,b,A,B,d,n){
+function range(a,b,A,B,d,n,centre=false){
   const s=run(a,b,A,B),r=shell(s,d,13.118,5.838,stone,slate)
   for(const f of [s,r]){
     for(const y of [1.082,4.883,12.853])f.box(0,y,.119,s.w,.247,.483,trim)
     for(let i=0;i<n;i++){
       const x=((i+.5)/n-.5)*s.w
+      if(centre&&i===Math.floor(n/2))continue
       opening(f,x,2.841,2.23,2.516,3,1)
       opening(f,x,8.837,3.17,6.149,4,3)
-      f.box(x-s.w/(2*n),6.132,.144,.516,13.998,.879,ash)
+      const u=x-s.w/(2*n)
+      f.box(u,6.132,.144,.516,13.998,.879,ash)
+      for(const y of [1.095,4.889,12.775])f.box(u,y,.235,.756,.245,1.057,trim)
+      for(const k of sides)f.box(x+k*1.663,8.81,.086,.166,6.34,.383,trim)
+      if(i%3===1&&f===s)chimney(s,x,15.73,-d*.23)
     }
   }
   return s
 }
+// East-facing courtyard, Oxford History 77–82, Merton Street view.
+// The tablet, roundels, urns and ironwork are relief approximations.
+function stairTower(s){
+  const b=face(s,0,1.9)
+  s.box(0,8.51,.89,6.49,19.44,2.02,ash)
+  s.block(0,.92,6.49,1.91)
+  for(const y of [.69,5.32,11.78,17.83]){
+    b.box(0,y,-.91,7.21,.39,2.73,trim)
+    b.box(0,y-.36,-.91,6.91,.175,2.55,stone)
+  }
+  for(const k of sides)for(const x of [1.89,2.83])for(const [y,h] of [[2.91,4.5],[8.48,5.87],[14.89,5.54]]){
+    b.cyl(k*x,y,.32,.191,.264,h,trim,10)
+    for(const t of sides)b.box(k*x,y+t*(h/2-.25),.32,.68,.32,.64,trim)
+  }
+  door(b,0,1.87,3.31)
+  arch(b,0,3.27,1.11,1.15)
+  for(const y of [8.31,15.95]){
+    opening(b,0,y,2.2,2.52,2,1)
+    arch(b,0,y+1.27,1.19,.75,.212,.226)
+  }
+  b.cyl(0,13.25,.196,.873,.873,.39,trim,24,0,pi/2)
+  b.cyl(0,13.25,.41,.708,.708,.076,lead,24,0,pi/2)
+  arch(b,0,18.11,2.16,1.82,.133,.351)
+  b.cyl(0,18.03,-.42,1.82,1.82,.218,ash,32,0,pi/2)
+  crest(b,0,18.77,.66)
+  for(const k of sides)pinnacle(b,k*2.95,18.06)
+}
+function courtGate(){
+  const f=run(900.9,293.95,891.18,324.95)
+  for(const k of sides){
+    for(const u of [2.42,8.76,15.48]){
+      const x=k*u,h=u===2.42?4.11:3.46
+      f.box(x,h/2-.34,0,.73,h+.68,.73,stone)
+      for(const y of [.36,h-.31,h])f.box(x,y,0,.957,.21,.96,trim)
+      f.cyl(x,h+.43,0,.37,.173,.676,ash,10)
+      f.ball(x,h+.96,0,.195,.314,.195,trim)
+    }
+    f.box(k*9.16,.14,0,13.11,.58,.4,stone)
+    f.obstacle(k*9.16,0,13.11,.4)
+    for(const y of [.66,2.46,2.83])f.box(k*9.16,y,0,13.12,.059,.088,iron)
+    for(let i=0;i<59;i++){
+      const x=k*(2.79+i*.216)
+      f.box(x,1.7,0,.047,2.85,.046,iron)
+      f.cyl(x,3.18,0,.001,.078,.196,iron,4)
+    }
+  }
+}
 export function examinationSchools(g){
   entrance()
   delegacy()
-  range(892.4,279.49,837.69,270.44,13.884,10)
-  range(839.16,316.5,846.75,284.87,14.177,6)
-  range(885.7,324.41,823.64,311.97,11.62,12)
-  wall(885.541,267.158,881.332,266.49,3.043)
-  wall(845.923,259.916,839.671,258.705,3.727)
-  wall(903.712,280.894,886.81,336.518,2.193)
+  // OS east plate, from the west service passage to the Merton Street
+  // screen. The long examination rooms turn slightly across the site.
+  range(894.51,280.93,836.89,270.23,13.69,11)
+  stairTower(range(840.45,315.21,846.92,285.87,13.26,5,true))
+  range(885.96,324.62,823.6,311.74,12.58,12)
+  wall(886.74,266.99,882.34,266.23,3.043)
+  // Set-back service wing at the west end and south stair by the
+  // Merton plots. OS gives the outline, smaller openings conjectural.
+  const office=run(845.56,260.04,839.67,258.7)
+  shell(office,11.86,10.12,3.47,stone,slate)
+  for(const y of [2.46,6.08,8.86])opening(office,0,y,3.12,2.18,4,1)
+  for(const y of [.69,4.65,9.94])office.box(0,y,0,office.w,.16,.43,trim)
+  const stair=run(823.23,324.42,820.1,336.02)
+  const returnWall=shell(stair,8.34,9.84,3.88,stone,slate)
+  for(const f of [stair,returnWall])for(const x of [-3.13,0,3.13])
+    for(const y of [2.39,6.49])opening(f,x,y,1.72,2.78,2,1)
+  wall(904.83,281.46,900.9,293.95,1.27)
+  wall(891.18,324.95,886.81,336.518,2.193)
   wall(886.81,336.518,882.868,335.562,2.193)
-  surface(g,863.63,304.92,41.42,28.31,.192,.062,'#bdac92')
-  surface(g,873.91,306.6,19.307,22.961,.192,.098,'#77814d')
+  courtGate()
+  surface(g,869.25,305.45,49.1,29.81,.196,.062,'#bdac92')
+  for(const k of sides)for(const j of sides)
+    surface(g,869.25+k*9.96-j*1.36,305.45+k*1.98+j*6.63,16.42,10.12,.196,.092,'#78824a')
 }

@@ -25,22 +25,41 @@ function gable(s,x,y,w){
     f.box(k*w*.25,y+1.614,-1.265,Math.hypot(w/2,1.557)+.09,.156,2.527,lead,0,-k*Math.atan2(3.114,w))
     const u=k*w*.518,v=k*w*.316
     f.beam(u,y+.69,.183,v,y+1.15,.183,.149,trim)
-    f.beam(v,y+1.15,.183,k*.118,y+2.43,.183,.164,trim)
+    f.beam(v,y+1.15,.183,k*w*.199,y+1.96,.183,.164,trim)
+    f.beam(k*w*.199,y+1.96,.183,k*.118,y+2.43,.183,.164,trim)
     f.box(u,y+.587,.096,.138,.4,.267,trim)
   }
   f.ball(0,y+2.489,.112,.151,.216,.151,trim)
-  opening(f,0,y+.373,1.164,1.217,2,0)
+  f.box(0,y-.22,.069,1.86,2.23,.146,ash)
+  opening(face(f,0,.145),0,y-.281,1.43,1.91,2,0)
 }
-function lodging(a,b,A,B,d,n,side='both',h=8.446){
+// Paired casements and continuous drip moulds under the curved
+// attic gables. Oxford History, University College, c.1900, HE 1369675.
+function lights(f,x,y,w,h,n){
+  opening(f,x,y,w,h,n,1)
+  f.box(x,y+h/2+.17,.114,w+.55,.124,.359,trim)
+  for(const k of sides){
+    f.box(x+k*(w/2+.21),y+h/2+.023,.115,.118,.394,.336,trim)
+    f.box(x+k*(w/2+.21),y+h/2-.183,.142,.192,.116,.367,trim)
+  }
+  for(let j=1;j<n;j++)f.box(x+w*(j/n-.5),y,.061,.091,h,.156,ash)
+}
+function lodging(a,b,A,B,d,n,side='both',h=9.43){
   const s=run(a,b,A,B),rear=shell(s,d,h,2.964,ash,lead)
   const step=s.w/n
   for(const f of side==='both'?[s,rear]:[s]){
-    for(const y of [.91,3.81,7.141,h-.123])f.box(0,y,.037,s.w,.148,.378,y===7.141?shadow:trim)
+    for(const y of [.71,3.84,7.29])f.box(0,y,.037,s.w,.148,.378,trim)
+    f.box(0,.285,.051,s.w,.68,.215,stone)
     for(let i=0;i<n;i++){
       const u=(i+.5-n/2)*step
-      opening(f,u,2.205,step*.468,1.911,3,1)
-      opening(f,u,5.47,step*.468,1.957,3,1)
-      gable(f,u,h,Math.min(3.02,step*.934))
+      lights(f,u,2.205,step*.555,2.03,3)
+      lights(f,u,5.56,step*.555,2.12,3)
+      gable(f,u,h,Math.min(3.44,step*.90))
+      if(i%3===0){
+        const a=u+step*.47
+        f.cyl(a,h*.49,.22,.057,.068,h,iron,7)
+        for(const y of [1.13,4.25,7.6])f.box(a,y,.212,.18,.086,.22,iron)
+      }
     }
   }
   for(let i=2;i<n;i+=3){
@@ -72,6 +91,20 @@ function royalGate(a,b,A,B,d,h){
     f.box(0,9.776,.44,.407,.121,.37,trim)
     for(const k of sides)f.beam(k*.21,9.16,.46,k*.164,8.711,.68,.147,trim)
     opening(f,0,(10.84+h-.48)/2,2.479,h-12.11,3,1)
+    // Hooded statue niche and panelled apron of the projecting oriel.
+    for(const k of sides){
+      f.box(k*1.142,8.86,.163,.24,3.46,.39,ash)
+      f.cyl(k*1.142,10.84,.208,.013,.235,.81,trim,4)
+      f.beam(k*1.46,4.78,.82,k*.91,4.12,.22,.221,trim)
+      for(let i=0;i<3;i++)f.box(k*(1.31+.107*i),5.85,.956,.048,1.98,.064,trim)
+      for(const y of [1.24,2.58,4.01,7.44,10.52,13.15])
+        f.box(k*(s.w/2-.18),y,.134,.49,.19,.4,trim)
+    }
+    for(let i=-2;i<=2;i++){
+      f.box(i*.55,4.682,.905,.49,.365,.14,shadow)
+      f.box(i*.55,4.682,.985,.32,.237,.082,ash)
+    }
+    f.box(0,10.59,.298,2.57,.215,.79,trim)
     parapet(f,s.w,h,6)
   }
   for(const k of sides){
@@ -113,8 +146,25 @@ function shelley(){
   dome.cyl(0,7.599,0,.789,.804,.249,lead,16)
   dome.block(0,0,6.046,6.046)
 }
-function hall(a,b,A,B,n){
+function hall(a,b,A,B,n,chapel=false){
   const s=run(a,b,A,B),rear=shell(s,9.829,9.451,3.615,stone,lead)
+  if(chapel){
+    const end=face(s,-s.w/2,-4.91,-pi/2)
+    opening(end,0,5.03,4.48,4.51,5,2)
+    end.cyl(0,7.28,.042,2.24,2.24,.12,pane,32,0,pi/2)
+    arch(end,0,7.28,2.33,2.31,.15,.22)
+    for(let i=-2;i<=2;i++){
+      arch(end,i*.89,7.26,.445,.83,.155,.09)
+      end.cyl(i*.89,8.49-.19*i*i,.135,.36,.36,.105,trim,12,0,pi/2)
+      end.cyl(i*.89,8.49-.19*i*i,.201,.25,.25,.072,pane,12,0,pi/2)
+    }
+    for(const k of sides){
+      end.box(k*3.91,4.38,.278,.71,10.27,.87,ash)
+      end.beam(k*4.96,9.47,.13,0,13.24,.13,.254,trim)
+    }
+    end.box(0,13.68,.073,.145,1.52,.19,trim)
+    end.box(0,13.86,.073,.88,.154,.19,trim)
+  }
   const step=s.w/n
   for(const f of [s,rear]){
     f.box(0,1.034,.147,s.w,.231,.418,trim)
@@ -147,31 +197,66 @@ export function universityCollege(g){
   lodging(763.597,245.679,749.728,245.13,10.878,4)
   royalGate(769.539,245.968,763.597,245.679,10.417,15.886)
   lodging(788.529,247.509,769.539,245.968,8.912,5)
-  lodging(715.178,284.558,714.31,254.436,8.81,9)
-  lodging(745.098,253.295,746.586,283.714,7.967,9)
-  lodging(785.564,280.772,788.556,247.686,6.312,9)
+  lodging(716.64,284.558,715.24,254.436,8.35,9)
+  // OS return behind the memorial and the step in the west range.
+  const linkWest=run(695.98,263.18,706.89,262.54)
+  shell(linkWest,7.54,6.82,2.4,ash,lead)
+  for(const x of [-3.61,0,3.61])lights(linkWest,x,4.27,1.87,2.65,3)
+  const stair=run(704.2,285.26,704.02,281.97)
+  shell(stair,4.02,7.67,2.12,stone,lead)
+  opening(stair,0,4.19,1.69,3.14,2,2)
+  lodging(744.84,253.26,746.55,283.71,7.84,9)
+  lodging(785.45,280.86,788.02,256.18,6.37,7)
   hall(729.719,284.516,702.171,285.401,5)
-  hall(756.127,283.475,729.719,284.516,5)
+  hall(756.29,283.51,729.719,284.516,5,true)
+  // Low iron street rail divided at the two gate passages.
+  for(const [a,b,A,B] of [[704.49,246.53,727.21,245.57],[732.04,245.52,749.72,245.13],
+    [749.72,245.13,764.11,245.7],[769.04,245.96,788.28,247.5]]){
+    const r=run(A,B,a,b)
+    for(const y of [.22,.93])r.box(0,y,.86,r.w,.052,.055,iron)
+    for(let i=0;i<=r.w/.225;i++)r.box(i*.225-r.w/2,.48,.86,.034,1.17,.034,iron)
+    r.obstacle(0,.86,r.w,.07)
+  }
   const porch=run(732.852,283.355,726.42,283.518)
   shell(porch,4.295,11.86,2.024)
   door(porch,0,2.693,3.215)
   arch(porch,0,3.374,1.421,1.044,.216,.226)
   for(const y of [5.847,9.31])opening(porch,0,y,2.622,2.573,4,1)
   gable(porch,0,11.542,4.381)
-  const library=run(709.006,302.846,679.397,305.64)
+  // OS east plate. The library terminates short of the side wall,
+  // with a low link at its west end and a separate rear range.
+  const library=run(709.006,302.846,682.61,304.81)
   shell(library,10.546,8.667,5.1,stone,'#78504a')
   for(let i=0;i<8;i++){
-    const x=(i-3.5)*3.56
+    const x=(i-3.5)*3.23
     opening(library,x,4.675,2.09,5.128,3,2)
     arch(library,x,7.24,1.111,.851)
     library.box(x-1.793,4.247,.274,.469,8.864,.627,ash)
   }
+  for(const k of sides){
+    const end=face(library,k*library.w/2,-5.273,k*pi/2)
+    opening(end,0,4.67,4.08,5.07,5,2)
+    arch(end,0,7.21,2.12,1.92)
+    for(const j of sides)end.beam(j*5.31,8.68,.11,0,13.85,.11,.197,trim)
+    end.cyl(0,10.61,.109,.871,.871,.144,pane,16,0,pi/2)
+    for(const j of sides)end.beam(j*.64,10.03,.21,-j*.64,11.2,.21,.091,trim)
+  }
+  const westPorch=run(678.47,312.74,678.18,308.16)
+  shell(westPorch,4.94,5.1,2.26,stone,lead)
+  door(westPorch,0,1.48,2.87)
+  arch(westPorch,0,2.94,.874,.846)
+  const service=run(697.61,316.09,680.91,316.86)
+  const rear=shell(service,9.78,5.62,2.51,ash,lead)
+  for(const f of [service,rear])for(const x of [-6,-3,0,3,6])opening(f,x,3.41,1.64,2.22,2,1)
   const annexe=run(722.252,295.021,721.256,321.991)
   shell(annexe,8.728,7.262,3.781,stone)
   for(const t of sides){
     const f=t>0?annexe:face(annexe,0,-8.728,pi)
     for(let j=-3;j<=3;j++)for(const y of [2.15,5.56])opening(f,j*3.544,y,1.634,1.991,3)
   }
+  const link=run(730.84,300.24,742.04,299.96)
+  shell(link,5.97,6.54,2.27,ash,lead)
+  for(let j=-1;j<=1;j++)opening(link,j*3.3,3.74,1.91,2.48,3,1)
   const garden=run(780.64,318.844,783.654,293.19)
   shell(garden,11.34,8.997,3.814)
   for(const f of [garden,face(garden,0,-11.34,pi)])
