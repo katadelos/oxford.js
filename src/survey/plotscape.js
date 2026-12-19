@@ -8,7 +8,8 @@ import {abingdonRoads} from '../districts/west/abingdon.js'
 import {ebbesRoads} from '../districts/west/ebbes.js'
 import {friarsRoads} from '../districts/west/friars.js'
 import {crossStreets} from './stCrossSurvey.js'
-import {manorRoads} from './manorRoads.js'
+import {banburyExtension} from './summertown.js'
+import {banburyNorth,manorRoads} from './manorRoads.js'
 import {mansfieldRoads} from '../colleges/mansfield.js'
 import {linkRoads} from '../districts/east/clemLink.js'
 import {marstonLink} from './marstonSurvey.js'
@@ -17,7 +18,7 @@ import {cowley,iffley,clements,cowleyPlace,plainKerbs,plainStreets,plainRoads} f
 import {botanicRoads} from './botanicSurvey.js'
 import {jerichoRoads} from '../districts/west/jericho.js'
 import {walton} from './canalSurvey.js'
-import {gilesRoads} from './gilesSurvey.js'
+import {banbury,gilesRoads} from './gilesSurvey.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {heightAt} from '../landscape/terrain.js'
@@ -31,17 +32,20 @@ import {plots} from '../data/plots.js'
 
 // Build the occupancy mask in sheet metres before committing any secondary
 // ranges. A hand-modelled footprint or a surveyed carriageway always wins.
-export function plotscape(scene){
-  const group=new T.Group(),s=workshop(group)
-  group.userData.surveyed=true
+function* centralPlots(s){
   const cols=2350,rows=2270
   const canvas=document.createElement('canvas')
   canvas.width=cols;canvas.height=rows
-  const g=canvas.getContext('2d')
+  const g=canvas.getContext('2d',{willReadFrequently:true})
   g.setTransform(2,0,0,2,850,1280)
   g.lineJoin=g.lineCap='round'
-  for(const street of streets)drawStreet(g,street,1,.9)
+  let n=0
+  for(const street of streets){
+    if(++n%64===0)yield
+    drawStreet(g,street,1,.9)
+  }
   for(const poly of outlines){
+    if(++n%256===0)yield
     g.beginPath()
     for(const p of poly)g.lineTo(...grid(...p))
     g.closePath();g.fill()
@@ -80,15 +84,24 @@ export function plotscape(scene){
     for(const p of grounds)g.lineTo(...p)
     g.closePath();g.fill()
   }
-  const rgba=g.getImageData(0,0,cols,rows).data
+  // Save only the exclusion bit. Reading the entire RGBA sheet at once
+  // holds an extra 21 MB for the duration of the infill pass.
+  const mask=new Uint8Array(Math.ceil(cols*rows/8))
+  for(let y=0;y<rows;y+=128){
+    yield
+    const rgba=g.getImageData(0,y,cols,Math.min(128,rows-y)).data
+    for(let j=3,key=y*cols;j<rgba.length;j+=4,key++){
+      if(rgba[j]>64)mask[key>>3]|=1<<(key&7)
+    }
+  }
   canvas.width=canvas.height=0
   // Road and frontage exclusions are only used during construction.
   // Keep one bit per accepted half-metre cell for the walking test.
   const cells=new Uint8Array(Math.ceil(cols*rows/8))
   const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)
-  const claimed=i=>!!(cells[i>>3]&(1<<(i&7)))
   const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
   for(const [a,b,bearing,w,d,ridge] of plots){
+    if(++n%32===0)yield
     const rad=bearing*Math.PI/180,c=Math.cos(rad),t=Math.sin(rad)
     const minX=w*Math.abs(c)/2+d*Math.abs(t)/2,minZ=w*Math.abs(t)/2+d*Math.abs(c)/2
     if(a-minX< -425||a+minX>750||b-minZ< -640||b+minZ>495)continue
@@ -96,7 +109,7 @@ export function plotscape(scene){
     let blocked=false
     for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
       const key=index(a+c*i-t*j,b+t*i+c*j)
-      if(rgba[4*key+3]>64||claimed(key)){blocked=true;break}
+      if((mask[key>>3]|cells[key>>3])&(1<<(key&7))){blocked=true;break}
       occupied.push(key)
     }
     if(blocked)continue
@@ -130,47 +143,34 @@ export function plotscape(scene){
       part(i-w/2,ridge+1.37,0,1,.16,1.36,'#c79975')
     }
   }
-  // The tram rails and flagstones share the OS centreline. Intersect the
-  // offset lines at bends so the kerb stays continuous on the outside.
-  // Index segments by easting so each flagstone run only tests nearby
-  // junctions. Include the full width and mitre allowance in each band.
-  const bands=new Map()
-  const band=x=>Math.floor(x/64)
-  for(const [line,w,,sections] of streets){
-    for(let j=1;j<line.length;j++){
-      const [a,b]=line[j-1],da=line[j][0]-a,db=line[j][1]-b
-      const pad=w/2+10
-      const start=sections?sections[j-1].width/2:w/2,end=sections?sections[j].width/2:start
-      const segment={line,a,b,da,db,length2:da*da+db*db,r:Math.max(start,end),start,change:end-start,
-        square:!!sections}
-      for(let k=band(Math.min(a,a+da)-pad);k<=band(Math.max(a,a+da)+pad);k++){
-        if(!bands.has(k))bands.set(k,[])
-        bands.get(k).push(segment)
-      }
-    }
+  return cells
+}
+
+// Keep the built plot mask and the survey line identities used by walkers.
+export function* installPlots({index},cells,slabs,paths){
+  if(cells)index.cells=cells
+  for(const [id,lanes] of paths)index.footways.set(streets[id][0],lanes)
+  for(let i=0;i<slabs.length;i+=7){
+    indexFlag(index.flags,Array.from(slabs.subarray(i,i+7)))
+    if(i%3584===0)yield
   }
-  // Only flags left after clipping at intersections support feet and the camera.
-  const flags=new Map(),footways=new Map()
-  // Bake the road furniture into world space. Keep vertical edges plumb,
-  // fitting a plane to the four corners. Split only where a change of grade
-  // would leave a visible gap between that plane and the terrain triangles.
-  const paving=workshop(group,true),transform=new T.Matrix4()
-  function slab(x,y,z,dx,dz,wx,wz,h,color){
-    const a=heightAt(x-dx-wx,z-dz-wz),b=heightAt(x+dx-wx,z+dz-wz)
-    const c=heightAt(x-dx+wx,z-dz+wz),d=heightAt(x+dx+wx,z+dz+wz)
-    const mid=heightAt(x,z),base=(a+b+c+d)/4
-    const length2=dx*dx+dz*dz,width2=wx*wx+wz*wz
-    if(Math.max(length2,width2)>.01&&Math.max(Math.abs(mid-base),Math.abs(a+d-b-c)/4,
-        Math.abs(heightAt(x-dx,z-dz)-(a+c)/2),Math.abs(heightAt(x+dx,z+dz)-(b+d)/2),
-        Math.abs(heightAt(x-wx,z-wz)-(a+b)/2),Math.abs(heightAt(x+wx,z+wz)-(c+d)/2))>.008){
-      for(const k of [-.5,.5]){
-        if(length2>=width2)slab(x+k*dx,y,z+k*dz,dx/2,dz/2,wx,wz,h,color)
-        else slab(x+k*wx,y,z+k*wz,dx,dz,wx/2,wz/2,h,color)
-      }
-      return
-    }
-    transform.set(2*dx,0,2*wx,x, (b+d-a-c)/2,h,(c+d-a-b)/2,base+y, 2*dz,0,2*wz,z, 0,0,0,1)
-    paving.boxMatrix(transform,color)
+}
+function indexFlag(flags,flag){
+  const [x,z,,,w,d]=flag,r=Math.hypot(w,d)
+  for(let m=Math.floor((x-r)/5);m<=Math.floor((x+r)/5);m++)for(let n=Math.floor((z-r)/5);n<=Math.floor((z+r)/5);n++){
+    const key=m*4096+n
+    if(!flags.has(key))flags.set(key,[])
+    flags.get(key).push(flag)
+  }
+}
+
+export function plotIndex(){
+  const index={flags:new Map(),footways:new Map()}
+  const {flags,footways}=index
+  function inPlot(a,b){
+    if(!index.cells||a< -425||a>=750||b< -640||b>=495)return false
+    const i=Math.floor((a+425)*2)+2350*Math.floor((b+640)*2)
+    return !!(index.cells[i>>3]&(1<<(i&7)))
   }
   function flagAt(x,z,clearance=0){
     const nearby=flags.get(Math.floor(x/5)*4096+Math.floor(z/5))
@@ -192,11 +192,73 @@ export function plotscape(scene){
     const alignment=t*cos-c*sin
     if(k&&Math.abs(alignment)>.85)return (-k*(half+.19)-(x-a)*t-(z-b)*c)/alignment
   }
+  return {inPlot,pavement,footways,kerb,index}
+}
+
+// A later Oxford build adds to the same indexes held by the map, walking
+// camera and route planner. Only the newly painted flags enter its group.
+export function plotscape(scene,localWindrush=false,previous){
+  const steps=plotscapeSteps(scene,localWindrush,previous)
+  for(;;){
+    const step=steps.next()
+    if(step.done)return step.value
+  }
+}
+
+export function* plotscapeSteps(scene,localWindrush=false,previous){
+  const group=new T.Group(),s=workshop(group)
+  group.userData.surveyed=true
+  const result=previous??plotIndex(),{index}=result
+  if(!localWindrush)index.cells=yield* centralPlots(s)
+  // The tram rails and flagstones share the OS centreline. Intersect the
+  // offset lines at bends so the kerb stays continuous on the outside.
+  // Index segments by easting so each flagstone run only tests nearby
+  // junctions. Include the full width and mitre allowance in each band.
+  const bands=new Map()
+  const band=x=>Math.floor(x/64)
+  let n=0
+  for(const [line,w,,sections] of streets){
+    if(++n%64===0)yield
+    for(let j=1;j<line.length;j++){
+      const [a,b]=line[j-1],da=line[j][0]-a,db=line[j][1]-b
+      const pad=w/2+10
+      const start=sections?sections[j-1].width/2:w/2,end=sections?sections[j].width/2:start
+      const segment={line,a,b,da,db,length2:da*da+db*db,r:Math.max(start,end),start,change:end-start,
+        square:!!sections}
+      for(let k=band(Math.min(a,a+da)-pad);k<=band(Math.max(a,a+da)+pad);k++){
+        if(!bands.has(k))bands.set(k,[])
+        bands.get(k).push(segment)
+      }
+    }
+  }
+  // Only flags left after clipping at intersections support feet and the camera.
+  const {flags,footways}=index
+  // Bake the road furniture into world space. Keep vertical edges plumb,
+  // fitting a plane to the four corners. Split only where a change of grade
+  // would leave a visible gap between that plane and the terrain triangles.
+  const paving=workshop(group,true),transform=new T.Matrix4()
+  function slab(x,y,z,dx,dz,wx,wz,h,color){
+    const a=heightAt(x-dx-wx,z-dz-wz),b=heightAt(x+dx-wx,z+dz-wz)
+    const c=heightAt(x-dx+wx,z-dz+wz),d=heightAt(x+dx+wx,z+dz+wz)
+    const mid=heightAt(x,z),base=(a+b+c+d)/4
+    const length2=dx*dx+dz*dz,width2=wx*wx+wz*wz
+    if(Math.max(length2,width2)>.01&&Math.max(Math.abs(mid-base),Math.abs(a+d-b-c)/4,
+        Math.abs(heightAt(x-dx,z-dz)-(a+c)/2),Math.abs(heightAt(x+dx,z+dz)-(b+d)/2),
+        Math.abs(heightAt(x-wx,z-wz)-(a+b)/2),Math.abs(heightAt(x+wx,z+wz)-(c+d)/2))>.008){
+      for(const k of [-.5,.5]){
+        if(length2>=width2)slab(x+k*dx,y,z+k*dz,dx/2,dz/2,wx,wz,h,color)
+        else slab(x+k*wx,y,z+k*wz,dx,dz,wx/2,wz/2,h,color)
+      }
+      return
+    }
+    transform.set(2*dx,0,2*wx,x, (b+d-a-c)/2,h,(c+d-a-b)/2,base+y, 2*dz,0,2*wz,z, 0,0,0,1)
+    paving.boxMatrix(transform,color)
+  }
   // Tramways Order 1886, route 11. St Aldate’s already has individual
   // flags and Folly Bridge carries its own rails above both channels.
   const aldatesTrack=[[...aldatesLine.slice(0,-3),[433.89,922]],9.2]
   const bridgeApproach=profiledStreet([[440.26,996,9.2,1.94,1.94],[443,1010,9.2,1.94,1.94],[448,1095,7.6,1.4,2.3]],true)
-  const rails=[cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
+  const rails=[banbury,banburyNorth,cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   // Outside return on the North Street / East Street bend. The two
   // square street ends leave the outer quadrant between them unpaved.
@@ -217,15 +279,17 @@ export function plotscape(scene){
     ...edges,...thomasRoads.filter(wide),castleRoads[1],
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
-  for(const street of streets)if(street[3]&&street[0]!==aldatesLine)paved.add(street)
+  for(const street of streets)if(street[3]?.some(p=>p.left||p.right)&&street[0]!==aldatesLine)paved.add(street)
   for(const street of paved){
+    const windrush=street[0][0][0]<= -11000
+    if(localWindrush&&!windrush||previous&&windrush)continue
     const [line,width,,sections]=street,osney=osneyRoads.includes(street)
     const walk=width?Math.min(2.26,width*.19):1.73
     const offsets=mitres(line)
     const sides=[-1,1].map(k=>line.map((_,i)=>{
       const section=sections?.[i]
       const r=section?section.width/2:width/2
-      const w=section?section[k<0?'left':'right']-.19:walk
+      const w=section?Math.max(0,section[k<0?'left':'right']-.19):walk
       const offset=k*(r+.19+w/2)
       return {kerb:k*(r+.095),offset,w}
     }))
@@ -240,6 +304,7 @@ export function plotscape(scene){
       }))
     }))
     for(let i=1;i<line.length;i++){
+      yield
       const [a,b]=line[i-1],[A,B]=line[i]
       const near=[]
       if(width)for(let k=band(Math.min(a,A));k<=band(Math.max(a,A));k++){
@@ -289,13 +354,7 @@ export function plotscape(scene){
           const [X,Z]=world(u,v)
           if(!rail&&w>.2){
             recordFlag?.(X,Z,turn,half*2,w,side,line)
-            const flag=[X,Z,cos,sin,length/2,w/2,side]
-            const r=Math.hypot(length,w)/2
-            for(let m=Math.floor((X-r)/5);m<=Math.floor((X+r)/5);m++)for(let n=Math.floor((Z-r)/5);n<=Math.floor((Z+r)/5);n++){
-              const key=m*4096+n
-              if(!flags.has(key))flags.set(key,[])
-              flags.get(key).push(flag)
-            }
+            indexFlag(flags,[X,Z,cos,sin,length/2,w/2,side])
           }
           const drop=crossover&&w<=.2?.03:0
           const rows=col?1:Math.max(1,Math.round(w/1.35)),depth=w/rows
@@ -308,22 +367,29 @@ export function plotscape(scene){
       }
       for(const k of [-1,1]){
         // WMRA, Kingston Road, 1905 postcard. Horse tram terminus at Leckford Road.
-        if(rails.includes(street)||street===walton&&b> -865){
-          strip(k*.61,.014,.028,.104,'#443b33',true)
-          strip(k*.63,.031,.009,.037,'#aaa9a1',true)
+        // Oxford History, Summertown postcard c.1905. The northern
+        // loop ends opposite South Parade. Its length is approximate.
+        function track(start,end){
+          strip(start+k*.61,.014,.028,.104,'#443b33',true,end+k*.61)
+          strip(start+k*.63,.031,.009,.037,'#aaa9a1',true,end+k*.63)
+        }
+        if(rails.includes(street)||street===walton&&b> -865)track(0,0)
+        if(street===banburyExtension&&b> -2649){
+          if(b> -2591)track(0,0)
+          else for(const side of [-1,1])track(b===-2591?0:side*1.31,B===-2649?0:side*1.31)
         }
         if(street===aldatesTrack)continue
         if(!width&&k<0 || street===cowley&&i<=10 || street===iffley&&i<=2 ||
           street===cowleyPlace&&i<=2 || street===clements&&i<=(k>0?5:4))continue
         const side=sides[k<0?0:1],from=side[i-1],to=side[i]
+        if(!from.w&&!to.w)continue
         strip(from.kerb,.06,.12,.19,'#c6bba4',false,to.kerb)
         strip(from.offset,.045,.09,from.w,null,false,to.offset,to.w,width?k:0)
       }
     }
   }
-  paving.finish()
-  s.finish()
+  yield* paving.finishSteps()
+  yield* s.finishSteps()
   scene.add(group)
-  const inPlot=(a,b)=>a>=-425&&a<750&&b>=-640&&b<495&&claimed(index(a,b))
-  return {inPlot,pavement,footways,kerb}
+  return result
 }

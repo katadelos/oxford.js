@@ -125,7 +125,7 @@ def field_map(sheet, heights):
         angle = np.arctan2(0.235, 0.972)
         x = east * np.cos(angle) - south * np.sin(angle) - 83
         z = east * np.sin(angle) + south * np.cos(angle) + 58
-        if x.max() < -6200 or x.min() > 5800 or z.max() < -5600 or z.min() > 6400:
+        if x.max() < -6200 or x.min() > 9200 or z.max() < -5600 or z.min() > 6400:
             continue
         colour, bearing, _ = palette[index]
         if 130 <= colour < 201:
@@ -171,4 +171,73 @@ def land_cover(cache, cover, heights):
     atlas = np.zeros((4096, 3072, 3), 'uint8')
     atlas[:1024, :1024] = cv2.resize(cover, (1024, 1024), interpolation=cv2.INTER_AREA)
     atlas[1024:] = field_map(cv2.imread(str(sheet), 0), heights)[:, :, ::-1]
+    # Keep the Windrush crop texture at full resolution. Further south
+    # use the field boundaries only, with the terrain's default meadow.
+    western_fields('windrush', 14000, (-16000, -8500), (-14500, -5000, 6750, 5000), atlas[:1024, 1024:])
+    western_fields('vale', 12000, (-21000, -1500), (-21000, 0, 12000, 10000))
     return atlas
+
+
+def western_fields(name, span, origin, bounds, layer=None):
+    """Trace rural enclosures within the survey bounds on a square OS mosaic."""
+    from paths import MAPS
+
+    sheet = cv2.imread(str(MAPS / f'{name}.webp'), cv2.IMREAD_GRAYSCALE)
+    scale = sheet.shape[1] / span
+    west, north, width, height = bounds
+    paper = cv2.GaussianBlur(sheet, (15, 15), 3)
+    ink = cv2.threshold(cv2.subtract(paper, sheet), 7, 255, cv2.THRESH_BINARY)[1]
+    ink = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((3, 3), 'uint8'))
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(ink)
+    keep = np.maximum(stats[:, 2], stats[:, 3]) > 15
+    keep[0] = False
+    land = np.where(keep[labels], 0, 255).astype('uint8')
+    core = cv2.erode(land, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    contours, _ = cv2.findContours(core, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    if layer is not None:
+        layer.fill(0)
+    edges = []
+    for contour in contours:
+        area = -cv2.contourArea(contour, oriented=True)
+        if not 480 < area < 47000:
+            continue
+        (x, y), (w, h), angle = cv2.minAreaRect(contour)
+        if min(w, h) < 13 or area < w * h * .37:
+            continue
+        # Open up to the original ink without joining across lanes.
+        a, b, u, v = cv2.boundingRect(contour)
+        if a < 4 or b < 4:
+            continue
+        box = np.s_[b-4:b+v+4, a-4:a+u+4]
+        mask = np.zeros_like(land[box])
+        cv2.drawContours(mask, [contour], 0, 255, -1, offset=(4-a, 4-b))
+        for _ in range(2):
+            mask = cv2.dilate(mask, None) & land[box]
+        outlines, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE,
+                                      offset=(a-4, b-4))
+        points = cv2.approxPolyDP(max(outlines, key=cv2.contourArea), 1.6, True)[:, 0]
+        metres = np.rint((points + .5) / scale + origin).astype('int32')
+        uv = (metres - [west, north]) / [width, height]
+        if uv.min() < 0 or uv.max() > 1:
+            continue
+        if name == 'vale':
+            # Keep standards away from the individually plotted gardens.
+            u, v = metres.mean(axis=0)
+            if not (1750 < v < 4550 or -15000 < u < -11600 and v < 1750 or
+                    -12700 < u < -9100 and v > 4550):
+                continue
+        if layer is not None:
+            # OS does not identify the crop or distinguish every fence from a hedge.
+            seed = round(x) * 73856093 ^ round(y) * 19349663
+            colour = 20 + seed % 213
+            bearing = round(((angle + (90 if w > h else 0)) % 180) * 255 / 180)
+            poly = np.rint(uv * [2047, 1023]).astype('int32')
+            cv2.fillPoly(layer, [poly], (255, bearing, colour))
+            cv2.polylines(layer, [poly], True, (0, 0, 0), 1)
+        edges.append(np.vstack([metres, metres[0]]).flatten().tolist())
+    with (DATA / f'{name}Boundaries.js').open('w') as out:
+        out.write(f'// NLS OS 25-inch {name.title()} mosaic. Inferred hedges from prepare_fields.py.\n')
+        out.write(f'export const {name}Boundaries=[\n')
+        for edge in edges:
+            out.write(json.dumps(edge, separators=(',', ':')) + ',\n')
+        out.write(']\n')

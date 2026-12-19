@@ -318,7 +318,7 @@ export function dukeHumfrey(s){
   stalls(f,art)
   artsEnd(f,art)
   seldenEnd(f,art)
-  libraryAisles(f.free)
+  libraryAisles(f)
   for(const k of sides)libraryStairs(placed(f,0,0,0,-libraryLevel),k)
   art.finish(f)
   f.finish()

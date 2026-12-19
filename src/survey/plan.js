@@ -1,6 +1,76 @@
+import {canalBanksRoads} from './canalBanks.js'
+import {northCanalRoads} from './northCanal.js'
+import {highRoads as kidlingtonHighRoads} from './kidlingtonHigh.js'
+import {begbrokeRoads} from './begbroke.js'
+import {cassingtonRoads,cassingtonPaths} from './cassington.js'
+import {yarntonRoads} from './yarnton.js'
+import {townRoads} from './abingdonApproach.js'
+import {marketPlaceRoads} from './abMarket.js'
+import {abbeyRoads} from './abAbbey.js'
+import {helenRoads} from './abHelen.js'
+import {abWestRoads} from './abWest.js'
+import {wortonRoads} from './worton.js'
+import {kidlingtonRoads} from './kidlington.js'
+import {eatonRoads} from './eatonRoads.js'
+import {gosfordLaneRoads} from '../districts/north/gosfordLane.js'
+import {cherwellBoatsRoads} from '../districts/north/cherwellBoats.js'
+import {coteFarmRoads} from '../districts/north/coteFarm.js'
+import {cuttesloweRoads} from '../districts/north/cutteslowe.js'
+import {southfieldFarmRoads} from '../districts/north/southfieldFarm.js'
+import {oxfordRoadCopseRoads} from '../districts/north/oxfordRoadCopse.js'
+import {churchRoads as kidlingtonChurchRoads} from './kidlingtonChurch.js'
+import {greenRoads} from './kidlingtonGreen.js'
+import {wolvercotRoads} from './wolvercot.js'
+import {westEndRoads} from './westEndYards.js'
+import {woodGreenRoads} from './woodGreen.js'
+import {crawleyNorthTracks} from './crawleyNorth.js'
+import {towerTracks} from './towerFields.js'
+import {curbridgeRoads,outskirtsPaths} from './curbridge.js'
+import {ducklingtonTracks} from './ducklingtonOuter.js'
+import {crawleyRoads} from './crawleyMill.js'
+import {upperWindrushRoads} from './upperWindrush.js'
+import {burfordRoadLinks,burfordWalks} from './burfordRoad.js'
+import {burfordRoads} from './burford.js'
+import {burfordLanes} from './burfordLanes.js'
+import {minsterLovellRoads,minsterLovellPaths} from './minsterLovell.js'
+import {towerHillRoads} from './towerHill.js'
+import {windrushPaths} from './windrushFields.js'
+import {witneyBackRoads} from './witneyBacks.js'
+import {witneyMillRoads} from './witneyMills.js'
+import {coggesRoads} from './cogges.js'
+import {witneySouthRoads} from './witneySouth.js'
+import {eynshamRoads} from './eynsham.js'
+import {freelandRoads} from './freeland.js'
+import {northLeighRoads} from './northLeigh.js'
+import {leighFieldRoads} from './leighFields.js'
+import {eynshamParkRoads} from './eynshamPark.js'
+import {longHanboroughRoads} from './longHanborough.js'
+import {churchHanboroughRoads} from './churchHanborough.js'
+import {hanboroughRoads} from './hanborough.js'
+import {witneyRoads} from './witney.js'
+import {ducklingtonRoads} from './ducklington.js'
+import {woodstockTownRoads} from './woodstockTown.js'
+import {bladonSouthRoads} from './bladonSouth.js'
+import {blenheimFringeRoads} from './blenheimFringe.js'
+import {blenheimRoads} from './blenheim.js'
+import {thruppPaths} from './thruppCanal.js'
+import {bladonRoads} from './bladon.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {backboneRoads} from '../districts/west/backbone.js'
 import {villageRoads} from './southHinkseySurvey.js'
+import {horspathRoads} from './horspath.js'
+import {cowleyVillageRoads} from './cowleyVillage.js'
+import {iffleyRoads} from './iffley.js'
+import {forestHillRoads} from './forestHill.js'
+import {southeastRoads} from './southeast.js'
+import {valeRoads} from './vale.js'
+import {standlakeRoads} from './standlake.js'
+import {bamptonRoads} from './bampton.js'
+import {southmoorRoads} from './southmoor.js'
+import {quarryRoads} from './quarry.js'
+import {elsfieldRoads} from './elsfield.js'
+import {woodeatonRoads} from './woodeaton.js'
+import {oldHeadingtonRoads} from './oldHeadington.js'
 import {headingtonRoads} from './headingtonSurvey.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -22,7 +92,7 @@ import {osneyRoads} from '../districts/west/osney.js'
 import {marstonRoads,marstonLink} from './marstonSurvey.js'
 import {parksRoads} from '../university/universityParks.js'
 import {jerichoRoads} from '../districts/west/jericho.js'
-import {waterRoads} from './canalSurvey.js'
+import {waterRoads,isisPaths} from './canalSurvey.js'
 import {gilesRoads} from './gilesSurvey.js'
 import {highNorthRoads} from '../districts/central/highNorth.js'
 import {highSouthRoads} from '../districts/central/highSouth.js'
@@ -39,7 +109,31 @@ import {world,southRoads} from './southRoads.js'
 
 // The survey is the common space for road surfaces, footprint exclusion,
 // walking and the printed sheet.
-export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...northOxfordRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads,...plainRoads,...plainWestRoads,
+export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...northOxfordRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...canalBanksRoads,...northCanalRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads,...plainRoads,...plainWestRoads,...bladonRoads,...wolvercotRoads,...witneyRoads,
+  ...begbrokeRoads,
+  ...cassingtonRoads,
+  ...yarntonRoads,
+  ...townRoads,...marketPlaceRoads,...abbeyRoads,...helenRoads,...abWestRoads,
+  ...wortonRoads,
+  ...kidlingtonRoads,...kidlingtonChurchRoads,...kidlingtonHighRoads,...greenRoads,
+  ...eatonRoads,...gosfordLaneRoads,...cherwellBoatsRoads,...coteFarmRoads,
+  ...cuttesloweRoads,...southfieldFarmRoads,...oxfordRoadCopseRoads,
+  ...horspathRoads,
+  ...cowleyVillageRoads,
+  ...iffleyRoads,
+  // West bank towpath, OS SP5203 parcels 35, 33 and 31, to Iffley Halt.
+  [[[1486,3257],[1479,3298],[1472,3340],[1468,3385],[1468,3420],[1467,3446],
+    [1457,3470],[1438,3500],[1417,3535],[1406,3554],[1404,3591],[1413,3636],
+    [1419,3704],[1404,3730],[1380,3713]],2.2,false],
+  ...forestHillRoads,
+  ...southeastRoads,
+  ...valeRoads,...standlakeRoads,...bamptonRoads,...southmoorRoads,
+  ...quarryRoads,...elsfieldRoads,...woodeatonRoads,...oldHeadingtonRoads,
+  ...freelandRoads,...northLeighRoads,...leighFieldRoads,...eynshamParkRoads,
+  ...eynshamRoads,...longHanboroughRoads,...churchHanboroughRoads,...hanboroughRoads,
+  ...curbridgeRoads,...ducklingtonTracks,...towerTracks,...crawleyNorthTracks,
+  ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,
+  ...witneySouthRoads,...witneyMillRoads,...witneyBackRoads,...westEndRoads,...woodGreenRoads,...crawleyRoads,...upperWindrushRoads,...windrushPaths,...towerHillRoads,...coggesRoads,...woodstockTownRoads,...ducklingtonRoads,...bladonSouthRoads,...thruppPaths,...blenheimRoads,
   [[[41,227],[44,244],[66,254],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
   [[[140.8,218],[133,220],[97,235],[78,243],[59,250]],2.1,false],
   [[[146.9,234],[131,239]],2.1,true],
@@ -75,8 +169,9 @@ southRoads(street=>streets.push(street))
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
-streets.push(...grovePaths)
-export const roads=[...roadSurfaces,...grovePaths.map(projectRoad)]
+const walks=[...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths]
+streets.push(...walks)
+export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]
 
 export function traceBuildings(scene,blocks){

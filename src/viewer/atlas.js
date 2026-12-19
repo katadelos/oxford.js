@@ -2,14 +2,14 @@ import {grid,world} from '../survey/southRoads.js'
 import {illustrationMap} from './illustration.js'
 import {landmarks,illustration} from './landmarks.js'
 
-export function atlas(places,visit){
+export function atlas(places,visit,stations){
   const $=id=>document.getElementById(id)
   const page=$('atlas'),pins=$('pins'),input=$('find').querySelector('input'),results=$('results')
   const choice=$('choice'),go=choice.querySelector('button'),you=$('you')
   const simplify=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
   const entries=places.map(([name,x,z],i)=>{
     const [a,b]=grid(x,z)
-    return {name,i,a,b,key:simplify(name)}
+    return {name,i,a,b,key:simplify(name),station:stations.includes(places[i])}
   })
   const featured=[]
   for(const [name,kind,label] of landmarks){
@@ -20,9 +20,13 @@ export function atlas(places,visit){
     if(label)place.alias=simplify(label)
     featured.push(place)
   }
+  for(const p of entries)if(p.station&&!p.art){
+    p.art=illustration('train')
+    featured.push(p)
+  }
   const others=entries.filter(p=>!p.art)
   const pointers=new Map()
-  let fare,trip
+  let fare,trip,railway
   let centreX,centreY,zoom,here,selected,draw,frame,dragged
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
   function redraw(){
@@ -32,8 +36,8 @@ export function atlas(places,visit){
     frame=0
     if(!page.open)return
     const w=page.clientWidth,h=page.clientHeight
-    centreX=clamp(centreX,-3550,3400)
-    centreY=clamp(centreY,-3050,3350)
+    centreX=clamp(centreX,-26700,8350)
+    centreY=clamp(centreY,-11500,11000)
     draw(centreX,centreY,zoom,w,h)
     const small=w<621||h<431
     const art=clamp(68*Math.sqrt(zoom/.55),small?34:44,small?58:83)
@@ -47,7 +51,7 @@ export function atlas(places,visit){
       .map(el=>el.getBoundingClientRect()).filter(r=>r.width)
     const buttons=[]
     const ctx=page.querySelector('canvas').getContext('2d')
-    if(fare&&selected&&trip){
+    if(trip){
       ctx.save()
       ctx.beginPath()
       for(const [x,z] of trip.points){
@@ -57,6 +61,12 @@ export function atlas(places,visit){
       ctx.lineCap=ctx.lineJoin='round'
       ctx.lineWidth=7;ctx.strokeStyle='#fff3d3';ctx.stroke()
       ctx.lineWidth=3.4;ctx.strokeStyle='#a33e27';ctx.stroke()
+      if(railway)for(const {a,b} of railway){
+        ctx.beginPath()
+        ctx.arc(w/2+(a-centreX)*zoom,h/2+(b-centreY)*zoom,4.5,0,2*Math.PI)
+        ctx.fillStyle='#fff3d3';ctx.fill()
+        ctx.lineWidth=2;ctx.stroke()
+      }
       ctx.restore()
     }
     function place(p){
@@ -67,31 +77,48 @@ export function atlas(places,visit){
       if(p.name==='Bodleian')y-=Math.max(0,(art+25)*.32+15-20*zoom)
       if(p.name==='Radcliffe Camera')y+=Math.max(0,(art+25)*.68+10-117*zoom)
       if(x<0||y<0||x>w||y>h)return
-      const title=p.label||p.name
+      const stop=railway?.includes(p)
+      const title=stop?p.name.replace(/ [Ss]tation$/,''):p.label||p.name
       ctx.font='bold '+(p.art?(small?14:16):13)+'px Georgia'
       const half=Math.max(p.art?art*.65:0,ctx.measureText(title).width/2+10)
       const height=p.art?art+25:42
-      const top=y-height*.68,bottom=top+height,left=x-half,right=x+half
-      if(p!==selected&&(top<10||left<10||right>w-10||bottom>h-10||
-        bounds.some(r=>left<r.right+6&&right>r.left-6&&top<r.bottom+5&&bottom>r.top-5)))return
-      bounds.push({left,right,top,bottom})
+      const anchor=stop?clamp(x,half+11,w-half-11):x
+      const left=anchor-half,right=anchor+half
+      // In a narrow view three branch stops can fall within the width
+      // of a single name. Stagger the labels and lead back to the track.
+      const hereNow=stop&&Math.hypot(here[0]-p.a,here[1]-p.b)*zoom<18
+      const shifts=stop?(hereNow?[1,-1,2,-2]:[0,-1,1,-2,2,-3,3]):[0]
+      const top=shifts.map(k=>y-height*.68+k*(height+8)).find(t=>p===selected||
+        t>=10&&left>=10&&right<=w-10&&t+height<=h-10&&
+        !bounds.some(r=>left<r.right+6&&right>r.left-6&&t<r.bottom+5&&t+height>r.top-5))
+      if(top===undefined)return
+      bounds.push({left,right,top,bottom:top+height})
+      if(stop&&Math.abs(y-top-height*.68)>1){
+        ctx.beginPath()
+        ctx.moveTo(x,y)
+        ctx.lineTo(anchor,top+height*.5)
+        ctx.strokeStyle='#7c4c31';ctx.lineWidth=1.2;ctx.stroke()
+      }
       if(!p.el){
         const el=p.el=document.createElement('button')
         if(p.art)el.innerHTML=p.art
         else el.className='minor'
         const text=document.createElement('span')
-        text.textContent=title
         el.append(text)
         el.onclick=e=>{if(!dragged||!e.detail)choose(p)}
       }
+      if(p.el.lastChild.textContent!==title)p.el.lastChild.textContent=title
       p.el.classList.toggle('chosen',selected===p)
-      p.el.style.left=x+'px'
+      p.el.style.left=anchor+'px'
       p.el.style.top=(top+height/2)+'px'
       buttons.push(p.el)
     }
     if(selected)place(selected)
-    for(const p of featured)if(p!==selected)place(p)
-    if(zoom>.74||buttons.length<5)for(const p of others)if(p!==selected)place(p)
+    if(railway)for(const p of railway)if(p!==selected)place(p)
+    if(!railway||zoom>.19){
+      for(const p of featured)if(p!==selected&&!railway?.includes(p))place(p)
+      if(zoom>.74||buttons.length<5)for(const p of others)if(p!==selected)place(p)
+    }
     const focus=document.activeElement
     pins.replaceChildren(...buttons)
     if(pins.contains(focus))focus.focus({preventScroll:true})
@@ -106,9 +133,9 @@ export function atlas(places,visit){
   function choose(p){
     dismiss()
     selected=p
-    trip=fare?.plan(p)
+    if(fare)trip=fare.plan(p)
     go.disabled=!!fare&&!trip
-    go.textContent=fare?'Drive here':p.name==='Oxford station'?'To platform':travel
+    go.textContent=fare?'Drive here':p.station&&travel==='Visit'?'To platform':travel
     let text=p.name
     if(fare){
       text+=trip?' · '+Math.ceil(trip.length)+' m':' · Already nearby'
@@ -140,7 +167,7 @@ export function atlas(places,visit){
   }
   $('locate').onclick=locate
   function search(){
-    const q=simplify(input.value)
+    const q=simplify(input.value).replace(/^horsepath/,'horspath')
     const score=p=>p.alias?.includes(q)?p.alias.indexOf(q):p.key.indexOf(q)
     const matches=q?entries.filter(p=>score(p)>=0).sort((a,b)=>score(a)-score(b)):featured
     results.replaceChildren()
@@ -183,7 +210,7 @@ export function atlas(places,visit){
     redraw()
   }
   function magnify(factor,x=0,y=0){
-    const next=clamp(zoom*factor,.085,6)
+    const next=clamp(zoom*factor,railway ? .012 : .085,6)
     centreX+=x*(1/zoom-1/next)
     centreY+=y*(1/zoom-1/next)
     zoom=next
@@ -232,6 +259,7 @@ export function atlas(places,visit){
         return
       }
       selected=null
+      if(fare)trip=null
       choice.hidden=true
       redraw()
     }
@@ -242,13 +270,13 @@ export function atlas(places,visit){
     dismiss()
     results.replaceChildren()
     // Drop the town's print paths and paper texture while travelling.
-    draw=trip=fare=null
+    draw=trip=fare=railway=null
     page.querySelector('canvas').width=0
     $('view').focus()
   }
   addEventListener('resize',()=>{if(page.open)redraw()})
   let travel
-  return {get open(){return page.open},show(position,flying,booking=null){
+  return {get open(){return page.open},show(position,flying,booking=null,itinerary){
     fare=booking?{plan:p=>{const [x,z]=world(p.a,p.b);return booking.plan({x,z,name:p.name})},book:booking.book}:null
     here=grid(position.x,position.z)
     selected=null
@@ -257,6 +285,16 @@ export function atlas(places,visit){
     travel=flying?'Fly here':'Visit'
     centreX=420;centreY=210
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
+    if(itinerary&&!fare&&!flying){
+      trip=itinerary
+      railway=trip.stops.map(view=>entries[places.indexOf(view)])
+      const points=trip.points.map(([x,z])=>grid(x,z))
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+      const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...ys),south=Math.max(...ys)
+      centreX=(west+east)/2;centreY=(north+south)/2
+      zoom=Math.max(.012,Math.min((innerWidth-175)/(east-west),(innerHeight-245)/(south-north)))
+      $('mapHint').textContent=railway[0].name+' → '+railway.at(-1).name
+    }
     draw=illustrationMap(page.querySelector('canvas'))
     page.showModal()
     redraw()

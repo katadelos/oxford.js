@@ -31,7 +31,7 @@ export function footplate(f){
 }
 
 // Dial markings and readings are illustrative.
-function gauge(f,x,y,r,limit,value){
+export function gauge(f,x,y,r,limit,value,z=-2.545){
   const image=document.createElement('canvas')
   image.width=image.height=256
   const g=image.getContext('2d')
@@ -66,12 +66,12 @@ function gauge(f,x,y,r,limit,value){
   const map=new T.CanvasTexture(image)
   map.colorSpace=T.SRGBColorSpace
   const face=new T.Mesh(new T.CircleGeometry(r*.92,32),new T.MeshBasicMaterial({map,color:'#c3ab88'}))
-  face.position.set(x,y,-2.545)
+  face.position.set(x,y,z)
   face.rotation.y=pi
   f.add(face)
-  f.cyl(x,y,-2.433,r*.52,r*.52,.146,iron,16,0,pi/2)
-  f.cyl(x,y,-2.501,r,r,.082,brass,32,0,pi/2)
-  f.cyl(x,y-r-.028,-2.479,.018,.018,.072,brass,8)
+  f.cyl(x,y,z+.112,r*.52,r*.52,.146,iron,16,0,pi/2)
+  f.cyl(x,y,z+.044,r,r,.082,brass,32,0,pi/2)
+  f.cyl(x,y-r-.028,z+.066,.018,.018,.072,brass,8)
 }
 
 function backhead(f){

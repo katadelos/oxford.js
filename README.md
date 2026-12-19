@@ -10,7 +10,12 @@ See the [research guide](research_material/README.md) for historical maps, photo
 
 ## Build and run
 
-Run these commands from the project root with Make and Python 3.10 or later. The viewer build uses the Python standard library and the supplied assets. It works offline.
+Run these commands from the project root with Make and Python 3.10 or later. `make build` also uses Node.js 22.12 or later and Playwright Chromium to prepare terrain and street tiles for both desktop and mobile. Install the local modelling dependencies once for offline builds.
+
+```sh
+npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
+```
 
 | Command | Result |
 | --- | --- |
@@ -18,13 +23,19 @@ Run these commands from the project root with Make and Python 3.10 or later. The
 | `make build` | Open `dist/index.html` directly for offline use or serve `dist/pages/` over HTTP. |
 | `make clean` | Remove both generated builds. |
 
-Edit the root `index.html` and its source modules. Both builds embed the JavaScript modules in the page. The hosted site fetches terrain and ground cover at startup and loads OS sheets when you open the OS map. The standalone file includes terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
+Edit the root `index.html` and its source modules. The hosted site fetches the compressed JavaScript bundle and the selected terrain grid in parallel, loads ground cover at startup and loads OS sheets when you open the OS map. The standalone file embeds the modules, terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
+
+The hosted viewer loads prebuilt streets around the starting viewpoint, including Oxford, Witney and the outlying towns. Mobile and desktop use separate geometry budgets. Buildings, hedgerows, paving, planting, lighting and collision data are prepared during the build. A background worker unpacks nearby tiles. Selecting a destination keeps its streets loaded through landing. Distant tiles are released and can be fetched again on the return journey.
+
+Each build puts the viewer modules, terrain and street tiles in a matching `world-…` directory. Serve the entire contents of `dist/pages/` together. To keep open tabs working across builds, retain their world directories while those tabs are in use.
+
+The hosted viewer keeps a 20 m relief map for the horizon. It streams pregraded 4 m samples in 1,024 m tiles around the current view, ahead of the flyer and at the destination. The CPU and GPU use the same tile layout, with 48 reusable slots on touch devices and 64 on desktop. Direct links such as `#witney` and `#carfax` reserve the local ground before the first frame. Use `?world=full#witney` to load all street geometry upfront. The source viewer and the single-file download build streets locally from the full survey.
 
 On mobile, tap the down chevron to collapse the bottom toolbar. The map stays in the bottom-right corner. Tap the up chevron to restore the toolbar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
 
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K on desktop and draws finer detail farther away. High and both Performance modes adjust resolution to frame times.
 
-Phones and tablets start in **Performance (fast)**. From a central street, you can explore while the outer districts finish loading. Jumping directly to an outlying destination loads those districts before the view opens. It keeps lamp glow on the snow, shortens the street-level view and skips individual lamp shadows. Choose **Performance** for longer views, sharper shadows and denser snowfall. All mobile modes use smaller maps, omit the finest architectural fittings and limit the resolution of the scene and shadows to reduce memory use.
+Phones and tablets start in **Performance**, with longer views, individual lamp shadows and denser snowfall. From a central street, you can explore while the outer districts finish loading. **Performance (fast)** keeps lamp glow on the snow, shortens the street-level view and skips individual lamp shadows. All mobile modes use smaller maps, omit the finest architectural fittings and limit the resolution of the scene and shadows to reduce memory use.
 
 The viewer starts with **Northern Lights** and **Snow**. Look toward the northern skyline for the brightest curtains, or choose **Clear** for an unobstructed sky. Choosing another time of day turns the lights off. Re-enable **More controls → Northern Lights** to return to night while keeping the selected weather.
 
@@ -123,17 +134,33 @@ Drivers keep left and can overtake on the right when the road is wide and straig
 
 The carriage designs draw on [High Street in 1905](https://www.oxfordhistory.org.uk/high/history/transport_1905.html) and the [National Trust Carriage Museum guide](https://www.devonmuseums.net/includes/documents/The%20National%20Trust%20Carriage%20Museum%20Guide.pdf). The stands follow accounts of the [Broad Street cabmen’s shelter](https://www.oxfordhistory.org.uk/broad/history/cabmen_shelter.html) and [Jesse Barguss’s cabs in St Giles and at the station](https://www.oxfordhistory.org.uk/stsepulchre/burials/barguss_jesse_eliza.html). Exact stopping positions, routes and availability of private carriages for hire are illustrative.
 
+## Working the Oxford Canal locks
+
+Choose **Isis Lock**, **Wolvercot Lock**, **Duke's Lock**, **Duke's Cut Lock**, **Kidlington Green Lock** or **Roundham Lock**. Narrowboats travel and work the locks automatically. In Walk or Orbit near a chamber, press **L** or choose **Work lock** to take over. The boatman continues to steer.
+
+Use **1** for the upper gate, **2** for the lower gate, **↑** to fill and **↓** to empty. **Space** carries out the highlighted action. Match the water level to the arriving boat, open its gate and wait for the boat to enter. Close the gate, change the level, then open the far gate. The controls prevent moving a gate against a head of water or across a passing boat. When the lock is idle, **N** advances canal traffic to the next arrival. **L**, **Esc** or moving away returns control to the keeper.
+
+The reconstruction follows the OS 25-inch plans and the [Oxford Canal Conservation Area Appraisal](https://modgov.cherwell.gov.uk/documents/s14045/Appendix%201%20-%20Oxford%20Canal%20Conservation%20Area%20Appraisal.pdf). Traffic, cargo and mooring positions are illustrative. The lock cycle is accelerated and the river level at Duke's Cut is fixed.
+
 ## Riding the Great Western Railway
 
-Choose **Train** (**T**) or **Oxford station** to start on the west platform with a train ready to board. Walk through an open door or choose **Board train** (**B**). The train leaves automatically, reverses near each end of the 5.94 km line and stops at Oxford in both directions. Choose **Alight** at Oxford to step back onto the platform. If the train is away, **Next train** skips the wait.
+Choose **Train** (**T**) to go to Oxford. The service selector shows the destination and train number. The line beneath the departure time lists the intermediate stops. **Next train** takes you to the correct platform and skips the wait. Use the place menu or the atlas to start at any of the stations.
 
-Walk with **WASD** or the touch stick and drag to look around. Follow the side corridor through all three carriages. Use the highlighted action (**E**) to sit down, stand up or open a lavatory. At either end, face the end door and choose **Open engine door**, then **Enter cab**. The cab view moves you across the coal bunker to the footplate. **R** operates the second door or gate control when shown. **C** switches between the interior and an outside view. **Orbit** leaves the train camera.
+| From Oxford to | Intermediate stops | Train |
+| --- | --- | --- |
+| Blenheim & Woodstock | Wolvercot Platform, Kidlington | Steam railmotor 93 |
+| Handborough | Yarnton | Small Prairie 2161 with three Dean corridor thirds |
+| Witney | Yarnton, Eynsham, South Leigh | Small Prairie 2164 with two Dean corridor thirds |
+| Horsepath Halt | Hinksey Halt, Abingdon Road Halt, Iffley Halt, Littlemore, Garsington Bridge Halt | Steam railmotor 92 |
+| Radley | Hinksey Halt, Abingdon Road Halt | Steam railmotor 94 |
 
-Passengers leave and board at Oxford, take their seats and occasionally walk between carriages. Choosing **Sit down** leaves room for passengers sharing the bench.
+For Abingdon, take **Radley for Abingdon** from Oxford. At Radley choose **Change for Abingdon** and board railmotor 95 in the bay. It runs directly to Abingdon. On the return trip choose **Change for Oxford** at Radley. The [Abingdon branch history](https://culhamticketoffice.co.uk/about/history2.html) records a short railmotor trial. Its date, the cars used and the connection times here are illustrative.
 
-The whistle sounds before departure and on approach to Oxford. Press **H** aboard or choose **Whistle** in either cab to sound it yourself. Carriages muffle the engines, wheels and sounds from outside. Switch off **More controls → Train sounds** to mute the railway separately.
+Walk through an open door or choose **Board train** (**B**). Trains leave automatically. **Depart** skips the rest of a stop and **Next stop** skips the running time. Both advance all services together. Open **Map** (**G**) on the platform or aboard to see your route. Choose **Alight** (**B**) while the doors are open to explore or change trains. Stay aboard for the return journey. At the ends of the service the tank engines uncouple and run round their coaches, while the railmotors change driving ends.
 
-The early 1908 reconstruction pairs GWR small Prairie tanks with Dean C8 corridor thirds. The train formation, timetable and reversals on one track are illustrative. The [Oxford district railmotor services](https://www.culhamticketoffice.co.uk/bits/lost.html) used different stock. The route follows the OS plans with gradients estimated from Environment Agency terrain profiles. The precise historical levels, pointwork, cab and carriage fittings are uncertain.
+Use **WASD** or the touch stick to walk and drag to look around. **E** performs the first action shown, **R** the second. Sit down, visit the cab, explore the corridor carriages or follow the engine as it runs round. **C** switches between the interior and the outside view. **Orbit** leaves the train camera. **H** sounds the whistle. **More controls → Train sounds** mutes the railway separately.
+
+The summer 1912 interpretation draws on the [GWR Magazine account of Oxford district motor services](https://www.culhamticketoffice.co.uk/bits/lost.html), [preserved railmotor 93](https://didcotrailwaycentre.org.uk/article.php/84/93-steam-railmotor), OS 25-inch plans and Environment Agency terrain profiles. Train allocations, stopping patterns, running times, semaphore releases and run-round moves are illustrative. Services turn at the limits of the passenger simulation. Historic gradients, lost buildings, pointwork and some interior fittings are estimates.
 
 ## Flying over Oxford
 
@@ -149,7 +176,7 @@ On a touchscreen, move the left stick up or down to lift off or descend and side
 
 On a keyboard, hold **E** or **Space** to lift off. Use **W/S** for forward and reverse, **A/D** to turn, **Shift** for extra speed and **Q** to descend. Release the controls to hover. Press **C** to switch cameras and **Escape** to return to orbit.
 
-Choose a destination while aboard to fly there on autopilot. The aircraft lands on nearby open ground or hovers at an aerial viewpoint. Choose **Land** or press **L** for an assisted landing near your current position. Once grounded, choose **Walk** to step out or take off again.
+Choose a destination while aboard to fly there on autopilot. To fly from Witney to Oxford, choose **Fly**, open **Map**, search for **Carfax** and choose **Fly here**. Select **Witney** for the return trip. Long flights speed up during cruise. The aircraft lands on nearby open ground or hovers at an aerial viewpoint. Choose **Land** or press **L** for an assisted landing near your current position. Once grounded, choose **Walk** to step out or take off again.
 
 During automatic flight, the right stick looks around for as long as you like. Hold the left stick off centre for five continuous seconds to take control. Returning it to centre resets the countdown. **Cancel** or a flight key takes control immediately.
 
@@ -177,7 +204,7 @@ The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for push
 - `src/colleges/`, `src/university/` and `src/union/` contain the college models, university buildings and gardens, and Oxford Union.
 - `src/districts/` groups streets, neighbourhoods and landmarks by area. The south and west modules assemble their respective areas.
 - `src/landscape/`, `src/water/` and `src/activity/` contain terrain, planting, surfaces, waterways, people and traffic.
-- `src/rail/` contains the railway alignment, rolling stock and passenger controls. The station, tracks and railway earthworks are in `src/districts/west/railStation.js`.
+- `src/rail/` contains the railway routes, timetable, signals, rolling stock, passenger controls and branch earthworks. `src/districts/west/railStation.js` builds Oxford station and lays the tracks between the district stations.
 - `src/core/`, `src/lighting/` and `src/viewer/` contain scene construction, rendering, lighting, controls and map comparison.
 - `src/survey/` holds registered geometry and street plans. `src/data/` holds generated plots, terrain metadata and the losslessly compressed terrain grids in `terrain.bin`. `assets/maps/` holds the map plates and ground cover.
 - `lib/` contains Three.js and its MIT licence.

@@ -217,12 +217,17 @@ export function gradeOsney(){
 const brick='#a1593d',red='#8d4837',stock='#ba9162',cream='#e8d7b9',ash='#c9b596',iron='#303335',slate='#565459',glass='#394849'
 const paint=['#303d38','#513029','#32424c','#774438','#405147','#53322f']
 const both=[-1,1],pi=Math.PI
-export function osney(s){
+export function* osney(s){
   frideswide(s)
+  yield
   osneyCemetery(s)
+  yield
   osneyFrontages(s)
+  yield
   osneyMill(s)
+  yield
   botleyWest(s)
+  yield
   tumblingBay()
   let seed=1851
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -403,9 +408,13 @@ export function osney(s){
       i+=m
     }
   }
+  yield
   osneyEast(s,row)
+  yield
   osneyBridgeStreet(s,row)
+  yield
   osneySouth(s,row)
+  yield
   osneyWest({row,frontage,shell,sash,door,stack})
 
   // The last four numbers, when present, are the two rear boundary corners.
@@ -452,6 +461,7 @@ export function osney(s){
     [-435.2,265.3,-434.4,284.8,3,brick,6.05,8.79],
     [-434.9,297.4,-433.6,320.8,4,stock,5.87,9.19]
   ]
+  yield
   for(const house of houses)row(...house)
   // Twenty Pound Meadow, allotted from 1890. The three track boundaries
   // are on the survey. The vegetable strips and timber huts are inferred.
@@ -515,8 +525,10 @@ export function osney(s){
   }
   // Keep the established Osney gardens and subsequent tree choices stable.
   const savedSeed=seed
+  yield
   meadowPlots(allotments)
   seed=savedSeed
+  yield
   const soil=new T.BufferGeometry()
   soil.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   soil.setAttribute('color',new T.Float32BufferAttribute(colours,3))
@@ -526,6 +538,7 @@ export function osney(s){
   gardens.receiveShadow=true
   s.add(gardens)
 
+  yield
   row(-665.36,261.84,-649.83,260.05,2,ash,6.24,10.76,'band')
   function works(a,b,A,B,d,h,n,material=red){
     const g=frontage(a,b,A,B),w=Math.hypot(A-a,B-b)

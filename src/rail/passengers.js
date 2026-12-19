@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {aisle,bays,coachFloor,doorZ} from './coach.js'
 
-// Six pairs exchange places at Oxford. Three more travellers per car
+// Up to six pairs exchange at each stop. Three more travellers per car
 // stay aboard, and one walks between compartments during the run.
 export const riderCount=22
 
@@ -18,24 +18,32 @@ export function seatPosition(i,bay,bench,x){
 }
 
 // C8 compartment doors, saloon and seat spacing follow coach.js. The
-// numbers, movements and patterns of boarding at Oxford are illustrative.
-export function passengers(cars,centre,platform,carPoint){
-  platform.updateMatrixWorld()
+// numbers, movements and patterns of boarding are illustrative.
+export function passengers(cars,centre,carPoint,elevation){
+  const platform=new T.Group(),motor=cars.length===1
+  let hand,rise
   const riders=Array.from({length:riderCount},(_,i)=>({
-    x:0,y:0,z:0,heading:0,gait:0,step:i*2.13,sit:0,hidden:false
+    x:0,y:0,z:0,heading:0,gait:0,step:i*2.13,sit:0,hidden:true
   }))
   const world=new T.Vector3()
   let exchange=0,boarding=1,trip=0
-  function arrive(reset=false){
-    exchange=0
-    boarding=reset?1:1-boarding
-    if(reset)trip=0
+  function arrive(stop,since){
+    hand=stop.side
+    platform.position.set(stop.x,stop.y,stop.z)
+    platform.rotation.y=stop.angle
+    platform.updateMatrixWorld()
+    world.set(hand*2.65,0,0).applyMatrix4(platform.matrixWorld)
+    rise=elevation(world.x,world.z)-stop.y
+    exchange=Math.min(12,Math.max(0,since-1))
+    boarding=1-boarding
   }
 
   // A raised footboard between the platform coping and the sill.
   function floor(x){
-    return .514+.094*smoothstep(x,-2.065,-1.86)+.246*smoothstep(x,-1.75,-1.49)
-      +(coachFloor-.854)*smoothstep(x,-1.46,-1.12)
+    x=-Math.abs(x)
+    const step=Math.max(rise,.608),sill=Math.max(step,.854)
+    return rise+(step-rise)*smoothstep(x,-2.065,-1.86)+(sill-step)*smoothstep(x,-1.75,-1.49)
+      +(coachFloor-sill)*smoothstep(x,-1.46,-1.12)
   }
 
   function step(dt,doors,moving,player){
@@ -44,7 +52,7 @@ export function passengers(cars,centre,platform,carPoint){
     let index=0
     function pose(x,z,yaw,sit=0,gait=0){
       const person=riders[index++]
-      const outside=x<=-1.91
+      const outside=x*hand>=1.91
       // Turn sideways to pass in the corridor, taking the opposite edge
       // from the observer. Leave their view clear at the narrow threshold.
       if(player&&!sit&&!outside&&!player.seat){
@@ -77,7 +85,7 @@ export function passengers(cars,centre,platform,carPoint){
     // leaf before the queue advances. Complete the crossing even on the
     // short dwell when the viewer boards immediately.
     for(let i=0;i<cars.length;i++){
-      for(const door of doorZ){
+      for(const door of cars[i].doorZ){
         const z=centre(i)+door,bench=side(i,bays.indexOf(door))
         for(let j=0;j<2;j++){
           const enter=j===boarding
@@ -86,20 +94,22 @@ export function passengers(cars,centre,platform,carPoint){
           const sit=1-smoothstep(t,0,.7)
           const cross=clamp((t-.65)/3.03,0,1)
           const walk=clamp((t-3.68)/1.62,0,1)
-          const x=lerp(seatX,-2.87,cross)
+          const x=lerp(seatX,hand*2.75,cross)
           const localZ=z+bench*hip*sit+(j?1:-1)*walk*1.94
-          let yaw=enter?Math.PI/2:-Math.PI/2
+          let yaw=hand*(enter?-Math.PI/2:Math.PI/2)
           if(t<.66)yaw=bench>0?Math.PI:0
-          if(t>3.68)yaw=t>5.3?Math.PI/2:(j===1)!==enter?0:Math.PI
+          if(t>3.68)yaw=t>5.3?-hand*Math.PI/2:(j===1)!==enter?0:Math.PI
           pose(x,localZ,yaw,sit,smoothstep(t,.49,.88)*(1-smoothstep(t,5.16,5.46)))
         }
       }
       for(const n of steady){
+        if(motor&&n===4)continue
         const k=side(i,n)
         pose(seatX,centre(i)+bays[n]+hip*k,k===1?Math.PI:0,1)
       }
     }
 
+    if(motor)return
     // Walk the length of the rake between two seats. The waiting interval
     // is spent seated. A station stop never strands a walker in a doorway.
     const from=centre(0)+bays[3],to=centre(cars.length-1)+bays[3]

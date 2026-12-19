@@ -1,12 +1,31 @@
+import {yarntonFields} from '../survey/yarntonFields.js'
+import {approachFields,approachTrees} from '../survey/yarntonApproach.js'
+import {woodstockFields,woodstockTrees} from '../survey/woodstockApproach.js'
+import {eynshamFields,eynshamTrees} from '../survey/eynshamApproach.js'
+import {witneyFields,witneyTrees} from '../survey/witneyApproach.js'
+import {northFields,northTrees} from '../survey/oxfordNorthFields.js'
+import {westFields,westTrees} from '../survey/oxfordWestFields.js'
+import {eastFields,eastTrees} from '../survey/oxfordEastFields.js'
+import {southFields,southTrees} from '../survey/oxfordSouthFields.js'
+import {abFields} from '../survey/abFields.js'
+import {kidlingtonFields} from '../survey/kidlingtonFields.js'
+import {hanboroughFields} from '../survey/hanboroughFields.js'
+import {wolvercotFields,wolvercotTrees,openMead} from '../survey/wolvercotFields.js'
+import {wolvercotTree} from '../districts/north/wolvercotTrees.js'
+import {valeBoundaries} from '../data/valeBoundaries.js'
+import {windrushBoundaries} from '../data/windrushBoundaries.js'
+import {burfordFields} from '../survey/burfordFields.js'
+import {thruppFields} from '../survey/thruppFields.js'
 import * as T from 'three'
 import {boundaries} from '../data/fields.js'
 import {onRailway} from '../rail/line.js'
 import {streets} from '../survey/plan.js'
 import {world,angle} from '../survey/southRoads.js'
 import {spatialIndex} from '../core/spatial.js'
-import {inValleyWater} from '../water/valley.js'
+import {inValleyWater,nearestBank} from '../water/valley.js'
 import {fieldTree} from './trees.js'
 import {heightAt} from './terrain.js'
+import {extent} from '../data/heights.js'
 
 // NLS OS 25-inch mosaic, via prepare_fields.py. A mapped division can
 // also be a ditch or fence. Hedge species, gaps and standards are inferred.
@@ -54,24 +73,54 @@ function geometry(positions,colors,normals){
   return geo
 }
 
-export function* farmland(scene,clear){
+export function* farmland(scene,clear,western=false){
   let seed=1906
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const road=lanes(),tiles=new Map()
   const material=new T.MeshLambertMaterial({vertexColors:true})
   const bush=hedge(rand)
-  const {crown,trunk,foliage,bark}=fieldTree
+  // One long crown replaces the six overlapping bushes at field distance.
+  // Keep the grade, planted width, tint and buried skirt of each segment.
+  const ridge=new T.IcosahedronGeometry(1)
+  ridge.scale(.69,1.4,1.22).translate(0,.58,0)
+  const tones=[]
+  for(let i=0;i<ridge.attributes.position.count;i++){
+    const light=.77+.23*ridge.attributes.normal.getY(i)
+    tones.push(light,light,light)
+  }
+  ridge.setAttribute('color',new T.Float32BufferAttribute(tones,3))
+  const {crown,horizonCrown,trunk,foliage,bark}=fieldTree
+  const shapes=[{crown:bush,tints:[0x697c3d]},{crown,trunk,tints:[0x799143],bark:0x635136}]
   const available=(a,b)=>!road(a,b)&&!onRailway(a,b)&&!inValleyWater(a,b)&&clear(a,b)
   function plant(tree,x,y,z,yaw,length,h,d){
     const key=Math.floor(x/560)+100*Math.floor(z/560)
     if(!tiles.has(key))tiles.set(key,[[],[]])
-    tiles.get(key)[tree].push(x,y,z,yaw,length,h,d)
+    const groups=tiles.get(key)
+    groups[tree]??=[]
+    groups[tree].push(x,y,z,yaw,length,h,d)
   }
   let lines=0
-  for(const line of boundaries){
-    if(++lines%64===0)yield
+  // Hand traces fill gaps in the automatic trace. Index only the planted
+  // runs in the Oxford approaches, so a crossing hedge can still join one.
+  const planted=spatialIndex(24),infill=spatialIndex(64)
+  const approaches=western?[witneyFields]:
+    [northFields,westFields,eastFields,southFields,approachFields,woodstockFields,eynshamFields]
+  for(const sheet of approaches)for(const line of sheet){
+    for(let i=2;i<line.length;i+=2){
+      const a=line[i-2],b=line[i-1],x=line[i],z=line[i+1]
+      infill.add(true,Math.min(a,x)-9,Math.min(b,z)-9,Math.max(a,x)+9,Math.max(b,z)+9)
+    }
+  }
+  const sheets=western?[[windrushBoundaries,-14400],[burfordFields,-13380]]:[
+    [boundaries,-5600],[thruppFields,-14400],[hanboroughFields,-14400],[wolvercotFields,-5600],[kidlingtonFields,-14400],[abFields,1900],
+    [valeBoundaries,-1500],[yarntonFields,-14400]
+  ]
+  for(const sheet of approaches)sheets.push([sheet,-14400])
+  for(const [survey,north] of sheets)for(const line of survey){
+    if(++lines%8===0)yield
     const size=.62+rand()*.52
-    let next=15+rand()*95
+    // The smaller Wolvercot gardens have separately mapped trees.
+    let next=survey===wolvercotFields?Infinity:15+rand()*95
     for(let i=2;i<line.length;i+=2){
       const a=line[i-2],b=line[i-1],da=line[i]-a,db=line[i+1]-b
       const length=Math.hypot(da,db),n=Math.ceil(length/13),step=length/n
@@ -79,23 +128,35 @@ export function* farmland(scene,clear){
       for(let j=0;j<n;j++){
         const u=a+da*(j+.5)/n,v=b+db*(j+.5)/n
         const [x,z]=world(u,v)
-        if(x< -6200||x>5800||z< -5600||z>6400)continue
+        if(x<extent[0]||x>9200||z<north||z>12000)continue
         next-=step
         if(!available(u,v)||!available(u-.39*da/n,v-.39*db/n)||!available(u+.39*da/n,v+.39*db/n))continue
-        const y=heightAt(x,z)
+        if(approaches.includes(survey)&&planted.at(u,v)?.some(p=>
+          (p.u-u)**2+(p.v-v)**2<81&&Math.abs(Math.sin(p.yaw-yaw))<.5))continue
+        // Omit false boundaries without moving the random sequence for
+        // all the hedgerows that follow on other sheets.
+        const y=heightAt(x,z),skip=survey===boundaries&&openMead(u,v)
         if(next<=0){
-          const h=7+rand()*8,w=h*(.8+rand()*.45)
-          plant(1,x,y,z,rand()*6,w,h,w)
+          const h=7+rand()*8,w=h*(.8+rand()*.45),turn=rand()*6
+          if(!skip)plant(1,x,y,z,turn,w,h,w)
           next=28+rand()**2*180
         }
-        if(rand()>.035)plant(0,x,y,z,yaw,step,size*(.89+rand()*.22),size+.15)
+        if(rand()>.035){
+          const h=size*(.89+rand()*.22)
+          if(!skip){
+            plant(0,x,y,z,yaw,step,h,size+.15)
+            if(infill.at(u,v))
+              planted.add({u,v,yaw},u-9,v-9,u+9,v+9)
+          }
+        }
       }
     }
   }
   const pose=new T.Object3D(),color=new T.Color()
   function stand(data,kind){
     if(!data.length)return
-    const mesh=new T.InstancedMesh(kind?crown:bush,kind?foliage:material,data.length/7)
+    const form=shapes[kind]
+    const mesh=new T.InstancedMesh(form.crown,kind?foliage:material,data.length/7)
     for(let i=0;i<data.length;i+=7){
       pose.position.fromArray(data,i)
       pose.rotation.y=data[i+3]
@@ -109,29 +170,49 @@ export function* farmland(scene,clear){
       }else pose.rotation.z=0
       pose.updateMatrix()
       mesh.setMatrixAt(i/7,pose.matrix)
-      mesh.setColorAt(i/7,color.setHex(kind?0x799143:0x697c3d).multiplyScalar(.67+.48*rand()))
+      const tint=form.tints[i/7%form.tints.length]
+      mesh.setColorAt(i/7,color.setHex(tint).multiplyScalar(.67+.48*rand()))
     }
     mesh.userData.level=true
     mesh.userData.field=true
+    mesh.userData.horizonShape=kind?horizonCrown:ridge
     mesh.userData.levels=[{range:kind?2700:1700,count:mesh.count}]
     mesh.computeBoundingSphere()
     mesh.castShadow=mesh.receiveShadow=true
     scene.add(mesh)
     if(kind){
-      const stems=new T.InstancedMesh(trunk,bark,mesh.count)
+      const stems=new T.InstancedMesh(form.trunk,bark,mesh.count)
+      if(kind>1)stems.userData.horizonShape=trunk
       stems.instanceMatrix=mesh.instanceMatrix
       stems.userData.level=true
       stems.userData.field=true
       stems.userData.levels=mesh.userData.levels
       stems.boundingSphere=mesh.boundingSphere
       stems.castShadow=stems.receiveShadow=true
-      for(let i=0;i<stems.count;i++)stems.setColorAt(i,color.setHex(0x635136))
+      for(let i=0;i<stems.count;i++)stems.setColorAt(i,color.setHex(form.bark))
       scene.add(stems)
     }
   }
-  for(const groups of tiles.values()){
-    groups.forEach(stand)
-    yield
+  function* draw(){
+    for(const groups of tiles.values()){
+      groups.forEach(stand)
+      groups.length=0
+      yield
+    }
+    tiles.clear()
   }
-  tiles.clear()
+  yield* draw()
+  seed=1905
+  const form={wood:1,orchard:2,pollard:3}
+  shapes.push(wolvercotTree(false),wolvercotTree(true))
+  const plantations=western?[witneyTrees]:
+    [wolvercotTrees,northTrees,westTrees,eastTrees,southTrees,approachTrees,woodstockTrees,eynshamTrees]
+  for(const trees of plantations){
+    for(const [type,a,b,h,w] of trees(rand)){
+      if(!available(a,b)||nearestBank(a,b)?.distance<1)continue
+      const [x,z]=world(a,b)
+      plant(form[type],x,heightAt(x,z),z,rand()*6,w,h,w*(.81+rand()*.36))
+    }
+  }
+  yield* draw()
 }

@@ -31,6 +31,28 @@ def native_crop():
 def extract(key, x, z, w, h):
     raw = cv2.imread(str(MAPS / (key + ".webp")), 0)
     image = cv2.resize(raw, (2 * w, 2 * h), interpolation=cv2.INTER_AREA)
+    # The Woodeaton print has unfilled outlines. Neither fill detector
+    # can distinguish the buildings from the enclosures on this plate.
+    if key == "woodeaton":
+        blank = np.zeros_like(image)
+        return image, blank, blank, np.ones_like(image)
+    # The Berkshire half of the Godstow sheet has brown paper as dark
+    # as grey stipple. Normalise the hatched county sheets to white.
+    if key in ("wolvercot", "godstow", "cassington", "cassbridges", "elsfield", "oldheadington", "quarry"):
+        paper = cv2.GaussianBlur(raw, (0, 0), 9)
+        ink = cv2.divide(raw, paper, scale=231)
+        fill, unknown = oxhatch.hatched_ink(ink, raw.shape[1] / w)
+        mask, unsure = (cv2.resize(field.astype("f"), (2*w, 2*h), interpolation=cv2.INTER_AREA) >= .5
+                        for field in (fill, unknown))
+        if key in ("oldheadington", "quarry"):
+            # The stippled city revision ends just north of Church
+            # Street and through the middle of Headington Quarry.
+            v, u = np.ogrid[:2*h, :2*w]
+            a, b = x + u/2, z + v/2
+            city = (b > -1102 - .011*a) & (a < 4409 + .011*b)
+            mask[city] = building_mask(image)[city]
+            unsure[city] = False
+        return image, mask.astype("B"), (~unsure).astype("B"), unsure.astype("B")
     mask = building_mask(image)
     unsure = np.zeros_like(mask)
     # Protect the northern stipple up to the printed rule on XXXIII.15.
@@ -102,7 +124,7 @@ def reference_stamp(plates):
     sources = [Path(__file__), Path(oxhatch.__file__)]
     if any(name == "college" for name, *_ in plates):
         sources.extend([Path(oxnative.__file__), oxnative.PATH])
-    sources.extend(MAPS / (name + ".webp") for name, *_ in plates if name != "wide")
+    sources.extend(MAPS / (name + ".webp") for name, *_ in plates if name not in ("wide", "windrush", "vale", "woodstock", "kidlington"))
     return tuple((info.st_mtime_ns, info.st_size) for info in map(Path.stat, sources))
 
 

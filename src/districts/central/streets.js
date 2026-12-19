@@ -5,7 +5,7 @@ import {marketYards} from './marketYards.js'
 import * as T from 'three'
 // Frontages are interpreted from Oxford History's Cornmarket listings and
 // Oxford Heritage Walks vol. 2. Trades illustrate the period.
-export function streets() {
+export function* streets() {
   const stone='#c2ae87', ashlar='#d9c8a5', slate='#534f50', wood='#4a3328', cream='#ede1c4', glass='#354044'
   const paints=['#293932','#632e26','#24374a','#514033','#274a45']
   const walls=['#aa6449','#dbc7a3','#ccad87','#90533e','#ddd1bb','#bfa58a','#d4b58e']
@@ -176,10 +176,12 @@ export function streets() {
       x+=w
     }
   }
-  cornmarketWest()
+  yield* cornmarketWest()
+  yield
   // Ship Street, keeping clear of Buol's south party wall at 294.76,193.89.
   shops(330.8,135.6,306.8,142.6,Array.from({length:4},()=>[1,16]))
   shops(307.8,130.4,410.8,99.7,Array.from({length:14},()=>[1,9]))
+  yield
   // Oxford History, Cornmarket old views, 7799 S and 8288, and the
   // view south past Margetts. The bank corner follows the 1901–03 rebuild.
   // Nos 13–15 follow Jenkins, Clarendon Chambers occupier tables.
@@ -229,6 +231,7 @@ export function streets() {
     }
     f.sign(sign,0,3.16,.28,7.7,.62,paints[0],'#f1d395')
   }
+  yield
   marketYards()
   const glazing=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshPhongMaterial({
     color:'#a5bac3',specular:'#eef4f2',shininess:44,transparent:true,depthWrite:false,opacity:.22

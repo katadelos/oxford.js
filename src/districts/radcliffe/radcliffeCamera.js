@@ -7,7 +7,7 @@ import {placed} from '../../core/placement.js'
 // on VI sets the impost, pediments and order. The actual lead roof follows
 // the EA radial profile, including the raised curb beneath the lantern.
 // The seven glazed gates and north stair replace Gibbs's open arcade in 1863.
-export function radcliffeCamera(s,x,z,angle){
+export function* radcliffeCamera(s,x,z,angle){
   const m=site(0,0,x,z,-angle)
   const pi=Math.PI,sides=[-1,1],bay=pi/8
   const wall='#d4b888',stone='#dfc99c',trim='#ebd5a9',shade='#a68b63',joint='#75604b'
@@ -16,19 +16,30 @@ export function radcliffeCamera(s,x,z,angle){
 
   // Cull the basement, order and roof separately. Above the surrounding
   // courts the dome can be visible while the arcades are fully hidden.
-  const bands=Array.from({length:3},()=>({xyz:[],colors:[],index:[]}))
-  const tint=new T.Color()
+  // Write directly into the final attribute format. The dome contains
+  // thousands of quads, all with the same two-triangle index pattern.
+  const bands=Array.from({length:3},()=>({xyz:new Float32Array(12*4096),colors:new Float32Array(12*4096),used:0}))
+  const shades=new Map()
   let yaw=0
   function quad(color,...points){
     const height=(points[0][1]+points[1][1]+points[2][1]+points[3][1])/4
-    const {xyz,colors,index}=bands[height<8?0:height<22?1:2]
-    const i=xyz.length/3,c=Math.cos(yaw),t=Math.sin(yaw)
-    tint.set(color)
-    for(const [u,y,v] of points){
-      xyz.push(c*u+t*v,y,c*v-t*u)
-      colors.push(tint.r,tint.g,tint.b)
+    const band=bands[height<8?0:height<22?1:2]
+    if(band.used===band.xyz.length){
+      for(const key of ['xyz','colors']){
+        const data=new Float32Array(band.used*2)
+        data.set(band[key])
+        band[key]=data
+      }
     }
-    index.push(i,i+1,i+2,i,i+2,i+3)
+    if(!shades.has(color))shades.set(color,new T.Color(color))
+    const tint=shades.get(color),c=Math.cos(yaw),t=Math.sin(yaw)
+    const {xyz,colors}=band
+    for(const [u,y,v] of points){
+      const i=band.used
+      xyz[i]=c*u+t*v;xyz[i+1]=y;xyz[i+2]=c*v-t*u
+      tint.toArray(colors,i)
+      band.used+=3
+    }
   }
   function strip(n,section,color){
     let [p,q]=section(0)
@@ -367,6 +378,7 @@ export function radcliffeCamera(s,x,z,angle){
   // faces advance and retreat at the rusticated corners.
   const perimeter=[]
   for(let i=0;i<16;i++){
+    if(i%2===0)yield
     yaw=i*bay
     const f=placed(m,0,0,yaw,0)
     for(const k of sides)perimeter.push(world(...f.point(k*(i%2?2.96:3.04),i%2?14.82:15.24)))
@@ -387,11 +399,17 @@ export function radcliffeCamera(s,x,z,angle){
   }
   s.footprints.push(perimeter)
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  for(const {xyz,colors,index} of bands){
+  for(const {xyz,colors,used} of bands){
+    yield
     const geometry=new T.BufferGeometry()
-    geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    geometry.setIndex(index)
+    geometry.setAttribute('position',new T.BufferAttribute(xyz.slice(0,used),3))
+    geometry.setAttribute('color',new T.BufferAttribute(colors.slice(0,used),3))
+    const index=used/3>=65536?new Uint32Array(used/2):new Uint16Array(used/2)
+    for(let i=0,j=0;i<used/3;i+=4){
+      index[j++]=i;index[j++]=i+1;index[j++]=i+2
+      index[j++]=i;index[j++]=i+2;index[j++]=i+3
+    }
+    geometry.setIndex(new T.BufferAttribute(index,1))
     geometry.computeVertexNormals()
     const mesh=new T.Mesh(geometry,material)
     mesh.castShadow=mesh.receiveShadow=true

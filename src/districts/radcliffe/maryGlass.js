@@ -16,10 +16,12 @@ const panels={
 
 // Each strip spans the full opening. The stone mullions sit over the
 // joins, and the existing pointed outline cuts the glass to its tracery.
-function glazing(){
+export function* prepareGlass(){
+  if(glassMap)return
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=1024
-  const g=canvas.getContext('2d')
+  const g=canvas.getContext('2d',{willReadFrequently:true})
+  const pixels=new Uint8Array(1024*1024*4)
   const lead='#231d28',gold='#ffcd66',pearl='#f1ebce',ruby='#ce2441',blue='#376ed5',green='#4daf9c'
   function fill(path,colour,width=2){
     g.fillStyle=colour
@@ -88,11 +90,23 @@ function glazing(){
     shade.addColorStop(1,'#100e25cf')
     g.fillStyle=shade;g.fillRect(0,0,100,h)
     g.restore()
+    // Resolve each painted light while its paths are still local. Leaving
+    // the whole canvas deferred makes WebKit rasterise it during flight.
+    const strip=g.getImageData(left+w*i,top,w,h).data
+    for(let row=0;row<h;row++){
+      pixels.set(strip.subarray(row*w*4,(row+1)*w*4),((top+row)*1024+left+w*i)*4)
+    }
+    yield
   }
-  const map=new T.CanvasTexture(canvas)
+  canvas.width=0
+  const map=new T.DataTexture(pixels,1024,1024)
+  map.generateMipmaps=map.flipY=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  return map
+  glassMap=map
 }
 
 let glassMap
@@ -122,7 +136,6 @@ export function churchGlass(){
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.computeVertexNormals()
-    glassMap??=glazing()
     const material=new T.MeshLambertMaterial({map:glassMap,side:T.DoubleSide,vertexColors:true})
     material.defines={LEADED_GLASS:1}
     const windows=new T.Mesh(geometry,material)

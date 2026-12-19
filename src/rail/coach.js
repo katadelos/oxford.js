@@ -2,7 +2,7 @@ import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {placed} from '../core/placement.js'
 
-// Oxford, early 1908. Dean diagram C8 as built with offset gangways.
+// Oxford, 1912. Dean diagram C8 as built with offset gangways.
 // gwrcoaches.org.uk/Clerestories2.shtml, C8 (1893), gives 52 ft × 8 ft 6,
 // 44 ft wheelbase, five compartments, two lavatories and a three-bay saloon.
 // The window groups, end connection and clerestory follow No. 2836 at
@@ -15,21 +15,21 @@ export const bays=Array.from({length:8},(_,i)=>first+i*pitch+(i>=5?lav:0))
 export const lavatoryZ=[-half+lav/2,bays[4]+(pitch+lav)/2]
 export const doorZ=[bays[0],bays[6]]
 
-export function coachFree(x,z,open=false,lavOpen=[]){
-  if(x< -1.045)return open&&x>=-1.70&&doorZ.some(door=>Math.abs(z-door)<.24)
+export function coachFree(x,z,open=false,lavOpen=[],side=-1){
+  if(Math.abs(x)>1.045)return open&&x*side>0&&x*side<=1.7&&doorZ.some(door=>Math.abs(z-door)<.22)
   if(x<=-.565)return true
   if(x<=.47&&lavatoryZ.some((door,i)=>lavOpen[i]>.95&&Math.abs(z-door)<.18))return true
-  return x<=1.04&&bays.some(bay=>Math.abs(z-bay)<.23)
+  return bays.some(bay=>Math.abs(z-bay)<.23)
 }
 
 const both=[-1,1],pi=Math.PI
 const chocolate='#563229',black='#211c1c',ivory='#f6e6bc',gold='#e8b85c',roof='#bbb9b2',
   red='#8c402d',oak='#a66237',teak='#763f24',walnut='#442618',iron='#2c2d30',steel='#626367'
-const glass={fabric:new T.MeshBasicMaterial({transparent:true,opacity:.085,depthWrite:false}),tint:'#aacbd4'}
+export const glass={fabric:new T.MeshBasicMaterial({transparent:true,opacity:.085,depthWrite:false}),tint:'#aacbd4'}
 
 // Keep the fittings in one spatial cell of the scenery workshop. A whole
 // coach moves as a unit, so street-scale culling within it isn't necessary.
-function parts(parent,draw,dusk){
+export function parts(parent,draw,dusk){
   const batch=new T.Group()
   batch.position.set(-2,0,-9)
   parent.add(batch)
@@ -91,7 +91,7 @@ function cloth(canvas){
   map.anisotropy=4
   return {fabric:new T.MeshLambertMaterial({map}),tint:'#ffffff'}
 }
-const moquette=textile()
+export const moquette=textile()
 
 // Hand-tinted views were used in Dean saloon 2511 (Didcot). The motifs
 // and captions here are illustrative, not reproductions of particular prints.
@@ -173,7 +173,7 @@ function carpet(){
 const prints=[landscape(false),landscape(true)],runner=carpet()
 
 
-function bogie(){
+export function bogie(){
   const group=new T.Group()
   parts(group,f=>{
     for(const j of both){
@@ -239,10 +239,11 @@ function clerestory(f){
   }
 }
 
-// Chocolate lower panels, gilt and black mouldings, Indian red droplights.
 // The Locomotive vol. 1 no. 3 (March 1896), cited in
 // gwr.org.uk/liveriescoach1880.html. Assume a pre-1906 repaint retaining
-// the entwined initials. Lettering positions after A. Reynolds' clerestory.
+// the entwined initials on the three-coach set. The shorter local has
+// the 1908 brown repaint (R. Spratt, gwrcoaches.org.uk/Liveries.shtml,
+// S3 at Swindon). Garter and supporters abbreviated at this scale.
 function lettering(monogram){
   const canvas=document.createElement('canvas')
   canvas.width=256;canvas.height=monogram?208:64
@@ -259,31 +260,31 @@ function lettering(monogram){
   return cloth(canvas)
 }
 const crest=lettering(true),third=lettering(false)
-function panel(f,k,z,w,door=false,opaque=false){
-  const x=k*1.245
+function panel(f,k,z,w,brown,door=false,opaque=false){
+  const x=k*1.245,upper=brown?chocolate:ivory,light=brown?chocolate:red
   f.box(x,1.58,z,.095,.84,w,chocolate)
-  f.box(x,3.139,z,.095,.342,w,ivory)
+  f.box(x,3.139,z,.095,.342,w,upper)
   for(const y of [1.225,1.779,1.963,3.023,3.265]){
     f.box(k*1.298,y,z,.024,.037,w,black)
-    if(y<2)f.box(k*1.313,y,z,.009,.012,w,gold)
+    if(y<2||brown)f.box(k*1.313,y,z,.009,.012,w,gold)
   }
   f.box(k*1.189,1.602,z,.042,.842,w,teak)
   f.box(k*1.189,3.13,z,.042,.339,w,oak)
   for(const j of both){
     const post=z+j*(w/2-.045)
-    f.box(x,2.48,post,.098,.991,.09,ivory)
-    f.box(k*1.246,2.48,post-j*.046,.112,.984,.037,red)
+    f.box(x,2.48,post,.098,.991,.09,upper)
+    f.box(k*1.246,2.48,post-j*.046,.112,.984,.037,light)
     f.box(k*1.185,2.48,post,.038,.985,.093,teak)
     f.box(k*1.299,2.534,z+j*(w/2-.011),.022,1.512,.022,black)
     f.box(k*1.313,1.87,z+j*(w/2-.024),.009,.183,.011,gold)
     if(door)f.box(k*1.313,1.501,z+j*(w/2-.024),.009,.555,.011,gold)
   }
-  for(const y of [2.01,2.948])f.box(x,y,z,.113,.05,w-.157,red)
+  for(const y of [2.01,2.948])f.box(x,y,z,.113,.05,w-.157,light)
   f.box(k*1.174,1.998,z,.087,.057,w,oak)
   f.box(x,2.473,z,.008,.91,w-.176,opaque?'#e3decd':glass)
   if(!door)return
   f.box(k*1.301,1.87,z,.013,.118,.43,third)
-  f.box(k*1.252,2.86,z,.12,.036,w-.13,red)
+  f.box(k*1.252,2.86,z,.12,.036,w-.13,light)
   f.box(k*1.337,1.899,z+.262,.092,.036,.049,gold)
   f.box(k*1.388,1.899,z+.216,.035,.036,.151,gold)
   f.box(k*1.137,1.92,z+.216,.055,.036,.145,gold)
@@ -291,19 +292,29 @@ function panel(f,k,z,w,door=false,opaque=false){
   for(const j of both)f.box(k*1.344,1.903+j*.077,z-.259,.051,.102,.031,gold)
   f.box(k*1.376,1.903,z-.259,.025,.237,.025,gold)
 }
-function sides(f,index){
+function sides(f,index,brown){
   for(const k of both){
-    for(const z of lavatoryZ)panel(f,k,z,lav,false,true)
+    for(const z of lavatoryZ)panel(f,k,z,lav,brown,false,true)
     for(const z of bays){
-      const hinged=k<0&&doorZ.includes(z)
+      const hinged=doorZ.includes(z)
       if(k>0||hinged){
-        for(const j of both)panel(f,k,z+j*.6375,.475)
-        if(!hinged)panel(f,k,z,.8,true)
+        for(const j of both)panel(f,k,z+j*.6375,.475,brown)
+        if(!hinged)panel(f,k,z,.8,brown,true)
       }else{
-        for(const j of both)panel(f,k,z+j*.4375,.875)
+        for(const j of both)panel(f,k,z+j*.4375,.875,brown)
       }
     }
     const yaw=k*pi/2
+    if(brown){
+      // Avoid duplicating the survivor numbers on these C8-derived cars.
+      const z=bays[3]+(k<0?.438:0)
+      f.sign('G W R',k*1.324,1.875,z,.659,.146,chocolate,gold,yaw)
+      f.cyl(k*1.311,1.512,z,.171,.171,.025,gold,24,pi/2)
+      f.cyl(k*1.33,1.512,z,.146,.146,.018,chocolate,24,pi/2)
+      f.cyl(k*1.349,1.512,z,.108,.108,.021,'#a07e48',24,pi/2)
+      for(const j of both)f.ball(k*1.311,1.516,z+j*.207,.031,.118,.051,gold)
+      continue
+    }
     for(const i of [1,5]){
       f.sign(String(2836+index),k*1.313,3.146,bays[i]+(k<0?.438:0),.45,.147,ivory,walnut,yaw)
       f.box(k*1.301,1.514,bays[i]+(k<0?.438:0),.013,.21,.26,crest)
@@ -386,6 +397,8 @@ function compartment(f,z,saloon,luggage){
       f.box(.389,3.211,z+k*.728,1.504,.016,.017,gold)
     }
   }
+  // Leave the working platform doors unencumbered.
+  if(doorZ.includes(z))return
   // Roller blind, cord and coat hooks over each compartment droplight.
   f.cyl(1.111,3.004,z,.048,.048,.73,'#c4965c',12,0,pi/2)
   f.box(1.102,2.947,z,.015,.118,.691,'#b3824d')
@@ -457,7 +470,7 @@ function lavatory(f,z){
 
 // All hinges are vertical. Lavatory leaves open into the cubicle, leaving
 // the narrow corridor clear. End leaves swing out towards the bunker.
-function passageDoor(group,z,end,dusk){
+export function passageDoor(group,z,end,dusk){
   const hinge=new T.Group(),width=end?.76:.632
   group.add(hinge)
   if(end)hinge.position.set(aisle-width/2,0,z)
@@ -510,11 +523,27 @@ function interior(f,index){
   }
 }
 
-export function coach(index,count,dusk){
+// Limit the opening so the near jamb stays clear of anyone stepping
+// through. Positive X doors open out from the compartment side.
+function platformDoors(group,dusk,brown){
+  const leaves=[]
+  for(const k of both)for(const z of doorZ){
+    const hinge=new T.Group()
+    hinge.position.set(k*1.309,0,z-.4)
+    group.add(hinge)
+    parts(hinge,f=>panel(placed(f,-k*1.309,0,0,0),k,.4,.792,brown,true),dusk)
+    leaves.push({hinge,k})
+  }
+  return (open,side)=>{
+    for(const {hinge,k} of leaves)hinge.rotation.y=side===k?k*1.83*open:0
+  }
+}
+
+export function coach(index,count,dusk,brown){
   const group=new T.Group()
   parts(group,f=>{
     underframe(f)
-    sides(f,index)
+    sides(f,index,brown)
     end(f,-1,index>0)
     end(f,1,index<count-1)
     clerestory(f)
@@ -526,19 +555,7 @@ export function coach(index,count,dusk){
     group.add(wheels)
     return wheels
   })
-  const hinges=doorZ.map(z=>{
-    const hinge=new T.Group()
-    hinge.position.set(-1.309,0,z-.4)
-    group.add(hinge)
-    parts(hinge,f=>{
-      const leaf=placed(f,1.309,0,0,0)
-      panel(leaf,-1,.4,.792,true)
-    },dusk)
-    return hinge
-  })
-  function doors(open){
-    for(const hinge of hinges)hinge.rotation.y=-1.83*open
-  }
+  const doors=platformDoors(group,dusk,brown)
   const lavatories=lavatoryZ.map(z=>passageDoor(group,z,false,dusk))
   const endDoor=index===0||index===count-1?passageDoor(group,index?7.878:-7.878,true,dusk):null
   return {group,bogies,doors,lavatories,endDoor}

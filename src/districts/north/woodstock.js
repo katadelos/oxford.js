@@ -136,7 +136,10 @@ function villas(g){
       // inset drives, clipped privet and taller specimens behind the gates.
       const avenue=road===woodstock||road===banburyNorth
       const entry=hand>0?1:n-2
-      const frontage={half:w/2+(avenue?2.55:.68),offset:(entry-(n-1)/2)*w/n,
+      // At the northern joins the garden piers and the return of each
+      // hedge stand inside the plot, clear of both street corners.
+      const frontage={half:w/2+(road===woodstock&&z===-1707?.45:avenue?2.55:.68),
+        verge:avenue&&z<=-1650?.94:0,offset:(entry-(n-1)/2)*w/n,
         hedge:road===rawlinson||seed%3?1.15+seed%4*.16:0}
       const gable=seed%4||z< -1420?hand:0
       const f=surveyVilla(g,road,x,z,angle,w,d,h,c,gable,n,entry,frontage)
@@ -154,7 +157,9 @@ function villas(g){
       garden(g,...f.point(0,-d-gardenLength/2),w+.8,gardenLength,angle)
       hedge(g,...f.point(-w/2-.36,-d),...f.point(-w/2-.36,-d-gardenLength))
       if(seed%3!==1)tree(g,...f.point(w*.28,-d-gardenLength*.81),5.73+seed%6)
-      if(w>11.2&&seed%4!==2){
+      // The yard building behind the last Banbury pair is separate
+      // on the survey. It is placed in estates below.
+      if(w>11.2&&seed%4!==2&&!(road===banburyNorth&&z===-1703)){
         const side=face(f,hand*(w*.5-2.31),-d-4.66,pi)
         side.w=4.51
         const rear=shell(side,4.71,5.78,1.91,c,slate)

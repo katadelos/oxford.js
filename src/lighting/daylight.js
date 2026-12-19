@@ -9,12 +9,12 @@ import {streetLights,lightingShader} from './night.js'
 import {surveyShader,mapOpacity} from '../viewer/map.js'
 import {groundPlan,planting,coverShader} from '../landscape/cover.js'
 import {windShader} from '../landscape/wind.js'
-import {groundAtlas,groundShader} from '../landscape/ground.js'
+import {groundAtlas,groundShader,atlasUV} from '../landscape/ground.js'
 import * as T from 'three'
 
-import {terrain,terrainShader,atlasUV} from '../landscape/terrain.js'
-export function daylight(scene,air,renderer,staged){
-  const lights=streetLights(scene,air,staged)
+import {terrain,terrainShader} from '../landscape/terrain.js'
+export function daylight(scene,air,renderer,staged,initial){
+  const lights=streetLights(scene,air,staged,initial)
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
   const edges=`
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
@@ -313,7 +313,7 @@ export function daylight(scene,air,renderer,staged){
   `
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   function bind(shader){
-    shader.uniforms.terrain={value:terrain}
+    shader.uniforms.terrain=terrain
     shader.vertexShader=vertex+shader.vertexShader.replace('#include <project_vertex>',project)
       .replace('#include <worldpos_vertex>', `
         #ifdef TREE
@@ -327,7 +327,7 @@ export function daylight(scene,air,renderer,staged){
   const levelDepth=depth.clone()
   levelDepth.defines={LEVEL:1}
   levelDepth.onBeforeCompile=bind
-  const cutouts=new Map(),fixed=new Map()
+  const cutouts=new WeakMap(),fixed=new WeakMap()
   // Rigid workshop boxes have a single quad per face. Limit their colour
   // draw to three quads and restore the shared index for shadow passes.
   function boxFaces(){
@@ -348,6 +348,7 @@ export function daylight(scene,air,renderer,staged){
         // texture unit free for the OS plates on 16-sampler devices.
         if(original.name==='Oxford ground')material.defines.GROUND=1
         fixed.set(original,material)
+        original.addEventListener('dispose',()=>material.dispose())
       }
       o.material=fixed.get(original)
     }
@@ -359,6 +360,7 @@ export function daylight(scene,air,renderer,staged){
         if(o.userData.level)leafDepth.defines={LEVEL:1}
         leafDepth.onBeforeCompile=bind
         cutouts.set(o.material,leafDepth)
+        o.material.addEventListener('dispose',()=>leafDepth.dispose())
       }
       o.customDepthMaterial=cutouts.get(o.material)
     }else o.customDepthMaterial=o.userData.level?levelDepth:depth
@@ -366,11 +368,14 @@ export function daylight(scene,air,renderer,staged){
       o.onBeforeRender=boxFaces
       o.onAfterRender=allFaces
     }
-    o.material.onBeforeCompile=shader=>{
+    // Shared shader callbacks must not retain an entire district through
+    // the last mesh that happened to use a material.
+    const material=o.material
+    material.onBeforeCompile=shader=>{
       bind(shader)
-      if(o.material.isMeshBasicMaterial){
+      if(material.isMeshBasicMaterial){
         // Painted signs use unlit canvas textures. Keep actual lamp globes luminous.
-        if(o.material.map){
+        if(material.map){
           shader.uniforms.skyLight=air.skyLight
           shader.uniforms.night=air.night
           shader.fragmentShader='uniform vec3 skyLight;uniform float night;\n'+shader.fragmentShader.replace(
@@ -379,7 +384,7 @@ export function daylight(scene,air,renderer,staged){
         return
       }
       sunShadows(shader)
-      if(o.material.defines?.CANOPY){
+      if(material.defines?.CANOPY){
         shader.uniforms.windTime=air.windTime
         shader.uniforms.wetness=air.wetness
         shader.uniforms.storm=air.storm
@@ -389,14 +394,14 @@ export function daylight(scene,air,renderer,staged){
       }
       // Thin stalks transmit sunlight. Shade both faces as a stand of
       // grain so changing the viewing direction cannot flip a whole row.
-      if(o.material.defines?.GROWTH){
+      if(material.defines?.GROWTH){
         shader.uniforms.mapOpacity=mapOpacity
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
           #include <normal_fragment_begin>
           normal=normalize(normal*.27+mat3(viewMatrix)*vec3(0.,1.,0.));
         `)
       }
-      if(o.material.defines?.BOX||o.material.defines?.MASONRY){
+      if(material.defines?.BOX||material.defines?.MASONRY){
         // On a box each normal selects one column of the instance matrix.
         // Normalising it removes that scale without dividing all three axes.
         shader.vertexShader=edges+shader.vertexShader
@@ -431,7 +436,7 @@ export function daylight(scene,air,renderer,staged){
           #endif
         `)
       }
-      if(o.material.defines?.MASONRY){
+      if(material.defines?.MASONRY){
         // Preserve a four-metre texture repeat on every scaled wall and
         // blend the common mortar layer over its individual stone colour.
         shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
@@ -448,7 +453,8 @@ export function daylight(scene,air,renderer,staged){
       }
       Object.assign(shader.uniforms,air)
       shader.uniforms.roadMap={value:atlas}
-      if(o.material.name==='Oxford ground'){
+      shader.uniforms.roadBounds={value:atlas.userData.bounds}
+      if(material.name==='Oxford ground'){
         if(mobile)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
           .replace('#include <begin_vertex>','vec3 transformed=vec3(groundXZ.x,position.x,groundXZ.y);')
         shader.uniforms.landCover=cover
@@ -467,20 +473,47 @@ export function daylight(scene,air,renderer,staged){
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
-      if(!o.material.defines?.ACTOR&&!o.material.defines?.AUDITORIUM)snowCover(shader,air.snow)
-      if(o.material.name==='Oxford ground')surveyShader(shader)
+      if(!material.defines?.ACTOR&&!material.defines?.AUDITORIUM)snowCover(shader,air.snow)
+      if(material.name==='Oxford ground')surveyShader(shader)
     }
   }
   scene.traverse(shade)
   const shadows=lampShadows(scene,air,lights.lamps,renderer)
   const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
     ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null
-  function extend(group){
-    lights.extend(group)
-    group.traverse(shade)
+  function* extend(group,camera,lighting){
+    // The same district list feeds fixture discovery, shading, shader
+    // compilation and the visibility index before regrouping meshes.
+    group.updateMatrixWorld(true)
+    const pending=[]
+    group.traverse(mesh=>pending.push(mesh))
+    if(lighting!==null)yield* lights.extend(pending,lighting)
+    yield
+    // Upload painted surfaces while the district is still off screen.
+    // Leave lazy sign textures alone until their lettering exists.
+    const maps=new Set()
+    for(let i=0;i<pending.length;i++){
+      if(i%256===255)yield
+      const mesh=pending[i]
+      shade(mesh)
+      const map=mesh.material?.map
+      if(map?.isTexture&&map.image?.width)maps.add(map)
+    }
+    yield
+    if(surfaces)yield* surfaces.prepareDistrict(camera,pending)
+    yield
+    // Group small shop and college textures into the same upload.
+    // Keep large canvases separate and let the CPU budget cut a batch short.
+    let pixels=0
+    for(const map of maps){
+      const area=map.image.width*map.image.height
+      if(pixels&&pixels+area>512*512){yield true;pixels=0}
+      renderer.initTexture(map)
+      pixels+=area
+      yield
+    }
     shadows.extend(group)
-    refresh()
-    renderer.shadowMap.needsUpdate=true
+    return pending
   }
-  return {shadows,surfaces,extend}
+  return {shadows,surfaces,extend,refreshGround:refresh}
 }

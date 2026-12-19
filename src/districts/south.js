@@ -81,6 +81,7 @@ for(const g of [group,bridge]){
 const deckLevel=54.86+3.65-64
 bridge.position.y=deckLevel
 const builder=workshop(group),deck=workshop(bridge)
+export const southBlocks=builder.blocks
 function crossing(x,z){return z>=922&&z<=996&&Math.abs(x-432-.086*(z-900))<5.85}
 export function walkingHeight(a,b,h){
   if(a>400&&a<528&&b>445&&b<559)return h+tomHeight(a,b)
@@ -94,17 +95,28 @@ export function clearSouth(a,b){
   return builder.free(a,b)
 }
 export function south(scene){
-  aldates(builder,deck)
-  pembroke(builder)
-  tom(builder);meadowBuilding(builder);cathedral(builder);oriel(builder);merton(builder);meadow(builder)
+  for(const _ of southSteps(scene)){}
+}
+export function* southSteps(scene){
+  aldates(builder,deck);yield
+  pembroke(builder);yield
+  tom(builder);yield
+  meadowBuilding(builder);yield
+  cathedral(builder);yield
+  oriel(builder);yield
+  merton(builder);yield
+  meadow(builder);yield
   builder.blocks.push(...deck.blocks)
-  barges(deck)
-  builder.finish();deck.finish()
+  barges(deck);yield
+  yield* builder.finishSteps()
+  yield* deck.finishSteps()
   group.traverse(o=>o.userData.surveyed=true)
   group.userData.footprints=builder.footprints
-  scene.add(group)
+  // The bridge and barges use the same packed instance transforms as
+  // the streets. Include them in the district's shader and culling pass
+  // even when the river was loaded earlier on a Windrush start.
+  scene.add(group,bridge)
 }
 export function water(scene,air){
-  scene.add(bridge)
   return river(scene,air)
 }

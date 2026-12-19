@@ -1,10 +1,160 @@
+import {canalBanksPlaces} from '../survey/canalBanks.js'
+import {canalBanks} from '../water/canalBanks.js'
+import {lockBanks} from '../water/canalLocks.js'
+import {northCanal} from '../water/northCanal.js'
+import {locks,lockView} from '../survey/canalNavigation.js'
+import {northCanalPlaces} from '../survey/northCanal.js'
+import {abWest,abWestViews} from './south/abWest.js'
+import {abConvent} from './south/abConvent.js'
+import {abOutskirts} from './south/abOutskirts.js'
+import {abVineyard} from './south/abVineyard.js'
+import {abMarket} from './south/abMarket.js'
+import {abAbbey} from './south/abAbbey.js'
+import {abHelen} from './south/abHelen.js'
+import {abBridges} from './south/abBridges.js'
+import {abStation} from './south/abStation.js'
+import {kidlington} from './north/kidlington.js'
+import {cherwellValeBuilders,cherwellValeViews} from './north/cherwellVale.js'
+import {kidlingtonChurch} from './north/kidlingtonChurch.js'
+import {kidlingtonGreen} from './north/kidlingtonGreen.js'
+import {kidlingtonHigh} from './north/kidlingtonHigh.js'
+import {kidlingtonStation} from './north/kidlingtonStation.js'
+import {kidlingtonCrossings} from './north/kidlingtonCrossings.js'
+import {godstow} from './north/godstow.js'
+import {wytham} from './north/wytham.js'
+import {wolvercotApproach} from './north/wolvercotApproach.js'
+import {godstowMeads} from './north/godstowMeads.js'
+import {wythamWoods} from './north/wythamWoods.js'
+import {wythamMill} from './north/wythamMill.js'
+import {wythamParks} from './north/wythamParks.js'
+import {evenlodeMills} from './north/evenlodeMills.js'
+import {wolvercotBridges} from './north/wolvercotBridges.js'
+import {villageStations} from './north/villageStations.js'
+import {begbroke,begbrokeViews} from './north/begbroke.js'
+import {cassington,cassingtonViews} from './north/cassington.js'
+import {yarnton,yarntonViews} from './north/yarnton.js'
+import {worton,wortonViews} from './north/worton.js'
+import {wortonUplands} from './north/wortonUplands.js'
+import {begbrokeCloses} from './north/begbrokeCloses.js'
+import {dukesMeadows} from './north/dukesMeadows.js'
+import {minnisFarm} from './north/minnisFarm.js'
+import {cassingtonCloses} from './north/cassingtonCloses.js'
+import {upperWolvercot} from './north/wolvercot.js'
+import {lowerWolvercot} from './north/lowerWolvercot.js'
+import {eynsham} from './north/eynsham.js'
+import {eynshamPlaces} from '../survey/eynsham.js'
+import {freeland} from './north/freeland.js'
+import {freelandFields} from './north/freelandFields.js'
+import {freelandHeath} from './north/freelandHeath.js'
+import {northLeigh} from './north/northLeigh.js'
+import {leighFields} from './north/leighFields.js'
+import {eynshamHall} from './north/eynshamHall.js'
+import {eynshamFarm} from './north/eynshamFarm.js'
+import {eynshamPark} from './north/eynshamPark.js'
+import {freelandPlaces} from '../survey/freeland.js'
+import {northLeighPlaces} from '../survey/northLeigh.js'
+import {leighFieldPlaces} from '../survey/leighFields.js'
+import {eynshamParkPlaces} from '../survey/eynshamPark.js'
+import {longHanborough} from './north/longHanborough.js'
+import {longHanboroughPlaces} from '../survey/longHanborough.js'
+import {churchHanborough} from './north/churchHanborough.js'
+import {hanborough} from './north/hanborough.js'
+import {churchHanboroughPlaces} from '../survey/churchHanborough.js'
+import {hanboroughPlaces} from '../survey/hanborough.js'
+import {windrushPlaces} from '../survey/windrushPlaces.js'
+import {westEndYards} from './north/westEndYards.js'
+import {woodGreen} from './north/woodGreen.js'
+import {crawleyMill} from './north/crawleyMill.js'
+import {crawleyMeadows} from './north/crawleyMeadows.js'
+import {buryCroft} from './north/buryCroft.js'
+import {coggesGardens} from './north/coggesGardens.js'
+import {witneyGardens} from './north/witneyGardens.js'
+import {witneyBacks} from './north/witneyBacks.js'
+import {windrushFields} from './north/windrushFields.js'
+import {coggesVillage} from './north/coggesVillage.js'
+import {coggesFarm} from './north/coggesFarm.js'
+import {witneyMills} from './north/witneyMills.js'
+import {coggesRiver} from './north/coggesRiver.js'
+import {duckRoad} from './north/duckRoad.js'
+import {windrushChurches} from './north/windrushChurches.js'
+import {windrushCrossings} from './north/windrushCrossings.js'
+import {swinbrook} from './north/swinbrook.js'
+import {asthall} from './north/asthall.js'
+import {worsham} from './north/worsham.js'
+import {fulbrook} from './north/fulbrook.js'
+import {towerFields} from './north/towerFields.js'
+import {windrushOutskirts} from './north/windrushOutskirts.js'
+import {curbridge} from './north/curbridge.js'
+import {crawleyNorth} from './north/crawleyNorth.js'
+import {ducklingtonOuter} from './north/ducklingtonOuter.js'
+import {burfordFarms} from './north/burfordFarms.js'
+import {burford} from './north/burford.js'
+import {burfordLanes} from './north/burfordLanes.js'
+import {minsterLovell} from './north/minsterLovell.js'
+import {minsterFarm} from './north/minsterFarm.js'
+import {minsterChurch} from './north/minsterChurch.js'
+import {minsterHall} from './north/minsterHall.js'
+import {charterville} from './north/charterville.js'
+import {towerHill} from './north/towerHill.js'
+import {witneyUnion} from './north/witneyUnion.js'
+import {witneyPark} from './north/witneyPark.js'
+import {witneyMeadows} from './north/witneyMeadows.js'
+import {witneySouth} from './north/witneySouth.js'
+import {witneyMount} from './north/witneyMount.js'
+import {witneyWestEnd} from './north/witneyWestEnd.js'
+import {witneyStation} from './north/witneyStation.js'
+import {witneyNewland} from './north/witneyNewland.js'
+import {witneyApproaches} from './north/witneyApproaches.js'
+import {witneyBridge} from './north/witneyBridge.js'
+import {witneyGreen} from './north/witneyGreen.js'
+import {woodstockMarket} from './north/woodstockMarket.js'
+import {ducklington} from './north/ducklington.js'
+import {woodstockSouth} from './north/woodstockSouth.js'
+import {woodstockCentre} from './north/woodstockCentre.js'
+import {bladonSouth} from './north/bladonSouth.js'
+import {bladonRectory} from './north/bladonRectory.js'
+import {bladonCentre} from './north/bladonCentre.js'
+import {blenheimGrounds} from './north/blenheimGrounds.js'
+import {blenheimPalace} from './north/blenheimPalace.js'
+import {blenheimCourts} from './north/blenheimCourts.js'
+import {blenheimPark} from './north/blenheimPark.js'
+import {witneyCorn} from './north/witneyCorn.js'
+import {duckWest} from './north/duckWest.js'
+import {witneyMarket} from './north/witneyMarket.js'
+import {woodstockHigh} from './north/woodstockHigh.js'
+import {thruppSouth} from './north/thruppSouth.js'
+import {thruppEast} from './north/thruppEast.js'
+import {thruppRail} from './north/thruppRail.js'
+import {thruppBanks} from './north/thruppBanks.js'
+import {thruppWharf} from './north/thruppWharf.js'
+import {thruppVillage} from './north/thruppVillage.js'
+import {thruppBridge} from './north/thruppBridge.js'
+import {bladonLodge} from './north/bladonLodge.js'
+import {bladonSchool} from './north/bladonSchool.js'
+import {bladonChurch} from './north/bladonChurch.js'
 import {parade} from './north/parade.js'
+import {bladonVillage} from './north/bladonVillage.js'
 import {woodstockVillas} from './north/woodstock.js'
 import {grazingHerds} from '../activity/cattle.js'
 import {hinkseyHill} from './west/hinkseyHill.js'
 import {hinkseyVillage} from './west/hinkseyVillage.js'
 import {stLaurence} from './west/stLaurence.js'
 import {backbone} from './west/backbone.js'
+import {newHeadington} from './east/newHeadington.js'
+import {bampton,bamptonViews} from './west/bampton.js'
+import {vale,valeViews} from './west/vale.js'
+import {standlake,standlakeViews} from './west/standlake.js'
+import {southmoor,southmoorViews} from './west/southmoor.js'
+import {oldHeadington,oldHeadingtonViews} from './east/oldHeadington.js'
+import {elsfield,elsfieldViews} from './east/elsfield.js'
+import {woodeaton,woodeatonViews} from './east/woodeaton.js'
+import {horspath,horspathViews} from './east/horspath.js'
+import {cowleyVillage,cowleyVillageViews} from './east/cowleyVillage.js'
+import {iffley,iffleyViews} from './east/iffley.js'
+import {forestHill,forestHillViews} from './east/forestHill.js'
+import {southeast,southeastViews} from './east/southeast.js'
+import {quarry} from './east/quarry.js'
+import {barton} from './east/barton.js'
 import {headington} from './east/headington.js'
 import {cowley} from './east/cowley.js'
 import {headingtonHall} from './east/headingtonHall.js'
@@ -39,10 +189,11 @@ import {norham} from './north/norham.js'
 import {clemLink} from './east/clemLink.js'
 import {clemChurch} from './east/clemChurch.js'
 import {osney} from './west/osney.js'
+import {botleyLandscape} from './west/botleyLandscape.js'
 import {railStation} from './west/railStation.js'
 import {universityParks} from '../university/universityParks.js'
 import {marstonFerry} from './east/marstonFerry.js'
-import {marston} from './east/marston.js'
+import {marston,marstonViews} from './east/marston.js'
 import {sepulchre} from './west/sepulchre.js'
 import {hythe} from './west/hythe.js'
 import {navigation} from '../water/navigation.js'
@@ -103,12 +254,120 @@ import {thomas} from './west/thomas.js'
 import {wharf,millQuarter,fisherRow,parkEnd} from './west/mill.js'
 
 const blocks=[]
+export {blocks as yardBlocks}
 const centre=district()
 export const freeYards=centre.lots.free
 function view(name,a,b,heading,tilt=0,height=1.65){
   return [name,...world(a,b),heading+angle*180/Math.PI,height,tilt]
 }
 export const westPlaces=[
+  view('Blenheim Palace',-6923,-9628,147.5,11),
+  view('Blenheim South Lawn',-6835,-9489,327.5,9),
+  view('Kitchen Court',-6854,-9674,237.5,6),
+  view('Stable Court',-6997,-9584,57.5,6),
+  view('Blenheim Orangery',-6812,-9642,327.5,6),
+  view('Hensington Avenue',-6493,-9903,237.5,1),
+  view('Grand Bridge',-7059,-9838,327.5,2),
+  view('Column of Victory',-7445,-10440,327.5,16),
+  view('Grand Avenue',-7717,-10869,147.5,2),
+  view('Eastern Beech Belt',-6982,-11206,354,3),
+  view('Combe Lodge',-8364,-9264,294,1),
+  view('Square Firs',-9785,-10044,7,4),
+  view('Hensington Farm Orchard',-6017,-10485,65,1),
+  view('High Park',-7371,-9480,78,1),
+  view('Blenheim Lake Walk',-6997,-9194,29,-3),
+  view('Blenheim Rosary',-7054,-9069,354,-3),
+  view('Blenheim Kitchen Garden',-6260,-9131,92,3),
+  view('Wolvercote Halt',-1230,-3415.4,172,-12,2.42),
+  view('Godstow',-2589,-2746,46,2),
+  view('The Trout, Godstow',-2549,-2724,334,4),
+  view('Godstow Nunnery',-2581,-2594,118,5),
+  view('Godstow Lock',-2506,-2459,92,1),
+  view('Wytham',-3426,-2144,66,5),
+  view('Wytham School',-3452,-2241,53,6),
+  view('Wytham Abbey',-3530,-2023,268,8),
+  view('All Saints, Wytham',-3515,-2069,143,12),
+  view('Wytham Park',-3310,-1797,313,2),
+  view('Hill View, Wytham',-3341,-2612,111,7),
+  view('Wytham Mill',-3369,-2932,34,8),
+  view('Northfield Farm, Wytham',-3776,-3148,344,4),
+  ...begbrokeViews.map(p=>view(...p)),
+  ...cassingtonViews.map(p=>view(...p)),
+  ...yarntonViews.map(p=>view(...p)),
+  ...wortonViews.map(p=>view(...p)),
+  view('Purwell Farm',-6658,-5449,285,6),
+  view('Worton Heath',-5364,-6465,338,6),
+  view('Parker’s Farm',-2657,-7062,29,5),
+  view('Kidlington Lane barn',-2154,-6189,34,4),
+  view('Dolton Lane cottages',-3749,-6704,105,4),
+  view('Minnis Farm',-2386,-5380,287,4),
+  view('Peartree Hill Brick Works',-1763,-4620,85,4),
+  view('Worton Common',-4677,-4317,151,5),
+  view('Wolvercot',-1326,-3308.5,18,13),
+  view('St Peter’s, Wolvercot',-1300,-3336,282,14),
+  view('Wolvercot School',-1332,-3291,316,9),
+  view('Wolvercot Green',-1487,-3320,24,4),
+  view('The Plough, Wolvercot',-1420,-3196,166,4),
+  view('Manor Farm, Wolvercot',-1493,-3498,37,5),
+  view('Wolvercot Platform',-1682,-3326.2,321,-8,2.41),
+  ...northCanalPlaces.map(p=>view(...p)),
+  ...locks.filter(l=>l.number!=='46').map(l=>view(...lockView(l))),
+  view('Lower Wolvercot',-2138,-3191,269,4),
+  view('Wolvercot Paper Mill',-2276,-3190,347,11,2.35),
+  view('Wolvercot Chapel',-2152,-3133,125,5),
+  view('Wolvercot from above',-1180,-3080,296,-21,155),
+  view('Bladon',-6156,-8423,174,4),
+  view('Bladon Lodge',-6235,-8525,310,3),
+  view('King’s Arms, Bladon',-6156,-8296,29,5),
+  view('Wesleyan Chapel, Bladon',-6180,-8247,244,8),
+  view('Bladon School',-6155,-8405,106,5),
+  view('Old White House, Bladon',-6148,-8455,342,6),
+  view('St Martin’s Church, Bladon',-6089,-8305,11,13),
+  view('Park Street, Bladon',-6158,-8411,270,5),
+  ...eynshamPlaces.map(p=>view(...p)),
+  ...freelandPlaces.map(p=>view(...p)),
+  ...northLeighPlaces.map(p=>view(...p)),
+  ...leighFieldPlaces.map(p=>view(...p)),
+  ...eynshamParkPlaces.map(p=>view(...p)),
+  ...longHanboroughPlaces.map(p=>view(...p)),
+  ...churchHanboroughPlaces.map(p=>view(...p)),
+  ...hanboroughPlaces.map(p=>view(...p)),
+  ...windrushPlaces.map(p=>view(...p)),
+  view('Woodstock',-6565,-10245,100,7),
+  view('High Street, Woodstock',-6433,-10190,285,5),
+  view('Woodstock Town Hall',-6556,-10241,92,11),
+  view('Market Street, Woodstock',-6460,-10267,251,6),
+  view('Park Street, Woodstock',-6606,-10248,273,6),
+  view('Star Inn, Woodstock',-6551,-10243,325,10),
+  view('Marlborough Arms, Woodstock',-6411,-10251,65,12),
+  view('Bear Hotel, Woodstock',-6570,-10249,213,8),
+  view('St Mary Magdalene, Woodstock',-6613,-10248,184,15),
+  view('Oxford Street, Woodstock',-6361,-10181,327,6),
+  ...cherwellValeViews.map(row=>view(...row)),
+  view('Kidlington',-2014,-7554,316,4),
+  view('High Street, Kidlington',-1596,-7740,345,6),
+  view('Church Street, Kidlington',-1352,-8166,24,7),
+  view('St Mary’s, Kidlington',-1311,-8261.6,37,21),
+  view('Crown Road, Kidlington',-2025,-7350,245,4),
+  view('Kidlington School',-1538,-7711,55,4),
+  view('Kidlington Mill',-875,-7627,70,7),
+  view('The Moors, Kidlington',-1517,-7920,39,6),
+  view('Gosford',-730,-6990,303,5),
+  view('Gosford Bridge',-561,-7282,35,0),
+  view('Kidlington Station',-2683.1,-8297,355,3),
+  view('Kidlington Railway Bridge',-2680,-8450,179,-9),
+  view('Thrupp',-2929,-9274.4,55,4),
+  view('Lower Farm, Thrupp',-3089,-9168,325,7),
+  view('Britannia Inn, Thrupp',-2992,-8921,322,6),
+  view('Thrupp Railway Bridge',-2642,-9420,53,4,4),
+  view('Thrupp Underpass',-2630,-9366,78),
+  view('Canal Yard Cottages',-2669,-9421,132,8),
+  view('Thrupp Cross',-2942,-9286,210,6),
+  view('Sparrowgap Bridge',-3000,-8904,60,4),
+  view('Thrupp Canal',-2890,-9268,321,5),
+  view('Boat Inn, Thrupp',-2940,-9290,32,6),
+  view('Thrupp Wharf',-2762,-9420,48,4),
+  view('Thrupp Drawbridge',-2741,-9436,64,5),
   view('Great Western Railway',-493,144,290,8),
   view('Steam goods train',-548.64,49.5,209,1),
   view('Botley Road bridge',-556,251,86,4),
@@ -178,6 +437,30 @@ export const westPlaces=[
   view('St Clement’s Church',1728,194,311,6),
   view('Port Mahon',1564.8,468.7,155,21),
   view('Cherwell Street',1700,279,295,7),
+  ...horspathViews.map(row=>view(...row)),
+  ...cowleyVillageViews.map(row=>view(...row)),
+  ...iffleyViews.map(row=>view(...row)),
+  ...forestHillViews.map(row=>view(...row)),
+  ...southeastViews.map(row=>view(...row)),
+  ...bamptonViews.map(row=>view(...row)),
+  ...valeViews.map(row=>view(...row)),
+  ...standlakeViews.map(row=>view(...row)),
+  ...southmoorViews.map(row=>view(...row)),
+  ...oldHeadingtonViews.map(row=>view(...row)),
+  ...elsfieldViews.map(row=>view(...row)),
+  ...woodeatonViews.map(row=>view(...row)),
+  view('New Headington',3441,-285,337,7),
+  view('Windmill Road',3671,-366,335,5),
+  view('All Saints, Highfield',3398,-181,69,16),
+  view('Headington Quarry',4469,-541,188,7),
+  view('Holy Trinity, Quarry',4455,-348,322,14),
+  view('Quarry School',4449,-459,150,7),
+  view('Green Road, Quarry',4660,-617,334,5),
+  view('Quarry from above',4573,-285,325,-41,197),
+  view('Barton',4098,-1346,226,8),
+  view('Barton Manor',4055,-1334,111,9),
+  view('Barton Farm',3930,-1826,34,5),
+  view('Barton from above',4186,-1209,333,-35,155),
   view('Headington Hill Hall',2211,-48,266,10),
   view('Morrell’s garden',2130,-18,53,9),
   view('Headington Hill estate',2008,181,32,-29,133),
@@ -231,10 +514,11 @@ export const westPlaces=[
   view('Marston cornfield',2451,-1775,43,-9,2),
   view('Marston pasture',1531,-1915,52,-6,3),
   view('Old Marston',1686,-2210,335,4),
-  view('St Nicholas Church',1737,-2353,325,8),
+  view('St Nicholas Church',1732.2,-2359,314,11),
   view('Old Marston from above',1825,-2077,338,-41,209),
-  view('New Marston',1846,-510,78,5),
-  view('Somerset House',1836,-514,312,7),
+  view('New Marston',1835,-509,78,5),
+  view('Somerset House',1835,-516,316,8),
+  ...marstonViews.map(row=>view(...row)),
   view('George Street',146,130,285,6),
   view('George Street looking east',34,153.7,81,5),
   view('New Theatre',195,119,294,15),
@@ -335,10 +619,11 @@ export const westPlaces=[
   view('Station and St Thomas',-312,289,0,-89.95,488),
   view('Hythe Bridge',-179,157,277,8),
   view('Upper Fisher Row',-226,118,308,6),
+  ...canalBanksPlaces.map(([name,a,b,heading,height,tilt])=>view(name,a,b,heading,tilt,height)),
   view('Oxford Canal',-220,54,304,3),
   view('Worcester College lake',-166,8,254,4),
   view('Rewley swing bridge',-533.6,-49.2,335,5),
-  view('Isis Lock',-477,-137,139,2),
+  view(...lockView(locks.at(-1))),
   view('Walton Street',-74,-330,340,9),
   view('Oxford University Press',-139.44,-450.74,228,13),
   view('Clarendon Press court',-175.82,-417.92,48,12),
@@ -421,6 +706,31 @@ export const westPlaces=[
   view('Whitehouse Ground',306,1258,57,-13,11),
   view('White House Inn',475,1209,232,5),
   view('Grandpont Villas',502,1360,38,8),
+  view('Abingdon',-1213,9403,184,15),
+  view('County Hall, Abingdon',-1256,9446,94,18),
+  view('St Nicolas, Abingdon',-1201.5,9434,69,13),
+  view('Abbey Gate, Abingdon',-1174,9434,69,10),
+  view('Old Gaol, Abingdon',-1120,9546,280,8),
+  view('St Helen’s, Abingdon',-1306,9695,162,19),
+  view('East St Helen Street',-1262,9578,198,8),
+  view('St Helen’s Wharf',-1323,9806,263,7),
+  view('Long Alley Almshouses',-1325,9756,236,7),
+  view('Abingdon Bridge',-1028,9656,317,6),
+  view('Burford Bridge, Abingdon',-967,9596,235,3),
+  view('Abingdon Lock',-379,9407,318,5),
+  view('High Street, Abingdon',-1319,9446,91,8),
+  view('Abingdon Workhouse',-929,8810,249,7),
+  view('St Edmund, Abingdon',-982.1,8936,83,10),
+  view('Stert Street',-1188,9411,342,8),
+  view('The Vineyard, Abingdon',-1119,9096,222,5),
+  view('Abingdon Maltings',-1056,9114,158,10),
+  view('St Helen’s Mill',-1386,9754,329,12),
+  view('Abingdon Station',-1117,9211,250,4),
+  ...abWestViews.map(p=>view(...p)),
+  view('Northcourt, Abingdon',-887,8132,237,6),
+  view('Caldecott Bridge',-2284,9964,19,4),
+  view('Bagley Wood',-251,4235,177,6),
+  view('Redbridge',711,2737,231,3),
   view('Abingdon Road',528,1438,310,8),
   view('Eastwyke Farm',634,1567,89,9),
   view('Berkshire House',670,1756,295,12),
@@ -473,96 +783,152 @@ function district(){
   yards.rotation.y=-angle
   yards.userData.surveyed=true
   yards.userData.footprints=lots.footprints
-  return {lots,finish(s){
-    finishSites(yards,lots.footprints)
-    lots.finish()
+  return {lots,*finish(s){
+    yield* finishSites(yards,lots.footprints)
+    yield* lots.finishSteps()
     s.add(yards)
   }}
 }
 
+const windrushBuilders=[
+  towerFields,curbridge,crawleyNorth,ducklingtonOuter,windrushOutskirts,
+  fulbrook,swinbrook,asthall,worsham,burfordFarms,
+  windrushCrossings,windrushChurches,burford,burfordLanes,minsterLovell,minsterFarm,minsterChurch,minsterHall,charterville,
+  westEndYards,woodGreen,crawleyMill,crawleyMeadows,buryCroft,
+  windrushFields,witneyBacks,witneyGardens,coggesGardens,
+  coggesRiver,witneyMills,coggesFarm,coggesVillage,
+  witneySouth,witneyMeadows,towerHill,witneyUnion,witneyPark,duckRoad,
+  witneyMount,witneyStation,witneyNewland,witneyWestEnd,witneyCorn,witneyApproaches,witneyBridge,witneyGreen,witneyMarket,ducklington,duckWest
+]
+export function buildWindrush(s){
+  const {lots,finish}=district()
+  for(const build of windrushBuilders)build(lots)
+  for(const _ of finish(s)){}
+}
+
 // Build the outer streets separately from the continuous central ranges.
 // Each yield leaves a complete street in the staging group.
-export function* outskirts(s){
+export function* outskirts(s,includeWindrush=true){
   const {lots,finish}=district()
-  for(const build of [
-    isisFields,southWorks,grandpont,hinksey,backbone,stLaurence,hinkseyVillage,hinkseyHill,abingdon,
-    jericho,jerichoWharf,jerichoWalton,sepulchre,barnabas,press,rewley,railStation,osney,
-    universityParks,marston,stClements,cowley,headingtonHall,headington,clemLink,clemChurch,marstonFerry,
-    grazingHerds,waltonManor,bradmoreVillas,parade,woodstockVillas,norham,norhamEast,norhamNorth,norhamSouth
-  ]){
-    build(lots)
-    yield
+  function* streets(builders){
+    for(const build of builders){
+      build(lots)
+      yield
+    }
   }
-  finish(s)
+  yield* streets([
+    isisFields,southWorks,grandpont,hinksey,backbone,stLaurence,hinkseyVillage,hinkseyHill,abingdon,
+    jericho,jerichoWharf,jerichoWalton,sepulchre,barnabas,press,rewley
+  ])
+  yield* railStation(lots)
+  yield* osney(lots)
+  yield* botleyLandscape(lots)
+  yield* streets([universityParks,marston,stClements])
+  yield* cowley(lots)
+  yield* streets([
+    horspath,
+    cowleyVillage,
+    iffley,
+    forestHill,
+    southeast,
+    bampton,
+    vale,
+    standlake,
+    southmoor,
+    oldHeadington,newHeadington,elsfield,woodeaton,quarry,barton,
+    headingtonHall,headington,clemLink,clemChurch,marstonFerry,
+    woodstockMarket,bladonRectory,bladonCentre,blenheimGrounds,blenheimPalace,blenheimPark,
+    freeland,freelandFields,freelandHeath,northLeigh,leighFields,eynshamHall,eynshamFarm,eynshamPark,
+    blenheimCourts,longHanborough,churchHanborough,hanborough,villageStations,evenlodeMills,eynsham,
+    ...(includeWindrush?windrushBuilders:[]),woodstockHigh,
+    abMarket,abAbbey,abHelen,abStation,abWest,abBridges,abConvent,abVineyard,abOutskirts,
+    ...cherwellValeBuilders,
+    kidlington,kidlingtonChurch,kidlingtonGreen,kidlingtonHigh,kidlingtonStation,kidlingtonCrossings,northCanal,
+    thruppSouth,thruppEast,thruppRail,thruppBanks,thruppWharf,thruppVillage,thruppBridge,
+    begbroke,
+    cassington,
+    yarnton,
+    worton,wortonUplands,begbrokeCloses,dukesMeadows,minnisFarm,cassingtonCloses,
+    upperWolvercot,lowerWolvercot,wolvercotBridges,godstow,wytham,
+    wolvercotApproach,godstowMeads,wythamWoods,wythamMill,wythamParks,
+    bladonChurch,bladonSchool,bladonLodge,bladonVillage,bladonSouth,grazingHerds,waltonManor,bradmoreVillas,parade,
+    woodstockCentre,woodstockSouth,woodstockVillas,norham,norhamEast,norhamNorth,norhamSouth
+  ])
+  yield* finish(s)
 }
 
 export function west(s){
+  for(const _ of westSteps(s)){}
+}
+export function* westSteps(s){
   const {lots,finish}=centre
-  millStream(lots)
-  motte(lots)
-  wharf(lots)
-  tidmarsh(lots)
-  newRoad(lots)
-  parkEnd(lots)
-  hythe(lots)
-  navigation(lots)
-  worcesterGrounds(lots)
-  friars(lots)
-  ebbes(lots)
-  castleStreet(lots)
-  thomas(lots)
-  georgeNorth(lots)
-  georgeSE(lots)
-  georgeSW(lots)
-  worcester(lots)
-  magdalen(lots)
-  greenFront(lots)
-  cattleMarket(lots)
-  redLion(lots)
-  randolph(lots)
-  beaumontEast(lots)
-  worcesterCollege(lots)
-  ashmolean(lots)
-  beaumont(lots)
-  queen(s)
-  castle(s)
-  millQuarter()
-  fisherRow()
-  union(lots)
-  balliol(lots)
-  stJohns(lots)
-  wadham(lots)
-  stJohnStreet(lots)
-  wellington(lots)
-  alfred(lots)
-  gilesWest(lots)
-  gilesEast(lots)
-  universityMuseum(lots)
-  parksEnvirons(lots)
-  museumLabs()
-  museumGrounds(lots)
-  parksNorth(lots)
-  keble(lots)
-  holywellDistrict(lots)
-  magdalenLandscape(lots)
-  mansfield()
-  manchester(lots)
-  somerville(lots)
-  banburySouth(lots)
-  bevington(lots)
-  infirmary(lots)
-  observatoryStreet(lots)
-  radcliffeObservatory(lots)
-  museumStreet(lots)
+  millStream(lots);yield
+  motte(lots);yield
+  wharf(lots);yield
+  tidmarsh(lots);yield
+  newRoad(lots);yield
+  parkEnd(lots);yield
+  hythe(lots);yield
+  navigation(lots);yield
+  canalBanks(lots);yield
+  lockBanks(lots);yield
+  worcesterGrounds(lots);yield
+  friars(lots);yield
+  ebbes(lots);yield
+  castleStreet(lots);yield
+  thomas(lots);yield
+  georgeNorth(lots);yield
+  georgeSE(lots);yield
+  georgeSW(lots);yield
+  worcester(lots);yield
+  magdalen(lots);yield
+  greenFront(lots);yield
+  yield* cattleMarket(lots)
+  redLion(lots);yield
+  randolph(lots);yield
+  beaumontEast(lots);yield
+  worcesterCollege(lots);yield
+  ashmolean(lots);yield
+  beaumont(lots);yield
+  queen(s);yield
+  castle(s);yield
+  millQuarter();yield
+  fisherRow();yield
+  yield* union(lots)
+  balliol(lots);yield
+  stJohns(lots);yield
+  wadham(lots);yield
+  stJohnStreet(lots);yield
+  wellington(lots);yield
+  alfred(lots);yield
+  gilesWest(lots);yield
+  gilesEast(lots);yield
+  universityMuseum(lots);yield
+  parksEnvirons(lots);yield
+  museumLabs();yield
+  museumGrounds(lots);yield
+  parksNorth(lots);yield
+  keble(lots);yield
+  holywellDistrict(lots);yield
+  yield* magdalenLandscape(lots)
+  mansfield();yield
+  manchester(lots);yield
+  somerville(lots);yield
+  banburySouth(lots);yield
+  bevington(lots);yield
+  infirmary(lots);yield
+  observatoryStreet(lots);yield
+  radcliffeObservatory(lots);yield
+  museumStreet(lots);yield
 
-  trinity(lots)
-  broadNorth(lots)
-  broadSouth(lots)
-  broadYards(lots)
-  northgate(lots)
-  oldAsh(lots)
-  exeter(lots)
-  lincoln(lots)
-  jesus(lots)
-  finish(s)
+  trinity(lots);yield
+  broadNorth(lots);yield
+  broadSouth(lots);yield
+  broadYards(lots);yield
+  northgate(lots);yield
+  oldAsh(lots);yield
+  exeter(lots);yield
+  lincoln(lots);yield
+  jesus(lots);yield
+  yield* finish(s)
 }

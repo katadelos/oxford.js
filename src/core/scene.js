@@ -1,4 +1,5 @@
 import {windowJoinery} from './reveals.js'
+import {lazyTexture} from './lazyTextures.js'
 import {spatialIndex} from './spatial.js'
 import {mobile} from './device.js'
 import {level} from './placement.js'
@@ -7,7 +8,14 @@ import * as T from 'three'
 // Store large forms first. Each distance band draws a shorter prefix of the
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
 const shapes=new Map(),palette=new Map()
-const ranges=[Infinity,800,380,185,90,48,26]
+const ranges=[Infinity,6400,3200,1600,800,380,185,90,48,26]
+// Visibility streams and illuminated windows wrap a shared shape. Only
+// the instance attribute belongs to the wrapper, not the vertex buffers.
+export function disposeInstanceShape(shape){
+  shape.setIndex(null)
+  for(const name in shape.attributes)if(name!=='fixture')shape.deleteAttribute(name)
+  shape.dispose()
+}
 function colour(tint){
   let c=palette.get(tint)
   if(!c){
@@ -25,6 +33,30 @@ function unitBox(){
   return shape
 }
 const unitBall=()=>new T.SphereGeometry(1,9,6)
+
+// Upload lettering as pixels. Importing a canvas during a draw forces
+// WebKit to finish pending GPU work for each new sign.
+const lettering=lazyTexture('sign',(mesh,text,width,bg,fg)=>{
+  const map=mesh.material.map=new T.DataTexture()
+  map.image=null
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=map.flipY=true
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  mesh.onBeforeRender=()=>{
+    if(map.image)return
+    const canvas=document.createElement('canvas')
+    canvas.width=width;canvas.height=64
+    const g=canvas.getContext('2d',{willReadFrequently:true})
+    g.fillStyle=bg;g.fillRect(0,0,width,64)
+    g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,width-8,56)
+    g.font='bold 40px Georgia';g.textAlign='center';g.fillText(text,width/2,46,width-20)
+    const {data}=g.getImageData(0,0,width,64)
+    canvas.width=0
+    map.image={width,height:64,data:new Uint8Array(data.buffer)}
+    map.needsUpdate=true
+  }
+})
+
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
 // shop fittings in small, independently culled batches.
@@ -33,7 +65,7 @@ function batchSize(key,band,rigid){
   if(key==='box1,1'){
     // Large rigid boxes survive to the horizon. Give the dense permanent
     // shell its own street-sized cells without splitting sparse fabrics.
-    if(band===0)return mobile&&rigid?80:178
+    if(ranges[band]>800)return mobile&&rigid?80:178
     return mobile?40:64
   }
   if(key==='gable')return 256
@@ -43,12 +75,18 @@ function detail(m){
   const x=m[0]**2+m[1]**2+m[2]**2,y=m[4]**2+m[5]**2+m[6]**2,z=m[8]**2+m[9]**2+m[10]**2
   // Area of the largest face. A long thin rail should outlast a button.
   const a=Math.max(x*y,x*z,y*z)
-  return a>=16?0:a>=1?1:a>=.0625?2:a>=.004?3:a>=.00025?4:a>=.000016?5:6
+  // Split distant shells by projected face area. Preserve tall spires
+  // and narrow towers even when a whole street is barely a pixel high.
+  if(a>=16){
+    if(!mobile||a>=1024||Math.max(x,y,z)>=24**2)return 0
+    return a>=256?1:a>=64?2:3
+  }
+  return a>=1?4:a>=.0625?5:a>=.004?6:a>=.00025?7:a>=.000016?8:9
 }
 // Static workshop transforms have a constant last row. Three divides
 // itemSize across the four matrix locations, so each column uploads xyz.
 // Restore the row for bounds, lighting and flight collision queries.
-class AffineInstances extends T.InstancedMesh{
+export class AffineInstances extends T.InstancedMesh{
   constructor(geometry,material,count){
     super(geometry,material,0)
     this.count=count
@@ -83,15 +121,18 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const source=color?.gas?'gas':color?.display?'display':''
     const bandIndex=detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
-    if(compact&&bandIndex>=4&&!source&&!color?.ornament)return
+    if(compact&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
     const fabric=color?.fabric
     const size=batchSize(key,bandIndex,fixed&&!fabric)
     const shimmer=color?.shimmer
-    const id=key+(fabric?'/'+fabric.id:shimmer?'shimmer':source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
+    // Fine workshop fittings can leave memory independently of the
+    // silhouette, fixed lights, bird perches and aircraft collision hull.
+    const fittings=architecture&&ranges[bandIndex]<800&&!fabric&&!source&&!shimmer
+    const id=key+(fittings?'/detail':fabric?'/'+fabric.id:shimmer?'shimmer':source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
     let group=batches.get(id)
     if(!group){
       if(!shapes.has(key))shapes.set(key,geometry())
-      group={geometry:shapes.get(key),fabric,source,shimmer,bands:[],count:0}
+      group={geometry:shapes.get(key),fabric,source,shimmer,fittings,bands:[],count:0}
       batches.set(id,group)
     }
     const tint=fabric?color.tint:source?color[source]:color?.ornament??color
@@ -198,29 +239,9 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       box((x+X)/2,(y+Y)/2,(z+Z)/2,w,Math.hypot(dx,dy,dz),w,c,Math.atan2(dx,dz),0,Math.atan2(Math.hypot(dx,dz),dy))
     },
     sign(text,x,y,z,w,h,bg,fg,ry=0){
-      // Materialise lettering only when the sign survives frustum and detail culling.
-      // Upload the small raster directly. Importing a canvas during a
-      // draw forces WebKit to finish pending GPU work for each new sign.
-      const map=new T.DataTexture()
-      map.image=null
-      map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
-      map.generateMipmaps=map.flipY=true
-      map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-      const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
+      const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
       m.userData.sign=true
-      m.onBeforeRender=()=>{
-        if(map.image)return
-        const canvas=document.createElement('canvas')
-        canvas.width=Math.min(1024,Math.ceil(64*w/h));canvas.height=64
-        const g=canvas.getContext('2d',{willReadFrequently:true})
-        g.fillStyle=bg;g.fillRect(0,0,canvas.width,64)
-        g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,canvas.width-8,56)
-        g.font='bold 40px Georgia';g.textAlign='center';g.fillText(text,canvas.width/2,46,canvas.width-20)
-        const {width,height,data}=g.getImageData(0,0,canvas.width,64)
-        canvas.width=0
-        map.image={width,height,data:new Uint8Array(data.buffer)}
-        map.needsUpdate=true
-      }
+      lettering(m,text,Math.min(1024,Math.ceil(64*w/h)),bg,fg)
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)
     },
     add(o){
@@ -241,10 +262,17 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     },
     free,
     finish(){
-      for(const draw of pending)draw()
+      for(const _ of api.finishSteps()){}
+    },
+    *finishSteps(){
+      let countDraws=0
+      for(const draw of pending){
+        draw()
+        if(++countDraws%32===0)yield
+      }
       pending.length=0
-      joinery?.finish()
-      rigid?.finish()
+      if(joinery)yield* joinery.finish()
+      if(rigid)yield* rigid.finishSteps()
       for(const lamps of globes.values()){
         const {geometry,material}=lamps[0]
         const mesh=new T.InstancedMesh(geometry,material,lamps.length)
@@ -259,8 +287,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
-      for(const {geometry,fabric,source,shimmer,bands,count} of batches.values()){
+      let processed=0
+      for(const {geometry,fabric,source,shimmer,fittings,bands,count} of batches.values()){
         const mesh=new Instances(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
+        if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true
         // Fixture lighting wraps the geometry with an extra attribute.
@@ -317,6 +347,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(!fixed)bounds.radius+=16
         mesh.boundingSphere=bounds
         mesh.receiveShadow=mesh.castShadow=true;api.add(mesh)
+        processed+=count+64
+        if(processed>=4096){processed=0;yield}
       }
       batches.clear()
       pages.length=used=0

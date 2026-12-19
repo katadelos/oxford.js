@@ -1,0 +1,156 @@
+import {site} from '../../core/site.js'
+import {grid,world} from '../../survey/southRoads.js'
+import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
+import {tree} from '../../landscape/trees.js'
+import {parcel,path,gravel,pasture,lawn,clay} from '../../landscape/cover.js'
+import {cow} from '../../activity/cattle.js'
+import {run,sides,brick,trim,iron} from '../central/highSouthStone.js'
+import {hedge} from './duckWest.js'
+import {barn} from './ducklington.js'
+
+// SP3408, BM 276.9 ft at the road bridge. Infer crown below parapet,
+// taper approach banks into the EA surface beyond the mapped hachures.
+const turn=1.23,c=Math.cos(turn),s=Math.sin(turn),A=-15917,B=-2359
+const top=20.94
+const ends=[]
+export {ends as duckRoadEnds}
+function crown(x){
+  const t=Math.max(0,(Math.abs(x)-7)/66)
+  return top+((x<0?ends[0]:ends[1])-top)*t
+}
+export function duckRoadDeck(a,b){
+  if(Math.abs(a-A)>31||Math.abs(b-B)>74)return null
+  const x=(a-A)*c+(b-B)*s,z=(b-B)*c-(a-A)*s
+  if(Math.abs(x)>73||Math.abs(z)>3.93)return null
+  return crown(x)
+}
+export function gradeDuckRoad(){
+  for(const k of sides)ends.push(heightAt(...world(A+73*c*k,B+73*s*k)))
+  gradeTerrain(A-49,B-78,A+49,B+78,(X,Z,h)=>{
+    const [a,b]=grid(X,Z),x=(a-A)*c+(b-B)*s,z=(b-B)*c-(a-A)*s
+    if(Math.abs(x)>73||Math.abs(x)<6)return h
+    const mix=Math.min(1,(Math.abs(x)-6)/6,Math.max(0,(14-Math.abs(z))/10))
+    return h+mix*Math.max(0,crown(x)-.23-h)
+  })
+}
+function crossing(){
+  const f=site(0,0,A,B,turn)
+  for(let x=-72.5;x<73;x++){
+    const y=crown(x)-f.height,r=Math.atan(crown(x+.5)-crown(x-.5))
+    f.box(x,y-.17,0,1.023,.34,7.86,'#a49276',0,r)
+    for(const k of sides){
+      if(Math.abs(x)<13){
+        f.box(x,y+.42,k*3.72,1.014,1.28,.42,brick,0,r)
+        f.box(x,y+1.13,k*3.72,1.03,.165,.55,trim,0,r)
+      }else{
+        if((x+.5)%2===0)f.box(x,y+.27,k*3.76,.14,1.65,.15,'#64513c')
+        for(const v of [.42,.83])f.box(x,y+v,k*3.76,1.02,.115,.073,'#7c694f',0,r)
+      }
+    }
+  }
+  for(const k of sides){
+    f.box(0,top-f.height-.39,k*3.77,13.9,.69,.26,iron)
+    f.box(k*7.91,top-f.height-3.55,0,2.43,6.47,7.79,brick)
+    f.box(k*7.88,top-f.height-.72,0,2.71,.27,8,trim)
+    f.obstacle(0,3.76*k,146,.28)
+  }
+}
+
+// OS orchards 55 and 271. Stagger the fruit trees within their enclosures.
+// Species, gate designs, grazing stock and cultivation are interpretations.
+function orchard(g,points,spacing){
+  parcel(points,lawn)
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+  let row=0
+  for(let z=Math.min(...zs)+5;z<Math.max(...zs);z+=spacing,row++){
+    for(let x=Math.min(...xs)+6+(row%2)*spacing/2;x<Math.max(...xs);x+=spacing){
+      let inside=false
+      for(let i=0;i<points.length;i++){
+        const [a,b]=points[i],[u,v]=points[(i+1)%points.length]
+        if((b>z)!==(v>z)&&x<a+(z-b)*(u-a)/(v-b))inside=!inside
+      }
+      if(inside)tree(g,x+1.4*Math.sin(z),z+1.3*Math.cos(x),5.4+Math.sin(x+z),row)
+    }
+  }
+}
+function gate(a,b,x,z){
+  const f=run(a,b,x,z)
+  for(const k of sides)f.box(k*f.w/2,.52,0,.19,1.89,.21,'#584737')
+  for(let i=0;i<5;i++)f.box(0,.24+i*.222,0,f.w,.106,.069,'#968065')
+  f.beam(-f.w/2,.17,.07,f.w/2,1.17,.07,.105,'#80664a')
+  for(const h of [.23,1.11])f.box(.48*f.w,h,.069,.53,.065,.05,iron)
+  f.obstacle(0,0,f.w,.18)
+}
+function stooks(a,b){
+  const f=site(0,0,a,b,.4)
+  for(let j=-2;j<=2;j++)for(const k of sides){
+    f.beam(.28*j,.08,k*.51,.28*j,1.38,-k*.07,.262,'#c4a361')
+    f.box(.28*j,.86,k*.18,.275,.056,.28,'#8b693a')
+  }
+}
+export function duckRoad(g){
+  crossing()
+  orchard(g,[[-16009,-3118],[-15933,-3092],[-15944,-3013],[-15907,-3006],[-15892,-2954],[-15925,-2920],[-15973,-2979]],15.2)
+  orchard(g,[[-15877,-3045],[-15846,-3048],[-15836,-3007],[-15882,-2965]],13.6)
+  orchard(g,[[-16026,-2668],[-15997,-2688],[-15926,-2601],[-15981,-2559]],13)
+  orchard(g,[[-15992,-2075],[-15865,-2056],[-15870,-2002],[-15920,-1994]],14)
+  barn([-16248,-3078,-16236,-3081],7.73,3.81,2.22)
+  barn([-16196,-2954,-16187,-2956],4.04)
+  barn([-15992,-2921,-15988,-2925],4.53)
+  barn([-15969,-2546,-15961,-2551],3.76)
+  barn([-16051,-2693,-16034,-2702],5.12,3.23,1.96)
+  // Arable strips and enclosed pasture either side of the GWR.
+  const corn={colour:'#b4a363',height:.48},hay={colour:'#a2a456',height:.33}
+  parcel([[-16210,-2948],[-16043,-3000],[-16009,-2915],[-16153,-2808],[-16205,-2878]],corn)
+  parcel([[-16139,-2780],[-15996,-2904],[-15913,-2800],[-16058,-2708]],hay)
+  parcel([[-16044,-2696],[-15908,-2792],[-15799,-2665],[-15911,-2604]],pasture)
+  parcel([[-15907,-2589],[-15790,-2655],[-15741,-2609],[-15877,-2513]],corn)
+  parcel([[-15979,-2540],[-15918,-2585],[-15836,-2389],[-15911,-2371]],hay)
+  parcel([[-15877,-2506],[-15731,-2601],[-15677,-2509],[-15834,-2410]],pasture)
+  parcel([[-15901,-2348],[-15759,-2373],[-15757,-2228],[-15855,-2180]],corn)
+  parcel([[-16214,-2266],[-15931,-2341],[-15867,-2165],[-16103,-2189]],pasture)
+  parcel([[-15841,-2070],[-15713,-2100],[-15688,-2048],[-15820,-1984]],hay)
+  parcel([[-15926,-2271],[-15913,-2285],[-15906,-2271],[-15926,-2257]],clay)
+  for(let i=0;i<6;i++){
+    stooks(-16167+i*18,-2907-i*6)
+    stooks(-15863+i*13,-2318-i*3)
+  }
+  for(let i=0;i<9;i++)cow(g,-15931+6*i,-2702+19*Math.sin(i*4),i*1.23,1911+i,i*.61)
+  for(let i=0;i<6;i++)cow(g,-15989+i*7,-2241+11*Math.sin(i*7),i*2.7,1880+i,i*.74)
+  for(const line of [
+    [[-16213,-2940],[-16210,-2891],[-16198,-2861],[-16167,-2804]],
+    [[-16231,-3058],[-16228,-2978],[-16222,-2890],[-16214,-2858],[-16184,-2807]],
+    [[-16174,-2789],[-16126,-2742],[-16074,-2700],[-16060,-2684],[-16031,-2632],[-16000,-2562]],
+    [[-16143,-2782],[-16085,-2731],[-16065,-2712]],
+    [[-16044,-2688],[-16013,-2626],[-15987,-2561]],
+    [[-15977,-2548],[-15920,-2589],[-15829,-2386]],
+    [[-16026,-2670],[-15995,-2694],[-15923,-2604]],
+    [[-15878,-2505],[-15840,-2518],[-15798,-2554],[-15738,-2593]],
+    [[-15830,-2407],[-15693,-2498],[-15681,-2504]],
+    [[-16098,-2180],[-16010,-2189],[-15872,-2176]],
+    [[-15989,-2530],[-15971,-2481],[-15953,-2437]],
+    [[-15979,-2536],[-15955,-2476],[-15939,-2434]],
+    [[-15897,-2284],[-15876,-2220],[-15865,-2164]],
+    [[-15864,-2159],[-15861,-2080]],
+    [[-15878,-2279],[-15859,-2220],[-15848,-2180],[-15847,-2081]],
+    [[-15845,-2073],[-15703,-2105],[-15601,-2126]],
+    [[-15844,-1969],[-15884,-2014],[-15875,-2057],[-15996,-2114]],
+    [[-15752,-2365],[-15741,-2276],[-15753,-2229],[-15752,-2192],[-15729,-2150]],
+    [[-15748,-2229],[-15624,-2252],[-15586,-2262]],
+    [[-16011,-3123],[-15918,-3100]],[[-16010,-3116],[-15981,-3014],[-15960,-2959],[-15927,-2914]],
+    [[-15922,-2922],[-15891,-2951]],[[-15882,-2959],[-15837,-3001],[-15855,-3052],[-15879,-3054]],
+    [[-16216,-2962],[-16179,-2972],[-16188,-3088],[-16168,-3180],[-16093,-3186]],
+    [[-16167,-3096],[-16070,-3094]],[[-16132,-2767],[-15960,-2870]],
+    [[-16222,-2130],[-16121,-2090],[-16004,-2071]]
+  ])hedge(line,1.37)
+  for(const p of [[-16065,-2712,-16060,-2708],[-15981,-2541,-15979,-2536],[-15865,-2164,-15864,-2159],
+    [-15753,-2229,-15748,-2229],[-15953,-2437,-15951,-2432]])gate(...p)
+  path([[-15989,-2539],[-15981,-2538],[-15963,-2546]],2.34)
+  path([[-15857,-2161],[-15865,-2161],[-15896,-2173]],2.38)
+  path([[-16064,-2704],[-16045,-2698],[-16031,-2706]],3,gravel)
+  for(const p of [[-16234,-3024,11],[-16226,-2927,8],[-16221,-2891,12],[-16190,-2844,9],
+    [-16153,-2792,13],[-16093,-2716,9],[-16072,-2702,7],[-16038,-2642,10],[-16010,-2590,8],
+    [-15995,-2545,12],[-15975,-2529,8],[-15949,-2471,12],[-15961,-2453,8],[-15881,-2223,9],
+    [-15873,-2176,11],[-15845,-2134,9],[-15869,-2102,8],[-15865,-2055,12],[-15862,-2011,7],
+    [-15856,-1987,9],[-15823,-1988,8],[-15804,-1998,9],[-15774,-2014,11]])tree(g,...p)
+}

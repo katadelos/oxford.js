@@ -1,28 +1,111 @@
+import {localWindrush,windrushWindow} from '../survey/windrushPlaces.js'
 import {raster} from '../core/raster.js'
 import {mobile} from '../core/device.js'
 import {extent} from '../data/heights.js'
 import * as T from 'three'
 import {setts} from './sett.js'
 import {roadSheet} from './roads.js'
-import {compileCover} from './cover.js'
+import {paintCover,installCover} from './cover.js'
+import {grounds} from './pitches.js'
+
+function complete(steps){
+  let result
+  do result=steps.next()
+  while(!result.done)
+  return result.value
+}
+
+function boundsFor(regional){
+  const [west,north,step,cols,rows]=extent
+  const [top,right,bottom]=windrushWindow
+  return regional?new T.Vector4(west,top,right-west,bottom-top)
+    :new T.Vector4(west,north,step*(cols-1),step*(rows-1))
+}
+
+// Most texels in the valley are open ground. Pack runs of entire RGBA
+// pixels or mask bytes before gzip so neither the worker nor the scene
+// archive has to hold a full, uncompressed copy of both atlases.
+export function captureGround(regional,store){
+  function pack(samples){
+    const runs=[],values=[]
+    for(let i=0;i<samples.length;){
+      const value=samples[i],start=i++,end=Math.min(samples.length,start+65535)
+      while(i<end&&samples[i]===value)i++
+      runs.push(i-start)
+      values.push(value)
+    }
+    return [samples.length,store(new Uint16Array(runs)),store(new samples.constructor(values))]
+  }
+  function streets(){
+    const {data,width,height,mask}=complete(roadSheet(boundsFor(regional),regional))
+    return {width,height,data:pack(new Uint32Array(data.buffer)),mask:pack(mask)}
+  }
+  function cover(){
+    const {data,heights,...layout}=complete(paintCover())
+    return {...layout,data:pack(new Uint32Array(data.buffer)),heights:pack(heights)}
+  }
+  return {regional,pitches:grounds.slice(),roads:streets(),plants:cover()}
+}
+
+let packed
+export function restoreGround({regional,pitches,roads,plants},view){
+  grounds.splice(0,grounds.length,...pitches)
+  // Keep only the compressed views between uploads on mobile so context
+  // restoration doesn't need another download.
+  function* expand([length,counts,pixels]){
+    const runs=view(counts),values=view(pixels)
+    const data=new values.constructor(length)
+    let offset=0,limit=262144
+    for(let i=0;i<runs.length;i++){
+      const n=runs[i]
+      if(n===1)data[offset]=values[i]
+      else data.fill(values[i],offset,offset+n)
+      offset+=n
+      if(offset>=limit||i%16384===16383){
+        limit=offset+262144
+        yield
+      }
+    }
+    return new Uint8Array(data.buffer)
+  }
+  packed={
+    regional,
+    *roads(){
+      return {...roads,data:yield* expand(roads.data),mask:yield* expand(roads.mask)}
+    },
+    *plants(){
+      return {...plants,data:yield* expand(plants.data),heights:yield* expand(plants.heights)}
+    }
+  }
+}
 
 export let landRevision=0
-const [west,north,step,cols,rows]=extent
+// The local road atlas can change extent independently of the terrain.
+// Painting, plant exclusions and both lighting passes share this vector.
+const roadBounds=new T.Vector4()
+export const atlasUV=`
+  uniform vec4 roadBounds;
+  vec2 atlasUV(vec2 p){return (p-roadBounds.xy)/roadBounds.zw;}
+`
 let access,farms,town
 export function landUse(x,z,a,b){
-  const i=Math.floor((x-west)*access.width/(step*(cols-1)))
-  const j=Math.floor((z-north)*access.height/(step*(rows-1)))
+  const i=Math.floor((x-roadBounds.x)*access.width/roadBounds.z)
+  const j=Math.floor((z-roadBounds.y)*access.height/roadBounds.w)
   if(i>=0&&j>=0&&i<access.width&&j<access.height){
-    const code=access.mask[j*access.width+i]
+    const k=j*access.width+i
+    const code=(access.mask[k>>2]>>((k&3)*2))&3
     if(code)return code
   }
   if(!farms)return 0
   const u=(a+7750)/16000,v=(b+7500)/16000
+  if(u<0||u>=1||v<0||v>=1)return 0
   const tile=Math.floor(u*1024)+1024*Math.floor(v*1024)
-  if(town[tile]>112&&Math.abs(a-300)<2450&&Math.abs(b-400)<2450)return 1
-  return farms[tile]>118?1:0
+  const byte=tile>>3,bit=1<<(tile&7)
+  if((town[byte]&bit)&&Math.abs(a-300)<2450&&Math.abs(b-400)<2450)return 1
+  return Number(!!(farms[byte]&bit))
 }
 
+// The crop and town atlas stays resident as the road projection expands.
 function landCover(){
   const cover=new T.Texture()
   raster(document.getElementById('blend').dataset.cover,mobile?2048:0,3,4).then(image=>{
@@ -33,13 +116,16 @@ function landCover(){
     function channel(x,y,w,h,field){
       g.drawImage(image,x,y,w,h,0,0,1024,1024)
       const rgba=g.getImageData(0,0,1024,1024).data
-      const values=new Uint8ClampedArray(1024*1024)
-      for(let i=0;i<values.length;i++)
-        values[i]=field?(rgba[i*4+2]>100?255*rgba[i*4]/rgba[i*4+2]:0):rgba[i*4]
+      const values=new Uint8Array(1024*1024/8)
+      for(let i=0;i<1024*1024;i++){
+        const red=rgba[i*4],blue=rgba[i*4+2]
+        if(field?blue>100&&255*red>118.5*blue:red>112)values[i>>3]|=1<<(i&7)
+      }
       return values
     }
     town=channel(0,0,image.width/3,image.height/4,false)
     farms=channel(0,image.height/4,image.width,image.height*.75,true)
+    canvas.width=0
     landRevision++
     cover.image=image
     cover.needsUpdate=true
@@ -50,30 +136,50 @@ function landCover(){
 }
 
 export function groundAtlas(renderer){
-  function streets(){
-    const {canvas,mask}=roadSheet()
-    access={width:canvas.width,height:canvas.height,mask}
-    landRevision++
-    return canvas
+  let regional=packed?.regional??localWindrush
+  function* compileCover(renderer){
+    const sheets=yield* (packed?packed.plants():paintCover())
+    yield* installCover(renderer,sheets)
   }
-  compileCover()
-  const atlas=new T.CanvasTexture(streets())
+  function* streets(){
+    const bounds=boundsFor(regional)
+    const {data,width,height,mask}=yield* (packed?packed.roads():roadSheet(bounds,regional))
+    if(!mobile)packed=null
+    roadBounds.copy(bounds)
+    access={width,height,mask}
+    landRevision++
+    return {data,width,height}
+  }
+  complete(compileCover())
+  // Use the pixels already read for plant exclusions. Uploading a live
+  // canvas would synchronise the 2D paint and WebGL queues a second time.
+  const atlas=new T.DataTexture()
+  atlas.image=complete(streets())
+  atlas.generateMipmaps=true
+  atlas.minFilter=T.LinearMipmapLinearFilter
+  atlas.magFilter=T.LinearFilter
+  atlas.needsUpdate=true
+  atlas.userData.bounds=roadBounds
   atlas.flipY=false
   atlas.anisotropy=4
   const cover={value:landCover()}
-  function refresh(){
-    compileCover()
-    atlas.image=streets()
+  function* refresh(restoring=false){
+    if(restoring){
+      cover.value.dispose()
+      cover.value=landCover()
+    }else regional=false
+    yield* compileCover(restoring?null:renderer)
+    yield
+    const image=yield* streets()
+    atlas.dispose()
+    atlas.image=image
     atlas.needsUpdate=true
   }
   if(mobile){
     // These two sheets are immutable. Keep only their GPU copies once
     // uploaded and recreate the source pixels after context loss.
-    atlas.onUpdate=texture=>{texture.image.width=0}
-    renderer.domElement.addEventListener('webglcontextrestored',()=>{
-      refresh()
-      cover.value=landCover()
-    })
+    atlas.onUpdate=texture=>{texture.image.data=null}
+    renderer.domElement.addEventListener('webglcontextrestored',()=>complete(refresh(true)))
   }
   return {atlas,stone:setts(),cover,refresh}
 }
@@ -109,6 +215,14 @@ export const groundShader=`
     // The lower square holds OS enclosures. Divide out the coverage at
     // margins so filtering doesn't turn a narrow verge into a different crop.
     vec3 plot=texture2D(landCover,vec2(valleyUV.x,.25+.75*valleyUV.y)).rgb;
+    // Western enclosures share the top row with the Oxford town mask.
+    vec2 westUV=(land+vec2(14500.,5000.))/vec2(6750.,5000.);
+    if(land.x< -7750.||land.y< -7500.){
+      cover=vec3(0.);
+      plot=vec3(0.);
+      if(all(greaterThanEqual(westUV,vec2(0.)))&&all(lessThan(westUV,vec2(1.))))
+        plot=texture2D(landCover,vec2(1./3.,0.)+clamp(westUV,.002,.998)*vec2(2./3.,.25)).rgb;
+    }
     vec2 crop=plot.rg/max(plot.b,.01);
     float bearing=crop.y*3.141593;
     float across=dot(land,vec2(cos(bearing),sin(bearing)));

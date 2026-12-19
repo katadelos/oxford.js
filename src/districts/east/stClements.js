@@ -83,14 +83,16 @@ function terrace(x,z,X,Z,n,c=brick,h=5.78,d=7.04,garden=8,bay=false){
     }
     if(garden){
       const b=face(f,k*w*.214,-d-3.5,pi)
-      shell(b,w*.47,3.5,3.24,1.04,c)
+      b.w=w*.47
+      shell(b,3.5,3.24,1.04,c)
       sash(b,0,1.67,.853,1.24,2)
       f.box(w/2,.21,-d-garden/2,.156,2.23,garden,stock)
       f.box(w/2,1.35,-d-garden/2,.206,.14,garden,trim)
       f.block(w/2,-d-garden/2,.139,garden)
       if(i%4===2&&garden>9){
         const q=face(f,-k*w*.184,-d-garden+1.96,pi)
-        shell(q,1.99,1.96,2.07,.676,brick)
+        q.w=1.99
+        shell(q,1.96,2.07,.676,brick)
         q.box(0,.884,.041,.971,1.92,.118,oak)
       }
     }

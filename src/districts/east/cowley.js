@@ -584,12 +584,18 @@ function depot(s){
   for(const [u,v,U,V] of [[396,48,456,55],[397,49,393,144],[456,55,445,165],[393,144,445,165]])wall(s,w(u,v),w(U,V),1.19)
   for(const [u,v,h] of [[411,120,7],[423,145,6],[431,129,8],[426,51,6],[114,85,8],[126,98,9],[167,77,6],[356,47,6],[383,76,7],[318,-18,7],[417,-23,9],[390,-35,6]])tree(s,...w(u,v),h)
 }
-export function cowley(s){
+export function* cowley(s){
   depot(s)
+  yield
   highStreet(s)
+  yield
   sideStreets(s)
+  yield
   wesley(s)
+  yield
   institutions(s)
+  yield
   parish(s)
+  yield
   workhouse(s)
 }

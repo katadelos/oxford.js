@@ -48,7 +48,7 @@ def _response(image, ppm):
     return result
 
 
-def _buildings(image, ppm):
+def hatched_ink(image, ppm):
     def kernel(radius):
         side = round(radius * ppm) * 2 + 1
         return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side))
@@ -102,7 +102,7 @@ def extract(image, ppm):
                 continue
             top, left = max(y - margin, 0), max(x - margin, 0)
             patch = image[top:y+1024+margin, left:x+1024+margin]
-            mask, unknown = _buildings(patch, ppm)
+            mask, unknown = hatched_ink(patch, ppm)
             src = np.s_[y-top:y-top+1024, x-left:x-left+1024]
             buildings[dst] = mask[src] & region[dst]
             uncertain[dst] = unknown[src] & region[dst]

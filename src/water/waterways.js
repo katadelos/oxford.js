@@ -1,13 +1,16 @@
+import {parkLakes} from '../survey/eynshamPark.js'
+import {blenheimLake} from '../data/blenheimLake.js'
 import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
 import {auroraField} from '../lighting/sky.js'
-import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel} from './valley.js'
+import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel,
+  minsterPond,minsterPondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
 import * as T from 'three'
 import {cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
-import {gradeTerrain,terrain,terrainShader} from '../landscape/terrain.js'
+import {gradeTerrainSteps,terrain,terrainShader} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 
 // Plan centreline and half widths, checked against breaks of slope on the DTM.
@@ -17,7 +20,7 @@ const isis=[[190,835,14],[224,841,16],[246,853,17],[268,873,17],[284,901,18],
   [301,934,19],[320,952,19],[344,957,15],[364,954,14],[397,946,16],
   [423,943,18],[436,942,19],[465,943,18],[483,955,16],[504,972,15],
   [536,993,15],[559,1016,19],[580,1051,23],[600,1070,24.5],
-  [645,1106,25],[720,1167,26],[780,1211,26],[851,1269,27],[902,1320,27],[949,1379,27],[986,1430,29],[1016,1490,29]]
+  [645,1106,25],[720,1167,26],[780,1211,26],[851,1269,27],[902,1320,27],[949,1379,27],[986,1430,26.5],[1016,1490,23]]
 const back=[[296,926,11],[315,957,15],[343,979,13],[363,990,13],
   [391,998,13],[416,992,9],[440,989,7],[479,990,9],[507,994,11],[534,1003,15],[557,1020,16]]
 const cherwell=[[1182,-108,6],[1189,-82,6],[1191,-57,6],[1188,-21,6],[1187,4,5],[1189,23,5.6],[1191,36,5.6],[1189,47,5.4],[1187,58,5.3],[1185,68,5.1],...cherwellNorth,[949,617,7],[914,688,7],[920,714,6],[965,728,8],[973,757,8],[966,815,8],[979,863,8],[1022,953,10],[1063,1014,12],[1078,1087,12],[1067,1138,11],[1030,1170,9],[981,1194,10],[939,1170,9],[900,1188,10],[828,1170,10],[776,1151,10],[749,1168,12]]
@@ -68,8 +71,8 @@ function waterMeadow(x,z,h,bank){
   return T.MathUtils.lerp(h,Math.max(h,level+1.31),shoulder)-.39*drain
 }
 
-export function gradeSouth(){
-  gradeTerrain(130,-140,1660,1500,(X,Z,h)=>{
+export function* gradeSouth(){
+  yield* gradeTerrainSteps(130,-140,1660,1500,(X,Z,h)=>{
     if((Z<68&&X<294)||X< -480)return h
     const [x,z]=grid(X,Z)
     if(x<130||x>1660||z< -140||z>1500)return h
@@ -144,12 +147,12 @@ export function gradeSouth(){
 export function river(scene,air){
   const clock={value:0}
   const material=new T.ShaderMaterial({
-    uniforms:{clock,terrain:{value:terrain},...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
+    uniforms:{clock,terrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
     vertexShader:`
       #include <fog_pars_vertex>
       varying vec3 p;
       void main(){
-        p=position;
+        p=(modelMatrix*vec4(position,1.)).xyz;
         vec4 mvPosition=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
@@ -212,7 +215,7 @@ export function river(scene,air){
       const k=r/Math.max(.55,1+a*c+b*d)
       for(const side of [-1,1]){
         const [u,v]=world(x+side*k*(a+c),z+side*k*(b+d))
-        vertices.push(u,height(z),v)
+        vertices.push(u,height(z,x),v)
       }
       const n=2*i
       if(i)faces.push(n-2,n-1,n,n,n-1,n+1)
@@ -220,15 +223,18 @@ export function river(scene,air){
     surface(vertices,faces)
   }
   for(const line of channels)ribbon(line,p=>p[2]*1.12+3,()=>level)
-  for(const {points,width,level} of reaches)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
+  for(const {points,width,level,chamber} of reaches)if(!chamber)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
-  for(const [outline,y] of [[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],[coolingPond,pondLevel]]){
-    const lake=outline.map(([x,z])=>new T.Vector2(x,z))
-    surface(outline.flatMap(([x,z])=>{
+  for(const [outline,y,islands=[]] of [[blenheimLake,12.88],[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],
+    [coolingPond,pondLevel],[minsterPond,minsterPondLevel],
+    ...parkLakes.map(({bank,level,islands})=>[bank,level,islands])]){
+    const vectors=points=>points.map(([x,z])=>new T.Vector2(x,z))
+    const triangles=T.ShapeUtils.triangulateShape(vectors(outline),islands.map(vectors))
+    surface(outline.concat(...islands).flatMap(([x,z])=>{
       const [u,v]=world(x,z)
       return [u,y,v]
-    }),T.ShapeUtils.triangulateShape(lake,[]).flat())
+    }),triangles.flat())
   }
-  return t=>clock.value=t
+  return {flow:t=>clock.value=t,material}
 }

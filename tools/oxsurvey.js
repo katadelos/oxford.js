@@ -14,7 +14,7 @@ const clamp=t=>Math.min(1,Math.max(0,t))
 function hydrography(elevation,issues){
   const index=spatialIndex(24),water=[]
   for(const [id,{points,width,level}] of reaches.entries()){
-    water.push(points.map(([a,b,w=width])=>[...point(a,b),round(w),round(level(b)),round(heightAt(...world(a,b)))]))
+    water.push(points.map(([a,b,w=width])=>[...point(a,b),round(w),round(level(b,a)),round(heightAt(...world(a,b)))]))
     for(let i=1;i<points.length;i++){
       const [x,z]=points[i-1],[u,v]=points[i]
       const dx=u-x,dz=v-z
@@ -28,10 +28,10 @@ function hydrography(elevation,issues){
         if(id===s.id)continue
         const t=clamp(((a-s.x)*s.dx+(b-s.z)*s.dz)/(s.dx*s.dx+s.dz*s.dz))
         const d=Math.hypot(a-s.x-t*s.dx,b-s.z-t*s.dz)
-        if(!nearest||nearest.d>d)nearest={id:s.id,d,h:s.level(s.z+t*s.dz)}
+        if(!nearest||nearest.d>d)nearest={id:s.id,d,h:s.level(s.z+t*s.dz,s.x+t*s.dx)}
       }
       if(!nearest||nearest.d>3)continue
-      const drop=Math.abs(level(b)-nearest.h)
+      const drop=Math.abs(level(b,a)-nearest.h)
       if(drop>.12)issues.push({kind:'water',at:point(a,b),reason:'Check level change or control',reaches:[id,nearest.id],drop:round(drop)})
     }
   }

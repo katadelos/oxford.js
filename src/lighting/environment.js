@@ -1,5 +1,6 @@
 import {thunderstorm} from './storm.js'
 import * as T from 'three'
+import {mobile} from '../core/device.js'
 import {angle} from '../survey/southRoads.js'
 import {addSky} from './sky.js'
 import {auroraPanorama} from './aurora.js'
@@ -189,7 +190,7 @@ export function environment(scene,renderer){
     }
     if(flakes){
       flakes.visible=!!uniforms.snow.value&&sun.castShadow
-      flakes.geometry.setDrawRange(0,fast?10000:Infinity)
+      flakes.geometry.setDrawRange(0,fast?(mobile?5000:10000):Infinity)
     }
     wide.visible=!!uniforms.detail.value&&sun.castShadow
     // Increase coverage in steps during an ascent, keeping both cached
@@ -206,7 +207,8 @@ export function environment(scene,renderer){
     // In fast mode, finish the view in haze before submitting distant
     // districts. Lift the horizon with the camera for flight and maps.
     if(fast){
-      scene.fog.density=Math.max(scene.fog.density,2.3/(620+distance*4))
+      const horizon=mobile?400+distance*3.3:620+distance*4
+      scene.fog.density=Math.max(scene.fog.density,2.3/horizon)
       return Math.min(28000,2.3/scene.fog.density)
     }
     return 28000

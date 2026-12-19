@@ -1,4 +1,6 @@
-import {basin,berth} from '../../water/valley.js'
+import {placed} from '../../core/placement.js'
+import {narrowboat,moor} from '../../water/narrowboat.js'
+import {basin,berth,canalLevel} from '../../water/valley.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from './castle.js'
@@ -541,18 +543,10 @@ export function wharf(s){
     box(x,3,z,1.21,.24,1.21,trim)
     block(x,z,.95,.95)
   }
-  // Narrowboat moored at the head of the arm as in the c.1900 views.
-  const boat=frontage(s,-8,237.2,.33)
-  boat.box(0,.48,0,18.9,.8,2.01,'#372e29')
-  for(const k of [-1,1]){
-    boat.box(0,.98,k*.99,18.9,.29,.11,'#5a3627')
-    boat.box(0,1.15,k*.99,19,.09,.15,'#c8a66b')
-    for(let j=0;j<5;j++)boat.box(k*(9.52+j*.21),.58,0,.26,1.04,1.99-j*.32,iron)
-  }
-  boat.box(-6.8,1.63,0,4.14,1.5,1.96,'#854438')
-  boat.box(-6.8,2.4,0,4.36,.19,2.2,'#d6c7ad')
-  boat.cylinder(-7.9,2.96,0,.15,.15,1.15,iron)
-  for(let i=-4;i<8;i++)boat.box(i,.91,0,1.22,.62,1.74,coal,0,i*.14)
+  // Moor against the north bank as in the 1901 photograph (fig. 21).
+  const base=s.level(-6.89,236.96),boat=placed(base,-6.89,236.96,-.3303,canalLevel-base.height)
+  narrowboat(boat,'#854438',true)
+  moor(boat,-1.58)
   for(const [x,z] of [[-90,210],[-51,222],[-28,227],[-8,234],[6,238]]){
     cyl(x,.69,z,.15,.21,.82,iron)
     cyl(x,1.09,z,.28,.28,.12,iron)

@@ -1,0 +1,150 @@
+import * as T from 'three'
+import {masonry} from '../west/castle.js'
+import {face,pitch,run,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../central/highSouthStone.js'
+import {framedSash} from '../../core/sash.js'
+import {tree} from '../../landscape/trees.js'
+
+export const stone='#bba98a',buff='#cabea6',lime='#dfd5bd',reed='#8f795b',tile='#807363'
+export const brick='#99563f',red='#894e3c',gold='#e1bd78',green='#2d443a'
+
+export function sash(f,x,y,w=1.07,h=1.36,n=2){
+  framedSash(f.box,x,y,0,w,h,pane,lime,trim,n,4,1,.04)
+  f.box(x,y+h/2+.135,.051,w+.37,.15,.18,trim)
+}
+
+// The two Georgian houses and the Britannia have hips all round.
+// Local zero is on the front wall, as for the village ranges.
+export function hip(f,w,d,h,r,c=slate){
+  const a=w/2+.14,b=d/2+.14,R=Math.max(0,a-b),D=Math.max(0,b-a)
+  const v=[],peak=(x,z)=>[x*R,h+r,z*D-d/2]
+  for(const k of sides){
+    const p=[a*k,h,.14],q=[-a*k,h,-d-.14]
+    const u=peak(k,1),t=peak(-k,-1)
+    f.beam(...p,...u,.12,c)
+    f.beam(...q,...t,.12,c)
+    if(k>0){
+      const i=[-a,h,.14],j=[a,h,-d-.14]
+      v.push(...i,...p,...u,...p,...j,...u,...j,...q,...t,...q,...i,...t)
+      if(D||R)v.push(...i,...u,...t,...j,...t,...u)
+      if(D||R)f.beam(...t,...u,.14,c)
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+  g.computeVertexNormals()
+  const roof=new T.Mesh(g,new T.MeshLambertMaterial({color:c,side:T.DoubleSide}))
+  roof.castShadow=roof.receiveShadow=true
+  f.add(roof)
+}
+
+export function shell(f,d,h,r,c=stone,roof=tile,hips=false){
+  const w=f.w
+  masonry(f,0,h/2-.7,-d/2,w,h+1.4,d,c,0,c===brick||c===red?'brick':c===buff?'ashlar':'rubble')
+  f.block(0,-d/2,w,d)
+  if(hips)hip(f,w,d,h,r,roof)
+  else pitch(f,0,h,-d/2,w,d,r,roof,c)
+  f.box(0,h-.07,-d/2,w+.18,.16,d+.26,roof===reed?reed:trim)
+  return face(f,0,-d,pi)
+}
+
+export function bay(f,x,h=2.82,w=2.55){
+  const b=face(f,x,0)
+  b.box(0,h/2-.6,.39,w,h+1.2,.8,buff)
+  b.obstacle(0,.4,w,.81)
+  const n=h>4?2:1
+  for(let i=0;i<n;i++){
+    const y=h*(i+.5)/n
+    b.box(0,y,.82,w-.28,h/n-.73,.15,lime)
+    for(let j=-1;j<=1;j++)sash(face(b,0,.91),j*(w-.29)/3,y,(w-.59)/3,h/n-.93,1)
+    for(const k of sides)sash(face(b,k*w/2,.42,k*pi/2),0,y,.46,h/n-1.04,1)
+    b.box(0,(i+1)*h/n,.42,w+.17,.15,1.05,trim)
+  }
+  b.box(0,h+.16,.42,w+.24,.14,1.14,slate,0,0,.22)
+}
+
+export function gable(f,x,w,y,r,c,d=2.7){
+  const end=face(f,x,.1)
+  end.gable(0,y,-d/2,d,r,w,c,pi/2)
+  pitch(face(end,0,-d/2,pi/2),0,y,0,d+.14,w,r,slate,c)
+  for(const k of sides)end.beam(k*(w/2+.05),y,.135,0,y+r+.08,.135,.15,lime)
+  end.cyl(0,y+r+.27,.135,.033,.07,.66,lime,7)
+}
+
+export function house(a,b,A,B,d,h,r,c=stone,n=1,style=''){
+  const f=run(a,b,A,B),u=f.w/n,terrace=c===red||c===brick
+  const roof=style==='thatch'?reed:terrace||c===lime||style==='villa'?slate:tile
+  const rear=shell(f,d,h,r,c,roof,style==='villa')
+  const bays=Math.max(2,Math.round(u/3.23)),w=Math.min(1.27,u/bays*.51)
+  if(terrace){
+    f.box(0,.22,.026,f.w,.39,.15,red)
+    f.box(0,h*.5,.05,f.w,.137,.16,'#d0a475')
+  }
+  for(let i=0;i<n;i++){
+    const x=(i+.5)*u-f.w/2,entry=bays===2?1-i%2:Math.floor(bays/2)
+    for(let j=0;j<bays;j++){
+      const v=x+u*((j+.5)/bays-.5)
+      if(j===entry)door(f,v,.97,2.11,[green,'#604839','#374354'][(i+Math.round(Math.abs(a)))%3])
+      else if(style==='bay')bay(f,v,2.71,Math.min(2.42,u/bays-.34))
+      else if(terrace||style==='villa')sash(f,v,1.46,w,1.46)
+      else opening(f,v,1.34,w+.18,1.17,3)
+      if(h>4.15){
+        if(terrace||style==='villa')sash(f,v,h-1.12,w,1.31)
+        else opening(f,v,h-1,w,1.13,2)
+      }else if(style==='thatch'&&j!==entry){
+        f.box(v,h+.18,.02,1.42,1.08,.38,lime)
+        opening(face(f,0,.21),v,h+.18,.95,.73,2)
+        f.box(v,h+.83,-.24,1.64,.24,1.38,reed,0,0,.33)
+      }
+      if(j!==entry)opening(rear,-v,1.29,1.07,1.16,2)
+      if(h>4.7)opening(rear,-v,h-1.01,.94,1.13,2)
+    }
+    if(n===1||i%2===0)stack(f,n===1?-f.w/2+.76:x+u/2-.26,h+r-.4,-d/2,terrace?4:2,terrace?red:brick)
+  }
+  if(n===1&&f.w>9)stack(f,f.w/2-.82,h+r-.52,-d/2,3,brick)
+  return f
+}
+
+export function outbuilding(a,b,A,B,d,h=3.21,r=d*.38,c=stone){
+  const f=run(a,b,A,B),w=Math.min(3.18,f.w*.58)
+  shell(f,d,h,r,c,tile)
+  f.box(0,h*.4,.042,w,h*.87,.18,'#503e2c')
+  for(const k of sides){
+    f.beam(0,.1,.17,k*(w/2-.12),h*.78,.17,.11,'#866546')
+    if(f.w>8)f.box(k*f.w*.36,h*.67,.046,.53,.82,.11,iron)
+  }
+}
+
+export function sign(f,label,w,y=2.94,x=0){
+  f.box(x,y,.14,w+.14,.78,.21,green)
+  f.sign(label,x,y,.265,w,.63,green,gold)
+  for(const k of sides)f.box(x,y+k*.36,.25,w+.21,.078,.16,trim)
+}
+
+// Subdivide long rubble walls so the plinth follows the hill.
+export function boundary(points,h=1.5,rails=false){
+  for(let i=1;i<points.length;i++){
+    const [a,b]=points[i-1],[A,B]=points[i],n=Math.ceil(Math.hypot(A-a,B-b)/11)
+    const point=j=>[a+(A-a)*j/n,b+(B-b)*j/n]
+    for(let j=0;j<n;j++){
+      const f=run(...point(j),...point(j+1))
+      masonry(f,0,h/2-.5,0,f.w+.04,h+1,.39,stone)
+      f.box(0,h,0,f.w+.07,.14,.48,buff)
+      f.obstacle(0,0,f.w,.39)
+      if(rails){
+        for(const y of [h+.21,h+.79])f.box(0,y,0,f.w,.05,.054,iron)
+        const count=Math.ceil(f.w/.203)
+        for(let k=0;k<count;k++)f.box(f.w*(k/count-.5),h+.48,0,.037,.88,.04,iron)
+      }
+    }
+  }
+}
+
+export function belt(s,points,height=10,gap=12){
+  for(let i=1;i<points.length;i++){
+    const [a,b]=points[i-1],[A,B]=points[i],n=Math.ceil(Math.hypot(A-a,B-b)/gap)
+    for(let j=0;j<n;j++){
+      const t=(j+.23+.21*Math.sin(j*36+a))/n
+      tree(s,a+t*(A-a)+Math.cos(j+a)*1.6,b+t*(B-b)+Math.sin(j+b)*1.6,height*(.91+.23*Math.sin(j*37+b)))
+    }
+  }
+}

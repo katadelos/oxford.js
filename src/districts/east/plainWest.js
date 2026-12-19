@@ -437,6 +437,7 @@ function crossing(x,z,X,Z,w){
   return {x,z,X,Z,w,length,c:(X-x)/length,t:(Z-z)/length}
 }
 const crossings=[crossing(1151.381,501.518,1177.7,506.23,2.102),crossing(1085.1,705,1119.3,728.6,1.714)]
+export {crossings as plainCrossings}
 function profile(b,t){
   return b.left+(b.right-b.left)*t+b.camber*4*t*(1-t)
 }

@@ -1,4 +1,9 @@
 import {profiledStreet} from '../../survey/streetProfile.js'
+import {summertownEast,eastViews} from './summertownEast.js'
+import {summertownSouth,southRoads,southViews} from './summertownSouth.js'
+import {summertownCentre,centreRoads,centreViews} from './summertownCentre.js'
+import {banburyExtension,easternRoads} from '../../survey/summertown.js'
+import {summertownWest,westViews,westRoads} from './summertownWest.js'
 import {hayfieldCanal} from './hayfieldCanal.js'
 import {kingston,kingstonViews,kingstonRoads} from './kingston.js'
 import {northWard,northWardViews,northWardRoads} from './northWard.js'
@@ -35,8 +40,12 @@ export const northmoor=profiledStreet([
   [149,-1720,3.8,1.6,1.6]
 ],false)
 export const northOxfordRoads=[...kingstonRoads,...northWardRoads,...parkTownRoads,
-  canterbury,stMargaret,rawlinson,linton,northmoor]
+  canterbury,stMargaret,rawlinson,linton,northmoor,banburyExtension,...southRoads,...easternRoads,...centreRoads,...westRoads]
 export const northOxfordViews=[...kingstonViews,...northWardViews,...parkTownViews,
+  ['Summertown',-210,-2592,344,1.7,6],
+  ['Summertown from above',-117,-2260,345,275,-39],
+  ['Summertown plan',-325,-2500,0,910,-89.95],
+  ...westViews,...centreViews,...southViews,...eastViews,
   ['Hayfield swing bridge',-539,-1683.6,268,1.7,3],
   ['Canal towpath',-543.7,-1259,10,1.7,3],
   ['Aristotle Lane bridge',-531,-1381,23,1.7,4],
@@ -57,9 +66,16 @@ export const northOxfordViews=[...kingstonViews,...northWardViews,...parkTownVie
   ['North Oxford from above',-99,-865,353,414,-41]
 ]
 export function northOxford(g){
-  kingston(g)
-  northWard(g)
-  parkTown(g)
-  hayfieldCanal(g)
-  aristotle()
+  for(const _ of northOxfordSteps(g)){}
+}
+export function* northOxfordSteps(g){
+  kingston(g);yield
+  northWard(g);yield
+  parkTown(g);yield
+  hayfieldCanal(g);yield
+  aristotle();yield
+  summertownSouth(g);yield
+  summertownEast(g);yield
+  summertownWest(g);yield
+  summertownCentre(g);yield
 }

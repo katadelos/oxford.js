@@ -69,7 +69,23 @@ function scalePoints(renderer,scene,camera){
 // World-space light lists. Each eight-metre square addresses only the
 // lanterns and low windows that can reach it, even in a city-wide view.
 const cells=512,step=8
-export function streetLights(scene,air,staged){
+const lit=new T.MeshLambertMaterial()
+lit.defines={FIXTURES:1}
+const litBox=new T.MeshLambertMaterial()
+litBox.defines={FIXTURES:1,BOX:1}
+export function attachFixtures(mesh,fixtures){
+  // The base shape is shared across districts. Only the window
+  // intensities belong to this batch.
+  const shape=mesh.geometry
+  mesh.geometry=new T.BufferGeometry()
+  mesh.geometry.setIndex(shape.index)
+  for(const key in shape.attributes)mesh.geometry.setAttribute(key,shape.attributes[key])
+  mesh.geometry.boundingSphere=shape.boundingSphere
+  mesh.geometry.setAttribute('fixture',new T.InstancedBufferAttribute(fixtures,1))
+  mesh.material=shape.type==='BoxGeometry'?litBox:lit
+}
+
+export function lightPlan(assign=attachFixtures){
   const lists=new Map(),lamps=[],prismatic=[],matrix=new T.Matrix4()
   let size=cells*cells
   function register(x,y,z,range,light,shimmer=false){
@@ -107,10 +123,6 @@ export function streetLights(scene,air,staged){
       size+=record.length/4
     }
   }
-  const lit=new T.MeshLambertMaterial()
-  lit.defines={FIXTURES:1}
-  const litBox=new T.MeshLambertMaterial()
-  litBox.defines={FIXTURES:1,BOX:1}
   function collect(mesh){
     if(mesh.userData.openings)for(const {centre,along,w,h,power} of mesh.userData.openings){
       const {x,y,z}=centre.clone().applyMatrix4(mesh.matrixWorld)
@@ -159,17 +171,7 @@ export function streetLights(scene,air,staged){
       fixtures??=new Float32Array(mesh.count)
       fixtures[i]=power
     }
-    if(fixtures){
-      // The base shape is shared across districts. Only the window
-      // intensities belong to this batch.
-      const shape=mesh.geometry
-      mesh.geometry=new T.BufferGeometry()
-      mesh.geometry.setIndex(shape.index)
-      for(const key in shape.attributes)mesh.geometry.setAttribute(key,shape.attributes[key])
-      mesh.geometry.boundingSphere=shape.boundingSphere
-      mesh.geometry.setAttribute('fixture',new T.InstancedBufferAttribute(fixtures,1))
-      mesh.material=shape.type==='BoxGeometry'?litBox:lit
-    }
+    if(fixtures)assign(mesh,fixtures)
   }
   function lightMap(){
     // Header and source records share one sampler to leave room for OS plates.
@@ -189,13 +191,25 @@ export function streetLights(scene,air,staged){
       }
       data[key*4+3]=offset
     }
-    const texture=new T.DataTexture(data,1024,rows,T.RGBAFormat,T.FloatType)
-    texture.needsUpdate=true
-    return texture
+    return data
   }
+  return {collect,lightMap,lamps,prismatic,lists}
+}
+
+function lightTexture(data){
+  const texture=new T.DataTexture(data,1024,data.length/4096,T.RGBAFormat,T.FloatType)
+  texture.needsUpdate=true
+  return texture
+}
+
+export function streetLights(scene,air,staged,initial){
+  const {collect,lightMap,lamps,prismatic,lists}=lightPlan()
   scene.updateMatrixWorld(true)
-  scene.traverse(collect)
-  air.localLights={value:lightMap()}
+  if(initial){
+    lamps.push(...initial.lamps)
+    prismatic.push(...initial.prismatic)
+  }else scene.traverse(collect)
+  air.localLights={value:lightTexture(initial?.atlas??lightMap())}
   if(!staged)lists.clear()
   // Add effects after traversal, including lamps in later district loads.
   let processed=0
@@ -246,11 +260,22 @@ export function streetLights(scene,air,staged){
   }))
   glow.onBeforeRender=scalePoints
   scene.add(glow)
-  function extend(group){
-    group.updateMatrixWorld(true)
-    group.traverse(collect)
+  function* extend(pending,lighting){
+    if(lighting){
+      // The atlas addresses lamps by their index in the complete survey,
+      // starting with the Windrush lamps already used by the shadow pass.
+      lamps.push(...lighting.lamps.subarray(lamps.length))
+      prismatic.push(...lighting.prismatic.subarray(prismatic.length))
+    }else{
+      let count=0
+      for(const mesh of pending){
+        collect(mesh)
+        count+=1+(mesh.isInstancedMesh?mesh.count/32:0)
+        if(count>=256){count=0;yield}
+      }
+    }
     const previous=air.localLights.value
-    air.localLights.value=lightMap()
+    air.localLights.value=lightTexture(lighting?lighting.atlas:lightMap())
     previous.dispose()
     lists.clear()
     glow.geometry.dispose()

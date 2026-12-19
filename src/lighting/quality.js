@@ -4,7 +4,7 @@ import {mobile} from '../core/device.js'
 // Distances scale independently of adaptive resolution. Brief frame drops
 // shouldn't strip the windows or chimneys from the far side of a street.
 const modes={
-  'Performance (fast)':{pixels:850000,ratio:1.25,floor:.67,minRatio:0,range:.46,shadow:1024,street:74,town:0,samples:0},
+  'Performance (fast)':{pixels:mobile?480000:850000,ratio:mobile?1:1.25,floor:.67,minRatio:0,range:mobile?.36:.46,shadow:mobile?512:1024,street:74,town:0,samples:0},
   Performance:{pixels:mobile?1350000:2073600,ratio:1.5,floor:.65,minRatio:0,range:1,shadow:2048,street:95,town:0,samples:0},
   High:{pixels:mobile?1350000:3686400,ratio:2,floor:.8,minRatio:1,range:1.6,shadow:mobile?2048:4096,street:119,town:460,samples:6},
   Ultra:{pixels:mobile?2073600:8294400,ratio:2.5,floor:1,minRatio:1.25,range:2.25,shadow:mobile?2048:4096,street:96,town:660,samples:10}
@@ -13,7 +13,7 @@ const modes={
 export function graphics(renderer,air,resize,surfaces){
   const select=document.getElementById('quality')
   for(const name in modes)select.add(new Option(name))
-  select.value=mobile?'Performance (fast)':'High'
+  select.value=mobile?'Performance':'High'
   let mode,finish
   function choose(){
     mode=modes[select.value]

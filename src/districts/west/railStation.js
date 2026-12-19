@@ -1,5 +1,13 @@
-import {mainLines,formation,branch,centre,railLevel,railHead} from '../../rail/line.js'
+import {littlemore} from '../../rail/littlemore.js'
+import {layExtensions} from '../../rail/earthworks.js'
+import {haltsAndBridges} from '../../rail/halts.js'
+import {westStations} from '../../rail/westStations.js'
+import {northStations} from '../../rail/northStations.js'
+import {radleyStation} from '../../rail/radleyStation.js'
+import {abingdonBridges} from '../../rail/abingdonBridges.js'
+import {mainLines,formation,branch,centre,railLevel,railHead,railNorth} from '../../rail/line.js'
 import {coalSpur} from '../../survey/grandpontSurvey.js'
+import {bletchleyCrossing} from '../../survey/canalBanks.js'
 import * as T from 'three'
 import {grid,world} from '../../survey/southRoads.js'
 import {gradeTerrain,surveyPoint} from '../../landscape/terrain.js'
@@ -42,6 +50,24 @@ const pathCentre=x=>6.54+Math.max(0,Math.abs(x)-10)*(x<0?.068:.047)
 export function gradeRail(){
   // Work in short strips along the formation, including the yard
   // approaches. The transverse allowance covers the 4 m terrain cells.
+  // The Bletchley line diverges across the canal. Grade each cutting
+  // independently so the meadow between them keeps its measured level.
+  for(let b=railNorth;b< -2466;b+=50){
+    const end=Math.min(-2466,b+50)
+    for(const track of [formation,branch]){
+      const a=track(b).x,A=track(end).x
+      gradeTerrain(Math.min(a,A)-33,b,Math.max(a,A)+33,end,(x,z,h)=>{
+        const [u,v]=grid(x,z)
+        if(v<b||v>=end)return h
+        if(track===branch){
+          if(v> -3720&&v< -3620)return h // Wolvercote Tunnel
+          const [a,b]=bletchleyCrossing
+          if(Math.abs(v-b-(u-a)*.99)<16)return h
+        }
+        return approachGrade(u,v,h)
+      })
+    }
+  }
   for(let b=-2466;b<3056;b+=100){
     const end=Math.min(3056,b+100)
     const a=formation(b).x,A=formation(end).x
@@ -516,10 +542,7 @@ function southCabin(s){
   signal.block(0,0,.25,.25)
   signal.box(0,.64,0,.295,1.63,.285,black)
   signal.cyl(0,9.94,0,.06,.23,.68,iron,6)
-  signal.box(1.02,8.57,-.21,2.41,.386,.124,'#a32f24')
-  signal.box(1.62,8.57,-.21,.311,.39,.141,cream)
-  signal.box(-.299,8.57,-.21,.489,.774,.128,iron)
-  signal.cyl(-.27,8.68,-.303,.143,.143,.063,'#b84b29',10,0,pi/2)
+  // The semaphore arm and lamp are operated by rail/signals.
   for(const k of K)signal.box(k*.23,4.64,.37,.048,9.3,.051,iron)
   for(let i=0;i<27;i++)signal.box(0,i*.331+.34,.37,.481,.041,.046,iron)
 }
@@ -702,20 +725,33 @@ function southernSidings(s){
   }
   osneyBridge(s)
 }
-export function railStation(s){
+export function* railStation(s){
   const frame=s.level(centre(140),140)
   const p=placed(frame,centre(0),0,angle,0)
   station(p)
+  yield
   passengers(p)
   sheepwashBridge(p,-83/along,24.6)
   botleyBridge(frame)
+  yield
   southCabin(s)
   stationBanks(s)
-  locomotive(placed(p,5.55,62,pi/2,0))
-  for(let j=0;j<7;j++)wagon(placed(p,5.55,74.87+j*6.89,pi/2,0),j)
+  yield
+  locomotive(placed(p,1.85,62,pi/2,0))
+  for(let j=0;j<7;j++)wagon(placed(p,1.85,74.87+j*6.89,pi/2,0),j)
+  yield
   engineYard(s)
+  yield
   southernSidings(s)
+  yield
   approaches(s,p)
+  yield
+  haltsAndBridges()
+  littlemore(s)
+  westStations(s)
+  northStations(s,wagon)
+  radleyStation()
+  abingdonBridges()
 }
 
 // Small groups waiting clear of the stairheads and the platform edge.
@@ -940,8 +976,10 @@ function sidings(fixed,platform,trackway){
 function approaches(s,platform){
   const mat=railSurface(),p=s.level(-421,677)
   const fixed=placed(p,0,0,0,-p.height)
-  function trackway(line,siding=false){
+  function trackway(line,siding=false,bank=false){
     const vertices=[],uv=[],indices=[]
+    const section=bank?[[-2.25,-.28],[-1.85,.067],[1.85,.067],[2.25,-.28]]:
+      [[-1.85,siding?.056:.067],[1.85,siding?.056:.067]]
     let run=0,next=.455
     for(let i=0;i<line.length;i++){
       const [x,z,y]=line[i],[a,b,h]=line[Math.max(0,i-1)],[A,B]=line[Math.min(i+1,line.length-1)]
@@ -959,12 +997,15 @@ function approaches(s,platform){
           fixed.box(a+(x-a)*f,h+(y-h)*f+.097,b+(z-b)*f,2.61,.081,.245,wood,yaw,0,pitch)
         }
         run+=length
-        const n=i*2
-        indices.push(n-2,n,n-1,n-1,n,n+1)
+        const stride=section.length
+        for(let j=0;j<stride-1;j++){
+          const n=i*stride+j
+          indices.push(n-stride,n,n-stride+1,n-stride+1,n,n+1)
+        }
       }
-      for(const k of K){
-        vertices.push(x+k*1.85*(B-b)/norm,y+(siding?.056:.067),z-k*1.85*(A-a)/norm)
-        uv.push((k+1)/2,run/7.28)
+      for(const [off,lift] of section){
+        vertices.push(x+off*(B-b)/norm,y+lift,z-off*(A-a)/norm)
+        uv.push(.5+off/3.7,run/7.28)
       }
     }
     const geo=new T.BufferGeometry()
@@ -977,6 +1018,7 @@ function approaches(s,platform){
     fixed.add(mesh)
   }
   for(const line of mainLines)trackway(line)
+  layExtensions(trackway)
   sidings(fixed,platform,trackway)
   trackway(gasworksLine)
   // Paired plate girders over the Thames with the towpath on the south.

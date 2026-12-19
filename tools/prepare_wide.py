@@ -1,4 +1,4 @@
-"""Project the NLS 25-inch sheets onto a five-kilometre British National Grid square.
+"""Project the NLS 25-inch sheets onto British National Grid overview squares.
 
 Run python3 prepare_wide.py CACHE with Pillow and PROJ's cs2cs installed.
 """
@@ -23,14 +23,14 @@ WEST, NORTH = 448800, 208600
 SPAN = 5000
 
 
-def control_points(west=WEST, north=NORTH, span=SPAN, size=SIZE):
+def control_points(west=WEST, north=NORTH, span=SPAN, size=SIZE, zoom=ZOOM):
     """Project a mesh so meridian convergence and Mercator scale vary over the sheet."""
     grid = [(x, y) for y in range(0, size + 1, STEP) for x in range(0, size + 1, STEP)]
     coords = ''.join(f'{west+x*span/size} {north-y*span/size}\n' for x, y in grid)
     result = subprocess.run(['cs2cs', '-f', '%.5f', 'EPSG:27700', 'EPSG:3857'],
                             input=coords, capture_output=True, text=True, check=True)
     pixels = {}
-    scale = (1 << ZOOM) * 256
+    scale = (1 << zoom) * 256
     for key, line in zip(grid, result.stdout.splitlines(), strict=True):
         e, n, _ = map(float, line.split())
         pixels[key] = (scale * (.5 + e/40075016.69), scale * (.5 - n/40075016.69))
@@ -94,5 +94,37 @@ def main(cache):
     sheet.save(MAPS / 'wide.webp', quality=92, method=6)
 
 
+def north_sheet(cache, name, west, north, span, zoom=ZOOM):
+    """Resolve the Oxford, Berkshire and England layers across County Series joins."""
+    from urllib.error import HTTPError
+
+    def read(pair):
+        x, y = pair
+        image = Image.new('RGBA', (256, 256))
+        for layer in ('oxford', GAPS, 'berkshire'):
+            path = cache / f'{layer}-{zoom}-{x}-{y}.png'
+            if not path.exists():
+                try:
+                    urlretrieve(f'{SOURCE}/{layer}/{zoom}/{x}/{y}.png', path)
+                except HTTPError as error:
+                    if error.code == 404:
+                        continue
+                    raise
+            with Image.open(path) as piece:
+                image.alpha_composite(piece.convert('RGBA'))
+            if image.getchannel('A').getextrema()[0]:
+                break
+        return image
+
+    sheet = project_sheet(control_points(west, north, span, zoom=zoom), SIZE, 'RGBA', read)
+    if sheet.getchannel('A').getextrema()[0] == 0:
+        raise ValueError(f'Incomplete coverage of {name}')
+    sheet.convert('RGB').save(MAPS / f'{name}.webp', quality=90)
+
 if __name__ == '__main__':
-    main(Path(sys.argv[1]))
+    cache = Path(sys.argv[1])
+    main(cache)
+    north_sheet(cache, 'woodstock', 443500, 218000, 5500)
+    north_sheet(cache, 'kidlington', 446500, 213500, 5500)
+    north_sheet(cache, 'vale', 430000, 208000, 12000, zoom=15)
+    north_sheet(cache, 'windrush', 435000, 215000, 14000, zoom=15)

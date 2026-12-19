@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {disposeInstanceShape} from './scene.js'
 import {groundRange} from '../landscape/terrain.js'
 
 function span(first,end,bounds,sphere=bounds.getBoundingSphere(new T.Sphere())){
@@ -8,31 +9,41 @@ function span(first,end,bounds,sphere=bounds.getBoundingSphere(new T.Sphere())){
   }
 }
 
-// The workshop builds a frontage together. Keep adjacent fittings in
-// small runs so a single visible sash needn't submit the entire street.
-function runs(mesh){
-  const matrix=new T.Matrix4(),point=new T.Vector3(),bounds=new T.Box3()
-  const {geometry}=mesh
+const matrix=new T.Matrix4(),identity=new T.Matrix4(),point=new T.Vector3()
+const bounds=new T.Box3(),blockBounds=new T.Box3(),center=new T.Vector3(),half=new T.Vector3()
+// Every detail band ends a block. Extend the index only as a closer
+// view needs the next band, leaving unseen fittings in their packed form.
+function extendRuns(mesh,parts){
+  const {geometry,instanceMatrix}=mesh
   if(!geometry.boundingBox)geometry.computeBoundingBox()
-  const center=geometry.boundingBox.getCenter(new T.Vector3())
-  const half=geometry.boundingBox.getSize(new T.Vector3()).multiplyScalar(.5)
+  geometry.boundingBox.getCenter(center)
+  geometry.boundingBox.getSize(half).multiplyScalar(.5)
   const size=geometry.type==='ExtrudeGeometry'?4:48
-  const parts=[],blockBounds=new T.Box3()
-  let blockStart=0,first=0
+  // Most shapes are centred and already in world space. Read their
+  // compact affine columns directly, including the translation.
+  const direct=mesh.matrixWorld.equals(identity)&&center.lengthSq()===0
+  const m=direct?instanceMatrix.array:matrix.elements
+  const column=direct?instanceMatrix.itemSize/4:4
+  let blockStart=parts.length,first=parts.at(-1)?.end??0
+  blockBounds.makeEmpty()
   for(const {count} of mesh.userData.levels){
+    if(count>mesh.count)break
     while(first<count){
       bounds.makeEmpty()
       let end=first
       for(;end<Math.min(first+size,count);end++){
-        mesh.getMatrixAt(end,matrix)
-        matrix.premultiply(mesh.matrixWorld)
-        const m=matrix.elements
-        point.copy(center).applyMatrix4(matrix)
+        const a=direct?end*instanceMatrix.itemSize:0,b=a+column,c=b+column
+        if(direct)point.fromArray(m,c+column)
+        else{
+          mesh.getMatrixAt(end,matrix)
+          matrix.premultiply(mesh.matrixWorld)
+          point.copy(center).applyMatrix4(matrix)
+        }
         const {x,y,z}=point
         if(end-first>=8&&bounds.distanceToPoint(point)>4)break
-        const w=half.x*Math.abs(m[0])+half.y*Math.abs(m[4])+half.z*Math.abs(m[8])
-        const h=half.x*Math.abs(m[1])+half.y*Math.abs(m[5])+half.z*Math.abs(m[9])
-        const d=half.x*Math.abs(m[2])+half.y*Math.abs(m[6])+half.z*Math.abs(m[10])
+        const w=half.x*Math.abs(m[a])+half.y*Math.abs(m[b])+half.z*Math.abs(m[c])
+        const h=half.x*Math.abs(m[a+1])+half.y*Math.abs(m[b+1])+half.z*Math.abs(m[c+1])
+        const d=half.x*Math.abs(m[a+2])+half.y*Math.abs(m[b+2])+half.z*Math.abs(m[c+2])
         bounds.expandByPoint(point.set(x-w,y-h,z-d))
         bounds.expandByPoint(point.set(x+w,y+h,z+d))
       }
@@ -59,7 +70,6 @@ function runs(mesh){
       first=end
     }
   }
-  return parts
 }
 
 // Workshop shafts use unit height and two independently scaled radii.
@@ -86,7 +96,7 @@ function tapered(source){
 // A short stream for each shared material and survey frame. Only colour
 // draws use these buffers. Lamp and sun passes retain all original casters.
 export function visibleInstances(scene){
-  const streams=[]
+  const streams=new Set()
   // A travelling sun map uploads the original workshop instances as well
   // as the shared colour streams. Retire cold GPU copies and run bounds
   // gradually, keeping the survey arrays for the return trip.
@@ -122,7 +132,7 @@ export function visibleInstances(scene){
   }
   // Materials, survey frames and fixture attributes are final by this point.
   // Size buffers from their own group, especially the many sparse road shapes.
-  const groups=new Map(),tapers=new Map()
+  const groups=new Map(),tapers=new WeakMap()
   function register(mesh){
     const shape=mesh.userData.stream
     if(shape===undefined)return
@@ -134,15 +144,32 @@ export function visibleInstances(scene){
       const {radiusTop,radiusBottom,radialSegments}=parameters
       if(radiusTop>0&&radiusBottom>0&&radiusTop!==radiusBottom)sides=radialSegments
     }
-    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:shape)
+    const transform=mesh.matrixWorld.equals(identity)?'':mesh.matrixWorld.elements.join(',')
+    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:shape)+':'+transform
     let group=groups.get(key)
     if(!group){
-      group={count:0,batches:0,slots:[],sides}
+      group={key,count:0,batches:0,slots:[],sides}
       groups.set(key,group)
     }
     group.count+=mesh.count
     group.batches++
     return group
+  }
+  function remove(item){
+    visited.delete(item)
+    const group=item.stream
+    group.count-=item.mesh.instanceMatrix.count
+    if(--group.batches)return
+    groups.delete(group.key)
+    for(const stream of group.slots){
+      if(!stream)continue
+      streams.delete(stream)
+      const {mesh}=stream
+      mesh.removeFromParent()
+      mesh.dispose()
+      if(group.sides)mesh.geometry.dispose()
+      else disposeInstanceShape(mesh.geometry)
+    }
   }
   let frame=0
   function allocate(source,group){
@@ -192,9 +219,9 @@ export function visibleInstances(scene){
     if(!stream){
       stream=allocate(source,item.stream)
       slots[tile]=stream
-      streams.push(stream)
+      streams.add(stream)
     }
-    return source.matrixWorld.equals(stream.mesh.matrixWorld)?stream:null
+    return stream
   }
   function append(stream,source,part){
     const {mesh}=stream
@@ -237,8 +264,8 @@ export function visibleInstances(scene){
       append(stream,source,item.prefix)
       return
     }
-    item.parts??=runs(source)
-    const parts=item.parts
+    const parts=item.parts??=[]
+    if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts)
     for(let i=0;i<parts.length;){
       const part=parts[i++]
       const {first,sphere,low,high}=part
@@ -290,5 +317,5 @@ export function visibleInstances(scene){
       }
     }
   }
-  return {register,add,clear,finish,touch,travel}
+  return {register,remove,add,clear,finish,touch,travel}
 }

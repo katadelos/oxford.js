@@ -1,0 +1,301 @@
+import {door,face,opening,pitch,slate} from '../central/highSouthStone.js'
+import {site} from '../../core/site.js'
+import {heightAt} from '../../landscape/terrain.js'
+import {world} from '../../survey/southRoads.js'
+
+const stone='#c9b28a',trim='#dbc79e',shade='#a18b6e',ashlar='#bba681'
+const dark='#302f29',iron='#383a35',lead='#666560',green='#28433c'
+const sides=[-1,1],pi=Math.PI
+const a=-7109,b=-9916,angle=1.004,c=Math.cos(angle),s=Math.sin(angle)
+
+// OS 25 inch SP 439 164, Vanbrugh's Grand Bridge (NHLE 1052917).
+// EA 1 m DSM along its axis, from the park down to the palace side.
+// The DTM drops to lake level through the centre of the crossing.
+const levels=[[-60,22.93],[-45,23.14],[-25,23.78],[-6,24.52],[0,24.46],
+  [16,23.92],[37,23.36],[49,23.21],[60,23.16]]
+function surface(x){
+  for(let i=1;i<levels.length;i++){
+    const [u,h]=levels[i-1],[v,H]=levels[i]
+    if(x<=v)return h+(x-u)*(H-h)/(v-u)
+  }
+  return levels.at(-1)[1]
+}
+export function blenheimDeck(A,B){
+  const x=c*(A-a)+s*(B-b),z=c*(B-b)-s*(A-a)
+  if(Math.abs(x)>60||Math.abs(z)>5.86)return null
+  return Math.max(surface(x),heightAt(...world(A,B)))
+}
+
+// Ring of cut stones around a circular opening. The spandrel sits
+// behind the projecting voussoirs. Negative springs lie below water.
+function arch(f,x,y,z,r,half,top,depth,thick,n){
+  const sweep=Math.asin(half/r),step=2*sweep/n
+  for(let i=0;i<n;i++){
+    const t=(i+.5)*step-sweep,xx=x+r*Math.sin(t),yy=y+r*Math.cos(t)
+    const w=2*r*Math.tan(step/2)
+    f.box(xx,yy,z,w+.012,thick,depth,i%2?ashlar:stone,0,-t)
+    const l=x+r*Math.sin(t-step/2),u=x+r*Math.sin(t+step/2)
+    const low=yy+thick*.24
+    if(top>low)f.box((l+u)/2,(top+low)/2,z,u-l+.02,top-low,depth-.16,stone)
+  }
+}
+function blind(f,x,y,z,r,h,side){
+  f.box(x,y+h/2,z,2*r,h,.09,dark)
+  f.cyl(x,y+h,z,r,r,.09,dark,20,0,pi/2)
+  for(const k of sides)f.box(x+k*(r+.12),y+h/2,z+side*.04,.23,h,.21,trim)
+  for(let j=-5;j<=5;j++){
+    const t=j*pi/11
+    f.box(x+(r+.12)*Math.sin(t),y+h+(r+.12)*Math.cos(t),z+side*.04,(r+.12)*.295,.24,.2,trim,0,-t)
+  }
+}
+function grandBridge(){
+  const f=site(0,0,a,b,angle),lake=12.88-f.height
+  // Both elevations, including the submerged side arches, follow the
+  // 2011 Getty lake view. Balusters from Historic Houses' repair view.
+  arch(f,0,lake-7.73,0,16.22,14.6,lake+10.96,11.72,1.37,51)
+  for(const side of sides){
+    arch(f,side*35,lake-.1,0,3.51,3.51,lake+9.71,11.72,.79,21)
+    for(const [x,w,h] of [[23.05,16.95,10.6],[42.75,8.55,9.72],[53.5,13,9.67]]){
+      f.box(side*x,lake+(h-2)/2,0,w,h+2,11.55,stone)
+    }
+    for(const k of sides){
+      const x=side*22.8,z=k*9.87
+      f.box(x,lake+4.94,k*7.78,6.52,12.19,4.21,stone)
+      for(const [h,w,d] of [[.26,6.82,.52],[6.52,6.94,.48],[7.06,7.15,.34],[11.24,7.01,.4]]){
+        f.box(x,lake+h,k*7.83,w,d,4.61,trim)
+      }
+      blind(f,x,lake+1.23,z,.86,2.56,k)
+      f.box(x,lake+8.72,z,1.51,1.95,.14,dark)
+      for(const j of sides){
+        f.box(x+j*1.02,lake+8.71,z,.42,2.09,.4,trim)
+        f.box(x+j*1.19,lake+6.03,z,.41,.71,.54,ashlar)
+        f.box(x+j*2.41,lake+6.03,z,.41,.71,.54,ashlar)
+      }
+      f.box(x,lake+9.84,z,2.8,.44,.48,trim)
+      f.box(x,lake+10.2,z,.58,.72,.52,trim)
+      blind(f,side*16.74,lake+3.87,k*5.84,1.03,.25,k)
+      f.cyl(side*27.41,lake+8.23,k*5.83,.67,.67,.29,trim,16,0,pi/2)
+      f.cyl(side*27.41,lake+8.23,k*6,.39,.39,.12,dark,16,0,pi/2)
+      for(let j=0;j<14;j++)f.box(side*41.81,lake+.35+j*.67,k*5.82,1.13,.61,.29,ashlar)
+      for(const t of [.43,.9]){
+        f.box(side*16.22*Math.sin(t),lake-7.73+16.22*Math.cos(t),k*5.89,.62,2.72,.64,trim,0,-side*t)
+      }
+    }
+  }
+  for(let i=-60;i<60;i++){
+    const x=i+.5,y=surface(x)-f.height,slope=Math.atan(surface(i+1)-surface(i))
+    f.box(x,y-.57,0,1.015,1.14,11.64,'#ac9675',0,slope)
+    for(const k of sides){
+      const z=k*5.69
+      f.box(x,y-.61,z,1.015,1.54,.57,stone,0,slope)
+      f.box(x,y+.21,z,1.015,.21,.7,trim,0,slope)
+      f.box(x,y+1.08,z,1.01,.18,.66,trim,0,slope)
+      if(Math.abs(x)<15||Math.abs(x)>43){
+        for(const j of sides){
+          f.cyl(x+j*.25,y+.51,z,.156,.11,.43,trim,8)
+          f.cyl(x+j*.25,y+.844,z,.124,.086,.33,stone,8)
+        }
+      }else f.box(x,y+.64,z,1.015,.76,.51,stone,0,slope)
+    }
+  }
+  for(const k of sides)f.obstacle(0,k*5.69,120,.58)
+}
+
+// Hawksmoor's Woodstock Gate, 1723 (NHLE 1203507). OS Triumphal
+// Arch, not the Park Street entrance to the forecourt. EA DSM attic
+// c.11 m. Proportions from Geograph 3401692. Relief simplified and
+// weathered inscription panel left unlettered.
+function woodstockGate(){
+  const f=site(0,0,-6736,-10216,-.31)
+  arch(f,0,4.48,0,1.97,1.97,7.43,3.24,.43,25)
+  for(const k of sides){
+    f.box(k*3.02,3.51,0,2.34,7.97,2.95,stone)
+    f.block(k*3.02,0,2.34,4.48)
+    f.box(k*1.9,4.46,0,.34,.24,3.48,trim)
+    for(const j of sides){
+      const z=j*1.79
+      f.box(k*3.06,.83,z,2.62,2.33,1.01,stone)
+      f.box(k*3.06,1.06,z+j*.51,2.04,.98,.08,shade)
+      f.box(k*3.06,1.06,z+j*.56,1.91,.86,.08,trim)
+      for(const h of [.24,1.84,2.02,7.58,8.35,8.63])f.box(k*3.06,h,z,2.84,.16,1.21,trim)
+      for(const u of [2.34,3.78]){
+        const x=k*u
+        f.cyl(x,4.56,z,.239,.317,4.68,stone,16)
+        for(const h of [2.16,2.29,6.79,7.27])f.cyl(x,h,z,.374,.384,.127,trim,16)
+        f.cyl(x,7.06,z,.432,.253,.44,trim,12)
+        for(const l of sides)f.cyl(x+l*.277,7.16,z+j*.264,.128,.128,.176,shade,10,0,pi/2)
+      }
+      f.box(k*3.06,7.96,z,2.51,1.31,1.03,stone)
+      for(let i=0;i<7;i++)f.box(k*(1.92+i*.38),8.18,z+j*.58,.19,.21,.21,trim)
+    }
+    // Lower wings and the pair of timber doors.
+    for(let i=0;i<9;i++)f.box(k*6.58,i*.47+.03,0,5.01,.452,1.43,i%3?stone:ashlar)
+    f.box(k*6.58,4.11,0,5.16,.27,1.62,trim)
+    f.cyl(k*9,1.95,0,.72,.72,4.56,stone,20)
+    for(const h of [.26,3.19,4.18])f.cyl(k*9,h,0,.83,.83,.19,trim,20)
+    f.block(k*6.78,0,5.72,1.61)
+    for(const j of sides){
+      blind(f,k*5.96,0,j*.733,.64,1.99,j)
+      f.box(k*5.96,1,j*.82,1.19,2,.09,green)
+      for(const h of [.55,1.48])f.box(k*5.96,h,j*.89,.87,.73,.088,'#334a3d')
+      f.ball(k*5.96,2.94,j*.88,.26,.35,.23,trim)
+    }
+  }
+  f.box(0,7.95,0,8.41,1.29,3.23,stone)
+  f.box(0,8.71,0,8.82,.26,3.51,trim)
+  f.box(0,9.79,0,5.35,2.01,2.98,stone)
+  for(const k of sides){
+    f.box(0,9.77,k*1.53,4.25,1.04,.14,trim)
+    f.cyl(0,6.99,k*1.68,.38,.22,.84,ashlar,6)
+    f.ball(0,7.1,k*1.97,.24,.34,.17,trim)
+  }
+  f.box(0,10.87,0,5.91,.27,3.38,trim)
+  f.box(0,5.92,0,.056,.89,.056,iron)
+  f.cyl(0,5.36,0,.19,.14,.39,iron,8)
+}
+
+function railing(f,x,z,w,h){
+  for(const y of [.24,h*.74,h*.91])f.box(x,y,z,w,.063,.057,iron)
+  const n=Math.ceil(w/.18)
+  for(let i=0;i<=n;i++){
+    const u=x+w*(i/n-.5)
+    f.box(u,h/2,z,.035,h,.035,iron)
+    f.cyl(u,h+.056,z,.004,.059,.18,iron,5)
+  }
+  f.obstacle(x,z,w,.1)
+}
+
+// Hensington Gate, NHLE 1368005, including late C19 iron leaves.
+// OS at entrance to the avenue. Vase forms and swept rail lengths
+// estimated from the Historic England entrance photograph.
+function hensington(){
+  const f=site(0,0,-6238,-10065,1.02)
+  for(const k of sides){
+    const x=4.21*k
+    f.block(x,0,2.91,2.91)
+    f.box(x,1.77,0,2.53,4.58,2.53,ashlar)
+    for(const j of sides)for(const l of sides){
+      const X=x+j*1.2,Z=l*1.2
+      f.cyl(X,.37,Z,.55,.55,1.24,stone,8)
+      for(let i=0;i<10;i++)f.cyl(X,1.12+i*.28,Z,.39,.42,.261,i%2?ashlar:stone,12)
+      f.cyl(X,3.91,Z,.57,.42,.33,trim,8)
+    }
+    for(const [y,w,h] of [[.29,3.42,.39],[4.1,3.64,.24],[4.34,3.92,.22],[4.96,2.16,1.1],
+      [5.57,2.43,.21],[6.11,1.6,.91],[6.62,1.87,.15]])f.box(x,y,0,w,h,w,stone)
+    for(const j of sides){
+      f.box(x,4.94,j*1.09,.55,.68,.08,dark)
+      f.box(x,6.14,j*.81,.32,.53,.09,shade)
+      f.cyl(x+j*1.36,4.75,0,.33,.33,1.98,trim,12,0,pi/2)
+      f.beam(x+j*1.47,4.83,0,x+j*.86,5.54,0,.31,stone)
+    }
+    f.cyl(x,7.06,0,.63,.23,.82,trim,12)
+    for(let i=0;i<8;i++)f.ball(x+.4*Math.cos(i*pi/4),7.61,.4*Math.sin(i*pi/4),.28,.38,.28,stone)
+    f.ball(x,7.95,0,.39,.48,.39,trim)
+    // Open leaves lie parallel to the carriageway.
+    const leaf=site(0,0,...f.point(k*2.48,1.22),1.02+pi/2)
+    railing(leaf,0,0,2.46,2.65)
+    for(let i=0;i<4;i++){
+      const r=site(0,0,...f.point(k*(5.8+i*2.41),-i*i*.32),1.02-k*Math.atan((2*i+1)*.32/2.41))
+      const w=Math.hypot(2.41,(2*i+1)*.32)
+      r.box(k*w/2,.11,0,w,.61,.42,ashlar)
+      railing(r,k*w/2,0,w,1.98)
+    }
+    for(let i=0;i<9;i++)f.box(k*15.44,.15+i*.36,-5.12,i%2?1.27:1.39,.349,i%2?1.27:1.39,stone)
+    f.block(k*15.44,-5.12,1.39,1.39)
+  }
+}
+
+// F. B. Osborn, 1876–77, HER 1031481. The catalogue pin is on the
+// road. Follow the named OS footprint inside plot 69 and EA DSM T ridges.
+// Pediments and porch from the entrance view. Rear offices conjectural.
+function lodge(){
+  const f=site(0,0,-6236,-10046,1.01)
+  function wing(s,x,z,w,d){
+    s.box(x,1.58,z,w,4.94,d,stone)
+    s.box(x,.31,z,w+.21,.41,d+.21,ashlar)
+    s.box(x,3.98,z,w+.34,.26,d+.34,trim)
+    s.block(x,z,w,d)
+    pitch(s,x,4.07,z,w,d,1.76,slate,stone)
+    for(const k of sides){
+      const end=face(s,x+k*w/2,z,k*pi/2)
+      end.box(0,4.17,.11,d+.46,.19,.27,trim)
+      for(const j of sides)end.beam(j*(d/2+.21),4.17,.16,0,5.97,.16,.23,trim)
+      opening(end,0,2.22,1.29,2.07,2,2)
+    }
+  }
+  wing(f,-.55,1.86,12.17,6.1)
+  const cross=face(f,0,2.6,pi/2)
+  wing(cross,0,0,13.28,5.77)
+  const front=face(f,-6.76,1.86,-pi/2)
+  front.box(0,.19,.84,6.46,.28,1.85,trim)
+  for(const k of sides){
+    front.cyl(k*2.48,2.17,1.4,.19,.25,3.87,stone,14)
+    for(const h of [.42,3.82])front.box(k*2.48,h,1.4,.62,.24,.62,trim)
+  }
+  front.box(0,4.05,.88,6.46,.33,1.72,trim)
+  door(face(f,-4.55,4.91),0,1.19,2.72,green)
+  for(const k of sides){
+    f.box(k*2.16,5.42,1.3,1.14,3.15,.87,stone)
+    f.box(k*2.16,6.96,1.3,1.43,.22,1.16,trim)
+    for(const j of sides)f.cyl(k*2.16+j*.26,7.33,1.3,.174,.209,.62,ashlar,8)
+  }
+}
+
+// Column of Victory, NHLE 1368002. OS axis and EA DSM square base.
+// The DSM omits the shaft: use the recorded 41 m overall height
+// and proportions in Wikimedia Commons, Blenheim Column of Victory.
+// The lead figure, trophies and fluting are simplified at this scale.
+function victory(){
+  const f=site(0,0,-7480,-10495,-.567)
+  f.block(0,0,7.48,7.48)
+  for(const [y,w,h,col] of [[.19,7.48,1.16,ashlar],[1.33,6.55,1.26,stone],
+    [2.01,6.86,.27,trim],[4.87,5.62,5.58,stone],[7.68,6.3,.36,ashlar],
+    [7.99,7.03,.37,trim],[8.37,6.43,.4,stone],[8.72,5.12,.39,ashlar],
+    [34.07,4.35,.59,stone],[34.52,4.19,.35,trim],[35,3.1,.63,ashlar]]){
+    f.box(0,y,0,w,h,w,col)
+  }
+  for(let i=0;i<4;i++){
+    const face=site(0,0,-7480,-10495,-.567+i*pi/2)
+    face.box(0,4.86,2.825,4.83,4.75,.12,trim)
+    face.box(0,4.86,2.897,4.61,4.53,.047,stone)
+    railing(face,0,7.54,15.08,2.17)
+    for(let j=-3;j<=3;j++)face.box(j*2.51,1.07,7.54,.077,2.31,.077,iron)
+  }
+  for(const [y,r,R,h] of [[9.04,2.52,2.52,.33],[9.39,2.11,2.41,.41],
+    [9.71,2.25,2.25,.23],[21.02,1.48,1.98,22.49],[32.4,1.64,1.64,.31],
+    [32.83,1.55,1.54,.63],[33.36,1.97,1.54,.49],[33.72,2,2,.19]]){
+    f.cyl(0,y,0,r,R,h,stone,32)
+  }
+  for(let i=0;i<24;i++){
+    const x=Math.sin(i*pi/12),z=Math.cos(i*pi/12)
+    f.beam(1.97*x,9.88,1.97*z,1.47*x,32.22,1.47*z,.125,trim)
+  }
+  for(const k of sides)for(const l of sides){
+    f.ball(1.26*k,35.51,1.26*l,.41,.72,.44,lead)
+    f.ball(1.24*k,36.14,1.37*l,.23,.25,.29,lead)
+    f.beam(1.26*k,35.54,1.26*l,1.82*k,36.04,.53*l,.23,lead)
+    f.beam(1.26*k,35.54,1.26*l,.53*k,36.04,1.82*l,.23,lead)
+  }
+  f.cyl(0,35.55,0,1.07,1.13,.66,shade,12)
+  for(const k of sides){
+    f.beam(k*.27,35.87,.13,k*.19,37.43,0,.35,lead)
+    f.ball(k*.27,35.97,.25,.21,.161,.41,lead)
+  }
+  f.cyl(0,37.53,0,.44,.78,.98,lead,12)
+  f.ball(0,38.47,0,.69,.89,.46,lead)
+  f.ball(0,39.53,.06,.37,.48,.42,lead)
+  f.ball(0,39.79,-.08,.42,.33,.43,dark)
+  f.beam(.52,38.89,0,.76,38.04,.12,.31,lead)
+  f.beam(.76,38.04,.12,.23,37.69,.56,.26,lead)
+  f.beam(-.52,38.89,0,-1.03,39.33,.17,.31,lead)
+  f.beam(-1.03,39.33,.17,-.97,40.13,.41,.25,lead)
+  f.beam(-1.24,39.83,.52,-.7,40.95,.32,.128,dark)
+}
+
+export function blenheimPark(){
+  grandBridge()
+  woodstockGate()
+  hensington()
+  lodge()
+  victory()
+}

@@ -69,7 +69,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   const resolve=new T.MeshLambertMaterial()
   resolve.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,air,{paint:{value:paint},basis:{value:basis},faces:{value:faces},
-      footprint:{value:footprint},depth:{value:target.depthTexture},lens:{value:lens},roadMap:{value:atlas}})
+      footprint:{value:footprint},depth:{value:target.depthTexture},lens:{value:lens},roadMap:{value:atlas},roadBounds:{value:atlas.userData.bounds}})
     shader.vertexShader='void main(){gl_Position=vec4(position.xy,0.,1.);}'
     shader.fragmentShader=`
       #define USE_COLOR
@@ -134,7 +134,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   quad.renderOrder=-1
   scene.add(quad)
 
-  const materials=new Map(),batch=new T.Scene(),actors=[]
+  const materials=new WeakMap(),batch=new T.Scene(),actors=[]
   batch.matrixWorldAutoUpdate=false
   function material(mesh){
     const source=mesh.material
@@ -150,6 +150,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       shader.fragmentShader=source.defines?.LEVEL?terrainShader+capture:capture
     }
     materials.set(source,output)
+    source.addEventListener('dispose',()=>output.dispose())
     return output
   }
   // The colour list shares the original mesh transforms and GPU buffers.
@@ -157,34 +158,80 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   const list=batch.children,original=[]
   // Reuse the street selection for the forward pass too. Reference the
   // same world matrices without moving objects out of the shadow scene.
-  const forward=new T.Scene(),trees=new Set(),nested=new Set(),rooms=[]
+  const forward=new T.Scene(),trees=new Set(),nested=new WeakSet(),rooms=[]
   forward.matrixWorldAutoUpdate=false
   const draws=forward.children
   let fixed,roots,valley
-  // Queue the lighting programs before indexing the districts. WebKit
-  // can link them without drawing or uploading any of the textures.
+  // Compile the same two passes as render(), including the vehicles added
+  // after the static survey. A sample never joins the live draw lists.
+  const samples=new T.Scene(),captures=new T.Scene()
+  const seen=new WeakMap()
+  function sample(mesh,vehicle=false){
+    if(!mesh.isMesh&&!mesh.isSprite)return
+    const m=mesh.material
+    const capture=mesh.isMesh&&!vehicle&&(isInterior(mesh)||!m.map&&!m.transparent&&
+      (mesh.userData.walkers||mesh.userData.stream!==undefined||stone(mesh)))
+    const bit=1<<((capture?4:0)+(mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
+    const flags=seen.get(m)??0
+    if(flags&bit)return
+    seen.set(m,flags|bit)
+    const proxy=Object.create(mesh)
+    proxy.children=[]
+    if(capture)proxy.material=material(mesh)
+    ;(capture?captures:samples).children.push(proxy)
+  }
+  function compile(camera){
+    if(samples.children.length>2)renderer.compile(samples,camera)
+    if(captures.children.length){
+      renderer.setRenderTarget(target)
+      renderer.compile(captures,camera)
+      renderer.setRenderTarget(null)
+    }
+    samples.children.length=2
+    captures.children.length=0
+  }
+  // A second region can contain hundreds of materials. Issue small
+  // batches as they are discovered, then finish each new program once.
+  function* prepareDistrict(camera,meshes){
+    const initial=new Set(renderer.info.programs)
+    for(const mesh of meshes){
+      sample(mesh)
+      if(samples.children.length+captures.children.length>=18){
+        compile(camera)
+        yield
+      }
+    }
+    compile(camera)
+    yield
+    for(const program of renderer.info.programs){
+      if(initial.has(program))continue
+      // Uniform discovery can otherwise wait synchronously on the GPU.
+      while(!program.isReady())yield true
+      program.getUniforms()
+      yield
+    }
+  }
   function prepare(camera,sun){
-    const seen=new Set()
-    forward.fog=scene.fog
+    samples.fog=scene.fog
+    samples.children.push(sun,scene.children.find(light=>light.isHemisphereLight))
     scene.traverse(mesh=>{
-      if(mesh===sun||mesh.isHemisphereLight)draws.push(mesh)
       if(mesh.userData.walkers)actors.push(mesh)
-      if(!mesh.isMesh||mesh.children.length)return
-      const m=mesh.material
-      if(seen.has(m)||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial))return
-      seen.add(m)
-      if(isInterior(mesh)||!m.map&&!m.transparent&&(mesh.userData.walkers||
-         mesh.userData.stream!==undefined||stone(mesh))){
-        const sample=Object.create(mesh)
-        sample.material=material(mesh)
-        list.push(sample)
-      }else draws.push(mesh)
+      sample(mesh)
     })
-    renderer.compile(forward,camera)
-    renderer.setRenderTarget(target)
-    renderer.compile(batch,camera)
-    renderer.setRenderTarget(null)
-    list.length=draws.length=0
+    compile(camera)
+  }
+  function prepareVehicles(camera){
+    const maps=new Set()
+    for(let i=roots;i<scene.children.length;i++)scene.children[i].traverse(mesh=>{
+      sample(mesh,true)
+      const map=mesh.material?.map
+      if(map?.isCanvasTexture&&map.image?.width)maps.add(map)
+    })
+    for(const map of maps)renderer.initTexture(map)
+    compile(camera)
+    // Three defers uniform and attribute discovery until the first draw.
+    // Finish that round trip before the camera can turn towards a vehicle.
+    for(const program of renderer.info.programs)program.getUniforms()
   }
   function partition(cells,tiles,root){
     const managed=new Set(),stands=new Set()
@@ -192,7 +239,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       if(mesh.userData.plant)stands.add(mesh.parent.parent)
       for(let node=mesh;node&&!managed.has(node);node=node.parent)managed.add(node)
     }
-    tiles.forEach(mark)
+    if(root===scene)tiles.forEach(mark)
     for(const cell of cells.values())cell.items.forEach(mark)
     function collect(node){
       if(!managed.has(node))draws.push(node)
@@ -205,18 +252,30 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       }else for(const child of node.children)collect(child)
     }
     if(root===scene){
-      scene.children.forEach(collect)
+      for(const child of scene.children)if(!child.userData.districts)collect(child)
       valley=valleyDraws(tiles)
       glazing(cells,forward,quad)
       roots=scene.children.length
     }else{
       // Replace the empty district root with its managed contents.
       draws.length=fixed
-      draws.splice(draws.indexOf(root),1)
+      const placeholder=draws.indexOf(root)
+      if(placeholder>=0)draws.splice(placeholder,1)
       root.children.forEach(collect)
     }
     fixed=draws.length
     forward.fog=scene.fog
+  }
+  function remove(nodes){
+    function prune(list){
+      let kept=0
+      for(const mesh of list)if(!nodes.has(mesh))list[kept++]=mesh
+      list.length=kept
+    }
+    draws.length=fixed
+    prune(draws)
+    prune(rooms)
+    fixed=draws.length
   }
   function clear(){
     list.length=0
@@ -254,7 +313,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     if(isInterior(mesh))list.push(mesh)
   }
   function render(camera){
-    if(!list.length)return renderer.render(scene,camera)
+    if(!list.length&&draws.length===fixed)return renderer.render(scene,camera)
     const count=list.length
     const selected=draws.length
     for(const tree of trees)draws.push(tree)
@@ -301,5 +360,5 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   function release(){
     target.dispose()
   }
-  return {prepare,partition,clear,include,add,render,release}
+  return {prepare,prepareVehicles,prepareDistrict,partition,remove,clear,include,add,render,release}
 }

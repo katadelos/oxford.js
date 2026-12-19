@@ -1,3 +1,4 @@
+import {prepareGlass} from './maryGlass.js'
 import {passageLamp} from './marysPassage.js'
 import {flags,lamp} from '../central/pavement.js'
 import {hertfordBridge} from '../../colleges/hertfordBridge.js'
@@ -190,19 +191,21 @@ function walks(s){
   const [x,z]=world(602.72,48.46)
   s.cyl(x,-.064,z,2.97,2.97,.26,'#b9af97',24)
 }
-export function radcliffe(s){
-  radcliffeBroad(s)
-  radcliffeHertford(s)
-  hertfordNorth(s)
-  hertfordBridge()
-  oldSchools()
-  radcliffeCamera(s,...cameraCentre,cameraYaw)
-  radcliffeMary()
-  passageLamp()
-  radcliffeColleges(s)
-  enclosure()
-  schoolsCourt(s)
-  walks(s)
+export function* radcliffe(s){
+  radcliffeBroad(s);yield
+  radcliffeHertford(s);yield
+  hertfordNorth(s);yield
+  hertfordBridge();yield
+  oldSchools();yield
+  yield* radcliffeCamera(s,...cameraCentre,cameraYaw)
+  yield
+  yield* prepareGlass()
+  radcliffeMary();yield
+  passageLamp();yield
+  radcliffeColleges(s);yield
+  enclosure();yield
+  schoolsCourt(s);yield
+  walks(s);yield
   for(const p of [[613,43.12],[555.8,135.72],[596.91,107.53],[614.12,150.71],[570.2,186.63]])lamp(p)
   // Planting inferred from the Fellows' Garden and early views of the High.
   for(const [x,z,h] of [[503,135,12],[511,130,14],[524,126,10],[540,123,8],

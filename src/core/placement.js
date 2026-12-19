@@ -8,29 +8,30 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
   const matrix=new T.Matrix4().makeRotationY(yaw)
   const c=Math.cos(yaw),t=Math.sin(yaw),dx=X-c*x-t*z,dz=Z+t*x-c*z
   matrix.setPosition(dx,height,dz)
-  const point=(a,b)=>[dx+c*a+t*b,dz-t*a+c*b]
-  const shape=method=>(a,y,b,w,h,d,color,ry=0,...args)=>{
-    const [u,v]=point(a,b)
-    builder[method](u,y+height,v,w,h,d,color,ry+yaw,...args)
-  }
+  const east=(a,b)=>dx+c*a+t*b,south=(a,b)=>dz-t*a+c*b
+  const point=(a,b)=>[east(a,b),south(a,b)]
+  // Place the repeated workshop parts without allocating a coordinate
+  // pair and a rest-argument array for every brick and glazing bar.
   return {
     beforeBatch:builder.beforeBatch,
-    matrix,point,height,box:shape('box'),gable:shape('gable'),
+    matrix,point,height,
+    box(a,y,b,w,h,d,color,ry=0,rz,rx){
+      builder.box(east(a,b),y+height,south(a,b),w,h,d,color,ry+yaw,rz,rx)
+    },
+    gable(a,y,b,w,h,d,color,ry=0){
+      builder.gable(east(a,b),y+height,south(a,b),w,h,d,color,ry+yaw)
+    },
     cyl(a,y,b,r,R,h,color,n,rz,rx,ry=0){
-      const [u,v]=point(a,b)
-      builder.cyl(u,y+height,v,r,R,h,color,n,rz,rx,ry+yaw)
+      builder.cyl(east(a,b),y+height,south(a,b),r,R,h,color,n,rz,rx,ry+yaw)
     },
     ball(a,y,b,w,h,d,color){
-      const [u,v]=point(a,b)
-      builder.ball(u,y+height,v,w,h,d,color,yaw)
+      builder.ball(east(a,b),y+height,south(a,b),w,h,d,color,yaw)
     },
     beam(a,y,b,A,Y,B,w,color){
-      const [u,v]=point(a,b),[U,V]=point(A,B)
-      builder.beam(u,y+height,v,U,Y+height,V,w,color)
+      builder.beam(east(a,b),y+height,south(a,b),east(A,B),Y+height,south(A,B),w,color)
     },
     sign(label,a,y,b,w,h,bg,fg,ry=0){
-      const [u,v]=point(a,b)
-      builder.sign(label,u,y+height,v,w,h,bg,fg,ry+yaw)
+      builder.sign(label,east(a,b),y+height,south(a,b),w,h,bg,fg,ry+yaw)
     },
     footprint(a,b,w,d,ry=0){builder.footprint(...point(a,b),w,d,ry+yaw)},
     obstacle(a,b,w,d,ry=0){builder.obstacle(...point(a,b),w,d,ry+yaw)},

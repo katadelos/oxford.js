@@ -47,7 +47,8 @@ export function windowJoinery(box,parent){
   function draw(p){
     box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.a)
   }
-  function finish(){
+  function* finish(){
+    let processed=0
     if(!panes.length&&!doors.length){
       walls.forEach(draw);backs.forEach(draw);bars.forEach(draw)
       walls.length=backs.length=bars.length=0
@@ -55,6 +56,7 @@ export function windowJoinery(box,parent){
     }
     const faces=spatialIndex(4),windows=spatialIndex(3)
     for(const wall of walls){
+      if(++processed%128===0)yield
       const {x,y,z,w,h,d,color,a}=wall
       wall.faces=[]
       for(let i=0;i<4;i++){
@@ -67,6 +69,7 @@ export function windowJoinery(box,parent){
     // Reserve space for a second recess on the opposite elevation and
     // the window leaf of each return. The collision box stays intact.
     for(const p of doors){
+      if(++processed%128===0)yield
       let face,u,v,gap=.66
       for(const f of faces.at(p.x,p.z)??[]){
         if(f.depth<4.14||f.c*p.c+f.s*p.s<.99999)continue
@@ -88,6 +91,7 @@ export function windowJoinery(box,parent){
     }
     doors.length=0
     for(const p of panes){
+      if(++processed%128===0)yield
       let best=.31,face,u,v,gap
       for(const f of faces.at(p.x,p.z)??[]){
         if(Math.abs(f.c*p.c+f.s*p.s)<.99999)continue
@@ -104,6 +108,7 @@ export function windowJoinery(box,parent){
       }
     }
     for(const b of backs){
+      if(++processed%128===0)yield
       // Solid surrounds originally filled the whole opening. Retain just
       // the perimeter, at its original depth and in its original material.
       for(const p of windows.at(b.x,b.z)??[]){
@@ -117,6 +122,7 @@ export function windowJoinery(box,parent){
       else draw(b)
     }
     for(const b of bars){
+      if(++processed%128===0)yield
       for(const p of windows.at(b.x,b.z)??[]){
         const [x,y,z]=local(p,b)
         if(z<-.03||z>.18||Math.abs(y)+b.h/2>p.h/2+.035)continue
@@ -132,6 +138,7 @@ export function windowJoinery(box,parent){
       draw(b)
     }
     for(const p of panes){
+      if(++processed%128===0)yield
       if(p.shift!==undefined){
         p.x+=p.s*(p.shift-.017);p.z+=p.c*(p.shift-.017)
         p.d=.034
@@ -139,6 +146,7 @@ export function windowJoinery(box,parent){
       draw(p)
     }
     for(const wall of walls){
+      if(++processed%128===0)yield
       // Peel one outer leaf per glazed face. Trim the following returns
       // back to that leaf so the mitres never duplicate a wall corner.
       for(const [side,f] of wall.faces.entries()){

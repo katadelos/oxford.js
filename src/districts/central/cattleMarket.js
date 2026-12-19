@@ -17,12 +17,12 @@ const pens=[
 ]
 const timber=['#76583a','#775f49','#93734b','#846442'],iron='#393a33'
 const left=-23,top=50,width=102,depth=62
-function yard(s,rand){
+function* yard(s,rand){
   // A thin ground-following surface keeps the gravel and wheel tracks on
   // the market only, with the approaches to the sides left as public road.
   const image=document.createElement('canvas'),scale=12
   image.width=width*scale;image.height=depth*scale
-  const g=image.getContext('2d')
+  const g=image.getContext('2d',{willReadFrequently:true})
   g.scale(scale,scale)
   g.translate(-left,-top)
   const outline=new Path2D()
@@ -38,6 +38,7 @@ function yard(s,rand){
   }
   for(let i=0;i<1700;i++)patch(left+width*rand(),top+depth*rand(),.5+rand()*4,.3+rand()*2,i%2?'#76614a14':'#ddc79819')
   for(const [x,z,w,d,a] of pens){
+    yield
     g.save()
     g.translate(x,z);g.rotate(a)
     g.fillStyle='#6950362b'
@@ -71,13 +72,17 @@ function yard(s,rand){
   // Apply the outline once instead of clipping every straw and scuff.
   g.globalCompositeOperation='destination-in'
   g.fillStyle='black';g.fill(outline)
+  yield
   const pixels=g.getImageData(0,0,image.width,image.height)
   for(let i=0;i<pixels.data.length;i+=4){
+    if(!(i%131072))yield
     const noise=(rand()-.5)*41
     for(let j=0;j<3;j++)pixels.data[i+j]+=noise
   }
-  g.putImageData(pixels,0,0)
-  const map=new T.CanvasTexture(image)
+  const map=new T.DataTexture(new Uint8Array(pixels.data.buffer),image.width,image.height)
+  image.width=0
+  map.flipY=map.generateMipmaps=map.needsUpdate=true
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const mesh=new T.Mesh(new T.PlaneGeometry(width,depth,width,depth),
     new T.MeshLambertMaterial({map,alphaTest:.45}))
@@ -87,10 +92,10 @@ function yard(s,rand){
   s.add(mesh)
 }
 
-export function cattleMarket(s){
+export function* cattleMarket(s){
   let state=1897,animal=0
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-  yard(s,rand)
+  yield* yard(s,rand)
   for(const [index,[x,z,w,d,a,n,m,stock]] of pens.entries()){
     const C=Math.cos(a),S=Math.sin(a),step=w/n,span=d/m
     const at=(u,v)=>[x+u*C-v*S,z+u*S+v*C]

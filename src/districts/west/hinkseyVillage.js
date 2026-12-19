@@ -64,6 +64,7 @@ function house(s,lineage,d,h,r,col=rubble,c=flags,hip=false){
   f.h=h
   f.r=r
   f.rear=face(f,0,-d,pi)
+  f.rear.h=h
   f.end=k=>face(f,k*f.w/2,-d/2,k*pi/2)
   return f
 }

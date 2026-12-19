@@ -3,8 +3,8 @@ import {workshop} from '../core/scene.js'
 import {placed} from '../core/placement.js'
 import {footplate} from './footplate.js'
 
-// Churchward small Prairie, Wolverhampton lot N3, as in 1908 before the
-// 1912 renumbering. GWR.org.uk/no-small-prairies.html, 44/45 dimension
+// Churchward small Prairie, Wolverhampton lot N3, as built before the
+// December 1912 renumbering. GWR.org.uk/no-small-prairies.html, 44/45 dimension
 // diagram and original broadside of 2161. For the lining, tank plates and
 // lack of insignia see 2164 (1906 works portrait) and 2171 c.1910 in
 // /liveriesloco1906.html. Omit the works-grey accents on wheel bosses.
@@ -24,7 +24,7 @@ const drivers=[-1.9812,-.1524,1.524],r=.70485,pony=.4826
 export const exhaustStride=pi*r/2 // four beats per driving wheel revolution
 
 // Keep each moving part within one spatial cell of the workshop.
-function part(parent,build){
+export function part(parent,build){
   const pivot=new T.Group(),body=new T.Group()
   parent.add(pivot)
   pivot.add(body)
@@ -250,7 +250,7 @@ function cabGates(group){
 
 // The 4 ft 7½ in coupled wheels have open centres, quartered cranks and
 // balance weights opposite the crankpins. Flanges run inside the rails.
-function wheels(f,R){
+export function wheels(f,R,crank=R===r?.3048:0){
   const profile=[[R-.088,-.049],[R-.088,.066],[R,.066],[R,-.041],
     [R+.027,-.052],[R+.027,-.075],[R-.088,-.075],[R-.088,-.049]]
   const rim=new T.LatheGeometry(profile.map(([a,b])=>new T.Vector2(a,b)),32)
@@ -262,13 +262,14 @@ function wheels(f,R){
     wheel.position.x=k*.75
     wheel.castShadow=wheel.receiveShadow=true
     f.add(wheel)
-    const n=R===r?8:5
+    const n=crank?8:5
     for(let i=0;i<n;i++)f.box(k*.75,0,0,.081,2*R-.15,.04,iron,0,0,pi*i/n)
     f.cyl(k*.767,0,0,.136,.136,.159,black,16,pi/2)
-    if(R===r){
+    if(crank){
       const angle=k>0?0:pi/2
-      f.box(k*.787,k>0?.151:0,k<0?.151:0,.107,.328,.114,iron,0,0,angle)
-      f.box(k*.776,k>0?-.55:0,k<0?-.55:0,.106,.132,.5,black,0,0,angle)
+      f.box(k*.787,k>0?crank/2:0,k<0?crank/2:0,.107,crank+.025,.114,iron,0,0,angle)
+      const weight=.153-R
+      f.box(k*.776,k>0?weight:0,k<0?weight:0,.106,.132,.5,black,0,0,angle)
     }
   }
 }
@@ -321,8 +322,8 @@ function motion(group){
 // GWR Rules 125–128 (1905), warwickshirerailways.com/misc/headcodes.htm.
 // Black case per the pre-1915 livery notes. Bracket choice for this
 // illustrative working is inferred. Change irons on reversal.
-function lamp(group){
-  const lens=new T.MeshBasicMaterial()
+export function lamp(group,colour){
+  const lens=new T.MeshBasicMaterial({color:colour})
   const oil=part(group,f=>{
     f.box(0,.123,0,.189,.239,.146,black)
     f.cyl(0,.269,0,.057,.057,.091,iron)
@@ -332,16 +333,12 @@ function lamp(group){
     for(const k of sides)f.box(k*.081,.292,0,.016,.153,.019,iron)
     f.box(0,.364,0,.177,.016,.019,iron)
   })
-  return leading=>{
-    if(leading)oil.position.set(0,2.99,3.464)
-    else oil.position.set(.87,1.38,4.807)
-    lens.color.set(leading?'#ffe9ac':'#f2341e')
-  }
+  return oil
 }
 
 // Each puff stays near the point of emission while the train moves on.
 // Crosswind and the rate of dissipation are illustrative.
-function exhaust(group){
+export function exhaust(group,chimneyZ=2.97,chimneyY=3.76,radius=r,count=24){
   const image=document.createElement('canvas')
   image.width=image.height=96
   const g=image.getContext('2d')
@@ -355,16 +352,15 @@ function exhaust(group){
   }
   const map=new T.CanvasTexture(image)
   const steam=new T.Color('#e3dfd4'),smoke=new T.Color('#776f64')
-  const puffs=Array.from({length:24},(_,i)=>{
+  const puffs=Array.from({length:count},(_,i)=>{
     const puff=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false}))
     group.add(puff)
-    return {puff,age:i/24,offset:0,phase:i*2.4}
+    return {puff,age:i/count,offset:0,phase:i*2.4}
   })
-  return (distance,speed,dt,leading)=>{
-    // Four exhaust beats per revolution. The rear engine coasts, with
-    // only a thin wisp rising from the fire. Let the old cloud disperse
+  return (distance,speed,dt)=>{
+    // Four exhaust beats per revolution. Let the old cloud disperse
     // under its own momentum as the regulator closes.
-    const power=leading?Math.min(1,Math.abs(speed)/6):0
+    const power=Math.min(1,Math.abs(speed)/6)
     const rate=.42+.012*Math.abs(speed)
     for(const p of puffs){
       p.age+=dt*rate
@@ -373,14 +369,14 @@ function exhaust(group){
         p.offset=0
       }
       if(p.offset===0){
-        p.thrust=power*(.9+.1*Math.sin(4*distance/r))
-        p.density=(leading?.23:.12)+p.thrust*.65
+        p.thrust=power*(.9+.1*Math.sin(4*distance/radius))
+        p.density=Math.min(1,(.23+p.thrust*.65)*24/count)
       }
       p.offset+=speed*Math.min(dt,p.age/rate)
       const {age:t,puff,phase,thrust}=p
       const x=t*(1.8+Math.sin(11*t)+.74*Math.cos(phase))
-      const y=3.76+t*(4.35+thrust*3.9+.9*Math.sin(phase))
-      puff.position.set(x,y,2.97-p.offset*.87)
+      const y=chimneyY+t*(4.35+thrust*3.9+.9*Math.sin(phase))
+      puff.position.set(x,y,chimneyZ-p.offset*.87)
       puff.material.color.copy(steam).lerp(smoke,thrust*(1-t)**2)
       puff.material.opacity=(1-t)**1.6*p.density
       puff.material.rotation=phase+3*t
@@ -400,12 +396,14 @@ export function engine(number='2161'){
     fire=footplate(f)
   })
   fire.light(body)
-  const roll=motion(group),steam=exhaust(group),signal=lamp(group)
+  const roll=motion(group),steam=exhaust(group),signal=lamp(group,'#ffe9ac')
   function update(distance,speed,dt,leading){
     roll(distance)
-    steam(distance,speed,dt,leading)
+    steam(distance,speed,dt)
     fire.update(dt)
-    signal(leading)
+    if(leading)signal.position.set(0,2.99,3.464)
+    else signal.position.set(0,2.702,-4.833)
+    signal.rotation.y=leading?0:pi
   }
   return {group,update,gate}
 }

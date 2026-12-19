@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lazyTexture} from '../core/lazyTextures.js'
 
 // Painted shields and book spines from the proportions and colours in
 // David Iliff's Duke Humfrey's Library Interior 1 (2014). Painted here
@@ -90,6 +91,14 @@ function paint(map){
   return canvas
 }
 
+const bindings=lazyTexture('library',mesh=>{
+  const map=mesh.material.map=new T.Texture()
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  mesh.onBeforeRender=()=>{
+    if(!map.image){map.image=paint(map);map.needsUpdate=true}
+  }
+})
+
 export function libraryPaint(){
   const vertices=[],uv=[],indices=[]
   function quad(f,x,y,z,w,h,dx,u,v,a,b){
@@ -122,13 +131,9 @@ export function libraryPaint(){
       geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       geo.setIndex(indices);geo.computeVertexNormals()
-      const map=new T.Texture()
-      map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-      const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map,side:T.DoubleSide}))
+      const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide}))
       mesh.receiveShadow=true
-      mesh.onBeforeRender=()=>{
-        if(!map.image){map.image=paint(map);map.needsUpdate=true}
-      }
+      bindings(mesh)
       f.add(mesh)
     }
   }

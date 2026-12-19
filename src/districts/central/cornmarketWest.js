@@ -182,7 +182,7 @@ function morton(f,annexe,cafe){
   stack(cafe,2.09,13.62,-8.64,3,brick)
 }
 
-export function cornmarketWest(){
+export function* cornmarketWest(){
   // Distances down the shop line from the corner at St Michael's Street.
   let a=263.44,b=150.17
   function next(w){
@@ -193,14 +193,19 @@ export function cornmarketWest(){
   }
   plough(next(5.62))
   narrowHouses(next)
+  yield
   morton(next(7.34),next(3.84),next(6.36))
   // 47–52 turn into Frewin Court. Both ranges are in frewinGate.js.
+  yield
   bankers(run(296.35,246.51,294.43,241.06),run(301.61,261.39,296.35,246.51))
   const isons=run(308.94,281.24,306.43,274.56)
   const bank=run(314.31,296.23,309.81,283.7)
+  yield
   grocers(run(306.43,274.56,301.61,261.39),isons)
   crownGate(isons,bank)
+  yield
   cornmarketYards()
+  yield
   metropolitan(bank)
   eastCorner()
 }

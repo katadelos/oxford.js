@@ -279,7 +279,7 @@ def run(args):
             )
         )
     sheets = [
-        key for key, a, b, w, h in data["plates"] if key != "wide" and overlaps(box, [a, b, a + w, b + h])
+        key for key, a, b, w, h in data["plates"] if key not in ("wide", "windrush", "vale", "woodstock", "kidlington") and overlaps(box, [a, b, a + w, b + h])
     ]
     lidar = []
     for tile in sorted((CACHE / "lidar").glob("*_*")):

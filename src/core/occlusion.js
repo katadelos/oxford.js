@@ -29,8 +29,8 @@ export function occlusion(){
   function collect(mesh){
     const {BOX,MASONRY}=mesh.material.defines||{}
     if(!(BOX||MASONRY)||mesh.material.transparent)return
-    const first=mesh.userData.levels?.[0]
-    if(first?.range!==Infinity)return
+    const first=mesh.userData.levels?.findLast(level=>level.range>800)
+    if(!first)return
     const lod=mesh.parent.parent
     let room
     if(lod?.isLOD){

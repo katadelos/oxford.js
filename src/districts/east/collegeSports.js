@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {parcel} from '../../landscape/cover.js'
+import {parcel,path,gravel} from '../../landscape/cover.js'
 import {collegePitch} from '../../landscape/pitches.js'
 import {tree} from '../../landscape/trees.js'
 import {crossLine} from '../../survey/stCrossSurvey.js'
@@ -16,11 +16,19 @@ const newCollege=[[854,-455],[922,-476],[900,-528],[1017,-573],[1034,-563],[1057
 // Headington plate 1042, south of Trinity's ground. The pavilion
 // faces the square from the south-east corner by the mill lane.
 const magdalen=[[1587,-321],[1840,-326],[1844,-179],[1678,-174],[1652,-221]]
+// Trinity College, The Life and Legacy of Henry Pelham, p.19, facsimile
+// of the appeal of 1 July 1898. The OS 25-inch Headington plate, parcel
+// 1083, locates the new pavilion and tennis enclosure north of 1042.
+// Cricket is laid out for summer. The square and boundary are inferred.
+const trinity=[[1587,-321],[1563,-341],[1550,-355],[1607,-442],[1668,-554],
+  [1700,-533],[1742,-507],[1774,-491],[1798,-479],[1828,-471],[1834,-454],
+  [1836,-420],[1838,-395],[1843,-365],[1840,-326]]
 const plots=[
   [merton,812,-320,-.25,62,55,'#83934f'],
   [balliol,852,-166,.074,63,59,'#869656'],
   [newCollege,974,-416,-.3,77,75,'#81934e'],
-  [magdalen,1747,-252,-.045,73,67,'#82924c']
+  [magdalen,1747,-252,-.045,73,67,'#82924c'],
+  [trinity,1718,-414,.095,93,77,'#829151']
 ]
 const green='#354e42',wood='#e3d4ad',tile='#874e39'
 
@@ -103,28 +111,154 @@ function pavilion(x,z,a,w,d,n,colour,roof){
   p.block(0,1.22,w+.29,2.45,false)
 }
 
+// Earth plan and obliques at SP 52825 06844 show the footprint cleared,
+// confirmed by the low EA surface. Follow the OS recess and rear projection.
+// The timber finish, paired gables, roof, flag and lettering are conjectural.
+function trinityPavilion(){
+  const p=site(0,0,1823.52,-345.46,2.217)
+  const blue='#264548',boards='#d8c9a2'
+  p.w=20.34
+  const rear=shell(p,6.73,3.59,2.48,boards,tile)
+  p.box(0,.03,-3.35,20.58,1.05,6.98,brick)
+  for(let j=0;j<15;j++)p.box(0,.74+j*.183,.027,p.w,.024,.059,'#a69372')
+  for(const k of sides){
+    const g=face(p,8.27*k,2.02)
+    g.w=3.8
+    g.box(0,1.26,-1.04,3.8,4.39,2.08,boards)
+    g.block(0,-1.01,3.8,2.02)
+    g.gable(0,3.45,-2.01,4.12,1.99,3.8,cream,pi/2)
+    pitch(face(g,0,-2.08,pi/2),0,3.46,0,4.56,4.14,2.01,tile,cream)
+    g.box(0,.22,-.96,3.92,.74,2.13,brick)
+    opening(g,0,1.98,2.7,1.77,4,1,blue)
+    for(const j of sides){
+      g.beam(j*2.16,3.47,.32,0,5.61,.32,.17,cream)
+      g.beam(j*1.67,3.5,.139,0,4.45,.139,.117,blue)
+      g.box(j*1.74,1.94,.132,.14,3.14,.14,blue)
+      g.box(j*.43,4.01,.116,.113,1.18,.111,blue)
+    }
+    g.box(0,3.49,.148,4.06,.166,.19,blue)
+    g.box(0,4.58,.161,.132,2.63,.13,blue)
+    g.ball(0,5.96,.15,.122,.156,.122,cream)
+    const end=face(p,k*10.17,-3.28,k*pi/2)
+    for(const x of [-1.68,1.68])opening(end,x,2.03,1.86,1.59,3,1,blue)
+    for(const j of sides)end.beam(j*3.46,3.54,.156,0,6.13,.156,.132,cream)
+    end.box(0,4.45,.092,1.18,1.08,.123,blue)
+    for(let j=-2;j<=2;j++)end.box(0,4.45+j*.163,.184,.98,.058,.093,cream)
+    opening(p,k*3.75,2.04,2.82,1.72,4,1,blue)
+    opening(rear,k*8.02,2.12,1.83,1.21,3,1,blue)
+  }
+  const wing=face(rear,0,2.34)
+  wing.w=11.76
+  shell(wing,2.34,3.12,1.06,boards,tile)
+  for(const x of [-4.62,-2.34,2.34,4.62])opening(wing,x,2.08,1.5,1.17,3,1,blue)
+  door(wing,0,1.29,2.6,blue)
+  door(p,0,1.59,2.74,blue)
+  p.box(0,.055,1.01,12.74,.89,2.09,brick)
+  for(let i=0;i<13;i++)p.box(0,.541,.083+i*.16,12.74,.091,.15,wood)
+  p.box(0,3.31,1.06,13.22,.161,2.97,tile,0,0,.239)
+  p.box(0,2.93,2.19,13.16,.235,.186,cream)
+  for(let j=0;j<6;j++){
+    const x=(j-2.5)*2.48
+    p.box(x,1.74,1.93,.157,2.71,.159,blue)
+    for(const k of sides)if(Math.abs(x+k)<6.42)p.beam(x,2.15,1.94,x+k*.79,2.89,1.94,.123,blue)
+    if(j===2||j===5)continue
+    p.box(x+1.24,1.42,1.91,2.48,.097,.143,blue)
+    for(let i=1;i<=11;i++)p.box(x+i*.207,.972,1.91,.058,.83,.067,cream)
+  }
+  for(let j=0;j<3;j++)p.box(0,.075+j*.186,2.96-j*.345,2.56,.211,.378,wood)
+  p.block(0,1.04,12.79,2.09,false)
+  p.box(0,3.29,2.37,3.57,.634,.17,blue)
+  p.sign('TRINITY',0,3.295,2.465,3.24,.435,blue,cream)
+  p.cyl(0,7.19,-3.36,.042,.091,4.73,wood,10)
+  for(let i=0;i<8;i++)p.box(.129+i*.24,9.06-.028*i,-3.36+.11*Math.sin(i*.8),.26,.99-i*.073,.048,blue)
+  for(const k of sides)seat(placed(p,0,0,0,.58),k*4.59,.72)
+}
+
+// The pecked outlines fix the tennis enclosures. The number and
+// alignment of nets within them are inferred from the usable spans.
+function grassCourt(s,x,z,yaw,w){
+  const p=placed(s,x,z,yaw,0)
+  parcel([p.point(-w,-17),p.point(w,-17),p.point(w,17),p.point(-w,17)],{colour:'#758b45',height:.034,priority:2})
+  for(const k of sides){
+    for(const u of [4.115,5.485])p.box(k*u,.051,0,.074,.027,23.77,cream)
+    p.box(0,.051,k*11.885,11.03,.027,.084,cream)
+    p.box(0,.051,k*6.4,8.25,.027,.071,cream)
+    p.box(k*6.4,.54,0,.084,1.08,.084,green)
+    p.beam(0,.91,0,k*6.4,1.06,0,.054,cream)
+    for(let i=1;i<7;i++)p.beam(0,i*.13,0,k*6.4,i*.15,0,.019,green)
+    for(let i=1;i<32;i++){
+      const h=.91+.15*i/32
+      p.box(k*i*.2,h*.5,0,.016,h,.016,green)
+    }
+  }
+  p.box(0,.051,0,.071,.027,12.8,cream)
+  p.obstacle(0,0,12.8,.1)
+}
+
+// Inferred wire stops across the two ends of the grass courts.
+// Access is through the open sides, clear of the seats.
+function netting(s,x,z,yaw,width,length){
+  const p=placed(s,x,z,yaw,0)
+  const n=Math.round(width/4)
+  for(const k of sides){
+    for(let j=0;j<=n;j++){
+      const u=width*(j/n-.5)
+      p.box(u,1.21,k*length,.084,2.68,.084,green)
+      if(j===0||j===n)p.beam(u,2.24,k*length,u+(j?-1:1)*1.33,.03,k*length,.071,green)
+    }
+    for(let j=1;j<=16;j++)p.box(0,j*.15,k*length,width,.017,.017,iron)
+    p.obstacle(0,k*length,width,.12)
+  }
+}
+
+function marstonGrounds(s){
+  trinityPavilion()
+  pavilion(1830,-187,2.17,13.8,9.1,5,'#394941',slate)
+  for(const k of sides)grassCourt(s,1594+k*8,-375.88+k*.52,-.064,8)
+  for(const x of [1630,1645,1660])grassCourt(s,x,-304,0,7.5)
+  netting(s,1594,-375.88,-.064,32,17.6)
+  netting(s,1645,-304,0,45,17.68)
+  // Small shed just inside Magdalen's western corner. Use as a
+  // groundsman's store, although the map does not label its use.
+  const shed=site(0,0,1600.14,-316.12,pi+1.131)
+  shed.w=7.4
+  shell(shed,4.47,2.72,1.78,wood,slate)
+  // The bank falls sharply under the western corner. Keep the timber
+  // work level above a deeper brick plinth on the riverside.
+  shed.box(0,-1.14,-2.235,7.61,2.58,4.65,brick)
+  door(shed,0,2.46,2.28,green)
+  for(const k of sides)opening(shed,k*2.58,1.61,1.16,1,2,1,green)
+  rails(s,[[1668,-554],[1607,-442],[1551,-355],[1561,-345]],true)
+  rails(s,[[1566,-339],[1587,-321],[1593,-321.14]],true)
+  rails(s,[[1598,-321.26],[1839.6,-326]],true)
+  rails(s,[[1828,-471],[1834,-455],[1835,-421],[1838,-393]])
+  rails(s,[[1839,-387],[1843,-362],[1842,-335]])
+  rails(s,[[1841,-329],[1840,-301],[1837,-271],[1837,-239],[1840,-211]])
+  rails(s,[[1841,-205],[1844,-179],[1680,-174]],true)
+  rails(s,[[1587,-321],[1652,-221],[1675,-182]],true)
+  path([[1847,-332],[1841,-332],[1834,-340],[1831,-350],[1823,-357],[1819,-349]],2.31)
+  path([[1844,-390],[1830,-390],[1824,-379],[1824,-357]],1.54)
+  path([[1846,-209],[1838,-209],[1828,-203],[1825,-192]],2.14)
+  path([[1563,-341],[1589,-346],[1612,-352],[1615,-366]],1.7)
+  parcel([[1811,-340],[1818,-351],[1826,-360],[1830,-352],[1818,-335]],gravel)
+  // Marked trees continue down Marston Road from the Ferry Road
+  // gardens. Keep gaps between the trunks at the two entrance walks.
+  for(const [x,z,h] of [
+    [1832,-442,10],[1831,-428,9],[1831,-419,12],[1832,-405,11],[1833,-394,8],
+    [1836,-382,9],[1839,-371,11],[1840,-358,9],[1840,-346,10],[1839,-335,11],
+    [1838,-317,10],[1836,-306,9],[1836,-295,11],[1835,-286,9],[1834,-275,12],
+    [1834,-263,11],[1835,-252,9],[1836,-244,11],[1838,-231,10],[1839,-220,9]
+  ])tree(s,x,z,h,x-z)
+  for(const [x,z,a] of [[1799,-337,-2.82],[1778,-336,-3],[1820,-398,-1.52],
+    [1616,-364,-1.47],[1616,-370,-1.47],[1618,-386,-1.47]])seat(placed(s,x,z,a,0),0,0)
+}
+
 export function collegeSports(s){
   turf(s)
   pavilion(755,-252,-2.39,13.1,8.18,5,green,slate)
   pavilion(913.5,-112,2.36,15.27,6.82,5,'#773c39',tile)
   pavilion(1004.6,-322,2.8,15.8,10.4,5,'#2c484d',tile)
-  pavilion(1830,-187,2.17,13.8,9.1,5,'#394941',slate)
-  rails(s,magdalen.slice(0,3))
-  // The sheet shows an enclosure for lawn tennis, individual nets inferred.
-  for(const x of [1630,1645,1660]){
-    const z=-304
-    parcel([[x-7.5,z-17],[x+7.5,z-17],[x+7.5,z+17],[x-7.5,z+17]],{colour:'#758b45',height:.034,priority:2})
-    for(const k of sides){
-      for(const u of [4.115,5.485])s.box(x+k*u,.051,z,.074,.027,23.77,cream)
-      s.box(x,.051,z+k*11.885,11.03,.027,.084,cream)
-      s.box(x,.051,z+k*6.4,8.25,.027,.071,cream)
-      s.box(x+k*6.4,.54,z,.084,1.08,.084,green)
-      s.beam(x,.91,z,x+k*6.4,1.06,z,.054,cream)
-      for(let i=1;i<7;i++)s.beam(x,i*.13,z,x+k*6.4,i*.15,z,.019,green)
-    }
-    s.box(x,.051,z,.071,.027,12.8,cream)
-    s.obstacle(x,z,12.8,.1)
-  }
+  marstonGrounds(s)
   const hut=site(0,0,1022,-327,2.8)
   hut.w=9.15
   shell(hut,9.79,3.08,2.41,wood,slate)

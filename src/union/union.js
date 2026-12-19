@@ -14,18 +14,27 @@ import {unionStreet} from './unionStreet.js'
 import {unionWest} from './unionWest.js'
 import {frewin} from '../colleges/frewin.js'
 
-export function union(s){
+export function* union(s){
   unionStreet(s)
+  yield
   unionWest(s)
+  yield
   innNorth(s)
   innEast(s)
+  yield
   innBacks(s)
+  yield
   unionLibrary(s)
+  yield
   unionChamber(s)
+  yield
   writingRoom(s)
+  yield
   frewin(s)
+  yield
   frewinGate()
   frewinSouth(s)
+  yield
   unionCourts(s)
   const ash='#cab591',iron='#293632',wood='#73472e'
   // Enclose the north side of the Frewin grounds along the plot line.

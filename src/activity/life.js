@@ -9,7 +9,7 @@ import {passages} from './passages.js'
 import {passing} from './passing.js'
 import {buildingDoors} from './doors.js'
 import {visits} from './visits.js'
-import {marstonLink} from '../survey/marstonSurvey.js'
+import {marstonLink,marstonWalks} from '../survey/marstonSurvey.js'
 import {eastStreet,bridgeStreet,westStreet,botley} from '../districts/west/osney.js'
 import {riderCount} from '../rail/passengers.js'
 import {traffic} from './traffic.js'
@@ -22,6 +22,10 @@ import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {bridge,bridgeLength} from '../survey/botanicSurvey.js'
 import {radcliffeRoads} from '../survey/radcliffeSurvey.js'
+import {banburyNorth} from '../survey/manorRoads.js'
+import {banburyExtension,lonsdale,portland} from '../survey/summertown.js'
+import {woodstockNorth} from '../districts/north/summertownWest.js'
+import {centreRoads} from '../districts/north/summertownCentre.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
 import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
@@ -32,7 +36,7 @@ import {lane,pavement,journey} from './routes.js'
 import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
-export function life(s,elevation,free,air,footways,onFootway,kerb) {
+export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=false) {
   const destinations=visits(free,elevation)
   function addDoors(builder){destinations.add(buildingDoors(builder))}
   addDoors(s)
@@ -85,7 +89,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     function part(type,c,x,y,z,w,h,d,joint=0){
       if(!joint&&y>1.49)joint=3
       const b=batches[type]
-      b.count=Math.max(b.count,++counts[type])
+      b.parts=Math.max(b.parts??0,++counts[type])
       const matrix=new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
       parts.push({b,color:new THREE.Color(c),matrix,joint,bone:bones[joint],size:Math.max(w,h,d)})
     }
@@ -165,14 +169,6 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
   function inMarket(x,z,heading,vendor=false){
     person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,null,0,true)
   }
-  for(const [row,x] of aisles.entries()){
-    for(const d of [-1,1]){
-      for(const z of [-39,-25,-18,4,15,23]){
-        inMarket(x+3.57*d,z,-d*Math.PI/2,true)
-        if((row+z)%3===0)inMarket(x+1.31*d,z,d*Math.PI/2)
-      }
-    }
-  }
   // Follow each surveyed pavement around corners, including short
   // segments. A mix of speeds and wait times breaks up regular spacing.
   function walkers(line,offset,count){
@@ -203,109 +199,127 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
       }
     }
   }
-  for(const i of [0,2,3,4,5,6,8])streetWalkers(marketRoads[i],i===0||i===2?5:3)
-  // Small conversations at opposite sides of Carfax and Broad Street.
-  for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,74.6,1.8],[304,220,.5]]){
-    const [x,z]=world(a,b)
-    person(x,z,h)
-    person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
+  function oxfordWalkers(){
+    for(const [row,x] of aisles.entries()){
+      for(const d of [-1,1]){
+        for(const z of [-39,-25,-18,4,15,23]){
+          inMarket(x+3.57*d,z,-d*Math.PI/2,true)
+          if((row+z)%3===0)inMarket(x+1.31*d,z,d*Math.PI/2)
+        }
+      }
+    }
+    for(const i of [0,2,3,4,5,6,8])streetWalkers(marketRoads[i],i===0||i===2?5:3)
+    // Small conversations at opposite sides of Carfax and Broad Street.
+    for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,74.6,1.8],[304,220,.5]]){
+      const [x,z]=world(a,b)
+      person(x,z,h)
+      person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
+    }
+    for(const i of [1,3,4,5,13,14,20])streetWalkers(northRoads[i],2)
+    for(const road of gilesRoads.slice(0,5))streetWalkers(road,2)
+    for(const road of crossStreets)streetWalkers(road,1)
+    for(const road of eastStreets)streetWalkers(road,road[1]>9?4:2)
+    walkers([bridge(0,0),bridge(bridgeLength,0)],6.14,3)
+    for(const road of plainStreets)streetWalkers(road,2)
+    // Catte Street, Brasenose Lane and the two ways through Old Schools.
+    walkers(radcliffeRoads[0][0],4.14,3)
+    walkers(radcliffeRoads[3][0],1.29,2)
+    walkers(radcliffeRoads[12][0],.53,2)
+    walkers(radcliffeRoads[13][0],.66,2)
+    walkers([[558.44,129.64],[565.72,157.33],[573.12,184.77]],.52,1)
+    walkers([[601.15,122.51],[608.73,151.7],[617.07,179.56]],1.69,1)
+    // Along the open strips of both GWR platforms, inside the coping.
+    for(const u of [-8.56,8.56]){
+      const line=[32,178].map(v=>[-571.6+(u+.196*v)/Math.hypot(1,.196),(v-.196*u)/Math.hypot(1,.196)])
+      const route=pavement(lane(line,0),free)
+      for(let i=0;i<10;i++)person(...world(...line[0]),0,false,route,(i+.27)/10)
+    }
+    // The forecourt, Osney pavements, gravel walks and village lanes.
+    walkers(waterRoads[6][0],3.57,2)
+    streetWalkers(thomasRoads[4],2)
+    walkers(castleRoads[0][0],6.36,2)
+    streetWalkers(castleRoads[1],2)
+    streetWalkers(marketRoads[10],1)
+    for(const road of squareStreets)streetWalkers(road,1)
+    for(const road of castleRoads.slice(-2))streetWalkers(road,2)
+    walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
+    for(const road of estateStreets)streetWalkers(road,.55)
+    // Local foot traffic shares the quiet island carriageways. Keep
+    // Botley Road walkers on its kerbs and take the narrow F.B. singly.
+    for(const road of [bridgeStreet,eastStreet,westStreet]){
+      streetWalkers(road,.74)
+      populate([lane(road[0],1.08)],.46,false,false)
+    }
+    streetWalkers(botley,.55)
+    populate([lane([[-767,297.7],[-735,296],[-710,294.8],[-700,294.4],[-699,300]],-.74)],.8,false,false)
+    populate([lane([[-726,277.6],[-716.6,276.86],[-713.2,276.55],[-713,277.3],
+      [-709,294.35],[-706.9,295.25],[-700.8,294.85]],0)],1.25,false,false)
+    walkers([[-595.1,302.4],[-590.1,338],[-584,365.9]],3.99,1)
+    walkers([[334,-575],[376,-596],[414,-623],[463,-650],[509,-676],[554,-701],[592,-720]],.48,1)
+    walkers([[556,-974],[569,-940],[591,-900],[615,-860],[638,-818],[662,-778]],.52,1)
+    streetWalkers(marstonLink[0],2)
+    walkers([[1755,297],[1761,269],[1778,232],[1798,191],[1814,150]],2.51,1)
+    for(const street of marstonWalks)streetWalkers(street,.48)
+    streetWalkers(broadCarriageway,3)
+    const walks=[1,-1].map(side=>lane(aldatesLine,z=>{
+      if(z<=345||z>=478)return side*(z>1010?5.74-(z-1010)*.015:5.74)
+      const [kerb,width]=aldatesWalk(z,side)
+      return side*(kerb+.17+Math.min(1.4,width/2))
+    }))
+    populate(walks,2,false,true)
+    for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
+    walkers([[20,2259],[3,2278]],1.2,1)
+    walkers([[-65,2382],[-43,2404]],1.46,1)
+    walkers([[-31,2497],[-9,2542]],1.12,1)
+    walkers([[90,2132],[109,2109]],.24,1)
+    walkers([[226,1964],[249,1946]],.28,1)
+    walkers([[317,1902.39],[401,1854.01]],.32,1)
+    walkers([[587,1107],[650,1156],[718,1207],[774,1248],[849,1315]],.57,1)
+    walkers(newWalk,1.06,2)
+    walkers(broad,.98,3)
+    walkers([[589,414],[629,412]],.61,2)
+    // Market visitors stand in the two passages between the mapped pens.
+    for(const [a,b,heading] of [[-14,67,1.4],[-15,76,1.8],[-4,82,2.9],[5,83,.4],
+      [29,71,-1.35],[33,79,2.73],[43,79,3.24],[55,81,.12],[70,81,.22],
+      [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
+      person(...world(a,b),heading-angle)
+    populate(passages(),.84,true,false,true)
+    populate(quads(),.72,true,false)
+    streetWalkers(banburyNorth,.5)
+    streetWalkers(banburyExtension,.86)
+    streetWalkers(woodstockNorth,.45)
+    for(const road of [lonsdale,portland,...centreRoads])if(road[3])streetWalkers(road,.54)
   }
-  for(const i of [1,3,4,5,13,14,20])streetWalkers(northRoads[i],2)
-  for(const road of gilesRoads.slice(0,5))streetWalkers(road,2)
-  for(const road of crossStreets)streetWalkers(road,1)
-  for(const road of eastStreets)streetWalkers(road,road[1]>9?4:2)
-  walkers([bridge(0,0),bridge(bridgeLength,0)],6.14,3)
-  for(const road of plainStreets)streetWalkers(road,2)
-  // Catte Street, Brasenose Lane and the two ways through Old Schools.
-  walkers(radcliffeRoads[0][0],4.14,3)
-  walkers(radcliffeRoads[3][0],1.29,2)
-  walkers(radcliffeRoads[12][0],.53,2)
-  walkers(radcliffeRoads[13][0],.66,2)
-  walkers([[558.44,129.64],[565.72,157.33],[573.12,184.77]],.52,1)
-  walkers([[601.15,122.51],[608.73,151.7],[617.07,179.56]],1.69,1)
-  // Along the open strips of both GWR platforms, inside the coping.
-  for(const u of [-8.56,8.56]){
-    const line=[32,178].map(v=>[-571.6+(u+.196*v)/Math.hypot(1,.196),(v-.196*u)/Math.hypot(1,.196)])
-    const route=pavement(lane(line,0),free)
-    for(let i=0;i<10;i++)person(...world(...line[0]),0,false,route,(i+.27)/10)
+  let firstRider,streets,passengers,fare
+  function population(withOxford){
+    people.length=0
+    if(withOxford)oxfordWalkers()
+    firstRider=people.length
+    // Journey uses absolute time. A walker can be skipped for the entire
+    // length of a distant route, including two metres of kerb correction.
+    const cell=128
+    streets=spatialIndex(cell)
+    let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
+    for(const p of people){
+      const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
+      streets.add(p.id,left-242,top-242,right+242,bottom+242)
+      minX=Math.min(minX,left-242);maxX=Math.max(maxX,right+242)
+      minZ=Math.min(minZ,top-242);maxZ=Math.max(maxZ,bottom+242)
+    }
+    // The busiest cell sets the upper bound for one frame, even if all
+    // the walkers on its routes arrive together. Riders can travel anywhere.
+    streets.compact(Uint16Array)
+    let peak=0
+    for(let z=minZ;z<maxZ+cell;z+=cell)for(let x=minX;x<maxX+cell;x+=cell)
+      peak=Math.max(peak,streets.at(x,z)?.length??0)
+    for(let i=0;i<riderCount;i++)person(0,0,0,false,null,0,false,true)
+    person(0,0,0,false,null,0,false,true)
+    fare=people.at(-1)
+    passengers=people.slice(firstRider)
+    fare.scale=.93
+    return peak+passengers.length
   }
-  // The forecourt, Osney pavements, gravel walks and village lanes.
-  walkers(waterRoads[6][0],3.57,2)
-  streetWalkers(thomasRoads[4],2)
-  walkers(castleRoads[0][0],6.36,2)
-  streetWalkers(castleRoads[1],2)
-  streetWalkers(marketRoads[10],1)
-  for(const road of squareStreets)streetWalkers(road,1)
-  for(const road of castleRoads.slice(-2))streetWalkers(road,2)
-  walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
-  for(const road of estateStreets)streetWalkers(road,.55)
-  // Local foot traffic shares the quiet island carriageways. Keep
-  // Botley Road walkers on its kerbs and take the narrow F.B. singly.
-  for(const road of [bridgeStreet,eastStreet,westStreet]){
-    streetWalkers(road,.74)
-    populate([lane(road[0],1.08)],.46,false,false)
-  }
-  streetWalkers(botley,.55)
-  populate([lane([[-767,297.7],[-735,296],[-710,294.8],[-700,294.4],[-699,300]],-.74)],.8,false,false)
-  populate([lane([[-726,277.6],[-716.6,276.86],[-713.2,276.55],[-713,277.3],
-    [-709,294.35],[-706.9,295.25],[-700.8,294.85]],0)],1.25,false,false)
-  walkers([[-595.1,302.4],[-590.1,338],[-584,365.9]],3.99,1)
-  walkers([[334,-575],[376,-596],[414,-623],[463,-650],[509,-676],[554,-701],[592,-720]],.48,1)
-  walkers([[556,-974],[569,-940],[591,-900],[615,-860],[638,-818],[662,-778]],.52,1)
-  streetWalkers(marstonLink[0],2)
-  walkers([[1755,297],[1761,269],[1778,232],[1798,191],[1814,150]],2.51,1)
-  walkers([[1653,-2323],[1705,-2330],[1748,-2332],[1780,-2331]],1.65,1)
-  walkers([[1686,-2210],[1721,-2160]],1.98,2)
-  walkers([[1835,-509],[1919,-518],[2028,-526]],1.89,2)
-  streetWalkers(broadCarriageway,3)
-  const walks=[1,-1].map(side=>lane(aldatesLine,z=>{
-    if(z<=345||z>=478)return side*(z>1010?5.74-(z-1010)*.015:5.74)
-    const [kerb,width]=aldatesWalk(z,side)
-    return side*(kerb+.17+Math.min(1.4,width/2))
-  }))
-  populate(walks,2,false,true)
-  for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
-  walkers([[20,2259],[3,2278]],1.2,1)
-  walkers([[-65,2382],[-43,2404]],1.46,1)
-  walkers([[-31,2497],[-9,2542]],1.12,1)
-  walkers([[90,2132],[109,2109]],.24,1)
-  walkers([[226,1964],[249,1946]],.28,1)
-  walkers([[317,1902.39],[401,1854.01]],.32,1)
-  walkers([[587,1107],[650,1156],[718,1207],[774,1248],[849,1315]],.57,1)
-  walkers(newWalk,1.06,2)
-  walkers(broad,.98,3)
-  walkers([[589,414],[629,412]],.61,2)
-  // Market visitors stand in the two passages between the mapped pens.
-  for(const [a,b,heading] of [[-14,67,1.4],[-15,76,1.8],[-4,82,2.9],[5,83,.4],
-    [29,71,-1.35],[33,79,2.73],[43,79,3.24],[55,81,.12],[70,81,.22],
-    [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
-    person(...world(a,b),heading-angle)
-  populate(passages(),.84,true,false,true)
-  populate(quads(),.72,true,false)
-  const firstRider=people.length
-  // Journey uses absolute time. A walker can be skipped for the entire
-  // length of a distant route, including two metres of kerb correction.
-  const cell=128,streets=spatialIndex(cell)
-  let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
-  for(const p of people){
-    const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
-    streets.add(p.id,left-242,top-242,right+242,bottom+242)
-    minX=Math.min(minX,left-242);maxX=Math.max(maxX,right+242)
-    minZ=Math.min(minZ,top-242);maxZ=Math.max(maxZ,bottom+242)
-  }
-  // The busiest cell sets the upper bound for one frame, even if all
-  // the walkers on its routes arrive together. Riders can travel anywhere.
-  streets.compact(Uint16Array)
-  let peak=0
-  for(let z=minZ;z<maxZ+cell;z+=cell)for(let x=minX;x<maxX+cell;x+=cell)
-    peak=Math.max(peak,streets.at(x,z)?.length??0)
-  for(let i=0;i<riderCount;i++)person(0,0,0,false,null,0,false,true)
-  person(0,0,0,false,null,0,false,true)
-  const fare=people.at(-1)
-  const passengers=people.slice(firstRider)
-  fare.scale=.93
-  peak+=passengers.length
-  for(const b of batches)b.count*=peak
+  const peak=population(!localWindrush)
   const play=matches(batches,air,elevation)
   const afloat=punts(group,batches)
   const photograph=taunt(batches,elevation,air)
@@ -320,18 +334,42 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     const s=Math.sin(heading),c=Math.cos(heading),dx=u-1.17*Math.sin(grade)
     return {x:x+dx*s-v*c,y:y+.75+u*Math.sin(grade),z:z+dx*c+v*s,heading,sit:1,step:0}
   }
+  // Vehicle and sporting reservations stay constant. A delayed Oxford
+  // build changes both the peak crowd and the largest outfit per shape.
+  function capacity(b,peak){
+    const shape=b===small?batches[0]:b
+    return shape.count+(shape.parts??0)*peak
+  }
   for(const b of batches){
-    b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial({vertexColors:!!b.geometry.attributes.color}),b.count)
+    const count=capacity(b,peak)
+    b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial({vertexColors:!!b.geometry.attributes.color}),count)
     b.mesh.frustumCulled=false
     b.mesh.userData.level=true
     b.mesh.userData.walkers=true
     b.mesh.receiveShadow=true
-    b.mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(b.count*3),3)
+    b.mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(count*3),3)
     b.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
     b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     group.add(b.mesh)
   }
-  const shadows=contactShadows(peak+2*carts.count+2+cricketCapacity)
+  const otherShadows=2*carts.count+2+cricketCapacity
+  const shadows=contactShadows(peak+otherShadows)
+  function addOxfordPeople(){
+    if(!localWindrush)return
+    localWindrush=false
+    const peak=population(true)
+    // Keep mesh identity for lighting, depth passes and actor groups.
+    // The next animate() writes every visible instance from scratch.
+    function grow(mesh,count){
+      if(count<=mesh.instanceMatrix.count)return
+      mesh.dispose()
+      mesh.count=0
+      mesh.instanceMatrix=new THREE.InstancedBufferAttribute(new Float32Array(16*count),16).setUsage(THREE.DynamicDrawUsage)
+      if(mesh.instanceColor)mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(3*count),3).setUsage(THREE.DynamicDrawUsage)
+    }
+    for(const b of batches)grow(b.mesh,capacity(b,peak))
+    grow(shadows,peak+otherShadows)
+  }
   // Like the contact shadows, the hire marker follows a rigid axle
   // without entering the street batches or the lamp shadow pass.
   const halo=new THREE.RingGeometry(0,1,36,10).rotateX(-Math.PI/2)
@@ -782,5 +820,5 @@ export function life(s,elevation,free,air,footways,onFootway,kerb) {
     return casters
   }
   const walkingRoutes=()=>new Set(people.map(p=>p.route).filter(Boolean))
-  return {animate,carts,disturbance,crowded,addDoors,walkingRoutes}
+  return {animate,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
 }

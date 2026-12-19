@@ -1,3 +1,6 @@
+import {placed} from '../../core/placement.js'
+import {narrowboat,moor} from '../../water/narrowboat.js'
+import {canalLevel} from '../../water/valley.js'
 import {masonry} from '../west/castle.js'
 import {site} from '../../core/site.js'
 import {world,angle} from '../../survey/southRoads.js'
@@ -19,7 +22,7 @@ export const northWardRoads=[
   [[[-467,-1394],[-447,-1397],[-423,-1403],[-398,-1413],[-357,-1435],[-337,-1446],[-310,-1455],[-270,-1464],[-233,-1472]],8.2,false],
   [[[-357,-1435],[-372,-1471],[-383,-1517],[-391,-1562],[-397,-1630],[-406,-1690],[-409,-1722]],6.6,false],
   [[[-472,-1394],[-480,-1407],[-482,-1427],[-484,-1481],[-488,-1569],[-493,-1640],[-497,-1714]],6.3,false],
-  [[[-497,-1714],[-459,-1718],[-409,-1722],[-381,-1727],[-333,-1739],[-290,-1751]],6.3,false],
+  [[[-497,-1714],[-459,-1718],[-409,-1722],[-381,-1727],[-333,-1741],[-298,-1751]],6.3,false],
   [[[-480,-1407],[-486,-1408],[-505,-1406],[-524,-1403],[-540,-1399],[-580,-1391],[-618,-1380]],4.3,false]
 ]
 export const northWardViews=[
@@ -395,9 +398,11 @@ function hayfield(g){
     [-276,-1592,-279,-1605,14,1,15,4,23],[-280,-1606,-283,-1619,14,1,15,4,23],
     [-284,-1620,-288,-1634,14,1,15,4,23],[-288,-1635,-292,-1649,14,1,15,4,23],
     [-291,-1651,-295,-1664,14,1,15,4,23],[-295,-1666,-299,-1681,14,1,13,4,23],
-    [-299,-1682,-303,-1697,14,1,13,4,23],[-303,-1699,-307,-1713,14,1,13,4,22],
-    [-307,-1716,-312,-1731,14,1,15,4,16],
-    [-315,-1751,-320,-1767,12,1,15,4,12]
+    // OS 25-inch SP 506 082. Shorter gardens either side of Frenchay
+    // Road, with the northernmost range set back from the corner.
+    [-300,-1682,-304,-1697,14,1,9,4,23],[-305,-1699,-309,-1713,14,1,9,4,22],
+    [-311,-1716,-316,-1735,14,1,9,4,16],
+    [-321,-1759,-326,-1779,12,1,9,4,12]
   ],'villa')
 }
 
@@ -511,33 +516,6 @@ function canalGardens(g,f,d,n){
   }
 }
 
-// Unpowered working narrowboat moored along the wharf. Its position,
-// colour and load are illustrative. The hull follows the pound level.
-function coalBoat(a,b,bearing,cabin){
-  const f=site(0,0,a,b,bearing)
-  const y=-6.632-f.height,coal='#343337',red='#91473a',ochre='#cba86d'
-  for(let i=-26;i<=26;i++){
-    const x=i*.39,t=Math.pow(Math.abs(i)/26,8),r=1.035-.885*t
-    f.box(x,y+.104+.118*t,0,.398,1.11,2*r,iron)
-    for(const k of sides){
-      f.box(x,y+.658+.117*t,k*r,.401,.159,.093,oak)
-      f.box(x,y+.484+.117*t,k*r,.401,.07,.064,red)
-    }
-  }
-  f.box(-7.45,y+1.137,0,3.71,1.11,1.86,cabin)
-  f.box(-7.45,y+1.73,0,3.81,.142,1.991,red)
-  f.cyl(-6.63,y+2.111,-.45,.121,.129,.94,iron,9)
-  for(const k of sides){
-    f.box(-7.45,y+1.196,k*.939,3.19,.691,.032,ochre)
-    f.box(-7.45,y+1.196,k*.962,3.074,.584,.024,red)
-    f.cyl(-7.45,y+1.196,k*.994,.196,.196,.041,ochre,12,0,pi/2)
-    f.beam(k*9.59,y+.812,0,k*11,y+1.042,-3.16,.049,oak)
-    f.cyl(k*11,y+.141,-3.16,.137,.167,2.01,oak,8)
-  }
-  for(let j=-4;j<9;j++)f.ball(j,y+.555,0,1.32,.377+.07*Math.sin(j),.978,coal)
-  for(const x of [-4,2,7])f.box(x,y+1.082,0,.15,.145,2.09,oak)
-}
-
 // Summertown & St Margaret's Neighbourhood Forum, L.1 Hayfield Road:
 // Navigation House on the wharf, and the predecessor to the 1937 pub.
 // The Anchor and Hayfield Wharf, named on OS. Oxford Canal Heritage
@@ -557,14 +535,19 @@ function wharf(g){
     opening(pub,x,1.69,1.85,1.57,3)
   }
   for(const k of sides)stack(pub,k*5.51,9.04,-4,3)
-  coalBoat(-521.39,-1446,1.544,'#324939')
-  coalBoat(-522.39,-1471,1.544,'#37435c')
   // Timber wharf face at the edge of the level pound.
   const quay=site(0,0,-519.97,-1459,1.541)
-  const water=-6.632-quay.height
+  const water=canalLevel-quay.height
   quay.box(0,water+.18,0,57.22,1.68,.31,oak)
   quay.box(0,water+1.06,0,57.34,.161,.58,'#978364')
   for(let j=-10;j<=10;j++)quay.cyl(j*2.76,water+.23,.18,.166,.182,2.03,oak,9)
+  // Illustrative horse boats. Tie off to the existing posts at 2.76 m
+  // intervals rather than placing a second set on the landing.
+  for(const k of sides){
+    const f=placed(quay,k*13.8,1.53,0,water)
+    narrowboat(f,k>0?'#324939':'#37435c',true)
+    moor(f,-1.35,1.145)
+  }
   for(let j=0;j<5;j++){
     const bin=site(0,0,-506.74-j*1.17,-1435.5-j*9.17)
     bin.obstacle(-1.84,0,10,7.28)

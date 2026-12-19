@@ -1,20 +1,25 @@
 import {drawStreet} from '../survey/streetProfile.js'
 import {mobile} from '../core/device.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
-import {projectAtlas} from './terrain.js'
 import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 
 // Atlas in projected survey coordinates. Red is carriageway profile,
 // green selects setts and blue records course direction or yard coverage.
-export function roadSheet(){
+export function* roadSheet(bounds,regional){
   const canvas=document.createElement('canvas')
-  canvas.width=mobile?2024:2944
-  canvas.height=mobile?1760:2560
-  const g=canvas.getContext('2d')
+  const {x:west,y:north,z:spanX,w:spanZ}=bounds
+  const density=mobile&&regional?.25:.5
+  // Keep square samples and cap mobile road paint at 32 MiB of RGBA.
+  const budget=32*1024*1024
+  const scale=mobile?Math.min(density,Math.sqrt(budget/(4*spanX*spanZ))):density
+  canvas.width=Math.min(Math.floor(scale*spanX),mobile?4096:7936)
+  canvas.height=Math.min(Math.floor(scale*spanZ),mobile?4096:6532)
+  const g=canvas.getContext('2d',{willReadFrequently:true})
   g.fillStyle='black'
   g.fillRect(0,0,canvas.width,canvas.height)
-  projectAtlas(g)
+  const sx=canvas.width/spanX,sz=canvas.height/spanZ
+  g.setTransform(sx,0,0,sz,-west*sx,-north*sz)
   function yard(x,z,w,d){
     g.fillStyle='#000064'
     g.fillRect(x,z,w,d)
@@ -28,10 +33,12 @@ export function roadSheet(){
   g.beginPath()
   for(const p of [[180,184],[217,168],[228,197],[217,212],[187,216]])g.lineTo(...world(...p))
   g.fill()
-  function paint(ctx,margin){
+  function* paint(ctx,margin){
+    let count=0
     ctx.lineWidth=margin
     ctx.lineJoin='round'
     for(const poly of outlines){
+      if(++count%512===0)yield
       ctx.beginPath()
       for(const [x,z] of poly)ctx.lineTo(x,z)
       ctx.closePath()
@@ -40,7 +47,7 @@ export function roadSheet(){
     }
   }
   g.fillStyle=g.strokeStyle='#000064'
-  paint(g,5)
+  yield* paint(g,5)
   // Gravel and setts between kerbs and irregular plot edges.
   for(const points of [
     // Museum service courts and the Dyson Perrins building site, 1914.
@@ -111,7 +118,10 @@ export function roadSheet(){
   g.stroke()
   g.lineCap=g.lineJoin='round'
   for(let band=0;band<14;band++){
+    yield
+    let count=0
     for(const street of roadSurfaces){
+      if(++count%256===0)yield
       const [points,,stone]=street
       const [x,z]=points[0],[u,v]=points.at(-1)
       g.strokeStyle='rgb('+(band?48+band*15:15)+','+(stone?255:0)+','+(Math.abs(u-x)>Math.abs(v-z)?255:0)+')'
@@ -124,14 +134,21 @@ export function roadSheet(){
   // survey plates fit within sixteen fragment texture units.
   g.globalCompositeOperation='destination-out'
   g.fillStyle='rgba(0,0,0,.57)'
-  paint(g,0)
+  yield* paint(g,0)
   // Keep a compact occupancy sample from the actual surveyed paint.
   // Hard yards suppress natural cover, streets also exclude sown grass.
   const {width,height}=canvas
-  const pixels=g.getImageData(0,0,width,height).data,mask=new Uint8Array(width*height)
-  for(let i=0;i<mask.length;i++){
-    if(pixels[4*i]>14)mask[i]=2
-    else if(pixels[4*i+2]>34||pixels[4*i+3]<190)mask[i]=1
+  const data=new Uint8Array(width*height*4)
+  const mask=new Uint8Array(Math.ceil(width*height/4))
+  for(let y=0;y<height;y+=128){
+    yield
+    const pixels=g.getImageData(0,y,width,Math.min(128,height-y)).data
+    data.set(pixels,y*width*4)
+    for(let i=0,k=y*width;i<pixels.length;i+=4,k++){
+      const code=pixels[i]>14?2:Number(pixels[i+2]>34||pixels[i+3]<190)
+      mask[k>>2]|=code<<((k&3)*2)
+    }
   }
-  return {canvas,mask}
+  canvas.width=0
+  return {data,width,height,mask}
 }

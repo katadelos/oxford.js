@@ -1,9 +1,17 @@
+import {abFields} from '../survey/abFields.js'
+import {kidlingtonFields} from '../survey/kidlingtonFields.js'
+import {hanboroughFields} from '../survey/hanboroughFields.js'
+import {blenheimLake} from '../data/blenheimLake.js'
+import {thruppFields} from '../survey/thruppFields.js'
 import {streets,outlines} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
 import {channels} from '../water/waterways.js'
+import {valeBoundaries} from '../data/valeBoundaries.js'
 import {boundaries} from '../data/fields.js'
 import {mobile} from '../core/device.js'
+import {mainLines} from '../rail/line.js'
+import {extensions} from '../rail/formation.js'
 
 // Print in the survey grid, north up. Widths and tiny roof silhouettes
 // are deliberately exaggerated to keep the town legible at page scale.
@@ -16,16 +24,17 @@ export function illustrationMap(canvas){
     for(let i=1;i<line.length;i++)p.lineTo(line[i][0],line[i][1])
   }
   const fields=new Path2D(),roads=[new Path2D(),new Path2D()],water=[new Path2D(),new Path2D(),new Path2D()]
-  for(const line of boundaries){
-    if(Math.abs(line[0])>4100||Math.abs(line[1])>4100)continue
+  for(const line of boundaries.filter(p=>p[0]>=-4100&&p[0]<=8350&&p[1]>=-5950&&p[1]<=4100).concat(valeBoundaries,thruppFields,hanboroughFields,kidlingtonFields,abFields)){
     fields.moveTo(line[0],line[1])
     for(let i=2;i<line.length;i+=2)fields.lineTo(line[i],line[i+1])
   }
   for(const [line,width] of streets)if(line.length)trace(roads[+(width>7)],line)
+  const railway=new Path2D()
+  for(const line of [mainLines[0],mainLines[4],...extensions.map(section=>section.down)])trace(railway,line)
   for(const {points,width} of reaches)trace(water[width>18?2:width>8?1:0],points)
   for(const line of channels)trace(water[line[0][2]>11?2:line[0][2]>5?1:0],line)
   const lakes=new Path2D()
-  for(const line of [worcesterLake,hinkseyLake]){trace(lakes,line);lakes.closePath()}
+  for(const line of [blenheimLake,worcesterLake,hinkseyLake]){trace(lakes,line);lakes.closePath()}
   const blocks=Array.from({length:4},()=>new Path2D())
   for(const shape of outlines){
     if(shape.length<3)continue
@@ -106,6 +115,10 @@ export function illustrationMap(canvas){
     for(const edge of [true,false])for(const [i,path] of roads.entries()){
       line(path,edge?'#ad9066':'#fff4d6',(i?12:5)+(i?3:1)*pen+(edge?1.8*pen:0))
     }
+    g.lineCap='butt'
+    line(railway,'#674e3e',4+2*pen)
+    g.setLineDash([5*pen,6*pen])
+    line(railway,'#fff4d6',2+pen)
     g.restore()
     const vignette=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.25,w/2,h/2,Math.hypot(w,h)*.52)
     vignette.addColorStop(0,'#fff5dc15');vignette.addColorStop(1,'#92602d32')

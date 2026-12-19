@@ -1,3 +1,39 @@
+import {workingBoats} from './water/workingBoats.js'
+import {lockKeeper} from './viewer/lockKeeper.js'
+import {lockDeck} from './water/canalLocks.js'
+import {canalBanksDeck} from './water/canalBanks.js'
+import {northCanalDeck} from './water/northCanal.js'
+import {littlemoreDeck} from './rail/littlemore.js'
+import {westDeck} from './rail/westStations.js'
+import {radleyDeck} from './rail/radleyStation.js'
+import {northDeck} from './rail/northStations.js'
+import {haltDeck} from './rail/halts.js'
+import {abbeyDeck} from './districts/south/abAbbey.js'
+import {abBridgeDeck} from './districts/south/abBridges.js'
+import {abPlatform} from './districts/south/abStation.js'
+import {crossingDeck} from './districts/north/kidlingtonCrossings.js'
+import {kidlingtonStationDeck} from './districts/north/kidlingtonStation.js'
+import {horspathDeck} from './districts/east/horspathRail.js'
+import {iffleyDeck} from './survey/iffley.js'
+import {villageStationDeck} from './districts/north/villageStations.js'
+import {hanboroughDeck} from './districts/north/hanborough.js'
+import {districts} from './core/districts.js'
+import {architecture,centre,gradeOxford} from './city.js'
+import {localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
+import {windrushCrossing} from './districts/north/windrushCrossings.js'
+import {burfordDeck} from './districts/north/burfordLanes.js'
+import {minsterLovellDeck} from './districts/north/minsterLovell.js'
+import {crawleyDeck} from './districts/north/crawleyMill.js'
+import {coggesDeck} from './districts/north/coggesRiver.js'
+import {gradeDuckRoad,duckRoadDeck} from './districts/north/duckRoad.js'
+import {duckMillDeck} from './districts/north/ducklington.js'
+import {gradeWitneyStation,stationDeck} from './districts/north/witneyStation.js'
+import {witneyDeck} from './districts/north/witneyBridge.js'
+import {blenheimSteps} from './districts/north/blenheimPalace.js'
+import {blenheimDeck} from './districts/north/blenheimPark.js'
+import {troutDeck} from './districts/north/godstow.js'
+import {wolvercotDeck} from './districts/north/wolvercotBridges.js'
+import {thruppDeck} from './districts/north/thruppBridge.js'
 import {kebleHeight} from './colleges/kebleLawn.js'
 import {hayfieldDeck} from './districts/north/hayfieldCanal.js'
 import {northOxford,northOxfordViews} from './districts/north/northOxford.js'
@@ -5,8 +41,8 @@ import {aristotleDeck} from './districts/north/aristotle.js'
 import {atlas} from './viewer/atlas.js'
 import {growth} from './landscape/growth.js'
 import {farmland} from './landscape/fields.js'
-import {gradeBackbone,backboneDeck} from './districts/west/backbone.js'
-import {gradeHeadington,headingtonDeck} from './districts/east/headington.js'
+import {backboneDeck} from './districts/west/backbone.js'
+import {headingtonDeck} from './districts/east/headington.js'
 import {cherwellDeck} from './districts/east/magdalenLandscape.js'
 import {southDeck} from './survey/grandpontSurvey.js'
 import {mobile} from './core/device.js'
@@ -16,31 +52,23 @@ import {inValleyWater} from './water/valley.js'
 import {graphics} from './lighting/quality.js'
 import {environment} from './lighting/environment.js'
 import {parksBridgeHeight} from './university/universityParks.js'
-import {gradeFerry,landingHeight} from './districts/east/marstonFerry.js'
-import {gradeRail,railHeight} from './districts/west/railStation.js'
-import {stationView,shuttle} from './rail/shuttle.js'
-import {gradeOsney,osneyDeck,osneyWalk} from './districts/west/osney.js'
-import {plainNorth,plainViews} from './districts/east/plainNorth.js'
-import {plainBacks} from './districts/east/plainBacks.js'
-import {plainSouth,plainSouthViews} from './districts/east/plainSouth.js'
-import {plainEast,plainEastViews} from './districts/east/plainEast.js'
-import {plainWest,plainWestViews,plainWestDeck} from './districts/east/plainWest.js'
-import {botanic} from './university/botanic.js'
-import {highSouth,highSouthViews} from './districts/central/highSouth.js'
-import {highNorth,highNorthViews} from './districts/central/highNorth.js'
-import {rosePlots} from './districts/central/rosePlots.js'
-import {holywell} from './districts/central/holywell.js'
-import {longwallStreet} from './districts/central/longwall.js'
-import {newCollege} from './colleges/newCollege.js'
-import {magdalenCollege} from './colleges/magdalenCollege.js'
+import {landingHeight} from './districts/east/marstonFerry.js'
+import {railHeight} from './districts/west/railStation.js'
+import {stationView,stationViews,shuttle} from './rail/shuttle.js'
+import {osneyDeck,osneyWalk} from './districts/west/osney.js'
+import {plainViews} from './districts/east/plainNorth.js'
+import {plainSouthViews} from './districts/east/plainSouth.js'
+import {plainEastViews} from './districts/east/plainEast.js'
+import {plainWestViews,plainWestDeck} from './districts/east/plainWest.js'
+import {highSouthViews} from './districts/central/highSouth.js'
+import {highNorthViews} from './districts/central/highNorth.js'
 import {eastViews} from './survey/eastSurvey.js'
-import {gradeSouth} from './water/waterways.js'
 import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
 import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
 import {schoolsHeight} from './survey/radcliffeSurvey.js'
-import {radcliffe,radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
+import {radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
 import {airship,mooring} from './viewer/airship.js'
@@ -50,23 +78,22 @@ import {patrol} from './activity/patrol.js'
 import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
 import {traceBuildings} from './survey/plan.js'
-import {plotscape} from './survey/plotscape.js'
+import {plotIndex,plotscape,plotscapeSteps} from './survey/plotscape.js'
 import {surveyMap,coordinates} from './viewer/map.js'
 import {world,grid,angle} from './survey/southRoads.js'
 import {south,water,inSouth,clearSouth,southPlaces,walkingHeight} from './districts/south.js'
-import {west,outskirts,westPlaces,freeYards} from './districts/west.js'
+import {valeDeck} from './districts/west/vale.js'
+import {standlakeDeck} from './districts/west/standlake.js'
+import {west,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
 import {daylight} from './lighting/daylight.js'
-import {gradeNorthPlots,surveyPoint} from './landscape/terrain.js'
+import {surveyPoint,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
-import {workshop,paving} from './core/scene.js'
+import {workshop,paving,disposeInstanceShape} from './core/scene.js'
 import {cellar,clearCellar,threshold,outside} from './districts/central/cellar.js'
 import {typewriter} from './activity/typewriter.js'
-import {hall} from './districts/central/hall.js'
-import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
 import {streets} from './districts/central/streets.js'
-import {cart} from './activity/cart.js'
 import {graze} from './activity/cattle.js'
 import {birds} from './activity/birds.js'
 import {soundscape} from './activity/sound.js'
@@ -98,20 +125,23 @@ const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...theatreViews,stationView,...westPlaces
-]
+  ...libraryViews,...theatreViews,...stationViews,...westPlaces
+].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
-  return Math.max(0,places.findIndex(([name])=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-')===location.hash.slice(1)))
+  return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
 }
 function centralView([,x,z,,height=1.7]){
   const [a,b]=grid(x,z)
-  return a>100&&a<745&&b> -100&&b<535&&height<65
+  return a>100&&a<1050&&b> -100&&b<1000&&height<65
 }
 // The local review tool needs every district and the full instance buffers
 // before the first frame applies distance culling.
 const review=import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
   ?await import('../tools/pavements.js'):null
-const staged=!review&&mobile&&centralView(places[linkedIndex()])
+const source=$('#terrain').city
+const towns=source&&districts(source,installDistrict,retireDistrict,expandWorld,loadFailed)
+const staged=localWindrush||!towns&&!review&&mobile&&centralView(places[linkedIndex()])
+const outer=(staged||towns)&&new T.Group()
 function complete(steps){
   let step
   do step=steps.next()
@@ -137,39 +167,45 @@ function loading(percent,message){
   splash.querySelector('span').textContent=message
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
-await loading(15,'Building central Oxford…')
-gradeNorthPlots()
-gradeSouth()
-gradeOsney()
-gradeRail()
-gradeFerry()
-gradeHeadington()
-gradeBackbone()
-hall();streets();high();marketEast();cart()
-radcliffe(s);highSouth(s);highNorth(s)
-newCollege(s);holywell(s);longwallStreet(s);magdalenCollege(s)
-rosePlots(s);botanic(s)
-plainWest(s);plainSouth(s);plainEast(s);plainNorth(s);plainBacks(s)
-await loading(35,'Building the colleges and streets…')
-west(s)
-if(!staged){
-  northOxford(s)
-  complete(outskirts(s))
+const start=places[linkedIndex()]
+await loading(15,'Preparing '+start[0]+'…')
+let plots,lighting
+if(towns){
+  plots=plotIndex()
+  lighting=await towns.start(start,scene,s,plots,outer)
+}else{
+  gradeWitneyStation()
+  gradeDuckRoad()
+  if(localWindrush){
+    buildWindrush(s)
+  }else{
+    complete(gradeOxford())
+    complete(centre(s))
+    await loading(35,'Building the colleges and streets…')
+    west(s)
+    if(!staged){
+      northOxford(s)
+      complete(outskirts(s))
+    }
+  }
+  s.finish()
+  if(!localWindrush)south(scene)
 }
-s.finish()
-south(scene)
 await loading(55,'Laying out streets and terrain…')
 paving(s)
-traceBuildings(scene,s.footprints)
-const {inPlot,pavement,footways,kerb}=plotscape(scene)
+if(!towns){
+  traceBuildings(scene,s.footprints)
+  plots=plotscape(scene,localWindrush)
+}
+const {inPlot,pavement,footways,kerb}=plots
 // Record static geometry before lighting replaces window batches and before
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
 await loading(70,'Adding people, fields and lighting…')
-const {animate,carts,disturbance,crowded,addDoors,walkingRoutes}=life(s,elevation,free,air.uniforms,footways,pavement,kerb)
+const {animate,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
 function free(x,z){
   const [a,b]=grid(x,z)
-  if(!train.clear(x,z,elevation(x,z)))return false
+  if(!train.clear(x,z))return false
   const central=(a>=-800&&a<=0&&b>=-950&&b<=350)||a>=-425&&a<=750&&b>=-640&&b<=(a<255?495:355)
   const east=a>750&&a<=1400&&b>=-120&&b<=588
   const ebbes=a>=-210&&a<255&&b>=495&&b<=960
@@ -178,69 +214,192 @@ function free(x,z){
   const parks=a>=110&&a<=1430&&b>=-1650&&b<=-120
   const marston=a>=0&&a<=2520&&b>=-2795&&b<=(a<1050?-1490:150)
   const plain=a>=1083&&a<=1586&&b>=356&&b<=824&&(a<1445||b<835-(a-1445)*.69)
+  const villages=a>=1500&&a<=3700&&b>=-4700&&b<=-1900||
+    a>=1950&&a<=3050&&b>=-5950&&b<=-4650||
+    a>=2400&&a<=4800&&b>=-1900&&b<=-100||
+    a>=2950&&a<=5500&&b>=-1500&&b<=600
+  const southEast=a>=300&&a<=4300&&b>=2000&&b<=4250||
+    a>=950&&a<=2300&&b>=4200&&b<=9460||
+    a>=-1340&&a<=950&&b>=8710&&b<=9530||
+    a>=5350&&a<=8350&&b>=-2100&&b<=200||
+    a>=1200&&a<=4750&&b>=600&&b<=3900||
+    a>=3950&&a<=6850&&b>=850&&b<=2850
   const approach=a>=1400&&a<=3000&&b>=-600&&b<=1400
   const southHinksey=b>=1500&&b<=3300&&a>=-1700&&a<=300
   const grandpont=b>=800&&b<=2200&&a>=-600&&a<=1400
-  if(!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&canalDeck(a,b)===null&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  const northRoad=z> -13370&&(b>=-11500&&b<=-1400&&a>=-8100&&a<=1000&&x> -6190||
+    b>=-12200&&b<=-8450&&a>=-11100&&a<=-5200)
+  const vale=a>=-20600&&a<=-9800&&b>=2000&&b<=4400||
+    a>=-15000&&a<=-9900&&b>=-700&&b<2000||
+    a>=-12700&&a<=-9100&&b>=4400&&b<=9500
+  const windrush=b>=-8500&&b<=350&&(a>=-16500||a>=-18100&&b>=-6100&&b<=-550)&&a<=-2200||
+    a>=-26700&&a< -18100&&b>=-6750&&b<=-3050
+  const abingdon=b>=3050&&b<7900&&a>=-2150&&a<=1050||
+    b>=7900&&b<=10500&&a>=-3300&&a<=300
+  if(!abingdon&&!southEast&&!villages&&!vale&&!windrush&&!northRoad&&!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
+  if(inValleyWater(a,b)&&standlakeDeck(a,b)===null&&valeDeck(a,b)===null&&abBridgeDeck(a,b)===null&&abbeyDeck(a,b)===null&&iffleyDeck(a,b)===null&&hanboroughDeck(a,b)===null&&minsterLovellDeck(a,b)===null&&windrushCrossing(a,b)===null&&burfordDeck(a,b)===null&&crawleyDeck(a,b)===null&&coggesDeck(a,b)===null&&duckMillDeck(a,b)===null&&witneyDeck(a,b)===null&&blenheimDeck(a,b)===null&&troutDeck(a,b)===null&&wolvercotDeck(a,b)===null&&crossingDeck(a,b)===null&&thruppDeck(a,b)===null&&canalDeck(a,b)===null&&lockDeck(a,b)===null&&canalBanksDeck(a,b)===null&&northCanalDeck(a,b)===null&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
 const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
   &&s.free(x,z)&&!pavement(x,z))
-let remaining
-if(staged){
-  // Reserve a root for the surface pass. Build into a detached group
-  // until it can be lit and culled.
-  const outer=new T.Group()
+if(!towns&&(localWindrush||!staged))complete(farmland(scene,clearField,true))
+let expansion,construction
+let pending=staged
+if(outer){
+  outer.userData.districts=true
   scene.add(outer)
-  remaining=surroundings(outer)
-}else{
-  complete(farmland(scene,clearField))
-}
-const {shadows,surfaces,extend}=daylight(scene,air.uniforms,renderer,staged)
-function* surroundings(outer){
-  const group=new T.Group(),builder=workshop(group,false,{blocks:s.blocks})
-  northOxford(builder)
-  yield
-  yield* outskirts(builder)
-  builder.finish()
+}else complete(farmland(scene,clearField))
+const {shadows,surfaces,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
+lighting=null
+function* surroundings(group,builder){
+  yield* architecture(builder,group,localWindrush)
   addDoors(builder)
   yield
   traceBuildings(group,builder.footprints)
+  if(localWindrush){
+    yield* plotscapeSteps(group,false,plots)
+    yield
+    addOxfordPeople()
+    yield
+  }else yield* farmland(group,clearField,true)
   yield* farmland(group,clearField)
+}
+function* attach(group,lighting){
+  group.visible=false
   outer.add(group)
-  extend(outer)
-  updateDetail.extend(outer)
+  const meshes=yield* extend(group,camera,lighting)
+  yield* updateDetail.extend(group,meshes)
+  group.visible=true
+  renderer.shadowMap.needsUpdate=true
   roof.clear()
 }
-// Spend spare time between frames on the next street. A jump outside
-// the centre must finish construction before moving the camera there.
-function buildMore(budget=Infinity){
-  const end=performance.now()+budget
-  while(remaining){
-    if(remaining.next().done)remaining=null
-    if(performance.now()>=end)return
+function installDistrict(group,steps){
+  return schedule((function*(){
+    yield* steps
+    yield* attach(group,null)
+  })())
+}
+function retireDistrict(group){
+  group.removeFromParent()
+  const nodes=new Set()
+  group.traverse(node=>nodes.add(node))
+  updateDetail.remove(group,nodes)
+  shadows.remove(nodes)
+  for(const mesh of nodes){
+    if(mesh.isInstancedMesh)mesh.dispose()
+    if(mesh.userData.cow)mesh.geometry.dispose()
+    if(mesh.geometry?.attributes.fixture)disposeInstanceShape(mesh.geometry)
+    if(mesh.userData.lazyTexture)mesh.material.map?.dispose()
+  }
+  for(const resource of group.userData.assets)resource.dispose()
+  // Three remembers the last instance attribute bound for a shared shape.
+  // After disposal those references must not pin whole street packets.
+  for(const buffer of group.userData.buffers)buffer.transfer(0)
+}
+// An upload has to wait for the next frame before submitting more data.
+// Other work can still use the rest of this frame.
+function schedule(...tasks){
+  return new Promise((resolve,reject)=>{
+    const jobs=tasks.map(steps=>({steps,blocked:false}))
+    construction={jobs,resolve,reject}
+  })
+}
+async function expandWorld(archive){
+  const group=new T.Group(),builder=workshop(group,false,{blocks:s.blocks})
+  if(archive){
+    const lighting={}
+    await schedule(archive({group,builder,plots,lighting}))
+    addDoors(builder)
+    addOxfordPeople()
+    await schedule(refreshGround(),attach(group,lighting))
+  }else{
+    if(localWindrush)await schedule(gradeOxford())
+    await schedule(surroundings(group,builder))
+    await schedule(attach(group),refreshGround())
+  }
+  pending=false
+}
+// A posted task can be delivered after its frame's deadline on WebKit.
+// Give the builder a guaranteed slice after submitting each frame. Only
+// the spare time depends on messages being delivered before the next one.
+const work=new MessageChannel()
+let queued=false,deadline=0
+function queueWork(){
+  if(queued||performance.now()>=deadline)return
+  queued=true
+  work.port2.postMessage(null)
+}
+function buildMore(start,seconds){
+  // A missed frame is not extra time to spend on the next upload.
+  const frame=T.MathUtils.clamp(seconds*1000,1000/120,1000/60)
+  const now=performance.now()
+  const travelling=aircraft?.travelling
+  const slice=travelling?frame*.28:1
+  deadline=Math.min(start+frame*.8,now+(travelling?frame*.66:5))
+  for(const job of construction.jobs)job.blocked=false
+  advance(Math.max(now+1,Math.min(now+slice,deadline)))
+}
+work.port1.onmessage=()=>{
+  queued=false
+  const now=performance.now()
+  if(construction&&now<deadline)advance(Math.min(deadline,now+4))
+}
+function advance(end){
+  const {jobs,resolve,reject}=construction
+  try{
+    do{
+      const job=jobs.shift()
+      if(job.blocked){
+        jobs.push(job)
+        if(jobs.every(task=>task.blocked))return
+        continue
+      }
+      const {steps}=job
+      const step=steps.next()
+      if(!step.done){
+        job.blocked=!!step.value
+        jobs.push(job)
+      }else if(!jobs.length){
+        construction=null
+        resolve()
+        return
+      }
+    }while(performance.now()<end)
+    if(jobs.some(job=>!job.blocked))queueWork()
+  }catch(error){
+    construction=null
+    reject(error)
   }
 }
-const flow=water(scene,air.uniforms)
+function loadFailed(error){
+  console.error(error)
+  const help=$('small')
+  help.textContent='Could not load the area. Reload to try again.'
+  help.classList.add('notice')
+  return false
+}
+function prepareRoute(){
+  return expansion??=expandWorld().catch(loadFailed)
+}
+const {flow,material:canalSurface}=water(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 function elevation(x,z){
   const [a,b]=grid(x,z)
   if(b>950){
-    const deck=backboneDeck(a,b)??southDeck(a,b)
+    const deck=abBridgeDeck(a,b)??abPlatform(a,b)??abbeyDeck(a,b)??iffleyDeck(a,b)??backboneDeck(a,b)??southDeck(a,b)
     if(deck!==null)return deck
   }
   if(b< -2400){
     const landing=landingHeight(a,b)
     if(landing!==null)return landing
   }
-  if(b< -140&&a>940&&a<1690){
+  if(b< -140&&a>940&&a<1800){
     const deck=parksBridgeHeight(a,b)
     if(deck!==null)return deck
   }
-  const canal=canalDeck(a,b)
+  const canal=standlakeDeck(a,b)??valeDeck(a,b)??littlemoreDeck(a,b)??haltDeck(a,b)??radleyDeck(a,b)??northDeck(a,b)??westDeck(a,b)??horspathDeck(a,b)??hanboroughDeck(a,b)??villageStationDeck(a,b)??minsterLovellDeck(a,b)??windrushCrossing(a,b)??burfordDeck(a,b)??crawleyDeck(a,b)??coggesDeck(a,b)??duckRoadDeck(a,b)??stationDeck(a,b)??duckMillDeck(a,b)??witneyDeck(a,b)??blenheimSteps(a,b)??blenheimDeck(a,b)??troutDeck(a,b)??wolvercotDeck(a,b)??crossingDeck(a,b)??kidlingtonStationDeck(a,b)??thruppDeck(a,b)??canalDeck(a,b)??lockDeck(a,b)??canalBanksDeck(a,b)??northCanalDeck(a,b)
   if(canal!==null)return canal
   const h=walkingHeight(a,b,surveyPoint(x,z)[2])
   if(Math.abs(.906*(a+548)-.423*(b+80))<2.25){
@@ -252,7 +411,7 @@ function elevation(x,z){
   if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
   return a>1050?headingtonDeck(a,b)??cherwellDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)
 }
-const ground=scene.children.filter(o=>o.material?.name==='Oxford ground')
+const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(group=>group.children)
 const nav=orbit(camera,canvas,elevation,ground)
 function layout(){
   document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
@@ -260,13 +419,15 @@ function layout(){
 addEventListener('pointerdown',layout)
 const display=graphics(renderer,air,resize,surfaces)
 surfaces?.prepare(camera,sun)
-let maxRatio,minRatio,frames=0,elapsed=0
+let maxRatio,minRatio,frames=0,elapsed=0,slowest=0
 function adaptResolution(ms){
   if(minRatio===maxRatio||ms<=0||ms>250)return
+  slowest=Math.max(slowest,ms)
   elapsed+=ms
   if(++frames<30)return
-  const average=elapsed/frames
-  elapsed=frames=0
+  // An isolated upload should not resize every render target twice.
+  const average=(elapsed-slowest)/(frames-1)
+  elapsed=frames=slowest=0
   const ratio=renderer.getPixelRatio()
   const next=average>24?Math.max(minRatio,ratio*.84)
     :average<18?Math.min(maxRatio,ratio*1.08):ratio
@@ -280,7 +441,7 @@ function resize(){
   canvas.style.width=width+'px'
   canvas.style.height=height+'px'
   ;[minRatio,maxRatio]=display.resolution(width,height)
-  elapsed=frames=0
+  elapsed=frames=slowest=0
   renderer.setDrawingBufferSize(width,height,maxRatio)
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
@@ -293,6 +454,8 @@ const roof=skyline(updateDetail.nearby)
 const shadowView=surfaces&&new T.ArrayCamera()
 const patron=traveller(scene)
 const ship=airship(scene,camera)
+const boats=workingBoats(scene,canalSurface)
+const keeper=lockKeeper(boats,canvas)
 const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
@@ -311,7 +474,7 @@ const compare=surveyMap(scene,sun,renderer,camera,footways,(x,z)=>{
   enableOrbit(true)
   nav.visit(x,z,elevation(x,z)+95,angle,-Math.PI/2+.001,0)
 })
-const train=shuttle(scene,camera,air.uniforms,audio)
+const train=shuttle(scene,camera,air.uniforms,audio,elevation)
 const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)
 let inCab=false
@@ -358,7 +521,6 @@ addEventListener('pointerdown',e=>{
   if(toolbar.classList.contains('open')&&!e.target.closest('#tools,#more'))options(false)
 })
 $('#survey').addEventListener('click',()=>{
-  if(remaining)buildMore()
   options(false)
 })
 $('#closeMap').onclick=()=>$('#survey').click()
@@ -449,7 +611,8 @@ function embark(walkIn=false){
   $('small').textContent='WASD to walk · E to interact · C for the outside view'
 }
 function alight(){
-  train.alight(pos)
+  const station=train.alight(pos)
+  selectPlace(places.indexOf(station))
   pitch=0
   startWalking()
 }
@@ -519,8 +682,14 @@ $('#whistle').onclick=()=>{
 $('#boarding').onclick=()=>{
   if(train.riding)alight()
   else if(train.available())embark()
-  else train.nextTrain()
+  else {yaw=train.nextTrain(pos);pitch=0}
   canvas.focus()
+}
+$('#changeTrain').onclick=()=>{
+  const transfer=train.connection
+  if(!transfer)return
+  alight()
+  yaw=train.nextTrain(pos,null,transfer)
 }
 $('#carriageView').onclick=()=>{
   ;[yaw,pitch]=train.toggle(yaw,pitch)
@@ -533,14 +702,35 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
   if(look)[yaw,pitch]=look
   canvas.focus()
 }
+let destination=0
 function visit(i,instant=false){
+  const ticket=++destination
   i=(i+places.length)%places.length
-  if(remaining&&!centralView(places[i]))buildMore()
+  const outside=pending&&(localWindrush?!inWindrush(places[i][0]):!centralView(places[i]))
+  const preparation=towns?towns.destination(places[i],outside,flying):outside?prepareRoute():null
+  if(preparation&&!flying){
+    const help=$('small'),previous=help.textContent
+    const status='Preparing '+places[i][0]+'…'
+    help.textContent=status
+    help.classList.add('notice')
+    preparation.then(result=>{
+      if(help.textContent===status){
+        help.textContent=previous
+        help.classList.remove('notice')
+      }
+      if(result!==false&&ticket===destination)visit(i,instant)
+    })
+    return
+  }
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const indoor=theatreViews.includes(places[i])||libraryViews.includes(places[i])
-  const [lat,lon]=coordinates(x,z)
   const bearing=T.MathUtils.degToRad(heading)
-  if(name===mooring[0]){
+  if(flying){
+    options(false)
+    if(!$('#blend').hidden)$('#survey').click()
+    aircraft.travelTo(x,z,bearing,y,preparation)
+    canvas.focus()
+  }else if(name===mooring[0]){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
@@ -549,17 +739,10 @@ function visit(i,instant=false){
     pos.set(x,1.65,z)
     startWalking(indoor?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
-  }else if(places[i]===stationView){
+  }else if(stationViews.includes(places[i])){
     if(!$('#blend').hidden)$('#survey').click()
-    train.nextTrain()
-    pos.set(x,y,z)
-    yaw=bearing;pitch=0
     startWalking()
-  }else if(flying){
-    options(false)
-    if(!$('#blend').hidden)$('#survey').click()
-    aircraft.travelTo(x,z,bearing,y)
-    canvas.focus()
+    yaw=train.nextTrain(pos,places[i]);pitch=0
   }else if(name===bodleianView[0]){
     // Look back at the pilot from the Arts End, low over the paving.
     board(x,z,bearing,{look:-2.36,tilt:.26})
@@ -567,22 +750,27 @@ function visit(i,instant=false){
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+Math.max(y,1.7),bearing,T.MathUtils.degToRad(tilt),instant?0:1200)
   }
+  selectPlace(i)
+}
+function selectPlace(i){
+  const [name,x,z,heading]=places[i]
+  const [lat,lon]=coordinates(x,z)
   menu.selectedIndex=i
-  const anchor=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
+  const anchor=anchorFor(name)
   history.replaceState(null,'','#'+anchor)
   $('#street').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+lat+','+lon+'&heading='+(heading+360-angle*180/Math.PI)%360
   $('#earth').href='https://earth.google.com/web/@'+lat+','+lon+',65a,225d,35y,346h,55t,0r'
 }
 places.forEach(([name])=>menu.add(new Option(name)))
 menu.onchange=()=>visit(menu.selectedIndex)
-const guide=atlas(places,visit)
+const guide=atlas(places,visit,stationViews)
 $('#atlasButton').onclick=()=>{
   options(false)
   if(!$('#blend').hidden)$('#survey').click()
   keys.clear()
   touch.release()
   drag=null
-  guide.show(nav.controls.enabled?nav.controls.target:pos,flying,cabs.busy&&!cabs.destination?cabs:null)
+  guide.show(nav.controls.enabled?nav.controls.target:pos,flying,cabs.busy&&!cabs.destination?cabs:null,train.itinerary)
 }
 function enableOrbit(top=false){
   if(below){
@@ -689,6 +877,7 @@ addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'&&toolbar.classList.contains('open')){options(false);canvas.focus();return}
   if(e.target.tagName==='SELECT'||e.target.id==='mix'||e.ctrlKey||e.altKey||e.metaKey)return
+  if(keeper.key(e)){e.preventDefault();keys.delete(e.code);return}
   if(e.key==='Escape'&&cabs.busy){leaveCarriage();return}
   if(e.key==='Escape'){enableOrbit();return}
   if(flying&&e.code==='KeyL'&&!aircraft.grounded){
@@ -775,19 +964,26 @@ if(review){
   })
   streetSolids=null
 }
-if(!enter.hidden)await loading(100,'Oxford is ready')
+if(surfaces){
+  flyer()
+  surfaces.prepareVehicles(camera)
+}
+if(!enter.hidden)await loading(100,start[0]+' is ready')
 await entry
 await loading(100,'Opening Oxford…')
-let startEye
 addEventListener('hashchange',linkedView)
 if(!review?.batch)renderer.setAnimationLoop(t=>{
+  const frameStart=performance.now()
   if(guide.open){audio.quiet();last=t;return}
   if(last)adaptResolution(t-last)
-  const seconds=last?Math.min(.25,(t-last)/1000):0
+  const elapsed=last?Math.min(2,(t-last)/1000):0
+  const seconds=Math.min(.25,elapsed)
   const dt=Math.min(.05,seconds);last=t
   patron.hide()
   ship.step(seconds)
   train.step(seconds)
+  const stop=train.currentStop
+  if(stop&&stop!==places[menu.selectedIndex])selectPlace(places.indexOf(stop))
   const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
   carts.advance(seconds,onStreet?pos:camera.position,air.uniforms.night.value,onStreet)
   if(cabs.riding&&!inCab){
@@ -820,7 +1016,10 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     const forward=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')
     const steer=k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft')
     const rise=k('KeyE')+k('Space')-k('KeyQ')
-    yaw=aircraft.fly(dt,t*.001,forward,steer,rise,k('ShiftLeft')||k('ShiftRight'))
+    // Advance the whole elapsed frame in bounded steps on slow devices.
+    const steps=Math.max(1,Math.ceil(seconds/.05)),tick=seconds/steps
+    for(let i=0;i<steps;i++)
+      yaw=aircraft.fly(tick,t*.001-(steps-1-i)*tick,forward,steer,rise,k('ShiftLeft')||k('ShiftRight'))
     pos.copy(aircraft.position)
     pos.y-=elevation(pos.x,pos.z)
     pitch=camera.rotation.x
@@ -858,18 +1057,18 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
   flyerPosition=flying?aircraft.position:visiting?.source
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,walking,train.enclosed,cabs.inside,roof)
-  train.controls(pos,flying||cabs.busy,yaw)
+  train.controls(pos,flying||cabs.busy||ship.aboard||nav.controls.enabled,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
   const roadside=walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden
   const waiting=roadside&&cabs.rank(pos)
   cab.controls(roadside&&(waiting||cabs.pickup(pos)),waiting)
   needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
-  // A fast flight or an orbit can leave the centre without using Visit.
-  if(remaining){
-    if(!startEye)startEye=camera.position.clone()
-    if(distance>100||camera.position.distanceToSquared(startEye)>280**2)buildMore()
-  }
   const {x,z}=focus,height=elevation(x,z)
+  if(towns)towns.update(x,z,distance,display.range,pending&&leavingWindrush(focus),flying&&aircraft.travelling)
+  else if(pending&&!expansion&&(!localWindrush||leavingWindrush(focus)))prepareRoute()
+  uploadTerrain(renderer)
+  boats.frame(elapsed,camera.position)
+  keeper.update(focus,(walking||nav.controls.enabled)&&distance<85&&!cabs.busy&&$('#blend').hidden&&!toolbar.classList.contains('open'))
   flow(t*.001)
   const far=air.update(seconds,x,height,z,distance,camera,street)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
@@ -898,5 +1097,5 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     splash.remove()
     canvas.focus()
   }
-  if(remaining&&seconds)setTimeout(()=>buildMore(8),0)
+  if(construction)buildMore(frameStart,seconds)
 })

@@ -1,5 +1,26 @@
+import {rowelBrook} from '../survey/worton.js'
+import {northCanalWaters} from '../survey/northCanal.js'
+import {locks} from '../survey/canalNavigation.js'
+import {canalLevel,isis,mouth,halfWidth} from '../survey/lockSites.js'
+import {westWaters} from '../rail/west.js'
+import {radleyWaters} from '../rail/abingdon.js'
+import {northWaters} from '../rail/north.js'
+import {iffleyWaters} from '../survey/iffley.js'
+import {abingdonWaters} from '../survey/abRiver.js'
+import {kidlingtonChannels} from '../survey/kidlingtonRiver.js'
+import {eatonChannels} from '../survey/cherwellVale.js'
+import {godstowWaters} from '../survey/godstow.js'
+import {evenlode,lowerEvenlode,chilBrook} from '../survey/hanborough.js'
+import {curbridgeBrooks} from '../survey/curbridge.js'
+import {burfordChannels} from '../survey/burfordRiver.js'
+import {valeWater} from '../survey/vale.js'
+import {standlakeWater} from '../survey/standlake.js'
+import {upperChannels,windrush,windrushLevel,coggesStream,millChannels} from '../survey/windrush.js'
+import {parkLakes} from '../survey/eynshamPark.js'
+import {blenheimLake} from '../data/blenheimLake.js'
+import {thruppCut,thruppLevel} from '../survey/thruppCanal.js'
 import {spatialIndex} from '../core/spatial.js'
-import {pound,lower,sheepwash,lockCut} from '../survey/canalSurvey.js'
+import {pound,lower,sheepwash,isisHead,isisTail} from '../survey/canalSurvey.js'
 // Water beyond the modelled banks, digitised on the projected 25-inch plate.
 // Each inset starts at its NW corner in survey metres. One tracing unit is 2 m.
 export const worcesterLake=[
@@ -14,7 +35,7 @@ const clamp=t=>Math.max(0,Math.min(1,t))
 // EA 1 m returns at Osney, 56.14 m south of the bridge. Hold the
 // pool through East Street. The intervening river gradients are inferred.
 export const osneyPool=56.14-64
-export const canalLevel=-6.632
+export {canalLevel}
 const thames=z=>-7.112+(osneyPool+7.112)*clamp((z+80)/281)
   +(-9.14-osneyPool)*clamp((z-436)/419)
 const cherwell=z=>-8.06-1.08*clamp((z+900)/825)
@@ -36,6 +57,15 @@ export const coolingPond=[
   [358,1675],[354,1682],[345,1682],[332,1668],[321,1657],[299,1644]
 ]
 export const pondLevel=-8.67
+// OS SP3211, field 133. The eastern fishpond has a continuous bank.
+// The two dotted beds beside Minster Lovell Hall are marked as marsh.
+// The EA SP3211 flat surface in the surviving pond is 86.62 m OD.
+export const minsterPondLevel=22.62
+export const minsterPond=[
+  [-18441,-4771],[-18441,-4778],[-18439,-4784],[-18435,-4787],[-18423,-4786],
+  [-18405,-4784],[-18391,-4781],[-18387,-4779],[-18388.5,-4764],[-18415,-4766],
+  [-18427,-4768]
+]
 export const lakeLevel=-7.04
 export const reaches=[]
 function add(points,width,level){
@@ -50,6 +80,7 @@ function inset(a,b,level){
 }
 
 // Port Meadow, Binsey and the approach to Osney Bridge
+godstowWaters(add,canalLevel)
 const meadow=inset(-2200,-2100,thames)
 meadow(49,108,-10,128,14,140,61,157,99,160,144,180,185,201,239,217,296,240,342,266,382,302,400,373,406,401,413,433,437,449,475,474,511,494,542,517,609)
 meadow(13,199,233,220,259,229,255,221,198)
@@ -166,12 +197,6 @@ add([[-1280,656],[-1256,689],[-1228,706],[-1181,764],[-1122,825],
   [-1096,871],[-1046,892],[-978,1068]],8,thames)
 
 // The Oxford Canal and the Castle Mill Stream above Hythe Bridge
-// OS north ward inset, towpath bend at the swing bridge and the
-// narrower cutting beneath bridge 240. Keep the water at pound level.
-add([[-746,-2110],[-626,-1868],[-571,-1800],[-555.5,-1741],[-552.4,-1700],[-555,-1683],
-  [-540.3,-1629],[-531,-1560],[-526,-1508],[-524,-1434],
-  [-521.5,-1415,7],[-522,-1407,5],[-522,-1400,5],[-521,-1393,7],[-518,-1379],[-522,-1335],[-535,-1258],[-552,-1200],
-  [-561,-1139],[-578,-1096],[-590,-1060],[-594,-1010],pound[0]],10,()=>canalLevel)
 add(pound,10,()=>canalLevel)
 export const basin=[[-144.4,160],[-135,178],[-103,206],[-88,215],[-60,226],[-29,233],[6,245]]
 export const berth=[[-135,178],[-118,178],[-105,175]]
@@ -183,11 +208,13 @@ add(sheepwash,14,()=>-7.112)
 // bank mask here so the ferry footbridge can override the water.
 add(roundedReach([[-599,-80,14],[-604,-78.75,14],[-612,-70,13],[-624,-67.7,13],
   [-649,-67.8,14],[-665,-69.5,16],[-680,-72,19],[-688,-75,20]]),14,()=>-7.112)
-// OS Osney inset, Isis Lock. The chamber is full, with the fall
-// behind the closed tail gates. Both surfaces terminate at the gates.
-export const lockLevel=z=>z<=-111?canalLevel:-7.112
-add(lockCut.slice(0,3),4.6,()=>canalLevel)
-add(lockCut.slice(2),4.6,()=>-7.112)
+// Excavate to low water even when a boat has filled the lock. The
+// moving surfaces use the same shader as the pounds, between the sills.
+add(isisHead,8,()=>isis.high)
+add(isisTail,10,()=>isis.low)
+northCanalWaters(add)
+for(const lock of locks)reaches.push({points:[mouth(lock,-1),mouth(lock,1)],
+  width:2*halfWidth,level:()=>lock.low,chamber:true})
 
 // Osney Lock, mill race and the split around the railway bridge
 const lock=inset(-1200,200,thames)
@@ -240,7 +267,13 @@ add([[-199,1225],[-204,1266],[-141,1254],[-109,1348],[-36,1411],
   [42,1450],[91,1471],[196,1495],[188,1516],[247,1544],[306,1561],[329,1581]],5,flats)
 // Isis below the college boathouses, Longbridges and Iffley
 const south=inset(800,1000,()=>-9.14)
-south(59,93,215,108,245,119,274,145,312,167,346,187,379,214,400,229,438,253,472,275,500,305,541,328,590,336,657,353,735,350,804,361,834,399,894,392,933,381,958)
+iffleyWaters(add)
+abingdonWaters(add)
+// OS SP5202, the meander below Iffley Lock and the railway viaduct.
+add([[1484,3385,24],[1485,3420,26],[1483,3446,24],[1473,3470,24],[1454,3500,24],
+  [1434,3535,26],[1423,3554,26],[1420,3591,24],[1429,3636,24],
+  [1437,3703],[1437,3745],[1447,3812],[1484,3904],
+  [1522,3970],[1596,4028],[1687,4071],[1778,4088],[1858,4080]],29,()=>-10.06)
 // Longbridges: the Isis divides beside the college sheds. The smaller
 // western arm passes beneath the towpath to the west of the bathing place.
 add([[1104,1642],[1118,1685],[1136,1721],[1158,1760],[1169,1795],
@@ -256,7 +289,9 @@ south(8,164.5,130,184,116,208,121,243,129,260,157,266,190,258,213,307,280,304,29
 // Cherwell at the Parks, Parson's Pleasure and the Magdalen channels
 // Boundary brook from the footbridge at Parson's Pleasure.
 const brook=inset(1166,-647,cherwell)
-brook(2.3,0,0,12,-10,24,-23,35,-36,41,-55,52,-72,75,-85,71,-92,77,-106,75,-140,84,-148,82,-157,92,-170,87,-177,94,-184,90,-198,95,-207,108,-209,101,-218,114,-227,122,-222,119,-237,132,-240,126,-247,140,-253,150,-267,168,-281,194,-301,228,-313,274,-342,304,-365)
+brook(2.3,0,0,12,-10,24,-23,35,-36,41,-55,52,-72,75,-85,71,-92,77,-106,75,-140,84,-148,82,-157,92,-170,87,-177,94,-184,90,-198,95,-207,108,-209,101,-218,114,-227,122,-222,119,-237,132,-240,126,-247,140,-253,150,-267,168,-281,194,-301,228,-313,274,-342,293,-355,303,-365,310,-366,318,-367,326,-373,332,-374,
+  340,-378,347,-387,354,-392,367,-385,361,-397,379,-398,391,-409,
+  408,-414,427,-427,435,-439,460,-457,468,-478,482,-491,477,-501,493,-509)
 const parks=inset(0,-2100,cherwell)
 parks(19,418,10,405.5,41,379,104,365,122,324,130,308,143,301,200,305,225,326,288,336,352,355,359,375,360,390,371,398,401,399,425)
 // Between the printed banks. Branches shown in BNG metres from the
@@ -299,6 +334,37 @@ reach(14,1670,-165,1669,-154,1667,-120,1668,-93,1667,-68,1665,-52,1669,-34,
   1590,269,1577,277,1540,298,1520,307,1492,322.61)
 reach(7,1644,-157,1654,-132,1658,-116,1660,-94,1658,-86,1654,-74,1655,-66,1665,-52)
 
+for(const channel of curbridgeBrooks)add(...channel)
+for(const channel of burfordChannels)add(...channel)
+for(const [line,width,level] of upperChannels)add(line,width,level)
+valeWater(add)
+standlakeWater(add)
+add(windrush,10,windrushLevel)
+for(const [width,line] of millChannels)add(line,width,windrushLevel)
+add(coggesStream,10,windrushLevel)
+add(thruppCut,10,()=>thruppLevel)
+for(const channel of kidlingtonChannels)add(...channel)
+for(const channel of eatonChannels)add(...channel)
+const evenlodeLevel=b=>2.04-(b+7737)*.00089-1.18*clamp((b+4310)/28)
+add(evenlode,15,evenlodeLevel)
+add(lowerEvenlode,14,evenlodeLevel)
+westWaters(add)
+radleyWaters(add)
+rowelBrook(add)
+northWaters(add)
+add(chilBrook,3.6,()=>-2.48)
+// Cherwell beneath Thrupp railway bridge. OS 25-inch parcels 36–40,
+// EA 1 m DTM 61.14 m under the deck, falling east across the meadows.
+export const thruppRiver=[
+  [-2893,-9800],[-2878,-9768],[-2857,-9726],[-2837,-9695],[-2819,-9659],
+  [-2805,-9631],[-2794,-9597],[-2783,-9587],[-2760,-9570],[-2737,-9547],
+  [-2722,-9539],[-2699,-9509],[-2680,-9493],[-2661,-9476],[-2640,-9460],
+  [-2621,-9450],[-2608,-9445],[-2580,-9431],[-2560,-9415],[-2540,-9399],
+  [-2521,-9378],[-2501,-9355],[-2480,-9337],[-2460,-9322],[-2438,-9311],
+  [-2416,-9300],[-2392,-9297]
+]
+add(thruppRiver,12,b=>-2.86-(b+9445)*.0007)
+
 // Index only nearby banks when grading the terrain grid. Distances are
 // signed so that tributaries cut through the bank of the receiving river.
 const cells=spatialIndex(64)
@@ -309,7 +375,8 @@ for(const {points,width,level} of reaches){
   for(let i=1;i<points.length;i++){
     // An inset can taper the width at bridges. Match the rendered banks.
     const [x,z,w=width]=points[i-1],[u,v,W=width]=points[i]
-    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed}
+    const footbridge=points===lower&&z>=-150&&z<=-80
+    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed:managed&&!footbridge}
     const pad=Math.max(w,W)/2+6
     cells.add(segment,Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
   }
@@ -339,6 +406,21 @@ export function nearestBank(x,z,grading=false){
     distance=lakeDistance(x,z,coolingPond)
     y=pondLevel
   }
+  if(x> -18448&&x< -18380&&z> -4794&&z< -4757){
+    distance=lakeDistance(x,z,minsterPond)
+    y=minsterPondLevel
+  }
+  if(z> -5830&&z< -5360&&x> -11630&&x< -9645){
+    const {bank,islands,level}=parkLakes[x< -11400?1:x< -10400?0:2]
+    distance=lakeDistance(x,z,bank)
+    for(const island of islands)distance=Math.max(distance,-lakeDistance(x,z,island))
+    y=level
+  }
+  // The bed is already cut in the EA raster during preparation.
+  if(!grading&&x< -6750&&x> -8100&&z< -8690&&z> -10600){
+    distance=lakeDistance(x,z,blenheimLake)
+    y=12.88
+  }
   const nearby=cells.at(x,z)
   if(nearby)for(const {x:a,z:b,dx,dz,r,dr,level,managed} of nearby){
     if(managed&&!grading)continue
@@ -348,7 +430,7 @@ export function nearestBank(x,z,grading=false){
     const d=Math.hypot(x-a-t*dx,z-b-t*dz)-(grading?Math.max(3,radius):radius)
     if(d<distance){
       distance=d
-      y=level(b+t*dz)
+      y=level(b+t*dz,a+t*dx)
     }
   }
   return distance<6?{distance,y}:null

@@ -61,7 +61,7 @@ function spray() {
 // Draw the forks in tree-height units. A complete trunk, roots and
 // branches use a single instance and turn with the crown. The high forks
 // in a stand leave daylight below mature crowns on the edge of a wood.
-function framework(high,pine){
+function framework(high,pine,pollard=false){
   const g=new THREE.BufferGeometry(),p=[],n=[],indices=[],uv=[];
   function limb(a,b,r,t,count){
     const axis=b.clone().sub(a),length=axis.length();
@@ -78,7 +78,36 @@ function framework(high,pine){
       if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
     }
   }
+  function finish(){
+    for(const [key,data,k] of [['position',p,3],['normal',n,3],['uv',uv,2]])g.setAttribute(key,new THREE.Float32BufferAttribute(data,k));
+    g.setIndex(indices);
+    return g;
+  }
   const foot=new V(0,-.09,0),base=new V(0,.055,0);
+  if(pollard){
+    // The old stock flares into a knuckled head. Each cut carries a
+    // fan of younger rods, with the longest growing almost upright.
+    const neck=new V(.016,.274,-.015),head=new V(.017,.344,-.019)
+    limb(foot,base,.083,.059,10)
+    limb(base,neck,.059,.041,10)
+    limb(neck,head,.041,.076,10)
+    limb(head,new V(.021,.381,-.018),.076,.002,10)
+    for(let i=0;i<8;i++){
+      const a=i*2.4,c=Math.cos(a),s=Math.sin(a)
+      const cut=new V(.017+.071*c,.37+.028*Math.sin(i*5),-.019+.071*s)
+      limb(neck,cut,.032,.022,6)
+      for(let j=-1;j<=1;j++){
+        const angle=a+j*.41,r=j===0?.137:.245
+        const tip=new V(r*Math.cos(angle),j===0?.85:.624+.07*s,r*Math.sin(angle))
+        const joint=cut.clone().lerp(tip,.42)
+        joint.x+=.041*c
+        joint.z+=.041*s
+        limb(cut,joint,.012,.007,4)
+        limb(joint,tip,.007,.001,3)
+      }
+    }
+    return finish()
+  }
   const fork=new V(.009,high?.385:.233,-.01),leader=new V(-.012,pine?.94:.79,.01);
   limb(foot,base,.036,.022,8);
   limb(base,fork,.022,.015,8);
@@ -99,9 +128,7 @@ function framework(high,pine){
     limb(elbow,tip,.0068,.0017,3);
     if(!pine)limb(elbow,new V(.17*Math.cos(a+.68),top+.056,.17*Math.sin(a+.68)),.005,.0014,3);
   }
-  for(const [key,data,k] of [['position',p,3],['normal',n,3],['uv',uv,2]])g.setAttribute(key,new THREE.Float32BufferAttribute(data,k));
-  g.setIndex(indices);
-  return g;
+  return finish()
 }
 
 function barkMaterial(){
@@ -128,7 +155,8 @@ function barkMaterial(){
 const forms=[
   [.26,.408,0,1], [.325,.39,0,1.07], [.188,.392,0,.9],
   [.23,.565,1,.98], [.177,.51,1,.89], [.267,.491,1,1.04],
-  [.167,.239,2,1], [.119,.296,2,.89], [.183,.409,2,.88]
+  [.167,.239,2,1], [.119,.296,2,.89], [.183,.409,2,.88],
+  [.277,.385,3,1]
 ];
 function sprays(width,centre,draw,detailed=true) {
   const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
@@ -164,6 +192,20 @@ function sprays(width,centre,draw,detailed=true) {
 function crown(variant) {
   const [width,low,stem,leaf]=forms[variant],pine=stem===2;
   const sample=random(1739+391*variant);
+  if(stem===3)return sprays(width,.61,add=>{
+    // Thin curtains at the ends of the outer branches, fuller shoots
+    // in the centre. Keep the space below the pollard head open.
+    for(let i=0;i<25;i++){
+      const angle=i*2.4,c=Math.cos(angle),s=Math.sin(angle)
+      const r=.091+.18*sample(),top=.947-.98*r+.07*sample()
+      for(let j=0;j<5;j++){
+        const t=j/4,d=r+.062*t
+        add(d*c,top-t*(.19+.65*r),d*s,.097-.042*t,.14-.023*t,
+          angle+1.57+sample()-.5,.38-.69*t,.91+.22*sample())
+      }
+      if(i%2===0)add(.07*c,.827+.049*sample(),.07*s,.109,.133,angle,.56,.97)
+    }
+  })
   return sprays(width,low+.07,sprayAt=>{
     // A group of sprays follows each main branch. Smaller outlying
     // leaves describe the edge while broader inner sprays close the crown.
@@ -195,7 +237,7 @@ bark.defines={TREE:1}
 foliage.defines={TREE:1,CANOPY:1}
 const trunks=[0x746147,0x675d4c,0x65513e,0x5a503e,0x8a826b]
 const greens=[0x70803c,0x859143,0x647d37,0x729437,0x9f9d49,0x5d793c,0x537235,0x758336]
-const frames=[framework(false,false),framework(true,false),framework(false,true)]
+const frames=[framework(false,false),framework(true,false),framework(false,true),framework(false,false,true)]
 const shapes=forms.map((_,i)=>crown(i))
 // Distant stands share one trunk and one crown draw per patch. Scale the
 // crown by the original form so slender trees stay distinct in the skyline.
@@ -205,15 +247,39 @@ const farCrown=sprays(.25,.5,add=>{
     add(r*Math.cos(a),.42+.49*t,r*Math.sin(a),.18,.19,a,Math.sin(a)*1.15,.96)
   }
 },false)
+// Broad intersecting sprays retain a crown in profile and from above.
+// The distant pass uses the original colours, wind and instance transforms.
+const horizonCrown=sprays(.25,.5,add=>{
+  for(let j=0;j<6;j++){
+    const a=j*2.4
+    add(.055*Math.cos(a),.64+.05*Math.sin(a),.055*Math.sin(a),.285,.32,a,.69*Math.cos(a),.96)
+  }
+  add(0,.68,0,.28,.28,0,Math.PI/2,.98)
+},false)
 const farTrunk=new THREE.CylinderGeometry(.009,.024,.75,5,1,true).translate(0,.29,0)
 // Field trees use these same assets in larger, terrain-levelled batches.
-export const fieldTree={crown:farCrown,trunk:farTrunk,foliage,bark}
+export const fieldTree={crown:farCrown,horizonCrown,trunk:farTrunk,foliage,bark}
 const patches=new WeakMap()
 
 export function tree(s,x,z,height,planting=0,conifer=false){
   const rand=random(seed(x,z)^planting)
   const variant=conifer||rand()<.09?6+Math.floor(rand()*3):Math.floor(rand()*6)
-  const w=height*(.85+.28*rand())
+  plant(s,x,z,height,rand,variant)
+}
+
+// Keep formal avenues deciduous. Open-grown park trees use the two
+// spreading, low-forked crowns.
+export function broadleaf(s,x,z,height,spreading=false){
+  const rand=random(seed(x,z))
+  plant(s,x,z,height,rand,Math.floor(rand()*(spreading?2:6)),spreading?1.28:1)
+}
+
+export function willow(s,x,z,height){
+  plant(s,x,z,height,random(seed(x,z)),9,1.19)
+}
+
+function plant(s,x,z,height,rand,variant,spread=1){
+  const w=height*(.85+.28*rand())*spread
   const matrix=new THREE.Matrix4().compose(new V(x,0,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*.14,rand()*tau,(rand()-.5)*.1,'YXZ')),
     new V(w,height,w*(.83+.32*rand())))
@@ -240,6 +306,7 @@ export function tree(s,x,z,height,planting=0,conifer=false){
       mesh.count=0
       mesh.name=mat===foliage?'Tree crowns':'Trunks and boughs'
       mesh.userData.plant=true
+      if(geo===farCrown)mesh.userData.horizonShape=horizonCrown
       mesh.castShadow=mesh.receiveShadow=true
       mesh.boundingSphere=new THREE.Sphere()
       patch.meshes.set(geo,mesh)
@@ -251,7 +318,7 @@ export function tree(s,x,z,height,planting=0,conifer=false){
   }
   const [width,low,stem]=forms[variant]
   const wood=new THREE.Color(pick(trunks,rand))
-  const leaves=new THREE.Color(stem===2?0x476339:pick(greens,rand)).multiplyScalar(.88+.24*rand())
+  const leaves=new THREE.Color(stem===3?0x899955:stem===2?0x476339:pick(greens,rand)).multiplyScalar(.88+.24*rand())
   add(patch.near,frames[stem],bark,wood)
   add(patch.near,shapes[variant],foliage,leaves)
   add(patch.far,farTrunk,bark,wood)
@@ -259,7 +326,8 @@ export function tree(s,x,z,height,planting=0,conifer=false){
   matrix.elements[13]+=height*(1-tall)
   matrix.scale(new V(width/.26,tall,width/.26))
   add(patch.far,farCrown,foliage,leaves)
-  s.block(x,z,height*.051,height*.051)
+  const diameter=height*(stem===3?.117:.051)
+  s.block(x,z,diameter,diameter)
 }
 
 // Keep shadow casters and each patch's LOD switch intact. In the colour
@@ -278,16 +346,35 @@ export function visiblePlants(scene){
         attr.count=source.count
       }
     }
-    const key=source.geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
+    // Keep a separate destination per shape. Neighbouring patches often
+    // straddle the silhouette threshold even with a stationary camera.
+    const near=destination(source,source.geometry)
+    const far=source.userData.horizonShape&&destination(source,source.userData.horizonShape)
+    sources.set(source,{near,far,shape:source.geometry})
+  }
+  function destination(source,geometry){
+    const key=geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
     let stream=streams.get(key)
     if(!stream||stream.mesh){
-      stream={capacity:0,order:[],first:Infinity,end:0}
+      stream={key,members:0,capacity:0,order:[],first:Infinity,end:0}
       streams.set(key,stream)
     }
     // A field shape can occur more than 100,000 times across the valley.
     // Reserve space for the local stands and retain whole draws beyond it.
     stream.capacity=Math.min(8192,stream.capacity+source.count)
-    sources.set(source,stream)
+    stream.members++
+    return stream
+  }
+  function remove(source){
+    const pair=sources.get(source)
+    if(!pair)return
+    sources.delete(source)
+    for(const stream of [pair.near,pair.far]){
+      if(!stream||--stream.members)continue
+      if(streams.get(stream.key)===stream)streams.delete(stream.key)
+      stream.mesh?.removeFromParent()
+      stream.mesh?.dispose()
+    }
   }
   if(mobile)scene.traverse(register)
   function allocate(source,capacity){
@@ -306,31 +393,38 @@ export function visiblePlants(scene){
     return mesh
   }
   // Flights can expose over 200,000 plant instances. Store their spheres,
-  // height limits and occlusion revisions in one array per stand. Keep
-  // the same precision as the original world coordinates.
+  // height limits and occlusion revisions in one array per stand. The
+  // 4 mm margin covers single-precision rounding at the grid limits.
   const groupSize=12,stride=7,groupStride=(groupSize+1)*stride
   const sphere=new THREE.Sphere()
   let nextPlant=0
   function store(data,k,box){
     box.getBoundingSphere(sphere)
     sphere.center.toArray(data,k)
-    data[k+3]=sphere.radius
-    data[k+4]=box.min.y
-    data[k+5]=box.max.y
+    data[k+3]=sphere.radius+.004
+    data[k+4]=box.min.y-.004
+    data[k+5]=box.max.y+.004
   }
   function bounds(source){
     const {geometry}=source
     if(!geometry.boundingBox)geometry.computeBoundingBox()
+    const shape=geometry.boundingBox.clone()
+    // Cached instance bounds must cover both versions after a flight.
+    for(const alternate of [source.userData.horizonShape,sources.get(source).shape]){
+      if(!alternate||alternate===geometry)continue
+      if(!alternate.boundingBox)alternate.computeBoundingBox()
+      shape.union(alternate.boundingBox)
+    }
     const {count}=source,base=nextPlant
     nextPlant+=count
     // Each group of up to twelve plants starts with its common bounds.
-    const data=new Float64Array(stride*(count+Math.ceil(count/groupSize)))
+    const data=new Float32Array(stride*(count+Math.ceil(count/groupSize)))
     for(let first=0,k=0;first<count;first+=groupSize,k+=groupStride){
       patch.makeEmpty()
       for(let i=first;i<Math.min(first+groupSize,count);i++){
         source.getMatrixAt(i,matrix)
         matrix.premultiply(source.matrixWorld)
-        box.copy(geometry.boundingBox).applyMatrix4(matrix)
+        box.copy(shape).applyMatrix4(matrix)
         if(!source.userData.level){
           const [low,high]=groundRange(box.getBoundingSphere(sphere))
           box.min.y+=low
@@ -364,7 +458,8 @@ export function visiblePlants(scene){
   }
   function add(item,camera,view,walls,radius){
     const source=item.mesh
-    const stream=sources.get(source)
+    const pair=sources.get(source)
+    const stream=source.geometry===source.userData.horizonShape?pair.far:pair.near
     if(stream.capacity===1||source.count+(stream.mesh?.count??0)>stream.capacity)return
     source.visible=false
     if(source.userData.plant){
@@ -387,9 +482,9 @@ export function visiblePlants(scene){
       mesh.count+=source.count
       // Every source has one fixed instance count. Remember intact runs
       // so an orbit can retain a whole stand without a CPU or GPU copy.
-      if(stream.order[j]===source)return
+      if(stream.order[j]===-source.id)return
       stream.order.fill(null,j+1,mesh.count)
-      stream.order[j]=source
+      stream.order[j]=-source.id
       stream.first=Math.min(stream.first,j)
       stream.end=mesh.count
       mesh.instanceMatrix.array.set(source.instanceMatrix.array.subarray(0,source.count*16),j*16)
@@ -436,5 +531,5 @@ export function visiblePlants(scene){
       }
     }
   }
-  return {add,clear,finish,covers,register}
+  return {add,clear,finish,covers,register,remove}
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {aerialScrew,deckHeight,topSpeed} from '../activity/aerialScrew.js'
 import {angle} from '../survey/southRoads.js'
-import {heightAt} from '../landscape/terrain.js'
+import {heightAt,viewX,viewZ} from '../landscape/terrain.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
 const ceiling=450
@@ -11,16 +11,16 @@ export function skyline(nearby){
   const matrix=new T.Matrix4()
   // Query the same district bounds used for visibility and perches.
   // Cache only the 48 m squares the aircraft actually visits.
-  const width=270,block=x=>clamp(Math.floor(x/48)+width/2,0,width-1)
+  // Use signed coordinates so the western approaches never alias a city tile.
   const cache=new Map()
   // Each extreme of the transformed box is one corner. Choose it by
   // the signs of the three coefficients along that axis.
   function extreme(a,b,x,y,z){
     return x*(x<0?a.x:b.x)+y*(y<0?a.y:b.y)+z*(z<0?a.z:b.z)
   }
-  function build(key){
+  function build(key,i,j){
     const values=[],cells=Array.from({length:16},()=>[])
-    const x0=(key%width-width/2)*4,z0=(Math.floor(key/width)-width/2)*4
+    const x0=i*4,z0=j*4
     nearby(x0*12+24,z0*12+24,38,mesh=>{
       if(!mesh.isInstancedMesh||mesh.userData.rollingStock)return
       const {levels,level,plant}=mesh.userData
@@ -59,8 +59,8 @@ export function skyline(nearby){
   }
   function roof(x,z,r=2.85){
     let h=-Infinity
-    const key=block(z)*width+block(x)
-    const {shapes,cells}=cache.get(key)??build(key)
+    const i=Math.floor(x/48),j=Math.floor(z/48),key=i+j*65536
+    const {shapes,cells}=cache.get(key)??build(key,i,j)
     const nearby=cells[(Math.floor(z/12)&3)*4+(Math.floor(x/12)&3)]
     for(const i of nearby){
       const top=shapes[i]
@@ -148,25 +148,46 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     if(!target){notice=3;return}
     route(target)
   }
-  function travelTo(x,z,bearing,height){
+  function destination(x,z,height){
     const landing=height<6&&site(x,z)
-    const target=landing||{x,z}
     // An elevated viewpoint, or a destination with no landing site, ends
     // in a hover above the actual skyline.
-    const hover=landing?0:clamp(Math.max(height,roof(x,z)+5-elevation(x,z)),8,ceiling)
-    route(target,bearing,hover)
+    return landing?{...landing,hover:0}:{x,z,hover:clamp(Math.max(height,roof(x,z)+5-elevation(x,z)),8,ceiling)}
   }
-  function route(target,bearing,hover=0){
+  function travelTo(x,z,bearing,height,preparation){
+    if(!preparation)return route(destination(x,z,height),bearing)
+    // Fly the requested bearing at survey clearance. Only the choice of
+    // landing spot depends on the finished streets, roofs and pedestrians.
+    route({x,z},bearing)
+    const leg=approach
+    leg.pending=true
+    preparation.then(ok=>{
+      if(approach!==leg)return
+      if(ok===false)return disengage()
+      Object.assign(leg,destination(x,z,height))
+      leg.y=Math.max(leg.y,roof(leg.x,leg.z)+8)
+      leg.pending=false
+    })
+  }
+  function route(target,bearing){
     const trip=bearing!==undefined
     const {x,z}=position
     const dx=target.x-x,dz=target.z-z,n=Math.ceil(Math.hypot(dx,dz))
+    const crossCountry=trip&&n>900
     let y=-Infinity
-    // Lift clear of the whole corridor before travelling horizontally.
-    for(let i=0;i<n;i++){
-      const a=x+dx*i/n,b=z+dz*i/n
-      y=Math.max(y,elevation(a,b)+(trip?24:4),roof(a,b)+(trip?7:2))
+    if(crossCountry){
+      // Follow the 4 m grid, leaving headroom for spires and for newly
+      // refined terrain. Avoid indexing every roof along a 16 km flight.
+      for(let i=0;i<n;i+=4)y=Math.max(y,heightAt(x+dx*i/n,z+dz*i/n)+80)
+      y=Math.max(y,roof(x,z)+8,roof(target.x,target.z)+8,elevation(target.x,target.z)+80)
+    }else{
+      for(let i=0;i<=n;i++){
+        const t=n?i/n:0,a=x+dx*t,b=z+dz*t
+        y=Math.max(y,elevation(a,b)+(trip?24:4),roof(a,b)+(trip?7:2))
+      }
     }
-    approach={...target,y,trip,bearing,hover,follow:trip&&!inside,speed:trip?clamp(n/8,18,85):10}
+    approach={hover:0,...target,y,trip,bearing,follow:trip&&!inside,length:n,
+      speed:trip?clamp(n/8,18,topSpeed):10,cruise:trip?clamp(n/28,topSpeed,600):10}
     notice=turn=0
     grounded=false
     velocity.setScalar(0)
@@ -224,13 +245,25 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     if(d<.05){
       position.x=x;position.z=z
       velocity.x=velocity.z=0
+      // A slow or interrupted survey must never authorise a blind descent.
+      if(approach.pending){
+        thrust.y=clamp((y-position.y)*4,-30,28)
+        return
+      }
+      // After a long trip the landing may be occupied or the local
+      // terrain may have changed. Hold clear rather than descend into it.
+      if(!hover&&(!approach.checked||height<5)&&!clear(x,z)){
+        approach.hover=Math.max(8,roof(x,z)+5-elevation(x,z))
+        return
+      }
+      approach.checked=true
       thrust.y=hover?clamp((hover-height)*1.4,-30,24):-clamp(height,5,30)
       if(hover&&Math.abs(hover-height)<.1){
         velocity.y=thrust.y=0
         disengage()
       }
     }else if(position.y<y-.01){
-      thrust.y=Math.min(16,(y-position.y)*4)
+      thrust.y=Math.min(approach.length>900?28:16,(y-position.y)*4)
     }else{
       const scale=Math.min(speed,Math.sqrt(38*d),2.6*d)/d
       thrust.set(dx*scale,0,dz*scale)
@@ -279,10 +312,31 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
         velocity.setScalar(0)
       }
     }
-    const x=clamp(position.x+velocity.x*dt,-6100,5700),z=clamp(position.z+velocity.z*dt,-5500,6300)
-    if(position.y>=Math.max(roof(x,z)+1,elevation(x,z)+deckHeight+(height<5&&crowded(x,z)?3:1.5))){
+    // Compress cruise time only, easing back to real time near either
+    // end. Velocity remains physical for the sail, bank, sound and manual
+    // takeover. Sweep the accelerated leg so a new roof can't be skipped.
+    let travelTime=dt
+    if(approach?.trip){
+      const {x,z,length,speed,cruise}=approach
+      const d=Math.hypot(x-position.x,z-position.z)
+      const edge=Math.min(d,length-d)
+      travelTime*=1+(cruise/speed-1)*smoothstep(edge,45,300)
+      const horizontal=Math.hypot(velocity.x,velocity.z)
+      if(horizontal)travelTime=Math.min(travelTime,d/horizontal)
+    }
+    const steps=Math.max(1,Math.ceil(Math.hypot(velocity.x,velocity.z)*travelTime/2))
+    for(let i=0;i<steps;i++){
+      const x=viewX(position.x+velocity.x*travelTime/steps)
+      const z=viewZ(position.z+velocity.z*travelTime/steps)
+      const bottom=Math.max(roof(x,z)+1,elevation(x,z)+deckHeight+(height<5&&crowded(x,z)?3:1.5))
+      if(position.y<bottom){
+        if(approach&&Math.hypot(approach.x-position.x,approach.z-position.z)>.05)
+          approach.y=Math.max(approach.y,bottom+6)
+        velocity.x=velocity.z=0
+        break
+      }
       position.x=x;position.z=z
-    }else velocity.x=velocity.z=0
+    }
 
     const altitude=Math.max(0,position.y-elevation(position.x,position.z)-deckHeight)
     const travel=Math.hypot(velocity.x,velocity.z)
@@ -302,6 +356,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     else if(approach){
       const remaining=Math.ceil(Math.hypot(approach.x-position.x,approach.z-position.z))
       if(approach.trip&&remaining)label='Autopilot · '+remaining+' m to go'
+      else if(approach.pending)label='Checking landing site…'
       else label=(approach.hover?'Autopilot':'Landing')+' · '+Math.ceil(altitude)+' m'
     }else if(rise<0&&position.y<=floor)label='Find open ground'
     const button=grounded?'Walk':approach?'Cancel':'Land'
@@ -309,6 +364,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     if(readout.textContent!==label)readout.textContent=label
     return heading
   }
-  return {machine,motion,board,land,travelTo,get grounded(){return grounded},fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
+  return {machine,motion,board,land,travelTo,get grounded(){return grounded},get travelling(){return !!approach?.trip},
+    fly,drag,zoom,position,faceNorth,toggle:()=>changeView(!inside),
     hide(){approach=null;frame.visible=false}}
 }

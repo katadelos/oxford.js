@@ -20,8 +20,10 @@ function hook(source,survey){
     const train=source.match(/^const train=shuttle\(.*$/m)?.[0]
     if(!train||!source.includes('let streetSolids='))throw Error('Missing static scene boundary')
     if(!source.includes('&&clearSites(a,b)'))throw Error('Missing route clearance hook')
-    source=source.replace('&&clearSites(a,b)','&&clearSites(a,b)&&oxParts.free(a,b)')
-      .replace('let streetSolids=',  'const oxParts=await import("/tools/oxparts.js");const roots=scene.children.slice();let streetSolids=')
+    // Load the registry before the city. Instrumented district builders
+    // import it in turn, while the plan collects roads from those districts.
+    source='import * as oxParts from "/tools/oxparts.js";'+source.replace('&&clearSites(a,b)','&&clearSites(a,b)&&oxParts.free(a,b)')
+      .replace('let streetSolids=', 'const roots=scene.children.slice();let streetSolids=')
       .replace(train,'').replace(marker,train+';scene.children=roots;'+marker)
   }
   const api=survey?'parts:oxParts,lint:review.survey(scene,walkingRoutes(),places,elevation)':
@@ -163,8 +165,14 @@ async function dispatch(req){
   return {cached,output:req.output,bytes:result.length}
 }
 
-// Serialise clients to keep survey snapshots and renderer state coherent.
-let queue=Promise.resolve()
+// Keep the edit loop warm without leaving a full Chromium city resident
+// in every scratch checkout. The next survey can reuse the disk snapshot.
+let queue=Promise.resolve(),idle
+async function releaseBrowser(){
+  pages.clear()
+  await browser?.close()
+  browser=null
+}
 const server=net.createServer({allowHalfOpen:true},client=>{
   let input=''
   client.on('error',()=>{})
@@ -173,7 +181,9 @@ const server=net.createServer({allowHalfOpen:true},client=>{
     input+=chunk
     if(!input.includes('\n'))return
     client.pause()
+    clearTimeout(idle)
     queue=queue.then(async()=>{
+      clearTimeout(idle)
       const start=Date.now()
       let reply,req
       try{
@@ -182,13 +192,17 @@ const server=net.createServer({allowHalfOpen:true},client=>{
       }catch(error){reply={ok:false,error:error.message}}
       client.end(JSON.stringify({...reply,pid:process.pid,elapsedMs:Date.now()-start})+'\n')
       if(req?.op==='stop')await stop()
+      else if(browser)idle=setTimeout(()=>{
+        queue=queue.then(releaseBrowser)
+      },180000)
     })
   })
   client.on('end',()=>{if(!input.includes('\n'))client.end()})
 })
 async function stop(){
+  clearTimeout(idle)
   server.close()
-  await browser?.close()
+  await releaseBrowser()
 }
 process.umask(0o077)
 process.once('SIGINT',stop)

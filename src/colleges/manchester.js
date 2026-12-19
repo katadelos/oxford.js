@@ -113,7 +113,7 @@ function wing(p,x,width,length,e,h,chapel){
     if(chapel){
       lancet(end,0,3.37,5.86,9.62,5,3.14)
       for(let i=-2;i<=2;i++)for(let j=0;j<7;j++)
-        end.box(i*1.172,3.88+j*.79,.16,.97,.67,['#3f5159','#515059','#354451'][(i+j+3)%3])
+        end.box(i*1.172,3.88+j*.79,.16,.97,.67,.04,['#3f5159','#515059','#354451'][(i+j+3)%3])
       for(let i=-8;i<=8;i++)end.box(i*.422,1.87,.128,.074,2.09,.16,stone)
       course(end,width,3.05)
     }else{

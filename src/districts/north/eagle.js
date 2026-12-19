@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lazyTexture} from '../../core/lazyTextures.js'
 import {placed} from '../../core/placement.js'
 import {pitch,face,slate,iron,pi,sides} from '../central/highSouthStone.js'
 
@@ -58,17 +59,21 @@ function paintEmblem(){
   return canvas
 }
 
-function paintedBoard(f){
-  const map=new T.Texture()
+const emblem=lazyTexture('eagle',panel=>{
+  const map=panel.material.map=new T.Texture()
   map.colorSpace=T.SRGBColorSpace
-  const panel=new T.Mesh(new T.PlaneGeometry(1.56,1.36),new T.MeshBasicMaterial({map}))
-  panel.position.set(-3.1,3.75,.114)
-  panel.userData.sign=true
   panel.onBeforeRender=()=>{
     if(map.image)return
     map.image=paintEmblem()
     map.needsUpdate=true
   }
+})
+
+function paintedBoard(f){
+  const panel=new T.Mesh(new T.PlaneGeometry(1.56,1.36),new T.MeshBasicMaterial())
+  panel.position.set(-3.1,3.75,.114)
+  panel.userData.sign=true
+  emblem(panel)
   f.box(-3.1,3.75,.048,1.63,1.43,.106,'#382c1d')
   f.add(panel)
 }

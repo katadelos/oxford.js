@@ -17,6 +17,25 @@ export function registerDoor(parent,door){
   entries.push({parent,door})
 }
 
+// The district tree can be repartitioned after packing. Preserve hinge
+// positions in world coordinates, independent of the original parent.
+export function doorLayout(group){
+  const layout=[]
+  for(const {parent,door} of entries){
+    // The compiler builds both districts in a single pass. The live
+    // Windrush controls have already consumed their own door markers.
+    let root=parent
+    while(root&&root!==group)root=root.parent
+    if(!root)continue
+    parent.updateWorldMatrix(true,false)
+    const {x,y,z}=new T.Vector3(door.x,door.y,door.z).applyMatrix4(parent.matrixWorld)
+    const n=new T.Vector3(door.s,0,door.c).transformDirection(parent.matrixWorld)
+    const {w,h,color}=door
+    layout.push({x,y,z,s:n.x,c:n.z,w,h,color})
+  }
+  return layout
+}
+
 // One draw per visible district. Rotate the whole panelled leaf about its
 // left stile. Position the stop inside the reveal so the hinge never
 // swings out across a narrow footway.

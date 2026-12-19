@@ -85,7 +85,7 @@ function drive(s,start,[line,width,,sections],span,c){
       setback=(1-t)*edge(sections[i-1])+t*edge(sections[i])
     }
   }
-  const length=dist-setback
+  const length=dist-setback-(span.verge??0)
   if(length<1)return
   const p=placed(s,x,z,Math.atan2(end[0]-x,end[1]-z),0)
   p.box(0,.012,length/2,2.12,.085,length,'#bba989')

@@ -25,7 +25,7 @@
 <meta id="sheldonian" name="sheldonian-art" content="assets/sheldonian/streater.webp"
       data-wren="assets/sheldonian/Christopher.webp" data-sheldon="assets/sheldonian/Gilbert.webp"
       data-ormonde="assets/sheldonian/James.webp" data-crewe="assets/sheldonian/Nathaniel.webp">
-<link id="terrain" rel="preload" as="fetch" crossorigin href="src/data/terrain.bin">
+<link id="terrain" href="src/data/terrain.bin">
 <style>
 *{box-sizing:border-box}
 body{
@@ -65,7 +65,7 @@ button:active,#more[aria-expanded=true],button[aria-pressed=true],#mode{backgrou
 #mode{min-width:69px;font-weight:650}
 #mode:hover{background:#ffebbd}
 svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-nav,.panel,#orbit,#scale,#flight,#rail,#cab,#airship,small{
+nav,.panel,#orbit,#lock,#scale,#flight,#rail,#cab,#airship,small{
   border:1px solid var(--line);border-radius:15px;background:#0f211feb;
   box-shadow:0 4px 16px #0003,inset 0 1px #fff1;backdrop-filter:blur(15px)
 }
@@ -129,11 +129,31 @@ small{font:inherit;padding:9px 15px;color:#fffae5dc}
 .mobile :is(#cab,#airship) button{min-height:44px}
 .mobile :is(#cab,#airship) output{line-height:24px}
 body:has(#rail:not([hidden])) #cab{top:calc(var(--top) + 118px)}
-#service{padding:0 10px;font-variant-numeric:tabular-nums}
+#rail{width:max-content;max-width:calc(100% - 2 * var(--side));flex-wrap:wrap;justify-content:center}
+#railRoute{max-width:100%;font-size:inherit;padding:0 8px;background-color:#ffffff10;color:var(--gold);height:40px}
+#railSkip,#changeTrain{color:var(--gold)}
+#railSkip:disabled{opacity:.5}
+#railInfo{padding:2px 10px;font-variant-numeric:tabular-nums;white-space:normal;text-align:center;line-height:1.45}
+#calling{display:block;color:#efe0c6c9;font-size:12px;max-width:410px}
 #boarding,#interact{background:var(--gold);color:#172622;font-weight:650}
 #boarding:hover,#interact:hover{background:#ffebbd}
 #carriageView,#connect,.riding #boarding{color:var(--gold);background:#fff1}
 .passenger #mode,.riding #orbit,.riding #train,.riding #fly,.exterior #stick{display:none!important}
+#lock{position:fixed;bottom:var(--bottom);left:50%;transform:translateX(-50%);z-index:2;padding:5px;width:max-content;max-width:calc(100% - 2 * var(--side));font-size:13px}
+#lock div{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap}
+#lock output{flex:1;text-align:center;padding:0 9px;font-variant-numeric:tabular-nums}
+#lock button{padding:0 11px;gap:6px;background:#fff1}
+#lock kbd{font:inherit;font-size:12px;border:1px solid currentColor;border-radius:4px;padding:1px 4px;opacity:.8}
+#lock #workLock,#lock .suggest{background:var(--gold);color:#172622;font-weight:650}
+#lock:has(#lockGear:not([hidden])) #workLock{color:var(--gold);background:#fff1}
+#lock button[aria-disabled=true]{opacity:.54}
+#lock #lockGear{margin-top:4px}
+#lockGear button{flex:1}
+body:has(#lock:not([hidden])) footer{display:none}
+.mobile #lock{top:var(--top);bottom:auto}
+.mobile #lock button{min-height:42px;padding:0 9px}
+.mobile #lock kbd{display:none}
+@media(max-width:510px){#lock output{font-size:12px;min-width:124px}#lockGear button{min-width:42%}}
 #instruments:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin:0 8px 2px 0;box-shadow:0 0 7px #f4d69980}
 #hold{color:var(--gold)}
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
@@ -142,7 +162,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .mobile :is(nav,#orbit,#scale,#cab,#rail,#airship,#flight,small,#cellarAction){
   background-color:#0f211f99;backdrop-filter:blur(8px);box-shadow:0 2px 8px #0002
 }
-.mobile :is(#mode,#cab #hail,#boarding,#interact,#airship #gondola){background-color:#f4d699d9}
+.mobile :is(#mode,#cab #hail,#interact,#airship #gondola),.mobile:not(.riding) #boarding{background-color:#f4d699d9}
 .mobile #cab button{padding-inline:8px}
 #barToggle,#fullscreen{display:none}
 .mobile nav{top:auto;bottom:var(--bottom);width:min(510px,100% - 2 * var(--side));padding:3px;gap:0}
@@ -372,13 +392,29 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 <footer><small></small></footer>
 <div id="flight"><output id="instruments" aria-live="off" aria-label="Flight status"></output><output id="hold" hidden></output></div>
 <div id="rail" hidden>
-  <output id="service" aria-live="off"></output>
+  <select id="railRoute" aria-label="Railway service"></select>
+  <div id="railInfo"><output id="service" aria-live="off"></output><span id="calling"></span></div>
   <button id="carriageView" title="Switch train camera (C)">Outside</button>
   <button id="interact" hidden title="Use (E)"></button>
   <button id="connect" hidden title="Door (R)"></button>
   <button id="whistle" hidden title="Sound the whistle (H)">Whistle</button>
+  <button id="railSkip" title="Skip to departure or the next station">Next stop</button>
+  <button id="changeTrain" hidden title="Go to the connecting train"></button>
   <button id="boarding" title="Platform action (B)">Board train</button>
 </div>
+<section id="lock" aria-label="Canal lock" hidden>
+  <div>
+    <output></output>
+    <button id="workLock" aria-controls="lockGear">Work lock <kbd>L</kbd></button>
+    <button id="lockNext" hidden>Next boat <kbd>N</kbd></button>
+  </div>
+  <div id="lockGear" hidden>
+    <button>Open upper <kbd>1</kbd></button>
+    <button>Open lower <kbd>2</kbd></button>
+    <button>Fill <kbd>↑</kbd></button>
+    <button>Empty <kbd>↓</kbd></button>
+  </div>
+</section>
 <div id="airship" hidden>
   <output id="shipInfo" aria-live="off"></output>
   <button id="gondola">Board Mayfly</button>
@@ -480,7 +516,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 </div>
 <div id="scale"><span id="metres"></span><div id="ruler"></div></div>
 <div id="orbit"><button class="glass" id="north" title="Face north" aria-label="Face north"><svg viewBox="0 0 48 48"><g id="needle"><text x="24" y="11" text-anchor="middle">N</text><path fill="currentColor" d="M24 15L32 39L24 33Z"/><path d="M24 15L16 39L24 33Z"/></g></svg></button><button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button></div>
-<section class="panel" id="blend" hidden data-cover="assets/maps/cover.webp" data-headington="assets/maps/headington.webp" data-east="assets/maps/east.webp" data-north="assets/maps/north.webp" data-northward="assets/maps/northward.webp" data-cherwell="assets/maps/cherwell.webp" data-marston="assets/maps/marston.webp" data-botley="assets/maps/botley.webp" data-osney="assets/maps/osney.webp" data-jericho="assets/maps/jericho.webp" data-wide="assets/maps/wide.webp" data-city="assets/maps/city.webp" data-southhinksey="assets/maps/southhinksey.webp" data-grandpont="assets/maps/grandpont.webp" data-college="assets/maps/college.webp" aria-label="Survey map">
+<section class="panel" id="blend" hidden data-cover="assets/maps/cover.webp" data-woodeaton="assets/maps/woodeaton.webp" data-elsfield="assets/maps/elsfield.webp" data-oldheadington="assets/maps/oldheadington.webp" data-shotover="assets/maps/shotover.webp" data-garsington="assets/maps/garsington.webp" data-garsingtonvillage="assets/maps/garsingtonvillage.webp" data-shotoverpark="assets/maps/shotoverpark.webp" data-wheatley="assets/maps/wheatley.webp" data-foresthill="assets/maps/foresthill.webp" data-horspath="assets/maps/horspath.webp" data-iffley="assets/maps/iffley.webp" data-cowley="assets/maps/cowley.webp" data-quarry="assets/maps/quarry.webp" data-headington="assets/maps/headington.webp" data-east="assets/maps/east.webp" data-north="assets/maps/north.webp" data-wolvercot="assets/maps/wolvercot.webp" data-godstow="assets/maps/godstow.webp" data-summertown="assets/maps/summertown.webp" data-northward="assets/maps/northward.webp" data-cherwell="assets/maps/cherwell.webp" data-marston="assets/maps/marston.webp" data-botley="assets/maps/botley.webp" data-osney="assets/maps/osney.webp" data-jericho="assets/maps/jericho.webp" data-blenheimwest="assets/maps/blenheimwest.webp" data-blenheimnorth="assets/maps/blenheimnorth.webp" data-woodstock="assets/maps/woodstock.webp" data-kidlington="assets/maps/kidlington.webp" data-yarnton="assets/maps/yarnton.webp" data-cassington="assets/maps/cassington.webp" data-begbroke="assets/maps/begbroke.webp" data-worton="assets/maps/worton.webp" data-cassbridges="assets/maps/cassbridges.webp" data-abingdon="assets/maps/abingdon.webp" data-abconnection="assets/maps/abconnection.webp" data-boarshill="assets/maps/boarshill.webp" data-kidlingtonvillage="assets/maps/kidlingtonvillage.webp" data-kidlingtonstation="assets/maps/kidlingtonstation.webp" data-vale="assets/maps/vale.webp" data-standlake="assets/maps/standlake.webp" data-bampton="assets/maps/bampton.webp" data-southmoor="assets/maps/southmoor.webp" data-newbridge="assets/maps/newbridge.webp" data-windrush="assets/maps/windrush.webp" data-eynshammill="assets/maps/eynshammill.webp" data-hanboroughmill="assets/maps/hanboroughmill.webp" data-evenlode="assets/maps/evenlode.webp" data-eynsham="assets/maps/eynsham.webp" data-freeland="assets/maps/freeland.webp" data-northleigh="assets/maps/northleigh.webp" data-hanborough="assets/maps/hanborough.webp" data-churchhanborough="assets/maps/churchhanborough.webp" data-burfordroad="assets/maps/burfordroad.webp" data-swinbrook="assets/maps/swinbrook.webp" data-asthall="assets/maps/asthall.webp" data-burford="assets/maps/burford.webp" data-minsterlovell="assets/maps/minsterlovell.webp" data-curbridge="assets/maps/curbridge.webp" data-towerhill="assets/maps/towerhill.webp" data-witney="assets/maps/witney.webp" data-crawley="assets/maps/crawley.webp" data-woodgreen="assets/maps/woodgreen.webp" data-ducklington="assets/maps/ducklington.webp" data-blenheim="assets/maps/blenheim.webp" data-thrupp="assets/maps/thrupp.webp" data-bladon="assets/maps/bladon.webp" data-wide="assets/maps/wide.webp" data-city="assets/maps/city.webp" data-southhinksey="assets/maps/southhinksey.webp" data-grandpont="assets/maps/grandpont.webp" data-college="assets/maps/college.webp" aria-label="Survey map">
 <div><label for="mix">Map opacity</label><output id="percent" for="mix">65%</output><button id="closeMap" aria-label="Close map">×</button></div>
 <input type="range" id="mix" min="0" max="100" value="65">
 <div><button id="plan">Top view</button><button id="lines" aria-pressed="false" title="Five-metre contours">Contours</button><a id="kml" download="oxford.js.kml">KML ↓</a><a id="nls" target="_blank" rel="noopener">NLS map ↗</a></div>

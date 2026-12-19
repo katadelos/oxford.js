@@ -22,6 +22,7 @@ export const libraryViews=[
 // Index the very same rectangles used to draw each tread and landing.
 // Stair wells are open in plan. A reader can only step one riser at a time.
 const steps=[]
+export {steps as librarySteps}
 export function deck(x,z,u,v,y){
   steps.push([Math.min(x,u),Math.min(z,v),Math.max(x,u),Math.max(z,v),y+datum])
 }
@@ -29,7 +30,11 @@ export function nearLibrary(x,z){
   return x>X-43&&x<X+9&&Math.abs(z-Z)<17
 }
 let clear
-export function libraryAisles(free){clear=free}
+export let libraryBlocks
+export function libraryAisles(workshop){
+  clear=workshop.free
+  libraryBlocks=workshop.blocks
+}
 export function libraryFloor(x,z,feet,snap=false){
   if(!nearLibrary(x,z))return
   const a=(x-X)*c-(z-Z)*s,d=(x-X)*s+(z-Z)*c,b=Math.abs(d)

@@ -11,13 +11,13 @@ const pi=Math.PI,both=[-1,1]
 const ashlar='#d1b481',dark='#9f815c',pale='#e3ca98',glass='#273239'
 const iron='#302d28',lead='#797b78'
 const ground=(u,v)=>surveyPoint(...world(X+c*u+s*v,Z+c*v-s*u))[2]
-const floor=ground(0,-26)+.27,street=ground(0,-47.5)
-const tread=i=>floor+(street-floor)*i/8
+export const broadLevels=[]
+const tread=i=>broadLevels[0]+(broadLevels[1]-broadLevels[0])*i/8
 export function broadHeight(x,z,height){
   const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c
-  if(v< -47.42||v> -25.77||Math.abs(u)>(v< -40.4?6.05:1.39))return height
+  if(!broadLevels.length||v< -47.42||v> -25.77||Math.abs(u)>(v< -40.4?6.05:1.39))return height
   if(v< -44.3)return Math.max(height,tread(1+Math.floor((-44.3-v)/.39)))
-  return Math.max(height,floor)
+  return Math.max(height,broadLevels[0])
 }
 function columns(f,u,v,y,h,r){
   f.box(u,y+.12,v,2.56*r,.24,2.56*r,ashlar)
@@ -75,6 +75,9 @@ function pediment(f,y,v,w,h,d){
   }
 }
 function clarendon(m){
+  // A western start only has coarse Oxford heights at module import.
+  const floor=ground(0,-26)+.27
+  broadLevels.push(floor,ground(0,-47.5))
   const wing=placed(m,0,-33.4,0,floor-m.height),half=16.88,depth=7.02
   for(const d of both){
     wing.box(d*(half+1.38)/2,6.282,0,half-1.38,15.82,2*depth,ashlar)

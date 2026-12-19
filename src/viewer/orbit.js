@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from '../../lib/OrbitControls.js'
 import {angle} from '../survey/southRoads.js'
+import {viewX,viewZ} from '../landscape/terrain.js'
 
 const {clamp,lerp,smoothstep,degToRad}=T.MathUtils
 export function orbit(camera,canvas,elevation,ground){
@@ -77,8 +78,8 @@ export function orbit(camera,canvas,elevation,ground){
       pose(p,s)
     }else{
       const anchor=target.clone()
-      anchor.x=clamp(target.x,-6100,5700)
-      anchor.z=clamp(target.z,-5500,6300)
+      anchor.x=viewX(target.x)
+      anchor.z=viewZ(target.z)
       const h=elevation(anchor.x,anchor.z)
       anchor.y=clamp(target.y,h+.2,h+17)
       eye.add(anchor.clone().sub(target));target.copy(anchor)

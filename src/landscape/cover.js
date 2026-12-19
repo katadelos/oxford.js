@@ -5,9 +5,15 @@ import {C,S} from '../survey/southRoads.js'
 // Surface plans use survey metres. Only pages touched by a plan consume
 // texture storage. The first layer is a directory for the entire valley.
 // A gutter lets a footprint cross a page without sampling its neighbour.
-const span=128,border=4,resolution=mobile?1:2,side=span*resolution+2*border
+const span=128,border=4
+// Reserve enough overscan for a change of density during staged loading.
+const minDensity=mobile?.5:1
+let growthSheet
 const pages=new Map()
-const key=(i,j)=>i+64+(j+64)*side
+// Two 16-bit layer numbers per texel keep the whole survey directory
+// on the first mobile page, including the upper Windrush and east Oxford.
+const directoryRows=208,columns=288,offsetX=210,offsetZ=114
+const key=(i,j)=>i+offsetX+(j+offsetZ)*columns
 export const groundPlan={value:null},planting={value:null}
 
 export const lawn={colour:'#7d904b',height:.065}
@@ -19,13 +25,16 @@ export const clay={colour:'#bdad75',height:0,priority:15}
 // Painting and planting see identical clipping, stroke widths and priority.
 // height is the physical height of the growth, in metres, never a mesh lift.
 export function surface(bounds,material,draw){
-  const [x,z,X,Z]=bounds,pad=border/resolution
-  const layer={material,draw}
+  register(bounds,{material,draw})
+}
+function register([x,z,X,Z],layer){
+  const pad=border/minDensity
   for(let j=Math.floor((z-pad)/span);j<=Math.floor((Z+pad)/span);j++){
     for(let i=Math.floor((x-pad)/span);i<=Math.floor((X+pad)/span);i++){
       const id=key(i,j)
       if(!pages.has(id))pages.set(id,{i,j,layers:[]})
-      pages.get(id).layers.push(layer)
+      const {layers}=pages.get(id)
+      if(layers.at(-1)!==layer)layers.push(layer)
     }
   }
 }
@@ -44,12 +53,26 @@ export function parcel(points,material){
   })
 }
 export function path(points,width,material=gravel){
-  surface(bounds(points,width/2),material,g=>{
+  // Index the corridor, not the rectangle between the two farthest
+  // points. Paint the whole stroke once per page to retain round joins.
+  const layer={material,draw(g){
     trace(g,points)
     g.lineWidth=width
     g.stroke()
-  })
+  }}
+  const r=width/2
+  for(let i=1;i<points.length;i++){
+    const [a,b]=points[i-1],[A,B]=points[i]
+    const steps=Math.max(1,Math.ceil(Math.max(Math.abs(A-a),Math.abs(B-b))/span))
+    let x=a,z=b
+    for(let j=1;j<=steps;j++){
+      const u=a+(A-a)*j/steps,v=b+(B-b)*j/steps
+      register([Math.min(x,u)-r,Math.min(z,v)-r,Math.max(x,u)+r,Math.max(z,v)+r],layer)
+      x=u;z=v
+    }
+  }
 }
+
 export function oval(x,z,w,d,angle,material,inner=0){
   const r=Math.max(w,d)
   surface([x-r,z-r,x+r,z+r],material,g=>{
@@ -62,7 +85,7 @@ export function oval(x,z,w,d,angle,material,inner=0){
 
 // A seamless sample of overlapping leaves continues below the last
 // resolvable blade. Layer zero of the height array holds this repeat.
-function thatch(g){
+function thatch(g,side){
   let seed=1945
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   g.fillStyle='#777'
@@ -89,22 +112,37 @@ function thatch(g){
 
 // Render the colour and the planting rule from the same paths. Retain
 // just one byte per texel on the CPU for near-ground instance placement.
-export function compileCover(){
+export function* paintCover(){
+  // Bound the combined RGBA + R8 sheets before mipmaps. A full
+  // valley at two texels/metre exceeds a GiB on desktop. Keep the
+  // higher density for regional views with fewer resident pages.
+  // Reserve a full directory even on the smallest pages. The first
+  // layer of the height texture repeats thatch across this same stack.
+  const budget=(mobile?32:384)*1024*1024
+  let stack,depth
+  let side=span*(mobile?1:2)+2*border
+  for(;;side-=4){
+    stack=Math.max(1,Math.ceil(pages.size/255),Math.ceil(columns*directoryRows/(2*side*side)))
+    // WebKit builds a full mip chain for each layer. Pack several more
+    // pages vertically to keep the layer count low at the same density.
+    if(mobile)stack=Math.max(stack,Math.min(Math.floor(4096/side),Math.ceil(pages.size/24)))
+    depth=1+Math.ceil(pages.size/stack)
+    if(5*stack*depth*side*side<=budget||side<=minDensity*span+2*border)break
+  }
+  const resolution=(side-2*border)/span
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=side
   const g=canvas.getContext('2d',{willReadFrequently:true})
   const area=side*side
   // Stack pages vertically when the plan exceeds WebGL 2's guaranteed
   // 256 layers. Whole pages stay contiguous for CPU lookups.
-  const stack=Math.max(1,Math.ceil(pages.size/255))
-  const depth=1+Math.ceil(pages.size/stack)
   const data=new Uint8Array(stack*depth*area*4)
   const heights=new Uint8Array(stack*depth*area)
-  const blades=thatch(g)
+  const blades=thatch(g,side)
   for(let k=0;k<area;k++)heights[k]=blades[4*k]
-  for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
   let layer=stack-1
   for(const [id,page] of pages){
+    yield
     const {i,j,layers}=page
     layers.sort((a,b)=>(a.material.priority??0)-(b.material.priority??0))
     function paint(mask){
@@ -122,8 +160,8 @@ export function compileCover(){
       return g.getImageData(0,0,side,side).data
     }
     const pixels=paint(false)
-    data[id*4]=++layer&255
-    data[id*4+1]=layer>>8
+    data[id*2]=++layer&255
+    data[id*2+1]=layer>>8
     // Filter premultiplied colour so a sparse edge stays its original hue.
     for(let k=0;k<pixels.length;k+=4)if(pixels[k+3]!==255){
       const a=pixels[k+3]/255
@@ -131,36 +169,55 @@ export function compileCover(){
     }
     data.set(pixels,layer*area*4)
     const mask=paint(true)
-    const growth=page.growth=heights.subarray(layer*area,(layer+1)*area)
+    const growth=heights.subarray(layer*area,(layer+1)*area)
     for(let k=0;k<area;k++){
       const alpha=mask[k*4+3]
       growth[k]=alpha<8?255:alpha<224?0:mask[k*4]
     }
   }
-  function upload(slot,bytes,format){
+  canvas.width=0
+  return {side,stack,depth,data,heights}
+}
+
+export function* installCover(renderer,{side,stack,depth,data,heights}){
+  // Repeat the thatch sample only after transfer. The CPU uses the same
+  // directory as the shader and can release the rest of the colour map.
+  const area=side*side
+  for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
+  const directory=new Uint16Array(data.buffer,data.byteOffset,columns*directoryRows).slice()
+  function upload(bytes,format){
     const texture=new T.DataArrayTexture(bytes,side,side*stack,depth)
     texture.format=format
     texture.generateMipmaps=true
     texture.minFilter=T.LinearMipmapLinearFilter
     texture.magFilter=T.LinearFilter
     texture.wrapS=texture.wrapT=T.RepeatWrapping
+    if(mobile)texture.onUpdate=t=>{t.image.data=null}
     texture.needsUpdate=true
-    slot.value?.dispose()
-    slot.value=texture
+    if(renderer)renderer.initTexture(texture)
+    return texture
   }
-  upload(groundPlan,data,T.RGBAFormat)
-  upload(planting,heights,T.RedFormat)
+  const colours=upload(data,T.RGBAFormat)
+  yield true
+  const growth=upload(heights,T.RedFormat)
+  // The directory and both sheets must describe the same page layout.
+  groundPlan.value?.dispose()
+  planting.value?.dispose()
+  groundPlan.value=colours
+  planting.value=growth
+  growthSheet={side,heights,directory}
 }
 
 // Undefined means the valley cover owns this sample. Zero is deliberate
 // bare ground, for instance a gravel walk cut through a sown enclosure.
 export function growthAt(a,b){
   const i=Math.floor(a/span),j=Math.floor(b/span)
-  const page=pages.get(key(i,j))
-  if(!page?.growth)return
+  const layer=growthSheet?.directory[key(i,j)]
+  if(!layer)return
+  const {side,heights}=growthSheet,resolution=(side-2*border)/span
   const u=Math.floor((a-span*i)*resolution)+border
   const v=Math.floor((b-span*j)*resolution)+border
-  const h=page.growth[u+v*side]
+  const h=heights[layer*side*side+u+v*side]
   if(h!==255)return h*.01
 }
 
@@ -172,16 +229,24 @@ export const coverShader=`
   vec4 groundLayer(vec2 land,out float growth){
     growth=0.;
     vec2 tile=floor(land/${span}.);
-    vec2 uv=((land-tile*${span}.)*${resolution}.+${border}.)/${side}.;
-    vec2 dx=dFdx(land)*${resolution}./${side}.,dy=dFdy(land)*${resolution}./${side}.;
-    vec2 code=texelFetch(groundPlan,ivec3(ivec2(tile)+64,0),0).rg;
+    ivec2 sheet=textureSize(groundPlan,0).xy;
+    float side=float(sheet.x);
+    float density=(side-2.*${border}.)/${span}.;
+    vec2 uv=((land-tile*${span}.)*density+${border}.)/side;
+    vec2 dx=dFdx(land)*density/side,dy=dFdy(land)*density/side;
+    int col=int(tile.x)+${offsetX};
+    int entry=col+(int(tile.y)+${offsetZ})*${columns};
+    if(col<0||col>=${columns}||entry<0||entry>=${columns*directoryRows})return vec4(0.);
+    int id=entry/2;
+    vec4 pair=texelFetch(groundPlan,ivec3(id%sheet.x,id/sheet.x,0),0);
+    vec2 code=entry%2==0?pair.rg:pair.ba;
     float layer=dot(round(code*255.),vec2(1.,256.));
     if(layer==0.)return vec4(0.);
     // Keep the filter footprint inside the duplicated page margins.
-    float scale=max(1.,max(length(dx),length(dy))*${side}./${border}.);
+    float scale=max(1.,max(length(dx),length(dy))*side/${border}.);
     dx/=scale;
     dy/=scale;
-    float stack=float(textureSize(groundPlan,0).y)/${side}.;
+    float stack=float(sheet.y)/side;
     uv.y=(uv.y+mod(layer,stack))/stack;
     dx.y/=stack;
     dy.y/=stack;

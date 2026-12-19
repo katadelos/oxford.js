@@ -49,13 +49,13 @@ function hollyBush(){
   const stable=run(-798.91,325.23,-787.27,312.99)
   range(stable,5.24,3.22,1.56,brick)
   for(const u of [-6,-2,2,6]){
-    loading(stable,u-.51,1.66,2.39)
+    loading(stable,u-.51,0,1.66,2.39)
     worksLight(stable,u+1.07,1.96,.85,.76)
   }
   const coach=run(-771.12,336.05,-772.67,324.42)
   range(coach,7.54,4.89,2.18,red)
   for(const u of [-3.72,0,3.72]){
-    loading(coach,u,2.89,2.76)
+    loading(coach,u,0,2.89,2.76)
     worksLight(coach,u,3.92,1.06,.87)
   }
   const store=run(-778.6,336.92,-779.18,331.77)
@@ -68,7 +68,7 @@ function hollyBush(){
 function serviceYard(){
   const sheds=run(-800.31,354.49,-781.45,352.7)
   range(sheds,4.26,2.71,1.19,brick)
-  for(const u of [-7,-2.42,2.42,7])loading(sheds,u,3.1,2.25)
+  for(const u of [-7,-2.42,2.42,7])loading(sheds,u,0,3.1,2.25)
   const outbuildings=[
     [-781.45,352.64,-774.95,352.03,3.77],
     [-774.01,351.94,-770.4,351.57,3.17],

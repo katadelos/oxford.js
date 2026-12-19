@@ -5,14 +5,12 @@ import * as T from 'three'
 // grid. Copy just those vertices into a shared page and stream the visible
 // index ranges. Finer levels and survey picking keep the original tiles.
 export function valleyDraws(tiles){
-  const shapes=new Map(),pages=[],ranges=new Map()
-  for(const {mesh,levels} of tiles){
-    const {index}=mesh.geometry
-    const level=levels.at(-1)
+  const shapes=new Map(),resident=new Set(),ranges=new Map()
+  function layout(index,start){
     let shape=shapes.get(index)
     if(!shape){
       const vertices=[],offsets=new Map()
-      const order=index.array.slice(level.start)
+      const order=index.array.slice(start)
       for(let i=0;i<order.length;i++){
         const v=order[i]
         if(!offsets.has(v)){
@@ -24,12 +22,17 @@ export function valleyDraws(tiles){
       shape={vertices,order}
       shapes.set(index,shape)
     }
-    let page=pages.at(-1)
-    if(!page||page.size+shape.vertices.length>65535){
+    return shape
+  }
+  let page
+  for(const {mesh,levels} of tiles){
+    const level=levels.at(-1)
+    const shape=layout(mesh.geometry.index,level.start)
+    const sparse=layout(mesh.userData.horizonIndex,0)
+    if(page?.first.parent!==mesh.parent||page.size+shape.vertices.length>65535){
       page={first:mesh,size:0,capacity:0,count:0}
-      pages.push(page)
     }
-    const tile={page,mesh,shape,base:page.size,start:level.start}
+    const tile={page,mesh,full:shape,sparse,base:page.size,start:level.start}
     ranges.set(mesh,tile)
     page.size+=shape.vertices.length
     page.capacity+=level.count
@@ -45,49 +48,65 @@ export function valleyDraws(tiles){
     batch.frustumCulled=false
     batch.scale.copy(first.scale)
     batch.updateMatrixWorld(true)
-    geometry.setAttribute('groundXZ',xz)
-    geometry.setAttribute('position',y)
-    geometry.setAttribute('normal',normals)
+    geometry.setAttribute('groundXZ',xz.onUpload(uploaded))
+    geometry.setAttribute('position',y.onUpload(uploaded))
+    geometry.setAttribute('normal',normals.onUpload(uploaded))
     const index=new T.BufferAttribute(new Uint16Array(page.capacity),1).setUsage(T.DynamicDrawUsage)
-    geometry.setIndex(index.onUpload(()=>index.clearUpdateRanges()))
+    geometry.setIndex(index.onUpload(uploaded))
     // All tile bounds were already checked against the camera.
     geometry.boundingSphere=new T.Sphere()
     return batch
   }
-  // A page can span several kilometres. Fill each slice on its
-  // first use, after the tile has acquired its own height samples.
-  function fill({mesh,shape,base},batch){
-    const {groundXZ:xz,position:y,normal:normals}=batch.geometry.attributes
-    const {position,normal,groundXZ}=mesh.geometry.attributes
-    const x=mesh.position.x/batch.scale.x,z=mesh.position.z/batch.scale.z
-    let i=base
-    for(const v of shape.vertices){
-      xz.setXY(i,x+groundXZ.getX(v),z+groundXZ.getY(v))
-      y.setX(i,position.array[v])
-      normals.array[3*i]=normal.array[3*v]
-      normals.array[3*i+1]=normal.array[3*v+1]
-      normals.array[3*i+2]=normal.array[3*v+2]
-      i++
-    }
-    for(const attribute of [xz,y,normals]){
-      attribute.addUpdateRange(base*attribute.itemSize,shape.vertices.length*attribute.itemSize)
+  function uploaded(){this.clearUpdateRanges()}
+  // The tiles arrive in page order. A turn can shift every index after
+  // the first newly visible tile. Submit the contiguous run just once.
+  function dirty(attribute,start,count){
+    const last=attribute.updateRanges.at(-1)
+    if(last&&last.start+last.count===start)last.count+=count
+    else{
+      attribute.addUpdateRange(start,count)
       attribute.needsUpdate=true
     }
   }
+  function fill({mesh,shape,base,revision},batch){
+    const {groundXZ:xz,position:y,normal:normals}=batch.geometry.attributes
+    mesh.userData.distant(shape.vertices,base,batch.geometry.attributes)
+    const count=shape.vertices.length
+    if(revision===undefined)dirty(xz,base*2,count*2)
+    dirty(y,base,count)
+    dirty(normals,base*3,count*3)
+  }
   function add(mesh,draws){
     const tile=ranges.get(mesh)
-    const {page,base,shape}=tile
-    const {start,count}=mesh.geometry.drawRange
+    const {page,base}=tile
+    const {start}=mesh.geometry.drawRange
     if(start<tile.start)return false
-    const batch=page.batch??=allocate(page)
-    if(tile.frame===undefined)fill(tile,batch)
+    const sparse=mesh.parent.userData.horizonOnly
+    const shape=sparse?tile.sparse:tile.full
+    const count=sparse?shape.order.length:mesh.geometry.drawRange.count
+    if(!page.batch){
+      resident.add(page)
+      page.batch=allocate(page)
+      page.created=frame
+    }
+    const batch=page.batch
+    if(tile.frame<page.created||tile.shape!==shape){
+      tile.shape=shape
+      tile.revision=tile.offset=undefined
+    }
+    if(tile.revision!==mesh.userData.revision){
+      fill(tile,batch)
+      tile.revision=mesh.userData.revision
+    }
     const g=batch.geometry
-    if(!page.count)draws.push(batch)
+    if(!page.count){
+      page.last=frame
+      draws.push(batch)
+    }
     const src=start-tile.start,offset=page.count
     if(tile.offset!==offset||tile.src!==src||tile.count!==count||tile.frame!==frame-1){
       for(let i=0;i<count;i++)g.index.array[offset+i]=shape.order[src+i]+base
-      g.index.addUpdateRange(offset,count)
-      g.index.needsUpdate=true
+      dirty(g.index,offset,count)
       tile.offset=offset
       tile.src=src
       tile.count=count
@@ -100,7 +119,18 @@ export function valleyDraws(tiles){
   let frame=0
   function clear(){
     frame++
-    for(const page of pages)page.count=0
+    // Keep pages through a turn, then release both their WebGL buffers
+    // and CPU arrays. Avoid a burst of disposals after a jump.
+    let expired
+    for(const page of resident){
+      page.count=0
+      if(frame-page.last>90)expired=page
+    }
+    if(expired){
+      resident.delete(expired)
+      expired.batch.geometry.dispose()
+      expired.batch=null
+    }
   }
   return {add,clear}
 }

@@ -31,7 +31,7 @@ export const parksRoads=[
   [[[1020,-580],[1037,-585.18],[1070,-583.4],[1123,-579.95],[1141,-579.3]],2.36,false],
   [[[1038,-585],[1041,-591],[1046,-595],[1053,-600]],1.53,false],
   [[[1141,-579.3],[1147,-601],[1146,-607],[1141,-620],[1138,-627],[1166,-647]],1.48,false],
-  [[[1141,-579.3],[1143,-572],[1144,-551],[1159,-531],[1175,-507],[1199,-478],[1207,-467]],2.18,false],
+  [[[1141,-579.3],[1143,-572],[1144,-551],[1154,-530],[1171,-506],[1199,-478],[1207,-467]],2.18,false],
   [[[246,-640],[231,-659],[216,-679],[203,-701],[188,-731],[177,-758],[165,-778],[142.4,-778.9]],9.65,true],
   [[[750,-462],[778,-475],[798,-486],[819,-500],[834,-508],[876,-525],[919,-540],[962,-558],[1020,-580]],6.6,false],
   [[[165,-778],[181,-784],[191,-783],[203,-772],[208,-766]],3.5,false],
@@ -338,34 +338,60 @@ export function universityParks(s){
 
 // South Parks and Mesopotamia footbridges and the weir. The timber superstructure
 // of the weir is conjectural. Deck levels are in the terrain datum.
-function bridge(x,z,X,Z,w,rise){
-  const surface=(a,b)=>surveyPoint(...world(a,b))[2]+.08
-  return [x,z,X,Z,w,surface(x,z),surface(X,Z),rise]
-}
-const decks=[
-  bridge(1128,-243.35,1156,-250.3,2.62,.54), // Napper’s Bridge, Manor Road
-  bridge(1262,-498,1274,-466,1.86,.53),
-  bridge(1656,-165.8,1680,-166,2.37,.52),
-  [1020,-580,1037,-585.18,2.42,-7.04,-7.62,.46],
-  [1123,-579.95,1141,-579.3,2.36,-7.94,-8.02,.48],
-  [1138,-627,1166,-647,1.77,-7.95,-7.93,.13]
-].map(([x,z,X,Z,w,y,Y,rise])=>{
-  const d=Math.hypot(X-x,Z-z)
-  return {x,z,d,w,c:(X-x)/d,t:(Z-z)/d,top:u=>y+(Y-y)*u/d+4*rise*u*(d-u)/(d*d)}
-})
+const crossings=[
+  [1128,-243.35,1156,-250.3,2.62,.54], // Napper’s Bridge, Manor Road
+  [1262,-498,1272.97,-468.75,1.86,.53],
+  // Two timber crossings on the Mesopotamia path, and the narrow
+  // footbridge beside the Oxford Road brook, OS 25-inch SP 52 06/07.
+  [1500,-377.5,1539,-346,2.32,.58],
+  [1656,-165.8,1686,-166.4,2.37,.52],
+  [1772,-1365,1772,-1390,2.12,.31],
+  [1786,-1368,1776,-1390.5,6.22,.14],
+  [1020,-580,1037,-585.18,2.42,.46,-7.04,-7.62],
+  [1123,-579.95,1141,-579.3,2.36,.48,-7.94,-8.02],
+  [1138,-627,1166,-647,1.77,.13,-7.95,-7.93]
+]
+export const parksDecks=[]
+const profile=({y,Y,rise,d},u)=>y+(Y-y)*u/d+4*rise*u*(d-u)/(d*d)
 
 export function parksBridgeHeight(a,b){
-  for(const {x,z,d,w,c,t,top} of decks){
+  for(const bridge of parksDecks){
+    const {x,z,d,w,c,t}=bridge
     const u=c*(a-x)+t*(b-z)
-    if(u>=0&&u<=d&&Math.abs(c*(b-z)-t*(a-x))<=w/2)return top(u)
+    if(u>=0&&u<=d&&Math.abs(c*(b-z)-t*(a-x))<=w/2)return profile(bridge,u)
   }
   return null
 }
 
 function parsonsPleasure(s){
   const oak='#66513c',rail='#978265'
-  for(const {x,z,d,w,c,t,top} of decks){
+  const surface=(a,b)=>surveyPoint(...world(a,b))[2]+.08
+  for(const [x,z,X,Z,w,rise,y=surface(x,z),Y=surface(X,Z)] of crossings){
+    const d=Math.hypot(X-x,Z-z),c=(X-x)/d,t=(Z-z)/d
+    const bridge={x,z,d,w,c,t,y,Y,rise},top=u=>profile(bridge,u)
+    parksDecks.push(bridge)
     const base=s.level(x,z),p=placed(base,x,z,Math.atan2(-t,c),-base.height)
+    if(w>5){
+      // Oxford Road. The paired pecks continue across the brook.
+      // Infer a short masonry span with gravel and low capped parapets.
+      const stone='#ab9a7b'
+      for(let j=0;j<12;j++){
+        const a=(j+.5)*d/12,h=top(a)
+        p.box(a,h-.28,0,d/12+.024,.45,w,stone)
+        p.box(a,h-.067,0,d/12+.026,.134,w-.57,'#af9d7e')
+        for(const k of D){
+          const edge=k*(w/2-.17)
+          p.box(a,h+.34,edge,d/12+.014,.93,.36,stone)
+          p.box(a,h+.876,edge,d/12+.017,.15,.45,'#ccb896')
+        }
+      }
+      for(const k of D){
+        p.obstacle(d/2,k*(w/2-.17),d,.38)
+        const u=d/2+k*d*.338
+        p.box(u,top(u)-2.19,0,d*.323,3.74,w-.11,stone)
+      }
+      continue
+    }
     const spans=Math.ceil(d/2.4),n=spans*10
     for(let i=0;i<n;i++){
       const a=d*(i+.5)/n

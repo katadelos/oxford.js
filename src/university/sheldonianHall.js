@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lazyTexture} from '../core/lazyTextures.js'
 import {placed} from '../core/placement.js'
 import {workshop} from '../core/scene.js'
 import {both,pi,oak,edge,walnut,dark,cream,paint,gold,red,brass,black,panel,urn,surfaces} from './sheldonianFabric.js'
@@ -280,15 +281,18 @@ function organ(t){
   for(const k of both)f.beam(k*.07,6.07,.65,k*.58,6.72,.58,.079,gold)
 }
 // Do not decode the five canvases on a walk elsewhere in the city.
-function painting(f,geometry,url){
-  const map=new T.Texture()
+const canvasArt=lazyTexture('painting',(mesh,url)=>{
+  const map=mesh.material.map=new T.Texture()
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map,side:T.DoubleSide}))
   mesh.onBeforeRender=()=>{
     mesh.onBeforeRender=()=>{}
     new T.ImageLoader().load(url,image=>{map.image=image;map.needsUpdate=true})
   }
+})
+function painting(f,geometry,url){
+  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({side:T.DoubleSide}))
+  canvasArt(mesh,url)
   f.add(mesh)
 }
 function ceiling(t){

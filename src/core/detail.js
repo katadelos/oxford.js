@@ -1,9 +1,10 @@
+import {buildingChunks} from './chunks.js'
 import * as T from 'three'
 import {mobile} from './device.js'
 import {visibleInstances} from './visible.js'
 import {occlusion} from './occlusion.js'
 import {visiblePlants} from '../landscape/trees.js'
-import {heightAt,groundDetail,groundRange} from '../landscape/terrain.js'
+import {heightAt,groundDetail,groundRange,terrainRevision} from '../landscape/terrain.js'
 
 // The district groups and their bounds stay fixed after survey registration.
 // Select detail by the nearest point of each batch, never its far edge.
@@ -12,7 +13,9 @@ export function sceneDetail(scene,surfaces){
   // Rigid buildings, water and animated instances have static parent
   // transforms. Only the lights and their targets move in world space.
   scene.matrixWorldAutoUpdate=false
-  const tiles=[],allCells=[],lods=[],signs=new Set()
+  const chunks=buildingChunks()
+  let groundVersion=terrainRevision
+  const tiles=[],groundBlocks=new Map(),allCells=new Set(),lods=new Set(),signs=new Set(),streets=new Map()
   let cells
   // A cell can reject whole streets before touching the individual
   // mesh and instance buffers.
@@ -22,9 +25,10 @@ export function sceneDetail(scene,surfaces){
     const key=Math.floor(center.x/size)+65536*Math.floor(center.z/size)+(size===96?0:1e8)
     let cell=cells.get(key)
     if(!cell){
-      cell={bounds:new T.Sphere(),low:Infinity,high:-Infinity,items:[],groups:[],active:true}
+      cell={bounds:new T.Sphere(),low:Infinity,high:-Infinity,items:[],groups:[],active:true,reach:0}
       cells.set(key,cell)
     }
+    cell.reach=Math.max(cell.reach,batch.fixed?Infinity:batch.levels?.[0].range??135)
     cell.bounds.union(batch.sphere)
     cell.low=Math.min(cell.low,batch.low)
     cell.high=Math.max(cell.high,batch.high)
@@ -32,9 +36,13 @@ export function sceneDetail(scene,surfaces){
   }
   const boxes=visibleInstances(scene),plants=visiblePlants(scene)
   let walls
+  const wallRadius=mobile?180:520
+  const wallOrigin=new T.Vector3()
   // Share the finer silhouettes across near batches. Preserve deliberately
   // polygonal shafts and towers with an explicit low side count.
-  const curves=new Map()
+  // A source shape can reference an entire decoded street packet.
+  // Its optional close-up mesh must share the lifetime of that shape.
+  const curves=new WeakMap()
   function fineShape(geometry){
     const {type,parameters}=geometry
     if(type!=='CylinderGeometry'&&type!=='SphereGeometry')return
@@ -44,11 +52,12 @@ export function sceneDetail(scene,surfaces){
     if(type==='CylinderGeometry'&&parameters.radialSegments===10){
       fine=new T.CylinderGeometry(parameters.radiusTop,parameters.radiusBottom,1,20)
     }
+    if(fine)geometry.addEventListener('dispose',()=>fine.dispose())
     curves.set(geometry,fine)
     return fine
   }
   function inspect(mesh){
-    if(mesh.isLOD)for(const level of mesh.levels)lods.push({level,distance:level.distance})
+    if(mesh.isLOD)for(const level of mesh.levels)lods.add({level,distance:level.distance})
     if(!mesh.isMesh)return
     const {levels,groundLevels}=mesh.userData
     const sign=mesh.material.isMeshBasicMaterial&&mesh.material.map
@@ -64,7 +73,10 @@ export function sceneDetail(scene,surfaces){
       const box=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
       const {min,max}=box
       if(mobile)box.getBoundingSphere(sphere)
-      tiles.push({mesh,levels:groundLevels,sphere,low:min.y,high:max.y})
+      const tile={mesh,levels:groundLevels,sphere,low:min.y,high:max.y,revision:mesh.userData.revision}
+      tiles.push(tile)
+      if(!groundBlocks.has(mesh.parent))groundBlocks.set(mesh.parent,[])
+      groundBlocks.get(mesh.parent).push(tile)
     }else{
       const m=mesh.matrixWorld.elements,vertical=mesh.userData.vertical
       const upright=vertical&&!m[1]&&!m[9]&&m[5]===1
@@ -92,14 +104,31 @@ export function sceneDetail(scene,surfaces){
       register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,plant,inside:false,shape:mesh.geometry,fine:levels&&fineShape(mesh.geometry)})
     }
   }
-  function attach(root){
+  function* attach(root,pending){
     cells=new Map()
-    if(root!==scene)root.traverse(plants.register)
-    root.traverse(inspect)
+    if(root===scene){
+      for(const child of scene.children)if(!child.userData.districts)child.traverse(inspect)
+    }else if(!pending)root.traverse(inspect)
+    else{
+      for(let i=0;i<pending.length;i++){
+        if(mobile)plants.register(pending[i])
+        inspect(pending[i])
+        if(i%256===255)yield
+      }
+    }
+    // Hosted streets already have an immutable backing store. Compress
+    // only locally generated streets that cannot be fetched again.
+    if(root.userData.assets)streets.set(root,cells)
+    else chunks.register(cells.values())
     // Mirror cells under the district transforms. Three can then prune
     // entire hidden branches on every render, including a stationary view.
     // Keep the LOD hierarchy intact for the separate lamp shadow pass.
+    // Moving one mesh at a time makes Three search and splice the
+    // original child list for every piece. Rebuild each parent once.
+    const moves=new Map()
+    let processed=0
     for(const cell of cells.values()){
+      if(++processed%32===0)yield
       const districts=new Map()
       for(const {mesh} of cell.items){
         const {parent}=mesh
@@ -110,19 +139,69 @@ export function sceneDetail(scene,surfaces){
       for(const [parent,meshes] of districts){
         if(meshes.length<4)continue
         const group=new T.Group()
-        parent.add(group)
-        group.updateMatrixWorld(true)
-        group.add(...meshes)
+        if(!moves.has(parent))moves.set(parent,new Map())
+        const targets=moves.get(parent)
+        for(const mesh of meshes)targets.set(mesh,group)
         cell.groups.push(group)
       }
     }
+    for(const [parent,targets] of moves){
+      const children=parent.children.slice()
+      parent.clear()
+      for(const mesh of children){
+        const group=targets.get(mesh)
+        if(group&&!group.parent){
+          parent.add(group)
+          group.updateMatrixWorld(true)
+        }
+        ;(group??parent).add(mesh)
+      }
+      if(children.length>=512)yield
+    }
     surfaces?.partition(cells,tiles,root)
-    for(const cell of cells.values())allCells.push(cell)
+    // Only meshes within the current view and detail range can cause
+    // first-draw uploads. Distant street fittings still enter the index
+    // immediately, without consuming a frame for every 512 invisible meshes.
+    let added=0
+    for(const cell of cells.values()){
+      allCells.add(cell)
+      // Tiles arrive independently. Distant additions and close-up
+      // fittings cannot change the current street's occlusion index.
+      if(walls&&cell.reach>800&&cell.bounds.distanceToPoint(wallOrigin)<=wallRadius)walls=null
+      if(!surfaces||!pending||!coverage(cell.bounds))continue
+      for(const {sphere,levels,fixed} of cell.items){
+        if(!coverage(sphere))continue
+        if(!fixed){
+          const distance=Math.max(0,nearest(last,sphere))
+          const optical=distance*lastFog
+          if(optical>2.6||distance*lastScale*(1+optical*optical)>(levels?.[0].range??135))continue
+        }
+        added++
+      }
+      if(added>=512){
+        lastScale=null
+        added=0
+        yield true
+      }
+    }
     cells=null
-    walls=null
     lastRange=lastScale=null
   }
   update.extend=attach
+  update.remove=(root,nodes)=>{
+    for(const cell of streets.get(root).values()){
+      allCells.delete(cell)
+      for(const item of cell.items){
+        signs.delete(item)
+        if(item.stream)boxes.remove(item)
+      }
+    }
+    streets.delete(root)
+    for(const entry of lods)if(nodes.has(entry.level.object))lods.delete(entry)
+    if(mobile)for(const mesh of nodes)plants.remove(mesh)
+    surfaces?.remove(nodes)
+    lastScale=null
+  }
   const last=new T.Vector3(Infinity,Infinity,Infinity)
   const view=new T.Frustum(),projection=new T.Matrix4()
   // A batch fully inside the view needs no further clipping of its
@@ -219,11 +298,57 @@ export function sceneDetail(scene,surfaces){
       for(const item of cell.items)if(near(item.sphere))visit(item.mesh)
     }
   }
+  // Keep recent ground around the eye. A full aerial view may require
+  // more than this target, so only reclaim tiles outside the current pass.
+  const recent=new Map(),groundBudget=(mobile?12:48)*1024*1024
+  let resident=0
+  function touchGround(mesh){
+    const {position,normal}=mesh.geometry.attributes
+    const bytes=position.array.byteLength+normal.array.byteLength
+    if(!recent.delete(mesh))resident+=bytes
+    recent.set(mesh,bytes)
+  }
+  function trimGround(){
+    if(resident<=groundBudget)return
+    for(const [mesh,bytes] of recent){
+      if(mesh.visible&&mesh.parent.visible)continue
+      mesh.userData.retire()
+      recent.delete(mesh)
+      resident-=bytes
+      if(resident<=groundBudget)break
+    }
+  }
+  function* visibleGround(eye,scale){
+    for(const [group,patches] of groundBlocks){
+      group.visible=view.intersectsSphere(group.userData.groundBounds)
+      if(!group.visible)continue
+      group.userData.horizonOnly=!!eye&&nearest(eye,group.userData.groundBounds)*scale>=2300
+      yield* patches
+    }
+  }
+  const terrainBox=new T.Box3()
+  function updateBounds(tile){
+    const {mesh}=tile
+    terrainBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld)
+    terrainBox.getBoundingSphere(tile.sphere)
+    tile.low=terrainBox.min.y
+    tile.high=terrainBox.max.y
+    tile.revision=mesh.userData.revision
+  }
   function update(camera,modelVisible,pixels,range,casting,shadowView){
     const eye=camera.position
     if(mobile)boxes.travel(eye)
     if(!modelVisible){
-      if(lastScale!=null)for(const {mesh,levels} of tiles)groundDetail(mesh,levels,0)
+      camera.updateMatrixWorld()
+      view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      for(const tile of visibleGround()){
+        const {mesh,levels}=tile
+        mesh.visible=view.intersectsObject(mesh)
+        if(!mesh.visible)continue
+        groundDetail(mesh,levels,0)
+        touchGround(mesh)
+      }
+      trimGround()
       surfaces?.clear()
       boxes.clear()
       plants.clear()
@@ -250,7 +375,14 @@ export function sceneDetail(scene,surfaces){
     const moved=!eye.equals(prior)||!camera.quaternion.equals(attitude)
     let far=camera.far,fog=scene.fog.density/diagonal
     clip.copy(camera.projectionMatrix)
-    if(mobile&&near&&range<1&&moved&&far<28000){
+    // FogExp2 transmits less than one part in 1024 at this depth.
+    // Clip the selection frustum before touching terrain buffers. Keep
+    // the projection and atmospheric shading of the actual camera intact.
+    if(near&&range>=1&&scene.fog.density*far>2.65){
+      far=Math.ceil(2.65/scene.fog.density/64)*64
+      clip.elements[10]=-(far+camera.near)/(far-camera.near)
+      clip.elements[14]=-2*far*camera.near/(far-camera.near)
+    }else if(mobile&&near&&range<1&&moved&&far<28000){
       // Fast's fog horizon moves with altitude. Cull to the outer edge
       // of a band so a small climb can reuse the same visible streets.
       // The camera and rendered fog retain their exact distances.
@@ -258,6 +390,11 @@ export function sceneDetail(scene,surfaces){
       fog=2.3/(far*diagonal)
       clip.elements[10]=-(far+camera.near)/(far-camera.near)
       clip.elements[14]=-2*far*camera.near/(far-camera.near)
+    }
+    if(chunks.travel(eye,scale))lastScale=null
+    if(groundVersion!==terrainRevision){
+      groundVersion=terrainRevision
+      lastScale=null
     }
     const same=!changed&&near===lastNear&&scale===lastScale&&camera.zoom===lastZoom&&
       lens.equals(clip)&&Math.abs(lastFog-fog)<1e-12
@@ -272,12 +409,23 @@ export function sceneDetail(scene,surfaces){
     prior.copy(eye)
     attitude.copy(camera.quaternion)
     if(reuse)return cull&&hidden
-    if(near&&!walls){
+    // A distant wall can only improve rejection. Index nearby streets
+    // with a margin for walking, and skip the index above roof height.
+    // Extending the world in flight should never scan every Oxford wall.
+    const street=near&&(!mobile||eye.y-heightAt(eye.x,eye.z)<32)
+    const rebuild=street&&(!walls||wallOrigin.distanceToSquared(eye)>80**2)
+    if(rebuild){
       walls=occlusion()
-      for(const cell of allCells)for(const {mesh} of cell.items)walls.collect(mesh)
+      wallOrigin.copy(eye)
+      for(const cell of allCells){
+        if(cell.bounds.distanceToPoint(eye)>wallRadius)continue
+        for(const {mesh,sphere} of cell.items){
+          if(sphere.distanceToPoint(eye)<=wallRadius)walls.collect(mesh)
+        }
+      }
     }
-    if(changed||near!==lastNear||camera.zoom!==lastZoom||!eye.equals(last)||radius!==oldRadius||lift!==oldLift){
-      cull=near&&walls.update(camera,near,radius,lift)
+    if(rebuild||changed||near!==lastNear||camera.zoom!==lastZoom||!eye.equals(last)||radius!==oldRadius||lift!==oldLift){
+      cull=street&&walls.update(camera,near,radius,lift)
       lastZoom=camera.zoom
       // Lettering is generated lazily. Release pixels even if the street
       // has already gone out of view by the time we walk away from it.
@@ -304,16 +452,27 @@ export function sceneDetail(scene,surfaces){
     // A separate sun pass can reject whole districts outside the light's
     // projection. Keep the eye's distance bands for the remaining casters.
     if(shadowView)view.copy(shadowView)
+    // Estimate the largest possible projected diameter after atmospheric
+    // attenuation. Leave nearby geometry, fields and shadow casters alone.
+    const skyline=mobile&&near&&range===1
+    const focal=pixels*camera.projectionMatrix.elements[5]
     for(const cell of allCells){
       const cover=near||shadowView?coverage(cell.bounds):2
-      const active=cover!==0&&!(cull&&walls.hidden(eye,cell.bounds,cell.low,cell.high))
+      const depth=cover&&skyline?Math.max(0,nearest(eye,cell.bounds)):0
+      const optical=depth*fog
+      const active=cover!==0&&depth*scale*(1+optical*optical)<=cell.reach&&
+        !(cull&&walls.hidden(eye,cell.bounds,cell.low,cell.high))
       if(!active&&!cell.active)continue
       if(active!==cell.active)for(const group of cell.groups)group.visible=active
       cell.active=active
+      const minimumRadius=depth>1000 ? .75*depth*Math.exp(optical*optical)/focal : 0
       for(const item of cell.items){
         const {mesh,sphere,levels}=item
         mesh.visible=false
+        if(item.chunk&&!item.chunk.loaded)continue
         if(!active||shadowView&&!mesh.castShadow)continue
+        if(sphere.radius<minimumRadius&&!item.plant)continue
+        if(mesh.userData.horizonShape)mesh.geometry=nearest(eye,sphere)*landScale>750?mesh.userData.horizonShape:item.shape
         const span=cover===2?2:coverage(sphere)
         if(!span)continue
         if(near&&item.bounds&&!view.intersectsBox(item.bounds))continue
@@ -335,7 +494,7 @@ export function sceneDetail(scene,surfaces){
         mesh.visible=!cull||!walls.hidden(eye,sphere,item.low,item.high)
         if(!mesh.visible)continue
         item.inside=span===2&&!cull
-        if(mesh.userData.sign&&!mesh.material.map.isCanvasTexture)signs.add(item)
+        if(mesh.userData.sign&&mesh.userData.lazyTexture)signs.add(item)
         if(item.plant&&near&&range<=1)plants.add(item,camera,view,cull&&walls,radius)
         if(item.stream){
           boxes.touch(item)
@@ -349,25 +508,35 @@ export function sceneDetail(scene,surfaces){
     // Ground receives the sun shadow but never casts it. Only generate
     // its vertices for the colour view, including on shadow refreshes.
     if(shadowView)return
-    for(const tile of tiles){
+    for(const tile of visibleGround(pass&&eye,landScale)){
+      if(tile.revision!==tile.mesh.userData.revision)updateBounds(tile)
       const {mesh,levels,sphere,low,high}=tile
       const cover=coverage(sphere)
       mesh.visible=cover!==0&&!(cull&&walls.hidden(eye,sphere,low,high))
       if(!mesh.visible)continue
+      if(pass&&(mesh.parent.userData.horizonOnly||nearest(eye,sphere)*landScale>=2300)){
+        const horizon=levels.at(-1)
+        mesh.geometry.setDrawRange(horizon.start,horizon.count)
+        pass.include(mesh)
+        mesh.visible=false
+        continue
+      }
       if(mesh.userData.prepare){
         mesh.userData.prepare()
-        const box=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
-        box.getBoundingSphere(sphere)
-        tile.low=box.min.y
-        tile.high=box.max.y
+        updateBounds(tile)
         if(!coverage(sphere)){mesh.visible=false;continue}
       }
       const d=nearest(eye,sphere)*landScale
       groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover===1||cull)&&view,cull&&walls,eye)
+      touchGround(mesh)
       pass?.include(mesh)
     }
+    trimGround()
     return cull&&hidden
   }
-  attach(scene)
+  for(const _ of attach(scene)){}
+  for(const root of scene.children)if(root.userData.districts){
+    for(const group of root.children)for(const _ of attach(group)){}
+  }
   return update
 }

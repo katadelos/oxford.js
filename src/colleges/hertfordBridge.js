@@ -233,7 +233,7 @@ function front(f,west){
       const x=t=>.32+1.167*t,y=t=>8.9-.63*t*t*(3-2*t)
       const a=j/10,b=(j+1)/10
       f.beam(d*x(a),y(a),.074,d*x(b),y(b),.074,.108,light)
-      f.beam(d*x(a),y(a)+.078,.076,d*x(b),y(b)+.078,.091,lead)
+      f.beam(d*x(a),y(a)+.078,.076,d*x(b),y(b)+.078,.076,.091,lead)
     }
     f.cyl(d*.331,8.71,.128,.194,.194,.205,stone,20,0,pi/2)
     for(let j=0;j<25;j++){

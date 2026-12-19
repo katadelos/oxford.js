@@ -1,0 +1,94 @@
+import * as T from 'three'
+import {world,angle} from '../survey/southRoads.js'
+import {tow as jerichoTow,hayfieldTow} from '../survey/canalSurvey.js'
+import {towpath} from '../survey/canalBanks.js'
+import {heightAt} from '../landscape/terrain.js'
+import {workingLock} from './canalLocks.js'
+import {canalRoutes} from './canalRoutes.js'
+import {narrowboat,boatman} from './narrowboat.js'
+import {towHorse} from './towHorse.js'
+
+// Project the leader onto the surveyed horse road. Unhitch for a
+// bridge hole, a lock, or a bend where the line crosses the bank.
+const paths=[towpath,jerichoTow,hayfieldTow]
+function lead(p){
+  const c=Math.cos(p.angle),s=Math.sin(p.angle)
+  const a=p.a+35*c,b=p.b+35*s
+  if(b< -3330||b> -195)return
+  let best=100,horse
+  for(const line of paths)for(let i=1;i<line.length;i++){
+    const [u,v]=line[i-1],[U,V]=line[i],dx=U-u,dz=V-v
+    const t=((a-u)*dx+(b-v)*dz)/(dx*dx+dz*dz)
+    if(t<0||t>1)continue
+    const x=u+dx*t,z=v+dz*t,d=(a-x)**2+(b-z)**2
+    const dot=(c*dx+s*dz)/Math.hypot(dx,dz)
+    if(d>=best||d<23||Math.abs(dot)<.95)continue
+    best=d
+    horse={x,z,heading:Math.atan2(dz,dx)+(dot<0?Math.PI:0)}
+  }
+  return horse
+}
+const rope=new T.LineBasicMaterial({color:0xa48b63})
+function tow(scene){
+  const horse=towHorse()
+  const positions=new T.BufferAttribute(new Float32Array(27),3)
+  const line=new T.Line(new T.BufferGeometry().setAttribute('position',positions),rope)
+  line.frustumCulled=false
+  scene.add(horse.group,line)
+  const from=new T.Vector3(),to=new T.Vector3()
+  return (vessel,h,dt,speed)=>{
+    horse.group.visible=line.visible=!!h
+    if(!h)return
+    const [x,z]=world(h.x,h.z)
+    horse.group.position.set(x,heightAt(x,z)+.066,z)
+    horse.group.rotation.y=-angle-h.heading
+    horse.step(dt,speed)
+    horse.group.updateMatrixWorld(true)
+    horse.group.localToWorld(to.copy(horse.eye))
+    vessel.localToWorld(from.set(5.749,1.617,0))
+    for(let i=0;i<=8;i++){
+      const t=i/8
+      positions.setXYZ(i,from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t-1.17*t*(1-t),from.z+(to.z-from.z)*t)
+    }
+    positions.needsUpdate=true
+  }
+}
+const colours=['#275848','#973e30','#324c66','#653839']
+export function workingBoats(scene,material){
+  const routes=canalRoutes(),locks=routes.flatMap(r=>r.locks)
+  const gates=locks.map(l=>workingLock(scene,l,material))
+  const fleet=routes.flatMap(route=>route.boats.map((boat,i)=>{
+    const group=new T.Group()
+    narrowboat(group,colours[i%4],i%3!==1,true)
+    boatman(group,true)
+    scene.add(group)
+    return {group,boat,route}
+  }))
+  function frame(dt,camera){
+    const steps=Math.max(1,Math.ceil(dt/.25))
+    for(let i=0;i<steps;i++)for(const r of routes)r.update(dt/steps)
+    for(const render of gates)render()
+    for(const ship of fleet){
+      const {group,route,boat}=ship
+      const p=route.position(boat),[x,z]=world(p.a,p.b)
+      const distance=camera?(x-camera.x)**2+(z-camera.z)**2:0
+      group.visible=distance<750*750
+      if(group.visible){
+        group.position.set(x,p.y,z)
+        group.rotation.y=-angle-p.angle
+        group.updateMatrixWorld(true)
+      }
+      const horse=camera&&distance<230*230&&boat.speed>.05&&lead(p)
+      if(horse)ship.tow??=tow(scene)
+      ship.tow?.(group,horse,dt,boat.speed)
+    }
+  }
+  // Advance only this navigation, including competing traffic, to the
+  // next arrival. Never jump a vessel over the gates or through a queue.
+  function nextBoat(lock){
+    const route=routes.find(r=>r.locks.includes(lock))
+    for(let i=0;i<7200&&!lock.boat;i++)route.update(.25)
+  }
+  frame(0)
+  return {locks,frame,nextBoat}
+}

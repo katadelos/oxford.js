@@ -27,8 +27,10 @@ export const theatreViews=[
 // roof walk. Index the actual convex tread and deck outlines by metre.
 // Only an adjacent riser can be reached, in either direction.
 const cells=new Map()
+export const theatreDecks=[]
 const key=(x,z)=>Math.floor(x)+64*Math.floor(z)
 export function deck(points,y){
+  theatreDecks.push([points,y])
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
   const edges=points.map(([x,z],i)=>{
     const [u,v]=points[(i+1)%points.length]

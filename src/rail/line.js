@@ -1,4 +1,4 @@
-import {world} from '../survey/southRoads.js'
+import {onExtension} from './formation.js'
 
 // OS 25-inch mosaic (Jericho, Osney, Grandpont and wide plates). The
 // platform straight is the datum for both the track and the buildings.
@@ -10,6 +10,12 @@ export const centre=b=>-571.6+.196*b
 export const railLevel=-4.54,railHead=.256
 const haltSlope=Math.tan(.526),halt=b=>336.6+haltSlope*(b-1949)
 const axis=[
+  // OS 25-inch Wolvercot Junction to the Port Meadow crossings,
+  // EA DTM at the platform and near the two bridges. Keep the four
+  // running lines on the formation, west of the lock and the wharf.
+  [-2129,-3920,-4.02],[-1972,-3698,-4.14],[-1832,-3510,-4.26],
+  [-1678,-3327,-4.46],[-1549,-3171,-4.59],[-1423,-2990,-4.78],
+  [-1286,-2770,-4.96],[-1173,-2610,-5.19],
   [-1090,-2460,-5.36],[-1016,-2300,-5.39],[-934,-2100,-5.41],
   [-877,-1900,-5.48],[-840,-1750,-5.51],[-794,-1500,-5.57],
   [-768,-1340,-5.61],[-741,-1130,-5.66],[-720,-950,-5.71],
@@ -45,16 +51,21 @@ function alignment(points){
   }
 }
 export const formation=alignment(axis)
-const north=axis[0][1],south=axis.at(-1)[1]
+export const railNorth=axis[0][1]
+const north=railNorth,south=axis.at(-1)[1]
 export const branch=alignment([
-  [-1056,north,-5.36],[-996,-2300,-5.39],[-916,-2100,-5.41],
+  [-1289,north,2.27],[-1284,-3675,1.28],[-1259,-3580,.86],
+  [-1230,-3417,.49],[-1208,-3270,-.22],[-1175,-3080,-1.24],
+  [-1147,-2930,-2.07],[-1130,-2725,-2.44],[-1114,-2630,-3.26],
+  [-1056,-2460,-5.36],[-996,-2300,-5.39],[-916,-2100,-5.41],
   [-860,-1900,-5.48],[-823,-1750,-5.51],[-777,-1500,-5.57],
   [-750,-1340,-5.61],[-723,-1130,-5.66],[-698,-948,-5.71]
 ])
 
 // Keep field boundaries and randomly placed trees outside the cuttings.
 export function onRailway(a,b){
-  if(b<north||b>south||a< -1110||a>920)return false
+  if(onExtension(a,b))return true
+  if(b<north||b>south||a< -2150||a>920)return false
   const {x,slope}=formation(b)
   return Math.abs(a-x)<(b<950?13:10)*Math.hypot(1,slope)||
     b< -948&&Math.abs(a-branch(b).x-1.85)<10
@@ -81,28 +92,3 @@ export const mainLines=[
   road(b=>west(b)+11.1-3.7*ease(b,690,788),north,788),
   road(()=>0,north,-948,branch),road(b=>3.7*(1-ease(b,-1040,-948)),north,-948,branch)
 ]
-
-// Signed chainage in metres along the very same chords used for the
-// running rails. Zero is opposite the middle of the Down platform.
-const route=down.map(([a,b,h])=>{
-  const [x,z]=world(a,b)
-  return {x,z,y:h+railHead}
-})
-const lengths=[0]
-for(let i=1;i<route.length;i++){
-  const p=route[i-1],q=route[i]
-  lengths.push(lengths[i-1]+Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y))
-}
-const origin=lengths[-north/2]+103
-export const northEnd=-origin,southEnd=lengths.at(-1)-origin
-export function sample(distance){
-  const s=Math.max(0,Math.min(lengths.at(-1),origin+distance))
-  let i=0,j=lengths.length-1
-  while(j-i>1){
-    const mid=(i+j)>>1
-    if(s<lengths[mid])j=mid
-    else i=mid
-  }
-  const p=route[i],q=route[j],t=(s-lengths[i])/(lengths[j]-lengths[i])
-  return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t,z:p.z+(q.z-p.z)*t}
-}

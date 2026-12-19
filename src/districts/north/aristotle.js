@@ -9,6 +9,7 @@ import {heightAt} from '../../landscape/terrain.js'
 const a=-522,b=-1403.4,yaw=-.199,c=Math.cos(yaw),t=Math.sin(yaw)
 const brick='#94503c',blue='#534c4c',crown=-3.21
 const ends=[]
+export {ends as aristotleEnds}
 function profile(x){
   const u=Math.abs(x)
   if(u<6)return crown-.014*u*u

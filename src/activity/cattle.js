@@ -3,7 +3,7 @@ import {placed} from '../core/placement.js'
 import {world} from '../survey/southRoads.js'
 import {heightAt} from '../landscape/terrain.js'
 
-const grazers=[]
+const grazers=new Set()
 export function graze(time,eye){
   for(const animal of grazers){
     const d=(animal.x-eye.x)**2+(animal.z-eye.z)**2
@@ -123,6 +123,7 @@ export function cow(s,x,z,yaw,seed,grazePhase){
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const mesh=new T.Mesh(geometry,material)
+  mesh.userData.cow=[x,z,yaw,seed,grazePhase]
   mesh.scale.setScalar(size)
   mesh.castShadow=mesh.receiveShadow=true
   if(pasture){
@@ -168,7 +169,9 @@ export function cow(s,x,z,yaw,seed,grazePhase){
       }
     }
     pose(0)
-    grazers.push({x:X,z:Z,pose,next:0})
+    const animal={x:X,z:Z,pose,next:0}
+    grazers.add(animal)
+    geometry.addEventListener('dispose',()=>grazers.delete(animal))
   }
   g.add(mesh)
   g.obstacle(.134*size,0,2.09*size,.712*size)

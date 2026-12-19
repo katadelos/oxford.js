@@ -57,7 +57,7 @@ def build(data):
     pieces = {(x, z): (n, k) for x, z, n, k in data["cells"]}
     polygons = [np.array(p) for p in data["outlines"] if all(None not in xy for xy in p)]
     points = np.vstack(polygons)
-    plates = [p for p in data["plates"] if p[0] != "wide"]
+    plates = [p for p in data["plates"] if p[0] not in ("wide", "vale", "woodstock", "kidlington")]
     bounds = [(x, z, x + w, z + h) for _, x, z, w, h in plates]
     bounds.extend((x * 25, z * 25, x * 25 + 25, z * 25 + 25) for x, z in pieces)
     bounds.append((*points.min(0), *points.max(0)))

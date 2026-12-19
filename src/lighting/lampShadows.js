@@ -38,7 +38,7 @@ export function lampShadows(scene,air,lamps,renderer){
   air.movingFaces={value:movingFaces}
 
   const eye=new T.PerspectiveCamera(2*Math.atan(extent)*180/Math.PI,1,near,far)
-  const street=new T.Scene(),people=new T.Scene(),casters=[],moving=[]
+  const street=new T.Scene(),people=new T.Scene(),casters=new Set(),moving=[]
   const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere(undefined,11)
   const cache=Array(slots).fill(null)
   renderer.domElement.addEventListener('webglcontextrestored',()=>{
@@ -88,7 +88,28 @@ export function lampShadows(scene,air,lamps,renderer){
     }else{
       if(!mesh.boundingSphere&&!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
       const bounds=(mesh.boundingSphere||mesh.geometry.boundingSphere).clone().applyMatrix4(mesh.matrixWorld)
-      casters.push({mesh,bounds})
+      casters.add({mesh,bounds})
+    }
+  }
+  function remove(nodes){
+    for(const caster of casters){
+      if(!nodes.has(caster.mesh))continue
+      casters.delete(caster)
+      if(!caster.batches)continue
+      for(const batch of caster.batches){
+        if(!batch)continue
+        const users=batch.userData.users
+        users.delete(caster.mesh)
+        if(users.size){
+          if(batch.geometry===caster.mesh.geometry)batch.geometry=users.values().next().value.geometry
+        }else{
+          const key=batch.geometry.attributes.position
+          const list=shapes.get(key)
+          list.splice(list.indexOf(batch),1)
+          if(!list.length)shapes.delete(key)
+          batch.dispose()
+        }
+      }
     }
   }
   function drawStreet(row,face){
@@ -153,6 +174,7 @@ export function lampShadows(scene,air,lamps,renderer){
       if(batch.layers.isEnabled(layer)&&batch.geometry.index===geometry.index&&batch.material===customDepthMaterial&&batch.matrix.equals(mesh.matrixWorld))return batch
     }
     const batch=new T.InstancedMesh(geometry,customDepthMaterial,32)
+    batch.userData.users=new Set()
     batch.layers.set(layer)
     batch.instanceMatrix.setUsage(T.StreamDrawUsage)
     batch.matrixAutoUpdate=false
@@ -185,6 +207,7 @@ export function lampShadows(scene,air,lamps,renderer){
   }
   function collectLocal(caster,lamp){
     const {mesh}=caster
+    if(mesh.isInstancedMesh&&!mesh.instanceMatrix.count)return
     const limits=caster.limits??=boundsFor(mesh)
     const batches=caster.batches??=[]
     // Each rigid face batch has a camera layer. Terrain-following
@@ -204,7 +227,11 @@ export function lampShadows(scene,air,lamps,renderer){
           const radius=f<2?w:f<4?h:d
           if(depth-radius>far||depth+radius<near||side>extent*(depth+radius))continue
         }
-        const batch=batches[f]??=staticBatch(mesh,rigid?f+1:0)
+        if(!batches[f]){
+          batches[f]=staticBatch(mesh,rigid?f+1:0)
+          batches[f].userData.users.add(mesh)
+        }
+        const batch=batches[f]
         if(!batch.count)street.add(batch)
         append(batch,matrix.elements,0)
       }
@@ -334,7 +361,7 @@ export function lampShadows(scene,air,lamps,renderer){
     renderer.autoClear=clear
     renderer.shadowMap.needsUpdate=update
   }
-  return {select,render,extend}
+  return {select,render,extend,remove}
 }
 
 // Convert the eight points on the shadow filter disc to atlas UV offsets

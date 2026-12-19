@@ -21,12 +21,14 @@ const crossings=[
   [1387,402,1395,419,1.92,.37]
 ]
 const decks=[]
+export {decks as cherwellDecks}
+const profile=(u,d,y,Y,rise)=>y+(Y-y)*u/d+4*rise*u*(d-u)/(d*d)
 const ground=(x,z)=>heightAt(...world(x,z))
 export function cherwellDeck(a,b){
   if(a<1170||a>1660||b< -168||b>421)return null
-  for(const {x,z,d,c,t,w,top} of decks){
+  for(const {x,z,d,c,t,w,y,Y,rise} of decks){
     const u=(a-x)*c+(b-z)*t
-    if(u>=0&&u<=d&&Math.abs((b-z)*c-(a-x)*t)<w/2)return top(u)
+    if(u>=0&&u<=d&&Math.abs((b-z)*c-(a-x)*t)<w/2)return profile(u,d,y,Y,rise)
   }
   return null
 }
@@ -83,8 +85,8 @@ function footbridges(s){
     const d=Math.hypot(X-x,Z-z),c=(X-x)/d,t=(Z-z)/d
     const base=s.level(x,z),p=placed(base,x,z,Math.atan2(-t,c),-base.height)
     const y=ground(x,z)+.095,Y=ground(X,Z)+.095
-    const top=u=>y+(Y-y)*u/d+4*rise*u*(d-u)/(d*d)
-    decks.push({x,z,d,c,t,w,top})
+    const top=u=>profile(u,d,y,Y,rise)
+    decks.push({x,z,d,c,t,w,y,Y,rise})
     if(style){
       style(p,d,w,top)
       continue
@@ -215,7 +217,7 @@ function planting(s){
 
 // Find the shore on the actual triangulated land. At confluences an
 // offset from the survey line alone would plant reeds across open water.
-function margins(s){
+function* margins(s){
   const sedge={colour:'#717b40',height:.39,priority:4}
   const mud={colour:'#817353',height:.026,priority:5}
   function bank(line,width,water){
@@ -256,16 +258,22 @@ function margins(s){
       finish()
     }
   }
-  for(const line of channels)bank(line,p=>p[2],()=>level)
+  for(const line of channels){
+    bank(line,p=>p[2],()=>level)
+    yield
+  }
   for(const {points,width,level} of reaches){
+    yield
     if(points.some(([x,z])=>x>1100&&z> -310&&z<470))bank(points,([,,w=width])=>w/2,level)
   }
 }
 
-export function magdalenLandscape(s){
+export function* magdalenLandscape(s){
   footbridges(s)
+  yield
   planting(s)
-  margins(s)
+  yield
+  yield* margins(s)
   for(const [line,w] of grovePaths)path(line,w)
   // Plots 1033, 1037 and 1048. Keep the recreation grounds open.
   for(const outline of [

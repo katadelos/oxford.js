@@ -1,0 +1,351 @@
+import {run,face,shell,pitch,passage,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../central/highSouthStone.js'
+import {path,parcel,gravel} from '../../landscape/cover.js'
+
+// Witney West End c.1910. OS 25-inch SP3510 / SP3510SE and EA
+// 1 m surface minus terrain model. Preserve changes in bearing at
+// the junction and the break between groups at the two factories.
+// Unknown bays, lights, ironwork and yard uses are interpretations.
+const rubble='#bdad92',dress='#c9b99c',stucco='#e2d9c6',honey='#bca282'
+const roof='#817563',rust='#94573f',oak='#553e32',green='#3e584a',iron='#333438'
+
+// Caps on a timber lintel for the early cross windows, segmental
+// heads on the C19 factory. Coordinates measured from the front.
+function cross(f,x,y,w,segment=false){
+  opening(f,x,y,w,1.46,2,2,segment?iron:trim)
+  if(segment){
+    arch(f,x,y+.75,w/2+.06,.2,.138,.166,rust)
+    f.box(x,y+.954,.14,.19,.26,.218,dress)
+  }else f.box(x,y+.82,.079,w+.36,.173,.197,oak)
+}
+
+function attic(f,x,h,c,hoist=false){
+  const w=hoist?2.33:1.62
+  const t=face(f,x,hoist?.08:-.62)
+  t.box(0,h+.61,-1,w,1.57,2.04,c)
+  pitch(face(t,0,-1.06,pi/2),0,h+1.39,0,2.34,w+.19,.69,roof,c)
+  if(!hoist){
+    opening(t,0,h+.63,1.15,1.09,2,1,trim)
+    return
+  }
+  t.box(0,h+.39,.113,1.46,2.02,.149,oak)
+  for(const k of sides)t.box(0,h+.42+k*.69,.204,1.51,.118,.071,iron)
+  t.box(0,h+1.57,1.12,.18,.21,2.32,oak)
+  t.beam(0,h+1.36,.17,0,h+1.49,1.92,.11,iron)
+  t.box(0,h+.81,2.13,.047,1.54,.047,iron)
+}
+
+function gate(f,x,w){
+  const width=Math.min(2.91,w-.36)
+  for(const k of sides){
+    f.box(x+k*width/4,1.23,.05,width/2-.036,3.22,.097,oak)
+    for(const y of [.53,2.39])f.box(x+k*width*.36,y,.133,width*.27,.093,.087,iron)
+  }
+  f.box(x,2.98,.06,width+.38,.26,.241,oak)
+}
+
+// One survey line per plot. Keys are door, hooded entrance, sash,
+// cross window, tripartite sash, plank gate or open cart passage.
+function house(a,b,A,B,d,h,r,order,c=rubble,dormers=[],slates=roof){
+  const f=run(-a,-b,-A,-B)
+  if(order==='a'){
+    passage(f,d,h,f.w*.386,2.53,.51,c)
+    pitch(f,0,h,-d/2,f.w,d,r,slates,c)
+    sash(f,0,h-1.19,1.13,1.34,2)
+    return f
+  }
+  const rear=shell(f,d,h,r,c,slates)
+  const step=f.w/order.length
+  for(let j=0;j<order.length;j++){
+    const x=step*(j-(order.length-1)/2),key=order[j]
+    const w=Math.min(step*.61,1.34)
+    if(key==='d'||key==='p'){
+      door(f,x,1.03,2.39,c===stucco?green:oak)
+      if(key==='p'){
+        pediment(f,x,2.71,1.92,.39)
+        for(const k of sides)f.box(x+k*.68,2.39,.34,.12,.36,.5,trim)
+      }
+    }else if(key==='g')gate(f,x,step)
+    else if(key==='t')opening(f,x,1.61,Math.min(step-.41,2.11),1.87,3,3,trim)
+    else if(key==='c')cross(f,x,1.51,w+.11)
+    else sash(f,x,1.58,w,1.71,3)
+    if(key==='c'||order==='ccdc')cross(f,x,h-1.18,w)
+    else sash(f,x,h-1.21,w,1.46,2)
+    if(h>7.69)sash(f,x,4.29,w,1.58,2)
+    if(j===0)door(rear,x,1.02,2.28,oak)
+    else opening(rear,x,1.51,1.24,1.27,2,1)
+    opening(rear,x,h-1.28,1.13,1.26,2,1)
+  }
+  for(const u of dormers)attic(f,u*f.w,h,c)
+  f.box(0,h-.113,.138,f.w,.121,.157,iron)
+  f.box(f.w/2-.214,h*.5,.123,.104,h,.116,iron)
+  stack(f,-f.w/2+.59,h+r-.36,-d/2,f.w>9?3:2,rust)
+  if(f.w>11)stack(f,f.w/2-.62,h+r-.43,-d/2,2,rubble)
+  return f
+}
+
+// NHLE 1211899. Four openings across the Court Inn, the hood on
+// consoles and the C19 coach house at the back. Omit C20 render.
+function courtInn(){
+  const f=run(-15114.88,-3832.64,-15100.75,-3845.29)
+  shell(f,7.33,6.28,3.16,rubble,roof)
+  for(const x of [-6.78,-2.16,2.58,6.97]){
+    sash(f,x,4.67,1.23,1.65,2)
+    if(x===2.58){
+      door(f,x,1.19,2.64,green)
+      f.box(x,2.95,.46,2.33,.17,1.08,trim)
+      for(const k of sides){
+        f.box(x+k*.81,2.51,.19,.21,.76,.31,dress)
+        f.beam(x+k*.81,2.26,.19,x+k*.81,2.85,.81,.19,trim)
+      }
+    }else opening(f,x,1.65,2.39,1.89,3,2,trim)
+  }
+  for(const x of [-8.82,-.44,8.78])stack(f,x,8.96,-3.66,3,rust)
+  f.sign('COURT INN',-2.16,3.19,.125,4.02,.55,green,trim)
+  // The return narrows behind the inn. Its axis and the coach
+  // house are independent of the main front and enclose a court.
+  house(15098.32,3845.98,15097.01,3855.51,6.58,5.54,2.74,'ds',dress)
+  house(15114.18,3847.22,15121.53,3855.72,6.97,5.09,2.41,'cds')
+  const coach=run(-15122.19,-3859.58,-15115.97,-3867.43)
+  shell(coach,5.84,4.51,2.19,rubble,slate)
+  for(const x of [-2.44,2.44]){
+    gate(coach,x,3.47)
+    opening(coach,x,3.74,.96,.79,2,1)
+  }
+  parcel([[-15103,-3847],[-15113,-3851],[-15119,-3859],[-15113,-3866],[-15097,-3858]],gravel)
+}
+
+function south(){
+  courtInn()
+  // The gates interrupt the row on the rise. Nos.13 and 15
+  // (NHLE 1213885 and 1288842) stand on the next pair of plots.
+  house(15104.38,3873.79,15112.46,3881.47,7.61,5.37,2.69,'dsc')
+  house(15112.52,3881.52,15120.61,3889.28,7.21,5.21,2.72,'dssd',dress)
+  house(15120.67,3889.34,15127.06,3895.71,8.01,5.52,2.94,'cd',rubble,[0])
+  house(15127.13,3895.78,15130.04,3898.68,7.23,5.59,2.87,'a')
+  house(15130.11,3898.75,15134.57,3903.19,7.63,5.51,2.77,'ds',dress)
+  const inn=house(15134.65,3903.27,15144.04,3912.59,8.51,5.77,2.83,'ss',stucco,[-.247,.247])
+  door(inn,0,1.11,2.49,oak)
+  inn.box(-4.38,3.94,.82,.075,.094,1.84,iron)
+  inn.box(-4.38,3.31,1.33,.11,1.03,.83,green)
+  house(15144.17,3912.72,15151.11,3919.04,7.72,5.63,2.54,'dss',rubble)
+  house(15151.23,3919.14,15160.42,3926.64,6.92,5.67,2.82,'csd',dress)
+  house(15160.55,3926.75,15170.32,3934.73,7.17,5.48,2.69,'dssd',stucco,[],slate)
+  house(15170.44,3934.83,15182.88,3945.02,8.43,6.04,3.13,'ssdss',rubble,[-.33,0,.33])
+  house(15182.97,3945.1,15191.39,3952.0,8.11,5.89,2.91,'sds',dress)
+  house(15191.49,3952.08,15203.36,3962.44,7.18,5.48,2.75,'dcsdc')
+  // No.31, NHLE 1213900, SP35787 10474. Off-centre gable,
+  // hooded plank entrance to the yard and the deep T-plan wing.
+  const tavern=house(15203.48,3962.54,15219.97,3975.79,8.41,5.87,3.14,'gtdts',rubble,[-.29,.02])
+  const end=face(tavern,tavern.w*.39,.65)
+  end.box(0,2.32,-.49,4.15,7.23,.98,dress)
+  pitch(face(end,0,-2.06,pi/2),0,5.94,0,4.3,4.42,2.68,roof,dress)
+  for(const y of [1.61,4.74])cross(end,0,y,1.72)
+  house(15220.03,3975.86,15227.56,3983.1,6.92,5.46,2.71,'cds',dress)
+  const no35=house(15227.73,3983.26,15234.24,3989.12,7.65,5.26,2.66,'ss',stucco)
+  door(no35,0,1.09,2.47,green)
+  no35.box(0,2.77,.38,1.84,.18,.86,trim)
+  for(const k of sides)no35.beam(k*.72,2.31,.21,k*.72,2.67,.69,.156,dress)
+  house(15234.31,3989.18,15239.91,3994.26,6.43,5.53,2.72,'dc')
+  house(15240.06,3994.4,15248.81,4000.86,8.41,5.47,2.68,'dssd',dress)
+  house(15248.91,4000.93,15257.44,4007.23,8.45,5.33,2.77,'dcs',rubble,[-.29,.27])
+  house(15257.53,4007.3,15263.9,4011.49,6.73,5.07,2.41,'cddc')
+  house(15264.06,4011.57,15274.93,4017.29,6.21,5.17,2.58,'cddc')
+  house(15275.27,4017.6,15278.23,4018.65,5.82,5.17,2.58,'a')
+  house(15278.36,4018.7,15287.61,4022.0,6.71,5.28,2.61,'sds',dress)
+}
+function north(){
+  house(15119.83,3912.2,15106.64,3901.76,6.78,5.96,2.83,'sdsds',dress)
+  house(15123.12,3914.8,15119.92,3912.27,6.92,5.96,2.83,'a',dress)
+  house(15133.18,3923.58,15123.19,3914.86,7.71,5.81,2.72,'dssd',stucco)
+  house(15140.45,3929.98,15133.25,3923.64,8.09,5.41,2.94,'dsc',rubble,[0])
+  house(15143.43,3932.61,15140.52,3930.05,7.88,5.39,2.96,'a')
+  house(15159.98,3944.9,15143.59,3932.75,8.43,5.78,2.99,'tsdst',dress,[-.34,.34])
+  house(15167.14,3950.67,15160.07,3944.97,6.54,5.38,2.67,'dss',stucco)
+  house(15175.9,3958.49,15167.21,3950.73,6.96,5.62,2.77,'sdg')
+  house(15184.39,3966.06,15176.01,3958.58,9.43,5.89,3.03,'sds',dress,[0])
+  house(15191.74,3972.62,15184.49,3966.15,9.61,5.75,3.14,'dcs')
+  house(15208.83,3985.51,15196.98,3976.75,6.64,5.33,2.48,'sdcs',rubble,[-.26,.26])
+  house(15219.72,3993.4,15208.97,3985.61,6.76,5.37,2.63,'dssd',dress)
+  house(15229.78,4000.6,15219.79,3993.45,6.31,5.41,2.62,'dsd',rubble)
+  house(15236.94,4005.67,15229.93,4000.7,6.67,5.73,2.56,'sds',stucco)
+  house(15245.86,4011.99,15237.06,4005.76,6.73,5.52,2.58,'dssd')
+  house(15255.84,4018.86,15245.99,4012.09,6.62,5.65,2.69,'sds',dress,[-.28,.28])
+  // Stucco and keyed lintels on 58. Five-window range and single
+  // dormer on 64. NHLE 1213784, 1213786 and 1213788 (72).
+  const n=house(15272.07,4028.3,15256.03,4018.99,7.19,5.92,2.86,'tdst',stucco,[-.32,.31])
+  for(const u of [-.375,-.125,.125,.375]){
+    arch(n,n.w*u,5.57,.79,.19,.129,.112)
+    n.box(n.w*u,5.76,.132,.22,.29,.19,dress)
+  }
+  house(15292.39,4035.69,15276.52,4029.31,8.04,5.81,2.86,'tspst',stucco,[0])
+  house(15297.17,4038.09,15292.51,4035.76,8.04,5.73,2.91,'a',stucco)
+  house(15314.26,4046.62,15297.28,4038.14,9.52,6.07,3.02,'cssdss',dress,[-.27,.26])
+  house(15319.44,4050.21,15314.41,4046.71,6.57,5.21,2.58,'cd')
+  house(15332.83,4059.68,15319.51,4050.29,7.51,5.45,2.71,'dcsdc',rubble)
+  house(15340.3,4065.41,15332.91,4059.77,8.71,5.72,2.93,'dsd',dress,[-.29,.29])
+  house(15345.85,4069.6,15340.4,4065.5,8.63,5.61,2.97,'dc')
+}
+
+// NHLE 1213992 No.55, SP35694 10503. Witney Wool Trail (2019),
+// stop 23 photograph looking through the plank gates. The way
+// runs under the right bay, between the two rows to the factory.
+function blankets(){
+  const mill=house(15287.72,4022.06,15302.71,4027.61,7.68,6.19,3.14,'ccdc',stucco)
+  attic(mill,1.77,6.19,stucco,true)
+  const entry=run(-15302.72,-4027.61,-15307.32,-4029.43)
+  const depth=7.68
+  for(const k of sides){
+    const x=k*(entry.w/2-.25)
+    entry.box(x,.89,-depth/2,.5,4.89,depth,stucco)
+    entry.block(x,-depth/2,.5,depth)
+    // Full-height timber leaves folded back against each cheek.
+    entry.box(x-k*.33,1.55,-1.13,.115,3.27,1.96,oak)
+    for(const y of [.51,2.72])entry.box(x-k*.406,y,-1.13,.071,.094,1.88,iron)
+  }
+  entry.box(0,4.76,-depth/2,entry.w,2.86,depth,stucco)
+  for(let j=0;j<5;j++)entry.box(0,3.31,-j*1.85,entry.w,.29,.32,oak)
+  pitch(entry,0,6.19,-depth/2,entry.w,depth,3.14,roof,stucco)
+  cross(entry,0,4.86,1.42)
+  path([[-15303,-4034],[-15305,-4028],[-15309,-4019],[-15315,-4007],[-15322,-3996]],3.37)
+  parcel([[-15314,-4019],[-15305,-4016],[-15313,-3992],[-15327,-3999]],gravel)
+
+  // The separate three-storey building is beyond the two long
+  // ranges. Highest openings under timber, iron jib at loft level.
+  const f=run(-15322.74,-3971.28,-15308.05,-3990.93)
+  const rear=shell(f,6.17,8.94,2.56,rubble,slate)
+  for(const elevation of [f,rear]){
+    for(let j=0;j<4;j++){
+      const x=(j-1.5)*f.w/4
+      for(const h of [1.61,4.53,7.48]){
+        if(j===1&&elevation===f&&h>3){
+          f.box(x,h-.11,.08,1.71,2.41,.18,oak)
+          for(const k of sides)f.box(x,h-.11+k*.88,.19,1.72,.09,.083,iron)
+          if(h>7){
+            f.box(x,8.83,1.22,.113,.163,2.64,iron)
+            f.beam(x,7.69,.15,x,8.76,2.43,.097,iron)
+            f.box(x,7.11,2.44,.039,3.39,.039,iron)
+          }
+        }else cross(elevation,x,h,1.79,h<7)
+      }
+    }
+  }
+  for(const k of sides){
+    const gable=face(f,k*f.w/2,-3.085,k*pi/2)
+    for(const y of [1.61,4.53,7.48])for(const x of [-1.43,1.43])cross(gable,x,y,1.52,y<7)
+    opening(gable,0,9.77,1.32,1.13,2,1)
+  }
+  const wing=run(-15307.42,-3992.39,-15302.97,-4003.54)
+  shell(wing,5.86,5.82,2.69,rubble,roof)
+  const upper=run(-15302.94,-4003.63,-15298.07,-4015.82)
+  shell(upper,5.86,5.82,2.69,rubble,roof)
+  for(const side of [wing,upper]){
+    for(const u of [-.33,0,.33]){
+      if(side===upper&&!u)door(side,0,1.58,2.35,oak)
+      else cross(side,u*side.w,1.62,1.57,true)
+      cross(side,u*side.w,4.47,1.42,true)
+    }
+    attic(side,0,5.82,rubble)
+  }
+  // Outbuilding with a loft reached from external stone steps.
+  const loft=run(-15314.32,-4022.89,-15320.35,-4010.53)
+  shell(loft,5.52,5.73,2.51,rubble,roof)
+  const store=run(-15320.41,-4010.41,-15326.82,-3997.69)
+  shell(store,5.54,5.54,2.41,rubble,roof)
+  for(const x of [-4.64,0,4.64]){
+    if(!x)gate(store,x,3.4)
+    else cross(store,x,1.54,1.51,true)
+    cross(store,x,4.23,1.42,true)
+  }
+  for(const x of [-5.43,4.83]){
+    cross(loft,x,1.54,1.51,true)
+    cross(loft,x,4.35,1.47,true)
+  }
+  door(loft,-2.17,1.36,2.26,oak)
+  loft.box(-3.23,3.89,.084,1.61,2.02,.17,oak)
+  loft.box(-3.23,2.77,.8,2.15,.26,1.69,dress)
+  for(let j=0;j<15;j++){
+    const x=-2.02+j*.312,h=2.89-j*.191
+    loft.box(x,h-.104,.79,.326,.226,1.61,dress)
+    loft.box(x,h/2-.55,1.41,.331,h+1.04,.38,rubble)
+  }
+  loft.obstacle(-.95,.85,6.56,1.61)
+  loft.beam(-2.16,3.72,1.55,2.53,.81,1.55,.072,iron)
+  for(let j=0;j<7;j++)loft.box(-2.13+.746*j,3.25-.456*j,1.55,.061,.98,.061,iron)
+  path([[-15322,-3996],[-15328,-3988],[-15336,-3984]],2.53)
+}
+
+function upperEnd(){
+  // No.57, NHLE 1214003, and the cottages right up to the lane.
+  house(15307.46,4029.54,15321.41,4036.99,7.12,5.83,2.87,'sgds',rubble,[-.32,.3])
+  house(15321.61,4037.12,15328.21,4041.19,6.27,5.32,2.62,'cd',dress)
+  house(15328.27,4041.22,15336.47,4047.69,6.58,5.61,2.77,'dss')
+  house(15336.56,4047.74,15344.07,4053.47,7.04,5.51,2.63,'ds',dress)
+  house(15344.22,4053.6,15354.67,4062.62,6.51,5.14,2.61,'dcdc')
+  house(15354.74,4062.69,15365.53,4071.34,5.61,5.22,2.57,'cddc',honey)
+  house(15365.61,4071.4,15377.89,4077.81,6.21,5.35,2.85,'cdsd',rubble)
+  // NHLE 1213978, BLB 115681 viewed from the north-west.
+  // No.75 faces the street, 77 returns down the footpath.
+  house(15378.04,4077.88,15385.32,4080.59,5.12,5.19,2.51,'ds',dress,[],slate)
+  const corner=run(-15385.41,-4080.63,-15391.57,-4082.83)
+  shell(corner,6.45,5.31,3.48,rubble,roof)
+  door(corner,-1.97,1.04,2.22,oak)
+  cross(corner,.17,1.43,1.32)
+  opening(corner,0,4.12,.97,1.15,2,1)
+  attic(corner,0,5.31,rubble)
+  for(const k of sides)stack(corner,k*2.47,8.16,-3.22,2,rubble)
+  const back=house(15393.28,4076.6,15396.21,4067.35,5.83,5.21,2.94,'dcs',rubble,[-.19])
+  back.box(0,.12,.041,back.w,.76,.132,dress)
+}
+
+// SP3510, the backs on the valley slope. Short independent runs
+// follow party walls and the changes in roof level on the EA DSM.
+function ranges(){
+  for(const [x,z,X,Z,d,h,r] of [
+    [15125.1,3882.1,15131.3,3873.3,5.17,4.51,2.34],
+    [15131.4,3873.2,15138.6,3862.3,4.41,3.82,2.02],
+    [15137.3,3893.1,15144.9,3882.8,5.59,4.92,2.54],
+    [15145,3882.7,15153.2,3870.9,5.47,4.37,2.32],
+    [15153.3,3870.8,15159.6,3861.4,5.51,3.73,2.01],
+    [15146.4,3902.8,15154.4,3893.5,5.28,4.42,2.12],
+    [15154.8,3910.6,15162.4,3902.3,5.59,4.29,2.38],
+    [15173.1,3926.7,15180.9,3916.8,5.17,4.19,2.17],
+    [15189.4,3938,15197.5,3927.8,5.41,4.49,2.38],
+    [15197.6,3927.7,15203.3,3920.1,5.37,4.17,2.15],
+    [15204.7,3952.2,15214.1,3940,5.35,3.43,2.09],
+    [15216.3,3962.1,15226.4,3948.5,5.49,4.78,2.19],
+    [15226.5,3948.4,15232.5,3940.1,5.38,4.44,2.14],
+    [15234,3977,15241.4,3962.2,6.18,4.16,2.28],
+    [15255.2,3992.81,15260.7,3984.7,6.38,4.16,2.1],
+    [15260.8,3984.5,15268.3,3972.6,6.33,3.61,2.03],
+    [15271.2,4002.2,15278.3,3990.1,3.37,3.21,1.85],
+    [15278.4,3990,15282.4,3982.4,3.34,3.13,1.67],
+    [15340.4,4040.2,15348.5,4030.5,3.24,3.46,1.79],
+    [15124.7,3929.3,15118.5,3937.3,5.12,4.71,2.22],
+    [15137,3941.4,15131,3950,4.23,4.19,2.13],
+    [15189,3983.8,15185.3,3988,4.71,4.57,2.14],
+    [15215,3999,15210,4006,6.09,4.47,2.55],
+    [15271,4041,15265,4051,6.27,4.76,2.52],
+    [15302.5,4057.7,15296.5,4067.8,5.3,5.46,2.91],
+    [15296.4,4067.9,15292.7,4074.3,5.32,4.36,2.18],
+    [15340.71,4074.3,15333.61,4086.3,7.08,5.14,2.57],
+    [15333.52,4086.41,15323.94,4103.21,6.21,4.89,2.56]
+  ]){
+    const f=run(-x,-z,-X,-Z)
+    shell(f,d,h,r,rubble,h<4?slate:roof)
+    const n=Math.max(2,Math.round(f.w/4.38))
+    for(let i=0;i<n;i++){
+      const u=((i+.5)/n-.5)*f.w
+      if(!i||h<4)door(f,u,1.77,2.27,oak)
+      else opening(f,u,1.52,1.21,1.18,2,1)
+      if(h>4)opening(f,u,h-.96,.98,1.06,2,1)
+    }
+  }
+}
+
+export function witneyWestEnd(){
+  south()
+  north()
+  blankets()
+  upperEnd()
+  ranges()
+}
