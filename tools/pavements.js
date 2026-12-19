@@ -220,10 +220,14 @@ function findings(samples,places){
   }).sort(({issue:a},{issue:b})=>b.score-a.score||(a.walkerGap??1)-(b.walkerGap??1)||b.depth-a.depth)
 }
 
-function geometry(places){
-  return {plates,streets,
+function atlasPlan(places){
+  return {plates,
     places:places.map(([name,x,z])=>[name,...grid(x,z)]),
-    outlines:outlines.map(poly=>poly.map(p=>grid(...p))),
+    outlines:outlines.map(poly=>poly.map(p=>grid(...p)))}
+}
+
+function geometry(places){
+  return {...atlasPlan(places),streets,
     flags:flags.map(f=>[...grid(f.x,f.z),Math.atan2(f.s,f.c)+angle,f.length,f.width,f.side])
   }
 }
@@ -248,6 +252,7 @@ export function survey(scene,routes,places,elevation){
       case 'json':return report??=pavements(clearance(scene),routes,places,elevation)
       case 'geometry':return plan??=geometry(places)
       case 'complexity':return {...data('geometry'),...complexity(scene)}
+      case 'atlas':return {...atlasPlan(places),...complexity(scene,true)}
       case 'survey':return {plates,streets,outlines:outlines.map(poly=>poly.map(p=>grid(...p))),...agent.agentSurvey(scene,elevation),
         places:places.map(([name,x,z,h,y=1.7,t=0])=>[name,...grid(x,z),h-angle*180/Math.PI,y,t]),
         city:data('city'),pavements:data('json')}

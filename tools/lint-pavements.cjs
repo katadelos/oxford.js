@@ -1,28 +1,46 @@
 // Run the source viewer in Chromium with a local-only origin. Serve the
 // same files as make dev without depending on a particular port.
 const {chromium}=require('playwright')
+const fs=require('node:fs')
 const path=require('node:path')
+const hook=require('./oxhook.cjs')
 const root=path.resolve(__dirname,'..')
 
 async function main(){
   const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']})
   try{
     const page=await browser.newPage()
-    page.setDefaultTimeout(120000)
+    const source=hook(fs.readFileSync(path.join(root,'src/app.js'),'utf8'),true,false)
+    let failure
+    page.on('pageerror',error=>{failure=error})
+    page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
     await page.route('**/*',route=>{
       const url=new URL(route.request().url())
       if(url.origin!=='http://localhost')return route.abort()
       const file=path.resolve(root,'.'+decodeURIComponent(url.pathname))
       if(!file.startsWith(root+path.sep))return route.abort()
+      if(url.pathname==='/src/app.js')return route.fulfill({contentType:'text/javascript',body:source})
       return route.fulfill({path:file})
     })
-    const format=['city','geometry','complexity'].find(name=>process.argv.includes('--'+name))??'json'
-    await page.goto('http://localhost/index.html?lint=pavements&format='+format+'#carfax')
-    const raw=await page.locator('body > pre,#loading button:not([hidden])').evaluate(node=>{
-      if(node.tagName!=='PRE')throw Error(node.parentElement.innerText)
-      return node.textContent
-    })
-    if(format==='geometry'||format==='complexity'){process.stdout.write(raw);return}
+    const format=['city','geometry','complexity','atlas'].find(name=>process.argv.includes('--'+name))??'json'
+    await page.goto('http://localhost/index.html?lint=pavements&format=server#carfax',{waitUntil:'commit'})
+    await page.waitForFunction(()=>!!window.ox||document.querySelector('#retry')?.hidden===false,null,{timeout:120000})
+    if(!await page.evaluate(()=>!!window.ox))throw failure??Error('Scene failed to start')
+    // Read the result directly, without asking the browser to lay out
+    // the entire city as one unbroken line of text in a <pre>.
+    const read=kind=>page.evaluate(key=>JSON.stringify(window.ox.lint(key)),kind)
+    const raw=await read(format)
+    if(['geometry','complexity','atlas'].includes(format)){
+      // Let the atlas work on the map while Chromium checks the streets.
+      process.stdout.write(raw+'\n')
+      const city=process.argv.indexOf('--city-output')
+      if(city>=0){
+        const report=await read('city')
+        console.error('City coverage',JSON.parse(report).coverage)
+        fs.writeFileSync(process.argv[city+1],report+'\n')
+      }
+      return
+    }
     const result=JSON.parse(raw)
     if(format==='city'){
       console.error(result.coverage)

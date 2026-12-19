@@ -1,5 +1,7 @@
 """Build the static Pages site and the downloadable standalone viewer."""
+import argparse
 from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import blake2b
 from pathlib import Path
 import gzip
@@ -8,10 +10,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from paths import ROOT
-from oxsession import lock
+from oxsession import browser_env, lock, scene_inputs
 
 OUTPUT = ROOT / 'dist/index.html'
 SITE = ROOT / 'dist/pages'
@@ -56,33 +59,19 @@ def standalone(output, html, imports, import_map):
         section(after)
 
 
-def build(site, output):
-    # Parallel district previews often live in separate scratch checkouts.
-    # Only one compiler per user needs the full survey in Chromium at once.
-    with lock(Path(tempfile.gettempdir()) / f'oxford-city-{os.getuid()}.lock'):
-        return compile_viewer(site, output)
-
-
-def package_world(site):
-    # Tile numbers and shared geometry indices are local to a single build.
-    # Give the whole set one content address, including the matching loader
-    # modules and terrain. An old tab must never accept a different tile 161.
-    data = site / 'src/data'
-    (site / 'viewer.bin').rename(data / 'viewer.bin')
-    version = blake2b(digest_size=10)
+def archive_version(data):
+    # Tile numbers and geometry indices are local to a single build.
+    version = blake2b(digest_size=16)
     for path in sorted(data.rglob('*')):
         if path.is_file():
             version.update(path.relative_to(data).as_posix().encode())
             with path.open('rb') as asset:
                 while block := asset.read(1024 * 1024):
                     version.update(block)
-    directory = f'world-{version.hexdigest()}'
-    data.rename(site / directory)
-    (site / 'src').rmdir()
-    return directory
+    return version.hexdigest()
 
 
-def compile_viewer(site, output):
+def compile_viewer(site, output, reuse):
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
     entry = re.search(r"""import\(['"](\./[^'"]+\.js)['"]\)""", html)
@@ -100,7 +89,7 @@ def compile_viewer(site, output):
             imports[key] = None  # Reserve the name before following cyclic imports.
 
             def link(match):
-                dependency = (path.parent / match[2]).resolve()
+                dependency = Path(os.path.abspath(path.parent / match[2]))
                 return match[1] + bundle(dependency)
 
             source = MODULE.sub(link, path.read_text(encoding='utf-8'))
@@ -110,20 +99,32 @@ def compile_viewer(site, output):
     for path in aliases:
         bundle(path)
     module = bundle((ROOT / entry[1]).resolve())
-    for path in [*IMAGE.findall(html), *MUSIC.findall(html), 'assets/preview.jpg', 'lib/LICENSE']:
-        dest = site / path
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / path, dest)
-    sources = json.dumps(imports, ensure_ascii=False, separators=(',', ':')).encode()
-    (site / 'viewer.bin').write_bytes(gzip.compress(sources, compresslevel=6, mtime=0))
-    del sources
-    env = os.environ.copy()
-    cache = ROOT / '.cache/oxford'
-    env.setdefault('NODE_PATH', str(cache / 'node_modules'))
-    if (cache / 'browsers').exists():
-        env.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(cache / 'browsers'))
-    subprocess.run(['node', ROOT / 'tools/build-city.cjs', site], env=env, check=True)
-    world = package_world(site)
+    site.mkdir()
+    offline = html.replace(entry[0], f'import("{module}")')
+    with ThreadPoolExecutor(1) as pool:
+        writing = pool.submit(standalone, output, offline, imports, import_map[0])
+        sources = json.dumps(imports, ensure_ascii=False, separators=(',', ':')).encode()
+        viewer = gzip.compress(sources, compresslevel=6, mtime=0)
+        (site / 'viewer.bin').write_bytes(viewer)
+        for path in [*IMAGE.findall(html), *MUSIC.findall(html), 'assets/preview.jpg', 'lib/LICENSE']:
+            dest = site / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, dest)
+        writing.result()
+
+    if reuse:
+        dependencies = reuse['dependencies']
+        archives = reuse['archives']
+        print('Reusing terrain and both street layouts')
+    else:
+        deps = site.with_name('dependencies.json')
+        subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, deps], env=browser_env(), check=True)
+        dependencies = json.loads(deps.read_text())
+        archives = archive_version(site / 'src/data')
+    # Version the loader together with its matching immutable archives.
+    version = blake2b(archives.encode(), digest_size=10)
+    version.update(viewer)
+    world = f'world-{version.hexdigest()}'
     selector = imports['oxford/src/survey/windrushPlaces.js'].replace('export ', '')
     selector += imports['oxford/src/core/device.js'].replace('export ', '')
     loader = (ROOT / 'tools/loader.js').read_text()
@@ -133,25 +134,86 @@ def compile_viewer(site, output):
     site_html = site_html.replace(TERRAIN, f'{world}/horizon.bin')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
 
-    html = html.replace(entry[0], f'import("{module}")')
-    standalone(output, html, imports, import_map[0])
-    return len(imports)
+    # Move the complete archive directory once, after all compilation and
+    # writes succeeded. Keep the previous directory live until this point.
+    if reuse:
+        (SITE / reuse['world']).rename(site / world)
+    else:
+        (site / 'src/data').rename(site / world)
+        (site / 'src').rmdir()
+    (site / 'viewer.bin').replace(site / world / 'viewer.bin')
+    print(f'Built dist/pages/ and dist/index.html with {len(imports)} modules')
+    return dict(world=world, archives=archives, dependencies=dependencies)
 
 
-def main():
-    # Keep the LAN viewer available until the matching terrain, scene
-    # archives and JavaScript have all compiled successfully.
-    SITE.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=SITE.parent) as folder:
-        pages = Path(folder) / 'pages'
-        output = pages.with_name('index.html')
-        count = build(pages, output)
-        if SITE.exists():
-            SITE.rename(pages.with_name('previous'))
-        pages.rename(SITE)
-        output.replace(OUTPUT)
-    print(f'Built {SITE.relative_to(ROOT)}/ and {OUTPUT.relative_to(ROOT)} with {count} modules')
+def stamps(files):
+    result = {}
+    for path in files:
+        info = path.stat()
+        result[path.relative_to(ROOT).as_posix()] = [info.st_mtime_ns, info.st_size]
+    return result
+
+
+def sources(survey):
+    tools = ROOT / 'tools'
+    names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxhook.cjs',
+              'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
+              'oxnative.py', 'requirements.txt'] if survey else
+             ['build-city.cjs', 'compile-city.js', 'instance-packing.js', 'loader.js'])
+    return stamps([*scene_inputs(ROOT), *(tools / name for name in names),
+                   tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py'])
+
+
+def outputs(survey):
+    if survey:
+        paths = (SITE.parent / 'heatmap.html', SITE.parent / 'oxford-city.json')
+        return stamps(p for p in paths if p.exists())
+    return stamps(p for p in (OUTPUT, *SITE.rglob('*')) if p.is_file())
+
+
+def build(survey):
+    dist = SITE.parent
+    dist.mkdir(exist_ok=True)
+    name = 'survey' if survey else 'viewer'
+    manifest = dist / f'.{name}.json'
+    before = sources(survey)
+    last = json.loads(manifest.read_text()) if manifest.exists() else {}
+    if last and last['outputs'] != outputs(survey):
+        last = {}
+    if last.get('inputs') == before:
+        print(f'Oxford {name} is up to date')
+        return
+    # Keep the previous build available until all outputs have succeeded.
+    with tempfile.TemporaryDirectory(dir=dist) as folder:
+        temp = Path(folder)
+        if survey:
+            subprocess.run([sys.executable, ROOT / 'tools/heatmap.py', '-o', temp / 'heatmap.html',
+                            '--city-output', temp / 'oxford-city.json'], check=True)
+            for output in ('heatmap.html', 'oxford-city.json'):
+                (temp / output).replace(dist / output)
+            print('Built dist/heatmap.html and dist/oxford-city.json')
+            metadata = {}
+        else:
+            reuse = last and all(key in before and before[key] == last['inputs'].get(key)
+                                 for key in last['dependencies'])
+            pages, output = temp / 'pages', temp / 'index.html'
+            metadata = compile_viewer(pages, output, last if reuse else None)
+            if SITE.exists():
+                SITE.rename(temp / 'previous')
+            pages.rename(SITE)
+            output.replace(OUTPUT)
+        if before == sources(survey):
+            pending = temp / 'manifest.json'
+            pending.write_text(json.dumps(dict(inputs=before, outputs=outputs(survey), **metadata)))
+            pending.replace(manifest)
+        else:
+            print('Sources changed during the build. Run again to include the latest edits.')
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--survey', action='store_true')
+    args = parser.parse_args()
+    # Share the compiler memory budget between simultaneous local previews.
+    with lock(Path(tempfile.gettempdir()) / f'oxford-city-{os.getuid()}.lock'):
+        build(args.survey)

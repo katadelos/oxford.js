@@ -18,6 +18,14 @@ CACHE = ROOT / ".cache/oxford"
 TOOLS = ROOT / "tools"
 
 
+def browser_env():
+    env = os.environ.copy()
+    env["NODE_PATH"] = os.pathsep.join(filter(None, [env.get("NODE_PATH"), str(CACHE / "node_modules")]))
+    if (CACHE / "browsers").exists():
+        env.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(CACHE / "browsers"))
+    return env
+
+
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
@@ -41,10 +49,14 @@ def revision(ref):
     return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
 
 
-def inputs(root):
+def scene_inputs(root):
     for directory in ("src", "lib", "assets"):
         yield from (p for p in (root / directory).rglob("*") if p.is_file())
     yield root / "index.html"
+
+
+def inputs(root):
+    yield from scene_inputs(root)
     yield from TOOLS.glob("*.js")
     yield from TOOLS.glob("ox*.cjs")
 
@@ -121,15 +133,11 @@ class Session:
         # Only the locked launcher may remove a dead server's socket.
         if self.address.is_socket():
             self.address.unlink()
-        env = os.environ.copy()
-        env["NODE_PATH"] = os.pathsep.join(filter(None, [env.get("NODE_PATH"), str(CACHE / "node_modules")]))
-        if (CACHE / "browsers").exists():
-            env.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(CACHE / "browsers"))
         with self.log.open("w") as log:
             proc = subprocess.Popen(
                 ["node", server, self.address],
                 cwd=self.root,
-                env=env,
+                env=browser_env(),
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,

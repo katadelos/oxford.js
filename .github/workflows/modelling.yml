@@ -15,23 +15,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - name: Restore prepared OS sheets
+        uses: actions/cache@v4
+        with:
+          path: .cache/oxford/atlas
+          key: atlas-${{ runner.os }}-${{ hashFiles('tools/atlas.py', 'tools/oxreference.py', 'tools/oxhatch.py', 'tools/oxnative.py', 'src/viewer/map.js', 'assets/maps/**') }}
+          restore-keys: |
+            atlas-${{ runner.os }}-
       - name: Install survey dependencies
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npm install --no-save --no-package-lock playwright@1.66.1
+          npx playwright install --with-deps --only-shell chromium
           python -m pip install -r tools/requirements.txt
-      - name: Check terrain, grounding and intersections
-        run: |
-          mkdir -p dist
-          node tools/lint-pavements.cjs --city > dist/oxford-city.json
-      - name: Generate standalone modelling atlas
-        run: python tools/heatmap.py
+      - name: Check the city and generate the standalone modelling atlas
+        run: make survey
       - uses: actions/upload-artifact@v7
         with:
           name: oxford-modelling

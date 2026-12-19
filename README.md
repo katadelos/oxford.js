@@ -21,7 +21,10 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_module
 | --- | --- |
 | `make dev` | Serve the source [viewer](http://127.0.0.1:8000/) on localhost. Reload after editing. |
 | `make build` | Open `dist/index.html` directly for offline use or serve `dist/pages/` over HTTP. |
-| `make clean` | Remove both generated builds. |
+| `make survey` | Generate `dist/heatmap.html` and `dist/oxford-city.json` together. See [Modelling atlas](#modelling-atlas) for dependencies. |
+| `make clean` | Remove the viewer and survey outputs. Keep the cached map sheets. |
+
+The build checks source and output sizes and modification times. Unchanged builds return immediately. Editing a module outside the city compiler’s dependency graph repackages the viewer with the existing terrain and street tiles. Run `make clean` before rebuilding after a toolchain change.
 
 Edit the root `index.html` and its source modules. The hosted site fetches the compressed JavaScript bundle and the selected terrain grid in parallel, loads ground cover at startup and loads OS sheets when you open the OS map. The standalone file embeds the modules, terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 
@@ -196,7 +199,7 @@ A material supplies a CSS `colour`, a plant `height` in metres (zero for bare gr
 
 Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for pushes, pull requests and manual runs. Each successful build provides an **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch also deploy `dist/pages/` to GitHub Pages. The deployment job links to the published site.
+The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for pushes, pull requests and manual runs. Each successful build provides an **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch run the survey in parallel. Deployment combines the viewer, atlas and city checks after both jobs succeed.
 
 ## Development
 
@@ -245,7 +248,9 @@ Survey coordinates use British National Grid metres east and south of E451000 N2
 
 The [oxford.js workflow](.github/workflows/build.yml) publishes the [modelling atlas](https://katadelos.github.io/oxford.js/heatmap.html) and [city checks](https://katadelos.github.io/oxford.js/oxford-city.json) alongside the viewer on pushes and manual runs on `main`. Download the **oxford-modelling** artifact for offline use. To generate just that artifact without deploying, run [Modelling atlas and city lints](https://github.com/katadelos/oxford.js/actions/workflows/modelling.yml) manually.
 
-Run `python3 tools/heatmap.py` with the alignment lint dependencies. Open `dist/heatmap.html` directly in a browser. The standalone file embeds the local OS sheets and scores. Use `-o` for another output path. For repeated analysis, save `node tools/lint-pavements.cjs --complexity > /tmp/complexity.json` and pass `--geometry /tmp/complexity.json` to the generator.
+Use the [viewer build dependencies](#build-and-run), Python 3.12 or later and a C++17 compiler available as `c++`. Run `python3 -m pip install -r tools/requirements.txt`, then `make survey`. The first run compiles the tile comparison code and prepares the OS sheets in `.cache/oxford/`. The atlas and city checks use a single static scene.
+
+Open `dist/heatmap.html` directly in a browser. The standalone file embeds the detailed OS sheets and scores. To generate the atlas alone, run `python3 tools/heatmap.py`. Use `-o` for another output path. For repeated analysis, save `node tools/lint-pavements.cjs --atlas > /tmp/atlas.json` with the Playwright environment and pass `--geometry /tmp/atlas.json` to the generator.
 
 Choose a viewpoint or pan and zoom. Click a 25 m square for its scores and area measurements. Complexity adds one point per static piece, three per distinct combination of geometry and dimensions, and one per twelve retained custom mesh edges. Piece centres and edge midpoints determine cell membership. The colour ramp uses unequal intervals to distinguish sparse districts and the most elaborate towers without clipping scores. The score measures density and variety. Repeated details, street furniture and the modelling technique affect it.
 

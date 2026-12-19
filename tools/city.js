@@ -62,8 +62,7 @@ function terrain(flags,routes,elevation,coverage,cache){
   coverage.surfaceSamples=0
   coverage.invalidSamples=0
   // Compare both flanks with the middle. A constant gradient cancels out.
-  function test(x,z,X,Z,U,V,span,source,index){
-    const a=elevation(X,Z),b=elevation(x,z),c=elevation(U,V)
+  function test(x,z,X,Z,U,V,span,source,index,a=elevation(X,Z),b=elevation(x,z),c=elevation(U,V)){
     if(!Number.isFinite(a+b+c)){coverage.invalidSamples++;return}
     coverage.surfaceSamples++
     const residual=b-(a+c)/2,slope=Math.max(Math.abs(b-a),Math.abs(c-b))/span
@@ -79,6 +78,25 @@ function terrain(flags,routes,elevation,coverage,cache){
     hits.push({x,z,source,index,score,reason:!reversal?'Grade break':residual<0?'Dip':'Hump',
       surface,span:round(span),from:point(X,Z),to:point(U,V),
       deviation:round(residual),groundDeviation:round(raw),grade:round(slope),levels:[a,b,c].map(round)})
+  }
+  // All three spans share one half-metre lattice. Sample each point once
+  // and keep the original centre/span order for ties in the site ranking.
+  function along(route,spans,source,index){
+    if(route.length<2)return
+    const points=[]
+    const end=source==='Walk'?Math.ceil(2*route.length)-1:Math.floor(2*route.length)
+    for(let i=0;i<=end;i++){
+      const t=i/2
+      const {x,z}=route.at(t)
+      points.push({x,z,h:elevation(x,z)})
+    }
+    for(let i=2;i<points.length-2;i++){
+      const p=points[i]
+      for(const span of spans){
+        const a=points[i-2*span],b=points[i+2*span]
+        if(a&&b)test(p.x,p.z,a.x,a.z,b.x,b.z,span,source,index,a.h,p.h,b.h)
+      }
+    }
   }
   // Streets and flags are fixed during frontage edits. Walkers may
   // change course around new obstacles, so always resample their lines.
@@ -99,14 +117,7 @@ function terrain(flags,routes,elevation,coverage,cache){
           if(r>=1)test(a,b,a+r*dz,b-r*dx,a-r*dz,b+r*dx,r,'Crossfall',index)
         }
       }
-      const route=path(line)
-      for(let t=0;t<route.length;t+=.5){
-        for(const span of [1,3,6]){
-          if(t<span||t+span>route.length)continue
-          const p=route.at(t),a=route.at(t-span),b=route.at(t+span)
-          test(p.x,p.z,a.x,a.z,b.x,b.z,span,'Street',index)
-        }
-      }
+      along(path(line),[1,3,6],'Street',index)
     }
     for(const [i,f] of flags.entries()){
       for(const span of [1,3])test(f.x,f.z,f.x-span*f.c,f.z+span*f.s,
@@ -114,12 +125,7 @@ function terrain(flags,routes,elevation,coverage,cache){
     }
     if(cache)Object.assign(cache,{hits:hits.slice(),surfaceSamples:coverage.surfaceSamples,invalidSamples:coverage.invalidSamples})
   }
-  for(const [i,route] of [...routes].entries()){
-    for(let t=1;t<route.length-1;t+=.5){
-      const p=route.at(t),a=route.at(t-1),b=route.at(t+1)
-      test(p.x,p.z,a.x,a.z,b.x,b.z,1,'Walk',i)
-    }
-  }
+  for(const [i,route] of [...routes].entries())along(route,[1],'Walk',i)
   return hits
 }
 

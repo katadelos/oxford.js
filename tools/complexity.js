@@ -26,8 +26,8 @@ function customEdges(mesh,edges){
 
 // Count modelled pieces once, before the camera applies detail culling.
 // Exclude fields, vegetation and horizontal paving from architectural detail.
-export function complexity(scene){
-  const wire=[],edges=[],cells=new Map(),matrix=new Matrix4()
+export function complexity(scene,packed=false){
+  const wire=packed?floats(13):[],edges=packed?floats(6):[],cells=new Map(),matrix=new Matrix4()
   scene.updateMatrixWorld(true)
   scene.traverse(mesh=>{
     if(!mesh.isMesh||mesh.userData.plant||mesh.userData.field)return
@@ -68,5 +68,24 @@ export function complexity(scene){
       cell.forms.add([mesh.geometry.type,Math.round(w*10),Math.round(h*10),Math.round(d*10)].join(','))
     }
   })
-  return {cells:[...cells.values()].map(c=>[c.x,c.z,c.count,c.forms.size]),wire,edges}
+  return {cells:[...cells.values()].map(c=>[c.x,c.z,c.count,c.forms.size]),
+    wire:packed?wire.bytes():wire,edges:packed?edges.bytes():edges}
+}
+
+// The atlas uses float32 throughout. Avoid retaining a JS array per row
+// and converting millions of coordinates to decimal and back.
+function floats(columns){
+  let values=new Float32Array(columns*16384),used=0
+  return {
+    push(row){
+      if(used===values.length){
+        const next=new Float32Array(2*used)
+        next.set(values)
+        values=next
+      }
+      values.set(row,used)
+      used+=columns
+    },
+    bytes:()=>new Uint8Array(values.buffer,0,used*4).toBase64()
+  }
 }

@@ -35,13 +35,20 @@ function emit(record){
   parts=[]
   bytes=0
 }
-let total=0
+// Compress archives on the host while the next districts are assembled.
+// Bound outstanding uploads so a slow disk cannot retain the entire city.
+const pending=new Set()
+async function post(path,body){
+  const response=await fetch(path,{method:'POST',body})
+  if(!response.ok)throw Error(path+' failed: '+response.status)
+}
 async function write(name){
   const data=new Blob(packets)
   packets.length=0
-  const blob=await new Response(data.stream().pipeThrough(new CompressionStream('gzip'))).blob()
-  total+=blob.size
-  await fetch('/city/'+name+'.bin',{method:'POST',body:await blob.arrayBuffer()})
+  const task=post('/city/'+name+'.bin',data)
+  pending.add(task)
+  task.then(()=>pending.delete(task),()=>{})
+  if(pending.size>=4)await Promise.race(pending)
 }
 
 // The valley is playable with its own terrain and atlas. Its plots and
@@ -103,10 +110,10 @@ await write('oxford')
 // one row of tiles, including the final partial row.
 if(mobile){
   const {field,valley,columns,size}=surveyGrid()
-  await fetch('/survey/horizon',{method:'POST',body:valley})
+  await post('/survey/horizon',valley)
   for(let j=0;j*columns<field.length;j+=size){
     const body=field.subarray(j*columns,(j+size)*columns)
-    await fetch('/survey/'+j+'/'+columns+'/'+size,{method:'POST',body})
+    await post('/survey/'+j+'/'+columns+'/'+size,body)
   }
 }
 
@@ -296,5 +303,6 @@ for(const {root,items,bounds,near} of tiles){
   await write(manifest.length)
   manifest.push({bounds,western:root===local,near:near||undefined})
 }
-await fetch('/city/tiles.json',{method:'POST',body:JSON.stringify(manifest)})
-console.log(mobile?'Touch':'Desktop',tiles.length,'tiles,',instances,'instances,',Math.round(total/1024),'KiB compressed')
+await Promise.all(pending)
+await post('/city/tiles.json',JSON.stringify(manifest))
+export const stats={tiles:tiles.length,instances}

@@ -4,11 +4,12 @@ import argparse
 import base64
 import json
 from pathlib import Path
+import subprocess
 
 import cv2
 import numpy as np
 
-import subprocess
+from oxsession import browser_env
 from paths import ROOT
 from oxreference import plate_masks, native_crop
 import oxnative
@@ -52,111 +53,32 @@ def discrepancies(model, survey, known):
     return missing, excess, interior
 
 
+def floats(rows, columns):
+    if isinstance(rows, str):
+        return np.frombuffer(base64.b64decode(rows), dtype="<f4").reshape(-1, columns)
+    return np.asarray(rows, dtype="<f4").reshape(-1, columns)
+
+
 def build(data):
-    # Match streets and sheet joins in the same BNG frame, half-metre pixels.
+    import atlas
+
+    layers, images = atlas.references(data["plates"])
+    if any(p[0] == "college" for p in data["plates"]):
+        a, b, A, B = native_crop()
+        k = oxnative.PPM
+        crop = oxnative.load()[k:-k, k:-k]
+        images.append([a, b, A-a, B-b, encode(crop, ".webp", [cv2.IMWRITE_WEBP_QUALITY, 95])])
+
     pieces = {(x, z): (n, k) for x, z, n, k in data["cells"]}
-    polygons = [np.array(p) for p in data["outlines"] if all(None not in xy for xy in p)]
-    points = np.vstack(polygons)
-    plates = [p for p in data["plates"] if p[0] not in ("wide", "vale", "woodstock", "kidlington")]
-    bounds = [(x, z, x + w, z + h) for _, x, z, w, h in plates]
-    bounds.extend((x * 25, z * 25, x * 25 + 25, z * 25 + 25) for x, z in pieces)
-    bounds.append((*points.min(0), *points.max(0)))
-    origin = np.floor(np.min(bounds, 0)[:2] / 25).astype(int) * 25
-    size = np.ceil((np.max(bounds, 0)[2:] - origin) / 25).astype(int) * 25
-    model = np.zeros(tuple(size[::-1] * 2), "uint8")
-    for p in polygons:
-        rasterise(model, (p - origin) * 2)
-    survey = np.zeros_like(model)
-    known = np.zeros_like(model)
-    unresolved = np.zeros_like(model)
-    images = []
-    for key, x, z, w, h in plates:
-        image, mask, valid, unsure = plate_masks(key, x, z, w, h)
-        i, j = 2 * ([x, z] - origin)
-        survey[j : j + 2 * h, i : i + 2 * w] = mask
-        known[j : j + 2 * h, i : i + 2 * w] = valid
-        unresolved[j : j + 2 * h, i : i + 2 * w] = unsure
-        images.append([x, z, w, h, encode(image, ".webp", [cv2.IMWRITE_WEBP_QUALITY, 65])])
-        if key == "college":
-            a, b, A, B = native_crop()
-            k = oxnative.PPM
-            crop = oxnative.load()[k:-k, k:-k]
-            images.append([a, b, A-a, B-b, encode(crop, ".webp", [cv2.IMWRITE_WEBP_QUALITY, 95])])
-
-    def totals(arr):
-        return arr.reshape(size[1] // 25, 50, size[0] // 25, 50).sum((1, 3), dtype=np.int32)
-
-    # Keep the full model inventory in cells beyond the mapped extent.
-    # Only cells entirely on the map can receive a match score.
-    area, reference, overlap, covered = map(totals, [model & ~unresolved, survey, model & survey, known])
-    excluded = totals(unresolved)
-    # Compare across cell boundaries. A pixel counts as a definite discrepancy
-    # only if the other mask is absent throughout its 1 m disc. Avoid scoring
-    # margins where that search would extend outside the survey.
-    missing, excess, interior = discrepancies(model, survey, known)
-    gaps, extra, complete = map(totals, (missing, excess, interior))
-    # Exclusion for weak ink is local. Still reject incomplete sheet edges.
-    full = totals(interior_mask(known | unresolved))
-    cells = []
-    # A box has twelve edges. Use retained custom creases as fractional
-    # pieces so a bespoke dome contributes even without instanced boxes.
-    edges = np.asarray(data["edges"], dtype="<f4").reshape(-1, 6)
+    edges = floats(data["edges"], 6)
     midpoints = np.floor((edges[:, :2] + edges[:, 3:5]) / 50).astype(int)
     indices, counts = np.unique(midpoints, axis=0, return_counts=True)
-    creases = dict(zip(map(tuple, indices), map(int, counts)))
-    for j, i in np.ndindex(area.shape):
-        x, z = map(int, origin // 25 + [i, j])
-        n, k = pieces.get((x, z), (0, 0))
-        m, s, o = map(int, (area[j, i], reference[j, i], overlap[j, i]))
-        detail = creases.get((x, z), 0)
-        if not n and not detail and max(m, s) < 40 and not excluded[j, i]:
-            continue
-        score = n + 3 * k + round(detail / 12)
-        unknown = int(excluded[j, i])
-        enough = covered[j, i] + unknown == 2500 and covered[j, i] >= 2000
-        match = round(200 * o / (m + s)) if enough and max(m, s) >= 40 else None
-        comparable = match is not None and full[j, i] == 2500 and complete[j, i] > 0
-        cells.append([x, z, score, match, n, k, m / 4, s / 4, o / 4, detail,
-                      gaps[j, i] / 4 if comparable else None,
-                      extra[j, i] / 4 if comparable else None])
-        if unknown or (comparable and complete[j, i] < 2500):
-            cells[-1].extend([unknown / 4, int(complete[j, i]) / 4])
-    print(
-        len(cells),
-        "cells,",
-        sum(c[3] is not None for c in cells),
-        "shape scores,",
-        sum(c[4] for c in cells),
-        "pieces",
-    )
-    # Embed compact lossless mask tiles for visual verification of both sides.
-    tiles = []
-    for j in range(0, len(model), 1024):
-        for i in range(0, model.shape[1], 1024):
-            a = model[j : j + 1024, i : i + 1024]
-            b = survey[j : j + 1024, i : i + 1024]
-            uncertain = unresolved[j : j + 1024, i : i + 1024] != 0
-            if not (a.any() or b.any() or uncertain.any()):
-                continue
-            region = np.s_[j : j + 1024, i : i + 1024]
-            gap, over = missing[region], excess[region]
-            rgba = np.dstack([a * 240, (a & b) * 150, b * 250, (a | b) * known[region] * 190])
-            errors = np.dstack([over * 240, over * 139 + gap * 54, gap * 238, (gap | over) * 235])
-            # PNG encoder uses BGRA. Amber means neither building nor clear ground.
-            rgba[uncertain] = errors[uncertain] = [0, 170, 245, 176]
-            tiles.append(
-                [
-                    int(origin[0] + i // 2),
-                    int(origin[1] + j // 2),
-                    a.shape[1] / 2,
-                    a.shape[0] / 2,
-                    encode(rgba, ".png"),
-                    encode(errors, ".png"),
-                ]
-            )
-    # Keep the standalone atlas compact. Largest faces come first so a
-    # distant view can stop before projecting small architectural details.
-    wire = np.asarray(data["wire"], dtype="<f4").reshape(-1, 13)
+    creases = {(int(x), int(z)): int(n) for (x, z), n in zip(indices, counts)}
+    cells, tiles = atlas.compare_tiles(data["outlines"], layers, pieces, creases)
+    print(len(cells), "cells,", sum(c[3] is not None for c in cells), "shape scores,",
+          sum(c[4] for c in cells), "pieces")
+    # Largest faces first, so a distant view can skip fine detail.
+    wire = floats(data["wire"], 13)
     lengths = np.linalg.norm(wire[:, 4:].reshape(-1, 3, 3), axis=2)
     sizes = np.sort(lengths, axis=1)[:, 1:].prod(axis=1)
     packed = np.column_stack([sizes, wire])[np.argsort(-sizes)]
@@ -168,18 +90,34 @@ def build(data):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--geometry", type=Path)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--geometry", type=Path)
+    modes.add_argument("--city-output", type=Path)
     parser.add_argument("-o", "--output", type=Path, default=ROOT / "dist/heatmap.html")
     args = parser.parse_args()
-    source = (
-        args.geometry.read_text()
-        if args.geometry
-        else subprocess.check_output(["node", "tools/lint-pavements.cjs", "--complexity"], cwd=ROOT)
-    )
-    result = build(json.loads(source))
-    html = Path(__file__).with_name("heatmap.html").read_text()
+    if args.geometry:
+        result = build(json.loads(args.geometry.read_bytes()))
+    else:
+        command = ["node", "tools/lint-pavements.cjs", "--atlas"]
+        if args.city_output:
+            args.city_output.parent.mkdir(parents=True, exist_ok=True)
+            command.extend(["--city-output", args.city_output.resolve()])
+        # The first record is available before the city checks finish.
+        with subprocess.Popen(command, stdout=subprocess.PIPE, cwd=ROOT, env=browser_env()) as export:
+            record = export.stdout.readline()
+            if not record:
+                raise SystemExit("Scene export produced no geometry")
+            data = json.loads(record)
+            del record
+            result = build(data)
+        if export.returncode:
+            raise SystemExit("City survey failed")
+
+    before, after = Path(__file__).with_name("heatmap.html").read_text().split("/*DATA*/")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        html.replace("/*DATA*/", json.dumps(result, separators=(",", ":")).replace("</", "<\\/"))
-    )
-    print(args.output.resolve())
+    with args.output.open("w", encoding="utf-8") as dest:
+        dest.write(before)
+        dest.write(json.dumps(result, separators=(",", ":")).replace("</", "<\\/"))
+        dest.write(after)
+    if not args.city_output:
+        print(args.output.resolve())
