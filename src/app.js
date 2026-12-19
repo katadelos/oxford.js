@@ -959,6 +959,8 @@ function move(a,b){
 }
 const k=key=>Number(keys.has(key))
 let last=0
+let poseTime=0
+const poseEye=new T.Vector3(),poseFacing=new T.Quaternion()
 function linkedView(){
   visit(linkedIndex(),!last)
 }
@@ -1102,13 +1104,25 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     renderer.render(scene,shadowView.copy(camera,false))
   }
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,renderer.shadowMap.needsUpdate)
-  if(sun.castShadow){
+  // Keep camera motion, collision and traffic on every frame. On phones,
+  // reuse the posed figures and their lamp shadows between animation ticks.
+  // A fast turn or a jump must reveal the new street immediately.
+  poseTime+=seconds
+  if(!sun.castShadow){
+    poseTime=0
+    street?.finish()
+  }else if(!mobile||display.range>1||poseTime>=1/24||!seconds||
+      poseEye.distanceToSquared(camera.position)>1||poseFacing.angleTo(camera.quaternion)>.09||
+      renderer.shadowMap.needsUpdate){
     const lamps=shadows.select(camera)
-    const walkers=animate(seconds,camera,lamps,street,walking,train.riders,hidden,buffer.height,flyerPosition)
-    flyBirds(seconds,camera,nearbyActivity,buffer.height)
+    const walkers=animate(poseTime,camera,lamps,street,walking,train.riders,hidden,buffer.height,flyerPosition)
+    flyBirds(poseTime,camera,nearbyActivity,buffer.height)
     shadows.render(camera,lamps,walkers)
+    street?.finish()
+    poseTime=0
+    poseEye.copy(camera.position)
+    poseFacing.copy(camera.quaternion)
   }
-  street?.finish()
   display.render(scene,camera)
   if(splash.open){
     splash.close()
