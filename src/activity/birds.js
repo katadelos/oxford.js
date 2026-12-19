@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {cats} from './cats.js'
 import {grid,world} from '../survey/southRoads.js'
-import {roads} from '../survey/plan.js'
+import {nearbyStreets} from './routes.js'
 import {schoolsPoint,schoolsOrigin} from '../survey/radcliffeSurvey.js'
 import {nearestBank} from '../water/valley.js'
 import {signedDistance} from '../water/waterways.js'
@@ -155,9 +155,8 @@ function rooftops(nearby){
   const seats=new Float32Array(width*width*3)
   const clearance=new Float32Array(13*13)
   const ledges=[],fronts=new Map()
-  const matrix=new T.Matrix4(),m=matrix.elements
-  let west,north
-  function sample(mesh){
+  let west,north,activeX,activeZ,pending,lastX,lastZ
+  function sample(mesh,start){
     const {levels,level}=mesh.userData
     if(!levels||!mesh.isInstancedMesh)return
     const {type}=mesh.geometry
@@ -165,23 +164,34 @@ function rooftops(nearby){
     const gable=type==='ExtrudeGeometry',box=type==='BoxGeometry'||mesh.material.defines?.BOX
     if(!box&&!gable&&type!=='CylinderGeometry')return
     const count=levels.findLast(l=>l.range>=800)?.count||0
-    const {array,itemSize}=mesh.instanceMatrix,parent=mesh.matrixWorld.elements
-    for(let i=0;i<count;i++){
-      // Reject distant centres in the packed source before expanding
-      // their matrices. Only the nearer blocks need small fittings.
-      const p=(i+.75)*itemSize
-      const dx=parent[0]*array[p]+parent[8]*array[p+2]+parent[12]-west-96
-      const dz=parent[2]*array[p]+parent[10]*array[p+2]+parent[14]-north-96
+    const {array:m,itemSize}=mesh.instanceMatrix,parent=mesh.matrixWorld.elements
+    const stride=itemSize/4,k=box||gable?.25:.5
+    // The moving roof window needs only the three world-space axes and
+    // centre. Read either affine layout directly, without unpacking a
+    // Matrix4 and multiplying it for every piece of masonry.
+    const end=Math.min(count,start+192)
+    for(let i=start*itemSize;i<end*itemSize;i+=itemSize){
+      const j=i+stride,l=j+stride,p=l+stride
+      const x=parent[0]*m[p]+parent[4]*m[p+1]+parent[8]*m[p+2]+parent[12]
+      const z=parent[2]*m[p]+parent[6]*m[p+1]+parent[10]*m[p+2]+parent[14]
+      const dx=x-west-96,dz=z-north-96
       if(dx*dx+dz*dz>116*116)continue
-      mesh.getMatrixAt(i,matrix)
-      matrix.premultiply(mesh.matrixWorld)
-      const x=m[12],z=m[14],u=(x-west)*.5,v=(z-north)*.5
-      const k=box||gable?.25:.5
-      const w=k*(Math.abs(m[0])+Math.abs(m[4])+Math.abs(m[8]))
-      const d=k*(Math.abs(m[2])+Math.abs(m[6])+Math.abs(m[10]))
+      const u=(x-west)*.5,v=(z-north)*.5
+      const ax=parent[0]*m[i]+parent[4]*m[i+1]+parent[8]*m[i+2]
+      const bx=parent[0]*m[j]+parent[4]*m[j+1]+parent[8]*m[j+2]
+      const cx=parent[0]*m[l]+parent[4]*m[l+1]+parent[8]*m[l+2]
+      const az=parent[2]*m[i]+parent[6]*m[i+1]+parent[10]*m[i+2]
+      const bz=parent[2]*m[j]+parent[6]*m[j+1]+parent[10]*m[j+2]
+      const cz=parent[2]*m[l]+parent[6]*m[l+1]+parent[10]*m[l+2]
+      const w=k*(Math.abs(ax)+Math.abs(bx)+Math.abs(cx))
+      const d=k*(Math.abs(az)+Math.abs(bz)+Math.abs(cz))
       if(u+w<0||u-w>=width||v+d<0||v-d>=width)continue
+      const ay=parent[1]*m[i]+parent[5]*m[i+1]+parent[9]*m[i+2]
+      const by=parent[1]*m[j]+parent[5]*m[j+1]+parent[9]*m[j+2]
+      const cy=parent[1]*m[l]+parent[5]*m[l+1]+parent[9]*m[l+2]
+      const centre=parent[1]*m[p]+parent[5]*m[p+1]+parent[9]*m[p+2]+parent[13]
       const ground=heightAt(x,z)
-      const y=m[13]+(level?0:ground)+(gable?m[5]:(Math.abs(m[1])+Math.abs(m[5])+Math.abs(m[9]))*.5)
+      const y=centre+(level?0:ground)+(gable?by:(Math.abs(ay)+Math.abs(by)+Math.abs(cy))*.5)
       if(y<ground+2.4)continue
       const right=Math.min(width-1,Math.floor(u+w)),bottom=Math.min(width-1,Math.floor(v+d))
       for(let j=Math.max(0,Math.floor(v-d));j<=bottom;j++)
@@ -189,15 +199,27 @@ function rooftops(nearby){
           const index=j*width+a
           if(sky[index]<y)sky[index]=y
         }
-      if(!box&&!gable||m[1]||m[9]||m[5]<=0||u<0||v<0||u>=width||v>=width)continue
-      const span=Math.hypot(m[0],m[2]),depth=Math.hypot(m[8],m[10])
+      if(!box&&!gable||ay||cy||by<=0||u<0||v<0||u>=width||v>=width)continue
+      const span=Math.hypot(ax,az),depth=Math.hypot(cx,cz)
       if(span<.23||depth<.17)continue
-      if(box&&span>=2.2&&depth>=.32&&depth<1.3&&m[5]<.31&&
+      if(box&&span>=2.2&&depth>=.32&&depth<1.3&&by<.31&&
         y-ground>=3.1&&y-ground<=13.5&&dx*dx+dz*dz<74*74)
-        ledges.push(x,y,z,m[8]/depth,m[10]/depth,depth,span)
+        ledges.push(x,y,z,cx/depth,cz/depth,depth,span)
       const index=3*(Math.floor(u)+width*Math.floor(v))
       if(seats[index+1]>=y)continue
       seats[index]=x;seats[index+1]=y;seats[index+2]=z
+    }
+    return end<count?end:0
+  }
+  // A single street can contain thousands of roof pieces. Visit one
+  // small batch at a time, even for a single large instanced mesh.
+  function* survey(){
+    const meshes=[]
+    nearby(west+96,north+96,116,mesh=>meshes.push(mesh))
+    for(let i=0;i<meshes.length;i++){
+      let start=0
+      while((start=sample(meshes[i],start)))yield
+      if(i%16===15)yield
     }
   }
   function top(x,z){
@@ -207,7 +229,7 @@ function rooftops(nearby){
   // Interpolate between block maxima. Crossing a chimney should produce
   // a climb over the roofs rather than a step in the bird's height.
   function above(x,z,floor){
-    const u=(x-west)/16,v=(z-north)/16
+    const u=(x-activeX+96)/16,v=(z-activeZ+96)/16
     if(u<0||u>=12||v<0||v>=12)return floor
     const i=Math.floor(u),j=Math.floor(v),n=13*j+i
     const a=Math.max(floor,clearance[n]),b=Math.max(floor,clearance[n+1])
@@ -263,12 +285,36 @@ function rooftops(nearby){
     for(const pair of fronts.values())pairs.push(pair)
   }
   function update(x,z){
-    if(Math.abs(x-west-96)<20&&Math.abs(z-north-96)<20)return pairs
-    const left=Math.floor(x/32)*32-80,back=Math.floor(z/32)*32-80
-    west=left;north=back
-    ledges.length=0
-    sky.fill(-Infinity);seats.fill(-Infinity);clearance.fill(-Infinity)
-    nearby(west+96,north+96,116,sample)
+    const dx=x-lastX,dz=z-lastZ
+    lastX=x;lastZ=z
+    const offset=Math.max(Math.abs(x-activeX),Math.abs(z-activeZ))
+    const first=activeX===undefined,arrived=first||offset>=20
+    // Start on the next block before leaving this one. The live perches
+    // and clearance grid stay intact until the entire survey is ready.
+    if(!arrived&&!pending&&(!dx&&!dz||offset<8))return pairs
+    let left=Math.floor(x/32)*32-80,back=Math.floor(z/32)*32-80
+    if(!arrived){
+      if(!pending){
+        const step=12/Math.hypot(dx,dz)
+        left=Math.floor((x+step*dx)/32)*32-80
+        back=Math.floor((z+step*dz)/32)*32-80
+        if(left===activeX-96&&back===activeZ-96)return pairs
+      }else{left=west;back=north}
+    }
+    if(!pending||left!==west||back!==north){
+      west=left;north=back
+      ledges.length=0
+      sky.fill(-Infinity);seats.fill(-Infinity)
+      pending=survey()
+    }
+    // Finish immediately after a jump. On a continuous crossing the
+    // previous window still covers every perch within the 61 m range.
+    const deadline=first||offset>=35?Infinity:performance.now()+(arrived?2:1)
+    while(!pending.next().done)if(performance.now()>=deadline)return pairs
+    if(!arrived)return pairs
+    pending=null
+    activeX=west+96;activeZ=north+96
+    clearance.fill(-Infinity)
     pairs.length=0
     if((x-quad.x)**2+(z-quad.z)**2<100**2)quadPerches()
     cornices()
@@ -311,16 +357,10 @@ function meadow(a,b){
 // Leave room for a full circuit without crossing a built-up street.
 // This also excludes village streets inside the wider pasture districts.
 function clearOfStreets(x,z){
-  for(const [line,width] of roads){
-    if(width<3.25)continue
+  for(const {x:a,z:b,dx,dz,width} of nearbyStreets(x,z)){
     const r=38+width/2
-    for(let i=1;i<line.length;i++){
-      const [a,b]=line[i-1],[u,v]=line[i]
-      if(x<Math.min(a,u)-r||x>Math.max(a,u)+r||z<Math.min(b,v)-r||z>Math.max(b,v)+r)continue
-      const dx=u-a,dz=v-b
-      const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1)
-      if((x-a-dx*t)**2+(z-b-dz*t)**2<r*r)return false
-    }
+    const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1)
+    if((x-a-dx*t)**2+(z-b-dz*t)**2<r*r)return false
   }
   return true
 }
@@ -331,6 +371,8 @@ function clearOfStreets(x,z){
 const range=190
 function neighbourhood(){
   const cells=[],size=34,extent=Math.ceil((range+50)/size)
+  const width=2*extent+1,ring=[]
+  const wrap=i=>(i%width+width)%width
   let east,south
   return (x,z)=>{
     const cx=Math.round(x/size),cz=Math.round(z/size)
@@ -338,7 +380,15 @@ function neighbourhood(){
     east=cx;south=cz
     let n=0
     for(let j=cz-extent;j<=cz+extent;j++)for(let i=cx-extent;i<=cx+extent;i++){
-      const cell=cells[n]??={}
+      // A one-cell move only exposes one row or column. Keep the same
+      // row order for drawing, reusing the overlapping seeded flocks.
+      const key=wrap(i)+width*wrap(j)
+      const cell=cells[n++]=ring[key]??={}
+      if(cell.i===i&&cell.j===j){
+        cell.ground=heightAt(cell.x,cell.z)
+        continue
+      }
+      cell.i=i;cell.j=j
       let state=Math.imul(i,1597334677)^Math.imul(j,3812015801)^1937
       const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
       cell.x=(i+rand()*.55-.275)*size
@@ -363,7 +413,6 @@ function neighbourhood(){
         const corvid=cell.kind===rook||cell.kind===jackdaw||cell.kind===magpie
         cell.count=corvid&&rand()<.32?2:1
       }
-      n++
     }
     return cells
   }
@@ -394,19 +443,14 @@ function feedingPlaces(elevation){
     if(Math.abs(x-west)<12&&Math.abs(z-north)<12)return neighbourhood
     west=x;north=z
     groups.length=sites.length=0
-    for(const [line,width] of roads){
-      if(width<3.25)continue
-      for(let i=1;i<line.length;i++){
-        const [u,v]=line[i-1],[a,b]=line[i]
-        if(x<Math.min(u,a)-55||x>Math.max(u,a)+55||z<Math.min(v,b)-55||z>Math.max(v,b)+55)continue
-        const dx=a-u,dz=b-v,length=Math.hypot(dx,dz)
-        if(length<11)continue
-        const n=Math.max(1,Math.round(length/24))
-        for(let j=0;j<n;j++){
-          const t=(j+.5)/n,cx=u+t*dx,cz=v+t*dz
-          if((cx-x)**2+(cz-z)**2>55**2)continue
-          add(cx,cz,dx/length,dz/length,length/n,width,u*.38+v*.63+j*7)
-        }
+    for(const {x:u,z:v,dx,dz,width} of nearbyStreets(x,z)){
+      const length=Math.hypot(dx,dz)
+      if(length<11)continue
+      const n=Math.max(1,Math.round(length/24))
+      for(let j=0;j<n;j++){
+        const t=(j+.5)/n,cx=u+t*dx,cz=v+t*dz
+        if((cx-x)**2+(cz-z)**2>55**2)continue
+        add(cx,cz,dx/length,dz/length,length/n,width,u*.38+v*.63+j*7)
       }
     }
     return neighbourhood

@@ -1,3 +1,4 @@
+import {loadOutlines} from '../core/districts.js'
 import {grid,world} from '../survey/southRoads.js'
 import {illustrationMap} from './illustration.js'
 import {landmarks,illustration} from './landmarks.js'
@@ -295,7 +296,13 @@ export function atlas(places,visit,stations){
       zoom=Math.max(.012,Math.min((innerWidth-175)/(east-west),(innerHeight-245)/(south-north)))
       $('mapHint').textContent=railway[0].name+' → '+railway.at(-1).name
     }
-    draw=illustrationMap(page.querySelector('canvas'))
+    const canvas=page.querySelector('canvas')
+    draw=illustrationMap(canvas)
+    loadOutlines()?.then(()=>{
+      if(!page.open)return
+      draw=illustrationMap(canvas)
+      redraw()
+    })
     page.showModal()
     redraw()
   }}

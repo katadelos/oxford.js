@@ -1,7 +1,7 @@
 import {squareStreets} from '../districts/west/ebbes.js'
 import {estateStreets} from '../districts/west/botley.js'
-import {matches,cricketCapacity} from './cricket.js'
-import {contactShadows} from './figures.js'
+import {matches} from './cricket.js'
+import {contactShadows,nextInstance} from './figures.js'
 import {punts} from './punts.js'
 import {taunt} from './taunt.js'
 import {quads} from './quads.js'
@@ -45,7 +45,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   const group=new THREE.Group()
   const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
     new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
-    .map(geometry=>({geometry,count:0}))
+    .map(geometry=>({geometry}))
   const coats=['#423934','#2c3441','#776454','#373739','#5d443a','#3c423d','#696968','#414d58']
   const gowns=['#5a3036','#3c5452','#534357','#334357','#6d5033','#7f4242','#425542','#675777']
   const hair=['#583826','#31231e','#765339','#3e2c21','#918474','#b6afa5','#974e31']
@@ -76,7 +76,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     const offset=route?(place>=.5?run+.8+wait:0)+.4+(place*2%1)*run:0
     const umbrella=route&&!market&&!casework&&(seed>>14&3)!==0
     const slot=party?id-party.id:0
-    people.push({id,x,z,heading,route,pace,wait,offset,parts,market,umbrella:umbrella&&!slot,casework,passenger,
+    people.push({id,x,z,heading,route,pace,wait,offset,parts,market,lady,umbrella:umbrella&&!slot,casework,passenger,
       party,slot,delay:0,speed:1,target:1,yielding:false,build:.89+.034*(seed>>20&7),
       scale:(lady?.87:.93)+(id*7%11)*.014,phase:id*2.39,talking:!route})
     if(parts.length)return
@@ -87,11 +87,9 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     const hat=vendor?linen:boater?'#d5b880':lady?gowns[seed>>16&7]:cap?suit:black
     const band=bands[seed>>22&3],trousers=coats[seed>>6&7]
     const face=skin[(seed>>>17)%skin.length],locks=hair[(seed>>>10)%hair.length]
-    const counts=batches.map(()=>0)
     function part(type,c,x,y,z,w,h,d,joint=0){
       if(!joint&&y>1.49)joint=3
       const b=batches[type]
-      b.parts=Math.max(b.parts??0,++counts[type])
       parts.push({b,color:new THREE.Color(c),x,y,z,w,h,d,joint,bone:bones[joint].elements,size:Math.max(w,h,d)})
     }
     const oval=(...a)=>part(0,...a), tube=(...a)=>part(1,...a)
@@ -362,8 +360,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       }
     }
   }
-  // Routes advance on absolute time. On a phone, omit distant figures
-  // before doing pavement, collision and formation work for their party.
+  // Routes advance on absolute time. Omit distant figures before
+  // doing pavement, collision and formation work for their party.
   const crowdRadius=mobile?135:240
   let firstRider,streets,passengers,fare
   function population(withOxford){
@@ -375,33 +373,24 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     // length of a distant route, including two metres of kerb correction.
     const cell=mobile?64:128,pad=crowdRadius+2
     streets=spatialIndex(cell)
-    let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
     for(const p of people){
       const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
       streets.add(p.id,left-pad,top-pad,right+pad,bottom+pad)
-      minX=Math.min(minX,left-pad);maxX=Math.max(maxX,right+pad)
-      minZ=Math.min(minZ,top-pad);maxZ=Math.max(maxZ,bottom+pad)
     }
-    // The busiest cell sets the upper bound for one frame, even if all
-    // the walkers on its routes arrive together. Riders can travel anywhere.
     streets.compact(Uint16Array)
-    let peak=0
-    for(let z=minZ;z<maxZ+cell;z+=cell)for(let x=minX;x<maxX+cell;x+=cell)
-      peak=Math.max(peak,streets.at(x,z)?.length??0)
     for(let i=0;i<riderCount;i++)person(0,0,0,false,null,0,false,true)
     person(0,0,0,false,null,0,false,true)
     fare=people.at(-1)
     passengers=people.slice(firstRider)
     fare.scale=.93
-    return peak+passengers.length
   }
-  const peak=population(!localWindrush)
+  population(!localWindrush)
   const play=matches(batches,air,elevation)
   const afloat=punts(group,batches)
   const photograph=taunt(batches,elevation,air)
   const carts=traffic(batches,elevation)
   const passes=passing(kerb,onFootway,free,carts)
-  const small={geometry:new THREE.SphereGeometry(1,6,4),count:batches[0].count}
+  const small={geometry:new THREE.SphereGeometry(1,6,4)}
   batches[0].small=small
   batches.push(small)
   function cabPassenger(){
@@ -410,15 +399,13 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     const s=Math.sin(heading),c=Math.cos(heading),dx=u-1.17*Math.sin(grade)
     return {x:x+dx*s-v*c,y:y+.75+u*Math.sin(grade),z:z+dx*c+v*s,heading,sit:1,step:0}
   }
-  // Vehicle and sporting reservations stay constant. A delayed Oxford
-  // build changes both the peak crowd and the largest outfit per shape.
-  function capacity(b,peak){
-    const shape=b===small?batches[0]:b
-    return shape.count+(shape.parts??0)*peak
-  }
+  // The curved coachwork batches take one instance per carriage.
+  // The common shapes include individual parts of every figure.
+  const plain=new THREE.MeshLambertMaterial(),painted=new THREE.MeshLambertMaterial({vertexColors:true})
   for(const b of batches){
-    const count=capacity(b,peak)
-    b.mesh=new THREE.InstancedMesh(b.geometry,new THREE.MeshLambertMaterial({vertexColors:!!b.geometry.attributes.color}),count)
+    const count=b.geometry.attributes.color?8:512
+    b.mesh=new THREE.InstancedMesh(b.geometry,b.geometry.attributes.color?painted:plain,count)
+    b.mesh.count=0
     b.mesh.frustumCulled=false
     b.mesh.userData.level=true
     b.mesh.userData.walkers=true
@@ -428,23 +415,11 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     group.add(b.mesh)
   }
-  const otherShadows=2*carts.count+2+cricketCapacity
-  const shadows=contactShadows(peak+otherShadows)
+  const shadows=contactShadows(128)
   function addOxfordPeople(){
     if(!localWindrush)return
     localWindrush=false
-    const peak=population(true)
-    // Keep mesh identity for lighting, depth passes and actor groups.
-    // The next animate() writes every visible instance from scratch.
-    function grow(mesh,count){
-      if(count<=mesh.instanceMatrix.count)return
-      mesh.dispose()
-      mesh.count=0
-      mesh.instanceMatrix=new THREE.InstancedBufferAttribute(new Float32Array(16*count),16).setUsage(THREE.DynamicDrawUsage)
-      if(mesh.instanceColor)mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(3*count),3).setUsage(THREE.DynamicDrawUsage)
-    }
-    for(const b of batches)grow(b.mesh,capacity(b,peak))
-    grow(shadows,peak+otherShadows)
+    population(true)
   }
   // Like the contact shadows, the hire marker follows a rigid axle
   // without entering the street batches or the lamp shadow pass.
@@ -464,7 +439,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   group.add(shadows,marker)
   function shade(x,y,z,w,d,yaw){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
-    shadows.setMatrixAt(shadows.count++,local)
+    shadows.setMatrixAt(nextInstance(shadows),local)
   }
   group.traverse(o=>o.userData.surveyed=true)
   s.add(group)
@@ -472,18 +447,25 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),1.35)
   const scale=new THREE.Vector3()
   const {damp,smoothstep,clamp}=THREE.MathUtils
-  const hip=new THREE.Matrix4()
   let time=0,frame=0
-  function swing(m,pivot,angle){
-    m.makeRotationX(angle)
-    m.setPosition(0,pivot*(1-m.elements[5]),-pivot*m.elements[6])
+  // Rotation about a horizontal hinge leaves the parent's first
+  // column intact. Compose the other two directly around the pivot.
+  function swing(m,pivot,angle,parent=root){
+    const a=parent.elements,b=m.elements,c=Math.cos(angle),s=Math.sin(angle)
+    for(let i=0;i<3;i++){
+      const y=a[i+4],z=a[i+8]
+      b[i]=a[i]
+      b[i+4]=y*c+z*s
+      b[i+8]=z*c-y*s
+      b[i+12]=a[i+12]+y*(pivot*(1-c))-z*(pivot*s)
+    }
     return m
   }
   // Outfit parts are translated, axis-aligned scales in joint space.
   // Write the three scaled columns and centre straight into the batch.
   function placePart(mesh,part){
     const {bone:m,x,y,z,w,h,d}=part
-    const index=mesh.count++,a=mesh.instanceMatrix.array,i=16*index
+    const index=nextInstance(mesh),a=mesh.instanceMatrix.array,i=16*index
     a[i]=m[0]*w;a[i+1]=m[1]*w;a[i+2]=m[2]*w;a[i+3]=0
     a[i+4]=m[4]*h;a[i+5]=m[5]*h;a[i+6]=m[6]*h;a[i+7]=0
     a[i+8]=m[8]*d;a[i+9]=m[9]*d;a[i+10]=m[10]*d;a[i+11]=0
@@ -491,7 +473,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     a[i+13]=m[1]*x+m[5]*y+m[9]*z+m[13]
     a[i+14]=m[2]*x+m[6]*y+m[10]*z+m[14]
     a[i+15]=1
-    part.color.toArray(mesh.instanceColor.array,3*index)
+    const c=mesh.instanceColor.array,j=3*index
+    c[j]=part.color.r;c[j+1]=part.color.g;c[j+2]=part.color.b
   }
   function pose(p){
     const {x,y,z,gait,heading,step,distance,sit=0}=p
@@ -507,15 +490,16 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     // Every part attached to a joint shares one transform in world space.
     const glance=chat?chat*p.party.reverse*(p.slot===0?.57:p.slot===1?-.57:.25):0
     head.makeRotationY(clamp(p.look+glance+.19*Math.sin(.92*beat),-.92,.92))
-    head.multiply(swing(hip,1.46,.042*breath+.087*gesture)).premultiply(root)
-    swing(skirt,1,.084*stride).premultiply(root)
+    swing(head,1.46,.042*breath+.087*gesture,head).premultiply(root)
+    if(p.lady&&sit<=.56)swing(skirt,1,.084*stride)
     for(const {side,arm,thigh,shin} of limbs){
       const held=side<0&&(p.casework||rain)
       swing(arm,1.34,held?(rain?-.14:.043*stride):
-        side*stride*.45-.46*sit+.027*breath-(side>0?.73:.29)*gesture).premultiply(root)
-      swing(thigh,.86,side*stride*.18-1.52*sit).premultiply(root)
+        side*stride*.45-.46*sit+.027*breath-(side>0?.73:.29)*gesture)
+      if(!p.lady)swing(thigh,.86,side*stride*.18-1.52*sit)
+      if(p.lady&&distance>155)continue
       swing(shin,.86,side*stride*.36-1.52*sit)
-      shin.multiply(swing(hip,.437,1.52*sit+.53*gait*Math.max(0,-side*Math.cos(step)))).premultiply(root)
+      swing(shin,.437,1.52*sit+.53*gait*Math.max(0,-side*Math.cos(step)),shin)
     }
     for(let i=0;i<p.parts.length;i++){
       const part=p.parts[i],{b,joint,size}=part
@@ -574,7 +558,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     p.onPaving=p.route.onFootway?.(at.x,at.z)
     p.bypass=at.bypass
     p.x=at.x;p.z=at.z
-    if(roomFor(p,x,z)){p.x=x;p.z=z}
+    p.clear=roomFor(p,x,z)
+    if(p.clear){p.x=x;p.z=z}
     else if(Math.abs(side)>.04)g.squeeze=time+.95
   }
   function leader(p){return p.party?people[p.party.id]:p}
@@ -675,20 +660,21 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     // when a proposed step would land in a shop or over the kerb.
     for(let d=p.shift;Math.abs(d)>.012;d*=.5){
       const x=p.x+c*d,z=p.z-s*d
-      if(roomFor(p,x,z)){p.x=x;p.z=z;break}
+      if(roomFor(p,x,z)){p.x=x;p.z=z;p.clear=true;break}
     }
   }
 
   // Carry the actual positions forward. Bound every step (including
   // collision corrections), so an abrupt change of target can't teleport
   // a walker past a companion, round a corner or through a waiting crowd.
-  function move(p,x,z){
+  function move(p,x,z,clear=false){
     const dx=x-p.baseX,dz=z-p.baseZ,d=Math.hypot(dx,dz)
     if(d>p.limit){
+      clear=false
       x=p.baseX+dx*p.limit/d
       z=p.baseZ+dz*p.limit/d
     }
-    if(roomFor(p,x,z)){p.x=x;p.z=z;return true}
+    if(clear||roomFor(p,x,z)){p.x=x;p.z=z;return true}
     return false
   }
   const detours=[.48,-.48,.98,-.98,1.48,-1.48]
@@ -707,7 +693,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       // The route may have rejoined the flags while the walker is
       // still crossing the side street. Let them take that last step.
       if(p.tracked&&p.onPaving&&!onFootway(p.baseX,p.baseZ,.1))p.onPaving=false
-      if(!move(p,p.x,p.z)&&p.tracked){
+      if(!move(p,p.x,p.z,p.clear)&&p.tracked){
         p.x=p.baseX;p.z=p.baseZ
         // Slide round obstructions in the direction of travel. At a
         // pinch point use the kerb if there is no clear step on a flag.
@@ -765,7 +751,22 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   const interactionRange=mobile?52:90
   const crossing=[],near=[],localPeople=[],visible=[]
   const journeyPoint={},crossingPoint={}
+  const candidates=[],origin=new THREE.Vector3()
+  let streetCell,afterDark,refreshAt=0
   const withinLamp=lamp=>lamp.distanceToSquared(bounds.center)<144
+  const litRoute=lamp=>lamp.distanceToSquared(bounds.center)<19**2
+  // Project the side planes onto the ground by combining each with an
+  // opposing top or bottom plane. Both pass through the eye. A convex
+  // combination keeps the same conservative radius for a whole party.
+  const left=new THREE.Vector3(),right=new THREE.Vector3()
+  function groundPlane(out,side){
+    const a=view.planes[side].normal
+    for(let i=2;i<4;i++){
+      const b=view.planes[i].normal
+      if(a.y*b.y<0)return out.lerpVectors(a,b,a.y/(a.y-b.y))
+    }
+    return a.y===0?out.copy(a):out.set(0,0,0)
+  }
   const byX=(a,b)=>a.baseX-b.baseX||a.id-b.id
   function disturbance(x,y,z){
     for(let i=0;i<crossing.length;i++){
@@ -788,14 +789,24 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     frame++
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    groundPlane(left,0)
+    groundPlane(right,1)
+    const altitude=eye.y-elevation(eye.x,eye.z)
     // Test the uncorrected route once per party, before surveying any
     // paving. Leave room for kerb shifts, companions and umbrellas. People
     // behind the eye can still yield to traffic and cast lamp shadows.
     function outsideCrowd(at,d2){
       if(d2>(crowdRadius+1)**2)return true
-      if(!mobile||lamps.length||d2<(interactionRange+6)**2)return false
+      const close=d2<(interactionRange+6)**2
+      if(close&&altitude<interactionRange-8)return false
+      const dx=at.x-eye.x,dz=at.z-eye.z
+      if(!close&&!lamps.length&&(dx*left.x+dz*left.z< -7||dx*right.x+dz*right.z< -7))return true
       bounds.center.set(at.x,elevation(at.x,at.z)+.94,at.z)
       bounds.radius=7
+      const range=d2+(bounds.center.y-eye.y)**2
+      if(range>(crowdRadius+7)**2)return true
+      if(range<(interactionRange+6)**2)return false
+      if(lamps.length&&lamps.some(litRoute))return false
       return !view.intersectsSphere(bounds)||hidden&&hidden(bounds)
     }
     // Use the coarser smooth sphere only for parts under three pixels
@@ -819,7 +830,19 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     }
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
-    const nearby=streets.at(eye.x,eye.z)??[]
+    // A street can extend miles beyond the camera. During a sweep keep
+    // only parties that can return within two seconds, allowing another
+    // eight metres for the observer. A jump immediately rebuilds the list.
+    const cell=streets.at(eye.x,eye.z),night=!!air.night.value
+    const refresh=cell!==streetCell||afterDark!==night||time>=refreshAt||origin.distanceToSquared(eye)>8**2
+    if(refresh&&eye.y<=260){
+      streetCell=cell
+      afterDark=night
+      origin.copy(eye)
+      refreshAt=time+2
+      candidates.length=0
+    }
+    const nearby=refresh?cell??[]:candidates
     // The street index retains insertion order. Companions follow their
     // leader in the same cell, so only one party's route point is live.
     let partyState
@@ -827,8 +850,11 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       const p=i<nearby.length?people[nearby[i]]:passengers[i-nearby.length]
       if(!p.slot)partyState=null
       const lead=leader(p)
-      if(!p.passenger&&p.progress===undefined&&air.night.value&&
-        (p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
+      if(refresh&&!p.passenger){
+        if(p.progress===undefined&&night&&(p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
+        if(!p.route&&(p.x-eye.x)**2+(p.z-eye.z)**2>(crowdRadius+8)**2)continue
+        candidates.push(p.id)
+      }
       if(p===fare&&!carts.cabs.outside)continue
       let state=p
       if(p.passenger)state=p===fare?cabPassenger():riders[p.id-firstRider]
@@ -842,11 +868,18 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       }else if(p.slot)state=partyState
       else if(p.route){
         const target=p.passing&&p.target===1?1+.25/p.pace:p.target
-        p.speed=p.yielding?0:damp(p.speed,target,target<p.speed?8:3,dt)
+        if(p.yielding)p.speed=0
+        else if(p.speed!==target)p.speed=damp(p.speed,target,target<p.speed?8:3,dt)
         // Queueing slows travel, never the clock for a stopped turn.
         if(p.motion!==0)p.delay+=(1-p.speed)*dt
         p.target=1
         state=journey(p,time-p.delay,eye,journeyPoint,outsideCrowd)
+        if(refresh&&!state&&p.speed===1&&!p.passing&&
+          (eye.x-journeyPoint.x)**2+(eye.z-journeyPoint.z)**2>(crowdRadius+10+2*p.pace)**2){
+          candidates.pop()
+          if(p.party)i+=p.party.size-1
+          continue
+        }
         if(p.party)partyState=state
       }
       p.yielding=false
@@ -858,9 +891,13 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       p.motion=p.route?lead.pace*state.gait:0
       p.gait=lead.speed*(state.gait??0)
       p.step=p.passenger?state.step:(state.phase??0)+p.slot*1.73
-      if(!p.slot&&d2<interactionRange**2)p.onPaving=p.route?.onFootway?.(p.x,p.z)
+      if(!p.slot&&d2<interactionRange**2)p.onPaving=state.onPaving??p.route?.onFootway?.(p.x,p.z)
       p.bypass=state.bypass
+      p.clear=state.clear&&!flyer
       if(p.party)formation(p,state,eye,dt)
+      // A pass can end before taking this step. Recheck a road excursion
+      // under the new rules even if this point passed the formation test.
+      if(p.passing?.road)p.clear=false
       if(p.passenger){
         p.y=state.y
         p.sit=state.sit

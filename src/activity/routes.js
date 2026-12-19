@@ -1,8 +1,25 @@
 import {mitres} from '../survey/streetProfile.js'
 import {world} from '../survey/southRoads.js'
+import {roads} from '../survey/plan.js'
+import {spatialIndex} from '../core/spatial.js'
 import {MathUtils} from 'three'
 
 const {smoothstep}=MathUtils
+
+// Both the patrol and the birds pick streets within 55 m. Index the
+// individual segments so a long country road doesn't bring the entire
+// route into either search. Preserve survey order for the seeded flocks.
+const streets=spatialIndex(128)
+for(const [line,width] of roads){
+  if(width<3.25)continue
+  const pad=Math.max(55,38+width/2)
+  for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1],[u,v]=line[i]
+    streets.add({x,z,dx:u-x,dz:v-z,width},
+      Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
+  }
+}
+export const nearbyStreets=(x,z)=>streets.at(x,z)??[]
 
 // Offset both ends of every segment to the same side of the street.
 // Intersect the adjoining kerbs at a bend, limiting the mitre at corners.
@@ -169,9 +186,15 @@ export function journey(p,time,eye,out,skip){
   const direction=(back?-1:1)*(1-2*turn)
   const side=direction*(direction<0?at.left??.38:at.right??.38)
   const x=at.x+side*Math.cos(at.heading),z=at.z-side*Math.sin(at.heading)
-  if((!route.onFootway||at.left===undefined||!route.onFootway(at.x,at.z)||route.onFootway(x,z,.12))&&route.free(x,z)){
+  const paved=at.left!==undefined&&route.onFootway(at.x,at.z)
+  const flag=paved&&route.onFootway(x,z,.12)
+  at.onPaving=undefined
+  at.clear=false
+  if((!paved||flag)&&route.free(x,z)){
     at.offset=side
     at.x=x;at.z=z
+    if(flag)at.onPaving=flag
+    at.clear=!!flag||!route.onFootway
   }
   at.heading+=Math.PI*(back?1-turn:turn)
   at.gait=smoothstep(edge,0,.8)

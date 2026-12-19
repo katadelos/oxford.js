@@ -1,29 +1,112 @@
+import {bucket} from './spatial.js'
+
 // The packed offline viewer also runs from file://. Build the worker from
 // this self-contained function so neither build needs a second script URL.
-function background(){
+function background(bucket){
+  // Restore columns of 64-bit differences with two exact 32-bit adds.
+  // Both the pavement and wall grids store [x,z,cos,sin,halfW,halfD].
+  function rectangles(bytes,stride){
+    const input=new Uint32Array(bytes),words=new Uint32Array(input.length)
+    let src=0
+    for(let j=0;j<stride*2;j+=2){
+      let lo=0,hi=0
+      for(let i=j;i<words.length;i+=stride*2){
+        const sum=lo+input[src++]
+        lo=words[i]=sum>>>0
+        hi=words[i+1]=(hi+input[src++]+(sum>0xffffffff))>>>0
+      }
+    }
+    const values=new Float64Array(words.buffer),size=stride===7?5:12
+    // Count references, prefix-sum the buckets, then fill backwards so
+    // the original priority of overlapping kerbs survives the transfer.
+    const count=values.length/stride
+    let capacity=1
+    while(capacity<count)capacity*=2
+    const starts=new Uint32Array(capacity+1)
+    function insert(items){
+      for(let i=values.length-stride;i>=0;i-=stride){
+        const x=values[i],z=values[i+1],c=values[i+2],t=values[i+3],w=values[i+4],d=values[i+5]
+        const u=Math.abs(c*w)+Math.abs(t*d),v=Math.abs(t*w)+Math.abs(c*d)
+        const right=Math.floor((x+u)/size),bottom=Math.floor((z+v)/size)
+        for(let a=Math.floor((x-u)/size);a<=right;a++)for(let b=Math.floor((z-v)/size);b<=bottom;b++){
+          const key=bucket(a,b,capacity-1)
+          if(items)items[--starts[key]]=i
+          else starts[key]++
+        }
+      }
+    }
+    insert()
+    for(let i=1;i<=capacity;i++)starts[i]+=starts[i-1]
+    const items=new Uint32Array(starts[capacity])
+    insert(items)
+    return {values,starts,items,size}
+  }
   const archives=new Map()
   async function read(stream){
     return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   }
-  // Undo tools/instance-packing.js in the same page before transferring
-  // ownership. Only the largest individual batch needs scratch space.
-  let scratch=new Uint32Array(0)
-  function unpackInstances(bytes,[[,offset,length],stride]){
-    if(length<=stride)return
-    const words=new Uint32Array(bytes,offset,length)
-    if(scratch.length<length)scratch=new Uint32Array(length)
-    scratch.set(words)
-    let src=0
-    for(let j=0;j<stride*3/4;j++){
-      for(let i=j;i<length;i+=stride)words[i]=scratch[src++]
+  // Undo tools/instance-packing.js directly into a single transferable
+  // GPU layout. The prefix holds shared shapes, materials and batch bounds.
+  function unpackMeshes(bytes,{shapes,packed}){
+    for(const shape of shapes)if(shape.index){
+      const [[type,offset,n]]=shape.index
+      const ArrayType=type==='Uint16Array'?Uint16Array:Uint32Array
+      const indices=new ArrayType(bytes,offset,n)
+      for(let i=1;i<n;i++)indices[i]+=indices[i-1]
     }
-    for(let j=stride*3/4;j<stride;j++){
-      let value=0
-      for(let i=j;i<length;i+=stride){
-        value=(value+scratch[src++])>>>0
-        words[i]=value
+    if(!packed)return bytes
+    const {layout:[,start,length],offset,size}=packed
+    const layout=new Uint32Array(bytes,start,length)
+    const input=new Uint8Array(bytes),words=new Uint32Array(bytes,packed.words)
+    const output=new ArrayBuffer(size)
+    new Uint8Array(output).set(input.subarray(0,offset))
+    const floats=new Uint32Array(output,offset),colors=new Uint8Array(output,offset)
+    const recent=new Uint32Array(256*3)
+    let ref=offset,word=0,next=1
+    for(let column=0;column<4;column++){
+      for(let i=0;i<length;i+=4){
+        const base=layout[i],count=layout[i+1],stride=layout[i+2],rgb=layout[i+3]
+        const tint=column===3
+        if(tint&&!rgb)continue
+        const target=tint&&rgb===1?colors:floats
+        const step=tint?3:stride
+        let dst=tint?(base+count*stride*4)/rgb:base/4+column*stride/4
+        for(let n=0;n<count;n++,dst+=step){
+          const code=input[ref++]
+          let p
+          if(code<248)p=((next-1-code)&255)*3
+          else{
+            p=(next++&255)*3
+            recent[p]=code&1?words[word++]:0
+            recent[p+1]=code&2?words[word++]:0
+            recent[p+2]=code&4?words[word++]:0
+          }
+          target[dst]=recent[p]
+          target[dst+1]=recent[p+1]
+          target[dst+2]=recent[p+2]
+        }
       }
     }
+    let pos=packed.positions
+    for(let axis=0;axis<3;axis++){
+      let value=0
+      for(let i=0;i<length;i+=4){
+        const count=layout[i+1],stride=layout[i+2]
+        let dst=layout[i]/4+stride*3/4+axis
+        for(let n=0;n<count;n++,dst+=stride){
+          let v=0,shift=0,b
+          do{
+            b=input[pos++]
+            v|=(b&127)<<shift
+            shift+=7
+          }while(b&128)
+          value=(value+((v>>>1)^-(v&1)))>>>0
+          floats[dst]=value
+          if(stride===16&&axis===2)floats[dst+1]=0x3f800000
+        }
+      }
+    }
+    return output
   }
   // Keep decompression only a few packets ahead of mesh installation,
   // even over loopback or while a menu has paused animation.
@@ -58,12 +141,13 @@ function background(){
       const header=await take(8,true)
       if(!header)return
       const [length,size]=new Uint32Array(header.buffer)
-      const bytes=(await take(length)).buffer
+      let bytes=(await take(length)).buffer
       const record=JSON.parse(decoder.decode(await take(size)))
-      if(record.nodes)for(const node of record.nodes){
-        if(node.pose)unpackInstances(bytes,node.pose)
-      }
-      self.postMessage({ticket,page:{bytes,record}},[bytes])
+      if(record.shapes)bytes=unpackMeshes(bytes,record)
+      if(record.rectangles){
+        const grid=rectangles(bytes,record.rectangles)
+        self.postMessage({ticket,page:{record,grid}},[grid.values.buffer,grid.starts.buffer,grid.items.buffer])
+      }else self.postMessage({ticket,page:{bytes,record}},[bytes])
     }
   }
   async function run({op,url,id,bytes,ticket}){
@@ -105,7 +189,7 @@ function background(){
     }
   }
 }
-const url=URL.createObjectURL(new Blob(['(',background.toString(),')()'],{type:'text/javascript'}))
+const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),')'],{type:'text/javascript'}))
 const worker=new Worker(url)
 URL.revokeObjectURL(url)
 let serial=0

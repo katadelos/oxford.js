@@ -1,12 +1,28 @@
 import * as T from 'three'
 
+// Only the parts visible in this frame need storage. Keep mesh identity
+// for the lighting passes and grow both GPU attributes together.
+export function nextInstance(mesh){
+  if(mesh.count===mesh.instanceMatrix.count){
+    mesh.dispose()
+    mesh.instanceMatrix=double(mesh.instanceMatrix)
+    if(mesh.instanceColor)mesh.instanceColor=double(mesh.instanceColor)
+  }
+  return mesh.count++
+}
+function double(attribute){
+  const data=new Float32Array(attribute.array.length*2)
+  data.set(attribute.array)
+  return new T.InstancedBufferAttribute(data,attribute.itemSize).setUsage(T.DynamicDrawUsage)
+}
+
 // Append articulated figures and their equipment to the street batches.
 // Local +z is forward. Rod endpoints are relative to the moving root.
 export function figures(batches,root){
   const local=new T.Matrix4(),scale=new T.Vector3(),color=new T.Color()
   const axis=new T.Vector3(0,1,0),direction=new T.Vector3(),rotation=new T.Quaternion()
   function instance(parent,type,c){
-    const mesh=batches[type].mesh,i=mesh.count++
+    const mesh=batches[type].mesh,i=nextInstance(mesh)
     mesh.setMatrixAt(i,local.premultiply(parent))
     mesh.setColorAt(i,color.setHex(c))
   }

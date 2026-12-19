@@ -31,14 +31,14 @@ export function environment(scene,renderer){
   // A second, unlit directional source supplies a wide shadow projection.
   // The material blends it with the street projection before lighting once.
   const wide=new T.DirectionalLight(0xffffff,0)
-  wide.target=sun.target
   wide.castShadow=true
+  wide.shadow.autoUpdate=sun.shadow.autoUpdate=false
   wide.shadow.mapSize.set(2048,2048)
   wide.shadow.radius=1.1
   wide.shadow.normalBias=.18
   wide.shadow.bias=-.00021
   sun.shadow.bias=-.00008
-  scene.add(dome,sun,sun.target,wide)
+  scene.add(dome,sun,sun.target,wide,wide.target)
   function quality({street,town,shadow,range}){
     uniforms.fast.value=range<1
     uniforms.detail.value=Number(town>0)
@@ -57,13 +57,38 @@ export function environment(scene,renderer){
     townRadius=town
     dirty=true
   }
-  function project(light,radius){
+  const pending=new Set()
+  function project(light,radius,x,y,z){
+    pending.delete(light.shadow)
     const camera=light.shadow.camera
     const depth=radius+100
     Object.assign(camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:2*depth})
     camera.updateProjectionMatrix()
-    light.position.copy(sun.target.position).addScaledVector(dir,depth)
+    light.target.position.set(x,y,z)
+    light.target.updateMatrixWorld()
+    light.position.copy(light.target.position).addScaledVector(dir,depth)
     light.updateMatrixWorld()
+    light.shadow.updateMatrices(light)
+    light.shadow.needsUpdate=true
+  }
+  // Several packets from one street can arrive on adjacent frames. Only
+  // invalidate maps touched by their casters, and group nearby arrivals.
+  const lightsWithShadows=[sun,wide]
+  let readyAt,deadline
+  function addCasters(meshes){
+    const now=performance.now()
+    for(const light of lightsWithShadows){
+      const shadow=light.shadow
+      if(!light.visible||!shadow.map||shadow.needsUpdate)continue
+      const volume=shadow.getFrustum()
+      if(!meshes.some(mesh=>mesh.isMesh&&mesh.castShadow&&volume.intersectsObject(mesh)))continue
+      // Wait for a short gap between packets, but never let a continuous
+      // stream postpone the new shadows indefinitely. A moving projection
+      // picks up its own arrivals immediately.
+      if(!pending.size)deadline=now+600
+      readyAt=Math.min(deadline,now+100)
+      pending.add(shadow)
+    }
   }
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -196,12 +221,21 @@ export function environment(scene,renderer){
     // Increase coverage in steps during an ascent, keeping both cached
     // projections stable during small movements and orbit gestures.
     const radius=wide.visible?Math.min(1800,Math.max(townRadius,2**Math.ceil(Math.log2(distance)))):0
-    if(dirty||wide.visible&&radius!==wide.shadow.camera.right||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>(fast?30:44)){
-      sun.target.position.set(x,height,z)
-      sun.target.updateMatrixWorld()
-      project(sun,streetRadius)
-      if(wide.visible)project(wide,radius)
-      renderer.shadowMap.needsUpdate=true
+    if(sun.castShadow){
+      const reset=dirty||renderer.shadowMap.needsUpdate
+      const moveSun=reset||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>(fast?30:44)
+      // The wider projection has its own centre. Keep the street map
+      // inside its unfaded core even at the limit of both travel margins.
+      const moveWide=wide.visible&&(reset||radius!==wide.shadow.camera.right||
+        Math.hypot(x-wide.target.position.x,z-wide.target.position.z)>radius*.32)
+      if(moveSun)project(sun,streetRadius,x,height,z)
+      if(moveWide)project(wide,radius,x,height,z)
+      if(!wide.visible)pending.delete(wide.shadow)
+      if(pending.size&&performance.now()>=readyAt){
+        for(const shadow of pending)shadow.needsUpdate=true
+        pending.clear()
+      }
+      renderer.shadowMap.needsUpdate=sun.shadow.needsUpdate||wide.visible&&wide.shadow.needsUpdate
       dirty=false
     }
     // In fast mode, finish the view in haze before submitting distant
@@ -213,7 +247,10 @@ export function environment(scene,renderer){
     }
     return 28000
   }
-  return {sun,uniforms,update,quality}
+  function shadowVolume(){
+    return (wide.visible&&wide.shadow.needsUpdate?wide:sun).shadow.getFrustum()
+  }
+  return {sun,uniforms,update,quality,shadowVolume,addCasters}
 }
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind

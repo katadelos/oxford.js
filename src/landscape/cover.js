@@ -179,7 +179,7 @@ export function* paintCover(){
   return {side,stack,depth,data,heights}
 }
 
-export function* installCover(renderer,{side,stack,depth,data,heights}){
+export function* installCover(renderer,{side,stack,depth,data,heights},release){
   // Repeat the thatch sample only after transfer. The CPU uses the same
   // directory as the shader and can release the rest of the colour map.
   const area=side*side
@@ -192,7 +192,7 @@ export function* installCover(renderer,{side,stack,depth,data,heights}){
     texture.minFilter=T.LinearMipmapLinearFilter
     texture.magFilter=T.LinearFilter
     texture.wrapS=texture.wrapT=T.RepeatWrapping
-    if(mobile)texture.onUpdate=t=>{t.image.data=null}
+    if(release)texture.onUpdate=t=>{t.image.data=null}
     texture.needsUpdate=true
     if(renderer)renderer.initTexture(texture)
     return texture

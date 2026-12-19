@@ -22,19 +22,32 @@ function boundsFor(regional){
     :new T.Vector4(west,north,step*(cols-1),step*(rows-1))
 }
 
-// Most texels in the valley are open ground. Pack runs of entire RGBA
-// pixels or mask bytes before gzip so neither the worker nor the scene
-// archive has to hold a full, uncompressed copy of both atlases.
+// The crop rule and paint change at the same edges. Store a run once
+// for both sheets. The palette key has 40 bits, preserving every RGBA
+// and growth byte including the antialiased edges and page directory.
 export function captureGround(regional,store){
-  function pack(samples){
-    const runs=[],values=[]
+  function pack(samples,growth){
+    const runs=[],values=[],frequency=new Map()
     for(let i=0;i<samples.length;){
-      const value=samples[i],start=i++,end=Math.min(samples.length,start+65535)
-      while(i<end&&samples[i]===value)i++
+      const pixel=samples[i],height=growth?.[i],start=i++,end=Math.min(samples.length,start+255)
+      while(i<end&&samples[i]===pixel&&(!growth||growth[i]===height))i++
+      const value=growth?pixel*256+height:pixel
       runs.push(i-start)
       values.push(value)
+      frequency.set(value,(frequency.get(value)??0)+1)
     }
-    return [samples.length,store(new Uint16Array(runs)),store(new samples.constructor(values))]
+    // Reserve the last index for literal values beyond the palette.
+    const palette=[...frequency.keys()].sort((a,b)=>frequency.get(b)-frequency.get(a)).slice(0,65535)
+    const lookup=new Map(palette.map((value,i)=>[value,i]))
+    const codes=samples instanceof Uint8Array?new Uint8Array(runs.length):new Uint16Array(runs.length)
+    for(let i=0;i<values.length;i++){
+      const value=values[i],id=lookup.get(value)??65535
+      codes[i]=id
+      if(id===65535)palette.push(value)
+    }
+    const pixels=growth?Uint32Array.from(palette,x=>Math.floor(x/256)):new samples.constructor(palette)
+    return {length:samples.length,runs:store(new Uint8Array(runs)),codes:store(codes),
+      pixels:store(pixels),growth:growth&&store(new Uint8Array(palette))}
   }
   function streets(){
     const {data,width,height,mask}=complete(roadSheet(boundsFor(regional),regional))
@@ -42,7 +55,7 @@ export function captureGround(regional,store){
   }
   function cover(){
     const {data,heights,...layout}=complete(paintCover())
-    return {...layout,data:pack(new Uint32Array(data.buffer)),heights:pack(heights)}
+    return {...layout,data:pack(new Uint32Array(data.buffer),heights)}
   }
   return {regional,pitches:grounds.slice(),roads:streets(),plants:cover()}
 }
@@ -50,31 +63,41 @@ export function captureGround(regional,store){
 let packed
 export function restoreGround({regional,pitches,roads,plants},view){
   grounds.splice(0,grounds.length,...pitches)
-  // Keep only the compressed views between uploads on mobile so context
-  // restoration doesn't need another download.
-  function* expand([length,counts,pixels]){
-    const runs=view(counts),values=view(pixels)
-    const data=new values.constructor(length)
-    let offset=0,limit=262144
+  function* expand(sheet){
+    const runs=view(sheet.runs),codes=view(sheet.codes),values=view(sheet.pixels)
+    const growth=sheet.growth&&view(sheet.growth)
+    const data=new values.constructor(sheet.length)
+    const heights=growth&&new Uint8Array(sheet.length)
+    let offset=0,literal=65535,limit=262144
     for(let i=0;i<runs.length;i++){
-      const n=runs[i]
-      if(n===1)data[offset]=values[i]
-      else data.fill(values[i],offset,offset+n)
-      offset+=n
+      const code=codes[i],id=code===65535?literal++:code
+      const pixel=values[id],n=runs[i],end=offset+n
+      if(n<=8){
+        const h=growth?.[id]
+        for(let j=offset;j<end;j++){
+          data[j]=pixel
+          if(heights)heights[j]=h
+        }
+      }else{
+        // Leave transparent fields in the buffer's zeroed pages.
+        if(pixel)data.fill(pixel,offset,end)
+        if(heights&&growth[id])heights.fill(growth[id],offset,end)
+      }
+      offset=end
       if(offset>=limit||i%16384===16383){
         limit=offset+262144
         yield
       }
     }
-    return new Uint8Array(data.buffer)
+    return {data:new Uint8Array(data.buffer),heights}
   }
   packed={
     regional,
     *roads(){
-      return {...roads,data:yield* expand(roads.data),mask:yield* expand(roads.mask)}
+      return {...roads,data:(yield* expand(roads.data)).data,mask:(yield* expand(roads.mask)).data}
     },
     *plants(){
-      return {...plants,data:yield* expand(plants.data),heights:yield* expand(plants.heights)}
+      return {...plants,...yield* expand(plants.data)}
     }
   }
 }
@@ -139,18 +162,18 @@ export function groundAtlas(renderer){
   let regional=packed?.regional??localWindrush
   function* compileCover(renderer){
     const sheets=yield* (packed?packed.plants():paintCover())
-    yield* installCover(renderer,sheets)
+    yield* installCover(renderer,sheets,mobile||!!packed)
   }
   function* streets(){
     const bounds=boundsFor(regional)
     const {data,width,height,mask}=yield* (packed?packed.roads():roadSheet(bounds,regional))
-    if(!mobile)packed=null
     roadBounds.copy(bounds)
     access={width,height,mask}
     landRevision++
     return {data,width,height}
   }
-  complete(compileCover())
+  // Upload and release the colour pages before expanding the road map.
+  complete(compileCover(renderer))
   // Use the pixels already read for plant exclusions. Uploading a live
   // canvas would synchronise the 2D paint and WebGL queues a second time.
   const atlas=new T.DataTexture()
@@ -175,7 +198,7 @@ export function groundAtlas(renderer){
     atlas.image=image
     atlas.needsUpdate=true
   }
-  if(mobile){
+  if(mobile||packed){
     // These two sheets are immutable. Keep only their GPU copies once
     // uploaded and recreate the source pixels after context loss.
     atlas.onUpdate=texture=>{texture.image.data=null}

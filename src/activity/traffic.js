@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {tradeCart,cabTypes} from './cart.js'
+import {nextInstance} from './figures.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
@@ -43,7 +44,7 @@ function carrierRound(p){
 
 // Retain the same instance batches as the pedestrians and their moving
 // shadows. Only the joint transforms change between frames.
-function model(batches,colour,coat,kind){
+function model(batches,legs,colour,coat,kind){
   const pieces=[],surfaces=new Map()
   let joint=0
   const axis=new T.Vector3(0,1,0),q=new T.Quaternion()
@@ -55,10 +56,11 @@ function model(batches,colour,coat,kind){
   // Join curved coachwork by moving part. Each wheel pair or body uses
   // one instanced draw regardless of the number of trim pieces or colours.
   function surface(geometry,tint){
+    if(legs[joint])return
     if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[]})
     const {vertices,normals,indices,colours}=surfaces.get(joint)
     const start=vertices.length/3,{position,normal}=geometry.attributes
-    const c=new T.Color(tint)
+    const c=new T.Color(joint>=2&&joint<=8&&joint%2===0?0xffffff:tint)
     for(let i=0;i<position.count;i++){
       vertices.push(position.getX(i),position.getY(i),position.getZ(i))
       normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
@@ -84,16 +86,22 @@ function model(batches,colour,coat,kind){
       shape(3,(x+u)/2,(y+v)/2,(z+w)/2,size,l,size,tint)
     }
   },i=>joint=i,colour,coat,!kind,kind)
+  const white=new T.Color(),hide=new T.Color(coat)
   for(const [joint,{vertices,normals,indices,colours}] of surfaces){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.setIndex(indices)
-    const batch={geometry,count:0}
+    const batch={geometry}
     batches.push(batch)
-    pieces.push({batch,matrix:new T.Matrix4(),colour:new T.Color(0xffffff),joint,size:1})
+    if(joint>=2&&joint<=9)legs[joint]=batch
+    else pieces.push({batch,colour:white,joint,size:1})
   }
+  // The four kinds of vehicle use the same animated legs. The upper
+  // joints take the coat colour per horse, the shins and hooves are fixed.
+  for(let joint=2;joint<=9;joint++)
+    pieces.push({batch:legs[joint],colour:joint%2?white:hide,joint,size:1})
   return pieces
 }
 
@@ -148,28 +156,26 @@ function draw(cart,x,y,z,yaw,grade,d,small,time){
   for(const {batch,matrix:local,colour,joint,size} of pieces){
     if(size*800<d)continue
     const mesh=batch.small&&size<small?batch.small.mesh:batch.mesh
-    const i=mesh.count++
-    mesh.setMatrixAt(i,matrix.multiplyMatrices(bones[joint],local))
+    const i=nextInstance(mesh)
+    mesh.setMatrixAt(i,local?matrix.multiplyMatrices(bones[joint],local):bones[joint])
     mesh.setColorAt(i,colour)
   }
 }
 
 export function traffic(batches,elevation){
-  const freight=model(batches,'#294539','#683f29')
+  const legs=[]
+  const freight=model(batches,legs,'#294539','#683f29')
   const models={
-    hansom:model(batches,'#1b3436','#683f29','hansom'),
-    victoria:model(batches,'#6c2327','#342727','victoria'),
-    brougham:model(batches,'#243952','#936444','brougham')
+    hansom:model(batches,legs,'#1b3436','#683f29','hansom'),
+    victoria:model(batches,legs,'#6c2327','#342727','victoria'),
+    brougham:model(batches,legs,'#243952','#936444','brougham')
   }
   const types=Object.keys(cabTypes)
-  // Space for the hired vehicle, which can be dispatched from a rank.
-  for(const parts of Object.values(models))for(const piece of parts)piece.batch.count++
   const carts=[]
   function service(route,count,speed,name,carrierStart){
     for(let i=0;i<count;i++){
       const kind=carrierStart!==undefined||i%4===0?null:types[(i-1)%types.length]
       const pieces=kind?models[kind]:freight
-      for(const piece of pieces)piece.batch.count++
       const cruise=speed*(kind?1+.08*(i%3):.8)
       const start=(carrierStart??.18*route.length/count)+i*route.length/count
       carts.push({route,pieces,kind,name,speed:cruise,pace:cruise,start,travel:0})
@@ -204,7 +210,6 @@ export function traffic(batches,elevation){
       const {x,z,heading}=drive.at(i*13)
       const route=path([[x,z],[x+8*Math.sin(heading),z+8*Math.cos(heading)]])
       const pieces=models[kind]
-      for(const piece of pieces)piece.batch.count++
       carts.push({name,route,kind,pieces,parked:true,start:0,travel:0,speed:0,pace:0})
     })
   }
@@ -300,5 +305,5 @@ export function traffic(batches,elevation){
     }
     return unlit
   }
-  return {render,advance,clearForWalker,cabs,count:carts.length,disturbance,clear}
+  return {render,advance,clearForWalker,cabs,disturbance,clear}
 }

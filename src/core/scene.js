@@ -1,6 +1,6 @@
 import {windowJoinery} from './reveals.js'
 import {lazyTexture} from './lazyTextures.js'
-import {spatialIndex} from './spatial.js'
+import {spatialIndex,rectangleAt} from './spatial.js'
 import {mobile} from './device.js'
 import {level} from './placement.js'
 import {ground} from '../landscape/terrain.js'
@@ -200,6 +200,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   const walls=spatialIndex(12)
   let indexed=0
   function free(x,z){
+    if(blocks.survey&&rectangleAt(blocks.survey,x,z))return false
     // Some districts append the bridge obstacles after building the streets.
     while(indexed<blocks.length){
       const block=blocks[indexed++]
@@ -221,7 +222,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     box,blocks,footprints,
     boxMatrix:(transform,color)=>batch('box1,1',unitBox,transform,color),
     level:(a,b)=>level(buildings(),a,b),
-    obstacle(x,z,w,d,yaw){
+    obstacle(x,z,w,d,yaw=0){
       blocks.push([x,z,w/2+.23,d/2+.23,Math.cos(yaw),Math.sin(yaw)])
     },
     gable(x,y,z,w,h,d,color,ry=0){
@@ -296,9 +297,6 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true
-        // Fixture lighting wraps the geometry with an extra attribute.
-        // Retain the common shape identity for the visible instance stream.
-        if(mobile)mesh.userData.stream=geometry.id
         mesh.instanceColor=mobile
           ?new T.InstancedBufferAttribute(new Uint8Array(count*3),3,true)
           :new T.InstancedBufferAttribute(new Float32Array(count*3),3)

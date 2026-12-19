@@ -153,6 +153,31 @@ function tryPass(c,lead,gap,active,cabs,eye,remaining){
 
 const homeDistance=c=>(c.backing?c.start:c.route.length-5)-c.travel
 
+// Each team checks a 16 m square in traffic order. Keep a wider
+// neighbourhood while both centres stay within 8 m of the last survey.
+// Rebuild on departures and arrivals, including changes of priority.
+function indexTraffic(active){
+  // Register each team at the four corners of its 64 m cell. The
+  // closest corner must include every other centre within 32 m.
+  const groups=new Map()
+  for(const c of active){
+    const {x,z}=c.body
+    c.originX=x;c.originZ=z
+    const key=Math.floor(x/64)+65536*Math.floor(z/64)
+    for(let j=0;j<=65536;j+=65536)for(let i=0;i<=1;i++){
+      const k=key+i+j
+      let bucket=groups.get(k)
+      if(!bucket)groups.set(k,bucket=[])
+      bucket.push(c)
+    }
+  }
+  for(const c of active)
+    c.neighbours=groups.get(Math.round(c.originX/64)+65536*Math.round(c.originZ/64))
+}
+function moved(c){
+  return Math.abs(c.body.x-c.originX)>8||Math.abs(c.body.z-c.originZ)>8
+}
+
 // Check every active round, including vehicles outside the camera radius.
 // A queue must still exist when the viewer turns or the hired cab catches up.
 export function advanceTraffic(carts,cabs,dt,eye,night,walking){
@@ -185,6 +210,10 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       active.push(c)
     }else if(c!==cabs.vehicle&&!c.home)c.travel+=dt*c.speed
   }
+  if(carts.indexed?.length!==active.length||active.some((c,i)=>carts.indexed[i]!==c||moved(c))){
+    carts.indexed=active
+    indexTraffic(active)
+  }
 
   // Reserve the stretch the hired driver needs to cross a junction.
   // Let traffic already in the box finish crossing before it pulls in.
@@ -205,7 +234,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     const {x,z,u,v}=c.body
     c.passWait=Math.max(0,(c.passWait??0)-dt)
     nearby.length=0
-    for(const other of active){
+    for(const other of c.neighbours){
       if(other===c)continue
       const b=other.body
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
@@ -265,6 +294,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       c.odometer+=step
       c.probe=c.body
       c.body=next
+      if(moved(c))indexTraffic(active)
     }
   }
   for(const p of roadGates){

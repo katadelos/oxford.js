@@ -171,7 +171,7 @@ function southLodge({line,wood}){
   const f=range(-10946,-4051,-10944,-4039,6.22,5.77,2.25,stone,slate)
   const wing=range(-10947.8,-4051.1,-10947,-4045.9,3.6,5.89,2.17,stone,slate)
   wing.box(0,3.04,.077,5.33,.2,.21,trim)
-  pediment(wing,5.76,5.17,1.63,stone)
+  pediment(wing,0,5.76,5.17,1.63,stone)
   sash(wing,0,1.62,1.22,1.84,2)
   sash(wing,0,4.43,1.22,1.82,2)
   arch(wing,0,2.34,.75,.59,.17,.19,trim)
@@ -182,7 +182,7 @@ function southLodge({line,wood}){
   f.box(2.92,2.75,.58,2.2,.26,1.45,trim)
   for(const k of [-1,1]){
     const end=face(f,k*6.08,-3.1,k*pi/2)
-    pediment(end,5.75,6.15,2.14,stone)
+    pediment(end,0,5.75,6.15,2.14,stone)
     for(const y of [1.61,4.48])sash(end,0,y,1.18,1.68,2)
     for(let j=-2;j<=2;j++)end.box(j*1.23,5.47,.1,.18,.42,.47,trim)
     wing.box(k*2.42,2.88,.06,.31,5.89,.23,trim)

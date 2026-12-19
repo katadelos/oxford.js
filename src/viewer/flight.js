@@ -20,18 +20,24 @@ export function skyline(nearby){
   }
   function build(key,i,j){
     const values=[],cells=Array.from({length:16},()=>[])
-    const x0=i*4,z0=j*4
-    nearby(x0*12+24,z0*12+24,38,mesh=>{
+    const x0=i*4,z0=j*4,cx=i*48+24,cz=j*48+24
+    nearby(cx,cz,38,mesh=>{
       if(!mesh.isInstancedMesh||mesh.userData.rollingStock)return
       const {levels,level,plant}=mesh.userData
       const count=levels?.findLast(l=>l.range>=800)?.count??(plant&&mesh.name==='Tree crowns'?mesh.count:0)
       if(!count)return
       if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
       const {min,max}=mesh.geometry.boundingBox
+      const rx=Math.max(-min.x,max.x),ry=Math.max(-min.y,max.y),rz=Math.max(-min.z,max.z)
       for(let i=0;i<count;i++){
         mesh.getMatrixAt(i,matrix)
         matrix.premultiply(mesh.matrixWorld)
         const m=matrix.elements,x=m[12],y=m[13],z=m[14]
+        // Reject distant fittings before sampling terrain or computing
+        // the oriented box. Include the same 3 m margin as the grid below.
+        const reach=27+rx*(Math.abs(m[0])+Math.abs(m[2]))+
+          ry*(Math.abs(m[4])+Math.abs(m[6]))+rz*(Math.abs(m[8])+Math.abs(m[10]))
+        if(Math.abs(x-cx)>reach||Math.abs(z-cz)>reach)continue
         // Use the instance's original datum, including rigid building levels.
         const ground=heightAt(x,z)
         const top=y+extreme(min,max,m[1],m[5],m[9])+(level?0:ground)
@@ -52,7 +58,7 @@ export function skyline(nearby){
       }
     })
     const shapes=new Float32Array(values)
-    const tile={shapes,cells}
+    const tile={shapes,cells,cx,cz}
     if(cache.size===32)cache.delete(cache.keys().next().value)
     cache.set(key,tile)
     return tile
@@ -70,7 +76,12 @@ export function skyline(nearby){
     }
     return h
   }
-  roof.clear=()=>cache.clear()
+  // A streamed district can only affect tiles whose original query
+  // would have visited it. Keep the aircraft's current square warm.
+  roof.invalidate=({center,radius})=>{
+    for(const [key,{cx,cz}] of cache)
+      if((cx-center.x)**2+(cz-center.z)**2<=(38+radius)**2)cache.delete(key)
+  }
   return roof
 }
 

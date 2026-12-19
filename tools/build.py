@@ -1,10 +1,8 @@
 """Build the static Pages site and the downloadable standalone viewer."""
 import argparse
 from base64 import b64encode
-from concurrent.futures import ThreadPoolExecutor
 from hashlib import blake2b
 from pathlib import Path
-import gzip
 import json
 import os
 import re
@@ -21,10 +19,10 @@ SITE = ROOT / 'dist/pages'
 IMAGE = re.compile(r'assets/(?:maps|sheldonian)/[\w.-]+\.webp')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
-MODULE = re.compile(r"""(\b(?:from|import)\s*['"])(\.{1,2}/[^'"]+\.js)(?=['"])""")
+RELIEF = OUTPUT.with_name('.relief.bin')
 
 
-def standalone(output, html, imports, import_map):
+def standalone(output, html, script, relief):
     # One Unicode string containing all the encoded maps, scripts and music
     # costs several times the size of the finished file. Emit each asset
     # directly, using blocks divisible by three for uninterrupted base64.
@@ -38,7 +36,7 @@ def standalone(output, html, imports, import_map):
             start = 0
             for match in assets.finditer(text):
                 write(text[start:match.start()])
-                path = ROOT / match[0]
+                path = relief if match[0] == TERRAIN else ROOT / match[0]
                 write(f'data:{mime[path.suffix]};base64,')
                 with path.open('rb') as src:
                     while block := src.read(3 * 1024 * 1024):
@@ -46,16 +44,11 @@ def standalone(output, html, imports, import_map):
                 start = match.end()
             write(text[start:])
 
-        before, after = html.split(import_map)
+        before, after = html.split('loadViewer()')
         section(before)
-        write('<script type="importmap">{"imports":{')
-        for i, (name, source) in enumerate(imports.items()):
-            if i:
-                write(',')
-            write(json.dumps(name) + ':"data:text/javascript;base64,')
-            dest.write(b64encode(source.encode()))
-            write('"')
-        write('}}</script>')
+        write('loadViewer("data:application/octet-stream;base64,')
+        dest.write(b64encode(script.read_bytes()))
+        write('")')
         section(after)
 
 
@@ -77,60 +70,34 @@ def compile_viewer(site, output, reuse):
     entry = re.search(r"""import\(['"](\./[^'"]+\.js)['"]\)""", html)
     if not import_map or not entry:
         raise SystemExit('index.html must specify an import map and a module entry point')
-    aliases = {
-        (ROOT / path).resolve(): name
-        for name, path in json.loads(import_map[1])['imports'].items()
-    }
-    imports = {}
-
-    def bundle(path):
-        key = aliases.get(path) or 'oxford/' + path.relative_to(ROOT).as_posix()
-        if key not in imports:
-            imports[key] = None  # Reserve the name before following cyclic imports.
-
-            def link(match):
-                dependency = Path(os.path.abspath(path.parent / match[2]))
-                return match[1] + bundle(dependency)
-
-            source = MODULE.sub(link, path.read_text(encoding='utf-8'))
-            imports[key] = source
-        return key
-
-    for path in aliases:
-        bundle(path)
-    module = bundle((ROOT / entry[1]).resolve())
     site.mkdir()
-    offline = html.replace(entry[0], f'import("{module}")')
-    with ThreadPoolExecutor(1) as pool:
-        writing = pool.submit(standalone, output, offline, imports, import_map[0])
-        sources = json.dumps(imports, ensure_ascii=False, separators=(',', ':')).encode()
-        viewer = gzip.compress(sources, compresslevel=6, mtime=0)
-        (site / 'viewer.bin').write_bytes(viewer)
-        for path in [*IMAGE.findall(html), *MUSIC.findall(html), 'assets/preview.jpg', 'lib/LICENSE']:
-            dest = site / path
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / path, dest)
-        writing.result()
-
+    for path in [*IMAGE.findall(html), *MUSIC.findall(html), 'assets/preview.jpg', 'lib/LICENSE']:
+        dest = site / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, dest)
+    deps = site.with_name('dependencies.json')
+    subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, '--reuse' if reuse else deps],
+                   env=browser_env(), check=True)
+    loader = (ROOT / 'tools/loader.js').read_text()
+    html = html.replace(import_map[0], '').replace(entry[0], 'loadViewer()')
+    html = html.replace('<script type="module">', f'<script>\n{loader}')
+    offline = site / 'offline.bin'
+    standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'))
+    offline.unlink()
     if reuse:
         dependencies = reuse['dependencies']
         archives = reuse['archives']
         print('Reusing terrain and both street layouts')
     else:
-        deps = site.with_name('dependencies.json')
-        subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, deps], env=browser_env(), check=True)
         dependencies = json.loads(deps.read_text())
         archives = archive_version(site / 'src/data')
     # Version the loader together with its matching immutable archives.
     version = blake2b(archives.encode(), digest_size=10)
-    version.update(viewer)
+    version.update((site / 'viewer.bin').read_bytes())
     world = f'world-{version.hexdigest()}'
-    selector = imports['oxford/src/survey/windrushPlaces.js'].replace('export ', '')
-    selector += imports['oxford/src/core/device.js'].replace('export ', '')
-    loader = (ROOT / 'tools/loader.js').read_text()
-    site_html = html.replace(import_map[0], '')
-    site_html = site_html.replace('<script type="module">', f'<script>\n{selector}\n{loader}')
-    site_html = site_html.replace(entry[0], f'loadViewer("{module}")')
+    selector = ''.join((ROOT / path).read_text().replace('export ', '') for path in
+                       ('src/survey/windrushPlaces.js', 'src/core/device.js'))
+    site_html = html.replace(loader, selector + loader)
     site_html = site_html.replace(TERRAIN, f'{world}/horizon.bin')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
 
@@ -142,7 +109,7 @@ def compile_viewer(site, output, reuse):
         (site / 'src/data').rename(site / world)
         (site / 'src').rmdir()
     (site / 'viewer.bin').replace(site / world / 'viewer.bin')
-    print(f'Built dist/pages/ and dist/index.html with {len(imports)} modules')
+    print('Built dist/pages/ and dist/index.html')
     return dict(world=world, archives=archives, dependencies=dependencies)
 
 
@@ -168,7 +135,7 @@ def outputs(survey):
     if survey:
         paths = (SITE.parent / 'heatmap.html', SITE.parent / 'oxford-city.json')
         return stamps(p for p in paths if p.exists())
-    return stamps(p for p in (OUTPUT, *SITE.rglob('*')) if p.is_file())
+    return stamps(p for p in (OUTPUT, RELIEF, *SITE.rglob('*')) if p.is_file())
 
 
 def build(survey):
@@ -202,6 +169,8 @@ def build(survey):
                 SITE.rename(temp / 'previous')
             pages.rename(SITE)
             output.replace(OUTPUT)
+            if not reuse:
+                (temp / 'relief.bin').replace(RELIEF)
         if before == sources(survey):
             pending = temp / 'manifest.json'
             pending.write_text(json.dumps(dict(inputs=before, outputs=outputs(survey), **metadata)))

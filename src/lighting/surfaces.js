@@ -2,7 +2,6 @@ import * as T from 'three'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {glazing} from './glass.js'
-import {valleyDraws} from './valley.js'
 
 // The workshops submit thousands of overlapping, often subpixel faces.
 // Rasterise their attributes together. Only the nearest surface at a pixel
@@ -132,7 +131,6 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   quad.receiveShadow=true
   quad.frustumCulled=false
   quad.renderOrder=-1
-  scene.add(quad)
 
   const materials=new WeakMap(),batch=new T.Scene(),actors=[]
   batch.matrixWorldAutoUpdate=false
@@ -153,15 +151,15 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     source.addEventListener('dispose',()=>output.dispose())
     return output
   }
-  // The colour list shares the original mesh transforms and GPU buffers.
-  // Shadow refreshes and higher quality modes use the complete scene.
+  // Both colour paths share the selection, transforms and GPU buffers.
+  // The complete scene remains available to the sun and lamp passes.
   const list=batch.children,original=[]
   // Reuse the street selection for the forward pass too. Reference the
   // same world matrices without moving objects out of the shadow scene.
   const forward=new T.Scene(),trees=new Set(),nested=new WeakSet(),rooms=[]
   forward.matrixWorldAutoUpdate=false
   const draws=forward.children
-  let fixed,roots,valley
+  let fixed,roots
   // Compile the same two passes as render(), including the vehicles added
   // after the static survey. A sample never joins the live draw lists.
   const samples=new T.Scene(),captures=new T.Scene()
@@ -170,7 +168,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     if(!mesh.isMesh&&!mesh.isSprite)return
     const m=mesh.material
     const capture=mesh.isMesh&&!vehicle&&(isInterior(mesh)||!m.map&&!m.transparent&&
-      (mesh.userData.walkers||mesh.userData.stream!==undefined||stone(mesh)))
+      (mesh.userData.walkers||mesh.userData.levels&&!mesh.userData.field||stone(mesh)))
     const bit=1<<((capture?4:0)+(mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
     const flags=seen.get(m)??0
     if(flags&bit)return
@@ -211,14 +209,16 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       yield
     }
   }
-  function prepare(camera,sun){
+  function prepare(camera,sun,warm){
     samples.fog=scene.fog
     samples.children.push(sun,scene.children.find(light=>light.isHemisphereLight))
+    // Keep the single-shadow resolve out of the two-shadow High warmup.
+    if(warm)sample(quad)
     scene.traverse(mesh=>{
       if(mesh.userData.walkers)actors.push(mesh)
-      sample(mesh)
+      if(warm)sample(mesh)
     })
-    compile(camera)
+    if(warm)compile(camera)
   }
   function prepareVehicles(camera){
     const maps=new Set()
@@ -258,7 +258,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     }
     if(root===scene){
       for(const child of scene.children)if(!child.userData.districts)collect(child)
-      valley=valleyDraws(tiles)
+      draws.push(quad)
       glazing(cells,forward,quad)
       roots=scene.children.length
     }else{
@@ -286,21 +286,20 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     list.length=0
     draws.length=fixed
     trees.clear()
-    valley.clear()
   }
   // Curved masonry carries its tint per vertex instead of per instance.
   function stone(mesh){
     const m=mesh.material
     return !mesh.isInstancedMesh&&m.isMeshLambertMaterial&&m.vertexColors&&mesh.receiveShadow
   }
-  function include(mesh,stream){
-    if(mesh.userData.groundLevels&&(!mesh.visible||valley.add(mesh,draws)))return
+  function include(mesh,stream,capture=true){
+    if(mesh.userData.groundLevels&&!mesh.visible)return
     if(mesh.userData.plant){
       trees.add(mesh.parent.parent)
       return
     }
     if(nested.has(mesh))return
-    if((stream||stone(mesh))&&add(mesh))return
+    if(capture&&(stream||stone(mesh))&&add(mesh))return
     draws.push(mesh)
   }
   function add(mesh){
@@ -317,14 +316,32 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   function interior(mesh){
     if(isInterior(mesh))list.push(mesh)
   }
-  function render(camera){
-    if(!list.length&&draws.length===fixed)return renderer.render(scene,camera)
-    const count=list.length
-    const selected=draws.length
+  function appendDynamic(){
     for(const tree of trees)draws.push(tree)
     // Vehicles, weather and on-demand instance buffers are appended
     // to the scene after the static district survey.
     for(let i=roots;i<scene.children.length;i++)draws.push(scene.children[i])
+  }
+  const forwardPass={
+    include(mesh){include(mesh,null,false)},
+    // The workshop streams are already among the dynamic scene children.
+    add(){},
+    render(camera){
+      const selected=draws.length
+      appendDynamic()
+      for(const actor of actors)if(actor.count)draws.push(actor)
+      try{
+        renderer.render(forward,camera)
+      }finally{
+        draws.length=selected
+      }
+    }
+  }
+  function render(camera){
+    if(!list.length&&draws.length===fixed)return renderer.render(scene,camera)
+    const count=list.length
+    const selected=draws.length
+    appendDynamic()
     for(const actor of actors)if(actor.count&&!add(actor))draws.push(actor)
     for(const room of rooms){
       room.update(camera)
@@ -365,5 +382,5 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   function release(){
     target.dispose()
   }
-  return {prepare,prepareVehicles,prepareDistrict,partition,remove,clear,include,add,render,release}
+  return {prepare,prepareVehicles,prepareDistrict,partition,remove,clear,include,add,render,release,forward:forwardPass}
 }

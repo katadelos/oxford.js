@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
+import {taperSides,tapered} from '../core/visible.js'
 
 // Distances scale independently of adaptive resolution. Brief frame drops
 // shouldn't strip the windows or chimneys from the far side of a street.
@@ -28,6 +29,10 @@ export function graphics(renderer,air,resize,surfaces){
   select.onchange=()=>{choose();resize()}
   return {
     get range(){return mode.range},
+    *prepare(scene,camera,meshes){
+      if(finish)yield* finish.prepare(scene,camera,meshes)
+      else if(surfaces&&meshes)yield* surfaces.prepareDistrict(camera,meshes)
+    },
     resolution(width,height){
       const {pixels,ratio,floor,minRatio}=mode
       const max=Math.min(Math.max(minRatio,devicePixelRatio),ratio,Math.sqrt(pixels/(width*height)))
@@ -38,7 +43,7 @@ export function graphics(renderer,air,resize,surfaces){
     },
     render(scene,camera){
       if(!finish&&surfaces&&air.sun.castShadow)surfaces.render(camera)
-      else if(finish&&air.sun.castShadow)finish.draw(scene,camera)
+      else if(finish&&air.sun.castShadow)finish.draw(scene,camera,surfaces?.forward)
       else {
         finish?.reset()
         renderer.render(scene,camera)
@@ -179,9 +184,60 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),accumulate)
   quad.frustumCulled=false
   const screen=new T.OrthographicCamera()
+  const seen=new WeakMap()
+  let disposed=false
   return {
+    *prepare(scene,camera,meshes){
+      // Warm the same linear colour pass used during flight. Include
+      // hidden vehicles and one example of each material and vertex layout.
+      const pending=[]
+      function sample(mesh,material){
+        const bit=1<<((mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
+        const flags=seen.get(material)??0
+        if(flags&bit)return
+        seen.set(material,flags|bit)
+        const proxy=Object.create(mesh)
+        proxy.children=[]
+        proxy.material=material
+        pending.push(proxy)
+      }
+      function visit(mesh){
+        if(!mesh.isMesh&&!mesh.isSprite)return
+        sample(mesh,mesh.material)
+        if(mesh.userData.levels&&taperSides(mesh.geometry))sample(mesh,tapered(mesh.material))
+      }
+      if(meshes){
+        for(let i=0;i<meshes.length;i++){
+          visit(meshes[i])
+          if(i%256===255)yield
+        }
+      }else scene.traverse(visit)
+      if(!pending.length)return
+      // Only the lights and fog are needed from the target scene. Avoid
+      // traversing the whole city for each new packet.
+      const lights=new T.Scene(),samples=new T.Scene()
+      lights.fog=scene.fog
+      lights.children=scene.children.filter(o=>o.isLight)
+      const programs=[]
+      for(let i=0;i<pending.length;i+=24){
+        if(disposed)return
+        samples.children=pending.slice(i,i+24)
+        const start=renderer.info.programs.length
+        renderer.setRenderTarget(colour)
+        renderer.compile(samples,camera,lights)
+        renderer.setRenderTarget(null)
+        programs.push(...renderer.info.programs.slice(start))
+        yield
+      }
+      for(const program of programs){
+        while(!disposed&&!program.isReady())yield true
+        if(disposed)return
+        program.getUniforms()
+        yield
+      }
+    },
     reset(){frame=0},
-    draw(scene,camera){
+    draw(scene,camera,forward){
       const {width,height}=renderer.domElement
       if(colour.width!==width||colour.height!==height||cloud.value!==lastCloud||dusk.value!==lastDusk)frame=0
       lastCloud=cloud.value
@@ -194,12 +250,17 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       uniforms.lens.value.set(1/m[0],1/m[5],m[10],m[14])
       // Jitter only the colour pass. Reprojection and controls use the
       // original pixel centres, even when changing the field of view.
-      const [x,y]=offsets[frame%offsets.length]
+      const [x,y]=offsets[frame%offsets.length],left=m[8],top=m[9]
       m[8]=x/(4*width)
       m[9]=y/(4*height)
       renderer.setRenderTarget(colour)
-      renderer.render(scene,camera)
-      m[8]=m[9]=0
+      try{
+        if(forward)forward.render(camera)
+        else renderer.render(scene,camera)
+      }finally{
+        m[8]=left
+        m[9]=top
+      }
       uniforms.reproject.value.multiplyMatrices(lastView,camera.matrixWorld)
       lastView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       uniforms.phase.value=frame*.618034%1
@@ -216,6 +277,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       frame++
     },
     dispose(){
+      disposed=true
       colour.dispose()
       previous.dispose()
       current.dispose()

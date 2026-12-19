@@ -15,12 +15,12 @@ import {setts} from '../src/landscape/sett.js'
 import {traceBuildings,outlines,streets} from '../src/survey/plan.js'
 import {plotscape} from '../src/survey/plotscape.js'
 import {world} from '../src/survey/southRoads.js'
-import {packInstances} from './instance-packing.js'
+import {instancePage} from './instance-packing.js'
 
 // Frame the gzip stream so WebKit can bind a street while later streets
-// are in flight. Keep vertex and instance bytes in their GPU layout.
+// are in flight. Charge the tile budget for the decoded GPU buffers.
 const encoder=new TextEncoder(),packets=[]
-let bytes=0,parts=[]
+let bytes=0,parts=[],decoded=0
 function store(array){
   const offset=bytes
   parts.push(array)
@@ -31,6 +31,7 @@ function store(array){
 }
 function emit(record){
   const json=encoder.encode(JSON.stringify(record))
+  decoded+=8+(record.packed?.size??bytes)+json.length
   packets.push(new Uint32Array([bytes,json.length]),...parts,json)
   parts=[]
   bytes=0
@@ -44,12 +45,33 @@ async function post(path,body){
 }
 async function write(name){
   const data=new Blob(packets)
+  const size=decoded
+  decoded=0
   packets.length=0
   const task=post('/city/'+name+'.bin',data)
   pending.add(task)
   task.then(()=>pending.delete(task),()=>{})
   if(pending.size>=4)await Promise.race(pending)
-  return data.size
+  return size
+}
+
+// Repeated widths, bearings and successive paving coordinates compress
+// together. Difference the bits, never the coordinates, for an exact
+// round trip even at a threshold a long way from the survey origin.
+function rectangles(key,rows,stride){
+  const input=new Uint32Array(rows.buffer),output=new Uint32Array(input.length)
+  let dst=0
+  for(let j=0;j<stride*2;j+=2){
+    let lo=0,hi=0
+    for(let i=j;i<input.length;i+=stride*2){
+      output[dst++]=input[i]-lo
+      output[dst++]=input[i+1]-hi-(input[i]<lo)
+      lo=input[i]
+      hi=input[i+1]
+    }
+  }
+  store(output)
+  emit({key,rectangles:stride})
 }
 
 // The valley is playable with its own terrain and atlas. Its plots and
@@ -57,6 +79,13 @@ async function write(name){
 const fixtures=new Map()
 const lights=lightPlan((mesh,values)=>fixtures.set(mesh,values))
 const local=new T.Group(),windrush=workshop(local)
+// Snapshot the same initial relief used by local construction, before
+// the district builders start levelling their own streets and railways.
+let initialRelief
+if(mobile){
+  const {field,valley}=surveyGrid()
+  initialRelief=post('/survey/relief',new Blob([field,valley]))
+}
 gradeWitneyStation()
 gradeDuckRoad()
 buildWindrush(windrush)
@@ -65,11 +94,24 @@ traceBuildings(local,windrush.footprints)
 const plots=plotscape(local,true)
 const clear=(a,b)=>freeYards(a,b)&&!plots.inPlot(a,b)&&!osneyWalk(a,b)
 for(const _ of farmland(local,clear,true)){}
-let start=0,slabStart=0
+let slabStart=0
 function capture(group,builder,western){
+  // Both layouts use identical walking geometry. Only the mobile
+  // compiler writes it, while both still collect lamps and detach herds.
   const state=captureCity(builder,group,western)
   group.updateMatrixWorld(true)
   group.traverse(lights.collect)
+  if(!mobile)return
+  for(const key of ['blocks','yards','sites','southBlocks']){
+    if(!state[key])continue
+    const values=new Float64Array(state[key].length*6)
+    let i=0
+    for(const [x,z,w,d,c=1,t=0] of state[key]){
+      values[i++]=x;values[i++]=z;values[i++]=c;values[i++]=t;values[i++]=w;values[i++]=d
+    }
+    rectangles(key,values,6)
+    delete state[key]
+  }
   for(const [key,rows] of Object.entries(state)){
     for(let i=0;i<rows.length||i===0;i+=1024)emit({key,rows:rows.slice(i,i+1024)})
   }
@@ -78,17 +120,15 @@ function capture(group,builder,western){
   streets.forEach(([line],i)=>{
     if((line[0][0]<= -11000)===western&&plots.footways.has(line))paths.push([i,plots.footways.get(line)])
   })
-  emit({cells:western?undefined:store(plots.index.cells),flags:store(new Float64Array(flags)),paths})
-  const polygons=outlines.slice(start)
-  start=outlines.length
-  emit({sizes:store(new Uint32Array(polygons.map(p=>p.length))),vertices:store(new Float64Array(polygons.flat(2)))})
+  rectangles('flags',new Float64Array(flags),7)
+  emit({cells:western?undefined:store(plots.index.cells),paths})
 }
 function atlas(regional){
   emit({ground:captureGround(regional,store)})
   emit({atlas:store(lights.lightMap()),lamps:store(new Float64Array(lights.lamps)),prismatic:store(new Uint8Array(lights.prismatic))})
 }
 capture(local,windrush,true)
-await write('western')
+if(mobile)await write('western')
 atlas(true)
 await write('windrush')
 for(const _ of gradeOxford()){}
@@ -98,14 +138,22 @@ traceBuildings(group,builder.footprints)
 plotscape(group,false,plots)
 for(const _ of farmland(group,clear)){}
 capture(group,builder,false)
+if(mobile){
+  await write('oxford')
+  // Maps and the visiting aircraft need polygons. Walking uses the
+  // exact collision grid and can start without any map outlines.
+  emit({sizes:store(new Uint32Array(outlines.map(p=>p.length))),vertices:store(new Float64Array(outlines.flat(2)))})
+  await write('outlines')
+}
 atlas(false)
-await write('oxford')
+await write('atlas')
 
 // Both layouts share the finished survey. Capture it after the railways,
 // banks, streets and foundations have been graded. Limit each transfer to
 // one row of tiles, including the final partial row.
 if(mobile){
   const {field,valley,columns,size}=surveyGrid()
+  await initialRelief
   await post('/survey/horizon',valley)
   for(let j=0;j*columns<field.length;j+=size){
     const body=field.subarray(j*columns,(j+size)*columns)
@@ -141,10 +189,12 @@ function partition(root){
     if(!Number.isFinite(x+z+bounds.radius))throw Error('Invalid district bounds at '+x+', '+z)
     const entry={o,x,z,r:bounds.radius,cost}
     const paint=o.material
-    if(paint?.map?.image&&!paint.defines?.TREE&&!paint.defines?.MASONRY&&paint.map!==setts()){
-      // Painted glass, murals and facade artwork can outweigh the entire
-      // adjoining street. Group by site so the shared library stays small.
-      const cell=Math.floor(x/180)+1024*Math.floor(z/180)
+    const local=paint?.defines?.LEADED_GLASS||paint?.map?.userData.local
+    if(local||paint?.map?.image&&!paint.defines?.TREE&&!paint.defines?.MASONRY&&paint.map!==setts()){
+      // Keep all users of the church glass and Minster limestone together.
+      // Their tiles contain only the meshes using that exact texture, so
+      // a wide bound never pulls in streets between the painted windows.
+      const cell=local?paint.map:Math.floor(x/180)+1024*Math.floor(z/180)
       if(!painted.has(cell))painted.set(cell,[])
       painted.get(cell).push(entry)
     }else if(mobile&&!o.userData.field&&o.userData.levels?.[0]?.range>=1600)skyline.push(entry)
@@ -216,15 +266,21 @@ function catalogue(save){
   return id
 }
 const sphere=s=>s&&[...s.center.toArray(),s.radius]
-function attribute(a,count=a.count){
-  return [store(a.array.subarray(0,count*a.itemSize)),a.itemSize,a.normalized]
+function attribute(a,index=false){
+  let data=a.array
+  // Adjacent triangles usually differ by just a few vertex indices.
+  if(index){
+    data=data.slice()
+    for(let i=data.length-1;i>0;i--)data[i]-=data[i-1]
+  }
+  return [store(data),a.itemSize,a.normalized]
 }
-let shapes=[],paints=[],textures=[],nodes=[]
+let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage()
 const geometry=catalogue(g=>{
   if(!g.boundingSphere)g.computeBoundingSphere()
   const attributes={}
   for(const [name,a] of Object.entries(g.attributes))attributes[name]=attribute(a)
-  shapes.push({type:g.type,attributes,index:g.index&&attribute(g.index),sphere:sphere(g.boundingSphere),
+  shapes.push({type:g.type,attributes,index:g.index&&attribute(g.index,true),sphere:sphere(g.boundingSphere),
     parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})
 })
 const texture=catalogue(map=>{
@@ -243,8 +299,8 @@ const material=catalogue(m=>{
     map:m.map?.image?(m.map===setts()?-1:texture(m.map)):undefined})
 })
 function flush(){
-  emit({shapes,paints,textures,nodes})
-  shapes=[];paints=[];textures=[];nodes=[]
+  emit({shapes,paints,textures,nodes,packed:batches.finish(store)})
+  shapes=[];paints=[];textures=[];nodes=[];batches=instancePage()
 }
 let count=0,instances=0
 function visit(o,parent,lod,branch=false){
@@ -260,13 +316,12 @@ function visit(o,parent,lod,branch=false){
     node.material=material(o.material)
     if(o.isInstancedMesh){
       if(fixtures.has(o))node.fixtures=store(fixtures.get(o))
-      packInstances(node,o,store)
-      node.sphere=sphere(o.boundingSphere)
+      batches.add(node,o)
       instances+=o.count
     }
   }else if(!o.isGroup&&!o.isLOD)throw Error('Unsupported city object '+o.type)
   nodes.push(node)
-  if(bytes>=512*1024||nodes.length>=256)flush()
+  if(bytes+batches.bytes>=512*1024||nodes.length>=256)flush()
   if(branch)return id
   for(const child of o.children){
     const level=o.isLOD&&o.levels.find(l=>l.object===child)

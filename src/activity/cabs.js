@@ -85,7 +85,10 @@ function drive(line,origin){
 }
 
 export function cabService(carts,models,elevation){
-  let source,roads,state='idle',blocked=0,end=0,view=false,goal,regular,scheduled
+  // Traffic also consults the junction graph for passing manoeuvres.
+  // Prepare it with the rounds before either can block a camera frame.
+  const roads=cabRoads()
+  let source,state='idle',blocked=0,end=0,view=false,goal,regular,scheduled
   const vehicle={active:false}
   const trip=(from,to,driver=vehicle)=>roads.trip(from,to,carts,driver)
   const at=d=>vehicle.route.at((vehicle.start+d)%vehicle.route.length)
@@ -160,7 +163,6 @@ export function cabService(carts,models,elevation){
     return best
   }
   function pickup(eye){
-    roads??=cabRoads()
     return roads.nearest(eye.x,eye.z,true)
   }
   function hail(eye,kind,visible){
@@ -225,7 +227,6 @@ export function cabService(carts,models,elevation){
     const ahead=d=>track(c,d)
     const cost=delay(c,ahead,range)
     if(cost<12)return
-    roads??=cabRoads()
     const p=ahead(0),target=ahead(range)
     p.heading=Math.atan2(c.body.u,c.body.v)
     const from=roads.nearest(p.x,p.z),to=rejoin?roads.nearest(target.x,target.z):goal.to

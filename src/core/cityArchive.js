@@ -45,12 +45,12 @@ export function cityArchive(url,download){
       yield new Promise(resolve=>{wake=resolve})
       wake=null
     }
-    const {bytes,record,consumed}=pages.shift()
+    const {bytes,record,consumed,grid}=pages.shift()
     consumed()
     function view([type,offset,n]){
       return new arrays[type](bytes,offset,n)
     }
-    return {record,view,bytes}
+    return {record,view,bytes,grid}
   }
   return function* unpack({group,builder,plots,western,lighting,shared,resources}){
     const {shapes,paints,textures}=resources??{
@@ -63,11 +63,14 @@ export function cityArchive(url,download){
       const {record:r,view}=page
       if(shared&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
       if(r.ground)restoreGround(r.ground,view)
-      else if(r.key){
+      else if(r.rectangles){
+        if(r.key==='flags')(plots.index.survey??=[]).push(page.grid)
+        else state[r.key]=page.grid
+      }else if(r.key){
         const rows=state[r.key]??=[]
         rows.push(...r.rows)
-      }else if(r.flags){
-        yield* installPlots(plots,r.cells&&view(r.cells),view(r.flags),r.paths)
+      }else if(r.paths){
+        installPlots(plots,r.cells&&view(r.cells),r.paths)
       }else if(r.atlas){
         lighting.atlas=view(r.atlas)
         lighting.lamps=view(r.lamps)
@@ -104,23 +107,30 @@ export function cityArchive(url,download){
           shapes.push(shape)
           if(shapes.length%32===0)yield
         }
+        const layout=r.packed&&view(r.packed.layout),bounds=r.packed&&view(r.packed.bounds)
         for(const node of r.nodes){
-          const {type,pose,tint,data,flags,lod}=node
+          const {type,batch,data,flags,lod}=node
           const geometry=shapes[node.geometry],material=paints[node.material]
           let o
           if(type==='Group')o=new T.Group()
           else if(type==='LOD')o=new T.LOD()
-          else if(!pose)o=new T.Mesh(geometry,material)
+          else if(batch===undefined)o=new T.Mesh(geometry,material)
           else{
-            const Instances=pose[1]===12?AffineInstances:T.InstancedMesh
+            const i=batch*4,offset=r.packed.offset+layout[i]
+            const count=layout[i+1],stride=layout[i+2],rgb=layout[i+3]
+            const Instances=stride===12?AffineInstances:T.InstancedMesh
             o=new Instances(geometry,material,0)
-            function instances([dataRef,size,normalized]){
-              return new T.InstancedBufferAttribute(view(dataRef),size,normalized)
+            const matrix=new Float32Array(page.bytes,offset,count*stride)
+            o.instanceMatrix=new T.InstancedBufferAttribute(matrix,stride)
+            o.count=count
+            if(rgb){
+              const Colors=rgb===1?Uint8Array:Float32Array
+              const colors=new Colors(page.bytes,offset+matrix.byteLength,count*3)
+              o.instanceColor=new T.InstancedBufferAttribute(colors,3,rgb===1)
             }
-            o.instanceMatrix=instances(pose)
-            o.count=o.instanceMatrix.count
-            if(tint)o.instanceColor=instances(tint)
-            if(node.sphere)o.boundingSphere=sphere(node.sphere)
+            const p=batch*6
+            o.boundingSphere=new T.Sphere(new T.Vector3().fromArray(bounds,p),bounds[p+3])
+            if(bounds[p+4]<=bounds[p+5])data.vertical=[bounds[p+4],bounds[p+5]]
           }
           if(node.matrix)o.applyMatrix4(new T.Matrix4().fromArray(node.matrix))
           if(node.name)o.name=node.name
@@ -130,7 +140,6 @@ export function cityArchive(url,download){
           o.visible=!!(flags&4)
           o.frustumCulled=!!(flags&8)
           o.userData=data
-          if(data.stream!==undefined)data.stream=geometry.id
           if(data.horizonShape!==undefined)data.horizonShape=shapes[data.horizonShape]
           if(data.levels)for(const level of data.levels)level.range??=Infinity
           if(data.openings)for(const p of data.openings){

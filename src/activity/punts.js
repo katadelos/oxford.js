@@ -65,7 +65,6 @@ export function punts(group,batches){
       boats.push({id,path,speed,length,start:i*length/count,period:3.8+.17*(id%5)})
     }
   }
-  for(const [i,n] of [48,34,0,48].entries())batches[i].count+=boats.length*n
   const wake=wakes(group,boats.length)
   const bounds=new T.Sphere(new T.Vector3(),5),forward=new T.Vector3()
   const aft=new T.Vector3()

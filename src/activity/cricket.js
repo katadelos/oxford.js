@@ -12,11 +12,7 @@ const {sin,cos,atan2}=Math
 const {lerp,clamp,smoothstep}=T.MathUtils
 const faces=[0xd09a75,0xb77d59,0xcd8c69,0x9e6848]
 const field=[[-5,14],[7,15],[-17,5],[21,4],[-25,-14],[25,-14],[-12,-32],[11,-34],[33,21]]
-// Eleven in the field, two batting and two umpires on each green.
-export const cricketCapacity=8*15
-
 export function matches(batches,air,elevation){
-  for(const [i,n] of [16,14,0,2].entries())batches[i].count+=cricketCapacity*n
   const root=new T.Matrix4(),bat=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2)
   const {part,rod}=figures(batches,root)
   const oval=(...args)=>part(root,0,...args)

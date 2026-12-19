@@ -24,7 +24,7 @@ jobs:
           node-version: 22
       - name: Install the city compiler browser
         run: |
-          npm install --no-save --no-package-lock playwright@1.66.1
+          npm install --no-save --no-package-lock playwright@1.66.1 esbuild@0.25.12
           npx playwright install --with-deps --only-shell chromium
       - run: make build
       - uses: actions/upload-artifact@v7

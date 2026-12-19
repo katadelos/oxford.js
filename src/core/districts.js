@@ -6,15 +6,30 @@ import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
 // On the loading screen, resume as soon as the worker delivers a packet.
 // Once playing, the same generators run within the renderer's frame budget.
-async function startup(steps){
-  let limit=performance.now()+12
+async function startup(steps,budget=12){
+  let limit=performance.now()+budget
   for(const wait of steps){
     if(wait)await wait
     if(performance.now()>limit){
       await new Promise(resolve=>setTimeout(resolve,0))
-      limit=performance.now()+12
+      limit=performance.now()+budget
     }
   }
+}
+
+// Maps and the aircraft share one polygon catalogue. Once walking,
+// keep installation within a small part of a frame.
+let plans,ready=false
+export function loadOutlines(){
+  if(!import.meta.prebuilt||ready)return
+  if(!plans){
+    const url=new URL('outlines.bin',document.getElementById('terrain').href)
+    plans=startup(cityArchive(url.href)({}),2).then(()=>{ready=true},error=>{
+      plans=null
+      console.warn('Could not load plot outlines',error)
+    })
+  }
+  return plans
 }
 
 function distance({bounds:[l,t,r,b]},x,z){
@@ -31,7 +46,7 @@ export function districts(source,install,retire,expand,failed){
   // Decoded packets share their ArrayBuffers. Each scene node also owns
   // transforms, bounds, visibility records and renderer state. Leave room
   // for the fixed survey, terrain, shadows and Safari's graphics process.
-  const budget=76*1024*1024
+  const budget=81*1024*1024
   const full=new URLSearchParams(location.search).get('world')==='full'
   let regional=localWindrush,upgrade,busy=false,error,target
   let lastX=Infinity,lastZ=Infinity,lastRadius=0,lastRange=0
@@ -40,10 +55,10 @@ export function districts(source,install,retire,expand,failed){
     const lighting={}
     const ground=reserveTerrain(x,z)
     const resources=startup(open('shared')({resources:shared}))
-    const western=open('western'),atlas=open(regional?'windrush':'oxford')
+    const western=open('../western'),survey=!regional&&open('../oxford'),atlas=open(regional?'windrush':'atlas')
     async function state(){
       await startup(western({group,builder,plots,western:true}))
-      await startup(atlas({group,builder,plots,lighting}))
+      if(survey)await startup(survey({group,builder,plots}))
     }
     async function nearby(){
       const requests=[]
@@ -65,7 +80,7 @@ export function districts(source,install,retire,expand,failed){
       }
       await Promise.all(Array.from({length:mobile?2:4},load))
     }
-    await Promise.all([ground,resources,state(),nearby()])
+    await Promise.all([ground,resources,state(),startup(atlas({lighting})),nearby()])
     source.initial.clear()
     return lighting
   }
@@ -74,14 +89,22 @@ export function districts(source,install,retire,expand,failed){
     if(regional&&!tile.western||tile.group)return Infinity
     return tile.range??Infinity
   }
+  // Reorder on a route or range change, not after every installed
+  // packet. An in-flight tile stays in the queue even after a turn.
+  const queue=[]
+  function plan(){
+    queue.length=0
+    for(const tile of tiles)if(tile.read||priority(tile)<Infinity)queue.push(tile)
+    queue.sort((a,b)=>priority(a)-priority(b))
+  }
   async function pump(){
+    plan()
     if(busy||error)return
     busy=true
     try{
       for(;;){
-        const queue=tiles.filter(tile=>tile.read||priority(tile)<Infinity)
-        queue.sort((a,b)=>priority(a)-priority(b))
-        let active=queue.filter(tile=>tile.read).length
+        let active=0
+        for(const tile of queue)if(tile.read)active++
         for(const tile of queue){
           if(active>=(mobile?2:3))break
           if(!tile.read){tile.read=open(tile.id);active++}
@@ -92,12 +115,14 @@ export function districts(source,install,retire,expand,failed){
           regional=false
           lastX=Infinity
           upgrade=null
+          plan()
           continue
         }
         if(!active)break
         const tile=queue.find(tile=>tile.read)
         const group=new T.Group()
         await install(group,tile.read({group,shared}))
+        queue.splice(queue.indexOf(tile),1)
         tile.read=null
         tile.group=group
         tile.required?.resolve()
@@ -117,7 +142,12 @@ export function districts(source,install,retire,expand,failed){
   }
   function leave(){
     if(!regional||upgrade||error)return
-    upgrade={read:open('oxford'),...Promise.withResolvers()}
+    const survey=open('../oxford'),atlas=open('atlas')
+    function* read(options){
+      yield* survey(options)
+      yield* atlas(options)
+    }
+    upgrade={read,...Promise.withResolvers()}
     lastX=Infinity
   }
   function destination([,x,z],outside,flight){

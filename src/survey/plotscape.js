@@ -1,3 +1,4 @@
+import {rectangleAt} from '../core/spatial.js'
 import {drawStreet,mitres,recordFlag,profiledStreet} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {clementRoads} from '../districts/east/stClements.js'
@@ -147,13 +148,9 @@ function* centralPlots(s){
 }
 
 // Keep the built plot mask and the survey line identities used by walkers.
-export function* installPlots({index},cells,slabs,paths){
+export function installPlots({index},cells,paths){
   if(cells)index.cells=cells
   for(const [id,lanes] of paths)index.footways.set(streets[id][0],lanes)
-  for(let i=0;i<slabs.length;i+=7){
-    indexFlag(index,slabs[i],slabs[i+1],slabs[i+2],slabs[i+3],slabs[i+4],slabs[i+5],slabs[i+6])
-    if(i%3584===0)yield
-  }
 }
 // Store each slab once, even where it touches several cells. A street query
 // only needs numeric offsets, without a separate JS array per paving stone.
@@ -175,7 +172,14 @@ export function plotIndex(){
     const i=Math.floor((a+425)*2)+2350*Math.floor((b+640)*2)
     return !!(index.cells[i>>3]&(1<<(i&7)))
   }
+  let active=slabs
   function flagAt(x,z,clearance=0){
+    if(index.survey){
+      const table=rectangleAt(index.survey,x,z,clearance)
+      if(!table)return -1
+      active=table.values
+      return table.hit
+    }
     const nearby=flags.get(Math.floor(x/5)*4096+Math.floor(z/5))
     if(nearby)for(let j=0;j<nearby.length;j++){
       const i=nearby[j],dx=x-slabs[i],dz=z-slabs[i+1],c=slabs[i+2],t=slabs[i+3]
@@ -191,7 +195,7 @@ export function plotIndex(){
   function kerb(x,z,sin,cos){
     const i=flagAt(x,z)
     if(i<0)return
-    const a=slabs[i],b=slabs[i+1],c=slabs[i+2],t=slabs[i+3],half=slabs[i+5],k=slabs[i+6]
+    const a=active[i],b=active[i+1],c=active[i+2],t=active[i+3],half=active[i+5],k=active[i+6]
     const alignment=t*cos-c*sin
     if(k&&Math.abs(alignment)>.85)return (-k*(half+.19)-(x-a)*t-(z-b)*c)/alignment
   }

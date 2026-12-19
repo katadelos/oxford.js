@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import {groundRange} from './terrain.js'
-import {mobile} from '../core/device.js'
 import {clipSphere} from '../core/visible.js'
 
 // Leaf sprays, bark and forked crowns batched in the Oxford district frame.
@@ -377,7 +376,7 @@ export function visiblePlants(scene){
       stream.mesh?.dispose()
     }
   }
-  if(mobile)scene.traverse(register)
+  scene.traverse(register)
   function allocate(source,capacity){
     const mesh=new THREE.InstancedMesh(source.geometry,source.material,capacity)
     mesh.name=source.name

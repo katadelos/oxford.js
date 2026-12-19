@@ -1,5 +1,7 @@
+import {loadOutlines} from '../core/districts.js'
 import {MathUtils,Vector3} from 'three'
-import {outlines,roads} from '../survey/plan.js'
+import {outlines} from '../survey/plan.js'
+import {nearbyStreets} from './routes.js'
 import {angle} from '../survey/southRoads.js'
 import {deckHeight,topSpeed} from './aerialScrew.js'
 
@@ -37,25 +39,22 @@ function inspection(eye,roof,ground){
 
 function streetPass(eye){
   let best=55,run
-  for(const [line,width] of roads){
+  for(const {x,z,dx:u,dz:v,width} of nearbyStreets(eye.x,eye.z)){
     if(width<5)continue
-    for(let i=1;i<line.length;i++){
-      const [x,z]=line[i-1],[u,v]=line[i]
-      const len=Math.hypot(u-x,v-z)
-      if(len<48)continue
-      const dx=(u-x)/len,dz=(v-z)/len
-      const t=clamp((eye.x-x)*dx+(eye.z-z)*dz,24,len-24)
-      const a=x+t*dx,b=z+t*dz,dist=Math.hypot(a-eye.x,b-eye.z)
-      if(dist>=best)continue
-      best=dist
-      const sign=Math.random()<.5?-1:1
-      run={length:420,sample(d){
-        const offset=(d-210)*sign
-        const edge=Math.max(0,-offset-t,offset+t-len)
-        return {x:a+dx*offset,z:b+dz*offset,heading:Math.atan2(dx*sign,-dz*sign),
-          speed:topSpeed,altitude:6+Math.min(32,edge*.42)}
-      }}
-    }
+    const len=Math.hypot(u,v)
+    if(len<48)continue
+    const dx=u/len,dz=v/len
+    const t=clamp((eye.x-x)*dx+(eye.z-z)*dz,24,len-24)
+    const a=x+t*dx,b=z+t*dz,dist=Math.hypot(a-eye.x,b-eye.z)
+    if(dist>=best)continue
+    best=dist
+    const sign=Math.random()<.5?-1:1
+    run={length:420,sample(d){
+      const offset=(d-210)*sign
+      const edge=Math.max(0,-offset-t,offset+t-len)
+      return {x:a+dx*offset,z:b+dz*offset,heading:Math.atan2(dx*sign,-dz*sign),
+        speed:topSpeed,altitude:6+Math.min(32,edge*.42)}
+    }}
   }
   return run
 }
@@ -102,6 +101,7 @@ export function patrol(machine,ground,roof){
       return stop()
     }
     if(!path){
+      if(wait>5&&wait-dt<=5)loadOutlines()
       wait-=dt
       if(wait>0)return
       const run=Math.random()<.32&&streetPass(eye)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mobile} from './device.js'
 import {disposeInstanceShape} from './scene.js'
 import {groundRange} from '../landscape/terrain.js'
 
@@ -89,7 +90,14 @@ function extendRuns(mesh,parts){
 // Workshop shafts use unit height and two independently scaled radii.
 // Share a cylinder across tapers with the same facet count. Only its side
 // normals acquire the slope, and the original caps stay horizontal.
-function tapered(source){
+const tapers=new WeakMap()
+export function taperSides({type,parameters}){
+  if(type!=='CylinderGeometry')return
+  const {radiusTop,radiusBottom,radialSegments}=parameters
+  if(radiusTop>0&&radiusBottom>0&&radiusTop!==radiusBottom)return radialSegments
+}
+export function tapered(source){
+  if(tapers.has(source))return tapers.get(source)
   const material=source.clone()
   material.defines={...source.defines,TAPER:1}
   material.onBeforeCompile=shader=>{
@@ -104,6 +112,8 @@ function tapered(source){
         if(normal.y==0.)objectNormal=normalize(vec3(normal.x,radii.y-radii.x,normal.z));
       `)
   }
+  tapers.set(source,material)
+  source.addEventListener('dispose',()=>material.dispose())
   return material
 }
 
@@ -141,23 +151,18 @@ export function visibleInstances(scene){
       // even if the old shape is still the last one in a vertex array.
       const {array,itemSize}=mesh.instanceMatrix
       mesh.instanceMatrix=new T.InstancedBufferAttribute(array,itemSize).onUpload(uploaded)
-      mesh.instanceColor=new T.InstancedBufferAttribute(mesh.instanceColor.array,3,true)
+      mesh.instanceColor=new T.InstancedBufferAttribute(mesh.instanceColor.array,3,mesh.instanceColor.normalized)
     }
   }
   // Materials, survey frames and fixture attributes are final by this point.
   // Size buffers from their own group, especially the many sparse road shapes.
-  const groups=new Map(),tapers=new WeakMap()
+  const groups=new Map()
   function register(mesh){
-    const shape=mesh.userData.stream
-    if(shape===undefined)return
+    // Fixture geometry wraps the same vertices with a separate attribute.
+    const shape=mesh.geometry.attributes.position.id
     for(let p=mesh.parent;p;p=p.parent)if(p.isLOD)return
     mesh.instanceMatrix.onUpload(uploaded)
-    const {type,parameters}=mesh.geometry
-    let sides
-    if(type==='CylinderGeometry'){
-      const {radiusTop,radiusBottom,radialSegments}=parameters
-      if(radiusTop>0&&radiusBottom>0&&radiusTop!==radiusBottom)sides=radialSegments
-    }
+    const sides=taperSides(mesh.geometry)
     const transform=mesh.matrixWorld.equals(identity)?'':mesh.matrixWorld.elements.join(',')
     const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:shape)+':'+transform
     let group=groups.get(key)
@@ -186,17 +191,12 @@ export function visibleInstances(scene){
     }
   }
   let frame=0
-  function allocate(source,group){
-    const {count,sides}=group
-    // A wide orbit can expose over 50,000 window fittings across the
-    // four buffers. Keep those streets eligible for fine run culling.
-    const n=Math.min(count,source.geometry.attributes.fixture?16384:4096)
+  function allocate(source,sides,n){
     const shape=sides?new T.CylinderGeometry(1,1,1,sides):new T.BufferGeometry()
     let material=source.material
     if(sides){
       shape.setAttribute('radii',new T.InstancedBufferAttribute(new Float32Array(2*n),2))
-      if(!tapers.has(material))tapers.set(material,tapered(material))
-      material=tapers.get(material)
+      material=tapered(material)
     }else{
       shape.setIndex(source.geometry.index)
       for(const [name,attr] of Object.entries(source.geometry.attributes)){
@@ -206,7 +206,8 @@ export function visibleInstances(scene){
     // Use the source workshop's matrix layout so runs copy directly.
     const mesh=new source.constructor(shape,material,n)
     mesh.count=0
-    mesh.instanceColor=new T.InstancedBufferAttribute(new Uint8Array(3*n),3,true)
+    const tint=source.instanceColor
+    mesh.instanceColor=new T.InstancedBufferAttribute(new tint.array.constructor(3*n),3,tint.normalized)
     mesh.matrixAutoUpdate=false
     mesh.matrix.copy(source.matrixWorld)
     mesh.updateMatrixWorld(true)
@@ -223,19 +224,26 @@ export function visibleInstances(scene){
   }
   function find(item){
     const source=item.mesh
-    const {slots,count,batches}=item.stream
+    const {slots,count,batches,sides}=item.stream
     if(batches<3)return null
     const {x,z}=item.sphere.center
     // Split dense streets across a few buffers. A single shop entering
     // the view should not force the entire city centre to be re-uploaded.
-    const tile=count<16384?0:(Math.floor(x/80)+Math.floor(z/80))&3
-    let stream=slots[tile]
-    if(!stream){
-      stream=allocate(source,item.stream)
-      slots[tile]=stream
-      streams.add(stream)
+    let tile=count<16384?0:(Math.floor(x/80)+Math.floor(z/80))&3
+    // High can reveal over 100,000 fittings in a turn. Grow in pages
+    // only as the visible streets fill them, retaining the phone budget.
+    const capacity=Math.min(count,source.geometry.attributes.fixture?16384:4096)
+    if(source.count>capacity)return
+    for(;;tile+=4){
+      let stream=slots[tile]
+      if(!stream){
+        stream=allocate(source,sides,capacity)
+        slots[tile]=stream
+        streams.add(stream)
+      }
+      if(source.count<=stream.mesh.instanceMatrix.count-stream.mesh.count)return stream
+      if(mobile)return
     }
-    return stream
   }
   function append(stream,source,part){
     const {mesh}=stream
@@ -243,9 +251,10 @@ export function visibleInstances(scene){
     const dst=mesh.count
     mesh.count+=end-first
     // A run can retain its old slots even beyond a local change.
-    const same=part.frame===frame-1&&part.offset===dst
+    const same=part.frame===frame-1&&part.offset===dst&&part.buffer===mesh
     part.frame=frame
     if(same)return
+    part.buffer=mesh
     part.offset=dst
     stream.dirty=Math.min(stream.dirty,dst)
     stream.end=mesh.count
@@ -267,11 +276,9 @@ export function visibleInstances(scene){
     }
   }
   function add(item,view,walls,eye){
-    if(item.buffer===undefined)item.buffer=find(item)
-    const stream=item.buffer
+    const stream=find(item)
     if(!stream)return
-    const source=item.mesh,{mesh}=stream
-    if(source.count>mesh.instanceMatrix.count-mesh.count)return
+    const source=item.mesh
     source.visible=false
     if(!item.edges&&!walls){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}

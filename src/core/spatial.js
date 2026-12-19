@@ -20,3 +20,23 @@ export function spatialIndex(size){
     at:(x,z)=>cells.get(key(cell(x),cell(z)))
   }
 }
+
+// The worker and the walking queries use the same grid. Hash collisions
+// only add candidates. The final test uses the original oriented rectangle.
+export function bucket(i,j,mask){
+  return (i+Math.imul(j,0x9e3779b1))&mask
+}
+
+export function rectangleAt(tables,x,z,clearance=0){
+  for(let k=0;k<tables.length;k++){
+    const table=tables[k],{values,starts,items,size}=table
+    const key=bucket(Math.floor(x/size),Math.floor(z/size),starts.length-2)
+    for(let n=starts[key];n<starts[key+1];n++){
+      const i=items[n],dx=x-values[i],dz=z-values[i+1],c=values[i+2],t=values[i+3]
+      if(Math.abs(dx*c-dz*t)<values[i+4]&&Math.abs(dx*t+dz*c)<values[i+5]-clearance){
+        table.hit=i
+        return table
+      }
+    }
+  }
+}

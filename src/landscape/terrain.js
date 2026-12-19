@@ -17,13 +17,13 @@ const maxX=minX+interval*(across-1),maxZ=minZ+interval*(down-1)
 export const viewX=x=>T.MathUtils.clamp(x,minX+100,maxX-100)
 export const viewZ=z=>T.MathUtils.clamp(z,minZ+100,maxZ-100)
 
-// A standalone file or the model compiler grades the source survey in
-// place. A hosted viewer starts with only the horizon and a fixed cache.
+// The source and compiler grade the survey once. The download carries
+// the graded grid. The hosted viewer starts with just the horizon.
 const encode=h=>Math.round((h+32)*256)
 const smooth=T.MathUtils.smoothstep
-export let terrainRevision=0
+export let terrainRevision=0,groundRevision=0
 let field,valley,cache
-if(source.city){
+if(import.meta.prebuilt){
   const coarse=new Uint16Array(await stream({op:'survey',bytes:await source.horizon}))
   delete source.horizon
   if(coarse.length!==across*down)throw Error('Unexpected horizon dimensions')
@@ -31,11 +31,11 @@ if(source.city){
   field=cache.field
   valley=cache.valley
 }else{
-  const samples=new Uint16Array(await stream({op:'terrain',url:source.href}))
+  const samples=new Uint16Array(await stream({op:import.meta.packed?'survey':'terrain',url:source.href}))
   valley=samples.subarray(n*rows)
   if(valley.length!==across*down)throw Error('Unexpected survey dimensions')
   field=samples.subarray(0,n*rows)
-  for(let j=0;j<rows;j++)gradeRow(field,j*n,samples,j*n,n,j,valley)
+  if(!import.meta.packed)for(let j=0;j<rows;j++)gradeRow(field,j*n,samples,j*n,n,j,valley)
 }
 
 export function surveyGrid(){
@@ -199,6 +199,27 @@ export const terrainShader=`
 `
 export function surveyPoint(x,z){return [x,z,heightAt(x,z)]}
 
+// The survey has a regular grid except along its outer valley strips.
+// Resolve the same five samples as populate() in the vertex stage. A
+// neighbour crosses to another texture layer only on a page boundary.
+export function gridShader(shader){
+  shader.vertexShader=terrainShader+'attribute vec2 tileOrigin;\n'+shader.vertexShader
+    .replace('#include <beginnormal_vertex>',`
+      ivec2 cell=ivec2(tileOrigin+position.xy);
+      int layer=terrainSlot(cell);
+      ivec2 edge=cell&255;
+      ivec2 w=cell-ivec2(1,0),e=cell+ivec2(1,0),n=cell-ivec2(0,1),s=cell+ivec2(0,1);
+      float dx=sampleGround(w,edge.x==0?terrainSlot(w):layer)-sampleGround(e,edge.x==255?terrainSlot(e):layer);
+      float dz=sampleGround(n,edge.y==0?terrainSlot(n):layer)-sampleGround(s,edge.y==255?terrainSlot(s):layer);
+      vec3 objectNormal=round(normalize(vec3(dx,${2*step*(mobile?.25:1)}.,dz))*127.)/127.;
+    `)
+    .replace('#include <begin_vertex>',`
+      vec2 p=vec2(cell)*${step}.+vec2(${west}.,${north}.);
+      float y=sampleGround(cell,layer);
+      vec3 transformed=${mobile?'vec3(p.x*32.,round(y*128.),p.y*32.)':'vec3(p.x,y,p.y)'};
+    `)
+}
+
 // Share a single set of triangle indices across equal-sized tiles. Keep
 // every perimeter vertex at every scale to meet finer neighbours exactly.
 function tileIndices(w,d,edges=15){
@@ -355,6 +376,39 @@ export function ground(s){
   // A tile spans at most 64 × 30 m. Signed shorts centred on the tile
   // leave room for the widest valley grid and preserve 1/128 m heights.
   const horizontal=mobile?32:1,vertical=mobile?128:1
+  // One immutable grid per resolution and seam pattern. Changing the
+  // view uploads just two small integers per visible tile.
+  const instanced=new T.MeshLambertMaterial()
+  instanced.name=mat.name
+  instanced.defines={SURVEY_GRID:1}
+  const batches=new Map()
+  const coordinates=new T.BufferAttribute(new Uint8Array(65*65*2),2)
+  for(let k=0;k<coordinates.count;k++)coordinates.setXY(k,k%65,Math.floor(k/65))
+  function batch(index,level){
+    const key=level??index
+    if(!batches.has(key)){
+      const geometry=new T.InstancedBufferGeometry()
+      const capacity=Math.ceil(n/64)*Math.ceil(rows/64)
+      const origins=new T.InstancedBufferAttribute(new Uint16Array(capacity*2),2).setUsage(T.DynamicDrawUsage)
+      geometry.setAttribute('position',coordinates)
+      geometry.setAttribute('tileOrigin',origins)
+      geometry.setIndex(index)
+      // The frustum has already selected instances. Three still looks
+      // up the draw centre for sorting, before GLSL expands the XY grid.
+      geometry.boundingSphere=new T.Sphere()
+      if(level)geometry.setDrawRange(level.start,level.count)
+      geometry.instanceCount=0
+      const mesh=new T.Mesh(geometry,instanced)
+      mesh.scale.set(1/horizontal,1/vertical,1/horizontal)
+      mesh.userData.level=true
+      mesh.frustumCulled=false
+      mesh.receiveShadow=true
+      mesh.visible=false
+      batches.set(key,mesh)
+      s.add(mesh)
+    }
+    return batches.get(key)
+  }
   // Reuse the same differences across every row. The outermost vertices
   // use a one-sided difference because the strip ends at the valley edge.
   const span=xs.map((x,i)=>(xs[i+1]??x)-(xs[i-1]??x))
@@ -397,32 +451,20 @@ export function ground(s){
     const H=valley[k+across]*(1-u)+valley[k+across+1]*u
     return (h*(1-v)+H*v)/100-24
   }
-  // Generate the horizon directly in its shared GPU page. Only sample
-  // perimeter and coarse interior vertices. A turn can reveal hundreds
-  // of tiles that will never need a full mesh or ground collision blocks.
-  function distant(i,j,w,d,vertices,offset,{groundXZ,position,normal}){
-    const x=i-left,z=j-top,stride=cache?tileSize:n
-    const interior=x>0&&x+w+1<n&&z>0&&z+d+1<rows&&(!cache||
-      ((x-1)>>8)===(x+w+1>>8)&&((z-1)>>8)===(z+d+1>>8))
-    const base=interior?(cache?cache.offset(x,z):z*n+x):-1
-    const delta=1/(256*2*step)
+  // Only the irregular 10–30 m boundary strips need CPU vertices. The
+  // colour pass packs just the samples referenced by their current level.
+  function distant(i,j,w,vertices,offset,{groundXZ,position,normal}){
     for(let k=0;k<vertices.length;k++){
       const v=vertices[k],a=i+v%(w+1),b=j+Math.floor(v/(w+1))
-      let dx,dz,y
-      if(base>=0){
-        const p=base+(b-j)*stride+a-i
-        dx=(field[p-1]-field[p+1])*delta
-        dz=(field[p-stride]-field[p+stride])*delta
-        y=at(p)
-      }else{
-        const u=Math.max(0,b-1),t=Math.min(zs.length-1,b+1)
-        dx=(point(Math.max(0,a-1),b)-point(Math.min(cols-1,a+1),b))/span[a]
-        dz=(point(a,u)-point(a,t))/(zs[t]-zs[u])
-        y=point(a,b)
-      }
+      const u=Math.max(0,b-1),t=Math.min(zs.length-1,b+1)
+      const dx=(point(Math.max(0,a-1),b)-point(Math.min(cols-1,a+1),b))/span[a]
+      const dz=(point(a,u)-point(a,t))/(zs[t]-zs[u])
+      const y=point(a,b)
       const scale=127/Math.sqrt(dx*dx+up*up+dz*dz)
-      groundXZ.setXY(offset,xs[a]*horizontal,zs[b]*horizontal)
-      position.setX(offset,Math.round(y*vertical))
+      if(mobile){
+        groundXZ.setXY(offset,xs[a]*horizontal,zs[b]*horizontal)
+        position.setX(offset,Math.round(y*vertical))
+      }else position.setXYZ(offset,xs[a],y,zs[b])
       normal.array[3*offset]=Math.round(dx*scale)
       normal.array[3*offset+1]=Math.round(up*scale)
       normal.array[3*offset+2]=Math.round(dz*scale)
@@ -508,8 +550,12 @@ export function ground(s){
       const shape=key*16+edges
       if(!horizons.has(shape))horizons.set(shape,tileIndices(w,d,edges).index)
       tile.userData.horizonIndex=horizons.get(shape)
-      tile.userData.distant=(...args)=>distant(i,j,w,d,...args)
     }
+    if(i>left&&i+w+1<left+n&&j>top&&j+d+1<top+rows){
+      const draws=[null,batch(index,levels[1]),batch(index,levels[2]),batch(index,levels[3])]
+      if(mobile)draws.push(batch(tile.userData.horizonIndex))
+      tile.userData.grid={x:i-left,z:j-top,draws}
+    }else tile.userData.distant=(...args)=>distant(i,j,w,...args)
     // Only meshes that enter the view need vertex buffers. Start
     // with a conservative box for the full relief of the valley.
     const x=(xs[i]-x0)*horizontal,z=(zs[j]-z0)*horizontal
@@ -534,6 +580,11 @@ export function ground(s){
     }
     tile.raycast=groundRaycast
     function refresh(){
+      // A distant grid reads heights straight from the texture. Until
+      // it has a tighter CPU bound, new samples cannot change its draw
+      // list. Leave the cached city view intact for these transfers.
+      if(tile.userData.grid&&tile.userData.prepare&&geo.boundingBox.min.y===-24*vertical)return
+      groundRevision++
       // Rebuild on next visibility, avoiding a sweep of every resident tile.
       tile.userData.prepare=prepare
       const box=geo.boundingBox

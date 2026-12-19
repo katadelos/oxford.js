@@ -1,3 +1,4 @@
+import {loadOutlines} from '../core/districts.js'
 import {raster} from '../core/raster.js'
 import {mobile} from '../core/device.js'
 import {mitres} from '../survey/streetProfile.js'
@@ -100,6 +101,7 @@ const contours={value:0}
 // Project the survey at display resolution. A city-sized texture loses
 // individual walls and kerbs as soon as the camera approaches a street.
 function plotOverlay(camera,footways,trace){
+  loadOutlines()
   const canvas=document.createElement('canvas')
   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none'
   canvas.setAttribute('aria-hidden','true')

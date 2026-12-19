@@ -104,9 +104,10 @@ export function lampShadows(scene,air,lamps,renderer){
       for(const batch of caster.batches){
         if(!batch)continue
         const users=batch.userData.users
-        users.delete(caster.mesh)
+        const geometry=users.get(mesh)
+        users.delete(mesh)
         if(users.size){
-          if(batch.geometry===caster.mesh.geometry)batch.geometry=users.values().next().value.geometry
+          if(batch.geometry===geometry)batch.geometry=users.values().next().value
         }else{
           const key=batch.geometry.attributes.position
           const list=shapes.get(key)
@@ -197,7 +198,9 @@ export function lampShadows(scene,air,lamps,renderer){
       if(batch.layers.isEnabled(layer)&&batch.geometry.index===geometry.index&&batch.material===customDepthMaterial&&batch.matrix.equals(mesh.matrixWorld))return batch
     }
     const batch=new T.InstancedMesh(geometry,customDepthMaterial,32)
-    batch.userData.users=new Set()
+    // Colour LOD can switch a mesh's geometry after this lamp was baked.
+    // Retain the actual shape used as the batch key until its last owner leaves.
+    batch.userData.users=new Map()
     batch.layers.set(layer)
     batch.instanceMatrix.setUsage(T.StreamDrawUsage)
     batch.matrixAutoUpdate=false
@@ -252,7 +255,7 @@ export function lampShadows(scene,air,lamps,renderer){
         }
         if(!batches[f]){
           batches[f]=staticBatch(mesh,rigid?f+1:0)
-          batches[f].userData.users.add(mesh)
+          batches[f].userData.users.set(mesh,mesh.geometry)
         }
         const batch=batches[f]
         if(!batch.count)street.add(batch)
@@ -347,13 +350,37 @@ export function lampShadows(scene,air,lamps,renderer){
     }
     return row
   }
+  function initialize(){
+    atlas.setSize(width,height)
+    scene.traverse(collectCaster)
+  }
+  // The lantern atlas uses plain and instanced depth draws without the
+  // colour attributes of the street. Compile those layouts and the
+  // moving figures before the first turn towards a lit window.
+  function prepare(camera){
+    if(atlas.width===width||!air.dusk.value||air.fast.value||
+      !lights.at(camera.position.x,camera.position.z))return
+    initialize()
+    const seen=new Map()
+    for(const {mesh} of casters.values()){
+      const depth=mesh.customDepthMaterial
+      if(!depth)continue
+      const bit=mesh.isInstancedMesh?2:1
+      const layouts=seen.get(depth)??0
+      if(layouts&bit)continue
+      seen.set(depth,layouts|bit)
+      street.add(mesh.isInstancedMesh?new T.InstancedMesh(mesh.geometry,depth,0):new T.Mesh(mesh.geometry,depth))
+    }
+    renderer.setRenderTarget(atlas)
+    renderer.compile(street,eye)
+    renderer.compile(people,eye)
+    renderer.setRenderTarget(null)
+    street.clear()
+  }
   function render(camera,selected,walkers){
     air.lampShadowsActive.value=selected.length>0
     if(!selected.length)return
-    if(atlas.width!==width){
-      atlas.setSize(width,height)
-      scene.traverse(collectCaster)
-    }
+    if(atlas.width!==width)initialize()
     const clear=renderer.autoClear,update=renderer.shadowMap.needsUpdate
     renderer.autoClear=false
     renderer.shadowMap.needsUpdate=false
@@ -394,7 +421,7 @@ export function lampShadows(scene,air,lamps,renderer){
     renderer.autoClear=clear
     renderer.shadowMap.needsUpdate=update
   }
-  return {select,render,extend,remove}
+  return {select,render,extend,remove,prepare}
 }
 
 // Convert the eight points on the shadow filter disc to atlas UV offsets

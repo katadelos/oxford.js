@@ -8,24 +8,27 @@ import {groundRange} from '../landscape/terrain.js'
 const reach=88,bins=1024,scale=bins/(2*Math.PI)
 // Keep cached sphere results distinct when the districts expand.
 let revision=0
-export function occlusion(){
+const cos=new Float64Array(bins),sin=new Float64Array(bins)
+for(let i=0;i<bins;i++){
+  cos[i]=Math.cos(i/scale)
+  sin[i]=Math.sin(i/scale)
+}
+const steps=16384
+const angles=new Float32Array(steps+1),spans=new Float32Array(steps+1)
+for(let i=0;i<=steps;i++){
+  angles[i]=Math.atan(i/steps)*scale
+  spans[i]=Math.asin(i/steps)*scale
+}
+export function occlusion(origin,travel){
   const walls=spatialIndex(reach),faces=[],rooms=new Map(),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)
   const topDepth=new Float32Array(bins),baseDepth=new Float32Array(bins)
   const blocks=bins/8
   const tops=new Float32Array(blocks),bases=new Float32Array(blocks),depths=new Float32Array(blocks)
-  const cos=new Float64Array(bins),sin=new Float64Array(bins)
-  for(let i=0;i<bins;i++){
-    cos[i]=Math.cos(i/scale)
-    sin[i]=Math.sin(i/scale)
-  }
-  const steps=16384
-  const angles=new Float32Array(steps+1),spans=new Float32Array(steps+1)
-  for(let i=0;i<=steps;i++){
-    angles[i]=Math.atan(i/steps)*scale
-    spans[i]=Math.asin(i/steps)*scale
-  }
-  let ceiling=-Infinity,packed=false
+  // The index is rebuilt on leaving this square. A long facade can
+  // otherwise create a hundred buckets, almost all unreachable.
+  const west=origin.x-travel,east=origin.x+travel,north=origin.z-travel,south=origin.z+travel
+  let ceiling=-Infinity
   function collect(mesh){
     const {BOX,MASONRY}=mesh.material.defines||{}
     if(!(BOX||MASONRY)||mesh.material.transparent)return
@@ -71,7 +74,8 @@ export function occlusion(){
         ceiling=Math.max(ceiling,high)
         const id=faces.length
         faces.push({x,z,u,v,a,b,length,low,high,radius,room})
-        walls.add(id,x-extent,z-extent,x+extent,z+extent)
+        walls.add(id,Math.max(west,x-extent),Math.max(north,z-extent),
+          Math.min(east,x+extent),Math.min(south,z+extent))
       }
     }
   }
@@ -80,12 +84,6 @@ export function occlusion(){
     const eye=camera.position
     margin=radius
     lift=height
-    // A broad wall reaches dozens of cells. Keep its full precision
-    // once and pack just the indices in the original survey order.
-    if(!packed){
-      walls.compact(faces.length<=65536?Uint16Array:Uint32Array)
-      packed=true
-    }
     revision++
     if(eye.y>=ceiling)return false
     // The library and theatre disappear as whole rooms. Only count their

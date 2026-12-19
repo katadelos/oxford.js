@@ -57,6 +57,7 @@ export function limestone(f,x,y,z,w,h,d,tint){
       for(let j=0;j<48;j++)g.fillRect(a+(rnd()+rnd()-1)*22,b+(rnd()+rnd()-1)*13,1+3*rnd(),1+2*rnd())
     }
     const map=new T.CanvasTexture(canvas)
+    map.userData.local=true
     map.colorSpace=T.SRGBColorSpace
     map.wrapS=map.wrapT=T.RepeatWrapping
     map.anisotropy=4

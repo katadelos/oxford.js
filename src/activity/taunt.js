@@ -16,10 +16,6 @@ const stations=[
   [bridge(62,-8),[1081.62,341.69],.15]
 ]
 export function taunt(batches,elevation,air){
-  // Reserve space alongside the regular pedestrian instances.
-  batches[0].count+=36
-  batches[1].count+=20
-  batches[3].count+=24
   const stops=stations.map(([point,subject,pitch])=>{
     const [x,z]=world(...point),[a,b]=world(...subject)
     const yaw=Math.atan2(a-x,b-z),sin=Math.sin(yaw),cos=Math.cos(yaw)

@@ -13,7 +13,7 @@ See the [research guide](research_material/README.md) for historical maps, photo
 Run these commands from the project root with Make and Python 3.10 or later. `make build` also uses Node.js 22.12 or later and Playwright Chromium to prepare terrain and street tiles for both desktop and mobile. Install the local modelling dependencies once for offline builds.
 
 ```sh
-npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1
+npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1 esbuild@0.25.12
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
 ```
 
@@ -26,11 +26,11 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_module
 
 The build checks source and output sizes and modification times. Unchanged builds return immediately. Editing a module outside the city compiler’s dependency graph repackages the viewer with the existing terrain and street tiles. Run `make clean` before rebuilding after a toolchain change.
 
-Edit the root `index.html` and its source modules. The hosted site fetches the compressed JavaScript bundle and the selected terrain grid in parallel, loads ground cover at startup and loads OS sheets when you open the OS map. The standalone file embeds the modules, terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
+Edit the root `index.html` and its source modules. The build uses esbuild to bundle each viewer as one ES module. The hosted viewer fetches the compressed module, terrain, ground cover and walking survey in parallel. Plot outlines load when a map or a visiting aircraft needs them. OS sheets load when you open the OS map. The standalone file embeds its module, graded terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 
 The hosted viewer loads prebuilt streets around the starting viewpoint, including Oxford, Witney and the outlying towns. Mobile and desktop use separate geometry budgets. Buildings, hedgerows, paving, planting, lighting and collision data are prepared during the build. A background worker unpacks nearby tiles. Selecting a destination keeps its streets loaded through landing. Distant tiles are released and can be fetched again on the return journey.
 
-Each build puts the viewer modules, terrain and street tiles in a matching `world-…` directory. Serve the entire contents of `dist/pages/` together. To keep open tabs working across builds, retain their world directories while those tabs are in use.
+Each build puts the viewer bundle, terrain and street tiles in a matching `world-…` directory. Serve the entire contents of `dist/pages/` together. To keep open tabs working across builds, retain their world directories while those tabs are in use.
 
 The hosted viewer keeps a 20 m relief map for the horizon. It streams pregraded 4 m samples in 1,024 m tiles around the current view, ahead of the flyer and at the destination. The CPU and GPU use the same tile layout, with 48 reusable slots on touch devices and 64 on desktop. Direct links such as `#witney` and `#carfax` reserve the local ground before the first frame. Use `?world=full#witney` to load all street geometry upfront. The source viewer and the single-file download build streets locally from the full survey.
 

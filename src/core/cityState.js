@@ -55,17 +55,17 @@ export function captureCity(builder,group,western){
 }
 
 export function* restoreCity(builder,group,state,western){
-  // Append in place. The walking and planting queries retain references
-  // to these arrays and lazily index additions on the next point query.
+  // The original arrays are shared with the workshop queries. Keep
+  // later dynamic obstacles independent of the worker's static grids.
   const lists=[[builder.blocks,state.blocks],[yardBlocks,state.yards],[siteBlocks,state.sites]]
   if(!western)lists.push([southBlocks,state.southBlocks])
-  for(const [target,rows] of lists){
-    for(let i=0;i<rows.length;i++){
-      target.push(rows[i])
-      if(i%4096===4095)yield
-    }
+  for(const [target,table] of lists){
+    if(table.values.length)(target.survey??=[]).push(table)
   }
-  for(const door of state.doors)registerDoor(group,door)
+  for(let i=0;i<state.doors.length;i++){
+    registerDoor(group,state.doors[i])
+    if(i%512===511)yield
+  }
   if(western){
     duckRoadEnds.push(...state.duckRoadEnds)
     witneyEnds.splice(0,2,...state.witneyEnds)

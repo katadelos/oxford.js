@@ -89,7 +89,7 @@ import {standlakeDeck} from './districts/west/standlake.js'
 import {west,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
 import {daylight} from './lighting/daylight.js'
-import {surveyPoint,uploadTerrain} from './landscape/terrain.js'
+import {heightAt,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving,disposeInstanceShape} from './core/scene.js'
 import {cellar,clearCellar,threshold,outside} from './districts/central/cellar.js'
@@ -101,9 +101,9 @@ import {birds} from './activity/birds.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
-// Let mobile WebKit present completed frames independently of scene
+// Let WebKit present completed frames independently of scene
 // submission. Keep layout and gestures on the original canvas element.
-const buffer=mobile?canvas.transferControlToOffscreen():canvas
+const buffer=canvas.transferControlToOffscreen()
 const renderer=new T.WebGLRenderer({canvas:buffer})
 // On reload the next city can start building before WebKit has collected
 // this one. Release the GL context early unless Back can resume the page.
@@ -138,10 +138,10 @@ function centralView([,x,z,,height=1.7]){
 }
 // The local review tool needs every district and the full instance buffers
 // before the first frame applies distance culling.
-const review=import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
+const review=!import.meta.packed&&import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
   ?await import('../tools/pavements.js'):null
-const source=$('#terrain').city
-const towns=source&&districts(source,installDistrict,retireDistrict,expandWorld,loadFailed)
+// The hosted bundle drops all the local construction passes at build time.
+const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,expandWorld,loadFailed)
 const staged=localWindrush||!towns&&!review&&mobile&&centralView(places[linkedIndex()])
 const outer=(staged||towns)&&new T.Group()
 function complete(steps){
@@ -172,7 +172,7 @@ function loading(percent,message){
 const start=places[linkedIndex()]
 await loading(15,'Preparing '+start[0]+'…')
 let plots,lighting
-if(towns){
+if(import.meta.prebuilt){
   plots=plotIndex()
   lighting=await towns.start(start,scene,s,plots,outer)
 }else{
@@ -195,7 +195,7 @@ if(towns){
 }
 await loading(55,'Laying out streets and terrain…')
 paving(s)
-if(!towns){
+if(!import.meta.prebuilt){
   traceBuildings(scene,s.footprints)
   plots=plotscape(scene,localWindrush)
 }
@@ -245,10 +245,10 @@ function free(x,z){
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
 const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
   &&s.free(x,z)&&!pavement(x,z))
-if(!towns&&(localWindrush||!staged))complete(farmland(scene,clearField,true))
+if(!import.meta.prebuilt&&(localWindrush||!staged))complete(farmland(scene,clearField,true))
 let expansion,construction
 let pending=staged
-if(outer){
+if(import.meta.prebuilt||outer){
   outer.userData.districts=true
   scene.add(outer)
 }else complete(farmland(scene,clearField))
@@ -270,16 +270,11 @@ function* surroundings(group,builder){
 function* attach(group,lighting){
   group.visible=false
   outer.add(group)
-  const meshes=yield* extend(group,camera,lighting)
-  yield* updateDetail.extend(group,meshes)
+  const meshes=yield* extend(group,lighting)
+  yield* display.prepare(scene,camera,meshes)
+  yield* updateDetail.extend(group,meshes,roof)
   group.visible=true
-  // A distant packet cannot change the cached street shadow. High and
-  // Ultra also project a second, wider map, so refresh both together.
-  const shadow=sun.shadow
-  if(!shadow.map||display.range>1||meshes.some(mesh=>
-    mesh.isMesh&&mesh.castShadow&&shadow.getFrustum().intersectsObject(mesh)))
-    renderer.shadowMap.needsUpdate=true
-  roof.clear()
+  air.addCasters(meshes)
 }
 function installDistrict(group,steps){
   return schedule((function*(){
@@ -314,7 +309,7 @@ function schedule(...tasks){
 }
 async function expandWorld(archive){
   const group=new T.Group(),builder=workshop(group,false,{blocks:s.blocks})
-  if(archive){
+  if(import.meta.prebuilt){
     const lighting={}
     await schedule(archive({group,builder,plots,lighting}))
     addDoors(builder)
@@ -394,10 +389,15 @@ renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 function elevation(x,z){
   const [a,b]=grid(x,z)
-  const crossing=crossingHeight(x,z)
-  if(crossing!==null)return crossing
+  // Sampled for every walker and axle. Keep the outlying crossings,
+  // platforms and bridges out of the central streets' ground queries.
+  if(b< -500||b>950){
+    const crossing=crossingHeight(x,z)
+    if(crossing!==null)return crossing
+  }
   if(b>950){
     const deck=abBridgeDeck(a,b)??abPlatform(a,b)??abbeyDeck(a,b)??iffleyDeck(a,b)??backboneDeck(a,b)??southDeck(a,b)
+      ??standlakeDeck(a,b)??valeDeck(a,b)??littlemoreDeck(a,b)??haltDeck(a,b)??radleyDeck(a,b)??horspathDeck(a,b)
     if(deck!==null)return deck
   }
   if(b< -2400){
@@ -408,9 +408,18 @@ function elevation(x,z){
     const deck=parksBridgeHeight(a,b)
     if(deck!==null)return deck
   }
-  const canal=standlakeDeck(a,b)??valeDeck(a,b)??littlemoreDeck(a,b)??haltDeck(a,b)??radleyDeck(a,b)??northDeck(a,b)??westDeck(a,b)??horspathDeck(a,b)??hanboroughDeck(a,b)??villageStationDeck(a,b)??minsterLovellDeck(a,b)??windrushCrossing(a,b)??burfordDeck(a,b)??crawleyDeck(a,b)??coggesDeck(a,b)??duckRoadDeck(a,b)??stationDeck(a,b)??duckMillDeck(a,b)??witneyDeck(a,b)??blenheimSteps(a,b)??blenheimDeck(a,b)??troutDeck(a,b)??wolvercotDeck(a,b)??crossingDeck(a,b)??kidlingtonStationDeck(a,b)??thruppDeck(a,b)??canalDeck(a,b)??lockDeck(a,b)??canalBanksDeck(a,b)??northCanalDeck(a,b)
-  if(canal!==null)return canal
-  const h=walkingHeight(a,b,surveyPoint(x,z)[2])
+  if(b< -500){
+    const deck=northDeck(a,b)??westDeck(a,b)??hanboroughDeck(a,b)??villageStationDeck(a,b)
+      ??minsterLovellDeck(a,b)??windrushCrossing(a,b)??burfordDeck(a,b)??crawleyDeck(a,b)??coggesDeck(a,b)
+      ??duckRoadDeck(a,b)??stationDeck(a,b)??duckMillDeck(a,b)??witneyDeck(a,b)??blenheimSteps(a,b)
+      ??blenheimDeck(a,b)??troutDeck(a,b)??wolvercotDeck(a,b)??crossingDeck(a,b)??kidlingtonStationDeck(a,b)??thruppDeck(a,b)
+    if(deck!==null)return deck
+  }
+  if(b<=222){
+    const canal=canalDeck(a,b)??lockDeck(a,b)??canalBanksDeck(a,b)??northCanalDeck(a,b)
+    if(canal!==null)return canal
+  }
+  const h=walkingHeight(a,b,heightAt(x,z))
   if(Math.abs(.906*(a+548)-.423*(b+80))<2.25){
     const run=Math.abs(.423*(a+548)+.906*(b+80))
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)
@@ -426,8 +435,12 @@ function layout(){
   document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
 }
 addEventListener('pointerdown',layout)
-const display=graphics(renderer,air,resize,surfaces)
-surfaces?.prepare(camera,sun)
+let warmup
+const display=graphics(renderer,air,()=>{
+  resize()
+  warmup=display.prepare(scene,camera)
+},surfaces)
+surfaces?.prepare(camera,sun,display.range<=1)
 let maxRatio,minRatio,frames=0,elapsed=0,slowest=0
 function adaptResolution(ms){
   if(minRatio===maxRatio||ms<=0||ms>250)return
@@ -456,11 +469,21 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 await loading(90,'Preparing the view…')
+// On mobile High even the first visible street has long shader links.
+// Submit them together so WebKit can link while we index the scene.
+if(mobile&&display.range>1){
+  warmup=display.prepare(scene,camera)
+  for(;;){
+    const step=warmup.next()
+    if(step.done){warmup=null;break}
+    if(step.value)break
+  }
+}
 const updateDetail=sceneDetail(scene,surfaces)
 const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
-const shadowView=surfaces&&new T.ArrayCamera()
+const shadowView=new T.ArrayCamera()
 const patron=traveller(scene)
 const ship=airship(scene,camera)
 const boats=workingBoats(scene,canalSurface)
@@ -959,12 +982,13 @@ function move(a,b){
 }
 const k=key=>Number(keys.has(key))
 let last=0
-let poseTime=0
+let poseTime=0,poseCost=0
 const poseEye=new T.Vector3(),poseFacing=new T.Quaternion()
 function linkedView(){
   visit(linkedIndex(),!last)
 }
 linkedView()
+if(mobile)shadows.prepare(camera)
 if(review){
   await loading(95,'Checking pavements and pedestrian routes…')
   review.inspect(streetSolids,walkingRoutes(),places,elevation,(x,z,heading,focus,near)=>{
@@ -976,10 +1000,9 @@ if(review){
   })
   streetSolids=null
 }
-if(surfaces){
-  flyer()
-  surfaces.prepareVehicles(camera)
-}
+flyer()
+if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
+else if(!mobile)warmup=display.prepare(scene,camera)
 if(!enter.hidden)await loading(100,start[0]+' is ready')
 await entry
 await loading(100,'Opening Oxford…')
@@ -1096,14 +1119,12 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   train.display(sun.castShadow)
   if(sun.castShadow)vegetation(camera)
   graze(t*.001,camera.position)
-  if(shadowView&&sun.castShadow&&renderer.shadowMap.needsUpdate&&display.range<=1){
-    // Keep the viewer's distance switches and off-screen casters for
-    // shadows, then select the ordinary visible batches for colour.
-    sun.shadow.updateMatrices(sun)
-    updateDetail(camera,true,buffer.height,display.range,true,sun.shadow.getFrustum())
+  const casting=sun.castShadow&&renderer.shadowMap.needsUpdate
+  if(casting){
+    updateDetail(camera,true,buffer.height,display.range,air.shadowVolume())
     renderer.render(scene,shadowView.copy(camera,false))
   }
-  const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,renderer.shadowMap.needsUpdate)
+  const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range)
   // Keep camera motion, collision and traffic on every frame. On phones,
   // reuse the posed figures and their lamp shadows between animation ticks.
   // A fast turn or a jump must reveal the new street immediately.
@@ -1111,15 +1132,17 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   if(!sun.castShadow){
     poseTime=0
     street?.finish()
-  }else if(!mobile||display.range>1||poseTime>=1/24||!seconds||
+  }else if(!mobile||display.range>1&&poseCost<5||poseTime>=1/24||!seconds||
       poseEye.distanceToSquared(camera.position)>1||poseFacing.angleTo(camera.quaternion)>.09||
-      renderer.shadowMap.needsUpdate){
+      casting){
+    const poseStart=performance.now()
     const lamps=shadows.select(camera)
     const walkers=animate(poseTime,camera,lamps,street,walking,train.riders,hidden,buffer.height,flyerPosition)
     flyBirds(poseTime,camera,nearbyActivity,buffer.height)
     shadows.render(camera,lamps,walkers)
     street?.finish()
     poseTime=0
+    poseCost=poseCost*.8+(performance.now()-poseStart)*.2
     poseEye.copy(camera.position)
     poseFacing.copy(camera.quaternion)
   }
@@ -1130,4 +1153,6 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     canvas.focus()
   }
   if(construction)buildMore(frameStart,seconds)
+  // Show the first street before compiling materials for other views.
+  if(warmup&&(mobile||performance.now()-frameStart<12)&&warmup.next().done)warmup=null
 })

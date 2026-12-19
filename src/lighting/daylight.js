@@ -12,7 +12,7 @@ import {windShader} from '../landscape/wind.js'
 import {groundAtlas,groundShader,atlasUV} from '../landscape/ground.js'
 import * as T from 'three'
 
-import {terrain,terrainShader} from '../landscape/terrain.js'
+import {terrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   const lights=streetLights(scene,air,staged,initial)
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
@@ -331,7 +331,7 @@ export function daylight(scene,air,renderer,staged,initial){
   // Rigid workshop boxes have a single quad per face. Limit their colour
   // draw to three quads and restore the shared index for shadow passes.
   function boxFaces(){
-    if(!air.detail.value)this.geometry.drawRange.count=18
+    this.geometry.drawRange.count=18
   }
   function allFaces(){
     this.geometry.drawRange.count=Infinity
@@ -413,25 +413,26 @@ export function daylight(scene,air,renderer,staged,initial){
           `)
           .replace('#include <beginnormal_vertex>',`
           #include <beginnormal_vertex>
-          #if (NUM_DIR_LIGHT_SHADOWS == 1 || defined(CAPTURE)) && defined(BOX) && defined(LEVEL)
+          mat3 basis=mat3(instanceMatrix);
+          #if defined(BOX) && defined(LEVEL)
             // Cross the two tangents so this also works for sheared paving.
-            mat3 basis=mat3(instanceMatrix);
             vec3 axis=mat3(modelViewMatrix)*cross(basis*normal.zxy,basis*normal.yzx);
             bool opposite=dot(axis,(modelViewMatrix*instanceMatrix[3]).xyz)>0.;
             if(opposite)objectNormal=-objectNormal;
           #endif
         `).replace('#include <begin_vertex>',`
           #include <begin_vertex>
-          #if (NUM_DIR_LIGHT_SHADOWS == 1 || defined(CAPTURE)) && defined(BOX) && defined(LEVEL)
+          #if defined(BOX) && defined(LEVEL)
             // Rotate 180 degrees to preserve winding and the face diagonal.
             if(opposite)transformed*=normal.y>.5?vec3(1.,-1.,-1.):vec3(-1.,1.,-1.);
-          #elif NUM_DIR_LIGHT_SHADOWS == 2
-            vec3 u=abs(normal.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
-            vec3 v=cross(normal,u);
-            mat3 basis=mat3(instanceMatrix);
+          #endif
+          #if NUM_DIR_LIGHT_SHADOWS == 2
+            // Derive the bevel in the frame of the selected face.
+            vec3 u=abs(objectNormal.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
+            vec3 v=cross(objectNormal,u);
             vec2 span=vec2(length(basis*u),length(basis*v));
-            panel=vec4(vec2(dot(position,u),dot(position,v))*span,.5*span);
-            float thickness=min(min(span.x,span.y),length(basis*normal));
+            panel=vec4(vec2(dot(transformed,u),dot(transformed,v))*span,.5*span);
+            float thickness=min(min(span.x,span.y),length(basis*objectNormal));
             along=vec4(normalize(mat3(modelViewMatrix)*basis*u),min(.032,.21*thickness));
           #endif
         `)
@@ -455,7 +456,8 @@ export function daylight(scene,air,renderer,staged,initial){
       shader.uniforms.roadMap={value:atlas}
       shader.uniforms.roadBounds={value:atlas.userData.bounds}
       if(material.name==='Oxford ground'){
-        if(mobile)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
+        if(material.defines.SURVEY_GRID)gridShader(shader)
+        else if(mobile)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
           .replace('#include <begin_vertex>','vec3 transformed=vec3(groundXZ.x,position.x,groundXZ.y);')
         shader.uniforms.landCover=cover
         shader.uniforms.groundPlan=groundPlan
@@ -481,7 +483,7 @@ export function daylight(scene,air,renderer,staged,initial){
   const shadows=lampShadows(scene,air,lights.lamps,renderer)
   const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
     ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null
-  function* extend(group,camera,lighting){
+  function* extend(group,lighting){
     // The same district list feeds fixture discovery, shading, shader
     // compilation and the visibility index before regrouping meshes.
     group.updateMatrixWorld(true)
@@ -499,8 +501,6 @@ export function daylight(scene,air,renderer,staged,initial){
       const map=mesh.material?.map
       if(map?.isTexture&&map.image?.width)maps.add(map)
     }
-    yield
-    if(surfaces)yield* surfaces.prepareDistrict(camera,pending)
     yield
     // Group small shop and college textures into the same upload.
     // Keep large canvases separate and let the CPU budget cut a batch short.
