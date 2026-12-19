@@ -533,6 +533,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   }
   // Keep each companion's place along the path, even while facing back
   // the other way. In single file they follow the bend around a corner.
+  const companionPoint={}
   function formation(p,state,eye,dt){
     const g=p.party
     if(!p.slot){
@@ -550,14 +551,14 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     const side=(p.slot===0?-1:p.slot===1?1:0)*.49*Math.cos(angle)
     const along=p.slot===0?.49*Math.sin(angle)+.45*g.file:p.slot===1?-.22*(1-g.file):-1.14+.15*g.file
     const distance=clamp(state.distance+along,0,p.route.length)
-    let at=p.route.at(distance,eye)
+    const at=p.route.at(distance,eye,companionPoint)
     // A companion held up behind a corner needs to follow the same bend
     // as the leader. Aim at the next step instead of cutting the corner.
     if(p.lastFrame===frame-1){
       const lag=(at.x-p.lastX)*p.sin+(at.z-p.lastZ)*p.cos
       if(lag>.68){
         const step=clamp(distance-g.reverse*(lag-.5),0,p.route.length)
-        at=p.route.at(step,eye)
+        p.route.at(step,eye,companionPoint)
         // A passer can split a party in file. Let the front draw the
         // passer forward while the rear catches up around the bend.
         if(lag>1.2){
@@ -762,7 +763,9 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   // Keep the full approach to shop doors (48 m) in the phone's local
   // simulation. Beyond it walkers still follow the timed pavement route.
   const interactionRange=mobile?52:90
-  const crossing=[],near=[],localPeople=[]
+  const crossing=[],near=[],localPeople=[],visible=[]
+  const journeyPoint={},crossingPoint={}
+  const withinLamp=lamp=>lamp.distanceToSquared(bounds.center)<144
   const byX=(a,b)=>a.baseX-b.baseX||a.id-b.id
   function disturbance(x,y,z){
     for(let i=0;i<crossing.length;i++){
@@ -776,7 +779,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   }
   function animate(dt,camera,lamps,street,walking,riders,hidden,pixels,aircraft){
     flyer=aircraft&&aircraft.y-elevation(aircraft.x,aircraft.z)<4.6?aircraft:null
-    const casters=[],visible=[]
+    const casters=[]
+    visible.length=0
     const eye=camera.position
     destinations.update(time,dt,eye,near,air.wetness.value,flyer)
     crossing.length=near.length=localPeople.length=0
@@ -816,8 +820,12 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
     const nearby=streets.at(eye.x,eye.z)??[]
+    // The street index retains insertion order. Companions follow their
+    // leader in the same cell, so only one party's route point is live.
+    let partyState
     for(let i=0;eye.y<=260&&i<nearby.length+passengers.length;i++){
       const p=i<nearby.length?people[nearby[i]]:passengers[i-nearby.length]
+      if(!p.slot)partyState=null
       const lead=leader(p)
       if(!p.passenger&&p.progress===undefined&&air.night.value&&
         (p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
@@ -825,21 +833,21 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       let state=p
       if(p.passenger)state=p===fare?cabPassenger():riders[p.id-firstRider]
       else if(p.progress!==undefined){
-        state=p.route.at(p.progress)
+        state=p.route.at(p.progress,crossingPoint)
         state.phase=p.step
         state.gait=1
       }else if(p.visit){
         state=p.visit.state
         if(!state)continue
-      }else if(p.slot)state=p.party.state
+      }else if(p.slot)state=partyState
       else if(p.route){
         const target=p.passing&&p.target===1?1+.25/p.pace:p.target
         p.speed=p.yielding?0:damp(p.speed,target,target<p.speed?8:3,dt)
         // Queueing slows travel, never the clock for a stopped turn.
         if(p.motion!==0)p.delay+=(1-p.speed)*dt
         p.target=1
-        state=journey(p,time-p.delay,eye,outsideCrowd)
-        if(p.party)p.party.state=state
+        state=journey(p,time-p.delay,eye,journeyPoint,outsideCrowd)
+        if(p.party)partyState=state
       }
       p.yielding=false
       if(!state||p.passenger&&state.hidden)continue
@@ -897,7 +905,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       }
       bounds.center.set(p.x,p.y+.94,p.z)
       bounds.radius=p.umbrella&&air.wetness.value?1.65:1.35
-      const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<144)
+      const casting=lamps.some(withinLamp)
       if(casting)casters.push(bounds.center.clone())
       else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
       p.small=casting?0:smallRadius(bounds,p.distance)/p.scale

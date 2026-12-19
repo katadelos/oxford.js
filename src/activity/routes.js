@@ -62,7 +62,7 @@ export function path(points){
     segments.push({x,z,start:length,dx:dx/l,dz:dz/l,heading:Math.atan2(dx,dz)})
     length+=l
   }
-  function at(d){
+  function at(d,out={}){
     // Booked cabs sample the whole journey at 1.5 m intervals. Find
     // the last start at or before d, including at an exact junction.
     let lo=0,hi=segments.length
@@ -73,13 +73,18 @@ export function path(points){
     }
     const s=segments[lo]
     d-=s.start
-    return {x:s.x+d*s.dx,z:s.z+d*s.dz,heading:s.heading}
+    out.x=s.x+d*s.dx
+    out.z=s.z+d*s.dz
+    out.heading=s.heading
+    return out
   }
   return {length,at,left,right,top,bottom}
 }
 
 // A little clearance for posts, walls and shop displays. Share the same
 // corrected pavement between walkers and only survey it near the camera.
+const shifts=[0,.18,-.18,.34,-.34,.5,-.5,.67,-.67,.85,-.85,1.05,-1.05,1.3,-1.3,1.6,-1.6,2,-2]
+const widths=[.14,.26,.38,.48]
 export function pavement(points,free,onFootway,kerb){
   const route=path(points),cache=new Map()
   const count=Math.ceil(route.length/.52),stride=route.length/count
@@ -92,7 +97,7 @@ export function pavement(points,free,onFootway,kerb){
     // entire flag is obstructed, take the closest clear point by the kerb.
     const edge=paved&&kerb(p.x,p.z,s,c)
     let best=Infinity,shift=0
-    for(const side of [0,.18,-.18,.34,-.34,.5,-.5,.67,-.67,.85,-.85,1.05,-1.05,1.3,-1.3,1.6,-1.6,2,-2]){
+    for(const side of shifts){
       const x=p.x+side*c,z=p.z-side*s
       if(!free(x,z))continue
       const outside=paved&&!onFootway(x,z,.12)
@@ -109,9 +114,9 @@ export function pavement(points,free,onFootway,kerb){
     p.bypass=!!edge&&!onFootway(p.x,p.z)
     // Cache the usable offset on each side. Interpolating these samples
     // lets walkers ease around a post instead of changing lanes in one frame.
-    if(onFootway)for(const sign of [-1,1]){
+    if(onFootway)for(let sign=-1;sign<=1;sign+=2){
       let width=0
-      for(const d of [.14,.26,.38,.48]){
+      for(const d of widths){
         const x=p.x+sign*d*c,z=p.z-sign*d*s
         if((paved&&!onFootway(x,z,.14))||!free(x,z))break
         width=d
@@ -121,29 +126,33 @@ export function pavement(points,free,onFootway,kerb){
     cache.set(i,p)
     return p
   }
-  return {...route,onFootway,free,at(d,eye,skip){
+  return {...route,onFootway,free,at(d,eye,out={},skip){
+    // The same point can move between surveyed and unsurveyed paths.
+    out.left=out.right=out.bypass=undefined
     if(eye){
-      const raw=route.at(d),d2=(raw.x-eye.x)**2+(raw.z-eye.z)**2
-      if(skip&&skip(raw,d2))return null
-      if(d2>10000)return raw
+      route.at(d,out)
+      const d2=(out.x-eye.x)**2+(out.z-eye.z)**2
+      if(skip&&skip(out,d2))return null
+      if(d2>10000)return out
     }
     const i=Math.min(count-1,Math.floor(d/stride)),t=d/stride-i
     const a=point(i),b=point(i+1)
     const turn=b.heading-a.heading
-    const heading=Math.abs(turn)<=Math.PI?a.heading+t*turn:a.heading+t*Math.atan2(Math.sin(turn),Math.cos(turn))
-    const p={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,heading}
+    out.heading=Math.abs(turn)<=Math.PI?a.heading+t*turn:a.heading+t*Math.atan2(Math.sin(turn),Math.cos(turn))
+    out.x=a.x+(b.x-a.x)*t
+    out.z=a.z+(b.z-a.z)*t
     if(onFootway){
-      p.bypass=a.bypass||b.bypass
-      p.left=a.left+(b.left-a.left)*t
-      p.right=a.right+(b.right-a.right)*t
+      out.bypass=a.bypass||b.bypass
+      out.left=a.left+(b.left-a.left)*t
+      out.right=a.right+(b.right-a.right)*t
     }
-    return p
+    return out
   }}
 }
 
 // Ease into a stop, wait at the crossing and turn before setting off.
 // Absolute travel keeps routes and gait continuous when out of view.
-export function journey(p,time,eye,skip){
+export function journey(p,time,eye,out,skip){
   const {route,pace,wait,offset}=p
   const length=route.length-2,run=length/pace+.8,period=run+wait
   const t=(time+offset)%(2*period),leg=t%period,back=t>=period
@@ -151,10 +160,11 @@ export function journey(p,time,eye,skip){
   const ramp=edge*edge/.8*(1-edge/1.6)
   const travel=pace*(leg<.8?ramp:leg>run-.8?run-.8-ramp:leg-.4)
   const distance=1+(back?length-travel:travel)
-  const at=route.at(distance,eye,skip)
+  const at=route.at(distance,eye,out,skip)
   if(!at)return null
   at.distance=distance
   at.tangent=at.heading
+  at.offset=0
   const turn=smoothstep(leg,period-1.25,period-.11)
   const direction=(back?-1:1)*(1-2*turn)
   const side=direction*(direction<0?at.left??.38:at.right??.38)

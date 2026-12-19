@@ -8,10 +8,10 @@ const radii=[1.12,1.17,1.08,.75,.68,.56]
 
 // Follow the same lateral curve with both axles and the horse. Oxford
 // keeps left, so the offside lies along the right normal (-v,u).
-export function track(cart,advance=0){
+export function track(cart,advance=0,out){
   const {route,start,travel,overtake}=cart
   const at=cart.backing?start-travel-advance:start+travel+advance
-  const p=route.at((at+route.length)%route.length)
+  const p=route.at((at+route.length)%route.length,out)
   if(overtake){
     const d=travel+advance-overtake.start
     const t=Math.max(0,Math.min(1,(d-2.91)/7,(overtake.span-d)/9))
@@ -22,15 +22,23 @@ export function track(cart,advance=0){
   return p
 }
 
-export function body(cart,advance=0){
-  const rear=track(cart,advance),horse=track(cart,advance+2.91)
+export function body(cart,advance=0,out={}){
+  const rear=out.rear=track(cart,advance,out.rear)
+  const horse=out.horse=track(cart,advance+2.91,out.horse)
   const dx=horse.x-rear.x,dz=horse.z-rear.z,l=Math.hypot(dx,dz)
-  return {rear,horse,x:rear.x,z:rear.z,u:dx/l,v:dz/l}
+  out.x=rear.x;out.z=rear.z
+  out.u=dx/l;out.v=dz/l
+  return out
 }
 
 function overlap(a,b){
   const dx=a.x-b.x,dz=a.z-b.z
-  if(dx*dx+dz*dz>10*10)return false
+  // Each of the six discs fits inside 3.15 m about the team centre.
+  // Most probes are a carriage length apart or in parallel lanes.
+  const cx=dx+1.55*(a.u-b.u),cz=dz+1.55*(a.v-b.v)
+  if(cx*cx+cz*cz>6.3*6.3)return false
+  const side=dx*a.v-dz*a.u,turn=b.u*a.v-b.v*a.u
+  if(Math.abs(side-1.8*turn)>2.34+2.28*Math.abs(turn))return false
   for(let i=0;i<offsets.length;i++){
     const x=dx+offsets[i]*a.u,z=dz+offsets[i]*a.v
     for(let j=0;j<offsets.length;j++){
@@ -38,6 +46,11 @@ function overlap(a,b){
       if((x-offsets[j]*b.u)**2+(z-offsets[j]*b.v)**2<r*r)return true
     }
   }
+  return false
+}
+
+function occupied(team,others){
+  for(let i=0;i<others.length;i++)if(overlap(team,others[i]))return true
   return false
 }
 
@@ -144,7 +157,8 @@ const homeDistance=c=>(c.backing?c.start:c.route.length-5)-c.travel
 // A queue must still exist when the viewer turns or the hired cab catches up.
 export function advanceTraffic(carts,cabs,dt,eye,night,walking){
   const active=[],joining=[]
-  for(const [i,c] of carts.entries()){
+  for(let i=0;i<carts.length;i++){
+    const c=carts[i]
     const hired=c===cabs.vehicle
     if(c.home&&homeDistance(c)<=.0001){
       Object.assign(c,c.home)
@@ -230,9 +244,11 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     }
     // Look along the route rather than comparing start indices. Brake
     // for a queue or a broadside crossing and never step into occupied space.
+    // Only the accepted pose has to survive this sweep. Keep a second
+    // pose per cart so look-ahead never moves the actual horse or wheels.
+    const probe=c.probe??={}
     if(nearby.length)for(let d=.6;d<=Math.min(5,room);d+=.6){
-      const future=body(c,d)
-      if(nearby.some(b=>overlap(future,b))){
+      if(occupied(body(c,d,probe),nearby)){
         room=d-.6
         break
       }
@@ -241,12 +257,13 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     c.pace=Math.min(Math.max(target,c.pace-dt*1.8),c.pace+dt*1.16,Math.sqrt(3.6*room))
     const step=Math.min(room,c.pace*dt)
     if(!step)continue
-    const next=body(c,step)
-    if((walking&&!clearOfCab(next,eye.x,eye.z))||nearby.some(b=>overlap(next,b)))c.pace=0
+    const next=body(c,step,probe)
+    if((walking&&!clearOfCab(next,eye.x,eye.z))||occupied(next,nearby))c.pace=0
     else{
       c.travel+=step
       if(c.overtake&&c.travel>=c.overtake.start+c.overtake.span)c.overtake=null
       c.odometer+=step
+      c.probe=c.body
       c.body=next
     }
   }
