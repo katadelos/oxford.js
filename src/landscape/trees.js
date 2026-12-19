@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {groundRange} from './terrain.js'
 import {mobile} from '../core/device.js'
+import {clipSphere} from '../core/visible.js'
 
 // Leaf sprays, bark and forked crowns batched in the Oxford district frame.
 function random(seed) {
@@ -437,15 +438,15 @@ export function visiblePlants(scene){
     }
     return {base,data}
   }
-  function visible(data,k,view,walls,eye){
+  function clip(data,k,view,edges,walls,eye){
     sphere.center.fromArray(data,k)
     sphere.radius=data[k+3]
-    if(!view.intersectsSphere(sphere))return false
-    if(!walls)return true
+    if(edges)edges=clipSphere(view,sphere,edges)
+    if(edges<0||!walls)return edges
     sphere.horizon=data[k+6]
     const hidden=walls.hidden(eye,sphere,data[k+4],data[k+5])
     data[k+6]=sphere.horizon
-    return !hidden
+    return hidden?-1:edges
   }
   // Only revisit stands whose LOD switch intersects the cached camera
   // movement. Let Three apply the same hysteresis as in lod.update().
@@ -476,7 +477,7 @@ export function visiblePlants(scene){
       if(!group.visible)return
     }
     const mesh=stream.mesh??=allocate(source,stream.capacity)
-    if(item.inside&&!walls){
+    if(!item.edges&&!walls){
       const j=mesh.count
       if(!j)active.push(stream)
       mesh.count+=source.count
@@ -493,9 +494,11 @@ export function visiblePlants(scene){
     }
     const {base,data}=item.plants??=bounds(source)
     for(let first=0,k=0;first<source.count;first+=groupSize,k+=groupStride){
-      if(!visible(data,k,view,walls,camera.position))continue
-      for(let i=first;i<Math.min(first+groupSize,source.count);i++){
-        if(!visible(data,k+(i-first+1)*stride,view,walls,camera.position))continue
+      const edges=clip(data,k,view,item.edges,walls,camera.position)
+      if(edges<0)continue
+      const end=Math.min(first+groupSize,source.count)
+      for(let i=first;i<end;i++){
+        if((edges||walls)&&clip(data,k+(i-first+1)*stride,view,edges,walls,camera.position)<0)continue
         const plant=base+i
         const j=mesh.count++
         if(!j)active.push(stream)

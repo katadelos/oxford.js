@@ -10,6 +10,10 @@ import {abingdonWaters} from '../survey/abRiver.js'
 import {kidlingtonChannels} from '../survey/kidlingtonRiver.js'
 import {eatonChannels} from '../survey/cherwellVale.js'
 import {godstowWaters} from '../survey/godstow.js'
+import {evenlodeFord} from '../survey/evenlodeFarms.js'
+import {cityFarmHead} from '../survey/hanboroughFarms.js'
+import {cityBrook,fordBrook} from '../survey/eynshamFarms.js'
+import {millBrook,millBywash,meadowDrain,islandChannel} from '../survey/cassingtonVale.js'
 import {evenlode,lowerEvenlode,chilBrook} from '../survey/hanborough.js'
 import {curbridgeBrooks} from '../survey/curbridge.js'
 import {burfordChannels} from '../survey/burfordRiver.js'
@@ -348,6 +352,21 @@ for(const channel of eatonChannels)add(...channel)
 const evenlodeLevel=b=>2.04-(b+7737)*.00089-1.18*clamp((b+4310)/28)
 add(evenlode,15,evenlodeLevel)
 add(lowerEvenlode,14,evenlodeLevel)
+add(evenlodeFord,11,evenlodeLevel)
+add(islandChannel,6.4,evenlodeLevel)
+// SP4211–4311. EA 5 m DTM and OS bench marks 221.2 and 212.8 ft.
+// The brook turns east above City Farm. Set its last reach to the
+// head-race level at the confluence, upstream of the turbine house.
+const brookLevel=(b,a)=>evenlodeLevel(-4503)
+  +.65*clamp((-7136-a)/416)+4.33*clamp((-7552-a)/709)
+  +5*clamp((-4900-b)/650)+2.12*clamp((-5550-b)/153)
+add([...cityFarmHead.slice(0,-1),...cityBrook,...millBrook],2.4,brookLevel)
+add(fordBrook,2.25,(b,a)=>brookLevel(-4871,-8187)+3.86*clamp((-8187-a)/677))
+// The eastern spill channel descends separately to the drains in plot
+// 373. Meet the same tail water as the fork in westWaters at b=-4187.
+const bywashLevel=b=>evenlodeLevel(-4570)-1.449*clamp((b+4570)/383)
+add(millBywash,4.2,bywashLevel)
+add(meadowDrain,2.1,b=>b<-4570?evenlodeLevel(b):bywashLevel(b))
 westWaters(add)
 radleyWaters(add)
 rowelBrook(add)

@@ -9,6 +9,7 @@ export const landmarks=[
   ['Worton','farm'],
   ['Wolvercot','houses'],['Lower Wolvercot','mill'],['Godstow','bridge'],['Wytham','houses'],
   ['Freeland','spire'],['North Leigh','houses'],['New Yatt','farm'],['Eynsham Hall','museum'],
+  ['City Farm, Eynsham','farm'],['Purwell Farm','farm'],['Burleigh Farm','farm'],
   ['Eynsham','market'],['Long Hanborough','houses'],['Church Hanborough','spire'],['Handborough Station','train'],
   ['Witney Union Workhouse','museum','Witney Union'],['Witney Station','train'],['Ducklington Mill','mill'],
   ['Curbridge','houses'],['Crawley Mill','mill'],['Wood Green','houses'],['New Mill, Witney','mill'],['Witney','clock'],['Cogges Manor Farm','farm'],['Witney Mills','mill'],['Ducklington','houses'],['Blenheim Palace','museum'],['Bladon','houses'],['Woodstock','clock'],['Thrupp','boat'],

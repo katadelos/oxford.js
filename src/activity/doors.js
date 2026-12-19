@@ -59,7 +59,17 @@ export function buildingDoors(s){
     leaves.instanceMatrix.setUsage(T.DynamicDrawUsage)
     leaves.userData.level=true
     leaves.receiveShadow=true
-    group.forEach(({origin,normal,door},i)=>result.push(hinge(leaves,i,origin,normal,door)))
+    // Hinges rotate horizontally. Their true vertical span lets nearby
+    // walls hide a row of doors even when it stretches across a district.
+    let low=Infinity,high=-Infinity,radius=0
+    group.forEach(({origin,normal,door},i)=>{
+      low=Math.min(low,origin.y)
+      high=Math.max(high,origin.y+door.h)
+      radius=Math.max(radius,.5*Math.hypot(door.w,door.h,.2))
+      result.push(hinge(leaves,i,origin,normal,door))
+    })
+    leaves.userData.vertical=[low,high]
+    leaves.userData.featureRadius=radius
     leaves.computeBoundingSphere()
     leaves.boundingSphere.radius+=1.4
     s.add(leaves)

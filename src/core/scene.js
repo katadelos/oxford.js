@@ -207,10 +207,13 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const u=Math.abs(c*w)+Math.abs(t*d),v=Math.abs(t*w)+Math.abs(c*d)
       walls.add(block,a-u,b-v,a+u,b+v)
     }
-    return !walls.at(x,z)?.some(([a,b,w,d,c=1,t=0])=>{
-      const dx=x-a,dz=z-b
-      return Math.abs(dx*c-dz*t)<w&&Math.abs(dx*t+dz*c)<d
-    })
+    const nearby=walls.at(x,z)
+    if(nearby)for(let i=0;i<nearby.length;i++){
+      const block=nearby[i],dx=x-block[0],dz=z-block[1]
+      const c=block[4]??1,t=block[5]??0
+      if(Math.abs(dx*c-dz*t)<block[2]&&Math.abs(dx*t+dz*c)<block[3])return false
+    }
+    return true
   }
   const pending=[]
   const api={

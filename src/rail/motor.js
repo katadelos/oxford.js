@@ -10,7 +10,8 @@ import {gauge} from './footplate.js'
 // these workings, pivot centres and saloon partitions are conjectural.
 // The passenger datum puts the entrance and benches in the same frame as
 // the Dean stock. The entire car rides between just two bogie pivots.
-const pi=Math.PI,both=[-1,1],offset=2.76,half=10.668,bogieOffset=8
+export const motorOffset=2.76,motorLength=22.32
+const pi=Math.PI,both=[-1,1],offset=motorOffset,half=10.668,bogieOffset=8
 const radius=.6096,axle=1.2192,crank=.2032,entry=bays[4]
 const gold='#e2b968',brass='#d7a455',iron='#27272a',steel='#aaa89c',
   wood='#8c4929',oak='#b87946',cream='#f4dda8'
@@ -382,7 +383,7 @@ function outline(group,{body,roof}){
 export function railMotor(number,dusk,distant){
   const paint=livery(String(number))
   const group=new T.Group(),bogies=[]
-  const car={group,offset,length:22.32,bogieOffset,bogies,lavatories:[],doorZ:[entry],free}
+  const car={group,offset,length:motorLength,bogieOffset,bogies,lavatories:[],doorZ:[entry],free}
   let roll
   if(distant)outline(group,paint)
   else{

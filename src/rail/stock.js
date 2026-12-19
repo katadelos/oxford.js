@@ -1,7 +1,16 @@
 import * as T from 'three'
 import {engine,engineLength,cabFloor,cabFree,exhaustStride,part,exhaust,lamp} from './engine.js'
 import {coach,coachLength,bogieOffset,axleOffset,coachFree,doorZ} from './coach.js'
-import {railMotor} from './motor.js'
+import {railMotor,motorOffset,motorLength} from './motor.js'
+
+const coachCount=kind=>kind==='local'?2:3
+// Distances from the timetable datum to the leading and trailing buffers.
+// A motor changes driving ends. The tank runs round its coaches instead.
+export function trainEnds(kind,dir){
+  if(kind==='motor')return [motorLength/2+dir*motorOffset,motorLength/2-dir*motorOffset]
+  const rake=coachCount(kind)*coachLength
+  return [rake/2+engineLength,rake/2]
+}
 
 // Circa 1912, before the December renumbering. Assume the oldest Dean
 // stock still carries chocolate and cream. Rake lengths, fleet numbers
@@ -9,7 +18,7 @@ import {railMotor} from './motor.js'
 // of the passenger space, so the platform datum survives a run-round.
 export function rollingStock(kind,number,dusk,distant=false){
   if(kind==='motor')return railMotor(number,dusk,distant)
-  const local=kind==='local',count=local?2:3
+  const local=kind==='local',count=coachCount(kind)
   const cars=Array.from({length:count},(_,i)=>{
     const car=distant?coachOutline(local):coach(i,count,dusk,local)
     if(!distant&&(i===0||i===count-1)){

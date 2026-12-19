@@ -15,6 +15,40 @@ export function lane(line,offset){
   })
 }
 
+// Keep both verges parallel to the planks through the gates. A bend in
+// the surveyed approach can put a wheel or a shoulder against the post.
+export function crossingRoad({road,a,b,angle,reach}){
+  const d=reach+2.5,x=d*Math.cos(angle),z=d*Math.sin(angle)
+  const middle=road.findIndex(([u,v])=>u===a&&v===b)
+  const outside=([u,v])=>Math.hypot(u-a,v-b)>d+.5
+  return [...road.slice(0,middle).filter(outside),[a-x,b-z],[a+x,b+z],
+    ...road.slice(middle+1).filter(outside)]
+}
+
+// Join the outward and return lanes with half circles. On narrow
+// roads a cart can take the centre and turn in the wider ends.
+export function roundPoints(line,width,turnWidth=width){
+  function verge(side){
+    const points=lane(line,side*width)
+    if(turnWidth!==width){
+      const wide=lane(line,side*turnWidth)
+      points[0]=wide[0]
+      points[points.length-1]=wide.at(-1)
+    }
+    return points
+  }
+  const out=verge(1),back=verge(-1).reverse()
+  function turn([x,z],[u,v]){
+    const dx=(x-u)/2,dz=(z-v)/2,arc=[]
+    for(let i=1;i<12;i++){
+      const t=i*Math.PI/12,c=Math.cos(t),s=Math.sin(t)
+      arc.push([(x+u)/2+dx*c-dz*s,(z+v)/2+dx*s+dz*c])
+    }
+    return arc
+  }
+  return [...out,...turn(out.at(-1),back[0]),...back,...turn(back.at(-1),out[0]),out[0]]
+}
+
 export function path(points){
   let length=0
   const segments=[]
@@ -50,7 +84,8 @@ export function pavement(points,free,onFootway,kerb){
   const route=path(points),cache=new Map()
   const count=Math.ceil(route.length/.52),stride=route.length/count
   function point(i){
-    if(cache.has(i))return cache.get(i)
+    const cached=cache.get(i)
+    if(cached)return cached
     const p=route.at(i*stride),c=Math.cos(p.heading),s=Math.sin(p.heading)
     const paved=onFootway?.(p.x,p.z)
     // Find the clear strip beside a projecting shop or post. Where the
@@ -86,12 +121,16 @@ export function pavement(points,free,onFootway,kerb){
     cache.set(i,p)
     return p
   }
-  return {...route,onFootway,free,at(d,eye){
-    const raw=route.at(d)
-    if(eye&&(raw.x-eye.x)**2+(raw.z-eye.z)**2>10000)return raw
+  return {...route,onFootway,free,at(d,eye,skip){
+    if(eye){
+      const raw=route.at(d),d2=(raw.x-eye.x)**2+(raw.z-eye.z)**2
+      if(skip&&skip(raw,d2))return null
+      if(d2>10000)return raw
+    }
     const i=Math.min(count-1,Math.floor(d/stride)),t=d/stride-i
     const a=point(i),b=point(i+1)
-    const heading=a.heading+t*Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))
+    const turn=b.heading-a.heading
+    const heading=Math.abs(turn)<=Math.PI?a.heading+t*turn:a.heading+t*Math.atan2(Math.sin(turn),Math.cos(turn))
     const p={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,heading}
     if(onFootway){
       p.bypass=a.bypass||b.bypass
@@ -104,7 +143,7 @@ export function pavement(points,free,onFootway,kerb){
 
 // Ease into a stop, wait at the crossing and turn before setting off.
 // Absolute travel keeps routes and gait continuous when out of view.
-export function journey(p,time,eye){
+export function journey(p,time,eye,skip){
   const {route,pace,wait,offset}=p
   const length=route.length-2,run=length/pace+.8,period=run+wait
   const t=(time+offset)%(2*period),leg=t%period,back=t>=period
@@ -112,7 +151,8 @@ export function journey(p,time,eye){
   const ramp=edge*edge/.8*(1-edge/1.6)
   const travel=pace*(leg<.8?ramp:leg>run-.8?run-.8-ramp:leg-.4)
   const distance=1+(back?length-travel:travel)
-  const at=route.at(distance,eye)
+  const at=route.at(distance,eye,skip)
+  if(!at)return null
   at.distance=distance
   at.tangent=at.heading
   const turn=smoothstep(leg,period-1.25,period-.11)

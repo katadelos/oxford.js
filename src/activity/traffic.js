@@ -9,24 +9,36 @@ import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
 import {cowley} from '../survey/plainSurvey.js'
 import {gilesAvenue,woodstock} from '../survey/gilesSurvey.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
-import {advanceTraffic,body,clearOfCab} from './vehicleSpacing.js'
+import {advanceTraffic,body,clearOfCab,gateLane} from './vehicleSpacing.js'
 import {cabService} from './cabs.js'
-import {lane,path} from './routes.js'
+import {crossingRoad,lane,path,roundPoints} from './routes.js'
+import {crossings} from '../rail/crossings.js'
 
 // Illustrative delivery rounds on the surveyed carriageways. Join the
 // left-hand lanes with half circles where the street opens out.
 function round(line,width){
-  const out=lane(line,width),back=lane(line,-width).reverse()
-  function turn(points){
-    const [x,z]=points.at(-1),[u,v]=points.at(-2)
-    const angle=Math.atan2(z-v,x-u),arc=[]
-    for(let i=1;i<12;i++){
-      const t=angle+i*Math.PI/12
-      arc.push([x+width*(Math.sin(t)-Math.sin(angle)),z-width*(Math.cos(t)-Math.cos(angle))])
-    }
-    return arc
+  return path(roundPoints(line,width))
+}
+
+// Local carriers turn short of the ends of the walked road. Narrow
+// approaches take just one cart, with room for people by each gatepost.
+function carrierRound(p){
+  const line=crossingRoad(p)
+  for(const i of [0,line.length-1]){
+    const [a,b]=line[i],[u,v]=line[i?i-1:1]
+    const t=7/Math.hypot(u-a,v-b)
+    line[i]=[a+(u-a)*t,b+(v-b)*t]
   }
-  return path([...out,...turn(out),...back,...turn(back),out[0]])
+  const route=path(roundPoints(line,gateLane(p),1.85))
+  // Stagger the inbound carrier a short way up the lane. Space any
+  // other teams evenly around the rest of the round.
+  let distance=-7
+  for(let i=1;i<p.road.length;i++){
+    const [a,b]=p.road[i],[u,v]=p.road[i-1]
+    distance+=Math.hypot(u-a,v-b)
+    if(a===p.a&&b===p.b)break
+  }
+  return {route,start:route.length-distance-p.reach-42}
 }
 
 // Retain the same instance batches as the pedestrians and their moving
@@ -153,13 +165,14 @@ export function traffic(batches,elevation){
   // Space for the hired vehicle, which can be dispatched from a rank.
   for(const parts of Object.values(models))for(const piece of parts)piece.batch.count++
   const carts=[]
-  function service(route,count,speed,name){
+  function service(route,count,speed,name,carrierStart){
     for(let i=0;i<count;i++){
-      const kind=i%4===0?null:types[(i-1)%types.length]
+      const kind=carrierStart!==undefined||i%4===0?null:types[(i-1)%types.length]
       const pieces=kind?models[kind]:freight
       for(const piece of pieces)piece.batch.count++
       const cruise=speed*(kind?1+.08*(i%3):.8)
-      carts.push({route,pieces,kind,name,speed:cruise,pace:cruise,start:(i+.18)*route.length/count,travel:0})
+      const start=(carrierStart??.18*route.length/count)+i*route.length/count
+      carts.push({route,pieces,kind,name,speed:cruise,pace:cruise,start,travel:0})
     }
   }
   service(round([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
@@ -176,6 +189,11 @@ export function traffic(batches,elevation){
     ...gilesAvenue[0].slice(0,-1),...woodstock[0]],2.3),32,2.6,'St Giles to Woodstock Road')
   service(round([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
     ...abingdonRoads[1][0]],2.05),24,2.5,'Folly Bridge to New Hinksey')
+  for(const p of crossings){
+    if(p.foot)continue
+    const {route,start}=carrierRound(p)
+    service(route,p.width>7?3:1,2.5,p.id,start)
+  }
   // Oxford Chronicle, 25 July 1885 (Broad Street shelter opposite Turl);
   // 1890s St Giles cabstand photograph and Jesse Barguss's station trade,
   // St Sepulchre’s Cemetery, Jesse & Eliza Barguss. Individual standings

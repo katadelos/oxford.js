@@ -263,7 +263,7 @@ function monuments(){
   // Rows along the south aisle and the eastern boundary. Individual
   // graves and the precise breaks in the rows are conjectural.
   for(let i=0;i<9;i++)for(let j=0;j<3;j++){
-    if((i===2||i===3)&&j||i===5&&j===1)continue
+    if((i<4&&j>0)||(i===5&&j===1))continue
     const a=-8429+i*2.69+.09*j,b=-6327.8-i*.62+j*1.58
     const f=site(0,0,a,b,-.229)
     if(i===7&&!j){

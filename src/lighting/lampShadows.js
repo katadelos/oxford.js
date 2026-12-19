@@ -1,8 +1,11 @@
 import * as T from 'three'
+import {mobile} from '../core/device.js'
+import {spatialIndex} from '../core/spatial.js'
 
 // Each row holds the six directions seen from a lantern. The upper half
 // is redrawn for moving figures, leaving the street geometry cached.
 const slots=4,faceSize=192,near=.83,far=12,extent=1.04
+const fullReach=90,mobileReach=48
 const width=faceSize*6,height=faceSize*slots*2
 const directions=[
   [1,0,0,0,1,0],[-1,0,0,0,1,0],[0,1,0,0,0,1],
@@ -10,12 +13,13 @@ const directions=[
 ]
 
 export function lampShadows(scene,air,lamps,renderer){
-  const lights=[]
+  const lights=spatialIndex(60)
+  let indexed=0
   function extend(group){
-    for(let i=lights.length*3;i<lamps.length;i+=3){
+    for(let i=indexed*3;i<lamps.length;i+=3){
       const lamp=new T.Vector3().fromArray(lamps,i)
-      lamp.id=lights.length+1
-      lights.push(lamp)
+      lamp.id=++indexed
+      lights.add(lamp,lamp.x-fullReach,lamp.z-fullReach,lamp.x+fullReach,lamp.z+fullReach)
     }
     if(group&&atlas.width===width)group.traverse(collectCaster)
   }
@@ -38,7 +42,7 @@ export function lampShadows(scene,air,lamps,renderer){
   air.movingFaces={value:movingFaces}
 
   const eye=new T.PerspectiveCamera(2*Math.atan(extent)*180/Math.PI,1,near,far)
-  const street=new T.Scene(),people=new T.Scene(),casters=new Set(),moving=[]
+  const street=new T.Scene(),people=new T.Scene(),casters=new Map(),moving=[]
   const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere(undefined,11)
   const cache=Array(slots).fill(null)
   renderer.domElement.addEventListener('webglcontextrestored',()=>{
@@ -88,13 +92,14 @@ export function lampShadows(scene,air,lamps,renderer){
     }else{
       if(!mesh.boundingSphere&&!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
       const bounds=(mesh.boundingSphere||mesh.geometry.boundingSphere).clone().applyMatrix4(mesh.matrixWorld)
-      casters.add({mesh,bounds})
+      casters.set(mesh,{mesh,bounds})
     }
   }
   function remove(nodes){
-    for(const caster of casters){
-      if(!nodes.has(caster.mesh))continue
-      casters.delete(caster)
+    for(const mesh of nodes){
+      const caster=casters.get(mesh)
+      if(!caster)continue
+      casters.delete(mesh)
       if(!caster.batches)continue
       for(const batch of caster.batches){
         if(!batch)continue
@@ -123,34 +128,52 @@ export function lampShadows(scene,air,lamps,renderer){
     renderer.setRenderTarget(atlas)
     renderer.render(street,eye)
   }
-  // A figure in one pool needn't draw into every other lamp or every
-  // direction of the cube. Test the actual posed parts against each face.
-  // Their local shapes all fit in a unit cube of half-extent one.
-  function movingFace(lamp,row,face){
-    const [x,y,z]=directions[face]
-    let occupied=false
+  // Bits follow directions, positive then negative for each axis.
+  const occupied=new Int32Array(slots),activeRows=new Int32Array(slots)
+  function figureFaces(lamp,walkers){
+    let faces=0
+    for(const p of walkers){
+      const a=p.x-lamp.x,b=p.y-lamp.y,c=p.z-lamp.z
+      if(a*a+b*b+c*c>=far*far)continue
+      const edge=Math.max(Math.abs(a),Math.abs(b),Math.abs(c))/extent-1.8
+      faces|=(a>=edge?1:0)|(-a>=edge?2:0)|(b>=edge?4:0)|(-b>=edge?8:0)|(c>=edge?16:0)|(-c>=edge?32:0)
+    }
+    return faces
+  }
+  // Project each posed unit cube once, then scatter it into the occupied
+  // faces it overlaps. A seam can include a part in more than one face.
+  function collectMoving(active){
     for(const {mesh,copy} of moving){
       const m=mesh.instanceMatrix.array
       const limit=mesh.userData.shadowCount*16
       for(let i=0;i<limit;i+=16){
-        const a=m[i+12]-lamp.x,b=m[i+13]-lamp.y,c=m[i+14]-lamp.z
         const w=Math.abs(m[i])+Math.abs(m[i+4])+Math.abs(m[i+8])
         const h=Math.abs(m[i+1])+Math.abs(m[i+5])+Math.abs(m[i+9])
         const d=Math.abs(m[i+2])+Math.abs(m[i+6])+Math.abs(m[i+10])
-        const centre=a*x+b*y+c*z,half=x?w:y?h:d
-        if(centre-half>far||centre+half<near)continue
-        if(Math.max(Math.abs(a)-w,Math.abs(b)-h,Math.abs(c)-d)>extent*(centre+half))continue
-        const offset=copy.count*16
-        append(copy,m,i)
-        const out=copy.instanceMatrix.array
-        out[offset+3]=lamp.x
-        out[offset+7]=lamp.y
-        out[offset+11]=lamp.z
-        out[offset+15]=row*6+face
-        occupied=true
+        for(let r=0;r<active;r++){
+          const row=activeRows[r],lamp=rows[row]
+          const a=m[i+12]-lamp.x,b=m[i+13]-lamp.y,c=m[i+14]-lamp.z
+          const side=Math.max(Math.abs(a)-w,Math.abs(b)-h,Math.abs(c)-d)
+          if(side>far)continue
+          const edge=Math.max(near,side/extent)
+          let faces=occupied[row]&(
+            (a+w>=edge?1:0)|(w-a>=edge?2:0)|
+            (b+h>=edge?4:0)|(h-b>=edge?8:0)|
+            (c+d>=edge?16:0)|(d-c>=edge?32:0))
+          movingFaces[row]|=faces
+          for(;faces;faces&=faces-1){
+            const face=31-Math.clz32(faces&-faces)
+            const offset=copy.count*16
+            append(copy,m,i)
+            const out=copy.instanceMatrix.array
+            out[offset+3]=lamp.x
+            out[offset+7]=lamp.y
+            out[offset+11]=lamp.z
+            out[offset+15]=row*6+face
+          }
+        }
       }
     }
-    return occupied
   }
   function clearRows(first,count){
     atlas.scissor.set(0,first*faceSize,width,count*faceSize)
@@ -256,12 +279,12 @@ export function lampShadows(scene,air,lamps,renderer){
   }
   function bake(lamp,row,viewer){
     eye.position.copy(lamp)
-    for(const caster of casters){
+    for(const caster of casters.values()){
       const {mesh,bounds}=caster
-      if(bounds.distanceToPoint(lamp)>11){
+      if(bounds.center.distanceToSquared(lamp)>(bounds.radius+11)**2){
         // Retain the six floats per instance only around the current
         // street. Even the farthest selected light reaches just 101 m.
-        if(caster.limits&&bounds.distanceToPoint(viewer)>120)caster.limits=null
+        if(caster.limits&&bounds.center.distanceToSquared(viewer)>(bounds.radius+120)**2)caster.limits=null
         continue
       }
       if(mesh.isInstancedMesh){
@@ -291,14 +314,17 @@ export function lampShadows(scene,air,lamps,renderer){
     if(!air.dusk.value||fast&&!air.snow.value)return []
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const nearby=[],reach=fast?26:90
-    for(const lamp of lights){
+    const small=mobile&&!air.detail.value&&!fast
+    const nearby=[],reach=fast?26:small?mobileReach:fullReach
+    for(const lamp of lights.at(camera.position.x,camera.position.z)??[]){
       if(lamp.distanceToSquared(camera.position)>=reach*reach)continue
       pool.center.copy(lamp)
       if(frustum.intersectsSphere(pool))nearby.push(lamp)
     }
     nearby.sort((a,b)=>a.distanceToSquared(camera.position)-b.distanceToSquared(camera.position))
-    const selected=nearby.slice(0,slots)
+    // People casting into a selected pool need their full pose, even out
+    // of view. Limit that work to the closest pools on mobile Performance.
+    const selected=nearby.slice(0,small?2:slots)
     if(!fast)return selected
     // Light flakes in the camera's snow volume without rendering shadow
     // faces or collecting extra pedestrians for the depth pass.
@@ -307,6 +333,19 @@ export function lampShadows(scene,air,lamps,renderer){
       rows[i].set(lamp.x,lamp.y,lamp.z,weight)
     }
     return []
+  }
+  // Keep nearby lamps warm when looking back and forth on a street.
+  // A spare row costs no draw calls and saves six passes on a turn.
+  function spareRow(selected,viewer){
+    let row=-1,farthest=-1
+    for(let i=0;i<slots;i++){
+      const lamp=cache[i]
+      if(!lamp)return i
+      if(selected.includes(lamp))continue
+      const distance=lamp.distanceToSquared(viewer)
+      if(distance>farthest){row=i;farthest=distance}
+    }
+    return row
   }
   function render(camera,selected,walkers){
     air.lampShadowsActive.value=selected.length>0
@@ -324,30 +363,24 @@ export function lampShadows(scene,air,lamps,renderer){
     lampIds.set(0,0,0,0)
     for(const {copy} of moving)copy.count=0
     // Spread cache misses across frames during flights between districts.
-    let baked=false
+    let baked=false,active=0
+    const reach=mobile&&!air.detail.value?mobileReach:fullReach
     for(const lamp of selected){
       let row=cache.indexOf(lamp)
       if(row<0){
         if(baked)continue
         baked=true
-        row=cache.findIndex(old=>!selected.includes(old))
+        row=spareRow(selected,camera.position)
         bake(lamp,row,camera.position)
         cache[row]=lamp
       }
-      const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),60,90)
+      const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),reach*2/3,reach)
       lampIds.setComponent(row,lamp.id)
       rows[row].set(lamp.x,lamp.y,lamp.z,weight)
-      if(!walkers.length)continue
-      const close=walkers.filter(p=>p.distanceToSquared(lamp)<12*12)
-      for(let f=0;f<6;f++){
-        const [x,y,z]=directions[f]
-        const occupied=close.some(p=>{
-          const a=p.x-lamp.x,b=p.y-lamp.y,c=p.z-lamp.z
-          return a*x+b*y+c*z+1.8>=Math.max(Math.abs(a),Math.abs(b),Math.abs(c))/extent
-        })
-        if(occupied&&movingFace(lamp,row,f))movingFaces[row]|=1<<f
-      }
+      occupied[row]=figureFaces(lamp,walkers)
+      if(occupied[row])activeRows[active++]=row
     }
+    if(active)collectMoving(active)
     if(movingFaces.some(mask=>mask)){
       for(const {copy} of moving){
         copy.visible=copy.count>0

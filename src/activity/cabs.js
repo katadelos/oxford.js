@@ -1,8 +1,9 @@
 import {MathUtils} from 'three'
 import {world} from '../survey/southRoads.js'
+import {crossings,crossingLocal} from '../rail/crossings.js'
 import {path} from './routes.js'
 import {cabRoads} from './cabRoads.js'
-import {body,clearStart,track} from './vehicleSpacing.js'
+import {atGate,body,clearStart,gateLane,track} from './vehicleSpacing.js'
 import {cabTypes} from './cart.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -12,6 +13,10 @@ const ranks=[
   ['Folly Bridge',414,890],['Carfax',333,323]
 ].map(([name,a,b])=>{const [x,z]=world(a,b);return {name,x,z}})
 
+const lanes=crossings.filter(p=>!p.foot).map(gate=>({
+  gate,approaches:gate.road.map(([a,b])=>world(a,b))
+}))
+
 // Keep left, tapering to the centre on narrow streets. The last few
 // metres carry the horse beyond the rear axle's stopping point.
 function drive(line,origin){
@@ -20,10 +25,34 @@ function drive(line,origin){
   for(let i=0;i<line.length;i++){
     const [x,z,width]=line[i],[a,b]=line[Math.max(0,i-1)],[c,d]=line[Math.min(line.length-1,i+1)]
     if(i)distance+=Math.hypot(x-a,z-b)
-    const shift=clamp(width*.5-1.63,0,1.82)/Math.max(.01,Math.hypot(c-a,d-b))
+    // On the rural approaches, allow a laden cart to pass us. A
+    // centreline stop at a road bend can otherwise block both teams.
+    const local=width<6&&lanes.some(({approaches})=>
+      approaches.some(([u,v])=>(x-u)**2+(z-v)**2<12**2))
+    const shift=clamp(width*.5-1.63,local?1.32:0,1.82)/Math.max(.01,Math.hypot(c-a,d-b))
     points.push([x+(d-b)*shift,z-(c-a)*shift])
   }
   if(distance<5)return
+  // Follow the planks from post to post even when the graph rounds a
+  // bend over the rails. Retain the original pickup and destination.
+  for(const {gate:p} of lanes){
+    const end=p.reach+2.5
+    const inside=([x,z])=>{
+      if(Math.abs(x-p.x)>end+6||Math.abs(z-p.z)>end+6)return false
+      const [along,across]=crossingLocal(p,x,z)
+      return Math.abs(along)<end&&Math.abs(across)<p.width/2+1
+    }
+    const i=points.findIndex(inside)
+    if(i<=0)continue
+    let j=i+1
+    while(j<points.length&&inside(points[j]))j++
+    if(j===points.length)continue
+    const [from]=crossingLocal(p,...points[i-1]),[to]=crossingLocal(p,...points[j])
+    if(from*to>=0)continue
+    const side=Math.sign(to),offset=gateLane(p)
+    const post=d=>[p.x+side*(d*p.c+offset*p.s),p.z+side*(d*p.s-offset*p.c)]
+    points.splice(i,j-i,post(-end),post(end))
+  }
   const route=path(points)
   // Blend the driver's departure into the new lane. If the fare is
   // behind us, turn around the horse in a broad arc across the road.
@@ -88,6 +117,7 @@ export function cabService(carts,models,elevation){
       const heading=Math.atan2(horse.x-p.x,horse.z-p.z)
       const u=Math.sin(heading),v=Math.cos(heading)
       if(Math.abs(dx*v-dz*u)<1.45&&dx*u+dz*v>0&&d<5.8)break
+      if(atGate(body({route,start,travel:i})))continue
       const score=d+.07*i
       if(score<best){best=score;stop={run:i,score}}
     }
@@ -96,7 +126,7 @@ export function cabService(carts,models,elevation){
   function passing(fleet,eye){
     let best
     for(const c of fleet){
-      if(!c.body||c.parked||length(c.body,eye)>72)continue
+      if(!c.body||c.parked||length(c.body,eye)>72||atGate(c.body)?.stopping)continue
       const stop=drawUp(c.route,c.start+c.travel,72,eye)
       if(!stop||stop.run<1&&c.pace>.1||best&&best.score<=stop.score)continue
       best={c,...stop}
@@ -152,6 +182,13 @@ export function cabService(carts,models,elevation){
     state=run?'coming':'waiting'
     return true
   }
+  // Draw up short of a crossing when the requested address would
+  // leave the waiting cab or its horse within the sweep of the gates.
+  function safeEnd(route){
+    let travel=route.length-5
+    while(travel>0&&atGate(body({route,start:0,travel})))travel-=.5
+    return Math.max(0,travel)
+  }
   function plan(point){
     const start=at(end),front=at(end+2.91)
     start.heading=Math.atan2(front.x-start.x,front.z-start.z)
@@ -159,8 +196,10 @@ export function cabService(carts,models,elevation){
     const points=trip(from,to)
     const route=drive(points,start)
     if(!route)return null
-    const walk=Math.round(length(to,point))
-    return {name:point.name,route,length:route.length-5,start:0,walk,points,to,point}
+    const stop=safeEnd(route)
+    if(!stop)return null
+    const walk=Math.round(length(stop<route.length-5?route.at(stop):to,point))
+    return {name:point.name,route,length:stop,start:0,walk,points,to,point}
   }
   // Look for queues a few streets ahead. Each slow team counts once,
   // and traffic in the opposite lane does not delay the journey.
@@ -218,7 +257,7 @@ export function cabService(carts,models,elevation){
     }else{
       goal.points=points
       goal.route=route
-      end=goal.length=route.length-5
+      end=goal.length=safeEnd(route)
     }
     c.route=route
     c.start=c.travel=0
@@ -263,7 +302,7 @@ export function cabService(carts,models,elevation){
     // at the actual axle position, preserving the first few metres.
     if(state==='coming'&&vehicle.travel<end){
       const near=vehicle.body&&length(vehicle.body,eye)<10
-      blocked=near&&vehicle.pace<.1&&!vehicle.overtake?blocked+dt:0
+      blocked=near&&vehicle.pace<.1&&!vehicle.overtake&&!atGate(vehicle.body)?blocked+dt:0
       if(blocked<.75)return
       end=vehicle.travel
       if(regular)regular.start=vehicle.start+end
@@ -338,7 +377,9 @@ export function cabService(carts,models,elevation){
       source.overtake.start+=source.travel-vehicle.travel
       vehicle.overtake=null
     }
-    source.body=null
+    // An interrupted ride already between the gates must finish
+    // crossing as an empty cab instead of joining as a new arrival.
+    source.body=vehicle.body&&atGate(vehicle.body)?body(source):null
     state='idle'
     vehicle.active=false
     vehicle.body=null

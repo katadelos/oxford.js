@@ -130,7 +130,7 @@ function school(){
   for(const k of sides)chimney.beam(k*.68,4.32,.16,k*.43,4.97,.16,.22,buff)
   for(const x of [7.27,9.68])casement(room.s,x,1.97,1.58,1.77,3)
   service([-8402.9,-6385.13,-8400.12,-6388.36],3.64,2.27,1.14,slate)
-  const letter=site(0,0,-8395.52,-6415.69,-pi/2)
+  const letter=site(0,0,-8395.52,-6420.9,-pi/2)
   masonry(letter,0,.4,0,.86,2.45,.54,limestone)
   letter.box(0,1.677,0,.97,.13,.66,trim)
   letter.box(0,1.15,.279,.47,.66,.081,'#a33a30')

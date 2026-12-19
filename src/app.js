@@ -54,6 +54,8 @@ import {environment} from './lighting/environment.js'
 import {parksBridgeHeight} from './university/universityParks.js'
 import {landingHeight} from './districts/east/marstonFerry.js'
 import {railHeight} from './districts/west/railStation.js'
+import {crossingViews,crossingClear} from './rail/crossings.js'
+import {crossingHeight} from './rail/gates.js'
 import {stationView,stationViews,shuttle} from './rail/shuttle.js'
 import {osneyDeck,osneyWalk} from './districts/west/osney.js'
 import {plainViews} from './districts/east/plainNorth.js'
@@ -125,7 +127,7 @@ const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...theatreViews,...stationViews,...westPlaces
+  ...libraryViews,...theatreViews,...stationViews,...crossingViews,...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
   return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
@@ -202,7 +204,7 @@ const {inPlot,pavement,footways,kerb}=plots
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
 await loading(70,'Adding people, fields and lighting…')
-const {animate,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
+const {animate,carts,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z))return false
@@ -271,7 +273,12 @@ function* attach(group,lighting){
   const meshes=yield* extend(group,camera,lighting)
   yield* updateDetail.extend(group,meshes)
   group.visible=true
-  renderer.shadowMap.needsUpdate=true
+  // A distant packet cannot change the cached street shadow. High and
+  // Ultra also project a second, wider map, so refresh both together.
+  const shadow=sun.shadow
+  if(!shadow.map||display.range>1||meshes.some(mesh=>
+    mesh.isMesh&&mesh.castShadow&&shadow.getFrustum().intersectsObject(mesh)))
+    renderer.shadowMap.needsUpdate=true
   roof.clear()
 }
 function installDistrict(group,steps){
@@ -387,6 +394,8 @@ renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 function elevation(x,z){
   const [a,b]=grid(x,z)
+  const crossing=crossingHeight(x,z)
+  if(crossing!==null)return crossing
   if(b>950){
     const deck=abBridgeDeck(a,b)??abPlatform(a,b)??abbeyDeck(a,b)??iffleyDeck(a,b)??backboneDeck(a,b)??southDeck(a,b)
     if(deck!==null)return deck
@@ -461,6 +470,7 @@ const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')
 const fly=$('#fly'),keys=new Set()
 let yaw,pitch,drag,aircraft,flyerPosition,flying=false
 const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
+let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free)
 function nearbyActivity(x,y,z){
@@ -591,8 +601,8 @@ function setMode(next){
   canvas.focus()
 }
 let indoorFloor
-function walkable(x,z){
-  return carts.clearForWalker(x,z)&&free(x,z)
+function walkable(x,z,from){
+  return crossingClear(x,z,from)&&carts.clearForWalker(x,z)&&free(x,z)
 }
 function startWalking(floor){
   pos.y=1.65
@@ -734,7 +744,7 @@ function visit(i,instant=false){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(indoor||schoolsWalkViews.some(v=>v[0]===name)){
+  }else if(indoor||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
     startWalking(indoor?y:undefined)
@@ -943,8 +953,8 @@ function move(a,b){
     }
     return
   }
-  if(walkable(pos.x+dx,pos.z))pos.x+=dx
-  if(walkable(pos.x,pos.z+dz))pos.z+=dz
+  if(walkable(pos.x+dx,pos.z,pos))pos.x+=dx
+  if(walkable(pos.x,pos.z+dz,pos))pos.z+=dz
   if(!cabs.busy&&train.entry(pos.x,pos.z,dx,dz))embark(true)
 }
 const k=key=>Number(keys.has(key))
@@ -981,10 +991,11 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const dt=Math.min(.05,seconds);last=t
   patron.hide()
   ship.step(seconds)
-  train.step(seconds)
+  const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
+  train.step(seconds,onStreet?pos:null)
+  advanceCrossingWalkers(seconds)
   const stop=train.currentStop
   if(stop&&stop!==places[menu.selectedIndex])selectPlace(places.indexOf(stop))
-  const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
   carts.advance(seconds,onStreet?pos:camera.position,air.uniforms.night.value,onStreet)
   if(cabs.riding&&!inCab){
     setMode('carriage')
@@ -1000,7 +1011,11 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     const span=distances.find(n=>n*px>63)||5000
     const label=span+' m'
     if(metres.textContent!==label)metres.textContent=label
-    ruler.style.width=span*px+'px'
+    const width=Math.round(span*px*10)/10
+    if(rulerWidth!==width){
+      ruler.style.width=width+'px'
+      rulerWidth=width
+    }
     focus=nav.controls.target
     const {x,y,z}=camera.position
     pos.set(x,y-elevation(x,z),z)
@@ -1062,7 +1077,10 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const roadside=walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden
   const waiting=roadside&&cabs.rank(pos)
   cab.controls(roadside&&(waiting||cabs.pickup(pos)),waiting)
-  needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
+  if(compassYaw!==yaw){
+    needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
+    compassYaw=yaw
+  }
   const {x,z}=focus,height=elevation(x,z)
   if(towns)towns.update(x,z,distance,display.range,pending&&leavingWindrush(focus),flying&&aircraft.travelling)
   else if(pending&&!expansion&&(!localWindrush||leavingWindrush(focus)))prepareRoute()

@@ -8,7 +8,7 @@ import {parkPlanting} from './blenheimWoods.js'
 import {hedge} from './duckWest.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,pasture,gravel} from '../../landscape/cover.js'
-import {run,sides,arch,stone,trim,brick,slate} from '../central/highSouthStone.js'
+import {run,sides,arch,stone,trim,brick,slate,oak} from '../central/highSouthStone.js'
 import {dormer,stoneSlate} from './wolvercotHouses.js'
 import {house,barn,boundary} from './ducklington.js'
 
@@ -33,7 +33,15 @@ const crossings=[
   crossing(pondBridge,5.21,3.4,3.57,3.15,3.24,{radius:2.25,rise:1}),
   crossing(riverBridge,5.62,9.3,1.68,-2.16,1.44,{radius:7.5,rise:4}),
   crossing(floodBridge,6.24,6,-1.51,-2.76,-2.66,{radius:4.3,rise:1.47}),
-  crossing(sluice,1.8,2.7,-2.13,-2.18,-2.12,{timber:true})
+  crossing(sluice,1.8,2.7,-2.13,-2.18,-2.12,{timber:true}),
+  // SP4311 BM 212.8 and SP4309. Keep the three pecked routes on
+  // narrow timber spans. Deck levels and trestle construction inferred.
+  {a:-7552,b:-4642,angle:1.798,width:5.9,span:3.8,end:13,top:.99,left:.91,right:.82,radius:1.68,rise:.58},
+  // The FP west of City Farm crosses on the gravel bed at the ford.
+  {a:-8864,b:-4662,angle:-1.249,width:2.64,span:2.4,end:9.49,top:7.48,left:7.98,right:8.04,ford:true},
+  {a:-7991,b:-4858,angle:Math.PI/2,width:1.72,span:3.2,end:7,top:3.54,left:3.6,right:3.32,plank:true},
+  {a:-6634.5,b:-6077.4,angle:1.914,width:1.5,span:8,end:13.38,top:1.7,left:1.08,right:1.5,plank:true},
+  {a:-6812,b:-3958,angle:.359,width:1.56,span:4.4,end:8.54,top:-1.52,left:-1.38,right:-1.69,plank:true}
 ]
 function crown(p,x){
   const t=Math.max(0,(Math.abs(x)-p.span)/(p.end-p.span))
@@ -61,6 +69,16 @@ export function gradeBridges(){
       if(p.timber){
         const weight=Math.min(1,(x-.65)/2,(12-x)/5,(6-Math.abs(z))/3)
         return weight>0?h+weight*(-2.16-h):h
+      }
+      if(p.ford){
+        const t=Math.min(1,(p.end+4-Math.abs(x))/4,(6-Math.abs(z))/3)
+        const bed=crown(p,Math.max(-p.end,Math.min(p.end,x)))
+        return t>0?h+t*(bed-h):h
+      }
+      if(p.plank){
+        const t=Math.min(1,(p.end+3-Math.abs(x))/3,(Math.abs(x)-p.span+1)/2,(3.5-Math.abs(z))/2)
+        const deck=crown(p,Math.max(-p.end,Math.min(p.end,x)))
+        return t>0?h+t*(deck-.06-h):h
       }
       if(Math.abs(x)>p.end+7||Math.abs(z)>11)return h
       const weight=Math.min(1,(11-Math.abs(z))/6,(p.end+7-Math.abs(x))/8)
@@ -97,10 +115,40 @@ function vault(f,y,x,r,width,colour,rise=r,skew=0){
     if(!skew)f.box(x+k*(r+.53),y-2.8,0,1.06,5.1,width,colour)
   }
 }
+function footbridge(f,p){
+  const y=x=>crown(p,x)-f.height
+  for(const [a,b] of [[-p.end,-p.span],[-p.span,p.span],[p.span,p.end]]){
+    const n=Math.ceil((b-a)/.28),w=(b-a)/n
+    const tilt=Math.atan2(y(b)-y(a),b-a)
+    for(let i=0;i<n;i++){
+      const x=a+(i+.5)*w
+      f.box(x,y(x)-.052,0,w/Math.cos(tilt)-.009,.104,p.width+.2,i%3?'#897557':'#938064',0,tilt)
+    }
+    for(const k of sides){
+      const z=k*p.width/2
+      f.beam(a,y(a)-.19,z*.82,b,y(b)-.19,z*.82,.2,oak)
+      for(const h of [.52,1.03])f.beam(a,y(a)+h,z,b,y(b)+h,z,.087,oak)
+      f.obstacle((a+b)/2,z,b-a,.106)
+      const bays=Math.ceil((b-a)/2.6)
+      for(let i=0;i<bays;i++){
+        const x=a+i*(b-a)/bays
+        f.box(x,y(x)+.41,z,.116,1.36,.116,oak)
+      }
+      if(b===p.end)f.box(b,y(b)+.41,z,.116,1.36,.116,oak)
+    }
+  }
+  const spans=Math.ceil(2*p.span/5)
+  for(let i=0;i<=spans;i++){
+    const x=p.span*(2*i/spans-1)
+    f.box(x,y(x)-.36,0,.24,.17,p.width+.16,oak)
+    for(const k of sides)f.box(x,y(x)-1.89,k*p.width*.39,.22,3.1,.22,oak)
+  }
+}
 function bridges(){
   for(const p of crossings){
     const f=site(0,0,p.a,p.b,p.angle),y=p.top-f.height
-    if(p.timber)continue
+    if(p.timber||p.ford)continue
+    if(p.plank){footbridge(f,p);continue}
     const w=p.width,colour=stone
     for(const [start,end] of [[-p.end,-p.span],[-p.span,p.span],[p.span,p.end]]){
       const mid=(start+end)/2,dy=crown(p,end)-crown(p,start)
@@ -204,13 +252,16 @@ export function hanborough(g){
   path([[-6934,-7725],[-6936,-7715],[-6945,-7713]],3.2)
 
   // East side of the Eynsham road. The first, small enclosure stands at
-  // the Church Hanborough turn. Plot 76 has three sides around a yard.
-  barn([-7650,-6220,-7632,-6221],6,3.15,2.61)
-  barn([-7636,-6220,-7635,-6193],5.9)
+  // the Church Hanborough turn. Plots 34 and 21 have separate cart yards.
+  // SP4312 and SP4311. The northern court opens on its south-west
+  // corner. The southern one has an extra range running up the lane.
+  barn([-7652,-6214.4,-7630,-6214],6.4,3.15,2.61)
+  barn([-7638,-6214,-7638,-6199.5],8)
   parcel([[-7550,-5331],[-7510,-5331],[-7510,-5291],[-7550,-5291]],gravel)
-  barn([-7546,-5326,-7512,-5325],5.33,3.31,2.25)
-  barn([-7516,-5325,-7515,-5295],5.1)
-  barn([-7536,-5295,-7546,-5295],5.61)
+  barn([-7546,-5325,-7511,-5326],5.9,3.31,2.25)
+  barn([-7547,-5331,-7547,-5347],5.7)
+  barn([-7516,-5326,-7515,-5297],5.1)
+  barn([-7535,-5297,-7545,-5297],6.4)
   path([[-7556,-5310],[-7526,-5310]],4)
 
   // Plots 45, 279 and 283: the riverside grove, triangular plantation

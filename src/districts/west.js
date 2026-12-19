@@ -43,6 +43,10 @@ import {upperWolvercot} from './north/wolvercot.js'
 import {lowerWolvercot} from './north/lowerWolvercot.js'
 import {eynsham} from './north/eynsham.js'
 import {eynshamPlaces} from '../survey/eynsham.js'
+import {hanboroughFarms} from './north/hanboroughFarms.js'
+import {evenlodeFarms} from './north/evenlodeFarms.js'
+import {eynshamFarms} from './north/eynshamFarms.js'
+import {cassingtonVale} from './north/cassingtonVale.js'
 import {freeland} from './north/freeland.js'
 import {freelandFields} from './north/freelandFields.js'
 import {freelandHeath} from './north/freelandHeath.js'
@@ -51,6 +55,14 @@ import {leighFields} from './north/leighFields.js'
 import {eynshamHall} from './north/eynshamHall.js'
 import {eynshamFarm} from './north/eynshamFarm.js'
 import {eynshamPark} from './north/eynshamPark.js'
+import {barnardGateFarms} from './north/barnardGateFarms.js'
+import {eynshamRoadFarms} from './north/eynshamRoadFarms.js'
+import {witneyRoadFarms} from './north/witneyRoadFarms.js'
+import {barnardGate} from './north/barnardGate.js'
+import {hanboroughFarmPlaces} from '../survey/hanboroughFarms.js'
+import {evenlodeFarmPlaces} from '../survey/evenlodeFarms.js'
+import {eynshamFarmPlaces} from '../survey/eynshamFarms.js'
+import {cassingtonValePlaces} from '../survey/cassingtonVale.js'
 import {freelandPlaces} from '../survey/freeland.js'
 import {northLeighPlaces} from '../survey/northLeigh.js'
 import {leighFieldPlaces} from '../survey/leighFields.js'
@@ -325,10 +337,16 @@ export const westPlaces=[
   view('St Martin’s Church, Bladon',-6089,-8305,11,13),
   view('Park Street, Bladon',-6158,-8411,270,5),
   ...eynshamPlaces.map(p=>view(...p)),
+  ...hanboroughFarmPlaces.map(p=>view(...p)),
+  ...evenlodeFarmPlaces.map(p=>view(...p)),
+  ...eynshamFarmPlaces.map(p=>view(...p)),
+  ...cassingtonValePlaces.map(p=>view(...p)),
   ...freelandPlaces.map(p=>view(...p)),
   ...northLeighPlaces.map(p=>view(...p)),
   ...leighFieldPlaces.map(p=>view(...p)),
   ...eynshamParkPlaces.map(p=>view(...p)),
+  view('Barnard Gate',-10506,-4087,282,5),
+  view('Barnard Gate from above',-10432,-4167,225,-28,128),
   ...longHanboroughPlaces.map(p=>view(...p)),
   ...churchHanboroughPlaces.map(p=>view(...p)),
   ...hanboroughPlaces.map(p=>view(...p)),
@@ -791,6 +809,7 @@ function district(){
 }
 
 const windrushBuilders=[
+  witneyRoadFarms,
   towerFields,curbridge,crawleyNorth,ducklingtonOuter,windrushOutskirts,
   fulbrook,swinbrook,asthall,worsham,burfordFarms,
   windrushCrossings,windrushChurches,burford,burfordLanes,minsterLovell,minsterFarm,minsterChurch,minsterHall,charterville,
@@ -838,7 +857,9 @@ export function* outskirts(s,includeWindrush=true){
     oldHeadington,newHeadington,elsfield,woodeaton,quarry,barton,
     headingtonHall,headington,clemLink,clemChurch,marstonFerry,
     woodstockMarket,bladonRectory,bladonCentre,blenheimGrounds,blenheimPalace,blenheimPark,
+    hanboroughFarms,evenlodeFarms,eynshamFarms,cassingtonVale,
     freeland,freelandFields,freelandHeath,northLeigh,leighFields,eynshamHall,eynshamFarm,eynshamPark,
+    barnardGateFarms,eynshamRoadFarms,barnardGate,
     blenheimCourts,longHanborough,churchHanborough,hanborough,villageStations,evenlodeMills,eynsham,
     ...(includeWindrush?windrushBuilders:[]),woodstockHigh,
     abMarket,abAbbey,abHelen,abStation,abWest,abBridges,abConvent,abVineyard,abOutskirts,

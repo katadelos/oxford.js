@@ -1,3 +1,5 @@
+import {crossings,crossingLocal} from '../rail/crossings.js'
+
 // The rigid model looks from the rear axle to the horse, even on a bend.
 // Cover the two wheels, shafts and horse separately so opposing horses
 // can pass in a narrower gap than the coachwork.
@@ -45,8 +47,49 @@ export function clearOfCab(b,x,z){
   return along<=-1.54||along>=4.7||side>=(along<1.94?1.29:.72)
 }
 
+const roadGates=crossings.filter(p=>!p.foot)
+// Leave 0.8 m beyond the widest wheel for the footway by the posts.
+export const gateLane=p=>Math.min(1.58,p.width/2-1.97)
+// The carriage extends 1.6 m behind the axle, the horse 4.7 m ahead.
+// Centre the clearance check between them, including for a backing cab.
+function gateGap(p,b){
+  const [along,across]=crossingLocal(p,b.x+1.55*b.u,b.z+1.55*b.v)
+  return Math.max(Math.abs(along)-p.reach-3.2,Math.abs(across)-p.width/2-1.25)
+}
+export function atGate(b){
+  for(const p of roadGates){
+    if(Math.abs(p.x-b.x)>p.reach+10||Math.abs(p.z-b.z)>p.reach+10)continue
+    if(gateGap(p,b)<1.2)return p
+  }
+}
+
+// Keep the whole team behind the posts. Once a horse has entered,
+// the keeper waits for its cart to clear both gates. Before entering
+// look through to the exit so a queue cannot strand us on the rails.
+function crossingRoom(c,active){
+  const b=c.body
+  for(const p of roadGates){
+    if(Math.abs(p.x-b.x)>p.reach+17||Math.abs(p.z-b.z)>p.reach+17)continue
+    const gap=gateGap(p,b)
+    if(gap<1.2||gap>9)continue
+    const room=gap-1.4
+    if(gateGap(p,body(c,1))>=gap)continue
+    if(p.stopping)return Math.max(0,room)
+    const clear=room+2*p.reach+9
+    for(const other of active){
+      if(other===c)continue
+      const q=other.body
+      if(Math.abs(q.x-p.x)>p.reach+12||Math.abs(q.z-p.z)>p.reach+12)continue
+      for(let d=Math.max(0,room);d<=clear;d+=1)
+        if(overlap(body(c,d),q))return Math.max(0,room)
+    }
+  }
+  return Infinity
+}
+
 export function clearStart(carts,cart,eye){
   const entry=body(cart)
+  if(atGate(entry)?.stopping)return false
   if(eye&&!clearOfCab(entry,eye.x,eye.z))return false
   return !carts.some(c=>c!==cart&&c.body&&!c.away&&overlap(entry,c.body))
 }
@@ -69,6 +112,7 @@ function tryPass(c,lead,gap,active,cabs,eye,remaining){
   for(let d=0;d<=span+5;d+=3){
     const p=track(c,d),road=cabs.pickup(p)
     if(!road||Math.abs(side(p.x,p.z))>1.1||Math.abs(u*Math.sin(road.heading)+v*Math.cos(road.heading))<.97)return
+    if(atGate(body(c,d)))return
     const across=side(road.x,road.z)-side(p.x,p.z)
     if(Math.max(across,shift-across)+1.3>road.width/2)return
   }
@@ -176,7 +220,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(Math.abs(driver.body.x-x)<25&&Math.abs(driver.body.z-z)<25&&
           !ahead.some(b=>overlap(c.body,b)))nearby.push(...ahead)
     }
-    let room=hired?cabs.remaining:c.home?homeDistance(c):Infinity
+    let room=Math.min(crossingRoom(c,active),hired?cabs.remaining:c.home?homeDistance(c):Infinity)
     if(walking){
       const dx=eye.x-x,dz=eye.z-z,ahead=dx*u+dz*v
       if(Math.abs(dx*v-dz*u)<1.24){
@@ -204,6 +248,29 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(c.overtake&&c.travel>=c.overtake.start+c.overtake.span)c.overtake=null
       c.odometer+=step
       c.body=next
+    }
+  }
+  for(const p of roadGates){
+    const skipped=p.jump!==p.cartJump
+    p.cartJump=p.jump
+    if(!p.stopping)continue
+    for(const c of active){
+      if(Math.abs(c.body.x-p.x)>p.reach+10||Math.abs(c.body.z-p.z)>p.reach+10||gateGap(p,c.body)>=1.2)continue
+      // Skipping a train journey can omit the entire warning. Finish
+      // the crossing along the same road, without skipping the queue.
+      if(skipped&&p.closed){
+        const end=c===cabs.vehicle?cabs.remaining:c.home?homeDistance(c):Infinity
+        for(let d=.5;d<=Math.min(end,2*p.reach+18);d+=.5){
+          const next=body(c,d)
+          if(active.some(o=>o!==c&&overlap(next,o.body))||walking&&!clearOfCab(next,eye.x,eye.z))break
+          if(gateGap(p,next)<1.4)continue
+          c.travel+=d
+          c.odometer+=d
+          c.body=next
+          break
+        }
+      }
+      if(gateGap(p,c.body)<1.2)p.cartBusy=true
     }
   }
   cabs.arrive(dt,eye)

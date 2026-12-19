@@ -239,7 +239,12 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       if(mesh.userData.plant)stands.add(mesh.parent.parent)
       for(let node=mesh;node&&!managed.has(node);node=node.parent)managed.add(node)
     }
-    if(root===scene)tiles.forEach(mark)
+    if(root===scene){
+      tiles.forEach(mark)
+      // Walkers enter the colour pass after animation. Keep the empty
+      // outfit and vehicle batches out of the forward traversal entirely.
+      for(const mesh of actors)mark({mesh})
+    }
     for(const cell of cells.values())cell.items.forEach(mark)
     function collect(node){
       if(!managed.has(node))draws.push(node)
@@ -320,7 +325,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     // Vehicles, weather and on-demand instance buffers are appended
     // to the scene after the static district survey.
     for(let i=roots;i<scene.children.length;i++)draws.push(scene.children[i])
-    for(const actor of actors)if(actor.count)add(actor)
+    for(const actor of actors)if(actor.count&&!add(actor))draws.push(actor)
     for(const room of rooms){
       room.update(camera)
       room.traverseVisible(interior)

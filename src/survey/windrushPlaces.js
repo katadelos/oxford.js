@@ -1,6 +1,7 @@
 // Keep this catalogue independent of scene builders so the terrain request
 // can be selected before the first building samples its foundations.
 export const windrushPlaces=[
+  ['Shores Green',-13342,-3178,66,6],
   ['Burford',-25857,-5620,314,4],
   ['Bull Hotel, Burford',-25861,-5653,89,5],
   ['The Hill, Burford',-25909,-5451,13,4],

@@ -195,11 +195,13 @@ export function river(scene,air){
       #include <fog_fragment>
     }`
   })
-  function surface(points,indices){
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-    geo.setIndex(indices)
-    scene.add(new T.Mesh(geo,material))
+  // The fixed waterways share one opaque shader and fewer than 10,000
+  // triangles across the valley. The moving lock chambers stay separate.
+  const positions=[],indices=[]
+  function surface(points,faces){
+    const base=positions.length/3
+    for(const value of points)positions.push(value)
+    for(const index of faces)indices.push(base+index)
   }
   // Intersect successive bank offsets at each bend. Limit the extension at
   // acute turns so a tight mill race cannot project across the next bank.
@@ -236,5 +238,9 @@ export function river(scene,air){
       return [u,y,v]
     }),triangles.flat())
   }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setIndex(indices)
+  scene.add(new T.Mesh(geo,material))
   return {flow:t=>clock.value=t,material}
 }

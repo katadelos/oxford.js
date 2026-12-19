@@ -2,6 +2,20 @@ import * as T from 'three'
 import {disposeInstanceShape} from './scene.js'
 import {groundRange} from '../landscape/terrain.js'
 
+// Only planes which cut the parent bound can cut a child. Return -1
+// outside, zero for a fully enclosed sphere, or the remaining plane bits.
+export function clipSphere(view,{center,radius},mask=63){
+  let edges=0
+  for(let i=0;mask;i++,mask>>>=1){
+    if(!(mask&1))continue
+    const {normal,constant}=view.planes[i]
+    const d=normal.x*center.x+normal.y*center.y+normal.z*center.z+constant
+    if(d< -radius)return -1
+    if(d<radius)edges|=1<<i
+  }
+  return edges
+}
+
 function span(first,end,bounds,sphere=bounds.getBoundingSphere(new T.Sphere())){
   return {
     first,end,sphere,low:bounds.min.y,high:bounds.max.y,block:null,stop:0,
@@ -259,37 +273,34 @@ export function visibleInstances(scene){
     const source=item.mesh,{mesh}=stream
     if(source.count>mesh.instanceMatrix.count-mesh.count)return
     source.visible=false
-    if(item.inside&&!walls){
+    if(!item.edges&&!walls){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}
       append(stream,source,item.prefix)
       return
     }
     const parts=item.parts??=[]
     if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts)
+    let edges=item.edges,stop=0
     for(let i=0;i<parts.length;){
+      if(i===stop)edges=item.edges
       const part=parts[i++]
       const {first,sphere,low,high}=part
       if(first>=source.count)break
       const block=part.block
       if(block){
-        const {center,radius}=block.sphere
-        let full=!walls,out=false
-        for(let j=0;j<6;j++){
-          const d=view.planes[j].distanceToPoint(center)
-          if(d< -radius){out=true;break}
-          if(d<radius)full=false
-        }
-        if(out||walls&&walls.hidden(eye,block.sphere,block.low,block.high)){
+        stop=block.stop
+        edges=clipSphere(view,block.sphere,item.edges)
+        if(edges<0||walls&&walls.hidden(eye,block.sphere,block.low,block.high)){
           i=block.stop
           continue
         }
-        if(full){
+        if(!edges&&!walls){
           append(stream,source,block)
           i=block.stop
           continue
         }
       }
-      if(!view.intersectsSphere(sphere)||walls&&walls.hidden(eye,sphere,low,high))continue
+      if(edges&&clipSphere(view,sphere,edges)<0||walls&&walls.hidden(eye,sphere,low,high))continue
       append(stream,source,part)
     }
   }

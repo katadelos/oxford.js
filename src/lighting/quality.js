@@ -5,7 +5,9 @@ import {mobile} from '../core/device.js'
 // shouldn't strip the windows or chimneys from the far side of a street.
 const modes={
   'Performance (fast)':{pixels:mobile?480000:850000,ratio:mobile?1:1.25,floor:.67,minRatio:0,range:mobile?.36:.46,shadow:mobile?512:1024,street:74,town:0,samples:0},
-  Performance:{pixels:mobile?1350000:2073600,ratio:1.5,floor:.65,minRatio:0,range:1,shadow:2048,street:95,town:0,samples:0},
+  // Resizing the mobile surface pass replaces four half-float attachments
+  // and a depth texture at once. Keep them stable across slow frames.
+  Performance:{pixels:mobile?850000:2073600,ratio:mobile?1:1.5,floor:mobile?1:.65,minRatio:0,range:1,shadow:mobile?1024:2048,street:mobile?76:95,town:0,samples:0},
   High:{pixels:mobile?1350000:3686400,ratio:2,floor:.8,minRatio:1,range:1.6,shadow:mobile?2048:4096,street:119,town:460,samples:6},
   Ultra:{pixels:mobile?2073600:8294400,ratio:2.5,floor:1,minRatio:1.25,range:2.25,shadow:mobile?2048:4096,street:96,town:660,samples:10}
 }

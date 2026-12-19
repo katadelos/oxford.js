@@ -36,7 +36,6 @@ export function westDeck(a,b){
         return p.h+rise+(rise+.36)*(z+p.back)/2.1
       if(Math.abs(x-46)<1.25&&d<4.5)return p.h-.04
     }
-    if(p.name===leigh.name&&Math.abs(x-59)<3.4&&d<2.2)return p.h-.04
   }
   return null
 }
@@ -259,15 +258,7 @@ function southLeigh(f,y,g){
   path(lane,4.62)
   path([[-11319,-1723],[-11269,-1735],[-11166,-1772],[-11119,-1797],[-11090,-1821]],4.78)
   parcel([[-11383,-1698],[-11334,-1720],[-11300,-1723],[-11326,-1703],[-11377,-1682]],gravel)
-  for(const k of sides){
-    const post=face(f,59+k*3.48,k*2.11)
-    for(const x of [0,3.34*k])post.box(x,y+.05,0,.19,1.82,.19,cream)
-    for(const h of [-.49,.57])post.box(1.67*k,y+h,0,3.36,.12,.1,cream)
-    post.beam(0,y-.52,0,3.34*k,y+.56,0,.11,cream)
-    post.cyl(1.7*k,y+.08,.084,.22,.22,.06,'#9c4433',18,0,pi/2)
-    post.obstacle(1.67*k,0,3.55,.19)
-  }
-  for(let i=-7;i<=7;i++)f.box(59,y-.98,i*.29,6.72,.16,.28,brown)
+  // The lane crosses on the planking in rail/gates.js.
   const cottage=face(f,49,5.31,pi)
   cottage.box(0,y+1.17,-3.23,9.06,4.83,6.46,stone)
   cottage.block(0,-3.23,9.06,6.46)

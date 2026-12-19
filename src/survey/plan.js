@@ -40,10 +40,15 @@ import {witneyMillRoads} from './witneyMills.js'
 import {coggesRoads} from './cogges.js'
 import {witneySouthRoads} from './witneySouth.js'
 import {eynshamRoads} from './eynsham.js'
+import {hanboroughFarmRoads} from './hanboroughFarms.js'
+import {evenlodeFarmRoads} from './evenlodeFarms.js'
+import {eynshamFarmRoads} from './eynshamFarms.js'
+import {cassingtonValeRoads} from './cassingtonVale.js'
 import {freelandRoads} from './freeland.js'
 import {northLeighRoads} from './northLeigh.js'
 import {leighFieldRoads} from './leighFields.js'
 import {eynshamParkRoads} from './eynshamPark.js'
+import {barnardGateRoads} from './barnardGate.js'
 import {longHanboroughRoads} from './longHanborough.js'
 import {churchHanboroughRoads} from './churchHanborough.js'
 import {hanboroughRoads} from './hanborough.js'
@@ -129,7 +134,9 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...southeastRoads,
   ...valeRoads,...standlakeRoads,...bamptonRoads,...southmoorRoads,
   ...quarryRoads,...elsfieldRoads,...woodeatonRoads,...oldHeadingtonRoads,
+  ...hanboroughFarmRoads,...evenlodeFarmRoads,...eynshamFarmRoads,...cassingtonValeRoads,
   ...freelandRoads,...northLeighRoads,...leighFieldRoads,...eynshamParkRoads,
+  ...barnardGateRoads,
   ...eynshamRoads,...longHanboroughRoads,...churchHanboroughRoads,...hanboroughRoads,
   ...curbridgeRoads,...ducklingtonTracks,...towerTracks,...crawleyNorthTracks,
   ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,

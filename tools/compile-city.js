@@ -49,6 +49,7 @@ async function write(name){
   pending.add(task)
   task.then(()=>pending.delete(task),()=>{})
   if(pending.size>=4)await Promise.race(pending)
+  return data.size
 }
 
 // The valley is playable with its own terrain and atlas. Its plots and
@@ -64,8 +65,7 @@ traceBuildings(local,windrush.footprints)
 const plots=plotscape(local,true)
 const clear=(a,b)=>freeYards(a,b)&&!plots.inPlot(a,b)&&!osneyWalk(a,b)
 for(const _ of farmland(local,clear,true)){}
-const recorded=new Set()
-let start=0
+let start=0,slabStart=0
 function capture(group,builder,western){
   const state=captureCity(builder,group,western)
   group.updateMatrixWorld(true)
@@ -73,12 +73,8 @@ function capture(group,builder,western){
   for(const [key,rows] of Object.entries(state)){
     for(let i=0;i<rows.length||i===0;i+=1024)emit({key,rows:rows.slice(i,i+1024)})
   }
-  const flags=[],paths=[]
-  for(const bucket of plots.index.flags.values())for(const flag of bucket){
-    if(recorded.has(flag))continue
-    recorded.add(flag)
-    flags.push(...flag)
-  }
+  const paths=[],flags=plots.index.slabs.slice(slabStart)
+  slabStart=plots.index.slabs.length
   streets.forEach(([line],i)=>{
     if((line[0][0]<= -11000)===western&&plots.footways.has(line))paths.push([i,plots.footways.get(line)])
   })
@@ -121,7 +117,7 @@ if(mobile){
 // measured world bounds, weighting dense streets by their instance data.
 const tiles=[]
 function partition(root){
-  const streets=[],detail=[],wide=[],painted=new Map()
+  const streets=[],detail=[],skyline=[],wide=[],painted=new Map()
   function gather(o){
     if(o.userData.herd)for(const animal of o.userData.herd){
       const [x,z]=world(...animal)
@@ -151,12 +147,13 @@ function partition(root){
       const cell=Math.floor(x/180)+1024*Math.floor(z/180)
       if(!painted.has(cell))painted.set(cell,[])
       painted.get(cell).push(entry)
-    }else if(o.userData.fittings||o.userData.sign)detail.push(entry)
+    }else if(mobile&&!o.userData.field&&o.userData.levels?.[0]?.range>=1600)skyline.push(entry)
+    else if(o.userData.fittings||o.userData.sign)detail.push(entry)
     else if(entry.r>=110)wide.push(entry)
     else streets.push(entry)
   }
   gather(root)
-  function split(items,limit,near=false){
+  function split(items,limit,kind){
     if(!items.length)return
     let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity,size=0
     for(const item of items){
@@ -169,15 +166,18 @@ function partition(root){
       items.sort((a,b)=>a[key]-b[key])
       let i=0
       while(size>0&&i<items.length-1)size-=2*items[i++].cost
-      split(items.slice(0,i),limit,near)
-      split(items.slice(i),limit,near)
-    }else tiles.push({root,items,near,bounds:[Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)]})
+      split(items.slice(0,i),limit,kind)
+      split(items.slice(i),limit,kind)
+    }else tiles.push({root,items,kind,bounds:[Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)]})
   }
   // A long field hedge must not pull entire adjoining streets into view.
   // The fine fittings disappear at 380 m or closer at ordinary zoom.
-  split(streets,2100000)
+  // Small packets let the phone retire one street without holding the
+  // rest of the neighbourhood for a single visible building.
+  split(streets,mobile?850000:2100000)
   split(wide,1400000)
-  split(detail,1800000,true)
+  split(detail,mobile?850000:1800000,'near')
+  split(skyline,1100000,'skyline')
   for(const items of painted.values())split(items,Infinity)
 }
 partition(local)
@@ -283,7 +283,7 @@ flush()
 await write('shared')
 const reset=[geometry.seal(),material.seal(),texture.seal()]
 const manifest=[]
-for(const {root,items,bounds,near} of tiles){
+for(const {root,items,bounds,kind} of tiles){
   for(const clear of reset)clear()
   count=0
   const parents=new Map([[root,0]])
@@ -300,8 +300,8 @@ for(const {root,items,bounds,near} of tiles){
   }
   for(const [o,herd] of herds)nodes.push({parent:branch(o),type:'Group',flags:12,data:{herd}})
   if(nodes.length)flush()
-  await write(manifest.length)
-  manifest.push({bounds,western:root===local,near:near||undefined})
+  const bytes=await write(manifest.length)
+  manifest.push({bounds,western:root===local,kind,bytes,nodes:count+herds.size})
 }
 await Promise.all(pending)
 await post('/city/tiles.json',JSON.stringify(manifest))

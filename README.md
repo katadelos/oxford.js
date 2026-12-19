@@ -163,6 +163,8 @@ Walk through an open door or choose **Board train** (**B**). Trains leave automa
 
 Use **WASD** or the touch stick to walk and drag to look around. **E** performs the first action shown, **R** the second. Sit down, visit the cab, explore the corridor carriages or follow the engine as it runs round. **C** switches between the interior and the outside view. **Orbit** leaves the train camera. **H** sounds the whistle. **More controls → Train sounds** mutes the railway separately.
 
+Choose **Kidlington Crossing** or **Eynsham Crossing** from the place menu and select **Watch next train** to advance the railway clock to the next approach. At a warning, wait outside the gates. If you’re already between them, keep walking to the other side. The gates swing shut once everyone is clear and reopen after the last vehicle on the train passes. Walkers, delivery carts and hired carriages wait on both approaches. The footpaths at West Mead and Minnis Farm have warning and waiting behaviour without road gates.
+
 The summer 1912 interpretation draws on the [GWR Magazine account of Oxford district motor services](https://www.culhamticketoffice.co.uk/bits/lost.html), [preserved railmotor 93](https://didcotrailwaycentre.org.uk/article.php/84/93-steam-railmotor), OS 25-inch plans and Environment Agency terrain profiles. Train allocations, stopping patterns, running times, semaphore releases and run-round moves are illustrative. Services turn at the limits of the passenger simulation. Historic gradients, lost buildings, pointwork and some interior fittings are estimates.
 
 ## Flying over Oxford

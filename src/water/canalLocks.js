@@ -135,9 +135,15 @@ export function workingLock(scene,lock,material){
   const pond=new T.Mesh(new T.PlaneGeometry(2*halfLength+.04,2*halfWidth+.12),material)
   pond.rotation.x=-Math.PI/2
   group.add(pond)
-  const head=leaf(group,-halfLength,1.51,false)
-  const tail=leaf(group,halfLength,1.77+p.high-p.low,true)
-  const racks=fittings(group,-11.62,0,0,f=>{
+  // The chamber remains visible from the air. Its moving ironwork and
+  // narrow gate leaves become subpixel long before the water disappears.
+  const detail=new T.LOD(),gates=new T.Group()
+  detail.addLevel(gates,0)
+  detail.addLevel(new T.Group(),1600)
+  group.add(detail)
+  const head=leaf(gates,-halfLength,1.51,false)
+  const tail=leaf(gates,halfLength,1.77+p.high-p.low,true)
+  const racks=fittings(gates,-11.62,0,0,f=>{
     for(const k of sides){
       f.box(0,.99,k*1.85,.075,1.18,.092,iron)
       for(let i=0;i<8;i++)f.box(-.046,1.11+i*.06,k*1.85,.042,.024,.086,stone)

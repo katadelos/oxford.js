@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cityArchive} from './cityArchive.js'
+import {mobile} from './device.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
@@ -27,6 +28,10 @@ export function districts(source,install,retire,expand,failed){
   const shared={shapes:[],paints:[],textures:[]}
   const open=name=>cityArchive(new URL(name+'.bin',source.directory).href,source.initial.get(name))
   const tiles=[],cold=[]
+  // Decoded packets share their ArrayBuffers. Each scene node also owns
+  // transforms, bounds, visibility records and renderer state. Leave room
+  // for the fixed survey, terrain, shadows and Safari's graphics process.
+  const budget=76*1024*1024
   const full=new URLSearchParams(location.search).get('world')==='full'
   let regional=localWindrush,upgrade,busy=false,error,target
   let lastX=Infinity,lastZ=Infinity,lastRadius=0,lastRange=0
@@ -43,7 +48,7 @@ export function districts(source,install,retire,expand,failed){
     async function nearby(){
       const requests=[]
       for(const [id,record] of (await source.tiles).entries()){
-        const tile={...record,id}
+        const tile={...record,id,near:record.kind==='near',cost:record.bytes+3072*record.nodes}
         tiles.push(tile)
         if(full||(!regional||tile.western)&&distance(tile,x,z)<=entryRadius)requests.push(tile)
       }
@@ -58,7 +63,7 @@ export function districts(source,install,retire,expand,failed){
           tile.group=district
         }
       }
-      await Promise.all(Array.from({length:4},load))
+      await Promise.all(Array.from({length:mobile?2:4},load))
     }
     await Promise.all([ground,resources,state(),nearby()])
     source.initial.clear()
@@ -78,7 +83,7 @@ export function districts(source,install,retire,expand,failed){
         queue.sort((a,b)=>priority(a)-priority(b))
         let active=queue.filter(tile=>tile.read).length
         for(const tile of queue){
-          if(active>=3)break
+          if(active>=(mobile?2:3))break
           if(!tile.read){tile.read=open(tile.id);active++}
         }
         if(upgrade){
@@ -97,7 +102,9 @@ export function districts(source,install,retire,expand,failed){
         tile.group=group
         tile.required?.resolve()
         tile.required=null
-        lastX=Infinity
+        // The plan already charged this packet to the budget. Revisit it
+        // only if we moved out of range while the request was in flight.
+        if(!Number.isFinite(tile.range))lastX=Infinity
       }
     }catch(e){
       error=e
@@ -144,21 +151,51 @@ export function districts(source,install,retire,expand,failed){
     streamTerrain(x,z,target)
     if(full)return
     const radius=Math.max(1800,Math.abs(height)*4)
-    if(lastRange!==range||Math.hypot(lastX-x,lastZ-z)>=80||Math.abs(lastRadius-radius)>=250){
+    if(lastRange!==range||Math.hypot(lastX-x,lastZ-z)>=(mobile?40:80)||Math.abs(lastRadius-radius)>=250){
       lastX=x;lastZ=z;lastRadius=radius;lastRange=range
       cold.length=0
       // Spread the approach over several seconds of full-speed flight.
       // The landing point is ready first, then its surrounding streets.
-      const approach=Math.min(1800,Math.max(650,2600-remaining*.2))
+      const approach=mobile?Math.min(720,Math.max(entryRadius,900-remaining*.4))
+        :Math.min(1800,Math.max(650,2600-remaining*.2))
+      const candidates=[]
+      const detail=mobile?Math.max(150,range*230):Math.max(480,range*570)
+      const skylineScale=Math.min(.25,160/Math.max(1,Math.abs(height)))
       for(const tile of tiles){
         const d=distance(tile,x,z)
-        const reach=tile.near?Math.max(480,range*570):radius
+        const reach=tile.near?detail:radius
         // The destination is a second, temporary centre of interest.
         // Keep the landing streets intact while the flyer is still far away.
         const ahead=target?distance(tile,target.x,target.z):Infinity
         const reserve=Math.min(reach,approach)
+        if(mobile){
+          if(regional&&!upgrade&&!tile.western)continue
+          // Arrival streets are mandatory, even across a long flight.
+          // Prefer streets already in view to avoid churn at the boundary.
+          const landing=d<=entryRadius||ahead<=entryRadius||tile.required
+          const keep=tile.group?60:0
+          tile.range=Infinity
+          if(landing||d<=reach+keep||ahead<=reserve+keep){
+            // At altitude the skyline should win over fittings many
+            // storeys below the camera. Keep the landing itself intact.
+            const scale=tile.kind==='skyline'?skylineScale:1
+            tile.rank=landing?-1:(Math.min(d,ahead+100)-keep)*scale
+            candidates.push(tile)
+          }else if(tile.group)cold.push(tile)
+          continue
+        }
         tile.range=Math.min(d<=reach?d:Infinity,ahead<=reserve?ahead+100:Infinity)
         if(tile.group&&d>reach+(tile.near?180:450)&&ahead>reserve+100)cold.push(tile)
+      }
+      if(mobile){
+        candidates.sort((a,b)=>a.rank-b.rank)
+        let available=budget
+        for(const tile of candidates){
+          if(tile.rank===-1||tile.cost<=available){
+            available-=tile.cost
+            tile.range=tile.rank
+          }else if(tile.group)cold.push(tile)
+        }
       }
       pump()
     }

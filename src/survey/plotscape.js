@@ -151,22 +151,25 @@ export function* installPlots({index},cells,slabs,paths){
   if(cells)index.cells=cells
   for(const [id,lanes] of paths)index.footways.set(streets[id][0],lanes)
   for(let i=0;i<slabs.length;i+=7){
-    indexFlag(index.flags,Array.from(slabs.subarray(i,i+7)))
+    indexFlag(index,slabs[i],slabs[i+1],slabs[i+2],slabs[i+3],slabs[i+4],slabs[i+5],slabs[i+6])
     if(i%3584===0)yield
   }
 }
-function indexFlag(flags,flag){
-  const [x,z,,,w,d]=flag,r=Math.hypot(w,d)
+// Store each slab once, even where it touches several cells. A street query
+// only needs numeric offsets, without a separate JS array per paving stone.
+function indexFlag({flags,slabs},x,z,c,t,w,d,side){
+  const offset=slabs.length,r=Math.hypot(w,d)
+  slabs.push(x,z,c,t,w,d,side)
   for(let m=Math.floor((x-r)/5);m<=Math.floor((x+r)/5);m++)for(let n=Math.floor((z-r)/5);n<=Math.floor((z+r)/5);n++){
     const key=m*4096+n
     if(!flags.has(key))flags.set(key,[])
-    flags.get(key).push(flag)
+    flags.get(key).push(offset)
   }
 }
 
 export function plotIndex(){
-  const index={flags:new Map(),footways:new Map()}
-  const {flags,footways}=index
+  const index={flags:new Map(),slabs:[],footways:new Map()}
+  const {flags,slabs,footways}=index
   function inPlot(a,b){
     if(!index.cells||a< -425||a>=750||b< -640||b>=495)return false
     const i=Math.floor((a+425)*2)+2350*Math.floor((b+640)*2)
@@ -174,21 +177,21 @@ export function plotIndex(){
   }
   function flagAt(x,z,clearance=0){
     const nearby=flags.get(Math.floor(x/5)*4096+Math.floor(z/5))
-    if(nearby)for(const flag of nearby){
-      const [a,b,c,t,w,d]=flag
-      const dx=x-a,dz=z-b
-      if(Math.abs(dx*c-dz*t)<w&&Math.abs(dx*t+dz*c)<d-clearance)return flag
+    if(nearby)for(let j=0;j<nearby.length;j++){
+      const i=nearby[j],dx=x-slabs[i],dz=z-slabs[i+1],c=slabs[i+2],t=slabs[i+3]
+      if(Math.abs(dx*c-dz*t)<slabs[i+4]&&Math.abs(dx*t+dz*c)<slabs[i+5]-clearance)return i
     }
+    return -1
   }
   function pavement(x,z,clearance){
-    return flagAt(x,z,clearance) ? .09 : 0
+    return flagAt(x,z,clearance)>=0 ? .09 : 0
   }
   // Signed offset from the walking line to the carriageway side of
   // the kerb. Reject transverse flags at intersecting streets.
   function kerb(x,z,sin,cos){
-    const flag=flagAt(x,z)
-    if(!flag)return
-    const [a,b,c,t,,half,k]=flag
+    const i=flagAt(x,z)
+    if(i<0)return
+    const a=slabs[i],b=slabs[i+1],c=slabs[i+2],t=slabs[i+3],half=slabs[i+5],k=slabs[i+6]
     const alignment=t*cos-c*sin
     if(k&&Math.abs(alignment)>.85)return (-k*(half+.19)-(x-a)*t-(z-b)*c)/alignment
   }
@@ -232,7 +235,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     }
   }
   // Only flags left after clipping at intersections support feet and the camera.
-  const {flags,footways}=index
+  const {footways}=index
   // Bake the road furniture into world space. Keep vertical edges plumb,
   // fitting a plane to the four corners. Split only where a change of grade
   // would leave a visible gap between that plane and the terrain triangles.
@@ -354,7 +357,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
           const [X,Z]=world(u,v)
           if(!rail&&w>.2){
             recordFlag?.(X,Z,turn,half*2,w,side,line)
-            indexFlag(flags,[X,Z,cos,sin,length/2,w/2,side])
+            indexFlag(index,X,Z,cos,sin,length/2,w/2,side)
           }
           const drop=crossover&&w<=.2?.03:0
           const rows=col?1:Math.max(1,Math.round(w/1.35)),depth=w/rows

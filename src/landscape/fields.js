@@ -3,6 +3,7 @@ import {approachFields,approachTrees} from '../survey/yarntonApproach.js'
 import {woodstockFields,woodstockTrees} from '../survey/woodstockApproach.js'
 import {eynshamFields,eynshamTrees} from '../survey/eynshamApproach.js'
 import {witneyFields,witneyTrees} from '../survey/witneyApproach.js'
+import {turnpikeFields,turnpikeTrees} from '../survey/barnardGateFields.js'
 import {northFields,northTrees} from '../survey/oxfordNorthFields.js'
 import {westFields,westTrees} from '../survey/oxfordWestFields.js'
 import {eastFields,eastTrees} from '../survey/oxfordEastFields.js'
@@ -103,7 +104,7 @@ export function* farmland(scene,clear,western=false){
   // Hand traces fill gaps in the automatic trace. Index only the planted
   // runs in the Oxford approaches, so a crossing hedge can still join one.
   const planted=spatialIndex(24),infill=spatialIndex(64)
-  const approaches=western?[witneyFields]:
+  const approaches=western?[witneyFields,turnpikeFields]:
     [northFields,westFields,eastFields,southFields,approachFields,woodstockFields,eynshamFields]
   for(const sheet of approaches)for(const line of sheet){
     for(let i=2;i<line.length;i+=2){
@@ -205,7 +206,7 @@ export function* farmland(scene,clear,western=false){
   seed=1905
   const form={wood:1,orchard:2,pollard:3}
   shapes.push(wolvercotTree(false),wolvercotTree(true))
-  const plantations=western?[witneyTrees]:
+  const plantations=western?[witneyTrees,turnpikeTrees]:
     [wolvercotTrees,northTrees,westTrees,eastTrees,southTrees,approachTrees,woodstockTrees,eynshamTrees]
   for(const trees of plantations){
     for(const [type,a,b,h,w] of trees(rand)){

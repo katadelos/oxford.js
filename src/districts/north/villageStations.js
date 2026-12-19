@@ -16,7 +16,8 @@ import {house,barn,boundary} from './ducklington.js'
 const hand={a:-7689,b:-7699,angle:.576,base:12.09,start:-395,end:485,tracks:[-1.83,1.83],
   platforms:[[-35,61,-3.57,-10.4],[-35,61,3.57,8.45]]}
 const eyn={a:-8004,b:-2340.5,angle:-.018,base:-.52,start:-360,end:290,tracks:[0],
-  platforms:[[-32,40,-1.74,-8.5]]}
+  // The east ramp runs out just short of the Station Road gate.
+  platforms:[[-32,34.5,-1.74,-8.5]]}
 const white='#ebe1cb',brown='#573c30',paint='#374a3c',timber='#554738'
 const metal='#5f5853',ballast='#807366'
 const clamp=t=>Math.min(1,Math.max(0,t))
@@ -61,7 +62,6 @@ export function villageStationDeck(a,b){
       if(x>=start-7&&x<=end+7&&(z-edge)*(z-back)<=0)
         return p.base+1.12*clamp(1+Math.min(x-start,end-x,0)/7)
     }
-    if(p===eyn&&Math.abs(x-48)<4.5&&Math.abs(z)<2.1)return p.base+.23
   }
   return null
 }
@@ -303,20 +303,7 @@ function eynshamStation(f,y){
   cabin(f,y,-11.49,-2.7,-1,'EYNSHAM')
   warehouse(f,y,-52.35,-11.12,16.31,12.75,stone)
   parcel([[-8189,-2348],[-8130,-2376],[-7971,-2382],[-7960,-2350],[-8041,-2345]],gravel)
-  // Open leaves lie along the rails so that the road remains passable.
-  for(const k of sides){
-    const gate=face(f,48+4.13*k,-1.93*k)
-    for(const j of [0,3.91]){
-      gate.box(k*j,y+.93,0,.22,1.92,.22,white)
-      gate.cyl(k*j,y+1.98,0,.05,.156,.19,white,4)
-    }
-    for(const h of [.52,1.62])gate.box(k*1.94,y+h,0,3.81,.12,.115,white)
-    for(let j=1;j<16;j++)gate.box(k*j*.243,y+1.09,0,.066,1.27,.071,white)
-    gate.beam(0,y+.52,.091,k*3.85,y+1.62,.091,.101,white)
-    gate.cyl(k*2,y+1.05,.15,.32,.32,.1,'#ad372c',20,0,pi/2)
-    gate.obstacle(k*1.94,0,4.09,.25)
-  }
-  for(let i=-6;i<=6;i++)f.box(48,y+.163,i*.29,8.03,.14,.273,timber)
+  // Station Road planking, posts and swinging leaves are in rail/gates.js.
   house([-7974,-2347,-7962,-2347],5.28,5.21,2.16,'sdss','s-ss',slate)
   house([-7945,-2368,-7943,-2359],6.92,5.35,2.6,'wdw','www',slate)
   house([-7964,-2401,-7958,-2379],8.85,5.16,3.13,'wdwwdwwd','ww-ww-ww')

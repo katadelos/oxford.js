@@ -3,6 +3,9 @@ import {timetable,position,until} from './timetable.js'
 import {local,platformPoint} from './network.js'
 import {contact,consist} from './consist.js'
 import {signals} from './signals.js'
+import {crossings,nearCrossing,onCrossing} from './crossings.js'
+import {gatekeeper} from './gatekeeper.js'
+import {gates} from './gates.js'
 import {riderCount} from './passengers.js'
 
 const $=id=>document.getElementById(id)
@@ -44,12 +47,16 @@ export function shuttle(scene,camera,air,audio,elevation){
   const button=$('boarding'),skip=$('railSkip'),change=$('changeTrain')
   const fleet=timetable.map(service=>({service,range:Infinity}))
   const signal=signals(scene,fleet)
+  const protect=gatekeeper(),drawGates=gates(scene,crossings,air.dusk)
+  const watch=$('watchTrain')
+  let crossing
   const vacant=Array.from({length:riderCount},()=>({hidden:true}))
   let clock=2,aboard,nearest,selected,station,elapsed
   const make=(f,distant)=>consist(scene,camera,air,audio,shadow,f.service,distant,elevation)
-  function step(dt){
+  function step(dt,walker,jump=false){
     elapsed=dt
-    if(!aboard?.model.doorway||aboard.state.wait>2)clock+=dt
+    const pause=aboard?.model.doorway&&aboard.state.wait<=2
+    clock=protect(clock,pause?0:dt,walker,jump)
     nearest=aboard
     for(const f of fleet){
       f.state=position(f.service,clock)
@@ -82,6 +89,7 @@ export function shuttle(scene,camera,air,audio,elevation){
   }
   function display(visible){
     signal(camera,visible,elapsed)
+    drawGates(camera,visible)
     for(const f of fleet)if(f.model)f.model.display(visible?(f===aboard?0:f.range-38):Infinity)
   }
   function clear(x,z){
@@ -124,7 +132,7 @@ export function shuttle(scene,camera,air,audio,elevation){
     const [x,z]=platformPoint(p,p.side*2.54,-9)
     pos.set(x,1.65,z)
     camera.position.set(x,p.y+2.4,z)
-    step(0)
+    step(0,null,true)
     return (p.side>0?-2.67:2.67)-p.angle
   }
   function nextTrain(pos,view,transfer){
@@ -163,14 +171,35 @@ export function shuttle(scene,camera,air,audio,elevation){
     if(!aboard||aboard.model.doorway)return
     const {wait,remaining}=aboard.state
     clock+=wait>0?wait+.1:remaining+1
-    step(0)
+    step(0,null,true)
     $('view').focus()
+  }
+  watch.onclick=()=>{
+    if(!crossing||crossing.stopping||watch.hidden||crossing.due<=crossing.warning+2)return
+    clock+=crossing.due-crossing.warning-2
+    step(0,null,true)
+    $('view').focus()
+  }
+  function crossingControls(p,pos){
+    station=null
+    for(const control of [route,skip,change,button,$('carriageView'),$('whistle'),$('interact'),$('connect'),$('calling')])
+      control.hidden=true
+    const inside=onCrossing(p,pos.x,pos.z)
+    watch.hidden=inside||p.stopping||p.due<=p.warning+3
+    const status=inside&&p.stopping?'Clear the crossing':
+      p.stopping?(p.passed?'Train clear':p.due<=0?'Train passing':'Train approaching'):
+      'Next train in '+countdown(p.due)
+    const text=p.opening?(p.foot?'Train clear':'Gates opening'):status+' · '+p.destination
+    if(readout.value!==text)readout.value=text
   }
   function controls(pos,hidden,yaw){
     for(const f of fleet)f.model?.listen()
-    const name=aboard?null:nearby(pos)
-    panel.hidden=hidden||(!name&&!aboard)||!$('blend').hidden
+    crossing=aboard||hidden?null:nearCrossing(pos.x,pos.z)
+    const name=aboard||crossing?null:nearby(pos)
+    panel.hidden=hidden||(!name&&!aboard&&!crossing)||!$('blend').hidden
     if(panel.hidden){station=null;return}
+    if(crossing)return crossingControls(crossing,pos)
+    watch.hidden=true
     if(name&&station!==name)choose(name)
     let label
     route.hidden=!!aboard||stations.get(station).length===1
@@ -219,7 +248,7 @@ export function shuttle(scene,camera,air,audio,elevation){
     const text=aboard?'Alight':available()?'Board train':'Next train'
     if(button.textContent!==text)button.textContent=text
   }
-  step(0)
+  step(0,null,true)
   return {step,display,controls,entry,clear,alight,leave,nextTrain,board,available,
     get currentStop(){return aboard?.state.wait?stationAt(aboard.state.leg.stop.name):null},
     get connection(){return aboard?.model.available()&&connection(aboard.service,aboard.state.leg)},

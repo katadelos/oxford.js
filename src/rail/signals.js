@@ -94,6 +94,7 @@ export function signals(scene,fleet){
       const target=clear?-Math.PI/4:0
       blade.rotation.z=dt?blade.rotation.z+T.MathUtils.clamp(target-blade.rotation.z,-dt*1.72,dt*1.72):target
       lamp.material=blade.rotation.z<-.53?green:red
+      group.updateMatrixWorld(true)
     }
   }
 }

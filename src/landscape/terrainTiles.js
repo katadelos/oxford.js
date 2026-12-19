@@ -24,7 +24,7 @@ export function terrainTiles(url,coarse,changed){
   const pages=Array.from({length:nx*nz},(_,id)=>({
     id,i:id%nx*tileSize,j:Math.floor(id/nx)*tileSize,patches:[],slot:0
   }))
-  const resident=new Map(),staging=new T.DataTexture(),origin=new T.Vector3()
+  const resident=new Map()
   let uploaded=false
   texture.onUpdate=()=>{uploaded=true}
   texture.needsUpdate=true
@@ -41,18 +41,12 @@ export function terrainTiles(url,coarse,changed){
       }
     }
   }
-  function upload(renderer,slot,height){
-    const begin=slot*area*2
-    staging.image={data:data.subarray(begin,begin+height*width*4),width,height}
-    renderer.copyTextureToTexture(staging,texture,null,origin.set(0,0,slot))
-    staging.image=null
-  }
   function assign(page,slot){
     page.slot=slot
     data[page.id*4]=slot
     for(const refresh of page.patches)refresh()
   }
-  function install(page,bytes,renderer){
+  function install(page,bytes){
     let slot=first+resident.size
     if(resident.size===capacity){
       const oldest=resident.keys().next().value
@@ -61,7 +55,7 @@ export function terrainTiles(url,coarse,changed){
       assign(oldest,0)
     }
     field.set(new Uint16Array(bytes),slot*area)
-    if(renderer)upload(renderer,slot,tileSize)
+    if(uploaded)texture.addLayerUpdate(slot)
     assign(page,slot)
     resident.set(page,slot)
     changed()
@@ -104,11 +98,18 @@ export function terrainTiles(url,coarse,changed){
   }
   function uploadReady(renderer){
     if(!ready.length)return
+    // Three binds the array before updating its layers. A restored context
+    // needs the entire field, including the horizon and the existing slots.
+    if(!renderer.properties.has(texture)){
+      texture.clearLayerUpdates()
+      uploaded=false
+    }
     for(let k=0;k<2&&ready.length;k++){
       const {page,bytes}=ready.shift()
-      install(page,bytes,renderer)
+      install(page,bytes)
     }
-    upload(renderer,0,Math.ceil(pages.length/width))
+    if(uploaded)texture.addLayerUpdate(0)
+    texture.needsUpdate=true
     pump()
   }
   function around(x,z,radius,add){

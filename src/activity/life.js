@@ -12,8 +12,10 @@ import {visits} from './visits.js'
 import {marstonLink,marstonWalks} from '../survey/marstonSurvey.js'
 import {eastStreet,bridgeStreet,westStreet,botley} from '../districts/west/osney.js'
 import {riderCount} from '../rail/passengers.js'
+import {crossings,crossingLocal} from '../rail/crossings.js'
 import {traffic} from './traffic.js'
 import {spatialIndex} from '../core/spatial.js'
+import {mobile} from '../core/device.js'
 import {grandpontRoads} from '../districts/west/grandpont.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
 import {hinkseyRoads} from '../districts/west/hinksey.js'
@@ -32,7 +34,7 @@ import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {waterRoads} from '../survey/canalSurvey.js'
 import {world,angle,aldatesLine,broad,newWalk,aldatesWalk} from '../survey/southRoads.js'
-import {lane,pavement,journey} from './routes.js'
+import {crossingRoad,lane,path,pavement,journey,roundPoints} from './routes.js'
 import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
@@ -90,8 +92,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       if(!joint&&y>1.49)joint=3
       const b=batches[type]
       b.parts=Math.max(b.parts??0,++counts[type])
-      const matrix=new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
-      parts.push({b,color:new THREE.Color(c),matrix,joint,bone:bones[joint],size:Math.max(w,h,d)})
+      parts.push({b,color:new THREE.Color(c),x,y,z,w,h,d,joint,bone:bones[joint].elements,size:Math.max(w,h,d)})
     }
     const oval=(...a)=>part(0,...a), tube=(...a)=>part(1,...a)
     oval(top,0,1.19,0,.21,.341,.155)
@@ -290,21 +291,96 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     streetWalkers(woodstockNorth,.45)
     for(const road of [lonsdale,portland,...centreRoads])if(road[3])streetWalkers(road,.54)
   }
+  // Walk out on one verge, turning onto the other beyond the cart
+  // rounds. Find both stop lines on the actual walking route. Sandy
+  // Lane also crosses the extended railway axis well away from the gate.
+  const gateWalks=[]
+  function crossingWalkers(){
+    if(gateWalks.length){
+      // Loading central Oxford must not restart a village queue.
+      for(const {walkers} of gateWalks)for(const p of walkers){
+        p.id=people.length
+        people.push(p)
+      }
+      return
+    }
+    for(const gate of crossings){
+      const verge=gate.width/2-(gate.foot ? .4 : .48)
+      const points=roundPoints(crossingRoad(gate),verge,gate.foot?verge:Math.max(3.55,verge))
+      const route={...path(points),free},stops=[],walkers=[]
+      const reach=gate.reach+1.2
+      let distance=0
+      for(let i=1;i<points.length;i++){
+        const [x,z]=points[i-1],[X,Z]=points[i],d=Math.hypot(X-x,Z-z)
+        const [a,b]=crossingLocal(gate,x,z),[u,v]=crossingLocal(gate,X,Z)
+        if(a*u<0&&Math.abs(b)<gate.width&&Math.abs(v)<gate.width)
+          stops.push(distance+d*a/(a-u)-reach)
+        distance+=d
+      }
+      // The order around the loop is fixed, so the next walker is
+      // always the one ahead, even when the queue passes the route end.
+      for(const stop of stops)for(let i=gate.foot?0:1;i>=0;i--){
+        const start=stop-6-i*27-12*(people.length*.618034%1)
+        const {x,z,heading}=route.at(start)
+        person(x,z,heading,false,route)
+        const p=people.at(-1)
+        p.start=p.progress=start
+        p.step=p.phase
+        p.pace=Math.max(1.12,p.pace)
+        walkers.push(p)
+      }
+      gateWalks.push({gate,walkers,stops,span:2*reach,length:route.length,jump:gate.jump})
+    }
+  }
+  // The railway advances even when people are outside the camera's
+  // spatial cell. Keep only distances and speeds live at that range.
+  function advanceCrossingWalkers(dt){
+    for(const walk of gateWalks){
+      const {gate,walkers,stops,span,length}=walk
+      const inside=p=>stops.some(s=>p.progress>s&&p.progress<s+span)
+      if(gate.jump!==walk.jump){
+        walk.jump=gate.jump
+        // A timetable skip can put a train here without a warning
+        // interval. Re-form an interrupted group on the approaches.
+        if(gate.closed&&walkers.some(inside))for(const p of walkers){
+          p.progress=p.start
+          p.speed=0
+        }
+      }
+      for(let i=0;i<walkers.length;i++){
+        const p=walkers[i],next=walkers[(i+1)%walkers.length]
+        let gap=(next.progress-p.progress+length)%length-1.45
+        if(gate.stopping)for(const stop of stops)
+          if(p.progress<=stop)gap=Math.min(gap,stop-p.progress)
+        p.speed=gap<.02?0:Math.min(1,p.speed+1.3*dt,gap/p.pace*1.8)
+        const d=Math.min(Math.max(0,gap),p.speed*p.pace*dt)
+        p.progress=(p.progress+d)%length
+        p.step+=d*Math.PI/(.57+.11*p.pace)
+        // A walker past the stop line keeps going. Hold the gate open
+        // until their heels clear the opposite leaf.
+        if(gate.stopping&&inside(p))gate.walkBusy=true
+      }
+    }
+  }
+  // Routes advance on absolute time. On a phone, omit distant figures
+  // before doing pavement, collision and formation work for their party.
+  const crowdRadius=mobile?135:240
   let firstRider,streets,passengers,fare
   function population(withOxford){
     people.length=0
     if(withOxford)oxfordWalkers()
+    crossingWalkers()
     firstRider=people.length
     // Journey uses absolute time. A walker can be skipped for the entire
     // length of a distant route, including two metres of kerb correction.
-    const cell=128
+    const cell=mobile?64:128,pad=crowdRadius+2
     streets=spatialIndex(cell)
     let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
     for(const p of people){
       const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
-      streets.add(p.id,left-242,top-242,right+242,bottom+242)
-      minX=Math.min(minX,left-242);maxX=Math.max(maxX,right+242)
-      minZ=Math.min(minZ,top-242);maxZ=Math.max(maxZ,bottom+242)
+      streets.add(p.id,left-pad,top-pad,right+pad,bottom+pad)
+      minX=Math.min(minX,left-pad);maxX=Math.max(maxX,right+pad)
+      minZ=Math.min(minZ,top-pad);maxZ=Math.max(maxZ,bottom+pad)
     }
     // The busiest cell sets the upper bound for one frame, even if all
     // the walkers on its routes arrive together. Riders can travel anywhere.
@@ -403,6 +479,20 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     m.setPosition(0,pivot*(1-m.elements[5]),-pivot*m.elements[6])
     return m
   }
+  // Outfit parts are translated, axis-aligned scales in joint space.
+  // Write the three scaled columns and centre straight into the batch.
+  function placePart(mesh,part){
+    const {bone:m,x,y,z,w,h,d}=part
+    const index=mesh.count++,a=mesh.instanceMatrix.array,i=16*index
+    a[i]=m[0]*w;a[i+1]=m[1]*w;a[i+2]=m[2]*w;a[i+3]=0
+    a[i+4]=m[4]*h;a[i+5]=m[5]*h;a[i+6]=m[6]*h;a[i+7]=0
+    a[i+8]=m[8]*d;a[i+9]=m[9]*d;a[i+10]=m[10]*d;a[i+11]=0
+    a[i+12]=m[0]*x+m[4]*y+m[8]*z+m[12]
+    a[i+13]=m[1]*x+m[5]*y+m[9]*z+m[13]
+    a[i+14]=m[2]*x+m[6]*y+m[10]*z+m[14]
+    a[i+15]=1
+    part.color.toArray(mesh.instanceColor.array,3*index)
+  }
   function pose(p){
     const {x,y,z,gait,heading,step,distance,sit=0}=p
     const stride=Math.sin(step)*gait,beat=time+p.phase
@@ -427,14 +517,11 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       swing(shin,.86,side*stride*.36-1.52*sit)
       shin.multiply(swing(hip,.437,1.52*sit+.53*gait*Math.max(0,-side*Math.cos(step)))).premultiply(root)
     }
-    for(const part of p.parts){
-      const {b,color,matrix,joint,bone,size}=part
+    for(let i=0;i<p.parts.length;i++){
+      const part=p.parts[i],{b,joint,size}=part
       if(size*1000<distance)continue
       if(joint===5&&!rain||joint===4&&sit>.56||joint===7&&sit<=.56)continue
-      const mesh=b.small&&size<p.small?b.small.mesh:b.mesh
-      const index=mesh.count++
-      mesh.setMatrixAt(index,local.multiplyMatrices(bone,matrix))
-      mesh.setColorAt(index,color)
+      placePart(b.small&&size<p.small?b.small.mesh:b.mesh,part)
     }
   }
 
@@ -672,9 +759,9 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   }
   // Kerb yielding and birds both need nearby positions, including walkers
   // behind the camera. Keep these independent of visibility and audio.
-  // Include the far end of a street viewed from above. Keep the sweep
-  // within the 100 m radius of the corrected pavement samples.
-  const interactionRange=90
+  // Keep the full approach to shop doors (48 m) in the phone's local
+  // simulation. Beyond it walkers still follow the timed pavement route.
+  const interactionRange=mobile?52:90
   const crossing=[],near=[],localPeople=[]
   const byX=(a,b)=>a.baseX-b.baseX||a.id-b.id
   function disturbance(x,y,z){
@@ -697,6 +784,16 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     frame++
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    // Test the uncorrected route once per party, before surveying any
+    // paving. Leave room for kerb shifts, companions and umbrellas. People
+    // behind the eye can still yield to traffic and cast lamp shadows.
+    function outsideCrowd(at,d2){
+      if(d2>(crowdRadius+1)**2)return true
+      if(!mobile||lamps.length||d2<(interactionRange+6)**2)return false
+      bounds.center.set(at.x,elevation(at.x,at.z)+.94,at.z)
+      bounds.radius=7
+      return !view.intersectsSphere(bounds)||hidden&&hidden(bounds)
+    }
     // Use the coarser smooth sphere only for parts under three pixels
     // across. Include perspective stretch at the sides of a wide view.
     const focal=.5*pixels*camera.projectionMatrix.elements[5]
@@ -722,11 +819,16 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     for(let i=0;eye.y<=260&&i<nearby.length+passengers.length;i++){
       const p=i<nearby.length?people[nearby[i]]:passengers[i-nearby.length]
       const lead=leader(p)
-      if(!p.passenger&&air.night.value&&(p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
+      if(!p.passenger&&p.progress===undefined&&air.night.value&&
+        (p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
       if(p===fare&&!carts.cabs.outside)continue
       let state=p
       if(p.passenger)state=p===fare?cabPassenger():riders[p.id-firstRider]
-      else if(p.visit){
+      else if(p.progress!==undefined){
+        state=p.route.at(p.progress)
+        state.phase=p.step
+        state.gait=1
+      }else if(p.visit){
         state=p.visit.state
         if(!state)continue
       }else if(p.slot)state=p.party.state
@@ -736,18 +838,19 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
         // Queueing slows travel, never the clock for a stopped turn.
         if(p.motion!==0)p.delay+=(1-p.speed)*dt
         p.target=1
-        state=journey(p,time-p.delay,eye)
+        state=journey(p,time-p.delay,eye,outsideCrowd)
         if(p.party)p.party.state=state
       }
       p.yielding=false
-      if(p.passenger&&state.hidden)continue
-      if((eye.x-state.x)**2+(eye.z-state.z)**2>240**2)continue
+      if(!state||p.passenger&&state.hidden)continue
+      const d2=(eye.x-state.x)**2+(eye.z-state.z)**2
+      if(d2>crowdRadius**2)continue
       p.x=state.x;p.z=state.z;p.heading=state.heading
       p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
       p.motion=p.route?lead.pace*state.gait:0
       p.gait=lead.speed*(state.gait??0)
       p.step=p.passenger?state.step:(state.phase??0)+p.slot*1.73
-      p.onPaving=p.route?.onFootway?.(p.x,p.z)
+      if(!p.slot&&d2<interactionRange**2)p.onPaving=p.route?.onFootway?.(p.x,p.z)
       p.bypass=state.bypass
       if(p.party)formation(p,state,eye,dt)
       if(p.passenger){
@@ -755,11 +858,14 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
         p.sit=state.sit
         p.talking=state.sit>.9
       }else if(p.visit)p.y=state.y
-      else if(p.route||p.y===undefined)p.y=elevation(p.x,p.z)
+      else if(p.route||p.y===undefined){
+        p.groundX=p.x;p.groundZ=p.z
+        p.y=elevation(p.x,p.z)
+      }
       bounds.center.set(p.x,p.y+.94,p.z)
       p.distance=eye.distanceTo(bounds.center)
-      if(p.distance>240)continue
-      if(!p.passenger&&p.distance<interactionRange){
+      if(p.distance>crowdRadius)continue
+      if(!p.passenger&&p.progress===undefined&&p.distance<interactionRange){
         p.tracked=p.lastFrame===frame-1
         p.baseX=p.tracked?p.lastX:p.x
         p.baseZ=p.tracked?p.lastZ:p.z
@@ -781,7 +887,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     separate(near,dt)
     for(const p of localPeople){
       if(p.route&&!p.visit&&p.distance<interactionRange){
-        p.y=elevation(p.x,p.z)
+        if(p.x!==p.groundX||p.z!==p.groundZ)p.y=elevation(p.x,p.z)
         crossing.push(p)
       }
       if(p!==fare&&p.distance<31&&street){
@@ -820,5 +926,5 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     return casters
   }
   const walkingRoutes=()=>new Set(people.map(p=>p.route).filter(Boolean))
-  return {animate,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
+  return {animate,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
 }

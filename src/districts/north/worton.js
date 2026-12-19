@@ -1,4 +1,3 @@
-import {site} from '../../core/site.js'
 import {broadleaf,tree,willow} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {run,face,sash,opening,door,stack,pediment,trim,iron,slate,oak,pi,sides} from '../central/highSouthStone.js'
@@ -10,7 +9,6 @@ export const wortonViews=[
   ['Worton',-4791,-4843,55,5],
   ['Old Rectory, Worton',-4812,-4840,305,6],
   ['Rectory Farm, Worton',-4605,-4918,48,7],
-  ['Kidlington Crossing',-2525,-5830,45,2],
   ['Yarnton Road Bridge',-4215,-5138.8,113,-9],
   ['Burleigh Farm',-6000,-6458,255,5],
   ['Bladon Heath',-4885,-7241,282,0],
@@ -135,35 +133,8 @@ function millBridge(){
   for(let i=0;i<7;i++)f.box(0,y-.63-i*.259,1.58,2.56,.25,.18,'#665039')
 }
 
-// SP 48 11–13. Two named crossings north of the turnpike, then
-// the farm lane over the Witney branch. Show the leaves folded onto
-// the verges. Gate patterns and paint inferred, train paths unchanged.
-function levelGates(a,b,angle,width,reach){
-  const white='#e1dac3'
-  for(const k of sides){
-    const x=k*reach
-    const f=site(0,0,a+x*Math.cos(angle),b+x*Math.sin(angle),angle)
-    const z=k*(width/2+.72),end=width-.13
-    for(const j of sides){
-      f.box(0,.62,z*j,.25,2.36,.25,white)
-      f.box(0,1.74,z*j,.29,.091,.29,iron)
-      f.obstacle(0,z*j,.26,.26)
-    }
-    for(const u of [.22,end])f.box(k*u,.85,z,.118,1.32,.137,white)
-    for(const y of [.27,.6,.93,1.26])f.box(k*width/2,y,z,width,.089,.083,white)
-    f.beam(k*.22,.23,z,k*end,1.34,z,.086,white)
-    f.beam(k*.22,1.34,z,k*end,.23,z,.086,white)
-    f.cyl(k*width/2,.84,z,.235,.235,.112,'#a7392b',15,0,pi/2)
-    f.obstacle(k*width/2,z,width,.16)
-  }
-}
-
 export function worton(g){
   bladonHeath(g)
-  levelGates(-2484,-6627,-.35,5.7,8.4)
-  levelGates(-2499,-5855,-.708,5.23,10.1)
-  levelGates(-2506,-5528,.73,7.84,12.1)
-  levelGates(-5126,-3899,.84,2.94,6.9)
   village(g)
   burleigh(g)
   millBridge()

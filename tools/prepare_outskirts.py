@@ -44,7 +44,7 @@ def fetch(pair):
             sleep(n+1)
 
 def inset(name,x,y,w,h,scale):
-    target=MAPS if name in ('burford','curbridge','minsterlovell','swinbrook','asthall','burfordroad','abingdon','abconnection','boarshill','newbridge','standlake','bampton','southmoor','yarnton','cassington','begbroke','worton','cassbridges','kidlingtonvillage','kidlingtonstation','woodeaton','elsfield','oldheadington','quarry','shotover','garsington','garsingtonvillage','shotoverpark','wheatley','foresthill','horspath','iffley','cowley','eynshammill','hanboroughmill','evenlode','eynsham','freeland','northleigh','hanborough','churchhanborough','osney','southhinksey','grandpont','headington','botley','northward','wolvercot','godstow','summertown','bladon','thrupp','blenheimwest','blenheimnorth','blenheim','witney','towerhill','ducklington','woodgreen','crawley') else cache
+    target=MAPS if name in ('burford','curbridge','minsterlovell','swinbrook','asthall','burfordroad','abingdon','abconnection','boarshill','newbridge','standlake','bampton','southmoor','yarnton','cassington','begbroke','worton','cassbridges','kidlingtonvillage','kidlingtonstation','woodeaton','elsfield','oldheadington','quarry','shotover','garsington','garsingtonvillage','shotoverpark','wheatley','foresthill','horspath','iffley','cowley','hanboroughvale','cassingtonvale','eynshammill','hanboroughmill','evenlode','eynsham','freeland','northleigh','hanborough','churchhanborough','osney','southhinksey','grandpont','headington','botley','northward','wolvercot','godstow','summertown','bladon','thrupp','blenheimwest','blenheimnorth','blenheim','witney','towerhill','ducklington','woodgreen','crawley') else cache
     output=target/(name+'.webp')
     if target==cache and output.exists(): return
     a,b=pixel(x,y)
@@ -95,6 +95,8 @@ if __name__=='__main__':
     inset('iffley',1200,800,1400,3200,2)
     inset('cowley',1850,600,2900,3150,2)
     inset('quarry',2950,-1500,2550,2100,2)
+    inset('hanboroughvale',-8700,-7750,3500,2200,2)
+    inset('cassingtonvale',-9050,-5550,3850,2200,2)
     inset('eynshammill',-7410,-4540,450,450,3)
     inset('hanboroughmill',-7390,-7520,400,450,3)
     inset('evenlode',-7250,-8150,650,750,3)

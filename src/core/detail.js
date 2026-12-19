@@ -1,7 +1,7 @@
 import {buildingChunks} from './chunks.js'
 import * as T from 'three'
 import {mobile} from './device.js'
-import {visibleInstances} from './visible.js'
+import {clipSphere,visibleInstances} from './visible.js'
 import {occlusion} from './occlusion.js'
 import {visiblePlants} from '../landscape/trees.js'
 import {heightAt,groundDetail,groundRange,terrainRevision} from '../landscape/terrain.js'
@@ -101,7 +101,7 @@ export function sceneDetail(scene,surfaces){
         front=new T.Plane(new T.Vector3(0,0,1)).applyMatrix4(mesh.matrixWorld)
       const stream=mobile&&levels&&boxes.register(mesh)
       const plant=mobile&&(mesh.userData.plant||mesh.userData.field)
-      register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,plant,inside:false,shape:mesh.geometry,fine:levels&&fineShape(mesh.geometry)})
+      register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,plant,edges:0,shape:mesh.geometry,fine:levels&&fineShape(mesh.geometry)})
     }
   }
   function* attach(root,pending){
@@ -168,9 +168,11 @@ export function sceneDetail(scene,surfaces){
       // Tiles arrive independently. Distant additions and close-up
       // fittings cannot change the current street's occlusion index.
       if(walls&&cell.reach>800&&cell.bounds.distanceToPoint(wallOrigin)<=wallRadius)walls=null
-      if(!surfaces||!pending||!coverage(cell.bounds))continue
+      if(!surfaces||!pending)continue
+      const edges=clipSphere(view,cell.bounds)
+      if(edges<0)continue
       for(const {sphere,levels,fixed} of cell.items){
-        if(!coverage(sphere))continue
+        if(edges&&clipSphere(view,sphere,edges)<0)continue
         if(!fixed){
           const distance=Math.max(0,nearest(last,sphere))
           const optical=distance*lastFog
@@ -204,31 +206,29 @@ export function sceneDetail(scene,surfaces){
   }
   const last=new T.Vector3(Infinity,Infinity,Infinity)
   const view=new T.Frustum(),projection=new T.Matrix4()
-  // A batch fully inside the view needs no further clipping of its
-  // individual runs. This is common looking down across whole streets.
-  function coverage({center,radius}){
-    let result=2
-    for(let i=0;i<6;i++){
-      const d=view.planes[i].distanceToPoint(center)
-      if(d< -radius)return 0
-      if(d<radius)result=1
-    }
-    return result
-  }
   const hidden=sphere=>walls.test(last,sphere,sphere.center.y-sphere.radius,sphere.center.y+sphere.radius)
   // Cache a conservative colour list, never a rendered frame. Walking
   // admits a small step in any direction. While turning or above the roofs,
   // cover a short segment of the expected arc.
   const facing=new T.Quaternion(),forward=new T.Vector3(),lens=new T.Matrix4(),clip=new T.Matrix4()
   const prior=new T.Vector3(),attitude=new T.Quaternion(),step=new T.Vector3()
-  const path=new T.Line3(),closest=new T.Vector3(),midpoint=new T.Matrix4()
+  const midpoint=new T.Matrix4()
+  let inverseLengthSq=0
+  // The same projected camera path serves all the distance tests for this view.
+  function pathDistanceSq(eye,point){
+    let x=point.x-eye.x,y=point.y-eye.y,z=point.z-eye.z
+    if(inverseLengthSq){
+      const t=Math.min(1,Math.max(0,(x*step.x+y*step.y+z*step.z)*inverseLengthSq))
+      x-=t*step.x
+      y-=t*step.y
+      z-=t*step.z
+    }
+    return x*x+y*y+z*z
+  }
   let lastScale,lastRange,lastFog,lastNear,lastZoom,cull,radius=0,lift=0,turn=0,drift=0,arc=false
   function covers(eye,rotation){
     if(!radius||Math.abs(eye.y-last.y)>lift||eye.distanceToSquared(last)>radius*radius)return false
-    if(arc&&radius>drift){
-      path.closestPointToPoint(eye,true,closest)
-      if(eye.distanceToSquared(closest)>drift*drift)return false
-    }
+    if(inverseLengthSq&&pathDistanceSq(last,eye)>drift*drift)return false
     return facing.angleTo(rotation)<=turn
   }
   function setView(camera,diagonal,moving,same,far){
@@ -243,6 +243,7 @@ export function sceneDetail(scene,surfaces){
     lift=moving?.05:0
     turn=moving?.042:0
     facing.copy(rotation)
+    inverseLengthSq=0
     if(arc&&moving){
       // Bound both the sweep and its length. In a steady orbit each
       // step turns by another angle relative to the last measured step.
@@ -256,8 +257,7 @@ export function sceneDetail(scene,surfaces){
       // Use the full 3D segment for climbs and descents. The wall test
       // needs the vertical extent as well as its horizontal allowance.
       if(climbing)lift=Math.abs(step.y)+drift
-      path.start.copy(eye)
-      path.end.addVectors(eye,step)
+      if(distance)inverseLengthSq=1/step.lengthSq()
       facing.slerp(attitude,-.5*steps)
       turn=facing.angleTo(rotation)+.0015
       midpoint.makeRotationFromQuaternion(facing).setPosition(eye).invert()
@@ -283,11 +283,7 @@ export function sceneDetail(scene,surfaces){
   // A wide orbit can move tens of metres sideways without coming any
   // closer to its target. Only the lateral allowance then affects LOD.
   function nearest(eye,sphere){
-    if(arc&&radius>drift){
-      path.closestPointToPoint(sphere.center,true,closest)
-      return sphere.distanceToPoint(closest)-drift
-    }
-    return sphere.distanceToPoint(eye)-radius
+    return Math.sqrt(pathDistanceSq(eye,sphere.center))-sphere.radius-(inverseLengthSq?drift:radius)
   }
   // Perches need the surrounding roofs even when the camera faces away.
   // Share the existing world-space bounds without changing the draw list.
@@ -457,10 +453,10 @@ export function sceneDetail(scene,surfaces){
     const skyline=mobile&&near&&range===1
     const focal=pixels*camera.projectionMatrix.elements[5]
     for(const cell of allCells){
-      const cover=near||shadowView?coverage(cell.bounds):2
-      const depth=cover&&skyline?Math.max(0,nearest(eye,cell.bounds)):0
+      const cover=near||shadowView?clipSphere(view,cell.bounds):0
+      const depth=cover>=0&&skyline?Math.max(0,nearest(eye,cell.bounds)):0
       const optical=depth*fog
-      const active=cover!==0&&depth*scale*(1+optical*optical)<=cell.reach&&
+      const active=cover>=0&&depth*scale*(1+optical*optical)<=cell.reach&&
         !(cull&&walls.hidden(eye,cell.bounds,cell.low,cell.high))
       if(!active&&!cell.active)continue
       if(active!==cell.active)for(const group of cell.groups)group.visible=active
@@ -471,11 +467,11 @@ export function sceneDetail(scene,surfaces){
         mesh.visible=false
         if(item.chunk&&!item.chunk.loaded)continue
         if(!active||shadowView&&!mesh.castShadow)continue
-        if(sphere.radius<minimumRadius&&!item.plant)continue
+        if((mesh.userData.featureRadius??sphere.radius)<minimumRadius&&!item.plant)continue
         if(mesh.userData.horizonShape)mesh.geometry=nearest(eye,sphere)*landScale>750?mesh.userData.horizonShape:item.shape
-        const span=cover===2?2:coverage(sphere)
-        if(!span)continue
-        if(near&&item.bounds&&!view.intersectsBox(item.bounds))continue
+        const edges=cover&&clipSphere(view,sphere,cover)
+        if(edges<0)continue
+        if(edges&&near&&item.bounds&&!view.intersectsBox(item.bounds))continue
         if(near&&item.front&&item.front.distanceToPoint(eye)<-.01-radius)continue
         if(!item.fixed){
           const metres=nearest(eye,sphere)
@@ -493,7 +489,7 @@ export function sceneDetail(scene,surfaces){
         }
         mesh.visible=!cull||!walls.hidden(eye,sphere,item.low,item.high)
         if(!mesh.visible)continue
-        item.inside=span===2&&!cull
+        item.edges=edges
         if(mesh.userData.sign&&mesh.userData.lazyTexture)signs.add(item)
         if(item.plant&&near&&range<=1)plants.add(item,camera,view,cull&&walls,radius)
         if(item.stream){
@@ -511,8 +507,8 @@ export function sceneDetail(scene,surfaces){
     for(const tile of visibleGround(pass&&eye,landScale)){
       if(tile.revision!==tile.mesh.userData.revision)updateBounds(tile)
       const {mesh,levels,sphere,low,high}=tile
-      const cover=coverage(sphere)
-      mesh.visible=cover!==0&&!(cull&&walls.hidden(eye,sphere,low,high))
+      const cover=clipSphere(view,sphere)
+      mesh.visible=cover>=0&&!(cull&&walls.hidden(eye,sphere,low,high))
       if(!mesh.visible)continue
       if(pass&&(mesh.parent.userData.horizonOnly||nearest(eye,sphere)*landScale>=2300)){
         const horizon=levels.at(-1)
@@ -524,10 +520,10 @@ export function sceneDetail(scene,surfaces){
       if(mesh.userData.prepare){
         mesh.userData.prepare()
         updateBounds(tile)
-        if(!coverage(sphere)){mesh.visible=false;continue}
+        if(clipSphere(view,sphere)<0){mesh.visible=false;continue}
       }
       const d=nearest(eye,sphere)*landScale
-      groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover===1||cull)&&view,cull&&walls,eye)
+      groundDetail(mesh,levels,d<480?0:d<1100?1:d<2300?2:3,(cover||cull)&&view,cull&&walls,eye)
       touchGround(mesh)
       pass?.include(mesh)
     }
