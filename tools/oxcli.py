@@ -192,6 +192,10 @@ def metrics(data, box, rows):
 
 def run(args):
     op = args.command
+    if op == "archive":
+        from oxarchive import archive
+
+        return [archive(url, offline=args.offline, refresh=args.refresh) for url in args.urls]
     live = Session()
     if op in ("status", "stop"):
         return live.command(op)

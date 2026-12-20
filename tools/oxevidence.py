@@ -1,6 +1,7 @@
 """Search local Oxford source notes and historical documents, retaining their locators."""
 
 import html
+import json
 import os
 import re
 import shutil
@@ -11,6 +12,7 @@ import zipfile
 from contextlib import closing
 from pathlib import Path
 
+from oxarchive import LIBRARY
 from paths import ROOT
 
 INDEX = ROOT / ".cache" / "evidence.sqlite"
@@ -23,6 +25,14 @@ def _files(roots, ocr):
     suffixes = TEXT | {".zip", ".pdf"} | (IMAGES if ocr else set())
     if isinstance(roots, (str, Path)):
         roots = [roots]
+    if LIBRARY.is_dir():
+        for locator in LIBRARY.glob("*/*/source.json"):
+            folder = locator.parent
+            source = folder / json.loads(locator.read_text())["file"]
+            if source.suffix == ".html":
+                source = folder / "text.txt"
+            if source.is_file() and source.suffix in suffixes:
+                yield source
     for root in [ROOT / "src", ROOT / "research_material", *roots]:
         root = Path(root).expanduser().resolve(strict=True)
         if root.is_file():
@@ -195,6 +205,9 @@ def evidence(query, *, roots=(), aliases=(), limit=10, years=None, ocr=False, re
                 years[0] <= int(y) <= years[1] for y in re.findall(r"\b[12]\d{3}\b", hit["excerpt"])
             ):
                 continue
+            path = Path(hit["path"])
+            if path.is_relative_to(LIBRARY) and (path.parent / "source.json").exists():
+                hit["url"] = json.loads((path.parent / "source.json").read_text())["url"]
             results.append(hit)
             if len(results) == limit:
                 break

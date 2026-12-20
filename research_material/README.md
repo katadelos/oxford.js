@@ -2,6 +2,12 @@
 
 Start with the street, the side of the street and the two nearest junctions. Trace the plot, date the building, then identify the occupier. Each step answers a different question.
 
+## Private references
+
+Use `./oxford archive URL [URL ...]` for individual public pages, images and PDFs. It reuses existing copies in `../oxford-reference` beside the checkout. Each directory holds the original and a `source.json` with the URL and retrieval date. For HTML, it also holds `text.txt` and lists linked pages and images in the metadata. Only the requested URLs are fetched. Use `--offline` to locate saved files and `--refresh` to replace them.
+
+`./oxford evidence "Colin Lunn"` searches the library with the project notes and returns source links. Use `--ocr` for scanned material. Keep originals, extracts and images outside the repository and both viewer builds.
+
 ## Maps and plot boundaries
 
 | Source | How to use it |

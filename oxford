@@ -13,6 +13,11 @@ from oxcli import run
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("archive", help="save or reuse explicit source URLs in ../oxford-reference")
+    p.add_argument("urls", nargs="+", metavar="URL")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--refresh", action="store_true", help="replace the saved copy")
+    group.add_argument("--offline", action="store_true", help="only locate existing copies")
     for op in ("start", "stop", "status"):
         commands.add_parser(op, help=f"{op} the local survey server")
     p = commands.add_parser("reload", help="rebuild loaded scene and survey cache")
