@@ -46,6 +46,11 @@ let compiler,terrain
 async function bundle(entry,prebuilt=false){
   const result=await build({
     absWorkingDir:root,entryPoints:[entry],alias:{three:'./lib/three.module.min.js'},
+    plugins:[{name:'people',setup(ctx){
+      ctx.onLoad({filter:/\/activity\/people\/assets\.js$/},async()=>({
+        contents:(await import('../src/activity/people/assets.js')).default,loader:'binary'
+      }))
+    }}],
     bundle:true,format:'esm',write:false,metafile:true,minify:entry==='src/app.js',
     define:{'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
   })

@@ -71,7 +71,7 @@ export function airship(scene,camera){
     const yaw=Math.PI/2-group.rotation.y+look
     camera.rotation.set(tilt,-yaw,0,'YXZ')
     camera.position.copy(seat).applyMatrix4(group.matrixWorld)
-    patron.ride(camera.position,group.rotation.y-Math.PI/2,!external)
+    patron.ride(camera.position,group.rotation.y+Math.PI/2,!external)
     if(external){
       // Fit the entire hull across the narrower axis. A wider lens on a
       // phone keeps the camera close enough to see through winter fog.

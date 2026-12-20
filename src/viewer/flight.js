@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {aerialScrew,deckHeight,topSpeed} from '../activity/aerialScrew.js'
+import {controls} from '../activity/people/rig.js'
 import {angle} from '../survey/southRoads.js'
 import {heightAt,viewX,viewZ} from '../landscape/terrain.js'
 
@@ -87,11 +88,11 @@ export function skyline(nearby){
 
 export function flight(scene,camera,free,elevation,touch,roof,crowded){
   const machine=aerialScrew()
-  const {frame,head,card,animate}=machine
+  const {frame,card,animate}=machine
   frame.visible=false
   scene.add(frame)
   const position=frame.position,velocity=new T.Vector3(),thrust=new T.Vector3()
-  const eye=new T.Vector3(-.62,1.615,-.155)
+  const eye=new T.Vector3(controls.centre,1.59,-.173)
   const readout=document.querySelector('#instruments'),view=document.querySelector('#viewpoint')
   const action=document.querySelector('#mode')
   const motion={spin:0,phase:0,travel:0,pilot:false}
@@ -121,7 +122,6 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     camera.fov=inside?82:54
     camera.near=inside?.045:.23
     camera.updateProjectionMatrix()
-    head.visible=!on
     view.querySelector('span').textContent=on?'Chase view':'Pilot view'
     view.title=on?'Chase view (C)':'Pilot view · The Patron (C)'
     view.setAttribute('aria-label',view.title)

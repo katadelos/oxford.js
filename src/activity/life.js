@@ -2,6 +2,8 @@ import {squareStreets} from '../districts/west/ebbes.js'
 import {estateStreets} from '../districts/west/botley.js'
 import {matches} from './cricket.js'
 import {contactShadows,nextInstance} from './figures.js'
+import {crowd} from './people/crowd.js'
+import {character,civilian,vendor as shopkeeper} from './people/palette.js'
 import {punts} from './punts.js'
 import {taunt} from './taunt.js'
 import {quads} from './quads.js'
@@ -46,124 +48,19 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
     new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
     .map(geometry=>({geometry}))
-  const coats=['#423934','#2c3441','#776454','#373739','#5d443a','#3c423d','#696968','#414d58']
-  const gowns=['#5a3036','#3c5452','#534357','#334357','#6d5033','#7f4242','#425542','#675777']
-  const hair=['#583826','#31231e','#765339','#3e2c21','#918474','#b6afa5','#974e31']
-  const skin=['#c69272','#bc8664','#d3a485','#b78260','#95654b','#704a38']
-  const shirts=['#dfd4bc','#b7bdc5','#dbbdab','#b9b092']
-  const bands=['#68343b','#383544','#b69156','#394c4a']
-  const linen='#e5d9bc', black='#252222'
-  const root=new THREE.Matrix4(),head=new THREE.Matrix4(),skirt=new THREE.Matrix4()
-  const limbs=[-1,1].map(side=>({side,arm:new THREE.Matrix4(),thigh:new THREE.Matrix4(),shin:new THREE.Matrix4()}))
-  const bones={0:root,3:head,4:skirt,5:root,7:root}
-  for(const {side,arm,thigh,shin} of limbs){
-    bones[side]=arm
-    bones[side*2]=thigh
-    bones[side*6]=shin
-  }
-  // Share a bounded wardrobe across the city. Choose clothing independently
-  // of the walker's speed, position in a party and which way they travel.
-  const people=[],outfits=new Map()
-  function person(x,z,heading,vendor=false,route=null,place=0,market=false,passenger=false,party=null){
-    const id=people.length,style=(id*37+Math.floor(id/17)*13)%120
-    const seed=Math.imul(style+1,0x9e3779b1)>>>0
-    const lady=style%5<2,scholar=!vendor&&style%10===9
-    const casework=!passenger&&!vendor&&!scholar&&(seed>>8&3)===0
-    const key=[style,vendor,passenger,!!route,market].join()
-    const parts=outfits.get(key)??[]
+  const people=[],root=new THREE.Matrix4()
+  function person(x,z,heading,vendor=false,route=null,place=0,market=false,party=null){
+    const actor=character(people.length,vendor?shopkeeper:civilian)
+    const {id,seed,scholar}=actor
+    const casework=!vendor&&!scholar&&(seed>>8&3)===0
     const pace=.78+.075*((seed>>>16)%13),wait=1.5+.42*(id*13%6)
+    if(party&&id===party.id)party.pace=pace
     const run=route?(route.length-2)/pace:0
     const offset=route?(place>=.5?run+.8+wait:0)+.4+(place*2%1)*run:0
     const umbrella=route&&!market&&!casework&&(seed>>14&3)!==0
     const slot=party?id-party.id:0
-    people.push({id,x,z,heading,route,pace,wait,offset,parts,market,lady,umbrella:umbrella&&!slot,casework,passenger,
-      party,slot,delay:0,speed:1,target:1,yielding:false,build:.89+.034*(seed>>20&7),
-      scale:(lady?.87:.93)+(id*7%11)*.014,phase:id*2.39,talking:!route})
-    if(parts.length)return
-    outfits.set(key,parts)
-    const suit=scholar?'#24232a':vendor?'#60707b':(lady?gowns:coats)[seed>>3&7]
-    const blouse=lady&&!vendor&&(seed&2),top=blouse?shirts[seed>>10&3]:suit
-    const cap=!vendor&&!lady&&(seed>>12&3)===0,boater=!vendor&&!cap&&(seed>>24&3)===0
-    const hat=vendor?linen:boater?'#d5b880':lady?gowns[seed>>16&7]:cap?suit:black
-    const band=bands[seed>>22&3],trousers=coats[seed>>6&7]
-    const face=skin[(seed>>>17)%skin.length],locks=hair[(seed>>>10)%hair.length]
-    function part(type,c,x,y,z,w,h,d,joint=0){
-      if(!joint&&y>1.49)joint=3
-      const b=batches[type]
-      parts.push({b,color:new THREE.Color(c),x,y,z,w,h,d,joint,bone:bones[joint].elements,size:Math.max(w,h,d)})
-    }
-    const oval=(...a)=>part(0,...a), tube=(...a)=>part(1,...a)
-    oval(top,0,1.19,0,.21,.341,.155)
-    oval(top,0,1.34,0,.246,.136,.146)
-    if(lady){
-      part(2,suit,0,.563,0,.353,.89,.313,4)
-      tube(hat,0,.155,0,.351,.044,.314,4)
-      tube(black,0,1,0,.188,.064,.153)
-      if(passenger){
-        oval(suit,0,.82,.135,.28,.139,.307,7)
-        part(2,suit,0,.623,.389,.287,.492,.156,7)
-        tube(hat,0,.401,.389,.282,.041,.148,7)
-      }
-    }else if(!passenger&&!vendor&&!scholar&&(seed>>26&3)===0)
-      part(2,suit,0,.768,0,.285,.65,.227)
-    else part(2,suit,0,.9,0,.235,.302,.184)
-    if(vendor){
-      part(3,linen,0,.924,.179,.33,.71,.041)
-      part(3,linen,0,1.32,.152,.214,.145,.024)
-    }else{
-      oval(linen,0,1.366,.123,.082,.104,.037)
-      oval(band,0,1.393,.164,.061,.026,.019)
-      for(const y of [1.08,1.16,1.24])oval('#ae9263',0,y,.155,.013,.013,.012)
-    }
-    if(scholar)part(2,'#222128',0,.948,-.124,.287,.93,.155)
-    if(casework){
-      part(3,'#6b3e26',.315,.544,.08,.144,.32,.46,-1)
-      for(const k of [-1,1])part(3,'#39281c',.315,.544,.08+k*.136,.155,.33,.023,-1)
-      part(3,'#30231a',.294,.746,.08,.039,.119,.122,-1)
-    }
-    if(umbrella){
-      tube('#654331',.26,1.444,.17,.012,1.31,.012,5)
-      part(4,seed&1?'#36343b':'#253a40',.26,2.004,.17,.651,.252,.651,5)
-      tube('#473228',.26,2.157,.17,.019,.096,.019,5)
-    }
-    tube(linen,0,1.457,0,.101,.094,.094)
-    oval(face,0,1.594,.02,.114,.151,.124)
-    oval(locks,0,1.644,-.024,.123,.123,.118)
-    oval(face,0,1.583,.143,.017,.026,.026)
-    for(const d of [-1,1]){
-      oval(black,d*.046,1.614,.135,.009,.007,.005)
-      oval(face,d*.113,1.589,.009,.02,.032,.021)
-      const leg=d*2, arm=-d
-      if(!lady){
-        tube(trousers,d*.104,.628,0,.086,.446,.082,leg)
-        tube(trousers,d*.104,.255,0,.079,.412,.079,d*6)
-      }
-      oval(black,d*.104,.073,.064,.086,.068,.155,d*6)
-      oval(top,d*.243,1.197,0,.081,.233,.092,arm)
-      oval(top,d*.254,.938,.054,.068,.169,.075,arm)
-      oval(face,d*.255,.798,.092,.054,.089,.049,arm)
-    }
-    if(!lady&&(seed&1))oval(locks,0,1.548,.139,.066,.021,.017)
-    if(!lady&&(seed>>28&3)===0)oval(locks,0,1.495,.079,.096,.095,.084)
-    if(lady)oval(locks,0,1.576,-.131,.085,.089,.079)
-    if(scholar){
-      tube(black,0,1.747,0,.128,.115,.122)
-      part(3,black,0,1.807,0,.329,.017,.329)
-      tube('#b79861',-.164,1.741,.025,.009,.149,.009)
-      return
-    }
-    if(cap){
-      oval(hat,0,1.719,0,.154,.066,.166)
-      oval(hat,0,1.689,.103,.124,.017,.102)
-      return
-    }
-    const brim=vendor?.137:lady?.195+.024*(seed>>18&3):boater?.206:.173
-    tube(hat,0,1.697,0,brim,.024,brim)
-    if(boater)tube(hat,0,1.754,0,.136,.104,.141)
-    else if(!vendor&&!lady&&(seed>>10&1))tube(hat,0,1.784,0,.132,.174,.136)
-    else oval(hat,0,1.72,0,.133,.089,.14)
-    tube(band,0,1.725,0,.138,.033,.144)
-    if(lady)oval(shirts[seed>>25&3],.119,1.749,.07,.045,.043,.044)
+    people.push({...actor,x,z,heading,route,pace,wait,offset,market,umbrella:umbrella&&!slot,casework,
+      party,slot,delay:0,speed:1,target:1,yielding:false,talking:!route})
   }
   function inMarket(x,z,heading,vendor=false){
     person(...world(...marketGrid(x,z)),heading-marketAngle-angle,vendor,null,0,true)
@@ -192,7 +89,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
         const place=(j+size*.5+spread+jitter)/n
         // Alternate parties, including after pairs. Start on the moving
         // part of the journey so slow turns don't collect the end slots.
-        for(let k=0;k<size;k++)person(...points[0],0,false,route,reverse?1-place/2:place/2,market,false,party)
+        for(let k=0;k<size;k++)person(...points[0],0,false,route,reverse?1-place/2:place/2,market,party)
         reverse=!reverse
         j+=size
       }
@@ -363,12 +260,11 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   // Routes advance on absolute time. Omit distant figures before
   // doing pavement, collision and formation work for their party.
   const crowdRadius=mobile?135:240
-  let firstRider,streets,passengers,fare
+  let streets,passengers
   function population(withOxford){
     people.length=0
     if(withOxford)oxfordWalkers()
     crossingWalkers()
-    firstRider=people.length
     // Journey uses absolute time. A walker can be skipped for the entire
     // length of a distant route, including two metres of kerb correction.
     const cell=mobile?64:128,pad=crowdRadius+2
@@ -378,27 +274,20 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       streets.add(p.id,left-pad,top-pad,right+pad,bottom+pad)
     }
     streets.compact(Uint16Array)
-    for(let i=0;i<riderCount;i++)person(0,0,0,false,null,0,false,true)
-    person(0,0,0,false,null,0,false,true)
-    fare=people.at(-1)
-    passengers=people.slice(firstRider)
-    fare.scale=.93
+    passengers=Array.from({length:riderCount},(_,i)=>({
+      ...character(people.length+i),passenger:true
+    }))
   }
   population(!localWindrush)
   const play=matches(batches,air,elevation)
   const afloat=punts(group,batches)
   const photograph=taunt(batches,elevation,air)
-  const carts=traffic(batches,elevation)
+  const pedestrians=crowd(group,elevation,shade,air)
+  const carts=traffic(batches,elevation,pedestrians)
   const passes=passing(kerb,onFootway,free,carts)
   const small={geometry:new THREE.SphereGeometry(1,6,4)}
   batches[0].small=small
   batches.push(small)
-  function cabPassenger(){
-    const {cabs}=carts
-    const {x,y,z,heading,grade}=cabs.pose(),[u,,v]=cabs.seat
-    const s=Math.sin(heading),c=Math.cos(heading),dx=u-1.17*Math.sin(grade)
-    return {x:x+dx*s-v*c,y:y+.75+u*Math.sin(grade),z:z+dx*c+v*s,heading,sit:1,step:0}
-  }
   // The curved coachwork batches take one instance per carriage.
   // The common shapes include individual parts of every figure.
   const plain=new THREE.MeshLambertMaterial(),painted=new THREE.MeshLambertMaterial({vertexColors:true})
@@ -447,69 +336,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),1.35)
   const scale=new THREE.Vector3()
   const {damp,smoothstep,clamp}=THREE.MathUtils
-  let time=0,frame=0
-  // Rotation about a horizontal hinge leaves the parent's first
-  // column intact. Compose the other two directly around the pivot.
-  function swing(m,pivot,angle,parent=root){
-    const a=parent.elements,b=m.elements,c=Math.cos(angle),s=Math.sin(angle)
-    for(let i=0;i<3;i++){
-      const y=a[i+4],z=a[i+8]
-      b[i]=a[i]
-      b[i+4]=y*c+z*s
-      b[i+8]=z*c-y*s
-      b[i+12]=a[i+12]+y*(pivot*(1-c))-z*(pivot*s)
-    }
-    return m
-  }
-  // Outfit parts are translated, axis-aligned scales in joint space.
-  // Write the three scaled columns and centre straight into the batch.
-  function placePart(mesh,part){
-    const {bone:m,x,y,z,w,h,d}=part
-    const index=nextInstance(mesh),a=mesh.instanceMatrix.array,i=16*index
-    a[i]=m[0]*w;a[i+1]=m[1]*w;a[i+2]=m[2]*w;a[i+3]=0
-    a[i+4]=m[4]*h;a[i+5]=m[5]*h;a[i+6]=m[6]*h;a[i+7]=0
-    a[i+8]=m[8]*d;a[i+9]=m[9]*d;a[i+10]=m[10]*d;a[i+11]=0
-    a[i+12]=m[0]*x+m[4]*y+m[8]*z+m[12]
-    a[i+13]=m[1]*x+m[5]*y+m[9]*z+m[13]
-    a[i+14]=m[2]*x+m[6]*y+m[10]*z+m[14]
-    a[i+15]=1
-    const c=mesh.instanceColor.array,j=3*index
-    c[j]=part.color.r;c[j+1]=part.color.g;c[j+2]=part.color.b
-  }
-  function pose(p){
-    const {x,y,z,gait,heading,step,distance,sit=0}=p
-    const stride=Math.sin(step)*gait,beat=time+p.phase
-    const breath=Math.sin(beat*2.08)
-    const rain=air.wetness.value&&p.umbrella
-    const chat=p.party?(1-p.party.file)*smoothstep(Math.sin(time*.98+p.party.id),-.6,.64):0
-    const talk=p.passenger?sit>.9:p.talking||gait<.1
-    const gesture=(talk?1:.72*chat)*smoothstep(Math.sin(beat*1.39),.37,.99)
-    root.makeRotationY(heading+.045*stride).scale(scale.set(p.scale*p.build,p.scale,p.scale*p.build))
-    root.setPosition(x,y-.363*sit-.034*stride*stride+.004*(1+breath),z)
-    if(distance<60&&!p.passenger)shade(x,y,z,.49,.65,heading)
-    // Every part attached to a joint shares one transform in world space.
-    const glance=chat?chat*p.party.reverse*(p.slot===0?.57:p.slot===1?-.57:.25):0
-    head.makeRotationY(clamp(p.look+glance+.19*Math.sin(.92*beat),-.92,.92))
-    swing(head,1.46,.042*breath+.087*gesture,head).premultiply(root)
-    if(p.lady&&sit<=.56)swing(skirt,1,.084*stride)
-    for(const {side,arm,thigh,shin} of limbs){
-      const held=side<0&&(p.casework||rain)
-      swing(arm,1.34,held?(rain?-.14:.043*stride):
-        side*stride*.45-.46*sit+.027*breath-(side>0?.73:.29)*gesture)
-      if(!p.lady)swing(thigh,.86,side*stride*.18-1.52*sit)
-      if(p.lady&&distance>155)continue
-      swing(shin,.86,side*stride*.36-1.52*sit)
-      swing(shin,.437,1.52*sit+.53*gait*Math.max(0,-side*Math.cos(step)),shin)
-    }
-    for(let i=0;i<p.parts.length;i++){
-      const part=p.parts[i],{b,joint,size}=part
-      if(size*1000<distance)continue
-      if(joint===5&&!rain||joint===4&&sit>.56||joint===7&&sit<=.56)continue
-      placePart(b.small&&size<p.small?b.small.mesh:b.mesh,part)
-    }
-  }
-
-  let flyer
+  let time=0,frame=0,flyer
   function roomFor(p,x,z){
     if(flyer&&(x-flyer.x)**2+(z-flyer.z)**2<1.95**2)return false
     if(p.onPaving&&!onFootway(x,z,.1)&&!(p.passing?.road&&carts.clear(x,z,.8)))return false
@@ -749,7 +576,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   // Keep the full approach to shop doors (48 m) in the phone's local
   // simulation. Beyond it walkers still follow the timed pavement route.
   const interactionRange=mobile?52:90
-  const crossing=[],near=[],localPeople=[],visible=[]
+  const crossing=[],near=[],localPeople=[],litWalkers=[],litRiders=[],unlitRiders=[]
   const journeyPoint={},crossingPoint={}
   const candidates=[],origin=new THREE.Vector3()
   let streetCell,afterDark,refreshAt=0
@@ -781,7 +608,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   function animate(dt,camera,lamps,street,walking,riders,hidden,pixels,aircraft){
     flyer=aircraft&&aircraft.y-elevation(aircraft.x,aircraft.z)<4.6?aircraft:null
     const casters=[]
-    visible.length=0
+    litWalkers.length=0
     const eye=camera.position
     destinations.update(time,dt,eye,near,air.wetness.value,flyer)
     crossing.length=near.length=localPeople.length=0
@@ -812,6 +639,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     // Use the coarser smooth sphere only for parts under three pixels
     // across. Include perspective stretch at the sides of a wide view.
     const focal=.5*pixels*camera.projectionMatrix.elements[5]
+    pedestrians.begin(frame,time,dt,camera,focal)
     const m=camera.matrixWorldInverse.elements
     function smallRadius({center,radius},distance){
       const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
@@ -846,19 +674,17 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     // The street index retains insertion order. Companions follow their
     // leader in the same cell, so only one party's route point is live.
     let partyState
-    for(let i=0;eye.y<=260&&i<nearby.length+passengers.length;i++){
-      const p=i<nearby.length?people[nearby[i]]:passengers[i-nearby.length]
+    for(let i=0;eye.y<=260&&i<nearby.length;i++){
+      const p=people[nearby[i]]
       if(!p.slot)partyState=null
       const lead=leader(p)
-      if(refresh&&!p.passenger){
+      if(refresh){
         if(p.progress===undefined&&night&&(p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
         if(!p.route&&(p.x-eye.x)**2+(p.z-eye.z)**2>(crowdRadius+8)**2)continue
         candidates.push(p.id)
       }
-      if(p===fare&&!carts.cabs.outside)continue
       let state=p
-      if(p.passenger)state=p===fare?cabPassenger():riders[p.id-firstRider]
-      else if(p.progress!==undefined){
+      if(p.progress!==undefined){
         state=p.route.at(p.progress,crossingPoint)
         state.phase=p.step
         state.gait=1
@@ -883,14 +709,14 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
         if(p.party)partyState=state
       }
       p.yielding=false
-      if(!state||p.passenger&&state.hidden)continue
+      if(!state)continue
       const d2=(eye.x-state.x)**2+(eye.z-state.z)**2
       if(d2>crowdRadius**2)continue
       p.x=state.x;p.z=state.z;p.heading=state.heading
       p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
       p.motion=p.route?lead.pace*state.gait:0
       p.gait=lead.speed*(state.gait??0)
-      p.step=p.passenger?state.step:(state.phase??0)+p.slot*1.73
+      p.step=(state.phase??0)+p.slot*1.73
       if(!p.slot&&d2<interactionRange**2)p.onPaving=state.onPaving??p.route?.onFootway?.(p.x,p.z)
       p.bypass=state.bypass
       p.clear=state.clear&&!flyer
@@ -898,11 +724,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       // A pass can end before taking this step. Recheck a road excursion
       // under the new rules even if this point passed the formation test.
       if(p.passing?.road)p.clear=false
-      if(p.passenger){
-        p.y=state.y
-        p.sit=state.sit
-        p.talking=state.sit>.9
-      }else if(p.visit)p.y=state.y
+      if(p.visit)p.y=state.y
       else if(p.route||p.y===undefined){
         p.groundX=p.x;p.groundZ=p.z
         p.y=elevation(p.x,p.z)
@@ -910,7 +732,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       bounds.center.set(p.x,p.y+.94,p.z)
       p.distance=eye.distanceTo(bounds.center)
       if(p.distance>crowdRadius)continue
-      if(!p.passenger&&p.progress===undefined&&p.distance<interactionRange){
+      if(p.progress===undefined&&p.distance<interactionRange){
         p.tracked=p.lastFrame===frame-1
         p.baseX=p.tracked?p.lastX:p.x
         p.baseZ=p.tracked?p.lastZ:p.z
@@ -935,9 +757,10 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
         if(p.x!==p.groundX||p.z!==p.groundZ)p.y=elevation(p.x,p.z)
         crossing.push(p)
       }
-      if(p!==fare&&p.distance<31&&street){
-        const beat=Math.floor(p.step/Math.PI+.5)
-        street.person(p,p.distance,p.gait>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat)
+      pedestrians.track(p)
+      if(p.distance<31&&street){
+        const beat=Math.floor(2*p.cycle)
+        street.person(p,p.distance,p.weight>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat)
         p.lastBeat=beat
       }
       bounds.center.set(p.x,p.y+.94,p.z)
@@ -945,31 +768,78 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       const casting=lamps.some(withinLamp)
       if(casting)casters.push(bounds.center.clone())
       else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
-      p.small=casting?0:smallRadius(bounds,p.distance)/p.scale
-      if(casting||!lamps.length)pose(p)
-      else visible.push(p)
+      if(casting)litWalkers.push(p)
+      else pedestrians.pose(p)
     }
-    const unlit=carts.render(dt,eye,view,street,air.night.value,walking,shade,lamps,casters,crossing,hidden,smallRadius)
+    // Lit walkers and lit vehicles occupy one contiguous shadow range.
+    pedestrians.casters(true)
+    for(const p of litWalkers)pedestrians.pose(p)
+    litRiders.length=unlitRiders.length=0
+    for(let i=0;i<riders.length;i++){
+      const rider=riders[i]
+      if(rider.hidden)continue
+      const p=passengers[i]
+      bounds.center.set(rider.x,rider.y+.94,rider.z)
+      bounds.radius=1.35
+      const distance=eye.distanceTo(bounds.center)
+      if(distance>crowdRadius)continue
+      if(distance<31&&street){
+        const beat=Math.floor(rider.step/Math.PI)
+        p.talking=rider.sit>.9
+        p.x=rider.x;p.y=rider.y;p.z=rider.z
+        street.person(p,distance,rider.gait>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat,!rider.outside)
+        p.lastBeat=beat
+      }
+      const casting=lamps.some(withinLamp)
+      if(casting)casters.push(bounds.center.clone())
+      else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
+      p.rider=rider
+      const list=casting||!lamps.length?litRiders:unlitRiders
+      list.push(p)
+    }
+    carts.select(eye,view,street,lamps,casters,crossing,hidden,smallRadius)
     for(const p of crossing)if(p.yielding&&p.party)leader(p).yielding=true
-    // Depth draws only need the leading instances under active lamps.
-    for(const {mesh} of batches)mesh.userData.shadowCount=mesh.count
-    for(const draw of unlit)draw()
-    for(const p of visible)pose(p)
-    for(const {mesh} of batches){
-      if(!mesh.count)continue
+    advancePeople(0)
+    return casters
+  }
+  // Keep the street instances at the front of each batch. Between street
+  // ticks replace only the moving vehicles and occupants, from the same
+  // simulation step as the camera. No second set of draw calls is needed.
+  let streetShadows=0
+  function advancePeople(seconds){
+    const reuse=seconds>0
+    pedestrians.transport(seconds)
+    for(const b of batches){
+      if(reuse)b.mesh.count=b.street
+      else b.street=b.mesh.count
+    }
+    if(reuse)shadows.count=streetShadows
+    else streetShadows=shadows.count
+    for(const p of litRiders)pedestrians.passenger(p)
+    carts.render(true,shade,reuse)
+    if(!reuse){
+      for(const {mesh} of batches)mesh.userData.shadowEnd=mesh.count
+      pedestrians.casters(false)
+    }
+    carts.render(false,shade,reuse)
+    for(const p of unlitRiders)pedestrians.passenger(p)
+    pedestrians.finish(reuse)
+    for(const {mesh,street} of batches){
+      const start=reuse?street:0
+      if(mesh.count<=start)continue
       for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
         attribute.clearUpdateRanges()
-        attribute.addUpdateRange(0,mesh.count*attribute.itemSize)
+        attribute.addUpdateRange(start*attribute.itemSize,(mesh.count-start)*attribute.itemSize)
         attribute.needsUpdate=true
       }
     }
-    if(shadows.count){
+    const start=reuse?streetShadows:0
+    if(shadows.count>start){
       shadows.instanceMatrix.clearUpdateRanges()
-      shadows.instanceMatrix.addUpdateRange(0,16*shadows.count)
+      shadows.instanceMatrix.addUpdateRange(start*16,16*(shadows.count-start))
       shadows.instanceMatrix.needsUpdate=true
     }
-    return casters
   }
   const walkingRoutes=()=>new Set(people.map(p=>p.route).filter(Boolean))
-  return {animate,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
+  return {animate,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
 }

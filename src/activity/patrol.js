@@ -112,7 +112,7 @@ export function patrol(machine,ground,roof){
         path=plan(orbit,ground,roof)
       }
       craft=machine()
-      craft.frame.visible=craft.head.visible=true
+      craft.frame.visible=true
       distance=0
     }
     const {frame,card,animate}=craft

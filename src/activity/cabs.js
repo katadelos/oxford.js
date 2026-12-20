@@ -179,7 +179,7 @@ export function cabService(carts,models,elevation){
     blocked=0
     end=run
     regular=parked||offer.route?null:{route,start:start+run,name:c.name,length:route.length}
-    Object.assign(vehicle,{kind:c.kind,route,start,travel:0,pace:run?c.pace:0,odometer:c.odometer,
+    Object.assign(vehicle,{kind:c.kind,driver:c.driver,route,start,travel:0,pace:run?c.pace:0,odometer:c.odometer,
       active:true,speed:3.6,pieces:models[c.kind],body:null,overtake:null})
     state=run?'coming':'waiting'
     return true

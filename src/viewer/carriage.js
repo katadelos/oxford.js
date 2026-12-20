@@ -54,10 +54,10 @@ export function carriage(cabs,camera,free,air){
     const yaw=Math.PI-p.heading+look
     camera.rotation.set(tilt,-yaw,0,'YXZ')
     const [x,y,z]=cabs.seat
-    const bob=.014*Math.sin(cabs.vehicle.odometer*5.87)*cabs.vehicle.pace/3.6
-    const dx=x-y*Math.sin(p.grade)
-    camera.position.set(p.x+dx*s-c*z,p.y+y+x*Math.sin(p.grade)+bob,p.z+dx*c+s*z)
-    patron.ride(camera.position,p.heading-Math.PI,!cabs.outside,true,p.grade)
+    const rise=Math.sin(p.grade),run=Math.cos(p.grade)
+    const dx=x*run-y*rise
+    camera.position.set(p.x+dx*s-c*z,p.y+y*run+x*rise,p.z+dx*c+s*z)
+    patron.ride(camera.position,p.heading,!cabs.outside,true,p.grade)
     if(cabs.outside){
       target.set(p.x+1.32*s,p.y+1.39,p.z+1.32*c)
       const range=6.9/Math.min(1,camera.aspect*1.52)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
+import {controls} from './people/rig.js'
 
 // Manuscript B, f.83v, via Museo Leonardiano, Vinci, model OA 00000006
 // (1938). The linen, tapering rim, guys, mast and circular stage follow
@@ -89,76 +90,13 @@ function platform(s){
   }
   s.cyl(0,-.275,0,.24,.135,.27,iron,16)
   s.cyl(0,-.4,0,.15,.15,.05,brass,16)
-  s.beam(0,1.205,0,0,1.205,-.44,.09,oak)
-  s.cyl(0,1.205,-.44,.042,.042,2.14,ash,16,Math.PI/2)
-  for(const x of [-.86,-.38,.38,.86]){
-    s.cyl(x,1.205,-.44,.046,.046,.185,walnut,16,Math.PI/2)
-    for(const d of [-.1,.1])s.cyl(x+d,1.205,-.44,.05,.05,.025,brass,16,Math.PI/2)
+  const {height,reach,centre,span}=controls
+  s.beam(0,height,0,0,height,-reach,.09,oak)
+  s.cyl(0,height,-reach,.042,.042,2.14,ash,16,Math.PI/2)
+  for(const x of [centre-span,centre+span,-centre-span,-centre+span]){
+    s.cyl(x,height,-reach,.046,.046,.185,walnut,16,Math.PI/2)
+    for(const d of [-.1,.1])s.cyl(x+d,height,-reach,.05,.05,.025,brass,16,Math.PI/2)
   }
-}
-
-// Flying cap and leather jacket after the 1908–09 aviation postcards
-// described by the Library of Congress, Wright Papers, “The Wrights Go Public”.
-function patron(body,head,pose){
-  body.name='The Patron'
-  const seated=pose==='seated'
-  const coat=0x693820,leather=0x38221c,boots=0x261e19,wool=0x43473e,skin=0xc68b62,scarf=0xac3120
-  const s=workshop(body,true,{compact:false}),h=workshop(head,true,{compact:false})
-  for(const side of [-1,1]){
-    const x=side*.118,z=seated?-.405:.09*side
-    if(seated){
-      s.ball(x,.844,-.192,.104,.106,.282,wool)
-      s.ball(x,.828,z,.093,.105,.099,wool)
-      s.cyl(x,.637,z,.081,.062,.35,leather)
-      s.ball(x,.454,z-.052,.09,.07,.154,boots)
-    }else{
-      s.ball(x,.069,z-.045,.091,.07,.163,boots)
-      s.cyl(x,.24,z,.082,.064,.35,leather)
-      s.cyl(x,.414,z,.09,.086,.052,boots)
-      s.ball(x,.628,z*.6-.025,.106,.29,.115,wool)
-      s.ball(x,.493,z-.036,.083,.122,.099,wool)
-    }
-    s.ball(side*.219,1.323,-.051,.094,.108,.117,coat)
-    s.beam(side*.22,1.336,-.05,side*.265,1.066,-.127,.145,coat)
-    s.ball(side*.26,1.066,-.127,.08,.083,.085,coat)
-    if(pose!=='pilot'){
-      const wrist=seated?-.285:-.095
-      s.beam(side*.26,1.066,-.127,side*.164,.962,wrist,.122,coat)
-      s.ball(side*.146,.952,wrist-.03,.067,.052,.092,leather)
-      continue
-    }
-    s.beam(side*.26,1.066,-.127,side*.24,1.193,-.383,.126,coat)
-    s.ball(side*.243,1.168,-.326,.077,.079,.084,leather)
-    s.ball(side*.24,1.211,-.406,.061,.055,.072,0x533223)
-    for(let i=0;i<4;i++){
-      const finger=side*(.203+.024*i)
-      s.ball(finger,1.254,-.445,.014,.016,.047,0x603b29)
-      s.ball(finger,1.229,-.482,.014,.032,.015,0x503122)
-    }
-    s.ball(side*.193,1.214,-.425,.021,.029,.055,0x70432b)
-  }
-  s.cyl(0,.916,0,.168,.23,.267,coat,18)
-  s.ball(0,1.181,-.035,.229,.32,.165,coat)
-  s.cyl(0,1.023,0,.202,.202,.068,leather,18)
-  s.box(0,1.022,-.201,.096,.061,.019,brass)
-  for(const y of [1.1,1.19,1.28])s.ball(.046,y,-.19,.015,.015,.016,brass)
-  s.cyl(0,1.421,-.065,.158,.131,.105,leather,18)
-  s.ball(0,1.465,-.074,.147,.058,.13,scarf)
-  s.ball(-.088,1.44,.044,.06,.061,.056,scarf)
-  s.finish()
-  h.ball(0,1.594,-.09,.11,.147,.118,skin)
-  h.ball(0,1.571,-.206,.02,.03,.023,skin)
-  h.ball(0,1.545,-.198,.054,.015,.013,leather)
-  h.ball(0,1.679,-.08,.123,.093,.14,leather)
-  h.ball(0,1.674,-.187,.116,.017,.079,boots)
-  h.cyl(0,1.63,-.082,.125,.125,.034,oak,18)
-  for(const side of [-1,1]){
-    h.ball(side*.103,1.599,-.057,.027,.082,.066,leather)
-    h.ball(side*.05,1.614,-.197,.049,.043,.022,brass)
-    h.ball(side*.05,1.614,-.206,.041,.034,.022,0x283b42)
-    h.ball(side*.063,1.627,-.226,.012,.005,.003,0xb7d9df)
-  }
-  h.finish()
 }
 
 // A floating compass card turns inside a brass bowl on the crossbar.
@@ -245,52 +183,20 @@ function assemble(part){
   part.add(mesh)
 }
 
-// Anchor both passenger poses at the vehicle's first-person eye point.
-export function traveller(scene){
-  const poses=new Map()
-  let current
-  function hide(){
-    if(current)current.visible=false
-  }
-  function ride(eye,yaw,inside,seated=false,grade=0){
-    const pose=seated?'seated':'standing'
-    if(!poses.has(pose)){
-      const body=new T.Group(),head=new T.Group()
-      patron(body,head,pose)
-      assemble(body)
-      assemble(head)
-      body.add(head)
-      scene.add(body)
-      poses.set(pose,{body,head})
-    }
-    const {body,head}=poses.get(pose)
-    current=body
-    current.visible=true
-    head.visible=!inside
-    current.rotation.set(grade,yaw,0,'YXZ')
-    current.position.copy(eye)
-    current.translateY(-1.615)
-    current.translateZ(seated?.04:.155)
-  }
-  return {hide,ride}
-}
-
 export function aerialScrew(){
-  const frame=new T.Group(),rotor=new T.Group(),body=new T.Group(),head=new T.Group()
+  const frame=new T.Group(),rotor=new T.Group()
   const s=workshop(frame,true,{compact:false})
   platform(s)
   const card=compass(frame)
   s.finish()
   sail(rotor)
   rotor.rotation.y=-3.2
-  patron(body,head,'pilot')
-  for(const part of [frame,rotor,body,head])assemble(part)
-  body.position.x=-.62
-  body.add(head)
-  frame.add(rotor,body)
+  assemble(frame)
+  assemble(rotor)
+  frame.add(rotor)
   const tail=new T.Mesh(new T.PlaneGeometry(.097,.68,1,16),new T.MeshLambertMaterial({color:0xac3120,side:T.DoubleSide}))
-  tail.position.set(-.088,1.44,.052)
-  body.add(tail)
+  tail.position.set(controls.centre-.066,1.41,.028)
+  frame.add(tail)
   // The town caches static sun shadows. Don't bake a moving craft into them.
   frame.traverse(o=>o.castShadow=false)
   // Soft contact under the deck, fading out as the skids lift clear.
@@ -323,5 +229,5 @@ export function aerialScrew(){
     frame.updateMatrixWorld(true)
     return spin
   }
-  return {frame,head,card,animate}
+  return {frame,card,animate}
 }

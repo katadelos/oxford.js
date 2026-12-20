@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {seatHeight} from './people/rig.js'
 import {axle,coachwork} from './coachwork.js'
 import {grandpontRoads} from '../districts/west/grandpont.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
@@ -47,10 +48,20 @@ export function cart() {
   for(const p of [[1239.6,482.8],[1260.1,509.85],[1260.17,550.11],[1242.82,534.44],[1296.8,531.87]])lamp(...p)
 }
 
+// Cart coordinates run along +X. The character rig faces +Z. Each
+// transform locates the character on the corresponding seat cushion.
+function perch(x,top,z){
+  return new T.Matrix4().makeRotationY(Math.PI/2).setPosition(x,top-seatHeight,z)
+}
+const carrierSeat=perch(.84,1.5255,0),boxSeat=perch(1.1,1.433,.25)
 export const cabTypes={
-  hansom:{seat:[0,1.94,-.27],name:'Hansom'},
-  victoria:{seat:[-.12,1.97,-.32],name:'Victoria'},
-  brougham:{seat:[-.12,1.92,-.32],name:'Brougham'}
+  hansom:{driver:perch(-1.123,2.1055,0),seat:[0,1.94,-.27],name:'Hansom'},
+  victoria:{driver:boxSeat,seat:[-.12,1.97,-.32],name:'Victoria'},
+  brougham:{driver:boxSeat,seat:[-.12,1.92,-.32],name:'Brougham'}
+}
+
+export function driverSeat(kind){
+  return kind?cabTypes[kind].driver:carrierSeat
 }
 
 // Cross-sections along the spine or down a limb. The last two dimensions
@@ -105,9 +116,6 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
     bar(.62,.84,d*.63,3.57,1.19,d*.45,.081,passenger?iron:oak)
     bar(.56,.89,d*.61,3.23,1.04,d*.41,.042,leather)
   }
-  const dx=hansom?-1.78:passenger?.33:0
-  const dy=hansom?.58:passenger?-.07:0
-  const dz=passenger&&!hansom?.25:0
   const shade='#472b21'
   hide(s,coat,[[1.93,1.32,.108,.13],[2,1.32,.256,.245],[2.17,1.34,.369,.36],
     [2.34,1.33,.39,.387],[2.57,1.296,.35,.34],[2.82,1.242,.392,.374],
@@ -163,56 +171,7 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
     bar(4.13,1.698,d*.155,4.36,1.901,d*.094,.043,leather)
     ball(4.24,1.703,d*.169,.043,.044,.02,brass)
     bar(4.24,1.7,d*.18,3.45,1.56,d*.34,.018,leather)
-    if(!passenger)bar(3.45,1.56,d*.34,1.18,1.84,d*.099,.018,leather)
   }
   joint(0)
-  // Run the long reins over the roof to the hansom driver's rear perch.
-  // Only the bridle follows the horse's nod.
-  if(passenger)for(const d of [-1,1]){
-    if(hansom){
-      bar(3.45,1.56,d*.34,.88,2.39,d*.441,.018,leather)
-      bar(.88,2.39,d*.441,-.602,2.423,d*.099,.018,leather)
-    }else bar(3.45,1.56,d*.34,1.18+dx,1.84+dy,dz+d*.099,.018,leather)
-  }
   if(!passenger)box(.84,1.48,0,.49,.091,1.53,oak)
-  driver(s,dx,dy,dz,passenger,hansom,joint)
-}
-
-function driver(s,x,y,z,passenger,hansom,joint){
-  const iron='#202025',leather='#39251d'
-  const wool=passenger?'#293242':'#3d4143',skin='#b98363'
-  const ball=(a,b,c,...args)=>s.ball(x+a,y+b,z+c,...args)
-  const bar=(a,b,c,A,B,C,...args)=>s.beam(x+a,y+b,z+c,x+A,y+B,z+C,...args)
-  joint(14)
-  if(passenger){
-    s.cyl(x+.868,y+2.408,z,.188,.188,.036,iron,14)
-    s.cyl(x+.853,y+2.513,z,.139,.139,.181,iron,14)
-    s.cyl(x+.853,y+2.451,z,.142,.142,.037,'#5e4632',14)
-    ball(.997,2.205,0,.022,.027,.079,'#4b3127')
-    for(const d of [-1,1])ball(.835,2.245,.125*d,.036,.052,.022,skin)
-  }else{
-    ball(.946,2.387,0,.174,.033,.149,iron)
-    ball(.85,2.419,0,.16,.087,.149,wool)
-  }
-
-  ball(.86,2.267,0,.129,.173,.131,skin)
-  ball(.798,2.304,0,.106,.14,.135,'#49332a')
-  ball(.987,2.187,0,.027,.019,.058,'#543327')
-  ball(.978,2.249,0,.039,.032,.036,skin)
-  for(const d of [-1,1])ball(.944,2.302,.084*d,.015,.012,.014,iron)
-  joint(13)
-  ball(.81,1.81,0,.203,.369,.258,wool)
-  if(passenger)ball(.937,2.083,0,.064,.053,.119,'#e9debd')
-  const knee=hansom?1.074:1.28,foot=hansom?1.031:1.29
-  for(const d of [-1,1]){
-    joint(13)
-    if(passenger)for(const b of [1.796,1.893,1.986])ball(1.006,b,.072*d,.018,.015,.016,'#c49042')
-    bar(.814,1.96,.213*d,.926,1.702,.238*d,.127,wool)
-    bar(.926,1.702,.238*d,1.174,1.84,d*.1,.108,wool)
-    ball(1.18,1.84,d*.1,.067,.055,.054,skin)
-    joint(0)
-    bar(.84,1.604,.127*d,knee,1.538,.16*d,.163,iron)
-    bar(knee,1.538,.16*d,foot,1.081,.16*d,.13,iron)
-    ball(foot+.066,1.048,.16*d,.16,.074,.085,leather)
-  }
 }

@@ -249,11 +249,13 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
   // Passengers walk in continuous train coordinates. Split steps at the
   // scale of the doors to keep a hurried diagonal move inside the walls.
   function walk(forward,side,yaw){
+    passenger.step=0
     if(outside||passenger.seat||!forward&&!side)return
     const a=yaw+azimuth,n=Math.ceil(Math.hypot(forward,side)/.075)
     const dx=(Math.sin(a)*forward+Math.cos(a)*side)/n
     const dz=(-Math.cos(a)*forward+Math.sin(a)*side)/n
     const open=available(),cab=passenger.cab,hand=state.leg.stop.side
+    const walker=cab??passenger,startX=walker.x,startZ=walker.z
     const lavs=washrooms.map(row=>row.map(door=>door.amount))
     function free(x,z){
       const i=index(z)
@@ -271,6 +273,7 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
       if(free(x+dx,z))passenger.x+=dx
       if(free(passenger.x,z+dz))passenger.z+=dz
     }
+    passenger.step=Math.hypot(walker.x-startX,walker.z-startZ)
   }
   const eye=new T.Vector3(),other=new T.Vector3()
   function carPoint(point,x,height,z){
@@ -299,7 +302,8 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
       angle=engine.group.rotation.y+(motor?middle.rotation.y:0)
     }
     const facing=passenger.seat?passenger.seat.forward:outside?insideLook[0]:yaw+azimuth
-    patron.ride(eye,angle-facing,!outside,!!passenger.seat)
+    const grade=passenger.cab?0:cars[index(z)].group.rotation.x*Math.cos(facing)
+    patron.ride(eye,angle-facing+Math.PI,!outside,!!passenger.seat,grade,passenger.step)
     yaw+=azimuth-angle
     azimuth=angle
     camera.position.copy(eye)
@@ -339,6 +343,7 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
   return {place,display,listen,quiet:sound.quiet,clear,available,board,alight,entry,leave,
     walk,ride,toggle,choices,interact,get primary(){return primary},get secondary(){return secondary},
     get riders(){return travellers?.riders},get outside(){return outside},
+    get walked(){return passenger.step},
     get cab(){return passenger?.cab},get doorway(){return Math.abs(passenger?.x)>1.045},
     whistle:()=>sound.whistle(passenger?.cab?.engine.sign??direction())}
 }

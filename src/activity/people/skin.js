@@ -1,0 +1,114 @@
+import * as T from 'three'
+import * as rig from './rig.js'
+import bytes from './assets.js'
+
+const rows=rig.samples+1
+export function wardrobe(){
+  let offset=bytes.byteOffset
+  function read(Type,length){
+    const a=new Type(bytes.buffer,offset,length)
+    offset+=a.byteLength
+    return a
+  }
+  const height=rig.stepLength.length*rows
+  const poses=new T.DataTexture(read(Uint16Array,rig.joints*12*height),rig.joints*3,height,T.RGBAFormat,T.HalfFloatType)
+  poses.minFilter=poses.magFilter=T.LinearFilter
+  poses.needsUpdate=true
+  function mesh(){
+    const [n,count]=read(Uint32Array,2)
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.BufferAttribute(read(Float32Array,3*n),3))
+    for(const [name,type] of [['normal',Int8Array],['color',Uint8Array]]){
+      const data=new T.InterleavedBuffer(read(type,4*n),4)
+      g.setAttribute(name,new T.InterleavedBufferAttribute(data,3,0,true))
+    }
+    g.setAttribute('binding',new T.BufferAttribute(read(Uint8Array,4*n),4))
+    g.setIndex(new T.BufferAttribute(read(Uint16Array,count+count%2).subarray(0,count),1))
+    return g
+  }
+  const bodies=[rig.levels.map(mesh),rig.levels.map(mesh)]
+  const bag=mesh(),umbrella=mesh()
+  const [bodyCount]=read(Uint32Array,1)
+  return {poses,bodies,bag,umbrella,bodyCount,patron:mesh()}
+}
+
+const declarations=`
+  uniform highp sampler2D movements;
+  uniform highp sampler2D wardrobe;
+  uniform float elapsed;
+  attribute vec4 binding;
+  attribute vec4 cycle, velocity, action;
+  attribute vec3 leftFoot, rightFoot;
+  attribute vec2 incline;
+
+  // One filtered lookup per matrix row interpolates neighbouring keys.
+  mat3x4 boneAt(float bone, float row){
+    vec2 uv=(vec2(bone*3.,row)+.5)/vec2(textureSize(movements,0));
+    vec2 stepUV=vec2(1./${rig.joints*3}.,0.);
+    return mat3x4(textureLod(movements,uv,0.),textureLod(movements,uv+stepUV,0.),
+      textureLod(movements,uv+2.*stepUV,0.));
+  }
+  mat3x4 bonePose(float bone, float row){
+    if(action.x>0. && (bone==${rig.upperArm+1}. || bone==${rig.forearm+1}.))
+      bone=(action.x==1.?${rig.caseArm}.:${rig.rainArm}.)+(bone==${rig.forearm+1}.?1.:0.);
+    if(cycle.z==0.)return boneAt(bone,action.y);
+    mat3x4 m=boneAt(bone,row);
+    if(cycle.z<1.)m=m*cycle.z+boneAt(bone,action.y)*(1.-cycle.z);
+    if(action.z>0. && (bone==${rig.upperArm}. || bone==${rig.forearm}.))
+      m=m*(1.-action.z)+boneAt(bone,action.y)*action.z;
+    return m;
+  }
+`
+
+const skin=`
+  #include <beginnormal_vertex>
+  vec4 cloth=texelFetch(wardrobe,ivec2(binding.w,cycle.w),0);
+  vColor.rgb*=cloth.rgb*(255./128.);
+  vec3 point=position;
+  if(binding.x==${rig.head}.){
+    // Rotate about the base of the skull, with roll about the gaze axis.
+    vec3 c=cos(vec3(incline,velocity.w)),s=sin(vec3(incline,velocity.w));
+    mat2 pitch=mat2(c.x,s.x,-s.x,c.x);
+    mat2 roll=mat2(c.y,s.y,-s.y,c.y);
+    mat2 yaw=mat2(c.z,-s.z,s.z,c.z);
+    vec3 neck=vec3(0.,1.493,.023);
+    point-=neck;
+    point.xy=roll*point.xy;
+    point.yz=pitch*point.yz;
+    point.xz=yaw*point.xz;
+    point+=neck;
+    objectNormal.xy=roll*objectNormal.xy;
+    objectNormal.yz=pitch*objectNormal.yz;
+    objectNormal.xz=yaw*objectNormal.xz;
+  }
+  float row=cycle.x+fract(cycle.y+elapsed*velocity.z)*${rig.samples}.;
+  mat3x4 pose=bonePose(binding.x,row);
+  if(binding.z>0.){
+    float w=binding.z/255.;
+    pose=pose*(1.-w)+bonePose(binding.y,row)*w;
+  }
+  objectNormal=vec4(objectNormal,0.)*pose;
+`
+const vertex=`
+  vec3 transformed=vec4(point,1.)*pose;
+  if(binding.x>=${rig.thigh}. && binding.x<=${rig.boot+1}.){
+    vec3 plant=mod(binding.x-${rig.thigh}.,2.)==0.?leftFoot:rightFoot;
+    transformed+=plant*(1.-smoothstep(.16,.86,position.y));
+  }
+  if(binding.x==${rig.skirt}. && action.w>0.){
+    // Fold the lower half of a seated skirt over the knees.
+    vec3 lap=vec3(point.x,point.y+.03,.42+point.z*.65);
+    transformed=mix(transformed,lap,action.w*(1.-smoothstep(.35,.55,position.y)));
+  }
+  transformed.xz+=velocity.xy*elapsed;
+  if(cloth.a==0.)transformed=vec3(0.);
+`
+
+export function skinning(poses,palette,elapsed){
+  return shader=>{
+    Object.assign(shader.uniforms,{movements:{value:poses},wardrobe:{value:palette},elapsed})
+    shader.vertexShader=declarations+shader.vertexShader
+      .replace('#include <beginnormal_vertex>',skin)
+      .replace('#include <begin_vertex>',vertex)
+  }
+}

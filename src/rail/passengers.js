@@ -53,6 +53,7 @@ export function passengers(cars,centre,carPoint,elevation){
     function pose(x,z,yaw,sit=0,gait=0){
       const person=riders[index++]
       const outside=x*hand>=1.91
+      person.outside=outside
       // Turn sideways to pass in the corridor, taking the opposite edge
       // from the observer. Leave their view clear at the narrow threshold.
       if(player&&!sit&&!outside&&!player.seat){
@@ -74,8 +75,10 @@ export function passengers(cars,centre,carPoint,elevation){
         angle=platform.rotation.y
       }else angle=carPoint(world,x,floor(x),z)
       person.x=world.x;person.y=world.y;person.z=world.z
-      const turn=yaw+angle-person.heading
-      person.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*(dt?1-Math.exp(-12*dt):1)
+      // Ease a traveller's own turns, never the coach's rotation beneath them.
+      const facing=person.facing??yaw,turn=yaw-facing
+      person.facing=facing+Math.atan2(Math.sin(turn),Math.cos(turn))*(dt?1-Math.exp(-12*dt):1)
+      person.heading=angle+person.facing
       person.sit=sit
       person.gait=gait
       person.step+=dt*gait*6.16

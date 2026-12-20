@@ -75,7 +75,6 @@ import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
 import {airship,mooring} from './viewer/airship.js'
 import {carriage} from './viewer/carriage.js'
-import {traveller} from './activity/aerialScrew.js'
 import {patrol} from './activity/patrol.js'
 import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
@@ -205,7 +204,7 @@ const {inPlot,pavement,footways,kerb}=plots
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
 await loading(70,'Adding people, fields and lighting…')
-const {animate,carts,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
+const {animate,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z))return false
@@ -485,7 +484,6 @@ const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
 const shadowView=new T.ArrayCamera()
-const patron=traveller(scene)
 const ship=airship(scene,camera)
 const boats=workingBoats(scene,canalSurface)
 const keeper=lockKeeper(boats,canvas)
@@ -1097,6 +1095,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     return
   }
   const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
+  if(flying||visiting)patron.fly(aircraft.machine.frame.matrixWorld,flying&&aircraft.motion.pilot)
   flyerPosition=flying?aircraft.position:visiting?.source
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,walking,train.enclosed,cabs.inside,roof)
   train.controls(pos,flying||cabs.busy||ship.aboard||nav.controls.enabled,yaw)
@@ -1129,8 +1128,8 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range)
   if(sun.castShadow)deposits.update(camera.position,updateDetail.nearby)
   smoke(camera,sun.castShadow)
-  // Keep camera motion, collision and traffic on every frame. On phones,
-  // reuse the posed figures and their lamp shadows between animation ticks.
+  // Reuse the street crowd and lamp shadows between mobile animation ticks.
+  // Vehicles and their occupants always follow the current camera frame.
   // A fast turn or a jump must reveal the new street immediately.
   poseTime+=seconds
   if(!sun.castShadow){
@@ -1149,7 +1148,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     poseCost=poseCost*.8+(performance.now()-poseStart)*.2
     poseEye.copy(camera.position)
     poseFacing.copy(camera.quaternion)
-  }
+  }else advancePeople(poseTime)
   display.render(scene,camera)
   if(splash.open){
     splash.close()

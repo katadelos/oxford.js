@@ -84,7 +84,9 @@ export function lampShadows(scene,air,lamps,renderer){
     const lod=mesh.parent?.parent
     if(lod?.isLOD&&mesh.parent!==lod.levels[0].object)return
     if(mesh.userData.walkers){
-      const copy=new T.InstancedMesh(mesh.geometry,movingDepth,128)
+      // Use a standing silhouette for each pedestrian in the lamp atlas.
+      if(mesh.userData.crowdProp)return
+      const copy=new T.InstancedMesh(mesh.userData.crowdProxy??mesh.geometry,movingDepth,128)
       copy.instanceMatrix.setUsage(T.StreamDrawUsage)
       copy.frustumCulled=false
       people.add(copy)
@@ -146,10 +148,10 @@ export function lampShadows(scene,air,lamps,renderer){
   function collectMoving(active){
     for(const {mesh,copy} of moving){
       const m=mesh.instanceMatrix.array
-      const limit=mesh.userData.shadowCount*16
-      for(let i=0;i<limit;i+=16){
+      const limit=mesh.userData.shadowEnd*16
+      for(let i=(mesh.userData.shadowStart??0)*16;i<limit;i+=16){
         const w=Math.abs(m[i])+Math.abs(m[i+4])+Math.abs(m[i+8])
-        const h=Math.abs(m[i+1])+Math.abs(m[i+5])+Math.abs(m[i+9])
+        const h=mesh.userData.crowd?2*Math.abs(m[i+5]):Math.abs(m[i+1])+Math.abs(m[i+5])+Math.abs(m[i+9])
         const d=Math.abs(m[i+2])+Math.abs(m[i+6])+Math.abs(m[i+10])
         for(let r=0;r<active;r++){
           const row=activeRows[r],lamp=rows[row]

@@ -384,6 +384,7 @@ export function daylight(scene,air,renderer,staged,initial){
   function shade(o){
     if(!o.isMesh||o.name==='Sky'||o.name==='Rain')return
     if(o.material.userData.transmit)o.castShadow=false
+    const skin=o.material.defines?.CROWD&&o.material.onBeforeCompile
     if(o.userData.level){
       const original=o.material
       if(!fixed.has(original)){
@@ -418,6 +419,7 @@ export function daylight(scene,air,renderer,staged,initial){
     const material=o.material
     material.onBeforeCompile=shader=>{
       bind(shader)
+      if(skin)skin(shader)
       if(material.isMeshBasicMaterial){
         // Painted signs use unlit canvas textures. Keep actual lamp globes luminous.
         if(material.map){

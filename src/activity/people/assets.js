@@ -1,0 +1,90 @@
+// Imported directly by the development viewer. The packager evaluates
+// this module once in Node and embeds only the resulting typed arrays.
+import {model,prop} from './wardrobe.js'
+import {motionAtlas} from './motion.js'
+import * as rig from './rig.js'
+
+function blend(y,lo,hi){
+  const t=Math.max(0,Math.min(1,(y-lo)/(hi-lo)))
+  return t*t*(3-2*t)
+}
+
+// Bind adjacent segments through their common seam. Rigid accessories
+// use one bone and skip the second sample entirely.
+function weights(joint,x,y,z,dye){
+  const side=+(joint>0)
+  switch(Math.abs(joint)){
+    case 0:
+      // The front corners of a long jacket ride over the advancing thigh.
+      if((dye==='top'||dye==='fixed')&&y<.86&&z>0)
+        return [rig.pelvis,rig.coat+(x>0?1:0),blend(z,0,.082)*(1-blend(y,.738,.86))]
+      if(dye==='skin'&&y>1.44)return [rig.chest,rig.head,blend(y,1.44,1.53)]
+      return [rig.pelvis,rig.chest,blend(y,.88,1.24)]
+    case 1:{
+      const arm=rig.upperArm+1-side
+      return y>1.2?[arm,rig.chest,blend(y,1.29,1.38)]:
+        [arm,rig.forearm+1-side,1-blend(y,.984,1.086)]
+    }
+    case 2:case 6:
+      if(y<.2)return [rig.boot+side,rig.shin+side,blend(y,.076,.177)]
+      return [rig.shin+side,rig.thigh+side,blend(y,.383,.49)]
+    case 3:return [rig.head]
+    case 4:return y>.76?[rig.skirt,rig.pelvis,blend(y,.76,.95)]:
+      [rig.skirt,rig.frontHem,blend(z,-.16,.1)]
+    case 8:return [rig.boot+side,rig.shin+side,blend(y,.09,.18)]
+    case 9:return [rig.forearm+1-side,rig.fingers+1-side,1-blend(y,.669,.712)]
+    case 10:return [rig.parasol]
+    case 11:return [rig.bag]
+    case 12:return [rig.fingers+1-side]
+    default:throw Error('Unknown joint '+joint)
+  }
+}
+
+function mesh(parts){
+  const n=parts.reduce((sum,p)=>sum+p.geometry.attributes.position.count,0)
+  const count=parts.reduce((sum,p)=>sum+p.geometry.index.count,0)
+  const positions=new Float32Array(n*3),normals=new Int8Array(n*4)
+  const colours=new Uint8Array(n*4),binding=new Uint8Array(n*4)
+  const indices=new Uint16Array(count+(count%2))
+  let base=0,index=0
+  for(const {joint,dye,geometry} of parts){
+    const {position,normal,color}=geometry.attributes
+    const paint=rig.paints.indexOf(dye)
+    if(paint<0||n>65535)throw Error('Invalid pedestrian mesh '+dye)
+    positions.set(position.array,base*3)
+    for(let i=0;i<position.count;i++){
+      const j=4*(base+i)
+      let [a,b=a,w=0]=weights(joint,position.getX(i),position.getY(i),position.getZ(i),dye)
+      if(w===1&&a!==rig.skirt){a=b;w=0}
+      binding.set([a,b,Math.round(255*w),paint],j)
+      for(let k=0;k<3;k++){
+        normals[j+k]=Math.round(normal.array[3*i+k]*127)
+        colours[j+k]=Math.min(255,Math.round(color.array[3*i+k]*128))
+      }
+    }
+    for(const i of geometry.index.array)indices[index++]=base+i
+    base+=position.count
+  }
+  return [new Uint32Array([n,count]),positions,normals,colours,binding,indices]
+}
+
+function pack(){
+  const chunks=[motionAtlas()]
+  for(const lady of [false,true])for(let i=0;i<rig.levels.length;i++)chunks.push(...mesh(model(lady,i)))
+  for(const rain of [false,true])chunks.push(...mesh(prop(rain)))
+  // Keep the whole head at the end of the index buffer so a first-person
+  // view can omit it without a second model or a second draw.
+  const patron=model(false,0,true).filter(part=>part.dye!=='beard')
+  const body=patron.filter(part=>part.joint!==3)
+  const head=patron.filter(part=>part.joint===3)
+  chunks.push(new Uint32Array([body.reduce((n,p)=>n+p.geometry.index.count,0)]),...mesh([...body,...head]))
+  const data=new Uint8Array(chunks.reduce((sum,a)=>sum+a.byteLength,0))
+  let at=0
+  for(const a of chunks){
+    data.set(new Uint8Array(a.buffer),at)
+    at+=a.byteLength
+  }
+  return data
+}
+
+export default pack()

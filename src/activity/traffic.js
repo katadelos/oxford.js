@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {tradeCart,cabTypes} from './cart.js'
+import {tradeCart,cabTypes,driverSeat} from './cart.js'
+import {character,carrier,coachman} from './people/palette.js'
+import {driving,waiting,palm,forearm} from './people/rig.js'
 import {nextInstance} from './figures.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
@@ -105,15 +107,58 @@ function model(batches,legs,colour,coat,kind){
   return pieces
 }
 
-const tau=Math.PI*2
+const tau=Math.PI*2,stride=2.14
 const bones=Array.from({length:15},()=>new T.Matrix4()),matrix=new T.Matrix4()
 function pivot(m,x,y,r){
   m.makeRotationZ(r)
   return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
 }
-function draw(cart,x,y,z,yaw,grade,d,small,time){
+// Both hands follow the skinned forearms. Connect them to the nodding
+// bridle, passing over the roof on the high rear seat of a hansom.
+function drivers(crowd,rails){
+  const hands=[-1,1].map((side,i)=>crowd.attachment(forearm+i,palm(side)))
+  const bridle=new T.Vector3(),roof=new T.Vector3(),up=new T.Vector3(0,1,0)
+  const span=new T.Vector3(),centre=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3()
+  const leather=new T.Color('#39251d')
+  function rein(a,b,width){
+    span.subVectors(b,a)
+    scale.set(width,span.length(),width)
+    centre.lerpVectors(a,b,.5)
+    rotation.setFromUnitVectors(up,span.normalize())
+    const mesh=rails.mesh,i=nextInstance(mesh)
+    mesh.setMatrixAt(i,matrix.compose(centre,rotation,scale))
+    mesh.setColorAt(i,leather)
+  }
+  return (cart,time,weight,d,yaw)=>{
+    const p=cart.driver,root=bones[0]
+    // Follow bends with the gaze. Ignore the heading jump when a team
+    // returns to view after a long stretch outside the camera.
+    const dt=time-p.lastTime
+    if(weight&&dt>0&&dt<.3){
+      const change=yaw-p.lastYaw
+      const lead=Math.atan2(Math.sin(change),Math.cos(change))*.42/dt
+      p.lead=T.MathUtils.damp(p.lead,weight*T.MathUtils.clamp(lead,-.45,.45),6,dt)
+    }else p.lead=0
+    p.lastTime=time;p.lastYaw=yaw
+    p.cycle=cart.odometer/(4*stride)+p.phase
+    p.restCycle=time*(.095+.005*(p.id%7))+p.phase
+    p.weight=weight
+    crowd.seated(p,root,driverSeat(cart.kind),d<48?hands:null)
+    if(d>=48)return
+    for(let i=0;i<2;i++){
+      const side=i? -1:1
+      bridle.set(3.45,1.56,side*.34).applyMatrix4(bones[10])
+      if(cart.kind==='hansom'){
+        roof.set(.88,2.39,side*.441).applyMatrix4(root)
+        rein(bridle,roof,.016)
+        rein(roof,hands[i].point,.016)
+      }else rein(bridle,hands[i].point,.014)
+    }
+  }
+}
+function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver){
   const {odometer:travel,pieces}=cart
-  const phase=travel*tau/2.14,weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
+  const phase=travel*tau/stride,weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
   const rest=1-weight,t=time+travel*.23
   const dip=Math.max(0,Math.sin(.73*t))**6
   const shake=Math.max(0,Math.sin(1.13*t))**8
@@ -141,18 +186,12 @@ function draw(cart,x,y,z,yaw,grade,d,small,time){
     upper.premultiply(root)
     bones[i+1].premultiply(upper)
   }
-  // Shift the poll, flick the tail and turn the driver's head independently
-  // of wheel travel. A stopped horse keeps all four feet on the ground.
+  // The horse can nod and flick its tail while waiting at a rank.
   const nod=weight*.062*Math.sin(2*phase)+rest*(.034*Math.sin(t*2)-.24*dip)
   pivot(bones[10],3.8,1.95,nod).premultiply(root)
   const swish=.05*Math.sin(phase*2)*weight+(.12+.48*shake)*Math.sin(6*t)
   bones[12].makeRotationX(swish).setPosition(0,1.51*(1-Math.cos(swish)),-1.51*Math.sin(swish)).premultiply(root)
-  const hansom=cart.kind==='hansom',front=cart.kind&&!hansom
-  const seat=hansom?-.93:front?1.18:.85,high=hansom?.58:front?-.07:0,side=front?.25:0
-  pivot(bones[13],seat,1.61+high,.017*Math.sin(2*t)+rest*.071*shake).premultiply(root)
-  const look=rest*(.67*Math.sin(t*.84)+.17*Math.sin(t*2.3))
-  const cos=Math.cos(look),sin=Math.sin(look)
-  bones[14].makeRotationY(look).setPosition(seat*(1-cos)-side*sin,0,seat*sin+side*(1-cos)).premultiply(bones[13])
+  seatDriver(cart,time,weight,d,yaw)
   for(const {batch,matrix:local,colour,joint,size} of pieces){
     if(size*800<d)continue
     const mesh=batch.small&&size<small?batch.small.mesh:batch.mesh
@@ -162,8 +201,8 @@ function draw(cart,x,y,z,yaw,grade,d,small,time){
   }
 }
 
-export function traffic(batches,elevation){
-  const legs=[]
+export function traffic(batches,elevation,crowd){
+  const legs=[],seatDriver=drivers(crowd,batches[3])
   const freight=model(batches,legs,'#294539','#683f29')
   const models={
     hansom:model(batches,legs,'#1b3436','#683f29','hansom'),
@@ -216,9 +255,14 @@ export function traffic(batches,elevation){
   rank('Broad Street',[[369,63.5],[389,60.8],[415,56]],7.4,['hansom','victoria','brougham'])
   rank('St Giles',[[216,-110],[208.8,-144],[203.7,-167.2]],7.6,['brougham','hansom','victoria'])
   rank('Oxford station',[[-513,135],[-508.7,157],[-503,187]],5.8,['hansom','brougham','hansom'])
+  carts.forEach((c,i)=>{
+    c.driver=character(i,c.kind?coachman:carrier)
+    c.driver.clip=driving
+    c.driver.rest=waiting
+    c.odometer=i*1.323
+  })
   const cabs=cabService(carts,models,elevation)
   carts.push(cabs.vehicle)
-  carts.forEach((c,i)=>c.odometer=i*1.323)
   let time=0
   function advance(dt,eye,night,walking){
     time+=dt
@@ -259,22 +303,22 @@ export function traffic(batches,elevation){
     }
     return false
   }
-  function render(dt,eye,view,street,night,walking,shade,lamps,casters,people,hidden,smallRadius){
-    const unlit=[]
-    nearby.length=0
+  const lit=[],unlit=[]
+  function select(eye,view,street,lamps,casters,people,hidden,smallRadius){
+    nearby.length=lit.length=unlit.length=0
     for(let i=0;i<carts.length;i++){
       const cart=carts[i]
       const hired=cart===cabs.vehicle
       if(!cart.body)continue
       const {rear,horse}=cart.body
       if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
-      const yaw=Math.atan2(rear.z-horse.z,horse.x-rear.x)
-      const c=Math.cos(yaw),s=Math.sin(yaw)
+      const c=cart.body.u,s=-cart.body.v
       const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
+      cart.y=y;cart.h=h
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
       if(d<88){
-        cart.rear=rear;cart.horse=horse;cart.y=y;cart.h=h
+        cart.rear=rear;cart.horse=horse
         nearby.push(cart)
       }
       // People approaching from the side wait at the kerb until the
@@ -283,7 +327,7 @@ export function traffic(batches,elevation){
         if(!p.route||Math.abs(p.y-y)>1)continue
         const u=p.x-rear.x,v=p.z-rear.z
         const along=u*c-v*s,across=u*s+v*c
-        if(along> -2&&along<8&&Math.abs(across)>1.34&&Math.abs(across)<2.5&&Math.cos(p.heading-yaw)*across<-.77)
+        if(along> -2&&along<8&&Math.abs(across)>1.34&&Math.abs(across)<2.5&&(p.cos*c+p.sin*s)*across<-.77)
           p.yielding=true
       }
       if(d<50&&cart.pace>.1)street?.cart(cart,horse,rear,h,y)
@@ -293,17 +337,28 @@ export function traffic(batches,elevation){
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
       if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
       if(hired&&cabs.riding||d<140&&(casting||view.intersectsSphere(bounds)&&!(hidden&&hidden(bounds)))){
-        const small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
-        const paint=()=>draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),d,small,time)
-        if(casting||!lamps.length)paint()
-        else unlit.push(paint)
-        if(d<70){
-          shade(rear.x,y,rear.z,1.87,1.46,yaw)
-          shade(horse.x,h,horse.z,1.71,.79,yaw)
-        }
+        cart.small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
+        cart.distance=d
+        const list=casting||!lamps.length?lit:unlit
+        list.push(cart)
       }
     }
-    return unlit
   }
-  return {render,advance,clearForWalker,cabs,disturbance,clear}
+  // Visibility, lamp selection and sound run on the street tick. Sample
+  // the actual axles for each display frame, including on bends and stops.
+  function render(casting,shade,reuse){
+    for(const cart of casting?lit:unlit){
+      if(!cart.body)continue
+      const {rear,horse,u,v}=cart.body
+      const yaw=Math.atan2(-v,u)
+      const y=reuse?elevation(rear.x,rear.z):cart.y
+      const h=reuse?elevation(horse.x,horse.z):cart.h
+      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,cart.small,time,seatDriver)
+      if(cart.distance<70){
+        shade(rear.x,y,rear.z,1.87,1.46,yaw)
+        shade(horse.x,h,horse.z,1.71,.79,yaw)
+      }
+    }
+  }
+  return {select,render,advance,clearForWalker,cabs,disturbance,clear}
 }
