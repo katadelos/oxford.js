@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -54,12 +55,7 @@ function shell(p,w,d,h,r,col,hipped=false){
   return face(p,0,-d,pi)
 }
 function light(p,x,y,w,h,bars=2,edge=ash){
-  p.box(x,y,.04,w+.144,h+.18,.13,trim)
-  p.box(x,y,.124,w,h,.048,pane)
-  p.box(x,y,.173,w,.071,.066,trim)
-  for(let i=1;i<bars;i++)p.box(x+w*(i/bars-.5),y,.168,.042,h,.052,trim)
-  if(bars===3)for(const k of sides)p.box(x,y+k*h*.264,.172,w,.04,.05,trim)
-  p.box(x,y-h/2-.096,.114,w+.34,.139,.33,edge)
+  framedSash(p.box,x,y,0,w,h,pane,trim,edge,bars,bars===3?4:2)
 }
 function entry(p,x,col,arched=false){
   p.box(x,1.08,.073,1.22,2.63,.18,ash)

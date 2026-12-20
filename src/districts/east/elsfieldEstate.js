@@ -1,7 +1,7 @@
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 import {facade} from '../../core/facade.js'
-import {framedSash} from '../../core/sash.js'
+import {framedSash,casements} from '../../core/sash.js'
 import {masonry} from '../west/castle.js'
 import {hip} from '../north/woodstockCentre.js'
 import {run,face,pitch,pi,sides,arch,opening,iron,pane,oak,trim} from '../central/highSouthStone.js'
@@ -45,9 +45,9 @@ function range(line,d,h,r,roof=flags,wall=rubble,shape='gable'){
 
 function light(f,x,y,w=1.14,h=1.2,n=3,sash=false){
   const z=f.cut?.(x,y,w,h)??.041
-  framedSash(f.box,x,y,0,w,h,pane,lime,trim,n,sash?4:3,1,z)
-  if(!sash)for(let i=1;i<n;i++)f.box(x+w*(i/n-.5),y,z+.031,.075,h,.093,lime)
-  f.box(x,y+h/2+.15,.045,w+.46,.174,.185,sash?trim:oak)
+  const frame=sash?framedSash:casements
+  frame(f.box,x,y,0,w,h,pane,lime,trim,n,sash?4:3,1,z)
+  f.box(x,y+h/2+.091,.024,w+.224,.174,.167,sash?trim:oak)
   if(sash)f.box(x,y+h/2+.17,.087,.244,.285,.23,ashlar)
 }
 

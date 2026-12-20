@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {bed} from '../../landscape/cover.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -32,12 +33,8 @@ function shell(p,w,d,h,r,col,cover=slate){
   roof(p,w,d,h,r,col,cover)
 }
 function sash(p,x,y,w=1.13,h=1.85){
-  p.box(x,y,.045,w+.16,h+.23,.16,cream)
-  p.box(x,y,.132,w,h,.06,glass)
-  p.box(x,y,.18,.042,h,.034,cream)
-  p.box(x,y,.18,w,.076,.044,cream)
-  p.box(x,y-h/2-.13,.115,w+.39,.16,.38,stone)
-  p.box(x,y+h/2+.18,.07,w+.31,.23,.22,stone)
+  framedSash(p.box,x,y,0,w,h,glass,cream,stone,2)
+  p.box(x,y+h/2+.13,.02,w+.255,.23,.16,stone)
 }
 function stack(p,x,y,z,n){
   const w=n*.43+.16

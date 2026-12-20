@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
 import {facade,facingDepth} from '../../core/facade.js'
-import {framedSash} from '../../core/sash.js'
+import {framedSash,casements} from '../../core/sash.js'
 import {face,run,pitch,arch,door,iron,pane,oak,trim,sides,pi} from '../central/highSouthStone.js'
 import {masonry} from '../west/castle.js'
 import {parcel,path,gravel,lawn,pasture} from '../../landscape/cover.js'
@@ -51,9 +51,8 @@ function quoins({s,h},stone){
 
 function casement(f,x,y,w=1.37,h=1.23,n=3,colour=paint){
   const z=f.cut?.(x,y,w,h)??.024
-  framedSash(f.box,x,y,0,w,h,pane,colour,trim,n,3,1,z)
-  f.box(x,y+h/2+.136,.019,w+.45,.16,.161,oak)
-  for(let j=1;j<n;j++)f.box(x+w*(j/n-.5),y,z+.028,.068,h,.088,colour)
+  casements(f.box,x,y,0,w,h,pane,colour,trim,n,3,1,z)
+  f.box(x,y+h/2+.082,.019,w+.23,.14,.161,oak)
 }
 
 function service(ends,d,h,r,material=stoneSlate){

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {face,opening,arch as archHead} from './highSouthStone.js'
@@ -82,18 +83,20 @@ export function queen() {
       const rear=face(s,0,-depth,Math.PI),count=Math.round(w/3)
       for(let j=0;j<count;j++)for(let l=0;l<floors;l++){
         const x=w*((j+.5)/count-.5),y=base+step*(l+.51)
-        rear.box(x,y,.032,.98,1.58,.076,glass)
-        rear.box(x,y,.09,1,.061,.057,stone)
-        rear.box(x,y-.83,.085,1.18,.11,.22,stone)
+        framedSash(rear.box,x,y,0,.98,1.58,glass,cream,stone)
       }
     }
     function window(u,y,v,width,height,n,trim=cream){
+      if(!hotel&&!tower){
+        const depth=v>=0&&v<=.06?cut(u,y,width,height):undefined
+        return framedSash(b,u,y,depth===undefined?v:0,width,height,glass,trim,trim,n,2,1,depth)
+      }
       const z=v>=0&&v<=.06?cut(u,y,width,height):v+.027
       for(const k of [-1,1])b(u+k*(width/2+.055),y,v+.01,.11,height+.16,.138,trim)
       b(u,y,z-.017,width,height,.034,z<0?{inset:glass}:glass)
       for(let j=1;j<n;j++)b(u+width*(j/n-.5),y,z+.041,hotel||tower?.12:.052,height,.11,trim)
       b(u,y+(hotel?.39:.08),z+.041,width,.075,.09,trim)
-      b(u,y-height/2-.08,v+.036,width+.45,.16,.39,trim)
+      b(u,y-height/2-.038,v-.011,width+.18,.084,.195,trim)
       b(u,y+height/2+.07,v+.024,width+.36,.14,.31,trim)
       if(hotel)for(let j=0;j<n;j++){
         const p=u+width*((j+.5)/n-.5)

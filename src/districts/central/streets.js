@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {cornmarketWest} from './cornmarketWest.js'
 import {addAtLevel} from '../../core/site.js'
 import {run,shell,sash,door,stack,pi,brick} from './highSouthStone.js'
@@ -17,11 +18,7 @@ export function* streets() {
     const b=(u,y,f,w,h,l,col,pitch=0)=>s.box(u,y,f,w,h,l,col,0,0,pitch)
     const sign=s.sign
     function pane(u,y,w,h,trim,lights) {
-      b(u,y,.055,w+.21,h+.2,.15,trim)
-      b(u,y,.14,w,h,.05,glass)
-      b(u,y-h/2-.09,.15,w+.36,.13,.31,trim)
-      b(u,y+.1,.18,w,.066,.044,trim)
-      for(let i=1;i<lights;i++) b(u-w/2+w*i/lights,y,.18,.055,h,.043,trim)
+      framedSash(b,u,y,0,w,h,glass,trim,trim,lights,2,1,s.cut?.(u,y,w,h))
     }
     function line(x1,y1,x2,y2,f,w,col) {
       s.beam(x1,y1,f,x2,y2,f,w,col)

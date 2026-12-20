@@ -1,3 +1,4 @@
+import {stoneWindow} from '../core/sash.js'
 import {site} from '../core/site.js'
 import {ash,trim,shadow,stone,pane,iron,cream,pi,sides} from '../districts/central/highSouthStone.js'
 
@@ -30,11 +31,12 @@ export function crest(f,w,y,n){
   }
 }
 export function lancet(f,x,y,w,h,n,rise,louvre=false){
+  if(!louvre)return stoneWindow(f,x,y+h/2,w,h,n,trim,pane,{kind:'tracery',rows:Math.ceil(h/.41),bars:h>5?2:1,rise})
   const Y=y+h-rise,r=w/2
-  f.box(x,(Y+y)/2,.074,w,Y-y,.14,louvre?iron:pane)
+  f.box(x,(Y+y)/2,.074,w,Y-y,.14,iron)
   for(let j=0;j<9;j++){
     const t=(j+.5)/9
-    f.box(x,Y+t*rise,.076,w*(1-t*t),rise/9+.01,.145,louvre?iron:pane)
+    f.box(x,Y+t*rise,.076,w*(1-t*t),rise/9+.01,.145,iron)
   }
   for(const k of sides){
     const u=t=>x+k*(r+.063)*(1-t*t)
@@ -42,7 +44,7 @@ export function lancet(f,x,y,w,h,n,rise,louvre=false){
     for(let j=0;j<6;j++)f.beam(u(j/6),Y+j*rise/6,.18,u((j+1)/6),Y+(j+1)*rise/6,.18,.18,trim)
   }
   f.box(x,y-.083,.146,w+.47,.18,.43,trim)
-  if(louvre)for(let v=y+.16;v<Y;v+=.236)f.box(x,v,.175,w,.082,.096,smoke,0,0,.32)
+  for(let v=y+.16;v<Y;v+=.236)f.box(x,v,.175,w,.082,.096,smoke,0,0,.32)
   if(n===1)return
   for(let i=0;i<=n;i++){
     const u=x+w*(i/n-.5),height=Y-y+rise*Math.sqrt(1-Math.abs(i*2/n-1))

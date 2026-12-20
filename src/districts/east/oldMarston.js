@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
@@ -28,9 +29,8 @@ function arch(f,x,y,z,w){
   }
 }
 function sash(f,x,y,z,w=1.23,h=1.45){
-  window(f,x,y,z,w,h,1,3)
-  f.box(x,y,z+.17,w,.085,.067,dress)
-  f.box(x,y+h/2+.13,z+.024,w+.41,.14,.17,oak)
+  framedSash(f.box,x,y,z,w,h,'#334142',dress,dress,3,4)
+  f.box(x,y+h/2+.092,z+.024,w+.241,.14,.17,oak)
 }
 
 // HE 1047568 and Old Marston Parish Council, Geography of Marston,

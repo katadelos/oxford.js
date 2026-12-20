@@ -1,3 +1,4 @@
+import {casements} from '../../core/sash.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {path,parcel,lawn,gravel,clay} from '../../landscape/cover.js'
@@ -13,8 +14,8 @@ import {barn,boundary,house,inn,range,dormer,rubble,lime,stoneSlate,thatch,tile,
 const green='#324d45'
 
 function casement(f,x,y,w=1.43,n=3){
-  opening(f,x,y,w,1.23,n,2)
-  f.box(x,y+.77,.115,w+.53,.19,.21,oak)
+  casements(f.box,x,y,0,w,1.23,'#394349',lime,trim,n,3,1,f.cut?.(x,y,w,1.23))
+  f.box(x,y+.709,.021,w+.26,.159,.168,oak)
 }
 
 // The timber braces, iron straps and colour of the boarded doors

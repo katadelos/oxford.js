@@ -1,3 +1,4 @@
+import {stoneWindow} from '../core/sash.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 
@@ -66,35 +67,15 @@ export function arch(b,x,y,z,w,h,t,c,n=6){
 }
 
 export function window(b,x,y,w,h,n=2,transom=false){
-  b.box(x,y,.087,w+.27,h+.25,.115,buff)
-  b.box(x,y,.134,w+.12,h+.09,.061,blue)
-  b.box(x,y,.171,w,h,.047,glass)
-  const step=w/n
-  for(let j=0;j<=n;j++){
-    const u=x-w/2+j*step
-    b.box(u,y,.188,.095,h+.13,.125,stone)
-    if(j===n)continue
-    const t=y+h/2
-    for(const k of D)b.beam(u+step/2,t,.219,u+step*(1+k)/2,t-.24,.219,.073,stone)
-  }
-  for(let i=1;i<4;i++)b.box(x,y+h*(i/4-.5),.203,w,.034,.028,iron)
-  if(transom)b.box(x,y,.23,w,.11,.13,stone)
-  b.box(x,y-h/2-.083,.161,w+.47,.151,.35,stone)
-  b.box(x,y+h/2+.089,.146,w+.28,.16,.218,n===1?stone:buff)
+  stoneWindow(b,x,y,w,h,n,stone,glass,{bars:transom?1:0})
+  b.box(x,y+h/2+.061,.013,w+.174,.109,.129,n===1?stone:buff)
+  b.box(x,y+h/2+.132,.011,w+.182,.038,.112,blue)
 }
 
 export function tracery(b,x,y,w,h,n){
-  const t=y+h
-  window(b,x,y+h/2,w,h,n,true)
-  b.gable(x,t,.235,.094,w*.59,w,glass,R)
-  for(const [d,c] of [[.26,blue],[0,stone]])arch(b,x,t,.268,w+d,w*.66+d*.59,.19,c)
-  for(let i=1;i<n;i++){
-    const u=x+w*(i/n-.5)
-    b.box(u,t+w*.094,.305,.11,w*.23,.12,stone)
-    for(const k of D)b.beam(u,t+w*.19,.31,u+k*w/n*.48,t-.07,.31,.099,stone)
-  }
-  b.cyl(x,t+w*.37,.31,w*.144,w*.144,.097,stone,12,0,R)
-  b.cyl(x,t+w*.37,.371,w*.102,w*.102,.06,blue,12,0,R)
+  const rise=w*.59,t=h+rise
+  stoneWindow(b,x,y+t/2,w,t,n,stone,glass,{kind:'tracery',rise,rows:Math.ceil(t/.44)})
+  arch(b,x,y+h,.029,w+.189,rise+.121,.069,blue,12)
 }
 
 export function door(b,x,w,y){

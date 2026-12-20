@@ -1,3 +1,4 @@
+import {stoneWindow} from '../core/sash.js'
 import {bed,lawn as turf,surround} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
@@ -17,22 +18,10 @@ function roof(f,w,d,h,r){
   f.box(0,h+r,0,w+.23,.16,.24,shadow)
 }
 function light(f,x,y,w,h,n,pointed=false){
-  f.box(x,y,.046,w+.25,h+.25,.185,trim)
-  f.box(x,y,.144,w,h,.046,glass)
-  f.box(x,y-h/2-.08,.116,w+.45,.16,.38,shadow)
-  f.box(x,y+h/2+.14,.11,w+.5,.11,.33,trim)
-  for(let j=1;j<n;j++)f.box(x+w*(j/n-.5),y,.18,.088,h,.12,trim)
-  if(h>1.22)f.box(x,y+h*.12,.173,w,.066,.084,trim)
-  if(pointed){
-    const v=y+h/2
-    f.gable(x,v,.12,.116,w*.33,w,glass,P/2)
-    for(const k of D)f.beam(x+k*w/2,v,.215,x,v+w*.34,.215,.18,trim)
-    f.box(x,v+w*.157,.175,.094,w*.34,.11,trim)
-    for(let j=0;j<n;j++)for(const k of D){
-      const a=x+w*((j+.5)/n-.5)
-      f.beam(a+k*w/(2*n),v-.46,.19,a,v-.025,.19,.08,trim)
-    }
-  }
+  const rise=pointed?w*.33:0
+  stoneWindow(f,x,y+rise/2,w,h+rise,n,trim,glass,{
+    kind:pointed?'pointed':'square',rise,bars:h>1.22?1:0,sill:shadow
+  })
 }
 function portal(f,w,h,open){
   if(!open)f.box(0,h/2,.07,w,h,.17,oak)

@@ -1,3 +1,4 @@
+import {casements} from '../../core/sash.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
@@ -114,11 +115,7 @@ function bear(){
   shell(f,9.62,6.75,1.59,plaster)
   const end=face(f,-f.w/2,-4.81,-pi/2)
   function casement(s,x,y,w,h,n){
-    s.box(x,y,.071,w+.23,h+.17,.157,iron)
-    s.box(x,y,.161,w,h,.06,pane)
-    for(let i=0;i<=n;i++)s.box(x+(i/n-.5)*w,y,.207,.063,h,.079,cream)
-    for(let i=-1;i<=1;i++)s.box(x,y+i*h*.47,.211,w,.058,.091,cream)
-    s.box(x,y-h/2-.117,.203,w+.32,.107,.31,iron)
+    casements(s.box,x,y,0,w,h,pane,cream,iron,n,2)
   }
   for(const u of [-1.93,1.67]){
     casement(f,u,3.78,1.8,1.49,4)

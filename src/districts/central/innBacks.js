@@ -1,3 +1,4 @@
+import {stoneWindow} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 
 // The original school and yard ranges on the 25-inch plan, before
@@ -11,14 +12,7 @@ export function innBacks(s){
     return [placed(s.level(a,b),a,b,Math.atan2(z-Z,X-x),0),Math.hypot(X-x,Z-z)]
   }
   function light(p,u,y,w,h,n,v=0,trim=cream){
-    const dir=v===0?-1:1
-    p.box(u,y,v,w+.23,h+.32,.18,trim)
-    p.box(u,y,v+dir*.113,w,h,.09,glass)
-    for(let j=1;j<n;j++)p.box(u+w*(j/n-.5),y,v+dir*.192,.087,h,.131,trim)
-    p.box(u,y+h*.13,v+dir*.192,w,.091,.125,trim)
-    for(let j=-2;j<=2;j++)p.box(u,y+h*j*.184,v+dir*.171,w,.025,.039,ash)
-    p.box(u,y-h/2-.144,v+dir*.18,w+.47,.159,.39,pale)
-    p.box(u,y+h/2+.167,v+dir*.139,w+.44,.17,.31,ash)
+    stoneWindow(p,u,y,w,h,n,trim,glass,{rows:6,z:v,side:v===0?-1:1,sill:pale})
   }
   function door(p,u,w,h,v=0){
     const dir=v===0?-1:1

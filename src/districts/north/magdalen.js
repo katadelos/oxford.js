@@ -1,3 +1,4 @@
+import {stoneWindow} from '../../core/sash.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
@@ -12,16 +13,15 @@ function pinnacle(p,x,y,z,r,h){
   p.ball(x,y+h,z,r*.24,r*.38,r*.24,stone)
 }
 export function light(p,x,y,w,h,n,louvres=false){
+  if(!louvres){
+    const height=h+w*.56
+    return stoneWindow(p,x,y+height/2,w,height,n,trim,pane,{kind:'tracery',rows:Math.round(height/.4),bars:0})
+  }
   const {box,beam}=p,r=w*.62
   box(x,y+h/2,.04,w+.28,h+.35,.23,trim)
-  box(x,y+h/2,.18,w,h,.11,louvres?oak:pane)
+  box(x,y+h/2,.18,w,h,.11,oak)
   for(let i=0;i<=n;i++)box(x-w/2+i*w/n,y+h/2,.27,.095,h+.14,.15,trim)
-  if(louvres){
-    for(let i=0;i<11;i++)box(x,y+.12+i*h/11,.23,w,.085,.14,slate,0,0,.42)
-  }else{
-    for(let i=1;i<h/.44;i++)box(x,y+i*.44,.25,w,.027,.04,shade)
-    box(x,y+h*.42,.26,w,.074,.11,stone)
-  }
+  for(let i=0;i<11;i++)box(x,y+.12+i*h/11,.23,w,.085,.14,slate,0,0,.42)
   for(let i=0;i<16;i++){
     const t=(i+.5)/16
     box(x,y+h+r*t,.16,w*(1-t*t),r/16+.009,.12,pane)

@@ -1,3 +1,4 @@
+import {framedSash} from '../core/sash.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {site} from '../core/site.js'
@@ -202,14 +203,10 @@ function perimeter(){
   }
 }
 function sash(f,u,y,w,h,n=3){
-  f.box(u,y,.046,w+.232,h+.177,.121,dark)
-  f.box(u,y,.099,w,h,.093,glass)
-  for(let j=0;j<=n;j++)f.box(u+w*(j/n-.5),y,.164,.042,h,.062,wood)
-  for(let j=-2;j<=2;j++)f.box(u,y+h*j/5,.168,w,j?.036:.084,.065,wood)
-  for(const d of both)f.box(u+d*(w/2+.112),y,.123,.156,h+.267,.258,trim)
-  f.box(u,y-h/2-.084,.16,w+.549,.163,.481,trim)
-  f.box(u,y+h/2+.073,.127,w+.461,.158,.27,trim)
-  f.box(u,y+h/2+.155,.176,.292,.298,.329,wall)
+  framedSash(f.box,u,y,0,w,h,glass,wood,trim,n,6)
+  for(const d of both)f.box(u+d*(w/2+.069),y,.013,.126,h+.16,.152,trim)
+  f.box(u,y+h/2+.071,.027,w+.282,.14,.165,trim)
+  f.box(u,y+h/2+.104,.061,.214,.211,.178,wall)
 }
 function doorway(f,x,h=3.12){
   f.box(x,h/2,.017,1.61,h,.223,wood)

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {marketGrid} from '../../survey/marketSurvey.js'
 
@@ -15,11 +16,7 @@ function range(a,b,A,B){
   return {...site(0,0,(a+A)/2,(b+B)/2,Math.atan2(B-b,A-a)),w}
 }
 function sash(s,x,y,z,w,h,n=2,face=1){
-  s.box(x,y,z+face*.04,w+.17,h+.17,.14,ivory)
-  s.box(x,y,z+face*.12,w,h,.06,glass)
-  s.box(x,y-h/2-.12,z+face*.1,w+.33,.14,.32,ash)
-  s.box(x,y,z+face*.16,w,.064,.06,ivory)
-  for(let j=1;j<n;j++)s.box(x+w*(j/n-.5),y,z+face*.163,.052,h,.06,ivory)
+  framedSash(s.box,x,y,z,w,h,glass,ivory,ash,n,2,face)
 }
 function roof(s,d,h,r,color){
   const pitch=Math.atan2(2*r,d)

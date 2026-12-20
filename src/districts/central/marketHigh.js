@@ -10,15 +10,8 @@ const pi=Math.PI
 
 // A sash in a wall facing +z, -z or either return.
 function sash(s,x,y,z,w,h,a=0,lit=false){
-  const box=(u,v,t,W,H,D,c)=>s.box(x+u*Math.cos(a)+t*Math.sin(a),y+v,z+t*Math.cos(a)-u*Math.sin(a),W,H,D,c,a)
-  box(0,0,.04,w+.16,h+.17,.14,cream)
-  box(0,0,.12,w,h,.04,lit?{display:glass}:glass)
-  box(0,0,.16,w,.065,.05,cream)
-  for(const d of [-1,1]){
-    box(0,d*h*.25,.16,w,.03,.04,cream)
-    box(w*d/6,0,.16,.034,h,.04,cream)
-  }
-  box(0,-h/2-.09,.12,w+.36,.14,.35,ash)
+  const face=placed(s,x,z,a,0)
+  framedSash(face.box,0,y,0,w,h,lit?{display:glass}:glass,cream,ash,3,4)
 }
 
 export function backElevation(s,x,z,w,h){

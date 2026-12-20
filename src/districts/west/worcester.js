@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {masonry} from './castle.js'
@@ -18,17 +19,8 @@ function face(p){
     p.obstacle(u,v,w,d)
   }
   function sash(u,y,w=1.28,h=1.86,c=dress,lights=2){
-    box(u,y,.036,w+.25,h+.23,.17,c)
-    for(let i=0;i<lights;i++){
-      const x=u+w*((i+.5)/lights-.5)
-      for(const k of both){
-        box(x,y+k*h*.25,.146,w/lights-.067,h*.5-.064,.085,glass[(i+k+Math.floor(y)+4)%4])
-        box(x,y+k*h*.25,.203,w/lights,.036,.049,c)
-      }
-    }
-    box(u,y+.036,.21,w+.08,.073,.09,c)
-    box(u,y-h/2-.1,.119,w+.42,.16,.39,dress)
-    box(u,y+h/2+.12,.091,w+.38,.18,.28,c)
+    framedSash(box,u,y,0,w,h,glass[Math.floor(y)%4],c,dress,lights,4)
+    box(u,y+h/2+.086,.03,w+.24,.154,.156,c)
   }
   function arch(u,y,r){
     for(let i=0;i<17;i++){

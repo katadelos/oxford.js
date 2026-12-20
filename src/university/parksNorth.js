@@ -1,3 +1,4 @@
+import {framedSash,stoneWindow} from '../core/sash.js'
 import {electricalLaboratory} from './electricalLaboratory.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
@@ -13,15 +14,13 @@ export function parksNorth(s){
   const D=[-1,1],pi=Math.PI
   function plot(x,z,a=.342){return placed(s.level(x,z),x,z,a,0)}
   function sash(f,x,y,w,h,pointed){
-    f.box(x,y,.082,w+.25,h+.21,.194,trim)
-    f.box(x,y,.194,w,h,.077,pane)
-    for(const k of D)f.box(x,y+k*h/6,.251,w,.065,.043,trim)
-    f.box(x,y,.252,.069,h,.05,trim)
-    f.box(x,y-h/2-.09,.168,w+.45,.16,.42,trim)
     if(pointed){
-      f.gable(x,y+h/2,.19,.09,w*.42,w,pane,pi/2)
-      for(const k of D)f.beam(x+k*w/2,y+h/2,.21,x,y+h/2+w*.46,.21,.19,trim)
-    }else f.box(x,y+h/2+.11,.112,w+.35,.21,.33,trim)
+      const rise=w*.42
+      stoneWindow(f,x,y+rise/2,w,h+rise,2,trim,pane,{kind:'pointed',rise})
+    }else{
+      framedSash(f.box,x,y,0,w,h,pane,trim,trim,2,2)
+      f.box(x,y+h/2+.092,.027,w+.222,.179,.169,trim)
+    }
   }
   function block(f,w,d,h,r,n,m,c=ash){
     masonry(f,0,h/2-.51,0,w,h+1.02,d,c,0,c===brick?'brick':'ashlar')

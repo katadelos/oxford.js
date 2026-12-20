@@ -1,3 +1,4 @@
+import {framedSash,stoneWindow} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 import {tree} from '../../landscape/trees.js'
@@ -16,11 +17,8 @@ export function gilesEast(s){
     f.box(0,h+r,-d/2,w+.11,.16,.25,slate)
   }
   function light(f,x,y,z,w,h,n=3,stone=false){
-    f.box(x,y,z+.009,w,h,.034,glass)
-    for(const k of [-1,1])f.box(x,y+k*h/2,z+.038,w+.23,k>0?.13:.16,.219,trim)
-    for(let i=0;i<=n;i++)f.box(x+w*(i/n-.5),y,z+.032,stone?.108:i===0||i===n?.077:.029,h,stone||i===0||i===n?.11:.038,trim)
-    f.box(x,y,z+.036,w,.067,.054,trim)
-    if(!stone)for(const k of [-1,1])f.box(x,y+k*h/4,z+.035,w,.029,.038,cream)
+    if(stone)stoneWindow(f,x,y,w,h,n,trim,glass,{z})
+    else framedSash(f.box,x,y,z,w,h,glass,cream,trim,n,4)
   }
   function house(x,z,X,Z,d,h,r,c,bays,floors,kind=''){
     const [f,w]=edge(x,z,X,Z),step=w/bays,storey=h/floors

@@ -1,3 +1,4 @@
+import {casements} from '../../core/sash.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {marstonWalks} from '../../survey/marstonSurvey.js'
 import {lamp} from '../central/pavement.js'
@@ -118,10 +119,9 @@ function garden(s,f,x,w,gate,z,d,back,seed){
 }
 
 function casement(f,x,y,w,h,color){
-  sash(f,x,y,w,h,2)
-  for(const k of sides)f.box(x+k*(w/2+.13),y,.024,.147,h+.17,.14,color)
-  f.box(x,y+h/2+.17,.074,w+.52,.156,.22,color)
-  f.box(x,y+h/2+.185,.12,.186,.218,.25,trim)
+  casements(f.box,x,y,0,w,h,'#394349',trim,color,2,3,1,f.cut?.(x,y,w,h))
+  f.box(x,y+h/2+.09,.035,w+.25,.156,.17,color)
+  f.box(x,y+h/2+.11,.06,.157,.202,.184,trim)
 }
 
 function bay(f,x,c,h,upper){

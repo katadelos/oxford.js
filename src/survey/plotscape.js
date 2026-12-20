@@ -1,3 +1,4 @@
+import {framedSash} from '../core/sash.js'
 import {rectangleAt} from '../core/spatial.js'
 import {drawStreet,mitres,recordFlag,profiledStreet} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
@@ -133,9 +134,7 @@ function* centralPlots(s){
       for(let j=0;j<count;j++){
         const x=w*((j+.5)/count-.5)
         for(let y=h-1.62;y>1;y-=3.13){
-          part(x,y,k*d/2,1.08,1.59,.14,'#354344')
-          part(x,y-.8,k*d/2,1.31,.12,.36,'#ddceb1')
-          part(x,y+.09,k*(d/2+.1),1.09,.063,.07,'#bba784')
+          framedSash(part,x,y,k*d/2,1.08,1.59,'#354344','#ddd1b9','#baa887',seed%3?2:1,2,k)
         }
       }
     }

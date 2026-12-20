@@ -2,7 +2,7 @@ import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 import {facade} from '../../core/facade.js'
 import {run,face,pitch,pi,sides,arch} from '../central/highSouthStone.js'
-import {framedSash} from '../../core/sash.js'
+import {framedSash,casements} from '../../core/sash.js'
 import {masonry} from '../west/castle.js'
 import {parcel,gravel,pasture,path} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
@@ -37,9 +37,9 @@ function structure(ends,d,h,r,roof=slate,wall=stone,cross=false){
 
 function light(f,x,y,w=1.11,h=1.13,sash=false){
   const z=f.cut?.(x,y,w,h)??.036
-  framedSash(f.box,x,y,0,w,h,glass,ivory,pale,sash?3:4,sash?4:3,1,z)
-  if(!sash)f.box(x,y,z+.05,.079,h,.099,ivory)
-  f.box(x,y+h/2+.1,.047,w+.46,.18,.17,sash?pale:oak)
+  const frame=sash?framedSash:casements
+  frame(f.box,x,y,0,w,h,glass,ivory,pale,sash?3:4,sash?4:3,1,z)
+  f.box(x,y+h/2+.083,.018,w+.21,.163,.148,sash?pale:oak)
 }
 
 function entry(f,x,c=green,w=.91,h=2.03){

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
@@ -204,9 +205,7 @@ export function* radcliffeCamera(s,x,z,angle){
     }
   }
   function sashWindow(f,v,y,w,h,nx,ny){
-    f.box(0,y+h/2,v-.052,w,h,.105,glass)
-    for(let j=0;j<=nx;j++)f.box(w*(j/nx-.5),y+h/2,v+.024,.042,h,.067,sash)
-    for(let j=0;j<=ny;j++)f.box(0,y+h*j/ny,v+.025,w,j*2===ny?.076:.042,.07,sash)
+    framedSash(f.box,0,y+h/2,v+.12,w,h,glass,sash,wall,nx,ny,1,-.12)
   }
   function column(f,u){
     const v=13.98

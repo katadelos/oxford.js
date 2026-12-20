@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -18,12 +19,9 @@ const red='#a35742',ochre='#bd9567',stock='#b59773',brown='#955846',
   dress='#dcc6a0',slate='#50535c',tile='#834e3c',sash='#e3d8c0',glass='#424e52',iron='#36352e'
 const pi=Math.PI
 function light(f,x,y,z,h,w,paired=false){
-  f.box(x,y,z,w+.25,h+.28,.19,dress)
-  f.box(x,y,z+.12,w,h,.08,glass)
-  f.box(x,y,z+.18,w,.072,.046,sash)
-  f.box(x,y,z+.18,paired?.145:.047,h,.052,paired?dress:sash)
-  f.box(x,y-h/2-.16,z+.04,w+.47,.17,.43,dress)
-  f.box(x,y+h/2+.21,z,w+.37,.16,.31,red)
+  if(paired)for(const k of [-1,1])framedSash(f.box,x+k*w/4,y,z,w/2,h,glass,sash,dress)
+  else framedSash(f.box,x,y,z,w,h,glass,sash,dress,2)
+  f.box(x,y+h/2+.103,z,w+.22,.16,.157,red)
 }
 function roof(f,w,d,h,r,c,cover){
   f.gable(0,h,0,w,r,d,c)

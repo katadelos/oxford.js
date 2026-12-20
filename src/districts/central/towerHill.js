@@ -1,3 +1,4 @@
+import {framedSash,stoneWindow} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 
 // OS 1876, reproduced in Graham, Oxoniensia 84 (2019), fig. 5, and the
@@ -7,13 +8,7 @@ export function towerHill(s,range,face){
   const stone='#c3b295',trim='#ddccad',base='#a29178',lead='#58585a',slate='#5c5852',iron='#2e3231'
   const brick='#984f39',stucco='#dfd1bb',oak='#503829',pane='#343b3c',sides=[-1,1]
   function mullion(f,u,y,w,h,n,frame=trim,v=0){
-    f.b(u,y,v+.047,w+.29,h+.29,.18,frame)
-    f.b(u,y,v+.153,w,h,.06,pane)
-    f.b(u,y-h/2-.141,v+.143,w+.46,.135,.35,base)
-    f.b(u,y+h/2+.15,v+.13,w+.55,.126,.36,frame)
-    for(let j=1;j<n;j++)f.b(u+(j/n-.5)*w,y,v+.2,.103,h,.13,frame)
-    for(let j=0;j<n;j++)f.b(u+((j+.5)/n-.5)*w,y,v+.19,.022,h,.042,iron)
-    for(let k=-1;k<=1;k++)f.b(u,y+k*h*.25,v+.19,w,.032,.04,iron)
+    stoneWindow({box:f.b},u,y,w,h,n,frame,pane,{bars:0,z:v,sill:base})
   }
   function door(f,u,y,w,h,col=oak){
     f.b(u,y+h/2,.08,w+.34,h+.31,.24,trim)
@@ -194,12 +189,8 @@ export function towerHill(s,range,face){
     if(label)f.sign(label,0,2.93,.535,w-.34,.51,c,'#ebd3a2')
   }
   function sash(f,u,y,w=1.32,h=1.94,v=0){
-    f.sash(u,y,w,h,1,trim,v)
-    for(const k of sides){
-      f.b(u+w*k/6,y,.25+v,.035,h,.053,trim)
-      f.b(u,y+k*h*.31,.25+v,w,.041,.054,trim)
-    }
-    f.b(u,y+h/2+.16,.15+v,w+.4,.19,.34,base)
+    framedSash(f.b,u,y,v,w,h,pane,trim,base,3,4)
+    f.b(u,y+h/2+.094,.027+v,w+.24,.151,.175,base)
   }
   const old=range(392.42,568.73,394.64,582.73,-1,9.04,6.68,stucco,2.82,slate)
   shop(old,'FURNITURE',oak)

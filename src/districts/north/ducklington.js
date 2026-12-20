@@ -1,7 +1,7 @@
 import {windrushLevel,dikeLevel} from '../../survey/windrush.js'
 import {cow} from '../../activity/cattle.js'
 import {pondPlants} from './pondPlants.js'
-import {framedSash} from '../../core/sash.js'
+import {framedSash,casements} from '../../core/sash.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {facade} from '../../core/facade.js'
@@ -296,8 +296,8 @@ function range(ends,d,h,r,roof,shape='gable'){
 
 function windowAt(f,x,y,w=1.27,h=1.06,sash=false){
   const z=f.cut?.(x,y,w,h)??.029
-  framedSash(f.box,x,y,0,w,h,glass,ivory,trim,sash?2:4,sash?4:3,1,z)
-  if(!sash)f.box(x,y,z+.034,.091,h,.091,ivory)
+  const frame=sash?framedSash:casements
+  frame(f.box,x,y,0,w,h,glass,ivory,trim,sash?2:4,sash?4:3,1,z)
   f.box(x,y+h/2+.094,.036,w+.4,.18,.164,oak)
 }
 

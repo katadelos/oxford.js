@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -18,12 +19,7 @@ function roof(f,w,d,h,r,c=slate){
   f.box(0,h+r,d/2,w+.17,.16,.21,c)
 }
 function sash(f,x,y,w,h,n=3,t=cream){
-  const b=f.box
-  b(x,y,0,w+.24,h+.22,.19,t)
-  b(x,y,-.115,w,h,.079,glass)
-  for(let i=1;i<n;i++)b(x+w*(i/n-.5),y,-.179,.036,h,.056,t)
-  for(let i=-1;i<=1;i++)b(x,y+i*h/4,-.184,w,i?.038:.082,.052,t)
-  b(x,y-h/2-.11,-.145,w+.46,.147,.342,ash)
+  framedSash(f.box,x,y,0,w,h,glass,t,ash,n,4,-1)
 }
 function door(f,x,col){
   f.box(x,1.51,-.07,1.44,3.03,.22,pale)

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {narrowboat,moor} from '../../water/narrowboat.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
@@ -313,14 +314,9 @@ export function parkEnd(s){
     for(const k of [-1,1])cylinder(a+k*.26,h+r+1.8,-d/2,.14,.21,.74,'#9c5b47',8)
   }
   function sash(f,x,y,n=1){
-    const {box}=f,w=n===1?1.21:2.37
-    box(x,y,.065,w+.24,1.93,.17,trim)
-    box(x,y,.18,w,1.76,.1,glass)
-    for(let k=1;k<3;k++)box(x+w*(k/3-.5),y,.26,n===1?.039:.12,1.77,.09,chalk)
-    for(const j of [-1,0,1])box(x,y+j*.43,.27,w,j?.035:.075,.07,chalk)
-    box(x,y-1,.21,w+.47,.16,.39,stone)
-    box(x,y+1.03,.18,w+.42,.15,.37,n===1?stone:chalk)
-    if(n===3)for(const k of [-1,1])box(x+k*(w/2+.18),y+.93,.18,.1,.27,.37,chalk)
+    const w=n===1?1.21:2.37
+    framedSash(f.box,x,y,0,w,1.76,glass,chalk,stone,3,4)
+    f.box(x,y+1.001,.035,w+.29,.15,.196,n===1?stone:chalk)
   }
   function gable(f,x,w,h){
     f.prism(x,h,-.39,1.03,2.76,w,plaster,Math.PI/2)

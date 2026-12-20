@@ -1,6 +1,6 @@
 import {entrance} from '../../activity/doors.js'
 import {facade,facingDepth} from '../../core/facade.js'
-import {framedSash} from '../../core/sash.js'
+import {framedSash,fixedLights,stoneWindow} from '../../core/sash.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -57,13 +57,8 @@ export function stack(s,x,y,z,n=3,c=shadow){
   for(let i=0;i<n;i++)s.cyl(x+(i-(n-1)/2)*.386,y+1.73,z,.109,.143,.681,'#885640',8)
 }
 export function opening(s,x,y,w,h,n=3,bars=1,frame=trim){
-  const z=s.cut?.(x,y,w,h)??.026
-  s.box(x,y,z-.017,w,h,.034,z<0?{inset:pane}:pane)
-  for(const k of sides)s.box(x+k*(w/2+.066),y,.012,.132,h+.17,.14,frame)
-  s.box(x,y-h/2-.065,.043,w+.425,.13,.36,frame)
-  s.box(x,y+h/2+.059,.026,w+.376,.118,.31,frame)
-  for(let i=1;i<n;i++)s.box(x+w*(i/n-.5),y,z+.051,.095,h,.13,frame)
-  for(let j=1;j<=bars;j++)s.box(x,y+h*(j/(1+bars)-.5),z+.06,w,.097,.148,frame)
+  if(frame===iron||frame===oak||frame===cream)fixedLights(s,x,y,w,h,n,bars+1,frame,pane,stone)
+  else stoneWindow(s,x,y,w,h,n,frame,pane,{bars})
 }
 export function sash(s,x,y,w,h,n=3){
   framedSash(s.box,x,y,0,w,h,pane,trim,cream,n,4,1,s.cut?.(x,y,w,h))

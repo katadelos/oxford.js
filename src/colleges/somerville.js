@@ -1,3 +1,4 @@
+import {framedSash} from '../core/sash.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
 import {tree} from '../landscape/trees.js'
@@ -19,12 +20,8 @@ const glass='#415157',slate='#515258',oak='#533c2c',pi=Math.PI
 
 function sash(f,x,y,n=1,z=0,h=1.95){
   const w=n*.76+.36
-  f.box(x,y,z+.065,w+.21,h+.19,.15,dress)
-  f.box(x,y,z+.16,w,h,.08,glass)
-  for(let i=0;i<=n;i++)f.box(x+w*(i/n-.5),y,z+.22,.099,h,.097,dress)
-  for(let i=-1;i<=1;i++)f.box(x,y+i*h/4,z+.226,w,i?.027:.074,.062,dress)
-  f.box(x,y-h/2-.06,z+.148,w+.37,.145,.37,dress)
-  f.box(x,y+h/2+.075,z+.12,w+.29,.18,.29,stone)
+  framedSash(f.box,x,y,z,w,h,glass,dress,dress,n,4)
+  f.box(x,y+h/2+.086,z+.024,w+.24,.16,.167,stone)
 }
 
 function roof(f,w,d,h,r,c){

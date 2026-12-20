@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
@@ -14,11 +15,7 @@ export function broadNorth(s){
     return placed(s.level((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0)
   }
   function sash(p,x,y,z,w,h,n=3,c=cream){
-    p.box(x,y,z+.039,w+.18,h+.2,.16,c)
-    p.box(x,y,z+.13,w,h,.06,glass)
-    for(let i=1;i<n;i++)p.box(x+w*(i/n-.5),y,z+.18,.042,h,.05,c)
-    for(let i of [-1,0,1])p.box(x,y+h*i/4,z+.18,w,i?.032:.075,.05,c)
-    p.box(x,y-h/2-.11,z+.13,w+.33,.13,.36,c)
+    framedSash(p.box,x,y,z,w,h,glass,c,stone,n,4)
   }
   function door(p,x,z,c=oak){
     p.box(x,1.32,z,1.52,2.81,.31,buff)

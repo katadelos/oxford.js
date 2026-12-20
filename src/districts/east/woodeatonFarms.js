@@ -1,3 +1,4 @@
+import {casements} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
@@ -35,8 +36,8 @@ function range(ends,d,h,r,c=slates,wall=rubble){
   return f
 }
 function casement(f,x,y,n=3,w=n*.461,h=1.18){
-  opening(f,x,y,w,h,n,2,paint)
-  f.box(x,y+h/2+.089,.074,w+.54,.165,.228,oak)
+  casements(f.box,x,y,0,w,h,'#394349',paint,trim,n,3,1,f.cut?.(x,y,w,h))
+  f.box(x,y+h/2+.089,.021,w+.26,.141,.15,oak)
 }
 function boarded(f,x,w,h){
   f.cut(x,h/2,w,h)

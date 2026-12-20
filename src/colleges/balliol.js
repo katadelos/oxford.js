@@ -1,3 +1,4 @@
+import {stoneWindow} from '../core/sash.js'
 import {bed,path as footpath} from '../landscape/cover.js'
 import * as T from 'three'
 import {passage as passageVault,sash} from '../districts/central/highSouthStone.js'
@@ -32,25 +33,10 @@ export function balliol(s){
     if(h)roof(face(p,u,v,ns?R:0),ns?d:w,ns?w:d,e,h,c)
   }
   function window(b,x,y,w,h,n=2,point=false){
-    const t=y+h/2
-    b.box(x,y,0,w+.27,h+.26,.21,light)
-    b.box(x,y,.13,w,h,.081,glass)
-    for(let i=1;i<n;i++)b.box(x+w*(i/n-.5),y,.18,.097,h,.146,light)
-    b.box(x,y+.11*h,.183,w,.093,.143,light)
-    b.box(x,y-h/2-.116,.12,w+.47,.17,.4,warm)
-    if(!point)return
-    const r=w*.48
-    b.gable(x,t,.04,.28,r+.23,w+.38,light,R)
-    b.gable(x,t,.168,.093,r,w,glass,R)
-    for(let i=1;i<h/.59;i++)b.box(x,t-i*.59,.166,w,.04,.041,iron)
-    for(const k of D){
-      b.beam(x,t+r+.25,.22,x+k*(w/2+.23),t,.22,.12,dark)
-      b.beam(x,t+r,.24,x+k*w*.26,t-.05,.24,.107,light)
-    }
-    for(let i=0;i<n;i++)for(const k of D){
-      const u=x+w*((i+.5)/n-.5)
-      b.beam(u,t,.23,u+k*w/n/2,t-.47,.23,.079,light)
-    }
+    const rise=point?w*.41:0
+    stoneWindow(b,x,y+rise/2,w,h+rise,n,light,glass,{
+      kind:point?'pointed':'square',rows:h>2.4?6:4,bars:n>1?1:0,sill:warm,rise
+    })
   }
   function portal(b,w,h,open=false){
     const spring=.61*h
@@ -99,7 +85,7 @@ export function balliol(s){
       b.beam(x,e+1.54+r,.24,x+k*(w/2+.17),e+1.42,.24,.169,light)
     }
     const opening=face(b,x,.176)
-    window(opening,0,e+.62,w*.54,1.82,w>3?2:1,true)
+    stoneWindow(opening,0,e+.63,w*.47,1.69,w>3?2:1,light,glass,{kind:'segmental',rows:4,bars:0})
     opening.cyl(0,e+1.6+r*.657,.069,.176,.176,.13,dark,10,0,R)
     b.ball(x,e+1.5+r+.16,.23,.145,.29,.145,warm)
   }
@@ -109,7 +95,7 @@ export function balliol(s){
     for(const h of [1.1,1.69])b.box(0,y+h,0,2.39,.24,1.15,ash)
     for(const i of [-1,0,1])b.cyl(i*.62,y+2.04,0,.186,.22,.67,dark,8)
   }
-  function belt(b,w,y,c=light){b.box(0,y,.075,w,.184,.356,c)}
+  function belt(b,w,y,c=light){b.box(0,y,.025,w,.122,.206,c)}
   function turret(x,z,y,h,r){
     p.cyl(x,y,z,r,r,h,ash,8)
     p.cyl(x,y+h/2+.14,z,r+.16,r+.11,.31,light,8)
@@ -160,10 +146,14 @@ export function balliol(s){
   }
   for(const x of [-20.86,-16.78,-12.74,-8.64,-4.92,4.92,8.42,12.81]){
     const tall=x< -10
-    if(tall)tracery(front,x,.79,2.48,2.33,3)
-    else window(front,x,2.15,1.62,1.99,2)
+    if(tall)tracery(front,x,.79,2.24,2.24,3)
+    // Valentine's 1905 postcard, Oxford History, Balliol College.
+    // Pairs in shallow heads beside the gate, pointed lights to the west.
+    // The fine lead pattern and the inner cusps are interpretations.
+    else stoneWindow(front,x,2.14,1.49,2.04,2,light,glass,{kind:'segmental',rows:5,bars:0})
     if(x===8.42)bay(front,x,6.1,2.53,3.17)
-    else window(front,x,6.51,1.92,2.11,2,true)
+    else if(tall)window(front,x,6.39,1.76,1.99,2,true)
+    else stoneWindow(front,x,6.43,1.61,2.34,2,light,glass,{kind:'segmental',rows:5})
     dormer(front,x,Math.abs(x)<6?2.35:3.44,10.08,2.78)
   }
   const end=face(front,19.575,0)

@@ -1,17 +1,11 @@
+import {casements} from '../../core/sash.js'
 import {run,face,pitch,arch,stack,sash,opening,door,wall,iron,slate,oak,stone,pane,cream,brick,pi,sides} from '../central/highSouthStone.js'
 import {masonry} from './castle.js'
 import {tree} from '../../landscape/trees.js'
 
 const wash='#dac7a3',tile='#794936',tar='#352b28',paint='#364339',chalk='#e6d9bd'
 function casement(f,x,y,w,h,n,rows=4,glazing=tar){
-  f.box(x,y,.015,w,h,.04,pane)
-  for(const k of sides){
-    f.box(x+k*w/2,y,.047,.085,h+.14,.118,tar)
-    f.box(x,y+k*h/2,.058,w+.19,.103,.165,tar)
-  }
-  for(let i=1;i<n;i++)f.box(x+w*(i/n-.5),y,.052,.058,h,.092,glazing)
-  for(let i=1;i<rows;i++)f.box(x,y+h*(i/rows-.5),.044,w,.027,.032,glazing)
-  f.box(x,y-h/2-.086,.078,w+.26,.078,.25,stone)
+  casements(f.box,x,y,0,w,h,pane,glazing,stone,n,rows,1,f.cut?.(x,y,w,h))
 }
 
 function barDoor(p,x){

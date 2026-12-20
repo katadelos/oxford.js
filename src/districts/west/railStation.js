@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {littlemore} from '../../rail/littlemore.js'
 import {layExtensions} from '../../rail/earthworks.js'
 import {haltsAndBridges} from '../../rail/halts.js'
@@ -136,11 +137,7 @@ function shedRoof(f,w,d,h,r){
 }
 const lead='#706863'
 function sash(f,x,y,w,h){
-  f.box(x,y,.041,w+.29,h+.23,.22,cream)
-  f.box(x,y,.169,w,h,.093,glass)
-  f.box(x,y,.237,.063,h,.074,cream)
-  for(const t of [-.27,0,.27])f.box(x,y+t*h,.236,w,.052,.061,cream)
-  f.box(x,y-h/2-.19,.14,w+.52,.17,.41,stone)
+  framedSash(f.box,x,y,0,w,h,glass,cream,stone,2,4)
 }
 function office(p,w,d,h,n,main=false){
   masonry(p,0,(h-.94)/2,0,w,h+.94,d,red,0,'brick')

@@ -1,3 +1,4 @@
+import {framedSash,fanSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -32,18 +33,8 @@ export function museumStreet(s){
     for(let k of [-1.5,-.5,.5,1.5])p.cyl(x,h+2.029,z+k*.372,.126,.154,.773,'#b67555',8)
   }
   function sash(p,x,y,w,h,arch=false){
-    p.box(x,y,.024,w+.179,h+.189,.153,cream)
-    p.box(x,y,.106,w,h,.094,glass)
-    p.box(x,y,.169,.049,h,.054,cream)
-    p.box(x,y,.169,w,.087,.066,cream)
-    p.box(x,y-h/2-.108,.107,w+.283,.124,.307,buff)
-    if(arch){
-      p.cyl(x,y+h/2,.071,w*.5,w*.5,.163,glass,14,0,pi/2)
-      for(let i=0;i<6;i++){
-        const a=i*pi/6,b=a+pi/6,r=w*.5+.067
-        p.beam(x+r*Math.cos(a),y+h*.5+r*Math.sin(a),.106,x+r*Math.cos(b),y+h*.5+r*Math.sin(b),.106,.154,cream)
-      }
-    }
+    const opening=arch?fanSash:framedSash
+    opening(p.box,x,y,0,w,h,glass,cream,buff,2,2)
   }
   function door(p,x,c,number){
     p.box(x,1.53,.018,1.354,2.823,.174,cream)

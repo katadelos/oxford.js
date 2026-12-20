@@ -1,3 +1,4 @@
+import {casements} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -16,11 +17,7 @@ function pitch(f,w,d,h,r,roof,walls){
   f.box(0,h+r+.08,0,w+.39,.13,.24,roof)
 }
 function window(f,x,y,z,w,h,k,lights=2,frame=dress){
-  f.box(x,y,z,w+.18,h+.21,.16,frame)
-  f.box(x,y,z+k*.10,w,h,.058,glass)
-  f.box(x,y-h/2-.08,z+k*.06,w+.32,.12,.27,dress)
-  for(let i=1;i<lights;i++)f.box(x-w/2+i*w/lights,y,z+k*.14,.058,h,.04,frame)
-  for(const a of [-.18,.16])f.box(x,y+h*a,z+k*.14,w,.036,.036,frame)
+  casements(f.box,x,y,z,w,h,glass,frame,dress,lights,3,k)
 }
 function door(f,x,z,h,col){
   f.box(x,h/2,z,1.23,h+.17,.18,dress)

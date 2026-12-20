@@ -1,3 +1,4 @@
+import {framedSash,fanSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {face,pi,sides,passage,arch,pitch} from '../central/highSouthStone.js'
 import {parcel,gravel} from '../../landscape/cover.js'
@@ -22,21 +23,8 @@ function disk(f,x,y,z,r,c){
 }
 
 function sash(f,x,y,w,h,round=true,lights=3,rows=4){
-  const r=w/2
-  f.box(x,y+h/2,.036,w,h,.09,{inset:pane})
-  for(const k of sides)f.box(x+k*(r+.035),y+h/2,.081,.099,h+.045,.159,light)
-  f.box(x,y-.074,.106,w+.38,.159,.366,light)
-  if(round){
-    disk(f,x,y+h,.068,r,pane)
-    arch(f,x,y+h,r+.044,r+.044,.116,.122,light)
-    for(let i=1;i<6;i++){
-      const a=i*pi/6
-      f.beam(x,y+h,.121,x+r*Math.cos(a),y+h+r*Math.sin(a),.121,.045,frames)
-    }
-  }
-  for(let i=1;i<lights;i++)f.box(x+(i/lights-.5)*w,y+h/2,.129,.049,h,.045,frames)
-  for(let j=1;j<=rows;j++)
-    f.box(x,y+j*h/rows,.129,w,j===rows||j*2===rows?.086:.041,.053,frames)
+  const opening=round?fanSash:framedSash
+  opening(f.box,x,y+h/2,0,w,h,pane,frames,light,lights,rows)
 }
 
 function courses(f,w,h){

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
 import {facade} from '../../core/facade.js'
 import {frontage} from './georgeSE.js'
@@ -46,14 +47,8 @@ function frame(s,x,z,yaw,w,level=s.level(x,z)){
   }
   function window(a,y,v,W,H,n=2,frame=bath){
     const face=v<.16&&faces.find(face=>Math.abs(a-face.u)+W/2<=face.W/2)
-    const z=face?face.cut(a-face.u,y,W,H):v+.055
-    box(a,y,z-.018,W,H,.036,z<v?{inset:glass}:glass)
-    for(const k of [-1,1])box(a+k*(W/2+.054),y,v+.035,.108,H+.18,.195,frame)
-    box(a,y+H/2+.049,v+.035,W+.23,.1,.2,frame)
-    for(let j=1;j<n;j++)box(a+W*(j/n-.5),y,z+.033,.066,H,.071,frame)
-    box(a,y+.07*H,z+.039,W,.06,.08,frame)
-    if(H>1.51)for(const j of [-1,1])box(a,y+.26*j*H,z+.023,W,.035,.051,frame)
-    box(a,y-H/2-.084,v+.057,W+.42,.168,.49,frame)
+    const depth=face?face.cut(a-face.u,y,W,H):undefined
+    framedSash(box,a,y,face?0:v,W,H,glass,frame,bath,n,H>1.51?4:2,1,depth)
   }
   function pediment(a,y,v,W,H,col){
     f.gable(a,y,v,.46,H,W,col,Math.PI/2)

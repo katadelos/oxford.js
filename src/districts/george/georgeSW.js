@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
 import {frontage as shopfront} from './georgeSE.js'
 import {facade} from '../../core/facade.js'
@@ -44,21 +45,9 @@ function frontage(p,x,z,a){
     box(u,h+rise+.1,v,w+.25,.17,.29,'#86776a')
   }
   function sash(u,y,v,w,h,n=2,trim=pale){
-    const z=opening&&v===0?-opening(u,y,w,h):v-.065
-    for(const k of sides)box(u+k*(w/2+.049),y,v-.03,.098,h+.17,.19,trim)
-    box(u,y,z+.016,w,h,.032,iron)
-    for(let i=0;i<n;i++){
-      const q=u+((i+.5)/n-.5)*w
-      for(const k of sides){
-        const glass=panes[(i+k+1+Math.floor(y))%4]
-        box(q,y+k*h/4,z-.008,w/n-.068,h/2-.07,.032,z>v?{inset:glass}:glass)
-      }
-      box(q,y,z-.035,.037,h,.063,trim)
-      for(const k of sides)box(q,y+k*h*.25,z-.035,w/n,.034,.06,trim)
-    }
-    box(u,y,z-.046,w,.077,.08,trim)
-    box(u,y-h/2-.11,v-.08,w+.39,.18,.38,trim)
-    box(u,y+h/2+.12,v-.06,w+.33,.18,.29,trim)
+    const depth=opening&&v===0?opening(u,y,w,h):undefined
+    framedSash(box,u,y,v,w,h,panes[0],trim,trim,n*2,4,-1,depth)
+    box(u,y+h/2+.091,v-.028,w+.226,.156,.169,trim)
   }
   function arch(u,y,v,r,col){
     for(let i=0;i<17;i++){

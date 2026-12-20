@@ -1,3 +1,4 @@
+import {stoneWindow} from '../core/sash.js'
 import {bed,lawn,surround,parcel,path} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../districts/west/castle.js'
@@ -49,27 +50,10 @@ function entrance(f,through=false){
   f.box(0,3.98,.22,.35,.56,.42,light)
 }
 function window(f,x,y,w,h,n,tall=false){
-  const top=y+h/2
-  f.box(x,y,.055,w+.27,h+.2,.19,light)
-  f.box(x,y,.155,w,h,.08,pane)
-  f.box(x,y-h/2-.08,.12,w+.47,.15,.42,dark)
-  for(let j=1;j<n;j++)f.box(x+w*(j/n-.5),y,.216,.094,h,.109,light)
-  if(h>1.22)f.box(x,y+h*.11,.206,w,.087,.115,light)
-  if(!tall){
-    f.box(x,top+.12,.123,w+.47,.14,.38,light)
-    return
-  }
-  const peak=w*.39
-  f.gable(x,top,.151,.086,peak,w,pane,pi/2)
-  for(const k of D){
-    f.beam(x+k*w/2,top,.177,x,top+peak,.177,.25,light)
-    f.beam(x+k*w*.25,top,.215,x,top+peak*.89,.215,.109,light)
-  }
-  f.box(x,top,.21,w,.106,.11,light)
-  for(let j=0;j<n;j++)for(const k of D){
-    const a=x+w*((j+.5)/n-.5)
-    f.beam(a+k*w/(2*n),top-.58,.232,a,top,.232,.093,light)
-  }
+  const rise=tall?w*.39:0
+  stoneWindow(f,x,y+rise/2,w,h+rise,n,light,pane,{
+    kind:tall?'tracery':'square',rise,bars:h>1.22?1:0,sill:dark
+  })
 }
 function rooms(f,w,d,h,r,n,gate=null,gables=false){
   shell(f,w,d,h,r,gate)

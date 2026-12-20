@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../west/castle.js'
 
@@ -32,11 +33,7 @@ function pointed(p,x,y,w,h,col){
   }
 }
 function sash(p,x,y,w,h,lights=2){
-  p.box(x,y,.037,w+.25,h+.21,.19,stone)
-  p.box(x,y,.16,w,h,.083,glass)
-  for(let i=1;i<lights;i++)p.box(x+(i/lights-.5)*w,y,.22,.075,h,.09,pale)
-  for(const k of K)p.box(x,y+k*h*.19,.22,w,.043,.078,stone)
-  p.box(x,y-h/2-.13,.13,w+.47,.2,.48,stone)
+  framedSash(p.box,x,y,0,w,h,glass,pale,stone,lights,4)
 }
 function pair(p,x,y,h,w=1.91){
   sash(p,x,y,w,h)

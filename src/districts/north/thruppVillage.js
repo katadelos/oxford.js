@@ -2,7 +2,7 @@ import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,clay,pasture} from '../../landscape/cover.js'
 import {facade} from '../../core/facade.js'
-import {framedSash} from '../../core/sash.js'
+import {framedSash,casements} from '../../core/sash.js'
 import {masonry} from '../west/castle.js'
 import {run,face,pitch,pi,sides} from '../central/highSouthStone.js'
 
@@ -48,8 +48,8 @@ function chimney(f,x,y,z,n=2){
 
 function windowAt(f,x,y,w=1.1,h=1.07,sash=false){
   const depth=f.cut?.(x,y,w,h)??.032
-  framedSash(f.box,x,y,0,w,h,glass,cream,ashlar,sash?3:4,sash?4:3,1,depth)
-  if(!sash)f.box(x,y,depth+.035,.078,h,.082,cream)
+  const frame=sash?framedSash:casements
+  frame(f.box,x,y,0,w,h,glass,cream,ashlar,sash?3:4,sash?4:3,1,depth)
   f.box(x,y+h/2+.084,.022,w+.45,.155,.17,oak)
 }
 

@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -25,12 +26,8 @@ export const norhamRoads=[
 const brick='#974e39',red='#b76546',tile='#814733',stone='#d4bf9e',cream='#e1d6bc',
   glass='#405052',oak='#4d3226',slate='#4c5054',buff='#b69872'
 function sash(p,x,y,z,w=1.19,h=2.06){
-  p.box(x,y,z,w+.2,h+.19,.15,cream)
-  p.box(x,y,z+.084,w,h,.05,glass)
-  p.box(x,y,z+.119,.048,h,.04,cream)
-  for(const v of [-.33,0,.33])p.box(x,y+v*h,z+.12,w,v?.032:.076,.04,cream)
-  p.box(x,y-h/2-.12,z,w+.41,.15,.46,stone)
-  p.box(x,y+h/2+.17,z,w+.31,.23,.24,red)
+  framedSash(p.box,x,y,z,w,h,glass,cream,stone,2,4)
+  p.box(x,y+h/2+.117,z,w+.24,.23,.24,red)
 }
 function door(p,x,z){
   p.box(x,1.48,z,1.99,3.06,.32,stone)

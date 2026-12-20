@@ -1,3 +1,4 @@
+import {stoneWindow} from '../../core/sash.js'
 import * as T from 'three'
 import {masonry} from './castle.js'
 
@@ -27,13 +28,7 @@ export function tidmarsh(lots){
         s.block(...point(u+w*((i+.5)/n-.5),v+d*((j+.5)/m-.5)),w/n,d/m,false)
     }
     function window(u,y,v,w,h,panes){
-      const k=Math.sign(v)
-      box(u,y,v,w+.32,h+.31,.22,dress)
-      box(u,y,v+k*.13,w,h,.09,glass)
-      for(let i=1;i<panes;i++)box(u+w*(i/panes-.5),y,v+k*.18,.091,h,.15,dress)
-      for(let j=-1;j<=1;j++)box(u,y+h*j*.25,v+k*.2,w,.045,.07,lead)
-      box(u,y-h/2-.14,v+k*.08,w+.56,.17,.44,dress)
-      box(u,y+h/2+.17,v+k*.08,w+.47,.16,.38,dress)
+      stoneWindow({box},u,y,w,h,panes,dress,glass,{z:v,side:Math.sign(v),bars:0})
     }
     function door(u,v,w,h){
       const k=Math.sign(v)

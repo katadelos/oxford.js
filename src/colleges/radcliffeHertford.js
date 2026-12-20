@@ -1,3 +1,4 @@
+import {framedSash,fanSash} from '../core/sash.js'
 import * as T from 'three'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
@@ -18,14 +19,10 @@ function fanlight(f,x,y,r){
   }
 }
 function sash(f,x,y,w,h,lights=3,round=false){
-  f.box(x,y,.027,w+.237,h+.227,.138,white)
-  f.box(x,y,.112,w,h,.078,glass)
-  f.box(x,y-h/2-.142,.11,w+.36,.126,.356,white)
-  if(round)fanlight(f,x,y+h/2,w/2)
-  else f.box(x,y+h/2+.131,.116,w+.29,.096,.27,stone)
-  for(let i=1;i<lights;i++)f.box(x+w*(i/lights-.5),y,.169,.047,h,.058,white)
   const rows=Math.max(2,Math.round(h/.51))
-  for(let i=1;i<rows;i++)f.box(x,y+h*(i/rows-.5),.168,w,i===rows/2?.072:.041,.059,white)
+  if(round)return fanSash(f.box,x,y,0,w,h,glass,white,stone,lights,rows)
+  framedSash(f.box,x,y,0,w,h,glass,white,stone,lights,rows)
+  f.box(x,y+h/2+.059,.025,w+.21,.109,.154,stone)
 }
 function entrance(f,x){
   f.box(x,1.39,.115,1.29,2.86,.217,oak)

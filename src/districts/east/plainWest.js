@@ -1,3 +1,4 @@
+import {framedSash,stoneWindow} from '../../core/sash.js'
 import {collegePitch} from '../../landscape/pitches.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -80,14 +81,8 @@ function chimney(f,x,z,h,c,n=3){
   for(let i=0;i<n;i++)f.cyl(x+.416*(i+.5-n/2),h+1.509,z,.154,.178,.694,'#8d5d46',8)
 }
 function window(f,x,y,w,h,n=2,c=ashlar,sash=false,z=0){
-  f.box(x,y,z+.044,w+.313,h+.234,.147,dark)
-  f.box(x,y,z+.077,w+.214,h+.139,.188,c)
-  f.box(x,y,z+.164,w,h,.081,glass)
-  const s=sash?.034:.089
-  for(let i=1;i<n;i++)f.box(x+(i/n-.5)*w,y,z+.21,s,h,.1,c)
-  f.box(x,y+(sash?0:h*.176),z+.215,w,s+.013,.097,c)
-  if(sash)for(const k of both)f.box(x,y+k*h/4,z+.221,w,.03,.055,c)
-  f.box(x,y-h/2-.103,z+.144,w+.383,.14,.37,sand)
+  if(sash)framedSash(f.box,x,y,z,w,h,glass,c,sand,n,4)
+  else stoneWindow(f,x,y,w,h,n,c,glass,{z,sill:sand})
 }
 function doorway(f,x,w,h){
   f.box(x,h/2,.084,w+.573,h+.456,.281,ashlar)

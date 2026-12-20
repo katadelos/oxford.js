@@ -1,3 +1,4 @@
+import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -53,12 +54,7 @@ function shell(f,d,h,r,c,cover=slate,opening){
   return f
 }
 function sash(f,x,y,w=1.16,h=1.62,c=white,n=3,z=0){
-  f.box(x,y,z+.038,w+.25,h+.198,.111,'#6b6153')
-  f.box(x,y,z+.089,w+.162,h+.154,.115,c)
-  f.box(x,y,z+.143,w,h,.067,glass)
-  for(let i=1;i<n;i++)f.box(x+w*(i/n-.5),y,z+.197,.034,h,.042,c)
-  for(const i of [-1,0,1])f.box(x,y+i*h/4,z+.198,w,i?.031:.068,.048,c)
-  f.box(x,y-h/2-.095,z+.139,w+.338,.118,.341,trim)
+  framedSash(f.box,x,y,z,w,h,glass,c,trim,n,4)
 }
 function door(f,x,c,w=.99,h=2.3){
   f.box(x,h/2,.056,w+.31,h+.204,.187,white)

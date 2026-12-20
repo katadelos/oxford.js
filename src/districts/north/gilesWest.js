@@ -1,3 +1,4 @@
+import {framedSash,fanSash} from '../../core/sash.js'
 import {arch} from '../central/highSouthStone.js'
 import {eagleAndChild} from './eagle.js'
 import {placed} from '../../core/placement.js'
@@ -19,16 +20,8 @@ export function gilesWest(s){
     p.box(u,h+r,z,w+.17,.14,.23,lead)
   }
   function sash(p,x,y,z,w,h,c=pale,n=3,arched=false){
-    p.box(x,y,z+.044,w+.208,h+.218,.174,c)
-    p.box(x,y,z+.151,w,h,.081,glass)
-    if(arched){
-      const r=w/2
-      for(let j=0;j<2;j++)p.cyl(x,y+h/2,z+.069+.077*j,r+.108*(1-j),r+.108*(1-j),.12,j?glass:c,16,0,pi/2)
-      for(let i=0;i<5;i++)p.beam(x,y+h/2,z+.221,x+r*Math.cos(i*pi/4),y+h/2+r*Math.sin(i*pi/4),z+.221,.043,c)
-    }
-    for(let i=1;i<n;i++)p.box(x+w*(i/n-.5),y,z+.211,.044,h,.054,c)
-    for(let i of [-1,0,1])p.box(x,y+i*h*.25,z+.211,w,i?.036:.068,.054,c)
-    p.box(x,y-h*.5-.132,z+.127,w+.36,.15,.387,c)
+    const opening=arched?fanSash:framedSash
+    opening(p.box,x,y,z,w,h,glass,c,c,n,4)
   }
   function door(p,x,y,c,fan=true){
     p.box(x,y+1.27,.03,1.64,2.7,.275,pale)

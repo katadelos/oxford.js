@@ -1,3 +1,4 @@
+import {framedSash} from '../core/sash.js'
 import {bed,surround} from '../landscape/cover.js'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
@@ -10,12 +11,8 @@ import {placed} from '../core/placement.js'
 const stone='#c6b394',rustic='#b5a184',gold='#b7954d',trim='#dccbaa',shadow='#8c795f'
 const glass='#354247',lead='#62656a',both=[-1,1],pi=Math.PI
 function sash(s,x,y,z,w,h){
-  s.box(x,y,z+.01,w+.31,h+.24,.14,trim)
-  s.box(x,y,z+.09,w,h,.087,glass)
-  s.box(x,y,z+.15,.054,h,.063,rustic)
-  for(const k of [-1,0,1])s.box(x,y+h*k/4,z+.15,w,.052,.058,rustic)
-  s.box(x,y-h/2-.06,z+.07,w+.36,.166,.33,trim)
-  s.box(x,y+h/2+.13,z+.07,w+.33,.21,.3,stone)
+  framedSash(s.box,x,y,z,w,h,glass,trim,stone,2,4)
+  s.box(x,y+h/2+.087,z+.021,w+.259,.163,.175,stone)
 }
 function round(s,x,z,y,r,w,c){
   for(let i=0;i<10;i++){

@@ -1,3 +1,4 @@
+import {framedSash} from '../core/sash.js'
 import {tree} from '../landscape/trees.js'
 // British National Grid, (451000,206500). EA DSM ridges, Google Earth east/south obliques.
 // Profiles and traceries interpret the surviving buildings at pedestrian scale.
@@ -22,11 +23,7 @@ export function cathedral(ground){
       for(const k of signs)line(u+k*w/2,y,u,y+h,v+.17,.21)
     }
     function sash(u,y,v,w,h){
-      b(u,y,v,w+.29,h+.3,.24,shade)
-      b(u,y,v+.13,w,h,.11,{glass})
-      b(u,y-h/2-.12,v+.16,w+.51,.16,.4,pale)
-      for(const k of [-1,0,1])b(u,y+k*h/4,v+.244,w,.058,.078,pale)
-      for(const k of signs)b(u+k*w/6,y,v+.244,.057,h,.078,pale)
+      framedSash(b,u,y,v,w,h,glass,pale,shade,3,4)
     }
     function arch(u,y,v,w,h,n,round=false,open=false){
       const rise=w*(round?.5:.77), spring=y+h-rise
