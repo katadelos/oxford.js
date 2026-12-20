@@ -14,8 +14,8 @@ const format=params.get('format')
 const agent=params.has('agent')?await import('./oxsurvey.js'):null
 export const batch=['city','geometry','complexity','json','server'].includes(format)
 const flags=[],radius=.23,minDepth=.12
-collectFlags((x,z,yaw,length,width,side,line)=>{
-  flags.push({x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line})
+collectFlags((x,z,yaw,length,width,side,line,raised=false)=>{
+  flags.push({x,z,c:Math.cos(yaw),s:Math.sin(yaw),length,width,side,line,raised})
 })
 
 // Keep the rendered walls and fittings independent of the collision data
@@ -29,6 +29,27 @@ export function solids(scene){
 
 function clearance(scene){
   const index=spatialIndex(5),matrix=new Matrix4()
+  // The ground-level height filter can discard entire parapets over
+  // water. Keep the full vertical column where a raised walk crosses
+  // a solid's plan, then test its height against the sampled feet.
+  const raised=new Map()
+  for(const f of flags)if(f.raised){
+    const r=Math.hypot(f.width,f.length)/2+radius
+    const box=raised.get(f.line)??[Infinity,Infinity,-Infinity,-Infinity]
+    box[0]=Math.min(box[0],f.x-r)
+    box[1]=Math.min(box[1],f.z-r)
+    box[2]=Math.max(box[2],f.x+r)
+    box[3]=Math.max(box[3],f.z+r)
+    raised.set(f.line,box)
+  }
+  const walks=[...raised.values()]
+  function overWalk(x,z,m){
+    const u=Math.abs(m[0])+Math.abs(m[8]),v=Math.abs(m[2])+Math.abs(m[10])
+    for(const box of walks){
+      if(x+u>=box[0]&&z+v>=box[1]&&x-u<=box[2]&&z-v<=box[3])return true
+    }
+    return false
+  }
   scene.updateMatrixWorld(true)
   scene.traverse(mesh=>{
     if(!mesh.isInstancedMesh||!mesh.userData.levels||mesh.userData.plant||mesh.userData.field)return
@@ -40,7 +61,7 @@ function clearance(scene){
       if(Math.abs(m[4])+Math.abs(m[6])>.001)continue
       const x=m[12],z=m[14],h=Math.abs(m[5])
       const y=m[13]-(mesh.userData.level?heightAt(x,z):0)
-      if(y+h/2<.3||y-h/2>2.1)continue
+      if((y+h/2<.3||y-h/2>2.1)&&!overWalk(x,z,m))continue
       const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
       if(!w||!d||Math.max(w,d)<.045)continue
       const c=m[0]/w,s=-m[2]/w
@@ -90,7 +111,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
 // Sample across each clipped stone. Measure from the frontage side towards
 // the kerb. For independent strips with no kerb use the nearer edge.
-function checkFlags(gap,inside){
+function checkFlags(gap,inside,elevation){
   const nearby=spatialIndex(4)
   for(const f of flags){
     const {x,z,c,s,width,length,side}=f
@@ -106,7 +127,9 @@ function checkFlags(gap,inside){
         const across=width*((j+.5)/m-.5)
         const a=x+along*c+across*s,b=z-along*s+across*c
         const depth=width/2-(side?side*across:Math.abs(across))
-        if(occupied&&depth<=f.core||gap(a,b,heightAt(a,b)+.09,0)>=0)continue
+        if(occupied&&depth<=f.core)continue
+        const feet=f.raised?elevation(a,b):heightAt(a,b)+.09
+        if(gap(a,b,feet,0)>=0)continue
         if(depth>=minDepth)occupied=true
         if(inside(a,b))f.core=Math.max(f.core,depth)
         if(depth>f.depth){
@@ -233,7 +256,7 @@ function geometry(places){
 }
 
 function pavements(gap,routes,places,elevation,visit){
-  const nearby=checkFlags(gap,footprints())
+  const nearby=checkFlags(gap,footprints(),elevation)
   const other=checkWalkers(routes,nearby,gap,elevation)
   const rows=findings([...flags,...other],places)
   const report={flags:flags.length,routes:routes.size,radius,minDepth,issues:rows.map(r=>r.issue)}
@@ -245,11 +268,12 @@ function pavements(gap,routes,places,elevation,visit){
 // buffers: the renderer replaces and culls instances on its first frame.
 export function survey(scene,routes,places,elevation){
   const terrainCache={}
-  let city,report,plan
+  let city,report,plan,gap
+  const solids=()=>gap??=clearance(scene)
   function data(kind){
     switch(kind){
       case 'city':return city??=scanCity(buildings(scene),flags,routes,places,elevation,terrainCache)
-      case 'json':return report??=pavements(clearance(scene),routes,places,elevation)
+      case 'json':return report??=pavements(solids(),routes,places,elevation)
       case 'geometry':return plan??=geometry(places)
       case 'complexity':return {...data('geometry'),...complexity(scene)}
       case 'atlas':return {...atlasPlan(places),...complexity(scene,true)}
@@ -259,9 +283,40 @@ export function survey(scene,routes,places,elevation){
       default:throw Error('Unknown lint '+kind)
     }
   }
+  // Survey geometry only. The player collision mask includes the body
+  // allowance. Check visible fittings independently of that mask.
+  data.probe=(points,world,free)=>{
+    const distance=solids(),hits=[]
+    let length=0,previous,step=0,stepAt,samples=0,run
+    for(let j=1;j<points.length;j++){
+      const [a,b]=points[j-1],[A,B]=points[j]
+      const span=Math.hypot(A-a,B-b),n=Math.max(1,Math.ceil(span/.1))
+      for(let i=j===1?0:1;i<=n;i++){
+        const u=a+(A-a)*i/n,v=b+(B-b)*i/n,at=[round(u),round(v)]
+        const [x,z]=world(u,v),feet=elevation(x,z)
+        if(!Number.isFinite(feet))throw Error('Invalid elevation at '+at)
+        const dy=Math.abs(feet-previous)
+        if(dy>step){step=dy;stepAt=at}
+        previous=feet
+        samples++
+        const clearance=distance(x,z,feet,radius)
+        const kind=!free(x,z)?'blocked':clearance<=0?'centre':clearance<radius?'shoulder':null
+        if(!kind){run=null;continue}
+        if(!run||run.kind!==kind){
+          run={kind,from:at,at,gap:clearance}
+          hits.push(run)
+        }
+        if(clearance<run.gap){run.at=at;run.gap=clearance}
+        run.to=at
+      }
+      length+=span
+    }
+    for(const hit of hits)hit.gap=hit.gap<radius?round(hit.gap):null
+    return {length_m:round(length),samples,max_step_m:round(step),step_at:stepAt,contacts:hits}
+  }
   data.replace=async paths=>{
     if(!await window.ox.parts.replace(paths,routes))return false
-    city=report=plan=undefined
+    city=report=plan=gap=undefined
     return true
   }
   return data

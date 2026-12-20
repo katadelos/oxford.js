@@ -41,6 +41,22 @@ def atomic(path, data):
     Path(temp.name).replace(path)
 
 
+def surroundings():
+    """Read V2 neighbours from the last area survey without starting a city build."""
+    snapshot = Session().snapshot
+    if not snapshot.exists():
+        return {}
+    cache = snapshot.with_name("envelopes.json")
+    version = snapshot.stat().st_mtime_ns
+    if cache.exists():
+        record = json.loads(cache.read_bytes())
+        if record["version"] == version:
+            return record["outlines"]
+    plots = {m["id"]: m["outline"] for m in json.loads(snapshot.read_bytes())["architecture"]}
+    atomic(cache, json.dumps(dict(version=version, outlines=plots)).encode())
+    return plots
+
+
 def elevation_image(building, elevation, path, size):
     result = Session(session="photos").command("dev", action="sheet", id=building, touch=False,
                                              elevation=elevation, views=["elevation"], size=size, raw=True)
@@ -92,7 +108,7 @@ def sheet(args, result, folder):
     result.update(output=str(args.output.resolve()), views=tiles, compared=bool(compare))
 
 
-def run(args):
+def run(args, *, scan=None):
     from oxdossier import files
 
     action = args.command
@@ -143,5 +159,12 @@ def run(args):
             sheet(args, result, root)
         atomic(history, json.dumps(result["cost"]).encode())
         if action == "cost":
+            from oxaudit import review
+
+            nearby = result.pop("neighbours")
+            if len(nearby) == 1:
+                nearby = surroundings() | nearby
+            nearby.pop(model["id"])
+            result["review"] = review(model, result.pop("plates"), nearby.values(), scan)
             result["cost"]["components"] = result["cost"]["components"][:args.limit]
         return result

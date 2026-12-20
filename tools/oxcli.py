@@ -23,7 +23,7 @@ from oxquery import (
     slug,
 )
 from oxsession import ROOT, Session, changed, revision
-from oxwork import work
+from oxwork import use_claim, work
 
 
 def modules_for(args, commit):
@@ -234,6 +234,13 @@ def cost(args, live):
 
 def run(args):
     op = args.command
+    if getattr(args, "claim", None):
+        use_claim(args)
+    scan = None
+    if op in ("iterate", "fit", "cost") and getattr(args, "scan", None):
+        from oxaudit import plate
+
+        scan = plate(args.scan, args.scan_bounds)
     if op in ("dossier", "align"):
         import oxdossier
         return oxdossier.run(args)
@@ -242,7 +249,7 @@ def run(args):
         return oxheritage.run(args)
     if op in ("develop", "sheet") or (op == "cost" and args.building):
         import oxdevelop
-        return oxdevelop.run(args)
+        return oxdevelop.run(args, scan=scan)
     if op == "cost" and args.session:
         raise ValueError("--session applies to cost --building")
     if op in ("discover", "pull"):
@@ -281,7 +288,11 @@ def run(args):
         if args.district and slug(args.district) not in DISTRICTS:
             raise ValueError("Select a district from " + ", ".join(DISTRICTS))
         box = None if source else scope(args, None)
-        return iterate(live, box, source, args.limit, args.fit)
+        return iterate(live, box, source, args.limit, args.fit, scan=scan)
+    if op == "audit":
+        import oxaudit
+
+        oxaudit.prepare(args)
     ref = getattr(args, "compare", None) or ("HEAD" if getattr(args, "regressions", False) else None)
     commit = revision(ref) if ref and not (op == "render" and ref == "earth") else None
     modules = modules_for(args, commit)
@@ -296,6 +307,10 @@ def run(args):
         or args.district
         and slug(args.district) not in DISTRICTS
     )
+    if op == "audit" and (args.path or args.streets):
+        from oxsession import stamp
+
+        inputs = stamp(live.root)
     data = live.survey() if needs_scene else None
     previous = Session(commit).survey() if commit and (op != "render" or args.changed) else None
     if args.changed and not previous:
@@ -334,12 +349,19 @@ def run(args):
     if op == "fit":
         from oxfit import fit
 
-        return fit(data, box, args.limit)
+        return fit(data, box, args.limit, scan=scan)
     rows = findings(data, box, modules)
     old = findings(previous, box, modules) if commit else []
     if model:
         rows = [r for r in rows if r.get("building", model["id"]) == model["id"]]
         old = [r for r in old if r.get("building", model["id"]) == model["id"]]
+    if op == "audit":
+        streets = list(oxaudit.street_paths(data, box)) if args.streets else []
+        routes = args.path + [p for _, p in streets]
+        paths = live.command("probe", paths=routes)["paths"] if routes else []
+        if paths and stamp(live.root) != inputs:
+            raise ValueError("Inputs changed during the path check. Rerun for a consistent survey.")
+        return oxaudit.audit(args, data, box, rows, previous if commit else None, old, paths, streets, model)
     if op == "lint":
         if args.regressions:
             rows = regressions(rows, old)

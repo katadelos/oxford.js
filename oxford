@@ -36,6 +36,7 @@ def parser():
     p.add_argument("filter", nargs="?", default="")
     p = commands.add_parser("cost", help="estimate visible scene submissions at named cameras without drawing")
     p.add_argument("--building", help="count contributions from one architecture ID without drawing")
+    p.add_argument("--claim", help="use the claim's OS reference with --building")
     oxdevelop.session_option(p)
     p.add_argument("names", metavar="PLACE", nargs="*", help="viewpoint names or URL fragments")
     p.add_argument("--place", "--places", dest="places", nargs="+", action="extend", default=[],
@@ -46,6 +47,7 @@ def parser():
     p.add_argument("--size", type=int, nargs=2, default=[1152, 700], metavar=("W", "H"), help="viewport in pixels")
     for op, summary in {
         "iterate": "fast footprint score and changes since the last pass in this window",
+        "audit": "check plot fit, exposed walls, repeated layouts and clearance without rendering",
         "survey": "inventory, coverage, reference notes and issues",
         "inspect": "identify footprint owners, shells, roads, channels and crossings",
         "fit": "extract OS shapes, divisions, road edges and candidate corrections",
@@ -60,7 +62,7 @@ def parser():
         group = p.add_mutually_exclusive_group()
         group.add_argument("--at", type=float, nargs=2, metavar=("EAST", "SOUTH"))
         group.add_argument("--bounds", type=float, nargs=4, metavar=("W", "N", "E", "S"))
-        group.add_argument("--district", help="new-botley, bulstake, osney or a viewpoint")
+        group.add_argument("--district", help="new-botley, bulstake, osney, gloucester-green or a viewpoint")
         p.set_defaults(building=None, place=None, changed=False)
         if op != "iterate":
             group.add_argument("--place", help="viewpoint name or URL fragment")
@@ -70,10 +72,21 @@ def parser():
             group.add_argument("--changed", action="store_true", help="scope to edited model modules")
         p.add_argument("--radius", type=float, default=60, help="half-width around a point, metres")
         p.add_argument("--limit", type=int, default=8, help="maximum results per list")
+        if op in ("audit", "iterate", "fit"):
+            p.add_argument("--claim", help="use a local work claim's reference and default bounds")
         if op == "iterate":
             oxdevelop.session_option(p)
             p.add_argument("--fit", action="store_true", help="also extract OS correction candidates")
-        if op in ("lint", "score", "render"):
+        if op == "audit":
+            p.add_argument("--streets", action="store_true", help="probe registered centrelines inside the window")
+            p.add_argument("--path", action="append", nargs="+", type=float, default=[], metavar="M",
+                           help="sample a route EAST SOUTH EAST SOUTH ... in metres, repeat for more routes")
+            p.add_argument("-o", "--out", type=Path, help="write a footprint and clearance overlay PNG")
+        if op in ("audit", "work"):
+            p.add_argument("--scan", type=Path, help="local north-up hatched OS crop for scoring and overlay")
+            p.add_argument("--scan-bounds", type=float, nargs=4, metavar=("W", "N", "E", "S"),
+                           help="survey bounds of the whole scan in metres")
+        if op in ("lint", "score", "render", "audit"):
             p.add_argument(
                 "--compare",
                 "--before",

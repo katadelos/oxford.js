@@ -29,13 +29,33 @@ function ground([a,b]){
   root.add(land)
   return root
 }
-function frame(model,face,name,aspect,part,pavement,saved){
+// A narrow lane can have no kerbs at all. Stop short of the first wall
+// between the chosen detail and the camera, including on oblique views.
+function clearFraction(units,model,x,z,dx,dz){
+  const length=Math.hypot(dx,dz)
+  let fraction=1
+  for(const unit of units)for(const other of unit.models){
+    if(other===model||!other.outline?.length)continue
+    let [a,b]=other.outline.at(-1)
+    for(const [u,v] of other.outline){
+      const ex=u-a,ez=v-b,det=dx*ez-dz*ex
+      if(Math.abs(det)>1e-8){
+        const t=((a-x)*ez-(b-z)*ex)/det
+        const along=((a-x)*dz-(b-z)*dx)/det
+        if(t*length>.5&&along>=0&&along<=1)fraction=Math.min(fraction,Math.max(.5/length,t-.8/length))
+      }
+      a=u;b=v
+    }
+  }
+  return fraction
+}
+function frame(model,face,name,aspect,part,pavement,units,saved){
   const {origin:[a,b],datum,width,yaw}=face,c=Math.cos(yaw),s=Math.sin(yaw)
   function point(x,y,z){
     const [X,Z]=world(a+c*x+s*z,b-s*x+c*z)
     return new T.Vector3(X,y+datum,Z)
   }
-  const height=Math.max(face.top,model.eaves)+(model.roof?.rise||0)
+  const height=Math.max(face.top,model.eaves+(model.roof?.rise||0))
   const crown=model.roof?.rise?height+.8:height+Math.max(.75,height*.2)
   let above=crown/2,span=Math.max(width,crown*aspect)*1.1
   let x=0,offset=0,distance=11,eye=1.68,near=.07
@@ -67,16 +87,33 @@ function frame(model,face,name,aspect,part,pavement,saved){
     if(name==='context'){offset=-16;distance=9;above=3}
     else if(name==='left'||name==='right')offset=(name==='left'?-1:1)*Math.min(17,Math.max(7,width*.74))
   }
+  const full=name==='street'||name==='night'
+  let angle=0
+  if(!top&&!saved){
+    const clearance=u=>clearFraction(units,model,a+c*u,b-s*u,c*offset+s*distance,c*distance-s*offset)
+    // An orthographic elevation has parallel sightlines. The centre can
+    // face an open passage while a return obscures half the frontage.
+    const fraction=flat?Math.min(clearance(0),clearance(-width*.47),clearance(width*.47)):clearance(x)
+    distance*=fraction
+    offset*=fraction
+    if(full&&fraction<1){
+      // Centre the angular extent of the façade. Aiming halfway up a
+      // tall wall from a few metres away cuts the shopfront off.
+      const low=Math.atan2(-eye,distance),high=Math.atan2(crown-eye,distance)
+      above=eye+distance*Math.tan((high+low)/2)
+      angle=(high-low)*180/Math.PI+2
+    }
+  }
   const target=point(x,above,top?-model.depth*.45:0),position=point(x+offset,eye,distance)
   if(!flat&&!top)position.y=heightAt(position.x,position.z)+eye
-  const full=name==='street'||name==='night'
   if(saved){
     target.fromArray(saved.target)
     position.fromArray(saved.position)
     span=saved.span
     above=saved.above
   }
-  const fov=saved?saved.fov:full?T.MathUtils.clamp(2*Math.atan(span/(2*aspect*distance))*180/Math.PI,48,90):58
+  const fov=saved?saved.fov:full?Math.max(Math.min(100,angle),
+    T.MathUtils.clamp(2*Math.atan(span/(2*aspect*distance))*180/Math.PI,48,90)):58
   const camera=flat?new T.OrthographicCamera(-span/2,span/2,span/aspect/2,-span/aspect/2,near,400):
     new T.PerspectiveCamera(fov,aspect,near,400)
   camera.position.copy(position)
@@ -163,7 +200,7 @@ export function viewer(){
   function show(model,face,name,saved,onChange){
     controls?.dispose()
     renderer.setSize(innerWidth,innerHeight,false)
-    active=frame(model,face,name,innerWidth/innerHeight,null,street.userData.pavement)
+    active=frame(model,face,name,innerWidth/innerHeight,null,street.userData.pavement,sources)
     const {camera,target}=active
     if(saved){
       camera.position.fromArray(saved.position)
@@ -185,7 +222,7 @@ export function viewer(){
     renderer.setSize(w,h,false)
     const result=[]
     for(const name of req.views){
-      const view=frame(model,face,name,w/h,req.part,street.userData.pavement,req.cameras?.[name])
+      const view=frame(model,face,name,w/h,req.part,street.userData.pavement,sources,req.cameras?.[name])
       time.value=name==='night'?'Night':'Midday'
       time.onchange()
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)

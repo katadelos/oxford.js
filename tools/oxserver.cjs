@@ -134,6 +134,13 @@ async function dispatch(req){
     const result=await state.page.evaluate(({bounds,source,streets})=>window.ox.parts.windowPlan(bounds,source,streets),req)
     return {...result,update:state.update}
   }
+  if(req.op==='probe'){
+    const state=await load('survey')
+    return state.page.evaluate(paths=>{
+      const {lint,free,world}=window.ox
+      return {paths:paths.map(points=>lint.probe(points,world,free))}
+    },req.paths)
+  }
   if(req.op==='cost'){
     const state=await load(req.touch?'touch':'render')
     const views=await state.page.evaluate(async request=>{

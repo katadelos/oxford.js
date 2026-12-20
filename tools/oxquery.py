@@ -5,6 +5,7 @@ import math
 import re
 
 DISTRICTS = {
+    "gloucester-green": [-47, 23, 109, 163],
     "new-botley": [-1200, 80, -875, 525],
     "bulstake": [-1450, 150, -1200, 400],
     "osney": [-885, 225, -550, 690],

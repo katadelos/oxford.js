@@ -15,7 +15,7 @@ def xy(p):
     return np.asarray(p, float).round(2).tolist()
 
 
-def masks(data, bounds, padding):
+def masks(data, bounds, padding, *, scan=None):
     west, north, east, south = bounds
     if not (west < east and north < south and np.isfinite(bounds).all()):
         raise ValueError("Expected west < east and north < south in survey metres")
@@ -36,7 +36,9 @@ def masks(data, bounds, padding):
     known = np.zeros_like(survey)
     unresolved = np.zeros_like(survey)
     image = np.full_like(survey, 255)
-    for key, x, y, w, h in data["plates"]:
+    if scan is not None:
+        image, survey, known, unresolved = scan(origin, image.shape)
+    for key, x, y, w, h in (() if scan is not None else data["plates"]):
         left, top = max(a, 2 * x), max(b, 2 * y)
         right, bottom = min(A, 2 * (x + w)), min(B, 2 * (y + h))
         if key in ("wide", "windrush", "vale", "woodstock", "kidlington") or right <= left or bottom <= top:
@@ -84,6 +86,8 @@ def masks(data, bounds, padding):
     )
     if area(unresolved):
         result["unresolved_m2"] = area(unresolved)
+    if scan is not None:
+        result.update(scan=scan.reference[0], scan_bounds=scan.reference[1])
     return result, origin, image, survey, counts, known, outlines
 
 
@@ -440,14 +444,14 @@ def suggestion(index, polygon, origin, survey, counts, known, labels, axes):
     return best[1] if best else None
 
 
-def fit(data, bounds, limit=20):
+def fit(data, bounds, limit=20, *, scan=None):
     """Return independent candidate edits. Rotate clockwise around pivot then translate."""
     if limit < 0:
         raise ValueError("limit must be nonnegative")
     if limit == 0:
-        return dict(score=score(data, bounds), features=[], fits=[], streets=[])
+        return dict(score=masks(data, bounds, 2, scan=scan)[0], features=[], fits=[], streets=[])
     pad = 48
-    metrics, origin, image, survey, counts, known, outlines = masks(data, bounds, pad)
+    metrics, origin, image, survey, counts, known, outlines = masks(data, bounds, pad, scan=scan)
     roads, traces = street_traces(data["streets"], image, survey, origin, bounds, limit)
     labels, stats, selected = components(survey, counts, pad)
     allowed = np.zeros_like(known)

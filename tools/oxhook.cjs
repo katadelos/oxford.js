@@ -24,7 +24,7 @@ module.exports=function hook(source,survey,agent=survey){
       .replace('const clearField=', 'const movingRoots=scene.children.slice(lifeAt).filter(o=>!o.bindInstances);const clearField=')
       .replace('const ship=airship(', 'const vehiclesAt=scene.children.length;const ship=airship(')
   }
-  const api=survey?(agent?'parts:oxParts,':'')+'lint:review.survey(scene,walkingRoutes(),places,elevation)':
+  const api=survey?(agent?'parts:oxParts,free,':'')+'lint:review.survey(scene,walkingRoutes(),places,elevation)':
     'T,scene,renderer,updateDetail,shadows,vegetation,flow,air,patron,deposits,display,shadowView,camera,nav,anchorFor,'+
     'moving:new Set([...movingRoots,...scene.children.slice(vehiclesAt)])'
   return source.replace(marker,'globalThis.ox={places,world,grid,angle,elevation,'+api+'};await new Promise(()=>{});\n'+marker)

@@ -23,7 +23,7 @@ def changes(rows, other, limit):
     return dict(count=len(result), plots=result[:limit])
 
 
-def iterate(session, bounds, source, limit, suggestions):
+def iterate(session, bounds, source, limit, suggestions, *, scan=None):
     # Each checkout and window has its own last successful measurement.
     # A preview must never validate or overwrite the full lint snapshot.
     key = source.replace("/", "_") if source else "_".join(map(str, bounds))
@@ -34,7 +34,7 @@ def iterate(session, bounds, source, limit, suggestions):
         if stamp(session.root) != inputs:
             raise ValueError("Scene changed during preview. Repeat the command.")
         box = plan["bounds"]
-        score, origin, _, survey, _, known, _ = masks(plan, box, 2)
+        score, origin, _, survey, _, known, _ = masks(plan, box, 2, scan=scan)
         rows = []
         for i, points in enumerate(plan["outlines"]):
             p = (np.array(points) - origin) * 2
@@ -58,9 +58,9 @@ def iterate(session, bounds, source, limit, suggestions):
             )
         result = dict(update=plan["update"], checks="footprints", score=score, delta=None)
         if suggestions:
-            candidates = fit(plan, box, limit)
+            candidates = fit(plan, box, limit, scan=scan)
             result.update({k: v for k, v in candidates.items() if k != "score"})
-        reference = list(map(list, reference_stamp(plan["plates"])))
+        reference = scan.reference if scan else list(map(list, reference_stamp(plan["plates"])))
         if state.exists():
             old = json.loads(state.read_text())
             if old["score"]["bounds"] == box and old.get("reference") == reference:

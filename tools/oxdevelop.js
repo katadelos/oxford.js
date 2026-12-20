@@ -9,6 +9,7 @@ import {geometry} from './oxgeometry.js'
 import {marketFloor} from '/src/districts/central/hall.js'
 import {buildingCost,costDelta} from './oxbuildingcost.js'
 import {errors} from './oxowners.js'
+import {plates} from '/src/viewer/map.js'
 
 marketFloor()
 const broad=[
@@ -39,6 +40,40 @@ const cornmarket=[
   ['districts/central/cornmarketEast','cornmarketEast','cornmarketEastIds'],
   ['districts/central/high','high','highIds']
 ]
+const green=[
+  ['districts/central/greenFront','greenFront'],
+  ['districts/central/greenRanges','greenRanges'],
+  ['districts/north/friarsEntry','friarsEntry'],
+  ['districts/north/redLionFront','redLionFront'],
+  ['districts/north/redLionYards','redLionYards'],
+  ['districts/north/redLionSouth','redLionSouth'],
+  ['districts/george/georgeNorth','marketShops'],
+  ['districts/george/georgeNorth','brigade'],
+  ['districts/george/georgeNorth','chapels'],
+  ['districts/george/georgeNorth','theatreHouses'],
+  ['districts/george/georgeNorth','theatre'],
+  ['districts/west/worcester','dispensary']
+]
+const witneyNorth=['witneyMills','witneyWestEnd','westEndYards','woodGreen','witneyNewland']
+  .map(name=>['districts/north/'+name,name])
+// Keep the groups stable for the workshop cache. Bridge Street's
+// numbered plots are split between the approaches and Staple Hall.
+const witneyGroups=[
+  [/^witney\/(bridge-|staple-hall)/,[
+    ['districts/north/witneyBridge','witneyBridge'],
+    ['districts/north/witneyApproaches','witneyApproaches'],
+    ['districts/north/witneyStaple','millNeighbours'],
+    ['districts/north/witneyStaple','stapleHall']
+  ]],
+  [/^witney\/(butter-cross|town-hall|st-mary\/|holloways|church-green-|market-square-)/,[['districts/north/witneyGreen','witneyGreen']]],
+  [/^witney\/(old-rectory|rectory-|mount-)/,[['districts/north/witneyPalace','witneyPalace']]],
+  [/^witney\/(blanket-hall|millins-yard-)/,[
+    ['districts/north/witneyHall','blanketHall'],
+    ['districts/north/witneyHall','engineHouse']
+  ]],
+  [/^(witney-goods\/|witney\/(passenger-station|signal-box|down-shelter))/,[['districts/north/witneyStation','witneyStation']]],
+  [/^(witney(-mills)?|mill-street)\//,witneyNorth]
+]
 const stages=new Map()
 function build(fn,arg){
   const root=new T.Group(),group=new T.Group()
@@ -68,7 +103,10 @@ function report(unit,id,{limit=8,previous}={}){
 
 async function load({id,versions,action}){
   const before=performance.now()
-  const district=id.startsWith('cornmarket/')?cornmarket:id.startsWith('jericho/')?jericho:/^(broad-street|balliol)\//.test(id)?broad:high
+  const witney=witneyGroups.find(([pattern])=>pattern.test(id))
+  const district=witney?witney[1]:
+    /^(gloucester-green\/|friars-entry\/|red-lion\/|george\/|george-corn-exchange$|worcester-)/.test(id)?green:
+    id.startsWith('cornmarket/')?cornmarket:id.startsWith('jericho/')?jericho:/^(broad-street|balliol)\//.test(id)?broad:high
   const stage=stages.get(district)??new Map()
   const next=new Map(),updates=[]
   const modules=await Promise.all(district.map(async ([path,fn,kind])=>{
@@ -121,6 +159,10 @@ export async function query(req){
   const {unit,model,neighbours,updates,buildMs}=await load(req)
   const cost=report(unit,model.id,req)
   const result={model,cost,issues:unit.issues,buildMs,update:updates.length?updates:'cached'}
+  if(req.action==='cost'){
+    result.plates=plates
+    result.neighbours=Object.fromEntries(neighbours.flatMap(u=>u.models.map(m=>[m.id,m.outline])))
+  }
   if(req.action==='sheet'){
     const face=elevation(model,req.elevation),studio=await loadViewer()
     studio.replace(neighbours,model)
