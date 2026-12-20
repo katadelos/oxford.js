@@ -124,6 +124,8 @@ def sources(building, associated):
         if url not in associated and not candidate(building, url):
             continue
         item = dict(url=url, file=str(parent / info["file"]), selected=url in associated, retrieved=info["retrieved"])
+        if "catalogue" in info:
+            item["catalogue"] = info["catalogue"]
         if "images" in info:
             text = parent / "text.txt"
             item["text"] = str(text)

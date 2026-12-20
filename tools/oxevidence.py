@@ -21,18 +21,26 @@ IMAGES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
 SKIP = {"node_modules", "dist", "__pycache__"}
 
 
-def _files(roots, ocr):
+def _files(roots, ocr, sources):
     suffixes = TEXT | {".zip", ".pdf"} | (IMAGES if ocr else set())
     if isinstance(roots, (str, Path)):
         roots = [roots]
     if LIBRARY.is_dir():
         for locator in LIBRARY.glob("*/*/source.json"):
             folder = locator.parent
-            source = folder / json.loads(locator.read_text())["file"]
+            info = json.loads(locator.read_text())
+            key = info.get("catalogue", {}).get("id", "")
+            if sources and key not in sources and key.partition(":")[0] not in sources:
+                continue
+            if info.get("catalogue"):
+                yield locator
+            source = folder / info["file"]
             if source.suffix == ".html":
                 source = folder / "text.txt"
             if source.is_file() and source.suffix in suffixes:
                 yield source
+    if sources:
+        return
     for root in [ROOT / "src", ROOT / "research_material", *roots]:
         root = Path(root).expanduser().resolve(strict=True)
         if root.is_file():
@@ -67,7 +75,16 @@ def _scan(image):
 def _pages(path, ocr):
     """One row per PDF page or line-addressable block of a source file."""
     kind = path.suffix.lower()
-    if kind == ".pdf":
+    if path.name == "source.json" and path.is_relative_to(LIBRARY):
+        # Keep the catalogue caption distinct from lettering read in the image.
+        record = json.loads(path.read_text()).get("catalogue", {})
+        fields = ("id", "reference", "title", "date", "creator", "people", "collection", "label",
+                  "description", "credit", "attribution")
+        if record:
+            parts = [str(record[k]) for k in fields if record.get(k)]
+            parts.extend(str(v) for v in record.get("fields", {}).values() if v)
+            yield None, None, "catalogue", " | ".join(dict.fromkeys(parts))
+    elif kind == ".pdf":
         text = _run(["pdftotext", "-layout", path, "-"]).decode(errors="replace")
         for page, body in enumerate(text.removesuffix("\f").split("\f"), 1):
             source = "pdf"
@@ -172,7 +189,7 @@ def _index(db, files, ocr, refresh):
     return errors
 
 
-def evidence(query, *, roots=(), aliases=(), limit=10, years=None, ocr=False, refresh=False):
+def evidence(query, *, roots=(), sources=(), aliases=(), limit=10, years=None, ocr=False, refresh=False):
     """Return matching passages in the current scope, using one-based PDF page numbers."""
     if isinstance(aliases, str):
         aliases = [aliases]
@@ -181,7 +198,7 @@ def evidence(query, *, roots=(), aliases=(), limit=10, years=None, ocr=False, re
         raise ValueError("Supply a search phrase and a positive limit")
     # Treat archive IDs and street names literally, including FTS operators.
     match = " OR ".join('"' + p.replace('"', '""') + '"' for p in phrases)
-    files = sorted(set(_files(roots, ocr)))
+    files = sorted(set(_files(roots, ocr, sources)))
     INDEX.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(INDEX, timeout=30)) as db:
         errors = _index(db, files, ocr, refresh)
@@ -207,7 +224,11 @@ def evidence(query, *, roots=(), aliases=(), limit=10, years=None, ocr=False, re
                 continue
             path = Path(hit["path"])
             if path.is_relative_to(LIBRARY) and (path.parent / "source.json").exists():
-                hit["url"] = json.loads((path.parent / "source.json").read_text())["url"]
+                info = json.loads((path.parent / "source.json").read_text())
+                hit["url"] = info["url"]
+                if "catalogue" in info:
+                    hit["catalogue"] = info["catalogue"]
+                    hit["original"] = str(path.parent / info["file"])
             results.append(hit)
             if len(results) == limit:
                 break

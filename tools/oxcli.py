@@ -57,6 +57,7 @@ def references(args, data=None, bounds=None):
     result = evidence(
         query,
         roots=args.roots,
+        sources=getattr(args, "source", ()),
         aliases=aliases,
         limit=n,
         years=years,
@@ -236,11 +237,17 @@ def run(args):
     if op in ("dossier", "align"):
         import oxdossier
         return oxdossier.run(args)
+    if op == "heritage":
+        import oxheritage
+        return oxheritage.run(args)
     if op in ("develop", "sheet") or (op == "cost" and args.building):
         import oxdevelop
         return oxdevelop.run(args)
     if op == "cost" and args.session:
         raise ValueError("--session applies to cost --building")
+    if op in ("discover", "pull"):
+        import oxdiscover
+        return oxdiscover.run(args)
     if op == "archive":
         from oxarchive import archive
 

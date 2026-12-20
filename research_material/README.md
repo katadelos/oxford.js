@@ -1,4 +1,4 @@
-# Finding evidence for Oxford in 1897
+# Finding evidence for Oxford in 1897–1914
 
 Start with the street, the side of the street and the two nearest junctions. Trace the plot, date the building, then identify the occupier. Each step answers a different question.
 
@@ -21,6 +21,73 @@ photo=https://www.oxfordhistory.org.uk/images/images_high/buildings_north/022_in
 ```
 
 Repeat `./oxford align high-street/22` after edits to reuse the fixed controls and compare elevations. Use `--name` for another photograph. Opening corners supplied by `--anchor` resolve to metres on registration. Four points determine a fit by construction. Use additional points to check residuals. Projecting roofs, signs and later alterations can produce unmatched edges.
+
+## Search other catalogues
+
+Use `discover` to search seven catalogues in parallel without a browser. Try an adjoining street, a former name or a landmark in the background with `--alias`. Add Oxford to ambiguous names such as Botley Road. Repeat `--source` to narrow the search. The default is three results per catalogue. `matched` shows which searches found each ID.
+
+```sh
+./oxford discover "Gloucester Green" --alias "Friars Entry" --limit 3
+./oxford discover "Magdalen College" --years 1897 1914 --source heritage --source wellcome --limit 10
+./oxford pull heritage:POX0064480 wellcome:gewspm5r wellcome:dqd4pzut --sheet
+./oxford discover "Cornmarket Street Oxford" --source national --years 1897 1914
+```
+
+| Source | Useful material | Retrieval |
+| --- | --- | --- |
+| `heritage` | [Picture Oxon](#search-oxfordshire-heritage) photographs across county collections | Public preview where offered. Choose `--asset thumbnail` for a smaller view or `--asset record` for catalogue details. |
+| `commons` | Wikimedia Commons photographs and photochroms. Try `intitle:Oxford photochrom` or `pageid:11160061`. | Original image or `--asset preview`. Check the date of the depicted scene. |
+| `wellcome` | Wellcome Collection prints and drawings, including [Magdalen in 1902](https://wellcomecollection.org/works/gewspm5r) | Open image or `--asset preview`. |
+| `bodleian` | [Digital Bodleian](https://digital.bodleian.ox.ac.uk/developer/data/) plans, ephemera and illustrated volumes | First scan or `--page N` in IIIF sequence order, up to 4,000 pixels on the long side. Check the shelfmark and leaf label. |
+| `books` | Internet Archive books by title, creator or subject | Public OCR text by default. Select `--asset pdf` or a single scan with `--page N`. |
+| `national` | [The National Archives](https://www.nationalarchives.gov.uk/terms-and-conditions/discovery-for-developers-about-the-application-programming-interface-api/) including Historic England negatives and measured drawings | Live links only. Search a negative number in saved county records with `./oxford evidence "CC49/00536" --source heritage`. |
+| `vam` | [V&A](https://www.vam.ac.uk/info/va-websites-terms-conditions/) architectural drawings, prints and paintings | Live links to records and available previews. |
+
+Search with and without `--years`. Dates can describe a whole collection. A search samples the first page of each catalogue and may miss undated material. Check `sources` and `errors` before concluding that nothing matches. Use `--offline` to repeat a cached query or reopen a saved file, and `--refresh` to renew it. Live-only sources are skipped offline.
+
+`pull` accepts the selected `SOURCE:ID` values and saves files in `../oxford-reference`. Check the returned dimensions and inspect the file at full size. `--sheet` compares whole frames. Use the top-level `url` with `dossier --source` or `align --image`, and cite the permanent `catalogue.url`, date, reference and page. Keep the credit and check rights before reuse. Downloads are limited to 128 MiB per asset.
+
+### Find an advert in a book
+
+```sh
+./oxford discover "Alden’s Oxford guide" --source books --years 1903 1903
+./oxford pull books:aldensoxfordguid00alde --asset pdf
+./oxford evidence "Colin Lunn" --source books:aldensoxfordguid00alde
+./oxford pull books:aldensoxfordguid00alde --page 23
+```
+
+The [1903 guide, scan 23](https://archive.org/details/aldensoxfordguid00alde/page/n22/mode/1up) contains an advert for Colin Lunn at 23 High Street. Both `evidence` PDF pages and `pull --page` count from one. Check that the scan matches the PDF, since covers and inserts can shift the numbering. Use `--source books` to search all saved editions or `--root PATH` for a local book. A `catalogue` hit comes from the description or reference fields. A `pdf`, `text` or `ocr` hit comes from the document.
+
+## Search Oxfordshire Heritage
+
+`./oxford heritage` reads the county's public JSON catalogue directly. It runs without a browser, a survey or a login. Search across [Picture Oxon](https://heritagesearch.oxfordshire.gov.uk/image_collections) before narrowing to one photographer. A copied Heritage Search results URL in relevance order also works, including its collection, dates and page.
+
+```sh
+./oxford heritage "Gloucester Green" --collections
+./oxford heritage "Gloucester Green" --collection Taunt --sheet
+./oxford heritage "Gloucester Green" --years 1897 1914 --digitised --sheet
+./oxford heritage POX0116262 POX0102768 --preview
+./oxford heritage POX0087580 --offline
+./oxford heritage "Friars Entry" --years 1897 1914 --digitised --sheet
+./oxford heritage "Gloucester Green" --kind records --years 1897 1914 --limit 3 --details
+```
+
+- **Search.** Use `--collections` alone for catalogue labels, or with a query for counts. The default matches all words. Try `--match phrase` or `--match any`. Use `--offset` with the returned `next_offset`. The default limit is 20, maximum 100. Change `--kind` to `records` for archives, `gisitems` for historic environment records, `books`, `objects`, `snippets` for index entries or `avrecords` for audiovisual material.
+- **Inspect.** A search returns short titles and links. Some fields, including the photographer and collection, require `--details` or an individual number or record URL. Try a small `--limit` first. `--sheet` labels whole frames with their POX numbers and dates. Both `--sheet` and `--preview` request the largest available public viewer image and try to upgrade smaller saved copies. Use `--thumbnail` for a quick first pass or `--offline` to reuse saved images. Check `rendition`, dimensions and any `warning` before reading lettering. Check `errors` and `without_preview` for missing images.
+- **Reuse.** Searches are cached privately. Record lookups, `--details` and image selections save citations for `evidence` and `dossier --source` under the permanent record URL. Use the returned `file` for local inspection or `align --image`. Use `--offline` for cached material and `--refresh` to renew it. Keep all images, sheets and crops in `../oxford-reference`. Cite the record number and link, never the temporary image address.
+
+### Find the missing elevation
+
+| Missing evidence | Next search | What to check |
+| --- | --- | --- |
+| A side street or return | Search the junction, the business opposite, adjoining lane and each historic name separately. Try “from west” and “looking east”. | Match the narrowing street, corner and chimney line. A street in the title may be the camera position. |
+| The back of a range | Identify a sightline across a yard on the plan. Search for the neighbouring school, railway, inn, market, tower view or auction particulars. | Match the number of roof ridges and passage exits to the plan. Check the date of each extension. |
+| Buildings with few named views | Try fairs, processions, floods, fire brigade demonstrations, elections, demolitions, road works and transport photographs. Search local newspapers, postcards, lantern slides and architectural journals. | Inspect both edges and the background. Use a second date to separate booths and hoardings from permanent buildings. |
+| A caption without a date | Search the internal reference, negative number and creator in the holding archive. Compare a directory, dated plan and independently dated view. | Two prints from one negative give one sightline. Distinguish exposure, print, publication and digitisation dates. |
+
+**Gloucester Green.** The [May 1908 fair](https://heritagesearch.oxfordshire.gov.uk/images/POX0116262) shows buildings beyond the booths. Compare the [1900 east view](https://heritagesearch.oxfordshire.gov.uk/images/POX0102986) and [Friars Entry in June 1913](https://heritagesearch.oxfordshire.gov.uk/images/POX0102768) for the edge of the market and the passage. Searching the lane by name also finds [the reverse view in 1911](https://heritagesearch.oxfordshire.gov.uk/images/POX0102767) and [building work seen from Red Lion Square](https://heritagesearch.oxfordshire.gov.uk/images/POX0102771).
+
+The [general cattle market view](https://heritagesearch.oxfordshire.gov.uk/images/POX0087580) has no indexed date and a production range of 1860–1922. A period filter misses it. Its internal reference `NMR:CC51/00466` connects it to Historic England. Compare the positions of the cattle and people in the [second Taunt print](https://heritagesearch.oxfordshire.gov.uk/images/POX0116265) before counting independent views. The archive tab lists [plan 17003](https://heritagesearch.oxfordshire.gov.uk/records/61959950-f546-408e-af15-2a56991f406a) and an [August 1908 reconstruction proposal](https://heritagesearch.oxfordshire.gov.uk/records/369973c0-653d-47bf-9579-7f5df673eb86). The entries describe drawings. Check a dated photograph before assuming anyone built the proposal.
 
 ## Maps and plot boundaries
 

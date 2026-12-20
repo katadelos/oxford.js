@@ -13,9 +13,11 @@ from oxcli import run
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
-    import oxdevelop, oxdossier
+    import oxdevelop, oxdiscover, oxdossier, oxheritage
     oxdevelop.add_parsers(commands)
     oxdossier.add_parsers(commands)
+    oxheritage.add_parsers(commands)
+    oxdiscover.add_parsers(commands)
     p = commands.add_parser("archive", help="save or reuse explicit source URLs in ../oxford-reference")
     p.add_argument("urls", nargs="+", metavar="URL")
     group = p.add_mutually_exclusive_group()
@@ -108,7 +110,8 @@ def parser():
             p.add_argument("--time", default="Midday")
             p.add_argument("--weather", default="Clear")
         if op in ("evidence", "survey"):
-            p.add_argument(
+            scope = p.add_mutually_exclusive_group() if op == "evidence" else p
+            scope.add_argument(
                 "--root",
                 dest="roots",
                 type=Path,
@@ -117,6 +120,8 @@ def parser():
                 help="additional local file or directory",
             )
         if op == "evidence":
+            scope.add_argument("--source", action="append", default=[], metavar="SOURCE[:ID]",
+                               help="only search pulled references from this catalogue or record, repeatable")
             p.add_argument("query", nargs="?")
             p.add_argument("--alias", action="append", default=[])
             p.add_argument("--years", type=int, nargs=2, metavar=("FIRST", "LAST"))
