@@ -1,10 +1,13 @@
 import {recordFlag} from '../../survey/streetProfile.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {world,angle} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
+import {wardensLodgings,northShops} from './highNorthFronts.js'
 import {queensCollege} from '../../colleges/queensCollege.js'
 
 export const highNorthViews=[
@@ -28,7 +31,7 @@ export const highNorthRoads=[
 
 const pi=Math.PI,both=[-1,1]
 const ash='#bfad8d',stone='#d6c5a5',trim='#e1d6bd',old='#a9977a',brick='#965f48',roof='#5c5954'
-const oak='#553929',dark='#342e27',pane='#39474d',gilt='#d5b577',red='#71362d',green='#294439'
+const oak='#553929',pane='#39474d',gilt='#d5b577',red='#71362d'
 function line(a,b,A,B){
   const w=Math.hypot(A-a,B-b)
   return {...site(w/2,0,(a+A)/2,(b+B)/2,Math.atan2(B-b,A-a)),w}
@@ -42,14 +45,6 @@ function wall(a,b,A,B,h){
 function sash(s,x,y,z,w,h,n=2,col=trim){
   const depth=z===0?s.cut?.(x-s.w/2,y,w,h):undefined
   framedSash(s.box,x,y,z,w,h,pane,col,col,n,h>2.08?4:2,1,depth)
-}
-function bay(s,x,y,w,h,z=.55){
-  s.box(x,y,z*.5,w,h+.25,z,ash)
-  for(const k of both){
-    s.box(x+k*w*.5,y,z*.56,.07,h,z*.73,pane)
-    s.box(x,y+k*(h/2+.14),z*.57,w+.32,.15,z+.4,stone)
-  }
-  sash(s,x,y,z,w-.13,h,4)
 }
 function gable(s,x,eave,z,w,h,c){
   s.gable(x,eave,z-1.71,3.82,h,w,c,pi/2)
@@ -120,33 +115,7 @@ function yard(ground,x,z,bearing,w,d){
 // West of Queen's. The Warden's 1876–7 refacing has six first-floor
 // windows. The garden gate separates No. 32 from the bookshop at 33.
 function allSoulsEast(ground){
-  const s=line(690.52,225.92,715.5,223.91)
-  shell(s,12.72,10.98,1.62,stone)
-  for(let y of [.64,1.57,6.1,10.53,10.88])s.box(s.w/2,y,.083,s.w,.24,.49,trim)
-  for(let y=2;y<5.93;y+=.53)s.box(s.w/2,y,.028,s.w,.032,.1,old)
-  for(let i=0;i<6;i++){
-    const x=2.18+i*3.95
-    sash(s,x,8.26,0,1.75,2.94,3,trim)
-    if(i===3){
-      s.box(x,3.42,.195,2.29,4.4,.27,oak)
-      s.box(x,5.64,.44,3.11,.33,.93,trim)
-      for(let j=0;j<6;j++)s.box(x,.113+j*.21,1.65-j*.259,3.09,.23,.4,old)
-      s.obstacle(x,1,3.07,1.7)
-    }else{
-      sash(s,x,3.82,0,1.74,3.29,3,stone)
-      s.box(x,.64,.24,1.26,.63,.09,dark)
-    }
-    if(i%2===0)stack(s,x,7.19,12.28,ash)
-  }
-  const gate=line(715.5,223.91,727.5,222.47)
-  gate.box(gate.w/2,1.34,0,gate.w,3.93,.61,ash)
-  gate.box(gate.w/2,3.32,0,gate.w,.24,.75,trim)
-  gate.box(5.2,1.77,.31,3.14,4.29,.19,oak)
-  gate.obstacle(gate.w/2,0,gate.w,.6)
-  for(const u of [3.54,6.86]){
-    gate.box(u,1.76,.17,.62,4.53,.98,stone)
-    gate.ball(u,4.23,.16,.33,.4,.33,trim)
-  }
+  wardensLodgings()
   range(721.8,205.69,713.59,163.11,6.59,7.14,2.37,10)
   range(716.22,167.38,686.4,172.53,7.46,7.12,2.41,8)
   range(692.07,183.17,714.95,178.69,6.01,7.4,1.97,6)
@@ -198,7 +167,7 @@ function stEdmund(ground){
     sash(s,x,8.21,0,1.82,1.76,3)
     if(x<10)sash(s,x,3.74,0,1.67,3.94,3,stone)
     else{
-      sash(s,x,4.49,0,1.76,1.74,3,stone)
+      if(x!==21.42)sash(s,x,4.49,0,1.76,1.74,3,stone)
       sash(s,x,1.96,0,1.21,1.34,2)
     }
   }
@@ -218,7 +187,13 @@ function stEdmund(ground){
   s.ball(g,4.15,.43,.27,.39,.17,red)
   s.box(g,4.21,.62,.49,.081,.063,gilt)
   s.box(g,4.15,.62,.081,.46,.063,gilt)
-  bay(s,20.86,5.28,2.74,2.37,.93)
+  const origin=placed(s,s.w/2,0,0,0)
+  const hall=building(origin,{id:'st-edmund-hall/queens-lane',width:s.w,depth:d,eaves:10.35,
+    base:-.96,wall:material('ashlar',ash),period:1914,
+    source:'Queen’s Lane drawing, Victorian Web. HE CC51/00325, May 1915 (catalogue caption).',
+    inferred:'Oriel divisions, support profile, position and projection.'})
+  hall.elevation('front',origin).bay({id:'oriel',x:21.03-s.w/2,y:4.86,width:2.74,height:2.17,
+    projection:.93,joinery:'square',lights:4,rows:5,returnLights:1,surround:stone,trim,brackets:true})
   const north=range(848.76,186.69,883.42,187.72,6.93,7.13,3.22,9,2)
   for(let i=0;i<6;i++){
     const x=(i+.5)*north.w/6
@@ -295,228 +270,8 @@ function stPeter(ground){
   }
 }
 
-// Oxford History's north-side addresses, Salter's frontage widths fitted to
-// the 25-inch plot group boundaries, the 1834 engraving and Jackson's Oxford
-// Journal, November 1899. Colours, shop lettering and stock are interpretive.
-// The modern Coffee House, Minty replacement, Besse Building, Masonic Hall
-// and rebuilt Longwall corner do not describe this street in 1897.
-const ink='#283337',blue='#284856',brown='#704530',plaster='#d6c9b4'
-// Address, width weight, depth, eaves, bays, upper floors, plaster, joinery,
-// fascia, display, roof and projecting-light arrangement.
-const westShops=[
-  [33,6.37,13.9,9.32,2,2,'#d6d2c7',green,'JAMES THORNTON','books'],
-  [34,7.32,13.71,12.21,3,3,'#b9b49c',ink,'H. W. TAUNT & CO.','photos'],
-  [35,6.76,14.35,11.46,2,3,'#cda997',brown,'J. PEATTIE','paint','bow'],
-  [37,4.47,15.16,6.64,1,1,plaster,ink,'JOHN ROGERS','clocks','pair'],
-  [38,4.37,15.41,6.64,1,1,plaster,green,'J. MITCHELL & CO.','wine','pair']
-]
-const postOffice=[
-  [39,4.26,9.24,8.87,2,2,'#d9d3bf',red,'HIGH STREET POST OFFICE','post'],
-  [40,4.28,9.24,8.87,2,2,'#d9d3bf',green,'','shut'],
-  [41,6.45,9.24,8.87,3,2,'#d9d3bf',brown,'M. C. BICKMORE','antiques']
-]
-const linkLodgings=[
-  [42,4.14,16.53,9.01,1,2,plaster,green,'J. H. HILL','chemist','gable'],
-  [0,1.17,13.21,9.01,0,2,plaster],
-  [43,5.23,13.21,9.01,1,2,plaster,red,'E. BEESLEY','paper','gable']
-]
-const minty=[
-  [44,5.27,17.67,10.56,2,2,ash,blue,'N. E. MINTY','chair'],
-  [45,5.04,19.01,11.43,2,3,stone,blue,'CABINET MAKER','chair'],
-  [46,7.49,14.28,11.62,3,3,'#c3bca8',ink,'','shut'],
-  [47,2.01,11.93,11.62,1,3,'#c3bca8',oak,'','lodgings'],
-  [48,9.52,12.16,12.01,4,3,plaster,oak,'','house']
-]
-// The two breaks in this row led to the Coach & Horses and the
-// Lighthorseman court. No. 49A lay behind No. 49.
-const oldHouses=[
-  [49,3.92,14.03,9.37,2,2,plaster,green,'J. GODDARD','antiques','low'],
-  [0,1.52,10.83,9.37,0,2,plaster],
-  [50,3.58,11.16,9.49,1,2,'#cbb9a0',red,'F. W. JEFFS','barber','low'],
-  [51,4.61,10.12,9.55,1,2,'#d7ccb6',ink,'HINE & SON','tailor','low'],
-  [0,1.53,9.97,9.55,0,2,'#d7ccb6'],
-  [52,4.66,12.86,9.67,1,2,plaster,red,'LIGHT HORSEMAN','pub','low'],
-  [53,4.52,11.22,8.62,1,2,ash,green,'T. FENEMORE','iron','short'],
-  [54,8.46,13.41,9.96,2,2,'#c7ad94',oak,'','lodgings','double']
-]
-const eastGate=[
-  [55,5.56,14.29,10.11,2,2,plaster,green,'','lodgings'],
-  [56,5.69,12.05,10.46,2,2,'#b19d87',red,'A. E. STEW','cloth'],
-  [0,1.61,10.14,10.46,0,2,'#b19d87'],
-  [57,5.35,11.49,11.58,1,3,ash,ink,'A. W. BRAZIER','chair'],
-  [58,6.24,11.86,11.62,2,3,stone,brown,'','lodgings'],
-  [59,7.4,11.86,11.62,3,3,stone,brown,'','house'],
-  [60,4.45,12.73,10.43,1,2,'#beab90',blue,'W. R. BOWDEN','paper']
-]
-function display(s,kind,x,w){
-  const b=(u,y,z,W,H,D,c)=>s.box(x+u,y,z,W,H,D,c)
-  const colors=[red,green,'#a27846','#776879',brown,'#c6aa82']
-  if(kind==='shut'){
-    for(let i=0;i<10;i++)b(w*((i+.5)/10-.5),1.56,.179,w/10-.018,2.61,.062,i%2?old:ash)
-  }else if(kind==='books'||kind==='paper'||kind==='photos'){
-    for(let j=0;j<3;j++){
-      const y=.86+.49*j
-      b(0,y-.04,.228,w,.059,.23,oak)
-      const n=Math.max(2,Math.floor(w/(kind==='books'?.108:.46)))
-      for(let i=0;i<n;i++){
-        const u=w*((i+.5)/n-.5)
-        if(kind==='books'){
-          const h=.246+.057*((i+3*j)%4)
-          b(u,y+h/2,.196,w/n-.012,h,.175,colors[(i*5+2*j)%6])
-        }else{
-          b(u,y+.233,.17,.41,.419,.134,kind==='paper'?oak:gilt)
-          b(u,y+.233,.249,.347,.364,.023,plaster)
-          b(u,y+.238,.27,.252,.278,.022,kind==='photos'?'#715b48':'#aaa686')
-        }
-      }
-    }
-  }else if(kind==='chair'||kind==='antiques'){
-    for(const k of both){
-      b(k*.29,1.31,.22,.065,1.21,.066,brown)
-      b(k*.29,.937,.44,.065,.55,.067,brown)
-    }
-    for(const y of [1.5,1.67,1.85])b(0,y,.21,.61,.091,.072,oak)
-    b(0,1.22,.311,.72,.153,.54,kind==='chair'?red:'#8a693a')
-    if(kind==='antiques')s.ball(x,1.46,.29,.152,.231,.15,'#b7bcab')
-  }else if(kind==='clocks'){
-    s.cyl(x,1.77,.219,.48,.48,.11,gilt,32,0,pi/2)
-    s.cyl(x,1.77,.289,.413,.413,.06,trim,32,0,pi/2)
-    b(-.093,1.86,.33,.224,.044,.041,dark)
-    b(.013,1.96,.33,.042,.361,.041,dark)
-    for(let i=-1;i<=1;i++)s.cyl(x+i*.38,1.03,.21,.133,.133,.11,gilt,16,0,pi/2)
-  }else if(kind==='tailor'||kind==='cloth'||kind==='paint'){
-    for(let j=0;j<7;j++)b(0,.88+j*.135,.19,w*.76,.118,.261,colors[(4+j)%6])
-    for(const k of both)b(k*w*.26,2.12,.164,w*.41,.584,.134,k===1?stone:blue)
-  }else if(kind==='wine'||kind==='chemist'||kind==='pub'){
-    for(const y of [.87,1.58]){
-      b(0,y-.061,.222,w,.099,.287,oak)
-      const n=Math.floor(w/.26)
-      for(let i=0;i<n;i++){
-        const X=x+w*((i+.5)/n-.5),c=kind==='chemist'?i%2?blue:'#9a4e31':i%2?green:brown
-        s.cyl(X,y+.186,.24,.087,.079,.372,c,8)
-        s.cyl(X,y+.427,.24,.042,.047,.148,c,8)
-        s.box(X,y+.19,.327,.13,.118,.028,trim)
-      }
-    }
-  }else if(kind==='post'){
-    b(0,1.63,.19,w*.64,.96,.11,trim)
-    for(let i=0;i<7;i++)b(0,1.96-i*.102,.26,w*.52,.019,.041,old)
-    b(0,1.22,.31,w*.64,.32,.17,red)
-    b(0,1.26,.41,w*.44,.068,.074,dark)
-  }else if(kind==='iron'){
-    for(let i=-1;i<=1;i++){
-      s.cyl(x+i*.34,1.23,.24,.132,.154,.466,dark,10)
-      s.cyl(x+i*.34,1.52,.24,.019,.138,.13,old,10)
-    }
-  }
-}
-function streetDoor(s,x,paint){
-  s.box(x,1.29,.093,1.07,2.76,.19,paint)
-  s.box(x,1.85,.216,.79,1.34,.072,pane)
-  s.box(x,.56,.201,.71,.69,.069,oak)
-  s.ball(x+.37,1.045,.263,.048,.054,.073,gilt)
-  s.box(x,.031,.271,1.17,.14,.65,old)
-}
-function trade(s,no,paint,name,kind){
-  const {box,w}=s,m=w/2
-  if(kind==='lodgings'||kind==='house'){
-    streetDoor(s,Math.min(1,m),oak)
-    const n=Math.floor((w-2)/1.79)
-    for(let j=0;j<n;j++)sash(s,2+(w-2)*(j+.5)/n,1.91,0,1.18,1.87,2,stone)
-    box(m,3.18,.094,w,.2,.32,stone)
-    return
-  }
-  const door=no===33?w-.83:no===35||no===48||no===34?m:.78
-  box(m,1.41,.046,w,3.91,.138,paint)
-  streetDoor(s,door,paint)
-  for(const [a,b] of [[.16,door-.66],[door+.66,w-.16]]){
-    if(b-a<.6)continue
-    const n=Math.max(1,Math.round((b-a)/1.91)),d=(b-a)/n
-    box((a+b)/2,1.71,.151,b-a,1.96,.06,pane)
-    for(let j=0;j<n;j++){
-      display(s,kind,a+d*(j+.5),d-.118)
-      box(a+d*j,1.71,.391,.074,2.14,.101,paint)
-    }
-    box(b,1.71,.39,.071,2.14,.094,paint)
-    box((a+b)/2,.71,.323,b-a,.159,.68,paint)
-    box((a+b)/2,2.48,.371,b-a,.065,.11,paint)
-  }
-  for(const x of [.119,w-.119,door-.598,door+.598]){
-    box(x,1.59,.27,.174,3.32,.34,paint)
-    for(const y of [.3,2.84])box(x,y,.28,.267,.29,.48,paint)
-  }
-  box(m,3.45,.29,w,.143,.65,paint)
-  if(name)s.sign(name,m,3.13,.51,w-.17,.48,paint,gilt)
-  if(no===39){
-    box(.125,3.67,.698,.126,.118,1.43,dark)
-    s.sign('POST OFFICE',.099,3.24,.94,1.13,.59,red,trim,-pi/2)
-    s.sign('POST OFFICE',.161,3.24,.94,1.13,.59,red,trim,pi/2)
-  }
-  if(no===50){
-    s.cyl(.27,1.97,.56,.118,.118,1.61,trim,10)
-    for(let i=0;i<5;i++)s.cyl(.27,1.41+i*.28,.56,.126,.126,.102,red,10)
-    s.ball(.27,2.89,.56,.153,.153,.153,gilt)
-  }
-  if([34,37,38,39,44,45,51,56].includes(no)){
-    box(m,2.79,1.07,w-.22,.055,1.81,no===51?green:'#c6b187',0,0,.266)
-    box(m,2.45,1.93,w-.22,.267,.081,no===51?green:'#c6b187')
-    for(const k of both)s.beam(m+k*(m-.21),1.95,.34,m+k*(m-.21),2.55,1.94,.041,dark)
-  }
-}
-function parade(a,b,A,B,plots){
-  const total=plots.reduce((sum,p)=>sum+p[1],0)
-  let u=0
-  for(const [no,width,d,h,n,levels,c,paint,name,kind,style] of plots){
-    const v=u+width/total,s=line(a+(A-a)*u,b+(B-b)*u,a+(A-a)*v,b+(B-b)*v)
-    u=v
-    const {box,w}=s
-    if(no===0){
-      box(w/2,(h+3.01)/2,-d/2,w,h-3.01,d,c)
-      pitched(s,d,h,2.14,c)
-      box(w/2,2.96,-d/2,w,.139,d,old)
-      if(plots===oldHouses&&width===1.52)s.sign('COACH & HORSES',w/2,3.4,.21,w+.81,.47,red,gilt)
-      continue
-    }
-    const r=style==='pair'?3.11:style?2.51:Math.min(2.36,d*.137)
-    shell(s,d,h,r,c,no===37||no===38?'#76624f':roof)
-    for(let j=0;j<n;j++){
-      const x=(j+.5)*w/n,W=w/n
-      for(let level=0;level<levels;level++){
-        const y=3.54+(level+.47)*(h-3.54)/levels,H=(h-3.54)/levels*.62
-        if(style==='bow'||style==='double'||style==='pair'||style==='gable')
-          bay(s,x,y,Math.min(2.51,W*.73),H,style==='bow'?.39:.61)
-        else sash(s,x,y,0,Math.min(1.38,W*.56),H,2,no===57?ash:trim)
-      }
-      if(style&&style!=='bow'&&style!=='short'){
-        const rise=style==='pair'?3.64:style==='gable'?3.44:2.63
-        gable(s,x,h-.08,.04,W-.12,rise,c)
-        if(style==='pair')bay(s,x,h+.89,2.17,1.61,.48)
-        else sash(s,x,h+.75,.31,Math.min(1.84,W*.46),1.21,3,stone)
-      }
-    }
-    if(!style||style==='bow'||style==='short'){
-      box(w/2,h,.017,w,.37,.38,stone)
-      box(w/2,h+.226,.12,w+.042,.104,.51,trim)
-    }
-    stack(s,w-.55,d*.55,h+r,brick)
-    trade(s,no,paint,name,kind)
-    if(no===39||no===60){
-      const f=placed(s,no===39?0:w,-d/2,no===39?-pi/2:pi/2,0)
-      for(let i=-1;i<=1;i++){
-        sash(f,i*2.37,5.09,0,1.06,1.79)
-        sash(f,i*2.37,7.55,0,1.06,1.48)
-      }
-      if(no===60)streetDoor(f,-2.32,paint)
-    }
-  }
-}
 function eastHigh(){
-  parade(727.5,222.47,757.59,222.82,westShops)
-  parade(831.05,232.52,846.04,236.22,postOffice)
-  parade(846.04,236.22,855.89,238.82,linkLodgings)
-  parade(855.89,238.82,885.27,246.77,minty)
-  parade(885.27,246.77,917.21,255.83,oldHouses)
-  parade(917.21,255.83,949.55,264.3,eastGate)
+  northShops()
   range(836.22,211.67,833.13,223.9,8.21,7.97,1.99,4)
   range(842.69,210.43,847.52,211.57,6.71,6.46,2.25,2)
   range(855.4,216.61,858.27,208.53,3.05,5.81,1.16,2)

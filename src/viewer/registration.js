@@ -86,6 +86,7 @@ export const townViews=[
   ['The Grove',499,190,358,1.7,12],
   ['Turl Street at All Saints',460.6,255,178,1.72,12],
   ['All Saints',453,293,38,1.7,28],
+  ['Brasenose shops',523.5,283.25,347,1.7,16],
   ['Turl colleges from above',439,246,353,146,-59],
   ['Broad Street cab rank',375,51,215,1.7,-3],
   ['Balliol cab stand',394.3,68.7,326,1.66,1],

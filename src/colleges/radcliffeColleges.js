@@ -1,3 +1,8 @@
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {face,run as frontage} from '../architecture/range.js'
+import {gateTower,projection,stoneLight,streetRange} from '../architecture/stoneRange.js'
+import {highBrasenose} from '../districts/central/highBrasenose.js'
 import {bed,surround} from '../landscape/cover.js'
 import {marysEntry} from '../districts/radcliffe/marysPassage.js'
 import {site} from '../core/site.js'
@@ -10,6 +15,23 @@ import {world,angle} from '../survey/southRoads.js'
 const ash='#bfa986',trim='#d1bf9d',light='#dfcead',warm='#c9ad82',grey='#ae9e83'
 const pane='#3d484c',oak='#513524',lead='#686665',iron='#332f29',gold='#b48a42'
 const both=[-1,1],pi=Math.PI
+const ashlar=material('ashlar',ash),cover=material('slate',lead)
+function highRange(id){
+  return {id,period:1901,wall:ashlar,
+    source:'OS 25-inch. Oxford History, The High, 24–31 before 1908 and All Souls College. EA DSM.',
+    inferred:'Oriel sections, lead divisions, carved ornament and rear lights.'}
+}
+function highGate(id,s,depth,eaves,radius,spring,rise){
+  const model=building(s,{...highRange(id),width:s.w,depth,eaves})
+  const [front]=gateTower(model,s,{depth,eaves,radius,spring,rise,wall:ashlar})
+  return {model,front}
+}
+function highOriel(model,id,s,x,y,width,height,depth){
+  const bay=projection(model,id,face(s,x,depth),
+    {base:y-height/2-.165,top:y+height/2+.165,width,depth,wall:ashlar})
+  stoneLight(bay,'light',0,y,width-.19,height,4)
+  orielTrim(s,x,y,width,height,depth)
+}
 function run(a,b,A,B){
   const w=Math.hypot(A-a,B-b)
   const s=site(w/2,0,(a+A)/2,(b+B)/2,Math.atan2(B-b,A-a))
@@ -45,13 +67,16 @@ function lightwell(s,x,y,w,h,n,z=0,side=1){
   if(h>1.4)b(y+h/2+.14,.124,w+.37,.099,.31,trim)
 }
 function oriel(s,x,y,w,h,n,depth){
+  s.box(x,y,depth*.5,w,h+.33,depth,ash)
+  lightwell(s,x,y,w-.19,h,n,depth)
+  orielTrim(s,x,y,w,h,depth)
+}
+function orielTrim(s,x,y,w,h,depth){
   const bottom=y-h/2
   for(const k of both){
     s.box(x+k*w*.5,y,depth*.47,.15,h+.26,depth,trim)
     s.box(x+k*(w*.5+.082),y,depth*.46,.055,h-.21,depth*.59,pane)
   }
-  s.box(x,y,depth*.5,w,h+.33,depth,ash)
-  lightwell(s,x,y,w-.19,h,n,depth)
   for(let i=0;i<3;i++)
     s.box(x,bottom-.21-i*.14,depth*(.5-i*.07),w+.27-i*.35,.16,depth*(1.22-i*.25),trim)
   s.box(x,y+h/2+.31,depth/2,w+.11,.21,depth+.12,grey)
@@ -275,50 +300,36 @@ function newQuad(ground){
     for(const k of both)entry.cyl(x,13.76,-3.28+k*.34,.15,.19,.61,'#ab6344')
   }
   marysEntry(entry)
-  const high=run(550.56,260.86,579.46,254.08)
-  const gate=run(550.56,260.86,556.98,259.36)
-  passage(gate,gate.w/2,gate.w,10.65,17.45,1.51,2.88,1.08)
-  for(const y of [6.69,10.9,14.83])oriel(gate,gate.w/2,y,3.76,2.38,4,.65)
-  battlements(gate,gate.w/2,0,gate.w,17.46,5)
-  battlements(gate,gate.w/2,-10.5,gate.w,17.46,5)
+  // The east range and tower are the portion standing before the 1908
+  // clearance. The three superimposed bays project over the open passage.
+  const gate=frontage(550.56,260.86,556.98,259.36)
+  const tower=highGate('brasenose/high-gate',gate,10.65,17.45,1.51,2.88,1.08)
+  for(const [i,y] of [6.69,10.9,14.83].entries())highOriel(tower.model,'oriel-'+i,gate,0,y,3.76,2.38,.65)
+  for(const z of [0,-10.5])battlements(gate,0,z,gate.w,17.46,5)
   for(const k of both){
-    gate.box(gate.w/2+3*k,17.89,-5.28,.42,.94,10.55,trim)
-    gate.box(gate.w/2+3*k,16.79,-.1,.59,4.35,.63,light)
+    gate.box(3*k,17.89,-5.28,.42,.94,10.55,trim)
+    gate.box(3*k,16.79,-.1,.59,4.35,.63,light)
   }
-  const front=run(556.98,259.36,579.46,254.08)
-  shell(front,8.11,9.95,3.89)
+  const {model,front}=streetRange({...highRange('brasenose/high-east'),from:[556.98,259.36],to:[579.46,254.08],
+    depth:8.11,eaves:9.95,roof:{kind:'pitched',rise:3.89,cover}})
   for(let i=0;i<4;i++){
-    const x=(i+.5)*front.w/4,w=front.w/4
-    front.gable(x,9.9,-1.87,4.01,4.14,w,trim,pi/2)
-    oriel(front,x,6.96,2.74,3.41,4,.79)
-    lightwell(front,x,11.04,2.11,1.48,3,.15)
+    const w=front.w/4,x=(i-1.5)*w
+    front.gable(x,9.9,-1.87,4.01,4.14,w,ashlar,pi/2)
+    highOriel(model,'oriel-'+i,front,x,6.96,2.74,3.41,.79)
+    const attic=projection(model,'gable-'+i,face(front,x,.334),
+      {base:10.16,top:11.94,width:2.37,depth:.208,wall:ashlar})
+    stoneLight(attic,'attic',0,11.04,2.11,1.48,3,0)
     for(const k of both){
-      lightwell(front,x+k*1.16,2.19,1.07,1.21,2)
+      stoneLight(front,'lower-'+i+(k<0?'-left':'-right'),x+k*1.16,2.19,1.07,1.21,2,0)
       front.beam(x+k*w/2,9.9,.23,x,14.12,.23,.2,light)
     }
     pinnacle(front,x,14,.24,.19,1)
   }
-  for(const y of [.56,4.13,9.67])high.box(high.w/2,y,.096,high.w,.22,.41,trim)
-  // Nos. 24–26, before the removal of Amsterdam Passage. The shopfront
-  // detail is conjectural. Ryman & Co. occupied the combined first two plots.
-  for(const [a,b,A,B,h,name] of [
-    [533.15,264.94,544.06,262.37,11.28,'RYMAN  &  CO.'],
-    [544.06,262.37,548.04,261.46,10.16,'BERLIN WOOLS']
-  ]){
-    const f=run(a,b,A,B),n=f.w>5?4:2
-    shell(f,11.95,h,2.48,'#cabcaa')
-    for(let i=0;i<n;i++){
-      const x=f.w*(i+.5)/n
-      for(const y of [5.31,h-1.55])lightwell(f,x,y,1.09,1.79,2)
-      f.box(x,1.68,.113,f.w/n-.16,3.29,.22,i===0?oak:pane)
-      f.box(x,2.56,.24,f.w/n-.16,.11,.15,oak)
-      if(i>0)for(const k of both){
-        f.box(x+.44*k,1.57,.24,.72,.99,.1,gold)
-        f.box(x+.44*k,1.57,.31,.62,.83,.05,'#d1c29f')
-      }
-    }
-    f.sign(name,f.w/2,3.52,.31,f.w-.08,.63,'#363f39','#eac981')
+  for(const y of [.56,4.13,9.67]){
+    front.box(0,y,.096,front.w,.22,.41,trim)
+    if(y>1)gate.box(0,y,.096,gate.w,.22,.41,trim)
   }
+  highBrasenose()
   court(542.98,230.79,21.13,39.15,-.19)
 }
 
@@ -548,7 +559,9 @@ function southQuad(ground){
   rooms(run(674.68,218.79,664.86,182.21),8.59,8.85,2.99,10)
   const high=run(642.89,236.46,690.57,225.95)
   const x=14.76,r=3.33,depth=8.28
-  passage(high,x,2*r,depth,15.46,1.57,2.96,1.12)
+  const gate=face(high,x,0)
+  gate.w=2*r
+  const tower=highGate('all-souls/high-gate',gate,depth,15.46,1.57,2.96,1.12)
   battlements(high,x,0,6.8,15.47,6)
   for(const k of both){
     high.box(x+k*3.03,7.41,.19,.62,16.42,.83,trim)
@@ -558,19 +571,19 @@ function southQuad(ground){
     high.ball(x+k*1.51,8.01,.37,.28,.35,.29,light)
     high.box(x+k*1.51,5.38,.31,1.41,.31,.89,light)
   }
-  lightwell(high,x,12.16,2.77,2.54,4)
+  stoneLight(tower.front,'upper',0,12.16,2.77,2.54,4)
   for(const [a,b,A,B,n] of [[642.89,236.46,654.05,234,3],[660.51,232.58,690.57,225.95,8]]){
-    const range=run(a,b,A,B)
-    shell(range,depth,9.22,3.42)
+    const {front,rear}=streetRange({...highRange('all-souls/high-'+(n===3?'west':'east')),
+      from:[a,b],to:[A,B],depth,eaves:9.22,roof:{kind:'pitched',rise:3.42,cover}})
     for(let i=0;i<n;i++){
-      const u=(i+.5)*range.w/n
-      for(const z of [0,-depth]){
-        lightwell(range,u,2.32,1.51,1.62,2,z,z===0?1:-1)
-        lightwell(range,u,6.46,1.65,1.91,2,z,z===0?1:-1)
+      const u=(i+.5-n/2)*front.w/n
+      for(const f of [front,rear]){
+        stoneLight(f,'lower-'+i,u,2.32,1.51,1.62,2,0)
+        stoneLight(f,'upper-'+i,u,6.46,1.65,1.91,2)
       }
-      if(i%2===1)dormer(range,u,9.11,2.71,1.57)
+      if(i%2===1)dormer(front,u,9.11,2.71,1.57)
     }
-    for(const y of [.66,4.19,9.06])range.box(range.w/2,y,.09,range.w,.21,.39,trim)
+    for(const y of [.66,4.19,9.06])front.box(0,y,.09,front.w,.21,.39,trim)
   }
   court(653.97,205.12,22.64,36.33,-.281)
 }
