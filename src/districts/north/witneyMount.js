@@ -1,5 +1,6 @@
 import {site} from '../../core/site.js'
-import {run,shell,sides,slate,trim,brick,door,opening,stack} from '../../architecture/range.js'
+import {industrialFlue} from '../../architecture/industrial.js'
+import {run,shell,sides,slate,trim,brick,door,opening} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,gravel,pasture,path} from '../../landscape/cover.js'
 
@@ -59,11 +60,8 @@ export function witneyMount(g){
   stackFrame.cyl(0,2,0,2.19,2.37,5.5,brick,12)
   stackFrame.cyl(0,16.6,0,1.07,1.98,24,brick,14)
   for(const y of [27.6,28.49])stackFrame.cyl(0,y,0,1.25,1.25,.34,'#694335',14)
-  stackFrame.cyl(0,28.65,0,.86,.86,.1,iron,14)
+  industrialFlue(stackFrame,28.7,.86,14,iron)
   stackFrame.obstacle(0,0,4.6,4.6)
-  const house=range([-15281.5,-2763,-15281.5,-2781],12,7.3,5,'#82786a')
-  for(const k of sides)stack(house,k*7.79,10.2,-6,3,brick)
-  range([-15241,-2707,-15247,-2740],6.62,3.98,7)
   range([-15314,-2808,-15260,-2810],6.75,5.8,12)
   path([[-15334,-2821],[-15314,-2842],[-15254,-2842],[-15225,-2839],[-15107,-2819],[-15088,-2794],[-15058,-2738]],5.49)
   path([[-15225,-2839],[-15219,-2806],[-15196,-2773],[-15201,-2739],[-15199,-2704]],4.31)

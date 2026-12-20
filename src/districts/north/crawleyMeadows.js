@@ -2,6 +2,7 @@ import {site} from '../../core/site.js'
 import {tree,willow} from '../../landscape/trees.js'
 import {parcel,path,pasture,gravel,clay} from '../../landscape/cover.js'
 import {upperWindrush} from '../../survey/windrush.js'
+import {industrialFlue} from '../../architecture/industrial.js'
 import {run,face,opening,door,shell,arch,slate,brick,iron} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 import {house,barn,boundary} from './ducklington.js'
@@ -56,7 +57,7 @@ function newMill(g){
   stack.box(0,1.38,0,3.33,4.44,3.33,brick)
   stack.cyl(0,12.81,0,.88,1.51,18.56,brick,12)
   for(const y of [3.56,21.43,22.1])stack.cyl(0,y,0,y<4?1.86:1.06,y<4?1.86:1.06,.34,brick,12)
-  stack.cyl(0,22.29,0,.73,.73,.05,iron,12)
+  industrialFlue(stack,22.315,.73,12,iron)
   barn([-16751.85,-4546.95,-16741.35,-4544.39],7.81,3.34,2.1,slate)
   house([-16784,-4557,-16756,-4551],6.1,4.92,2.5,'wdwwdwwdw','wwwwww',slate)
   house([-16737.17,-4532.9,-16734.42,-4542.12],5.83,5.43,2.65,'wsdws','sss')

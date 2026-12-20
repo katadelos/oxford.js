@@ -75,9 +75,13 @@ export function sceneDetail(scene,surfaces,deposits){
     curves.set(geometry,fine)
     return fine
   }
+  // Tall stack plumes are visible across the valley, well outside
+  // the street query for individual pots. Index only tagged batches.
+  const outlets=new Set()
   function inspect(mesh){
     if(mesh.isLOD)for(const level of mesh.levels)lods.add({level,distance:level.distance})
     if(!mesh.isMesh)return
+    if(mesh.userData.flues)outlets.add(mesh)
     const {levels,groundLevels}=mesh.userData
     const sign=mesh.material.isMeshBasicMaterial&&mesh.material.map
     const fixed=!levels&&!groundLevels&&!sign
@@ -227,7 +231,10 @@ export function sceneDetail(scene,surfaces,deposits){
     }
     streets.delete(root)
     for(const entry of lods)if(nodes.has(entry.level.object))lods.delete(entry)
-    for(const mesh of nodes)plants.remove(mesh)
+    for(const mesh of nodes){
+      outlets.delete(mesh)
+      plants.remove(mesh)
+    }
     surfaces?.remove(nodes)
     lastScale=null
   }
@@ -321,6 +328,7 @@ export function sceneDetail(scene,surfaces,deposits){
       for(const item of cell.items)if(near(item.sphere))visit(item.mesh,item.low,item.high)
     }
   }
+  update.nearby.outlets=visit=>outlets.forEach(visit)
   // Keep recent ground around the eye. A full aerial view may require
   // more than this target, so only reclaim tiles outside the current pass.
   const recent=new Map(),groundBudget=(mobile?12:48)*1024*1024

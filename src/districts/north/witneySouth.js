@@ -1,5 +1,6 @@
 import {run,face,shell,pitch,opening,door,sash,stack,arch,wall,slate,trim,pi} from '../../architecture/range.js'
 import {broadleaf} from '../../landscape/trees.js'
+import {industrialFlue} from '../../architecture/industrial.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {hedge} from './duckWest.js'
 
@@ -123,7 +124,7 @@ function brewery(){
   flue.block(0,0,3.25,3.25)
   flue.cyl(0,15.2,0,.81,1.58,22.1,red,12)
   for(const y of [25.5,26.27])flue.cyl(0,y,0,1.01,1.01,.23,dun,12)
-  flue.cyl(0,26.42,0,.74,.74,.07,iron,12)
+  industrialFlue(flue,26.455,.74,12,iron)
   shed(15511.01,3008.44,15467.28,3012.07,6.13,7.62,2.58,lime)
   shed(15494.81,2987.31,15487.53,2987.94,18.38,7.29,3.17,lime)
   wall(-15609,-2949,-15503,-2964,1.56,lime)
