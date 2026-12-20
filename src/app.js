@@ -1029,7 +1029,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     cab.reset()
     $('small').textContent='Drag to look around · C to switch views · Esc to alight'
   }
-  let focus=pos,distance=0
+  let focus=pos,distance=0,walked=0
   if(nav.controls.enabled){
     distance=nav.frame(t)
     const px=innerHeight/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*distance)
@@ -1069,8 +1069,12 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     yaw+=dt*1.6*(k('ArrowRight')-k('ArrowLeft'))
     const forward=d*(touch.left.y+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'))
     const side=d*(touch.left.x+k('KeyD')-k('KeyA'))
-    if(!train.riding)move(forward,side)
-    else if(train.walk(forward,side,yaw))alight()
+    if(!train.riding){
+      const {x,z}=pos
+      move(forward,side)
+      if(!train.riding)walked=Math.hypot(pos.x-x,pos.z-z)
+    }else if(train.walk(forward,side,yaw))alight()
+    else walked=train.walked
     if(train.riding){
       yaw=train.ride(pos,yaw,pitch,patron)
       pos.y-=elevation(pos.x,pos.z)
@@ -1085,7 +1089,9 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   offerAction(walking)
   writer?.tick(t,below)
   if(below){
-    audio.frame(null,false,true,true,roof)?.finish()
+    const room=audio.frame(null,true,true,pavement,roof)
+    room?.walk(walked,dt,true)
+    room?.finish()
     if(writer.open){
       const distance=Math.max(1.12,.99/camera.aspect)
       camera.position.set(0,-.25+distance*.49,-1.28+distance)
@@ -1097,7 +1103,8 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
   if(flying||visiting)patron.fly(aircraft.machine.frame.matrixWorld,flying&&aircraft.motion.pilot)
   flyerPosition=flying?aircraft.position:visiting?.source
-  const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,walking,train.enclosed,cabs.inside,roof)
+  const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,train.enclosed,cabs.inside,pavement,roof)
+  street?.walk(walked,dt,train.riding||indoorFloor!=null)
   train.controls(pos,flying||cabs.busy||ship.aboard||nav.controls.enabled,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
   const roadside=walking&&indoorFloor==null&&!cabs.busy&&$('#airship').hidden

@@ -265,6 +265,7 @@ export function shuttle(scene,camera,air,audio,elevation){
     },
     interact:other=>aboard.model.interact(other),whistle:()=>aboard.model.whistle(),
     ride:(...args)=>aboard.model.ride(...args),walk:(...args)=>aboard.model.walk(...args),
+    get walked(){return aboard.model.walked},
     toggle(yaw,pitch){
       const look=aboard.model.toggle(yaw,pitch)
       $('carriageView').textContent=aboard.model.outside?'Inside':'Outside'

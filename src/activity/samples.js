@@ -1,4 +1,23 @@
 export const rate=24000
+
+// Shoe and hoof recordings share a square-root companded mono format.
+// Bake the softer distant attack here to avoid a filter per footfall.
+export function impacts(context,takes){
+  return takes.map(encoded=>{
+    const pcm=atob(encoded)
+    const near=context.createBuffer(1,pcm.length,18000),far=context.createBuffer(1,pcm.length,18000)
+    const a=near.getChannelData(0),b=far.getChannelData(0)
+    let low=0
+    for(let i=0;i<a.length;i++){
+      const x=(pcm.charCodeAt(i)-128)/127
+      a[i]=x*Math.abs(x)
+      low+=.48*(a[i]-low)
+      b[i]=low
+    }
+    return [near,far]
+  })
+}
+
 export function sampler(context){
   // Split the turbulent noise into low rumble, body and air. Store the
   // short sounds once so individual sounds need no real-time filters.

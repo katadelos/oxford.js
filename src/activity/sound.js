@@ -1,8 +1,12 @@
 import {Vector3,MathUtils} from 'three'
 import {grid,world} from '../survey/southRoads.js'
+import {landUse} from '../landscape/ground.js'
 import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/valley.js'
 import {signedDistance,level as riverLevel} from '../water/waterways.js'
-import {sampler,rate,doppler} from './samples.js'
+import {strikes} from '../data/hoofbeats.js'
+import {footsteps} from '../data/footsteps.js'
+import {legs,stride,trot,contact,landing} from './horse.js'
+import {sampler,rate,doppler,impacts} from './samples.js'
 
 const {smoothstep,clamp}=MathUtils
 const tau=2*Math.PI
@@ -34,20 +38,20 @@ function murmur(context){
   return buffer
 }
 
-function ambience(output,camera,air){
+function ambience(output,camera,air,pavement,roof){
   const context=output.context,make=sampler(context)
   const street=context.createBiquadFilter(),volume=context.createGain()
   street.type='lowpass'
   street.connect(volume).connect(output)
   const ease=(param,value,time=.09)=>param.setTargetAtTime(value,context.currentTime,time)
-  function voice(buffer,level,pan,pitch,loop=false,when=0){
+  function voice(buffer,level,pan,pitch,loop=false,when=0,bus=street){
     const source=context.createBufferSource(),gain=context.createGain(),stereo=context.createStereoPanner()
     source.buffer=buffer
     source.loop=loop
     source.playbackRate.value=pitch
     gain.gain.value=level
     stereo.pan.value=pan
-    source.connect(gain).connect(stereo).connect(street)
+    source.connect(gain).connect(stereo).connect(bus)
     source.start(when,loop?Math.random()*buffer.duration:0)
     if(!loop)return
     const play=(level,pitch=1,pan=0)=>{
@@ -102,28 +106,9 @@ function ambience(output,camera,air){
   }))
   let nextLap=0
   const voices=murmur(context),left=loop(voices),right=loop(voices)
-  const shoe=make(.23,(t,l,m,h)=>{
-    const heel=Math.max(0,t-.065)
-    return (.43*Math.sin(tau*124*t)+.89*m+.52*h)*Math.exp(-44*t)
-      +(l+.6*m+.29*h)*Math.min(1,heel*400)*Math.exp(-21*heel)
-  })
-  const crunch=make(.31,(t,l,m,h,a)=>(2.5*l+.91*m+.58*h+.12*a)*Math.sin(t*116)**2*Math.exp(-t*9))
-  // The hoof lands heel first. A second, harder edge of the shoe meets
-  // the stone a few milliseconds later, over the hollow knock of the foot.
-  const hooves=[168,143,176,149].map(hz=>{
-    const delay=random(.009,.021),iron=random(1750,2380)
-    return make(.28,(t,l,m,h,a)=>{
-      const toe=Math.max(0,t-delay)
-      const strike=(.93*m+.61*h+.29*a)*Math.exp(-182*t)
-      const body=(.5*Math.sin(tau*(hz*t+.24*(1-Math.exp(-80*t))))+
-        .26*Math.sin(tau*hz*2.37*t)+.78*l)*Math.exp(-34*t)
-      const shoe=Math.min(1,toe*2300)*(
-        (.64*m+.52*h+.23*a)*Math.exp(-132*toe)
-        +.28*Math.sin(tau*hz*3.2*toe)*Math.exp(-63*toe)
-        +.094*Math.sin(tau*iron*toe)*Math.exp(-32*toe))
-      return strike+body+shoe
-    })
-  })
+  const hooves=impacts(context,strikes)
+  const takes={}
+  for(const [name,clips] of Object.entries(footsteps))takes[name]=impacts(context,clips)
   // Iron tyres rumble between irregular stone joints. The wooden frame
   // knocks on the larger ridges, with a brief loose fitting rattle.
   let joint=0,nextJoint=0,bump=0
@@ -145,63 +130,102 @@ function ambience(output,camera,air){
   const bell=make(5.1,t=>.24*Math.sin(1010*t)*Math.exp(-t)+
     (.29*Math.sin(2043*t)+.22*Math.sin(2039*t))*Math.exp(-t*.82)
     +(.22*Math.sin(2451*t)+.13*Math.sin(3084*t)+.22*Math.sin(4216*t))*Math.exp(-1.74*t))
-  const east=new Vector3(),last=new Vector3()
+  const east=new Vector3()
   const pan=(x,z,d)=>clamp(((x-camera.position.x)*east.x+(z-camera.position.z)*east.z)/Math.max(2,d),-.88,.88)
-  let nearLeft,nearRight,snow,steps=0
+  let nearLeft,nearRight,snow,wet,enclosed
   const bearing=make(.19,(t,l,m)=>Math.exp(-25*t)*(.36*Math.sin(1780*t)+.42*Math.sin(879*t)+.53*m))
   const flyerShift=doppler()
   let lastSpoke=0
-  let nextBird=0,nextBell=0,wasWalking=false
-  function foot(distance,side,pitch){
-    const level=.16/(1+distance*.56)
-    voice(snow?crunch:shoe,level,side,pitch)
+  let nextBird=0,nextBell=0
+  const player={seed:0}
+  let phase=.72,side=1,lastMove=-1
+  function foot(p,d,pan,level,pitch,boards,when){
+    const self=p===player
+    const {x,y,z}=self?camera.position:p
+    const exposed=!boards&&!p.market&&(wet||snow)&&roof(x,z,0)<y+(self?.12:1.77)
+    let bank
+    if(boards)bank=takes.boards
+    else if(exposed&&snow)bank=takes.snow
+    else if(!p.market&&!pavement(x,z)&&!landUse(x,z,...grid(x,z)))bank=takes.grass
+    else bank=p.lady||(p.seed&12)===4?takes.shoes:takes.boots
+    // Give each walker a consistent shoe and avoid repeating its last take.
+    let i=Math.floor(Math.random()*bank.length)
+    if(bank[i]===p.lastFoot)i=(i+1+Math.floor(Math.random()*(bank.length-1)))%bank.length
+    p.lastFoot=bank[i]
+    const bus=self||boards&&enclosed?output:street
+    const damp=exposed&&wet&&!snow
+    voice(bank[i][d>5||damp?1:0],level,pan,pitch,false,when,bus)
+    if(damp&&d<5){
+      const splash=takes.wet[Math.floor(Math.random()*takes.wet.length)]
+      voice(splash[0],level*random(.27,.48),pan,pitch,false,when+.009,bus)
+    }
   }
-  function person(p,d,stepped){
+  // Integrate only accepted horizontal travel (coach-local when aboard).
+  // Lengthen the stride as speed rises, including diagonal stick input.
+  function walk(distance,dt,boards){
+    if(!distance||!dt)return
+    const now=context.currentTime,speed=distance/dt
+    if(now-lastMove>.24)phase=.72
+    lastMove=now
+    const run=smoothstep(speed,2.6,6.5)
+    const cadence=Math.min(speed/.65,1.44+.25*speed+.24*run,3.45)
+    phase+=dt*cadence
+    if(phase<1)return
+    phase-=1
+    side=-side
+    const when=now+Math.max(0,.022-phase/cadence)
+    foot(player,0,side*.095,(.20+.055*run)*random(.88,1.04),
+      (1+.106*run+side*.013)*random(.98,1.02),boards,when)
+  }
+  function person(p,d,stepped,boards=false){
     const side=pan(p.x,p.z,d)
     const weight=(p.talking?2.2:.46)*(1-smoothstep(d,4,31))
     nearLeft+=weight*(1-side)
     nearRight+=weight*(1+side)
-    if(stepped&&d<13)foot(d,side,random(.88,1.11)/p.scale)
+    if(!stepped||d>=13)return
+    const level=.115*(1-smoothstep(d,7,13))/(1+(d/2.55)**1.85)
+    const pitch=(.94+.016*(p.id%8))/p.scale
+    foot(p,d,side,level*random(.82,1),pitch*random(.97,1.03),boards,context.currentTime+d/343)
   }
   const rolling=new Map()
   function cart(vehicle,horse,rear,h,y){
     const {pace,odometer:travel}=vehicle,now=context.currentTime,eye=camera.position
     let track=rolling.get(vehicle)
     if(!track){
-      track={wheel:loop(wheels),axleShift:doppler(),horseShift:doppler(),travel,time:now}
+      track={wheel:loop(wheels),axleShift:doppler(),horseShift:doppler(),travel,run:trot(pace),time:now,
+        pitch:random(.87,1.02),take:Math.floor(random(0,hooves.length))}
       rolling.set(vehicle,track)
     }
     track.active=true
     const ratio=track.axleShift(now,eye,rear.x,y+.7,rear.z)
     const distance=Math.hypot(rear.x-eye.x,y+.7-eye.y,rear.z-eye.z)
     const strength=Math.min(1,pace/1.7)
-    const rumble=(snow?.041:.135)*strength/(1+(distance/8)**1.8)
+    const rumble=(snow?.032:.087)*strength/(1+(distance/8)**1.8)
     track.wheel(rumble,Math.max(.16,pace/2.3)*ratio,pan(rear.x,rear.z,distance))
 
-    // Lift reaches zero at pi/2 on each leg in traffic.draw. In order
-    // the contacts are left fore, left hind, right fore and right hind.
-    // The horse may already be receding while the wheels still approach.
     const shift=track.horseShift(now,eye,horse.x,h,horse.z)
-    const stride=2.14/4,elapsed=now-track.time
-    if(elapsed<.35&&travel-track.travel<2){
-      for(let i=Math.floor(track.travel/stride)+1;i*stride<=travel;i++){
-        const {u,v}=vehicle.body
-        const foot=i%4,lateral=foot<2?-.215:.215
-        const fore=foot%2===0,late=travel-i*stride
-        const rest=(foot<2?-1:1)*(fore?-.14:.13)
-        const reach=MathUtils.lerp(rest,stride,smoothstep(pace,0,1.9))
-        const along=(fore?3.45:2.29)+reach-late
-        const x=rear.x+u*along-v*lateral,z=rear.z+v*along+u*lateral
+    const run=trot(pace),elapsed=now-track.time,delta=travel-track.travel
+    if(elapsed<.35&&delta>0&&delta<1.5){
+      const {u,v}=vehicle.body
+      for(const leg of legs){
+        const last=track.travel/stride-contact(leg,track.run)
+        const phase=travel/stride-contact(leg,run)
+        if(Math.floor(last)>=Math.floor(phase))continue
+        const late=(phase-Math.floor(phase))/(phase-last)
+        const along=landing(leg,run,smoothstep(pace,0,.76))-late*delta
+        const x=rear.x+u*along-v*leg.z,z=rear.z+v*along+u*leg.z
         const range=Math.hypot(x-eye.x,h-eye.y,z-eye.z)
-        const level=strength/(1+(range/9)**1.7),side=pan(x,z,range)
-        // Interpolate within slow frames and add the travel time of sound.
-        const lag=elapsed*late/(travel-track.travel)
-        const when=now+range/343+Math.max(0,elapsed-.05-lag)
-        const pitch=shift*random(.985,1.015)
-        voice(hooves[foot],level*(snow?.094:.29)*random(.84,1),side,pitch,false,when)
-        if(snow)voice(crunch,level*.14,side,pitch*.84,false,when)
+        const level=strength/(1+(range/8)**1.85),side=pan(x,z,range)
+        // Place frame-crossing impacts on the audio clock in contact order.
+        const when=now+range/343+Math.min(.06,elapsed)*(1-late)
+        const pitch=track.pitch*shift*(leg.hind?1.043:.965)*random(.967,1.035)
+        track.take=(track.take+1+Math.floor(random(0,hooves.length-1)))%hooves.length
+        const sample=hooves[track.take][snow||range>13?1:0]
+        voice(sample,level*(snow?.071:leg.hind?.186:.24)*random(.86,1),side,pitch,false,when)
+        if(snow)voice(takes.snow[track.take%takes.snow.length][1],level*.088,side,pitch*.84,false,when)
       }
     }
+    track.run=run
     track.travel=travel
     track.time=now
   }
@@ -225,14 +249,15 @@ function ambience(output,camera,air){
       return crack+(2.4*l+.14*m)*roll*Math.exp(-t*.84)
     })
   }
-  const listeners={person,cart,finish,thunder}
-  return (flight,walking,enclosed,covered,roof)=>{
+  const listeners={walk,person,cart,finish,thunder}
+  return (flight,inside,covered)=>{
+    enclosed=inside
     const {position:eye}=camera,now=context.currentTime
     east.set(1,0,0).applyQuaternion(camera.quaternion)
     nearLeft=nearRight=0
     snow=air.snow.value
     const ground=1-smoothstep(eye.y,12,76)
-    const wet=air.wetness.value
+    wet=air.wetness.value
     if(!air.storm.value)pending=null
     if(pending&&now>=pending.at){
       const {x,z,distance,at}=pending
@@ -241,17 +266,6 @@ function ambience(output,camera,air){
     }
     ease(street.frequency,enclosed?640:covered?2800:snow?4300:15500)
     ease(volume.gain,enclosed?.14:covered?.77:1)
-    const moved=eye.distanceTo(last)
-    if(walking&&wasWalking&&moved<1){
-      steps+=moved
-      if(steps>.81){
-        steps-=.81
-        foot(0,0,random(.9,1.08))
-      }
-    }else steps=.47
-    last.copy(eye)
-    wasWalking=walking
-
     // A single linen helix with twelve radial battens per turn. Follow
     // the animated rim, including the coast down after touching earth.
     const spin=flight?.spin??0,phase=flight?.phase??0,travel=flight?.travel??0
@@ -386,13 +400,13 @@ export function soundscape(camera,air){
     play()
     master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
   }
-  function frame(flight,walking,enclosed,covered,roof){
+  function frame(flight,enclosed,covered,pavement,roof){
     if(!master||!enabled.checked||document.hidden)return
     if(!active)activate()
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(master.context.state!=='running')return
-    mix??=ambience(master,camera,air)
-    return mix(flight,walking,enclosed,covered,roof)
+    mix??=ambience(master,camera,air,pavement,roof)
+    return mix(flight,enclosed,covered)
   }
   return {start,frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
 }
