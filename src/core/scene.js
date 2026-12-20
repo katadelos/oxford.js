@@ -185,8 +185,9 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   let used=0
   function batch(key,geometry,transform,color){
     const m=transform.elements,x=m[12],z=m[14]
-    const source=color?.gas?'gas':color?.display?'display':''
-    const bandIndex=key.startsWith('frame/')||key.startsWith('doorcase/')?6:
+    const source=color?.gas?'gas':color?.display?'display':color?.pendant?'pendant':''
+    // Even the farthest lit pane must survive a view along the 62 m hall.
+    const bandIndex=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
       key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(compact&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
@@ -221,7 +222,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Reject fine fittings by their unrotated dimensions before doing
     // any trigonometry. Retain lights and borderline sizes for detail().
-    if(compact&&!color?.gas&&!color?.display&&!color?.ornament&&
+    if(compact&&!color?.gas&&!color?.display&&!color?.pendant&&!color?.ornament&&
       Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324)return
     if(!rx&&!rz){
       const c=Math.cos(ry),s=Math.sin(ry)

@@ -7,6 +7,7 @@ import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {lampShadows} from './lampShadows.js'
 import {streetLights,lightingShader} from './night.js'
+import {pendants,pendantShader} from './pendants.js'
 import {surveyShader,mapOpacity} from '../viewer/map.js'
 import {groundPlan,planting,coverShader} from '../landscape/cover.js'
 import {windShader} from '../landscape/wind.js'
@@ -15,6 +16,7 @@ import * as T from 'three'
 
 import {terrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
+  air.pendants=pendants
   const lights=streetLights(scene,air,staged,initial)
   const deposits=wallDeposits(air,renderer)
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
@@ -122,6 +124,7 @@ export function daylight(scene,air,renderer,staged,initial){
       return 1.-.68*smoothstep(.43,.64,bank(cloudBase(p,sunDir,windTime)));
     }
     ${lightingShader}
+    ${pendantShader}
     float grain(vec2 p){
       vec3 h=fract(p.xyx*vec3(.1031,.103,.0973));
       h+=dot(h,h.yzx+33.33);
@@ -228,6 +231,8 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
   `
   const finish=`
+    if(pendants[0].w>0.)
+      outgoingLight+=pendantLight(vViewPosition,normal)*diffuseColor.rgb*RECIPROCAL_PI;
     #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       #if defined(RESOLVE)
         bool glazed=colour.a==.5;
@@ -397,7 +402,10 @@ export function daylight(scene,air,renderer,staged,initial){
       outgoingLight=mix(outgoingLight,vec3(.027,.024,.02)*(.12+skyLight),came);
     #endif
     #ifdef FIXTURES
-      if(vFixture< -1.5)outgoingLight+=(.36+.62*dusk)*shimmer(windTime);
+      if(vFixture< -2.5){
+        float facing=max(0.,dot(normal,normalize(vViewPosition)));
+        outgoingLight=vec3(1.,.746,.39)*(.84+.46*dusk)*(.66+.34*facing);
+      }else if(vFixture< -1.5)outgoingLight+=(.36+.62*dusk)*shimmer(windTime);
     #endif
     // Compress bright stone and snow before the colour buffer clips.
     float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);

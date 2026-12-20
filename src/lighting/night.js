@@ -141,6 +141,12 @@ export function lightPlan(assign=attachFixtures){
     }
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
     const {source,level,shimmer}=mesh.userData
+    // Workshop glass emits on every floor. Its light is evaluated along
+    // the shaft line, so it needs no street lantern or cube shadow.
+    if(source==='pendant'){
+      assign(mesh,new Float32Array(mesh.count).fill(-3))
+      return
+    }
     const pane=mesh.geometry.type==='WindowGlass'||mesh.material.defines?.BOND===-.25
     if(!source&&!pane&&mesh.geometry.type!=='BoxGeometry')return
     let fixtures

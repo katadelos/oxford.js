@@ -1,3 +1,7 @@
+import {yardGate} from '../../architecture/yardGate.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {crossGable} from '../../architecture/gable.js'
 import {run,face,door,shell,sash,stack,opening,wall,pitch,pi,sides,trim,slate,brick} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel,clay} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
@@ -11,59 +15,63 @@ const ash='#c5b392',plaster='#e0d9c8',green='#314b43',tile='#867465'
 // Omit the 2012 wing and later garage. EA 1 m DSM/DTM gives a
 // ridge near 8 m. Opening proportions and original shutters inferred.
 function rockHouse(g){
-  const f=run(-15486.08,-3748.47,-15479.19,-3758.1)
-  const rear=shell(f,8.08,5.99,2.28,plaster,slate)
-  f.box(0,.18,.05,f.w,.51,.12,ash)
+  const spec={id:'mill-street/rock-house',period:1912,from:[-15486.08,-3748.47],to:[-15479.19,-3758.1],
+    depth:8.08,eaves:5.99,roof:{rise:2.28,cover:slate},wall:material('render',plaster),gableEnds:sides,
+    source:'OS SP3510 plots 216–217, Savills CLI230024 p.2, Rock House, 2 Puck Lane',
+    inferred:'Pre-war glazing pattern, shutters, gate ironwork and service range openings'}
+  const {front:f,rear,ends}=streetRange(spec)
+  const blue=material('glass','#496f81'),shutter=material('wood',green)
+  const upper={kind:'sash',lights:3,rows:4,y:4.38,width:1.49,height:1.96}
+  f.course({y:.18,height:.51,depth:.12,material:ash})
   f.box(0,5.8,.1,f.w+.31,.21,.33,trim)
   for(const k of sides){
     const x=k*3.68
-    opening(f,x,1.39,1.64,2.57,4,4,trim)
-    f.box(x,1.39,.07,.098,2.6,.13,trim)
+    f.opening({id:'french-'+k,kind:'casement',x,y:1.42,width:1.64,height:2.53,lights:4,rows:6})
+    f.box(x,1.42,.034,.067,2.53,.092,trim)
     for(const j of sides){
       const u=x+j*1.24
-      f.box(u,1.39,.078,.63,2.55,.09,green)
-      for(const y of [.83,1.99])f.box(u,y,.13,.51,1.03,.035,'#475f50')
+      f.box(u,1.39,.091,.63,2.55,.097,shutter)
+      for(const y of [.83,1.99])f.box(u,y,.157,.51,1.03,.035,material('wood','#475f50'))
     }
-    sash(f,x,4.38,1.49,1.96)
-    sash(rear,x,4.38,1.26,1.74)
-    sash(rear,x,1.57,1.32,1.86)
+    f.opening({...upper,id:'sash-'+k,x})
+    if(k>0){
+      rear.opening({...upper,id:'rear-sash',x,width:1.26,height:1.74})
+      rear.opening({...upper,id:'rear-lower',x,y:1.57,width:1.32,height:1.86})
+    }
     stack(f,k*5.22,7.86,-4.04,3,ash)
-    const end=face(f,k*f.w/2,-4.04,k*pi/2)
-    for(const y of [1.58,4.41])sash(end,k*1.71,y,1.19,1.72)
+    const end=ends[k]
+    for(const y of [1.58,4.41])end.opening({...upper,id:'sash-'+y,x:k*1.71,y,width:1.19,height:1.72})
     for(let i=0;i<5;i++)end.box(0,6.48+i*.094,.032,.76,.041,.091,slate)
   }
-  sash(f,0,4.38,1.37,1.94)
-  door(rear,0,1.17,2.4,green)
+  f.opening({...upper,id:'landing',x:0,width:1.37,height:1.94})
+  rear.door({id:'drive',width:1.17,height:2.3,kind:'glazed',paint:green})
+  f.door({id:'hall',width:1.49,height:2.19,sill:.14,paired:true,paint:green})
+  f.opening({id:'blue-fanlight',x:0,y:2.65,width:1.49,height:.42,kind:'fixed',
+    lights:6,rows:1,glass:blue,sill:false})
   for(const k of sides){
-    f.box(k*.382,1.12,.054,.75,2.42,.12,green)
-    for(const y of [.42,1.19,1.91])f.box(k*.38,y,.12,.559,.56,.059,'#213e35')
-    f.ball(k*.117,1.13,.187,.053,.052,.047,'#ad8f59')
-    f.box(k*.891,1.39,.123,.25,2.92,.26,trim)
-    f.box(k*.891,2.79,.18,.36,.16,.36,trim)
+    f.box(k*.949,1.43,.123,.211,2.86,.26,trim)
+    f.box(k*.949,2.79,.18,.337,.16,.36,trim)
   }
-  f.box(0,2.57,.058,1.51,.46,.11,'#496f81')
-  for(let i=-2;i<=2;i++)f.box(i*.25,2.57,.133,.038,.47,.044,trim)
-  for(const y of [2.34,2.81])f.box(0,y,.148,1.61,.085,.134,trim)
-  f.box(0,2.96,.24,2.44,.19,.62,trim)
+  f.box(0,2.99,.24,2.44,.19,.62,trim)
   f.box(0,.044,.51,2.26,.18,1.11,ash)
-  // Low links and a separate service range at the drive.
-  const link=run(-15490.3,-3752.5,-15497.5,-3757.64)
-  shell(link,2.74,2.91,1.13,ash,tile)
-  door(link,-1.06,1.03,2.25,green)
-  const yard=run(-15493.46,-3763.76,-15486.92,-3759.74)
-  shell(yard,3.39,3.43,1.69,ash,slate)
-  opening(yard,-1.23,1.68,1.32,1.54,2,1)
-  door(yard,1.55,1.22,2.19,green)
+  // Both service roofs terminate at the rear wall. Leave the drive
+  // to the glazed door between them and omit hidden rear windows.
+  const service={...spec,wall:material('rubble',ash),gableEnds:[]}
+  const link=streetRange({...service,id:'mill-street/rock-link',from:f.survey(-5.1,-8.08),
+    to:f.survey(-5.1,-14.62),depth:2.74,eaves:2.91,roof:{rise:1.13,cover:tile}})
+  link.front.door({id:'link',x:-1.06,width:1.03,height:2.25,paint:green})
+  link.front.opening({id:'light',x:1.79,y:1.49,width:1.25,height:1.27,kind:'casement',lights:2,rows:3})
+  const yard=streetRange({...service,id:'mill-street/rock-yard',from:f.survey(2.61,-14.9),
+    to:f.survey(2.61,-8.08),depth:3.31,eaves:3.43,roof:{rise:1.69,cover:slate}})
+  yard.front.opening({id:'yard-light',x:-1.23,y:1.68,width:1.32,height:1.54,kind:'casement',lights:2,rows:3})
+  yard.front.door({id:'yard',x:1.55,width:1.22,height:2.19,paint:green,kind:'boarded'})
+  yard.rear.opening({id:'lane-light',x:0,y:1.65,width:1.73,height:1.44,kind:'casement',lights:3,rows:3})
   parcel([[-15489,-3776],[-15454,-3756],[-15470,-3738],[-15475,-3710],
     [-15490,-3711],[-15491,-3732],[-15507,-3745]],lawn)
   path([[-15465,-3743],[-15469,-3745.32],f.point(0,0)],1.53,gravel)
   path([[-15492,-3774],[-15498,-3764],[-15494,-3759],f.point(0,-8.1)],2.67,clay)
-  for(const k of sides){
-    const post=run(-15469+k*.64,-3745.32-k*.77,-15469+k*.64+.44,-3745.32-k*.77+.27)
-    post.box(0,.62,0,.47,1.82,.48,ash)
-    post.box(0,1.56,0,.57,.15,.57,trim)
-    post.obstacle(0,0,.48,.48)
-  }
+  yardGate(run(-15469.53,-3744.46,-15468.14,-3746),
+    {clear:1.41,pier:.32,height:1.34,postHeight:1.61,wall:ash,cap:trim})
   wall(-15468.14,-3746,-15455,-3758.5,1.34,ash)
   wall(-15469.53,-3744.46,-15474.4,-3737.21,1.4,ash)
   wall(-15474.4,-3737.21,-15476,-3724,1.42,ash)
@@ -73,14 +81,19 @@ function rockHouse(g){
   // foreground of the house open and place the larger crowns behind.
   for(const p of [[-15526.8,-3791.7,5.96],[-15534.4,-3780.1,5.38],[-15523.5,-3766.4,5.16],
     [-15509,-3753,5.67],[-15499,-3779.3,5.95],[-15485,-3723,8.63],[-15499,-3747,7.71]])broadleaf(g,...p,true)
-  parcel([[-15531,-3797],[-15491,-3780],[-15508,-3747],[-15539,-3774]],lawn)
-  hedge([[-15540,-3774],[-15531,-3797],[-15491.5,-3781]],1.27)
+  // SP3510 plot 216. The edge against Mill Street is indistinct.
+  // Allow for the full 6.8 m carriageway outside the garden hedge.
+  parcel([[-15531,-3794],[-15491,-3778],[-15508,-3747],[-15539,-3774]],lawn)
+  hedge([[-15540,-3774],[-15531,-3794],[-15491.5,-3778]],1.27)
   hedge([[-15539,-3773],[-15508,-3746],[-15499,-3758]],1.56)
 }
 
 // OS plot 99 and the three pairs opposite the orchard. EA heights
-// distinguish the breaks between the houses. The projecting bays,
-// tiled porches, garden walls and colouring are interpretive.
+// distinguish the breaks between the houses. Picture Oxon POX0441256
+// (1920), looking up Mill Street towards the works chimney and office,
+// shows low walls, projecting ground floors, stacks and gabled dormers.
+// Assume these survived from 1912. Bay splays, door paint, exact
+// dormer spacing and outshut openings cannot be resolved.
 function millCottages(g){
   for(const [i,[a,b,A,B,d,r]] of [
     [-15488.62,-3790.42,-15479.24,-3787.24,7.31,3.16],
@@ -88,22 +101,33 @@ function millCottages(g){
     [-15466.09,-3782.45,-15457.06,-3779.24,7.87,3.07]
   ].entries()){
     const f=run(a,b,A,B)
-    const rear=shell(f,d,5.51,r,ash,tile)
+    const id='mill-street/orchard-'+(i+1),eaves=5.51
+    const spec={id,from:[a,b],to:[A,B],depth:d,eaves,period:1912,
+      source:'OS SP3510 plot 99, Picture Oxon POX0441256 (1920)',
+      inferred:'Pre-war dormers, bay splays, outshuts and paint',
+      roof:{rise:r,cover:tile},wall:material('rubble',ash)}
+    const {front,rear}=streetRange(spec,f)
     for(const k of sides){
-      const bay=face(f,k*f.w*.25,1.27)
-      bay.w=f.w*.5-.19
-      const x=k*1.05
-      bay.box(0,1.17,-.64,bay.w,3.41,1.29,ash)
-      bay.block(0,-.64,bay.w,1.28)
-      pitch(bay,0,2.87,-.62,bay.w+.08,1.59,.67,tile,ash)
-      door(bay,x,.94,2.22,i%2?'#523e32':green)
-      opening(bay,-k*.76,1.42,1.67,1.43,3,1)
-      opening(f,k*1.64,4.34,1.58,1.37,3,1)
-      const back=face(rear,k*1.64,3.17)
+      const x=k*1.64,u=k*(f.w*.25+1.05),name=k<0?'left':'right'
+      front.bay({id:name+'-bay',x,width:2.25,frontWidth:1.71,projection:1.15,
+        lights:2,columns:2,rows:2,height:1.53,y:1.53,base:-.79,top:2.62,surround:ash})
+      front.block(x,.575,2.25,1.15)
+      front.door({id:name+'-entry',x:u,width:.94,height:2.12,fanlight:'square',
+        fanHeight:.34,paint:i%2?'#523e32':green})
+      front.box(k*f.w/4,2.91,.63,f.w*.5-.13,.13,1.57,tile,0,0,.38)
+      front.box(u+k*.66,1.34,1.14,.113,2.74,.113,trim)
+      front.opening({id:name+'-sash',x,y:4.25,width:1.29,height:1.53,kind:'sash',lights:2,rows:2})
+      const dormer=crossGable(front,name+'-dormer',{x,z:-.49,width:1.65,base:5.85,
+        eaves:7.33,rise:.69,depth:2.52,wall:material('render',plaster),cover:tile})
+      dormer.opening({id:'attic',kind:'casement',x:0,y:6.67,width:1.21,height:1.07,lights:2,rows:3})
+      for(const j of sides)dormer.box(j*.785,6.58,-.81,.08,1.48,1.62,tile)
+      const back=face(rear,-x,3.17)
       back.w=2.55
-      shell(back,3.17,2.91,1.22,ash,slate)
-      opening(rear,k*2.14,4.18,1.24,1.32,2,1)
-      const u=k*(f.w*.25+1.05)
+      const lean=streetRange({...spec,id:id+'-'+name,from:back.survey(-1.275,0),
+        to:back.survey(1.275,0),depth:3.17,eaves:2.91,roof:{rise:1.22,cover:slate}},back)
+      lean.front.opening({id:'scullery',kind:'casement',x:0,y:1.44,width:1.21,height:1.23,lights:2,rows:3})
+      rear.door({id:name+'-yard',x:-u,width:.85,height:2.05,kind:'boarded',paint:green})
+      rear.opening({id:name+'-sash',x:-k*2.14,y:4.48,width:1.24,height:1.24,kind:'sash',lights:2,rows:2})
       path([f.point(u,1.27),f.point(u,5)],1.13)
       wall(...f.point(k*f.w/2,-d-4),...f.point(k*f.w/2,4.4),.72,ash)
       wall(...f.point(.11*k,4.38),...f.point(u-.7*k,4.38),.69,ash)

@@ -1,105 +1,120 @@
-import {run,face,door,shell,stack,pitch,opening,sides,pi,slate,trim,brick,iron} from '../../architecture/range.js'
-import {facade} from '../../core/facade.js'
-import {framedSash} from '../../core/sash.js'
+import {face,stack,sides,pi,slate,trim,brick,iron} from '../../architecture/range.js'
+import {material} from '../../architecture/materials.js'
+import {projection,streetRange} from '../../architecture/stoneRange.js'
+import {crossGable} from '../../architecture/gable.js'
 import {path,gravel} from '../../landscape/cover.js'
 
 const ash='#bfad8c',wash='#ddd9c9',tile='#857667',oak='#4d3d31',pine='#27433d'
+const rubble=material('rubble',ash),plaster=material('render',wash),boards=material('wood','#705b46')
+const period=1912
 
-// WODC, Witney & Cogges appraisal (2013), §1.6.15 fig.18, looking
-// east along the south side. SP3510SE divisions and outshuts. Model
-// this end of the street c.1913. The precise building date and the
-// treatment of the narrow central break are uncertain.
+// WODC, Witney & Cogges appraisal (2013), §1.6.15 fig.18 looking
+// east. Bracketed oriels on a roughcast upper floor, a timber-faced
+// cross gable and a second pale gable down the row. Retain the
+// unequal SP3510SE divisions, paired flues and rear outshuts.
 function millRow(){
-  const f=run(-15289.81,-3681.49,-15349.35,-3699.75)
-  const back=shell(f,8.42,5.47,3.17,ash,tile)
-  const upper=face(f,0,.16)
-  upper.cut=facade(upper,f.w,5.47,2.72,wash)
-  f.box(0,2.72,.109,f.w,.14,.22,oak)
-  // Single casement above the wide ground-floor lights. Red-brick
-  // flues rise in pairs. Keep the gutter and fascia continuous.
+  const spec={id:'mill-street/arts-and-crafts',period,
+    from:[-15289.81,-3681.49],to:[-15349.35,-3699.75],depth:8.42,eaves:5.47,
+    roof:{rise:3.17,cover:tile},wall:rubble,source:'OS SP3510SE and WODC Witney & Cogges appraisal (2013), fig.18',
+    inferred:'Exact date, gable positions, central break, rear elevations and colours'}
+  const {model,front:f,rear}=streetRange(spec)
   const divisions=[0,6.52,13.63,18.79,24.74,29.87,35.42,40.77,45.6,50.26,54.42,58.26,f.w]
+  f.box(0,2.72,.109,f.w,.14,.22,oak)
   for(let i=0;i<divisions.length-1;i++){
-    const w=divisions[i+1]-divisions[i],x=(divisions[i]+w/2)-f.w/2,k=i%2?1:-1
-    const u=x+k*w*.246,v=x-k*w*.172
-    door(f,u,.91,2.17,i%3?pine:'#71382b')
-    opening(f,v,1.46,Math.min(2.05,w*.46),1.48,4,3,trim)
-    const bay=face(upper,v,0)
-    opening(bay,0,4.13,1.18,1.31,3,2,trim)
-    for(const j of sides)bay.beam(j*.36,3.11,-.14,j*.36,3.44,.21,.079,oak)
-    opening(back,-v,4,1.08,1.34,2,2)
+    const w=divisions[i+1]-divisions[i],x=divisions[i]+w/2-f.w/2,k=i%2?1:-1
+    const u=x+k*w*.246,v=x-k*w*.172,id='house-'+(i+1)
+    f.door({id:id+'-entry',x:u,width:.91,height:2.17,paint:i%3?pine:'#71382b'})
+    f.opening({id:id+'-parlour',kind:'casement',x:v,y:1.46,width:Math.min(2.05,w*.46),
+      height:1.48,lights:4,rows:4})
+    if(i===5||i===1){
+      const wall=i===5?boards:plaster
+      const gable=crossGable(f,id+'-gable',{x,z:.24,width:w,base:2.77,eaves:5.47,
+        rise:2.23,depth:3.35,wall,cover:tile,coping:i===5?oak:trim})
+      for(const j of sides)gable.opening({id:'pair-'+j,x:j*.84,y:4.18,
+        kind:'casement',width:1.4,height:1.42,lights:3,rows:3})
+      if(i===5)for(let y=2.92;y<5.47;y+=.19)
+        gable.course({y,height:.018,depth:.052,material:oak})
+    }else{
+      const upper=projection(model,id+'-render',face(f,x,.185),
+        {width:w,base:2.77,top:5.47,depth:.185,wall:plaster})
+      upper.bay({id:'oriel',x:v-x,width:1.33,frontWidth:1.08,projection:.44,
+        lights:2,returnLights:1,joinery:'casement',rows:3,y:4.27,height:1.38,
+        surround:trim,brackets:true})
+    }
+    rear.opening({id:id+'-upper',x:-v,y:4.02,width:1.08,height:1.34,kind:'casement',lights:2,rows:3})
+    rear.opening({id:id+'-kitchen',x:-v,y:1.48,width:1.14,height:1.35,kind:'casement',lights:2,rows:3})
     if(i%2===0){
       stack(f,x+w/2,8.23,-4.21,4,brick)
-      f.cyl(x-w/2+.09,2.64,.193,.067,.067,5.59,iron,7)
+      f.cyl(x-w/2+.09,2.64,.267,.067,.067,5.59,iron,7)
     }
-    const lean=face(back,-u,2.52)
+    const lean=face(rear,-u,2.52)
     lean.w=w*.46
-    shell(lean,2.52,2.54,.97,ash,slate)
-    door(lean,0,.83,2.09,oak)
+    const shed=streetRange({...spec,id:'mill-street/outshut-'+(i+1),from:lean.survey(-lean.w/2,0),
+      to:lean.survey(lean.w/2,0),depth:2.52,eaves:2.54,roof:{rise:.97,cover:slate}},lean)
+    shed.front.door({id:'yard',width:.83,height:2.09,paint:oak,kind:'boarded'})
   }
-  for(const k of sides){
-    const bay=face(f,k*2.41+1.46,.362)
-    bay.box(0,4.1,-.103,4.76,2.83,.31,'#77624a')
-    pitch(face(bay,0,-1.75,pi/2),0,5.43,0,3.79,4.86,2.13,tile,oak)
-    opening(bay,0,4.12,2.42,1.43,4,3,trim)
-    for(const j of sides)bay.box(j*2.18,4.12,.027,.11,2.78,.13,oak)
-  }
+  f.box(0,5.42,.269,f.w,.13,.15,iron)
   path([f.point(-f.w/2,-11.93),f.point(f.w/2,-11.93)],1.39,gravel)
 }
 
-// Riverside House and Cottage, 1–4 Mill Street. NHLE 1213529,
-// SP35735 10197. Early 20th-century restoration. Six-window stucco
-// front, paired sashes and two overlit doors, the right with Tuscan
-// pilasters. Exact positions, knockers and rear-wing fittings inferred.
+// NHLE 1213529, SP35735 10197 and the British Listed Buildings
+// photograph of 1–4 Mill Street. Early C20 restoration. The paired
+// sashes flank the right door below six separate upper sashes. The
+// forecourt today has a low retaining wall next to the river.
 function riverside(){
-  const f=run(-15291.52,-3693.58,-15263.73,-3687.11)
-  const rear=shell(f,6.14,6.08,2.82,ash,tile)
-  const stucco=face(f,0,.16)
-  stucco.cut=facade(stucco,f.w,6.08,-.44,wash)
+  const spec={id:'mill-street/riverside',period,
+    from:[-15291.52,-3693.58],to:[-15263.73,-3687.11],depth:6.14,eaves:6.08,
+    roof:{rise:2.82,cover:tile},wall:plaster,gableWall:rubble,gableEnds:[1],
+    source:'NHLE 1213529 and British Listed Buildings, Riverside Cottage Riverside House, front view',
+    inferred:'Date of restoration, obscured left bays, paint, rear wing and stack spacing'}
+  const {front:f,rear,ends}=streetRange(spec)
+  f.course({y:.37,height:.57,depth:.084,material:trim})
   f.box(0,5.92,.096,f.w+.17,.23,.33,trim)
-  const glass='#3e4849'
-  for(const x of [-11.51,-7.33,-3.02,1.91,6.42,11.16]){
-    const paired=Math.abs(x)<4
-    for(const y of [1.64,4.48]){
-      if(y<2&&(x===-7.33||x===6.42))continue
-      for(const u of paired?[-.61,.61]:[0]){
-        const w=paired?.99:1.37
-        const reveal=stucco.cut(x+u,y,w,1.76)
-        framedSash(stucco.box,x+u,y,0,w,1.76,glass,trim,trim,paired?2:3,2,1,reveal)
-      }
+  for(const [i,x] of [-11.51,-7.33,-3.02,1.91,6.42,11.16].entries()){
+    const id='bay-'+(i+1)
+    f.opening({id:id+'-upper',kind:'sash',x,y:4.48,width:1.37,height:1.76,lights:3,rows:4})
+    if(i!==1&&i!==4){
+      const paired=i===3||i===5
+      for(const u of paired?[-.676,.676]:[0])
+        f.opening({id:id+'-lower-'+u,x:x+u,y:1.64,width:paired?1.22:1.37,height:1.76,
+          kind:'sash',lights:3,rows:4})
+      f.box(x,2.63,.082,paired?2.85:1.59,.129,.24,trim)
     }
-    opening(rear,-x,4.47,1.32,1.5,3,1)
+    if(i<4)rear.opening({id:id+'-rear',x:-x,y:4.47,width:1.32,height:1.5,kind:'sash',lights:3,rows:2})
   }
   for(const x of [-7.33,6.42]){
-    const entry=face(stucco,x,0)
-    door(entry,0,1.28,2.16,x>0?pine:oak)
-    opening(entry,0,2.55,1.29,.47,3,0)
-    entry.box(0,2.99,.123,2.14,.18,.47,trim)
+    f.door({id:x>0?'house':'cottage',x,width:1.24,height:2.16,fanlight:'square',fanHeight:.47,
+      paint:x>0?'#242523':oak})
+    f.box(x,2.99,.123,2.14,.18,.47,trim)
+    f.box(x,3.1,.13,2.32,.075,.54,trim)
     if(x>0){
       for(const k of sides){
-        entry.box(k*.86,1.36,.13,.235,2.94,.23,trim)
-        for(const y of [.24,2.74])entry.box(k*.86,y,.16,.36,.17,.32,trim)
+        f.box(x+k*.86,1.36,.13,.235,2.94,.23,trim)
+        for(const y of [.24,2.74])f.box(x+k*.86,y,.16,.36,.17,.32,trim)
       }
-      for(let i=-6;i<=6;i++)entry.box(i*.153,2.861,.295,.077,.12,.128,trim)
+      for(let i=-6;i<=6;i++)f.box(x+i*.153,2.861,.295,.077,.12,.128,trim)
     }
-    entry.ball(0,1.51,.242,.099,.121,.053,'#ae9359')
   }
   for(const x of [-13.45,-3.79,5.24,13.39]){
-    f.box(x,8.41,-3.07,1.28,2.31,.82,ash)
+    f.box(x,8.41,-3.07,1.28,2.31,.82,rubble)
     f.box(x,9.39,-3.07,1.48,.19,1.07,trim)
     for(const k of sides)f.box(x+k*.33,9.93,-3.07,.44,1.03,.44,brick,pi/4)
   }
-  const wing=face(rear,-9.86,14.12)
-  wing.w=7.92
-  shell(wing,14.12,5.66,2.64,ash,tile)
-  // Deepen the footing on the side of the river.
-  wing.box(0,-1.86,-3.36,wing.w,1.12,6.77,ash)
-  const flank=face(wing,-3.96,-7.06,-pi/2)
+  for(const y of [1.59,4.28])ends[1].opening({id:'return-'+y,x:0,y,width:1.68,
+    height:1.61,kind:'square',lights:2,rows:4,bars:1})
+  const flank=face(rear,-13.82,7.06,-pi/2)
+  flank.w=14.12
+  const wing=streetRange({...spec,id:'mill-street/riverside-wing',from:flank.survey(-7.06,0),
+    to:flank.survey(7.06,0),depth:7.92,eaves:5.66,wall:rubble,roof:{rise:2.64,cover:tile}},flank)
+  flank.box(3.7,-1.86,-3.96,6.77,1.12,7.92,ash)
   for(const x of [-4.62,0,4.62]){
-    pitch(face(flank,x,-1.94,pi/2),0,5.65,0,4.09,4.45,2.11,tile,ash)
-    for(const y of [1.61,4.19])opening(flank,x,y,2.12,1.63,4,2,trim)
+    crossGable(wing.front,'river-gable-'+x,{x,width:4.45,depth:3.96,eaves:5.66,rise:2.11,wall:rubble,cover:tile})
+    for(const y of [1.61,4.19])wing.front.opening({id:'mullions-'+x+'-'+y,
+      x,y,width:2.12,height:1.63,kind:'square',lights:x?4:5,rows:4,bars:1})
   }
-  for(const y of [1.64,4.22])opening(wing,0,y,1.91,1.54,3,2,trim)
-  stack(wing,0,7.72,-.58,3,ash)
+  for(const y of [1.64,4.22])wing.ends[1].opening({id:'rear-'+y,x:0,y,
+    width:1.91,height:1.54,kind:'square',lights:3,rows:4,bars:1})
+  stack(flank,6.48,7.72,-3.96,3,ash)
 }
 
 export function lowerMillStreet(){
