@@ -1,7 +1,10 @@
+import {material} from '../../architecture/materials.js'
+import {workingTenter,tenterPitch,tenterWalk} from '../../survey/witneyMill.js'
 import {site} from '../../core/site.js'
 import {broadleaf,willow} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture,clay} from '../../landscape/cover.js'
-import {windrushLevel,windrush} from '../../survey/windrush.js'
+import {windrushLevel,windrush,witneyLeat,woodfordReturn} from '../../survey/windrush.js'
+import {sedgeBank} from '../../landscape/sedges.js'
 import {run,face,sides,pitch,shell,opening,door,stack,iron,trim,slate,pi} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 import {cow} from '../../activity/cattle.js'
@@ -98,29 +101,65 @@ function quarry(){
 
 // Long lines south-west of plot 101 and in 215, interpreted as
 // tenter frames. Split into short lengths up the valley side.
+// Taunt POX0117039–40 and POX0117055 (1893–1903). Long webs
+// on pegged rails, narrow repeated end stripes and a high working
+// walk behind the cloth. Rail heights and stripe colours inferred.
 function tenter(a,b,A,B,seed){
-  const n=Math.round(Math.hypot(A-a,B-b)/4.2)
+  const n=Math.round(Math.hypot(A-a,B-b)/tenterPitch)
   const at=i=>[a+(A-a)*i/n,b+(B-b)*i/n]
+  const posts=Array.from({length:n+1},(_,i)=>site(0,0,...at(i)).datum)
+  const web=material('paint',seed%3?'#e8e0cf':'#ddd1b8')
+  const clips={ornament:'#4e493c'},stripe={ornament:seed%2?'#925647':'#555d6b'}
   for(let i=0;i<n;i++){
-    const f=run(...at(i),...at(i+1))
-    f.box(-f.w/2,.84,0,.119,2.73,.142,oak)
-    if(i===n-1)f.box(f.w/2,.84,0,.119,2.73,.142,oak)
-    for(const h of [.41,2.03])f.box(0,h,0,f.w+.06,.106,.095,weather)
-    if((i+seed)%9<4){
-      const col=(i+seed)%5?'#e7deca':'#d3c5a8'
-      f.box(0,1.22,.081,f.w-.32,1.68,.042,col)
-      for(const k of sides)for(const t of [.31,.42])
-        f.box(k*(f.w/2-t),1.22,.081,.046,1.68,.049,seed%2?'#855045':'#505c67')
+    const f=run(...at(i),...at(i+1)),edge=f.w/2
+    const left=posts[i]-f.datum,right=posts[i+1]-f.datum,y=(left+right)/2
+    const pitch=Math.atan2(right-left,f.w),span=Math.hypot(f.w,right-left)
+    function rail(h,z,height,depth,paint){
+      f.box(0,y+h,z,span+.008,height,depth,paint,0,pitch)
     }
-    f.obstacle(0,0,f.w,.13)
+    f.box(-edge,left+1.88,0,.154,4.53,.163,oak)
+    if(i===n-1)f.box(edge,right+1.88,0,.154,4.53,.163,oak)
+    for(const h of [.81,3.57,4.11])rail(h,0,.121,.107,weather)
+    const active=seed===2&&i>=15&&i<=20
+    if(active){
+      rail(tenterWalk-.048,-.45,.096,.76,weather)
+      for(const k of sides){
+        const x=k*(edge-.07),h=k<0?left:right
+        f.box(x,h+tenterWalk-.169,-.45,.11,.15,.9,oak)
+        f.beam(x,h+tenterWalk-.988,0,x,h+tenterWalk-.208,-.78,.122,oak)
+      }
+    }
+    if(active||(i+seed)%11<7){
+      rail(2.19,.101,2.70,.043,web)
+      for(const h of [.86,3.52])rail(h,.131,.043,.036,'#d8ceb9')
+      for(const t of [.15,.22,.265,.33]){
+        const x=edge-t
+        f.box(x,2.19+right-t*Math.tan(pitch),.104,t===.22?.035:.019,2.68,.054,stripe)
+      }
+      if(active){
+        for(const h of [.92,1.03,1.22,3.31,3.45])
+          rail(h,.128,.054,.028,h<1.1?'#d6cbb5':'#f2ebda')
+        for(let j=0;j<14;j++){
+          const x=f.w*((j+.5)/14-.5),v=y+x*Math.tan(pitch)
+          for(const k of sides){
+            const h=v+2.19+k*1.371
+            f.box(x,h,.107,.025,.029,.142,clips)
+            f.box(x,h-k*.032,.172,.025,.078,.024,clips)
+          }
+        }
+      }
+    }
+    f.obstacle(0,0,f.w,.24)
   }
 }
 function dryingGround(){
   parcel([[-15815,-3761],[-15624,-3807],[-15668,-3748],[-15779,-3697]],pasture)
   parcel([[-15783,-3881],[-15686,-3879],[-15635,-3821],[-15793,-3832]],lawn)
   for(const [i,line] of [
-    [-15738,-3896,-15669,-3872],[-15713,-3870,-15649,-3845],
-    [-15755,-3870,-15638,-3826],[-15765,-3858,-15645,-3815],
+    // Stop each line on the drying ground side of the track to
+    // the bathing place. The frames in POX0122153 run in groups.
+    [-15738,-3896,-15697,-3881.74],[-15713,-3870,-15681,-3857.5],
+    workingTenter,[-15765,-3858,-15645,-3815],
     [-15798,-3743,-15631,-3792],[-15783,-3728,-15624,-3779],
     [-15771,-3717,-15654,-3751],[-15756,-3701,-15680,-3737]
   ].entries())tenter(...line,i)
@@ -141,6 +180,29 @@ function dryingGround(){
 // following WODC Windrush in Witney §4 and OS meadow margins.
 // At the split by 200 use the north bank, clear of both channels.
 // The island at 87 and orchard 94 are in witneyMills and westEndYards.
+// SP3510, rush symbols on the tongue below the works. POX0122151
+// and POX0122153 show the channels in the 1920s. Infer the narrower
+// waterline vegetation, leaving the weir and footbridge ends clear.
+function millBanks(){
+  const sedge={colour:'#7a823b',height:.52,priority:5}
+  function fringe(line,width){
+    path(line,width+3.6,wet)
+    for(let i=1;i<line.length;i++){
+      const [a,b]=line[i-1],[A,B]=line[i],f=run(a,b,A,B)
+      const y=windrushLevel((b+B)/2)
+      for(const k of sides){
+        const x=-f.w/2+2.5,X=f.w/2-2.5,z=k*width/2
+        sedgeBank(f,y,z*.9,x,X)
+        path([f.point(x,z+k*.53),f.point(X,z+k*.53)],1.61,sedge)
+      }
+    }
+  }
+  parcel([[-15456,-3834],[-15440,-3827],[-15424,-3823],[-15405,-3824],
+    [-15412,-3830],[-15426,-3836],[-15440,-3831]],wet)
+  fringe(witneyLeat,4)
+  fringe(woodfordReturn.slice(1,5),8)
+}
+
 function riverBanks(g){
   for(const [x,z,h] of [[-16269,-4234,8],[-16229,-4201,7],[-16185,-4183,9],
     [-16118,-4200,7],[-16062,-4229,9],[-15976,-4234,6],[-15945,-4211,8],
@@ -209,4 +271,5 @@ export function windrushFields(g){
   quarry()
   dryingGround()
   riverBanks(g)
+  millBanks()
 }

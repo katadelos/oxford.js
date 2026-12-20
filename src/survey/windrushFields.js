@@ -15,7 +15,10 @@ export const windrushPaths=[
   [[[-15915,-4147],[-15924,-4127],[-15928,-4102],[-15936,-4096]],2.73,false],
   [[[-15395,-4089.7],[-15400,-4052],[-15440,-4013],[-15478,-3944],
     [-15499,-3928]],1.78,false],
-  [[[-15400,-4052],[-15456,-4076],[-15513,-4105],[-15540,-4117],
+  // SP3510. Turn below the hedge corner at plot 6, then follow
+  // the edge of plot 3 past the narrow return behind the yards.
+  [[[-15400,-4052],[-15407,-4054.5],[-15456,-4070],[-15513,-4095],
+    [-15534,-4101],[-15540,-4117],
     [-15576,-4104],[-15605,-4101]],2.04,false],
   // The dashed line follows the edge of the allotments behind the
   // last row. Hailey Road itself is surveyed once in westEndYards.
