@@ -1,3 +1,6 @@
+import {witneyCorner} from './witneyCorner.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
 import {run,wall,face,shell,pitch,passage,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
@@ -166,11 +169,32 @@ function primitiveChapel(){
   parcel([f.point(-4,0),f.point(4,0),f.point(4,2.22),f.point(-4,2.22)],gravel)
 }
 
+// SP3509N. The little gable immediately east of the open path
+// stops short of its neighbour at the bend into the court.
+function puckCottage(){
+  const {front,rear,ends}=streetRange({
+    id:'witney-corn/puck-cottage',period:1913,source:'OS 25-inch SP3509N',
+    inferred:'Eaves, return light, dormer and joinery estimated. Retain the adjacent Corn Street building line.',
+    from:[-15619.92,-3086.23],to:[-15616.5,-3085.116],depth:5.84,eaves:5.28,
+    wall:material('rubble',stone),roof:{rise:2.72,cover:tile},gableEnds:[-1]
+  })
+  const light=(f,id,x,y,width)=>f.opening({id,x,y,width,height:1.26,kind:'casement',lights:2,rows:3,trim})
+  front.door({id:'entry',x:-.83,width:.93,height:2.12,paint:green})
+  light(front,'street',.76,1.47,1.18)
+  light(front,'bedroom',.12,4.09,1.25)
+  light(ends[-1],'lane',-.72,3.99,.91)
+  rear.door({id:'court',x:.84,width:.91,height:2.05,paint:oak})
+  light(rear,'kitchen',-.78,1.42,1.04)
+  light(rear,'upper',-.43,4.03,1.13)
+  dormer(front,0,5.28,stone)
+  stack(front,-1.18,7.56,-2.92,2,brick)
+}
+
 function north(){
   // NHLE 1212580 Croftdown, 1289475 No.32, 1212554 Eagle Tavern.
   // Geograph 3084053 east to west: slate between stone roofs,
   // pale stucco and end stacks. Later pub canopy omitted.
-  row(15547.2,-3079.21,15439.94,-3080.93,[
+  row(15547.2,-3079.21,15454.1,-3080.7,[
     [15532,9.61,6.53,3.78,'tptt',buff,[-.34,0,.34]],
     [15522,8.81,5.73,2.68,'sps',wash,[-.27,.27]],
     [15516,7.86,6.21,2.78,'wd',cream,[0],tile,red],
@@ -181,9 +205,7 @@ function north(){
     [15477.3,6.71,5.74,2.36,'ds',stone,[0]],
     [15469.8,8.96,5.81,3.03,'sds',buff],
     [15463.8,8.37,5.91,2.43,'dw',cream,[],slate],
-    [15454.1,8.56,5.83,2.49,'sds',stone,[0]],
-    [15448.48,8.14,6.02,2.83,'wd',buff],
-    [15439.94,8.93,6.07,2.72,'wdw',wash,[],slate,oak]
+    [15454.1,8.56,5.83,2.49,'sds',stone,[0]]
   ])
   row(15605,-3081.24,15561.3,-3079.58,[
     [15597,5.53,4.32,2.09,'cdcd'],[15589.3,5.72,4.19,2.04,'dcdc'],
@@ -201,8 +223,10 @@ function north(){
     [15676,6.74,5.14,2.63,'dc'],[15666,6.76,5.21,2.52,'sds',cream],
     [15654,7.41,5.71,2.93,'dssd',stone,[-.23,.23]],
     [15638.9,8.22,6.03,3.01,'ssdss',buff,[-.34,0,.34]],
-    [15622,7.24,5.73,2.75,'sdgds',stone,[0]],
-    [15616.5,6.81,5.28,2.72,'dc',stone,[0]],
+    [15622,7.24,5.73,2.75,'sdgds',stone,[0]]
+  ])
+  puckCottage()
+  row(15616.5,-3085.116,15605.4,-3081.5,[
     [15611.6,6.65,5.32,2.36,'cd',wash],[15605.4,6.52,5.36,2.68,'sd']
   ])
   row(15844,-3164.85,15702,-3113.06,[
@@ -222,11 +246,8 @@ function north(){
 }
 
 function south(){
-  // NHLE 1212840 Red Lion. The OS X marks a covered entrance
-  // on the west. The stable yard beyond opens towards the brewery.
-  row(15435.72,-3068.26,15512.91,-3065.73,[
-    [15459.91,8.32,6.11,2.62,'sdsdss',cream,[],slate,red,'RED LION HOTEL'],
-    [15463.63,7.87,6.11,2.62,'a',cream,[],slate],
+  witneyCorner()
+  row(15463.63,-3067.35,15512.91,-3065.73,[
     [15473.22,6.47,5.51,2.44,'sds',buff],
     [15482.4,7.14,5.74,2.43,'sdw',wash,[],tile,oak],
     [15489,6.49,5.76,2.68,'dw',stone,[0]],

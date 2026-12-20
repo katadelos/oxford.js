@@ -1,3 +1,12 @@
+import {blanketHall,engineHouse} from './witneyHall.js'
+import {lowerEast} from './witneyLowerEast.js'
+import {lowerWest} from './witneyLowerWest.js'
+import {lamp} from '../central/pavement.js'
+import {site} from '../../core/site.js'
+import {broadleaf} from '../../landscape/trees.js'
+import {witneyHill} from './witneyHill.js'
+import {clock} from '../../architecture/clock.js'
+import {northParty19,witneyHigh} from './witneyHigh.js'
 import {run,face,shell,pitch,passage,wall,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {parcel,gravel,clay,path} from '../../landscape/cover.js'
 
@@ -8,7 +17,7 @@ import {parcel,gravel,clay,path} from '../../landscape/cover.js'
 // most yard uses, exact glazing and the colours are conjectural.
 const stone='#c4b296',ash='#cdbb9c',wash='#e0d7bf',lime='#e7e1cf',ochre='#c6ac85'
 const tile='#847866',red='#8d6047',brick='#925a45',wood='#50352a',green='#264739'
-const lead='#606268',cream='#e8e0cc',glass='#324049',brass='#d0b174',iron='#343330'
+const lead='#606268',cream='#e8e0cc',glass='#324049',iron='#343330'
 
 function shop(f,x,w,colour,bay=false){
   const depth=bay?.69:.28,width=w-(bay?1.16:0)
@@ -65,16 +74,6 @@ function range(ends,d,h,r,bays,c,roof,attics=[],colour=green){
   stack(f,-f.w/2+.81,h+r-.45,-d/2,3,brick)
   if(f.w>13.2)stack(f,f.w/2-.81,h+r-.45,-d/2,2,stone)
   return f
-}
-
-function clock(f,y,z,r){
-  f.cyl(0,y,z,r+.12,r+.12,.18,trim,32,0,pi/2)
-  f.cyl(0,y,z+.1,r,r,.09,'#2a3639',32,0,pi/2)
-  for(let j=0;j<12;j++){
-    const t=j*pi/6
-    f.box(.8*r*Math.sin(t),y+.8*r*Math.cos(t),z+.16,.044,.17*r,.048,brass,0,-t)
-  }
-  for(const [x,v] of [[-.42,.29],[.53,.48]])f.beam(0,y,z+.18,r*x,y+r*v,z+.18,.057,brass)
 }
 
 // Corn Exchange, 1863, NHLE 1289140. Geograph 7194449 viewed from
@@ -178,13 +177,6 @@ function marketEast(){
 // 1213413 and 1213430, Post Office 1213352. Plate-glass bays and
 // banking doors are approximate where the listing describes C20 work.
 function marketWest(){
-  const draper=range([-15426.6,-3080.64,-15426.88,-3102.08],13,8.63,2.91,'wwdww',wash,slate,[],wood)
-  for(let i=0;i<36;i++)draper.box((i-17.5)*.57,3.12,.287,.143,.16,.051,brass,0,pi/4)
-  const end=face(draper,-draper.w/2,-6.5,-pi/2)
-  for(const x of [-4,0,4]){
-    shop(end,x,3.7,wood)
-    for(const h of [4.69,7.24])sash(end,x,h,1.18,1.65)
-  }
   range([-15426.8,-3102.18,-15427.26,-3111.71],13.16,8.13,2.16,'sds',ash,slate)
   const hotel=range([-15427.51,-3111.85,-15428.71,-3135.13],11.17,8.67,2.81,'bdsss',stone,slate,[],wood)
   hotel.sign('MARLBOROUGH HOTEL',0,3.56,.19,7.41,.57,wood,cream)
@@ -210,36 +202,6 @@ function marketWest(){
   }
   arch(post,0,2.69,.71,.68,.21,.16)
   post.sign('POST OFFICE',0,3.88,.22,4.08,.52,green,cream)
-}
-
-// Nos. 1–5 High Street. NHLE 1213224 and British Listed Buildings
-// 101213224-102453, looking towards the twin return gables. The
-// mullions and finials survive; lower commercial glazing is inferred.
-function crossGables(){
-  const f=run(-15420.27,-3256.08,-15412.34,-3279.03)
-  shell(f,9.74,6.36,3.81,stone,tile)
-  for(const [i,x] of [-9.7,-5.15,-.63,3.83,8.73].entries()){
-    const w=i===4?5.25:4.41
-    const g=face(f,x,-2.21,pi/2)
-    pitch(g,0,6.36,0,4.71,w,3.86,tile,stone)
-    for(const k of sides)f.beam(x+k*w/2,6.4,.24,x,10.36,.24,.22,trim)
-    f.cyl(x,10.42,.21,.1,.19,.54,trim,8)
-    f.ball(x,10.77,.21,.137,.173,.137,trim)
-    opening(face(f,x,.23),0,7.26,1.39,1.39,2,1)
-    opening(f,x,4.61,2.36,1.64,3,1)
-    f.box(x,5.64,.17,2.97,.17,.41,trim)
-    if(i===2)door(f,x,1.3,2.41,wood)
-    else shop(f,x,w-.34,i<2?wood:green)
-  }
-  const end=face(f,-f.w/2,-4.87,-pi/2)
-  for(const k of sides){
-    const x=k*2.37
-    pediment(end,x,6.32,4.82,3.81,stone)
-    opening(face(end,0,.31),x,7.46,1.42,1.51,2,1)
-    opening(end,x,4.6,2,1.61,3,1)
-    shop(end,x,4.02,wood)
-  }
-  stack(f,4.11,10.04,-4.83,4,stone)
 }
 
 // The former Field House, No.33, NHLE 1213221. Timber porch and
@@ -305,52 +267,19 @@ function methodist(){
   p.box(0,17.11,0,.81,.17,.18,stone)
 }
 
-// No.100, Blanket Hall, NHLE 1212999. 1721 hall and weavers' arms.
-// Clock and escutcheon after the surviving close view (Shutterstock
-// 612201806); fine heraldic detail and the turret profile approximate.
-function blanketHall(){
-  const f=range([-15239.38,-3617.07,-15240.34,-3605.61],11.51,7.45,2.65,'sds',ash,tile)
-  f.box(0,3.46,.14,f.w,.17,.34,trim)
-  for(const k of sides){
-    for(let i=0;i<16;i++)f.box(k*5.43,.39+i*.449,.09,.68,.407,.34,trim)
-    f.box(k*.91,1.57,.12,.32,3.13,.36,trim)
-  }
-  pediment(f,0,7.58,11.67,3.16,ash)
-  clock(f,8.73,.35,1.18)
-  f.box(0,7.04,.25,1.06,1.03,.37,trim)
-  for(const [x,y] of [[-.28,7.18],[.28,7.18],[0,6.89]])f.ball(x,y,.47,.12,.12,.09,brass)
-  for(const x of [-5.5,0,5.5]){
-    const y=x===0?10.79:7.66
-    f.cyl(x,y+.22,.21,.13,.25,.44,trim,10)
-    f.ball(x,y+.63,.21,.26,.26,.26,stone)
-  }
-  f.box(0,10.21,-5.64,2.15,.63,2.15,cream)
-  for(const i of sides)for(const j of sides)f.box(i*.77,11.42,-5.64+j*.77,.22,2.31,.22,cream)
-  f.cyl(0,11.46,-5.64,.42,.68,.75,brass,12)
-  f.cyl(0,12.56,-5.64,1.21,1.21,.26,cream,8)
-  f.ball(0,12.79,-5.64,1.13,1,1.13,lead)
-  f.cyl(0,14.06,-5.64,.059,.28,.99,lead,8)
-  f.ball(0,14.65,-5.64,.16,.16,.16,brass)
-}
-
 // Street ranges stop at the yards, Gloucester Place, the chapels
 // and the two inns. Datum and bearing are local to each frontage.
 function highStreet(){
-  crossGables()
+  witneyHigh()
   fieldHouse()
   methodist()
   blanketHall()
   const west=[
     [-15385.37,-3357.06,-15383.99,-3361.11,8.89,6.13,2.59,'g',stone,tile],
-    [-15261.3,-3610.45,-15258.91,-3619.53,8.56,5.68,2.65,'ds',stone,tile],
     [-15411.6,-3281,-15409.1,-3288.6,7.6,6.12,2.48,'dw',wash,slate],
     [-15409.1,-3288.6,-15405.8,-3297.4,8.72,6.02,2.83,'sdb',stone,tile,[-.21,.21]],
     [-15405.8,-3297.4,-15403.4,-3304.1,7.87,6.12,2.3,'wd',stone,tile],
-    [-15398.9,-3319,-15396.1,-3327.7,9.33,6.14,2.7,'sdw',wash,tile],
-    [-15396.1,-3327.7,-15392.5,-3339.5,8.58,7.6,2.63,'sgd',ash,slate],
-    // NHLE 1213223, No.19, two upper three-pane sashes.
-    [-15390.2,-3340.6,-15388.3,-3347.2,8.9,5.83,2.32,'wd',stone,tile],
-    [-15388.3,-3347.2,-15385.4,-3357,8.86,6.13,2.58,'ssd',stone,tile,[-.21,.21]],
+    [...northParty19,-15385.4,-3357,8.86,6.13,2.58,'ssd',stone,tile,[-.21,.21]],
     [-15383.9,-3361.2,-15381.78,-3368.4,11.56,6.69,3.18,'db',lime,slate],
     [-15373.6,-3395.4,-15369.2,-3406.3,8.63,6.39,3.21,'bds',wash,tile,[0]],
     [-15368.4,-3409,-15361.9,-3424.4,11.5,7.95,3.01,'ssds',stone,slate],
@@ -365,24 +294,10 @@ function highStreet(){
     [-15301.9,-3526.3,-15296,-3536.7,9.94,6.18,2.88,'swd',wash,tile],
     [-15295.7,-3537.4,-15288.4,-3549.4,12.22,7.97,2.73,'ssds',stone,slate],
     [-15287.3,-3550.4,-15281.3,-3561.8,9.21,6.32,2.43,'sds',ash,red],
-    [-15280.7,-3562.2,-15275.3,-3571.2,8.4,5.56,2.48,'wds',wash,tile],
-    [-15272.1,-3578.7,-15267.4,-3594.2,10.64,7.96,2.93,'ssds',stone,slate],
-    [-15267.4,-3594.2,-15262.7,-3609.9,7.71,5.58,2.32,'sdss',ochre,tile],
-    [-15254.4,-3620.8,-15255.1,-3634.4,7.64,5.79,2.73,'sds',wash,tile],
-    [-15255.1,-3634.4,-15256.3,-3645.3,8.24,5.44,2.28,'gdw',stone,tile],
-    [-15256.9,-3646.5,-15259.1,-3662,8.16,5.57,2.62,'ssds',stone,red],
-    [-15259.1,-3662,-15262.12,-3675.4,8.97,5.21,2.29,'ssd',wash,slate]
+    [-15280.7,-3562.2,-15276.5,-3569.1,8.4,5.56,2.48,'wds',wash,tile],
   ]
   const east=[
     [-15253.68,-3556.02,-15257.54,-3551.31,7.33,5.64,2.57,'g',stone,tile],
-    [-15235.1,-3673.6,-15239.28,-3658.42,8.07,6.46,2.64,'sdgw',stone,tile,[-.24,.24]],
-    [-15239.6,-3656.6,-15239.6,-3648.9,9.76,5.56,2.69,'db',wash,slate],
-    [-15239.6,-3648.9,-15239.6,-3637.7,9.48,5.61,2.71,'sds',stone,tile],
-    [-15239.6,-3637.7,-15239.6,-3628.2,8.98,6.86,2.41,'ssw',ash,red],
-    [-15239.6,-3628.2,-15239.6,-3617.48,9.21,6.58,2.84,'gds',stone,tile,[-.25,.25]],
-    [-15240.94,-3605.07,-15244.15,-3592.6,12.5,5.28,2.23,'sdss',lime,tile],
-    [-15244.15,-3592.6,-15247.1,-3581.29,10.14,5.74,2.41,'ssw',stone,tile,[0]],
-    [-15247.14,-3581.13,-15250.02,-3570.11,13.63,6.11,2.66,'sds',wash,slate],
     [-15250.02,-3570.11,-15253.61,-3556.2,10.6,6.22,2.32,'dgs',stone,tile],
     [-15259.1,-3550.97,-15264.6,-3542.1,9.72,5.64,2.45,'dws',ash,tile],
     [-15264.6,-3542.1,-15270.9,-3532,10.05,5.77,2.14,'ssgd',wash,slate],
@@ -403,11 +318,8 @@ function highStreet(){
     [-15371.14,-3352.18,-15374.39,-3342.03,10.3,6.41,2.6,'bd',ash,red],
     [-15374.39,-3342.03,-15378.2,-3329.98,12.9,6.27,2.62,'sdg',lime,tile],
     [-15378.2,-3329.98,-15382.26,-3317.35,10.1,7.72,2.61,'wdw',stone,slate],
-    [-15382.26,-3317.35,-15387.16,-3301.9,10.32,7.81,2.76,'gsds',ash,tile],
-    [-15387.16,-3301.9,-15390.93,-3290.16,10.1,6.22,2.91,'bds',stone,slate,[-.23,.23]],
-    // Nos.10–14, NHLE 1213158. Rendered medieval range and early
-    // nineteenth-century rebuild, interrupted by Gas House Lane.
-    [-15390.93,-3290.16,-15394.6,-3278.56,12.2,6.23,2.64,'wdw',wash,tile],
+    // Covered way into the print works court. Keep the crossing clear.
+    [-15382.26,-3317.35,-15383.49,-3313.47,10.32,6.15,2.55,'g',ash,tile],
     [-15396.4,-3274.1,-15400.52,-3260.73,10.07,6.11,2.71,'sdb',wash,slate,[-.26,.26]],
     [-15400.52,-3260.73,-15403.51,-3251.27,8.53,5.95,2.29,'wd',lime,tile],
     [-15403.5,-3250.91,-15406.3,-3241.52,11.19,6.33,2.62,'sds',stone,tile],
@@ -488,27 +400,15 @@ function yardEntrance(f,d,h,r,bays,c,roof){
 // are particularly changed in the EA surface. Their heights and uses
 // are less certain. C = cottage doors, L = loft, S = low service shed.
 function courts(){
-  // Fire Station marked off High Street. Millin's Yard, behind
-  // No.101 (firestations.org.uk, Witney old fire station 1, 2016).
-  // A small engine house approached through the arch. The timber
-  // leaves and loft opening are inferred, not a measured elevation.
-  const engine=run(-15289.9,-3637.9,-15288.8,-3644.8)
-  shell(engine,6.49,4.64,2.59,stone,tile)
-  for(const k of sides){
-    engine.box(k*.946,1.51,.07,1.87,3.31,.18,'#763e2f')
-    for(const y of [.53,2.69])engine.box(k*.93,y,.18,1.78,.09,.07,iron)
-    for(let i=1;i<8;i++)engine.box(k*i*.237,1.53,.17,.024,3.21,.036,wood)
-    engine.ball(k*.18,1.46,.23,.078,.08,.09,brass)
-    opening(engine,k*2.61,2,.52,1.31,1,2,cream)
-  }
-  engine.box(0,3.23,.17,4.33,.24,.31,wood)
-  opening(engine,0,3.94,1.62,.68,3,1)
+  engineHouse()
   // Each lane leads from an X on the plate. Lines turn behind the
   // street ranges, leaving gardens between the long strips of gravel.
   for(const lane of [
-    [[-15255,-3636.2],[-15265.1,-3637.4],[-15289.5,-3641.5]],
-    [[-15239.4,-3664.4],[-15228,-3661.4],[-15208.8,-3657.1]],
+    [[-15255.35,-3636.7],[-15263.5,-3636.8],[-15266,-3637.55],[-15289.5,-3641.5]],
+    [[-15239.4,-3664.36],[-15228,-3661.22],[-15208.8,-3657.1]],
     [[-15239.6,-3626.4],[-15230.6,-3626.4],[-15229.8,-3639.8],[-15213,-3640]],
+    [[-15242.12,-3604.51],[-15230.89,-3601.59]],
+    [[-15247.61,-3583.38],[-15236.96,-3580.61],[-15228.92,-3579.73],[-15220.09,-3579.92]],
     [[-15251.9,-3563.2],[-15240.4,-3560.1],[-15221,-3556.3]],
     [[-15255.5,-3553.6],[-15244.9,-3550],[-15224.1,-3545.2]],
     [[-15268.6,-3535.8],[-15255.9,-3528.2],[-15239.9,-3523]],
@@ -533,7 +433,8 @@ function courts(){
     [-15203.5,-3650.9,-15201.4,-3618.1,1.74],
     [-15199,-3610.7,-15197.3,-3598.7,1.89],
     [-15197.3,-3598.7,-15220.2,-3593.1,1.63],
-    [-15219.3,-3584.1,-15216.1,-3559,1.69],
+    [-15219.3,-3584.1,-15218.99,-3581.62,1.69],
+    [-15218.52,-3577.93,-15216.1,-3559,1.69],
     [-15216.1,-3559,-15199.9,-3557.2,1.76],
     [-15214.7,-3550.1,-15216.7,-3533.5,1.92],
     [-15383.6,-3481.2,-15387.7,-3461.3,1.49],
@@ -543,12 +444,7 @@ function courts(){
     [-15443.7,-3269.8,-15461.8,-3277.2,1.76]
   ])wall(x,z,X,Z,h,stone)
   const wings=[
-    [-15283.14,-3670.54,-15270.1,-3666.1,6.17,5.49,'C'],
-    [-15279,-3662.9,-15267.7,-3661.2,4.31,4.83,'L'],
-    [-15291,-3650.3,-15266,-3647.1,6.61,4.96,'L'],
-    [-15279.4,-3642.3,-15265.4,-3640.8,4.37,3.23,'S'],
-    [-15286.1,-3626.5,-15264.3,-3623.8,8.07,5.15,'C'],
-    [-15285.1,-3619.9,-15265.5,-3617.4,3.18,2.99,'S'],
+    [-15285.1,-3619.9,-15267.76,-3617.69,3.18,2.99,'S'],
     [-15285.9,-3600.8,-15273.3,-3597.2,4.68,4.83,'L'],
     [-15312,-3589.8,-15283.1,-3582.2,5.39,5.49,'C'],
     // North side of the Gloucester Place entrance.
@@ -583,14 +479,13 @@ function courts(){
     [-15472.2,-3218.1,-15462,-3218.15,9.61,5.67,'L'],
     [-15462,-3218.15,-15451.7,-3218.2,9.61,5.67,'L'],
     // Opposite Millin's Yard, then down behind Blanket Hall.
-    [-15227.4,-3661.9,-15208.6,-3657.9,4.02,4.17,'L'],
-    [-15229.4,-3654.2,-15216.2,-3653.3,5.59,4.71,'C'],
+    [-15227.4,-3662.9,-15208.6,-3658.9,4.02,4.17,'L'],
+    [-15229.4,-3653.7,-15216.2,-3652.32,3.67,4.71,'C'],
     [-15228.7,-3642.4,-15203.7,-3642.1,4.61,4.26,'L'],
     [-15205.3,-3630.3,-15205.7,-3641.8,6.33,3.27,'S'],
-    [-15228.6,-3624.8,-15214,-3625.6,5.81,4.87,'L'],
+    [-15214,-3624.47,-15228.6,-3624.8,5.81,4.87,'L'],
     [-15226.2,-3608.6,-15199.3,-3613.2,5.2,4.97,'L'],
     [-15222.1,-3590,-15224.1,-3608,4.23,3.18,'S'],
-    [-15232.4,-3580.7,-15205.1,-3587.5,6.87,5.33,'C'],
     [-15234.5,-3573.8,-15223.7,-3573.1,4.39,4.61,'L'],
     [-15237.1,-3560.4,-15221.2,-3558.2,9.48,5.27,'L'],
     [-15241.8,-3553.3,-15228.4,-3550.9,4.14,3.25,'S'],
@@ -646,7 +541,29 @@ function courts(){
   }
 }
 
-export function witneyMarket(){
+// West kerb opposite the Wesleyan chapel, Taunt POX0118738 (1903).
+// The Gazette and the end of the row also appear in the July 1915
+// flood views POX0132814 and POX0069739. Spacing inferred between
+// the entrances. The crowns thin out towards Gloucester Place.
+function highPlanting(g){
+  for(const [a,b,h] of [
+    [-15305.83,-3508,9.6],[-15312.4,-3496,10.1],[-15326.93,-3472,9.7],
+    [-15335.43,-3460,9.3],[-15344.24,-3447,10.4],[-15351.92,-3434,10.7],
+    [-15359.59,-3421,9.1],[-15367.45,-3403,9.5],[-15372.2,-3390,10.4],
+    [-15377.15,-3376,11.2],[-15381,-3363,9.7],[-15385.14,-3349,10.7],
+    [-15393.72,-3322,10.1],[-15398.43,-3308,9.8]
+  ]){
+    broadleaf(g,a,b,h)
+    site(0,0,a,b).obstacle(0,0,.38,.38)
+  }
+  lamp([-15371.52,-3396])
+}
+
+export function witneyMarket(g){
+  witneyHill(g)
+  highPlanting(g)
+  lowerEast(g)
+  lowerWest(g)
   courts()
   marketEast()
   marketWest()
