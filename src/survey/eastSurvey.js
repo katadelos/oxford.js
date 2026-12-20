@@ -3,13 +3,28 @@ import {bridge} from './botanicSurvey.js'
 
 // OS tram centre line. Preserve the changes of bearing either side of
 // Eastgate and the long curve past the entrance to Magdalen.
-export const upperHigh=[[[543,272.1],[565,266.4],[590,259.38],[608,254.48],[627,249.65],
-  [641.8,246.39],[662.3,242.03],[682.9,238.41],[706.1,235.51],[729.6,234.03],
-  [750,234.26],[770,235.73],[790,238.22],[806.8,241.1],[827.5,245.2]],11.8,true]
-export const lowerHigh=[[[827.5,245.2],[860,252.2],[884.8,257.8],[910.8,263.3],
-  [935.5,269],[955.5,275.76],[975,283.7],[994.5,292.3],[1011.5,300.2],
-  [1018,303.4],[1030.7,310.95],[1044.1,321.3],[1057.4,334.3],[1074,351],
-  [1098,372.8],bridge(0,0)],10.08,true]
+// NLS OS city plate, SP 515 062. The dashed kerbs converge past
+// St Mary's and the west return of Oriel. Interpolate across the
+// junction lettering and resume the usual widths beyond Magpie Lane.
+const standard=[11.8,2.43,2.43]
+export const upperHigh=profiledStreet([
+  [543,272.1,...standard],[565,266.4,11.3,2.24,2.35],[590,259.38,10.4,2.12,1.83],
+  [608,254.48,10.1,2.45,2.17],[627,249.65,11.2,2.63,2.37],[641.8,246.39,...standard],
+  [662.3,242.03,...standard],[682.9,238.41,...standard],[706.1,235.51,...standard],
+  [729.6,234.03,...standard],[750,234.26,...standard],[770,235.73,...standard],
+  [790,238.22,...standard],[806.8,241.1,...standard],[827.5,245.2,...standard]
+],true)
+// OS east plate. The south walk pinches against the Eastgate shops
+// and opens again opposite Magdalen. The gateway label hides part of
+// the kerb, interpolated between the visible dashes.
+const approach=[10.08,2.11,2.11]
+export const lowerHigh=profiledStreet([
+  [827.5,245.2,...approach],[860,252.2,...approach],[884.8,257.8,...approach],
+  [910.8,263.3,...approach],[935.5,269,9.58,2.36,1.68],[955.5,275.76,9.38,2.46,1.66],
+  [975,283.7,9.58,2.36,1.71],[994.5,292.3,9.58,2.36,1.58],[1011.5,300.2,9.58,2.36,1.61],
+  [1018,303.4,...approach],[1030.7,310.95,...approach],[1044.1,321.3,...approach],
+  [1057.4,334.3,...approach],[1074,351,...approach],[1098,372.8,...approach],[...bridge(0,0),...approach]
+],true)
 // NLS OS 25-inch east plate, SP 519 063. The dashed kerbs open
 // out north of the entrance to Magdalen, then tighten at Holywell.
 export const longwall=profiledStreet([
