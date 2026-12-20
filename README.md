@@ -221,6 +221,8 @@ Use relative module imports for project code and `three` for Three.js. The packe
 
 ### Measured frontages
 
+The [modelling guide](MODELLING.md) covers period evidence, builder selection, construction details, common visual faults and mobile cost checks.
+
 `./oxford inspect --place balliol-college` lists nearby building IDs. An ID selects the same range across edits. Its description includes source notes, dimensions, elevations, openings and fittings. Use the elevation and part IDs to frame a detail. Comparison views use the same camera on both revisions.
 
 ```sh
@@ -249,7 +251,34 @@ See `src/colleges/balliol.js` for tracery and vaulted passages, `src/districts/c
 
 `sheet` captures eight views. Use `--views elevation,entrance`, `--elevation` and `--part` to select a detail. `--compare previous` reuses the last cameras for the same building, elevation, detail, size and device profile. Agents can use distinct `--session` names for independent workshop, cost, sheet and `iterate` history. Rendered tiles are shared by content. [Private dossiers and photograph alignment](research_material/README.md#private-references) stay outside the viewer.
 
-`cost --building` measures full workshop geometry without drawing, with stationary doors. It separates exclusive draws from batches shared with other buildings in the same workshop. The delta compares consecutive measurements on the same profile. Street visibility, distance detail, batching across plots and walking clearance require the city commands.
+`cost --building` measures full workshop geometry without drawing, with stationary doors. It separates exclusive draws from batches shared with other buildings in the same workshop. The delta compares consecutive measurements on the same profile. Read `issues` for construction errors and `review` for the measured envelope's overlap with building ink and potentially blank elevations. A single-plot workshop uses neighbouring V2 outlines from the last local survey when available. The assembled survey resolves party walls against actual footprints, including non-V2 buildings.
+
+### Area checks
+
+```sh
+./oxford audit --district gloucester-green --streets --limit 3 -o /tmp/green.png
+./oxford audit --path 19 90.6 32 91.6 --path 19 81.4 33 82.5
+./oxford audit --bounds 315 270 407 363 --compare HEAD --limit 3
+```
+
+`audit` uses one numeric survey. The optional PNG shows model outlines in teal, missing OS areas in orange, excess in blue, exposed walls to examine in red, paths in green and contacts in magenta. The area lists give coordinates and bounds in metres. Missing and excess allow a metre at the boundary. Compare the same bounds, reference and coverage. Lettering, thin walls and sheet joins can mislead the ink detector.
+
+`--streets` clips registered centrelines to the window. Add `--path EAST SOUTH EAST SOUTH ...` for each route through a yard, gate or arcade. Without a window these paths select their surroundings. At intervals of at most 10 cm, the probe checks the static walking collision mask, nearby upright boxes and posts at body height, and changes in ground or deck level. A blocked point can have no visible fitting nearby. A shoulder contact means less than 23 cm of clearance. Review these alongside pavement and walker findings. The probe excludes moving traffic.
+
+Wall candidates are exposed runs of at least 3 m without a recorded opening or entrance. The check uses the four sides of each V2 range, including split elevations on the same plane. A documented `blindWalls: {rear: '…'}` on a range explains a deliberately unpierced side in local front, right, rear or left order. Check the original source before adding windows. Upper walls above low neighbours, custom meshes and internal courtyards need separate inspection. `outside_v2` locates footprints beyond the measured envelopes. Repeated front opening layouts are prompts to check terrace evidence.
+
+For a shared dated plan, register a private **north-up, diagonally hatched** OS crop at 4–50 pixels per metre. Give the full image bounds in survey metres. The example assumes a crop covering the stated coordinates. Keep the image outside the checkout.
+
+```sh
+./oxford work claim green --district gloucester-green --scan /tmp/green-1900-crop.png \
+  --scan-bounds -67.3 27.54 123.78 153.07 --note "1900 OS, Worcester Street, fig. 10"
+./oxford iterate --claim green --fit --limit 3
+./oxford cost --claim green --building george/st-george --touch
+./oxford audit --claim green --streets -o /tmp/green-check.png
+./oxford work release green
+```
+
+The local claim stores a path and registration. `audit`, `iterate` and `fit` use its bounds unless given a narrower scope. `audit` also accepts the scan arguments directly. The same reference applies to both revisions of an audit. Areas outside the crop are unscored. Without a scan these commands use the mixed-date bundled OS mosaic.
 
 ### Estimate scene cost
 

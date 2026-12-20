@@ -1,0 +1,183 @@
+# Modelling Oxford, 1897–1914
+
+The test is whether someone could recognise the building from a period photograph, approach it along the pavement and still believe the construction when looking up from the door. A correct footprint establishes position. It tells you little about the view from the street.
+
+For a specific repair, jump to [visible faults](#diagnose-the-visible-fault), [arches and tracery](#pointed-arches-and-tracery), [fan window clashes](#keep-structure-out-of-the-glass), [shopfronts and bays](#bays-doors-and-shopfronts) or [mobile cost](#control-mobile-cost).
+
+## Field checklist
+
+Work through these in order. Fix the first failed check before adding smaller details.
+
+1. **Identify the site.** Establish the street side, neighbours, historic number, date and visible route through the plot. Find the owning module and existing building ID. [Resolve conflicting evidence](#read-the-site).
+2. **Name the features that identify this frontage.** Pick two or three things you can point to in a source, such as an unequal pair of gables, a passage under the left bay and a shop that spans two houses. These are the first things to preserve in a refit.
+3. **Measure the outline and the empty spaces.** Mark party walls, eaves, ridges, setbacks and passages. Count openings on each floor separately. Locate the door before dividing the shop windows. Check the whole street silhouette.
+4. **Build one difficult section first.** Take a [baseline](#review-the-result). Use the [shared builders](#choose-the-builder). Take one bay from pavement to roof, including a corner or return. Inspect it front-on, obliquely and from underneath. Repair the defect before repeating the part.
+5. **Complete the range.** Follow the source for differences between plots, rear wings, exposed ends, roof junctions and entrances. Preserve documented repetition. Random shifts, tints and ornaments cannot establish a building's identity.
+6. **Check the assembled block.** Use the [review loop](#review-the-result). Check the neighbouring frontage and the mobile view. Correct visible gaps, blocked paths and avoidable costs before calling the model finished.
+
+For a narrow refit, preserve the working parts. A window repair may only need steps 1, 4 and 6. Keep the existing survey frame, IDs, occupants and routes unless evidence calls for a change.
+
+## Read the site
+
+Follow the [research guide](research_material/README.md). Give each source a specific job.
+
+If the front is well covered but the return is missing, search from the next street looking back. For a rear wall, locate a public yard, railway, tower or fairground that faced it. Use a [contact sheet](research_material/README.md#search-oxfordshire-heritage) to find useful backgrounds, then open the individual photograph. Trace the roof breaks and the ends of party walls across both views before assigning windows to a plot.
+
+| Question | Evidence to use | Frequent mistake |
+| --- | --- | --- |
+| Where does it stand? | Dated OS plans, two fixed corners, adjacent plots, gates and kerbs. Compare revisions. | Straightening a bend or filling an alley because the later map has a continuous outline. |
+| Which version existed? | Date the exposure, check the sightline and bracket rebuilds with directories, notices or plans. Pick a year in the project period. | Combining a pre-demolition shop, its replacement roof and a later tenant. |
+| What is the shape? | Count structural bays, window lights, chimney stacks and roof breaks in a matched view. Use another angle for depth. | Measuring a projecting bay and the wall behind it as though they occupied the same plane. |
+| Which dimensions survive? | Check modern photographs, Earth and LiDAR against dated fabric. Measure ground, eaves and ridge separately. | Using the top of a chimney, a tree or a modern extension as the old ridge. |
+| What did the business display? | Check the number and trade against a directory. Read lettering and display layout from a photograph or advert of that shop. | Treating a directory listing as a transcription of the fascia, or guessing paint from a monochrome print. |
+
+Record `period`, `source` and `inferred` beside the model. Give a date and a retrievable page, sheet, plate, archive ID or image title. Say which feature each supports. A search hit, generated dossier or unvisited link is a lead. Open the original. Keep private copies in `../oxford-reference` using [archive and dossier](research_material/README.md#private-references).
+
+**When evidence runs out**, keep measured constraints, use the closest dated local analogue for necessary construction and name the inference. Leave an unknown tenant unnamed. If only a footprint survives, describe the massing as provisional. Do not invent carved detail to make the work look complete.
+
+**Example.** Read [19–26 High Street](src/districts/central/highBrasenose.js). The model selects 1901, uses the view before the 1908 demolition, carries Shepperd across separate rooflines and records uncertainty about the shop paint and stock. A shared business name is no reason to merge two buildings.
+
+## Choose the builder
+
+Architecture V2 is the measured building and elevation system in [src/architecture](src/architecture/). Search for the plot ID in `src/`, excluding `src/data/`. Start at its declaration. Follow the shared builder to understand what it already supplies.
+
+| What the evidence shows | Start here | Example to read |
+| --- | --- | --- |
+| Regular upper storeys, with shops, lodgings or a street return | [`streetHouse`](src/architecture/streetHouse.js). Set `from`, `to`, `bays`, `storeys` from first floor upwards, `roof` and ground uses. | [Oriel frontages](src/districts/central/orielFronts.js) |
+| Paired houses sharing one straight roof | [`pairedTerrace`](src/architecture/terrace.js). Check the handed doors, shared stack positions and reversed rear coordinates. | [Jericho courts](src/districts/west/jerichoCourts.js) |
+| Irregular openings on a pitched range | [`streetRange`](src/architecture/stoneRange.js) returns `model`, `front` and `rear`. Place measured openings individually. Use `gableEnds` for exposed cut gables. | [South High Street](src/districts/central/highSouth.js) |
+| College, gate, polygonal end or unusual small structure | [`building(frame, spec)`](src/architecture/building.js) with an explicit shell and one `model.elevation` per face. | [Balliol](src/colleges/balliol.js) and the [cab stand](src/districts/broad/balliolCabStand.js) |
+
+**Where to fix a defect.** Check the declaration and one other instance of the same component. Wrong dimensions, count or placement belong in the site data. A joint that breaks across valid sizes belongs in the shared component. If the site still draws its own version, migrate it and remove the superseded geometry and collision boxes. After a shared change, inspect both the difficult case and a previously good one.
+
+### Set out the building
+
+- [`run(a,b,A,B)`](src/architecture/range.js) goes left to right **as seen from the street**. Its origin is the frontage centre. Work in metres. Local x runs right, y up from the datum, z out towards the street. The rear is at `-depth`. Split at bends and changes of level. Reuse exact shared endpoints.
+- Keep one rigid frame for the roof, signs, openings, obstacles and footprint. Use `face` for returns. Grade foundations and steps to the pavement. Check both ends on a slope.
+- `building` records a description. The shell supplies mass and collision. For a custom wall using `skin:true`, reserve [`facingDepth`](src/core/facade.js) in front of the core. A normal `streetRange` already supplies cut front and rear faces. A second facing fills the reveals or flickers.
+- Use a stable building ID and unique elevation IDs. Give openings and parts distinct IDs within each elevation. Preserve IDs through refits so inspection, comparisons and dossiers keep working.
+
+## Diagnose the visible fault
+
+| Reject this result | Repair it here | Check it from |
+| --- | --- | --- |
+| A long box with a decorated front and flat ends | Split at actual party walls, changes of bearing, height or setback. Give visible returns, rear wings and courts their own depth. Preserve a genuinely continuous terrace. | Along the street from both ends and over the roofs. |
+| Stepped blocks under a ridge, gables like thin signs, stacks floating on slate | Use pitched planes, close the triangular ends, cut [gable openings](src/architecture/gable.js) and seat stacks through the roof. Trace where roof planes meet, drain and end. | Roof and low oblique views. Look behind parapets. |
+| A dark rectangle pasted onto masonry, a sill like a shelf, identical glass on every floor | Cut a reveal. Choose the joinery and pane layout from the source. Let the frame supply the sill unless a continuous sill replaces it. | Standing against the wall, looking along the reveals, then at night. |
+| An arch made of straight sticks, bright cracks at the joints, bars ending in glass | [Build the head as one assembly](#pointed-arches-and-tracery). Check the spaces enclosed by the stonework. | Front-on at the head, then from below. |
+| A window crossed by a coping, diagonal, pediment, band or roof | [Reserve the full opening](#keep-structure-out-of-the-glass) before placing the surrounding work. | Front, back of the parapet and both obliques. |
+| A stack of glass boxes with pale floating shelves between floors | [Use one continuous bay](#bays-doors-and-shopfronts) with measured returns, a base, apron between tiers and a cap. | From the foot of the bay and down the pavement. |
+| A shop that reads as a sign glued to a wall | Recess the entrance, turn the display into it, support the fascia and put goods behind the plate. | Both oblique entrance views. |
+| Pristine flat plaster, wallpaper brick, a dark stripe repeating on every house | Assign [material roles](src/architecture/materials.js), carry the bond across cuts and check the shared finish. Use physical relief for projecting courses and dressings. | Across a party wall, in shade and in grazing light. |
+| A passage painted black or an open arch with an invisible wall | Build the occupied cheeks, soffit and floor. Use [`passage`](src/architecture/range.js) or [`gateTower`](src/architecture/stoneRange.js) where the section fits. Split obstacles around the route. | Plan and a path probe through both thresholds. |
+
+**The “Minecraft++” test.** Imagine the model in a single colour. Can you still tell a carved arch from a pitched roof, see where a sash slides, and follow the shop window back to its door? Boxes are useful for solid cores, straight rails and hidden backing. Spend geometry where it changes the silhouette, casts a shadow, reveals thickness or exposes a gap between parts. A plain wall in the photograph can stay plain.
+
+### Pointed arches and tracery
+
+**Reject the window if you can count a few straight lengths around the pointed head, see exposed ends where they meet, or follow a stone mullion up to an arbitrary stop in the dark glass.** A peaked horizontal bar with a rectangular grid below it leaves the head unresolved.
+
+1. Mark the sill, both jambs, spring line where the curve begins, and apex. For `f.opening`, `x,y` centre the full aperture. `height` includes the head. `rise` is in metres. The spring is at `y + height/2 - rise`. Count the tall openings between stone mullions as `lights`. Count the horizontal stone divisions as `bars`. Set `bars:0` if absent.
+2. Follow the actual curve. A two-centred pointed head leaves the jambs tangentially and meets at one apex. A deliberate point belongs there. Additional elbows along either side are defects. The inner arch edge, glass boundary, masonry above the curve and moulded surround must agree.
+3. Use [`f.opening`](src/architecture/building.js) and the [shared frame](src/core/windowShapes.js). For a custom surround, sweep one profile along the jambs and head with [`section`](src/architecture/profiles.js). Adjacent sections share their mitres. Model visible stone joints across the profile without leaving daylight through it. The beam chain in `range.arch` cannot cut an opening.
+4. Trace **the holes** in the photograph. Sketch the tall lights first, then their smaller heads, forks, roundels and lobes. Follow each stone branch from its support to the next rib, ring or inner arch. Preserve open glass between branches. Keep heavy stone, finer glazing bars and lead lines distinct. Leave a documented plain head plain.
+5. For multi-light heads choose a matching [tracery pattern](src/architecture/tracery.js) from `y`, `intersecting`, `flowing`, `geometric` or `panel`. For a distinctive design, see `eastHead` in [Balliol](src/colleges/balliol.js). Its `paths` use x from −1 to 1 across the width and y from 0 at the mullion shoulders to 1 at the apex. A roundel is `[centreX, centreY, radiusX, radiusY, foils]`. Verify the joined shapes at the actual aspect ratio.
+
+Inspect this five-light example. Count the lights and the large and small roundels in the elevation. In the close-up, follow the outside moulding through the apex and check where every branch lands. Use the same checks on a touch view after simplifying geometry.
+
+```sh
+./oxford sheet balliol/butterfield/chapel --elevation east --part east-window \
+  --session modelling-guide --touch --views elevation,entrance -o /tmp/ox-modelling-guide-chapel.png
+```
+
+### Keep structure out of the glass
+
+**Worked failure at [2–3 High Street](src/districts/central/salterBank.js).** In `crown`, the parapet slopes and the attic windows were laid out separately. A thick diagonal enters each fan and turns across its spokes. The two windows can pass an aperture overlap check while both are visibly obstructed.
+
+```sh
+./oxford sheet high-street/2-3 --elevation attic --part left \
+  --session modelling-guide --touch --views elevation,entrance -o /tmp/ox-modelling-guide-fan.png
+```
+
+The left opening is centred at `(-2.16, 12.01)`, 2.22 m wide and 1.78 m high. Its semicircular fan has radius 1.11 m and springs at 11.79 m. The parapet joint at `(-2.63, 12.03)` is only 0.53 m from the fan centre. It lies well inside the glass in elevation. The close-up confirms the depth clash. These numbers describe this example only.
+
+- Lay out each clear opening, its outer frame and the surrounding solid wall together. Include the **full thickness** of coping, sills, buttresses, roof edges and decorative profiles. A clear centreline can still leave half a moulding in the glass.
+- For a semicircular fan, test points above the spring against `(x - centreX)² + (y - spring)² < radius²`. Check the span between endpoints too. For other heads, use the actual curve. Compare depths in the same frame, including offsets of child elevations.
+- Follow the reference to move the slope into solid wall, form a proper return or correct the aperture dimensions. Use `f.course` for straight bands that stop at cuts. It cannot trim independent beams, roofs, statues or custom meshes. Recheck the mirrored side and any smaller variant.
+- Reject fixes that pull the glass forward, hide a collision under a darker material, or shrink a documented window to accommodate an invented ornament. Sight along the wall to check the recess is still there.
+
+### Bays, doors and shopfronts
+
+- **Upper windows.** For a sash, check two offset leaves, meeting rail, box lining, slender glazing bars and a single weathered sill. In a flat sash `lights:3, rows:4` gives three columns and four rows overall, six panes per leaf. Choose `casement` or `fixed` when the construction differs. Use the shared sheet glazing upstairs. Reserve broad [display plate](src/architecture/plateGlass.js) for the shop case.
+- **Bays.** In [`f.bay`](src/architecture/bay.js), `width` spans the wall abutments, `frontWidth` spans the outer corners and `projection` is depth out from the wall. Equal widths give a square bay. For sash bays, `lights` counts separate sash boxes and `columns` divides each one. Set `returnLights:0` for blind sides. Give one continuous stack a single `tiers` array, lowest first. Carry courses round the corners. Inspect the underside, mitres and top flashing.
+- **Read the exceptions.** At [Bocardo Chambers](src/colleges/frewinGate.js), Woodward has one projecting tier with flat windows above. Boswell has two tiers and blind returns. The office door and the public lane are different routes. Copying the first bay across all four gables loses all three distinctions.
+- **Doors.** [`f.door`](src/architecture/door.js) measures leaf height up from `sill`. Add `fanHeight` separately. Check the fixed fanlight, hinge side, step and moving leaf. For a sash with a fan head, pass `kind:'fan'` to `f.opening` and include the head in the aperture. Avoid doubling the transom or drawing a second door over the shop entry.
+- **Shops.** Use [`f.shop`](src/architecture/shopfront.js). Locate the entrance with `entry` (−1 left, 0 central, 1 right, `'both'` for a central showcase). Check for separate lodgings. Choose `return` from `square`, `splay` or `bow`. Follow the plinth, glass, transom and cornice round that turn. Verify the stock sits on shelves behind the glass.
+- **Displays.** Cover the fascia in the close view. Can you distinguish a chemist from a bootmaker by the goods? Give the nearest objects a recognisable outline, such as a bottle shoulder and neck or a boot heel and toe. Group smaller goods into stacks. Use the shared [stock builder](src/architecture/shopStock.js) so the trade reads consistently on both streets.
+- **Finish.** Match post thickness and joinery to the evidenced `style` (`paint`, `oak`, `iron` or `stone`). Record conjectural colours and stock. Keep lettering consistent across the same business. Override `font` where the source supports it. Use the [framed blind](src/architecture/shopBlind.js) for canvas. Check its fall, roller, supporting arms, rail, hem and clearance over walkers.
+
+### Masonry and weathering
+
+Use `material('render', tint)` for a stucco wall, `brick` for brickwork, `ashlar` for dressed stone and `rubble` for irregular masonry. Carry the same role through matching returns, gables and the infill above arches. Check for seams where a window cut divides the wall into panels.
+
+Look across several courses. Mortar joints should retain their scale across a narrow pier and a broad wall. Model projecting bands, quoins and coping where shown. Let the [shared finish](src/lighting/masonry.js) supply surface relief and deposits. Check how grime relates to sills, eaves and projections before darkening a whole facade. Avoid a separate mesh per brick or an identical stain on every plot.
+
+## Review the result
+
+Take a baseline **before editing**. Use the same ID, elevation, part, view names, size, device profile and session on the next pass. Change the example ID and camera names to match your site. Each agent should choose a distinct session.
+
+```sh
+./oxford inspect --building high-street/22
+./oxford cost --building high-street/22 --session bassett --touch
+./oxford sheet high-street/22 --session bassett --touch --views elevation,left -o /tmp/bassett-before.png
+```
+
+On a layout edit, use `iterate` on the same bounds. For a detail edit, repeat the building cost and read `issues` and `review`. Where a junction or surface needs visual inspection, use a matched sheet with just the relevant views.
+
+```sh
+./oxford sheet high-street/22 --session bassett --touch --views elevation,left --compare previous -o /tmp/bassett-after.png
+./oxford lint --building high-street/22 --kind architecture
+./oxford cost brasenose-shops market-parade carfax --touch --compare HEAD --limit 3
+```
+
+For new sites, start with [survey and inspection](AGENTS.md#survey-and-iterate-with-the-agent-cli). The [workshop](tools/oxdevelop.js) covers registered builders. For a site outside it, use [city rendering](README.md#measured-frontages) and named camera costs. For a shared street, follow [the plot assignment rules](AGENTS.md#assign-and-build-complete-plots) and use the same reference and bounds throughout. Run [the area check](README.md#area-checks) once across the joined work. A footprint score cannot detect a window fault.
+
+| View | Ask before moving on |
+| --- | --- |
+| Elevation beside the source | Do roof breaks, solid piers, sill levels, light counts and asymmetries match? Can you account for every entrance? |
+| Left, right and directly underneath | Can you see wall thickness and returns? Are there bright seams, missing soffits, floating signs or trim crossing glass? |
+| Entrance and night | Does the step meet the paving? Does the door clear its case? Does lit glass leak beyond the frame or through the wall? |
+| Roof and context | Is a chimney buried, a roof cut off, a neighbour covered, or a side wall exposed without a finish? |
+| Near and far views along the street | Does the silhouette survive changes of detail? Look for holes, missing glazing and isolated ornaments. Check displays and passages with a route probe. |
+
+Use the [scene checks](AGENTS.md#check-and-package-scene-changes) for the finished change. Lint catches invalid dimensions, missing cuts and overlapping declared apertures. Use a close view for bespoke geometry such as mouldings and tracery.
+
+### Check the block before detailing
+
+| Early sign | Check before adding more geometry |
+| --- | --- |
+| The same edge of several buildings misses the map | Recheck the plate date, scale, rotation and a third control point. Look for a whole street or plot boundary that moved. |
+| A road, pen, gateway or adjoining plot occupies the proposed shell | Share the two conflicting lines in metres with the area owner. Resolve where the road and the boundary belong together. Check the route through the gap. |
+| A single rectangle fits the outer perimeter | Trace each court, light well and passage. Split the footprint and obstacles around open ground. For a covered walk, trace the surveyed cover and block only the room and posts. |
+| Similar houses differ only in tint or signage | Compare bay counts, storeys, door handing, party stacks and rear outriggers. Preserve an evidenced common rhythm. Leave unsupported distinctions conjectural. |
+| The street looks complete but the back is blank | Identify what faces a yard, another wall or a public view. Check the whole rear elevation and the upper wall above a lower neighbour. Give service doors a destination. Keep blind walls where justified. |
+| A tool reports no wall candidates | Check the measured range count and the footprint area outside V2. Inspect older geometry and inset wings separately. Check upper levels even where a shared wall hides the ground floor. |
+
+### Control mobile cost
+
+1. **Find the cause.** Compare `calls`, `triangles` and `single` per camera. Inspect `extraCalls` and `extraTriangles` at the worst view. A street-wide improvement can hide a regression at the door. Building `sharedCalls` may be counted by several buildings. Never sum them across plots.
+2. **Remove hidden work first.** Check for the old facade behind a replacement, duplicate glass, buried sides of mouldings and overlapping roof cores. Preserve surfaces visible through entrances, from above or after a door opens. Keep the collision footprint even when an unseen face goes.
+3. **Share repeated work.** Reuse window shapes, pane grids and material roles. For custom opaque relief, [`mouldings(f)`](src/architecture/nearby.js) batches nearby sweeps. Avoid unique materials, ranges and meshes per bar, tile or dentil. Keep the main silhouette when simplifying small bevels at distance.
+4. **Repeat the comparison.** Recheck the worst view and a neighbour on touch and desktop. Report any remaining increase and its visible benefit. [Scene cost](README.md#estimate-scene-cost) estimates static submissions. Only device timings support a frame-rate claim.
+
+## Example assignments
+
+**Area work.** Give every plot owner the same claim name and date. The area owner shares the registered crop and the before measurements. Assign a named person to each junction, shared roof or road that crosses the boundary.
+
+> Take the Blue Pig island in `greenFront.js`, including its court and the Gloucester Street returns. Use the `green` claim for 1900. Check the PH footprint in fig. 10 and Honey's description in Oxford Drinker 129, p. 24. Preserve the two west doors, dormer and stained-glass pig. Trace the opening between the pub and cottages before building the upper floors. Keep the route from (85, 69.6) to (89.6, 69.3) clear. If the street cuts the plot, send the conflict coordinates to the road owner. Check the first complete corner with `./oxford cost --claim green --building gloucester-green/blue-pig --touch --session island`. Return the changed IDs, your uncertain dimensions and the shared endpoints.
+
+**Single-building repair.** Limit the evidence and checks to the affected parts and their neighbours.
+
+> Refit the attic of `high-street/2-3` in `salterBank.js`. Check the 1909 model against the sources named there. Preserve the shopfronts, lower windows and street alignment. Resolve both fan window clashes and the breaks in the curved coping. Check the left and right openings close up, the roof from behind and the silhouette from Carfax. Compare touch costs with the starting revision. Leave unrelated work alone.
+
+In the handoff, identify the building and chosen date, which sources and views you actually examined, what changed, what remains inferred, and the largest per-view cost change. Flag unresolved defects or checks you could not perform. Keep temporary views outside the repository.
