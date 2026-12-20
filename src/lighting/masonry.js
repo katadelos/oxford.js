@@ -96,8 +96,10 @@ export const wallVertex=`
       float spanX=length(abs(objectNormal.x)>.5?basis[2]:basis[0]);
       if(spanX>=.256&&abs(basis[1].y)>=.256&&abs(objectNormal.y)<.1){
         if(tint.r>.216&&tint.g<tint.r*.54&&tint.b<tint.g*.87)vWall=2.;
+        // Pale unlabelled panels can also be joinery. Keep the pale
+        // deposit strength, but reserve the lime finish for BOND 4.
         else if(tint.r>.235&&tint.g>tint.r*.54&&tint.g<tint.r*.94&&tint.b<tint.g*.88)
-          vWall=tint.r>.65&&tint.g>tint.r*.82?4.:1.;
+          vWall=tint.r>.65&&tint.g>tint.r*.82?3.75:1.;
         else if(tint.r<.09&&tint.g>=tint.r&&tint.b>1.09*tint.r&&spanX>=.29&&spanX<=14.&&
           abs(basis[1].y)>=.48&&abs(basis[1].y)<=6.&&length(basis*objectNormal)<=${maxGlazingDepth})vWall=-.25;
       }
@@ -155,7 +157,24 @@ export const wallFinish=`
       float pores=.5,patina=.5;
       vec2 scale=clay?vec2(.228,.076):rubble?vec2(.36,.173):vec2(.535,.245);
       float fade=detail*(1.-smoothstep(.17,.8,texel.y/scale.y));
-      if(fabric<3.5&&fade>0.){
+      if(fabric>3.875&&fade>0.){
+        // The same wall coordinates carry the limewash through window
+        // cuts. A single float mark field gives the long, shallow strokes
+        // and their slopes. Reuse the filtered weather grain for sand.
+        vec2 frequency=vec2(2.4,6.8);
+        vec3 stroke=billow(turn*uvM*frequency+vec2(cloud,.29*streak));
+        float sand=clamp(.5+2.3*(weather-.97)+.31*fleck,0.,1.);
+        float scour=smoothstep(.59,.83,.48*wash+.29*stroke.x+.23*sand);
+        pores=mix(.5,sand,.67*fade);
+        patina=mix(.5,stroke.x,fade);
+        float lime=.17*(stroke.x-.5)+.09*(sand-.5)+.15*(wash-.5);
+        diffuseColor.rgb*=1.+fade*(lime-vec3(.21,.24,.26)*scour);
+        relief=fade*(.0037*(stroke.x-.5)+.0016*(sand-.5)-.002*scour);
+        #if NUM_DIR_LIGHT_SHADOWS != 2
+          vec2 slope=(stroke.yz*frequency)*turn*(.0037*fade);
+          normal=normalize(normal-mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
+        #endif
+      }else if(fabric<3.5&&fade>0.){
         vec3 V=normalize(cameraPosition-site);
         float finegrain=mix(.5,mottled(uvM*135.),fine);
         vec2 warp=vec2(mottled(uvM*12.),mottled(uvM*19.))-.5;

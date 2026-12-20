@@ -228,7 +228,7 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
   `
   const finish=`
-    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
+    #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       #if defined(RESOLVE)
         bool glazed=colour.a==.5;
         vec3 pane=facet.xyz;
@@ -240,18 +240,25 @@ export function daylight(scene,air,renderer,staged,initial){
         vec3 pane=vec3(0.);
       #endif
       float came=0.;
-      #ifdef DOOR
-        bool plate=doorGlass>.5;
-      #elif defined(BOX) || defined(RESOLVE)
-        bool plate=fabric==-.25&&face.y<.15&&survey.y>.48;
+      #ifdef SHOP_PLATE
+        bool shopGlass=true;
+      #elif defined(DOOR)
+        bool shopGlass=doorGlass>.5;
+      #elif defined(RESOLVE)
+        bool shopGlass=colour.a==.625;
       #else
-        bool plate=false;
+        bool shopGlass=false;
+      #endif
+      bool plate=shopGlass;
+      #if defined(BOX) || defined(RESOLVE)
+        plate=plate||(fabric==-.25&&face.y<.15&&survey.y>.48);
       #endif
       if(glazed||plate){
         vec3 eye=normalize(cameraPosition-site);
         float angle=abs(dot(eye,outward));
-        // Uneven sheet glass has a slight draw and a different tilt in
-        // each light. Broader plate shopfronts have a quieter reflection.
+        // Cylinder sheet has a long draw along the roll and a broader
+        // bow across it. Cut and set each piece separately. Keep the
+        // large polished shop plates much flatter than sash glass.
         vec2 along=vec2(outward.z,-outward.x);
         vec2 coord=glazed?pane.xy:uvM;
         if(glazed&&pane.x<0.){
@@ -262,10 +269,13 @@ export function daylight(scene,air,renderer,staged,initial){
           came=max(lead.x,lead.y);
         }
         float cut=glazed?grain(floor(coord)+floor(pane.z*256.)):.5;
-        vec2 q=coord+vec2(cut*7.,pane.z*31.);
-        float draw=mottled(q*vec2(8.,1.7))-.5;
-        vec2 wave=vec2(draw,mottled(q*vec2(2.2,5.))-.5);
-        vec2 slope=(wave*.014+vec2(.023,-.014)*(cut-.5))*(glazed?1.:.52)*distanceFade;
+        vec2 tilt=vec2(cut,fract(cut*13.73))-.5;
+        vec2 q=uvM+vec2(cut*7.,pane.z*31.);
+        float draw=mottled(q*vec2(9.,1.15))-.5;
+        float bow=mottled(q*vec2(2.7,2.1))-.5;
+        vec2 wave=vec2(draw+.54*bow,bow);
+        float clarity=distanceFade*(1.-smoothstep(.036,.105,max(texel.x,texel.y)));
+        vec2 slope=(wave*vec2(.038,.024)+tilt*.044)*(glazed?1.:.14)*clarity;
         vec3 ray=reflect(-eye,normalize(outward+vec3(along.x*slope.x,slope.y,along.y*slope.x)));
         // The opposite eaves break the skyline. A second, recessed plane
         // gives the room behind the sash a different parallax from the sky.
@@ -277,27 +287,55 @@ export function daylight(scene,air,renderer,staged,initial){
         float sky=smoothstep(skyline-.025,skyline+.025,ray.y);
         vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),skyLight,sky);
         reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
-        vec2 room=uvM+vec2(dot(eye.xz,along),eye.y)*1.6/max(.32,angle)+wave*.058;
-        float strip=step(.93,fract(room.x*.63));
-        float blind=smoothstep(.41,.47,fract(room.y*.31));
-        float lamp=grain(floor(room*vec2(.31,.31)));
-        vec3 inside=mix(vec3(.013,.018,.019),vec3(.14,.089,.043),lamp*blind)*(1.-strip*.82);
-        inside*=1.-.92*night;
-        reflected*=1.-.89*night*(1.-sky);
-        float sheen=.16+.47*pow(1.-angle,2.)+.12*(cut-.5)+.06*draw;
-        outgoingLight=mix(inside,reflected,sheen)+.24*outgoingLight;
-        outgoingLight*=mix(vec3(.86,.93,.89),vec3(1.12,1.04,1.07),cut);
-        if(glazed){
-          vec2 margin=.5-abs(fract(coord)-.5);
-          outgoingLight*=1.-.26*distanceFade*(1.-smoothstep(.0,.084,min(margin.x,margin.y)));
+        // Both sorts of glass reflect the same opposite frontage. Its
+        // broken sash lines make the draw visible even on a dull day.
+        if(sky<1.&&clarity>0.){
+          vec2 farSide=uvM+vec2(dot(ray.xz,along),ray.y)*13./max(dot(ray.xz,outward.xz),.19);
+          float storey=farSide.y/3.35;
+          vec2 light=abs(fract(vec2(farSide.x*.36,storey))-.5);
+          float sash=(1.-smoothstep(.16,.27,light.x))*(1.-smoothstep(.18,.39,light.y));
+          float wall=smoothstep(-.13,.14,storey);
+          float stripe=1.-smoothstep(.04,.13,abs(storey-1.));
+          float value=mix(.47,.16+.14*tone-.16*sash+.27*stripe,wall);
+          vec3 street=mix(vec3(.78,.69,.57),skyLight,.37)*value;
+          reflected=mix(reflected,street,(1.-sky)*clarity);
+        }
+        reflected*=1.-.91*night*(1.-sky);
+        if(shopGlass){
+          float sheen=.19+.47*pow(1.-min(angle,1.),3.);
+          #ifdef SHOP_PLATE
+            // The displays have real stock behind the plate.
+            outgoingLight=reflected;
+            diffuseColor.a=sheen;
+          #else
+            // Most doors open on an unmodelled room. The glass needs a
+            // dark interior even when the leaf swings away from its jamb.
+            outgoingLight=mix(outgoingLight*.14,reflected,sheen);
+          #endif
+        }else{
+          vec2 room=uvM+vec2(dot(eye.xz,along),eye.y)*1.6/max(.32,angle)+wave*.058;
+          float strip=step(.93,fract(room.x*.63));
+          float blind=smoothstep(.41,.47,fract(room.y*.31));
+          float lamp=grain(floor(room*vec2(.31,.31)));
+          vec3 inside=mix(vec3(.013,.018,.019),vec3(.14,.089,.043),lamp*blind)*(1.-strip*.82);
+          inside*=1.-.92*night;
+          float sheen=.18+.47*pow(1.-angle,2.)+(.185*tilt.x+.099*draw+.054*bow)*clarity;
+          outgoingLight=mix(inside,reflected,sheen)+.24*outgoingLight;
+          if(glazed){
+            outgoingLight*=mix(vec3(.88,1.,.97),vec3(1.04,1.01,.94),cut);
+            vec2 margin=.5-abs(fract(coord)-.5);
+            outgoingLight*=1.-.31*clarity*(1.-smoothstep(.0,.084,min(margin.x,margin.y)));
+          }
         }
       }
+      #ifndef SHOP_PLATE
       if(exterior && face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
         vec3 gaze=normalize(cameraPosition-site);
         float ripples=.08*sin(survey.z*21.+survey.x*4.)+.04*sin(survey.x*14.-survey.z*11.);
         float fresnel=pow(clamp(1.-gaze.y+ripples,0.,1.),3.);
         outgoingLight=mix(vec3(.043,.092,.078),skyLight,fresnel)*(.74+.32*mottled(survey.xz*vec2(.47,4.)));
       }
+      #endif
     #endif
     outgoingLight*=weather;
     #ifdef CLEAR_QUARRY
@@ -384,6 +422,23 @@ export function daylight(scene,air,renderer,staged,initial){
   const levelDepth=depth.clone()
   levelDepth.defines={LEVEL:1}
   levelDepth.onBeforeCompile=bind
+  // Open mouldings and canvas cast from both sides. At a grazing angle
+  // neighbouring shadow texels can otherwise stripe the face itself.
+  const biased=new WeakMap()
+  function reliefDepth(base){
+    if(!biased.has(base)){
+      const material=base.clone()
+      material.defines=base.defines
+      material.onBeforeCompile=shader=>{
+        bind(shader)
+        shader.fragmentShader=shader.fragmentShader.replace('packDepthToRGBA( fragCoordZ )',
+          'packDepthToRGBA(min(1.,fragCoordZ+min(.00035,.8*fwidth(fragCoordZ))))')
+      }
+      base.addEventListener('dispose',()=>material.dispose())
+      biased.set(base,material)
+    }
+    return biased.get(base)
+  }
   const cutouts=new WeakMap(),fixed=new WeakMap()
   // Rigid workshop boxes have a single quad per face. Limit their colour
   // draw to three quads and restore the shared index for shadow passes.
@@ -421,7 +476,10 @@ export function daylight(scene,air,renderer,staged,initial){
         o.material.addEventListener('dispose',()=>leafDepth.dispose())
       }
       o.customDepthMaterial=cutouts.get(o.material)
-    }else o.customDepthMaterial=o.userData.level?levelDepth:depth
+    }else{
+      const base=o.userData.level?levelDepth:depth
+      o.customDepthMaterial=o.userData.relief?reliefDepth(base):base
+    }
     if(o.material.defines?.BOX&&!o.material.defines.PROFILE&&o.geometry.type!=='Spandrel'&&o.userData.level&&o.userData.levels){
       o.onBeforeRender=boxFaces
       o.onAfterRender=allFaces

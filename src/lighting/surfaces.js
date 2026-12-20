@@ -57,7 +57,9 @@ const capture=`
     #elif defined(ACTOR)
       gl_FragColor=vec4(vColor,0.);
     #elif defined(DOOR)
-      gl_FragColor=vec4(vColor,1.-.25*doorGlass);
+      // Distinguish moving door glass (.625) from flat glass boxes
+      // (.75) and the sash sheets (.5) in the shared lighting pass.
+      gl_FragColor=vec4(vColor,1.-.375*doorGlass);
     #elif defined(PANE)
       gl_FragColor=vec4(vColor,.5);
       faceData.xyz=vPane;

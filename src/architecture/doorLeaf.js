@@ -41,8 +41,12 @@ export function doorLeaf(kind,reverse=false){
     band(bead,step,paint(1.07),paint(.84))
     band(step,groove,paint(.78),paint(.37))
     if(glazed){
-      band(groove,ring(.037,0),iron)
-      quad(...ring(.037,0),glass,sky)
+      // A ground edge picks up light at a different angle from the
+      // plate. Keep both in the moving leaf, inside the glazing bead.
+      const edge=ring(.037,0),plate=ring(.059,.006)
+      band(groove,edge,iron)
+      band(edge,plate,sky,glass)
+      quad(...plate,glass,sky)
     }else{
       const field=ring(.068,.022)
       band(groove,field,paint(.64),paint(.96))
