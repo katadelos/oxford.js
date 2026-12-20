@@ -28,12 +28,16 @@ const matrix=new T.Matrix4(),identity=new T.Matrix4(),point=new T.Vector3()
 const bounds=new T.Box3(),blockBounds=new T.Box3(),center=new T.Vector3(),half=new T.Vector3()
 // Every detail band ends a block. Extend the index only as a closer
 // view needs the next band, leaving unseen fittings in their packed form.
-function extendRuns(mesh,parts){
-  const {geometry,instanceMatrix}=mesh
+function extendRuns(mesh,parts,geometry){
+  const {instanceMatrix}=mesh
   if(!geometry.boundingBox)geometry.computeBoundingBox()
   geometry.boundingBox.getCenter(center)
   geometry.boundingBox.getSize(half).multiplyScalar(.5)
-  const size=geometry.type==='ExtrudeGeometry'?4:48
+  // A single profiled frame can cost more than a dozen boxes. Break at
+  // gaps between frontages and keep the coarse index over eight runs.
+  const profiled=geometry.type==='WindowFrame'||geometry.type==='Doorcase'||geometry.type==='DoorLeaf'
+  const size=geometry.type==='ExtrudeGeometry'?4:profiled?8:48
+  const minimum=profiled?1:8
   // Most shapes are centred and already in world space. Read their
   // compact affine columns directly, including the translation.
   const direct=mesh.matrixWorld.equals(identity)&&center.lengthSq()===0
@@ -55,7 +59,7 @@ function extendRuns(mesh,parts){
           point.copy(center).applyMatrix4(matrix)
         }
         const {x,y,z}=point
-        if(end-first>=8&&bounds.distanceToPoint(point)>4)break
+        if(end-first>=minimum&&bounds.distanceToPoint(point)>4)break
         const w=half.x*Math.abs(m[a])+half.y*Math.abs(m[b])+half.z*Math.abs(m[c])
         const h=half.x*Math.abs(m[a+1])+half.y*Math.abs(m[b+1])+half.z*Math.abs(m[c+1])
         const d=half.x*Math.abs(m[a+2])+half.y*Math.abs(m[b+2])+half.z*Math.abs(m[c+2])
@@ -121,6 +125,7 @@ export function tapered(source){
 // draws use these buffers. Lamp and sun passes retain all original casters.
 export function visibleInstances(scene){
   const streams=new Set()
+  const moving=[]
   // A travelling sun map uploads the original workshop instances as well
   // as the shared colour streams. Retire cold GPU copies and run bounds
   // gradually, keeping the survey arrays for the return trip.
@@ -157,12 +162,12 @@ export function visibleInstances(scene){
   // Materials, survey frames and fixture attributes are final by this point.
   // Size buffers from their own group, especially the many sparse road shapes.
   const groups=new Map()
-  function register(mesh){
+  function register(mesh,geometry=mesh.geometry){
     // Fixture geometry wraps the same vertices with a separate attribute.
-    const shape=mesh.geometry.attributes.position.id
+    const shape=geometry.attributes.position.id
     for(let p=mesh.parent;p;p=p.parent)if(p.isLOD)return
     mesh.instanceMatrix.onUpload(uploaded)
-    const sides=taperSides(mesh.geometry)
+    const sides=taperSides(geometry)
     const transform=mesh.matrixWorld.equals(identity)?'':mesh.matrixWorld.elements.join(',')
     const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:shape)+':'+transform
     let group=groups.get(key)
@@ -174,32 +179,31 @@ export function visibleInstances(scene){
     group.batches++
     return group
   }
-  function remove(item){
+  function remove(item,group=item.stream){
     visited.delete(item)
-    const group=item.stream
     group.count-=item.mesh.instanceMatrix.count
     if(--group.batches)return
     groups.delete(group.key)
     for(const stream of group.slots){
       if(!stream)continue
       streams.delete(stream)
-      const {mesh}=stream
+      const {mesh,shape}=stream
       mesh.removeFromParent()
       mesh.dispose()
-      if(group.sides)mesh.geometry.dispose()
-      else disposeInstanceShape(mesh.geometry)
+      if(group.sides)shape.dispose()
+      else disposeInstanceShape(shape)
     }
   }
   let frame=0
-  function allocate(source,sides,n){
+  function allocate(source,sides,n,geometry){
     const shape=sides?new T.CylinderGeometry(1,1,1,sides):new T.BufferGeometry()
     let material=source.material
     if(sides){
       shape.setAttribute('radii',new T.InstancedBufferAttribute(new Float32Array(2*n),2))
       material=tapered(material)
     }else{
-      shape.setIndex(source.geometry.index)
-      for(const [name,attr] of Object.entries(source.geometry.attributes)){
+      shape.setIndex(geometry.index)
+      for(const [name,attr] of Object.entries(geometry.attributes)){
         shape.setAttribute(name,name==='fixture'?new T.InstancedBufferAttribute(new Float32Array(n),1):attr)
       }
     }
@@ -220,11 +224,11 @@ export function visibleInstances(scene){
     if(shape.attributes.fixture)buffers.push(shape.attributes.fixture)
     if(sides)buffers.push(shape.attributes.radii)
     for(const attr of buffers)attr.setUsage(T.DynamicDrawUsage)
-    return {mesh,buffers,dirty:n,end:0}
+    return {mesh,shape,buffers,dirty:n,end:0}
   }
-  function find(item){
+  function find(item,group){
     const source=item.mesh
-    const {slots,count,batches,sides}=item.stream
+    const {slots,count,batches,sides}=group
     if(batches<3)return null
     const {x,z}=item.sphere.center
     // Split dense streets across a few buffers. A single shop entering
@@ -237,7 +241,7 @@ export function visibleInstances(scene){
     for(;;tile+=4){
       let stream=slots[tile]
       if(!stream){
-        stream=allocate(source,sides,capacity)
+        stream=allocate(source,sides,capacity,group===item.stream?item.shape:source.geometry)
         slots[tile]=stream
         streams.add(stream)
       }
@@ -276,17 +280,30 @@ export function visibleInstances(scene){
     }
   }
   function add(item,view,walls,eye){
-    const stream=find(item)
-    if(!stream)return
     const source=item.mesh
+    const distant=item.farStream&&source.geometry!==item.shape
+    const stream=find(item,distant?item.farStream:item.stream)
+    if(!stream)return
     source.visible=false
-    if(!item.edges&&!walls){
+    // One draw for each frame style. Keep the full section if any part
+    // of the visible row is close enough for the bevels to resolve.
+    if(item.shape.type==='WindowFrame'){
+      if(source.geometry===item.shape)stream.mesh.geometry=stream.shape
+      else if(!stream.mesh.count)stream.mesh.geometry=source.geometry
+    }
+    // Moving hinges keep one contiguous range for direct updates. The
+    // shared distant silhouette needs no runs of detailed geometry.
+    if(source.bindInstances){
+      source.bindInstances(stream.mesh,stream.mesh.count)
+      moving.push(source)
+    }
+    if(source.bindInstances||distant||!item.edges&&!walls){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}
       append(stream,source,item.prefix)
       return
     }
     const parts=item.parts??=[]
-    if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts)
+    if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts,item.shape)
     let edges=item.edges,stop=0
     for(let i=0;i<parts.length;){
       if(i===stop)edges=item.edges
@@ -312,6 +329,8 @@ export function visibleInstances(scene){
     }
   }
   function clear(casting){
+    for(const source of moving)source.bindInstances(null,0)
+    moving.length=0
     // Only colour passes write the streams. A sun refresh in between
     // leaves the previous offsets intact for the next colour pass.
     if(!casting)frame++

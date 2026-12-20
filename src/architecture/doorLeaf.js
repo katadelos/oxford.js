@@ -137,3 +137,8 @@ export function doorLeaf(kind,reverse=false){
   geometry.computeVertexNormals()
   return geometry
 }
+
+// The painted silhouette closes distant openings without drawing a street
+// of individual panels, letter plates and knobs. Same origin as the hinge.
+export const distantLeaf=new T.PlaneGeometry(1,1).translate(.5,.5,.03)
+distantLeaf.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(12).fill(.82),3))

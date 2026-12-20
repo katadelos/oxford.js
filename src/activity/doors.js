@@ -42,7 +42,9 @@ export function buildingDoors(s){
     const origin=new T.Vector3(door.x,door.y-door.h/2,door.z).applyMatrix4(parent.matrixWorld)
     const normal=new T.Vector3(door.s,0,door.c).transformDirection(parent.matrixWorld)
     const {kind}=door.color
-    const key=kind+'/'+Math.floor(origin.x/152)+'/'+Math.floor(origin.z/152)
+    // Visibility is decided per street, then all visible streets share a
+    // draw per leaf type. Keep the near detail local even on dense rows.
+    const key=kind+'/'+Math.floor(origin.x/32)+'/'+Math.floor(origin.z/32)
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push({origin,normal,door})
   }
@@ -53,10 +55,19 @@ export function buildingDoors(s){
     const leaves=new T.InstancedMesh(shapes.get(kind),material,group.length)
     leaves.instanceMatrix.setUsage(T.DynamicDrawUsage)
     leaves.userData.level=true
+    leaves.userData.levels=[{range:380,count:group.length}]
     leaves.receiveShadow=true
+    // A stationary camera reuses its previous visibility selection. Write
+    // an opening door through to that selection without rebuilding the row.
+    let visible,offset
+    leaves.bindInstances=(target,first)=>{visible=target;offset=first}
     function move(i,pose){
       leaves.setMatrixAt(i,pose)
       leaves.instanceMatrix.needsUpdate=true
+      if(!visible)return
+      visible.setMatrixAt(offset+i,pose)
+      visible.instanceMatrix.addUpdateRange((offset+i)*16,16)
+      visible.instanceMatrix.needsUpdate=true
     }
     let low=Infinity,high=-Infinity,radius=0,reach=0
     group.forEach(({origin,normal,door},i)=>{

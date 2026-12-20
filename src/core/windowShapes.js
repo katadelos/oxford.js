@@ -2,6 +2,10 @@ import {section} from '../architecture/profiles.js'
 import {tracery} from '../architecture/tracery.js'
 import * as T from 'three'
 
+export function equalSashes(kind,width,rows){
+  return kind==='sash'&&width!==undefined&&rows%2===0
+}
+
 // Weathered top, a short nose and the throat that breaks water running
 // back along the underside. The outer edge projects 70 mm past the wall.
 export function sillShape(){
@@ -26,7 +30,7 @@ export function sillShape(){
 // Measured apertures use full-size sections before normalising for instancing.
 // A whole frame shares one instance, including the narrowest glazing bars.
 // The faces are open at the back, against the glass or the masonry reveal.
-export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight,pattern},part){
+export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight,pattern},part,distant=false){
   const glass=part==='glass'
   const fan=kind==='fan',sash=kind==='sash'||fan,casement=kind==='casement'
   const wood=sash||casement||kind==='fixed'
@@ -46,7 +50,10 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
   function mould(path,width,back,front,bevel){
     if(part!=='frame')return
     const r=width*.5,b=Math.min(r*.78,bevel)
-    const profile=[[-r,back],[-r,front-b],[b-r,front],[r-b,front],[r,front-b],[r,back]]
+    // Once the chamfer is subpixel, retain the full opening, returns,
+    // meeting rails and tracery, using a square section for each moulding.
+    const profile=distant?[[-r,back],[-r,front],[r,front],[r,back]]:
+      [[-r,back],[-r,front-b],[b-r,front],[r-b,front],[r,front-b],[r,back]]
     section(path,profile,quad)
   }
   const upright=(x,y,t,...args)=>mould([[x,y],[x,t]],...args)
@@ -56,7 +63,10 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
     quad([x,y,z],[r,y,z],[r,t,z],[x,t,z])
     uv.push(0,offset,cols,offset,cols,offset+high,0,offset+high)
   }
-  if(wood){
+  if(glass&&equalSashes(kind,width,rows)){
+    sheet(L,B,R,0,-.13,n,rows/2)
+    sheet(L,0,R,Tp,-.081,n,rows/2,rows/2)
+  }else if(wood){
     if(fan){
       const crown=[],h=height-H
       for(let i=0;i<=24;i++){
@@ -77,7 +87,7 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
     // the outside channel. Its bottom rail overlaps the inner meeting rail.
     for(const k of [-1,1]){
       upright(k*(R-.019),B,Tp,.044,-.145,-.023,.005)
-      upright(k*(R-.043),B,Tp,.014,-.117,-.045,.004)
+      if(!distant)upright(k*(R-.043),B,Tp,.014,-.117,-.045,.004)
     }
     rail(Tp-.018,L,R,.042,-.145,-.019,.006)
     rail(B+.017,L,R,.038,-.145,-.028,.008)
@@ -95,13 +105,13 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
       const low=Math.floor(rows/2),meeting=B+.035+(H-.07)*low/rows
       leaf(L+.046,R-.046,B+.033,meeting+.025,-.13,n,low,0,.047,.076)
       leaf(L+.046,R-.046,meeting-.025,Tp-.036,-.081,n,rows-low,low,.046,.046)
-      rail(meeting-.022,L+.046,R-.046,.014,-.072,-.047,.004)
+      if(!distant)rail(meeting-.022,L+.046,R-.046,.014,-.072,-.047,.004)
     }else{
       const count=casement?(n>=4&&n%2===0?n/2:n):1,pitch=(W-.092)/count
       for(let i=0;i<count;i++){
         const x=L+.046+pitch*i
         leaf(x,x+pitch,B+.033,Tp-.036,-.085,n/count,rows,i*rows,.046,.056)
-        if(casement)for(const y of [B+.21,Tp-.21]){
+        if(casement&&!distant)for(const y of [B+.21,Tp-.21]){
           const u=i%2?x+pitch-.014:x+.014
           upright(u,y-.043,y+.043,.014,-.061,-.042,.004)
         }

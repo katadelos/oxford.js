@@ -1,3 +1,5 @@
+import {distantLeaf} from '../architecture/doorLeaf.js'
+import {windowShape} from './windowShapes.js'
 import {buildingChunks} from './chunks.js'
 import * as T from 'three'
 import {mobile} from './device.js'
@@ -51,6 +53,14 @@ export function sceneDetail(scene,surfaces,deposits){
   // A source shape can reference an entire decoded street packet.
   // Its optional close-up mesh must share the lifetime of that shape.
   const curves=new WeakMap()
+  const profiles=new WeakMap()
+  function distantFrame(shape){
+    if(profiles.has(shape))return profiles.get(shape)
+    const frame=windowShape(shape.userData.joinery,'frame',true)
+    shape.addEventListener('dispose',()=>frame.dispose())
+    profiles.set(shape,frame)
+    return frame
+  }
   function fineShape(geometry){
     const {type,parameters}=geometry
     if(type!=='CylinderGeometry'&&type!=='SphereGeometry')return
@@ -109,7 +119,8 @@ export function sceneDetail(scene,surfaces,deposits){
         front=new T.Plane(new T.Vector3(0,0,1)).applyMatrix4(mesh.matrixWorld)
       const plant=mesh.userData.plant||mesh.userData.field
       const stream=levels&&!plant&&boxes.register(mesh)
-      register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,plant,edges:0,shape:mesh.geometry,fine:levels&&fineShape(mesh.geometry)})
+      const farStream=stream&&mesh.geometry.type==='DoorLeaf'&&boxes.register(mesh,distantLeaf)
+      register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,farStream,plant,edges:0,shape:mesh.geometry,fine:levels&&fineShape(mesh.geometry)})
     }
   }
   function* attach(root,pending,roof){
@@ -208,6 +219,7 @@ export function sceneDetail(scene,surfaces,deposits){
       for(const item of cell.items){
         signs.delete(item)
         if(item.stream)boxes.remove(item)
+        if(item.farStream)boxes.remove(item,item.farStream)
       }
     }
     streets.delete(root)
@@ -500,6 +512,8 @@ export function sceneDetail(scene,surfaces,deposits){
             while(i>=0&&levels[i].range<distance)i--
             if(i<0)continue
             mesh.count=levels[i].count
+            if(item.farStream)mesh.geometry=perspective&&distance>42?distantLeaf:item.shape
+            if(item.shape.type==='WindowFrame')mesh.geometry=perspective&&distance>42?distantFrame(item.shape):item.shape
             if(item.fine)mesh.geometry=range>1&&distance<22?item.fine:item.shape
           }else if(distance>=135)continue
         }
@@ -510,7 +524,8 @@ export function sceneDetail(scene,surfaces,deposits){
         if(item.plant&&near)plants.add(item,camera,view,cull&&walls,radius)
         if(item.stream){
           boxes.touch(item)
-          if(near&&mesh.geometry===item.shape)boxes.add(item,view,cull&&walls,eye)
+          if(near&&(mesh.geometry===item.shape||item.farStream||item.shape.type==='WindowFrame'))
+            boxes.add(item,view,cull&&walls,eye)
         }
         if(mesh.visible)pass?.include(mesh,item.stream)
       }

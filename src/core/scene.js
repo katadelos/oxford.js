@@ -4,7 +4,7 @@ import {leafMaterial} from '../activity/doors.js'
 import {fabric as wallFabric} from '../architecture/materials.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
-import {sillShape,windowShape} from './windowShapes.js'
+import {equalSashes,sillShape,windowShape} from './windowShapes.js'
 import {lazyTexture} from './lazyTextures.js'
 import {spatialIndex,rectangleAt} from './spatial.js'
 import {mobile} from './device.js'
@@ -182,7 +182,13 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // Only stand proud where no masonry leaf could take a cut, e.g. a
     // thin bay return. Keep all parts in the same plane in that case.
     const offset=recessed?0:.14+Math.max(0,depth??0)
-    place('glass/'+head+divisions,()=>windowShape(color,'glass'),x+s*offset,y,z+c*offset,w,h,.16,glass,a)
+    // Equal sashes meet at mid-height. Fit the glass to the rebates,
+    // sharing the two offset sheets across every opening of this division.
+    // The separately measured stiles and rails keep their full sections.
+    const equal=equalSashes(kind,color.width,rows)
+    const pane=(equal||kind==='square'?kind:head)+divisions
+    const gw=equal?w-.16:w,gh=equal?h-.144:h
+    place('glass/'+pane,()=>windowShape(color,'glass'),x+s*offset,y,z+c*offset,gw,gh,.16,glass,a)
     place('frame/'+style,()=>windowShape(color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,trim,a)
     if(recessed&&(rise||kind==='segmental'))
       place('spandrel/'+head,()=>windowShape(color,'spandrel'),x,y,z,w,h,.16,color.wall??stone??sill,a)
