@@ -1,4 +1,5 @@
 import {streets} from '../survey/plan.js'
+import {stationMouth} from '../survey/canalSurvey.js'
 import {broad,newWalk,world} from '../survey/southRoads.js'
 import {spatialIndex} from '../core/spatial.js'
 
@@ -24,7 +25,7 @@ function network(){
   // The station drive and Botley Road share a paved mouth east of the
   // retaining wall. A westbound cab turns across it before the two
   // surveyed centrelines meet at the acute, city-facing end.
-  const stationTurn=[[[-470,243],[-470,248.2]],6]
+  const stationTurn=[[stationMouth,[stationMouth[0],247.1]],6]
   for(const [line,maxWidth,,sections] of [...streets,stationTurn]){
     // Christ Church Meadow's two broad walks are pedestrian avenues.
     if(maxWidth<4.8||[broad,newWalk].some(([[u,v]])=>Math.hypot(u-line[0][0],v-line[0][1])<.1))continue

@@ -380,7 +380,7 @@ export function* radcliffeCamera(s,x,z,angle){
     if(i%2===0)yield
     yaw=i*bay
     const f=placed(m,0,0,yaw,0)
-    for(const k of sides)perimeter.push(world(...f.point(k*(i%2?2.96:3.04),i%2?14.82:15.24)))
+    for(const k of sides)perimeter.push(world(...f.survey(k*(i%2?2.96:3.04),i%2?14.82:15.24)))
     basement(f,i)
     order(f,i)
     if(i%2){

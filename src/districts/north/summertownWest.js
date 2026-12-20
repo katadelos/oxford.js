@@ -466,7 +466,7 @@ function village(g){
   }
   corner.cyl(0,6.59,.16,.52,.52,.17,trim,16,0,pi/2)
   corner.cyl(0,6.59,.26,.37,.37,.11,iron,16,0,pi/2)
-  plant(g,corner.point(-4.31,1.32),6.29)
+  plant(g,corner.survey(-4.31,1.32),6.29)
   houses(g,'cottage',[
     // Western South Parade, first gardens and the low wall at the drive.
     [-410,-2576,-395,-2583.97,9.31,3,0,16],[-394,-2584,-383,-2590,8,2,0,13],

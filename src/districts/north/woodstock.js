@@ -256,8 +256,8 @@ function church(g){
     rail.box(-k*3.74,1.53,0,.796,.159,.8,dress)
     rail.obstacle(0,0,7.71,.46)
   }
-  const [u,v]=west.point(0,4.51)
-  g.box(u,.009,v,2.84,.091,5.27,'#b8a58b',.385-pi/2)
+  const [u,v]=west.survey(0,4.51)
+  g.box(u,.009,v,2.84,.091,5.27,'#b8a58b',west.yaw)
   for(const k of sides){
     west.box(k*4.71,4.78,.225,.823,11.54,1.45,ash)
     west.box(k*4.71,10.47,.31,.914,.27,1.5,trim,0,0,.47)
