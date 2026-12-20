@@ -30,7 +30,7 @@ function colour(tint){
   }
   return c
 }
-function unitBox(){
+export function unitBox(){
   // Positive faces first. The street shader can select the visible
   // member of each opposing pair without submitting the other three.
   const shape=new T.BoxGeometry(),index=shape.index.array
