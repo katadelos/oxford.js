@@ -388,11 +388,14 @@ export function sceneDetail(scene,surfaces,deposits){
     // FogExp2 transmits less than one part in 1024 at this depth.
     // Clip the selection frustum before touching terrain buffers. Keep
     // the projection and atmospheric shading of the actual camera intact.
-    if(near&&range>=1&&scene.fog.density*far>2.65){
+    // Fog clipping, the predicted view cone and eye-to-wall occlusion
+    // assume converging rays. Survey elevations use parallel projection.
+    const perspective=!camera.isOrthographicCamera
+    if(perspective&&near&&range>=1&&scene.fog.density*far>2.65){
       far=Math.ceil(2.65/scene.fog.density/64)*64
       clip.elements[10]=-(far+camera.near)/(far-camera.near)
       clip.elements[14]=-2*far*camera.near/(far-camera.near)
-    }else if(mobile&&near&&range<1&&moved&&far<28000){
+    }else if(perspective&&mobile&&near&&range<1&&moved&&far<28000){
       // Fast's fog horizon moves with altitude. Cull to the outer edge
       // of a band so a small climb can reuse the same visible streets.
       // The camera and rendered fog retain their exact distances.
@@ -413,7 +416,7 @@ export function sceneDetail(scene,surfaces,deposits){
     const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
-      setView(camera,diagonal,moved&&near>0,same,far)
+      setView(camera,diagonal,perspective&&moved&&near>0,same,far)
       lens.copy(clip)
     }
     prior.copy(eye)
@@ -422,7 +425,7 @@ export function sceneDetail(scene,surfaces,deposits){
     // A distant wall can only improve rejection. Index nearby streets
     // with a margin for walking, and skip the index above roof height.
     // Extending the world in flight should never scan every Oxford wall.
-    const street=near&&eye.y-heightAt(eye.x,eye.z)<32
+    const street=perspective&&near&&eye.y-heightAt(eye.x,eye.z)<32
     const rebuild=street&&(!walls||wallOrigin.distanceToSquared(eye)>wallTravel**2)
     if(rebuild){
       wallOrigin.copy(eye)

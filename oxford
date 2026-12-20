@@ -44,7 +44,7 @@ def parser():
         p.set_defaults(building=None, place=None, changed=False)
         if op != "iterate":
             group.add_argument("--place", help="viewpoint name or URL fragment")
-            group.add_argument("--building", "--footprint", help="outline index or landmark viewpoint")
+            group.add_argument("--building", "--footprint", help="authored building ID, outline index or landmark viewpoint")
         group.add_argument("--module", help="source path or unique suffix, e.g. west/botleySouth")
         if op != "iterate":
             group.add_argument("--changed", action="store_true", help="scope to edited model modules")
@@ -69,7 +69,7 @@ def parser():
         if op in ("measure", "render"):
             p.add_argument("--level", type=int, default=20)
             p.add_argument("--offline", action="store_true", help="only use cached references")
-            p.add_argument("--views", nargs="+", help="space or comma separated camera choices")
+            p.add_argument("--views", nargs="+", help="space or comma separated camera choices" if op == "measure" else "street, reverse, elevation, detail, oblique, plan, os, plots")
             p.add_argument("-o", "--out", type=Path, help="contact sheet file or measurement directory")
         if op in ("measure", "evidence"):
             p.add_argument("--refresh", action="store_true")
@@ -78,6 +78,9 @@ def parser():
             p.add_argument("--lidar-dir", type=Path, help="local directory containing dsm.tif and dtm.tif")
             p.add_argument("--earth", action="store_true", help="also render Earth views (AZ:PITCH)")
         if op == "render":
+            p.add_argument("--touch", action="store_true", help="use the touch device geometry budget")
+            p.add_argument("--elevation", help="named face for street, elevation or detail views")
+            p.add_argument("--part", help="opening or component ID for the detail view")
             p.add_argument("--overlay", help="additional OS or footprints views")
             p.add_argument("--size", type=int, nargs=2, default=[720, 480], metavar=("W", "H"))
             p.add_argument("--columns", type=int, default=2)

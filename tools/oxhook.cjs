@@ -1,7 +1,7 @@
 // Pause the local source build at the survey or render boundary. These
 // hooks also work in a git archive without changing that revision's app.
 module.exports=function hook(source,survey,agent=survey){
-  const marker=survey?'const clearField=':'linkedView()\nif(review)'
+  const marker=survey?'const clearField=':'\nlinkedView()\n'
   if(!source.includes(marker))throw Error('Missing scene hook in src/app.js: '+marker)
   if(survey){
     // Route clearance needs the train. Keep only the static roots from
@@ -18,6 +18,6 @@ module.exports=function hook(source,survey,agent=survey){
       .replace(train,'').replace(marker,train+';scene.children=roots;'+marker)
   }
   const api=survey?(agent?'parts:oxParts,':'')+'lint:review.survey(scene,walkingRoutes(),places,elevation)':
-    'T,scene,renderer,updateDetail,shadows,vegetation,flow,air,patron'
+    'T,scene,renderer,updateDetail,shadows,vegetation,flow,air,patron,deposits,display,shadowView'
   return source.replace(marker,'globalThis.ox={places,world,grid,angle,elevation,'+api+'};await new Promise(()=>{});\n'+marker)
 }

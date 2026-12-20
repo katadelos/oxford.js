@@ -3,8 +3,10 @@
 module.exports=function instrument(path,source,replay=false){
   const original=source
   if(path.endsWith('/core/scene.js')){
-    source=source.replace('const bandIndex=detail(m)',
-      'if(!Number.isFinite(m[0]+m[1]+m[2]+m[4]+m[5]+m[6]+m[8]+m[9]+m[10]+m[12]+m[13]+m[14])) oxTrace.invalid(key,x,z);const bandIndex=detail(m)')
+    const matrix='const m=transform.elements,x=m[12],z=m[14]'
+    if(!source.includes(matrix))throw Error('Missing workshop transform hook')
+    source=source.replace(matrix,matrix+';oxTrace.check(key,m,x,z)')
+      .replace('const api={','const api={describe:item=>oxTrace.describe(scene,item),')
   }
   source=source.replace(/\b((?:\w+\.)?footprints)\.push\((?!\.\.\.)/g,'oxTrace.record($1,')
   for(const match of original.matchAll(/^export const (\w+(?:Roads|Paths)|marstonLink|streets)\s*=\s*\[/gm)){

@@ -57,6 +57,15 @@ def polygons(data):
             yield idx, p, owner
 
 
+def architecture(data, key):
+    matches = [b for b in data["architecture"] if b["id"] == key]
+    if len(matches) > 1:
+        raise ValueError(f"Duplicate building ID {key}")
+    if not matches and "/" in str(key):
+        raise ValueError(f"No building with ID {key}. Use inspect --at or --place to list nearby IDs.")
+    return matches[0] if matches else None
+
+
 def building(data, key):
     if str(key).isdigit():
         index = int(key)
@@ -108,7 +117,9 @@ def scope(args, data, modules=None, previous=None):
     if args.bounds:
         bounds = args.bounds
     elif args.building:
-        bounds = extent(data["outlines"][building(data, args.building)], 4)
+        model = architecture(data, args.building)
+        outline = model["outline"] if model else data["outlines"][building(data, args.building)]
+        bounds = extent(outline, 4)
     elif args.district and slug(args.district) in DISTRICTS:
         bounds = DISTRICTS[slug(args.district)]
     elif args.at or args.place or args.district:
@@ -186,8 +197,11 @@ def inventory(data, bounds, limit, exact=None):
         if points:
             water.append(dict(reach=i, samples=points))
     nearby = sorted(data["places"], key=lambda p: math.dist(focus, p[1:3]))
+    models = [m for m in data["architecture"] if valid(m["outline"]) and overlaps(bounds, extent(m["outline"]))]
+    models.sort(key=lambda m: math.dist(focus, m["origin"]))
     return dict(
         bounds=bounds,
+        buildings=[m["id"] for m in models[:limit]],
         places=[p[0] for p in nearby[:5]],
         plot_count=len(plots),
         plots=plots[:limit],

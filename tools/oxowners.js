@@ -11,7 +11,7 @@ function caller(){
   }
   // Retain both the district call and shared factory so changes to either
   // can locate affected plots. Rows in loops share a source location.
-  const primary=frames.find(f=>!['range','wall','shell','houses','terrace','works','row','south','Object.block'].includes(f.function))||frames[0]
+  const primary=frames.find(f=>!f.source.startsWith('src/architecture/')&&!['range','wall','shell','houses','terrace','works','row','south','Object.block'].includes(f.function))||frames[0]
   return primary?{...primary,frames:frames.slice(0,6)}:null
 }
 export function mark(item){sources.set(item,caller())}
@@ -26,7 +26,18 @@ export function transfer(target,item,poly){
 }
 export function projection(item){return projected.get(item)}
 export function owner(item){return sources.get(item)??null}
-export function invalid(shape,x,z){errors.push({shape,x,z,owner:caller()})}
+export function check(shape,m,x,z){
+  if(!Number.isFinite(m[0]+m[1]+m[2]+m[4]+m[5]+m[6]+m[8]+m[9]+m[10]+x+m[13]+z))
+    errors.push({shape,x,z,owner:caller()})
+}
+
+// Store records on the workshop root so reloading a district retires its
+// descriptions at the same time as its geometry, even for nested ranges.
+export function describe(scene,item){
+  item.owner=caller()
+  const list=scene.userData.architecture??=[]
+  list.push(item)
+}
 
 // Keep the closest declaration, even when another district spreads the
 // entire array into its own road list. Profiled streets retain their call site.

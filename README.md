@@ -208,6 +208,7 @@ The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for push
 ## Development
 
 - `src/app.js` assembles the scene and starts the render loop.
+- `src/architecture/` contains measured ranges, materials, windows, doors, portals, shopfronts and terraces.
 - `src/colleges/`, `src/university/` and `src/union/` contain the college models, university buildings and gardens, and Oxford Union.
 - `src/districts/` groups streets, neighbourhoods and landmarks by area. The south and west modules assemble their respective areas.
 - `src/landscape/`, `src/water/` and `src/activity/` contain terrain, planting, surfaces, waterways, people and traffic.
@@ -217,6 +218,23 @@ The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for push
 - `lib/` contains Three.js and its MIT licence.
 
 Use relative module imports for project code and `three` for Three.js. The packer follows static imports from the entry point.
+
+### Measured frontages
+
+`./oxford inspect --place balliol-college` lists nearby building IDs. An ID selects the same range across edits. Its description includes source notes, dimensions, elevations, openings and fittings. Use the elevation and part IDs to frame a detail. Comparison views use the same camera on both revisions.
+
+```sh
+./oxford inspect --building high-street/104
+./oxford lint --building jericho/cranham-terrace/north --kind architecture
+./oxford render --building balliol/butterfield/chapel --elevation east --part east-window \
+  --views elevation,detail --touch --compare HEAD -o /tmp/chapel.png
+./oxford render --building broad-street/balliol-cab-stand --elevation east --part entry \
+  --views street,detail -o /tmp/cab-stand.png
+```
+
+Use `building(frame, spec)` for a surveyed range. Give it a stable ID, date, source and any inferred details. Each `elevation` uses its own outward-facing frame in metres. Positive x runs right as seen from outside, positive z faces the street. Set `skin: true` where the elevation supplies the wall facing. Use `opening` for the full aperture including its head, `door` for a leaf measured from its sill with an optional fixed fanlight, and `course` for bands that stop at openings. Assign fabric with `material(role, tint)`.
+
+See `src/colleges/balliol.js` for tracery and vaulted passages, `src/districts/central/orielFronts.js` for shops and lodging entrances, `src/districts/west/jerichoCourts.js` for paired houses, and `src/districts/broad/balliolCabStand.js` for a small structure with canted corners.
 
 ## Earth references
 

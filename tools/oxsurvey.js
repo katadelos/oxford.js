@@ -3,6 +3,7 @@ import {reaches,nearestBank} from '../src/water/valley.js'
 import {grid,world} from '../src/survey/southRoads.js'
 import {heightAt} from '../src/landscape/terrain.js'
 import {spatialIndex} from '../src/core/spatial.js'
+import {architectureSurvey} from './oxarchitecture.js'
 import {owner,errors} from './oxowners.js'
 
 const round=n=>Math.round(n*100)/100
@@ -107,5 +108,5 @@ export function agentSurvey(scene,elevation){
   const roads=streets.map(([line])=>owner(line))
   // Each road sample records ground elevation relative to the 64 m datum.
   const ground=streets.map(([line])=>line.map(p=>round(heightAt(...world(...p)))))
-  return {owners:outlines.map(owner),roadOwners:roads,ground,issues,...hydrography(elevation,issues)}
+  return {architecture:architectureSurvey(scene,issues),owners:outlines.map(owner),roadOwners:roads,ground,issues,...hydrography(elevation,issues)}
 }

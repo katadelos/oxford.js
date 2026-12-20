@@ -7,6 +7,7 @@ import tempfile
 
 from oxquery import (
     DISTRICTS,
+    architecture,
     building,
     centre,
     compact,
@@ -71,7 +72,42 @@ def split(items):
     return [v.strip() for item in items or [] for v in item.split(",")]
 
 
-def render(args, data, box, commit, polygon):
+def facade_view(args, model, name):
+    faces = {face["id"]: face for face in model["elevations"]}
+    key = args.elevation or ("front" if "front" in faces else next(iter(faces), None))
+    if key not in faces:
+        raise ValueError("Choose an elevation from " + ", ".join(faces))
+    face = faces[key]
+    yaw = face["yaw"]
+    heading = -math.degrees(yaw) % 360
+    a, b = face["origin"]
+    aspect = args.size[0] / max(1, args.size[1])
+    top = face["top"]
+    if not args.elevation or key == "front":
+        top = max(top, model["eaves"] + model.get("roof", {}).get("rise", 0))
+    width = face["width"]
+    if name == "elevation":
+        return dict(mode="top", at=[a, b], heading=heading, above=top / 2, pitch=0,
+                    datum=face["datum"], span=args.span or max(width, aspect * top) * 1.12, distance=3)
+    if name == "detail":
+        items = {p["id"]: p for p in face["openings"] + face["parts"]}
+        key = args.part or next(iter(items), None)
+        if key not in items:
+            raise ValueError("Choose a detail from " + ", ".join(items))
+        item = items[key]
+        x, y = item["x"], item["y"]
+        span = args.span or max(item["width"], aspect * item["height"]) * 1.28
+        return dict(mode="top", at=[a + x * math.cos(yaw), b - x * math.sin(yaw)],
+                    datum=face["datum"], heading=heading, above=y, pitch=0, span=span, distance=2)
+    distance = max(5, min(10, width * .74, top * 1.1))
+    above = args.above if args.above is not None else 1.65
+    pitch = math.degrees(math.atan2(min(4.5, top * .4, above + distance * .32) - above, distance))
+    return dict(mode="street", at=[a + distance * math.sin(yaw), b + distance * math.cos(yaw)],
+                heading=heading if args.heading is None else args.heading, above=above,
+                pitch=pitch if args.pitch is None else args.pitch)
+
+
+def render(args, data, box, commit, polygon, model):
     at = centre(box)
     heading, pitch, above = 0, 0, 1.7
     if args.place:
@@ -87,7 +123,10 @@ def render(args, data, box, commit, polygon):
         raise ValueError("Choose a PNG, JPEG or WebP output")
     out.parent.mkdir(exist_ok=True, parents=True)
     images = {}
-    names = split(args.views) or (["street"] if args.place or args.at else ["plan"])
+    names = split(args.views) or (["elevation", "detail" if args.part else "street"] if model else
+                                 ["street"] if args.place or args.at else ["plan"])
+    if not model and (args.elevation or args.part or {"detail", "elevation"}.intersection(names)):
+        raise ValueError("Select an authored --building ID for elevation or detail views")
     if args.overlay:
         names += split([args.overlay])
     if args.compare == "earth":
@@ -110,8 +149,8 @@ def render(args, data, box, commit, polygon):
     views = []
     for name in names:
         mode = {"plan": "top", "oblique": "top", "reverse": "street", "footprints": "plots"}.get(name, name)
-        if mode not in ("street", "top", "plots", "os"):
-            raise ValueError(f"Unknown view {name}. Choose street, reverse, oblique, plan, os or plots")
+        if mode not in ("street", "top", "plots", "os", "elevation", "detail"):
+            raise ValueError(f"Unknown view {name}. Choose street, reverse, elevation, detail, oblique, plan, os or plots")
         view = dict(
             mode=mode,
             at=at,
@@ -119,7 +158,9 @@ def render(args, data, box, commit, polygon):
             weather=args.weather,
             time=float(args.time) if args.time.isdigit() else args.time,
         )
-        if mode == "street":
+        if model and name in ("elevation", "detail", "street"):
+            view.update(facade_view(args, model, name))
+        elif mode == "street":
             view.update(
                 heading=(heading + (180 if name == "reverse" else 0)) % 360,
                 above=args.above if args.above is not None else above,
@@ -138,7 +179,7 @@ def render(args, data, box, commit, polygon):
     for label, session, path in [("current", Session(), out)] + (
         [("before", Session(commit), out.with_name(out.stem + "-before" + out.suffix))] if commit else []
     ):
-        session.command("render", output=str(path), views=views, width=w, height=h, columns=args.columns)
+        session.command("render", output=str(path), views=views, width=w, height=h, columns=args.columns, touch=args.touch)
         images[label] = str(path)
     return dict(files=images, views=views)
 
@@ -206,8 +247,11 @@ def run(args):
         if op == "evidence":
             return references(args, data, box)
         x, y, X, Y = box
-        exact = building(data, args.building) if args.building else None
+        model = architecture(data, args.building) if args.building else None
+        exact = building(data, args.building) if args.building and not model else None
         polygon = data["outlines"][exact] if exact is not None else [[x, y], [X, y], [X, Y], [x, Y]]
+        if model:
+            polygon = model["outline"]
     if op == "measure":
         from oxmeasure import measure
 
@@ -222,15 +266,18 @@ def run(args):
             refresh=args.refresh,
         )
     if op == "render":
-        return render(args, data, box, commit, polygon)
+        return render(args, data, box, commit, polygon, model)
     if op == "inspect":
-        return inventory(data, box, args.limit, exact)
+        return model or inventory(data, box, args.limit, exact)
     if op == "fit":
         from oxfit import fit
 
         return fit(data, box, args.limit)
     rows = findings(data, box, modules)
     old = findings(previous, box, modules) if commit else []
+    if model:
+        rows = [r for r in rows if r.get("building", model["id"]) == model["id"]]
+        old = [r for r in old if r.get("building", model["id"]) == model["id"]]
     if op == "lint":
         if args.regressions:
             rows = regressions(rows, old)

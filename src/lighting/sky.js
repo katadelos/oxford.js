@@ -7,6 +7,11 @@ const vertexShader=`
   void main() {
     ray=position;
     vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
+    // Parallel rays see one point on the horizon across the whole sheet.
+    if(isOrthographic){
+      ray=-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
+      clip=vec4(position,1.);
+    }
     gl_Position=clip.xyww;
   }`;
 

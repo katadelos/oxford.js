@@ -47,7 +47,7 @@ async function load(kind,force=[]){
     executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']
   })
   const survey=kind==='survey',files=new Map()
-  const page=await browser.newPage({viewport:{width:800,height:480}})
+  const page=await browser.newPage({hasTouch:kind==='touch',viewport:{width:800,height:480}})
   const state={page,files,cache:new Map(),update:'full'}
   let failure
   page.on('pageerror',error=>{failure=error})
@@ -129,7 +129,7 @@ async function dispatch(req){
   if(req.op!=='lint'&&req.op!=='render')throw Error('Unknown request: '+req.op)
   if(!path.isAbsolute(req.output))throw Error('An absolute output path is required')
   const isLint=req.op==='lint'
-  let state=await load(isLint?'survey':'render',req.modules)
+  let state=await load(isLint?'survey':req.touch?'touch':'render',req.modules)
   if(isLint&&state.checkRoutes){
     if(!await state.page.evaluate(()=>window.ox.parts.routesValid())){
       await state.page.close()
@@ -192,7 +192,7 @@ server.listen(socket)
 // Runs in Chromium. Grid metres increase east/south; camera bearings
 // increase clockwise from grid north. Each shot uses the same instant.
 async function render({views,width=800,height=480,columns=1,output}){
-  const {T,scene,renderer,air,shadows,patron,places,world,grid,angle,elevation,updateDetail,flow,vegetation}=window.ox
+  const {T,scene,renderer,air,shadows,patron,display,deposits,shadowView,places,world,grid,angle,elevation,updateDetail,flow,vegetation}=window.ox
   if(!views?.length||![width,height,columns].every(n=>Number.isInteger(n)&&n>0))throw Error('Invalid image dimensions or empty view list')
   columns=Math.min(columns,views.length)
   const sheet=document.createElement('canvas')
@@ -292,24 +292,36 @@ async function render({views,width=800,height=480,columns=1,output}){
       document.getElementById('time').onchange()
       renderer.setDrawingBufferSize(width,height,1)
       const top=mode==='top',aspect=width/height,r=span/2
-      const camera=top?new T.OrthographicCamera(-r,r,r/aspect,-r/aspect,.1,28000):new T.PerspectiveCamera(fov,aspect,.07,28000)
+      const camera=top?new T.OrthographicCamera(-r,r,r/aspect,-r/aspect,.1,view.distance?view.distance+span:Math.max(340,3*span)):new T.PerspectiveCamera(fov,aspect,.07,28000)
       const ground=elevation(x,z)
-      camera.position.set(x,ground+above,z)
+      camera.position.set(x,view.datum===undefined?ground+above:view.datum+above,z)
       camera.rotation.set(pitch*rad,-(heading*rad+angle),0,'YXZ')
       if(top){
-        const distance=Math.max(140,span)
+        const distance=view.distance??Math.max(140,span)
         camera.translateZ(distance)
         // sceneDetail uses the apparent vertical field to choose its LOD.
-        camera.fov=2*Math.atan(r/aspect/distance)/rad
+        camera.fov=2*Math.atan(r/aspect/Math.max(distance,span))/rad
         camera.aspect=aspect
       }
       patron.hide()
       flow(0)
       air.update(0,x,ground,z,top?span:above,camera,null)
       vegetation(camera)
-      updateDetail(camera,true,height,1.6,true)
+      // Orthographic inspection uses forward shading. The screen-space
+      // surface pass reconstructs depth from a perspective projection.
+      const range=top?1.6:display.range
+      if(renderer.shadowMap.needsUpdate){
+        updateDetail(camera,true,height,range,air.shadowVolume())
+        renderer.render(scene,shadowView.copy(camera,false))
+      }
+      updateDetail(camera,true,height,range)
+      deposits.update(camera.position,updateDetail.nearby)
       shadows.render(camera,shadows.select(camera),[])
-      renderer.render(scene,camera)
+      if(top){
+        renderer.setClearColor(scene.fog.color)
+        renderer.render(scene,camera)
+      }
+      else display.render(scene,camera)
       g.drawImage(renderer.domElement,0,0,width,height)
     }
     g.restore()
