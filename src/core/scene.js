@@ -42,7 +42,7 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 
 // Upload lettering as pixels. Importing a canvas during a draw forces
 // WebKit to finish pending GPU work for each new sign.
-const lettering=lazyTexture('sign',(mesh,text,width,bg,fg)=>{
+const lettering=lazyTexture('sign',(mesh,text,width,bg,fg,style)=>{
   const map=mesh.material.map=new T.DataTexture()
   map.image=null
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
@@ -54,14 +54,74 @@ const lettering=lazyTexture('sign',(mesh,text,width,bg,fg)=>{
     canvas.width=width;canvas.height=64
     const g=canvas.getContext('2d',{willReadFrequently:true})
     g.fillStyle=bg;g.fillRect(0,0,width,64)
-    g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,width-8,56)
-    g.font='bold 40px Georgia';g.textAlign='center';g.fillText(text,width/2,46,width-20)
+    if(style)shopLettering(g,text,width,fg,style)
+    else{
+      g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,width-8,56)
+      g.textAlign='center'
+      const lines=String(text).split('\n'),step=56/lines.length
+      g.font='bold '+40/lines.length+'px Georgia, serif'
+      lines.forEach((line,i)=>g.fillText(line,width/2,4+(i+.75)*step,width-20))
+    }
     const {data}=g.getImageData(0,0,width,64)
     canvas.width=0
     map.image={width,height:64,data:new Uint8Array(data.buffer)}
     map.needsUpdate=true
   }
 })
+
+// Local faces stand in for signwriters' alphabets. The lettering and
+// house numbers share the same small texture as the shaded fascia.
+const alphabets={
+  roman:'bold 44px "Times New Roman", serif',
+  egyptian:'bold 41px Rockwell, "American Typewriter", Georgia, serif',
+  grotesque:'bold 42px "Arial Narrow", "Helvetica Neue", sans-serif',
+  italic:'italic bold 43px "Baskerville", Georgia, serif',
+  block:'900 44px "Arial Black", "Helvetica Neue", sans-serif'
+}
+
+function shopLettering(g,text,width,fg,{style,font,number}){
+  const gilded=style==='oak'||style==='iron'
+  const coat=g.createLinearGradient(0,0,0,64)
+  coat.addColorStop(0,'#0006')
+  coat.addColorStop(.24,'#fff1')
+  coat.addColorStop(.8,'#0000')
+  coat.addColorStop(1,'#0005')
+  g.fillStyle=coat
+  g.fillRect(0,0,width,64)
+  const leaf=g.createLinearGradient(0,12,0,52)
+  leaf.addColorStop(0,gilded?'#fff0aa':'#fff1ce')
+  leaf.addColorStop(.46,gilded?'#f4d797':'#f4e4bf')
+  leaf.addColorStop(.55,gilded?'#bc8847':'#e3cea8')
+  leaf.addColorStop(1,gilded?'#e9c481':fg)
+  g.textAlign='center'
+  g.font=alphabets[font]
+  const flank=number?Math.min(width*.19,145):0
+  const span=width-2*flank,room=span-g.measureText(text).width
+  const ends=!number&&room>90
+  g.letterSpacing=Math.min(font==='italic'?3:8,Math.max(0,(room-68)/text.length))+'px'
+  function paint(label,x,w){
+    g.fillStyle='#140e0b'
+    g.fillText(label,x+2,50,w)
+    g.fillStyle=g.strokeStyle=leaf
+    if(font==='egyptian'||font==='block'){
+      g.lineWidth=font==='egyptian'?1.2:1.8
+      g.strokeText(label,x,47,w)
+    }
+    g.fillText(label,x,47,w)
+  }
+  paint(text,width/2,span-(ends?68:20))
+  if(number){
+    g.letterSpacing='1px'
+    for(const x of [flank/2,width-flank/2])paint(number,x,flank*.74)
+  }
+  g.lineWidth=1
+  if(gilded)g.strokeRect(4.5,3.5,width-9,57)
+  if(ends)for(const x of [19,width-19]){
+    g.beginPath()
+    g.moveTo(x,22);g.lineTo(x+6,32);g.lineTo(x,42);g.lineTo(x-6,32)
+    g.closePath();g.fill()
+  }
+}
 
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
@@ -325,10 +385,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const dx=X-x,dy=Y-y,dz=Z-z
       box((x+X)/2,(y+Y)/2,(z+Z)/2,w,Math.hypot(dx,dy,dz),w,c,Math.atan2(dx,dz),0,Math.atan2(Math.hypot(dx,dz),dy))
     },
-    sign(text,x,y,z,w,h,bg,fg,ry=0){
+    sign(text,x,y,z,w,h,bg,fg,ry=0,style){
       const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
       m.userData.sign=true
-      lettering(m,text,Math.min(1024,Math.ceil(64*w/h)),bg,fg)
+      lettering(m,text,Math.min(1024,Math.ceil(64*w/h)),bg,fg,style)
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)
     },
     add(o){

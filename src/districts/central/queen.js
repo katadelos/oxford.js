@@ -1,5 +1,6 @@
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../architecture/door.js'
+import {shopBlind} from '../../architecture/shopBlind.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {face,opening,arch as archHead} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
@@ -180,13 +181,9 @@ export function queen() {
         }
         s.block((edge+jamb)/2,.449,Math.abs(edge-jamb)+.18,.898,false)
         display((edge+jamb)/2,Math.abs(edge-jamb)-.17,trade,tint)
-        if(awning)rod(edge,1.99,.95,edge,2.28,2.44,.042,iron)
       }
-      if(awning)for(let j=0;j<16;j++){
-        const p=u+width*((j+.5)/16-.5),col=i%3&&j%2?tint:cream
-        b(p,2.49,1.57,width/16,.046,1.84,col,.33)
-        b(p,2.1,2.44,width/16,.22,.047,col)
-      }
+      if(awning)shopBlind(s,{x:u,width:width-.093,tint,striped:i%3!==0,
+        head:[2.764,.846],rail:[2.309,2.44],pivot:[2.037,.925]})
     }
     if(tower){
       // H. T. Hare, 1896. The cone caps the corner oriel alone.

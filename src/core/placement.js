@@ -33,8 +33,8 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
     beam(a,y,b,A,Y,B,w,color){
       builder.beam(east(a,b),y+height,south(a,b),east(A,B),Y+height,south(A,B),w,color)
     },
-    sign(label,a,y,b,w,h,bg,fg,ry=0){
-      builder.sign(label,east(a,b),y+height,south(a,b),w,h,bg,fg,ry+yaw)
+    sign(label,a,y,b,w,h,bg,fg,ry=0,style){
+      builder.sign(label,east(a,b),y+height,south(a,b),w,h,bg,fg,ry+yaw,style)
     },
     footprint(a,b,w,d,ry=0){builder.footprint(...point(a,b),w,d,ry+yaw)},
     obstacle(a,b,w,d,ry=0){builder.obstacle(...point(a,b),w,d,ry+yaw)},
