@@ -438,12 +438,6 @@ function mews(s){
     return f
   }
 
-  // Rear of the narrow northern shops, facing Dispensary Row. The
-  // existing north street ranges stop short of Hemmings's end plot.
-  range(-27.52,122.66,-22.74,123.09,5.76,4.3,buff,2)
-  range(-22.52,123.12,-17.53,123.48,7.38,5.76,red,2)
-  range(-22.5,131.03,-18.32,131.34,5.4,3.78,stone,1)
-
   // Mount Court, south side of the mews. The angled return follows
   // the turn towards the canal bridge, leaving the cartway clear.
   range(-58.76,188.42,-49.82,190.04,5.16,5.68,buff,3,true)

@@ -1,3 +1,7 @@
+import {redLionSouth} from './redLionSouth.js'
+import {redLionFront} from './redLionFront.js'
+import {redLionYards} from './redLionYards.js'
+import {friarsEntry} from './friarsEntry.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
@@ -70,38 +74,10 @@ export function redLion(lots){
     if(h>6.9)B(0,3.21,.064,w,.163,.24,cream)
     return f
   }
-  house(100.91,56.12,101.72,63.67,7.28,7.18,3,brick,0)
-  house(101.72,63.67,102.77,70.1,5.29,6.32,2,plaster,1,tile)
-  house(102.77,70.1,104.67,79.28,3.42,6.33,3,brown,2)
-  house(104.67,79.28,111.91,82.97,4.11,6.24,3,brown,1,tile)
-  house(111.91,82.97,116.28,84.12,6.17,6.79,2,brickRed)
-  house(116.28,84.12,127.66,84.14,6.71,8.15,4,plaster,1)
-  house(127.66,84.14,138.94,79.1,6.67,6.63,4,brick,2,tile)
-  house(138.94,79.1,144.08,75.98,4.86,5.73,2,plaster,1)
-  house(144.08,75.98,153.81,71.87,6.87,6.49,4,brown,0)
-  house(153.81,71.87,165.48,67.11,8.72,6.86,4,brickRed,2)
-  house(165.48,67.11,172.92,63.63,7.11,5.83,3,brown,1,tile)
-  // South frontage of Friars Entry. Keep the narrow passage between
-  // the pairs of houses through to the yard behind Red Lion Square.
-  house(113.06,54.69,107.62,55.17,5.92,6.14,2,brick)
-  house(118.52,54.11,113.06,54.69,5.45,6.08,2,plaster,1,tile)
-  house(123.74,53.77,118.52,54.11,5.39,6.13,2,brown)
-  house(133.61,52.42,129.01,53.04,7.44,6.38,2,brick,1)
-  house(141.45,51.76,133.61,52.42,5.31,6.7,3,plaster,1)
-  house(146.95,51.24,141.45,51.76,6.23,6.19,2,brick)
-  house(151.09,50.95,146.95,51.24,6.85,5.76,2,brown,1,tile)
-  house(159.58,50.04,151.09,50.95,7.71,6.38,3,brick,1)
-  house(165.36,49.32,159.58,50.04,6.58,5.88,2,plaster)
-  house(175.72,45.88,165.36,49.32,6.2,6.14,4,brown,1)
-  house(184.82,42.85,175.72,45.88,6.47,7.28,3,brick)
-  house(109.85,66.49,110.31,75.44,4.61,4.42,3,brickRed,0,tile)
-  house(125.84,72.11,123.61,58.94,3.89,5.31,4,brown,1)
-  house(137.24,69.26,141.65,68.38,6.93,4.86,2,brick,1)
-  house(141.65,68.38,147.72,66.41,4.11,4.27,2,brown,0,tile)
-  house(163.11,77.79,171.98,73.82,8.34,6.25,3,brown,1)
-  house(171.98,73.82,181.43,71.38,9.94,6.97,3,brick,1)
-  house(173.75,61.7,184.75,59.34,8.52,5.45,4,brickRed,2)
-  house(173.6,80.18,182.63,78.84,5.51,4.58,3,brown)
+  friarsEntry()
+  redLionFront()
+  redLionYards()
+  redLionSouth()
 
   function shop(f,n,paint,name,awning=false){
     const {w,B}=f,bay=w/n
@@ -216,8 +192,6 @@ export function redLion(lots){
     f.stack(-2.31,-5.01,h+2.4)
   }
   // Long, narrow back ranges with open courts before the site amalgamations.
-  house(206.93,35.81,194.62,40.69,6.75,6.88,4,brickRed)
-  house(194.62,40.69,184.82,44.1,6.24,5.41,3,brown,2)
   house(190.21,58.83,213.47,50.49,5.52,6.54,7,brown,3)
   house(191.72,66.72,208.97,61.61,4.4,5.82,5,brick,1,tile)
   house(216.07,68.92,196.4,74.08,4.92,5.84,6,plaster,4)

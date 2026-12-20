@@ -1,7 +1,9 @@
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {run} from '../../architecture/range.js'
+import {masonry,material} from '../../architecture/materials.js'
 
 // OS 1900, Oxford Archaeology Worcester Street study, figs 8, 10, 28.
 // The 1897 junction predates the widening and the later corner shops.
@@ -131,58 +133,119 @@ function danielHouse(s){
   }
 }
 
-function dispensary(s){
-  // Jackson's Oxford Journal, 17 Feb 1894, records the 1887 dispensary.
-  // Lost elevations are inferred; the 1980s redevelopment is excluded.
-  const f=plot(s,-55.63,110.06,-37.23,111.83,12.48,8.61,3.53,brick)
-  for(const y of [.63,3.78,4.22,7.92])f.box(0,y,.05,f.w+.2,.15,.43,dress)
-  for(const x of [-7.42,-4.37,4.37,7.42]){
-    f.sash(x,2.19,1.62,1.96,stone)
-    f.arch(x,3.13,.86,dress)
-    f.sash(x,6.16,1.58,2.43)
+export function dispensary(){
+  // OS 1900, Worcester Street fig. 10. Retain the open yards between
+  // fingers of hatching north of PH, before the later continuous back line.
+  // EPW024628 looks across the market from George Street. Too oblique
+  // for opening counts. Jackson's Oxford Journal, 17 Feb 1894, dates
+  // the dispensary to 1887. The front gable and joinery are conjectural.
+  const base=run(-55.63,110.06,-37.23,111.83)
+  function range(id,p,width,depth,eaves,rise,tint,gableEnds){
+    p.w=width
+    return streetRange({id:'worcester-'+id,period:1900,
+      source:'Oxford Archaeology, Worcester Street, fig. 10 (OS 1900)',
+      inferred:'Roof forms, heights, materials, lettering and openings. PH obscures part of the yard.',
+      depth,eaves,wall:material('brick',tint),roof:{rise,cover:slate},gableEnds},p)
   }
+  function light(f,x,y,width,height,kind='sash',lights=2){
+    f.opening({id:kind+'-'+x+'-'+y,x,y,width,height,kind,lights,rows:4})
+  }
+  function drain(f,x,h){
+    f.box(0,h-.08,.145,f.w,.13,.16,iron)
+    face(f).pipe(x,h)
+  }
+  const {front:f,rear,ends}=range('dispensary',base,base.w,12.48,8.61,3.53,brick,both)
+  for(const x of [-7.42,-4.37,4.37,7.42]){
+    light(f,x,2.51,1.62,2.62,'segmental')
+    light(f,x,6.16,1.58,2.43)
+  }
+  f.door({id:'entrance',width:1.97,height:2.55,paint:'#2c4742',paired:true,fanlight:'round',fanHeight:.93})
+  light(f,0,6.25,3.25,2.03,'fixed',4)
+  const west=ends[-1],market=ends[1]
+  for(const u of [-4.46,-1.5,1.5,4.46]){
+    light(west,u,2.46,1.45,2.6,'segmental')
+    light(west,u,6.21,1.37,2.33)
+  }
+  for(const plane of [f,west,market]){
+    for(const y of [.63,3.98,4.24,7.92])plane.course({y,z:.05,height:.15,depth:.32,material:material('ashlar',dress)})
+  }
+  for(const x of [-4.73,-2.27,1.26]){
+    light(market,x,2.58,1.38,2.32,'segmental')
+    light(market,x,6.14,1.28,2.18)
+  }
+  market.door({id:'yard',x:4.39,width:1.38,height:2.29,paint:'#374842',fanlight:'square',fanHeight:.48})
+  light(market,4.39,5.18,1.22,1.81)
+  light(market,0,9.74,1.15,1.41,'segmental')
+  light(rear,-7.13,2.47,1.29,1.82)
+  light(rear,-7.13,5.96,1.29,2.04)
+  drain(rear,-8.81,8.61)
+  drain(f,8.32,8.61)
   for(const k of both){
     f.box(k*2.37,4.39,.19,.45,8.83,.55,brick)
     for(const y of [1.01,3.83,7.91,8.76])f.box(k*2.37,y,.27,.61,.21,.66,dress)
     for(let i=0;i<17;i++)f.box(k*8.92,.53+i*.457,.16,i%2?.52:.76,.35,.31,yellow)
   }
-  f.entry(0,1.97,'#2c4742')
-  f.sash(0,6.25,3.25,2.03,dress,4)
-  f.gable(0,8.57,-2.78,6.22,3.99,5.14,brick,Math.PI/2)
+  f.gable(0,8.57,-2.78,6.22,3.99,5.14,material('brick',brick),Math.PI/2)
   for(const k of both){
-    f.box(k*1.285,10.57,-2.7,4.91,.15,6.54,slate,-k*.999)
-    f.box(k*1.285,10.57,.48,5.11,.19,.24,dress,-k*.999)
+    f.box(k*1.285,10.57,-2.7,4.91,.15,6.54,slate,0,-k*.999)
+    f.box(k*1.285,10.57,.48,5.11,.19,.24,dress,0,-k*.999)
   }
   f.cyl(0,9.87,.4,.78,.78,.21,dress,24,0,Math.PI/2)
   f.cyl(0,9.87,.54,.58,.58,.19,iron,24,0,Math.PI/2)
   for(let j=-2;j<=2;j++)f.box(0,9.87+j*.19,.66,1.12-.1*Math.abs(j),.064,.07,yellow)
   f.sign('CUTLER BOULTER PROVIDENT DISPENSARY',0,4.37,.38,8.86,.71,'#464536','#f2deaa')
   f.sign('1887',0,8.33,.43,1.37,.54,dress,'#66513b')
-  const west=f.side(-1)
-  for(const u of [-4.46,-1.5,1.5,4.46]){
-    west.sash(u,2.14,1.45,1.96)
-    west.arch(u,3.09,.78)
-    west.sash(u,6.21,1.37,2.33)
+  for(const k of both)face(f).stack(k*6.11,-6.1,12.35)
+
+  // Measure north from the dispensary party wall. The thinner returns
+  // have their own transverse roofs and doors onto the intervening yards.
+  function row(id,n,w,d,h,r,col,offset=1.45){
+    const p=placed(base,-base.w/2+offset,-12.48-n-w/2,-Math.PI/2,0)
+    return range(id,p,w,d,h,r,col,both)
   }
-  for(const y of [.63,3.78,4.22,7.92])west.box(0,y,0,12.5,.15,.43,dress)
-  for(const k of both)f.stack(k*6.11,-6.1,12.35)
-  // The public house on Worcester Street and the shorter adjoining plots.
-  const pub=plot(s,-51.89,88.97,-52.69,97.06,11.6,7.42,2.71,'#ad714d')
-  pub.box(0,1.64,.14,pub.w,3.57,.28,'#473629')
+  const pub=row('public-house',0,7.71,12.06,7.42,2.71,'#ad714d')
+  const bar=pub.front
   for(const k of both){
-    pub.sash(k*2.66,1.83,2.41,1.91,'#92714c',4)
-    pub.sash(k*2.54,5.59,1.53,1.94)
+    light(bar,k*2.39,1.83,2.18,1.91,'fixed',4)
+    light(bar,k*2.41,5.59,1.53,1.94)
+    for(const x of [1.07,3.63])bar.box(k*x,1.79,.11,.22,3.58,.26,timber)
   }
-  pub.entry(0,1.42,'#334238')
-  pub.sign('ALES  •  PORTER',0,3.79,.34,pub.w-.51,.56,'#513328','#e9cb88')
-  pub.stack(2.94,-5.64,10.11)
-  for(const [x,z,w,d,h,col] of [[-50.85,78.8,4.91,12,6.12,'#ac805e'],[-51.39,83.93,4.79,9.51,6.67,brick]]){
-    const g=plot(s,x,z,x-.45,z+w,d,h,2.27,col)
-    g.entry(-1.13,1.28,iron)
-    g.sash(1.09,1.81,1.39,1.72)
-    for(const k of both)g.sash(k*1.06,h-1.53,1.29,1.61)
-    g.stack(-1.45,-d/2,h+2.49)
+  bar.door({id:'bar',width:1.42,height:2.23,paint:'#334238',paired:true,fanlight:'square',fanHeight:.46})
+  bar.sign('ALES  •  PORTER',0,3.56,.22,bar.w-.13,.56,'#513328','#e9cb88')
+  face(bar).stack(2.94,-6.03,10.11)
+  const yard=pub.rear
+  yard.door({id:'cellar',x:-2.47,width:1.56,height:2.12,kind:'boarded',paired:true})
+  light(yard,.04,2.01,1.23,1.54)
+  light(yard,2.48,2.15,1.21,1.26,'fixed',3)
+  for(const x of [-2.27,.34,2.51])light(yard,x,5.55,1.24,1.76)
+  drain(yard,3.46,7.42)
+
+  const middle=row('middle',7.71,4.81,8.98,6.67,2.27,brick)
+  const north=row('north',12.52,5.42,8.61,6.12,2.27,'#ac805e')
+  for(const [house,h,d,hand] of [[middle,6.67,8.98,-1],[north,6.12,8.61,1]]){
+    const g=house.front
+    g.door({id:'street',x:hand*1.23,width:1.05,height:2.13,paint:iron})
+    light(g,-hand*1.05,1.81,1.39,1.72)
+    for(const k of both)light(g,k*1.12,h-1.53,1.29,1.61)
+    face(g).stack(hand*1.67,-d/2,h+2.49)
+    light(house.rear,-1.32,1.84,1.14,1.52)
+    light(house.rear,-1.32,h-1.55,1.09,1.61)
+    light(house.rear,1.12,h-1.39,.86,1.23)
+    drain(house.rear,-2.12,h)
   }
+  for(const x of [-2.88,-.32,2.52])light(north.ends[-1],x,4.49,1.13,1.62)
+  light(north.ends[-1],-.32,1.77,1.13,1.52)
+  const kitchen=row('kitchen',10,2.52,5.71,3.12,.98,'#975e49',10.43)
+  light(kitchen.ends[-1],.76,1.97,1.42,.96,'casement',3)
+  kitchen.ends[1].door({id:'scullery',x:-1.24,width:.96,height:2.01,kind:'boarded'})
+  light(kitchen.ends[1],1.29,1.78,1.18,1.28)
+  light(kitchen.rear,0,1.86,1.26,1.16,'fixed',3)
+  const store=row('store',14.95,2.99,5.95,3.36,1.15,'#98694f',10.06)
+  for(const x of [-1.53,1.59])light(store.ends[-1],x,2.16,1.21,.81,'fixed',3)
+  store.rear.door({id:'loading',width:1.93,height:2.42,paired:true,kind:'boarded'})
+  light(store.ends[1],-1.38,1.89,1.37,1.14,'fixed',3)
+  light(store.ends[1],1.18,1.89,1.37,1.14,'fixed',3)
+
 }
 
 function wharfOffice(s){
@@ -212,6 +275,6 @@ function wharfOffice(s){
 
 export function worcester(s){
   danielHouse(s)
-  dispensary(s)
+  dispensary()
   wharfOffice(s)
 }
