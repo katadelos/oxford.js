@@ -1,6 +1,6 @@
 import {stoneWindow} from '../core/sash.js'
 import {site} from '../core/site.js'
-import {ash,trim,shadow,stone,pane,iron,cream,pi,sides} from '../districts/central/highSouthStone.js'
+import {ash,trim,shadow,stone,pane,iron,cream,pi,sides} from '../architecture/range.js'
 
 const buff='#d1bc97',smoke='#575451'
 export function range(at,x,z,w,turn=0){

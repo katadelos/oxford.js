@@ -1,4 +1,4 @@
-import {run,pitch,oak,stone} from '../central/highSouthStone.js'
+import {run,pitch,oak,stone} from '../../architecture/range.js'
 import {barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
 import {broadleaf,willow} from '../../landscape/trees.js'

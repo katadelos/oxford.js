@@ -1,5 +1,5 @@
 import {house,range,barn,boundary,inn,stoneSlate,brick,lime,tile} from './wolvercotHouses.js'
-import {face,pi,door,opening,slate} from '../central/highSouthStone.js'
+import {face,pi,door,opening,slate} from '../../architecture/range.js'
 import {parcel,gravel,path} from '../../landscape/cover.js'
 
 // NLS OS 25-inch mosaic, Barnard Gate, SP 39 10 and SP 40 10.

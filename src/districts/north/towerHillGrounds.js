@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,oval,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,pi,sides,trim,iron} from '../central/highSouthStone.js'
+import {run,face,pi,sides,trim,iron} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 
 // OS Oxfordshire XXXI.8, 25-inch, parcel 252 (6.440 acres). Both

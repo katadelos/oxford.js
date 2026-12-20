@@ -2,8 +2,8 @@ import {cornmarketYards} from './cornmarketYards.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {frontage} from '../george/georgeSE.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,sash,opening,arch,pediment,door,stack,sides,pi,iron,cream,oak,slate,pane,gilt,brick} from './highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,sash,opening,arch,pediment,door,stack,sides,pi,iron,cream,oak,slate,pane,gilt,brick} from '../../architecture/range.js'
 
 // West Cornmarket c.1910. Numbers, frontage surveys (1772) and directory
 // tables throughout: Oxford History / Cornmarket / west, 38–65. Survey

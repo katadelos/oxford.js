@@ -1,5 +1,5 @@
 import {parcel,gravel,clay} from '../../landscape/cover.js'
-import {run,face,shell,pitch,opening,sash,door,stack,arch,pediment,pi,sides,trim,slate} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,opening,sash,door,stack,arch,pediment,pi,sides,trim,slate} from '../../architecture/range.js'
 
 // Woodstock c.1905. OS 25-inch SP 445 167, including the narrow
 // passages between ranges on the island. EA DSM minus DTM (1 m)

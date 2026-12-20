@@ -1,10 +1,10 @@
 import {lancet,tip} from '../../colleges/collegeGothic.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {parkCircles} from '../../survey/abPark.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,oval,lawn} from '../../landscape/cover.js'
-import {run,face,pitch,door,opening,stack,sides,pi,oak,iron,pane,slate,trim} from '../central/highSouthStone.js'
+import {run,face,pitch,door,opening,stack,sides,pi,oak,iron,pane,slate,trim} from '../../architecture/range.js'
 import {house,shell,outbuilding,boundary,belt,sash,bay,gable,stone,buff,lime,tile,brick,red,green} from '../east/oldHeadingtonFabric.js'
 import {parkSchools} from './abParkSchools.js'
 

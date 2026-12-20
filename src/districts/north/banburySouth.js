@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,stack,sash,door,opening,arch,pediment,trim,slate,iron,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,sash,door,opening,arch,pediment,trim,slate,iron,sides,pi} from '../../architecture/range.js'
 
 // Banbury Road, west. Oxford History, "Numbering system of Banbury
 // Road" (1876 plan and 1891 census) against OS 25-inch. Heights and

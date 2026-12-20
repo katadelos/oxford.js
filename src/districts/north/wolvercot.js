@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {run,face,pitch,opening,door,sash,stack,slate,trim,pi,sides,oak,iron} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,pitch,opening,door,sash,stack,slate,trim,pi,sides,oak,iron} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {barn,boundary,dormer,house,inn,rubble,lime,stoneSlate,thatch,tile,brick} from './wolvercotHouses.js'
 
 const glass='#364046',dress='#d7c5a4'

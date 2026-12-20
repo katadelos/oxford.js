@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {backboneAngle,coalSpur} from '../../survey/grandpontSurvey.js'
-import {brick,iron,oak,slate,trim,stone,sides,pi,face,opening,pitch} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {brick,iron,oak,slate,trim,stone,sides,pi,face,opening,pitch} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 const green='#3e534b',rust='#724536',steel='#666965',coal='#353634',plank='#917451'
 function holder(s,x,z,r,h,lift){

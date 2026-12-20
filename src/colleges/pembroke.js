@@ -1,6 +1,6 @@
 import {bed} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 
 // Pembroke PMB/N/1/1 (2–4), Wheeler & Day c.1875. OS centre lines in

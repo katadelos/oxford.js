@@ -2,7 +2,7 @@ import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,gravel,pasture,lawn} from '../../landscape/cover.js'
 import {thruppCut,thruppLevel} from '../../survey/thruppCanal.js'
-import {face,run,shell,door,opening,slate} from '../central/highSouthStone.js'
+import {face,run,shell,door,opening,slate} from '../../architecture/range.js'
 
 // NHLE 1015172, SP 48047 15772. Oolite base, socket and leaded
 // octagonal shaft. The lost head is omitted. Step heights inferred.

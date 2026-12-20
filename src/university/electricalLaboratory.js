@@ -1,6 +1,6 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
-import {face,door,opening,pitch,pi,sides} from '../districts/central/highSouthStone.js'
+import {masonry} from '../architecture/materials.js'
+import {face,door,opening,pitch,pi,sides} from '../architecture/range.js'
 
 // Jackson's Electrical Laboratory (1910), before the new Clarendon
 // and the low range on the 1939 OS. Insall, Townsend Building, pls.

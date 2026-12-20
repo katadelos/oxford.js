@@ -1,6 +1,6 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {face,shell,stack,sash,door,pitch,arch,opening,trim,cream,slate,brick,pane,iron,sides,pi} from '../central/highSouthStone.js'
+import {face,shell,stack,sash,door,pitch,arch,opening,trim,cream,slate,brick,pane,iron,sides,pi} from '../../architecture/range.js'
 import {manorPoint,gardens,banburyNorth,bradmore,norhamRoad,crick} from '../../survey/manorRoads.js'
 
 // See manorRoads for the OS tracing frame. Dimensions in metres, ridge

@@ -2,7 +2,7 @@ import {casements} from '../../core/sash.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {path,parcel,lawn,gravel,clay} from '../../landscape/cover.js'
-import {run,face,door,opening,stack,sash,arch,pi,trim,slate,oak,iron,sides} from '../central/highSouthStone.js'
+import {run,face,door,opening,stack,sash,arch,pi,trim,slate,oak,iron,sides} from '../../architecture/range.js'
 import {barn,boundary,house,inn,range,dormer,rubble,lime,stoneSlate,thatch,tile,brick} from './wolvercotHouses.js'
 
 // Burleigh End, c.1910. NLS 25-inch SP4214 plots 268–277. Both inns

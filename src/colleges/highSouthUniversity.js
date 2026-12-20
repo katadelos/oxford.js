@@ -1,7 +1,7 @@
 import {site} from '../core/site.js'
 import {tree} from '../landscape/trees.js'
 import {world} from '../survey/southRoads.js'
-import {run,face,shell,pitch,wall,stack,opening,door,passage,surface,arch,ash,trim,shadow,stone,lead,pane,iron,sides,pi} from '../districts/central/highSouthStone.js'
+import {run,face,shell,pitch,wall,stack,opening,door,passage,surface,arch,ash,trim,shadow,stone,lead,pane,iron,sides,pi} from '../architecture/range.js'
 
 // University College. The north elevation is split where the two courts
 // change bearing. Both passages follow the crossed rectangles on the OS.

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {masonry} from './castle.js'
-import {run,face,pitch,sash,opening,door,passage,stack,wall,slate,trim,oak,iron,brick,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,sash,opening,door,passage,stack,wall,slate,trim,oak,iron,brick,pi} from '../../architecture/range.js'
 
 // OS 25-inch college plate, join through the courts at b=507. Compare
 // Hassall et al., Oxoniensia 49 (1984) fig. 62, first edition town plan.

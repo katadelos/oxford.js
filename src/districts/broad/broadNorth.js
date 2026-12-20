@@ -1,7 +1,7 @@
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Kelly's 1896–7, Oxford History Broad Street building records and images
 // (new_bod_houses, aerial_north, 49_chaundy, oldest_house, postcard_2).

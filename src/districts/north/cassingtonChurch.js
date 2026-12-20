@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
-import {face,pitch,arch,pi,sides,iron,oak,trim,gilt} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pitch,arch,pi,sides,iron,oak,trim,gilt} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {stoneSlate,rubble} from './wolvercotHouses.js'
 

@@ -1,7 +1,7 @@
 import {broadleaf,tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn,pasture} from '../../landscape/cover.js'
-import {masonry} from '../west/castle.js'
-import {run,face,arch,door,opening,pitch,slate,stack,trim,oak,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,arch,door,opening,pitch,slate,stack,trim,oak,pi,sides} from '../../architecture/range.js'
 import {lancet,westTower,villageSchool} from './wolvercot.js'
 import {house,range,inn,barn,boundary,stoneSlate,rubble,lime,thatch,tile,brick} from './wolvercotHouses.js'
 

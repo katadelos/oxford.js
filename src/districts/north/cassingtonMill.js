@@ -3,8 +3,8 @@ import {placed} from '../../core/placement.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {nearestBank} from '../../water/valley.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,opening,door,sash,stack,arch,trim,iron,oak,pi,sides,slate} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,opening,door,sash,stack,arch,trim,iron,oak,pi,sides,slate} from '../../architecture/range.js'
 import {house,range,barn,boundary,stoneSlate,rubble,tile} from './wolvercotHouses.js'
 
 // SP4409, plot 19 and the Evenlode. Mills Archive 5491, Foreman,

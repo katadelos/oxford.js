@@ -4,7 +4,7 @@ import {parcel,gravel} from '../../landscape/cover.js'
 import {abTerminus} from '../../survey/abTerminus.js'
 import {grid} from '../../survey/southRoads.js'
 import {railwayTrack} from '../north/thruppRail.js'
-import {run,shell,face,pitch,opening,door,brick,sides,slate,iron,trim} from '../central/highSouthStone.js'
+import {run,shell,face,pitch,opening,door,brick,sides,slate,iron,trim} from '../../architecture/range.js'
 
 // Abingdon terminus c.1910. OS Berkshire X.6 plots 122, 123. The
 // Station, Abingdon (J Davis, Edwardian Abingdon, TheStationAbingdon)

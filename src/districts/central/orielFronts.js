@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {face,sides,pi,cream,trim,gilt,oak,shadow,pane} from './highSouthStone.js'
+import {face,sides,pi,cream,trim,gilt,oak,shadow,pane} from '../../architecture/range.js'
 
 // The High between Oriel Street and King Edward Street, c.1901.
 // Oxford History, The High, 102–108: 1901 census, Boffin's advert at

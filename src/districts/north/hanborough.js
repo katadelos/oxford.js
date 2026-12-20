@@ -8,7 +8,7 @@ import {parkPlanting} from './blenheimWoods.js'
 import {hedge} from './duckWest.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,pasture,gravel} from '../../landscape/cover.js'
-import {run,sides,arch,stone,trim,brick,slate,oak} from '../central/highSouthStone.js'
+import {run,sides,arch,stone,trim,brick,slate,oak} from '../../architecture/range.js'
 import {dormer,stoneSlate} from './wolvercotHouses.js'
 import {house,barn,boundary} from './ducklington.js'
 

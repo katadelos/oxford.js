@@ -2,8 +2,8 @@ import {site} from '../../core/site.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,passage,arch,door,opening,stack,pediment,pi,sides,iron,oak,pane,slate,trim} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,passage,arch,door,opening,stack,pediment,pi,sides,iron,oak,pane,slate,trim} from '../../architecture/range.js'
 import {house,outbuilding,shell,boundary,sash,stone,buff,brick,green,lime} from '../east/oldHeadingtonFabric.js'
 
 // Oxford Road, Abingdon, c.1910. Berkshire OS 25-inch SU 50 97

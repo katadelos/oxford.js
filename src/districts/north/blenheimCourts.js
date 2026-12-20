@@ -1,6 +1,6 @@
 import {framedSash,fanSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
-import {face,pi,sides,passage,arch,pitch} from '../central/highSouthStone.js'
+import {face,pi,sides,passage,arch,pitch} from '../../architecture/range.js'
 import {parcel,gravel} from '../../landscape/cover.js'
 
 // Blenheim, c.1912. The registered OS 25-inch plate gives the open

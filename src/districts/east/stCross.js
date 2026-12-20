@@ -2,7 +2,7 @@ import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {run,face,shell,wall,pitch,door,sash,opening,stack,ash,stone,trim,shadow,brick,iron,slate,oak,cream,pi,sides} from '../central/highSouthStone.js'
+import {run,face,shell,wall,pitch,door,sash,opening,stack,ash,stone,trim,shadow,brick,iron,slate,oak,cream,pi,sides} from '../../architecture/range.js'
 import {holywellChurch} from './holywellChurch.js'
 import {collegeSports,rails} from './collegeSports.js'
 

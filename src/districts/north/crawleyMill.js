@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
-import {run,face,arch,shell,door,opening,stack,sash,wall,pitch,sides,pi,trim,slate,brick} from '../central/highSouthStone.js'
+import {run,face,arch,shell,door,opening,stack,sash,wall,pitch,sides,pi,trim,slate,brick} from '../../architecture/range.js'
 import {path,parcel,gravel,pasture,lawn,clay} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 

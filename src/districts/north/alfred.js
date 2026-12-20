@@ -1,5 +1,5 @@
 import {tree} from '../../landscape/trees.js'
-import {run,face,pitch,door,sash,stack,opening,arch,trim,brick,slate,pi,sides,oak,iron} from '../central/highSouthStone.js'
+import {run,face,pitch,door,sash,stack,opening,arch,trim,brick,slate,pi,sides,oak,iron} from '../../architecture/range.js'
 
 // Worlledge, Pusey Lane (Dec 2022), pp. 9, 11: OS 1:500 (1874 survey)
 // and 25-inch 1898 vs 1919–21. The north viewer plate already shows

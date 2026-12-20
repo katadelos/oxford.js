@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,oval,gravel,clay,lawn} from '../../landscape/cover.js'
-import {run,face,shell,pitch,opening,sash,door,stack,arch,pediment,wall,pi,sides,trim,slate,oak,brick} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,opening,sash,door,stack,arch,pediment,wall,pi,sides,trim,slate,oak,brick} from '../../architecture/range.js'
 
 // Kidlington c.1910. OS 25-inch SP 49 14, before the 1913 Mill
 // Street fire. EA 1 m DSM minus DTM on the surviving houses.

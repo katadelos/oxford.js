@@ -2,7 +2,7 @@ import {broadleaf,tree} from '../../landscape/trees.js'
 import {parcel,lawn,gravel} from '../../landscape/cover.js'
 import {bagley,townRoads} from '../../survey/abingdonApproach.js'
 import {house,boundary,outbuilding,brick,red,lime,buff,stone} from '../east/oldHeadingtonFabric.js'
-import {run,shell,door,opening,sash,stack,slate} from '../central/highSouthStone.js'
+import {run,shell,door,opening,sash,stack,slate} from '../../architecture/range.js'
 
 // Berkshire 25-inch sheets from Cold Harbour to Northcourt. Woodland
 // boundaries, rides and gaps taken from the map. Heights, the species

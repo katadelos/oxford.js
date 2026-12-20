@@ -1,6 +1,6 @@
 import {bed,parcel,surround} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 
 // Frewin Hall. HE 1122646 describes Jackson's changes after 1887. The earlier

@@ -1,4 +1,4 @@
-import {run,face,opening,door,shell,stack,sides,iron,pi,trim} from '../central/highSouthStone.js'
+import {run,face,opening,door,shell,stack,sides,iron,pi,trim} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 

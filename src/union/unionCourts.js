@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // 25-inch OS, SP 512 062. Keep the 1899 street and garden, before the
 // north extension of 1910 (HE 1068800). The two sets of plot lines are

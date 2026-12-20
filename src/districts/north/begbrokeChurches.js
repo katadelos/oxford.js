@@ -1,5 +1,5 @@
-import {run,face,pitch,pediment,opening,door,sash,stack,arch,iron,oak,trim,pane,sides,pi,slate} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,pitch,pediment,opening,door,sash,stack,arch,iron,oak,trim,pane,sides,pi,slate} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {range,stoneSlate,boundary,rubble,dormer} from './wolvercotHouses.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
 import {broadleaf,tree} from '../../landscape/trees.js'

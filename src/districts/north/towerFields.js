@@ -1,4 +1,4 @@
-import {run,face,shell,arch,pi,trim,iron,oak,pane} from '../central/highSouthStone.js'
+import {run,face,shell,arch,pi,trim,iron,oak,pane} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {house,barn,boundary} from './ducklington.js'
 import {parcel,path,gravel,pasture,clay} from '../../landscape/cover.js'

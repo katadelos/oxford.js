@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
-import {face,pitch,stack,opening,sash,door,slate,iron,oak,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,opening,sash,door,slate,iron,oak,sides,pi} from '../../architecture/range.js'
 
 // Oxford City Council, Jericho Study, appendix 1, OS 1876 & 1899, and
 // the 25-inch wharf, ferry, timber yard and Ink Works plots. Hills &

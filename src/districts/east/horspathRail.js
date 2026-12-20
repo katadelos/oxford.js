@@ -3,8 +3,8 @@ import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {path,gravel} from '../../landscape/cover.js'
-import {arch,face,iron,run,sides,trim,pi} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {arch,face,iron,run,sides,trim,pi} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {horspathLine as line,horspathHalts,horspathRailHead} from '../../survey/horspath.js'
 
 const garsington={a:4504,b:2922,turn:-.586,bed:7.63,road:1.86,r:4.3}

@@ -1,8 +1,8 @@
 import {range,lancet} from './collegeGothic.js'
 import {swithun,streetGate} from '../survey/eastSurvey.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {face,pitch,opening,passage,arch,surface,door,ash,trim,shadow,stone,
-  slate,iron,gilt,cream,pi,sides,oak} from '../districts/central/highSouthStone.js'
+  slate,iron,gilt,cream,pi,sides,oak} from '../architecture/range.js'
 
 // Oxford History, The High, Magdalen College, c.1900 tramline postcard.
 // The 1876 town plan index XXXIII.15.23/24 predates Bodley and Garner.

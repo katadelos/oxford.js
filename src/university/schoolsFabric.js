@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {face,pi,sides} from '../districts/central/highSouthStone.js'
+import {face,pi,sides} from '../architecture/range.js'
 import {surfaces} from './sheldonianFabric.js'
 
 export const ash='#c1a985',pale='#dfcda9',honey='#cfb589',shade='#887359'

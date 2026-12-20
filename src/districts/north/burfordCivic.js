@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {face,shell,arch,opening,sash,pitch,stack,pediment,sides,pi,trim,oak,iron,pane,slate} from '../central/highSouthStone.js'
+import {face,shell,arch,opening,sash,pitch,stack,pediment,sides,pi,trim,oak,iron,pane,slate} from '../../architecture/range.js'
 import {gabled,oriel,ashlar,wash,honey,rubble,stoneRoof,parapet,archway,green,shop,pentice,threshold} from './burfordStone.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 

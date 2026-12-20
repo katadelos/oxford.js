@@ -1,8 +1,8 @@
 import {site} from '../../core/site.js'
-import {face,run,pitch,wall,door,opening,stack,stone,trim,slate,lead,pane,oak,brick,pi,sides} from '../central/highSouthStone.js'
+import {face,run,pitch,wall,door,opening,stack,stone,trim,slate,lead,pane,oak,brick,pi,sides} from '../../architecture/range.js'
 import {light} from '../north/magdalen.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {range} from './thomasFabric.js'
 
 const rubble='#b3a385',tile='#765247'

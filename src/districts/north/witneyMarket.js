@@ -1,4 +1,4 @@
-import {run,face,shell,pitch,passage,wall,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,passage,wall,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {parcel,gravel,clay,path} from '../../landscape/cover.js'
 
 // Witney, c. March 1905. NLS OS 25-inch SP 3509

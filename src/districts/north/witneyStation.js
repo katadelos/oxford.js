@@ -2,7 +2,7 @@ import {site} from '../../core/site.js'
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {path,gravel,parcel} from '../../landscape/cover.js'
-import {run,face,pitch,pi,slate,brick,iron,trim,sides} from '../central/highSouthStone.js'
+import {run,face,pitch,pi,slate,brick,iron,trim,sides} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 
 // SP3508, East Gloucestershire Branch and original Witney terminus.

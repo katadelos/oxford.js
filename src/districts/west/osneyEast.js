@@ -1,7 +1,7 @@
-import {run,face,pitch,stack,sash,door,wall,arch,opening,sides,pi,iron,cream,stone,pane,brick,slate} from '../central/highSouthStone.js'
+import {run,face,pitch,stack,sash,door,wall,arch,opening,sides,pi,iron,cream,stone,pane,brick,slate} from '../../architecture/range.js'
 import {bay} from '../central/cornmarketWest.js'
 import {range,dormer} from './thomasFabric.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {entrance} from '../../activity/doors.js'
 import {tree} from '../../landscape/trees.js'
 

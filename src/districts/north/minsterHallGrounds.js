@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {face,pi,sides,iron,oak} from '../central/highSouthStone.js'
+import {face,pi,sides,iron,oak} from '../../architecture/range.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {path,lawn,parcel} from '../../landscape/cover.js'
 import {rubble,grey,ashlar,limestone} from './minsterHallStone.js'

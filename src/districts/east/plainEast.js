@@ -2,7 +2,7 @@ import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {angle,world} from '../../survey/southRoads.js'
-import {run,face,pitch,shell,stack,sash,door,opening,wall,arch,pediment,ash,stone,trim,oak,slate,pane,brick,cream,iron,gilt,sides,pi} from '../central/highSouthStone.js'
+import {run,face,pitch,shell,stack,sash,door,opening,wall,arch,pediment,ash,stone,trim,oak,slate,pane,brick,cream,iron,gilt,sides,pi} from '../../architecture/range.js'
 
 // The OS changes edition at the bend in St Clement's. Retain Black Horse
 // Yard before the 1901 widening. Shop uses follow Kelly’s 1895, pp.208

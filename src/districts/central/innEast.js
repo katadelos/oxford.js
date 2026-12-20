@@ -1,7 +1,7 @@
 import {framedSash} from '../../core/sash.js'
 import {hallFront} from '../../union/hallFront.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // 25-inch OS: the rear courts between the St Mary's College gate and Shoe
 // Lane. The front range north of the lane is continued from unionWest.

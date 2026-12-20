@@ -4,7 +4,7 @@ import {collegePitch} from '../../landscape/pitches.js'
 import {tree} from '../../landscape/trees.js'
 import {crossLine} from '../../survey/stCrossSurvey.js'
 import {site} from '../../core/site.js'
-import {face,shell,pitch,door,opening,oak,cream,brick,slate,iron,pi,sides} from '../central/highSouthStone.js'
+import {face,shell,pitch,door,opening,oak,cream,brick,slate,iron,pi,sides} from '../../architecture/range.js'
 
 // OS 25-inch, XXXIII.15.13 and .18 on the 1876 index. New College
 // Archives NCA 4936 CON/31 dates the purchase from Merton to 1891.

@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {site} from '../../core/site.js'
-import {run,face,passage,pitch,wall,opening,sash,stack,door,slate,brick,cream,iron,stone,pi,sides} from '../central/highSouthStone.js'
+import {run,face,passage,pitch,wall,opening,sash,stack,door,slate,brick,cream,iron,stone,pi,sides} from '../../architecture/range.js'
 import {frontage} from '../george/georgeSE.js'
 import {range,works,worksLight,loading,terrace} from './thomasFabric.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Lucy & Co, 1877. Taunt HT181, Woolley, Oxoniensia 2010 fig 8,
 // and Oxford History, Morrell's ghost sign, for the surviving ironwork.

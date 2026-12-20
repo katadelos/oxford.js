@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {face,pi,sides,iron} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pi,sides,iron} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 export const rubble='#bcaf96',ashlar='#cbbc9f',weather='#96866d',edge='#d6c9ae'
 const quoin='#b8a78a',stoneSlates='#766c5f',ridge='#99866a'

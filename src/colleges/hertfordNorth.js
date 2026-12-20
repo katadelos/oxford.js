@@ -1,5 +1,5 @@
 import {site} from '../core/site.js'
-import {face,pitch,door,pediment,arch,wall,surface,trim,ash,slate,stone,oak,pane,iron,brick,sides,pi} from '../districts/central/highSouthStone.js'
+import {face,pitch,door,pediment,arch,wall,surface,trim,ash,slate,stone,oak,pane,iron,brick,sides,pi} from '../architecture/range.js'
 
 // New Buildings, January 1914. Hertford College, College History (1901
 // south and east blocks), Oxford History, Broad Street east, Phase I photo,

@@ -1,6 +1,6 @@
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,lawn,gravel,path} from '../../landscape/cover.js'
-import {run,slate,oak} from '../central/highSouthStone.js'
+import {run,slate,oak} from '../../architecture/range.js'
 import {barn,house,boundary,brick,stoneSlate,tile} from './wolvercotHouses.js'
 import {hedge} from './summertownGardens.js'
 

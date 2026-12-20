@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {door,face,opening,pi,pitch,run,shell,sides,stack,wall} from '../central/highSouthStone.js'
+import {door,face,opening,pi,pitch,run,shell,sides,stack,wall} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 
 // OS 25 inch SP 447 150, Bladon Lodge and the gates at BM 253.4.

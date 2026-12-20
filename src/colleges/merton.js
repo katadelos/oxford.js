@@ -1,6 +1,6 @@
 import {bed} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {mertonChapel} from './mertonChapel.js'
 import {courtRange,collegeGate,southGate,hallPorch} from './mertonCourts.js'
 import {tree} from '../landscape/trees.js'

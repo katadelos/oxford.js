@@ -1,5 +1,5 @@
 import {house,barn,boundary} from './ducklington.js'
-import {run,face} from '../central/highSouthStone.js'
+import {run,face} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture,gravel,clay} from '../../landscape/cover.js'
 

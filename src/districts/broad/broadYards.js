@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Rear footprints on the 25-inch plan. The old wall line cuts across the
 // long plots behind Broad. Service doors, sash layouts and finishes inferred.

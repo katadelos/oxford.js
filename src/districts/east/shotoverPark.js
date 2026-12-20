@@ -4,9 +4,9 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {willow} from '../../landscape/trees.js'
 import {parcel,path,oval,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {arcade} from '../../colleges/magdalenCloister.js'
-import {run,face,door,arch,pediment,stack,trim,sides,slate,iron,pi,oak,pane} from '../central/highSouthStone.js'
+import {run,face,door,arch,pediment,stack,trim,sides,slate,iron,pi,oak,pane} from '../../architecture/range.js'
 import {house,hip,sash,outbuilding,belt,boundary,stone,buff,lime,brick} from './oldHeadingtonFabric.js'
 
 // Shotover Park c.1910. OS 25-inch SP 58 06, NHLE 1001106 (park and

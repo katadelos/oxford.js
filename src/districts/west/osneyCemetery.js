@@ -1,7 +1,7 @@
 import {tree} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
-import {run,face,sash,door,opening,stack,arch,oak,cream,stone,iron,pi,sides} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {run,face,sash,door,opening,stack,arch,oak,cream,stone,iron,pi,sides} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {range} from './thomasFabric.js'
 import {light} from '../north/magdalen.js'
 

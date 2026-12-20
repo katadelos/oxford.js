@@ -2,7 +2,7 @@ import {casements} from '../../core/sash.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {run,face,shell,pitch,passage,wall,surface,stack,opening,sash,arch,door,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from './highSouthStone.js'
+import {run,face,shell,pitch,passage,wall,surface,stack,opening,sash,arch,door,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
 const plaster='#e4ddcb',buff='#c7a173',soot='#51483d',yard='#a6977d'
 

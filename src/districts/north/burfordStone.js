@@ -1,4 +1,4 @@
-import {run,shell,face,pitch,passage,door,opening,sash,stack,pediment,pi,sides,trim,pane,iron,oak,slate} from '../central/highSouthStone.js'
+import {run,shell,face,pitch,passage,door,opening,sash,stack,pediment,pi,sides,trim,pane,iron,oak,slate} from '../../architecture/range.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 

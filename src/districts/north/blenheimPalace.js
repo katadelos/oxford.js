@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {framedSash} from '../../core/sash.js'
-import {face,arch,pi,sides} from '../central/highSouthStone.js'
+import {face,arch,pi,sides} from '../../architecture/range.js'
 import {parcel,gravel,lawn} from '../../landscape/cover.js'
 
 // Blenheim c.1912, after Duchêne's remodelling of the Great Court.

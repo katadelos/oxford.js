@@ -2,7 +2,7 @@ import {entrance as doorway} from '../../activity/doors.js'
 import {framedSash} from '../../core/sash.js'
 import {hallFront} from '../../union/hallFront.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // New Inn Hall Street. Plan edges from the city sheet. The school used
 // the former Wesleyan chapel. The lost elevations and sash divisions are

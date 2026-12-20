@@ -5,7 +5,7 @@ import {examinationSchools} from '../../university/highSouthSchools.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
 import {orielBay,sashTrim,cornice,fanlight,fascia,glazedCase,books,confectioner,tailor} from './orielFronts.js'
-import {run,face,shell,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from './highSouthStone.js'
+import {run,face,shell,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
 export const highSouthViews=[
   ['Blue Boar Street',418.1,393.64,77,1.7,6],

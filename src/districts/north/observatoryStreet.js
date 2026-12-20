@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,opening,pitch,sash,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,opening,pitch,sash,sides,pi} from '../../architecture/range.js'
 
 // Purcell, Institute of Digital Health Heritage Statement (Feb 2024),
 // p 8: OS 1:500, 1873–76. Compare the Jericho 25-inch sheet and Walton

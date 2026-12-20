@@ -4,8 +4,8 @@ import {heightAt} from '../../landscape/terrain.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,oval} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,passage,arch,door,opening,stack,pediment,pi,sides,iron,oak,pane,slate,trim,lead} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,passage,arch,door,opening,stack,pediment,pi,sides,iron,oak,pane,slate,trim,lead} from '../../architecture/range.js'
 import {house,outbuilding,shell,sign,boundary,sash,stone,buff,brick,tile,green,lime,red,bay,gable} from '../east/oldHeadingtonFabric.js'
 
 // Abingdon c.1910. OS Berkshire SU 49 97, 25-inch. EA 1 m LiDAR

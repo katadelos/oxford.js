@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {face,pitch,arch,pi,sides,iron,trim,oak} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pitch,arch,pi,sides,iron,trim,oak} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {parcel,lawn} from '../../landscape/cover.js'
 
 // St Thomas of Canterbury, after Street's 1859 restoration. NHLE 1369209,

@@ -7,7 +7,7 @@ import {hedge} from './duckWest.js'
 import {cassingtonPaths} from '../../survey/cassington.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {run,oak,sides} from '../central/highSouthStone.js'
+import {run,oak,sides} from '../../architecture/range.js'
 
 // Cassington, c.1910. 25-inch SP4510 and 4511, before the war memorial
 // and the 1920s village hall. The upper green is still the village focus.

@@ -1,7 +1,7 @@
 import {stoneWindow} from '../core/sash.js'
 import {bed,lawn as turf,surround} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 
 // NLS town plan, EA surface minus terrain and oblique Earth views. The Grove

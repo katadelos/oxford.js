@@ -3,7 +3,7 @@ import {site} from '../../core/site.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,pitch,shell,passage,arch,door,sides,pi,lead,iron,oak,pane,trim,brick} from '../central/highSouthStone.js'
+import {run,face,pitch,shell,passage,arch,door,sides,pi,lead,iron,oak,pane,trim,brick} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 
 // Woodstock c.1905. OS 25-inch at BM 327.3, Park Street and Market

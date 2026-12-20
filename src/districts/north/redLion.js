@@ -1,6 +1,6 @@
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // OS 25-inch plots, checked against the 1874 survey and 1897 photograph
 // reproduced in Bidwells, 1–12 Magdalen Street (2025), figures 10 and 11.

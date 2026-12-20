@@ -1,5 +1,5 @@
 import {lamp,pendant} from '../central/pavement.js'
-import {run,face,wall,pi,pitch,shell,passage,arch,door,opening,stack,trim,brick,slate,iron,pane,pediment} from '../central/highSouthStone.js'
+import {run,face,wall,pi,pitch,shell,passage,arch,door,opening,stack,trim,brick,slate,iron,pane,pediment} from '../../architecture/range.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'

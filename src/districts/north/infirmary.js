@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,sash,pitch,opening,door,arch,pediment,stack,ash,trim,pane,iron,oak,slate,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,sash,pitch,opening,door,arch,pediment,stack,ash,trim,pane,iron,oak,slate,pi,sides} from '../../architecture/range.js'
 
 // HE 1047066. The 1933 ground-floor doorway replaces the entrance
 // up the double stairs. Compare the Oxfordshire Health Archives engraving

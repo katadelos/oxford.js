@@ -1,5 +1,5 @@
 import {site} from '../core/site.js'
-import {run,face,shell,wall,stack,opening,door,arch,pitch,ash,trim,stone,shadow,pane,oak,iron,pi,sides} from '../districts/central/highSouthStone.js'
+import {run,face,shell,wall,stack,opening,door,arch,pitch,ash,trim,stone,shadow,pane,oak,iron,pi,sides} from '../architecture/range.js'
 import {lancet} from './collegeGothic.js'
 
 // OS 25-inch (north sheet), with the Champneys ranges still open to the

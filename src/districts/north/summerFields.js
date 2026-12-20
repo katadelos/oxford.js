@@ -3,7 +3,7 @@ import {parcel,path,lawn} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 import {hedge} from './summertownGardens.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {face,run,shell,door,pitch,opening,sash,stack,trim,slate,iron,oak,ash,brick,sides,pi} from '../central/highSouthStone.js'
+import {face,run,shell,door,pitch,opening,sash,stack,trim,slate,iron,oak,ash,brick,sides,pi} from '../../architecture/range.js'
 
 // Summer Fields and Mayfield House. SP 5096 0904, OS 25-inch and
 // 1911 revision, The Lodge Heritage Impact Statement p.10. Maclarens'

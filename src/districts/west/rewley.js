@@ -1,7 +1,7 @@
-import {run,face,pitch,door,sash,opening,stack,wall} from '../central/highSouthStone.js'
+import {run,face,pitch,door,sash,opening,stack,wall} from '../../architecture/range.js'
 import {range,works,terrace,loading} from './thomasFabric.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Oxford Archaeology, From Studium to Station, pp 68–80, plates 18–19:
 // 24 ft modules and retained ridge-and-furrow roof before the later reroofing.

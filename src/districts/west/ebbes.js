@@ -4,9 +4,9 @@ import {paradiseSquare} from './paradiseSquare.js'
 import {paradise} from './paradise.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
-import {face,pitch,opening,stack,sash,door,slate,iron,oak,trim,ash,stone,brick,pane,sides,pi} from '../central/highSouthStone.js'
+import {face,pitch,opening,stack,sash,door,slate,iron,oak,trim,ash,stone,brick,pane,sides,pi} from '../../architecture/range.js'
 
 // OS town plan, 1:500, redrawn in Hassall et al., Oxoniensia 49
 // (1984), pp.273–275 fig.62, checked against the adjoining 25-inch

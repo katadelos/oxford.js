@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,sash,opening,pediment,arch,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,sash,opening,pediment,arch,sides,pi} from '../../architecture/range.js'
 import {terrace} from './beaumont.js'
 
 // Worlledge, Pusey Lane Heritage Report (Dec 2022), pp 7–12, 22.

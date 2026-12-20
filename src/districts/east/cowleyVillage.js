@@ -5,7 +5,7 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {run,face,opening,trim,slate,door,oak,pi,sides,iron} from '../central/highSouthStone.js'
+import {run,face,opening,trim,slate,door,oak,pi,sides,iron} from '../../architecture/range.js'
 import {house,shell,sash,sign,gable,boundary,brick,red,stone,buff,lime,belt,outbuilding} from './oldHeadingtonFabric.js'
 
 export const cowleyVillageViews=[

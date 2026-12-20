@@ -1,4 +1,4 @@
-import {face,pitch,opening,passage,door,wall,trim,stone,slate,iron,shadow,sides,pi} from '../districts/central/highSouthStone.js'
+import {face,pitch,opening,passage,door,wall,trim,stone,slate,iron,shadow,sides,pi} from '../architecture/range.js'
 import {crest,lancet,tip} from './collegeGothic.js'
 
 // Worthington & Elgood, 1893. OS 25-inch north sheet, EA 1 m DSM minus

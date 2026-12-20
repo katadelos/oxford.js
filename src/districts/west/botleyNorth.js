@@ -1,4 +1,4 @@
-import {run,face,wall,sash,door,opening,arch,stack,pi,sides,iron,cream,stone,brick,slate} from '../central/highSouthStone.js'
+import {run,face,wall,sash,door,opening,arch,stack,pi,sides,iron,cream,stone,brick,slate} from '../../architecture/range.js'
 import {range,works,worksLight,loading,lantern} from './thomasFabric.js'
 
 // Binsey Lane estate, c.1914. City Engineer's deposited plan 30 (1903)

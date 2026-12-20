@@ -3,7 +3,7 @@ import {freelandRoads} from '../../survey/freeland.js'
 import {eynshamParkRoads} from '../../survey/eynshamPark.js'
 import {churchHanboroughRoads} from '../../survey/churchHanborough.js'
 import {parcel,path,pasture} from '../../landscape/cover.js'
-import {run,face,pitch,slate,oak} from '../central/highSouthStone.js'
+import {run,face,pitch,slate,oak} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 import {house,barn,lime,brick,tile} from './wolvercotHouses.js'
 

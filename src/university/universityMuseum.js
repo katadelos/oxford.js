@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
-import {face,opening,pitch,door,stack} from '../districts/central/highSouthStone.js'
+import {masonry} from '../architecture/materials.js'
+import {face,opening,pitch,door,stack} from '../architecture/range.js'
 
 // Deane and Woodward's University Museum, with the 1880s Pitt Rivers
 // extension. West front and iron roofs measured on the EA ridge profile.

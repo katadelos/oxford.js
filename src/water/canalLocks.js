@@ -5,7 +5,7 @@ import {grid,world,angle} from '../survey/southRoads.js'
 import {gradeTerrain} from '../landscape/terrain.js'
 import {locks} from '../survey/canalNavigation.js'
 import {halfLength,halfWidth} from '../survey/lockSites.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // Oxford Canal Conservation Area Appraisal (Cherwell, 2012), §§6.16–28:
 // single gates at both ends south of Banbury, ground paddles at the

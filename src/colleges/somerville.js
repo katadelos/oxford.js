@@ -1,6 +1,6 @@
 import {framedSash} from '../core/sash.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 
 // OS 25-inch north sheet, checked against Somerville Library's 1879 site

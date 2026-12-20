@@ -1,8 +1,8 @@
 import {framedSash,fanSash} from '../../core/sash.js'
-import {arch} from '../central/highSouthStone.js'
+import {arch} from '../../architecture/range.js'
 import {eagleAndChild} from './eagle.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Oxford History, St Giles tour (west 31–74 and church), in particular
 // the old Pusey House and 62–64 views and plans of 65–74. Reverse later

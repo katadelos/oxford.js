@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {masonry} from '../west/castle.js'
-import {face,pitch,run,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,run,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../../architecture/range.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 

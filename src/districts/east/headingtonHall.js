@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
-import {face,pi,sides,sash,opening,door,pitch,arch,pediment,oak,trim,pane,slate} from '../central/highSouthStone.js'
+import {face,pi,sides,sash,opening,door,pitch,arch,pediment,oak,trim,pane,slate} from '../../architecture/range.js'
 
 // Oxford OS 25-inch, Headington Hill. Keep the long climb from the Oxford
 // gates and the two smaller Marston entrances. The upper drive branches

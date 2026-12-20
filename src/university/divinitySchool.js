@@ -1,6 +1,6 @@
-import {face,pi,sides,pitch} from '../districts/central/highSouthStone.js'
+import {face,pi,sides,pitch} from '../architecture/range.js'
 import {dukeHumfrey} from './dukeHumfrey.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {arcade,archHead,ash,curve,dark,gold,honey,lead,oak,pale,shade,spire,tracery,vault} from './schoolsFabric.js'
 
 // c.1905. RCHME, An Inventory of the Historical Monuments in the City of

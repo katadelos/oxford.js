@@ -2,7 +2,7 @@ import {northLeighRoads} from '../../survey/northLeigh.js'
 import {longHanboroughRoads} from '../../survey/longHanborough.js'
 import {path,parcel,oval,clay,pasture} from '../../landscape/cover.js'
 import {parkPlanting} from './blenheimWoods.js'
-import {run,pitch,face,door,arch,slate,oak,iron,trim} from '../central/highSouthStone.js'
+import {run,pitch,face,door,arch,slate,oak,iron,trim} from '../../architecture/range.js'
 import {house,inn,range,barn,boundary,brick,rubble,lime,tile,thatch} from './wolvercotHouses.js'
 
 // OS 25-inch SP4013, The Demesnes plots 606–610. The wide roof by

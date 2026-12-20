@@ -1,4 +1,4 @@
-import {run,face,pitch,sash,opening,door,arch,stack,sides,pi,slate,iron,cream,oak,gilt,pane} from '../central/highSouthStone.js'
+import {run,face,pitch,sash,opening,door,arch,stack,sides,pi,slate,iron,cream,oak,gilt,pane} from '../../architecture/range.js'
 import {range,terrace,worksLight,loading} from './thomasFabric.js'
 
 const red='#9e5038',tile='#7f4537',buff='#ba9969',white='#e7d9bb',green='#2e4038'

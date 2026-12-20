@@ -1,11 +1,11 @@
 import {placed} from '../../core/placement.js'
 import {narrowboat,moor} from '../../water/narrowboat.js'
 import {canalLevel} from '../../water/valley.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {world,angle} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
-import {run,face,surface,wall,pitch,sash,door,stack,opening,arch,trim,slate,iron,oak,brick,ash,sides,pi} from '../central/highSouthStone.js'
+import {run,face,surface,wall,pitch,sash,door,stack,opening,arch,trim,slate,iron,oak,brick,ash,sides,pi} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
 

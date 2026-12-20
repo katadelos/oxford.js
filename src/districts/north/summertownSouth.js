@@ -9,7 +9,7 @@ import {site} from '../../core/site.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {lamp} from '../central/pavement.js'
-import {run,face,shell,pitch,sash,opening,arch,door,stack,trim,slate,oak,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,sash,opening,arch,door,stack,trim,slate,oak,sides,pi} from '../../architecture/range.js'
 
 // Southern approach, 1914. NLS OS 25-inch, Summertown inset, SP 506–511
 // 082–087. The 1876 town plan stops south of Staverton. Dotted kerbs

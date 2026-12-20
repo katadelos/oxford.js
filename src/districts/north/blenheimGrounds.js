@@ -9,7 +9,7 @@ import {northPark} from './blenheimNorth.js'
 import {westPark} from './blenheimWest.js'
 import {pleasureGrounds} from './blenheimPleasure.js'
 import {path,parcel,oval,lawn,gravel} from '../../landscape/cover.js'
-import {wall,face,pi,trim,iron,pediment,run,shell,door,sash,stack,pitch} from '../central/highSouthStone.js'
+import {wall,face,pi,trim,iron,pediment,run,shell,door,sash,stack,pitch} from '../../architecture/range.js'
 
 // OS 25 inch SP 447 156. Before the interwar changes to the gardens.
 // NHLE 1203432. Brick enclosure with stone coping, curved bastions,

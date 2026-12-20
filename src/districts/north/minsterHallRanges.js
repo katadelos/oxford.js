@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
-import {face,pi,sides} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pi,sides} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {rubble,grey,ashlar,pale,pier,wall,broken,tornEnd,returnWall,order,tracery,quatrefoil,plaster} from './minsterHallStone.js'
 
 // NHLE 1053431 and 1015321, English Heritage SW meadow and SE court

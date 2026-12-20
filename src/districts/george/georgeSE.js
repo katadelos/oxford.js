@@ -2,7 +2,7 @@ import {entrance} from '../../activity/doors.js'
 import {framedSash} from '../../core/sash.js'
 import {facade} from '../../core/facade.js'
 import * as T from 'three'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // George Street, south side. OS frontage breaks in the printed 25-inch sheet,
 // SP 51000 06500 origin. Kelly's 1896/7 via Oxford History, shops_1895.html.

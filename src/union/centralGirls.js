@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {hallFront} from './hallFront.js'
 
 // Leonard Stokes, Central Girls’ School at its opening in January 1901.

@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,oval,gravel,lawn} from '../../landscape/cover.js'
-import {run,face,pitch,opening,door,arch,pi,sides,oak,iron} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,pitch,opening,door,arch,pi,sides,oak,iron} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {barn,boundary,house,rubble,stoneSlate} from './wolvercotHouses.js'
 import {lancet} from './wolvercot.js'
 

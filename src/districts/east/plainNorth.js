@@ -3,7 +3,7 @@ import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
 import {bridge,bridgeLength} from '../../survey/botanicSurvey.js'
-import {run,face,shell,stack,sash,door,opening,wall,arch,pitch,trim,slate,brick,cream,iron,gilt,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,stack,sash,door,opening,wall,arch,pitch,trim,slate,brick,cream,iron,gilt,sides,pi} from '../../architecture/range.js'
 import {churchyard} from '../../survey/plainSurvey.js'
 import {shop,premises} from './plainEast.js'
 

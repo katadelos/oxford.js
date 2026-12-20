@@ -1,10 +1,10 @@
-import {run,face,pitch,door,opening,arch,stack,sides,pi,oak,iron,slate,trim} from '../central/highSouthStone.js'
+import {run,face,pitch,door,opening,arch,stack,sides,pi,oak,iron,slate,trim} from '../../architecture/range.js'
 import {house,shell,outbuilding,boundary,belt,sash,bay,gable,buff,tile,brick,red,green} from '../east/oldHeadingtonFabric.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn} from '../../landscape/cover.js'
 import {site} from '../../core/site.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // OS 25-inch Berkshire, SU 49 97. School House 1870 and north wing
 // 1880. J Davis's cards of 29 July 1904 and 29 June 1908 show the

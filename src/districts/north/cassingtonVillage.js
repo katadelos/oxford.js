@@ -1,6 +1,6 @@
 import {house,barn,range,dormer,inn,stoneSlate,rubble,brick,thatch,tile,lime} from './wolvercotHouses.js'
-import {face,run,opening,sash,door,pitch,pi,slate,sides,oak,trim,iron,stack,arch} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,run,opening,sash,door,pitch,pi,slate,sides,oak,trim,iron,stack,arch} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 
 // Cassington c.1910. Positions from the OS 25-inch, SP4510 and SP4511.

@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {face,pitch,pi,sides,trim,iron,oak,pane} from '../central/highSouthStone.js'
+import {face,pitch,pi,sides,trim,iron,oak,pane} from '../../architecture/range.js'
 import {crest,lancet,tip} from '../../colleges/collegeGothic.js'
 
 // St Martin's after Blomfield's 1891 work, c.1900. NHLE 1053025,

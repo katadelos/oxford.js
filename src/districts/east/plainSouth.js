@@ -2,7 +2,7 @@ import * as T from 'three'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {run,face,shell,pitch,wall,stack,opening,sash,door,arch,trim,slate,pane,iron,oak,gilt,cream,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,wall,stack,opening,sash,door,arch,trim,slate,pane,iron,oak,gilt,cream,sides,pi} from '../../architecture/range.js'
 
 // Between Cowley and Iffley Roads. The OS plan fixes the streets, setbacks,
 // rear wings and plot divisions. The EA surface and oblique Earth views

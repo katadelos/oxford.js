@@ -3,8 +3,8 @@ import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,clay,pasture} from '../../landscape/cover.js'
 import {facade} from '../../core/facade.js'
 import {framedSash,casements} from '../../core/sash.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,pi,sides} from '../../architecture/range.js'
 
 // Canal Road c.1900. OS 25-inch, parcel 33 and Boat (P.H.) at Thrupp
 // Cross. EA 1 m DSM/DTM E448050–140 N215770–850: the inn ridge rises

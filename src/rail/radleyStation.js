@@ -3,7 +3,7 @@ import {grid} from '../survey/southRoads.js'
 import {gradeTerrain} from '../landscape/terrain.js'
 import {path,parcel,gravel} from '../landscape/cover.js'
 import {hedge} from '../districts/north/duckWest.js'
-import {face,opening,pitch,stack,iron,slate,brick,trim,sides,pi} from '../districts/central/highSouthStone.js'
+import {face,opening,pitch,stack,iron,slate,brick,trim,sides,pi} from '../architecture/range.js'
 import {radley} from './radley.js'
 
 // NLS 25-inch Berkshire SU5298, Radley, c.1910. Compare Radley History

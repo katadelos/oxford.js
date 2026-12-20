@@ -1,7 +1,7 @@
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
 import {dormer,stoneRoof,rubble,green,ashlar} from './burfordStone.js'
-import {run,face,shell,arch,trim,opening,stack,oak,iron,pi,sides} from '../central/highSouthStone.js'
+import {run,face,shell,arch,trim,opening,stack,oak,iron,pi,sides} from '../../architecture/range.js'
 import {tree,willow,broadleaf} from '../../landscape/trees.js'
 import {parcel,gravel,path,lawn,pasture,clay} from '../../landscape/cover.js'
 

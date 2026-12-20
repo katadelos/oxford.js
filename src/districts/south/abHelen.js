@@ -4,7 +4,7 @@ import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
 import {lancet,tip} from '../../colleges/collegeGothic.js'
 import {hip} from '../north/woodstockCentre.js'
 import {lamp} from '../central/pavement.js'
-import {run,face,shell,pitch,passage,wall,opening,sash,arch,door,pediment,stack,slate,iron,trim,pi,sides} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,passage,wall,opening,sash,arch,door,pediment,stack,slate,iron,trim,pi,sides} from '../../architecture/range.js'
 
 // Abingdon c.1910. OS 25-inch SU 49 96–97, EA 1 m DSM minus DTM.
 // Retain the wharf buildings, courts and clothing works before clearance.

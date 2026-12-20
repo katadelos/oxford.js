@@ -1,7 +1,7 @@
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
 import {lawn,parcel,path} from '../../landscape/cover.js'
-import {run,shell,sash,door,slate,brick,oak,sides} from '../central/highSouthStone.js'
+import {run,shell,sash,door,slate,brick,oak,sides} from '../../architecture/range.js'
 
 // Sunnymead. OS 25-inch SP 507 098–511 099. Short service ranges
 // around the pumps, with long narrow wash-house yards behind Islip

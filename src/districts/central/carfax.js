@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {site} from '../../core/site.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {light} from '../north/magdalen.js'
-import {face,sides,pi,passage,arch,iron,gilt,lead,oak} from './highSouthStone.js'
+import {face,sides,pi,passage,arch,iron,gilt,lead,oak} from '../../architecture/range.js'
 
 // Oxford History, Mayors / City Church / St Martin's. Jackson's Oxford
 // Journal, 14 Oct 1899, clock and quarter-jacks. The 2025 elevation and

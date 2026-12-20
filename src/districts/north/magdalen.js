@@ -1,7 +1,7 @@
 import {stoneWindow} from '../../core/sash.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 const stone='#c9b794',trim='#e0cca6',shade='#927f64',slate='#595750',pane='#354046',oak='#523929'

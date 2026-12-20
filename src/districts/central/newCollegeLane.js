@@ -3,7 +3,7 @@ import {wykeham} from '../../survey/eastSurvey.js'
 import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 import {run,face,shell,wall,surface,pitch,passage,opening,sash,stack,door,arch,
-  iron,ash,trim,shadow,stone,oak,brick,slate,cream,pi,sides} from './highSouthStone.js'
+  iron,ash,trim,shadow,stone,oak,brick,slate,cream,pi,sides} from '../../architecture/range.js'
 
 // New College Lane, 1914. OS 25-inch north and city insets, EA 1 m DSM
 // and Earth roof plans at 653,48 and 685,78. Retain the forecourts and

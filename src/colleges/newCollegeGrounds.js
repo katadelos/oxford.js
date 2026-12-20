@@ -6,7 +6,7 @@ import {site} from '../core/site.js'
 import {tree} from '../landscape/trees.js'
 import {crest,range} from './collegeGothic.js'
 import {face,run,wall,pitch,shell,passage,opening,door,sash,surface,stack,pediment,arch,
-  ash,trim,shadow,stone,lead,slate,oak,iron,gilt,pi,sides} from '../districts/central/highSouthStone.js'
+  ash,trim,shadow,stone,lead,slate,oak,iron,gilt,pi,sides} from '../architecture/range.js'
 
 // New College, c.1905. OS 25-inch building lines on the Great Quad axis.
 // EA 1 m DSM minus DTM, checked against Earth plan and obliques centred

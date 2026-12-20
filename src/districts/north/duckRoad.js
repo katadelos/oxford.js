@@ -4,7 +4,7 @@ import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture,lawn,clay} from '../../landscape/cover.js'
 import {cow} from '../../activity/cattle.js'
-import {run,sides,brick,trim,iron} from '../central/highSouthStone.js'
+import {run,sides,brick,trim,iron} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 import {barn} from './ducklington.js'
 

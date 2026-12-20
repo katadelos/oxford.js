@@ -1,6 +1,6 @@
 import {broadleaf,tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture,clay} from '../../landscape/cover.js'
-import {run,face,pitch,sash,opening,door,stack,slate,sides,pi,oak,iron,trim} from '../central/highSouthStone.js'
+import {run,face,pitch,sash,opening,door,stack,slate,sides,pi,oak,iron,trim} from '../../architecture/range.js'
 import {barn,boundary,house,range,rubble,lime,brick,stoneSlate,tile} from './wolvercotHouses.js'
 
 // Ivy House (1842), OA Begbroke archaeology assessment (2023) OA 382.

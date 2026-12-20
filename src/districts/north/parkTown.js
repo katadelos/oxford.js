@@ -3,7 +3,7 @@ import {banburyNorth,manorRoads} from '../../survey/manorRoads.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {world,angle} from '../../survey/southRoads.js'
-import {face,run,sash,door,shell,passage,arch,stack,pitch,trim,cream,brick,slate,oak,iron,sides,pi} from '../central/highSouthStone.js'
+import {face,run,sash,door,shell,passage,arch,stack,pitch,trim,cream,brick,slate,oak,iron,sides,pi} from '../../architecture/range.js'
 import {lamp} from '../central/pavement.js'
 
 // Park Town, c.1910. Registered to OS 25-inch, checked against the 1876

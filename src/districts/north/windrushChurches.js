@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {face,pi,sides,arch,pitch,oak,trim} from '../central/highSouthStone.js'
+import {face,pi,sides,arch,pitch,oak,trim} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {boundary} from './ducklington.js'

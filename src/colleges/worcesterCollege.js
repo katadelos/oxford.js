@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // Main Quad and Pump Quad. OS plan in north.webp and EA roof profiles.
 // Historic England 1000465 and the VCH account of Worcester College.

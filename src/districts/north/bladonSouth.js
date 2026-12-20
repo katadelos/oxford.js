@@ -1,9 +1,9 @@
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 import {facade} from '../../core/facade.js'
-import {run,face,pitch,pi,sides,arch} from '../central/highSouthStone.js'
+import {run,face,pitch,pi,sides,arch} from '../../architecture/range.js'
 import {framedSash,casements} from '../../core/sash.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {parcel,gravel,pasture,path} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 

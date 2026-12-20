@@ -1,6 +1,6 @@
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,opening,door,trim,slate,pi,sides,iron,stack} from '../central/highSouthStone.js'
+import {run,face,opening,door,trim,slate,pi,sides,iron,stack} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {house,sash,shell,sign,gable,boundary,belt,brick,red,stone,buff,green,outbuilding} from './oldHeadingtonFabric.js'
 

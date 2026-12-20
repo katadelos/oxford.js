@@ -1,4 +1,4 @@
-import {face,sides,pi} from '../districts/central/highSouthStone.js'
+import {face,sides,pi} from '../architecture/range.js'
 import {curve,gold,honey,pale,ash,shade,spire,lead} from './schoolsFabric.js'
 
 // Alden’s Oxford Guide (1903), “The Schools Tower of Five Orders”,

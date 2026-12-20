@@ -1,8 +1,8 @@
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
-import {run,face,opening,trim,iron,sides,pi} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {run,face,opening,trim,iron,sides,pi} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {stone,buff,tile,shell,house,outbuilding,boundary,belt} from '../east/oldHeadingtonFabric.js'
 
 // OS 25-inch SP 39 03 and 40 03, Broad Bridges (BM 219.4), Church

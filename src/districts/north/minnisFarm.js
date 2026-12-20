@@ -1,6 +1,6 @@
 import {parcel,path,clay,pasture} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
-import {run,oak,pitch,sides} from '../central/highSouthStone.js'
+import {run,oak,pitch,sides} from '../../architecture/range.js'
 import {house,barn,boundary,stoneSlate,rubble,tile} from './wolvercotHouses.js'
 
 // NLS OS 25-inch SP 486 118, Yarnton east, Minnis Farm plots 138–139.

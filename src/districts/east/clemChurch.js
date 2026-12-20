@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 // SP 51000 06500. Graveyard, processional walk and return round the

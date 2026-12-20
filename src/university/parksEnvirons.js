@@ -1,7 +1,7 @@
 import {tree} from '../landscape/trees.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {lamp} from '../districts/central/pavement.js'
-import {run,face,wall,shell,pitch,door,opening,sash,stack,pediment,slate,stone,cream,trim,iron,brick,oak,sides,pi} from '../districts/central/highSouthStone.js'
+import {run,face,wall,shell,pitch,door,opening,sash,stack,pediment,slate,stone,cream,trim,iron,brick,oak,sides,pi} from '../architecture/range.js'
 
 // 1914. OS 25-inch north plate and 1876 town plan index XXXIII.15.7/12.
 // Keble Terrace, Jackson's Oxford Journal 16 Oct 1869 6d and 14 Oct

@@ -1,6 +1,6 @@
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
-import {passage,wall,face,pitch,sash,door,stack,opening,arch,sides,pi,trim,slate,iron,oak,brick,ash,pane} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {passage,wall,face,pitch,sash,door,stack,opening,arch,sides,pi,trim,slate,iron,oak,brick,ash,pane} from '../../architecture/range.js'
 
 // NLS 25-inch, Castle Ditch to the bridge over the old city ditch.
 // Oxon Buildings Index pp.41–42, VBI 162, 167–169: narrow tenements

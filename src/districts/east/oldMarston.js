@@ -2,7 +2,7 @@ import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tile,lime,ash,iron,gold,range,dormer,board,stone,dress,slate,oak,brick,sides,pi,plot,pitch,window,door,stack,house} from './marstonFabric.js'
 
 // Old Marston, c.1911–14. NLS OS 25-inch SP 525–529 086–090, beyond

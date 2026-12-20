@@ -3,7 +3,7 @@ import {eynshamRoads} from '../../survey/eynsham.js'
 import {eynshamFarmRoads} from '../../survey/eynshamFarms.js'
 import {parkPlanting} from './blenheimWoods.js'
 import {path,parcel,oval,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {run,face,pitch,opening,door,arch,stack,pi,trim,iron,oak,slate} from '../central/highSouthStone.js'
+import {run,face,pitch,opening,door,arch,stack,pi,trim,iron,oak,slate} from '../../architecture/range.js'
 import {range,house,barn,boundary,brick,rubble,stoneSlate} from './wolvercotHouses.js'
 import {hip} from './witneyGreen.js'
 

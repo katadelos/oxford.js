@@ -3,7 +3,7 @@ import {profiledStreet} from '../../survey/streetProfile.js'
 import {framedSash} from '../../core/sash.js'
 import {jerichoCourts,jerichoPoint} from './jerichoCourts.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Half-metre tracings from the district sheet with the same fixed BNG
 // origin as the north survey. Retain King and Cardigan before clearance.

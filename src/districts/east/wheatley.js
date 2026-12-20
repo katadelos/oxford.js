@@ -1,4 +1,4 @@
-import {run,face,pi,trim,oak,door,pitch} from '../central/highSouthStone.js'
+import {run,face,pi,trim,oak,door,pitch} from '../../architecture/range.js'
 import {house,outbuilding,sign,gable,shell,boundary,belt,stone,brick,buff,lime,red} from './oldHeadingtonFabric.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {lancet} from '../../colleges/collegeGothic.js'

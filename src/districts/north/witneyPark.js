@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
-import {run,face,shell,opening,door,arch,stack,sash,wall,pi,sides,slate,iron,oak} from '../central/highSouthStone.js'
+import {run,face,shell,opening,door,arch,stack,sash,wall,pi,sides,slate,iron,oak} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 
 const brick='#914f36',red='#a05e44',stone='#b6a180',tile='#837362',dark='#504538'

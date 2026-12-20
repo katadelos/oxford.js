@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 const ash='#bba68a',trim='#e0cda7',buff='#c5ae85',iron='#453e34',glass='#34444a',shade='#927a5c'
 const R=Math.PI/2,D=[-1,1],face=(b,x,z,a=0)=>placed(b,x,z,a,0)

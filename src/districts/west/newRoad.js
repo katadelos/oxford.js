@@ -1,5 +1,5 @@
 import {framedSash} from '../../core/sash.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // British National Grid, metres east and south of SP 51000 06500.
 // Baselines are the front edges on the OS sheet; positive v faces out.

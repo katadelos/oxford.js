@@ -1,4 +1,4 @@
-import {face,pi,sides} from '../districts/central/highSouthStone.js'
+import {face,pi,sides} from '../architecture/range.js'
 import {ash,arcade,pale,archHead,curve} from './schoolsFabric.js'
 import {deck,libraryLevel,stairBase} from './libraryPlan.js'
 

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // Cockerell's University Galleries and Taylor Institution, 1841–45.
 // Historic England 1047111. OS 25-inch north plate and Earth L20 plan

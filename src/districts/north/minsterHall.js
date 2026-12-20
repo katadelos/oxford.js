@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {face,pi,sides} from '../central/highSouthStone.js'
+import {face,pi,sides} from '../../architecture/range.js'
 import {ranges} from './minsterHallRanges.js'
 import {grounds} from './minsterHallGrounds.js'
 import {rubble,grey,ashlar,pale,pier,wall,scar,broken,tornEnd,returnWall,order,bay,tracery,quatrefoil,plaster} from './minsterHallStone.js'

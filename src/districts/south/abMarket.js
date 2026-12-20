@@ -4,7 +4,7 @@ import {site} from '../../core/site.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
 import {arcade} from '../../colleges/magdalenCloister.js'
 import {run,face,shell,pitch,sash,opening,door,pediment,arch,stack,pi,sides,
-  ash,stone,trim,iron,oak,gilt,slate,lead,pane} from '../central/highSouthStone.js'
+  ash,stone,trim,iron,oak,gilt,slate,lead,pane} from '../../architecture/range.js'
 
 // Abingdon c.1910, Berkshire OS 25-inch SU 49 97. Survey dimensions
 // and EA 1m DSM minus DTM, checked against Edwardian Postcards of

@@ -1,6 +1,6 @@
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,shell,opening,door,stack,arch,pi,trim,slate,sash,wall} from '../central/highSouthStone.js'
+import {run,face,shell,opening,door,stack,arch,pi,trim,slate,sash,wall} from '../../architecture/range.js'
 
 // OS 25-inch SP 448 148–149, from the PO to the Wesleyan chapel.
 // EA 1 m DSM minus DTM: ridges 6.5, 8.1, 8.4 m on the west side

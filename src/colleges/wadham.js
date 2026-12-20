@@ -1,7 +1,7 @@
 import {stoneWindow} from '../core/sash.js'
 import {bed,lawn,surround,parcel,path} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 
 // NLS 25-inch outlines, EA surface and terrain, oblique views of the surviving

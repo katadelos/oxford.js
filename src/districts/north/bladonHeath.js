@@ -5,7 +5,7 @@ import {wortonRoads} from '../../survey/worton.js'
 import {begbrokeRoads} from '../../survey/begbroke.js'
 import {yarntonRoads} from '../../survey/yarnton.js'
 import {parkPlanting} from './blenheimWoods.js'
-import {run,face,pi,sides,pitch,opening,stack,door,oak,trim,iron} from '../central/highSouthStone.js'
+import {run,face,pi,sides,pitch,opening,stack,door,oak,trim,iron} from '../../architecture/range.js'
 import {range,barn,boundary,rubble,stoneSlate,tile} from './wolvercotHouses.js'
 import {hedge} from './summertownGardens.js'
 

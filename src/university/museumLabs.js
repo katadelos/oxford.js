@@ -1,5 +1,5 @@
 import {site} from '../core/site.js'
-import {run,face,shell,pitch,opening,door,arch,sash,stack,stone,trim,slate,iron,brick,pi,sides} from '../districts/central/highSouthStone.js'
+import {run,face,shell,pitch,opening,door,arch,sash,stack,stone,trim,slate,iron,brick,pi,sides} from '../architecture/range.js'
 
 // Museum precinct, autumn 1914. OS north 25-inch, checked against
 // Earth L20 493,-370 and L21 487,-386 (plan and obliques from S and NW).

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {masonry} from './castle.js'
-import {face,pitch,sash,door,arch,slate,iron,trim,cream,oak,pane,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,sash,door,arch,slate,iron,trim,cream,oak,pane,pi,sides} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 
 // Berkshire OS 25-inch, South Hinksey village, public houses marked at

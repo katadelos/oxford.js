@@ -3,7 +3,7 @@ import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {stationBridge} from '../../survey/kidlington.js'
 import {sparseyDeck} from './sparsey.js'
-import {arch,brick,face,iron,sides,stone,trim} from '../central/highSouthStone.js'
+import {arch,brick,face,iron,sides,stone,trim} from '../../architecture/range.js'
 
 // OS 25-inch SP 48 14, SP 49 15 and SP 50 13. The turnpike crosses
 // the GWR cutting on a skew. Its later bridge gives the crest (EA

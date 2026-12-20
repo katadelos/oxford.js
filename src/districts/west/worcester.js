@@ -1,7 +1,7 @@
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // OS 1900, Oxford Archaeology Worcester Street study, figs 8, 10, 28.
 // The 1897 junction predates the widening and the later corner shops.

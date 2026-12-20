@@ -1,7 +1,7 @@
 import {framedSash} from '../../core/sash.js'
 import {cornmarketWest} from './cornmarketWest.js'
 import {addAtLevel} from '../../core/site.js'
-import {run,shell,sash,door,stack,pi,brick} from './highSouthStone.js'
+import {run,shell,sash,door,stack,pi,brick} from '../../architecture/range.js'
 import {marketYards} from './marketYards.js'
 import * as T from 'three'
 // Frontages are interpreted from Oxford History's Cornmarket listings and

@@ -1,6 +1,6 @@
 import {framedSash,stoneWindow} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 // Oxford History, St Giles' east tour, 1–30. Street endpoints in survey metres.

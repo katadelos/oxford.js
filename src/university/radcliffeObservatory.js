@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {tree} from '../landscape/trees.js'
-import {masonry} from '../districts/west/castle.js'
-import {face,sash,arch,pediment,door,stack,pitch,trim,cream,ash,shadow,lead,slate,pane,oak,brick,sides,pi} from '../districts/central/highSouthStone.js'
+import {masonry} from '../architecture/materials.js'
+import {face,sash,arch,pediment,door,stack,pitch,trim,cream,ash,shadow,lead,slate,pane,oak,brick,sides,pi} from '../architecture/range.js'
 
 // Keene and Wyatt, 1772–95, Historic England 1047070. Green Templeton
 // College, Radcliffe Observatory Heritage Statement (Sept 2025), pp.5,

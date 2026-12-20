@@ -1,6 +1,6 @@
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Wilkinson's original hotel. Historic England 1369325, Illustrated London
 // News, 13 July 1868, and the Lucy ironwork described on 23 October 1889.

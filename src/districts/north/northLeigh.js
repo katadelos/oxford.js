@@ -1,5 +1,5 @@
 import {tree} from '../../landscape/trees.js'
-import {run,face,pitch,opening,stack,arch,pi,trim,lead,slate,oak,iron,door} from '../central/highSouthStone.js'
+import {run,face,pitch,opening,stack,arch,pi,trim,lead,slate,oak,iron,door} from '../../architecture/range.js'
 import {house,inn,dormer,range,barn,boundary,rubble,lime,stoneSlate,thatch} from './wolvercotHouses.js'
 
 // NHLE 1283519, SP 3865 1292. Mills Archive, North Leigh tower mill:

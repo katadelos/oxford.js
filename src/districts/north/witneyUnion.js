@@ -2,7 +2,7 @@ import {site} from '../../core/site.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {face,run,pi,sides,passage,arch,door,shell,pitch,trim,slate,lead,iron,pane,oak,wall} from '../central/highSouthStone.js'
+import {face,run,pi,sides,passage,arch,door,shell,pitch,trim,slate,lead,iron,pane,oak,wall} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {hip} from './witneyGreen.js'
 

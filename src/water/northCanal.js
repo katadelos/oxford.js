@@ -9,7 +9,7 @@ import {along,isis,wolvercot} from '../survey/lockSites.js'
 import {house,barn,lime} from '../districts/north/wolvercotHouses.js'
 import {hedge} from '../districts/north/summertownGardens.js'
 import {railwayTrack} from '../districts/north/thruppRail.js'
-import {slate,sides} from '../districts/central/highSouthStone.js'
+import {slate,sides} from '../architecture/range.js'
 
 const [roundham,green,duke,stop]=northLocks
 const brick='#925741',stone='#b09e81',cap='#c5b596',iron='#32322f'

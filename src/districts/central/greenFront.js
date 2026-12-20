@@ -1,6 +1,6 @@
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Gloucester Green before the move to Oxpens. The 1900 OS hatching
 // identifies the buildings between the pens and the two rows flanking

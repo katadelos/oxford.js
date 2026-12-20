@@ -1,6 +1,6 @@
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {run,face,shell,pitch,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,oak,brick,gilt,cream,sides,pi,surface} from './highSouthStone.js'
+import {run,face,shell,pitch,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,oak,brick,gilt,cream,sides,pi,surface} from '../../architecture/range.js'
 
 // Holywell Street. Each plot follows the break in the OS frontage and a
 // separate ground datum. Ridge groups are from the EA surface. Upper floors,

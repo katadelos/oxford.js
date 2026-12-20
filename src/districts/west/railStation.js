@@ -13,7 +13,7 @@ import * as T from 'three'
 import {grid,world} from '../../survey/southRoads.js'
 import {gradeTerrain,surveyPoint} from '../../landscape/terrain.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 // GWR after the 1891 reconstruction. 25-inch OS, Jericho to Osney;

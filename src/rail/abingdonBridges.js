@@ -1,4 +1,4 @@
-import {arch,brick,face,iron,pi,run,sides,trim} from '../districts/central/highSouthStone.js'
+import {arch,brick,face,iron,pi,run,sides,trim} from '../architecture/range.js'
 import {path} from '../landscape/cover.js'
 import {culhamMain} from './abingdon.js'
 

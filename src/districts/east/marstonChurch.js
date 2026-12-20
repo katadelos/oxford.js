@@ -1,7 +1,7 @@
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,bed} from '../../landscape/cover.js'
-import {masonry} from '../west/castle.js'
-import {face,arch,pitch,passage,iron} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,arch,pitch,passage,iron} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {stone,dress,glass,oak,sides,pi,plot,window} from './marstonFabric.js'
 

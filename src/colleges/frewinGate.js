@@ -1,4 +1,4 @@
-import {face,run,sides,pi,sash,opening,door,pitch,arch,stack,pediment,slate,oak,cream,iron,gilt,pane} from '../districts/central/highSouthStone.js'
+import {face,run,sides,pi,sash,opening,door,pitch,arch,stack,pediment,slate,oak,cream,iron,gilt,pane} from '../architecture/range.js'
 import {bay,shop,range,gables,balcony} from '../districts/central/cornmarketWest.js'
 
 const white='#d0bf9e',stone='#d6c4a5',light='#e6d8be',shade='#9b886d',green='#214039'

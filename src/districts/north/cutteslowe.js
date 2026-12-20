@@ -2,7 +2,7 @@ import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,pasture,lawn,clay} from '../../landscape/cover.js'
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
-import {run,slate,oak,sides} from '../central/highSouthStone.js'
+import {run,slate,oak,sides} from '../../architecture/range.js'
 
 // NLS OS 25-inch, Kidlington plate SP 503 111–513 117. The paired
 // lines of the cart drive die away at the west yard. The diagonal FP

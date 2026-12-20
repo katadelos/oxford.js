@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {site} from '../core/site.js'
 import {court} from '../survey/eastSurvey.js'
-import {masonry} from '../districts/west/castle.js'
-import {face,opening,pitch,stack,surface,trim,stone,shadow,iron,oak,ash,pi,sides} from '../districts/central/highSouthStone.js'
+import {masonry} from '../architecture/materials.js'
+import {face,opening,pitch,stack,surface,trim,stone,shadow,iron,oak,ash,pi,sides} from '../architecture/range.js'
 import {crest,tip} from './collegeGothic.js'
 import {churchGlass} from '../districts/radcliffe/maryGlass.js'
 

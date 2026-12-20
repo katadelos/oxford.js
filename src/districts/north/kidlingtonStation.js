@@ -4,7 +4,7 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {path,gravel,parcel} from '../../landscape/cover.js'
 import {grid} from '../../survey/southRoads.js'
 import {railwayTrack} from './thruppRail.js'
-import {run,face,shell,pitch,opening,door,stack,sash,slate,stone,trim,brick,iron,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,opening,door,stack,sash,slate,stone,trim,brick,iron,sides,pi} from '../../architecture/range.js'
 import {house,barn,boundary} from './ducklington.js'
 
 // OS 25-inch SP 483 148, GWR station between the timber yard and

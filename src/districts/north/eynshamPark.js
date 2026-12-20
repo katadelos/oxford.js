@@ -1,6 +1,6 @@
 import {parkPlanting} from './blenheimWoods.js'
 import {house,boundary,stoneSlate,range} from './wolvercotHouses.js'
-import {run,face,pi,trim,iron,arch,sash,door,pediment,slate} from '../central/highSouthStone.js'
+import {run,face,pi,trim,iron,arch,sash,door,pediment,slate} from '../../architecture/range.js'
 import {parcel,pasture,oval,gravel} from '../../landscape/cover.js'
 import {eynshamParkRoads} from '../../survey/eynshamPark.js'
 import {freelandRoads} from '../../survey/freeland.js'

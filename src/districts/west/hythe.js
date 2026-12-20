@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // OS plot boundaries, Curthoys (Oxoniensia 82), Oxford Heritage Walks 4,
 // and the Oxford Canal Heritage Trail. Lost cottages use inferred sash

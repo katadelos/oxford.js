@@ -1,4 +1,4 @@
-import {face,run,door,pediment,stack,opening,trim,iron,slate,pi,sides} from '../central/highSouthStone.js'
+import {face,run,door,pediment,stack,opening,trim,iron,slate,pi,sides} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {site} from '../../core/site.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'

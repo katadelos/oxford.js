@@ -1,4 +1,4 @@
-import {run,face,opening,pediment,door,stack,arch,trim,slate,sides,pane} from '../central/highSouthStone.js'
+import {run,face,opening,pediment,door,stack,arch,trim,slate,sides,pane} from '../../architecture/range.js'
 import {house,shell,sign,boundary,stone,lime,tile,brick,red,buff,sash,green,gable} from '../east/oldHeadingtonFabric.js'
 import {ockCivic} from './abOckCivic.js'
 import {ockYards} from './abOckYards.js'

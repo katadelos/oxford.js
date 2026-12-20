@@ -1,10 +1,10 @@
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {parcel,path,lawn} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {face,pitch,arch,door,run,trim,pane,oak,iron,sides,pi} from '../central/highSouthStone.js'
+import {face,pitch,arch,door,run,trim,pane,oak,iron,sides,pi} from '../../architecture/range.js'
 
 // St Michael and All Angels, Lonsdale Road. Mowbray's church of 1909
 // (HE 1389257, SP 50848 09264). The one-bay nave still ends in brick.

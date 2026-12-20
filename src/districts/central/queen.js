@@ -1,7 +1,7 @@
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
 import {facade,facingDepth} from '../../core/facade.js'
-import {face,opening,arch as archHead} from './highSouthStone.js'
+import {face,opening,arch as archHead} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import * as T from 'three'

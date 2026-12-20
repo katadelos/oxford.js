@@ -4,8 +4,8 @@ import {narrowboat,moor} from '../../water/narrowboat.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
-import {face,sash,pitch} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,sash,pitch} from '../../architecture/range.js'
 // The Castle Mill was still working in 1897. Its lost elevations and the
 // wharf buildings here are interpretations. County Hall follows HE 1047201.
 const stone='#b6a589',trim='#decbab',iron='#353633',slate='#514f50',brick='#96563e',glass='#324042'

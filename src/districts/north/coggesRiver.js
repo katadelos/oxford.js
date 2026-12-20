@@ -4,7 +4,7 @@ import {world} from '../../survey/southRoads.js'
 import {windrushLevel,upperLevel} from '../../survey/windrush.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel} from '../../landscape/cover.js'
-import {run,face,pitch,opening,door,stack,shell,sides,wall,pi,trim,brick,slate} from '../central/highSouthStone.js'
+import {run,face,pitch,opening,door,stack,shell,sides,wall,pi,trim,brick,slate} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 
 const wood='#715338',oak='#534433',stone='#bdab89',iron='#41413b',tile='#867562'

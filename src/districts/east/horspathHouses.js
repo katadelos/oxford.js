@@ -1,6 +1,6 @@
 import {lancet} from '../../colleges/collegeGothic.js'
-import {run,face,door,opening,stack,trim,pi,sides,pitch,slate,iron,oak} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,door,opening,stack,trim,pi,sides,pitch,slate,iron,oak} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {house,shell,outbuilding,stone,buff,reed,tile,lime,red,brick,sash,sign,green} from './oldHeadingtonFabric.js'
 
 const clay='#965740',white='#e6ddc6'

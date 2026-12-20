@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {face,arch,pi,sides,oak,iron} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {face,arch,pi,sides,oak,iron} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 // OS South Hinksey 25-inch. NHLE 1048297, Church of St Lawrence
 // (St Laurence in parish usage). Earth plan and four obliques centred

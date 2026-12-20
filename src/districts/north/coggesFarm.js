@@ -1,6 +1,6 @@
 import {cow} from '../../activity/cattle.js'
 import * as T from 'three'
-import {run,face,shell,pitch,door,opening,wall,pi,sides,iron,oak,trim} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,door,opening,wall,pi,sides,iron,oak,trim} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,gravel,lawn,clay} from '../../landscape/cover.js'
 

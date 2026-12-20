@@ -1,5 +1,5 @@
-import {run,face,pitch,sash,door,stack,arch,cream,brick,slate,oak,pane,iron,pi,sides} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {run,face,pitch,sash,door,stack,arch,cream,brick,slate,oak,pane,iron,pi,sides} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 // The runs on the town plan measure the front wall. Keep the angle of the
 // frontage for the full depth, including its returns and backyard wings.

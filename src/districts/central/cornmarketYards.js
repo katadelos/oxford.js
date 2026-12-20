@@ -1,7 +1,7 @@
 import {facade,facingDepth} from '../../core/facade.js'
 import {crownGrid} from '../../survey/marketSurvey.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,stack,opening,door,sash,arch,pi,sides,cream,oak,iron,slate,pane,brick,gilt} from './highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,stack,opening,door,sash,arch,pi,sides,cream,oak,iron,slate,pane,brick,gilt} from '../../architecture/range.js'
 
 // West Cornmarket c.1911. OS 25-inch city plate at SP 512 062, rectified
 // on the Crown entrance. Retain the stepped plot boundaries, covered

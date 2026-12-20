@@ -1,6 +1,6 @@
 import {casements} from '../../core/sash.js'
-import {run,face,pitch,arch,stack,sash,opening,door,wall,iron,slate,oak,stone,pane,cream,brick,pi,sides} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {run,face,pitch,arch,stack,sash,opening,door,wall,iron,slate,oak,stone,pane,cream,brick,pi,sides} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 const wash='#dac7a3',tile='#794936',tar='#352b28',paint='#364339',chalk='#e6d9bd'

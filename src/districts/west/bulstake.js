@@ -2,8 +2,8 @@ import {profiledStreet} from '../../survey/streetProfile.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
-import {masonry} from './castle.js'
-import {run,wall,brick,slate,sides,face,pitch,iron,stack,sash,door,pane} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,wall,brick,slate,sides,face,pitch,iron,stack,sash,door,pane} from '../../architecture/range.js'
 import {terrace,works,range,worksLight,loading} from './thomasFabric.js'
 
 // Botley OS 25-inch, plots 42, 44 and 240, c.1914. The side streets

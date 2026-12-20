@@ -3,8 +3,8 @@ import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
 import {parcel,lawn,gravel,path} from '../../landscape/cover.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
-import {run,face,passage,arch,door,sides,pi,iron,oak,pane,trim,stack} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,passage,arch,door,sides,pi,iron,oak,pane,trim,stack} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {hip} from '../north/woodstockCentre.js'
 
 // Woodeaton c.1900 before conversion to a school. NHLE 1369224, 1047565

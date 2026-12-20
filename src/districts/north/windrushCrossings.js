@@ -2,7 +2,7 @@ import * as T from 'three'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
-import {arch,face,sides,pi} from '../central/highSouthStone.js'
+import {arch,face,sides,pi} from '../../architecture/range.js'
 import {burfordLevel} from '../../survey/burfordRiver.js'
 
 // OS SP2711, SP2811, SP2911, SP3010. The street and the player

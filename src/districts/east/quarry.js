@@ -3,7 +3,7 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {oval,parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {run,face,opening,door,trim,slate,pi,iron} from '../central/highSouthStone.js'
+import {run,face,opening,door,trim,slate,pi,iron} from '../../architecture/range.js'
 import {house,shell,sign,outbuilding,stone,brick,red,lime,tile,belt,boundary} from './oldHeadingtonFabric.js'
 import {holyTrinity,nationalSchool} from './quarryChurch.js'
 

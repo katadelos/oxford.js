@@ -1,5 +1,5 @@
 import {profiledStreet} from '../../survey/streetProfile.js'
-import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,iron,slate,brick,cream,oak,stone,trim,sides,pi} from '../central/highSouthStone.js'
+import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,iron,slate,brick,cream,oak,stone,trim,sides,pi} from '../../architecture/range.js'
 import {premises} from './plainEast.js'
 import {tree} from '../../landscape/trees.js'
 

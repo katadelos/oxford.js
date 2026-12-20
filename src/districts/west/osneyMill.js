@@ -1,8 +1,8 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {inValleyWater} from '../../water/valley.js'
-import {run,face,pitch,wall,passage,arch,opening,sash,door,stack,slate,cream,iron,oak,sides,pi} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {run,face,pitch,wall,passage,arch,opening,sash,door,stack,slate,cream,iron,oak,sides,pi} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {range,loading,worksLight} from './thomasFabric.js'
 
 // Osney c.1911. Oxford Archaeology OXOSAB08 (2008), figs 2 and 5

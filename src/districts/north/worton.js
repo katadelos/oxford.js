@@ -1,6 +1,6 @@
 import {broadleaf,tree,willow} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {run,face,sash,opening,door,stack,pediment,trim,iron,slate,oak,pi,sides} from '../central/highSouthStone.js'
+import {run,face,sash,opening,door,stack,pediment,trim,iron,slate,oak,pi,sides} from '../../architecture/range.js'
 import {range,house,barn,boundary,rubble,lime,tile,stoneSlate,thatch,brick} from './wolvercotHouses.js'
 import {sluice} from '../../survey/worton.js'
 import {bladonHeath} from './bladonHeath.js'

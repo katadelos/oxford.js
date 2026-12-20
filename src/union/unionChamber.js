@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // Waterhouse's debating chamber, HE 1047115. Ridge, porch and clipped corners
 // from the OS plan, EA surface profile and Google Earth. Gallery arrangement

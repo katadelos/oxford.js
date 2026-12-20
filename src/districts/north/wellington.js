@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,stack,sash,opening,door,pediment,trim,ash,slate,iron,oak,brick,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,sash,opening,door,pediment,trim,ash,slate,iron,oak,brick,sides,pi} from '../../architecture/range.js'
 
 // OS north sheet; compare the 1876 plan, 1874 OS detail, EPW038403
 // (1932) and photographs of the lost northern range in Stanton Williams,

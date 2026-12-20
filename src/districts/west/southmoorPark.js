@@ -1,5 +1,5 @@
-import {masonry} from './castle.js'
-import {face,run,sides,pi,pediment,arch,door,opening,trim,lead,slate,iron,pane,oak,gilt} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,run,sides,pi,pediment,arch,door,opening,trim,lead,slate,iron,pane,oak,gilt} from '../../architecture/range.js'
 import {house,shell,hip,sash,boundary,belt,outbuilding,stone,buff,brick,red,green} from '../east/oldHeadingtonFabric.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'

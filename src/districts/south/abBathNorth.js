@@ -1,10 +1,10 @@
 import {lancet} from '../../colleges/collegeGothic.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture,gravel} from '../../landscape/cover.js'
-import {run,face,pitch,door,opening,stack,trim,slate,iron,oak,pediment,pi,sides} from '../central/highSouthStone.js'
+import {run,face,pitch,door,opening,stack,trim,slate,iron,oak,pediment,pi,sides} from '../../architecture/range.js'
 import {house,outbuilding,sash,shell,gable,boundary,belt,brick,red,lime,green,buff,stone,sign} from '../east/oldHeadingtonFabric.js'
 import {hedge} from '../north/duckWest.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 const tiles='#834e41'
 

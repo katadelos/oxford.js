@@ -1,4 +1,4 @@
-import {run,face,door,shell,stack,pitch,opening,sides,pi,slate,trim,brick,iron} from '../central/highSouthStone.js'
+import {run,face,door,shell,stack,pitch,opening,sides,pi,slate,trim,brick,iron} from '../../architecture/range.js'
 import {facade} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
 import {path,gravel} from '../../landscape/cover.js'

@@ -1,4 +1,4 @@
-import {door,face,opening,pitch,slate} from '../central/highSouthStone.js'
+import {door,face,opening,pitch,slate} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'

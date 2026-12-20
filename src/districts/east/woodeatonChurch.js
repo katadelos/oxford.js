@@ -2,8 +2,8 @@ import {site} from '../../core/site.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {crest,lancet,tip} from '../../colleges/collegeGothic.js'
-import {face,pi,pitch,sides,trim,iron,oak,lead,pane} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pi,pitch,sides,trim,iron,oak,lead,pane} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {boundary} from './woodeatonManor.js'
 
 // Holy Rood, NHLE 1047562. Parker, Architectural Antiquities, III

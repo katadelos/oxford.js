@@ -2,9 +2,9 @@ import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 import {facade} from '../../core/facade.js'
 import {framedSash,casements} from '../../core/sash.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {hip} from '../north/woodstockCentre.js'
-import {run,face,pitch,pi,sides,arch,opening,iron,pane,oak,trim} from '../central/highSouthStone.js'
+import {run,face,pitch,pi,sides,arch,opening,iron,pane,oak,trim} from '../../architecture/range.js'
 
 // Elsfield under the Parsons family, c.1904. OS 25-inch at SP 539 101,
 // SP 540 099. Compare Elsfield Village History, The Parsons Years and

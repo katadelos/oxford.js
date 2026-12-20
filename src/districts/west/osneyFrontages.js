@@ -1,7 +1,7 @@
-import {run,face,pitch,arch,opening,sash,door,stack,wall,pi,sides,iron,stone,cream,pane,slate,brick,oak,gilt} from '../central/highSouthStone.js'
+import {run,face,pitch,arch,opening,sash,door,stack,wall,pi,sides,iron,stone,cream,pane,slate,brick,oak,gilt} from '../../architecture/range.js'
 import {bay} from '../central/cornmarketWest.js'
 import {frontage} from '../george/georgeSE.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {range,worksLight,loading,lantern,dormer} from './thomasFabric.js'
 
 // Round-headed iron lights with a radiating fan above the transom. The

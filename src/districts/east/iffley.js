@@ -2,7 +2,7 @@ import {iffleyRoad} from './iffleyRoad.js'
 import {site} from '../../core/site.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
-import {face,run,door,opening,stack,arch,pi,trim,iron,oak,slate,sides} from '../central/highSouthStone.js'
+import {face,run,door,opening,stack,arch,pi,trim,iron,oak,slate,sides} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {house,shell,outbuilding,boundary,belt,sash,bay,gable,sign,
   stone,buff,lime,reed,tile,brick,red} from './oldHeadingtonFabric.js'

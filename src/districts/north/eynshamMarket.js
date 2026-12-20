@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {framedSash} from '../../core/sash.js'
-import {face,pitch,run,shell,stack,door,sash,opening,arch,oak,trim,iron,pi,sides,slate,pane,brick} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pitch,run,shell,stack,door,sash,opening,arch,oak,trim,iron,pi,sides,slate,pane,brick} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {house,barn,boundary} from './ducklington.js'
 import {parcel,gravel} from '../../landscape/cover.js'
 

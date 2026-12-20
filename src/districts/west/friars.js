@@ -1,8 +1,8 @@
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
-import {face,door,sash,pitch,opening,arch,trim,iron,slate,oak,pane,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,door,sash,pitch,opening,arch,trim,iron,slate,oak,pane,pi,sides} from '../../architecture/range.js'
 
 // OS Oxford 25-inch, Blackfriars and Folly Bridge. Treadwell's plots
 // around Speedwell bend with the old Overee Lane. Clark's Row remains

@@ -5,7 +5,7 @@ import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {townBridge} from '../../survey/abingdonApproach.js'
 import {willow,broadleaf} from '../../landscape/trees.js'
-import {run,shell,sash,door,stack,opening,sides,iron,slate,trim} from '../central/highSouthStone.js'
+import {run,shell,sash,door,stack,opening,sides,iron,slate,trim} from '../../architecture/range.js'
 
 // OS Berkshire X.6, plots 144–148 and 176. J Davis, Edwardian Abingdon,
 // The Bridge, posted 20 July 1903 and 13 July 1912. Separate pointed

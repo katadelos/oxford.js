@@ -2,7 +2,7 @@ import {entrance} from '../activity/doors.js'
 import {framedSash} from '../core/sash.js'
 import {hallFront} from './hallFront.js'
 import {centralGirls} from './centralGirls.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
 

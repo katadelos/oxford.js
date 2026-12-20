@@ -2,8 +2,8 @@ import {profiledStreet} from '../../survey/streetProfile.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,stack,opening,arch,sash,door,trim,stone,iron,oak,slate,pane,gilt,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,opening,arch,sash,door,trim,stone,iron,oak,slate,pane,gilt,pi,sides} from '../../architecture/range.js'
 
 // OS 25-inch, SP5206/5205, before widening. Take c.1905, with Jeune
 // Street and Wesley Hall but before the Co-op replaced the nursery.

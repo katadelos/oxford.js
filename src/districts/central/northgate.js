@@ -1,8 +1,8 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {light} from '../north/magdalen.js'
-import {face,pitch,arch,sash,opening,stack,pi,sides,iron,oak,trim,slate,brick,gilt,pane} from './highSouthStone.js'
+import {face,pitch,arch,sash,opening,stack,pi,sides,iron,oak,trim,slate,brick,gilt,pane} from '../../architecture/range.js'
 
 const rubble='#b7a78e',stone='#cabb9c',lead='#737879',tiles='#746456',lime='#e4d6bb'
 const R=pi/2

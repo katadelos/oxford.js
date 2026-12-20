@@ -1,6 +1,6 @@
-import {run,face,pitch,door,sash,opening,arch,stack,pi,sides,iron,oak,gilt,cream,slate} from '../central/highSouthStone.js'
+import {run,face,pitch,door,sash,opening,arch,stack,pi,sides,iron,oak,gilt,cream,slate} from '../../architecture/range.js'
 import {range,worksLight,loading} from './thomasFabric.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 const red='#8d4837',brick='#a1593d',stock='#ba9162',lime='#e8d7b9'
 

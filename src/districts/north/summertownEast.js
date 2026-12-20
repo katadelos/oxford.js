@@ -4,7 +4,7 @@ import {banburyExtension,hamilton,portland,lonsdale,victoria} from '../../survey
 import {lawn,parcel,path} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 import {lamp} from '../central/pavement.js'
-import {run,face,shell,pitch,sash,door,stack,opening,arch,trim,slate,oak,brick,ash,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,sash,door,stack,opening,arch,trim,slate,oak,brick,ash,sides,pi} from '../../architecture/range.js'
 import {summerFields} from './summerFields.js'
 import {summertownGardens} from './summertownGardens.js'
 import {stMichael} from './summertownMichael.js'

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {face,sides,pi} from '../central/highSouthStone.js'
+import {face,sides,pi} from '../../architecture/range.js'
 
 export const rubble='#b5a68b',grey='#a89b86',ashlar='#ccbea3',pale='#dacfb5',moss='#797557'
 const chips=[rubble,grey,'#a39072','#bcac90','#928973','#b9ab92']

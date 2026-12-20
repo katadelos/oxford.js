@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 // Historic England register, St Sepulchre's Cemetery. The 25-inch

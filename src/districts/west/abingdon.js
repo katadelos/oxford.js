@@ -1,9 +1,9 @@
 import {collegePitch} from '../../landscape/pitches.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import * as T from 'three'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
-import {face,sash,opening,door,pitch,stack,arch,trim,oak,iron,slate,pi,sides} from '../central/highSouthStone.js'
+import {face,sash,opening,door,pitch,stack,arch,trim,oak,iron,slate,pi,sides} from '../../architecture/range.js'
 
 // OS Berkshire VI.3 and adjoining 25-inch sheets. Centreline follows the
 // horse tram as far as Lake Street, then the bend into New Hinksey.

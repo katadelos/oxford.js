@@ -3,7 +3,7 @@ import {parcel,lawn,clay,pasture,path} from '../../landscape/cover.js'
 import {barn,house,boundary} from './ducklington.js'
 import {range,tile,brick} from './wolvercotHouses.js'
 import {hip} from './woodstockCentre.js'
-import {run,face,sash,opening,door,stack,pi,slate} from '../central/highSouthStone.js'
+import {run,face,sash,opening,door,stack,pi,slate} from '../../architecture/range.js'
 
 // OS 25-inch Kidlington plate SP 49 11–12. The woodland is labelled
 // Stratfield Brake. Follow its scalloped north edge and the narrowing

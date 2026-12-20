@@ -2,7 +2,7 @@ import {site} from '../../core/site.js'
 import {broadleaf,willow} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture,clay} from '../../landscape/cover.js'
 import {windrushLevel,windrush} from '../../survey/windrush.js'
-import {run,face,sides,pitch,shell,opening,door,stack,iron,trim,slate,pi} from '../central/highSouthStone.js'
+import {run,face,sides,pitch,shell,opening,door,stack,iron,trim,slate,pi} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
 import {cow} from '../../activity/cattle.js'
 

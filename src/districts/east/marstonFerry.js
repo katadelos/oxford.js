@@ -2,11 +2,11 @@ import * as T from 'three'
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree,broadleaf,willow} from '../../landscape/trees.js'
 import {parcel,lawn,path,gravel} from '../../landscape/cover.js'
 import {plot,house,door,board,tile,window} from './marstonFabric.js'
-import {face,pitch} from '../central/highSouthStone.js'
+import {face,pitch} from '../../architecture/range.js'
 
 // The ferry is upstream of the modern road bridge. On the OS survey the
 // western carriage road ends at the field gate. A footpath continues to

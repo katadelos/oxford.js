@@ -1,6 +1,6 @@
 import {millWalk} from '../survey/canalSurvey.js'
 import {canalLevel} from '../survey/lockSites.js'
-import {run,sides} from '../districts/central/highSouthStone.js'
+import {run,sides} from '../architecture/range.js'
 import {works} from '../districts/west/thomasFabric.js'
 import {broadleaf,tree} from '../landscape/trees.js'
 import {parcel,clay} from '../landscape/cover.js'

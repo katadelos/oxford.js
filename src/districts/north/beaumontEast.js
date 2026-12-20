@@ -1,6 +1,6 @@
 import {terrace} from './beaumont.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Historic England 1185150. The later OS Playhouse footprint replaces
 // 8–10 in 1938 (Oxford Estates, 34–36 Beaumont Street). Redistribute its

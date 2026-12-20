@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {parcel,path,lawn,clay,pasture} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
-import {run,face,sides,pi,brick,oak,slate,pitch,door,opening,stack} from '../central/highSouthStone.js'
+import {run,face,sides,pi,brick,oak,slate,pitch,door,opening,stack} from '../../architecture/range.js'
 import {range} from './wolvercotHouses.js'
 import {barn} from './ducklington.js'
 

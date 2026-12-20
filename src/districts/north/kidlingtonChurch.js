@@ -3,8 +3,8 @@ import {lancet} from '../../colleges/collegeGothic.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {hedge} from './duckWest.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,passage,door,opening,stack,arch,pi,sides,trim,iron,oak,lead,slate} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,passage,door,opening,stack,arch,pi,sides,trim,iron,oak,lead,slate} from '../../architecture/range.js'
 import {shell,house,outbuilding,boundary,sash,bay,gable,sign,stone,buff,lime,tile,brick,green} from '../east/oldHeadingtonFabric.js'
 
 // Kidlington c.1910, after the spire repairs of 1907. OS 25-inch SP 49 14

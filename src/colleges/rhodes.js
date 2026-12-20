@@ -1,4 +1,4 @@
-import {run,face,shell,passage,opening,arch,pediment,stack,stone,trim,ash,slate,iron,sides,pi} from '../districts/central/highSouthStone.js'
+import {run,face,shell,passage,opening,arch,pediment,stack,stone,trim,ash,slate,iron,sides,pi} from '../architecture/range.js'
 
 // Oriel, Champneys 1911. OS city plate and Earth plan at 611,266.
 // Oxford History, High 95–101 (2018 photograph and Pegram figures),

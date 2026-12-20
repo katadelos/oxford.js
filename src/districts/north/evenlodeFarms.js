@@ -1,6 +1,6 @@
 import {parkPlanting} from './blenheimWoods.js'
 import {barn,boundary,stoneSlate,tile} from './wolvercotHouses.js'
-import {run,pitch,oak} from '../central/highSouthStone.js'
+import {run,pitch,oak} from '../../architecture/range.js'
 import {parcel,path,clay,pasture,gravel} from '../../landscape/cover.js'
 import {hanboroughRoads,evenlode,lowerEvenlode} from '../../survey/hanborough.js'
 import {wortonRoads} from '../../survey/worton.js'

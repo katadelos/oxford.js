@@ -1,4 +1,4 @@
-import {run,face,pitch,opening,door,sash,stack,cream,iron,slate,pi} from '../central/highSouthStone.js'
+import {run,face,pitch,opening,door,sash,stack,cream,iron,slate,pi} from '../../architecture/range.js'
 import {range,loading} from './thomasFabric.js'
 
 // New Botley, 1914. OHC City Engineers Deposited Estate Plan 2 and

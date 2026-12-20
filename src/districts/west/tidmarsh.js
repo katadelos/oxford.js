@@ -1,6 +1,6 @@
 import {stoneWindow} from '../../core/sash.js'
 import * as T from 'three'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Oxford Archaeology, Worcester Street Car Park, figs 10, 39 and 40.
 // Trace the 1900 sheet in BNG metres. The February 1911 photographs

@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {parcel,path,lawn} from '../../landscape/cover.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,stack,opening,door,trim,oak,slate} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,opening,door,trim,oak,slate} from '../../architecture/range.js'
 import {bay,sash,hip,green,brick,red,lime,outbuilding,belt,boundary} from './oldHeadingtonFabric.js'
 import {plot,sides,pi,tile,dormer} from './marstonFabric.js'
 

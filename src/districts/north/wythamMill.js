@@ -1,4 +1,4 @@
-import {run,pitch,stack,opening,door,oak,iron,sides} from '../central/highSouthStone.js'
+import {run,pitch,stack,opening,door,oak,iron,sides} from '../../architecture/range.js'
 import {placed} from '../../core/placement.js'
 import {lowerPool} from '../../survey/godstow.js'
 import {range,barn,rubble,stoneSlate,tile} from './wolvercotHouses.js'

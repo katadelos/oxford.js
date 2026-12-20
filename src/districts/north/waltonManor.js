@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,stack,sash,door,opening,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,sash,door,opening,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
 
 // North and Jericho OS 25-inch sheets, checked against the 1873–76 town
 // plan in Purcell, Institute of Digital Health, p.8. Earth plans and

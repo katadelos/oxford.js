@@ -4,7 +4,7 @@ import {banburyNorth,churchWalk,winchester} from '../../survey/manorRoads.js'
 import {woodstock} from '../../survey/gilesSurvey.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {face,shell,pitch,pane,door,sash,stack,trim,slate,oak,ash,pi,sides,iron} from '../central/highSouthStone.js'
+import {face,shell,pitch,pane,door,sash,stack,trim,slate,oak,ash,pi,sides,iron} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
 

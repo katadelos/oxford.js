@@ -3,8 +3,8 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 import {grid} from '../../survey/southRoads.js'
 import {cutting} from '../../survey/headingtonSurvey.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,pediment,stack,sash,arch,door,stone,trim,brick,iron,slate,pi,sides,cream} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,pediment,stack,sash,arch,door,stone,trim,brick,iron,slate,pi,sides,cream} from '../../architecture/range.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))
 const profile=cutting.slice(1).map(([A,B,H,K],i)=>{

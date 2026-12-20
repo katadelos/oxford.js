@@ -2,10 +2,10 @@ import {profiledStreet} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
-import {run,face,wall,pitch,shell,sash,door,stack,opening,arch,trim,slate,iron,oak,brick,ash,stone,pane,sides,pi} from '../central/highSouthStone.js'
+import {run,face,wall,pitch,shell,sash,door,stack,opening,arch,trim,slate,iron,oak,brick,ash,stone,pane,sides,pi} from '../../architecture/range.js'
 
 // Summertown, February 1914. The 1876 OS town plans end south of here.
 // NLS 25-inch, SP 506–509 086–094. The change of sheet near Lonsdale

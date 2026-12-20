@@ -1,6 +1,6 @@
-import {face,door,sash,pitch,stack,trim,ash,cream,slate,brick,pane,iron,oak,sides,pi} from '../central/highSouthStone.js'
+import {face,door,sash,pitch,stack,trim,ash,cream,slate,brick,pane,iron,oak,sides,pi} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // St Antony's College Oxford: A History of its Buildings and Site,
 // Saint & Kaser (1973), pp.12–18 and Taunt's 1868 view from Woodstock

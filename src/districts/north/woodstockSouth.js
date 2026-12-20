@@ -1,7 +1,7 @@
 import {facade} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
-import {run,face,pi,sides,pitch,arch,passage} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,pi,sides,pitch,arch,passage} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture} from '../../landscape/cover.js'
 

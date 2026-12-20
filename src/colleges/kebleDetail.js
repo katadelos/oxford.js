@@ -1,6 +1,6 @@
 import {stoneWindow} from '../core/sash.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 const P=Math.PI,R=P/2,D=[-1,1]
 export const red='#a14b38',blue='#493d3c',stone='#dfcca7',buff='#b89770',slate='#62616a'

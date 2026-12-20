@@ -1,6 +1,6 @@
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
-import {face,sash,door,stack,pitch,arch,oak,trim,iron} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,sash,door,stack,pitch,arch,oak,trim,iron} from '../../architecture/range.js'
 
 // NLS 25-inch plots. The 1893 reduced pitch of the campanile is retained.
 // Tower and basilica dimensions from the EA 1 m surface minus local terrain.

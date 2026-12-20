@@ -2,7 +2,7 @@ import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
 import {frontage as shopfront} from './georgeSE.js'
 import {facade} from '../../core/facade.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Oxford History, Kelly's 1895/6 and 1896/7 directories, George Street.
 // Footages follow the OS revision of 1900 and its later surviving plot lines.

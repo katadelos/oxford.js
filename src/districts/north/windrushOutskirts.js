@@ -2,7 +2,7 @@ import {tree,broadleaf,willow} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture} from '../../landscape/cover.js'
 import {outskirtsPaths} from '../../survey/curbridge.js'
 import {house,barn,boundary} from './ducklington.js'
-import {run,sides,trim,iron} from '../central/highSouthStone.js'
+import {run,sides,trim,iron} from '../../architecture/range.js'
 import {stoneRoof} from './burfordStone.js'
 
 const wood={colour:'#697741',height:.22},hay={colour:'#a19f57',height:.37}

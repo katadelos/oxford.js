@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {run,pitch,slate,oak,iron,trim} from '../central/highSouthStone.js'
+import {run,pitch,slate,oak,iron,trim} from '../../architecture/range.js'
 import {house,boundary,brick,tile} from './wolvercotHouses.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,clay} from '../../landscape/cover.js'

@@ -1,4 +1,4 @@
-import {run,face,arch,opening,door,stack,pitch,slate,brick,trim,iron,pane,sides,pi} from '../central/highSouthStone.js'
+import {run,face,arch,opening,door,stack,pitch,slate,brick,trim,iron,pane,sides,pi} from '../../architecture/range.js'
 import {northLeighRoads} from '../../survey/northLeigh.js'
 import {witneyRoads} from '../../survey/witney.js'
 import {leighPlot,coggesPlot,leighFieldRoads} from '../../survey/leighFields.js'

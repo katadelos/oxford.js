@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {placed} from '../core/placement.js'
-import {face,pi,sides} from '../districts/central/highSouthStone.js'
+import {face,pi,sides} from '../architecture/range.js'
 import {curve,archHead,pale,honey,gold} from './schoolsFabric.js'
 import {libraryLevel,galleryLevel,deck,libraryAisles} from './libraryPlan.js'
 import {libraryPaint} from './libraryPaint.js'

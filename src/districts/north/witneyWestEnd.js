@@ -1,4 +1,4 @@
-import {run,face,shell,pitch,passage,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,passage,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 
 // Witney West End c.1910. OS 25-inch SP3510 / SP3510SE and EA

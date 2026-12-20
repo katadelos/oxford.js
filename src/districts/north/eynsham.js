@@ -6,9 +6,9 @@ import {boundary} from './ducklington.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn} from '../../landscape/cover.js'
-import {face,pitch,run,opening,oak,trim,iron,pi,sides,slate,gilt} from '../central/highSouthStone.js'
+import {face,pitch,run,opening,oak,trim,iron,pi,sides,slate,gilt} from '../../architecture/range.js'
 import {crest,lancet} from '../../colleges/collegeGothic.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Eynsham, 1908. OS 25-inch SP4309 at BM 224.7, EA 1 m DSM less DTM,
 // E442700–443700 N208850–210050. The north aisle, clock and projecting

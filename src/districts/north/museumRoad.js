@@ -1,6 +1,6 @@
 import {framedSash,fanSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Donald Insall Associates, 1–23 Museum Road, plates 2.4, 2.5, 3.3–3.7
 // and section 3.3; Oxford History's numbering table. Addresses here

@@ -3,7 +3,7 @@ import {world} from '../survey/southRoads.js'
 import {tree} from '../landscape/trees.js'
 import {wykeham as at} from '../survey/eastSurvey.js'
 import {range,crest,lancet,tip} from './collegeGothic.js'
-import {face,wall,passage,shell,opening,door,surface,ash,trim,shadow,slate,iron,oak,pi,sides} from '../districts/central/highSouthStone.js'
+import {face,wall,passage,shell,opening,door,surface,ash,trim,shadow,slate,iron,oak,pi,sides} from '../architecture/range.js'
 
 // Holywell, c.1914. Oxford History, Holywell south 70–74, 75–86, 86–87,
 // 87–89 and 90–95. Compare the 1876 OS extract showing the cottages

@@ -1,8 +1,8 @@
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
-import {face,door,sash,pitch,opening,stack,trim,iron,slate,oak,pane,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,door,sash,pitch,opening,stack,trim,iron,slate,oak,pane,pi,sides} from '../../architecture/range.js'
 
 // OS 25-inch, Grandpont (the former GWR terminus). South Oxford History,
 // Victorian Development, 1879 estate plan and 1880–1914 building sequence:

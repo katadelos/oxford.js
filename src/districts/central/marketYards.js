@@ -3,7 +3,7 @@ import {setts} from '../../landscape/sett.js'
 import {site} from '../../core/site.js'
 import {grid} from '../../survey/southRoads.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
-import {run,face,wall,shell,pitch,sash,opening,stack,door,arch,pi,sides,brick,trim,stone,slate,oak,iron,gilt,pane} from './highSouthStone.js'
+import {run,face,wall,shell,pitch,sash,opening,stack,door,arch,pi,sides,brick,trim,stone,slate,oak,iron,gilt,pane} from '../../architecture/range.js'
 
 const lime='#e0d2b8',tile='#854f39',green='#31433e'
 

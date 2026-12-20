@@ -1,8 +1,8 @@
 import {site} from '../../core/site.js'
 import {iffleyBridges,lockHead,lockTail} from '../../survey/iffley.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,stack,run,opening,pi,sides,iron,oak,trim,slate} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,stack,run,opening,pi,sides,iron,oak,trim,slate} from '../../architecture/range.js'
 import {house,outbuilding,sign,stone,buff,lime,brick} from './oldHeadingtonFabric.js'
 
 // Taunt 1882, Iffley Lock (Oxford City Council Iffley appraisal, p.7).

@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // South side of the passage. Jackson's Oxford Journal, 14 October 1865
 // (Oxford History, Frewin Court) gives the lodge and banquet room sizes.

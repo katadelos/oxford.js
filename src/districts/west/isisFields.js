@@ -1,8 +1,8 @@
 import {placed} from '../../core/placement.js'
 import {onRailway} from '../../rail/line.js'
 import {tree} from '../../landscape/trees.js'
-import {face,opening,stack,pitch,sides,pi,trim,oak,brick,iron,slate} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {face,opening,stack,pitch,sides,pi,trim,oak,brick,iron,slate} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 const tile='#854d38',board='#845b3d',blue='#25394a',pale='#dccba6'
 // OUBC, 1884 reconstruction. Council 05/00893/FUL, §§13–14:

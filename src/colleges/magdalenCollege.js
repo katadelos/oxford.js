@@ -1,5 +1,5 @@
 import {magdalenStreet} from './magdalenStreet.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {magdalenCloister,arcade} from './magdalenCloister.js'
 import {crest,range,lancet,tip} from './collegeGothic.js'
 import {court} from '../survey/eastSurvey.js'
@@ -7,7 +7,7 @@ import {parcel} from '../landscape/cover.js'
 import {tree} from '../landscape/trees.js'
 import {world} from '../survey/southRoads.js'
 import {run,face,surface,pitch,arch,opening,sash,door,pediment,stack,
-  ash,trim,shadow,stone,lead,iron,pi,sides} from '../districts/central/highSouthStone.js'
+  ash,trim,shadow,stone,lead,iron,pi,sides} from '../architecture/range.js'
 
 const buff='#d1bc97'
 // Riverside Project, Donald Insall Associates, pls 2.21, 2.29–31.

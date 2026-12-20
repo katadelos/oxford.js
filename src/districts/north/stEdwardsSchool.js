@@ -3,7 +3,7 @@ import {world} from '../../survey/southRoads.js'
 import {lawn,parcel,bed,path,gravel} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 import {lancet,tip} from '../../colleges/collegeGothic.js'
-import {ash,trim,cream,iron,oak,slate,sides,pi,face,shell,pitch,stack,opening,arch,door,passage,wall} from '../central/highSouthStone.js'
+import {ash,trim,cream,iron,oak,slate,sides,pi,face,shell,pitch,stack,opening,arch,door,passage,wall} from '../../architecture/range.js'
 
 // St Edward's, 1914. The two halves of the NLS 25-inch mosaic disagree
 // in date at SP 5055 0900. Check against the 1911 six-inch revision in

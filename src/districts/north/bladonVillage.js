@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {facade} from '../../core/facade.js'
-import {face,pitch,run,sides,pi} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pitch,run,sides,pi} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Blenheim estate, 2–8 Park Street, c.1900. NHLE 1053034 (1988,
 // SP4482614912) dates the four cottages to c.1860 and describes the six

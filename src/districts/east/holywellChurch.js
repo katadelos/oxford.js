@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {crossRoads} from '../../survey/stCrossSurvey.js'
-import {face,shell,pitch,wall,opening,door,stack,ash,trim,stone,shadow,lead,slate,oak,iron,pi,sides} from '../central/highSouthStone.js'
+import {face,shell,pitch,wall,opening,door,stack,ash,trim,stone,shadow,lead,slate,oak,iron,pi,sides} from '../../architecture/range.js'
 import {lancet,crest} from '../../colleges/collegeGothic.js'
 
 const tile='#865542',rubble='#b5a484',R=pi/2

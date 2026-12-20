@@ -3,7 +3,7 @@ import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {path} from '../../landscape/cover.js'
-import {face,arch,sides,trim,pi} from '../central/highSouthStone.js'
+import {face,arch,sides,trim,pi} from '../../architecture/range.js'
 
 // OS SP2512, benchmark 339.8 ft on parapet. Oxon HER MOX7125 and
 // Taunt HT00959 catalogue. Four unequal segmental arches and pointed

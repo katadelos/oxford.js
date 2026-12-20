@@ -4,7 +4,7 @@ import {grid} from '../survey/southRoads.js'
 import {gradeTerrain} from '../landscape/terrain.js'
 import {tree} from '../landscape/trees.js'
 import {path,parcel,gravel} from '../landscape/cover.js'
-import {face,pitch,opening,arch,slate,trim,iron,sides,pi} from '../districts/central/highSouthStone.js'
+import {face,pitch,opening,arch,slate,trim,iron,sides,pi} from '../architecture/range.js'
 import {littlemoreStop} from './wycombe.js'
 
 // OS 25-inch SP5302, 1910 revision. The single platform is on the

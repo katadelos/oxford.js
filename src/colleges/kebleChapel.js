@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {churchGlass} from '../districts/radcliffe/maryGlass.js'
 
 // Keble archive AD 62/3/27, Liddon Quad in the 1880s, for the unequal

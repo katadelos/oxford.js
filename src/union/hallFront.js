@@ -1,6 +1,6 @@
 import {framedSash,stoneWindow} from '../core/sash.js'
 import {facade} from '../core/facade.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 
 // Local street face at z=0, rooms at positive z. Lay the outer leaf
 // between openings, with the glazing behind the returns of the masonry.

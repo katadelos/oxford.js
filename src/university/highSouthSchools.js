@@ -1,4 +1,4 @@
-import {run,face,shell,wall,opening,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,lead,sides,pi,surface} from '../districts/central/highSouthStone.js'
+import {run,face,shell,wall,opening,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,lead,sides,pi,surface} from '../architecture/range.js'
 
 // The High Street entrance follows Jackson's engraving, including the open
 // lantern, the advance of the corner bays and the five registers of lights.

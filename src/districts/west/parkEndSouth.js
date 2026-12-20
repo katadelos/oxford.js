@@ -1,7 +1,7 @@
-import {run,face,pitch,passage,wall,arch,opening,sash,stack,cream,stone,iron,brick,slate,pi,sides} from '../central/highSouthStone.js'
+import {run,face,pitch,passage,wall,arch,opening,sash,stack,cream,stone,iron,brick,slate,pi,sides} from '../../architecture/range.js'
 import {frontage} from '../george/georgeSE.js'
 import {range,works,worksLight,terrace,loading} from './thomasFabric.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Quinton's Victoria Works, no. 27. Use the shop windows and lettering
 // photographed in 1906 (Taunt HT13787, Woolley fig 19) for the early works.

@@ -1,6 +1,6 @@
 import {tree} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {world} from '../survey/southRoads.js'
 import {parcel} from '../landscape/cover.js'
 import {cricket} from '../landscape/pitches.js'

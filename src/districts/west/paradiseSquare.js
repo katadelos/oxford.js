@@ -1,5 +1,5 @@
-import {run,face,pitch,arch,stack,sash,opening,door,wall,iron,slate,oak,stone,trim,pi,sides} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {run,face,pitch,arch,stack,sash,opening,door,wall,iron,slate,oak,stone,trim,pi,sides} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
 const tile='#794835',rubble='#aca085',sand='#d3be93',red='#904f38',soot='#534339'

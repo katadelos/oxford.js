@@ -1,6 +1,6 @@
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {face,run,pitch,opening,stack,door,slate,pi,trim,sides} from '../central/highSouthStone.js'
+import {face,run,pitch,opening,stack,door,slate,pi,trim,sides} from '../../architecture/range.js'
 import {belt,boundary,buff,gable,house,lime,outbuilding,sash,shell,sign,stone,tile,brick} from './oldHeadingtonFabric.js'
 
 // Barton, c.1908. OS 25-inch SP 5507–5508, parcels 123–136 and

@@ -1,8 +1,8 @@
 import {boundary} from './isisFields.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
-import {face,door,sash,pitch,stack,stone,trim,iron,oak,brick,pi,sides} from '../central/highSouthStone.js'
-import {masonry} from './castle.js'
+import {face,door,sash,pitch,stack,stone,trim,iron,oak,brick,pi,sides} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 
 const tile='#83513e',flag='#837a6b',lime='#bda982',wood='#71553b'
 function walls(s,x,z,yaw,w,d,h){

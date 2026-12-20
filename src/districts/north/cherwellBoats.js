@@ -1,6 +1,6 @@
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
-import {run,pitch,oak,iron,sides,pi,slate} from '../central/highSouthStone.js'
+import {run,pitch,oak,iron,sides,pi,slate} from '../../architecture/range.js'
 import {hedge} from './summertownGardens.js'
 
 // Sunnymead, 1911. NLS OS 25-inch Summertown and Kidlington insets,

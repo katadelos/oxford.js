@@ -5,7 +5,7 @@ import {site} from '../../core/site.js'
 import {parcel,path,lawn,bed,oval,gravel} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {lamp} from '../central/pavement.js'
-import {run,face,shell,pitch,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../../architecture/range.js'
 import {stEdwardsSchool,schoolWalks} from './stEdwardsSchool.js'
 
 // Summertown, c.1914. The COS:995.238 1:500 index ends south of this

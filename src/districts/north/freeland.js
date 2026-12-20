@@ -2,7 +2,7 @@ import {path,parcel,oval,lawn,gravel} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {house,barn,boundary,rubble,brick,tile,thatch,lime} from './wolvercotHouses.js'
-import {run,face,shell,stack,opening,door,trim,pi,pane,slate} from '../central/highSouthStone.js'
+import {run,face,shell,stack,opening,door,trim,pi,pane,slate} from '../../architecture/range.js'
 
 function lancet(s,x,y,w,h,glass=pane){
   s.box(x,y+h/2,.025,w,h,.073,glass)

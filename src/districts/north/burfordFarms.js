@@ -1,4 +1,4 @@
-import {run,pi} from '../central/highSouthStone.js'
+import {run,pi} from '../../architecture/range.js'
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
 import {stoneRoof} from './burfordStone.js'

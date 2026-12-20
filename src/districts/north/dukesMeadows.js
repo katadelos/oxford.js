@@ -1,5 +1,5 @@
 import {parcel,path,clay} from '../../landscape/cover.js'
-import {run,oak,pitch,sides} from '../central/highSouthStone.js'
+import {run,oak,pitch,sides} from '../../architecture/range.js'
 import {brick,tile} from './wolvercotHouses.js'
 import {hedge} from './summertownGardens.js'
 

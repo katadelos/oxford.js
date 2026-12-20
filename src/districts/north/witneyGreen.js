@@ -3,7 +3,7 @@ import {site} from '../../core/site.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,shell,pitch,door,opening,arch,pi,sides,trim,lead,iron,pane,oak} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,door,opening,arch,pi,sides,trim,lead,iron,pane,oak} from '../../architecture/range.js'
 import {lancet,tip} from '../../colleges/collegeGothic.js'
 
 // Witney, c.1913. OS 25-inch SP3509N/S; EA 1 m DSM/DTM, SP35NE.

@@ -1,9 +1,9 @@
 import {tree} from '../../landscape/trees.js'
 import {lawn,parcel,path} from '../../landscape/cover.js'
 import {lancet,crest} from '../../colleges/collegeGothic.js'
-import {face,run,door,opening,pi,sides,iron,oak,slate,trim,stack} from '../central/highSouthStone.js'
+import {face,run,door,opening,pi,sides,iron,oak,slate,trim,stack} from '../../architecture/range.js'
 import {belt,boundary,house,outbuilding,shell,gable,stone,buff,lime,red,tile} from './oldHeadingtonFabric.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // St James, SP 53984 03825, NHLE 1185096. OS 25-inch, EA 1 m survey
 // and Earth plan and south and east obliques centred at 2980,2670.

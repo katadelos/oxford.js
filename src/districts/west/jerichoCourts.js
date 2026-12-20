@@ -2,8 +2,8 @@ import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from './castle.js'
-import {face,pitch,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
 
 // Aligned on Cardigan Street at Canal Street on the 25-inch Jericho
 // plate. u runs towards Walton, v downhill towards Great Clarendon.

@@ -1,6 +1,6 @@
 import {facade} from '../../core/facade.js'
-import {masonry} from '../west/castle.js'
-import {run,face,pitch,opening,door,sash,stack,pi,sides,slate,trim,oak,iron} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {run,face,pitch,opening,door,sash,stack,pi,sides,slate,trim,oak,iron} from '../../architecture/range.js'
 
 export const rubble='#c5b69a',lime='#e0d5bc',tile='#8a5741',brick='#a15e44',stoneSlate='#898373',thatch='#998056'
 

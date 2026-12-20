@@ -1,6 +1,6 @@
 import {casements} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Old Marston conservation area appraisal, HE 1181921, 25-inch plot
 // divisions and EA surface minus terrain. Surviving ridge heights guide

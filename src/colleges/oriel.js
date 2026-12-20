@@ -1,7 +1,7 @@
 import {bed,parcel,surround} from '../landscape/cover.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {churchGlass} from '../districts/radcliffe/maryGlass.js'
 import {tree} from '../landscape/trees.js'
 import {stone,trim,shade,lead,pane,oak,face,light,door,gablets,greatLights,gatehouse,hall} from './orielDetail.js'

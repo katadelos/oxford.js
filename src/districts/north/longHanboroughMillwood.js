@@ -1,7 +1,7 @@
 import {broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {path,parcel,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {run,face,opening,door,stack,slate,sides,oak,iron,trim} from '../central/highSouthStone.js'
+import {run,face,opening,door,stack,slate,sides,oak,iron,trim} from '../../architecture/range.js'
 import {house,barn,range,boundary,dormer,inn,rubble,lime,stoneSlate,brick,thatch} from './wolvercotHouses.js'
 
 // NLS 25-inch, SP4114. The Swan at the fork east of 250, the Malt

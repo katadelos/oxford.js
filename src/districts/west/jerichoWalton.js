@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {jerichoPoint} from './jerichoCourts.js'
-import {face,pitch,stack,sash,door,opening,arch,sides,pi,trim,slate,iron,pane} from '../central/highSouthStone.js'
+import {face,pitch,stack,sash,door,opening,arch,sides,pi,trim,slate,iron,pane} from '../../architecture/range.js'
 
 // Oxford History, Walton Street in 1861 (St Paul's district, book 2,
 // and St Giles) gives 36–48 up to King, 49–55 to Jericho, 56–60 to

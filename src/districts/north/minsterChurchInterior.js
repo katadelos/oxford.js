@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {face,pi,sides,iron,gilt} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {face,pi,sides,iron,gilt} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {ashlar,edge,weather,order,archHead} from './minsterChurchGothic.js'
 
 const wood='#66422e',dark='#482e20',light='#875639',pale='#d9ceb6',green='#3b623d'

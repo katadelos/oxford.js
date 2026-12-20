@@ -1,7 +1,7 @@
 import {world,angle} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
-import {run,face,pitch,shell,stack,opening,sash,door,ash,trim,stone,shadow,slate,iron,oak,brick,sides,pi} from './highSouthStone.js'
+import {run,face,pitch,shell,stack,opening,sash,door,ash,trim,stone,shadow,slate,iron,oak,brick,sides,pi} from '../../architecture/range.js'
 
 const tile='#914d39',green='#314d3c',rubble='#ac9979',gravel='#b4a17d'
 

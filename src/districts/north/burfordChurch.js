@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
 import {lancet,tip} from '../../colleges/collegeGothic.js'
-import {face,pitch,arch,door,pi,sides,lead,trim,iron,oak,gilt} from '../central/highSouthStone.js'
+import {face,pitch,arch,door,pi,sides,lead,trim,iron,oak,gilt} from '../../architecture/range.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
 

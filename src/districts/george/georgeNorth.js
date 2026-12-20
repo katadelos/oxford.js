@@ -2,7 +2,7 @@ import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
 import {facade} from '../../core/facade.js'
 import {frontage} from './georgeSE.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {placed} from '../../core/placement.js'
 
 // Oxford History, George Street: Kelly's directory for 1896/7, the 1885

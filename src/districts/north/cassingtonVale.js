@@ -7,7 +7,7 @@ import {cassingtonRoads,cassingtonPaths} from '../../survey/cassington.js'
 import {eynshamFarmRoads} from '../../survey/eynshamFarms.js'
 import {cassingtonValeRoads,millTail,millBrook,millBywash,meadowDrain,
   tailDrain,eastDrain} from '../../survey/cassingtonVale.js'
-import {run,face,opening,door,stack,oak,iron,trim,brick,slate,sides,pi} from '../central/highSouthStone.js'
+import {run,face,opening,door,stack,oak,iron,trim,brick,slate,sides,pi} from '../../architecture/range.js'
 import {range,boundary,rubble} from './wolvercotHouses.js'
 import {parkPlanting} from './blenheimWoods.js'
 

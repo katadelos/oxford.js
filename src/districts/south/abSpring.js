@@ -3,7 +3,7 @@ import {lancet} from '../../colleges/collegeGothic.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,oval,gravel,lawn,clay} from '../../landscape/cover.js'
 import {hedge} from '../north/duckWest.js'
-import {face,run,opening,door,pitch,trim,pi,slate,sides,iron,oak} from '../central/highSouthStone.js'
+import {face,run,opening,door,pitch,trim,pi,slate,sides,iron,oak} from '../../architecture/range.js'
 import {shell,house,outbuilding,belt,boundary,gable,buff,stone,brick,red,lime,tile} from '../east/oldHeadingtonFabric.js'
 
 // Abingdon Town Council, Spring Road Cemetery (1860), Kelly’s Berkshire

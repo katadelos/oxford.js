@@ -1,6 +1,6 @@
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 // Oxford History, Broad Street south-side survey and Kelly's 1896–97.
 // Before the Baker House and Boswell redevelopments. Frontage divisions

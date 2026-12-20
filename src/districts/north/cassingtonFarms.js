@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {house,range,barn,dormer,stoneSlate,rubble,brick,tile,inn,thatch} from './wolvercotHouses.js'
-import {run,face,pitch,opening,door,sash,stack,trim,iron,oak,pi,sides,slate} from '../central/highSouthStone.js'
-import {masonry} from '../west/castle.js'
+import {run,face,pitch,opening,door,sash,stack,trim,iron,oak,pi,sides,slate} from '../../architecture/range.js'
+import {masonry} from '../../architecture/materials.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
 
 // Cassington House, plot 50. Design Code p.36, Manor Farmhouse.

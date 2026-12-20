@@ -1,7 +1,7 @@
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {bayHead,bayTail} from '../../water/valley.js'
-import {run,face,door,sash,iron,slate,pi,sides} from '../central/highSouthStone.js'
+import {run,face,door,sash,iron,slate,pi,sides} from '../../architecture/range.js'
 import {range} from './thomasFabric.js'
 
 // Summer 1914. OS 25-inch Osney plots 19, 26, 27, 41 and Botley

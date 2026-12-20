@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {path} from '../../landscape/cover.js'
-import {face,pitch,sides,pi,trim,iron,opening,door,stack} from '../central/highSouthStone.js'
+import {face,pitch,sides,pi,trim,iron,opening,door,stack} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {darkLane} from './darkLane.js'
 import {burialGround} from './towerHillGrounds.js'

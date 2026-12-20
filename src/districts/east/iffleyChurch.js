@@ -2,8 +2,8 @@ import {site} from '../../core/site.js'
 import {lancet,crest} from '../../colleges/collegeGothic.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
-import {masonry} from '../west/castle.js'
-import {face,pitch,arch,trim,pane,iron,oak,pi,sides} from '../central/highSouthStone.js'
+import {masonry} from '../../architecture/materials.js'
+import {face,pitch,arch,trim,pane,iron,oak,pi,sides} from '../../architecture/range.js'
 import {boundary,stone,tile,buff} from './oldHeadingtonFabric.js'
 
 // St Mary the Virgin. Taunt's view from Church Way (1880s, Oxford

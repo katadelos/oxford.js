@@ -1,5 +1,5 @@
 import {upperPlots} from './burfordYards.js'
-import {run,wall,shell,opening,door,stack,sash,pediment,arch,trim,oak,slate,sides} from '../central/highSouthStone.js'
+import {run,wall,shell,opening,door,stack,sash,pediment,arch,trim,oak,slate,sides} from '../../architecture/range.js'
 import {range,archway,gabled,oriel,parapet,honey,rubble,ashlar,wash,ochre,green,lake,blue,stoneRoof} from './burfordStone.js'
 import {tolsey,bull,george,oriels,chapel,policeCourt,tallHouse} from './burfordCivic.js'
 import {parcel,lawn} from '../../landscape/cover.js'

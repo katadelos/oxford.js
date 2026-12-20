@@ -1,5 +1,5 @@
 import {broadleaf} from '../../landscape/trees.js'
-import {run,face,door,oak,iron,pi} from '../central/highSouthStone.js'
+import {run,face,door,oak,iron,pi} from '../../architecture/range.js'
 import {house,outbuilding,belt,brick,stone,buff,lime} from './oldHeadingtonFabric.js'
 import {hedge} from '../north/duckWest.js'
 

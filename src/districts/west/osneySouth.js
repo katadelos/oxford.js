@@ -1,7 +1,7 @@
 import {placed} from '../../core/placement.js'
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../activity/doors.js'
-import {masonry} from './castle.js'
+import {masonry} from '../../architecture/materials.js'
 
 const stock='#b59a70',red='#934b35',stone='#cfbc98',paint='#e9dfc9',slate='#54545a'
 const glass='#38454a',iron='#323334',both=[-1,1],right=Math.PI/2

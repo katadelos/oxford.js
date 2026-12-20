@@ -1,7 +1,7 @@
 import {site} from '../../core/site.js'
 import {parcel,gravel} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
-import {run,shell,pitch,opening,door,iron,slate,sides,pi} from '../central/highSouthStone.js'
+import {run,shell,pitch,opening,door,iron,slate,sides,pi} from '../../architecture/range.js'
 import {house,boundary,outbuilding,brick,red,stone,lime,buff} from '../east/oldHeadingtonFabric.js'
 
 // Berkshire X.6, SU 49–50 97. Station approach before the demolition

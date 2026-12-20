@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {lazyTexture} from '../../core/lazyTextures.js'
 import {placed} from '../../core/placement.js'
-import {pitch,face,slate,iron,pi,sides} from '../central/highSouthStone.js'
+import {pitch,face,slate,iron,pi,sides} from '../../architecture/range.js'
 
 // Donald Insall Associates, 49–51 St Giles (2024), pp. 29–34, 36, 50–52.
 // Pl. 2.20: 18 ft 9 in public house at street level. Pls. 2.21–23:

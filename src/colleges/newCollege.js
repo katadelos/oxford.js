@@ -8,7 +8,7 @@ import {site} from '../core/site.js'
 import {bed,oval,lawn,surround} from '../landscape/cover.js'
 import {crest,lancet,range,tip} from './collegeGothic.js'
 import {face,run,arch,iron,wall,pitch,shell,passage,opening,door,surface,stack,
-  ash,trim,shadow,stone,lead,slate,cream,oak,pi,sides} from '../districts/central/highSouthStone.js'
+  ash,trim,shadow,stone,lead,slate,cream,oak,pi,sides} from '../architecture/range.js'
 
 // The west gate, the arch under the east range and the garden share a
 // sightline. The chapel and the medieval wall have different alignments.

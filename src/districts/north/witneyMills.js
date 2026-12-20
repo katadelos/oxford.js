@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {run,face,opening,sash,door,shell,arch,wall,stack,trim,brick,slate,pi,sides} from '../central/highSouthStone.js'
+import {run,face,opening,sash,door,shell,arch,wall,stack,trim,brick,slate,pi,sides} from '../../architecture/range.js'
 import {parcel,path,gravel,pasture,lawn} from '../../landscape/cover.js'
 import {puckLane,capeTerrace} from './puckLane.js'
 import {lowerMillStreet} from './millStreet.js'

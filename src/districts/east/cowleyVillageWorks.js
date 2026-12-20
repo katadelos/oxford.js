@@ -1,7 +1,7 @@
 import {crest,lancet} from '../../colleges/collegeGothic.js'
-import {masonry} from '../west/castle.js'
+import {masonry} from '../../architecture/materials.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,arch,stack,door,sides,opening,pi,trim,slate,iron,oak} from '../central/highSouthStone.js'
+import {run,face,arch,stack,door,sides,opening,pi,trim,slate,iron,oak} from '../../architecture/range.js'
 import {house,belt,boundary,sash,shell,gable,stone,buff,brick,red,lime,outbuilding} from './oldHeadingtonFabric.js'
 
 // Oxford Archaeology, The Former Site of the Nuffield Press (2005)

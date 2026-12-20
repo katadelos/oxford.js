@@ -1,4 +1,4 @@
-import {face,run,shell,stack,opening,door,pi,sides,iron,trim} from '../central/highSouthStone.js'
+import {face,run,shell,stack,opening,door,pi,sides,iron,trim} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 
 // Thrupp c.1900. OS 25-inch parcels 42 and 34, west of the drawbridge.

@@ -1,4 +1,4 @@
-import {face,pitch,sash,pi,trim,ash,stone,pane,iron,gilt} from './highSouthStone.js'
+import {face,pitch,sash,pi,trim,ash,stone,pane,iron,gilt} from '../../architecture/range.js'
 
 // Stephen Salter's two phases, 1901 and 1902–03. Oxford History,
 // The High 1–5: Jackson's Oxford Journal, 1 Dec 1900 drawing, the c.1920

@@ -4,7 +4,7 @@ import {marstonWalks} from '../../survey/marstonSurvey.js'
 import {lamp} from '../central/pavement.js'
 import {house,hip} from './oldHeadingtonFabric.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,shell,pitch,sash,opening,arch,door,stack,trim,slate,oak,sides,pi} from '../central/highSouthStone.js'
+import {run,face,shell,pitch,sash,opening,arch,door,stack,trim,slate,oak,sides,pi} from '../../architecture/range.js'
 
 // New Marston, 1913. The 25-inch plates are later than the settlement
 // described in Kelly's 1913 directory. Omit the council estate, the

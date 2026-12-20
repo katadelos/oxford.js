@@ -1,5 +1,5 @@
 import {placed} from '../core/placement.js'
-import {masonry} from '../districts/west/castle.js'
+import {masonry} from '../architecture/materials.js'
 import {churchGlass} from '../districts/radcliffe/maryGlass.js'
 
 // E H New's 1906 frontispiece to White, Merton College, Oxford, shows

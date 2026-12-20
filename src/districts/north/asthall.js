@@ -1,4 +1,4 @@
-import {run,face,shell,opening,stack,door,oak,pi,sides} from '../central/highSouthStone.js'
+import {run,face,shell,opening,stack,door,oak,pi,sides} from '../../architecture/range.js'
 import {rubble,stoneRoof,ashlar,gabled,oriel,green} from './burfordStone.js'
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'

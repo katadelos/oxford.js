@@ -2,7 +2,7 @@ import * as T from 'three'
 import {site} from '../../core/site.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
-import {arch,face,sides} from '../central/highSouthStone.js'
+import {arch,face,sides} from '../../architecture/range.js'
 
 // OS 25-inch SP 518 118 and SP 522 120. The 190.3 and 189 ft
 // benchmarks are beside the crossings. Interpolate the approaches to

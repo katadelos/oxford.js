@@ -1,6 +1,6 @@
 import {broadleaf} from '../../landscape/trees.js'
 import {hedge} from '../north/duckWest.js'
-import {run,face,pitch,opening,trim,slate,iron} from '../central/highSouthStone.js'
+import {run,face,pitch,opening,trim,slate,iron} from '../../architecture/range.js'
 import {house,outbuilding,gable,sign,red,brick,buff,lime} from '../east/oldHeadingtonFabric.js'
 
 // OS Berkshire 25-inch, Abingdon c.1910, and EA 1 m DSM minus DTM.
