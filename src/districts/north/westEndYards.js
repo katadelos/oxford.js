@@ -1,3 +1,6 @@
+import {yardGate} from '../../architecture/yardGate.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
 import {run,face,shell,wall,sash,door,opening,arch,stack,pitch,trim,slate,iron,oak,sides,pi} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
@@ -11,10 +14,10 @@ const rubble='#baab90',ash='#d0bc9e',lime='#ddd3bd',weather='#807562'
 const brick='#99553f',blue='#455257',pine='#435344'
 
 function warehouseLight(f,x,y,w){
-  opening(f,x,y,w,1.48,3,3,iron)
-  arch(f,x,y+.81,w/2+.12,.23,.129,.158,brick)
-  f.box(x,y+1.05,.154,.208,.27,.208,trim)
-  f.box(x,y-.846,.123,w+.25,.139,.31,ash)
+  f.opening({id:'mill-'+x+'-'+y,x,y,width:w,height:1.48,kind:'segmental',
+    lights:3,rows:4,bars:0,rise:.21,trim:material('iron',iron),sill:material('ashlar',ash)})
+  arch(f,x,y+.54,w/2+.08,.27,.076,.159,brick)
+  f.box(x,y+.819,.112,.208,.27,.208,trim)
 }
 
 // Witney Wool Trail (2019), stop 22: Captain's Mill, the second
@@ -23,13 +26,16 @@ function warehouseLight(f,x,y,w){
 // facing the entrance between 34A and 36. No power chimney.
 function captainsMill(){
   const f=run(-15177.61,-4010.13,-15159.41,-3997.08)
-  const rear=shell(f,7.56,8.51,2.47,rubble,slate)
-  for(const side of [f,rear]){
+  const mill={period:'1910–12',source:'Witney Wool Trail stop 22, OS SP3510',
+    wall:material('rubble',rubble),inferred:'Window spacing, rear lights and crane reach'}
+  const {front,rear,ends}=streetRange({...mill,id:'witney/captains-mill',depth:7.56,
+    eaves:8.51,roof:{rise:2.47,cover:slate},gableEnds:sides},f)
+  for(const side of [front,rear]){
     for(let i=0;i<6;i++){
-      if(side===f&&i<2)continue
+      if(side===front&&i<2)continue
       const x=f.w*((i+.5)/6-.5)
       for(const y of [1.49,4.24,6.97]){
-        if(side===f&&i===4&&y<2)door(side,x,1.49,2.31,oak)
+        if(side===front&&i===4&&y<2)side.door({id:'workshop',x,width:1.49,height:2.31,paint:oak,kind:'boarded'})
         else warehouseLight(side,x,y,1.37)
       }
     }
@@ -37,14 +43,15 @@ function captainsMill(){
   // Wing axis points back to the northern range.
   const side=face(f,-3.87,5.17,pi/2)
   side.w=10.3
-  const back=shell(side,7.11,8.52,2.48,rubble,slate)
-  for(const s of [side,back])for(const x of [-3.41,0,3.41])
+  const wing=streetRange({...mill,id:'witney/captains-mill-wing',depth:7.11,
+    eaves:8.52,roof:{rise:2.48,cover:slate},gableEnds:[-1]},side)
+  for(const s of [wing.front,wing.rear])for(const x of [-3.41,0,3.41])
     for(const y of [1.51,4.22,6.95])warehouseLight(s,x,y,1.35)
   // Stop 22 photograph. A single vertical stack of openings on
   // the projecting gable. The jib is offset to the left of the loft.
-  const gable=face(f,-7.425,10.32)
+  const gable=wing.ends[-1]
   for(const y of [1.43,4.23])warehouseLight(gable,0,y,1.82)
-  gable.box(0,6.92,.049,1.94,2.27,.149,oak)
+  gable.door({id:'loading',width:1.94,height:2.27,sill:5.785,paint:oak,kind:'boarded',paired:true})
   for(const k of sides)gable.box(0,6.92+k*.81,.163,2.02,.101,.098,iron)
   arch(gable,0,8.08,1.03,.195,.125,.14,brick)
   gable.box(0,8.28,.163,.24,.23,.174,trim)
@@ -54,7 +61,7 @@ function captainsMill(){
   crane.beam(0,6.09,.14,0,7.93,2.47,.099,iron)
   crane.cyl(0,7.96,2.57,.21,.21,.11,iron,12,pi/2)
   crane.box(0,6.21,2.74,.029,3.51,.029,oak)
-  for(const end of [face(f,11.19,-3.78,pi/2),face(f,-11.19,-3.78,-pi/2)])
+  for(const end of Object.values(ends))
     for(const x of [-1.61,1.61])for(const y of [1.51,4.22,6.95])warehouseLight(end,x,y,1.37)
   path([[-15194.31,-3975.53],[-15187,-3985],[-15179,-3996]],3.38)
   parcel([[-15187,-3986],[-15176,-4002],[-15160,-3993],[-15171,-3977]],gravel)
@@ -90,13 +97,74 @@ function range(a,b,A,B,d,h,r,n,c=rubble,style='store'){
   return f
 }
 
+// SP3510 parcel 13. The sheet seam crosses the upper yard. The
+// two offset ranges turn their ends to the road and the lane. The
+// plot divisions and long arms follow the plan, the doors, finishes
+// and stack positions are inferred. No trade assigned to the stores.
+function poolCourt(){
+  const source='OS SP3510 Canon Pool, plot 13',period='1910–12'
+  const stone=material('rubble',rubble),cap=material('ashlar',ash)
+  function light(f,id,x,y,width=1.29){
+    f.opening({id,kind:'casement',x,y,width,height:1.28,lights:2,rows:3,sill:cap})
+    f.box(x,y+.748,.04,width+.31,.168,.17,oak)
+  }
+  for(const [id,from,to,eaves,depth,rise,k] of [
+    ['road',[-15436.88,-4123.17],[-15430.17,-4135.16],5.06,5.93,2.38,-1],
+    ['lane',[-15430.12,-4135.28],[-15424.56,-4146.91],5.33,6.28,2.49,1]
+  ]){
+    const {front,rear,ends}=streetRange({
+      id:'witney/canon-pool-'+id,source,period,from,to,depth,eaves,
+      wall:stone,roof:{rise,cover:slate},gableEnds:[k]
+    })
+    const end=ends[k]
+    if(k<0){
+      light(end,'road',-.91,1.42)
+      light(end,'chamber',-.91,3.92)
+      end.opening({id:'loft',kind:'fixed',x:0,y:5.83,width:.66,height:.69,lights:2,rows:2})
+    }else light(end,'lane',1.13,4.17,.92)
+    // The cross range abuts one bay of each yard face.
+    const x=k*3.46
+    front.door({id:'yard',x:x-k*1.56,width:1.01,height:2.14,paint:pine,kind:'boarded'})
+    for(const y of [1.47,eaves-1.16])light(front,'court-'+y,x+k*.67,y)
+    for(const j of sides){
+      const u=j*front.w/4
+      rear.door({id:'entry-'+j,x:u-j*1.89,width:.94,height:2.12,paint:blue,kind:'boarded'})
+      for(const y of [1.47,eaves-1.16])light(rear,'rear-'+j+'-'+y,u+j*.51,y)
+    }
+    stack(front,k*.66,eaves+rise-.49,-depth/2,4,brick)
+    front.box(k*(front.w/2-.19),eaves/2,.147,.093,eaves,.106,iron)
+  }
+  for(const [id,from,to,depth,eaves,rise] of [
+    ['north',[-15424.39,-4146.91],[-15404.82,-4138.61],5.13,4.81,2.21],
+    ['south',[-15429.98,-4135.13],[-15409.73,-4125.89],5.43,3.61,1.83]
+  ]){
+    const {front,rear,ends}=streetRange({
+      id:'witney/canon-pool-'+id,period,source,from,to,depth,eaves,wall:stone,
+      roof:{rise,cover:id==='south'?weather:slate},gableEnds:[1]
+    })
+    const north=id==='north'
+    for(const x of [-7.43,-2.31,2.26,7.42]){
+      if(x<0||!north&&x>6)front.door({id:'store-'+x,x,width:2.46,height:2.57,
+        kind:'boarded',paired:true,paint:oak})
+      else light(front,'work-'+x,x,1.57,1.53)
+      if(north)light(front,'loft-'+x,x,3.77,1.14)
+      if(x>0)light(rear,'rear-'+x,-x,1.61)
+    }
+    light(ends[1],'east',.44,1.54)
+    if(north)ends[1].door({id:'hay',sill:3.07,height:1.94,width:1.41,kind:'boarded',paint:oak})
+  }
+  parcel([[-15436,-4123],[-15429,-4134],[-15410,-4125],[-15416,-4115]],gravel)
+  parcel([[-15429,-4140],[-15424,-4147],[-15405,-4138],[-15408,-4132]],clay)
+  wall(-15436.88,-4123.17,-15435,-4122,1.09,rubble)
+  yardGate(run(-15435,-4122,-15416,-4113.7),{clear:3.78,x:.86,height:1.09,wall:stone,cap})
+  path([[-15426,-4114],[-15424.7,-4117.55],[-15422,-4123],[-15419,-4126]],2.71)
+  path([[-15407,-4135],[-15414,-4138],[-15424,-4142]],2.41)
+}
+
 function canonPool(){
   // Canon Pool is named at the guidepost junction on the 25-inch
   // sheet. Open land to the east, no open-water outline here.
-  range(15436.88,4123.17,15431.98,4133.13,5.93,5.06,2.38,2,ash,'cottages')
-  range(15431.85,4133.35,15426.61,4145.68,6.28,5.33,2.49,3,rubble,'cottages')
-  range(15422.53,4148.31,15404.82,4140.31,5.13,4.81,2.21,3)
-  range(15424.79,4134.08,15410.61,4127.57,4.44,3.61,1.83,3)
+  poolCourt()
   range(15477.76,4148.43,15464.74,4141.43,6.04,5.17,2.52,3,ash,'cottages')
   range(15502.47,4163.35,15489.49,4156.69,5.19,4.82,2.12,3,rubble,'cottages')
   range(15489.42,4156.62,15478.93,4151.09,5.11,4.83,2.14,3,rubble,'cottages')
@@ -109,10 +177,10 @@ function canonPool(){
   range(15484.64,4136.78,15497.74,4144.27,5.81,4.87,2.35,3,ash,'cottages')
   path([[-15504,-4158],[-15498,-4168],[-15490,-4188],[-15484,-4206]],2.37)
   path([[-15457,-4132],[-15466,-4111],[-15477,-4098]],2.81)
-  path([[-15444,-4119],[-15434,-4139],[-15429,-4150]],2.15)
+  path([[-15446.6,-4120],[-15438.6,-4138.2],[-15432.7,-4150.3]],2.15)
   for(const [a,b,A,B,h] of [
     [15489,4188,15453,4170,1.71],[15453,4170,15460,4147,1.49],
-    [15427.21,4156.27,15402.91,4145.03,1.62],[15434,4123,15416,4113.7,1.36],
+    [15427.21,4156.27,15402.91,4145.03,1.62],
     [15478,4132,15489,4116,1.29],[15489,4116,15469,4099,1.39]
   ])wall(-a,-b,-A,-B,h,rubble)
 }
@@ -147,7 +215,12 @@ function burgages(g){
     [15217,3924,15233,3934,1.25],[15199,3919,15216,3894,1.29],
     [15169,3910,15191,3881,1.42],[15344,4021,15378,4046,1.16]
   ])wall(-a,-b,-A,-B,h,rubble)
-  path([[-15126,-3898],[-15151,-3864]],2.15)
+  // The passage at No.13 opens between the two rear wings.
+  path([[-15126,-3899.6],[-15128.5,-3897.14],[-15133.85,-3891.76],[-15132.55,-3889.68],[-15137.35,-3880],[-15148,-3863]],1.51)
+  parcel([[-15135,-3891],[-15131,-3887],[-15138,-3877],[-15143,-3881]],gravel)
+  parcel([[-15147,-3889],[-15158,-3898],[-15167,-3885],[-15154,-3871]],lawn)
+  parcel([[-15193,-3984],[-15182,-3999],[-15170,-3991],[-15181,-3978]],gravel)
+  parcel([[-15170,-4015],[-15160,-4028],[-15148,-4021],[-15157,-4006]],pasture)
   path([[-15123,-3919],[-15113,-3932],[-15101,-3949]],2.17)
   parcel([[-15209,-4015],[-15230,-4042],[-15216,-4061],[-15192,-4045]],lawn)
   parcel([[-15159,-4004],[-15132,-3986],[-15116,-4011],[-15142,-4029]],lawn)
@@ -567,11 +640,11 @@ function millMeadows(g){
     [[-15911,-4399],[-15920,-4350],[-15945,-4227]],
     [[-15894,-4401],[-15867,-4422]],
     [[-15891,-4399],[-15851,-4368],[-15828,-4390]],
-    [[-15768,-4350],[-15739,-4330],[-15718,-4316]],
+    [[-15768,-4350],[-15739,-4330],[-15719.4,-4316.93]],
     [[-15646,-4218],[-15590,-4174],[-15551,-4143],[-15502,-4116]],
     [[-15545,-4140],[-15561,-4118]],
     [[-15495,-4112],[-15472,-4091],[-15454,-4109]],
-    [[-15410,-4091],[-15407,-4054],[-15478,-4081],[-15532,-4105]]
+    [[-15410,-4091],[-15407,-4056],[-15478,-4081],[-15532,-4105]]
   ])fieldEdge(line)
   // Sheet marks a small rectangular shelter above the drain
   // immediately south of Crawley Road, west of Osborne's Row.

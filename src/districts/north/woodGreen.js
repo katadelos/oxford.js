@@ -1,67 +1,110 @@
+import {dormer} from './burfordStone.js'
 import {site} from '../../core/site.js'
-import {run,face,pitch,pi,sides,arch} from '../../architecture/range.js'
-import {framedSash} from '../../core/sash.js'
-import {masonry} from '../../architecture/materials.js'
-import {tree} from '../../landscape/trees.js'
+import {hippedRange} from '../../architecture/hipped.js'
+import {run,sides,stack,arch,gradedSill,groundLevel} from '../../architecture/range.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {yardGate} from '../../architecture/yardGate.js'
+import {material} from '../../architecture/materials.js'
+import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,gravel,lawn,pasture} from '../../landscape/cover.js'
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
 
 const stone='#bead90',trim='#ddcbac',oak='#5c4434',iron='#353635',slab='#7e7463',slate='#56595f'
-const tile='#855340',glass='#39474d',cream='#e9dfc7',green='#2c5141'
+const tile='#855340',cream='#e9dfc7',green='#2c5141'
 
 // NHLE 1214023, No.43 The Chestnuts, SP36090 10626. Use the
 // earlier three bays before the 1950s tripartite replacement. The
 // fanlight is described as brought in, installation date uncertain.
 // EA DSM and DTM, SP3610, and 25-inch parcel 124.
 function chestnuts(){
-  const f=run(-14916.53,-4121.93,-14898.72,-4109.49)
-  const h=6.26,d=8.57
-  masonry(f,0,h/2-.81,-d/2,f.w,h+1.62,d,stone)
-  pitch(f,0,h,-d/2,f.w,d,3.6,slab,stone)
-  f.block(0,-d/2,f.w,d)
-  for(const y of [.29,5.89,6.13])f.box(0,y,-d/2,f.w+.29,.171,d+.4,trim)
+  const wall=material('rubble',stone),dressing=material('ashlar',trim)
+  const {front:f,rear,ends}=streetRange({
+    id:'witney/chestnuts',period:'1910–12',source:'NHLE 1214023, OS SP3610 parcel 124',
+    from:[-14916.53,-4121.93],to:[-14898.72,-4109.49],depth:8.57,eaves:6.26,
+    wall,roof:{rise:3.6,cover:slab},gableEnds:sides
+  })
+  // Packer POX0170243 and POX0170244 (1910–30), identified by
+  // the pediment, end stacks and return at the lane. Set the small
+  // dormers back behind the cornice; their precise spacing is inferred.
+  for(const k of sides)dormer(f,k*4.19,6.82,trim,slab)
+  const d=8.57
+  function sash(side,id,x,y){
+    side.opening({id,kind:'sash',x,y,width:1.31,height:1.822,lights:2,rows:3,
+      trim:material('paint',cream),sill:dressing})
+    for(const k of sides)side.box(x+k*.786,y,.086,.16,2.17,.196,dressing)
+    side.box(x,y+1.012,.101,1.82,.201,.231,dressing)
+  }
+  for(const y of [.29,5.89,6.13]){
+    for(const side of [f,rear])side.course({y,height:.171,depth:.4,material:dressing})
+    for(const k of sides)ends[k].course({y,height:.171,depth:.29,material:dressing})
+  }
   for(const k of sides){
     const u=(f.w/2-.615)*k
-    f.box(u,9.37,-d/2,1.03,3.28,1.23,stone)
-    for(const y of [10.73,11.06])f.box(u,y,-d/2,1.21,.161,1.42,trim)
+    f.box(u,9.37,-d/2,1.03,3.28,1.23,wall)
+    for(const y of [10.73,11.06])f.box(u,y,-d/2,1.21,.161,1.42,dressing)
     for(const j of sides)f.cyl(u,11.374,-d/2+j*.299,.128,.169,.591,'#986449',9)
-    const end=face(f,k*f.w/2,-d/2,pi*k/2)
-    for(const y of [1.87,4.65])framedSash(end.box,1.94,y,0,1.17,1.67,glass,cream,trim,2,3)
+    for(const y of [1.87,4.65])sash(ends[k],'return-'+y,1.94,y)
   }
-  for(const side of [f,face(f,0,-d,pi)]){
-    for(const x of [-6.21,0,6.21])for(const y of [1.85,4.716]){
-      if(!x&&y<2)continue
-      framedSash(side.box,x,y,0,1.31,1.822,glass,cream,trim,2,3)
-      for(const k of sides)side.box(x+k*.786,y,.086,.16,2.17,.196,trim)
-      side.box(x,y+1.012,.101,1.82,.201,.231,trim)
-    }
+  for(const y of [1.85,4.716]){
+    for(const k of sides)sash(f,'side-'+k+'-'+y,k*6.21,y)
+    sash(rear,'garden-'+y,-6.21,y)
   }
-  f.box(0,1.26,.034,1.37,2.53,.103,green)
+  sash(f,'centre',0,4.716)
+  f.door({id:'hall',width:1.37,height:2.36,paint:green,trim,fanlight:'round',fanHeight:.574})
   for(const k of sides){
-    for(const y of [.52,1.32,2.093]){
-      f.box(k*.324,y,.107,.524,.608,.051,iron)
-      f.box(k*.324,y,.146,.458,.526,.049,green)
-    }
     f.box(k*.871,1.33,.156,.241,2.664,.314,trim)
     for(const x of [-.063,0,.063])f.box(k*.871+x,1.37,.318,.031,2.29,.037,stone)
     f.box(k*.871,2.94,.28,.288,.582,.447,trim)
     f.beam(k*1.21,3.226,.532,0,3.82,.532,.151,trim)
   }
-  f.box(0,2.528,.14,1.66,.153,.196,trim)
-  arch(f,0,2.554,.693,.553,.132,.128,trim)
-  for(let j=0;j<7;j++){
-    const t=(j+.5)/7
-    f.box(0,2.545+t*.544,.056,1.37*Math.sqrt(1-t*t),.086,.087,glass)
-    f.beam(0,2.545,.117,.675*Math.cos(t*pi),2.545+.548*Math.sin(t*pi),.117,.038,cream)
+  // Rear service wing and stair turret in the listing. The plan
+  // resolves the long wing but not the turret roof or stair lights.
+  const service=streetRange({
+    id:'witney/chestnuts-service',period:'1910–12',source:'NHLE 1214023',
+    from:[-14906.47,-4125.37],to:[-14900.47,-4134.37],depth:4.18,
+    eaves:4.99,wall,roof:{rise:2.53,cover:slab}
+  })
+  service.front.door({id:'kitchen',width:1.02,height:2.12,paint:green,kind:'boarded'})
+  for(const side of [service.front,service.rear]){
+    for(const x of [-3.29,3.29])for(const y of [1.4,3.86])
+      side.opening({id:'light-'+x+'-'+y,kind:'casement',x,y,width:1.12,height:1.32,lights:2,rows:3})
   }
-  f.box(0,.061,.383,2.32,.184,.814,trim)
-  house([-14904,-4124,-14898,-4133],4.18,4.99,2.53,'wdw','ww',slab,'r')
+  const stair=streetRange({
+    id:'witney/chestnuts-stair',period:'1910–12',source:'NHLE 1214023',
+    from:[-14899.78,-4124.42],to:[-14902.65,-4126.43],depth:3.12,
+    eaves:6.42,wall,roof:{rise:1.66,cover:slab}
+  })
+  for(const y of [2.86,5.33])stair.front.opening({id:'landing-'+y,kind:'sash',
+    x:0,y,width:1.08,height:1.54,lights:2,rows:3})
   barn([-14885,-4123,-14879,-4131],4.51,3.75,2.36)
-  boundary([[-14922,-4117],[-14913,-4111],[-14908,-4107]],.93)
-  boundary([[-14905,-4105],[-14882,-4090],[-14860,-4107]],.94)
-  path([[-14909,-4116],[-14913,-4110],[-14918,-4102]],1.83)
+  // Centre the inferred opening on the hall rather than the plot.
+  yardGate(run(-14922,-4117,-14882,-4090),{clear:2.34,x:-11.48,height:1.56,wall,cap:dressing})
+  boundary([[-14879,-4092],[-14860,-4107]],.94)
+  path([[-14907.63,-4115.71],[-14911.52,-4109.93],[-14917,-4102]],1.83)
   parcel([[-14916,-4119],[-14898,-4106],[-14885,-4096],[-14906,-4105],[-14921,-4115]],lawn)
+}
+
+// SP3510, the short house below the fork. The ground at the upper
+// rear corner rises a metre above the median. Seat the two inferred
+// thresholds independently, keeping one level ridge and upper floor.
+function hillCottage(){
+  const {front,rear}=streetRange({
+    id:'witney/narrow-hill-cottage',period:'1910–12',source:'OS SP3510',
+    from:[-15074.45,-3928.03],to:[-15079.49,-3920.1],depth:4.16,
+    eaves:5.07,wall:material('rubble',stone),roof:{rise:2.43,cover:slab}
+  })
+  for(const side of [front,rear]){
+    const x=side===front?2.35:3.57
+    const sill=gradedSill(side,x,1.08,.078,.12)
+    side.door({id:'door',x,sill,width:.95,height:2.06,paint:side===front?green:oak})
+    side.box(x,sill-.23,.137,1.26,.33,.36,trim)
+    for(const u of [-2.35,2.35])side.opening({id:'chamber-'+u,x:u,y:4.06,
+      width:1.12,height:1.05,kind:'casement',lights:2,rows:2})
+    if(side===front)side.opening({id:'lower',x:-2.35,y:1.45+groundLevel(side,-2.35,.12),
+      width:1.32,height:1.05,kind:'casement',lights:2,rows:2})
+  }
+  stack(front,-front.w/2+.57,7.12,-2.08,2,stone)
 }
 
 // Narrow Hill above the meeting-house fork. The church and eastern
@@ -90,7 +133,7 @@ function narrowHill(g){
   house([-15024,-3980,-15037,-3962],4.74,4.78,2.42,'dwwdww','wwww',slab)
   barn([-15016,-3989,-15020,-3984],2.91)
   house([-15069.4,-3935.62,-15074.37,-3928.16],5.12,4.87,2.46,'wdw','ww',slab,'r')
-  house([-15074.45,-3928.03,-15079.49,-3920.1],4.16,5.07,2.43,'wd','ww',slab,'l')
+  hillCottage()
   house([-15084.58,-3916,-15087.81,-3910.41],4.11,4.91,2.21,'wd','ww',slate,'l')
   house([-15087.9,-3910.27,-15090.74,-3906],4.08,5.08,2.17,'dw','ww',slate,'r')
   house([-15065.21,-3936.84,-15058.2,-3932.81],4.4,5.14,2.23,'wwd','ww',slab,'l')
@@ -113,12 +156,21 @@ function common(g){
   parcel([[-15066,-3944],[-15021,-3950],[-15004,-3970],[-15012,-3990],
     [-15026,-4001],[-14947,-4130],[-14842,-4052],[-14990,-3932],[-15012,-3919]],lawn)
   parcel([[-15014,-3953],[-14999,-3916],[-14842,-4053],[-14856,-4066],[-14976,-3961]],lawn)
-  path([[-15018,-3951],[-15003,-3955],[-14985,-3960],[-14953,-3988],[-14842,-4052]],1.68)
-  path([[-15059,-3944],[-15032,-3936],[-15013,-3928],[-15006,-3931]],1.34)
-  path([[-15021,-4011],[-15006,-4015],[-14997,-4006]],1.48)
-  path([[-14976,-4075],[-14967,-4042],[-14946,-4016]],1.45)
-  for(const [a,b,h] of [[-14937,-4123,7],[-14921,-4111,8],[-14902,-4094,7],
-    [-14879,-4079,9],[-14859,-4062,8],[-14975,-4038,10],[-15010,-3972,6],
+  // OS 91 and 109. Keep the green open. The triangular grass by
+  // the graveyard follows the boundary; the tracks come from the
+  // road survey. Short grass where feet cut the corners is inferred.
+  const verge={colour:'#919753',height:.16}
+  parcel([[-14981,-4052],[-14953,-4096],[-14952,-4024],[-14958,-4038]],verge)
+  parcel([[-14947,-4090],[-14943,-4119],[-14865,-4061],[-14944,-3997]],pasture)
+  parcel([[-14990,-3964],[-14965,-3968],[-14959,-3979],[-14953,-3970],[-14985,-3960]],verge)
+  parcel([[-15007,-3993],[-15001,-3974],[-15003,-3960],[-15013,-3956],[-15013,-3981]],verge)
+  path([[-15003,-4003.2],[-15006,-4001],[-15010,-4002]],1.32)
+  path([[-14933,-4124],[-14934,-4122]],1.21)
+  // Packer's views show an avenue on the north side of the green,
+  // with open grass in front. Keep the path to No.43 between trunks.
+  for(const [a,b,h] of [[-14939,-4119,13],[-14921,-4107,15],[-14903,-4092,14],
+    [-14881,-4078,16],[-14862,-4062,13],[-14895,-4096,14]])broadleaf(g,a,b,h,true)
+  for(const [a,b,h] of [[-14975,-4038,10],[-15010,-3972,6],
     [-14995,-3955,8],[-15035,-3942,7],[-14950,-4052,9]])tree(g,a,b,h)
   // Letter box at the fork marked LB. Paint and aperture approximate.
   const box=site(0,0,-14839,-4057,-.46)
@@ -131,12 +183,80 @@ function common(g){
   box.obstacle(0,0,.51,.51)
 }
 
+// SP3610 at the north-west corner of the green. The short return
+// faces the lane. The long rear arm stops before the detached barn.
+// Bay count, hood and sash pattern inferred from the neighbouring row.
+function greenCorner(){
+  const wall=material('rubble',stone)
+  const {front,rear,left,right}=hippedRange({
+    id:'witney/wood-green-corner',source:'OS SP3610, POX0170243 and POX0170244',period:'1910–12',
+    from:[-14942,-4130],to:[-14927,-4120],depth:10.47,eaves:6.51,
+    wall,roof:{rise:3.32,cover:slab}
+  })
+  function light(side,id,x,y){
+    side.opening({id,kind:'sash',x,y,width:1.28,height:1.79,lights:2,rows:3})
+    side.box(x,y+1.02,.048,1.68,.22,.179,trim)
+  }
+  for(const i of [0,1,2,3]){
+    const x=(i-1.5)*4.34
+    light(front,'upper-'+i,x,4.75)
+    if(i!==2)light(front,'lower-'+i,x,1.68)
+    else{
+      front.door({id:'hall',x,width:1.19,height:2.27,fanlight:'square',fanHeight:.39,paint:green})
+      front.box(x,2.99,.39,2.02,.16,.89,cream)
+      for(const k of sides)front.beam(x+k*.77,2.52,.12,x+k*.77,2.91,.69,.14,trim)
+    }
+    if(i===0||i===3)for(const y of [1.68,4.75])light(rear,'garden-'+i+'-'+y,-x,y)
+  }
+  for(const k of sides){
+    for(const y of [1.68,4.75])for(const x of [-2.27,2.27])light(k===1?right:left,'end-'+x+'-'+y,x,y)
+    stack(front,k*4.62,9.37,-5.23,3,stone)
+  }
+  house([-14926,-4132,-14917,-4145.5],6.36,5.29,2.77,'sds','www',slate)
+}
+
+// NHLE 1214026, POX0650323, OS SP3610 parcel 124. Register the
+// square store on the yard, not the approximate listing point.
+// Loft height, blocked window position and rear closure estimated.
+function granary(g){
+  const wall=material('rubble',stone)
+  const {front,right,rear}=hippedRange({
+    id:'witney/wood-green-granary',period:'1910–12',source:'NHLE 1214026, POX0650323',
+    from:[-14860.1,-4119.3],to:[-14855.48,-4115.45],depth:6.02,
+    eaves:6.61,wall,roof:{rise:2.39,cover:slab}
+  })
+  front.door({id:'store',x:-1.55,width:1.14,height:2.16,kind:'boarded',paint:oak})
+  front.opening({id:'casement',x:1.15,y:1.65,width:1.37,height:1.11,kind:'casement',lights:2,rows:2})
+  front.box(1.15,4.56,.026,1.27,1.29,.068,material('rubble','#b6a68e'))
+  for(const [x,y] of [[-1.55,2.42],[1.15,2.34],[1.15,5.31]])front.box(x,y,.062,1.76,.197,.18,oak)
+  right.door({id:'loft',x:1.11,width:1.14,height:2.37,sill:2.94,kind:'boarded',paint:oak})
+  right.box(1.11,5.44,.06,1.52,.22,.19,oak)
+  right.box(1.18,1.02,.76,1.58,3.84,1.54,wall)
+  for(let i=0;i<14;i++){
+    const x=.26-i*.276,h=2.94-(i+1)*.196
+    right.box(x,h/2-.42,.75,.28,h+.84,1.5,wall)
+    right.box(x,h-.06,.78,.301,.13,1.59,trim)
+  }
+  right.obstacle(-.82,.78,5.61,1.55)
+  rear.door({id:'vault',width:2.14,height:1.62,fanlight:'round',fanHeight:1.07,
+    kind:'boarded',paired:true,paint:oak})
+  arch(rear,0,1.74,1.23,1.23,.086,.21,trim)
+  rear.box(0,2.97,.111,.28,.32,.24,trim)
+  // Keep the turning space by the stone stair and the orchard
+  // south of the drive separate. Tree sizes and species inferred.
+  parcel([[-14865,-4121],[-14852,-4116],[-14863,-4107],[-14872,-4113]],gravel)
+  path([[-14882,-4093],[-14870,-4102],[-14855,-4112],[-14854,-4114]],2.29)
+  parcel([[-14878,-4093],[-14842,-4115],[-14824,-4098],[-14858,-4078]],pasture)
+  hedge([[-14852,-4110],[-14842,-4115],[-14825,-4099],[-14847,-4081]],1.09)
+  for(const [x,y,h] of [[-14871,-4089,7],[-14859,-4101,6],[-14845,-4108,8],
+    [-14832,-4099,7],[-14852,-4082,6],[-14862,-4078,6]])broadleaf(g,x,y,h,true)
+}
+
 function upper(g){
   chestnuts()
-  house([-14943,-4127,-14929,-4118],10.47,6.51,3.32,'ssds','ssss',slab)
-  house([-14927,-4132,-14918,-4144],6.36,5.29,2.77,'sds','www',slate)
+  greenCorner()
   barn([-14910,-4135,-14902,-4146],4.21,3.04,1.87)
-  barn([-14862,-4118,-14854,-4107],6.28,3.44,2.23,slab)
+  granary(g)
   house([-15002,-4079,-14995,-4090],6.32,4.66,2.95,'wdww','www',slab)
   house([-14987,-4101,-14976,-4116],6.65,4.83,2.89,'wdwwdw','wwww',slab)
   house([-14961,-4134,-14976,-4144],8.71,5.84,3.44,'sdss','ssss',slab)
@@ -145,7 +265,7 @@ function upper(g){
   barn([-14951,-4141,-14957,-4147],4.25)
   barn([-14953,-4182,-14960,-4188],4.62)
   boundary([[-14951,-4137],[-14942,-4151],[-14963,-4168]])
-  hedge([[-14979,-4128],[-14956,-4109]])
+  hedge([[-14979,-4128],[-14961,-4113]])
   hedge([[-15045,-4145],[-15006,-4121],[-14973,-4099]],1.36)
   hedge([[-14966,-4199],[-14996,-4153],[-15024,-4167]])
   path([[-14954,-4120],[-14968,-4129],[-14980,-4136]],2.65)

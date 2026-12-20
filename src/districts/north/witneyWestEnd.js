@@ -1,4 +1,9 @@
-import {run,face,shell,pitch,passage,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
+import {throughRange} from '../../architecture/passage.js'
+import {crossGable} from '../../architecture/gable.js'
+import {industrialRange} from '../../architecture/industrial.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {run,face,shell,pitch,passage,door,sash,opening,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 
 // Witney West End c.1910. OS 25-inch SP3510 / SP3510SE and EA
@@ -43,7 +48,7 @@ function gate(f,x,w){
   f.box(x,2.98,.06,width+.38,.26,.241,oak)
 }
 
-// One survey line per plot. Keys are door, hooded entrance, sash,
+// One survey line per plot. Keys are door, sash,
 // cross window, tripartite sash, plank gate or open cart passage.
 function house(a,b,A,B,d,h,r,order,c=rubble,dormers=[],slates=roof){
   const f=run(-a,-b,-A,-B)
@@ -58,17 +63,12 @@ function house(a,b,A,B,d,h,r,order,c=rubble,dormers=[],slates=roof){
   for(let j=0;j<order.length;j++){
     const x=step*(j-(order.length-1)/2),key=order[j]
     const w=Math.min(step*.61,1.34)
-    if(key==='d'||key==='p'){
-      door(f,x,1.03,2.39,c===stucco?green:oak)
-      if(key==='p'){
-        pediment(f,x,2.71,1.92,.39)
-        for(const k of sides)f.box(x+k*.68,2.39,.34,.12,.36,.5,trim)
-      }
-    }else if(key==='g')gate(f,x,step)
+    if(key==='d')door(f,x,1.03,2.39,c===stucco?green:oak)
+    else if(key==='g')gate(f,x,step)
     else if(key==='t')opening(f,x,1.61,Math.min(step-.41,2.11),1.87,3,3,trim)
     else if(key==='c')cross(f,x,1.51,w+.11)
     else sash(f,x,1.58,w,1.71,3)
-    if(key==='c'||order==='ccdc')cross(f,x,h-1.18,w)
+    if(key==='c')cross(f,x,h-1.18,w)
     else sash(f,x,h-1.21,w,1.46,2)
     if(h>7.69)sash(f,x,4.29,w,1.58,2)
     if(j===0)door(rear,x,1.02,2.28,oak)
@@ -114,32 +114,143 @@ function courtInn(){
   parcel([[-15103,-3847],[-15113,-3851],[-15119,-3859],[-15113,-3866],[-15097,-3858]],gravel)
 }
 
+function sixPane(side,id,x,y,width=1.15){
+  side.opening({id,x,y,width,height:1.53,kind:'sash',lights:2,rows:3})
+  side.box(x,y+.872,.042,width+.34,.18,.19,oak)
+}
+
+function tripartite(side,id,x){
+  for(const k of [-1,0,1])side.opening({id:id+'-'+k,x:x+k*.91,y:1.58,
+    width:k?.59:1.17,height:1.76,kind:'sash',lights:k?1:2,rows:3})
+  side.box(x,2.58,.042,2.79,.19,.19,oak)
+}
+
+// No.31, NHLE 1213900. The through-entry is a separate bay beside
+// two tripartite sashes. Set the unrecorded earlier door against
+// the gabled projection. No C20 end stack or modern inn lettering.
+function tavern(){
+  const s=run(-15203.48,-3962.54,-15219.97,-3975.79)
+  const wall=material('rubble',rubble),x=-8.39
+  const {ends:[street,yard]}=throughRange(s,{
+    id:'witney/west-end-31',period:'1910–12',source:'NHLE 1213900, OS SP3510SE',
+    depth:8.41,eaves:5.87,wall,roof:{rise:3.14,cover:roof}
+  },{id:'stable-way',x,width:3.19,height:2.88,lintel:oak})
+  pitch(s,0,5.87,-4.205,s.w,8.41,3.14,roof,wall)
+  for(const k of sides){
+    s.box(x+k*1.51,1.4,-.86,.093,2.77,1.54,oak)
+    for(const y of [.36,2.34])s.box(x+k*1.449,y,-.86,.056,.094,1.49,iron)
+  }
+  const lower=street.flanks[1],rear=yard.flanks[1]
+  tripartite(lower,'left',-5.84)
+  tripartite(lower,'right',-1.86)
+  lower.door({id:'bar',x:2.67,width:1.09,height:2.29,paint:green})
+  rear.door({id:'stable',x:-3.04,width:1.13,height:2.21,kind:'boarded',paint:oak})
+  for(const u of [x,-3.93,.05,4.58])sixPane(street.upper,'upper-'+u,u,4.41)
+  for(const u of [x,4.58,8.42])sixPane(yard.upper,'rear-'+u,-u,4.41)
+  for(const u of [-5.74,.41])attic(s,u,5.87,rubble)
+  const end=crossGable(street.upper,'east-bay',{x:8.34,width:4.15,eaves:5.94,
+    base:-1.42,rise:2.68,depth:4.3,wall,cover:roof,z:.65})
+  for(const k of sides)end.box(k*1.96,2.26,-.41,.23,7.36,.82,wall)
+  end.obstacle(0,-.325,4.15,.65)
+  for(const y of [1.58,4.41])sixPane(end,'gable-'+y,0,y,1.28)
+  path([[-15202.91,-3967.15],[-15205.21,-3963.89],[-15211.29,-3956.38],[-15216.2,-3950]],2.79)
+}
+
+// No.64, NHLE 1213786. Mid-C19 flat bracketed hood and six-pane
+// sashes, single early-C20 gabled dormer. Rear doors inferred.
+function sixtyFour(){
+  const {front,rear}=streetRange({
+    id:'witney/west-end-64',period:'1910–12',source:'NHLE 1213786, OS SP3510',
+    from:[-15292.39,-4035.69],to:[-15276.52,-4029.31],depth:8.04,
+    eaves:5.81,wall:material('render',stucco),roof:{rise:2.86,cover:roof}
+  })
+  for(const i of [-2,-1,0,1,2]){
+    const x=i*3.39
+    sixPane(front,'upper-'+i,x,4.38)
+    sixPane(rear,'upper-'+i,-x,4.38)
+    if(!i)continue
+    if(Math.abs(i)===2)tripartite(front,'outer-'+i,x)
+    else sixPane(front,'lower-'+i,x,1.58)
+    sixPane(rear,'lower-'+i,-x,1.58)
+  }
+  front.course({y:.11,height:.63,depth:.18,material:material('ashlar',dress)})
+  front.door({id:'hall',width:1.16,height:2.35,paint:green})
+  rear.door({id:'yard',width:1.02,height:2.18,paint:oak})
+  front.box(0,2.78,.41,2.07,.184,.95,trim)
+  for(const k of sides){
+    front.beam(k*.76,2.29,.12,k*.76,2.7,.74,.16,trim)
+    stack(front,k*7.88,8.29,-4.02,3,rubble)
+  }
+  attic(front,0,5.81,stucco)
+}
+
+// No.13, NHLE 1213885. The record describes a blocked through-entry
+// without dating the closure. Keep the mapped way for 1910–12 and
+// place the hood on the adjacent entrance. Yard openings inferred.
+function lowerPair(){
+  const s=run(-15120.67,-3889.34,-15134.57,-3903.19)
+  const wall=material('rubble',rubble)
+  const {ends}=throughRange(s,{id:'witney/west-end-13',period:'1910–12',
+    source:'NHLE 1213885 and OS SP3510SE',depth:7.63,eaves:5.59,
+    wall,roof:{rise:2.87,cover:roof}
+  },{id:'way',x:1.24,width:3.14,height:2.71,lintel:oak})
+  pitch(s,0,5.59,-3.815,s.w,7.63,2.87,roof,wall)
+  for(const [i,{upper,flanks}] of ends.entries()){
+    for(const x of [-7.41,-3.43,4.36,7.74])sixPane(upper,'upper-'+x,i?-x:x,4.21)
+    for(const x of [-1.95,1.95])sixPane(flanks[-1],'lower-'+x,x,1.49)
+    sixPane(flanks[1],'lower',i?-1.56:1.56,1.49)
+    flanks[1].door({id:'house',x:i?1.69:-1.69,width:1.13,height:2.09,
+      paint:green,fanlight:'square',fanHeight:.35})
+  }
+  const porch=ends[0].flanks[1]
+  porch.box(-1.69,2.75,.35,1.94,.17,.89,trim)
+  for(const k of sides){
+    porch.beam(-1.69+k*.71,2.34,.13,-1.69+k*.71,2.67,.71,.15,trim)
+    stack(s,k*9.11,8.01,-3.815,3,rubble)
+  }
+
+  // No.15, NHLE 1288842. Taunt CC48/00169 catalogue (1895)
+  // identifies the Harriers. POX0442756 shows the hanging board
+  // on this side. Legend, paint and pre-C20 door are estimates.
+  const {front,rear}=streetRange({
+    id:'witney/west-end-15',period:'1910–12',source:'NHLE 1288842, POX0442756',
+    from:[-15134.65,-3903.27],to:[-15144.04,-3912.59],depth:8.51,
+    eaves:5.77,wall:material('render',stucco),roof:{rise:2.83,cover:roof}
+  })
+  front.door({id:'bar',width:1.11,height:2.35,paint:green})
+  front.door({id:'plank',x:-5.49,width:1.02,height:2.19,paint:oak,kind:'boarded'})
+  rear.door({id:'yard',width:1.15,height:2.28,paint:oak})
+  for(const k of sides){
+    for(const y of [1.54,4.36])front.opening({id:'sash-'+k+'-'+y,x:k*3.27,y,
+      kind:'sash',width:1.41,height:1.83,lights:1,rows:2})
+    for(const y of [1.54,4.36])sixPane(rear,'light-'+k+'-'+y,k*3.27,y)
+    attic(front,k*3.27,5.77,stucco)
+  }
+  stack(front,5.99,8.19,-4.25,3,rust)
+  const board=face(front,-4.51,1.04,pi/2)
+  front.box(-4.51,3.98,.88,.079,.092,1.94,iron)
+  front.beam(-4.51,4.52,.06,-4.51,3.98,1.42,.068,iron)
+  board.box(0,3.34,0,1.37,1.01,.105,green)
+  for(const k of sides){
+    board.box(k*.44,3.89,0,.047,.27,.053,iron)
+    board.sign('HARRIERS',0,3.34,k*.061,1.29,.31,green,trim,k===1?0:pi)
+  }
+}
+
 function south(){
   courtInn()
   // The gates interrupt the row on the rise. Nos.13 and 15
   // (NHLE 1213885 and 1288842) stand on the next pair of plots.
   house(15104.38,3873.79,15112.46,3881.47,7.61,5.37,2.69,'dsc')
   house(15112.52,3881.52,15120.61,3889.28,7.21,5.21,2.72,'dssd',dress)
-  house(15120.67,3889.34,15127.06,3895.71,8.01,5.52,2.94,'cd',rubble,[0])
-  house(15127.13,3895.78,15130.04,3898.68,7.23,5.59,2.87,'a')
-  house(15130.11,3898.75,15134.57,3903.19,7.63,5.51,2.77,'ds',dress)
-  const inn=house(15134.65,3903.27,15144.04,3912.59,8.51,5.77,2.83,'ss',stucco,[-.247,.247])
-  door(inn,0,1.11,2.49,oak)
-  inn.box(-4.38,3.94,.82,.075,.094,1.84,iron)
-  inn.box(-4.38,3.31,1.33,.11,1.03,.83,green)
+  lowerPair()
   house(15144.17,3912.72,15151.11,3919.04,7.72,5.63,2.54,'dss',rubble)
   house(15151.23,3919.14,15160.42,3926.64,6.92,5.67,2.82,'csd',dress)
   house(15160.55,3926.75,15170.32,3934.73,7.17,5.48,2.69,'dssd',stucco,[],slate)
   house(15170.44,3934.83,15182.88,3945.02,8.43,6.04,3.13,'ssdss',rubble,[-.33,0,.33])
   house(15182.97,3945.1,15191.39,3952.0,8.11,5.89,2.91,'sds',dress)
   house(15191.49,3952.08,15203.36,3962.44,7.18,5.48,2.75,'dcsdc')
-  // No.31, NHLE 1213900, SP35787 10474. Off-centre gable,
-  // hooded plank entrance to the yard and the deep T-plan wing.
-  const tavern=house(15203.48,3962.54,15219.97,3975.79,8.41,5.87,3.14,'gtdts',rubble,[-.29,.02])
-  const end=face(tavern,tavern.w*.39,.65)
-  end.box(0,2.32,-.49,4.15,7.23,.98,dress)
-  pitch(face(end,0,-2.06,pi/2),0,5.94,0,4.3,4.42,2.68,roof,dress)
-  for(const y of [1.61,4.74])cross(end,0,y,1.72)
+  tavern()
   house(15220.03,3975.86,15227.56,3983.1,6.92,5.46,2.71,'cds',dress)
   const no35=house(15227.73,3983.26,15234.24,3989.12,7.65,5.26,2.66,'ss',stucco)
   door(no35,0,1.09,2.47,green)
@@ -177,7 +288,7 @@ function north(){
     arch(n,n.w*u,5.57,.79,.19,.129,.112)
     n.box(n.w*u,5.76,.132,.22,.29,.19,dress)
   }
-  house(15292.39,4035.69,15276.52,4029.31,8.04,5.81,2.86,'tspst',stucco,[0])
+  sixtyFour()
   house(15297.17,4038.09,15292.51,4035.76,8.04,5.73,2.91,'a',stucco)
   house(15314.26,4046.62,15297.28,4038.14,9.52,6.07,3.02,'cssdss',dress,[-.27,.26])
   house(15319.44,4050.21,15314.41,4046.71,6.57,5.21,2.58,'cd')
@@ -186,11 +297,39 @@ function north(){
   house(15345.85,4069.6,15340.4,4065.5,8.63,5.61,2.97,'dc')
 }
 
+function millWindow(f,id,x,y,width,keyed=false){
+  f.opening({id,kind:keyed?'segmental':'casement',x,y,width,height:1.46,
+    lights:2,bars:1,rows:2,trim:material('paint',keyed?iron:trim),rise:keyed?.19:0})
+  if(keyed){
+    arch(f,x,y+.54,width/2+.08,.24,.092,.16,rust)
+    f.box(x,y+.79,.108,.19,.26,.218,dress)
+  }else f.box(x,y+.832,.049,width+.36,.173,.167,oak)
+}
+
 // NHLE 1213992 No.55, SP35694 10503. Witney Wool Trail (2019),
 // stop 23 photograph looking through the plank gates. The way
 // runs under the right bay, between the two rows to the factory.
 function blankets(){
-  const mill=house(15287.72,4022.06,15302.71,4027.61,7.68,6.19,3.14,'ccdc',stucco)
+  // NHLE 1213992 records five lights across the whole range including
+  // the cartway. Two lower left and three upper right crosses survive.
+  // Other pre-replacement frames and yard-facing openings are inferred.
+  const {front:mill,rear:back}=streetRange({
+    id:'witney/west-end-55',period:'1910–12',source:'NHLE 1213992, OS SP3510',
+    from:[-15287.72,-4022.06],to:[-15302.71,-4027.61],
+    depth:7.68,eaves:6.19,wall:material('render',stucco),roof:{rise:3.14,cover:roof}
+  })
+  for(const [i,x] of [-5.97,-2.02,1.77,5.85].entries()){
+    if(i===2){
+      mill.door({id:'house',x,width:1.12,height:2.31,kind:'boarded',paint:oak})
+      back.door({id:'yard',x:-x,width:1.18,height:2.22,kind:'boarded',paint:oak})
+    }else{
+      millWindow(mill,'lower-'+i,x,1.58,1.54)
+      millWindow(back,'lower-'+i,-x,1.56,1.31)
+    }
+    millWindow(mill,'upper-'+i,x,4.86,1.44)
+    millWindow(back,'upper-'+i,-x,4.86,1.31)
+  }
+  stack(mill,-4.13,8.98,-3.84,3,rust)
   attic(mill,1.77,6.19,stucco,true)
   const entry=run(-15302.72,-4027.61,-15307.32,-4029.43)
   const depth=7.68
@@ -206,50 +345,40 @@ function blankets(){
   for(let j=0;j<5;j++)entry.box(0,3.31,-j*1.85,entry.w,.29,.32,oak)
   pitch(entry,0,6.19,-depth/2,entry.w,depth,3.14,roof,stucco)
   cross(entry,0,4.86,1.42)
-  path([[-15303,-4034],[-15305,-4028],[-15309,-4019],[-15315,-4007],[-15322,-3996]],3.37)
+  path([[-15303,-4034],[-15305,-4028],[-15307.8,-4019],[-15309.7,-4013],[-15312,-4008],[-15316,-3999],[-15322,-3991]],3.37)
   parcel([[-15314,-4019],[-15305,-4016],[-15313,-3992],[-15327,-3999]],gravel)
 
-  // The separate three-storey building is beyond the two long
-  // ranges. Highest openings under timber, iron jib at loft level.
-  const f=run(-15322.74,-3971.28,-15308.05,-3990.93)
-  const rear=shell(f,6.17,8.94,2.56,rubble,slate)
-  for(const elevation of [f,rear]){
-    for(let j=0;j<4;j++){
-      const x=(j-1.5)*f.w/4
-      for(const h of [1.61,4.53,7.48]){
-        if(j===1&&elevation===f&&h>3){
-          f.box(x,h-.11,.08,1.71,2.41,.18,oak)
-          for(const k of sides)f.box(x,h-.11+k*.88,.19,1.72,.09,.083,iron)
-          if(h>7){
-            f.box(x,8.83,1.22,.113,.163,2.64,iron)
-            f.beam(x,7.69,.15,x,8.76,2.43,.097,iron)
-            f.box(x,7.11,2.44,.039,3.39,.039,iron)
-          }
-        }else cross(elevation,x,h,1.79,h<7)
-      }
+  // NHLE 1213992. Highest openings under timber, iron jib at loft
+  // level. The OS shows the two-storey workroom against the left
+  // gable. Keep that end blind where the roofs meet.
+  industrialRange({
+    id:'witney/west-end-55-factory',period:'1910–12',source:'NHLE 1213992, OS SP3510',
+    inferred:'Rear and gable lights, jib projection and loading leaf widths',
+    from:[-15312.992,-3994.624],to:[-15327.682,-3974.974],depth:6.17,
+    levels:3,floor:2.785,bays:4,rise:2.56,wall:material('rubble',rubble),
+    roof:slate,ends:[1],doors:[],hoist:1,ironHoist:true,segmental:2,windowWidth:1.79
+  })
+  for(const [name,from,to] of [
+    ['lower',[-15308.413,-4005.712],[-15312.863,-3994.562]],
+    ['upper',[-15303.512,-4017.994],[-15308.382,-4005.804]]
+  ]){
+    const {front,rear}=streetRange({
+      id:'witney/west-end-55-'+name,period:'1910–12',source:'NHLE 1213992, OS SP3510',
+      from,to,depth:5.86,eaves:5.82,wall:material('rubble',rubble),roof:{rise:2.69,cover:roof}
+    })
+    for(const i of [-1,0,1]){
+      const x=i*front.w/3
+      if(name==='upper'&&!i)front.door({id:'workroom',width:1.58,height:2.35,paired:true,paint:oak,kind:'boarded'})
+      else millWindow(front,'lower-'+i,x,1.62,1.57,true)
+      millWindow(front,'upper-'+i,x,4.47,1.42,true)
+      millWindow(rear,'upper-'+i,-x,4.47,1.26)
     }
-  }
-  for(const k of sides){
-    const gable=face(f,k*f.w/2,-3.085,k*pi/2)
-    for(const y of [1.61,4.53,7.48])for(const x of [-1.43,1.43])cross(gable,x,y,1.52,y<7)
-    opening(gable,0,9.77,1.32,1.13,2,1)
-  }
-  const wing=run(-15307.42,-3992.39,-15302.97,-4003.54)
-  shell(wing,5.86,5.82,2.69,rubble,roof)
-  const upper=run(-15302.94,-4003.63,-15298.07,-4015.82)
-  shell(upper,5.86,5.82,2.69,rubble,roof)
-  for(const side of [wing,upper]){
-    for(const u of [-.33,0,.33]){
-      if(side===upper&&!u)door(side,0,1.58,2.35,oak)
-      else cross(side,u*side.w,1.62,1.57,true)
-      cross(side,u*side.w,4.47,1.42,true)
-    }
-    attic(side,0,5.82,rubble)
+    attic(front,0,5.82,rubble)
   }
   // Outbuilding with a loft reached from external stone steps.
-  const loft=run(-15314.32,-4022.89,-15320.35,-4010.53)
+  const loft=run(-15315.389,-4008.11,-15309.359,-4020.47)
   shell(loft,5.52,5.73,2.51,rubble,roof)
-  const store=run(-15320.41,-4010.41,-15326.82,-3997.69)
+  const store=run(-15321.873,-3995.197,-15315.463,-4007.917)
   shell(store,5.54,5.54,2.41,rubble,roof)
   for(const x of [-4.64,0,4.64]){
     if(!x)gate(store,x,3.4)
@@ -271,7 +400,7 @@ function blankets(){
   loft.obstacle(-.95,.85,6.56,1.61)
   loft.beam(-2.16,3.72,1.55,2.53,.81,1.55,.072,iron)
   for(let j=0;j<7;j++)loft.box(-2.13+.746*j,3.25-.456*j,1.55,.061,.98,.061,iron)
-  path([[-15322,-3996],[-15328,-3988],[-15336,-3984]],2.53)
+  path([[-15322,-3991],[-15328,-3988],[-15336,-3984]],2.53)
 }
 
 function upperEnd(){
@@ -303,7 +432,8 @@ function ranges(){
   for(const [x,z,X,Z,d,h,r] of [
     [15125.1,3882.1,15131.3,3873.3,5.17,4.51,2.34],
     [15131.4,3873.2,15138.6,3862.3,4.41,3.82,2.02],
-    [15137.3,3893.1,15144.9,3882.8,5.59,4.92,2.54],
+    // The first return steps back at the mouth of No.13's passage.
+    [15137.3,3893.1,15144.9,3882.8,4.29,4.92,2.54],
     [15145,3882.7,15153.2,3870.9,5.47,4.37,2.32],
     [15153.3,3870.8,15159.6,3861.4,5.51,3.73,2.01],
     [15146.4,3902.8,15154.4,3893.5,5.28,4.42,2.12],

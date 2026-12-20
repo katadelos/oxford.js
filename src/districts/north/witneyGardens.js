@@ -1,6 +1,6 @@
 import {run,face,shell,wall,opening,door,stack,slate,brick,trim,pi} from '../../architecture/range.js'
 import {parcel,path,clay,lawn,pasture,gravel} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {broadleaf,tree} from '../../landscape/trees.js'
 
 // OS 25-inch SP3509, east side of High Street to Langel Common,
 // then SP3508 between the church schools and Mount Mills. Retain
@@ -125,6 +125,36 @@ function highGardens(g){
   path([[-15340,-3310],[-15277,-3299],[-15220,-3290],[-15165,-3282],[-15175,-3267]],2.16,foot)
   path([[-15284,-3395],[-15237,-3385],[-15127,-3362]],1.61,foot)
   path([[-15256,-3548],[-15218,-3545],[-15202,-3543]],1.78,foot)
+}
+
+// SP3509N. The tree symbols describe orchard cover, not a census
+// of stems. Fill between the marked rows in 73, and trace the upper
+// end of 47 beyond the orchard already modelled in coggesRiver.
+// Keep the footbridge approach and the track by the river open.
+function gardenTrees(g){
+  for(const [a,b] of [
+    [-15176,-3545],[-15159,-3544],[-15191,-3538],[-15175,-3531],
+    [-15158,-3530],[-15190,-3523],[-15175,-3516],[-15159,-3515],
+    [-15108,-3100],[-15094,-3105],[-15088,-3111],
+    [-15105,-3084],[-15102,-3070],[-15082,-3079],[-15080,-3066]
+  ])broadleaf(g,a,b,4.85+.55*Math.sin(a+b),true)
+
+  // Occasional standards on the long garden divisions. Positions
+  // and heights inferred; keep the pasture centres and the yard
+  // behind the Wesleyan chapel free of planting.
+  for(const [a,b,h] of [
+    [-15196,-3564,6],[-15183,-3553,5],[-15161,-3553,7],
+    [-15204,-3478,5],[-15193,-3470,7],[-15178,-3465,6],
+    [-15213,-3447,8],[-15216,-3423,7],[-15197,-3415,5],
+    [-15231,-3401,6],[-15186,-3390,7],[-15174,-3387,5],
+    [-15224,-3360,5],[-15182,-3351,7],[-15168,-3347,6],
+    [-15277,-3330,5],[-15251,-3326,7],[-15241,-3325,5],
+    [-15208,-3321,6],[-15189,-3318,8],[-15178,-3316,6],
+    [-15295,-3309,5],[-15218,-3295,6],[-15206,-3293,5],
+    [-15295,-3186,6],[-15282,-3186,5],[-15254,-3174,5],
+    [-15204,-3179,7],[-15193,-3181,6],[-15261,-3156,5],
+    [-15246,-3159,7],[-15202,-3164,6],[-15193,-3166,5]
+  ])broadleaf(g,a,b,h)
 }
 
 // OS Gas House Lane, Witney Gas & Coke Co. The holders and western
@@ -257,6 +287,7 @@ function schoolGrounds(g){
 
 export function witneyGardens(g){
   highGardens(g)
+  gardenTrees(g)
   gasYard()
   schoolGrounds(g)
 }
