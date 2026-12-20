@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {stepHorse,stride,jointCount} from '../activity/horse.js'
 import {tradeCart} from '../activity/cart.js'
 
 // Local +X forward, +Z to the horse's right. Take the load through
@@ -20,13 +21,12 @@ function horseSkin(){
   function surface(shape,tint){
     if(joint===1||joint===11)return
     const start=vertices.length/3,p=shape.attributes.position
-    // cart.js lofts the dark hoof separately at the end of each shin.
-    const bone=joint>=3&&joint<=9&&joint%2&&tint==='#242824'?13+(joint-3)/2:joint
     colour.set(tint)
     for(let i=0;i<p.count;i++){
       vertices.push(p.getX(i)-centre,p.getY(i),p.getZ(i))
-      colours.push(colour.r,colour.g,colour.b)
-      joints.push(bone,0,0,0)
+      const tone=shape.attributes.color?.getX(i)??1
+      colours.push(colour.r*tone,colour.g*tone,colour.b*tone)
+      joints.push(joint,0,0,0)
       weights.push(1,0,0,0)
     }
     for(const i of shape.index.array)indices.push(start+i)
@@ -84,16 +84,14 @@ function pivot(matrix,x,y,angle){
   matrix.setPosition(x*(1-c)+y*s,y*(1-c)-x*s,0)
 }
 
-// Four beats per walking stride, as in activity/traffic.js. Translate the
-// planted shoe back at the speed of the towpath. The knee and hock fold
-// in opposite directions during the swing. Speed is in metres per second.
+// The towpath and street use the same shoe contacts and leg bends.
 export function towHorse(){
   const group=new T.Group(),eye=new T.Vector3(-1.85,.875,0)
   const horse=new T.SkinnedMesh(shared??=horseSkin(),material)
   horse.castShadow=horse.receiveShadow=true
   horse.userData.level=true
   horse.boundingSphere=new T.Sphere(new T.Vector3(0,1.22,0),2.36)
-  const bones=Array.from({length:17},()=>{
+  const bones=Array.from({length:jointCount},()=>{
     const bone=new T.Bone()
     bone.matrixAutoUpdate=false
     horse.add(bone)
@@ -101,32 +99,14 @@ export function towHorse(){
   })
   horse.bind(new T.Skeleton(bones))
   group.add(horse)
-  let time=0,phase=0
+  const matrices=bones.map(b=>b.matrix)
+  let time=0,travel=0
   function step(dt,speed){
     const pace=Math.abs(speed),weight=T.MathUtils.smoothstep(pace,0,.38)
     time+=dt
-    phase=(phase+dt*pace*2*Math.PI/2.14)%(2*Math.PI)
-    for(let i=2;i<=8;i+=2){
-      const hind=i===2||i===6,hip=(hind?2.29:3.45)-centre
-      const t=phase+(i>=6?Math.PI:0)+(hind?0:Math.PI/2)
-      const lift=Math.max(0,Math.cos(t))*weight
-      const reach=.535*(Math.cos(t)>0?Math.sin(t):Math.asin(Math.sin(t))*2/Math.PI)
-      const knee=hip+(hind?-.19:.04),ankle=hip+(i>=6?1:-1)*(hind?.13:-.14)+.026
-      const lower=bones[i+1].matrix,upper=bones[i].matrix
-      const bend=(hind?.69:-.84)*lift
-      pivot(lower,knee,.58,bend)
-      const m=lower.elements,dx=m[0]*ankle+m[4]*.105+m[12]-hip
-      const down=1.24-(m[1]*ankle+m[5]*.105+m[13])
-      const stride=Math.asin((weight*reach+(1-weight)*(ankle-hip))/Math.hypot(dx,down))-Math.atan2(dx,down)
-      pivot(upper,hip,1.24,stride)
-      const sole=1.24+dx*Math.sin(stride)-down*Math.cos(stride)-.093
-      upper.elements[13]+=.185*lift-sole
-      lower.premultiply(upper)
-      // Keep the shoe level in stance. Roll through the toe in swing.
-      const shoe=bones[13+(i-2)/2].matrix
-      pivot(shoe,ankle,.105,-stride-bend-.39*lift*Math.sin(t))
-      shoe.premultiply(lower)
-    }
+    travel+=dt*pace
+    const phase=travel*2*Math.PI/stride
+    stepHorse(matrices,travel,pace,centre)
     const nod=-.133+weight*.066*Math.sin(2*phase)+(1-weight)*.033*Math.sin(1.74*time)
     pivot(bones[10].matrix,3.8-centre,1.95,nod)
     const swish=.079*Math.sin(2*phase)*weight+.32*Math.max(0,Math.cos(.83*time))**6*Math.sin(5*time)

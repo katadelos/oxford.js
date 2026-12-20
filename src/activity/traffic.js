@@ -2,6 +2,7 @@ import * as T from 'three'
 import {tradeCart,cabTypes,driverSeat} from './cart.js'
 import {character,carrier,coachman} from './people/palette.js'
 import {driving,waiting,palm,forearm} from './people/rig.js'
+import {legs as limbs,stepHorse,stride,shoeJoint,jointCount} from './horse.js'
 import {nextInstance} from './figures.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
@@ -58,15 +59,16 @@ function model(batches,legs,colour,coat,kind){
   // Join curved coachwork by moving part. Each wheel pair or body uses
   // one instanced draw regardless of the number of trim pieces or colours.
   function surface(geometry,tint){
-    if(legs[joint])return
+    if(legs[joint]||joint>shoeJoint)return
     if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[]})
     const {vertices,normals,indices,colours}=surfaces.get(joint)
-    const start=vertices.length/3,{position,normal}=geometry.attributes
+    const start=vertices.length/3,{position,normal,color}=geometry.attributes
     const c=new T.Color(joint>=2&&joint<=8&&joint%2===0?0xffffff:tint)
     for(let i=0;i<position.count;i++){
       vertices.push(position.getX(i),position.getY(i),position.getZ(i))
       normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
-      colours.push(c.r,c.g,c.b)
+      const tone=color?.getX(i)??1
+      colours.push(c.r*tone,c.g*tone,c.b*tone)
     }
     const index=geometry.index
     for(let i=0;i<(index?.count??position.count);i++)indices.push(start+(index?index.getX(i):i))
@@ -97,18 +99,23 @@ function model(batches,legs,colour,coat,kind){
     geometry.setIndex(indices)
     const batch={geometry}
     batches.push(batch)
-    if(joint>=2&&joint<=9)legs[joint]=batch
+    if(joint>=2&&joint<=9||joint>=shoeJoint)legs[joint]=batch
     else pieces.push({batch,colour:white,joint,size:1})
   }
   // The four kinds of vehicle use the same animated legs. The upper
   // joints take the coat colour per horse, the shins and hooves are fixed.
   for(let joint=2;joint<=9;joint++)
     pieces.push({batch:legs[joint],colour:joint%2?white:hide,joint,size:1})
+  // Four independent ankles, one shoe mesh across the entire street.
+  for(const [i,limb] of limbs.entries()){
+    const matrix=new T.Matrix4().makeTranslation(limb.ankle-limbs[0].ankle,0,limb.z-limbs[0].z)
+    pieces.push({batch:legs[shoeJoint],colour:white,joint:shoeJoint+i,matrix,size:.2})
+  }
   return pieces
 }
 
-const tau=Math.PI*2,stride=2.14
-const bones=Array.from({length:15},()=>new T.Matrix4()),matrix=new T.Matrix4()
+const tau=Math.PI*2
+const bones=Array.from({length:jointCount},()=>new T.Matrix4()),matrix=new T.Matrix4()
 function pivot(m,x,y,r){
   m.makeRotationZ(r)
   return m.setPosition(x-x*Math.cos(r)+y*Math.sin(r),y-x*Math.sin(r)-y*Math.cos(r),0)
@@ -165,27 +172,9 @@ function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver){
   const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
   pivot(bones[1],0,.73,-travel/.73).premultiply(root)
   pivot(bones[11],1.38,.47,-travel/.47).premultiply(root)
-  // Four-beat walk. The hooves fold up on the return stroke.
-  for(let i=2;i<=8;i+=2){
-    const hind=i===2||i===6,hip=hind?2.29:3.45
-    const t=phase+(i>=6?Math.PI:0)+(hind?0:Math.PI/2)
-    // Linear travel in stance keeps a planted shoe fixed on the road.
-    // On the swing, bend the fore knee forwards and the hock backwards.
-    const swing=Math.cos(t),lift=Math.max(0,swing)
-    const reach=.535*(swing>0?Math.sin(t):Math.asin(Math.sin(t))*2/Math.PI)
-    const knee=hip+(hind?-.19:.04),foot=hip+(i>=6?1:-1)*(hind?.13:-.14)
-    const bend=(hind?.69:-.84)*lift*weight
-    const flex=pivot(bones[i+1],knee,.58,bend).elements
-    const dx=flex[0]*foot+flex[4]*.08+flex[12]-hip
-    const down=1.24-(flex[1]*foot+flex[5]*.08+flex[13])
-    const stride=Math.asin((weight*reach+(1-weight)*(foot-hip))/Math.hypot(dx,down))-Math.atan2(dx,down)
-    const upper=pivot(bones[i],hip,1.24,stride)
-    // Let the shoulder and hip follow the weight transfer at full extension.
-    const sole=1.24+dx*Math.sin(stride)-down*Math.cos(stride)-.08
-    upper.elements[13]+=.185*lift*weight-sole
-    upper.premultiply(root)
-    bones[i+1].premultiply(upper)
-  }
+  stepHorse(bones,travel,cart.pace)
+  for(let i=2;i<=9;i++)bones[i].premultiply(root)
+  for(let i=shoeJoint;i<jointCount;i++)bones[i].premultiply(root)
   // The horse can nod and flick its tail while waiting at a rank.
   const nod=weight*.062*Math.sin(2*phase)+rest*(.034*Math.sin(t*2)-.24*dip)
   pivot(bones[10],3.8,1.95,nod).premultiply(root)

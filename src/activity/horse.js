@@ -1,0 +1,50 @@
+// +X is the line of draught. The same distance clock drives road teams,
+// canal horses and the four individual shoe impacts.
+const {sin,cos,PI}=Math
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
+export const legs=[-1,1].flatMap(side=>[true,false].map(hind=>({
+  side,hind,z:side*(hind?.205:.184),
+  hip:hind?2.29:3.45,knee:hind?2.088:3.48,ankle:hind?2.197:3.465
+})))
+export const shoeJoint=13,jointCount=shoeJoint+legs.length
+export const stride=2.14
+export const trot=pace=>ease((pace-1.84)/.79)
+export function contact(leg,run){
+  // Hind, then fore on each side at a walk. The forefoot moves towards
+  // the opposite hind at a trot, leaving a slight separation of impacts.
+  return (leg.side>0?.5:0)+(leg.hind?0:.238+.219*run)
+}
+export function landing(leg,run,weight){
+  const rest=leg.side*(leg.hind?.062:-.044)
+  return leg.ankle+rest*(1-weight)+weight*stride*(.29-.076*run)
+}
+
+// Fit a model-space limb segment to its two moving endpoints. Preserve
+// its cross-section and let only the long axis take up the extension.
+function fit(m,x,y,u,v,X,Y,U,V){
+  const a=u-x,b=v-y,r=Math.hypot(a,b),dx=U-X,dy=V-Y,h=Math.hypot(dx,dy)
+  const c=(a*dx+b*dy)/(h*r),s=(a*dy-b*dx)/(h*r),k=(h/r-1)/(r*r)
+  const xx=1+k*a*a,xy=k*a*b,yy=1+k*b*b
+  const A=c*xx-s*xy,B=c*xy-s*yy,C=s*xx+c*xy,D=s*xy+c*yy
+  m.set(A,B,0,X-A*x-B*y,C,D,0,Y-C*x-D*y,0,0,1,0,0,0,0,1)
+}
+
+export function stepHorse(bones,travel,pace,centre=0){
+  const run=trot(pace),weight=ease(pace/.76),support=.58-.152*run
+  for(let i=0;i<4;i++){
+    const leg=legs[i],{hind}=leg
+    const t=travel/stride-contact(leg,run),phase=t-Math.floor(t)
+    const swing=Math.max(0,(phase-support)/(1-support)),lift=Math.sin(PI*swing)**2*weight
+    const foot=landing(leg,run,weight)-centre+stride*weight*(ease(swing)-phase)
+    const y=.136+lift*(hind?.142:.169)*(1+.32*run)
+    const hip=leg.hip-centre,knee=leg.knee-centre,ankle=leg.ankle-centre
+    const bend=hind?-.113-.112*lift:.018+.203*lift
+    const u=hip+(foot-hip)*.61+bend,v=.58+lift*.155+(hind?.036:-.028)*(foot-ankle)
+    const j=2+i*2
+    fit(bones[j],hip,1.24,knee,.58,hip,1.24,u,v)
+    fit(bones[j+1],knee,.58,ankle,.136,u,v,foot,y)
+    const roll=lift*(-.38-.62*cos(PI*swing))
+    bones[shoeJoint+i].makeRotationZ(roll).setPosition(foot-ankle*cos(roll)+.136*sin(roll),
+      y-ankle*sin(roll)-.136*cos(roll),0)
+  }
+}
