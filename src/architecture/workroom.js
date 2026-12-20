@@ -1,0 +1,112 @@
+import {placed} from '../core/placement.js'
+import {panels,facingDepth} from '../core/facade.js'
+import {clearPane} from './plateGlass.js'
+import {sides} from './range.js'
+
+const lime='#d2cbb6',wood='#695140',iron='#393c37'
+const casing={ornament:iron},linings=['#90755b','#94795f','#8d7359','#977d63']
+
+// Back the outer masonry in limewash. Both layers use the measured
+// apertures, including doors in a rear elevation or lights in a gable.
+function line(f,base,top){
+  const cut=f.cut,holes=[]
+  f.cut=(x,y,w,h)=>{
+    const bottom=Math.max(base,y-h/2),head=Math.min(top,y+h/2)
+    if(bottom<head)holes.push({left:x-w/2,right:x+w/2,bottom,head})
+    return cut(x,y,w,h)
+  }
+  f.beforeBatch(()=>panels(f.w,base,top,holes,(x,y,w,h)=>
+    f.box(x,y,-facingDepth-.12,w,h,.24,lime)))
+}
+
+export function workroomLight(f,{x,y,width,height,rows}){
+  clearPane(f,x,y,width,height)
+  f.box(x,y-height/2-.035,-.31,width+.15,.076,.33,'#b3a68b')
+  for(let j=1;j<rows;j++)
+    f.box(x,y+(j/rows-.5)*height,-.157,width,.024,.032,casing)
+}
+
+function entrance(f,id,x,door,base,level){
+  const {width:w,length}=door,h=2.48,dy=door.level-level
+  f.cut(x,base+h/2,w,h)
+  f.part(id,{kind:'passage',x,y:base+h/2,width:w,height:h})
+  f.box(x,base+h+.114,-.103,w+.38,.227,.52,wood)
+  // Apron slopes down into the yard. Tuck a thick lower edge into
+  // the ground even where the existing bank falls away underneath.
+  const angle=-Math.atan2(dy,length)
+  f.box(x,base+dy/2-.16/Math.cos(angle),length/2,w+.24,.32,Math.hypot(length,dy),'#a69a81',0,0,angle)
+  if(dy<-.24){
+    // Masonry foundation under the high side of long aprons.
+    const n=Math.ceil(length)
+    for(let i=0;i<n;i++){
+      const h=base+dy*(i+1)/n-.07
+      f.box(x,h-.65,(i+.5)*length/n,w+.19,1.3,length/n,'#968c79')
+    }
+  }
+  for(const k of sides){
+    const leaf=Math.min(w/2,(f.w/2-k*x-w/2)-.21),u=x+k*(w+leaf)/2
+    f.box(u,base+h/2,.067,leaf,h-.09,.11,wood)
+    for(const j of sides)f.box(u,base+h/2+j*.79,.136,leaf,.12,.058,iron)
+    f.beam(u-.44*leaf,base+h/2-k*.75,.139,u+.44*leaf,base+h/2+k*.75,.139,.089,'#795f46')
+  }
+}
+
+// Square suspended lights under a folded cap, after Taunt POX0117025.
+function pendant(f,x,y,z,top){
+  f.cyl(x,(y+top)/2,z,.019,.019,top-y,casing,5)
+  f.cyl(x,y+.17,z,.05,.204,.093,casing,4,0,0,Math.PI/4)
+  f.cyl(x,y,z,.183,.121,.25,{pendant:'#ffe1a4'},4,0,0,Math.PI/4)
+  f.box(x,y-.14,z,.19,.038,.19,casing)
+  for(const i of sides)for(const j of sides)
+    f.beam(x+i*.086,y-.129,z+j*.086,x+i*.13,y+.126,z+j*.13,.021,casing)
+}
+
+export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHeight,workroom:room}){
+  const {level,doors,ceiling,lamps,upstairs,highestLamp=Infinity}=room
+  const {front,rear,ends}=range,w=front.w,base=level-front.datum,top=upstairs?eaves-.24-base:ceiling
+  const floor=placed(front,0,0,0,base)
+  // Keep the survey footprint for infill while obstacles follow the
+  // actual piers. Number rear openings in the common floor frame.
+  for(const f of [front,rear]){
+    line(f,base,base+top)
+    const back=f===rear,k=back?-1:1
+    let edge=-w/2
+    for(const door of doors.filter(d=>d.rear===back).sort((a,b)=>k*(a.x-b.x))){
+      const x=k*door.x,left=x-door.width/2
+      f.obstacle((edge+left)/2,-.2,left-edge,.4)
+      entrance(f,'entry-'+door.bay,x,door,base,level)
+      edge=x+door.width/2
+    }
+    f.obstacle((edge+w/2)/2,-.2,w/2-edge,.4)
+  }
+  for(const k of sides){
+    if(ends[k])line(ends[k],base,base+top)
+    else floor.box(k*(w/2-.2),top/2,-d/2,.4,top,d-.32,wall)
+    floor.obstacle(k*(w/2-.2),-d/2,.4,d)
+  }
+  const thick=base+1.42
+  floor.box(0,-thick/2-.024,-d/2,w,thick-.048,d-.32,'#655749')
+  const n=Math.ceil((d-.8)/.225),step=(d-.8)/n
+  for(let i=0;i<n;i++)floor.box(0,-.024,-.4-step*(i+.5),w-.79,.048,step-.003,linings[i%4])
+  for(const {x,z,width,rear} of doors)
+    floor.box(x,-.054,z+(rear?.2:-.2),width,.108,.41,'#b7aa90')
+  if(!upstairs){
+    floor.box(0,ceiling-.035,-d/2,w-.75,.07,d-.75,'#998872')
+    for(let z=.57;z<d-.4;z+=.446)floor.box(0,ceiling-.132,-z,w-.75,.136,.092,lime)
+  }
+  for(let i=1;i<bays;i++){
+    const x=w*(i/bays-.5)
+    floor.box(x,ceiling-.274,-d/2,.234,.176,d-.75,lime)
+    for(const z of [-.57,.57-d]){
+      floor.cyl(x,(ceiling-.36)/2,z,.079,.092,ceiling-.36,iron,8)
+      floor.cyl(x,.129,z,.117,.152,.258,iron,8)
+      floor.cyl(x,ceiling-.471,z,.19,.084,.231,iron,8)
+      floor.obstacle(x,z,.28,.28)
+    }
+  }
+  for(let i=0;i<(upstairs?levels:1);i++){
+    const h=i?i*storeyHeight:0,soffit=Math.min(h+ceiling,top)
+    for(const [x,y,z] of lamps)pendant(floor,x,Math.min(h+y,soffit-.26,highestLamp),z,soffit)
+  }
+  return floor
+}
