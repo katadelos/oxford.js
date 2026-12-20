@@ -1,0 +1,312 @@
+import {hip} from '../../architecture/hipped.js'
+import {building} from '../../architecture/building.js'
+import {ironwork} from '../../architecture/railings.js'
+import {path} from '../../landscape/cover.js'
+import {streetRange,gateTower,stoneLight} from '../../architecture/stoneRange.js'
+import {crossGable} from '../../architecture/gable.js'
+import {hoodMould} from '../../architecture/hood.js'
+import {material} from '../../architecture/materials.js'
+import {run,face,pitch,pi,sides,trim,oak,stack,pediment,brick} from '../../architecture/range.js'
+
+const wall=material('rubble','#b9aa91'),dress=material('ashlar','#d4c3a4')
+const cover='#756959',paint=material('paint','#e2dacb')
+
+function plate(f,id,x,y,width,height){
+  f.opening({id,kind:'sash',x,y,width,height,lights:1,rows:2,trim:paint})
+}
+
+function pilaster(f,x,base,top){
+  f.box(x,(base+top)/2,.086,.34,top-base,.23,dress)
+  for(const y of [base+.13,top-.19])f.box(x,y,.13,.48,.24,.31,trim)
+  f.box(x,top-.042,.14,.56,.084,.36,dress)
+}
+
+// No. 26, built c.1900 for the Clinches. NHLE 1212251 and the view
+// north in POX0116171: two tall square bays flanking the double door.
+// Ridge and bay spacing follow EA after allowing for the local OS offset.
+// Centre gable outline simplified; slate colour and rear lights inferred.
+export function churchGreenWest(){
+  bullInn()
+  georgianHouses()
+  doubleGable()
+  gabledHouses()
+  const {front,rear,ends}=streetRange({id:'witney/church-green-26',period:1912,
+    source:'OS SP3509S, EA SP35NE, NHLE 1212251, POX0116171 (1912)',
+    inferred:'Centre gable profile simplified. Roof colour, side and garden windows estimated.',
+    from:[-15422.04,-2867.04],to:[-15422.18,-2886.72],wall,depth:11.48,eaves:9.26,
+    roof:{rise:3.12,cover},gableEnds:[1]})
+  for(const y of [.44,3.31,6.49,9.09])front.course({y,height:.174,depth:.26,material:dress})
+  for(const k of sides){
+    const x=k*6.56
+    front.bay({id:k<0?'south-bay':'north-bay',x,width:5.32,projection:1.48,
+      lights:4,aperture:1.02,returnAperture:.91,mullion:.21,surround:dress,trim:paint,
+      base:-.64,top:6.49,courses:[.44,3.31,6.49],tiers:[{y:1.87,height:2.15},{y:4.99,height:2.09}]})
+    front.block(x,.74,5.32,1.48)
+    for(const offset of [-1.8,-.6,.6,1.8])plate(front,'upper-'+(x+offset),x+offset,7.92,1,1.72)
+    for(const j of sides)pilaster(front,x+j*2.65,6.5,9.21)
+    plate(front,'side-light-'+k,k*1.99,1.79,.92,1.99)
+    pilaster(front,k*2.88,.12,3.31)
+    for(const y of [.57,1.23,1.89,2.55])front.box(k*2.88,y,.15,.45,.18,.29,trim)
+    front.cyl(k*1.21,1.59,.24,.135,.172,2.88,trim,12)
+    for(const y of [.21,3])front.box(k*1.21,y,.24,.42,.22,.46,dress)
+    for(const y of [4.99,7.92]){
+      plate(front,'middle-'+k+'-'+y,k*.69,y,1.14,y<6?2.09:1.72)
+      pilaster(front,k*1.66,y<6?3.4:6.5,y<6?6.4:9.13)
+    }
+  }
+  front.door({id:'entrance',width:1.87,height:2.32,paired:true,fanlight:'square',fanHeight:.52,paint:oak})
+  hoodMould(front,{spring:3.18,radius:3.17,thickness:.21,colour:trim})
+  for(const i of [-1,0,1]){
+    const attic=crossGable(front,'attic-'+i,{x:i*6.56,width:6.45,eaves:9.26,rise:3.12,
+      depth:5.74,wall,cover,z:.17})
+    if(i===0){
+      attic.opening({id:'centre',kind:'fan',x:0,y:10.52,width:1.04,height:2.03,lights:1,rows:2,trim:paint})
+      hoodMould(attic,{spring:11.015,radius:.59,rise:.59,colour:trim})
+      for(const k of sides){
+        plate(attic,'side-'+k,k*1.1,10.12,.64,1.23)
+        pilaster(attic,k*1.64,9.31,10.63)
+      }
+    }
+    for(const y of [1.79,4.85,7.8])plate(rear,'garden-'+i+'-'+y,i*6.56,y,1.54,1.8)
+  }
+  for(const x of [-8.83,-2.82,8.72]){
+    stack(front,x,12.46,-5.74,3,dress)
+    front.box(x,12.67,-5.74,1.51,.14,.84,trim)
+  }
+  for(const x of [-3.55,.05,3.65])for(const y of [1.81,4.89,7.83])
+    plate(ends[1],'drive-'+x+'-'+y,x,y,1.31,1.81)
+}
+
+// The EA SP35NE roof breaks separate 16, 18, 20 and 22. Register the
+// party lines to the gap beside 22 and the lane north of No. 2, not
+// to the catalogue points inside the houses. Ends run south to north.
+function range(number,from,to,depth,eaves,rise,source,inferred,stone=wall){
+  const result=streetRange({id:'witney/church-green-'+number,period:1912,from,to,wall:stone,
+    source:'OS SP3509S, EA SP35NE, '+source,inferred:inferred+' Rear openings estimated.',
+    depth,eaves,roof:{rise,cover}})
+  const {rear}=result
+  const n=Math.floor(rear.w/3.2)
+  for(let i=0;i<n;i++){
+    const x=rear.w*((i+.5)/n-.5)
+    plate(rear,'upper-'+i,x,eaves-1.41,1.19,1.61)
+    if(i===0)rear.door({id:'service',x,width:1.03,height:2.12})
+    else plate(rear,'lower-'+i,x,1.59,1.16,1.47)
+  }
+  return result.front
+}
+
+function sash(f,x,y,width,height,lights=3,rows=2){
+  f.opening({kind:'sash',id:'sash-'+x+'-'+y,x,y,width,height,lights,rows,trim:paint})
+  f.box(x,y+height/2+.1,.042,width+.34,.18,.16,'#726559')
+}
+
+function dormer(f,x,eaves,lights,hipped=false){
+  const width=lights*.52+.39
+  const d=face(f,x,-.61)
+  d.box(0,eaves+.65,-.99,width,1.31,1.97,wall)
+  const roof=face(d,0,-1,pi/2)
+  if(hipped)hip(roof,2.12,width,eaves+1.29,.52,cover)
+  else pitch(roof,0,eaves+1.29,0,2.12,width,.65,cover,wall)
+  const front=f.elevation('dormer-'+x,d,{width,base:eaves,top:eaves+1.29,skin:true})
+  front.opening({id:'casement',kind:'casement',x:0,y:eaves+.66,width:width-.25,height:1.05,lights,rows:2})
+}
+
+function georgianHouses(){
+  const sixteen=range(16,[-15423.45,-2944.51],[-15423.51,-2953.18],6.43,5.09,2.76,
+    'NHLE 1212225, BLB 102779','Secondary entrance and attic joinery before modern alterations uncertain.')
+  const eighteen=range(18,[-15423.24,-2935.58],[-15423.43,-2944.48],6.43,5.09,2.76,
+    'NHLE 1367918, BLB 117564','Door leaf and rear stack location inferred.')
+  for(const k of sides){
+    for(const y of [1.42,3.86]){
+      const x=k*2.19
+      sash(sixteen,x,y,1.28,1.49,5)
+      hoodMould(sixteen,{x,spring:y+.93,radius:.93,thickness:.084})
+    }
+    stack(sixteen,k*3.96,7.88,-3.21,2,brick)
+    dormer(sixteen,k*2.12,5.09,2)
+    dormer(eighteen,k*2.23,5.09,2)
+  }
+  for(const x of [-2.61,0,2.61])for(const y of x?[1.51,3.83]:[3.83]){
+    eighteen.opening({kind:'casement',id:'case-'+x+'-'+y,x,y,width:1.46,height:1.23,lights:3,rows:3})
+    hoodMould(eighteen,{x,spring:y+.77,radius:.89})
+  }
+  sixteen.door({id:'entrance',width:1.02,height:1.97,fanlight:'square',fanHeight:.32,paint:oak})
+  eighteen.door({id:'entrance',width:1.23,height:2.2,paint:'#30493e'})
+  for(const p of [sixteen,eighteen])hoodMould(p,{spring:2.53,radius:.89})
+  stack(eighteen,-1.14,6.88,-4.72,2,brick)
+
+  // The Masonic Hall and former rectory have different centres:
+  // two Venetian openings at 20 and a Tuscan porch at 22.
+  const hall=range(20,[-15422.74,-2918.57],[-15423.17,-2935.48],9.21,7.13,2.47,
+    'NHLE 1212242, BLB 102389, POX0572100 (1974)','Earlier leaf, fan glazing and hidden roof inferred.')
+  const rectory=range(22,[-15421.52,-2904.31],[-15421.59,-2917.69],7.13,5.56,2.69,
+    'NHLE 1053059, BLB 102642, POX0572099 (1974), POX0009835 (2001)','Door panels and dormer casement inferred.')
+  for(const k of sides){
+    for(const x of [k*3.61,k*6.38])for(const y of [1.91,5.43])sash(hall,x,y,1.23,2.16)
+    for(const x of [k*2.35,k*4.83])for(const y of [1.46,4.17])sash(rectory,x,y,1.08,1.61)
+    for(let i=0;i<17;i++){
+      const w=i%2?.31:.53
+      hall.box(k*(hall.w-w)/2,(i+.5)*.403,.053,w,.391,.19,dress)
+    }
+    for(const y of [1.64,5.25])plate(hall,'venetian-'+k+'-'+y,k*.99,y,.45,1.41)
+    stack(hall,k*7.91,9.46,-4.61,2,dress)
+    stack(rectory,k*6.21,8.26,-3.56,2,brick)
+    rectory.cyl(k*.94,1.22,.98,.137,.187,2.44,trim,12)
+    rectory.obstacle(k*.94,.98,.38,.38)
+    for(const y of [.19,2.34])rectory.box(k*.94,y,.98,.46,.21,.46,dress)
+  }
+  hall.box(0,7.48,-.08,hall.w,.94,.46,wall)
+  hall.box(0,7.98,-.08,hall.w+.17,.12,.59,dress)
+  hoodMould(hall,{spring:6.94,radius:hall.w/2,thickness:.31})
+  hall.opening({id:'venetian',kind:'fan',x:0,y:5.53,width:1.16,height:2.15,lights:3,rows:3})
+  hall.door({id:'entrance',width:1.18,height:2.49,fanlight:'round',fanHeight:.59,paint:oak})
+  for(const spring of [2.61,6.025])hoodMould(hall,{spring,radius:.65,rise:.65,colour:trim})
+  sash(rectory,0,4.17,1.08,1.61)
+  rectory.door({id:'entrance',width:1.28,height:2.3,paint:'#393230'})
+  rectory.box(0,2.54,.64,2.49,.21,1.47,trim)
+  pediment(face(rectory,0,1.19),0,2.63,2.4,.66,dress)
+  dormer(rectory,0,5.56,3)
+}
+
+function gable(f,x,width,eaves,rise,depth,lights=1){
+  const end=crossGable(f,'gable-'+x,{x,width,eaves,rise,depth,wall,cover,z:.18})
+  stoneLight(end,'attic',0,eaves+.97,lights*.56,1.17,lights,0)
+  end.ball(0,eaves+rise+.18,.04,.13,.18,.13,trim)
+}
+
+function gothic(f,x,y,w,n){
+  stoneLight(f,'light-'+x+'-'+y,x,y,w,1.86,n,1)
+  const step=w/n
+  for(let i=0;i<n;i++)hoodMould(f,{x:x+(i-(n-1)/2)*step,spring:y+.74,
+    radius:step/2,rise:.19,pointed:true,thickness:.086})
+}
+
+// POX0572104/03/02/01 (1974), BLB 103586 and NHLE 1053058.
+// Retain the open segmental entry under the oriel, before its C20 infill.
+function gabledHouses(){
+  const pair=range('2-4',[-15424.72,-3001.04],[-15425.19,-3020.36],7.19,5.73,3.39,
+    'POX0572104 (1974)','Number of doors and paired gable spacing inferred.')
+  for(const i of [-1,0,1]){
+    const x=i*6.39
+    gable(pair,x,5.02,5.73,3.39,3.58,2)
+    sash(pair,x,4.19,1.24,1.55)
+    sash(pair,x-.78,1.51,1.47,1.54)
+    pair.door({id:'entry-'+i,x:x+1.07,width:1.02,height:2.18})
+    stack(pair,x+2.49,8.91,-3.59,2,brick)
+  }
+  const six=range(6,[-15423.41,-2990.28],[-15423.63,-3000.96],8.45,7.65,3.19,
+    'POX0572103 (1974)','Parapet height, earlier leaf and dormer arrangement estimated.')
+  six.box(0,7.88,0,six.w,.81,.42,wall)
+  six.box(0,8.32,0,six.w+.16,.15,.57,dress)
+  for(const x of [-1.04,2.69])for(const y of [1.99,5.19])stoneLight(six,'group-'+x+'-'+y,x,y,2.97,2.23,3,1)
+  six.door({id:'entry',x:-4.01,width:1.24,height:2.36,fanlight:'square',fanHeight:.49})
+  for(const k of sides)pilaster(six,-4.01+k*.91,0,3.19)
+  gable(six,-1.04,4.32,7.65,3.19,4.23,3)
+  stack(six,4.52,10.53,-4.22,3,dress)
+
+  const eight=range(8,[-15422.71,-2980.73],[-15422.79,-2990.23],8.52,6.19,3.47,
+    'NHLE 1053058, BLB 103586, POX0572102 (1974)','Timber door and overlight inferred.')
+  gable(eight,-2.37,4.7,6.19,3.47,4.26)
+  for(const y of [1.71,4.62]){
+    gothic(eight,-2.37,y,2.57,3)
+    gothic(eight,1.02,y,1.14,1)
+  }
+  gothic(eight,3.27,4.62,1.14,1)
+  eight.door({id:'entrance',x:3.27,width:1.14,height:2.25,kind:'boarded'})
+  stack(eight,3.79,9.41,-4.26,2,dress)
+
+  const oriel=range(10,[-15422.57,-2972.23],[-15422.71,-2980.7],9.92,6.4,3.57,
+    'NHLE 1053058, POX0572101 (1974), POX0018578 (undated)','Tympana and parapet tracery simplified.',dress)
+  for(const x of [-2.1,2.1]){
+    gable(oriel,x,4.15,6.4,3.57,4.96)
+    gothic(oriel,x,4.86,2.61,4)
+  }
+  oriel.bay({id:'canted',x:-2.1,width:3.47,frontWidth:2.17,projection:1.16,joinery:'square',
+    lights:3,returnLights:1,bars:1,surround:dress,base:-.78,top:2.97,y:1.64,height:1.97})
+  oriel.block(-2.1,.58,3.47,1.16)
+  oriel.box(-2.1,3.42,1.16,2.3,.14,.19,dress)
+  for(let i=-3;i<=3;i++)oriel.box(-2.1+i*.34,3.22,1.16,.13,.46,.17,dress)
+  gothic(oriel,3.32,1.69,1.16,2)
+  oriel.door({id:'entry',x:1.27,width:1.39,height:2.39,fanlight:'square',fanHeight:.46})
+  hoodMould(oriel,{x:1.27,spring:2.58,radius:.88,rise:.86,pointed:true,drop:2.58})
+  stack(oriel,.21,10.22,-4.96,2,dress)
+
+  const s=run(-15422.57,-2968.13,-15422.57,-2972.22)
+  const site={id:'witney/church-green-10-passage',width:s.w,depth:9.92,eaves:6.4,wall:dress,
+    period:1912,source:'NHLE 1053058, OS SP3509S, POX0572101',
+    inferred:'Faceted approximation of the rounded oriel. Carved angel omitted. Passage width estimated.'}
+  const [gate]=gateTower(building(s,site),s,{...site,radius:1.42,spring:2.59,rise:.56})
+  pitch(s,0,6.4,-4.96,s.w,9.92,3.57,cover,dress)
+  gate.bay({id:'oriel',width:2.47,frontWidth:1.01,projection:1.08,joinery:'square',lights:2,
+    returnLights:2,y:4.98,height:1.72,base:3.72,top:6.16,surround:dress})
+  gate.cyl(0,3.49,.32,.89,.23,.48,trim,10)
+  path([[-15420,-2970.17],[-15434,-2970.17]],2.35)
+
+  // POX0018578, looking north. Paired projecting ground windows,
+  // three full floors, low forecourt railing against the north gable.
+  const tall=range('south-of-oriel',[-15423.54,-2953.23],[-15423.61,-2968.08],9.87,9.21,2.78,
+    'POX0018578 (undated), BLB 102779 (return)','House division and central doorway inferred.')
+  for(const k of sides){
+    const x=k*3.88
+    tall.bay({id:'ground-'+k,x,width:3.27,frontWidth:1.87,projection:1.11,lights:2,
+      returnLights:1,y:1.87,height:2.15,base:-.78,top:3.28,surround:dress,trim:paint})
+    tall.block(x,.56,3.27,1.11)
+    for(const u of [k*5.69,k*2.91])for(const y of [4.91,7.81])plate(tall,'plate-'+u+'-'+y,u,y,1.34,1.98)
+    stack(tall,k*6.72,11.92,-4.93,3,brick)
+    ironwork(tall,{x:k<0?-7.24:1.21,z:1.48,width:6.03,height:1.03,rails:[.18,.89]})
+  }
+  tall.door({id:'entrance',width:1.41,height:2.49,paired:true,fanlight:'square',fanHeight:.44})
+  for(const y of [4.91,7.81])plate(tall,'centre-'+y,0,y,1.29,1.9)
+}
+
+// The former Bull has the exposed return at the north side of the lane.
+// NHLE 1213490 identifies the C19 case and attic casements at No. 46.
+function bullInn(){
+  const {front,rear,ends}=streetRange({id:'witney/market-square-46',period:1912,
+    source:'OS SP3509N, EA SP35NE, NHLE 1213490, BLB 102781',
+    inferred:'Door leaf, return light and rear elevation. Trading sign unconfirmed.',
+    from:[-15425.92,-3022.86],to:[-15425.97,-3037.77],depth:9.11,wall,
+    eaves:6.58,roof:{rise:3.79,cover},gableEnds:[-1]})
+  for(const k of sides){
+    const x=k*4.26
+    front.bay({id:'bay-'+k,x,width:3.51,frontWidth:2.43,projection:.86,
+      lights:3,returnLights:1,columns:1,rows:2,y:1.81,height:2.11,base:-.76,top:3.07,
+      courses:[.46,2.99],surround:dress,trim:paint})
+    front.block(x,.43,3.51,.86)
+    for(const i of [-1,0,1])sash(front,x+i*.83,4.81,.72,2.08,2,4)
+    front.box(x,5.99,.08,2.78,.19,.23,dress)
+    stack(front,k*6.96,10.25,-4.55,3,brick)
+    for(let i=0;i<15;i++){
+      const width=i%2?.31:.57
+      front.box(k*(front.w-width)/2,(i+.5)*.421,.049,width,.408,.18,dress)
+    }
+    front.box(k*1.11,2.64,.29,.21,.52,.47,dress)
+  }
+  for(const x of [-4.26,0,4.26]){
+    dormer(front,x,6.58,2,true)
+    sash(rear,x,4.72,1.22,1.77)
+  }
+  sash(front,0,4.81,1.49,2.08,4,2)
+  front.door({id:'entrance',width:1.55,height:2.2,fanlight:'square',fanHeight:.46,paint:'#cfbfab'})
+  front.box(0,2.98,.34,2.79,.22,.88,dress)
+  ends[-1].door({id:'yard',x:-1.39,width:1.04,height:2.09,kind:'boarded'})
+  plate(ends[-1],'lane',.51,1.75,.88,1.28)
+}
+
+// The 2001 view is anchored by the porch and end stacks of 22.
+// The paired gables belong to the separate range beyond its south gate.
+function doubleGable(){
+  const f=range(24,[-15422.2,-2889.34],[-15422.31,-2903.97],9.65,7.31,3.36,
+    'POX0009835 (2001), POX0116171 (1912)','Central canopy and side entry details estimated.')
+  for(const k of sides){
+    const x=k*4.46
+    gable(f,x,5.54,7.31,3.36,4.82,3)
+    for(const y of [1.91,5.14])stoneLight(f,'mullions-'+x+'-'+y,x,y,3.17,2.15,3,0)
+    stoneLight(f,'middle-'+k,k*1.48,5.09,1.87,2.04,2,0)
+    stack(f,k*6.69,10.55,-4.83,2,brick)
+  }
+  dormer(f,0,7.31,3)
+  f.door({id:'entrance',x:.87,width:1.38,height:2.39,fanlight:'square',fanHeight:.39})
+  stoneLight(f,'porch-light',-1.26,1.91,1.71,2.07,2,0)
+  hip(face(f,0,.48),5.02,1.34,6.37,.58,cover)
+}

@@ -4,7 +4,7 @@ import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {face,run,pi,sides,passage,arch,door,shell,pitch,trim,slate,lead,iron,pane,oak,wall} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {hip} from './witneyGreen.js'
+import {hip} from '../../architecture/hipped.js'
 
 // Witney Union, c.1910. OS Oxfordshire XXXI.8, parcel 234, checked
 // against the 1875 plan and north-west aerial at workhouses.org.uk/Witney.

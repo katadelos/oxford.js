@@ -1,6 +1,6 @@
 import {run,face,pitch,opening,sash,stack,door,arch,pi,trim,iron,sides,pediment} from '../../architecture/range.js'
 import {range,honey,rubble,ashlar,stoneRoof,blue,dormer} from './burfordStone.js'
-import {hip} from './witneyGreen.js'
+import {hip} from '../../architecture/hipped.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 

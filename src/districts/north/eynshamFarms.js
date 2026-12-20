@@ -5,7 +5,7 @@ import {parkPlanting} from './blenheimWoods.js'
 import {path,parcel,oval,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {run,face,pitch,opening,door,arch,stack,pi,trim,iron,oak,slate} from '../../architecture/range.js'
 import {range,house,barn,boundary,brick,rubble,stoneSlate} from './wolvercotHouses.js'
-import {hip} from './witneyGreen.js'
+import {hip} from '../../architecture/hipped.js'
 
 // NHLE 1198161, 1198172 and 1052429. The limestone farm ranges
 // have half hips. Fill only the gable below the clipped end of the roof.
