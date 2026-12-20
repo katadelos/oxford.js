@@ -55,6 +55,7 @@ export function stack(s,x,y,z,n=3,c=shadow){
   s.box(x,y,z,n*.388+.17,2.784,.736,c)
   for(const dy of [1.08,1.32])s.box(x,y+dy,z,n*.396+.346,.157,.888,ash)
   for(let i=0;i<n;i++)s.cyl(x+(i-(n-1)/2)*.386,y+1.73,z,.109,.143,.681,'#885640',8)
+  if(n)s.flue?.(x+((n-1)%2)*.193,y+2.0705,z)
 }
 export function opening(s,x,y,w,h,n=3,bars=1,frame=trim){
   if(frame===iron||frame===oak||frame===cream)fixedLights(s,x,y,w,h,n,bars+1,frame,pane,stone)

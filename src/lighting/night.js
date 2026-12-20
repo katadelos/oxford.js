@@ -137,7 +137,7 @@ export function lightPlan(assign=attachFixtures){
     }
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
     const {source,level,shimmer}=mesh.userData
-    const pane=mesh.geometry.type==='WindowGlass'
+    const pane=mesh.geometry.type==='WindowGlass'||mesh.material.defines?.BOND===-.25
     if(!source&&!pane&&mesh.geometry.type!=='BoxGeometry')return
     let fixtures
     const colors=mesh.instanceColor

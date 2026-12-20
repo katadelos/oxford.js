@@ -1,13 +1,28 @@
 import * as T from 'three'
 
-// Shared materials carry the bond through the city archive. The lighting
-// pass lays courses across the whole elevation, including cut panels.
+// Keep the authoring description serialisable. All tints of a given bond
+// share a single instanced draw and shader, including the panels of a cut.
+const bonds={ashlar:1,brick:2,rubble:3,render:4,paint:0,wood:0,iron:0,slate:0,glass:-.25}
 const fabrics=new Map()
-export function masonry(s,x,y,z,w,h,d,col,a=0,style='rubble'){
-  if(!fabrics.has(style)){
-    const material=new T.MeshLambertMaterial()
-    material.defines={BOX:1,MASONRY:1,BOND:style==='brick'?2:style==='ashlar'?1:3}
-    fabrics.set(style,material)
+
+export function material(role,tint){
+  if(!Object.hasOwn(bonds,role))throw Error('Unknown building material '+role)
+  return {role,tint}
+}
+
+export function fabric(role,profile=false){
+  const bond=bonds[role]
+  const key=profile?'profile/'+bond:bond
+  if(!fabrics.has(key)){
+    const paint=new T.MeshLambertMaterial()
+    paint.defines={BOX:1,BOND:bond}
+    if(role!=='glass')paint.defines.MASONRY=1
+    if(profile)paint.defines.PROFILE=1
+    fabrics.set(key,paint)
   }
-  s.box(x,y,z,w,h,d,{fabric:fabrics.get(style),tint:col},a)
+  return fabrics.get(key)
+}
+
+export function masonry(s,x,y,z,w,h,d,col,a=0,style='rubble'){
+  s.box(x,y,z,w,h,d,material(style,col),a)
 }

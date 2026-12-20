@@ -1,3 +1,5 @@
+import {section} from '../architecture/profiles.js'
+import {tracery} from '../architecture/tracery.js'
 import * as T from 'three'
 
 // Weathered top, a short nose and the throat that breaks water running
@@ -21,16 +23,16 @@ export function sillShape(){
   return g
 }
 
-// Profiles in metres on a typical opening, scaled to the surveyed aperture.
+// Measured apertures use full-size sections before normalising for instancing.
 // A whole frame shares one instance, including the narrowest glazing bars.
 // The faces are open at the back, against the glass or the masonry reveal.
-export function windowShape({kind,lights:n,rows,bars,rise:ratio},part){
+export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight,pattern},part){
   const glass=part==='glass'
   const fan=kind==='fan',sash=kind==='sash'||fan,casement=kind==='casement'
   const wood=sash||casement||kind==='fixed'
   const pointed=kind==='pointed'||kind==='tracery',arched=pointed||kind==='segmental'
-  const W=wood?(casement?.53*n:1.21):Math.max(.74,n*.79)
-  const H=wood?(casement?1.29:1.79):(arched?2.9:2.04)
+  const W=width??(wood?(casement?.53*n:1.21):Math.max(.74,n*.79))
+  const H=openingHeight?openingHeight*(fan?1-ratio:1):wood?(casement?1.29:1.79):(arched?2.9:2.04)
   const height=fan?H/(1-ratio):H
   const L=-W/2,R=W/2,B=-height/2,Tp=B+H
   const positions=[],uv=[],indices=[]
@@ -45,20 +47,7 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio},part){
     if(part!=='frame')return
     const r=width*.5,b=Math.min(r*.78,bevel)
     const profile=[[-r,back],[-r,front-b],[b-r,front],[r-b,front],[r,front-b],[r,back]]
-    let last
-    const normal=([x,y],[u,v])=>{
-      const l=Math.hypot(u-x,v-y)
-      return [(y-v)/l,(u-x)/l]
-    }
-    for(let j=0;j<path.length;j++){
-      const p=path[j],prev=path[j-1],next=path[j+1]
-      const [a,c]=prev?normal(prev,p):normal(p,next)
-      const [e,f]=next?normal(p,next):[a,c]
-      const scale=1/Math.max(.5,1+a*e+c*f)
-      const section=profile.map(([d,z])=>[p[0]+(a+e)*scale*d,p[1]+(c+f)*scale*d,z])
-      if(last)for(let i=0;i<section.length-1;i++)quad(last[i],section[i],section[i+1],last[i+1])
-      last=section
-    }
+    section(path,profile,quad)
   }
   const upright=(x,y,t,...args)=>mould([[x,y],[x,t]],...args)
   const rail=(y,x,r,...args)=>mould([[x,y],[r,y]],...args)
@@ -119,7 +108,7 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio},part){
       }
     }
   }else{
-    const step=W/n,rise=pointed?H*ratio:arched?.23:0
+    const step=W/n,rise=pointed?H*ratio:arched?(ratio?H*ratio:.23):0
     const spring=Tp-rise
     // Each pointed half is a circular arc tangent to the jamb.
     function arch(x,y,r,h,steps=14){
@@ -147,63 +136,18 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio},part){
       }else if(part==='spandrel')quad([x,y,0],[u,v,0],[u,Tp,0],[x,Tp,0])
     }
     sheet(L,B,R,spring,-.126,n,rows*(spring-B)/H)
-    const tracery=kind==='tracery',cap=Math.min(step*.58,rise*.5)
+    const cap=Math.min(step*.58,rise*.5)
     const start=spring-cap*.28
     for(let i=1;i<n;i++){
       const x=L+i*step
       upright(x,B,pointed?start:arched?spring+rise*Math.sqrt(1-(x/R)**2):Tp,.102,-.14,-.016,.028)
     }
     for(let j=1;j<=bars;j++)rail(B+(spring-B)*(j+.22)/(bars+1),L,R,.087,-.143,-.024,.022)
-    if(part==='frame'&&pointed&&n>1){
-      for(let i=0;i<n;i++){
-        const x=L+(i+.5)*step
-        const head=arch(x,start,step*.5,cap,10)
-        mould(head,.074,-.135,-.024,.018)
-        if(tracery){
-          // Each cusp grows from the haunch and returns into the main
-          // rib. Leave the three lobes open to the leaded glass behind.
-          for(const k of [-1,1]){
-            const points=[[.5,.03],[.48,.2],[.42,.34],[.33,.43],[.24,.45],[.16,.4],
-              [.18,.54],[.16,.69],[.095,.82],[0,.89]]
-            mould(points.map(([u,v])=>[x+k*step*u,start+cap*v]),.042,-.121,-.048,.009)
-          }
-        }
-      }
-      // Curving branches over the mullions meet the outer hood. Close
-      // the centre with a quatrefoil whose lower lobe rests on the lights.
-      const r=Math.min(step*.32,(Tp-start-cap)*.395)
-      const centre=start+cap+r-.018
-      for(let i=1;i<n;i++){
-        const x=L+i*step,k=Math.sign(x)
-        if(k===0){
-          upright(0,start,centre-r,.073,-.133,-.02,.017)
-        }else{
-          const to=k*r*.78,branch=[]
-          for(let j=0;j<=9;j++){
-            const t=j/9
-            branch.push([x+(to-x)*t*t,start+(centre-r*.6-start)*t])
-          }
-          mould(branch,.07,-.133,-.02,.016)
-        }
-      }
-      for(const k of [-1,1]){
-        const branch=arch(k*step*(n-1)/2,start,step*.5,cap,10)
-        const end=crown[k<0?7:21]
-        mould([branch[10],end],.058,-.132,-.036,.013)
-      }
-      const ring=[],foil=[]
-      for(let i=0;i<=48;i++){
-        const a=Math.PI*i/24,c=Math.cos(a),s=Math.sin(a)
-        ring.push([c*r,centre+s*r])
-        const d=r*(.74+.13*Math.cos(4*a))
-        foil.push([c*d,centre+s*d])
-      }
-      mould(ring,.063,-.132,-.018,.014)
-      if(tracery)mould(foil,.037,-.131,-.034,.009)
-    }
+    if(part==='frame'&&pointed&&n>1)
+      tracery({pattern,n,step,L,R,B,Tp,rise,spring,cap,start,crown,arch,mould,upright,rail,kind})
   }
   const g=new T.BufferGeometry()
-  g.userData.joinery={kind,lights:n,rows,bars,rise:ratio,part}
+  g.userData.joinery={kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight,pattern,part}
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   if(glass){
     // Negative U marks leaded lights. Reserve the first full interval so

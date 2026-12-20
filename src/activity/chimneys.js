@@ -13,21 +13,23 @@ function flues(mesh){
     mesh.getMatrixAt(i,matrix)
     matrix.premultiply(mesh.matrixWorld)
     const m=matrix.elements,h=m[5],r=Math.hypot(m[0],m[2])
-    if(h<.4||h>1.05||Math.abs(m[4])+Math.abs(m[6])>.01||
-       r*radiusTop<.07||r*radiusTop>.18||r*radiusBottom>.235)continue
+    const outlet=mesh.userData.flues?.includes(i)
+    if(!outlet&&(h<.4||h>1.05||Math.abs(m[4])+Math.abs(m[6])>.01||
+       r*radiusTop<.07||r*radiusTop>.18||r*radiusBottom>.235))continue
     const x=m[12],z=m[14],ground=heightAt(x,z)
     const y=m[13]+h*.5+(mesh.userData.level?0:ground)
     if(y<ground+4.6)continue
     const hash=Math.sin(x*12.9898+z*78.233)*43758.5453
-    pots.push({x,y,z,seed:hash-Math.floor(hash)})
+    pots.push({x,y,z,outlet,seed:hash-Math.floor(hash)})
   }
   return pots.filter(p=>{
+    if(p.outlet)return true
     let paired=false
     for(const q of pots){
       if(p===q||Math.abs(p.y-q.y)>.1)continue
       const d=(q.x-p.x)**2+(q.z-p.z)**2
       if(d>1.55**2)continue
-      if(q.seed<p.seed)return false
+      if(q.outlet||q.seed<p.seed)return false
       if(d>.2**2&&d<.88**2)paired=true
     }
     return paired
@@ -110,7 +112,7 @@ export function chimneys(scene,air,nearby){
       nearby(eye.x,eye.z,radius+16,mesh=>{
         if(mesh.geometry.type!=='CylinderGeometry'||!mesh.userData.levels||!mesh.instanceMatrix?.array.length)return
         const {radiusTop:a,radiusBottom:b}=mesh.geometry.parameters
-        if(a>=b||a<.48*b)return
+        if(!mesh.userData.flues&&(a>=b||a<.48*b))return
         let list=cached.get(mesh)
         if(!list)cached.set(mesh,list=flues(mesh))
         for(const pot of list){

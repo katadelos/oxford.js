@@ -14,7 +14,10 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
   // pair and a rest-argument array for every brick and glazing bar.
   return {
     beforeBatch:builder.beforeBatch,
-    matrix,point,height,
+    matrix,point,height,describe:builder.describe,
+    yaw:yaw+(builder.yaw??0),datum:height+(builder.datum??0),
+    survey:builder.survey?(a,b)=>builder.survey(...point(a,b)):point,
+    flue(a,y,b){builder.flue(east(a,b),y+height,south(a,b))},
     box(a,y,b,w,h,d,color,ry=0,rz,rx){
       builder.box(east(a,b),y+height,south(a,b),w,h,d,color,ry+yaw,rz,rx)
     },

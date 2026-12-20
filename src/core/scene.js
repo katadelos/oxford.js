@@ -1,6 +1,7 @@
 import {doorcaseShape} from '../architecture/doorcase.js'
 import {doorLeaf} from '../architecture/doorLeaf.js'
 import {leafMaterial} from '../activity/doors.js'
+import {fabric as wallFabric} from '../architecture/materials.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
 import {sillShape,windowShape} from './windowShapes.js'
@@ -128,7 +129,9 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(compact&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
-    const fabric=color?.fabric
+    const role=color?.role
+    const fabric=role&&role!=='slate'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
+      ?wallFabric(role,!key.startsWith('box')):color?.fabric
     const size=batchSize(key,bandIndex,fixed&&!fabric)
     const shimmer=color?.shimmer
     // Fine workshop fittings can leave memory independently of the
@@ -141,7 +144,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       group={geometry:shapes.get(key),fabric,source,shimmer,fittings,bands:[],count:0}
       batches.set(id,group)
     }
-    const tint=fabric?color.tint:source?color[source]:color?.ornament??color
+    const tint=fabric||color?.role?color.tint:source?color[source]:color?.ornament??color
     const c=colour(tint)
     const slot=used%capacity
     if(slot===0)pages.push(new Float32Array(capacity*stride))
@@ -170,14 +173,19 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   }
   function fitWindow({x,y,z,a,s,c,w,h,color,stone},recessed){
     const {kind,glass,trim,sill,lights,rows,bars,depth,rise}=color
-    const style=[kind,lights,rows,bars,rise].join('/')
+    if(color.record)color.record.recessed=recessed
+    // The arch silhouette is independent of its tracery. Variants with a
+    // common head reuse the same glass and wall geometry in each tile.
+    const head=[kind,rise,color.width,color.height].join('/')
+    const divisions='/'+lights+'/'+rows
+    const style=head+divisions+'/'+bars+(color.pattern?'/'+JSON.stringify(color.pattern):'')
     // Only stand proud where no masonry leaf could take a cut, e.g. a
     // thin bay return. Keep all parts in the same plane in that case.
     const offset=recessed?0:.14+Math.max(0,depth??0)
-    place('glass/'+style,()=>windowShape(color,'glass'),x+s*offset,y,z+c*offset,w,h,.16,glass,a)
+    place('glass/'+head+divisions,()=>windowShape(color,'glass'),x+s*offset,y,z+c*offset,w,h,.16,glass,a)
     place('frame/'+style,()=>windowShape(color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,trim,a)
     if(recessed&&(rise||kind==='segmental'))
-      place('spandrel/'+kind+'/'+rise,()=>windowShape(color,'spandrel'),x,y,z,w,h,.16,stone??sill,a)
+      place('spandrel/'+head,()=>windowShape(color,'spandrel'),x,y,z,w,h,.16,color.wall??stone??sill,a)
     const lip=recessed?-.034:offset-.07
     place('sill',sillShape,x+s*lip,y-h/2-.033,z+c*lip,w+.147,.074,.209,sill,a)
   }
@@ -210,8 +218,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     if(color?.inset)return solid(x,y,z,w,h,d,color.inset,ry,rz,rx)
     const tint=color?.glass??color
     if(joinery&&!rx&&!rz&&!color?.gas&&!color?.ornament){
-      let glazed=color?.glass||color?.display
-      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=maxGlazingDepth&&!color?.fabric){
+      let glazed=color?.role==='glass'||color?.glass||color?.display
+      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=maxGlazingDepth&&!color?.role&&!color?.fabric){
         const c=colour(color)
         glazed=c.r<.09&&c.g>=c.r&&c.b>1.09*c.r
       }
@@ -253,10 +261,20 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     }
     return true
   }
+  // Match authored smoke outlets by lip position after detail sorting.
+  // Keeping instance indices on the pot batch costs no additional draw.
+  let flues
+  function outlet(x,y,z){
+    return flues.at(x,z)?.some(p=>Math.abs(p.x-x)+Math.abs(p.y-y)+Math.abs(p.z-z)<.01)
+  }
   const pending=[]
   const api={
     beforeBatch:draw=>pending.push(draw),
     box,blocks,footprints,
+    flue(x,y,z){
+      flues??=spatialIndex(2)
+      flues.add({x,y,z},x-.01,z-.01,x+.01,z+.01)
+    },
     boxMatrix:(transform,color)=>batch('box1,1',unitBox,transform,color),
     level:(a,b)=>level(buildings(),a,b),
     obstacle(x,z,w,d,yaw=0){
@@ -346,12 +364,15 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(!geometry.boundingSphere)geometry.computeBoundingSphere()
         const bounds=new T.Sphere(),unit=geometry.boundingSphere
         const centred=unit.center.lengthSq()===0,box=geometry.type==='BoxGeometry'
+        const pots=flues&&geometry.type==='CylinderGeometry'
         let offset=0,low=Infinity,high=-Infinity
         for(let i=0;i<bands.length;i++){
           const band=bands[i]
           if(!band)continue
           for(const index of band){
             const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
+            if(pots&&outlet(page[start+9],page[start+10]+page[start+4]/2,page[start+11]))
+              (mesh.userData.flues??=[]).push(offset)
             // A full InstancedMesh already has (0,0,0,1) in its last row.
             for(let k=offset*4*column,j=start;j<start+12;k+=column,j+=3){
               poses[k]=page[j];poses[k+1]=page[j+1];poses[k+2]=page[j+2]
@@ -392,6 +413,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         processed+=count+64
         if(processed>=4096){processed=0;yield}
       }
+      flues=null
       batches.clear()
       pages.length=used=0
     }

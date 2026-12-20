@@ -415,7 +415,7 @@ export function daylight(scene,air,renderer,staged,initial){
       }
       o.customDepthMaterial=cutouts.get(o.material)
     }else o.customDepthMaterial=o.userData.level?levelDepth:depth
-    if(o.material.defines?.BOX&&o.geometry.type!=='Spandrel'&&o.userData.level&&o.userData.levels){
+    if(o.material.defines?.BOX&&!o.material.defines.PROFILE&&o.geometry.type!=='Spandrel'&&o.userData.level&&o.userData.levels){
       o.onBeforeRender=boxFaces
       o.onAfterRender=allFaces
     }
@@ -475,7 +475,7 @@ export function daylight(scene,air,renderer,staged,initial){
           #include <beginnormal_vertex>
           mat3 basis=mat3(instanceMatrix);
           ${wallVertex}
-          #if defined(BOX) && defined(LEVEL)
+          #if defined(BOX) && defined(LEVEL) && !defined(PROFILE)
             // Cross the two tangents so this also works for sheared paving.
             vec3 axis=mat3(modelViewMatrix)*cross(basis*normal.zxy,basis*normal.yzx);
             bool opposite=dot(axis,(modelViewMatrix*instanceMatrix[3]).xyz)>0.;
@@ -483,7 +483,7 @@ export function daylight(scene,air,renderer,staged,initial){
           #endif
         `).replace('#include <begin_vertex>',`
           #include <begin_vertex>
-          #if defined(BOX) && defined(LEVEL)
+          #if defined(BOX) && defined(LEVEL) && !defined(PROFILE)
             // Rotate 180 degrees to preserve winding and the face diagonal.
             if(opposite)transformed*=normal.y>.5?vec3(1.,-1.,-1.):vec3(-1.,1.,-1.);
           #endif
