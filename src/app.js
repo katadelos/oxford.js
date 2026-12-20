@@ -19,7 +19,10 @@ import {villageStationDeck} from './districts/north/villageStations.js'
 import {hanboroughDeck} from './districts/north/hanborough.js'
 import {districts} from './core/districts.js'
 import {architecture,centre,gradeOxford} from './city.js'
-import {localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
+import {millDeck} from './survey/witneyMill.js'
+import {nearMill,millClear,millLevel,millProduction} from './activity/millProduction.js'
+import {witneyFreight} from './activity/witneyFreight.js'
+import {millViews,localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
 import {windrushCrossing} from './districts/north/windrushCrossings.js'
 import {burfordDeck} from './districts/north/burfordLanes.js'
 import {minsterLovellDeck} from './districts/north/minsterLovell.js'
@@ -207,10 +210,14 @@ const {inPlot,pavement,footways,kerb}=plots
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
 await loading(70,'Adding people, fields and lighting…')
-const {animate,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
+const {animate,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
 function free(x,z){
   const [a,b]=grid(x,z)
   if(!train.clear(x,z))return false
+  if(nearMill(x,z)){
+    const hall=millClear(a,b)
+    if(hall!==undefined)return hall
+  }
   const central=(a>=-800&&a<=0&&b>=-950&&b<=350)||a>=-425&&a<=750&&b>=-640&&b<=(a<255?495:355)
   const east=a>750&&a<=1400&&b>=-120&&b<=588
   const ebbes=a>=-210&&a<255&&b>=495&&b<=960
@@ -392,6 +399,10 @@ renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 function elevation(x,z){
   const [a,b]=grid(x,z)
+  if(nearMill(x,z)){
+    const deck=millDeck(a,b)
+    if(deck!==null)return deck
+  }
   // Sampled for every walker and axle. Keep the outlying crossings,
   // platforms and bridges out of the central streets' ground queries.
   if(b< -500||b>950){
@@ -500,6 +511,9 @@ let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free)
 const smoke=chimneys(scene,air.uniforms,updateDetail.nearby)
+const production=millProduction(scene),freight=witneyFreight(scene,elevation,updateDetail.inView)
+occupations.push(production.renderHands,freight.renderDrivers)
+let worksClock=0
 function nearbyActivity(x,y,z){
   if(flyerPosition){
     const p=flyerPosition
@@ -629,7 +643,7 @@ function setMode(next){
 }
 let indoorFloor
 function walkable(x,z,from){
-  return crossingClear(x,z,from)&&carts.clearForWalker(x,z)&&free(x,z)
+  return crossingClear(x,z,from)&&carts.clearForWalker(x,z)&&freight.clear(x,z)&&free(x,z)
 }
 function startWalking(floor){
   pos.y=1.65
@@ -761,6 +775,7 @@ function visit(i,instant=false){
     return
   }
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
+  const works=millViews.some(view=>view[0]===name)
   const indoor=theatreViews.includes(places[i])||libraryViews.includes(places[i])
   const bearing=T.MathUtils.degToRad(heading)
   if(flying){
@@ -772,10 +787,10 @@ function visit(i,instant=false){
     if(!$('#blend').hidden)$('#survey').click()
     setMode('orbit')
     nav.visit(x,z,elevation(x,z)+y,bearing,T.MathUtils.degToRad(tilt),0)
-  }else if(indoor||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
+  }else if(works||indoor||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
-    startWalking(indoor?y:undefined)
+    startWalking(works?elevation(x,z)+y-1.65:indoor?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
   }else if(stationViews.includes(places[i])){
     if(!$('#blend').hidden)$('#survey').click()
@@ -954,6 +969,7 @@ canvas.onpointermove=e=>{
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
 }
 function indoorLevel(x,z,feet,snap=false){
+  if(nearMill(x,z))return millLevel(...grid(x,z),feet,snap)
   return nearLibrary(x,z)?libraryFloor(x,z,feet,snap):theatreFloor(x,z,feet,snap)
 }
 function indoorStep(x,z){
@@ -966,13 +982,14 @@ function indoorStep(x,z){
   }
   const floor=indoorLevel(x,z,indoorFloor??elevation(pos.x,pos.z))
   if(floor===null||floor===undefined&&!walkable(x,z))return
+  if(floor!==undefined&&nearMill(x,z)&&!freight.clear(x,z))return
   indoorFloor=floor
   pos.x=x;pos.z=z
 }
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(below||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
+  if(below||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){
@@ -1006,6 +1023,14 @@ if(review){
   streetSolids=null
 }
 flyer()
+// Include the starting workshop and carts in the mobile shader warmup.
+// Walking normally places the eye on the first animation frame.
+if(mobile&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
+  camera.position.set(pos.x,indoorFloor+1.65,pos.z)
+  camera.rotation.set(pitch,-yaw,0,'YXZ')
+  production.update(0,camera,false)
+  freight.update(0,camera.position)
+}
 if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
 else if(!mobile)warmup=display.prepare(scene,camera)
 if(!enter.hidden)await loading(100,start[0]+' is ready')
@@ -1110,6 +1135,9 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   if(flying||visiting)patron.fly(aircraft.machine.frame.matrixWorld,flying&&aircraft.motion.pilot)
   flyerPosition=flying?aircraft.position:visiting?.source
   const street=audio.frame(flying?aircraft.motion:visiting??ship.motion,train.enclosed,cabs.inside,pavement,roof)
+  worksClock+=elapsed
+  freight.update(worksClock,camera.position)
+  street?.mill(worksClock,freight.drays)
   street?.walk(walked,dt,train.riding||indoorFloor!=null)
   train.controls(pos,flying||cabs.busy||ship.aboard||nav.controls.enabled,yaw)
   ship.controls(!flying&&!train.riding&&!cabs.busy&&$('#blend').hidden)
@@ -1134,12 +1162,14 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   if(sun.castShadow)vegetation(camera)
   graze(t*.001,camera.position)
   const casting=sun.castShadow&&renderer.shadowMap.needsUpdate
+  production.update(worksClock,camera,casting)
   if(casting){
     updateDetail(camera,true,buffer.height,display.range,air.shadowVolume())
     renderer.render(scene,shadowView.copy(camera,false))
   }
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,null,walking&&indoorFloor!=null)
   ship.display(updateDetail.inView)
+  production.draw()
   if(sun.castShadow)deposits.update(camera.position,updateDetail.nearby)
   smoke(camera,sun.castShadow)
   // Reuse the street crowd and lamp shadows between mobile animation ticks.

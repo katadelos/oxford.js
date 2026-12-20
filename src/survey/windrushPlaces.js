@@ -1,5 +1,27 @@
 // Keep this catalogue independent of scene builders so the terrain request
 // can be selected before the first building samples its foundations.
+// Eye heights relative to the ground deck, including upper storeys.
+export const millViews=[
+  ['Witney Mills Wool Sorting',-15531.146,-3861.791,88.253,-5,1.65],
+  ['Witney Mills Scouring',-15547.941,-3872.107,271.314,-5,1.65],
+  ['Witney Mills Dye House',-15499.284,-3848.837,93.726,-5,1.65],
+  ['Witney Mills Carding',-15556.787,-3876.797,92.123,-5,4.82],
+  ['Witney Mills Spinning',-15556.114,-3876.559,95.679,-5,7.99],
+  ['Witney Mills Winding',-15546.691,-3870.883,321.229,-5,11.16],
+  ['Witney Mills Weaving',-15527.754,-3811.591,86.9,-5,1.65],
+  ['Witney Mills Fulling',-15560.012,-3879.062,90.002,-5,1.65],
+  ['Witney Mills Drying House',-15647.512,-3872.237,97.845,-5,1.65],
+  ['Witney Mills Gig Shop',-15504.945,-3823.019,356.807,-5,1.65],
+  ['Witney Mills Shearing',-15508.519,-3826.28,347.553,-5,4.82],
+  ['Witney Mills Finishing',-15629.485,-3880.933,332.777,-5,1.65],
+  ['Witney Mills Folding',-15572.903,-3848.063,93.408,-5,1.65],
+  ['Witney Mills Bale Press',-15560.135,-3837.406,96.568,-5,1.65],
+  ['Witney Mills Engine House',-15532.194,-3839.839,78.23,-5,1.65],
+  ['Witney Mills Wheel Drive',-15564.536,-3879.679,192.74,-9,1.65],
+  ['Witney Mills Boiler House',-15523.367,-3843.257,353.168,-5,1.65],
+  ['Witney Mills Stock Room',-15580.727,-3827.355,334.86,-5,1.65],
+  ['Witney Mills Counting House',-15569.595,-3815.714,88.957,-5,1.65]
+]
 export const windrushPlaces=[
   ['Shores Green',-13342,-3178,66,6],
   ['Burford',-25857,-5620,314,4],
@@ -67,6 +89,16 @@ export const windrushPlaces=[
   ['Langel Common',-15098,-3145,77,5],
   ['Farm Mill, Witney',-15044,-2713,56,12],
   ['Witney Mills',-15583,-3868,106,12],
+  ...millViews,
+  ['Witney Mills Tenters',-15674,-3834.9,313,5,2.15],
+  ['Witney Mills Despatch',-15567.97,-3827.85,61.45,4,2.03],
+  ['Witney Mills Entrance',-15548,-3804,335,11],
+  ['Witney Mills Loading Bay',-15555,-3827,326,6],
+  ['Witney Mills from Puck Lane',-15449,-3759,300,12],
+  ['Witney Mills from the meadow',-15506,-3915,209,14],
+  ['Woodford Mill Wheel',-15584.5,-3867.4,84,5],
+  ['Witney Mill Sluice',-15413,-3806,305,3],
+  ['Mill Street Weaving Rooms',-15548,-3804,52,9],
   ['Witney Mill Yard',-15571,-3782,19,18],
   ['Rock House, Puck Lane',-15465,-3743,301,6],
   ['Riverside House, Witney',-15291,-3687,65,9],

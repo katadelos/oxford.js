@@ -1,3 +1,4 @@
+import {millSound} from './millSound.js'
 import {Vector3,MathUtils} from 'three'
 import {grid,world} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
@@ -249,7 +250,7 @@ function ambience(output,camera,air,pavement,roof){
       return crack+(2.4*l+.14*m)*roll*Math.exp(-t*.84)
     })
   }
-  const listeners={walk,person,cart,finish,thunder}
+  const listeners={walk,person,cart,finish,thunder,mill:millSound(camera,make,voice,pan,cart)}
   return (flight,inside,covered)=>{
     enclosed=inside
     const {position:eye}=camera,now=context.currentTime

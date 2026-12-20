@@ -48,7 +48,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
     new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
     .map(geometry=>({geometry}))
-  const people=[],root=new THREE.Matrix4()
+  const occupations=[],people=[],root=new THREE.Matrix4()
   function person(x,z,heading,vendor=false,route=null,place=0,market=false,party=null){
     const actor=character(people.length,vendor?shopkeeper:civilian)
     const {id,seed,scholar}=actor
@@ -823,6 +823,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     }
     carts.render(false,shade,reuse)
     for(const p of unlitRiders)pedestrians.passenger(p)
+    for(const show of occupations)show(pedestrians,shade)
     pedestrians.finish(reuse)
     for(const {mesh,street} of batches){
       const start=reuse?street:0
@@ -841,5 +842,5 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     }
   }
   const walkingRoutes=()=>new Set(people.map(p=>p.route).filter(Boolean))
-  return {animate,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
+  return {animate,occupations,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
 }
