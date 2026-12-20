@@ -16,7 +16,7 @@ import * as T from 'three'
 import {terrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   const lights=streetLights(scene,air,staged,initial)
-  const deposits=wallDeposits(air)
+  const deposits=wallDeposits(air,renderer)
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
   const edges=`
     #ifdef BOX

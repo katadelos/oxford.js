@@ -8,15 +8,21 @@ import {heightAt} from '../landscape/terrain.js'
 // The vertical falloff is broad, so it needs fewer samples than the plan.
 const span=48,height=24,scale=mobile?5:6,rise=4
 const width=span*scale,rows=height*rise
-export function wallDeposits(air){
+export function wallDeposits(air,renderer){
   const bytes=new Uint8Array(width*width*rows)
   const texture=new T.Data3DTexture(bytes,width,rows,width)
   texture.format=T.RedFormat
+  texture.wrapS=texture.wrapR=T.RepeatWrapping
   texture.minFilter=texture.magFilter=T.LinearFilter
+  // The staging view shares the CPU data. Keep the complete volume
+  // current for a context restore, but upload only newly exposed strips.
+  const staging=new T.Data3DTexture(bytes,width,rows,width),box=new T.Box3()
+  let resident=false
+  texture.onUpdate=()=>{resident=true}
   const base=new T.Vector3(),matrix=new T.Matrix4()
   air.deposits={value:texture}
   air.depositBase={value:base}
-  let dirty=true,cache=new Map()
+  let dirty=true,cache=new Map(),cx=Infinity,cz=Infinity
   function ledges(mesh){
     const out=[]
     const {array,itemSize,count}=mesh.instanceMatrix
@@ -37,46 +43,81 @@ export function wallDeposits(air){
     }
     return out
   }
-  function paint({x,y,z,w,d,c,s,sx,sz}){
-    x-=base.x;z-=base.z
+  function paint({x,y,z,w,d,c,s,sx,sz},x0,z0,x1,z1,offsetX,offsetZ){
+    x-=cx-span/2;z-=cz-span/2
     const top=rise*(y-base.y)
-    if(x+sx<0||x-sx>span||z+sz<0||z-sz>span||top<=0||top>=rows)return
-    const left=Math.max(0,Math.floor((x-sx)*scale)),right=Math.min(width,Math.ceil((x+sx)*scale))
-    const front=Math.max(0,Math.floor((z-sz)*scale)),back=Math.min(width,Math.ceil((z+sz)*scale))
+    if(top<=0||top>=rows||(x+sx)*scale<=x0||(z+sz)*scale<=z0||
+      (x-sx)*scale>=x1||(z-sz)*scale>=z1)return
+    const left=Math.max(x0,Math.floor((x-sx)*scale)),right=Math.min(x1,Math.ceil((x+sx)*scale))
+    const front=Math.max(z0,Math.floor((z-sz)*scale)),back=Math.min(z1,Math.ceil((z+sz)*scale))
     const extent=rise*(.5+Math.min(1.5,3.5*Math.min(w,d)))
     const first=Math.max(0,Math.ceil(top-extent)),end=Math.ceil(top)
     for(let j=front;j<back;j++)for(let i=left;i<right;i++){
       const u=(i+.5)/scale-x,v=(j+.5)/scale-z
       if(Math.abs(c*u+s*v)>.5*w+.04||Math.abs(c*v-s*u)>.5*d+.04)continue
-      for(let k=first;k<end;k++){
-        const offset=(j*rows+k)*width+i
+      let offset=(((j+offsetZ)%width)*rows+first)*width+(i+offsetX)%width
+      for(let k=first;k<end;k++,offset+=width){
         const strength=1-Math.max(0,top-.5-k)/extent
         bytes[offset]=Math.max(bytes[offset],255*strength*strength)
       }
     }
   }
   function invalidate({center,radius}){
-    if((center.x-base.x-span/2)**2+(center.z-base.z-span/2)**2<(radius+35)**2)dirty=true
+    if((center.x-cx)**2+(center.z-cz)**2<(radius+35)**2)dirty=true
+  }
+  // A two-metre step divides the volume exactly. An incoming strip
+  // always replaces the outgoing one at the same texture coordinates.
+  const step=2
+  function strip(dx,dz){
+    const x0=dx>0?width-dx:0,x1=dx<0?-dx:width
+    const z0=dz>0?width-dz:0,z1=dz<0?-dz:width
+    const ox=(cx-span/2-base.x)*scale,oz=(cz-span/2-base.z)*scale
+    const x=(x0+ox)%width,z=(z0+oz)%width
+    const w=x1-x0,d=z1-z0
+    if(w===width)bytes.fill(0,z*rows*width,(z+d)*rows*width)
+    else for(let k=x;k<bytes.length;k+=width){
+      for(let i=k;i<k+w;i++)bytes[i]=0
+    }
+    for(const parts of cache.values())for(const part of parts)paint(part,x0,z0,x1,z1,ox,oz)
+    box.min.set(dx?x:0,0,dz?z:0)
+    box.max.set(box.min.x+w,rows,box.min.z+d)
+    renderer.copyTextureToTexture(staging,texture,box,box.min)
   }
   function update(eye,nearby){
-    const x=Math.round(eye.x/8)*8,z=Math.round(eye.z/8)*8
-    if(!dirty&&base.x===x-span/2&&base.z===z-span/2)return
+    // Shelter fades out by 19 m. Leave a guard for the widest tap
+    // and enough hysteresis to walk back and forth across a grid line.
+    const dx=eye.x-cx,dz=eye.z-cz
+    if(!dirty&&Math.max(Math.abs(dx),Math.abs(dz))<=4.25)return
+    const walk=resident&&!dirty&&Math.max(Math.abs(dx),Math.abs(dz))<=6
+    const x=walk?cx+(Math.abs(dx)>4.25?Math.sign(dx)*step:0):Math.round(eye.x/step)*step
+    const z=walk?cz+(Math.abs(dz)>4.25?Math.sign(dz)*step:0):Math.round(eye.z/step)*step
     const ground=heightAt(x,z)
     if(eye.y>ground+50){
       cache.clear()
       return
     }
-    base.set(x-span/2,Math.round(ground/4)*4-4,z-span/2)
+    const sx=(x-cx)*scale,sz=(z-cz)*scale
+    cx=x;cz=z
     const next=new Map()
-    bytes.fill(0)
     nearby(x,z,35,mesh=>{
       if(!mesh.material.defines?.BOX&&mesh.geometry.type!=='WindowSill')return
       if(!mesh.userData.levels||!mesh.instanceMatrix.array.length)return
-      const parts=ledges(mesh)
-      next.set(mesh,parts)
-      for(const ledge of parts)paint(ledge)
+      next.set(mesh,ledges(mesh))
     })
     cache=next
+    if(walk&&Math.abs(ground-base.y-4)<3){
+      // Shift by whole periods only, keeping the original texel origin.
+      base.x+=Math.floor((x-span/2-base.x)/span)*span
+      base.z+=Math.floor((z-span/2-base.z)/span)*span
+      renderer.state.activeTexture(renderer.getContext().TEXTURE0)
+      if(sx)strip(sx,0)
+      if(sz)strip(0,sz)
+      return
+    }
+    base.set(x-span/2,Math.round(ground/4)*4-4,z-span/2)
+    bytes.fill(0)
+    for(const parts of cache.values())for(const part of parts)paint(part,0,0,width,width,0,0)
+    resident=false
     texture.needsUpdate=true
     dirty=false
   }
@@ -117,7 +158,7 @@ export const wallSurface=`
       vec2 range=abs(site.xz-cameraPosition.xz);
       float fade=(1.-smoothstep(14.,19.,max(range.x,range.y)))
         *smoothstep(0.,.08,uvw.y)*(1.-smoothstep(.82,1.,uvw.y));
-      if(fade<=0.||any(greaterThan(abs(uvw.xz-.5),vec2(.5))))return 0.;
+      if(fade<=0.)return 0.;
       float cover=texture(deposits,uvw).r;
       float trail=texture(deposits,uvw+vec3(0.,.0375,0.)).r;
       float tail=texture(deposits,uvw+vec3(0.,.078,0.)).r;
