@@ -98,6 +98,7 @@ import {high} from './districts/central/high.js'
 import {streets} from './districts/central/streets.js'
 import {graze} from './activity/cattle.js'
 import {birds} from './activity/birds.js'
+import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
@@ -496,6 +497,7 @@ const ruler=$('#ruler'),metres=$('#metres'),needle=$('#needle')
 let rulerWidth,compassYaw
 const distances=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000]
 const flyBirds=birds(scene,air.uniforms,updateDetail.nearby,elevation,free)
+const smoke=chimneys(scene,air.uniforms,updateDetail.nearby)
 function nearbyActivity(x,y,z){
   if(flyerPosition){
     const p=flyerPosition
@@ -1126,6 +1128,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   }
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range)
   if(sun.castShadow)deposits.update(camera.position,updateDetail.nearby)
+  smoke(camera,sun.castShadow)
   // Keep camera motion, collision and traffic on every frame. On phones,
   // reuse the posed figures and their lamp shadows between animation ticks.
   // A fast turn or a jump must reveal the new street immediately.
