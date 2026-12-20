@@ -1,62 +1,128 @@
 import * as T from 'three'
-import {face,sides,pi,cream,trim,pane} from './range.js'
+import {mouldings} from './nearby.js'
+import {face,sides,trim,stone} from './range.js'
 
-const moulding=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-const paint={ornament:cream}
+// A bay is a three-sided wall carrying one or more tiers of windows.
+// Width spans the abutments, frontWidth the two mitres. Equal widths
+// give a box bay. Height is the aperture between the head and sill.
+// In a row of sashes, lights counts boxes and columns divides each leaf.
+// Aperture is the measured width of one box; the mullion separates boxes.
+// Base and top extend the masonry below and above the tiers. Courses are
+// string course centre heights, ascending, in the solid parts of the bay.
+export function cantedBay(s,spec){
+  const {id,x=0,width:w,projection:depth,frontWidth=w,lights=3,returnLights=1,
+    joinery='sash',columns=1,returnColumns=1,rows=joinery==='sash'?2:4,bars=1,
+    aperture,returnAperture,mullion=.108,
+    brackets=false,surround=stone,trim:paint=trim,tiers=[{y:spec.y,height:spec.height}]}=spec
+  const bottom=t=>t.y-t.height/2,head=t=>t.y+t.height/2
+  const {base=bottom(tiers[0])-.14,top=head(tiers.at(-1))+.122,courses=[]}=spec
+  s.part(id,{kind:'bay',x,y:(base+top)/2,width:w,height:top-base,projection:depth,
+    frontWidth,lights,returnLights,joinery,columns,returnColumns,rows,bars,aperture,returnAperture,mullion,
+    brackets,surround,trim:paint,tiers,courses})
 
-// Project from the wall plane without cutting into it. Carry the head,
-// sill and meeting rail through both mitres, clipping each return at z=0.
-// Keep the indexed courses together for the static batch.
-export function cantedBay(s,{id,x,y,width:w,height:h,projection:depth,frontWidth,
-  lights=3,returnLights=2,brackets=false}){
-  s.part(id,{kind:'bay',x,y,width:w,height:h,projection:depth,frontWidth,lights,returnLights,brackets})
-  const f=face(s,x,0),half=h/2,front=frontWidth/2,cut=w/2-front
+  const f=face(s,x,0),front=frontWidth/2,cut=w/2-front
   const span=Math.hypot(cut,depth),mitre=depth/(cut+span)
-  const vertices=[],colours=[],indices=[]
-  function course(tint,profile){
-    const colour=new T.Color(tint)
-    for(const [j,[offset,height]] of profile.entries()){
-      const r=front+offset*mitre,d=depth+offset,end=w/2+offset*span/depth
-      const base=vertices.length/3
-      for(const [u,v] of [[-end,0],[-r,d],[r,d],[end,0]]){
-        vertices.push(u,y+height,v)
-        colour.toArray(colours,colours.length)
+  const quad=mouldings(f)
+  const colour=new T.Color(surround.tint??surround),shade=colour.clone().multiplyScalar(.61)
+  const lead=new T.Color('#615e54')
+
+  // Sweep the common sections around both corners. Clip the back of
+  // the returns at the original wall, including on the sloping roof.
+  function plan(y,offset=0){
+    const r=front+offset*mitre,d=depth+offset,end=w/2+offset*span/depth
+    return [[-end,y,0],[-r,y,d],[r,y,d],[end,y,0]]
+  }
+  function course(y,c,profile){
+    let last
+    for(const [offset,h] of profile){
+      const path=plan(y+h,offset)
+      if(last)for(let j=0;j<3;j++)quad(c,last[j],last[j+1],path[j+1],path[j])
+      last=path
+    }
+  }
+  // Sweep each string course as part of the wall, without leaving
+  // hidden faces behind it. The top course can also form the coping.
+  const coping=courses.includes(top)
+  function apron(from,to){
+    const profile=[[0,from]]
+    for(const y of courses)if(y>=from&&y<=to){
+      profile.push([0,y-.085],[.108,y-.085],[.14,y-.056],[.14,y+.054],[0,y+.085])
+    }
+    if(to>profile.at(-1)[1])profile.push([0,to])
+    if(profile.length>1)course(0,colour,profile)
+  }
+  // A weathered sill, throat, narrow bed mould and recessed soffit.
+  let level=base
+  for(const t of tiers){
+    const sill=bottom(t),lintel=head(t)
+    apron(level,sill-.11)
+    course(sill,colour,[[-.15,0],[0,0],[.074,-.017],[.074,-.06],[.064,-.069],[.034,-.069],[.034,-.088],[0,-.11]])
+    course(lintel,colour,[[-.15,0],[0,0],[.024,.024],[.024,.071],[.055,.089],[.055,.122],[0,.122]])
+    level=lintel+.122
+  }
+  apron(level,top)
+  quad(shade,...plan(base).reverse())
+  if(!coping)course(top,lead,[[0,0],[.072,0],[.072,.021]])
+  const eaves=top+(coping?.085:.021),edge=plan(eaves,coping?0:.072)
+  for(let i=0;i<3;i++)quad(lead,edge[i],edge[i+1],[0,eaves+.047,0])
+
+  function facet(name,k,width,count){
+    const p=k?face(f,k*(front+cut/2),depth/2,k*Math.atan2(depth,cut)):face(f,0,depth)
+    const b=s.elevation(id+'-'+name,p,{width,base,top,wall:surround})
+    // A stone post or timber corner box separates the sash linings.
+    // Only render its exposed faces. The two legs meet on the mitre.
+    const m=p.matrix.elements
+    const at=(u,y,z)=>[m[12]+u*m[0]+z*m[8],y,m[14]+u*m[2]+z*m[10]]
+    function stile(l,r,y,h){
+      const low=y-h/2,high=y+h/2
+      const left=l>-.5*width+.001,right=r<.5*width-.001
+      const a=left?l+.014:l,d=right?r-.014:r
+      const strip=(x,v,X,V,c=colour)=>quad(c,at(x,low,v),at(X,low,V),at(X,high,V),at(x,high,v))
+      if(left){strip(l,-.15,l,-.014,shade);strip(l,-.014,a,0)}
+      strip(a,0,d,0)
+      if(right){strip(d,0,r,-.014);strip(r,-.014,r,-.15,shade)}
+    }
+    // The openings of each tier run left to right. Carry the jamb of
+    // the last aperture forward so the shared mullion is cut just once.
+    let start
+    b.cut=(x,y,w,h)=>{
+      stile(start,x-w/2,y,h)
+      start=x+w/2
+      return -.12
+    }
+    // Leave room for a full-depth lining behind the splay. The return
+    // at the wall must not bury the lower sash in the parent facade.
+    const edge=.036+.113*mitre,jamb=.018+.145*cut/depth
+    const l=-width/2+(k===1?jamb:edge),r=width/2-(k===-1?jamb:edge)
+    const n=joinery==='sash'?count:Math.min(1,count)
+    const opening=(k?returnAperture:aperture)??(r-l+mullion)/Math.max(n,1)-mullion
+    const step=opening+mullion,run=n*step-mullion
+    const first=Math.min(r-run,Math.max(l,-run/2))+opening/2
+    for(const [i,t] of tiers.entries()){
+      const {y,height}=t
+      const divisions=joinery==='sash'?(k?t.returnColumns??returnColumns:t.columns??columns):count
+      start=-width/2
+      for(let j=0;j<n;j++){
+        b.opening({id:'tier-'+(i+1)+'-light-'+(j+1),x:first+j*step,y,
+          width:opening,height,kind:joinery,lights:divisions,rows:t.rows??rows,bars,trim:paint,sill:false})
       }
-      if(j)for(let i=base;i<base+3;i++)indices.push(i-4,i-3,i,i-3,i+1,i)
+      stile(start,width/2,y,height)
+    }
+    return b
+  }
+  const faces=[facet('front',0,frontWidth,lights),
+    facet('left',-1,span,returnLights),facet('right',1,span,returnLights)]
+
+  if(brackets)for(const k of sides){
+    const u=k*front*.79
+    const profile=[[0,0],[depth*.96,0],[depth*.96,-.077],[depth*.79,-.094],
+      [depth*.76,-.146],[depth*.48,-.197],[.115,-.33],[0,-.33]]
+    const cheek=side=>profile.map(([z,y])=>[u+.079*side,base+y,z])
+    const left=cheek(-1),right=cheek(1)
+    for(let i=2;i<profile.length;i++){
+      quad(colour,left[i-1],right[i-1],right[i],left[i])
+      for(const points of [left,right])quad(colour,points[0],points[i-1],points[i])
     }
   }
-  for(const k of sides){
-    course(cream,[[-depth,k*half],[.032,k*half],[.064,k*(half+.067)]])
-    course(trim,[[.064,k*(half+.067)],[.071,k*(half+.125)],[.106,k*(half+.125)],[.106,k*(half+.164)]])
-    course(k>0?'#615e54':'#bdab8f',[[.106,k*(half+.164)],[.106,k*(half+.19)],[-depth,k*(half+.217)]])
-  }
-  course(cream,[[-.02,-.036],[.04,-.036],[.04,.036],[-.02,.036]])
-  const shape=new T.BufferGeometry()
-  shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  shape.setAttribute('color',new T.Float32BufferAttribute(colours,3))
-  shape.setIndex(indices)
-  shape.computeVertexNormals()
-  const rim=new T.Mesh(shape,moulding)
-  rim.castShadow=rim.receiveShadow=true
-  f.add(rim)
-  function glazing(b,width,n){
-    b.box(0,y,-.045,width,h,.05,{inset:pane})
-    for(let i=0;i<=n;i++){
-      const u=width*(i/n-.5),jamb=i===0||i===n
-      b.box(u,y,0,jamb?.085:.032,h,.096,paint)
-      if(jamb)b.box(u,y,.049,.043,h,.028,trim)
-    }
-    for(const k of sides)b.box(0,y+k*h/4,.005,width,.025,.056,paint)
-  }
-  glazing(face(f,0,depth),frontWidth,lights)
-  for(const k of sides){
-    glazing(face(f,k*(front+cut/2),depth/2,k*Math.atan2(depth,cut)),span,returnLights)
-    if(brackets){
-      const u=k*w*.204
-      f.box(u,y-half-.262,.275,.163,.112,.55,trim)
-      f.box(u,y-half-.36,.182,.119,.164,.364,{ornament:'#c7b89a'})
-      f.cyl(u,y-half-.39,.34,.087,.087,.158,paint,16,pi/2)
-      f.box(u,y-half-.48,.103,.11,.095,.206,{ornament:trim})
-    }
-  }
+  return faces
 }

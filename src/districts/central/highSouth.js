@@ -4,9 +4,13 @@ import {universityCollege} from '../../colleges/highSouthUniversity.js'
 import {examinationSchools} from '../../university/highSouthSchools.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {orielFronts,lodgingDoor,dormerFrame} from './orielFronts.js'
-import {shopfront} from '../../architecture/shopfront.js'
-import {run,face,shell,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
+import {orielFronts} from './orielFronts.js'
+import {streetHouse,residence,pedimented,slateRoof,sash} from '../../architecture/streetHouse.js'
+import {streetRange,projection,stoneLight} from '../../architecture/stoneRange.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {facingDepth} from '../../core/facade.js'
+import {run,face,shell,wall,stack,opening,sash as rearSash,door,pediment,arch,ash,trim,stone,shadow,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
 export const highSouthViews=[
   ['Blue Boar Street',418.1,393.64,77,1.7,6],
@@ -43,7 +47,8 @@ export const highSouthRoads=[
   [[[790,238.22],[790.29,247.88],[789.25,261],[787.86,277.6],[786.28,295.8],[784.41,317.3],[784.68,330.4],[785.17,343.96],[783.35,352.14],[783.52,354.83],[784.35,361.7],[784.62,372.04]],3.18,true],
   [[[910.8,263.3],[911.41,272.39],[907.86,284.12],[901.67,303.8],[895.34,325.77],[890.12,341.56],[886.98,355.9]],6.55,true]
 ]
-const stucco='#d9d0bd',sage='#b5b79d',chalk='#e5dcc7',warm='#c9b399'
+const sage='#b5b79d',chalk='#e5dcc7'
+const stucco=material('render','#d9d0bd'),warm=material('render','#c9b399')
 const green='#203c35',claret='#592b27',blue='#273640'
 
 function balcony(f,w,y){
@@ -51,112 +56,48 @@ function balcony(f,w,y){
   f.box(0,y+.86,.728,w,.071,.081,iron)
   f.box(0,y+.178,.728,w,.062,.071,iron)
   const n=Math.round(w/.214)
-  for(let i=0;i<=n;i++)f.box(w*(i/n-.5),y+.437,.729,.04,.903,.04,iron)
+  // Retain the principal uprights when compact tiles omit the pickets.
+  const standard={ornament:iron}
+  for(let i=0;i<=n;i++)f.box(w*(i/n-.5),y+.437,.729,.04,.903,.04,i%4&&i<n?iron:standard)
 }
-function bow(s,x,y,w,h,c){
-  const f=face(s,x,0)
-  f.box(0,y,.29,w*.735,h+.353,.642,c)
-  for(const k of sides){
-    const u=w*.406
-    f.box(k*u,y,.309,.213*w,h+.353,.358,c,k*.69)
-    sash(face(f,k*u,.337,k*.757),0,y,.725,h,1)
-    f.box(0,y+k*(h/2+.202),.309,w+.064,.13,.786,trim)
-  }
-  sash(face(f,0,.618),0,y,w*.62,h,3)
+// Dates refer to the recorded occupiers and building phases on this side
+// of the High. The OS gives the plot divisions, not the window spacing.
+const inferred='25-inch OS depths, storey heights, bay subdivisions, rear openings, lettering, paint and display stock'
+const render=c=>material('render',c),ashlar=c=>material('ashlar',c)
+const wide={kind:'fixed',lights:3,rows:2,width:2.58,trim:material('paint',cream)}
+const bow={kind:'bay',width:2.993,frontWidth:2.993*.62,projection:.618,lights:1,columns:3,returnColumns:2,rows:4}
+const pitch={...slateRoof,parapet:false,chimney:brick}
+
+function premises({id,source,...site}){
+  const number=id.slice('high-street/'.length)
+  return streetHouse({...site,id,source:'Oxford History, '+number+' High Street. '+source,inferred})
 }
-function dormer(s,x,h){
-  opening(dormerFrame(s,x,h),0,h+.804,1.471,1.295,2,1)
-}
-function goods(f,u,y,i,j,trade){
-  const h=.29+(i*7+j*11)%6*.039
-  if(trade==='jars'||trade==='wine'||trade==='chemists'){
-    const bottle=trade!=='jars'
-    const col=bottle?['#774225','#536040','#29392c'][i%3]:cream
-    f.cyl(u,y+h/2,.465,.105,.107,h,col,8)
-    f.cyl(u,y+h+.031,.464,bottle?.041:.112,.103,.085,col,8)
-    f.cyl(u,y+h+.093,.461,bottle?.043:.114,.046,.095,bottle?shadow:claret,8)
-    f.box(u,y+h/2,.565,.131,.126,.021,bottle?cream:claret)
-  }else if(trade==='ironware'){
-    f.cyl(u,y+.147,.448,.143,.098,.278,i%2?iron:'#a56840',10)
-    f.cyl(u,y+.282,.448,.16,.16,.039,gilt,10)
-    f.ball(u,y+.332,.448,.038,.051,.037,iron)
-  }else if(trade==='umbrellas'){
-    f.cyl(u,y+.292,.458,.105,.024,.544,i%2?claret:blue,8)
-    f.cyl(u,y+.587,.458,.029,.029,.139,oak)
-  }else if(trade==='clocks'){
-    f.cyl(u,y+.166,.437,.139,.139,.107,gilt,14,0,pi/2)
-    f.cyl(u,y+.166,.502,.113,.113,.03,cream,14,0,pi/2)
-    f.box(u,y+.194,.525,.019,.105,.019,iron)
-    f.box(u+.034,y+.164,.525,.068,.015,.013,iron)
-  }else{
-    const c=[ash,'#8e5440',cream,'#747254',warm][(i*3+j)%5]
-    f.box(u,y+h/2,.447,.293,h,.135,c)
-  }
-}
-const stock=trade=>(f,x,y,i,j)=>goods(f,x,y,i,j,trade)
-function shop(f,width,name,tint=green,trade='',entry=0){
-  shopfront(f,{width,name,tint,entry},stock(trade))
-}
-// Each entry records endpoints on the street, OS depth, eaves, roof rise,
-// lights, upper storeys and wall finish. The shopkeeper names follow the
-// Oxford History directories. Letterforms, colours and goods are inferred.
-function house(a,b,A,B,d,h,r,n,levels,c,style=''){
-  const s=run(A,B,a,b),rear=shell(s,d,h,r,c),w=s.w
-  const parapet=style!=='dormers'&&style!=='pitched'
-  if(parapet){
-    s.box(0,h+.284,0,w,.768,.384,c)
-    s.box(0,h+.681,0,w+.176,.16,.476,trim)
-  }
-  for(let j=0;j<levels;j++){
-    const dy=(h-3.61)/levels,y=3.61+(j+.5)*dy
-    const height=Math.min(dy*.696,2.341)*(j===levels-1?.844:1)
-    for(let i=0;i<n;i++){
-      const x=w*((i+.5)/n-.5)
-      if(style==='bow'){
-        const width=Math.min(2.993,w/n*.839)
-        bow(s,x,y,width,height,c)
-      }else if(style==='wide')opening(s,x,y,Math.min(2.58,w/n*.74),height,3,1,cream)
-      else{
-        const width=Math.min(1.314,w/n*.608)
-        sash(s,x,y,width,height)
-        if(style==='classical'&&j===0)pediment(s,x,y+height/2+.199,1.567,.308)
-      }
-      if(style==='dormers'&&j===levels-1)dormer(s,x,h)
-      if(w/n>2.24)sash(rear,x,y,1.135,height*.871,2)
-    }
-  }
-  for(const k of sides){
-    if(style==='classical')s.box(k*(w/2-.166),h/2,.139,.344,h,.316,trim)
-    if(k>0||w>8.4)stack(s,k*(w/2-.521),h+r-.278,-d/2,3,r>2.87?brick:stone)
-  }
-  return s
-}
-function residence(f,n,entrance=0){
-  const w=f.w
-  for(let i=0;i<n;i++){
-    const x=w*((i+.5)/n-.5)
-    if(i===entrance)lodgingDoor(f,x)
-    else sash(f,x,1.945,Math.min(1.39,w/n*.636),2.034)
-  }
-  f.box(0,3.534,.108,w,.17,.336,trim)
-}
+
+// Parsons, Thomson & Co. occupied both houses until the Barclays takeover
+// in 1900. Each retains its own roof height and street bearing.
 function bank(){
-  // Two unequal houses incorporated into the bank. The taller attic and
-  // pedimented first floor are on the five-window eastern part.
-  for(const [a,b,A,B,n,h] of [[636.08,256.88,645.41,255.25,4,11.935],[645.41,255.25,656.77,253.13,5,13.435]]){
-    const f=house(a,b,A,B,12.169,h,2.533,n,3,stone,n===5?'classical':'')
-    const w=f.w,r=w/n*.313
-    f.box(0,1.376,.062,w,4.633,.176,shadow)
+  const bankHouse={period:1899,source:'92–93, occupiers 1887–1900, Oxford Old Bank. Upper pediments and blind arches from 2023 view.',
+    depth:12.169,wall:ashlar(stone),roof:{...slateRoof,rise:2.533,stacks:sides}}
+  for(const site of [
+    {id:'high-street/93',from:[645.41,255.25],to:[636.08,256.88],bays:4,eaves:11.935,
+      storeys:[{...sash,y:4.766,height:1.474},sash,sash]},
+    {id:'high-street/92',from:[656.77,253.13],to:[645.41,255.25],bays:5,eaves:13.435,
+      storeys:[{...sash,pediment:'alternating'},sash,sash],pilasters:true}
+  ]){
+    const {front:f}=premises({...bankHouse,...site})
+    const n=site.bays,w=f.w,r=w/n*.313
+    f.course({y:1.376,z:.062,height:4.633,depth:.176,material:ashlar(shadow)})
     for(let i=0;i<n;i++){
       const x=w*((i+.5)/n-.5)
-      f.box(x,1.228,.187,r*2,2.893,.095,pane)
-      f.cyl(x,2.643,.187,r,r,.095,pane,24,0,pi/2)
       arch(f,x,2.643,r+.087,r+.087,.283,.241)
       for(const k of sides)f.box(x+k*(r+.071),1.028,.218,.195,3.187,.298,ash)
-      if(i===n-1&&n===5)door(face(f,x,.214),0,1.434,2.65)
-      else{
-        for(let j=0;j<4;j++)f.box(x,.743+j*.453,.288,2*r,.056,.074,cream)
-        f.box(x,1.734,.281,.073,2.6,.073,cream)
+      if(i===n-1&&n===5){
+        f.door({id:'bank-door',x,z:.091,width:1.434,height:2.45,sill:.1,paired:true,
+          kind:'panelled',fanlight:'round',fanHeight:r+.093})
+      }else{
+        const bottom=.569,top=2.643+r
+        f.opening({id:'bank-'+(i+1),kind:'fan',x,y:(bottom+top)/2,width:2*r,height:top-bottom,
+          lights:2,rows:4,trim:material('paint',cream)})
         f.box(x,.087,.237,r*2,.964,.317,ash)
       }
       if(n===4)arch(f,x,5.503,.788,.681,.18,.118)
@@ -166,88 +107,171 @@ function bank(){
     if(n===5)f.sign('OXFORD OLD BANK',0,3.537,.382,w*.59,.389,shadow,cream)
   }
 }
-function westShops(){
-  orielFronts({chemists:stock('chemists'),parcels:stock('parcels')})
+
+export function westShops(){
+  orielFronts()
   rhodes()
-  // No.94 is the predecessor of Salter's 1902 half-timbered shop.
-  const flack=house(629.9,257.8,636.08,256.88,10.169,9.81,3.13,2,2,warm,'pitched')
-  shop(flack,flack.w,'FLACK  &  SMITH',oak)
+  premises({
+    id:'high-street/94',period:1899,source:'Flack & Smith, bootmakers 1884–1902, before Salter’s rebuilding.',
+    from:[636.08,256.88],to:[629.9,257.8],depth:10.169,eaves:9.81,
+    wall:warm,roof:{...pitch,rise:3.13},bays:2,storeys:[sash,sash],
+    shop:{name:'FLACK  &  SMITH',tint:oak,trade:'boots'}
+  })
   bank()
-  const surgeon=house(656.77,253.13,667.5,251.23,13.036,12.683,2.172,5,3,chalk)
-  residence(surgeon,5,4)
-  door(surgeon,-surgeon.w*.4,1.321,2.623)
-  const bowFront=house(667.5,251.23,678.91,249.61,18.426,12.47,1.806,2,3,stucco,'bow')
-  shop(bowFront,bowFront.w,'',iron)
+  premises({
+    id:'high-street/91',period:1899,source:'Henry Parr Mallam, surgeon 1866–1905. Allocation of the two entrances inferred.',
+    from:[667.5,251.23],to:[656.77,253.13],depth:13.036,eaves:12.683,
+    wall:render(chalk),roof:{...slateRoof,rise:2.172,stacks:sides},
+    bays:5,storeys:[sash,sash,sash],rearWindows:false,rooms:{bays:5,entrance:4,surgery:0}
+  })
+  premises({
+    id:'high-street/90',period:1899,source:'Between Bates’s florist in 1898 and Spencer’s cycle shop by 1900. Fascia left unsigned.',
+    from:[678.91,249.61],to:[667.5,251.23],depth:18.426,eaves:12.47,
+    wall:stucco,roof:{...slateRoof,rise:1.806,stacks:sides},
+    bays:2,storeys:[{...bow,tiers:[{},{},{}]}],shop:{name:'',tint:iron}
+  })
 }
 
-function cooper(){
-  // A low shop at 86–87 and two different classical elevations for
-  // Cooper's grocer and marmalade premises at 83–84.
-  residence(house(792.25,248.4,805.4,250.97,11.621,9.338,3.126,5,2,warm,'pitched'),5,2)
-  const jeweller=house(805.4,250.97,819.65,254.28,12.551,9.328,2.842,3,2,stucco)
-  shop(jeweller,jeweller.w,'WALFORD  &  SPOKES',oak)
-  for(let i=-3;i<=3;i++)jeweller.box(i*2.088,1.496,.636,.367,3.71,.324,stone)
-  const house85=house(819.65,254.28,826.27,255.87,15.221,12.731,2.881,2,3,'#aebbb3')
-  dormer(house85,0,12.73)
-  residence(house85,3,1)
-  const first=house(826.27,255.87,833.61,257.6,14.382,12.626,2.401,2,3,chalk)
-  shop(first,first.w,'FRANK  COOPER',green,'jars')
+export function cooper(){
+  premises({
+    id:'high-street/88-89',period:1901,source:'University Hall before the 1902 Durham Building. 1901 census.',
+    from:[805.4,250.97],to:[792.25,248.4],depth:11.621,eaves:9.338,
+    wall:warm,roof:{...pitch,rise:3.126,stacks:sides},bays:5,storeys:[sash,sash],
+    rooms:{bays:5,entrance:2}
+  })
+  const {front:jeweller}=premises({
+    id:'high-street/86-87',period:1901,source:'Walford & Spokes, jewellers and furnishers from 1886.',
+    from:[819.65,254.28],to:[805.4,250.97],depth:12.551,eaves:9.328,
+    wall:stucco,roof:{...slateRoof,rise:2.842,stacks:sides},
+    bays:3,storeys:[sash,sash],shop:{name:'WALFORD  &  SPOKES',tint:oak,trade:'silver',style:'stone',return:'bow',lights:3}
+  })
+  // Paired shop cases flank the central entrance. Keep the threshold clear.
+  for(const k of sides)for(let i=1;i<=3;i++)jeweller.box(k*i*2.088,1.496,.636,.367,3.71,.324,stone)
+  premises({
+    id:'high-street/85',period:1901,source:'Elizabeth Parker’s lodgings, 1901 census.',
+    from:[826.27,255.87],to:[819.65,254.28],depth:15.221,eaves:12.731,
+    wall:render('#aebbb3'),roof:{...slateRoof,rise:2.881,chimney:brick,dormers:[0]},
+    bays:2,storeys:[sash,sash,sash],rooms:{bays:3,entrance:1}
+  })
+  const grocer={period:1901,source:'Frank and Sarah Cooper’s grocery at 83–84, 1901 census.',wall:render(chalk),bays:2}
+  const jars={name:'FRANK  COOPER',font:'roman',tint:green,trade:'jars',style:'oak',shelves:3,spacing:.44}
+  const {front:first}=premises({
+    ...grocer,id:'high-street/84',from:[833.61,257.6],to:[826.27,255.87],depth:14.382,eaves:12.626,
+    roof:{...slateRoof,rise:2.401},shop:jars,
+    storeys:[{kind:'fan',width:1.314,y:5.469,height:2.804,lights:3,rows:4},sash,sash]
+  })
   for(const k of sides)arch(first,k*first.w/4,6.214,.719,.692,.206,.134)
   balcony(first,first.w,3.709)
-  const corner=house(833.61,257.6,839.67,258.7,14.196,12.868,2.329,2,3,chalk)
-  shop(corner,corner.w,'FRANK  COOPER',green,'jars',-1)
+  const {model,front:corner}=premises({
+    ...grocer,id:'high-street/83',from:[839.67,258.7],to:[833.61,257.6],depth:14.196,eaves:12.868,
+    roof:{...slateRoof,rise:2.329},storeys:[{kind:'projection'},sash,sash],
+    shop:{...jars,entry:-1}
+  })
   for(const k of sides){
     const x=k*2.782
     corner.cyl(x,7.144,.267,.158,.249,6.936,trim,10)
     corner.box(x,10.659,.214,.607,.411,.612,trim)
   }
-  corner.box(0,5.318,.189,4.921,3.298,.322,chalk)
-  opening(face(corner,0,.353),0,5.246,3.387,2.414,3,1)
+  // The first-floor triplet is set into the projecting masonry.
+  const width=4.921,base=3.669,top=6.967,wall=grocer.wall
+  const bay=projection(model,'breakfront',face(corner,0,.35),{width,base,top,wall,depth:.322})
+  stoneLight(bay,'tripartite',0,5.246,3.387,2.414,3)
   pediment(face(corner,0,.361),0,6.715,3.978,.491)
   balcony(corner,corner.w,3.717)
   corner.box(0,10.917,.232,6.384,.287,.491,trim)
 }
-function eastShops(){
-  // Old Eastgate plan before Warren's replacement of 1899. The roof
-  // profile and the division of rooms on King Street are conjectural.
-  const hotel=house(915.7,272.58,924.9,274.69,17.381,9.786,3.362,3,2,warm,'pitched')
-  residence(hotel,3,1)
+
+// 1897 keeps the old hotel, Jenkin’s two shops and the still divided
+// Gate House together. Most of the terrace is domestic above the shop.
+export function eastShops(){
+  const period=1897
+  const {model,front:hotel}=premises({
+    id:'high-street/73',period,source:'Eastgate Hotel before E. P. Warren’s 1899 rebuild. King Street rooms and roof inferred.',
+    from:[924.9,274.69],to:[915.7,272.58],depth:17.381,eaves:9.786,
+    wall:warm,roof:{...pitch,rise:3.362,stacks:sides},
+    bays:3,storeys:[sash,sash],rooms:{bays:3,entrance:1}
+  })
   hotel.sign('EASTGATE   HOTEL',0,3.496,.356,8.636,.542,claret,gilt)
-  const end=face(hotel,hotel.w/2,-8.676,pi/2)
-  for(const y of [1.947,5.26,8.228])for(let i=-2;i<=2;i++)sash(end,i*3.298,y,1.224,1.965)
-  for(const [a,b,A,B,name,c,t] of [
-    [924.9,274.69,930.3,275.81,'BROOKS',claret,''],
-    [930.3,275.81,936.2,277.1,'H. G. VARNEY',blue,'chemists']
-  ]){
-    const f=house(a,b,A,B,12.194,12.447,2.412,1,3,sage,'wide')
-    shop(f,f.w,name,c,t,-1)
-  }
-  const laker=house(936.2,277.1,949.66,281.3,9.486,9.497,2.785,6,2,'#b7bda8')
-  shop(laker,laker.w,'CHARLES  LAKER',green,'wine')
-  const jenkin=house(949.66,281.3,955.53,283.87,14.419,12.072,2.313,1,3,chalk,'bow')
+  const end=model.elevation('king-street',face(hotel,hotel.w/2,-8.676,pi/2),{width:17.381,base:-1.42})
+  for(const [j,y] of [1.947,5.26,8.228].entries())for(let i=-2;i<=2;i++)
+    end.opening({...sash,id:'floor-'+j+'-bay-'+(i+3),x:i*3.298,y,width:1.224,height:1.965})
+  const pair={period,depth:12.194,eaves:12.447,wall:render(sage),roof:{...slateRoof,rise:2.412},
+    bays:1,storeys:[wide,wide,wide]}
+  premises({...pair,id:'high-street/72',source:'Brooks, confectioners 1893–1902.',
+    from:[930.3,275.81],to:[924.9,274.69],shop:{name:'BROOKS',tint:claret,trade:'bread',entry:-1}})
+  premises({...pair,id:'high-street/71',source:'Henry George Varney, chemist and druggist.',
+    from:[936.2,277.1],to:[930.3,275.81],shop:{name:'H. G. VARNEY',tint:blue,trade:'drugs',entry:-1}})
+  premises({
+    id:'high-street/69-70',period,source:'Charles Laker, grocer and wine merchant at 69 until 1899. Division of 70 uncertain.',
+    from:[949.66,281.3],to:[936.2,277.1],depth:9.486,eaves:9.497,
+    wall:render('#b7bda8'),roof:{...slateRoof,rise:2.785,stacks:sides},
+    bays:6,storeys:[sash,sash],shop:{name:'CHARLES  LAKER',tint:green,trade:'beer'}
+  })
+  const jenkinBay={...bow,width:2.65,frontWidth:1.61,columns:2,returnColumns:1,rows:2,trim:oak,surround:oak}
+  const {front:jenkin}=premises({
+    id:'high-street/68',period,source:'James Jenkin, grocer at 67–68 until 1898. Undated J. Jenkin advert shows two canted bays and a flat attic sash.',
+    from:[955.53,283.87],to:[949.66,281.3],depth:14.419,eaves:12.072,
+    wall:render(chalk),roof:{...slateRoof,rise:2.313},bays:1,
+    storeys:[{...jenkinBay,tiers:[{},{}]},{...sash,width:1.76,lights:2,rows:2}],
+    shop:{name:'JENKIN',font:'roman',number:'68',tint:oak,style:'oak',trade:'jars',entry:'both',lights:2}
+  })
   for(const y of [3.516,6.296,9.141,11.993])jenkin.box(0,y,.128,jenkin.w,.225,.312,oak)
   for(const k of sides)jenkin.box(k*2.532,7.864,.126,.227,8.537,.332,oak)
-  shop(jenkin,jenkin.w,'JAMES  JENKIN',oak,'wine',1)
-  const red=house(955.53,283.87,966.47,288.39,11.93,9.152,3.039,2,2,'#9e5446','dormers')
-  shop(face(red,red.w/4,0),red.w/2,'J. JENKIN',oak,'wine',1)
-  residence(Object.assign(face(red,-red.w/4,0),{w:red.w/2}),2)
-  residence(house(966.47,288.39,971.49,290.28,12.789,12.98,2.331,1,3,stucco,'wide'),2)
-  residence(house(971.49,290.28,980.71,294.45,11.477,10.877,2.802,3,2,ash,'classical'),3,2)
-  const ochre=house(980.71,294.45,985.33,296.9,14.583,13.374,2.152,2,3,'#c7955f')
-  residence(ochre,2)
+  const {front:red}=premises({
+    id:'high-street/66-67',period,source:'Bennett’s lodgings at 66, Jenkin’s shop at 67, 1891 and 1901 censuses.',
+    from:[966.47,288.39],to:[955.53,283.87],depth:11.93,eaves:9.152,
+    wall:material('brick','#9e5446'),roof:{...pitch,rise:3.039,stacks:sides,dormers:'per-bay'},
+    bays:2,storeys:[sash,sash]
+  })
+  red.shop({id:'shop-67',x:red.w/4,width:red.w/2,name:'JENKIN',font:'roman',number:'67',tint:oak,trade:'beer',style:'oak',entry:1})
+  residence(red,{x:-red.w/4,width:red.w/2,bays:2,entrance:0})
+  premises({
+    id:'high-street/65',period,source:'Joseph Shillingford’s university lodgings, 1893–1904.',
+    from:[971.49,290.28],to:[966.47,288.39],depth:12.789,eaves:12.98,
+    wall:stucco,roof:{...slateRoof,rise:2.331},bays:1,storeys:[wide,wide,wide],
+    rooms:{bays:2,entrance:0}
+  })
+  premises({
+    id:'high-street/64',period,source:'Dr Henry Matthews Tuckwell’s home, 1891 and 1901 censuses.',
+    from:[980.71,294.45],to:[971.49,290.28],depth:11.477,eaves:10.877,
+    wall:ashlar(ash),roof:{...slateRoof,rise:2.802,stacks:sides},bays:3,storeys:[pedimented,sash],
+    pilasters:true,rooms:{bays:3,entrance:2}
+  })
+  const {front:ochre}=premises({
+    id:'high-street/63',period,source:'Richard Horsley, singing teacher and university lodgings, 1875–1905.',
+    from:[985.33,296.9],to:[980.71,294.45],depth:14.583,eaves:13.374,
+    wall:render('#c7955f'),roof:{...slateRoof,rise:2.152},bays:2,storeys:[sash,sash,sash],
+    rooms:{bays:2,entrance:0}
+  })
   balcony(ochre,ochre.w,3.591)
-  const white=house(985.33,296.9,993.22,299.88,11.112,12.917,2.012,3,3,chalk)
-  residence(white,3,1)
+  const {front:white}=premises({
+    id:'high-street/62',period,source:'Frederick William Hill’s dental practice, 1892–1905.',
+    from:[993.22,299.88],to:[985.33,296.9],depth:11.112,eaves:12.917,
+    wall:render(chalk),roof:{...slateRoof,rise:2.012,stacks:sides},bays:3,storeys:[sash,sash,sash],
+    rooms:{bays:3,entrance:1}
+  })
   balcony(white,white.w,3.622)
-  const gate=house(993.22,299.88,1000.31,302.47,10.161,11.61,2.476,2,2,stone,'classical')
-  residence(gate,2)
-  const garden=run(986.079,328.457,1000.31,302.47)
-  shell(garden,6.566,11.639,2.214,ash)
+  const gateSource='Magdalen Gate House, numbered 60 and 61 until reunited in 1898.'
+  premises({
+    id:'high-street/61',period,source:gateSource,from:[1000.31,302.47],to:[993.22,299.88],depth:10.161,eaves:11.61,
+    wall:ashlar(stone),roof:{...slateRoof,rise:2.476},bays:2,storeys:[pedimented,sash],
+    pilasters:true,rooms:{bays:2,entrance:0}
+  })
+  const {front:garden}=streetRange({
+    id:'high-street/60-61/rose-lane',period,source:'Oxford History, 61 High Street. '+gateSource,inferred,
+    from:[986.079,328.457],to:[1000.31,302.47],depth:6.566,eaves:11.639,
+    wall:ashlar(ash),roof:{kind:'pitched',cover:slateRoof.cover,rise:2.214},bays:7,storeys:[1.996,6.341,9.996]
+  })
   for(let i=-3;i<=3;i++){
-    for(const y of [1.996,6.341,9.996])sash(garden,i*3.912,y,1.587,y>8?1.82:2.492)
-    if(Math.abs(i)===1)door(garden,i*3.912,1.559,3.224)
+    const x=i*3.912
+    for(const [j,y] of [1.996,6.341,9.996].entries()){
+      if(!j&&Math.abs(i)===1){
+        garden.door({id:i<0?'north-door':'south-door',x,width:1.559,height:2.584,sill:.1,
+          kind:'panelled',paired:true,fanlight:'square',fanHeight:.54})
+      }else garden.opening({...sash,id:'floor-'+j+'-bay-'+(i+4),x,y,width:1.587,height:y>8?1.82:2.492})
+    }
   }
-  for(const y of [.521,4.152,8.6,11.451])garden.box(0,y,.126,garden.w,.239,.563,trim)
+  for(const y of [.521,4.152,8.6,11.451])garden.course({y,z:.126,height:.239,depth:.563,material:trim})
   pediment(garden,0,11.677,13.618,2.321)
   garden.cyl(0,12.67,.235,.424,.424,.119,shadow,20,0,pi/2)
 }
@@ -272,7 +296,7 @@ function backPlots(g){
       for(let i=0;i<n;i++){
         const x=((i+.5)/n-.5)*f.w
         if(!j&&i===entry)door(f,x,1.113,2.32)
-        else sash(f,x,y,Math.min(1.279,f.w/n*.546),Math.min(1.932,h/levels*.648),2)
+        else rearSash(f,x,y,Math.min(1.279,f.w/n*.546),Math.min(1.932,h/levels*.648),2)
         if(j)opening(rear,-x,y,1.014,1.398,2,0)
       }
     }
@@ -382,27 +406,53 @@ function backPlots(g){
     tree(g,...world(a,b),h)
 }
 
-// Codd's 1873 Oriel improvements. The 67-foot depth of Way's is given
-// in Jackson's Oxford Journal as transcribed by Oxford History. The angled
-// threshold, tripartite lights and return can be seen in the shop engraving.
-function kingEdward(){
-  const r=house(505.69,288.959,511.307,287.795,13.515,10.512,2.764,2,2,stucco,'classical')
-  shop(r,r.w,'R. S. ROWELL',green,'clocks')
-  const umbrellas=house(511.307,287.795,517.91,286.343,17.211,9.997,2.854,2,2,warm,'dormers')
-  shop(umbrellas,umbrellas.w,'E. BUCKINGHAM',blue,'umbrellas',1)
-  const evens=house(517.91,286.343,523.03,285.373,19.113,10.278,3.331,2,2,chalk,'pitched')
-  shop(evens,evens.w,'G. S. EVENS',claret)
-  const buff='#ac916b',edge='#ceb78e'
-  const ways=run(529.626,284.02,523.03,285.373)
-  shell(ways,20.422,13.649,1.862,buff)
-  const ironmonger=run(534.327,283.084,529.626,284.02)
-  shell(ironmonger,20.369,13.649,1.862,buff)
-  const corner=run(536.68,285.03,534.327,283.084)
-  corner.box(0,6.284,-.598,corner.w,14.811,1.297,buff)
-  corner.block(0,-.598,corner.w,1.297)
-  const street=run(539.911,302.862,536.68,285.03)
-  street.box(0,6.348,-1.645,street.w,14.683,3.394,buff)
-  street.block(0,-1.645,street.w,3.394)
+// Codd’s 1873 Oriel improvements. The 67-foot depth of Way’s comes
+// from Jackson’s Oxford Journal, 11 October 1873, via Oxford History.
+// 111 and 112 disappeared when the new street opened.
+export function kingEdward(){
+  const period=1899
+  premises({
+    id:'high-street/115',period,source:'R. S. Rowell, watchmaker and jeweller from 1893.',
+    from:[511.307,287.795],to:[505.69,288.959],depth:13.515,eaves:10.512,
+    wall:stucco,roof:{...slateRoof,rise:2.764},bays:2,storeys:[pedimented,sash],
+    pilasters:true,shop:{name:'R. S. ROWELL',tint:green,trade:'clock'}
+  })
+  premises({
+    id:'high-street/114',period,source:'Eli Buckingham, umbrella maker 1882–1907.',
+    from:[517.91,286.343],to:[511.307,287.795],depth:17.211,eaves:9.997,
+    wall:warm,roof:{...pitch,rise:2.854,chimney:stone,dormers:'per-bay'},bays:2,storeys:[sash,sash],
+    shop:{name:'E. BUCKINGHAM',tint:blue,entry:1,trade:'umbrellas'}
+  })
+  premises({
+    id:'high-street/113',period,source:'George Samuel Evens, tailor and robe maker, before 1901.',
+    from:[523.03,285.373],to:[517.91,286.343],depth:19.113,eaves:10.278,
+    wall:render(chalk),roof:{...pitch,rise:3.331},bays:2,storeys:[sash,sash],
+    shop:{name:'G. S. EVENS',tint:claret,trade:'tailor'}
+  })
+
+  const buff=ashlar('#ac916b'),edge='#ceb78e'
+  const design={period,wall:buff,inferred,storeys:[5.476,8.871,11.821],
+    source:'Oxford History 109–112, Codd’s rebuilding, Jackson’s Oxford Journal 11 October 1873.'}
+  const roof={kind:'pitched',cover:slateRoof.cover,rise:1.862,parapet:true}
+  const {front:ways}=streetRange({...design,id:'high-street/110',eaves:13.649,roof,bays:2,
+    from:[529.626,284.02],to:[523.03,285.373],depth:20.422})
+  const {front:ironmonger}=streetRange({...design,id:'high-street/109',eaves:13.649,roof,bays:2,
+    from:[534.327,283.084],to:[529.626,284.02],depth:20.369})
+
+  // Both thin returns occupy the surveyed blocks at their own bearings.
+  // Keep their front skin separate from the deeper shop behind the corner.
+  function turn({id,from,to,centre,depth,base,bays}){
+    const s=run(...from,...to),plane=face(s,0,centre+depth/2),width=s.w,eaves=13.6895
+    const b=building(plane,{...design,id,from,to,depth,width,eaves,bays,
+      roof:{kind:'parapet'},base})
+    const f=b.elevation('front',plane,{skin:true})
+    f.box(0,(eaves+base)/2,-(depth+facingDepth)/2,width,eaves-base,depth-facingDepth,buff)
+    s.block(0,centre,width,depth)
+    return f
+  }
+  const corner=turn({id:'high-street/109/corner',from:[536.68,285.03],to:[534.327,283.084],centre:-.598,depth:1.297,base:-1.1215,bays:1})
+  const street=turn({id:'high-street/109/king-edward-street',from:[539.911,302.862],to:[536.68,285.03],centre:-1.645,depth:3.394,base:-.9935,bays:6})
+  const triplet={kind:'square',x:0,lights:3,bars:1}
   for(const f of [ways,ironmonger,corner,street]){
     for(const y of [3.767,7.236,10.533,13.311])f.box(0,y,.094,f.w+.124,.178,.443,edge)
     f.box(0,13.883,-.049,f.w+.089,.616,.431,buff)
@@ -410,33 +460,35 @@ function kingEdward(){
     for(let i=0;i<f.w/.286;i++)f.box(-f.w/2+i*.286,13.165,.152,.112,.209,.229,stone)
     const broad=f===ways||f===ironmonger
     if(broad){
-      opening(f,0,5.476,3.029,2.057,3,1)
+      f.opening({...triplet,id:'first',y:5.476,width:3.029,height:2.057})
       pediment(f,0,6.704,2.421,.48)
     }
     const count=f===street?6:broad?2:1
     for(let i=0;i<count;i++){
       const x=f.w*((i+.5)/count-.5)
-      sash(f,x,11.821,1.121,1.634,2)
+      f.opening({...sash,id:'attic-'+(i+1),x,y:11.821,width:1.121,height:1.634,lights:2})
       if(f!==ironmonger){
-        sash(f,x,8.871,1.181,1.917,2)
+        f.opening({...sash,id:'second-'+(i+1),x,y:8.871,width:1.181,height:1.917,lights:2})
         f.box(x,9.987,.131,1.596,.15,.376,edge)
       }
       if(!broad){
-        sash(f,x,5.469,1.162,2.063,2)
+        f.opening({...sash,id:'first-'+(i+1),x,y:5.469,width:1.162,height:2.063,lights:2})
         pediment(f,x,6.684,1.637,.407)
       }
     }
   }
-  opening(ironmonger,0,8.911,3.015,2.017,3,1)
+  ironmonger.opening({...triplet,id:'second',y:8.911,width:3.015,height:2.017})
   stack(ironmonger,1.893,15.04,-8.534,4,buff)
   stack(ways,2.563,15.57,-10.744,4,buff)
-  shop(ways,ways.w,'WAY  &  SONS',green,'jars')
-  shop(ironmonger,ironmonger.w,'GOUNDREY',blue,'ironware',-1)
-  door(corner,0,1.799,2.995)
+  ways.shop({name:'WAY  &  SONS',tint:green,trade:'jars'})
+  ironmonger.shop({name:'GOUNDREY',tint:blue,trade:'iron',entry:-1})
+  corner.door({id:'shop-door',x:0,width:1.799,height:2.355,sill:.1,paint:blue,
+    paired:true,kind:'glazed',fanlight:'square',fanHeight:.54})
   corner.sign('GOUNDREY',0,3.367,.427,corner.w,.632,blue,gilt)
   for(const k of sides){
     corner.box(k*1.292,1.453,.135,.453,3.913,.589,ash)
     corner.box(k*1.292,3.041,.233,.609,.223,.718,trim)
-    shop(face(street,k*street.w/4,0),street.w/2,k>0?'IRONMONGER':'GOUNDREY',blue,'ironware',k)
+    street.shop({id:k>0?'ironmonger':'goundrey',x:k*street.w/4,width:street.w/2,
+      name:k>0?'IRONMONGER':'GOUNDREY',tint:blue,trade:'iron',entry:k})
   }
 }
