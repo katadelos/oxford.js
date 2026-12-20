@@ -1,0 +1,70 @@
+import * as T from 'three'
+import {nearby} from './nearby.js'
+import {caseMoulding} from './shopJoinery.js'
+import {face} from './range.js'
+
+// Only the reflected light belongs to this sheet. The painted lining,
+// fittings, shelves and goods behind it are lit in the opaque pass.
+const glass=new T.MeshLambertMaterial({color:'#acbdb9',opacity:.18,transparent:true,depthWrite:false})
+glass.defines={SHOP_PLATE:1}
+glass.userData.transmit=true
+function plates({vertices,indices}){
+  const shape=new T.BufferGeometry()
+  shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  shape.setIndex(indices)
+  shape.computeVertexNormals()
+  const mesh=new T.Mesh(shape,glass)
+  mesh.userData.maxRange=95
+  return mesh
+}
+
+// Turn the glass into each adjoining entrance. A case between two
+// doors has two returns but only one unbroken plate across its face.
+export function plateGlass(f,x,w,spec,left,right){
+  const r=spec.return==='square'?0:Math.min(w*.18,spec.return==='bow'?.27:.18)
+  const l=x-w/2+(left?r:0),u=x+w/2-(right?r:0)
+  const {tint}=spec,z=.609
+  const {vertices,indices,pose}=nearby(face(f,x,0),'shop glass',plates)
+  const point=new T.Vector3()
+  function sheet(a,b,u,v){
+    const i=vertices.length/3
+    for(const [X,y,Z] of [[a,.64,b],[u,.64,v],[u,2.88,v],[a,2.88,b]])
+      point.set(X-x,y,Z).applyMatrix4(pose).toArray(vertices,vertices.length)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  sheet(l+(left&&r?0:.032),z,u-(right&&r?0:.032),z)
+  function flank(k,edge){
+    if(!r){
+      f.box(edge-k*.036,1.467,.362,.072,2.873,.508,tint)
+      return
+    }
+    const path=[[edge,z]]
+    let a=edge,b=z
+    function turn(u,v){
+      if(k>0)sheet(a,b,u,v)
+      else sheet(u,v,a,b)
+      path.push([u,v])
+      // A plain base still closes the plinth outside the joinery range.
+      f.box((a+u)/2,.298,(b+v)/2,Math.hypot(u-a,v-b)+.009,.606,.052,{ornament:tint},Math.atan2(k*(b-v),k*(u-a)))
+      a=u;b=v
+    }
+    if(spec.return==='bow'){
+      for(let j=1;j<=5;j++){
+        const t=j*Math.PI/10
+        turn(edge+k*r*Math.sin(t),z-r*(1-Math.cos(t)))
+      }
+    }
+    turn(edge+k*r,.153)
+    if(k<0)path.reverse()
+    const mould=caseMoulding(f)
+    mould(tint,path,[[.01,.047],[.129,.047],[.143,.028]])
+    mould(tint,path,[[.522,.023],[.562,.076],[.628,.076],[.642,-.041]])
+    mould('#b79451',path,[[.57,.077],[.588,.077]])
+    mould(tint,path,[[2.526,-.034],[2.526,.044],[2.602,.044],[2.602,-.034]])
+    mould(tint,path,[[2.811,-.03],[2.823,.044],[2.903,.044]])
+    f.box(a,1.486,b,.068,2.87,.081,tint)
+  }
+  if(left)flank(-1,l)
+  if(right)flank(1,u)
+  return {centre:(l+u)/2,span:u-l}
+}
