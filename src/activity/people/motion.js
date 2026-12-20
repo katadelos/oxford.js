@@ -101,8 +101,39 @@ function holdReins(out,i,spine,cycle,waiting){
   reachHand(out,i,spine,hand,{curl:1.31})
 }
 
+// Targets are local to a planted worker, +Z towards the workpiece.
+// The lower hand holds the near edge while the other draws it back.
+// For a bundle the two contacts stay fixed relative to one another.
+function workHand(out,i,spine,cycle,clip){
+  const side=2*i-1,a=cycle+i*PI
+  let x=.223*side,y=1.015,z=.386,curl=.78
+  if(clip===rig.tend){
+    x+=.077*sin(cycle)
+    y=.992+.06*sin(a)
+    z=.461+.092*cos(a)
+  }else if(clip===rig.feed){
+    x+=.042*cos(a)
+    y=1.203+.109*sin(a)
+    z=.469+.111*cos(a)
+  }else if(clip===rig.liftCloth){
+    y=1.252+.303*sin(cycle)
+    z=.419+.071*cos(cycle)
+    curl=1.08
+  }else if(clip===rig.observe){
+    y=.959+.024*sin(a)
+    z=.269+.036*cos(a)
+    x*=.73
+  }else{
+    x=.24*side
+    curl=1.14
+  }
+  reachHand(out,i,spine,new T.Vector3(x,y,z),{curl})
+}
+
 function pose(clip,phase){
   const out=[],cycle=phase*PI*2,length=rig.stepLength[clip]
+  const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
+  const carrying=clip===rig.carry||clip===rig.hold
   const waiting=clip===rig.waiting,driving=clip===rig.driving||waiting
   const sitting=clip===rig.seated||driving,turning=clip===rig.turn
   const effort=turning?.42:length/.68,slow=clip===rig.elder
@@ -115,7 +146,14 @@ function pose(clip,phase){
     .multiply(pivot(0,.86,0,0,.096*reach,-.025*sway))
   let lean=slow?.134:clip===rig.brisk?.097:.062,twist=-.095*reach,roll=-.022*sway
   let bounce=0,scan=0
-  if(waiting){
+  if(working){
+    const tending=clip===rig.tend,watch=clip===rig.observe
+    lean=watch?.085:tending?.302+.06*cos(cycle):.157-.096*sin(cycle)
+    twist=.088*cos(cycle)
+    roll=.044*sin(cycle)
+    scan=(watch?.93:.46)*sin(cycle-.49)
+    bounce=.011*sin(2*cycle)
+  }else if(waiting){
     // Shift weight, watch the rank, then bend to gather a rein.
     scan=smoothstep(sin(cycle-.4),.16,.93)-.64*smoothstep(-sin(cycle+.38),.53,.97)
     lean=.052+.064*cos(cycle+.17)+.048*sin(2*cycle)
@@ -139,7 +177,7 @@ function pose(clip,phase){
     .multiply(pivot(0,.96,0,lean,twist,roll))
   // The neck takes up part of the vertical travel and shoulder twist.
   const nod=.021*sin(2*cycle-.72)*effort
-  const pitch=driving?-.54*lean+.023*sin(2*cycle):slow?-.056:-.042
+  const pitch=working?(clip===rig.liftCloth?-.151*sin(cycle):.172):driving?-.54*lean+.023*sin(2*cycle):slow?-.056:-.042
   out[rig.head]=shift(0,-.18*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
     pitch+nod,.073*cos(cycle-.31)*effort+.31*scan,.019*sway-(driving?.51*roll:0)))
   for(let i=0;i<2;i++){
@@ -162,6 +200,10 @@ function pose(clip,phase){
     const depth=point.clone().applyMatrix4(out[rig.thigh+i]).z-point.applyMatrix4(hip).z
     out[rig.coat+i]=sitting?hip.clone().multiply(pivot(0,.92,.145,-1.25)):
       shift(0,.12*max(0,depth),max(0,depth)).multiply(hip)
+    if(working||carrying){
+      workHand(out,i,spine,cycle,clip)
+      continue
+    }
     if(sitting||clip===rig.pilot){
       if(driving)holdReins(out,i,spine,cycle,waiting)
       else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.079,.61,.291+.014*sin(cycle+side)),{lap:true})

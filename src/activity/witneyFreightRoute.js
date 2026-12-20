@@ -1,0 +1,97 @@
+import {witneyRoads} from '../survey/witney.js'
+import {mitres} from '../survey/streetProfile.js'
+import {millDoors,millPoint} from '../survey/witneyMill.js'
+import {world} from '../survey/southRoads.js'
+
+// Witney Goods was the old terminus, not the passenger station at
+// the Leys. OS SP3508 and the road elevation of witney-goods/shed.
+const angle=Math.atan2(11.6,11),c=Math.cos(angle),s=Math.sin(angle)
+export const dockPoint=(x,z)=>[-15194.5+c*x-s*z,-2518.2+s*x+c*z]
+export const loading=millPoint(millDoors[2].x,2.6),unloading=dockPoint(4.12,3.4)
+
+// OS SP3510/09/08. Left-hand traffic round the market island.
+// Interpolate steering on the actual surveyed bends. Yard turns and
+// the choice of a particular through route are inferred.
+function streets(){
+  const [,exchange]=witneyRoads
+  const road=(x,z)=>witneyRoads.find(([[[a,b]]])=>a===x&&b===z)[0]
+  const mill=road(-15248.61,-3673.43)
+  const station=road(-15355,-2805)
+  const reach=witneyRoads.find(([line])=>line.at(-1)[0]===-15698)[0]
+  return [...reach.slice(0,11).reverse(),...mill.slice(1,mill.findIndex(p=>p[1]===-3142)),
+    ...exchange[0],...station.slice(1,7)]
+}
+function verge(line){
+  const normals=mitres(line)
+  return line.map(([a,b],i)=>[a-1.34*normals[i][0],b-1.34*normals[i][1]])
+}
+
+const gate=[-15548.425,-3812.65]
+const throat=[[-15547.09,-3818.18],gate,[-15549.45,-3808.36],[-15547.8,-3805.39]]
+const millExit=[loading,millPoint(32,2.6),millPoint(40.5,2.9),...throat]
+const millEntry=[...throat.slice().reverse(),millPoint(40.8,6.35),millPoint(26.1,6.29),
+  millPoint(22,10.85),millPoint(16.5,10.5),millPoint(13.8,7.5),millPoint(15,3),
+  millPoint(19,2.6),loading]
+const shedEntry=[[-15263,-2548],[-15247,-2539],[-15230,-2528],[-15217,-2526],
+  dockPoint(-12,3.4),dockPoint(-3,3.4),unloading]
+const shedExit=[unloading,dockPoint(12,3.4),dockPoint(17,5),dockPoint(18,12),dockPoint(12,16),
+  dockPoint(-5,16),[-15224,-2520],[-15241,-2528],[-15253,-2530],[-15266,-2548]]
+
+// Round a corner by cutting equal distances off both adjoining
+// segments. Limit the cut at the yard gate to retain a straight throat.
+export function round(points,radius=9){
+  const path=[points[0]]
+  for(let i=1;i<points.length-1;i++){
+    const [a,b]=points[i-1],[x,z]=points[i],[u,v]=points[i+1]
+    const l=Math.hypot(x-a,z-b),r=Math.hypot(u-x,v-z)
+    const cut=Math.min(l*.48,r*.48,radius)
+    for(let j=0;j<=8;j++){
+      const t=j/8,p=cut*(1-t)**2/l,q=cut*t*t/r
+      path.push([x+(a-x)*p+(u-x)*q,z+(b-z)*p+(v-z)*q])
+    }
+  }
+  path.push(points.at(-1))
+  return path
+}
+export function freightLines(){
+  const road=streets()
+  return [round([...millExit,...verge(road),...shedEntry]),
+    round([...shedExit,...verge(road.reverse()),...millEntry])]
+}
+
+// Each 12-team round lasts 24 minutes with a half-minute at either
+// end. Parameterise by distance, slowing to a walk at each terminal.
+export function freightLeg(points){
+  let length=0,duration=0
+  const stops=[]
+  for(const [a,b] of points){
+    const [x,z]=world(a,b),last=stops.at(-1)
+    const span=last?Math.hypot(x-last.x,z-last.z):0
+    if(last&&span<.001)continue
+    length+=span
+    const pace=a< -15539||b> -2546?1.38:b< -3648&&a> -15278||b> -3155&&b< -3136?1.8:2.46
+    duration+=span/pace
+    stops.push({x,z,at:length,time:duration})
+  }
+  function sample(key,t){
+    let lo=0,hi=stops.length-1
+    while(hi-lo>1){
+      const i=(lo+hi)>>1
+      if(stops[i][key]<t)lo=i
+      else hi=i
+    }
+    return [stops[lo],stops[hi]]
+  }
+  function position(distance,p){
+    const [a,b]=sample('at',distance),t=(distance-a.at)/(b.at-a.at)
+    p.x=a.x+(b.x-a.x)*t
+    p.z=a.z+(b.z-a.z)*t
+  }
+  function distance(t){
+    // Integral of linear three-second acceleration and braking ramps.
+    const time=(t<3?t*t/6:t>687?687-(690-t)**2/6:t-1.5)*duration/687
+    const [a,b]=sample('time',time)
+    return a.at+(b.at-a.at)*(time-a.time)/(b.time-a.time)
+  }
+  return {length,position,distance}
+}

@@ -102,9 +102,14 @@ export function towHorse(){
   const matrices=bones.map(b=>b.matrix)
   let time=0,travel=0
   function step(dt,speed){
-    const pace=Math.abs(speed),weight=T.MathUtils.smoothstep(pace,0,.38)
     time+=dt
-    travel+=dt*pace
+    travel+=dt*Math.abs(speed)
+    pose(time,travel,Math.abs(speed))
+  }
+  // Road teams can enter view halfway through a round. Their shoe
+  // positions and audible impacts share one absolute distance.
+  function pose(time,travel,pace){
+    const weight=T.MathUtils.smoothstep(pace,0,.38)
     const phase=travel*2*Math.PI/stride
     stepHorse(matrices,travel,pace,centre)
     const nod=-.133+weight*.066*Math.sin(2*phase)+(1-weight)*.033*Math.sin(1.74*time)
@@ -114,5 +119,5 @@ export function towHorse(){
     for(const bone of bones)bone.matrixWorldNeedsUpdate=true
   }
   step(0,0)
-  return {group,step,eye}
+  return {group,step,pose,eye,head:bones[10].matrix}
 }

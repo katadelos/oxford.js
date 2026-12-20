@@ -11,8 +11,11 @@ const linen='#e5d9bc',black='#252222',white='#ffffff'
 
 const styles=120
 
-export const civilian=0,vendor=1,carrier=2,coachman=3,aviator=4
-const roles=[civilian,vendor,carrier,coachman]
+export const civilian=0,vendor=1,carrier=2,coachman=3,millHand=4,aviator=5
+const roles=[civilian,vendor,carrier,coachman,millHand]
+// Working clothes and pale aprons, Early POX0117015, 0117043 and
+// 0117049. The photographs give tonal values but not fabric colours.
+const workshirts=['#c4b9a4','#a1acaa','#ddd3bb','#a89a86']
 const livery=[coats[0],coats[1],coats[3],coats[7]]
 function pattern(index,role){
   const fitted=role===carrier||role===coachman||role===aviator
@@ -53,14 +56,14 @@ export function palette(){
     }
   }
   for(const role of roles)for(let style=0;style<styles;style++){
-    const {seed,lady,scholar}=pattern(style,role),shop=role===vendor
+    const {seed,lady,scholar}=pattern(style,role),shop=role===vendor,mill=role===millHand
     const suit=role===coachman?livery[seed>>3&3]:scholar?'#24232a':
       shop?'#60707b':(lady?gowns:coats)[seed>>3&7]
-    const top=lady&&!shop&&(seed&2)?shirts[seed>>10&3]:suit
+    const top=mill?workshirts[seed>>10&3]:lady&&!shop&&(seed&2)?shirts[seed>>10&3]:suit
     const ordinary=role===civilian&&!scholar&&!lady
-    const cap=role===carrier||ordinary&&(seed>>12&3)===0,boater=ordinary&&!cap&&(seed>>24&3)===0
+    const cap=role===carrier||mill&&!lady||ordinary&&(seed>>12&3)===0,boater=ordinary&&!cap&&(seed>>24&3)===0
     const bowler=ordinary&&!cap&&!boater&&!(seed>>10&1)
-    const felt=!shop&&!scholar&&!cap&&!boater&&!bowler
+    const felt=!mill&&!shop&&!scholar&&!cap&&!boater&&!bowler
     const hat=lady?gowns[seed>>16&7]:black,band=bands[seed>>22&3]
     const face=relative(skin[(seed>>>17)%skin.length],complexions[+lady])
     const tint=relative(hair[(seed>>>10)%hair.length],locks[+lady])
@@ -69,8 +72,8 @@ export function palette(){
       whiskers:!lady&&(seed&1)&&tint,beard:!lady&&(seed>>28&3)===0&&tint,
       hat:felt&&hat,hatband:felt&&(lady?band:'#36302a'),bowler:bowler&&black,
       straw:boater&&'#d5b880',strawBand:boater&&band,cap:cap&&suit,academic:scholar&&black,
-      apron:shop&&linen,baker:shop&&linen,flowers:lady&&felt&&white,
-      rain:seed&1?'#36343b':'#253a40',distantHat:shop?linen:boater?'#d5b880':cap?suit:hat
+      apron:mill?(lady?linen:seed&2?'#bba88b':'#6a6256'):shop&&linen,baker:(shop||mill&&lady)&&linen,flowers:lady&&felt&&white,
+      rain:seed&1?'#36343b':'#253a40',distantHat:shop||mill&&lady?linen:boater?'#d5b880':cap?suit:hat
     })
   }
   row({fixed:white,skin:white,hair:white,whiskers:white,top:'#74412a',trousers:'#494a43'})

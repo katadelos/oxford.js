@@ -1,0 +1,118 @@
+import * as T from 'three'
+import {part} from '../rail/engine.js'
+import {towHorse} from '../water/towHorse.js'
+import {spokedWheel,blanketBale} from '../architecture/industrial.js'
+import {character,carrier} from './people/palette.js'
+import {seatHeight,driving,waiting,palm,forearm} from './people/rig.js'
+import {stride} from './horse.js'
+
+// H. W. Taunt, POX0117058 (1898), W. Payne & Son collecting
+// blankets. One horse in shafts, low platform, smaller forewheels,
+// tied canvas bales. The perch and colours are inferred.
+const iron='#32302a',oak='#84552e',paint='#44352a',sides=[-1,1]
+const seat=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(1.53,1.54-seatHeight,0)
+const up=new T.Vector3(0,1,0),span=new T.Vector3()
+let rod,leather
+export function cord(parent,width){
+  if(!rod){
+    rod=new T.CylinderGeometry(.5,.5,1,6)
+    leather=new T.MeshLambertMaterial({color:'#4b3524'})
+    leather.defines={ACTOR:1}
+  }
+  const line=new T.Mesh(rod,leather)
+  parent.add(line)
+  return (a,b)=>{
+    line.position.lerpVectors(a,b,.5)
+    span.subVectors(b,a)
+    line.scale.set(width,span.length(),width)
+    line.quaternion.setFromUnitVectors(up,span.normalize())
+    line.updateMatrixWorld(true)
+  }
+}
+
+function bed(f){
+  f.box(0,1.12,0,3.96,.14,1.56,oak)
+  for(const k of sides){
+    f.box(0,1.04,k*.68,4,.15,.11,paint)
+    f.box(0,.936,k*.44,3.76,.163,.134,oak)
+    f.box(-1.26,.688,k*.51,.45,.37,.134,iron)
+    f.box(1.53,1.342,k*.52,.38,.314,.12,oak)
+    f.box(1.985,1.06,k*.34,.065,.56,.057,iron)
+    for(const x of [-1.82,-.84,.17,1.17,1.88])f.box(x,1.129,k*.787,.068,.189,.031,iron)
+  }
+  f.box(1.53,1.49,0,.54,.1,1.38,paint)
+  f.box(1.998,.809,0,.35,.074,1.04,oak)
+  f.box(1.26,.733,0,.37,.406,.43,iron)
+  f.box(1.26,.58,0,.92,.094,.96,paint)
+}
+
+function wheelset(frame,x,r){
+  const wheels=part(frame,f=>{
+    f.box(0,0,0,.132,.138,1.92,iron)
+    for(const k of sides)spokedWheel(f,{x:0,y:0,z:k*.9,radius:r,tyre:iron,spokes:oak})
+  })
+  wheels.position.set(x,r,0)
+  return wheels
+}
+
+export function drayModel(scene){
+  const root=new T.Group(),horse=towHorse(),pivot=new T.Group()
+  scene.add(root,horse.group)
+  part(root,bed)
+  root.add(pivot)
+  pivot.position.x=1.26
+  const back=wheelset(root,-1.26,.52),front=wheelset(pivot,0,.43)
+  part(pivot,f=>{
+    for(const k of sides){
+      f.beam(0,.55,k*.5,3.55,1.23,k*.481,.078,oak)
+      f.beam(.41,.61,k*.5,1.21,.876,k*.461,.044,iron)
+      f.beam(1.17,.766,k*.493,1.17,.875,k*.464,.069,iron)
+    }
+  })
+  const cargo=part(root,f=>blanketBale(f,0,0,0,Math.PI/2))
+  const bales=Array.from({length:6},(_,i)=>{
+    const b=i?cargo.clone():cargo
+    b.position.set((i%3-1)*1.027-.369,1.19+(i>=3?.871:0),0)
+    if(i)root.add(b)
+    return b
+  })
+  const reins=sides.map(()=>cord(root,.019)),point=new T.Vector3(),hand=new T.Vector3()
+  let hands
+  function pose(d,time){
+    root.visible=horse.group.visible=d.visible
+    if(!d.visible)return
+    root.position.set(d.x,d.y,d.z)
+    root.rotation.set(0,d.yaw,d.slope,'YXZ')
+    pivot.rotation.y=d.steer
+    back.rotation.z=-d.travel/.52
+    front.rotation.z=-d.travel/.43
+    horse.group.position.set(d.horse.x,d.h,d.horse.z)
+    horse.group.rotation.set(0,d.yaw+d.steer,d.pitch,'YXZ')
+    horse.pose(time,d.odometer,d.pace)
+    for(let i=0;i<bales.length;i++)bales[i].visible=i<d.bales
+    root.updateMatrixWorld(true)
+    horse.group.updateMatrixWorld(true)
+  }
+  const inverse=new T.Matrix4()
+  function driver(d,crowd,time){
+    const p=d.driver
+    p.lead=d.steer*.45
+    p.cycle=d.odometer/(4*stride)+p.phase
+    p.restCycle=time*.1+p.phase
+    p.weight=Math.min(1,d.pace/1.9)
+    hands??=sides.map((side,i)=>crowd.attachment(forearm+i,palm(side)))
+    crowd.seated(p,root.matrix,seat,hands)
+    inverse.copy(root.matrix).invert()
+    for(let i=0;i<2;i++){
+      // Each cheek strap belongs to the nodding head joint (tradeCart).
+      point.set(.54,1.56,-sides[i]*.34).applyMatrix4(horse.head)
+        .applyMatrix4(horse.group.matrix).applyMatrix4(inverse)
+      hand.copy(hands[i].point).applyMatrix4(inverse)
+      reins[i](point,hand)
+    }
+  }
+  return {pose,driver,root,bales}
+}
+export function carter(index){
+  return {...character(201+index,carrier),clip:driving,rest:waiting}
+}
