@@ -22,10 +22,10 @@ export function face(s,x,z,a=0){
   if(s.cut&&z===0&&a===0)f.cut=(u,...args)=>s.cut(x+u,...args)
   return f
 }
-export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash){
+export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides){
   for(const k of sides){
     f.box(x,y+rise/2,z+k*d/4,w+.12,.154,Math.hypot(rise,d/2)+.16,c,0,0,k*Math.atan2(2*rise,d))
-    f.gable(x+k*(w/2-.096),y,z,.2,rise,d,wall)
+    if(ends.includes(k))f.gable(x+k*(w/2-.096),y,z,.2,rise,d,wall)
   }
   f.box(x,y+rise,z,w+.21,.163,.162,c)
 }

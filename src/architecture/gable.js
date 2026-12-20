@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {nearby} from './nearby.js'
 import {fabric} from './materials.js'
 import {facingDepth,panels} from '../core/facade.js'
 
@@ -18,6 +19,10 @@ export function gableFace(f,{width,base,eaves,rise,wall}){
   }
   f.beforeBatch(()=>{
     panels(width,base,eaves,lower,(x,y,w,h)=>f.box(x,y,-facingDepth/2,w,h,facingDepth,wall))
+    if(!upper.length){
+      f.gable(0,eaves,-facingDepth/2,facingDepth,rise,width,wall,Math.PI/2)
+      return
+    }
     const g=new T.Shape()
     g.moveTo(-half,eaves)
     upper.sort((a,b)=>a.left-b.left)
@@ -33,13 +38,18 @@ export function gableFace(f,{width,base,eaves,rise,wall}){
     }
     g.lineTo(half,eaves);g.lineTo(0,eaves+rise);g.closePath()
     // Match the courses of the flat panels and the arch spandrels.
-    const shape=new T.ExtrudeGeometry(g,{depth:facingDepth,bevelEnabled:false})
-    const infill=new T.InstancedMesh(shape,fabric(wall.role,true),1)
-    infill.setColorAt(0,new T.Color(wall.tint))
-    infill.computeBoundingSphere()
-    infill.position.z=-facingDepth
-    infill.castShadow=infill.receiveShadow=true
-    f.add(infill)
+    const {vertices,pose}=nearby(f,'gable/'+wall.role+'/'+wall.tint,({vertices})=>{
+      const shape=new T.BufferGeometry()
+      shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+      shape.computeVertexNormals()
+      const infill=new T.InstancedMesh(shape,fabric(wall.role,true),1)
+      infill.setColorAt(0,new T.Color(wall.tint))
+      infill.computeBoundingSphere()
+      return infill
+    })
+    const panel=new T.ExtrudeGeometry(g,{depth:facingDepth,bevelEnabled:false})
+    panel.translate(0,0,-facingDepth).applyMatrix4(pose)
+    vertices.push(...panel.attributes.position.array)
   })
   return f
 }
