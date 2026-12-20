@@ -19,7 +19,7 @@ function frame(s){
 export function building(s,spec){
   const {width,depth,eaves,wall}=spec
   const model={...spec,...frame(s),parts:[],elevations:[],
-    outline:[[-width/2,0],[width/2,0],[width/2,-depth],[-width/2,-depth]].map(p=>s.survey(...p))}
+    outline:spec.outline??[[-width/2,0],[width/2,0],[width/2,-depth],[-width/2,-depth]].map(p=>s.survey(...p))}
   s.describe?.(model)
   const part=list=>(id,properties)=>{
     const item={...properties,id}

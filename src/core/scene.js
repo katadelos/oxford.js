@@ -371,6 +371,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     gable(x,y,z,w,h,d,color,ry=0){
       place('gable',gableGeometry,x,y,z,w,h,d,color,ry)
     },
+    footprintPolygon(points){footprints.push(points)},
     footprint(x,z,w,d,a){
       const c=Math.cos(a),t=Math.sin(a)
       footprints.push([[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>

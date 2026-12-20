@@ -37,6 +37,7 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
       builder.sign(label,east(a,b),y+height,south(a,b),w,h,bg,fg,ry+yaw,style)
     },
     footprint(a,b,w,d,ry=0){builder.footprint(...point(a,b),w,d,ry+yaw)},
+    footprintPolygon(points){builder.footprintPolygon(points.map(([a,b])=>point(a,b)))},
     obstacle(a,b,w,d,ry=0){builder.obstacle(...point(a,b),w,d,ry+yaw)},
     block(a,b,w,d,trace=true){
       if(trace)builder.footprint(...point(a,b),w,d,yaw)

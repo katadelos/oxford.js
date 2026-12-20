@@ -6,21 +6,24 @@ import {run,shell,face,passage,pitch,pi,sides,trim} from './range.js'
 // Survey points run from left to right as seen from the pavement.
 // A frame can be supplied when several wings share a surveyed datum.
 export function streetRange(site,s=run(...site.from,...site.to)){
-  const {depth,eaves,wall,roof,gableEnds}=site
+  const {depth,eaves,wall,roof,gableEnds,gableWall=wall}=site
   const model=building(s,{...site,width:s.w})
   if(gableEnds){
     const base=-1.42,ends={}
     const left=gableEnds.includes(-1)?facingDepth:0,right=gableEnds.includes(1)?facingDepth:0
-    s.box((left-right)/2,(eaves+base)/2,-depth/2,s.w-left-right,eaves-base,depth-2*facingDepth,wall)
-    s.block(0,-depth/2,s.w,depth)
+    const room=site.workroom
+    const soffit=room?.upstairs?eaves-.24:room?room.level-s.datum+room.ceiling:base
+    s.box((left-right)/2,(eaves+soffit)/2,-depth/2,s.w-left-right,eaves-soffit,depth-2*facingDepth,wall)
+    if(site.workroom)s.footprint(0,-depth/2,s.w,depth)
+    else s.block(0,-depth/2,s.w,depth)
     s.box(0,eaves-.147,-depth/2,s.w+.219,.237,depth+.27,trim)
-    pitch(s,0,eaves,-depth/2,s.w,depth,roof.rise,roof.cover,wall,sides.filter(k=>!gableEnds.includes(k)))
+    pitch(s,0,eaves,-depth/2,s.w,depth,roof.rise,roof.cover,gableWall,sides.filter(k=>!gableEnds.includes(k)))
     const front=model.elevation('front',s,{base,skin:true})
     const rear=model.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
     for(const k of gableEnds){
       const plane=face(s,k*s.w/2,-depth/2,k*pi/2)
-      gableFace(plane,{width:depth,base,eaves,rise:roof.rise,wall})
-      ends[k]=model.elevation(k<0?'left-gable':'right-gable',plane,{width:depth,base,top:eaves+roof.rise})
+      gableFace(plane,{width:depth,base,eaves,rise:roof.rise,wall:gableWall})
+      ends[k]=model.elevation(k<0?'left-gable':'right-gable',plane,{width:depth,base,top:eaves+roof.rise,wall:gableWall})
     }
     return {model,front,rear,ends}
   }

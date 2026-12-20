@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {face,pitch,pi,sides,trim} from './range.js'
 import {nearby} from './nearby.js'
 import {fabric} from './materials.js'
 import {facingDepth,panels} from '../core/facade.js'
@@ -52,4 +53,15 @@ export function gableFace(f,{width,base,eaves,rise,wall}){
     vertices.push(...panel.attributes.position.array)
   })
   return f
+}
+
+// A transverse roof with a cut gable facing the street. Set base below
+// eaves when an opening spans the spring. The wall below stops at base.
+export function crossGable(f,id,{x,width,eaves,rise,depth,wall,cover,z=0,base=eaves,coping=trim}){
+  const plane=face(f,x,z)
+  gableFace(plane,{width,base,eaves,rise,wall})
+  const roof=face(plane,0,-depth/2,pi/2)
+  pitch(roof,0,eaves,0,depth,width,rise,cover,wall,[])
+  for(const k of sides)plane.beam(k*width/2,eaves+.06,.045,0,eaves+rise+.13,.045,.17,coping)
+  return f.elevation(id,plane,{width,base,top:eaves+rise})
 }

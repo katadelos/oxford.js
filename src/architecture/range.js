@@ -1,3 +1,4 @@
+import {mouldings} from './nearby.js'
 import {doorway} from './door.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {framedSash,fixedLights,stoneWindow} from '../core/sash.js'
@@ -5,10 +6,21 @@ import * as T from 'three'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
 import {angle,world} from '../survey/southRoads.js'
+import {heightAt} from '../landscape/terrain.js'
 
 export const ash='#c5ae87',trim='#dfcdab',shadow='#a08a6b',stone='#bba886',lead='#666869',slate='#56585d'
 export const pane='#394349',oak='#463024',iron='#302d28',gilt='#d6b36f',cream='#e1d1ae',brick='#935841'
 export const sides=[-1,1],pi=Math.PI
+// Local height above the range datum, including rotated rear and
+// return elevations. A level threshold clears both jambs and its
+// centre without tilting the masonry on a sloping site.
+export function groundLevel(f,x,z=.11){
+  return heightAt(...world(...f.survey(x,z)))-f.datum
+}
+export function gradedSill(f,x,width,rise=.066,z=.11){
+  return Math.max(groundLevel(f,x-width/2,z),groundLevel(f,x,z),groundLevel(f,x+width/2,z))+rise
+}
+
 // Ranges run from left to right as seen from outside, with the street
 // elevation at local z=0 and the rear at -depth. The datum is the sill.
 export function run(a,b,A,B){
@@ -63,6 +75,19 @@ export function opening(s,x,y,w,h,n=3,bars=1,frame=trim){
 }
 export function sash(s,x,y,w,h,n=3){
   framedSash(s.box,x,y,0,w,h,pane,trim,cream,n,4,1,s.cut?.(x,y,w,h))
+}
+// A gauged brick arch over a square timber box. The soffit stays
+// level with the lintel. Fan the joints to a common centre below it,
+// keeping all courses in the same local relief batch.
+export function brickHead(f,x,y,w,tint='#964d34'){
+  const quad=mouldings(f),half=w/2+.065,n=2*Math.round(half/.1)+1
+  const brick=new T.Color(tint),dark=brick.clone().multiplyScalar(.84)
+  const foot=u=>[x+half*u,y,.032],head=u=>[x+(half+.085)*u,y+.236+.058*(1-u*u),.032]
+  for(let i=0;i<n;i++){
+    const a=-1+2*(i+.04)/n,b=-1+2*(i+.96)/n
+    quad(i%3===1?dark:brick,foot(a),foot(b),head(b),head(a))
+  }
+  quad(dark,foot(-1),[x-half,y,0],[x+half,y,0],foot(1))
 }
 export function pediment(s,x,y,w,r,c=trim){
   s.gable(x,y,.104,.257,r,w,c,pi/2)
