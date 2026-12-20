@@ -44,7 +44,14 @@ function ambience(output,camera,air,pavement,roof){
   const street=context.createBiquadFilter(),volume=context.createGain()
   street.type='lowpass'
   street.connect(volume).connect(output)
-  const ease=(param,value,time=.09)=>param.setTargetAtTime(value,context.currentTime,time)
+  // A scheduled exponential ramp keeps running on the audio clock.
+  // Do not enqueue the same target again on every animation frame.
+  const targets=new WeakMap()
+  function ease(param,value){
+    if(targets.get(param)===value)return
+    targets.set(param,value)
+    param.setTargetAtTime(value,context.currentTime,.09)
+  }
   function voice(buffer,level,pan,pitch,loop=false,when=0,bus=street){
     const source=context.createBufferSource(),gain=context.createGain(),stereo=context.createStereoPanner()
     source.buffer=buffer
@@ -61,12 +68,29 @@ function ambience(output,camera,air,pavement,roof){
       ease(stereo.pan,pan)
     }
     play.stop=()=>{
-      ease(gain.gain,0,.025)
+      gain.gain.setTargetAtTime(0,context.currentTime,.025)
       source.stop(context.currentTime+.16)
     }
     return play
   }
-  const loop=buffer=>voice(buffer,0,0,1,true)
+  // Keep the prepared samples, but leave silent weather, flight and
+  // water loops out of the mixer. Allow a full fade before retiring one.
+  function loop(buffer){
+    let track,lastHeard
+    function play(level,pitch=1,pan=0){
+      if(level){
+        lastHeard=context.currentTime
+        track??=voice(buffer,0,pan,pitch,true)
+      }else if(!track)return
+      else if(context.currentTime-lastHeard>1)return play.stop()
+      track(level,pitch,pan)
+    }
+    play.stop=()=>{
+      track?.stop()
+      track=null
+    }
+    return play
+  }
   const wind=loop(make(5.8,(t,l,m)=> (3.3*l+.18*m)*(.7+.18*Math.sin(3*t)+.12*Math.sin(7*t))))
   const canvas=loop(make(3.7,(t,l,m,h)=>(3.45*l+.66*m+.115*h)*(.74+.18*Math.sin(42*t)+.07*Math.sin(91*t))))
   // Two slightly out-of-step engines under the propeller beat.
@@ -401,13 +425,18 @@ export function soundscape(camera,air){
     play()
     master.gain.setTargetAtTime(.89,master.context.currentTime,.07)
   }
+  // Synthesis does not require a running audio clock. Prepare the
+  // samples during entry even if WebKit is still resuming the context.
+  function prepare(pavement,roof){
+    if(master&&enabled.checked)mix??=ambience(master,camera,air,pavement,roof)
+  }
   function frame(flight,enclosed,covered,pavement,roof){
     if(!master||!enabled.checked||document.hidden)return
     if(!active)activate()
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(master.context.state!=='running')return
-    mix??=ambience(master,camera,air,pavement,roof)
+    if(!mix)prepare(pavement,roof)
     return mix(flight,enclosed,covered)
   }
-  return {start,frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
+  return {start,prepare,frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
 }

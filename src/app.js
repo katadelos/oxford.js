@@ -1036,6 +1036,7 @@ else if(!mobile)warmup=display.prepare(scene,camera)
 if(!enter.hidden)await loading(100,start[0]+' is ready')
 await entry
 await loading(100,'Opening Oxford…')
+audio.prepare(pavement,roof)
 addEventListener('hashchange',linkedView)
 if(!review?.batch)renderer.setAnimationLoop(t=>{
   const frameStart=performance.now()
