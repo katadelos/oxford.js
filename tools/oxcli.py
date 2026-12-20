@@ -190,6 +190,47 @@ def metrics(data, box, rows):
     return {**score(data, box), "issues": counts(rows)}
 
 
+def cost(args, live):
+    names = split(args.names + args.places)
+    if not names or not all(names):
+        raise ValueError("Choose one or more cameras, e.g. ./oxford cost carfax market-parade")
+    width, height = args.size
+    if min(width, height) < 1:
+        raise ValueError("Choose a positive viewport width and height")
+    commit = revision(args.compare) if args.compare else None
+    settings = dict(width=width, height=height, touch=args.touch)
+    now = live.command("cost", views=names, limit=args.limit, **settings)
+    views = now["views"]
+    if commit:
+        # Keep the same bearings and locations even for newly named viewpoints.
+        old = Session(commit).cost_baseline([v["pose"] for v in views], **settings)
+
+    fields = ("calls", "triangles", "instances", "single")
+
+    def totals(groups):
+        return {field: sum(g[field] for g in groups) for field in fields}
+
+    def top(groups, field):
+        return sorted(groups, key=lambda g: (-g[field], g["kind"]))[:args.limit]
+
+    for i, view in enumerate(views):
+        view.pop("pose")
+        groups = view.pop("groups")
+        view.update(totals(groups), topCalls=top(groups, "calls"), topTriangles=top(groups, "triangles"))
+        if commit:
+            before = old[i]
+            view["before"] = totals(before)
+            view["delta"] = {field: view[field] - view["before"][field] for field in fields}
+            previous = {g["kind"]: g for g in before}
+            growth = [dict(kind=g["kind"], **{
+                key: g[key] - previous.get(g["kind"], {}).get(key, 0) for key in fields
+            }) for g in groups]
+            view["extraCalls"] = top([g for g in growth if g["calls"] > 0], "calls")
+            view["extraTriangles"] = top([g for g in growth if g["triangles"] > 0], "triangles")
+    return dict(**settings, update=now["update"], compare=commit, views=views,
+                scope="Estimated static colour pass. Excludes animation, shadows, post-processing and GPU timing.")
+
+
 def run(args):
     op = args.command
     if op == "archive":
@@ -212,6 +253,8 @@ def run(args):
         return [p[0] for p in live.survey()["places"] if slug(args.filter) in slug(p[0])]
     if args.limit < 1:
         raise ValueError("--limit must be positive")
+    if op == "cost":
+        return cost(args, live)
     if op == "work" and (args.action in ("list", "release") or args.action == "neighbours" and args.name):
         return work(args, None)
     if op == "evidence" and args.query:

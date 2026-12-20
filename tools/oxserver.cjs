@@ -126,6 +126,14 @@ async function dispatch(req){
     const result=await state.page.evaluate(({bounds,source,streets})=>window.ox.parts.windowPlan(bounds,source,streets),req)
     return {...result,update:state.update}
   }
+  if(req.op==='cost'){
+    const state=await load(req.touch?'touch':'render')
+    const views=await state.page.evaluate(async request=>{
+      const {cost}=await import('/tools/oxcost.js')
+      return cost(window.ox,request)
+    },req)
+    return {views,update:state.update}
+  }
   if(req.op!=='lint'&&req.op!=='render')throw Error('Unknown request: '+req.op)
   if(!path.isAbsolute(req.output))throw Error('An absolute output path is required')
   const isLint=req.op==='lint'

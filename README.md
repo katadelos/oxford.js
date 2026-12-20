@@ -236,6 +236,16 @@ Use `building(frame, spec)` for a surveyed range. Give it a stable ID, date, sou
 
 See `src/colleges/balliol.js` for tracery and vaulted passages, `src/districts/central/orielFronts.js` for shops and lodging entrances, `src/districts/west/jerichoCourts.js` for paired houses, and `src/districts/broad/balliolCabStand.js` for a small structure with canted corners.
 
+### Estimate scene cost
+
+```sh
+./oxford cost carfax lloyds-bank market-parade --touch --compare HEAD --limit 3
+```
+
+`cost` reuses the local scene and runs orbit, visibility, detail and batching at each named camera without drawing a frame. It defaults to desktop High at 1152 × 700. Use `--touch` for mobile Performance or `--size W H` to change the viewport. Comparisons use the current camera locations on both revisions. Baseline counts are cached by local commit, camera pose, viewport and device setting. Editing the estimator invalidates these counts.
+
+Each view ranks geometry by estimated colour calls and triangles. `single` counts calls with one instance. `largest` shows heavy individual batches, with `sampleAt` giving a representative grid position where available. Batches can span several buildings. These CPU estimates omit moving actors, shadow passes, final transparency merging and post-processing. Measure frame time on the target device.
+
 ## Earth references
 
 `tools/earth.py` renders present-day Oxford from live Google Earth tiles. It uses the included terrain for aim height. It needs network access, Python 3.10+, Pillow 10.1+, PROJ (`cs2cs`), a C++17 compiler (`c++`) and `pkg-config` with development files for libcurl and libjpeg-turbo 3. On macOS with Command Line Tools, install the native dependencies with `brew install proj pkg-config jpeg-turbo`.

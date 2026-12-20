@@ -164,6 +164,27 @@ class Session:
                 if self.commit:
                     self.request("stop")
 
+    def cost_baseline(self, poses, **settings):
+        # A revision's scene is immutable. Keep only the group counts so
+        # repeated comparisons don't need a second browser or a live GPU.
+        if not self.commit:
+            raise ValueError("A cost baseline needs a local revision")
+        path = self.cache / "cost.json"
+        version = [(TOOLS / name).stat().st_mtime_ns for name in ("oxcost.js", "oxhook.cjs", "oxserver.cjs")]
+        keys = [json.dumps([settings, pose], sort_keys=True) for pose in poses]
+        with lock(self.cache / "cost.lock"):
+            saved = json.loads(path.read_text()) if path.exists() else {}
+            groups = saved["groups"] if saved.get("version") == version else {}
+            missing = {k: p for k, p in zip(keys, poses) if k not in groups}
+            if missing:
+                previous = self.command("cost", views=list(missing.values()), limit=0, **settings)
+                for key, view in zip(missing, previous["views"], strict=True):
+                    groups[key] = view["groups"]
+                pending = path.with_suffix(".tmp")
+                pending.write_text(json.dumps(dict(version=version, groups=groups)))
+                pending.replace(path)
+            return [groups[k] for k in keys]
+
     def survey(self, refresh=False, modules=None):
         # Existing survey readers need not wait for an unrelated render.
         # The writer swaps complete files and only then publishes the stamp.

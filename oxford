@@ -29,6 +29,14 @@ def parser():
     p.add_argument("--changed", action="store_true")
     p = commands.add_parser("places", help="list known viewpoints and grid coordinates")
     p.add_argument("filter", nargs="?", default="")
+    p = commands.add_parser("cost", help="estimate visible scene submissions at named cameras without drawing")
+    p.add_argument("names", metavar="PLACE", nargs="*", help="viewpoint names or URL fragments")
+    p.add_argument("--place", "--places", dest="places", nargs="+", action="extend", default=[],
+                   help="additional viewpoints, space or comma separated")
+    p.add_argument("--touch", action="store_true", help="use touch geometry and detail settings")
+    p.add_argument("--compare", metavar="REV", help="compare cameras with a local git revision or a building with previous")
+    p.add_argument("--limit", type=int, default=5, help="number of geometry groups per ranking")
+    p.add_argument("--size", type=int, nargs=2, default=[1152, 700], metavar=("W", "H"), help="viewport in pixels")
     for op, summary in {
         "iterate": "fast footprint score and changes since the last pass in this window",
         "survey": "inventory, coverage, reference notes and issues",

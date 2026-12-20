@@ -16,8 +16,16 @@ module.exports=function hook(source,survey,agent=survey){
     }
     source=source.replace('let streetSolids=', 'const roots=scene.children.slice();let streetSolids=')
       .replace(train,'').replace(marker,train+';scene.children=roots;'+marker)
+  }else{
+    // The paused crowd and trains have not been posed for a destination.
+    // Keep door batches registered by life() and colour streams subsequently
+    // allocated by sceneDetail. Only omit the moving roots from cost queries.
+    source=source.replace('let streetSolids=', 'const lifeAt=scene.children.length;let streetSolids=')
+      .replace('const clearField=', 'const movingRoots=scene.children.slice(lifeAt).filter(o=>!o.bindInstances);const clearField=')
+      .replace('const ship=airship(', 'const vehiclesAt=scene.children.length;const ship=airship(')
   }
   const api=survey?(agent?'parts:oxParts,':'')+'lint:review.survey(scene,walkingRoutes(),places,elevation)':
-    'T,scene,renderer,updateDetail,shadows,vegetation,flow,air,patron,deposits,display,shadowView'
+    'T,scene,renderer,updateDetail,shadows,vegetation,flow,air,patron,deposits,display,shadowView,camera,nav,anchorFor,'+
+    'moving:new Set([...movingRoots,...scene.children.slice(vehiclesAt)])'
   return source.replace(marker,'globalThis.ox={places,world,grid,angle,elevation,'+api+'};await new Promise(()=>{});\n'+marker)
 }
