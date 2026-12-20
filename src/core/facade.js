@@ -2,6 +2,9 @@
 // Cut openings before batching so reveals cast shadows and the same geometry
 // is visible from the side, at night and in reflections.
 export const facingDepth=.16
+// Untagged shop panes can have the same paint as the wall and posts.
+// Allow a shallow glazing box, excluding the cut masonry facing.
+export const maxGlazingDepth=.121
 
 export function facade(s,w,top,base,material){
   const openings=[]

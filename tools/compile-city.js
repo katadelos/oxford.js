@@ -277,6 +277,11 @@ function attribute(a,index=false){
 }
 let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage()
 const geometry=catalogue(g=>{
+  // The window workshop already describes every vertex in these profiles.
+  if(g.userData.joinery){
+    shapes.push({joinery:g.userData.joinery})
+    return
+  }
   if(!g.boundingSphere)g.computeBoundingSphere()
   const attributes={}
   for(const [name,a] of Object.entries(g.attributes))attributes[name]=attribute(a)

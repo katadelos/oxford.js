@@ -29,6 +29,9 @@ export function daylight(scene,air,renderer,staged,initial){
   `
   const location=`
     varying vec3 site;
+    #ifdef PANE
+      varying vec3 vPane;
+    #endif
     #ifndef LEVEL
       varying float clearance;
     #endif
@@ -52,6 +55,9 @@ export function daylight(scene,air,renderer,staged,initial){
       localPoint.xyz=(instanceMatrix*localPoint).xyz;
     #endif
     site=(modelMatrix*localPoint).xyz;
+    #ifdef PANE
+      vPane=vec3(uv,fract(dot(instanceMatrix[3].xyz,vec3(.173,.137,.341))));
+    #endif
     #ifdef GROWTH
       bendStems(site,transformed.y,instanceMatrix[1].y);
     #endif
@@ -213,25 +219,66 @@ export function daylight(scene,air,renderer,staged,initial){
   `
   const finish=`
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
-      if(exterior && face.y<.15 && c.b>c.r*1.09 && c.g>=c.r && c.r<.09 && survey.y>1.){
+      #if defined(RESOLVE)
+        bool glazed=colour.a==.5;
+        vec3 pane=facet.xyz;
+      #elif defined(PANE)
+        bool glazed=true;
+        vec3 pane=vPane;
+      #else
+        bool glazed=false;
+        vec3 pane=vec3(0.);
+      #endif
+      float came=0.;
+      #if defined(BOX) || defined(RESOLVE)
+        bool plate=fabric==-.25&&face.y<.15&&survey.y>.48;
+      #else
+        bool plate=false;
+      #endif
+      if(glazed||plate){
         vec3 eye=normalize(cameraPosition-site);
         float angle=abs(dot(eye,outward));
-        vec3 ray=reflect(-eye,outward);
+        // Uneven sheet glass has a slight draw and a different tilt in
+        // each light. Broader plate shopfronts have a quieter reflection.
+        vec2 along=vec2(outward.z,-outward.x);
+        vec2 coord=glazed?pane.xy:uvM;
+        if(glazed&&pane.x<0.){
+          coord.x=(-1.-pane.x)*3.;
+          vec2 edge=.5-abs(fract(coord)-.5);
+          vec2 filterSize=max(texel*vec2(2.1,1.2),vec2(.002));
+          vec2 lead=(1.-smoothstep(-filterSize,filterSize,edge-.018))*min(.024/filterSize,vec2(1.));
+          came=max(lead.x,lead.y);
+        }
+        float cut=glazed?grain(floor(coord)+floor(pane.z*256.)):.5;
+        vec2 q=coord+vec2(cut*7.,pane.z*31.);
+        float draw=mottled(q*vec2(8.,1.7))-.5;
+        vec2 wave=vec2(draw,mottled(q*vec2(2.2,5.))-.5);
+        vec2 slope=(wave*.014+vec2(.023,-.014)*(cut-.5))*(glazed?1.:.52)*distanceFade;
+        vec3 ray=reflect(-eye,normalize(outward+vec3(along.x*slope.x,slope.y,along.y*slope.x)));
         // The opposite eaves break the skyline. A second, recessed plane
         // gives the room behind the sash a different parallax from the sky.
         float bearing=atan(ray.x,ray.z)*3.;
-        float skyline=.24+.18*grain(vec2(floor(bearing*2.),0.))+.09*step(.92,fract(bearing*4.));
+        vec2 roof=vec2(floor(bearing*2.),0.);
+        float tone=mix(grain(roof-vec2(1.,0.)),grain(roof),smoothstep(0.,.085,fract(bearing*2.)));
+        float stack=1.-smoothstep(.065,.12,abs(fract(bearing*2.)-(.2+.6*tone)));
+        float skyline=.24+.18*tone+.055*stack;
         float sky=smoothstep(skyline-.025,skyline+.025,ray.y);
-        vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*grain(vec2(floor(bearing*2.),1.))),skyLight,sky);
+        vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),skyLight,sky);
         reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
-        vec2 room=uvM+vec2(dot(eye.xz,vec2(outward.z,-outward.x)),eye.y)*1.6/max(.32,angle);
+        vec2 room=uvM+vec2(dot(eye.xz,along),eye.y)*1.6/max(.32,angle)+wave*.058;
         float strip=step(.93,fract(room.x*.63));
         float blind=smoothstep(.41,.47,fract(room.y*.31));
         float lamp=grain(floor(room*vec2(.31,.31)));
         vec3 inside=mix(vec3(.013,.018,.019),vec3(.14,.089,.043),lamp*blind)*(1.-strip*.82);
         inside*=1.-.92*night;
         reflected*=1.-.89*night*(1.-sky);
-        outgoingLight=mix(inside,reflected,.14+.44*pow(1.-angle,2.))+.27*outgoingLight;
+        float sheen=.16+.47*pow(1.-angle,2.)+.12*(cut-.5)+.06*draw;
+        outgoingLight=mix(inside,reflected,sheen)+.24*outgoingLight;
+        outgoingLight*=mix(vec3(.86,.93,.89),vec3(1.12,1.04,1.07),cut);
+        if(glazed){
+          vec2 margin=.5-abs(fract(coord)-.5);
+          outgoingLight*=1.-.26*distanceFade*(1.-smoothstep(.0,.084,min(margin.x,margin.y)));
+        }
       }
       if(exterior && face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
         vec3 gaze=normalize(cameraPosition-site);
@@ -296,6 +343,9 @@ export function daylight(scene,air,renderer,staged,initial){
         }
       #endif
     }
+    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
+      outgoingLight=mix(outgoingLight,vec3(.027,.024,.02)*(.12+skyLight),came);
+    #endif
     #ifdef FIXTURES
       if(vFixture< -1.5)outgoingLight+=(.36+.62*dusk)*shimmer(windTime);
     #endif
@@ -359,7 +409,7 @@ export function daylight(scene,air,renderer,staged,initial){
       }
       o.customDepthMaterial=cutouts.get(o.material)
     }else o.customDepthMaterial=o.userData.level?levelDepth:depth
-    if(o.material.defines?.BOX&&o.userData.level&&o.userData.levels){
+    if(o.material.defines?.BOX&&o.geometry.type!=='Spandrel'&&o.userData.level&&o.userData.levels){
       o.onBeforeRender=boxFaces
       o.onAfterRender=allFaces
     }

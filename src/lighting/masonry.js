@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
+import {maxGlazingDepth} from '../core/facade.js'
 import {heightAt} from '../landscape/terrain.js'
 
 // Project the undersides of sills, string courses and eaves into a small
@@ -69,7 +70,7 @@ export function wallDeposits(air){
     const next=new Map()
     bytes.fill(0)
     nearby(x,z,35,mesh=>{
-      if(!mesh.material.defines?.BOX)return
+      if(!mesh.material.defines?.BOX&&mesh.geometry.type!=='WindowSill')return
       if(!mesh.userData.levels||!mesh.instanceMatrix.array.length)return
       const parts=ledges(mesh)
       next.set(mesh,parts)
@@ -82,6 +83,7 @@ export function wallDeposits(air){
   return {update,invalidate}
 }
 
+// Positive values identify masonry, -.25 is thin shop and custom glazing.
 // Explicit workshop walls carry their bond. For unlabelled boxes consider
 // only broad upright faces, keeping narrow surrounds and painted wood clear.
 export const wallVertex=`
@@ -96,6 +98,8 @@ export const wallVertex=`
         if(tint.r>.216&&tint.g<tint.r*.54&&tint.b<tint.g*.87)vWall=2.;
         else if(tint.r>.235&&tint.g>tint.r*.54&&tint.g<tint.r*.94&&tint.b<tint.g*.88)
           vWall=tint.r>.65&&tint.g>tint.r*.82?4.:1.;
+        else if(tint.r<.09&&tint.g>=tint.r&&tint.b>1.09*tint.r&&spanX>=.29&&spanX<=14.&&
+          abs(basis[1].y)>=.48&&abs(basis[1].y)<=6.&&length(basis*objectNormal)<=${maxGlazingDepth})vWall=-.25;
       }
     #endif
   #endif

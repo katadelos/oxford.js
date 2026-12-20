@@ -13,6 +13,9 @@ const capture=`
   #include <map_pars_fragment>
   #include <normal_pars_fragment>
   varying vec3 site;
+  #ifdef PANE
+    varying vec3 vPane;
+  #endif
   #ifdef BOX
     varying float vWall;
   #endif
@@ -50,6 +53,9 @@ const capture=`
       gl_FragColor=vec4(vColor,-1.);
     #elif defined(ACTOR)
       gl_FragColor=vec4(vColor,0.);
+    #elif defined(PANE)
+      gl_FragColor=vec4(vColor,.5);
+      faceData.xyz=vPane;
     #elif defined(BOX)
       float wall=abs(outward.y)<.23?vWall:0.;
       gl_FragColor=vec4(vColor,1.+wall);
@@ -116,7 +122,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         float vFixture=axes.w;
         vec3 normal=normalize(axes.xyz);
         vec3 axis=inverseTransformDirection(normal,viewMatrix);
-        vec3 outward=colour.a>1.?axis:normalize(facet.xyz);
+        vec3 outward=colour.a>1.||colour.a==.5?axis:normalize(facet.xyz);
         DirectionalLightShadow sun=directionalLightShadows[0];
         vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(site+axis*sun.shadowNormalBias,1.);
         ${relief}

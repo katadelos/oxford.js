@@ -25,12 +25,15 @@ function skin(box,f,depth,offset=0){
   })
 }
 
-export function windowJoinery(box,parent){
+export function windowJoinery(box,parent,fitWindow){
   const doors=[]
   function door(x,y,z,w,h,d,color,a){
     doors.push({x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)})
   }
   const walls=[],panes=[],backs=[],bars=[]
+  function window(x,y,z,w,h,color,a){
+    panes.push({x,y,z,w,h,d:.06,color,a,c:Math.cos(a),s:Math.sin(a),fitted:true})
+  }
   function collect(x,y,z,w,h,d,color,a,glazed){
     if(w<=.3&&d>=.29&&w<d){[w,d]=[d,w];a+=Math.PI/2}
     if(w>=.34&&d>=.34&&h>=.65){
@@ -39,7 +42,8 @@ export function windowJoinery(box,parent){
       const part={x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)}
       if(glazed&&d<=.2&&w<=14&&h<=6)panes.push(part)
       else backs.push(part)
-    }else if(d<=.2&&Math.min(w,h)<=.16&&Math.max(w,h)>=.25){
+    }else if(d<=.2&&Math.min(w,h)<=.16&&Math.max(w,h)>=.25||
+      h>=.075&&h<=.21&&w>=.63&&w<=5.5&&d>.2&&d<=.54){
       bars.push({x,y,z,w,h,d,color,a})
     }else return false
     return true
@@ -92,17 +96,22 @@ export function windowJoinery(box,parent){
     doors.length=0
     for(const p of panes){
       if(++processed%128===0)yield
+      if(p.fitted&&p.color.depth<0)continue
       let best=.31,face,u,v,gap
       for(const f of faces.at(p.x,p.z)??[]){
         if(Math.abs(f.c*p.c+f.s*p.s)<.99999)continue
         const [x,y,z]=local(f,p)
-        if(z<-.5*p.d-.006||Math.abs(z)>=best||
+        if(z<(p.fitted?-.115:-.5*p.d-.006)||Math.abs(z)>=best||
           Math.abs(x)+p.w/2>f.w/2+.001||Math.abs(y)+p.h/2>f.h/2+.001)continue
         face=f;best=Math.abs(z);u=x;v=y;gap=z
       }
       if(face){
         opening(face,p,u,v)
         p.c=face.c;p.s=face.s
+        if(p.fitted){
+          p.a=face.a
+          p.stone=face.color.tint??face.color
+        }
         p.shift=-.12-gap
         indexFace(windows,p)
       }
@@ -110,7 +119,7 @@ export function windowJoinery(box,parent){
     for(const b of backs){
       if(++processed%128===0)yield
       // Solid surrounds originally filled the whole opening. Retain just
-      // the perimeter, at its original depth and in its original material.
+      // the perimeter. A thin lining leaves the reveal visible.
       for(const p of windows.at(b.x,b.z)??[]){
         if(Math.abs(b.c*p.c+b.s*p.s)<.99999)continue
         const [x,y,z]=local(b,p)
@@ -118,19 +127,39 @@ export function windowJoinery(box,parent){
           Math.abs(y)+p.h/2>b.h/2+.002)continue
         opening(b,p,x,y)
       }
-      if(b.cuts)skin(box,b,b.d)
+      if(b.cuts)skin(box,b,Math.min(.135,b.d))
       else draw(b)
     }
     for(const b of bars){
       if(++processed%128===0)yield
       for(const p of windows.at(b.x,b.z)??[]){
         const [x,y,z]=local(p,b)
-        if(z<-.03||z>.18||Math.abs(y)+b.h/2>p.h/2+.035)continue
         const alignment=Math.abs(p.c*Math.cos(b.a)+p.s*Math.sin(b.a))
+        // Individually drawn windows often have a projecting slab below
+        // the light. Match the sill to one opening, never a continuous
+        // string course, bay floor or shop counter.
+        if(!p.fitted&&alignment>.99999&&Math.abs(x)<.035&&z>-.2&&z<.18&&
+          b.d>.2&&b.w>=p.w+.09&&b.w<=p.w+.58&&Math.abs(y+(p.h+b.h)/2)<.078){
+          b.w=Math.min(b.w,p.w+.19)
+          b.h=Math.min(b.h,.083)
+          b.d=.21
+          b.y=p.y-(p.h+b.h)/2
+          b.x=p.x+p.s*(p.shift+.088)
+          b.z=p.z+p.c*(p.shift+.088)
+          break
+        }
+        if(p.fitted||b.d>.2||z<-.03||z>.18||Math.abs(y)+b.h/2>p.h/2+.035)continue
         // A vertical bar may have its thin axis along either local axis.
         if(alignment<.99999&&(alignment>.00001||b.w>.2))continue
         const width=alignment>.5?b.w:b.d
         if(Math.abs(x)+width/2>p.w/2+.035)continue
+        // Keep small putty bars with the glass on compact builds. A stone
+        // mullion keeps its full section and stands forward of the cames.
+        if(Math.min(b.w,b.h)<=.058&&b.d<.09&&typeof b.color==='string'){
+          if(b.h>b.w)b.w=Math.min(b.w,.026)
+          else b.h=Math.min(b.h,.026)
+          b.color={ornament:b.color}
+        }
         const shift=p.shift+.017-p.d/2
         b.x+=p.s*shift;b.z+=p.c*shift
         break
@@ -139,6 +168,13 @@ export function windowJoinery(box,parent){
     }
     for(const p of panes){
       if(++processed%128===0)yield
+      if(p.fitted){
+        if(p.shift!==undefined){
+          p.x+=p.s*(p.shift+.12);p.z+=p.c*(p.shift+.12)
+        }
+        fitWindow(p,p.shift!==undefined||p.color.depth<0)
+        continue
+      }
       if(p.shift!==undefined){
         p.x+=p.s*(p.shift-.017);p.z+=p.c*(p.shift-.017)
         p.d=.034
@@ -173,5 +209,5 @@ export function windowJoinery(box,parent){
     }
     walls.length=panes.length=backs.length=bars.length=0
   }
-  return {collect,door,finish}
+  return {collect,door,window,finish}
 }

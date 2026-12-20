@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {AffineInstances} from './scene.js'
+import {windowShape} from './windowShapes.js'
 import {restoreTexture} from './lazyTextures.js'
 import {restoreCity,restoreHerds} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
@@ -97,6 +98,13 @@ export function cityArchive(url,download){
         }
         for(const m of r.paints)paints.push(paint(m,textures))
         for(const g of r.shapes){
+          if(g.joinery){
+            const shape=windowShape(g.joinery,g.joinery.part)
+            shape.computeBoundingSphere()
+            shapes.push(shape)
+            if(shapes.length%16===0)yield
+            continue
+          }
           const shape=new T.BufferGeometry()
           shape.type=g.type
           shape.parameters=g.parameters

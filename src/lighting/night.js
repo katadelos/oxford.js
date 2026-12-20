@@ -1,6 +1,7 @@
 import {shadowShader} from './lampShadows.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
+import {maxGlazingDepth} from '../core/facade.js'
 import {heightAt} from '../landscape/terrain.js'
 
 // Shared by the glass, its halo and the coloured pool on nearby surfaces.
@@ -73,6 +74,8 @@ const lit=new T.MeshLambertMaterial()
 lit.defines={FIXTURES:1}
 const litBox=new T.MeshLambertMaterial()
 litBox.defines={FIXTURES:1,BOX:1}
+const litPane=new T.MeshLambertMaterial()
+litPane.defines={FIXTURES:1,PANE:1}
 export function attachFixtures(mesh,fixtures){
   // The base shape is shared across districts. Only the window
   // intensities belong to this batch.
@@ -82,7 +85,7 @@ export function attachFixtures(mesh,fixtures){
   for(const key in shape.attributes)mesh.geometry.setAttribute(key,shape.attributes[key])
   mesh.geometry.boundingSphere=shape.boundingSphere
   mesh.geometry.setAttribute('fixture',new T.InstancedBufferAttribute(fixtures,1))
-  mesh.material=shape.type==='BoxGeometry'?litBox:lit
+  mesh.material=shape.type==='BoxGeometry'?litBox:shape.type==='WindowGlass'?litPane:lit
 }
 
 export function lightPlan(assign=attachFixtures){
@@ -134,12 +137,13 @@ export function lightPlan(assign=attachFixtures){
     }
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
     const {source,level,shimmer}=mesh.userData
-    if(!source&&mesh.geometry.type!=='BoxGeometry')return
+    const pane=mesh.geometry.type==='WindowGlass'
+    if(!source&&!pane&&mesh.geometry.type!=='BoxGeometry')return
     let fixtures
     const colors=mesh.instanceColor
     for(let i=0;i<mesh.count;i++){
       // Match the thin blue-grey glazing used by the masonry shader.
-      if(!source){
+      if(!source&&!pane){
         const r=colors.getX(i),g=colors.getY(i),b=colors.getZ(i)
         if(r>.09||g<r||b<=1.09*r)continue
       }
@@ -156,7 +160,8 @@ export function lightPlan(assign=attachFixtures){
       }else{
         const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
         const width=Math.max(w,d)
-        if(h<.85||Math.min(w,d)>.2||width<.35||width>14||m[5]<.62||m[5]>4.8)continue
+        if(!pane&&!source&&Math.min(w,d)>maxGlazingDepth)continue
+        if(h<.85||width<.35||width>14||m[5]<.62||m[5]>4.8)continue
         // Group adjacent panes by room, independent of the viewer's position.
         const seed=Math.sin(Math.floor(x/3)*73.7+Math.floor(z/3)*19.1+Math.floor(h/3)*43.3)*1463.51
         const roll=seed-Math.floor(seed)

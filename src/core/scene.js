@@ -1,4 +1,6 @@
 import {windowJoinery} from './reveals.js'
+import {maxGlazingDepth} from './facade.js'
+import {sillShape,windowShape} from './windowShapes.js'
 import {lazyTexture} from './lazyTextures.js'
 import {spatialIndex,rectangleAt} from './spatial.js'
 import {mobile} from './device.js'
@@ -119,7 +121,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function batch(key,geometry,transform,color){
     const m=transform.elements,x=m[12],z=m[14]
     const source=color?.gas?'gas':color?.display?'display':''
-    const bandIndex=detail(m)
+    const bandIndex=key.startsWith('frame/')?6:key.startsWith('spandrel/')?5:detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(compact&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
     const fabric=color?.fabric
@@ -162,10 +164,28 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     }
     batch(key,geometry,matrix,color)
   }
-  const joinery=architecture?windowJoinery(solid,scene):null
+  function fitWindow({x,y,z,a,s,c,w,h,color,stone},recessed){
+    const {kind,glass,trim,sill,lights,rows,bars,depth,rise}=color
+    const style=[kind,lights,rows,bars,rise].join('/')
+    // Only stand proud where no masonry leaf could take a cut, e.g. a
+    // thin bay return. Keep all parts in the same plane in that case.
+    const offset=recessed?0:.14+Math.max(0,depth??0)
+    place('glass/'+style,()=>windowShape(color,'glass'),x+s*offset,y,z+c*offset,w,h,.16,glass,a)
+    place('frame/'+style,()=>windowShape(color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,trim,a)
+    if(recessed&&(rise||kind==='segmental'))
+      place('spandrel/'+kind+'/'+rise,()=>windowShape(color,'spandrel'),x,y,z,w,h,.16,stone??sill,a)
+    const lip=recessed?-.034:offset-.07
+    place('sill',sillShape,x+s*lip,y-h/2-.033,z+c*lip,w+.147,.074,.209,sill,a)
+  }
+  const joinery=architecture?windowJoinery(solid,scene,fitWindow):null
   function box(x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Explicitly cut windows already have a reveal. Custom glass can
     // opt into the same cut even when tinted outside the daylight palette.
+    if(color?.window){
+      const spec=color.window,a=ry+(spec.side<0?Math.PI:0)
+      if(joinery)return joinery.window(x,y,z,w,h,spec,a)
+      return fitWindow({x,y,z,w,h,color:spec,a,c:Math.cos(a),s:Math.sin(a)},spec.depth<0)
+    }
     if(color?.door){
       if(joinery)return joinery.door(x,y,z,w,h,d,color,ry)
       return solid(x,y,z,w,h,d,color.door,ry)
@@ -174,7 +194,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const tint=color?.glass??color
     if(joinery&&!rx&&!rz&&!color?.gas&&!color?.ornament){
       let glazed=color?.glass||color?.display
-      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=.2&&!color?.fabric){
+      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=maxGlazingDepth&&!color?.fabric){
         const c=colour(color)
         glazed=c.r<.09&&c.g>=c.r&&c.b>1.09*c.r
       }
@@ -289,11 +309,14 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       }
       globes.clear()
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
+      const glassMaterial=new T.MeshLambertMaterial()
+      glassMaterial.defines={PANE:1}
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
       let processed=0
       for(const {geometry,fabric,source,shimmer,fittings,bands,count} of batches.values()){
-        const mesh=new Instances(geometry,fabric||(geometry.type==='BoxGeometry'?boxMaterial:mat),count)
+        const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
+        const mesh=new Instances(geometry,fabric||(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:mat),count)
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true
