@@ -1,3 +1,4 @@
+import {placed} from '../../core/placement.js'
 import {recordFlag} from '../../survey/streetProfile.js'
 import {site} from '../../core/site.js'
 import {world,angle} from '../../survey/southRoads.js'
@@ -12,10 +13,11 @@ export function flags(s,p,q,width){
     s.box(x,-.055,z,d/n-.013,.25,width,['#b6aa95','#cabda4','#b8ab91','#b9b09e','#c4b596'][i%5],yaw)
   }
 }
-export function lamp(p){
-  const s=site(0,0,...p)
-  s.cyl(0,.16,0,.143,.21,1.06,iron)
-  s.cyl(0,1.95,0,.057,.092,2.82,iron)
+export function lamp(p,lift=0,post=iron){
+  const base=site(0,0,...p)
+  const s=lift?placed(base,0,0,0,lift):base
+  s.cyl(0,.16,0,.143,.21,1.06,post)
+  s.cyl(0,1.95,0,.057,.092,2.82,post)
   for(const h of [.73,.86,2.81,3.28])s.cyl(0,h,0,.13,.13,.088,iron)
   s.cyl(0,3.62,0,.308,.19,.64,{gas:'#e3dabc'},4)
   for(let k=0;k<4;k++){

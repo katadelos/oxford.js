@@ -27,8 +27,9 @@ import {crawleyDeck} from './districts/north/crawleyMill.js'
 import {coggesDeck} from './districts/north/coggesRiver.js'
 import {gradeDuckRoad,duckRoadDeck} from './districts/north/duckRoad.js'
 import {duckMillDeck} from './districts/north/ducklington.js'
+import {gradeMarket,marketDeck} from './districts/north/witneyHill.js'
 import {gradeWitneyStation,stationDeck} from './districts/north/witneyStation.js'
-import {witneyDeck} from './districts/north/witneyBridge.js'
+import {gradeBridge,witneyDeck} from './districts/north/witneyBridge.js'
 import {blenheimSteps} from './districts/north/blenheimPalace.js'
 import {blenheimDeck} from './districts/north/blenheimPark.js'
 import {troutDeck} from './districts/north/godstow.js'
@@ -176,6 +177,8 @@ if(import.meta.prebuilt){
   plots=plotIndex()
   lighting=await towns.start(start,scene,s,plots,outer)
 }else{
+  gradeMarket()
+  gradeBridge()
   gradeWitneyStation()
   gradeDuckRoad()
   if(localWindrush){
@@ -411,7 +414,7 @@ function elevation(x,z){
   if(b< -500){
     const deck=northDeck(a,b)??westDeck(a,b)??hanboroughDeck(a,b)??villageStationDeck(a,b)
       ??minsterLovellDeck(a,b)??windrushCrossing(a,b)??burfordDeck(a,b)??crawleyDeck(a,b)??coggesDeck(a,b)
-      ??duckRoadDeck(a,b)??stationDeck(a,b)??duckMillDeck(a,b)??witneyDeck(a,b)??blenheimSteps(a,b)
+      ??marketDeck(a,b)??duckRoadDeck(a,b)??stationDeck(a,b)??duckMillDeck(a,b)??witneyDeck(a,b)??blenheimSteps(a,b)
       ??blenheimDeck(a,b)??troutDeck(a,b)??wolvercotDeck(a,b)??crossingDeck(a,b)??kidlingtonStationDeck(a,b)??thruppDeck(a,b)
     if(deck!==null)return deck
   }

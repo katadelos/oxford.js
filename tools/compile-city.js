@@ -4,6 +4,8 @@ import {workshop} from '../src/core/scene.js'
 import {captureCity} from '../src/core/cityState.js'
 import {mobile} from '../src/core/device.js'
 import {gradeDuckRoad} from '../src/districts/north/duckRoad.js'
+import {gradeMarket} from '../src/districts/north/witneyHill.js'
+import {gradeBridge} from '../src/districts/north/witneyBridge.js'
 import {gradeWitneyStation} from '../src/districts/north/witneyStation.js'
 import {lightPlan} from '../src/lighting/night.js'
 import {farmland} from '../src/landscape/fields.js'
@@ -86,6 +88,8 @@ if(mobile){
   const {field,valley}=surveyGrid()
   initialRelief=post('/survey/relief',new Blob([field,valley]))
 }
+gradeMarket()
+gradeBridge()
 gradeWitneyStation()
 gradeDuckRoad()
 buildWindrush(windrush)
