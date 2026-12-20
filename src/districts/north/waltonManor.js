@@ -226,7 +226,7 @@ function terrace(s){
     const yard=33-j*1.43
     garden.box(.26,-.04,-9-yard/2,.92,.16,yard,'#b8a586')
     garden.box(-1.1,-.06,-14-yard/2,1.81,.2,yard-12,'#7b7644')
-    if(j%2===0)tree(s,...p.point(1.48,-yard-5),5+j*.61)
+    if(j%2===0)tree(s,...p.survey(1.48,-yard-5),5+j*.61)
     p.box(-w/2,.54,-9-yard/2,.21,2.24,yard,brick)
     p.box(0,.54,-9-yard,w+.17,2.24,.25,brick)
   }

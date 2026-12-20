@@ -113,8 +113,8 @@ function terrace(g,a,b,A,B,n,d,h,style,c,setback,yard){
   const r=rolfe?4.067:style==='gable'?3.14:2.32
   const back=shell(f,d,h,r,c,rolfe||style==='gable'?tile:slate)
   const bearing=Math.atan2(B-b,A-a)
-  if(setback>1)surface(g,...f.point(0,setback/2),f.w,setback,bearing,.034,'#aa9b78')
-  if(yard>1)surface(g,...f.point(0,-d-yard*.5),f.w,yard,bearing,.034,'#868953')
+  if(setback>1)surface(g,...f.survey(0,setback/2),f.w,setback,bearing,.034,'#aa9b78')
+  if(yard>1)surface(g,...f.survey(0,-d-yard*.5),f.w,yard,bearing,.034,'#868953')
   for(let i=0;i<n;i++){
     const x=w*(i+.5-n/2),p=face(f,x,0),rear=face(back,-x,0),k=i%2?-1:1
     front(p,w,i,h,style,c)
@@ -152,13 +152,13 @@ function terrace(g,a,b,A,B,n,d,h,style,c,setback,yard){
         // continuing to the kitchen garden. Earth shows the deep belt
         // of vegetation inaccessible from the Kingston Road frontage.
         const seed=Math.round(Math.abs(a+b+i))
-        surface(g,...p.point(-k*w*.239,-d-yard*.43),.67,yard*.86,bearing,.041,'#af9a7e')
+        surface(g,...p.survey(-k*w*.239,-d-yard*.43),.67,yard*.86,bearing,.041,'#af9a7e')
         if(yard>12){
-          for(const t of [.32,.54])surface(g,...p.point(k*w*.19,-d-3-(yard-4)*t),
+          for(const t of [.32,.54])surface(g,...p.survey(k*w*.19,-d-3-(yard-4)*t),
             w*.426,(yard-4)*.197,bearing,.043,seed%4?'#716046':'#697044')
-          if(seed%3!==1)tree(g,...world(...p.point(k*w*.22,-d-yard*.72)),5.81+seed%6)
-          if(yard>20&&seed%2===1)tree(g,...world(...p.point(-k*w*.28,-d-yard*.56)),4.28+seed%4)
-        }else if(seed%3===1)tree(g,...world(...p.point(0,-d-yard*.61)),4.03+seed%3)
+          if(seed%3!==1)tree(g,...world(...p.survey(k*w*.22,-d-yard*.72)),5.81+seed%6)
+          if(yard>20&&seed%2===1)tree(g,...world(...p.survey(-k*w*.28,-d-yard*.56)),4.28+seed%4)
+        }else if(seed%3===1)tree(g,...world(...p.survey(0,-d-yard*.61)),4.03+seed%3)
       }
     }
     if(yard>9){
@@ -174,7 +174,7 @@ function terrace(g,a,b,A,B,n,d,h,style,c,setback,yard){
     if(setback>1){
       const t=face(p,-k*.727,setback)
       const entry=k*(w/2-.845)
-      surface(g,...p.point(entry,setback/2),1.13,setback,bearing,.047,'#b09d83')
+      surface(g,...p.survey(entry,setback/2),1.13,setback,bearing,.047,'#b09d83')
       for(const sign of sides){
         const a=entry+sign*.666
         if(a>w/2-.01||a< -w/2+.01)continue
@@ -195,9 +195,9 @@ function terrace(g,a,b,A,B,n,d,h,style,c,setback,yard){
       if(setback>2.5){
         p.ball(-k*.723,.679,setback-.64,.91,.826,.575,i%2?'#506039':'#627648')
         if(setback>8){
-          surface(g,...p.point(-k*1.11,setback/2),w*.52,setback-2.12,bearing,.041,'#808756')
-          tree(g,...world(...p.point(-k*1.54,setback*.62)),7.55+i%4)
-        }else if(!rolfe&&i%4===0&&setback>3)tree(g,...world(...p.point(-k*.82,setback-.74)),3.83)
+          surface(g,...p.survey(-k*1.11,setback/2),w*.52,setback-2.12,bearing,.041,'#808756')
+          tree(g,...world(...p.survey(-k*1.54,setback*.62)),7.55+i%4)
+        }else if(!rolfe&&i%4===0&&setback>3)tree(g,...world(...p.survey(-k*.82,setback-.74)),3.83)
       }
     }
   }
