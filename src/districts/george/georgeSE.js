@@ -1,3 +1,4 @@
+import {cornmarketHead} from '../central/cornmarketHead.js'
 import {entrance} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
 import {facade} from '../../core/facade.js'
@@ -98,25 +99,6 @@ export function frontage(p,[x,z],[X,Z]){
     box(u,1.63,.031,width,2.13,.066,'#201d19')
     box(u,.295,.32,width,.72,.66,tint)
     for(const k of sides)box(u+k*width/2,1.59,.35,.068,2.13,.61,tint)
-    if(kind==='cycles'){
-      // HE CC72/02293, caption at Oxford History 36. A roadster
-      // displayed broadside to the glass above the stall board.
-      for(const k of sides){
-        for(let i=0;i<20;i++){
-          const a=i*Math.PI/10
-          box(u+k*.567+.367*Math.cos(a),1.046+.367*Math.sin(a),.401,.124,.039,.042,iron,a+Math.PI/2)
-          if(i<10)box(u+k*.567,1.046,.388,.701,.011,.014,stone,a)
-        }
-      }
-      for(const [x,y,X,Y] of [[-.567,1.046,-.228,1.657],[-.567,1.046,0,1.046],[0,1.046,-.276,1.815],
-        [0,1.046,.411,1.625],[-.228,1.657,.411,1.625],[.567,1.046,.345,1.904]]){
-        box(u+(x+X)/2,(y+Y)/2,.444,Math.hypot(X-x,Y-y),.048,.04,green,Math.atan2(Y-y,X-x))
-      }
-      box(u-.317,1.814,.444,.29,.076,.122,brown)
-      box(u+.453,1.904,.444,.252,.045,.131,cream)
-      cyl(u,1.046,.498,.114,.114,.065,gold,12,Math.PI/2)
-      return
-    }
     const n=Math.max(2,Math.floor(width/.46))
     for(let tier=0;tier<2;tier++){
       const y=.65+tier*.71
@@ -124,13 +106,6 @@ export function frontage(p,[x,z],[X,Z]){
       for(let j=0;j<n;j++){
         const q=u+width*((j+.5)/n-.5),col=[wine,green,buff,blue,cream][(j+tier)%5]
         switch(kind){
-          case 'optician':
-            for(const k of sides){
-              cyl(q+k*.084,y+.17,.396,.082,.082,.057,gold,14,Math.PI/2)
-              cyl(q+k*.084,y+.17,.429,.066,.066,.019,glass,14,Math.PI/2)
-            }
-            box(q,y+.19,.44,.064,.017,.022,gold)
-            break
           case 'grocer':
             if((tier+j)%2){
               cyl(q,y+.213,.36,.179,.179,.404,green,12)
@@ -399,94 +374,7 @@ export function georgeSE(s){
     }
   }
 
-  // c.1910, before the bank. Oxford History, Cornmarket west 33–37,
-  // directory tables and caption to HE CC75/00147. Wilkins's 1907
-  // rebuild at 36 has three plaster gables and two shops. Rudge-Whitworth
-  // at 36A is listed from 1911. Paintwork and displays inferred.
-  let north=[249.64,106.46]
-  for(const [south,depth,h,name,trade,tint] of [
-    [[251.69,113.14],13.16,9.74,'EDWIN SAUNDERS  •  SPECTACLE MAKER','optician',blue],
-    [[253.62,119.43],13.28,9.74,'THOMAS GRUBB  •  CORN MERCHANT','corn',green],
-    [[255.87,126.73],14.19,10.1,'ALDEN & CO.  •  BOOKSELLERS','books',wine],
-    [[259.04,137.06],13.1,9.35,'NORTHGATE TAVERN','ale',brown],
-    [[261.09,143.73],15.12,12.735,'UNDERHILL  •  GROCERS','grocer',green]
-  ]){
-    const p=s.level((south[0]+north[0])/2,(south[1]+north[1])/2)
-    const f=frontage(p,south,north),{box,w,sash,arch}=f
-    const last=trade==='grocer',alden=trade==='books'
-    const tavern=trade==='ale'
-    f.wall(depth,h,alden?2.53:2.76,last||tavern?brick:stone)
-    if(tavern){
-      const joint=f.point(.18,0)
-      frontage(p,south,joint).shop(name,trade,tint,-1.52)
-      frontage(p,joint,north).shop('RUDGE-WHITWORTH','cycles',blue,1.58)
-      f.label('OXFORD BREWERY LTD.',-w*.248,6.647,.413,4.162,.319,brown)
-      for(const k of sides){
-        sash(k*w*.248,5.12,2.42,2.316,3,0,stone)
-        for(const x of [-1.47,1.47])box(k*w*.248+x,5.159,.088,.217,2.71,.286,stone)
-      }
-      box(0,8.112,.04,w,3.073,.231,cream)
-      box(0,6.621,.146,w,.186,.43,stone)
-      for(const j of [-1,0,1]){
-        const x=j*w/3
-        f.triangle(x,9.53,-1.46,w/3,2.158,3.37,cream)
-        for(const k of sides){
-          box(x+k*w/12,10.609,-1.39,Math.hypot(w/6,2.158)+.23,.139,3.57,slate,-k*Math.atan2(2.158,w/6))
-          box(x+k*.725,10.003,.266,.099,.982,.095,stone)
-          box(x+k*w/6,8.168,.22,.084,2.924,.139,iron)
-        }
-        box(x,10.531,.265,.123,1.938,.114,stone)
-        sash(x,8.32,2.58,1.507,5,.151)
-        for(const k of sides)box(x+k*.887,7.226,.221,.139,.472,.284,stone)
-      }
-    }else f.shop(name,trade,tint,w/2-.921,trade==='corn')
-    if(alden){
-      // The Venetian window, asymmetrical outer sash and paired dormers.
-      sash(-w*.32,5.31,1.07,2.31)
-      sash(-w*.32,8.44,1.13,1.64)
-      sash(w*.179,8.44,1.42,1.64)
-      const u=w*.156
-      f.cyl(u,5.95,.112,.676,.676,.16,glass,24,Math.PI/2)
-      sash(u,5.27,1.34,1.96,3)
-      for(const k of sides)sash(u+k*1.163,5.18,.64,1.79,1)
-      arch(u,5.72,.282,1.73,1.34,dark)
-      for(const k of sides){
-        box(k*1.73,h+.714,-1.56,1.73,1.5,3.22,cream)
-        sash(k*1.73,h+.739,1.29,1.036)
-        box(k*1.73,h+1.54,-1.56,1.87,.14,3.44,slate)
-      }
-    }else if(last){
-      // c.1860 brick return at St Michael's Street; the projecting cast
-      // iron lamp is recorded by Oxford History at No. 37 from c.1895.
-      const side=frontage(p,f.point(-w/2,-depth),south)
-      for(const y of [3.74,6.64,9.6,12.62]){
-        box(0,y,.091,w+.07,.167,.354,stone)
-        side.box(0,y,.091,depth,.167,.354,stone)
-      }
-      for(const y of [5.203,8.15,11.14]){
-        for(const j of [-1,0,1]){
-          sash(j*2.015,y,1.173,1.846)
-          if(y<6)arch(j*2.015,6.173,.224,.743,.614,cream)
-        }
-        for(const j of [-5.52,-2.89,.22,4.526])side.sash(j,y,1.06,1.74)
-      }
-      side.shop('UNDERHILL  •  TEAS & PROVISIONS','grocer',green,0)
-      box(-w/2+.11,6.847,1.019,.089,.102,2.163,iron)
-      box(-w/2+.11,6.418,.926,.075,.081,1.916,iron,0,-.461)
-      f.cyl(-w/2+.11,6.461,1.987,.328,.194,.563,cream,6)
-      f.cyl(-w/2+.11,6.864,1.987,.073,.411,.255,iron,6)
-    }else if(!tavern){
-      const n=2
-      for(let i=0;i<n;i++)for(const y of [5.107,8.072])sash(((i+.5)/n-.5)*w,y,1.367,y<6?1.964:1.462)
-    }
-    if(trade==='optician'){
-      const side=frontage(p,north,f.point(w/2,-depth))
-      for(const u of [-4.829,-1.609,1.609,4.829])for(const y of [1.691,5.16,8.142])side.sash(u,y,y<2?2.22:1.405,1.922)
-      side.box(0,3.182,.184,depth,.618,.446,blue)
-      side.label('EDWIN SAUNDERS',0,3.19,.426,5.17,.51,blue)
-    }
-    north=south
-  }
+  cornmarketHead()
   stMichaels(s)
 }
 

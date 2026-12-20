@@ -1,9 +1,10 @@
 import {cornmarketYards} from './cornmarketYards.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
-import {frontage} from '../george/georgeSE.js'
-import {masonry} from '../../architecture/materials.js'
-import {run,face,pitch,sash,opening,arch,pediment,door,stack,sides,pi,iron,cream,oak,slate,pane,gilt,brick} from '../../architecture/range.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {block,elevation,cased,door,sash,opening} from './cornmarket.js'
+import {run,face,pitch,opening as bayLight,arch,pediment,stack,sides,pi,iron,cream,oak,slate,pane,gilt,brick} from '../../architecture/range.js'
 
 // West Cornmarket c.1910. Numbers, frontage surveys (1772) and directory
 // tables throughout: Oxford History / Cornmarket / west, 38–65. Survey
@@ -11,17 +12,6 @@ import {run,face,pitch,sash,opening,arch,pediment,door,stack,sides,pi,iron,cream
 // restored. EA 1m DSM less DTM and Earth L20, 274 184 & 306 266.
 // Colours, stock, lost rear ranges and the precise roof slopes are inferred.
 const pale='#e4d7bd',bath='#d3bd96',buff='#baa381',wine='#672f32',green='#254338',navy='#233544',tile='#764a3d'
-export function shop(f,x,w,name,trade,c,entrance=0,blind=false){
-  frontage(f,[x-w/2,0],[x+w/2,0]).shop(name,trade,c,entrance,blind)
-}
-export function range(f,h,d,c,bond='ashlar'){
-  masonry(f,0,(h-.86)/2,-d/2,f.w,h+.86,d,c,0,bond)
-  f.block(0,-d/2,f.w,d)
-  const back=face(f,0,-d,pi)
-  const n=Math.max(1,Math.floor(f.w/2.84))
-  for(let i=0;i<n;i++)for(let y=h-1.68;y>1;y-=3.08)
-    sash(back,f.w*((i+.5)/n-.5),y,1.06,1.53,2)
-}
 export function gables(f,h,d,n,r,c,roof=slate){
   const w=f.w/n
   for(let i=0;i<n;i++){
@@ -46,7 +36,7 @@ export function balcony(f,x,y,z,w,c=iron){
 export function bay(f,x,y,w,h,c,frame,n=3,depth=.73){
   const b=face(f,x,0),cut=w*.19,span=w-2*cut
   b.box(0,y,depth*.47,span+.04,h+.46,depth*1.06,c)
-  opening(face(b,0,depth),0,y,span-.21,h,n,1,frame)
+  bayLight(face(b,0,depth),0,y,span-.21,h,n,1,frame)
   for(const k of sides){
     const a=k*Math.atan2(depth,cut),len=Math.hypot(cut,depth)
     b.box(k*(span+cut)/2,y,depth/2-.068,len+.064,h+.45,.142,c,a)
@@ -69,15 +59,16 @@ function hanging(f,x,y,text,c){
 
 // Vernon's Plough Inn from Ship Street and the preserved twin pediments
 // at 38. The wider 1925 return is omitted. Single narrow 39 and 40,
-// then two projecting stacks at 41–42 (HE 1047327, 1186051, 1047328).
-function plough(f){
-  range(f,6.37,12.6,pale)
+// then two projecting stacks at 41–42 (HE 1369342, 1186051, 1047328).
+function plough(s){
+  const f=block(s,'cornmarket/38',6.37,12.6,pale,'38, Plough Inn from Ship Street, before 1925',
+    {ends:[1],roof:{rise:2.96}})
   gables(f,6.37,12.6,1,2.96,pale)
   const a=f.w/4
   for(const k of sides){
     const x=k*a
     f.box(x,4.82,.269,2*a,3.36,.673,oak)
-    opening(face(f,x,.604),0,4.92,2*a-.39,2.28,5,3,'#524033')
+    opening(cased(f.model,'jetty-'+k,face(f,x,.604),{width:2*a,base:3.14,top:6.5}),0,4.92,2*a-.39,2.28,5,3,'#524033')
     f.gable(x,6.36,.34,.88,1.34,2*a,oak,pi/2)
     for(const j of sides){
       f.beam(x+j*a,6.36,.871,x,7.72,.871,.171,iron)
@@ -85,13 +76,13 @@ function plough(f){
     }
     f.box(x,6.31,.5,2*a,.207,.92,iron)
     f.box(x,1.62,.116,2*a-.21,3.19,.23,oak)
-    opening(face(f,x,.194),0,1.749,1.87,1.83,4,2,oak)
+    opening(cased(f.model,'bar-'+k,face(f,x,.238),{width:2*a,top:3.18}),0,1.749,1.87,1.83,4,2,oak)
   }
   door(f,0,1.116,2.624)
   f.box(0,3.066,.386,f.w,.673,.942,iron)
   f.sign('THE  PLOUGH',0,3.066,.872,f.w-.718,.521,iron,gilt)
   hanging(f,f.w/2-.24,4.99,'PLOUGH',green)
-  const side=face(f,f.w/2,-6.3,pi/2)
+  const side=f.right
   for(const x of [-4.52,-1.82,1.62,4.74]){
     sash(side,x,4.71,1.46,1.682)
     if(x!==4.74)opening(side,x,1.623,1.61,1.51,3,1,oak)
@@ -102,25 +93,42 @@ function plough(f){
 }
 
 function narrowHouses(next){
-  const bland=next(2.93),watch=next(3.36),mayo=next(7.65)
-  for(const [f,h,d] of [[bland,10.87,11],[watch,11.24,9.87],[mayo,12.29,13]]){
-    range(f,h,d,pale)
-    pitch(f,0,h,-d/2,f.w,d,1.91,slate,pale)
-    f.box(0,h+.213,-.112,f.w,.775,.361,pale)
+  // The listings describe stucco at 39 and stucco over timber frames
+  // at 40 and 41–42. The date of Mayo's restored finish is uncertain.
+  const plaster=material('render',pale)
+  function house(width,id,h,d,source){
+    const f=block(next(width),id,h,d,pale,source,{role:'render',roof:{rise:1.91}})
+    pitch(f,0,h,-d/2,f.w,d,1.91,slate,plaster)
+    f.box(0,h+.213,-.112,f.w,.775,.361,plaster)
     f.box(0,h+.595,-.077,f.w,.123,.497,buff)
     stack(f,f.w/2-.719,h+1.536,-d/2,2,brick)
+    return f
   }
-  shop(bland,0,bland.w,'G. BLAND','umbrellas',wine,.578)
+  const bland=house(2.93,'cornmarket/39',10.87,11,'39, Bland, HE 1369342')
+  const watch=house(3.36,'cornmarket/40',11.24,9.87,'40, Blagrove, HE 1186051')
+  const mayo=house(7.65,'cornmarket/41-42',12.29,13,'41–42, Mayo, HE 1047328')
+  bland.shop({name:'G. BLAND',trade:'umbrellas',tint:wine,entry:1})
   for(const y of [4.86,7.46,9.85])sash(bland,0,y,1.49,1.69,2)
   hanging(bland,.98,4.62,'UMBRELLAS',wine)
-  shop(watch,0,watch.w,'F. BLAGROVE','clock',navy,-.71)
-  bay(watch,0,4.972,2.714,1.753,oak,oak,3,.408)
-  opening(watch,0,7.765,1.974,1.744,3,2,oak)
+  watch.shop({name:'F. BLAGROVE',trade:'clock',tint:navy,entry:-1})
+  // HE 1186051 records two tiers at No.40. Only the lower bay
+  // survives in Oxford History's Snappy Snaps view. Infer the upper
+  // glazing from its eight-over-eight sash. Paint inferred throughout.
+  watch.bay({id:'watch',x:0,width:2.714,projection:.445,frontWidth:1.689,lights:1,
+    columns:4,rows:4,trim:oak,surround:oak,tiers:[{y:4.866,height:1.989},{y:7.765,height:1.744}]})
   opening(watch,0,10.02,1.422,1.042,2,1,oak)
+  // The pair at Mayo's carries on into the parapet
+  // (HE 1047328, Oxford History 41–42 photograph 2026).
   for(const k of sides){
     const x=k*mayo.w/4
-    shop(mayo,x,mayo.w/2,k<0?'WILLIAM MAYO':'WINES & SPIRITS','wine',green,-k*.85)
-    for(const y of [5.116,8.15,10.907])bay(mayo,x,y,2.63,y>10?1.61:1.962,pale,iron,3,.462)
+    mayo.shop({id:mayo.key('shop'),x,width:mayo.w/2,name:k<0?'WILLIAM MAYO':'WINES & SPIRITS',trade:'beer',tint:green,entry:-k})
+    const faces=mayo.bay({id:mayo.key('oriel'),x,width:2.343,frontWidth:1.364,projection:.514,lights:1,columns:3,returnColumns:2,
+      rows:4,trim:iron,surround:pale,tiers:[{y:5.103,height:2.48},{y:8.15,height:1.962},{y:10.907,height:1.61}]})
+    for(const side of faces){
+      side.box(0,12.363,-.069,side.w+.034,1.317,.161,plaster)
+      for(const y of [6.58,12.079,12.871])side.box(0,y,.018,side.w+.077,.148,.19,iron)
+    }
+    mayo.box(x,12.88,.257,1.364,.128,.514,slate)
   }
   mayo.box(0,6.58,.047,mayo.w,.148,.281,iron)
   mayo.cyl(0,7.98,.146,.067,.067,8.94,iron,8)
@@ -129,11 +137,11 @@ function narrowHouses(next){
 // HE CC72/00983 (1911), reproduced at 43 and 44–46: the earlier red
 // terracotta crown and three show windows, since stripped from No.43.
 // The Cadena elevation beyond the pale bay at 44 is less certain.
-function morton(f,annexe,cafe){
+function morton(s,a,c){
+  const f=block(s,'cornmarket/43',12.46,13.8,'#aa4d36','43, HE CC72/00983, 1911',{role:'brick',roof:{rise:2.68}})
   const red='#aa4d36',clay='#bd7250',mould='#d29566',w=f.w/3
-  range(f,11.92,13.8,red,'brick')
-  pitch(f,0,11.92,-6.9,f.w,13.8,2.68,tile,red)
-  shop(f,0,f.w,'43    H. & E. MORTON    43','cloth',wine)
+  pitch(f,0,12.46,-6.9,f.w,13.8,2.68,tile,red)
+  f.shop({name:'H. & E. MORTON',font:'roman',number:'43',trade:'cloth',tint:wine,style:'iron'})
   for(let j=-1;j<=1;j++){
     const x=j*w
     opening(f,x,5.018,w-.378,2.05,2,0,clay)
@@ -162,14 +170,17 @@ function morton(f,annexe,cafe){
   f.ball(0,13.645,.326,.34,.34,.077,red)
   f.cyl(0,14.777,.029,.037,.054,1.68,iron,7)
   stack(f,-2.36,14.046,-6.62,4,red)
-  range(annexe,10.78,14,pale)
+  const annexe=block(a,'cornmarket/44',10.78,14,pale,'44, Morton annexe, HE CC72/00983',{roof:{rise:2.38}})
   pitch(annexe,0,10.78,-7,annexe.w,14,2.38,slate,pale)
-  shop(annexe,0,annexe.w,'H. & E. MORTON','cloth',wine,-.91)
-  for(const y of [5.29,8.604])bay(annexe,0,y,annexe.w-.512,2.29,pale,cream)
+  annexe.shop({name:'H. & E. MORTON',font:'roman',trade:'cloth',tint:wine,entry:-1,style:'iron'})
+  // The pale annexe in Morton's 1911 photograph has a much narrower
+  // bow than the plot. Approximate its curve with three planes.
+  annexe.bay({id:'bow',x:.29,width:2.029,frontWidth:1.113,projection:.381,lights:1,
+    surround:pale,trim:cream,tiers:[{y:5.102,height:2.49},{y:8.604,height:2.29}]})
   annexe.box(0,10.75,.153,annexe.w,.229,.62,cream)
-  range(cafe,11.64,17,bath)
+  const cafe=block(c,'cornmarket/45-46',11.64,17,bath,'45–46, Cadena, HE CC72/00983',{roof:{rise:2.64}})
   pitch(cafe,0,11.64,-8.5,cafe.w,17,2.64,slate,bath)
-  shop(cafe,0,cafe.w,'CADENA  CAFÉ','baker',green,0,true)
+  cafe.shop({name:'CADENA  CAFÉ',trade:'bread',tint:green,awning:true,style:'stone'})
   for(const k of sides){
     const x=k*cafe.w/4
     opening(cafe,x,5.56,2.36,2.474,3,1,cream)
@@ -182,7 +193,7 @@ function morton(f,annexe,cafe){
   stack(cafe,2.09,13.62,-8.64,3,brick)
 }
 
-export function* cornmarketWest(){
+export function ploughRow(){
   // Distances down the shop line from the corner at St Michael's Street.
   let a=263.44,b=150.17
   function next(w){
@@ -193,20 +204,27 @@ export function* cornmarketWest(){
   }
   plough(next(5.62))
   narrowHouses(next)
-  yield
   morton(next(7.34),next(3.84),next(6.36))
-  // 47–52 turn into Frewin Court. Both ranges are in frewinGate.js.
-  yield
+}
+
+// 47–52 turn into Frewin Court. Both ranges are in frewinGate.js.
+export function banks(){
   bankers(run(296.35,246.51,294.43,241.06),run(301.61,261.39,296.35,246.51))
-  const isons=run(308.94,281.24,306.43,274.56)
-  const bank=run(314.31,296.23,309.81,283.7)
-  yield
-  grocers(run(306.43,274.56,301.61,261.39),isons)
+}
+export function crownRow(){
+  const isons=grocers(run(306.43,274.56,301.61,261.39),run(308.94,281.24,306.43,274.56))
+  const bank=metropolitan(run(314.31,296.23,309.81,283.7))
   crownGate(isons,bank)
+}
+export function* cornmarketWest(){
+  ploughRow()
+  yield
+  banks()
+  yield
+  crownRow()
   yield
   cornmarketYards()
   yield
-  metropolitan(bank)
   eastCorner()
 }
 
@@ -214,36 +232,53 @@ export function* cornmarketWest(){
 // Oxford History 53–54 and 55–58, plus the photograph before clearance.
 // Keep Twining's two gables (HE CC73/00513, caption) separate from the
 // four bays of the former Shakespeare Hotel, before the 1922 extension.
-function bankers(twining,f){
-  range(twining,8.879,12.476,pale)
+function bankers(a,s){
+  const twining=block(a,'cornmarket/53',8.879,12.476,pale,'53, HE CC73/00513 caption',{roof:{rise:2.274}})
+  const attic=cased(twining.model,'gables',face(twining,0,.096),{base:8.879,top:11.153})
   gables(twining,8.879,12.476,2,2.274,pale)
   for(const k of sides){
     sash(twining,k*1.367,5.038,1.41,1.976)
     sash(twining,k*1.367,7.589,1.24,1.461)
-    opening(twining,k*1.367,9.523,.688,.692,2,0,oak)
+    opening(attic,k*1.367,9.523,.688,.692,2,0,oak)
   }
-  shop(twining,0,twining.w,'FRANCIS TWINING','grocer',green,1.638,true)
+  twining.shop({name:'FRANCIS TWINING',trade:'tea',tint:green,entry:1,awning:true})
   stack(twining,0,10.079,-7.41,2,brick)
 
-  range(f,14.258,16,pale)
+  const f=block(s,'cornmarket/54',14.258,16,pale,'54, Gillett, Jackson’s Oxford Journal 15 Oct 1864',{roof:{rise:4.624}})
+  const hall=elevation(f.model,'hall',face(f,0,.31),{top:4.04,skin:true,wall:buff})
   pitch(f,0,14.258,-8,f.w,16,4.624,slate,pale)
-  f.box(0,1.786,.132,f.w,4.282,.331,buff)
-  for(const y of [4.052,10.885,14.104,14.336])f.box(0,y,.18,f.w,.222,.666,bath)
+  f.box(0,1.786,.074,f.w,4.282,.156,buff)
+  for(const y of [4.052,10.485,14.104,14.336])f.box(0,y,.18,f.w,.222,.666,bath)
   for(let i=0;i<4;i++){
     const u=(i-1.5)*f.w/4
-    if(i===1)door(face(f,u,.316),0,1.857,3.131)
-    else opening(face(f,u,.301),0,1.891,2.296,2.561,3,1,oak)
-    f.box(u,7.504,.393,1.923,6.51,.841,pale)
-    for(const y of [5.862,9.107])bay(f,u,y,3.151,2.287,bath,cream,2,.857)
-    balcony(f,u,10.503,1.074,2.67)
-    for(const k of sides)sash(f,u+k*.647,12.586,.808,1.991,2)
-    const dormer=face(f,u,-.36)
-    dormer.box(0,15.157,-1.676,2.146,1.942,3.53,bath)
-    dormer.cyl(0,15.943,-.061,1.024,1.024,.39,bath,24,0,pi/2)
-    arch(dormer,0,15.937,1.129,1.049,.217,.163)
-    dormer.box(0,15.991,-1.652,2.388,.173,3.856,slate)
-    opening(dormer,0,15.18,1.618,1.421,2,1,cream)
-    dormer.ball(0,16.461,.193,.196,.211,.115,buff)
+    if(i===1)door(hall,u,1.857,3.131)
+    else opening(hall,u,1.891,2.296,2.561,3,1,oak)
+    // The four stone bays retain single wide sashes and panelled
+    // aprons below balustrades. Oxford History 53–54, Barclays view.
+    const faces=f.bay({id:f.key('oriel'),x:u,width:3.151,frontWidth:1.632,projection:.857,lights:1,surround:bath,
+      trim:cream,brackets:true,tiers:[{y:5.734,height:2.398},{y:9.107,height:2.287}]})
+    for(const side of faces){
+      const w=side.w
+      side.box(0,7.456,.009,w-.46,.374,.031,buff)
+      side.box(0,7.456,.028,w-.529,.312,.026,bath)
+      side.box(0,10.489,-.012,w+.124,.146,.279,bath)
+      side.box(0,11.121,-.012,w+.124,.138,.259,bath)
+      side.box(-w/2,10.803,-.012,.21,.531,.245,bath)
+      const count=side===faces[0]?5:3
+      for(let i=0;i<count;i++){
+        const x=w*((i+.5)/count-.5)
+        side.box(x,10.803,0,.107,.528,.107,{ornament:bath})
+        side.box(x,10.712,0,.174,.164,.174,{ornament:bath})
+      }
+    }
+    for(const k of [-1,0,1])sash(f,u+k*.819,12.586,.687,1.991,1,2)
+    const dormer=elevation(f.model,'dormer-'+i,face(f,u,-.085),
+      {width:2.208,base:14.258,top:16.22,skin:true,wall:bath})
+    dormer.box(0,15.239,-1.847,2.208,1.962,3.374,bath)
+    dormer.cyl(0,16.21,-.359,1.129,1.071,.39,bath,16,0,pi/2)
+    arch(dormer,0,16.21,1.129,1.096,-.108,.163,{ornament:cream})
+    dormer.box(0,16.21,-1.652,2.388,.142,3.646,bath)
+    opening(dormer,0,15.386,1.492,1.414,2,1,cream)
   }
   for(let i=-2;i<=2;i++){
     const x=i*f.w/4
@@ -260,17 +295,17 @@ function bankers(twining,f){
 
 // Two curved haunches rising to a point. Give the glass the same
 // profile as the stonework, including the fanlights over the shop.
-function pointed(f,x,y,r,h,z,weight){
+function pointed(f,panes,x,y,r,h,z,weight){
   const path=new T.Shape()
   path.moveTo(-r,0)
   path.quadraticCurveTo(-r*.88,h*.71,0,h)
   path.quadraticCurveTo(r*.88,h*.71,r,0)
-  const glass=new T.Mesh(new T.ShapeGeometry(path,7),new T.MeshLambertMaterial({color:pane}))
-  glass.position.set(x,y,z-.106)
-  f.add(glass)
+  // All twelve headed lights use the same two profiles. Keep them on
+  // one sheet behind the granite shafts instead of twelve separate draws.
   const points=path.getPoints(7)
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i]
+    panes.push(x,y,z-.106,x+b.x,y+b.y,z-.106,x+a.x,y+a.y,z-.106)
     f.beam(x+a.x,y+a.y,z,x+b.x,y+b.y,z,weight,bath)
   }
   f.box(x,y+h*.47,z-.049,.065,h*.947,.068,oak)
@@ -279,20 +314,22 @@ function pointed(f,x,y,r,h,z,weight){
 // Grimbly's 46 ft frontage, 60 ft to the gables, four ground arches,
 // 17 ft shop, shafts of two stones and an iron balcony. The 1940s view
 // shows the later combined business. Retain the separate ironmonger.
-function grocers(f,isons){
-  const w=f.w/4,red='#9e503b',granite='#726865',hornton='#a97e52'
-  range(f,15.192,17.3,red,'brick')
+function grocers(s,a){
+  const panes=[],w=s.w/4,red='#9e503b',granite='#726865',hornton='#a97e52'
+  const f=block(s,'cornmarket/55-57',15.192,17.3,red,'55–58, Grimbly, Jackson’s Oxford Journal 15 Oct 1864',
+    {role:'brick',roof:{rise:3.103}})
+  const attic=cased(f.model,'gables',face(f,0,.104),{base:15.192,top:18.295})
   gables(f,15.192,17.3,2,3.103,bath,tile)
   for(const k of sides){
     // Break the fascias at the granite piers. The pair of doors
     // occupies the two inner arches beneath the balcony lettering.
-    shop(f,k*w,2*w,'','grocer',green,-k*1.963)
+    f.shop({id:f.key('shop'),x:k*w,width:2*w,name:'',trade:'tea',tint:green,entry:-k,style:'iron'})
     for(const j of [0,1]){
       const x=k*(j+.5)*w
       const label=k<0?['WINES','GROCERIES'][j]:['TEAS','PROVISIONS'][j]
-      f.sign(label,x,3.01,.71,w-.61,.53,green,gilt)
+      f.sign(label,x,3.24,.759,w-.61,.47,green,gilt)
     }
-    opening(f,k*w,15.99,2.019,1.565,2,1,cream)
+    opening(attic,k*w,15.99,2.019,1.565,2,1,cream)
     f.ball(k*w,17.316,.16,.247,.247,.132,bath)
     stack(f,k*5.942,16.913,-5.677,4,brick)
   }
@@ -305,7 +342,7 @@ function grocers(f,isons){
     f.box(x,10.218,.079,.254,9.969,.384,bath)
     if(j===2)continue
     const u=x+w/2
-    pointed(f,u,3.492,w/2,1.74,.771,.204)
+    pointed(f,panes,u,3.492,w/2,1.74,.771,.204)
     for(const k of sides){
       f.beam(u,3.53,.812,u+k*.97,4.72,.812,.052,oak)
       f.beam(u,3.53,.812,u+k*1.46,4.09,.812,.052,oak)
@@ -313,7 +350,7 @@ function grocers(f,isons){
     for(const k of sides){
       const v=u+k*w*.224
       opening(f,v,6.799,1.211,2.026,2,1,cream)
-      pointed(f,v,7.763,.693,1.094,.269,.145)
+      pointed(f,panes,v,7.763,.693,1.094,.269,.145)
       f.cyl(v+.678*k,6.668,.256,.083,.102,2.059,hornton,8)
     }
     f.cyl(u,6.688,.307,.108,.135,2.209,red,8)
@@ -322,28 +359,41 @@ function grocers(f,isons){
       arch(f,u,y+.953,1.246,.551,.212,.16,bath)
     }
   }
+  const glass=new T.BufferGeometry()
+  glass.setAttribute('position',new T.Float32BufferAttribute(panes,3))
+  glass.computeVertexNormals()
+  f.add(new T.Mesh(glass,new T.MeshLambertMaterial({color:pane})))
   for(const y of [5.314,9.094,12.017,15.028])f.box(0,y,.123,f.w,.17,.51,bath)
   balcony(f,0,5.32,.949,f.w)
   f.sign('GRIMBLY, HUGHES & CO.',0,5.862,1.008,7.294,.462,green,cream)
-  range(isons,14.601,16.3,brick,'brick')
+  const isons=block(a,'cornmarket/58',14.601,16.3,brick,'58, Isons, Kidman & Watts',{role:'brick',ends:[-1],roof:{rise:2.688}})
   pitch(isons,0,14.601,-8.15,isons.w,16.3,2.688,slate,brick)
-  shop(isons,0,isons.w,'ISONS, KIDMAN & WATTS','hardware',navy,-1.878,true)
-  for(const k of sides){
-    const x=k*isons.w/4
-    for(const y of [5.418,8.952])bay(isons,x,y,2.923,2.344,bath,cream)
-    sash(isons,x,12.692,1.761,2.034)
-    pediment(isons,x,13.883,2.421,.784)
+  isons.shop({name:'ISONS, KIDMAN & WATTS',trade:'iron',tint:navy,entry:-1,awning:true})
+  // The 1940s view back past Grimbly Hughes shows the flat arcade
+  // at 57–58, between the bank's stone oriel and the pointed arches.
+  // Assume this was retained from the 1864 rebuilding. No later signs.
+  for(let i=-2;i<=2;i++){
+    const x=i*isons.w/5
+    isons.opening({id:isons.key('arcade'),kind:'segmental',x,y:5.803,width:1.111,
+      height:3.094,lights:1,rows:3,bars:1,rise:.405,trim:bath})
+    arch(isons,x,6.945,.612,.455,.114,.117,bath)
+    for(const y of [9.274,12.692])sash(isons,x,y,.925,2.034,1,2)
   }
+  for(const y of [3.934,7.693,11.038,14.439])isons.box(0,y,.091,isons.w,.178,.428,bath)
   stack(isons,-2.522,16.777,-8.762,3,brick)
+  return isons
 }
 
 // Retain the narrow entry between the ironmonger and the bank.
 function crownGate(isons,bank){
   const gate=run(309.81,283.7,308.94,281.24)
+  const model=building(gate,{id:'cornmarket/crown-passage',period:1911,width:gate.w,depth:16.31,eaves:6.85,wall:pale,
+    source:'Oxford History, The Crown, OS 25-inch passage between Nos. 58 and 59.'})
+  elevation(model,'front',gate).part('passage',{kind:'passage',x:0,width:gate.w,height:2.81})
   gate.box(0,3.727,-.029,gate.w+.35,.229,.44,oak)
   gate.box(0,3.226,.093,gate.w+.052,.821,.243,green)
   gate.sign('THE  CROWN',0,3.231,.235,gate.w-.102,.676,green,gilt)
-  for(const side of [face(isons,-isons.w/2,-8,-pi/2),face(bank,bank.w/2,-8,pi/2)]){
+  for(const side of [isons.left,bank.right]){
     for(const u of [-6,-3,0,3,6]){
       for(const y of [5.226,8.41,11.556])sash(side,u,y,1.172,1.656)
       if(u===-3)door(side,u)
@@ -355,7 +405,7 @@ function crownGate(isons,bank){
   gate.footprint(0,-13.83,2.6,4.96)
   pitch(gate,0,6.85,-13.83,3.08,5,1.37,slate,pale)
   for(const k of sides){
-    const room=face(gate,0,-13.83+2.48*k,k>0?0:pi)
+    const room=cased(model,k>0?'inner':'yard',face(gate,0,-13.83+2.48*k,k>0?0:pi),{base:3.11})
     sash(room,0,5.21,1.26,1.51,2)
     room.box(0,3.44,.09,2.84,.69,.29,oak)
     room.sign('THE  CROWN',0,3.44,.251,2.41,.47,iron,gilt)
@@ -365,16 +415,21 @@ function crownGate(isons,bank){
 // H. G. W. Drinkwater's Metropolitan Bank, Jackson's Oxford Journal
 // 11 Oct 1890. Doulting stone, three attic gables and twin oriels.
 // Lower banking hall inferred from the bay rhythm above the later shop.
-function metropolitan(f){
+function metropolitan(s){
+  const f=block(s,'cornmarket/59-61',13.361,16.45,bath,'59–61, Metropolitan Bank, Jackson’s Oxford Journal 11 Oct 1890',
+    {ends:[1],roof:{rise:2.98}})
   const w=f.w/3
-  range(f,13.361,16.45,bath)
   gables(f,13.361,16.45,3,2.98,bath,'#68564d')
   for(let j=-1;j<=1;j++){
     const u=j*w
     if(j){
-      f.box(u,7.441,.39,2.216,6.569,.798,bath)
-      for(const y of [6.03,9.11])bay(f,u,y,3.505,2.152,bath,pale,2,.79)
-      pediment(face(f,u,.661),0,10.388,3.271,.771,bath)
+      // Stone mullion and transom on each face (Oxford History 59–61,
+      // Greggs photograph). The canted soffit sits on carved corbels.
+      f.bay({id:f.key('oriel'),x:u,width:3.505,frontWidth:1.994,lights:2,projection:.79,
+        joinery:'square',rows:2,trim:bath,surround:bath,
+        tiers:[{y:5.903,height:2.426},{y:9.11,height:2.152}]})
+      f.box(u,4.432,.362,2.109,.342,.805,bath)
+      pediment(face(f,u,.661),0,10.388,2.138,.51,bath)
       for(let i=-3;i<=3;i++)f.ball(u+i*.354,4.112+.034*i*i,.449,.199,.255,.374,buff)
       opening(f,u,1.922,2.517,2.502,3,1,bath)
       arch(f,u,3.227,1.387,.688,.193,.203,bath)
@@ -392,20 +447,23 @@ function metropolitan(f){
   }
   f.sign('METROPOLITAN  BANK',0,3.812,.56,5.666,.541,navy,gilt)
   for(const k of sides)stack(f,k*w/2,15.181,-5.455,3,brick)
+  return f
 }
 
 // Hare, 1896–7, HE 1186063. Oxford History 62–65, Frank East photograph
 // and the two early Carfax views looking north. The display turns the
 // corner under the canted oriel. Sun Vaults has its own entrance at 63.
-function eastCorner(){
-  const f=run(320.02,313.91,314.31,296.23),w=f.w,d=6.267
-  const sun=6.146,main=w-sun
-  range(f,12.794,d,bath)
+export function eastCorner(){
+  const d=6.267
+  const f=block(run(320.02,313.91,314.31,296.23),'cornmarket/62-65',12.794,d,bath,
+    '62–65, Frank East photograph and early Carfax views, HE 1186063',{ends:[-1],roof:{rise:3.273}})
+  const w=f.w,sun=6.146,main=w-sun
   pitch(f,0,12.794,-d/2,w,d,2.899,'#63564a',bath)
-  const u=face(f,-sun/2,0)
-  shop(u,0,main,'FRANK  EAST     •     DRAPER & OUTFITTER', 'cloth',oak,-.942)
-  const right=face(f,main/2,0)
-  shop(right,-.951,sun-1.902,'SUN WINE STORES','wine',green,-1.114)
+  const u=elevation(f.model,'draper',face(f,-sun/2,0),{width:main})
+  u.shop({id:u.key('shop'),width:main,name:'FRANK  EAST     •     DRAPER & OUTFITTER',trade:'cloth',tint:oak,entry:-1,handbills:true,style:'iron'})
+  const right=elevation(f.model,'sun',face(f,main/2,0),{width:sun})
+  const dormers=cased(f.model,'dormers',face(right,0,.088),{width:sun,base:12.63,top:14})
+  right.shop({id:right.key('shop'),x:-.951,width:sun-1.902,name:'SUN WINE STORES',trade:'beer',tint:green,entry:-1,style:'iron'})
   door(right,2.11,1.392,2.769)
   arch(right,2.11,2.762,.778,.617,.317,.142)
   right.sign('SUN VAULTS',2.082,3.637,.318,1.91,.319,green,gilt)
@@ -414,7 +472,8 @@ function eastCorner(){
   for(const k of sides){
     const x=k*main/4
     // Cross roofs with stone gables above the long arched windows.
-    const g=face(u,x,0)
+    const g=elevation(f.model,'arch-'+k,face(u,x,0),{width:main/2})
+    const attic=cased(f.model,'gable-'+k,face(g,0,.105),{width:main/2,base:12.51,top:16})
     pitch(face(g,0,-1.657,pi/2),0,12.681,0,3.319,main/2,3.273,'#63564a',bath)
     for(const j of sides){
       g.beam(j*main/4,12.653,.136,0,16.016,.136,.173,pale)
@@ -423,20 +482,14 @@ function eastCorner(){
     }
     g.box(0,15.989,0,.291,.477,.417,pale)
     g.ball(0,16.299,.053,.138,.149,.138,buff)
-    opening(g,0,13.222,2.422,1.354,3,0,pale)
+    opening(attic,0,13.222,2.422,1.354,3,0,pale)
     arch(g,0,13.911,.546,.465,.193,.142)
     g.cyl(0,13.872,.127,.453,.453,.101,pane,20,0,pi/2)
     // Continuous glazing across each arch spring.
     const a=-k*.486
-    g.cyl(a,5.662,.084,1.851,1.851,.12,pane,30,0,pi/2)
-    g.box(a,4.804,.108,3.706,1.756,.109,pane)
+    g.opening({id:'arcade',kind:'fan',x:a,y:5.728,width:3.706,height:3.62,lights:6,rows:3})
     arch(g,a,5.662,1.927,1.927,.197,.246,pale)
     arch(g,a,5.662,2.112,2.112,.097,.112,buff)
-    for(let j=-2;j<=2;j++){
-      const h=1.714+Math.sqrt(3.426-j*j*.39)
-      g.box(a+j*.622,3.947+h/2,.202,.067,h,.096,oak)
-    }
-    g.box(a,5.674,.211,3.747,.093,.096,oak)
     g.box(a,3.918,.184,4.189,.126,.443,cream)
     g.cyl(-k*(main/4-.153),8.111,.135,.066,.089,9.152,iron,8)
     const q=k*1.533
@@ -445,16 +498,16 @@ function eastCorner(){
     opening(right,q,9.674,1.71,2.074,2,1,pale)
     pediment(right,q,10.847,2.109,.797)
     right.box(q,13.299,-.991,1.855,1.28,2.11,bath)
-    opening(right,q,13.273,1.491,.99,2,1,cream)
+    opening(dormers,q,13.273,1.491,.99,2,1,cream)
     pitch(face(right,q,-1.057,pi/2),0,13.937,0,2.426,2.034,.728,slate,bath)
   }
   // Return to St Martin's Gate.
-  const side=face(f,-w/2,-d/2,-pi/2)
-  shop(side,0,d,'FRANK EAST','cloth',oak,-1.767)
+  const side=f.left
+  side.shop({id:side.key('shop'),width:d,name:'FRANK EAST',trade:'cloth',tint:oak,entry:-1,handbills:true,style:'iron'})
   for(const y of [3.68,7.832,12.646])side.box(0,y,.103,d,.242,.482,pale)
   opening(side,-.359,5.751,2.963,2.245,4,1,pale)
   opening(side,-.587,9.871,2.714,2.046,3,1,pale)
-  opening(side,0,13.426,1.387,1.036,3,0,bath)
+  opening(cased(f.model,'return-gable',face(side,0,.108),{width:d,base:12.79,top:15.75}),0,13.426,1.387,1.036,3,0,bath)
   for(const k of sides)side.beam(k*d/2,12.82,.122,0,15.751,.122,.169,pale)
   side.sign('CORN MARKET STREET',-.43,4.267,.294,3.45,.431,navy,cream)
   const corner=face(f,-w/2+.274,-.314)
@@ -463,12 +516,9 @@ function eastCorner(){
   for(const y of [4.27,6.71,9.972,12.089])corner.cyl(0,y,0,1.711,1.661,.181,pale,10)
   for(let j=-4;j<=1;j++){
     const a=(j+.5)*pi/5
-    const facet=face(corner,1.506*Math.sin(a),1.506*Math.cos(a),a)
-    for(const y of [5.461,11.059]){
-      facet.box(0,y,.014,.779,1.516,.103,pane)
-      facet.box(0,y,.089,.056,1.536,.056,cream)
-      facet.box(0,y+.361,.091,.764,.066,.061,cream)
-    }
+    const facet=cased(f.model,'turret-'+j,face(corner,1.526*Math.sin(a),1.526*Math.cos(a),a),
+      {width:.954,base:3.8,top:12.197})
+    for(const y of [5.461,11.059])opening(facet,0,y,.779,1.516,2,1,cream)
   }
   // Bull’s-eye electric lamp on East’s corner for the Carfax clock
   // (Jackson’s Oxford Journal, 15 Oct 1898, Oxfordshire Buildings
@@ -490,8 +540,8 @@ function eastCorner(){
   // The Sun Vaults extend back along the north of the old churchyard.
   // OS hotel outline and Oxford History 62–65 (Oxford Journal Illustrated,
   // 17 Jan 1912, caption). Yard windows and planting are interpretive.
-  const vaults=run(290.97,314.303,311.727,307.147)
-  range(vaults,7.279,5.331,brick,'brick')
+  const vaults=block(run(290.97,314.303,311.727,307.147),'cornmarket/sun-vaults',7.279,5.331,brick,
+    '62–65, Sun Vaults, Oxford Journal Illustrated 17 Jan 1912 caption',{role:'brick',roof:{rise:2.09}})
   pitch(vaults,0,7.279,-2.667,vaults.w,5.334,2.09,slate,brick)
   for(const x of [-9,-6,-3,0,3,6,9]){
     sash(vaults,x,5.447,1.47,1.951)
