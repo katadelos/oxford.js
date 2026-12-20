@@ -1,5 +1,5 @@
 import {framedSash} from '../../core/sash.js'
-import {entrance} from '../../activity/doors.js'
+import {entrance} from '../../architecture/door.js'
 import {facade} from '../../core/facade.js'
 import {frontage} from './georgeSE.js'
 import {masonry} from '../../architecture/materials.js'

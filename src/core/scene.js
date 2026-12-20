@@ -1,3 +1,6 @@
+import {doorcaseShape} from '../architecture/doorcase.js'
+import {doorLeaf} from '../architecture/doorLeaf.js'
+import {leafMaterial} from '../activity/doors.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
 import {sillShape,windowShape} from './windowShapes.js'
@@ -121,7 +124,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function batch(key,geometry,transform,color){
     const m=transform.elements,x=m[12],z=m[14]
     const source=color?.gas?'gas':color?.display?'display':''
-    const bandIndex=key.startsWith('frame/')?6:key.startsWith('spandrel/')?5:detail(m)
+    const bandIndex=key.startsWith('frame/')||key.startsWith('doorcase/')?6:
+      key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(compact&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
     const fabric=color?.fabric
@@ -177,7 +181,16 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const lip=recessed?-.034:offset-.07
     place('sill',sillShape,x+s*lip,y-h/2-.033,z+c*lip,w+.147,.074,.209,sill,a)
   }
-  const joinery=architecture?windowJoinery(solid,scene,fitWindow):null
+  function fixedDoor({x,y,z,w,h,color,a}){
+    const {door,kind,paired}=color
+    const width=paired?w/2:w,c=Math.cos(a),s=Math.sin(a)
+    for(let i=0;i<(paired?2:1);i++){
+      const u=-w/2+i*width+.006
+      place('leaf/'+kind+'/'+i,()=>doorLeaf(kind,i===1),
+        x+c*u,y-h/2+.005,z-s*u,width-.012,h-.009,1,door,a)
+    }
+  }
+  const joinery=architecture?windowJoinery(solid,scene,fitWindow,fixedDoor):null
   function box(x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Explicitly cut windows already have a reveal. Custom glass can
     // opt into the same cut even when tinted outside the daylight palette.
@@ -186,9 +199,13 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       if(joinery)return joinery.window(x,y,z,w,h,spec,a)
       return fitWindow({x,y,z,w,h,color:spec,a,c:Math.cos(a),s:Math.sin(a)},spec.depth<0)
     }
+    if(color?.doorcase){
+      const {doorcase,trim}=color
+      return place('doorcase/'+doorcase,()=>doorcaseShape(doorcase),x,y,z,w,h,d,trim,ry)
+    }
     if(color?.door){
       if(joinery)return joinery.door(x,y,z,w,h,d,color,ry)
-      return solid(x,y,z,w,h,d,color.door,ry)
+      return fixedDoor({x,y,z,w,h,color,a:ry})
     }
     if(color?.inset)return solid(x,y,z,w,h,d,color.inset,ry,rz,rx)
     const tint=color?.glass??color
@@ -309,6 +326,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       }
       globes.clear()
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
+      const leaf=leafMaterial()
       const glassMaterial=new T.MeshLambertMaterial()
       glassMaterial.defines={PANE:1}
       const boxMaterial=new T.MeshLambertMaterial()
@@ -316,7 +334,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       let processed=0
       for(const {geometry,fabric,source,shimmer,fittings,bands,count} of batches.values()){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
-        const mesh=new Instances(geometry,fabric||(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:mat),count)
+        const mesh=new Instances(geometry,fabric||(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:geometry.type==='DoorLeaf'?leaf:mat),count)
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true

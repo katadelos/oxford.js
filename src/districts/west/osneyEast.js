@@ -2,7 +2,7 @@ import {run,face,pitch,stack,sash,door,wall,arch,opening,sides,pi,iron,cream,sto
 import {bay} from '../central/cornmarketWest.js'
 import {range,dormer} from './thomasFabric.js'
 import {masonry} from '../../architecture/materials.js'
-import {entrance} from '../../activity/doors.js'
+import {entrance} from '../../architecture/door.js'
 import {tree} from '../../landscape/trees.js'
 
 // Osney Town c.1911. Sally Stradling, No 1 North Street, Heritage Statement

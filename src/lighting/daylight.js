@@ -29,6 +29,9 @@ export function daylight(scene,air,renderer,staged,initial){
   `
   const location=`
     varying vec3 site;
+    #ifdef DOOR
+      varying float doorGlass;
+    #endif
     #ifdef PANE
       varying vec3 vPane;
     #endif
@@ -230,7 +233,9 @@ export function daylight(scene,air,renderer,staged,initial){
         vec3 pane=vec3(0.);
       #endif
       float came=0.;
-      #if defined(BOX) || defined(RESOLVE)
+      #ifdef DOOR
+        bool plate=doorGlass>.5;
+      #elif defined(BOX) || defined(RESOLVE)
         bool plate=fabric==-.25&&face.y<.15&&survey.y>.48;
       #else
         bool plate=false;
@@ -431,6 +436,14 @@ export function daylight(scene,air,renderer,staged,initial){
         return
       }
       sunShadows(shader)
+      if(material.defines?.DOOR){
+        // Paint tints the timber only. Brass, ironwork and glazing keep
+        // their own finish while moving with the leaf in the same draw.
+        shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>', `
+          vColor=color.r<0.?abs(color):color*instanceColor;
+          doorGlass=color.g<0.?1.:0.;
+        `)
+      }
       if(material.defines?.CANOPY){
         shader.uniforms.windTime=air.windTime
         shader.uniforms.wetness=air.wetness

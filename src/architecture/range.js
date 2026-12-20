@@ -1,4 +1,4 @@
-import {entrance} from '../activity/doors.js'
+import {doorway} from './door.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {framedSash,fixedLights,stoneWindow} from '../core/sash.js'
 import * as T from 'three'
@@ -69,18 +69,11 @@ export function pediment(s,x,y,w,r,c=trim){
   s.box(x,y,.123,w+.338,.148,.42,trim)
 }
 export function door(s,x,w=1.23,h=2.64,c=oak){
-  if(w>=.9&&w<=1.25&&h>=2.24&&h<=2.92){
-    s.cut?.(x,(h+.1)/2,w,h-.1)
-    entrance(s.box,x,.14,w,h-.1,c,trim,.1)
-    s.box(x,h+.14,.178,w+.552,.169,.45,trim)
-    return
-  }
-  s.box(x,h/2-.34,.048,w+.331,h+.852,.195,trim)
-  s.box(x,h/2-.3,.16,w,h+.6,.085,c)
+  const paired=w>1.35,sill=.1
+  const fanHeight=h>2.55?Math.min(.54,h-2.25):0
+  doorway(s,{x,width:w,height:h-sill-fanHeight,sill,paint:c,trim,paired,
+    kind:paired?'boarded':'panelled',fanlight:fanHeight?'square':null,fanHeight})
   s.box(x,h+.14,.178,w+.552,.169,.45,trim)
-  for(const k of sides)for(const a of [.286,.719])
-    s.box(x+k*w*.236,h*a,.224,w*.361,h*.293,.053,'#5d4532')
-  s.ball(x+w*.292,h*.488,.296,.059,.063,.053,gilt)
 }
 export function arch(s,x,y,r,rise,d=.163,weight=.15,c=trim){
   for(let i=0;i<14;i++){

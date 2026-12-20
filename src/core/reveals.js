@@ -25,7 +25,7 @@ function skin(box,f,depth,offset=0){
   })
 }
 
-export function windowJoinery(box,parent,fitWindow){
+export function windowJoinery(box,parent,fitWindow,fixedDoor){
   const doors=[]
   function door(x,y,z,w,h,d,color,a){
     doors.push({x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)})
@@ -81,8 +81,9 @@ export function windowJoinery(box,parent,fitWindow){
         if(z<-.01||z>=gap||Math.abs(x)+p.w/2+facingDepth>f.w/2||Math.abs(y)+p.h/2>f.h/2)continue
         face=f;u=x;v=y;gap=z
       }
-      if(!face){
-        draw({...p,color:p.color.door})
+      if(p.color.record)p.color.record.hinged=!!face&&!p.color.paired
+      if(!face||p.color.paired){
+        fixedDoor(p)
         continue
       }
       registerDoor(parent,p)

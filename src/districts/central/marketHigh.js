@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {entrance} from '../../activity/doors.js'
+import {entrance} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {marketAngle} from '../../survey/marketSurvey.js'

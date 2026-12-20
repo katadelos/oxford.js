@@ -1,4 +1,4 @@
-import {entrance} from '../../activity/doors.js'
+import {entrance} from '../../architecture/door.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {framedSash} from '../../core/sash.js'
 import {jerichoCourts,jerichoPoint} from './jerichoCourts.js'

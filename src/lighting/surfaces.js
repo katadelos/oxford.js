@@ -13,6 +13,9 @@ const capture=`
   #include <map_pars_fragment>
   #include <normal_pars_fragment>
   varying vec3 site;
+  #ifdef DOOR
+    varying float doorGlass;
+  #endif
   #ifdef PANE
     varying vec3 vPane;
   #endif
@@ -53,6 +56,8 @@ const capture=`
       gl_FragColor=vec4(vColor,-1.);
     #elif defined(ACTOR)
       gl_FragColor=vec4(vColor,0.);
+    #elif defined(DOOR)
+      gl_FragColor=vec4(vColor,1.-.25*doorGlass);
     #elif defined(PANE)
       gl_FragColor=vec4(vColor,.5);
       faceData.xyz=vPane;

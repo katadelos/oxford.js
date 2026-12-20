@@ -1,0 +1,67 @@
+import * as T from 'three'
+import {section} from './profiles.js'
+
+// Full-size joinery sections in metres. The workshop instances the frame as
+// one shape across a range of leaf sizes. A wider pair uses slimmer profiles
+// in local coordinates to keep its jambs within the same 105 mm allowance.
+const depth=.275
+const frame=[
+  [0,-.17],[0,.045],[-.014,.045],[-.014,.064],[.009,.064],
+  [.015,.072],[.039,.072],[.048,.088],[.059,.094],[.064,.105],
+  [.083,.105],[.093,.096],[.093,-.17]
+]
+const bead=[[-.011,.001],[-.011,.036],[-.006,.043],[.006,.043],[.011,.036],[.011,.001]]
+const glass={inset:'#384954'},step={inset:'#a69a82'}
+
+export function doorcaseShape(kind){
+  const square=kind.startsWith('square'),round=kind.startsWith('round')
+  const w=kind.endsWith('-wide')?2.33:1.2,h=round?.56:square?.36:2.4
+  const l=-w/2,r=w/2,b=-h/2,t=h/2
+  const positions=[],indices=[]
+  function quad(a,b,c,d){
+    const i=positions.length/3
+    for(const p of [a,b,c,d])positions.push(p[0]/w,p[1]/h,p[2]/depth)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  if(round){
+    // The backing is cut square. Fill both spandrels behind the archivolt
+    // so daylight cannot leak past the radial glazing bars.
+    const arc=[],rise=h-.048
+    for(let i=0;i<=12;i++){
+      const angle=i*Math.PI/12,x=-r*Math.cos(angle),y=b+rise*Math.sin(angle)
+      if(i){
+        const [u,v]=arc[i-1]
+        quad([u,v,.02],[x,y,.02],[x,t,.02],[u,t,.02])
+      }
+      arc.push([x,y])
+      if(i&&i<12&&i%2===0)section([[x*.14,b+(y-b)*.14],[x,y]],bead,quad)
+    }
+    section(arc,[[0,-.017],[0,.067],[.008,.078],[.031,.078],
+      [.04,.09],[.058,.09],[.069,.079],[.069,.014]],quad)
+    const hub=arc.filter((_,i)=>i%2===0).map(([x,y])=>[x*.14,b+(y-b)*.14])
+    section(hub,bead,quad)
+  }else{
+    section([[l,b],[l,t],[r,t],[r,b]],frame,quad)
+    if(square)for(const x of [-w/6,w/6])section([[x,b],[x,t]],bead,quad)
+  }
+  const shape=new T.BufferGeometry()
+  shape.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  shape.setIndex(indices)
+  shape.computeVertexNormals()
+  shape.type='Doorcase'
+  return shape
+}
+
+// All depths are measured from the face-centre plane of the moving leaf.
+// The head is also the transom under a fanlight. The glass is fixed,
+// recessed behind the beads, and never reused as a window opening.
+export function doorcase(s,{x,z,width,height,sill,trim,fanlight,fanHeight}){
+  const head=sill+height,size=width>1.35?'-wide':''
+  s.box(x,sill+height/2,z,width,height,depth,{doorcase:'frame'+size,trim})
+  s.box(x,sill-.047,z-.023,width+.196,.084,.342,step)
+  if(fanlight){
+    const rail=height*.093/2.4,h=fanHeight-rail,y=head+rail+h/2
+    s.box(x,y,z-.014,width,h,.026,glass)
+    s.box(x,y,z,width,h,depth,{doorcase:fanlight+size,trim})
+  }
+}

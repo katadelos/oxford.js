@@ -1,4 +1,4 @@
-import {entrance as doorway} from '../../activity/doors.js'
+import {entrance as doorway} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
 import {hallFront} from '../../union/hallFront.js'
 import {placed} from '../../core/placement.js'

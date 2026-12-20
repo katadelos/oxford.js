@@ -1,15 +1,10 @@
 import * as T from 'three'
+import {doorLeaf} from '../architecture/doorLeaf.js'
 
-// Box markers pass through the same placement chain as the lintel and
-// jambs. Only a marker matched to a structural wall gets a working hinge.
-export function entrance(box,x,z,w,h,paint,trim,sill=.12,yaw=0,shop=false){
-  const c=Math.cos(yaw),s=Math.sin(yaw)
-  for(const k of [-1,1]){
-    const u=k*(w/2+.058)
-    box(x+c*u,sill+h/2,z-s*u,.116,h+.07,.24,trim,yaw)
-  }
-  box(x,sill+h+.067,z,w+.232,.134,.24,trim,yaw)
-  box(x,sill+h/2,z,w,h,.081,{door:paint,shop},yaw)
+export function leafMaterial(){
+  const material=new T.MeshLambertMaterial({vertexColors:true})
+  material.defines={DOOR:1}
+  return material
 }
 
 const entries=[]
@@ -31,72 +26,63 @@ export function doorLayout(group){
     const {x,y,z}=new T.Vector3(door.x,door.y,door.z).applyMatrix4(parent.matrixWorld)
     const n=new T.Vector3(door.s,0,door.c).transformDirection(parent.matrixWorld)
     const {w,h,color}=door
-    layout.push({x,y,z,s:n.x,c:n.z,w,h,color})
+    layout.push({x,y,z,s:n.x,c:n.z,w,h,color:{door:color.door,kind:color.kind}})
   }
   return layout
 }
 
-// One draw per visible district. Rotate the whole panelled leaf about its
-// left stile. Position the stop inside the reveal so the hinge never
-// swings out across a narrow footway.
+// A hinge owns one instance including the panels, mouldings and hardware.
+// Update only that instance when a visitor opens the door. Fixed leaves
+// in shallow structures use exactly the same geometry in the workshop.
 export function buildingDoors(s){
-  const parts=6,groups=new Map()
-  const geometry=new T.BoxGeometry(),material=new T.MeshLambertMaterial()
-  material.defines={ACTOR:1}
-  const matrix=new T.Matrix4(),colour=new T.Color()
-  const result=[]
+  const groups=new Map(),shapes=new Map(),material=leafMaterial()
+  const matrix=new T.Matrix4(),colour=new T.Color(),result=[]
   for(const {parent,door} of entries){
     parent.updateWorldMatrix(true,false)
     const origin=new T.Vector3(door.x,door.y-door.h/2,door.z).applyMatrix4(parent.matrixWorld)
     const normal=new T.Vector3(door.s,0,door.c).transformDirection(parent.matrixWorld)
-    const key=Math.floor(origin.x/152)*65536+Math.floor(origin.z/152)
+    const {kind}=door.color
+    const key=kind+'/'+Math.floor(origin.x/152)+'/'+Math.floor(origin.z/152)
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push({origin,normal,door})
   }
   entries.length=0
   for(const group of groups.values()){
-    const leaves=new T.InstancedMesh(geometry,material,group.length*parts)
+    const {kind}=group[0].door.color
+    if(!shapes.has(kind))shapes.set(kind,doorLeaf(kind))
+    const leaves=new T.InstancedMesh(shapes.get(kind),material,group.length)
     leaves.instanceMatrix.setUsage(T.DynamicDrawUsage)
     leaves.userData.level=true
     leaves.receiveShadow=true
-    // Hinges rotate horizontally. Their true vertical span lets nearby
-    // walls hide a row of doors even when it stretches across a district.
-    let low=Infinity,high=-Infinity,radius=0
+    function move(i,pose){
+      leaves.setMatrixAt(i,pose)
+      leaves.instanceMatrix.needsUpdate=true
+    }
+    let low=Infinity,high=-Infinity,radius=0,reach=0
     group.forEach(({origin,normal,door},i)=>{
       low=Math.min(low,origin.y)
       high=Math.max(high,origin.y+door.h)
       radius=Math.max(radius,.5*Math.hypot(door.w,door.h,.2))
-      result.push(hinge(leaves,i,origin,normal,door))
+      reach=Math.max(reach,door.w)
+      leaves.setColorAt(i,colour.set(door.color.door))
+      result.push(hinge(move,i,origin,normal,door))
     })
     leaves.userData.vertical=[low,high]
     leaves.userData.featureRadius=radius
     leaves.computeBoundingSphere()
-    leaves.boundingSphere.radius+=1.4
+    leaves.boundingSphere.radius+=reach
     s.add(leaves)
   }
   return result
-  function hinge(leaves,i,origin,normal,{w,h,color}){
+  function hinge(move,i,origin,normal,{w,h}){
     const angle=Math.atan2(normal.x,normal.z)
-    const X=origin.x-normal.z*w/2,Z=origin.z+normal.x*w/2
+    const X=origin.x-normal.z*(w/2-.006),Z=origin.z+normal.x*(w/2-.006)
     let previous
     function open(t){
       if(t===previous)return
       const yaw=angle+t*Math.PI/2,c=Math.cos(yaw),sn=Math.sin(yaw)
-      let index=i*parts
-      function panel(u,v,d,W,H,D,paint){
-        matrix.set(c*W,0,sn*D,X+c*u+sn*d, 0,H,0,origin.y+v, -sn*W,0,c*D,Z-sn*u+c*d, 0,0,0,1)
-        leaves.setMatrixAt(index,matrix)
-        if(previous===undefined)leaves.setColorAt(index,colour.set(paint))
-        index++
-      }
-      panel(w*.5,h*.5,0,w-.014,h-.009,.08,color.door)
-      for(const k of [.278,.722]){
-        panel(w*k,h*.243,.048,w*.356,h*.314,.034,'#3b2d23')
-        panel(w*k,h*.705,.048,w*.356,h*.444,.034,color.shop?'#435156':'#493931')
-      }
-      panel(w*.845,h*.45,.096,.074,.107,.081,'#c19856')
-      if(previous!==undefined)leaves.instanceMatrix.addUpdateRange(i*parts*16,parts*16)
-      leaves.instanceMatrix.needsUpdate=true
+      matrix.set(c*(w-.012),0,sn,X, 0,h-.009,0,origin.y+.005, -sn*(w-.012),0,c,Z, 0,0,0,1)
+      move(i,matrix)
       previous=t
     }
     open(0)

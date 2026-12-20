@@ -1,4 +1,4 @@
-import {entrance} from '../../activity/doors.js'
+import {entrance} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
 import {facade} from '../../core/facade.js'
 import * as T from 'three'
