@@ -7,7 +7,7 @@ import {character,civilian,vendor as shopkeeper} from './people/palette.js'
 import {punts} from './punts.js'
 import {taunt} from './taunt.js'
 import {quads} from './quads.js'
-import {passages} from './passages.js'
+import {passages,cattleWalks} from './passages.js'
 import {passing} from './passing.js'
 import {buildingDoors} from './doors.js'
 import {visits} from './visits.js'
@@ -174,11 +174,11 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     walkers(newWalk,1.06,2)
     walkers(broad,.98,3)
     walkers([[589,414],[629,412]],.61,2)
-    // Market visitors stand in the two passages between the mapped pens.
-    for(const [a,b,heading] of [[-14,67,1.4],[-15,76,1.8],[-4,82,2.9],[5,83,.4],
-      [29,71,-1.35],[33,79,2.73],[43,79,3.24],[55,81,.12],[70,81,.22],
-      [-14.5,66.2,.32],[-5.32,81.4,1.57],[54,80.7,1.65],[69,81.5,1.13]])
-      person(...world(a,b),heading-angle)
+    // Buyers at the rails, leaving the cross-aisles open to walkers.
+    for(const [a,b,heading] of [[-8.3,72,1.4],[-9.2,71.3,.32],[5,81,3.02],
+      [43,82,.12],[55,83,.12],[54,82.7,1.65]])
+      person(...world(a,b),heading-angle,false,null,0,true)
+    populate(cattleWalks(),.74,false,false,true)
     populate(passages(),.84,true,false,true)
     populate(quads(),.72,true,false)
     streetWalkers(banburyNorth,.5)

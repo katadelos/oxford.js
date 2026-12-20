@@ -38,3 +38,19 @@ export function passages(){
     street([[452.8,224.2],[454.1,228.2],[453,228.62],[448.5,229.83],[445.2,230.9],[441.1,232]])
   ]
 }
+
+// Gloucester Green, OS 1900. The cross-aisles stop at the settling
+// office. EPW024628 shows the open approaches on both flanks later on.
+// Keep the narrow walk between office and pens clear of standing buyers.
+export function cattleWalks(){
+  return [
+    // Blue Pig to the office, turning south past the end of the rails.
+    [[82,68],[80,77],[77,81],[72,82],[45,79],[39,79],[37.5,82],[37.5,92],[36,94],[27,94]],
+    // North entrance between the long rows, returning by the east pens.
+    [[28,53],[27,64],[26,74],[28,76.6],[36,77],[48,77.6],[59,79],[65,79.5]],
+    // From the western apron through to the south side of the Green.
+    [[-17,61],[-16,76],[-13,81],[-8,82],[9,85],[13,86],[14.5,90],[14,106]],
+    // Approach the occupied pens from the south-east corner.
+    [[79,98],[78,89],[77,85],[75,83.5],[68,83],[61,82]]
+  ].map(line=>line.map(([a,b])=>world(a,b)))
+}

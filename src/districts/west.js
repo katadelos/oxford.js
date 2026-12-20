@@ -236,6 +236,7 @@ import {northgate} from './central/northgate.js'
 import {broadYards} from './broad/broadYards.js'
 import {oldAsh} from '../university/oldAsh.js'
 import {greenFront} from './central/greenFront.js'
+import {greenRanges} from './central/greenRanges.js'
 import {cattleMarket} from './central/cattleMarket.js'
 import {magdalen} from './north/magdalen.js'
 import {exeter} from '../colleges/exeter.js'
@@ -543,10 +544,19 @@ export const westPlaces=[
   view('City High School',55,146,130,14),
   view('Gloucester Green',9,113,157,11),
   view('Cattle market',36.4,79.9,36,-4),
+  view('Blue Pig',78.95,78.8,55,19),
+  view('Market settling room',17.4,76.2,125,7),
+  view('Market cottages',35.4,78.6,318,6),
+  view('Hose tower',47.2,97.7,209,14),
+  view('Old Fire Station',19,158.5,15,19),
   view('Market from above',22,164,4,-50,95),
   view('Corn Exchange',-1,158,61,16),
   view('George Street from above',114,243,355,-52,138),
   view('Red Lion Square',109.7,93.3,71,7),
+  view('Red Lion inn',128.55,88.95,34,17),
+  view('Red Lion Square looking west',155.2,74.12,243,8),
+  view('Friars Entry',96.5,54.6,83,8),
+  view('Friars Entry looking west',158.8,47.44,264,6),
   view('Magdalen Street',245.3,64.3,324,9),
   view('St Mary Magdalen',232.6,46.5,46,21,2.1),
   view('Magdalen east windows',279.3,39,313,13),
@@ -903,7 +913,8 @@ export function* westSteps(s){
   georgeSW(lots);yield
   worcester(lots);yield
   magdalen(lots);yield
-  greenFront(lots);yield
+  greenRanges();yield
+  greenFront();yield
   yield* cattleMarket(lots)
   redLion(lots);yield
   randolph(lots);yield
