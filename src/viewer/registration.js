@@ -88,6 +88,7 @@ export const townViews=[
   ['All Saints',453,293,38,1.7,28],
   ['Turl colleges from above',439,246,353,146,-59],
   ['Broad Street cab rank',375,51,215,1.7,-3],
+  ['Balliol cab stand',394.3,68.7,326,1.66,1],
   ['Station cab rank',-500,139,284,1.7,-3],
   ['St Giles cab rank',202,-117,136,1.7,-3],
   ['Broad Street',316,70,98,1.7,9],

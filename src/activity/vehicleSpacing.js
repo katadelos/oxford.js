@@ -1,4 +1,14 @@
+import {broadShelter} from '../survey/castleSurvey.js'
+import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
+
+// The rank occupies the centre of the carriageway. Use the same clear
+// lane for a booked cab and a scheduled cart. Include the approach where
+// the horse enters that lane before either axle reaches the stand.
+const [east,south]=world(broadShelter.a,broadShelter.b)
+export function atRank(x,z){
+  return (x-east)**2+(z-south)**2<42**2
+}
 
 // The rigid model looks from the rear axle to the horse, even on a bend.
 // Cover the two wheels, shafts and horse separately so opposing horses
@@ -125,7 +135,7 @@ function tryPass(c,lead,gap,active,cabs,eye,remaining){
   for(let d=0;d<=span+5;d+=3){
     const p=track(c,d),road=cabs.pickup(p)
     if(!road||Math.abs(side(p.x,p.z))>1.1||Math.abs(u*Math.sin(road.heading)+v*Math.cos(road.heading))<.97)return
-    if(atGate(body(c,d)))return
+    if(atRank(p.x,p.z)||atGate(body(c,d)))return
     const across=side(road.x,road.z)-side(p.x,p.z)
     if(Math.max(across,shift-across)+1.3>road.width/2)return
   }

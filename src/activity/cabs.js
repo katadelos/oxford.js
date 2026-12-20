@@ -1,9 +1,10 @@
 import {MathUtils} from 'three'
+import {broadShelter} from '../survey/castleSurvey.js'
 import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
 import {path} from './routes.js'
 import {cabRoads} from './cabRoads.js'
-import {atGate,body,clearStart,gateLane,track} from './vehicleSpacing.js'
+import {atGate,atRank,body,clearStart,gateLane,track} from './vehicleSpacing.js'
 import {cabTypes} from './cart.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -29,7 +30,8 @@ function drive(line,origin){
     // centreline stop at a road bend can otherwise block both teams.
     const local=width<6&&lanes.some(({approaches})=>
       approaches.some(([u,v])=>(x-u)**2+(z-v)**2<12**2))
-    const shift=clamp(width*.5-1.63,local?1.32:0,1.82)/Math.max(.01,Math.hypot(c-a,d-b))
+    const lane=atRank(x,z)?broadShelter.lane:1.82
+    const shift=clamp(width*.5-1.63,local?1.32:0,lane)/Math.max(.01,Math.hypot(c-a,d-b))
     points.push([x+(d-b)*shift,z-(c-a)*shift])
   }
   if(distance<5)return

@@ -5,7 +5,7 @@ import {driving,waiting,palm,forearm} from './people/rig.js'
 import {legs as limbs,stepHorse,stride,shoeJoint,jointCount} from './horse.js'
 import {nextInstance} from './figures.js'
 import {marketRoads} from '../survey/marketSurvey.js'
-import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
+import {northRoads,broadCarriageway,broadShelter,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {waterRoads} from '../survey/canalSurvey.js'
 import {aldatesLine} from '../survey/southRoads.js'
@@ -211,7 +211,7 @@ export function traffic(batches,elevation,crowd){
   }
   service(round([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
     ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),40,2.3,'Hythe Bridge to St Aldate’s')
-  service(round(broadCarriageway[0],2.81),10,2.1,'Broad Street')
+  service(round(broadCarriageway[0],broadShelter.lane),10,2.1,'Broad Street')
   // Turn short of Carfax on either side so the north-south round has
   // a clear crossing. The High continues over Magdalen Bridge to the Plain.
   service(round([...marketRoads[2][0].slice(1,-1),...upperHigh[0].slice(0,-1),
@@ -232,16 +232,19 @@ export function traffic(batches,elevation,crowd){
   // 1890s St Giles cabstand photograph and Jesse Barguss's station trade,
   // St Sepulchre’s Cemetery, Jesse & Eliza Barguss. Individual standings
   // and carriage types are illustrative. Leave room to pull out between cabs.
-  function rank(name,line,offset,kinds){
+  function rank(name,line,offset,kinds,spacing=13){
     const drive=path(lane(line,offset))
     kinds.forEach((kind,i)=>{
-      const {x,z,heading}=drive.at(i*13)
+      const {x,z,heading}=drive.at(i*spacing)
       const route=path([[x,z],[x+8*Math.sin(heading),z+8*Math.cos(heading)]])
       const pieces=models[kind]
       carts.push({name,route,kind,pieces,parked:true,start:0,travel:0,speed:0,pace:0})
     })
   }
-  rank('Broad Street',[[369,63.5],[389,60.8],[415,56]],7.4,['hansom','victoria','brougham'])
+  // Broad Street photographs show a file of cabs beside the shelter.
+  // Keep the last horse clear of its wheels and room to pull into a lane.
+  const {a,b}=broadShelter
+  rank('Broad Street',[[a-33,b+4.2],[a-15,b+2.1],[a,b]],0,['hansom','victoria','brougham'],11)
   rank('St Giles',[[216,-110],[208.8,-144],[203.7,-167.2]],7.6,['brougham','hansom','victoria'])
   rank('Oxford station',[[-513,135],[-508.7,157],[-503,187]],5.8,['hansom','brougham','hansom'])
   carts.forEach((c,i)=>{

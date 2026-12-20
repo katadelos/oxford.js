@@ -2,6 +2,7 @@ import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
+import {balliolCabStand} from './balliolCabStand.js'
 
 // Kelly's 1896–7, Oxford History Broad Street building records and images
 // (new_bod_houses, aerial_north, 49_chaundy, oldest_house, postcard_2).
@@ -10,6 +11,7 @@ import {masonry} from '../../architecture/materials.js'
 // 1772 survey where reported. Gaps in the record, backs, lettering,
 // display stock and colour schemes are interpretive.
 export function broadNorth(s){
+  balliolCabStand(s)
   const cream='#e6d9be',stone='#c4ae8d',buff='#d4c3a6',brick='#925748',glass='#39454a',oak='#523e2e',iron='#313632',gold='#efce87',slate='#565862',both=[-1,1],pi=Math.PI
   function frame(x,z,X,Z){
     return placed(s.level((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0)

@@ -1,6 +1,9 @@
 import {profiledStreet} from './streetProfile.js'
 // British National Grid metres east and south of E451000 N206500.
 export const streamLine=[[-258,75],[-229,92],[-201,115],[-183,133],[-172,156],[-164,183],[-155,211],[-149,233],[-149,242],[-147.9,254],[-145.1,271],[-141.7,281],[-135.1,292],[-124.5,307],[-115.7,320],[-107.3,332],[-102.1,343.6],[-93,360],[-86,377],[-81.8,389],[-78.6,400],[-71.6,415],[-70.5,429],[-71.5,455],[-71.2,477],[-70.5,495]]
+// The wheeled cabmen's shelter shares its position with the rank and
+// the clear lanes on either side. Its exact station is inferred.
+export const broadShelter={a:389,b:60.8,yaw:.18,width:3.62,depth:1.86,lane:2.81}
 // OS 25-inch north and city plates. Follow the dotted kerbs from
 // Magdalen Street to the Sheldonian. The carriageway opens out by the
 // Turl. Measure the walks back to the shops, college walls and railings,
