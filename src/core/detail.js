@@ -99,7 +99,9 @@ export function sceneDetail(scene,surfaces,deposits){
     }else{
       const m=mesh.matrixWorld.elements,vertical=mesh.userData.vertical
       const upright=vertical&&!m[1]&&!m[9]&&m[5]===1
-      const solid=fixed&&!mesh.isInstancedMesh
+      // A fascia can be ten metres wide and only forty centimetres
+      // high. Test its actual elevation against the roofline.
+      const solid=(fixed||sign&&mesh.userData.level)&&!mesh.isInstancedMesh
       const [base,top]=(upright||solid)&&!mesh.userData.level?groundRange(sphere):[0,0]
       let low=upright?vertical[0]+m[13]+base:sphere.center.y-sphere.radius
       let high=upright?vertical[1]+m[13]+top:sphere.center.y+sphere.radius

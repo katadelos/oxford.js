@@ -23,6 +23,23 @@ export function occlusion(origin,travel){
   const walls=spatialIndex(reach),faces=[],rooms=new Map(),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)
   const topDepth=new Float32Array(bins),baseDepth=new Float32Array(bins)
+  // At a corner two walls can cover a whole interval between them.
+  // Keep the longest uninterrupted span from each end of the interval.
+  // Neither span may hide anything until they overlap.
+  const left=new Float64Array(bins*4),right=new Float64Array(bins*4)
+  function edgeCover(i,width,side,other,far,up,down){
+    const j=i*4
+    if(width<=side[j])return
+    side[j]=width
+    side[j+1]=far
+    side[j+2]=up/far
+    side[j+3]=down/far
+    if(width+other[j]<1)return
+    const depth=Math.max(far,other[j+1])
+    const top=Math.min(side[j+2],other[j+2]),base=Math.min(side[j+3],other[j+3])
+    if(top>above[i]){above[i]=top;topDepth[i]=depth}
+    if(base>below[i]){below[i]=base;baseDepth[i]=depth}
+  }
   const blocks=bins/8
   const tops=new Float32Array(blocks),bases=new Float32Array(blocks),depths=new Float32Array(blocks)
   // The index is rebuilt on leaving this square. A long facade can
@@ -94,6 +111,8 @@ export function occlusion(origin,travel){
     }
     above.fill(0)
     below.fill(0)
+    left.fill(0)
+    right.fill(0)
     let active=false
     for(const id of walls.at(eye.x,eye.z)||[]){
       const wall=faces[id]
@@ -115,8 +134,14 @@ export function occlusion(origin,travel){
       // Each endpoint subtends a cone of possible bearings as the
       // camera moves. Only bins within the face for every eye count.
       const trim=margin?scale*Math.asin(margin/Math.sqrt(far2-4*Math.abs(x*u+z*v))):0
-      const end=Math.floor(Math.max(a,b)-trim)
-      const start=Math.ceil(Math.min(a,b)+trim)
+      const from=Math.min(a,b)+trim,to=Math.max(a,b)-trim
+      const start=Math.ceil(from),end=Math.floor(to)
+      if(start>end)continue
+      // The farther endpoint bounds both fractional spans, including
+      // the full range of possible eye positions in a cached view.
+      const limit=Math.sqrt(far2)+margin+.001
+      edgeCover((start-1)&(bins-1),start-from,right,left,limit,up,down)
+      edgeCover(end&(bins-1),to-end,left,right,limit,up,down)
       // The farther intersection of the two boundary rays bounds the
       // entire interval. Using the far end of a long wall would miss
       // much of the cover provided by the near end.
@@ -151,7 +176,7 @@ export function occlusion(origin,travel){
   }
   function test(eye,sphere,low,high){
     const x=sphere.center.x-eye.x,z=sphere.center.z-eye.z
-    const r=sphere.radius+margin,d=Math.sqrt(x*x+z*z),near=d-r
+    const r=(sphere.planRadius??sphere.radius)+margin,d=Math.sqrt(x*x+z*z),near=d-r
     if(near<=0)return false
     // Fold into the first octant. Rounding the tangent to its nearest
     // sample shifts the centre by at most scale/(2*steps) bins. Widen
