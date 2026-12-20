@@ -54,6 +54,7 @@ export function sceneDetail(scene,surfaces,deposits){
   // Its optional close-up mesh must share the lifetime of that shape.
   const curves=new WeakMap()
   const profiles=new WeakMap()
+  const distantSill=new T.BoxGeometry()
   function distantFrame(shape){
     if(profiles.has(shape))return profiles.get(shape)
     const frame=windowShape(shape.userData.joinery,'frame',true)
@@ -495,6 +496,7 @@ export function sceneDetail(scene,surfaces,deposits){
         mesh.visible=false
         if(item.chunk&&!item.chunk.loaded)continue
         if(!active||shadowView&&!mesh.castShadow)continue
+        if(mesh.userData.maxRange&&nearest(eye,sphere)*scale>mesh.userData.maxRange)continue
         if((mesh.userData.featureRadius??sphere.radius)<minimumRadius&&!item.plant)continue
         if(mesh.userData.horizonShape)mesh.geometry=nearest(eye,sphere)*landScale>750?mesh.userData.horizonShape:item.shape
         const edges=cover&&clipSphere(view,sphere,cover)
@@ -513,6 +515,7 @@ export function sceneDetail(scene,surfaces,deposits){
             if(i<0)continue
             mesh.count=levels[i].count
             if(item.farStream)mesh.geometry=perspective&&distance>42?distantLeaf:item.shape
+            if(item.shape.type==='WindowSill')mesh.geometry=perspective&&distance>28?distantSill:item.shape
             if(item.shape.type==='WindowFrame')mesh.geometry=perspective&&distance>42?distantFrame(item.shape):item.shape
             if(item.fine)mesh.geometry=range>1&&distance<22?item.fine:item.shape
           }else if(distance>=135)continue
@@ -524,8 +527,8 @@ export function sceneDetail(scene,surfaces,deposits){
         if(item.plant&&near)plants.add(item,camera,view,cull&&walls,radius)
         if(item.stream){
           boxes.touch(item)
-          if(near&&(mesh.geometry===item.shape||item.farStream||item.shape.type==='WindowFrame'))
-            boxes.add(item,view,cull&&walls,eye)
+          if(near&&(mesh.geometry===item.shape||item.farStream||item.shape.type==='WindowFrame'||item.shape.type==='WindowSill'))
+            boxes.add(item,view,cull&&walls,eye,perspective?radius:undefined,scale)
         }
         if(mesh.visible)pass?.include(mesh,item.stream)
       }

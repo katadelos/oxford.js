@@ -4,7 +4,7 @@ import {leafMaterial} from '../activity/doors.js'
 import {fabric as wallFabric} from '../architecture/materials.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
-import {equalSashes,sillShape,windowShape} from './windowShapes.js'
+import {timberGlass,sillShape,windowShape} from './windowShapes.js'
 import {lazyTexture} from './lazyTextures.js'
 import {spatialIndex,rectangleAt} from './spatial.js'
 import {mobile} from './device.js'
@@ -74,6 +74,7 @@ function batchSize(key,band,rigid){
     if(ranges[band]>800)return mobile&&rigid?80:178
     return mobile?40:64
   }
+  if(key.startsWith('frame/'))return 40
   if(key==='gable')return 256
   return key.startsWith('box')?320:mobile?80:144
 }
@@ -178,22 +179,43 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // common head reuse the same glass and wall geometry in each tile.
     const head=[kind,rise,color.width,color.height].join('/')
     const divisions='/'+lights+'/'+rows
-    const style=head+divisions+'/'+bars+(color.pattern?'/'+JSON.stringify(color.pattern):'')
+    // Share a single cut list across surveyed sizes. Arched heads retain
+    // their measured curves, and leaded panes have independent divisions.
+    const measured=(kind==='sash'||kind==='casement'||kind==='fixed'||kind==='square')&&
+      w>=.32&&h>=.36
+    const style=measured?'measured/'+kind+'/'+lights+'/'+(kind==='square'?bars:rows)
+      :head+divisions+'/'+bars+(color.pattern?'/'+JSON.stringify(color.pattern):'')
     // Only stand proud where no masonry leaf could take a cut, e.g. a
     // thin bay return. Keep all parts in the same plane in that case.
     const offset=recessed?0:.14+Math.max(0,depth??0)
-    // Equal sashes meet at mid-height. Fit the glass to the rebates,
-    // sharing the two offset sheets across every opening of this division.
-    // The separately measured stiles and rails keep their full sections.
-    const equal=equalSashes(kind,color.width,rows)
-    const pane=(equal||kind==='square'?kind:head)+divisions
-    const gw=equal?w-.16:w,gh=equal?h-.144:h
-    place('glass/'+pane,()=>windowShape(color,'glass'),x+s*offset,y,z+c*offset,gw,gh,.16,glass,a)
-    place('frame/'+style,()=>windowShape(color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,trim,a)
-    if(recessed&&(rise||kind==='segmental'))
-      place('spandrel/'+head,()=>windowShape(color,'spandrel'),x,y,z,w,h,.16,color.wall??stone??sill,a)
-    const lip=recessed?-.034:offset-.07
-    place('sill',sillShape,x+s*lip,y-h/2-.033,z+c*lip,w+.147,.074,.209,sill,a)
+    // Fit common sheets to the rebates. The separately measured stiles
+    // and rails keep their full sections and hide the pane boundaries.
+    const timber=timberGlass(kind,measured?w:color.width,rows)
+    // A stone arch already has an opaque spandrel and a full-depth
+    // reveal. Let those mask a common rectangular sheet behind it.
+    const flat=kind==='square'||recessed&&rise&&kind!=='fan'
+    const pane=(flat?'square':timber??head)+divisions
+    const gw=timber?w-.16:w,gh=timber?h-.144:h
+    if(!color.blind){
+      const sheet=flat?{kind:'square',lights,rows}:timber?{kind:timber,width:w,height:h,lights,rows}:color
+      place('glass/'+pane,()=>windowShape(sheet,'glass'),x+s*offset,y,z+c*offset,gw,gh,.16,glass,a)
+    }
+    place('frame/'+style,()=>windowShape(measured?{kind,lights,rows,bars,measured:true}:color,'frame'),x+s*offset,y,z+c*offset,w,h,.16,trim,a)
+    if(recessed&&(rise||kind==='segmental')){
+      // The shoulders occupy only the head. Sharing the unit arc keeps
+      // different heights and spring levels in a single masonry batch.
+      const round=kind==='fan'||kind==='segmental'
+      const shallow=round||rise*(color.height??2.9)<=Math.max(.74,color.width??lights*.79)*.71
+      const key=shallow?(round?kind:'pointed'):head
+      const arc=shallow&&rise?{kind,lights:1,rows:1,rise:.5,width:1,height:1}:color
+      const span=shallow&&rise?2*rise*h:h
+      place('spandrel/'+(rise?key:head),()=>windowShape(arc,'spandrel'),x,y+(h-span)/2,z,w,span,.16,color.wall??stone??sill,a)
+    }
+    // On a projecting bay a continuous mitred sill serves the whole row.
+    if(sill!==false){
+      const lip=recessed?-.034:offset-.07
+      place('sill',sillShape,x+s*lip,y-h/2-.033,z+c*lip,w+.147,.074,.209,sill,a)
+    }
   }
   function fixedDoor({x,y,z,w,h,color,a}){
     const {door,kind,paired}=color
@@ -351,6 +373,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       globes.clear()
       const mat=new T.MeshLambertMaterial(),instance=new T.Sphere()
       const leaf=leafMaterial()
+      const frameMaterial=new T.MeshLambertMaterial()
+      frameMaterial.defines={JOINERY:1}
       const glassMaterial=new T.MeshLambertMaterial()
       glassMaterial.defines={PANE:1}
       const boxMaterial=new T.MeshLambertMaterial()
@@ -358,7 +382,9 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       let processed=0
       for(const {geometry,fabric,source,shimmer,fittings,bands,count} of batches.values()){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
-        const mesh=new Instances(geometry,fabric||(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:geometry.type==='DoorLeaf'?leaf:mat),count)
+        const paint=fabric??(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:
+          geometry.type==='DoorLeaf'?leaf:geometry.attributes.sectionOffset?frameMaterial:mat)
+        const mesh=new Instances(geometry,paint,count)
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mobile} from './device.js'
 import {disposeInstanceShape} from './scene.js'
+import {timberGlass,windowShape} from './windowShapes.js'
 import {groundRange} from '../landscape/terrain.js'
 
 // Only planes which cut the parent bound can cut a child. Return -1
@@ -18,6 +19,10 @@ export function clipSphere(view,{center,radius},mask=63){
 }
 
 function span(first,end,bounds,sphere=bounds.getBoundingSphere(new T.Sphere())){
+  // Wall occlusion works in plan, testing the vertical interval separately.
+  // The height of a run of windows must not widen it across an alley.
+  const dx=bounds.max.x-bounds.min.x,dz=bounds.max.z-bounds.min.z
+  sphere.planRadius=.5*Math.sqrt(dx*dx+dz*dz)
   return {
     first,end,sphere,low:bounds.min.y,high:bounds.max.y,block:null,stop:0,
     frame:0,offset:-1,poses:null,colours:null,fixture:null
@@ -26,6 +31,13 @@ function span(first,end,bounds,sphere=bounds.getBoundingSphere(new T.Sphere())){
 
 const matrix=new T.Matrix4(),identity=new T.Matrix4(),point=new T.Vector3()
 const bounds=new T.Box3(),blockBounds=new T.Box3(),center=new T.Vector3(),half=new T.Vector3()
+function profiled({type}){
+  return type==='WindowFrame'||type==='WindowSill'
+}
+function wallFitting(shape){
+  return profiled(shape)||shape.type==='WindowGlass'||shape.type==='Spandrel'||shape.type==='Doorcase'
+}
+
 // Every detail band ends a block. Extend the index only as a closer
 // view needs the next band, leaving unseen fittings in their packed form.
 function extendRuns(mesh,parts,geometry){
@@ -35,9 +47,15 @@ function extendRuns(mesh,parts,geometry){
   geometry.boundingBox.getSize(half).multiplyScalar(.5)
   // A single profiled frame can cost more than a dozen boxes. Break at
   // gaps between frontages and keep the coarse index over eight runs.
-  const profiled=geometry.type==='WindowFrame'||geometry.type==='Doorcase'||geometry.type==='DoorLeaf'
-  const size=geometry.type==='ExtrudeGeometry'?4:profiled?8:48
-  const minimum=profiled?1:8
+  // A window has an opaque backing. Co-planar runs can reject the
+  // opposite elevation even when its wall is too narrow for occlusion.
+  const front=wallFitting(geometry)
+  const fitting=front||geometry.type==='DoorLeaf'
+  // A shop window is often a whole run by itself. Don't carry the
+  // other side of a narrow street through the same visibility test.
+  const close=mobile&&mesh.userData.level
+  const size=geometry.type==='ExtrudeGeometry'?4:fitting?8:close?16:32
+  const gap=close?2:4
   // Most shapes are centred and already in world space. Read their
   // compact affine columns directly, including the translation.
   const direct=mesh.matrixWorld.equals(identity)&&center.lengthSq()===0
@@ -45,11 +63,11 @@ function extendRuns(mesh,parts,geometry){
   const column=direct?instanceMatrix.itemSize/4:4
   let blockStart=parts.length,first=parts.at(-1)?.end??0
   blockBounds.makeEmpty()
-  for(const {count} of mesh.userData.levels){
+  for(const {count,range} of mesh.userData.levels){
     if(count>mesh.count)break
     while(first<count){
       bounds.makeEmpty()
-      let end=first
+      let end=first,nx,nz,plane
       for(;end<Math.min(first+size,count);end++){
         const a=direct?end*instanceMatrix.itemSize:0,b=a+column,c=b+column
         if(direct)point.fromArray(m,c+column)
@@ -59,7 +77,21 @@ function extendRuns(mesh,parts,geometry){
           point.copy(center).applyMatrix4(matrix)
         }
         const {x,y,z}=point
-        if(end-first>=minimum&&bounds.distanceToPoint(point)>4)break
+        // Even a pair of adjacent entries in the colour stream can be
+        // on opposite sides of the street, or in separate buildings.
+        if(end>first&&(x<bounds.min.x-gap||x>bounds.max.x+gap||
+          y<bounds.min.y-gap||y>bounds.max.y+gap||z<bounds.min.z-gap||z>bounds.max.z+gap))break
+        if(front){
+          const length=Math.hypot(m[c],m[c+2])
+          const dx=m[c]/length,dz=m[c+2]/length
+          if(first===end){
+            nx=dx;nz=dz
+            plane=x*dx+z*dz
+          }else{
+            if(Math.abs(dx-nx)+Math.abs(dz-nz)>.0001)break
+            plane=Math.min(plane,x*nx+z*nz)
+          }
+        }
         const w=half.x*Math.abs(m[a])+half.y*Math.abs(m[b])+half.z*Math.abs(m[c])
         const h=half.x*Math.abs(m[a+1])+half.y*Math.abs(m[b+1])+half.z*Math.abs(m[c+1])
         const d=half.x*Math.abs(m[a+2])+half.y*Math.abs(m[b+2])+half.z*Math.abs(m[c+2])
@@ -73,7 +105,13 @@ function extendRuns(mesh,parts,geometry){
         bounds.max.y+=top
         bounds.getBoundingSphere(sphere)
       }
-      parts.push(span(first,end,bounds,sphere))
+      const part=span(first,end,bounds,sphere)
+      part.range=range
+      if(front){
+        part.nx=nx;part.nz=nz
+        part.plane=plane-.24
+      }
+      parts.push(part)
       // Nearby fittings usually become visible together. A coarse bound
       // lets us skip whole stretches of a street behind a wall.
       blockBounds.union(bounds)
@@ -97,8 +135,11 @@ function extendRuns(mesh,parts,geometry){
 const tapers=new WeakMap()
 export function taperSides({type,parameters}){
   if(type!=='CylinderGeometry')return
-  const {radiusTop,radiusBottom,radialSegments}=parameters
-  if(radiusTop>0&&radiusBottom>0&&radiusTop!==radiusBottom)return radialSegments
+  const {radiusTop,radiusBottom,radialSegments,height,heightSegments,openEnded,thetaStart,thetaLength}=parameters
+  if(height!==1||heightSegments!==1||openEnded||thetaStart!==0||thetaLength!==2*Math.PI)return
+  // A straight shaft is the equal-radii case. Pack it alongside the
+  // other turned sections instead of issuing a second draw per cell.
+  if(radiusTop>0&&radiusBottom>0)return radialSegments
 }
 export function tapered(source){
   if(tapers.has(source))return tapers.get(source)
@@ -117,6 +158,24 @@ export function tapered(source){
       `)
   }
   tapers.set(source,material)
+  source.addEventListener('dispose',()=>material.dispose())
+  return material
+}
+
+// Flat lights share one sheet, and equal sashes share two offset
+// sheets. Only the pane count and the fixture intensity vary per window.
+function glazingGrid(g){
+  if(g.type!=='WindowGlass')return
+  const {kind,width,rows}=g.userData.joinery
+  return kind==='square'?kind:timberGlass(kind,width,rows)
+}
+const gridded=new WeakMap()
+function gridMaterial(source){
+  if(gridded.has(source))return gridded.get(source)
+  const material=source.clone()
+  material.defines={...source.defines,PANE_GRID:1}
+  material.onBeforeCompile=source.onBeforeCompile
+  gridded.set(source,material)
   source.addEventListener('dispose',()=>material.dispose())
   return material
 }
@@ -167,12 +226,12 @@ export function visibleInstances(scene){
     const shape=geometry.attributes.position.id
     for(let p=mesh.parent;p;p=p.parent)if(p.isLOD)return
     mesh.instanceMatrix.onUpload(uploaded)
-    const sides=taperSides(geometry)
+    const sides=taperSides(geometry),grid=glazingGrid(geometry)
     const transform=mesh.matrixWorld.equals(identity)?'':mesh.matrixWorld.elements.join(',')
-    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:shape)+':'+transform
+    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:grid??shape)+':'+transform
     let group=groups.get(key)
     if(!group){
-      group={key,count:0,batches:0,slots:[],sides}
+      group={key,count:0,batches:0,slots:[],sides,grid}
       groups.set(key,group)
     }
     group.count+=mesh.count
@@ -190,17 +249,22 @@ export function visibleInstances(scene){
       const {mesh,shape}=stream
       mesh.removeFromParent()
       mesh.dispose()
-      if(group.sides)shape.dispose()
+      if(group.sides||group.grid)shape.dispose()
       else disposeInstanceShape(shape)
     }
   }
   let frame=0
-  function allocate(source,sides,n,geometry){
-    const shape=sides?new T.CylinderGeometry(1,1,1,sides):new T.BufferGeometry()
+  function allocate(source,{sides,grid},n,geometry){
+    const shape=sides?new T.CylinderGeometry(1,1,1,sides):grid?
+      windowShape({kind:grid,width:1,height:1,lights:1,rows:2},'glass'):new T.BufferGeometry()
     let material=source.material
     if(sides){
       shape.setAttribute('radii',new T.InstancedBufferAttribute(new Float32Array(2*n),2))
       material=tapered(material)
+    }else if(grid){
+      material=gridMaterial(material)
+      shape.setAttribute('paneGrid',new T.InstancedBufferAttribute(new Float32Array(n*2),2))
+      if(geometry.attributes.fixture)shape.setAttribute('fixture',new T.InstancedBufferAttribute(new Float32Array(n),1))
     }else{
       shape.setIndex(geometry.index)
       for(const [name,attr] of Object.entries(geometry.attributes)){
@@ -223,30 +287,37 @@ export function visibleInstances(scene){
     const buffers=[mesh.instanceMatrix,mesh.instanceColor]
     if(shape.attributes.fixture)buffers.push(shape.attributes.fixture)
     if(sides)buffers.push(shape.attributes.radii)
+    if(grid)buffers.push(shape.attributes.paneGrid)
     for(const attr of buffers)attr.setUsage(T.DynamicDrawUsage)
     return {mesh,shape,buffers,dirty:n,end:0}
   }
   function find(item,group){
     const source=item.mesh
-    const {slots,count,batches,sides}=group
+    const {slots,count,batches}=group
     if(batches<3)return null
     const {x,z}=item.sphere.center
     // Split dense streets across a few buffers. A single shop entering
     // the view should not force the entire city centre to be re-uploaded.
-    let tile=count<16384?0:(Math.floor(x/80)+Math.floor(z/80))&3
+    const split=count>=65536&&!group.grid
+    let tile=split?(Math.floor(x/80)+Math.floor(z/80))&1:0
     // High can reveal over 100,000 fittings in a turn. Grow in pages
     // only as the visible streets fill them, retaining the phone budget.
     const capacity=Math.min(count,source.geometry.attributes.fixture?16384:4096)
     if(source.count>capacity)return
-    for(;;tile+=4){
+    // Dense frame styles get a separate page for the distant section.
+    // One close sash should not promote every sash along a street.
+    if(count>=64&&profiled(item.shape)&&source.geometry!==item.shape)tile+=2
+    // Only allocate overflow pages as needed, within the original
+    // four-page limit for large groups on touch devices.
+    const limit=mobile?(split?2:count>=16384?4:1):Infinity
+    for(let page=0;page<limit;page++,tile+=4){
       let stream=slots[tile]
       if(!stream){
-        stream=allocate(source,sides,capacity,group===item.stream?item.shape:source.geometry)
+        stream=allocate(source,group,capacity,group===item.stream?item.shape:source.geometry)
         slots[tile]=stream
         streams.add(stream)
       }
       if(source.count<=stream.mesh.instanceMatrix.count-stream.mesh.count)return stream
-      if(mobile)return
     }
   }
   function append(stream,source,part){
@@ -273,21 +344,27 @@ export function visibleInstances(scene){
     mesh.instanceMatrix.array.set(part.poses,dst*stride)
     mesh.instanceColor.array.set(part.colours,dst*3)
     if(part.fixture)mesh.geometry.attributes.fixture.array.set(part.fixture,dst)
-    const radii=mesh.geometry.attributes.radii
+    const {radii,paneGrid}=mesh.geometry.attributes
+    if(paneGrid){
+      const {lights,rows}=source.geometry.userData.joinery
+      for(let i=dst;i<mesh.count;i++)paneGrid.setXY(i,lights,rows*.5)
+    }
     if(radii){
       const {radiusTop,radiusBottom}=source.geometry.parameters
       for(let i=dst;i<mesh.count;i++)radii.setXY(i,radiusTop,radiusBottom)
     }
   }
-  function add(item,view,walls,eye){
+  function add(item,view,walls,eye,margin,scale){
     const source=item.mesh
     const distant=item.farStream&&source.geometry!==item.shape
     const stream=find(item,distant?item.farStream:item.stream)
-    if(!stream)return
+    // A rare traceried head may be the only instance of its shape.
+    // It still benefits from the same rejection as a shared stream.
+    const facing=margin!==undefined&&wallFitting(item.shape)
+    if(!stream&&!facing&&(!walls||source.bindInstances||distant||source.count===1))return
     source.visible=false
-    // One draw for each frame style. Keep the full section if any part
-    // of the visible row is close enough for the bevels to resolve.
-    if(item.shape.type==='WindowFrame'){
+    // Sparse styles share a draw. Prefer the near section when mixed.
+    if(stream&&profiled(item.shape)){
       if(source.geometry===item.shape)stream.mesh.geometry=stream.shape
       else if(!stream.mesh.count)stream.mesh.geometry=source.geometry
     }
@@ -297,7 +374,8 @@ export function visibleInstances(scene){
       source.bindInstances(stream.mesh,stream.mesh.count)
       moving.push(source)
     }
-    if(source.bindInstances||distant||!item.edges&&!walls){
+    const ranged=source.userData.levels.at(-1).range<=380
+    if(source.bindInstances||distant||!item.edges&&!walls&&!facing&&!ranged){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}
       append(stream,source,item.prefix)
       return
@@ -318,13 +396,21 @@ export function visibleInstances(scene){
           i=block.stop
           continue
         }
-        if(!edges&&!walls){
+        if(!edges&&!walls&&!facing&&part.range>380){
           append(stream,source,block)
           i=block.stop
           continue
         }
       }
+      // Each run belongs to one detail band. A tile touching the eye
+      // can still contain small fittings several streets away.
+      if(part.range<=380&&sphere.distanceToPoint(eye)*scale>part.range)continue
+      if(facing&&part.nx*eye.x+part.nz*eye.z<part.plane-margin)continue
       if(edges&&clipSphere(view,sphere,edges)<0||walls&&walls.hidden(eye,sphere,low,high))continue
+      if(!stream){
+        source.visible=true
+        return
+      }
       append(stream,source,part)
     }
   }

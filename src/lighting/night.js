@@ -81,6 +81,10 @@ export function attachFixtures(mesh,fixtures){
   // intensities belong to this batch.
   const shape=mesh.geometry
   mesh.geometry=new T.BufferGeometry()
+  if(shape.type==='WindowGlass'){
+    mesh.geometry.type=shape.type
+    mesh.geometry.userData.joinery=shape.userData.joinery
+  }
   mesh.geometry.setIndex(shape.index)
   for(const key in shape.attributes)mesh.geometry.setAttribute(key,shape.attributes[key])
   mesh.geometry.boundingSphere=shape.boundingSphere

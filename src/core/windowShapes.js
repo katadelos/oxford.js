@@ -2,8 +2,11 @@ import {section} from '../architecture/profiles.js'
 import {tracery} from '../architecture/tracery.js'
 import * as T from 'three'
 
-export function equalSashes(kind,width,rows){
-  return kind==='sash'&&width!==undefined&&rows%2===0
+// Fixed lights and casements sit in one plane. Equal sashes occupy two
+// sliding channels. The frame covers the seams between panes.
+export function timberGlass(kind,width,rows){
+  if(kind==='sash'&&width!==undefined&&rows%2===0)return 'sash'
+  if((kind==='casement'||kind==='fixed')&&width>=.32)return 'fixed'
 }
 
 // Weathered top, a short nose and the throat that breaks water running
@@ -30,7 +33,26 @@ export function sillShape(){
 // Measured apertures use full-size sections before normalising for instancing.
 // A whole frame shares one instance, including the narrowest glazing bars.
 // The faces are open at the back, against the glass or the masonry reveal.
-export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight,pattern},part,distant=false){
+// Straight members have two independent dimensions. Their positions
+// are a fraction of the opening plus a fixed section offset in metres.
+// Sample at twice the span to separate these terms once per pattern.
+export function windowShape(spec,part,distant=false){
+  if(!spec.measured)return shapeFor(spec,part,distant)
+  const sample={...spec,width:1.2,height:1.8}
+  const g=shapeFor(sample,part,distant)
+  const wide=shapeFor({...sample,width:2.4,height:3.6},part,distant)
+  const a=g.attributes.position,b=wide.attributes.position
+  const offset=new Float32Array(a.count*2)
+  for(let i=0;i<a.count;i++){
+    offset[2*i]=2.4*(a.getX(i)-b.getX(i))
+    offset[2*i+1]=3.6*(a.getY(i)-b.getY(i))
+  }
+  g.setAttribute('sectionOffset',new T.BufferAttribute(offset,2))
+  g.userData.joinery={...spec,part}
+  return g
+}
+
+function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight,pattern},part,distant=false){
   const glass=part==='glass'
   const fan=kind==='fan',sash=kind==='sash'||fan,casement=kind==='casement'
   const wood=sash||casement||kind==='fixed'
@@ -47,13 +69,29 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
   }
   // Sweep the chamfer, face and two returns together. Mitre successive
   // sections so curved labels meet at the crown without exposed box ends.
-  function mould(path,width,back,front,bevel){
+  function mould(path,width,back,front,bevel,buried=0){
     if(part!=='frame')return
     const r=width*.5,b=Math.min(r*.78,bevel)
-    // Once the chamfer is subpixel, retain the full opening, returns,
-    // meeting rails and tracery, using a square section for each moulding.
-    const profile=distant?[[-r,back],[-r,front],[r,front],[r,back]]:
+    // Beyond the bevel range keep the outline of fine glazing bars
+    // and the full returns of the deeper jambs and stone mullions.
+    const profile=distant&&width<.055?[[-r,front],[r,front]]:
+      distant?[[-r,back],[-r,front],[r,front],[r,back]]:
       [[-r,back],[-r,front-b],[b-r,front],[r-b,front],[r,front-b],[r,back]]
+    // An edge seated in the neighbouring lining has no visible return.
+    // Keep the arris on the street side of the joint.
+    if(!distant&&buried)profile.splice(buried<0?0:-1,1)
+    // Retain cusps and right-angle corners. At distance the midpoint
+    // of a smooth arc can be omitted when its chord misses by < 15 mm.
+    if(distant&&path.length>3){
+      const coarse=[path[0]]
+      for(let i=1;i<path.length-1;i++){
+        const [x,y]=path[i-1],[u,v]=path[i],[a,b]=path[i+1]
+        if(coarse.at(-1)===path[i-1]&&(2*u-x-a)**2+(2*v-y-b)**2<.03**2)continue
+        coarse.push(path[i])
+      }
+      coarse.push(path.at(-1))
+      path=coarse
+    }
     section(path,profile,quad)
   }
   const upright=(x,y,t,...args)=>mould([[x,y],[x,t]],...args)
@@ -63,9 +101,12 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
     quad([x,y,z],[r,y,z],[r,t,z],[x,t,z])
     uv.push(0,offset,cols,offset,cols,offset+high,0,offset+high)
   }
-  if(glass&&equalSashes(kind,width,rows)){
+  const panes=glass&&timberGlass(kind,width,rows)
+  if(panes==='sash'){
     sheet(L,B,R,0,-.13,n,rows/2)
     sheet(L,0,R,Tp,-.081,n,rows/2,rows/2)
+  }else if(panes==='fixed'){
+    sheet(L,B,R,Tp,-.085,n,rows)
   }else if(wood){
     if(fan){
       const crown=[],h=height-H
@@ -85,21 +126,39 @@ export function windowShape({kind,lights:n,rows,bars,rise:ratio,width,height:ope
     }
     // Outer lining and the projecting staff bead. The upper sash runs in
     // the outside channel. Its bottom rail overlaps the inner meeting rail.
-    for(const k of [-1,1]){
-      upright(k*(R-.019),B,Tp,.044,-.145,-.023,.005)
-      if(!distant)upright(k*(R-.043),B,Tp,.014,-.117,-.045,.004)
+    if(part==='frame'){
+      // The staff bead overlaps the outside lining. Sweep the exposed
+      // contour once, inwards from each jamb, avoiding two hidden faces.
+      const jamb=[[-.003,-.145],[-.003,-.028],[.002,-.023],[.036,-.023],
+        [.041,-.028],[.041,-.045],[.046,-.045],[.05,-.049],[.05,-.117]]
+      for(const k of [-1,1]){
+        if(distant)upright(k*(R-.022),B,Tp,.05,-.145,-.023,.005)
+        else section([[k*R,B],[k*R,Tp]],k>0?jamb:jamb.map(([x,z])=>[-x,z]).reverse(),quad)
+      }
     }
     rail(Tp-.018,L,R,.042,-.145,-.019,.006)
     rail(B+.017,L,R,.038,-.145,-.028,.008)
     function leaf(left,right,low,high,z,cols,lines,offset,top,bottom){
       const stile=.044
-      for(const u of [left+stile/2,right-stile/2])upright(u,low,high,stile,z-.014,z+.026,.006)
+      upright(left+stile/2,low,high,stile,z-.014,z+.026,.006,casement?0:1)
+      upright(right-stile/2,low,high,stile,z-.014,z+.026,.006,casement?0:-1)
       const x=left+stile,r=right-stile,y=low+bottom,t=high-top
-      rail(low+bottom/2,x,r,bottom,z-.014,z+.027,.005)
-      rail(high-top/2,x,r,top,z-.014,z+.027,.005)
+      rail(low+bottom/2,x,r,bottom,z-.014,z+.027,.005,low===B+.033?-1:0)
+      rail(high-top/2,x,r,top,z-.014,z+.027,.005,high===Tp-.036?1:0)
       sheet(x,y,r,t,z,cols,lines,offset)
-      for(let i=1;i<cols;i++)upright(x+(r-x)*i/cols,y,t,.019,z-.003,z+.017,.005)
-      for(let j=1;j<lines;j++)rail(y+(t-y)*j/lines,x,r,.019,z-.003,z+.017,.005)
+      if(part!=='frame'||cols===1&&lines===1)return
+      // Sloped putty fillets shed water onto the glass. Only this fillet
+      // and the narrow painted face of each glazing bar are exposed.
+      const putty=distant?[[-.0095,z+.01],[.0095,z+.01]]:
+        [[-.0095,z-.001],[-.0045,z+.01],[.0045,z+.01],[.0095,z-.001]]
+      for(let i=1;i<cols;i++){
+        const u=x+(r-x)*i/cols
+        section([[u,y],[u,t]],putty,quad)
+      }
+      for(let j=1;j<lines;j++){
+        const v=y+(t-y)*j/lines
+        section([[x,v],[r,v]],putty,quad)
+      }
     }
     if(sash){
       const low=Math.floor(rows/2),meeting=B+.035+(H-.07)*low/rows

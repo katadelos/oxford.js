@@ -42,6 +42,9 @@ export function daylight(scene,air,renderer,staged,initial){
   const vertex=`
     ${location}
     ${windShader}
+    #ifdef PANE_GRID
+      attribute vec2 paneGrid;
+    #endif
     #ifdef FIXTURES
       attribute float fixture;
       varying float vFixture;
@@ -60,6 +63,10 @@ export function daylight(scene,air,renderer,staged,initial){
     site=(modelMatrix*localPoint).xyz;
     #ifdef PANE
       vPane=vec3(uv,fract(dot(instanceMatrix[3].xyz,vec3(.173,.137,.341))));
+      #ifdef PANE_GRID
+        vPane.x=uv.x<0.?(uv.x+1.)*paneGrid.x-1.:uv.x*paneGrid.x;
+        vPane.y*=paneGrid.y;
+      #endif
     #endif
     #ifdef GROWTH
       bendStems(site,transformed.y,instanceMatrix[1].y);
@@ -436,6 +443,13 @@ export function daylight(scene,air,renderer,staged,initial){
         return
       }
       sunShadows(shader)
+      if(material.defines?.JOINERY){
+        shader.vertexShader='attribute vec2 sectionOffset;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          vec2 span=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+          transformed.xy+=sectionOffset*(1./span-1./vec2(1.2,1.8));
+        `)
+      }
       if(material.defines?.DOOR){
         // Paint tints the timber only. Brass, ironwork and glazing keep
         // their own finish while moving with the leaf in the same draw.
