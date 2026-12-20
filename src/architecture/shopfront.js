@@ -5,30 +5,30 @@ import {doorway} from './door.js'
 import {plateGlass} from './plateGlass.js'
 import {goods} from './shopStock.js'
 import {shopJoinery} from './shopJoinery.js'
+import {mouldings} from './nearby.js'
 
 const brass={ornament:'#a38657'}
 export const shopHeight=3.724
 
-// All arched heads on one display share a single extrusion and draw.
+// Sweep the exposed soffit, chamfer and face into the street's relief
+// batch. The case hides the back and the cornice covers the top.
 function archedLights(f,x,w,n,tint){
-  const width=w/n,r=width/2,heads=[]
+  const width=w/n,r=width/2,quad=mouldings(f),paint=new T.Color(tint)
   for(let i=0;i<n;i++){
-    const u=w*((i+.5)/n-.5),shape=new T.Shape()
-    shape.moveTo(u-r,0)
-    shape.quadraticCurveTo(u-r*.81,.39,u,.56)
-    shape.quadraticCurveTo(u+r*.81,.39,u+r,0)
-    shape.lineTo(u+r,.682)
-    shape.lineTo(u-r,.682)
-    shape.closePath()
-    heads.push(shape)
-    f.box(x+u,2.622,.562,width-.052,.571,.033,'#d0c29d')
+    const u=w*((i+.5)/n-.5)
+    for(const k of sides){
+      let last
+      for(let j=0;j<=6;j++){
+        const t=j/6,a=x+u+k*r*t*(1.62-.62*t),y=2.87-t*(.34+.22*t)
+        const profile=[[a,y,.591],[a,y,.675],[a,y+.017,.69],[a,2.992,.69]]
+        if(last)for(let m=0;m<3;m++)quad(paint,last[m],profile[m],profile[m+1],last[m+1])
+        last=profile
+      }
+    }
+    f.box(x+u,2.622,.562,width-.052,.571,.033,{inset:'#d0c29d'})
     f.box(x+u,2.318,.626,width,.074,.095,tint)
     f.box(x+u,2.34,.68,width,.021,.023,brass)
   }
-  const geometry=new T.ExtrudeGeometry(heads,{depth:.064,bevelThickness:.013,bevelSize:.015,bevelSegments:2,curveSegments:6})
-  const hood=new T.Mesh(geometry,new T.MeshLambertMaterial({color:tint}))
-  hood.position.set(x,2.31,.613)
-  f.add(hood)
 }
 
 // Keep an unbroken dark lining behind the stock. At the entrance the

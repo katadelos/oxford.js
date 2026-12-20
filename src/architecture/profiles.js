@@ -17,3 +17,16 @@ export function section(path,profile,quad){
     last=section
   }
 }
+
+// Each pointed half is a circular arc tangent to the jamb.
+export function archPath(x,y,r,h,pointed,steps=14){
+  const peak=pointed?Math.max(h,r*1.42):h
+  const path=[],radius=(r*r+peak*peak)/(2*r),angle=Math.acos(1-r/radius)
+  for(let i=-steps;i<=steps;i++){
+    const u=1-Math.abs(i)/steps
+    const dx=pointed?r-radius*(1-Math.cos(angle*u)):r*Math.cos(Math.PI*.5*u)
+    const dy=pointed?h/peak*radius*Math.sin(angle*u):h*Math.sin(Math.PI*.5*u)
+    path.push([x+Math.sign(i)*dx,y+dy])
+  }
+  return path
+}

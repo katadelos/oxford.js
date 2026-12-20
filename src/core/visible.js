@@ -294,7 +294,10 @@ export function visibleInstances(scene){
   function find(item,group){
     const source=item.mesh
     const {slots,count,batches}=group
-    if(batches<3)return null
+    // One building can own every instance of a fitting on opposite
+    // elevations. Stream those runs independently so a single visible
+    // window doesn't submit the tracery on both sides of a nave.
+    if(batches<3&&!(count>1&&wallFitting(item.shape)))return null
     const {x,z}=item.sphere.center
     // Split dense streets across a few buffers. A single shop entering
     // the view should not force the entire city centre to be re-uploaded.

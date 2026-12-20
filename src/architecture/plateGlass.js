@@ -68,3 +68,13 @@ export function plateGlass(f,x,w,spec,left,right){
   if(right)flank(1,u)
   return {centre:(l+u)/2,span:u-l}
 }
+
+// A recessed iron light shows the interior between the glazing bars.
+// Use the same thin reflection as a shop plate, facing the daylight.
+export function clearPane(f,x,y,w,h){
+  const {vertices,indices,pose}=nearby(face(f,x,0),'shop glass',plates)
+  const p=new T.Vector3(),i=vertices.length/3
+  for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])
+    p.set(u*w/2,y+v*h/2,-.13).applyMatrix4(pose).toArray(vertices,vertices.length)
+  indices.push(i,i+1,i+2,i,i+2,i+3)
+}

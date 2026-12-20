@@ -1,4 +1,4 @@
-import {section} from '../architecture/profiles.js'
+import {section,archPath} from '../architecture/profiles.js'
 import {tracery} from '../architecture/tracery.js'
 import * as T from 'three'
 
@@ -179,18 +179,7 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
   }else{
     const step=W/n,rise=pointed?H*ratio:arched?(ratio?H*ratio:.23):0
     const spring=Tp-rise
-    // Each pointed half is a circular arc tangent to the jamb.
-    function arch(x,y,r,h,steps=14){
-      const peak=pointed?Math.max(h,r*1.42):h
-      const path=[],radius=(r*r+peak*peak)/(2*r),angle=Math.acos(1-r/radius)
-      for(let i=-steps;i<=steps;i++){
-        const u=1-Math.abs(i)/steps
-        const dx=pointed?r-radius*(1-Math.cos(angle*u)):r*Math.cos(Math.PI*.5*u)
-        const dy=pointed?h/peak*radius*Math.sin(angle*u):h*Math.sin(Math.PI*.5*u)
-        path.push([x+Math.sign(i)*dx,y+dy])
-      }
-      return path
-    }
+    const arch=(x,y,r,h,steps)=>archPath(x,y,r,h,pointed,steps)
     const crown=arched?arch(0,spring,R,rise):[[L,Tp],[R,Tp]]
     const reveal=[[L,B],...crown,[R,B]]
     mould(reveal,.124,-.15,.004,.033)
