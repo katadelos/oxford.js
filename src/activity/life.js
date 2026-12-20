@@ -34,7 +34,7 @@ import {gilesRoads} from '../survey/gilesSurvey.js'
 import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
-import {waterRoads} from '../survey/canalSurvey.js'
+import {stationDrive} from '../survey/canalSurvey.js'
 import {world,angle,aldatesLine,broad,newWalk,aldatesWalk} from '../survey/southRoads.js'
 import {crossingRoad,lane,path,pavement,journey,roundPoints} from './routes.js'
 import * as THREE from 'three'
@@ -131,7 +131,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       for(let i=0;i<10;i++)person(...world(...line[0]),0,false,route,(i+.27)/10)
     }
     // The forecourt, Osney pavements, gravel walks and village lanes.
-    walkers(waterRoads[6][0],3.57,2)
+    walkers(stationDrive,3.9,2)
     streetWalkers(thomasRoads[4],2)
     walkers(castleRoads[0][0],6.36,2)
     streetWalkers(castleRoads[1],2)

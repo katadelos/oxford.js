@@ -7,7 +7,7 @@ import {nextInstance} from './figures.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,broadShelter,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
-import {waterRoads} from '../survey/canalSurvey.js'
+import {stationDrive} from '../survey/canalSurvey.js'
 import {aldatesLine} from '../survey/southRoads.js'
 import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
 import {cowley} from '../survey/plainSurvey.js'
@@ -216,7 +216,7 @@ export function traffic(batches,elevation,crowd){
   // a clear crossing. The High continues over Magdalen Bridge to the Plain.
   service(round([...marketRoads[2][0].slice(1,-1),...upperHigh[0].slice(0,-1),
     ...lowerHigh[0],...cowley[0]],2.15),42,2.5,'The High to Cowley Road')
-  service(round([...waterRoads[6][0].slice(0,-1).reverse(),...thomasRoads[4][0].slice(1,-1).reverse(),
+  service(round([...stationDrive.slice(0,-1).reverse(),...thomasRoads[4][0].slice(1,-1).reverse(),
     ...castleRoads[0][0].slice(0,-1),...castleRoads[1][0].slice(0,-1),
     ...marketRoads[8][0].slice(1).reverse()],1.7),32,2.2,'Oxford station to Queen Street')
   service(round([...northRoads[14][0].slice(2),...northRoads[20][0].slice(0,-1),
