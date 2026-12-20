@@ -1,0 +1,59 @@
+// Development browser only. Keep model IDs alongside the real workshop
+// batches without modifying vertex formats, shader keys or production data.
+module.exports=function costTrace(path,source){
+  let changed=false
+  function hook(needle,replacement){
+    const next=source.replace(needle,replacement)
+    if(next===source)throw Error('Missing cost hook in '+path+': '+needle)
+    source=next
+    changed=true
+  }
+  if(path.endsWith('/architecture/building.js')){
+    hook('s.describe?.(model)','oxCost.model(s,spec);s.describe?.(model)')
+    hook('if(face.skin)','oxCost.tag(f,spec.id,id);if(face.skin)')
+  }
+  if(path.endsWith('/core/placement.js')){
+    hook('  return {','  return oxCost.child(builder,{')
+    hook('builder.add(o)}\n  }','builder.add(o)}\n  })')
+  }
+  if(path.endsWith('/architecture/shopfront.js')){
+    hook('const f=offset?face(s,offset,0):s','s=oxCost.part(s,id);const f=offset?face(s,offset,0):s')
+  }
+  if(path.endsWith('/architecture/door.js')){
+    hook('const total=height+fanHeight','s=oxCost.part(s,id);const total=height+fanHeight')
+  }
+  if(path.endsWith('/architecture/bay.js')){
+    hook('const f=face(s,x,0)','const f=face(oxCost.part(s,id),x,0)')
+  }
+  // Shared indexed courses and unindexed gable panels append to one
+  // buffer. Remember each contributor's slice before appending geometry.
+  if(path.endsWith('/architecture/nearby.js')){
+    hook('return {...batch,pose:', 'oxCost.slice(batch,f,material);return {...batch,pose:')
+    hook('const mesh=finish(batch)', 'const mesh=finish(batch);oxCost.merged(mesh,batch)')
+  }
+  if(path.endsWith('/architecture/portal.js')){
+    hook('instances.push(pose.', 'oxCost.portal(instances,f,id);instances.push(pose.')
+    hook('f.add(mesh)', "oxCost.batch(mesh,instances.owners,'portal');f.add(mesh)")
+  }
+  if(path.endsWith('/core/scene.js')){
+    hook('band.push(used++)',';(group.owners[bandIndex]??=[]).push(oxCost.active);band.push(used++)')
+    hook('group={geometry:shapes.get(key)',"group={key,cell:id.split(':').slice(-3).join(':'),owners:[],geometry:shapes.get(key)")
+    hook('fittings,bands,count} of batches.values()', 'fittings,bands,count,key,owners,cell} of batches.values()')
+    hook('mesh.userData.levels=levels','oxCost.batch(mesh,owners.flat(),key,cell);mesh.userData.levels=levels')
+    hook('lamps.forEach((lamp,i)=>','oxCost.globes(mesh,lamps);lamps.forEach((lamp,i)=>')
+    hook('add(o){','add(o){oxCost.custom(o);')
+  }
+  // Collected walls, panes and doors are emitted much later, possibly
+  // after a different building has been declared. Carry the original tag
+  // through the cut. A stationary leaf represents each interactive door.
+  if(path.endsWith('/core/reveals.js')){
+    hook(/(const part=|\.push\()\{x,y,z,w,h,d([,:])/g,'$1{owner:oxCost.active,x,y,z,w,h,d$2')
+    hook('const f={x:x+r*s','const f={owner:wall.owner,x:x+r*s')
+    hook(/\bbox\(p\.x/g,'oxCost.emit(p.owner,box,p.x')
+    hook('=>{\n    box(x+c*u','=>{\n    oxCost.emit(f.owner,box,x+c*u')
+    hook('registerDoor(parent,p)','fixedDoor(p)')
+    hook(/\bfixedDoor\(p\)/g,'oxCost.emit(p.owner,fixedDoor,p)')
+    hook('fitWindow(p,p.shift','oxCost.emit(p.owner,fitWindow,p,p.shift')
+  }
+  return changed?"import * as oxCost from '/tools/oxbuildingcost.js';"+source:source
+}

@@ -6,7 +6,7 @@ import * as THREE from 'three'
 
 // One sill datum across the stone flags. Limit the grading to this plot
 // and blend over two terrain cells outside the entrances.
-function marketFloor(){
+export function marketFloor(){
   const [a,b]=marketGrid(0,35),datum=heightAt(...world(a,b))
   const c=Math.cos(marketAngle),t=Math.sin(marketAngle)
   gradeTerrain(350,160,460,317,(x,z,h)=>{

@@ -7,7 +7,9 @@ const path=require('node:path')
 const root=process.cwd(),socket=process.argv[2]
 const origin='http://localhost'
 const hook=require('./oxhook.cjs')
-const version=()=>stamp(__filename)+':'+stamp(require.resolve('./oxhook.cjs'))
+const develop=require('./oxdevelop.cjs')
+const version=()=>[__filename,'oxhook.cjs','oxtrace.cjs','oxdevelop.cjs','oxcosttrace.cjs']
+  .map(file=>stamp(path.resolve(__dirname,file))).join(':')
 const pages=new Map(),started=version()
 let browser
 
@@ -111,6 +113,12 @@ async function lint(state,format){
 }
 
 async function dispatch(req){
+  if(req.op==='dev'){
+    if(req.action!=='develop'&&!browser?.isConnected())
+      browser=await chromium.launch({executablePath:process.env.CHROME,args:process.platform==='darwin'
+        ?['--enable-gpu','--use-angle=metal']:['--enable-unsafe-swiftshader']})
+    return develop.command(req,browser)
+  }
   if(req.op==='stop')return {}
   if(req.op==='reload'){
     await Promise.all([...pages.values()].map(state=>state.page.close()))
@@ -157,6 +165,7 @@ async function dispatch(req){
 // in every scratch checkout. The next survey can reuse the disk snapshot.
 let queue=Promise.resolve(),idle
 async function releaseBrowser(){
+  develop.clear()
   pages.clear()
   await browser?.close()
   browser=null
@@ -189,6 +198,7 @@ const server=net.createServer({allowHalfOpen:true},client=>{
 })
 async function stop(){
   clearTimeout(idle)
+  develop.stop()
   server.close()
   await releaseBrowser()
 }

@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import fcntl
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -57,8 +58,12 @@ def scene_inputs(root):
 
 def inputs(root):
     yield from scene_inputs(root)
-    yield from TOOLS.glob("*.js")
-    yield from TOOLS.glob("ox*.cjs")
+    # Workshop-only changes do not invalidate a full-city survey.
+    for path in TOOLS.glob("*.js"):
+        if path.stem not in {"oxviews", "oxdevelop", "oxgeometry", "oxbuildingcost"}:
+            yield path
+    for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs"):
+        yield TOOLS / name
 
 
 def stamp(root):
@@ -92,9 +97,13 @@ def export(root, commit):
 
 
 class Session:
-    def __init__(self, commit=None):
+    def __init__(self, commit=None, *, session=None):
         self.commit = commit
         self.cache = CACHE / (commit or "live")
+        if session is not None:
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", session):
+                raise ValueError("Use up to 24 letters, digits, underscores or hyphens for --session")
+            self.cache = CACHE / "edit" / session
         self.root = self.cache / "scene" if commit else ROOT
         self.lock = self.cache / "lock"
         self.address = self.cache / "scene.sock"

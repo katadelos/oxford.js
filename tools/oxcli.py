@@ -233,11 +233,19 @@ def cost(args, live):
 
 def run(args):
     op = args.command
+    if op in ("dossier", "align"):
+        import oxdossier
+        return oxdossier.run(args)
+    if op in ("develop", "sheet") or (op == "cost" and args.building):
+        import oxdevelop
+        return oxdevelop.run(args)
+    if op == "cost" and args.session:
+        raise ValueError("--session applies to cost --building")
     if op == "archive":
         from oxarchive import archive
 
         return [archive(url, offline=args.offline, refresh=args.refresh) for url in args.urls]
-    live = Session()
+    live = Session(session=getattr(args, "session", None))
     if op in ("status", "stop"):
         return live.command(op)
     if op in ("reload", "start"):

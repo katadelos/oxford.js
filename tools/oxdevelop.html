@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building workshop · Oxford</title>
+<link id="terrain" href="/src/data/terrain.bin">
+<script type="importmap">{"imports":{"three":"/lib/three.module.min.js"}}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192824;color:#f7eed9;font:15px/1.45 system-ui}
+#view,#previous{display:block;position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
+#previous{pointer-events:none;background:#192824}
+[hidden]{display:none!important}
+aside,footer{position:fixed;left:16px;max-width:calc(100% - 32px);background:#152621ee;padding:14px;border:1px solid #d3b98866;border-radius:10px;box-shadow:0 6px 18px #12251b40}
+aside{top:16px;width:320px;max-height:calc(100dvh - 135px);overflow:auto}footer{bottom:16px;display:flex;gap:6px;flex-wrap:wrap}
+h1{font:normal 25px Georgia,serif;margin:0 0 5px;overflow-wrap:anywhere}p{margin:6px 0;color:#dfc79e;white-space:pre-line}
+select,button{font:inherit;border:1px solid #d3b98877;border-radius:6px;color:inherit;background:#253f37;padding:6px 9px;cursor:pointer;max-width:100%}
+summary{cursor:pointer}button:hover,button[aria-pressed=true]{background:#e9d4ac;color:#17261e}button:disabled{opacity:.45}
+#details{white-space:pre-line;overflow-wrap:anywhere;font-size:13px}#error{color:#ffc4b2;overflow-wrap:anywhere}
+@media(max-width:720px){aside,footer{left:8px;padding:8px}aside{top:8px}footer{bottom:8px}body{font-size:13px}h1{font-size:18px}}
+</style>
+<canvas id="view"></canvas><img id="previous" hidden alt="Before the last edit">
+<aside><h1 id="title">Building workshop</h1><div id="status">Loading local geometry…</div><p id="metrics"></p>
+<div id="error" role="alert"></div><details><summary>Evidence and geometry</summary><div id="details"></div></details></aside>
+<footer>
+<select id="face" aria-label="Elevation"></select><select id="preset" aria-label="View"></select>
+<select id="time" aria-label="Time"></select><select id="weather" aria-label="Weather"></select>
+<button id="reset">Reset view</button><button id="compare" disabled aria-pressed="false">Previous</button>
+</footer>
+<input type="checkbox" id="aurora" hidden><div id="blend" data-cover="/assets/maps/cover.webp" hidden></div>
+<script>
+window.ready=import('/tools/oxdevelop.js')
+if(!new URLSearchParams(location.search).has('headless'))
+  ready.then(dev=>dev.start()).catch(e=>document.querySelector('#error').textContent=e.message)
+</script>
+</html>

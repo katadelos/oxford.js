@@ -8,6 +8,20 @@ Use `./oxford archive URL [URL ...]` for individual public pages, images and PDF
 
 `./oxford evidence "Colin Lunn"` searches the library with the project notes and returns source links. Use `--ocr` for scanned material. Keep originals, extracts and images outside the repository and both viewer builds.
 
+`./oxford dossier high-street/22` collects the last surveyed model, code location, neighbours, OS crop, cached LiDAR section and likely Oxford History entries in `../oxford-reference/dossiers/high-street/22/`. Verify suggested entries against the dated source. Use `--refresh` to update the survey or `--lidar` to fetch missing surface tiles. The options `--source`, `--division`, `--occupier`, `--measurement`, `--note` and `--camera` append local research.
+
+`align` registers a single wall in an archived image or local photograph. Each `--point U V X Y` links a pixel measured from the top left to elevation metres measured right from the centre and up from the datum. For example, the following approximate controls use the pavement and cornice in a 2018 photograph of No. 22.
+
+```sh
+photo=https://www.oxfordhistory.org.uk/images/images_high/buildings_north/022_in_2018.jpg
+./oxford archive "$photo"
+./oxford align high-street/22 --image "$photo" --caption 'Oxford History, 2018. Replacement shopfront.' \
+  --point 184 1062 -2.59756 0 --point 589 1065 2.59756 0 \
+  --point 189 316 -2.59756 10.05 --point 579 315 2.59756 10.05
+```
+
+Repeat `./oxford align high-street/22` after edits to reuse the fixed controls and compare elevations. Use `--name` for another photograph. Opening corners supplied by `--anchor` resolve to metres on registration. Four points determine a fit by construction. Use additional points to check residuals. Projecting roofs, signs and later alterations can produce unmatched edges.
+
 ## Maps and plot boundaries
 
 | Source | How to use it |

@@ -1,0 +1,237 @@
+// Only loaded in development workshops. Keep attribution out of both the
+// scene's userData and the production material, instance and batching keys.
+import * as T from 'three'
+import {submission} from './oxcost.js'
+
+const labels=new WeakMap(),meshes=new WeakMap()
+export let active
+export function emit(owner,draw,...args){
+  const previous=active
+  active=owner
+  try{return draw(...args)}
+  finally{active=previous}
+}
+
+// The first call starts in the most specific frame. Ancestor frames
+// subsequently rotate its arguments and must not replace that identity.
+function watch(frame,owner){
+  labels.set(frame,owner)
+  for(const method of ['box','sign','beam','cyl','ball','gable','add','opening']){
+    const draw=frame[method]
+    if(!draw)continue
+    frame[method]=(...args)=>{
+      if(active)return draw(...args)
+      const slot=method==='opening'?{...owner,part:args[0].id}:owner
+      return emit(slot,draw,...args)
+    }
+  }
+  return frame
+}
+// A range may build its shell before declaring the model. Keep a live
+// reference on the original frame and let returns inherit its label.
+export function child(parent,frame){
+  return watch(frame,Object.create(labels.get(parent)??null))
+}
+export function model(frame,{id,depth}){
+  tag(frame,id)
+  // Some towers and shelters stand on a centred chassis. Only accept
+  // its immediate parent when exactly coincident and unshared.
+  const parent=Object.getPrototypeOf(labels.get(frame))
+  if(!parent)return
+  const [x,z]=frame.point(0,-depth/2)
+  parent.centre=!Object.hasOwn(parent,'centre')&&x===0&&z===0?id:null
+}
+function identity(owner){
+  return owner?.id??owner?.centre
+}
+export function tag(frame,id,elevation){
+  const owner={__proto__:null,id,elevation}
+  if(labels.has(frame)){
+    Object.assign(labels.get(frame),owner)
+    return frame
+  }
+  return watch(frame,owner)
+}
+export function part(frame,name){
+  const owner=labels.get(frame)
+  return name&&owner?watch({...frame},Object.assign(Object.create(owner),{part:name})):frame
+}
+
+export function batch(mesh,owners,key,cell){
+  meshes.set(mesh,{owners,key,cell})
+}
+export function custom(object){
+  if(active)object.traverse(o=>{
+    if(o.isMesh&&!meshes.has(o))meshes.set(o,{owner:active})
+  })
+}
+export function portal(instances,frame,id){
+  const owner=labels.get(frame)
+  const tags=instances.owners??=[]
+  tags.push(owner&&Object.assign(Object.create(owner),{part:id}))
+}
+export function globes(mesh,lamps){
+  batch(mesh,lamps.map(l=>meshes.get(l)?.owner))
+}
+export function slice(group,frame,key){
+  // The first entry starts at zero in either unit. A completed bay
+  // appends indices and a gable appends unindexed triangle positions.
+  const first=group.indices.length||group.vertices.length/3
+  const pieces=group.pieces??=[]
+  pieces.push({owner:labels.get(frame),first})
+  group.kind=key.split('/')[0]
+}
+export function merged(mesh,group){
+  meshes.set(mesh,{pieces:group.pieces,key:group.kind})
+}
+
+function kind(mesh,key){
+  if(mesh.userData.sign)return 'Sign'
+  const {type,userData:{joinery}}=mesh.geometry
+  if(joinery)return type+' '+joinery.kind
+  if(key?.startsWith('doorcase/')||key?.startsWith('leaf/'))return type+' '+key.split('/')[1]
+  if(key==='gable'||key==='mouldings'||key==='portal')return key
+  return type
+}
+
+const metrics=['triangles','instances','calls','sharedCalls','single','geometries','materials']
+function change(row,old,fields=metrics){
+  return Object.fromEntries(fields.map(k=>[k,(row?.[k]??0)-(old?.[k]??0)]))
+}
+export function costDelta(report,previous,limit=8){
+  if(!previous||previous.id!==report.id)return null
+  const current=new Map(report.components.map(c=>[c.kind,c]))
+  const last=new Map(previous.components.map(c=>[c.kind,c]))
+  const updates=[]
+  for(const kind of new Set([...current.keys(),...last.keys()])){
+    const diff=change(current.get(kind),last.get(kind))
+    if(Object.values(diff).some(Boolean))updates.push({kind,...diff})
+  }
+  updates.sort((a,b)=>Math.abs(b.triangles)-Math.abs(a.triangles)||Math.abs(b.calls)-Math.abs(a.calls))
+  const workshop=change(report.workshop,previous.workshop,Object.keys(report.workshop))
+  return {...change(report,previous),components:updates.slice(0,limit),workshop}
+}
+
+function totals(){
+  return {triangles:0,instances:0,calls:0,sharedCalls:0,single:0,geometries:new Set(),materials:new Set()}
+}
+function numbers(row){
+  return {...row,geometries:row.geometries.size,materials:row.materials.size}
+}
+function rank(a,b){
+  return b.triangles-a.triangles||(b.calls??0)-(a.calls??0)
+}
+
+// Attribute each additional submission once. First split by shape, then
+// by material within that shape, stream, and finally the spatial cell.
+function componentRow(kind,{paints,streams,cells,batches,...row}){
+  const result={kind,...numbers(row)}
+  const splits={
+    geometry:row.geometries.size-1,
+    material:paints.size-row.geometries.size,
+    stream:streams.size-paints.size,
+    cell:cells.size-streams.size,
+    separateMeshes:batches-cells.size,
+    extraPasses:row.calls+row.sharedCalls-batches
+  }
+  if(row.calls+row.sharedCalls>1)
+    result.splits=Object.fromEntries(Object.entries(splits).filter(([,n])=>n))
+  return result
+}
+
+// Report full source meshes before visibility, stream merging and LOD.
+// Count only submissions that disappear if the building is removed as
+// exclusive calls. Shared calls are touches, never additive across IDs.
+export function buildingCost(root,id,{limit=8,previous}={}){
+  const total=totals(),components=new Map(),parts=new Map(),batches=[]
+  const repeated=new Map(),opportunities=[]
+  const workshop={calls:0,triangles:0,instances:0,unassignedTriangles:0}
+  function count(mesh,material,group){
+    const draw=submission(T,mesh,material,group)
+    if(!draw)return
+    const {triangles,passes,instances,first}=draw
+    workshop.calls+=passes
+    workshop.triangles+=triangles*instances*passes
+    workshop.instances+=instances
+    const {owners,owner,pieces,key,cell}=meshes.get(mesh)??{}
+    let selected=0,selectedInstances=0,samplePart
+    function contribute(tag,n,count){
+      const building=identity(tag)
+      if(!building)workshop.unassignedTriangles+=n*passes
+      if(building!==id||!n)return
+      selected+=n
+      selectedInstances+=count
+      const feature=[tag.elevation,tag.part].filter(Boolean).join('/')||'shell'
+      samplePart??=feature
+      parts.set(feature,(parts.get(feature)??0)+n*passes)
+    }
+    if(pieces){
+      for(const [i,p] of pieces.entries()){
+        const end=Math.min(first+triangles*3,pieces[i+1]?.first??Infinity)
+        contribute(p.owner,Math.max(0,end-Math.max(first,p.first))/3,0)
+      }
+      selectedInstances=1
+    }else if(owners){
+      for(let i=0;i<instances;i++)contribute(owners[i],triangles,1)
+    }else{
+      contribute(owner,triangles*instances,instances)
+    }
+    if(!selected)return
+    const name=kind(mesh,key)
+    const shared=selected<triangles*instances
+    const component=components.get(name)??{...totals(),paints:new Set(),streams:new Set(),cells:new Set(),batches:0}
+    components.set(name,component)
+    const signature=mesh.geometry.id+'/'+material.id
+    const mode=mesh.userData.source??(mesh.userData.fittings?'detail':mesh.userData.shimmer?'shimmer':'fixed')
+    const stream=signature+'/'+mode
+    component.paints.add(signature)
+    component.streams.add(stream)
+    component.cells.add(stream+'/'+(cell??''))
+    component.batches++
+    for(const row of [total,component]){
+      row.triangles+=selected*passes
+      row.instances+=selectedInstances
+      row[shared?'sharedCalls':'calls']+=passes
+      if(!shared&&instances===1)row.single+=passes
+      row.geometries.add(mesh.geometry)
+      row.materials.add(material)
+    }
+    const entry={kind:name,triangles:selected*passes,instances:selectedInstances,shared,samplePart}
+    if(key)entry.profile=key
+    if(cell)entry.cell=cell
+    if(mode!=='fixed')entry.stream=mode
+    const range=mesh.userData.levels?.[0]?.range??mesh.userData.maxRange
+    if(Number.isFinite(range))entry.range=range
+    batches.push(entry)
+    if(!shared&&!mesh.isInstancedMesh&&!material.transparent&&!Array.isArray(mesh.material)){
+      const items=repeated.get(signature)??[]
+      items.push(entry)
+      repeated.set(signature,items)
+    }
+    if(!entry.range&&!mesh.userData.levels&&entry.triangles>=256)
+      opportunities.push({kind:name,samplePart,triangles:entry.triangles,reason:'Custom geometry without a distance limit. Check distant detail.'})
+  }
+  root.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    if(Array.isArray(mesh.material)){
+      for(const group of mesh.geometry.groups)count(mesh,mesh.material[group.materialIndex],group)
+    }else count(mesh,mesh.material)
+  })
+  for(const items of repeated.values())if(items.length>1)
+    opportunities.push({kind:items[0].kind,samplePart:items[0].samplePart,copies:items.length,
+      reason:'Identical geometry and material in separate meshes. Check instancing.'})
+  const rows=Array.from(components,([kind,row])=>componentRow(kind,row)).sort(rank)
+  for(const row of rows){
+    if(row.geometries<2||!row.single||!row.kind.startsWith('WindowFrame'))continue
+    const {samplePart,profile}=batches.find(b=>b.kind===row.kind&&!b.shared&&b.instances===1)
+    opportunities.push({kind:row.kind,samplePart,profile,profiles:row.geometries,
+      reason:'Single opening in this batch. Check for unintended differences in profile or division.'})
+  }
+  const details=Array.from(parts,([part,triangles])=>({part,triangles})).sort((a,b)=>b.triangles-a.triangles)
+  const report={id,...numbers(total),components:rows,details:details.slice(0,limit),
+    largest:batches.sort(rank).slice(0,limit),opportunities:opportunities.slice(0,limit),
+    workshop,
+    scope:'Full workshop geometry before visibility and stream merging. Calls exclude shared submissions. Doors are stationary.'}
+  report.delta=costDelta(report,previous,limit)
+  return report
+}

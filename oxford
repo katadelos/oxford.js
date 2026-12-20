@@ -13,6 +13,9 @@ from oxcli import run
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
+    import oxdevelop, oxdossier
+    oxdevelop.add_parsers(commands)
+    oxdossier.add_parsers(commands)
     p = commands.add_parser("archive", help="save or reuse explicit source URLs in ../oxford-reference")
     p.add_argument("urls", nargs="+", metavar="URL")
     group = p.add_mutually_exclusive_group()
@@ -30,6 +33,8 @@ def parser():
     p = commands.add_parser("places", help="list known viewpoints and grid coordinates")
     p.add_argument("filter", nargs="?", default="")
     p = commands.add_parser("cost", help="estimate visible scene submissions at named cameras without drawing")
+    p.add_argument("--building", help="count contributions from one architecture ID without drawing")
+    oxdevelop.session_option(p)
     p.add_argument("names", metavar="PLACE", nargs="*", help="viewpoint names or URL fragments")
     p.add_argument("--place", "--places", dest="places", nargs="+", action="extend", default=[],
                    help="additional viewpoints, space or comma separated")
@@ -64,6 +69,7 @@ def parser():
         p.add_argument("--radius", type=float, default=60, help="half-width around a point, metres")
         p.add_argument("--limit", type=int, default=8, help="maximum results per list")
         if op == "iterate":
+            oxdevelop.session_option(p)
             p.add_argument("--fit", action="store_true", help="also extract OS correction candidates")
         if op in ("lint", "score", "render"):
             p.add_argument(

@@ -2,6 +2,7 @@
 // numbers and module paths, including when inspecting an older local revision.
 module.exports=function instrument(path,source,replay=false){
   const original=source
+  source=declarations(path,source)
   if(path.endsWith('/core/scene.js')){
     const matrix='const m=transform.elements,x=m[12],z=m[14]'
     if(!source.includes(matrix))throw Error('Missing workshop transform hook')
@@ -49,3 +50,15 @@ module.exports=function instrument(path,source,replay=false){
   }
   return original===source?source:"import * as oxTrace from '/tools/oxowners.js';"+source
 }
+
+// A row's call stack ends at its loop. Index explicit plot IDs at their
+// declarations without adding fields to production specifications.
+function declarations(path,source){
+  if(!/^src\/(districts|colleges|university)\//.test(path))return source
+  const ids=[]
+  for(const match of source.matchAll(/\bid:\s*['"]([\w-]+\/[\w./-]+)['"]/g)){
+    ids.push([match[1],source.slice(0,match.index).split('\n').length])
+  }
+  return ids.length?source+'\noxTrace.declare('+JSON.stringify(path)+','+JSON.stringify(ids)+')':source
+}
+module.exports.declarations=declarations

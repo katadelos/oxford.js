@@ -33,8 +33,18 @@ export function check(shape,m,x,z){
 
 // Store records on the workshop root so reloading a district retires its
 // descriptions at the same time as its geometry, even for nested ranges.
+const declarations=new Map()
+export function declare(source,ids){
+  for(const [id,loc] of declarations)if(loc.source===source)declarations.delete(id)
+  for(const [id,line] of ids)declarations.set(id,{source,line})
+}
 export function describe(scene,item){
   item.owner=caller()
+  const site=declarations.get(item.id)
+  if(site){
+    item.declaration=site
+    item.owner?.frames.unshift({...site,function:'plot'})
+  }
   const list=scene.userData.architecture??=[]
   list.push(item)
 }

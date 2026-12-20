@@ -236,6 +236,21 @@ Use `building(frame, spec)` for a surveyed range. Give it a stable ID, date, sou
 
 See `src/colleges/balliol.js` for tracery and vaulted passages, `src/districts/central/orielFronts.js` for shops and lodging entrances, `src/districts/west/jerichoCourts.js` for paired houses, and `src/districts/broad/balliolCabStand.js` for a small structure with canted corners.
 
+### Building workshop
+
+```sh
+./oxford develop high-street/22 --session bassett
+./oxford cost --building high-street/22 --session bassett --touch
+./oxford sheet high-street/22 --session bassett --compare previous -o /tmp/bassett.png
+./oxford develop --session bassett --stop
+```
+
+`develop` prints a loopback URL. The workshop keeps the camera in place across building edits and shows the last image under **Previous**. It uses nearby registered buildings, paving, terrain and lighting. Independent shops use the plot IDs in their district modules. See `highBrasenose.js` for a row built with `streetHouse`. The `declaration` field points to a plot with a literal ID. The owner stack includes the shared builder.
+
+`sheet` captures eight views. Use `--views elevation,entrance`, `--elevation` and `--part` to select a detail. `--compare previous` reuses the last cameras for the same building, elevation, detail, size and device profile. Agents can use distinct `--session` names for independent workshop, cost, sheet and `iterate` history. Rendered tiles are shared by content. [Private dossiers and photograph alignment](research_material/README.md#private-references) stay outside the viewer.
+
+`cost --building` measures full workshop geometry without drawing, with stationary doors. It separates exclusive draws from batches shared with other buildings in the same workshop. The delta compares consecutive measurements on the same profile. Street visibility, distance detail, batching across plots and walking clearance require the city commands.
+
 ### Estimate scene cost
 
 ```sh
