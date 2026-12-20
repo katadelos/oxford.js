@@ -2,7 +2,9 @@ import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {doorway} from '../../architecture/door.js'
+import {pairedTerrace} from '../../architecture/terrace.js'
 import {face,pitch,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
 
 // Aligned on Cardigan Street at Canal Street on the 25-inch Jericho
@@ -57,20 +59,16 @@ function shell(p,w,d,h,r,col,hipped=false){
 function light(p,x,y,w,h,bars=2,edge=ash){
   framedSash(p.box,x,y,0,w,h,pane,trim,edge,bars,bars===3?4:2)
 }
-function entry(p,x,col,arched=false){
-  p.box(x,1.08,.073,1.22,2.63,.18,ash)
-  p.box(x,1.07,.163,1.03,2.35,.074,col)
-  for(const k of sides)for(const y of [.68,1.64]){
-    p.box(x+k*.229,y,.206,.38,.71,.045,iron)
-    p.box(x+k*.229,y,.231,.298,.617,.042,col)
-  }
-  p.box(x,2.24,.237,.97,.228,.046,pane)
-  p.ball(x+.36,1.07,.283,.046,.053,.047,'#b68b47')
-  p.box(x,.01,.261,1.31,.27,.607,ash)
+function entry(p,x,col,arched=false,id){
+  // Uncut terrace walls carry continuous brick bands 124 mm proud.
+  const z=p.cut?undefined:.155
+  doorway(p,{id,x,z,width:1.03,height:1.98,sill:.135,paint:col,trim:ash,
+    fanlight:arched?'round':'square',fanHeight:arched?.62:.29})
+  p.box(x,-.038,.104,1.31,.211,.557,ash)
   if(arched){
     arch(p,x,2.31,.624,.51,.188,.154,red)
     p.box(x,2.81,.19,.19,.27,.2,trim)
-  }else p.box(x,2.51,.143,1.44,.204,.299,trim)
+  }else p.box(x,2.509,p.cut?.018:.172,1.36,.144,.194,ash)
 }
 function chimney(p,x,y,z,col,pot){
   p.box(x,y,z,.81,2.25,1.39,col)
@@ -118,13 +116,73 @@ function yard(s,p,x,w,d,length,i,col){
     if(i%5===1)tree(s,...p.ground.point(x-.49,-d-length+2.7),4.81)
   }
 }
+
+const wingWidth=2.05,wingEaves=2.79
+function backWing(back,k,w,length,i,col){
+  const ext=Math.min(length-.37,2.46+(i%3)*.63)
+  const q=face(back,k*(w/2-1.03),ext)
+  shell(q,wingWidth,ext,wingEaves,1.07,col)
+  return q
+}
+
+// The two rows face on to the street without front gardens. Omit the
+// likely 1976 attic gables. IDs follow plot order, not street numbers.
+function cranhamTerrace(s,p,{side,depth,eaves,yardLength,overDoor}){
+  const wall=material('brick',buff),rise=depth*.292
+  const {building:b,front,rear,plots}=pairedTerrace(p,{
+    id:'jericho/cranham-terrace/'+side,period:1901,
+    source:'OS 25-inch Jericho plate. Oxford City Council, Jericho Study (2010), p.55. EA DSM–DTM ridge heights.',
+    inferred:'Plot divisions, distribution of upper lights, paint, original roof and rear wings.',
+    width:p.w,depth,eaves,base:-1.22,storeys:2,wall,roof:{type:'pitched',rise,cover:material('slate',slate)},
+    houses:8,doorInset:.94,windowFraction:.176,overDoor,yardLength
+  })
+  const sash={kind:'sash',trim:material('paint',trim),glass:material('glass',pane),sill:material('ashlar',ash)}
+  const dressing=material('brick',red)
+  for(const z of [0,-depth])p.box(0,eaves-.08,z,p.w+.08,.174,.32,iron)
+  front.course({y:.13,z:.04,height:.53,depth:.13,material:dark})
+  // Polychrome courses sit behind the projecting stone sill.
+  for(const y of [.64,2.81,eaves-.38])front.course({y,height:.135,depth:.052,material:dressing})
+  if(overDoor==='blind')for(const y of [.49,eaves-.52])front.course({y,height:.11,depth:.044,material:material('brick',blue)})
+
+  for(const {id,index:i,x,width,door,window,hand,party} of plots){
+    const paint=material('paint',doors[i%doors.length])
+    entry(front,door,paint,false,id+'-door')
+    if(party!==null){
+      const y=eaves+rise-.14,z=-depth/2
+      b.part(id+'-stack',{kind:'chimney',x:party,y,z,width:.81,height:2.25,depth:1.39,pots:4})
+      chimney(p,party,y,z,clay,red)
+      p.flue(party+.197,y+1.815,z+.38)
+      front.cyl(party-.01*width,eaves*.49,.179,.062,.062,eaves+.32,iron,6)
+    }
+    for(const [room,y,height] of [['ground',1.49,1.51],['upper',eaves-1.43,1.34]]){
+      front.opening({...sash,id:id+'-'+room,x:window,y,width:1.18,height,lights:3,rows:4})
+      const lintel=.215
+      front.box(window,y+(height+lintel)/2,0,1.51,lintel,.116,dressing)
+    }
+    if(overDoor==='slit'){
+      front.opening({...sash,id:id+'-landing',x:door,y:eaves-1.47,width:.459,height:1.18,lights:1,rows:2})
+    }else{
+      front.part(id+'-landing',{kind:'blind',x:door,y:eaves-1.47,width:.86,height:1.45})
+      front.box(door,eaves-1.47,.05,.86,1.45,.14,material('brick',ochre))
+      for(const y of [eaves-2.22,eaves-.72])front.box(door,y,.16,1.01,.119,.21,material('brick',brick))
+    }
+    rear.opening({...sash,id:id+'-rear',x:-window,y:eaves-1.51,width:1.01,height:1.23,lights:2,rows:2})
+    rear.door({id:id+'-door',x:-door,width:.96,height:2.03,sill:.08,
+      paint:material('wood',oak),trim:ash,kind:'boarded'})
+    const wing=backWing(face(rear,-x,0),hand,width,yardLength,i,buff)
+    b.elevation(id+'-wing',wing,{width:wingWidth,top:wingEaves,base:-1.22})
+      .opening({...sash,id:'yard',x:0,y:1.52,width:.87,height:.94,lights:2,rows:2})
+    yard(s,p,x,width,depth,yardLength,i,buff)
+  }
+}
+
 function terrace(s,u,v,U,V,n,d,h,col,style='',depth=0){
   const p=range(s,u,v,U,V),w=p.w/n,gothic=style==='gothic',projecting=style==='bay'||style==='cant'
   const r=d*(gothic?.329:.292),rear=shell(p,p.w,d,h,r,col,style==='picket')
   const trimBrick=col===buff?red:buff
-  if(style==='diaper'||gothic||projecting||style==='slit'||style==='blind'){
+  if(style==='diaper'||gothic||projecting){
     for(const y of [.64,2.81,h-.38])p.box(0,y,.056,p.w,.135,.136,trimBrick)
-    if(style==='blind'||style==='diaper')for(const y of [.49,h-.52])p.box(0,y,.054,p.w,.11,.125,blue)
+    if(style==='diaper')for(const y of [.49,h-.52])p.box(0,y,.054,p.w,.11,.125,blue)
   }
   for(let i=0;i<n;i++){
     const x=(i-(n-1)/2)*w,k=i%2?-1:1,win=-k*.176*w,a=k*(w/2-.94)
@@ -151,15 +209,10 @@ function terrace(s,u,v,U,V,n,d,h,col,style='',depth=0){
         f.cyl(win,y,.199,.071,.079,1.66,trim,7)
         f.box(win,y+.839,.15,2.07,.174,.318,trim)
       }else{
-        light(f,win,y,style==='picket'?.96:1.18,y<2?1.51:1.34,style==='slit'||style==='blind'?3:2)
+        light(f,win,y,style==='picket'?.96:1.18,y<2?1.51:1.34)
         f.box(win,y+(y<2?.898:.814),.099,1.51,.17,.215,col===buff?red:ash)
         if(style==='diaper')f.box(win,y+(y<2?.89:.824),.183,.242,.23,.162,trim)
       }
-    }
-    if(style==='slit')light(f,a,h-1.47,.459,1.18,1)
-    if(style==='blind'){
-      f.box(a,h-1.47,.05,.86,1.45,.14,ochre)
-      for(const y of [h-2.22,h-.72])f.box(a,y,.16,1.01,.119,.21,brick)
     }
     if(style==='gable'&&(i===0||i===n-1||i===Math.floor(n/2))){
       const w0=i>0&&i<n-1?2.61:w
@@ -171,9 +224,7 @@ function terrace(s,u,v,U,V,n,d,h,col,style='',depth=0){
     back.box(-a,1.01,.087,.96,2.17,.17,oak)
     const length=Array.isArray(depth)?depth[i]:depth
     if(length>3.8){
-      const ext=Math.min(length-.37,2.46+(i%3)*.63)
-      const q=face(back,k*(w/2-1.03),ext)
-      shell(q,2.05,ext,2.79,1.07,col)
+      const q=backWing(back,k,w,length,i,col)
       light(q,0,1.52,.87,.94,2)
     }else light(back,-win,1.48,1.04,1.24)
     if(length)yard(s,p,x,w,d,length,i,col)
@@ -191,10 +242,12 @@ export function jerichoCourts(s){
   terrace(s,165.28,-185.46,107.33,-185.12,12,7.83,5.92,buff,'gable',14.97)
   terrace(s,238,-185.27,174.47,-185.14,12,8.04,5.83,buff,'bay',24)
   school(s)
-  // The filled windows on the second range and the short first-floor
-  // lights on the first predate the 1970s attic alterations.
-  terrace(s,169.64,-110.32,168.36,-146.81,8,8.9,5.71,buff,'slit',15.12)
-  terrace(s,171.17,-65.75,170.16,-100.2,8,8.45,5.68,buff,'blind',11.81)
+  cranhamTerrace(s,range(s,169.64,-110.32,168.36,-146.81),{
+    side:'north',depth:8.9,eaves:5.71,yardLength:15.12,overDoor:'slit'
+  })
+  cranhamTerrace(s,range(s,171.17,-65.75,170.16,-100.2),{
+    side:'south',depth:8.45,eaves:5.68,yardLength:11.81,overDoor:'blind'
+  })
   terrace(s,164.17,-149.51,163.9,-165.35,3,9.24,5.85,buff,'bay',15)
   // Allam, Mount and the two lengths of Cranham Street.
   terrace(s,99.86,-116.57,98.28,-139.13,5,7.16,5.61,buff,'diaper')
