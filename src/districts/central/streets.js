@@ -1,3 +1,4 @@
+import {cornmarketEast} from './cornmarketEast.js'
 import {framedSash} from '../../core/sash.js'
 import {cornmarketWest} from './cornmarketWest.js'
 import {addAtLevel} from '../../core/site.js'
@@ -85,18 +86,6 @@ export function* streets() {
         b(0,h+1.02,-.12,w,.16,.58,ashlar)
         for(let j=.24;j<w;j+=.41)b(j-w/2,h-.26,.15,.16,.28,.34,ashlar)
       }
-      if(name==='MARGETTS'){
-        pane(0,5.11,2.01,2.2,ashlar,3)
-        for(let i=0;i<14;i++){
-          const t=i*Math.PI/14,p=t+Math.PI/14
-          line(1.41*Math.cos(t),5.52+1.41*Math.sin(t),1.41*Math.cos(p),5.52+1.41*Math.sin(p),.25,.16,ashlar)
-        }
-      }
-      if(name==='DULAKE'||name==='HOOKHAM'){
-        b(0,3.62,.68,w,.16,1.4,wood)
-        b(0,4.46,1.34,w,.067,.069,wood)
-        for(let j=.08;j<w;j+=.17)b(j-w/2,4.03,1.34,.036,.84,.036,wood)
-      }
       const sideOfDoor=k%2?1:-1,entrance=sideOfDoor*(w/2-.96)
       b(entrance,1.38,.07,1.34,2.76,.16,wood)
       b(entrance,1.71,.17,1.02,1.66,.053,glass)
@@ -129,7 +118,7 @@ export function* streets() {
         b(mid,y-.035,.42,span,.063,.52,'#ae865b')
         for(let j=0;j<count;j++){
           const u=mid+((j+.5)/count-.5)*span,col=walls[(k+j+tier)%7]
-          if(/MARGETTS|HATTER|BOOT/.test(trade)){
+          if(/HATTER|BOOT/.test(trade)){
             s.cyl(u,y+.04,.45,.207,.207,.054,wood,10)
             s.cyl(u,y+.16,.45,.137,.144,.23,paints[j%5],10)
           }else if(/CHEMIST|GROCER|TEA/.test(trade)){
@@ -139,7 +128,7 @@ export function* streets() {
               s.cyl(p,y+.34,.43,.049,r,.12,col,8)
               b(p,y+.15,.43+r,.11,.11,.014,cream)
             }
-          }else if(/DULAKE|STATIONER|BOOK/.test(trade)){
+          }else if(/STATIONER|BOOK/.test(trade)){
             b(u,y+.26,.52,.37,.51,.035,cream,.15)
             for(let r=0;r<4;r++)b(u,y+.39-r*.075,.544+r*.012,.25,.012,.019,wood)
           }else{
@@ -149,7 +138,7 @@ export function* streets() {
         }
       }
       s.block(0,.37,w,.74)
-      if(style==='blind'||name==='MARGETTS'||(!style&&k%4===1)){
+      if(style==='blind'||(!style&&k%4===1)){
         for(let i=0;i<16;i++){
           const u=(i-7.5)*(w-.21)/16,cloth=i%2?cream:paint
           b(u,2.49,1.39,(w-.21)/16,.052,1.62,cloth,.34)
@@ -175,59 +164,11 @@ export function* streets() {
   }
   yield* cornmarketWest()
   yield
-  // Ship Street, keeping clear of Buol's south party wall at 294.76,193.89.
+  // Ship Street beyond the turn at the old New Inn.
   shops(330.8,135.6,306.8,142.6,Array.from({length:4},()=>[1,16]))
   shops(307.8,130.4,410.8,99.7,Array.from({length:14},()=>[1,9]))
   yield
-  // Oxford History, Cornmarket old views, 7799 S and 8288, and the
-  // view south past Margetts. The bank corner follows the 1901–03 rebuild.
-  // Nos 13–15 follow Jenkins, Clarendon Chambers occupier tables.
-  shops(294.76,193.89,307,224,[
-    [5,12,'HOSIER'],[4,10,'GROCER','gable',1],[5,9,'WOOLLENS'],
-    [4,12,'DRAPER'],[5,10,'CONFECTIONER','blind',1],[9,12,'WINE & SPIRIT MERCHANT','blind',3]
-  ])
-  shops(311,232,314.8,242.6,[[6,12,'MARGETTS','blind',2],[5,12,'DULAKE','flat',3]])
-  const agent=front(run(313.07,237.78,314.8,242.6))
-  for(const y of [5.13,8.1,11.03]){
-    agent.b(0,y,.43,2.2,2.79,1,cream)
-    agent.b(0,y,.95,1.73,1.86,.09,glass)
-    for(let i=-1;i<=1;i++)agent.b(i*.44,y,1.02,.051,1.88,.05,cream)
-    agent.b(0,y,1.02,1.78,.071,.05,cream)
-  }
-  const hotel=run(314.8,242.6,322,262.5)
-  const rear=shell(hotel,10.8,10.6,2.84,'#dbc9a9')
-  const buck=front(hotel)
-  for(let i=-3;i<=3;i++){
-    let u=i*2.93
-    for(const y of [5.33,8.72])sash(rear,u,y,1.15,1.71)
-    buck.pane(u,5.33,1.45,2.28,wood,3)
-    buck.pane(u,8.72,1.26,1.79,wood,3)
-    buck.b(u,1.69,.085,2.36,3.14,.21,i===1?wood:glass)
-    buck.b(u-1.36,1.87,.23,.39,3.66,.44,wood)
-    buck.b(u,3.7,.46,2.9,.27,.68,paints[0])
-    if(i%2===0){
-      buck.b(u,11.33,-.84,1.46,1.7,1.85,stone)
-      buck.b(u,11.37,.09,1.01,1.34,.11,glass)
-      buck.b(u,12.24,-.83,1.68,.14,2.15,slate)
-      stack(hotel,u,13.28,-5.4,4,brick)
-    }
-  }
-  buck.sign('R O E B U C K',0,3.39,.85,9.5,.82,paints[0],cream)
-  shops(322,262.5,326.5,276.9,[[7,10,'THE CIVET CAT','gable',2],[8,10,'GOODALL & SHERRATT','gable',2]])
-  shops(327.6,280.2,332.6,295,[
-    [5,10,'CITY RESTAURANT','flat',2],[5,10,'HOOKHAM','blind',3],[6,10,'DAVIS’S','blind',3]
-  ])
-  // Market Street returns share the depth and slope of the corner shops.
-  for(const [s,n,sign] of [[run(307,224,318.12,219.48),3,'WINES & SPIRITS'],[run(322.3,227.95,311,232),2,'MARGETTS']]){
-    const f=front(s)
-    for(const y of [3.58,9.36])f.b(0,y,.08,s.w,.2,.38,ashlar)
-    for(let i=-2;i<=2;i++){
-      for(let j=0;j<n;j++)f.pane(i*2.26,5.15+j*2.92,1.21,1.77,cream,2)
-      if(i===-1)door(s,i*2.26)
-      else f.pane(i*2.26,1.67,1.87,2.15,wood,3)
-    }
-    f.sign(sign,0,3.16,.28,7.7,.62,paints[0],'#f1d395')
-  }
+  cornmarketEast()
   yield
   marketYards()
   const glazing=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshPhongMaterial({

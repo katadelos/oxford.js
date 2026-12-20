@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {elevation,sash as measuredSash} from './cornmarket.js'
 import {setts} from '../../landscape/sett.js'
 import {site} from '../../core/site.js'
 import {grid} from '../../survey/southRoads.js'
@@ -39,9 +42,10 @@ export function marketYards(){
   range(330,215.7,339.3,212.45,12.5,9.8,3,stone)
   range(339.3,212.45,348,209.45,16.3,8.61,3,lime)
   range(348,209.45,354.9,207.1,10.6,6.23,2,stone)
-  range(310,208.24,321.3,204.46,10.4,5.82,4)
+  // Stop at the party walls of the Bell and the Star & Garter.
+  range(313.98,206.91,321.3,204.46,9.91,5.82,3)
   range(321.3,204.46,342.1,197.4,10.6,7.24,7,stone)
-  range(311,197.4,342.1,186.9,11.8,6.1,9,brick)
+  range(312.19,197,342.1,186.9,9.06,6.1,9,brick)
   range(341.7,185.9,347,184.1,9.7,5.9,2,lime)
   range(342.5,188.8,348.2,186.84,3.6,3.52,2)
   wall(354.9,207.1,350,192,2.15)
@@ -58,10 +62,10 @@ export function marketYards(){
   range(367.1,224.7,372.7,223.1,2.6,4.86,2)
   range(367.9,237.5,374.85,235.9,12.16,5.17,2)
   range(360.4,240.1,369.4,237.4,5.54,6.29,3,stone)
-  range(357.5,234.93,325,246.85,6.5,8.33,9,lime)
+  range(357.5,234.93,327.39,245.97,6.03,8.33,9,lime)
   range(360.2,240.7,339.2,248.31,4.86,5.91,6)
-  range(339.2,248.31,327.1,252.63,4.88,6.73,4,stone)
-  range(342.5,257.14,331,260.7,3.83,4.53,3,brick)
+  range(339.2,248.31,329.48,251.78,4.88,6.73,4,stone)
+  range(342.5,257.14,331.74,260.47,3.83,4.53,3,brick)
   range(359.4,251.91,351.31,254.41,4.36,4.31,2,stone)
   range(369.5,246.3,377.27,243.99,8.11,4.21,3)
   // West wall of the market follows an independent bearing.
@@ -126,29 +130,7 @@ function goldenCross(){
   for(const k of sides)for(let i=0;i<38;i++)
     b((i+.5)*.92,.047,k*.93,.90,.039,.3,i%3?'#a49b8a':'#afa490')
   b(17.5,.056,0,35,.016,.11,'#675e4e')
-  const entrance=face(yard,0,0,-pi/2)
-  const e=entrance.box
-  e(0,7.28,-5.27,3.85,7.44,10.54,lime)
-  e(0,3.55,-5.27,3.89,.22,10.55,oak)
-  entrance.footprint(0,-5.27,3.89,10.54)
-  pitch(entrance,0,11,-5.27,3.85,10.54,2.38,slate,lime)
-  for(const k of sides){
-    e(k*1.87,1.41,-5.27,.69,4.37,10.55,stone)
-    entrance.block(k*1.87,-5.27,.69,10.55)
-    for(let z=0;z>=-10.5;z-=2.6){
-      e(k*1.49,1.52,z,.18,3.76,.21,oak)
-      e(k*1.5,.46,z,.29,.88,.36,stone)
-      entrance.beam(k*1.41,2.46,z,k*.74,3.33,z,.15,oak)
-    }
-  }
-  for(let z=0;z>=-10.5;z-=2.6)e(0,3.36,z,3.07,.24,.23,oak)
-  sash(entrance,0,6.34,1.41,1.58)
-  sash(entrance,0,8.96,1.41,2.05)
-  arch(entrance,0,2.45,1.52,.94,.15,.27,stone)
-  entrance.sign('GOLDEN CROSS HOTEL',0,3.96,.34,4.03,.66,green,gilt)
-  e(0,4.37,.31,4.14,.18,.7,oak)
-  e(0,4.86,.34,.16,.96,.15,gilt)
-  e(0,5.06,.34,.68,.16,.15,gilt)
+  goldenEntrance()
   innRanges(yard)
   // Tether rails and mounting block along the enclosed yard.
   for(const x of [16.25,27.41]){
@@ -233,4 +215,36 @@ function innRanges(yard){
   link.w=2.96
   shell(link,6.7,5.53,1.91,brick)
   door(link,0);sash(link,0,4.28,1.04,1.46)
+}
+
+export function goldenEntrance(){
+  const yard=site(0,0,327,278.5,-.3)
+  const plane=face(yard,0,0,-pi/2)
+  const model=building(plane,{id:'cornmarket/5',period:1908,width:3.85,depth:10.54,eaves:11,roof:{rise:2.38},
+    wall:material('render',lime),source:'Oxford History, Golden Cross. OS 1873–4, OXGOX19 fig. 3.',
+    inferred:'Timber braces and division of upper lights.'})
+  const entrance=elevation(model,'front',plane,{base:3.56,skin:true})
+  model.part('carriageway',{kind:'passage',width:2.62,height:3.24,x:0})
+  const e=entrance.box
+  e(0,7.28,-5.35,3.85,7.44,10.38,lime)
+  e(0,3.55,-5.27,3.89,.22,10.55,oak)
+  entrance.footprint(0,-5.27,3.89,10.54)
+  pitch(entrance,0,11,-5.27,3.85,10.54,2.38,slate,lime)
+  for(const k of sides){
+    e(k*1.87,1.41,-5.27,.69,4.37,10.55,stone)
+    entrance.block(k*1.87,-5.27,.69,10.55)
+    for(let z=0;z>=-10.5;z-=2.6){
+      e(k*1.49,1.52,z,.18,3.76,.21,oak)
+      e(k*1.5,.46,z,.29,.88,.36,stone)
+      entrance.beam(k*1.41,2.46,z,k*.74,3.33,z,.15,oak)
+    }
+  }
+  for(let z=0;z>=-10.5;z-=2.6)e(0,3.36,z,3.07,.24,.23,oak)
+  measuredSash(entrance,0,6.34,1.41,1.58)
+  measuredSash(entrance,0,8.96,1.41,2.05)
+  arch(entrance,0,2.45,1.52,.94,.15,.27,stone)
+  entrance.sign('GOLDEN CROSS HOTEL',0,3.96,.34,4.03,.66,green,gilt)
+  e(0,4.37,.31,4.14,.18,.7,oak)
+  e(0,4.86,.34,.16,.96,.15,gilt)
+  e(0,5.06,.34,.68,.16,.15,gilt)
 }
