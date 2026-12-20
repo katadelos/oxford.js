@@ -1,12 +1,21 @@
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {gateTower,projection,stoneLight,streetRange} from '../architecture/stoneRange.js'
 import {site} from '../core/site.js'
 import {tree} from '../landscape/trees.js'
 import {world} from '../survey/southRoads.js'
-import {run,face,shell,pitch,wall,stack,opening,door,passage,surface,arch,ash,trim,shadow,stone,lead,pane,iron,sides,pi} from '../architecture/range.js'
+import {run,face,shell,pitch,wall,stack,opening,door,surface,arch,ash,trim,shadow,stone,lead,pane,iron,sides,pi} from '../architecture/range.js'
 
 // University College. The north elevation is split where the two courts
 // change bearing. Both passages follow the crossed rectangles on the OS.
 // Oxford History's c.1900 postcard supplies the gable profile, offset
 // chimneys and fenestration. The EA raster distinguishes the two towers.
+const masonry=material('ashlar',ash),dressed=material('ashlar',stone)
+function college(name){
+  return {id:'university-college/'+name,period:1900,wall:masonry,
+    source:'Oxford History, The High, University College c.1900 postcard. HE 1369675, OS 25-inch, EA DSM.',
+    inferred:'Oriel returns, glazing divisions, court details and carved figures.'}
+}
 function parapet(s,w,y,n){
   s.box(0,y,.03,w+.16,.21,.51,trim)
   s.box(0,y+.296,0,w,.474,.328,ash)
@@ -16,7 +25,7 @@ function parapet(s,w,y,n){
     s.box(x,y+1.018,0,.603,.112,.42,trim)
   }
 }
-function gable(s,x,y,w){
+function gable(model,id,s,x,y,w){
   const f=face(s,x,0)
   f.box(0,y+.452,-.102,w,.997,.363,ash)
   f.gable(0,y+.91,-.141,.38,1.563,w,ash,pi/2)
@@ -30,31 +39,32 @@ function gable(s,x,y,w){
     f.box(u,y+.587,.096,.138,.4,.267,trim)
   }
   f.ball(0,y+2.489,.112,.151,.216,.151,trim)
-  f.box(0,y-.22,.069,1.86,2.23,.146,ash)
-  opening(face(f,0,.145),0,y-.281,1.43,1.91,2,0)
+  const attic=projection(model,id,face(f,0,.314),{width:1.86,base:y-1.335,top:y+.895,depth:.314,wall:masonry})
+  stoneLight(attic,'attic',0,y-.281,1.43,1.91,2,0)
 }
 // Paired casements and continuous drip moulds under the curved
 // attic gables. Oxford History, University College, c.1900, HE 1369675.
-function lights(f,x,y,w,h,n){
-  opening(f,x,y,w,h,n,1)
+function lights(f,id,x,y,w,h,n){
+  stoneLight(f,id,x,y,w,h,n)
   f.box(x,y+h/2+.17,.114,w+.55,.124,.359,trim)
   for(const k of sides){
     f.box(x+k*(w/2+.21),y+h/2+.023,.115,.118,.394,.336,trim)
     f.box(x+k*(w/2+.21),y+h/2-.183,.142,.192,.116,.367,trim)
   }
-  for(let j=1;j<n;j++)f.box(x+w*(j/n-.5),y,.061,.091,h,.156,ash)
 }
-function lodging(a,b,A,B,d,n,side='both',h=9.43){
-  const s=run(a,b,A,B),rear=shell(s,d,h,2.964,ash,lead)
+function lodging(name,a,b,A,B,d,n){
+  const h=9.43
+  const {model,front:s,rear}=streetRange({...college(name),from:[a,b],to:[A,B],depth:d,eaves:h,
+    roof:{kind:'pitched',rise:2.964,cover:material('slate',lead)}})
   const step=s.w/n
-  for(const f of side==='both'?[s,rear]:[s]){
+  for(const f of [s,rear]){
     for(const y of [.71,3.84,7.29])f.box(0,y,.037,s.w,.148,.378,trim)
     f.box(0,.285,.051,s.w,.68,.215,stone)
     for(let i=0;i<n;i++){
       const u=(i+.5-n/2)*step
-      lights(f,u,2.205,step*.555,2.03,3)
-      lights(f,u,5.56,step*.555,2.12,3)
-      gable(f,u,h,Math.min(3.44,step*.90))
+      lights(f,'lower-'+i,u,2.205,step*.555,2.03,3)
+      lights(f,'upper-'+i,u,5.56,step*.555,2.12,3)
+      gable(model,(f===s?'front-':'rear-')+i,f,u,h,Math.min(3.44,step*.90))
       if(i%3===0){
         const a=u+step*.47
         f.cyl(a,h*.49,.22,.057,.068,h,iron,7)
@@ -70,13 +80,15 @@ function lodging(a,b,A,B,d,n,side='both',h=9.43){
   }
   return s
 }
-function royalGate(a,b,A,B,d,h){
+function royalGate(name,a,b,A,B,d,h){
   const s=run(a,b,A,B)
-  passage(s,d,h,1.835,2.74,1.602)
-  for(const f of [s,face(s,0,-d,pi)]){
+  const model=building(s,{...college(name),width:s.w,depth:d,eaves:h})
+  const fronts=gateTower(model,s,{depth:d,eaves:h,radius:1.835,spring:2.74,rise:1.602,wall:masonry})
+  for(const [i,f] of fronts.entries()){
     for(const y of [4.644,7.189,10.76,h-.31])f.box(0,y,.063,s.w+.2,.196,.414,trim)
-    f.box(0,5.793,.421,3.172,2.109,.917,stone)
-    opening(face(f,0,.896),0,5.792,2.552,1.691,4,1)
+    const bay=projection(model,i?'court-oriel':'street-oriel',face(f,0,.896),
+      {width:3.172,base:4.738,top:6.848,depth:.896,wall:dressed})
+    stoneLight(bay,'light',0,5.792,2.552,1.691,4)
     for(const k of sides){
       f.box(k*1.672,5.872,.463,.273,2.128,1.166,trim)
       f.box(k*(s.w/2-.078),8.24,.091,.247,h-8.84,.363,trim)
@@ -90,7 +102,7 @@ function royalGate(a,b,A,B,d,h){
     f.ball(0,9.549,.445,.18,.237,.183,trim)
     f.box(0,9.776,.44,.407,.121,.37,trim)
     for(const k of sides)f.beam(k*.21,9.16,.46,k*.164,8.711,.68,.147,trim)
-    opening(f,0,(10.84+h-.48)/2,2.479,h-12.11,3,1)
+    stoneLight(f,'upper',0,(10.84+h-.48)/2,2.479,h-12.11,3)
     // Hooded statue niche and panelled apron of the projecting oriel.
     for(const k of sides){
       f.box(k*1.142,8.86,.163,.24,3.46,.39,ash)
@@ -115,23 +127,24 @@ function royalGate(a,b,A,B,d,h){
 }
 function shelley(){
   // 1842 western lodgings and the low ribbed dome behind the garden wall.
-  const s=run(694.41,247.95,678.91,249.61)
-  shell(s,13.26,11.861,2.648)
+  const {model,front:s}=streetRange({...college('shelley'),from:[694.41,247.95],to:[678.91,249.61],
+    depth:13.26,eaves:11.861,roof:{kind:'pitched',rise:2.648}})
   for(const k of sides){
     const f=face(s,k*4.821,0)
-    f.box(0,6.393,.473,2.654,10.933,.996,stone)
-    for(const y of [2.376,5.924,9.462]){
-      opening(face(f,0,.98),0,y,2.279,2.578,4,1)
+    const bay=projection(model,'oriel-'+k,face(f,0,.98),
+      {width:2.654,base:.926,top:11.86,depth:.98,wall:dressed})
+    for(const [i,y] of [2.376,5.924,9.462].entries()){
+      stoneLight(bay,'floor-'+i,0,y,2.279,2.578,4)
       f.box(0,y-1.472,.52,2.916,.259,1.241,trim)
       f.box(0,y+1.446,.52,2.916,.209,1.191,trim)
     }
-    gable(s,k*4.821,11.79,4.454)
+    gable(model,'gable-'+k,s,k*4.821,11.79,4.454)
     f.box(0,11.884,.544,2.96,.326,1.176,trim)
     f.beam(-1.472,11.995,.236,1.472,11.995,.236,.36,trim)
     stack(s,k*5.96,13.708,-8.537,3,stone)
   }
-  for(const y of [5.929,9.476])opening(s,0,y,1.223,2.071,2,1)
-  door(s,0,1.8,3.078)
+  for(const [i,y] of [5.929,9.476].entries())stoneLight(s,'centre-'+i,0,y,1.223,2.071,2)
+  s.door({id:'entrance',x:0,width:1.8,height:2.44,sill:.1,paired:true,kind:'boarded',fanlight:'square',fanHeight:.538})
   const boundary=wall(704.53,246.665,694.41,247.95,3.5)
   parapet(boundary,boundary.w,3.48,9)
   const dome=site(0,0,699.261,251.73,-.11)
@@ -191,22 +204,23 @@ function hall(a,b,A,B,n,chapel=false){
 
 export function universityCollege(g){
   shelley()
-  lodging(726.58,245.595,704.49,246.531,7.929,6)
-  royalGate(732.656,245.524,726.58,245.595,8.014,14.81)
-  lodging(749.728,245.13,732.656,245.524,8.026,5)
-  lodging(763.597,245.679,749.728,245.13,10.878,4)
-  royalGate(769.539,245.968,763.597,245.679,10.417,15.886)
-  lodging(788.529,247.509,769.539,245.968,8.912,5)
-  lodging(716.64,284.558,715.24,254.436,8.35,9)
+  lodging('great-west',726.58,245.595,704.49,246.531,7.929,6)
+  royalGate('great-gate',732.656,245.524,726.58,245.595,8.014,14.81)
+  lodging('great-east',749.728,245.13,732.656,245.524,8.026,5)
+  lodging('radcliffe-west',763.597,245.679,749.728,245.13,10.878,4)
+  royalGate('radcliffe-gate',769.539,245.968,763.597,245.679,10.417,15.886)
+  lodging('radcliffe-east',788.529,247.509,769.539,245.968,8.912,5)
+  lodging('west-return',716.64,284.558,715.24,254.436,8.35,9)
   // OS return behind the memorial and the step in the west range.
   const linkWest=run(695.98,263.18,706.89,262.54)
   shell(linkWest,7.54,6.82,2.4,ash,lead)
-  for(const x of [-3.61,0,3.61])lights(linkWest,x,4.27,1.87,2.65,3)
+  const linkFront=building(linkWest,{...college('link'),width:linkWest.w,depth:7.54,eaves:6.82}).elevation('front',linkWest)
+  for(const [i,x] of [-3.61,0,3.61].entries())lights(linkFront,'bay-'+i,x,4.27,1.87,2.65,3)
   const stair=run(704.2,285.26,704.02,281.97)
   shell(stair,4.02,7.67,2.12,stone,lead)
   opening(stair,0,4.19,1.69,3.14,2,2)
-  lodging(744.84,253.26,746.55,283.71,7.84,9)
-  lodging(785.45,280.86,788.02,256.18,6.37,7)
+  lodging('great-return',744.84,253.26,746.55,283.71,7.84,9)
+  lodging('east-return',785.45,280.86,788.02,256.18,6.37,7)
   hall(729.719,284.516,702.171,285.401,5)
   hall(756.29,283.51,729.719,284.516,5,true)
   // Low iron street rail divided at the two gate passages.
@@ -222,7 +236,8 @@ export function universityCollege(g){
   door(porch,0,2.693,3.215)
   arch(porch,0,3.374,1.421,1.044,.216,.226)
   for(const y of [5.847,9.31])opening(porch,0,y,2.622,2.573,4,1)
-  gable(porch,0,11.542,4.381)
+  const hallEntry=building(porch,{...college('hall-porch'),width:porch.w,depth:4.295,eaves:11.86})
+  gable(hallEntry,'gable',porch,0,11.542,4.381)
   // OS east plate. The library terminates short of the side wall,
   // with a low link at its west end and a separate rear range.
   const library=run(709.006,302.846,682.61,304.81)

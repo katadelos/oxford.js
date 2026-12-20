@@ -1,3 +1,7 @@
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {portals} from '../../architecture/portal.js'
+import {facingDepth} from '../../core/facade.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -15,7 +19,12 @@ export function radcliffeMary(){
   const lead='#7a7e7e',oak='#4e3928',iron='#35312c',gilt='#d9b568',fresh='#d2c4ac'
   const face=(x,z,a=0)=>placed(s,x,z,a,0)
   const vertices=[],colors=[]
-  const stained=churchGlass()
+  const stained=churchGlass(),portal=portals({stone:old,trim})
+  function street(id,f,width,depth,eaves,tint=wall){
+    return building(f,{id:'st-mary/'+id,period:1900,width,depth,eaves,wall:material('ashlar',tint),
+      source:'OS 25-inch, EA DSM, Oxford History, The High, St Mary the Virgin c.1900 and south porch.',
+      inferred:'Stone profiles, carving and painted glass design.'})
+  }
 
   // Faceted pointed lights share one mesh. Their projecting hoods, reveals
   // and the cusps at the heads of the lights cast independent shadows.
@@ -42,11 +51,26 @@ export function radcliffeMary(){
       f.beam(x,y,d,X,Y,d,t,c)
     }
   }
-  function light(f,x,y,w,h,n,rise=w*.53,{color=glass,bar=false,panel,triplet}={}){
+  function light(f,x,y,w,h,n,rise=w*.53,options={}){
+    if(!f.opening)return leaded(f,x,y,w,h,n,rise,options)
+    f.opening({id:options.id,kind:'pointed',x,y:y+h/2,width:w,height:h,rise,
+      lights:n,rows:Math.round(h/.35),bars:options.bar?1:0,panel:options.panel},o=>{
+      leaded(f,o.x,o.y-o.height/2,o.width,o.height,o.lights,o.rise,options,o.depth)
+    })
+  }
+  function leaded(f,x,y,w,h,n,rise,{color=glass,bar=false,panel,triplet},depth=.035){
     const spring=y+h-rise,l=x-w/2,r=x+w/2
     const head=arch(x,spring,w,rise)
     const outline=[[l,y],...head,[r,y]]
-    if(panel)stained.add(f,outline,x,y,w,h,panel,triplet)
+    if(depth<0){
+      // Close the shoulders of the rectangular cut against the exact
+      // painted outline. The spring and cusps follow that same curve.
+      for(const k of sides){
+        const arc=k>0?head.slice(6):head.slice(0,7).reverse()
+        glassPanel(f,[[x+k*w/2,y+h],...arc],0,wall)
+      }
+    }
+    if(panel)stained.add(f,outline,x,y,w,h,panel,triplet,depth)
     else glassPanel(f,outline,.035,color)
     mould(f,outline,.09,.21,old)
     mould(f,outline,.196,.103,trim)
@@ -122,13 +146,20 @@ export function radcliffeMary(){
       f.box(x,y+.48,.156,step*.54,.105,.18,trim)
     }
   }
-  function body(x0,x1,z0,z1,h,c=wall){
+  function body(x0,x1,z0,z1,h,c=wall,id){
     const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0
-    s.box(x,h/2-.48,z,w,h+.96,d,c)
+    let front
+    if(id){
+      const streetFace=face(x,z1)
+      const model=street(id,streetFace,w,d,h,c)
+      s.box(x,h/2-.48,z-facingDepth/2,w,h+.96,d-facingDepth,material('ashlar',c))
+      front=model.elevation('street',streetFace,{base:-.96,skin:true})
+    }else s.box(x,h/2-.48,z,w,h+.96,d,c)
     s.block(x,z,w,d)
     s.box(x,.48,z,w+.22,.9,d+.23,old)
     s.box(x,.94,z,w+.31,.155,d+.32,trim)
     s.box(x,h-.17,z,w+.35,.32,d+.38,trim)
+    return front
   }
   function roof(x0,x1,z0,z1,h,rise){
     const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0
@@ -145,15 +176,16 @@ export function radcliffeMary(){
   // chancel with five much taller transomed windows on each flank.
   const west=-27.35,cross=3.2,east=25.12
   const bay=(cross-west)/6
-  body(west,cross,8.55,17.45,14.48)
+  const nave=body(west,cross,8.55,17.45,14.48,wall,'nave')
   roof(west,cross,8.55,17.45,14.48,1)
-  body(cross,east,8.64,17.55,13.71,'#bfac8c')
+  const chancel=body(cross,east,8.64,17.55,13.71,'#bfac8c','chancel')
   roof(cross,east,8.64,17.55,13.71,1.13)
   for(const k of sides){
     const a=k===1?0:pi
     const z=k===1?22.21:3.6,inner=13+k*4.45
-    const top=face((west+cross)/2,inner,a),aisle=face((west+cross)/2,z,a)
-    body(west,cross,Math.min(z,inner),Math.max(z,inner),8.04)
+    const top=k>0?nave:face((west+cross)/2,inner,a)
+    const side=body(west,cross,Math.min(z,inner),Math.max(z,inner),8.04,wall,k>0?'south-aisle':null)
+    const aisle=side??face((west+cross)/2,z,a)
     s.box((west+cross)/2,8.49,(inner+z)/2,cross-west,.15,Math.hypot(inner-z,.94),lead,0,0,k*Math.atan2(.94,Math.abs(inner-z)))
     for(const x of [west,cross])s.gable(x+(x===west?.1:-.1),8.04,inner,.2,.96,2*Math.abs(inner-z),wall)
     parapet(top,cross-west,14.52,29)
@@ -166,14 +198,14 @@ export function radcliffeMary(){
         pinnacle(aisle,u,8.13,.22,2.78,.32)
       }
       if(i===6)continue
-      if(k>0||i<5)light(top,m,9.79,3.38,4.02,4,1.77,{panel:'clerestory'})
-      if(k>0&&i===1)door(aisle,m,.27,2.05,3.82)
+      if(k>0||i<5)light(top,m,9.79,3.38,4.02,4,1.77,{id:'bay-'+i,panel:'clerestory'})
+      if(k>0&&i===1)portal(aisle,{id:'porch-door',x:m,width:2.05,height:4.09,spring:2.74})
       else if(k>0&&i===5){
-        light(aisle,m,4.42,2.53,3.08,3,1.27,{panel:'choir'})
-        door(aisle,m,.11,1.4,3.13)
-      }else if(k>0||i===0)light(aisle,m,2.06,3.14,5.31,4,1.6,{panel:i===4?'south':'aisle'})
+        light(aisle,m,4.42,2.53,3.08,3,1.27,{id:'east',panel:'choir'})
+        portal(aisle,{id:'east-door',x:m,width:1.4,height:3.24,spring:2.29})
+      }else if(k>0||i===0)light(aisle,m,2.06,3.14,5.31,4,1.6,{id:'bay-'+i,panel:i===4?'south':'aisle'})
     }
-    const choir=face((cross+east)/2,k>0?17.55:8.64,a),step=(east-cross)/5
+    const choir=k>0?chancel:face((cross+east)/2,8.64,a),step=(east-cross)/5
     choir.box(0,14.07,-.08,east-cross,.78,.31,wall)
     choir.box(0,14.46,-.08,east-cross,.17,.46,trim)
     for(let i=0;i<=5;i++){
@@ -182,7 +214,7 @@ export function radcliffeMary(){
       else choir.box(x,11.82,.14,.47,5.26,.42,wall)
       pinnacle(choir,x,14.17,.15,2.86)
       if(i<5)light(choir,x+step/2,k>0?3.38:6.63,2.79,k>0?9.02:5.77,3,1.58,
-        {panel:'choir',bar:true,triplet:i===1?0:i===3?4:undefined})
+        {id:'bay-'+i,panel:'choir',bar:true,triplet:i===1?0:i===3?4:undefined})
     }
   }
   const westEnd=face(west,13,-pi/2),eastEnd=face(east,13.095,pi/2)
@@ -371,7 +403,9 @@ export function radcliffeMary(){
   // clear up to the church doors. A pair of spiral shafts carries the scrolls.
   function porch(){
     const u=west+bay*1.5
-    const f=face(u,24.82)
+    const plane=face(u,24.82)
+    const f=street('south-porch',plane,5.22,2.67,8.57).elevation('front',plane)
+    f.part('arch',{kind:'passage',x:0,y:2.505,width:3.07,height:5.01,spring:3.45})
     f.footprint(0,-1.21,5.22,2.67)
     f.box(0,.057,-1.29,5.46,.34,2.74,old)
     f.box(0,5.61,-1.28,5.34,1.15,2.73,old)

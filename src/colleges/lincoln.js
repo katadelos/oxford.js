@@ -1,7 +1,9 @@
+import {building} from '../architecture/building.js'
+import {facingDepth} from '../core/facade.js'
 import {stoneWindow} from '../core/sash.js'
 import {bed,lawn as turf,surround} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../architecture/materials.js'
+import {masonry,material} from '../architecture/materials.js'
 import {tree} from '../landscape/trees.js'
 
 // NLS town plan, EA surface minus terrain and oblique Earth views. The Grove
@@ -149,7 +151,12 @@ function allSaints(s){
   const t=placed(s.level(468,270),467.82,269.96,.214,0)
   const f=placed(t,14.4,0,0,0)
   const ash='#d1c1a4',fine='#e0d1b2'
-  masonry(f,0,6.67,0,23.15,15.15,14.12,ash,0,'ashlar')
+  const wall=material('ashlar',ash)
+  const church=building(placed(f,0,7.06,0,0),{id:'high-street/all-saints',period:1900,
+    width:23.15,depth:14.12,eaves:14.245,base:-.905,wall,roof:{kind:'pitched',rise:3.64},
+    source:'Oxford History, The High, All Saints, 1834 engraving and 2018 south view. OS 25-inch, EA DSM.',
+    inferred:'Door panels, glazing bars and belfry louvres.'})
+  f.box(-facingDepth/2,6.67,0,23.15-facingDepth,15.15,14.12-2*facingDepth,wall)
   f.block(0,0,23.15,14.12)
   roof(f,23.15,14.12,14.17,3.64)
   f.footprint(-1,0,34,25)
@@ -166,23 +173,26 @@ function allSaints(s){
     a.box(x,y+h/2,.299,w,.095,.071,ash)
   }
   for(const k of D){
-    const a=placed(f,0,k*7.06,k===1?0:P,0)
-    for(const y of [.9,9.38,10.13,13.79,14.19,15.43])a.box(0,y,.11,23.67,.23,.75,fine)
+    const a=church.elevation(k>0?'street':'north',placed(f,0,k*7.06,k===1?0:P,0),{skin:true})
+    for(const y of [.9,9.38,10.13,13.79,14.19,15.43])a.course({y,z:.11,height:.23,depth:.75,material:fine})
     for(let j=0;j<6;j++){
-      const x=(j-2.5)*3.8
-      arched(a,x,5.03,1.97,5.31,j===0&&k===1?oak:glass)
-      a.box(x,11.88,.088,1.73,1.8,.25,glass)
-      a.box(x,11.88,.235,.085,1.8,.08,fine)
-      a.box(x,11.88,.235,1.73,.078,.08,fine)
-      a.box(x,11,.23,2.07,.17,.38,trim)
+      const x=(j-2.5)*3.8,porch=j===0&&k===1
+      if(porch)a.door({id:'portico',x,sill:.47,width:1.97,height:3.03,paired:true,
+        kind:'panelled',paint:oak,trim:fine})
+      const base=porch?3.88:2.375
+      a.opening({id:'nave-'+j,kind:'segmental',x,y:(8.67+base)/2,width:1.97,height:8.67-base,
+        rise:.985,lights:2,rows:porch?12:16,bars:1})
+      a.box(x,8.675,.084,.245,.39,.21,fine)
+      a.opening({id:'attic-'+j,kind:'square',x,y:11.88,width:1.73,height:1.8,lights:2,rows:5})
     }
     for(let j=-3;j<=3;j++){
       for(const [y,h,w] of [[5.08,8.49,.47],[1.16,.61,.76],[9,.49,.82],[12,3.36,.55],[14.85,1.14,.63]])a.box(j*3.8,y,.195,w,h,.58,ash)
       if(j!==3)for(let q=1;q<10;q++)a.cyl((j+q/10)*3.8,14.81,.12,.075,.114,1.12,fine,6)
     }
   }
-  const east=placed(f,11.58,0,P/2,0)
-  for(const x of [-3.29,0,3.29])arched(east,x,6.31,2.43,6.62,glass)
+  const east=church.elevation('east',placed(f,11.575,0,P/2,0),{width:14.12,skin:true})
+  for(const [i,x] of [-3.29,0,3.29].entries())
+    east.opening({id:'chancel-'+i,kind:'segmental',x,y:6.9175,width:2.43,height:7.835,rise:1.215,lights:3,rows:20,bars:2})
   masonry(t,0,10.83,0,5.82,23.32,5.82,ash,0,'ashlar')
   t.block(0,0,5.82,5.82)
   for(const y of [1,10.89,11.26,14.43,21.53,22.13,23.64])t.box(0,y,0,6.62,.31,6.62,fine)

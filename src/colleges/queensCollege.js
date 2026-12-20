@@ -1,3 +1,6 @@
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {facingDepth} from '../core/facade.js'
 import {framedSash} from '../core/sash.js'
 import {bed,surround} from '../landscape/cover.js'
 import {site} from '../core/site.js'
@@ -20,18 +23,16 @@ function round(s,x,z,y,r,w,c){
     s.beam(x+r*Math.cos(a),y+r*Math.sin(a),z,x+r*Math.cos(b),y+r*Math.sin(b),z,w,c)
   }
 }
-function archedWindow(s,x,z,y,r,h,blind=false){
-  const color=blind?'#ab997e':glass
+function archedWindow(s,x,z,y,r,h){
+  const color=glass
   s.cyl(x,y,z+.077,r,r,.12,color,24,0,pi/2)
   s.box(x,y-h/2,z+.07,r*2,h,.14,color)
   round(s,x,z+.118,y,r+.083,.193,trim)
   s.box(x,y+r+.12,z+.21,.286,.52,.27,trim)
   s.box(x,y-h-.1,z+.18,2*r+.38,.19,.4,stone)
   for(const k of both)s.box(x+k*(r+.098),y-h/2,z+.09,.16,h,.24,trim)
-  if(!blind){
-    for(const k of [-1,0,1])s.box(x+k*r*.51,y+(r-h)/2-.08,z+.178,.048,h+r-.16,.048,shadow)
-    for(let i=0;i<4;i++)s.box(x,y-i*h/4,z+.184,r*2,.059,.052,shadow)
-  }
+  for(const k of [-1,0,1])s.box(x+k*r*.51,y+(r-h)/2-.08,z+.178,.048,h+r-.16,.048,shadow)
+  for(let i=0;i<4;i++)s.box(x,y-i*h/4,z+.184,r*2,.059,.052,shadow)
 }
 function pediment(s,x,y,z,w,h){
   s.gable(x,y,z,.73,h,w,rustic,pi/2)
@@ -100,17 +101,32 @@ function gatehouse(s){
   s.cyl(0,16.26,-2.62,.11,.24,.76,trim,10)
   s.ball(0,16.79,-2.62,.18,.24,.18,gold)
 }
+const stonework=material('ashlar',stone)
+function street(s,id,width,depth,eaves){
+  return building(s,{id:'queens/high-'+id,width,depth,eaves,wall:stonework,base:-1.005,
+    period:1900,source:'Oxford History, The High, Queen’s College, Valentine postcard 6125. OS 25-inch, EA DSM.',
+    inferred:'Recess depth, glazing and the carving of the pediments.'})
+}
 function screen(s){
-  gatehouse(s)
+  const entrance=street(s,'gate',7.24,5.31,7.55)
+  const gate=entrance.elevation('front',s,{top:17.04})
+  gate.part('passage',{kind:'passage',x:0,y:2.74,width:3.24,height:5.48,spring:3.86})
+  gate.part('cupola',{kind:'cupola',x:0,y:12.34,width:6.24,height:9.4})
+  gatehouse(gate)
   for(const k of both){
-    const m=11.78,w=16.32
-    s.box(k*m,2.61,-.45,w,7.16,.92,stone)
-    s.block(k*m,-.45,w,.92)
+    const m=11.78,w=16.32,end=k<0?'west':'east'
+    const line=placed(s,k*m,0,0,0)
+    const screen=street(line,'screen-'+end,w,.92,6.19).elevation('front',line,{skin:true})
+    line.box(0,2.61,-(.92+facingDepth)/2,w,7.16,.92-facingDepth,stonework)
+    line.block(0,-.45,w,.92)
     s.box(k*m,6.07,-2.62,w,.32,5.23,lead)
     for(const y of [.81,1.68,6.08,6.43])s.box(k*m,y,.065,w,.21,.39,trim)
     for(let j=0;j<6;j++){
-      const u=k*(3.62+(j+.5)*2.72)
-      archedWindow(s,u,0,4.36,.77,2.4,true)
+      const u=k*(3.62+(j+.5)*2.72),x=u-k*m
+      screen.opening({id:'arch-'+j,kind:'segmental',x,y:3.545,width:1.54,height:3.17,rise:.77,
+        lights:1,rows:1,bars:0,blind:true})
+      screen.box(x,5.19,.091,.236,.41,.24,trim)
+      screen.box(x,1.21,.028,1.14,.65,.095,rustic)
       const X=k*(3.62+j*2.72)
       s.box(X,6.61,-.27,.68,.36,.73,trim)
       s.ball(X,7.02,-.27,.32,.32,.32,stone)
@@ -118,25 +134,36 @@ function screen(s){
       s.box(X,2.28,-4.84,.84,5.75,.68,rustic)
       s.obstacle(X,-4.84,.84,.68)
     }
-    const x=k*26.26
+    const x=k*26.26,plane=placed(s,x,0,0,0)
+    const wing=street(plane,'pavilion-'+end,12.64,46.03,14.505)
+    const f=wing.elevation('front',plane,{skin:true})
+    // Rustication stops at the jambs. The double-height vertical
+    // recesses carry two six-over-six sashes and a recessed apron.
     for(let y=1.96;y<6.24;y+=.57)
-      for(let j=-1;j<=1;j++)s.box(x+j*4.08-1.65,y,.026,1.31,.038,.08,shadow)
+      f.course({y,z:.014,height:.024,depth:.04,material:shadow})
     for(let j=-1;j<=1;j++){
-      const u=x+j*3.75
-      archedWindow(s,u,.036,4.31,.97,2.36)
-      for(const y of [8.61,12.39])sash(s,u,y,.017,1.76,2.84)
-      statue(s,x+j*6.03,15.29+(j===0?2.57:0),0,1.42)
+      const u=j*3.75
+      f.opening({id:'round-'+(j+2),x:u,y:3.615,width:1.94,height:3.33,
+        kind:'segmental',rise:.97,lights:3,bars:1,rows:7})
+      f.box(u,5.41,.112,.286,.52,.246,trim)
+      f.box(u,1.48,.083,1.56,.69,.196,rustic)
+      for(const [i,y] of [8.61,12.39].entries()){
+        f.opening({id:'sash-'+i+'-'+(j+2),x:u,y,width:1.76,height:2.84,kind:'sash',lights:3,rows:6})
+        f.box(u,y+1.53,.038,2.04,.136,.174,trim)
+      }
+      f.box(u,10.48,.042,1.73,.51,.146,rustic)
+      statue(f,j*6.03,15.29+(j===0?2.57:0),0,1.42)
     }
-    for(let y of [1.38,6.16,14.66,15.01])s.box(x,y,.087,12.82,.22,.47,trim)
-    pediment(s,x,15.11,.08,12.83,2.48)
+    for(const y of [1.38,6.16,14.66,15.01])f.box(0,y,.087,12.82,.22,.47,trim)
+    pediment(f,0,15.11,.08,12.83,2.48)
   }
 }
 function wing(root,k){
   const w=46.03,d=12.64
   const s=placed(root,k*32.58,0,k*pi/2,0)
-  s.box(k*w/2,6.75,-4.78,w,15.51,9.56,stone)
+  s.box(k*(w+facingDepth)/2,6.75,-4.78,w-facingDepth,15.51,9.56,stonework)
   s.block(k*w/2,-4.78,w,9.56)
-  s.box(k*w/2,10.28,-11.11,w,8.46,3.11,stone)
+  s.box(k*(w+facingDepth)/2,10.28,-11.11,w-facingDepth,8.46,3.11,stonework)
   s.footprint(k*w/2,-11.11,w,3.11)
   for(const j of both){
     s.box(k*w/2,15.25,-d/2+j*d/4,w,.21,Math.hypot(1.49,d/2),lead,0,0,j*.232)

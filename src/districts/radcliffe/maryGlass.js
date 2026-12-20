@@ -112,7 +112,7 @@ export function* prepareGlass(){
 let glassMap
 export function churchGlass(){
   const positions=[],uv=[],colours=[],openings=[]
-  function add(f,outline,x,y,w,h,kind,triplet){
+  function add(f,outline,x,y,w,h,kind,triplet,depth=.035){
     const [left,top,n,pitch,height]=panels[kind]
     const strength=kind==='clerestory'?.56:kind==='choir'?.87:1.18
     const power=strength*(.84+.16*Math.cos(x*1.7))
@@ -121,13 +121,13 @@ export function churchGlass(){
     const u0=triplet===undefined?left:triplet*panels.east[3]
     const width=n*(triplet===undefined?pitch:panels.east[3])
     for(let i=1;i<outline.length-1;i++)for(const j of [0,i,i+1]){
-      const [u,v]=outline[j],[a,b]=f.point(u,.035)
+      const [u,v]=outline[j],[a,b]=f.point(u,depth)
       positions.push(a,v,b)
       uv.push((u0+(.5+(u-x)/w)*width)/1024,1-(top+(1-(v-y)/h)*height)/1024)
       colours.push(power,power,power)
     }
     // Use the same oriented opening for the pool of light on the stone.
-    const [a,b]=f.point(x,.035),[c,d]=f.point(x+1,.035)
+    const [a,b]=f.point(x,depth),[c,d]=f.point(x+1,depth)
     openings.push({centre:new T.Vector3(a,y+h*.42,b),along:new T.Vector3(c-a,0,d-b),w,h,power})
   }
   function mesh(){
