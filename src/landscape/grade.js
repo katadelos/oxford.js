@@ -1,4 +1,4 @@
-import {valleyBed,reaches,worcesterLake,hinkseyLake,coolingPond,minsterPond} from '../water/valley.js'
+import {valleyBed,reaches,worcesterLake,hinkseyLake,coolingPond,minsterPond,ducklingtonPond} from '../water/valley.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {grid,world} from '../survey/southRoads.js'
@@ -45,7 +45,7 @@ function bankMask(){
       mark(...world(a,b),...world(c,d),Math.max(w,W)/2+10)
     }
   }
-  for(const lake of [worcesterLake,hinkseyLake,coolingPond,minsterPond,...parkLakes.map(p=>p.bank)]){
+  for(const lake of [worcesterLake,hinkseyLake,coolingPond,minsterPond,ducklingtonPond,...parkLakes.map(p=>p.bank)]){
     const points=lake.map(([a,b])=>world(a,b))
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
     mark(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),10)

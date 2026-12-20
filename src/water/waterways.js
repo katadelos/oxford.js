@@ -4,7 +4,7 @@ import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
 import {auroraField} from '../lighting/sky.js'
 import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel,
-  minsterPond,minsterPondLevel} from './valley.js'
+  minsterPond,minsterPondLevel,ducklingtonPond,ducklingtonPondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
@@ -229,7 +229,7 @@ export function river(scene,air){
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
   for(const [outline,y,islands=[]] of [[blenheimLake,12.88],[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],
-    [coolingPond,pondLevel],[minsterPond,minsterPondLevel],
+    [coolingPond,pondLevel],[minsterPond,minsterPondLevel],[ducklingtonPond,ducklingtonPondLevel],
     ...parkLakes.map(({bank,level,islands})=>[bank,level,islands])]){
     const vectors=points=>points.map(([x,z])=>new T.Vector2(x,z))
     const triangles=T.ShapeUtils.triangulateShape(vectors(outline),islands.map(vectors))

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {heightAt} from '../../landscape/terrain.js'
+import {world} from '../../survey/southRoads.js'
 
 // Ducklington. The plants are an interpretation of the pond margins,
 // leaving open the village watering place and the school sightline.
@@ -24,7 +26,32 @@ export function pondPlants(f,edge,a,b,y){
   }
   // Clockwise shoreline in survey coordinates. Keep the taller
   // groups in the north-west shallows and on the eastern bank.
-  const beds=[1.7,1.19,.52,0,.76,1.34,1.87,1.04,.23,0,.48,1.18]
+  const beds=[.29,.17,.26,0,.13,.22,.48,.62,.67,.29,0,0,0,.24]
+  // Follow one continuous lip around the corners. The outer edge runs
+  // into the terrain, with a low shelf of exposed earth at the watering place.
+  const mud=new T.Color('#88775a'),silt=new T.Color('#665e47'),grass=new T.Color('#868751')
+  const margin=[]
+  for(let i=0;i<edge.length;i++){
+    const [x,z]=edge[i],[u,v]=edge[(i+1)%edge.length]
+    const count=Math.ceil(Math.hypot(u-x,v-z)/.59)
+    for(let j=0;j<count;j++)margin.push([x+(u-x)*j/count,z+(v-z)*j/count,beds[i]])
+  }
+  const bank=margin.map(([x,z,density],i)=>{
+    const [u,v]=margin[(i+1)%margin.length],[U,V]=margin[(i+margin.length-1)%margin.length]
+    const length=Math.hypot(u-U,v-V),dx=(v-V)/length,dz=(U-u)/length
+    const lip=.014+density*(.049+rand()*.077),reach=.84+rand()*.52
+    const at=(t,h)=>[x-a+dx*t,h,z-b+dz*t]
+    const ground=heightAt(...world(x+dx*reach,z+dz*reach))-f.height
+    return [at(-.18,y-.053),at(.016,y+lip*.42),at(.24+rand()*.16,y+lip),
+      at(reach*.76,ground+.026),at(reach,ground-.09)]
+  })
+  for(let i=0;i<bank.length;i++){
+    const p=bank[i],q=bank[(i+1)%bank.length]
+    for(const [j,c] of [silt,mud,margin[i][2]<.15?mud:grass,grass].entries()){
+      tri(p[j],q[j],p[j+1],c)
+      tri(q[j],q[j+1],p[j+1],c)
+    }
+  }
   for(let i=0;i<edge.length;i++){
     const [A,B]=edge[i],[X,Z]=edge[(i+1)%edge.length]
     const length=Math.hypot(X-A,Z-B),u=(X-A)/length,v=(Z-B)/length
@@ -50,7 +77,7 @@ export function pondPlants(f,edge,a,b,y){
       }
     }
   }
-  for(const [x,z,n] of [[-10,-9,25],[-13,-5,15],[12,-8,27],[10,5,18],[6,13,21],[-6,8,11]]){
+  for(const [x,z,n] of [[-10,-9,25],[-10,-4,15],[12,-8,27],[10,5,18],[6,12,21],[-5,6,11]]){
     for(let i=0;i<n;i++){
       const t=i*2.4,r=Math.sqrt(i)*.41,c=lily[i%3],s=.089+rand()*.105
       const p=[x+Math.cos(t)*r,y+.022+.014*rand(),z+Math.sin(t)*r*.68]

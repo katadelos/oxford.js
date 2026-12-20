@@ -53,7 +53,7 @@ import {longHanboroughRoads} from './longHanborough.js'
 import {churchHanboroughRoads} from './churchHanborough.js'
 import {hanboroughRoads} from './hanborough.js'
 import {witneyRoads} from './witney.js'
-import {ducklingtonRoads} from './ducklington.js'
+import {ducklingtonRoads,ducklingtonLanes} from './ducklington.js'
 import {woodstockTownRoads} from './woodstockTown.js'
 import {bladonSouthRoads} from './bladonSouth.js'
 import {blenheimFringeRoads} from './blenheimFringe.js'
@@ -176,7 +176,7 @@ southRoads(street=>streets.push(street))
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
-const walks=[...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths]
+const walks=[...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes]
 streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]

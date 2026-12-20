@@ -70,6 +70,17 @@ export const minsterPond=[
   [-18405,-4784],[-18391,-4781],[-18387,-4779],[-18388.5,-4764],[-18415,-4766],
   [-18427,-4768]
 ]
+// OS SP3507 beside BM 268.0. The sharp eastern side is a garden
+// boundary. The 4 m EA grid drops to 76.5 m OD in the middle and
+// rises to 77.5 m on the green. Water level within that range inferred.
+export const ducklingtonPondLevel=12.96
+export const ducklingtonPond=[
+  [-15166.3,-1063.9],[-15159.4,-1068.1],[-15154.2,-1070.1],
+  [-15148.3,-1071.65],[-15142.8,-1071.8],[-15139.4,-1071.2],
+  [-15132.5,-1067.5],[-15131.15,-1065.45],[-15131.8,-1061],
+  [-15139.05,-1032.85],[-15144.3,-1035.25],[-15160.1,-1044.55],
+  [-15161.25,-1050.45],[-15165.55,-1060.5]
+]
 export const lakeLevel=-7.04
 export const reaches=[]
 function add(points,width,level){
@@ -424,6 +435,10 @@ export function nearestBank(x,z,grading=false){
   if(x>290&&x<365&&z>1578&&z<1689){
     distance=lakeDistance(x,z,coolingPond)
     y=pondLevel
+  }
+  if(x> -15173&&x< -15125&&z> -1078&&z< -1026){
+    distance=lakeDistance(x,z,ducklingtonPond)
+    y=ducklingtonPondLevel
   }
   if(x> -18448&&x< -18380&&z> -4794&&z< -4757){
     distance=lakeDistance(x,z,minsterPond)
