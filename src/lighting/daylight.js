@@ -1,4 +1,5 @@
 import {surfacePass} from './surfaces.js'
+import {wallDeposits,wallVertex,wallSurface,wallFinish} from './masonry.js'
 import {mobile} from '../core/device.js'
 import {cellarCut} from '../university/sheldonianPlan.js'
 import {cloudField} from './sky.js'
@@ -15,8 +16,12 @@ import * as T from 'three'
 import {terrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   const lights=streetLights(scene,air,staged,initial)
+  const deposits=wallDeposits(air)
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
   const edges=`
+    #ifdef BOX
+      varying float vWall;
+    #endif
     #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
       varying vec4 panel;
       varying vec4 along;
@@ -95,6 +100,7 @@ export function daylight(scene,air,renderer,staged,initial){
       varying float vFixture;
     #endif
     ${cloudField}
+    ${wallSurface}
     float sunlightThroughCloud(vec3 p){
       if(cloud<=.2||cloud>=.55||sunlight<=.4)return 1.;
       return 1.-.68*smoothstep(.43,.64,bank(cloudBase(p,sunDir,windTime)));
@@ -138,6 +144,9 @@ export function daylight(scene,air,renderer,staged,initial){
     vec3 face=abs(outward);
     // Absolute elevation keeps the courses level across sloping pavements.
     vec2 uvM=face.y>.74?survey.xz:vec2(dot(survey.xz,normalize(vec2(axis.z,-axis.x)+vec2(.000001))),site.y);
+    #ifdef RESOLVE
+      if(colour.a>1.)uvM.x=facet.x+facet.z;
+    #endif
     float distanceFade=1.-smoothstep(15.,75.,length(vViewPosition));
     float fleck=mottled(uvM*11.)-.5;
     float weather=.97+.19*(mottled(uvM*2.)-.5)+.11*fleck;
@@ -151,7 +160,7 @@ export function daylight(scene,air,renderer,staged,initial){
     float relief=.005*fleck;
     #ifdef GROUND
       relief+=mix(.008*grit,.026*setts.g,street*lanes.g)+.009*thatch;
-    #elif defined(MASONRY)
+    #elif defined(MASONRY) && !defined(BOND)
       relief-=.006*joints.a;
     #endif
     #ifdef GROUND
@@ -164,8 +173,7 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
     #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       vec3 c=vColor.rgb;
-      // In performance modes only the weather multiplier uses the
-      // tile and mortar patterns. Beyond its fade the multiplier is 1.
+      // Roof tiles only affect colour beyond the normal detail pass.
       #if NUM_DIR_LIGHT_SHADOWS == 2
         bool courses=exterior;
       #else
@@ -178,21 +186,8 @@ export function daylight(scene,air,renderer,staged,initial){
         weather*=1.+distanceFade*(.14*(grain(floor(tile))-.5)-.24*lip);
         relief+=.008*(fract(tile.y)-lip);
       }
-      if(courses && face.y<.25 && survey.y>.3 && c.r>.215 && c.b<c.r*.78 && c.g>c.b && c.g<c.r*.93){
-        bool brick=c.g<c.r*.52;
-        vec2 grid=uvM/(brick?vec2(.227,.078):vec2(.54,.25));
-        vec2 pixelSize=texel/(brick?vec2(.227,.078):vec2(.54,.25));
-        grid.x+=.5*mod(floor(grid.y),2.);
-        vec2 f=abs(fract(grid)-.5);
-        vec2 joint=brick?vec2(.05,.11):vec2(.025,.055);
-        vec2 filterWidth=max(joint,.95*pixelSize);
-        vec2 groove=smoothstep(.5-filterWidth,vec2(.5),f)*joint/filterWidth;
-        float mortar=max(groove.x,groove.y);
-        relief-=mortar*(brick?.003:.004)*(1.-smoothstep(.04,.17,pixelSize.y));
-        float joints=1.+(grain(floor(grid))-.5)*.21+mortar*(brick?.38:-.24);
-        weather*=mix(1.,joints,distanceFade*smoothstep(.24,1.,survey.y)*(1.-smoothstep(.28,.78,pixelSize.y)));
-      }
     #endif
+    ${wallFinish}
     if(actor){
       weather=1.;
       relief=0.;
@@ -211,7 +206,7 @@ export function daylight(scene,air,renderer,staged,initial){
         vec2 width=max(fwidth(panel.xy),vec2(.0001));
         vec2 radius=max(vec2(along.w),width*.55);
         vec2 roll=sign(panel.xy)*(1.-smoothstep(vec2(0.),radius,inset))*min(vec2(1.),along.w*2./width);
-        slope-=along.xyz*roll.x+cross(normal,along.xyz)*roll.y;
+        if(!masonry)slope-=along.xyz*roll.x+cross(normal,along.xyz)*roll.y;
       #endif
       normal=normalize(normal-slope);
     #endif
@@ -414,6 +409,7 @@ export function daylight(scene,air,renderer,staged,initial){
           .replace('#include <beginnormal_vertex>',`
           #include <beginnormal_vertex>
           mat3 basis=mat3(instanceMatrix);
+          ${wallVertex}
           #if defined(BOX) && defined(LEVEL)
             // Cross the two tangents so this also works for sheared paving.
             vec3 axis=mat3(modelViewMatrix)*cross(basis*normal.zxy,basis*normal.yzx);
@@ -437,9 +433,8 @@ export function daylight(scene,air,renderer,staged,initial){
           #endif
         `)
       }
-      if(material.defines?.MASONRY){
-        // Preserve a four-metre texture repeat on every scaled wall and
-        // blend the common mortar layer over its individual stone colour.
+      if(material.defines?.MASONRY&&material.map){
+        // The exposed Minster Hall oolite has its own lichen and bedding.
         shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
           #include <uv_vertex>
           vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
@@ -515,5 +510,5 @@ export function daylight(scene,air,renderer,staged,initial){
     shadows.extend(group)
     return pending
   }
-  return {shadows,surfaces,extend,refreshGround:refresh}
+  return {shadows,surfaces,deposits,extend,refreshGround:refresh}
 }

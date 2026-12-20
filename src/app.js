@@ -252,7 +252,7 @@ if(import.meta.prebuilt||outer){
   outer.userData.districts=true
   scene.add(outer)
 }else complete(farmland(scene,clearField))
-const {shadows,surfaces,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
+const {shadows,surfaces,deposits,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
 lighting=null
 function* surroundings(group,builder){
   yield* architecture(builder,group,localWindrush)
@@ -479,7 +479,7 @@ if(mobile&&display.range>1){
     if(step.value)break
   }
 }
-const updateDetail=sceneDetail(scene,surfaces)
+const updateDetail=sceneDetail(scene,surfaces,deposits)
 const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
@@ -1125,6 +1125,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     renderer.render(scene,shadowView.copy(camera,false))
   }
   const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range)
+  if(sun.castShadow)deposits.update(camera.position,updateDetail.nearby)
   // Keep camera motion, collision and traffic on every frame. On phones,
   // reuse the posed figures and their lamp shadows between animation ticks.
   // A fast turn or a jump must reveal the new street immediately.

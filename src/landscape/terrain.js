@@ -82,6 +82,9 @@ function uploadRows(renderer,start,end){
 export function uploadTerrain(renderer){
   if(cache)return cache.uploadReady(renderer)
   if(!dirty.length)return
+  // Three copies into unit zero. A cached terrain binding can leave the
+  // last sampler used by the previous frame active instead.
+  renderer.state.activeTexture(renderer.getContext().TEXTURE0)
   dirty.sort((a,b)=>a[0]-b[0])
   for(let i=0;i<dirty.length;i++){
     let [y,end]=dirty[i]

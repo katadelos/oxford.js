@@ -51,14 +51,19 @@ const cascade=`
       vec3 p=vDirectionalShadowCoord[0].xyz;
       if(any(greaterThan(abs(2.*p-1.),vec3(1.))))return 1.;
       DirectionalLightShadow s=directionalLightShadows[0];
-      vec2 stepUV=.76*s.shadowRadius/s.shadowMapSize;
-      float total=0.;
+      // Weight each adjacent depth comparison by its coverage. Spreading
+      // these few samples apart leaves a repeating grid on sunlit walls.
       const int side=${mobile?2:3};
+      const float radius=float(side)*.5;
+      vec2 pixel=p.xy*s.shadowMapSize-.5;
+      vec2 start=floor(pixel+1.-radius);
+      float total=0.;
       for(int i=0;i<side*side;i++){
-        vec2 offset=vec2(i%side,i/side)-float(side-1)*.5;
-        total+=texture2DCompare(directionalShadowMap[0],p.xy+offset*stepUV,p.z+s.shadowBias);
+        vec2 tap=start+vec2(i%side,i/side);
+        vec2 weight=clamp(radius-abs(tap-pixel),0.,1.);
+        total+=weight.x*weight.y*texture2DCompare(directionalShadowMap[0],(tap+.5)/s.shadowMapSize,p.z+s.shadowBias);
       }
-      return total/float(side*side);
+      return total/float((side-1)*(side-1));
     }
   #endif
 `

@@ -13,6 +13,9 @@ const capture=`
   #include <map_pars_fragment>
   #include <normal_pars_fragment>
   varying vec3 site;
+  #ifdef BOX
+    varying float vWall;
+  #endif
   varying vec3 vViewPosition;
   #ifndef LEVEL
     varying float clearance;
@@ -38,18 +41,28 @@ const capture=`
       float h=clearance;
     #endif
     // Alpha selects sheltered wood and paintings, moving figures or
-    // outdoor surfaces. Only the last group collects snow.
+    // outdoor surfaces. Positive values also identify the wall bond.
+    basis=vec4(normal,f);
+    faceData=vec4(outward,h);
     #ifdef USE_MAP
       gl_FragColor=vec4(texture2D(map,vMapUv).rgb,-1.);
     #elif defined(AUDITORIUM)
       gl_FragColor=vec4(vColor,-1.);
     #elif defined(ACTOR)
       gl_FragColor=vec4(vColor,0.);
+    #elif defined(BOX)
+      float wall=abs(outward.y)<.23?vWall:0.;
+      gl_FragColor=vec4(vColor,1.+wall);
+      // Reprojecting half-precision camera normals makes mortar swim,
+      // especially far from the origin. Flat walls can use their spare
+      // face components to carry the original position along the course.
+      if(wall>.5){
+        float whole=unpackHalf2x16(packHalf2x16(vec2(uv.x,0.))).x;
+        faceData.xz=vec2(whole,uv.x-whole);
+      }
     #else
       gl_FragColor=vec4(vColor,1.);
     #endif
-    basis=vec4(normal,f);
-    faceData=vec4(outward,h);
     // Preserve linear depth beyond half precision. Compute derivatives
     // here, before neighbouring pixels can belong to a different wall.
     float z=vViewPosition.z;
@@ -103,7 +116,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         float vFixture=axes.w;
         vec3 normal=normalize(axes.xyz);
         vec3 axis=inverseTransformDirection(normal,viewMatrix);
-        vec3 outward=normalize(facet.xyz);
+        vec3 outward=colour.a>1.?axis:normalize(facet.xyz);
         DirectionalLightShadow sun=directionalLightShadows[0];
         vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(site+axis*sun.shadowNormalBias,1.);
         ${relief}

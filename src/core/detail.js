@@ -9,7 +9,7 @@ import {valleyDraws} from '../lighting/valley.js'
 
 // The district groups and their bounds stay fixed after survey registration.
 // Select detail by the nearest point of each batch, never its far edge.
-export function sceneDetail(scene,surfaces){
+export function sceneDetail(scene,surfaces,deposits){
   scene.updateMatrixWorld(true)
   // Rigid buildings, water and animated instances have static parent
   // transforms. Only the lights and their targets move in world space.
@@ -173,6 +173,7 @@ export function sceneDetail(scene,surfaces){
     let added=0
     for(const cell of cells.values()){
       allCells.add(cell)
+      deposits.invalidate(cell.bounds)
       if(cell.reach>=800)roof?.invalidate(cell.bounds)
       // Tiles arrive independently. Distant additions and close-up
       // fittings cannot change the current street's occlusion index.
@@ -202,6 +203,7 @@ export function sceneDetail(scene,surfaces){
   update.remove=(root,nodes)=>{
     for(const cell of streets.get(root).values()){
       allCells.delete(cell)
+      deposits.invalidate(cell.bounds)
       if(walls&&cell.reach>800&&cell.bounds.distanceToPoint(wallOrigin)<=wallRadius)walls=null
       for(const item of cell.items){
         signs.delete(item)

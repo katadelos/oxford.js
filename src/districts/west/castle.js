@@ -2,45 +2,13 @@ import {site} from '../../core/site.js'
 import * as T from 'three'
 import {face,arch,sash,door,pitch,stack,oak} from '../central/highSouthStone.js'
 
-// A four metre repeat. Vary the bed heights and offsets independently for
-// rubble, dressed limestone and the small brickwork along the mill stream.
+// Shared materials carry the bond through the city archive. The lighting
+// pass lays courses across the whole elevation, including cut panels.
 const fabrics=new Map()
-// Mortar, highlights and grain repeat for every tint of a bond. Leave
-// the body of each stone transparent for the colour underneath.
 export function masonry(s,x,y,z,w,h,d,col,a=0,style='rubble'){
   if(!fabrics.has(style)){
-    const canvas=document.createElement('canvas')
-    canvas.width=canvas.height=512
-    const g=canvas.getContext('2d')
-    let seed=327
-    const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-    g.fillStyle=style==='brick'?'#c7b099':'#756e61'
-    g.fillRect(0,0,512,512)
-    const n=style==='brick'?48:style==='ashlar'?12:21
-    for(let j=0;j<n;j++){
-      const unit=512/n
-      for(let u=-(j%2)*unit;u<512;){
-        const width=unit*(style==='rubble'?.87+rnd()*2.1:style==='brick'?2.65:2.17)
-        g.clearRect(u,j*unit,width-1.4,unit-1.3)
-        g.fillStyle=rnd()<.5?'#261a0c':'#faf1dc'
-        g.globalAlpha=rnd()*.17
-        g.fillRect(u,j*unit,width-1.4,unit-1.3)
-        g.globalAlpha=1
-        g.fillStyle='rgba(255,248,228,.24)'
-        g.fillRect(u,j*unit,width-1.4,1)
-        u+=width
-      }
-    }
-    for(let i=0;i<26000;i++){
-      g.fillStyle=i%2?'#34270918':'#fffde717'
-      g.fillRect(rnd()*512,rnd()*512,1+rnd()*2,1)
-    }
-    const map=new T.CanvasTexture(canvas)
-    map.colorSpace=T.SRGBColorSpace
-    map.wrapS=map.wrapT=T.RepeatWrapping
-    map.anisotropy=4
-    const material=new T.MeshLambertMaterial({map})
-    material.defines={MASONRY:1}
+    const material=new T.MeshLambertMaterial()
+    material.defines={BOX:1,MASONRY:1,BOND:style==='brick'?2:style==='ashlar'?1:3}
     fabrics.set(style,material)
   }
   s.box(x,y,z,w,h,d,{fabric:fabrics.get(style),tint:col},a)
