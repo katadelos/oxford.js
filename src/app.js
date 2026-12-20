@@ -432,7 +432,8 @@ function elevation(x,z){
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(group=>group.children)
 const nav=orbit(camera,canvas,elevation,ground)
 function layout(){
-  document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
+  const mobile=document.body.classList.toggle('mobile',!!getComputedStyle(document.body).getPropertyValue('--mobile'))
+  if(!mobile&&touch.fast)touch.release()
 }
 addEventListener('pointerdown',layout)
 let warmup
@@ -725,6 +726,7 @@ $('#changeTrain').onclick=()=>{
   yaw=train.nextTrain(pos,null,transfer)
 }
 $('#carriageView').onclick=()=>{
+  touch.release()
   ;[yaw,pitch]=train.toggle(yaw,pitch)
   document.body.classList.toggle('exterior',train.outside)
   $('small').textContent=train.outside?'Drag to look around · C to return inside':'WASD to walk · E to interact · C for the outside view'
@@ -1029,6 +1031,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     cab.reset()
     $('small').textContent='Drag to look around · C to switch views · Esc to alight'
   }
+  const fast=touch.fast||k('ShiftLeft')||k('ShiftRight')
   let focus=pos,distance=0,walked=0
   if(nav.controls.enabled){
     distance=nav.frame(t)
@@ -1059,13 +1062,13 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     // Advance the whole elapsed frame in bounded steps on slow devices.
     const steps=Math.max(1,Math.ceil(seconds/.05)),tick=seconds/steps
     for(let i=0;i<steps;i++)
-      yaw=aircraft.fly(tick,t*.001-(steps-1-i)*tick,forward,steer,rise,k('ShiftLeft')||k('ShiftRight'))
+      yaw=aircraft.fly(tick,t*.001-(steps-1-i)*tick,forward,steer,rise,fast)
     pos.copy(aircraft.position)
     pos.y-=elevation(pos.x,pos.z)
     pitch=camera.rotation.x
     distance=pos.y
   }else{
-    const d=dt*2.6*(k('ShiftLeft')?2.5:1)
+    const d=dt*2.6*(fast?2.5:1)
     yaw+=dt*1.6*(k('ArrowRight')-k('ArrowLeft'))
     const forward=d*(touch.left.y+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'))
     const side=d*(touch.left.x+k('KeyD')-k('KeyA'))

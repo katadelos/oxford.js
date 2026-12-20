@@ -113,7 +113,7 @@ option{background:var(--panel)}
 #needle path:last-child{fill:#d67b58}
 #scale{bottom:var(--bottom);text-align:center;font-size:12px;padding:5px 10px;pointer-events:none;border-radius:9px}
 #ruler{border:solid currentColor;border-width:0 1px 2px;height:6px}
-.walking #orbit,:is(.walking,.flying) #scale,#flight,.stick{display:none}
+.walking #orbit,:is(.walking,.flying) #scale,#flight,.stick,#fast{display:none}
 .flying #orbit{bottom:var(--bottom)}
 footer,.flying #flight{position:fixed;display:flex;left:50%;transform:translateX(-50%);pointer-events:none;font-size:13px}
 footer{bottom:var(--bottom);max-width:calc(100% - 260px);width:max-content;text-align:center}
@@ -158,7 +158,7 @@ body:has(#lock:not([hidden])) footer{display:none}
 #hold{color:var(--gold)}
 @media(any-pointer:coarse),(max-width:760px){body{--mobile:1}}
 body.touch{--mobile:1}
-body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,min(26vw,28dvh),124px)}
+body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,min(26vw,28dvh),124px);--stick-bottom:calc(var(--above-bar) + 26px)}
 .mobile :is(nav,#orbit,#scale,#cab,#rail,#airship,#flight,small,#cellarAction){
   background-color:#0f211f99;backdrop-filter:blur(8px);box-shadow:0 2px 8px #0002
 }
@@ -208,7 +208,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .mobile .stick{
   --size:var(--pad);
   opacity:.48;transition:opacity .15s;
-  position:fixed;bottom:calc(var(--above-bar) + 26px);width:var(--size);height:var(--size);border-radius:50%;
+  position:fixed;bottom:var(--stick-bottom);width:var(--size);height:var(--size);border-radius:50%;
   touch-action:none;place-items:center;color:#fff3cf;
   background:radial-gradient(circle,#0b18184d 32%,#10201fb8 70%);
   border:1px solid #f7e9c27a;box-shadow:inset 0 0 0 4px #0c191986,0 3px 16px #0004
@@ -217,9 +217,15 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .stick svg{position:absolute;width:100%;height:100%;stroke-width:1.6}
 .stick span{position:absolute;width:35%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#fff7de,#d5bc8a);box-shadow:0 2px 8px #0007,inset 0 0 0 2px #fff5;display:grid;place-items:center}
 .stick span:after{content:"";border-radius:50%;width:68%;height:68%;border:1px solid #79552755}
-.mobile.walking #stick{bottom:var(--above-bar)}
-.mobile.walking nav.compact~#stick{bottom:var(--bottom)}
+.mobile.walking{--stick-bottom:var(--above-bar)}
+.mobile.walking nav.compact~:is(#stick,#fast){--stick-bottom:var(--bottom)}
 .mobile.walking #stick b{display:none}
+.mobile:not(.exterior,.passenger,.writing) #fast{
+  display:flex;position:fixed;bottom:calc(var(--stick-bottom) + var(--pad) + 8px);
+  left:calc(var(--side) + 4vw + var(--pad) / 2);transform:translateX(-50%);
+  touch-action:none;min-height:44px;min-width:76px;font-weight:650;border:1px solid #f7e9c27a;border-radius:22px
+}
+#fast[aria-pressed=false]{color:#fff3cf;background:#0f211fb0}
 .stick.active{opacity:.76;border-color:var(--gold);background-color:#13272277}
 .stick.active span{background:#ffdfa0}
 .stick b{position:absolute;top:calc(100% + 6px);font-size:12px;font-weight:550;white-space:nowrap;text-shadow:0 1px 4px black;background:#0f211fb0;border-radius:12px;padding:3px 10px}
@@ -507,6 +513,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   <button id="cabView" hidden title="Change view (C)">Outside</button>
   <button id="cabLeave" hidden>Cancel</button>
 </div>
+<button id="fast" aria-pressed="false" hidden>Fast</button>
 <div class="stick" id="stick">
   <svg viewBox="0 0 120 120"><g id="axes"><circle cx="60" cy="60" r="39" stroke="currentColor" opacity=".32" stroke-width="1" stroke-dasharray="1 5.808"/><path d="m55 14 5-5 5 5m41 41 5 5-5 5m-41 41-5 5-5-5M14 65l-5-5 5-5"/></g></svg>
   <span></span><b>Lift · Turn</b>

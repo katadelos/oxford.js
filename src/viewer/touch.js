@@ -40,11 +40,25 @@ function stick(id){
 export function touchControls(){
   const left=stick('stick'),right=stick('rightStick')
   const leftLabel=document.querySelector('#stick b'),rightLabel=document.querySelector('#rightStick b')
-  const hold=document.getElementById('hold')
+  const hold=document.getElementById('hold'),button=document.getElementById('fast')
+  let fast=false
+  function speed(on){
+    fast=on
+    button.setAttribute('aria-pressed',String(on))
+  }
+  // A second thumb tapping while the first steers may not generate a click.
+  button.onpointerdown=e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    speed(!fast)
+  }
+  button.onclick=e=>{if(!e.detail)speed(!fast)}
   function mode(next,keepLeft=false){
     // A thumb still looking around must not suddenly apply thrust.
     right.release()
     if(!keepLeft)left.release()
+    speed(false)
+    button.hidden=next!=='walk'&&next!=='flight'
     hold.hidden=true
     leftLabel.textContent=next==='walk'?'Move':next==='auto'?'Hold 5s to fly':'Lift · Turn'
     rightLabel.textContent=next==='auto'?'Look':'Move'
@@ -58,11 +72,11 @@ export function touchControls(){
     }
     return remaining<=0
   }
-  function release(){left.release();right.release()}
+  function release(){left.release();right.release();speed(false)}
   addEventListener('blur',release)
   document.addEventListener('visibilitychange',release)
   addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch')document.body.classList.add('touch')
   })
-  return {left,right,mode,takeover,release}
+  return {left,right,mode,takeover,release,get fast(){return fast}}
 }

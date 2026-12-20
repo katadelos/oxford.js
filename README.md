@@ -34,7 +34,9 @@ Each build puts the viewer bundle, terrain and street tiles in a matching `world
 
 The hosted viewer keeps a 20 m relief map for the horizon. It streams pregraded 4 m samples in 1,024 m tiles around the current view, ahead of the flyer and at the destination. The CPU and GPU use the same tile layout, with 48 reusable slots on touch devices and 64 on desktop. Direct links such as `#witney` and `#carfax` reserve the local ground before the first frame. Use `?world=full#witney` to load all street geometry upfront. The source viewer and the single-file download build streets locally from the full survey.
 
-On mobile, tap the down chevron to collapse the bottom toolbar. The map stays in the bottom-right corner. Tap the up chevron to restore the toolbar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
+On mobile, tap **Fast** above the left stick to speed up while walking or flying manually. Tap it again to return to normal speed. Changing modes turns it off.
+
+Tap the down chevron to collapse the bottom toolbar. The map stays in the bottom-right corner. Tap the up chevron to restore the toolbar. Where the browser supports fullscreen, choose **More controls → Fullscreen** or use the fullscreen button beside the map in the compact view.
 
 Choose **More controls → Graphics** to change rendering quality. **High** is the desktop default, with anti-aliasing, contact shading, extended shadows and more detail at a distance. **Ultra** keeps a fixed resolution up to 4K on desktop and draws finer detail farther away. High and both Performance modes adjust resolution to frame times.
 
