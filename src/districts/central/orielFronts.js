@@ -1,87 +1,33 @@
-import * as T from 'three'
-import {face,sides,pi,cream,trim,gilt,oak,shadow,pane} from '../../architecture/range.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {cantedBay} from '../../architecture/bay.js'
+import {shopfront} from '../../architecture/shopfront.js'
+import {doorway} from '../../architecture/door.js'
+import {run,shell,face,stack,pediment,sides,pi,cream,trim,gilt,shadow,oak,stone,slate,brick} from '../../architecture/range.js'
 
-// The High between Oriel Street and King Edward Street, c.1901.
-// Oxford History, The High, 102–108: 1901 census, Boffin's advert at
-// 107, elevations photographed in 2018 and 2025. The shop colours,
-// moulding sections, blinds, fittings and stock are interpretations.
+const green='#203c35',claret='#592b27',blue='#273640'
 const brass={ornament:'#a38657'},paint={ornament:cream},pipe='#605e54'
-const moulding=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-const glass=new T.MeshPhongMaterial({color:'#a2b6ca',specular:'#fff4ea',opacity:.18,shininess:53,transparent:true,depthWrite:false})
-const panel=new T.PlaneGeometry()
 
-// Keep the lower half of the opening clear when the front door swings in.
-const halfRound=new T.CircleGeometry(.593,24,0,pi)
-const darkGlass=new T.MeshLambertMaterial({color:pane})
-export function fanlight(f,x){
-  const light=new T.Mesh(halfRound,darkGlass)
-  light.position.set(x,2.54,.16)
-  f.add(light)
+export function dormerFrame(s,x,h){
+  const f=face(s,x,-.498)
+  f.box(0,h+.786,-.827,1.829,1.701,1.753,'#d9d0bd')
+  f.gable(0,h+1.626,-.982,2.117,.824,1.863,'#d9d0bd',pi/2)
+  for(const k of sides)f.box(k*.449,h+2.092,-1.146,1.371,.111,2.654,slate,0,-k*.702)
+  return face(f,0,.09)
 }
 
-// HE 1369389: the three-storey bay of 104. The twin first-floor bays
-// of 107 have shallower returns. Carry each section through both mitres
-// so the lead, painted fascia and soffit meet even at street level.
-export function orielBay(s,x,y,w,h,shallow){
-  const f=face(s,x,0),half=h/2
-  const depth=shallow?.414:.763,front=w*(shallow?.293:.215),cut=w/2-front
-  const span=Math.hypot(cut,depth),mitre=depth/(cut+span)
-  const vertices=[],colours=[],indices=[]
-  function course(tint,profile){
-    const colour=new T.Color(tint)
-    for(const [j,[offset,height]] of profile.entries()){
-      const r=front+offset*mitre,d=depth+offset,end=w/2+offset*span/depth
-      const base=vertices.length/3
-      for(const [u,v] of [[-end,0],[-r,d],[r,d],[end,0]]){
-        vertices.push(u,y+height,v)
-        colour.toArray(colours,colours.length)
-      }
-      if(j)for(let i=base;i<base+3;i++)indices.push(i-4,i-3,i,i-3,i+1,i)
-    }
-  }
-  for(const k of sides){
-    course(cream,[[-depth,k*half],[.032,k*half],[.064,k*(half+.067)]])
-    course(trim,[[.064,k*(half+.067)],[.071,k*(half+.125)],[.106,k*(half+.125)],[.106,k*(half+.164)]])
-    course(k>0?'#615e54':'#bdab8f',[[.106,k*(half+.164)],[.106,k*(half+.19)],[-depth,k*(half+.217)]])
-  }
-  course(cream,[[-.02,-.036],[.04,-.036],[.04,.036],[-.02,.036]])
-  const shape=new T.BufferGeometry()
-  shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  shape.setAttribute('color',new T.Float32BufferAttribute(colours,3))
-  shape.setIndex(indices)
-  shape.computeVertexNormals()
-  const rim=new T.Mesh(shape,moulding)
-  rim.castShadow=rim.receiveShadow=true
-  f.add(rim)
-  function lights(b,width,n){
-    b.box(0,y,-.045,width,h,.05,{inset:pane})
-    for(let i=0;i<=n;i++){
-      const u=width*(i/n-.5),jamb=i===0||i===n
-      b.box(u,y,0,jamb?.085:.032,h,.096,paint)
-      if(jamb)b.box(u,y,.049,.043,h,.028,trim)
-    }
-    for(const k of sides)b.box(0,y+k*h/4,.005,width,.025,.056,paint)
-  }
-  lights(face(f,0,depth),2*front,3)
-  for(const k of sides){
-    lights(face(f,k*(front+cut/2),depth/2,k*Math.atan2(depth,cut)),span,2)
-    if(!shallow&&y-half>5){
-      const u=k*w*.204
-      f.box(u,y-half-.262,.275,.163,.112,.55,trim)
-      f.box(u,y-half-.36,.182,.119,.164,.364,{ornament:'#c7b89a'})
-      f.cyl(u,y-half-.39,.34,.087,.087,.158,paint,16,pi/2)
-      f.box(u,y-half-.48,.103,.11,.095,.206,{ornament:trim})
-    }
-  }
+export function lodgingDoor(f,x){
+  doorway(f,{id:'door',x,width:1.123,height:2.4,sill:.1,
+    kind:'panelled',paint:oak,trim,fanlight:'round',fanHeight:.67})
 }
 
-export function sashTrim(f,x,y,w,h){
+function sashTrim(f,x,y,w,h){
   // The box, sash leaves and cill belong to the common joinery.
   f.box(x,y+h/2+.063,.012,w+.207,.106,.134,'#ded4bd')
   f.box(x,y+h/2+.125,.033,w+.249,.032,.153,'#c8bca9')
 }
 
-export function cornice(f,h,parapet,dentils){
+function cornice(f,h,parapet,dentils){
   const w=f.w,u=w/2-.149
   f.cyl(u,h/2,.176,.052,.052,h,pipe,10)
   for(let y=.4;y<h-.45;y+=1.77)f.cyl(u,y,.176,.067,.072,.093,pipe,10)
@@ -96,83 +42,9 @@ export function cornice(f,h,parapet,dentils){
   if(parapet)f.box(0,h+.788,.018,w+.206,.07,.514,'#736857')
 }
 
-export function fascia(f,w,tint,name,stock){
-  const numbered=stock===confectioner
-  f.sign(name,0,3.276,.749,w-(numbered?2.86:.474),.504,tint,gilt)
-  for(const [y,z,h,d,c] of [[2.955,.738,.1,.09,tint],[3.005,.754,.024,.048,gilt],
-    [3.54,.776,.026,.058,gilt],[3.571,.82,.044,.146,tint],[3.733,.894,.066,.125,tint],[3.771,.928,.022,.137,'#55534c']])
-    f.box(0,y,z,w+.016,h,d,c)
-  for(const k of sides){
-    const u=k*(w/2-.119)
-    if(numbered)f.sign('107',k*(w/2-.83),3.276,.749,1.157,.504,tint,gilt)
-    f.box(u,3.204,.747,.23,.595,.102,tint)
-    for(let i=-1;i<=1;i++)f.box(u+i*.054,1.487,.68,.023,2.589,.036,brass)
-    f.cyl(u,3.26,.812,.073,.073,.045,{ornament:gilt},16,0,pi/2)
-    f.cyl(u,3.26,.842,.055,.055,.031,{ornament:tint},16,0,pi/2)
-  }
-}
-
-// Boffin's Oxford Restaurant advert (undated, Oxford History, 107).
-// Three pale arched lights either side of the central entrance.
-function archedLights(f,x,w,tint){
-  const r=w/2
-  const shape=new T.Shape()
-  shape.moveTo(-r,0)
-  shape.quadraticCurveTo(-r*.81,.39,0,.56)
-  shape.quadraticCurveTo(r*.81,.39,r,0)
-  shape.lineTo(r,.682)
-  shape.lineTo(-r,.682)
-  shape.closePath()
-  const geometry=new T.ExtrudeGeometry(shape,{depth:.064,bevelThickness:.013,bevelSize:.015,bevelSegments:2,curveSegments:6})
-  const hood=new T.Mesh(geometry,new T.MeshLambertMaterial({color:tint}))
-  hood.position.set(x,2.31,.613)
-  f.add(hood)
-  f.box(x,2.622,.562,w-.052,.571,.033,'#d0c29d')
-  f.box(x,2.318,.626,w,.074,.095,tint)
-  f.box(x,2.34,.68,w,.021,.023,brass)
-}
-
-// Show cases have a dark rear lining and a single sheet of glass inside
-// the posts. The shelves and their contents lie between the two planes.
-export function glazedCase(f,x,w,tint,stock,n){
-  const glassFront=new T.Mesh(panel,glass)
-  glassFront.position.set(x,1.755,.609)
-  glassFront.scale.set(w-.08,2.247,1)
-  f.add(glassFront)
-  const width=w/n
-  for(const k of sides){
-    const u=x+k*(w/2-.044)
-    f.box(u,1.755,.452,.071,2.247,.3,tint)
-    f.cyl(u,1.69,.639,.038,.051,2.228,tint,12)
-    for(const y of [.606,2.55,2.624])f.cyl(u,y,.639,.063,.074,.052,brass,12)
-  }
-  for(let i=0;i<n;i++){
-    const u=x+w*((i+.5)/n-.5)
-    f.box(u,.312,.624,width-.132,.387,.054,tint)
-    for(const k of sides){
-      f.box(u,.312+k*.142,.66,width-.209,.019,.022,brass)
-      f.box(u+k*(width-.21)/2,.312,.662,.018,.29,.024,brass)
-    }
-    f.box(u,.628,.68,width,.023,.038,brass)
-    if(stock===confectioner)archedLights(f,u,width,tint)
-    else{
-      for(let j=1;j<5;j++)f.box(u+width*(j/5-.5),2.753,.605,.02,.32,.043,brass)
-      f.box(u,2.575,.68,width,.023,.038,brass)
-    }
-  }
-  const count=Math.max(2,Math.floor((w-.287)/(stock===tailor?.42:.371)))
-  for(let j=0;j<2;j++){
-    const y=.653+j*.684
-    f.box(x,y,.451,w-.195,.043,.249,oak)
-    f.box(x,y,.583,w-.172,.019,.028,gilt)
-    const start=x<0?0:4
-    for(let i=0;i<count;i++)stock(f,x+(w-.331)*((i+.5)/count-.5),y+.022,i+start,j)
-  }
-}
-
 // Retain the silhouettes of stock on the compact street tiles.
 const cloth=['#635346','#393939','#ad8265','#423d41','#6e6158','#a8a396','#433e39']
-export function tailor(f,x,y,i,j){
+function tailor(f,x,y,i,j){
   const suit={ornament:cloth[(3*i+3)%7]}
   if(!j){
     for(let v=0;v<2+i*3%5;v++)
@@ -191,7 +63,7 @@ export function tailor(f,x,y,i,j){
   }
 }
 
-export function confectioner(f,x,y,i,j){
+function confectioner(f,x,y,i,j){
   if(j&&i%7===2){
     // Tiered cake on a footed stand.
     f.cyl(x,y+.064,.45,.039,.098,.128,brass,12)
@@ -220,7 +92,7 @@ export function confectioner(f,x,y,i,j){
 }
 
 const covers=['#683428','#33403d','#805439','#384556','#5a353d']
-export function books(f,x,y,i,j){
+function books(f,x,y,i,j){
   if((i+j)%3===0){
     for(let k=-2;k<=2;k++){
       const h=.25+.034*((k+2+i)%4),u=x+.058*k
@@ -232,5 +104,137 @@ export function books(f,x,y,i,j){
     f.box(x,y+h/2,.464,.293,h,.056,{ornament:covers[(i+j)%5]})
     f.box(x,y+h/2,.496,.249,h-.041,.014,paint)
     f.box(x,y+h/2,.51,.21,h-.107,.016,{ornament:j?shadow:'#796453'})
+  }
+}
+
+// The High between Oriel Street and King Edward Street, c.1901.
+// Shared survey points in street order. Each frontage runs left to right
+// as seen from the street, with its own level and bearing.
+const king=[548.2,280.3],boffin=[553.2,278.9],wheeler=[563.1,276.5]
+const rooms=[570.3,274.95],george=[574.5,273.7],adamson=[580.03,272.4],oriel=[587.598,270.842]
+const sash={kind:'sash',lights:3,rows:4}
+const pedimented={...sash,pediment:true}
+const deep={kind:'bay',width:2.993,projection:.763,frontWidth:2.993*.43,lights:3,returnLights:2}
+const shallow={...deep,projection:.414,frontWidth:2.993*.586}
+const slateRoof={kind:'pitched',cover:material('slate',slate),parapet:true,stacks:[1],chimney:stone}
+const tailorShop={tint:green,goods:'tailor',glazed:true,spacing:.42}
+const sites=[
+  {
+    id:'high-street/108',from:boffin,to:king,depth:19.84,eaves:12.778,
+    source:'Oxford History, 108 High Street, 1901 census and occupiers',
+    wall:material('ashlar',stone),roof:{...slateRoof,rise:2.031},
+    bays:2,storeys:[pedimented,sash,sash],pilasters:true,dentils:true,
+    shop:{name:'HITCHCOCK  &  CO.',tint:blue,goods:'chemists'},
+    side:{id:'king-edward-street',end:1,z:-9.922,bays:7,spacing:2.711,levels:[5.388,8.553,11.392],
+      width:1.162,height:1.896,pediments:6.541,
+      shops:[
+        {id:'chemist',x:5.211,width:9.34,name:'HITCHCOCK  &  CO.    CHEMISTS',tint:blue,goods:'chemists'},
+        {id:'second-case',x:-4.614,width:10.177,name:'',tint:blue,goods:'parcels'}
+      ]}
+  },
+  {
+    id:'high-street/107',from:wheeler,to:boffin,depth:14.532,eaves:10.338,
+    source:'Oxford History, 106–107 High Street, 1901 census, Boffin’s Oxford Restaurant advert and 2025 elevation',
+    wall:material('render','#b5b79d'),roof:{...slateRoof,rise:3.189,stacks:sides,chimney:brick},
+    bays:2,storeys:[shallow,sash],
+    // Three pale arched lights either side of the restaurant entrance.
+    shop:{name:'B O F F I N',number:'107',tint:green,goods:'confectioner',glazed:true,arched:true,lights:3}
+  },
+  {
+    id:'high-street/106',from:rooms,to:wheeler,depth:14.313,eaves:9.426,
+    source:'Oxford History, 106–107 High Street, 1901 census and 2025 elevation',
+    wall:material('render','#bfc6c3'),roof:{...slateRoof,rise:3.388,parapet:false,dormers:true,chimney:brick},
+    bays:2,storeys:[sash,sash],
+    shop:{name:'W. H. WHEELER',tint:blue,goods:'books',glazed:true}
+  },
+  {
+    id:'high-street/105',from:george,to:rooms,depth:11.174,eaves:12.634,
+    source:'Oxford History, 105 High Street, private residence in 1901 census and 2018 elevation',
+    wall:material('render','#debeaf'),roof:{...slateRoof,rise:1.967},
+    bays:2,storeys:[sash,sash,sash],rearWindows:false,entrance:'left'
+  },
+  {
+    id:'high-street/104',from:adamson,to:george,depth:13.479,eaves:12.954,
+    source:'HE 1369389, three-storey bay. Oxford History, 104 High Street, 1901 census and 2018 elevation',
+    wall:material('render','#e5dcc7'),roof:{...slateRoof,rise:2.77},
+    bays:1,storeys:[deep,{...deep,brackets:true},{...deep,brackets:true}],dentils:true,
+    shop:{name:'WILLIAM GEORGE’S SONS',tint:claret,goods:'books',glazed:true,entry:1}
+  },
+  {
+    id:'high-street/102-103',from:oriel,to:adamson,depth:15.334,eaves:12.947,
+    source:'Oxford History, 102–103 High Street, 1901 census and 2018 elevation',
+    wall:material('render','#d9d0bd'),roof:{...slateRoof,rise:2.39},
+    bays:3,storeys:[pedimented,sash,sash],pilasters:true,dentils:true,
+    shop:{...tailorShop,name:'ADAMSON  &  CO.'},
+    side:{id:'oriel-street',end:-1,z:-7.692,bays:5,spacing:2.97,levels:[5.282,8.395,11.234],
+      width:1.416,height:2.047,
+      shops:[{...tailorShop,width:15.276,name:'ADAMSON  &  CO.     TAILORS'}]}
+  }
+]
+
+function upperFloors(b,front,rear,{eaves:h,bays,storeys,roof,rearWindows=true}){
+  const w=front.w,pitch=(h-3.61)/storeys.length
+  for(const [j,window] of storeys.entries()){
+    const y=window.y??3.61+(j+.5)*pitch,top=j===storeys.length-1
+    const height=window.height??Math.min(pitch*.696,2.341)*(top?.844:1)
+    for(let i=0;i<bays;i++){
+      const x=w*((i+.5)/bays-.5),id='floor-'+(j+1)+'-bay-'+(i+1)
+      if(window.kind==='bay')cantedBay(front,{...window,id,x,y,height})
+      else{
+        const width=window.width??Math.min(1.314,w/bays*.608)
+        front.opening({...window,id,x,y,width,height})
+        sashTrim(front,x,y,width,height)
+        if(window.pediment)pediment(front,x,y+height/2+.199,1.567,.308)
+      }
+      if(top&&roof.dormers){
+        const dormer=b.elevation('dormer-'+(i+1),dormerFrame(front,x,h),
+          {width:1.829,base:h-.065,top:h+1.626,wall:material('render','#d9d0bd')})
+        dormer.opening({id:'light',kind:'square',x:0,y:h+.804,width:1.471,height:1.295,lights:2,bars:1,sill:trim})
+      }
+      if(rearWindows)rear.opening({...sash,id,x,y,width:1.135,height:height*.871,lights:2})
+    }
+  }
+}
+
+function cornerReturn(b,s,{side,depth},fitShop){
+  const {id,end,z,bays,spacing,levels,width,height,pediments,shops}=side
+  const f=b.elevation(id,face(s,end*s.w/2,z,end*pi/2),{width:depth,base:-1.42})
+  for(const shop of shops)fitShop(f,shop)
+  for(const [j,y] of levels.entries())for(let i=0;i<bays;i++){
+    const x=(i-(bays-1)/2)*spacing
+    f.opening({...sash,id:'floor-'+(j+1)+'-bay-'+(i+1),x,y,width,height})
+    if(pediments&&j===0)pediment(f,x,pediments,1.564,.31)
+  }
+}
+
+export function orielFronts({chemists,parcels}){
+  const stock={chemists,parcels,confectioner,books,tailor}
+  function fitShop(f,spec){
+    shopfront(f,spec,stock[spec.goods])
+  }
+  for(const site of sites){
+    const {from,to,depth,eaves:h,wall,roof,shop,side,entrance}=site
+    const s=run(...from,...to),w=s.w
+    const b=building(s,{...site,width:w,period:1901,
+      inferred:'OS plot depths, storey heights, sash groupings, rear openings, mouldings, shop colours, lettering and stock'})
+    const back=shell(s,depth,h,roof.rise,wall,roof.cover)
+    const front=b.elevation('front',s,{base:-1.42})
+    const rear=b.elevation('rear',back,{base:-1.42})
+    if(roof.parapet){
+      s.box(0,h+.284,0,w,.768,.384,wall)
+      s.box(0,h+.681,0,w+.176,.16,.476,trim)
+    }
+    cornice(front,h,roof.parapet,site.dentils)
+    upperFloors(b,front,rear,site)
+    if(site.pilasters)for(const k of sides)s.box(k*(w/2-.166),h/2,.139,.344,h,.316,trim)
+    for(const k of roof.stacks)stack(s,k*(w/2-.521),h+roof.rise-.278,-depth/2,3,roof.chimney)
+    if(shop)fitShop(front,shop)
+    if(entrance){
+      const x=entrance==='left'?-w/4:w/4
+      lodgingDoor(front,x)
+      front.opening({...sash,id:'ground',x:-x,y:1.945,width:Math.min(1.39,w/2*.636),height:2.034})
+      front.box(0,3.534,.108,w,.17,.336,trim)
+    }
+    if(side)cornerReturn(b,s,site,fitShop)
   }
 }

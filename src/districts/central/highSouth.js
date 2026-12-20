@@ -4,8 +4,9 @@ import {universityCollege} from '../../colleges/highSouthUniversity.js'
 import {examinationSchools} from '../../university/highSouthSchools.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {orielBay,sashTrim,cornice,fanlight,fascia,glazedCase,books,confectioner,tailor} from './orielFronts.js'
-import {run,face,shell,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
+import {orielFronts,lodgingDoor,dormerFrame} from './orielFronts.js'
+import {shopfront} from '../../architecture/shopfront.js'
+import {run,face,shell,wall,stack,opening,sash,door,pediment,arch,ash,trim,stone,shadow,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
 export const highSouthViews=[
   ['Blue Boar Street',418.1,393.64,77,1.7,6],
@@ -64,102 +65,60 @@ function bow(s,x,y,w,h,c){
   sash(face(f,0,.618),0,y,w*.62,h,3)
 }
 function dormer(s,x,h){
-  const f=face(s,x,-.498)
-  f.box(0,h+.786,-.827,1.829,1.701,1.753,stucco)
-  f.gable(0,h+1.626,-.982,2.117,.824,1.863,stucco,pi/2)
-  for(const k of sides)f.box(k*.449,h+2.092,-1.146,1.371,.111,2.654,slate,0,-k*.702)
-  opening(face(f,0,.09),0,h+.804,1.471,1.295,2,1)
+  opening(dormerFrame(s,x,h),0,h+.804,1.471,1.295,2,1)
 }
-function shelves(f,x,w,trade){
-  for(let j=0;j<2;j++){
-    const y=.653+j*.684
-    f.box(x,y,.469,w-.195,.075,.22,oak)
-    const n=Math.max(2,Math.floor((w-.287)/.371))
-    for(let i=0;i<n;i++){
-      const u=x+(w-.331)*((i+.5)/n-.5),h=.29+(i*7+j*11)%6*.039
-      if(trade==='jars'||trade==='wine'||trade==='chemists'){
-        const bottle=trade!=='jars'
-        const col=bottle?['#774225','#536040','#29392c'][i%3]:cream
-        f.cyl(u,y+h/2,.465,.105,.107,h,col,8)
-        f.cyl(u,y+h+.031,.464,bottle?.041:.112,.103,.085,col,8)
-        f.cyl(u,y+h+.093,.461,bottle?.043:.114,.046,.095,bottle?shadow:claret,8)
-        f.box(u,y+h/2,.565,.131,.126,.021,bottle?cream:claret)
-      }else if(trade==='ironware'){
-        f.cyl(u,y+.147,.448,.143,.098,.278,i%2?iron:'#a56840',10)
-        f.cyl(u,y+.282,.448,.16,.16,.039,gilt,10)
-        f.ball(u,y+.332,.448,.038,.051,.037,iron)
-      }else if(trade==='umbrellas'){
-        f.cyl(u,y+.292,.458,.105,.024,.544,i%2?claret:blue,8)
-        f.cyl(u,y+.587,.458,.029,.029,.139,oak)
-      }else if(trade==='clocks'){
-        f.cyl(u,y+.166,.437,.139,.139,.107,gilt,14,0,pi/2)
-        f.cyl(u,y+.166,.502,.113,.113,.03,cream,14,0,pi/2)
-        f.box(u,y+.194,.525,.019,.105,.019,iron)
-        f.box(u+.034,y+.164,.525,.068,.015,.013,iron)
-      }else{
-        const c=[ash,'#8e5440',cream,'#747254',warm][(i*3+j)%5]
-        f.box(u,y+h/2,.447,.293,h,.135,c)
-      }
-    }
+function goods(f,u,y,i,j,trade){
+  const h=.29+(i*7+j*11)%6*.039
+  if(trade==='jars'||trade==='wine'||trade==='chemists'){
+    const bottle=trade!=='jars'
+    const col=bottle?['#774225','#536040','#29392c'][i%3]:cream
+    f.cyl(u,y+h/2,.465,.105,.107,h,col,8)
+    f.cyl(u,y+h+.031,.464,bottle?.041:.112,.103,.085,col,8)
+    f.cyl(u,y+h+.093,.461,bottle?.043:.114,.046,.095,bottle?shadow:claret,8)
+    f.box(u,y+h/2,.565,.131,.126,.021,bottle?cream:claret)
+  }else if(trade==='ironware'){
+    f.cyl(u,y+.147,.448,.143,.098,.278,i%2?iron:'#a56840',10)
+    f.cyl(u,y+.282,.448,.16,.16,.039,gilt,10)
+    f.ball(u,y+.332,.448,.038,.051,.037,iron)
+  }else if(trade==='umbrellas'){
+    f.cyl(u,y+.292,.458,.105,.024,.544,i%2?claret:blue,8)
+    f.cyl(u,y+.587,.458,.029,.029,.139,oak)
+  }else if(trade==='clocks'){
+    f.cyl(u,y+.166,.437,.139,.139,.107,gilt,14,0,pi/2)
+    f.cyl(u,y+.166,.502,.113,.113,.03,cream,14,0,pi/2)
+    f.box(u,y+.194,.525,.019,.105,.019,iron)
+    f.box(u+.034,y+.164,.525,.068,.015,.013,iron)
+  }else{
+    const c=[ash,'#8e5440',cream,'#747254',warm][(i*3+j)%5]
+    f.box(u,y+h/2,.447,.293,h,.135,c)
   }
 }
-function display(f,x,w,tint,trade){
-  f.box(x,1.389,.145,w,3.551,.34,tint)
-  f.box(x,1.683,.33,w-.21,2.354,.076,pane)
-  f.box(x,.562,.453,w-.065,.144,.562,tint)
-  const n=trade===confectioner?3:Math.ceil(w/1.422)
-  if(typeof trade==='function')glazedCase(f,x,w,tint,trade,n)
-  else shelves(f,x,w,trade)
-  for(let i=0;i<=n;i++)f.box(x+w*(i/n-.5),1.318,.614,.097,3.453,.122,tint)
-  if(trade===confectioner)return
-  f.box(x,2.564,.617,w,.071,.116,tint)
-  for(let i=0;i<n;i++){
-    const u=x+w*((i+.5)/n-.5)
-    for(const k of sides)f.beam(u+k*w/(n*2),2.297,.619,u+k*w/(n*4),2.559,.619,.079,tint)
-  }
-}
-function shop(f,w,name,tint=green,trade='',entry=0){
-  const gap=1.184,x=entry*(w-gap-.37)/2
-  f.box(0,1.533,.038,w,3.678,.181,tint)
-  door(face(f,x,.137),0,.963,2.756,tint)
-  f.box(x,1.694,.414,.757,1.484,.065,pane)
-  if(!entry)for(const k of sides)display(f,k*(w+gap)/4,(w-gap)/2-.176,tint,trade)
-  else display(f,-entry*gap/2,w-gap-.281,tint,trade)
-  for(const k of sides){
-    f.box(k*(w/2-.138),1.353,.356,.264,3.894,.624,tint)
-    f.box(k*(w/2-.138),2.923,.44,.334,.174,.703,gilt)
-  }
-  f.box(0,3.277,.345,w,.607,.798,tint)
-  f.box(0,3.629,.389,w+.139,.147,.966,tint)
-  if(typeof trade==='function')fascia(f,w,tint,name,trade)
-  else if(name)f.sign(name,0,3.276,.749,w-.244,.533,tint,gilt)
-  f.obstacle(0,.336,w,.607)
+const stock=trade=>(f,x,y,i,j)=>goods(f,x,y,i,j,trade)
+function shop(f,width,name,tint=green,trade='',entry=0){
+  shopfront(f,{width,name,tint,entry},stock(trade))
 }
 // Each entry records endpoints on the street, OS depth, eaves, roof rise,
 // lights, upper storeys and wall finish. The shopkeeper names follow the
 // Oxford History directories. Letterforms, colours and goods are inferred.
-function house(a,b,A,B,d,h,r,n,levels,c,style='',detailed=false){
+function house(a,b,A,B,d,h,r,n,levels,c,style=''){
   const s=run(A,B,a,b),rear=shell(s,d,h,r,c),w=s.w
   const parapet=style!=='dormers'&&style!=='pitched'
   if(parapet){
     s.box(0,h+.284,0,w,.768,.384,c)
     s.box(0,h+.681,0,w+.176,.16,.476,trim)
   }
-  if(detailed)cornice(s,h,parapet,style==='bow'||style==='classical')
   for(let j=0;j<levels;j++){
     const dy=(h-3.61)/levels,y=3.61+(j+.5)*dy
     const height=Math.min(dy*.696,2.341)*(j===levels-1?.844:1)
     for(let i=0;i<n;i++){
       const x=w*((i+.5)/n-.5)
-      if(style==='bow'||(style==='lower'&&j===0)){
+      if(style==='bow'){
         const width=Math.min(2.993,w/n*.839)
-        if(detailed)orielBay(s,x,y,width,height,style==='lower')
-        else bow(s,x,y,width,height,c)
+        bow(s,x,y,width,height,c)
       }else if(style==='wide')opening(s,x,y,Math.min(2.58,w/n*.74),height,3,1,cream)
       else{
         const width=Math.min(1.314,w/n*.608)
         sash(s,x,y,width,height)
-        if(detailed)sashTrim(s,x,y,width,height)
         if(style==='classical'&&j===0)pediment(s,x,y+height/2+.199,1.567,.308)
       }
       if(style==='dormers'&&j===levels-1)dormer(s,x,h)
@@ -176,11 +135,8 @@ function residence(f,n,entrance=0){
   const w=f.w
   for(let i=0;i<n;i++){
     const x=w*((i+.5)/n-.5)
-    if(i===entrance){
-      door(f,x,1.123,2.5)
-      fanlight(f,x)
-      arch(f,x,2.583,.671,.607,.212,.116)
-    }else sash(f,x,1.945,Math.min(1.39,w/n*.636),2.034)
+    if(i===entrance)lodgingDoor(f,x)
+    else sash(f,x,1.945,Math.min(1.39,w/n*.636),2.034)
   }
   f.box(0,3.534,.108,w,.17,.336,trim)
 }
@@ -211,39 +167,17 @@ function bank(){
   }
 }
 function westShops(){
-  const corner=house(548.2,280.3,553.2,278.9,19.84,12.778,2.031,2,3,stone,'classical',true)
-  shop(corner,corner.w,'HITCHCOCK  &  CO.',blue,'chemists')
-  const king=face(corner,corner.w/2,-9.922,pi/2)
-  for(const y of [5.388,8.553,11.392])for(let i=-3;i<=3;i++){
-    sash(king,i*2.711,y,1.162,1.896)
-    if(y===5.388)pediment(king,i*2.711,6.541,1.564,.31)
-  }
-  shop(face(king,5.211,0),9.34,'HITCHCOCK  &  CO.    CHEMISTS',blue,'chemists')
-  shop(face(king,-4.614,0),10.177,'',blue)
-  // Oxford History, 106–107 High Street, 1901 census. Wheeler occupied
-  // the dormered house at 106, Boffin the double-bayed house at 107.
-  function premises(label,color,goods,entry,...args){
-    const f=house(...args)
-    shop(f,f.w,label,color,goods,entry)
-    return f
-  }
-  premises('B O F F I N',green,confectioner,0,553.2,278.9,563.1,276.5,14.532,10.338,3.189,2,2,sage,'lower',true)
-  premises('W. H. WHEELER',blue,books,0,563.1,276.5,570.3,274.95,14.313,9.426,3.388,2,2,'#bfc6c3','dormers',true)
-  const rooms=house(570.3,274.95,574.5,273.7,11.174,12.634,1.967,2,3,'#debeaf','',true)
-  residence(rooms,2)
-  premises('WILLIAM GEORGE’S SONS',claret,books,1,574.5,273.7,580.03,272.4,13.479,12.954,2.77,1,3,chalk,'bow',true)
-  const adamson=premises('ADAMSON  &  CO.',green,tailor,0,580.03,272.4,587.598,270.842,15.334,12.947,2.39,3,3,stucco,'classical',true)
-  const side=face(adamson,-adamson.w/2,-7.692,-pi/2)
-  shop(side,15.276,'ADAMSON  &  CO.     TAILORS',green,tailor)
-  for(const y of [5.282,8.395,11.234])for(let i=-2;i<=2;i++)sash(side,2.97*i,y,1.416,2.047)
+  orielFronts({chemists:stock('chemists'),parcels:stock('parcels')})
   rhodes()
   // No.94 is the predecessor of Salter's 1902 half-timbered shop.
-  premises('FLACK  &  SMITH',oak,'',0,629.9,257.8,636.08,256.88,10.169,9.81,3.13,2,2,warm,'pitched')
+  const flack=house(629.9,257.8,636.08,256.88,10.169,9.81,3.13,2,2,warm,'pitched')
+  shop(flack,flack.w,'FLACK  &  SMITH',oak)
   bank()
   const surgeon=house(656.77,253.13,667.5,251.23,13.036,12.683,2.172,5,3,chalk)
   residence(surgeon,5,4)
   door(surgeon,-surgeon.w*.4,1.321,2.623)
-  premises('',iron,'',0,667.5,251.23,678.91,249.61,18.426,12.47,1.806,2,3,stucco,'bow')
+  const bowFront=house(667.5,251.23,678.91,249.61,18.426,12.47,1.806,2,3,stucco,'bow')
+  shop(bowFront,bowFront.w,'',iron)
 }
 
 function cooper(){
