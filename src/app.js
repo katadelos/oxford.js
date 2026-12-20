@@ -1138,7 +1138,8 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     updateDetail(camera,true,buffer.height,display.range,air.shadowVolume())
     renderer.render(scene,shadowView.copy(camera,false))
   }
-  const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range)
+  const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,null,walking&&indoorFloor!=null)
+  ship.display(updateDetail.inView)
   if(sun.castShadow)deposits.update(camera.position,updateDetail.nearby)
   smoke(camera,sun.castShadow)
   // Reuse the street crowd and lamp shadows between mobile animation ticks.

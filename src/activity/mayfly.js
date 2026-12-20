@@ -311,5 +311,5 @@ export function mayfly(scene){
     tie(group,airborne)
   }
   update(0)
-  return {position,group,seat,update}
+  return {position,group,root,seat,update}
 }

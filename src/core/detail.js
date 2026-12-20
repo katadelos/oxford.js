@@ -240,6 +240,8 @@ export function sceneDetail(scene,surfaces,deposits){
   }
   const last=new T.Vector3(Infinity,Infinity,Infinity)
   const view=new T.Frustum(),projection=new T.Matrix4()
+  // Dynamic groups outside the cell index share the active view and fog limit.
+  update.inView=sphere=>view.intersectsSphere(sphere)
   const hidden=sphere=>walls.test(last,sphere,sphere.center.y-sphere.radius,sphere.center.y+sphere.radius)
   // Cache a conservative colour list, never a rendered frame. Walking
   // admits a small step in any direction. While turning or above the roofs,
@@ -265,7 +267,7 @@ export function sceneDetail(scene,surfaces,deposits){
     if(inverseLengthSq&&pathDistanceSq(last,eye)>drift*drift)return false
     return facing.angleTo(rotation)<=turn
   }
-  function setView(camera,diagonal,moving,same,far){
+  function setView(camera,diagonal,moving,same,far,indoors){
     const {position:eye,quaternion:rotation}=camera
     const distance=step.length()
     const angle=moving?attitude.angleTo(rotation):0
@@ -273,7 +275,7 @@ export function sceneDetail(scene,surfaces,deposits){
     const climbing=moving&&Math.abs(step.y)>.02
     arc=elevated||climbing||angle>.018
     if(arc&&(!same||distance>12||angle>(elevated&&!mobile?.04:.095)))moving=false
-    radius=moving?.43:0
+    radius=moving?(indoors?.72:.43):0
     lift=moving?.05:0
     turn=moving?.042:0
     facing.copy(rotation)
@@ -282,7 +284,10 @@ export function sceneDetail(scene,surfaces,deposits){
       // Bound both the sweep and its length. In a steady orbit each
       // step turns by another angle relative to the last measured step.
       // Allow for that accumulated drift from the straight segment.
-      const steps=Math.min(4.2,(mobile?.19:.14)/angle,22/distance)
+      // A level walk through a room is slow and bounded. Amortise the
+      // street visibility pass over a longer arc while the player turns.
+      const steps=indoors&&!climbing?Math.min(9,.26/angle,.54/distance):
+        Math.min(4.2,(mobile?.19:.14)/angle,22/distance)
       drift=.11+.5*steps*(steps+1)*distance*angle
       radius=steps*distance+drift
       // Centre the angular allowance halfway between the current and
@@ -367,7 +372,7 @@ export function sceneDetail(scene,surfaces,deposits){
     tile.high=terrainBox.max.y
     tile.revision=mesh.userData.revision
   }
-  function update(camera,modelVisible,pixels,range,shadowView){
+  function update(camera,modelVisible,pixels,range,shadowView,indoors=false){
     const eye=camera.position
     boxes.travel(eye)
     if(!modelVisible){
@@ -439,7 +444,7 @@ export function sceneDetail(scene,surfaces,deposits){
     const oldRadius=radius,oldLift=lift
     if(!reuse){
       step.subVectors(eye,prior)
-      setView(camera,diagonal,perspective&&moved&&near>0,same,far)
+      setView(camera,diagonal,perspective&&moved&&near>0,same,far,mobile&&indoors&&range===1)
       lens.copy(clip)
     }
     prior.copy(eye)

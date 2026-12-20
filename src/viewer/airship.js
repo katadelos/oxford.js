@@ -8,7 +8,7 @@ export const mooring=['HMA No. 1 Mayfly',770,966,0,5,3]
 // follow the bearing of the moored ship. Climb over open meadow before
 // setting out over the towers, then descend vertically to the same berth.
 export function airship(scene,camera){
-  const {position,group,seat,update}=mayfly(scene)
+  const {position,group,root,seat,update}=mayfly(scene)
   const course=new T.CatmullRomCurve3([
     [750,812],[620,737],[365,505],[284,220],[228,-177],[385,-435],
     [764,-389],[1006,-71],[1174,354],[1110,764],[947,876],[880,887]
@@ -19,6 +19,7 @@ export function airship(scene,camera){
   const gondola=document.getElementById('gondola'),tour=document.getElementById('tour')
   const view=document.getElementById('shipView'),exit=document.getElementById('disembark')
   const tangent=new T.Vector3()
+  const berth=new T.Sphere(position,100) // Include the 90 m guy ropes.
   const motion={airship:true,travel:0}
   let aboard=false,external=false,look,tilt,clock=0,elapsed=0
   function enter(outside=false){
@@ -51,6 +52,7 @@ export function airship(scene,camera){
   }
   function step(dt){
     clock+=dt
+    if(!root.visible&&!aboard)return
     if(elapsed){
       elapsed+=dt
       if(elapsed>=duration)flyHome()
@@ -66,6 +68,11 @@ export function airship(scene,camera){
       }
     }
     update(clock,elapsed>0)
+  }
+  function display(inView){
+    const wasVisible=root.visible
+    root.visible=aboard||inView(berth)
+    if(root.visible&&!wasVisible&&!aboard)update(clock)
   }
   function ride(pos,patron){
     const yaw=Math.PI/2-group.rotation.y+look
@@ -90,6 +97,6 @@ export function airship(scene,camera){
     const label=elapsed?'Mayfly · '+Math.round(group.position.y-position.y+14)+' m':'Mayfly · Moored'
     if(info.value!==label)info.value=label
   }
-  return {enter,leave,step,ride,drag,controls,fly,toggle:()=>enter(!external),
+  return {enter,leave,step,display,ride,drag,controls,fly,toggle:()=>enter(!external),
     get aboard(){return aboard},get motion(){return elapsed?motion:null}}
 }
