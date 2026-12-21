@@ -1,222 +1,269 @@
+import {magdalenRiverside} from './magdalenRiverside.js'
 import {magdalenStreet} from './magdalenStreet.js'
-import {masonry} from '../architecture/materials.js'
+import {magdalenEastGate} from './magdalenEastGate.js'
+import {Color} from 'three'
+import {mouldings} from '../architecture/nearby.js'
+import {hip} from '../architecture/hipped.js'
+import {building} from '../architecture/building.js'
+import {material,masonry} from '../architecture/materials.js'
 import {magdalenCloister,arcade} from './magdalenCloister.js'
-import {crest,range,lancet,tip} from './collegeGothic.js'
+import {range} from './collegeGothic.js'
+import {magdalenLodgings} from './magdalenLodgings.js'
 import {court} from '../survey/eastSurvey.js'
-import {parcel} from '../landscape/cover.js'
-import {tree} from '../landscape/trees.js'
+import {ivy} from '../landscape/shoots.js'
+import {ironwork} from '../architecture/railings.js'
+import {gardenTree,shrub} from '../landscape/trees.js'
 import {world} from '../survey/southRoads.js'
-import {run,face,surface,pitch,arch,opening,sash,door,pediment,stack,
-  ash,trim,shadow,stone,lead,iron,pi,sides} from '../architecture/range.js'
+import {run,face,surface,pitch,sash,passage,stack,
+  ash,trim,stone,lead,iron,pi,sides} from '../architecture/range.js'
+
+export {magdalenRiverside}
 
 const buff='#d1bc97'
-// Riverside Project, Donald Insall Associates, pls 2.21, 2.29–31.
-// 1906 boundaries with the late Victorian kitchen and east garden. H.
-// Taunt's 1880s view supplies the ivy, shrub beds and turreted skyline.
-// Heights of the service rooms and the yard-facing windows are estimated.
 const span=range.bind(null,court)
-function stoneRange(f,d,h,r,c=stone){
-  masonry(f,0,h/2-.81,-d/2,f.w,h+1.62,d,c,0,'ashlar')
-  f.block(0,-d/2,f.w,d)
-  pitch(f,0,h,-d/2,f.w,d,r,'#716560',c)
-  for(const k of sides)f.box(0,h-.087,-d/2+k*d/2,f.w+.14,.176,.37,trim)
-  return face(f,0,-d,pi)
-}
-
-function riverside(g){
-  const kitchen=span(74.25,-8.34,13.91)
-  const rear=stoneRange(kitchen,19.42,10.53,3.77)
-  for(let i=-1;i<=1;i++){
-    for(const f of [kitchen,rear]){
-      opening(f,i*4.2,6.46,2.31,2.94)
-      opening(f,i*4.2,1.88,1.48,1.87,2)
-    }
-    stack(kitchen,i*4,14,-8,3)
-  }
-  const river=face(kitchen,6.955,-9.71,pi/2)
-  crest(river,19.42,10.36,14)
-  for(let j=-2;j<=2;j++){
-    const x=j*3.78
-    opening(river,x,2.08,1.61,2.18,2)
-    lancet(river,x,4.82,1.91,4.8,2,.95)
-    river.box(x-1.77,4.86,.28,.55,10.11,.72,ash)
-  }
-  // Narrow range south of the garden. Stop at the diagonal river path.
-  const service=span(73.14,-27.51,11.44)
-  const garden=stoneRange(service,7.2,6.39,2.27)
-  crest(garden,11.44,6.43,9)
-  for(let j=-1;j<=1;j++){
-    opening(garden,j*3.31,4.63,1.58,1.86,2)
-    if(j)opening(garden,j*3.31,1.69,1.32,1.63,2)
-    else door(garden,0)
-  }
-  for(const k of sides){
-    const f=face(service,k*5.72,-3.6,k*pi/2)
-    for(const y of [1.74,4.76])opening(f,0,y,1.65,1.77,2)
-    tip(garden,k*5.34,6.37,0,2.21,.46)
-  }
+function garden(g){
   // North of the kitchen, keep the link to the cloister free.
   surface(g,...court(72.19,-63.95),9.08,27.7,court.bearing,.045,'#728445')
-  for(const [x,z,h] of [[73,-38,4.2],[77,-41,4.6],[71,-59,5.6],[71,-73,4.9]])
-    tree(g,...world(...court(x,z)),h)
-  const bed=span(69.04,-51,1)
+  // Taunt, 1880s (Insall 2.29). Leave the diagonal to the river open.
+  for(const [x,z,h] of [[71,-37,4.2],[75,-44,4.6],[71,-59,5.6],[71,-73,4.9]])
+    gardenTree(g,...world(...court(x,z)),h)
   for(let i=0;i<30;i++){
-    const z=-27+i*1.38
-    if(Math.abs(z-2.57)<2.93)continue
-    bed.ball(.27*Math.cos(i*1.31),.41,z,.69,.58+.26*Math.cos(i),.99,i%3?'#536038':'#697239')
+    const z=-78+i*1.38
+    if(Math.abs(z+48.43)<2.93)continue
+    shrub(g,...world(...court(69.04+.27*Math.cos(i*1.31),z)),1.39+.31*Math.cos(i))
   }
 }
 
-function lodgings(){
-  // Earth west elevation, 116:23. Keep the narrow gap on the south
-  // of the annexe for the approach from St Swithun's.
-  const school=span(-16.675,-64.28,26.4,-pi/2)
-  const yard=stoneRange(school,10.25,10.64,5.07)
-  for(const side of [school,yard]){
-    for(const y of [.53,4.36,9.98])side.box(0,y,.079,26.4,.182,.311,trim)
-    for(let i=-3;i<=3;i++){
-      const x=i*3.54
-      if(i===-2)door(side,x,1.57,2.91)
-      else opening(side,x,2.19,1.59,1.98,2)
-      lancet(side,x,5.03,2.04,4.41,3,1.05)
-      side.box(x-1.62,4.71,.18,.46,10.39,.5,stone)
-    }
-  }
+// The dark glazing bars have a separate stone architrave. Only the
+// piano nobile over the open walk has bracketed sills and projecting hoods.
+function newBuildingSash(f,id,x,y,hood=false){
+  const height=hood?2.86:2.68
+  f.opening({id,x,y,kind:'sash',width:1.43,height,lights:3,rows:6,
+    trim:material('paint','#392e29'),sill:material('ashlar',stone)})
+  const top=y+height/2,bottom=y-height/2
   for(const k of sides){
-    const end=span(-11.55,k>0?-51.08:-77.48,10.25,k>0?0:pi)
-    for(const y of [.54,3.74,7.41,10.62])end.box(0,y,.068,10.36,.184,.32,trim)
-    for(const y of [1.98,5.49,8.98])opening(end,0,y,y===5.49?2.55:1.74,2.01,y===5.49?3:2)
-    lancet(end,0,11.39,1.44,2.54,2,.71)
-    for(const j of sides)end.beam(j*5.19,10.63,.132,0,15.82,.132,.213,trim)
-    end.box(4.16,6.04,.1,2.28,13.44,2.06,stone)
-    crest(face(end,4.16,1.11),2.26,12.95,3)
-    for(const y of [3.72,8.62])opening(face(end,4.16,1.134),0,y,.56,1.34,1)
-    stack(school,9*k,15.62,-5.12,3,stone)
-  }
-  const rooms=span(.52,-51.16,14.18)
-  for(const f of [rooms,stoneRange(rooms,13.64,9.07,3.47,ash)]){
-    for(let i=-1;i<=1;i++)for(const h of [2.51,6.52])sash(f,i*4.31,h,1.62,2.46)
-    f.box(0,4.38,.06,14.18,.215,.373,trim)
-  }
-  const annex=span(-29.13,-43.44,10.44)
-  const back=stoneRange(annex,13,8.46,4.03)
-  for(const side of [annex,back,face(annex,-5.22,-6.5,-pi/2),face(annex,5.22,-6.5,pi/2)]){
-    const end=side!==annex&&side!==back
-    const width=end?13:10.44
-    for(const y of [.46,4.11,8.21])side.box(0,y,.071,width,.166,.347,trim)
-    for(let j=-1;j<=1;j++){
-      const x=j*width*.316
-      if(!j&&!end)door(side,x,1.46,2.83)
-      else opening(side,x,2.04,1.48,1.82,2)
-      opening(side,x,6.04,1.89,2.09,3)
-    }
-    if(end){
-      opening(side,0,9.75,1.51,1.62,2)
-      for(const k of sides)side.beam(0,12.56,.108,k*6.61,8.45,.108,.221,trim)
+    f.box(x+k*.79,y,.028,.15,height,.09,buff)
+    f.box(x+k*.861,y,.084,.049,height,.053,trim)
+    if(hood){
+      f.box(x+k*.729,bottom-.269,.115,.23,.25,.24,stone)
+      f.box(x+k*.729,bottom-.191,.162,.275,.096,.336,buff)
     }
   }
-  stack(annex,3.49,12.36,-6.5,3,stone)
+  f.box(x,top+.074,.033,1.77,.15,.11,buff)
+  f.box(x,top+.153,.087,1.8,.061,.093,trim)
+  f.box(x,bottom-.076,.088,hood?2.02:1.81,.153,hood?.48:.34,stone)
+  if(hood){
+    f.box(x,bottom-.012,.151,2.08,.049,.435,lead)
+    f.box(x,top+.301,.077,1.76,.256,.175,stone)
+    f.box(x,top+.444,.112,1.91,.121,.304,buff)
+    f.box(x,top+.579,.174,2.094,.17,.52,trim)
+    f.box(x,top+.681,.213,2.154,.061,.539,lead)
+  }
 }
 
-// Historic England 1199727 / Oxford UAD MOX15418. Twenty-seven bays,
-// the Harrison wings before the 1925 refacing. Earth 26:9 and 206:12
-// at 1150,200. End pavilions each take three bays and the portico five.
-function newBuilding(){
+function newBuildingCornice(f,pediment=false){
+  for(const [y,h,d,c] of [[5.29,.312,.38,buff],[5.488,.096,.48,trim],
+    [13.68,.098,.26,trim],[13.85,.24,.375,buff],[14.18,.46,.54,stone],
+    [14.47,.135,.79,buff],[14.68,.29,1.078,trim],[14.84,.062,1.14,lead]])
+    f.box(0,y,0,f.w+d,h,d,c)
+  if(!pediment){
+    f.box(0,15.28,-.164,f.w,.88,.36,buff)
+    f.box(0,15.771,-.164,f.w+.095,.113,.49,stone)
+  }
+}
+
+function newBuildingPediment(f){
+  f.gable(0,14.84,-.291,.602,3.69,18.28,buff,pi/2)
+  for(const k of sides){
+    for(const [z,y,g,c] of [[.082,14.805,.198,stone],[.244,14.945,.248,trim],[.361,15.112,.118,lead]])
+      f.beam(k*9.31,y,z,0,y+3.755,z,g,c)
+  }
+  // Blind roundel set in the tympanum.
+  f.cyl(0,16.19,.083,.795,.795,.146,trim,28,0,pi/2)
+  f.cyl(0,16.19,.158,.628,.628,.02,stone,28,0,pi/2)
+  f.cyl(0,16.19,.171,.566,.566,.02,buff,28,0,pi/2)
+}
+
+// Two stepped orders over each round opening. Match the 24 divisions
+// of the arcade soffit so the inside edge meets it without notches.
+function loggiaOrders(f,x){
+  const emit=mouldings(f),dress=new Color(trim),bed=new Color(buff)
+  const profile=[[1.18,0],[1.18,.07],[1.306,.07],[1.306,.138],[1.429,.138],[1.429,0]]
+  let previous
+  for(let j=0;j<=24;j++){
+    const a=j*pi/24
+    const ring=profile.map(([r,z])=>[x+r*Math.cos(a),3.19+r*Math.sin(a),z])
+    if(j)for(let i=1;i<ring.length;i++)
+      emit(i===4?dress:bed,previous[i-1],previous[i],ring[i],ring[i-1])
+    previous=ring
+  }
+}
+
+// Historic England 1199727 / Oxford UAD MOX15418. Harrison's end
+// pavilions before the 1925 refacing. Retain the survey frame and
+// roof layout from Earth 26:9 and 206:12 at 1150,200.
+export function magdalenNewBuilding(){
   const n=span(28.66,-141.07,97.2),step=3.6
-  const back=face(n,0,-4.1)
-  back.w=n.w
-  const grove=face(back,0,-9.32,pi)
-  masonry(back,0,6.83,-4.66,n.w,16.16,9.32,'#c2ac88',0,'ashlar')
-  back.block(0,-4.66,n.w,9.32)
-  // The retained end descends below the millstream waterline. Keep the
-  // stone footing inside the pavilion instead of extending the lawn.
+  const wall=material('ashlar','#c6b18f'),wing=material('ashlar','#d2ae80')
+  const model=building(n,{id:'magdalen/new-building',width:n.w,depth:14.59,base:-1.25,eaves:14.91,wall,
+    outline:[[-48.6,1.07],[-37.8,1.07],[-37.8,0],[-9,0],[-9,1.17],[9,1.17],[9,0],[37.8,0],
+      [37.8,1.07],[48.6,1.07],[48.6,-13.42],[-48.6,-13.42]].map(p=>n.survey(...p)),
+    period:1900,source:'HE 1199727, Oxford UAD MOX15418. Google Street View July 2015 sm6T_mplDMjDwjV9Mb4UOA, JHcliqqEa-u97Pffzpw7uw, K78GylhAmG_JSJPOoPDpjg (court), Cp1tQZWyN-Sf5HoEp5LXzg (Grove)',
+    inferred:'Pre-refacing stone colours and details, stair entrances, gate pattern, rear and end lights, dormers and chimney grouping.'})
+  const dark=material('paint','#3f352d')
+  function plain(f,id,x,y,height=2.66){
+    f.opening({id,kind:'sash',x,y,width:1.43,height,lights:3,rows:6,trim:dark})
+  }
+
+  // Ground-floor rooms flank the gated passage. Keep the covered walk
+  // continuous from one pavilion to the other.
+  const vault=face(n,0,-4.1)
+  vault.w=step
+  vault.box(0,-.098,-4.66,2.58,.34,9.32,stone)
+  passage(vault,9.32,5.11,1.286,3.13,1.286,buff)
+  for(const k of sides){
+    ironwork(n,{x:k<0?-1.29:0,z:-13.25,width:1.29,height:3.18,spacing:.14,rails:[.19,.69,2.74,3.04]})
+    for(let j=1;j<=8;j++){
+      const x=k*j*.14,h=Math.sqrt(1.286**2-x*x)
+      n.box(x,3.13+h/2,-13.25,.027,h,.031,{ornament:iron})
+    }
+    const x=k*25.2,side=k<0?'west':'east'
+    n.box(x-k*.08,1.93,-8.76,46.64,6.36,9,wall)
+    n.block(x,-8.76,46.8,9.32)
+    const walk=model.elevation('walk-'+side,face(n,k*19.8,-4.1),{width:36,top:5.11,skin:true})
+    const rear=model.elevation('ground-'+side,face(n,x,-13.42,pi),{width:46.8,top:5.11,skin:true})
+    for(let i=1;i<=13;i++){
+      const u=k*(i*step-19.8)
+      if(i<=10){
+        if(i%4===0)walk.door({id:'stair-'+i,x:u,width:1.49,height:2.73,fanlight:'square',fanHeight:.52,paired:true})
+        else plain(walk,'room-'+i,u,2.39,2.52)
+      }
+      plain(rear,'room-'+i,k*(25.2-i*step),2.47,2.51)
+    }
+  }
+  // The retained end descends below the millstream waterline.
   masonry(n,n.w/2-5.4,-2.45,-6.18,10.8,2.57,14.49,'#a89370',0,'ashlar')
-  pitch(n,0,14.91,-6.125,n.w,14.59,3.08,lead)
-  const warm='#c7ac80'
-  for(const [start,count,z] of [[-13,3,1.07],[-10,8,0],[-2,5,1.17],[3,8,0],[11,3,1.07]]){
-    const x=(start+(count-1)/2)*step,w=count*step
-    const f=face(n,x,z),pavilion=count===3
-    const color=pavilion?'#c69961':warm
-    masonry(f,0,9.86,-2.11-z/2,w,9.81,4.22+z,color,0,'ashlar')
+  n.box(0,10.01,-8.68,96.88,9.8,9.16,wall)
+  for(const [id,x,count,z] of [['front',0,5,1.17],['west-walk',-23.4,8,0],['east-walk',23.4,8,0],
+    ['west-wing',-43.2,3,1.07],['east-wing',43.2,3,1.07]]){
+    const w=count*step,pavilion=count===3,centre=count===5,k=Math.sign(x)
+    const f=model.elevation(id,face(n,x,z),{width:w,skin:true,base:pavilion?-1.25:5.11,wall:pavilion?wing:wall})
     if(pavilion){
-      masonry(f,0,1.84,-2.11-z/2,w,6.51,4.22+z,color,0,'ashlar')
-      f.block(0,-2.08-z/2,w,4.16+z)
-      for(const y of [.39,.86,1.61,4.54])f.box(0,y,.08,w,.144,.327,stone)
+      f.box(-k*.08,6.83,-2.745,w-.16,16.16,5.17,wing)
+      f.block(0,-2.585,w,5.17)
+      f.box(0,.344,.035,w,.98,.218,stone)
+      f.box(0,.863,.08,w,.15,.302,trim)
+      f.cyl(-k*w/2,7.07,.169,.098,.098,14.48,lead,8)
+      for(const y of [.48,3.43,5.86,9.41,13.82])f.cyl(-k*w/2,y,.169,.129,.129,.145,lead,8)
     }else{
-      // Each arch opens into the continuous covered walk.
-      arcade(f,w,count,2.72,3.04,1.38,.874,5.11,true)
-      f.box(0,4.987,-2.41,w,.261,4.57,shadow)
+      f.box(0,10.01,-2.13-z/2,w,9.8,3.94+z,wall)
+      arcade(f,w,count,2.36,3.19,1.18,1.22,5.11,true)
+      f.box(0,4.99,-2.66-z/2,w,.24,2.88+z,buff)
+      f.box(0,-.098,-1.86-z/2,w,.34,4.48+z,stone)
+      f.box(0,-.163,.467,w,.26,.224,buff)
       for(let j=0;j<=count;j++){
         const u=(j-count/2)*step
-        f.box(u,1.29,-.437,.88,3.57,.873,stone)
-        f.obstacle(u,-.437,.88,.873)
-        for(const y of [.28,2.91])f.box(u,y,-.42,1.138,.21,1.13,trim)
-        if(j===count)continue
-        arch(f,u+step/2,3.04,1.412,1.421,.054,.174,trim)
-        f.box(u+step/2,4.34,.082,.293,.539,.228,trim)
+        // At a setback the projecting pier carries the end of both arches.
+        if(!centre&&j===(k<0?count:0))continue
+        const d=centre&&(j===0||j===count)?2.39:1.22
+        f.box(u,1.54,-d/2,1.24,3.32,d,wall)
+        f.obstacle(u,-d/2,1.36,d+.14)
+        f.box(u,.428,-d/2,1.39,.776,d+.15,stone)
+        f.box(u,3.119,-d/2,1.48,.322,d+.24,trim)
+        f.box(u,2.941,-d/2,1.326,.091,d+.101,buff)
       }
+      for(const u of centre?[-9,9]:[k*5.4])
+        ivy(f,[[u,2.7,.18,.53,4.8],[u,5.12,.29,3.95,.5]])
     }
-    for(const y of [5.01,5.4,9.72,14.48,14.87])f.box(0,y,.071,w+.07,y===5.01?.296:.154,y===14.87?.878:.481,trim)
-    for(const k of sides)f.box(k*(w/2-.277),9.97,.11,.57,9.512,.326,stone)
     for(let j=0;j<count;j++){
       const u=step*(j-(count-1)/2)
-      for(const y of [7.39,11.92]){
-        sash(f,u,y,1.38,2.539)
-        f.box(u,y+1.421,.123,1.779,.17,.362,y>10?stone:trim)
-      }
-      if(pavilion)f.box(u,2.56,.034,1.49,2.29,.16,'#b89364')
-      if((j+start)%4===0)door(back,x+u,1.384,3.02)
-      else sash(back,x+u,2.39,1.44,2.56)
+      newBuildingSash(f,'principal-'+j,u,7.495,!pavilion)
+      newBuildingSash(f,'upper-'+j,u,11.82)
+      if(pavilion){
+        f.box(u,2.56,.031,1.49,2.54,.077,stone)
+        for(const k of sides)f.box(u+k*.781,2.56,.067,.138,2.54,.167,buff)
+        f.box(u,3.89,.071,1.72,.149,.202,buff)
+      }else loggiaOrders(f,u)
+    }
+    newBuildingCornice(f,centre)
+    if(centre){
+      f.part('arch',{x:0,y:3,width:3.6,height:4.9})
+      f.part('bay',{x:0,y:8,width:5,height:16})
+      newBuildingPediment(f)
     }
   }
-  // Roofs of the open sections span the full depth of the loggia.
-  n.box(0,14.797,-1.45,n.w,.24,5.33,lead)
+
+  const grove=model.elevation('grove',face(n,0,-13.42,pi),{base:5.11,skin:true})
+  newBuildingPediment(grove)
+  grove.box(0,5.24,.056,n.w,.266,.367,buff)
+  grove.box(0,14.736,.067,n.w,.342,.597,trim)
+  hip(face(n,0,-6.125),96.98,14.37,14.91,3.08,lead)
   for(let j=-13;j<=13;j++){
     const x=j*step
-    for(const y of [2.51,7.44,11.95])sash(grove,x,y,1.44,2.54)
-    if(j%4===0)stack(n,x,17.98,-8.91,3)
+    plain(grove,'principal-'+(13+j),x,7.495,2.86)
+    plain(grove,'upper-'+(13+j),x,11.82)
+    if(j%4===0)for(const k of sides)stack(n,x,17.61,-6.125+k*3.07,2,stone)
+    if(Math.abs(j)<=2)continue
     const dormer=face(grove,x,-1.02)
     dormer.box(0,15.51,-.677,1.38,1.52,1.69,lead)
     sash(dormer,0,15.57,.902,.911,2)
     pitch(face(dormer,0,-1.09,pi/2),0,16.148,0,2.34,1.49,.559,lead)
   }
-  for(const y of [1.08,5.11,9.79,14.76])grove.box(0,y,.06,n.w,.187,.55,trim)
-  for(const f of [face(n,0,1.17),grove]){
-    pediment(f,0,14.89,18.39,3.45,buff)
-    f.cyl(0,16.15,.234,.67,.67,.197,stone,16,0,pi/2)
-    f.cyl(0,16.15,.36,.47,.47,.101,shadow,16,0,pi/2)
-  }
   for(const k of sides){
-    const end=face(n,k*n.w/2,-6.15,k*pi/2)
-    for(const y of [5.11,9.79,14.76])end.box(0,y,.048,14.45,.176,.458,trim)
-    for(const x of [-4.1,0,4.1])for(const y of [2.51,7.44,11.95])sash(end,x,y,1.386,2.54)
+    const end=model.elevation(k<0?'west':'east',face(n,k*n.w/2,-6.175,k*pi/2),{width:14.17,skin:true,wall:wing})
+    newBuildingCornice(end)
+    for(const i of [-1,0,1]){
+      plain(end,'ground-'+(i+1),i*4.1,2.47,2.51)
+      newBuildingSash(end,'principal-'+(i+1),i*4.1,7.495)
+      newBuildingSash(end,'upper-'+(i+1),i*4.1,11.82)
+    }
   }
-  for(const [x,w] of [[-5.87,17.48],[17.1,21.76],[43.32,22.34],[67.19,19.13]])
-    parcel([court(x-w/2,-135.17),court(x+w/2,-135.17),court(x+w/2,-93.97),court(x-w/2,-93.97)],
-      {colour:'#788b46',height:.052})
+}
+
+// sm6T_mplDMjDwjV9Mb4UOA (2015). The clipped turf stands just proud
+// of the three gravel walks. Keep the centre view to the arcade open.
+function newBuildingLawn(g){
+  for(const [x,w] of [[-5.87,17.48],[16.694,21.11],[43.32,22.34],[66.21,17.16]])
+    surface(g,...court(x,-114.57),w,41.18,court.bearing,.061,'#788b46')
+  for(const [x,z,h] of [[-10.56,-123.58,10.36],[-16.75,-106.3,13.45],[69.27,-129.85,9.36]])
+    gardenTree(g,...world(...court(x,z)),h)
 }
 
 export function magdalenCollege(g){
   magdalenStreet(g)
+  magdalenEastGate()
   magdalenCloister(g)
-  lodgings()
-  riverside(g)
-  newBuilding()
-  // Low coped wall with intermittent piers and a clipped hedge, as
-  // seen in the view from west of the chapel. Leave the lodge opening.
-  for(const line of [[991.38,278.98,1018.45,292.15],[1018.45,292.15,1036.81,305.45]]){
-    const f=run(...line),n=Math.round(f.w/4.21)
+  magdalenLodgings()
+  // St John's lawn, clear of the cross walk between the two gates.
+  // The tree is visible from both ends in the July 2015 panoramas.
+  surface(g,...court(-9.824,-41.486),16.49,14.624,court.bearing,.056,'#798743')
+  gardenTree(g,...world(...court(-10.283,-41.636)),7.45)
+  magdalenRiverside()
+  garden(g)
+  magdalenNewBuilding()
+  newBuildingLawn(g)
+  // Oxford History c.1900 and P322.P27.2 show an iron screen and hedge
+  // on the approach to the lodge. Use the lower, saddle-capped wall
+  // surviving along St Swithun’s farther west (XT9F2zoAjmDaXp8LtuUjGw).
+  const line=[[991.38,278.98],[1018.45,292.15],[1036.81,305.45]]
+  for(let j=0;j<2;j++){
+    const f=run(...line[j],...line[j+1]),n=j?5:8
     f.box(0,.19,0,f.w,1.19,.52,stone)
     f.box(0,.82,0,f.w,.15,.67,trim)
-    f.box(0,1.19,-.65,f.w,1.67,.77,'#3d512a')
+    f.box(0,.927,0,f.w,.129,.57,buff)
     f.obstacle(0,-.33,f.w,1.15)
-    for(let i=0;i<=n;i++){
-      const x=f.w*(i/n-.5)
-      f.box(x,.58,0,.69,2.02,.79,buff)
-      f.box(x,1.6,0,.78,.18,.94,trim)
-      f.gable(x,1.69,0,.71,.28,.77,ash)
-      f.box(x,1.18,.024,.39,.31,.85,shadow)
+    for(let i=j;i<=n;i++){
+      const x=f.w*(i/n-.5),top=j&&i===n?2.971:j?1.69:1.186
+      f.box(x,(top-.441)/2,0,.617,top+.441,.733,buff)
+      f.box(x,top,0,.724,.165,.843,trim)
+      f.gable(x,top+.079,0,.719,.313,.83,ash)
     }
-    for(const y of [1.14,1.45])f.box(0,y,0,f.w,.052,.052,iron)
+    if(j){
+      ironwork(f,{x:-f.w/2,width:f.w,height:1.633,rails:[1.118,1.491],spacing:.157})
+      f.box(0,1.21,-.721,f.w-.526,1.719,.594,'#354223')
+      const sprays=[]
+      for(let i=0;i<n;i++)sprays.push([f.w*((i+.5)/n-.5),1.657,.065,f.w/(2*n)-.117,.586+.081*Math.sin(i)])
+      ivy(face(f,0,-.601),sprays)
+    }
   }
 }

@@ -110,10 +110,10 @@ export function* prepareGlass(){
 }
 
 let glassMap
-export function churchGlass(){
+export function churchGlass(painting){
   const positions=[],uv=[],colours=[],openings=[]
   function add(f,outline,x,y,w,h,kind,triplet,depth=.035){
-    const [left,top,n,pitch,height]=panels[kind]
+    const [left,top,n,pitch,height]=(painting?.panels??panels)[kind]
     const strength=kind==='clerestory'?.56:kind==='choir'?.87:1.18
     const power=strength*(.84+.16*Math.cos(x*1.7))
     // Reuse a triplet of the painted lights between the paler choir
@@ -136,7 +136,7 @@ export function churchGlass(){
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.computeVertexNormals()
-    const material=new T.MeshLambertMaterial({map:glassMap,side:T.DoubleSide,vertexColors:true})
+    const material=new T.MeshLambertMaterial({map:painting?.map??glassMap,side:T.DoubleSide,vertexColors:true})
     material.defines={LEADED_GLASS:1}
     const windows=new T.Mesh(geometry,material)
     windows.userData.openings=openings

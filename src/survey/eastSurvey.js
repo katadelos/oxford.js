@@ -41,6 +41,10 @@ function grid(a,b,bearing){
 }
 export const court=grid(1060,318.2,.454),swithun=grid(991,272,.314)
 export const streetGate=grid(1084.8,341.6,.698),wykeham=grid(705,99,8*Math.PI/180)
+// 1906 plan, St Swithun’s. Turn on the lawn before the two vaults
+// into St John's so both pedestrians and the gravel clear the stair.
+export const swithunWalk=[swithun(-1,-34.82),swithun(15,-34.82),
+  swithun(46.7,-12.7),court(-24,-32.3)]
 const lane=(line,w)=>[line.map(p=>wykeham(...p)),w,false]
 export const holywellLine=profiledStreet([
   // OS north and east plates. Holywell's dashed kerbs run close to
@@ -62,13 +66,13 @@ export const eastRoads=[...eastStreets,
   [[[826,93.1],[835.9,111.8],[874,113.3],[892.73,118.4],[887.52,153],[884.3,175],[885.3,181.4]],2.45,false],
   [[swithun(-35,-86),swithun(-18,-88),swithun(-2,-89),swithun(17,-87)],3.4,false],
   [[swithun(-1,12),swithun(-1,-34.82),swithun(-1,-64),swithun(-31,-64)],2.2,false],
-  [[swithun(-1,-34.82),swithun(15,-34.82),court(-24,-32.3),court(0,-32.3)],2.35,false],
+  [[...swithunWalk,court(0,-32.3)],2.35,false],
   [[streetGate(-56.85,12),streetGate(-56.85,3.15),streetGate(-56.85,-6),court(-17.3,-32.3)],3.25,false],
   [[court(0,-32.3),court(0,-42),court(19.32,-42)],2.4,false],
   [[swithun(15,-15),swithun(15,-78),swithun(17,-87),court(-30,-92),court(77.6,-92)],4.55,false],
   [[court(27.79,-72),court(27.79,-88.2),court(29.73,-92)],2.12,false],
   [[court(56.09,-72),court(56.09,-92)],2.12,false],
-  [[court(60.27,-48.49),court(68,-48.49),court(78,-53.22)],2.11,false],
+  [[court(60.27,-48.49),court(68,-48.49),court(76.49,-52.505)],2.11,false],
   [[court(4.59,-92),court(4.59,-137)],2.88,false],
   [[court(29.73,-92),court(29.73,-137)],4.75,false],
   [[court(56.08,-92),court(56.08,-137)],2.88,false],
@@ -104,8 +108,9 @@ export const eastViews=[
   ['Magdalen College',1018,304,113,1.7,10],
   ['Magdalen Tower',...bridge(14,3.8),323,1.7,17],
   ['Magdalen Gate',...streetGate(-56.85,15),40,1.7,12],
-  ['St Swithun’s Quad',...swithun(-20,-34.82),108,1.7,13],
-  ['St John’s Quad',...swithun(28,-51),225,1.7,12],
+  ['St Swithun’s Quad',...swithun(36,-34.82),289,1.7,13],
+  ['St John’s Quad',...court(-3.425,-32.3),302,1.7,14],
+  ['President’s Lodgings',...court(-3.24,-34.33),20,1.7,16],
   ['Founder’s Tower',...court(-20.91,-42.13),116,1.7,20],
   ['Magdalen Chapel',...court(-19,-20),128,1.7,18],
   ['Magdalen Hall',...court(32,-61),190,1.7,13],

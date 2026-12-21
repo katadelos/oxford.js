@@ -50,7 +50,7 @@ function profile({origin,transform},role,tint){
     mesh.computeBoundingSphere()
     return mesh
   })
-  pose.multiply(transform)
+  if(transform)pose.multiply(transform)
   const p=new T.Vector3(),colour=new T.Color(tint)
   return (...points)=>{
     const i=vertices.length/3
@@ -61,6 +61,12 @@ function profile({origin,transform},role,tint){
     indices.push(i,i+1,i+2)
     if(points.length===4)indices.push(i,i+2,i+3)
   }
+}
+
+// Free-standing ashlar faces share the same world-space bond as the
+// mitres. Supply each plane separately to retain its flat normal.
+export function masonryFaces(origin,wall){
+  return profile({origin},wall.role,wall.tint)
 }
 
 const bearing=([x,z],[X,Z])=>Math.atan2(Z-z,X-x)

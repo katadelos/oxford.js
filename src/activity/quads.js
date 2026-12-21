@@ -1,5 +1,5 @@
 import {world} from '../survey/southRoads.js'
-import {court,streetGate,swithun} from '../survey/eastSurvey.js'
+import {court,streetGate,swithun,swithunWalk} from '../survey/eastSurvey.js'
 import {tomAngle} from '../colleges/tomTerrace.js'
 
 // Follow each college's own building axes from the pavement through the
@@ -37,6 +37,6 @@ export function quads(){
     [[328.6,518],[326.9,525],[325.9,531.45],[310.58,532.54],[305,532.2],[305,519]],
     // Magdalen, by the High and by St Swithun's.
     [streetGate(-56.85,5.2),streetGate(-56.85,3.15),streetGate(-56.85,-6),court(-17.3,-32.3),court(0,-32.3)],
-    [swithun(-1,10.9),swithun(-1,-34.82),swithun(15,-34.82),court(-24,-32.3)]
+    [swithun(-1,10.9),...swithunWalk]
   ].map(line=>line.map(([a,b])=>world(a,b)))
 }
