@@ -342,12 +342,12 @@ function ambience(output,camera,air,pavement,roof){
   }
 }
 
-// One gesture-unlocked mix for street, flyer, train and music. The map and
-// background tabs pause the music and fade the effects before suspension.
+// One gesture-unlocked mix for street, flyer, train and music. The atlas
+// fades only the effects. Background tabs suspend the whole mix.
 export function soundscape(camera,air){
   const enabled=document.getElementById('sound')
   const music=document.getElementById('music'),score=document.getElementById('score')
-  let master,mix,standby,active=false
+  let master,effects,mix,standby,active=false,inMap=false
   // Stream only the selected piece. Decoding five full stereo buffers
   // would cost hundreds of megabytes on a phone.
   function play(){
@@ -382,6 +382,8 @@ export function soundscape(camera,air){
       master=context.createGain()
       master.gain.value=0
       master.connect(context.destination)
+      effects=context.createGain()
+      effects.connect(master)
       const level=context.createGain()
       level.gain.value=.18
       context.createMediaElementSource(score).connect(level).connect(master)
@@ -428,15 +430,22 @@ export function soundscape(camera,air){
   // Synthesis does not require a running audio clock. Prepare the
   // samples during entry even if WebKit is still resuming the context.
   function prepare(pavement,roof){
-    if(master&&enabled.checked)mix??=ambience(master,camera,air,pavement,roof)
+    if(master&&enabled.checked)mix??=ambience(effects,camera,air,pavement,roof)
   }
-  function frame(flight,enclosed,covered,pavement,roof){
+  function update(map){
     if(!master||!enabled.checked||document.hidden)return
     if(!active)activate()
+    if(map!==inMap){
+      inMap=map
+      effects.gain.setTargetAtTime(map?0:1,master.context.currentTime,.028)
+    }
+    return master.context.state==='running'
+  }
+  function frame(flight,enclosed,covered,pavement,roof){
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
-    if(master.context.state!=='running')return
+    if(!update(false))return
     if(!mix)prepare(pavement,roof)
     return mix(flight,enclosed,covered)
   }
-  return {start,prepare,frame,quiet,get output(){return active&&master.context.state==='running'?master:null}}
+  return {start,prepare,frame,map:()=>update(true),get output(){return active&&master.context.state==='running'?effects:null}}
 }

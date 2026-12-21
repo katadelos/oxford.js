@@ -37,8 +37,8 @@ export function atlas(places,visit,stations){
     frame=0
     if(!page.open)return
     const w=page.clientWidth,h=page.clientHeight
-    centreX=clamp(centreX,-26700,8350)
-    centreY=clamp(centreY,-11500,11000)
+    centreX=clamp(centreX,Math.min(-26700,here[0]),Math.max(8350,here[0]))
+    centreY=clamp(centreY,Math.min(-11500,here[1]),Math.max(11000,here[1]))
     draw(centreX,centreY,zoom,w,h)
     const small=w<621||h<431
     const art=clamp(68*Math.sqrt(zoom/.55),small?34:44,small?58:83)
@@ -284,7 +284,7 @@ export function atlas(places,visit,stations){
     choice.hidden=true
     $('mapHint').textContent=fare?'Where shall the coachman take you?':flying?'Choose a place to fly to':'Choose a place to visit'
     travel=flying?'Fly here':'Visit'
-    centreX=420;centreY=210
+    centreX=here[0];centreY=here[1]
     zoom=clamp(Math.min(innerWidth/1940,innerHeight/1430),.37,.85)
     if(itinerary&&!fare&&!flying){
       trip=itinerary

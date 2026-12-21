@@ -1040,7 +1040,7 @@ audio.prepare(pavement,roof)
 addEventListener('hashchange',linkedView)
 if(!review?.batch)renderer.setAnimationLoop(t=>{
   const frameStart=performance.now()
-  if(guide.open){audio.quiet();last=t;return}
+  if(guide.open){audio.map();last=t;return}
   if(last)adaptResolution(t-last)
   const elapsed=last?Math.min(2,(t-last)/1000):0
   const seconds=Math.min(.25,elapsed)
