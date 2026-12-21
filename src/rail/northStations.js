@@ -1,10 +1,13 @@
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {facingDepth} from '../core/facade.js'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
 import {grid,world} from '../survey/southRoads.js'
 import {gradeTerrain,heightAt} from '../landscape/terrain.js'
 import {path,parcel,gravel} from '../landscape/cover.js'
 import {broadleaf} from '../landscape/trees.js'
-import {face,opening,pitch,sides,pi,trim,iron,slate,brick} from '../architecture/range.js'
+import {face,pitch,sides,pi,trim,iron,slate,brick} from '../architecture/range.js'
 import {hip} from '../districts/north/woodstockCentre.js'
 import {railwayTrack} from '../districts/north/thruppRail.js'
 import {terminus,northernLines} from './north.js'
@@ -131,34 +134,45 @@ function stopBlock(f,x,z){
 // Woodstock Station (2009), last train 27 Feb 1954 and Geograph 1833388
 // looking SW in 1961. Reconstruct the booking entrance before its garage
 // conversion. Canopy ironwork, planting and colours are interpretive.
+function stationBuilding(p,id,width,depth,eaves,rise,base,tint=stone){
+  return building(p,{id:'woodstock/station-'+id,period:1912,width,depth,eaves,base,
+    source:'OS 25-inch SP446167, EA 1 m DSM, Geograph 1833388',
+    inferred:'Joinery, canopy details and goods yard elevations',
+    wall:material(tint===brick?'brick':'ashlar',tint),
+    roof:{kind:tint===brick?'pitched':'hipped',rise,cover:material('slate',slate)}})
+}
+
+function stationLight(p,x,y,width,height,lights,rows,tint=cream){
+  p.opening({id:'light-'+x,kind:'fixed',x,y,width,height,lights,rows,trim:material('paint',tint)})
+}
+
 function office(f){
   const h=3.31
-  function wall(p,w,d){
-    p.box(0,1.14,-d/2,w,4.34,d,stone)
+  function wall(p,id,w,d,r,returnWall=false){
+    const m=stationBuilding(p,id,w,d,h,r,-1.03)
+    const cut=returnWall?facingDepth:0
+    p.box(cut/2,1.14,-d/2,w-cut,4.34,d-2*facingDepth,stone)
     p.block(0,-d/2,w,d)
-    p.box(0,.19,-d/2,w+.13,.38,d+.13,'#b49e7f')
     p.box(0,h-.22,-d/2,w+.19,.22,d+.18,trim)
     p.box(0,h-.035,-d/2,w+.34,.127,d+.31,stone)
+    const front=m.elevation('front',p,{skin:true})
+    const back=m.elevation('rear',face(p,0,-d,pi),{skin:true})
+    for(const side of [front,back])side.course({y:.19,z:.02,height:.38,depth:.09,material:'#b49e7f'})
+    for(const k of sides)p.box(k*(w/2+.02),.19,-d/2,.09,.38,d+.13,'#b49e7f')
+    const end=returnWall&&m.elevation('end',face(p,-w/2,-d/2,-pi/2),{skin:true,width:d})
+    return {front,back,end}
   }
-  function door(p,x,w=1.27){
-    p.box(x,1.19,.076,w,2.38,.134,brown)
-    p.box(x,2.51,.128,w+.28,.19,.25,trim)
-    for(const k of sides)p.box(x+k*(w+.1)/2,1.23,.133,.13,2.48,.19,trim)
-    p.box(x,1.69,.164,w-.17,1.03,.052,'#344045')
-    p.box(x,1.69,.207,.062,1.04,.061,cream)
-    p.box(x,2.04,.207,w-.14,.061,.061,cream)
-    p.ball(x+w*.35,1.03,.213,.071,.071,.061,'#bf9952')
+  function door(p,x){
+    p.door({id:'door-'+x,x,width:1.27,height:2.38,sill:0,kind:'glazed',paint:brown,trim})
   }
   // The cross range faces the street. Leave a clear passage between
   // the street doors so an arriving passenger can walk out into town.
   const hall=face(f,-11.96,.4,-pi/2)
   for(const [x,w] of [[-4.88,9.42],[6.58,6.02]]){
-    const p=face(hall,x,0)
-    wall(p,w,6.1)
-    opening(p,-1.39,1.85,1.14,1.55,2,2,cream)
+    const {front:p,back:inner}=wall(face(hall,x,0),x<0?'hall-north':'hall-south',w,6.1,1.09)
+    stationLight(p,-1.39,1.85,1.14,1.55,2,3)
     door(p,1.33)
-    const inner=face(p,0,-6.1,pi)
-    opening(inner,-1.41,1.77,1.01,1.58,2,1,cream)
+    stationLight(inner,-1.41,1.77,1.01,1.58,2,2)
     door(inner,1.25)
   }
   hall.box(1.7,2.97,-3.05,3.74,.68,6.1,stone)
@@ -168,35 +182,52 @@ function office(f){
     hall.box(1.7+1.83*k,1.34,.025,.25,2.69,.46,trim)
     hall.box(1.7+1.83*k,2.56,.025,.43,.23,.57,trim)
   }
+  // POX0105144, looking towards the National School. The deep
+  // street canopy continues past the booking passage. Braces inferred.
+  hall.box(.38,3.39,1.21,16.78,.14,2.58,slate,0,0,.097)
+  for(const y of [3.18,3.34])hall.box(.38,y,2.47,16.87,.11,.14,cream)
+  for(const x of [-7.67,-2.38,4.13,8.42]){
+    hall.cyl(x,1.56,2.27,.068,.091,3.18,paint,8)
+    hall.cyl(x,.26,2.27,.14,.16,.54,paint,8)
+    hall.beam(x,2.42,2.27,x,3.35,.26,.089,paint)
+    hall.obstacle(x,2.27,.32,.32)
+  }
   hip(hall,19.2,6.1,h,1.09,slate)
-  const wing=face(f,6.2,5.56,pi)
-  wall(wing,24.11,5.36)
+  const {front:wing,back:outside,end}=wall(face(f,6.2,5.56,pi),'booking',24.11,5.36,1.02,true)
   hip(wing,24.11,5.36,h,1.02,slate)
-  const outside=face(wing,0,-5.36,pi)
   for(let i=-4;i<=4;i++){
     const x=i*2.59
     if(i===3||i===-2)door(wing,x)
-    else opening(wing,x,1.82,1.13,1.52,2,1,cream)
-    opening(outside,x,1.82,1.06,1.44,2,1,cream)
+    else stationLight(wing,x,1.82,1.13,1.52,2,2)
+    stationLight(outside,x,1.82,1.06,1.44,2,2)
   }
   for(const [x,z] of [[-8.91,-6.4],[-8.91,4.43],[3.18,8.18],[12.7,8.18]]){
     f.box(x,4.46,z,.78,2.37,.69,stone)
     for(const y of [5.36,5.63])f.box(x,y,z,.98,.143,.91,trim)
   }
-  const end=face(f,18.28,8.24,pi/2)
-  for(const x of [-1.77,-.61,.61,1.77])opening(end,x,1.75,.79,1.51,1,1,cream)
-  wing.sign('BOOKING OFFICE',-.97,2.79,.12,3.95,.42,paint,cream)
+  for(const x of [-1.77,-.61,.61,1.77])stationLight(end,x,1.75,.79,1.51,1,2)
+  wing.sign('BOOKING OFFICE',7.77,2.79,.12,3.95,.42,paint,cream)
   // Canopy over the platform. The fascia clears the vehicle roof even
   // on the track side of the valance.
-  f.box(6.13,3.69,3.21,24.21,.15,5.2,slate,0,0,-.093)
-  f.box(6.13,3.33,.64,24.28,.37,.13,cream)
-  f.box(6.13,3.58,.64,24.33,.12,.21,brown)
-  for(let i=0;i<80;i++)f.box(-5.77+i*.302,3.09,.64,.251,.15,.12,cream)
-  for(const x of [-5.1,.62,6.34,12.06,17.78]){
-    f.cyl(x,1.67,4.79,.071,.105,3.34,paint,8)
-    f.cyl(x,.32,4.79,.134,.15,.64,paint,8)
-    f.beam(x,2.38,4.79,x,3.47,1.02,.106,paint)
-    f.beam(x,3.52,.85,x,3.82,5.48,.122,paint)
+  // The shaded strip on SP446167 is the platform roof. Trace its
+  // plan separately from the post obstacles so the platform stays open.
+  const roof=face(f,6.13,5.81)
+  const canopy=building(roof,{id:'woodstock/station-platform-roof',period:1912,
+    source:'OS 25 inch SP446167, platform beside booking office',
+    inferred:'Ironwork and valance pattern',width:24.21,depth:5.2,base:3.09,eaves:3.45,
+    wall:material('iron',paint),roof:{kind:'mono',rise:.48,cover:material('slate',slate)}})
+  canopy.elevation('platform',face(roof,0,-5.2,pi)).part('columns',{kind:'frame',count:5,height:3.34})
+  roof.footprint(0,-2.6,24.21,5.2)
+  roof.box(0,3.69,-2.6,24.21,.15,5.2,slate,0,0,-.093)
+  roof.box(0,3.33,-5.17,24.28,.37,.13,cream)
+  roof.box(0,3.58,-5.17,24.33,.12,.21,brown)
+  for(let i=0;i<80;i++)roof.box(-11.9+i*.302,3.09,-5.17,.251,.15,.12,cream)
+  for(const x of [-11.23,-5.51,.21,5.93,11.65]){
+    roof.cyl(x,1.67,-1.02,.071,.105,3.34,paint,8)
+    roof.cyl(x,.32,-1.02,.134,.15,.64,paint,8)
+    roof.obstacle(x,-1.02,.3,.3)
+    roof.beam(x,2.38,-1.02,x,3.47,-4.79,.106,paint)
+    roof.beam(x,3.52,-4.96,x,3.82,-.33,.122,paint)
   }
 }
 
@@ -253,37 +284,64 @@ function goodsYard(f,point,wagon){
   wagon(placed(f,27,-4.57,0,-.256),1)
   wagon(placed(f,33.81,-4.57,0,-.256),2)
   wagon(placed(f,40,-11.75,-.114,-.256),3)
-  const shed=face(f,87,-11.52)
-  shed.box(0,2.38,-5.48,16.12,5.88,10.97,brick)
-  shed.block(0,-5.48,16.12,10.97)
-  pitch(shed,0,5.32,-5.48,16.12,10.97,2.22,slate,brick)
+}
+
+function goodsBuildings(f){
+  // OS SP446167. The goods lettering sits west of the actual footprint.
+  // Keep the loading face clear of the siding and its eastern stop.
+  const shed=face(f,104.45,-10.75)
+  const store=stationBuilding(shed,'goods',12.42,10.05,5.32,2.22,-.56,brick)
+  shed.box(0,2.38,-5.025,12.42,5.88,10.05-2*facingDepth,brick)
+  shed.block(0,-5.025,12.42,10.05)
+  pitch(shed,0,5.32,-5.025,12.42,10.05,2.22,slate,brick)
   for(const k of sides){
-    const p=face(shed,0,k<0?-10.97:0,k<0?pi:0)
+    const p=store.elevation(k<0?'yard':'front',face(shed,0,k<0?-10.05:0,k<0?pi:0),{skin:true})
+    p.part('loading-doors',{kind:'entrance',x:0,y:2.54,width:5.71,height:3.61})
     p.box(0,2.54,.084,5.71,3.61,.17,brown)
     p.box(0,4.49,.183,6.32,.19,.31,trim)
     for(const j of sides){
       p.box(j*2.88,2.53,.194,.17,3.92,.28,trim)
       p.beam(j*2.65,.91,.214,j*.16,4.2,.214,.105,cream)
-      opening(p,j*5.4,3.21,1.48,1.61,3,2,cream)
+      stationLight(p,j*4.66,3.21,1.48,1.61,3,3)
     }
   }
-  const cabin=face(f,161,5.9,pi)
+  // Short eastern projection on the same sheet. Office use inferred.
+  const annex=face(f,113.52,-14.5)
+  const room=stationBuilding(annex,'goods-office',5.72,3.84,3.09,1.44,-.56,brick)
+  annex.box(0,1.265,-1.92,5.72,3.65,3.84-2*facingDepth,brick)
+  annex.block(0,-1.92,5.72,3.84)
+  pitch(annex,0,3.09,-1.92,5.72,3.84,1.44,slate,brick)
+  const entry=room.elevation('yard',face(annex,0,-3.84,pi),{skin:true})
+  entry.door({id:'entry',x:-1.39,width:1.06,height:2.22,sill:0,paint:brown,trim})
+  stationLight(entry,1.22,1.53,1.31,1.48,2,3)
+  stationLight(room.elevation('front',annex,{skin:true}),0,1.56,2.16,1.49,3,3)
+
+  const cabin=face(f,181,4.32,pi)
   cabin.box(0,1.13,-2.03,5.6,3.49,4.06,brick)
-  cabin.box(0,3.86,-2.03,5.61,2.11,4.09,cream)
+  const signal=stationBuilding(cabin,'signal-box',5.62,4.09,4.88,1.34,-.615,brick)
+  const timber={base:2.805,top:4.915,wall:material('paint',cream),skin:true}
+  cabin.box(0,3.86,-2.03-facingDepth/2,5.62-2*facingDepth,2.11,4.06-facingDepth,cream)
   cabin.block(0,-2.03,5.62,4.09)
-  opening(cabin,0,3.91,4.91,1.53,8,1,paint)
-  for(const k of sides)opening(face(cabin,k*2.81,-2.03,k*pi/2),0,3.91,3.51,1.53,6,1,paint)
+  stationLight(signal.elevation('front',cabin,timber),0,3.91,4.91,1.53,8,2,paint)
+  for(const k of sides){
+    const end=signal.elevation(k<0?'left':'right',face(cabin,k*2.81,-2.03,k*pi/2),{...timber,width:4.06})
+    stationLight(end,0,3.91,3.51,1.53,6,2,paint)
+  }
   pitch(cabin,0,4.88,-2.03,5.6,4.06,1.34,slate,cream)
 
-  // OS SP446167. Weighbridge and cattle pens between the goods shed
-  // and the headshunt. Plank gates and loading-bank height inferred.
-  const scales=face(f,112,-17.96)
-  scales.box(0,1.11,-1.71,3.98,3.07,3.42,brick)
+  // W.M. at the outer edge of the goods yard, opposite the headshunt.
+  // Plank gates and loading-bank height inferred.
+  const scales=face(f,161.27,-21.42)
+  const scaleHouse=stationBuilding(scales,'weighbridge',3.98,3.42,2.64,1.14,-.425,brick)
+  scales.box(0,1.11,-1.71-facingDepth/2,3.98,3.07,3.42-facingDepth,brick)
   scales.block(0,-1.71,3.98,3.42)
-  opening(scales,0,1.67,2.63,1.1,3,1,cream)
+  stationLight(scaleHouse.elevation('front',scales,{skin:true}),0,1.67,2.63,1.1,3,2)
   pitch(scales,0,2.64,-1.71,3.98,3.42,1.14,slate,cream)
   scales.box(0,-.23,2.41,6.26,.31,2.47,iron)
   for(let x=-3;x<=3;x+=.4)scales.box(x,-.06,2.41,.021,.035,2.34,slate)
+}
+
+function cattlePens(f){
   const pens=face(f,145,-11.19,-.074)
   pens.box(0,.12,-4.48,21.62,1.22,8.97,brick)
   pens.box(0,.76,-4.48,21.76,.16,9.09,'#a4967c')
@@ -299,6 +357,12 @@ function goodsYard(f,point,wagon){
   }
 }
 
+export function woodstockStation(){
+  const p=site(0,0,a,b,angle)
+  office(placed(p,0,0,0,top-p.height))
+  goodsBuildings(placed(p,0,0,0,head-p.height))
+}
+
 export function northStations(g,wagon){
   const p=site(0,0,a,b,angle),f=placed(p,0,0,0,head-p.height)
   parcel([p.point(-21,-19),p.point(160,-32),p.point(209,10),p.point(-18,10)],gravel)
@@ -306,11 +370,13 @@ export function northStations(g,wagon){
   office(placed(p,0,0,0,top-p.height))
   platform(f)
   goodsYard(f,p.point,wagon)
+  goodsBuildings(f)
+  cattlePens(f)
   // Hensington House garden and the workhouse boundary. OS tree marks
   // and the 1961 view across the platform. Species and heights estimated.
   for(const [x,z,h] of [[26,13,9],[34,12,12],[42,13,8],[55,24,12],[67,33,15],
-    [74,27,10],[81,14,12],[92,15,11],[103,12,10],[112,16,13],[129,22,9],
-    [139,27,11],[154,22,10],[174,17,8],[-5,-23,12],[13,-26,10],
+    [74,27,10],[81,14,12],[92,15,11],[103,12,10],[102,23,13],[120,36,9],
+    [142,38,11],[154,22,10],[174,17,8],[-5,-23,12],[13,-26,10],
     [33,-28,13],[48,-29,9],[62,-31,12],[78,-35,11],[141,-35,12],[161,-28,11]])
     broadleaf(g,...p.point(x,z),h)
   turnpike()

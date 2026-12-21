@@ -12,12 +12,29 @@ import oxhatch
 import oxnative
 
 
-def building_mask(image):
+def building_mask(image, *, pale=False, native_ppm=2):
     # Grey stipple test from prepare_buildings, on a common 2 px/m grid.
     def count(test):
         return cv2.boxFilter(test.astype("uint8"), cv2.CV_16U, (5, 5), normalize=False)
 
     ink = (count(image < 224) >= 21) & (count((image > 123) & (image < 221)) >= 14)
+    if pale:
+        # On the Woodstock print the hall and church stipple centres on
+        # 223–224 against 233 paper. Require a broad field of midtones,
+        # excluding linework, and nearby light paper. The adjoining print
+        # west of the lake has dark paper throughout.
+        # The northern scan has a strip of grey paper at the eastern
+        # join. Require brighter paper closer to each candidate there.
+        floor, span = (233, 41) if native_ppm < 2 else (231, 65)
+        light = count((image >= floor) & (image <= 237)) >= 18
+        nearby = cv2.dilate(light.astype("B"), np.ones((span, span), "B"))
+        mid = count((image > 187) & (image < 229))
+        candidate = (nearby != 0) & (count(image < 230) >= 20) & (mid >= 15)
+        # At one native pixel per metre even a tree symbol can fill a
+        # 5x5 window after resampling. Require a continuous interior.
+        if native_ppm < 2:
+            candidate = cv2.morphologyEx(candidate.astype("B"), cv2.MORPH_OPEN, np.ones((7, 7), "B")) != 0
+        ink |= candidate
     solid = cv2.morphologyEx(ink.astype("uint8"), cv2.MORPH_OPEN, np.ones((5, 5), "uint8"))
     return cv2.dilate(solid, np.ones((3, 3), "uint8"))
 
@@ -73,7 +90,7 @@ def extract(key, x, z, w, h):
             mask[city] = building_mask(image)[city]
             unsure[city] = False
         return image, mask.astype("B"), (~unsure).astype("B"), unsure.astype("B")
-    mask = building_mask(image)
+    mask = building_mask(image, pale=key in ("blenheim", "blenheimnorth"), native_ppm=raw.shape[1] / w)
     unsure = np.zeros_like(mask)
     # Protect the northern stipple up to the printed rule on XXXIII.15.
     # Its measured crossing goes from b≈509 at a=-100 to b≈497 at a=1000.

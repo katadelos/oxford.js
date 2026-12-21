@@ -128,6 +128,9 @@ import {witneyNewland} from './north/witneyNewland.js'
 import {witneyApproaches} from './north/witneyApproaches.js'
 import {witneyBridge} from './north/witneyBridge.js'
 import {witneyGreen} from './north/witneyGreen.js'
+import {woodstockGas} from './north/woodstockGas.js'
+import {woodstockNorth} from './north/woodstockNorth.js'
+import {woodstockSchool} from './north/woodstockSchool.js'
 import {woodstockMarket} from './north/woodstockMarket.js'
 import {ducklington} from './north/ducklington.js'
 import {woodstockSouth} from './north/woodstockSouth.js'
@@ -363,6 +366,8 @@ export const westPlaces=[
   ...windrushPlaces.map(p=>view(...p)),
   view('Woodstock',-6565,-10245,100,7),
   view('High Street, Woodstock',-6433,-10190,285,5),
+  view('Brook Hill, Woodstock',-6504,-10439,28,8),
+  view('Rectory Lane, Woodstock',-6674,-10207,264,5),
   view('Woodstock Town Hall',-6556,-10241,92,11),
   view('Market Street, Woodstock',-6460,-10267,251,6),
   view('Park Street, Woodstock',-6606,-10248,273,6),
@@ -906,7 +911,7 @@ export function* outskirts(s,includeWindrush=true){
     southmoor,
     oldHeadington,newHeadington,elsfield,woodeaton,quarry,barton,
     headingtonHall,headington,clemLink,clemChurch,marstonFerry,
-    woodstockMarket,bladonRectory,bladonCentre,blenheimGrounds,blenheimPalace,blenheimPark,
+    woodstockGas,woodstockNorth,woodstockSchool,woodstockMarket,bladonRectory,bladonCentre,blenheimGrounds,blenheimPalace,blenheimPark,
     hanboroughFarms,evenlodeFarms,eynshamFarms,cassingtonVale,
     freeland,freelandFields,freelandHeath,northLeigh,leighFields,eynshamHall,eynshamFarm,eynshamPark,
     barnardGateFarms,eynshamRoadFarms,barnardGate,

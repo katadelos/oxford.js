@@ -1,4 +1,8 @@
-import {door,face,opening,pitch,slate} from '../../architecture/range.js'
+import {building} from '../../architecture/building.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {facingDepth} from '../../core/facade.js'
+import {face,pitch,slate} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
@@ -168,29 +172,56 @@ function railing(f,x,z,w,h){
 // Hensington Gate, NHLE 1368005, including late C19 iron leaves.
 // OS at entrance to the avenue. Vase forms and swept rail lengths
 // estimated from the Historic England entrance photograph.
+function gatePier(f,k,outer){
+  const width=outer?1.39:2.91,z=outer?-5.12:0,x=k*(outer?15.44:4.21)
+  const p=face(f,x,z+width/2),wall=material('ashlar',ashlar)
+  const name=(outer?'post-':'pier-')+(k<0?'north':'south')
+  const model=building(p,{id:'woodstock/hensington-'+name,period:1905,
+    source:'OS 25-inch SP4416NE, NHLE 1368005',inferred:'Vases, swept railing lengths and rustication',
+    width,depth:width,eaves:outer?3.205:6.695,wall,base:outer?-.025:-.52})
+  p.block(0,-width/2,width,width)
+  if(outer){
+    const post=model.elevation('road',p)
+    for(let i=0;i<9;i++){
+      const w=i%2?1.27:1.39,y=.15+i*.36
+      post.part('course-'+i,{kind:'course',x:0,y,width:w,height:.349,depth:w})
+      post.box(0,y,-width/2,w,.349,w,stone)
+    }
+    return
+  }
+  p.box(0,1.77,-width/2,2.53,4.58,2.53-2*facingDepth,wall)
+  for(const j of sides){
+    const plane=face(f,x,z+j*1.265,j<0?pi:0)
+    const side=model.elevation(j<0?'road':'park',plane,{skin:true,width:2.53,top:4.06})
+    for(const l of sides){
+      const u=l*1.2
+      side.part('column-'+l,{kind:'column',x:u,y:1.91,width:.84,height:4.32})
+      side.cyl(u,.37,-.065,.55,.55,1.24,stone,8)
+      for(let i=0;i<10;i++)side.cyl(u,1.12+i*.28,-.065,.39,.42,.261,i%2?ashlar:stone,12)
+      side.cyl(u,3.91,-.065,.57,.42,.33,trim,8)
+    }
+    const attic=model.elevation(j<0?'road-attic':'park-attic',face(plane,0,-.185),{width:2.16,base:4.41})
+    attic.part('panel',{kind:'panel',x:0,y:4.94,width:.55,height:.68})
+    attic.box(0,4.94,.01,.55,.68,.08,dark)
+    attic.part('upper',{kind:'panel',x:0,y:6.14,width:.32,height:.53})
+    attic.box(0,6.14,-.27,.32,.53,.09,shade)
+  }
+  for(const [y,w,h] of [[.29,3.42,.39],[4.1,3.64,.24],[4.34,3.92,.22],[4.96,2.16,1.1],
+    [5.57,2.43,.21],[6.11,1.6,.91],[6.62,1.87,.15]])f.box(x,y,0,w,h,w,stone)
+  for(const j of sides){
+    f.cyl(x+j*1.36,4.75,0,.33,.33,1.98,trim,12,0,pi/2)
+    f.beam(x+j*1.47,4.83,0,x+j*.86,5.54,0,.31,stone)
+  }
+  f.cyl(x,7.06,0,.63,.23,.82,trim,12)
+  for(let i=0;i<8;i++)f.ball(x+.4*Math.cos(i*pi/4),7.61,.4*Math.sin(i*pi/4),.28,.38,.28,stone)
+  f.ball(x,7.95,0,.39,.48,.39,trim)
+}
+
 function hensington(){
   const f=site(0,0,-6238,-10065,1.02)
   for(const k of sides){
-    const x=4.21*k
-    f.block(x,0,2.91,2.91)
-    f.box(x,1.77,0,2.53,4.58,2.53,ashlar)
-    for(const j of sides)for(const l of sides){
-      const X=x+j*1.2,Z=l*1.2
-      f.cyl(X,.37,Z,.55,.55,1.24,stone,8)
-      for(let i=0;i<10;i++)f.cyl(X,1.12+i*.28,Z,.39,.42,.261,i%2?ashlar:stone,12)
-      f.cyl(X,3.91,Z,.57,.42,.33,trim,8)
-    }
-    for(const [y,w,h] of [[.29,3.42,.39],[4.1,3.64,.24],[4.34,3.92,.22],[4.96,2.16,1.1],
-      [5.57,2.43,.21],[6.11,1.6,.91],[6.62,1.87,.15]])f.box(x,y,0,w,h,w,stone)
-    for(const j of sides){
-      f.box(x,4.94,j*1.09,.55,.68,.08,dark)
-      f.box(x,6.14,j*.81,.32,.53,.09,shade)
-      f.cyl(x+j*1.36,4.75,0,.33,.33,1.98,trim,12,0,pi/2)
-      f.beam(x+j*1.47,4.83,0,x+j*.86,5.54,0,.31,stone)
-    }
-    f.cyl(x,7.06,0,.63,.23,.82,trim,12)
-    for(let i=0;i<8;i++)f.ball(x+.4*Math.cos(i*pi/4),7.61,.4*Math.sin(i*pi/4),.28,.38,.28,stone)
-    f.ball(x,7.95,0,.39,.48,.39,trim)
+    gatePier(f,k,false)
+    gatePier(f,k,true)
     // Open leaves lie parallel to the carriageway.
     const leaf=site(0,0,...f.point(k*2.48,1.22),1.02+pi/2)
     railing(leaf,0,0,2.46,2.65)
@@ -200,8 +231,6 @@ function hensington(){
       r.box(k*w/2,.11,0,w,.61,.42,ashlar)
       railing(r,k*w/2,0,w,1.98)
     }
-    for(let i=0;i<9;i++)f.box(k*15.44,.15+i*.36,-5.12,i%2?1.27:1.39,.349,i%2?1.27:1.39,stone)
-    f.block(k*15.44,-5.12,1.39,1.39)
   }
 }
 
@@ -210,22 +239,32 @@ function hensington(){
 // Pediments and porch from the entrance view. Rear offices conjectural.
 function lodge(){
   const f=site(0,0,-6236,-10046,1.01)
-  function wing(s,x,z,w,d){
-    s.box(x,1.58,z,w,4.94,d,stone)
-    s.box(x,.31,z,w+.21,.41,d+.21,ashlar)
-    s.box(x,3.98,z,w+.34,.26,d+.34,trim)
-    s.block(x,z,w,d)
-    pitch(s,x,4.07,z,w,d,1.76,slate,stone)
-    for(const k of sides){
-      const end=face(s,x+k*w/2,z,k*pi/2)
+  function wing(id,s,w,d,ends){
+    s.w=w
+    const part=streetRange({id:'woodstock/hensington-lodge-'+id,period:1905,
+      source:'OS 25-inch plot 69, HER 1031481, EA 1 m DSM',inferred:'Rear offices and joinery',
+      depth:d,eaves:4.07,wall:material('ashlar',stone),gableEnds:ends,
+      roof:{kind:'pitched',rise:1.76,cover:material('slate',slate)}},s)
+    for(const k of ends){
+      const end=part.ends[k]
       end.box(0,4.17,.11,d+.46,.19,.27,trim)
       for(const j of sides)end.beam(j*(d/2+.21),4.17,.16,0,5.97,.16,.23,trim)
-      opening(end,0,2.22,1.29,2.07,2,2)
+      end.opening({id:'light',kind:'casement',x:0,y:2.22,width:1.29,height:2.07,lights:2,rows:3})
     }
+    return part.front
   }
-  wing(f,-.55,1.86,12.17,6.1)
+  // Stop both returns at the central walls. Only the cross roof
+  // continues over the centre of the lodge.
+  const entry=wing('main',face(f,-.55,4.91),12.17,6.1,sides)
+  entry.door({id:'entry',x:-4,width:1.19,height:2.6,paint:green})
   const cross=face(f,0,2.6,pi/2)
-  wing(cross,0,0,13.28,5.77)
+  wing('garden',face(cross,-4.475,2.885),4.33,5.77,[-1])
+  wing('road',face(cross,5.215,2.885),2.85,5.77,[1])
+  pitch(cross,.74,4.07,0,6.1,5.77,1.76,slate,stone,[])
+  for(const [p,w,d] of [[face(f,-.55,1.86),12.17,6.1],[cross,13.28,5.77]]){
+    p.box(0,.31,0,w+.21,.41,d+.21,ashlar)
+    p.box(0,3.98,0,w+.34,.26,d+.34,trim)
+  }
   const front=face(f,-6.76,1.86,-pi/2)
   front.box(0,.19,.84,6.46,.28,1.85,trim)
   for(const k of sides){
@@ -233,7 +272,6 @@ function lodge(){
     for(const h of [.42,3.82])front.box(k*2.48,h,1.4,.62,.24,.62,trim)
   }
   front.box(0,4.05,.88,6.46,.33,1.72,trim)
-  door(face(f,-4.55,4.91),0,1.19,2.72,green)
   for(const k of sides){
     f.box(k*2.16,5.42,1.3,1.14,3.15,.87,stone)
     f.box(k*2.16,6.96,1.3,1.43,.22,1.16,trim)
@@ -292,10 +330,14 @@ function victory(){
   f.beam(-1.24,39.83,.52,-.7,40.95,.32,.128,dark)
 }
 
+export function hensingtonGate(){
+  hensington()
+  lodge()
+}
+
 export function blenheimPark(){
   grandBridge()
   woodstockGate()
-  hensington()
-  lodge()
+  hensingtonGate()
   victory()
 }

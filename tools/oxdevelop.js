@@ -56,6 +56,10 @@ const green=[
 ]
 const wallingford=['wallingfordHigh','wallingfordCrowmarsh','wallingfordUnion','wallingfordCastle','wallingfordStation','wallingfordWest','wallingfordMarket','wallingfordRiver','wallingfordSouth']
   .map(name=>['districts/south/'+name,name])
+const hensington=[['districts/north/blenheimPark','hensingtonGate']]
+const woodstockStation=[['rail/northStations','woodstockStation']]
+const woodstock=['woodstockHigh','woodstockMarket','woodstockSouth','woodstockGas','woodstockNorth','woodstockSchool','woodstockCentre']
+  .map(name=>['districts/north/'+name,name])
 const witneyNorth=['witneyMills','witneyWestEnd','westEndYards','woodGreen','witneyNewland']
   .map(name=>['districts/north/'+name,name])
 // Keep the groups stable for the workshop cache. Bridge Street's
@@ -107,7 +111,9 @@ async function load({id,versions,action}){
   const before=performance.now()
   const witney=witneyGroups.find(([pattern])=>pattern.test(id))
   const district=id.startsWith('wallingford/')?wallingford:
-    witney?witney[1]:
+    id.startsWith('woodstock/hensington-')?hensington:
+    id.startsWith('woodstock/station-')?woodstockStation:
+    id.startsWith('woodstock/')?woodstock:witney?witney[1]:
     /^(gloucester-green\/|friars-entry\/|red-lion\/|george\/|george-corn-exchange$|worcester-)/.test(id)?green:
     id.startsWith('cornmarket/')?cornmarket:id.startsWith('jericho/')?jericho:/^(broad-street|balliol)\//.test(id)?broad:high
   const stage=stages.get(district)??new Map()
