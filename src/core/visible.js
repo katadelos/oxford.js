@@ -182,7 +182,7 @@ function gridMaterial(source){
 
 // A short stream for each shared material and survey frame. Only colour
 // draws use these buffers. Lamp and sun passes retain all original casters.
-export function visibleInstances(scene){
+export function visibleInstances(scene,nearest){
   const streams=new Set()
   const moving=[]
   // A travelling sun map uploads the original workshop instances as well
@@ -359,8 +359,9 @@ export function visibleInstances(scene){
   }
   function add(item,view,walls,eye,margin,scale){
     const source=item.mesh
-    const distant=item.farStream&&source.geometry!==item.shape
-    const stream=find(item,distant?item.farStream:item.stream)
+    const alternate=item.alternateStream&&source.geometry!==item.shape
+    const distant=alternate&&!item.fine
+    const stream=find(item,alternate?item.alternateStream:item.stream)
     // A rare traceried head may be the only instance of its shape.
     // It still benefits from the same rejection as a shared stream.
     const facing=margin!==undefined&&wallFitting(item.shape)
@@ -377,14 +378,17 @@ export function visibleInstances(scene){
       source.bindInstances(stream.mesh,stream.mesh.count)
       moving.push(source)
     }
-    const ranged=source.userData.levels.at(-1).range<=380
+    // The close-up cylinders and spheres retain the whole selected detail
+    // band. Only clip runs outside the view or hidden behind a wall.
+    const fine=alternate&&item.fine
+    const ranged=!fine&&source.userData.levels.at(-1).range<=380
     if(source.bindInstances||distant||!item.edges&&!walls&&!facing&&!ranged){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}
       append(stream,source,item.prefix)
       return
     }
     const parts=item.parts??=[]
-    if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts,item.shape)
+    if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts,item.fine||item.shape)
     let edges=item.edges,stop=0
     for(let i=0;i<parts.length;){
       if(i===stop)edges=item.edges
@@ -407,7 +411,14 @@ export function visibleInstances(scene){
       }
       // Each run belongs to one detail band. A tile touching the eye
       // can still contain small fittings several streets away.
-      if(part.range<=380&&sphere.distanceToPoint(eye)*scale>part.range)continue
+      if(!fine&&part.range<=380){
+        // Only runs on the edge of their band need a segment projection.
+        // A fitting due to enter range during the climb must already be in
+        // the stream, even when it lies beyond the current eye's cutoff.
+        const reach=part.range/scale+sphere.radius
+        const d2=eye.distanceToSquared(sphere.center)
+        if(d2>reach*reach&&(!margin||d2>(reach+margin)**2||nearest(eye,sphere)*scale>part.range))continue
+      }
       if(facing&&part.nx*eye.x+part.nz*eye.z<part.plane-margin)continue
       if(edges&&clipSphere(view,sphere,edges)<0||walls&&walls.hidden(eye,sphere,low,high))continue
       if(!stream){

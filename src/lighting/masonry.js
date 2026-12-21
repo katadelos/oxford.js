@@ -173,6 +173,10 @@ export const wallSurface=`
 export const wallFinish=`
   #ifdef RESOLVE
     float fabric=colour.a-1.;
+  #elif defined(BOND)
+    // A whole draw shares the specified finish. Keep it constant so
+    // the forward shader can discard the other masonry calculations.
+    const float fabric=float(BOND);
   #elif defined(BOX)
     float fabric=vWall;
   #endif
@@ -198,6 +202,9 @@ export const wallFinish=`
       float pores=.5,patina=.5;
       vec2 scale=clay?vec2(.228,.076):rubble?vec2(.36,.173):vec2(.535,.245);
       float fade=detail*(1.-smoothstep(.17,.8,texel.y/scale.y));
+      // Inferred tints stop at 3.75. Only specified walls and the
+      // combined surface pass can contain flint or lime render.
+      #if defined(BOND) || defined(RESOLVE)
       if(fabric>4.5&&fade>0.){
         // Knapped flint in pale lime. Perturb both axes so that nodules
         // nest into adjacent beds without continuous horizontal joints.
@@ -253,7 +260,9 @@ export const wallFinish=`
           vec2 slope=(stroke.yz*frequency)*turn*(.0037*fade);
           normal=normalize(normal-mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
         #endif
-      }else if(fabric<3.5&&fade>0.){
+      }
+      #endif
+      if(fabric<3.5&&fade>0.){
         vec3 V=normalize(cameraPosition-site);
         float finegrain=mix(.5,mottled(uvM*135.),fine);
         vec2 warp=vec2(mottled(uvM*12.),mottled(uvM*19.))-.5;

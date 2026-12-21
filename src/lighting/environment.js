@@ -57,9 +57,7 @@ export function environment(scene,renderer){
     townRadius=town
     dirty=true
   }
-  const pending=new Set()
   function project(light,radius,x,y,z){
-    pending.delete(light.shadow)
     const camera=light.shadow.camera
     const depth=radius+100
     Object.assign(camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:2*depth})
@@ -71,23 +69,83 @@ export function environment(scene,renderer){
     light.shadow.updateMatrices(light)
     light.shadow.needsUpdate=true
   }
-  // Several packets from one street can arrive on adjacent frames. Only
-  // invalidate maps touched by their casters, and group nearby arrivals.
-  const lightsWithShadows=[sun,wide]
-  let readyAt,deadline
-  function addCasters(meshes){
-    const now=performance.now()
-    for(const light of lightsWithShadows){
-      const shadow=light.shadow
-      if(!light.visible||!shadow.map||shadow.needsUpdate)continue
+  // The two projections retain their depth buffers between moves. Add a
+  // new district with the normal depth test, leaving nearer casters intact.
+  // A move or lighting change still rebuilds the entire projection.
+  const projections=[sun,wide],patch=new T.Scene(),originals=[],empty=[]
+  patch.matrixWorldAutoUpdate=false
+  const opposite=[T.BackSide,T.FrontSide,T.DoubleSide],variants=new WeakMap()
+  function depthFor({customDepthMaterial:base,material}){
+    // Three changes the side of a shared depth material before each shadow
+    // draw. A regular render pass needs a stable variant for each side.
+    const face=material.shadowSide??opposite[material.side]
+    let sides=variants.get(base)
+    if(!sides)variants.set(base,sides=[])
+    if(!sides[face]){
+      const depth=base.clone()
+      depth.side=face
+      depth.defines=base.defines
+      depth.onBeforeCompile=base.onBeforeCompile
+      depth.alphaTest=material.alphaTest
+      depth.map=material.alphaTest?material.map:null
+      base.addEventListener('dispose',()=>depth.dispose())
+      sides[face]=depth
+    }
+    return sides[face]
+  }
+  function addCasters(root){
+    if(dirty||!sun.castShadow||renderer.shadowMap.needsUpdate)return
+    for(const {visible,shadow} of projections){
+      if(!visible||!shadow.map||shadow.needsUpdate)continue
       const volume=shadow.getFrustum()
-      if(!meshes.some(mesh=>mesh.isMesh&&mesh.castShadow&&volume.intersectsObject(mesh)))continue
-      // Wait for a short gap between packets, but never let a continuous
-      // stream postpone the new shadows indefinitely. A moving projection
-      // picks up its own arrivals immediately.
-      if(!pending.size)deadline=now+600
-      readyAt=Math.min(deadline,now+100)
-      pending.add(shadow)
+      function collect(mesh){
+        if(!mesh.isMesh||!mesh.castShadow||!mesh.material.visible)return
+        if(mesh.frustumCulled&&!volume.intersectsObject(mesh))return
+        patch.children.push(mesh)
+      }
+      for(const child of root.children)child.traverseVisible(collect)
+      if(!patch.children.length)continue
+      const clear=renderer.autoClear,sort=renderer.sortObjects,target=renderer.getRenderTarget()
+      try{
+        // Use the actual instance buffers so district disposal owns the
+        // upload. Bypass colour hooks such as lettering and box face cuts.
+        for(const mesh of patch.children){
+          const {material,children,onBeforeRender,onAfterRender}=mesh
+          originals.push({mesh,material,children,onBeforeRender,onAfterRender})
+          mesh.material=depthFor(mesh)
+          mesh.children=empty
+          mesh.onBeforeRender=T.Mesh.prototype.onBeforeRender
+          mesh.onAfterRender=T.Mesh.prototype.onAfterRender
+        }
+        renderer.autoClear=false
+        renderer.sortObjects=false
+        renderer.setRenderTarget(shadow.map)
+        renderer.render(patch,shadow.camera)
+      }finally{
+        renderer.setRenderTarget(target)
+        renderer.autoClear=clear
+        renderer.sortObjects=sort
+        for(const {mesh,material,children,onBeforeRender,onAfterRender} of originals){
+          mesh.material=material
+          mesh.children=children
+          mesh.onBeforeRender=onBeforeRender
+          mesh.onAfterRender=onAfterRender
+        }
+        originals.length=patch.children.length=0
+      }
+    }
+  }
+  function removeCasters(nodes){
+    // Depth can only be added incrementally. An eviction inside a cached
+    // projection must reveal the surfaces behind the retiring district.
+    for(const {visible,shadow} of projections){
+      if(!visible||!shadow.map||shadow.needsUpdate)continue
+      const volume=shadow.getFrustum()
+      for(const mesh of nodes)if(mesh.isMesh&&mesh.castShadow&&
+          (!mesh.frustumCulled||volume.intersectsObject(mesh))){
+        shadow.needsUpdate=true
+        break
+      }
     }
   }
   renderer.shadowMap.enabled=true
@@ -230,11 +288,6 @@ export function environment(scene,renderer){
         Math.hypot(x-wide.target.position.x,z-wide.target.position.z)>radius*.32)
       if(moveSun)project(sun,streetRadius,x,height,z)
       if(moveWide)project(wide,radius,x,height,z)
-      if(!wide.visible)pending.delete(wide.shadow)
-      if(pending.size&&performance.now()>=readyAt){
-        for(const shadow of pending)shadow.needsUpdate=true
-        pending.clear()
-      }
       renderer.shadowMap.needsUpdate=sun.shadow.needsUpdate||wide.visible&&wide.shadow.needsUpdate
       dirty=false
     }
@@ -250,7 +303,7 @@ export function environment(scene,renderer){
   function shadowVolume(){
     return (wide.visible&&wide.shadow.needsUpdate?wide:sun).shadow.getFrustum()
   }
-  return {sun,uniforms,update,quality,shadowVolume,addCasters}
+  return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters}
 }
 
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind

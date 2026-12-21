@@ -304,7 +304,7 @@ function tileIndices(w,d,edges=15){
       }
       return offsets
     }
-    const rows=order(false),columns=mobile&&edges===15?order(true):rows
+    const rows=order(false),columns=edges===15?order(true):rows
     levels.push({start,count:rows[16]-start,rows,columns})
   }
   return {index:new T.Uint16BufferAttribute(all,1),levels}
@@ -332,7 +332,7 @@ function terrainBlocks(geo,w,d,x0,z0,horizontal,vertical){
     const right=Math.min(u+16,w),bottom=Math.min(v+16,d)
     let low=Infinity,high=-Infinity
     for(let j=v;j<=bottom;j++)for(let k=j*stride+u,end=j*stride+right;k<=end;k++){
-      const y=pos.array[k]
+      const y=pos.getY(k)
       if(y<low)low=y
       if(y>high)high=y
     }
@@ -556,13 +556,8 @@ function groundMesh(s,detached){
       geo.setAttribute('position',pos)
       geo.setAttribute('normal',new T.BufferAttribute(norm,3,true))
     }
-    if(mobile){
-      geo.setAttribute('groundXZ',pos.plan)
-      tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
-    }else{
-      geo.computeBoundingBox()
-      geo.computeBoundingSphere()
-    }
+    if(mobile)geo.setAttribute('groundXZ',pos.plan)
+    tile.userData.terrain=terrainBlocks(geo,w,d,x0,z0,horizontal,vertical)
     delete tile.userData.prepare
   }
   // Keep neighbouring patches together in the scene and in horizon

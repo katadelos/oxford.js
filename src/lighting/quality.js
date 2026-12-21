@@ -57,8 +57,11 @@ export function graphics(renderer,air,resize,surfaces){
 // Neither the scene nor its depth buffer needs multisample storage.
 const offsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
 function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
+  // Fresh colour is only ever read at pixel centres. Only reprojected
+  // history needs bilinear filtering between adjacent samples.
   const colour=new T.WebGLRenderTarget(1,1,{
-    colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1)
+    colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1),
+    minFilter:T.NearestFilter,magFilter:T.NearestFilter
   })
   let current=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace,depthBuffer:false})
   let previous=current.clone()
@@ -103,12 +106,13 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       vec3 n=normalize(cross(tangentAt(p,vec2(pixel.x,0.)),tangentAt(p,vec2(0.,pixel.y))));
       float metres=-2.*lens.y*pixel.y*p.z;
       float radius=min(1.45-.013*p.z,metres*76.);
+      float span=radius/metres;
       float seed=fract(phase+52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
       float sum=0.;
       vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
       for(int i=0;i<${samples};i++){
         float t=(float(i)+seed)/${samples}.;
-        vec2 offset=round(dir*(1.5+t*t*radius/metres))*pixel;
+        vec2 offset=round(dir*(1.5+t*t*span))*pixel;
         vec3 v=point(coord+offset)-p;
         float d=length(v);
         float cosine=(dot(n,v)-.08*metres)/max(d,.0001);
@@ -127,10 +131,10 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       vec4 old=texture2D(history,uv);
       // Reject stale detail where moving objects or the camera expose
       // new surfaces. Only colours still present locally can survive.
-      vec3 a=texture2D(image,coord+vec2(pixel.x,0.)).rgb;
-      vec3 b=texture2D(image,coord-vec2(pixel.x,0.)).rgb;
-      vec3 c=texture2D(image,coord+vec2(0.,pixel.y)).rgb;
-      vec3 d=texture2D(image,coord-vec2(0.,pixel.y)).rgb;
+      vec3 a=textureOffset(image,coord,ivec2(1,0)).rgb;
+      vec3 b=textureOffset(image,coord,ivec2(-1,0)).rgb;
+      vec3 c=textureOffset(image,coord,ivec2(0,1)).rgb;
+      vec3 d=textureOffset(image,coord,ivec2(0,-1)).rgb;
       vec3 lo=min(fresh.rgb,min(min(a,b),min(c,d)));
       vec3 hi=max(fresh.rgb,max(max(a,b),max(c,d)));
       old=clamp(old,vec4(lo,fresh.a-.25),vec4(hi,fresh.a+.25));
@@ -147,15 +151,22 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
     uniform vec3 horizon;
     uniform float haze,dusk,cloud;
     void main(){
-      vec3 c=texture2D(resolved,coord).rgb;
+      ivec2 centre=ivec2(gl_FragCoord.xy);
+      vec4 sampleHere=texelFetch(resolved,centre,0);
+      vec3 c=sampleHere.rgb;
       float z=distanceAt(coord);
       if(z<420.){
-        float sum=0.,weight=0.;
+        // The centre is already in hand and has unit bilateral weight.
+        float sum=sampleHere.a,weight=1.;
+        float scale=1./(.018+4.*pixel.y*lens.y*z);
+        ivec2 edge=textureSize(resolved,0)-1;
         for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-          vec2 uv=coord+vec2(i,j)*pixel;
-          float dz=(distanceAt(uv)-z)/(.018+4.*pixel.y*lens.y*z);
+          if(i==0&&j==0)continue;
+          ivec2 tap=clamp(centre+ivec2(i,j),ivec2(0),edge);
+          float d=lens.w/(2.*texelFetch(depth,tap,0).r-1.+lens.z);
+          float dz=(d-z)*scale;
           float w=1./(1.+dz*dz);
-          sum+=texture2D(resolved,uv).a*w;
+          sum+=texelFetch(resolved,tap,0).a*w;
           weight+=w;
         }
         c*=1.-sum/weight;

@@ -492,6 +492,7 @@ export function daylight(scene,air,renderer,staged,initial){
     if(o.material.defines?.BOX&&!o.material.defines.PROFILE&&o.geometry.type!=='Spandrel'&&o.userData.level&&o.userData.levels){
       o.onBeforeRender=boxFaces
       o.onAfterRender=allFaces
+      o.userData.rigidBox=true
     }
     // Shared shader callbacks must not retain an entire district through
     // the last mesh that happened to use a material.

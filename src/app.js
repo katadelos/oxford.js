@@ -286,9 +286,8 @@ function* attach(group,lighting){
   outer.add(group)
   const meshes=yield* extend(group,lighting)
   yield* display.prepare(scene,camera,meshes)
-  yield* updateDetail.extend(group,meshes,roof)
+  yield* updateDetail.extend(group,meshes,roof,camera)
   group.visible=true
-  air.addCasters(meshes)
 }
 function installDistrict(group,steps){
   return schedule((function*(){
@@ -498,7 +497,7 @@ if(mobile&&display.range>1){
     if(step.value)break
   }
 }
-const updateDetail=sceneDetail(scene,surfaces,deposits)
+const updateDetail=sceneDetail(scene,surfaces,deposits,air)
 const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
@@ -1036,7 +1035,16 @@ if(mobile&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
   freight.update(0,camera.position)
 }
 if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
-else if(!mobile)warmup=display.prepare(scene,camera)
+else if(display.range>1){
+  // The aircraft and its compass are created after the first mobile
+  // compile. Upload the canvas before WebKit has a full frame in flight.
+  renderer.initTexture(aircraft.machine.card.material.map)
+  const initial=warmup
+  warmup=(function*(){
+    if(initial)yield* initial
+    yield* display.prepare(scene,camera)
+  })()
+}
 if(!enter.hidden)await loading(100,start[0]+' is ready')
 await entry
 await loading(100,'Opening Oxford…')
