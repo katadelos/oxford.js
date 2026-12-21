@@ -2,7 +2,7 @@ import * as T from 'three'
 import {aerialScrew,deckHeight,topSpeed} from '../activity/aerialScrew.js'
 import {controls} from '../activity/people/rig.js'
 import {angle} from '../survey/southRoads.js'
-import {heightAt,viewX,viewZ} from '../landscape/terrain.js'
+import {heightAt,inTown,viewX,viewZ} from '../landscape/terrain.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
 const ceiling=450
@@ -185,8 +185,14 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     const {x,z}=position
     const dx=target.x-x,dz=target.z-z,n=Math.ceil(Math.hypot(dx,dz))
     const crossCountry=trip&&n>900
+    // A continuous flight cannot cross the gap between the two grids.
+    // Climb over the departure site, then resume on the destination grid
+    // once its streets and landing site are ready.
+    const transfer=trip&&inTown(z)!==inTown(target.z)
     let y=-Infinity
-    if(crossCountry){
+    if(transfer){
+      y=Math.max(elevation(x,z)+80,roof(x,z)+8)
+    }else if(crossCountry){
       // Follow the 4 m grid, leaving headroom for spires and for newly
       // refined terrain. Avoid indexing every roof along a 16 km flight.
       for(let i=0;i<n;i+=4)y=Math.max(y,heightAt(x+dx*i/n,z+dz*i/n)+80)
@@ -197,7 +203,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
         y=Math.max(y,elevation(a,b)+(trip?24:4),roof(a,b)+(trip?7:2))
       }
     }
-    approach={hover:0,...target,y,trip,bearing,follow:trip&&!inside,length:n,
+    approach={hover:0,...target,y,trip,transfer,bearing,follow:trip&&!inside,length:n,
       speed:trip?clamp(n/8,18,topSpeed):10,cruise:trip?clamp(n/28,topSpeed,600):10}
     notice=turn=0
     grounded=false
@@ -253,6 +259,10 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
         tilt=damp(tilt,-.28,2,dt)
       }
     }
+    if(approach.transfer){
+      thrust.y=clamp((y-position.y)*4,-30,28)
+      return
+    }
     if(d<.05){
       position.x=x;position.z=z
       velocity.x=velocity.z=0
@@ -286,6 +296,12 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
       if(right.x||right.y)drag(right.x*dt*340,right.y*dt*240)
       if(touch.takeover(time))disengage(true)
       else if(forward||steer||rise)disengage()
+    }
+    if(approach?.transfer&&!approach.pending&&position.y>=approach.y-.01){
+      const {x,z,bearing,hover}=approach
+      const a=viewX(x-150*Math.sin(bearing),z),b=viewZ(z+150*Math.cos(bearing))
+      position.set(a,Math.max(elevation(a,b)+80,roof(a,b)+8),b)
+      route({x,z,hover},bearing)
     }
     const ground=elevation(position.x,position.z)+deckHeight
     const height=position.y-ground
@@ -337,7 +353,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     }
     const steps=Math.max(1,Math.ceil(Math.hypot(velocity.x,velocity.z)*travelTime/2))
     for(let i=0;i<steps;i++){
-      const x=viewX(position.x+velocity.x*travelTime/steps)
+      const x=viewX(position.x+velocity.x*travelTime/steps,position.z)
       const z=viewZ(position.z+velocity.z*travelTime/steps)
       const bottom=Math.max(roof(x,z)+1,elevation(x,z)+deckHeight+(height<5&&crowded(x,z)?3:1.5))
       if(position.y<bottom){

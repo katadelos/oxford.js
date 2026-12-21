@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from '../../lib/OrbitControls.js'
 import {angle} from '../survey/southRoads.js'
-import {viewX,viewZ} from '../landscape/terrain.js'
+import {inTown,viewX,viewZ} from '../landscape/terrain.js'
 
 const {clamp,lerp,smoothstep,degToRad}=T.MathUtils
 export function orbit(camera,canvas,elevation,ground){
@@ -65,7 +65,7 @@ export function orbit(camera,canvas,elevation,ground){
     const radius=pitch<-.15?Math.max(10,(height-elevation(x,z)-3)/-Math.sin(pitch)):12
     const s=new T.Spherical(radius,Math.min(controls.maxPolarAngle,Math.PI/2+pitch),-yaw)
     focus.sub(new T.Vector3().setFromSpherical(s))
-    fly(focus,s,ms)
+    fly(focus,s,inTown(z)===inTown(target.z)?ms:0)
   }
   function frame(time){
     if(flight){
@@ -78,7 +78,7 @@ export function orbit(camera,canvas,elevation,ground){
       pose(p,s)
     }else{
       const anchor=target.clone()
-      anchor.x=viewX(target.x)
+      anchor.x=viewX(target.x,target.z)
       anchor.z=viewZ(target.z)
       const h=elevation(anchor.x,anchor.z)
       anchor.y=clamp(target.y,h+.2,h+17)

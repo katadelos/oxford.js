@@ -198,7 +198,45 @@ export const wallFinish=`
       float pores=.5,patina=.5;
       vec2 scale=clay?vec2(.228,.076):rubble?vec2(.36,.173):vec2(.535,.245);
       float fade=detail*(1.-smoothstep(.17,.8,texel.y/scale.y));
-      if(fabric>3.875&&fade>0.){
+      if(fabric>4.5&&fade>0.){
+        // Knapped flint in pale lime. Perturb both axes so that nodules
+        // nest into adjacent beds without continuous horizontal joints.
+        vec2 size=vec2(.178,.134);
+        vec2 p=uvM/size;
+        float grit=mottled(uvM*87.);
+        p+=.23*(vec2(mottled(uvM*11.),mottled(uvM*17.))-.5)+.072*(grit-.5);
+        vec2 grid=floor(p),local=fract(p),chip=vec2(0.),stone=vec2(0.);
+        float first=9.,second=9.;
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec2 q=vec2(float(i),float(j)),id=grid+q;
+          vec2 centre=.15+.7*vec2(grain(id),grain(id+71.));
+          vec2 d=local-q-centre;
+          float dist=dot(d,d);
+          if(dist<first){
+            second=first;
+            first=dist;
+            chip=d;
+            stone=id;
+          }else second=min(second,dist);
+        }
+        float tone=grain(stone+37.),sizeNoise=grain(stone+11.);
+        float edge=min((second-first)*.55,.31+.19*sizeNoise-first);
+        float blur=.012+min(.13,texel.y*2.1);
+        float core=smoothstep(.052-blur,.085+blur,edge);
+        float faceTone=.21+.72*tone*tone+.15*grit;
+        vec3 rock=mix(vec3(.81,.89,1.),vec3(1.16,.98,.84),sizeNoise)*faceTone;
+        vec3 mortar=vec3(1.42,1.34,1.19)*(.78+.45*grit);
+        float rim=smoothstep(.02,.07,edge)*(1.-smoothstep(.07,.125,edge));
+        float visible=fade*(1.-smoothstep(.035,.12,texel.y));
+        diffuseColor.rgb*=mix(vec3(1.),mix(mortar,rock,core)*(1.-.26*rim),visible);
+        pores=mix(.5,grit,visible);
+        patina=mix(.5,tone,visible);
+        relief=visible*(.009*core+.003*grit-.005*first);
+        #if NUM_DIR_LIGHT_SHADOWS != 2
+          vec2 slope=chip*visible*(.21*core+.63*rim);
+          normal=normalize(normal+mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
+        #endif
+      }else if(fabric>3.875&&fade>0.){
         // The same wall coordinates carry the limewash through window
         // cuts. A single float mark field gives the long, shallow strokes
         // and their slopes. Reuse the filtered weather grain for sand.
@@ -262,7 +300,7 @@ export const wallFinish=`
         #endif
       }
       float crust=clamp(grime,0.,.96)*(.37+.67*cloud+.25*pores+.19*patina+.19*(streak-.5));
-      if(fabric>3.5)crust*=.54;
+      if(fabric>3.5)crust*=fabric>4.5?.68:.54;
       weather=(.78+.27*cloud+.12*streak)*mix(1.,.53+.78*pores,fine);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026,.024,.021),min(.92,crust));
     }

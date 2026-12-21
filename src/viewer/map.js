@@ -18,6 +18,7 @@ export const plates=[
   ['bampton',-20600,2300,2400,2100],
   ['southmoor',-12700,7400,3600,2100],
   ['newbridge',-11100,4400,1400,1200],
+  ['wallingford',9000,16500,1500,1500],
   ['woodstock',-7500,-11500,5500,5500],
   ['blenheimwest',-11100,-11200,3200,2800],
   ['blenheimnorth',-8100,-12200,2900,2300],
@@ -278,7 +279,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
-        const limit=key==='wide'?2048:(key==='vale'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
+        const limit=key==='wide'?2048:(key==='vale'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
         const image=await raster(blend.dataset[key],mobile?limit/2:limit,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
@@ -306,7 +307,7 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
         if(distance<last.y)insets.push({i,distance:distance-1})
       }else if(key==='windrush'||key==='vale'){
         if(x< -5850&&distance<last.y)insets.push({i,distance:distance+1})
-      }else if((burfordPlates.has(key)||easternPlates.has(key)||key==='evenlode'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington')&&distance<last.y)insets.push({i,distance})
+      }else if((burfordPlates.has(key)||easternPlates.has(key)||key==='evenlode'||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington')&&distance<last.y)insets.push({i,distance})
       else if(key==='botley'&&x-last.y< -2200&&distance<last.y)insets.push({i,distance:0})
       else if(key==='southhinksey'&&z+last.y>2900&&distance<last.y)insets.push({i,distance:0})
       else if(key==='marston'&&z-last.y< -2100&&distance<last.y)insets.push({i,distance:0})

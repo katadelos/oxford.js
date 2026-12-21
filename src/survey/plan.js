@@ -1,3 +1,4 @@
+import {wallingfordRoads} from './wallingford.js'
 import {canalBanksRoads} from './canalBanks.js'
 import {northCanalRoads} from './northCanal.js'
 import {highRoads as kidlingtonHighRoads} from './kidlingtonHigh.js'
@@ -140,7 +141,7 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...eynshamRoads,...longHanboroughRoads,...churchHanboroughRoads,...hanboroughRoads,
   ...curbridgeRoads,...ducklingtonTracks,...towerTracks,...crawleyNorthTracks,
   ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,
-  ...witneySouthRoads,...witneyMillRoads,...witneyBackRoads,...westEndRoads,...woodGreenRoads,...crawleyRoads,...upperWindrushRoads,...windrushPaths,...towerHillRoads,...coggesRoads,...woodstockTownRoads,...ducklingtonRoads,...bladonSouthRoads,...thruppPaths,...blenheimRoads,
+  ...witneySouthRoads,...witneyMillRoads,...witneyBackRoads,...westEndRoads,...woodGreenRoads,...crawleyRoads,...upperWindrushRoads,...windrushPaths,...towerHillRoads,...coggesRoads,...woodstockTownRoads,...wallingfordRoads,...ducklingtonRoads,...bladonSouthRoads,...thruppPaths,...blenheimRoads,
   [[[41,227],[44,244],[66,254],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
   [[[140.8,218],[133,220],[97,235],[78,243],[59,250]],2.1,false],
   [[[146.9,234],[131,239]],2.1,true],

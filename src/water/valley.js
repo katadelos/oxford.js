@@ -7,6 +7,8 @@ import {radleyWaters} from '../rail/abingdon.js'
 import {northWaters} from '../rail/north.js'
 import {iffleyWaters} from '../survey/iffley.js'
 import {abingdonWaters} from '../survey/abRiver.js'
+import {bradfordWaters} from '../survey/bradfordBrook.js'
+import {wallingfordWaters} from '../survey/wallingfordRiver.js'
 import {kidlingtonChannels} from '../survey/kidlingtonRiver.js'
 import {eatonChannels} from '../survey/cherwellVale.js'
 import {godstowWaters} from '../survey/godstow.js'
@@ -284,6 +286,8 @@ add([[-199,1225],[-204,1266],[-141,1254],[-109,1348],[-36,1411],
 const south=inset(800,1000,()=>-9.14)
 iffleyWaters(add)
 abingdonWaters(add)
+wallingfordWaters(add)
+bradfordWaters(add)
 // OS SP5202, the meander below Iffley Lock and the railway viaduct.
 add([[1484,3385,24],[1485,3420,26],[1483,3446,24],[1473,3470,24],[1454,3500,24],
   [1434,3535,26],[1423,3554,26],[1420,3591,24],[1429,3636,24],

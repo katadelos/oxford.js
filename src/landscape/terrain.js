@@ -1,3 +1,5 @@
+import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
+import {valleyBed} from '../water/valley.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {terrainTiles,tileSize,tiledSamples} from './terrainTiles.js'
 import {gradeRow,reliefHeight} from './grade.js'
@@ -14,8 +16,11 @@ const width=(n-1)*step,depth=(rows-1)*step,east=west+width,south=north+depth
 const [minX,minZ,interval,across,down]=horizon
 const maxX=minX+interval*(across-1),maxZ=minZ+interval*(down-1)
 // Both orbit targets and aircraft need a margin inside the last mesh row.
-export const viewX=x=>T.MathUtils.clamp(x,minX+100,maxX-100)
-export const viewZ=z=>T.MathUtils.clamp(z,minZ+100,maxZ-100)
+const [townX,townZ,spacing,size]=bounds
+const span=(size-1)*spacing
+export const inTown=z=>z>(maxZ+townZ)/2
+export const viewX=(x,z)=>inTown(z)?T.MathUtils.clamp(x,townX+100,townX+span-100):T.MathUtils.clamp(x,minX+100,maxX-100)
+export const viewZ=z=>inTown(z)?T.MathUtils.clamp(z,townZ+100,townZ+span-100):T.MathUtils.clamp(z,minZ+100,maxZ-100)
 
 // The source and compiler grade the survey once. The download carries
 // the graded grid. The hosted viewer starts with just the horizon.
@@ -37,6 +42,22 @@ if(import.meta.prebuilt){
   field=samples.subarray(0,n*rows)
   if(!import.meta.packed)for(let j=0;j<rows;j++)gradeRow(field,j*n,samples,j*n,n,j,valley)
 }
+
+// Wallingford lies beyond the Oxford horizon. Keep its detached grid
+// independent of the city page table and grade its river before upload.
+const bytes=new Uint8Array(size*size*2)
+{
+  const raw=atob(townSamples)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+}
+const town=new Uint16Array(bytes.buffer)
+const townHeight=(i,j)=>town[j*size+i]/256-32
+for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const [a,b]=grid(townX+i*spacing,townZ+j*spacing)
+  if(a>9810&&a<10320&&b>16450&&b<18050)town[j*size+i]=encode(valleyBed(a,b,townHeight(i,j)))
+}
+export const townTerrain={value:new T.DataTexture(bytes,size,size,T.RGFormat)}
+townTerrain.value.needsUpdate=true
 
 export function surveyGrid(){
   return {field,valley,columns:n,size:tileSize}
@@ -138,6 +159,13 @@ export function gradeNorthPlots(){
 // PlaneGeometry splits each cell along the NE–SW diagonal. Use those same
 // two planes for the camera, sills, moving figures, paving and their shadows.
 export function heightAt(x,z){
+  if(z>=townZ&&z<=townZ+span&&x>=townX&&x<=townX+span){
+    const a=(x-townX)/spacing,b=(z-townZ)/spacing
+    const i=Math.min(size-2,Math.floor(a)),j=Math.min(size-2,Math.floor(b))
+    const u=a-i,v=b-j
+    if(u+v<=1)return (1-u-v)*townHeight(i,j)+u*townHeight(i+1,j)+v*townHeight(i,j+1)
+    return (u+v-1)*townHeight(i+1,j+1)+(1-v)*townHeight(i+1,j)+(1-u)*townHeight(i,j+1)
+  }
   if(x<west||x>east||z<north||z>south)return valleyHeight(x,z)
   const a=(x-west)/step,b=(z-north)/step
   const i=Math.min(n-2,Math.floor(a)),j=Math.min(rows-2,Math.floor(b))
@@ -149,6 +177,7 @@ export function heightAt(x,z){
 // A district can be indexed before its terrain arrives. In that case
 // never infer a solid occluder from approximate, distant relief.
 export function groundRange({center,radius}){
+  if(inTown(center.z))return [-32,224]
   const start=T.MathUtils.clamp(Math.floor((center.x-radius-west)/step),0,n-1)
   const end=T.MathUtils.clamp(Math.ceil((center.x+radius-west)/step),0,n-1)
   const top=T.MathUtils.clamp(Math.floor((center.z-radius-north)/step),0,rows-1)
@@ -184,7 +213,19 @@ const fullSamples=`
 export const terrainShader=`
   uniform highp sampler2DArray terrain;
   ${cache?tiledSamples:fullSamples}
+  uniform highp sampler2D townTerrain;
+  float townSample(ivec2 cell){
+    return dot(round(texelFetch(townTerrain,cell,0).rg*255.),vec2(1./256.,1.))-32.;
+  }
   float heightAt(vec2 p){
+    if(p.y>=${townZ}.){
+      vec2 q=clamp((p-vec2(${townX}.,${townZ}.))/${spacing}.,0.,${size-1}.);
+      ivec2 cell=min(ivec2(q),ivec2(${size-2}));
+      vec2 f=q-vec2(cell);
+      float ne=townSample(cell+ivec2(1,0)),sw=townSample(cell+ivec2(0,1));
+      if(f.x+f.y<=1.)return (1.-f.x-f.y)*townSample(cell)+f.x*ne+f.y*sw;
+      return (f.x+f.y-1.)*townSample(cell+ivec2(1))+(1.-f.y)*ne+(1.-f.x)*sw;
+    }
     ivec2 last=ivec2(${n-1},${rows-1});
     vec2 q=clamp((p-vec2(${west}.,${north}.))/${step}.,vec2(0.),vec2(last));
     ivec2 cell=min(ivec2(q),last-1);
@@ -344,6 +385,12 @@ export function groundDetail(mesh,levels,index,view,walls,eye){
 }
 
 export function ground(s){
+  groundMesh(s,false)
+  groundMesh(s,true)
+}
+
+function groundMesh(s,detached){
+  const townAxis=start=>Array.from({length:size},(_,i)=>start+i*spacing)
   // Shared rows and columns at every resolution change keep tile edges closed.
   function axis(lo,hi,count,start,end){
     const points=Array.from({length:count},(_,i)=>lo+i*step)
@@ -355,18 +402,22 @@ export function ground(s){
     points.push(end)
     return points
   }
-  const xs=axis(west,east,n,minX,maxX)
-  const zs=axis(north,south,rows,minZ,maxZ)
+  const xs=detached?townAxis(townX):axis(west,east,n,minX,maxX)
+  const zs=detached?townAxis(townZ):axis(north,south,rows,minZ,maxZ)
   const mat=new T.MeshLambertMaterial()
   mat.name='Oxford ground'
   // A tile needs one neighbouring sample on each side for the normals.
   // Reuse the scratch space even when tiles are requested out of order.
   const cols=xs.length,pitch=67,heights=new Float32Array(pitch*pitch)
-  const left=xs.indexOf(west),top=zs.indexOf(north)
+  const left=detached?-n:xs.indexOf(west),top=detached?-rows:zs.indexOf(north)
   function sample(i,j,w,d){
     const first=Math.max(0,i-1),end=Math.min(cols,i+w+2)
     for(let row=Math.max(0,j-1);row<Math.min(zs.length,j+d+2);row++){
       const offset=(row-j+1)*pitch+1-i,z=row-top
+      if(detached){
+        for(let a=first;a<end;a++)heights[offset+a]=townHeight(a,row)
+        continue
+      }
       const start=Math.max(first,left),stop=Math.min(end,left+n)
       if(z>=0&&z<rows&&start<stop){
         for(let a=start;a<stop;a++)heights[offset+a]=sampleHeight(a-left,z)
@@ -444,6 +495,7 @@ export function ground(s){
   }
   const eastings=project(xs,minX,across,1),southings=project(zs,minZ,down,across)
   function point(a,b){
+    if(detached)return townHeight(a,b)
     const x=a-left,z=b-top
     if(x>=0&&x<n&&z>=0&&z<rows){
       const p=cache?cache.offset(x,z):z*n+x
@@ -596,7 +648,7 @@ export function ground(s){
       box.getBoundingSphere(geo.boundingSphere)
       tile.userData.revision=(tile.userData.revision??0)+1
     }
-    if(cache)cache.watch(i-left,j-top,w,d,refresh)
+    if(!detached&&cache)cache.watch(i-left,j-top,w,d,refresh)
     else if(localWindrush)patches.push(refresh)
     tile.receiveShadow=true
     block(i,j).add(tile)

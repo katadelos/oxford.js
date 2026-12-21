@@ -14,7 +14,7 @@ import {windShader} from '../landscape/wind.js'
 import {groundAtlas,groundShader,atlasUV} from '../landscape/ground.js'
 import * as T from 'three'
 
-import {terrain,terrainShader,gridShader} from '../landscape/terrain.js'
+import {terrain,townTerrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   air.pendants=pendants
   const lights=streetLights(scene,air,staged,initial)
@@ -417,6 +417,7 @@ export function daylight(scene,air,renderer,staged,initial){
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   function bind(shader){
     shader.uniforms.terrain=terrain
+    shader.uniforms.townTerrain=townTerrain
     shader.vertexShader=vertex+shader.vertexShader.replace('#include <project_vertex>',project)
       .replace('#include <worldpos_vertex>', `
         #ifdef TREE

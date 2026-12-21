@@ -54,6 +54,8 @@ const green=[
   ['districts/george/georgeNorth','theatre'],
   ['districts/west/worcester','dispensary']
 ]
+const wallingford=['wallingfordHigh','wallingfordCrowmarsh','wallingfordUnion','wallingfordCastle','wallingfordStation','wallingfordWest','wallingfordMarket','wallingfordRiver','wallingfordSouth']
+  .map(name=>['districts/south/'+name,name])
 const witneyNorth=['witneyMills','witneyWestEnd','westEndYards','woodGreen','witneyNewland']
   .map(name=>['districts/north/'+name,name])
 // Keep the groups stable for the workshop cache. Bridge Street's
@@ -104,7 +106,8 @@ function report(unit,id,{limit=8,previous}={}){
 async function load({id,versions,action}){
   const before=performance.now()
   const witney=witneyGroups.find(([pattern])=>pattern.test(id))
-  const district=witney?witney[1]:
+  const district=id.startsWith('wallingford/')?wallingford:
+    witney?witney[1]:
     /^(gloucester-green\/|friars-entry\/|red-lion\/|george\/|george-corn-exchange$|worcester-)/.test(id)?green:
     id.startsWith('cornmarket/')?cornmarket:id.startsWith('jericho/')?jericho:/^(broad-street|balliol)\//.test(id)?broad:high
   const stage=stages.get(district)??new Map()

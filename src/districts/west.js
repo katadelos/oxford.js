@@ -1,3 +1,12 @@
+import {wallingfordCrowmarsh} from './south/wallingfordCrowmarsh.js'
+import {wallingfordUnion} from './south/wallingfordUnion.js'
+import {wallingfordCastle} from './south/wallingfordCastle.js'
+import {wallingfordStation} from './south/wallingfordStation.js'
+import {wallingfordWest} from './south/wallingfordWest.js'
+import {wallingfordSouth} from './south/wallingfordSouth.js'
+import {wallingfordRiver} from './south/wallingfordRiver.js'
+import {wallingfordMarket} from './south/wallingfordMarket.js'
+import {wallingfordHigh} from './south/wallingfordHigh.js'
 import {canalBanksPlaces} from '../survey/canalBanks.js'
 import {canalBanks} from '../water/canalBanks.js'
 import {lockBanks} from '../water/canalLocks.js'
@@ -734,6 +743,37 @@ export const westPlaces=[
   view('Whitehouse Ground',306,1258,57,-13,11),
   view('White House Inn',475,1209,232,5),
   view('Grandpont Villas',502,1360,38,8),
+  view('Wallingford',9705,17118,104,10),
+  view('Wallingford Union',9055,16724,68,8),
+  view('Crowmarsh Gifford',10369,17169,125,7),
+  view('St Mary Magdalene, Crowmarsh',10449,17215,30,12),
+  view('Wallingford Castle',9843,16887,350,12),
+  view('St Nicholas’s College, Wallingford',9886.6,16891.5,107,7),
+  view('Wallingford Castle ruins',9886,16910.7,66,12),
+  view('Castle Lane, Wallingford',9788,16768,159,7),
+  view('Castle Street, Wallingford',9733,16910,179,6),
+  view('Wallingford Station',9217,16913,203,6),
+  view('Wallingford Station platform',9208.238,16964.68,35,6),
+  view('St Leonard’s, Wallingford',9858.4,17446.5,322,11),
+  view('St Leonard’s Lane, Wallingford',9760,17411.4,102,7),
+  view('Lower Wharf, Wallingford',9886,17495,334,10),
+  view('Wallingford Brewery',9535,17030,180,8),
+  view('Wallingford Town Hall',9704,17120,155,16),
+  view('Feathers Hotel, Wallingford',9714,17103,252,12),
+  view('Oxford House, Wallingford',9707,17142,296,10),
+  view('Eight Bells, Wallingford',9698.5,17157.5,226,9),
+  view('Red Lion Hotel, Wallingford',9692.9,17014.5,151,17),
+  view('White Hart, Wallingford',9744.4,17058,47,14),
+  view('Dolphin, Wallingford',9748,17039,39,16),
+  view('King’s Arms, Wallingford',9716.6,17201.2,135,13),
+  view('St Mary le More, Wallingford',9698.8,17146.4,166,20),
+  view('Corn Exchange, Wallingford',9721,17131,83,8),
+  view('George Hotel, Wallingford',9776,17010,350,14),
+  view('High Street, Wallingford',9728.2,17013,88,5),
+  view('Wallingford Bridge',9956,17014,109,4),
+  view('Wallingford Landing Stage',10007.45,16997.6,248,7),
+  view('Town Arms, Wallingford',9956,17009,302,9),
+  view('St Peter’s, Wallingford',9892.6,17041.1,90,29),
   view('Abingdon',-1213,9403,184,15),
   view('County Hall, Abingdon',-1256,9446,94,18),
   view('St Nicolas, Abingdon',-1201.5,9434,69,13),
@@ -872,6 +912,8 @@ export function* outskirts(s,includeWindrush=true){
     barnardGateFarms,eynshamRoadFarms,barnardGate,
     blenheimCourts,longHanborough,churchHanborough,hanborough,villageStations,evenlodeMills,eynsham,
     ...(includeWindrush?windrushBuilders:[]),woodstockHigh,
+    wallingfordHigh,wallingfordMarket,wallingfordRiver,wallingfordSouth,wallingfordWest,
+    wallingfordStation,wallingfordCastle,wallingfordUnion,wallingfordCrowmarsh,
     abMarket,abAbbey,abHelen,abStation,abWest,abBridges,abConvent,abVineyard,abOutskirts,
     ...cherwellValeBuilders,
     kidlington,kidlingtonChurch,kidlingtonGreen,kidlingtonHigh,kidlingtonStation,kidlingtonCrossings,northCanal,

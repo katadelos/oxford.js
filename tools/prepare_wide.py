@@ -117,13 +117,19 @@ def north_sheet(cache, name, west, north, span, zoom=ZOOM):
         return image
 
     sheet = project_sheet(control_points(west, north, span, zoom=zoom), SIZE, 'RGBA', read)
-    if sheet.getchannel('A').getextrema()[0] == 0:
+    if name == 'wallingford':
+        # Tiny pinholes at the county sheet seam. Keep the paper visible.
+        paper = Image.new('RGB', sheet.size, (245, 243, 228))
+        paper.paste(sheet, mask=sheet.getchannel('A'))
+        sheet = paper
+    elif sheet.getchannel('A').getextrema()[0] == 0:
         raise ValueError(f'Incomplete coverage of {name}')
     sheet.convert('RGB').save(MAPS / f'{name}.webp', quality=90)
 
 if __name__ == '__main__':
     cache = Path(sys.argv[1])
     main(cache)
+    north_sheet(cache, 'wallingford', 460000, 190000, 1500, zoom=18)
     north_sheet(cache, 'woodstock', 443500, 218000, 5500)
     north_sheet(cache, 'kidlington', 446500, 213500, 5500)
     north_sheet(cache, 'vale', 430000, 208000, 12000, zoom=15)

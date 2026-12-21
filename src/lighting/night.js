@@ -70,6 +70,10 @@ function scalePoints(renderer,scene,camera){
 // World-space light lists. Each eight-metre square addresses only the
 // lanterns and low windows that can reach it, even in a city-wide view.
 const cells=512,step=8
+// A second header region covers Wallingford without allocating the
+// unmodelled countryside between the two terrain grids.
+const townCells=256,townX=5056,townZ=18720
+const headers=cells*cells+townCells*townCells
 const lit=new T.MeshLambertMaterial()
 lit.defines={FIXTURES:1}
 const litBox=new T.MeshLambertMaterial()
@@ -94,9 +98,12 @@ export function attachFixtures(mesh,fixtures){
 
 export function lightPlan(assign=attachFixtures){
   const lists=new Map(),lamps=[],prismatic=[],matrix=new T.Matrix4()
-  let size=cells*cells
+  let size=headers
   function register(x,y,z,range,light,shimmer=false){
-    const col=v=>Math.floor(v/step)+cells/2
+    const detached=z>16000
+    const width=detached?townCells:cells
+    const localX=detached?x-townX:x,localZ=detached?z-townZ:z
+    const col=v=>Math.floor(v/step)+width/2
     // A pane only lights surfaces below it. Include the full reach of
     // gas lamps above the lantern as well as below.
     const ceiling=light[0]?y:y+range
@@ -106,9 +113,9 @@ export function lightPlan(assign=attachFixtures){
     // selector. Its sign distinguishes a shimmering lantern.
     const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*lamps.length/3]
     const halfTile=.5*step*(Math.abs(light[1])+Math.abs(light[2]))
-    for(let j=col(z-range);j<=col(z+range);j++)for(let i=col(x-range);i<=col(x+range);i++){
-      if(i<0||j<0||i>=cells||j>=cells)continue
-      const u=(i+.5-cells/2)*step-x,v=(j+.5-cells/2)*step-z
+    for(let j=col(localZ-range);j<=col(localZ+range);j++)for(let i=col(localX-range);i<=col(localX+range);i++){
+      if(i<0||j<0||i>=width||j>=width)continue
+      const u=(i+.5-width/2)*step-localX,v=(j+.5-width/2)*step-localZ
       const dx=Math.max(0,Math.abs(u)-step/2),dz=Math.max(0,Math.abs(v)-step/2)
       if(dx*dx+dz*dz>range*range)continue
       if(pane){
@@ -118,7 +125,7 @@ export function lightPlan(assign=attachFixtures){
         const depth=Math.max(0,Math.abs(v*light[1]-u*light[2])-halfTile)
         if(across*across+depth*depth>5.91*5.91)continue
       }
-      const index=j*cells+i
+      const index=(detached?cells*cells:0)+j*width+i
       let cell=lists.get(index)
       if(!cell){
         cell={lamps:[],panes:[],ceiling}
@@ -191,7 +198,7 @@ export function lightPlan(assign=attachFixtures){
   function lightMap(){
     // Header and source records share one sampler to leave room for OS plates.
     const rows=Math.ceil(size/1024),data=new Float32Array(rows*1024*4)
-    let offset=cells*cells
+    let offset=headers
     // Lamps need one texel each. Keep the two-texel windows together,
     // highest first, so the shader can stop at the first sill below it.
     for(const [key,{lamps,panes,ceiling}] of lists){
@@ -308,9 +315,12 @@ export const lightingShader=`
     return texelFetch(localLights,ivec2(index%1024,index/1024),0);
   }
   vec3 streetLight(vec3 p,vec3 n,vec3 albedo){
-    ivec2 cell=ivec2(floor(p.xz/8.))+256;
-    if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(512))))return vec3(0.);
-    vec4 header=recordAt(cell.y*512+cell.x);
+    bool detached=p.z>16000.;
+    int width=detached?${townCells}:${cells};
+    vec2 local=detached?p.xz-vec2(${townX}.,${townZ}.):p.xz;
+    ivec2 cell=ivec2(floor(local/${step}.))+width/2;
+    if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(width))))return vec3(0.);
+    vec4 header=recordAt((detached?${cells*cells}:0)+cell.y*width+cell.x);
     if(header.w==0.||p.y>=header.z)return vec3(0.);
     ivec3 list=ivec3(header.xyw);
     float light=0.,shine=0.;

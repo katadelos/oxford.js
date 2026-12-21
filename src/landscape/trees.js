@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {leafSpray} from './shoots.js'
 import {groundRange} from './terrain.js'
 import {clipSphere} from '../core/visible.js'
 
@@ -61,7 +62,7 @@ function spray() {
 // Draw the forks in tree-height units. A complete trunk, roots and
 // branches use a single instance and turn with the crown. The high forks
 // in a stand leave daylight below mature crowns on the edge of a wood.
-function framework(high,pine,pollard=false){
+function timber(){
   const g=new THREE.BufferGeometry(),p=[],n=[],indices=[],uv=[];
   function limb(a,b,r,t,count){
     const axis=b.clone().sub(a),length=axis.length();
@@ -83,6 +84,11 @@ function framework(high,pine,pollard=false){
     g.setIndex(indices);
     return g;
   }
+  return {limb,finish}
+}
+
+function framework(high,pine,pollard=false){
+  const {limb,finish}=timber()
   const foot=new V(0,-.09,0),base=new V(0,.055,0);
   if(pollard){
     // The old stock flares into a knuckled head. Each cut carries a
@@ -238,7 +244,9 @@ foliage.defines={TREE:1,CANOPY:1}
 const trunks=[0x746147,0x675d4c,0x65513e,0x5a503e,0x8a826b]
 const greens=[0x70803c,0x859143,0x647d37,0x729437,0x9f9d49,0x5d793c,0x537235,0x758336]
 const frames=[framework(false,false),framework(true,false),framework(false,true),framework(false,false,true)]
-const shapes=forms.map((_,i)=>crown(i))
+const species=forms.map(([width,low,stem],i)=>({
+  width,low,stem,wood:frames[stem],leaves:crown(i),material:foliage
+}))
 // Distant stands share one trunk and one crown draw per patch. Scale the
 // crown by the original form so slender trees stay distinct in the skyline.
 const farCrown=sprays(.25,.5,add=>{
@@ -264,21 +272,79 @@ const patches=new WeakMap()
 export function tree(s,x,z,height,planting=0,conifer=false){
   const rand=random(seed(x,z)^planting)
   const variant=conifer||rand()<.09?6+Math.floor(rand()*3):Math.floor(rand()*6)
-  plant(s,x,z,height,rand,variant)
+  plant(s,x,z,height,rand,species[variant])
 }
 
 // Keep formal avenues deciduous. Open-grown park trees use the two
 // spreading, low-forked crowns.
 export function broadleaf(s,x,z,height,spreading=false){
   const rand=random(seed(x,z))
-  plant(s,x,z,height,rand,Math.floor(rand()*(spreading?2:6)),spreading?1.28:1)
+  plant(s,x,z,height,rand,species[Math.floor(rand()*(spreading?2:6))],spreading?1.28:1)
 }
 
 export function willow(s,x,z,height){
-  plant(s,x,z,height,random(seed(x,z)),9,1.19)
+  plant(s,x,z,height,random(seed(x,z)),species[9],1.19)
 }
 
-function plant(s,x,z,height,rand,variant,spread=1){
+// Build the sprays and wood together. Lower forks reach sideways, higher
+// ones rise into the light. Each fan is rooted on a real branch, leaving
+// sky between neighbouring forks. Only two meshes per habit, shared by
+// all plants in the stand and using the standard wind and distance passes.
+function openCrown(stool){
+  const {limb,finish}=timber(),sample=random(stool?287:896)
+  const foot=new V(0,-.08,0),fork=new V(.013,stool?.04:.277,-.016),leader=new V(-.018,.81,.02)
+  if(!stool){
+    const base=new V(-.011,.064,.005)
+    limb(foot,base,.047,.027,8)
+    limb(base,fork,.027,.019,8)
+    limb(fork,leader,.019,.004,5)
+  }
+  const width=stool?.49:.33,low=stool?.09:.34
+  const leaves=sprays(width,stool?.36:.58,add=>{
+    const n=stool?7:10
+    for(let i=0;i<n;i++){
+      const a=2.4*i,t=i/(n-1),r=width*(.74+.21*sample())*(1-t*t*.85)
+      const start=stool?foot:fork.clone().lerp(leader,t*.81)
+      const tip=new V(r*Math.cos(a),low+.15+(.67-low)*t+.061*sample(),r*Math.sin(a))
+      const elbow=start.clone().lerp(tip,.53)
+      elbow.x+=.056*Math.sin(a)
+      elbow.y-=.057
+      limb(start,elbow,stool?.023:.013,.007,4)
+      for(const k of [-1,1]){
+        const end=tip.clone()
+        end.x+=k*.064*Math.sin(a)
+        end.z-=k*.064*Math.cos(a)
+        end.y+=k*.042
+        limb(elbow,end,.007,.002,3)
+        // The cutout starts at the wood and flares out towards the tip.
+        for(let j=0;j<4;j++){
+          const turn=a+j*1.67+sample(),lean=.15+(j<2?1.16:2.14)*sample()
+          const h=(stool?.22:.127)*(.72+.4*sample()),w=h*(.79+.41*sample())
+          const p=elbow.clone().lerp(end,.32+.21*j)
+          add(p.x+h*Math.sin(turn)*Math.sin(lean),p.y+h*Math.cos(lean),
+            p.z-h*Math.cos(turn)*Math.sin(lean),w,h,turn,lean,.9+.36*sample())
+        }
+      }
+    }
+  },false)
+  if(!leafy){
+    leafy=foliage.clone()
+    leafy.map=leafSpray(false)
+    leafy.defines=foliage.defines
+    leafy.alphaTest=.27
+  }
+  return {wood:finish(),leaves,width,low,material:leafy,stool}
+}
+
+let leafy,standard,coppice
+export function gardenTree(s,x,z,height,tint){
+  plant(s,x,z,height,random(seed(x,z)),standard??=openCrown(false),1,tint)
+}
+export function shrub(s,x,z,height){
+  plant(s,x,z,height,random(seed(x,z)),coppice??=openCrown(true))
+}
+
+function plant(s,x,z,height,rand,form,spread=1,tint){
   const w=height*(.85+.28*rand())*spread
   const matrix=new THREE.Matrix4().compose(new V(x,0,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*.14,rand()*tau,(rand()-.5)*.1,'YXZ')),
@@ -304,8 +370,9 @@ function plant(s,x,z,height,rand,variant,spread=1){
     if(!mesh||mesh.count===mesh.instanceMatrix.count){
       mesh=new THREE.InstancedMesh(geo,mat,group===patch.far?64:16)
       mesh.count=0
-      mesh.name=mat===foliage?'Tree crowns':'Trunks and boughs'
+      mesh.name=mat===bark?'Trunks and boughs':'Tree crowns'
       mesh.userData.plant=true
+      if(form.stool)mesh.userData.maxRange=175
       if(geo===farCrown)mesh.userData.horizonShape=horizonCrown
       mesh.castShadow=mesh.receiveShadow=true
       mesh.boundingSphere=new THREE.Sphere()
@@ -316,11 +383,13 @@ function plant(s,x,z,height,rand,variant,spread=1){
     mesh.setColorAt(mesh.count++,tint)
     mesh.boundingSphere.union(new THREE.Sphere(new V(x,height*.5,z),height*.9+18))
   }
-  const [width,low,stem]=forms[variant]
+  const {width,low,stem}=form
   const wood=new THREE.Color(pick(trunks,rand))
-  const leaves=new THREE.Color(stem===3?0x899955:stem===2?0x476339:pick(greens,rand)).multiplyScalar(.88+.24*rand())
-  add(patch.near,frames[stem],bark,wood)
-  add(patch.near,shapes[variant],foliage,leaves)
+  const leaves=new THREE.Color(tint??(stem===3?0x899955:stem===2?0x476339:pick(greens,rand))).multiplyScalar(.88+.24*rand())
+  add(patch.near,form.wood,bark,wood)
+  add(patch.near,form.leaves,form.material,leaves)
+  // Low undergrowth has no trunk obstacle or skyline silhouette.
+  if(form.stool)return
   add(patch.far,farTrunk,bark,wood)
   const tall=(1-low)/.6
   matrix.elements[13]+=height*(1-tall)

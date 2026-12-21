@@ -10,7 +10,7 @@ import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
 import * as T from 'three'
 import {cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
-import {gradeTerrainSteps,terrain,terrainShader} from '../landscape/terrain.js'
+import {gradeTerrainSteps,terrain,townTerrain,terrainShader} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 
 // Plan centreline and half widths, checked against breaks of slope on the DTM.
@@ -147,7 +147,7 @@ export function* gradeSouth(){
 export function river(scene,air){
   const clock={value:0}
   const material=new T.ShaderMaterial({
-    uniforms:{clock,terrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
+    uniforms:{clock,terrain,townTerrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
     vertexShader:`
       #include <fog_pars_vertex>
       varying vec3 p;

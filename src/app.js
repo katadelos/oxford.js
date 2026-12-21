@@ -1,3 +1,4 @@
+import {stationDeck as wallingfordStationDeck} from './districts/south/wallingfordStation.js'
 import {workingBoats} from './water/workingBoats.js'
 import {lockKeeper} from './viewer/lockKeeper.js'
 import {lockDeck} from './water/canalLocks.js'
@@ -9,6 +10,8 @@ import {radleyDeck} from './rail/radleyStation.js'
 import {northDeck} from './rail/northStations.js'
 import {haltDeck} from './rail/halts.js'
 import {abbeyDeck} from './districts/south/abAbbey.js'
+import {bradfordDeck} from './districts/south/bradfordBridge.js'
+import {wallingfordDeck} from './districts/south/wallingfordRiver.js'
 import {abBridgeDeck} from './districts/south/abBridges.js'
 import {abPlatform} from './districts/south/abStation.js'
 import {crossingDeck} from './districts/north/kidlingtonCrossings.js'
@@ -248,8 +251,9 @@ function streetClear(x,z){
     a>=-26700&&a< -18100&&b>=-6750&&b<=-3050
   const abingdon=b>=3050&&b<7900&&a>=-2150&&a<=1050||
     b>=7900&&b<=10500&&a>=-3300&&a<=300
-  if(!abingdon&&!southEast&&!villages&&!vale&&!windrush&&!northRoad&&!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
-  if(inValleyWater(a,b)&&standlakeDeck(a,b)===null&&valeDeck(a,b)===null&&abBridgeDeck(a,b)===null&&abbeyDeck(a,b)===null&&iffleyDeck(a,b)===null&&hanboroughDeck(a,b)===null&&minsterLovellDeck(a,b)===null&&windrushCrossing(a,b)===null&&burfordDeck(a,b)===null&&crawleyDeck(a,b)===null&&coggesDeck(a,b)===null&&duckMillDeck(a,b)===null&&witneyDeck(a,b)===null&&blenheimDeck(a,b)===null&&troutDeck(a,b)===null&&wolvercotDeck(a,b)===null&&crossingDeck(a,b)===null&&thruppDeck(a,b)===null&&canalDeck(a,b)===null&&lockDeck(a,b)===null&&canalBanksDeck(a,b)===null&&northCanalDeck(a,b)===null&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  const wallingford=a>=9000&&a<=10500&&b>=16500&&b<=18000
+  if(!wallingford&&!abingdon&&!southEast&&!villages&&!vale&&!windrush&&!northRoad&&!southHinksey&&!grandpont&&!ebbes&&!approach&&!central&&!plain&&!east&&!westBank&&!parks&&!manor&&!marston&&!inSouth(a,b))return false
+  if(inValleyWater(a,b)&&standlakeDeck(a,b)===null&&valeDeck(a,b)===null&&wallingfordDeck(a,b)===null&&bradfordDeck(a,b)===null&&abBridgeDeck(a,b)===null&&abbeyDeck(a,b)===null&&iffleyDeck(a,b)===null&&hanboroughDeck(a,b)===null&&minsterLovellDeck(a,b)===null&&windrushCrossing(a,b)===null&&burfordDeck(a,b)===null&&crawleyDeck(a,b)===null&&coggesDeck(a,b)===null&&duckMillDeck(a,b)===null&&witneyDeck(a,b)===null&&blenheimDeck(a,b)===null&&troutDeck(a,b)===null&&wolvercotDeck(a,b)===null&&crossingDeck(a,b)===null&&thruppDeck(a,b)===null&&canalDeck(a,b)===null&&lockDeck(a,b)===null&&canalBanksDeck(a,b)===null&&northCanalDeck(a,b)===null&&hayfieldDeck(a,b)===null&&aristotleDeck(a,b)===null&&backboneDeck(a,b)===null&&southDeck(a,b)===null&&parksBridgeHeight(a,b)===null&&osneyDeck(a,b)===null&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return !inPlot(a,b)&&freeYards(a,b)&&clearSouth(a,b)&&clearSites(a,b)&&s.free(x,z)
 }
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
@@ -410,7 +414,7 @@ function elevation(x,z){
     if(crossing!==null)return crossing
   }
   if(b>950){
-    const deck=abBridgeDeck(a,b)??abPlatform(a,b)??abbeyDeck(a,b)??iffleyDeck(a,b)??backboneDeck(a,b)??southDeck(a,b)
+    const deck=wallingfordDeck(a,b)??bradfordDeck(a,b)??wallingfordStationDeck(a,b)??abBridgeDeck(a,b)??abPlatform(a,b)??abbeyDeck(a,b)??iffleyDeck(a,b)??backboneDeck(a,b)??southDeck(a,b)
       ??standlakeDeck(a,b)??valeDeck(a,b)??littlemoreDeck(a,b)??haltDeck(a,b)??radleyDeck(a,b)??horspathDeck(a,b)
     if(deck!==null)return deck
   }

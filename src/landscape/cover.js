@@ -12,7 +12,7 @@ let growthSheet
 const pages=new Map()
 // Two 16-bit layer numbers per texel keep the whole survey directory
 // on the first mobile page, including the upper Windrush and east Oxford.
-const directoryRows=208,columns=288,offsetX=210,offsetZ=114
+const directoryRows=276,columns=296,offsetX=210,offsetZ=114
 const key=(i,j)=>i+offsetX+(j+offsetZ)*columns
 export const groundPlan={value:null},planting={value:null}
 

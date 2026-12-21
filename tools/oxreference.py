@@ -36,6 +36,26 @@ def extract(key, x, z, w, h):
     if key == "woodeaton":
         blank = np.zeros_like(image)
         return image, blank, blank, np.ones_like(image)
+    if key == "wallingford":
+        fill, uncertain = oxhatch.coarse_hatching(raw, raw.shape[1] / w)
+        mask, unsure = (cv2.resize(field.astype('f'), (2*w, 2*h), interpolation=cv2.INTER_AREA) >= .5
+                        for field in (fill, uncertain))
+        # The sheet rule crosses West Gate at a=9416 and St John's
+        # Road at 9421. West of it the station, Union and terraces are
+        # grey stipple. Require a mid-grey interior to reject sidings.
+        v, u = np.ogrid[:2*h, :2*w]
+        west = x + u/2 < 9411 + .011 * (z + v/2 - 16500)
+        mid = cv2.blur(((image > 137) & (image < 225)).astype('f'), (5, 5))
+        field = (mid > .56) & (cv2.blur((image < 229).astype('f'), (5, 5)) > .85)
+        solid = cv2.morphologyEx(field.astype('B'), cv2.MORPH_OPEN, np.ones((5, 5), 'B'))
+        solid = cv2.dilate(solid, np.ones((3, 3), 'B'))
+        solid &= cv2.dilate((mid > .84).astype('B'), np.ones((13, 13), 'B'))
+        mask[west], unsure[west] = solid[west], False
+        # The surveyor also hatched the title WALLINGFORD across the
+        # open flood meadow east of the Thames, SU 610 892.
+        title = (x + u/2 > 10000) & (x + u/2 < 10340) & (z + v/2 > 17263) & (z + v/2 < 17305)
+        mask[title], unsure[title] = False, False
+        return image, mask.astype('B'), (~unsure).astype('B'), unsure.astype('B')
     # The Berkshire half of the Godstow sheet has brown paper as dark
     # as grey stipple. Normalise the hatched county sheets to white.
     if key in ("wolvercot", "godstow", "cassington", "cassbridges", "elsfield", "oldheadington", "quarry"):

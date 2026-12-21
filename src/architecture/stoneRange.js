@@ -9,7 +9,7 @@ export function streetRange(site,s=run(...site.from,...site.to)){
   const {depth,eaves,wall,roof,gableEnds,gableWall=wall}=site
   const model=building(s,{...site,width:s.w})
   if(gableEnds){
-    const base=-1.42,ends={}
+    const base=site.gableBase??-1.42,ends={}
     const left=gableEnds.includes(-1)?facingDepth:0,right=gableEnds.includes(1)?facingDepth:0
     const room=site.workroom
     const soffit=room?.upstairs?eaves-.24:room?room.level-s.datum+room.ceiling:base

@@ -107,3 +107,43 @@ def extract(image, ppm):
             buildings[dst] = mask[src] & region[dst]
             uncertain[dst] = unknown[src] & region[dst]
     return region, buildings, uncertain
+
+
+def coarse_hatching(raw, ppm):
+    """Find the wider, variably angled 2 m hatch on the Wallingford print."""
+    # Limit the influence of the much darker plot boundaries. Paired
+    # sine/cosine responses retain both the strokes and the paper between
+    # them. A sine filter alone has a null at the centre of each stroke.
+    ink = np.maximum(raw, 155).astype('f')
+    radius = round(4 * ppm)
+    y, x = np.mgrid[-radius:radius+1, -radius:radius+1] / ppm
+    response = np.zeros_like(ink)
+    for angle in np.deg2rad([29, 45, 61]):
+        a = x * np.sin(angle) + y * np.cos(angle)
+        b = x * np.cos(angle) - y * np.sin(angle)
+        weight = np.exp(-.5 * ((a/1.6)**2 + (b/1.2)**2))
+        kernel = weight * np.exp(1j * np.pi * a)
+        kernel -= weight * kernel.sum() / weight.sum()
+        kernel /= weight.sum()
+        real, imag = (cv2.filter2D(ink, -1, k) for k in (kernel.real, kernel.imag))
+        np.maximum(response, cv2.magnitude(real, imag), out=response)
+
+    # Suppress single bank lines next to open paper, solid type and
+    # stipple. Grow only from coherent patches into the weaker edge ink.
+    def disk(n):
+        return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
+
+    mean = cv2.GaussianBlur(ink, (21, 21), 4)
+    sigma = np.sqrt(np.maximum(1, cv2.GaussianBlur(ink*ink, (21, 21), 4) - mean**2))
+    paper = cv2.GaussianBlur((raw > 225).astype('f'), (17, 17), 3)
+    open_space = cv2.morphologyEx((raw > 207).astype('B'), cv2.MORPH_OPEN, disk(7))
+    blank = cv2.blur(open_space.astype('f'), (13, 13))
+    grey = cv2.blur(((raw > 125) & (raw < 215)).astype('f'), (11, 11))
+    strong = (response > 6.5) & (response > .32*sigma) & (paper > .19) & (grey > .21) & (blank < .10)
+    weak = (response > 4.2) & (response > .145*sigma) & (open_space == 0)
+    core = cv2.morphologyEx(strong.astype('B'), cv2.MORPH_OPEN, disk(5))
+    fill = cv2.morphologyEx(cv2.dilate(core, disk(11)) & weak, cv2.MORPH_CLOSE, disk(5))
+    fill = cv2.morphologyEx(fill, cv2.MORPH_OPEN, disk(5))
+    _, labels = cv2.connectedComponents(fill)
+    small = np.bincount(labels.ravel())[labels] < 10 * ppm**2
+    return (fill > 0) & ~small, (fill > 0) & small
