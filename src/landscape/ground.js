@@ -3,7 +3,7 @@ import {raster} from '../core/raster.js'
 import {mobile} from '../core/device.js'
 import {extent} from '../data/heights.js'
 import * as T from 'three'
-import {setts} from './sett.js'
+import {roadMaterials} from './sett.js'
 import {roadSheet} from './roads.js'
 import {paintCover,installCover,groundPlan,planting} from './cover.js'
 import {grounds} from './pitches.js'
@@ -233,7 +233,7 @@ export function groundAtlas(renderer){
     })
     renderer.domElement.addEventListener('webglcontextrestored',()=>complete(refresh(true)))
   }
-  return {atlas,stone:setts(),cover,refresh}
+  return {atlas,stone:roadMaterials(),cover,refresh}
 }
 
 export const groundShader=`
@@ -245,11 +245,11 @@ export const groundShader=`
   vec4 paving=texture2D(roadMap,roadUV);
   vec3 lanes=paving.rgb;
   if(any(lessThan(roadUV,vec2(0.)))||any(greaterThan(roadUV,vec2(1.))))lanes=vec3(0.);
-  vec2 uv=mix(p,p.yx,step(.5,lanes.b))*.25;
-  vec4 setts=texture2D(roadStone,uv);
-  float grit=setts.a-.5;
+  vec4 metal=texture(roadStone,vec3(p*.25,0.));
+  float grit=metal.a-.5;
+  float chips=texture(roadStone,vec3(turn*p*.104,0.)).a-.5;
   float stain=mottled(p*.28)-.5;
-  float dust=mottled(p*2.)-.5;
+  float dust=bank(p*1.74)-.5;
   float shoulder=smoothstep(.015,.06,lanes.r);
   float street=smoothstep(.10,.23,lanes.r);
   float rut=1.-smoothstep(.03,.12,abs(lanes.r-.79+stain*.06));
@@ -299,11 +299,11 @@ export const groundShader=`
     turf=mix(turf,mix(pasture,town,cover.r*distant),fringe*.94);
   }
 
-  vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25);
+  vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25+chips*.49);
   vec3 verge=mix(turf,yard,smoothstep(.01,.29,lanes.b));
   // Authored ground replaces the generalised yard or farmland. Streets
   // keep their camber, ruts and stonework across every underlying surface.
-  vec3 paint=treatment.rgb*(1.+.32*stain+.23*dust+.29*grit);
+  vec3 paint=treatment.rgb*(1.+.32*stain+.23*dust+.48*grit+.42*chips);
   verge=mix(verge,paint,treatment.a);
   grassCover=mix(grassCover*(1.-smoothstep(.01,.29,lanes.b)),growth,treatment.a);
   float thatch=0.;
@@ -311,11 +311,41 @@ export const groundShader=`
   vec2 leaves=p*.48*size.x/size;
   vec2 bladeDx=dFdx(leaves),bladeDy=dFdy(leaves);
   if(grassCover>.01 && shoulder<.99){
-    thatch=grassCover*(1.-shoulder)*(textureGrad(planting,vec3(leaves,0.),bladeDx,bladeDy).r-.5);
-    verge*=1.+thatch*.87;
+    // Individual blades resolve at the feet. Broader tufts and patches
+    // of straw remain visible across a lawn after the blades filter out.
+    float grass=grassCover*(1.-shoulder);
+    float blades=textureGrad(planting,vec3(leaves,0.),bladeDx,bladeDy).r-.5;
+    float tufts=textureGrad(planting,vec3(leaves*.245,0.),bladeDx*.245,bladeDy*.245).r-.5;
+    thatch=grass*(blades+.64*tufts);
+    float dry=grass*smoothstep(.11,.48,dust+tufts+.42*stain);
+    verge*=1.+thatch*1.02+dry*vec3(.29,.04,-.16);
   }
-  vec3 gravel=vec3(.37,.305,.227)*(1.+grit*.98+stain*.35+dust*.19);
-  vec3 road=mix(gravel,setts.rgb*vec3(1.01,.95,.89),lanes.g);
-  road*=.77+.26*lanes.r-.16*rut+stain*.28;
+  // Allow a ragged edge to the strip of dressed stone. Keep transitions
+  // short so whole pebbles survive even on the smaller mobile road map.
+  float pitched=1.-smoothstep(.742,.831,lanes.g+.127*dust);
+  float solid=street*smoothstep(.08,.39,lanes.g);
+  float roadHeight=.007*grit;
+  vec3 road=metal.rgb*vec3(1.075,1.,.91);
+  vec2 roadDx=dFdx(p),roadDy=dFdy(p);
+  if(solid>.005){
+    vec4 blocks=vec4(0.);
+    if(pitched<1.){
+      vec2 uv=(p+.021*vec2(stain,dust))*.25;
+      vec2 dir=lanes.b<.167?vec2(0.,1.):lanes.b<.5?vec2(.707107):lanes.b<.833?vec2(1.,0.):vec2(.707107,-.707107);
+      mat2 across=mat2(dir.y,dir.x,-dir.x,dir.y);
+      blocks=textureGrad(roadStone,vec3(across*uv,1.),across*roadDx*.25,across*roadDy*.25);
+    }
+    if(pitched>0.){
+      vec4 pebbles=textureGrad(roadStone,vec3((p+.064*vec2(dust,stain))*.311,2.),roadDx*.311,roadDy*.311);
+      blocks=mix(blocks,pebbles,pitched);
+    }
+    roadHeight=mix(roadHeight,(blocks.a-.5)*(.021+.015*pitched),solid);
+    road=mix(road,blocks.rgb*(1.+.32*grit),solid);
+  }
+  // Dust in the joints, broken patches and compacted wheel tracks are
+  // independent of the repeating sample of individual stones.
+  float dirt=smoothstep(.04,.43,-dust+.52*chips+.14*rut-.18*stain);
+  road*=.73+.29*lanes.r-.16*rut+stain*.34+dust*.25+.43*chips;
+  road*=1.-vec3(.13,.19,.26)*dirt;
   diffuseColor.rgb=mix(verge,mix(yard*.81,road,street),shoulder);
 `

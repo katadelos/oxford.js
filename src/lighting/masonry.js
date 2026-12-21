@@ -169,7 +169,7 @@ export const wallSurface=`
 `
 
 // Metres along the wall and absolute elevation are shared across cut
-// panels. A single joint field controls parallax, colour and surface slope.
+// panels. One joint field controls the mortar, worn edges and surface slope.
 export const wallFinish=`
   #ifdef RESOLVE
     float fabric=colour.a-1.;
@@ -186,22 +186,31 @@ export const wallFinish=`
     if(masonry){
       bool clay=fabric>1.5&&fabric<2.5;
       bool rubble=fabric>2.5&&fabric<3.5;
+      float limeStone=!clay&&fabric<3.5?limestone(diffuseColor.rgb):0.;
+      diffuseColor.rgb=mix(diffuseColor.rgb,freestone(diffuseColor.rgb),limeStone*(rubble?.61:1.));
       vec3 N=normalize(vec3(axis.x,0.,axis.z)),U=vec3(N.z,0.,-N.x);
       // At street scale retain individual stains. From the air keep the
       // average soot colour as the streaks become too small to resolve.
       float detail=1.-smoothstep(55.,135.,length(vViewPosition));
+      vec4 bed=vec4(0.),rock=vec4(0.);
       float cloud=.5,streak=.5,wash=.5;
       if(detail>0.){
-        cloud=mix(.5,bank(uvM*.71),detail);
-        streak=mix(.5,bank(vec2(uvM.x*6.4,uvM.y*.54)),detail);
-        wash=mix(.5,smoothstep(.18,.87,bank(uvM*vec2(2.15,.56))*.64+.36*streak),detail);
+        bed=surfaceSample(uvM*.213,texel*.213)*detail;
+        rock=surfaceSample(uvM*.897,texel*.897)*detail;
+        vec2 run=vec2(.73,.065);
+        float drip=surfaceSample(uvM*run,texel*run).r;
+        cloud=clamp(.5+detail*(bank(uvM*.56)-.5)+.55*bed.r,0.,1.);
+        streak=clamp(.5+detail*drip*1.7,0.,1.);
+        wash=smoothstep(.16,.81,.48*cloud+.52*streak+.21*rock.r);
       }
-      float base=1.-smoothstep(0.,1.5+1.45*cloud,survey.y);
-      float grime=.08+.22*cloud+.09*streak+.44*base+shelter(site,N,U,cloud,wash);
-      if(!clay)grime+=.08+.15*wash+.26*(1.-smoothstep(2.,12.,survey.y))-.4*smoothstep(.32,.75,cloud)*wash;
+      float base=1.-smoothstep(.05,1.2+1.15*cloud,survey.y);
+      float deposit=shelter(site,N,U,cloud,wash);
+      float grime=.075+.18*cloud+.075*streak+.26*base;
+      grime+=deposit*(.57+.57*streak+.28*bed.r+.25*rock.r);
+      if(!clay)grime+=.09*(1.-smoothstep(2.,12.,survey.y))-.12*wash;
       float pores=.5,patina=.5;
-      vec2 scale=clay?vec2(.228,.076):rubble?vec2(.36,.173):vec2(.535,.245);
-      float fade=detail*(1.-smoothstep(.17,.8,texel.y/scale.y));
+      vec2 scale=clay?vec2(.228,.076):rubble?vec2(.36,.173):vec2(.567,.258);
+      float fade=detail*(1.-smoothstep(.24,.91,max(texel.x/scale.x,texel.y/scale.y)));
       // Inferred tints stop at 3.75. Only specified walls and the
       // combined surface pass can contain flint or lime render.
       #if defined(BOND) || defined(RESOLVE)
@@ -210,7 +219,7 @@ export const wallFinish=`
         // nest into adjacent beds without continuous horizontal joints.
         vec2 size=vec2(.178,.134);
         vec2 p=uvM/size;
-        float grit=mottled(uvM*87.);
+        float grit=.5+rock.r+.33*rock.g;
         p+=.23*(vec2(mottled(uvM*11.),mottled(uvM*17.))-.5)+.072*(grit-.5);
         vec2 grid=floor(p),local=fract(p),chip=vec2(0.),stone=vec2(0.);
         float first=9.,second=9.;
@@ -249,7 +258,7 @@ export const wallFinish=`
         // and their slopes. Reuse the filtered weather grain for sand.
         vec2 frequency=vec2(2.4,6.8);
         vec3 stroke=billow(turn*uvM*frequency+vec2(cloud,.29*streak));
-        float sand=clamp(.5+2.3*(weather-.97)+.31*fleck,0.,1.);
+        float sand=clamp(.5+rock.r+.42*rock.g,0.,1.);
         float scour=smoothstep(.59,.83,.48*wash+.29*stroke.x+.23*sand);
         pores=mix(.5,sand,.67*fade);
         patina=mix(.5,stroke.x,fade);
@@ -263,55 +272,88 @@ export const wallFinish=`
       }
       #endif
       if(fabric<3.5&&fade>0.){
-        vec3 V=normalize(cameraPosition-site);
-        float finegrain=mix(.5,mottled(uvM*135.),fine);
-        vec2 warp=vec2(mottled(uvM*12.),mottled(uvM*19.))-.5;
-        vec2 uv=uvM+(rubble?.016:.0025)*warp+.002*(finegrain-.5);
-        float level=floor(uv.y/scale.y),header=mod(level,2.);
+        // Position a joint in each pair of stones. Sharing the boundary
+        // between the two keeps the bond continuous through window cuts.
+        vec2 uv=uvM+(rubble?.028:clay?.004:.006)*vec2(bed.r,bed.g)+.003*rock.rg;
+        float course=uv.y/scale.y;
+        float pairY=floor(course*.5);
+        float splitY=clay?1.:1.+(rubble?.75:.32)*(grain(vec2(pairY,12.))-.5);
+        float secondY=step(splitY,course-2.*pairY);
+        float level=2.*pairY+secondY;
+        float header=mod(level,2.);
         if(clay&&header>.5)scale.x*=.5;
-        if(rubble)scale.x*=.58+.84*grain(vec2(level,4.));
-        uv.x+=clay?.058*header:.22*header+.12*grain(vec2(level,7.));
-        vec2 ratio=uv/scale;
-        vec2 bw=clay?vec2(.0047,.0041):rubble?vec2(.009,.008):vec2(.0055,.005);
-        vec2 border=(.5-abs(fract(ratio)-.5))*scale;
-        float gap=1.-smoothstep(-.001,.004,min(border.x-bw.x,border.y-bw.y));
-        ratio-=vec2(dot(V,U),V.y)*(.0045*gap/max(.31,dot(V,N)))/scale;
-        vec2 cell=floor(ratio);
+        if(rubble)scale.x*=.63+.74*grain(vec2(level,4.));
+        uv.x+=clay?.058*header:scale.x*(.63*header+.74*grain(vec2(level,7.)));
+        float pairX=floor(.5*uv.x/scale.x);
+        float splitX=clay?1.:1.+(rubble?1.21:.86)*(grain(vec2(pairX,level)+.31)-.5);
+        float secondX=step(splitX,uv.x/scale.x-2.*pairX);
+        vec2 cell=vec2(2.*pairX+secondX,level);
+        vec2 split=vec2(splitX,splitY),next=vec2(secondX,secondY);
+        vec2 local=uv-scale*(2.*vec2(pairX,pairY)+next*split);
+        vec2 size=scale*mix(split,2.-split,next);
+        vec2 border=min(local,size-local);
         float tint=grain(cell+29.),heat=grain(cell+3.);
         patina=grain(cell+17.);
-        vec2 delta=(.5-abs(fract(ratio)-.5))*scale;
-        float damage=(1.-smoothstep(.05,.42,finegrain))*(.002+.004*patina);
-        vec2 edgeDist=delta-bw-damage;
-        vec2 width=max(texel*.55,vec2(.0008));
-        vec2 groove=(1.-smoothstep(-width,.001+width,edgeDist))*min(vec2(1.),bw/width);
+        // Recessed lime, granular chips at the arris, and a small bright
+        // shoulder. Filter against the projected width on each axis.
+        float chip=smoothstep(.135,.39,-bed.g-.54*rock.r);
+        float joint=clay?.0046:rubble?.009:.0031;
+        float damage=chip*(rubble?.018:clay?.003:.005)*(.54+patina);
+        vec2 dist=border-joint-damage;
+        vec2 width=max(texel*.54,vec2(.00075));
+        vec2 groove=(1.-smoothstep(-width,width,dist))*min(vec2(1.),(joint+.5*damage)/width);
         float seam=max(groove.x,groove.y);
-        float arris=1.-smoothstep(-.002,.005+damage,min(edgeDist.x,edgeDist.y));
-        float pit=mix(.5,mottled(uvM*vec2(68.,152.)),fine);
-        float firing=mottled(uvM*vec2(11.,27.)+patina);
-        pores=finegrain*.46+pit*.34+firing*.2;
-        float veining=mottled(uvM*vec2(2.7,14.5)+4.*warp);
-        vec3 unit=diffuseColor.rgb*mix(vec3(.88,.86,.84),vec3(1.16,1.13,1.07),tint);
+        float bevel=rubble?.012:clay?.0035:.005;
+        vec2 shoulder=(1.-smoothstep(-width,bevel+width,dist))*min(vec2(1.),(joint+bevel)/width);
+        float edge=max(shoulder.x,shoulder.y);
+        float rim=(edge-seam)*(1.-chip);
+        pores=.5+.58*rock.r+.43*rock.g+.23*bed.g;
+        vec3 unit=diffuseColor.rgb;
         if(clay){
-          unit*=mix(vec3(.71,.84,.9),vec3(1.22,1.035,.91),heat);
-          unit*=.75+.44*patina;
-          if(patina<.072)unit*=vec3(.64,.71,.83);
-          unit*=.7+.38*firing+.23*veining;
-        }else unit*=.86+.21*veining+.08*patina;
-        vec3 lime=(clay?vec3(.271,.225,.183):diffuseColor.rgb*.64)*(.63+.63*pores);
-        vec3 albedo=mix(unit,lime,seam)*(.74+.50*pores);
-        albedo*=1.-.39*arris*(1.-.54*seam);
+          unit*=mix(vec3(.72,.83,.94),vec3(1.31,1.08,.9),heat);
+          unit*=.74+.43*patina+.10*tint;
+          if(patina<.065)unit*=vec3(.64,.71,.82);
+          unit*=1.+.45*bed.g+.23*rock.r;
+        }else{
+          // Cotswold beds run through each block at a slight angle.
+          // Sparse darker shell seams and iron-rich bands break at the
+          // joints. Rain staining continues down across the courses.
+          vec2 freq=vec2(.245,1.55+1.4*heat);
+          vec2 bedding=vec2(local.x,local.y+(.5-heat)*local.x*.16+.006*bed.r);
+          vec2 layers=surfaceSample(bedding*freq+patina,texel*freq).rg;
+          float seamTone=smoothstep(.08,.37,-layers.r+.25*layers.g);
+          vec3 buff=mix(vec3(1.042,1.06,1.14),vec3(1.012,.932,.795),heat);
+          buff*=1.+(rubble?.44:.175)*(tint-.5)+.27*layers.r+.12*layers.g;
+          buff*=1.-vec3(.064,.125,.205)*seamTone;
+          vec3 grey=mix(vec3(.88,.935,1.025),vec3(1.08,1.035,.91),heat);
+          grey*=1.+(rubble?.54:.32)*(tint-.5)+.46*layers.r+.26*bed.g;
+          unit*=mix(grey,buff,limeStone);
+        }
+        vec3 lime=clay?vec3(.29,.248,.201):diffuseColor.rgb*(rubble?1.19:.67+.15*limeStone);
+        vec3 albedo=mix(unit,lime*(1.+.65*rock.g),seam);
+        albedo*=1.-(.26-.08*limeStone)*edge+.24*rim-.19*chip*edge;
         diffuseColor.rgb=mix(diffuseColor.rgb,albedo,fade);
-        relief=fade*(-.006*arris+.0026*pores-.0015*pit*pit+.002*(heat-.5));
-        #if NUM_DIR_LIGHT_SHADOWS != 2
-          // Analytic joint slopes keep low-cost lighting sensitive to the sun.
-          vec2 slope=sign(fract(ratio)-.5)*groove*(1.-groove)*1.35*fade;
-          normal=normalize(normal+mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
-        #endif
+        // Each neighbour can have a different colour and height. Take
+        // the slope from the actual joint, not a difference across it.
+        vec2 slope=sign(local-.5*size)*(shoulder-groove*.84)*fade*.54;
+        normal=normalize(normal+mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
+        relief=0.;
       }
-      float crust=clamp(grime,0.,.96)*(.37+.67*cloud+.25*pores+.19*patina+.19*(streak-.5));
+      vec2 cut=(.51*rock.ba+.19*bed.ba)*(rubble?1.28:1.);
+      normal=normalize(normal-mat3(viewMatrix)*(U*cut.x+vec3(0.,cut.y,0.)));
+      float crust=clamp(grime*(.71+.48*cloud+.33*(patina-.5)-.42*bed.r-.31*rock.r),0.,.82);
       if(fabric>3.5)crust*=fabric>4.5?.68:.54;
-      weather=(.78+.27*cloud+.12*streak)*mix(1.,.53+.78*pores,fine);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026,.024,.021),min(.92,crust));
+      // On freestone keep the sheltered crust and splash line quite
+      // local. The washed areas between them retain their pale body.
+      float sheltered=smoothstep(.11,.53,deposit+.13*(streak-.5)-.18*bed.r);
+      float foot=base*smoothstep(.14,.67,base+.58*bed.r+.25*rock.g);
+      // A plinth can be both sheltered and splashed. Count the thicker
+      // deposit once so its coverage stays within the colour range.
+      crust*=mix(1.,.31+max(.45*sheltered,.51*foot),limeStone);
+      float moss=smoothstep(.47,.75,base*.42+deposit*.27+bed.r*.74+rock.g*.47);
+      weather=max(.34,.99+(.32*bed.r+.33*rock.r+.31*(pores-.5))*(1.-.55*limeStone)+.19*rock.g);
+      diffuseColor.rgb*=1.-vec3(.41,.29,.46)*moss;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.035,.031),crust);
     }
   #endif
 `

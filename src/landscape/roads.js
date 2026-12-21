@@ -5,7 +5,8 @@ import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
 
 // Atlas in projected survey coordinates. Red is carriageway profile,
-// green selects setts and blue records course direction or yard coverage.
+// green selects road metal, pitched pebbles or granite. Blue encodes
+// one of four course directions, or yard coverage off the carriageway.
 export function* roadSheet(bounds,regional){
   const canvas=document.createElement('canvas')
   const {x:west,y:north,z:spanX,w:spanZ}=bounds
@@ -120,18 +121,26 @@ export function* roadSheet(bounds,regional){
   for(const p of clements[0])g.lineTo(...world(...p))
   g.stroke()
   g.lineCap=g.lineJoin='round'
+  const finishes=roadSurfaces.map(street=>{
+    const [points,,stone]=street
+    const [x,z]=points[0],[u,v]=points.at(-1)
+    // Quantise along a whole run. Interpolating a bearing per fragment
+    // would stretch the joints around every turn of the carriageway.
+    const course=(4+Math.round(Math.atan2(u-x,v-z)*4/Math.PI))%4
+    return {street,stone,blue:course*85}
+  })
   for(let band=0;band<14;band++){
     yield
     let count=0
-    for(const street of roadSurfaces){
+    for(const {street,stone,blue} of finishes){
       if(++count%256===0)yield
-      const [points,,stone]=street
-      const [x,z]=points[0],[u,v]=points.at(-1)
-      g.strokeStyle='rgb('+(band?48+band*15:15)+','+(stone?255:0)+','+(Math.abs(u-x)>Math.abs(v-z)?255:0)+')'
+      const hard=stone&&stone!=='macadam'
+      const rounded=stone==='cobbles'||(stone==='centre-setts'&&band<10)
+      g.strokeStyle='rgb('+(band?48+band*15:15)+','+(hard?rounded?128:255:0)+','+(hard?blue:0)+')'
       drawStreet(g,street,band?1-(band-1)/14:1,band?0:1.35)
     }
   }
-  fillParcel(plainApron,'#9affff')
+  fillParcel(plainApron,'#9affaa')
   fillParcel(churchyard,'black')
   // Store contact shade in road alpha so the lamp depth map and all
   // survey plates fit within sixteen fragment texture units.

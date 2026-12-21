@@ -1,5 +1,6 @@
 import {surfacePass} from './surfaces.js'
 import {wallDeposits,wallVertex,wallSurface,wallFinish} from './masonry.js'
+import {surfaceGrain,grainShader,exposedFinish} from './grain.js'
 import {mobile} from '../core/device.js'
 import {cellarCut} from '../university/sheldonianPlan.js'
 import {cloudField} from './sky.js'
@@ -17,6 +18,7 @@ import * as T from 'three'
 import {terrain,townTerrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   air.pendants=pendants
+  air.mineral={value:surfaceGrain()}
   const lights=streetLights(scene,air,staged,initial)
   const deposits=wallDeposits(air,renderer)
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
@@ -24,8 +26,10 @@ export function daylight(scene,air,renderer,staged,initial){
     #ifdef BOX
       varying float vWall;
     #endif
-    #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
+    #if defined(BOX) || (NUM_DIR_LIGHT_SHADOWS == 2 && defined(MASONRY))
       varying vec4 panel;
+    #endif
+    #if NUM_DIR_LIGHT_SHADOWS == 2 && (defined(BOX) || defined(MASONRY))
       varying vec4 along;
     #endif
   `
@@ -118,6 +122,7 @@ export function daylight(scene,air,renderer,staged,initial){
       varying float vFixture;
     #endif
     ${cloudField}
+    ${grainShader}
     ${wallSurface}
     float sunlightThroughCloud(vec3 p){
       if(cloud<=.2||cloud>=.55||sunlight<=.4)return 1.;
@@ -162,23 +167,30 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
     vec3 face=abs(outward);
     // Absolute elevation keeps the courses level across sloping pavements.
-    vec2 uvM=face.y>.74?survey.xz:vec2(dot(survey.xz,normalize(vec2(axis.z,-axis.x)+vec2(.000001))),site.y);
+    vec2 uvM=surfaceUV(site,axis,face,survey.y);
     #ifdef RESOLVE
       if(colour.a>1.)uvM.x=facet.x+facet.z;
     #endif
     float distanceFade=1.-smoothstep(15.,75.,length(vViewPosition));
-    float fleck=mottled(uvM*11.)-.5;
-    float weather=.97+.19*(mottled(uvM*2.)-.5)+.11*fleck;
+    float weather=1.,relief=0.;
     #ifdef RESOLVE
       vec2 texel=span.xy;
     #else
       vec2 texel=fwidth(uvM);
     #endif
-    float fine=1.-smoothstep(.004,.018,length(texel));
-    if(fine>0.)weather+=fine*.11*(mottled(uvM*95.)-.5);
-    float relief=.005*fleck;
+    #if defined(GROUND) || defined(TREE) || defined(GROWTH) || defined(USE_MAP)
+      float fleck=mottled(uvM*11.)-.5;
+      weather=.97+.19*(mottled(uvM*2.)-.5)+.11*fleck;
+      float fine=1.-smoothstep(.004,.018,length(texel));
+      if(fine>0.)weather+=fine*.11*(mottled(uvM*95.)-.5);
+      relief=.005*fleck;
+    #endif
+    #ifdef BOX
+      vec2 panelWidth=fwidth(panel.xy);
+      if(axis.y>.92&&survey.y<.42)weather*=flagShade(panel,panelWidth);
+    #endif
     #ifdef GROUND
-      relief+=mix(.008*grit,.026*setts.g,street*lanes.g)+.009*thatch;
+      relief+=roadHeight+.009*thatch;
     #elif defined(MASONRY) && !defined(BOND)
       relief-=.006*joints.a;
     #endif
@@ -190,28 +202,13 @@ export function daylight(scene,air,renderer,staged,initial){
       if(all(greaterThan(loc,vec2(0)))&&all(lessThan(loc,vec2(1))))weather*=texture2D(roadMap,loc).a;
     }
     #endif
-    #if defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
-      vec3 c=vColor.rgb;
-      // Roof tiles only affect colour beyond the normal detail pass.
-      #if NUM_DIR_LIGHT_SHADOWS == 2
-        bool courses=exterior;
-      #else
-        bool courses=exterior&&distanceFade>0.;
-      #endif
-      if(courses && face.y>.67 && survey.y>4. && c.r<.18 && c.g<.14){
-        vec2 tile=vec2(uvM.x/.28,uvM.y/.21);
-        tile.x+=.5*mod(floor(tile.y),2.);
-        float lip=smoothstep(.84,.98,fract(tile.y));
-        weather*=1.+distanceFade*(.14*(grain(floor(tile))-.5)-.24*lip);
-        relief+=.008*(fract(tile.y)-lip);
-      }
-    #endif
     ${wallFinish}
+    ${exposedFinish}
     if(actor){
       weather=1.;
       relief=0.;
     }
-    #if NUM_DIR_LIGHT_SHADOWS == 2
+    #if NUM_DIR_LIGHT_SHADOWS == 2 || defined(GROUND)
       // Surface gradient in view space. Relief is in metres, so the same
       // joints and chipped setts respond to the sun on any street bearing.
       vec3 dx=-dFdx(vViewPosition),dy=-dFdy(vViewPosition);
@@ -233,6 +230,14 @@ export function daylight(scene,air,renderer,staged,initial){
   const finish=`
     if(pendants[0].w>0.)
       outgoingLight+=pendantLight(vViewPosition,normal)*diffuseColor.rgb*RECIPROCAL_PI;
+    if(polish>0.){
+      // A narrow sky reflection catches the edges of varnished rails,
+      // worn flagstones and the cleavage planes on slate.
+      vec3 eye=normalize(vViewPosition);
+      float glint=1.-clamp(dot(normal,eye),0.,1.);
+      float up=(reflect(-eye,normal)*mat3(viewMatrix)).y;
+      outgoingLight+=skyLight*(.004+.092*glint*glint*glint)*polish*smoothstep(-.26,.7,up)*(1.-night);
+    }
     #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       #if defined(RESOLVE)
         bool glazed=colour.a==.5;
@@ -288,9 +293,11 @@ export function daylight(scene,air,renderer,staged,initial){
         vec2 roof=vec2(floor(bearing*2.),0.);
         float tone=mix(grain(roof-vec2(1.,0.)),grain(roof),smoothstep(0.,.085,fract(bearing*2.)));
         float stack=1.-smoothstep(.065,.12,abs(fract(bearing*2.)-(.2+.6*tone)));
-        float skyline=.24+.18*tone+.055*stack;
-        float sky=smoothstep(skyline-.025,skyline+.025,ray.y);
-        vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),skyLight,sky);
+        float roofSlope=1.-abs(2.*fract(bearing*2.)-1.);
+        float skyline=.24+.14*tone+.063*stack+.066*roofSlope;
+        float sky=smoothstep(skyline-.014,skyline+.014,ray.y);
+        vec3 openSky=skyLight*mix(vec3(1.37,1.23,1.08),vec3(.69,.85,1.02),smoothstep(.24,.91,ray.y));
+        vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),openSky,sky);
         reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
         // Both sorts of glass reflect the same opposite frontage. Its
         // broken sash lines make the draw visible even on a dull day.
@@ -298,13 +305,19 @@ export function daylight(scene,air,renderer,staged,initial){
           vec2 farSide=uvM+vec2(dot(ray.xz,along),ray.y)*13./max(dot(ray.xz,outward.xz),.19);
           float storey=farSide.y/3.35;
           vec2 light=abs(fract(vec2(farSide.x*.36,storey))-.5);
-          float sash=(1.-smoothstep(.16,.27,light.x))*(1.-smoothstep(.18,.39,light.y));
+          float sash=(1.-smoothstep(.187,.234,light.x))*(1.-smoothstep(.26,.314,light.y));
+          float bars=1.-smoothstep(.008,.037,min(light.x,light.y));
           float wall=smoothstep(-.13,.14,storey);
-          float stripe=1.-smoothstep(.04,.13,abs(storey-1.));
-          float value=mix(.47,.16+.14*tone-.16*sash+.27*stripe,wall);
+          float stripe=1.-smoothstep(.025,.075,abs(storey-1.));
+          float value=mix(.34,.16+.19*tone-.136*sash+.12*bars*sash+.23*stripe,wall);
           vec3 street=mix(vec3(.78,.69,.57),skyLight,.37)*value;
           reflected=mix(reflected,street,(1.-sky)*clarity);
         }
+        // Thin vertical wash marks break up the reflected sky. Keep
+        // the foreground display and the lights behind the glass clear.
+        vec2 trail=vec2(.93,.103);
+        vec2 dust=surfaceSample(uvM*trail,texel*trail).rg;
+        reflected*=1.+clarity*(.27*dust.r+.12*dust.g);
         reflected*=1.-.91*night*(1.-sky);
         if(shopGlass){
           float sheen=.19+.47*pow(1.-min(angle,1.),3.);
@@ -334,7 +347,7 @@ export function daylight(scene,air,renderer,staged,initial){
         }
       }
       #ifndef SHOP_PLATE
-      if(exterior && face.y>.97 && c.g>c.r*1.4 && c.b>c.r*1.3 && survey.y<.1){
+      if(exterior && face.y>.97 && vColor.g>vColor.r*1.4 && vColor.b>vColor.r*1.3 && survey.y<.1){
         vec3 gaze=normalize(cameraPosition-site);
         float ripples=.08*sin(survey.z*21.+survey.x*4.)+.04*sin(survey.x*14.-survey.z*11.);
         float fresnel=pow(clamp(1.-gaze.y+ripples,0.,1.),3.);
@@ -374,14 +387,17 @@ export function daylight(scene,air,renderer,staged,initial){
       float bounce=.26+.12*max(0.,outward.y);
       outgoingLight+=pigment*mix(vec3(.18,.145,.11),vec3(1.,.65,.36)*bounce,night);
     }else if(exterior && wetness>0.){
-      outgoingLight*=.82;
       float wet=smoothstep(.6,.98,outward.y);
+      float pool=mottled(site.xz*.82);
       #ifdef GROUND
         wet*=shoulder;
+        pool+=.29*chips+.14*grit+.23*rut;
+      #else
+        if(wet>0.)pool+=.54*surfaceSample(site.xz*.33,texel*.33).r;
       #endif
-      float sheet=smoothstep(.23,.74,mottled(site.xz*.82)+.17*mottled(site.xz*12.));
-      float grazing=pow(1.-clamp(dot(normalize(cameraPosition-site),outward),0.,1.),4.);
-      outgoingLight=mix(outgoingLight*.84,skyLight,wet*sheet*(.07+.55*grazing));
+      float sheet=smoothstep(.36,.69,pool);
+      float grazing=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.);
+      outgoingLight=mix(outgoingLight*.69,skyLight,wet*(.14+.86*sheet)*(.075+.64*grazing));
     }
     if(dusk>0.){
       if(survey.y<13.){
@@ -569,12 +585,14 @@ export function daylight(scene,air,renderer,staged,initial){
             // Rotate 180 degrees to preserve winding and the face diagonal.
             if(opposite)transformed*=normal.y>.5?vec3(1.,-1.,-1.):vec3(-1.,1.,-1.);
           #endif
-          #if NUM_DIR_LIGHT_SHADOWS == 2
+          #if defined(BOX) || NUM_DIR_LIGHT_SHADOWS == 2
             // Derive the bevel in the frame of the selected face.
             vec3 u=abs(objectNormal.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
             vec3 v=cross(objectNormal,u);
             vec2 span=vec2(length(basis*u),length(basis*v));
             panel=vec4(vec2(dot(transformed,u),dot(transformed,v))*span,.5*span);
+          #endif
+          #if NUM_DIR_LIGHT_SHADOWS == 2
             float thickness=min(min(span.x,span.y),length(basis*objectNormal));
             along=vec4(normalize(mat3(modelViewMatrix)*basis*u),min(.032,.21*thickness));
           #endif
@@ -605,7 +623,7 @@ export function daylight(scene,air,renderer,staged,initial){
         shader.uniforms.groundPlan=groundPlan
         shader.uniforms.planting=planting
         shader.uniforms.roadStone={value:stone}
-        shader.fragmentShader=coverShader+'uniform sampler2D roadStone,landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+groundShader)
+        shader.fragmentShader=coverShader+'uniform highp sampler2DArray roadStone; uniform sampler2D landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+groundShader)
       }
       // Broken cloud attenuates the direct beam, leaving the diffuse
       // skylight in shade and the reflections in glass intact.

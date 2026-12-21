@@ -8,6 +8,8 @@ export const broadShelter={a:389,b:60.8,yaw:.18,width:3.62,depth:1.86,lane:2.81}
 // Magdalen Street to the Sheldonian. The carriageway opens out by the
 // Turl. Measure the walks back to the shops, college walls and railings,
 // interpolating the south kerb under the martyrs’ memorial lettering.
+// Oxford History, cross_cabmen_broad.jpg, The Martyrs' Cross (V167).
+// Fine continuous surface with wheel marks. Compacted road metal inferred.
 export const broadCarriageway=profiledStreet([
   [280,75.7,9.25,2,2],[298,72.35,8.3,2,2.2],[317,69.6,10.5,2.4,2.6],
   [337.5,67.4,14.5,2.8,2.35],[359.5,64.5,20.4,2.05,3.85],[380,62.3,23.8,2.65,4.2],
@@ -17,7 +19,7 @@ export const broadCarriageway=profiledStreet([
   [479,40.1,16.5,2.05,5.4],
   [490,36.2,14,2.25,4.8],[496,33.6,12.3,2.7,2.5],
   [504,29.5,10,3,1.7],[510.9,26.9,9.6,3,1.7]
-],true)
+],'macadam')
 export const northRoads=[
   // Rewley Road, Hythe Bridge Street, Worcester Street and George Street
   [[[-337,246.7],[-339,206],[-349,168]],8,false],
@@ -154,9 +156,9 @@ export const northRoads=[
   [[[23.94,36.8],[30.8,35.35],[56.1,37.44],[76,39.64],[93.6,39.3]],2.6,false],
   // Broad Street widens east of Turl Street. Two different necks join
   // Catte Street, at the Indian Institute and beside the Clarendon Building.
-  [[[410,78],[405.1,67.1],[403.7,58.1]],6.7,true],
+  [[[410,78],[405.1,67.1],[403.7,58.1]],6.7,'macadam'],
   broadCarriageway,
-  [[[510.9,26.9],[529.1,18.6],[542.7,13.6],[556.2,11.7],[569.5,11]],9.6,true],
+  [[[510.9,26.9],[529.1,18.6],[542.7,13.6],[556.2,11.7],[569.5,11]],9.6,'macadam'],
   // Parks Road, Holywell and the western end of Savile Road
   [[[557,-15],[547.9,-34.1],[537.3,-56.5],[526.7,-79.4],[516.8,-101.9],
     [506.2,-126.8],[495.3,-151.2],[485.1,-173.5],[477.4,-190]],9.4,true],

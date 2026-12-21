@@ -43,7 +43,7 @@ export const marketRoads=[
     [390,308,11.8,2.43,2.43],[414,303,11.8,2.43,2.43],[431,299,11.8,2.43,2.43],
     [462.7,290.58,11.6,2.11,2.43],[484,285.46,11.4,2.39,2.12],
     [499,282.29,10.65,2.62,2.07],[523,277.03,10.66,2.54,1.98],[543,272.1,11.8,2.43,2.43]
-  ],true),
+  ],'centre-setts'),
   // NLS OS 25-inch city plate, SP 514 063. Ship Street's northern
   // wall lies near the old line. Centre between the two frontages.
   // Narrow between the railings and Harvey's return. The width under

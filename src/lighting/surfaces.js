@@ -4,6 +4,7 @@ import {recordSample} from '../core/staticInstances.js'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {glazing} from './glass.js'
+import {surfaceCoordinates} from './grain.js'
 
 // The workshops submit thousands of overlapping, often subpixel faces.
 // Rasterise their attributes together. Only the nearest surface at a pixel
@@ -23,7 +24,9 @@ const capture=`
   #endif
   #ifdef BOX
     varying float vWall;
+    varying vec4 panel;
   #endif
+  ${surfaceCoordinates}
   varying vec3 vViewPosition;
   #ifndef LEVEL
     varying float clearance;
@@ -38,7 +41,6 @@ const capture=`
     #include <normal_fragment_begin>
     vec3 outward=inverseTransformDirection(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),viewMatrix);
     vec3 axis=inverseTransformDirection(normal,viewMatrix);
-    vec2 uv=abs(outward.y)>.74?site.xz:vec2(dot(site.xz,normalize(vec2(axis.z,-axis.x)+vec2(.000001))),site.y);
     float f=0.;
     #ifdef FIXTURES
       f=vFixture;
@@ -48,10 +50,13 @@ const capture=`
     #else
       float h=clearance;
     #endif
+    vec2 uv=surfaceUV(site,axis,abs(outward),h);
+    // Quantise the roof bearing in world space. Rounding the camera
+    // normal instead would move the slate joints as the camera turned.
+    basis=vec4(axis,f);
+    faceData=vec4(outward,h);
     // Alpha selects sheltered wood and paintings, moving figures or
     // outdoor surfaces. Positive values also identify the wall bond.
-    basis=vec4(normal,f);
-    faceData=vec4(outward,h);
     #ifdef USE_MAP
       gl_FragColor=vec4(texture2D(map,vMapUv).rgb,-1.);
     #elif defined(AUDITORIUM)
@@ -68,6 +73,8 @@ const capture=`
     #elif defined(BOX)
       float wall=abs(outward.y)<.23?vWall:0.;
       gl_FragColor=vec4(vColor,1.+wall);
+      vec2 panelWidth=fwidth(panel.xy);
+      if(axis.y>.92&&h<.42)gl_FragColor.rgb*=flagShade(panel,panelWidth);
       // Reprojecting half-precision camera normals makes mortar swim,
       // especially far from the origin. Flat walls can use their spare
       // face components to carry the original position along the course.
@@ -129,8 +136,8 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         vec3 vColor=colour.rgb;
         vec4 diffuseColor=vec4(vColor,1.);
         float vFixture=axes.w;
-        vec3 normal=normalize(axes.xyz);
-        vec3 axis=inverseTransformDirection(normal,viewMatrix);
+        vec3 axis=normalize(axes.xyz);
+        vec3 normal=mat3(viewMatrix)*axis;
         vec3 outward=colour.a>1.||colour.a==.5?axis:normalize(facet.xyz);
         DirectionalLightShadow sun=directionalLightShadows[0];
         vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(site+axis*sun.shadowNormalBias,1.);
