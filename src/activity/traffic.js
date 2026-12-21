@@ -11,18 +11,14 @@ import {stationDrive} from '../survey/canalSurvey.js'
 import {aldatesLine} from '../survey/southRoads.js'
 import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
 import {cowley} from '../survey/plainSurvey.js'
-import {gilesAvenue,woodstock} from '../survey/gilesSurvey.js'
+import {gilesAvenue,woodstock,banbury} from '../survey/gilesSurvey.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
 import {advanceTraffic,body,clearOfCab,gateLane} from './vehicleSpacing.js'
 import {cabService} from './cabs.js'
+import {cabRoads} from './cabRoads.js'
+import {centreline,round,neighbourhoods} from './carriageways.js'
 import {crossingRoad,lane,path,roundPoints} from './routes.js'
 import {crossings} from '../rail/crossings.js'
-
-// Illustrative delivery rounds on the surveyed carriageways. Join the
-// left-hand lanes with half circles where the street opens out.
-function round(line,width){
-  return path(roundPoints(line,width))
-}
 
 // Local carriers turn short of the ends of the walked road. Narrow
 // approaches take just one cart, with room for people by each gatepost.
@@ -190,7 +186,7 @@ function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver){
   }
 }
 
-export function traffic(batches,elevation,crowd){
+export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   const legs=[],seatDriver=drivers(crowd,batches[3])
   const freight=model(batches,legs,'#294539','#683f29')
   const models={
@@ -200,45 +196,27 @@ export function traffic(batches,elevation,crowd){
   }
   const types=Object.keys(cabTypes)
   const carts=[]
-  function service(route,count,speed,name,carrierStart){
-    for(let i=0;i<count;i++){
-      const kind=carrierStart!==undefined||i%4===0?null:types[(i-1)%types.length]
-      const pieces=kind?models[kind]:freight
-      const cruise=speed*(kind?1+.08*(i%3):.8)
-      const start=(carrierStart??.18*route.length/count)+i*route.length/count
-      carts.push({route,pieces,kind,name,speed:cruise,pace:cruise,start,travel:0})
-    }
-  }
-  service(round([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
-    ...marketRoads[0][0],...aldatesLine.slice(0,11)],2.17),40,2.3,'Hythe Bridge to St Aldate’s')
-  service(round(broadCarriageway[0],broadShelter.lane),10,2.1,'Broad Street')
-  // Turn short of Carfax on either side so the north-south round has
-  // a clear crossing. The High continues over Magdalen Bridge to the Plain.
-  service(round([...marketRoads[2][0].slice(1,-1),...upperHigh[0].slice(0,-1),
-    ...lowerHigh[0],...cowley[0]],2.15),42,2.5,'The High to Cowley Road')
-  service(round([...stationDrive.slice(0,-1).reverse(),...thomasRoads[4][0].slice(1,-1).reverse(),
-    ...castleRoads[0][0].slice(0,-1),...castleRoads[1][0].slice(0,-1),
-    ...marketRoads[8][0].slice(1).reverse()],1.7),32,2.2,'Oxford station to Queen Street')
-  service(round([...northRoads[14][0].slice(2),...northRoads[20][0].slice(0,-1),
-    ...gilesAvenue[0].slice(0,-1),...woodstock[0]],2.3),32,2.6,'St Giles to Woodstock Road')
-  service(round([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
-    ...abingdonRoads[1][0]],2.05),24,2.5,'Folly Bridge to New Hinksey')
-  for(const p of crossings){
-    if(p.foot)continue
-    const {route,start}=carrierRound(p)
-    service(route,p.width>7?3:1,2.5,p.id,start)
+  function add(cart){
+    const id=carts.length
+    cart.driver=character(id,cart.kind?coachman:carrier)
+    cart.driver.clip=driving
+    cart.driver.rest=waiting
+    cart.odometer=id*1.323
+    carts.push(cart)
   }
   // Oxford Chronicle, 25 July 1885 (Broad Street shelter opposite Turl);
   // 1890s St Giles cabstand photograph and Jesse Barguss's station trade,
   // St Sepulchre’s Cemetery, Jesse & Eliza Barguss. Individual standings
   // and carriage types are illustrative. Leave room to pull out between cabs.
+  const ranks=[]
   function rank(name,line,offset,kinds,spacing=13){
     const drive=path(lane(line,offset))
+    for(let d=-1.5;d<=(kinds.length-1)*spacing+5;d+=1)ranks.push(drive.at(d))
     kinds.forEach((kind,i)=>{
       const {x,z,heading}=drive.at(i*spacing)
       const route=path([[x,z],[x+8*Math.sin(heading),z+8*Math.cos(heading)]])
       const pieces=models[kind]
-      carts.push({name,route,kind,pieces,parked:true,start:0,travel:0,speed:0,pace:0})
+      add({name,route,kind,pieces,parked:true,start:0,travel:0,speed:0,pace:0})
     })
   }
   // Broad Street photographs show a file of cabs beside the shelter.
@@ -247,13 +225,69 @@ export function traffic(batches,elevation,crowd){
   rank('Broad Street',[[a-33,b+4.2],[a-15,b+2.1],[a,b]],0,['hansom','victoria','brougham'],11)
   rank('St Giles',[[216,-110],[208.8,-144],[203.7,-167.2]],7.6,['brougham','hansom','victoria'])
   rank('Oxford station',[[-513,135],[-508.7,157],[-503,187]],5.8,['hansom','brougham','hansom'])
-  carts.forEach((c,i)=>{
-    c.driver=character(i,c.kind?coachman:carrier)
-    c.driver.clip=driving
-    c.driver.rest=waiting
-    c.odometer=i*1.323
-  })
-  const cabs=cabService(carts,models,elevation)
+  const stands=carts.map(c=>body(c))
+  function walkable(x,z){
+    if(!free(x,z))return false
+    for(const b of stands)if(!clearOfCab(b,x,z))return false
+    return true
+  }
+  // Leave the entire stand clear, including the gaps for pulling out.
+  function drivable(x,z){
+    if(paved(x,z)||!free(x,z))return false
+    for(const p of ranks)if((p.x-x)**2+(p.z-z)**2<1.48**2)return false
+    return true
+  }
+  const roads=cabRoads()
+  function service(line,count,speed,name,carrierStart){
+    const carrier=carrierStart!==undefined
+    const build=carrier?()=>line:round(centreline(line),drivable)
+    for(let i=0;i<count;i++){
+      const route=build(carts.length)
+      const kind=carrier||i%4===0?null:types[(i-1)%types.length]
+      const pieces=kind?models[kind]:freight
+      const cruise=speed*(kind?1+.08*(i%3):.8)
+      const start=(carrierStart??(.18+.45*(i*.754878%1))*route.length/count)+i*route.length/count
+      add({route,pieces,kind,name,speed:cruise,pace:cruise,start,travel:0})
+    }
+  }
+  function railwayTraffic(){
+    for(const p of crossings){
+      if(p.foot)continue
+      const {route,start}=carrierRound(p)
+      service(route,p.width>7?3:1,2.5,p.id,start)
+    }
+  }
+  // A Windrush start has the level crossings but no Oxford paving
+  // or walls until the second district load. Survey the city then.
+  function addOxfordTraffic(){
+    service([...northRoads[1][0].slice(0,-1),...northRoads[3][0].slice(0,-1),
+      ...marketRoads[0][0],...aldatesLine.slice(0,11)],34,2.3,'Hythe Bridge to St Aldate’s')
+    service(broadCarriageway[0],9,2.1,'Broad Street')
+    // Turn short of Carfax on either side so the north-south round has
+    // a clear crossing. The High continues over Magdalen Bridge to the Plain.
+    service([...marketRoads[2][0].slice(1,-1),...upperHigh[0].slice(0,-1),
+      ...lowerHigh[0],...cowley[0]],36,2.5,'The High to Cowley Road')
+    service([...stationDrive.slice(0,-1).reverse(),...thomasRoads[4][0].slice(1,-1).reverse(),
+      ...castleRoads[0][0].slice(0,-1),...castleRoads[1][0].slice(0,-1),
+      ...marketRoads[8][0].slice(1).reverse()],26,2.2,'Oxford station to Queen Street')
+    service([...northRoads[14][0].slice(2),...gilesAvenue[0].slice(2,-1),...woodstock[0]],32,2.6,'St Giles to Woodstock Road')
+    service([...northRoads[16][0].slice(1),...gilesAvenue[0].slice(2,-1),...banbury[0]],19,2.45,'Balliol to Banbury Road')
+    service([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
+      ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
+    if(!localWindrush)railwayTraffic()
+    neighbourhoods(roads.edges,drivable,(line,next,place)=>{
+      const id=carts.length,kind=id%3?types[id%4%3]:null
+      const speed=kind?2.3+place*.65:1.95
+      const build=points=>round(points,drivable)(id)
+      const route=build(line)
+      if(route.length<80)return
+      add({route,kind,pieces:kind?models[kind]:freight,name:'Local round',speed,pace:speed,
+        start:place*route.length,travel:0,renew:()=>build(next())})
+    })
+  }
+  if(localWindrush)railwayTraffic()
+  else addOxfordTraffic()
+  const cabs=cabService(carts,models,elevation,roads,drivable)
   carts.push(cabs.vehicle)
   let time=0
   function advance(dt,eye,night,walking){
@@ -287,6 +321,38 @@ export function traffic(batches,elevation,crowd){
     }
     return true
   }
+  // When walking along the road, step aside from an approaching
+  // horse or a standing cab. A transverse walker waits or goes through.
+  function sidestep(p){
+    for(const {body:b} of nearby){
+      if(!b||Math.abs(b.u*p.sin+b.v*p.cos)<.68)continue
+      const dx=b.x-p.x,dz=b.z-p.z
+      if(dx*dx+dz*dz>11**2)continue
+      const front=b.u*p.sin+b.v*p.cos>0?-1.5:4.7
+      const x=dx+b.u*front,z=dz+b.v*front
+      const along=x*p.sin+z*p.cos,side=x*p.cos-z*p.sin
+      if(along< -6||along>6||Math.abs(side)>1.6)continue
+      return side+(side<0?1.65:-1.65)
+    }
+    return 0
+  }
+  // Distant walkers follow the clock. When they first come into local
+  // view a team may already occupy their spot. Also give a walker who
+  // has stopped directly in a horse's path a clear way out to the side.
+  function besideTeam(p){
+    const x=p.baseX,z=p.baseZ
+    for(const cart of p.tracked?nearby:carts){
+      const b=cart.body
+      if(!b||Math.abs(b.x-x)>7||Math.abs(b.z-z)>7)continue
+      if(clearOfCab(b,x,z)&&(!p.tracked||cart.parked||cart.pace>.2||clearOfCab(body(cart,.85),x,z)))continue
+      const side=(x-b.x)*b.v-(z-b.z)*b.u
+      const sign=side<0?-1:1
+      for(const d of [1.62,2.1,-1.62,-2.1]){
+        const shift=sign*d-side,X=x+b.v*shift,Z=z-b.u*shift
+        if(free(X,Z)&&clearForWalker(X,Z))return [X,Z]
+      }
+    }
+  }
   function disturbance(x,y,z){
     for(let i=0;i<nearby.length;i++){
       const c=nearby[i]
@@ -297,6 +363,7 @@ export function traffic(batches,elevation,crowd){
   }
   const lit=[],unlit=[]
   function select(eye,view,street,lamps,casters,people,hidden,smallRadius){
+    for(const c of nearby)c.people.length=0
     nearby.length=lit.length=unlit.length=0
     for(let i=0;i<carts.length;i++){
       const cart=carts[i]
@@ -309,18 +376,24 @@ export function traffic(batches,elevation,crowd){
       cart.y=y;cart.h=h
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
-      if(d<88){
+      if(d<108){
+        cart.people??=[]
         cart.rear=rear;cart.horse=horse
         nearby.push(cart)
       }
-      // People approaching from the side wait at the kerb until the
-      // back wheel passes. Anyone already in the lane keeps crossing.
-      if(d<44)for(const p of people){
-        if(!p.route||Math.abs(p.y-y)>1)continue
+      // Keep the near crowd on the same clock as the moving axles.
+      // Wait outside a passing team. Once committed, keep crossing and
+      // let the horse yield. Include people around the next bend.
+      if(d<108)for(const p of people){
         const u=p.x-rear.x,v=p.z-rear.z
+        if(u*u+v*v>14**2||Math.abs(p.y-y)>1)continue
+        cart.people.push(p)
         const along=u*c-v*s,across=u*s+v*c
-        if(along> -2&&along<8&&Math.abs(across)>1.34&&Math.abs(across)<2.5&&(p.cos*c+p.sin*s)*across<-.77)
-          p.yielding=true
+        const closing=-(p.cos*c+p.sin*s)*Math.sign(across)*p.motion
+        if(closing<.15||Math.abs(across)<1.45||Math.abs(across)>2.45)continue
+        const until=(Math.abs(across)-1.25)/closing
+        const ahead=along+until*((p.sin*c-p.cos*s)*p.motion-cart.pace)
+        if(along> -2&&ahead<5+1.35*cart.pace&&cart.pace>.15)p.yielding=true
       }
       if(d<50&&cart.pace>.1)street?.cart(cart,horse,rear,h,y)
       // The horse leads the vehicle. Include the rear wheel and the
@@ -352,5 +425,5 @@ export function traffic(batches,elevation,crowd){
       }
     }
   }
-  return {select,render,advance,clearForWalker,cabs,disturbance,clear}
+  return {select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear}
 }

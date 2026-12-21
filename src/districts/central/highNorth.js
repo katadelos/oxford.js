@@ -1,4 +1,4 @@
-import {recordFlag} from '../../survey/streetProfile.js'
+import {layFlag} from '../../survey/streetProfile.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
 import {building} from '../../architecture/building.js'
@@ -308,7 +308,7 @@ function footways(ground){
       for(let i=0;i<n;i++){
         const t=(i+.5)/n
         const [x,z]=world(a+(A-a)*t-(B-b)*side/d,b+(B-b)*t+(A-a)*side/d)
-        recordFlag?.(x,z,yaw,d/n-.014,w/rows-.017,0,stonework)
+        layFlag(x,z,yaw,d/n-.014,w/rows-.017,0,stonework)
         ground.box(x,-.063,z,d/n-.014,.27,w/rows-.017,stonework[(i+3*j)%5],yaw)
       }
     }

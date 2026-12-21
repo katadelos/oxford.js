@@ -210,10 +210,10 @@ const {inPlot,pavement,footways,kerb}=plots
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
 await loading(70,'Adding people, fields and lighting…')
-const {animate,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,air.uniforms,footways,pavement,kerb,localWindrush)
-function free(x,z){
+const {animate,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,localWindrush)
+function free(x,z){return train.clear(x,z)&&streetClear(x,z)}
+function streetClear(x,z){
   const [a,b]=grid(x,z)
-  if(!train.clear(x,z))return false
   if(nearMill(x,z)){
     const hall=millClear(a,b)
     if(hall!==undefined)return hall

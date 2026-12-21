@@ -35,7 +35,7 @@ function network(){
       if(a===b)continue
       const width=sections?Math.min(sections[i-1].width,sections[i].width):maxWidth
       if(width<4.8){a=b;continue}
-      segments.push({a,b,width,points:[a,b],left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
+      segments.push({a,b,width,first:sections?.[i-1].width??width,last:sections?.[i].width??width,points:[a,b],left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),
         top:Math.min(a.z,b.z),bottom:Math.max(a.z,b.z)})
       a=b
     }
@@ -71,7 +71,8 @@ function network(){
       const a=points[i-1],b=points[i]
       if(a===b||a.links.some(e=>e.a===b||e.b===b))continue
       const length=distance(a,b)
-      const edge={a,b,width,length,cost:length*Math.max(1,7/width)}
+      const at=p=>road.first+(road.last-road.first)*project(p,road)
+      const edge={a,b,width,first:at(a),last:at(b),length,cost:length*Math.max(1,7/width)}
       a.links.push(edge)
       b.links.push(edge)
     }
@@ -88,7 +89,7 @@ function network(){
 
 // Round a turn within the available carriageway. Limit the tangent
 // lengths on short streets so adjacent turns cannot double back.
-function corners(route){
+export function corners(route){
   // Some junctions such as Carfax have a short link between surveys.
   // Treat it as part of one turn so the inner lane cannot fold back.
   const points=[route[0]]
@@ -111,7 +112,7 @@ function corners(route){
     const x=entry.x-radius*dz/d,z=entry.z+radius*dx/d
     // On an inside turn leave the cab room to track the arc. The
     // usable width here is smaller than the distance between kerbs.
-    const width=radius<0?Math.min(b.width,3+Math.abs(radius)):b.width
+    const width=Math.min(b.width,3+Math.abs(radius))
     const steps=Math.max(2,Math.ceil(Math.abs(turn)/.3))
     for(let j=0;j<=steps;j++){
       const angle=heading+turn*j/steps
@@ -125,18 +126,22 @@ export function cabRoads(){
   const edges=network()
   // Include the pavement up to three metres beyond either kerb.
   const pickups=spatialIndex(16)
-  edges.forEach(({a,b,width},i)=>{
-    const reach=width/2+3
+  edges.forEach(({a,b,first,last},i)=>{
+    const reach=Math.max(first,last)/2+3
     pickups.add(i,Math.min(a.x,b.x)-reach,Math.min(a.z,b.z)-reach,
       Math.max(a.x,b.x)+reach,Math.max(a.z,b.z)+reach)
   })
   function nearest(x,z,pickup=false){
     let best=Infinity,stop
     for(const edge of pickup?pickups.at(x,z)??[]:edges.keys()){
-      const r=edges[edge],{a,b,width}=r,t=project({x,z},r)
+      const r=edges[edge],{a,b}=r,t=project({x,z},r),width=r.first+(r.last-r.first)*t
       const u=a.x+t*(b.x-a.x),v=a.z+t*(b.z-a.z),d=(u-x)**2+(v-z)**2
-      if(d>=best||pickup&&d>(width/2+3)**2)continue
-      best=d
+      // On a broad avenue a distant side-street centreline may be
+      // nearer than the crown of the road we are actually standing on.
+      const gap=Math.sqrt(d)-width/2
+      const score=Math.max(0,gap)+.01*Math.sqrt(d)
+      if(score>=best||pickup&&gap>3)continue
+      best=score
       stop={x:u,z:v,edge,width,heading:Math.atan2(b.x-a.x,b.z-a.z)}
     }
     return stop
@@ -175,7 +180,7 @@ export function cabRoads(){
       }
       if(next>=(cost.get(q)??Infinity))return
       cost.set(q,next)
-      prev.set(q,{p,width:edge.width})
+      prev.set(q,{p,first:edge.first+(edge.last-edge.first)*a,last:edge.first+(edge.last-edge.first)*b})
       queue.add(q)
     }
     if(start===end)visit(from,to,start)
@@ -191,13 +196,13 @@ export function cabRoads(){
     const points=[to]
     let q=to
     while(q!==from){
-      const {p,width}=prev.get(q)
+      const {p,first}=prev.get(q)
       if(p!==from&&distance(p,to)>.2&&distance(p,from)>.2)
-        points.push({x:p.x,z:p.z,width:Math.min(width,prev.get(p).width)})
+        points.push({x:p.x,z:p.z,width:Math.min(first,prev.get(p).last)})
       q=p
     }
     points.push(from)
     return corners(points.reverse())
   }
-  return {nearest,trip}
+  return {nearest,trip,edges}
 }

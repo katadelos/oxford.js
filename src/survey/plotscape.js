@@ -1,6 +1,6 @@
 import {framedSash} from '../core/sash.js'
-import {rectangleAt} from '../core/spatial.js'
-import {drawStreet,mitres,recordFlag,profiledStreet} from './streetProfile.js'
+import {rectangleAt,spatialIndex} from '../core/spatial.js'
+import {drawStreet,mitres,recordFlag,laidFlags,profiledStreet} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -201,6 +201,47 @@ export function plotIndex(){
   return {inPlot,pavement,footways,kerb,index}
 }
 
+// A side street cuts the flags only inside its painted quadrilateral.
+// Intersect a stone run with all four half planes, including the end
+// faces. Extending a line past a T junction can erase the opposite walk.
+function roadFaces(a,b,x,z,start,end,p,q){
+  const corners=[[a-p[0]*start,b-p[1]*start],[x-q[0]*end,z-q[1]*end],
+    [x+q[0]*end,z+q[1]*end],[a+p[0]*start,b+p[1]*start]]
+  return corners.map(([u,v],i)=>{
+    const [r,s]=corners[(i+1)%4]
+    return {u,v,nx:v-s,nz:r-u}
+  })
+}
+
+// The measured kerb stays fixed. Stop the outer edge at a projecting
+// frontage, using the same clipped width for rendering and walking.
+function frontageLimits(){
+  const walls=spatialIndex(12)
+  for(const poly of outlines){
+    const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1])
+    walls.add(poly,Math.min(...xs)-1,Math.min(...zs)-1,Math.max(...xs)+1,Math.max(...zs)+1)
+  }
+  return (x,z,c,s,width,side)=>{
+    const a=x-side*s*width/2,b=z-side*c*width/2
+    let limit=width
+    for(const poly of walls.at(x,z)??[]){
+      let inside=false
+      for(let j=poly.length-1,i=0;i<poly.length;j=i++){
+        const [X,Z]=poly[j],[u,v]=poly[i],dx=u-X,dz=v-Z
+        if((Z>b)!==(v>b)&&a<X+(b-Z)*dx/dz)inside=!inside
+        const along=dx*c-dz*s
+        if(Math.abs(along)<.001)continue
+        const t=((a-X)*c-(b-Z)*s)/along
+        if(t<0||t>1)continue
+        const d=side*((X+t*dx-a)*s+(Z+t*dz-b)*c)
+        if(d>0&&d<limit)limit=d
+      }
+      if(inside)return 0
+    }
+    return limit
+  }
+}
+
 // A later Oxford build adds to the same indexes held by the map, walking
 // camera and route planner. Only the newly painted flags enter its group.
 export function plotscape(scene,localWindrush=false,previous){
@@ -220,23 +261,26 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
   // offset lines at bends so the kerb stays continuous on the outside.
   // Index segments by easting so each flagstone run only tests nearby
   // junctions. Include the full width and mitre allowance in each band.
-  const bands=new Map()
+  const limit=frontageLimits(),bands=new Map()
   const band=x=>Math.floor(x/64)
   let n=0
   for(const [line,w,,sections] of streets){
     if(++n%64===0)yield
+    const normals=mitres(line)
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],da=line[j][0]-a,db=line[j][1]-b
       const pad=w/2+10
       const start=sections?sections[j-1].width/2:w/2,end=sections?sections[j].width/2:start
-      const segment={line,a,b,da,db,length2:da*da+db*db,r:Math.max(start,end),start,change:end-start,
-        square:!!sections}
+      const segment={line,a,b,da,db,length2:da*da+db*db,r:Math.max(start,end),
+        faces:roadFaces(a,b,a+da,b+db,start,end,normals[j-1],normals[j])}
       for(let k=band(Math.min(a,a+da)-pad);k<=band(Math.max(a,a+da)+pad);k++){
         if(!bands.has(k))bands.set(k,[])
         bands.get(k).push(segment)
       }
     }
   }
+  for(const flag of laidFlags)indexFlag(index,...flag)
+  laidFlags.length=0
   // Only flags left after clipping at intersections support feet and the camera.
   const {footways}=index
   // Bake the road furniture into world space. Keep vertical edges plumb,
@@ -312,12 +356,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     for(let i=1;i<line.length;i++){
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
-      const near=[]
-      if(width)for(let k=band(Math.min(a,A));k<=band(Math.max(a,A));k++){
+      const near=[],reach=width/2+10
+      if(width)for(let k=band(Math.min(a,A)-reach);k<=band(Math.max(a,A)+reach);k++){
         for(const e of bands.get(k)??[])if(e.line!==line&&
           !(street===lowerHigh&&e.line===botanicRoads[1][0])&&
-          Math.max(e.a,e.a+e.da)+e.r+10>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-10<=Math.max(a,A)&&
-          Math.max(e.b,e.b+e.db)+e.r+10>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-10<=Math.max(b,B)&&!near.includes(e))near.push(e)
+          Math.max(e.a,e.a+e.da)+e.r+reach>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-reach<=Math.max(a,A)&&
+          Math.max(e.b,e.b+e.db)+e.r+reach>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-reach<=Math.max(b,B)&&!near.includes(e))near.push(e)
       }
       function strip(offset,y,h,startWidth,col,rail=false,endOffset=offset,endWidth=startWidth,side=0){
         const x=a+offset*offsets[i-1][0],z=b+offset*offsets[i-1][1]
@@ -333,22 +377,22 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
           const span=startWidth+t*(endWidth-startWidth)
           if(!rail)for(const e of near){
             const u=x+t*dx-e.a,v=z+t*dz-e.b
-            // Profiled streets have square ends, not a round cap across
-            // the next street (especially visible at wide forks).
-            const along=(u*e.da+v*e.db)/e.length2
-            if(e.square&&(along<0||along>1))continue
-            const f=Math.max(0,Math.min(1,along))
-            if((u-f*e.da)**2+(v-f*e.db)**2>(e.r+(step+span)/2)**2)continue
+            const f=Math.max(0,Math.min(1,(u*e.da+v*e.db)/e.length2))
+            if((u-f*e.da)**2+(v-f*e.db)**2>(e.r*1.2+(step+span)/2)**2)continue
             if(e.r<1.65){crossover=true;continue}
             for(const across of [-span/2,0,span/2]){
-              const du=u-across*dz/len,dv=v+across*dx/len
-              const at=Math.max(0,Math.min(1,(du*e.da+dv*e.db)/e.length2))
-              const U=du-at*e.da,V=dv-at*e.db,distance=Math.hypot(U,V)
-              const gap=distance-e.start-at*e.change
-              const slope=distance?(U*dx+V*dz)/(len*distance):0
-              if(slope>.01)start=Math.max(start,-gap/slope)
-              else if(slope<-.01)end=Math.min(end,-gap/slope)
-              else if(gap<0)end=start
+              const X=x+t*dx-across*dz/len,Z=z+t*dz+across*dx/len
+              let lo=start,hi=end
+              for(const {u,v,nx,nz} of e.faces){
+                const gap=(X-u)*nx+(Z-v)*nz,slope=(dx*nx+dz*nz)/len
+                if(slope>1e-6)lo=Math.max(lo,-gap/slope)
+                else if(slope< -1e-6)hi=Math.min(hi,-gap/slope)
+                else if(gap<0)hi=lo
+                if(hi<=lo)break
+              }
+              if(hi<=lo)continue
+              if(lo-start>end-hi)end=lo
+              else start=hi
             }
             if(end-start<.12)break
           }
@@ -356,8 +400,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
           if(length<.12)continue
           t+=(start+end)/(2*len)
           const half=(length+(rail?.025:-.013))*.5
-          const u=x+t*dx,v=z+t*dz,w=startWidth+t*(endWidth-startWidth)
-          const [X,Z]=world(u,v)
+          const u=x+t*dx,v=z+t*dz,full=startWidth+t*(endWidth-startWidth)
+          let [X,Z]=world(u,v)
+          const w=side?limit(X,Z,cos,sin,full,side):full
+          if(w<.05&&!rail)continue
+          X+=side*sin*(w-full)/2
+          Z+=side*cos*(w-full)/2
           if(!rail&&w>.2){
             recordFlag?.(X,Z,turn,half*2,w,side,line)
             indexFlag(index,X,Z,cos,sin,length/2,w/2,side)

@@ -3,10 +3,17 @@ import {profiledStreet} from './streetProfile.js'
 // NLS OS 25-inch north inset, SP 511 068. Use the outside kerbs across
 // St Giles, before the war memorial. Carry both arms into the open apron
 // so the through line can turn west while Banbury follows Black Hall.
+// Oxford History, St Giles looking north (1905), snow (1908) and
+// cabstand (1910). One open carriageway from Balliol to the fork.
+// Interpolate under lettering and at the cab stand. Allow for projecting
+// bays at the Lamb & Flag and the setback opposite Wellington Place.
 export const gilesAvenue=profiledStreet([
-  [197.7,-190,48,4,3.3],[192.8,-211,51,3.5,3.8],[190.2,-220,53,3,3.7],
-  [187.8,-240,54.3,3.6,4.3],[185.2,-260,54.4,3.6,3.3],
-  [180.7,-280,53,3.1,3.4],[175.5,-300,49.6,3,2.6],[169.5,-320,49.1,3.2,2.9],
+  [235,-40.8,37.6,2.24,2.25],[232.5,-55,36.7,3.25,2.8],[229.6,-70,35.4,3.35,2.8],
+  [226.2,-85,37.6,2.9,2.95],[222.6,-102,39.8,2.95,3.45],[218.4,-122,37.9,2.8,3.1],
+  [212,-144,39.8,3,3.5],[205.8,-167.2,42,3,4.2],[197.7,-190,48,4,3.3],
+  [192.8,-211,50.3,3.5,2.85],[190.2,-220,52,3,3],
+  [186.5,-240,52.1,3.6,2.95],[183,-260,52,3.6,3.1],
+  [179.3,-280,49.8,3.1,3],[174.8,-300,47.7,3,2.55],[169.5,-320,49.1,3.2,2.9],
   [158,-362,55.3,2.7,2.7]
 ],true)
 
@@ -32,7 +39,7 @@ export const woodstock=profiledStreet([
 ],true)
 
 export const banbury=profiledStreet([
-  [161,-351,13,2.4,2.8],[177.8,-364,16.2,2.5,3],[176.7,-382,13.2,2.4,2.9],
+  [161,-351,13,2.4,2.8],[177.8,-364,16.2,2.5,3],[176.7,-382,13.2,2.4,2.4],
   [175.4,-402,10.5,2.3,2.2],[174.6,-422,9.6,2.2,1.9],[174.3,-442,10.1,2.2,1.9],
   [173.7,-462,10.4,2.1,2.2],[172.6,-485,9.3,1.85,2.25],[169.4,-502,8.2,1.7,2],
   [166,-522,8.3,1.85,2.1],[163.9,-542,8.8,2.9,2.7],[162.1,-562,9.4,3.4,2.4],
@@ -101,7 +108,8 @@ export const gilesRoads=[gilesAvenue,woodstock,banbury,parks,museumRoad,
   // Eagle & Child Yard and Drewett’s Yard were separate blind entries.
   [[[72.3,-184.1],[60.4,-216.5],[46.2,-251.2]],3.68,true],
   [[[178,-274],[149.6,-265],[126.4,-257.8],[116,-254.1],[97,-246.3],[81.5,-239.94]],2.91,true],
-  [[[152,-256.7],[145.3,-255.4],[136,-252.1],[126,-244.5],[119,-241.9],[86,-229.6]],1.12,true],
+  // Continue the foot passage over the flags to the west kerb.
+  [[[156,-257.45],[152,-256.7],[145.3,-255.4],[136,-252.1],[126,-244.5],[119,-241.9],[86,-229.6]],1.12,true],
   [[[168,-242],[154.5,-239.78],[143,-237.72],[122,-240.4],[119,-241.9]],1.35,true],
   [[[122,-410],[107.9,-405.9],[97.4,-406.1],[91.8,-404.8],[79,-399.79]],1.19,true],
   // OS 25-inch north inset. The northern dotted line on Keble Road is

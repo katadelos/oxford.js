@@ -36,11 +36,12 @@ import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {stationDrive} from '../survey/canalSurvey.js'
 import {world,angle,aldatesLine,broad,newWalk,aldatesWalk} from '../survey/southRoads.js'
-import {crossingRoad,lane,path,pavement,journey,roundPoints} from './routes.js'
+import {streets as surveyedStreets} from '../survey/plan.js'
+import {crossingRoad,lane,path,pavement,journey,roundPoints,streetJourneys} from './routes.js'
 import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
-export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=false) {
+export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,localWindrush=false) {
   const destinations=visits(free,elevation)
   function addDoors(builder){destinations.add(buildingDoors(builder))}
   addDoors(s)
@@ -70,8 +71,19 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   function walkers(line,offset,count){
     populate([lane(line,offset),lane(line,-offset)],count,false,offset>=.5)
   }
+  const walked=new Set()
   function streetWalkers([line],count){
-    for(const paths of footways.get(line))populate(paths,count/paths.length,true,true)
+    walked.add(line)
+    const sides=footways.get(line)
+    for(const paths of sides)populate(paths,count/paths.length,true,true)
+    sharedWalks(sides,count)
+  }
+  function sharedWalks(sides,count){
+    for(const points of streetJourneys(sides,count,carts.walkable,onFootway)){
+      const route=pavement(points,free,onFootway,kerb)
+      const place=(people.length*.75487766)%1
+      person(...points[0],0,false,route,place)
+    }
   }
   function populate(paths,count,paved,groups,market=false){
     for(const [index,points] of paths.entries()){
@@ -111,7 +123,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       person(x,z,h)
       person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
     }
-    for(const i of [1,3,4,5,13,14,20])streetWalkers(northRoads[i],2)
+    for(const i of [1,3,4,5,13,14,16])streetWalkers(northRoads[i],2)
     for(const road of gilesRoads.slice(0,5))streetWalkers(road,2)
     for(const road of crossStreets)streetWalkers(road,1)
     for(const road of eastStreets)streetWalkers(road,road[1]>9?4:2)
@@ -140,12 +152,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     for(const road of castleRoads.slice(-2))streetWalkers(road,2)
     walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
     for(const road of estateStreets)streetWalkers(road,.55)
-    // Local foot traffic shares the quiet island carriageways. Keep
-    // Botley Road walkers on its kerbs and take the narrow F.B. singly.
-    for(const road of [bridgeStreet,eastStreet,westStreet]){
-      streetWalkers(road,.74)
-      populate([lane(road[0],1.08)],.46,false,false)
-    }
+    for(const road of [bridgeStreet,eastStreet,westStreet])streetWalkers(road,.94)
+    // Keep the narrow F.B. single file.
     streetWalkers(botley,.55)
     populate([lane([[-767,297.7],[-735,296],[-710,294.8],[-700,294.4],[-699,300]],-.74)],.8,false,false)
     populate([lane([[-726,277.6],[-716.6,276.86],[-713.2,276.55],[-713,277.3],
@@ -162,7 +170,8 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       const [kerb,width]=aldatesWalk(z,side)
       return side*(kerb+.17+Math.min(1.4,width/2))
     }))
-    populate(walks,2,false,true)
+    populate(walks,2,true,true)
+    sharedWalks(walks.map(walk=>[walk]),2)
     for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
     walkers([[20,2259],[3,2278]],1.2,1)
     walkers([[-65,2382],[-43,2404]],1.46,1)
@@ -185,6 +194,12 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     streetWalkers(banburyExtension,.86)
     streetWalkers(woodstockNorth,.45)
     for(const road of [lonsdale,portland,...centreRoads])if(road[3])streetWalkers(road,.54)
+    // Quieter residential streets share the same pavement and crossing rules.
+    for(const street of surveyedStreets){
+      const [line,width,stone]=street,[a,b]=line[0]
+      if(!stone||width<4.5||walked.has(line)||!footways.has(line)||Math.hypot(a-333,b-323)>3400)continue
+      sharedWalks(footways.get(line),.52)
+    }
   }
   // Walk out on one verge, turning onto the other beyond the cart
   // rounds. Find both stop lines on the actual walking route. Sandy
@@ -278,12 +293,12 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       ...character(people.length+i),passenger:true
     }))
   }
-  population(!localWindrush)
   const play=matches(batches,air,elevation)
   const afloat=punts(group,batches)
   const photograph=taunt(batches,elevation,air)
   const pedestrians=crowd(group,elevation,shade,air)
-  const carts=traffic(batches,elevation,pedestrians)
+  const carts=traffic(batches,elevation,pedestrians,streetClear,onFootway,localWindrush)
+  population(!localWindrush)
   const passes=passing(kerb,onFootway,free,carts)
   const small={geometry:new THREE.SphereGeometry(1,6,4)}
   batches[0].small=small
@@ -308,6 +323,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   function addOxfordPeople(){
     if(!localWindrush)return
     localWindrush=false
+    carts.addOxfordTraffic()
     population(true)
   }
   // Like the contact shadows, the hire marker follows a rigid axle
@@ -340,7 +356,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
   function roomFor(p,x,z){
     if(flyer&&(x-flyer.x)**2+(z-flyer.z)**2<1.95**2)return false
     if(p.onPaving&&!onFootway(x,z,.1)&&!(p.passing?.road&&carts.clear(x,z,.8)))return false
-    return free(x,z)
+    return free(x,z)&&(p.onPaving||carts.clear(x,z,0))
   }
   // Keep each companion's place along the path, even while facing back
   // the other way. In single file they follow the bend around a corner.
@@ -470,6 +486,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       if(Math.abs(shift)>Math.abs(side))side=shift
     }
     if(p.passing)side=p.passing.shift
+    if(!p.onPaving)side=carts.sidestep(p)||side
     if(flyer){
       const dx=flyer.x-p.baseX,dz=flyer.z-p.baseZ
       const ahead=dx*s+dz*c,across=dx*c-dz*s
@@ -501,7 +518,7 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
       x=p.baseX+dx*p.limit/d
       z=p.baseZ+dz*p.limit/d
     }
-    if(clear||roomFor(p,x,z)){p.x=x;p.z=z;return true}
+    if(clear&&p.onPaving||roomFor(p,x,z)){p.x=x;p.z=z;return true}
     return false
   }
   const detours=[.48,-.48,.98,-.98,1.48,-1.48]
@@ -509,6 +526,10 @@ export function life(s,elevation,free,air,footways,onFootway,kerb,localWindrush=
     for(const p of near)if(p.route&&!p.visit){
       p.goalX=p.x;p.goalZ=p.z
       p.limit=p.tracked?dt*(leader(p).pace+.55):Infinity
+      if(!p.tracked||!p.onPaving&&leader(p).speed<.45){
+        const gap=carts.besideTeam(p)
+        if(gap&&move(p,...gap))continue
+      }
       // A shop return or rail can occupy the whole walkable strip.
       // Wait on the flags until there is also room past the obstruction.
       if(p.tracked&&p.bypass&&onFootway(p.baseX,p.baseZ)&&

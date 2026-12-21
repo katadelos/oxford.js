@@ -2,7 +2,7 @@ import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
 import {towerHill} from './towerHill.js'
-import {recordFlag} from '../../survey/streetProfile.js'
+import {layFlag} from '../../survey/streetProfile.js'
 import {aldatesLine,angle,world,aldatesWalk} from '../../survey/southRoads.js'
 // Coordinates in the Oxford survey frame. The Town Hall, St Aldate's tower
 // and the college ranges use EA surface heights above the adjacent terrain.
@@ -20,10 +20,8 @@ export function aldates(s,deck) {
         const [kerb,width]=aldatesWalk(v,d)
         const start=kerb+.17
         const slab=(off,h,w,len,col)=>s.box(u+d*off*Math.cos(a),h/2-.025,v-d*off*Math.sin(a),w,h,len,col,a)
-        if(recordFlag){
-          const off=d*(start+width/2)
-          recordFlag(...world(u+off*Math.cos(a),v-off*Math.sin(a)),a-angle-Math.PI/2,L/N-.019,width,-d,aldatesLine)
-        }
+        const off=d*(start+width/2)
+        layFlag(...world(u+off*Math.cos(a),v-off*Math.sin(a)),a-angle-Math.PI/2,L/N-.019,width,-d,aldatesLine)
         const flags=Math.ceil(width/1.28)
         for(let k=0;k<flags;k++)slab(start+(k+.5)*width/flags,.156,width/flags-.014,L/N-.019,['#afa591','#b1a792','#a89e8b','#b5aa95'][(i+j+3*k)%4])
         slab(kerb,.178,.305,L/N-.013,'#98907e')

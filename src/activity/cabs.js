@@ -1,10 +1,9 @@
 import {MathUtils} from 'three'
-import {broadShelter} from '../survey/castleSurvey.js'
+import {drivingLine} from './carriageways.js'
 import {world} from '../survey/southRoads.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
 import {path} from './routes.js'
-import {cabRoads} from './cabRoads.js'
-import {atGate,atRank,body,clearStart,gateLane,track} from './vehicleSpacing.js'
+import {atGate,body,clearStart,gateLane,track} from './vehicleSpacing.js'
 import {cabTypes} from './cart.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -14,30 +13,16 @@ const ranks=[
   ['Folly Bridge',414,890],['Carfax',333,323]
 ].map(([name,a,b])=>{const [x,z]=world(a,b);return {name,x,z}})
 
-const lanes=crossings.filter(p=>!p.foot).map(gate=>({
-  gate,approaches:gate.road.map(([a,b])=>world(a,b))
-}))
+const lanes=crossings.filter(p=>!p.foot)
 
-// Keep left, tapering to the centre on narrow streets. The last few
-// metres carry the horse beyond the rear axle's stopping point.
-function drive(line,origin){
-  const points=[]
-  let distance=0
-  for(let i=0;i<line.length;i++){
-    const [x,z,width]=line[i],[a,b]=line[Math.max(0,i-1)],[c,d]=line[Math.min(line.length-1,i+1)]
-    if(i)distance+=Math.hypot(x-a,z-b)
-    // On the rural approaches, allow a laden cart to pass us. A
-    // centreline stop at a road bend can otherwise block both teams.
-    const local=width<6&&lanes.some(({approaches})=>
-      approaches.some(([u,v])=>(x-u)**2+(z-v)**2<12**2))
-    const lane=atRank(x,z)?broadShelter.lane:1.82
-    const shift=clamp(width*.5-1.63,local?1.32:0,lane)/Math.max(.01,Math.hypot(c-a,d-b))
-    points.push([x+(d-b)*shift,z-(c-a)*shift])
-  }
-  if(distance<5)return
+// Use the same available width as the local rounds. Approach the
+// caller's kerb and preserve the actual departure point on wide streets.
+function drive(line,clear,origin,destination,seed){
+  if(path(line).length<5)return
+  const points=drivingLine(line,clear,origin,destination,seed)
   // Follow the planks from post to post even when the graph rounds a
   // bend over the rails. Retain the original pickup and destination.
-  for(const {gate:p} of lanes){
+  for(const p of lanes){
     const end=p.reach+2.5
     const inside=([x,z])=>{
       if(Math.abs(x-p.x)>end+6||Math.abs(z-p.z)>end+6)return false
@@ -86,10 +71,7 @@ function drive(line,origin){
   return path(points)
 }
 
-export function cabService(carts,models,elevation){
-  // Traffic also consults the junction graph for passing manoeuvres.
-  // Prepare it with the rounds before either can block a camera frame.
-  const roads=cabRoads()
+export function cabService(carts,models,elevation,roads,drivable){
   let source,state='idle',blocked=0,end=0,view=false,goal,regular,scheduled
   const vehicle={active:false}
   const trip=(from,to,driver=vehicle)=>roads.trip(from,to,carts,driver)
@@ -138,17 +120,20 @@ export function cabService(carts,models,elevation){
     }
     return best
   }
-  // For a street without a passing service, take an off-stage cab of
-  // the requested type and bring it in along the last leg from a rank.
+  // For a street without a passing service, bring an off-stage cab
+  // towards the caller on their side of the street or from a rank.
   // The whole team must be outside the camera or beyond the draw range.
   function dispatch(fleet,eye,stop,visible){
     const c=fleet.find(c=>!c.parked&&(!c.body||length(c.body,eye)>160))
     if(!c)return
     let best
-    for(const rank of ranks){
+    const u=Math.sin(stop.heading),v=Math.cos(stop.heading)
+    const reach=(eye.x-stop.x)*v-(eye.z-stop.z)*u<0?170:-170
+    const approach={x:stop.x+reach*u,z:stop.z+reach*v}
+    for(const rank of [approach,...ranks]){
       if(length(rank,stop)<90)continue
       const from=roads.nearest(rank.x,rank.z)
-      const route=drive(trip(from,stop))
+      const route=drive(trip(from,stop),drivable,null,eye,c.driver.id)
       if(!route)continue
       const last=route.length-5
       for(let run=30;run<=last&&(!best||run<best.run);run+=4){
@@ -198,11 +183,11 @@ export function cabService(carts,models,elevation){
     start.heading=Math.atan2(front.x-start.x,front.z-start.z)
     const from=roads.nearest(start.x,start.z),to=roads.nearest(point.x,point.z)
     const points=trip(from,to)
-    const route=drive(points,start)
+    const route=drive(points,drivable,start,point,vehicle.driver.id)
     if(!route)return null
     const stop=safeEnd(route)
     if(!stop)return null
-    const walk=Math.round(length(stop<route.length-5?route.at(stop):to,point))
+    const walk=Math.round(length(route.at(stop),point))
     return {name:point.name,route,length:stop,start:0,walk,points,to,point}
   }
   // Look for queues a few streets ahead. Each slow team counts once,
@@ -233,7 +218,7 @@ export function cabService(carts,models,elevation){
     p.heading=Math.atan2(c.body.u,c.body.v)
     const from=roads.nearest(p.x,p.z),to=rejoin?roads.nearest(target.x,target.z):goal.to
     const points=trip(from,to,c)
-    let route=drive(points,p)
+    let route=drive(points,drivable,p,rejoin?target:goal.point,c.driver.id)
     if(!route||route.length-5+delay(c,route.at,route.length-5)+8>=range+cost)return
     // A diversion must branch ahead, with no U-turn or sideways jump.
     for(const d of [4,7,10])if(length(route.at(d),ahead(d))>1)return
@@ -358,7 +343,7 @@ export function cabService(carts,models,elevation){
         const stop=source.route.at((source.start+source.travel)%source.route.length)
         const u=Math.sin(stop.heading),v=Math.cos(stop.heading)
         const from=roads.nearest(p.x,p.z),to=roads.nearest(stop.x-9*u,stop.z-9*v)
-        const approach=drive(trip(from,to),p)
+        const approach=drive(trip(from,to),drivable,p,stop,source.driver.id)
         const line=[]
         for(let d=0;d<finish;d+=.5){
           const q=at(vehicle.travel+d)
@@ -390,7 +375,7 @@ export function cabService(carts,models,elevation){
     scheduled=goal=regular=null
     view=false
   }
-  return {vehicle,pickup,rank,hail,arrive,leave,pose,plan,book,
+  return {vehicle,drivable,pickup,rank,hail,arrive,leave,pose,plan,book,
     get name(){return cabTypes[vehicle.kind].name},
     get seat(){return cabTypes[vehicle.kind].seat},
     get state(){return state},get busy(){return state!=='idle'},

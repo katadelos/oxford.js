@@ -121,6 +121,9 @@ function house(f,w,d,i,kind,h,r,dormer){
   }
   if(!small){
     const span=w/2+Math.abs(door)-.86
+    // The railed basement areas project over a metre beyond the
+    // masonry. Keep the approach to each front door open between them.
+    f.block(-doorSide*(w-span)/2,.56,span,1.12,false)
     railing(f,-doorSide*(w-span)/2,.09,1.09,span,.89)
     f.box(-doorSide*(w-span)/2,.055,1.09,span,.21,.2,stone)
   }

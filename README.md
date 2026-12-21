@@ -115,7 +115,7 @@ Priority combines discrepancy (45 points), dash strength (20), length (20) and p
 
 ## Street life and sound
 
-Try **Cornmarket** or **Broad Street** at midday for horse-drawn carts and passing shoppers. Six carriage routes serve the centre and run out towards the station, Cowley Road, Woodstock Road and New Hinksey. Pedestrians walk alone, in pairs and in threes. They slow down behind other walkers and make room to pass. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
+Try **St Giles** at midday to see carriages spread out across the avenue and pedestrians cut diagonally between the two pavements. Local drivers choose new turns around Oxford, favouring quieter streets between the regular through routes. Pedestrians walk alone, in pairs and in threes. They make room to pass, step out along the road and wait for gaps between teams. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
 
 Choose **Cricket at Balliol** for a view from beside the wicket. Matches also take place at Merton, New College, Worcester, Christ Church, Brasenose and University Parks. Play runs from **Morning** through **Afternoon** in **Clear**, **Scattered** or **Overcast** weather.
 
@@ -135,7 +135,7 @@ Choose **Broad Street cab rank**, **St Giles cab rank** or **Station cab rank** 
 
 Use **Give directions** to search for a place or tap the map. Check the route and choose **Drive here**. For places away from a road the map shows the approximate distance from the drop-off point. **Take a drive** takes a passing carriage around its regular circuit, or a dispatched cab across town to another rank. Drag to look around, use **C** for the outside view and choose **Alight** or press **Esc** at any time. The cab returns to its rank or rejoins its round.
 
-Drivers keep left and can overtake on the right when the road is wide and straight enough, with room to pass and return before oncoming traffic arrives. They take queues into account when choosing a route and can divert during a journey. In **Walk**, leave space for horses and carriages. Drivers stop if you step into their path.
+Drivers generally keep left, spreading out where the kerbs widen. They steer around trees and cab stands and can pass on either side when there is room to pull back in. They take queues into account when choosing a route and can divert during a journey. In **Walk**, leave space for horses and carriages. Drivers stop if you step into their path.
 
 The carriage designs draw on [High Street in 1905](https://www.oxfordhistory.org.uk/high/history/transport_1905.html) and the [National Trust Carriage Museum guide](https://www.devonmuseums.net/includes/documents/The%20National%20Trust%20Carriage%20Museum%20Guide.pdf). The stands follow accounts of the [Broad Street cabmen’s shelter](https://www.oxfordhistory.org.uk/broad/history/cabmen_shelter.html) and [Jesse Barguss’s cabs in St Giles and at the station](https://www.oxfordhistory.org.uk/stsepulchre/burials/barguss_jesse_eliza.html). Exact stopping positions, routes and availability of private carriages for hire are illustrative.
 

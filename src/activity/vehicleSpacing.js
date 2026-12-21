@@ -14,7 +14,7 @@ export function atRank(x,z){
 // Cover the two wheels, shafts and horse separately so opposing horses
 // can pass in a narrower gap than the coachwork.
 const offsets=[-.48,.5,1.38,2.36,3.25,4.08]
-const radii=[1.12,1.17,1.08,.75,.68,.56]
+const radii=[1.07,1.09,1.06,.75,.68,.56]
 
 // Follow the same lateral curve with both axles and the horse. Oxford
 // keeps left, so the offside lies along the right normal (-v,u).
@@ -59,7 +59,8 @@ function overlap(a,b){
   return false
 }
 
-function occupied(team,others){
+function occupied(team,others,people){
+  if(people)for(const p of people)if(!clearOfCab(team,p.x,p.z))return true
   for(let i=0;i<others.length;i++)if(overlap(team,others[i]))return true
   return false
 }
@@ -114,51 +115,134 @@ export function clearStart(carts,cart,eye){
   const entry=body(cart)
   if(atGate(entry)?.stopping)return false
   if(eye&&!clearOfCab(entry,eye.x,eye.z))return false
-  return !carts.some(c=>c!==cart&&c.body&&!c.away&&overlap(entry,c.body))
+  const rolling=cart.speed&&!cart.parked&&!cart.home&&!cart.active
+  return !carts.some(c=>{
+    if(c===cart||!c.body||c.away)return false
+    if(rolling&&(entry.x-c.body.x)**2+(entry.z-c.body.z)**2<7**2)return true
+    return overlap(entry,c.body)
+  })
 }
 
-// Only pass a slower team on a straight where we can see all the way
-// back into our own lane. Include acceleration and the lead horse's
-// maximum pace, even if it is momentarily slowed by traffic.
+// Try a swept path, not an empty rectangle around the entire queue.
+// A parallel team can be alongside during a pass. On a broad street a
+// driver boxed in on the right can also go round on the kerb side.
 function tryPass(c,lead,gap,active,cabs,eye,remaining){
   const {x,z,u,v}=c.body
-  const speed=Math.min(4.3,c.speed+1.35)
+  const speed=Math.min(4.3,c.speed+1.28)
+  const slower=lead.parked?0:lead.pace<.25?.6:lead.speed
   const delay=(speed-c.pace)**2/(2*1.16)
-  const seconds=(gap+7+delay)/(speed-lead.speed)+9/speed
-  const span=Math.ceil(seconds*speed-delay)
-  if(span>72||span+6>remaining)return
-  const shift=3.15+(lead.body.z-z)*u-(lead.body.x-x)*v
-  const side=(a,b)=>(b-z)*u-(a-x)*v
-  const ahead=(a,b)=>(a-x)*u+(b-z)*v
-  // Check both kerbs, including pinch points, and reject bends or a
-  // side turning where the surveyed carriageway changes direction.
-  for(let d=0;d<=span+5;d+=3){
-    const p=track(c,d),road=cabs.pickup(p)
-    if(!road||Math.abs(side(p.x,p.z))>1.1||Math.abs(u*Math.sin(road.heading)+v*Math.cos(road.heading))<.97)return
-    if(atRank(p.x,p.z)||atGate(body(c,d)))return
-    const across=side(road.x,road.z)-side(p.x,p.z)
-    if(Math.max(across,shift-across)+1.3>road.width/2)return
-  }
-  if(eye&&ahead(eye.x,eye.z)>0&&ahead(eye.x,eye.z)<span+7&&Math.abs(side(eye.x,eye.z))<shift+2)return
-  // Sweep oncoming and crossing traffic for the whole manoeuvre plus
-  // a guard interval. Leave the merge space vacant as well.
-  for(const other of active){
-    if(other===c||other===lead)continue
-    const b=other.body,reach=(seconds+2)*(other.overtake?.speed??other.speed)
-    const a=ahead(b.x,b.z),s=side(b.x,b.z)
-    if(a< -reach-6||a>span+reach+8||s< -reach-3||s>shift+reach+3)continue
-    const alignment=u*b.u+v*b.v
-    if(a< -7&&alignment>.9&&!other.overtake)continue
-    // A team ahead leaving room for the merge can continue on its
-    // round. Allow for a slower pace before counting on that space.
-    if(alignment>.98&&a>gap+9&&a+seconds*other.pace*.75>span+9&&
-        other.route===c.route&&!other.overtake)continue
-    for(let d=0;d<=reach;d+=2){
-      const p=track(other,d),f=ahead(p.x,p.z),l=side(p.x,p.z)
-      if(f> -6&&f<span+8&&l> -2.8&&l<shift+2.8)return
+  const span=Math.ceil((gap+8+delay)*speed/(speed-slower)+9)
+  if(span>72||span+6>remaining||speed<=slower)return
+  const across=(lead.body.z-z)*u-(lead.body.x-x)*v
+  const traffic=active.filter(o=>o!==c&&Math.abs(o.body.x-x)<2*span+16&&Math.abs(o.body.z-z)<2*span+16)
+  const probe={},future={}
+  for(const side of [1,-1]){
+    const shift=across+side*3.12
+    if(Math.abs(shift)>4.6)continue
+    c.overtake={start:c.travel,span,shift,u,v,speed}
+    let valid=true
+    for(let d=1;valid&&d<=span+3;d++){
+      const p=body(c,d,probe),road=cabs.pickup(p)
+      if(!road||u*p.u+v*p.v<.72||atGate(p)||eye&&!clearOfCab(p,eye.x,eye.z)||
+        Math.hypot(road.x-p.x,road.z-p.z)+1.25>road.width/2||
+        !cabs.drivable(p.x,p.z)||!cabs.drivable(p.x-v,p.z+u)||!cabs.drivable(p.x+v,p.z-u)){
+        valid=false
+        break
+      }
+      const seconds=(d+delay)/speed
+      for(const o of traffic){
+        const run=seconds*o.pace
+        if(Math.abs(o.body.x-p.x)>run+9||Math.abs(o.body.z-p.z)>run+9)continue
+        // A driver can slow down or stop while we are passing. Keep
+        // the opposing path clear even if either team reaches it late.
+        if(u*o.body.u+v*o.body.v<-.65){
+          const dx=o.body.x-p.x,dz=o.body.z-p.z
+          if(Math.abs(dx*v-dz*u)<3.1&&dx*u+dz*v> -6){valid=false;break}
+        }
+        if(overlap(p,body(o,run,future))||run>1&&overlap(p,body(o,run-1,future))){
+          valid=false
+          break
+        }
+      }
     }
+    if(valid)return
+    c.overtake=null
   }
-  c.overtake={start:c.travel,span,shift,u,v,speed}
+}
+
+// Compare both drivers on the same axis. In a merge each horse can
+// see the other as being ahead when measured on its own heading.
+function yields(a,b){
+  if(a.yieldTo===b)return true
+  if(b.yieldTo===a)return false
+  const p=a.body,q=b.body
+  if(p.u*q.u+p.v*q.v>.65){
+    const lead=(q.x-p.x)*(p.u+q.u)+(q.z-p.z)*(p.v+q.v)
+    if(Math.abs(lead)>.2)return lead>0
+  }
+  return a.driver.id>b.driver.id
+}
+
+// Resolve a crossing before the two horses meet. If one team already
+// occupies the other's path, let it clear first. Otherwise agree a
+// stable priority for the pair, including turns across opposing traffic.
+function giveWay(c,other,nearby){
+  const a=c.body,b=other.body,dx=b.x-a.x,dz=b.z-a.z
+  const along=dx*a.u+dz*a.v
+  if(along< -4||dx*b.u+dz*b.v>5)return
+  const p=c.sweep??={},q=other.sweep??={}
+  // The tail of a queue must not reserve the junction ahead of its
+  // leader. Otherwise a crossing cart can end up waiting for both.
+  if(other.waited>.6){
+    const next=body(other,.6,q)
+    if(other.neighbours.some(o=>o!==c&&o!==other&&overlap(next,o.body)))return
+  }
+  let blocked=false
+  for(let d=.8;d<=11;d+=.8){
+    if(c.yieldTo!==other&&overlap(body(other,d,q),a))return
+    if(overlap(body(c,d,p),b))blocked=true
+  }
+  if(!blocked&&!yields(c,other))return
+  const samples=other.ahead??=[]
+  for(let i=0;i<13;i++)nearby.push(samples[i]=body(other,(i+1)*.8,samples[i]))
+}
+
+// Two teams may already be committed when the street fills or a cab
+// pulls out. Back the yielding team just far enough to open the crossing.
+// Keep the horse, axle and clock on the same curve throughout.
+function makeRoom(c,eye,dt){
+  const a=c.body,probe=c.probe??={}
+  if(c.home||c.overtake||atGate(a))return false
+  for(const other of c.neighbours){
+    const b=other.body
+    if(other===c||other.parked||other.pace>.05||(b.x-a.x)**2+(b.z-a.z)**2>10**2)continue
+    const dx=b.x-a.x,dz=b.z-a.z,along=dx*a.u+dz*a.v
+    if(along< -1)continue
+    if(!yields(c,other)&&!other.overtake)continue
+    // Only retreat if our present position obstructs their next steps.
+    let blocks=false
+    for(let d=.6;d<7;d+=.6)if(overlap(body(other,d,probe),a)){blocks=true;break}
+    if(!blocks)continue
+    const step=dt*.75,next=body(c,-step,probe)
+    if(c.retreat>=5||atGate(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
+      c.neighbours.some(q=>q!==c&&overlap(next,q.body))){
+      if(c.yieldTo===other){
+        c.yieldTo=null
+        other.yieldTo=c
+      }
+      return false
+    }
+    c.travel-=step
+    c.retreat=(c.retreat??0)+step
+    // Continue to give this team room while it starts moving, instead
+    // of immediately advancing back into the space we just vacated.
+    c.yieldTo=other
+    c.odometer-=step
+    c.body=next
+    c.probe=a
+    return true
+  }
+  return false
 }
 
 const homeDistance=c=>(c.backing?c.start:c.route.length-5)-c.travel
@@ -199,8 +283,10 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       Object.assign(c,c.home)
       c.home=null
       c.backing=false
-      c.body=null
-      c.pace=0
+      // A diversion meets its regular round axle-for-axle. Keep the
+      // occupied place in the queue, even if the next cart is close.
+      if(c.body)body(c,0,c.body)
+      if(c.parked)c.pace=0
     }
     if(hired?!c.active:c.away||!c.parked&&!c.home&&night&&i%3){
       c.body=null
@@ -208,6 +294,10 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(!hired&&!c.away)c.travel+=dt*c.speed
       continue
     }
+    // Alighting, a diversion or the night clock may have advanced a
+    // round beyond its start. Stay on it until the next actual turn.
+    if(c.renew&&!c.home&&!c.overtake&&c.start+c.travel>=c.route.length)
+      c.travel=(c.start+c.travel)%c.route.length-c.start
     if(c.body)active.push(c)
     else if(hired||c.parked||c.home)joining.unshift(c)
     else joining.push(c)
@@ -249,11 +339,12 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       const b=other.body
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
       nearby.push(b)
-      if(c.overtake||c.passWait||c.backing||!c.kind||c.pace<1.5||other.overtake||
-          other.parked||c.speed-other.speed<.32||u*b.u+v*b.v<.985)continue
+      if(!hired&&!c.home&&!other.parked&&other!==cabs.vehicle&&!other.home)giveWay(c,other,nearby)
+      if(c.overtake||c.passWait||c.backing||other.overtake||
+        !other.parked&&(c.speed-other.speed<.25&&other.pace>.25||u*b.u+v*b.v<.91))continue
       const gap=(b.x-x)*u+(b.z-z)*v
-      if(gap<7.25||gap>15||Math.abs((b.z-z)*u-(b.x-x)*v)>.8)continue
-      c.passWait=.7
+      if(gap<7||gap>15||Math.abs((b.z-z)*u-(b.x-x)*v)>1.65)continue
+      c.passWait=.85
       tryPass(c,other,gap,active,cabs,walking?eye:null,hired?cabs.remaining:c.home?homeDistance(c):Infinity)
     }
     // Do not swing into the path of a team already crossing our turn.
@@ -286,8 +377,8 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     // Only the accepted pose has to survive this sweep. Keep a second
     // pose per cart so look-ahead never moves the actual horse or wheels.
     const probe=c.probe??={}
-    if(nearby.length)for(let d=.6;d<=Math.min(5,room);d+=.6){
-      if(occupied(body(c,d,probe),nearby)){
+    if(nearby.length||c.people?.length)for(let d=.6;d<=Math.min(5,room);d+=.6){
+      if(occupied(body(c,d,probe),nearby,c.people)){
         room=d-.6
         break
       }
@@ -295,15 +386,36 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     const target=c.overtake?.speed??c.speed
     c.pace=Math.min(Math.max(target,c.pace-dt*1.8),c.pace+dt*1.16,Math.sqrt(3.6*room))
     const step=Math.min(room,c.pace*dt)
-    if(!step)continue
+    if(!step){
+      c.waited=(c.waited??0)+dt
+      if(!hired&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt)&&moved(c))indexTraffic(active)
+      continue
+    }
+    c.waited=0
     const next=body(c,step,probe)
-    if((walking&&!clearOfCab(next,eye.x,eye.z))||occupied(next,nearby))c.pace=0
+    if((walking&&!clearOfCab(next,eye.x,eye.z))||occupied(next,nearby,c.people))c.pace=0
     else{
       c.travel+=step
+      if(c.retreat){
+        c.retreat=Math.max(0,c.retreat-step)
+      }
+      if(c.yieldTo&&!c.retreat)c.yieldTo=null
       if(c.overtake&&c.travel>=c.overtake.start+c.overtake.span)c.overtake=null
       c.odometer+=step
       c.probe=c.body
       c.body=next
+      if(c.renew&&!c.home&&!c.overtake&&c.start+c.travel>=c.route.length){
+        const route=c.renew(),start=c.start+c.travel-c.route.length
+        const entry=body({route,start,travel:0})
+        if(Math.hypot(entry.x-next.x,entry.z-next.z)<.15&&
+          Math.hypot(entry.horse.x-next.horse.x,entry.horse.z-next.horse.z)<.25&&
+          !occupied(entry,nearby,c.people)&&(!walking||clearOfCab(entry,eye.x,eye.z))){
+          c.route=route
+          c.start=start
+          c.travel=0
+          c.body=entry
+        }
+      }
       if(moved(c))indexTraffic(active)
     }
   }

@@ -54,7 +54,10 @@ export function roundPoints(line,width,turnWidth=width){
     }
     return points
   }
-  const out=verge(1),back=verge(-1).reverse()
+  return circuit(verge(1),verge(-1).reverse())
+}
+
+export function circuit(out,back){
   function turn([x,z],[u,v]){
     const dx=(x-u)/2,dz=(z-v)/2,arc=[]
     for(let i=1;i<12;i++){
@@ -98,10 +101,65 @@ export function path(points){
   return {length,at,left,right,top,bottom}
 }
 
+// A journey starts and ends on the actual flags. Some people cut
+// diagonally between frontages, others take the near edge of the road
+// for a stretch. Match the two walks by survey section, even on bends.
+export function streetJourneys([left,right],density,clear,paved){
+  const a=left.at(-1),b=right[0]
+  const mid=a.map(([x,z],i)=>[(x+b[i][0])/2,(z+b[i][1])/2])
+  const length=[0],routes=[]
+  let broad=0
+  for(let i=1;i<mid.length;i++){
+    const d=Math.hypot(mid[i][0]-mid[i-1][0],mid[i][1]-mid[i-1][1])
+    length.push(length[i-1]+d)
+    broad+=d*Math.min(1,Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1])/38)
+  }
+  const total=length.at(-1)
+  if(total<28)return routes
+  let seed=Math.round(31*mid[0][0]+127*mid[0][1])
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const count=Math.round((total+1.65*broad)*Math.sqrt(density)/96)
+  function at(d,t){
+    let i=1
+    while(i<length.length-1&&length[i]<d)i++
+    const f=(d-length[i-1])/(length[i]-length[i-1])
+    return [0,1].map(k=>(1-t)*(a[i-1][k]*(1-f)+a[i][k]*f)+t*(b[i-1][k]*(1-f)+b[i][k]*f))
+  }
+  for(let j=0;j<count;j++)for(let attempt=0;attempt<5;attempt++){
+    const run=Math.min(total-3,26+random()*58)
+    const start=Math.max(1,Math.min(total-run-1,total*(j+random())/count-run/2))
+    const side=random()<.5?0:1,across=random()<.68
+    const from=start+run*(.12+random()*.23),to=start+run*(.65+random()*.23)
+    const [a,b]=at(from,0),[x,z]=at(from,1)
+    const width=Math.hypot(a-x,b-z)
+    if(width<3)continue
+    const depth=Math.min(.47,(2.5+random()*Math.min(7,width*.22))/width)
+    const point=d=>{
+      const t=across?smoothstep(d,from,to):depth*smoothstep(d,from,from+6)*(1-smoothstep(d,to-6,to))
+      return at(d,side?1-t:t)
+    }
+    // Leave room to turn at both ends, including the return journey
+    // when the walker approaches on the other side of the same path.
+    if(!paved(...point(start+1),.43)||!paved(...point(start+run-1),.43))continue
+    const points=[point(start)],n=Math.ceil(run/1.5)
+    let open=true
+    for(let i=1;i<=n&&open;i++){
+      const p=point(start+i*run/n),[x,z]=points.at(-1)
+      const dx=p[0]-x,dz=p[1]-z,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.45))
+      for(let k=0;k<=steps;k++)if(!clear(x+dx*k/steps,z+dz*k/steps)){open=false;break}
+      points.push(p)
+    }
+    if(!open)continue
+    routes.push(points)
+    break
+  }
+  return routes
+}
+
 // A little clearance for posts, walls and shop displays. Share the same
 // corrected pavement between walkers and only survey it near the camera.
 const shifts=[0,.18,-.18,.34,-.34,.5,-.5,.67,-.67,.85,-.85,1.05,-1.05,1.3,-1.3,1.6,-1.6,2,-2]
-const widths=[.14,.26,.38,.48]
+const widths=[.14,.26,.38,.48,.65,.82,1,1.24]
 export function pavement(points,free,onFootway,kerb){
   const route=path(points),cache=new Map()
   const count=Math.ceil(route.length/.52),stride=route.length/count
@@ -121,7 +179,7 @@ export function pavement(points,free,onFootway,kerb){
       if(outside&&edge&&side*edge<0)continue
       // A clear centre inside a row of obstacles can be a dead end.
       // Require shoulder room and a clear step either side of the sample.
-      const narrow=!free(x+.135*c,z-.135*s)||!free(x-.135*c,z+.135*s)
+      const narrow=!free(x+.23*c,z-.23*s)||!free(x-.23*c,z+.23*s)
       const corner=!free(x+.43*s,z+.43*c)||!free(x-.43*s,z-.43*c)
       const cost=Math.abs(side)+(outside?1.45:0)+(corner?4:0)+(narrow?3:0)
       if(cost<best){best=cost;shift=side}
@@ -135,7 +193,7 @@ export function pavement(points,free,onFootway,kerb){
       let width=0
       for(const d of widths){
         const x=p.x+sign*d*c,z=p.z-sign*d*s
-        if((paved&&!onFootway(x,z,.14))||!free(x,z))break
+        if((paved&&!onFootway(x,z,edge*sign<0?.66:.23))||!free(x,z)||!free(x+.16*sign*c,z-.16*sign*s))break
         width=d
       }
       p[sign<0?'left':'right']=width
@@ -184,7 +242,11 @@ export function journey(p,time,eye,out,skip){
   at.offset=0
   const turn=smoothstep(leg,period-1.25,period-.11)
   const direction=(back?-1:1)*(1-2*turn)
-  const side=direction*(direction<0?at.left??.38:at.right??.38)
+  // Keep a preference for one side while letting individuals drift
+  // within the available width on a long walk.
+  const room=direction<0?at.left:at.right
+  const bias=.28+.56*((p.id??0)*.618034%1)+.15*Math.sin(distance*.087+(p.id??0))
+  const side=direction*(room===undefined?.38:Math.min(room,.16+bias*room))
   const x=at.x+side*Math.cos(at.heading),z=at.z-side*Math.sin(at.heading)
   const paved=at.left!==undefined&&route.onFootway(at.x,at.z)
   const flag=paved&&route.onFootway(x,z,.12)
