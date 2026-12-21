@@ -11,11 +11,36 @@ const frame=[
   [.083,.105],[.093,.096],[.093,-.17]
 ]
 const bead=[[-.011,.001],[-.011,.036],[-.006,.043],[.006,.043],[.011,.036],[.011,.001]]
-const glass={inset:'#384954'},step={inset:'#a69a82'}
+const glass={inset:'#384954'},smoked={inset:'#29372a'},step={inset:'#a69a82'}
+
+// Rectangular Georgian fanlight on Turl Street. The outer scallops
+// follow the radial divisions, leaving the two spandrels glazed.
+function festoon(r,b,h,quad){
+  const rise=h*.96,span=r*.97
+  const wire=[[-.009,.003],[-.009,.038],[.009,.038],[.009,.003]]
+  const at=(a,f)=>[-span*Math.cos(a)*f,b+rise*Math.sin(a)*f]
+  const curve=(steps,point)=>Array.from({length:steps+1},(_,i)=>point(i/steps))
+  for(const f of [.17,.5,.56,.92,1]){
+    const path=curve(f<.6?18:36,t=>at(t*Math.PI,f))
+    section(path,f===1||f===.17?bead:wire,quad)
+  }
+  for(let i=0;i<10;i++){
+    const [x,y]=at(i*Math.PI/10,.17),[u,v]=at((i+1)*Math.PI/10,.17)
+    quad([x,b,.006],[u,b,.006],[u,v,.006],[x,y,.006])
+    const a=i*Math.PI/10
+    if(i)section([at(a,.17),at(a,1)],wire,quad)
+    section(curve(6,t=>at(a+t*Math.PI/10,1-.157*Math.sqrt(4*t*(1-t)))),wire,quad)
+  }
+  for(const k of [-1,1]){
+    const loop=curve(18,t=>[k*span*(.82+.147*Math.cos(t*2*Math.PI)),b+h*(.794+.168*Math.sin(t*2*Math.PI))])
+    section(loop,wire,quad)
+  }
+}
 
 export function doorcaseShape(kind){
   const square=kind.startsWith('square'),round=kind.startsWith('round')
-  const w=kind.endsWith('-wide')?2.33:1.2,h=round?.56:square?.36:2.4
+  const ornate=kind.startsWith('festoon')
+  const w=kind.endsWith('-wide')?2.33:1.2,h=ornate?.78:round?.56:square?.36:2.4
   const l=-w/2,r=w/2,b=-h/2,t=h/2
   const positions=[],indices=[]
   function quad(a,b,c,d){
@@ -42,6 +67,7 @@ export function doorcaseShape(kind){
     section(hub,bead,quad)
   }else{
     section([[l,b],[l,t],[r,t],[r,b]],frame,quad)
+    if(ornate)festoon(r,b,h,quad)
     if(square)for(const x of [-w/6,w/6])section([[x,b],[x,t]],bead,quad)
   }
   const shape=new T.BufferGeometry()
@@ -61,7 +87,7 @@ export function doorcase(s,{x,z,width,height,sill,trim,fanlight,fanHeight}){
   s.box(x,sill-.047,z-.023,width+.196,.084,.342,step)
   if(fanlight){
     const rail=height*.093/2.4,h=fanHeight-rail,y=head+rail+h/2
-    s.box(x,y,z-.014,width,h,.026,glass)
+    s.box(x,y,z-.014,width,h,.026,fanlight==='festoon'?smoked:glass)
     s.box(x,y,z,width,h,depth,{doorcase:fanlight+size,trim})
   }
 }

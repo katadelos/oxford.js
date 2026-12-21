@@ -6,11 +6,11 @@ export const facingDepth=.16
 // Allow a shallow glazing box, excluding the cut masonry facing.
 export const maxGlazingDepth=.121
 
-export function facade(s,w,top,base,material){
+export function facade(s,w,top,base,material,depth=facingDepth){
   const openings=[]
   const panel=typeof material==='function'?material:(...args)=>s.box(...args,material)
   s.beforeBatch(()=>{
-    panels(w,base,top,openings,(x,y,width,height)=>panel(x,y,-facingDepth/2,width,height,facingDepth))
+    panels(w,base,top,openings,(x,y,width,height)=>panel(x,y,-depth/2,width,height,depth))
   })
   return (x,y,width,height)=>{
     const left=x-width/2,right=x+width/2,bottom=y-height/2,head=y+height/2

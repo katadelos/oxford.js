@@ -480,8 +480,9 @@ export function northEnd(){
   ell.shop({id:ell.key('shop'),width:w,name:'ELLIOTT   •   BOOT MAKER',trade:'boots',tint:brown,entry:-1,awning:true})
   stack(ell,4.13,13.36,-5.31,3,brick)
   // Ship Street south, east of the jettied return.
-  for(const [a,b,A,B,h,d] of [[295.61,145.15,287.77,147.14,8.17,8.7],[306.82,142.43,295.61,145.15,10.54,10.43]]){
-    const f=house(run(a,b,A,B),a<300?'ship-street/return':'ship-street/east',h,d,stone,
+  {
+    const [a,b,A,B,h,d]=[295.61,145.15,287.77,147.14,8.17,8.7]
+    const f=house(run(a,b,A,B),'ship-street/return',h,d,stone,
       '26–28 Ship Street photograph, south side east of the return',{roof:{rise:3.11}})
     pitch(f,0,h,-d/2,f.w,d,3.11,slate,stone)
     for(let j=-1;j<=1;j++){

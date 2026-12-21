@@ -1,3 +1,4 @@
+import {exeterTurl} from './exeterTurl.js'
 import {bed} from '../landscape/cover.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
@@ -92,7 +93,6 @@ export function exeter(s){
       f.B(0,h+.09,0,len,.57,.48,ash)
       for(let j=0;j<bays;j++){
         const u=(j+.5-bays/2)*len/bays
-        if(k>0&&x===0&&m-u< -22)continue
         for(let l=0;l<3;l++){
           if(!l&&j%5===2&&k>0)f.doorway(u,.09,1.18)
           else f.window(u,2.03+l*3.46,j%4===1?2:3,l===2?1.61:2)
@@ -108,29 +108,8 @@ export function exeter(s){
       }
     }
   }
-  range(-40,-4,0,8.12,10.74,9)
-  range(4,27,0,8.12,10.74,6)
+  exeterTurl(b)
   range(-18,17,43,7.9,10.32,9)
-  // Turl west gate. Open vault with corner shafts and ribbed soffit.
-  for(const e of D){
-    box(0,9.1,e*3,8.88,19.36,2,ash);block(0,e*3,8.88,2)
-    box(0,16.74,e*4,8.9,.19,.45,pale)
-  }
-  box(0,12.11,0,8.88,13.34,4,ash)
-  for(const k of D){
-    const f=face(4.44*k,0,k*pi/2)
-    for(let i=0;i<=4;i++)f.arch(0,3.44,2,2,.11-i*1.067,.193,stone)
-    for(const h of [5.92,10.02,14.19,18.19])f.B(0,h,0,8.98,.2,.49,pale)
-    for(const e of D){
-      f.B(2.1*e,1.7,.071,.33,3.5,.48,pale)
-      f.B(2.39*e,1.66,.073,.22,3.36,.42,stone)
-      f.window(e*1.84,16.28,2,1.49)
-      box(e*1.13,1.72,k*1.87,2.26,3.53,.173,oak)
-    }
-    f.window(0,7.94,3,2.07);f.window(0,12.05,3,2.07)
-    crenels(f,8.91,18.81,6)
-    crenels(face(0,k*4,k>0?0:pi),8.88,18.81,6)
-  }
   // Medieval passage to the Fellows' Garden, beside the east range.
   for(const k of D){
     box(43,5.96,-20.57+k*1.95,7.91,12.84,1.23,dark)
@@ -164,7 +143,7 @@ export function exeter(s){
   const porch=face(16.42,14.73,pi)
   box(16.42,4.32,15.86,6.11,9.5,2.3,dark)
   block(16.42,15.86,6.12,2.3)
-  for(let j=0;j<7;j++)porch.B(0,.11+j*.203,1.05-j*.16,5.37,.228,2.35-j*.303,stone)
+  for(let j=0;j<7;j++)porch.B(0,.11+j*.203,.79-j*.123,5.37,.228,1.87-j*.263,stone)
   porch.doorway(0,1.41,2.34)
   for(const e of D){
     porch.B(2.3*e,4.72,.186,.56,8.77,.75,ash)

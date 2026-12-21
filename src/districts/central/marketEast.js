@@ -1,14 +1,15 @@
+import {turlShops} from './turlShops.js'
 import {framedSash} from '../../core/sash.js'
 import {site} from '../../core/site.js'
 import {marketGrid} from '../../survey/marketSurvey.js'
 
-// West side of the Turl, c.1909. Plot tails and the kink at the Mitre entry
+// West side of the Turl, 1908. Plot tails and the kink at the Mitre entry
 // follow the OS 25-inch city plate. Earth at 441,216 (plan and both obliques)
 // and EA DSM minus DTM: about 9–11 m over the inn, 12–14 m south of the entry.
 // Exclude the present infill over the northern court and the modern white shed.
 // The roof coverings, displays, lost yard elevations and shop colours are inferred.
 const brick='#a1664e',ash='#ccb693',ivory='#ede1c5',oak='#4c3326',glass='#354449'
-const slate='#525255',tile='#81513d',lead='#454343',gold='#e5c384',green='#233f36'
+const slate='#525255',tile='#81513d',lead='#454343'
 const both=[-1,1],pi=Math.PI
 
 function range(a,b,A,B){
@@ -31,126 +32,6 @@ function stack(s,x,y,z){
   s.box(x,y+1.36,z,.82,.23,1.22,ash)
   for(const k of both)s.cyl(x,y+1.72,z+k*.25,.126,.17,.58,tile,8)
 }
-function shop(s,x,w,paint,name,shoes=false){
-  const half=w/2
-  s.box(x,1.64,.04,w,3.34,.17,paint)
-  s.box(x,1.42,.14,1.1,2.84,.12,oak)
-  s.box(x,1.93,.22,.83,1.49,.055,glass)
-  s.box(x,.61,.215,.8,.76,.065,paint)
-  s.ball(x-.36,1.09,.29,.085,.085,.085,gold)
-  s.box(x,.06,.29,1.24,.14,.67,ash)
-  for(const k of both){
-    const u=x+k*(half+.57)/2,l=half-.89
-    s.box(u,1.6,.18,l,2.13,.22,glass)
-    for(const f of [.64,half-.14]){
-      s.box(x+k*f,1.57,.225,.19,3.21,.36,paint)
-      for(const y of [.22,2.71])s.box(x+k*f,y,.24,.26,.22,.42,oak)
-    }
-    s.box(u,2.35,.326,l,.074,.08,paint)
-    if(name==='MAIDENHEAD HOTEL'){
-      // Curtained public room with a fanlight.
-      s.box(u,1.03,.3,l,1.02,.11,paint)
-      s.box(u,1.02,.368,l-.21,.69,.06,oak)
-      s.box(u,1.02,.407,l-.31,.59,.041,paint)
-      for(let j=0;j<14;j++){
-        const a=u+l*((j+.5)/14-.5)
-        s.box(a,1.84,.32,l/14,.54,.047,j%2?'#dfd1b6':'#bcb095')
-        if(j%2)s.box(a,2.51,.33,.042,.29,.081,oak)
-      }
-      for(const y of [.56,1.52,2.12])s.box(u,y,.38,l,.078,.15,oak)
-      for(const t of [-1,1])s.box(u+t*l/4,1.94,.375,.072,.8,.11,paint)
-    }else for(const y of [.61,1.16]){
-      s.box(u,y,.33,l,.07,.23,oak)
-      const n=Math.floor(l/.36)
-      for(let j=0;j<n;j++){
-        const a=u+l*((j+.5)/n-.5)
-        if(shoes){
-          s.ball(a,y+.13,.36,.17,.072,.08,oak)
-          s.box(a+.074,y+.2,.36,.15,.17,.135,oak)
-        }else if(name){
-          const h=.27+.055*(j%3)
-          s.cyl(a,y+h/2,.36,.13,.13,h,j%2?oak:green,8)
-          s.cyl(a,y+h,.36,.14,.14,.029,gold,8)
-          s.box(a,y+h/2,.49,.16,.11,.014,ivory)
-        }else s.box(a,y+.2,.36,.28,.31,.14,[gold,tile,ash,oak][j%4])
-      }
-    }
-    s.box(u,1.59,.405,.052,2.13,.062,paint)
-    s.box(x,k*.31+3.08,.22,w,.105,.46,paint)
-  }
-  if(name)s.sign(name,x,3.08,.3,w-.4,.49,paint,gold)
-}
-
-// NHLE 1047096, 1369437, 1049042, 1047097 and 1369438, south to north.
-// Oxford History, The Turl (Maidenhead sale, Jackson’s Oxford Journal
-// 31 July 1841, closed 1911) and Hedderly ghost sign (Kelly’s 1899, 1901 census).
-function house(line,no,d,h,r,color,paint,gables=0){
-  const s=range(...line),w=s.w
-  s.box(0,h/2-.38,-d/2,w+.05,h+.76,d,color)
-  s.block(0,-d/2,w,d)
-  const over=(no===14||no===10) ? .23 : 0
-  if(over)s.box(0,(h+6.3)/2,over/2,w,h-6.3,over,color)
-  for(const y of [h-.1,6.3])s.box(0,y,over,w,.18,.34,ivory)
-  if(gables){
-    const span=w/gables
-    for(let i=0;i<gables;i++){
-      const x=(i+.5)*span-w/2
-      s.gable(x,h,(-d+over)/2,d+over,r,span,color,pi/2)
-      for(const k of both){
-        s.box(x+k*span/4,h+r/2,(-d+over)/2,Math.hypot(span/2,r)+.08,.16,d+over+.32,
-          no===3?tile:slate,0,-k*Math.atan2(2*r,span))
-        s.beam(x+k*span/2,h,over+.2,x,h+r,over+.2,.16,ivory)
-      }
-      if(no!==10)sash(s,x,h+.89,over,no===3?1.59:1.18,1.04,no===3?3:2)
-    }
-  }else roof(s,d,h,r,color)
-  stack(s,-w/2+.59,h+r*.67,-d*.64)
-  const count=Math.max(2,Math.round(w/3))
-  for(let i=0;i<count;i++){
-    const u=w*((i+.5)/count-.5)
-    for(const y of [4.83,7.53])sash(s,u,y,-d,1.04,1.49,2,-1)
-    if(i)sash(s,u,1.75,-d,1.02,1.39,2,-1)
-    else s.box(u,1.1,-d-.04,1.22,2.42,.13,oak)
-  }
-  for(const upper of [false,true]){
-    const n=no===6?(upper?6:2):no===3||no===8?(upper?2:3):no===10?4:2
-    const y=upper?(h+6.3)/2:4.87
-    for(let i=0;i<n;i++){
-      const u=w*((i+.5)/n-.5),bay=no===14&&!upper,arched=no===6&&upper
-      const width=arched?.85:no===6?2.55:bay?2.14:no===14||no===10&&i>=2?1.85:1.16
-      if(bay){
-        s.box(u,y,.29,2.32,2.24,.62,color)
-        for(const k of both){
-          s.box(u+k*1.16,y,.3,.065,1.86,.43,glass)
-          s.box(u,y+k*1.16,.33,2.6,.17,.88,ivory)
-        }
-      }
-      sash(s,u,y,bay?.6:upper?over:0,width,upper?1.51:1.92,width>1.6?3:2)
-      if(arched){
-        s.cyl(u,y+.75,.06,.51,.51,.13,ivory,16,0,pi/2)
-        s.cyl(u,y+.75,.126,.42,.42,.06,glass,16,0,pi/2)
-      }else if(!bay)s.box(u,y+(upper?.9:1.11),upper?over+.1:.1,width+.34,.1,.34,ivory)
-    }
-  }
-  if(no===6||no===8){
-    shop(s,-w/4,w/2,paint,no===6?'BOOT MAKER':'',no===6)
-    shop(s,w/4,w/2,green,'')
-  }else if(no===10){
-    shop(s,-w*.375,w*.25,green,'')
-    shop(s,w*.125,w*.75,paint,'MAIDENHEAD HOTEL')
-    for(const k of both){
-      const x=w*.125+k*2.26
-      s.beam(x,3.61,0,x,3.61,.83,.08,lead)
-      s.cyl(x,3.21,.81,.23,.16,.56,{gas:'#f8dba1'},6)
-      s.cyl(x,3.55,.81,.08,.29,.17,lead,6)
-      s.cyl(x,2.91,.81,.13,.17,.11,lead,6)
-    }
-  }else shop(s,0,w,paint,no===14?'W. HEDDERLY   ·   TOBACCONIST':'')
-  const pipe=no===14?0:w/2-.19
-  s.cyl(pipe,h/2,.28,.066,.066,h,lead,7)
-  s.box(pipe,h-.31,.29,.28,.34,.25,lead)
-}
-
 // Service buildings face the lanes, not the street. Keep the narrow cuts
 // between successive shop tails and grade the sills individually.
 function wing(a,b,A,B,d,h,r,wall=brick){
@@ -247,16 +128,8 @@ function northCourt(){
 
 export function marketEast(){
   // Narrow south end and the turn out of the High; keep the Mitre entry open.
-  house([458,260,457.98,254.23],2,8.7,9.32,1.98,ash,green)
-  house([457.98,254.23,456.71,246.7],3,9.88,9.95,3.57,ivory,oak,1)
-  house([456.71,246.7,455.53,241.82],4,9.5,10.4,2.68,'#b98167','#392f2b',1)
-  house([455.53,241.82,454.96,237.36],5,9.5,10.4,2.68,ivory,'#50402f',1)
-  house([454.96,237.36,453.36,230],6,8.72,9.86,2.28,'#bfccce',oak)
+  turlShops()
   entry()
-  house([452.62,227.24,450.61,220.5],8,7.27,8.62,1.79,ivory,oak)
-  house([450.61,220.5,446.73,207.32],10,7.24,8.25,1.94,'#dcd2b8','#522925',4)
-  house([446.73,207.32,445.4,202.66],13,7.7,8.68,1.63,'#b77966',green)
-  house([445.4,202.66,440.7,193.92],14,12.54,8.84,2.68,'#e0ddcd','#2e393a',2)
   northCourt()
   // Northern outhouses and the cross ranges behind the inn.
   wing(421.65,204.95,431.29,202.43,3.94,3.36,1.04)

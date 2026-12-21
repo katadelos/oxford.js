@@ -1,3 +1,15 @@
+import {gradedSill} from '../architecture/range.js'
+import {Color} from 'three'
+import {archPath} from '../architecture/profiles.js'
+import {mouldings} from '../architecture/nearby.js'
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {portals} from '../architecture/portal.js'
+import {hoodMould} from '../architecture/hood.js'
+import {gableFace} from '../architecture/gable.js'
+import {facingDepth} from '../core/facade.js'
+import {broadleaf} from '../landscape/trees.js'
+import {ivy} from '../landscape/shoots.js'
 import {placed} from '../core/placement.js'
 
 // The two courts before the twentieth-century extensions. OS plot and
@@ -15,26 +27,30 @@ export function jesus(s){
   floor(-16.1,-.8,17.5,21.2,'#708242',.078)
   for(const [x,w] of [[17,9.3],[29.4,11.1]])for(const [z,d] of [[-3.3,8.5],[7.1,7.7]])floor(x,z,w,d,'#728645',.078)
   for(const [x,z,w,d] of [[40,-2,7.5,3.3],[3.5,5.1,10.2,3]])floor(x,z,w,d,'#9c907b',.055)
-  function range(x,X,z,Z,e,r,ns=false,gap=null,col=stone){
+  function range(x,X,z,Z,e,r,ns=false,gap=null,col=stone,street=false){
     const u=(x+X)/2,v=(z+Z)/2,w=X-x,d=Z-z
     const b=face(u,v,ns?R:0),len=ns?d:w,span=ns?w:d
+    const inset=street?facingDepth:0
     function solid(a,c){
-      p.box(u,e/2-.75,(a+c)/2,w,e+1.5,c-a,col)
+      p.box(u-inset/2,e/2-.75,(a+c)/2,w-inset,e+1.5,c-a,col)
       p.block(u,(a+c)/2,w,c-a)
     }
     if(gap){
       solid(z,gap[0]);solid(gap[1],Z)
-      p.box(u,(e+3.85)/2,(gap[0]+gap[1])/2,w,e-3.85,gap[1]-gap[0],col)
-      for(let i=0;i<5;i++)for(const k of D){
+      p.box(u-inset/2,(e+3.85)/2,(gap[0]+gap[1])/2,w-inset,e-3.85,gap[1]-gap[0],col)
+      if(!street)for(let i=0;i<5;i++)for(const k of D){
         const y=3.06+.18*i,depth=.08+i*i*.042
         p.box(u,y,k<0?gap[0]+depth/2:gap[1]-depth/2,w,.19,depth,aged)
       }
     }else solid(z,Z)
-    b.gable(0,e,0,len,r,span,col)
+    if(street&&!ns)b.gable(-len/2+.11,e,0,.22,r,span,col)
+    else b.gable(0,e,0,len,r,span,col)
     for(const k of D){
       b.box(0,e+r/2,k*span/4,len+.14,.14,Math.hypot(span/2,r)+.17,slate,0,0,k*Math.atan2(2*r,span))
       b.box(0,e,k*span/2,len,.19,.29,lead)
-      b.box(0,.23,k*span/2,len,.53,.25,aged)
+      if(gap){
+        for(const [a,c] of [[z,gap[0]],[gap[1],Z]])b.box(v-(a+c)/2,.23,k*span/2,c-a,.53,.25,aged)
+      }else b.box(0,.23,k*span/2,len,.53,.25,aged)
     }
     b.box(0,e+r,0,len+.18,.17,.27,smoke)
   }
@@ -101,8 +117,71 @@ export function jesus(s){
       }
     }
   }
+  // Turl Street, POX0104286 (1890s) and March 2026 Street View
+  // kqEKAfCXSVttF_u3wn73Vw and 7XeZFLNMz1QeqLNvAH6n9Q. Buckler's
+  // parapet is plain except at the gatehouse and its narrow turret.
+  const ash=material('ashlar',stone),dress=material('ashlar',trim)
+  const portal=portals({stone,trim})
+  function turlStreet(b){
+    const x=-7.175,w=30.95
+    const model=building(placed(b,x,0,0,0),{id:'jesus/turl',period:1913,width:w,depth:7.15,eaves:9.6,wall:ash,
+      source:'POX0104286, 1890s. Street View kqEKAfCXSVttF_u3wn73Vw, March 2026.',
+      inferred:'Southern bay spacing, heraldic detail and stack sections.'})
+    for(const k of D){
+      const span=k<0?19.22:4.87,centre=k*(3.43+span/2)
+      const f=model.elevation(k<0?'south':'north',placed(b,centre,0,0,0),{width:span,base:-1.5,skin:true})
+      const rows=k<0?[-8.11,-4.84,-1.68,1.83,5.37,8.18]:[0]
+      for(const y of [.46,3.36,6.68,9.62,10.41])f.box(0,y,.081,span,.147,.284,aged)
+      f.box(0,9.996,-.057,span,.78,.31,ash)
+      for(const [i,u] of rows.entries()){
+        const narrow=k<0&&(i===2||i===5)
+        for(const [j,y,height] of [[0,2.014,1.967],[1,5.106,2.165],[2,8.168,1.648]]){
+          const width=narrow?1.31:1.961
+          f.opening({id:'room-'+i+'-'+j,x:u,y,width,height,kind:'square',lights:narrow?2:3,bars:0,rows:6,trim:dress})
+          hoodMould(f,{x:u,spring:y+height/2+.136,radius:width/2+.176,drop:.251,colour:aged})
+        }
+      }
+      for(const u of k<0?[-6.39,.09,6.807]:[1.83]){
+        f.cyl(u,4.89,.21,.067,.067,9.78,lead,9)
+        f.box(u,9.346,.209,.358,.341,.317,lead)
+      }
+    }
+    const f=model.elevation('gateway',b,{width:6.86,base:-1.5,top:14.48,skin:true})
+    f.cut(0,1.175,3.3,5.35)
+    portal(f,{id:'passage',width:3.3,height:3.85,spring:2.689,depth:7.15,gates:true})
+    hoodMould(f,{spring:4.51,radius:2.38,drop:1.87,thickness:.204,colour:aged})
+    f.bay({id:'oriel',x:0,width:3.37,projection:1.09,frontWidth:1.928,joinery:'square',lights:3,
+      rows:7,bars:0,base:5.12,top:8.58,y:6.917,height:2.76,brackets:true,trim,surround:stone,courses:[5.307,8.58]})
+    for(let i=-3;i<=3;i++){
+      const u=i*.281
+      f.box(u,8.884,.991,.288,.456,.193,ash)
+      f.cyl(u,8.89,1.102,.095,.095,.037,smoke,8,0,R)
+    }
+    f.box(0,9.139,.988,2.21,.11,.342,trim)
+    f.opening({id:'upper',x:0,y:11.862,width:1.783,height:2.06,kind:'square',lights:2,bars:0,rows:6,trim:dress})
+    hoodMould(f,{radius:1.115,spring:13.041,drop:.241,colour:aged})
+    for(const k of D){
+      f.cyl(k*1.897,3.969,.121,.231,.231,.093,k<0?'#944c39':'#224534',12,0,R)
+      f.box(k*1.897,3.969,.191,.291,.049,.055,trim)
+    }
+  }
+  function chapelEnd(b){
+    const spec={width:8.8,base:-1.5,eaves:8.55,rise:3.21,wall:ash}
+    const model=building(b,{...spec,id:'jesus/chapel',period:1913,depth:35.15,
+      source:'POX0104286 and Street View 4_4o62x3eteMr3D2azhhkA, March 2026.',
+      inferred:'East tracery pattern, mullion sizes and coping sections.'})
+    gableFace(b,spec)
+    const f=model.elevation('east',b,{top:11.76})
+    f.opening({id:'east-window',kind:'tracery',pattern:'panel',x:0,y:5.92,width:4.78,height:7.08,rise:2.137,lights:5,bars:1,rows:14,trim:dress})
+    hoodMould(f,{spring:7.323,radius:2.519,rise:2.291,pointed:true,drop:.23,thickness:.19,colour:aged})
+    f.box(0,2.22,.106,8.8,.182,.373,trim)
+    for(const k of D){
+      f.beam(k*4.455,8.55,.086,0,11.855,.086,.229,aged)
+      f.box(k*4.131,4.137,.087,.49,8.78,.32,dress)
+    }
+  }
   // Buckler's gate and the lower chambers on the Turl
-  range(36.5,43.65,-10.3,20.65,9.6,1.91,true,[-3.65,-.35])
+  range(36.5,43.65,-10.3,20.65,9.6,1.91,true,[-3.65,-.35],stone,true)
   range(8.5,36.5,13.3,20.65,9.6,1.98)
   chambers(face(0,13.3,P),-36.5,-8.5,9,[1,5])
   chambers(face(0,20.65),8.5,43.65,11)
@@ -118,14 +197,16 @@ export function jesus(s){
       b.beam(k*1.29,y-2.71,0,k*1.29,y-1.85,1.18,.31,aged)
     }
   }
-  p.box(40.08,12,-2,7.51,4.92,6.86,stone)
+  p.box(40.08-facingDepth/2,12,-2,7.14-facingDepth,4.92,6.86,stone)
   for(const k of D){
     const b=face(k===1?43.65:36.5,-2,k*R)
-    chambers(b,...(k===1?[-22.64,-3.5,6]:[3.5,15.3,4,[1]]))
-    chambers(b,...(k===1?[3.5,8.3,1]:[-8.3,-3.5,1]))
-    arch(b,0,3.3,3.94,true)
-    bay(b,7.21)
-    light(b,0,11.86,2.26,2.15,3,true)
+    if(k===1)turlStreet(b)
+    else{
+      chambers(b,3.5,15.3,4,[1])
+      chambers(b,-8.3,-3.5,1)
+      bay(b,7.21)
+      light(b,0,11.86,2.26,2.15,3,true)
+    }
     crown(b,0,14.48,7.03)
     for(const j of D){
       b.box(j*3.16,7,.17,.58,15,.75,aged)
@@ -151,7 +232,7 @@ export function jesus(s){
     light(b,0,15.94,.51,1.19,1)
   }
   // Chapel and hall
-  range(8.5,43.65,-19.1,-10.3,8.55,3.21)
+  range(8.5,43.65,-19.1,-10.3,8.55,3.21,false,null,stone,true)
   function eastWindow(b,y){
     light(b,0,y,4.3,5.07,5,true)
     b.gable(0,y+2.48,.15,.21,1.89,4.44,trim,R)
@@ -163,7 +244,7 @@ export function jesus(s){
       b.box(k*3.55,7.99,.29,.91,.25,.97,trim)
     }
   }
-  eastWindow(face(43.65,-14.7,R),5.05)
+  chapelEnd(face(43.65,-14.7,R))
   p.box(43.51,12.1,-14.7,.17,1.49,.16,trim)
   p.box(43.51,12.37,-14.7,.17,.18,.94,trim)
   const chapel=face(0,-10.3)
@@ -224,30 +305,93 @@ export function jesus(s){
   chambers(face(-1.45,-16.08,-R),-5.4,5.4,3,[0])
   bay(face(-1.45,-8.5,-R),5.8)
   stack(2.6,-33.7,13.23)
-  floor(25.3,-29.27,36.6,20.32,'#768448',.072)
+  // NHLE 1046729 and the Street View looking southwest across the
+  // junction. The rusticated gate cuts off the corner of the garden.
+  // Return lengths, timber finish and panel heights estimated.
+  const cut=2.72,shipEnd=43.64-cut,turlEnd=-39.34+cut
+  floor((7+shipEnd)/2,-29.27,shipEnd-7,20.32,'#768448',.072)
+  floor(shipEnd+cut/2,(turlEnd-19.11)/2,cut,-19.11-turlEnd,'#768448',.072)
   function wall(x,z,w,d){
-    p.box(x,1.01,z,w,4.63,d,aged)
+    p.box(x,1.01,z,w,4.63,d,material('rubble',aged))
     p.box(x,3.33,z,w+.15,.21,d+.15,trim)
     p.block(x,z,w,d,false)
   }
-  wall(18.51,-39.34,50.25,.48)
-  wall(43.64,-32,.5,14.72)
+  wall((shipEnd-6.615)/2,-39.34,shipEnd+6.615,.48)
+  wall(43.64,(turlEnd-24.64)/2,.5,-24.64-turlEnd)
+  const entry=face(shipEnd+cut/2,turlEnd-cut/2,3*P/4)
+  gardenGate(entry,cut*Math.SQRT2)
+  const plaque=face(shipEnd-1.06,-39.6,P)
+  plaque.sign('SHIP STREET',0,.88,.05,1.22,.205,lead,'#f1ead6')
+  for(const k of D)plaque.box(.54*k,.43,.035,.046,.9,.048,lead)
+  for(const k of D)plaque.beam(-.73-k*.16,2.03,.03,-.73+k*.16,2.51,.03,.055,lead)
   wall(43.64,-19.88,.5,1.56)
   wall(-6.65,-37.81,.48,3.05)
+  // Narrow barred garden entrance under a continuous coping.
   const gate=face(43.64,-22.65,R)
-  gate.box(0,1,-1.4,4,4.68,2.83,stone)
-  gate.gable(0,3.34,-1.4,3,1.77,4.21,aged,R)
-  arch(gate,0,2.31,3.02)
-  p.block(42.24,-22.65,2.83,4)
+  for(const k of D)wall(43.64,-22.65+k*1.219,.5,1.57)
+  gate.box(0,2.785,0,.892,1.089,.5,ash)
+  gate.box(0,3.33,0,.961,.21,.65,trim)
+  for(let i=-3;i<=3;i++)gate.box(i*.126,1.087,0,.036,2.322,.054,lead)
+  for(const y of [.16,1.89])gate.box(0,y,0,.89,.063,.081,lead)
+  gate.block(0,0,.87,.08)
   function walk(x,z,X,Z){
     g.box((x+X)/2,.066,(z+Z)/2,Math.hypot(X-x,Z-z)+.32,.064,1.28,'#b29d7d',Math.atan2(z-Z,X-x))
   }
   const path=[[7,-30],[9,-33],[15,-34.9],[23,-35.2],[33.7,-34.5],[29,-29],[24,-25.5],[17,-24.7],[11,-26],[7,-30]]
   path.slice(1).forEach((a,i)=>walk(...path[i],...a))
   walk(42,-34.1,24,-19.4)
-  for(const [x,z,h] of [[10,-37,9],[21,-37.3,7],[38,-35.9,10],[36,-23,7],[13,-21,6],[22,-30,5]]){
-    p.cyl(x,h*.22,z,.16,.37,h*.56,oak,8)
-    p.ball(x,h*.75,z,h*.31,h*.39,h*.32,'#536332')
-    for(const k of D)p.ball(x+k*h*.19,h*.64,z+k*.77,h*.23,h*.26,h*.23,k>0?'#67703e':'#455737')
+  // The canopy hangs over the west wall in POX0064966 (c.1890)
+  // and POX0104286. Keep the taller crowns back from the chapel glass.
+  for(const [x,z,h] of [[10,-37,9],[21,-37.3,7],[38,-35.9,13.7],[37.9,-29.55,10.9],[13,-21,6],[22,-30,5],[32,-36,9.8]]){
+    const [a,b]=g.point(x,z)
+    broadleaf(s,a,b,h,true)
   }
+  ivy(face(43.64,-32,R),[[-2.88,2.261,.343,2.3,1.43],[2.213,2.667,.352,1.932,1.029]])
+}
+
+
+// Closed, paired oak leaves. Use the same semicircle for the raised
+// panels and the stone order, with the hinges below the imposts.
+function gardenGate(f,width){
+  const stone='#c9b99c',pale='#dacbb0',wood='#97653a',iron='#373029'
+  const radius=1.055,spring=2.23,head=3.84
+  const sill=gradedSill(f,0,2.45,.076,.72),drop=.105-sill
+  f.block(0,0,width,.58,false)
+  f.box(0,1.48,-.09,width,4.66,.41,material('ashlar',stone))
+  f.box(0,head,0,width+.14,.18,.74,stone)
+  f.box(0,head+.13,0,width+.26,.105,.83,pale)
+  f.box(0,sill-.114,.39,2.45,.228,.74,stone)
+  const panel=new Color('#82502e'),quad=mouldings(f)
+  const arc=archPath(0,spring,radius,radius,false,18)
+  for(let i=1;i<arc.length;i++){
+    const [x,y]=arc[i-1],[u,v]=arc[i]
+    quad(panel,[x,spring,.135],[u,spring,.135],[u,v,.135],[x,y,.135])
+  }
+  const face=placed(f,0,.146,0,0)
+  hoodMould(face,{spring,radius:radius+.087,rise:radius+.087,drop:spring-sill+.12,thickness:.186,colour:pale})
+  f.box(0,3.413,.29,.224,.326,.206,stone)
+  const pier=width/2-.324
+  for(const k of [-1,1]){
+    const x=k*pier
+    f.box(x,1.55,.021,.628,4.34,.623,stone)
+    const pitch=(3.75-sill)/15
+    for(let i=0;i<15;i++)f.box(x,sill+(i+.5)*pitch,.319,.65,pitch-.029,.156,i%3?stone:pale)
+    f.box(x,sill-.12,.296,.69,.243,.192,stone)
+    f.box(x,3.776,.114,.76,.147,.761,pale)
+    f.box(k*1.158,spring,.241,.277,.112,.261,stone)
+    f.box(k*.529,1.098-drop/2,.128,1.046,2.256+drop,.051,'#724625')
+    for(let i=0;i<3;i++){
+      const u=k*(.202+.325*i)
+      for(const [y,h] of [[.56-.65*drop,.72+.7*drop],[1.614-.15*drop,.91+.3*drop]])
+        f.box(u,y,.166,.244,h,.048,wood)
+    }
+    for(let i=0;i<4;i++){
+      const u=.041+.321*i,h=Math.sqrt(radius*radius-u*u)
+      f.box(k*u,spring+h/2,.169,.056,h,.067,wood)
+    }
+    for(const y of [.135-drop,1.025-.3*drop,2.163])f.box(k*.53,y,.17,1.033,.105,.077,wood)
+    f.box(k*.579,2.166,.217,.907,.044,.04,iron)
+    f.box(k*.037,1.18-drop/2,.184,.049,2.27+drop,.058,wood)
+  }
+  f.box(-.135,1.04-.3*drop,.222,.177,.069,.044,iron)
 }

@@ -106,7 +106,13 @@ export function mitredRange(spec){
   const mid=depth/2,peak=eaves+roof.rise,ridge=[left(mid),right(mid)]
   const A=[-half,eaves,0],B=[half,eaves,0],C=[R,eaves,-depth],D=[L,eaves,-depth]
   const P=[ridge[0],peak,-mid],Q=[ridge[1],peak,-mid]
-  if(joinedLeft)masonry(D,A,P)
+  // A shop turning a non-square corner can have a glazed return
+  // beneath a hip instead of a blind party gable.
+  if(spec.leftReturn){
+    ridge[0]+=Math.min((Q[0]-P[0])/2,Math.hypot(mid,l*mid))
+    P[0]=ridge[0]
+    sheet(D,A,P)
+  }else if(joinedLeft)masonry(D,A,P)
   if(joinedRight)masonry(B,C,Q)
   sheet(A,B,Q,P)
   sheet(P,Q,C,D)
@@ -121,7 +127,12 @@ export function mitredRange(spec){
     gableFace(f,{width:depth,base,eaves,rise:roof.rise,wall})
     ends[k]=model.elevation(k<0?'left-gable':'right-gable',f,{width:depth,base,top:peak})
   }
-  end(-1,joinedLeft,D,A)
+  if(spec.leftReturn){
+    const width=Math.hypot(depth,L+half)
+    const f=face(s,(L-half)/2,-mid,Math.atan2(-depth,-half-L))
+    f.box(0,(base+eaves)/2,-facingDepth-.04,width-2*facingDepth,eaves-base,.08,wall)
+    ends[-1]=model.elevation('left',f,{width,base,skin:true})
+  }else end(-1,joinedLeft,D,A)
   end(1,joinedRight,B,C)
 
   // Stop the rectangular facing where its inner edge meets the rake.

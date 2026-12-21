@@ -100,7 +100,7 @@ export function cornmarketHead(only){
   }
 }
 
-function roadster(f,u){
+export function roadster(f,u){
   // HE CC72/02293, caption at Oxford History 36. A roadster
   // displayed broadside to the glass above the stall board.
   for(const k of sides){

@@ -1,3 +1,5 @@
+import {blackwells} from './blackwells.js'
+import {kettellHall} from './kettellHall.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
@@ -47,20 +49,8 @@ export function broadNorth(s){
     const palette=['#bfa36e','#763f32','#415e53','#786148','#443734','#897556']
     for(let j=0;j<3;j++){
       let y=.69+j*.49
-      if(j===0||type||label==='T. R. HAYCROFT'||label.includes('POST OFFICE')||label==='ADAMS BIDDICK & CO.')p.box(wx,y,.338,v,.055,.172,oak)
-      if(type==='books'){
-        for(let i=0;i<v*6-1;i++){
-          const h=.21+.037*((i*17+j)%6)
-          p.box(wx-v/2+.136+i/6,y+h/2+.03,.334,.142,h,.112,palette[(i*7+j)%6])
-        }
-      }else if(type==='prints'){
-        for(let i=0;i<n*2;i++){
-          const u=wx-v/2+(i+.5)*v/(n*2)
-          p.box(u,y+.24,.324,v/n*.436,.413,.076,gold)
-          p.box(u,y+.24,.367,v/n*.371,.362,.031,cream)
-          p.box(u,y+.24,.389,v/n*.272,.25,.015,palette[(i+j*3)%6])
-        }
-      }else if(type==='pub'){
+      if(j===0||type||label==='T. R. HAYCROFT'||label==='ADAMS BIDDICK & CO.')p.box(wx,y,.338,v,.055,.172,oak)
+      if(type==='pub'){
         for(let i=0;i<v*2;i++)p.cyl(wx-v/2+.18+i*.46,y+.149,.339,.042,.09,.255,'#48523a',7)
       }else if(label==='T. R. HAYCROFT'){
         for(let i=0;i<6;i++)p.ball(wx-v/2+.14+i*.205,y+.107,.34,.096,.093,.091,['#c97e39','#9c4930','#a59953'][j])
@@ -72,8 +62,6 @@ export function broadNorth(s){
           p.box(wx,y+.48+i*.26,.411,v*.72,.221,.072,'#775239')
           for(let k of both)p.ball(wx+k*.56,y+.48+i*.26,.463,.054,.036,.026,gold)
         }
-      }else if(label.includes('POST OFFICE')){
-        for(let i=0;i<6;i++)p.cyl(wx-v/2+.223+i*.403,y+.145,.356,.052,.076,.244,palette[(i+j)%6],8)
       }
     }
     if(label)p.sign(label,0,2.904,.357,w-.21,.484,c,gold)
@@ -102,62 +90,21 @@ export function broadNorth(s){
     for(let j=0;j<f;j++)for(let i=0;i<n;i++){
       if(!j&&(label!==null||!i))continue
       const u=(i+.5)/n-.5,y=(j+.52)*h/f,ww=Math.min(1.43,(j?w:v)/n*.62),hh=j===f-1?1.39:1.882
-      if(type==='bay'&&j){
-        p.box(u*w,y,.37,ww+.59,h/f,.79,col)
-        sash(p,u*w,y,.791,ww,hh)
-      }else if(type==='oriel'&&j){
+      if(type==='oriel'&&j){
         if(i===0){
           p.box(0,y,.36,w*.695,h/f,.76,col)
           sash(p,0,y,.752,w*.608,hh,6)
         }
       }else{
         sash(p,u*(j?w:v)+(j?0:pass/2),y,0,ww,hh)
-        if(type==='books')for(let k of both)p.box(u*w+k*(ww/2+.257),y,.085,.326,hh,.14,'#3e5147')
       }
     }
     const back=placed(p,0,-d,pi,0)
     for(let i=0;i<2;i++)for(let j=0;j<2;j++)sash(back,(i-.5)*w*.49,1.74+j*3.22,0,1,1.57,2)
     return p
   }
-  // Recess alongside Trinity and the projecting middle gable of Kettell Hall.
-  const fence=frame(439.66,35.43,446.52,34.47)
-  fence.box(0,1,0,6.97,3.41,.54,stone)
-  fence.box(0,2.68,0,7.05,.21,.72,buff)
-  fence.block(0,0,6.97,.54)
-  const k=frame(446.52,34.47,458.72,32.83)
-  masonry(k,0,4.27,-3.89,12.32,10.14,7.78,stone)
-  k.block(0,-3.89,12.32,7.78)
-  for(let i of [-1,0,1]){
-    let x=i*4.08,z=i?0:1.18
-    if(!i){
-      k.box(0,4.27,.56,4.13,10.14,1.22,stone)
-      k.block(0,.59,4.13,1.18)
-      door(k,0,z)
-      k.box(0,2.91,z,2.29,.193,.67,cream)
-    }
-    const a=placed(k,x,z/2-3.89,pi/2,0)
-    roof(a,0,9.34,0,7.78+z,4.08,2.78)
-    for(let j=i?0:1;j<3;j++){
-      let y=1.73+j*3.05
-      sash(k,x,y,z,2.13,2.02,3,buff)
-      for(let l of both)k.box(x+l*.355,y,z+.199,.107,2.07,.122,buff)
-      k.box(x,y+1.19,z+.18,2.72,.163,.37,buff)
-    }
-    k.box(x,10.076,z,.51,.54,.124,stone)
-    k.cyl(x,12.31,z,.061,.138,.49,buff,8)
-  }
-  stack(k,-4.72,11.75,-5.4)
-  const wing=frame(453.76,26.1,460.92,24.6)
-  wing.box(0,3.9,-6.46,7.18,9.26,12.92,stone)
-  wing.block(0,-6.46,7.18,12.92)
-  roof(placed(wing,0,-6.46,pi/2,0),0,8.53,0,12.92,7.18,3.39)
-  house(458.72,32.83,465.16,31.82,12,11.94,2.3,'#d6bd9f',2,4,null,null,'bay')
-  house(465.16,31.82,469.35,31.07,9,9.46,2.8,buff,1,3,'WHITE HORSE','#532e27','pub')
-  let b=house(469.35,31.07,479.21,28.86,9.1,9.81,3.56,cream,5,3,'B. H. BLACKWELL   •   BOOKSELLER','#1d343e','books')
-  for(let u of [-3.62,-.67,2.97])dormer(b,u,9.83,1.53,.71,-.92,buff)
-  house(479.21,28.86,485.34,27.12,10.91,10.18,2.86,brick,2,3,'J. CHAUNDY','#43312a','prints',1.57)
-  b=house(485.34,27.12,490.24,25.49,9.38,9.95,2.74,brick,2,3,'W. B. LONDON   •   POST OFFICE','#5d3028','')
-  dormer(b,0,10,1.65,.68,-1.14,brick)
+  kettellHall()
+  blackwells()
   // Former row looking over the Theatre railings.
   const lost=[
     [6.16,9.3,2,3,buff,null,'',1.52],[6.58,9.62,3,3,cream,null,'twin'],
@@ -202,9 +149,9 @@ export function broadNorth(s){
     if(h>5.4)stack(p,w/2-.72,h+r-.38,-d/2)
     return p
   }
-  back(460.2,17.28,456.21,1.24,5.63,6.04,2.38,buff)
+  back(458.99,12.44,456.21,1.24,5.63,6.04,2.38,buff)
   back(469.15,19.57,465.03,2.11,5.76,7.31,2.61,stone)
-  back(476.3,19,471.18,-3.36,4.31,6.46,2.21)
+  back(475.93,19,470.81,-3.36,3.94,6.46,2.21)
   back(486,15.74,480.34,-4.18,4.53,6.21,2.22)
   const works=back(459,-7.6,483.8,-15.22,9.38,7.53,3.63,stone)
   for(let i=-1;i<=1;i++){
@@ -281,7 +228,7 @@ export function broadNorth(s){
   // Oxford History, Broad Street 29–30: the c.1905 postcard, c.1920
   // photograph and directory tables. Retain both shops until the 1923
   // college extension. The west angle of No.28 is in hertfordNorth.
-  b=house(574.31,12.1,577.56,18.25,8.14,6.37,3.06,buff,2,2,'E. & A. WILLIAMS',oak,'')
+  const b=house(574.31,12.1,577.56,18.25,8.14,6.37,3.06,buff,2,2,'E. & A. WILLIAMS',oak,'')
   dormer(b,0,6.43,1.62,.84,-1,buff)
   const oct=placed(s.level(583.32,19.39),583.32,19.39,-1.03,0)
   oct.cyl(0,4.38,0,4.77,4.77,10.26,stone,8,0,0,pi/8)

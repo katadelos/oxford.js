@@ -1,8 +1,10 @@
+import {broadGate} from './trinityGate.js'
+import {trinityCottages} from './trinityCottages.js'
 import {bed,lawn,path} from '../landscape/cover.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {masonry} from '../architecture/materials.js'
-import {tree} from '../landscape/trees.js'
+import {tree,shrub} from '../landscape/trees.js'
 
 // Trinity. NLS town plan, EA 1 m heights and oblique Earth views.
 // Historic England 1001111: Guilford gates, Fellows' Garden, octagonal
@@ -71,7 +73,7 @@ function mass(f,w,d,h,gate=null,top=4.32){
 function rooms(f,w,d,h,r,n,type,gate=null){
   mass(f,w,d,h,gate)
   roof(f,w,d,h,r,type==='garden'?'#666872':slate)
-  const jac=type==='jackson',small=type==='lodge',classic=type==='garden'
+  const jac=type==='jackson',classic=type==='garden'
   for(const k of D){
     const a=placed(f,0,k*d/2,k===1?0:pi,0)
     a.box(0,h-.25,0,w,.216,.61,trim)
@@ -98,9 +100,9 @@ function rooms(f,w,d,h,r,n,type,gate=null){
         for(const u of D)q.box(u*.82,1.19,.14,.15,2.97,.38,trim)
         q.box(0,.092,.41,1.97,.25,.81,grey)
       }else glass(q,0,1.95,width,1.7,jac?4:2)
-      if(!small)glass(q,0,5.48,width,1.86,jac?4:2)
+      glass(q,0,5.48,width,1.86,jac?4:2)
       if(classic)glass(q,0,8.89,1.1,1.49,2)
-      if(jac||small){
+      if(jac){
         const v=bay?b*.91:b*.56,peak=bay?r*.9:r*.63
         q.box(0,h+.21,-.69,v,.67,1.55,ash)
         q.gable(0,h+.51,-.7,1.63,peak,v,ash,pi/2)
@@ -209,19 +211,9 @@ export function trinity(s){
   // Jackson's lodgings and east range
   rooms(placed(s.level(408,-47),408.42,-47.41,.244,0),20.24,9.77,9.86,4.17,5,'jackson')
   rooms(placed(s.level(440,-18),439.12,-17.37,-1.338,0),51.54,9.52,9.47,4.02,13,'jackson')
-  rooms(placed(s.level(420,33),421.57,33.8,.126,0),29.41,6.34,4.57,2.81,8,'lodge')
-  for(const x of [417.86,432.61])rooms(placed(s.level(x,28),x,27.6,-pi/2,0),7.75,4.04,5.26,2.3,2,'lodge')
-  const lodge=placed(s.level(420,33),421.57,33.8,.126,0)
-  for(let i=0;i<30;i++){
-    const x=i*.97-14.13
-    if(Math.abs(x+9.2)<1.34||Math.abs(x-9.23)<1.25)continue
-    lodge.ball(x,4.01,3.36,.72,.54+.21*Math.sin(i),.31,i%3?'#596432':'#697142')
-    if(i%4===0)lodge.ball(x+.21,3.07,3.41,.38,.95,.28,'#556633')
-  }
-  gate(placed(s.level(399,40.6),399,40.6,.127,0))
-  wall(s,[395.1,41.1],[388.7,42])
+  trinityCottages()
+  broadGate()
   wall(s,[378.59,2.9],[373,-15.4],[368.17,-29.56])
-  wall(s,[402.92,40.1],[407.46,39.53])
   wall(s,[371.6,-15.3],[360.4,-14.5],[355.2,-27.61])
   wall(s,[418.4,-37.76],[429.6,-40.9])
   wall(s,[420,-51.12],[411.4,-80.05],[384.7,-70.91])
@@ -230,7 +222,7 @@ export function trinity(s){
   grass(placed(s,404,-65,.29,0),23.8,22.8)
   walk(5.2,[399,41.6],[383.45,-17.61],[375,-24.31],[370,-35.89])
   walk(3.34,[376,-24.8],[422.73,-38.4],[436.1,6.77],[394,16.73])
-  walk(2.57,[437,7.34],[440.74,26.42],[396,31.96])
+  walk(2.57,[437,7.34],[440.22,21.15],[421,20.88],[414.1,21.91],[410.54,29.96],[396,31.96])
   // Yews and perimeter walks. The later library and new quad are absent.
   grass(placed(s,431.45,-102.46,.295,0),124,63)
   grass(placed(s,459.91,-68.83,.318,0),79,34)
@@ -247,6 +239,6 @@ export function trinity(s){
   for(let j=0;j<12;j++){
     const x=369+j*9.81,z=-116-j*2.79
     tree(s,x,z,6.77+Math.sin(j)*1.57)
-    for(let i=0;i<6;i++)s.ball(x+i*1.58,.63,z-i*.45,1.04,.74,1.17,i%2?'#41542f':'#4c6134')
+    for(let i=0;i<6;i++)shrub(s,x+i*1.58,z-i*.45,1.45+.17*Math.sin(i+j))
   }
 }

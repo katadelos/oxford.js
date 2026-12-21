@@ -27,7 +27,7 @@ export function streetRange(site,s=run(...site.from,...site.to)){
     }
     return {model,front,rear,ends}
   }
-  const back=shell(s,depth,eaves,roof.rise,wall,roof.cover)
+  const back=shell(s,depth,eaves,roof.rise,wall,roof.cover,site.frontDepth)
   const front=model.elevation('front',s,{base:-1.42})
   const rear=model.elevation('rear',back,{base:-1.42})
   return {model,front,rear}

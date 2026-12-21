@@ -41,10 +41,11 @@ export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides){
   }
   f.box(x,y+rise,z,w+.21,.163,.162,c)
 }
-export function shell(s,d,h,r,wall=ash,c=slate){
+export function shell(s,d,h,r,wall=ash,c=slate,frontDepth=facingDepth){
   const w=s.w
-  s.box(0,h/2-.71,-d/2,w,h+1.42,d-2*facingDepth,wall)
-  s.cut=facade(s,w,h,-1.42,wall)
+  const core=d-frontDepth-facingDepth
+  s.box(0,h/2-.71,-frontDepth-core/2,w,h+1.42,core,wall)
+  s.cut=facade(s,w,h,-1.42,wall,frontDepth)
   const rear=face(s,0,-d,pi)
   rear.cut=facade(rear,w,h,-1.42,wall)
   s.block(0,-d/2,w,d)

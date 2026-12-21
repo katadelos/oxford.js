@@ -1,3 +1,4 @@
+import {lincolnTurl} from './lincolnTurl.js'
 import {building} from '../architecture/building.js'
 import {facingDepth} from '../core/facade.js'
 import {stoneWindow} from '../core/sash.js'
@@ -96,30 +97,11 @@ export function lincoln(s){
   lawn(g,18.7,17.44,23.25,22.61,3.22)
   lawn(g,18.9,44.55,20.62,20.2,3.17)
   m.footprint(20,31.5,40,63)
-  range(m,3.65,17.2,34.4,7.3,7.62,3.02,10,true,.05)
+  lincolnTurl()
   range(m,21.65,3.16,28.7,6.32,8,3.31,8)
   range(m,18.61,31.54,22.62,6.18,7.31,2.93,7,false,0)
   range(m,34.8,7.82,15.64,9.6,9.2,3.24,4,true,.77)
   range(m,34.8,22.29,13.3,9.6,8.97,4.04,3,true,null,'hall')
-  // A high square gate tower straddles the passage, with a low lead roof.
-  const t=placed(m,3.65,17.25,-P/2,0)
-  t.box(0,9.35,0,5.29,12.06,7.94,buff)
-  for(const k of D){
-    t.box(k*1.99,1.31,0,1.32,4.05,7.95,buff)
-    const f=placed(t,0,k*3.975,k===1?0:P,0)
-    portal(f,2.65,3.27,true)
-    light(f,0,6.11,2.46,2.2,4,true)
-    light(f,0,11.45,1.87,1.98,3,true)
-    f.box(0,9.12,0,5.48,.23,.49,trim)
-    for(const d of D)f.box(d*2.44,7.65,.08,.51,15.78,.55,trim)
-  }
-  t.box(0,14.77,0,5.82,.34,8.52,trim)
-  t.box(0,15.42,0,5.04,.16,7.61,'#738a76')
-  for(let j=0;j<4;j++)for(const k of D){
-    t.box((j-1.5)*1.49,15.69,k*3.81,.82,.76,.42,trim)
-    t.box(k*2.48,15.69,(j-1.5)*1.91,.42,.76,1,trim)
-  }
-  range(m,5.14,48.43,28.06,7.55,7.91,3.51,8,true,-7.15)
   range(m,33.84,41.85,25.82,9.64,7.56,3.69,8,true)
   const chapel=range(m,19.11,58.57,20.39,7.62,8.37,3.89,5,false,null,'chapel')
   light(placed(chapel,10.2,0,P/2,0),0,5.02,4.62,4.41,5,true)
