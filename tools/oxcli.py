@@ -338,6 +338,11 @@ def run(args):
         return [p[0] for p in live.survey()["places"] if slug(args.filter) in slug(p[0])]
     if args.limit < 1:
         raise ValueError("--limit must be positive")
+    if op == "simulate":
+        if not 0 < args.step <= .25 or not 0 < args.seconds < math.inf or not all(map(math.isfinite, args.at)):
+            raise ValueError("Use finite coordinates, positive seconds and a step in (0, 0.25]")
+        return live.command(op, at=args.at, seconds=args.seconds, step=args.step, limit=args.limit,
+                            walkers=not (args.traffic_only or args.open_roads), openRoads=args.open_roads)
     if op == "cost":
         return cost(args, live)
     if op == "work" and (args.action in ("list", "release") or args.action == "neighbours" and args.name):

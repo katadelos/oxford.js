@@ -93,8 +93,24 @@ export function corners(route){
   // Some junctions such as Carfax have a short link between surveys.
   // Treat it as part of one turn so the inner lane cannot fold back.
   const points=[route[0]]
-  for(const p of route.slice(1,-1)){
-    if(distance(p,points.at(-1))>4.5&&distance(p,route.at(-1))>4.5)points.push(p)
+  function straight(a,b,c){
+    return (b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z)>.94*distance(a,b)*distance(b,c)
+  }
+  for(let i=1;i<route.length-1;i++){
+    const p=route[i],a=points.at(-1),b=route[i+1]
+    if(distance(p,route.at(-1))<=4.5)continue
+    // At the station mouth a short link meets a right-angle turn.
+    // Keep the corner from either approach, trimming the straight leg
+    // instead. Otherwise the two drivers turn about different centres.
+    if(distance(p,a)<=4.5){
+      const before=points.at(-2)
+      if(before&&!straight(before,a,p))continue
+      if(!straight(a,p,b)){
+        if(!before)continue
+        points.pop()
+      }
+    }
+    points.push(p)
   }
   points.push(route.at(-1))
   const out=[]

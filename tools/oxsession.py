@@ -60,7 +60,7 @@ def inputs(root):
     yield from scene_inputs(root)
     # Workshop-only changes do not invalidate a full-city survey.
     for path in TOOLS.glob("*.js"):
-        if path.stem not in {"oxviews", "oxdevelop", "oxgeometry", "oxbuildingcost", "oxcomponents", "oxprofiles"}:
+        if path.stem not in {"oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxbuildingcost", "oxcomponents", "oxprofiles"}:
             yield path
     for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs"):
         yield TOOLS / name

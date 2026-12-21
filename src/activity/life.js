@@ -41,10 +41,10 @@ import {crossingRoad,lane,path,pavement,journey,roundPoints,streetJourneys} from
 import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
-export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,localWindrush=false) {
+export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,localWindrush=false,doors=buildingDoors(s)) {
   const destinations=visits(free,elevation)
   function addDoors(builder){destinations.add(buildingDoors(builder))}
-  addDoors(s)
+  destinations.add(doors)
   const group=new THREE.Group()
   const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
     new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
@@ -449,7 +449,10 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         // Someone can merge between companions. Only the front member
         // paces the file, or the rear member can stop the entire queue.
         if(followingInFile(p))continue
-        if(ahead>.04||Math.abs(ahead)<=.04&&lead.id>leader(q).id){
+        // Converging paths can put each walker ahead on the other's
+        // heading. Agree on a single order along their shared direction.
+        const gapAlong=(ahead+dx*q.sin+dz*q.cos)/2
+        if(gapAlong>.04||Math.abs(gapAlong)<=.04&&lead.id>leader(q).id){
           const pace=leader(q).speed*q.motion
           // Match pace before reaching the person in front. Vary the
           // following distance so a slow walker doesn't form a tight file.
@@ -628,60 +631,13 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
   function crowded(x,z){
     return localPeople.some(p=>(x-p.x)**2+(z-p.z)**2<1.88**2)
   }
-  function animate(dt,camera,lamps,street,walking,riders,hidden,pixels,aircraft){
-    flyer=aircraft&&aircraft.y-elevation(aircraft.x,aircraft.z)<4.6?aircraft:null
-    const casters=[]
-    litWalkers.length=0
-    const eye=camera.position
+  // Movement and yielding run independently of the visible character poses.
+  const beyondInteraction=(_,d2)=>d2>(interactionRange+6)**2
+  function walk(dt,eye,walking,outsideCrowd){
     destinations.update(time,dt,eye,near,air.wetness.value,flyer)
     crossing.length=near.length=localPeople.length=0
     time+=dt
     frame++
-    camera.updateMatrixWorld()
-    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    groundPlane(left,0)
-    groundPlane(right,1)
-    const altitude=eye.y-elevation(eye.x,eye.z)
-    // Test the uncorrected route once per party, before surveying any
-    // paving. Leave room for kerb shifts, companions and umbrellas. People
-    // behind the eye can still yield to traffic and cast lamp shadows.
-    function outsideCrowd(at,d2){
-      if(d2>(crowdRadius+1)**2)return true
-      const close=d2<(interactionRange+6)**2
-      if(close&&altitude<interactionRange-8)return false
-      const dx=at.x-eye.x,dz=at.z-eye.z
-      if(!close&&!lamps.length&&(dx*left.x+dz*left.z< -7||dx*right.x+dz*right.z< -7))return true
-      bounds.center.set(at.x,elevation(at.x,at.z)+.94,at.z)
-      bounds.radius=7
-      const range=d2+(bounds.center.y-eye.y)**2
-      if(range>(crowdRadius+7)**2)return true
-      if(range<(interactionRange+6)**2)return false
-      if(lamps.length&&lamps.some(litRoute))return false
-      return !view.intersectsSphere(bounds)||hidden&&hidden(bounds)
-    }
-    // Use the coarser smooth sphere only for parts under three pixels
-    // across. Include perspective stretch at the sides of a wide view.
-    const focal=.5*pixels*camera.projectionMatrix.elements[5]
-    pedestrians.begin(frame,time,dt,camera,focal)
-    const m=camera.matrixWorldInverse.elements
-    function smallRadius({center,radius},distance){
-      const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
-      return 1.5*depth*depth/(focal*(distance+radius))
-    }
-    marker.count=0
-    const pickup=carts.cabs.vehicle.body
-    if(pickup&&!carts.cabs.riding&&(pickup.x-eye.x)**2+(pickup.z-eye.z)**2<140**2){
-      const {x,y,z,heading,grade}=carts.cabs.pose()
-      local.makeRotationY(heading).multiply(root.makeRotationX(-grade)).scale(scale.set(1.85,1,2.6))
-      local.setPosition(x+.47*Math.sin(heading),y+.065+.47*Math.sin(grade),z+.47*Math.cos(heading))
-      marker.setMatrixAt(0,local)
-      marker.instanceMatrix.needsUpdate=true
-      marker.count=1
-      marker.material.opacity=.37+.16*Math.sin(time*3.7)
-    }
-    marker.visible=marker.count>0
-    shadows.count=0
-    for(const {mesh} of batches)mesh.count=0
     // A street can extend miles beyond the camera. During a sweep keep
     // only parties that can return within two seconds, allowing another
     // eight metres for the observer. A jump immediately rebuilds the list.
@@ -723,7 +679,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         // Queueing slows travel, never the clock for a stopped turn.
         if(p.motion!==0)p.delay+=(1-p.speed)*dt
         p.target=1
-        state=journey(p,time-p.delay,eye,journeyPoint,outsideCrowd)
+        state=journey(p,time-p.delay,eye,journeyPoint,outsideCrowd??beyondInteraction)
         if(refresh&&!state&&p.speed===1&&!p.passing&&
           (eye.x-journeyPoint.x)**2+(eye.z-journeyPoint.z)**2>(crowdRadius+10+2*p.pace)**2){
           candidates.pop()
@@ -765,9 +721,11 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       else {p.look=0;p.shift=0;p.passing=null}
       localPeople.push(p)
     }
-    play(time,eye,view,shade)
-    afloat(time,eye,view)
-    photograph(time,dt,eye,view,near,shade)
+    if(outsideCrowd){
+      play(time,eye,view,shade)
+      afloat(time,eye,view)
+    }
+    photograph(time,dt,eye,outsideCrowd?view:null,near,shade)
     // Sweep the five-metre neighbourhood, even at the busy covered market.
     near.sort(byX)
     let first=0
@@ -781,6 +739,65 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         if(p.x!==p.groundX||p.z!==p.groundZ)p.y=elevation(p.x,p.z)
         crossing.push(p)
       }
+    }
+  }
+  function meetTraffic(eye,frustum,street,lamps,casters,hidden,smallRadius){
+    carts.select(eye,crossing,frustum,street,lamps,casters,hidden,smallRadius)
+    for(const p of crossing)if(p.yielding&&p.party)leader(p).yielding=true
+    return crossing
+  }
+  function animate(dt,camera,lamps,street,walking,riders,hidden,pixels,aircraft){
+    flyer=aircraft&&aircraft.y-elevation(aircraft.x,aircraft.z)<4.6?aircraft:null
+    const casters=[]
+    litWalkers.length=0
+    const eye=camera.position
+    camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    groundPlane(left,0)
+    groundPlane(right,1)
+    const altitude=eye.y-elevation(eye.x,eye.z)
+    // Test the uncorrected route once per party, before surveying any
+    // paving. Leave room for kerb shifts, companions and umbrellas. People
+    // behind the eye can still yield to traffic and cast lamp shadows.
+    function outsideCrowd(at,d2){
+      if(d2>(crowdRadius+1)**2)return true
+      const close=d2<(interactionRange+6)**2
+      if(close&&altitude<interactionRange-8)return false
+      const dx=at.x-eye.x,dz=at.z-eye.z
+      if(!close&&!lamps.length&&(dx*left.x+dz*left.z< -7||dx*right.x+dz*right.z< -7))return true
+      bounds.center.set(at.x,elevation(at.x,at.z)+.94,at.z)
+      bounds.radius=7
+      const range=d2+(bounds.center.y-eye.y)**2
+      if(range>(crowdRadius+7)**2)return true
+      if(range<(interactionRange+6)**2)return false
+      if(lamps.length&&lamps.some(litRoute))return false
+      return !view.intersectsSphere(bounds)||hidden&&hidden(bounds)
+    }
+    // Use the coarser smooth sphere only for parts under three pixels
+    // across. Include perspective stretch at the sides of a wide view.
+    const focal=.5*pixels*camera.projectionMatrix.elements[5]
+    const m=camera.matrixWorldInverse.elements
+    function smallRadius({center,radius},distance){
+      const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
+      return 1.5*depth*depth/(focal*(distance+radius))
+    }
+    shadows.count=0
+    for(const {mesh} of batches)mesh.count=0
+    walk(dt,eye,walking,outsideCrowd)
+    pedestrians.begin(frame,time,dt,camera,focal)
+    marker.count=0
+    const pickup=carts.cabs.vehicle.body
+    if(pickup&&!carts.cabs.riding&&(pickup.x-eye.x)**2+(pickup.z-eye.z)**2<140**2){
+      const {x,y,z,heading,grade}=carts.cabs.pose()
+      local.makeRotationY(heading).multiply(root.makeRotationX(-grade)).scale(scale.set(1.85,1,2.6))
+      local.setPosition(x+.47*Math.sin(heading),y+.065+.47*Math.sin(grade),z+.47*Math.cos(heading))
+      marker.setMatrixAt(0,local)
+      marker.instanceMatrix.needsUpdate=true
+      marker.count=1
+      marker.material.opacity=.37+.16*Math.sin(time*3.7)
+    }
+    marker.visible=marker.count>0
+    for(const p of localPeople){
       pedestrians.track(p)
       if(p.distance<31&&street){
         const beat=Math.floor(2*p.cycle)
@@ -821,8 +838,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       const list=casting||!lamps.length?litRiders:unlitRiders
       list.push(p)
     }
-    carts.select(eye,view,street,lamps,casters,crossing,hidden,smallRadius)
-    for(const p of crossing)if(p.yielding&&p.party)leader(p).yielding=true
+    meetTraffic(eye,view,street,lamps,casters,hidden,smallRadius)
     advancePeople(0)
     return casters
   }
@@ -868,5 +884,5 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     }
   }
   const walkingRoutes=()=>new Set(people.map(p=>p.route).filter(Boolean))
-  return {animate,occupations,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
+  return {animate,walk,meetTraffic,interactionRange,occupations,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
 }

@@ -126,7 +126,7 @@ export function taunt(batches,elevation,air){
     bounds.center.set(x,y+.92,z)
     if(eye.distanceToSquared(bounds.center)>90**2)return
     for(const p of space){p.y=y;near.push(p)}
-    if(!view.intersectsSphere(bounds))return
+    if(!view?.intersectsSphere(bounds))return
     root.makeRotationY(yaw).setPosition(x,y,z)
     shade(x,y,z,.52,.59,yaw)
     shade(space[1].x,y,space[1].z,.61,.61,yaw)

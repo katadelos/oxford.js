@@ -29,3 +29,14 @@ module.exports=function hook(source,survey,agent=survey){
     'moving:new Set([...movingRoots,...scene.children.slice(vehiclesAt)])'
   return source.replace(marker,'globalThis.ox={places,world,grid,angle,elevation,'+api+'};await new Promise(()=>{});\n'+marker)
 }
+
+// Pause before the first population consumes the door registrations.
+// A fresh population can then reuse the same streets and terrain.
+module.exports.simulation=function(source){
+  const marker='let streetSolids='
+  if(!source.includes(marker))throw Error('Missing street simulation boundary')
+  return source.replace(marker,`
+    globalThis.ox={T,world,grid,elevation,streetClear,footways,pavement,kerb,air:air.uniforms}
+    await new Promise(()=>{})
+    ${marker}`)
+}

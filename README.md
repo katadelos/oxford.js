@@ -297,6 +297,19 @@ For a shared dated plan, register a private **north-up, diagonally hatched** OS 
 
 The local claim stores a path and registration. `audit`, `iterate` and `fit` use its bounds unless given a narrower scope. `audit` also accepts the scan arguments directly. The same reference applies to both revisions of an audit. Areas outside the crop are unscored. Without a scan these commands use the mixed-date bundled OS mosaic.
 
+### Simulate street movement
+
+```sh
+./oxford simulate --at -441 250 --seconds 300 --session streets
+./oxford simulate --at -441 250 --seconds 1200 --step .15 --open-roads --session streets
+```
+
+Use survey metres to centre a stationary observer. Each run starts fresh in daylight. Carriages circulate citywide while nearby pedestrians walk, pass, visit doors and yield. Both sets of results cover the reported radius. The simulation advances level crossing gates but omits train bodies, the player, rendering and character poses. Use `--traffic-only` to omit walkers or `--open-roads` to isolate carriage routing without walkers, paving, walls or gate closures.
+
+`moving` counts actors observed travelling at least a metre. `held` counts actors staying within a metre of their last progress point for 15 seconds or longer. `peakHeld` is the largest simultaneous count anywhere in the radius. Check `longest` for locations, start times and durations before treating separate stops as a queue. `yieldTicks` counts walker updates spent yielding to traffic.
+
+Reuse the session to keep the city loaded across movement edits. `update` lists reloaded modules or reports a cached or full scene. `timing` separates loading, population and simulation in milliseconds. The default step is 0.1 seconds. Check close encounters with a shorter step such as `--step .05`.
+
 ### Estimate scene cost
 
 ```sh

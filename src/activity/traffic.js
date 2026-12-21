@@ -353,7 +353,9 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     for(const cart of p.tracked?nearby:carts){
       const b=cart.body
       if(!b||Math.abs(b.x-x)>7||Math.abs(b.z-z)>7)continue
-      if(clearOfCab(b,x,z)&&(!p.tracked||cart.parked||cart.pace>.2||clearOfCab(body(cart,.85),x,z)))continue
+      // Let a crossing party use the gap ahead of a waiting horse.
+      if(clearOfCab(b,x,z)&&(!p.tracked||cart.parked||cart.pace>.2||
+        p.party&&Math.abs(b.u*p.sin+b.v*p.cos)<.68||clearOfCab(body(cart,.85),x,z)))continue
       const side=(x-b.x)*b.v-(z-b.z)*b.u
       const sign=side<0?-1:1
       for(const d of [1.62,2.1,-1.62,-2.1]){
@@ -371,7 +373,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     return false
   }
   const lit=[],unlit=[]
-  function select(eye,view,street,lamps,casters,people,hidden,smallRadius){
+  function select(eye,people,view,street,lamps,casters,hidden,smallRadius){
     for(const c of nearby)c.people.length=0
     nearby.length=lit.length=unlit.length=0
     for(let i=0;i<carts.length;i++){
@@ -404,6 +406,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
         const ahead=along+until*((p.sin*c-p.cos*s)*p.motion-cart.pace)
         if(along> -2&&ahead<5+1.35*cart.pace&&cart.pace>.15)p.yielding=true
       }
+      if(!view)continue
       if(d<50&&cart.pace>.1)street?.cart(cart,horse,rear,h,y)
       // The horse leads the vehicle. Include the rear wheel and the
       // elevated driver's seat in the wall, frustum and lamplight tests.
@@ -434,5 +437,5 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       }
     }
   }
-  return {select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear}
+  return {fleet:carts,select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear}
 }

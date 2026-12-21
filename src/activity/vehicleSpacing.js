@@ -143,7 +143,10 @@ function tryPass(c,lead,gap,active,cabs,eye,remaining){
     let valid=true
     for(let d=1;valid&&d<=span+3;d++){
       const p=body(c,d,probe),road=cabs.pickup(p)
+      // A stopped team can start towards us before we pull back in.
+      // Keep the wheels on our half of the road throughout the pass.
       if(!road||u*p.u+v*p.v<.72||atGate(p)||eye&&!clearOfCab(p,eye.x,eye.z)||
+        (p.x-road.x)*p.v-(p.z-road.z)*p.u<1.25||
         Math.hypot(road.x-p.x,road.z-p.z)+1.25>road.width/2||
         !cabs.drivable(p.x,p.z)||!cabs.drivable(p.x-v,p.z+u)||!cabs.drivable(p.x+v,p.z-u)){
         valid=false
@@ -170,12 +173,23 @@ function tryPass(c,lead,gap,active,cabs,eye,remaining){
   }
 }
 
+function turningBack(c){
+  const {heading}=track(c,-6,c.previous??={})
+  return Math.sin(heading)*c.body.u+Math.cos(heading)*c.body.v<0
+}
+
 // Compare both drivers on the same axis. In a merge each horse can
 // see the other as being ahead when measured on its own heading.
 function yields(a,b){
   if(a.yieldTo===b)return true
   if(b.yieldTo===a)return false
   const p=a.body,q=b.body
+  // On a tight half-circle the lead horse ends up facing its follower.
+  // Give the turning carriage room to finish swinging its rear axle clear.
+  if(p.u*q.u+p.v*q.v<-.5){
+    const first=turningBack(a),second=turningBack(b)
+    if(first!==second)return second
+  }
   if(p.u*q.u+p.v*q.v>.65){
     const lead=(q.x-p.x)*(p.u+q.u)+(q.z-p.z)*(p.v+q.v)
     if(Math.abs(lead)>.2)return lead>0
@@ -189,7 +203,9 @@ function yields(a,b){
 function giveWay(c,other,nearby){
   const a=c.body,b=other.body,dx=b.x-a.x,dz=b.z-a.z
   const along=dx*a.u+dz*a.v
-  if(along< -4||dx*b.u+dz*b.v>5)return
+  // A driver backing away has relinquished the crossing. Their actual
+  // wheels and horse still block movement until they are clear.
+  if(other.yieldTo===c||along< -4||dx*b.u+dz*b.v>5)return
   const p=c.sweep??={},q=other.sweep??={}
   // The tail of a queue must not reserve the junction ahead of its
   // leader. Otherwise a crossing cart can end up waiting for both.
@@ -215,18 +231,21 @@ function makeRoom(c,eye,dt){
   if(c.home||c.overtake||atGate(a))return false
   for(const other of c.neighbours){
     const b=other.body
-    if(other===c||other.parked||other.pace>.05||(b.x-a.x)**2+(b.z-a.z)**2>10**2)continue
+    if(other===c||other.parked||other.pace>.05||(b.x-a.x)**2+(b.z-a.z)**2>16**2)continue
     const dx=b.x-a.x,dz=b.z-a.z,along=dx*a.u+dz*a.v
     if(along< -1)continue
-    if(!yields(c,other)&&!other.overtake)continue
-    // Only retreat if our present position obstructs their next steps.
-    let blocks=false
-    for(let d=.6;d<7;d+=.6)if(overlap(body(other,d,probe),a)){blocks=true;break}
+    // When the driver in front needs to reverse, let the queue give
+    // ground in turn. Each driver still checks their own space behind.
+    const following=other.retreat&&other.yieldTo&&along>3&&a.u*b.u+a.v*b.v>.7&&
+      overlap(body(other,-.6,probe),a)
+    if(!following&&!yields(c,other)&&!other.overtake)continue
+    let blocks=following
+    for(let d=.6;!blocks&&d<7;d+=.6)if(overlap(body(other,d,probe),a)){blocks=true;break}
     if(!blocks)continue
     const step=dt*.75,next=body(c,-step,probe)
     if(c.retreat>=5||atGate(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
       c.neighbours.some(q=>q!==c&&overlap(next,q.body))){
-      if(c.yieldTo===other){
+      if(!following&&c.yieldTo===other){
         c.yieldTo=null
         other.yieldTo=c
       }
@@ -372,6 +391,15 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         if(!c.backing&&ahead>3&&ahead<9)room=Math.min(room,Math.max(0,ahead-5))
       }
     }
+    // Leave a stride ahead of the horse for a party already crossing.
+    // At a diagonal the next walker can be nearer than the first.
+    if(!c.backing&&c.people)for(const p of c.people){
+      if(!p.party||p.onPaving||p.yielding||Math.abs(u*p.sin+v*p.cos)>=.68)continue
+      const dx=p.x-x,dz=p.z-z,along=dx*u+dz*v,across=dx*v-dz*u
+      const approaching=across*(p.sin*v-p.cos*u)<0
+      if(along>3&&along<11&&Math.abs(across)<(approaching?2.5:1.45))
+        room=Math.min(room,Math.max(0,along-5.9))
+    }
     // Look along the route rather than comparing start indices. Brake
     // for a queue or a broadside crossing and never step into occupied space.
     // Only the accepted pose has to survive this sweep. Keep a second
@@ -386,15 +414,15 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     const target=c.overtake?.speed??c.speed
     c.pace=Math.min(Math.max(target,c.pace-dt*1.8),c.pace+dt*1.16,Math.sqrt(3.6*room))
     const step=Math.min(room,c.pace*dt)
-    if(!step){
+    const next=step&&body(c,step,probe)
+    if(!step||walking&&!clearOfCab(next,eye.x,eye.z)||occupied(next,nearby,c.people)){
+      // A turn can clip a wheel between the 60 cm braking samples.
+      // Count that as a halt too, so the driver can give way and back up.
+      c.pace=0
       c.waited=(c.waited??0)+dt
       if(!hired&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt)&&moved(c))indexTraffic(active)
-      continue
-    }
-    c.waited=0
-    const next=body(c,step,probe)
-    if((walking&&!clearOfCab(next,eye.x,eye.z))||occupied(next,nearby,c.people))c.pace=0
-    else{
+    }else{
+      c.waited=0
       c.travel+=step
       if(c.retreat){
         c.retreat=Math.max(0,c.retreat-step)
