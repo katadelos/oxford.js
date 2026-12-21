@@ -6,23 +6,16 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-import cv2
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from oxarchive import archive
-from oxdossier import directory, files, photographs, save, survey
-from oxsession import lock
-
-
-def photo_path(source):
-    if source.startswith(("https://", "http://")):
-        base = Path(archive(source, offline=True)["directory"])
-        return base / json.loads((base / "source.json").read_text())["file"]
-    return Path(source).expanduser().resolve(strict=True)
+from oxdossier import directory, files, photographs, reference, save, survey
+from oxselection import key
+from oxsession import CACHE, lock
 
 
 def reference_points(args, face, saved):
+    import numpy as np
+
     points = list(args.point)
     items = {item["id"]: item for item in face["openings"] + face["parts"]
              if all(k in item for k in ("id", "x", "y", "width", "height"))}
@@ -43,6 +36,9 @@ def reference_points(args, face, saved):
 
 
 def calibration(points, image_size):
+    import cv2
+    import numpy as np
+
     observed, metres = np.split(np.asarray(points, dtype=float), 2, axis=1)
     if (observed < 0).any() or (observed >= image_size).any():
         raise ValueError(f"Control points lie outside the {image_size[0]} × {image_size[1]} photograph")
@@ -61,9 +57,47 @@ def calibration(points, image_size):
 
 
 def frame(view):
+    import numpy as np
+
     width, height = view["size"]
     scale = width / view["span"]
-    return np.array([[scale, 0., width / 2], [0., -scale, height / 2 + scale * view["above"]], [0., 0., 1.]])
+    return np.array([[scale, 0., width / 2 - scale * view.get("offset", 0)],
+                     [0., -scale, height / 2 + scale * view["above"]], [0., 0., 1.]])
+
+
+def registered(building, name, elevation, centre_x, above, span, size):
+    """Project a saved registration straight from the original to a workshop tile."""
+    if not re.fullmatch(r"[\w-][\w.-]*", name):
+        raise ValueError("Choose a single registration name")
+    record = directory(building) / "photos" / name / "registration.json"
+    if not record.is_file():
+        raise ValueError(f"Use ./oxford align {building} --name {name} to register this photograph first")
+    saved = json.loads(record.read_text())
+    if saved["building"] != building or saved["elevation"] != (elevation or "front"):
+        raise ValueError(f"{name} is registered to {saved['building']} on {saved['elevation']}")
+    item = reference(saved["source"])
+    path = Path(item["file"])
+    if [str(path), path.stat().st_mtime_ns] != saved.get("image_stamp"):
+        raise ValueError("Re-register the current photograph with align before using --registered")
+    view = dict(offset=centre_x, above=above, span=span, size=size)
+    token = key(saved["image_stamp"], saved["metres_to_pixels"], view)
+    output = CACHE / "registrations" / (token + ".png")
+    reused = output.is_file()
+    if not reused:
+        import cv2
+        import numpy as np
+        from oxdevelop import save_png
+
+        with Image.open(path) as photo:
+            source = ImageOps.exif_transpose(photo).convert("RGBA")
+        transform = frame(view) @ np.linalg.inv(saved["metres_to_pixels"])
+        projected = cv2.warpPerspective(np.asarray(source), transform, tuple(size))
+        if not projected[:, :, 3].any():
+            raise ValueError(f"Registration {name} does not overlap this view")
+        save_png(Image.fromarray(projected), output)
+    return dict(file=str(output), role=saved.get("caption") or name, source=item["source"],
+                copyright=item.get("copyright"), date=item.get("date"), reused=reused,
+                reprojection_rmse_px=saved["reprojection_rmse_px"])
 
 
 def guides(photo, face, model, transform):
@@ -92,6 +126,9 @@ def guides(photo, face, model, transform):
 
 def differences(photo, rendered, mask, face, transform):
     """Visualise unmatched edges. The topmost edge is a cue, not an inferred historical roof height."""
+    import cv2
+    import numpy as np
+
     w = mask.shape[1]
     scale = transform[0, 0]
     valid = cv2.erode(mask, np.ones((9, 9), np.uint8)).astype(bool)
@@ -111,7 +148,7 @@ def differences(photo, rendered, mask, face, transform):
         result[(edge > 0) & (cv2.dilate(edges[1 - i], kernel) > 0)] = (212, 223, 224)
 
     # Exclude adjacent ranges. Compare only columns with two observed edges above the upper storey.
-    x = np.where(np.abs(np.arange(w) - w / 2) < face["width"] * .48 * scale)[0]
+    x = np.where(np.abs(np.arange(w) - transform[0, 2]) < face["width"] * .48 * scale)[0]
     below = int(transform[1, 2] - (face["top"] - 1.5) * scale)
     if not x.size or below < 2:
         return Image.fromarray(result), 0
@@ -139,20 +176,26 @@ def sheet(path, panels):
 
 def render(args, elevation, out):
     if args.model:
-        if not args.span or args.above is None or args.span <= 0 or not math.isfinite(args.span + args.above):
-            raise ValueError("Supply --span and --above in metres with --model")
-        model = survey(args.building)[1]
+        if args.part and (args.above is not None or args.offset is not None):
+            raise ValueError("Choose either --part or a centre with --above and optional --offset")
+        if (not args.span or args.span <= 0 or (args.above is None and not args.part) or
+                not math.isfinite(args.span + (args.above or 0) + (args.offset or 0))):
+            raise ValueError("Supply --span and either --above or --part with --model")
+        model = survey(args.building, cached=True)[1]
         with Image.open(args.model) as source:
             source.convert("RGB").save(out)
         return model, args.span, args.above
-    if args.span is not None or args.above is not None:
-        raise ValueError("--span and --above describe an explicit --model")
+    if args.span is not None or args.above is not None or args.offset is not None or args.part:
+        raise ValueError("--span, --above, --part and --offset describe an explicit --model")
     from oxdevelop import elevation_image
     output = elevation_image(args.building, elevation, out, (768, 960))
     return output["model"], output["span"], output["above"]
 
 
 def align(args):
+    import cv2
+    import numpy as np
+
     if not re.fullmatch(r"[\w-][\w.-]*", args.name):
         raise ValueError("Choose a single name for this registration")
     dossier = directory(args.building)
@@ -163,14 +206,17 @@ def align(args):
         source = args.image or saved.get("source")
         if not source:
             raise ValueError("Supply --image with the first registration")
-        path = photo_path(source)
-        if not source.startswith(("https://", "http://")):
-            source = str(path)
+        item = reference(source)
+        path = Path(item["file"])
+        if ":" not in source:
+            file, divider, name = source.partition("#")
+            source = str(Path(file).expanduser().resolve()) + divider + name
+        stamp = [str(path), path.stat().st_mtime_ns]
         with Image.open(path) as original:
             photo = ImageOps.exif_transpose(original).convert("RGB")
         if not (args.point or args.anchor) and saved:
-            if source != saved["source"] or list(photo.size) != saved["size"]:
-                raise ValueError("Supply new controls when changing the photograph or its size")
+            if source != saved["source"] or list(photo.size) != saved["size"] or stamp != saved.get("image_stamp", stamp):
+                raise ValueError("Supply new controls when changing the photograph, selection or size")
         elif len(args.point) + len(args.anchor) < 4:
             raise ValueError("Supply at least four --point or --anchor controls spread over the elevation")
         folder.mkdir(parents=True, exist_ok=True)
@@ -183,11 +229,17 @@ def align(args):
             if elevation not in faces:
                 raise ValueError("Choose an elevation from " + ", ".join(faces))
             face = faces[elevation]
+            offset = args.offset or 0
+            if args.part:
+                items = {p["id"]: p for p in face["openings"] + face["parts"] if "x" in p and "y" in p}
+                if args.part not in items:
+                    raise ValueError("Choose --part from " + ", ".join(items))
+                offset, above = items[args.part]["x"], items[args.part]["y"]
             points = reference_points(args, face, saved)
             projection, rmse = calibration(points, photo.size)
             model_image = Image.open(stage / "model.png").convert("RGB")
             size = model_image.size
-            view = dict(span=span, above=above, size=list(size))
+            view = dict(span=span, above=above, offset=offset, size=list(size))
             transform = frame(view)
             warp = transform @ np.linalg.inv(projection)
             raw = np.asarray(photo)
@@ -211,22 +263,23 @@ def align(args):
                 before = cv2.warpPerspective(previous, transform @ np.linalg.inv(frame(saved["view"])), size)
                 if not np.array_equal(before, model_image):
                     sheet(stage / "history.png", [("Previous elevation", Image.fromarray(before)), ("Current elevation", model_image)])
-            elif saved:
-                (folder / "history.png").unlink(missing_ok=True)
+            outputs = {p.stem: str(folder / p.name) for p in stage.iterdir()}
             info = dict(building=args.building, elevation=elevation, name=args.name, source=source,
-                        caption=args.caption or (saved.get("caption") if source == saved.get("source") else None),
+                        image_stamp=stamp, original=item["source"],
+                        caption=args.caption or item.get("role") or (saved.get("caption") if source == saved.get("source") else None),
                         size=list(photo.size), points=points,
                         reprojection_rmse_px=rmse, metres_to_pixels=projection.tolist(), view=view,
                         roof_edge_columns=samples, comparison=str(folder / "comparison.png"),
                         note="Planar registration. Four controls determine a fit without independent error checks. "
                              "Depth, camera distortion, occlusion and later work affect the edges and roofline.")
-            for item in stage.iterdir():
-                item.replace(folder / item.name)
+            for output in stage.iterdir():
+                output.replace(folder / output.name)
+            if "history" not in outputs:
+                (folder / "history.png").unlink(missing_ok=True)
             save(record, info)
             path = dossier / "dossier.json"
             if path.exists():
                 data = json.loads(path.read_text())
                 data["photographs"] = photographs(dossier)
                 save(path, data)
-        return dict(**info, registration=str(record), **files(args.building),
-                    images={p.stem: str(p) for p in sorted(folder.glob("*.png"))})
+        return dict(**info, registration=str(record), **files(args.building), images=outputs)

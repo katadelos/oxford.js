@@ -13,11 +13,12 @@ from oxcli import run
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
-    import oxdevelop, oxdiscover, oxdossier, oxheritage
+    import oxdevelop, oxdiscover, oxdossier, oxheritage, oxstreetview
     oxdevelop.add_parsers(commands)
     oxdossier.add_parsers(commands)
     oxheritage.add_parsers(commands)
     oxdiscover.add_parsers(commands)
+    oxstreetview.add_parsers(commands)
     p = commands.add_parser("archive", help="save or reuse explicit source URLs in ../oxford-reference")
     p.add_argument("urls", nargs="+", metavar="URL")
     group = p.add_mutually_exclusive_group()
@@ -38,6 +39,7 @@ def parser():
     p.add_argument("--building", help="count contributions from one architecture ID without drawing")
     p.add_argument("--claim", help="use the claim's OS reference with --building")
     oxdevelop.session_option(p)
+    p.add_argument("--context", action="store_true", help="include neighbouring workshop units")
     p.add_argument("names", metavar="PLACE", nargs="*", help="viewpoint names or URL fragments")
     p.add_argument("--place", "--places", dest="places", nargs="+", action="extend", default=[],
                    help="additional viewpoints, space or comma separated")
@@ -112,6 +114,8 @@ def parser():
             p.add_argument("--lidar-dir", type=Path, help="local directory containing dsm.tif and dtm.tif")
             p.add_argument("--earth", action="store_true", help="also render Earth views (AZ:PITCH)")
         if op == "render":
+            group.add_argument("--match", action="append", metavar="PHOTO", help="match a saved Street View camera (JSON, batch.json#view or building:selection), repeatable")
+            p.add_argument("--cost", nargs="+", metavar="PLACE", help="also measure these named cameras on the same device")
             p.add_argument("--touch", action="store_true", help="use the touch device geometry budget")
             p.add_argument("--elevation", help="named face for street, elevation or detail views")
             p.add_argument("--part", help="opening or component ID for the detail view")
@@ -140,8 +144,10 @@ def parser():
             p.add_argument("--years", type=int, nargs=2, metavar=("FIRST", "LAST"))
             p.add_argument("--ocr", action="store_true")
         if op == "work":
-            p.add_argument("action", choices=["list", "claim", "neighbours", "release"])
+            p.add_argument("action", choices=["list", "open", "claim", "neighbours", "release"])
             p.add_argument("name", nargs="?")
+            p.add_argument("--baseline", action="store_true", help="with open, capture a compact touch baseline")
+            oxdevelop.session_option(p)
             p.add_argument("--modules", nargs="+")
             p.add_argument("--note", default="")
             p.add_argument("--gap", type=float, default=25)

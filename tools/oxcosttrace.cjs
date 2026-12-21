@@ -19,6 +19,27 @@ module.exports=function costTrace(path,source){
   if(path.endsWith('/architecture/shopfront.js')){
     hook('const f=offset?face(s,offset,0):s','s=oxCost.part(s,id);const f=offset?face(s,offset,0):s')
   }
+  if(path.endsWith('/colleges/exeterWindows.js')){
+    // The stone relief, sill and label stops extend beyond the glazier callback.
+    for(const name of ['chamberWindow','stairWindow'])
+      hook(new RegExp('export function '+name+'\\(f,id,[^)]*\\)\\{'),m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/colleges/magdalenWindows.js')){
+    for(const name of ['gothicWindow','squareLight'])
+      hook(new RegExp('export function '+name+'\\(f,id,[^)]*\\)\\{'),m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/districts/radcliffe/maryGlass.js')){
+    // Painted lights share an atlas mesh. Associate each strip with the
+    // actual aperture when measuring a section through the tracery.
+    hook('const positions=[],uv=[],colours=[],openings=[]',m=>m+';const panes={vertices:positions,indices:[]};if(!painting)for(const _ of prepareGlass()){}')
+    hook('function add(f,outline,x,y,w,h,kind,triplet,depth=.035){',m=>m+"oxCost.slice(panes,f,'painted');")
+    hook('return windows','oxCost.merged(windows,panes);return windows')
+  }
+  if(path.endsWith('/architecture/stoneTrace.js')){
+    hook('const points=[outline', 'trace.checkFace(outline,holes,quad,z);const points=[outline')
+    hook('function bevel(colour,front,z,back,depth){',m=>m+'trace.checkBevel(front,back,z,depth,quad);')
+    source="import * as trace from '/tools/oxprofiles.js';"+source
+  }
   if(path.endsWith('/architecture/door.js')){
     hook('const total=height+fanHeight','s=oxCost.part(s,id);const total=height+fanHeight')
   }
@@ -30,6 +51,12 @@ module.exports=function costTrace(path,source){
   if(path.endsWith('/architecture/nearby.js')){
     hook('return {...batch,pose:', 'oxCost.slice(batch,f,material);return {...batch,pose:')
     hook('const mesh=finish(batch)', 'const mesh=finish(batch);oxCost.merged(mesh,batch)')
+    // Associate the source contours with this particular relief batch,
+    // including its local-to-batch transform. No effect on production data.
+    hook('return (c,...points)=>{','const quad=(c,...points)=>{')
+    hook('if(points.length===4)indices.push(i,i+2,i+3)\n  }',m=>m+';return trace.pen(quad,vertices,pose)')
+    hook('const mesh=new T.Mesh(g,finish)',m=>m+';trace.finish(mesh,batch.vertices)')
+    source="import * as trace from '/tools/oxprofiles.js';"+source
   }
   if(path.endsWith('/architecture/portal.js')){
     hook('instances.push(pose.', 'oxCost.portal(instances,f,id);instances.push(pose.')

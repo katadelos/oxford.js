@@ -4,9 +4,10 @@ import json
 import math
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from oxarchive import LIBRARY, archive
+from oxselection import check_schedule, directory, edit_selection, reference, selected
 from oxquery import architecture, extent, overlaps
 from oxsession import Session, lock
 from paths import MAPS, ROOT
@@ -21,6 +22,18 @@ def add_parsers(commands):
     p.add_argument("--occupier", action="append", default=[], help="save an occupier, dates and source")
     p.add_argument("--measurement", action="append", nargs=4, default=[], metavar=("FEATURE", "METRES", "CONFIDENCE", "SOURCE"))
     p.add_argument("--camera", action="append", nargs=6, default=[], metavar=("NAME", "E", "S", "HEADING", "HEIGHT", "PITCH"))
+    p.add_argument("--select", action="append", nargs=3, default=[], metavar=("NAME", "ROLE", "SOURCE"),
+                   help="pin a private image, archived URL, streetview JSON#view or building:name")
+    p.add_argument("--crop", action="append", nargs=5, default=[], metavar=("NAME", "X", "Y", "W", "H"),
+                   help="detail from a pinned image, in original pixels after EXIF orientation")
+    p.add_argument("--feature", action="append", nargs=5, default=[],
+                   metavar=("ELEVATION", "LEVEL", "FEATURE", "REFERENCE", "CONFIDENCE"))
+    p.add_argument("--expect", action="append", nargs=5, default=[],
+                   metavar=("ELEVATION", "LEVEL", "ID_GLOB", "COUNT", "REFERENCE"),
+                   help="count matching opening and part IDs on matching elevations")
+    p.add_argument("--selected", action="store_true", help="read the private selection and schedule only")
+    p.add_argument("--sheet", action="store_true", help="compare selected references on one labelled sheet")
+    p.add_argument("--check", action="store_true", help="check scheduled counts against last survey or --refresh")
     p.add_argument("--refresh", action="store_true", help="update the survey before reading the building")
     lidar = p.add_mutually_exclusive_group()
     lidar.add_argument("--lidar", action="store_true", help="also fetch missing EA tiles for this footprint")
@@ -29,28 +42,24 @@ def add_parsers(commands):
     p.add_argument("building", help="authored building ID")
     p.add_argument("--name", default="front", help="saved registration name for this building")
     p.add_argument("--elevation", help="elevation ID, defaults to front or the first elevation")
-    p.add_argument("--image", help="archived image URL or local photograph path")
+    p.add_argument("--image", help="building:name, archived URL, streetview JSON#view or local photograph")
     p.add_argument("--point", action="append", nargs=4, type=float, default=[], metavar=("U", "V", "X", "Y"),
                    help="observed pixels and local elevation metres, repeat at least four times")
     p.add_argument("--anchor", action="append", nargs=4, default=[], metavar=("ID", "CORNER", "U", "V"),
                    help="part or opening ID, tl/tr/bl/br/centre and observed pixels, used once to establish metres")
     p.add_argument("--caption", help="photograph date, attribution and limitations")
-    p.add_argument("--model", type=Path, help="use an existing front-on orthographic PNG with --span and --above")
+    p.add_argument("--model", type=Path, help="use an existing front-on orthographic PNG with --span and --above or --part")
+    p.add_argument("--part", help="centre --model on an opening or part in the last completed survey")
     p.add_argument("--span", type=float, help="horizontal metres covered by --model")
     p.add_argument("--above", type=float, help="height of --model centre above the elevation datum")
-
-
-def directory(building):
-    if any(not re.fullmatch(r"[\w-][\w.-]*", part) for part in building.split("/")):
-        raise ValueError("Expected a building ID such as high-street/22")
-    return LIBRARY / "dossiers" / building
+    p.add_argument("--offset", type=float, help="horizontal metres of --model centre from elevation centre")
 
 
 def files(building):
     folder = directory(building)
     path = folder / "dossier.json"
     return {"dossier": str(path) if path.is_file() else None,
-            "comparisons": [str(p) for p in sorted(folder.glob("photos/*/comparison.png"))]}
+            "comparisons": [r["comparison"] for r in photographs(folder) if Path(r["comparison"]).is_file()]}
 
 
 def save(path, value):
@@ -59,8 +68,10 @@ def save(path, value):
     tmp.replace(path)
 
 
-def survey(building, refresh=False):
+def survey(building, refresh=False, *, cached=False):
     session = Session()
+    if cached and not session.snapshot.is_file():
+        raise ValueError("No completed survey. Run ./oxford dossier " + building + " --refresh first")
     if refresh or not session.snapshot.is_file():
         data = session.survey()
     else:
@@ -77,10 +88,19 @@ def candidate(building, url):
     link = urlsplit(url)
     if link.hostname not in ("www.oxfordhistory.org.uk", "oxfordhistory.org.uk"):
         return False
-    path = link.path
+    path = unquote(link.path)
+    page = Path(path).stem
+    if re.fullmatch(r"/broad/buildings/(north|south)/[^/]+\.html", path):
+        numbers = re.match(r"broad-street/(\d+)(?:-(\d+))?(?:/|$)", building)
+        if not numbers or not re.fullmatch(r"\d+(?:,\d+)*|\d+_\d+", page):
+            return False
+        low, high = numbers.groups()
+        if "_" in page:
+            start, end = page.split("_", 1)
+            return int(start) <= int(high or low) and int(end) >= int(low)
+        return any(int(low) <= int(no) <= int(high or low) for no in page.split(","))
     if not re.fullmatch(r"/high/tour/(north|south)/[^/]+\.html", path):
         return False
-    page = Path(path).stem
     numbers = re.match(r"high-street/(\d+)(?:-(\d+))?(?:/|$)", building)
     address = re.match(r"(\d+)(?:_(\d+))?", page)
     if numbers and address:
@@ -113,17 +133,20 @@ def period_entries(text):
     return rows
 
 
-def sources(building, associated):
+def sources(building, associated, source):
     associated = {archive(url, offline=True)["url"] for url in associated}
+    cited = {"heritage:" + ref for ref in re.findall(r"\bPOX\d+\b", str(source))}
     catalog = {}
     for locator in sorted(LIBRARY.glob("*/*/source.json")):
         info = json.loads(locator.read_text())
         catalog[info["url"]] = info, locator.parent
     selected = {}
     for url, (info, parent) in catalog.items():
-        if url not in associated and not candidate(building, url):
+        referenced = info.get("catalogue", {}).get("id") in cited
+        if not referenced and url not in associated and not candidate(building, url):
             continue
-        item = dict(url=url, file=str(parent / info["file"]), selected=url in associated, retrieved=info["retrieved"])
+        item = dict(url=url, file=str(parent / info["file"]), selected=url in associated,
+                    cited=referenced, retrieved=info["retrieved"])
         if "catalogue" in info:
             item["catalogue"] = info["catalogue"]
         if "images" in info:
@@ -237,6 +260,16 @@ def run(args):
         from oxphoto import align
         return align(args)
     folder = directory(args.building)
+    selecting = args.select or args.crop or args.expect or args.feature or args.sheet
+    views = edit_selection(args, folder) if selecting else selected(args.building)
+    if (selecting or args.selected or args.check) and not any((
+            args.source, args.note, args.division, args.occupier, args.measurement, args.camera,
+            args.lidar, args.lidar_dir, args.refresh and not args.check)):
+        if args.check:
+            _, model = survey(args.building, args.refresh, cached=not args.refresh)
+            views.update(checks=check_schedule(model, views["schedule"]),
+                         survey_mtime=Session().snapshot.stat().st_mtime)
+        return dict(id=args.building, **views)
     with lock(folder / ".lock"):
         path = folder / "dossier.json"
         old = json.loads(path.read_text()) if path.exists() else {}
@@ -255,12 +288,14 @@ def run(args):
                         raise ValueError("Supply finite camera coordinates, angles and height")
                 if item not in items:
                     items.append(item)
-        references = sources(args.building, notes["source"])
         record = context(args, folder, old)
         model = record["model"]
+        references = sources(args.building, notes["source"], model.get("source"))
         record.update(research=notes, photographs=photographs(folder), references=references, code=location(model))
         save(path, record)
-        return dict(**files(args.building), id=args.building, survey_mtime=record["survey_mtime"],
+        if args.check:
+            views.update(checks=check_schedule(model, views["schedule"]))
+        return dict(**files(args.building), **views, id=args.building, survey_mtime=record["survey_mtime"],
                     code=record["code"], period=model["period"], source=model["source"], inferred=model.get("inferred"),
                     research=notes, neighbours=[b["id"] for b in record["neighbours"]], viewpoints=record["viewpoints"],
                     references=record["references"], map=record["map"], lidar=record["lidar"])

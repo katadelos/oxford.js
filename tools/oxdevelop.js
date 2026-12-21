@@ -6,80 +6,11 @@ import {withSite} from '/src/core/site.js'
 import {world,angle} from '/src/survey/southRoads.js'
 import {architectureSurvey} from './oxarchitecture.js'
 import {geometry} from './oxgeometry.js'
-import {marketFloor} from '/src/districts/central/hall.js'
 import {buildingCost,costDelta} from './oxbuildingcost.js'
 import {errors} from './oxowners.js'
 import {plates} from '/src/viewer/map.js'
 
-marketFloor()
-const broad=[
-  ['colleges/balliol','balliol'],
-  ['districts/broad/balliolCabStand','balliolCabStand']
-]
-const jericho=[['districts/west/jerichoCourts','jerichoCourts']]
-const high=[
-  ['districts/central/highBrasenose','highBrasenose','highBrasenoseIds'],
-  ['districts/central/high','high','highIds'],
-  ['districts/central/highNorthFronts','northShops','northShopIds'],
-  ['districts/central/highNorthFronts','wardensLodgings'],
-  ...['kingEdward','westShops','cooper','eastShops'].map(name=>['districts/central/highSouth',name]),
-  ['colleges/lincoln','lincoln'],
-  ['colleges/radcliffeColleges','radcliffeColleges','ground'],
-  ['districts/radcliffe/radcliffeMary','radcliffeMary'],
-  ['colleges/highSouthUniversity','universityCollege','ground'],
-  ['university/highSouthSchools','examinationSchools','ground'],
-  ['colleges/queensCollege','queensCollege'],
-  ['colleges/magdalenStreet','magdalenStreet','ground']
-]
-const cornmarket=[
-  ...['michael','traders','northEnd'].map(name=>['districts/central/northgate',name]),
-  ['districts/central/cornmarketHead','cornmarketHead','headIds'],
-  ['districts/central/marketYards','goldenEntrance'],
-  ...['ploughRow','banks','crownRow','eastCorner'].map(name=>['districts/central/cornmarketWest',name]),
-  ['colleges/frewinGate','frewinGate'],
-  ['districts/central/cornmarketEast','cornmarketEast','cornmarketEastIds'],
-  ['districts/central/high','high','highIds']
-]
-const green=[
-  ['districts/central/greenFront','greenFront'],
-  ['districts/central/greenRanges','greenRanges'],
-  ['districts/north/friarsEntry','friarsEntry'],
-  ['districts/north/redLionFront','redLionFront'],
-  ['districts/north/redLionYards','redLionYards'],
-  ['districts/north/redLionSouth','redLionSouth'],
-  ['districts/george/georgeNorth','marketShops'],
-  ['districts/george/georgeNorth','brigade'],
-  ['districts/george/georgeNorth','chapels'],
-  ['districts/george/georgeNorth','theatreHouses'],
-  ['districts/george/georgeNorth','theatre'],
-  ['districts/west/worcester','dispensary']
-]
-const wallingford=['wallingfordHigh','wallingfordCrowmarsh','wallingfordUnion','wallingfordCastle','wallingfordStation','wallingfordWest','wallingfordMarket','wallingfordRiver','wallingfordSouth']
-  .map(name=>['districts/south/'+name,name])
-const hensington=[['districts/north/blenheimPark','hensingtonGate']]
-const woodstockStation=[['rail/northStations','woodstockStation']]
-const woodstock=['woodstockHigh','woodstockMarket','woodstockSouth','woodstockGas','woodstockNorth','woodstockSchool','woodstockCentre']
-  .map(name=>['districts/north/'+name,name])
-const witneyNorth=['witneyMills','witneyWestEnd','westEndYards','woodGreen','witneyNewland']
-  .map(name=>['districts/north/'+name,name])
-// Keep the groups stable for the workshop cache. Bridge Street's
-// numbered plots are split between the approaches and Staple Hall.
-const witneyGroups=[
-  [/^witney\/(bridge-|staple-hall)/,[
-    ['districts/north/witneyBridge','witneyBridge'],
-    ['districts/north/witneyApproaches','witneyApproaches'],
-    ['districts/north/witneyStaple','millNeighbours'],
-    ['districts/north/witneyStaple','stapleHall']
-  ]],
-  [/^witney\/(butter-cross|town-hall|st-mary\/|holloways|church-green-|market-square-)/,[['districts/north/witneyGreen','witneyGreen']]],
-  [/^witney\/(old-rectory|rectory-|mount-)/,[['districts/north/witneyPalace','witneyPalace']]],
-  [/^witney\/(blanket-hall|millins-yard-)/,[
-    ['districts/north/witneyHall','blanketHall'],
-    ['districts/north/witneyHall','engineHouse']
-  ]],
-  [/^(witney-goods\/|witney\/(passenger-station|signal-box|down-shelter))/,[['districts/north/witneyStation','witneyStation']]],
-  [/^(witney(-mills)?|mill-street)\//,witneyNorth]
-]
+let graded=false
 const stages=new Map()
 function build(fn,arg){
   const root=new T.Group(),group=new T.Group()
@@ -107,53 +38,84 @@ function report(unit,id,{limit=8,previous}={}){
   return cost
 }
 
-async function load({id,versions,action}){
-  const before=performance.now()
-  const witney=witneyGroups.find(([pattern])=>pattern.test(id))
-  const district=id.startsWith('wallingford/')?wallingford:
-    id.startsWith('woodstock/hensington-')?hensington:
-    id.startsWith('woodstock/station-')?woodstockStation:
-    id.startsWith('woodstock/')?woodstock:witney?witney[1]:
-    /^(gloucester-green\/|friars-entry\/|red-lion\/|george\/|george-corn-exchange$|worcester-)/.test(id)?green:
-    id.startsWith('cornmarket/')?cornmarket:id.startsWith('jericho/')?jericho:/^(broad-street|balliol)\//.test(id)?broad:high
-  const stage=stages.get(district)??new Map()
-  const next=new Map(),updates=[]
-  const modules=await Promise.all(district.map(async ([path,fn,kind])=>{
+// Check the surveyed jambs, not corners of axis-aligned bounds. Each pair
+// runs left to right from the street. Changes in bearing are expected on
+// Broad Street, unlike the single baseline up Turl along Walker's return.
+function checkJoins(units,issues){
+  const models=new Map(units.flatMap(u=>u.models.map(b=>[b.id,b]))),joins=[]
+  function join(a,b,straight=false,step=0){
+    const [first,sideA]=a.split(':'),[second,sideB]=b.split(':')
+    if(!models.has(first)||!models.has(second))return
+    const f=elevation(models.get(first),sideA||'front'),g=elevation(models.get(second),sideB||'front')
+    const c=Math.cos(f.yaw),s=Math.sin(f.yaw)
+    const x=g.origin[0]-g.width*Math.cos(g.yaw)/2-f.origin[0]-f.width*c/2
+    const z=g.origin[1]+g.width*Math.sin(g.yaw)/2-f.origin[1]+f.width*s/2
+    const gap=c*x-s*z,offset=s*x+c*z
+    const turn=g.yaw-f.yaw,angle=Math.atan2(Math.sin(turn),Math.cos(turn))
+    const aligned=Math.hypot(gap,offset-step)<=.001&&(!straight||Math.abs(angle)<.0001)
+    joins.push({from:a,to:b,gap_m:+gap.toFixed(5),offset_m:+offset.toFixed(5),
+      turn_deg:+(angle*180/Math.PI).toFixed(4),straight,expectedOffset_m:step,aligned})
+    if(!aligned)issues.push({kind:'join',building:first,part:second,
+      reason:'Check shared frontage endpoints'+(straight?' and bearing':'')})
+  }
+  join('broad-street/24-25','broad-street/23',true)
+  join('broad-street/23','broad-street/22')
+  join('broad-street/22','broad-street/21')
+  join('turl-street/16','turl-street/17-19',true)
+  join('turl-street/17-19','broad-street/24-25:left',true)
+  join('broad-street/27','broad-street/26')
+  join('exeter/broad/west','broad-street/27')
+  // The gateway projects 23 cm in front of both wings.
+  join('exeter/broad/east','exeter/broad/gate',true,.23)
+  join('exeter/broad/gate','exeter/broad/west',true,-.23)
+  join('broad-street/52','broad-street/50-51')
+  join('broad-street/50-51','broad-street/48-49')
+  return joins
+}
+
+async function load({id,versions,action,selection}){
+  const before=performance.now(),updates=[]
+  if(!selection?.units?.length)throw Error('No workshop unit selected for '+id)
+  const modules=await Promise.all(selection.units.map(async ([path,fn,kind])=>{
     const file='src/'+path+'.js',version=versions[file]||0
     const module=await import('/'+file+(version?'?v='+version:''))
     const items=kind&&kind!=='ground'?[...module[kind]]:[kind]
-    if(fn==='high')items.push('other')
+    if(fn==='high'){
+      if(!selection.context&&selection.units.length===1&&!items.includes(id))items.length=0
+      items.push('other')
+    }
     return {fn,file,version,module,items}
   }))
-  // For costs, a known single plot never needs the surrounding street.
-  const single=action==='cost'&&modules.some(m=>m.items.includes(id))
+  const single=!selection.context&&modules.some(m=>m.items.includes(id))
+  const units=[]
   for(const {fn,file,version,module,items} of modules){
     for(const arg of items){
+      if(single&&arg!==id)continue
       const key=arg&&arg!=='ground'&&arg!=='other'?arg:fn
-      if(single&&key!==id)continue
-      const cached=stage.get(key)
-      if(cached&&cached.version===version&&cached.file===file){next.set(key,cached);continue}
-      const unit=build(module[fn],arg)
-      if(cached?.geometry.key===unit.geometry.key){
-        next.set(key,{...cached,version,models:unit.models,issues:unit.issues})
-      }else{
-        next.set(key,{...unit,version,file,key})
+      const name=file+'#'+key
+      let unit=stages.get(name)
+      if(!unit||unit.version!==version){
+        // Equal pixels can still have different part attribution. Refresh
+        // the source report and leave image reuse to the camera cache.
+        unit={...build(module[fn],arg),version,key}
+        stages.set(name,unit)
         updates.push(key)
       }
+      units.push(unit)
     }
   }
-  const units=[...next.values()]
   const hits=units.flatMap(unit=>unit.models.filter(b=>b.id===id).map(model=>({unit,model})))
   if(hits.length!==1)throw Error(hits.length?'Duplicate building ID '+id:'No workshop building found for '+id)
   const {unit,model}=hits[0]
-  if(single)stage.set(id,unit)
-  stages.set(district,single?stage:next)
   const [a,b]=model.origin
   const neighbours=units.filter(u=>u===unit||u.models.some(m=>
     Math.hypot(m.origin[0]-a,m.origin[1]-b)<65+(m.width+model.width)/2))
   // Lighting changes material and geometry wrappers. Capture source counts first.
   if(action!=='cost')for(const u of neighbours)for(const b of u.models)report(u,b.id)
-  return {unit,model,neighbours,updates,buildMs:Math.round(performance.now()-before)}
+  const issues=neighbours.flatMap(u=>u.issues)
+  const joins=selection.context?checkJoins(neighbours,issues):undefined
+  return {unit:{...unit,issues},model,neighbours,updates,joins,built:units.map(u=>u.key),
+    buildMs:Math.round(performance.now()-before)}
 }
 function elevation(model,id){
   const face=model.elevations.find(f=>f.id===(id||'front'))??(!id&&model.elevations[0])
@@ -164,19 +126,74 @@ let viewer
 async function loadViewer(){
   return viewer??=await (await import('./oxviews.js')).viewer()
 }
+async function construct(req){
+  if(req.component){
+    const {component}=await import('./oxcomponents.js')
+    return component(req,build)
+  }
+  if(!graded){
+    const {marketFloor}=await import('/src/districts/central/hall.js')
+    marketFloor()
+    graded=true
+  }
+  return load(req)
+}
+
 export async function query(req){
-  const {unit,model,neighbours,updates,buildMs}=await load(req)
+  const {unit,model,neighbours,updates,buildMs,detail,built,joins}=await construct(req)
   const cost=report(unit,model.id,req)
-  const result={model,cost,issues:unit.issues,buildMs,update:updates.length?updates:'cached'}
+  const result={model,cost,issues:unit.issues,buildMs,update:updates.length?updates:'cached',detail,built,joins}
   if(req.action==='cost'){
     result.plates=plates
     result.neighbours=Object.fromEntries(neighbours.flatMap(u=>u.models.map(m=>[m.id,m.outline])))
   }
   if(req.action==='sheet'){
-    const face=elevation(model,req.elevation),studio=await loadViewer()
-    studio.replace(neighbours,model)
+    const face=elevation(model,detail?.elevation??req.elevation)
     result.elevation=face.id
-    result.tiles=await studio.sheet(model,face,req)
+    const start=performance.now()
+    const tiles=[]
+    if(req.family&&!req.commonSpan){
+      // A fixed scale makes height differences visible between storeys.
+      const [w,h]=req.size
+      let span=0
+      for(const variant of req.family){
+        const {detail:d}=await construct({...req,...variant})
+        span=Math.max(span,1.34*Math.max(d.width,d.height*w/h))
+      }
+      req.commonSpan=span
+    }
+    if(detail&&!req.commonSpan)
+      req.commonSpan=1.34*Math.max(detail.width,req.size[0]/req.size[1]*detail.height)
+    const views=req.views.filter(name=>!['profile','section','path'].includes(name))
+    if(views.length){
+      const studio=await loadViewer()
+      await studio.replace(neighbours,model,detail)
+      tiles.push(...await studio.sheet(model,face,{...req,views,detail}))
+    }
+    if(views.length!==req.views.length){
+      const {diagram}=await import('./oxcomponents.js')
+      const {diagramKey}=await import('./oxgeometry.js')
+      for(const name of req.views)if(!views.includes(name)){
+        const key=diagramKey(unit,detail,req,name),tile={name,key}
+        const cached=await (await fetch('/cached?key='+key+(name==='path'?'&trace=1':''))).json()
+        if(name==='path'){
+          const [w,h]=req.size
+          tile.span=req.commonSpan
+          tile.above=detail.y
+          tile.derived=!unit.drawing.paths.length
+          if(!cached){
+            const {traceDrawing}=await import('./oxprofiles.js')
+            const {png,derived,...data}=traceDrawing(unit,w,h,tile.span)
+            tile.png=png
+            tile.trace=data
+            tile.derived=derived
+          }
+        }else if(!cached)tile.png=diagram(unit,name,...req.size)
+        tiles.push(tile)
+      }
+    }
+    result.tiles=req.views.map(name=>tiles.find(tile=>tile.name===name))
+    result.viewMs=Math.round(performance.now()-start)
   }
   return result
 }
@@ -199,22 +216,53 @@ function describe(model,cost,unit){
 }
 export async function start(){
   const params=new URLSearchParams(location.search),id=params.get('id')
+  const component=params.get('component'),variant=params.get('variant'),part=params.get('part')
+  const selection=JSON.parse(params.get('selection')),specimen=JSON.parse(params.get('specimen'))
   const store='camera/'+location.search
   const settings=JSON.parse(sessionStorage.getItem(store)||'{}')
   const preset=$('preset'),face=$('face'),compare=$('compare'),old=$('previous')
   const time=$('time'),weather=$('weather')
   const {presets}=await import('./oxviews.js')
-  for(const p of presets)preset.add(new Option(p[0].toUpperCase()+p.slice(1),p))
-  preset.value=settings.preset??'street'
-  $('title').textContent=id
+  const underlay=JSON.parse(params.get('underlay'))
+  document.body.classList.toggle('component',!!component)
+  const choices=component?['front','path','oblique','below','night','section','profile']:presets
+  const trace=$('trace'),paper=$('drawing'),photo=$('photo')
+  if(component){
+    const catalog=await (await fetch('/tools/oxcomponents.json')).json()
+    const entry=catalog.find(t=>t.id===component)
+    const variants=entry?.variants??[]
+    $('title').textContent=entry?.title??component
+    if(variants.length>1&&!underlay){
+      const select=$('variant')
+      select.hidden=false
+      for(const v of variants)select.add(new Option(v.id,v.id))
+      select.value=variant
+      select.onchange=()=>{
+        const v=variants.find(v=>v.id===select.value)
+        for(const key of ['elevation','part'])params.set(key,v[key])
+        params.set('variant',v.id)
+        location.search=params
+      }
+    }
+    if(underlay){
+      photo.src='/underlay?key='+underlay.key
+      $('credit').textContent=underlay.attribution
+      $('opacity').oninput=()=>{paper.style.opacity=$('opacity').value}
+    }
+  }
+  for(const p of choices)preset.add(new Option(p[0].toUpperCase()+p.slice(1),p))
+  preset.value=settings.preset??(underlay?'path':component?'front':'street')
+  if(!component)$('title').textContent=id
   document.title=id+' · Oxford'
-  let current,previous,studio,last,restart
+  let current,previous,studio,last,restart,drawing,subject
   function save(pose){
     Object.assign(settings,{pose,preset:preset.value,face:face.value,time:time.value,weather:weather.value})
     sessionStorage.setItem(store,JSON.stringify(settings))
   }
   function toggle(show){
     old.hidden=!show
+    paper.style.visibility=show?'hidden':'visible'
+    old.style.opacity=paper.hidden?1:paper.style.opacity
     compare.setAttribute('aria-pressed',show)
     compare.textContent=show?'Current':'Previous'
   }
@@ -223,9 +271,90 @@ export async function start(){
     old.removeAttribute('src')
     compare.disabled=true
   }
+  let svgURL,scale=1,dx=0,dy=0,traceSpan
+  const stage=$('view').parentElement
+  const position=$('position')
+  function coordinates(e){
+    if(preset.value!=='path'||!traceSpan)return
+    // Both the registered photograph and the drawing use object-fit: contain.
+    // Read the transformed rectangle so the origin follows zoom and pan.
+    const r=paper.getBoundingClientRect(),aspect=paper.naturalWidth/paper.naturalHeight
+    const width=Math.min(r.width,r.height*aspect)
+    const x=e.clientX-r.left-r.width/2,y=r.top+r.height/2-e.clientY
+    position.hidden=!(Math.abs(x)<=width/2&&Math.abs(y)<=width/aspect/2)
+    if(!position.hidden){
+      const mm=1000*traceSpan/width
+      position.textContent='X '+Math.round(x*mm)+'  Y '+Math.round(y*mm)+' mm'
+    }
+  }
+  function pan(){
+    for(const layer of [photo,paper,old])layer.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')'
+    paper.style.cursor=scale>1?'grab':'zoom-in'
+  }
+  paper.onwheel=e=>{
+    e.preventDefault()
+    const rect=stage.getBoundingClientRect()
+    const next=Math.min(8,Math.max(1,scale*Math.exp(-e.deltaY*.002)))
+    dx=next===1?0:dx+(e.clientX-rect.left-rect.width/2-dx)*(1-next/scale)
+    dy=next===1?0:dy+(e.clientY-rect.top-rect.height/2-dy)*(1-next/scale)
+    scale=next
+    pan()
+    coordinates(e)
+  }
+  paper.onpointerleave=()=>{position.hidden=true}
+  paper.onpointerdown=e=>{paper.setPointerCapture(e.pointerId);coordinates(e);e.preventDefault()}
+  paper.onpointermove=e=>{
+    if(paper.hasPointerCapture(e.pointerId)&&scale!==1){
+      dx+=e.movementX
+      dy+=e.movementY
+      pan()
+    }
+    coordinates(e)
+  }
+  let showPhoto=!!underlay
+  $('paper').onclick=()=>{
+    showPhoto=!showPhoto
+    $('paper').textContent=showPhoto?'Hide photo':'Show photo'
+    forget()
+    drawDiagram()
+  }
+  function drawDiagram(){
+    const path=preset.value==='path'
+    trace.hidden=!path
+    $('paper').hidden=!(path&&underlay)
+    const aligned=path&&underlay&&showPhoto
+    photo.hidden=$('blend-control').hidden=$('credit').hidden=!aligned
+    paper.style.opacity=aligned?$('opacity').value:1
+    if(path){
+      const w=underlay?1000:stage.clientWidth,h=underlay?1000:stage.clientHeight
+      const {width,height,x,y}=subject.detail
+      if(aligned&&(x!==underlay.x||y!==underlay.y))throw Error('Aperture moved. Reopen the registered view.')
+      const result=drawing.traceDrawing(subject,w,h,underlay?.span??1.34*Math.max(width,height*w/h))
+      traceSpan=result.span
+      paper.src='data:image/png;base64,'+(aligned?result.overlay:result.png)
+      if(svgURL)URL.revokeObjectURL(svgURL)
+      svgURL=URL.createObjectURL(new Blob([result.svg],{type:'image/svg+xml'}))
+      trace.href=svgURL
+      trace.download=subject.detail.part+'.svg'
+      trace.textContent=result.derived?'Save silhouette':'Save front paths'
+    }else paper.src='data:image/png;base64,'+drawing.diagram(subject,preset.value,stage.clientWidth,stage.clientHeight)
+  }
   function show(pose){
     if(!current)return
     forget()
+    scale=1;dx=0;dy=0
+    pan()
+    position.hidden=$('paper').hidden=true
+    const diagram=['section','profile','path'].includes(preset.value)
+    trace.hidden=$('blend-control').hidden=photo.hidden=$('credit').hidden=true
+    $('view').hidden=diagram
+    time.hidden=weather.hidden=diagram
+    $('drawing').hidden=!diagram
+    if(diagram){
+      drawDiagram()
+      save(null)
+      return
+    }
     studio.show(current,elevation(current,face.value),preset.value,pose,p=>{forget();save(p)})
     save(pose)
   }
@@ -245,9 +374,15 @@ export async function start(){
   window.addEventListener('resize',()=>show(settings.pose))
   async function update(state){
     const begin=performance.now()
-    const {unit,model,neighbours,updates,buildMs}=await load({id,...state})
-    const cost=report(unit,id,{previous})
-    const f=elevation(model,face.value||settings.face||params.get('elevation'))
+    const {unit,model,neighbours,updates,buildMs,detail}=await construct({
+      id,selection,component,variant,part,specimen,elevation:params.get('elevation'),...state})
+    if(component){
+      drawing=await import('./oxprofiles.js')
+      face.hidden=true
+      subject=unit
+    }
+    const cost=report(unit,model.id,{previous})
+    const f=elevation(model,detail?.elevation||face.value||settings.face||params.get('elevation'))
     face.replaceChildren(...model.elevations.map(x=>new Option(x.id,x.id)))
     face.value=f.id
     if(!studio){
@@ -258,15 +393,21 @@ export async function start(){
     }
     const edited=current&&neighbours.some(u=>updates.includes(u.key))
     if(edited){
-      old.src=$('view').toDataURL()
+      old.src=$('drawing').hidden?$('view').toDataURL():$('drawing').src
       toggle(false)
       compare.disabled=false
     }
-    studio.replace(neighbours,model)
-    if(!current)studio.show(model,f,preset.value,settings.pose,p=>{forget();save(p)})
+    await studio.replace(neighbours,model,detail)
+    if(!current){current=model;show(settings.pose)}
+    else if(!$('drawing').hidden)drawDiagram()
     else studio.redraw()
     describe(model,cost,unit)
-    const changes=updates.length===1?updates[0]:updates.length+' groups'
+    if(detail){
+      const {width,height,depth}=detail
+      $('metrics').textContent+=String.fromCharCode(10)+width.toFixed(3)+' × '+height.toFixed(3)+' m'
+      if(depth.glassMm.length)$('metrics').textContent+=' · glass '+depth.glassMm.join(' / ')+' mm'
+    }
+    const changes=component?part:updates.length===1?updates[0]:updates.length+' groups'
     const label=current?changes+' · '+buildMs+' ms geometry':params.has('touch')?'Touch':'Desktop'
     $('status').textContent=label+' · '+Math.round(performance.now()-begin)+' ms total'+(unit.issues.length?'':' · Checks clear')
     current=model
@@ -280,6 +421,7 @@ export async function start(){
       const key=JSON.stringify(state.versions)
       if(last!==key){last=key;await update(state)}
     }catch(error){
+      $('status').textContent='Update failed · showing last successful view'
       $('error').textContent=error.message
     }finally{
       setTimeout(poll,document.hidden?1500:250)

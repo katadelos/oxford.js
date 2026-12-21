@@ -23,10 +23,12 @@ function stale(state){
 
 async function load(kind,force=[]){
   const old=pages.get(kind)
+  let invalidated=[]
   if(old&&!old.page.isClosed()){
     const changed=[...old.files].filter(([file,value])=>stamp(file)!==value).map(([file])=>path.relative(root,file))
     const paths=[...new Set([...changed,...force])]
-    if(!paths.length){old.update='cached';return old}
+    if(!paths.length){old.invalidated=[];old.update='cached';return old}
+    invalidated=paths
     if(kind==='survey'&&paths.every(file=>old.parts.includes(file))){
       try{
         const updated=await old.page.evaluate(paths=>window.ox.lint.replace(paths),paths)
@@ -50,7 +52,7 @@ async function load(kind,force=[]){
   })
   const survey=kind==='survey',files=new Map()
   const page=await browser.newPage({hasTouch:kind==='touch',viewport:{width:800,height:480}})
-  const state={page,files,cache:new Map(),update:'full'}
+  const state={page,files,invalidated,cache:new Map(),update:'full'}
   let failure
   page.on('pageerror',error=>{failure=error})
   page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
@@ -141,13 +143,16 @@ async function dispatch(req){
       return {paths:paths.map(points=>lint.probe(points,world,free))}
     },req.paths)
   }
+  const startedAt=Date.now()
   if(req.op==='cost'){
     const state=await load(req.touch?'touch':'render')
+    const loaded=Date.now()
     const views=await state.page.evaluate(async request=>{
       const {cost}=await import('/tools/oxcost.js')
       return cost(window.ox,request)
     },req)
-    return {views,update:state.update}
+    if(stale(state))throw Error('Scene edited during measurement. Repeat the command.')
+    return {views,update:state.update,invalidated:state.invalidated,phases:{loadMs:loaded-startedAt,costMs:Date.now()-loaded}}
   }
   if(req.op!=='lint'&&req.op!=='render')throw Error('Unknown request: '+req.op)
   if(!path.isAbsolute(req.output))throw Error('An absolute output path is required')
@@ -161,11 +166,25 @@ async function dispatch(req){
     }
     state.checkRoutes=false
   }
-  const cached=isLint&&state.cache.has(req.format)
-  const result=isLint?await lint(state,req.format):
+  const loaded=Date.now()
+  // Keep one completed exposure per device, including every camera input.
+  const {output,...options}=req
+  const key=JSON.stringify([path.extname(output),options])
+  const cached=isLint?state.cache.has(req.format):state.last?.key===key
+  const result=isLint?await lint(state,req.format):cached?state.last.pixels:
     Buffer.from(await state.page.evaluate(render,req),'base64')
-  fs.writeFileSync(req.output,result)
-  return {cached,output:req.output,bytes:result.length}
+  const drawn=Date.now()
+  if(!isLint){
+    if(stale(state))throw Error('Scene edited during render. Repeat the command.')
+    state.last={key,pixels:result}
+  }
+  const temp=output+'.'+process.pid+'.tmp'
+  try{
+    fs.writeFileSync(temp,result)
+    fs.renameSync(temp,output)
+  }finally{fs.rmSync(temp,{force:true})}
+  return {cached,output,update:state.update,invalidated:state.invalidated,bytes:result.length,
+    phases:{loadMs:loaded-startedAt,drawMs:drawn-loaded,writeMs:Date.now()-drawn}}
 }
 
 // Keep the edit loop warm without leaving a full Chromium city resident
@@ -185,6 +204,7 @@ const server=net.createServer({allowHalfOpen:true},client=>{
     input+=chunk
     if(!input.includes('\n'))return
     client.pause()
+    const queued=Date.now()
     clearTimeout(idle)
     queue=queue.then(async()=>{
       clearTimeout(idle)
@@ -194,7 +214,7 @@ const server=net.createServer({allowHalfOpen:true},client=>{
         req=JSON.parse(input)
         reply={ok:true,...await dispatch(req)}
       }catch(error){reply={ok:false,error:error.message}}
-      client.end(JSON.stringify({...reply,pid:process.pid,elapsedMs:Date.now()-start})+'\n')
+      client.end(JSON.stringify({...reply,pid:process.pid,queueMs:start-queued,elapsedMs:Date.now()-start})+'\n')
       if(req?.op==='stop')await stop()
       else if(browser)idle=setTimeout(()=>{
         queue=queue.then(releaseBrowser)
@@ -315,8 +335,12 @@ async function render({views,width=800,height=480,columns=1,output}){
         time<5||time>=21?'Night':time<11?'Morning':time<14?'Midday':time<18?'Afternoon':time<20?'Sunset':'Twilight':time)
       choose('weather',weather)
       document.getElementById('time').onchange()
-      renderer.setDrawingBufferSize(width,height,1)
-      const top=mode==='top',aspect=width/height,r=span/2
+      // Matched photographs can use different lenses and aspect ratios.
+      // Reserve a full cell but draw each camera at its own aspect.
+      const frameHeight=view.frameHeight??height
+      if(!Number.isInteger(frameHeight)||frameHeight<1||frameHeight>height)throw Error('Invalid view height')
+      renderer.setDrawingBufferSize(width,frameHeight,1)
+      const top=mode==='top',aspect=width/frameHeight,r=span/2
       const camera=top?new T.OrthographicCamera(-r,r,r/aspect,-r/aspect,.1,view.distance?view.distance+span:Math.max(340,3*span)):new T.PerspectiveCamera(fov,aspect,.07,28000)
       const ground=elevation(x,z)
       camera.position.set(x,view.datum===undefined?ground+above:view.datum+above,z)
@@ -336,10 +360,10 @@ async function render({views,width=800,height=480,columns=1,output}){
       // surface pass reconstructs depth from a perspective projection.
       const range=top?1.6:display.range
       if(renderer.shadowMap.needsUpdate){
-        updateDetail(camera,true,height,range,air.shadowVolume())
+        updateDetail(camera,true,frameHeight,range,air.shadowVolume())
         renderer.render(scene,shadowView.copy(camera,false))
       }
-      updateDetail(camera,true,height,range)
+      updateDetail(camera,true,frameHeight,range)
       deposits.update(camera.position,updateDetail.nearby)
       shadows.render(camera,shadows.select(camera),[])
       if(top){
@@ -347,7 +371,7 @@ async function render({views,width=800,height=480,columns=1,output}){
         renderer.render(scene,camera)
       }
       else display.render(scene,camera)
-      g.drawImage(renderer.domElement,0,0,width,height)
+      g.drawImage(renderer.domElement,0,0,width,frameHeight)
     }
     g.restore()
   }

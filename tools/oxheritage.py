@@ -59,9 +59,12 @@ def _get(url, *, key=None, rendition=None):
     try:
         with urlopen(request, timeout=25) as r:
             mime = r.headers.get_content_type()
-            if r.status != 200 or mime != expected:
+            # Some public Epexio JPEG renditions use the generic binary MIME type.
+            if r.status != 200 or (mime != expected and not (rendition and mime == "application/octet-stream")):
                 raise ValueError(f"Heritage Search returned HTTP {r.status} {mime}, expected {expected}")
             data = r.read(16 * 1024 * 1024 + 1)
+            if rendition and not data.startswith(b"\xff\xd8\xff"):
+                raise UnavailableRendition(f"{rendition} has no JPEG header")
     except HTTPError as e:
         if rendition and e.code in (404, 500):
             raise UnavailableRendition(f"{rendition} HTTP {e.code}") from None

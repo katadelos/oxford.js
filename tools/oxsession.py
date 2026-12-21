@@ -60,7 +60,7 @@ def inputs(root):
     yield from scene_inputs(root)
     # Workshop-only changes do not invalidate a full-city survey.
     for path in TOOLS.glob("*.js"):
-        if path.stem not in {"oxviews", "oxdevelop", "oxgeometry", "oxbuildingcost"}:
+        if path.stem not in {"oxviews", "oxdevelop", "oxgeometry", "oxbuildingcost", "oxcomponents", "oxprofiles"}:
             yield path
     for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs"):
         yield TOOLS / name
@@ -163,12 +163,20 @@ class Session:
         raise RuntimeError(f"Server did not start. Check {self.log}")
 
     def command(self, op, **params):
+        start = time.perf_counter()
         with lock(self.lock):
+            acquired = time.perf_counter()
             if op in ("status", "stop"):
                 return self.request(op)
             self.ensure()
             try:
-                return self.request(op, **params)
+                ready = time.perf_counter()
+                reply = self.request(op, **params)
+                reply["timing"] = dict(lockMs=round(1000 * (acquired - start)),
+                                       startupMs=round(1000 * (ready - acquired)),
+                                       serverMs=reply.pop("elapsedMs"), queueMs=reply.pop("queueMs", 0),
+                                       **reply.pop("phases", {}))
+                return reply
             finally:
                 if self.commit:
                     self.request("stop")

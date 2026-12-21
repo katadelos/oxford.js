@@ -71,3 +71,14 @@ export function cameraKey(units,view,req,name,sun){
   }
   return hash.key()
 }
+
+export function diagramKey(unit,detail,req,name){
+  const hash=new Stamp()
+  hash.value([req.style,req.touch,req.size,name,req.commonSpan])
+  // A sash edit behind the stone leaves the authored front paths intact.
+  // Derived silhouettes, sections and profiles still depend on the mesh.
+  if(name==='path'&&unit.drawing.paths.length)
+    hash.value([detail.width,detail.height,unit.drawing.paths])
+  else hash.value([detail,unit.geometry.key])
+  return hash.key()
+}

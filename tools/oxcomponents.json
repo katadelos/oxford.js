@@ -1,0 +1,62 @@
+[
+  {
+    "id": "magdalen/high-window", "title": "Magdalen High Street cinquefoil",
+    "building": "magdalen/high-street/west", "module": "colleges/magdalenStreet", "recipe": "highWindow",
+    "variants": [
+      {"id":"grille","elevation":"front","part":"bay-6-ground"},
+      {"id":"first","elevation":"front","part":"bay-6-first"}
+    ]
+  },
+  {
+    "id": "magdalen/chapel-window", "title": "Magdalen antechapel tracery",
+    "building": "magdalen/chapel", "module": "colleges/magdalenCloister", "recipe": "chapelWindow",
+    "variants": [
+      {"id":"west","elevation":"front","part":"judgement"},
+      {"id":"flank","elevation":"front","part":"north-light","also":[{"elevation":"front","part":"south-light"}]}
+    ]
+  },
+  {
+    "id": "exeter/chamber-window", "title": "Exeter chamber window",
+    "building": "exeter/broad/west", "module": "colleges/exeterBroad", "recipe": "westLight",
+    "variants": [
+      {"id":"ground","elevation":"front","part":"room-0-0","also":[
+        {"elevation":"front","part":"room-2-0"},{"elevation":"front","part":"room-3-0"},{"elevation":"front","part":"room-5-0"}]},
+      {"id":"first","elevation":"front","part":"room-0-1","also":[
+        {"elevation":"front","part":"room-2-1"},{"elevation":"front","part":"room-3-1"},{"elevation":"front","part":"room-5-1"}]},
+      {"id":"second","elevation":"front","part":"room-0-2","also":[
+        {"elevation":"front","part":"room-2-2"},{"elevation":"front","part":"room-3-2"},{"elevation":"front","part":"room-5-2"}]}
+    ]
+  },
+  {
+    "id":"exeter/stair-window", "title":"Exeter stair window",
+    "building":"exeter/broad/west", "module":"colleges/exeterBroad", "recipe":"westLight",
+    "variants":[{"id":"default","elevation":"front","part":"stair-1","also":[{"elevation":"front","part":"stair-4"}]}]
+  },
+  {
+    "id":"exeter/attic-window", "title":"Exeter attic window",
+    "building":"exeter/broad/west", "module":"colleges/exeterBroad", "recipe":"atticLight",
+    "variants":[{"id":"default","elevation":"front-attic-0","part":"pair","also":[
+      {"elevation":"front-attic-2","part":"pair"},{"elevation":"front-attic-3","part":"pair"},{"elevation":"front-attic-5","part":"pair"}]}]
+  },
+  {
+    "id":"exeter/dormer", "title":"Exeter dormer",
+    "building":"exeter/broad/west", "module":"colleges/exeterBroad", "recipe":"westDormer", "assembly":true,
+    "variants":[{"id":"default","elevation":"front","part":"attic-0","also":[
+      {"elevation":"front","part":"attic-2"},{"elevation":"front","part":"attic-3"},{"elevation":"front","part":"attic-5"}]}]
+  },
+  {
+    "id":"exeter/landing-window", "title":"Exeter square landing window",
+    "building":"exeter/broad/west", "module":"colleges/exeterBroad", "recipe":"westLight",
+    "variants":[{"id":"default","elevation":"front","part":"landing-1","also":[{"elevation":"front","part":"landing-4"}]}]
+  },
+  {
+    "id":"exeter/lower-window", "title":"Exeter pointed lower light",
+    "building":"exeter/broad/west", "module":"colleges/exeterBroad", "recipe":"westLight",
+    "variants":[{"id":"default","elevation":"front","part":"lower-1","also":[{"elevation":"front","part":"lower-4"}]}]
+  },
+  {
+    "id":"turl/festoon", "title":"16 Turl Street paired door and fanlight",
+    "building":"turl-street/16", "module":"districts/central/shipNorth", "recipe":"sixteenEntrance",
+    "variants":[{"id":"default","elevation":"front","part":"entrance"}]
+  }
+]

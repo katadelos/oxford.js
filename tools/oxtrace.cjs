@@ -3,6 +3,16 @@
 module.exports=function instrument(path,source,replay=false){
   const original=source
   source=declarations(path,source)
+  // Only the stock glazier in a measured, cut wall is replayable from
+  // survey data. Bespoke callbacks and gable/mitre cuts require a recipe.
+  if(path.endsWith('/core/facade.js')){
+    source=source.replace('return (x,y,width,height)=>{','const cut=(x,y,width,height)=>{')
+      .replace('return -.12\n  }','return -.12\n  };cut.leaf=depth;return cut')
+  }
+  if(path.endsWith('/architecture/building.js')){
+    source=source.replace('face.openings.push(item)',
+      'if(!glazier&&f.cut?.leaf&&item.depth<0&&!item.blind)item.leaf=f.cut.leaf;face.openings.push(item)')
+  }
   if(path.endsWith('/core/scene.js')){
     const matrix='const m=transform.elements,x=m[12],z=m[14]'
     if(!source.includes(matrix))throw Error('Missing workshop transform hook')

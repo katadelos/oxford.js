@@ -4,7 +4,67 @@ Reconstruct the place at any point from **1897 through 1914**, inclusive. Maps, 
 
 For new buildings and refits, follow the [modelling guide](MODELLING.md). Start with the field checklist, choose the matching Architecture V2 builder and read the relevant detail section before editing. Inspect one representative example up close and from the side before repeating it down a street.
 
+## Choose the smallest useful check
+
+Start by naming the observable fault and the nearest example that must stay correct. Go straight to the corresponding row. Run the checks that answer that question.
+
+| Change | Start here | Before handing over |
+| --- | --- | --- |
+| Tracery, joinery, fanlight, ornament | Isolated `component`, inspect a cut, front path and oblique | Same camera on the assembled building |
+| Shared profile, material or detail distance | Representative variants including the narrowest and widest | Touch and desktop on distinct affected buildings, check near and far |
+| Dormer, shop or bay | Isolated assembly where registered, otherwise a `sheet` focused on the part | Include the floor above, returns, roof, shadow and relevant night view |
+| Elevations or refit | `work open`, check a source-backed opening schedule and matched sheet | Complete building and an adjoining view |
+| Party wall, terrace or corner | `--context` and measured joins before decoration | Joined plan and both approaches, audit if bounds or collision changed |
+| Gate, passage, paving or crossing | Assemble the actual opening and approach | Probe route, collision, shoulders and levels in the integrated city |
+| New plots, grading or route decisions | Registered map, `fit`, `iterate` on fixed bounds | Area audit, routes, street view and named camera costs |
+| Rendering or shared engine work | Smallest representative scene with the affected pass | Real city and representative devices for frame time |
+
+Keep the modelling question separate from integration. A decorative edit to an upper window does not need a road survey, a repeated pavement lint, a city rebuild or a package. Advance to the next level when the question depends on its surroundings. Never infer pedestrian clearance from an isolated workshop, historical accuracy from a numeric score or frame rate from triangle counts.
+
+## Find the existing work
+
+Run `./oxford work open exeter/broad/west` with the actual ID. This reads the latest **local** survey, owner, evidence choices, opening IDs, neighbours, claims, session suggestion and workshop coverage. Use `--baseline --session west-detail` to add a touch sheet before changing a building. For a detail, take a component baseline instead. Use short distinct sessions per agent and keep them stable between edits. `open` does not claim a plot. Check `work list` and agree shared endpoints before dividing work.
+
+- Find supported IDs with `./oxford workshop list exeter`, `./oxford workshop list --components` and `./oxford workshop coverage --district turl`. Check the actual owner. Street names can cross module boundaries.
+- A local snapshot can predate current edits. Use the live builder for an edit. If an ID is missing, check its spelling and registration. Refresh a stale survey once when needed. Avoid repeated unsupported workshop launches or blind retries against a different district.
+- Inspect existing source notes, measurements, selected photos and controls first. Existing verified research can answer a narrow repair. For a new or uncertain site use the full evidence and survey workflow below. Preserve unrelated edits and use the current worktree as the first baseline.
+
+## Inspect components and assemblies
+
+Use [the workshop](README.md#building-workshop) and [architectural construction guide](MODELLING.md). A front camera alone cannot show the rebate. Keep a difficult example with its true host, material, aperture, orientation and depth. Inspect an oblique or section before repeating it.
+
+```sh
+./oxford component exeter/chamber-window --session ex-detail --touch
+./oxford component exeter/chamber-window --session ex-detail --touch --compare previous
+./oxford component exeter/chamber-window --variants --touch --session ex-detail
+./oxford component exeter/dormer --views front,below,oblique --touch --session ex-detail
+./oxford sheet exeter/broad/west --part room-0-0 --views front,oblique --touch --session ex-detail
+```
+
+- The first two commands illustrate before and after a real edit. The default component views are front, path, oblique and section. Use `--building exeter/broad/west --elevation front --part room-2-0` in place of the named component to inspect an exact occurrence. For a stock window the recorded opening supplies dimensions and host, and the live shared builder supplies joinery. Refresh measurements after changing the host. Bespoke geometry needs a production recipe. A building sheet with `--part` changes the camera and still constructs the building.
+- For tracing alone use `--views path`. Read `svg`, `paths` and `overlay` on that tile. Authored contours come from the untriangulated stone. A tile with `derived: true` is a projected silhouette and can miss fine details. Inspect the outer contour and **all** the holes, including small panes in the spandrels. Distinguish a blind trefoil from clear glazing. Use `--views section,profile` for the angled steps and rebate. Check for crossed contours, daylight, backing penetration, missed wall cuts and bars crossing the opening. Measure glass depth from the wall face. Check both a typical and an exceptional case such as the attic, then inspect the lit result.
+- `--reference exeter/broad/west:window` puts a saved selection beside the sheet. For a registered photograph, check the saved name and plane first. For example, `./oxford component --building exeter/broad/west --part room-2-0 --registered room-2-0 --live --touch --session ex-detail` prints a loopback URL with the photograph under the front path. Zoom, pan and adjust the lines there. Edit the shared emitter. Keep the same editor open across saves. Omit `--live` for a sheet.
+- A new distinctive component should call the same emitter from production and the workshop. Keep dimensions and placement in the production module, register addresses and variants in `tools/oxcomponents.json`, and supply the smallest faithful host in `tools/oxcomponents.js`. Attribute the complete emitter including deferred mouldings. Register independent range builders and required neighbour groups in `tools/oxregistry.py`. Keep workshop instrumentation and private reference images out of packaged assets.
+- Read `issues`, dimensions, counts and cost deltas before requesting more pictures. A sheet already includes source costs. Use `--full` for attribution, or `cost --building` for a numeric-only pass including envelope review. Isolated source triangles exclude the measured host where reported. Shared submissions cannot be multiplied by the number of windows.
+- Use `./oxford sheet turl-street/17-19 --context --views elevation,left,right --touch --session corner` for the joined result. Inspect `built`, `joins` and the local evidence. Only declared seams are measured. Respect surveyed bends, setback and gate projections. An empty join list proves nothing about a party line.
+
+## Handle images and processes once
+
+1. Specify the review size at capture. Open the returned PNG/JPEG directly. Prefer one labelled sheet and targeted full-resolution crops. Avoid shell resize loops, shared thumbnail names, repeatedly sending the same reference to the model or inspecting every tile separately.
+2. Wait for process completion using its handle. If it is still running, resume that handle with a sensible wait. Do not inspect a redirected JSON file, glob temporary images, poll file sizes or relaunch the job while it runs. On failure, read the error. An old file at the requested destination is never evidence of a successful render.
+3. Use only paths from the successful response. `completed` identifies the workshop board and each view names its tile. Read `boardChanged`, `changedViews`, the reference and comparison status, and new warnings. A tile can be cached and still differ from the last pass. Skip reviewing an identical board unless the question requires a closer look. Use `--compare previous` with the same target, session, device, view names, part and size. Keep a baseline outside the repository if comparing several passes against one fixed revision.
+4. If a command is slow, separate queue, startup, load, geometry, drawing and output time. Keep the warm session. Count real edits separately from unchanged reads. Measure end-to-end time and confirm that changed geometry actually reached the view. Never report a cache hit as a geometry improvement.
+
 ## Start with the evidence
+
+Select evidence once per area. Reuse the [private reference library](research_material/README.md#private-references), `heritage --sheet`, `archive --offline`, `dossier ID --selected` and saved `align` registrations. Share IDs, image roles and camera positions. Record which floors, details and corners each source supports. For a surviving range request related views together, for example:
+
+```sh
+./oxford streetview --building exeter/broad/west --part room-2-0 --views frontage,left,right,upper,roof,detail -o /tmp/exeter-study.png
+```
+
+Check the actual panorama, position, capture date and attribution. Different headings from one position cannot establish depth. Use an independent oblique and a check point outside the alignment controls. Keep period photographs authoritative where the frontage was replaced. Use `dossier --select` and `--crop` for named selections, `--expect` for counts by floor, and `--feature` for visual observations. Compare a registered view with the same part and plane. A four-point fit only checks the selected controls. `render --match` uses the saved camera for the assembled city and estimates eye height when unknown.
+
 
 1. Read the [Oxford research guide](research_material/README.md) for dated maps, photo collections, directories, building records and worked examples. Search the place, street and neighbours in `src/` for existing survey points and source notes. Skip the generated `src/data/` and packed HTML when searching.
 2. Locate the plot on the [1876 town plans](https://www.oxfordshirehistory.org.uk/public/maps/oxford_OS500_map.htm) and the viewer’s **OS map**. Compare revisions across and around the period. The bundled 25-inch mosaic includes later changes. Preserve street bends, width changes, offsets, entrances, courts and passages.
@@ -12,6 +72,8 @@ For new buildings and refits, follow the [modelling guide](MODELLING.md). Start 
 4. Put concise source references and material uncertainties beside the model. Give the sheet, plate, page or archive ID and the date where available. Report which sources and views you actually examined and what remains approximate. A comparison link alone does not establish that the image was inspected.
 
 ## Plan shared work
+
+For parallel work designate one person to gather and register shared evidence, one owner per shared component, plot owners and one integration owner. Combine roles in small tasks. Share the baseline, intended date, coordinates, aperture IDs, references and uncertainties. Each editor uses an independent workshop session. The integration owner alone schedules shared city checks, packaging and preview refresh. Target independent verification at a specific risk.
 
 - Before dividing a task, agree on one observable result, what must stay unchanged, the evidence and the cheapest check that could disprove the proposed approach. Give each agent a concrete case to get right and a nearby case to preserve. Give them the same baseline, including any existing uncommitted work.
 - Assign responsibility through the whole change. For a gate that includes the opening, route, collision and adjoining pavement. For a moving passenger it includes the seat, pose, vehicle transform and update timing. Name one owner for shared code and one person to check the assembled result. Separate file ownership alone leaves gaps.
@@ -34,6 +96,8 @@ npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts 
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
 ```
 
+For area work, use only the operations needed below.
+
 1. Check `./oxford work list`. For shared work use `./oxford work claim botley-south --bounds -1150 310 -980 460 --modules west/botleySouth --note "south frontages"`, then `./oxford work neighbours botley-south`. Agree shared endpoints and file ownership with adjacent agents. Claims are advisory and local to the checkout. Use `./oxford work release botley-south` when finished.
 2. Start with `./oxford survey --district new-botley --limit 3` for plots, streets, water, sheets, possible omissions, cached references and scores. The New Botley window is `--bounds -1200 80 -875 525` in west, north, east, south order. Use `--at -1100 345 --radius 40` for a square with 40 m half-width. `./oxford places botley` finds viewpoint names for `--place`.
 3. Use `./oxford inspect --at -1100 345 --radius 20` to find outlines and source locations. Where `buildings` lists an authored ID, use it for [measured frontages](README.md#measured-frontages). For other outlines, pass the returned index to `./oxford inspect --building INDEX` for the construction stack. Indices can change after edits. Viewpoint names are matched heuristically. Check the polygon and owner before editing.
@@ -48,7 +112,7 @@ Use `./oxford fit --bounds -68 490 46 575 --limit 3` for the Paradise Square she
 
 Grey stipple and diagonal hatching have different detectors. Check amber areas in the atlas against the original sheet before adjusting a frontage. `unresolved_m2` is excluded from both sides of the score, and `comparable_m2` excludes the surrounding 1 m margin for missing and excess area. A low score can still indicate a sheet join, lettering, an untraced structure or a difference in date. Run `python3 tools/oxnative.py` to check the registered Paradise Square crop against six independent patches of the college inset. This measures relative alignment only.
 
-### Fast edit loop
+### Fast edit loop for footprint changes
 
 Use `./oxford iterate --district new-botley` for footprint edits. Keep the same bounds. Add `--fit --limit 3` for geometry suggestions. For an individual measured range use `./oxford cost --building high-street/22 --touch --session bassett` with your ID and session. Check geometry issues, exposed walls, map coverage and cost before extending the design.
 
@@ -89,6 +153,8 @@ python3 tools/earth.py "Radcliffe Camera" --span 80 --above 15 --level 21 --view
 - Review road gaps, water drops, bridge clearance and grade changes at both ends of a crossing. Compare the static route with the evidence before moving the frontage or kerb. A clear centreline alone says nothing about groups passing or moving vehicles.
 
 ## Check and package scene changes
+
+Once the relevant components, buildings and joins pass, the integration owner checks the assembled work. Use the same device for related captures and costs. For instance `./oxford render --at 444.55 61 --heading 135 --pitch 9 --above 2.25 --touch --cost "Exeter on the Broad" --limit 3` shares one city page. The named cost camera can differ from the render pose. Combine multiple named costs in one call. Use a separate desktop pass when needed. Keep numeric surveys, device pages and production builds distinct. Central infill and route changes still require the integrated survey.
 
 Use numeric checks and the plan overlay by default. Skip in-game walkthroughs. For a visual question that geometry cannot answer, use a focused `./oxford sheet` with the relevant views, or `./oxford render` for unregistered sites. Check materials, joinery, sightlines and silhouettes against the original source. Check mobile cost with `./oxford cost PLACE NEIGHBOUR --touch --compare HEAD --limit 3`. Report remaining costs and uncertainties.
 

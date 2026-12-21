@@ -1,0 +1,111 @@
+// The catalogue selects a real call on a real elevation. All measurements
+// and material choices stay with the production builders.
+import {facade,facingDepth} from '/src/core/facade.js'
+import {site as hostSite} from '/src/core/site.js'
+import {placed} from '/src/core/placement.js'
+import {buildingCost} from './oxbuildingcost.js'
+import {measure,diagram} from './oxprofiles.js'
+export {diagram}
+
+const catalogue=await (await fetch('/tools/oxcomponents.json')).json()
+const specimens=new Map()
+
+function resolve({component,variant,elevation,part,specimen}){
+  if(specimen)return {id:component,variant,elevation,part,building:specimen.id,module:'architecture/building',specimen}
+  const target=catalogue.find(t=>t.id===component)
+  if(!target)throw Error('Unknown component '+component)
+  for(const v of target.variants){
+    if(variant&&v.id!==variant)continue
+    for(const site of [v,...v.also??[]]){
+      if((part&&part!==site.part)||(elevation&&elevation!==site.elevation))continue
+      return {...target,variant:v.id,elevation:site.elevation,part:site.part}
+    }
+  }
+  throw Error('No matching variant or aperture on '+component)
+}
+
+// A slice of the core and the real cut leaf. Keep the full frame, including
+// the survey pivot of an off-centre aperture, but omit the other elevations.
+function wall({frame,spec},building,base){
+  const width=frame.w,top=spec.eaves,depth=spec.frontDepth??facingDepth
+  const model=building(frame,{...spec,width,base})
+  frame.box(0,(base+top)/2,-depth-.25,width,top-base,.5,spec.wall)
+  frame.cut=facade(frame,width,top,base,spec.wall,depth)
+  return {f:model.elevation('front',frame,{base}),backing:depth}
+}
+
+function construct(target,source,{building},{face,run},{gableFace}){
+  const {recipe,part,elevation}=target
+  if(target.specimen){
+    const {opening,origin,yaw,datum,width,base,top,wall:material,id,period,source}=target.specimen
+    const pivot=hostSite(0,0,...origin,-yaw)
+    const frame=placed(pivot,0,0,0,datum-pivot.datum)
+    frame.w=width
+    const model=building(frame,{id,period,source,width,wall:material,base,eaves:top,depth:opening.leaf+.5})
+    frame.box(0,(base+top)/2,-opening.leaf-.25,width,top-base,.5,material)
+    frame.cut=facade(frame,width,top,base,material,opening.leaf)
+    model.elevation(elevation,frame).opening(opening)
+    return opening.leaf
+  }
+  if(recipe==='sixteenEntrance'){
+    const spec=source.sixteenSite(),frame=run(...spec.from,...spec.to)
+    const {f,backing}=wall({frame,spec},building,-1.3)
+    source.sixteenEntrance(f)
+    return backing
+  }
+  if(recipe==='chapelWindow'||recipe==='highWindow')return source[recipe](part)
+  const site=source.westWall()
+  if(recipe==='westLight'){
+    const {f,backing}=wall(site,building,-1.42)
+    const [kind,bay,floor]=part.split('-')
+    source.westLight(f,+bay,kind==='room'?+floor:kind)
+    return backing
+  }
+  const {frame,spec}=site
+  const model=building(frame,{...spec,width:frame.w})
+  const f=model.elevation('front',frame)
+  if(recipe==='westDormer'){
+    source.westDormer(f,+part.split('-')[1])
+  }else if(recipe==='atticLight'){
+    const i=+elevation.split('-').at(-1),site=source.dormerSite(i)
+    const {x,z,width,base,eaves,rise}=site
+    const cut=gableFace(face(f,x,z),site)
+    source.atticLight(f.elevation('attic-'+i,cut,{width,base,top:eaves+rise}))
+  }else throw Error('Missing component builder '+recipe)
+}
+
+export async function component(req,build){
+  const start=performance.now(),target=resolve(req)
+  const {id,variant,building,elevation,part,assembly}=target
+  const key=[building,id,variant,elevation,part].join('/')
+  const files=[target.module,'architecture/building','architecture/range','architecture/gable']
+    .map(path=>'src/'+path+'.js')
+  const versions=files.map(file=>req.versions[file]||0)
+  if(req.specimen)versions.push(JSON.stringify(req.specimen))
+  let unit=specimens.get(key)
+  const updates=[]
+  if(!unit||unit.version!==versions.join('/')){
+    const modules=await Promise.all(files.map((file,i)=>import('/'+file+(versions[i]?'?v='+versions[i]:''))))
+    let backing
+    unit=build(()=>{backing=construct(target,...modules)})
+    unit.key=key
+    unit.version=versions.join('/')
+    const [model]=unit.models
+    if(unit.models.length!==1||model.id!==building)throw Error('Expected only '+building+' for '+key)
+    const face=model.elevations.find(f=>f.id===elevation)
+    const child=assembly&&model.elevations.find(f=>f.id===elevation+'-'+part)
+    const aperture=child?{x:modules[0].dormerSite(+part.split('-')[1]).x,y:(child.top+child.base)/2,
+      width:child.width,height:child.top-child.base}:[...face.openings,...face.parts].find(p=>p.id===part)
+    if(!aperture)throw Error('Builder did not emit '+key)
+    const {x,y,width,height}=aperture
+    unit.detail={id,variant,elevation,part,x,y,width,height,assembly:!!assembly}
+    const cost=buildingCost(unit.root,model.id,{limit:Infinity,feature:assembly?null:unit.detail})
+    if(!cost.triangles)throw Error('No geometry attributed to '+key)
+    unit.reports.set(model.id,cost)
+    measure(unit,face,aperture,backing)
+    specimens.set(key,unit)
+    updates.push(key)
+  }
+  return {unit,model:unit.models[0],neighbours:[unit],updates,detail:unit.detail,
+    buildMs:Math.round(performance.now()-start)}
+}

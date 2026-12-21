@@ -21,7 +21,7 @@ function watch(frame,owner){
     if(!draw)continue
     frame[method]=(...args)=>{
       if(active)return draw(...args)
-      const slot=method==='opening'?{...owner,part:args[0].id}:owner
+      const slot=method==='opening'?Object.assign(Object.create(owner),{part:args[0].id}):owner
       return emit(slot,draw,...args)
     }
   }
@@ -85,6 +85,15 @@ export function merged(mesh,group){
   meshes.set(mesh,{pieces:group.pieces,key:group.kind})
 }
 
+// Read only the aperture's own triangles, even when the sill and backing
+// share an instanced draw or several stone profiles share one index buffer.
+export function belongsTo(mesh,instance,element,detail){
+  if(detail.assembly)return true
+  const {owner,owners,pieces}=meshes.get(mesh)??{}
+  const tag=pieces?pieces.findLast(p=>p.first<=element)?.owner:owners?.[instance]??owner
+  return detail.part===tag?.part&&detail.elevation===tag.elevation
+}
+
 function kind(mesh,key){
   if(mesh.userData.sign)return 'Sign'
   const {type,userData:{joinery}}=mesh.geometry
@@ -142,7 +151,7 @@ function componentRow(kind,{paints,streams,cells,batches,...row}){
 // Report full source meshes before visibility, stream merging and LOD.
 // Count only submissions that disappear if the building is removed as
 // exclusive calls. Shared calls are touches, never additive across IDs.
-export function buildingCost(root,id,{limit=8,previous}={}){
+export function buildingCost(root,id,{limit=8,previous,feature}={}){
   const total=totals(),components=new Map(),parts=new Map(),batches=[]
   const repeated=new Map(),opportunities=[]
   const workshop={calls:0,triangles:0,instances:0,unassignedTriangles:0}
@@ -159,11 +168,12 @@ export function buildingCost(root,id,{limit=8,previous}={}){
       const building=identity(tag)
       if(!building)workshop.unassignedTriangles+=n*passes
       if(building!==id||!n)return
+      if(feature&&(feature.part!==tag.part||feature.elevation!==tag.elevation))return
       selected+=n
       selectedInstances+=count
-      const feature=[tag.elevation,tag.part].filter(Boolean).join('/')||'shell'
-      samplePart??=feature
-      parts.set(feature,(parts.get(feature)??0)+n*passes)
+      const path=[tag.elevation,tag.part].filter(Boolean).join('/')||'shell'
+      samplePart??=path
+      parts.set(path,(parts.get(path)??0)+n*passes)
     }
     if(pieces){
       for(const [i,p] of pieces.entries()){
@@ -232,6 +242,10 @@ export function buildingCost(root,id,{limit=8,previous}={}){
     largest:batches.sort(rank).slice(0,limit),opportunities:opportunities.slice(0,limit),
     workshop,
     scope:'Full workshop geometry before visibility and stream merging. Calls exclude shared submissions. Doors are stationary.'}
+  if(feature){
+    report.scope='Component before visibility and stream merging. The host wall is excluded. Shared submissions are not additive. Doors are stationary.'
+    report.hostTriangles=workshop.triangles-report.triangles
+  }
   report.delta=costDelta(report,previous,limit)
   return report
 }

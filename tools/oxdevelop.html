@@ -7,23 +7,57 @@
 <script type="importmap">{"imports":{"three":"/lib/three.module.min.js"}}</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#192824;color:#f7eed9;font:15px/1.45 system-ui}
-#view,#previous{display:block;position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
+main{position:fixed;inset:0;overflow:hidden}
+#view,#photo,#drawing,#previous{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #previous{pointer-events:none;background:#192824}
 [hidden]{display:none!important}
 aside,footer{position:fixed;left:16px;max-width:calc(100% - 32px);background:#152621ee;padding:14px;border:1px solid #d3b98866;border-radius:10px;box-shadow:0 6px 18px #12251b40}
 aside{top:16px;width:320px;max-height:calc(100dvh - 135px);overflow:auto}footer{bottom:16px;display:flex;gap:6px;flex-wrap:wrap}
 h1{font:normal 25px Georgia,serif;margin:0 0 5px;overflow-wrap:anywhere}p{margin:6px 0;color:#dfc79e;white-space:pre-line}
 select,button{font:inherit;border:1px solid #d3b98877;border-radius:6px;color:inherit;background:#253f37;padding:6px 9px;cursor:pointer;max-width:100%}
+#trace{color:#f0ce93;padding:6px}#credit{position:fixed;right:10px;top:10px;background:#152621dd;padding:5px}
+#blend-control{display:flex;align-items:center;gap:4px}#opacity{width:100px}
 summary{cursor:pointer}button:hover,button[aria-pressed=true]{background:#e9d4ac;color:#17261e}button:disabled{opacity:.45}
 #details{white-space:pre-line;overflow-wrap:anywhere;font-size:13px}#error{color:#ffc4b2;overflow-wrap:anywhere}
 @media(max-width:720px){aside,footer{left:8px;padding:8px}aside{top:8px}footer{bottom:8px}body{font-size:13px}h1{font-size:18px}}
+body.component{display:grid;grid-template-columns:286px 1fr;grid-template-rows:minmax(0,1fr) auto;height:100dvh}
+.component main{position:relative;grid-area:1/2/3/3}
+.component aside,.component footer{position:static;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;width:100%;background:#13241f;padding:20px}
+.component footer{grid-area:2/1;align-items:center;border-top:1px solid #d3b98844}
+.component aside{grid-area:1/1}
+.component h1{margin-bottom:12px;line-height:1.12}
+.component #status{font-size:13px;color:#b6ccc4}
+.component #metrics{margin:18px 0;font-variant-numeric:tabular-nums}
+.component #preset{width:100%;font-weight:600}
+.component #blend-control{width:100%;gap:12px}
+.component #opacity{flex:1;accent-color:#dfc79e}
+.component #trace{width:100%}
+#credit{pointer-events:none;font-size:12px}
+#drawing{cursor:zoom-in;touch-action:none;user-select:none}
+#position{position:absolute;right:10px;bottom:10px;font:13px ui-monospace,monospace;
+  padding:5px 8px;color:#fff9e9;background:#13241fe8;pointer-events:none}
+#previous{background:transparent}
+#photo{pointer-events:none}
+@media(max-width:760px){
+  body.component{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+  .component aside{grid-area:1/1;max-height:22dvh;padding:8px 12px}
+  .component h1,.component #metrics{margin:0}
+  .component #metrics{white-space:normal}
+  .component main{grid-area:2/1}
+  .component footer{grid-area:3/1;padding:8px;max-height:27dvh;overflow:auto}
+  .component #preset,.component #trace,.component #blend-control{width:auto}
+}
 </style>
-<canvas id="view"></canvas><img id="previous" hidden alt="Before the last edit">
-<aside><h1 id="title">Building workshop</h1><div id="status">Loading local geometry…</div><p id="metrics"></p>
+<main><canvas id="view"></canvas><img id="photo" hidden alt="Registered photograph"><img id="drawing" hidden alt="Component drawing"><img id="previous" hidden alt="Before the last edit">
+<div id="credit" hidden></div><output id="position" hidden></output>
+</main><aside><h1 id="title">Building workshop</h1><div id="status">Loading local geometry…</div><p id="metrics"></p>
 <div id="error" role="alert"></div><details><summary>Evidence and geometry</summary><div id="details"></div></details></aside>
 <footer>
+<select id="variant" hidden aria-label="Variant"></select>
 <select id="face" aria-label="Elevation"></select><select id="preset" aria-label="View"></select>
 <select id="time" aria-label="Time"></select><select id="weather" aria-label="Weather"></select>
+<button id="paper" hidden>Hide photo</button><label id="blend-control" hidden>Lines <input id="opacity" type="range" min="0" max="1" step=".01" value=".94"></label>
+<a hidden id="trace">Save front paths</a>
 <button id="reset">Reset view</button><button id="compare" disabled aria-pressed="false">Previous</button>
 </footer>
 <input type="checkbox" id="aurora" hidden><div id="blend" data-cover="/assets/maps/cover.webp" hidden></div>

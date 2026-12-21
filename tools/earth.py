@@ -68,11 +68,16 @@ def target(a, b):
     with gzip.open(DATA / 'terrain.bin', 'rb') as samples:
         samples.seek(2 * (row*width + col))
         ground = 40 + int.from_bytes(samples.read(2), 'little') / 16
+    lat, lon = latlon(a, b)
+    return lat, lon, ground
+
+
+def latlon(a, b):
     result = subprocess.check_output(
         ['cs2cs', 'EPSG:27700', 'EPSG:4326', '-f', '%.8f'],
         input=f'{451000+a} {206500-b}\n', text=True)
     lat, lon, _ = map(float, result.split())
-    return lat, lon, ground
+    return lat, lon
 
 
 def angles(value):

@@ -83,6 +83,10 @@ Architecture V2 is the measured building and elevation system in [src/architectu
 4. Trace **the holes** in the photograph. Sketch the tall lights first, then their smaller heads, forks, roundels and lobes. Follow each stone branch from its support to the next rib, ring or inner arch. Preserve open glass between branches. Keep heavy stone, finer glazing bars and lead lines distinct. Leave a documented plain head plain.
 5. For multi-light heads choose a matching [tracery pattern](src/architecture/tracery.js) from `y`, `intersecting`, `flowing`, `geometric` or `panel`. For a distinctive design, see `eastHead` in [Balliol](src/colleges/balliol.js). Its `paths` use x from −1 to 1 across the width and y from 0 at the mullion shoulders to 1 at the apex. A roundel is `[centreX, centreY, radiusX, radiusY, foils]`. Verify the joined shapes at the actual aspect ratio.
 
+For a carved panel with distinctive cuts, use [stoneTrace](src/architecture/stoneTrace.js) as in [Exeter’s chamber window](src/colleges/exeterWindows.js). Supply closed lists of local metre pairs without repeating the first point. Triangulate the face once with holes for each opening. Connect matching vertices on successive contours at negative Z to form the angled reveal, step and rebate. Keep the winding and vertex counts consistent. Back a blind foil with stone. Let the glass continue behind open spandrels and check that the timber clears them. Preserve the exceptional attic head separately.
+
+Use the same production function and mounting dimensions in the [component workshop](README.md#building-workshop). Register the address and variants in [oxcomponents.json](tools/oxcomponents.json) and supply the host through [oxcomponents.js](tools/oxcomponents.js). Use the front path for cusps, widths and small openings. The section measures the actual mesh at the marked height. Inspect an oblique for self-shadow, depth and open edges. The path export is centred on the aperture, so subtract its X and Y from elevation coordinates when comparing points.
+
 Inspect this five-light example. Count the lights and the large and small roundels in the elevation. In the close-up, follow the outside moulding through the apex and check where every branch lands. Use the same checks on a touch view after simplifying geometry.
 
 ```sh
@@ -111,7 +115,7 @@ The left opening is centred at `(-2.16, 12.01)`, 2.22 m wide and 1.78 m high. It
 - **Upper windows.** For a sash, check two offset leaves, meeting rail, box lining, slender glazing bars and a single weathered sill. In a flat sash `lights:3, rows:4` gives three columns and four rows overall, six panes per leaf. Choose `casement` or `fixed` when the construction differs. Use the shared sheet glazing upstairs. Reserve broad [display plate](src/architecture/plateGlass.js) for the shop case.
 - **Bays.** In [`f.bay`](src/architecture/bay.js), `width` spans the wall abutments, `frontWidth` spans the outer corners and `projection` is depth out from the wall. Equal widths give a square bay. For sash bays, `lights` counts separate sash boxes and `columns` divides each one. Set `returnLights:0` for blind sides. Give one continuous stack a single `tiers` array, lowest first. Carry courses round the corners. Inspect the underside, mitres and top flashing.
 - **Read the exceptions.** At [Bocardo Chambers](src/colleges/frewinGate.js), Woodward has one projecting tier with flat windows above. Boswell has two tiers and blind returns. The office door and the public lane are different routes. Copying the first bay across all four gables loses all three distinctions.
-- **Doors.** [`f.door`](src/architecture/door.js) measures leaf height up from `sill`. Add `fanHeight` separately. Check the fixed fanlight, hinge side, step and moving leaf. For a sash with a fan head, pass `kind:'fan'` to `f.opening` and include the head in the aperture. Avoid doubling the transom or drawing a second door over the shop entry.
+- **Doors.** [`f.door`](src/architecture/door.js) measures leaf height up from `sill`. Add `fanHeight` separately. Choose `fanlight:'festoon'` for a rectangular light with radial bars, scallops and glazed corners as at Nos. 16–19 Turl Street. Check the fixed fanlight, hinge side, step and moving leaf. For a sash with a fan head, pass `kind:'fan'` to `f.opening` and include the head in the aperture. Avoid doubling the transom or drawing a second door over the shop entry.
 - **Shops.** Use [`f.shop`](src/architecture/shopfront.js). Locate the entrance with `entry` (−1 left, 0 central, 1 right, `'both'` for a central showcase). Check for separate lodgings. Choose `return` from `square`, `splay` or `bow`. Follow the plinth, glass, transom and cornice round that turn. Verify the stock sits on shelves behind the glass.
 - **Displays.** Cover the fascia in the close view. Can you distinguish a chemist from a bootmaker by the goods? Give the nearest objects a recognisable outline, such as a bottle shoulder and neck or a boot heel and toe. Group smaller goods into stacks. Use the shared [stock builder](src/architecture/shopStock.js) so the trade reads consistently on both streets.
 - **Finish.** Match post thickness and joinery to the evidenced `style` (`paint`, `oak`, `iron` or `stone`). Record conjectural colours and stock. Keep lettering consistent across the same business. Override `font` where the source supports it. Use the [framed blind](src/architecture/shopBlind.js) for canvas. Check its fall, roller, supporting arms, rail, hem and clearance over walkers.
@@ -124,21 +128,16 @@ Look across several courses. Mortar joints should retain their scale across a na
 
 ## Review the result
 
-Take a baseline **before editing**. Use the same ID, elevation, part, view names, size, device profile and session on the next pass. Change the example ID and camera names to match your site. Each agent should choose a distinct session.
+Take a baseline **before editing**. Keep the same ID, elevation, part, views, size, profile and session for the next pass. Give each agent a distinct session. A component sheet includes the geometry count and issues. For example, inspect one sash before and after a change, check the variants together, then check the same aperture within the assembled range.
 
 ```sh
-./oxford inspect --building high-street/22
-./oxford cost --building high-street/22 --session bassett --touch
-./oxford sheet high-street/22 --session bassett --touch --views elevation,left -o /tmp/bassett-before.png
+./oxford component exeter/chamber-window --session stone --touch
+./oxford component exeter/chamber-window --session stone --touch --compare previous
+./oxford component exeter/chamber-window --variants --session stone --touch
+./oxford sheet exeter/broad/west --part room-0-0 --views front,oblique --session stone --touch
 ```
 
-On a layout edit, use `iterate` on the same bounds. For a detail edit, repeat the building cost and read `issues` and `review`. Where a junction or surface needs visual inspection, use a matched sheet with just the relevant views.
-
-```sh
-./oxford sheet high-street/22 --session bassett --touch --views elevation,left --compare previous -o /tmp/bassett-after.png
-./oxford lint --building high-street/22 --kind architecture
-./oxford cost brasenose-shops market-parade carfax --touch --compare HEAD --limit 3
-```
+For a detail without a recipe, start with the focused building sheet. Use `cost --building ID` for numeric envelope review. Add `--context` for a change to a join. On layout edits use `iterate` on fixed bounds. Run the assembled camera costs once the group is ready.
 
 For new sites, start with [survey and inspection](AGENTS.md#survey-and-iterate-with-the-agent-cli). The [workshop](tools/oxdevelop.js) covers registered builders. For a site outside it, use [city rendering](README.md#measured-frontages) and named camera costs. For a shared street, follow [the plot assignment rules](AGENTS.md#assign-and-build-complete-plots) and use the same reference and bounds throughout. Run [the area check](README.md#area-checks) once across the joined work. A footprint score cannot detect a window fault.
 

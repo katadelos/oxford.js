@@ -1,0 +1,249 @@
+"""Resolve a workshop request before starting Chromium. Only production builders run."""
+
+from collections import Counter
+from contextlib import closing, contextmanager
+import json
+import os
+import re
+import sqlite3
+
+from oxquery import extent
+from oxsession import Session, lock
+
+# An entry names a module, its public builder and optionally the plot ID list
+# accepted by that builder (or "ground" for unrotated sites). These compact
+# ranges are fully addressable even in a new checkout with no city survey.
+PLOTS = {}
+NEAR = {}
+
+
+def plots(path, fn, street, numbers, neighbours="", *, ground=False):
+    unit = (path, fn, "ground") if ground else (path, fn)
+    NEAR[fn] = neighbours.split()
+    for number in numbers.split():
+        key = street + "/" + number
+        if key in PLOTS:
+            raise ValueError("Duplicate workshop ID " + key)
+        PLOTS[key] = unit
+
+
+BROAD = "districts/broad/"
+CENTRAL = "districts/central/"
+plots(BROAD+"broadWest", "broadWest", "broad-street", "1 2 3 4-5 6 7-8", "broadCoxeter")
+plots(BROAD+"broadCoxeter", "broadCoxeter", "broad-street", "9-10 11 12 13", "broadWest broadEast balliol")
+plots(BROAD+"broadEast", "broadEast", "broad-street", "14 15 16 17 18 19-20 21 22", "broadCoxeter broadTurl turl balliol")
+plots(BROAD+"broadTurl", "broadTurl", "broad-street", "23 24-25", "broadEast turl broadSankey")
+plots(BROAD+"broadSankey", "broadSankey", "broad-street", "26 27", "broadTurl turl exeterBroad")
+plots(BROAD+"blackwells", "blackwells", "broad-street", "48-49 50-51 52", "kettellHall exeterBroad")
+plots(BROAD+"kettellHall", "kettellHall", "broad-street", "53 54 54-wing", "blackwells trinityCottages broadGate exeterBroad")
+plots(BROAD+"balliolCabStand", "balliolCabStand", "broad-street", "balliol-cab-stand", "balliol broadEast")
+plots("colleges/balliol", "balliol", "balliol",
+      "waterhouse/west-range waterhouse/east-range waterhouse/east-wing waterhouse/gate-tower "
+      "old-hall butterfield/chapel waterhouse/dining-hall", "balliolCabStand broadCoxeter broadEast")
+plots("colleges/exeterBroad", "exeterBroad", "exeter/broad", "west gate east", "broadSankey kettellHall blackwells")
+plots("colleges/exeter", "exeter", "exeter/turl", "north gate south", "jesus turl lincolnTurl")
+plots("colleges/jesus", "jesus", "jesus", "turl chapel", "shipSouth exeter lincolnTurl turl")
+plots("colleges/lincolnTurl", "lincolnTurl", "lincoln", "front-north gate front-south chapel-west",
+      "exeter jesus hedderly maidenhead")
+plots("colleges/trinityGate", "broadGate", "trinity", "broad-gate", "trinityCottages kettellHall")
+plots("colleges/trinityCottages", "trinityCottages", "trinity", "55 56-57 58 lodge-wing", "broadGate kettellHall")
+plots(CENTRAL+"shipNorth", "shipRow", "ship-street", "1-2 3 4 5 6 8 9 10 11 12 13 14-15 16", "turl shipSouth northEnd")
+plots(CENTRAL+"shipNorth", "turl", "turl-street", "16 17-19", "shipRow broadTurl broadEast broadSankey")
+PLOTS["ship-street/turl-wing"] = PLOTS["turl-street/16"]
+plots(CENTRAL+"shipSouth", "shipSouth", "ship-street",
+      "st-michaels-mansions england-east england-gate england-west", "shipRow jesus northEnd")
+plots(CENTRAL+"northgate", "northEnd", "ship-street", "return", "shipRow shipSouth")
+plots(CENTRAL+"turlShops", "southern", "turl-street", "2 3 4 5", "ducker")
+plots(CENTRAL+"turlShops", "ducker", "turl-street", "6", "southern maidenhead")
+plots(CENTRAL+"turlShops", "maidenhead", "turl-street", "8 10", "ducker hedderly lincolnTurl")
+plots(CENTRAL+"turlShops", "hedderly", "turl-street", "13 14", "maidenhead lincolnTurl")
+plots("colleges/magdalenCloister", "magdalenChapel", "magdalen", "chapel", "magdalenChoir magdalenMuniment")
+plots("colleges/magdalenCloister", "magdalenMuniment", "magdalen", "muniment", "magdalenChapel")
+plots("colleges/magdalenCloister", "magdalenChoir", "magdalen", "choir-hall", "magdalenChapel")
+plots("colleges/magdalenCloister", "magdalenQuad", "magdalen", "cloister", "magdalenChapel magdalenChoir magdalenMuniment")
+plots("colleges/magdalenCollege", "magdalenNewBuilding", "magdalen", "new-building")
+plots("colleges/magdalenCollege", "magdalenRiverside", "magdalen", "riverside")
+plots("colleges/magdalenLodgings", "magdalenLodgings", "magdalen", "lodgings grammar-hall")
+plots("colleges/magdalenEastGate", "magdalenEastGate", "magdalen", "st-swithuns/east-gate",
+      "magdalenStreet magdalenLodgings")
+plots("colleges/magdalenStreet", "magdalenStreet", "magdalen",
+      "high-street/west high-street/east great-tower bodley-garner-gate st-swithuns/south "
+      "st-swithuns/south-west st-swithuns/north-west st-swithuns/north st-swithuns/gate", ground=True)
+UNITS = {unit[1]: unit for unit in PLOTS.values()}
+
+
+def entries(directory, names):
+    return [(directory + "/" + name, name) for name in names.split()]
+
+
+def builders(module, names):
+    return [(module, name) for name in names.split()]
+
+
+# Districts containing generated or data-driven IDs. Use the survey call
+# stack as a lookup hint for individual units. Never replay the survey here.
+HIGH = [
+    (CENTRAL+"highBrasenose", "highBrasenose", "highBrasenoseIds"),
+    (CENTRAL+"high", "high", "highIds"),
+    (CENTRAL+"highNorthFronts", "northShops", "northShopIds"),
+    (CENTRAL+"highNorthFronts", "wardensLodgings"),
+    *builders(CENTRAL+"highSouth", "kingEdward westShops cooper eastShops"),
+    ("colleges/lincoln", "lincoln"),
+    ("colleges/radcliffeColleges", "radcliffeColleges", "ground"),
+    ("districts/radcliffe/radcliffeMary", "radcliffeMary"),
+    ("colleges/highSouthUniversity", "universityCollege", "ground"),
+    ("university/highSouthSchools", "examinationSchools", "ground"),
+    ("colleges/queensCollege", "queensCollege"),
+    ("colleges/magdalenStreet", "magdalenStreet", "ground"),
+]
+NORTH = "districts/north"
+GROUPS = [
+    (r"^(high-street|all-souls|brasenose|st-mary|university-college|magdalen|queens)/", HIGH),
+    (r"^st-edmund-hall/queens-lane$", [(CENTRAL+"highNorth", "stEdmund", "ground")]),
+    (r"^(cornmarket|queen-street)/", [
+        *builders(CENTRAL+"northgate", "michael traders northEnd"),
+        (CENTRAL+"cornmarketHead", "cornmarketHead", "headIds"),
+        (CENTRAL+"marketYards", "goldenEntrance"),
+        *builders(CENTRAL+"cornmarketWest", "ploughRow banks crownRow eastCorner"),
+        ("colleges/frewinGate", "frewinGate"),
+        (CENTRAL+"cornmarketEast", "cornmarketEast", "cornmarketEastIds"),
+        (CENTRAL+"high", "high", "highIds"),
+    ]),
+    (r"^(gloucester-green/|friars-entry/|red-lion/|george/|george-corn-exchange$|worcester-)", [
+        *entries("districts/central", "greenFront greenRanges"),
+        *entries(NORTH, "friarsEntry redLionFront redLionYards redLionSouth"),
+        *builders("districts/george/georgeNorth", "marketShops brigade chapels theatreHouses theatre"),
+        ("districts/west/worcester", "dispensary"),
+    ]),
+    (r"^jericho/", entries("districts/west", "jerichoCourts")),
+    (r"^wallingford/", entries("districts/south", "wallingfordHigh wallingfordCrowmarsh wallingfordUnion "
+                               "wallingfordCastle wallingfordStation wallingfordWest wallingfordMarket "
+                               "wallingfordRiver wallingfordSouth")),
+    (r"^woodstock/hensington-", [(NORTH+"/blenheimPark", "hensingtonGate")]),
+    (r"^woodstock/station-", [("rail/northStations", "woodstockStation")]),
+    (r"^woodstock/", entries(NORTH, "woodstockHigh woodstockMarket woodstockSouth woodstockGas "
+                             "woodstockNorth woodstockSchool woodstockCentre")),
+    (r"^ducklington/", entries(NORTH, "ducklington duckWest")),
+    (r"^witney-high/", [*entries(NORTH, "witneyHigh"), (NORTH+"/witneyLowerWest", "lowerWest")]),
+    (r"^witney-lower-east/", [(NORTH+"/witneyLowerEast", "lowerEast")]),
+    (r"^witney-corner/", entries(NORTH, "witneyCorner")),
+    (r"^witney-corn/", entries(NORTH, "witneyCorn")),
+    (r"^witney-east/", builders(NORTH+"/witneyGreenEast", "witneyGreenEast southIsland")),
+    (r"^witney/(bridge-|staple-hall)", [*entries(NORTH, "witneyBridge witneyApproaches"),
+                                        *builders(NORTH+"/witneyStaple", "millNeighbours stapleHall")]),
+    (r"^witney/(butter-cross|town-hall|st-mary/|holloways|church-green-|market-square-)", entries(NORTH, "witneyGreen")),
+    (r"^witney/(old-rectory|rectory-|mount-)", entries(NORTH, "witneyPalace")),
+    (r"^witney/(blanket-hall|millins-yard-)", builders(NORTH+"/witneyHall", "blanketHall engineHouse")),
+    (r"^(witney-goods/|witney/(passenger-station|signal-box|down-shelter))", entries(NORTH, "witneyStation")),
+    (r"^(witney(-mills)?|mill-street)/", entries(NORTH, "witneyMills witneyWestEnd westEndYards woodGreen witneyNewland")),
+]
+
+
+def group(building):
+    return next((units for pattern, units in GROUPS if re.match(pattern, building)), None)
+
+
+@contextmanager
+def snapshot_index():
+    """Share one local index across work open, stock cuts, coverage and cost.
+
+    The survey writer replaces complete files. Hold the opened file across
+    indexing so the recorded version belongs to the bytes actually read.
+    Keep large model records separate from the frequently scanned envelopes.
+    """
+    snapshot = Session().snapshot
+    if not snapshot.is_file():
+        yield None, None
+        return
+    cache = snapshot.with_name("workshop.sqlite")
+    with lock(cache.with_suffix(".lock")), snapshot.open("rb") as source, closing(sqlite3.connect(cache)) as db:
+        version = os.fstat(source.fileno()).st_mtime_ns
+        db.execute("CREATE TABLE IF NOT EXISTS snapshot (version INTEGER)")
+        if db.execute("SELECT version FROM snapshot").fetchone() != (version,):
+            with db:
+                db.execute("DELETE FROM snapshot")
+                db.execute("INSERT INTO snapshot VALUES (?)", (version,))
+                db.execute("DROP TABLE IF EXISTS plots")
+                db.execute("DROP TABLE IF EXISTS models")
+                db.execute("CREATE TABLE plots (id TEXT PRIMARY KEY, west, north, east, south, outline, kinds)")
+                db.execute("CREATE TABLE models (id TEXT PRIMARY KEY, model)")
+                for model in json.load(source)["architecture"]:
+                    key, outline = model["id"], model["outline"]
+                    stock = Counter(o["kind"] for f in model["elevations"] for o in f["openings"] if o.get("leaf"))
+                    try:
+                        db.execute("INSERT INTO plots VALUES (?,?,?,?,?,?,?)",
+                                   (key, *extent(outline), json.dumps(outline), json.dumps(stock)))
+                        db.execute("INSERT INTO models VALUES (?,?)", (key, json.dumps(model, separators=(",", ":"))))
+                    except sqlite3.IntegrityError as exc:
+                        raise ValueError(f"Duplicate building ID {key} in the last survey") from exc
+        yield db, version
+
+
+def model_for(db, building):
+    row = db.execute("SELECT model FROM models WHERE id=?", (building,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def surveyed(building):
+    if not building or not re.fullmatch(r"[\w-]+(?:/[\w-][\w.-]*)*", building):
+        raise ValueError("Choose an authored building ID")
+    with snapshot_index() as (db, version):
+        model = model_for(db, building) if db is not None else None
+        if not model:
+            return {}
+        bounds = extent(model["outline"])
+        # Same 3 m margin as overlaps(..., gap=3). Retain survey order.
+        sql = ("SELECT id FROM plots WHERE east>=?-3 AND south>=?-3 "
+               "AND west<=?+3 AND north<=?+3 AND id<>? ORDER BY rowid")
+        neighbours = [k for k, in db.execute(sql, (*bounds, building))]
+        return dict(version=version, model=model, neighbours=neighbours, bounds=bounds)
+
+
+def surroundings():
+    with snapshot_index() as (db, _):
+        if db is None:
+            return {}
+        return {key: json.loads(outline) for key, outline in db.execute("SELECT id,outline FROM plots")}
+
+
+def resolve(building, context=False):
+    if building in PLOTS:
+        unit = PLOTS[building]
+        units = [unit]
+        if context:
+            units.extend(UNITS[key] for key in NEAR[unit[1]])
+    else:
+        units = group(building)
+        if not units:
+            raise ValueError(f"No workshop builder for {building}. Use render --building for a surveyed building.")
+        with snapshot_index() as (db, _):
+            if db is None:
+                return dict(units=units, context=context)
+            model = model_for(db, building)
+            if not model:
+                raise ValueError(f"No workshop building {building} in the last survey. Check the ID or refresh the survey.")
+        if not context:
+            owner = model.get("owner") or {}
+            for frame in owner.get("frames", []):
+                module, fn = frame["source"][4:-3], frame["function"]
+                owners = [u for u in units if u[0] == module]
+                exact = [u for u in owners if u[1] == fn]
+                if exact or len(owners) == 1:
+                    units = exact or owners
+                    break
+    return dict(units=units, context=context)
+
+
+def inventory(query=None):
+    query = (query or "").lower()
+    ids = {key for key in PLOTS if query in key.lower()}
+    stock = Counter()
+    with snapshot_index() as (db, version):
+        if db is not None:
+            for key, kinds in db.execute("SELECT id,kinds FROM plots"):
+                if query in key.lower():
+                    ids.add(key)
+                    stock.update(json.loads(kinds))
+    available = sorted(key for key in ids if key in PLOTS or group(key))
+    return dict(buildings=available, count=len(available), survey=version is not None,
+                stockOpenings=dict(stock), unsupported=sorted(ids - set(available)))

@@ -2,6 +2,7 @@
 // checkout metadata, command execution or the CLI's control socket.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const trace=require('./oxtrace.cjs'),cost=require('./oxcosttrace.cjs')
+const underlays=new Set()
 const watched=new Map(),parents=new Map(),versions={},pages=new Map()
 let serial=0,restart=0,server,origin
 function stamp(file){
@@ -33,7 +34,7 @@ function changes(){
   // A fresh page must use one copy of the site and scene singletons.
   // Discard hot-import suffixes when the whole module graph restarts.
   if(restart!==generation)for(const key in versions)delete versions[key]
-  return {versions,restart}
+  return {versions,restart,invalidated:[...pending]}
 }
 function instrument(file,source){
   if(file==='src/core/site.js'||file==='src/core/scene.js')source=trace(file,source,true)
@@ -41,6 +42,10 @@ function instrument(file,source){
     const registered=trace.declarations(file,source)
     if(registered!==source)source="import * as oxTrace from '/tools/oxowners.js';"+registered
   }
+  // A source workshop never restores a compiled district. Importing that
+  // decoder via map.js loads every builder into the shared lighting graph,
+  // forcing a page restart even for a change to a single ornament.
+  if(file==='src/core/cityArchive.js')return "export function cityArchive(){throw Error('No district archives in the workshop')}"
   if(file==='src/core/device.js')return "export const mobile=new URLSearchParams(location.search).has('touch')"
   // Separate the individually editable shops from the adjoining college.
   function patch(needle,replacement){
@@ -64,7 +69,7 @@ function instrument(file,source){
     return pre+spec+(versions[dep]?'?v='+versions[dep]:'')+post
   })
 }
-const types={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'}
+const types={'.json':'application/json','.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'}
 function serve(req,res){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
@@ -79,13 +84,22 @@ function serve(req,res){
     res.setHeader('Content-Type','application/json')
     return res.end(JSON.stringify(changes()))
   }
+  if(url.pathname==='/underlay'){
+    const key=url.searchParams.get('key')
+    if(!underlays.has(key))return fail(404)
+    const file=path.resolve('.cache/oxford/registrations',key+'.png')
+    if(!fs.existsSync(file)||fs.realpathSync(file)!==file)return fail(404)
+    res.setHeader('Content-Type','image/png')
+    return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
+  }
   if(url.pathname==='/cached'){
     const key=url.searchParams.get('key')
     res.setHeader('Content-Type','application/json')
-    return res.end(JSON.stringify(/^[a-f0-9]{16}$/.test(key)&&fs.existsSync('.cache/oxford/tiles/'+key+'.png')))
+    const files=url.searchParams.has('trace')?['.png','.svg','.json','-overlay.png']:['.png']
+    return res.end(JSON.stringify(/^[a-f0-9]{16}$/.test(key)&&files.every(ext=>fs.existsSync('.cache/oxford/tiles/'+key+ext))))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
-  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/[\w/-]+\.(webp|png)|tools\/ox\w+\.js|tools\/oxdevelop\.html)$/.test(file))return fail(404)
+  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/[\w/-]+\.(webp|png)|tools\/ox\w+\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
   try{
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])
@@ -106,15 +120,27 @@ exports.command=async(req,browser)=>{
   const params=new URLSearchParams({id:req.id})
   if(req.touch)params.set('touch','1')
   if(req.elevation)params.set('elevation',req.elevation)
-  const state=changes()
+  if(req.action==='develop'){
+    for(const key of ['component','variant','part'])if(req[key])params.set(key,req[key])
+    if(req.underlay){
+      if(!/^[a-f0-9]{20}$/.test(req.underlay.key))throw Error('Invalid registration')
+      underlays.add(req.underlay.key)
+      params.set('underlay',JSON.stringify(req.underlay))
+    }
+    if(req.specimen)params.set('specimen',JSON.stringify(req.specimen))
+    if(req.selection)params.set('selection',JSON.stringify(req.selection))
+  }
+  const state=changes(),generation=serial
   if(req.action==='sheet'){
     // Include rendering inputs in addition to the geometry seen by each camera.
     const inputs=['tools/oxviews.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin']
     for(const dir of ['src/lighting','src/landscape','src/core','src/survey'])
       for(const file of fs.readdirSync(dir))if(file.endsWith('.js'))inputs.push(dir+'/'+file)
+    if(req.component)inputs.push('tools/oxcomponents.js','tools/oxprofiles.js','tools/oxcomponents.json')
     state.style=inputs.map(stamp).join('|')
   }
   if(req.action==='develop')return {url:origin+'/?'+params}
+  const begin=Date.now()
   let entry=pages.get(req.touch)
   if(!entry||entry.page.isClosed()||entry.restart!==state.restart){
     await entry?.page.close()
@@ -127,7 +153,11 @@ exports.command=async(req,browser)=>{
     await page.goto(origin+'/?headless=1&'+params)
   }
   try{
-    return await entry.page.evaluate(async req=>(await window.ready).query(req),{...req,...state})
+    const ready=Date.now()
+    const result=await entry.page.evaluate(async req=>(await window.ready).query(req),{...req,...state})
+    changes()
+    if(serial!==generation)throw Error('Workshop edited during inspection. Repeat the command.')
+    return {...result,generation,invalidated:state.invalidated,phases:{pageMs:ready-begin,queryMs:Date.now()-ready}}
   }catch(e){
     await entry.page.close()
     throw e

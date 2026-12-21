@@ -108,7 +108,7 @@ def facade_view(args, model, name):
                 pitch=pitch if args.pitch is None else args.pitch)
 
 
-def render(args, data, box, commit, polygon, model):
+def scoped_views(args, data, box, polygon, model, out, images):
     at = centre(box)
     heading, pitch, above = 0, 0, 1.7
     if args.place:
@@ -118,12 +118,6 @@ def render(args, data, box, commit, polygon, model):
     span = args.span or max(box[2] - box[0], (box[3] - box[1]) * args.size[0] / max(1, args.size[1]))
     if args.heading is not None:
         heading = args.heading
-    out = args.out or Path(tempfile.mkdtemp(prefix="ox-render-")) / "sheet.png"
-    out = out.resolve()
-    if out.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
-        raise ValueError("Choose a PNG, JPEG or WebP output")
-    out.parent.mkdir(exist_ok=True, parents=True)
-    images = {}
     names = split(args.views) or (["elevation", "detail" if args.part else "street"] if model else
                                  ["street"] if args.place or args.at else ["plan"])
     if not model and (args.elevation or args.part or {"detail", "elevation"}.intersection(names)):
@@ -174,15 +168,78 @@ def render(args, data, box, commit, polygon, model):
                 above=args.above if args.above is not None else 4,
             )
         views.append(view)
+    return views
+
+
+def render(args, commit, data=None, box=None, polygon=None, model=None):
+    out = args.out or Path(tempfile.mkdtemp(prefix="ox-render-")) / "sheet.png"
+    out = out.resolve()
+    if out.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+        raise ValueError("Choose a PNG, JPEG or WebP output")
+    out.parent.mkdir(exist_ok=True, parents=True)
+    images = {}
+    photos = []
+    if args.match:
+        from oxdossier import reference
+        if args.views or args.elevation or args.part or args.overlay or args.compare == "earth" or any(
+                v is not None for v in (args.above, args.heading, args.span, args.pitch)):
+            raise ValueError("--match takes its views and pose from the selected photographs")
+        views = []
+        for spec in args.match:
+            source = reference(spec)
+            camera = source.get("camera")
+            if not camera:
+                raise ValueError(f"No saved camera for {spec}")
+            width, height = camera["size"]
+            frame_height = max(1, round(args.size[0] * height / width))
+            views.append({**camera, "frameHeight": frame_height, "weather": args.weather,
+                          "time": float(args.time) if args.time.isdigit() else args.time})
+            photos.append(source)
+        args.size[1] = max(v["frameHeight"] for v in views)
+        args.columns = 1
+    else:
+        views = scoped_views(args, data, box, polygon, model, out, images)
     w, h = args.size
     if not 0 < args.columns <= 8 or not 0 < min(w, h) or w * h * len(views) > 32000000:
         raise ValueError("Choose 1–8 columns and a sheet up to 32 megapixels")
+    stats = {}
     for label, session, path in [("current", Session(), out)] + (
         [("before", Session(commit), out.with_name(out.stem + "-before" + out.suffix))] if commit else []
     ):
-        session.command("render", output=str(path), views=views, width=w, height=h, columns=args.columns, touch=args.touch)
+        info = session.command("render", output=str(path), views=views, width=w, height=h,
+                               columns=args.columns, touch=args.touch)
+        stats[label] = {k: info[k] for k in ("cached", "update", "invalidated", "timing")}
         images[label] = str(path)
-    return dict(files=images, views=views)
+    result = dict(files=images, views=views, stages=stats)
+    if photos:
+        from PIL import Image, ImageDraw, ImageFont
+        from oxdevelop import save_png
+        board = Image.new("RGB", (2 * w, sum(v["frameHeight"] + 26 for v in views)), "#152621")
+        draw, font = ImageDraw.Draw(board), ImageFont.load_default(size=14)
+        y = 0
+        with Image.open(out) as image:
+            for i, (view, source) in enumerate(zip(views, photos)):
+                height = view["frameHeight"]
+                with Image.open(source.get("original") or source["file"]) as original:
+                    if list(original.size) != view["size"]:
+                        raise ValueError("The saved photograph dimensions differ from its camera")
+                    board.paste(original.resize((w, height), Image.Resampling.LANCZOS), (0, y))
+                board.paste(image.crop((0, i * h, w, i * h + height)), (w, y))
+                y += height
+                caption = " · ".join(filter(None, (source.get("copyright"), source.get("date"),
+                                                    source.get("role") or args.match[i])))
+                draw.text((8, y + 4), caption, font=font, fill="#faf6eb")
+                y += 26
+        matched = out.with_name(out.stem + "-matched.png")
+        save_png(board, matched)
+        images["matched"] = str(matched)
+    if args.cost:
+        from argparse import Namespace
+        result["cost"] = cost(Namespace(names=args.cost, places=[], compare=commit, size=args.size,
+                                         limit=args.limit, touch=args.touch), Session())
+        if result["cost"]["update"] != "cached":
+            raise ValueError("Scene changed between render and cost. Repeat the command.")
+    return result
 
 
 def metrics(data, box, rows):
@@ -228,7 +285,7 @@ def cost(args, live):
             }) for g in groups]
             view["extraCalls"] = top([g for g in growth if g["calls"] > 0], "calls")
             view["extraTriangles"] = top([g for g in growth if g["triangles"] > 0], "triangles")
-    return dict(**settings, update=now["update"], compare=commit, views=views,
+    return dict(**settings, update=now["update"], timing=now["timing"], invalidated=now["invalidated"], compare=commit, views=views,
                 scope="Estimated static colour pass. Excludes animation, shadows, post-processing and GPU timing.")
 
 
@@ -247,7 +304,13 @@ def run(args):
     if op == "heritage":
         import oxheritage
         return oxheritage.run(args)
-    if op in ("develop", "sheet") or (op == "cost" and args.building):
+    if op == "streetview":
+        import oxstreetview
+        return oxstreetview.run(args)
+    if op == "work" and args.action == "open":
+        from oxdevelop import open_work
+        return open_work(args)
+    if op in ("develop", "sheet", "component", "workshop") or (op == "cost" and args.building):
         import oxdevelop
         return oxdevelop.run(args, scan=scan)
     if op == "cost" and args.session:
@@ -295,6 +358,8 @@ def run(args):
         oxaudit.prepare(args)
     ref = getattr(args, "compare", None) or ("HEAD" if getattr(args, "regressions", False) else None)
     commit = revision(ref) if ref and not (op == "render" and ref == "earth") else None
+    if op == "render" and args.match:
+        return render(args, commit)
     modules = modules_for(args, commit)
     if args.changed and not modules:
         return dict(modules=[], message="No changed model inputs")
@@ -343,7 +408,7 @@ def run(args):
             refresh=args.refresh,
         )
     if op == "render":
-        return render(args, data, box, commit, polygon, model)
+        return render(args, commit, data, box, polygon, model)
     if op == "inspect":
         return model or inventory(data, box, args.limit, exact)
     if op == "fit":

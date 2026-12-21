@@ -156,7 +156,7 @@ function backQuad(ground){
   yard(ground,795.79,144.31,.035,35.67,26.77)
 }
 
-function stEdmund(ground){
+export function stEdmund(ground){
   // Hall range and the small pedimented gate with the oriel on its right,
   // as in the early Queen’s Lane drawing reproduced by the Victorian Web.
   const s=line(843.98,180.14,836.04,211.98),d=7.73,g=16.38

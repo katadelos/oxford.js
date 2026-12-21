@@ -240,18 +240,35 @@ See `src/colleges/balliol.js` for tracery and vaulted passages, `src/districts/c
 
 ### Building workshop
 
+Choose the scope that answers the question. `work open` reads the last local survey, owner, nearby plots, component recipes and [private references](research_material/README.md#private-references). It makes no claim. Add `--baseline --session west` to capture a building sheet. `workshop coverage` reports which surveyed IDs can be routed to a builder. The district filter matches IDs. Coverage does not measure historical accuracy.
+
 ```sh
+./oxford work open exeter/broad/west
+./oxford workshop list --components
+./oxford workshop coverage --district turl
+./oxford component exeter/chamber-window --touch --session stone
+./oxford component exeter/chamber-window --touch --session stone --compare previous
+./oxford component exeter/chamber-window --variants --touch --session stone
+./oxford component --building exeter/broad/west --part room-2-0 --live --session stone
+```
+
+**A component** calls the production detail with a cut wall or the smallest supporting assembly. The default sheet shows the front, tracing paths, oblique view and horizontal section. Use `--views path` for the drawing alone, or choose among `front,path,oblique,below,night,section,profile`. Diagrams need no WebGL draw. A named `--variant` selects one example. `--variants` compares the family at a common scale, front only by default. For a standard V2 opening use `--building ID --elevation FACE --part ID`. Its dimensions, pose and wall thickness come from the last survey, with current joinery code. Refresh that survey if the host changes. Custom callbacks require a [registered recipe](tools/oxcomponents.json).
+
+**Tracing** uses the stone outlines before triangulation. The path tile provides an SVG, transparent overlay and point lists in metres relative to the aperture centre, with Y up. A derived silhouette only shows the projected frame. It cannot recover authored paths or shader detail. Use `--reference BUILDING:SELECTION` for a picture beside a sheet or `--registered NAME` for an [aligned front photograph](research_material/README.md#private-references) beneath the paths. `--live` prints a loopback URL. Edit the production emitter and inspect its live result. In Path, hover for X and Y in millimetres from the aperture centre. Scroll to zoom, drag to pan, adjust line opacity, hide the photograph or save the SVG. A single photograph cannot establish bevel depth.
+
+```sh
+./oxford sheet exeter/broad/west --part room-2-0 --views front,oblique --touch --session stone
+./oxford sheet turl-street/17-19 --context --views elevation,left,right --session corner
 ./oxford develop high-street/22 --session bassett
 ./oxford cost --building high-street/22 --session bassett --touch
-./oxford sheet high-street/22 --session bassett --compare previous -o /tmp/bassett.png
 ./oxford develop --session bassett --stop
 ```
 
-`develop` prints a loopback URL. The workshop keeps the camera in place across building edits and shows the last image under **Previous**. It uses nearby registered buildings, paving, terrain and lighting. Independent shops use the plot IDs in their district modules. See `highBrasenose.js` for a row built with `streetHouse`. The `declaration` field points to a plot with a literal ID. The owner stack includes the shared builder.
+**A building** uses its registered builder or group. `sheet` defaults to elevation and left. `--part` focuses detail cameras within that building. Add `--context` to construct registered neighbours and check declared joins. Inspect `built` and `joins` for the actual scope. `develop` prints the interactive URL and keeps the camera across edits. Stop only your own session.
 
-`sheet` captures eight views. Use `--views elevation,entrance`, `--elevation` and `--part` to select a detail. `--compare previous` reuses the last cameras for the same building, elevation, detail, size and device profile. Agents can use distinct `--session` names for independent workshop, cost, sheet and `iterate` history. Rendered tiles are shared by content. [Private dossiers and photograph alignment](research_material/README.md#private-references) stay outside the viewer.
+Use the same session, target, size, profile and views on both sides of an edit. `--compare previous` reuses cameras from the last successful pass. Read `completed` for the private sheet, `changedViews` and `boardChanged` for review, and `reused` for tile cache hits. `-o /tmp/review.png` exports a copy. Sessions have independent history and share immutable tiles. Use `--full` for camera and contribution details. `totalMs` reports workshop elapsed time, including queueing. Measure shell wall time for complete command comparisons.
 
-`cost --building` measures full workshop geometry without drawing, with stationary doors. It separates exclusive draws from batches shared with other buildings in the same workshop. The delta compares consecutive measurements on the same profile. Read `issues` for construction errors and `review` for the measured envelope's overlap with building ink and potentially blank elevations. A single-plot workshop uses neighbouring V2 outlines from the last local survey when available. The assembled survey resolves party walls against actual footprints, including non-V2 buildings.
+Sheets include geometry costs. `cost --building` measures the complete model without drawing and reports envelope `review`, construction `issues` and changes on that profile. Shared draws depend on the selected group. The component cost separates its supporting wall where possible. Check the assembled survey for party walls, routes and collision. Use `./oxford render --place "Exeter on the Broad" --touch --cost "Exeter on the Broad"` to share a city load for a render and named camera cost. The cost uses its own named pose at the requested viewport size. See [the editing workflow](AGENTS.md#choose-the-smallest-useful-check) for the relevant integration checks.
 
 ### Area checks
 
@@ -289,6 +306,25 @@ The local claim stores a path and registration. `audit`, `iterate` and `fit` use
 `cost` reuses the local scene and runs orbit, visibility, detail and batching at each named camera without drawing a frame. It defaults to desktop High at 1152 × 700. Use `--touch` for mobile Performance or `--size W H` to change the viewport. Comparisons use the current camera locations on both revisions. Baseline counts are cached by local commit, camera pose, viewport and device setting. Editing the estimator invalidates these counts.
 
 Each view ranks geometry by estimated colour calls and triangles. `single` counts calls with one instance. `largest` shows heavy individual batches, with `sampleAt` giving a representative grid position where available. Batches can span several buildings. These CPU estimates omit moving actors, shadow passes, final transparency merging and post-processing. Measure frame time on the target device.
+
+## Street View references
+
+`./oxford streetview` looks up a present-day Google panorama through the internal Street View endpoints used by Earth Pro. It needs network access. No API key or running Earth installation is required. The protocol is undocumented and may change.
+
+```sh
+./oxford streetview --at 333 323
+./oxford streetview --place Carfax -o /tmp/carfax.jpg
+./oxford streetview --latlon 51.75191548 -1.25767364 --heading 285 --pitch 22 --fov 65 -o /tmp/tower.png
+./oxford streetview --pano eTzmsp8xLbZ-De_QBZOW0Q --panorama --zoom 2 -o /tmp/queen-street.jpg
+```
+
+For an authored frontage, `./oxford streetview --building exeter/broad/west --part room-2-0 --views frontage,left,right,upper,roof,detail -o /tmp/exeter.png` shares source tiles across related frames. Keep the returned batch manifest and [save a selection](research_material/README.md#private-references) for reuse. `./oxford render --match exeter/broad/west:frontage --touch` uses a selection named `frontage` with a saved camera. Repeat `--match` to compare several cameras in one pass. Each photograph retains its aspect ratio at the requested width. The named cost viewport uses the tallest frame. Verify actual panorama positions and the estimated camera height before attributing a mismatch to the model.
+
+Without `-o` the command requests metadata only. Check `date`, `latlon` and `distance_m` before using a view. Google chooses a panorama within `--radius` (50 m by default) and nearby streets can have newer coverage. `--pano` selects a specific result. IDs can change. The JSON includes a Google Maps link, attribution, native orientation (heading, tilt, roll in degrees) and the available image sizes by zoom level starting at zero.
+
+`--at` takes survey metres east and south of E451000 N206500. It and `--place` use PROJ's `cs2cs`. Named viewpoints use the local survey and its camera angles. Coordinate searches aim back at the requested point. Override the view with `--heading` clockwise from north, `--pitch` up from horizontal and `--fov` for horizontal field of view, all in degrees.
+
+Image output uses the packages in `tools/requirements.txt`. A perspective view fetches just the tiles it needs. `--size W H` sets output pixels (default 1024 × 640) and `--zoom` sets the source level (default 3). `--panorama` fetches the whole level at its native dimensions and tilt. Keep images outside the repository. Tiles are held in memory for one command.
 
 ## Earth references
 

@@ -10,6 +10,41 @@ Use `./oxford archive URL [URL ...]` for individual public pages, images and PDF
 
 `./oxford dossier high-street/22` collects the last surveyed model, code location, neighbours, OS crop, cached LiDAR section and likely Oxford History entries in `../oxford-reference/dossiers/high-street/22/`. Verify suggested entries against the dated source. Use `--refresh` to update the survey or `--lidar` to fetch missing surface tiles. The options `--source`, `--division`, `--occupier`, `--measurement`, `--note` and `--camera` append local research.
 
+### Select evidence once
+
+Search the local library first. Use `heritage --thumbnail --sheet` to choose records, then `heritage POX… --preview` for detail. `pull --sheet` also accepts a mixture of catalogue IDs. Keep the original, date, credit and permanent URL. For each selected image, describe what it establishes. At Broad Street and Turl Street, modern views can show the sash divisions at Nos. 23–25. Nos. 26–27 were lost in 1964, so use adjacent surviving buildings to locate that corner and dated photographs for the fronts.
+
+For surviving fabric, capture related [Street View references](../README.md#street-view-references) together. This example takes the target and window position from the last completed survey. Use `dossier ID --refresh` once if the survey is missing or geometry has moved.
+
+```sh
+./oxford streetview --building exeter/broad/west --part room-2-0 \
+  --views frontage,left,right,upper,roof,detail --size 920 640 -o /tmp/west.jpg
+./oxford streetview --batch /tmp/west.jpg.json --plan
+```
+
+Inspect the returned sheet and open only the necessary originals. `shared_positions` identifies projections made from the same camera. Check that the obliques use different panoramas before inferring reveal depth. The roof view looks up from the street. Check ridge positions using the Earth and LiDAR tools. If framing misses, use `--pano ID` and repeat `--view NAME HEADING PITCH HFOV` to adjust the angles.
+
+Each batch writes the full metadata beside the image as `IMAGE.json`. Standard output gives a summary unless you request `--full`. Use `--batch` with one or more full metadata files or a JSON list of views, each with a unique `name`, one of `pano`, `at` or `latlon`, and optional `heading`, `pitch`, `fov`, `size`, `above` and `zoom`. Views at the same panorama and zoom share tiles in memory for that job. A plan made with completed capture metadata uses no network.
+
+Pin useful views by name and role. Select an archived image URL, a local file, a Street View output's `IMAGE.json#name`, or an existing `building:name` from another dossier. A single capture uses `IMAGE.json` without a view name. Selection preserves local images in the private library before temporary output paths are reused.
+
+```sh
+./oxford dossier exeter/broad/west \
+  --select west 'Surviving frontage and stair bays' /tmp/west.jpg.json#frontage \
+  --select chamber 'Surviving stone reveal and sash' /tmp/west.jpg.json#detail \
+  --feature front ground 'Blind trefoil between cusped lights' chamber observed \
+  --expect front ground 'room-*-0' 4 west --expect 'front-attic-*' attic pair 4 west --sheet
+./oxford dossier exeter/broad/west --selected
+./oxford component --building exeter/broad/west --part room-2-0 --views front,oblique \
+  --reference exeter/broad/west:chamber --touch
+```
+
+Use `--crop NAME X Y W H` for a detail in original pixels from the top left after EXIF orientation. The original remains available. Selecting the same name again replaces that choice. Share `building:name` across agents. `--selected` reads local selections without starting a browser or survey. `--check` counts openings and parts in the last survey, or add `--refresh` for a fresh survey. `--expect` accepts wildcards in elevation and item IDs. The level is a label. The item pattern must identify the intended storey. A count alone cannot verify spacing, depth or design.
+
+At integration use `./oxford render --match exeter/broad/west:west --match exeter/broad/west:chamber --touch` for paired street views. Read `files.matched` for the single comparison sheet. Each row uses the original uncropped photograph and its own lens and aspect ratio at the requested width. Matching uses the actual panorama position projected to the local grid and converts horizontal field of view to vertical at the original aspect ratio. Camera height defaults to an estimated 2.5 m above model ground. Set `--above` at capture when better evidence exists. Check the resulting alignment at two fixed points. A shift can come from the modern panorama, the surveyed plan or a changed façade.
+
+### Register one plane
+
 `align` registers a single wall in an archived image or local photograph. Each `--point U V X Y` links a pixel measured from the top left to elevation metres measured right from the centre and up from the datum. For example, the following approximate controls use the pavement and cornice in a 2018 photograph of No. 22.
 
 ```sh
@@ -21,6 +56,10 @@ photo=https://www.oxfordhistory.org.uk/images/images_high/buildings_north/022_in
 ```
 
 Repeat `./oxford align high-street/22` after edits to reuse the fixed controls and compare elevations. Use `--name` for another photograph. Opening corners supplied by `--anchor` resolve to metres on registration. Four points determine a fit by construction. Use additional points to check residuals. Projecting roofs, signs and later alterations can produce unmatched edges.
+
+`align --image` accepts the same private references as `--select`. To register a component without rendering again, use the orthographic `front` tile's `--model FILE --span METRES` and `--part ID` on the same elevation. The last completed survey supplies the centre. For an explicitly framed crop, use `--above Y --offset X` in elevation metres instead of `--part`. Compare only images in the command's returned `images` list. A repeated identical view has no history panel.
+
+Use `--registered NAME` in the workshop to project that saved photograph into the orthographic frame. For example, after registering `room-2-0` from the west wing, use `./oxford component --building exeter/broad/west --part room-2-0 --views front,path,oblique --registered room-2-0`. The projection reuses the registration and original pixels for the chosen framing. The path tile overlays the front trace directly on this projection. Replace `--views front,path,oblique` with `--live` to zoom into the trace and adjust line opacity. Re-register if the photograph, crop or elevation changes. Use the oblique for depth because registration describes a single plane.
 
 ## Search other catalogues
 
@@ -129,7 +168,7 @@ The 1876 plan predates the scene by 21 years. If a range appears only on a later
 
 ## Measure surviving fabric
 
-Use the [Earth extractor](../AGENTS.md#measure-with-the-earth-tile-extractor) for roof plans and opposite obliques. In the viewer, **Street View** and **Earth** follow the selected viewpoint. **OS map → KML** exports the current camera. Inspect modern alterations and occlusion before measuring.
+Use the [Earth extractor](../AGENTS.md#measure-with-the-earth-tile-extractor) for roof plans and opposite obliques. For a modern street photograph, run [`./oxford streetview --place Carfax -o /tmp/carfax.jpg`](../README.md#street-view-references). Check the returned capture date and camera position. In the viewer, **Street View** and **Earth** follow the selected viewpoint. **OS map → KML** exports the current camera. Inspect modern alterations and occlusion before measuring.
 
 For heights, [tools/lidar.py](../tools/lidar.py) requests Environment Agency composite rasters in British National Grid metres. Use the same west, north, width and height for both surfaces. This example reads a 100 m square around Carfax without regenerating the scene.
 

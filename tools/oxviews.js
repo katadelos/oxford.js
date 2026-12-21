@@ -5,7 +5,6 @@ import {OrbitControls} from '/lib/OrbitControls.js'
 import {disposeInstanceShape} from '/src/core/scene.js'
 import {world} from '/src/survey/southRoads.js'
 import {heightAt} from '/src/landscape/terrain.js'
-import {plotscape} from '/src/survey/plotscape.js'
 import {environment} from '/src/lighting/environment.js'
 import {daylight} from '/src/lighting/daylight.js'
 import {cameraKey} from './oxgeometry.js'
@@ -13,7 +12,8 @@ import {lightPlan,attachFixtures} from '/src/lighting/night.js'
 
 const $=id=>document.getElementById(id)
 export const presets=['elevation','street','left','right','entrance','roof','night','context']
-function ground([a,b]){
+async function ground([a,b]){
+  const {plotscape}=await import('/src/survey/plotscape.js')
   const root=new T.Group(),[x,z]=world(a,b)
   root.userData.near=(u,v,U,V)=>Math.max(u,U)>a-110&&Math.min(u,U)<a+110&&Math.max(v,V)>b-110&&Math.min(v,V)<b+110
   root.userData.pavement=plotscape(root).pavement
@@ -54,6 +54,26 @@ function frame(model,face,name,aspect,part,pavement,units,saved){
   function point(x,y,z){
     const [X,Z]=world(a+c*x+s*z,b-s*x+c*z)
     return new T.Vector3(X,y+datum,Z)
+  }
+  // The same aperture frame can be checked in its isolated host and in the
+  // assembled range. Eye height is relative to the part, even on upper floors.
+  if(['front','oblique','below','detail'].includes(name)||part&&typeof part==='object'){
+    const item=part&&typeof part==='object'?part:[...face.parts,...face.openings,...model.parts].find(p=>p.id===part)
+    if(!item)throw Error('Select a valid --part on '+face.id+' for '+name)
+    const {x=0,y,width:w,height:h}=item
+    if(!(w>0&&h>0&&Number.isFinite(x+y)))throw Error('No measured bounds for '+part)
+    const span=saved?.span??item.span??1.34*Math.max(w,aspect*h)
+    const target=saved?new T.Vector3(...saved.target):point(x,y,0)
+    const d=span/aspect*1.38
+    const offset=name==='oblique'?d*.76:0,drop=name==='below'?d*.74:0
+    const position=saved?new T.Vector3(...saved.position):point(x+offset,y-drop,Math.sqrt(d*d-offset*offset-drop*drop))
+    const fov=saved?.fov??42
+    const camera=name==='front'?new T.OrthographicCamera(-span/2,span/2,span/aspect/2,-span/aspect/2,.01,100):
+      new T.PerspectiveCamera(fov,aspect,.01,100)
+    camera.position.copy(position)
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    return {camera,target,above:y,span,pose:{position:position.toArray(),target:target.toArray(),span,fov,above:y}}
   }
   const height=Math.max(face.top,model.eaves+(model.roof?.rise||0))
   const crown=model.roof?.rise?height+.8:height+Math.max(.75,height*.2)
@@ -131,7 +151,7 @@ export function viewer(){
   time.value='Midday'
   weather.value='Clear'
   time.onchange()
-  let lights,street,focus,current=[],controls,active,sources
+  let lights,street,focus,current=[],controls,active,sources,subject
   const shaded=new WeakSet(),originals=new WeakMap()
   function lighting(roots){
     const plan=lightPlan((mesh,fixtures)=>{
@@ -160,16 +180,18 @@ export function viewer(){
       }
     })
   }
-  function replace(units,model){
+  async function replace(units,model,detail){
+    subject=detail
     const [a,b]=model.origin
-    if(!focus||Math.hypot(a-focus[0],b-focus[1])>34){
+    if(!detail&&(!focus||Math.hypot(a-focus[0],b-focus[1])>34)){
       if(street){scene.remove(street);retire(street)}
-      street=ground(model.origin)
+      street=await ground(model.origin)
       focus=model.origin
     }
     for(const u of sources??[])if(units.some(v=>v.key===u.key&&v.root!==u.root))retire(u.root)
     sources=units
-    const next=[street,...units.map(u=>u.root)]
+    const next=units.map(u=>u.root)
+    if(!detail)next.unshift(street)
     if(next.length===current.length&&next.every((u,i)=>u===current[i]))return
     for(const root of current)if(!next.includes(root))scene.remove(root)
     for(const root of next)if(root.parent!==scene)scene.add(root)
@@ -180,7 +202,7 @@ export function viewer(){
       const pending=new T.Group()
       for(const root of next)if(!shaded.has(root))pending.add(root)
       for(const _ of lights.extend(pending,fixtures)){}
-      scene.add(...pending.children)
+      if(pending.children.length)scene.add(...pending.children)
     }
     next.forEach(root=>shaded.add(root))
     current=next
@@ -199,8 +221,9 @@ export function viewer(){
   }
   function show(model,face,name,saved,onChange){
     controls?.dispose()
-    renderer.setSize(innerWidth,innerHeight,false)
-    active=frame(model,face,name,innerWidth/innerHeight,null,street.userData.pavement,sources)
+    const {clientWidth:w,clientHeight:h}=canvas.parentElement
+    renderer.setSize(w,h,false)
+    active=frame(model,face,name,w/h,subject,street?.userData.pavement,sources)
     const {camera,target}=active
     if(saved){
       camera.position.fromArray(saved.position)
@@ -222,7 +245,7 @@ export function viewer(){
     renderer.setSize(w,h,false)
     const result=[]
     for(const name of req.views){
-      const view=frame(model,face,name,w/h,req.part,street.userData.pavement,sources,req.cameras?.[name])
+      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,street?.userData.pavement,sources,req.cameras?.[name])
       time.value=name==='night'?'Night':'Midday'
       time.onchange()
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)
