@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {streamMaterial} from '../core/visible.js'
+import {recordSample} from '../core/staticInstances.js'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {glazing} from './glass.js'
@@ -169,8 +171,8 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     output.side=source.side
     output.vertexColors=source.vertexColors
     output.defines={...source.defines,CAPTURE:1}
-    output.onBeforeCompile=shader=>{
-      source.onBeforeCompile(shader)
+    output.onBeforeCompile=(shader,renderer)=>{
+      source.onBeforeCompile(shader,renderer)
       shader.fragmentShader=source.defines?.LEVEL?terrainShader+capture:capture
     }
     materials.set(source,output)
@@ -191,17 +193,26 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   const samples=new T.Scene(),captures=new T.Scene()
   const seen=new WeakMap()
   function sample(mesh,vehicle=false){
-    if(!mesh.isMesh&&!mesh.isSprite)return
+    if(!mesh.isMesh&&!mesh.isSprite&&!mesh.isPoints&&!mesh.isLine)return
     const m=mesh.material
     const capture=mesh.isMesh&&!vehicle&&(isInterior(mesh)||!m.map&&!m.transparent&&
-      (mesh.userData.walkers||mesh.userData.levels&&!mesh.userData.field||stone(mesh)))
+      (mesh.userData.walkers||mesh.userData.levels&&!mesh.userData.field&&!mesh.userData.plant||stone(mesh)))
+    queue(mesh,m,capture)
+    if(!capture||!mesh.userData.levels)return
+    const stream=streamMaterial(mesh)
+    if(stream)queue(mesh,stream,true)
+    const page=recordSample(mesh)
+    if(page)queue(page,page.material,true)
+  }
+  function queue(mesh,m,capture){
     const bit=1<<((capture?4:0)+(mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
     const flags=seen.get(m)??0
     if(flags&bit)return
     seen.set(m,flags|bit)
     const proxy=Object.create(mesh)
     proxy.children=[]
-    if(capture)proxy.material=material(mesh)
+    proxy.material=m
+    if(capture)proxy.material=material(proxy)
     ;(capture?captures:samples).children.push(proxy)
   }
   function compile(camera){
@@ -246,6 +257,17 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     })
     if(warm)compile(camera)
   }
+  // A switch down from High has never compiled the capture shaders.
+  // Districts supply their own stream samples, including the static pages.
+  function preparePerformance(camera){
+    sample(quad)
+    scene.traverse(mesh=>{
+      const defines=mesh.material?.defines
+      if(defines?.STATIC_RECORDS||defines?.PANE_GRID||defines?.TAPER)return
+      sample(mesh)
+    })
+    compile(camera)
+  }
   function prepareVehicles(camera){
     const maps=new Set()
     for(let i=roots;i<scene.children.length;i++)scene.children[i].traverse(mesh=>{
@@ -259,7 +281,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     // Finish that round trip before the camera can turn towards a vehicle.
     for(const program of renderer.info.programs)program.getUniforms()
   }
-  function partition(cells,tiles,root){
+  function partition(cells,tiles,root,retain){
     const managed=new Set(),stands=new Set()
     function mark({mesh}){
       if(mesh.userData.plant)stands.add(mesh.parent.parent)
@@ -282,6 +304,10 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         node.traverse(child=>{if(child.isMesh)nested.add(child)})
       }else for(const child of node.children)collect(child)
     }
+    // On High, a district can arrive partway through a cached view.
+    // Insert its fixed objects before the selected streets, preserving
+    // that selection until the next full visibility update.
+    const selected=retain&&draws.length>fixed?draws.splice(fixed):null
     if(root===scene){
       for(const child of scene.children)if(!child.userData.districts)collect(child)
       draws.push(quad)
@@ -295,6 +321,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       root.children.forEach(collect)
     }
     fixed=draws.length
+    if(selected)for(const mesh of selected)draws.push(mesh)
     forward.fog=scene.fog
   }
   function remove(nodes){
@@ -398,6 +425,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         list[i].material=original[i]
         list[i].visible=true
       }
+      original.length=0
       list.length=count
       draws.length=selected
       quad.visible=false
@@ -408,5 +436,5 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
   function release(){
     target.dispose()
   }
-  return {prepare,prepareVehicles,prepareDistrict,partition,remove,clear,include,add,render,release,forward:forwardPass}
+  return {prepare,preparePerformance,prepareVehicles,prepareDistrict,partition,remove,clear,include,add,render,release,forward:forwardPass}
 }

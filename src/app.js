@@ -454,9 +454,19 @@ function layout(){
 }
 addEventListener('pointerdown',layout)
 let warmup
-const display=graphics(renderer,air,()=>{
+// Submit all links before the first frame with a new output format.
+// Only wait for uniform discovery on later frames, once links are ready.
+function submitPrograms(meshes){
+  const work=display.prepare(scene,camera,meshes)
+  for(;;){
+    const step=work.next()
+    if(step.done)return
+    if(step.value)return work
+  }
+}
+const display=graphics(renderer,air,prepare=>{
   resize()
-  warmup=display.prepare(scene,camera)
+  if(prepare)warmup=submitPrograms()
 },surfaces)
 surfaces?.prepare(camera,sun,display.range<=1)
 let maxRatio,minRatio,frames=0,elapsed=0,slowest=0
@@ -487,21 +497,14 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 await loading(90,'Preparing the view…')
-// On mobile High even the first visible street has long shader links.
-// Submit them together so WebKit can link while we index the scene.
-if(mobile&&display.range>1){
-  warmup=display.prepare(scene,camera)
-  for(;;){
-    const step=warmup.next()
-    if(step.done){warmup=null;break}
-    if(step.value)break
-  }
-}
+// Let WebKit link while we index the scene.
+if(display.range>1||!surfaces)warmup=submitPrograms()
 const updateDetail=sceneDetail(scene,surfaces,deposits,air)
 const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
 // without compiling and drawing a second, forward version of the city.
 const shadowView=new T.ArrayCamera()
+const vehicleStart=scene.children.length
 const ship=airship(scene,camera)
 const boats=workingBoats(scene,canalSurface)
 const keeper=lockKeeper(boats,canvas)
@@ -1035,15 +1038,14 @@ if(mobile&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
   freight.update(0,camera.position)
 }
 if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
-else if(display.range>1){
-  // The aircraft and its compass are created after the first mobile
-  // compile. Upload the canvas before WebKit has a full frame in flight.
+else{
+  // Vehicles arrive after the first compile. Submit their shaders even
+  // if WebKit hasn't finished linking the street materials yet.
   renderer.initTexture(aircraft.machine.card.material.map)
-  const initial=warmup
-  warmup=(function*(){
-    if(initial)yield* initial
-    yield* display.prepare(scene,camera)
-  })()
+  const meshes=[]
+  for(let i=vehicleStart;i<scene.children.length;i++)scene.children[i].traverse(mesh=>meshes.push(mesh))
+  const initial=warmup,vehicles=submitPrograms(meshes)
+  if(vehicles)warmup=initial?(function*(){yield* initial;yield* vehicles})():vehicles
 }
 if(!enter.hidden)await loading(100,start[0]+' is ready')
 await entry
@@ -1206,13 +1208,15 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     poseEye.copy(camera.position)
     poseFacing.copy(camera.quaternion)
   }else advancePeople(poseTime)
-  display.render(scene,camera)
+  display.render(scene,camera,updateDetail.forward)
   if(splash.open){
     splash.close()
     splash.remove()
     canvas.focus()
   }
   if(construction)buildMore(frameStart,seconds)
+  if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&!mobile&&display.range>1))
+    updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)))
   // Show the first street before compiling materials for other views.
   if(warmup&&(mobile||performance.now()-frameStart<12)&&warmup.next().done)warmup=null
 })

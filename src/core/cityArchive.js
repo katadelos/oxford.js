@@ -116,6 +116,7 @@ export function cityArchive(url,download){
           if(shapes.length%32===0)yield
         }
         const layout=r.packed&&view(r.packed.layout),bounds=r.packed&&view(r.packed.bounds)
+        let runs=r.packed?.size
         for(const node of r.nodes){
           const {type,batch,data,flags,lod}=node
           const geometry=shapes[node.geometry],material=paints[node.material]
@@ -131,6 +132,10 @@ export function cityArchive(url,download){
             const matrix=new Float32Array(page.bytes,offset,count*stride)
             o.instanceMatrix=new T.InstancedBufferAttribute(matrix,stride)
             o.count=count
+            if(node.runs){
+              o.staticRuns=new Uint8Array(page.bytes,runs,node.runs)
+              runs+=node.runs
+            }
             if(rgb){
               const Colors=rgb===1?Uint8Array:Float32Array
               const colors=new Colors(page.bytes,offset+matrix.byteLength,count*3)

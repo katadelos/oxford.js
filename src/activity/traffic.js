@@ -19,6 +19,7 @@ import {cabRoads} from './cabRoads.js'
 import {centreline,round,neighbourhoods} from './carriageways.js'
 import {crossingRoad,lane,path,roundPoints} from './routes.js'
 import {crossings} from '../rail/crossings.js'
+import {spatialIndex} from '../core/spatial.js'
 
 // Local carriers turn short of the ends of the walked road. Narrow
 // approaches take just one cart, with room for people by each gatepost.
@@ -208,10 +209,13 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   // 1890s St Giles cabstand photograph and Jesse Barguss's station trade,
   // St Sepulchre’s Cemetery, Jesse & Eliza Barguss. Individual standings
   // and carriage types are illustrative. Leave room to pull out between cabs.
-  const ranks=[]
+  const ranks=spatialIndex(8)
   function rank(name,line,offset,kinds,spacing=13){
     const drive=path(lane(line,offset))
-    for(let d=-1.5;d<=(kinds.length-1)*spacing+5;d+=1)ranks.push(drive.at(d))
+    for(let d=-1.5;d<=(kinds.length-1)*spacing+5;d+=1){
+      const p=drive.at(d)
+      ranks.add(p,p.x-1.48,p.z-1.48,p.x+1.48,p.z+1.48)
+    }
     kinds.forEach((kind,i)=>{
       const {x,z,heading}=drive.at(i*spacing)
       const route=path([[x,z],[x+8*Math.sin(heading),z+8*Math.cos(heading)]])
@@ -234,7 +238,8 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   // Leave the entire stand clear, including the gaps for pulling out.
   function drivable(x,z){
     if(paved(x,z)||!free(x,z))return false
-    for(const p of ranks)if((p.x-x)**2+(p.z-z)**2<1.48**2)return false
+    const rank=ranks.at(x,z)
+    if(rank)for(const p of rank)if((p.x-x)**2+(p.z-z)**2<1.48**2)return false
     return true
   }
   const roads=cabRoads()
@@ -275,15 +280,19 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     service([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
       ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
     if(!localWindrush)railwayTraffic()
+    // Index only the initial rounds, so later turns and diversions
+    // cannot grow the retained street survey over a long session.
+    const survey={rows:new Map(),record:true}
     neighbourhoods(roads.edges,drivable,(line,next,place)=>{
       const id=carts.length,kind=id%3?types[id%4%3]:null
       const speed=kind?2.3+place*.65:1.95
-      const build=points=>round(points,drivable)(id)
+      const build=points=>round(points,drivable,survey)(id)
       const route=build(line)
       if(route.length<80)return
       add({route,kind,pieces:kind?models[kind]:freight,name:'Local round',speed,pace:speed,
         start:place*route.length,travel:0,renew:()=>build(next())})
     })
+    survey.record=false
   }
   if(localWindrush)railwayTraffic()
   else addOxfordTraffic()

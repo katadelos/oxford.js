@@ -310,6 +310,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     const count=b.geometry.attributes.color?8:512
     b.mesh=new THREE.InstancedMesh(b.geometry,b.geometry.attributes.color?painted:plain,count)
     b.mesh.count=0
+    b.mesh.visible=false
     b.mesh.frustumCulled=false
     b.mesh.userData.level=true
     b.mesh.userData.walkers=true
@@ -341,6 +342,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
   marker.userData.level=true
   marker.frustumCulled=false
   marker.count=0
+  marker.visible=false
   group.add(shadows,marker)
   function shade(x,y,z,w,d,yaw){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
@@ -677,6 +679,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       marker.count=1
       marker.material.opacity=.37+.16*Math.sin(time*3.7)
     }
+    marker.visible=marker.count>0
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
     // A street can extend miles beyond the camera. During a sweep keep
@@ -847,6 +850,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     for(const show of occupations)show(pedestrians,shade)
     pedestrians.finish(reuse)
     for(const {mesh,street} of batches){
+      mesh.visible=mesh.count>0
       const start=reuse?street:0
       if(mesh.count<=start)continue
       for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
@@ -855,6 +859,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         attribute.needsUpdate=true
       }
     }
+    shadows.visible=shadows.count>0
     const start=reuse?streetShadows:0
     if(shadows.count>start){
       shadows.instanceMatrix.clearUpdateRanges()

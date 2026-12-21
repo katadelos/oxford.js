@@ -80,6 +80,7 @@ export function growth(scene,clear){
     mesh.userData.level=true
     mesh.frustumCulled=false
     mesh.count=0
+    mesh.visible=false
     mesh.receiveShadow=true
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.setColorAt(0,tint)
@@ -196,7 +197,10 @@ export function growth(scene,clear){
     if(revision===landRevision&&eye.distanceToSquared(last)<.36)return
     revision=landRevision
     last.copy(eye)
-    for(const mesh of batches)mesh.count=0
+    for(const mesh of batches){
+      mesh.count=0
+      mesh.visible=false
+    }
     const above=eye.y-heightAt(eye.x,eye.z)
     if(above>corn.reach+8)return
     const [a,b]=grid(eye.x,eye.z)
@@ -204,6 +208,7 @@ export function growth(scene,clear){
     if(fields)drill(a,b,eye,fields)
     if(above<turf.reach+4)sow(eye)
     for(const mesh of batches)if(mesh.count){
+      mesh.visible=true
       mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
     }
   }

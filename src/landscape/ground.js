@@ -5,7 +5,7 @@ import {extent} from '../data/heights.js'
 import * as T from 'three'
 import {setts} from './sett.js'
 import {roadSheet} from './roads.js'
-import {paintCover,installCover} from './cover.js'
+import {paintCover,installCover,groundPlan,planting} from './cover.js'
 import {grounds} from './pitches.js'
 
 function complete(steps){
@@ -63,33 +63,43 @@ export function captureGround(regional,store){
 let packed
 export function restoreGround({regional,pitches,roads,plants},view){
   grounds.splice(0,grounds.length,...pitches)
-  function* expand(sheet){
+  function* expand(sheet,capacity=sheet.length,upload){
     const runs=view(sheet.runs),codes=view(sheet.codes),values=view(sheet.pixels)
     const growth=sheet.growth&&view(sheet.growth)
-    const data=new values.constructor(sheet.length)
+    const data=new values.constructor(capacity),bytes=new Uint8Array(data.buffer)
     const heights=growth&&new Uint8Array(sheet.length)
-    let offset=0,literal=65535,limit=262144
+    let offset=0,literal=65535,limit=262144,base=0
     for(let i=0;i<runs.length;i++){
       const code=codes[i],id=code===65535?literal++:code
-      const pixel=values[id],n=runs[i],end=offset+n
-      if(n<=8){
-        const h=growth?.[id]
-        for(let j=offset;j<end;j++){
-          data[j]=pixel
-          if(heights)heights[j]=h
+      const pixel=values[id],end=offset+runs[i]
+      // A run can straddle an upload boundary. Keep its palette entry
+      // until both pieces have been written into the reusable buffer.
+      while(offset<end){
+        const stop=Math.min(end,base+capacity)
+        if(stop-offset<=8){
+          const h=growth?.[id]
+          for(let j=offset;j<stop;j++){
+            data[j-base]=pixel
+            if(heights)heights[j]=h
+          }
+        }else{
+          if(pixel)data.fill(pixel,offset-base,stop-base)
+          if(heights&&growth[id])heights.fill(growth[id],offset,stop)
         }
-      }else{
-        // Leave transparent fields in the buffer's zeroed pages.
-        if(pixel)data.fill(pixel,offset,end)
-        if(heights&&growth[id])heights.fill(growth[id],offset,end)
+        offset=stop
+        if(upload&&(offset===base+capacity||offset===sheet.length)){
+          upload(bytes,base,offset-base)
+          yield true
+          base=offset
+          if(offset<sheet.length)data.fill(0)
+        }
       }
-      offset=end
       if(offset>=limit||i%16384===16383){
         limit=offset+262144
         yield
       }
     }
-    return {data:new Uint8Array(data.buffer),heights}
+    return {data:bytes,heights}
   }
   packed={
     regional,
@@ -97,6 +107,10 @@ export function restoreGround({regional,pitches,roads,plants},view){
       return {...roads,data:(yield* expand(roads.data)).data,mask:(yield* expand(roads.mask)).data}
     },
     *plants(){
+      if(mobile){
+        const {data,...layout}=plants
+        return {...layout,decode:(n,upload)=>expand(data,n,upload)}
+      }
       return {...plants,...yield* expand(plants.data)}
     }
   }
@@ -160,9 +174,9 @@ function landCover(){
 
 export function groundAtlas(renderer){
   let regional=packed?.regional??localWindrush
-  function* compileCover(renderer){
+  function* compileCover(restoring=false){
     const sheets=yield* (packed?packed.plants():paintCover())
-    yield* installCover(renderer,sheets,mobile||!!packed)
+    yield* installCover(restoring&&!sheets.decode?null:renderer,sheets,mobile||!!packed)
   }
   function* streets(){
     const bounds=boundsFor(regional)
@@ -173,7 +187,7 @@ export function groundAtlas(renderer){
     return {data,width,height}
   }
   // Upload and release the colour pages before expanding the road map.
-  complete(compileCover(renderer))
+  complete(compileCover())
   // Use the pixels already read for plant exclusions. Uploading a live
   // canvas would synchronise the 2D paint and WebGL queues a second time.
   const atlas=new T.DataTexture()
@@ -186,12 +200,19 @@ export function groundAtlas(renderer){
   atlas.flipY=false
   atlas.anisotropy=4
   const cover={value:landCover()}
+  let generation=0
   function* refresh(restoring=false){
+    const current=++generation
     if(restoring){
       cover.value.dispose()
       cover.value=landCover()
     }else regional=false
-    yield* compileCover(restoring?null:renderer)
+    // A context restore rebuilds the whole map. Discard any partial
+    // regional upload still waiting to resume on the next frame.
+    for(const pause of compileCover(restoring)){
+      yield pause
+      if(current!==generation)return
+    }
     yield
     const image=yield* streets()
     atlas.dispose()
@@ -202,6 +223,14 @@ export function groundAtlas(renderer){
     // These two sheets are immutable. Keep only their GPU copies once
     // uploaded and recreate the source pixels after context loss.
     atlas.onUpdate=texture=>{texture.image.data=null}
+    // Detach Three's disposal listeners before the replacement context
+    // starts using the same atlas and uniforms.
+    renderer.domElement.addEventListener('webglcontextlost',()=>{
+      groundPlan.value?.dispose()
+      planting.value?.dispose()
+      atlas.dispose()
+      cover.value.dispose()
+    })
     renderer.domElement.addEventListener('webglcontextrestored',()=>complete(refresh(true)))
   }
   return {atlas,stone:setts(),cover,refresh}

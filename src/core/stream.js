@@ -58,8 +58,12 @@ function background(bucket){
     const {layout:[,start,length],offset,size}=packed
     const layout=new Uint32Array(bytes,start,length)
     const input=new Uint8Array(bytes),words=new Uint32Array(bytes,packed.words)
-    const output=new ArrayBuffer(size)
-    new Uint8Array(output).set(input.subarray(0,offset))
+    // The run index follows the compressed columns unchanged.
+    const tail=packed.runs??input.length
+    const output=new ArrayBuffer(size+(input.length-tail))
+    const data=new Uint8Array(output)
+    data.set(input.subarray(0,offset))
+    if(tail<input.length)data.set(input.subarray(tail),size)
     const floats=new Uint32Array(output,offset),colors=new Uint8Array(output,offset)
     const recent=new Uint32Array(256*3)
     let ref=offset,word=0,next=1

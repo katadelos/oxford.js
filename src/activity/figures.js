@@ -56,5 +56,6 @@ export function contactShadows(capacity){
   shadows.frustumCulled=false
   shadows.instanceMatrix.setUsage(T.DynamicDrawUsage)
   shadows.count=0
+  shadows.visible=false
   return shadows
 }

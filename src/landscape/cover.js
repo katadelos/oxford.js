@@ -179,15 +179,15 @@ export function* paintCover(){
   return {side,stack,depth,data,heights}
 }
 
-export function* installCover(renderer,{side,stack,depth,data,heights},release){
-  // Repeat the thatch sample only after transfer. The CPU uses the same
-  // directory as the shader and can release the rest of the colour map.
+export function* installCover(renderer,{side,stack,depth,data,heights,decode},release){
   const area=side*side
-  for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
-  const directory=new Uint16Array(data.buffer,data.byteOffset,columns*directoryRows).slice()
+  function directoryOf(bytes){
+    return new Uint16Array(bytes.buffer,bytes.byteOffset,columns*directoryRows).slice()
+  }
   function upload(bytes,format){
     const texture=new T.DataArrayTexture(bytes,side,side*stack,depth)
     texture.format=format
+    texture.source.dataReady=!!bytes
     texture.generateMipmaps=true
     texture.minFilter=T.LinearMipmapLinearFilter
     texture.magFilter=T.LinearFilter
@@ -197,8 +197,32 @@ export function* installCover(renderer,{side,stack,depth,data,heights},release){
     if(renderer)renderer.initTexture(texture)
     return texture
   }
-  const colours=upload(data,T.RGBAFormat)
-  yield true
+  let colours,directory
+  if(decode){
+    // The mobile cover can exceed 100 MiB. Keep the final array texture
+    // and stage only a few complete layers at the original resolution.
+    const layer=area*stack
+    const batch=Math.min(depth,Math.max(1,Math.floor(8*1024*1024/(4*layer))))
+    const stage=new T.Data3DTexture(null,side,side*stack,batch)
+    const at=new T.Vector3()
+    colours=upload(null,T.RGBAFormat)
+    const sheet=yield* decode(batch*layer,(bytes,offset,count)=>{
+      if(!offset)directory=directoryOf(bytes)
+      stage.image.data=bytes
+      stage.image.depth=count/layer
+      at.z=offset/layer
+      colours.generateMipmaps=at.z+stage.image.depth===depth
+      renderer.copyTextureToTexture(stage,colours,null,at)
+    })
+    heights=sheet.heights
+  }else{
+    directory=directoryOf(data)
+    colours=upload(data,T.RGBAFormat)
+    yield true
+  }
+  // Repeat the thatch sample only after transfer. The CPU uses the same
+  // directory as the shader and can release the rest of the colour map.
+  for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
   const growth=upload(heights,T.RedFormat)
   // The directory and both sheets must describe the same page layout.
   groundPlan.value?.dispose()

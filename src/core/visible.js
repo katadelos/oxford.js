@@ -2,7 +2,8 @@ import * as T from 'three'
 import {mobile} from './device.js'
 import {disposeInstanceShape} from './scene.js'
 import {timberGlass,windowShape} from './windowShapes.js'
-import {groundRange} from '../landscape/terrain.js'
+import {appendCompiledRuns,extendRuns,prepareCompiledRuns,profiled,wallFitting} from './instanceRuns.js'
+import {staticInstances,recordsPerPage,usesRecords} from './staticInstances.js'
 
 // Only planes which cut the parent bound can cut a child. Return -1
 // outside, zero for a fully enclosed sphere, or the remaining plane bits.
@@ -18,122 +19,13 @@ export function clipSphere(view,{center,radius},mask=63){
   return edges
 }
 
-function span(first,end,bounds,sphere=bounds.getBoundingSphere(new T.Sphere())){
-  // Wall occlusion works in plan, testing the vertical interval separately.
-  // The height of a run of windows must not widen it across an alley.
-  const dx=bounds.max.x-bounds.min.x,dz=bounds.max.z-bounds.min.z
-  sphere.planRadius=.5*Math.sqrt(dx*dx+dz*dz)
-  return {
-    first,end,sphere,low:bounds.min.y,high:bounds.max.y,block:null,stop:0,
-    frame:0,offset:-1,poses:null,colours:null,fixture:null
-  }
-}
-
-const matrix=new T.Matrix4(),identity=new T.Matrix4(),point=new T.Vector3()
-const bounds=new T.Box3(),blockBounds=new T.Box3(),center=new T.Vector3(),half=new T.Vector3()
-function profiled({type}){
-  return type==='WindowFrame'||type==='WindowSill'
-}
-function wallFitting(shape){
-  return profiled(shape)||shape.type==='WindowGlass'||shape.type==='Spandrel'||shape.type==='Doorcase'
-}
-
-// Every detail band ends a block. Extend the index only as a closer
-// view needs the next band, leaving unseen fittings in their packed form.
-function extendRuns(mesh,parts,geometry){
-  const {instanceMatrix}=mesh
-  if(!geometry.boundingBox)geometry.computeBoundingBox()
-  geometry.boundingBox.getCenter(center)
-  geometry.boundingBox.getSize(half).multiplyScalar(.5)
-  // A single profiled frame can cost more than a dozen boxes. Break at
-  // gaps between frontages and keep the coarse index over eight runs.
-  // A window has an opaque backing. Co-planar runs can reject the
-  // opposite elevation even when its wall is too narrow for occlusion.
-  const front=wallFitting(geometry)
-  const fitting=front||geometry.type==='DoorLeaf'
-  // A shop window is often a whole run by itself. Don't carry the
-  // other side of a narrow street through the same visibility test.
-  const close=mobile&&mesh.userData.level
-  const size=geometry.type==='ExtrudeGeometry'?4:fitting?8:close?16:32
-  const gap=close?2:4
-  // Most shapes are centred and already in world space. Read their
-  // compact affine columns directly, including the translation.
-  const direct=mesh.matrixWorld.equals(identity)&&center.lengthSq()===0
-  const m=direct?instanceMatrix.array:matrix.elements
-  const column=direct?instanceMatrix.itemSize/4:4
-  let blockStart=parts.length,first=parts.at(-1)?.end??0
-  blockBounds.makeEmpty()
-  for(const {count,range} of mesh.userData.levels){
-    if(count>mesh.count)break
-    while(first<count){
-      bounds.makeEmpty()
-      let end=first,nx,nz,plane
-      for(;end<Math.min(first+size,count);end++){
-        const a=direct?end*instanceMatrix.itemSize:0,b=a+column,c=b+column
-        if(direct)point.fromArray(m,c+column)
-        else{
-          mesh.getMatrixAt(end,matrix)
-          matrix.premultiply(mesh.matrixWorld)
-          point.copy(center).applyMatrix4(matrix)
-        }
-        const {x,y,z}=point
-        // Even a pair of adjacent entries in the colour stream can be
-        // on opposite sides of the street, or in separate buildings.
-        if(end>first&&(x<bounds.min.x-gap||x>bounds.max.x+gap||
-          y<bounds.min.y-gap||y>bounds.max.y+gap||z<bounds.min.z-gap||z>bounds.max.z+gap))break
-        if(front){
-          const length=Math.hypot(m[c],m[c+2])
-          const dx=m[c]/length,dz=m[c+2]/length
-          if(first===end){
-            nx=dx;nz=dz
-            plane=x*dx+z*dz
-          }else{
-            if(Math.abs(dx-nx)+Math.abs(dz-nz)>.0001)break
-            plane=Math.min(plane,x*nx+z*nz)
-          }
-        }
-        const w=half.x*Math.abs(m[a])+half.y*Math.abs(m[b])+half.z*Math.abs(m[c])
-        const h=half.x*Math.abs(m[a+1])+half.y*Math.abs(m[b+1])+half.z*Math.abs(m[c+1])
-        const d=half.x*Math.abs(m[a+2])+half.y*Math.abs(m[b+2])+half.z*Math.abs(m[c+2])
-        bounds.expandByPoint(point.set(x-w,y-h,z-d))
-        bounds.expandByPoint(point.set(x+w,y+h,z+d))
-      }
-      const sphere=bounds.getBoundingSphere(new T.Sphere())
-      if(!mesh.userData.level){
-        const [base,top]=groundRange(sphere)
-        bounds.min.y+=base
-        bounds.max.y+=top
-        bounds.getBoundingSphere(sphere)
-      }
-      const part=span(first,end,bounds,sphere)
-      part.range=range
-      if(front){
-        part.nx=nx;part.nz=nz
-        part.plane=plane-.24
-      }
-      parts.push(part)
-      // Nearby fittings usually become visible together. A coarse bound
-      // lets us skip whole stretches of a street behind a wall.
-      blockBounds.union(bounds)
-      if(parts.length-blockStart===8||end===count){
-        const start=parts[blockStart]
-        if(parts.length-blockStart>=4){
-          start.block=span(start.first,end,blockBounds)
-          start.block.stop=parts.length
-        }
-        blockBounds.makeEmpty()
-        blockStart=parts.length
-      }
-      first=end
-    }
-  }
-}
+const identity=new T.Matrix4()
 
 // Workshop shafts use unit height and two independently scaled radii.
 // Share a cylinder across tapers with the same facet count. Only its side
 // normals acquire the slope, and the original caps stay horizontal.
 const tapers=new WeakMap()
-export function taperSides({type,parameters}){
+function taperSides({type,parameters}){
   if(type!=='CylinderGeometry')return
   const {radiusTop,radiusBottom,radialSegments,height,heightSegments,openEnded,thetaStart,thetaLength}=parameters
   if(height!==1||heightSegments!==1||openEnded||thetaStart!==0||thetaLength!==2*Math.PI)return
@@ -141,7 +33,7 @@ export function taperSides({type,parameters}){
   // other turned sections instead of issuing a second draw per cell.
   if(radiusTop>0&&radiusBottom>0)return radialSegments
 }
-export function tapered(source){
+function tapered(source){
   if(tapers.has(source))return tapers.get(source)
   const material=source.clone()
   material.defines={...source.defines,TAPER:1}
@@ -180,10 +72,17 @@ function gridMaterial(source){
   return material
 }
 
+// Prepare the shader a batch will actually use when it enters the view.
+// A distant street may be the first to expose an unlit sash grid.
+export function streamMaterial({geometry,material}){
+  if(taperSides(geometry))return tapered(material)
+  if(glazingGrid(geometry))return gridMaterial(material)
+}
+
 // A short stream for each shared material and survey frame. Only colour
 // draws use these buffers. Lamp and sun passes retain all original casters.
-export function visibleInstances(scene,nearest){
-  const streams=new Set()
+export function visibleInstances(scene,nearest,invalidate){
+  const streams=new Set(),records=staticInstances()
   const moving=[]
   // A travelling sun map uploads the original workshop instances as well
   // as the shared colour streams. Retire cold GPU copies and run bounds
@@ -207,7 +106,7 @@ export function visibleInstances(scene,nearest){
       if(done){sweep=null;break}
       if(item.region>=region-1)continue
       visited.delete(item)
-      item.parts=item.prefix=null
+      item.parts=item.prefix=item.compiledRuns=null
       const {mesh}=item
       if(!mesh.instanceMatrix.resident)continue
       mesh.dispose()
@@ -228,11 +127,21 @@ export function visibleInstances(scene,nearest){
     mesh.instanceMatrix.onUpload(uploaded)
     const sides=taperSides(geometry),grid=glazingGrid(geometry)
     const transform=mesh.matrixWorld.equals(identity)?'':mesh.matrixWorld.elements.join(',')
-    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:grid??shape)+':'+transform
+    // A box can share a draw with any other box in the same record
+    // page. Moving fittings and profiled shapes use their own attributes.
+    const rigid=usesRecords(mesh)
+    const page=rigid?':'+records.reserve(mesh):''
+    const key=mesh.material.id+':'+mesh.instanceMatrix.itemSize+':'+(sides?'shaft'+sides:grid??shape)+':'+transform+page
     let group=groups.get(key)
     if(!group){
-      group={key,count:0,batches:0,slots:[],sides,grid}
+      group={key,count:0,batches:0,slots:[],sides,grid,rigid}
       groups.set(key,group)
+    }else if(profiled(geometry)){
+      // A newly arrived street can make a lone frame shareable, or
+      // split near and distant profiles. Regroup the selected frames
+      // before appending to a slot whose meaning has changed.
+      if(group.count===1&&group.directFrame===frame||
+        group.count<64&&group.count+mesh.count>=64&&group.slots[0]?.mesh.count)invalidate()
     }
     group.count+=mesh.count
     group.batches++
@@ -240,6 +149,7 @@ export function visibleInstances(scene,nearest){
   }
   function remove(item,group=item.stream){
     visited.delete(item)
+    if(group.rigid)records.release(item.mesh)
     group.count-=item.mesh.instanceMatrix.count
     if(--group.batches)return
     groups.delete(group.key)
@@ -248,13 +158,17 @@ export function visibleInstances(scene,nearest){
       streams.delete(stream)
       const {mesh,shape}=stream
       mesh.removeFromParent()
+      if(group.rigid){
+        records.dispose(stream)
+        continue
+      }
       mesh.dispose()
       if(group.sides||group.grid)shape.dispose()
       else disposeInstanceShape(shape)
     }
   }
   let frame=0
-  function allocate(source,{sides,grid},n,geometry){
+  function attributes(source,{sides,grid},n,geometry){
     const shape=sides?new T.CylinderGeometry(1,1,1,sides):grid?
       windowShape({kind:grid,width:1,height:1,lights:1,rows:2},'glass'):new T.BufferGeometry()
     let material=source.material
@@ -276,14 +190,6 @@ export function visibleInstances(scene,nearest){
     mesh.count=0
     const tint=source.instanceColor
     mesh.instanceColor=new T.InstancedBufferAttribute(new tint.array.constructor(3*n),3,tint.normalized)
-    mesh.matrixAutoUpdate=false
-    mesh.matrix.copy(source.matrixWorld)
-    mesh.updateMatrixWorld(true)
-    mesh.frustumCulled=false
-    mesh.receiveShadow=true
-    mesh.onBeforeRender=source.onBeforeRender
-    mesh.onAfterRender=source.onAfterRender
-    scene.add(mesh)
     const buffers=[mesh.instanceMatrix,mesh.instanceColor]
     if(shape.attributes.fixture)buffers.push(shape.attributes.fixture)
     if(sides)buffers.push(shape.attributes.radii)
@@ -291,13 +197,43 @@ export function visibleInstances(scene,nearest){
     for(const attr of buffers)attr.setUsage(T.DynamicDrawUsage)
     return {mesh,shape,buffers,dirty:n,end:0}
   }
+  function allocate(source,group,n,geometry){
+    const stream=group.rigid?records.allocate(source,n,geometry):attributes(source,group,n,geometry)
+    const {mesh}=stream
+    mesh.matrixAutoUpdate=false
+    mesh.matrix.copy(source.matrixWorld)
+    mesh.updateMatrixWorld(true)
+    mesh.frustumCulled=false
+    mesh.receiveShadow=true
+    mesh.onBeforeRender=source.onBeforeRender
+    mesh.onAfterRender=source.onAfterRender
+    // A whole new batch can face away from the eye. Keep it out of
+    // the forward pass until finish() has actual instances to draw.
+    mesh.visible=false
+    scene.add(mesh)
+    // The first bufferData uploads the whole store. Don't merge its
+    // initial ranges into the first subsequent partial update.
+    for(const attr of stream.buffers)attr.onUpload(attr.clearUpdateRanges)
+    stream.capacity=n
+    streams.add(stream)
+    return stream
+  }
   function find(item,group){
     const source=item.mesh
     const {slots,count,batches}=group
     // One building can own every instance of a fitting on opposite
     // elevations. Stream those runs independently so a single visible
     // window doesn't submit the tracery on both sides of a nave.
-    if(batches<3&&!(count>1&&wallFitting(item.shape)))return null
+    if(group.rigid){
+      records.upload(source)
+      // One index per visible record. A single draw can cover this
+      // entire page even as new neighbours arrive during flight.
+      return slots[0]??=allocate(source,group,recordsPerPage,item.shape)
+    }
+    if(batches<3&&!(count>1&&wallFitting(item.shape))){
+      if(count===1&&profiled(item.shape))group.directFrame=frame
+      return null
+    }
     const {x,z}=item.sphere.center
     // Split dense streets across a few buffers. A single shop entering
     // the view should not force the entire city centre to be re-uploaded.
@@ -305,7 +241,9 @@ export function visibleInstances(scene,nearest){
     let tile=split?(Math.floor(x/80)+Math.floor(z/80))&1:0
     // High can reveal over 100,000 fittings in a turn. Grow in pages
     // only as the visible streets fill them, retaining the phone budget.
-    const capacity=Math.min(count,source.geometry.attributes.fixture?16384:4096)
+    // Leave room for adjoining streets. The first district to arrive
+    // often has only a handful of instances of an otherwise common shape.
+    const capacity=Math.min(Math.max(count,128),source.geometry.attributes.fixture?16384:mobile?4096:8192)
     if(source.count>capacity)return
     // Dense frame styles get a separate page for the distant section.
     // One close sash should not promote every sash along a street.
@@ -318,9 +256,8 @@ export function visibleInstances(scene,nearest){
       if(!stream){
         stream=allocate(source,group,capacity,group===item.stream?item.shape:source.geometry)
         slots[tile]=stream
-        streams.add(stream)
       }
-      if(source.count<=stream.mesh.instanceMatrix.count-stream.mesh.count)return stream
+      if(source.count<=stream.capacity-stream.mesh.count)return stream
     }
   }
   function append(stream,source,part){
@@ -336,6 +273,11 @@ export function visibleInstances(scene,nearest){
     part.offset=dst
     stream.dirty=Math.min(stream.dirty,dst)
     stream.end=mesh.count
+    if(stream.ids){
+      const ids=stream.ids.array,base=source.staticOffset+first
+      for(let i=0;i<end-first;i++)ids[dst+i]=base+i
+      return
+    }
     // Keep views of the static source arrays. Sliding the visible window
     // shouldn't allocate a new typed array for every copied range.
     const stride=mesh.instanceMatrix.itemSize
@@ -356,6 +298,28 @@ export function visibleInstances(scene,nearest){
       const {radiusTop,radiusBottom}=source.geometry.parameters
       for(let i=dst;i<mesh.count;i++)radii.setXY(i,radiusTop,radiusBottom)
     }
+  }
+  // Desktop masonry keeps its original draw and matrix attributes.
+  // It can still use the compiled bounds and compact run history.
+  function compiledAttributes({mesh,shape}){
+    return mesh.staticRuns&&(wallFitting(shape)||!mobile&&mesh.userData.rigidBox)
+  }
+  // Build just the run bounds ahead of a skyline reveal. Never change
+  // the current draw count, geometry or stream offsets during preparation.
+  function prepare(item,distance){
+    if(item.mesh.bindInstances||!item.stream.rigid&&item.stream.batches<3&&!wallFitting(item.shape))return
+    const levels=item.levels
+    let i=levels.length-1
+    while(i>=0&&levels[i].range<distance)i--
+    if(i<0)return
+    const count=levels[i].count
+    const compiled=item.stream.rigid||compiledAttributes(item)
+    if((compiled?item.compiledRuns?.end:item.parts?.at(-1)?.end)>=count)return
+    touch(item)
+    if(compiled){
+      if(item.stream.rigid)records.upload(item.mesh,count,true)
+      prepareCompiledRuns(item,count)
+    }else extendRuns(item.mesh,item.parts??=[],item.fine||item.shape,count)
   }
   function add(item,view,walls,eye,margin,scale){
     const source=item.mesh
@@ -387,6 +351,8 @@ export function visibleInstances(scene,nearest){
       append(stream,source,item.prefix)
       return
     }
+    if(stream?.ids||compiledAttributes(item))
+      return appendCompiledRuns(item,stream,view,eye,margin,scale,nearest,clipSphere,walls,frame)
     const parts=item.parts??=[]
     if(!parts.length||parts.at(-1).end<source.count)extendRuns(source,parts,item.fine||item.shape)
     let edges=item.edges,stop=0
@@ -403,7 +369,10 @@ export function visibleInstances(scene,nearest){
           i=block.stop
           continue
         }
-        if(!edges&&!walls&&!facing&&part.range>380){
+        // The whole block shares one range. If its far edge is
+        // already inside the band, omit the eight per-run tests.
+        if(!edges&&!walls&&!facing&&(part.range>380||fine||
+          eye.distanceTo(block.sphere.center)+block.sphere.radius<=part.range/scale)){
           append(stream,source,block)
           i=block.stop
           continue
@@ -437,13 +406,15 @@ export function visibleInstances(scene,nearest){
     for(const stream of streams){
       stream.mesh.visible=false
       stream.mesh.count=stream.end=0
-      stream.dirty=stream.mesh.instanceMatrix.count
+      stream.dirty=stream.capacity
     }
   }
   function finish(pass){
-    for(const {mesh,buffers,dirty,end} of streams){
+    for(const stream of streams){
+      const {mesh,buffers,dirty,end}=stream
       if(!mesh.count)continue
       mesh.visible=true
+      if(stream.ids)stream.shape.instanceCount=mesh.count
       pass?.add(mesh)
       if(!end)continue
       for(const attr of buffers){
@@ -452,7 +423,9 @@ export function visibleInstances(scene,nearest){
         attr.addUpdateRange(dirty*attr.itemSize,(end-dirty)*attr.itemSize)
         attr.needsUpdate=true
       }
+      stream.dirty=stream.capacity
+      stream.end=0
     }
   }
-  return {register,remove,add,clear,finish,touch,travel}
+  return {register,remove,prepare,add,clear,finish,touch,travel,preparePage:records.preparePage}
 }

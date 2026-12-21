@@ -621,7 +621,14 @@ export function daylight(scene,air,renderer,staged,initial){
       if(material.name==='Oxford ground')surveyShader(shader)
     }
   }
-  scene.traverse(shade)
+  // Streamed districts upload their painted surfaces before becoming
+  // visible. Do the same for the initial street. A turn above the roofs
+  // can expose every wall painting and ceiling texture in one draw.
+  scene.traverse(mesh=>{
+    shade(mesh)
+    const material=mesh.material
+    if(material?.isMeshBasicMaterial&&material.map?.isDataTexture)renderer.initTexture(material.map)
+  })
   const shadows=lampShadows(scene,air,lights.lamps,renderer)
   const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
     ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null

@@ -229,13 +229,18 @@ export function districts(source,install,retire,expand,failed){
       }
       pump()
     }
-    // A wider departure ring avoids reloading at tile boundaries. Limit
-    // disposal to one district per frame even after a jump across the map.
-    const old=cold.pop()
-    if(old){
+    // Nearby departures often invalidate the same town shadow map.
+    // Retire small packets together before the sun pass, but spread a
+    // long flight or map jump over several frames.
+    if(!cold.length)return
+    const end=performance.now()+2
+    let nodes=0
+    do{
+      const old=cold.pop()
       retire(old.group)
       old.group=null
-    }
+      nodes+=old.nodes
+    }while(cold.length&&nodes+cold.at(-1).nodes<=768&&performance.now()<end)
   }
   return {start,update,destination}
 }

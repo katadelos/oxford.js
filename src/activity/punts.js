@@ -46,6 +46,8 @@ function wakes(group,count){
   }),count)
   mesh.userData.level=true
   mesh.frustumCulled=false
+  mesh.count=0
+  mesh.visible=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   group.add(mesh)
   return mesh
@@ -183,6 +185,7 @@ export function punts(group,batches){
         if(pair)passenger(.255,colours[(id+2)%5],0xbf8868,.24,close)
       }
     }
-    if(wake.count)wake.instanceMatrix.needsUpdate=true
+    wake.visible=wake.count>0
+    if(wake.visible)wake.instanceMatrix.needsUpdate=true
   }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
-import {taperSides,tapered} from '../core/visible.js'
+import {streamMaterial} from '../core/visible.js'
+import {recordSample} from '../core/staticInstances.js'
 
 // Distances scale independently of adaptive resolution. Brief frame drops
 // shouldn't strip the windows or chimneys from the far side of a street.
@@ -17,6 +18,7 @@ export function graphics(renderer,air,resize,surfaces){
   const select=document.getElementById('quality')
   for(const name in modes)select.add(new Option(name))
   select.value=mobile?'Performance':'High'
+  const direct=surfaces?null:forwardPrograms(renderer,null)
   let mode,finish
   function choose(){
     mode=modes[select.value]
@@ -26,12 +28,19 @@ export function graphics(renderer,air,resize,surfaces){
     finish=mode.samples?temporal(renderer,mode.samples,air.uniforms):null
   }
   choose()
-  select.onchange=()=>{choose();resize()}
+  select.onchange=()=>{
+    // Both Performance settings share the same shader layouts.
+    const temporalPass=!!finish
+    choose()
+    resize(temporalPass||!!finish)
+  }
   return {
     get range(){return mode.range},
     *prepare(scene,camera,meshes){
       if(finish)yield* finish.prepare(scene,camera,meshes)
-      else if(surfaces&&meshes)yield* surfaces.prepareDistrict(camera,meshes)
+      else if(!surfaces)yield* direct.prepare(scene,camera,meshes)
+      else if(meshes)yield* surfaces.prepareDistrict(camera,meshes)
+      else surfaces.preparePerformance(camera)
     },
     resolution(width,height){
       const {pixels,ratio,floor,minRatio}=mode
@@ -41,14 +50,75 @@ export function graphics(renderer,air,resize,surfaces){
       const minimum=Math.min(minRatio,Math.sqrt(1200000/(width*height)))
       return [Math.min(max,Math.max(minimum,max*floor)),max]
     },
-    render(scene,camera){
+    render(scene,camera,desktop){
       if(!finish&&surfaces&&air.sun.castShadow)surfaces.render(camera)
-      else if(finish&&air.sun.castShadow)finish.draw(scene,camera,surfaces?.forward)
+      else if(!finish&&desktop&&air.sun.castShadow)desktop.render(camera,renderer)
+      else if(finish&&air.sun.castShadow)finish.draw(scene,camera,surfaces?.forward??desktop)
       else {
         finish?.reset()
         renderer.render(scene,camera)
       }
     }
+  }
+}
+
+// Compile against the actual output colour space and shadow count.
+// Direct rendering uses the screen and only the street projection.
+function forwardPrograms(renderer,colour){
+  const seen=new WeakMap()
+  let disposed=false
+  return {
+    *prepare(scene,camera,meshes,programs=[]){
+      // Include hidden vehicles and one example per material and layout.
+      const pending=[]
+      function sample(mesh,material){
+        const bit=1<<((mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
+        const flags=seen.get(material)??0
+        if(flags&bit)return
+        seen.set(material,flags|bit)
+        const proxy=Object.create(mesh)
+        proxy.children=[]
+        proxy.material=material
+        pending.push(proxy)
+      }
+      function visit(mesh){
+        if(!mesh.isMesh&&!mesh.isSprite&&!mesh.isPoints&&!mesh.isLine)return
+        sample(mesh,mesh.material)
+        const stream=mesh.userData.levels&&streamMaterial(mesh)
+        if(stream)sample(mesh,stream)
+        const page=recordSample(mesh)
+        if(page)sample(page,page.material)
+      }
+      if(meshes){
+        for(let i=0;i<meshes.length;i++){
+          visit(meshes[i])
+          if(i%256===255)yield
+        }
+      }else scene.traverse(visit)
+      if(!pending.length&&!programs.length)return
+      // Only the lights and fog are needed from the target scene. Avoid
+      // traversing the whole city for each new packet.
+      const lights=new T.Scene(),samples=new T.Scene()
+      lights.fog=scene.fog
+      lights.children=scene.children.filter(o=>o.isLight)
+      for(let i=0;i<pending.length;i+=24){
+        if(disposed)return
+        samples.children=pending.slice(i,i+24)
+        const start=renderer.info.programs.length
+        renderer.setRenderTarget(colour)
+        renderer.compile(samples,camera,lights)
+        renderer.setRenderTarget(null)
+        programs.push(...renderer.info.programs.slice(start))
+        yield
+      }
+      for(const program of programs){
+        while(!disposed&&!program.isReady())yield true
+        if(disposed)return
+        program.getUniforms()
+        yield
+      }
+    },
+    dispose(){disposed=true}
   }
 }
 
@@ -195,57 +265,25 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),accumulate)
   quad.frustumCulled=false
   const screen=new T.OrthographicCamera()
-  const seen=new WeakMap()
-  let disposed=false
+  const forward=forwardPrograms(renderer,colour)
+  let warmed=false
   return {
     *prepare(scene,camera,meshes){
-      // Warm the same linear colour pass used during flight. Include
-      // hidden vehicles and one example of each material and vertex layout.
-      const pending=[]
-      function sample(mesh,material){
-        const bit=1<<((mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
-        const flags=seen.get(material)??0
-        if(flags&bit)return
-        seen.set(material,flags|bit)
-        const proxy=Object.create(mesh)
-        proxy.children=[]
-        proxy.material=material
-        pending.push(proxy)
-      }
-      function visit(mesh){
-        if(!mesh.isMesh&&!mesh.isSprite)return
-        sample(mesh,mesh.material)
-        if(mesh.userData.levels&&taperSides(mesh.geometry))sample(mesh,tapered(mesh.material))
-      }
-      if(meshes){
-        for(let i=0;i<meshes.length;i++){
-          visit(meshes[i])
-          if(i%256===255)yield
-        }
-      }else scene.traverse(visit)
-      if(!pending.length)return
-      // Only the lights and fog are needed from the target scene. Avoid
-      // traversing the whole city for each new packet.
-      const lights=new T.Scene(),samples=new T.Scene()
-      lights.fog=scene.fog
-      lights.children=scene.children.filter(o=>o.isLight)
       const programs=[]
-      for(let i=0;i<pending.length;i+=24){
-        if(disposed)return
-        samples.children=pending.slice(i,i+24)
+      // Neither full-screen pass belongs to the city scene. Start both
+      // links before mobile Safari draws the first street.
+      if(!warmed){
+        warmed=true
         const start=renderer.info.programs.length
-        renderer.setRenderTarget(colour)
-        renderer.compile(samples,camera,lights)
+        quad.material=accumulate
+        renderer.setRenderTarget(current)
+        renderer.compile(quad,screen)
+        quad.material=composite
         renderer.setRenderTarget(null)
+        renderer.compile(quad,screen)
         programs.push(...renderer.info.programs.slice(start))
-        yield
       }
-      for(const program of programs){
-        while(!disposed&&!program.isReady())yield true
-        if(disposed)return
-        program.getUniforms()
-        yield
-      }
+      yield* forward.prepare(scene,camera,meshes,programs)
     },
     reset(){frame=0},
     draw(scene,camera,forward){
@@ -266,7 +304,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       m[9]=y/(4*height)
       renderer.setRenderTarget(colour)
       try{
-        if(forward)forward.render(camera)
+        if(forward)forward.render(camera,renderer)
         else renderer.render(scene,camera)
       }finally{
         m[8]=left
@@ -288,7 +326,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       frame++
     },
     dispose(){
-      disposed=true
+      forward.dispose()
       colour.dispose()
       previous.dispose()
       current.dispose()

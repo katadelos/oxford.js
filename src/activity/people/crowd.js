@@ -42,6 +42,7 @@ export function crowd(group,elevation,shade,air){
     mesh.frustumCulled=false
     mesh.receiveShadow=true
     mesh.count=0
+    mesh.visible=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.userData={level:true,walkers:true,crowd:true,crowdProp:!proxy,crowdProxy:proxy}
     group.add(mesh)
@@ -58,6 +59,7 @@ export function crowd(group,elevation,shade,air){
       else street=mesh.count
     }
     function finish(reuse){
+      mesh.visible=mesh.count>0
       const start=reuse?street:0
       if(mesh.count<=start)return
       update(mesh.instanceMatrix,start*16,mesh.count*16)

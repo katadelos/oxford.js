@@ -472,6 +472,7 @@ export function birds(scene,air,nearby,elevation,free){
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
     mesh.count=0
+    mesh.visible=false
     group.add(mesh)
     batches.set(kind,{mesh,stroke,capacity})
   }

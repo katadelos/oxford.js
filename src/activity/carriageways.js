@@ -23,7 +23,7 @@ export function centreline(line){
 // Work out the drivable strips once for the whole service. A tree, rank
 // or island may have usable carriageway on BOTH sides. Keep the ends of
 // the round and the inside of tight turns close to the centre.
-function corridor(line,clear){
+function corridor(line,clear,survey){
   const normals=mitres(line),sections=[]
   let distance=0
   for(let i=1;i<line.length;i++){
@@ -40,8 +40,13 @@ function corridor(line,clear){
       // A snapped junction can be a metre off the measured crown.
       // Leave breathing room for through traffic where the width allows.
       const outer=max(1.32,r-1.55),inner=atRank(X,Z)?broadShelter.lane:min(2,max(1.4,r*.42))
-      const spaces=[[],[]]
-      if(r>6){
+      // Renewed rounds often follow the same wide street, then branch
+      // at a different junction. Reuse only exact cross-sections, before
+      // the route-specific steering limits replace either side below.
+      const row=r>6&&survey?.rows.get(X)
+      const reuse=row&&row.z===Z&&row.u===u&&row.v===v&&row.r===r
+      const spaces=reuse?row.spaces.slice():[[],[]]
+      if(!reuse&&r>6){
         for(const k of [-1,1]){
           const gaps=spaces[k===1?0:1]
           let start=inner
@@ -52,6 +57,7 @@ function corridor(line,clear){
           }
           if(start<=outer)gaps.push([start,outer])
         }
+        if(survey?.record)survey.rows.set(X,{z:Z,u,v,r,spaces:spaces.slice()})
       }
       sections.push({x:X,z:Z,u,v,at:distance+t*length,inner,outer,spaces})
     }
@@ -124,8 +130,8 @@ export function drivingLine(line,clear,origin,destination,seed){
   return side(corridor(line,clear),-1,seed,origin,destination)
 }
 
-export function round(line,clear){
-  const sections=corridor(line,clear)
+export function round(line,clear,survey){
+  const sections=corridor(line,clear,survey)
   return seed=>path(circuit(side(sections,-1,seed),side(sections,1,seed).reverse()))
 }
 

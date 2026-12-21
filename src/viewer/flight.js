@@ -93,6 +93,9 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
   scene.add(frame)
   const position=frame.position,velocity=new T.Vector3(),thrust=new T.Vector3()
   const eye=new T.Vector3(controls.centre,1.59,-.173)
+  // Halfway from the skids (-.52) to the finial (5.58), in the
+  // aircraft's own frame so the chase target banks with the mast.
+  const centre=new T.Vector3()
   const readout=document.querySelector('#instruments'),view=document.querySelector('#viewpoint')
   const action=document.querySelector('#mode')
   const motion={spin:0,phase:0,travel:0,pilot:false}
@@ -138,7 +141,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
     approach=null
     position.set(start.x,elevation(start.x,start.z)+deckHeight,start.z)
     frame.visible=true
-    range=10.6
+    range=1
     changeView(false)
     if(view){
       look=view.look
@@ -219,7 +222,7 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
   }
   function zoom(by){
     if(inside)changeView(false)
-    range=clamp(range*by,7,16)
+    range=clamp(range*by,.85,1.5)
   }
 
   function updateCamera(){
@@ -228,22 +231,26 @@ export function flight(scene,camera,free,elevation,touch,roof,crowded){
       camera.rotation.set(tilt,-look,0,'YXZ')
       camera.quaternion.premultiply(frame.quaternion)
     }else{
-      // Swing the chase camera up if the street behind us is too narrow.
-      const distance=range/Math.min(1,camera.aspect*1.45)
+      // The skids, finial and swept sail fit a 3.36 m sphere. Bound
+      // the closest view by its tangent to the narrower viewport edge.
+      // Reserve a little more clearance vertically for the instruments.
+      centre.set(0,2.53,0).applyMatrix4(frame.matrixWorld)
+      const tangent=Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.min(.8,.94*camera.aspect)
+      const distance=range*Math.max(10.6,3.36*Math.hypot(1,1/tangent)/.85)
       const yaw=heading+look
       let pitch=tilt
+      // Swing the chase camera up if the street behind us is too narrow.
       for(let d=1;d<=distance*Math.cos(pitch)+.5;d+=.5){
-        const x=position.x-Math.sin(yaw)*d,z=position.z+Math.cos(yaw)*d
+        const x=centre.x-Math.sin(yaw)*d,z=centre.z+Math.cos(yaw)*d
         // The sightline spans the sail near the mast and narrows at the lens.
         const margin=1-smoothstep(d,3,distance*.8)
         const top=Math.max(roof(x,z,.4+2*margin)+2.2*margin,heightAt(x,z))+.6
-        const above=Math.atan2(position.y+2.66-top,d)
+        const above=Math.atan2(centre.y-top,d)
         const inFront=-Math.acos((d-.6)/distance)
         pitch=Math.min(pitch,Math.max(inFront,above))
       }
       camera.rotation.set(pitch,-yaw,0,'YXZ')
-      camera.position.set(0,0,distance).applyQuaternion(camera.quaternion).add(position)
-      camera.position.y+=2.66
+      camera.position.set(0,0,distance).applyQuaternion(camera.quaternion).add(centre)
     }
   }
 

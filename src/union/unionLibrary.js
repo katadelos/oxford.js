@@ -101,6 +101,7 @@ export function unionLibrary(s){
   const brick='#9a523b',ash='#dbc4a2',wood='#583222',oak='#75482c',metal='#9e743d',slate='#504b4b'
   const {box,beam,cyl,ball,obstacle}=b
   const books=paint(1024,512,bindings)
+  const shelves=[]
   const panels=Array.from({length:5},(_,i)=>paint(512,448,g=>mural(g,i)))
   const ceiling=paint(256,512,g=>{
     g.fillStyle='#935834';g.fillRect(0,0,256,512)
@@ -173,7 +174,8 @@ export function unionLibrary(s){
       const cut=y<3?gap:0,H=y<3?3.13:2.8
       for(let t of [-1,1]){
         const W=(w-cut)/2-.19,u=t*(W+cut)/2
-        picture(books,X(u,.62),y,Z(u,.62),W,H,a)
+        shelves.push(new T.Matrix4().makeRotationY(a).scale(new T.Vector3(W,H,1))
+          .setPosition(X(u,.62),y,Z(u,.62)))
         for(let k=0;k<=2;k++)part(u+W*(k/2-.5),y,.615,.086,H,.18,wood)
         for(let k=0;k<=7;k++)part(u,y+H*(k/7-.5),.61,W,.049,.19,oak)
       }
@@ -194,6 +196,12 @@ export function unionLibrary(s){
     }
     line(-w/2,7.64,.39,-w/2,12.7,1.11,.174,oak)
   }
+  // Both galleries use the same painted bindings. Keep one full texture
+  // per shelf face while submitting all the cases together.
+  const cases=new T.InstancedMesh(new T.PlaneGeometry(),books,shelves.length)
+  shelves.forEach((matrix,i)=>cases.setMatrixAt(i,matrix))
+  cases.computeBoundingSphere()
+  b.add(cases)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(roof,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))

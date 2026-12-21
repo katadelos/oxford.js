@@ -424,7 +424,7 @@ export function visiblePlants(scene){
   function destination(source,geometry){
     const key=geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
     let stream=streams.get(key)
-    if(!stream||stream.mesh){
+    if(!stream){
       stream={key,members:0,capacity:0,order:[],first:Infinity,end:0}
       streams.set(key,stream)
     }
@@ -440,7 +440,7 @@ export function visiblePlants(scene){
     sources.delete(source)
     for(const stream of [pair.near,pair.far]){
       if(!stream||--stream.members)continue
-      if(streams.get(stream.key)===stream)streams.delete(stream.key)
+      streams.delete(stream.key)
       stream.mesh?.removeFromParent()
       stream.mesh?.dispose()
     }
@@ -525,7 +525,7 @@ export function visiblePlants(scene){
     }
     return true
   }
-  function add(item,camera,view,walls,radius){
+  function add(item,camera,view,walls,radius,eye){
     const source=item.mesh
     const pair=sources.get(source)
     const stream=source.geometry===source.userData.horizonShape?pair.far:pair.near
@@ -537,14 +537,26 @@ export function visiblePlants(scene){
         lod.update(camera)
         updated.add(lod)
         if(radius){
-          const d=camera.position.distanceTo(centre.setFromMatrixPosition(lod.matrixWorld))
+          const d=eye.distanceTo(centre.setFromMatrixPosition(lod.matrixWorld))
           if(lod.getObjectForDistance((d-radius)/camera.zoom)!==lod.getObjectForDistance((d+radius)/camera.zoom))
             switches.push(lod)
         }
       }
       if(!group.visible)return
     }
+    // Later districts can extend a stand already on screen. Keep one
+    // draw per survey frame, growing only when the visible trees need it.
     const mesh=stream.mesh??=allocate(source,stream.capacity)
+    if(mesh.count+source.count>mesh.instanceMatrix.count){
+      const capacity=Math.min(stream.capacity,Math.max(mesh.count+source.count,mesh.instanceMatrix.count*2))
+      mesh.dispose()
+      for(const key of ['instanceMatrix','instanceColor']){
+        const {array,itemSize}=mesh[key]
+        const data=new Float32Array(capacity*itemSize)
+        data.set(array)
+        mesh[key]=new THREE.InstancedBufferAttribute(data,itemSize).setUsage(THREE.DynamicDrawUsage)
+      }
+    }
     if(!item.edges&&!walls){
       const j=mesh.count
       if(!j)active.push(stream)
@@ -562,11 +574,11 @@ export function visiblePlants(scene){
     }
     const {base,data}=item.plants??=bounds(source)
     for(let first=0,k=0;first<source.count;first+=groupSize,k+=groupStride){
-      const edges=clip(data,k,view,item.edges,walls,camera.position)
+      const edges=clip(data,k,view,item.edges,walls,eye)
       if(edges<0)continue
       const end=Math.min(first+groupSize,source.count)
       for(let i=first;i<end;i++){
-        if((edges||walls)&&clip(data,k+(i-first+1)*stride,view,edges,walls,camera.position)<0)continue
+        if((edges||walls)&&clip(data,k+(i-first+1)*stride,view,edges,walls,eye)<0)continue
         const plant=base+i
         const j=mesh.count++
         if(!j)active.push(stream)
@@ -592,7 +604,8 @@ export function visiblePlants(scene){
     active.length=0
   }
   function finish(){
-    for(const {mesh,first,end} of active){
+    for(const stream of active){
+      const {mesh,first,end}=stream
       mesh.visible=true
       if(!end)continue
       for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
@@ -600,6 +613,8 @@ export function visiblePlants(scene){
         attr.addUpdateRange(first*attr.itemSize,(end-first)*attr.itemSize)
         attr.needsUpdate=true
       }
+      stream.first=Infinity
+      stream.end=0
     }
   }
   return {add,clear,finish,covers,register,remove}

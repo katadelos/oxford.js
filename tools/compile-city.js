@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {architecture,gradeOxford} from '../src/city.js'
 import {workshop} from '../src/core/scene.js'
+import {compileRuns,profiled} from '../src/core/instanceRuns.js'
 import {captureCity} from '../src/core/cityState.js'
 import {mobile} from '../src/core/device.js'
 import {gradeDuckRoad} from '../src/districts/north/duckRoad.js'
@@ -31,9 +32,9 @@ function store(array){
   bytes+=array.byteLength+pad
   return [array.constructor.name,offset,array.length]
 }
-function emit(record){
+function emit(record,metadata){
   const json=encoder.encode(JSON.stringify(record))
-  decoded+=8+(record.packed?.size??bytes)+json.length
+  decoded+=8+(record.packed?.size??bytes)+(metadata??json.length)
   packets.push(new Uint32Array([bytes,json.length]),...parts,json)
   parts=[]
   bytes=0
@@ -237,6 +238,41 @@ function partition(root){
 partition(local)
 partition(group)
 
+function paintRecord(m){
+  const {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
+    polygonOffset,polygonOffsetFactor,polygonOffsetUnits,flatShading,roughness,metalness,shininess,fog,toneMapped,blending}=m
+  return {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
+    forceSinglePass:m.forceSinglePass,
+    polygonOffset,polygonOffsetFactor,polygonOffsetUnits,flatShading,roughness,metalness,shininess,fog,toneMapped,blending,
+    color:m.color.toArray(),emissive:m.emissive?.toArray(),specular:m.specular?.toArray()}
+}
+
+// Workshops author the same plain paint independently. Intern the complete
+// archive record before computing tile ownership so shared paint survives
+// retirement of its first street. Keep the original materials untouched for
+// animated meshes, textured surfaces and custom interior shaders.
+const opaque=new Map(),aliases=new Map()
+const workshopDefines=new Set(['BOX','BOND','MASONRY','PROFILE','JOINERY','PANE'])
+function paintAsset(mesh){
+  // Touch streaming selects streets by decoded packet size. Renumbering
+  // materials would change which buildings fit at the edge of that budget.
+  // Keep profiled window groups intact. Their size controls whether a
+  // distant section is promoted to the nearby joinery profile.
+  if(mobile||profiled(mesh.geometry))return mesh.material
+  const {material:m,userData:d}=mesh
+  if(!mesh.isInstancedMesh||mesh.bindInstances||!d.levels||d.plant||d.field||d.walkers||d.openings||d.lazyTexture||
+    !m.isMeshLambertMaterial||m.transparent||!m.depthWrite||!m.depthTest||m.opacity!==1||m.map||
+    m.blending!==T.NormalBlending||
+    m.onBeforeCompile!==T.Material.prototype.onBeforeCompile)return m
+  if(!aliases.has(m)){
+    for(const key in m.defines)if(!workshopDefines.has(key))return m
+    const record=paintRecord(m),key=JSON.stringify(record)
+    if(!opaque.has(key))opaque.set(key,record)
+    aliases.set(m,opaque.get(key))
+  }
+  return aliases.get(m)
+}
+
 // Store repeated geometry, paints and textures in a shared dictionary.
 // Single-tile resources travel with the street which actually uses them.
 const owners=new Map(),shared=new Set()
@@ -250,7 +286,7 @@ for(const tile of tiles){
     if(!mesh.isMesh)return
     use(mesh.geometry)
     use(mesh.userData.horizonShape)
-    use(mesh.material)
+    use(paintAsset(mesh))
     if(mesh.material.map?.image&&mesh.material.map!==setts())use(mesh.material.map)
   })
 }
@@ -300,15 +336,28 @@ const texture=catalogue(map=>{
     repeat:map.repeat.toArray(),offset:map.offset.toArray(),wrapS,wrapT,magFilter,minFilter,generateMipmaps,flipY,anisotropy,colorSpace,format,type})
 })
 const material=catalogue(m=>{
-  const {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
-    polygonOffset,polygonOffsetFactor,polygonOffsetUnits,flatShading,roughness,metalness,shininess,fog,toneMapped,blending}=m
-  paints.push({type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
-    polygonOffset,polygonOffsetFactor,polygonOffsetUnits,flatShading,roughness,metalness,shininess,fog,toneMapped,blending,
-    color:m.color.toArray(),emissive:m.emissive?.toArray(),specular:m.specular?.toArray(),
-    map:m.map?.image?(m.map===setts()?-1:texture(m.map)):undefined})
+  const record=m.isMaterial?paintRecord(m):m
+  if(m.map?.image)record.map=m.map===setts()?-1:texture(m.map)
+  paints.push(record)
 })
+const indices=[]
 function flush(){
-  emit({shapes,paints,textures,nodes,packed:batches.finish(store)})
+  const packed=batches.finish(store)
+  const page={shapes,paints,textures,nodes,packed}
+  // Keep the mobile street budget independent of the visibility index.
+  // Append the index after the compressed columns so it cannot change
+  // a packet boundary, geometry offset or the cost of its metadata.
+  let metadata
+  if(indices.length){
+    metadata=encoder.encode(JSON.stringify(page)).length
+    packed.runs=bytes
+    for(const [node,runs] of indices){
+      node.runs=runs.byteLength
+      store(runs)
+    }
+    indices.length=0
+  }
+  emit(page,metadata)
   shapes=[];paints=[];textures=[];nodes=[];batches=instancePage()
 }
 let count=0,instances=0
@@ -322,9 +371,11 @@ function visit(o,parent,lod,branch=false){
     flags:+o.castShadow+2*o.receiveShadow+4*o.visible+8*o.frustumCulled,order:o.renderOrder||undefined}
   if(o.isMesh){
     node.geometry=geometry(o.geometry)
-    node.material=material(o.material)
+    node.material=material(paintAsset(o))
     if(o.isInstancedMesh){
       if(fixtures.has(o))node.fixtures=store(fixtures.get(o))
+      const runs=compileRuns(o)
+      if(runs)indices.push([node,runs])
       batches.add(node,o)
       instances+=o.count
     }
@@ -340,8 +391,8 @@ function visit(o,parent,lod,branch=false){
 const identity=new T.Matrix4()
 for(const asset of shared){
   if(asset.isTexture)texture(asset)
-  else if(asset.isMaterial)material(asset)
-  else geometry(asset)
+  else if(asset.isBufferGeometry)geometry(asset)
+  else material(asset)
 }
 flush()
 await write('shared')

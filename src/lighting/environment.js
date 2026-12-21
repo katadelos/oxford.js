@@ -42,6 +42,7 @@ export function environment(scene,renderer){
   function quality({street,town,shadow,range}){
     uniforms.fast.value=range<1
     uniforms.detail.value=Number(town>0)
+    wide.visible=!!town&&sun.castShadow
     const size=Math.min(shadow,renderer.capabilities.maxTextureSize)
     if(sun.shadow.mapSize.x!==size){
       sun.shadow.map?.dispose()

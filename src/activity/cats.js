@@ -19,6 +19,7 @@ function models(scene){
     mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.count=0
+    mesh.visible=false
     scene.add(mesh)
     return mesh
   }
@@ -85,7 +86,8 @@ function models(scene){
     }
   }
   function finish(){
-    if(shadows.count)shadows.instanceMatrix.needsUpdate=true
+    shadows.visible=shadows.count>0
+    if(shadows.visible)shadows.instanceMatrix.needsUpdate=true
     for(const mesh of [fur,ears]){
       mesh.visible=mesh.count>0
       if(!mesh.visible)continue

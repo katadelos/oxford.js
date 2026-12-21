@@ -80,20 +80,44 @@ export function valleyDraws(){
     dirty(y,base*y.itemSize,count*y.itemSize)
     dirty(normals,base*3,count*3)
   }
+  function activate(batch,count){
+    const origins=batch.geometry.attributes.tileOrigin
+    if(!batch.visible){
+      grids.add(batch)
+      batch.visible=true
+      origins.clearUpdateRanges()
+      origins.addUpdateRange(0,0)
+      origins.needsUpdate=true
+    }
+    origins.updateRanges[0].count+=count
+    return origins
+  }
+  // Cache the origin pairs in the same order as individual submissions.
+  // On mobile a single block can use several boundary seam patterns.
+  function block(patches,sparse){
+    const key=sparse?'sparse':'full'
+    let runs=patches[key]
+    if(!runs){
+      const groups=new Map()
+      for(const {mesh} of patches){
+        const {x,z,draws}=mesh.userData.grid
+        const batch=draws[sparse?4:3]
+        if(!groups.has(batch))groups.set(batch,[])
+        groups.get(batch).push(x,z)
+      }
+      runs=patches[key]=Array.from(groups,([batch,xy])=>({batch,xy:new Uint16Array(xy)}))
+    }
+    for(const {batch,xy} of runs){
+      const origins=activate(batch,xy.length)
+      origins.array.set(xy,batch.geometry.instanceCount*2)
+      batch.geometry.instanceCount+=xy.length/2
+    }
+  }
   function add(mesh,index,pass){
     const grid=mesh.userData.grid
     if(grid){
       const batch=grid.draws[pass&&index===3&&mesh.parent.userData.horizonOnly?4:index]
-      const g=batch.geometry,origins=g.attributes.tileOrigin
-      if(!batch.visible){
-        grids.add(batch)
-        batch.visible=true
-        origins.clearUpdateRanges()
-        origins.addUpdateRange(0,0)
-        origins.needsUpdate=true
-      }
-      origins.setXY(g.instanceCount++,grid.x,grid.z)
-      origins.updateRanges[0].count+=2
+      activate(batch,2).setXY(batch.geometry.instanceCount++,grid.x,grid.z)
       return
     }
     if(!ranges.get(mesh)?.[index])prepare(mesh.parent,index)
@@ -154,5 +178,5 @@ export function valleyDraws(){
       expired.batch=null
     }
   }
-  return {add,clear}
+  return {add,block,clear}
 }
