@@ -128,14 +128,16 @@ export function streetJourneys([left,right],density,clear,paved){
   for(let j=0;j<count;j++)for(let attempt=0;attempt<5;attempt++){
     const run=Math.min(total-3,26+random()*58)
     const start=Math.max(1,Math.min(total-run-1,total*(j+random())/count-run/2))
-    const side=random()<.5?0:1,across=random()<.68
+    // Aim for a destination on the opposite frontage first. Keep the
+    // same-side errand if a rank or a closed approach blocks the way.
+    const side=random()<.5?0:1,across=attempt<4
     const from=start+run*(.12+random()*.23),to=start+run*(.65+random()*.23)
     const [a,b]=at(from,0),[x,z]=at(from,1)
     const width=Math.hypot(a-x,b-z)
     if(width<3)continue
-    // Cross decisively instead of following a traffic lane on a long
-    // diagonal. A stroll along one side can use the road when it is quiet.
-    const centre=(from+to)/2,half=Math.min((to-from)/2,width*(.38+.24*random()))
+    // Some cut straight across, others take a long diagonal. Leave
+    // enough pavement at either end to turn and approach a doorway.
+    const centre=(from+to)/2,half=Math.min((to-from)/2,width*(.3+.76*random()))
     const point=d=>{
       const t=across?smoothstep(d,centre-half,centre+half):0
       return at(d,side?1-t:t)

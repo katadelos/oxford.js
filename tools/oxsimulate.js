@@ -44,7 +44,8 @@ function progress(grid,limit,inspect){
 
 // Sample the same root motion and planted soles as the renderer. Count
 // time, not frames, so the fractions are comparable at different steps.
-function behaviour(plot){
+function behaviour(plot,pavement){
+  let roadWalk=0,crowded=0
   let moving=0,sideways=0,abrupt=0,close=0,observed=0,split=0,companions=0
   let planted=0,slip=0,unexplainedStops=0
   const seen=new Set()
@@ -80,11 +81,21 @@ function behaviour(plot){
         companions+=dt
         if((p.x-leader.x)**2+(p.z-leader.z)**2>3**2)split+=dt
       }
+      let contact=false
       for(let k=j-1;k>=0;k--){
         const q=crowd[k]
         if(p.baseX-q.baseX>2)break
-        if(Math.abs(q.y-p.y)<.6&&(p.x-q.x)**2+(p.z-q.z)**2<.56**2){close+=dt;break}
+        if(Math.abs(q.y-p.y)>=.6)continue
+        const dist=(p.x-q.x)**2+(p.z-q.z)**2
+        if(dist<.56**2)contact=true
+        if(dist<1.3**2&&q.tracked&&q.distance<=40&&(!p.party||q.party!==p.party)&&
+          pavement(q.x,q.z)&&pavement(p.x,p.z)){
+          if(p.crowdedFrame!==i)crowded+=dt
+          if(q.crowdedFrame!==i)crowded+=dt
+          p.crowdedFrame=q.crowdedFrame=i
+        }
       }
+      if(contact)close+=dt
       const speed2=p.vx*p.vx+p.vz*p.vz
       // Flag stops for inspection, excluding planned rests and obvious
       // yields. A nearby actor can still be a legitimate reason to stop.
@@ -97,6 +108,7 @@ function behaviour(plot){
       }
       if(speed2<.25)continue
       moving+=dt
+      if(p.roadOffset&&!pavement(p.x,p.z))roadWalk+=dt
       if(Math.abs(p.vx*c-p.vz*s)>.45)sideways+=dt
       if(sharp)abrupt+=dt
       if(p.turning||p.weight<.8)continue
@@ -110,7 +122,8 @@ function behaviour(plot){
     }
   }
   const pct=(n,d)=>d?+(100*n/d).toFixed(2):null
-  return {sample,result:()=>({...activities(),unexplainedStops,sidewaysPct:pct(sideways,moving),sharpTurnPct:pct(abrupt,moving),
+  return {sample,result:()=>({...activities(),unexplainedStops,roadWalkPct:pct(roadWalk,moving),crowdedPavementPct:pct(crowded,observed),
+    sidewaysPct:pct(sideways,moving),sharpTurnPct:pct(abrupt,moving),
     closePairPct:pct(close,observed),separatedPct:pct(split,companions),footLockExceededPct:pct(slip,planted)})}
 }
 
@@ -153,7 +166,7 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
   }))
   const populated=performance.now()
   const plot=span?flow(city,{at,span,seconds,daypart,weather}):null
-  const roadWalks=new Set(),motion=behaviour(plot)
+  const roadWalks=new Set(),motion=behaviour(plot,pavement)
   let longestRoadWalk=0
   const ready=performance.now()
   let yields=0,walkingMs=0

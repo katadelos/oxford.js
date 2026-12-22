@@ -15,7 +15,7 @@ export function passing(kerb,paved,free,traffic,air,elevation){
   }
 
   function begin(p,q,ahead,across,opposed,room,time){
-    if(p.passing||q.passing||p.visit||q.visit||!p.tracked||ahead<-.1||ahead>3.35)return
+    if(p.roadOffset||p.passing||q.passing||p.visit||q.visit||!p.tracked||ahead<-.1||ahead>3.35)return
     const speed=p.pace-q.pace*q.speed
     if(!opposed&&(p.party||q.party||speed<.13||ahead>3.15))return
     const edge=p.onPaving?kerb(p.x,p.z,p.sin,p.cos):undefined
@@ -34,7 +34,7 @@ export function passing(kerb,paved,free,traffic,air,elevation){
         }
       }
     }
-    if(!edge||Math.abs(edge)>1.4||!traffic.quiet(p.x,p.z))return
+    if(!edge||Math.abs(edge)>1.4)return
     // Use the smallest excursion that clears the other walker. A wide
     // pavement with room for two needs no excursion at all.
     if(opposed&&space(p,lateral+room,length,false,duration))return
@@ -56,34 +56,58 @@ export function passing(kerb,paved,free,traffic,air,elevation){
     }
     if(!road&&!space(p,shift,.8,false,0))p.passing=null
   }
-  // Some people prefer the road while it is quiet. Keep the choice
-  // through a turn or a break in the kerb. Measure from the fixed path
-  // tangent so reversing the journey does not swap sides of the street.
+  // Compare a stretch of carriageway with following the queue. Only
+  // vehicles sweeping this strip matter, including cabs pulling away.
+  function openStrip(p,c,s,d,sign){
+    for(let i=0;i<=6;i++){
+      const x=p.x+c*d+s*i*sign*.65,z=p.z-s*d+c*i*sign*.65
+      if(!free(x,z)||paved(x,z,.1)||!traffic.clear(x,z,3))return false
+    }
+    return true
+  }
   function roadWalk(p,state,time,dt){
-    if(p.party||!p.route.roadPreferred&&(!p.route.street||p.id%5!==0))return
+    const route=p.route
+    if(p.party||!route.roadPreferred&&!route.street&&route.origin!=='street'&&route.destination!=='street')return
+    if(!p.tracked){
+      p.roadOffset=p.roadTarget=0
+      p.checkRoad=time+.15+.04*(p.id%11)
+      p.roadUntil=0
+      return
+    }
     const c=Math.cos(state.tangent),s=Math.sin(state.tangent)
-    if(!p.tracked){p.roadOffset=p.roadTarget=0;p.checkRoad=time+.3}
     if(time>=p.checkRoad){
-      p.checkRoad=time+.45
+      p.checkRoad=time+.44+.023*(p.id%5)
       const edge=kerb(p.x,p.z,s,c)
       const sign=p.sin*s+p.cos*c<0?-1:1
-      let d=edge?edge+Math.sign(edge)*(.78+.13*(p.id%4)):p.roadOffset
-      if(!traffic.quiet(p.x,p.z)||Math.abs(d)>3.6||p.passing)d=0
-      // In rain prefer the flags and avoid hollows along the gutter.
-      // Standing water is inferred from the local grade.
-      if(air.wetness.value&&d){
-        const x=p.x+c*d,z=p.z-s*d
-        if(p.umbrella||elevation(x,z)+.028<Math.min(elevation(x+s,z+c),elevation(x-s,z-c)))d=0
+      const remaining=sign>0?route.length-state.distance:state.distance
+      const choice=(p.seed>>>8)%100,wet=air.wetness.value
+      const keen=route.roadPreferred||choice<(wet?16:48)
+      const crowded=time<p.crowdedUntil
+      const ready=!p.passing&&!p.meeting&&!p.speaking&&!p.waitFor&&!(time<p.browseUntil)&&
+        remaining>4&&p.motion>.4&&(!p.call||Math.hypot(p.call.door.x-p.x,p.call.door.z-p.z)>5)
+      let target=0
+      if(ready&&(keen||crowded||time<p.roadUntil)&&edge&&Math.abs(edge)<3.2&&!(wet&&p.umbrella)){
+        const side=Math.sign(edge)
+        const depth=.68+1.68*((p.seed>>>16)%97)/97
+        let d=edge+side*depth
+        if(!openStrip(p,c,s,d,sign)){
+          d=edge+side*.68
+          if(!openStrip(p,c,s,d,sign))d=0
+        }
+        if(d&&wet){
+          const x=p.x+c*d,z=p.z-s*d
+          if(elevation(x,z)+.028<Math.min(elevation(x+s,z+c),elevation(x-s,z-c)))d=0
+        }
+        if(d){
+          if(!p.roadTarget)p.roadUntil=time+8+p.id%9
+          target=d
+        }
       }
-      for(let i=0;d&&i<=6;i++){
-        const x=p.x+c*d+s*i*sign*.65,z=p.z-s*d+c*i*sign*.65
-        if(!free(x,z)||paved(x,z,.1)||!traffic.clear(x,z,2))d=0
-      }
-      p.roadTarget=d
+      p.roadTarget=target
     }
     if(!p.roadOffset&&!p.roadTarget)return
-    const goal=p.roadTarget||0,rate=.62*p.pace*dt
-    const shift=p.roadOffset+Math.max(-rate,Math.min(rate,goal-p.roadOffset))
+    const rate=.62*p.pace*dt
+    const shift=p.roadOffset+Math.max(-rate,Math.min(rate,p.roadTarget-p.roadOffset))
     const x=p.x+c*shift,z=p.z-s*shift
     if(!free(x,z)||!traffic.clear(x,z,.8)){p.roadTarget=0;return}
     p.roadOffset=shift

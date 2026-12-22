@@ -316,6 +316,8 @@ Use survey metres to centre a stationary observer. Each run starts fresh at midd
 
 `pedestrians.motion` samples nearby walkers within 40 m. It reports the percentages of moving time spent travelling sideways faster than 0.45 m/s and turning faster than 2.8 radians/s, the fraction of planted foot samples beyond the animation correction limit, contacts within 56 cm and companion separation beyond 3 m. Activity counts cover the full reported radius. Greetings and conversations count participants. `roadWalkers` counts people covering at least five uninterrupted metres on a voluntary road walk.
 
+`roadWalkPct` measures the share of moving time spent off the flags on a voluntary road walk. Ordinary crossings and brief passing manoeuvres are separate. `crowdedPavementPct` measures the share of all observed time spent on flags within 1.3 m of another pedestrian on the flags outside the walker's own party. It includes ordinary encounters as well as queues. Compare with `held` and the flow plot to locate bottlenecks.
+
 Reuse the session to keep the city loaded across movement edits. `update` lists reloaded modules or reports a cached or full scene. `timing` separates loading, population and simulation in milliseconds. `walkingMs` is the portion spent advancing the local crowd and negotiating with vehicles. The default step is 0.1 seconds. Check close encounters with a shorter step such as `--step .05`.
 
 ### Estimate scene cost

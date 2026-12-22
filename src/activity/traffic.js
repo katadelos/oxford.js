@@ -313,14 +313,15 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   }
   const bounds=new T.Sphere(new T.Vector3(),3.8)
   const nearby=[]
-  // Sweep the vehicle from its tail past the horse, following bends
-  // along the actual route. Include the hired cab and allow for a
-  // stationary cart pulling away while a walker is outside the kerb.
   // Enough notice to walk back across the kerb before a team arrives.
   function quiet(x,z){
     for(const {body:b} of nearby)if(b&&(b.x-x)**2+(b.z-z)**2<21**2)return false
     return true
   }
+  // People choosing a line through the street query the same future
+  // axles many times per tick. Share the regular samples and probe the
+  // exact end of each sweep separately, including on bends.
+  const endpoint={}
   function clear(x,z,seconds){
     for(const cart of nearby){
       const b=cart.body
@@ -328,10 +329,21 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       const reach=(cart.overtake?.speed??cart.speed)*seconds
       if((x-b.x)**2+(z-b.z)**2>(reach+6)**2)continue
       if(!clearOfCab(b,x,z))return false
-      for(let d=0;d<reach;d+=.6){
-        const future=body(cart,Math.min(d+.6,reach))
-        if(!clearOfCab(future,x,z))return false
+      if(!reach)continue
+      const ahead=cart.forecast??=[]
+      if(cart.forecastTime!==time){
+        cart.forecastTime=time
+        cart.predicted=0
       }
+      let i=0
+      for(let d=.6;d<reach;d+=.6,i++){
+        if(i===cart.predicted){
+          ahead[i]=body(cart,d,ahead[i])
+          cart.predicted++
+        }
+        if(!clearOfCab(ahead[i],x,z))return false
+      }
+      if(!clearOfCab(body(cart,reach,endpoint),x,z))return false
     }
     return true
   }

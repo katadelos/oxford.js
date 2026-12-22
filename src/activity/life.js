@@ -506,6 +506,8 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       if(p.party&&Math.abs(across)<1.6&&ahead> -1.2&&ahead<4.5)p.party.squeeze=time+.95
       if(ahead<-.8)continue
       const room=p.umbrella&&q.umbrella&&air.wetness.value?1.3:.86
+      if(p.onPaving&&ahead>.35&&ahead<4.5&&Math.abs(across)<1.05&&
+        (!q.route||alignment<-.72||p.pace>q.motion*leader(q).speed+.12))p.crowdedUntil=time+2
       if(q.route&&Math.abs(alignment)>.72&&Math.abs(across)<room)
         passes.begin(p,q,ahead,across,alignment<0,room,time)
       if(p.passing?.other===q||q.passing?.other===p)continue
