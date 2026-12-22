@@ -426,7 +426,7 @@ function feedingPlaces(elevation){
   const neighbourhood={groups,sites}
   function add(x,z,dx,dz,length,width,seed){
     const size=5+Math.floor(2*sin(seed))
-    if(sin(3*seed)<-.8)sites.push({x,z,dx,dz,length,width,seed,first:groups.length,size})
+    if(sin(3*seed)<-.55)sites.push({x,z,dx,dz,length,width,seed})
     for(let i=0;i<size;i++){
       const phase=seed+2.4*i
       const offset=Math.min(width*.27,1.5)*sin(phase)
@@ -555,7 +555,7 @@ export function birds(scene,air,nearby,elevation,free){
     metresPerPixel=2/(pixels*camera.projectionMatrix.elements[5])
     const low=eye.y-heightAt(eye.x,eye.z)<100
     const streets=low?feeding(eye.x,eye.z):null
-    streetCats.update(seconds,time,eye,view,streets,night?null:states)
+    streetCats.update(seconds,time,eye,view,streets,night?null:states,disturbance)
     if(low){
       for(const pair of roofs.update(eye.x,eye.z))perch(pair,night,eye,disturbance)
       if(!night)for(const pair of streets.groups)perch(pair,night,eye,disturbance)
