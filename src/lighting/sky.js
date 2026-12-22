@@ -64,6 +64,44 @@ export const auroraField=`
   }
 `
 
+// Tile four octaves in a 256 KiB volume. Trilinear reads let adjacent
+// slices share the same curls, including along the light ray.
+function cloudNoise(){
+  const n=64, bytes=new Uint8Array(n*n*n)
+  let seed=7159
+  for(let step=8;step>=1;step/=2){
+    const width=n/step,mask=width-1
+    const field=Float32Array.from({length:width**3},()=>{
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      return seed/4294967296
+    })
+    const weight=Array.from({length:step},(_,i)=>{
+      const t=i/step
+      return t*t*(3-2*t)
+    })
+    function row(x,y,z){
+      const start=((z&mask)*width+(y&mask))*width,i=Math.floor(x/step)
+      const a=field[start+i],b=field[start+((i+1)&mask)]
+      return a+(b-a)*weight[x%step]
+    }
+    let index=0
+    for(let z=0;z<n;z++)for(let y=0;y<n;y++){
+      const j=Math.floor(y/step),k=Math.floor(z/step),v=weight[y%step],w=weight[z%step]
+      for(let x=0;x<n;x++){
+        const a=row(x,j,k)*(1-v)+row(x,j+1,k)*v
+        const b=row(x,j,k+1)*(1-v)+row(x,j+1,k+1)*v
+        bytes[index++]+=Math.round((a+(b-a)*w)*17*step)
+      }
+    }
+  }
+  const texture=new THREE.Data3DTexture(bytes,n,n,n)
+  texture.format=THREE.RedFormat
+  texture.wrapS=texture.wrapT=texture.wrapR=THREE.RepeatWrapping
+  texture.magFilter=texture.minFilter=THREE.LinearFilter
+  texture.needsUpdate=true
+  return texture
+}
+
 const fragmentShader=`
   varying vec3 ray;
   uniform vec3 sunDir, horizon, zenith, sunColor;
@@ -74,33 +112,76 @@ const fragmentShader=`
   ${cloudField}
   ${auroraField}
 
-  // Integrate through a shallow layer of cumulus. The base is nearly
-  // level. The denser parts of a bank grow taller and shade their bases.
+  uniform highp sampler3D vapour;
+  float turbulence(vec3 p){
+    return textureLod(vapour,p,0.).r-.5;
+  }
+
+  // A common condensation level gives each bank a flat, shaded base.
+  // Smaller lobes erode the surface and shear as the cloud grows.
+  float massAt(vec3 p){
+    vec3 q=p*.61+vec3(0.,0.,windTime*.003);
+    float lumps=turbulence(q);
+    float curls=turbulence(q.zxy*3.37+.38*lumps);
+    return .72*(bank(p.xy)-.47)+.30*lumps+.16*curls
+           -.68*p.z*p.z-.085*exp(-p.z*30.);
+  }
   vec4 cumulus(vec2 base,vec3 d,vec3 lit,float glow){
-    vec2 run=d.xz*(.39/sqrt(.065+d.y*d.y));
+    float path=inversesqrt(.10+d.y*d.y);
+    vec3 run=vec3(d.xz*.43*path,.54);
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-    vec2 light=sunDir.xz*(.16/max(.24,sunDir.y));
+    // Performance modes have no temporal resolve. Vary their sample
+    // positions smoothly in cloud space to avoid screen-door noise.
+    float offset=.5+turbulence(vec3(base*.31,0.));
+    vec3 light=vec3(sunDir.xz,max(.08,sunDir.y));
     vec4 result=vec4(0.);
-    vec3 shade=.22*zenith+.24*horizon+vec3(.045,.055,.07)*(1.-dusk);
-    for(int i=0;i<13;i++){
-      float h=(float(i)+jitter)/13.;
-      vec2 p=base+h*run;
-      float large=bank(p);
-      // Cut the billows at different heights so a thin wisp doesn't
-      // stretch vertically through the whole slab.
-      vec2 q=turn*p*4.9+vec2(1.25,-1.72)*h;
-      vec2 side=vec2(dot(p,vec2(6.3,4.7)),4.1*h+dot(p,vec2(-.86,1.2)));
-      float noise=.12*billow(q).x+.082*billow(side).x+.067*billow(turn*q*2.18).x+.041*billow(q*4.64).x;
-      float mass=.69*large+noise-.492-.21*h*h-.05*exp(-h*18.);
-      float alpha=smoothstep(-.028,.12,mass)*.58;
-      if(alpha==0.)continue;
-      float occluder=bank(p+light)-.46-.26*h;
-      float brightness=.13+.59*h+.37*(1.-smoothstep(-.09,.24,occluder))-.8*mass;
-      vec3 c=mix(shade,lit,clamp(brightness,0.,1.));
-      c+=lit*glow*(.13+.68*(1.-alpha));
+    vec3 shade=.34*zenith+.18*horizon;
+    float steps=detail>.5?14.:8.;
+    for(int i=0;i<14;i++){
+      if(float(i)>=steps||result.a>.992)break;
+      float phase=detail>.5?.16+.68*fract(jitter+float(i)*.618034):offset;
+      vec3 p=vec3(base,0.)+run*((float(i)+phase)/steps);
+      float mass=massAt(p);
+      if(mass<-.06)continue;
+      mass+=.082*turbulence(p*7.4)+.042*turbulence(p.yzx*17.1);
+      float density=smoothstep(-.044,.097,mass);
+      if(density<=0.)continue;
+      float alpha=1.-exp2(-density*12.*path/steps);
+      // Short-range self-shadowing resolves sunlit rims. A second
+      // sample catches shadows cast by neighbouring towers at low sun.
+      float shadow=max(0.,massAt(p+light*.105)+.025);
+      if(detail>.5)shadow+=.66*max(0.,massAt(p+light*.29)+.02);
+      float beam=exp2(-13.*shadow-3.*max(0.,mass));
+      vec3 c=mix(shade,lit,.07+.47*p.z+.64*beam);
+      c+=lit*(.12+1.45*glow)*beam*(1.-.7*density);
       result+=(1.-result.a)*alpha*vec4(c,1.);
     }
     return result;
+  }
+
+  // Closed skies have a broad luminous sheet above a lower, faster
+  // scud layer. Long slanted veils below the darkest cells suggest rain.
+  vec3 deck(vec2 p,vec3 d,float glow){
+    float wet=smoothstep(.5,.72,haze)*(1.-snow);
+    vec3 q=vec3(p*.081,windTime*.002);
+    float cell=turbulence(q);
+    q.xy=turn*q.xy*2.6-windTime*vec2(.003,.001)*(1.+storm);
+    float folds=turbulence(q+.21*cell);
+    float ragged=turbulence(q.yzx*3.2+.17*folds)+.48*turbulence(q*9.3);
+    ragged*=smoothstep(.03,.51,d.y);
+    float low=smoothstep(-.24,.34,.88*cell+folds+.42*ragged);
+    float value=.54-1.2*cell-.53*folds-.21*ragged+.41*glow;
+    vec3 c=mix(zenith,horizon,clamp(value,0.,1.));
+    c*=1.14-(.29+.17*wet+.23*storm)*low;
+    vec2 slant=d.xz/max(.1,length(d.xz))+d.y*vec2(.31,.12);
+    float curtain=turbulence(vec3(slant*3.,d.y))+.38*turbulence(vec3(slant*14.,d.y));
+    c*=1.-wet*(1.-smoothstep(.04,.48,d.y))*.42*smoothstep(-.21,.27,curtain+.45*cell);
+    if(storm>.5 && flash.w>0.){
+      vec3 offset=d-normalize(flash.xyz-cameraPosition);
+      float burst=.34*flash.w/(.42+5.4*dot(offset,offset));
+      c+=vec3(.59,.7,1.)*burst*(1.46-.82*low-.64*ragged);
+    }
+    return c;
   }
 
   vec3 daylight(vec3 d) {
@@ -116,7 +197,7 @@ const fragmentShader=`
     float path=(1.-y)/(y+.022);
     float fade=smoothstep(0.,.055,y);
     float clear=exp2(-(.15+.35*haze)*path)*fade;
-    float visibility=exp2(-(.061+.29*haze)*path)*fade;
+    float visibility=exp2(-(.054+.135*haze)*path)*fade;
     vec3 sky=mix(air,zenith,clear);
     // Blue skylight at intermediate elevations, fading to the warm
     // aerosol layer near the horizon and a darker blue overhead.
@@ -130,6 +211,8 @@ const fragmentShader=`
     float halo=.58/(1.+r2*620.)+1.6/(1.+r2*7400.);
     float disc=1.-smoothstep(.000014,.000031,r2);
     float direct=(1.-overcast)*smoothstep(-.02,.05,sunDir.y)*(1.-haze*.87);
+    vec2 p=cloudBase(cameraPosition,d,windTime);
+    if(cloud>.9)return mix(sky,deck(p,d,glow),visibility);
     if(night>.5){
       vec2 stars=d.xz/(1.+d.y)*370.;
       // Stars use the lattice corner directly, with no interpolation.
@@ -138,60 +221,37 @@ const fragmentShader=`
       float seed=float(cell^(cell>>13u))*(1./4294967296.);
       float radius=length(fract(stars)-.5);
       float star=step(.989,seed)*(1.-smoothstep(.01,.12,radius))*(seed-.989)*52.;
-      // In snow the shadow projector points straight up for shelter.
+      // Keep the aurora visible without a bright moon in falling snow.
       sky+=visibility*direct*(star+(1.-snow)*sunColor*(disc*2.+halo*.21+glow*.052));
       if(aurora>.5)sky+=visibility*northernLights(d);
-    }else sky+=sunColor*visibility*(glow*(.18+.24*haze)+direct*(halo+4.2*disc));
+    }else sky+=sunColor*visibility*(glow*(.18+.24*haze)*(1.-overcast)+direct*(halo+4.2*disc));
 
     // A wind-stretched, thin upper veil behind the lower broken cloud.
     vec2 drift=windTime*vec2(.009,.003);
     vec2 high=turn*(d.xz/(.22+y)-drift*.22);
-    float streak=billow(high*vec2(2.3,5.8)+4.7).x;
-    float veil=.4*streak+.36*billow(high*vec2(4.2,19.)+streak).x+.24*billow(high*vec2(12.,43.)+streak).x;
+    float sweep=turbulence(vec3(high*.41,1.));
+    vec3 filament=vec3(high*vec2(.52,2.7),.34)+.42*sweep;
+    float veil=sweep+turbulence(filament)+.55*turbulence(filament*3.7);
     vec3 lit=mix(vec3(1.),sunColor,.5+.38*lowSun)*(1.-.73*dusk);
     lit=mix(lit,vec3(.072,.096,.15),night);
-    sky=mix(sky,lit,visibility*(.045+.10*cloud)*smoothstep(.4,.76,veil));
+    sky=mix(sky,lit,visibility*(.14+.16*cloud)*smoothstep(.04,.54,veil));
 
-    // A shallow curved deck foreshortens into banks at the horizon.
-    // Rotate successive scales so the lattice has no preferred compass axis.
     if(cloud<.1)return sky;
-    if(haze>.9)return mix(sky,horizon,.44);
-    vec2 p=cloudBase(cameraPosition,d,windTime);
-    if(detail>.5 && cloud<.55 && night<.5){
+    if(haze>.9){
+      float mist=turbulence(vec3(p*.16,windTime*.002));
+      return mix(horizon,sky,visibility*(.71+.53*mist));
+    }
+
+    if(night<.5){
       vec4 bankLight=cumulus(p,d,lit,glow);
       return mix(sky,sky*(1.-bankLight.a)+bankLight.rgb,visibility);
     }
-    vec3 a=billow(p);
-    p=turn*(p*2.07+.21*a.yz);
-    vec3 b=billow(p);
-    p=turn*p*2.14;
-    vec3 c=billow(p);
-    p=turn*p*2.09;
-    float small=.097*billow(p).x+.063*billow(turn*p*2.15).x;
-    float density=.42*a.x+.26*b.x+.16*c.x+small;
-    float depth=density-(.742-.47*cloud);
-    float coverage=smoothstep(-.066,.073,depth);
-
-    // Light the sunward slopes and the thin, translucent edges. Under a
-    // closed deck the source broadens and the silver lining disappears.
-    vec2 slope=.82*a.yz+(.61*b.yz+.42*c.yz*turn)*turn;
-    vec2 toSun=.85*sunDir.xz-(.63+.65*sunDir.y)*d.xz;
-    float face=smoothstep(-.62,.62,-dot(slope,toSun));
+    // Thin broken cloud in moonlight, including gaps for the aurora.
+    float depth=massAt(vec3(p,.12))+.34*(cloud-.42);
+    float coverage=smoothstep(-.092,.12,depth);
     float edge=1.-smoothstep(-.04,.18,depth);
-    vec3 shade=.34*zenith+.27*horizon+vec3(.10,.10,.12)*(1.-dusk);
-    vec3 cotton=mix(shade,lit,.10+.46*face+.40*edge);
-    cotton+=sunColor*(.07+.4*edge)*glow*(1.-.8*dusk);
-    cotton=mix(cotton,cotton*.35,night);
-    vec3 stratus=mix(zenith,horizon,clamp(.91-.86*density+.19*face+.26*glow,0.,1.));
-    if(storm>.5){
-      // Ragged banks catch the discharge from within the cloud.
-      stratus*=.52+.76*face+.9*edge;
-      vec3 offset=d-normalize(flash.xyz-cameraPosition);
-      float burst=.34*flash.w/(.42+5.4*dot(offset,offset));
-      stratus+=vec3(.59,.7,1.)*burst*(.53+.78*face+.54*edge);
-      sky+=vec3(.54,.65,1.)*burst*.48;
-    }
-    return mix(sky,mix(cotton,stratus,overcast),coverage*visibility);
+    vec3 moonlit=.48*zenith+.42*horizon+lit*(.07+.23*edge+.42*glow);
+    return mix(sky,moonlit,coverage*visibility);
   }
 
   void main() {
@@ -202,9 +262,9 @@ const fragmentShader=`
     gl_FragColor.rgb+=(grain-.5)/255.;
   }`;
 
-export function addSky(scene,{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash}) {
+export function addSky(scene,{skyDirection,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash}) {
   const material=new THREE.ShaderMaterial({
-    uniforms:{sunDir,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash},
+    uniforms:{vapour:{value:cloudNoise()},sunDir:skyDirection,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash},
     side:THREE.BackSide,depthWrite:false,vertexShader,fragmentShader
   });
   const sky=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),material);

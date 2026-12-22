@@ -158,7 +158,7 @@ export function environment(scene,renderer){
     daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
-    sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
+    skyDirection:{value:new T.Vector3()},sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
     cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
     fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
@@ -223,6 +223,8 @@ export function environment(scene,renderer){
       dome.color.lerp(new T.Color(0xa2b5d6),.46)
       if(night)dome.intensity*=.7
     }
+    // The overhead precipitation map must not move the sun in the sky.
+    uniforms.skyDirection.value.copy(dir)
     if(wet||snow){
       dir.set(0,1,0)
       if(snow&&!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
@@ -337,10 +339,14 @@ function rainfall(sun,{windTime,storm,skyLight,trainFrames,cabFrame}){
       varying float opacity;
       varying vec2 edge;
       void main(){
-        vec3 velocity=vec3(1.65,-8.-origin.x*.06,.64)+storm*vec3(3.5,-2.6,1.6);
+        float size=fract(origin.y*17.13);
+        float gust=sin(windTime*1.4+origin.z*.19);
+        vec3 velocity=vec3(1.65,-6.4-4.*size,.64)+storm*vec3(3.5,-2.6,1.6);
         vec3 p=mod(origin+velocity*windTime-cameraPosition+16.,32.)-16.;
+        p.x+=gust*(.28+.67*storm);
+        velocity.x+=cos(windTime*1.4+origin.z*.19)*(.28+.67*storm)*1.4;
         float dist=length(p);
-        opacity=.48*smoothstep(.65,2.3,dist)*(1.-smoothstep(6.,16.,dist));
+        opacity=(.15+.32*size)*smoothstep(.65,2.3,dist)*(1.-smoothstep(6.,16.,dist));
         if(opacity>0.){
           vec3 world=cameraPosition+p;
           opacity*=outsideVehicle(world)*exposed(roofs,(overhead*vec4(world,1.)).xyz);
@@ -350,8 +356,8 @@ function rainfall(sun,{windTime,storm,skyLight,trainFrames,cabFrame}){
         vec2 axis=speed.xy*eye.z-eye.xy*speed.z;
         vec2 side=vec2(axis.y,-axis.x)/max(length(axis),.001);
         edge=position.xy;
-        eye+=speed*edge.y*.031;
-        float radius=mix(1.85,1.05,smoothstep(2.,12.,dist));
+        eye+=speed*edge.y*(.014+.013*size);
+        float radius=mix(1.45,.68,smoothstep(2.,12.,dist))*(.72+.38*size);
         eye.xy+=side*edge.x*radius*pixel*abs(eye.z)/projectionMatrix[1][1];
         gl_Position=projectionMatrix*vec4(eye,1.);
       }`,
