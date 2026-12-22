@@ -203,7 +203,7 @@ A material supplies a CSS `colour`, a plant `height` in metres (zero for bare gr
 
 Select **GitHub Actions** under **Settings → Pages → Build and deployment → Source** in the repository. See [GitHub’s Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-The [oxford.js workflow](.github/workflows/build.yml) runs `make build` for pushes, pull requests and manual runs. Each successful build provides an **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch run the survey in parallel. Deployment combines the viewer, atlas and city checks after both jobs succeed.
+The [oxford.js workflow](.github/workflows/build.yml) builds only the hosted viewer on pushes and pull requests. Run it manually for the **oxford.js** artifact containing the standalone `index.html`. Pushes and manual runs on the default branch deploy the viewer from `dist/pages/`.
 
 ## Development
 
@@ -381,7 +381,7 @@ Survey coordinates use British National Grid metres east and south of E451000 N2
 
 ## Modelling atlas
 
-The [oxford.js workflow](.github/workflows/build.yml) publishes the [modelling atlas](https://katadelos.github.io/oxford.js/heatmap.html) and [city checks](https://katadelos.github.io/oxford.js/oxford-city.json) alongside the viewer on pushes and manual runs on `main`. Download the **oxford-modelling** artifact for offline use. To generate just that artifact without deploying, run [Modelling atlas and city lints](https://github.com/katadelos/oxford.js/actions/workflows/modelling.yml) manually.
+Run [Modelling atlas and city lints](https://github.com/katadelos/oxford.js/actions/workflows/modelling.yml) manually and download the **oxford-modelling** artifact for the standalone atlas and city checks. These files stay off GitHub Pages.
 
 Use the [viewer build dependencies](#build-and-run), Python 3.12 or later and a C++17 compiler available as `c++`. Run `python3 -m pip install -r tools/requirements.txt`, then `make survey`. The first run compiles the tile comparison code and prepares the OS sheets in `.cache/oxford/`. The atlas and city checks use a single static scene.
 
@@ -389,7 +389,7 @@ Open `dist/heatmap.html` directly in a browser. The standalone file embeds the d
 
 Choose a viewpoint or pan and zoom. Click a 25 m square for its scores and area measurements. Complexity adds one point per static piece, three per distinct combination of geometry and dimensions, and one per twelve retained custom mesh edges. Piece centres and edge midpoints determine cell membership. The colour ramp uses unequal intervals to distinguish sparse districts and the most elaborate towers without clipping scores. The score measures density and variety. Repeated details, street furniture and the modelling technique affect it.
 
-Use **Differences beyond 1 m** to highlight potential omissions in red and model overhangs in blue. The search crosses grid lines and excludes uncertain sheet margins. **Next** steps through visible scored squares by disagreement area, with separate filters for either direction. The view score pools footprint areas across scored squares with visible centres. **Measure** gives the ground distance and survey coordinates of two clicks, including in tilted views. Link directly to a viewpoint with a fragment such as [New Botley](https://katadelos.github.io/oxford.js/heatmap.html#new-botley).
+Use **Differences beyond 1 m** to highlight potential omissions in red and model overhangs in blue. The search crosses grid lines and excludes uncertain sheet margins. **Next** steps through visible scored squares by disagreement area, with separate filters for either direction. The view score pools footprint areas across scored squares with visible centres. **Measure** gives the ground distance and survey coordinates of two clicks, including in tilted views. Link directly to a viewpoint with a fragment such as `heatmap.html#new-botley`.
 
 Enable **3D wireframe** to project structural elements, roofs and custom mesh edges above the map. Shift-drag to rotate and tilt, or use the sliders. Zoom in for more detail. The model uses local ground heights above a flat map and omits small fittings. Overlay opacity, wire opacity and score visibility are independent. Scores remain anchored to the ground grid.
 
@@ -397,4 +397,4 @@ OS footprint match measures spatial overlap at 0.5 m resolution using the Dice c
 
 The atlas and agent CLI share cached OS polygons extracted independently of the model. The detector distinguishes grey stipple from repeated diagonal strokes and follows the printed outlines separating hatched buildings from open ground. Sparse line patterns and low-resolution plates retain the stipple detector. The half-metre grid is a sampling interval, not a guarantee of positional accuracy.
 
-[Paradise Square](https://katadelos.github.io/oxford.js/heatmap.html#paradise-square) uses the college inset together with a greyscale crop of [OS Oxfordshire XXXIX.3](https://maps.nls.uk/view/106017510), 1:2,500, revised 1898 and published 1900. Reproduced with the permission of the National Library of Scotland under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The crop is resampled at 6 pixels per metre. Run `python3 tools/oxnative.py` to measure its alignment against the georeferenced inset. Use `python3 tools/oxnative.py --prepare` to rebuild it from the original IIIF tiles. Seven control patches determine one affine transform. Six other patches check it before saving. The viewer and atlas build use local assets.
+Paradise Square (`heatmap.html#paradise-square`) uses the college inset together with a greyscale crop of [OS Oxfordshire XXXIX.3](https://maps.nls.uk/view/106017510), 1:2,500, revised 1898 and published 1900. Reproduced with the permission of the National Library of Scotland under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The crop is resampled at 6 pixels per metre. Run `python3 tools/oxnative.py` to measure its alignment against the georeferenced inset. Use `python3 tools/oxnative.py --prepare` to rebuild it from the original IIIF tiles. Seven control patches determine one affine transform. Six other patches check it before saving. The viewer and atlas build use local assets.

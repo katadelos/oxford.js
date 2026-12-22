@@ -76,20 +76,22 @@ def compile_viewer(site, output, reuse):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, dest)
     deps = site.with_name('dependencies.json')
-    subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, '--reuse' if reuse else deps],
+    mode = '--pages-only' if not output else '--reuse' if reuse else deps
+    subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, mode],
                    env=browser_env(), check=True)
     loader = (ROOT / 'tools/loader.js').read_text()
     html = html.replace(import_map[0], '').replace(entry[0], 'loadViewer()')
     html = html.replace('<script type="module">', f'<script>\n{loader}')
-    offline = site / 'offline.bin'
-    standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'))
-    offline.unlink()
+    if output:
+        offline = site / 'offline.bin'
+        standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'))
+        offline.unlink()
     if reuse:
         dependencies = reuse['dependencies']
         archives = reuse['archives']
         print('Reusing terrain and both street layouts')
     else:
-        dependencies = json.loads(deps.read_text())
+        dependencies = json.loads(deps.read_text()) if output else None
         archives = archive_version(site / 'src/data')
     # Version the loader together with its matching immutable archives.
     version = blake2b(archives.encode(), digest_size=10)
@@ -109,7 +111,7 @@ def compile_viewer(site, output, reuse):
         (site / 'src/data').rename(site / world)
         (site / 'src').rmdir()
     (site / 'viewer.bin').replace(site / world / 'viewer.bin')
-    print('Built dist/pages/ and dist/index.html')
+    print('Built dist/pages/ and dist/index.html' if output else 'Built dist/pages/')
     return dict(world=world, archives=archives, dependencies=dependencies)
 
 
@@ -138,16 +140,16 @@ def outputs(survey):
     return stamps(p for p in (OUTPUT, RELIEF, *SITE.rglob('*')) if p.is_file())
 
 
-def build(survey):
+def build(survey, pages_only):
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
     name = 'survey' if survey else 'viewer'
     manifest = dist / f'.{name}.json'
-    before = sources(survey)
-    last = json.loads(manifest.read_text()) if manifest.exists() else {}
+    before = sources(survey) if not pages_only else None
+    last = json.loads(manifest.read_text()) if not pages_only and manifest.exists() else {}
     if last and last['outputs'] != outputs(survey):
         last = {}
-    if last.get('inputs') == before:
+    if last and last.get('inputs') == before:
         print(f'Oxford {name} is up to date')
         return
     # Keep the previous build available until all outputs have succeeded.
@@ -164,10 +166,12 @@ def build(survey):
             reuse = last and all(key in before and before[key] == last['inputs'].get(key)
                                  for key in last['dependencies'])
             pages, output = temp / 'pages', temp / 'index.html'
-            metadata = compile_viewer(pages, output, last if reuse else None)
+            metadata = compile_viewer(pages, None if pages_only else output, last if reuse else None)
             if SITE.exists():
                 SITE.rename(temp / 'previous')
             pages.rename(SITE)
+            if pages_only:
+                return
             output.replace(OUTPUT)
             if not reuse:
                 (temp / 'relief.bin').replace(RELIEF)
@@ -181,8 +185,10 @@ def build(survey):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--survey', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--survey', action='store_true')
+    mode.add_argument('--pages-only', action='store_true')
     args = parser.parse_args()
     # Share the compiler memory budget between simultaneous local previews.
     with lock(Path(tempfile.gettempdir()) / f'oxford-city-{os.getuid()}.lock'):
-        build(args.survey)
+        build(args.survey, args.pages_only)

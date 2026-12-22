@@ -54,7 +54,7 @@ async function write(name){
   const task=post('/city/'+name+'.bin',data)
   pending.add(task)
   task.then(()=>pending.delete(task),()=>{})
-  if(pending.size>=4)await Promise.race(pending)
+  if(pending.size>=8)await Promise.race(pending)
   return size
 }
 
@@ -85,7 +85,7 @@ const local=new T.Group(),windrush=workshop(local)
 // Snapshot the same initial relief used by local construction, before
 // the district builders start levelling their own streets and railways.
 let initialRelief
-if(mobile){
+if(mobile&&!import.meta.pagesOnly){
   const {field,valley}=surveyGrid()
   initialRelief=post('/survey/relief',new Blob([field,valley]))
 }
@@ -150,13 +150,10 @@ if(mobile){
   emit({sizes:store(new Uint32Array(outlines.map(p=>p.length))),vertices:store(new Float64Array(outlines.flat(2)))})
   await write('outlines')
 }
-atlas(false)
-await write('atlas')
-
 // Both layouts share the finished survey. Capture it after the railways,
 // banks, streets and foundations have been graded. Limit each transfer to
 // one row of tiles, including the final partial row.
-if(mobile){
+async function terrain(){
   const {field,valley,columns,size}=surveyGrid()
   await initialRelief
   await post('/survey/horizon',valley)
@@ -165,6 +162,10 @@ if(mobile){
     await post('/survey/'+j+'/'+columns+'/'+size,body)
   }
 }
+
+const survey=mobile&&terrain()
+atlas(false)
+await write('atlas')
 
 // Always keep LOD switches and their children together. Partition on
 // measured world bounds, weighting dense streets by their instance data.
@@ -418,6 +419,6 @@ for(const {root,items,bounds,kind} of tiles){
   const bytes=await write(manifest.length)
   manifest.push({bounds,western:root===local,kind,bytes,nodes:count+herds.size})
 }
-await Promise.all(pending)
+await Promise.all([...pending,survey])
 await post('/city/tiles.json',JSON.stringify(manifest))
 export const stats={tiles:tiles.length,instances}

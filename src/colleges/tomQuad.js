@@ -343,7 +343,7 @@ export function buildBodley(s){
     s.block(46+5.5*k,49,4,17)
   }
   vault(g.front,0,4.28,3.5,2.68,7.56,17,true)
-  surround(g.rear,0,4.28,3.5,2.68)
+  surround(g.rear,0,4.28,4.28,3.5,2.68)
   g.front.box(0,19,-8.5,15,.243,17,slate)
   for(const f of [g.front,g.rear,g.left,g.right]){
     const end=f===g.front||f===g.rear

@@ -9,10 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  atlas:
-    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    uses: ./.github/workflows/modelling.yml
-
   build:
     runs-on: ubuntu-24.04
     steps:
@@ -22,28 +18,51 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Install the city compiler browser
+      - uses: actions/cache@v5
+        id: compiler
+        with:
+          path: |
+            .cache/oxford/node_modules
+            .cache/oxford/browsers
+          key: compiler-ubuntu-24.04-${{ runner.arch }}-playwright-1.66.1-esbuild-0.25.12
+      - name: Install the city compiler
+        if: steps.compiler.outputs.cache-hit != 'true'
         run: |
-          npm install --no-save --no-package-lock playwright@1.66.1 esbuild@0.25.12
-          npx playwright install --with-deps --only-shell chromium
+          npm install --prefix .cache/oxford --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.66.1 esbuild@0.25.12
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
+      - uses: actions/cache@v5
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          path: .cache/oxford/city
+          key: city-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: city-${{ runner.os }}-${{ runner.arch }}-
+      - run: python3 tools/build.py --pages-only
+        if: github.event_name != 'workflow_dispatch'
       - run: make build
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: oxford.js
           path: dist/index.html
+          compression-level: 0
           if-no-files-found: error
-      - name: Stage compiled viewer for Pages
+      # The maps and city archives are already compressed.
+      - name: Package Pages
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        uses: actions/upload-artifact@v7
+        run: tar -C dist/pages -cf "$RUNNER_TEMP/artifact.tar" .
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         with:
-          name: oxford-viewer
-          path: dist/pages
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
   deploy:
-    needs: [atlas, build]
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -55,15 +74,6 @@ jobs:
       group: github-pages
       cancel-in-progress: false
     steps:
-      - name: Assemble the viewer and survey
-        uses: actions/download-artifact@v8
-        with:
-          pattern: oxford-*
-          merge-multiple: true
-          path: dist/pages
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist/pages
       - name: Deploy oxford.js to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
