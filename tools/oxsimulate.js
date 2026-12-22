@@ -1,3 +1,4 @@
+import {flow} from './oxflow.js'
 import {trackStride,plantFoot} from '../src/activity/people/crowd.js'
 import {buildingDoors} from '../src/activity/doors.js'
 import {gatekeeper} from '../src/rail/gatekeeper.js'
@@ -43,7 +44,7 @@ function progress(grid,limit,inspect){
 
 // Sample the same root motion and planted soles as the renderer. Count
 // time, not frames, so the fractions are comparable at different steps.
-function behaviour(){
+function behaviour(plot){
   let moving=0,sideways=0,abrupt=0,close=0,observed=0,split=0,companions=0
   let planted=0,slip=0,unexplainedStops=0
   const seen=new Set()
@@ -71,6 +72,8 @@ function behaviour(){
       trackStride(p,i,dt)
       const c=Math.cos(p.facing),s=Math.sin(p.facing)
       if(!p.tracked)continue
+      const sharp=Math.cos(p.facing-previous)<Math.cos(2.8*dt)
+      plot?.sample(p,dt,sharp)
       observed+=dt
       const leader=p.party?.observed
       if(leader&&leader!==p){
@@ -95,7 +98,7 @@ function behaviour(){
       if(speed2<.25)continue
       moving+=dt
       if(Math.abs(p.vx*c-p.vz*s)>.45)sideways+=dt
-      if(Math.cos(p.facing-previous)<Math.cos(2.8*dt))abrupt+=dt
+      if(sharp)abrupt+=dt
       if(p.turning||p.weight<.8)continue
       p.feet??=[{},{}]
       for(let j=0;j<2;j++){
@@ -111,7 +114,7 @@ function behaviour(){
     closePairPct:pct(close,observed),separatedPct:pct(split,companions),footLockExceededPct:pct(slip,planted)})}
 }
 
-export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,daypart,weather}){
+export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,daypart,weather,span}){
   const start=performance.now()
   const {T,world,grid,elevation,streetClear,air,footways,pavement,kerb}=city
   air.daypart.value=daypart
@@ -143,10 +146,14 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
     return {byTeam,teams,pace:+c.pace.toFixed(2),waited:+(c.waited??0).toFixed(1),retreat:c.retreat&&+c.retreat.toFixed(1),overtaking:!!c.overtake}
   }),people=progress(grid,limit,p=>({
     goal:grid(p.goalX,p.goalZ).map(x=>+x.toFixed(1)),
+    motion:+p.motion.toFixed(2),speed:+(p.party?.speed??p.speed).toFixed(2),
+    detours:p.blockedAttempts,remaining:p.steps?.length,yielding:p.yielding,
     paved:!!pavement(p.x,p.z),blocked:!streetClear(p.goalX,p.goalZ)?'street':
       !carts.clear(p.goalX,p.goalZ,0)?'traffic':undefined
   }))
-  const roadWalks=new Set(),motion=behaviour()
+  const populated=performance.now()
+  const plot=span?flow(city,{at,span,seconds,daypart,weather}):null
+  const roadWalks=new Set(),motion=behaviour(plot)
   let longestRoadWalk=0
   const ready=performance.now()
   let yields=0,walkingMs=0
@@ -185,5 +192,6 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
   }
   return {at,seconds,step,daypart,weather,openRoads,radius,traffic:traffic.result(),
     pedestrians:walkers?{...people.result(),motion:motion.result(),yieldTicks:yields,roadWalkers:roadWalks.size,longestRoadMetres:+longestRoadWalk.toFixed(1)}:null,
-    phases:{walkingMs:Math.round(walkingMs),populationMs:Math.round(ready-start),simulationMs:Math.round(performance.now()-ready)}}
+    phases:{walkingMs:Math.round(walkingMs),populationMs:Math.round(populated-start),simulationMs:Math.round(performance.now()-ready)},
+    ...plot?.result()}
 }

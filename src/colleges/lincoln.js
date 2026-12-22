@@ -141,7 +141,10 @@ function allSaints(s){
   f.box(-facingDepth/2,6.67,0,23.15-facingDepth,15.15,14.12-2*facingDepth,wall)
   f.block(0,0,23.15,14.12)
   roof(f,23.15,14.12,14.17,3.64)
-  f.footprint(-1,0,34,25)
+  // Keep the yard clear of infill, ending at the portico steps
+  // (7.07 + 1.25 + 2.65/2). The High's north flags run past them.
+  const steps=7.07+1.25+2.65/2
+  f.footprint(-1,(steps-12.5)/2,34,12.5+steps)
   function arched(a,x,y,w,h,c){
     a.box(x,y,.136,w,h,.26,c)
     a.cyl(x,y+h/2,.136,w/2,w/2,.263,c,20,0,P/2)

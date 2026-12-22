@@ -1,5 +1,6 @@
 """Agent commands. One survey supplies all numeric queries, without rendering."""
 
+import base64
 from collections import Counter
 import math
 from pathlib import Path
@@ -341,9 +342,17 @@ def run(args):
     if op == "simulate":
         if not 0 < args.step <= .25 or not 0 < args.seconds < math.inf or not all(map(math.isfinite, args.at)):
             raise ValueError("Use finite coordinates, positive seconds and a step in (0, 0.25]")
-        return live.command(op, at=args.at, seconds=args.seconds, step=args.step, limit=args.limit,
-                            daypart=args.time, weather=args.weather,
-                            walkers=not (args.traffic_only or args.open_roads), openRoads=args.open_roads)
+        if args.plot and (args.traffic_only or args.open_roads or not 4 <= args.span <= 56 or args.plot.suffix.lower() != ".png"):
+            raise ValueError("Use --plot FILE.png with walkers enabled and --span between 4 and 56 metres")
+        result = live.command(op, at=args.at, seconds=args.seconds, step=args.step, limit=args.limit,
+                              span=args.span if args.plot else None,
+                              daypart=args.time, weather=args.weather,
+                              walkers=not (args.traffic_only or args.open_roads), openRoads=args.open_roads)
+        if args.plot:
+            args.plot.parent.mkdir(parents=True, exist_ok=True)
+            args.plot.write_bytes(base64.b64decode(result.pop("png"), validate=True))
+            result["plot"] = str(args.plot.resolve())
+        return result
     if op == "cost":
         return cost(args, live)
     if op == "work" and (args.action in ("list", "release") or args.action == "neighbours" and args.name):

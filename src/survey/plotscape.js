@@ -330,7 +330,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     ...edges,...thomasRoads.filter(wide),castleRoads[1],
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
-  for(const street of streets)if(street[3]?.some(p=>p.left||p.right)&&street[0]!==aldatesLine)paved.add(street)
+  for(const street of streets)if(street[3]?.some(p=>p.left||p.right))paved.add(street)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(localWindrush&&!windrush||previous&&windrush)continue
@@ -348,9 +348,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     // stations on opposite sides for diagonal journeys across the road.
     const guides=sides.map(side=>side.some(p=>p.w>5)?[-1,1]:[0])
     const paths=guides.map(lanes=>lanes.map(()=>[]))
-    const walking=width&&street!==aldatesTrack
+    const walking=width&&street!==aldatesTrack&&line!==aldatesLine
     if(walking)footways.set(line,paths)
     for(let i=1;i<line.length;i++){
+      // The hand-laid St Aldate's flags start at southing 345.
+      // Clip the first section to the Queen Street and High junction.
+      if(line===aldatesLine&&i>1)break
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
       const near=[],reach=width/2+10

@@ -36,7 +36,7 @@ module.exports.simulation=function(source){
   const marker='let streetSolids='
   if(!source.includes(marker))throw Error('Missing street simulation boundary')
   return source.replace(marker,`
-    globalThis.ox={T,world,grid,elevation,streetClear,footways,pavement,kerb,air:air.uniforms}
+    globalThis.ox={scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,air:air.uniforms}
     await new Promise(()=>{})
     ${marker}`)
 }

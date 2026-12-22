@@ -130,7 +130,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     }
     for(const i of [0,2,3,4,5,6,8])streetWalkers(marketRoads[i],i===0||i===2?5:3)
     // Small conversations at opposite sides of Carfax and Broad Street.
-    for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,74.6,1.8],[304,220,.5]]){
+    for(const [a,b,h] of [[321.5,308,1.02],[350.6,310.7,.88],[396.6,74.6,1.8],[304.24,220,.6]]){
       const [x,z]=world(a,b)
       person(x,z,h)
       person(x+1.28*Math.sin(h),z+1.28*Math.cos(h),h+Math.PI)
@@ -606,6 +606,15 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     const reach=p.blockedAttempts>1?15:10
     const root={x,z,i:0,j:0,cost:0,height:elevation(x,z)}
     const queue=[root],cells=new Map([[0,root]])
+    // A diagonal between two open cells can still cut the corner of
+    // a cab or shop. Check the stride before committing to that detour.
+    function clearStep(from,a,b){
+      for(let k=1;k<4;k++){
+        const u=from.x+(a-from.x)*k/4,v=from.z+(b-from.z)*k/4
+        if(!free(u,v)||!carts.clear(u,v,0))return false
+      }
+      return true
+    }
     let best,score=Infinity
     for(let n=0;n<queue.length;n++){
       const from=queue[n]
@@ -615,17 +624,16 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         const travel=from.cost+(u&&v?1.41:1)
         if(cells.has(key)){
           const q=cells.get(key)
-          if(q&&Math.abs(from.height-q.height)<=.24&&travel+q.penalty<q.cost){
+          if(q&&Math.abs(from.height-q.height)<=.24&&travel+q.penalty<q.cost&&clearStep(from,q.x,q.z)){
             q.cost=travel+q.penalty;q.from=from
             queue.push(q)
           }
           continue
         }
-        cells.set(key,null)
         const a=x+.32*(i*s+j*c),b=z+.32*(i*c-j*s)
-        if(!free(a,b)||!carts.clear(a,b,0))continue
+        if(!free(a,b)||!carts.clear(a,b,0)){cells.set(key,null);continue}
         const height=elevation(a,b)
-        if(Math.abs(height-from.height)>.24)continue
+        if(Math.abs(height-from.height)>.24||!clearStep(from,a,b))continue
         if(others.some(q=>(q.baseX-a)**2+(q.baseZ-b)**2<.7**2))continue
         const paved=onFootway(a,b,.1)
         const penalty=p.onPaving&&!paved?1:0,cost=travel+penalty

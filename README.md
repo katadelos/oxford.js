@@ -302,10 +302,15 @@ The local claim stores a path and registration. `audit`, `iterate` and `fit` use
 ```sh
 ./oxford simulate --at -441 250 --seconds 300 --session streets
 ./oxford simulate --at 333 323 --time Afternoon --weather Rain --step .05 --session streets
+./oxford simulate --at 285.25 176.99 --span 12 --plot /tmp/cornmarket.png --seconds 120 --session streets
 ./oxford simulate --at -441 250 --seconds 1200 --step .15 --open-roads --session streets
 ```
 
 Use survey metres to centre a stationary observer. Each run starts fresh at midday in clear weather. Select a lighting preset with `--time` and clear, rainy or snowy conditions with `--weather Clear|Rain|Snow`. Carriages circulate citywide while nearby pedestrians walk, pass, visit doors and yield. Both sets of results cover the reported radius. The simulation advances the railway timetable and gates and samples walking strides. It omits train bodies, the player, rendering and skeletal animation. Use `--traffic-only` to omit walkers or `--open-roads` to isolate carriage routing without walkers, paving, walls or gate closures.
+
+`--plot FILE.png` traces actual steps on a north-up plan. `--span` sets the square's width in metres (4–56, default 32). Blue tracks run mainly north or east and red tracks south or west. Arrows show the direction of travel. Dark areas include the collision margin around obstacles. Yellow marks a lantern over a post base. Open ground includes crossings and unpaved paths.
+
+`flow.lamps` counts distinct walkers within 1.5 m of each post inside the plot. `nearest` measures centre-to-centre distance in metres. `sharpTurnPct` and `offPavementPct` give shares of moving time there (speed at least 0.5 m/s). A road crossing also counts as time off the pavement. Plotting adds sampling and drawing time to the simulation.
 
 `moving` counts actors observed travelling at least a metre. `held` counts actors staying within a metre of their last progress point for 15 seconds or longer. `peakHeld` is the largest simultaneous count anywhere in the radius. Check `longest` for locations, start times and durations before treating separate stops as a queue. `yieldTicks` counts walker updates spent yielding to traffic.
 

@@ -223,14 +223,15 @@ export function pavement(points,free,onFootway,kerb){
       }
       previous=row
     }
-    for(let j=last;j>=start;j--){
+    // A kerb-side walker needs several strides to move inwards before
+    // a post. Taper the available shoulder on both approaches, once
+    // per cached block. Never widen a narrow section by averaging it.
+    for(let j=last;j>=first;j--){
       const row=sections[j-first],q=best
       best=q.prev
-      if(j>end)continue
+      row.path=q
       const k=row.indexOf(q)
-      const p={x:q.x,z:q.z,heading:q.heading}
       if(onFootway){
-        p.bypass=!q.flag&&!!kerb(row[10].x,row[10].z,Math.sin(q.heading),Math.cos(q.heading))
         for(const sign of [-1,1]){
           let steps=0
           while(steps<6){
@@ -238,8 +239,24 @@ export function pavement(points,free,onFootway,kerb){
             if(!r?.open||q.flag&&!r.flag)break
             steps++
           }
-          p[sign<0?'left':'right']=Math.max(0,steps*.22-.15)
+          const side=sign<0?'left':'right'
+          const room=Math.max(0,steps*.22-.15)
+          q[side]=j===last?room:Math.min(room,sections[j-first+1].path[side]+.15)
         }
+      }
+    }
+    for(let j=first;j<=end;j++){
+      const row=sections[j-first],q=row.path
+      if(onFootway&&j>first){
+        const prev=sections[j-first-1].path
+        q.left=Math.min(q.left,prev.left+.15)
+        q.right=Math.min(q.right,prev.right+.15)
+      }
+      if(j<start)continue
+      const p={x:q.x,z:q.z,heading:q.heading}
+      if(onFootway){
+        p.bypass=!q.flag&&!!kerb(row[10].x,row[10].z,Math.sin(q.heading),Math.cos(q.heading))
+        p.left=q.left;p.right=q.right
       }
       cache.set(j,p)
     }

@@ -41,6 +41,8 @@ def parser():
     p.add_argument("--step", type=float, default=.1, help="seconds per update, up to 0.25")
     p.add_argument("--time", choices=("Morning", "Midday", "Afternoon", "Sunset", "Twilight", "Night"), default="Midday")
     p.add_argument("--weather", choices=("Clear", "Rain", "Snow"), default="Clear")
+    p.add_argument("--plot", type=Path, help="write a north-up PNG of pedestrian paths and lamp encounters")
+    p.add_argument("--span", type=float, default=32, help="plot width in metres (4 to 56)")
     p.add_argument("--traffic-only", action="store_true", help="omit walkers")
     p.add_argument("--open-roads", action="store_true", help="isolate carriage routing without paving, buildings or walkers")
     p.add_argument("--limit", type=int, default=5)
