@@ -54,7 +54,7 @@ function leg(out,i,hip,foot){
   out[rig.boot+i]=foot
 }
 
-function reachHand(out,i,spine,hand,{curl=0,palm=new T.Vector3(...rig.palm(2*i-1)),lap=false}){
+export function reachHand(out,i,spine,hand,{curl=0,palm=new T.Vector3(...rig.palm(2*i-1)),lap=false}){
   const side=2*i-1
   const upper=new T.Vector3(side*.18,1.334,0),lower=new T.Vector3(side*.22,1.035,.006)
   const start=upper.clone().applyMatrix4(spine)

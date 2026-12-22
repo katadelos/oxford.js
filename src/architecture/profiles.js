@@ -30,3 +30,15 @@ export function archPath(x,y,r,h,pointed,steps=14){
   }
   return path
 }
+
+// Quarter ellipse between two section rows. Height comes first, then
+// the independent horizontal dimensions (e.g. half-width and projection).
+export function quarterRoll(from,to,steps=8){
+  const rows=[from]
+  for(let i=1;i<steps;i++){
+    const a=i*Math.PI/(2*steps),rise=1-Math.cos(a),out=Math.sin(a)
+    rows.push(from.map((v,j)=>v+(to[j]-v)*(j?out:rise)))
+  }
+  rows.push(to)
+  return rows
+}

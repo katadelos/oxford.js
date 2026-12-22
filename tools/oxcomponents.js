@@ -53,7 +53,8 @@ function construct(target,source,{building},{face,run},{gableFace}){
     source.sixteenEntrance(f)
     return backing
   }
-  if(recipe==='chapelWindow'||recipe==='highWindow')return source[recipe](part)
+  if(recipe==='meadowOriel'||recipe==='northOriel')return source[recipe]()
+  if(['chapelWindow','highWindow','tomWindow','hallWindow','towerLight','cathedralWindow','meadowWindow','dormerWindow','returnWindow','gateCrown','projectionWindow'].includes(recipe))return source[recipe](part)
   const site=source.westWall()
   if(recipe==='westLight'){
     const {f,backing}=wall(site,building,-1.42)

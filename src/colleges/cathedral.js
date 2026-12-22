@@ -1,3 +1,7 @@
+import {bed,gravel} from '../landscape/cover.js'
+import {buildPeckwater,buildLibrary,buildCanterbury} from './houseCourts.js'
+import {face} from '../architecture/range.js'
+import {cathedralChurch,southLodgings} from './houseCathedral.js'
 import {framedSash} from '../core/sash.js'
 import {tree} from '../landscape/trees.js'
 // British National Grid, (451000,206500). EA DSM ridges, Google Earth east/south obliques.
@@ -68,84 +72,12 @@ export function cathedral(ground){
     for(let i=1;i<n;i++)f.b(u+w*(i/n-.5),y,v,.038,h,.056,pale)
     for(let j=1;j<m;j++)f.b(u,y+h*(j/m-.5),v,w,.042,.06,pale)
   }
-  function label(f,u,y,v,w,round){
-    if(!round)f.pediment(u,y,v,w,.26*w)
-    else{
-      for(let j=-4;j<4;j++){
-        const y0=i=>y+w*(.21-.013*i*i)
-        f.line(u+j*w/8,y0(j),u+(j+1)*w/8,y0(j+1),v+.14,.16)
-      }
-      f.b(u,y,v,w,.14,.41,pale)
-    }
-  }
-  function peck(x,z,a,w,side=0){
-    const f=frame(x,z,a),bay=w/15
-    const {b,solid,rod,sash,pediment}=f
-    solid(0,0,w,9.2,10.97,'#beab8e')
-    roof(x,z,a,w,9.2,10.97,2.8,slate)
-    // Outer return and chimney groups run through to the ridge.
-    for(let j=-1;j<=1;j++){
-      const u=j*5*bay
-      b(u,13.45,0,1.04,3.67,5.3,shade)
-      for(const h of [14.69,15.21])b(u,h,0,1.27,.22,5.55,pale)
-      for(let i=-3;i<=3;i++)rod(u,15.6,i*.72,.17,.21,.74,shade)
-    }
-    for(const y of [.42,3.42,10.08,10.5,10.92])b(0,y,4.75,w,.22,.73,pale)
-    for(let j=0;j<8;j++)b(0,.3+j*.43,4.64,w,.4,.21,j%2?'#af9876':'#b69d7c')
-    b(0,1.69,4.87,5*bay,3.37,.44,shade)
-    for(let j=-7;j<=7;j++){
-      const u=j*bay,v=Math.abs(j)<=2?5.12:4.78
-      if(j%5===0){
-        b(u,1.42,v,1.7,2.95,.22,door)
-        for(const k of signs){
-          b(u+k*.88,1.4,v+.17,.21,2.87,.28,pale)
-          for(let l=0;l<3;l++)b(u+k*.38,.54+l*.88,v+.132,.58,.69,.094,'#402e22')
-        }
-        b(u,2.94,v+.15,2.22,.31,.62,pale)
-      }else sash(u,1.87,v,1.29,1.79)
-      sash(u,5.76,4.68,1.3,2.42)
-      label(f,u,7.17,4.98,2.12,j%2)
-      sash(u,8.96,4.68,1.3,1.05)
-      const g=frame(f.X(u,-4.6),f.Z(u,-4.6),a+pi)
-      for(const y of [2,5.58,8.98])g.sash(0,y,.1,1.31,y===5.58?2.4:1.75)
-      if(Math.abs(j)>2){
-        b(u,11.91,2.82,1.32,1.67,1.56,slate)
-        sash(u,11.87,3.66,.89,1.03)
-        pediment(u,12.64,3.7,1.49,.49,slate)
-      }
-    }
-    for(let k=0;k<=15;k++){
-      const u=(k-7.5)*bay
-      if(Math.abs(k-7.5)<=2.5){
-        rod(u,6.92,5.02,.32,.4,6.63,limestone,12)
-        for(const i of signs)rod(u+.34*i,9.94,5.16,.12,.14,.35)
-      }else b(u,6.9,4.69,.59,6.8,.4)
-      for(const y of [3.67,9.9,10.18])b(u,y,4.95,.93,.21,.89,pale)
-    }
-    for(const y of [3.42,10.59,10.97])b(0,y,5.09,bay*5+.96,.26,1.12,pale)
-    pediment(0,11.18,5.27,5*bay+1.13,3.17)
-    // Short returns above the Killcanon walk and along Bear Lane.
-    if(side)for(const k of signs){
-      const end=frame(f.X(k*side*w/2,0),f.Z(k*side*w/2,0),turn+(k<0?pi:0))
-      for(const y of [.51,3.58,10.28,10.91])end.b(0,y,.09,9.49,.24,.71,pale)
-      for(const j of [-1,0,1]){
-        end.sash(j*2.78,1.96,.11,1.29,1.94)
-        end.sash(j*2.78,5.82,.11,1.36,2.64)
-        label(end,j*2.78,7.4,.34,2.21,j===0)
-        end.sash(j*2.78,9.05,.11,1.33,1.11)
-      }
-      for(const j of [-1.5,-.5,.5,1.5])end.b(j*2.78,6.92,.17,.52,6.42,.49)
-    }
-  }
-  // The north wall follows Bear Lane, 3.3m south of the lane axis.
-  peck(523.24,365.98,turn,47.17)
-  peck(498.19,391.5,pi/2+turn,51.35,-1)
-  peck(552.15,384.69,-pi/2+turn,51.35,1)
+  buildPeckwater(s)
   // Christ Church, Gardens: the lawns date from 1936. Both Archive
   // plans (1881 & 1893) show an open court. Use gravel with flagged walks.
   s=ground
   const court=frame(526.33,389.2,turn)
-  court.b(0,.025,3,46.03,.05,51.86,'#c7b593')
+  bed(face(ground,526.33,389.2,turn),0,3,46.03,51.86,gravel)
   for(const k of signs){
     court.b(k*21.26,.061,3,2.8,.043,50.67,'#b2a58f')
     court.b(0,.062,3+24.5*k,39.81,.044,2.81,'#b2a58f')
@@ -154,44 +86,12 @@ export function cathedral(ground){
       court.b(i*1.36,.089,3+24.5*k,.024,.012,2.81,shade)
     }
   }
-  frame(565,419,turn).b(0,.026,0,23.6,.05,27,'#c0ac89')
+  bed(face(ground,565,419,turn),0,0,23.6,27,gravel)
   s=ground.level(530,424)
   // Earth 174° and 354° obliques. The two elevations are quite
   // different: a seven-bay Corinthian front and a projecting rear stair.
   const library=frame(530,424.7,turn)
-  library.solid(0,0,46,13.6,16.27,'#af9673')
-  roof(530,424.7,turn,45.3,13.1,16.36,3.27,'#6b6768')
-  const front=frame(library.X(0,-6.8),library.Z(0,-6.8),turn+pi)
-  front.b(0,11.2,.03,45.96,7.84,.18,'#dbceb6')
-  for(const y of [6.91,7.47,15,15.52,16.12,17.9]){
-    front.b(0,y,.42,46.43,.31,y>14?2.32:1.01,pale)
-  }
-  for(const k of signs)front.b(k*12.42,.47,.23,20.62,.24,.81,pale)
-  for(let j=-3;j<=3;j++){
-    const u=j*5.94
-    front.arch(u,j?1.37:0,.17,j?2.25:2.93,j?3.97:5.45,1,true)
-    if(j)gridBars(front,u,3.09,.344,2.19,3.38,5,7)
-    else{
-      front.b(0,2,.36,2.82,4.19,.19,door)
-      for(const k of signs)for(let i=0;i<4;i++)front.b(k*.68,.52+i,.49,1.16,.82,.15,'#37291f')
-    }
-    front.sash(u,10.84,.25,1.76,3.91)
-    gridBars(front,u,10.84,.51,1.74,3.91,6,8)
-    label(front,u,13.08,.57,3.09,j%2===0)
-    for(let i=-3;i<=3;i++)front.b(u+i*.77,17.03,.52,.24,1.64,.28,pale)
-  }
-  for(let i=-3.5;i<=3.5;i++){
-    const u=i*5.94
-    front.b(u,.76,.84,1.85,1.45,1.86,shade)
-    front.rod(u,8.11,.84,.48,.64,12.45,pale,16)
-    for(const y of [1.43,1.7,13.81,14.61])front.rod(u,y,.84,.81,.77,.32,pale,16)
-    front.b(u,14.87,.84,1.84,.23,1.8,pale)
-    for(let j=-3;j<=3;j++){
-      const t=j*pi/6
-      front.rod(u+.61*Math.sin(t),14.16,.84+.61*Math.cos(t),.212,.084,.72,limestone,6)
-    }
-    front.b(u,17.04,.57,1.01,1.76,.96,pale)
-  }
+  buildLibrary(face(s,530,424.7,turn+pi))
   const rear=frame(library.X(0,8.48),library.Z(0,8.48),turn)
   rear.solid(0,-.83,28,1.71,16.42)
   rear.solid(0,.51,12.91,1.21,16.56)
@@ -204,20 +104,6 @@ export function cathedral(ground){
       for(const y of [9.11,12.91])rear.sash(k*x,y,.13,1.6,2.4)
     }
     rear.b(k*4.29,11.42,1.24,1.8,7.68,.48,pale)
-    const returnWall=frame(library.X(k*18.55,6.8),library.Z(k*18.55,6.8),turn)
-    returnWall.arch(0,.82,.17,2.63,4.57,2,true)
-    gridBars(returnWall,0,2.69,.34,2.58,3.43,5,6)
-    returnWall.b(0,10.83,.05,8.61,7.66,.23,'#d9ccb1')
-    for(const j of signs)returnWall.b(j*3.22,8,.16,1.07,16,.74,pale)
-    for(const y of [.51,6.9,7.33,14.9,16.18])returnWall.b(0,y,.32,8.93,.24,.89,pale)
-    const end=frame(library.X(k*23,0),library.Z(k*23,0),turn+k*pi/2)
-    for(const x of [-3,0,3]){
-      end.arch(x,1.07,.1,2.11,4.16,2,true)
-      end.arch(x,8.01,.1,2.36,x?5:6.29,3,true)
-    }
-    for(const u of [-5.72,-1.72,1.72,5.72])end.b(u,8.32,.31,.86,15.7,.69,pale)
-    for(const y of [7,15.66,16.25,17.9])end.b(0,y,.24,14,.3,1.12,pale)
-    end.b(0,17.04,.2,13.62,1.7,.49,limestone)
   }
   rear.arch(0,8.18,1.24,2.48,6.14,3,true)
   gridBars(rear,0,10.77,1.41,2.39,5.03,6,11)
@@ -237,60 +123,7 @@ export function cathedral(ground){
   rear.b(0,4.06,1.48,2.76,.21,.57,pale)
   rear.pediment(0,16.48,1.42,13.18,2.99)
   roselet(rear,0,17.62,1.64,.49,16,.16,shade)
-  // Canterbury Quad (NHLE 1369651). The gateway is a full-height
-  // barrel arch under a level attic, with a smaller room each side.
-  function canterbury(x,z,a,w,n,d){
-    s=ground.level(x,z)
-    const f=frame(x,z,a)
-    f.solid(0,0,w,d,10.74)
-    roof(x,z,a,w,d,10.74,1.65,lead)
-    if(a===pi+turn){
-      const end=frame(f.X(w/2,0),f.Z(w/2,0),a+pi/2)
-      for(const j of [-1,0,1])for(const y of [2.01,5.53,8.78])end.sash(j*3.14,y,.13,1.34,y===5.53?2.31:1.91)
-      for(const y of [.4,3.59,10.23,10.71])end.b(0,y,.09,d,.28,.64,pale)
-    }
-    for(const k of signs){
-      const g=frame(f.X(0,k*d/2),f.Z(0,k*d/2),a+(k<0?pi:0))
-      for(let i=0;i<n;i++){
-        const u=(i-(n-1)/2)*w/n
-        if(k>0&&i===Math.floor(n/2)){
-          g.b(u,1.38,.14,1.57,2.89,.22,door)
-          g.pediment(u,2.88,.39,2.3,.61)
-        }else g.sash(u,2,.07,1.27,1.95)
-        g.sash(u,5.58,.07,1.4,2.32)
-        g.sash(u,8.83,.07,1.36,1.72)
-      }
-      for(const y of [.4,3.59,10.23,10.71])g.b(0,y,.09,w,.28,.64,pale)
-    }
-  }
-  canterbury(565.9,401.9,turn,21.8,7,10.84)
-  canterbury(568.3,438.24,pi+turn,27.76,9,10.67)
-  canterbury(576.68,403.54,turn+pi/2,17.61,5,5.76)
-  canterbury(579.82,427.83,turn+pi/2,12.84,4,5.28)
-  s=ground.level(578.31,416.78)
-  const gate=frame(578.31,416.78,turn+pi/2)
-  for(const k of signs)gate.solid(3.92*k,0,2.34,6.4,11.37)
-  for(let j=0;j<24;j++){
-    const a=j*pi/24,b=(j+1)*pi/24
-    const u=2.75*Math.cos(a),v=2.75*Math.cos(b)
-    const y=5.15+2.75*Math.max(Math.sin(a),Math.sin(b))
-    gate.b((u+v)/2,(y+11.37)/2,0,u-v+.01,11.37-y,6.4)
-    gate.b(3.02*Math.cos((a+b)/2),5.15+3.02*Math.sin((a+b)/2),0,
-      .41,.56,6.41,j%2?limestone:'#beac8b',0,(a+b)/2-pi/2)
-  }
-  for(const k of signs){
-    const g=frame(gate.X(0,3.2*k),gate.Z(0,3.2*k),turn+k*pi/2)
-    for(const y of [.69,5.16,8.82,9.25,11.33]){
-      if(y<8)for(const i of signs)g.b(i*3.93,y,.24,2.34,.32,1.24,pale)
-      else g.b(0,y,.21,10.87,.29,1.04,pale)
-    }
-    for(const i of signs){
-      g.b(4.16*i,4.73,.39,1.05,8.4,.99)
-      g.b(4.16*i,8.42,.4,1.45,.3,1.34,pale)
-    }
-    for(let i=0;i<2;i++)g.arch(0,0,.29+i*.16,5.51+i*.44,7.91+i*.22,1,true,true)
-    g.b(0,8.14,.48,.79,1,.51,pale)
-  }
+  buildCanterbury((x,z,a)=>face(ground.level(x,z),x,z,a))
   // Enclosed yard facing Oriel Square. OS 25-inch and Fig.31.
   s=ground
   function boundary(x,z,X,Z,h){
@@ -326,6 +159,70 @@ export function cathedral(ground){
       f.line(u+r*Math.cos(a),y+r*Math.sin(a),u+r*Math.cos(t),y+r*Math.sin(t),v,thickness,color)
     }
   }
+  cathedralChurch(face(s,547.5,524,axis))
+  function elevation(u,v,a=0){
+    return frame(crossing.X(u,v),crossing.Z(u,v),axis+a)
+  }
+  // Paired west portals through the east range of Tom Quad.
+  // Door fittings are interpretive. The passage bearing is that of Tom.
+  for(const [x,z] of [[518.72,519.16],[518.99,522.03]]){
+    const west=frame(x,z,.092-pi/2)
+    west.b(0,2.18,-.09,2.08,4.91,.23,'#2a1c13')
+    for(let j=-4;j<=4;j++){
+      const h=4.67-.044*j*j
+      west.b(j*.212,h/2-.09,.08,.201,h,.095,j%2?'#4c3120':'#573b26')
+    }
+    for(const y of [.71,2.73,3.66])for(const k of signs){
+      west.b(k*.53,y,.15,.79,.113,.068,'#2e2b22')
+      west.b(k*.21,y,.19,.17,.17,.05,'#282417')
+    }
+    for(const k of signs)roselet(west,k*.2,1.41,.21,.099,10,.038,'#b99251')
+    west.arch(0,.03,.16,1.98,4.68,1,false,true)
+    s.obstacle(x,z,2.06,.21,.092-pi/2)
+  }
+  // The south range continues the Chapter House walk down the slope.
+  southLodgings(face(ground.level(546,567),546,567.68,axis+pi/2))
+  s=ground
+  const yard=elevation(-18,25.19)
+  yard.b(0,.029,0,24,.058,29.52,'#b9ac92')
+  yard.b(0,.072,0,15.29,.04,18.58,'#6c8044')
+  for(const k of signs){
+    yard.b(k*6.84,.116,0,1.28,.1,17.38,'#614f36')
+    for(let j=-15;j<=15;j++)for(const d of signs){
+      const u=k*6.84+d*.24,v=j*.56
+      s.ball(yard.X(u,v),.21,yard.Z(u,v),.32,.2,.31,'#506034')
+      s.ball(yard.X(u,v),.42,yard.Z(u,v),.1,.088,.12,['#e9dcb4','#b96755','#d9b349'][(j+15)%3])
+    }
+  }
+  s=ground.level(547,526)
+  // Ivy recorded on the north walk and the south aisle in plates 7
+  // and 14. Individual clumps and the flower beds are interpretive.
+  function ivy(f,u,h,v){
+    for(let j=0;j<h*5;j++){
+      const x=u+.058*Math.sin(.56*j),y=.19*j
+      const spread=.14+.072*Math.cos(j*1.6)+.21*(j/(h*5))**4
+      for(const k of signs){
+        const a=x+k*spread*(.61+.23*Math.sin(j)),b=v+.09*Math.cos(j+k)
+        s.ball(f.X(a,b),y+.13*k,f.Z(a,b),spread,.18,.15,
+          ['#34442a','#526033','#47532d'][j%3])
+      }
+    }
+  }
+  const arcade=elevation(-18.61,13.35)
+  for(const i of [-2,0,1])ivy(arcade,i*22.18/6,4.33,.23)
+  for(const i of [-.5,1.5])ivy(elevation(14.1,9.18),i*3.82,7.64,.76)
+  // The old cemetery (Dearmer p.42). Stone locations are approximate.
+  s=ground
+  for(const [x,z] of [[561.1,539.87],[566.2,545.11],[568.2,548.8],[557.1,536.24]]){
+    const grave=frame(x,z,axis)
+    grave.b(0,.16,0,2.07,.34,.92,shade)
+    grave.b(0,.38,0,2.16,.14,1.04,pale)
+    s.obstacle(x,z,2.15,1,axis)
+  }
+  s=ground.level(547,526)
+
+  // Corpus Christi. Ridge endpoints are independently read from the
+  // 25-inch sheet. A range has one level and one oriented footprint.
   function tracery(f,u,y,w,h,count,depth=.16){
     f.arch(u,y,depth,w,h,count)
     const spring=y+h-w*.77, width=w/count,head=spring+.31*width
@@ -348,343 +245,6 @@ export function cathedral(ground){
     }
     f.b(u,y-.12,.2,w+.78,.19,.58,shade)
   }
-  // Percy Dearmer, The Cathedral Church of Oxford (1899 ed.), pp.28–43,
-  // plates 7 & 14. The medieval roof line survives only on the tower.
-  // EA profiles E451535, E451546 and E451560 put the lead ridges near
-  // 14.3m, with separate steeper roofs over the chapels. Heights here
-  // share the crossing datum. Eastern bays follow the 25-inch College
-  // sheet (1876 index XXXIX.3.3) and Earth plan/obliques 230° & 315°.
-  function wing(u,v,a,w,d,h,rise,col=lead,passage=0){
-    const x=crossing.X(u,v),z=crossing.Z(u,v)
-    const f=frame(x,z,axis+a)
-    if(passage){
-      f.solid(passage/2,0,w-passage,d,h)
-      f.b(-w/2+passage/2,(h+4.57)/2,0,passage,h-4.57,d)
-    }else f.solid(0,0,w,d,h)
-    roof(x,z,axis+a,w,d,h,rise,col)
-    return f
-  }
-  function elevation(u,v,a=0){
-    return frame(crossing.X(u,v),crossing.Z(u,v),axis+a)
-  }
-  function clerestory(g,w,n,round){
-    for(const y of [9.61,13.26,13.91])g.b(0,y,.02,w,.19,.48,pale)
-    g.b(0,13.62,0,w,.62,.3)
-    const bay=w/n
-    for(let j=0;j<n;j++){
-      const u=(j+.5-n/2)*bay
-      g.b(u-bay/2,11.52,.08,.49,3.69,.34)
-      if(round){
-        g.arch(u,10,.14,1.66,2.72,1,true)
-        g.arch(u,9.91,.19,1.97,3.02,1,true,true)
-        g.b(u,10.81,.36,1.57,.079,.087,shade)
-      }else{
-        g.b(u,11.47,.11,2.57,2.87,.26,pale)
-        for(const k of [-1,0,1]){
-          g.b(u+.79*k,11.45,.27,.68,2.57,.14,glass)
-          g.arch(u+.79*k,10.13,.29,.74,2.82,1,false,true)
-          for(let i=-1;i<=1;i++)g.b(u+.79*k,11.31+i*.65,.36,.68,.046,.07,door)
-        }
-      }
-    }
-  }
-  wing(-11.7,0,0,33.1,9.2,13.44,.84)
-  wing(15.25,0,0,21.62,9.2,13.66,1.03)
-  wing(0,-.21,pi/2,38.06,9.1,13.43,.86,lead,3.16)
-  // The slype under the south transept is left open in the masonry
-  // below. The transept extends from -19.24 to +18.82 in local z.
-  for(const side of signs){
-    const a=side===1?0:pi
-    clerestory(elevation(-16.96,side*4.6,a),23.24,5,true)
-    clerestory(elevation(15.32,side*4.6,a),21.52,5,false)
-    clerestory(elevation(4.55*side,11.82,side*pi/2),14.01,3,true)
-    clerestory(elevation(4.55*side,-11.95,side*pi/2),14.4,3,true)
-    wing(-16.51,side*6.97,0,23.48,4.76,7.99,1.24)
-    const aisle=elevation(-16.51,side*9.35,a)
-    for(let j=-2;j<=2;j++)tracery(aisle,j*4.48,side>0?5.05:1.43,2.38,side>0?2.84:5.86,3)
-    wing(14.1,side*6.88,0,19.08,4.6,8.15,1.12)
-  }
-  const south=elevation(14.1,9.18)
-  for(let j=-2;j<=2;j++){
-    const u=j*3.82
-    south.arch(u,3.72,.09,1.46,2.59,1,true)
-    south.arch(u,3.53,.29,1.82,3.01,1,true,true)
-    south.b(u,4.83,.28,.071,2.19,.08,shade)
-    south.b(u-1.86,3.68,.28,.76,7.6,.83)
-    south.b(u-1.86,7.56,.31,.94,.24,.98,pale,.53)
-  }
-  for(const y of [.67,3.44,7.75])south.b(0,y,.19,19,.21,.63,pale)
-  // Separate gables of the Lady and Latin chapels, with the projecting
-  // aisle along the west of the north transept.
-  wing(14,-10.75,0,19.3,4.56,8.94,3.01,slate)
-  wing(14,-15.75,0,19.3,5.73,9.12,3.84,'#706a63')
-  wing(-6.77,-11.93,pi/2,14.56,4.51,7.86,1.61,slate)
-  const latin=elevation(14,-18.615,pi)
-  for(let j=-2;j<=2;j++){
-    const u=j*4.66
-    if(j<2)tracery(latin,u+2.33,1.2,2.77,7.07,3)
-    latin.b(u,4,.46,.76,8,.9)
-    latin.b(u,1.86,.87,.91,3.72,.66,shade)
-    for(const [y,v] of [[8,.46],[3.72,.87]])latin.b(u,y,v,.95,.32,.96,pale,.55)
-  }
-  const north=elevation(0,-19.24,pi)
-  tracery(north,0,2,5.18,10.89,5)
-  for(const k of signs){
-    north.b(k*4.13,7.68,.18,1.42,15.36,1.46)
-    for(const y of [.61,5.28,9.82,14.42,15.38])north.b(k*4.13,y,.18,1.67,.25,1.71,pale)
-    north.rod(k*4.13,16.69,.19,.04,.76,2.63,shade,8)
-  }
-  tracery(north,6.66,1.26,2.71,5.89,3)
-  // Paired west portals through the east range of Tom Quad.
-  // Door fittings are interpretive. The passage bearing is that of Tom.
-  for(const [x,z] of [[518.72,519.16],[518.99,522.03]]){
-    const west=frame(x,z,.092-pi/2)
-    west.b(0,2.18,-.09,2.08,4.91,.23,'#2a1c13')
-    for(let j=-4;j<=4;j++){
-      const h=4.67-.044*j*j
-      west.b(j*.212,h/2-.09,.08,.201,h,.095,j%2?'#4c3120':'#573b26')
-    }
-    for(const y of [.71,2.73,3.66])for(const k of signs){
-      west.b(k*.53,y,.15,.79,.113,.068,'#2e2b22')
-      west.b(k*.21,y,.19,.17,.17,.05,'#282417')
-    }
-    for(const k of signs)roselet(west,k*.2,1.41,.21,.099,10,.038,'#b99251')
-    west.arch(0,.03,.16,1.98,4.68,1,false,true)
-    s.obstacle(x,z,2.06,.21,.092-pi/2)
-  }
-  // Scott's 1871 east wall. The wheel sits below the blind arcade.
-  const east=elevation(26.06,0,pi/2)
-  for(const y of [.58,1.17,6.14,11.47,13.69,14.44])east.b(0,y,.19,9.39,.23,.68,pale)
-  east.b(0,14.06,.13,9.32,.72,.4)
-  for(const k of signs){
-    const u=k*1.57
-    east.arch(u,1.35,.16,1.9,4.28,1,true)
-    east.arch(u,1.28,.31,2.29,4.62,1,true,true)
-    gridBars(east,u,3.03,.39,1.88,3.37,2,6)
-    // Three registers of blind arcading on the square turrets.
-    const x=4.18*k
-    east.b(x,7.61,.21,1.84,15.22,1.97)
-    for(const y of [.6,1.19,6.14,11.47,14.44,15.24])east.b(x,y,.21,2.09,.23,2.14,pale)
-    const side=elevation(26.27,-5.1*k,k<0?0:pi)
-    for(const g of [east,side]){
-      const m=g===east?x:0,v=g===east?1.23:.07
-      for(const i of [-1,0,1])g.arch(m+i*.42,1.56,v,.84,4.26,1,true,true)
-      for(const i of signs){
-        g.arch(m+i*.43,6.36,v,.74,4.73,1,true,true)
-        g.arch(m+i*.43,11.63,v,.74,2.42,1,false,true)
-      }
-    }
-  }
-  for(let j=-3;j<=3;j++)east.arch(j*.9,11.66,.27,.81,1.73,1,false,true)
-  s.cyl(east.X(0,.19),8.84,east.Z(0,.19),2.33,2.33,.25,'#344346',32,0,pi/2,axis+pi/2)
-  for(let i=0;i<12;i++){
-    const t=i*pi/6
-    east.line(.36*Math.sin(t),8.84+.36*Math.cos(t),1.95*Math.sin(t),8.84+1.95*Math.cos(t),.46,.14)
-    roselet(east,1.84*Math.sin(t+pi/12),8.84+1.84*Math.cos(t+pi/12),.46,.434,10,.1)
-  }
-  for(const r of [.46,2.31,2.55])roselet(east,0,8.84,.41,r,32,.17,r>2.4?shade:pale)
-  for(const [v,w,h,n] of [[6.88,4.6,8.15,3],[-6.88,4.6,8.15,2],[-10.8,4.5,9.12,2],[-15.75,5.73,9.12,3]]){
-    const g=elevation(23.65,v,pi/2)
-    tracery(g,0,1.33,w*.61,h-1.81,n)
-    g.b(0,.92,.17,w,.29,.72,shade)
-    g.b(w/2-.14,h/2,.13,.54,h,.96)
-  }
-  // Plate 7, looking NE across the garth. Two paired openings per
-  // face, circular turrets diminishing at the belfry, four gabled
-  // lucarnes at the base of the octagonal broach spire.
-  crossing.b(0,18.94,0,9.39,12.44,9.39)
-  for(const y of [18.84,24.32,25.13])crossing.b(0,y,0,9.74,.24,9.74,pale)
-  for(let i=0;i<4;i++){
-    const f=elevation(0,0,i*pi/2)
-    for(const k of signs){
-      f.arch(k*3.05,16,4.75,.67,1.91,1,true)
-      f.line(k*4.22,13.84,0,18.43,4.78,.094,shade)
-      const m=1.59*k
-      for(let j=0;j<2;j++)f.arch(m,19.18,4.75+j*.17,2.57+.34*j,4.89+j*.32,1,false,true)
-      for(const d of signs){
-        f.arch(m+.49*d,19.22,4.77,.71,3.45,1)
-        f.rod(m+1.31*d,20.74,4.98,.11,.163,3.61,pale)
-      }
-      roselet(f,m,22.99,4.93,.35,12,.119,shade)
-    }
-    for(let j=-5;j<=5;j++)f.arch(j*.734,24.31,4.84,.69,.72,1,false,true)
-    f.rod(4.09,16.12,4.09,1.03,1.03,5.58,shade,16)
-    f.rod(4.09,22.03,4.09,.87,.87,6.36,limestone,16)
-    for(const y of [18.69,19.1,24.89,25.18])f.rod(4.09,y,4.09,1.02,1.02,.21,pale,16)
-    for(let j=0;j<=6;j++){
-      const a=j*pi/12
-      f.rod(4.09+.89*Math.cos(a),21.89,4.09+.89*Math.sin(a),.074,.083,5.28,pale,8)
-    }
-    f.rod(4.09,26.8,4.09,.26,.31,3.13,limestone,8)
-    f.rod(4.09,29.19,4.09,.018,.56,1.78,shade,8)
-    f.b(0,27.14,3.73,2.78,4,1.67)
-    f.pediment(0,29.14,4.46,2.83,1.98)
-    for(const d of signs)f.arch(d*.54,25.14,4.64,.74,3.84,1)
-    roselet(f,0,29.49,4.67,.32,10,.14,shade)
-  }
-  s.cyl(547.5,33.77,524,.089,5.22,17.3,'#938777',8,0,0,axis+pi/8)
-  for(let j=0;j<8;j++){
-    const t=(j+.5)*pi/4,u=5.22*Math.sin(t),v=5.22*Math.cos(t)
-    s.beam(crossing.X(u,v),25.12,crossing.Z(u,v),547.5,42.61,524,.116,limestone)
-  }
-  crossing.rod(0,43,0,.044,.1,1.69,door)
-  crossing.b(0,43.28,0,.88,.081,.081,door)
-
-  // Dearmer, pp.38–42, plates 7 and 11. There is no west walk.
-  // The north side is low and battlemented. The two others carry
-  // upper rooms, and the Norman chapter-house doorway faces west.
-  const chapter=wing(5,23.93,0,21.03,10.11,9.12,5.91,'#796d5d')
-  const chapterEast=elevation(15.52,23.93,pi/2)
-  for(let j=-2;j<=2;j++){
-    const u=j*1.68
-    chapterEast.arch(u,1.24,.17,1.45,7.15-.47*Math.abs(j),1,false,Math.abs(j)===2)
-    if(Math.abs(j)<2){
-      gridBars(chapterEast,u,4.26,.29,1.41,5.98,3,9)
-      chapterEast.b(u,3.81,.36,1.49,.17,.27,pale)
-    }
-    for(const k of signs)chapterEast.rod(u+k*.74,4.09,.48,.088,.106,5.92)
-  }
-  for(const k of signs){
-    const g=elevation(5,23.93+k*5.055,k>0?0:pi)
-    for(const u of k===1?[3.9,8.36]:[-7.54])g.arch(u,2.22,.13,2.06,5.67,2)
-    for(const x of [1.8,6.1,10.07]){
-      g.b(x*k,3.91,.28,.7,7.93,.98)
-      g.b(x*k,7.92,.32,.88,.26,1.13,pale,.52)
-    }
-    chapterEast.b(4.62*k,4.92,.31,.81,9.97,1.07)
-  }
-  chapter.b(0,15.08,0,21.65,.23,.32,pale)
-  const doorway=elevation(-5.52,23.93,-pi/2)
-  doorway.b(0,1.21,.14,2.29,2.78,.22,door)
-  for(let j=-5;j<=5;j++){
-    const u=j*.18,h=2.64+Math.sqrt(1.03**2-u*u)
-    doorway.b(u,h/2-.08,.253,.169,h+.16,.081,j%2?'#38261a':'#463329')
-  }
-  for(const i of signs){
-    for(const y of [.49,1.99])doorway.b(.57*i,y,.34,.84,.122,.084,'#211d19')
-    roselet(doorway,.24*i,1.31,.39,.11,10,.038,'#b4904f')
-  }
-  for(let i=0;i<4;i++){
-    const r=1.03+i*.18,v=.19+i*.14
-    doorway.arch(0,-.13,v,r*2,2.73+r,1,true,true)
-    for(const k of signs)doorway.rod(k*r,2.57,v+.11,.21,.13,.28)
-    if(i<2)for(let j=0;j<32;j++){
-      const t=j*pi/32,h=t+pi/32,b=r+(j%2?.087:-.087)
-      doorway.line(b*Math.cos(t),2.6+b*Math.sin(t),(2*r-b)*Math.cos(h),2.6+(2*r-b)*Math.sin(h),v+.24,.094,shade)
-    }
-  }
-  for(const k of signs)doorway.arch(3.13*k,1,.18,1.55,2.61,2,true)
-  // Slype between the transept and chapter house, out to the cemetery.
-  for(let i=0;i<16;i++){
-    const v=17.26+(i-7.5)*.2,y=1.72+Math.sqrt(1.6**2-(v-17.26)**2)
-    crossing.b(0,(y+4.57)/2,v,9.3,4.57-y,.206,shade)
-  }
-  for(const k of signs){
-    const f=elevation(k*4.55,17.26,k*pi/2)
-    f.arch(0,-.21,.16,3.18,3.52,1,true,true)
-    f.arch(0,5.42,.16,1.65,2.71,2,true)
-  }
-  // Refectory and buildings returning towards the meadow. The little
-  // oriel on the south facade was already blocked (Dearmer p.39).
-  wing(-19.84,44.26,0,26.71,9.54,12.54,1.51)
-  const oldLibrary=elevation(-19.84,39.49,pi)
-  for(let j=-2;j<=2;j++)tracery(oldLibrary,j*4.74,8.14,2.58,4.22,3)
-
-  const outer=elevation(-19.84,49.03)
-  for(let j=-3;j<=3;j++)for(const y of [3.01,7.02,10.79])outer.sash(j*3.61,y,.12,1.44,2.02)
-  outer.rod(-5.65,6.89,.09,1.44,.31,2.32,shade,8)
-  outer.rod(-5.65,9.86,.09,1.41,1.41,3.72,limestone,8)
-  outer.rod(-5.65,12.41,.09,.04,1.59,1.61,slate,8)
-  s=ground.level(546,567)
-  tudor(546,567.68,axis+pi/2,28.82,9.21,6,9.24,true)
-  s=ground
-  const yard=elevation(-18,25.19)
-  yard.b(0,.029,0,24,.058,29.52,'#b9ac92')
-  yard.b(0,.072,0,15.29,.04,18.58,'#6c8044')
-  for(const k of signs){
-    yard.b(k*6.84,.116,0,1.28,.1,17.38,'#614f36')
-    for(let j=-15;j<=15;j++)for(const d of signs){
-      const u=k*6.84+d*.24,v=j*.56
-      s.ball(yard.X(u,v),.21,yard.Z(u,v),.32,.2,.31,'#506034')
-      s.ball(yard.X(u,v),.42,yard.Z(u,v),.1,.088,.12,['#e9dcb4','#b96755','#d9b349'][(j+15)%3])
-    }
-  }
-  s=ground.level(547,526)
-  function gallery(u,v,a,w,n,upper){
-    const f=elevation(u,v,a),bay=w/n
-    f.b(0,4.49,-2,w,.39,4.05,shade)
-    f.b(0,4.01,0,w,.67,.52)
-    f.b(0,4.47,.12,w,.21,.73,pale)
-    if(upper){
-      f.b(0,6.09,-2,w,2.98,4)
-      f.b(0,7.72,-2,w+.11,.19,4.26,lead,.083)
-      f.b(0,7.33,.11,w,.22,.47,pale)
-    }else{
-      for(let j=0;j<n*3;j++)f.b((j+.5-n*1.5)*bay/3,4.92,0,.61,.79,.49,pale)
-    }
-    for(let i=0;i<=n;i++){
-      const m=(i-n/2)*bay
-      f.rod(m,1.91,0,.288,.34,4.21,limestone,8)
-      f.rod(m,.19,0,.43,.49,.51,shade,8)
-      f.rod(m,2.63,0,.42,.38,.24,pale,8)
-      s.obstacle(f.X(m,0),f.Z(m,0),.59,.59,axis+a)
-      if(i===n)continue
-      const p=m+bay/2
-      f.arch(p,0,.019,bay-.53,4.18,1,true,true)
-      // Stone spandrels cap the open arches.
-      const r=bay/2-.265
-      for(const k of signs)for(let j=0;j<4;j++){
-        const u=r*Math.cos(j*pi/16),v=r*Math.cos((j+1)*pi/16)
-        const h=r*(1-Math.sin((j+.5)*pi/16))
-        f.b(p+k*(u+v)/2,4.18-h/2,-.05,u-v+.014,h,.33)
-      }
-      if(upper){
-        f.b(p,5.97,.04,1.67,1.34,.17,pale)
-        f.b(p,5.97,.16,1.46,1.15,.09,glass)
-        gridBars(f,p,5.97,.26,1.48,1.15,4,3)
-      }
-      // Ribbed vaults and carved bosses over the walk.
-      for(const d of signs)for(const k of signs){
-        const U=p+d*bay/2,V=-2+k*1.89
-        const pt=(x,y,z)=>[f.X(x,z),y,f.Z(x,z)]
-        const mid=pt(p+d*bay*.34,3.87,-2+k*1.29)
-        s.beam(...pt(U,2.63,V),...mid,.16,pale)
-        s.beam(...mid,...pt(p,4.28,-2),.16,pale)
-      }
-      f.rod(p,4.18,-2,.29,.15,.29,limestone,8)
-    }
-  }
-  gallery(-18.61,13.35,0,22.18,6,false)
-  gallery(-9.54,24.45,-pi/2,22.24,5,true)
-  gallery(-18.62,35.5,pi,22.22,6,true)
-  // Ivy recorded on the north walk and the south aisle in plates 7
-  // and 14. Individual clumps and the flower beds are interpretive.
-  function ivy(f,u,h,v){
-    for(let j=0;j<h*5;j++){
-      const x=u+.058*Math.sin(.56*j),y=.19*j
-      const spread=.14+.072*Math.cos(j*1.6)+.21*(j/(h*5))**4
-      for(const k of signs){
-        const a=x+k*spread*(.61+.23*Math.sin(j)),b=v+.09*Math.cos(j+k)
-        s.ball(f.X(a,b),y+.13*k,f.Z(a,b),spread,.18,.15,
-          ['#34442a','#526033','#47532d'][j%3])
-      }
-    }
-  }
-  const arcade=elevation(-18.61,13.35)
-  for(const i of [-2,0,1])ivy(arcade,i*22.18/6,4.33,.23)
-  for(const i of [-.5,1.5])ivy(south,i*3.82,7.64,.76)
-  // The old cemetery (Dearmer p.42). Stone locations are approximate.
-  s=ground
-  for(const [x,z] of [[561.1,539.87],[566.2,545.11],[568.2,548.8],[557.1,536.24]]){
-    const grave=frame(x,z,axis)
-    grave.b(0,.16,0,2.07,.34,.92,shade)
-    grave.b(0,.38,0,2.16,.14,1.04,pale)
-    s.obstacle(x,z,2.15,1,axis)
-  }
-  s=ground.level(547,526)
-
-  // Corpus Christi. Ridge endpoints are independently read from the
-  // 25-inch sheet. A range has one level and one oriented footprint.
   function corpusFrame(x,z,X,Z,d){
     const a=Math.atan2(z-Z,X-x),w=Math.hypot(X-x,Z-z)
     x=(x+X)/2
@@ -901,7 +461,7 @@ export function cathedral(ground){
   boundary(508.8,439.08,508.23,434.39,2.78)
   boundary(509.87,455.2,509.43,450.5,2.48)
   service(502.81,448.91,.096,5.28,3.94,5.99,2)
-  service(503.17,453.09,pi/2+.096,5.52,3.76,6.1,2)
+  service(503.05,451.74,pi/2+.096,2.13,3.76,6.1,1)
   // Angle returns and bays on the east side of Tom, joined to its
   // rear wall. Sashes and panelled door sizes are approximate.
   const dean=frame(514.07,468.43,pi/2+.092)

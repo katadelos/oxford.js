@@ -1,5 +1,104 @@
 [
   {
+    "id":"christ-church/meadow-projection","title":"Meadow east oriel and twin corbels","assembly":true,
+    "building":"christ-church/meadow/east","module":"colleges/meadowProjection","recipe":"projectionWindow",
+    "variants":[
+      {"id":"bay","elevation":"front-oriel","part":"bay"},
+      {"id":"corbels","elevation":"front","part":"corbels"}
+    ]
+  },
+  {
+    "id":"christ-church/meadow-crown","title":"Meadow gate stepped gable","assembly":true,
+    "building":"christ-church/meadow/gate","module":"colleges/meadowCrown","recipe":"gateCrown",
+    "variants":[{"id":"steps","elevation":"front-crown","part":"steps"}]
+  },
+  {
+    "id":"christ-church/meadow-light","title":"Meadow Building lights",
+    "building":"christ-church/meadow/west","module":"colleges/meadowLights","recipe":"meadowWindow",
+    "variants":[
+      {"id":"balcony","elevation":"front","part":"balcony"},
+      {"id":"ground","elevation":"front","part":"ground"},
+      {"id":"triple","elevation":"front","part":"triple"},
+      {"id":"singles","elevation":"front","part":"singles"},
+      {"id":"stair","elevation":"front","part":"stair"}
+    ]
+  },
+  {
+    "id":"christ-church/meadow-dormer","title":"Meadow dormers",
+    "building":"christ-church/meadow/west","module":"colleges/meadowDormers","recipe":"dormerWindow",
+    "variants":[
+      {"id":"pair","elevation":"front-dormer","part":"pair"},
+      {"id":"triple","elevation":"front-dormer","part":"triple"}
+    ]
+  },
+  {
+    "id":"christ-church/meadow-return","title":"Meadow Building east return","assembly":true,
+    "building":"christ-church/meadow/east","module":"colleges/meadowReturns","recipe":"returnWindow",
+    "variants":[
+      {"id":"assembly","elevation":"right","part":"assembly"}
+    ]
+  },
+  {
+    "id":"christ-church/meadow-oriel","title":"Meadow gate oriel","assembly":true,
+    "building":"christ-church/meadow/oriel","module":"colleges/houseOriel","recipe":"meadowOriel",
+    "variants":[
+      {"id":"gate","elevation":"front","part":"assembly"},
+      {"id":"corbels","elevation":"front","part":"corbels"}
+    ]
+  },
+  {
+    "id":"christ-church/north-oriel","title":"North pavilion oriel","assembly":true,
+    "building":"christ-church/st-aldate/north-oriel","module":"colleges/houseOriel","recipe":"northOriel",
+    "variants":[
+      {"id":"pavilion","elevation":"front","part":"assembly"},
+      {"id":"corbels","elevation":"front","part":"corbels"}
+    ]
+  },
+  {
+    "id":"christ-church/north-transept","title":"Great north light",
+    "building":"christ-church/cathedral/transept","module":"colleges/houseCathedral","recipe":"cathedralWindow",
+    "variants":[{"id":"north","elevation":"right","part":"great-north"}]
+  },
+  {
+    "id":"christ-church/lady-light","title":"Lady Chapel east tracery",
+    "building":"christ-church/cathedral/lady-chapel","module":"colleges/houseCathedral","recipe":"cathedralWindow",
+    "variants":[{"id":"east","elevation":"right","part":"lady-east"}]
+  },
+  {
+    "id":"christ-church/hall-light","title":"Great Hall transomed lights",
+    "building":"christ-church/great-hall","module":"colleges/tomQuad","recipe":"hallWindow",
+    "variants":[
+      {"id":"west","elevation":"front","part":"great-1"},
+      {"id":"typical","elevation":"front","part":"great-2"}
+    ]
+  },
+  {
+    "id":"christ-church/east-wheel","title":"Cathedral east wheel",
+    "building":"christ-church/cathedral/choir","module":"colleges/houseCathedral","recipe":"cathedralWindow",
+    "variants":[{"id":"east","elevation":"right","part":"wheel"}]
+  },
+  {
+    "id":"christ-church/latin-light","title":"Latin Chapel flowing tracery",
+    "building":"christ-church/cathedral/latin-chapel","module":"colleges/houseCathedral","recipe":"cathedralWindow",
+    "variants":[{"id":"north","elevation":"rear","part":"north-2"},{"id":"east","elevation":"right","part":"east"}]
+  },
+  {
+    "id": "christ-church/tom-light", "title": "Tom Tower niches",
+    "building": "christ-church/tom-tower", "module": "colleges/tomTower", "recipe": "towerLight",
+    "variants": [
+      {"id":"west","elevation":"front","part":"wolsey"},
+      {"id":"east","elevation":"court","part":"anne"}
+    ]
+  },
+  {
+    "id": "christ-church/chamber-window", "title": "Christ Church transomed cinquefoils",
+    "building": "christ-church/st-aldate/north", "module": "colleges/tomStreet", "recipe": "tomWindow",
+    "variants": [
+      {"id":"pair","elevation":"front","part":"bay-5-ground"},
+      {"id":"single","elevation":"front","part":"bay-7-first"}
+    ]
+  },
+  {
     "id": "magdalen/high-window", "title": "Magdalen High Street cinquefoil",
     "building": "magdalen/high-street/west", "module": "colleges/magdalenStreet", "recipe": "highWindow",
     "variants": [

@@ -9,7 +9,7 @@ const paint=c=>c.isColor?c:new T.Color(c)
 const tint=(c,k)=>paint(c).clone().multiplyScalar(k)
 const blend=(a,b,k)=>paint(a).clone().lerp(paint(b),k)
 
-function sculpt(level){
+export function sculpt(level){
  const fine=level===0
  const buffers=new Map()
  let g

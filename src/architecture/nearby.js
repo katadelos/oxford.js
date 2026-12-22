@@ -28,8 +28,8 @@ export function nearby(f,material,finish){
 // detail distance in the cell. Separate face normals preserve the sharp
 // arris between the face, bevel and return of each moulding.
 const finish=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-export function mouldings(f,range=185){
-  const {vertices,colours,indices,pose}=nearby(f,'mouldings/'+range,batch=>{
+function mouldingBatch(f,range){
+  return nearby(f,'mouldings/'+range,batch=>{
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(batch.vertices,3))
     g.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3))
@@ -40,6 +40,10 @@ export function mouldings(f,range=185){
     mesh.userData.relief=true
     return mesh
   })
+}
+
+export function mouldings(f,range=185){
+  const {vertices,colours,indices,pose}=mouldingBatch(f,range)
   const point=new T.Vector3()
   return (c,...points)=>{
     const i=vertices.length/3
@@ -49,5 +53,27 @@ export function mouldings(f,range=185){
     }
     indices.push(i,i+1,i+2)
     if(points.length===4)indices.push(i,i+2,i+3)
+  }
+}
+
+// Each section row supplies the arguments for one open ring of local
+// [x,y,z] points, ordered from the left abutment to the right. Share
+// normals along a curved profile, splitting at each corner of the plan.
+// Start another strip at a sharp change of profile, even in the same stone.
+export function profiledSupport(f,ring,range=640){
+  const {vertices,colours,indices,pose}=mouldingBatch(f,range)
+  const point=new T.Vector3()
+  return (colour,profile)=>{
+    const rows=profile.map(row=>ring(...row))
+    for(let j=1;j<rows[0].length;j++){
+      for(let k=0;k<rows.length;k++){
+        const i=vertices.length/3
+        for(let a=j-1;a<=j;a++){
+          point.fromArray(rows[k][a]).applyMatrix4(pose).toArray(vertices,vertices.length)
+          colour.toArray(colours,colours.length)
+        }
+        if(k)indices.push(i-2,i-1,i,i,i-1,i+1)
+      }
+    }
   }
 }

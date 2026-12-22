@@ -24,6 +24,25 @@ module.exports=function costTrace(path,source){
     for(const name of ['chamberWindow','stairWindow'])
       hook(new RegExp('export function '+name+'\\(f,id,[^)]*\\)\\{'),m=>m+'f=oxCost.part(f,id);')
   }
+  if(path.endsWith('/colleges/meadowDormers.js')){
+    hook('function dormerLights(f,id,triple){',m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/colleges/meadowLights.js')){
+    hook(/export function meadowLight\(f,id,[^)]*\)\{/,m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/colleges/cathedralGlass.js')){
+    for(const name of ['wheel','latinLight','chapelEast','northLight'])
+      hook(new RegExp('export function '+name+'\\(f,id[^)]*\\)\\{'),m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/colleges/tomTower.js')){
+    hook('function greatLight(f,id,court){',m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/colleges/tomQuad.js')){
+    hook('function hallLight(f,id,x,tall){',m=>m+'f=oxCost.part(f,id);')
+  }
+  if(path.endsWith('/colleges/tomStreet.js')){
+    hook('function chamber(f,id,x,y,n){',m=>m+'f=oxCost.part(f,id);')
+  }
   if(path.endsWith('/colleges/magdalenWindows.js')){
     for(const name of ['gothicWindow','squareLight'])
       hook(new RegExp('export function '+name+'\\(f,id,[^)]*\\)\\{'),m=>m+'f=oxCost.part(f,id);')

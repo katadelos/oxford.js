@@ -40,6 +40,21 @@ plots(BROAD+"balliolCabStand", "balliolCabStand", "broad-street", "balliol-cab-s
 plots("colleges/balliol", "balliol", "balliol",
       "waterhouse/west-range waterhouse/east-range waterhouse/east-wing waterhouse/gate-tower "
       "old-hall butterfield/chapel waterhouse/dining-hall", "balliolCabStand broadCoxeter broadEast")
+plots("colleges/tomQuad", "quadChambers", "christ-church/tom-quad", "north-west south-west north buttery east", "tomTower")
+plots("colleges/tomQuad", "greatHall", "christ-church", "great-hall hall-link", "quadChambers")
+plots("colleges/tomQuad", "killcanon", "christ-church", "killcanon", "quadChambers")
+plots("colleges/tomQuad", "bodleyTower", "christ-church", "bodley-tower", "greatHall quadChambers")
+plots("colleges/tomQuad", "tomPavilions", "christ-church/st-aldate", "north-pavilion north-oriel south-pavilion south-return", "tomStreet")
+plots("colleges/tomTower", "tomTower", "christ-church", "tom-tower", "tomStreet")
+plots("colleges/houseCathedral", "cathedralRanges", "christ-church/cathedral",
+      "nave choir latin-chapel lady-chapel south-aisle north-aisle south-choir-aisle north-choir-aisle "
+      "transept transept-aisle slype crossing chapter-house cloister-north cloister-east cloister-south refectory south-lodgings")
+plots("colleges/houseCourts", "peckwater", "christ-church/peckwater", "north west east")
+plots("colleges/houseCourts", "libraryCourt", "christ-church", "library", "peckwater")
+plots("colleges/houseCourts", "canterburyCourt", "christ-church/canterbury", "north south gate-north gate-south gate", "libraryCourt")
+plots("colleges/meadowBuilding", "meadowRanges", "christ-church/meadow", "west east gate")
+plots("colleges/houseOriel", "meadowOriel", "christ-church/meadow", "oriel")
+plots("colleges/tomStreet", "tomStreet", "christ-church/st-aldate", "north south")
 plots("colleges/exeterBroad", "exeterBroad", "exeter/broad", "west gate east", "broadSankey kettellHall blackwells")
 plots("colleges/exeter", "exeter", "exeter/turl", "north gate south", "jesus turl lincolnTurl")
 plots("colleges/jesus", "jesus", "jesus", "turl chapel", "shipSouth exeter lincolnTurl turl")

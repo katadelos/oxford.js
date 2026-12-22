@@ -17,8 +17,10 @@ export function tomHeight(a,b){
   const x=c*(a-464)-t*(b-508),z=t*(a-464)+c*(b-508)
   if(x< -41.5||x>53.5||z< -52||z>42)return 0
   if(z< -41)return x>34?Math.max(0,walk-(-41-z)*.11):0
-  if(x>42.5)return Math.max(0,walk-(x-42.5)*.11)
-  if(x< -edge&&Math.abs(z-gate)<4.8)
+  // The east steps end beside the north mouth of Bodley Tower.
+  // Ease off the last tread as the walk turns into the level vault.
+  if(x>42.5)return Math.max(0,walk-(x-42.5)*.11)*Math.min(1,(42-z)/1.2)
+  if(x< -edge+3*.41&&Math.abs(z-gate)<4.8)
     return .065+step*Math.max(0,Math.ceil((Math.abs(z-gate)-4.8)/.41+3))
   const r=Math.max(Math.abs(x),Math.abs(z))
   if(r>=edge)return walk

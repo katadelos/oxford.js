@@ -1,396 +1,246 @@
-import * as T from 'three'
-import {placed} from '../core/placement.js'
+import {Color} from 'three'
+import {site} from '../core/site.js'
+import {face,pi,sides} from '../architecture/range.js'
+import {eastOriel} from './meadowProjection.js'
+import {crossGable} from '../architecture/gable.js'
+import {mouldings} from '../architecture/nearby.js'
+import {archPath,section} from '../architecture/profiles.js'
+import {stoneTrace} from '../architecture/stoneTrace.js'
+import {range,surround,vault,shaft} from './houseStone.js'
+import {meadowBay} from './houseOriel.js'
+import {meadowLight} from './meadowLights.js'
+import {meadowDormer} from './meadowDormers.js'
+import {meadowReturn} from './meadowReturns.js'
+import {gateHost,crown,meadowStone,meadowSource,stripes} from './meadowCrown.js'
 
-// Deane's Meadow Building, 1862–66. Archiseek, plates 0110 (measured
-// elevation) and 0082 (east return) are designs. Use the built facade
-// in Alamy FG16G7 for the balcony groups, oriel and open crow steps.
-// OS 25-inch college plate, EA 1 m DSM/DTM and Earth plan & obliques
-// (552,592) give the passage axis, unequal wings and rear cross roofs.
+// Deane, 1862–66. OS 25-inch college plate, EA DSM and Earth (552,592)
+// fix the through passage, unequal wings and opposite roof breaks.
+// OHC POX0101671/72 and the two built views cited in meadowCrown take
+// precedence over the 1864 designs for the windows and balconies.
+const trim='#ecd1aa',buff='#dabc92',base='#a88560'
+const slate='#515763',iron='#494137',oak='#503224'
+const pale=new Color(trim),dark=new Color('#926c4a'),sand=new Color(buff)
+
 export function meadowBuilding(ground){
-  const origin=[562.68,598.56]
-  const s=placed(ground.level(...origin),...origin,.104,0)
-  const {box,cyl,beam,block,gable}=s
-  const pi=Math.PI,D=[-1,1]
-  const ash='#d3b58c',trim='#eedaba',buff='#dfc499',base='#ac885f',shadow='#846648',sand='#c8875d'
-  const lead='#56535a',roof='#535867',pane='#34404c',iron='#4c463e',oak='#4e3221'
-  function masonry(shapes,z,depth,col,angle=0,x=0){
-    const geometry=new T.ExtrudeGeometry(shapes,{depth,curveSegments:6,bevelEnabled:false})
-    const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color:col}))
-    mesh.position.set(x,0,z)
-    mesh.rotation.y=angle
-    mesh.castShadow=mesh.receiveShadow=true
-    s.add(mesh)
-  }
-  function panel(x,y,w,h){
-    const p=new T.Shape()
-    p.moveTo(x,y);p.lineTo(x+w,y);p.lineTo(x+w,y+h);p.lineTo(x,y+h);p.closePath()
-    return p
-  }
-  function ogive(path,x,y,r,h){
-    path.quadraticCurveTo(x-r,y+h*.55,x,y+h)
-    path.quadraticCurveTo(x+r,y+h*.55,x+r,y)
-  }
-  // Each planar facade has its own recessed lights. Cut the window heads
-  // through its stone facing and keep the glass at the back of the reveal.
-  function face(x,z,a=0){
-    const c=Math.cos(a),t=Math.sin(a)
-    const X=(u,v)=>x+c*u+t*v,Z=(u,v)=>z-t*u+c*v
-    const B=(u,y,v,w,h,d,col)=>box(X(u,v),y,Z(u,v),w,h,d,col,a)
-    const L=(u,y,v,U,Y,V,w,col)=>beam(X(u,v),y,Z(u,v),X(U,V),Y,Z(U,V),w,col)
-    const R=(u,y,v,r,h,col)=>cyl(X(u,v),y,Z(u,v),r,r,h,col,8)
-    function arch(u,y,r,h,v,w,col){
-      for(const e of D){
-        let l=u+e*r,k=y
-        for(let i=1;i<=6;i++){
-          const q=i/6,m=u+e*r*(1-q*q),n=y+h*q*(1.1-.1*q)
-          L(l,k,v,m,n,v,w,col)
-          l=m;k=n
-        }
-      }
-    }
-    function light(wall,u,low,spring,r,rise,v=0,color=pane){
-      const h=spring-low,m=(spring+low)/2
-      if(wall){
-        const hole=new T.Path()
-        hole.moveTo(u-r,low);hole.lineTo(u-r,spring)
-        if(rise)ogive(hole,u,spring,r,rise)
-        else hole.lineTo(u+r,spring)
-        hole.lineTo(u+r,low);hole.closePath()
-        wall.holes.push(hole)
-        B(u,m+rise/2,v-.19,2*r+.05,h+rise+.06,.05,color)
-      }else{
-        B(u,m,v+.03,r*2,h,.08,color)
-        if(rise)for(let i=0;i<5;i++)B(u,spring+(i+.5)*rise/5,v+.03,2*r*(1-((i+.5)/5)**2),rise/5+.01,.08,color)
-      }
-      const glass=v+(wall?-.13:.09)
-      for(let j=1;j<h/.71;j++)B(u,low+j*.62,glass,2*r,.04,.05,'#a9a598')
-      if(r>.36)B(u,m,glass,.03,h,.048,iron)
-      for(const e of D){
-        B(u+e*(r+.042),m,v+.04,.083,h,.14,trim)
-        if(rise)B(u+e*(r+.032),spring,v+.07,.16,.11,.19,buff)
-      }
-      if(rise)arch(u,spring,r+.04,rise+.05,v+.07,.107,trim)
-      else B(u,spring+.045,v+.04,2*r+.2,.09,.17,buff)
-      B(u,low-.052,v+.07,2*r+.22,.11,.23,trim)
-    }
-    function cluster(wall,u,n,step,low,spring,rise,v=0){
-      for(let j=0;j<n;j++)light(wall,u+(j-(n-1)/2)*step,low,spring,step/2-.092,rise,v)
-    }
-    return {B,L,R,arch,light,cluster}
-  }
-  function pitched(x,z,w,d,y,h,across=false){
-    const half=(across?w:d)/2
-    for(const e of D){
-      box(x+(across?e*half/2:0),y+h/2,z+(across?0:e*half/2),across?d:w,.17,Math.hypot(half,h)+.19,roof,across?pi/2:0,0,e*Math.atan(h/half))
-      gable(x+(across?0:e*(w/2-.09)),y,z+(across?e*(d/2-.09):0),.18,h,half*2,buff,across?pi/2:0)
-    }
-    box(x,y+h,z,across?.17:w,.18,across?d:.17,base)
-  }
-  function balcony(f,u){
-    const {B,L}=f
-    B(u,4.65,.51,3.22,.19,1.14,shadow)
-    B(u,4.74,.53,3.28,.13,1.17,trim)
-    B(u,5.58,.53,3.26,.13,1.16,base)
-    B(u,5.64,1.04,3.32,.07,.23,trim)
-    for(let j=-1;j<=1;j++){
-      const x=u+j*1.36
-      L(x,4.13,.02,x,4.59,.95,.2,base)
-      B(x,4.45,.5,.27,.2,.98,buff)
-    }
-    for(let i=-2;i<=2;i++){
-      const x=u+i*.619
-      for(const d of D){
-        for(const k of D)L(x+d*.296,5.16,1.04,x,5.16+k*.34,1.04,.108,trim)
-        B(x+d*.296,5.16,1.04,.11,.75,.14,buff)
-      }
-    }
-    for(const e of D){
-      B(u+e*1.55,5.16,.53,.13,.76,1.09,buff)
-      B(u+e*1.55,5.18,1.06,.16,.8,.16,trim)
-    }
-  }
-  // The wings have a continuous slate pitch on the south. Single
-  // stair windows alternate with the pairs of projecting balconies.
-  const front=face(0,5.58),back=face(0,-5.58,pi)
-  for(const e of D){
-    const length=e<0?47.85:42.5,mid=e*(3.5+length/2)
-    block(mid,0,length,11.16)
-    box(mid,5.4,-.125,length,13.82,10.91,ash)
-    pitched(mid,0,length,11.51,12.31,5.92)
-    const bays=[7,12.62,16.55,20.46,26.16,30.04,33.94,39.62,44]
-    if(e<0)bays.push(48.4)
-    const panels=[]
-    for(const [j,d] of bays.entries()){
-      const u=d*e,lo=j?(d+bays[j-1])/2:3.5,hi=j+1<bays.length?(d+bays[j+1])/2:3.5+length
-      const wall=panel(e>0?lo:-hi,-1.48,hi-lo,13.79)
-      panels.push(wall)
-      const {B,L,arch,light,cluster}=front
-      const stair=j===2||j===5
-      if(stair){
-        cluster(wall,u,2,1.02,1.2,2.42,0)
-        cluster(wall,u,2,1.02,3.46,5.97,0)
-        B(u,4.55,.11,.21,3.42,.27,base)
-        cluster(wall,u,2,.97,7.44,8.92,.58)
-        arch(u,9.03,1.19,2.21,.03,.18,base)
-        arch(u,9.03,1.32,2.34,.13,.12,trim)
-        for(const k of D)B(u+k*1.2,4.49,.06,.15,9.06,.22,buff)
-        for(let k=-3;k<=3;k++)B(u+k*.29,6.81,.09,.163,.99,.21,base)
-        for(let k=0;k<8;k++){
-          const t=k*pi/4
-          s.ball(u+.17*Math.cos(t),10.1+.17*Math.sin(t),5.651,.115,.117,.046,iron)
-        }
-        s.ball(u,10.1,5.66,.15,.15,.043,pane)
-      }else if(j>=8){
-        cluster(wall,u,2,1.05,2.08,4.11,.59)
-        cluster(wall,u,2,1.05,5.41,7,.76)
-        cluster(wall,u,3,.97,9.41,10.81,.68)
-      }else{
-        cluster(wall,u,2,1.27,2.07,4.2,0)
-        cluster(wall,u,2,1.26,5.17,6.96,.81)
-        const singles=(e<0?j%3===0:j%3===1)
-        for(const k of D){
-          const x=u+k*.63
-          arch(x,6.94,.621,1.05,.14,.138,base)
-          arch(x,6.94,.714,1.22,.16,.096,trim)
-          for(let m=-2;m<=2;m++)L(x+.2*m,2.08,-.08,x+.2*m,4.18,-.08,.032,iron)
-          for(let m=0;m<3;m++)for(const b of D)L(x-b*.47,2.08+m*.69,-.07,x+b*.47,2.76+m*.69,-.07,.027,iron)
-          if(singles)light(wall,u+k*1.13,9.41,10.84,.374,.62)
-        }
-        if(!singles)cluster(wall,u,3,1.03,9.41,10.81,.63)
-        balcony(front,u)
-        if(j===1||j===4)cluster(wall,u,2,1.35,.014,.54,.21)
-      }
-      // Three shades of stone run through the spandrels. Leave the
-      // staircase lights, which fall halfway between floors, clear.
-      if(!stair){
-        for(const [y,h,col] of [[2.03,.13,trim],[9.31,.15,trim]])B(e*(lo+hi)/2,y,.036,hi-lo,h,.097,col)
-        const span=1.55
-        const left=j===1||j===4?1.35:0
-        if(left){
-          B(e*(lo+d-left)/2,.98,.005,d-left-lo,2.01,.026,base)
-          B(e*(hi+d+left)/2,.98,.005,hi-d-left,2.01,.026,base)
-          B(u,1.45,.005,left*2,1.01,.026,base)
-        }else B(e*(lo+hi)/2,.98,.005,hi-lo,2.01,.026,base)
-        for(const [y,h,col] of [[3.59,.33,base],[4.73,.16,base],[6.78,.23,sand],[10.7,.2,base]]){
-          const r=y===10.7?span:1.29
-          B(e*(lo+d-r)/2,y,.018,d-r-lo,h,.06,col)
-          B(e*(hi+d+r)/2,y,.018,hi-d-r,h,.06,col)
-        }
-      }
-    }
-    masonry(panels,5.33,.25,ash)
-    front.B(mid,12.38,.073,length,.26,.46,trim)
-    front.B(mid,12.23,.17,length,.071,.4,shadow)
-    for(let i=0;i<length/.83;i++){
-      const u=mid-length/2+.21+i*.83
-      front.B(u,12.05,.137,.23,.31,.39,base)
-      front.B(u,12.15,.185,.3,.15,.45,buff)
-    }
-    for(const y of [3.95,8.58])back.B(-mid,y,.05,length,.19,.34,base)
-    // Chaplains' Quad, Earth 174° and 148° at (562,590). Stair doors
-    // occupy the narrow valleys and carry small slate dormers above.
-    const rear=e<0?[6.61,12.36,20.45,26.22,34.03,39.67,47.31]:[8.41,14.07,21.97,27.66,35.61,41.42]
-    for(const d of e<0?[16.4,30.12,43.51]:[4.94,18.02,31.63]){
-      const u=-e*d,g=back
-      g.B(u,1.3,.052,1.77,2.68,.14,oak)
-      for(const k of D){
-        g.B(u+k*.905,1.32,.12,.152,2.73,.36,trim)
-        g.B(u+k*.393,1.39,.14,.641,2.36,.07,'#624631')
-      }
-      g.arch(u,2.62,.924,1.12,.16,.162,trim)
-      g.B(u,2.65,.136,1.86,.154,.26,base)
-      for(let i=0;i<6;i++)g.B(u,2.73+i*.152,.056,1.69*(1-(i/6)**2),.155,.14,pane)
-      for(const y of [4.15,7.96])g.light(null,u,y,y+2.03,.46,.7,.26)
-      box(-u,12.83,-3.98,2.05,1.77,2.98,lead)
-      pitched(-u,-3.97,2.2,3.31,13.7,3.39,true)
-      g.cluster(null,u,3,.62,12.02,13.71,0,.13)
-    }
-    for(const [i,d] of rear.entries()){
-      const x=d*e,u=-x,g=back
-      for(const y of [1.04,5.13,9.26])g.cluster(null,u,2,.985,y,y+1.62,.63)
-      const k=e*(i%2===0?1:-1)
-      const side=u+k*1.99
-      for(const y of [1.04,5.13,9.26])g.light(null,side,y,y+1.59,.343,.61)
-      g.light(null,side,12.21,13.07,.176,.37)
-      g.B(side,12.02,.14,.73,.19,.54,base)
-      box(x,12.24,-3.18,5.15,.84,4.84,ash)
-      pitched(x,-3.17,5.44,5.27,12.64,5.67,true)
-      g.cluster(null,u,2,1.06,12.84,14.48,.81,.28)
-      for(const r of D)g.L(u+r*2.78,12.5,.32,u,18.41,.32,.19,trim)
-      for(const y of [15.63,16.6])g.B(u,y,.25,5.44*(18.31-y)/5.67,.18,.13,base)
-      g.B(u,12.61,.23,2.26,.16,.48,base)
-    }
-    // Seven dormers west, six east. The taller rear gables face
-    // Chaplains' Quad and interlock with the main ridge.
-    const dormers=e<0?[7,12.62,20.46,26.16,33.94,39.62,47.15]:[8.4,14.05,22.1,27.82,35.67,41.53]
-    for(const u of dormers){
-      const X=e*u
-      box(X,13.06,3.54,2.84,1.66,3.77,buff)
-      pitched(X,3.56,3.12,3.97,13.86,2.58,true)
-      const f=face(X,5.54)
-      f.cluster(null,0,2,1.04,12.68,13.97,.64)
-      for(const k of D)f.L(k*1.62,13.8,.13,0,16.52,.13,.134,trim)
-      s.ball(X,15.24,5.618,.225,.229,.041,shadow)
-      s.ball(X,15.24,5.657,.167,.171,.052,trim)
-    }
-    const chimneys=e<0?[9.8,23.29,36.77]:[11.31,24.84,38.52]
-    for(const d of chimneys){
-      const x=e*d
-      box(x,16.4,1.78,1.22,5.91,1.97,ash)
-      for(const y of [18.97,19.35])box(x,y,1.78,1.48,.18,2.21,base)
-      for(const k of D)box(x,19.59,1.78+k*.44,.66,.31,.66,shadow)
-      for(const k of D){
-        box(x,15.28,k*2.83,.264,.29,8.41,base,0,0,k*.815)
-        box(x,15.46,k*2.83,.31,.13,8.44,trim,0,0,k*.815)
-      }
-    }
-    for(const d of [chimneys[0],chimneys[2]]){
-      const x=e*d
-      cyl(x,6,5.86,.075,.075,12.3,iron,8)
-      cyl(x,11.96,5.86,.23,.118,.31,lead,8)
-      for(const y of [1.03,4.74,9.27])cyl(x,y,5.86,.109,.109,.123,iron,8)
-    }
-    const end=face(e*(length+3.5),0,e*pi/2)
-    for(const y of [2.03,3.58,6.81,9.3,10.74,12.3])end.B(0,y,.05,10.66,.17,.22,y===6.81?sand:base)
-    end.cluster(null,.04,2,1.1,13.56,15.03,.9,.12)
-    end.cluster(null,0,3,.92,6.15,7.98,.81,.17)
-    for(const k of D)end.light(null,k*1.63,1.2,2.94,.48,.69,.08)
-  }
-  // A single vaulted passage runs right through the narrow tower.
-  // Recess each order of the portal behind the next, at both mouths.
-  for(const e of D)block(e*2.56,0,1.88,11.14)
-  const archway=new T.Shape()
-  archway.moveTo(-3.5,-1.5)
-  archway.lineTo(-1.62,-1.5);archway.lineTo(-1.62,2.91)
-  ogive(archway,0,2.91,1.62,2.57)
-  archway.lineTo(1.62,-1.5);archway.lineTo(3.5,-1.5)
-  archway.lineTo(3.5,18.6);archway.lineTo(-3.5,18.6);archway.closePath()
-  masonry(archway,-5.58,11.16,buff)
-  for(const z of [-4,-1.33,1.33,4]){
-    const f=face(0,z)
-    for(const e of D){
-      f.R(1.62*e,1.46,0,.11,2.94,base)
-      f.B(e*1.61,2.91,0,.35,.18,.36,trim)
-    }
-    f.arch(0,2.91,1.62,2.57,0,.15,trim)
-  }
-  // The folded oak leaves lie against the passage, leaving the route clear.
-  for(const e of D){
-    box(e*1.471,1.46,2.54,.13,3.02,1.64,oak)
-    for(let j=0;j<8;j++)box(e*1.397,1.46,1.85+j*.198,.042,3,.183,'#5d402b')
-    for(const y of [.38,1.63,2.71])box(e*1.354,y,2.53,.054,.112,1.59,iron)
-    box(e*1.514,1.46,3.48,.26,3.09,.18,oak)
-  }
-  box(0,3.1,3.48,3.15,.21,.19,oak)
-  for(let j=-6;j<=6;j++){
-    const y=2.23*Math.sqrt(1-Math.abs(j/7))
-    box(j*.224,3.15+y/2,3.48,.052,y,.08,iron)
-  }
-  // Canted sides, paired lancets on each floor and a deep corbel
-  // distinguish the one oriel over the gate from the shallow balconies.
-  for(const [y,w,d] of [[7.52,1.08,.61],[7.72,1.68,.96],[7.92,2.24,1.17],[8.12,2.86,1.39],[8.32,3.19,1.54]]){
-    box(0,y,5.58+d/2,w,.2,d,base)
-    box(0,y+.083,5.58+d/2,w+.09,.061,d+.1,trim)
-  }
-  const bay=face(0,7.13)
-  box(0,11.68,6.35,2.22,6.6,1.55,buff)
-  bay.cluster(null,0,2,.85,9.4,11.04,.52)
-  bay.cluster(null,0,2,.85,12.56,13.91,.56)
-  for(const e of D){
-    const a=e*pi/3,X=e*1.48,Z=6.43
-    box(X-e*.25,11.68,Z-.144,1.62,6.6,.58,buff,a)
-    const side=face(X,Z,a)
-    side.light(null,0,9.4,11.04,.326,.52)
-    side.light(null,0,12.56,13.91,.326,.56)
-    for(const [y,h] of [[8.48,.16],[9.27,.18],[11.98,.17],[12.44,.15],[14.96,.22]]){
-      side.B(0,y,.04,1.73,h,.21,trim)
-      side.B(0,y-.103,.053,1.7,.055,.18,base)
-    }
-    for(const x of [1.06,1.87])front.R(e*x,11.71,x>1.2?.18:1.55,.095,6.58,trim)
-  }
-  for(const y of [8.48,9.27,11.98,12.44,14.96]){
-    bay.B(0,y,.04,2.26,.16,.21,trim)
-    bay.B(0,y-.102,.05,2.27,.059,.18,base)
-  }
-  cyl(0,15.36,5.58,1.07,1.88,.65,lead,6,0,0,pi/6)
-  for(const f of [front,back]){
-    const {B,L,R,arch,light,cluster}=f
-    for(const e of D){
-      for(let i=0;i<4;i++){
-        const u=e*(1.65+i*.218),v=.041+i*.153
-        R(u,1.43,v,.122,2.99,i%2?trim:ash)
-        for(const y of [.35,.53,2.76,2.92])R(u,y,v,.175,.14,y<1?base:trim)
-        if(e<0){
-          arch(0,2.95,-u,2.58+i*.25,v,.208,i%2?trim:ash)
-          arch(0,2.95,-u+.083,2.61+i*.25,v+.076,.052,shadow)
-        }
-      }
-      for(const y of [3.59,4.73])B(e*2.89,y,.01,1.2,.14,.09,base)
-    }
-    for(const [y,h,col] of [[6.78,.23,sand],[9.31,.15,trim],[10.7,.2,base],[13.77,.22,sand],[16.11,.2,base],[17.36,.17,sand],[18.55,.17,base]]){
-      B(0,y,.021,7,h,.08,col)
-    }
-    // Deep hood and a blind centre light behind the oriel roof.
-    for(let j=-2;j<=2;j++){
-      const u=j*.95
-      light(null,u,16.2,17.43,.376,.53,.12,j?pane:base)
-      arch(u,17.46,.428,.73,.22,.092,base)
-      arch(u,17.46,.465,.84,.27,.069,trim)
-    }
-    if(f===back){
-      for(const y of [7.49,12.55])for(const k of D)light(null,k*1.22,y,y+1.52,.36,.61,.14)
-      light(null,0,9.64,11.04,.52,.62,.15)
-      for(const k of D)L(k*1.24,8.99,.32,k*.18,9.51,.28,.16,base)
-    }
-    B(0,18.82,.093,7.26,.26,.61,trim)
-    for(let j=-5;j<=5;j++)B(j*.645,18.58,.163,.19,.36,.34,base)
-    // Open arcade and crow steps stand clear of the receding roof.
-    for(let i=-5;i<=5;i++){
-      const u=i*.48
-      B(u-.24,19.39,.14,.115,.98,.47,trim)
-      arch(u,19.53,.24,.36,.33,.082,buff)
-      L(u-.246,19.72,.34,u,20.05,.34,.083,trim)
-      L(u+.246,19.72,.34,u,20.05,.34,.083,trim)
-    }
-    B(2.64,19.39,.14,.115,.98,.47,trim)
-    for(const e of D)B(e*3.12,19.52,.09,.92,1.38,.5,buff)
-    B(0,20.03,.09,7.44,.18,.72,trim)
-    B(0,20.23,.035,6.45,.25,.53,ash)
-    for(const e of D){
-      for(let j=0;j<5;j++){
-        const u=e*(.29+j*.54),y=26.46-j*1.09
-        B(u,y-.59,.04,.233,1.28,.45,buff)
-        B(u-e*.267,y,.04,.82,.17,.54,trim)
-        B(u-e*.267,y+.117,.03,.85,.08,.61,base)
-      }
-      B(e*2.835,20.65,.039,.22,1.03,.46,buff)
-    }
-    cluster(null,0,2,.57,20.55,21.85,.37,.18)
-    arch(0,21.98,.835,1.08,.28,.138,trim)
-    arch(0,21.98,1.03,1.38,.28,.118,base)
-    arch(0,21.98,1.117,1.47,.32,.1,trim)
-  }
-  // Recess the ridge between the two screens so the sky shows through
-  // the narrow slots in the steps from the meadow.
-  box(0,19.4,0,6.7,1.78,9.21,buff)
-  pitched(0,0,6.66,9.37,20.23,4.88,true)
-  for(const e of D){
-    for(let i=0;i<5;i++){
-      box(0,20.835+1.09*i,e*5.1,4.65-i*1.08,1.09,1.04,buff)
-    }
-    box(0,25.73,e*5.1,.69,.22,1.04,trim)
-  }
-  for(const e of D){
-    const side=face(e*3.5,0,e*pi/2)
-    for(const y of [17.34,18.77])side.B(0,y,0,11.18,.21,.27,base)
-    for(const x of [-3.67,0,3.67])side.light(null,x,16.2,17.32,.33,.56,.17)
-  }
-  const stair=face(4.55,5.58)
-  stair.light(null,0,1.19,2.34,.46,0,.1)
-  stair.light(null,0,3.42,5.23,.412,.71,.1)
-  stair.light(null,0,7.38,9.18,.412,.71,.15)
-
+  buildMeadow(face(ground.level(562.68,598.56),562.68,598.56,.104))
   serviceCourt(ground)
+}
+export function meadowRanges(){buildMeadow(site(0,0,562.68,598.56,-.104))}
+
+function buildMeadow(s){
+  for(const e of sides){
+    const w=e<0?47.85:42.5,mid=e*(3.5+w/2)
+    const g=range(face(s,mid,0),'meadow/'+(e<0?'west':'east'),w,11.16,12.31,meadowSource,
+      {wall:meadowStone,courses:{front:stripes,left:stripes,right:stripes},base:-1.5,roof:slate,rise:5.92,ends:[],
+        inferred:'West end mirrored, courtyard details and upper glazing divisions'})
+    south(g.front,e,mid)
+    north(g.rear,e,mid)
+    meadowReturn(e<0?g.left:g.right,e)
+  }
+  gateway(s)
+}
+
+function band(f,y,h,col,d=.101){
+  f.course({y,height:h,z:d*.31,depth:d,material:col})
+}
+function corbels(f,w,y){
+  const n=Math.round(w/.814)
+  f.box(0,y,.065,w+.08,.194,.445,trim)
+  f.box(0,y-.127,.136,w,.076,.331,base)
+  for(let i=0;i<n;i++){
+    const x=((i+.5)/n-.5)*w
+    f.box(x,y-.278,.11,.187,.322,.335,base)
+    f.box(x,y-.186,.121,.268,.119,.372,buff)
+  }
+}
+function pipe(f,x){
+  f.cyl(x,6.061,.204,.067,.073,12.34,iron,8)
+  f.cyl(x,11.918,.204,.217,.09,.289,iron,8)
+  for(const y of [.974,4.684,9.279])f.box(x,y,.126,.199,.114,.298,iron)
+}
+
+// Two panels with eight pierced lozenges and smaller perforations over
+// three brackets. Keep the underside visible from the gravel walk.
+function balcony(f,x){
+  const s=face(f,x,0),q=mouldings(s),{plane,bevel}=stoneTrace(q)
+  s.box(0,4.637,.524,3.266,.219,1.124,base)
+  s.box(0,4.747,.541,3.327,.119,1.178,trim)
+  s.box(0,5.618,1.051,3.332,.12,.229,base)
+  for(const k of sides){
+    s.box(k*1.528,5.177,.546,.165,.839,1.046,meadowStone)
+    s.box(k*1.528,5.617,.549,.229,.121,1.117,base)
+  }
+  const holes=[]
+  for(const k of sides){
+    const a=.747*k
+    for(const j of sides)for(const m of sides){
+      const u=a+j*.314,v=5.182+m*.177
+      holes.push([[u-.179,v],[u,v+.141],[u+.179,v],[u,v-.141]])
+    }
+    for(const u of [a-.602,a,a+.602])holes.push([[u-.071,5.182],[u,5.277],[u+.071,5.182],[u,5.087]])
+  }
+  const panel=[[-1.46,4.791],[-1.46,5.572],[1.46,5.572],[1.46,4.791]]
+  for(const z of [.972,1.126])plane(pale,z,panel,holes)
+  for(const cut of holes)bevel(dark,cut,1.126,cut,.972)
+  for(const j of [-1,0,1]){
+    const u=j*1.34
+    const profile=[[3.865,.014],[4.011,.239],[4.271,.491],[4.394,.857],[4.514,1.026],[4.544,0]]
+    const cheek=k=>profile.map(([y,z])=>[u+.117*k,y,z])
+    for(const k of sides){
+      const p=cheek(k)
+      for(let i=1;i<5;i++)q(sand,p[5],p[i-1],p[i])
+    }
+    const a=cheek(-1),b=cheek(1)
+    for(let i=1;i<6;i++)q(dark,a[i-1],a[i],b[i],b[i-1])
+  }
+}
+
+function chimney(f,x){
+  const s=face(f,x,-3.8)
+  s.box(0,16.55,0,1.201,5.53,1.91,meadowStone)
+  for(const y of [18.94,19.239])s.box(0,y,0,1.354,.135,2.082,base)
+  for(const k of sides)for(const j of [-1,0,1])s.cyl(k*.31,19.431,j*.617,.204,.248,.376,buff,8)
+  for(const k of sides)s.box(0,15.311,-1.78+k*2.79,.274,.196,8.29,base,0,0,k*.815)
+}
+
+function south(f,e,mid){
+  const west=e<0
+  const X=d=>e*d-mid
+  const centres=[7,12.62,16.55,20.46,26.16,30.04]
+  if(west)centres.push(33.94,39.62,43.45,47.68)
+  const courses=[[.935,1.95,base,.059],[1.955,.127,trim,.234],[4.73,.156,base],[9.26,.157,trim,.212]]
+  for(const args of courses)band(f,...args)
+  corbels(f,f.w,12.308)
+  for(const [i,d] of centres.entries()){
+    const x=X(d)
+    if(i%3===2){
+      meadowLight(f,'stair-'+i,x,'stair')
+      continue
+    }
+    meadowLight(f,'ground-'+i,x,'ground')
+    meadowLight(f,'balcony-'+i,x,'balcony')
+    meadowLight(f,'attic-'+i,x,i%3===1?'singles':'triple')
+    balcony(f,x)
+    if(i===1||i===4)for(const k of sides)f.opening({id:'cellar-'+i+'-'+k,
+      x:x+k*.647,y:.49,width:1.03,height:.74,kind:'segmental',rise:.186,lights:1,rows:2,bars:0})
+    else f.box(x,.678,.058,.392,.28,.062,iron)
+  }
+  // Narrow staircase jamb by the gate, seen on the east side.
+  if(!west)for(const [i,y] of [1.73,4.599,8.64].entries()){
+    f.opening({id:'gate-stair-'+i,x:X(4.511),y,width:.846,height:i?2.389:1.211,
+      kind:i?'pointed':'square',rise:i?.618:0,lights:1,bars:0,rows:4})
+  }
+  for(const d of [9.792,23.341,west?36.763:38.622]){
+    pipe(f,X(d))
+    chimney(f,X(d))
+  }
+  for(const [i,d] of centres.entries())if(i%3!==2)meadowDormer(f,'dormer-'+i,X(d))
+  if(!west){
+    // The interrupted oriel follows the second stair. The last bay
+    // has a single middle light, with three above it.
+    eastOriel(f,X(34.862))
+    meadowLight(f,'outer-attic',X(41.22),'triple')
+    f.opening({id:'outer-single',x:X(41.22),y:6.511,width:1.211,height:2.63,
+      kind:'pointed',rise:.815,lights:1,bars:0,rows:4})
+    surround(f,X(41.22),7.011,7.011,.651,.898,true,.046,.161)
+    f.opening({id:'under-bay',x:X(35.65),y:2.801,width:.456,height:1.462,
+      kind:'pointed',rise:.436,lights:1,bars:0,rows:3})
+    for(const k of sides)for(const j of sides){
+      const x=X(34.862+k*2.483+j*.448)
+      f.opening({id:'foot-'+k+'-'+j,x,y:2.976,width:.751,height:1.966,
+        kind:'pointed',rise:.607,lights:1,rows:3,bars:0})
+    }
+  }
+}
+
+// Earth 174° / 148° at (562,590). The cross roofs return into the long
+// pitch. Stair doors occupy the valleys, with the lower dormers above.
+function north(f,e,mid){
+  const west=e<0
+  for(const y of [.651,3.95,8.58,12.273])band(f,y,.173,base,.336)
+  const bays=west?[6.61,12.36,20.45,26.22,34.03,39.67,47.31]:[8.41,14.07,21.97,27.66,35.61,41.42]
+  const doors=west?[16.4,30.12,43.51]:[4.94,18.02,31.63]
+  for(const [i,d] of doors.entries()){
+    const x=mid-e*d
+    f.door({id:'entry-'+i,x,width:1.739,height:2.478,paired:true,kind:'boarded'})
+    f.opening({id:'fan-'+i,x,y:3.109,width:1.736,height:.967,kind:'pointed',rise:.858,lights:1,rows:1,bars:0})
+    surround(f,x,.101,2.71,.942,1.03)
+    for(const y of [5.66,9.946])f.opening({id:'landing-'+i+'-'+y,x,y,width:.948,height:2.52,
+      kind:'pointed',rise:.703,lights:1,bars:0,rows:4})
+    const attic=crossGable(f,'valley-'+i,{x,width:2.296,eaves:13.63,rise:3.178,depth:3.68,
+      wall:meadowStone,cover:slate,base:12.31})
+    attic.opening({id:'lights',x:0,y:13.178,width:1.824,height:1.423,kind:'square',lights:3,bars:0,rows:3})
+  }
+  for(const [i,d] of bays.entries()){
+    const x=mid-e*d
+    for(const [j,y] of [1.04,5.13,9.26].entries()){
+      f.opening({id:'pair-'+i+'-'+j,x,y:y+1.13,width:1.983,height:2.26,kind:'pointed',rise:.634,lights:2,rows:4,bars:0})
+      const a=x+e*(i%2?-1.99:1.99)
+      if(Math.abs(a)<f.w/2-.45&&doors.every(u=>Math.abs(a-mid+u*e)>1.344)){
+        f.opening({id:'single-'+i+'-'+j,x:a,y:y+1.102,width:.686,height:2.204,kind:'pointed',rise:.613,lights:1,rows:4,bars:0})
+      }
+    }
+    const g=crossGable(f,'gable-'+i,{x,width:5.384,eaves:12.64,rise:5.67,depth:5.53,
+      wall:meadowStone,cover:slate,base:12.31,z:.181})
+    for(const k of sides)g.opening({id:'attic-'+k,x:k*.526,y:14.054,width:.943,height:2.393,
+      kind:'pointed',rise:.779,lights:1,bars:0,rows:4})
+    for(const y of [12.588,15.58,16.616])g.box(0,y,.062,5.38*(18.31-y)/5.67,.139,.212,base)
+    g.cyl(0,16.121,.079,.231,.231,.134,base,12,0,pi/2)
+  }
+}
+
+function gateway(s){
+  const g=gateHost(s)
+  for(const k of sides){
+    s.block(k*2.56,0,1.88,11.16)
+    s.box(k*2.56,2.06,0,1.88,7.12,11.16,meadowStone)
+  }
+  vault(g.front,0,2.91,1.62,2.57,5.62,11.16,true)
+  for(const z of [-4,-1.33,1.33,4]){
+    const f=face(s,0,z)
+    for(const k of sides)shaft(f,k*1.62,0,2.91,0,.093)
+    surround(f,0,2.91,2.91,1.62,2.57,true)
+  }
+  for(const k of sides){
+    s.box(k*1.471,1.46,2.54,.13,3.02,1.64,oak)
+    for(let j=0;j<8;j++)s.box(k*1.397,1.46,1.85+j*.198,.042,3,.183,j%2?'#5d402b':oak)
+    for(const y of [.38,1.63,2.71])s.box(k*1.354,y,2.53,.054,.112,1.59,iron)
+    s.box(k*1.514,1.46,3.48,.26,3.09,.18,oak)
+  }
+  s.box(0,3.1,3.48,3.15,.21,.19,oak)
+  for(let j=-6;j<=6;j++){
+    const h=2.23*Math.sqrt(1-Math.abs(j/7))
+    s.box(j*.224,3.15+h/2,3.48,.052,h,.08,iron)
+  }
+  for(const f of [g.front,g.rear]){
+    f.part('portal',{kind:'passage',x:0,y:2.733,width:3.24,height:5.48})
+    const q=mouldings(f)
+    for(let i=0;i<4;i++){
+      const r=1.664+i*.214,z=.04+i*.132
+      for(const k of sides)shaft(f,k*r,0,2.941,z,.117)
+      const path=archPath(0,2.942,r,2.563+i*.251,true,12)
+      section(path,[[-.106,z-.1],[-.101,z+.065],[0,z+.125],[.081,z+.084],[.109,z-.091]],
+        (...points)=>q(i%2?pale:sand,...points))
+    }
+    for(const k of sides)for(const y of [3.59,4.73])f.box(k*2.91,y,.017,1.18,.17,.09,base)
+    for(const [y,h,col] of [[9.31,.15,trim],[16.11,.2,base]])band(f,y,h,col)
+    for(let j=-2;j<=2;j++){
+      const x=j*.986
+      f.opening({id:'gallery-'+j,x,y:17.29,width:.807,height:2.096,kind:'pointed',rise:.605,lights:1,rows:3,bars:0,blind:!j})
+      surround(f,x,17.733,17.733,.433,.679,true,.015,.091)
+    }
+    corbels(f,7,18.62)
+  }
+  for(const f of [g.left,g.right]){
+    band(f,18.568,.17,base,.244)
+    for(const x of [-3.67,0,3.67])f.opening({id:'side-'+x,x,y:17.114,width:.724,height:1.734,
+      kind:'pointed',rise:.546,lights:1,bars:0,rows:3})
+  }
+  for(const y of [7.49,12.55])for(const k of sides)g.rear.opening({id:'pair-'+y+'-'+k,x:k*1.22,
+    y:y+1.076,width:.812,height:2.151,kind:'pointed',rise:.608,lights:1,rows:3,bars:0})
+  g.rear.opening({id:'landing',x:0,y:10.635,width:1.104,height:2.02,kind:'pointed',rise:.635,lights:1,rows:3,bars:0})
+  crown(g)
+  meadowBay(g.front)
 }
 
 // The stables and school plots precede the Memorial Garden. Insall,
@@ -464,7 +314,8 @@ function serviceCourt(ground){
   // of the track to the barn. Door divisions are conjectural.
   yardHouse(516,686,500.5,663,4.65,4.07,6,true)
   yardHouse(521.8,698,516,686,4.57,4.23,3,true)
-  yardHouse(413,574,425,572,7,7.81,3)
+  // Shallow lodge abutting the south pavilion return. Keep its yard frontage.
+  yardHouse(413,574,425,572,2.55,7.81,3)
   yardHouse(425,572,444,581,4.6,5.27,4,true)
   yardHouse(443,585,462,591,6,5.52,4,true)
   yardWall(413,574,414,585,2.58,.48,base)
@@ -515,7 +366,7 @@ function serviceCourt(ground){
   yardWall(599.4,581.4,600.4,589.6,2.71,.59,base)
   // Kitchen, scullery and the three gables at the west end of
   // Meadow Building. Earth at (492,590), EA roof peaks 12–14 m.
-  const k=placed(ground.level(503,580),503,580,.078,0)
+  const k=face(ground.level(503,580),503,580,.078)
   const {box,block,beam}=k
   function lights(x,y,z,n,a){
     const c=Math.cos(a),t=Math.sin(a)
