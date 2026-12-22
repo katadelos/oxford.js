@@ -104,7 +104,7 @@ export function drayModel(scene){
     crowd.seated(p,root.matrix,seat,hands)
     inverse.copy(root.matrix).invert()
     for(let i=0;i<2;i++){
-      // Each cheek strap belongs to the nodding head joint (tradeCart).
+      // Each cheek strap belongs to the nodding head joint (draughtHorse).
       point.set(.54,1.56,-sides[i]*.34).applyMatrix4(horse.head)
         .applyMatrix4(horse.group.matrix).applyMatrix4(inverse)
       hand.copy(hands[i].point).applyMatrix4(inverse)

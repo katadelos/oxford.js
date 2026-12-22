@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {tradeCart,cabTypes,driverSeat} from './cart.js'
+import {stable,dapples} from './coats.js'
+import {tradeCart,cabTypes,driverSeat,draughtHorse,horseTail} from './cart.js'
 import {character,carrier,coachman} from './people/palette.js'
 import {driving,waiting,palm,forearm} from './people/rig.js'
 import {legs as limbs,stepHorse,stride,shoeJoint,jointCount} from './horse.js'
@@ -44,7 +45,7 @@ function carrierRound(p){
 
 // Retain the same instance batches as the pedestrians and their moving
 // shadows. Only the joint transforms change between frames.
-function model(batches,legs,colour,coat,kind){
+function model(batches,build,legs,horse){
   const pieces=[],surfaces=new Map()
   let joint=0
   const axis=new T.Vector3(0,1,0),q=new T.Quaternion()
@@ -56,21 +57,27 @@ function model(batches,legs,colour,coat,kind){
   // Join curved coachwork by moving part. Each wheel pair or body uses
   // one instanced draw regardless of the number of trim pieces or colours.
   function surface(geometry,tint){
-    if(legs[joint]||joint>shoeJoint)return
-    if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[]})
-    const {vertices,normals,indices,colours}=surfaces.get(joint)
+    const mottled=horse?.dapple&&joint!==10&&tint===horse.coat
+    if((legs?.[joint]&&!mottled)||joint>shoeJoint)return
+    if(!surfaces.has(joint))surfaces.set(joint,{vertices:[],normals:[],indices:[],colours:[],uv:[]})
+    const {vertices,normals,indices,colours,uv}=surfaces.get(joint)
     const start=vertices.length/3,{position,normal,color}=geometry.attributes
-    const c=new T.Color(joint>=2&&joint<=8&&joint%2===0?0xffffff:tint)
+    const c=new T.Color((joint>=2&&joint<=9&&!mottled)||joint===12?0xffffff:tint)
     for(let i=0;i<position.count;i++){
       vertices.push(position.getX(i),position.getY(i),position.getZ(i))
+      if(mottled){
+        const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+        uv.push((x-1.8+.38*z)/2.56,(y-.4)/1.92)
+      }else if(horse?.dapple&&joint===0)uv.push(0,0)
       normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
-      const tone=color?.getX(i)??1
+      let tone=color?.getX(i)??1
+      if(joint>=3&&joint<=9&&joint%2)tone*=1-.94*T.MathUtils.smoothstep(position.getY(i),.45,.52)
       colours.push(c.r*tone,c.g*tone,c.b*tone)
     }
     const index=geometry.index
     for(let i=0;i<(index?.count??position.count);i++)indices.push(start+(index?index.getX(i):i))
   }
-  tradeCart({
+  build({
     surface,
     box(x,y,z,w,h,d,tint,ry=0,rz=0,rx=0){
       q.setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))
@@ -86,23 +93,31 @@ function model(batches,legs,colour,coat,kind){
       q.setFromUnitVectors(axis,dir.normalize())
       shape(3,(x+u)/2,(y+v)/2,(z+w)/2,size,l,size,tint)
     }
-  },i=>joint=i,colour,coat,!kind,kind)
-  const white=new T.Color(),hide=new T.Color(coat)
-  for(const [joint,{vertices,normals,indices,colours}] of surfaces){
+  },i=>joint=i)
+  const white=new T.Color()
+  for(const [joint,{vertices,normals,indices,colours,uv}] of surfaces){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.setIndex(indices)
     const batch={geometry}
+    if(uv.length){
+      geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      batch.material=horse.material
+    }
     batches.push(batch)
-    if(joint>=2&&joint<=9||joint>=shoeJoint)legs[joint]=batch
+    if((joint>=2&&joint<=9&&!uv.length)||joint>=shoeJoint)legs[joint]=batch
     else pieces.push({batch,colour:white,joint,size:1})
   }
-  // The four kinds of vehicle use the same animated legs. The upper
-  // joints take the coat colour per horse, the shins and hooves are fixed.
-  for(let joint=2;joint<=9;joint++)
-    pieces.push({batch:legs[joint],colour:joint%2?white:hide,joint,size:1})
+  if(!legs)return pieces
+  // Plain upper legs and all cannons share meshes across coat colours.
+  for(const [i] of limbs.entries()){
+    const joint=2+i*2
+    if(!horse.dapple)pieces.push({batch:legs[joint],colour:new T.Color(horse.coat),joint,size:1})
+    const shade=horse.socks?.[i]?'#e3dac6':horse.shade
+    pieces.push({batch:legs[joint+1],colour:new T.Color(shade),joint:joint+1,size:1})
+  }
   // Four independent ankles, one shoe mesh across the entire street.
   for(const [i,limb] of limbs.entries()){
     const matrix=new T.Matrix4().makeTranslation(limb.ankle-limbs[0].ankle,0,limb.z-limbs[0].z)
@@ -189,16 +204,27 @@ function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver){
 
 export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   const legs=[],seatDriver=drivers(crowd,batches[3])
-  const freight=model(batches,legs,'#294539','#683f29')
+  const vehicle=(paint,kind)=>model(batches,(s,joint)=>tradeCart(s,joint,paint,kind))
+  const freight=vehicle('#294539')
   const models={
-    hansom:model(batches,legs,'#1b3436','#683f29','hansom'),
-    victoria:model(batches,legs,'#6c2327','#342727','victoria'),
-    brougham:model(batches,legs,'#243952','#936444','brougham')
+    hansom:vehicle('#1b3436','hansom'),
+    victoria:vehicle('#6c2327','victoria'),
+    brougham:vehicle('#243952','brougham')
   }
+  const horses=new Map()
+  for(const coat of new Set(stable)){
+    const horse={...coat}
+    if(horse.dapple)horse.material=new T.MeshLambertMaterial({vertexColors:true,map:dapples()})
+    horses.set(coat,model(batches,(s,joint)=>draughtHorse(s,joint,horse),legs,horse))
+  }
+  const tails=[false,true].map(short=>model(batches,(s,joint)=>horseTail(s,joint,'#ffffff',short))[0])
   const types=Object.keys(cabTypes)
   const carts=[]
   function add(cart){
     const id=carts.length
+    const coat=stable[id%stable.length]
+    const tail=tails[cart.kind&&cart.kind!=='hansom'?1:0]
+    cart.pieces=(cart.kind?models[cart.kind]:freight).concat(horses.get(coat),{...tail,colour:new T.Color(coat.mane)})
     cart.driver=character(id,cart.kind?coachman:carrier)
     cart.driver.clip=driving
     cart.driver.rest=waiting
@@ -219,8 +245,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     kinds.forEach((kind,i)=>{
       const {x,z,heading}=drive.at(i*spacing)
       const route=path([[x,z],[x+8*Math.sin(heading),z+8*Math.cos(heading)]])
-      const pieces=models[kind]
-      add({name,route,kind,pieces,parked:true,start:0,travel:0,speed:0,pace:0})
+      add({name,route,kind,parked:true,start:0,travel:0,speed:0,pace:0})
     })
   }
   // Broad Street photographs show a file of cabs beside the shelter.
@@ -249,10 +274,9 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     for(let i=0;i<count;i++){
       const route=build(carts.length)
       const kind=carrier||i%4===0?null:types[(i-1)%types.length]
-      const pieces=kind?models[kind]:freight
       const cruise=speed*(kind?1+.08*(i%3):.8)
       const start=(carrierStart??(.18+.45*(i*.754878%1))*route.length/count)+i*route.length/count
-      add({route,pieces,kind,name,speed:cruise,pace:cruise,start,travel:0})
+      add({route,kind,name,speed:cruise,pace:cruise,start,travel:0})
     }
   }
   function railwayTraffic(){
@@ -289,14 +313,14 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       const build=points=>round(points,drivable,survey)(id)
       const route=build(line)
       if(route.length<80)return
-      add({route,kind,pieces:kind?models[kind]:freight,name:'Local round',speed,pace:speed,
+      add({route,kind,name:'Local round',speed,pace:speed,
         start:place*route.length,travel:0,renew:()=>build(next())})
     })
     survey.record=false
   }
   if(localWindrush)railwayTraffic()
   else addOxfordTraffic()
-  const cabs=cabService(carts,models,elevation,roads,drivable)
+  const cabs=cabService(carts,elevation,roads,drivable)
   carts.push(cabs.vehicle)
   let time=0
   function advance(dt,eye,night,walking){

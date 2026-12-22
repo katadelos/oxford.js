@@ -73,12 +73,12 @@ export function driverSeat(kind){
 // give depth in profile and half-width across the animal.
 function hide(s,coat,rows,z=0,down=false){
   const points=[],faces=[],tints=[],n=down?10:16
-  for(const [i,[x,y,r,w]] of rows.entries()){
+  for(const [i,[x,y,r,w,offset=0]] of rows.entries()){
     for(let j=0;j<n;j++){
       const a=j*2*Math.PI/n,h=r*Math.cos(a)
       const tone=down?.94+.065*Math.cos(a):.84+.17*Math.cos(a)
       tints.push(tone,tone,tone)
-      points.push(x+(down?h:0),y+(down?0:h),z+w*Math.sin(a))
+      points.push(x+(down?h:0),y+(down?0:h),z+offset+w*Math.sin(a))
       if(i){
         const u=(i-1)*n+j,v=(i-1)*n+(j+1)%n
         faces.push(u,v,u+n,v,v+n,u+n)
@@ -96,10 +96,10 @@ function hide(s,coat,rows,z=0,down=false){
 }
 
 // Local +x points towards the horse.
-export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=true,kind){
-  const iron='#242824',leather='#39251d',oak='#8a572e',brass='#c49042'
+export function tradeCart(s,joint,green,kind){
+  const iron='#242824',leather='#39251d',oak='#8a572e'
   const {box,ball,beam:bar}=s
-  const passenger=!!cabTypes[kind],hansom=kind==='hansom'
+  const passenger=!!kind
   if(passenger)coachwork(s,joint,kind)
   else{
     axle(s,joint,0,.73,oak)
@@ -111,7 +111,7 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
       }
       for(const x of [-1.04,0,1.04])box(x,1.23,d*.73,.086,.6,.06,oak)
     }
-    if(loaded)for(const x of [-.73,.04])for(const z of [-.32,.32]){
+    for(const x of [-.73,.04])for(const z of [-.32,.32]){
       s.cyl(x,1.23,z,.319,.25,.51,'#b38650',14)
       for(const y of [1.17,1.42])s.cyl(x,y,z,y===1.17?.288:.318,y===1.17?.288:.318,.026,leather,14)
       for(let i=0;i<16;i++){
@@ -124,8 +124,13 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
     bar(.62,.84,d*.63,3.57,1.19,d*.45,.081,passenger?iron:oak)
     bar(.56,.89,d*.61,3.23,1.04,d*.41,.042,leather)
   }
+  if(!passenger)box(.84,1.48,0,.49,.091,1.53,oak)
+}
+
+export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){
+  const {ball,beam:bar}=s
+  const iron='#242824',leather='#39251d',brass='#c49042'
   // A high croup, shallow loin, deep ribcage and distinct withers.
-  const shade='#32211b',mane='#201918'
   hide(s,coat,[[1.922,1.312,.064,.108],[1.953,1.322,.211,.213],[2.026,1.343,.296,.307],
     [2.143,1.359,.349,.365],[2.26,1.37,.351,.382],[2.4,1.34,.34,.36],
     [2.545,1.294,.329,.337],[2.705,1.237,.374,.361],[2.88,1.214,.403,.389],
@@ -134,15 +139,18 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
   // Let the lower neck sweep forward from the breast. The crest and
   // mane narrow towards the poll, leaving daylight below the jaw.
   hide(s,coat,[[3.14,1.562,.058,.125],[3.266,1.578,.146,.203],[3.419,1.59,.184,.246],
-    [3.535,1.595,.245,.259],[3.636,1.67,.307,.235],[3.727,1.79,.281,.211],
-    [3.825,1.911,.221,.181],[3.917,1.997,.169,.149],[4.021,2.053,.121,.112]])
+    [3.535,1.538,.302,.269],[3.636,1.608,.369,.245],[3.727,1.713,.358,.209],
+    [3.825,1.877,.255,.181],[3.917,1.988,.178,.149],[4.021,2.053,.121,.112]])
   hide(s,mane,[[3.185,1.669,.009,.02],[3.314,1.731,.041,.073],[3.441,1.785,.068,.085],
     [3.572,1.897,.058,.082],[3.709,2.049,.061,.069],[3.825,2.131,.051,.054],
     [3.947,2.164,.025,.028]])
-  for(let i=0;i<9;i++){
-    const x=3.386+.064*i,y=1.762+.046*i
-    hide(s,mane,[[x,y,.038,.016],[x-.034,y-.058,.061,.035],[x-.094,y-.181-.025*Math.sin(i*4),.009,.006]],
-      .095+.022*Math.cos(i*.6),true)
+  // Locks lie over the near side of the crest, following its changing girth.
+  for(const [i,[x,y,w]] of [[3.405,1.77,.24],[3.464,1.818,.253],[3.525,1.874,.258],
+    [3.587,1.942,.25],[3.65,2.009,.238],[3.714,2.073,.221],[3.78,2.117,.2],
+    [3.84,2.155,.18],[3.9,2.17,.155]].entries()){
+    const fall=.25+.035*Math.sin(i*4)
+    hide(s,mane,[[x,y,.043,.029,.034],[x-.015,y-.061,.066,.055,w*.57],
+      [x-.048,y-.148,.052,.045,w*.87],[x-.092,y-fall,.009,.01,w*1.05]],0,true)
   }
   // Saddle pad, belly band and breeching.
   for(const d of [-1,1]){
@@ -171,7 +179,7 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
       [x-.009,.73,.074,.066],[k,.627,.066,.064],[k,.544,.069,.064]
     ],z,true)
     joint(3+i*2)
-    hide(s,shade,[[k,.626,.059,.056],[k,.574,.074,.067],[k,.529,.062,.055],
+    hide(s,shade,[[k,.605,.048,.048],[k,.564,.063,.056],[k,.518,.061,.054],[k+.006,.473,.049,.047],
       [(a+k)/2,.375,.043,.043],[a-.02,.251,.046,.044],[a-.028,.2,.064,.062],
       [a-.013,.162,.055,.054],[a,.118,.051,.05]],z,true)
     joint(shoeJoint+i)
@@ -189,26 +197,40 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
     bar(3.498,1.308,d*.428,3.57,1.086,d*.334,.025,brass)
     ball(3.47,1.29,d*.438,.063,.063,.032,brass)
   }
-  const tail=passenger&&!hansom?1.956:1.8
-  joint(12)
-  hide(s,mane,[[2.039,1.553,.066,.058],[1.927,1.488,.079,.061],[1.858,1.346,.079,.069],
-    [tail,1.114,.076,.082],[tail-.054,.851,.091,.099],[tail-.084,.626,.088,.107],
-    [tail-.117,.392,.057,.071],[tail-.14,.313,.017,.036]],0,true)
   joint(10)
-  hide(s,coat,[[3.982,2.208,.039,.075],[4.005,2.178,.115,.124],[4.029,2.121,.152,.154],
+  const head=[[3.982,2.208,.039,.075],[4.005,2.178,.115,.124],[4.029,2.121,.152,.154],
     [4.049,2.036,.173,.16],[4.06,1.937,.179,.15],[4.095,1.861,.162,.129],
-    [4.163,1.812,.123,.103],[4.216,1.746,.101,.093],[4.241,1.706,.092,.089]],0,true)
-  hide(s,shade,[[4.228,1.755,.096,.091],[4.251,1.712,.121,.115],[4.266,1.664,.13,.117],
+    [4.163,1.812,.123,.103],[4.216,1.746,.101,.093],[4.241,1.706,.092,.089]]
+  hide(s,coat,head,0,true)
+  // Follow the facets of the nasal bridge under the brow and nose bands.
+  if(blaze){
+    const points=[],indices=[]
+    for(const [i,width] of [0,.85,1,.56,.38,.47,.32,0].entries()){
+      const [x,y,r,w]=head[i+1],half=width*blaze
+      for(const z of [-half,0,half])points.push(x+r*(1-.325*Math.abs(z)/w)+.002,y,z)
+      const j=i*3
+      if(i)indices.push(j-3,j-2,j,j-2,j+1,j,j-2,j-1,j+1,j-1,j+2,j+1)
+    }
+    const stripe=new T.BufferGeometry()
+    stripe.setAttribute('position',new T.Float32BufferAttribute(points,3))
+    stripe.setIndex(indices)
+    stripe.computeVertexNormals()
+    s.surface(stripe,'#eee3cd')
+  }
+  hide(s,shade,[[4.226,1.764,.084,.078],[4.239,1.736,.103,.093],[4.251,1.712,.115,.105],[4.266,1.664,.13,.117],
     [4.26,1.628,.119,.102],[4.237,1.616,.089,.075]],0,true)
   hide(s,mane,[[4.019,2.208,.04,.056],[4.105,2.16,.051,.073],[4.183,2.079,.024,.029]],0,true)
   for(const d of [-1,1]){
     hide(s,coat,[[3.986,2.357,.007,.008],[3.981,2.307,.038,.027],[3.985,2.257,.05,.038],
       [3.985,2.178,.034,.032],[3.983,2.143,.035,.034]],d*.09,true)
     hide(s,mane,[[4.001,2.334,.006,.007],[4.026,2.269,.01,.021],[4.022,2.22,.004,.007]],d*.09,true)
+    ball(4.096,2.059,d*.14,.055,.017,.022,coat)
     ball(4.113,2.032,d*.145,.043,.025,.018,'#211815')
     ball(4.121,2.034,d*.161,.015,.014,.009,'#0e1013')
-    ball(4.333,1.695,d*.095,.038,.022,.019,'#191415')
-    bar(4.174,1.648,d*.092,4.351,1.648,d*.083,.009,mane)
+    ball(4.127,2.04,d*.168,.005,.005,.004,'#ddd6c3')
+    ball(4.334,1.693,d*.086,.046,.033,.027,shade)
+    ball(4.342,1.695,d*.101,.032,.019,.015,'#191415')
+    bar(4.174,1.648,d*.092,4.351,1.648,d*.083,.009,'#231b19')
     bar(3.947,2.18,d*.127,4.032,1.912,d*.158,.031,leather)
     bar(4.032,1.912,d*.158,4.203,1.679,d*.115,.025,leather)
     bar(4.044,2.099,d*.153,4.18,2.097,d*.071,.027,leather)
@@ -219,5 +241,17 @@ export function tradeCart(s,joint=()=>{},green='#294539',coat='#693c27',loaded=t
     bar(4.203,1.679,d*.13,3.45,1.56,d*.34,.014,leather)
   }
   joint(0)
-  if(!passenger)box(.84,1.48,0,.49,.091,1.53,oak)
+}
+
+export function horseTail(s,joint,mane,short){
+  const tail=short?1.956:1.8
+  joint(12)
+  hide(s,mane,[[2.039,1.553,.066,.058],[1.927,1.488,.079,.061],[1.858,1.346,.079,.069],
+    [tail,1.114,.076,.082],[tail-.054,.851,.091,.099],[tail-.084,.626,.088,.107],
+    [tail-.117,.392,.057,.071],[tail-.14,.313,.017,.036]],0,true)
+  for(const d of [-1,1]){
+    hide(s,mane,[[tail-.024,.972,.041,.029],[tail-.092,.65,.056,.046],
+      [tail-.105+d*.027,.426,.048,.041],[tail-.165+d*.045,.26+d*.035,.009,.01]],d*.063,true)
+  }
+  joint(0)
 }

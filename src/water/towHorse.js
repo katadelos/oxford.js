@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {stepHorse,stride,jointCount} from '../activity/horse.js'
-import {tradeCart} from '../activity/cart.js'
+import {bay} from '../activity/coats.js'
+import {draughtHorse,horseTail} from '../activity/cart.js'
 
 // Local +X forward, +Z to the horse's right. Take the load through
 // the collar, paired traces and swingletree. Pontcysyllte World Heritage
@@ -40,12 +41,9 @@ function horseSkin(){
     rod.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()))
     surface(rod.translate((x+X)/2,(y+Y)/2,(z+Z)/2),tint)
   }
-  // Horse parts lie forward of the gap between the axle and rump.
-  tradeCart({
-    surface,box(){},cyl(){},
-    ball(x,...args){if(x>1.8)ball(x,...args)},
-    beam(x,y,z,X,...args){if(x>1.8&&X>1.8)link(x,y,z,X,...args)}
-  },i=>joint=i,undefined,'#71432d',false)
+  const skin={surface,ball,beam:link}
+  draughtHorse(skin,i=>joint=i,bay)
+  horseTail(skin,i=>joint=i,bay.mane,false)
 
   joint=0
   const bar=centre-1.739

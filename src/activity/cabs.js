@@ -71,7 +71,7 @@ function drive(line,clear,origin,destination,seed){
   return path(points)
 }
 
-export function cabService(carts,models,elevation,roads,drivable){
+export function cabService(carts,elevation,roads,drivable){
   let source,state='idle',blocked=0,end=0,view=false,goal,regular,scheduled
   const vehicle={active:false}
   const trip=(from,to,driver=vehicle)=>roads.trip(from,to,carts,driver)
@@ -167,7 +167,7 @@ export function cabService(carts,models,elevation,roads,drivable){
     end=run
     regular=parked||offer.route?null:{route,start:start+run,name:c.name,length:route.length}
     Object.assign(vehicle,{kind:c.kind,driver:c.driver,route,start,travel:0,pace:run?c.pace:0,odometer:c.odometer,
-      active:true,speed:3.6,pieces:models[c.kind],body:null,overtake:null})
+      active:true,speed:3.6,pieces:c.pieces,body:null,overtake:null})
     state=run?'coming':'waiting'
     return true
   }
