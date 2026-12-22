@@ -1,3 +1,7 @@
+import {crown} from './marketJoinery.js'
+import {ironBar} from '../../architecture/craft/wrought.js'
+import {repeatRelief} from '../../architecture/nearby.js'
+import {course} from '../../architecture/geometry/moulding.js'
 import * as T from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
@@ -124,6 +128,18 @@ export function passageFittings(market,portals,shoulder,front,avenues){
   }
 }
 
+// Frith shows small scallops and finials running round the exposed
+// edge of the canopy. Repeat each pair of curls in the same iron batch.
+function railing(f){
+  const bar={width:.019,depth:.024,colour:iron}
+  for(const k of [-1,1]){
+    ironBar(f,[[0,.028,0],[k*.158,.222,0],[k*.158,.335,0],[k*.114,.398,0],
+      [k*.056,.381,0],[k*.043,.317,0],[k*.081,.305,0]],bar)
+    ironBar(f,[[0,.513,0],[k*.092,.601,0],[0,.718,0]],bar)
+  }
+  ironBar(f,[[0,0,0],[0,.743,0]],bar)
+}
+
 // Oxford History, The High 17, 18: Frith postcard (1907), coach office
 // through 1912, corner incorporated in 1895. OS city inset and EA 1 m DSM
 // at SP5145 0623. The return north of b=264 is about 8–10 m high.
@@ -144,6 +160,7 @@ export function mitre(s,left,front){
   const b=(x,y,z,w,h,d,c)=>dining.box(x-mid,y,z,w,h,d,c)
   for(const [i,y] of [5.17,8.33].entries())
     officeFront.opening({...joinery,id:'room-'+(i+1),x:0,y,width:1.49,height:1.83})
+  crown(officeFront,0,9.892,.05,office-left,true)
   for(const y of [3.4,6.77,10.19])officeFront.box(0,y,.09,office-left,.19,.31,ash)
   officeFront.box(-.55,.37,.09,1.76,.75,.27,iron)
   officeFront.box(-.55,2.98,.09,1.76,.51,.27,iron)
@@ -157,11 +174,17 @@ export function mitre(s,left,front){
   // beside the raised, rusticated corner. Frith's view faces northeast.
   for(const [i,x] of [28.85,33.34,37.72].entries()){
     const square=x>36
+    const r=square?1.93:2.11,a=square?r:1.065,u=x-mid
+    for(const y of [6.42,9.44,10.16]){
+      const path=[[u-r,y,0],[u-a,y,1.039],[u+a,y,1.039],[u+r,y,0]]
+      course(dining,new T.Color(ash),path,[[0,0],[.117,0],[.127,.05],[.169,.103],[.169,.148],[.019,.177]])
+    }
     dining.bay({id:'bay-'+(i+1),x:x-mid,width:square?3.86:4.22,frontWidth:square?3.86:2.13,
       base:3.45,top:10.27,projection:1.04,lights:square?2:1,aperture:square?1.13:1.48,mullion:.23,
       returnLights:square?0:1,returnAperture:1.01,columns:3,returnColumns:2,rows:4,surround:chalk,trim:cream,
       tiers:[5.02,8.15].map(y=>({y,height:1.81})),courses:[3.56,6.49,9.47,10.27]})
   }
+  crown(high,0,12.174,.05,4.86,true)
   for(const y of [3.33,9.72,12.51])high.box(0,y,.09,4.9,.22,.36,cream)
   for(let j=0;j<20;j++)for(const x of [40.27,44.42])high.box(x-42.35,3.58+j*.45,.085,.43+j%2*.19,.42,.26,cream)
   for(const x of [-.98,1.04])high.opening({...joinery,id:x<0?'left':'right',x,y:5,width:1.17,height:1.88})
@@ -182,7 +205,13 @@ export function mitre(s,left,front){
   dining.part('canopy',{kind:'canopy',x:33.25-mid,y:3.19,width:13.55,height:.17,projection:2.11})
   b(33.25,3.19,.98,13.55,.17,2.26,iron)
   for(const y of [3.32,3.84])b(33.25,y,2.06,13.55,.068,.071,iron)
-  for(let j=0;j<40;j++)b(26.61+j*.34,3.57,2.06,.043,.55,.062,iron)
+  const scrolls=Array.from({length:39},(_,j)=>({x:26.785+j*.34-mid,y:3.313,z:2.064}))
+  repeatRelief(dining,scrolls,railing)
+  for(const k of [-1,1]){
+    const g=face(dining,33.25+k*6.661-mid,2.064,k*pi/2)
+    repeatRelief(g,Array.from({length:5},(_,i)=>({x:k*(.17+i*.34),y:3.313})),railing)
+    for(const y of [3.32,3.84])g.box(k*.927,y,0,1.854,.068,.071,iron)
+  }
   for(const x of [26.68,33.73,36.02,39.83])dining.beam(x-mid,2.51,.25,x-mid,3.14,2,.083,iron)
   dining.sign('THE  MITRE',34.89-mid,3.22,2.16,3.27,.4,iron,gold)
   for(const x of [25.48,31.26,39.55]){
@@ -193,10 +222,6 @@ export function mitre(s,left,front){
     for(const z of [-6,-5.45,-4.9])dining.cyl(x-mid,h+.65,z,.109,.143,.62,brick,8)
   }
   // Frith shows the lantern just below the fine ironwork on the canopy.
-  for(let i=0;i<39;i++){
-    const x=26.78+i*.34
-    for(const k of [-1,1])dining.beam(x-mid,3.62,2.064,x-mid+k*.161,3.78,2.064,.028,iron)
-  }
   b(34.89,2.97,1.64,.044,.43,.044,iron)
   dining.cyl(34.89-mid,2.72,1.64,.18,.13,.37,{gas:'#f9deae'},6)
   dining.cyl(34.89-mid,2.95,1.64,.047,.23,.143,iron,6)
@@ -282,6 +307,9 @@ function mitreCorner(s,front,end){
     for(const [j,[y,height]] of [[4.94,1.94],[8.02,1.77],[11.12,1.48]].entries())
       street.opening({...joinery,id:'room-'+(j+1)+'-'+(i+1),x:x-length/2,y,width:1.17,height})
   }
+  crown(street,0,h-.306,.05,length+.12,true)
+  for(const x of [1.05,7.19,10.28,13.85])for(const y of [5.944,8.933,11.889])
+    crown(street,x-length/2,y,0,1.381)
   t.box(.96,9.72,.052,2.01,.21,.25,cream)
   t.box(7.93,3.18,.036,16.04,.24,.26,iron)
   t.sign('TURL STREET',1.25,3.51,.083,2.18,.301,iron,cream)

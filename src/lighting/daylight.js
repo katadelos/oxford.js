@@ -1,3 +1,5 @@
+import {cryptCut} from '../colleges/stPeterPlan.js'
+import {reflections,reflectionField} from './reflections.js'
 import {surfacePass} from './surfaces.js'
 import {wallDeposits,wallVertex,wallSurface,wallFinish} from './masonry.js'
 import {surfaceGrain,grainShader,exposedFinish} from './grain.js'
@@ -18,9 +20,17 @@ import * as T from 'three'
 import {terrain,townTerrain,terrainShader,gridShader} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   air.pendants=pendants
+  // Workshop comparisons adjust these multipliers on the production pass.
+  air.surfaceWear={value:1}
+  air.glassStrength={value:1}
+  air.localBounce={value:1}
   air.mineral={value:surfaceGrain()}
   const lights=streetLights(scene,air,staged,initial)
-  const deposits=wallDeposits(air,renderer)
+  const walls=wallDeposits(air,renderer),glass=reflections(air)
+  const deposits={
+    update(eye,nearby){walls.update(eye,nearby);glass.update(eye,nearby)},
+    invalidate(bounds){walls.invalidate(bounds);glass.invalidate(bounds)}
+  }
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
   const edges=`
     #ifdef BOX
@@ -117,12 +127,14 @@ export function daylight(scene,air,renderer,staged,initial){
     uniform sampler2D roadMap;
     uniform vec3 skyLight,sunDir,sunColor,skyDirection,horizon,zenith;
     ${edges}
+    uniform float surfaceWear,glassStrength,localBounce;
     uniform float wetness,dusk,sunlight,cloud,windTime,night;
     #if defined(FIXTURES) && !defined(RESOLVE)
       varying float vFixture;
     #endif
     ${cloudField}
     ${grainShader}
+    ${reflectionField}
     ${wallSurface}
     // Diffuse light through the open sky above a street. The brightest
     // patch follows the sky bearing, even when the precipitation shadow
@@ -310,23 +322,15 @@ export function daylight(scene,air,renderer,staged,initial){
         float clarity=distanceFade*(1.-smoothstep(.036,.105,max(texel.x,texel.y)));
         vec2 slope=(wave*vec2(.038,.024)+tilt*.044)*(glazed?1.:leaded?.68:.14)*clarity;
         vec3 ray=reflect(-eye,normalize(outward+vec3(along.x*slope.x,slope.y,along.y*slope.x)));
-        // The opposite eaves break the skyline. A second, recessed plane
-        // gives the room behind the sash a different parallax from the sky.
-        float bearing=atan(ray.x,ray.z)*3.;
-        vec2 roof=vec2(floor(bearing*2.),0.);
-        float tone=mix(grain(roof-vec2(1.,0.)),grain(roof),smoothstep(0.,.085,fract(bearing*2.)));
-        float stack=1.-smoothstep(.065,.12,abs(fract(bearing*2.)-(.2+.6*tone)));
-        float roofSlope=1.-abs(2.*fract(bearing*2.)-1.);
-        float skyline=.24+.14*tone+.063*stack+.066*roofSlope;
-        float sky=smoothstep(skyline-.014,skyline+.014,ray.y);
-        vec3 openSky=skyLight*mix(vec3(1.37,1.23,1.08),vec3(.69,.85,1.02),smoothstep(.24,.91,ray.y));
-        float reach=13./max(dot(ray.xz,outward.xz),.19);
+        float reach=0.;
+        vec4 hit=vec4(0.);
+        if(clarity>.035&&localBounce>0.)hit=streetHit(site+outward*.36,ray,reach);
+        hit.a*=localBounce;
+        float tone=dot(hit.rgb,vec3(.3,.5,.2));
+        float sky=smoothstep(-.08,.06,ray.y)*(1.-hit.a*clarity);
         float height=survey.y+ray.y*reach;
+        vec3 openSky=skyLight*mix(vec3(1.37,1.23,1.08),vec3(.69,.85,1.02),smoothstep(.24,.91,ray.y));
         if(leaded){
-          // Project onto a notional opposite range. A lantern above its
-          // ridge can see open sky even when viewed nearly horizontally.
-          float ridge=8.+3.*tone+1.2*stack+1.5*roofSlope;
-          sky=smoothstep(ridge-.25,ridge+.25,height);
           openSky=mix(horizon,zenith,smoothstep(0.,.9,ray.y));
           if(sky>0.&&cloud>.2&&cloud<.9&&clarity>0.){
             float cover=smoothstep(.43,.64,bank(cloudBase(site,ray,windTime)));
@@ -337,9 +341,8 @@ export function daylight(scene,air,renderer,staged,initial){
         reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
         // The different lights reflect the same opposite frontage. Its
         // broken sash lines make the draw visible even on a dull day.
-        if(sky<1.&&clarity>0.){
-          vec2 farSide=uvM+vec2(dot(ray.xz,along),ray.y)*reach;
-          if(leaded)farSide.y=height;
+        if(hit.a>0.){
+          vec2 farSide=vec2(dot(site.xz+ray.xz*reach,along),height);
           float storey=farSide.y/3.35;
           vec2 light=abs(fract(vec2(farSide.x*.36,storey))-.5);
           float sash=(1.-smoothstep(.187,.234,light.x))*(1.-smoothstep(.26,.314,light.y));
@@ -347,8 +350,8 @@ export function daylight(scene,air,renderer,staged,initial){
           float wall=smoothstep(-.13,.14,storey);
           float stripe=1.-smoothstep(.025,.075,abs(storey-1.));
           float value=mix(.34,.16+.19*tone-.136*sash+.12*bars*sash+.23*stripe,wall);
-          vec3 street=mix(vec3(.78,.69,.57),skyLight,.37)*value;
-          reflected=mix(reflected,street,(1.-sky)*clarity);
+          vec3 street=mix(hit.rgb,skyLight,.24)*value*1.42;
+          reflected=mix(reflected,street,hit.a*clarity);
         }
         // Thin vertical wash marks break up the reflected sky. Keep
         // the foreground display and the lights behind the glass clear.
@@ -365,7 +368,7 @@ export function daylight(scene,air,renderer,staged,initial){
           #ifdef USE_MAP
             sheen*=.46;
           #endif
-          vec3 daylight=mix(.14*outgoingLight,reflected,sheen);
+          vec3 daylight=mix(.14*outgoingLight,reflected,clamp(sheen*glassStrength,0.,1.));
           vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*angle);
           outgoingLight=mix(daylight,transmitted,dusk);
         }else if(shopGlass){
@@ -373,11 +376,11 @@ export function daylight(scene,air,renderer,staged,initial){
           #ifdef SHOP_PLATE
             // The displays have real stock behind the plate.
             outgoingLight=reflected;
-            diffuseColor.a=sheen;
+            diffuseColor.a=min(1.,sheen*glassStrength);
           #else
             // Most doors open on an unmodelled room. The glass needs a
             // dark interior even when the leaf swings away from its jamb.
-            outgoingLight=mix(outgoingLight*.14,reflected,sheen);
+            outgoingLight=mix(outgoingLight*.14,reflected,clamp(sheen*glassStrength,0.,1.));
           #endif
         }else{
           vec2 room=uvM+vec2(dot(eye.xz,along),eye.y)*1.6/max(.32,angle)+wave*.058;
@@ -387,7 +390,7 @@ export function daylight(scene,air,renderer,staged,initial){
           vec3 inside=mix(vec3(.013,.018,.019),vec3(.14,.089,.043),lamp*blind)*(1.-strip*.82);
           inside*=1.-.92*night;
           float sheen=.18+.47*pow(1.-angle,2.)+(.185*tilt.x+.099*draw+.054*bow)*clarity;
-          outgoingLight=mix(inside,reflected,sheen)+.24*outgoingLight;
+          outgoingLight=mix(inside,reflected,clamp(sheen*glassStrength,0.,1.))+.24*outgoingLight;
           if(glazed){
             outgoingLight*=mix(vec3(.88,1.,.97),vec3(1.04,1.01,.94),cut);
             vec2 margin=.5-abs(fract(coord)-.5);
@@ -550,6 +553,13 @@ export function daylight(scene,air,renderer,staged,initial){
     // Shared shader callbacks must not retain an entire district through
     // the last mesh that happened to use a material.
     const material=o.material
+    // Streamed stands can arrive after the weather has changed. Hide
+    // the leaf material in both the colour and shadow passes.
+    if(material.defines?.DECIDUOUS&&!air.snow.deciduous.has(material)){
+      air.snow.deciduous.add(material)
+      material.visible=!air.snow.value
+      material.addEventListener('dispose',()=>air.snow.deciduous.delete(material))
+    }
     material.onBeforeCompile=shader=>{
       bind(shader)
       if(skin)skin(shader)
@@ -660,7 +670,7 @@ export function daylight(scene,air,renderer,staged,initial){
         shader.uniforms.groundPlan=groundPlan
         shader.uniforms.planting=planting
         shader.uniforms.roadStone={value:stone}
-        shader.fragmentShader=coverShader+'uniform highp sampler2DArray roadStone; uniform sampler2D landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+groundShader)
+        shader.fragmentShader=coverShader+'uniform highp sampler2DArray roadStone; uniform sampler2D landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+cryptCut+groundShader)
       }
       // Broken cloud attenuates the direct beam, leaving the diffuse
       // skylight in shade and the reflections in glass intact.

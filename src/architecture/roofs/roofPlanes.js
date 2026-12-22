@@ -23,12 +23,12 @@ function split(poly,signed){
 }
 
 export function subtractPlan(poly,mask){
-  const scraps=[],k=Math.sign(area(mask))
+  const source=poly,scraps=[],k=Math.sign(area(mask))
   if(!k)throw Error('Empty plan mask')
   for(let i=0;i<mask.length;i++){
     const [x,z]=mask[i],[u,v]=mask[(i+1)%mask.length]
     const [inside,outside]=split(poly,(a,b)=>k*((u-x)*(b-z)-(v-z)*(a-x)))
-    if(Math.abs(area(inside))<eps)return {scraps:[...scraps,poly],overlap:[]}
+    if(Math.abs(area(inside))<eps)return {scraps:[source],overlap:[]}
     if(Math.abs(area(outside))>eps)scraps.push(outside)
     poly=inside
   }
@@ -39,29 +39,84 @@ export function subtractPlan(poly,mask){
 // actual ridge ends. For a rectangular wing the ridge can be off-centre.
 export function roofWing({x=0,z=0,y=0,width,depth,rise,offset=0,hip=0,yaw=0}){
   const a=width/2,b=depth/2,s=Math.sin(yaw),c=Math.cos(yaw)
-  if(!(a>0&&b>Math.abs(offset)&&hip>=0&&hip<=a))throw Error('Invalid roof wing')
+  // Separate end insets let one gable stand against a party wall while
+  // the exposed end hips back, independently of the two eaves pitches.
+  const [left,right]=Array.isArray(hip)?hip:[hip,hip]
+  if(!(a>0&&b>Math.abs(offset)&&left>=0&&right>=0&&left+right<=width&&Number.isFinite(rise)))
+    throw Error('Invalid roof wing')
   const point=(u,v,h=0)=>[x+c*u+s*v,y+h,z-s*u+c*v]
   const p=point(-a,-b),q=point(a,-b),r=point(a,b),t=point(-a,b)
-  const l=point(-a+hip,offset,rise),h=point(a-hip,offset,rise)
-  const ridge=hip===a?[l]:[l,h]
-  return [[p,q,...ridge.slice().reverse()],[r,t,...ridge],...(hip?[[q,r,h],[t,p,l]]:[])]
+  const l=point(-a+left,offset,rise),h=point(a-right,offset,rise)
+  const ridge=left+right===width?[l]:[l,h]
+  return [[p,q,...ridge.slice().reverse()],[r,t,...ridge],...(right?[[q,r,h]]:[]),...(left?[[t,p,l]]:[])]
 }
-function plane(points){
+function plane(face){
+  const points=face.points??face
   const [a,b,c]=points.map(p=>new Vector3(...p))
   const n=b.sub(a).cross(c.sub(a)).normalize()
   if(Math.abs(n.y)<eps)throw Error('Vertical or collapsed roof face')
   const height=(x,z)=>a.y-((x-a.x)*n.x+(z-a.z)*n.z)/n.y
   if(points.some(([x,y,z])=>Math.abs(y-height(x,z))>.001))throw Error('Non-planar roof face')
-  return {plan:points.map(([x,,z])=>[x,z]),height}
+  return {colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height}
 }
 
-export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing='#858585',seams=true}){
+// A projection is used both for the bearing and for the actual cut.
+// Radius is to the flats, the first face points out along local +Z.
+export function roofFootprint({x=0,z=0,yaw=0,width,depth,sides=4,radius}){
+  if(radius!==undefined){
+    if(!(radius>0&&Number.isInteger(sides)&&sides>=3))throw Error('Invalid curb')
+    const r=radius/Math.cos(Math.PI/sides)
+    return samples(sides,t=>{
+      const a=yaw+(2*t-1/sides)*Math.PI
+      return [x+r*Math.sin(a),z+r*Math.cos(a)]
+    },true)
+  }
+  if(!(width>0&&depth>0))throw Error('Invalid roof opening')
+  const a=width/2,b=depth/2,c=Math.cos(yaw),s=Math.sin(yaw)
+  return [[-a,b],[a,b],[a,-b],[-a,-b]].map(([u,v])=>[x+c*u+s*v,z-s*u+c*v])
+}
+
+// Resolve the upper envelope before trimming joints. A cross-range can
+// truncate just part of a ridge. Split T-junctions at both endpoints of
+// the neighbouring fragment, including collinear offcuts of the same face.
+function matchEdges(edges,visit){
+  for(const [i,e] of edges.entries()){
+    const {a,b}=e,dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)
+    if(len<eps)continue
+    const t=([x,,z])=>((x-a[0])*dx+(z-a[2])*dz)/(len*len)
+    const at=u=>a.map((v,k)=>v+(b[k]-v)*u)
+    const aligned=p=>Math.abs((p[0]-a[0])*dz-(p[2]-a[2])*dx)<eps*len&&
+      Math.abs(p[1]-a[1]-t(p)*(b[1]-a[1]))<eps
+    const events=[0,1],matches=[]
+    for(const [j,q] of edges.entries()){
+      if(i===j||!aligned(q.a)||!aligned(q.b))continue
+      const u=t(q.a),v=t(q.b),start=Math.max(0,Math.min(u,v)),end=Math.min(1,Math.max(u,v))
+      if(end-start<eps)continue
+      events.push(start,end)
+      matches.push({start,end,j})
+    }
+    events.sort((a,b)=>a-b)
+    for(let k=1;k<events.length;k++){
+      const start=events[k-1],end=events[k],mid=(start+end)/2
+      if(end-start<eps)continue
+      const m=matches.find(q=>mid>=q.start&&mid<=q.end)
+      if(!m||m.j>i&&edges[m.j].plane!==e.plane)
+        visit(at(start),at(end),e.plane,m&&edges[m.j].plane)
+    }
+  }
+}
+
+// Plain [x,z] masks cut an unlined hole. A fitting with a plan, apron
+// width and upstand height turns the lead up around a shaft or curb.
+export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing='#858585',
+    thickness=0,lining='#796952',seams=true}){
   const planes=[...faces,...wings.flatMap(roofWing)].map(plane)
-  const draw=mouldings(f,1600),c=stone(colour),joints=[]
-  const panels=[]
+  const draw=mouldings(f,1600),c=stone(colour),lead=stone(flashing),back=stone(lining)
+  const panels=[],joints=[],edges=[],boundary=[]
+  const holes=openings.map(mask=>Array.isArray(mask)?{plan:mask,apron:0,upstand:0}:mask)
   for(const [i,p] of planes.entries()){
     let parts=[p.plan]
-    for(const mask of openings)parts=parts.flatMap(poly=>subtractPlan(poly,mask).scraps)
+    for(const {plan} of holes)parts=parts.flatMap(poly=>subtractPlan(poly,plan).scraps)
     for(const [j,q] of planes.entries()){
       if(i===j)continue
       const difference=(x,z)=>p.height(x,z)-q.height(x,z)
@@ -78,35 +133,51 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
     for(const poly of parts){
       if(Math.abs(area(poly))<eps)continue
       const points=poly.map(([x,z])=>[x,p.height(x,z),z])
+      // Clockwise in plan, so the slate normals point upwards.
+      if(area(poly)>0)points.reverse()
       panels.push(points)
-      for(let k=2;k<points.length;k++)draw(c,points[0],points[k-1],points[k])
-      if(!seams)continue
-      // Walk only the exposed edges. An edge shared by two slope planes
-      // is a ridge, hip or valley. A clipped shadow edge is none of these.
-      for(let k=0;k<points.length;k++){
-        const a=points[k],b=points[(k+1)%points.length]
-        const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2
-        for(let j=i+1;j<planes.length;j++){
-          const q=planes[j]
-          if([a,b].some(([x,y,z])=>Math.abs(q.height(x,z)-y)>eps))continue
-          const sign=Math.sign(area(q.plan))
-          if(q.plan.some(([u,v],l)=>{
-            const [U,V]=q.plan[(l+1)%q.plan.length]
-            return sign*((U-u)*(z-v)-(V-v)*(x-u)) < -eps
-          }))continue
-          if(Math.hypot(a[0]-b[0],a[2]-b[2])<eps)continue
-          const centre=poly.reduce(([u,v],[x,z])=>[u+x/poly.length,v+z/poly.length],[0,0])
-          const valley=q.height(...centre)<p.height(...centre)
-          const rail=[a,b].map(([x,y,z])=>[x,y+.026,z])
-          sweep(f,stone(flashing),rail,valley?[[-.148,.151],[-.027,.002],[.027,.002],[.148,.151]]:
-            [[-.11,-.065],[-.067,.031],[0,.067],[.067,.031],[.11,-.065]],{range:380})
-          joints.push({a,b,valley})
-          break
-        }
+      for(let k=2;k<points.length;k++)draw(p.colour??c,points[0],points[k-1],points[k])
+      if(thickness){
+        const under=points.map(([x,y,z])=>[x,y-thickness,z])
+        for(let k=2;k<points.length;k++)draw(back,under[0],under[k],under[k-1])
       }
+      for(let k=0;k<points.length;k++)edges.push({a:points[k],b:points[(k+1)%points.length],plane:p})
     }
   }
-  return {panels,joints}
+  matchEdges(edges,(a,b,p,q)=>{
+    const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
+    // Positive distance goes inwards from an exposed edge. Project the
+    // metal to the two actual slopes instead of assuming a right angle.
+    const rail=(plane,d,lift)=>[a,b].map(([x,,z])=>{
+      x+=d*dz/length
+      z-=d*dx/length
+      return [x,plane.height(x,z)+lift,z]
+    })
+    if(!q){
+      if(thickness)draw(p.colour??c,a,b,[b[0],b[1]-thickness,b[2]],[a[0],a[1]-thickness,a[2]])
+      const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2
+      const opening=holes.find(({plan})=>plan.some(([u,v],i)=>{
+        const [U,V]=plan[(i+1)%plan.length]
+        return Math.abs((x-u)*(V-v)-(z-v)*(U-u))<eps&&(x-u)*(x-U)+(z-v)*(z-V)<=eps
+      }))
+      boundary.push({a,b,opening})
+      if(opening){
+        const {apron=.136,upstand=.123}=opening
+        if(apron||upstand)loft(f,lead,[rail(p,apron,.013),rail(p,.012,.021),
+          rail(p,.012,upstand),rail(p,-.015,upstand+.023)],{closed:false,smooth:false,range:640})
+      }
+      return
+    }
+    const [x,,z]=rail(p,1,0)[0],slope=p.height(x,z)-q.height(x,z)
+    if(Math.abs(slope)<eps)return
+    const valley=slope>0
+    joints.push({a,b,valley})
+    if(!seams)return
+    const profile=valley?[[.184,.031],[.172,.009],[0,.009],[-.172,.009],[-.184,.031]]:
+      [[.122,.007],[.056,.026],[.032,.071],[0,.091],[-.032,.071],[-.056,.026],[-.122,.007]]
+    loft(f,lead,profile.map(([d,h])=>rail(d>0?p:q,d,h)),{closed:false,smooth:false,range:1600})
+  })
+  return {panels,joints,boundary}
 }
 
 // Cross-section from ridge to eave, expressed as fractions of run and rise.

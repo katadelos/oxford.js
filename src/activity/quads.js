@@ -20,7 +20,7 @@ export function quads(){
     local(464,508,tomAngle,[[10,2.75],...circuit.slice(24),[-8,2.75]]),
     local(464,508,tomAngle,[...circuit.slice(12,25)]),
     // Queen's and the two University College entrances opposite.
-    local(792.81,225.12,-.0612,[[0,6.4],[0,-44.6],[14,-44.6]]),
+    local(792.81,225.12,-.0612,[[0,6.4],[0,-43.27],[14,-43.27]]),
     [[729.55,241.6],[729.66,249.58],[730.03,269.03],[730.5,282.6],[717,282.95]],
     [[766.8,242.7],[766.536,251.22],[766.9,268.6],[779.8,268.1]],
     // Balliol, Exeter, Lincoln and Jesus.

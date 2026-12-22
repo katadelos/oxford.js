@@ -34,8 +34,9 @@ export function finial(f,{y=0,radius=.21,height=1.52,colour=pale}={}){
 }
 
 export function vane(f,{y=0,size=1,colour=new Color('#675742')}={}){
-  f.cyl(0,y+size*.71,0,.018*size,.022*size,1.42*size,colour,8)
-  f.ball(0,y+.34*size,0,.103*size,.103*size,.103*size,colour)
+  revolve(f,colour,[[0,.026],[.23,.026],[.24,.067],[.34,.103],[.44,.067],
+    [.46,.025],[1.405,.019],[1.42,.006]].map(([h,r])=>[y+h*size,r*size]),
+    {steps:8,range:950,creases:[1,2,4,5]})
   for(let i=0;i<2;i++)face(f,0,0,i*Math.PI/2).box(0,y+.58*size,0,1.14*size,.022*size,.022*size,colour)
   const arrow=[[-.94,0],[-.58,.187],[-.636,.037],[.42,.037],[.68,.21],[.49,0],[.68,-.21],[.42,-.037],[-.636,-.037],[-.58,-.187]]
   stoneTrace(mouldings(f)).plane(colour,0,arrow.map(([x,h])=>[x*size,y+(1+h)*size]))

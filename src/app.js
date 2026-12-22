@@ -73,9 +73,11 @@ import {highSouthViews} from './districts/central/highSouth.js'
 import {highNorthViews} from './districts/central/highNorth.js'
 import {eastViews} from './survey/eastSurvey.js'
 import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
+import {churchBase,churchViews,churchDeck,churchLevel,nearChurch} from './colleges/stPeterPlan.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
 import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
+import {maryDeck} from './survey/maryDeck.js'
 import {examinationDeck} from './survey/examinationPorch.js'
 import {schoolsHeight} from './survey/radcliffeSurvey.js'
 import {radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
@@ -135,7 +137,7 @@ const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...theatreViews,...stationViews,...crossingViews,...westPlaces
+  ...libraryViews,...theatreViews,...churchViews,...stationViews,...crossingViews,...westPlaces
 ].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
   return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
@@ -402,6 +404,10 @@ const {flow,material:canalSurface}=water(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 function elevation(x,z){
+  if(nearChurch(x,z)){
+    const h=churchDeck(x,z)
+    if(h!==undefined)return heightAt(...churchBase)+h
+  }
   const [a,b]=grid(x,z)
   if(nearMill(x,z)){
     const deck=millDeck(a,b)
@@ -443,6 +449,7 @@ function elevation(x,z){
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)
   }
   const surface=kebleHeight(a,b,h+pavement(x,z))
+  if(a>588&&a<613&&b>210&&b<251)return maryDeck(a,b)??surface
   if(a>860&&a<868&&b>259&&b<267)return examinationDeck(a,b)??surface
   if(a>500&&a<556&&b>68&&b<122)return schoolsHeight(a,b,surface)
   if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
@@ -784,7 +791,8 @@ function visit(i,instant=false){
   }
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const works=millViews.some(view=>view[0]===name)
-  const indoor=theatreViews.includes(places[i])||libraryViews.includes(places[i])
+  const church=churchViews.includes(places[i])
+  const indoor=church||theatreViews.includes(places[i])||libraryViews.includes(places[i])
   const bearing=T.MathUtils.degToRad(heading)
   if(flying){
     options(false)
@@ -798,7 +806,7 @@ function visit(i,instant=false){
   }else if(works||indoor||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
-    startWalking(works?elevation(x,z)+y-1.65:indoor?y:undefined)
+    startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:indoor?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
   }else if(stationViews.includes(places[i])){
     if(!$('#blend').hidden)$('#survey').click()
@@ -978,6 +986,10 @@ canvas.onpointermove=e=>{
 }
 function indoorLevel(x,z,feet,snap=false){
   if(nearMill(x,z))return millLevel(...grid(x,z),feet,snap)
+  if(nearChurch(x,z)){
+    const base=heightAt(...churchBase)
+    return churchLevel(x,z,snap?feet:indoorFloor??base,base,walkable)
+  }
   return nearLibrary(x,z)?libraryFloor(x,z,feet,snap):theatreFloor(x,z,feet,snap)
 }
 function indoorStep(x,z){
@@ -997,7 +1009,7 @@ function indoorStep(x,z){
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(below||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
+  if(below||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){

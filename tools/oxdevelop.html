@@ -47,6 +47,19 @@ body.component{display:grid;grid-template-columns:286px 1fr;grid-template-rows:m
   .component footer{grid-area:3/1;padding:8px;max-height:27dvh;overflow:auto}
   .component #preset,.component #trace,.component #blend-control{width:auto}
 }
+#survey-board{padding:0;border:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;color:inherit;background:#13241f}
+#survey-board[open]{display:grid;grid-template-columns:minmax(0,1fr) 318px;grid-template-rows:100%}
+#survey-board canvas{width:100%;height:100%;touch-action:none;cursor:crosshair}
+.survey-options{padding:16px;overflow:auto;font-size:14px}
+.survey-options h2{font:normal 23px Georgia,serif;margin:0}
+.survey-options div{display:flex;align-items:center;gap:6px;margin:7px 0}
+.survey-options select{width:100%;min-width:0}
+.survey-options label{flex:1;min-width:0}
+.survey-options input:not([type=checkbox]){width:100%;accent-color:#eac68c}
+.survey-options input[type=number],.survey-options input[type=text]{display:block;color:inherit;background:#243a34;border:1px solid #8c8068;padding:5px;border-radius:4px;font:inherit}
+.survey-options hr{border:0;border-top:1px solid #52665f;margin:12px 0}
+.survey-options p{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:720px){#survey-board[open]{grid-template-columns:100%;grid-template-rows:55% 45%}}
 </style>
 <main><canvas id="view"></canvas><img id="photo" hidden alt="Registered photograph"><img id="drawing" hidden alt="Component drawing"><img id="previous" hidden alt="Before the last edit">
 <div id="credit" hidden></div><output id="position" hidden></output>
@@ -60,6 +73,7 @@ body.component{display:grid;grid-template-columns:286px 1fr;grid-template-rows:m
 <input id="cut" hidden type="range" step="0.001" aria-label="Section position in metres">
 <a hidden id="trace">Save front paths</a>
 <button id="reset">Reset view</button><button id="compare" disabled aria-pressed="false">Previous</button>
+<button id="survey" hidden>Survey</button>
 </footer>
 <input type="checkbox" id="aurora" hidden><div id="blend" data-cover="/assets/maps/cover.webp" hidden></div>
 <script>

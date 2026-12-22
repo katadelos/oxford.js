@@ -186,8 +186,11 @@ export const wallFinish=`
     if(masonry){
       bool clay=fabric>1.5&&fabric<2.5;
       bool rubble=fabric>2.5&&fabric<3.5;
+      // Keep the original iron-rich bedding colour on weathered ashlar.
+      // 1.25 is exact in both the instance shader and the surface buffer.
+      bool aged=fabric==1.25;
       float limeStone=!clay&&fabric<3.5?limestone(diffuseColor.rgb):0.;
-      diffuseColor.rgb=mix(diffuseColor.rgb,freestone(diffuseColor.rgb),limeStone*(rubble?.61:1.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,freestone(diffuseColor.rgb),limeStone*(aged?.06:rubble?.61:1.));
       vec3 N=normalize(vec3(axis.x,0.,axis.z)),U=vec3(N.z,0.,-N.x);
       // At street scale retain individual stains. From the air keep the
       // average soot colour as the streaks become too small to resolve.
@@ -350,10 +353,18 @@ export const wallFinish=`
       // A plinth can be both sheltered and splashed. Count the thicker
       // deposit once so its coverage stays within the colour range.
       crust*=mix(1.,.31+max(.45*sheltered,.51*foot),limeStone);
+      if(aged){
+        float runoff=smoothstep(.33,.78,streak+.27*rock.r-.22*bed.g);
+        float residue=max(foot*.36,sheltered*.46);
+        crust=min(.82,crust*1.26+(.045+residue)*(.44+.83*runoff)
+          +.105*detail*runoff*cloud);
+      }
       float moss=smoothstep(.47,.75,base*.42+deposit*.27+bed.r*.74+rock.g*.47);
       weather=max(.34,.99+(.32*bed.r+.33*rock.r+.31*(pores-.5))*(1.-.55*limeStone)+.19*rock.g);
-      diffuseColor.rgb*=1.-vec3(.41,.29,.46)*moss;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.035,.031),crust);
+      diffuseColor.rgb*=1.-vec3(.41,.29,.46)*moss*surfaceWear;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.035,.031),min(.94,crust*surfaceWear));
+      // Recessed joints lose diffuse skylight under projecting beds.
+      diffuseColor.rgb*=1.-.17*sheltered;
     }
   #endif
 `

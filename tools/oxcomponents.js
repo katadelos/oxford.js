@@ -66,6 +66,7 @@ function construct(target,source,{building},{face,run},{gableFace}){
     return backing
   }
   if(recipe==='meadowOriel'||recipe==='northOriel')return source[recipe]()
+  if(recipe==='maryDetail')return source.maryDetail(target.building,part)
   if(['schoolsDetail','ruskinDetail','libraryDetail','chapelWindow','highWindow','tomWindow','hallWindow','towerLight','cathedralWindow','meadowWindow','dormerWindow','returnWindow','gateCrown','projectionWindow'].includes(recipe))return source[recipe](part)
   const site=source.westWall()
   if(recipe==='westLight'){
@@ -94,6 +95,10 @@ export async function component(req,build){
   const files=[target.module,'architecture/building','architecture/range','architecture/gable']
     .map(path=>'src/'+path+'.js')
   const versions=files.map(file=>req.versions[file]||0)
+  if(target.sample&&req.arguments){
+    target.sample={...target.sample,args:req.arguments}
+    versions.push(JSON.stringify(req.arguments))
+  }
   if(req.specimen)versions.push(JSON.stringify(req.specimen))
   let unit=specimens.get(key)
   const updates=[]

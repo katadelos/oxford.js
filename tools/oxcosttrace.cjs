@@ -47,6 +47,9 @@ module.exports=function costTrace(path,source){
     for(const name of ['gothicWindow','squareLight'])
       hook(new RegExp('export function '+name+'\\(f,id,[^)]*\\)\\{'),m=>m+'f=oxCost.part(f,id);')
   }
+  if(path.endsWith('/districts/radcliffe/maryWindows.js')){
+    hook(/export function maryWindow\(f,stained,[^)]*\)\{/,m=>m+'f=oxCost.part(f,id);')
+  }
   if(path.endsWith('/districts/radcliffe/maryGlass.js')){
     // Painted lights share an atlas mesh. Associate each strip with the
     // actual aperture when measuring a section through the tracery.
@@ -59,6 +62,9 @@ module.exports=function costTrace(path,source){
     hook('function bevel(colour,front,z,back,depth){',m=>m+'trace.checkBevel(front,back,z,depth,quad);')
     source="import * as trace from '/tools/oxprofiles.js';"+source
   }
+  if(path.endsWith('/architecture/craft/historicDoor.js')){
+    hook('const r=width/2,b=sill', 'f=oxCost.part(f,id);const r=width/2,b=sill')
+  }
   if(path.endsWith('/architecture/door.js')){
     hook('const total=height+fanHeight','s=oxCost.part(s,id);const total=height+fanHeight')
   }
@@ -67,8 +73,8 @@ module.exports=function costTrace(path,source){
   }
   // Shared indexed courses and unindexed gable panels append to one
   // buffer. Remember each contributor's slice before appending geometry.
-  if(path.endsWith('/architecture/classical/orders.js')){
-    hook('const draw=patch(f),pitch=',m=>"shaftTrace.radial(f,0,0,rows);"+m)
+  if(path.endsWith('/architecture/classical/shaft.js')){
+    hook('function strip(a,b,steps,hollow)',m=>"shaftTrace.radial(f,0,0,rows.map(({y,d})=>[y,d]));"+m)
     source="import * as shaftTrace from '/tools/oxprofiles.js';"+source
   }
   if(path.endsWith('/architecture/geometry/surfaces.js')){

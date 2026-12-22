@@ -45,7 +45,48 @@ export function carving(f,{x=0,y=0,z=0,size=1,angle=0,ceiling=false,colour='#dcc
       plane(c,base,path)
     }
     function block(x,y,z,w,h,d,b=0){ slab(rectangle(x,y,w,h),z,d,b) }
-    return {child,skin,tube,oval,slab,block}
+    // Rows run up from the lower edge. The border returns to the bed
+    // so the depth field can be viewed from the side as well as head on.
+    function field({heights,width,height,base=0,depth=1,origin=[-width/2,0],warp}){
+      const n=heights[0]?.length,m=heights.length
+      if(!(n>=2&&m>=2&&width>0&&height>0)||heights.some(row=>row.length!==n||row.some(h=>!Number.isFinite(h))))
+        throw Error('Expected a rectangular carving depth grid')
+      const grid=heights.map((row,j)=>row.map((h,i)=>{
+        const u=i/(n-1),v=j/(m-1)
+        const [x,y]=warp?warp(u,v):[origin[0]+width*u,origin[1]+height*v]
+        return [x,y,base+h*depth]
+      }))
+      skin(grid)
+      const edge=[...grid[0],...grid.slice(1,-1).map(row=>row.at(-1)),
+        ...grid.at(-1).slice().reverse(),...grid.slice(1,-1).reverse().map(row=>row[0])]
+      const outline=edge.map(([x,y])=>[x,y])
+      const draw=mouldings(f,range)
+      for(let i=0;i<edge.length;i++){
+        const a=edge[i],b=edge[(i+1)%edge.length]
+        const ends=[]
+        if(a[2]!==base)ends.push(map([a[0],a[1],base]))
+        if(b[2]!==base)ends.push(map([b[0],b[1],base]))
+        if(ends.length)draw(c,map(b),map(a),...ends)
+      }
+      stoneTrace((c,...points)=>draw(c,...points.map(map))).plane(c,base,outline)
+      return grid
+    }
+
+    // Successive traced boundaries at measured depths. A negative
+    // shoulder offset forms an undercut. Matched internal contours make
+    // through holes, e.g. the air between a leaf and a curling stem.
+    function contour(stations){
+      if(stations.length<2)throw Error('Expected two or more relief contours')
+      const draw=mouldings(f,range)
+      const trace=stoneTrace((c,...points)=>draw(c,...points.map(map)))
+      const cuts=stations.map(({path,holes=[],z})=>[path,...holes].map(ring=>ring.map(([x,y])=>[x,y,z])))
+      for(let j=1;j<cuts.length;j++){
+        if(cuts[j].length!==cuts[0].length)throw Error('Match the holes at each depth')
+        for(const [i,row] of cuts[j].entries())skin([cuts[j-1][i],row],true,false)
+      }
+      for(const {path,z,holes} of [stations[0],stations.at(-1)])trace.plane(c,z,path,holes)
+    }
+    return {child,skin,tube,oval,slab,block,field,contour}
   }
   return frame(origin,1,new Color(colour)).child(0,0,0,size,angle)
 }
@@ -253,4 +294,47 @@ export function reliefSample(f,{style}){
   else if(style==='plaster')plasterCeiling(f)
   else if(style==='medallion')medallion(f,{y:1,size:1.95})
   else throw Error('Unknown relief '+style)
+}
+
+// Unlike a height field, the overhanging lip turns back over the body
+// of the leaf. Stations are [rise, half span, stand-off, lateral drift].
+// The closed back and the return along the edge remain visible below.
+export function carvedLeaf(g,{stations=[
+  [0,.038,0,0],[.21,.229,.051,.033],[.315,.151,.082,.041],
+  [.507,.315,.103,.079],[.568,.207,.134,.088],[.72,.267,.163,.096],
+  [.845,.182,.235,.14],[.937,.138,.343,.126],[.87,.056,.419,.1]],
+  thickness=.038,veins=true,curl=1}={}){
+  const ring=veins?[[-1,0],[-.38,-.021],[0,.079],[.38,-.021],[1,0],[.59,-thickness],[0,-thickness],[-.59,-thickness]]:
+    [[-1,0],[0,.077],[1,0],[0,-thickness]]
+  const rows=stations.map(([y,w,z,x=0])=>ring.map(([u,d])=>[x+w*u,y,curl*z+d*Math.min(1,w*6)]))
+  g.skin(rows,true,true,true)
+  if(veins){
+    g.tube(rows.map(row=>row[2]),.016,{steps:5,scale:t=>1-.6*t})
+    for(const k of [-1,1])for(let i=1;i<stations.length-1;i+=2){
+      const a=rows[i-1][2],b=rows[i][2+2*k]
+      const m=a.map((x,j)=>(x+b[j])/2)
+      m[1]-=.018
+      g.tube([a,m,b],.012,{steps:4,scale:t=>1-.72*t})
+    }
+  }
+}
+
+// Pair a forward curl with a smaller leaf sweeping back to the next
+// stem. The abbreviated section is useful for long, repeated friezes.
+export function acanthusSpray(g,{fine=true,spread=.646,curl=1}={}){
+  if(fine){
+    for(const sign of [-1,1]){
+      carvedLeaf(g.child(.021*sign,0,0,.68,-sign*spread),{curl})
+      carvedLeaf(g.child(.026*sign,.05,.047,.5,-sign*(spread+.534)),{curl})
+    }
+    carvedLeaf(g.child(-.054,0,.031,.806),{curl})
+    return
+  }
+  for(const sign of [-1,1]){
+    const leaf=g.child(.012*sign,0,0,.906,-sign*.664,sign>0?.96:1.08)
+    carvedLeaf(leaf,{stations:[[0,.055,0],[.23,.278,.027],[.36,.161,.047],
+      [.54,.29,.082],[.691,.173,.105],[.805,.119,.175],[.754,.046,.226]],veins:false})
+  }
+  carvedLeaf(g.child(.023,.075,.022,.711,.207),{veins:false,
+    stations:[[0,.044,0],[.28,.172,.092],[.414,.128,.114],[.69,.226,.157],[.82,.089,.27],[.75,.044,.326]]})
 }

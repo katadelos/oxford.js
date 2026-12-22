@@ -84,7 +84,12 @@ plots("colleges/magdalenEastGate", "magdalenEastGate", "magdalen", "st-swithuns/
 plots("colleges/magdalenStreet", "magdalenStreet", "magdalen",
       "high-street/west high-street/east great-tower bodley-garner-gate st-swithuns/south "
       "st-swithuns/south-west st-swithuns/north-west st-swithuns/north st-swithuns/gate", ground=True)
+plots("colleges/rhodes", "rhodes", "high-street/95-101",
+      "east west gate oriel-street magpie-lane hall-west hall-east hall-south")
 plots("university/ruskin", "delegacy", "high-street", "74-76", "examinationSchools")
+plots("districts/radcliffe/radcliffeMary", "radcliffeMary", "st-mary",
+      "nave chancel south-aisle north-aisle adam-de-brome congregation-house court-west vestry south-porch tower "
+      "square-west square-east catte west-wall passage high-west high-centre high-east square-gate high-gate east-gate")
 UNITS = {unit[1]: unit for unit in PLOTS.values()}
 UNITS["examinationSchools"] = ("university/highSouthSchools", "examinationSchools", "ground")
 
@@ -110,12 +115,13 @@ HIGH = [
     ("districts/radcliffe/radcliffeMary", "radcliffeMary"),
     ("colleges/highSouthUniversity", "universityCollege", "ground"),
     UNITS["examinationSchools"], UNITS["delegacy"],
-    ("colleges/queensCollege", "queensCollege"),
+    ("colleges/queensCollege", "queensCollege", "ground"),
     ("colleges/magdalenStreet", "magdalenStreet", "ground"),
 ]
 NORTH = "districts/north"
 GROUPS = [
     (r"^(high-street|all-souls|brasenose|st-mary|university-college|magdalen|queens)/", HIGH),
+    (r"^st-peter-east/", [("colleges/stPeterEast", "stPeter", "ground")]),
     (r"^st-edmund-hall/queens-lane$", [(CENTRAL+"highNorth", "stEdmund", "ground")]),
     (r"^(cornmarket|queen-street)/", [
         *builders(CENTRAL+"northgate", "michael traders northEnd"),

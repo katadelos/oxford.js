@@ -1,8 +1,10 @@
+import {levels as L} from './schoolsLevels.js'
+import {compoundPier} from '../architecture/masonry/compoundPier.js'
 import {shaft} from '../architecture/classical/orders.js'
 import {ironBar} from '../architecture/craft/wrought.js'
 import {openingContour,wallOpening} from '../architecture/masonry/deepOpening.js'
 import {hip} from '../architecture/hipped.js'
-import {lantern} from './schoolsCupola.js'
+import {lantern,schoolsRoof,stackPlan} from './schoolsCupola.js'
 import {highFrom,highTo} from '../survey/examinationPorch.js'
 import {facetedBay} from '../architecture/masonry/facetedBay.js'
 import {profile,course} from '../architecture/geometry/moulding.js'
@@ -31,32 +33,37 @@ const pale=new Color(trim)
 // Earth L22, survey 863,269.4, vertical and 188° level elevations.
 // Four double shafts straddle the edges of the advanced bays. The
 // apparent row behind them belongs to the parallel examination hall.
-const depth=11.86,eaves=13.052,rise=6.515,parapetTop=14.087
+const depth=11.86,eaves=L.eaves,rise=L.ridge-eaves,parapetTop=L.parapet
+// Earth L21 end views at 100° and 280° agree with the two EA surface
+// fits (1.398 and 1.400 m/m, intersection 19.03 m including slate).
+// Centre on the surveyed range. Concealed trough widths are inferred.
+const rakeRun=rise/1.4
 const stackCentre=2.184,stackWidth=2.466
 function chimney(f,x,outer){
   const g=face(f,x,-stackCentre,pi/2)
   // The outer shaft is bonded to a stepped breast. Only the two
   // inner stacks have daylight through the slot under their cap.
-  if(outer)g.box(0,17.282,0,stackWidth-.16,5.618,.648,clipsham)
+  const foot=L.coping-.036,head=L.stackCap-.064
+  if(outer)g.box(0,(foot+head+.072)/2,0,stackWidth-.16,head-foot-.09,.648,clipsham)
   else{
-    g.box(0,13.744,0,stackWidth,1.55,.763,clipsham)
-    arcade(face(g,0,.37),.723,19.205,.881,1,.74)
+    g.box(0,L.coping-.684,0,stackWidth,1.55,.763,clipsham)
+    arcade(face(g,0,.37),.723,L.stackCap-.959,.881,1,.74)
   }
   for(const k of sides){
-    const a=face(g,k*.737,0)
-    a.box(0,17.246,0,.988,5.708,.721,clipsham)
+    const a=face(g,k*stackPlan.offset,0)
+    a.box(0,(foot+head)/2,0,stackPlan.width,head-foot,stackPlan.depth,clipsham)
     for(const j of sides){
-      const flank=face(a,0,j*.36,j<0?pi:0)
-      for(const t of sides)flank.box(t*.407,17.246,.008,.151,5.708,.128,ash)
-      string(flank,.988,19.523,.039,.366)
-      flank.cyl(0,19.901,.067,.133,.133,.061,stone,12,0,pi/2)
+      const flank=face(a,0,j*stackPlan.depth/2,j<0?pi:0)
+      for(const t of sides)flank.box(t*.407,(foot+head)/2,.008,.151,head-foot,.128,ash)
+      string(flank,stackPlan.width,L.stackCap-.641,.039,.366)
+      flank.cyl(0,L.stackCap-.263,.067,.133,.133,.061,stone,12,0,pi/2)
     }
   }
-  g.box(0,20.192,0,2.63,.385,.924,trim)
-  for(const k of sides)string(face(g,0,0,k<0?pi:0),2.658,20.164,.426,.01)
+  g.box(0,L.stackCap+.028,0,2.63,.385,.924,trim)
+  for(const k of sides)string(face(g,0,0,k<0?pi:0),2.658,L.stackCap,.426,.01)
   for(const u of [-.93,-.49,.49,.93]){
-    g.cyl(u,20.412,0,.164,.164,.08,stone,12)
-    g.cyl(u,20.456,0,.119,.119,.013,'#393632',12)
+    g.cyl(u,L.stackCap+.248,0,.164,.164,.08,stone,12)
+    g.cyl(u,L.stackCap+.292,0,.119,.119,.013,'#393632',12)
   }
 }
 
@@ -67,38 +74,37 @@ function chimneyBreast(end,k){
   const plan=[[-r,0],[-r,.161],[-r+.11,.161],[-r+.11,.31],[-r+.25,.31],[-r+.25,.398]]
   for(const x of [-.635,0,.635])plan.push([x-.172,.398],[x-.172,.307],[x+.172,.307],[x+.172,.398])
   plan.push(...plan.slice(0,6).reverse().map(([u,z])=>[-u,z]))
-  const rail=y=>plan.map(([u,z])=>[u,y,z])
-  loft(pier,pale,[rail(-.65),rail(11.412)],{smooth:false,caps:true})
   const mould=profile(-.022,0).projection(.077).fillet(.026).ovolo(.045,.052).fillet(.044).weather(.116,.038)
-  for(const y of [1.628,6.909,11.237])course(pier,pale,rail(y),mould.points)
-  pier.box(0,12.894,.152,stackWidth,3.028,.366,clipsham)
-  frieze(pier,stackWidth,11.561,.371)
-  for(const y of [11.733,12.86,14.428])string(pier,stackWidth+.048,y,.395,.046)
+  compoundPier(pier,{plan,colour:pale,stages:[{y:-.65},{y:L.frieze-.149}],
+    courses:[L.plinth,L.belt,L.head+.077].map(y=>({y,section:mould.points}))})
+  pier.box(0,(L.frieze-.181+L.coping-.02)/2,.152,stackWidth,L.coping-L.frieze+.161,.366,clipsham)
+  frieze(pier,stackWidth,L.frieze,.371)
+  for(const y of [L.cornice,L.screen,L.coping])string(pier,stackWidth+.048,y,.395,.046)
   for(const u of [-.749,0,.749]){
-    pier.box(u,12.402,.349,.538,.288,.059,stone)
-    pier.box(u,12.402,.386,.439,.215,.021,ash)
+    pier.box(u,L.screen-.458,.349,.538,.288,.059,stone)
+    pier.box(u,L.screen-.458,.386,.439,.215,.021,ash)
   }
-  arcade(face(pier,0,.473),stackWidth,13.067,1.379,3,.148)
-  for(const t of sides)pier.box(t*(r-.085),13.735,.39,.174,1.399,.231,trim)
+  arcade(face(pier,0,.473),stackWidth,L.eaves+.015,1.379,3,.148)
+  for(const t of sides)pier.box(t*(r-.085),L.eaves+.683,.39,.174,1.399,.231,trim)
 }
 
 function gableEnd(end,k){
   const start=stackCentre+stackWidth/2,run=depth-start
   const back=face(end,k*start/2,0)
-  for(const h of [.622,1.628,6.909,11.733,12.86,14.428])string(back,run,h,.086)
-  frieze(back,run,11.561,.094)
-  back.box(0,13.729,.019,run,1.373,.087,clipsham)
-  arcade(face(back,0,.203),run,13.067,1.379,11,.153)
+  for(const h of [.622,L.plinth,L.belt,L.cornice,L.screen,L.coping])string(back,run,h,.086)
+  frieze(back,run,L.frieze,.094)
+  back.box(0,L.eaves+.677,.019,run,1.373,.087,clipsham)
+  arcade(face(back,0,.203),run,L.eaves+.015,1.379,11,.153)
   const corner=face(end,-k*depth/2,.133)
-  arcade(corner,1.941,13.067,1.379,3,.277)
-  for(const h of [12.86,14.428])string(corner,1.941,h)
+  arcade(corner,1.941,L.eaves+.015,1.379,3,.277)
+  for(const h of [L.screen,L.coping])string(corner,1.941,h)
   chimneyBreast(end,k)
   for(const [i,u] of [.452,5.371,9.723].entries()){
     const x=k*(u-depth/2),w=i===0?.786:1.481,n=i===0?1:2
-    lights(end,'floor-0-bay-'+i,x,w,n,2.024,[[3.54],[4.73,0,true],[6.83,.219]])
-    lights(end,'floor-1-bay-'+i,x,w,n,i===2?7.62:7.24,i===2?[[9.829]]:[[9.05],[11.062,.182]])
+    lights(end,'floor-0-bay-'+i,x,w,n,L.sill,[[L.lowerTransom],[L.lowerPanel,0,true],[L.lowerHead,.219]])
+    lights(end,'floor-1-bay-'+i,x,w,n,i===2?7.62:7.24,i===2?[[9.829]]:[[L.hallThird],[L.head-.098,.182]])
   }
-  const coping=14.587,extent=depth/2*(1-(coping-eaves)/rise)
+  const coping=L.coping+.159,extent=rakeRun*(1-(coping-eaves)/rise)
   for(const j of sides){
     end.beam(j*extent,coping,.038,0,eaves+rise+.059,.038,.221,trim)
     lights(end,'attic-side-'+j,j*.769,.493,1,15.557,[[16.685]])
@@ -113,7 +119,7 @@ function advancedRoom(model,f,k,w){
   const r=w/2,shoulder=r-.956
   const plan=[[-r,0],[-r,.908],[.388-r,1.296],[-shoulder-.088,1.296],[-shoulder,1.208],
     [shoulder,1.208],[shoulder+.088,1.296],[r-.388,1.296],[r,.908],[r,0]]
-  const bay=facetedBay(model,f,{id:k<0?'east-bay':'west-bay',plan,front:4,base:-1.212,top:13.05,wall:clipsham})
+  const bay=facetedBay(model,f,{id:k<0?'east-bay':'west-bay',plan,front:4,base:-1.212,top:eaves,wall:clipsham})
   bay.front.part('corner',{kind:'bay',x:0,y:8.474,z:-.552,width:w,height:17.019})
   highLights(bay.front,'lower')
   highLights(bay.front,'upper')
@@ -124,19 +130,19 @@ function advancedRoom(model,f,k,w){
     [pipeX,1.49,.354],[pipeX,1.277,.162],[pipeX,.172,.162]],radius:.069})
   const mould=profile(-.016,0,.004).projection(.094).fillet(.046).ovolo(.047,.049)
     .fillet(.032).projection(.033).fillet(.042).weather(.16,.048).points
-  for(const y of [.622,1.628,6.902,11.237,11.733,12.86])bay.band(y,pale,mould)
+  for(const y of [.622,L.plinth,L.belt-.007,L.head+.077,L.cornice,L.screen])bay.band(y,pale,mould)
   const bronze=new Color('#776953')
   for(const y of [7.106,11.932,13.055])bay.band(y,bronze,[[-.016,0],[.176,0],[.188,.039],[-.016,.062]])
   for(const b of bay.leaves)if(b.w>.28)frieze(b,b.w,11.581,.051)
   const parapet=face(f,0,1.208)
-  arcade(face(parapet,0,.12),2*shoulder,13.052,1.38,9,.288)
+  arcade(face(parapet,0,.12),2*shoulder,L.eaves,1.38,9,.288)
   const step=[[r-.956,.838],[r-.956,1.327],[r-.508,1.327],[r-.508,1.228],
     [r-.341,1.228],[r-.341,1.098],[r-.223,1.098],[r-.223,.977],[r,.977],[r,.838]]
   for(const j of sides){
     loft(f,pale,[13.045,14.439].map(y=>step.map(([x,z])=>[j*x,y,z])),{smooth:false,caps:true})
     if(j!==k){
-      arcade(face(f,j*(r-.122),.021,j*pi/2),1.914,13.067,1.379,3,.244)
-      string(face(f,j*(r-.122),.021,j*pi/2),1.914,14.428,.073)
+      arcade(face(f,j*(r-.122),.021,j*pi/2),1.914,L.eaves+.015,1.379,3,.244)
+      string(face(f,j*(r-.122),.021,j*pi/2),1.914,L.coping,.073)
     }
     const post=face(f,j*(r-.639),1.068)
     revolve(post,pale,[[14.69,.241],[14.84,.249],[14.886,.167]],
@@ -146,26 +152,28 @@ function advancedRoom(model,f,k,w){
   }
   const path=[...step.slice(1).reverse().map(([x,z])=>[-x,z]),[-shoulder,1.208],
     [shoulder,1.208],...step.slice(1)]
-  for(const [y,c,section] of [[14.418,pale,mould],[14.623,bronze,[[-.084,0],[.142,0],[.164,.053],[-.084,.078]]]])
+  for(const [y,c,section] of [[L.coping-.01,pale,mould],[L.coping+.195,bronze,[[-.084,0],[.142,0],[.164,.053],[-.084,.078]]]])
     course(f,c,path.map(([x,z])=>[x,y,z]),section)
 }
 function entrance(){
+  const frame=run(...highFrom,...highTo)
   const {model,front:f,ends}=streetRange({...schools,id:name('entrance'),from:highFrom,to:highTo,
-    depth,eaves,bays:5,storeys:[4.11,9.17],roof:{...roof,rise},gableEnds:sides})
+    depth,eaves,bays:5,storeys:[4.11,9.17],roof:{...roof,rise,rakeRun},gableEnds:sides},frame,
+    (s,roof)=>schoolsRoof(s,{...roof,stackCentre,stackWidth}))
   const span=f.w/5
   // Stand the parapet clear of the slate drip and the eaves fascia.
-  f.box(0,(11.811+parapetTop)/2,.017,span*3,parapetTop-11.811,.328,clipsham)
+  f.box(0,(L.cornice+.078+parapetTop)/2,.017,span*3,parapetTop-L.cornice-.078,.328,clipsham)
   for(const k of sides){
     const side=face(f,k*(span*1.5+3.23)/2,0)
     for(const y of [.679,1.601])string(side,span*1.5-3.23,y)
   }
   // The plain ashlar parapet is almost as deep as one glazed tier
   // (level Street View IbPNUMSankrpzFMewtFPmg, July 2026).
-  frieze(f,span*3,11.561,.104)
+  frieze(f,span*3,L.frieze,.104)
   for(const k of sides){
     const pier=face(f,k*3.142,0)
     pier.box(0,11.947,.187,.434,4.243,.443,clipsham)
-    for(const h of [11.277,11.733,13.862])string(pier,.524,h,.389,.049)
+    for(const h of [11.277,L.cornice,L.parapet-.225])string(pier,.524,h,.389,.049)
     finial(face(pier,0,.237),{y:parapetTop,height:1.581})
     const hopper=face(f,k*(span/2+.31),.149)
     hopper.box(0,11.934,.027,.608,.273,.352,stone)
@@ -183,7 +191,7 @@ function entrance(){
       gableEnd(ends[k],k)
     }else{
       highLights(f,i===0?'above-porch':i<0?'east-hall':'west-hall',x)
-      for(const y of [11.733,13.862])string(b,span,y,.157)
+      for(const y of [L.cornice,L.parapet-.225])string(b,span,y,.157)
       if(i){
         const u=-k*(span/2-.31)
         downpipe(b,{path:[[u,11.57,.138],[u,2.125,.138],[u,1.854,.351],[u,1.31,.351],[u,1.075,.138],[u,.125,.138]],radius:.083})
@@ -191,7 +199,7 @@ function entrance(){
     }
   }
   porch(f)
-  lantern(f)
+  lantern(f,{depth})
 }
 function range(id,from,to,d,n,centre=false){
   const hall=streetRange({...schools,id:name(id),from,to,depth:d,eaves:13.118,bays:n,storeys:[2.841,8.837],
@@ -375,7 +383,7 @@ export function schoolsDetail(part){
   const model=building(s,{...schools,id:name('entrance'),width:7.398,depth,eaves,roof:{...roof,rise}})
   if(part==='corner')return advancedRoom(model,s,-1,7.398)
   const f=model.elevation(['lower','upper'].includes(part)?'east-bay':'front',s,{base:-1.42,skin:true})
-  if(part==='cupola')lantern(f)
+  if(part==='cupola')lantern(f,{depth})
   else if(part==='arms')armorial(f)
   else if(part==='examination'||part==='graduation'){
     const k=part==='examination'?-1:1

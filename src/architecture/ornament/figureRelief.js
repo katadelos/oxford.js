@@ -7,7 +7,7 @@ import {mouldings} from '../nearby.js'
 // rotate around the eyes, then place the figure on the panel. Only compress
 // depth after solving the arms, so hand contacts survive the projection.
 export function figureRelief(f,{x,y,z,scale,yaw=0,lean=0,look=0,bow=0,hands,
-    dress,lady=false,compression=.29,colour='#dcc6a0',range=85}){
+    dress,lady=false,compression=.29,colour='#dcc6a0',range=85,bed,depthCurve}){
   const wardrobe=sculpt(0)
   dress(wardrobe)
   const costume=wardrobe.finish(()=>{})
@@ -16,6 +16,27 @@ export function figureRelief(f,{x,y,z,scale,yaw=0,lean=0,look=0,bow=0,hands,
   const nod=new Matrix4().makeRotationX(bow)
   const draw=mouldings(f,range),stone=new Color(colour),c=new Color()
   const a=new Vector3(),b=new Vector3()
+  // A shallow carving may preserve facial volume while squeezing the
+  // back into the wall. Apply the same depth map to attached props.
+  const project=p=>[x+p.x,y+p.y,z+(depthCurve?depthCurve(p.z):p.z*compression)]
+  function onPanel(point){
+    const p=new Vector3().fromArray(point)
+    p.y-=1.58
+    return project(p.applyMatrix4(pose).multiplyScalar(scale))
+  }
+  function clip(points){
+    if(bed===undefined)return points
+    const panel=[]
+    for(let i=0;i<3;i++){
+      const a=points[i],b=points[(i+1)%3]
+      if(a[2]>=bed)panel.push(a)
+      if((a[2]-bed)*(b[2]-bed)<0){
+        const t=(bed-a[2])/(b[2]-a[2])
+        panel.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),bed])
+      }
+    }
+    return panel
+  }
   for(const {geometry,dye,joint} of body.concat(costume)){
     const pos=geometry.attributes.position,indices=geometry.index.array
     const shade=typeof dye==='number'?dye:dye==='hair'?.59:dye==='fixed'?.42:dye==='skin'?1.04:.91
@@ -31,7 +52,9 @@ export function figureRelief(f,{x,y,z,scale,yaw=0,lean=0,look=0,bow=0,hands,
       // Retain the original fold shading on the flattened carving.
       const light=.687+.341*normal.y+.175*normal.z-.212*normal.x
       c.copy(stone).multiplyScalar(shade*light)
-      draw(c,...[u,v,w].map(p=>[x+p.x,y+p.y,z+p.z*compression]))
+      const panel=clip([u,v,w].map(project))
+      if(panel.length>=3)draw(c,...panel)
     }
   }
+  return {onPanel,hands:hands.map(onPanel)}
 }

@@ -152,7 +152,7 @@ export function oriel(ground){
   range(638.26,324.89,640.73,336.48,5.88,4.12,1.52,3,'plain')
   const library=shell(603.48,321.08,630.67,319.78,10.64,13.48,0)
   libraryFront(library)
-  range(599.86,308.98,630.24,307.14,6.76,8.79,2.58,7,'plain')
+  // The south range of Third Quad is built with St Mary Hall.
   range(602.1,311.29,602.36,317.62,4.56,8.26,2.25,2,'plain')
   range(630.31,307.12,635.99,305.94,7.36,8.27,2.49,2,'plain')
   range(629.52,312.51,637.27,311.34,3.87,4.18,1.58,2,'plain')

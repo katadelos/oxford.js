@@ -132,7 +132,19 @@ function framework(high,pine,pollard=false){
     elbow.y-=.041;
     limb(node,elbow,.010,.0067,4);
     limb(elbow,tip,.0068,.0017,3);
-    if(!pine)limb(elbow,new V(.17*Math.cos(a+.68),top+.056,.17*Math.sin(a+.68)),.005,.0014,3);
+    if(pine)continue
+    const forkTip=new V(.17*Math.cos(a+.68),top+.056,.17*Math.sin(a+.68))
+    limb(elbow,forkTip,.005,.0014,3)
+    // Fine terminal forks give the bare crown its outline in snow.
+    for(const [end,bearing] of [[tip,a],[forkTip,a+.68]]){
+      for(const side of [-1,1]){
+        const b=bearing+side*.94,h=.083+.036*Math.sin(5*b)
+        const shoot=end.clone().add(new V(.064*Math.cos(b),h,.064*Math.sin(b)))
+        limb(end,shoot,.0015,.00045,3)
+        const bud=shoot.clone().add(new V(.036*Math.cos(b+side),.046,.036*Math.sin(b+side)))
+        limb(shoot,bud,.00055,.00016,3)
+      }
+    }
   }
   return finish()
 }
@@ -240,12 +252,14 @@ const foliage=new THREE.MeshLambertMaterial({
 })
 const bark=barkMaterial()
 bark.defines={TREE:1}
-foliage.defines={TREE:1,CANOPY:1}
+const needles=foliage.clone()
+needles.defines={TREE:1,CANOPY:1}
+foliage.defines={...needles.defines,DECIDUOUS:1}
 const trunks=[0x746147,0x675d4c,0x65513e,0x5a503e,0x8a826b]
 const greens=[0x70803c,0x859143,0x647d37,0x729437,0x9f9d49,0x5d793c,0x537235,0x758336]
 const frames=[framework(false,false),framework(true,false),framework(false,true),framework(false,false,true)]
 const species=forms.map(([width,low,stem],i)=>({
-  width,low,stem,wood:frames[stem],leaves:crown(i),material:foliage
+  width,low,stem,wood:frames[stem],leaves:crown(i),material:stem===2?needles:foliage
 }))
 // Distant stands share one trunk and one crown draw per patch. Scale the
 // crown by the original form so slender trees stay distinct in the skyline.
@@ -366,7 +380,8 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
   }
   patch.count++
   function add(group,geo,mat,tint){
-    let mesh=patch.meshes.get(geo)
+    const key=geo===farCrown?mat:geo
+    let mesh=patch.meshes.get(key)
     if(!mesh||mesh.count===mesh.instanceMatrix.count){
       mesh=new THREE.InstancedMesh(geo,mat,group===patch.far?64:16)
       mesh.count=0
@@ -376,7 +391,7 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
       if(geo===farCrown)mesh.userData.horizonShape=horizonCrown
       mesh.castShadow=mesh.receiveShadow=true
       mesh.boundingSphere=new THREE.Sphere()
-      patch.meshes.set(geo,mesh)
+      patch.meshes.set(key,mesh)
       group.add(mesh)
     }
     mesh.setMatrixAt(mesh.count,matrix)
@@ -394,7 +409,7 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
   const tall=(1-low)/.6
   matrix.elements[13]+=height*(1-tall)
   matrix.scale(new V(width/.26,tall,width/.26))
-  add(patch.far,farCrown,foliage,leaves)
+  add(patch.far,farCrown,stem===2?needles:foliage,leaves)
   const diameter=height*(stem===3?.117:.051)
   s.block(x,z,diameter,diameter)
 }

@@ -1,6 +1,7 @@
+import {streetRooms,towerFace,collegePassage} from './universityStreet.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
-import {gateTower,projection,stoneLight,streetRange} from '../architecture/stoneRange.js'
+import {projection,stoneLight,streetRange} from '../architecture/stoneRange.js'
 import {site} from '../core/site.js'
 import {tree} from '../landscape/trees.js'
 import {world} from '../survey/southRoads.js'
@@ -57,7 +58,9 @@ function lodging(name,a,b,A,B,d,n){
   const {model,front:s,rear}=streetRange({...college(name),from:[a,b],to:[A,B],depth:d,eaves:h,
     roof:{kind:'pitched',rise:2.964,cover:material('slate',lead)}})
   const step=s.w/n
-  for(const f of [s,rear]){
+  const high=/^(great|radcliffe)-(east|west)$/.test(name)
+  if(high)streetRooms(model,s,n,step,h)
+  for(const f of high?[rear]:[s,rear]){
     for(const y of [.71,3.84,7.29])f.box(0,y,.037,s.w,.148,.378,trim)
     f.box(0,.285,.051,s.w,.68,.215,stone)
     for(let i=0;i<n;i++){
@@ -83,42 +86,42 @@ function lodging(name,a,b,A,B,d,n){
 function royalGate(name,a,b,A,B,d,h){
   const s=run(a,b,A,B)
   const model=building(s,{...college(name),width:s.w,depth:d,eaves:h})
-  const fronts=gateTower(model,s,{depth:d,eaves:h,radius:1.835,spring:2.74,rise:1.602,wall:masonry})
-  for(const [i,f] of fronts.entries()){
-    for(const y of [4.644,7.189,10.76,h-.31])f.box(0,y,.063,s.w+.2,.196,.414,trim)
-    const bay=projection(model,i?'court-oriel':'street-oriel',face(f,0,.896),
-      {width:3.172,base:4.738,top:6.848,depth:.896,wall:dressed})
-    stoneLight(bay,'light',0,5.792,2.552,1.691,4)
-    for(const k of sides){
-      f.box(k*1.672,5.872,.463,.273,2.128,1.166,trim)
-      f.box(k*(s.w/2-.078),8.24,.091,.247,h-8.84,.363,trim)
-      f.box(k*.825,8.866,.213,.204,3.214,.438,trim)
-    }
-    f.box(0,7.071,.438,3.764,.24,1.348,trim)
-    f.box(0,8.776,.132,1.497,2.979,.284,'#85745a')
-    arch(f,0,9.933,.818,.594,.247,.162)
-    f.cyl(0,8.337,.451,.209,.407,1.464,trim,9)
-    f.ball(0,9.123,.457,.294,.29,.187,trim)
-    f.ball(0,9.549,.445,.18,.237,.183,trim)
-    f.box(0,9.776,.44,.407,.121,.37,trim)
-    for(const k of sides)f.beam(k*.21,9.16,.46,k*.164,8.711,.68,.147,trim)
-    stoneLight(f,'upper',0,(10.84+h-.48)/2,2.479,h-12.11,3)
-    // Hooded statue niche and panelled apron of the projecting oriel.
-    for(const k of sides){
-      f.box(k*1.142,8.86,.163,.24,3.46,.39,ash)
-      f.cyl(k*1.142,10.84,.208,.013,.235,.81,trim,4)
-      f.beam(k*1.46,4.78,.82,k*.91,4.12,.22,.221,trim)
-      for(let i=0;i<3;i++)f.box(k*(1.31+.107*i),5.85,.956,.048,1.98,.064,trim)
-      for(const y of [1.24,2.58,4.01,7.44,10.52,13.15])
-        f.box(k*(s.w/2-.18),y,.134,.49,.19,.4,trim)
-    }
-    for(let i=-2;i<=2;i++){
-      f.box(i*.55,4.682,.905,.49,.365,.14,shadow)
-      f.box(i*.55,4.682,.985,.32,.237,.082,ash)
-    }
-    f.box(0,10.59,.298,2.57,.215,.79,trim)
-    parapet(f,s.w,h,6)
+  const [street,f]=collegePassage(model,s,d,h)
+  towerFace(model,street,h,name==='great-gate')
+  parapet(street,s.w,h,6)
+  for(const y of [4.644,7.189,10.76,h-.31])f.box(0,y,.063,s.w+.2,.196,.414,trim)
+  const bay=projection(model,'court-oriel',face(f,0,.896),
+    {width:3.172,base:4.738,top:6.848,depth:.896,wall:dressed})
+  stoneLight(bay,'light',0,5.792,2.552,1.691,4)
+  for(const k of sides){
+    f.box(k*1.672,5.872,.463,.273,2.128,1.166,trim)
+    f.box(k*(s.w/2-.078),8.24,.091,.247,h-8.84,.363,trim)
+    f.box(k*.825,8.866,.213,.204,3.214,.438,trim)
   }
+  f.box(0,7.071,.438,3.764,.24,1.348,trim)
+  f.box(0,8.776,.132,1.497,2.979,.284,'#85745a')
+  arch(f,0,9.933,.818,.594,.247,.162)
+  f.cyl(0,8.337,.451,.209,.407,1.464,trim,9)
+  f.ball(0,9.123,.457,.294,.29,.187,trim)
+  f.ball(0,9.549,.445,.18,.237,.183,trim)
+  f.box(0,9.776,.44,.407,.121,.37,trim)
+  for(const k of sides)f.beam(k*.21,9.16,.46,k*.164,8.711,.68,.147,trim)
+  stoneLight(f,'upper',0,(10.84+h-.48)/2,2.479,h-12.11,3)
+  // Hooded statue niche and panelled apron of the projecting oriel.
+  for(const k of sides){
+    f.box(k*1.142,8.86,.163,.24,3.46,.39,ash)
+    f.cyl(k*1.142,10.84,.208,.013,.235,.81,trim,4)
+    f.beam(k*1.46,4.78,.82,k*.91,4.12,.22,.221,trim)
+    for(let i=0;i<3;i++)f.box(k*(1.31+.107*i),5.85,.956,.048,1.98,.064,trim)
+    for(const y of [1.24,2.58,4.01,7.44,10.52,13.15])
+      f.box(k*(s.w/2-.18),y,.134,.49,.19,.4,trim)
+  }
+  for(let i=-2;i<=2;i++){
+    f.box(i*.55,4.682,.905,.49,.365,.14,shadow)
+    f.box(i*.55,4.682,.985,.32,.237,.082,ash)
+  }
+  f.box(0,10.59,.298,2.57,.215,.79,trim)
+  parapet(f,s.w,h,6)
   for(const k of sides){
     const f=face(s,k*s.w/2,-d/2,k*pi/2)
     parapet(f,d,h,8)

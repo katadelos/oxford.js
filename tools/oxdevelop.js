@@ -229,11 +229,14 @@ export async function start(){
   const underlay=JSON.parse(params.get('underlay'))
   document.body.classList.toggle('component',!!component)
   const choices=component?['front',...diagrams,'oblique','below','night','rear','plan','soffit','soffit-raking','neutral','raking','silhouette','distant']:presets
+  let editor
   const trace=$('trace'),paper=$('drawing'),photo=$('photo')
   if(component){
     const catalog=await (await fetch('/tools/oxcomponents.json')).json()
     const entry=catalog.find(t=>t.id===component)
     const variants=entry?.variants??[]
+    const sample=variants.find(v=>v.id===variant)?.sample
+    if(sample)editor=(await import('./oxparameters.js')).parameters(sample,store)
     $('title').textContent=entry?.title??component
     if(variants.length>1&&!underlay){
       const select=$('variant')
@@ -258,6 +261,15 @@ export async function start(){
   if(!component)$('title').textContent=id
   document.title=id+' · Oxford'
   let current,previous,studio,last,restart,drawing,subject
+  let board
+  const surveyButton=$('survey'),surveyKey=params.get('survey')
+  surveyButton.onclick=async()=>{
+    try{
+      const {surveyBoard}=await import('./oxsurveyBoard.js')
+      board??=await surveyBoard(studio,id,surveyKey)
+      board.open(current,elevation(current,face.value))
+    }catch(error){$('error').textContent=error.message}
+  }
   function save(pose){
     Object.assign(settings,{pose,preset:preset.value,face:face.value,time:time.value,weather:weather.value})
     sessionStorage.setItem(store,JSON.stringify(settings))
@@ -390,14 +402,14 @@ export async function start(){
   async function update(state){
     const begin=performance.now()
     const {unit,model,neighbours,updates,buildMs,detail}=await construct({
-      id,selection,component,variant,part,specimen,elevation:params.get('elevation'),...state})
+      id,selection,component,variant,part,specimen,arguments:editor?.args,elevation:params.get('elevation'),...state})
     if(component){
       drawing=await import('./oxprofiles.js')
       face.hidden=true
       subject=unit
     }
     const cost=report(unit,model.id,{previous})
-    const f=elevation(model,detail?.elevation||face.value||settings.face||params.get('elevation'))
+    const f=elevation(model,detail?.elevation||face.value||(surveyKey?params.get('elevation'):settings.face)||params.get('elevation'))
     face.replaceChildren(...model.elevations.map(x=>new Option(x.id,x.id)))
     face.value=f.id
     if(!studio){
@@ -426,6 +438,11 @@ export async function start(){
     const label=current?changes+' · '+buildMs+' ms geometry':params.has('touch')?'Touch':'Desktop'
     $('status').textContent=label+' · '+Math.round(performance.now()-begin)+' ms total'+(unit.issues.length?'':' · Checks clear')
     current=model
+    if(!component){
+      if(board)board.refresh(model,f)
+      else if(surveyButton.hidden&&surveyKey)await surveyButton.onclick()
+      surveyButton.hidden=false
+    }
     previous=cost
   }
   async function poll(){
@@ -433,7 +450,7 @@ export async function start(){
       const state=await (await fetch('/changes')).json()
       if(restart!==undefined&&restart!==state.restart){location.reload();return}
       restart=state.restart
-      const key=JSON.stringify(state.versions)
+      const key=JSON.stringify([state.versions,editor?.revision])
       if(last!==key){last=key;await update(state)}
     }catch(error){
       $('status').textContent='Update failed · showing last successful view'

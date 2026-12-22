@@ -1,5 +1,58 @@
 [
   {
+    "id":"st-mary/porch","title":"St Mary’s South porch","assembly":true,
+    "building":"st-mary/south-porch","module":"districts/radcliffe/radcliffeMary","recipe":"maryDetail",
+    "variants":[
+      {"id":"arch","elevation":"front","part":"arch"},
+      {"id":"vault","elevation":"front","part":"vault"},
+      {"id":"west-spiral","elevation":"front","part":"west-spiral"},
+      {"id":"east-scroll","elevation":"front","part":"east-scroll"},
+      {"id":"madonna","elevation":"front","part":"madonna"},
+      {"id":"west-angel","elevation":"front","part":"west-angel"},
+      {"id":"virgin-and-child","elevation":"front","part":"virgin-and-child"}
+    ]
+  },
+  {
+    "id":"st-mary/tower","title":"St Mary’s Tower and spire","assembly":true,
+    "building":"st-mary/tower","module":"districts/radcliffe/radcliffeMary","recipe":"maryDetail",
+    "variants":[
+      {"id":"clock","elevation":"front","part":"clock"},
+      {"id":"north-porch","elevation":"north","part":"north-porch"},
+      {"id":"lucarne","elevation":"front","part":"lucarne"},
+      {"id":"spire","elevation":"front","part":"spire"}
+    ]
+  },
+  {
+    "id":"st-mary/aisle-masonry","title":"St Mary’s south aisle masonry and joinery","assembly":true,
+    "building":"st-mary/south-aisle","module":"districts/radcliffe/radcliffeMary","recipe":"maryDetail",
+    "variants":[
+      {"id":"lower","elevation":"street","part":"parapet"},
+      {"id":"porch-door","elevation":"street","part":"porch-door"},
+      {"id":"east-door","elevation":"street","part":"east-door"}
+    ]
+  },
+  {
+    "id":"st-mary/clerestory","title":"St Mary’s clerestory battlements","assembly":true,
+    "building":"st-mary/nave","module":"districts/radcliffe/radcliffeMary","recipe":"maryDetail",
+    "variants":[{"id":"upper","elevation":"street","part":"parapet"}]
+  },
+  {
+    "id":"st-mary/aisle","title":"St Mary’s South aisle windows","assembly":false,
+    "building":"st-mary/south-aisle","module":"districts/radcliffe/radcliffeMary","recipe":"maryDetail",
+    "variants":[
+      {"id":"bay-4","elevation":"street","part":"bay-4"},
+      {"id":"east","elevation":"street","part":"east"}
+    ]
+  },
+  {
+    "id":"queens/pediment","title":"Queen’s College High Street pediments","assembly":true,
+    "building":"queens/high-pavilion-east","module":"colleges/queensSculpture","recipe":"pavilionCarving",
+    "variants":[
+      {"id":"east","elevation":"front","part":"tympanum","sample":{"width":13.44,"height":4.83,"depth":1.3,"base":14.88,"args":{"side":1}}},
+      {"id":"west","elevation":"front","part":"tympanum","sample":{"width":13.44,"height":4.83,"depth":1.3,"base":14.88,"args":{"side":-1}}}
+    ]
+  },
+  {
     "id":"schools/stonework","title":"Examination Schools High Street","assembly":true,"building":"high-street/77-82/entrance","module":"university/highSouthSchools","recipe":"schoolsDetail",
     "variants":[
       {"id":"portico","elevation":"front","part":"portico"},
@@ -8,6 +61,7 @@
       {"id":"graduation","elevation":"front","part":"graduation"},
       {"id":"arms","elevation":"front","part":"arms"},
       {"id":"hall","elevation":"front","part":"east-hall"},
+      {"id":"above-porch","elevation":"front","part":"above-porch"},
       {"id":"corner","elevation":"east-bay","part":"corner"},
       {"id":"bay","elevation":"east-bay","part":"lower"},
       {"id":"upper","elevation":"east-bay","part":"upper"}
@@ -27,6 +81,78 @@
     "id":"ruskin/oriel","title":"King Street corner oriel","assembly":true,"building":"high-street/74-76","module":"university/ruskin","recipe":"ruskinDetail",
     "variants":[
       {"id":"corner","elevation":"king-street","part":"oriel"}
+    ]
+  },
+  {
+    "id":"architecture/staged-lantern","title":"Lantern stages and crown","assembly":true,"building":"workshop/staged-lantern","module":"architecture/roofs/tower","recipe":"stagedTower",
+    "variants":[
+      {"id":"glazed","elevation":"front","part":"glazed","sample":{"width":4.1,"height":7.1,"depth":4,"base":-0.05,"args":{"curb":{"bottom":0},"stages":[{"y":0.45,"top":1.56,"radius":1.28,"sides":8,"mode":"open","phase":0},{"y":1.81,"top":3.25,"radius":1.09,"sides":8,"mode":"glass","brackets":true,"rows":3},{"y":3.48,"top":4.54,"radius":0.845,"sides":8,"mode":"glass","brackets":true}],"crown":{"section":[[4.81,0.86],[5.08,0.816],[5.33,0.72],[5.64,0.27],[5.91,0.13],[6.15,0.11]],"ribs":true,"seams":1},"terminal":"finial"}}}
+    ]
+  },
+  {
+    "id":"architecture/pier-stages","title":"Compound pier and set-offs","assembly":true,"building":"workshop/pier-stages","module":"architecture/masonry/compoundPier","recipe":"compoundPier",
+    "variants":[
+      {"id":"octagon","elevation":"front","part":"octagon","sample":{"width":2.4,"height":4.65,"depth":2,"base":-0.1,"args":{"free":true,"colour":"#ccba94","plan":[[-0.82,-0.82],[-0.82,0.82],[0.82,0.82],[0.82,-0.82]],"stages":[{"y":0},{"y":0.63},{"y":0.95,"plan":[[-0.64,-0.36],[-0.64,0.36],[-0.36,0.64],[0.36,0.64],[0.64,0.36],[0.64,-0.36],[0.36,-0.64],[-0.36,-0.64]]},{"y":3.91},{"y":4.25,"plan":[[-0.81,-0.81],[-0.81,0.81],[0.81,0.81],[0.81,-0.81]]},{"y":4.415}],"courses":[{"y":0.42,"section":[[-0.01,0],[0.04,0],[0.04,0.024],[0.095,0.063],[0.095,0.133],[0.06,0.162],[-0.01,0.162]]},{"y":1.05,"section":[[-0.01,0],[0.04,0],[0.04,0.024],[0.095,0.063],[0.095,0.133],[0.06,0.162],[-0.01,0.162]]},{"y":3.73,"section":[[-0.01,0],[0.04,0],[0.04,0.024],[0.095,0.063],[0.095,0.133],[0.06,0.162],[-0.01,0.162]]},{"y":4.25,"section":[[-0.01,0],[0.04,0],[0.04,0.024],[0.095,0.063],[0.095,0.133],[0.06,0.162],[-0.01,0.162]]}]}}}
+    ]
+  },
+  {
+    "id":"architecture/materials","title":"Materials and glazing","assembly":true,"building":"workshop/materials","module":"architecture/masonry/materialStudy","recipe":"materialStudy",
+    "variants":[
+      {"id":"ashlar","elevation":"front","part":"ashlar","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"ashlar","width":3.4,"height":3.3,"angle":78}}},
+      {"id":"brick","elevation":"front","part":"brick","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"brick","width":3.4,"height":3.3,"angle":78}}},
+      {"id":"timber","elevation":"front","part":"timber","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"timber","width":3.4,"height":3.3,"angle":78}}},
+      {"id":"slate","elevation":"front","part":"slate","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"slate","width":3.4,"height":3.3,"angle":78}}},
+      {"id":"lead","elevation":"front","part":"lead","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"lead","width":3.4,"height":3.3,"angle":78}}},
+      {"id":"glass","elevation":"front","part":"glass","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"glass","width":3.4,"height":3.3,"angle":78}}},
+      {"id":"plate","elevation":"front","part":"plate","sample":{"width":5,"height":4,"depth":5,"base":-0.16,"args":{"style":"plate","width":3.4,"height":3.3,"angle":78}}}
+    ]
+  },
+  {
+    "id":"architecture/sunk-relief","title":"Sculptural relief","assembly":true,"building":"workshop/sunk-relief","module":"architecture/ornament/sunkRelief","recipe":"reliefStudy",
+    "variants":[
+      {"id":"depth","elevation":"front","part":"depth","sample":{"width":1.3,"height":1.45,"depth":0.5,"base":-0.05,"args":{"heights":[[2,3,4,4,5,5,6,8,6,5,5,4,4,3,2],[2,4,4,6,7,7,12,9,12,7,7,6,4,4,2],[2,4,7,7,9,12,18,13,18,12,9,7,7,4,2],[2,6,9,12,14,19,14,24,14,19,14,12,9,6,2],[2,11,14,15,26,19,31,34,31,19,26,15,14,11,2],[2,8,12,26,17,34,28,39,28,34,17,26,12,8,2],[2,7,21,14,31,36,18,42,18,36,31,14,21,7,2],[2,18,21,12,38,29,16,43,16,29,38,12,21,18,2],[2,17,12,32,41,19,22,45,22,19,41,32,12,17,2],[2,4,9,26,32,12,19,39,19,12,32,26,9,4,2],[2,3,4,5,9,14,18,23,18,14,9,5,4,3,2],[2,2,2,2,2,3,3,4,3,3,2,2,2,2,2]],"style":"depth"}}},
+      {"id":"contour","elevation":"front","part":"contour","sample":{"width":1.3,"height":1.45,"depth":0.5,"base":-0.05,"args":{"stations":[[0,0.342,0.249],[0.092,0.374,0.243],[0.133,0.438,0.191],[0.211,0.387,0.234]],"lobes":6,"scallop":0.122,"style":"contour"}}},
+      {"id":"scholar","elevation":"front","part":"scholar","sample":{"width":1.3,"height":1.45,"depth":0.5,"base":-0.05,"args":{"yaw":-0.208,"bow":0.23,"look":0.114,"lean":0,"compression":0.611,"hands":[[-0.171,1.102,0.358],[0.171,1.102,0.358]],"folds":10,"style":"scholar"}}},
+      {"id":"acanthus","elevation":"front","part":"acanthus","sample":{"width":1.3,"height":1.45,"depth":0.5,"base":-0.05,"args":{"spread":0.646,"curl":1,"style":"acanthus"}}}
+    ]
+  },
+  {
+    "id":"architecture/ceiling","title":"Ceiling construction","assembly":true,"building":"workshop/ceiling","module":"architecture/gothic/ceilings","recipe":"ceiling",
+    "variants":[
+      {"id":"hammerbeam","elevation":"front","part":"hammerbeam","sample":{"width":6,"height":4.2,"depth":5,"base":1.2,"args":{"rafters":5,"ties":false,"style":"hammerbeam","width":6,"depth":5,"y":2.7,"rise":2.45,"bays":2}}},
+      {"id":"arch-braced","elevation":"front","part":"arch-braced","sample":{"width":6,"height":4.2,"depth":5,"base":1.2,"args":{"rafters":5,"ties":false,"style":"arch-braced","width":6,"depth":5,"y":2.7,"rise":2.45,"bays":2}}},
+      {"id":"plaster","elevation":"front","part":"plaster","sample":{"width":6,"height":4.2,"depth":5,"base":1.2,"args":{"rafters":5,"ties":false,"style":"plaster","width":6,"depth":5,"y":2.7,"rise":2.45,"bays":2}}},
+      {"id":"timber","elevation":"front","part":"timber","sample":{"width":6,"height":4.2,"depth":5,"base":1.2,"args":{"rafters":5,"ties":false,"style":"timber","width":6,"depth":5,"y":2.7,"rise":2.45,"bays":2}}}
+    ]
+  },
+  {
+    "id":"architecture/junction","title":"Pier and moulding junctions","assembly":true,"building":"workshop/junction","module":"architecture/masonry/compoundPier","recipe":"junction",
+    "variants":[
+      {"id":"pier","elevation":"front","part":"pier","sample":{"width":4.65,"height":5.36,"depth":1,"base":-0.15,"args":{"style":"pier","width":2.8,"height":4.8,"projection":0.32,"colour":"#cfb895","section":[[-0.02,0],[0.06,0],[0.06,0.045],[0.108,0.078],[0.108,0.122],[-0.02,0.158]],"plan":[[-1.4,0],[-1.4,0.32],[-0.85,0.32],[-0.85,0.53],[0.85,0.53],[0.85,0.32],[1.4,0.32],[1.4,0]]}}},
+      {"id":"transition","elevation":"front","part":"transition","sample":{"width":4.65,"height":1,"depth":1,"base":1.575,"args":{"style":"transition","projection":0.32,"section":[[-0.02,0],[0.06,0],[0.06,0.045],[0.108,0.078],[0.108,0.122],[-0.02,0.158]],"path":[[-2,2,0],[-1.35,2,0],[0,2,0.53],[1.35,2,0],[2,2,0]]}}},
+      {"id":"rake","elevation":"front","part":"rake","sample":{"width":4.65,"height":5.36,"depth":1,"base":-0.15,"args":{"style":"rake","width":3.9,"height":4.85,"section":[[-0.02,0],[0.06,0],[0.06,0.045],[0.108,0.078],[0.108,0.122],[-0.02,0.158]]}}}
+    ]
+  },
+  {
+    "id":"architecture/window-registers","title":"Window groups and registers","assembly":true,"building":"workshop/window-registers","module":"architecture/windows/registers","recipe":"registerWindow",
+    "variants":[
+      {"id":"grouped","elevation":"front","part":"grouped","sample":{"width":4.4,"height":4.65,"depth":1.15,"base":-0.25,"args":{"width":3.8,"base":0,"groups":[1,3,1],"rows":[{"head":1.37,"guard":true},{"head":2.24,"blind":true},{"head":4.12,"rise":0.255,"device":"diamond"}]}}},
+      {"id":"casement","elevation":"front","part":"casement","sample":{"width":4.4,"height":4.65,"depth":1.15,"base":-0.25,"args":{"width":3.4,"base":0,"groups":[{"weights":[1,1.36,1]}],"rows":[{"head":2.35,"casement":0.43,"shutters":0.52},{"head":4.12,"rise":0.48,"spandrel":"pierced"}],"secondary":true}}},
+      {"id":"carved","elevation":"front","part":"carved","sample":{"width":4.4,"height":4.65,"depth":1.15,"base":-0.25,"args":{"width":3.35,"base":0,"groups":[1,1,1],"rows":[{"head":1.16,"blind":"carved"},{"head":4.12,"rise":0.53,"spandrel":"carved","shaft":true}],"secondary":true}}},
+      {"id":"leaded","elevation":"front","part":"leaded","sample":{"width":4.4,"height":4.65,"depth":1.15,"base":-0.25,"args":{"width":3.45,"base":0,"groups":[{"weights":[1,1],"defaults":{"z":-0.079}},{"weights":[1.3],"rows":[{"head":2.61,"device":"quarries"},{"head":4.12,"rise":0.51,"spandrel":"recessed"}]}],"rows":[{"head":1.48,"grid":{"columns":[0.29,0.63],"rows":[0.25,0.54,0.82],"tints":[["#906631","#779375","#8a8996"],["#8395ad","#ad6332","#949878"]]}},{"head":4.12,"rise":0.42,"device":"diamond"}]}}}
+    ]
+  },
+  {
+    "id":"architecture/roof-assembly","title":"Roof junctions and towers","assembly":true,"building":"workshop/roof-assembly","module":"architecture/roofs/assembly","recipe":"roofAssembly",
+    "variants":[
+      {"id":"stack","elevation":"front","part":"stack","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"stack","width":8,"depth":5.6,"rise":2.45,"flues":3,"offset":0.2}}},
+      {"id":"arcaded","elevation":"front","part":"arcaded","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"arcaded","width":8,"depth":5.6,"rise":2.45,"flues":2,"offset":0}}},
+      {"id":"dormer","elevation":"front","part":"dormer","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"dormer","width":8,"depth":5.6,"rise":2.45,"opening":1.78,"lift":1.15}}},
+      {"id":"valley","elevation":"front","part":"valley","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"valley","width":8,"depth":5.6,"rise":2.45,"hipLeft":1.42,"hipRight":0.68,"crossRise":2.08}}},
+      {"id":"saddle","elevation":"front","part":"saddle","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"saddle","width":8,"depth":5.6,"rise":2.45,"offset":0.38}}},
+      {"id":"lantern","elevation":"front","part":"lantern","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"lantern","width":8,"depth":5.6,"rise":2.45,"sides":8,"upperSides":6,"drum":1.14,"glazing":1.35}}},
+      {"id":"crowsteps","elevation":"front","part":"crowsteps","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"crowsteps","width":8,"depth":5.6,"rise":2.45,"steps":7}}},
+      {"id":"parapet","elevation":"front","part":"parapet","sample":{"width":10,"height":9,"depth":8,"base":-0.6,"args":{"style":"parapet","width":8,"depth":5.6,"rise":2.45,"parapet":1.67}}}
     ]
   },
   {
@@ -275,15 +401,15 @@
   {
     "id":"architecture/cupola","title":"Open lantern","assembly":true,"building":"workshop/cupola","module":"architecture/roofs/crowns","recipe":"cupola",
     "variants":[
-      {"id":"vane","elevation":"front","part":"vane","sample":{"width":2.6,"height":4.5,"depth":2.6,"args":{}}},
-      {"id":"finial","elevation":"front","part":"finial","sample":{"width":2.6,"height":4.5,"depth":2.6,"args":{"weatherVane":false}}}
+      {"id":"vane","elevation":"front","part":"vane","sample":{"width":2.6,"height":4.5,"depth":2.6,"args":{"radius":1.08,"count":8,"weatherVane":true}}},
+      {"id":"finial","elevation":"front","part":"finial","sample":{"width":2.6,"height":4.5,"depth":2.6,"args":{"radius":1.08,"count":8,"weatherVane":false}}}
     ]
   },
   {
     "id":"architecture/chimney","title":"Stacks, flaunching and flashing","assembly":true,"building":"workshop/chimney","module":"architecture/roofs/rainwater","recipe":"chimney",
     "variants":[
-      {"id":"three","elevation":"front","part":"three","sample":{"width":2.05,"height":4.12,"depth":2,"base":-0.6,"args":{}}},
-      {"id":"single","elevation":"front","part":"single","sample":{"width":1.4,"height":4.12,"depth":1.9,"base":-0.6,"args":{"count":1,"width":0.8}}}
+      {"id":"three","elevation":"front","part":"three","sample":{"width":2.05,"height":4.12,"depth":2,"base":-0.6,"args":{"width":1.5,"depth":0.73,"height":2.4,"count":3,"colour":"#a56c50","pitch":0.68}}},
+      {"id":"single","elevation":"front","part":"single","sample":{"width":1.4,"height":4.12,"depth":1.9,"base":-0.6,"args":{"width":0.8,"depth":0.73,"height":2.4,"count":1,"colour":"#a56c50","pitch":0.68}}}
     ]
   },
   {
@@ -340,15 +466,22 @@
   {
     "id":"architecture/vault","title":"Vault bays","assembly":true,"building":"workshop/vault","module":"architecture/gothic/vaults","recipe":"vault",
     "variants":[
-      {"id":"fan","elevation":"front","part":"fan","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"fan"}}},
-      {"id":"pendant","elevation":"front","part":"pendant","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"pendant","paths":[[[-1,0],[0,1],[1,0],[0,-1],[-1,0]],[[-1,0],[1,0]],[[0,-1],[0,1]]],"bosses":[[-1,0],[0,1],[1,0],[0,-1]]}}},
-      {"id":"barrel","elevation":"front","part":"barrel","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"barrel"}}},
-      {"id":"groin","elevation":"front","part":"groin","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"groin"}}},
-      {"id":"cloister","elevation":"front","part":"cloister","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"cloister"}}},
-      {"id":"rib","elevation":"front","part":"rib","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"rib"}}},
-      {"id":"lierne","elevation":"front","part":"lierne","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"lierne"}}},
-      {"id":"stellar","elevation":"front","part":"stellar","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"stellar"}}},
-      {"id":"pendentive","elevation":"front","part":"pendentive","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"pendentive"}}}
+      {"id":"fan","elevation":"front","part":"fan","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"fan"}}},
+      {"id":"pendant","elevation":"front","part":"pendant","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"pendant","paths":[[[-1,0],[0,1],[1,0],[0,-1],[-1,0]],[[-1,0],[1,0]],[[0,-1],[0,1]]],"bosses":[[-1,0],[0,1],[1,0],[0,-1]]}}},
+      {"id":"barrel","elevation":"front","part":"barrel","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"barrel"}}},
+      {"id":"groin","elevation":"front","part":"groin","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"groin"}}},
+      {"id":"cloister","elevation":"front","part":"cloister","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"cloister"}}},
+      {"id":"rib","elevation":"front","part":"rib","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"rib"}}},
+      {"id":"lierne","elevation":"front","part":"lierne","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"lierne"}}},
+      {"id":"stellar","elevation":"front","part":"stellar","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"stellar"}}},
+      {"id":"pendentive","elevation":"front","part":"pendentive","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"pendentive"}}},
+      {"id":"quadripartite","elevation":"front","part":"quadripartite","sample":{"width":5.2,"height":3.2,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"quadripartite"}}},
+      {"id":"sexpartite","elevation":"front","part":"sexpartite","sample":{"width":5.2,"height":3.2,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"sexpartite"}}},
+      {"id":"tierceron","elevation":"front","part":"tierceron","sample":{"width":5.2,"height":3.2,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"tierceron"}}},
+      {"id":"coffered","elevation":"front","part":"coffered","sample":{"width":5.2,"height":3.2,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":10,"style":"coffered","rows":4}}},
+      {"id":"intersection","elevation":"front","part":"intersection","sample":{"width":5.2,"height":3.2,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"intersection","crossWidth":2.8,"crossZ":0.31}}},
+      {"id":"dome-pendentive","elevation":"front","part":"dome-pendentive","sample":{"width":5.2,"height":5,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"dome-pendentive","domeRise":1.7,"oculus":0.32}}},
+      {"id":"dome-squinch","elevation":"front","part":"dome-squinch","sample":{"width":5.2,"height":5,"depth":5,"base":2,"args":{"width":5,"depth":5,"y":2.7,"rise":2.25,"ribWidth":0.135,"count":6,"style":"dome-squinch","domeRise":1.7,"oculus":0.32}}}
     ]
   },
   {
@@ -381,8 +514,9 @@
   {
     "id":"architecture/portico","title":"Portico and returns","assembly":true,"building":"workshop/portico","module":"architecture/classical/portico","recipe":"portico",
     "variants":[
-      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":13,"height":12.5,"depth":6,"args":{}}},
-      {"id":"doric","elevation":"front","part":"doric","sample":{"width":13,"height":12.5,"depth":6,"args":{"order":"doric","flutes":20}}}
+      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":13,"height":12.5,"depth":6,"args":{"columns":[-4.5,-1.5,1.5,4.5],"returns":[1.1],"width":10.6,"depth":4,"podium":0.72,"steps":4,"tread":0.31,"splay":0.7,"height":7.6,"order":"ionic","radius":0.44,"flutes":24,"beam":1.35,"rise":2.29,"responds":true,"drain":true,"dentils":0.256,"modillions":0.64}}},
+      {"id":"doric","elevation":"front","part":"doric","sample":{"width":13,"height":12.5,"depth":6,"args":{"columns":[-4.5,-1.5,1.5,4.5],"returns":[1.1],"width":10.6,"depth":4,"podium":0.72,"steps":4,"tread":0.31,"splay":0.7,"height":7.6,"order":"doric","radius":0.44,"flutes":20,"beam":1.35,"rise":2.29,"responds":true,"drain":true,"dentils":0.256,"modillions":0.64}}},
+      {"id":"arched","elevation":"front","part":"arched","sample":{"width":10,"height":11.35,"depth":5,"base":0,"args":{"columns":[-3.45,-1.65,1.65,3.45],"returns":[1.2],"width":8.3,"depth":3.4,"podium":0.62,"steps":4,"tread":0.28,"splay":0.7,"height":5.21,"order":"corinthian","radius":0.32,"flutes":18,"beam":0.87,"rise":1.87,"responds":true,"drain":true,"dentils":0.256,"modillions":0.64,"arch":{"opening":2.6,"rise":1.36,"count":12,"rows":5}}}}
     ]
   },
   {
@@ -395,26 +529,34 @@
   {
     "id":"architecture/capital","title":"Capital profiles","assembly":true,"building":"workshop/capital","module":"architecture/classical/orders","recipe":"capital",
     "variants":[
-      {"id":"tuscan","elevation":"front","part":"tuscan","sample":{"width":1.66,"height":0.46,"depth":1.7,"args":{"order":"tuscan"}}},
-      {"id":"doric","elevation":"front","part":"doric","sample":{"width":1.66,"height":0.51,"depth":1.7,"args":{"order":"doric"}}},
-      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":1.66,"height":0.59,"depth":1.7,"args":{"order":"ionic"}}},
-      {"id":"corinthian","elevation":"front","part":"corinthian","sample":{"width":1.66,"height":1.06,"depth":1.7,"args":{"order":"corinthian"}}},
-      {"id":"composite","elevation":"front","part":"composite","sample":{"width":1.66,"height":1.11,"depth":1.7,"args":{"order":"composite"}}},
-      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":1.66,"height":0.725,"depth":1.7,"args":{"order":"gothic"}}}
+      {"id":"tuscan","elevation":"front","part":"tuscan","sample":{"width":1.66,"height":0.46,"depth":1.7,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"tuscan"}}},
+      {"id":"doric","elevation":"front","part":"doric","sample":{"width":1.66,"height":0.51,"depth":1.7,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"doric"}}},
+      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":1.66,"height":0.59,"depth":1.7,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"ionic"}}},
+      {"id":"corinthian","elevation":"front","part":"corinthian","sample":{"width":1.66,"height":1.06,"depth":1.7,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"corinthian","bellTrace":[[0,0.82],[0.21,0.847],[0.26,0.927],[0.34,0.911],[0.48,0.967],[0.82,1.226],[0.938,1.309],[1,1.38]]}}},
+      {"id":"composite","elevation":"front","part":"composite","sample":{"width":1.66,"height":1.11,"depth":1.7,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"composite"}}},
+      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":1.66,"height":0.725,"depth":1.7,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"gothic"}}},
+      {"id":"stiff-leaf","elevation":"front","part":"stiff-leaf","sample":{"width":1.7,"height":0.725,"depth":1.7,"base":0,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"stiff-leaf"}}},
+      {"id":"waterleaf","elevation":"front","part":"waterleaf","sample":{"width":1.7,"height":0.725,"depth":1.7,"base":0,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"waterleaf"}}},
+      {"id":"ionic-corner","elevation":"front","part":"ionic-corner","sample":{"width":1.7,"height":0.725,"depth":1.7,"base":0,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"ionic","volutes":"corner"}}},
+      {"id":"composite-diagonal","elevation":"front","part":"composite-diagonal","sample":{"width":1.7,"height":1.11,"depth":1.7,"base":0,"args":{"radius":0.5,"neckRatio":0.82,"colour":"#dcc7a1","order":"composite","volutes":"diagonal"}}}
     ]
   },
   {
     "id":"architecture/column","title":"Full orders and shafts","assembly":true,"building":"workshop/column","module":"architecture/classical/orders","recipe":"column",
     "variants":[
-      {"id":"tuscan","elevation":"front","part":"tuscan","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"tuscan"}}},
-      {"id":"doric","elevation":"front","part":"doric","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"doric"}}},
-      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"ionic"}}},
-      {"id":"corinthian","elevation":"front","part":"corinthian","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"corinthian"}}},
-      {"id":"composite","elevation":"front","part":"composite","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"composite"}}},
-      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"gothic","cluster":8}}},
-      {"id":"fluted","elevation":"front","part":"fluted","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"flutes":24}}},
-      {"id":"engaged","elevation":"front","part":"engaged","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"engaged":0.5}}},
-      {"id":"pilaster","elevation":"front","part":"pilaster","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"pilaster":true}}}
+      {"id":"tuscan","elevation":"front","part":"tuscan","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"order":"tuscan"}}},
+      {"id":"doric","elevation":"front","part":"doric","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"order":"doric"}}},
+      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"order":"ionic"}}},
+      {"id":"corinthian","elevation":"front","part":"corinthian","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"order":"corinthian"}}},
+      {"id":"composite","elevation":"front","part":"composite","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"order":"composite"}}},
+      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"order":"gothic","cluster":8}}},
+      {"id":"fluted","elevation":"front","part":"fluted","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":24,"drums":1,"fluteDepth":0.046}}},
+      {"id":"engaged","elevation":"front","part":"engaged","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"engaged":0.5}}},
+      {"id":"pilaster","elevation":"front","part":"pilaster","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":1,"fluteDepth":0.046,"pilaster":true}}},
+      {"id":"paired","elevation":"front","part":"paired","sample":{"width":3.5,"height":8,"depth":1.7,"base":0,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":20,"drums":5,"fluteDepth":0.046,"order":"ionic","pair":1.64,"cable":0.32}}},
+      {"id":"reeded","elevation":"front","part":"reeded","sample":{"width":1.75,"height":8,"depth":1.7,"base":0,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":16,"drums":1,"fluteDepth":0.046,"order":"doric","reeded":true,"engaged":0.25}}},
+      {"id":"compound","elevation":"front","part":"compound","sample":{"width":1.75,"height":8,"depth":1.7,"base":0,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":0,"drums":4,"fluteDepth":0.046,"order":"corinthian","sections":[{"to":0.19,"shape":"square"},{"to":0.29},{"to":1,"flutes":16}]}}},
+      {"id":"survey","elevation":"front","part":"survey","sample":{"width":1.75,"height":8,"depth":1.7,"base":0,"args":{"height":8,"radius":0.5,"entasis":0.028,"ratio":0.82,"flutes":16,"drums":1,"fluteDepth":0.046,"order":"ionic","profile":[[0,1],[0.22,1.02],[0.52,0.96],[1,0.82]],"engaged":0.5}}}
     ]
   },
   {

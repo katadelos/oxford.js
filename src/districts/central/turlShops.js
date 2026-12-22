@@ -12,9 +12,9 @@ import {facingDepth} from '../../core/facade.js'
 // F_0I_X9BvUk8tqSW-7Mpvw for sash patterns, returns and changes of plane.
 const light='#ebe2cf',green='#243b32',wine='#5e312a',oak='#513225'
 const painted=material('paint',light),sash={kind:'sash',lights:2,rows:2,trim:painted}
-function house(line,no,depth,eaves,rise,tint,source,gables=0){
+function house(line,no,depth,eaves,rise,tint,source,gables=0,frontDepth=facingDepth){
   const wall=material('render',tint),from=line.slice(0,2),to=line.slice(2)
-  const site={from,to,id:'turl-street/'+no,period:1908,depth,eaves,wall,
+  const site={from,to,id:'turl-street/'+no,period:1908,depth,eaves,wall,frontDepth,
     roof:{kind:gables?'cross-gabled':'pitched',rise,cover:slate},
     source:'OS 25-inch. Street View June 2022. '+source,
     inferred:'Wall finishes, roof depths, rear lights, shop cases and displays. Unknown tenants unsigned.'}
@@ -76,10 +76,15 @@ function rail(f,x,w,y,h){
 }
 
 export function southern(){
-  const two=house([458,260,457.98,254.23],2,8.7,9.32,1.98,'#cba995','Return beside the Mitre.')
+  const two=house([458,260,457.98,254.23],2,8.7,9.32,1.98,'#cba995','Return beside the Mitre. Case recessed under the upper floors, depth inferred.',0,.56)
   pair(two,5.14,1.33,2.13,3,4)
   pair(two,7.96,1.34,1.628,3,4)
-  two.shop({tint:green,entry:1})
+  // The Turl narrows to 4.6 m here. Recess the display and its door
+  // together behind the upper wall, retaining both plaster jambs.
+  const span=two.w-.24
+  two.cut(0,1.453,span,4.894)
+  const shop=two.elevation('case',face(two,0,-.397),{width:span,base:-.994,top:3.9,skin:true})
+  shop.shop({tint:green,entry:1})
   const three=house([457.98,254.23,456.71,246.7],3,9.88,9.95,3.57,'#dbd7c1','NHLE 1047096. Three lights below two sashes and a broad attic.',1)
   for(const i of [-1,0,1])three.opening({...sash,id:'first-'+i,x:2.25*i,y:5.13,width:1.254,height:2.069,rows:4})
   pair(three,8.19,1.442,2.11,2,4)

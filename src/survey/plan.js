@@ -100,6 +100,8 @@ import {parksRoads} from '../university/universityParks.js'
 import {jerichoRoads} from '../districts/west/jericho.js'
 import {waterRoads,isisPaths} from './canalSurvey.js'
 import {gilesRoads} from './gilesSurvey.js'
+import {queensWalk} from '../colleges/queensCollege.js'
+import {stPeterWalks} from '../colleges/stPeterWalks.js'
 import {highNorthRoads} from '../districts/central/highNorth.js'
 import {highSouthRoads} from '../districts/central/highSouth.js'
 import {grovePaths} from './magdalenSurvey.js'
@@ -177,7 +179,7 @@ southRoads(street=>streets.push(street))
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
-const walks=[...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes]
+const walks=[...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,queensWalk,...stPeterWalks]
 streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]

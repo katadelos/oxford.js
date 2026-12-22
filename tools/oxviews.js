@@ -36,7 +36,9 @@ function clearFraction(units,model,x,z,dx,dz){
   const length=Math.hypot(dx,dz)
   let fraction=1
   for(const unit of units)for(const other of unit.models){
-    if(other===model||!other.outline?.length)continue
+    // Railings and open gates frame the approach. Stopping at their
+    // plan edge can put the camera inside the projecting order behind.
+    if(other===model||other.kind==='boundary'||!other.outline?.length)continue
     let [a,b]=other.outline.at(-1)
     for(const [u,v] of other.outline){
       const ex=u-a,ez=v-b,det=dx*ez-dz*ex
@@ -276,6 +278,64 @@ export function viewer(){
   // An untextured pass on the same camera. Hide the sky and workshop
   // lighting while retaining the production meshes and instance transforms.
   const incident={value:new T.Vector4()}
+  let rake=2.94,cut,measure,anchor
+  function junctionTools(){
+    const panel=document.createElement('details')
+    panel.innerHTML=`<summary>Inspect junction</summary>
+      <p>Double-click a surface to centre it. Shift-click two points to measure.</p>
+      <output></output>
+      <label style="display:block">Cut through focus <input aria-label="Cut through focus" type="range" min="0" max="150" value="0"></label>
+      <label style="display:block">Raking light <input aria-label="Raking light" type="range" min="-180" max="180" value="168"></label>`
+    for(const [label,key,max] of [['Weathering','surfaceWear',180],['Glass reflection','glassStrength',180],['Nearby walls','localBounce',100]]){
+      const row=document.createElement('label'),input=document.createElement('input')
+      row.style.display='block'
+      input.type='range';input.max=max;input.value=100
+      input.oninput=()=>{air.uniforms[key].value=input.value/100;draw(active)}
+      row.append(label,input)
+      panel.append(row)
+    }
+    document.querySelector('aside').append(panel)
+    measure=panel.querySelector('output')
+    const [slice,angle]=panel.querySelectorAll('input')
+    cut=slice
+    slice.oninput=()=>draw(active)
+    angle.oninput=()=>{
+      rake=angle.value*Math.PI/180
+      if(!['raking','soffit-raking'].includes(active.name)){
+        $('preset').value='raking'
+        $('preset').onchange()
+      }else draw(active)
+    }
+    function hit(event){
+      const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
+      const {camera}=active
+      ray.setFromCamera({x:2*(event.clientX-rect.left)/rect.width-1,y:1-2*(event.clientY-rect.top)/rect.height},camera)
+      ray.near=camera.near/Math.max(.001,ray.ray.direction.dot(camera.getWorldDirection(new T.Vector3())))
+      return ray.intersectObjects(current,true).find(h=>h.object.visible)?.point
+    }
+    canvas.ondblclick=e=>{
+      if(e.shiftKey)return
+      const point=hit(e)
+      if(!point)return
+      const {camera,target}=active
+      camera.position.sub(target).multiplyScalar(camera.isOrthographicCamera?1:.56).add(point)
+      if(camera.isOrthographicCamera)camera.zoom*=1.8
+      camera.updateProjectionMatrix()
+      controls.target.copy(point)
+      controls.update()
+      controls.dispatchEvent({type:'change'})
+    }
+    canvas.addEventListener('click',e=>{
+      if(!e.shiftKey)return
+      const point=hit(e)
+      if(!point)return
+      panel.open=true
+      if(!anchor){anchor=point;measure.textContent='Select second point';return}
+      const delta=point.sub(anchor)
+      measure.textContent=Math.round(delta.length()*1000)+' mm · rise '+Math.round(delta.y*1000)+' mm · plan '+Math.round(Math.hypot(delta.x,delta.z)*1000)+' mm'
+      anchor=null
+    })
+  }
   const clay=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:{incident},
     vertexShader:`
@@ -303,9 +363,23 @@ export function viewer(){
       }`
   })
   clay.defaultAttributeValues.sectionOffset=[0,0]
+  // Read true roof heights from above. A thin roof plane seen edge-on in
+  // a section can disappear altogether, even when its geometry is correct.
+  const surface=clay.clone()
+  surface.defaultAttributeValues.sectionOffset=[0,0]
+  surface.fragmentShader=`
+    void main(){
+      float z=floor(gl_FragCoord.z*65535.+.5);
+      gl_FragColor=vec4(floor(z/256.)/255.,mod(z,256.)/255.,1.,1.);
+    }`
   // Hold the framing steady to isolate range changes. This is a
   // geometry comparison at unit detail scale, not a city frame-time test.
   function draw(view){
+    if(cut){
+      const {camera,target}=view
+      camera.near=Math.max(.01,camera.position.distanceTo(target)*cut.value/100)
+      camera.updateProjectionMatrix()
+    }
     if(view.name!=='distant')return renderView(view)
     const restore=[]
     try{
@@ -324,16 +398,16 @@ export function viewer(){
     }
   }
   function renderView({camera,target,name}){
-    if(['neutral','raking','soffit-raking','silhouette'].includes(name)){
+    if(['neutral','raking','soffit-raking','silhouette','surface'].includes(name)){
       if(name==='neutral')incident.value.set(-.42,.62,.66,.25)
-      if(name==='raking'||name==='soffit-raking')incident.value.set(-.97,.2,.13,.22)
+      if(name==='raking'||name==='soffit-raking')incident.value.set(Math.cos(rake)*.99,Math.sin(rake)*.99,.13,.22)
       if(name==='silhouette')incident.value.set(0,0,0,.08)
       const hidden=scene.children.filter(o=>o.visible&&!current.includes(o))
       const background=scene.background
       try{
         for(const o of hidden)o.visible=false
-        scene.background=new T.Color('#e2e6e7')
-        scene.overrideMaterial=clay
+        scene.background=new T.Color(name==='surface'?0:'#e2e6e7')
+        scene.overrideMaterial=name==='surface'?surface:clay
         renderer.render(scene,camera)
       }finally{
         scene.overrideMaterial=null
@@ -353,6 +427,8 @@ export function viewer(){
   }
   function show(model,face,name,saved,onChange){
     controls?.dispose()
+    if(subject&&!cut)junctionTools()
+    if(cut){cut.value=0;anchor=null;measure.textContent=''}
     const {clientWidth:w,clientHeight:h}=canvas.parentElement
     renderer.setSize(w,h,false)
     active=frame(model,face,name,w/h,subject,street?.userData.pavement,sources)
@@ -367,6 +443,7 @@ export function viewer(){
     controls.target.copy(target)
     controls.update()
     controls.addEventListener('change',()=>{
+      target.copy(controls.target)
       draw(active)
       onChange({position:camera.position.toArray(),target:target.toArray(),zoom:camera.zoom})
     })
@@ -389,5 +466,68 @@ export function viewer(){
     }
     return result
   }
-  return {replace,show,sheet,redraw:()=>draw(active)}
+  // Survey views share face coordinates. Positive depth runs into the building.
+  function survey(face,mode,[x,y,w,h],cut,W,H,depth){
+    const {origin:[a,b],yaw,datum}=face,c=Math.cos(yaw),s=Math.sin(yaw)
+    function point(u,v,d){
+      const [X,Z]=world(a+c*u-s*d,b-s*u-c*d)
+      return new T.Vector3(X,datum+v,Z)
+    }
+    const camera=new T.OrthographicCamera(-w/2,w/2,h/2,-h/2,.1,800)
+    if(mode==='plan'){
+      camera.position.copy(point(x,400,y))
+      camera.up.copy(point(0,0,1).sub(point(0,0,0)))
+      camera.lookAt(point(x,0,y))
+    }else if(mode==='section'){
+      camera.position.copy(point(cut+400,y,x))
+      camera.lookAt(point(cut,y,x))
+      camera.near=399.4
+      camera.far=400.6
+      camera.updateProjectionMatrix()
+    }else{
+      camera.position.copy(point(x,y,-400))
+      camera.lookAt(point(x,y,0))
+      camera.near=394
+      camera.far=401+depth
+      camera.updateProjectionMatrix()
+    }
+    const size=renderer.getSize(new T.Vector2()),copy=document.createElement('canvas'),visible=street.visible
+    copy.width=W
+    copy.height=H
+    try{
+      street.visible=false
+      renderer.setSize(W,H,false)
+      renderView({camera,name:mode==='section'?'silhouette':'neutral'})
+      copy.getContext('2d').drawImage(canvas,0,0)
+      if(mode==='section'){
+        const rows=Math.min(2048,Math.ceil(depth*40)),columns=25
+        const top=new T.OrthographicCamera(-.6,.6,depth/2,-depth/2,0,448)
+        top.position.copy(point(cut,400,depth/2))
+        top.up.copy(point(0,0,1).sub(point(0,0,0)))
+        top.lookAt(point(cut,0,depth/2))
+        const target=new T.WebGLRenderTarget(columns,rows)
+        const pixels=new Uint8Array(rows*columns*4)
+        try{
+          renderer.setRenderTarget(target)
+          renderView({camera:top,name:'surface'})
+          renderer.readRenderTargetPixels(target,0,0,columns,rows,pixels)
+        }finally{
+          renderer.setRenderTarget(null)
+          target.dispose()
+        }
+        copy.profile=Array.from({length:rows},(_,i)=>{
+          const values=Array.from({length:columns},(_,j)=>{
+            const p=4*(i*columns+j)
+            return pixels[p+2]?400-(256*pixels[p]+pixels[p+1])*448/65535:null
+          })
+          return {d:(i+.5)*depth/rows,values}
+        })
+      }
+    }finally{
+      street.visible=visible
+      renderer.setSize(size.x,size.y,false)
+    }
+    return copy
+  }
+  return {replace,show,sheet,survey,redraw:()=>draw(active)}
 }

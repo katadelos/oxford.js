@@ -32,6 +32,11 @@ export const schoolsWalkViews=[
 export const radcliffeViews=[
   ['Radcliffe Camera',581.4,205.7,9.5,1.68,20.8],
   ['Camera steps',572.24,114.81,158,1.7,21],
+  ['St Mary’s west roof',575.2,242.45,67,17.8,-19],
+  ['St Mary’s south porch',598.42,258.57,332,1.69,17],
+  ['St Mary’s Madonna',594.68,253.6,342,1.67,46],
+  ['St Mary’s porch vault',593.03,248.59,347.5,1.87,73],
+  ['St Mary’s north entrance',604.83,197.86,175,1.68,14],
   ['St Mary’s Passage',578.51,240.93,351,1.58,6],
   ['St Mary’s lamp',576.56,219,170,1.65,16],
   ['St Mary’s Entry',580.82,237.16,261.35,1.53,0],
@@ -119,13 +124,6 @@ function enclosure(){
   const edge=[[481.5,123.46],[489.18,147.17],[515.3,142.8],[540.1,139.5],[557.42,136.37],[552.4,117.8],schoolsPoint(-6.14,-.19)]
   for(let i=1;i<edge.length;i++)fence(edge[i-1],edge[i],i===5?3.6:2.79,0)
   for(const p of [edge[4],edge[5],edge[6]])pier(p,3.67,.58)
-  // Churchyard. Leave the gate on each axis open to its steps.
-  const nw=[577.15,208.51],ne=[622.68,200.3],sw=[585.67,252.41],se=[637.99,238.13]
-  const north=[[600.87,204.24],[604.8,203.52]],south=[[591.8,250.74],[595.7,249.68]]
-  for(const [p,q] of [[nw,north[0]],[north[1],ne],[ne,se],[[581.08,229.96],nw],[sw,[585.08,248.12]]])fence(p,q,.49,1.26)
-  for(const [p,q] of [[sw,south[0]],[south[1],se]])fence(p,q,1.11,.69)
-  for(const p of [...north,...south])pier(p)
-  for(const p of [nw,ne,sw,se])pier(p,1.57,.53)
 }
 // OS 25-inch north and city sheets, the court seen from Catte Street
 // and the 2013 conservation plan. Keep the central gravel and the two

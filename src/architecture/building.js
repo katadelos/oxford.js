@@ -61,7 +61,7 @@ export function building(s,spec){
       face.openings.push(item)
       // A painted panel with its own leading still takes the same wall
       // cut and survey dimensions as an instanced window.
-      if(glazier)return glazier(item)
+      if(glazier)return glazier(item,face.wall)
       f.box(x,y,0,w,h,.06,{window:{...item,rise:item.rise/h,wall:face.wall,record:s.describe&&item}})
     }
     return f

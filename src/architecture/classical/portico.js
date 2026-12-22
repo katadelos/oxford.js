@@ -1,8 +1,15 @@
+import {stairApproach} from '../circulation/approach.js'
+import {stairs} from '../circulation/stairs.js'
+import {datums} from '../geometry/datums.js'
+import {placed} from '../../core/placement.js'
+import {ionicPilaster} from './pilaster.js'
+import {cofferedBarrel} from '../gothic/vaults.js'
+import {gutter,downpipe,flashing} from '../roofs/rainwater.js'
 import {Color} from 'three'
 import {face,pi,sides} from '../range.js'
 import {course,profile} from '../geometry/moulding.js'
 import {column} from './orders.js'
-import {samples,distribute,loft} from '../geometry/surfaces.js'
+import {samples,distribute,loft,sweep} from '../geometry/surfaces.js'
 import {mouldings} from '../nearby.js'
 import {stoneTrace} from '../stoneTrace.js'
 
@@ -131,34 +138,91 @@ export function coffers(f,{width=6,depth=3,rows=3,columns=6,y=2.8,colour=limesto
   }
 }
 
+export function porchSteps(f,approach,{colour=limestone,trim=colour,deck}={}){
+  const {sections,rise,width,landing}=approach
+  stairs(f,{sections,rise,guards:[],colour:trim,foundation:-.176,deck})
+  f.box(0,rise/2-.088,landing/2,width,rise+.176,landing,colour)
+  deck?.([[-width/2,0],[width/2,0],...sections.at(-1).slice().reverse()],rise)
+}
+
+// Front plane at zero. The vault, spandrel and archivolt share the exact
+// intrados including the coffer lip, even for an elliptical rise.
+export function porchArch(f,{width,depth,spring,opening,rise=opening/2,top,
+    count=10,rows=4,recess=.051,colour=limestone,trim='#decba7'}){
+  if(!(opening>2*recess&&width>opening+.5&&top>=spring+rise+.25))throw Error('Arch exceeds its bearings')
+  const arc=cofferedBarrel(face(f,0,-depth/2),{width:opening+2*recess,depth,y:spring,rise:rise+recess,
+    count,rows,recess,colour,trim,range:900}).map(([x,y])=>[x,y,0])
+  const r=width/2,facePath=[...arc.map(([x,y])=>[x,y]),[r,spring],[r,top],[-r,top],[-r,spring]]
+  const trace=stoneTrace(mouldings(f,900)),bed=stone(colour),pale=stone(trim)
+  trace.plane(pale,0,facePath)
+  trace.plane(bed,-depth,facePath)
+  const rim=[...facePath.slice(arc.length-1),facePath[0]]
+  loft(f,bed,[0,-depth].map(z=>rim.map(([x,y])=>[x,y,z])),{closed:false,smooth:false,range:900})
+  sweep(f,pale,arc,[[0,0],[0,.129],[-.041,.154],[-.092,.154],[-.12,.094],[-.177,.094],
+    [-.204,.158],[-.25,.175],[-.25,0]],{up:[0,0,1],caps:true})
+}
+
 export function portico(f,{columns=[-4.5,-1.5,1.5,4.5],returns=[1.1],width=10.6,depth=4,
-    podium=.72,steps=4,height=7.6,order='ionic',radius=.44,flutes=24,
-    beam=1.35,rise=2.29,colour=limestone,trim='#dfcba9',options={}}={}){
-  const bearing=podium+height,projection=depth+1.36*radius
-  const eave=bearing+beam
-  for(let i=0;i<steps;i++){
-    const length=projection+.28*(steps-i)
-    f.box(0,(i+.5)*podium/steps,length/2,width+.48*(steps-i),podium/steps,length,colour)
+    podium=.72,steps=4,tread=.31,splay=.7,height=7.6,order='ionic',radius=.44,flutes=24,
+    beam=1.35,rise=2.29,colour=limestone,trim='#dfcba9',options={},arch,responds=true,
+    drain=true,deck,dentils=.256,modillions=.64}={}){
+  const projection=depth+1.5*radius,a=width/2-1.36*radius
+  if(!(columns.length>=2&&columns.every((x,i)=>Math.abs(x)+radius<=width/2&&(!i||x-columns[i-1]>=2*radius))
+    &&returns.every(z=>z>0&&z<depth)&&width>3*radius&&beam>0&&rise>0))
+    throw Error('Invalid portico support layout')
+  const levels=datums({podium,bearing:['podium',height],spring:['bearing',beam],
+    eave:['spring',arch?arch.rise+.37:0],ridge:['eave',rise]})
+  const {bearing,eave}=levels
+  const approach=stairApproach({width,rise:podium,count:steps,tread,front:projection+steps*tread,splay})
+  porchSteps(f,approach,{colour,trim,deck})
+  f.footprint(0,projection/2,width,projection)
+  for(const x of columns){
+    const outer=x===columns[0]||x===columns.at(-1)
+    for(const z of outer?[depth,...returns]:[depth]){
+      column(f,{x,z,y:podium,height,radius,order,flutes,colour,trim,...options})
+      f.obstacle(x,z,2.86*radius,2.86*radius)
+    }
+    if(responds){
+      ionicPilaster(placed(f,x,0,0,podium),{width:2*radius,height,depth:radius*.92,colour})
+      f.obstacle(x,radius*.46,2*radius,radius*.92)
+    }
   }
-  for(const x of columns)for(const z of x===columns[0]||x===columns.at(-1)?[depth,...returns]:[depth])
-    column(f,{x,z,y:podium,height,radius,order,flutes,colour,trim,...options})
-  const a=width/2-1.36*radius
   const rail=[[-a,bearing,0],[-a,bearing,depth],[a,bearing,depth],[a,bearing,0]]
-  entablature(f,{path:rail,depth:1.36*radius,height:beam,colour,dentils:.256,joints:columns.slice(1,-1)})
   const bays=Math.max(1,Math.round(2*a)),rows=Math.max(1,Math.round(depth))
-  const slab=.13*Math.min(2*a/bays,depth/rows)+.012
-  f.box(0,bearing+slab+.09,depth/2,2*a,.18,depth,colour)
-  coffers(f,{width:2*a,depth,y:bearing,columns:bays,rows,colour:trim})
+  if(arch){
+    const half=arch.opening/2
+    if(columns.some(x=>Math.abs(x)<half+radius*.75))throw Error('Column in arch opening')
+    porchArch(face(f,0,projection),{width,depth:projection,spring:levels.spring,top:eave,colour,trim,...arch})
+    for(const k of sides){
+      const w=width/2-half
+      f.box(k*(half+w/2),bearing+beam/2,projection/2,w,beam,projection,colour)
+      coffers(face(f,k*(half+w/2),0),{width:w,depth,y:bearing-.14,columns:Math.ceil(w),rows,colour:trim})
+      const side=[[k*half,bearing,depth],[k*a,bearing,depth],[k*a,bearing,0]]
+      entablature(f,{path:k>0?side:side.reverse(),
+        depth:projection-depth,height:beam,colour,dentils,modillions})
+    }
+  }else{
+    entablature(f,{path:rail,depth:projection-depth,height:beam,colour,dentils,modillions,joints:columns.slice(1,-1)})
+    const slab=.13*Math.min(2*a/bays,depth/rows)+.012
+    f.box(0,bearing+slab+.09,depth/2,2*a,.18,depth,colour)
+    coffers(f,{width:2*a,depth,y:bearing,columns:bays,rows,colour:trim})
+    const bed=bearing+slab+.18
+    f.box(0,(bed+eave)/2,depth/2,2*a,eave-bed,depth,colour)
+  }
   const leaf=Math.min(projection*.37,.32),rear=projection-leaf
   pediment(f,{y:eave,z:projection,width,rise,depth:leaf,colour:trim})
   const roof=mouldings(f,640),slate=stone('#676a6c')
-  const ridge=[0,eave+rise,0]
-  // Close the attic against the host, retaining the open passage below.
-  const bed=bearing+slab+.18
-  roof(stone(colour),[-a,bed,0],[a,bed,0],[a,eave,0],[-a,eave,0])
+  const ridge=[0,levels.ridge,0]
   roof(stone(colour),[-width/2,eave,0],[width/2,eave,0],ridge)
   for(const k of sides){
-    const edge=[k*width/2,eave,0]
-    roof(slate,ridge,edge,[edge[0],eave,rear],[0,eave+rise,rear])
+    const x=k*width/2,edge=[x,eave,0]
+    roof(slate,ridge,edge,[x,eave,rear],[0,levels.ridge,rear])
+    if(!drain)continue
+    flashing(f,{path:[edge,ridge]})
+    const run=[[x,eave,0],[x,eave,rear]]
+    gutter(f,{path:k<0?run:run.reverse()})
+    const u=x+k*.115
+    downpipe(f,{path:[[u,eave-.335,.17],[u,eave-.55,.17],[u,podium+.14,.17],[u,podium+.05,.32]]})
   }
+  return {levels,approach}
 }

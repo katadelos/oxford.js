@@ -1,3 +1,8 @@
+import {crossRoofs,southFloors,passageHead} from './highWheatsheaf.js'
+import {francis} from './highFrancis.js'
+import {facingDepth} from '../../core/facade.js'
+import {inscription} from '../../architecture/ornament/sculpture.js'
+import {webberDress,marketLunette,marketWalk,crown} from './marketJoinery.js'
 import {salterBank} from './salterBank.js'
 import {marketAngle,marketGrid,portals} from '../../survey/marketSurvey.js'
 import {mitre,backElevation,passageFittings,marketRange} from './marketHigh.js'
@@ -24,7 +29,7 @@ export const marketHighViews=[
 const cream='#e1d4b8',stone='#c3ad89',dark='#34302a',gilt='#e6ca86',slate='#505157'
 const wood={kind:'sash',lights:2,rows:4,trim:cream,sill:stone}
 const marketSource='Oxford History, Covered Market, 1904 photograph and Matthison c.1903. OS city plate.'
-const bankSource='Oxford History, 120–122 High Street, Jackson’s Oxford Journal, 19 Oct 1867 and 2018 elevation. NHLE 1047258.'
+const bankSource='Oxford History, 120–122 High Street, Jackson’s Oxford Journal, 19 Oct 1867 and 2018 elevation. NHLE 1047258. Street View July 2026, porch, traceried lights, attic gables and turret.'
 
 // Every frontage, including those looking north, is authored left to right
 // from the street. Projected lights have their own plane at the bay front.
@@ -34,9 +39,9 @@ function pediment(s,x,y,z,w,h,c){
   s.box(x,y,z,w+.18,.19,.44,cream)
 }
 
-function cornerReturn(b,f,{depth,corner:k,shop,returnSign}){
+function cornerReturn(b,f,{depth,corner:k,shop,returnSign,south}){
   const bank=shop.trade==='bank'
-  const g=b.elevation('return',face(f,k*f.w/2,-depth/2,k*pi/2),{width:depth})
+  const g=b.elevation('return',face(f,k*f.w/2,-depth/2,k*pi/2),{width:depth,skin:!!south})
   const n=Math.round(depth/3)
   for(let j=0;j<n;j++){
     const x=depth*((j+.5)/n-.5)
@@ -51,49 +56,6 @@ function cornerReturn(b,f,{depth,corner:k,shop,returnSign}){
   for(const y of [3.88,6.91,9.88])g.box(0,y,.11,depth,.18,.39,cream)
   if(returnSign)g.sign(returnSign,0,3.4,.19,depth-.33,.58,shop.tint,gilt,0,
     {font:shop.font??shopAlphabet(shop.name),style:shop.style})
-}
-
-// Francis's 1866–68 Gothic range. The banking hall and Russell's music
-// warehouse have different entrances. The small tower marks Alfred Street.
-function francis(b,f,plot,shopFront){
-  const {eaves:h,bays:n,wall,shop}=plot,w=f.w,bank=shop.trade==='bank'
-  const bayWidth=w/n
-  for(const y of [3.92,6.98,10.03])f.box(0,y,.089,w,.174,.343,stone)
-  for(let i=0;i<n;i++){
-    const x=bayWidth*(i-(n-1)/2),id='bay-'+(i+1)
-    if(bank&&!i)f.bay({id,x,width:2.87,projection:.74,lights:3,surround:stone,joinery:'square',rows:3,
-      tiers:[5.53,8.56].map(y=>({y,height:2.06}))})
-    else for(const [j,y] of [5.53,8.56].entries()){
-      f.opening({id:id+'-'+j,kind:j?'square':'pointed',x,y,width:Math.min(2.32,bayWidth-.35),
-        height:2.18,lights:bank?3:2,rows:3,bars:1,trim:cream})
-    }
-    const r=bank&&i?2.87:1.83
-    pediment(f,x,h,-.04,bayWidth,r,wall)
-    const g=face(f,x,.124)
-    g.box(0,h+.47,-.42,bayWidth*.53,1.36,.84,wall)
-    const attic=b.elevation('attic-'+(i+1),g,{width:bayWidth,base:h-.21,top:h+r})
-    attic.opening({id:'attic',kind:'pointed',x:0,y:h+.46,width:Math.min(1.29,bayWidth*.47),height:1.21,lights:2,rows:2})
-    if(bank&&i)for(const k of sides){
-      for(let m=0;m<4;m++)f.box(x+k*bayWidth*(.425-.093*m),h+.36+.45*m,.039,bayWidth*.115,.79,.31,wall)
-    }
-  }
-  if(!bank)return shopFront.shop(shop)
-  const entry=-w/4
-  shopFront.door({id:'bank',x:entry,width:2.02,height:2.52,sill:.16,kind:'boarded',paired:true,paint:'#4d3026',trim:stone})
-  for(const k of sides){
-    shopFront.cyl(entry+k*1.28,1.41,.212,.17,.17,2.81,stone,8)
-    shopFront.beam(entry+k*1.42,2.68,.22,entry,3.94,.22,.234,cream)
-    shopFront.beam(entry+k*1.11,2.67,.17,entry,3.57,.17,.116,stone)
-  }
-  shopFront.sign('LONDON & COUNTY BANK',entry,2.972,.251,1.56,.278,dark,gilt)
-  shopFront.opening({id:'hall',x:w/4,y:2.03,width:3.22,height:2.77,kind:'pointed',lights:4,rows:4,bars:1,trim:cream})
-  const x=w/2-.29
-  f.cyl(x,7.01,-.21,.57,.57,7.04,wall,8)
-  for(const y of [3.66,6.98,10.13,11.52])f.cyl(x,y,-.21,.71,.71,.157,cream,8)
-  f.cyl(x,11.02,-.21,.644,.644,1.32,wall,8)
-  f.cyl(x,13.04,-.21,.025,.888,2.97,slate,8)
-  f.cyl(x,14.61,-.21,.03,.075,.52,dark,8)
-  cornerReturn(b,f,plot)
 }
 
 function upperFloors(b,f,plot){
@@ -112,9 +74,10 @@ function upperFloors(b,f,plot){
       const x=k*w*.241
       f.bay({id:k<0?'left':'right',x,width:3,projection:.84,lights:3,surround:cream,brackets:true,
         tiers:[5.56,8.51].map(y=>({y,height:2.02}))})
-      pediment(f,x,9.76,.8,3.22,.72,stone)
     }
+    webberDress(f)
   }
+  if(market)crown(f,0,h-.168,.095,w,true)
   if(gables){
     const n=gables
     for(let i=0;i<n;i++){
@@ -170,25 +133,40 @@ function upperFloors(b,f,plot){
 }
 
 function premises(s,w,plot,d=plot.depth){
-  const {id,shop:tenant,levels,bays,eaves:h,wall,recess=0}=plot,rise=d*.132
+  const {id,shop:tenant,levels,bays,eaves:h,wall,recess=0}=plot,rise=plot.rise??d*.132
   const source=id==='queen-street/boffin'?'OS city plate. Boffin’s corner, Queen Street.':
-    plot.francis?bankSource:plot.market?marketSource:
+    plot.webber?'Oxford History 10–12, Jackson’s Oxford Journal 13 Oct 1883, large centre plate and added storey. OS city plate.':
+    plot.francis?bankSource:plot.market?marketSource+' Frith 1907, Slatter & Rose.':
     'OS city plate. Oxford History, The High, '+id.slice('high-street/'.length)+' High Street, occupier table.'+
-    (plot.paired?' Jackson’s Oxford Journal, 16 Oct 1897 and 2026 elevation.':'')
+    (plot.paired?' Jackson’s Oxford Journal, 16 Oct 1897 and July 2026 elevation.':
+      plot.south&&recess?' Bellamy, POX0103632 (1900), sash arrangement.':
+      plot.south?' July 2026 Street View for surviving opening groups.':'')
   const b=building(s,{...plot,period:1909,source,
     inferred:'Apportioned plot widths, storey heights, colours, stock and rear joinery.',
     width:w,depth:d,base:-.7,storeys:levels+1,tenant:tenant.name,roof:{kind:'pitched',rise,cover:slate}})
   // At the narrow flags east of Alfred Street the showcases sit beneath
   // the first floor. Recess their backing and the actual collision together.
-  // Retain the full-height core behind the display as an occluder.
-  // The bank's shallow offset needs a deeper wall to cut its reveals.
-  const ledge=recess&&recess<.34?d:recess,core=ledge===d?3.86:h
-  if(ledge)s.box(0,(3.86+h)/2,-ledge/2,w,h-3.86,ledge,wall)
-  s.box(0,(core-.7)/2,-(d+recess)/2,w,core+.7,d-recess,wall)
+  // Cut the wall on both storeys of the overhang. At the bank and
+  // Foster’s the return also has its own full-depth window reveals.
+  if(plot.south){
+    const end=plot.corner??0,side=end?facingDepth:0
+    function core(base,top,inset){
+      const start=inset+facingDepth
+      s.box(-end*side/2,(base+top)/2,-(d+start)/2,w-side,top-base,d-start,wall)
+    }
+    if(recess){
+      core(-.7,3.86,recess)
+      core(3.86,h,0)
+    }else core(-.7,h,0)
+  }else if(recess){
+    s.box(0,(3.86+h)/2,-d/2,w,h-3.86,d,wall)
+    s.box(0,1.58,-(d+recess)/2,w,4.56,d-recess,wall)
+  }else s.box(0,(h-.7)/2,-d/2,w,h+.7,d,wall)
   s.block(0,-(d+recess)/2,w,d-recess)
-  pitch(s,0,h,-d/2,w,d,rise,slate,wall)
+  if(plot.south&&plot.gables)crossRoofs({...s,w},plot)
+  else pitch(s,0,h,-d/2,w,d,rise,slate,wall)
   if(plot.rearWindows)backElevation(b,s,0,-d,w,h)
-  const f=b.elevation('front',s)
+  const f=b.elevation('front',s,{skin:!!plot.south,base:plot.south&&recess?3.86:-.7})
   for(const k of sides){
     const x=k*(w/2-.43)
     s.box(x,h+1.34,-6,.72,3.15,1.43,'#96573d')
@@ -196,9 +174,12 @@ function premises(s,w,plot,d=plot.depth){
     for(const z of [-6.42,-6,-5.58])s.cyl(x,h+3.28,z,.109,.143,.6,'#ac6547',8)
     s.flue(x,h+3.58,-6)
   }
-  const shopFront=recess?b.elevation('shop',face(s,0,-recess),{top:3.86}):f
+  const shopFront=recess?b.elevation('shop',face(s,0,-recess),{top:3.86,skin:!!plot.south}):f
   if(plot.francis)return francis(b,f,plot,shopFront)
-  upperFloors(b,f,plot)
+  if(plot.south){
+    southFloors(b,f,plot)
+    if(plot.corner)cornerReturn(b,f,plot)
+  }else upperFloors(b,f,plot)
   shopFront.shop(tenant)
 }
 
@@ -276,14 +257,9 @@ function marketFront(market,front,shoulder,avenues){
   passageFittings(market,portals,shoulder,front,avenues)
   // Oxford History, Market: 1904 photograph and Matthison c.1903.
   // The hotel's upper rooms continue over the two eastern shops.
-  avenues[2].sign('MITRE  HOTEL',(fourth-third)/2,7.11,.09,fourth-third-4.25,.78,'#cab89a','#684e37')
+  inscription(avenues[2],{text:'MITRE HOTEL',x:(fourth-third)/2,y:6.892,z:.036,height:.465,advance:1.21,colour:'#604935',range:480})
   avenues[2].gable(0,10.38,-3,6,3.71,14.78,slate,Math.PI/2)
-  pediment(avenues[2],0,10.54,.1,14.78,3.71,'#cbb997')
-  avenues[2].cyl(0,12.08,.28,1.16,1.16,.18,cream,24,0,Math.PI/2)
-  avenues[2].cyl(0,12.08,.39,.97,.97,.09,dark,24,0,Math.PI/2)
-  avenues[2].box(0,11.57,.49,2.5,1.06,.2,'#cbb997')
-  avenues[2].box(0,12.5,.48,.09,.95,.09,cream)
-  avenues[2].box(0,12.07,.62,2.49,.11,.23,cream)
+  marketLunette(avenues[2])
 }
 
 function wheatsheaf(){
@@ -292,12 +268,13 @@ function wheatsheaf(){
   const inn=building(mouth,{id:'high-street/wheatsheaf',period:1909,width:2.9,depth:15,eaves:10.03,
     source:'Oxford History, 127 and 129 High Street. Jackson’s Oxford Journal, 16 Oct 1897. OS city plate.',
     inferred:'Passage height, lining and lettering.',base:3.25,wall:material('ashlar','#c7ae86')})
-  const archway=inn.elevation('front',mouth)
+  const archway=inn.elevation('front',mouth,{skin:true})
   archway.part('passage',{kind:'passage',x:0,y:1.575,width:2.9,height:3.15,depth:15})
-  mouth.box(0,6.64,-7.5,2.9,6.78,15,'#c7ae86')
+  mouth.box(0,6.64,-7.58,2.9,6.78,14.84,material('ashlar','#c7ae86'))
   mouth.box(0,3.24,-7.5,2.94,.18,15,dark)
-  for(const y of [5.57,8.52])archway.opening({...wood,id:y<7?'first':'second',kind:'fan',x:0,y,width:1.11,height:1.89,rows:2})
-  mouth.sign('WHEATSHEAF',0,3.57,.27,2.79,.51,'#30352c',gilt)
+  pitch(mouth,0,10.03,-7.5,2.9,15,1.923,slate,stone)
+  for(let i=0;i<10;i++)mouth.box(0,3.233,-.116-i*1.624,2.92,.162,.178,'#5a4332')
+  passageHead(archway)
 }
 
 function marketPortals(avenues,front,depth){
@@ -320,7 +297,7 @@ function marketPortals(avenues,front,depth){
     s.box(0,h+.31,0,4,.44,.33,stone)
     s.box(0,h+.56,0,4,.1,.46,cream)
     for(const y of [4,h-.2,h+.13])s.box(0,y,.13,4,.18,.38,cream)
-    if(i!==0)f.opening({...wood,id:'upper',x:0,y:8.36,width:1.26,height:1.75,lights:3})
+    if(i!==0)crown(f,0,h-.168,.095,4,true)
     for(const d of [-1,1]){
       s.box(d*1.9,1.625,mid,.2,4.55,depth,'#a68b70')
       s.block(d*1.9,mid,.2,depth)
@@ -348,16 +325,7 @@ function marketPortals(avenues,front,depth){
         f.opening({...wood,id:d<0?'left':'right',x:d*.9,y:11.75,width:1.13,height:1.59,rows:2})
       }
       s.box(0,13.11,.17,4,.32,.52,cream)
-    }else{
-      f.bay({id:'oriel',x:0,y:5.56,width:3,height:2.02,projection:.83,lights:3,surround:cream})
-      pediment(f,0,6.8,.79,3.22,.72,stone)
-      for(let j=-5;j<=5;j++)s.cyl(j*.286,4.25,.98,.076,.076,.49,stone,8)
-      s.box(0,4.51,.99,3.36,.105,.17,cream)
-      for(const d of [-1,1]){
-        s.cyl(d*1.82,1.465,.27,.18,.18,4.23,cream,8)
-        for(const y of [.28,3.51])s.cyl(d*1.82,y,.27,.27,.27,.215,stone,8)
-      }
-    }
+    }else marketWalk(f)
     s.sign('MARKET',0,3.82,.59,3.22,.43,'#233a34',gilt)
   }
 }

@@ -73,7 +73,7 @@ function layout(style,width,run,count,inner,angle,splay,ratio){
 // The returned walk records are local to f and can overlap on a spiral.
 export function stairs(f,{style='straight',y=0,rise=2.88,count=16,width=1.28,run=4.5,inner=.77,
     angle,splay=0,ratio=.67,sections,colour='#c1ad90',railColour='#714b33',railStyle='wood',
-    guards=[0,1],railHeight=.91,scroll=false,deck,thickness=.135}={}){
+    foundation,guards=[0,1],railHeight=.91,scroll=false,deck,thickness=.135}={}){
   const c=tint(colour),draw=mouldings(f,640),walk=[],edges=[]
   const {flights,landing}=sections?{flights:[sections]}:layout(style,width,run,count,inner,angle,splay,ratio)
   const step=rise/flights.reduce((n,a)=>n+a.length-1,0)
@@ -86,7 +86,7 @@ export function stairs(f,{style='straight',y=0,rise=2.88,count=16,width=1.28,run
     const nose=[[0,-.058],[.023,-.051],[.035,-.031],[.031,-.013],[.017,0],[0,0]]
     const path=[]
     const cantilever=style==='cantilever'
-    const bottom=cantilever?hi-.112:lo-thickness
+    const bottom=foundation??(cantilever?hi-.112:lo-thickness)
     function station(t){
       const a=mix(...start,t),b=mix(...end,t)
       if(curved)a[1]+=(style==='bullnose'?.142:.283)*Math.sin(Math.PI*t)
@@ -98,7 +98,7 @@ export function stairs(f,{style='straight',y=0,rise=2.88,count=16,width=1.28,run
     for(let i=1;i<lines.length;i++){
       const [a,d]=lines[i-1],[b,e]=lines[i],plan=[a,b,e,d]
       const top=plan.map(p=>lift(p,hi))
-      const low=plan.map((p,j)=>lift(p,j<2||cantilever?bottom:hi-thickness))
+      const low=plan.map((p,j)=>lift(p,foundation??(j<2||cantilever?bottom:hi-thickness)))
       draw(c,...top);draw(c,...low.slice().reverse())
       draw(c,top[0],top[1],low[1],low[0])
       if(i===1)draw(c,top[3],top[0],low[0],low[3])

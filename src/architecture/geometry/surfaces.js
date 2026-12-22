@@ -102,7 +102,7 @@ export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolera
 // perpendicular to the initial tangent, then carry it through each turn.
 // For plan mitres the vertical axis stays fixed and depth follows the bisector.
 export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
-    closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6}={}){
+    closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt}={}){
   const {length,distances}=stations(path,loop)
   const tangents=path.map((p,i)=>vector(path[(i+1)%path.length]).sub(vector(p)).normalize())
   let last,axis=vector(up).normalize()
@@ -119,7 +119,9 @@ export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
     const t=distances[i]/length,k=scale(t),v=axis.clone().applyAxisAngle(tangent,twist(t))
     const u=tangent.clone().cross(v),bend=b.clone().sub(a).normalize()
     const factor=mitre?Math.min(4,1/tangent.dot(a))-1:0
-    return section.map(([d,h])=>{
+    const cut=sectionAt?sectionAt(i,t):section
+    if(cut.length!==section.length)throw Error('Section station count changed at '+i)
+    return cut.map(([d,h])=>{
       const offset=u.clone().multiplyScalar(d*k).addScaledVector(v,h*k)
       return offset.addScaledVector(bend,offset.dot(bend)*factor).add(vector(p)).toArray()
     })

@@ -1,5 +1,5 @@
-import {approach,landing} from '../survey/examinationPorch.js'
-import {stairs} from '../architecture/circulation/stairs.js'
+import {levels as L} from './schoolsLevels.js'
+import {approach} from '../survey/examinationPorch.js'
 import {flutedRespond} from '../architecture/classical/pilaster.js'
 import {placed} from '../core/placement.js'
 import {schoolsArms} from './schoolsArms.js'
@@ -14,10 +14,10 @@ import {stoneTrace,insetContour} from '../architecture/stoneTrace.js'
 import {glassFaces,openingContour} from '../architecture/masonry/deepOpening.js'
 import {profile,course} from '../architecture/geometry/moulding.js'
 import {samples,revolve,sweep,loft} from '../architecture/geometry/surfaces.js'
-import {sill,entablature,profiledCornice,pediment} from '../architecture/classical/portico.js'
+import {porchSteps,porchArch,sill,entablature,profiledCornice,pediment} from '../architecture/classical/portico.js'
 import {acanthus,column} from '../architecture/classical/orders.js'
 import {finial} from '../architecture/roofs/crowns.js'
-import {carving,blade,scroll} from '../architecture/ornament/relief.js'
+import {carving,blade,scroll,acanthusSpray} from '../architecture/ornament/relief.js'
 import {downpipe} from '../architecture/roofs/rainwater.js'
 import {boss,shield} from '../architecture/ornament/sculpture.js'
 
@@ -81,7 +81,10 @@ export function lights(f,id,x,w,n,base,rows,group='pairs'){
 export {highLights,returnLight} from './schoolsWindows.js'
 
 export function order(f,positions,height,radius,flutes=0){
-  const spec={height,radius,order:'corinthian',flutes}
+  // Front column in the close High Street portico view. Approximate
+  // half-widths at the neck, band and bell, allowing for the carved rim.
+  const bellTrace=[[0,.82],[.21,.847],[.26,.927],[.34,.911],[.48,.967],[.82,1.226],[.938,1.309],[1,1.38]]
+  const spec={height,radius,order:'corinthian',flutes,drums:3,capitalOptions:{bellTrace}}
   repeatRelief(f,positions,g=>column(g,spec),g=>column(g,{...spec,distant:true}))
 }
 
@@ -100,31 +103,19 @@ export function frieze(f,width,y,z,centres=[0]){
   for(const x of centres)f.box(x,y,z-.044,width,.354,.108,stone)
   const positions=centres.flatMap(x=>Array.from({length:n},(_,i)=>({x:x+width*((i+.5)/n-.5),y,z:z+.01})))
   repeatRelief(f,positions,g=>{
-    const sprig=carving(g,{size:.35,range:85})
-    for(const k of sides)sprig.slab([[0,0],[.16*k,.32],[.46*k,.39],[.33*k,.16],[.5*k,.05],
-      [.28*k,-.117],[.373*k,-.35],[.13*k,-.29]],0,.129,.027)
+    // High Street oblique. The overlapping tips cast into the recess
+    // between adjacent sprays. Keep the short returns inside their bay.
+    const size=Math.min(.391,width/n*1.114)
+    acanthusSpray(carving(g,{size,y:-.355*size,z:-.004,range:85}),{fine:false})
   })
 }
 
 // The arch soffit carries four longitudinal rows of sunk panels. Work in
 // angle and depth so that the ribs meet the spring and both arch orders.
 function vault(p){
-  const r=1.185,h=3.772
-  const point=(a,z,d=0)=>[-(r+d)*Math.cos(a),h+(r+d)*Math.sin(a),z]
-  const arc=samples(32,t=>point(t*pi,0))
-  const path=[...arc.map(([x,y])=>[x,y]),[3.12,h],[3.12,5.243],[-3.12,5.243],[-3.12,h]]
-  const trace=stoneTrace(mouldings(p,900))
-  trace.plane(pale,0,path)
-  trace.plane(bed,-2,path)
-  trace.bevel(bed,path,0,path,-2)
-  sweep(p,pale,arc,[[0,0],[0,.129],[-.041,.154],[-.092,.154],[-.12,.094],[-.177,.094],
-    [-.204,.158],[-.25,.175],[-.25,0]],{up:[0,0,1],caps:true})
-  for(let i=0;i<10;i++)for(let j=0;j<4;j++){
-    const ring=(m,d)=>[[i+m,j+m],[i+m,j+1-m],[i+1-m,j+1-m],[i+1-m,j+m]]
-      .map(([u,v])=>point(u*pi/10,-v/2,d))
-    loft(p,bed,[ring(0,-.051),ring(.069,-.051),ring(.118,-.019)],{smooth:false,range:110})
-  }
-  carving(p,{y:4.981}).slab([[-.081,-.123],[-.143,.26],[.143,.26],[.081,-.123]],0,.228,.021)
+  const r=L.arch-L.spring,h=L.spring
+  porchArch(p,{width:6.24,depth:2,spring:h,opening:2*r,top:L.porchBeam+.028,colour:bed,trim:pale})
+  carving(p,{y:L.arch+.024}).slab([[-.081,-.123],[-.143,.26],[.143,.26],[.081,-.123]],0,.228,.021)
 }
 
 export function scholarPanel(f,k){
@@ -183,7 +174,7 @@ function porchCornice(p){
   const blocks=mould.points.length-1
   mould.fillet(.07).projection(.09).fillet(.024).cymaRecta(.035,.035).fillet(.021).weather(.174,.027)
   const vines=[]
-  profiledCornice(p,{path:plan.map(([x,z])=>[x,5.215,z]),section:mould.points,bands:[
+  profiledCornice(p,{path:plan.map(([x,z])=>[x,L.porchBeam,z]),section:mould.points,bands:[
     {edge:leaves,spacing:.292,emit(g,y){
       const [x,z]=g.point(0,0)
       vines.push({x,y:y+.143,z,yaw:g.yaw-p.yaw})
@@ -212,7 +203,7 @@ function porchCornice(p){
 // Extrude the S cheek and carry raised rolls along the depth of the
 // double volute. Mirror the signed section with the path at the east end.
 function consoleStone(p,k){
-  const x=3.105,y=3.769
+  const x=3.105,y=L.spring-.003
   const lower=samples(27,t=>{
     const a=pi*(1.156*t-.5)
     return [.373+.284*Math.cos(a),.302+.302*Math.sin(a)]
@@ -307,10 +298,8 @@ function porchScreen(p,k){
 // July 2026, 871.75,253.30. The round columns stand at the front.
 // The panelled back wall has a pair of broad square fluted responds.
 function porchLanding(f){
-  const {front,tread,count,width,rise}=approach
-  const sections=Array.from({length:count+1},(_,i)=>sides.map(k=>[k*width/2,front-tread*i]))
-  stairs(f,{sections,rise,guards:[],colour:trim,thickness:rise})
-  f.box(0,rise/2-.088,landing/2,width,rise+.176,landing,stone)
+  const {rise}=approach
+  porchSteps(f,approach,{colour:stone,trim})
   const draw=mouldings(f,120)
   for(let i=-7;i<=7;i++)for(let j=0;j<5;j++){
     const x=i*.344,z=.174+j*.344
@@ -364,7 +353,7 @@ function roundPanel(panel,w){
 export function porch(f){
   const p=face(f,0,2)
   f.part('portico',{kind:'porch',x:0,y:4.79,z:2,width:6.65,height:9.58})
-  f.door({id:'main-door',x:0,width:2.356,height:3.31,sill:.462,kind:'panelled',paint:'#57402e',
+  f.door({id:'main-door',x:0,width:2.356,height:L.spring-L.landing,sill:L.landing,kind:'panelled',paint:'#57402e',
     trim:'#a99372',paired:true,fanlight:'round',fanHeight:1.185})
   f.footprint(0,1,6.38,2)
   porchLanding(f)

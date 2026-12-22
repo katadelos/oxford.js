@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stained glass workshop · Oxford</title>
+<script type="importmap">{"imports":{"three":"/lib/three.module.min.js"}}</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101619;color:#efe6ce;font:15px/1.5 system-ui}
+main{display:grid;grid-template-columns:280px 1fr;min-height:100dvh}
+aside{background:#192426;padding:34px 26px;border-right:1px solid #394344}
+h1,h2{font:normal 36px/1.08 Georgia,serif;margin:0 0 24px}
+h2{font-size:23px;color:#eac17b;margin:0}
+p{color:#b5c4c3;font-size:14px}
+form{margin:24px 0;border-top:1px solid #425052}
+label{display:block;margin:18px 0}
+output{float:right;font-variant-numeric:tabular-nums;color:#ecc788}
+input,select,button{display:block;width:100%;accent-color:#ecc788;margin-top:8px;cursor:pointer}
+select,button{font:inherit;padding:9px;border-radius:4px;border:1px solid #546463;background:#233234;color:inherit}
+button{background:#ecc788;color:#172426;font-weight:600}
+section{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;gap:2%;padding:24px 3%}
+figure{margin:0;text-align:center;min-width:0}
+canvas{display:block;width:min(100%,calc((100dvh - 110px)*.4));margin:auto}
+figcaption{font:20px Georgia,serif;margin-top:16px}
+#glass{filter:drop-shadow(0 0 22px #377dda42)}
+@media(max-width:900px){main{display:block}aside{padding:18px}h1{font-size:28px;margin-bottom:10px}form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}label{margin:6px 0}section{grid-template-columns:repeat(3,minmax(210px,1fr));overflow:auto}figure:last-child{order:-1}}
+a{color:#ecc788}
+.chamber aside{padding:20px 24px}
+.chamber label{margin:10px 0}
+.chamber form{margin:12px 0}
+.chamber section{grid-template-columns:1fr 2.12fr;gap:14px}
+.chamber canvas{width:100%}
+.chamber figure:last-child{grid-area:1/2/3/3}
+.chamber figcaption{margin:6px 0;font-size:17px}
+.chamber section{align-content:center}
+@media(max-width:900px){
+  .chamber section{grid-template-columns:1fr 1fr}
+  .chamber figure:last-child{grid-area:1/1/2/3}
+}
+#zoom:not([hidden]){display:inline;width:auto;margin:0 0 0 8px;background:none;color:#ecc788;font:14px system-ui;padding:4px 7px}
+button[hidden]{display:none}
+dialog{padding:0;border:0;max-width:96vw;max-height:94dvh;background:#101619}
+dialog::backdrop{background:#060910df}
+dialog img{display:block}
+dialog button{position:fixed;right:4vw;top:5vh;width:auto}
+</style>
+<main>
+<aside>
+<h1>Stained glass workshop</h1>
+<nav><a href="?chamber">Deathbed study</a></nav>
+<h2 style="margin-top:16px">St Frideswide</h2>
+<p>An imagined Oxford light. The pedestrian rig holds the crozier and book. The folds, face and hands all come from the same pose.</p>
+<form>
+<label>Head turn <output></output><input name="turn" type="range" min="-45" max="45" value="18"></label>
+<label>Book height <output></output><input name="book" type="range" min="91" max="119" value="103"></label>
+<label>Lead width <output></output><input name="lead" type="range" min="1" max="6" step=".5" value="3"></label>
+<label>Mantle<select name="cloak"><option value="ruby">Ruby</option><option value="blue">Sapphire</option><option value="green">Emerald</option></select></label>
+</form>
+<button id="save" disabled>Save glass as PNG</button>
+<p id="status" role="status">Preparing the figure…</p>
+</aside>
+<section>
+<figure><canvas id="pose"></canvas><figcaption>Posed model</figcaption></figure>
+<figure><canvas id="lines"></canvas><figcaption>Lead &amp; paint</figcaption></figure>
+<figure><canvas id="glass"></canvas><figcaption>Transmitted light <button id="zoom" hidden>View full size</button></figcaption></figure>
+</section>
+</main>
+<dialog aria-label="Full-size glass"><button>Close</button><img alt="St Frideswide and her attendants"></dialog>
+<script type="module" src="./glass.js"></script>
+</html>

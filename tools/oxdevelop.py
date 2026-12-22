@@ -49,6 +49,12 @@ def add_parsers(commands):
         p.add_argument("--touch", action="store_true", help="use mobile geometry")
         p.add_argument("--elevation", help="elevation ID (front, or first by default)")
         if name == "develop":
+            p.add_argument("--survey", action="store_true", help="open the metric survey overlay")
+            p.add_argument("--photo", action="append", default=[], help="survey photo, pin or Street View JSON#view (repeatable)")
+            p.add_argument("--registered", action="append", default=[], metavar="NAME", help="saved align photo for this plane (repeatable)")
+            p.add_argument("--earth", action="store_true", help="fetch level and plan Google Earth survey layers")
+            p.add_argument("--foreground", type=float, help="clip Earth in metres towards camera from target")
+            p.add_argument("--lidar", action="store_true", help="load EA 1 m ground and roof section data for the survey")
             p.add_argument("--stop", action="store_true", help="close just this development session")
         else:
             p.add_argument("--size", type=int, nargs=2, default=(400, 392) if name == "component" else (480, 390), metavar=("W", "H"))
@@ -271,6 +277,10 @@ def run(args, *, scan=None):
     if not component:
         params["selection"] = resolve(building, context=args.context)
     if action == "develop":
+        if not component and (args.survey or args.photo or args.registered or args.earth or args.lidar or args.foreground is not None):
+            from oxsurveyPack import pack
+            model = session.command("dev", **(params | {"action": "measure"}))["model"]
+            params["survey"], params["elevation"] = pack(args, model)
         if component and args.registered:
             from oxphoto import registered
             measure = session.command("dev", **(params | targets[0] | {"action": "measure"}))

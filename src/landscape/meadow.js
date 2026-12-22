@@ -1,7 +1,7 @@
 import {parcel,pasture} from './cover.js'
 import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
-import {tree as plant} from './trees.js'
+import {tree as plant,broadleaf} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
 import {millStream,inChannel} from '../water/waterways.js'
 
@@ -30,7 +30,7 @@ export function meadow(s){
   for(const [x,z] of [[524,626],[532,626],[543,623],[553,622],[575,622],[589,621],[601,621],[609,620],[623,618],[634,618],[647,618],[657,617],[668,617],[684,616],
     [555,636],[572,635],[580,634],[592,633],[604,633],[622,632],[637,631],[651,630],[670,630],[686,629],
     [621,610],[632,609],[643,608],[654,608],[665,607],[678,606]]){
-    tree(x,z,13+rand()*6)
+    broadleaf(s,x,z,13+rand()*6)
   }
   along(bankWalk,-4,8.3,(x,z)=>{if(rand()>.29)tree(x,z,7+rand()*9)})
   // The OS shows an open field below the city wall. The trees run around

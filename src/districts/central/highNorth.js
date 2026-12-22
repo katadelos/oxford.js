@@ -1,3 +1,4 @@
+import {stPeter} from '../../colleges/stPeterEast.js'
 import {layFlag} from '../../survey/streetProfile.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
@@ -13,6 +14,7 @@ import {queensCollege} from '../../colleges/queensCollege.js'
 export const highNorthViews=[
   ['The Queen’s College',792.1,242.91,3,1.69,18],
   ['Queen’s Front Quad',792.95,218.12,3.5,1.72,17],
+  ['Queen’s Back Quad',795.18,135.45,176,1.71,11],
   ['Queen’s Lane',828.15,230.3,4,1.73,10],
   ['High Street Post Office',827.31,243.49,42,1.67,13],
   ['St Edmund Hall',830.33,192,78,1.68,12],
@@ -21,12 +23,9 @@ export const highNorthViews=[
   ['Queen’s from above',865,296,331,83,-41]
 ]
 export const highNorthRoads=[
-  [[[827.5,245.2],[827.5,236.1],[828.53,226.35],[830.66,206.73],[833.35,184.71],[833.83,178.95],[831.78,161.4],[831.33,156.25],[832.61,150.04],[831.55,143.4],[829.89,135.6],[827.25,131.83],[824.4,121.1]],4.66,true],
+  [[[827.5,244.1],[827.5,236.1],[828.53,226.35],[830.66,206.73],[833.35,184.71],[833.83,178.95],[831.78,161.4],[831.33,156.25],[832.61,150.04],[831.55,143.4],[829.89,135.6],[827.25,131.83],[824.4,121.1]],4.66,true],
   [[[824.4,121.1],[807.51,121.23],[783.44,121.17],[762.5,122],[740.1,118.08],[719.41,114.05],[701.2,108.45]],3.27,true],
-  [[[791.94,239.06],[792.69,230.4],[793.19,219.62],[795.86,179.48],[796.9,156.2],[797.28,143.56]],2.17,false],
-  [[[832.56,194.16],[847.82,197.97],[868.11,199.53]],1.84,false],
-  [[[833.83,178.95],[841.32,177.91],[847.65,164.4],[851.42,152.15]],1.61,false],
-  [[[841.32,177.91],[853.8,163.26],[867.01,149.7],[875.32,143.12],[873.89,129.23],[871.76,124.61],[866.96,123.82],[844.94,126.98],[843.77,134.76]],1.28,false]
+  [[[832.56,194.16],[847.82,197.97],[868.11,199.53]],1.84,false]
 ]
 
 const pi=Math.PI,both=[-1,1]
@@ -134,28 +133,6 @@ function allSoulsEast(ground){
     tree(ground,...world(x,z),h)
 }
 
-function backQuad(ground){
-  // The northernmost ranges turn independently along the lane.
-  range(766.96,125.29,765.43,159.46,11.59,13.54,2.39,8,2,stone)
-  range(765.43,159.46,763.04,177.67,12.35,13.91,2.13,4,3,stone)
-  const north=range(780.48,129.91,814.15,130.97,5.35,10.7,2.39,9,3)
-  // OS east plate, Queen’s Lane. The inner elevation is the return
-  // of the same east range. The lane wall splays out to the south.
-  const east=range(830.37,165.78,824.24,124.04,12.38,11.49,3.01,10,3,stone)
-  for(const [s,n,h] of [[north,9,10.7],[east,10,11.49]]){
-    for(let i=0;i<n;i++){
-      const x=(i+.5)*s.w/n
-      gable(s,x,h-.19,.11,1.72,1.64,stone)
-      sash(s,x,h+.23,.31,.98,.9)
-    }
-  }
-  for(const [a,b,A,B,n] of [[779.31,157.32,795.49,158.08,4],[798.46,158.25,815.71,159.03,4]]){
-    const f=range(A,B,a,b,6.56,10.6,2.43,n,3)
-    for(let i=0;i<n;i++)gable(f,(i+.5)*f.w/n,10.35,0,1.87,1.66,stone)
-  }
-  yard(ground,795.79,144.31,.035,35.67,26.77)
-}
-
 export function stEdmund(ground){
   // Hall range and the small pedimented gate with the oriel on its right,
   // as in the early Queen’s Lane drawing reproduced by the Victorian Web.
@@ -211,65 +188,8 @@ export function stEdmund(ground){
   wall(868.87,116.93,889.35,122.37,2.15)
   wall(889.35,122.37,879.97,180.78,2.27)
   wall(895.5,195.61,933.84,200.16,2.41)
-  wall(837.88,179.58,842.83,179.91,2.55)
-  wall(835.17,149.02,837.88,176.09,2.55)
-  for(const z of [176.12,179.56]){
-    const f=site(0,0,837.9,z)
-    f.box(0,1.42,0,.79,3.72,.77,ash)
-    f.ball(0,3.51,0,.34,.35,.34,old)
-  }
   stPeter(ground)
 }
-function gothic(s,x,y,z,w,h,n){
-  s.box(x,y+h/2,z+.06,w,h,.15,pane)
-  s.gable(x,y+h,z+.06,.15,w*.51,w,pane,pi/2)
-  for(const k of both){
-    s.box(x+k*w/2,y+h/2,z+.16,.168,h,.24,stone)
-    s.beam(x+k*w*.5,y+h,z+.17,x,y+h+.51*w,z+.17,.172,stone)
-  }
-  for(let j=1;j<n;j++){
-    const u=j/n-.5,H=h+w*(.5-Math.abs(u))
-    s.box(x+u*w,y+H/2,z+.16,.108,H,.099,stone)
-  }
-  s.box(x,y-.08,z+.17,w+.48,.24,.36,stone)
-}
-function stPeter(ground){
-  const s=line(837.61,149.56,873.29,140.28)
-  shell(s,11.51,9.17,2.07,old,'#89898a')
-  s.box(s.w/2,9.34,.08,s.w,.67,.32,ash)
-  for(const [x,w,n] of [[3.19,1.29,2],[15.56,1.15,2],[20.12,2.61,3],[27.73,2.01,3],[34.08,1.05,1]])
-    gothic(s,x,3.15,0,w,3.16,n)
-  for(const x of [6.37,24.34,31.66]){
-    s.box(x,3.74,.31,.88,8.72,.81,ash)
-    s.box(x,7.82,.39,.99,.26,.92,stone)
-  }
-  const west=placed(s,0,-5.76,-pi/2,0)
-  gothic(west,0,2.71,0,4.31,4.16,4)
-  for(const k of both)west.box(k*3.62,4.35,.31,.79,9.47,.91,ash)
-  const porch=line(846.52,150.87,851.02,149.77)
-  shell(porch,4.18,5.08,.87,ash)
-  porch.box(2.24,1.61,.17,1.93,3.46,.29,oak)
-  sash(porch,2.24,4.14,0,1.52,.89,3)
-  const tower=site(0,0,838.96,138.29,-.253)
-  tower.box(0,10.03,0,6.31,21.61,6.25,ash)
-  tower.block(0,0,6.31,6.25)
-  for(let y of [10.77,19.54,20.87])tower.box(0,y,0,6.59,.24,6.56,stone)
-  for(let j=0;j<4;j++){
-    const f=placed(tower,0,0,j*pi/2,0)
-    gothic(f,0,14.8,3.16,1.58,2.97,2)
-    for(let x=-2.65;x<3;x+=.49)f.box(x,20.21,3.14,.34,.34,.08,old,0,.785)
-  }
-  // Positions within the churchyard are interpretive.
-  for(const [x,z,h] of [[857,175,9],[876,161,8],[841,158,5],[878,150,10],[880,177,12],[907,181,11],[917,165,10],[925,124,8]])
-    tree(ground,...world(x,z),h)
-  for(const [x,z] of [[861,157],[868,152],[871,162],[865,159],[871,170],[853,171],[861,169],[846,156]]){
-    const m=site(0,0,x,z,-.13)
-    m.box(0,.44,0,.77,1.15,.19,old)
-    m.cyl(0,.95,0,.38,.38,.18,old,16,0,pi/2)
-    m.box(0,.03,.72,.91,.19,1.83,ash)
-  }
-}
-
 function eastHigh(){
   northShops()
   range(836.22,211.67,833.13,223.9,8.21,7.97,1.99,4)
@@ -292,11 +212,22 @@ function eastHigh(){
 // Queen's Lane and narrows against St Peter's churchyard.
 function footways(ground){
   const stonework=['#b0a18e','#b9ad94','#c5b69e','#b7ac98','#b2a692']
+  // Set out the High flags from the same datum as the lodge. Keep
+  // the outer kerb straight past the projecting plinths and niches.
+  const c=Math.cos(.0612),s=Math.sin(.0612)
+  const edge=(x,z)=>[792.81+c*x-s*z,225.12+s*x+c*z]
+  const queens=[]
+  for(const k of both){
+    for(const [lo,hi,setback] of [[0,1.62,0],[1.62,3.62,.67],[3.62,6.34,.39],[6.34,19.94,.16],[19.94,32.58,.16]]){
+      const z=(3.58+setback)/2
+      queens.push([...edge(k*lo,z),...edge(k*hi,z),3.58-setback])
+    }
+  }
   for(const [a,b,A,B,w] of [
+    ...queens,[758.76,224.69,...edge(-32.58,1.87),3.42],
     [643.33,237.96,690.88,227.54,2.76],[690.88,227.54,727.42,224.25,3.48],
-    [727.42,224.25,758.76,224.69,3.62],[758.76,224.69,825.35,228.95,3.54],
-    [831.18,233.98,855.65,240.26,2.79],[855.65,240.26,885.12,248.21,2.71],
-    [885.12,248.21,917.07,257.14,2.58],[917.07,257.14,949.21,265.38,2.11],
+    [727.42,224.25,758.76,224.69,3.62],
+    // The lower High profile supplies the paving east of Queen’s Lane.
     [826.24,228.67,829,181.23,1.04],[830.82,166.11,828.47,147.04,.91],
     [828.47,147.04,824.63,123.77,.93],[830.44,233.17,836.74,206.13,.99],
     [836.74,206.13,842.97,180.09,1.06]
@@ -317,7 +248,6 @@ function footways(ground){
 export function highNorth(ground){
   footways(ground)
   queensCollege(ground)
-  backQuad(ground)
   allSoulsEast(ground)
   stEdmund(ground)
   eastHigh()

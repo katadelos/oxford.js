@@ -159,7 +159,7 @@ export function environment(scene,renderer){
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     skyDirection:{value:new T.Vector3()},sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
-    cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0},dusk:{value:0},windTime:{value:0},
+    cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0,deciduous:new Set()},dusk:{value:0},windTime:{value:0},
     fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
@@ -240,6 +240,7 @@ export function environment(scene,renderer){
     }
     uniforms.aurora.value=Number(aurora)
     uniforms.snow.value=Number(snow)
+    for(const material of uniforms.snow.deciduous)material.visible=!snow
     uniforms.night.value=Number(night)
     uniforms.skyLight.value.copy(rim).lerp(top,.46)
     fill=dome.intensity

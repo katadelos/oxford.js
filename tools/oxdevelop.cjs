@@ -2,7 +2,7 @@
 // checkout metadata, command execution or the CLI's control socket.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const trace=require('./oxtrace.cjs'),cost=require('./oxcosttrace.cjs')
-const underlays=new Set()
+const underlays=new Set(),surveys=new Set()
 const watched=new Map(),parents=new Map(),versions={},pages=new Map()
 let serial=0,restart=0,server,origin
 function stamp(file){
@@ -84,12 +84,13 @@ function serve(req,res){
     res.setHeader('Content-Type','application/json')
     return res.end(JSON.stringify(changes()))
   }
-  if(url.pathname==='/underlay'){
+  if(url.pathname==='/underlay'||url.pathname==='/survey'){
+    const pack=url.pathname==='/survey'
     const key=url.searchParams.get('key')
-    if(!underlays.has(key))return fail(404)
-    const file=path.resolve('.cache/oxford/registrations',key+'.png')
+    if(!(pack?surveys:underlays).has(key))return fail(404)
+    const file=path.resolve('.cache/oxford/registrations',key+(pack?'.survey.json':'.png'))
     if(!fs.existsSync(file)||fs.realpathSync(file)!==file)return fail(404)
-    res.setHeader('Content-Type','image/png')
+    res.setHeader('Content-Type',pack?'application/json':'image/png')
     return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
   }
   if(url.pathname==='/cached'){
@@ -122,6 +123,11 @@ exports.command=async(req,browser)=>{
   if(req.elevation)params.set('elevation',req.elevation)
   if(req.action==='develop'){
     for(const key of ['component','variant','part'])if(req[key])params.set(key,req[key])
+    if(req.survey){
+      if(!/^[a-f0-9]{20}$/.test(req.survey))throw Error('Invalid survey')
+      surveys.add(req.survey)
+      params.set('survey',req.survey)
+    }
     if(req.underlay){
       if(!/^[a-f0-9]{20}$/.test(req.underlay.key))throw Error('Invalid registration')
       underlays.add(req.underlay.key)

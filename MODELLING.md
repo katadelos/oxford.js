@@ -131,6 +131,34 @@ Look across several courses. Mortar joints should retain their scale across a na
 
 Use `./oxford workshop list --components architecture` for construction specimens. Each entry in the [catalogue](tools/oxcomponents.json) gives the emitter and its arguments. The dimensions illustrate the construction. Use the site's own plan, elevations, profile and material observations when placing it. Keep several independent measurements, especially at returns, springers and the backs of openings.
 
+### Measure and correct a range
+
+```sh
+./oxford develop high-street/77-82/entrance --survey --earth --foreground 15 --lidar --session schools
+./oxford component architecture/junction --variant pier --live --session pier
+./oxford component architecture/sunk-relief --variant depth --live --session shell
+```
+
+In **Survey**, add photographs in the browser or pass repeated `--photo FILE` and `--registered NAME` arguments to `develop`. Use **Align** on a single plane, set its bounds in metres and match the corners. Check detected lines before fitting directions. Use **New plane** for a second depth such as the face of a porch. Use a second camera position to check the return. Compare guides against named model levels and export the measured offsets. Apply supported corrections in the site module. The survey does not write geometry.
+
+In plan, select separate clear areas of slate with **Slope A** and **Slope B**. Avoid chimneys, trees and dormers. Shift-click for a section and check the ridge and both eaves against the sampled surface. Compare the two end elevations before changing pitch. Registration errors can move the apparent intersection along a range. Use the 1 m EA samples for massing and the photographs for fine silhouettes.
+
+For catalogue samples open **Edit component**. Drag a profile or plan station, change dimensions, or paint a relief grid. Shift-click samples a grid value. The tab retains the edited arguments. Use **Undo**, **Restore defaults** or export the arguments for the site builder. The original specimen frame stays fixed for comparisons. In a live 3D component view double-click a junction to centre and magnify it. Shift-click two surfaces for distance, rise and plan span. **Inspect junction** adjusts the cut plane, raking light, weathering and glass. A cut of 100% passes through the orbit centre. Use a lit view for materials. The nearby walls slider isolates the local reflection of upright masses within about 25 m. It approximates colour and openings and omits fine ornament, moving objects and pitched roof silhouettes.
+
+### Join the assemblies
+
+Use [datums](src/architecture/geometry/datums.js) for common heights. Each entry is a height, a `[name, offset]` pair or a function of the level lookup. [Examination Schools](src/university/schoolsLevels.js) shares window heads, cornice, eaves, pitch, chimney and porch bearings. Keep independent observations separate, such as a chimney cap measured from the parapet.
+
+| Workshop under `architecture/` | Construction |
+| --- | --- |
+| `junction`, `pier-stages` | Use `runMoulding` for a stopped return or a jamb and rake. Give `changingCourse` a section at each rail station. Use `matched` for corresponding vertices. A [compound pier](src/architecture/masonry/compoundPier.js) accepts successive plans and interpolates the rail for each course. Use `free` for a detached pier. |
+| `window-registers` | [registerWindow](src/architecture/windows/registers.js) uses groups of lights, relative widths, absolute row heads and individual cell treatments. Give adjacent groups different transoms but a common head. Check pierced spandrels, opening casements, guards and shutter clearance in section. |
+| `column`, `capital` | Shaft `profile` pairs are height fractions and relative radii. `trace` pairs are absolute heights and radii in metres. Use `sections`, `drums`, `engaged` and `cable` for compound shafts. Trace the bell and abacus independently. |
+| `portico` | Set the column and return centres, risers, landing and overhead bearing. The arched variant shares [porchArch and porchSteps](src/architecture/classical/portico.js) with the Schools. Connect `approach.floor(x,z)` to the walking surface in the same local coordinates. |
+| `roof-assembly`, `staged-lantern` | Pass the stack, dormer or tower plan to `roofPlanes` as an opening. Specify apron and upstand at the cut. Set a pair of hip insets for unequal ends. Give each [tower stage](src/architecture/roofs/tower.js) an absolute sill, top, radius to flats and open, blind or glazed faces. |
+| `sunk-relief`, `materials` | Use successive contours with holes for undercuts and a depth grid for a continuous surface. Check overlapping leaves, the posed reader and book from the side. Rotate the material study return to check the nearby reflection. |
+| `vault`, `ceiling` | Use `crossWidth`, `crossRise` and `crossZ` for intersecting barrels. Check pendentives or squinches at a square crossing. Inspect the reflected plan of rib and fan bays. Set out the hammerbeams, braces, ties and rafters by bay. |
+
 Work in local metres. [Surface builders](src/architecture/geometry/surfaces.js) take rails and rings of `[x,y,z]` points. Omit the duplicate end of a closed ring. In `sweep`, `loop` closes the rail and `closed` closes the section. Keep mitres at plan corners, use `caps` for exposed ends and vary `scale` and `twist` along a rail. Use `loft` between measured rings with the same winding and starting corner. For a turned piece, `revolve` reads **[height, radius]** pairs and `creases` identifies sharp profile stations.
 
 For a straight or returning course, trace **[projection, height]** in section, from bottom to top. [Profile](src/architecture/geometry/moulding.js) offsets are relative to the previous point. A course running left to right projects towards +z. For example, with a local frame and a stone colour,

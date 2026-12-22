@@ -5,7 +5,10 @@
 // disappear in photogrammetry and follow the High Street photograph.
 import {Color} from 'three'
 import {face,pi,sides} from '../architecture/range.js'
-import {mouldings,repeatRelief} from '../architecture/nearby.js'
+import {mouldings} from '../architecture/nearby.js'
+import {roofPlanes,roofFootprint} from '../architecture/roofs/roofPlanes.js'
+import {stagedTower} from '../architecture/roofs/tower.js'
+import {gutter} from '../architecture/roofs/rainwater.js'
 import {stoneTrace} from '../architecture/stoneTrace.js'
 import {revolve,sweep,samples,loft} from '../architecture/geometry/surfaces.js'
 import {glassFaces,openingContour} from '../architecture/masonry/deepOpening.js'
@@ -77,40 +80,22 @@ function brackets(g){
   ironBar(g,[[0,.564,.234],[0,.658,.234]],{width:.051,depth:.091,up:[1,0,0],colour:metal})
 }
 
-function stage(g,y,top,r,next,rows){
-  const w=2*r*Math.tan(pi/8)
-  for(const a of corners){
-    const b=face(g,r*Math.sin(a),r*Math.cos(a),a)
-    if(rows)glazed(b,w,y,top,rows)
-    else arcade(b,w,y,top)
-    b.box(-w/2,(top+y)/2,-.013,.094,top-y,.111,'#706f67')
-    b.cyl(0,top-.117,.048,.062,.062,.06,'#726049',12,0,pi/2)
-  }
-  if(rows)repeatRelief(g,corners.map(a=>{
-    const yaw=a+pi/8,d=radius(r)
-    return {x:d*Math.sin(yaw),z:d*Math.cos(yaw),yaw,y}
-  }),brackets)
-  octagon(g,dark,[[top-.034,r],[top+.017,r+.049],[top+.069,r+.049],[top+.106,r+.109],
-    [top+.171,r+.109],[top+.198,r+.132],[top+.235,r+.132],[top+.25,next]])
-  octagon(g,edge,[[top+.062,r+.059],[top+.087,r+.084]])
+// Historic paired lower arcades and the two independently measured
+// glazed stages use the shared polygonal bearing and leadwork.
+function panel(b,{width:w,y,top,rows}){
+  if(rows)glazed(b,w,y,top,rows)
+  else arcade(b,w,y,top)
+  b.box(-w/2,(top+y)/2,-.013,.094,top-y,.111,'#706f67')
+  b.cyl(0,top-.117,.048,.062,.062,.06,'#726049',12,0,pi/2)
 }
 
-function crown(g){
-  // Radius at each change of curvature, from the nearly upright skirt
-  // through the shoulders to the thin neck below the ball.
-  const profile=[[24.905,1.143],[25.175,1.112],[25.423,1.066],[25.623,.99],[25.774,.899],
-    [25.977,.697],[26.161,.492],[26.314,.368],[26.481,.273],[26.695,.216],
-    [26.948,.181],[27.167,.163],[27.316,.17]]
-  octagon(g,lead,profile)
-  for(const a of corners){
-    const rib=face(g,0,0,a+pi/8)
-    sweep(rib,edge,profile.map(([y,r])=>[0,y,radius(r)]),bevel,{up:[1,0,0]})
-  }
+function terminal(g){
   octagon(g,metal,[[27.299,.173],[27.348,.243],[27.425,.243],[27.472,.166],[27.51,.162]])
   revolve(g,metal,[[27.489,.163],[27.553,.111],...samples(12,t=>[
     27.896-.336*Math.cos(pi*t),.318*Math.sin(pi*t)+.017]),[28.258,.108],[28.31,.111],
     [28.654,.046],[28.731,.067],[28.783,.031],[30.448,.024],[30.531,.006]],
     {steps:16,caps:true,creases:[1,14,16],range:640})
+  weatherVane(g)
 }
 
 function weatherVane(g){
@@ -130,14 +115,47 @@ function weatherVane(g){
   trace.plane(metal,0,[[-.463,30.113],[-.463,30.363],[-.028,30.363],[-.028,30.113]])
 }
 
-export function lantern(f){
-  const g=face(f,0,-5.93)
-  f.part('cupola',{kind:'lantern',x:0,y:23.31,z:-5.93,width:4.16,height:14.45})
-  octagon(g,lead,[[16.24,1.695],[17.431,1.695],[17.492,1.716],[17.53,1.716]])
+const pedestal=1.695
+export const stackPlan={offset:.737,width:.988,depth:.721}
+
+export function schoolsRoof(s,{width,depth,eaves,rise,rakeRun,colour,stackCentre,stackWidth}){
+  const span=width/5,z=-depth/2
+  const openings=[{plan:roofFootprint({z,radius:pedestal,sides:8}),apron:.213,upstand:.155}]
+  // Preserve the opening between the exposed pair of inner shafts.
+  // A full-width mask here would cut a skylight beneath the arch.
+  for(const k of sides){
+    const outer=k*(2.5*span-.076),inner=k*(1.5*span+.076)
+    openings.push({plan:roofFootprint({x:outer,z:-stackCentre,width:stackPlan.depth,depth:stackWidth})})
+    for(const j of sides)openings.push({plan:roofFootprint({
+      x:inner,z:-stackCentre+j*stackPlan.offset,width:stackPlan.depth,depth:stackPlan.width})})
+  }
+  const a=width/2+.0585,bed=eaves+.073,peak=bed+rise
+  const edge=(v,h)=>[[-a,h,v],[a,h,v]]
+  const faces=[]
+  for(const k of sides){
+    const foot=z+k*rakeRun,end=z+k*depth/2
+    faces.push([...edge(foot,bed),...edge(z,peak).reverse()])
+    // Both troughs fall towards the inner bank. Cut through the lead
+    // and slate together where the two chimney shafts straddle the joint.
+    faces.push({colour:lead,points:[...edge(end,bed+.042),...edge(foot,bed).reverse()]})
+    const run=1.5*span-.462
+    gutter(s,{path:[[-k*run,bed+.072,foot],[k*run,bed+.072,foot]],parapet:true})
+  }
+  return roofPlanes(s,{faces,
+    openings,colour,thickness:.144,flashing:'#6b6c6b'})
+}
+
+export function lantern(f,{depth=11.86}={}){
+  const z=-depth/2,g=face(f,0,z)
+  f.part('cupola',{kind:'lantern',x:0,y:23.31,z,width:4.16,height:14.45})
   octagon(g,dark,[[17.505,1.18],[19.638,1.18]])
-  stage(g,17.53,19.64,1.695,1.466,0)
-  stage(g,19.89,22.176,1.466,1.218,4)
-  stage(g,22.426,24.655,1.218,1.143,3)
-  crown(g)
-  weatherVane(g)
+  const stage=(y,top,radius,rows)=>({y,top,radius,rows,panel,colour:dark,brackets:rows?brackets:null,
+    cornice:[[-.136,0],[.068,.049],[.276,.049],[.424,.109],[.684,.109],[.792,.132],[.94,.132]],
+    fillet:[[.248,.059],[.348,.084]]})
+  const profile=[[24.905,1.143],[25.175,1.112],[25.423,1.066],[25.623,.99],[25.774,.899],
+    [25.977,.697],[26.161,.492],[26.314,.368],[26.481,.273],[26.695,.216],
+    [26.948,.181],[27.167,.163],[27.316,.17]]
+  stagedTower(f,{z,curb:{colour:lead,section:[[16.24,pedestal],[17.431,pedestal],[17.492,1.716],[17.53,1.716]]},
+    stages:[stage(17.53,19.64,pedestal,0),stage(19.89,22.176,1.466,4),stage(22.426,24.655,1.218,3)],
+    crown:{section:profile,colour:lead,seams:1,rib:bevel,seamColour:edge},terminal})
 }
