@@ -5,6 +5,27 @@ import {world,angle} from '/src/survey/southRoads.js'
 import {belongsTo} from './oxbuildingcost.js'
 import {errors,mark,owner} from './oxowners.js'
 
+// Record the construction commands only while an isolated component is
+// being emitted. Keep the original metres rather than mesh approximations.
+let active
+export function capture(build){
+  active=[]
+  try{return {...build(),construction:active}}
+  finally{active=null}
+}
+export function curve(f,role,points,closed=false){
+  if(active)active.push({role,closed,points:points.map(([u,h,v])=>{
+    const [x,z]=f.survey(u,v)
+    return [x,h+f.datum,z]
+  })})
+}
+export function radial(f,x,z,profile){
+  if(active)curve(f,'radius',profile.map(([y,r])=>[x+r,y,z]))
+}
+export function rings(f,rows,closed){
+  if(active)for(const row of rows)curve(f,'ring',row,closed)
+}
+
 // A pen has its own transform even when its vertices join a larger batch.
 // Record the closed paths before triangulation destroys the hole boundaries.
 const pens=new WeakMap(),outlines=new WeakMap()
@@ -175,16 +196,20 @@ export function measure(unit,face,aperture,backing){
   }
   if((aperture.lights&&!aperture.blind||aperture.fanlight)&&!depths.size)
     unit.issues.push({part:detail.part,reason:'No glass in aperture'})
-  unit.drawing={facets,cut,steps,paths}
+  const construction=unit.construction.map(({points,...line})=>({...line,points:points.map(([a,y,b])=>{
+    const [x,z]=world(a,b)
+    return new T.Vector3(x,y,z).applyMatrix4(local).toArray().map(v=>+v.toFixed(6))
+  })}))
+  unit.drawing={facets,cut,steps,paths,construction}
 }
 
 // Plan cut across the upper sash or fanlight. The section uses the same
 // horizontal and depth scale, with the pavement at the foot of the image.
-function slice(points,cut){
+function slice(points,cut,axis='y'){
   const out=[]
   for(let i=0;i<3;i++){
     const a=points[i],b=points[(i+1)%3]
-    if((a.y>cut)!==(b.y>cut))out.push(a.clone().lerp(b,(cut-a.y)/(b.y-a.y)))
+    if((a[axis]>cut)!==(b[axis]>cut))out.push(a.clone().lerp(b,(cut-a[axis])/(b[axis]-a[axis])))
   }
   return out
 }
@@ -201,7 +226,7 @@ function wash(kind,points,tint){
   if(kind==='frame')return 'hsl(162 20% '+(20+25*light)+'%)'
   return 'hsl(31 13% '+(29+38*light)+'%)'
 }
-export function diagram(unit,view,w,h){
+export function diagram(unit,view,w,h,{cutX=0,cutY}={}){
   const {facets,cut,steps}=unit.drawing,{width,height,depth,y}=unit.detail
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
@@ -212,17 +237,37 @@ export function diagram(unit,view,w,h){
   c.font=font+'px system-ui'
   c.textAlign='center'
   c.fillStyle='#21342f'
-  const label=section?'Cut at '+mm(y+cut)+' mm above datum':mm(width)+' × '+mm(height)+' mm'
+  const vertical=view==='vertical'
+  const level=cutY==null?cut:cutY-y
+  const label=vertical?'Vertical cut at '+mm(cutX)+' mm from centre':section?'Cut at '+mm(y+level)+' mm above datum':mm(width)+' × '+mm(height)+' mm'
   c.fillText(label,w/2,font*1.55,w*.95)
   const {frontMm,rearMm,backingMm,glassMm}=depth
   const rear=Math.max(rearMm,backingMm??0)
-  const scale=Math.min(w/(width+.64),(h-6*font)/(section?(frontMm+rear)/1000+.14:height+.54))
+  const scale=vertical?Math.min(.92*w/((frontMm+rear)/1000+.04),(h-5*font)/height):Math.min(w/(width+.64),(h-6*font)/(section?(frontMm+rear)/1000+.14:height+.54))
   const cx=w/2,cy=section?h/2+(rear-frontMm)*scale/2000:h/2
   const X=p=>cx+scale*p.x,Y=p=>cy+scale*(section?p.z:-p.y)
   function line(x,y,u,v){
     c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
   }
-  if(section){
+  if(vertical){
+    const horizontal=p=>cx+scale*(p.z+(rear-frontMm)/2000)
+    c.save()
+    c.beginPath();c.rect(0,2*font,w,h-5*font);c.clip()
+    c.strokeStyle='#bbb8ae'
+    c.setLineDash([4,4])
+    const wall=horizontal({z:0})
+    line(wall,0,wall,h)
+    c.setLineDash([])
+    c.lineCap='round'
+    for(const {points,kind} of facets){
+      const [a,b]=slice(points,cutX,'x')
+      if(!a)continue
+      c.strokeStyle=ink[kind]
+      c.lineWidth=kind==='glass'?2.4:1.5
+      line(horizontal(a),Y(a),horizontal(b),Y(b))
+    }
+    c.restore()
+  }else if(section){
     c.save()
     const top=cy-rear*scale/1000
     c.beginPath();c.rect(w*.035,Math.max(font*2,top-3),w*.93,h-4.5*font);c.clip()
@@ -231,7 +276,8 @@ export function diagram(unit,view,w,h){
     line(0,cy,w,cy)
     c.setLineDash([])
     c.lineCap='round'
-    for(const {kind,section:[a,b]} of facets){
+    for(const {kind,points,section:edges} of facets){
+      const [a,b]=level===cut?edges:slice(points,level)
       if(!a)continue
       c.strokeStyle=ink[kind]
       c.lineWidth=kind==='glass'?2.4:1.5
@@ -249,7 +295,7 @@ export function diagram(unit,view,w,h){
       c.fillText(text,tx,ty)
     }
     if(backingMm&&top>4.1*font)mark('Backing '+backingMm,cx,cy-backingMm*scale/1000,cx,top-1.1*font)
-    if(steps.size>1&&w>190&&cy<h-6*font){
+    if(level===cut&&steps.size>1&&steps.size*font*2.7<w&&w>190&&cy<h-6*font){
       // Read from the outside face to the rebate. Prefer the left jamb,
       // then the mullion and the right jamb, keeping leaders in order.
       let last=-Infinity
@@ -276,13 +322,13 @@ export function diagram(unit,view,w,h){
     }
     c.strokeStyle='#d15a3e'
     c.setLineDash([5,4])
-    line(w*.06,cy-scale*cut,w*.94,cy-scale*cut)
+    line(w*.06,cy-scale*level,w*.94,cy-scale*level)
   }
   c.setLineDash([])
   c.fillStyle=c.strokeStyle='#21342f'
   const note=glassMm.length?'Glass '+glassMm.map(Math.abs).join(' / ')+(glassMm[0]<0?' mm out':' mm in'):'Projection '+frontMm+' mm'
   c.fillText(note,w*.34,h-font*.9,w*.62)
-  const ticks=[1000,500,250,100,50,25].find(n=>n*scale<=w*260)
+  const ticks=[1000,500,250,100,50,25,10,5,2,1].find(n=>n*scale<=w*260)??1
   const half=ticks*scale/2000,x=w*.82,v=h-2.2*font
   c.lineWidth=1.2
   line(x-half,v,x+half,v)
@@ -296,8 +342,9 @@ export function diagram(unit,view,w,h){
 // removes internal diagonals and overlaps at intersections of glazing bars.
 // The fixed sampling pitch is independent of the requested preview size.
 function silhouette(facets){
-  const frames=facets.filter(f=>f.kind==='frame')
-  if(!frames.length)throw Error('No joinery silhouette for this component')
+  const joinery=facets.some(f=>f.kind==='frame')
+  const frames=facets.filter(f=>joinery?f.kind==='frame':f.kind!=='wall')
+  if(!frames.length)throw Error('No silhouette for this component')
   const image=document.createElement('canvas'),n=1536
   image.width=image.height=n
   const ctx=image.getContext('2d')
@@ -359,11 +406,12 @@ function silhouette(facets){
 }
 
 const styles={
+  radius:['Meridian','#b34f29',1.8],rail:['Rail','#164849',1.6],ring:['Section','#87734b',.85],
   step:['Step','#95784b',1],
   rebate:['Rebate','#4375a2',1.1],
   front:['Face','#173d35',1.8],
   cut:['Cut','#b64628',1.7],
-  derived:['Derived frame silhouette','#173d35',1.15]
+  derived:['Derived silhouette','#173d35',1.15]
 }
 function contours({facets,paths}){
   if(!paths.length)return silhouette(facets)
@@ -389,11 +437,23 @@ function contours({facets,paths}){
 
 // The image, transparent overlay and SVG all use the front camera's exact
 // centre and span. Keep editable SVG coordinates in aperture metres, y up.
-export function traceDrawing(unit,width,height,span){
+export function traceDrawing(unit,width,height,span,view='path'){
   const detail=unit.detail
   span??=1.34*Math.max(detail.width,width/height*detail.height)
   if(!(Number.isFinite(span)&&span>0))throw Error('The path view requires a positive camera span')
-  const paths=unit.drawing.contours??=contours(unit.drawing)
+  const reflected=view==='reflected'
+  const construction=view!=='path'
+  const traces=unit.drawing.construction
+  const paths=construction?traces.filter(line=>view!=='radial'||line.role==='radius')
+    .map(({role,closed,points},i)=>({role,name:role+' '+(i+1),closed,z:null,spatial:points,
+      points:points.map(([x,y,z])=>[x,reflected?z:y])})):
+    (unit.drawing.contours??=contours(unit.drawing))
+  if(construction){
+    let r=0
+    for(const path of paths)for(const [x,y] of path.points)r=Math.max(r,Math.abs(x),Math.abs(y)*width/height)
+    span=2.45*(r||1)
+    if(!paths.length)throw Error('No '+view+' construction curves recorded on '+detail.part)
+  }
   if(!paths.length)throw Error('No front contours for '+detail.part)
   const derived=paths[0]?.role==='derived'
   const scale=width/span,style=Math.max(.7,Math.min(2,width/400,height/390))
@@ -402,15 +462,15 @@ export function traceDrawing(unit,width,height,span){
   const ctx=canvas.getContext('2d')
   const X=u=>width/2+u*scale,Y=v=>height/2-v*scale
   const xml=['<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'">',
-    '<desc>Local metres from the aperture centre, Y up. '+(derived?'Derived frame silhouette.':'Authored stone contours.')+'</desc>',
+    '<desc>Metres relative to component, '+(reflected?'Z up. ':'Y up. ')+(construction?'Construction curves.':derived?'Derived silhouette.':'Authored stone contours.')+'</desc>',
     '<g fill="none" stroke-linejoin="round" transform="translate('+width/2+' '+height/2+') scale('+scale+' '+(-scale)+')">']
-  const shapes=paths.map(({points,name,role,z},i)=>{
+  const shapes=paths.map(({points,name,role,z,closed=true},i)=>{
     const line=new Path2D()
     for(const [u,v] of points)line.lineTo(X(u),Y(v))
-    line.closePath()
+    if(closed)line.closePath()
     const [,colour,weight]=styles[role]
     xml.push('<path id="'+role+'-'+i+'" stroke="'+colour+'" stroke-width="'+weight*style/scale+'"'+
-      (z===null?'':' data-z="'+z+'"')+' d="M'+points.join(' L')+' Z"><title>'+name+
+      (z===null?'':' data-z="'+z+'"')+' d="M'+points.join(' L')+(closed?' Z':'')+'"><title>'+name+
       (z===null?'':' at '+mm(z)+' mm')+'</title></path>')
     return {line,colour,weight,role,points}
   })
@@ -456,7 +516,7 @@ export function traceDrawing(unit,width,height,span){
     ctx.fillText(label,width*(i+.5)/roles.length,17*style,width/roles.length*.9)
   }
   ctx.fillStyle='#173d35'
-  ctx.fillText(mm(detail.width)+' × '+mm(detail.height)+' mm',width*.26,height-10*style,width*.48)
+  ctx.fillText(construction?paths.length+' curves':mm(detail.width)+' × '+mm(detail.height)+' mm',width*.26,height-10*style,width*.48)
   const bar=[1000,500,250,100,50,25,10].find(n=>n<=span*280)??1
   const dx=bar*scale/2000,x=width*.77,y=height-24*style
   ctx.fillRect(x-dx,y,dx*2,style)

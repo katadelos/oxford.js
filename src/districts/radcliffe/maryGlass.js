@@ -1,3 +1,4 @@
+import {leadedGlass} from '../../architecture/craft/leaded.js'
 import * as T from 'three'
 
 // Oxfordshire Historic Churches Trust, "Stained Glass: The Oxfordshire
@@ -136,8 +137,7 @@ export function churchGlass(painting){
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.computeVertexNormals()
-    const material=new T.MeshLambertMaterial({map:painting?.map??glassMap,side:T.DoubleSide,vertexColors:true})
-    material.defines={LEADED_GLASS:1}
+    const material=leadedGlass(painting?.map??glassMap)
     const windows=new T.Mesh(geometry,material)
     windows.userData.openings=openings
     windows.receiveShadow=true

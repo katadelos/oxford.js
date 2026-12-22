@@ -67,6 +67,8 @@ const capture=`
       // Distinguish moving door glass (.625) from flat glass boxes
       // (.75) and the sash sheets (.5) in the shared lighting pass.
       gl_FragColor=vec4(vColor,1.-.375*doorGlass);
+    #elif defined(LEADED_GLASS)
+      gl_FragColor=vec4(vColor,.875);
     #elif defined(PANE)
       gl_FragColor=vec4(vColor,.5);
       faceData.xyz=vPane;
@@ -146,7 +148,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         vec3 direct=directionalLights[0].color*incidence;
         if(incidence>0.)direct*=sunlightAt();
         direct*=sunlightThroughCloud(site);
-        vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal);
+        vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal)*skyExposure(normal);
         vec3 outgoingLight=(direct+sky)*diffuseColor.rgb*RECIPROCAL_PI;
         ${finish}
         #include <colorspace_fragment>

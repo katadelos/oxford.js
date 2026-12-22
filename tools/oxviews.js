@@ -6,12 +6,13 @@ import {disposeInstanceShape} from '/src/core/scene.js'
 import {world} from '/src/survey/southRoads.js'
 import {heightAt} from '/src/landscape/terrain.js'
 import {environment} from '/src/lighting/environment.js'
+import {contactShade} from '/src/lighting/contact.js'
 import {daylight} from '/src/lighting/daylight.js'
 import {cameraKey} from './oxgeometry.js'
 import {lightPlan,attachFixtures} from '/src/lighting/night.js'
 
 const $=id=>document.getElementById(id)
-export const presets=['elevation','street','left','right','entrance','roof','night','context']
+export const presets=['elevation','street','left','right','entrance','roof','night','context','distant']
 async function ground([a,b]){
   const {plotscape}=await import('/src/survey/plotscape.js')
   const root=new T.Group(),[x,z]=world(a,b)
@@ -49,7 +50,7 @@ function clearFraction(units,model,x,z,dx,dz){
   }
   return fraction
 }
-function frame(model,face,name,aspect,part,pavement,units,saved){
+function frame(model,face,name,aspect,part,pavement,units,saved,cutY){
   const {origin:[a,b],datum,width,yaw}=face,c=Math.cos(yaw),s=Math.sin(yaw)
   function point(x,y,z){
     const [X,Z]=world(a+c*x+s*z,b-s*x+c*z)
@@ -62,24 +63,39 @@ function frame(model,face,name,aspect,part,pavement,units,saved){
     if(!item)throw Error('Select a valid --part on '+face.id+' for '+name)
     const {x=0,y,width:w,height:h}=item
     if(!(w>0&&h>0&&Number.isFinite(x+y)))throw Error('No measured bounds for '+part)
-    const span=saved?.span??item.span??1.34*Math.max(w,aspect*h)
-    const target=saved?new T.Vector3(...saved.target):point(x,y,0)
-    const d=span/aspect*1.38
+    const plan=name==='plan'||name==='soffit'||name==='soffit-raking'
+    const {frontMm=0,rearMm=0}=item.depth??{}
+    const projected=name==='oblique'||name==='below'||name==='rear'
+    const z=item.z??(plan||projected?(frontMm-rearMm)/2000:0)
+    const span=saved?.span??(plan?1.18*Math.max(w,aspect*(frontMm+rearMm)/1000):item.span??1.34*Math.max(w,aspect*h))
+    const target=saved?new T.Vector3(...saved.target):point(x,y,z)
+    let d=span/aspect*1.38
+    if(projected)d+=Math.max(0,(frontMm+rearMm)/1000-Math.min(w,h)*.3)*.64
+    if(plan)for(const unit of units)for(const {bounds} of unit.geometry.meshes)
+      d=Math.max(d,bounds.max.y-target.y+1,target.y-bounds.min.y+1)
     const offset=name==='oblique'?d*.76:0,drop=name==='below'?d*.74:0
-    const position=saved?new T.Vector3(...saved.position):point(x+offset,y-drop,Math.sqrt(d*d-offset*offset-drop*drop))
+    const position=saved?new T.Vector3(...saved.position):plan?point(x,y+(name==='plan'?d:-d),z):
+      point(x+offset,y-drop,z+(name==='rear'?-1:1)*Math.sqrt(d*d-offset*offset-drop*drop))
     const fov=saved?.fov??42
-    const camera=name==='front'?new T.OrthographicCamera(-span/2,span/2,span/aspect/2,-span/aspect/2,.01,100):
+    const camera=plan||['front','rear','distant','neutral','raking','silhouette'].includes(name)?new T.OrthographicCamera(-span/2,span/2,span/aspect/2,-span/aspect/2,.01,Math.max(100,2*d)):
       new T.PerspectiveCamera(fov,aspect,.01,100)
+    if(plan&&cutY!=null){
+      const distance=d+(name==='plan'?1:-1)*(y-cutY)
+      if(distance<=0||distance>=camera.far)throw Error('Cut outside plan camera range')
+      camera.near=distance
+      camera.updateProjectionMatrix()
+    }
     camera.position.copy(position)
+    if(plan)camera.up.copy(point(x,0,name==='plan'?-1:1).sub(point(x,0,0)))
     camera.lookAt(target)
     camera.updateMatrixWorld()
-    return {camera,target,above:y,span,pose:{position:position.toArray(),target:target.toArray(),span,fov,above:y}}
+    return {camera,target,name,above:y,span,pose:{position:position.toArray(),target:target.toArray(),span,fov,above:y}}
   }
   const height=Math.max(face.top,model.eaves+(model.roof?.rise||0))
   const crown=model.roof?.rise?height+.8:height+Math.max(.75,height*.2)
   let above=crown/2,span=Math.max(width,crown*aspect)*1.1
   let x=0,offset=0,distance=11,eye=1.68,near=.07
-  const top=name==='roof',flat=name==='elevation'
+  const top=name==='roof',flat=name==='elevation'||name==='distant'
   if(flat){
     eye=above
     distance=7
@@ -140,12 +156,60 @@ function frame(model,face,name,aspect,part,pavement,units,saved){
   camera.lookAt(target)
   camera.updateMatrixWorld()
   const pose={position:position.toArray(),target:target.toArray(),fov,span,above}
-  return {camera,target,above,span,pose}
+  return {camera,target,name,above,span,pose}
+}
+
+// Workshop frames and cuts have no temporal history. Resolve contact
+// shade once from their own depth, keeping the exact inspection camera.
+function inspectionPass(renderer){
+  const target=new T.WebGLRenderTarget(1,1,{samples:4,colorSpace:T.SRGBColorSpace,
+    depthTexture:new T.DepthTexture(1,1)})
+  const pixel=new T.Vector2(),inverse=new T.Matrix4()
+  const material=new T.ShaderMaterial({
+    uniforms:{image:{value:target.texture},depth:{value:target.depthTexture},inverseLens:{value:inverse},pixel:{value:pixel}},
+    depthTest:false,depthWrite:false,
+    vertexShader:`
+      varying vec2 coord;
+      void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}
+    `,
+    fragmentShader:`
+      varying vec2 coord;
+      uniform highp sampler2D image,depth;
+      uniform mat4 inverseLens;
+      uniform vec2 pixel;
+      const float phase=0.;
+      vec3 point(vec2 uv){
+        vec4 v=inverseLens*vec4(2.*uv-1.,texture2D(depth,uv).r*2.-1.,1.);
+        return v.xyz/v.w;
+      }
+      float metresPerPixel(vec3 p){
+        return 2.*pixel.y*inverseLens[1][1]*(inverseLens[3][3]==1.?1.:-p.z);
+      }
+      ${contactShade(24)}
+      void main(){
+        gl_FragColor=texture2D(image,coord);
+        if(texture2D(depth,coord).r<1.)gl_FragColor.rgb*=1.-shade(point(coord));
+        #include <colorspace_fragment>
+      }
+    `
+  })
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material),screen=new T.OrthographicCamera()
+  quad.frustumCulled=false
+  return (scene,camera)=>{
+    const {width,height}=renderer.domElement
+    pixel.set(1/width,1/height)
+    inverse.copy(camera.projectionMatrixInverse)
+    target.setSize(width,height)
+    renderer.setRenderTarget(target)
+    try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
+    renderer.render(quad,screen)
+  }
 }
 
 export function viewer(){
   const scene=new T.Scene(),canvas=$('view'),time=$('time'),weather=$('weather')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true})
+  const inspect=inspectionPass(renderer)
   const air=environment(scene,renderer)
   air.quality({street:46,town:135,shadow:1024,range:1})
   time.value='Midday'
@@ -209,7 +273,75 @@ export function viewer(){
     lights.deposits.invalidate(new T.Sphere(new T.Vector3(),Infinity))
     renderer.shadowMap.needsUpdate=true
   }
-  function draw({camera,target}){
+  // An untextured pass on the same camera. Hide the sky and workshop
+  // lighting while retaining the production meshes and instance transforms.
+  const incident={value:new T.Vector4()}
+  const clay=new T.ShaderMaterial({
+    side:T.DoubleSide,uniforms:{incident},
+    vertexShader:`
+      attribute vec2 sectionOffset;
+      varying vec3 faceNormal;
+      void main(){
+        #include <beginnormal_vertex>
+        #include <defaultnormal_vertex>
+        faceNormal=normalize(transformedNormal);
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec2 span=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+          transformed.xy+=sectionOffset*(1./span-1./vec2(1.2,1.8));
+          // Touch instances supply just xyz per column. Ignore the packed w.
+          transformed=(instanceMatrix*vec4(transformed,1.)).xyz;
+        #endif
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);
+      }`,
+    fragmentShader:`
+      uniform vec4 incident;
+      varying vec3 faceNormal;
+      void main(){
+        vec3 n=normalize(faceNormal)*(gl_FrontFacing?1.0:-1.0);
+        gl_FragColor=vec4(vec3(incident.w+.71*max(dot(n,incident.xyz),0.0)),1.0);
+      }`
+  })
+  clay.defaultAttributeValues.sectionOffset=[0,0]
+  // Hold the framing steady to isolate range changes. This is a
+  // geometry comparison at unit detail scale, not a city frame-time test.
+  function draw(view){
+    if(view.name!=='distant')return renderView(view)
+    const restore=[]
+    try{
+      for(const root of current)root.traverse(mesh=>{
+        if(!mesh.isMesh)return
+        const {levels,maxRange,horizonShape}=mesh.userData
+        const {count,visible,geometry}=mesh
+        restore.push(()=>{mesh.visible=visible;mesh.geometry=geometry;if(levels)mesh.count=count})
+        if(maxRange&&maxRange<800)mesh.visible=false
+        if(horizonShape)mesh.geometry=horizonShape
+        if(levels)mesh.count=levels.findLast(level=>level.range>=800)?.count??0
+      })
+      renderView(view)
+    }finally{
+      for(const restoreMesh of restore)restoreMesh()
+    }
+  }
+  function renderView({camera,target,name}){
+    if(['neutral','raking','soffit-raking','silhouette'].includes(name)){
+      if(name==='neutral')incident.value.set(-.42,.62,.66,.25)
+      if(name==='raking'||name==='soffit-raking')incident.value.set(-.97,.2,.13,.22)
+      if(name==='silhouette')incident.value.set(0,0,0,.08)
+      const hidden=scene.children.filter(o=>o.visible&&!current.includes(o))
+      const background=scene.background
+      try{
+        for(const o of hidden)o.visible=false
+        scene.background=new T.Color('#e2e6e7')
+        scene.overrideMaterial=clay
+        renderer.render(scene,camera)
+      }finally{
+        scene.overrideMaterial=null
+        scene.background=background
+        for(const o of hidden)o.visible=true
+      }
+      return
+    }
     const {x,y,z}=target
     camera.updateMatrixWorld()
     air.update(0,x,y,z,target.distanceTo(camera.position),camera,null)
@@ -217,7 +349,7 @@ export function viewer(){
       for(const root of current)root.traverse(o=>{if(o.isMesh)visit(o)})
     })
     lights.shadows.render(camera,lights.shadows.select(camera),[])
-    renderer.render(scene,camera)
+    inspect(scene,camera)
   }
   function show(model,face,name,saved,onChange){
     controls?.dispose()
@@ -245,7 +377,7 @@ export function viewer(){
     renderer.setSize(w,h,false)
     const result=[]
     for(const name of req.views){
-      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,street?.userData.pavement,sources,req.cameras?.[name])
+      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,street?.userData.pavement,sources,req.cameras?.[name],req.cutY)
       time.value=name==='night'?'Night':'Midday'
       time.onchange()
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)

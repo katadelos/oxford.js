@@ -115,7 +115,7 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
     ${atlasUV}
     uniform sampler2D roadMap;
-    uniform vec3 skyLight,sunDir,sunColor;
+    uniform vec3 skyLight,sunDir,sunColor,skyDirection,horizon,zenith;
     ${edges}
     uniform float wetness,dusk,sunlight,cloud,windTime,night;
     #if defined(FIXTURES) && !defined(RESOLVE)
@@ -124,6 +124,17 @@ export function daylight(scene,air,renderer,staged,initial){
     ${cloudField}
     ${grainShader}
     ${wallSurface}
+    // Diffuse light through the open sky above a street. The brightest
+    // patch follows the sky bearing, even when the precipitation shadow
+    // camera points straight down. Keep the horizontal ground exposure.
+    float skyExposure(vec3 viewNormal){
+      vec3 n=viewNormal*mat3(viewMatrix);
+      vec2 bearing=normalize(skyDirection.xz);
+      vec2 opening=mat2(.46,.888,-.888,.46)*bearing;
+      float side=dot(n.xz,opening);
+      float vault=.81+.19*n.y-.48*max(-n.y,0.)+.39*side;
+      return mix(clamp(vault,.19,1.24),1.,dusk);
+    }
     float sunlightThroughCloud(vec3 p){
       if(cloud<=.2||cloud>=.55||sunlight<=.4)return 1.;
       return 1.-.68*smoothstep(.43,.64,bank(cloudBase(p,sunDir,windTime)));
@@ -263,9 +274,19 @@ export function daylight(scene,air,renderer,staged,initial){
       #if defined(BOX) || defined(RESOLVE)
         plate=plate||(fabric==-.25&&face.y<.15&&survey.y>.48);
       #endif
-      if(glazed||plate){
+      #ifdef RESOLVE
+        bool leaded=colour.a==.875;
+      #elif defined(LEADED_GLASS)
+        const bool leaded=true;
+      #else
+        const bool leaded=false;
+      #endif
+      if(glazed||plate||leaded){
         vec3 eye=normalize(cameraPosition-site);
-        float angle=abs(dot(eye,outward));
+        #ifndef RESOLVE
+          if(isOrthographic)eye=vec3(0.,0.,1.)*mat3(viewMatrix);
+        #endif
+        float angle=min(1.,abs(dot(eye,outward)));
         // Cylinder sheet has a long draw along the roll and a broader
         // bow across it. Cut and set each piece separately. Keep the
         // large polished shop plates much flatter than sash glass.
@@ -279,13 +300,15 @@ export function daylight(scene,air,renderer,staged,initial){
           came=max(lead.x,lead.y);
         }
         float cut=glazed?grain(floor(coord)+floor(pane.z*256.)):.5;
+        // Approximate small independently set quarries on traced sheets.
+        if(leaded)cut=grain(floor(uvM*vec2(4.,3.75)));
         vec2 tilt=vec2(cut,fract(cut*13.73))-.5;
         vec2 q=uvM+vec2(cut*7.,pane.z*31.);
         float draw=mottled(q*vec2(9.,1.15))-.5;
         float bow=mottled(q*vec2(2.7,2.1))-.5;
         vec2 wave=vec2(draw+.54*bow,bow);
         float clarity=distanceFade*(1.-smoothstep(.036,.105,max(texel.x,texel.y)));
-        vec2 slope=(wave*vec2(.038,.024)+tilt*.044)*(glazed?1.:.14)*clarity;
+        vec2 slope=(wave*vec2(.038,.024)+tilt*.044)*(glazed?1.:leaded?.68:.14)*clarity;
         vec3 ray=reflect(-eye,normalize(outward+vec3(along.x*slope.x,slope.y,along.y*slope.x)));
         // The opposite eaves break the skyline. A second, recessed plane
         // gives the room behind the sash a different parallax from the sky.
@@ -297,12 +320,26 @@ export function daylight(scene,air,renderer,staged,initial){
         float skyline=.24+.14*tone+.063*stack+.066*roofSlope;
         float sky=smoothstep(skyline-.014,skyline+.014,ray.y);
         vec3 openSky=skyLight*mix(vec3(1.37,1.23,1.08),vec3(.69,.85,1.02),smoothstep(.24,.91,ray.y));
+        float reach=13./max(dot(ray.xz,outward.xz),.19);
+        float height=survey.y+ray.y*reach;
+        if(leaded){
+          // Project onto a notional opposite range. A lantern above its
+          // ridge can see open sky even when viewed nearly horizontally.
+          float ridge=8.+3.*tone+1.2*stack+1.5*roofSlope;
+          sky=smoothstep(ridge-.25,ridge+.25,height);
+          openSky=mix(horizon,zenith,smoothstep(0.,.9,ray.y));
+          if(sky>0.&&cloud>.2&&cloud<.9&&clarity>0.){
+            float cover=smoothstep(.43,.64,bank(cloudBase(site,ray,windTime)));
+            openSky=mix(openSky,horizon*1.35,cover*clarity);
+          }
+        }
         vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),openSky,sky);
         reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
-        // Both sorts of glass reflect the same opposite frontage. Its
+        // The different lights reflect the same opposite frontage. Its
         // broken sash lines make the draw visible even on a dull day.
         if(sky<1.&&clarity>0.){
-          vec2 farSide=uvM+vec2(dot(ray.xz,along),ray.y)*13./max(dot(ray.xz,outward.xz),.19);
+          vec2 farSide=uvM+vec2(dot(ray.xz,along),ray.y)*reach;
+          if(leaded)farSide.y=height;
           float storey=farSide.y/3.35;
           vec2 light=abs(fract(vec2(farSide.x*.36,storey))-.5);
           float sash=(1.-smoothstep(.187,.234,light.x))*(1.-smoothstep(.26,.314,light.y));
@@ -319,7 +356,19 @@ export function daylight(scene,air,renderer,staged,initial){
         vec2 dust=surfaceSample(uvM*trail,texel*trail).rg;
         reflected*=1.+clarity*(.27*dust.r+.12*dust.g);
         reflected*=1.-.91*night*(1.-sky);
-        if(shopGlass){
+        if(leaded){
+          vec3 enamel=diffuseColor.rgb;
+          #ifdef GRISAILLE
+            enamel=vec3(1.,.83,.58)*dot(enamel,vec3(.28,.56,.16));
+          #endif
+          float sheen=.32+.55*pow(1.-angle,4.)+.13*tilt.x*clarity;
+          #ifdef USE_MAP
+            sheen*=.46;
+          #endif
+          vec3 daylight=mix(.14*outgoingLight,reflected,sheen);
+          vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*angle);
+          outgoingLight=mix(daylight,transmitted,dusk);
+        }else if(shopGlass){
           float sheen=.19+.47*pow(1.-min(angle,1.),3.);
           #ifdef SHOP_PLATE
             // The displays have real stock behind the plate.
@@ -361,18 +410,6 @@ export function daylight(scene,air,renderer,staged,initial){
       float quarry=grain(floor(uvM*vec2(3.,2.7)));
       vec3 through=(.68+.35*quarry)*vec3(1.45,1.28,1.05)*(.42+skyLight);
       outgoingLight=mix(through,vec3(.24,.14,.073),night);
-    #endif
-    #ifdef LEADED_GLASS
-      // Exterior reflections dominate by day. At dusk the light inside
-      // passes through the painted glass, falling off at grazing angles.
-      float facing=abs(dot(outward,normalize(cameraPosition-site)));
-      vec3 reflected=outgoingLight*.14+skyLight*(.045+.24*pow(1.-facing,4.));
-      vec3 enamel=diffuseColor.rgb;
-      #ifdef GRISAILLE
-        enamel=vec3(1.,.83,.58)*dot(enamel,vec3(.28,.56,.16));
-      #endif
-      vec3 transmitted=enamel*vec3(1.84,1.31,.93)*(.48+.52*facing);
-      outgoingLight=mix(reflected,transmitted,dusk);
     #endif
     if(indoors){
       // Warm reflected light under the galleries and in the stair wells.
@@ -632,6 +669,7 @@ export function daylight(scene,air,renderer,staged,initial){
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
           reflectedLight.directDiffuse*=sunlightThroughCloud(site);
+          reflectedLight.indirectDiffuse*=skyExposure(normal);
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)

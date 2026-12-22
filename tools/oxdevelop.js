@@ -10,6 +10,8 @@ import {buildingCost,costDelta} from './oxbuildingcost.js'
 import {errors} from './oxowners.js'
 import {plates} from '/src/viewer/map.js'
 
+const traces=['path','construction','reflected','radial']
+const diagrams=[...traces,'vertical','section','profile']
 let graded=false
 const stages=new Map()
 function build(fn,arg){
@@ -164,7 +166,7 @@ export async function query(req){
     }
     if(detail&&!req.commonSpan)
       req.commonSpan=1.34*Math.max(detail.width,req.size[0]/req.size[1]*detail.height)
-    const views=req.views.filter(name=>!['profile','section','path'].includes(name))
+    const views=req.views.filter(name=>!diagrams.includes(name))
     if(views.length){
       const studio=await loadViewer()
       await studio.replace(neighbours,model,detail)
@@ -175,20 +177,21 @@ export async function query(req){
       const {diagramKey}=await import('./oxgeometry.js')
       for(const name of req.views)if(!views.includes(name)){
         const key=diagramKey(unit,detail,req,name),tile={name,key}
-        const cached=await (await fetch('/cached?key='+key+(name==='path'?'&trace=1':''))).json()
-        if(name==='path'){
+        const cached=await (await fetch('/cached?key='+key+(traces.includes(name)?'&trace=1':''))).json()
+        if(traces.includes(name)){
           const [w,h]=req.size
           tile.span=req.commonSpan
           tile.above=detail.y
-          tile.derived=!unit.drawing.paths.length
+          tile.derived=name==='path'&&!unit.drawing.paths.length
           if(!cached){
             const {traceDrawing}=await import('./oxprofiles.js')
-            const {png,derived,...data}=traceDrawing(unit,w,h,tile.span)
+            const {png,derived,...data}=traceDrawing(unit,w,h,tile.span,name)
+            tile.span=data.span
             tile.png=png
             tile.trace=data
             tile.derived=derived
           }
-        }else if(!cached)tile.png=diagram(unit,name,...req.size)
+        }else if(!cached)tile.png=diagram(unit,name,...req.size,req)
         tiles.push(tile)
       }
     }
@@ -225,7 +228,7 @@ export async function start(){
   const {presets}=await import('./oxviews.js')
   const underlay=JSON.parse(params.get('underlay'))
   document.body.classList.toggle('component',!!component)
-  const choices=component?['front','path','oblique','below','night','section','profile']:presets
+  const choices=component?['front',...diagrams,'oblique','below','night','rear','plan','soffit','soffit-raking','neutral','raking','silhouette','distant']:presets
   const trace=$('trace'),paper=$('drawing'),photo=$('photo')
   if(component){
     const catalog=await (await fetch('/tools/oxcomponents.json')).json()
@@ -275,7 +278,7 @@ export async function start(){
   const stage=$('view').parentElement
   const position=$('position')
   function coordinates(e){
-    if(preset.value!=='path'||!traceSpan)return
+    if(!traces.includes(preset.value)||!traceSpan)return
     // Both the registered photograph and the drawing use object-fit: contain.
     // Read the transformed rectangle so the origin follows zoom and pan.
     const r=paper.getBoundingClientRect(),aspect=paper.naturalWidth/paper.naturalHeight
@@ -284,7 +287,7 @@ export async function start(){
     position.hidden=!(Math.abs(x)<=width/2&&Math.abs(y)<=width/aspect/2)
     if(!position.hidden){
       const mm=1000*traceSpan/width
-      position.textContent='X '+Math.round(x*mm)+'  Y '+Math.round(y*mm)+' mm'
+      position.textContent='X '+Math.round(x*mm)+(preset.value==='reflected'?'  Z ':'  Y ')+Math.round(y*mm)+' mm'
     }
   }
   function pan(){
@@ -318,26 +321,29 @@ export async function start(){
     forget()
     drawDiagram()
   }
+  const cut=$('cut')
+  cut.oninput=()=>{forget();drawDiagram()}
   function drawDiagram(){
     const path=preset.value==='path'
-    trace.hidden=!path
+    trace.hidden=!traces.includes(preset.value)
     $('paper').hidden=!(path&&underlay)
     const aligned=path&&underlay&&showPhoto
     photo.hidden=$('blend-control').hidden=$('credit').hidden=!aligned
     paper.style.opacity=aligned?$('opacity').value:1
-    if(path){
+    if(traces.includes(preset.value)){
       const w=underlay?1000:stage.clientWidth,h=underlay?1000:stage.clientHeight
       const {width,height,x,y}=subject.detail
       if(aligned&&(x!==underlay.x||y!==underlay.y))throw Error('Aperture moved. Reopen the registered view.')
-      const result=drawing.traceDrawing(subject,w,h,underlay?.span??1.34*Math.max(width,height*w/h))
+      const result=drawing.traceDrawing(subject,w,h,underlay?.span??1.34*Math.max(width,height*w/h),preset.value)
       traceSpan=result.span
       paper.src='data:image/png;base64,'+(aligned?result.overlay:result.png)
       if(svgURL)URL.revokeObjectURL(svgURL)
       svgURL=URL.createObjectURL(new Blob([result.svg],{type:'image/svg+xml'}))
       trace.href=svgURL
       trace.download=subject.detail.part+'.svg'
-      trace.textContent=result.derived?'Save silhouette':'Save front paths'
-    }else paper.src='data:image/png;base64,'+drawing.diagram(subject,preset.value,stage.clientWidth,stage.clientHeight)
+      trace.textContent=result.derived?'Save silhouette':path?'Save front paths':'Save curves'
+    }else paper.src='data:image/png;base64,'+drawing.diagram(subject,preset.value,stage.clientWidth,stage.clientHeight,
+      cut.hidden?{}:preset.value==='vertical'?{cutX:+cut.value}:{cutY:+cut.value})
   }
   function show(pose){
     if(!current)return
@@ -345,8 +351,17 @@ export async function start(){
     scale=1;dx=0;dy=0
     pan()
     position.hidden=$('paper').hidden=true
-    const diagram=['section','profile','path'].includes(preset.value)
+    const diagram=diagrams.includes(preset.value)
     trace.hidden=$('blend-control').hidden=photo.hidden=$('credit').hidden=true
+    cut.hidden=!['vertical','section'].includes(preset.value)
+    if(!cut.hidden){
+      const vertical=preset.value==='vertical'
+      const centre=vertical?0:subject.detail.y
+      const span=(vertical?subject.detail.width:subject.detail.height)/2
+      cut.min=centre-span
+      cut.max=centre+span
+      cut.value=centre+(vertical?0:subject.drawing.cut)
+    }
     $('view').hidden=diagram
     time.hidden=weather.hidden=diagram
     $('drawing').hidden=!diagram

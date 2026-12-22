@@ -4,7 +4,7 @@ import {facade,facingDepth} from '/src/core/facade.js'
 import {site as hostSite} from '/src/core/site.js'
 import {placed} from '/src/core/placement.js'
 import {buildingCost} from './oxbuildingcost.js'
-import {measure,diagram} from './oxprofiles.js'
+import {capture,measure,diagram} from './oxprofiles.js'
 export {diagram}
 
 const catalogue=await (await fetch('/tools/oxcomponents.json')).json()
@@ -18,7 +18,7 @@ function resolve({component,variant,elevation,part,specimen}){
     if(variant&&v.id!==variant)continue
     for(const site of [v,...v.also??[]]){
       if((part&&part!==site.part)||(elevation&&elevation!==site.elevation))continue
-      return {...target,variant:v.id,elevation:site.elevation,part:site.part}
+      return {...target,sample:v.sample,variant:v.id,elevation:site.elevation,part:site.part}
     }
   }
   throw Error('No matching variant or aperture on '+component)
@@ -47,6 +47,18 @@ function construct(target,source,{building},{face,run},{gableFace}){
     model.elevation(elevation,frame).opening(opening)
     return opening.leaf
   }
+  if(target.sample){
+    // Catalogue dimensions exercise the production emitter in isolation.
+    // Construction specimens carry no historical plot or city footprint.
+    const {width,height,depth,base=0,args}=target.sample
+    const frame=hostSite(0,0,0,0)
+    const model=building(frame,{id:target.building,width,depth,base,eaves:base+height,
+      source:'Construction specimen',period:1900,wall:'#bba886'})
+    const f=model.elevation(elevation,frame)
+    f.part(part,{x:0,y:base+height/2,width,height,kind:recipe})
+    source[recipe](f,args)
+    return
+  }
   if(recipe==='sixteenEntrance'){
     const spec=source.sixteenSite(),frame=run(...spec.from,...spec.to)
     const {f,backing}=wall({frame,spec},building,-1.3)
@@ -54,7 +66,7 @@ function construct(target,source,{building},{face,run},{gableFace}){
     return backing
   }
   if(recipe==='meadowOriel'||recipe==='northOriel')return source[recipe]()
-  if(['chapelWindow','highWindow','tomWindow','hallWindow','towerLight','cathedralWindow','meadowWindow','dormerWindow','returnWindow','gateCrown','projectionWindow'].includes(recipe))return source[recipe](part)
+  if(['schoolsDetail','ruskinDetail','libraryDetail','chapelWindow','highWindow','tomWindow','hallWindow','towerLight','cathedralWindow','meadowWindow','dormerWindow','returnWindow','gateCrown','projectionWindow'].includes(recipe))return source[recipe](part)
   const site=source.westWall()
   if(recipe==='westLight'){
     const {f,backing}=wall(site,building,-1.42)
@@ -88,7 +100,7 @@ export async function component(req,build){
   if(!unit||unit.version!==versions.join('/')){
     const modules=await Promise.all(files.map((file,i)=>import('/'+file+(versions[i]?'?v='+versions[i]:''))))
     let backing
-    unit=build(()=>{backing=construct(target,...modules)})
+    unit=capture(()=>build(()=>{backing=construct(target,...modules)}))
     unit.key=key
     unit.version=versions.join('/')
     const [model]=unit.models
@@ -99,7 +111,7 @@ export async function component(req,build){
       width:child.width,height:child.top-child.base}:[...face.openings,...face.parts].find(p=>p.id===part)
     if(!aperture)throw Error('Builder did not emit '+key)
     const {x,y,width,height}=aperture
-    unit.detail={id,variant,elevation,part,x,y,width,height,assembly:!!assembly}
+    unit.detail={id,variant,elevation,part,x,y,width,height,z:aperture.z,assembly:!!assembly}
     const cost=buildingCost(unit.root,model.id,{limit:Infinity,feature:assembly?null:unit.detail})
     if(!cost.triangles)throw Error('No geometry attributed to '+key)
     unit.reports.set(model.id,cost)

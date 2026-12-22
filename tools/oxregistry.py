@@ -84,7 +84,9 @@ plots("colleges/magdalenEastGate", "magdalenEastGate", "magdalen", "st-swithuns/
 plots("colleges/magdalenStreet", "magdalenStreet", "magdalen",
       "high-street/west high-street/east great-tower bodley-garner-gate st-swithuns/south "
       "st-swithuns/south-west st-swithuns/north-west st-swithuns/north st-swithuns/gate", ground=True)
+plots("university/ruskin", "delegacy", "high-street", "74-76", "examinationSchools")
 UNITS = {unit[1]: unit for unit in PLOTS.values()}
+UNITS["examinationSchools"] = ("university/highSouthSchools", "examinationSchools", "ground")
 
 
 def entries(directory, names):
@@ -107,7 +109,7 @@ HIGH = [
     ("colleges/radcliffeColleges", "radcliffeColleges", "ground"),
     ("districts/radcliffe/radcliffeMary", "radcliffeMary"),
     ("colleges/highSouthUniversity", "universityCollege", "ground"),
-    ("university/highSouthSchools", "examinationSchools", "ground"),
+    UNITS["examinationSchools"], UNITS["delegacy"],
     ("colleges/queensCollege", "queensCollege"),
     ("colleges/magdalenStreet", "magdalenStreet", "ground"),
 ]

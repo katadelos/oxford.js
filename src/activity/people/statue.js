@@ -1,8 +1,7 @@
 import * as T from 'three'
 import {mouldings} from '../../architecture/nearby.js'
-import {model,sculpt} from './wardrobe.js'
-import {reachHand} from './motion.js'
-import * as rig from './rig.js'
+import {sculpt} from './wardrobe.js'
+import {posedBody} from './posedBody.js'
 
 // The same faces, hands, sleeves and shoes as the walkers. Solve the
 // arms once against the attributes, then bake into the masonry batch.
@@ -14,35 +13,6 @@ const figures={
   frideswide:{height:1.747,hands:[[-.245,1.188,.186],[.096,1.066,.215]],yaw:.127}
 }
 const stone='#dfcfae',fold='#c2ac89',trim='#ecdbbb'
-const bodies=new Map()
-
-// Spare the modern hats, cuffs and everyday tailoring. Retain the same
-// elbow blend as the walking sleeve and bend each hand round its prop.
-function body(lady,bones){
-  if(!bodies.has(lady))bodies.set(lady,model(lady,1).filter(({joint,dye})=>
-    joint===3?['skin','hair','fixed'].includes(dye):
-      [1,8,9].includes(Math.abs(joint))||!joint&&dye==='skin'))
-  return bodies.get(lady).map(({joint,dye,geometry})=>{
-    const p=geometry.attributes.position.clone()
-    const side=+(joint<0),part=Math.abs(joint)
-    const v=new T.Vector3(),w=new T.Vector3()
-    for(let j=0;j<p.count;j++){
-      v.fromBufferAttribute(p,j)
-      if(part===3)v.applyMatrix4(bones[rig.head])
-      else if(part===1||part===9){
-        const y=v.y
-        if(dye==='top')v.x*=1.064
-        if(part===9)v.applyMatrix4(bones[rig.fingers+side])
-        else{
-          w.copy(v).applyMatrix4(bones[rig.forearm+side])
-          v.applyMatrix4(bones[rig.upperArm+side]).lerp(w,1-T.MathUtils.smoothstep(y,.984,1.086))
-        }
-      }
-      p.setXYZ(j,...v)
-    }
-    return {geometry:{attributes:{position:p},index:geometry.index},dye:dye==='hair'?fold:stone}
-  })
-}
 
 function costume(role){
   const {joint,loft,oval,line,finish}=sculpt(0)
@@ -126,12 +96,8 @@ function costume(role){
 
 export function statue(f,role,x,y,z,height){
   const {hands,yaw,height:nominal}=figures[role]
-  const bones=[],spine=new T.Matrix4()
-  for(const [i,p] of hands.entries())reachHand(bones,i,spine,new T.Vector3(...p),{curl:.45})
-  bones[rig.head]=new T.Matrix4().makeTranslation(0,1.493,.023)
-    .multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(.128,yaw,0)))
-    .multiply(new T.Matrix4().makeTranslation(0,-1.493,-.023))
-  const parts=body(role==='anne'||role==='frideswide',bones)
+  const parts=posedBody(role==='anne'||role==='frideswide',hands,yaw)
+    .map(({geometry,dye})=>({geometry,dye:dye==='hair'?fold:stone}))
   const quad=mouldings(f,185),scale=height/nominal
   for(const {geometry,dye} of [...parts,...costume(role)]){
     const pos=geometry.attributes.position,index=geometry.index.array,c=new T.Color(dye)

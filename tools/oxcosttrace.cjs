@@ -67,6 +67,16 @@ module.exports=function costTrace(path,source){
   }
   // Shared indexed courses and unindexed gable panels append to one
   // buffer. Remember each contributor's slice before appending geometry.
+  if(path.endsWith('/architecture/classical/orders.js')){
+    hook('const draw=patch(f),pitch=',m=>"shaftTrace.radial(f,0,0,rows);"+m)
+    source="import * as shaftTrace from '/tools/oxprofiles.js';"+source
+  }
+  if(path.endsWith('/architecture/geometry/surfaces.js')){
+    hook('const {length,distances}=stations(path,loop)',m=>"trace.curve(f,'rail',path,loop);"+m)
+    hook('const wrap=Math.abs(angle-tau)',m=>"trace.radial(f,x,z,profile);"+m)
+    hook('const surface=patch(f,range),n=rings[0].length',m=>"trace.rings(f,rings,closed);"+m)
+    source="import * as trace from '/tools/oxprofiles.js';"+source
+  }
   if(path.endsWith('/architecture/nearby.js')){
     hook('return {...batch,pose:', 'oxCost.slice(batch,f,material);return {...batch,pose:')
     hook('const mesh=finish(batch)', 'const mesh=finish(batch);oxCost.merged(mesh,batch)')

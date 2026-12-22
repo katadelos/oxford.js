@@ -1,5 +1,423 @@
 [
   {
+    "id":"schools/stonework","title":"Examination Schools High Street","assembly":true,"building":"high-street/77-82/entrance","module":"university/highSouthSchools","recipe":"schoolsDetail",
+    "variants":[
+      {"id":"portico","elevation":"front","part":"portico"},
+      {"id":"cupola","elevation":"front","part":"cupola"},
+      {"id":"examination","elevation":"front","part":"examination"},
+      {"id":"graduation","elevation":"front","part":"graduation"},
+      {"id":"arms","elevation":"front","part":"arms"},
+      {"id":"hall","elevation":"front","part":"east-hall"},
+      {"id":"corner","elevation":"east-bay","part":"corner"},
+      {"id":"bay","elevation":"east-bay","part":"lower"},
+      {"id":"upper","elevation":"east-bay","part":"upper"}
+    ]
+  },
+  {
+    "id":"ruskin/stonework","title":"Delegacy windows and carved stone","assembly":true,"building":"high-street/74-76","module":"university/ruskin","recipe":"ruskinDetail",
+    "variants":[
+      {"id":"ground","elevation":"front","part":"bay-1-ground"},
+      {"id":"library","elevation":"front","part":"bay-1-first"},
+      {"id":"attic","elevation":"front","part":"bay-1-upper"},
+      {"id":"carved","elevation":"front","part":"bay-3-upper"},
+      {"id":"armorial","elevation":"front","part":"armorial"}
+    ]
+  },
+  {
+    "id":"ruskin/oriel","title":"King Street corner oriel","assembly":true,"building":"high-street/74-76","module":"university/ruskin","recipe":"ruskinDetail",
+    "variants":[
+      {"id":"corner","elevation":"king-street","part":"oriel"}
+    ]
+  },
+  {
+    "id":"architecture/pulpit","title":"Pulpit and stair","assembly":true,"building":"workshop/pulpit","module":"architecture/circulation/stairs","recipe":"pulpit",
+    "variants":[
+      {"id":"octagon","elevation":"front","part":"octagon","sample":{"width":5,"height":3,"depth":4,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/gallery","title":"Gallery and balcony fronts","assembly":true,"building":"workshop/gallery","module":"architecture/circulation/stairs","recipe":"gallery",
+    "variants":[
+      {"id":"oak","elevation":"front","part":"oak","sample":{"width":5,"height":1.6,"depth":2.1,"base":-0.35,"args":{}}},
+      {"id":"balcony","elevation":"front","part":"balcony","sample":{"width":5,"height":1.6,"depth":2.1,"base":-0.35,"args":{"style":"iron","colour":"#3e4342"}}}
+    ]
+  },
+  {
+    "id":"architecture/circular-rail","title":"Lantern balustrade","assembly":true,"building":"workshop/circular-rail","module":"architecture/circulation/stairs","recipe":"circularRail",
+    "variants":[
+      {"id":"drum","elevation":"front","part":"drum","sample":{"width":5.3,"height":1.14,"depth":5.3,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/buttress","title":"Buttress offsets and flyer","assembly":true,"building":"workshop/buttress","module":"architecture/gothic/stonework","recipe":"buttress",
+    "variants":[
+      {"id":"stepped","elevation":"front","part":"stepped","sample":{"width":1.3,"height":6,"depth":1.6,"args":{}}},
+      {"id":"flying","elevation":"front","part":"flying","sample":{"width":2.9,"height":8.8,"depth":4.9,"args":{"flying":true}}}
+    ]
+  },
+  {
+    "id":"architecture/turret","title":"Turret stages","assembly":true,"building":"workshop/turret","module":"architecture/gothic/stonework","recipe":"turret",
+    "variants":[
+      {"id":"lantern","elevation":"front","part":"lantern","sample":{"width":3.5,"height":9,"depth":3.5,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/pier","title":"Branching vault springers","assembly":true,"building":"workshop/pier","module":"architecture/gothic/stonework","recipe":"branchingPier",
+    "variants":[
+      {"id":"octagonal","elevation":"front","part":"octagonal","sample":{"width":4.6,"height":6.2,"depth":4.6,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/niche","title":"Vaulted figure niche","assembly":true,"building":"workshop/niche","module":"architecture/gothic/stonework","recipe":"niche",
+    "variants":[
+      {"id":"statue","elevation":"front","part":"statue","sample":{"width":1.7,"height":4.8,"depth":1,"args":{}}},
+      {"id":"canopy","elevation":"front","part":"canopy","sample":{"width":1.7,"height":4.8,"depth":1,"args":{"figure":null}}}
+    ]
+  },
+  {
+    "id":"architecture/monument","title":"Miniature Gothic architecture","assembly":true,"building":"workshop/monument","module":"architecture/gothic/stonework","recipe":"monument",
+    "variants":[
+      {"id":"sedilia","elevation":"front","part":"sedilia","sample":{"width":4.5,"height":5.4,"depth":3,"args":{"kind":"sedilia"}}},
+      {"id":"reredos","elevation":"front","part":"reredos","sample":{"width":4.5,"height":5.4,"depth":3,"args":{"kind":"reredos"}}},
+      {"id":"cross","elevation":"front","part":"cross","sample":{"width":4.5,"height":7.35,"depth":3,"args":{"kind":"cross"}}},
+      {"id":"tomb","elevation":"front","part":"tomb","sample":{"width":2.75,"height":1.3,"depth":3,"args":{"kind":"tomb"}}},
+      {"id":"memorial","elevation":"front","part":"memorial","sample":{"width":4.5,"height":5.4,"depth":3,"args":{"kind":"memorial"}}},
+      {"id":"shrine","elevation":"front","part":"shrine","sample":{"width":4.5,"height":5.4,"depth":3,"args":{"kind":"shrine"}}}
+    ]
+  },
+  {
+    "id":"architecture/gateway","title":"Nested portal and vaulted passage","assembly":true,"building":"workshop/gateway","module":"architecture/gothic/stonework","recipe":"gateway",
+    "variants":[
+      {"id":"portal","elevation":"front","part":"portal","sample":{"width":4.3,"height":5.2,"depth":1,"args":{"width":2,"depth":1,"spring":2.4,"rise":1,"orders":2}}},
+      {"id":"passage","elevation":"front","part":"passage","sample":{"width":5.6,"height":7.25,"depth":3,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/curved-range","title":"Ranges along a surveyed path","assembly":true,"building":"workshop/curved-range","module":"architecture/masonry/curvedRange","recipe":"curvedRange",
+    "variants":[
+      {"id":"bow","part":"bow","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"bow"}}},
+      {"id":"terrace","part":"terrace","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"terrace"}}},
+      {"id":"apse","part":"apse","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"apse"}}},
+      {"id":"chancel","part":"chancel","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"chancel"}}},
+      {"id":"tower","part":"tower","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"tower"}}},
+      {"id":"concave","part":"concave","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"concave"}}},
+      {"id":"taper","part":"taper","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"taper"}}},
+      {"id":"irregular","part":"irregular","elevation":"front","sample":{"width":8.6,"height":5.1,"depth":6.8,"args":{"style":"irregular"}}}
+    ]
+  },
+  {
+    "id":"architecture/deep-opening","title":"Wall thickness, seats and reveals","assembly":true,"building":"workshop/deep-opening","module":"architecture/masonry/deepOpening","recipe":"deepOpening",
+    "variants":[
+      {"id":"splay","part":"splay","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"splay"}}},
+      {"id":"seat","part":"seat","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"seat"}}},
+      {"id":"shutters","part":"shutters","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"shutters"}}},
+      {"id":"stepped","part":"stepped","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"stepped"}}},
+      {"id":"tracery","part":"tracery","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"tracery"}}},
+      {"id":"passage","part":"passage","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"passage"}}},
+      {"id":"blind","part":"blind","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"blind"}}},
+      {"id":"niche","part":"niche","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"niche"}}},
+      {"id":"doorway","part":"doorway","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"doorway"}}},
+      {"id":"layered","part":"layered","elevation":"front","sample":{"width":4.2,"height":4.65,"depth":2,"args":{"style":"layered"}}}
+    ]
+  },
+  {
+    "id":"architecture/masonry","title":"Dressed stone and mortar joints","assembly":true,"building":"workshop/masonry","module":"architecture/masonry/jointedStone","recipe":"masonry",
+    "variants":[
+      {"id":"arch","part":"arch","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"arch"}}},
+      {"id":"lintel","part":"lintel","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"lintel"}}},
+      {"id":"rustication","part":"rustication","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"rustication"}}},
+      {"id":"quoins","part":"quoins","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"quoins"}}},
+      {"id":"steps","part":"steps","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"steps"}}},
+      {"id":"vault","part":"vault","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"vault"}}},
+      {"id":"dome","part":"dome","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"dome"}}},
+      {"id":"coping","part":"coping","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"coping"}}},
+      {"id":"coarse","part":"coarse","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"coarse"}}},
+      {"id":"medium","part":"medium","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"medium"}}},
+      {"id":"fine","part":"fine","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"fine"}}}
+    ]
+  },
+  {
+    "id":"architecture/truss","title":"Principal trusses and carved braces","assembly":true,"building":"workshop/truss","module":"architecture/craft/timber","recipe":"truss",
+    "variants":[
+      {"id":"hammerbeam","elevation":"front","part":"hammerbeam","sample":{"width":7.4,"height":4.5,"depth":1.1,"args":{"style":"hammerbeam"}}},
+      {"id":"crown-post","elevation":"front","part":"crown-post","sample":{"width":7.4,"height":4.5,"depth":1.1,"args":{"style":"crown-post"}}},
+      {"id":"queen-post","elevation":"front","part":"queen-post","sample":{"width":7.4,"height":4.5,"depth":1.1,"args":{"style":"queen-post"}}},
+      {"id":"arch-braced","elevation":"front","part":"arch-braced","sample":{"width":7.4,"height":4.5,"depth":1.1,"args":{"style":"arch-braced"}}}
+    ]
+  },
+  {
+    "id":"architecture/timber","title":"Jetty, close studding and herringbone","assembly":true,"building":"workshop/timber","module":"architecture/craft/timber","recipe":"timberFrame",
+    "variants":[
+      {"id":"close","elevation":"front","part":"close","sample":{"width":4.65,"height":6.4,"depth":1.35,"args":{"style":"close"}}},
+      {"id":"herringbone","elevation":"front","part":"herringbone","sample":{"width":4.65,"height":6.4,"depth":1.35,"args":{"style":"herringbone"}}}
+    ]
+  },
+  {
+    "id":"architecture/bressummer","title":"Stopped jetty bressummer","assembly":true,"building":"workshop/bressummer","module":"architecture/craft/timber","recipe":"bressummer",
+    "variants":[
+      {"id":"jetty","elevation":"front","part":"jetty","sample":{"width":2.2,"height":0.32,"depth":0.32,"args":{"width":2.2}}}
+    ]
+  },
+  {
+    "id":"architecture/panel","title":"Oak panel sections","assembly":true,"building":"workshop/panel","module":"architecture/craft/oak","recipe":"panel",
+    "variants":[
+      {"id":"raised","elevation":"front","part":"raised","sample":{"width":0.85,"height":1.35,"depth":0.16,"args":{"style":"raised"}}},
+      {"id":"fielded","elevation":"front","part":"fielded","sample":{"width":0.85,"height":1.35,"depth":0.16,"args":{"style":"fielded"}}},
+      {"id":"linenfold","elevation":"front","part":"linenfold","sample":{"width":0.85,"height":1.35,"depth":0.16,"args":{"style":"linenfold"}}}
+    ]
+  },
+  {
+    "id":"architecture/oak","title":"Screens and fitted oak","assembly":true,"building":"workshop/oak","module":"architecture/craft/oak","recipe":"joinery",
+    "variants":[
+      {"id":"screen","elevation":"front","part":"screen","sample":{"width":3.4,"height":2.45,"depth":0.24,"args":{"style":"screen"}}},
+      {"id":"stall","elevation":"front","part":"stall","sample":{"width":2.2,"height":2.5,"depth":0.84,"args":{"style":"stall"}}},
+      {"id":"pew","elevation":"front","part":"pew","sample":{"width":2.34,"height":1.15,"depth":0.68,"args":{"style":"pew"}}},
+      {"id":"door","elevation":"front","part":"door","sample":{"width":1.36,"height":2.3,"depth":0.25,"args":{"style":"door"}}},
+      {"id":"shelves","elevation":"front","part":"shelves","sample":{"width":2.34,"height":2.43,"depth":0.45,"args":{"style":"shelves"}}},
+      {"id":"console","elevation":"front","part":"console","sample":{"width":0.56,"height":0.99,"depth":0.63,"args":{"style":"console"}}}
+    ]
+  },
+  {
+    "id":"architecture/ironwork","title":"Wrought and cast work","assembly":true,"building":"workshop/ironwork","module":"architecture/craft/wrought","recipe":"ironAssembly",
+    "variants":[
+      {"id":"gate","elevation":"front","part":"gate","sample":{"width":3.5,"height":2.54,"depth":0.24,"args":{"style":"gate"}}},
+      {"id":"balcony","elevation":"front","part":"balcony","sample":{"width":2.82,"height":1.77,"depth":0.99,"base":-0.62,"args":{"style":"balcony"}}},
+      {"id":"bracket","elevation":"front","part":"bracket","sample":{"width":0.84,"height":0.86,"depth":0.18,"args":{"style":"bracket"}}},
+      {"id":"lamp","elevation":"front","part":"lamp","sample":{"width":0.72,"height":2.75,"depth":0.58,"args":{"style":"lamp"}}},
+      {"id":"scraper","elevation":"front","part":"scraper","sample":{"width":0.66,"height":0.42,"depth":0.35,"args":{"style":"scraper"}}},
+      {"id":"vane","elevation":"front","part":"vane","sample":{"width":1.26,"height":1.25,"depth":1,"args":{"style":"vane"}}},
+      {"id":"cresting","elevation":"front","part":"cresting","sample":{"width":2.33,"height":0.54,"depth":0.28,"args":{"style":"cresting"}}},
+      {"id":"canopy","elevation":"front","part":"canopy","sample":{"width":3.12,"height":1.45,"depth":1.36,"args":{"style":"canopy"}}},
+      {"id":"hinge","elevation":"front","part":"hinge","sample":{"width":0.84,"height":0.38,"depth":0.1,"args":{"style":"hinge"}}},
+      {"id":"picket","elevation":"front","part":"picket","sample":{"width":0.36,"height":1.16,"depth":0.16,"args":{"style":"picket"}}}
+    ]
+  },
+  {
+    "id":"architecture/relief","title":"Carved and cast ornament","assembly":true,"building":"workshop/relief","module":"architecture/ornament/relief","recipe":"reliefSample",
+    "variants":[
+      {"id":"cornice","elevation":"front","part":"cornice","sample":{"width":3.6,"height":0.85,"depth":0.65,"args":{"style":"cornice"}}},
+      {"id":"foliage","elevation":"front","part":"foliage","sample":{"width":2.5,"height":1.2,"depth":0.65,"args":{"style":"foliage"}}},
+      {"id":"console","elevation":"front","part":"console","sample":{"width":1,"height":1.6,"depth":1.1,"args":{"style":"console"}}},
+      {"id":"festoon","elevation":"front","part":"festoon","sample":{"width":3,"height":1.45,"depth":0.65,"args":{"style":"festoon"}}},
+      {"id":"medallion","elevation":"front","part":"medallion","sample":{"width":2,"height":2,"depth":0.65,"args":{"style":"medallion"}}},
+      {"id":"plaster","elevation":"front","part":"plaster","sample":{"width":4.8,"height":2,"depth":3.6,"args":{"style":"plaster"}}},
+      {"id":"swag","elevation":"front","part":"swag","sample":{"width":3,"height":1.45,"depth":0.45,"args":{"style":"swag"}}},
+      {"id":"rustication","elevation":"front","part":"rustication","sample":{"width":2.8,"height":1.4,"depth":0.65,"args":{"style":"rustication"}}}
+    ]
+  },
+  {
+    "id":"architecture/sculpture","title":"Carved figures and armorial bearings","assembly":true,"building":"workshop/sculpture","module":"architecture/ornament/sculpture","recipe":"sculptureSample",
+    "variants":[
+      {"id":"mask","elevation":"front","part":"mask","sample":{"width":1.4,"height":1.6,"depth":0.65,"args":{"style":"mask"}}},
+      {"id":"boss","elevation":"front","part":"boss","sample":{"width":1.28,"height":1.12,"depth":0.8,"args":{"style":"boss"}}},
+      {"id":"floral","elevation":"front","part":"floral","sample":{"width":1.12,"height":1.12,"depth":0.6,"args":{"style":"floral"}}},
+      {"id":"crest","elevation":"front","part":"crest","sample":{"width":1.16,"height":1.06,"depth":0.8,"args":{"style":"crest"}}},
+      {"id":"arms","elevation":"front","part":"arms","sample":{"width":2,"height":2.6,"depth":0.65,"args":{"style":"arms"}}},
+      {"id":"lion","elevation":"front","part":"lion","sample":{"width":1.4,"height":1.7,"depth":1.35,"args":{"style":"lion"}}},
+      {"id":"gargoyle","elevation":"front","part":"gargoyle","sample":{"width":1.3,"height":1.5,"depth":1.8,"args":{"style":"gargoyle"}}},
+      {"id":"caryatid","elevation":"front","part":"caryatid","sample":{"width":1.35,"height":3.2,"depth":1,"args":{"style":"caryatid"}}},
+      {"id":"statue","elevation":"front","part":"statue","sample":{"width":1.3,"height":3,"depth":1,"args":{"style":"statue"}}}
+    ]
+  },
+  {
+    "id":"architecture/stairs","title":"Flight geometry and rail turns","assembly":true,"building":"workshop/stairs","module":"architecture/circulation/stairs","recipe":"stairs",
+    "variants":[
+      {"id":"straight","elevation":"front","part":"straight","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"straight"}}},
+      {"id":"spiral","elevation":"front","part":"spiral","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"spiral"}}},
+      {"id":"open-well","elevation":"front","part":"open-well","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"open-well"}}},
+      {"id":"elliptical","elevation":"front","part":"elliptical","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"elliptical"}}},
+      {"id":"circular","elevation":"front","part":"circular","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"circular"}}},
+      {"id":"winder","elevation":"front","part":"winder","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"winder","count":8,"rise":1.44}}},
+      {"id":"dogleg","elevation":"front","part":"dogleg","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"dogleg","run":2.37}}},
+      {"id":"sweeping","elevation":"front","part":"sweeping","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"sweeping","width":3.8,"splay":1.35,"guards":[]}}},
+      {"id":"bullnose","elevation":"front","part":"bullnose","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"bullnose","scroll":true}}},
+      {"id":"splayed","elevation":"front","part":"splayed","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"splayed","splay":1.7}}},
+      {"id":"cantilever","elevation":"front","part":"cantilever","sample":{"width":5.4,"height":4.2,"depth":5,"args":{"style":"cantilever","railStyle":"iron"}}}
+    ]
+  },
+  {
+    "id":"architecture/balustrade","title":"Handrails and balusters","assembly":true,"building":"workshop/balustrade","module":"architecture/circulation/stairs","recipe":"balustrade",
+    "variants":[
+      {"id":"iron","elevation":"front","part":"iron","sample":{"width":4.2,"height":1.2,"depth":0.36,"args":{"style":"iron"}}},
+      {"id":"wood","elevation":"front","part":"wood","sample":{"width":4.2,"height":1.2,"depth":0.36,"args":{"style":"wood"}}},
+      {"id":"stone","elevation":"front","part":"stone","sample":{"width":4.2,"height":1.2,"depth":0.36,"args":{"style":"stone"}}}
+    ]
+  },
+  {
+    "id":"architecture/dome","title":"Dome profiles and drums","assembly":true,"building":"workshop/dome","module":"architecture/roofs/crowns","recipe":"dome",
+    "variants":[
+      {"id":"hemisphere","elevation":"front","part":"hemisphere","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{}}},
+      {"id":"segment","elevation":"front","part":"segment","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"style":"segment","rise":1.25}}},
+      {"id":"ellipse","elevation":"front","part":"ellipse","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"style":"ellipse","rise":3.15}}},
+      {"id":"ribbed","elevation":"front","part":"ribbed","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"ribs":12,"oculus":0.42}}},
+      {"id":"polygon","elevation":"front","part":"polygon","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"sides":8,"faceted":true}}},
+      {"id":"double","elevation":"front","part":"double","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"thickness":0.24,"oculus":0.52,"coffers":4}}},
+      {"id":"onion","elevation":"front","part":"onion","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"style":"onion","seams":12}}},
+      {"id":"ogee","elevation":"front","part":"ogee","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"style":"ogee","seams":10}}},
+      {"id":"cone","elevation":"front","part":"cone","sample":{"width":5.5,"height":3.25,"depth":5.5,"args":{"style":"cone","sides":12,"faceted":true}}},
+      {"id":"lantern","elevation":"front","part":"lantern","sample":{"width":5.5,"height":5.6,"depth":5.5,"args":{"oculus":0.54,"lantern":true,"dormers":8,"seams":16}}}
+    ]
+  },
+  {
+    "id":"architecture/spire","title":"Spire and pinnacle","assembly":true,"building":"workshop/spire","module":"architecture/roofs/crowns","recipe":"spire",
+    "variants":[
+      {"id":"broach","elevation":"front","part":"broach","sample":{"width":4.4,"height":7.6,"depth":4.4,"args":{"broach":true}}},
+      {"id":"open","elevation":"front","part":"open","sample":{"width":3.4,"height":7.6,"depth":3.4,"args":{"open":true,"crockets":7}}}
+    ]
+  },
+  {
+    "id":"architecture/belfry","title":"Bell openings","assembly":true,"building":"workshop/belfry","module":"architecture/roofs/crowns","recipe":"belfry",
+    "variants":[
+      {"id":"louvres","elevation":"front","part":"louvres","sample":{"width":4,"height":3.4,"depth":4,"args":{}}},
+      {"id":"lantern","elevation":"front","part":"lantern","sample":{"width":4,"height":3.4,"depth":4,"args":{"louvres":0}}}
+    ]
+  },
+  {
+    "id":"architecture/cupola","title":"Open lantern","assembly":true,"building":"workshop/cupola","module":"architecture/roofs/crowns","recipe":"cupola",
+    "variants":[
+      {"id":"vane","elevation":"front","part":"vane","sample":{"width":2.6,"height":4.5,"depth":2.6,"args":{}}},
+      {"id":"finial","elevation":"front","part":"finial","sample":{"width":2.6,"height":4.5,"depth":2.6,"args":{"weatherVane":false}}}
+    ]
+  },
+  {
+    "id":"architecture/chimney","title":"Stacks, flaunching and flashing","assembly":true,"building":"workshop/chimney","module":"architecture/roofs/rainwater","recipe":"chimney",
+    "variants":[
+      {"id":"three","elevation":"front","part":"three","sample":{"width":2.05,"height":4.12,"depth":2,"base":-0.6,"args":{}}},
+      {"id":"single","elevation":"front","part":"single","sample":{"width":1.4,"height":4.12,"depth":1.9,"base":-0.6,"args":{"count":1,"width":0.8}}}
+    ]
+  },
+  {
+    "id":"architecture/downpipe","title":"Hopper and pipe offsets","assembly":true,"building":"workshop/downpipe","module":"architecture/roofs/rainwater","recipe":"downpipe",
+    "variants":[
+      {"id":"hopper","elevation":"front","part":"hopper","sample":{"width":0.95,"height":3.42,"depth":0.6,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/gutter","title":"Eaves and parapet drainage","assembly":true,"building":"workshop/gutter","module":"architecture/roofs/rainwater","recipe":"gutter",
+    "variants":[
+      {"id":"eaves","elevation":"front","part":"eaves","sample":{"width":3,"height":0.35,"depth":0.32,"base":-0.18,"args":{}}},
+      {"id":"parapet","elevation":"front","part":"parapet","sample":{"width":3,"height":0.35,"depth":0.5,"base":-0.1,"args":{"parapet":true}}}
+    ]
+  },
+  {
+    "id":"architecture/tiles","title":"Jointed ridge and hip tiles","assembly":true,"building":"workshop/tiles","module":"architecture/roofs/rainwater","recipe":"tiles",
+    "variants":[
+      {"id":"ridge","elevation":"front","part":"ridge","sample":{"width":3,"height":0.34,"depth":0.32,"base":-0.1,"args":{}}},
+      {"id":"hip","elevation":"front","part":"hip","sample":{"width":3,"height":1.7,"depth":0.9,"args":{"path":[[-1.4,0,0],[1.4,1.45,0.7]]}}}
+    ]
+  },
+  {
+    "id":"architecture/scupper","title":"Stone scupper","assembly":true,"building":"workshop/scupper","module":"architecture/roofs/rainwater","recipe":"scupper",
+    "variants":[
+      {"id":"open","elevation":"front","part":"open","sample":{"width":0.6,"height":0.4,"depth":0.6,"base":-0.2,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/roof","title":"Intersecting roofs","assembly":true,"building":"workshop/roof","module":"architecture/roofs/roofPlanes","recipe":"roofPlanes",
+    "variants":[
+      {"id":"valleys","elevation":"front","part":"valleys","sample":{"width":10.3,"height":3.2,"depth":9,"args":{"wings":[{"width":10,"depth":5,"rise":2.75,"hip":1.3,"z":-1.5},{"width":6,"depth":3.9,"rise":2.3,"yaw":1.5707963267948966,"x":1,"z":1.5}]}}},
+      {"id":"offset","elevation":"front","part":"offset","sample":{"width":10.3,"height":3.2,"depth":9,"args":{"wings":[{"width":10,"depth":5,"rise":2.75,"hip":1.3,"z":-1.5,"offset":0.6},{"width":6,"depth":3.9,"rise":2.3,"yaw":1.5707963267948966,"x":1,"z":1.5,"offset":-0.43,"hip":1.2}]}}},
+      {"id":"turret-cut","elevation":"front","part":"turret-cut","sample":{"width":10.3,"height":3.2,"depth":9,"args":{"wings":[{"width":10,"depth":5,"rise":2.75,"hip":1.3,"z":-1.5}],"openings":[[[1.55,0],[1.0960155108391487,1.0960155108391485],[9.491012693391987e-17,1.55],[-1.0960155108391485,1.0960155108391487],[-1.55,1.8982025386783975e-16],[-1.096015510839149,-1.0960155108391485],[-2.847303808017596e-16,-1.55],[1.0960155108391485,-1.096015510839149]]]}}}
+    ]
+  },
+  {
+    "id":"architecture/roof-section","title":"Roof cross sections","assembly":true,"building":"workshop/roof-section","module":"architecture/roofs/roofPlanes","recipe":"shapedRoof",
+    "variants":[
+      {"id":"mansard","elevation":"front","part":"mansard","sample":{"width":8,"height":3.1,"depth":5,"args":{"style":"mansard"}}},
+      {"id":"gambrel","elevation":"front","part":"gambrel","sample":{"width":8,"height":3.1,"depth":5,"args":{"style":"gambrel"}}},
+      {"id":"sprocket","elevation":"front","part":"sprocket","sample":{"width":8,"height":3.1,"depth":5,"args":{"style":"sprocket"}}},
+      {"id":"swept","elevation":"front","part":"swept","sample":{"width":8,"height":3.1,"depth":5,"args":{"style":"swept"}}},
+      {"id":"bell","elevation":"front","part":"bell","sample":{"width":8,"height":3.1,"depth":5,"args":{"style":"bell"}}},
+      {"id":"ogee","elevation":"front","part":"ogee","sample":{"width":8,"height":3.1,"depth":5,"args":{"style":"ogee"}}}
+    ]
+  },
+  {
+    "id":"architecture/eyebrow","title":"Eyebrow dormer","assembly":true,"building":"workshop/eyebrow","module":"architecture/roofs/roofPlanes","recipe":"eyebrow",
+    "variants":[
+      {"id":"lift","elevation":"front","part":"lift","sample":{"width":5,"height":2.3,"depth":3,"args":{}}}
+    ]
+  },
+  {
+    "id":"architecture/vault","title":"Vault bays","assembly":true,"building":"workshop/vault","module":"architecture/gothic/vaults","recipe":"vault",
+    "variants":[
+      {"id":"fan","elevation":"front","part":"fan","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"fan"}}},
+      {"id":"pendant","elevation":"front","part":"pendant","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"pendant","paths":[[[-1,0],[0,1],[1,0],[0,-1],[-1,0]],[[-1,0],[1,0]],[[0,-1],[0,1]]],"bosses":[[-1,0],[0,1],[1,0],[0,-1]]}}},
+      {"id":"barrel","elevation":"front","part":"barrel","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"barrel"}}},
+      {"id":"groin","elevation":"front","part":"groin","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"groin"}}},
+      {"id":"cloister","elevation":"front","part":"cloister","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"cloister"}}},
+      {"id":"rib","elevation":"front","part":"rib","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"rib"}}},
+      {"id":"lierne","elevation":"front","part":"lierne","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"lierne"}}},
+      {"id":"stellar","elevation":"front","part":"stellar","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"stellar"}}},
+      {"id":"pendentive","elevation":"front","part":"pendentive","sample":{"width":5.2,"height":3,"depth":5,"base":2.1,"args":{"style":"pendentive"}}}
+    ]
+  },
+  {
+    "id":"architecture/squinch","title":"Squinch arches","assembly":true,"building":"workshop/squinch","module":"architecture/gothic/vaults","recipe":"squinches",
+    "variants":[
+      {"id":"corner","elevation":"front","part":"corner","sample":{"width":5,"height":1.6,"depth":5,"base":2.5,"args":{}}}
+    ]
+  },
+  {
+    "id":"christ-church/library-order","title":"Peckwater Library giant order","assembly":true,
+    "building":"christ-church/library","module":"colleges/houseCourts","recipe":"libraryDetail",
+    "variants":[
+      {"id":"order","elevation":"front","part":"order"},
+      {"id":"base","elevation":"front","part":"base"},
+      {"id":"capital","elevation":"front","part":"capital"},
+      {"id":"cornice","elevation":"front","part":"cornice"}
+    ]
+  },
+  {
+    "id":"architecture/sill","title":"Sill sections","assembly":true,"building":"workshop/sill","module":"architecture/classical/portico","recipe":"sill",
+    "variants":[
+      {"id":"plain","elevation":"front","part":"plain","sample":{"width":2.1,"height":0.83,"depth":0.55,"args":{"style":"plain","y":0.76}}},
+      {"id":"victorian","elevation":"front","part":"victorian","sample":{"width":2.1,"height":0.83,"depth":0.55,"args":{"style":"victorian","y":0.76}}},
+      {"id":"georgian","elevation":"front","part":"georgian","sample":{"width":2.1,"height":0.83,"depth":0.55,"args":{"style":"georgian","y":0.76}}},
+      {"id":"continuous","elevation":"front","part":"continuous","sample":{"width":2.1,"height":0.83,"depth":0.55,"args":{"style":"continuous","y":0.76}}},
+      {"id":"bracketed","elevation":"front","part":"bracketed","sample":{"width":2.1,"height":0.83,"depth":0.55,"args":{"style":"bracketed","y":0.76}}},
+      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":2.1,"height":0.83,"depth":0.55,"args":{"style":"gothic","y":0.76}}}
+    ]
+  },
+  {
+    "id":"architecture/portico","title":"Portico and returns","assembly":true,"building":"workshop/portico","module":"architecture/classical/portico","recipe":"portico",
+    "variants":[
+      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":13,"height":12.5,"depth":6,"args":{}}},
+      {"id":"doric","elevation":"front","part":"doric","sample":{"width":13,"height":12.5,"depth":6,"args":{"order":"doric","flutes":20}}}
+    ]
+  },
+  {
+    "id":"architecture/entablature","title":"Entablature","assembly":true,"building":"workshop/entablature","module":"architecture/classical/portico","recipe":"entablature",
+    "variants":[
+      {"id":"dentils","elevation":"front","part":"dentils","sample":{"width":4,"height":1.6,"depth":2,"args":{"width":4,"dentils":0.24}}},
+      {"id":"modillions","elevation":"front","part":"modillions","sample":{"width":4,"height":1.6,"depth":2,"args":{"width":4,"modillions":0.65}}}
+    ]
+  },
+  {
+    "id":"architecture/capital","title":"Capital profiles","assembly":true,"building":"workshop/capital","module":"architecture/classical/orders","recipe":"capital",
+    "variants":[
+      {"id":"tuscan","elevation":"front","part":"tuscan","sample":{"width":1.66,"height":0.46,"depth":1.7,"args":{"order":"tuscan"}}},
+      {"id":"doric","elevation":"front","part":"doric","sample":{"width":1.66,"height":0.51,"depth":1.7,"args":{"order":"doric"}}},
+      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":1.66,"height":0.59,"depth":1.7,"args":{"order":"ionic"}}},
+      {"id":"corinthian","elevation":"front","part":"corinthian","sample":{"width":1.66,"height":1.06,"depth":1.7,"args":{"order":"corinthian"}}},
+      {"id":"composite","elevation":"front","part":"composite","sample":{"width":1.66,"height":1.11,"depth":1.7,"args":{"order":"composite"}}},
+      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":1.66,"height":0.725,"depth":1.7,"args":{"order":"gothic"}}}
+    ]
+  },
+  {
+    "id":"architecture/column","title":"Full orders and shafts","assembly":true,"building":"workshop/column","module":"architecture/classical/orders","recipe":"column",
+    "variants":[
+      {"id":"tuscan","elevation":"front","part":"tuscan","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"tuscan"}}},
+      {"id":"doric","elevation":"front","part":"doric","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"doric"}}},
+      {"id":"ionic","elevation":"front","part":"ionic","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"ionic"}}},
+      {"id":"corinthian","elevation":"front","part":"corinthian","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"corinthian"}}},
+      {"id":"composite","elevation":"front","part":"composite","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"composite"}}},
+      {"id":"gothic","elevation":"front","part":"gothic","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"order":"gothic","cluster":8}}},
+      {"id":"fluted","elevation":"front","part":"fluted","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"flutes":24}}},
+      {"id":"engaged","elevation":"front","part":"engaged","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"engaged":0.5}}},
+      {"id":"pilaster","elevation":"front","part":"pilaster","sample":{"width":1.75,"height":8,"depth":1.7,"args":{"pilaster":true}}}
+    ]
+  },
+  {
     "id":"christ-church/meadow-projection","title":"Meadow east oriel and twin corbels","assembly":true,
     "building":"christ-church/meadow/east","module":"colleges/meadowProjection","recipe":"projectionWindow",
     "variants":[

@@ -117,12 +117,12 @@ struct Vertex {Vec p;double u,v;};
 
 struct View {
     int w,h;
-    double scale;
+    double scale,foreground;
     Vec right,vertical,towards;
     vector<Colour> image;
     vector<float> depth;
     int triangles=0;
-    View(int w,int h,double span,double az,double el):w(w),h(h),scale(w/span),
+    View(int w,int h,double span,double az,double el,double clip):w(w),h(h),scale(w/span),foreground(clip),
           image(w*h,{43,49,52}),depth(w*h,-1e9f) {
         az*=M_PI/180;el*=M_PI/180;
         right={cos(az),-sin(az),0};
@@ -147,7 +147,7 @@ struct View {
             if(s<0||t<0||s+t>1)continue;
             double z=p.z+q.z*s+r.z*t;
             auto i=y*w+x;
-            if(z<=depth[i])continue;
+            if(z>foreground||z<=depth[i])continue;
             depth[i]=z;
             int u=clamp(int(a.u+s*(b.u-a.u)+t*(c.u-a.u)+.5),0,tex.width-1);
             int v=clamp(int(a.v+s*(b.v-a.v)+t*(c.v-a.v)+.5),0,tex.height-1);
@@ -209,12 +209,12 @@ void mesh(const array<Vec,4> &a,Bytes b,vector<View> &views) {
 #include "earth_tiles.h"
 
 int main(int argc,char **argv) try {
-    if(argc<11||(argc-9)%2)throw runtime_error("run via earth.py");
+    if(argc<12||(argc-10)%2)throw runtime_error("run via earth.py");
     Scene scene(stod(argv[1]),stod(argv[2]),stod(argv[3]),stod(argv[7]));
     int width=stoi(argv[4]),height=stoi(argv[5]);
     double span=stod(argv[6]);
     vector<View> views;
-    for(int i=9;i<argc;i+=2)views.emplace_back(width,height,span,stod(argv[i]),stod(argv[i+1]));
+    for(int i=10;i<argc;i+=2)views.emplace_back(width,height,span,stod(argv[i]),stod(argv[i+1]),stod(argv[9]));
     stream(scene,views,stoi(argv[8]));
     for(auto &v:views) {
         if(!v.triangles)throw runtime_error("no 3D mesh coverage at this location and angle");

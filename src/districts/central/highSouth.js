@@ -1,6 +1,7 @@
 import {rhodes} from '../../colleges/rhodes.js'
 import {blueBoar} from './blueBoar.js'
 import {universityCollege} from '../../colleges/highSouthUniversity.js'
+import {delegacy} from '../../university/ruskin.js'
 import {examinationSchools} from '../../university/highSouthSchools.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
@@ -281,6 +282,7 @@ export function highSouth(s){
   universityCollege(s)
   cooper()
   examinationSchools(s)
+  delegacy()
   eastShops()
   backPlots(s)
 }

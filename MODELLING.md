@@ -127,6 +127,45 @@ Use `material('render', tint)` for a stucco wall, `brick` for brickwork, `ashlar
 
 Look across several courses. Mortar joints should retain their scale across a narrow pier and a broad wall. Model projecting bands, quoins and coping where shown. Let the [shared finish](src/lighting/masonry.js) supply surface relief and deposits. Check how grime relates to sills, eaves and projections before darkening a whole facade. Avoid a separate mesh per brick or an identical stain on every plot.
 
+### Build from plans and sections
+
+Use `./oxford workshop list --components architecture` for construction specimens. Each entry in the [catalogue](tools/oxcomponents.json) gives the emitter and its arguments. The dimensions illustrate the construction. Use the site's own plan, elevations, profile and material observations when placing it. Keep several independent measurements, especially at returns, springers and the backs of openings.
+
+Work in local metres. [Surface builders](src/architecture/geometry/surfaces.js) take rails and rings of `[x,y,z]` points. Omit the duplicate end of a closed ring. In `sweep`, `loop` closes the rail and `closed` closes the section. Keep mitres at plan corners, use `caps` for exposed ends and vary `scale` and `twist` along a rail. Use `loft` between measured rings with the same winding and starting corner. For a turned piece, `revolve` reads **[height, radius]** pairs and `creases` identifies sharp profile stations.
+
+For a straight or returning course, trace **[projection, height]** in section, from bottom to top. [Profile](src/architecture/geometry/moulding.js) offsets are relative to the previous point. A course running left to right projects towards +z. For example, with a local frame and a stone colour,
+
+```js
+const lip = profile(-.06,0).projection(.22).drip(.04,.012)
+  .fillet(.04).ovolo(.05,.05).weather(.31,.05)
+course(f,stone,[[-1,2,-.24],[-1,2,0],[1,2,0],[1,2,-.24]],lip.points)
+```
+
+| Construction | Inputs to keep together |
+| --- | --- |
+| [Orders](src/architecture/classical/orders.js) and [classical work](src/architecture/classical/portico.js) | Fit the plinth, shaft trace or entasis, flutes, capital and abacus to the measured bed levels. Set out a portico by column centres and returns, then check the entablature, pediment, roof and coffer soffit together. Carry sills round the actual bay path. |
+| [Vaults](src/architecture/gothic/vaults.js) and [Gothic assemblies](src/architecture/gothic/stonework.js) | Trace a reflected plan about the bay centre. Supply extra ribs as `paths` of [x,z] pairs and `bosses` at their intersections on a fan. Inspect the springing, pendant, corner transition, pier or buttress together. Check the back of each canopy and the void through a gateway. |
+| [Curved walls](src/architecture/masonry/curvedRange.js), [deep openings](src/architecture/masonry/deepOpening.js) and [masonry](src/architecture/masonry/jointedStone.js) | Use plan stations, inner face and crown for a tapering wall. Measure each opening contour at its own depth. Fit the glass, seat and shutters inside the reveal. Use coarse, medium or fine stone beds for mass, joints or chamfered arrises. |
+| [Leaded glass](src/architecture/craft/leaded.js) | Use `stoneTrace(glassFaces(f,range)).plane(tint,z,contour)` for reflective sheets and `leadedGlass(map)` for painted meshes with vertex tints. Keep the leadwork separate. Check the reflected sky and approximate opposite frontage from below and obliquely, then inspect the transmitted colours at night. |
+| [Roof planes](src/architecture/roofs/roofPlanes.js), [crowns](src/architecture/roofs/crowns.js) and [rainwater](src/architecture/roofs/rainwater.js) | Intersect pitched wings in plan, cut the turret opening and follow hips and valleys to the eaves. Check dome shells, drum and lantern in section. Follow the water from flashings and gutters to outlets and pipe offsets. |
+| [Stairs and rails](src/architecture/circulation/stairs.js) | Derive the soffit, landing, nosings and handrail from one flight. The returned walk polygons, edges and clearance query are local. Connect accessible flights to the site's walking surfaces and check clearance in the city. |
+| [Timber](src/architecture/craft/timber.js), [oak](src/architecture/craft/oak.js) and [iron](src/architecture/craft/wrought.js) | Set out the truss or jetty before the braces and stops. Check screens, panels, hinges and scrollwork from the reverse as well as the front. |
+| [Relief](src/architecture/ornament/relief.js) and [sculpture](src/architecture/ornament/sculpture.js) | Measure the ground, highest projection and undercuts independently. Inspect leaves, masks, drapery and figures in raking light and silhouette. |
+
+```sh
+./oxford component architecture/column --variant fluted --views radial,section,raking --cut-y 3
+./oxford component architecture/portico --views plan,soffit,vertical --cut-y 7.6 --cut-x 1.5
+./oxford component architecture/vault --variant pendant --views reflected,below,construction
+./oxford component architecture/relief --variant plaster --views soffit-raking,below
+./oxford component architecture/deep-opening --variant tracery --views front,rear,section
+./oxford component christ-church/library-order --variant capital --views neutral,oblique,vertical --assembled-cost --touch
+./oxford sheet christ-church/library --views elevation,distant --touch
+```
+
+Change `--cut-y` in metres above the host datum for horizontal cuts and `--cut-x` from the component centre for vertical cuts. Repeat at the shaft, neck and abacus. Construction, radial and reflected drawings export SVG and JSON with the original spatial coordinates. Compare those guides with sections through the finished mesh. The distant view keeps the framing and applies the 800 m visibility and shape choices. Close details can disappear entirely.
+
+Use [repeatRelief](src/architecture/nearby.js) for repeated moulding geometry with one pattern per distance band. The [Christ Church Library](src/colleges/houseCourts.js) shares its order across eight placements with a reduced distant profile. Measure isolated and assembled costs separately. Only registered site components have a host for `--assembled-cost`.
+
 ## Review the result
 
 Take a baseline **before editing**. Keep the same ID, elevation, part, views, size, profile and session for the next pass. Give each agent a distinct session. A component sheet includes the geometry count and issues. For example, inspect one sash before and after a change, check the variants together, then check the same aperture within the assembled range.

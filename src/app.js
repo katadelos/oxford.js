@@ -76,6 +76,7 @@ import {botanicViews,bridgeHeight} from './survey/botanicSurvey.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {broadHeight} from './districts/radcliffe/radcliffeBroad.js'
 import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
+import {examinationDeck} from './survey/examinationPorch.js'
 import {schoolsHeight} from './survey/radcliffeSurvey.js'
 import {radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
@@ -442,6 +443,7 @@ function elevation(x,z){
     if(run<34)return h+Math.min(2.35,(34-run)*.1175)
   }
   const surface=kebleHeight(a,b,h+pavement(x,z))
+  if(a>860&&a<868&&b>259&&b<267)return examinationDeck(a,b)??surface
   if(a>500&&a<556&&b>68&&b<122)return schoolsHeight(a,b,surface)
   if(a< -350)return hayfieldDeck(a,b)??aristotleDeck(a,b)??osneyDeck(a,b)??railHeight(a,b,surface)
   return a>1050?headingtonDeck(a,b)??cherwellDeck(a,b)??plainWestDeck(a,b)??bridgeHeight(a,b,surface):broadHeight(a,b,surface)

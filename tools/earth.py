@@ -82,7 +82,7 @@ def latlon(a, b):
 
 def angles(value):
     heading, pitch = map(float, value.split(':'))
-    if not (-360 <= heading <= 360 and 1 <= pitch <= 90):
+    if not (-360 <= heading <= 360 and 0 <= pitch <= 90):
         raise ValueError(value)
     return heading, pitch
 
@@ -97,6 +97,7 @@ def main():
                      help='Maximum live tile level, 17–22. The default depends on the view span.')
     cli.add_argument('--span', type=float, default=100, help='Horizontal field in metres (default 100)')
     cli.add_argument('--above', type=float, default=4, help='Aim height above the LiDAR ground in metres (default 4)')
+    cli.add_argument('--foreground', type=float, help='Clip surfaces more than this many metres towards the camera from the target')
     cli.add_argument('--views', type=angles, nargs='+', metavar='AZ:PITCH', default=[(0, 90), (0, 30)],
                      help='Angles in degrees (default 0:90 0:30)')
     cli.add_argument('--size', type=int, nargs=2, default=(960, 600), metavar=('W', 'H'))
@@ -123,6 +124,9 @@ def main():
     extent = max(span, span*height/width)
     level = args.level or max(17, min(22, 20 + math.floor(math.log2(240/extent))))
     command = [engine(), lat, lon, ground + args.above, width, height, span, radius, level]
+    if args.foreground is not None and not math.isfinite(args.foreground):
+        cli.error('Foreground distance must be finite')
+    command.append(args.foreground if args.foreground is not None else math.inf)
     command.extend(n for view in views for n in view)
     run = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE)
     if run.returncode:

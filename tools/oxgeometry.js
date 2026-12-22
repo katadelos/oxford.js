@@ -38,6 +38,8 @@ export function geometry(root){
     const hash=new Stamp(),g=o.geometry
     const paint=[].concat(o.material).map(m=>[m.name,m.color,m.defines,m.opacity,m.side,m.userData])
     hash.value([shapeKey(g),o.matrixWorld.elements,paint,o.userData.lazyTexture,o.userData.source,o.castShadow,o.count])
+    if(o.userData.horizonShape)hash.value(shapeKey(o.userData.horizonShape))
+    if(o.userData.levels||o.userData.maxRange)hash.value([o.userData.maxRange,o.userData.levels])
     if(o.instanceMatrix)hash.bytes(o.instanceMatrix.array)
     if(o.instanceColor)hash.bytes(o.instanceColor.array)
     // A sphere around a long terrace reaches many shops past its ends.
@@ -74,10 +76,11 @@ export function cameraKey(units,view,req,name,sun){
 
 export function diagramKey(unit,detail,req,name){
   const hash=new Stamp()
-  hash.value([req.style,req.touch,req.size,name,req.commonSpan])
+  hash.value([req.style,req.touch,req.size,name,req.commonSpan,req.cutX,req.cutY])
   // A sash edit behind the stone leaves the authored front paths intact.
   // Derived silhouettes, sections and profiles still depend on the mesh.
-  if(name==='path'&&unit.drawing.paths.length)
+  if(['construction','reflected','radial'].includes(name))hash.value(unit.drawing.construction)
+  else if(name==='path'&&unit.drawing.paths.length)
     hash.value([detail.width,detail.height,unit.drawing.paths])
   else hash.value([detail,unit.geometry.key])
   return hash.key()

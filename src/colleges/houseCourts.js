@@ -1,7 +1,10 @@
 import {site} from '../core/site.js'
 import {face,pi,sides} from '../architecture/range.js'
-import {mouldings} from '../architecture/nearby.js'
+import {mouldings,repeatRelief} from '../architecture/nearby.js'
 import {section} from '../architecture/profiles.js'
+import {column} from '../architecture/classical/orders.js'
+import {entablature,pediment as libraryPediment} from '../architecture/classical/portico.js'
+import {building} from '../architecture/building.js'
 import {range,light,ash,trim,weather,surround,vault} from './houseStone.js'
 
 const turn=.126
@@ -136,13 +139,38 @@ function grille(f,id,x,b,w,h){
   f.box(x,b+h,.118,.367,.436,.352,trim)
 }
 
+// POX0118463, 1907. Smooth giant order, square dies and continuous
+// entablature above the reading room. Leaf carving and bed profiles inferred.
+const giant={z:.84,y:1.41,height:13.53,radius:.64,order:'corinthian',colour:ash,trim}
+function pedestals(f,x){
+  f.box(x,.726,.84,1.85,1.368,1.86,weather)
+  f.box(x,17.04,.27,1.01,1.76,.96,trim)
+}
+
+function libraryBeam(f,width){
+  entablature(f,{width,y:14.94,height:1.33,depth:1.66,colour:trim})
+}
+
+// Keep the isolated order in its survey frame. Use the same level for
+// the capital and bed in the full range and in the section through one bay.
+export function libraryDetail(part){
+  const s=face(site(0,0,530,424.7,-turn-pi),0,6.8)
+  const model=building(s,{id:'christ-church/library',source:evidence,period:1899,
+    width:5.94,depth:1.8,eaves:18,wall:ash})
+  const f=model.elevation('front',s)
+  const [y,width,height]={order:[8.2,3.1,16.4],capital:[14.79,2.4,3.52],
+    base:[1.335,2.23,2.67],cornice:[15.61,4.6,2.8]}[part]
+  f.part(part,{x:0,y,z:.84,width,height,kind:'order'})
+  if(part!=='cornice'){pedestals(f,0);column(f,giant)}
+  if(part!=='base')libraryBeam(f,5.94)
+}
+
 export function buildLibrary(s){
   const g=range(s,'library',46,13.6,16.27,evidence,{rise:3.27,roof:'#6b6768'})
   const f=g.front
-  for(const y of [.48,6.91,7.47,15,15.52,16.12,17.9]){
-    if(y>14)f.box(0,y,.53,46.43,.31,y>17?1:2.4,trim)
-    else band(f,y,.29,.794)
-  }
+  for(const y of [.48,6.91,7.47])band(f,y,.29,.794)
+  libraryBeam(f,46.43)
+  f.box(0,17.9,.53,46.43,.31,1,trim)
   for(let i=0;i<12;i++)f.course({y:.28+i*.55,height:.51,z:.024,depth:.108,material:ash})
   for(let j=-3;j<=3;j++){
     const x=j*5.94
@@ -154,14 +182,14 @@ export function buildLibrary(s){
       for(let i=0;i<3;i++)f.box(0,.104*i,.98-i*.34,3.68+.24*(2-i),.148,1.48,trim)
     }
     sash(f,'reading-'+j,x,10.84,2.034,4.06,5,8)
-    pediment(f,x,13.08,3.09,.74,.25,j%2===0)
+    libraryPediment(f,{x,y:13.08,width:3.09,rise:.74,z:.31,round:j%2===0,colour:trim})
     rail(f,x,16.34,5.94,10,1.47)
   }
-  for(let i=-3.5;i<=3.5;i++){
-    const x=i*5.94
-    f.box(x,.76,.84,1.85,1.45,1.86,weather)
-    order(f,x,.84,1.41,13.53,.64)
-    f.box(x,17.04,.27,1.01,1.76,.96,trim)
+  const centres=Array.from({length:8},(_,i)=>({x:(i-3.5)*5.94}))
+  repeatRelief(f,centres,g=>column(g,giant),g=>column(g,{...giant,distant:true}))
+  for(const [i,{x}] of centres.entries()){
+    pedestals(f,x)
+    f.part('capital-'+i,{x,y:14.79,z:.84,width:2.4,height:3.52,kind:'capital'})
   }
   for(const end of [g.left,g.right]){
     for(const j of [-1,0,1]){

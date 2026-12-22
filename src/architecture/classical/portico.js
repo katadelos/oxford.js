@@ -1,0 +1,164 @@
+import {Color} from 'three'
+import {face,pi,sides} from '../range.js'
+import {course,profile} from '../geometry/moulding.js'
+import {column} from './orders.js'
+import {samples,distribute,loft} from '../geometry/surfaces.js'
+import {mouldings} from '../nearby.js'
+import {stoneTrace} from '../stoneTrace.js'
+
+const stone=c=>c.isColor?c:new Color(c.tint??c)
+const limestone='#d1bc99'
+
+// The rear of the section is local z=0. Width includes the two exposed
+// ends. A supplied path may turn around a bay or continue across a range.
+export function sill(f,{x=0,y=0,width=2,style='plain',colour=limestone,path,
+    projection=.2,height=.155,returns=0}={}){
+  const r=width/2,p=profile(-.06,0,.004),c=stone(colour)
+  switch(style){
+    case 'gothic':p.projection(.186).beak(.074,.037).fillet(.042).weather(.27,.302);break
+    case 'victorian':p.projection(.13).cavetto(.084,.069).fillet(.015).ovolo(.071,.031).fillet(.087).weather(.285,.043);break
+    case 'georgian':p.projection(.138).fillet(.035).cymaReversa(.09,.077).astragal(.013).projection(.054).fillet(.062).weather(.282,.047);break
+    case 'bracketed':p.projection(.134).ovolo(.078,.089).fillet(.027).projection(.146).fillet(.107).weather(.358,.048);break
+    case 'continuous':p.projection(.092).ogee(.119,.103).fillet(.091).weather(.211,.066);break
+    case 'plain':p.projection(projection-.017).drip(.033,.016).projection(.044).fillet(height*.74).weather(projection+.06,height*.26);break
+    default:throw Error('Unknown sill '+style)
+  }
+  const h=p.points.at(-1)[1]
+  const run=path??[[x-r,y,0],[x+r,y,0]]
+  const rail=returns?[[run[0][0],y,-returns],...run,[run.at(-1)[0],y,-returns]]:run
+  course(f,c,rail,p.points.map(([d,v])=>[d,v-h]))
+  if(style==='bracketed')for(const side of sides){
+    const g=face(f,x+side*(r-.181),0)
+    const shape=profile(0,0).projection(.064).fillet(.087).cymaReversa(.174,.26).fillet(.087)
+    course(g,c,[[-.105,y-h-.434,0],[.105,y-h-.434,0]],shape.points)
+  }
+}
+
+// Follow a particular arris of a swept section. The offsets at each
+// mitre change the usable length of the run, especially on short returns.
+// Each band names its section point and receives local +Z facing out.
+export function profiledCornice(f,{path,section,colour=limestone,bands=[]}){
+  const rows=course(f,stone(colour),path,section,{range:1600})
+  for(const {edge,spacing,emit,margin=spacing/2} of bands){
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1][edge],b=rows[i][edge]
+      const yaw=Math.atan2(a[2]-b[2],b[0]-a[0])
+      if(Math.hypot(b[0]-a[0],b[2]-a[2])<2*margin)continue
+      distribute([a,b],{spacing,margin},({point:[x,y,z]})=>emit(face(f,x,z,yaw),y))
+    }
+  }
+}
+
+// The architrave and frieze share the column bearing. The cornice is
+// carried independently around the outer returns and through the bed mould.
+export function entablature(f,{path,width=8,y=0,depth=1,height=1.4,colour=limestone,
+    dentils=0,modillions=0,joints=[],joint=.012}={}){
+  const c=stone(colour),rail=path??[[-width/2,y,0],[width/2,y,0]]
+  const p=profile(0,0,.004).projection(1).fillet(.088).projection(.025).fillet(.082)
+    .projection(.023).fillet(.079).astragal(.019).cavetto(.053,.056)
+    .line(-.105,.012).fillet(.284).projection(.055).ovolo(.057,.044)
+    .fillet(.038).projection(.073).beak(.055,.025).drip(.043,.025).projection(.047)
+    .fillet(.092).line(-.023,.009).cymaRecta(.089,.096).fillet(.04).weather(.201,.044)
+  const scale=height/p.points.at(-1)[1]
+  const section=p.points.map(([d,v],i)=>[i?depth+height*(d-1):0,v*scale])
+  // Run the corner stones through both mitres. Stop the intermediate
+  // spans over their supports and recess the mortar inside each joint.
+  const span=[rail[0]]
+  for(let j=1;j<rail.length;j++){
+    const [x,h,z]=rail[j-1],[u,b,v]=rail[j]
+    if(joints.length&&v===z&&u>x&&b===h){
+      for(const at of joints){
+        if(at-joint/2<=span.at(-1)[0]||at+joint/2>=u)throw Error('Misplaced beam joint')
+        const left=[at-joint/2,h,z],right=[at+joint/2,h,z]
+        course(f,c,[...span,left],section,{range:1600})
+        course(f,c.clone().multiplyScalar(.75),[left,right],
+          section.map(([d,y])=>[d*.99,y]),{caps:false,range:1600})
+        span.splice(0,span.length,right)
+      }
+    }
+    span.push(rail[j])
+  }
+  course(f,c,span,section,{range:1600})
+  function repeat(spacing,block){
+    if(!spacing)return
+    for(let i=1;i<rail.length;i++){
+      const [x,,z]=rail[i-1],[u,,v]=rail[i]
+      const length=Math.hypot(u-x,v-z)
+      if(length<spacing)continue
+      distribute([rail[i-1],rail[i]],{spacing,margin:spacing/2},({point:[a,b,d]})=>{
+        block(face(f,a,d,Math.atan2(z-v,u-x)),b)
+      })
+    }
+  }
+  repeat(dentils,(g,b)=>g.box(0,b+.654*scale,depth+.133*height,dentils*.57,.113*scale,.17*height,colour))
+  repeat(modillions,(g,b)=>{
+    const run=modillions*.19
+    const shape=profile(depth,b+.514*scale,.006).projection(.094*height)
+      .cymaReversa(.172*height,.15*scale).fillet(.06*scale)
+    course(g,c,[[-run,0,0],[run,0,0]],shape.points)
+  })
+}
+
+export function pediment(f,{x=0,y=0,z=0,width=6,rise=1.5,depth=.38,
+    round=false,colour=limestone,stonework='#baa584'}={}){
+  const r=width/2,c=stone(colour),g=face(f,x,z)
+  const path=round?samples(24,t=>[-r*Math.cos(t*pi),y+rise*Math.sin(t*pi),0]):
+    [[-r,y,0],[0,y+rise,0],[r,y,0]]
+  const draw=mouldings(g,640),trace=stoneTrace(draw)
+  const panel=path.map(([x,v])=>[x,v])
+  trace.plane(stone(stonework),-.035,panel)
+  trace.bevel(c,panel,-.035,panel,-depth)
+  trace.plane(c,-depth,panel)
+  const k=Math.min(.25,width/25)
+  const section=profile(-depth,0,.012).projection(depth+.13*k).fillet(.22*k)
+    .cavetto(.32*k,.26*k).projection(.28*k).fillet(.32*k).cymaRecta(.23*k,.31*k).fillet(.101*k)
+  course(g,c,path,section.points)
+  course(g,c,[[-r-k,y-.85*k,0],[r+k,y-.85*k,0]],profile(-depth,0,.004)
+    .projection(depth+.31*k).ovolo(.52*k,.4*k).fillet(.45*k).points)
+}
+
+// Soffit recesses share their edge beams. The inner panels close against
+// the underside of the slab above and the steps face downwards.
+export function coffers(f,{width=6,depth=3,rows=3,columns=6,y=2.8,colour=limestone}={}){
+  const c=stone(colour),w=width/columns,d=depth/rows,a=Math.min(w,d)
+  for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
+    const x=(i+.5)*w-width/2,z=(j+.5)*d
+    const ring=(h,t)=>sides.flatMap(k=>[[x+k*(w/2-t*a),y+h*a,z+k*(d/2-t*a)],
+      [x-k*(w/2-t*a),y+h*a,z+k*(d/2-t*a)]])
+    const bands=[ring(0,0),ring(0,.065),ring(.047,.109),ring(.059,.109),ring(.059,.144),ring(.13,.184)]
+    for(let k=1;k<bands.length;k++)loft(f,c,bands.slice(k-1,k+1),{smooth:false})
+    mouldings(f,640)(c,...bands.at(-1))
+  }
+}
+
+export function portico(f,{columns=[-4.5,-1.5,1.5,4.5],returns=[1.1],width=10.6,depth=4,
+    podium=.72,steps=4,height=7.6,order='ionic',radius=.44,flutes=24,
+    beam=1.35,rise=2.29,colour=limestone,trim='#dfcba9',options={}}={}){
+  const bearing=podium+height,projection=depth+1.36*radius
+  const eave=bearing+beam
+  for(let i=0;i<steps;i++){
+    const length=projection+.28*(steps-i)
+    f.box(0,(i+.5)*podium/steps,length/2,width+.48*(steps-i),podium/steps,length,colour)
+  }
+  for(const x of columns)for(const z of x===columns[0]||x===columns.at(-1)?[depth,...returns]:[depth])
+    column(f,{x,z,y:podium,height,radius,order,flutes,colour,trim,...options})
+  const a=width/2-1.36*radius
+  const rail=[[-a,bearing,0],[-a,bearing,depth],[a,bearing,depth],[a,bearing,0]]
+  entablature(f,{path:rail,depth:1.36*radius,height:beam,colour,dentils:.256,joints:columns.slice(1,-1)})
+  const bays=Math.max(1,Math.round(2*a)),rows=Math.max(1,Math.round(depth))
+  const slab=.13*Math.min(2*a/bays,depth/rows)+.012
+  f.box(0,bearing+slab+.09,depth/2,2*a,.18,depth,colour)
+  coffers(f,{width:2*a,depth,y:bearing,columns:bays,rows,colour:trim})
+  const leaf=Math.min(projection*.37,.32),rear=projection-leaf
+  pediment(f,{y:eave,z:projection,width,rise,depth:leaf,colour:trim})
+  const roof=mouldings(f,640),slate=stone('#676a6c')
+  const ridge=[0,eave+rise,0]
+  // Close the attic against the host, retaining the open passage below.
+  const bed=bearing+slab+.18
+  roof(stone(colour),[-a,bed,0],[a,bed,0],[a,eave,0],[-a,eave,0])
+  roof(stone(colour),[-width/2,eave,0],[width/2,eave,0],ridge)
+  for(const k of sides){
+    const edge=[k*width/2,eave,0]
+    roof(slate,ridge,edge,[edge[0],eave,rear],[0,eave+rise,rear])
+  }
+}

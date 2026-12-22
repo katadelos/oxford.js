@@ -1,3 +1,4 @@
+import {contactShade} from './contact.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {streamMaterial} from '../core/visible.js'
@@ -165,32 +166,8 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
     uniform sampler2D image,history;
     uniform mat4 reproject;
     uniform float phase,weight,snow,wetness;
-    // Recover the local tangent plane from the closer neighbour on
-    // each axis, avoiding false creases on silhouettes.
-    vec3 tangentAt(vec3 p,vec2 delta){
-      vec3 a=p-point(coord-delta),b=point(coord+delta)-p;
-      return abs(a.z)<abs(b.z)?a:b;
-    }
-    float shade(vec3 p){
-      if(-p.z>420.)return 0.;
-      vec3 n=normalize(cross(tangentAt(p,vec2(pixel.x,0.)),tangentAt(p,vec2(0.,pixel.y))));
-      float metres=-2.*lens.y*pixel.y*p.z;
-      float radius=min(1.45-.013*p.z,metres*76.);
-      float span=radius/metres;
-      float seed=fract(phase+52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-      float sum=0.;
-      vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
-      for(int i=0;i<${samples};i++){
-        float t=(float(i)+seed)/${samples}.;
-        vec2 offset=round(dir*(1.5+t*t*span))*pixel;
-        vec3 v=point(coord+offset)-p;
-        float d=length(v);
-        float cosine=(dot(n,v)-.08*metres)/max(d,.0001);
-        sum+=max(0.,cosine-.08)*(1.-smoothstep(.15*radius,radius,d));
-        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-      }
-      return min(.68,sum*(2.65/${samples}.))*(1.-smoothstep(155.,420.,-p.z));
-    }
+    float metresPerPixel(vec3 p){return -2.*lens.y*pixel.y*p.z;}
+    ${contactShade(samples)}
     void main(){
       vec3 p=point(coord);
       vec4 fresh=vec4(texture2D(image,coord).rgb,shade(p));

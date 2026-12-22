@@ -361,6 +361,8 @@ pkg-config --modversion libturbojpeg libcurl
 python3 tools/earth.py Carfax --span 100 --level 20 --views 0:90 90:30 -o /tmp/carfax.png
 ```
 
+For a level elevation, use zero pitch. For example, `--views 188:0 188:90 --foreground 12` pairs the elevation with a plan and hides surfaces more than 12 m towards each camera from the target. Set `--above` near the centre of the feature so the plan retains its roof.
+
 The first render builds `.cache/earth-viewer` from the included C++ sources. Tiles stay in memory for that render only. The command prints the image path. See [extractor controls](AGENTS.md#measure-with-the-earth-tile-extractor) for other locations and angles. The offline viewer runs independently of this tool.
 
 ## Optional survey preparation

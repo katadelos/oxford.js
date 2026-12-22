@@ -1,12 +1,12 @@
 import * as T from 'three'
 
-const workshops=new WeakMap()
+const workshops=new WeakMap(),patterns=new WeakSet()
 
 // A batch belongs to one workshop, material and street cell. Transforms
 // are relative to its first frame so the survey rotation and ground
 // datum are applied once, even at a corner or on sloping ground.
 export function nearby(f,material,finish){
-  const [a,b]=f.survey(0,0),key=material+':'+Math.floor(a/24)+','+Math.floor(b/24)
+  const [a,b]=f.survey(0,0),key=patterns.has(f.beforeBatch)?material:material+':'+Math.floor(a/24)+','+Math.floor(b/24)
   const pose=new T.Matrix4().makeRotationY(f.yaw).setPosition(a,f.datum,b)
   if(!workshops.has(f.beforeBatch))workshops.set(f.beforeBatch,new Map())
   const batches=workshops.get(f.beforeBatch)
@@ -75,5 +75,62 @@ export function profiledSupport(f,ring,range=640){
         if(k)indices.push(i-2,i-1,i,i,i-1,i+1)
       }
     }
+  }
+}
+
+// Rectangular mesh patches. Split the grid at a crease, share the seam
+// indices when a complete row wraps (a shaft) or the path closes (a torus).
+export function patch(f,range=640){
+  const {vertices,colours,indices,pose}=mouldingBatch(f,range)
+  const p=new T.Vector3()
+  return (colour,rows,{wrap=false,loop=false}={})=>{
+    const n=rows[0].length,m=rows.length,start=vertices.length/3
+    if(n<2||m<2||rows.some(row=>row.length!==n))throw Error('Expected a rectangular surface grid')
+    for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+      p.fromArray(rows[j][i]).applyMatrix4(pose).toArray(vertices,vertices.length)
+      colour.toArray(colours,colours.length)
+      if((!wrap&&i===n-1)||(!loop&&j===m-1))continue
+      const a=start+j*n,b=start+((j+1)%m)*n,k=(i+1)%n
+      indices.push(a+i,a+k,b+i,b+i,a+k,b+k)
+    }
+  }
+}
+
+// Repeat a relief-only emitter (patch, mouldings or profiledSupport) in
+// the host frame. One instance buffer per detail band, with a separately
+// sampled distant section on the main band. Never repeat site collisions.
+export function repeatRelief(f,placements,emit,distant){
+  if(!placements.length)return
+  function collect(recipe){
+    const meshes=new Map(),jobs=[]
+    const local={yaw:0,datum:0,survey:(x,z)=>[x,z],beforeBatch:fn=>jobs.push(fn),add(mesh){
+      mesh.updateMatrix()
+      const band=mesh.userData.maxRange
+      if(meshes.has(band))throw Error('Repeated relief must fit one cell per distance band')
+      meshes.set(band,mesh)
+    }}
+    patterns.add(local.beforeBatch)
+    recipe(local)
+    for(const job of jobs)job()
+    return meshes
+  }
+  const near=collect(emit),far=distant&&collect(distant)
+  const pose=new T.Matrix4()
+  for(const [range,source] of near){
+    const mesh=new T.InstancedMesh(source.geometry,source.material,placements.length)
+    for(const [i,{x=0,y=0,z=0,yaw=0}] of placements.entries()){
+      pose.makeRotationY(yaw).setPosition(x,y,z).multiply(source.matrix)
+      mesh.setMatrixAt(i,pose)
+    }
+    mesh.userData={...source.userData}
+    const alternate=far?.get(range)
+    if(alternate){
+      mesh.userData.maxRange=Math.max(range,1600)
+      mesh.userData.horizonShape=alternate.geometry.applyMatrix4(
+        source.matrix.clone().invert().multiply(alternate.matrix))
+    }
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.computeBoundingSphere()
+    f.add(mesh)
   }
 }

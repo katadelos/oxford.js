@@ -12,7 +12,8 @@ from urllib.parse import quote
 from oxregistry import surveyed, surroundings
 from oxsession import CACHE, TOOLS, Session, lock
 
-VIEWS = "elevation,street,left,right,entrance,roof,night,context"
+COMPONENT_VIEWS = "front,oblique,below,night,path,section,profile,vertical,rear,plan,soffit,soffit-raking,neutral,raking,silhouette,distant,construction,reflected,radial"
+VIEWS = "elevation,street,left,right,entrance,roof,night,context,distant"
 
 
 def session_option(p):
@@ -36,6 +37,9 @@ def add_parsers(commands):
             variants = p.add_mutually_exclusive_group()
             variants.add_argument("--variant")
             variants.add_argument("--variants", action="store_true", help="compare all variants together")
+            p.add_argument("--assembled-cost", action="store_true", help="also measure the full registered host building")
+            p.add_argument("--cut-y", type=float, help="horizontal section height in metres above the building datum")
+            p.add_argument("--cut-x", type=float, help="vertical section offset in metres from the component centre")
             p.add_argument("--registered", metavar="NAME", help="reproject a private align registration onto this front or path")
             p.add_argument("--live", action="store_true", help="interactive loopback workshop")
         else:
@@ -49,7 +53,7 @@ def add_parsers(commands):
         else:
             p.add_argument("--size", type=int, nargs=2, default=(400, 392) if name == "component" else (480, 390), metavar=("W", "H"))
             p.add_argument("--views", help="comma-separated views. " + (
-                "front,oblique,below,night,path,section,profile" if name == "component" else VIEWS + ",front,detail,oblique,below"))
+                COMPONENT_VIEWS if name == "component" else VIEWS + ",front,detail,oblique,below"))
             p.add_argument("--part", help="named part or opening for detail views")
             p.add_argument("--reference", help="photo, building:selection or batch.json#view to include beside the model")
             p.add_argument("--compare", choices=["previous"], help="reuse the last sheet's cameras")
@@ -63,6 +67,10 @@ def catalog():
 
 def cases(args):
     """Resolve the authored address before starting a browser."""
+    if args.live and args.assembled_cost:
+        raise ValueError("Use --assembled-cost on a component sheet")
+    if args.live and (args.cut_y is not None or args.cut_x is not None):
+        raise ValueError("Use the section slider in the live editor")
     if args.live and any((args.views, args.output, args.compare, args.reference)):
         raise ValueError("Live views are selected in the editor. Use --registered for a tracing underlay.")
     if args.registered and (args.variants or args.reference):
@@ -127,7 +135,7 @@ def sheet(args, results, previous, folder, title):
             name = tile["name"]
             target = tiles / (tile["key"] + ".png")
             pixels = tile.pop("png", None)
-            if name == "path":
+            if name in ("path", "construction", "reflected", "radial"):
                 trace = tile.pop("trace", None)
                 for ext, key in ((".svg", "svg"), (".json", "paths"), ("-overlay.png", "overlay")):
                     dest = tiles / (tile["key"] + ext)
@@ -256,6 +264,10 @@ def run(args, *, scan=None):
         raise ValueError("Supply an authored building ID, e.g. high-street/22")
     action = "develop" if getattr(args, "live", False) else "sheet" if component else args.command
     params = dict(action=action, id=building, touch=args.touch, elevation=getattr(args, "elevation", None))
+    if component and args.assembled_cost:
+        if building.startswith("workshop/"):
+            raise ValueError("Select a site component for --assembled-cost. Construction specimens have no city host.")
+        assembled = resolve(building)
     if not component:
         params["selection"] = resolve(building, context=args.context)
     if action == "develop":
@@ -276,7 +288,7 @@ def run(args, *, scan=None):
             raise ValueError("Use cost --building ID [--compare previous] [--limit N], or cost PLACE --compare REV")
         params.update(limit=args.limit)
     else:
-        choices = "front,oblique,below,night,path,profile,section" if component else VIEWS + ",front,detail,oblique,below"
+        choices = COMPONENT_VIEWS if component else VIEWS + ",front,detail,oblique,below"
         defaults = "elevation,left"
         if component:
             defaults = "front" if args.variants else "front,path,oblique,section"
@@ -296,6 +308,11 @@ def run(args, *, scan=None):
         if len(targets) > 1:
             params["family"] = targets
     if component:
+        if args.cut_y is not None or args.cut_x is not None:
+            from math import isfinite
+            if not all(isfinite(x) for x in (args.cut_x, args.cut_y) if x is not None):
+                raise ValueError("Section positions must be finite")
+            params.update(cutX=args.cut_x, cutY=args.cut_y)
         root = root / "components" / targets[0]["component"]
     elif args.context:
         root = root / "context"
@@ -338,6 +355,15 @@ def run(args, *, scan=None):
                 if schedule:
                     result["schedule"] = check_schedule(model, schedule)
             results.append(result)
+        if component and args.assembled_cost:
+            host = session.command("dev", id=building, touch=args.touch, selection=assembled, action="cost", limit=3)
+            if host["generation"] != results[0]["generation"]:
+                raise ValueError("Workshop changed while measuring the assembled host")
+            cost = host["cost"]
+            for variant in results:
+                variant["assembledCost"] = {key: cost[key] for key in
+                    ("triangles", "instances", "calls", "sharedCalls", "workshop")}
+                variant["assembledIssues"] = host["issues"]
         if action == "cost":
             from oxaudit import review
             nearby = result.pop("neighbours")
