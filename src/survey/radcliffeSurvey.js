@@ -24,6 +24,8 @@ const ring=Array.from({length:49},(_,i)=>{
   const bend=5.37*Math.max(0,1-3*(1+Math.sin(a)))
   return lawn(16.32*Math.cos(a),16.32*Math.sin(a)-bend)
 })
+// The hand-laid walk beside the Camera, clear of the enclosure return.
+export const catteWalk=[[601.9,118.13],[615.1,159.47],[625.41,198.37]]
 export const radcliffeRoads=[
   // Catte Street, from the Broad to the pinch between the two chapels.
   [[[557,-15],[564,1],[569.5,11],[576.4,24],[582.4,38.5],[586.7,55],[592.3,78.7],[598.9,107.7],[599.7,117.6],[606,134],[611.9,154.5],[618.7,179.5],[622.8,198.9]],7.15,true],

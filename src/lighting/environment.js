@@ -155,7 +155,7 @@ export function environment(scene,renderer){
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const uniforms={
-    storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
+    daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
@@ -191,6 +191,7 @@ export function environment(scene,renderer){
     const wet=electric||weather.value==='Rain',snow=weather.value==='Snow'
     const late=time.value==='Twilight',night=time.value==='Night'
     if(!night)lights.checked=false
+    uniforms.daypart.value=time.value
     uniforms.storm.value=Number(electric)
     rain.geometry.instanceCount=electric?14500:9000
     storm?.reset()

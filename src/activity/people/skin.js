@@ -54,7 +54,10 @@ const declarations=`
     if(cycle.z==0.)return boneAt(bone,action.y);
     mat3x4 m=boneAt(bone,row);
     if(cycle.z<1.)m=m*cycle.z+boneAt(bone,action.y)*(1.-cycle.z);
-    if(action.z>0. && (bone==${rig.upperArm}. || bone==${rig.forearm}.))
+    bool canopy=action.y>=${rig.adjust*rows}. && action.y<${(rig.adjust+1)*rows}.;
+    bool gesture=canopy?(bone>=${rig.rainArm}. && bone<=${rig.parasol}.):
+      (bone==${rig.upperArm}. || bone==${rig.forearm}. || bone==${rig.fingers}.);
+    if(action.z>0. && gesture)
       m=m*(1.-action.z)+boneAt(bone,action.y)*action.z;
     return m;
   }
@@ -100,6 +103,14 @@ const vertex=`
     vec3 lap=vec3(point.x,point.y+.03,.42+point.z*.65);
     transformed=mix(transformed,lap,action.w*(1.-smoothstep(.35,.55,position.y)));
   }
+  if(action.z>0. && action.y>=${rig.salute*rows}. && action.y<${rig.gather*rows}.
+     && binding.x==${rig.head}. && binding.w>=${rig.paints.indexOf('hat')}.){
+    float tip=action.z*smoothstep(.68,1.,action.z);
+    transformed.y+=tip*(.028+.23*point.z);
+    transformed.z+=tip*.019;
+  }
+  if(action.y>=${rig.gather*rows}. && action.y<${rig.adjust*rows}. && binding.x==${rig.skirt}.)
+    transformed.y+=.105*action.z*(1.-smoothstep(.0,.22,point.x))*(1.-smoothstep(.2,.72,point.y));
   transformed.xz+=velocity.xy*elapsed;
   if(cloth.a==0.)transformed=vec3(0.);
 `

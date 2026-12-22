@@ -133,9 +133,11 @@ export function streetJourneys([left,right],density,clear,paved){
     const [a,b]=at(from,0),[x,z]=at(from,1)
     const width=Math.hypot(a-x,b-z)
     if(width<3)continue
-    const depth=Math.min(.47,(2.5+random()*Math.min(7,width*.22))/width)
+    // Cross decisively instead of following a traffic lane on a long
+    // diagonal. A stroll along one side can use the road when it is quiet.
+    const centre=(from+to)/2,half=Math.min((to-from)/2,width*(.38+.24*random()))
     const point=d=>{
-      const t=across?smoothstep(d,from,to):depth*smoothstep(d,from,from+6)*(1-smoothstep(d,to-6,to))
+      const t=across?smoothstep(d,centre-half,centre+half):0
       return at(d,side?1-t:t)
     }
     // Leave room to turn at both ends, including the return journey
@@ -150,57 +152,100 @@ export function streetJourneys([left,right],density,clear,paved){
       points.push(p)
     }
     if(!open)continue
-    routes.push(points)
+    routes.push({points,across})
     break
   }
   return routes
 }
 
-// A little clearance for posts, walls and shop displays. Share the same
-// corrected pavement between walkers and only survey it near the camera.
-const shifts=[0,.18,-.18,.34,-.34,.5,-.5,.67,-.67,.85,-.85,1.05,-1.05,1.3,-1.3,1.6,-1.6,2,-2]
-const widths=[.14,.26,.38,.48,.65,.82,1,1.24]
-export function pavement(points,free,onFootway,kerb){
-  const route=path(points),cache=new Map()
-  const count=Math.ceil(route.length/.52),stride=route.length/count
-  function point(i){
-    const cached=cache.get(i)
-    if(cached)return cached
-    const p=route.at(i*stride),c=Math.cos(p.heading),s=Math.sin(p.heading)
-    const paved=onFootway?.(p.x,p.z)
-    // Find the clear strip beside a projecting shop or post. Where the
-    // entire flag is obstructed, take the closest clear point by the kerb.
-    const edge=paved&&kerb(p.x,p.z,s,c)
-    let best=Infinity,shift=0
-    for(const side of shifts){
-      const x=p.x+side*c,z=p.z-side*s
-      if(!free(x,z))continue
-      const outside=paved&&!onFootway(x,z,.12)
-      if(outside&&edge&&side*edge<0)continue
-      // A clear centre inside a row of obstacles can be a dead end.
-      // Require shoulder room and a clear step either side of the sample.
-      const narrow=!free(x+.23*c,z-.23*s)||!free(x-.23*c,z+.23*s)
-      const corner=!free(x+.43*s,z+.43*c)||!free(x-.43*s,z-.43*c)
-      const cost=Math.abs(side)+(outside?1.45:0)+(corner?4:0)+(narrow?3:0)
-      if(cost<best){best=cost;shift=side}
-      if(!narrow&&!corner&&!outside)break
+// Road centrelines meet inside a junction. A pavement journey needs
+// room to stop and turn with a companion before entering that junction.
+// Keep the street length for population density and both sides for crossings.
+function walkingLine(points,paved){
+  const line=path(points),span=line.length
+  function trim(start,sign){
+    if(!paved)return 0
+    const p={}
+    let run=0
+    for(let d=0;d<=Math.min(14,span/3);d+=.4){
+      line.at(start+sign*d,p)
+      run=paved(p.x,p.z,.18)?run+1:0
+      if(run===5)return Math.max(0,d-1.6)
     }
-    p.x+=shift*c;p.z-=shift*s
-    p.bypass=!!edge&&!onFootway(p.x,p.z)
-    // Cache the usable offset on each side. Interpolating these samples
-    // lets walkers ease around a post instead of changing lanes in one frame.
-    if(onFootway)for(let sign=-1;sign<=1;sign+=2){
-      let width=0
-      for(const d of widths){
-        const x=p.x+sign*d*c,z=p.z-sign*d*s
-        if((paved&&!onFootway(x,z,edge*sign<0?.66:.23))||!free(x,z)||!free(x+.16*sign*c,z-.16*sign*s))break
-        width=d
-      }
-      p[sign<0?'left':'right']=width
-    }
-    cache.set(i,p)
-    return p
+    return 0
   }
+  const start=trim(0,1),end=trim(span,-1)
+  return {...line,span,length:span-start-end,at:(d,out)=>line.at(start+d,out)}
+}
+
+// Only the chosen line survives each search. Reuse the scratch rows
+// across all streets when sweeping a new neighbourhood.
+const block=32,margin=8
+const sections=Array.from({length:block+2*margin},()=>Array.from({length:21},()=>({})))
+
+// Solve a continuous walk through successive cross sections. Overlap
+// neighbouring blocks by three metres so a projecting shop or a post
+// affects the approach as well as the step directly beside it.
+export function pavement(points,free,onFootway,kerb){
+  const route=walkingLine(points,onFootway),cache=new Map()
+  const count=Math.ceil(route.length/.4),stride=route.length/count
+  function point(i){
+    if(cache.has(i))return cache.get(i)
+    const start=i-i%block,end=Math.min(count,start+block-1)
+    const first=Math.max(0,start-margin),last=Math.min(count,end+margin)
+    let previous,best
+    for(let j=first;j<=last;j++){
+      const p=route.at(j*stride),c=Math.cos(p.heading),s=Math.sin(p.heading)
+      const paved=onFootway?.(p.x,p.z),edge=paved&&kerb(p.x,p.z,s,c)
+      const row=sections[j-first]
+      for(let k=-10;k<=10;k++){
+        const offset=k*.22,x=p.x+c*offset,z=p.z-s*offset
+        const open=free(x,z),flag=open&&onFootway?.(x,z,.15)
+        const cost=!open?1000:paved&&!flag?(edge&&edge*k<0?50:5):0
+        const q=row[k+10]
+        q.x=x;q.z=z;q.heading=p.heading;q.open=open;q.flag=flag
+        q.cost=cost+.07*k*k
+      }
+      best=null
+      for(let k=0;k<row.length;k++){
+        const q=row[k]
+        if(!row[k-1]?.open||!row[k+1]?.open)q.cost+=8
+        if(previous){
+          let min=Infinity
+          for(let l=Math.max(0,k-3);l<=Math.min(row.length-1,k+3);l++){
+            const r=previous[l],d=(q.x-r.x)**2+(q.z-r.z)**2
+            const cost=r.cost+12*d
+            if(cost<min){min=cost;q.prev=r}
+          }
+          q.cost+=min
+        }
+        if(!best||q.cost<best.cost)best=q
+      }
+      previous=row
+    }
+    for(let j=last;j>=start;j--){
+      const row=sections[j-first],q=best
+      best=q.prev
+      if(j>end)continue
+      const k=row.indexOf(q)
+      const p={x:q.x,z:q.z,heading:q.heading}
+      if(onFootway){
+        p.bypass=!q.flag&&!!kerb(row[10].x,row[10].z,Math.sin(q.heading),Math.cos(q.heading))
+        for(const sign of [-1,1]){
+          let steps=0
+          while(steps<6){
+            const r=row[k+sign*(steps+1)]
+            if(!r?.open||q.flag&&!r.flag)break
+            steps++
+          }
+          p[sign<0?'left':'right']=Math.max(0,steps*.22-.15)
+        }
+      }
+      cache.set(j,p)
+    }
+    return cache.get(i)
+  }
+  route.guide=route.at
   return {...route,onFootway,free,at(d,eye,out={},skip){
     // The same point can move between surveyed and unsurveyed paths.
     out.left=out.right=out.bypass=undefined

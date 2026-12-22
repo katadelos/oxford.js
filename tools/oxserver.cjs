@@ -23,7 +23,7 @@ function stale(state){
 
 // Re-import movement together so cars and pedestrians share the same
 // route helpers. Keep the surveyed roads, door registry and terrain alive.
-const movement=file=>/^src\/activity\/(life|routes|visits|passing|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
+const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
 
 async function load(kind,force=[]){
   const old=pages.get(kind)

@@ -137,14 +137,19 @@ function pose(clip,phase){
   const waiting=clip===rig.waiting,driving=clip===rig.driving||waiting
   const sitting=clip===rig.seated||driving,turning=clip===rig.turn
   const effort=turning?.42:length/.68,slow=clip===rig.elder
-  const sway=sin(cycle)*effort,reach=cos(cycle)*effort
+  const ease=clip===rig.amble?.78:1
+  const sway=sin(cycle)*effort,reach=cos(cycle)*effort*ease
+  const rest=clip===rig.idle||clip===rig.talk
+  const weight=rest?.025*sin(cycle):0
   // Leave a little flexion in the supporting knee even at mid-stance.
   // Longer strides need more vertical travel to reach the next heel.
   const drop=max(.012,.123*length*length-.018)
   const lift=sitting?-.363:effort?-.009-drop*cos(cycle+.15)**2:.003*sin(cycle)
-  const hip=out[rig.pelvis]=shift(-.024*sway,lift,0)
+  const hip=out[rig.pelvis]=shift(weight-.024*sway,lift,0)
     .multiply(pivot(0,.86,0,0,.096*reach,-.025*sway))
   let lean=slow?.134:clip===rig.brisk?.097:.062,twist=-.095*reach,roll=-.022*sway
+  if(rest){roll+=weight*.83;twist+=.045*cos(cycle)}
+  if(clip===rig.amble)lean=.024
   let bounce=0,scan=0
   if(working){
     const tending=clip===rig.tend,watch=clip===rig.observe
@@ -173,7 +178,7 @@ function pose(clip,phase){
     roll=.023*cos(cycle)
     bounce=.004*sin(cycle*2)
   }
-  const spine=out[rig.chest]=shift(-.026*sway,lift+bounce,-.005)
+  const spine=out[rig.chest]=shift(weight-.026*sway,lift+bounce,-.005)
     .multiply(pivot(0,.96,0,lean,twist,roll))
   // The neck takes up part of the vertical travel and shoulder twist.
   const nod=.021*sin(2*cycle-.72)*effort
@@ -200,6 +205,14 @@ function pose(clip,phase){
     const depth=point.clone().applyMatrix4(out[rig.thigh+i]).z-point.applyMatrix4(hip).z
     out[rig.coat+i]=sitting?hip.clone().multiply(pivot(0,.92,.145,-1.25)):
       shift(0,.12*max(0,depth),max(0,depth)).multiply(hip)
+    if(!i&&(clip===rig.salute||clip===rig.gather)){
+      // Reach the left hand to the brim or gather the folds by the knee.
+      // Keep the other hand available for a bag or umbrella.
+      const hand=clip===rig.salute?new T.Vector3(-.116,1.64+.043*sin(phase*PI)**2,.114):
+        new T.Vector3(-.205,.747,.16)
+      reachHand(out,i,spine,hand.applyMatrix4(spine),{curl:.43})
+      continue
+    }
     if(working||carrying){
       workHand(out,i,spine,cycle,clip)
       continue
@@ -213,7 +226,7 @@ function pose(clip,phase){
     // The forward leg is accompanied by the opposite arm. Flex the
     // elbow independently and let the forearm lag the shoulder.
     const gesture=clip===rig.talk&&i===0?.5-.45*cos(cycle):0
-    const arm=.089+.046*effort-side*.337*cos(cycle-.24)*effort-.072*gesture
+    const arm=.089+.046*effort-side*.337*cos(cycle-.24)*effort*ease-.072*gesture
     out[rig.upperArm+i]=spine.clone().multiply(pivot(side*.18,1.334,0,arm,0,side*(.008+.023*effort)))
     out[rig.forearm+i]=out[rig.upperArm+i].clone().multiply(
       pivot(side*.23,1.035,0,-.144+.108*side*cos(cycle-.56)*effort-.84*gesture))
@@ -237,7 +250,7 @@ function pose(clip,phase){
   out[rig.caseHand]=out[rig.caseArm]
   const grip=new T.Vector3(.229,.677,.1).applyMatrix4(out[rig.caseHand])
   out[rig.bag]=shift(grip.x-.229,grip.y-.677,grip.z-.1)
-  out[rig.rainArm]=spine.clone().multiply(pivot(.19,1.334,0,-.18))
+  out[rig.rainArm]=spine.clone().multiply(pivot(.19,1.334,0,clip===rig.adjust?-.36:-.18))
   out[rig.rainHand]=out[rig.rainArm].clone().multiply(pivot(.23,1.035,0,-.87))
   const hand=new T.Vector3(.23,.704,.11).applyMatrix4(out[rig.rainHand])
   out[rig.parasol]=shift(hand.x-.23,hand.y-.704,hand.z-.11)

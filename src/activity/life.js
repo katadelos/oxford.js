@@ -8,6 +8,10 @@ import {punts} from './punts.js'
 import {taunt} from './taunt.js'
 import {quads} from './quads.js'
 import {passages,cattleWalks} from './passages.js'
+import {footmesh} from './footmesh.js'
+import {encounters,rendezvous,meetingStep} from './encounters.js'
+import {errands,routine,stationFlow} from './errands.js'
+import {anticipate,stride,rememberStride,distantWalkers} from './steering.js'
 import {passing} from './passing.js'
 import {buildingDoors} from './doors.js'
 import {visits} from './visits.js'
@@ -25,7 +29,7 @@ import {crossStreets} from '../survey/stCrossSurvey.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {bridge,bridgeLength} from '../survey/botanicSurvey.js'
-import {radcliffeRoads} from '../survey/radcliffeSurvey.js'
+import {catteWalk,radcliffeRoads} from '../survey/radcliffeSurvey.js'
 import {banburyNorth} from '../survey/manorRoads.js'
 import {banburyExtension,lonsdale,portland} from '../survey/summertown.js'
 import {woodstockNorth} from '../districts/north/summertownWest.js'
@@ -34,7 +38,7 @@ import {gilesRoads} from '../survey/gilesSurvey.js'
 import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
-import {stationDrive} from '../survey/canalSurvey.js'
+import {botleyWalk,stationDrive} from '../survey/canalSurvey.js'
 import {world,angle,aldatesLine,broad,newWalk,aldatesWalk} from '../survey/southRoads.js'
 import {streets as surveyedStreets} from '../survey/plan.js'
 import {crossingRoad,lane,path,pavement,journey,roundPoints,streetJourneys} from './routes.js'
@@ -42,7 +46,8 @@ import * as THREE from 'three'
 
 // Figures face +z in local space. Each shape is a single draw across the district.
 export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,localWindrush=false,doors=buildingDoors(s)) {
-  const destinations=visits(free,elevation)
+  const mesh=footmesh(streetClear,onFootway,elevation),cruise=distantWalkers()
+  const destinations=visits(free,elevation,air)
   function addDoors(builder){destinations.add(buildingDoors(builder))}
   destinations.add(doors)
   const group=new THREE.Group()
@@ -60,7 +65,9 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     const offset=route?(place>=.5?run+.8+wait:0)+.4+(place*2%1)*run:0
     const umbrella=route&&!market&&!casework&&(seed>>14&3)!==0
     const slot=party?id-party.id:0
-    people.push({...actor,x,z,heading,route,pace,wait,offset,market,umbrella:umbrella&&!slot,casework,
+    const child=party&&slot===party.size-1&&!scholar&&party.id%5===2
+    if(child){actor.scale*=.77;actor.build*=.94}
+    people.push({...actor,x,z,heading,route,pace,wait,offset,market,vendor,child,umbrella:umbrella&&!slot,casework:casework&&!child,
       party,slot,delay:0,speed:1,target:1,yielding:false,talking:!route})
   }
   function inMarket(x,z,heading,vendor=false){
@@ -72,24 +79,29 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     populate([lane(line,offset),lane(line,-offset)],count,false,offset>=.5)
   }
   const walked=new Set()
+  let trips,dispatch
   function streetWalkers([line],count){
     walked.add(line)
     const sides=footways.get(line)
-    for(const paths of sides)populate(paths,count/paths.length,true,true)
+    for(const paths of sides)populate(paths,count/paths.length,true,true,'street')
     sharedWalks(sides,count)
   }
   function sharedWalks(sides,count){
-    for(const points of streetJourneys(sides,count,carts.walkable,onFootway)){
+    for(const {points,across} of streetJourneys(sides,count,carts.walkable,onFootway)){
       const route=pavement(points,free,onFootway,kerb)
+      route.roadPreferred=!across
       const place=(people.length*.75487766)%1
       person(...points[0],0,false,route,place)
     }
   }
-  function populate(paths,count,paved,groups,market=false){
+  function populate(paths,count,paved,groups,kind){
+    const market=kind==='shopping'
     for(const [index,points] of paths.entries()){
       const route=pavement(points,free,paved?onFootway:undefined,kerb)
-      if(route.length<9)continue
-      const n=Math.max(1,Math.round(route.length*count/24))
+      route.street=kind==='street'
+      if(route.span<9)continue
+      if(kind)trips.add(route,points,kind)
+      const n=Math.max(1,Math.round(route.span*count/24))
       const spread=(index+.5)/paths.length-.5
       let reverse=people.length%2===1
       for(let j=0;j<n;){
@@ -130,12 +142,14 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     walkers([bridge(0,0),bridge(bridgeLength,0)],6.14,3)
     for(const road of plainStreets)streetWalkers(road,2)
     // Catte Street, Brasenose Lane and the two ways through Old Schools.
-    walkers(radcliffeRoads[0][0],4.14,3)
+    const catte=radcliffeRoads[0][0]
+    const west=lane(catte,-4.14).slice(0,catte.findIndex(([,b])=>b>=117))
+    populate([lane(catte,4.14),[...west,...lane(catteWalk,0)]],3,true,true)
     walkers(radcliffeRoads[3][0],1.29,2)
     walkers(radcliffeRoads[12][0],.53,2)
     walkers(radcliffeRoads[13][0],.66,2)
     walkers([[558.44,129.64],[565.72,157.33],[573.12,184.77]],.52,1)
-    walkers([[601.15,122.51],[608.73,151.7],[617.07,179.56]],1.69,1)
+    walkers(catte.slice(-5),1.69,1)
     // Along the open strips of both GWR platforms, inside the coping.
     for(const u of [-8.56,8.56]){
       const line=[32,178].map(v=>[-571.6+(u+.196*v)/Math.hypot(1,.196),(v-.196*u)/Math.hypot(1,.196)])
@@ -143,14 +157,16 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       for(let i=0;i<10;i++)person(...world(...line[0]),0,false,route,(i+.27)/10)
     }
     // The forecourt, Osney pavements, gravel walks and village lanes.
-    walkers(stationDrive,3.9,2)
+    populate([lane(stationDrive,3.9),lane(stationDrive,-3.9)],2,false,true,'station')
     streetWalkers(thomasRoads[4],2)
     walkers(castleRoads[0][0],6.36,2)
     streetWalkers(castleRoads[1],2)
     streetWalkers(marketRoads[10],1)
     for(const road of squareStreets)streetWalkers(road,1)
     for(const road of castleRoads.slice(-2))streetWalkers(road,2)
-    walkers([[-559,258.45],[-535,255.35],[-505,254.2],[-465,254.1]],.44,2)
+    // The retaining wall is less than a metre south of the walk at
+    // the station. Use the surveyed bend, leaving room to pass in file.
+    walkers([[-559,258.45],...botleyWalk.slice(0,-1)],.24,2)
     for(const road of estateStreets)streetWalkers(road,.55)
     for(const road of [bridgeStreet,eastStreet,westStreet])streetWalkers(road,.94)
     // Keep the narrow F.B. single file.
@@ -170,7 +186,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       const [kerb,width]=aldatesWalk(z,side)
       return side*(kerb+.17+Math.min(1.4,width/2))
     }))
-    populate(walks,2,true,true)
+    populate(walks,2,true,true,'street')
     sharedWalks(walks.map(walk=>[walk]),2)
     for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
     walkers([[20,2259],[3,2278]],1.2,1)
@@ -187,9 +203,9 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     for(const [a,b,heading] of [[-8.3,72,1.4],[-9.2,71.3,.32],[5,81,3.02],
       [43,82,.12],[55,83,.12],[54,82.7,1.65]])
       person(...world(a,b),heading-angle,false,null,0,true)
-    populate(cattleWalks(),.74,false,false,true)
-    populate(passages(),.84,true,false,true)
-    populate(quads(),.72,true,false)
+    populate(cattleWalks(),.74,false,false,'shopping')
+    populate(passages(),.84,true,false,'shopping')
+    populate(quads(),.72,true,false,'college')
     streetWalkers(banburyNorth,.5)
     streetWalkers(banburyExtension,.86)
     streetWalkers(woodstockNorth,.45)
@@ -244,7 +260,8 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
   }
   // The railway advances even when people are outside the camera's
   // spatial cell. Keep only distances and speeds live at that range.
-  function advanceCrossingWalkers(dt){
+  function advanceCrossingWalkers(dt,clock){
+    dispatch?.(clock,time)
     for(const walk of gateWalks){
       const {gate,walkers,stops,span,length}=walk
       const inside=p=>stops.some(s=>p.progress>s&&p.progress<s+span)
@@ -278,7 +295,44 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
   let streets,passengers
   function population(withOxford){
     people.length=0
-    if(withOxford)oxfordWalkers()
+    if(withOxford){
+      trips=errands(mesh,free,onFootway,kerb)
+      oxfordWalkers()
+      trips.assign(people)
+      trips=null
+      // Station hotel on the north side of Park End Street. Alternate
+      // the short forecourt walk and the longer trip east to Rewley Road.
+      const parkEnd=footways.get(thomasRoads[4][0])[1][0].slice().reverse()
+      const [hx,hz]=world(-320,239.5)
+      const hotel=parkEnd.findIndex(([x,z])=>(x-hx)**2+(z-hz)**2<6**2)
+      const arrivals=[]
+      for(const side of [-1,1]){
+        const points=lane(stationDrive.slice(0,9),side*3.9).reverse()
+        if(side<0&&hotel>0)points.push(...parkEnd.slice(0,hotel+1))
+        const route=pavement(points,free,onFootway,kerb)
+        for(let i=0;i<6;i++){
+          person(...points[0],0,false,route)
+          const p=people.at(-1)
+          p.purpose='arrival'
+          p.duration=2*((route.length-2)/p.pace+.8+p.wait)
+          arrivals.push(p)
+        }
+      }
+      dispatch=stationFlow(arrivals)
+      // Linger just inside the surveyed lodges, leaving the gate walk open.
+      const gates=quads()
+      for(const i of [3,4,5,6,7]){
+        const gate=gates[i],at=path(gate).at(7)
+        for(const side of [-1.24,1.24]){
+          const x=at.x+side*Math.cos(at.heading),z=at.z-side*Math.sin(at.heading)
+          if(!streetClear(x,z)||!streetClear(x+.24,z)||!streetClear(x-.24,z))continue
+          person(x,z,at.heading+Math.PI+Math.sign(side)*.6)
+          const p=people.at(-1)
+          p.porter=true;p.talking=false
+          break
+        }
+      }
+    }
     crossingWalkers()
     // Journey uses absolute time. A walker can be skipped for the entire
     // length of a distant route, including two metres of kerb correction.
@@ -299,7 +353,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
   const pedestrians=crowd(group,elevation,shade,air)
   const carts=traffic(batches,elevation,pedestrians,streetClear,onFootway,localWindrush)
   population(!localWindrush)
-  const passes=passing(kerb,onFootway,free,carts)
+  const passes=passing(kerb,onFootway,free,carts,air,elevation)
   const small={geometry:new THREE.SphereGeometry(1,6,4)}
   batches[0].small=small
   batches.push(small)
@@ -377,7 +431,8 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     }
     // Rotate the pair into file without collapsing the spacing mid-turn.
     const angle=.46+g.file*1.11
-    const side=(p.slot===0?-1:p.slot===1?1:0)*.49*Math.cos(angle)
+    const wander=p.child?.19*(1-g.file)*Math.sin(time*1.43+p.phase):0
+    const side=(p.slot===0?-1:p.slot===1?1:0)*.49*Math.cos(angle)+wander
     const along=p.slot===0?.49*Math.sin(angle)+.45*g.file:p.slot===1?-.22*(1-g.file):-1.14+.15*g.file
     const distance=clamp(state.distance+along,0,p.route.length)
     const at=p.route.at(distance,eye,companionPoint)
@@ -428,7 +483,16 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         if(p.party)p.party.squeeze=time+.8
       }
     }
-    p.look=damp(p.look??0,turn,6,dt)
+    if(p.focused&&p.route&&!p.visit){
+      anticipate(p,near,first,time,roomFor,air.wetness.value)
+      if(!air.wetness.value)rendezvous(p,near,first,time,mesh,carts)
+      encounters(p,near,first,time,dt,lead,air,carts.quiet)
+      if(p.waitFor){
+        if(p.waitFor.meeting&&!p.waitFor.meeting.returning&&time<p.chatUntil)p.target=0
+        else p.waitFor=null
+      }
+    }
+    p.look=damp(p.look??0,turn+(p.focused?p.attention??0:0),6,dt)
     if(!p.route||p.visit)return
     passes.update(p,time)
     for(let j=first;j<near.length;j++){
@@ -490,6 +554,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       const shift=direction*space*(1-smoothstep(Math.abs(ahead),.92,3.6))
       if(Math.abs(shift)>Math.abs(side))side=shift
     }
+    if(p.focused&&Math.abs(side)<Math.abs(p.foresee))side=p.foresee
     if(p.passing)side=p.passing.shift
     if(!p.onPaving)side=carts.sidestep(p)||side
     if(flyer){
@@ -504,7 +569,11 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
           lead.target=Math.min(lead.target,smoothstep(ahead,2.3,3.35))
       }else p.passSide=null
     }else p.passSide=null
-    p.shift=damp(p.shift??0,side,5,dt)
+    // Turn onto a passing line over several strides, including the
+    // return to the pavement once the other walker is behind.
+    const rate=dt*Math.min(1.05,.8*lead.pace)
+    p.shift??=0
+    p.shift+=clamp((side-p.shift)*(1-Math.exp(-4*dt)),-rate,rate)
     // Use the available margin instead of flipping the avoidance vector
     // when a proposed step would land in a shop or over the kerb.
     for(let d=p.shift;Math.abs(d)>.012;d*=.5){
@@ -527,10 +596,98 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     return false
   }
   const detours=[.48,-.48,.98,-.98,1.48,-1.48]
+  // A waiting horse can cover the next route point while its driver
+  // waits for this very walker. Search from the actual feet, including
+  // steps sideways or back, for a way to rejoin beyond the obstruction.
+  function wayRound(p,near){
+    const {baseX:x,baseZ:z,sin:s,cos:c}=p
+    const others=near.filter(q=>q!==p&&Math.abs(q.y-p.y)<.6&&
+      (q.baseX-x)**2+(q.baseZ-z)**2<36)
+    const reach=p.blockedAttempts>1?15:10
+    const root={x,z,i:0,j:0,cost:0,height:elevation(x,z)}
+    const queue=[root],cells=new Map([[0,root]])
+    let best,score=Infinity
+    for(let n=0;n<queue.length;n++){
+      const from=queue[n]
+      for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+        const i=from.i+u,j=from.j+v,key=i*32+j
+        if(i< -reach/2||i>reach||Math.abs(j)>reach)continue
+        const travel=from.cost+(u&&v?1.41:1)
+        if(cells.has(key)){
+          const q=cells.get(key)
+          if(q&&Math.abs(from.height-q.height)<=.24&&travel+q.penalty<q.cost){
+            q.cost=travel+q.penalty;q.from=from
+            queue.push(q)
+          }
+          continue
+        }
+        cells.set(key,null)
+        const a=x+.32*(i*s+j*c),b=z+.32*(i*c-j*s)
+        if(!free(a,b)||!carts.clear(a,b,0))continue
+        const height=elevation(a,b)
+        if(Math.abs(height-from.height)>.24)continue
+        if(others.some(q=>(q.baseX-a)**2+(q.baseZ-b)**2<.7**2))continue
+        const paved=onFootway(a,b,.1)
+        const penalty=p.onPaving&&!paved?1:0,cost=travel+penalty
+        const next={x:a,z:b,i,j,from,cost,penalty,height}
+        cells.set(key,next)
+        queue.push(next)
+      }
+    }
+    for(const q of cells.values()){
+      if(!q)continue
+      // If the horse spans the entire way ahead, first clear its path.
+      const retreat=q.i<4
+      if(retreat&&(Math.abs(q.j)<4||!onFootway(q.x,q.z,.1)&&reach===10))continue
+      const side=(q.x-p.goalX)*c-(q.z-p.goalZ)*s
+      let reunion=0
+      if(p.party)for(const peer of others)if(peer.party===p.party)
+        reunion+=Math.max(0,Math.hypot(q.x-peer.baseX,q.z-peer.baseZ)-1.7)
+      const rank=q.cost-2*q.i+2*Math.abs(side)+2*reunion+(retreat?25:onFootway(q.x,q.z,.1)?0:3)
+      if(rank<score){score=rank;best=q}
+    }
+    if(!best)return
+    const steps=[]
+    for(let q=best;q.from;q=q.from)steps.push(q)
+    return steps
+  }
+  function rejoin(p,near){
+    if(!p.tracked||p.motion<.1||p.speaking||time<p.browseUntil||p.anchorX===undefined||(p.baseX-p.anchorX)**2+(p.baseZ-p.anchorZ)**2>.65**2){
+      p.anchorX=p.baseX;p.anchorZ=p.baseZ;p.since=time;p.blockedAttempts=0
+      if(!p.tracked||p.motion<.1||p.speaking||time<p.browseUntil)p.steps=null
+    }
+    if(!p.steps&&time-p.since>2.5){
+      p.blockedAttempts=(p.blockedAttempts??0)+1
+      p.since=time
+      p.steps=wayRound(p,near)
+      if(p.steps)p.until=time+5
+    }
+    if(!p.steps)return false
+    const q=p.steps.at(-1)
+    if(!q||time>p.until||!carts.clear(q.x,q.z,0)){
+      p.steps=null
+      return false
+    }
+    const paving=p.onPaving
+    p.onPaving=false
+    if(!move(p,q.x,q.z)){p.steps=null;p.onPaving=paving;return false}
+    p.onPaving=onFootway(p.x,p.z,.1)
+    if((p.x-q.x)**2+(p.z-q.z)**2<.09**2)p.steps.pop()
+    return true
+  }
   function separate(near,dt){
     for(const p of near)if(p.route&&!p.visit){
+      if(p.meeting)meetingStep(p,time)
       p.goalX=p.x;p.goalZ=p.z
-      p.limit=p.tracked?dt*(leader(p).pace+.55):Infinity
+      const lead=leader(p)
+      const spread=p.slot&&lead.tracked?Math.hypot(p.baseX-lead.baseX,p.baseZ-lead.baseZ):0
+      const catchUp=smoothstep(spread,1.9,3.15)
+      if(catchUp&&lead.onPaving&&p.onPaving){
+        lead.target=Math.min(lead.target,1-.68*catchUp)
+        p.party.squeeze=time+.75
+      }
+      p.limit=p.tracked?dt*(p.meeting?p.pace:lead.pace+.55+.37*catchUp):Infinity
+      if(!p.meeting&&rejoin(p,near))continue
       if(!p.tracked||!p.onPaving&&leader(p).speed<.45){
         const gap=carts.besideTeam(p)
         if(gap&&move(p,...gap))continue
@@ -559,6 +716,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         }
       }
     }
+    for(const p of near)if(p.route&&!p.visit)stride(p,dt,move)
     // A few local constraint passes propagate stops down a queue. Choose
     // the same yielding party even when two people trade places in x.
     for(let iteration=0;iteration<3;iteration++)for(let i=1;i<near.length;i++){
@@ -590,10 +748,13 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     for(const p of near)if(p.route&&!p.visit){
       const lead=leader(p)
       const lag=(p.goalX-p.x)*p.sin+(p.goalZ-p.z)*p.cos
+      if(p.steps&&lag<0)lead.target=1
+      if(p.meeting||p.waitFor)lead.target=0
       if(lag>.16){
         const slack=followingInFile(p)?1.35:0
         lead.target=Math.min(lead.target,1-smoothstep(lag-slack,.16,.65))
       }
+      rememberStride(p,dt)
       p.lastX=p.x;p.lastZ=p.z;p.lastFrame=frame
     }
   }
@@ -657,8 +818,10 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     for(let i=0;eye.y<=260&&i<nearby.length;i++){
       const p=people[nearby[i]]
       if(!p.slot)partyState=null
+      if(p.purpose==='arrival'&&(p.release===undefined||time<p.release||time-p.delay>=p.release+p.duration))continue
       const lead=leader(p)
       if(refresh){
+        routine(p,air.daypart.value)
         if(p.progress===undefined&&night&&(p.market?p.id%5!==0:p.route&&lead.id*17%29<12))continue
         if(!p.route&&(p.x-eye.x)**2+(p.z-eye.z)**2>(crowdRadius+8)**2)continue
         candidates.push(p.id)
@@ -673,14 +836,15 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
         if(!state)continue
       }else if(p.slot)state=partyState
       else if(p.route){
-        const target=p.passing&&p.target===1?1+.25/p.pace:p.target
+        const desired=p.passing&&p.target===1?1+.25/p.pace:p.target*(p.urgency??1)
+        const target=time<p.cruiseUntil?Math.min(desired,p.cruise):desired
         if(p.yielding)p.speed=0
         else if(p.speed!==target)p.speed=damp(p.speed,target,target<p.speed?8:3,dt)
         // Queueing slows travel, never the clock for a stopped turn.
         if(p.motion!==0)p.delay+=(1-p.speed)*dt
         p.target=1
-        state=journey(p,time-p.delay,eye,journeyPoint,outsideCrowd??beyondInteraction)
-        if(refresh&&!state&&p.speed===1&&!p.passing&&
+        state=journey(p,time-p.delay-(p.release??0),eye,journeyPoint,outsideCrowd??beyondInteraction)
+        if(refresh&&!state&&Math.abs(p.speed-(p.urgency??1))<.001&&!p.passing&&
           (eye.x-journeyPoint.x)**2+(eye.z-journeyPoint.z)**2>(crowdRadius+10+2*p.pace)**2){
           candidates.pop()
           if(p.party)i+=p.party.size-1
@@ -693,7 +857,12 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       const d2=(eye.x-state.x)**2+(eye.z-state.z)**2
       if(d2>crowdRadius**2)continue
       p.x=state.x;p.z=state.z;p.heading=state.heading
+      if(p.route?.onFootway&&!p.slot&&!p.visit&&d2<52**2){
+        p.along=state.distance
+        p.direction=Math.cos(state.heading-state.tangent)<0?-1:1
+      }
       p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
+      if(p.party&&!p.slot)p.party.speed=p.speed
       p.motion=p.route?lead.pace*state.gait:0
       p.gait=lead.speed*(state.gait??0)
       p.step=(state.phase??0)+p.slot*1.73
@@ -713,15 +882,21 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
       p.distance=eye.distanceTo(bounds.center)
       if(p.distance>crowdRadius)continue
       if(p.progress===undefined&&p.distance<interactionRange){
+        p.focused=p.distance<40
+        if(!p.focused){
+          p.speaking=false;p.socialLook=0;p.friend=null;p.waitFor=null
+        }
         p.tracked=p.lastFrame===frame-1
         p.baseX=p.tracked?p.lastX:p.x
         p.baseZ=p.tracked?p.lastZ:p.z
+        if(p.route&&!p.visit)passes.roadWalk(p,state,time,dt)
         near.push(p)
       }
-      else {p.look=0;p.shift=0;p.passing=null}
+      else {p.look=0;p.shift=0;p.passing=p.meeting=p.waitFor=p.friend=null;p.speaking=false;p.socialLook=0}
       localPeople.push(p)
     }
     if(outsideCrowd){
+      cruise(localPeople,time,interactionRange,leader)
       play(time,eye,view,shade)
       afloat(time,eye,view)
     }
@@ -730,7 +905,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     near.sort(byX)
     let first=0
     for(const p of near){
-      while(p.baseX-near[first].baseX>5)first++
+      while(p.baseX-near[first].baseX>9)first++
       pass(p,eye,walking,near,first,dt)
     }
     separate(near,dt)

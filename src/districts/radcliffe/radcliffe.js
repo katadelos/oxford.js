@@ -9,7 +9,7 @@ import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
-import {lawn,cameraCentre,cameraYaw,schoolsPoint,schoolsAngle} from '../../survey/radcliffeSurvey.js'
+import {catteWalk,lawn,cameraCentre,cameraYaw,schoolsPoint,schoolsAngle} from '../../survey/radcliffeSurvey.js'
 import {radcliffeCamera} from './radcliffeCamera.js'
 import {radcliffeMary} from './radcliffeMary.js'
 import {oldSchools} from '../../university/oldSchools.js'
@@ -175,8 +175,8 @@ function walks(s){
     [[442.9,162.94],[477,152.44],.84],[[477,152.44],[560.21,141.31],.84],
     [[557.5,143.4],[571,191.38],1.15],[[571,191.38],[573.93,208.5],1.01],
     [[552.95,118.72],[596.02,107.84],1.6],
-    [[578.2,207.3],[621.8,199.37],1.65],[[601.9,118.13],[615.1,159.47],1.03],
-    [[615.1,159.47],[625.41,198.37],1.03],[[584.49,254.3],[638.27,239.89],1.71],
+    [[578.2,207.3],[621.8,199.37],1.65],[catteWalk[0],catteWalk[1],1.03],
+    [catteWalk[1],catteWalk[2],1.03],[[584.49,254.3],[638.27,239.89],1.71],
     [[540.21,67.58],[583.49,56.94],1.42],[[584.08,58.47],[596.63,106.84],1.56],
     [schoolsPoint(18.65,-50.5),schoolsPoint(18.65,0),1.84],[schoolsPoint(1.51,-25.25),schoolsPoint(44.5,-25.25),1.94],
     [[602.85,202.9],[604.94,212.45],2.83],[lawn(0,-39.32),lawn(0,-20.8),2.51]

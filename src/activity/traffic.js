@@ -316,6 +316,11 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   // Sweep the vehicle from its tail past the horse, following bends
   // along the actual route. Include the hired cab and allow for a
   // stationary cart pulling away while a walker is outside the kerb.
+  // Enough notice to walk back across the kerb before a team arrives.
+  function quiet(x,z){
+    for(const {body:b} of nearby)if(b&&(b.x-x)**2+(b.z-z)**2<21**2)return false
+    return true
+  }
   function clear(x,z,seconds){
     for(const cart of nearby){
       const b=cart.body
@@ -437,5 +442,5 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       }
     }
   }
-  return {fleet:carts,select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear}
+  return {fleet:carts,select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
 }

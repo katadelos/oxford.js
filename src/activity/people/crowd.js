@@ -79,34 +79,7 @@ export function crowd(group,elevation,shade,air){
     view=camera.matrixWorldInverse.elements
   }
 
-  // Sample after traffic, door visits, party formation and separation have
-  // decided the final position. Never integrate a jump across districts.
-  function track(p){
-    if(p.clip===undefined){
-      const pace=p.party?.pace??p.pace
-      p.clip=p.lady?(pace>1.24?rig.quickDress:rig.dress):pace<.91?rig.elder:pace<1.11?rig.stroll:pace>1.43?rig.brisk:rig.walk
-      p.length=rig.stepLength[p.clip]*p.scale
-    }
-    const dx=p.x-p.poseX,dz=p.z-p.poseZ
-    const distance=hypot(dx,dz)
-    const tracked=p.poseFrame===frame-1&&dt>0&&distance<dt*3.5+.035
-    const yaw=tracked?p.heading-p.poseYaw:0
-    const angle=atan2(sin(yaw),cos(yaw))
-    const turn=abs(angle)
-    if(p.distance<16)p.lead=tracked?damp(p.lead??0,clamp(.14*angle/dt,-.31,.31),7,dt):0
-    const turning=turn>dt*.95&&distance<turn*.34
-    const speed=tracked?distance/dt:p.gait*p.pace
-    p.turning=turning
-    p.rate=turning?turn/(dt*PI):speed/(2*p.length)
-    if(tracked)p.cycle+=p.rate*dt
-    else if(p.poseFrame!==frame-1||distance>.035)p.cycle=p.step/(2*PI)+p.id*.38197
-    const weight=turning?1:smoothstep(speed,.035,.41)
-    p.weight=tracked?damp(p.weight,weight,16,dt):weight
-    if(abs(p.weight-weight)<.01)p.weight=weight
-    p.vx=tracked?dx/dt:0
-    p.vz=tracked?dz/dt:0
-    p.poseFrame=frame;p.poseX=p.x;p.poseZ=p.z;p.poseYaw=p.heading
-  }
+  function track(p){trackStride(p,frame,dt)}
 
   // The railway supplies a live world transform and a separate stride
   // clock in coach coordinates. Train speed never advances a walking clip.
@@ -124,26 +97,15 @@ export function crowd(group,elevation,shade,air){
 
   // Lock the point under each planted sole in world space, then release
   // it during toe-off. Only nearby walkers query the paving underfoot.
-  function foot(p,i,weight){
-    const phase=(p.cycle+.5*i)%1
-    const leg=(i?1:-1)*(rig.hipOffset+(rig.trackOffset-rig.hipOffset)*weight)
-    const along=rig.travel(phase,rig.stepLength[p.clip])*weight
-    const width=p.scale*p.build
-    const x=p.x+width*leg*p.cos+p.scale*along*p.sin
-    const z=p.z+p.scale*along*p.cos-width*leg*p.sin
-    const anchor=p.feet[i],at=12+i*3
-    if(anchor.frame!==frame-1||phase<anchor.phase||phase>rig.toeOff||weight<.45){
-      anchor.x=x;anchor.z=z
-    }
-    anchor.phase=phase;anchor.frame=frame
-    const lock=(1-smoothstep(phase,.5,rig.toeOff))*weight
-    const dx=(anchor.x-x)*lock,dz=(anchor.z-z)*lock
+  function foot(p,i,weight,c,s){
+    const at=12+i*3,width=p.scale*p.build
+    const {phase,x0:x,z0:z,dx,dz}=plantFoot(p,i,weight,c,s,frame)
     const y=clamp(elevation(x+dx,z+dz)-p.y,-.13,.13)
-    values[at]=clamp((dx*p.cos-dz*p.sin)/width,-.105,.105)
+    values[at]=clamp((dx*c-dz*s)/width,-.105,.105)
     values[at+1]=y/p.scale
-    values[at+2]=clamp((dx*p.sin+dz*p.cos)/p.scale,-.105,.105)
+    values[at+2]=clamp((dx*s+dz*c)/p.scale,-.105,.105)
     const contact=(1-.82*weight*sin(PI*smoothstep(phase,rig.toeOff,.98)))*p.scale
-    shade(x+dx+.05*p.sin,p.y+y,z+dz+.05*p.cos,.19*contact,.34*contact,p.heading)
+    shade(x+dx+.05*s,p.y+y,z+dz+.05*c,.19*contact,.34*contact,p.facing)
   }
 
   // Cache the path of an attachment in each baked clip. Props outside
@@ -182,7 +144,8 @@ export function crowd(group,elevation,shade,air){
   }
 
   function pose(p,mounted=false,append){
-    const {x,y,z,heading,distance,sit=0}=p
+    const {x,y,z,distance,sit=0}=p
+    const heading=p.facing??p.heading
     const depth=-view[2]*x-view[6]*(y+.9)-view[10]*z-view[14]
     const height=1.79*p.scale*focal/max(1,depth)
     let level=p.detail??0
@@ -203,7 +166,7 @@ export function crowd(group,elevation,shade,air){
     // Brief glances with a hold between turns. Keep attention on a
     // companion or passing walker, and lead the body around a corner.
     const near=1-smoothstep(distance,9,16)
-    let look=(p.look??0)+glance
+    let look=(p.look??0)+glance+(p.socialLook??0)
     values[18]=values[19]=0
     if(near){
       const scan=now*(.88+.036*(p.id%9))+p.phase
@@ -214,7 +177,7 @@ export function crowd(group,elevation,shade,air){
       values[19]=near*(.028*sin(.72*scan)-.078*look)
     }
     const rain=air.wetness.value&&p.umbrella
-    const talking=!sit&&(p.talking||chat>.1)
+    const talking=!sit&&(p.talking||p.speaking||chat>.1)
     const rest=p.rest??(sit?rig.seated:talking?rig.talk:rig.idle)
     const clip=p.turning?rig.turn:p.clip??rest
     const weight=!mounted&&sit?1-sit:p.weight??0
@@ -223,19 +186,33 @@ export function crowd(group,elevation,shade,air){
     values[2]=weight
     values[3]=p.style
     const grounded=!mounted&&!p.passenger
-    values[4]=grounded&&!flat?(p.vx*p.cos-p.vz*p.sin)/width:0
-    values[5]=grounded&&!flat?(p.vz*p.cos+p.vx*p.sin)/p.scale:0
+    const c=grounded?cos(heading):0,s=grounded?sin(heading):0
+    values[4]=grounded&&!flat?(p.vx*c-p.vz*s)/width:0
+    values[5]=grounded&&!flat?(p.vz*c+p.vx*s)/p.scale:0
     values[6]=grounded?p.rate:0
     values[7]=clamp(look,-.92,.92)
     values[8]=rain?2:p.casework?1:0
     values[9]=rest*rows+((p.restCycle??beat*.295)%1)*rig.samples
     values[10]=talking?.72*chat*smoothstep(sin(beat*1.39),.37,.99):0
+    if(near&&p.route&&!p.visit&&!sit){
+      const hello=time-p.hello,adjust=(now+p.phase)%17
+      if(hello>=0&&hello<1.6&&!p.lady&&!p.child&&!rain){
+        values[9]=rig.salute*rows+hello/1.6*rig.samples
+        values[10]=smoothstep(hello,0,.53)*(1-smoothstep(hello,1.03,1.6))
+      }else if(p.lady&&time<p.gatherUntil){
+        values[9]=rig.gather*rows
+        values[10]=smoothstep(time-p.gatherStart,0,.34)*smoothstep(p.gatherUntil-time,0,.38)
+      }else if(rain&&adjust<1.9){
+        values[9]=rig.adjust*rows
+        values[10]=smoothstep(adjust,0,.7)*(1-smoothstep(adjust,1.2,1.9))
+      }
+    }
     values[11]=sit
     if(grounded&&distance<60)shade(x,y,z,.49,.65,heading)
     if(grounded&&distance<12){
       p.feet??=[{},{}]
-      foot(p,0,p.turning?0:weight)
-      foot(p,1,p.turning?0:weight)
+      foot(p,0,p.turning?0:weight,c,s)
+      foot(p,1,p.turning?0:weight,c,s)
     }else values.fill(0,12,18)
 
     const draw=append??figures[+p.lady][level]
@@ -259,4 +236,68 @@ export function crowd(group,elevation,shade,air){
     for(const b of all)b.finish(reuse)
   }
   return {begin,track,pose,passenger,seated,attachment,casters,transport,finish,patron}
+}
+
+// Sample after traffic, door visits, party formation and separation have
+// decided the final position. Never integrate a jump across districts.
+export function trackStride(p,frame,dt){
+  if(p.clip===undefined){
+    const pace=p.party?.pace??p.pace
+    p.clip=p.lady?(pace>1.24?rig.quickDress:rig.dress):pace<.91?rig.elder:pace<1.11?rig.stroll:pace>1.43?rig.brisk:p.id%3?rig.walk:rig.amble
+    p.length=rig.stepLength[p.clip]*p.scale
+  }
+  const dx=p.x-p.poseX,dz=p.z-p.poseZ
+  const distance=hypot(dx,dz)
+  const tracked=p.poseFrame===frame-1&&dt>0&&distance<dt*3.5+.035
+  // Follow the stride through a merge. Keep the route tangent separate
+  // for traffic prediction and damp small corrections from neighbours.
+  let facing=p.heading
+  if(tracked&&p.route&&!p.visit&&distance>.12*dt){
+    const forward=dx*p.sin+dz*p.cos,across=dx*p.cos-dz*p.sin
+    const steer=atan2(across,max(.08*dt,forward))
+    facing+=steer*smoothstep(distance/dt,.12,.58)
+  }
+  if(tracked&&p.focused&&p.route){
+    const angle=facing-p.heading
+    const turn=atan2(sin(angle),cos(angle))
+    const gaze=(p.socialLook??0)*(p.speaking?.73:.045)
+    facing=p.heading+turn+gaze
+  }
+  const delta=tracked?facing-p.poseYaw:0
+  const yaw=clamp(atan2(sin(delta),cos(delta))*(1-Math.exp(-10*dt)),-3.5*dt,3.5*dt)
+  p.facing=tracked?p.poseYaw+yaw:facing
+  const angle=atan2(sin(yaw),cos(yaw))
+  const turn=abs(angle)
+  if(p.distance<16)p.lead=tracked?damp(p.lead??0,clamp(.14*angle/dt,-.31,.31),7,dt):0
+  const turning=turn>dt*.95&&distance<turn*.34
+  const speed=tracked?distance/dt:p.gait*p.pace
+  p.turning=turning
+  p.rate=turning?turn/(dt*PI):speed/(2*p.length)
+  if(tracked)p.cycle+=p.rate*dt
+  else if(p.poseFrame!==frame-1||distance>.035)p.cycle=p.step/(2*PI)+p.id*.38197
+  const weight=turning?1:smoothstep(speed,.035,.41)
+  p.weight=tracked?damp(p.weight,weight,16,dt):weight
+  if(abs(p.weight-weight)<.01)p.weight=weight
+  p.vx=tracked?dx/dt:0
+  p.vz=tracked?dz/dt:0
+  p.poseFrame=frame;p.poseX=p.x;p.poseZ=p.z;p.poseYaw=p.facing
+}
+
+export function plantFoot(p,i,weight,c,s,frame){
+  const phase=(p.cycle+.5*i)%1
+  const leg=(i?1:-1)*(rig.hipOffset+(rig.trackOffset-rig.hipOffset)*weight)
+  const along=rig.travel(phase,rig.stepLength[p.clip])*weight
+  const width=p.scale*p.build
+  const x=p.x+width*leg*c+p.scale*along*s
+  const z=p.z+p.scale*along*c-width*leg*s
+  const anchor=p.feet[i]
+  if(anchor.frame!==frame-1||phase<anchor.phase||phase>rig.toeOff||weight<.45){
+    anchor.x=x;anchor.z=z
+  }
+  anchor.phase=phase;anchor.frame=frame
+  const lock=(1-smoothstep(phase,.5,rig.toeOff))*weight
+  const dx=(anchor.x-x)*lock,dz=(anchor.z-z)*lock
+  anchor.dx=dx;anchor.dz=dz
+  anchor.x0=x;anchor.z0=z
+  return anchor
 }

@@ -301,14 +301,17 @@ The local claim stores a path and registration. `audit`, `iterate` and `fit` use
 
 ```sh
 ./oxford simulate --at -441 250 --seconds 300 --session streets
+./oxford simulate --at 333 323 --time Afternoon --weather Rain --step .05 --session streets
 ./oxford simulate --at -441 250 --seconds 1200 --step .15 --open-roads --session streets
 ```
 
-Use survey metres to centre a stationary observer. Each run starts fresh in daylight. Carriages circulate citywide while nearby pedestrians walk, pass, visit doors and yield. Both sets of results cover the reported radius. The simulation advances level crossing gates but omits train bodies, the player, rendering and character poses. Use `--traffic-only` to omit walkers or `--open-roads` to isolate carriage routing without walkers, paving, walls or gate closures.
+Use survey metres to centre a stationary observer. Each run starts fresh at midday in clear weather. Select a lighting preset with `--time` and clear, rainy or snowy conditions with `--weather Clear|Rain|Snow`. Carriages circulate citywide while nearby pedestrians walk, pass, visit doors and yield. Both sets of results cover the reported radius. The simulation advances the railway timetable and gates and samples walking strides. It omits train bodies, the player, rendering and skeletal animation. Use `--traffic-only` to omit walkers or `--open-roads` to isolate carriage routing without walkers, paving, walls or gate closures.
 
 `moving` counts actors observed travelling at least a metre. `held` counts actors staying within a metre of their last progress point for 15 seconds or longer. `peakHeld` is the largest simultaneous count anywhere in the radius. Check `longest` for locations, start times and durations before treating separate stops as a queue. `yieldTicks` counts walker updates spent yielding to traffic.
 
-Reuse the session to keep the city loaded across movement edits. `update` lists reloaded modules or reports a cached or full scene. `timing` separates loading, population and simulation in milliseconds. The default step is 0.1 seconds. Check close encounters with a shorter step such as `--step .05`.
+`pedestrians.motion` samples nearby walkers within 40 m. It reports the percentages of moving time spent travelling sideways faster than 0.45 m/s and turning faster than 2.8 radians/s, the fraction of planted foot samples beyond the animation correction limit, contacts within 56 cm and companion separation beyond 3 m. Activity counts cover the full reported radius. Greetings and conversations count participants. `roadWalkers` counts people covering at least five uninterrupted metres on a voluntary road walk.
+
+Reuse the session to keep the city loaded across movement edits. `update` lists reloaded modules or reports a cached or full scene. `timing` separates loading, population and simulation in milliseconds. `walkingMs` is the portion spent advancing the local crowd and negotiating with vehicles. The default step is 0.1 seconds. Check close encounters with a shorter step such as `--step .05`.
 
 ### Estimate scene cost
 

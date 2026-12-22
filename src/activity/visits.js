@@ -23,40 +23,86 @@ function approach(door,at,free){
   return path(points)
 }
 
-export function visits(free,elevation){
+export function visits(free,elevation,air){
   const nearby=spatialIndex(5),active=new Set()
   function add(doors){
     for(const door of doors)nearby.add(door,door.x-4,door.z-4,door.x+4,door.z+4)
   }
 
+  // Pick the next call a frontage or two ahead. The door design is a
+  // hint about its use, not a directory of occupants. Keep the booking
+  // private until the visitor actually reaches the threshold.
+  const point={}
+  function plan(p,time){
+    if(p.intent==='lecture'||!p.direction)return
+    const shopping=p.intent==='meal'||p.intent==='shopping'
+    const service=p.intent==='service'||p.intent==='errand'
+    const preferred=shopping?'glazed':service?'boarded':'panelled'
+    const chance=air.night.value?1:shopping?7:service||p.casework?5:2
+    let best=Infinity
+    p.call=null
+    p.planAt=time+3
+    for(let d=1;d<24;d+=4){
+      const along=p.along+p.direction*d
+      if(along<0||along>p.route.length)break
+      p.route.guide(along,point)
+      const s=Math.sin(point.heading)*p.direction,c=Math.cos(point.heading)*p.direction
+      for(const door of nearby.at(point.x,point.z)??[]){
+        if(door===p.lastDoor||door.busy||time<door.nextVisit)continue
+        const dx=door.x-point.x,dz=door.z-point.z
+        const depth=-dx*door.nx-dz*door.nz,ahead=dx*s+dz*c
+        if(depth<.38||depth>3.4||Math.abs(ahead)>2.2||Math.abs(s*door.nx+c*door.nz)>.36||d+ahead<.6)continue
+        const seed=(Math.imul(p.id+1,73856093)^Math.imul(Math.round(door.x*8),19349663)^
+          Math.imul(Math.round(door.z*8),83492791)^(p.trips??0))>>>0
+        if(seed%10>=chance)continue
+        const score=d+ahead+(door.kind===preferred?0:7)
+        if(score<best){
+          best=score
+          p.call={door,seed,shopping,service,dir:p.direction,until:time+6+2*d/p.pace}
+        }
+      }
+    }
+  }
+
   // Reserve the entrance for one visitor. Match the approach and departure
   // to points either side of the door on the walker's own pavement.
   function start(p,time,eye,people,flyer){
-    if(!p.route?.onFootway||!p.onPaving||p.party||p.passing||p.visit||p.gait<.85||
-      p.distance>48||time<p.nextVisit)return
-    for(const d of nearby.at(p.x,p.z)??[]){
-      if(flyer&&(d.x-flyer.x)**2+(d.z-flyer.z)**2<5**2)continue
-      if(d.busy||time<d.nextVisit||Math.abs(d.y-p.y)>.45)continue
-      const dx=d.x-p.x,dz=d.z-p.z
-      if(Math.abs(p.sin*d.nx+p.cos*d.nz)>.23)continue
-      const ahead=dx*p.sin+dz*p.cos
-      if(ahead<.7||ahead>.98)continue
-      // Vary the destination between people and successive trips.
-      const seed=Math.imul(p.id+1,73856093)^Math.imul(Math.round(d.x*8),19349663)^
-        Math.imul(Math.round(d.z*8),83492791)^(p.trips??0)
-      if((seed>>>0)%5>1)continue
-      const resume=time-p.delay+2*ahead/p.pace
-      const end=journey(p,resume,eye)
-      if(end.gait<.95||!p.route.onFootway(end.x,end.z))continue
-      const enter=approach(d,p,free),leave=approach(d,end,free)
-      if(!enter||!leave)continue
-      if(people.some(q=>q!==p&&(q.x-d.x)**2+(q.z-d.z)**2<.8**2))continue
-      d.busy=true
-      p.visit={d,enter,leave,resume,end,step:p.step,elapsed:0,stay:14+(seed>>>8)%37}
-      p.trips=(p.trips??0)+1
-      active.add(p)
-      break
+    p.windowLook=0
+    if(!p.route?.onFootway||!p.onPaving||p.party||p.passing||p.visit||p.friend||p.meeting||
+      p.distance>48||time<p.nextVisit||p.release!==undefined)return
+    if(p.call&&(p.call.dir!==p.direction||time>p.call.until))p.call=null
+    if(!p.call&&!(time<p.planAt))plan(p,time)
+    if(!p.call)return
+    const {door:d,seed,shopping,service}=p.call
+    if(flyer&&(d.x-flyer.x)**2+(d.z-flyer.z)**2<5**2)return
+    if(d.busy||time<d.nextVisit||Math.abs(d.y-p.y)>.45)return
+    const dx=d.x-p.x,dz=d.z-p.z
+    if(Math.abs(p.sin*d.nx+p.cos*d.nz)>.23)return
+    const ahead=dx*p.sin+dz*p.cos
+    if(ahead<.65){p.call=null;return}
+    if(ahead>3.6)return
+    p.windowLook=Math.atan2(dx*p.cos-dz*p.sin,ahead)*.79
+    if(ahead>1.05||p.gait<.72){
+      if(shopping&&ahead<1.9&&!(time<p.nextBrowse)){
+        p.browseUntil=time+1.6+(seed>>>12)%3
+        p.nextBrowse=time+38
+        p.browsed=(p.browsed??0)+1
+      }
+      return
     }
+    const resume=time-p.delay+2*ahead/p.pace
+    const end=journey(p,resume,eye)
+    if(end.gait<.95||!p.route.onFootway(end.x,end.z))return
+    const enter=approach(d,p,free),leave=approach(d,end,free)
+    if(!enter||!leave)return
+    if(people.some(q=>q!==p&&(q.x-d.x)**2+(q.z-d.z)**2<.8**2))return
+    d.busy=true
+    const stay=p.intent==='meal'?90+seed%60:p.casework?10+(seed>>>8)%14:service?50+(seed>>>8)%70:22+(seed>>>8)%44
+    p.visit={d,enter,leave,resume,end,step:p.step,elapsed:0,stay}
+    p.lastDoor=d
+    p.trips=(p.trips??0)+1
+    active.add(p)
+    p.call=null
   }
 
   // Visits keep their own clock, even after the camera leaves the street.
@@ -79,7 +125,7 @@ export function visits(free,elevation){
       if(exiting&&distance<=0){
         d.open(0)
         d.busy=false;d.nextVisit=time+5
-        p.nextVisit=time+35+p.id%45
+        p.nextVisit=time+(p.purpose==='shopping'?9:35)+p.id%27
         p.delay=time-resume
         p.shift=0
         p.visit=null

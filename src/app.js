@@ -1063,7 +1063,7 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   ship.step(seconds)
   const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
   train.step(seconds,onStreet?pos:null)
-  advanceCrossingWalkers(seconds)
+  advanceCrossingWalkers(seconds,train.clock)
   const stop=train.currentStop
   if(stop&&stop!==places[menu.selectedIndex])selectPlace(places.indexOf(stop))
   carts.advance(seconds,onStreet?pos:camera.position,air.uniforms.night.value,onStreet)

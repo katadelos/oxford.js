@@ -39,6 +39,8 @@ def parser():
     p.add_argument("--at", type=float, nargs=2, required=True, metavar=("EAST", "SOUTH"))
     p.add_argument("--seconds", type=float, default=180)
     p.add_argument("--step", type=float, default=.1, help="seconds per update, up to 0.25")
+    p.add_argument("--time", choices=("Morning", "Midday", "Afternoon", "Sunset", "Twilight", "Night"), default="Midday")
+    p.add_argument("--weather", choices=("Clear", "Rain", "Snow"), default="Clear")
     p.add_argument("--traffic-only", action="store_true", help="omit walkers")
     p.add_argument("--open-roads", action="store_true", help="isolate carriage routing without paving, buildings or walkers")
     p.add_argument("--limit", type=int, default=5)

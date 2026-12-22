@@ -85,7 +85,7 @@ export function buildingDoors(s){
     s.add(leaves)
   }
   return result
-  function hinge(move,i,origin,normal,{w,h}){
+  function hinge(move,i,origin,normal,{w,h,color}){
     const angle=Math.atan2(normal.x,normal.z)
     const X=origin.x-normal.z*(w/2-.006),Z=origin.z+normal.x*(w/2-.006)
     let previous
@@ -97,6 +97,6 @@ export function buildingDoors(s){
       previous=t
     }
     open(0)
-    return {x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62,open}
+    return {kind:color.kind,x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62,open}
   }
 }

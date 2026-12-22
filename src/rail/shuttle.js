@@ -250,6 +250,7 @@ export function shuttle(scene,camera,air,audio,elevation){
   }
   step(0,null,true)
   return {step,display,controls,entry,clear,alight,leave,nextTrain,board,available,
+    get clock(){return clock},
     get currentStop(){return aboard?.state.wait?stationAt(aboard.state.leg.stop.name):null},
     get connection(){return aboard?.model.available()&&connection(aboard.service,aboard.state.leg)},
     get itinerary(){

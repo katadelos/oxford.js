@@ -172,9 +172,9 @@ export function plotIndex(){
     return !!(index.cells[i>>3]&(1<<(i&7)))
   }
   let active=slabs
-  function flagAt(x,z,clearance=0){
+  function flagAt(x,z,clearance=0,sin,cos){
     if(index.survey){
-      const table=rectangleAt(index.survey,x,z,clearance)
+      const table=rectangleAt(index.survey,x,z,clearance,sin,cos)
       if(!table)return -1
       active=table.values
       return table.hit
@@ -182,6 +182,7 @@ export function plotIndex(){
     const nearby=flags.get(Math.floor(x/5)*4096+Math.floor(z/5))
     if(nearby)for(let j=0;j<nearby.length;j++){
       const i=nearby[j],dx=x-slabs[i],dz=z-slabs[i+1],c=slabs[i+2],t=slabs[i+3]
+      if(sin!==undefined&&(!slabs[i+6]||Math.abs(t*cos-c*sin)<=.85))continue
       if(Math.abs(dx*c-dz*t)<slabs[i+4]&&Math.abs(dx*t+dz*c)<slabs[i+5]-clearance)return i
     }
     return -1
@@ -192,7 +193,7 @@ export function plotIndex(){
   // Signed offset from the walking line to the carriageway side of
   // the kerb. Reject transverse flags at intersecting streets.
   function kerb(x,z,sin,cos){
-    const i=flagAt(x,z)
+    const i=flagAt(x,z,0,sin,cos)
     if(i<0)return
     const a=active[i],b=active[i+1],c=active[i+2],t=active[i+3],half=active[i+5],k=active[i+6]
     const alignment=t*cos-c*sin
@@ -343,16 +344,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
       const offset=k*(r+.19+w/2)
       return {kerb:k*(r+.095),offset,w}
     }))
-    // Fan out across open forecourts and merge again at narrow returns.
-    // Keep a margin for shoulders and the two directions of travel.
-    if(width&&street!==aldatesTrack)footways.set(line,sides.map(side=>{
-      const lanes=side.some(p=>p.w>5)?[-1,1]:[0]
-      return lanes.map(lane=>side.map(({offset,w},i)=>{
-        const [a,b]=line[i],[dx,dz]=offsets[i]
-        const d=offset+lane*Math.max(0,w/2-1.35)
-        return world(a+dx*d,b+dz*d)
-      }))
-    }))
+    // Lay both sides from the fixed kerb outwards. Keep corresponding
+    // stations on opposite sides for diagonal journeys across the road.
+    const guides=sides.map(side=>side.some(p=>p.w>5)?[-1,1]:[0])
+    const paths=guides.map(lanes=>lanes.map(()=>[]))
+    const walking=width&&street!==aldatesTrack
+    if(walking)footways.set(line,paths)
     for(let i=1;i<line.length;i++){
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
@@ -363,6 +360,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
           Math.max(e.a,e.a+e.da)+e.r+reach>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-reach<=Math.max(a,A)&&
           Math.max(e.b,e.b+e.db)+e.r+reach>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-reach<=Math.max(b,B)&&!near.includes(e))near.push(e)
       }
+      const cuts=[[],[]]
       function strip(offset,y,h,startWidth,col,rail=false,endOffset=offset,endWidth=startWidth,side=0){
         const x=a+offset*offsets[i-1][0],z=b+offset*offsets[i-1][1]
         const dx=A+endOffset*offsets[i][0]-x,dz=B+endOffset*offsets[i][1]-z
@@ -370,18 +368,21 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
         const turn=-angle-Math.atan2(dz,dx),cos=Math.cos(turn),sin=Math.sin(turn)
         for(let j=0;j<count;j++){
           let t=(j+.5)/count
+          // A taper changes depth, never the bearing of the flags.
+          const span=startWidth+t*(endWidth-startWidth)
+          const lateral=side*(.095+span/2)
+          const centreX=x+t*dx-lateral*dz/len,centreZ=z+t*dz+lateral*dx/len
           if(osney&&osneyDeck(a+t*(A-a),b+t*(B-b))!==null)continue
           // Trim the stone at the crossing instead of losing a whole flag.
           // At narrow yard entries the pavement continues past a low kerb.
           let start=-step/2,end=step/2,crossover=false
-          const span=startWidth+t*(endWidth-startWidth)
           if(!rail)for(const e of near){
-            const u=x+t*dx-e.a,v=z+t*dz-e.b
+            const u=centreX-e.a,v=centreZ-e.b
             const f=Math.max(0,Math.min(1,(u*e.da+v*e.db)/e.length2))
             if((u-f*e.da)**2+(v-f*e.db)**2>(e.r*1.2+(step+span)/2)**2)continue
             if(e.r<1.65){crossover=true;continue}
             for(const across of [-span/2,0,span/2]){
-              const X=x+t*dx-across*dz/len,Z=z+t*dz+across*dx/len
+              const X=centreX-across*dz/len,Z=centreZ+across*dx/len
               let lo=start,hi=end
               for(const {u,v,nx,nz} of e.faces){
                 const gap=(X-u)*nx+(Z-v)*nz,slope=(dx*nx+dz*nz)/len
@@ -401,8 +402,10 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
           t+=(start+end)/(2*len)
           const half=(length+(rail?.025:-.013))*.5
           const u=x+t*dx,v=z+t*dz,full=startWidth+t*(endWidth-startWidth)
-          let [X,Z]=world(u,v)
+          const shift=side*(.095+full/2)
+          let [X,Z]=world(u-shift*dz/len,v+shift*dx/len)
           const w=side?limit(X,Z,cos,sin,full,side):full
+          if(walking&&side&&full-w>.08)cuts[side<0?0:1].push({t,w})
           if(w<.05&&!rail)continue
           X+=side*sin*(w-full)/2
           Z+=side*cos*(w-full)/2
@@ -438,7 +441,27 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
         const side=sides[k<0?0:1],from=side[i-1],to=side[i]
         if(!from.w&&!to.w)continue
         strip(from.kerb,.06,.12,.19,'#c6bba4',false,to.kerb)
-        strip(from.offset,.045,.09,from.w,null,false,to.offset,to.w,width?k:0)
+        strip(width?from.kerb:from.offset,.045,.09,from.w,null,false,width?to.kerb:to.offset,to.w,width?k:0)
+      }
+      if(!walking)continue
+      const length=Math.hypot(A-a,B-b)
+      const intervals=cuts.some(side=>side.length)?Math.max(1,Math.ceil(length/2)):1
+      for(let j=i===1?0:1;j<=intervals;j++){
+        const t=j/intervals
+        for(let h=0;h<2;h++){
+          const from=sides[h][i-1],to=sides[h][i],sign=h?1:-1
+          let w=from.w+t*(to.w-from.w)
+          // Blend into and out of the clipped cross section. Missing
+          // stones at side roads are crossings, not frontage constraints.
+          for(const cut of cuts[h])w=Math.min(w,cut.w+.65*Math.abs(t-cut.t)*length)
+          for(const [l,lane] of guides[h].entries()){
+            const d=sign*(.095+w/2)+lane*Math.max(0,w/2-1.35)
+            const u=from.kerb+d,v=to.kerb+d
+            paths[h][l].push(world(
+              (1-t)*(a+offsets[i-1][0]*u)+t*(A+offsets[i][0]*v),
+              (1-t)*(b+offsets[i-1][1]*u)+t*(B+offsets[i][1]*v)))
+          }
+        }
       }
     }
   }

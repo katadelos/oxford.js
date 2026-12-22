@@ -178,9 +178,23 @@ function turningBack(c){
   return Math.sin(heading)*c.body.u+Math.cos(heading)*c.body.v<0
 }
 
+// At a terminus the horse can be broadside to its own queue. Test the
+// axle's incoming track before deciding whether to reverse into that queue.
+function followsBend(lead,rear){
+  const p=lead.body,q=rear.body
+  if(p.u*q.u+p.v*q.v>.75)return false
+  const dx=p.x-q.x,dz=p.z-q.z
+  if(dx*q.u+dz*q.v<3||Math.abs(dx*q.v-dz*q.u)>1.7)return false
+  const prev=track(lead,-6,lead.previous??={})
+  return Math.sin(prev.heading)*q.u+Math.cos(prev.heading)*q.v>.93&&
+    (prev.x-q.x)**2+(prev.z-q.z)**2<4**2
+}
+
 // Compare both drivers on the same axis. In a merge each horse can
 // see the other as being ahead when measured on its own heading.
 function yields(a,b){
+  if(followsBend(a,b))return false
+  if(followsBend(b,a))return true
   if(a.yieldTo===b)return true
   if(b.yieldTo===a)return false
   const p=a.body,q=b.body
@@ -205,7 +219,7 @@ function giveWay(c,other,nearby){
   const along=dx*a.u+dz*a.v
   // A driver backing away has relinquished the crossing. Their actual
   // wheels and horse still block movement until they are clear.
-  if(other.yieldTo===c||along< -4||dx*b.u+dz*b.v>5)return
+  if(other.yieldTo===c||followsBend(c,other)||along< -4||dx*b.u+dz*b.v>5)return
   const p=c.sweep??={},q=other.sweep??={}
   // The tail of a queue must not reserve the junction ahead of its
   // leader. Otherwise a crossing cart can end up waiting for both.
