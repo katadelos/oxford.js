@@ -362,7 +362,7 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
   const plain=new THREE.MeshLambertMaterial(),painted=new THREE.MeshLambertMaterial({vertexColors:true})
   for(const b of batches){
     const count=b.geometry.attributes.color?8:512
-    b.mesh=new THREE.InstancedMesh(b.geometry,b.geometry.attributes.color?painted:plain,count)
+    b.mesh=new THREE.InstancedMesh(b.geometry,b.material??(b.geometry.attributes.color?painted:plain),count)
     b.mesh.count=0
     b.mesh.visible=false
     b.mesh.frustumCulled=false
