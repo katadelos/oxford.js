@@ -1,4 +1,4 @@
-import {profiledStreet} from './streetProfile.js'
+import {profiledStreet,frontagePavement} from './streetProfile.js'
 
 // Malcolm Graham, Oxoniensia XLIV (1979), p.83, and Environment Agency
 // 1 m surface profiles at SP 514 062. The older west pair steps south at
@@ -105,3 +105,22 @@ export const marketRoads=[
   // Crown passage and yard, between 58 and 59 Cornmarket.
   [[[9.55,0],[0,0],[-16.5,0],[-28,-.28],[-43,-1.59],[-65,-3.98]].map(p=>crownGrid(...p)),2.31,true]
 ]
+
+// 1909. Salter's shop thresholds use the retained eastern party line of
+// the High. OS city plate dotted kerbs, interpolated across the lettering
+// and rounded at the tram junction as in the Oxford History postcard.
+export const salterLine=[[-.119,-17.56],[0,-11.96],[1.38,-5.23],[4.02,-2.55],[10.66,-.45],[20.24,0]]
+const [east,south]=marketGrid(portals[0]-2,51.6)
+export const salterBearing=Math.atan2(south-311.2,east-340.1)
+const front=salterLine.map(([x,z])=>{
+  const c=Math.cos(salterBearing),t=Math.sin(salterBearing)
+  return [340.1+(x-3.1)*c-z*t,311.2+(x-3.1)*t+z*c]
+})
+const corner=[front[2],[333.66,308.46]]
+frontagePavement(marketRoads[0],'left',[322.67,293],[333,323],[
+  null,[front[0],[328.03,296.24]],[front[1],[330.97,302.02]],corner
+])
+frontagePavement(marketRoads[2],'left',[333,323],[373,312],[
+  corner,[null,[335.23,311.27]],[front[3],[337.68,312.94]],
+  [null,[341.02,313.21]],[front[4],[347.97,312.01]],[front[5],[357.29,309.64]],null
+])

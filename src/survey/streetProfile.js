@@ -55,3 +55,46 @@ export function drawStreet(g,[line,width,,sections],scale,margin){
   g.fillStyle=g.strokeStyle
   g.fill()
 }
+
+// Replace one side between two survey stations with paired [threshold,
+// kerb] points in street order. An omitted end meets the street profile.
+// Two streets can share the same end pair at a corner.
+export function frontagePavement([line,,,sections],side,from,to,pairs){
+  const first=line.findIndex(([x,z])=>x===from[0]&&z===from[1])
+  const last=line.findIndex(([x,z])=>x===to[0]&&z===to[1])
+  if(!sections||pairs.length<2||first<0||last<=first||!['left','right'].includes(side))throw Error('Invalid pavement run')
+  const offsets=mitres(line),sign=side==='left'?-1:1
+  function join(i){
+    const r=sections[i].width/2
+    return [r+sections[i][side],r].map(d=>line[i].map((v,j)=>v+sign*d*offsets[i][j]))
+  }
+  const points=pairs.slice()
+  if(!points[0])points[0]=join(first)
+  if(!points.at(-1))points[points.length-1]=join(last)
+  // A kerb may turn between two straight shop jambs, or vice versa.
+  // Interpolate the unmarked edge by distance along the traced one.
+  for(const side of [0,1]){
+    let start=0
+    for(let end=1;end<points.length;end++){
+      if(!points[end][side])continue
+      if(end>start+1){
+        const at=[0]
+        for(let i=start+1;i<=end;i++){
+          const [x,z]=points[i-1][1-side],[a,b]=points[i][1-side]
+          at.push(at.at(-1)+Math.hypot(x-a,z-b))
+        }
+        for(let i=start+1;i<end;i++){
+          points[i]=points[i].slice()
+          points[i][side]=points[start][side].map((v,j)=>v+(points[end][side][j]-v)*at[i-start]/at.at(-1))
+        }
+      }
+      start=end
+    }
+  }
+  const run={points,first,last}
+  for(let i=first;i<last;i++){
+    const walks=sections[i].pavements??={}
+    if(walks[side])throw Error('Overlapping pavement runs')
+    walks[side]=run
+  }
+}

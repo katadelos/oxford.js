@@ -4,7 +4,7 @@ import {facingDepth} from '../../core/facade.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
 import {webberDress,marketLunette,marketWalk,crown} from './marketJoinery.js'
 import {salterBank} from './salterBank.js'
-import {marketAngle,marketGrid,portals} from '../../survey/marketSurvey.js'
+import {marketAngle,marketGrid,portals,salterBearing} from '../../survey/marketSurvey.js'
 import {mitre,backElevation,passageFittings,marketRange} from './marketHigh.js'
 import {carfax} from './carfax.js'
 import {site} from '../../core/site.js'
@@ -208,7 +208,7 @@ export function high(only){
   const front=51.6, shoulder=41.8, depth=front-shoulder
   const [first]=portals
   const [a,b]=marketGrid(first-2,front)
-  const bearing=Math.atan2(b-311.2,a-340.1)
+  const bearing=salterBearing
   const yard=site(0,0,340.1,311.2,bearing)
   if(structures)salterBank(yard)
   row({from:[340.1+17.14*Math.cos(bearing),311.2+17.14*Math.sin(bearing)],to:[a,b],plots:gillShops},1)

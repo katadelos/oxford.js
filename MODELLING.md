@@ -57,6 +57,12 @@ Architecture V2 is the measured building and elevation system in [src/architectu
 - `building` records a description. The shell supplies mass and collision. For a custom wall using `skin:true`, reserve [`facingDepth`](src/core/facade.js) in front of the core. A normal `streetRange` already supplies cut front and rear faces. A second facing fills the reveals or flickers.
 - Use a stable building ID and unique elevation IDs. Give openings and parts distinct IDs within each elevation. Preserve IDs through refits so inspection, comparisons and dossiers keep working.
 
+### Lay pavement around a corner
+
+Use [`frontagePavement(street, side, from, to, pairs)`](src/survey/streetProfile.js) when the threshold and kerb follow different bends. Pick two existing stations on a `profiledStreet` and choose `'left'` or `'right'` looking along it. Supply `[threshold, kerb]` pairs in that order along the street, with each point in survey metres. The run replaces the automatic flags and walking line on that side.
+
+Use `null` for an entire first or last pair to meet the street profile. Inside the run, `[null, kerb]` interpolates the threshold along a straight frontage and `[threshold, null]` keeps the kerb straight. At a junction, share one end pair between streets. [Carfax](src/survey/marketSurvey.js) takes its thresholds from the same points as the bank.
+
 ## Diagnose the visible fault
 
 | Reject this result | Repair it here | Check it from |

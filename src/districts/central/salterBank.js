@@ -1,163 +1,181 @@
+import {Color} from 'three'
+import {salterLine} from '../../survey/marketSurvey.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
-import {face,pitch,pi,trim,ash,stone,pane,iron,gilt,sides} from '../../architecture/range.js'
+import {face,pitch,pi,trim,stone,iron,gilt,sides} from '../../architecture/range.js'
+import {runMoulding} from '../../architecture/geometry/moulding.js'
+import {jointedArch} from '../../architecture/masonry/jointedStone.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {archPath} from '../../architecture/profiles.js'
+import {carving} from '../../architecture/ornament/relief.js'
+import {bow,cornice,reliefPanel} from './salterBays.js'
+import {crown,lantern,coping} from './salterGables.js'
 
-// Stephen Salter's two phases, 1901 and 1902–03. The drawing shows the
-// pair of side entrances flanking a single broad banking hall window.
-// The corner remained two shops, only Nos 2–3 were banking rooms in 1909.
+// The High 1–5 and Cornmarket 1, Oxford History. Salter's 1901 bank and
+// 1902–03 shops in 1909, before the bank expanded and added the beehive.
+// Jackson's Oxford Journal 1 Dec 1900 for the hall doors, c.1920 postcard
+// for the two shop blinds. Street View Aug 2024 eTzmsp8xLbZ-De_QBZOW0Q
+// and Jul 2026 qARA86O4zO-7SqgVTOae5Q for the surviving upper work.
 const source='Oxford History, The High 1–5. Jackson’s Oxford Journal, 1 Dec 1900 drawing, c.1920 postcard and 1909 occupiers.'
-const limestone=material('ashlar','#d5c7ae'),lead='#53545a',bronze='#4d7166'
+const limestone=material('ashlar','#cdbc9e'),tile='#805449',lead='#53545a'
 const fitting={kind:'sash',lights:2,rows:4,trim,sill:stone}
+const salter={period:1909,source,base:-.89,eaves:12.36,wall:limestone,storeys:4,
+  inferred:'Splay stations, Feldon carving, rear roof and studio lights, shop fittings.',roof:{kind:'pitched',rise:3.18,cover:tile}}
 
-function bay(model,id,s,w,shop,trade){
-  const lights=model.elevation(id+'-bay',face(s,0,.345),{width:w-.34,base:4.475,top:10.385,wall:stone})
-  for(const y of [4.36,7.41,10.72,11.13])s.box(0,y,.23,w,.19,.65,trim)
-  for(const [j,y] of [5.76,9.1].entries()){
-    s.box(0,y,.14,w-.34,2.57,.41,stone)
-    lights.opening({...fitting,id:'fan-'+j,kind:'fan',x:0,y,width:1.64,height:2.28,lights:3})
-    for(const k of sides){
-      lights.opening({...fitting,id:(k<0?'left-':'right-')+j,x:k*1.48,y,width:.89,height:2.28})
-      s.cyl(k*.96,y,.42,.087,.087,2.37,trim,8)
-      s.box(k*.96,y+.91,.44,.226,.132,.239,trim)
-      s.box(0,y+k*1.24,.32,w-.24,.16,.62,trim)
-    }
-  }
-  for(let j=-2;j<=2;j++){
-    const x=j*.69
-    s.box(x,7.41,.57,.62,.55,.11,ash)
-    s.box(x,7.4,.65,.326,.326,.107,trim,0,pi/4)
-    s.cyl(x,7.4,.74,.093,.093,.091,stone,8,0,pi/2)
-  }
-  for(const d of sides)for(let j=0;j<14;j++)s.box(d*(w/2-.16),4.65+j*.445,.21,.32,.41,j%2?.39:.55,ash)
-  if(shop){
-    const f=model.elevation(id,id==='cornmarket'?face(s,0,-.37):s,{width:w,top:4.12})
-    f.shop({name:shop,trade,tint:iron,style:'stone',return:'bow',spacing:.61,awning:true})
-  }
+// The new building line turns three times between the two retained
+// neighbours. Keep the wall, glazing, roof and collision on those stations.
+function range(s,[a,b],[x,z]){
+  const f=face(s,(a+x)/2,(b+z)/2,Math.atan2(b-z,x-a))
+  f.w=Math.hypot(x-a,z-b)
+  return f
 }
-function bankingHall(model,s){
-  const ground=model.elevation('front',s,{top:4.12})
-  ground.opening({id:'hall',kind:'segmental',x:0,y:2.15,width:4.64,height:2.96,
-    lights:5,rows:2,bars:1,rise:.87,trim})
+function plot(s,f,id,points,spec={}){
+  const b=building(f,{...salter,id,width:f.w,depth:17.75,...spec,outline:points.map(p=>s.survey(...p))})
+  s.footprintPolygon(points)
+  return b
+}
+function flank(f,top,wall=limestone){
+  f.box(0,(top-.89)/2,-.105,f.w,top+.89,.21,wall)
+  f.obstacle(0,-.21,f.w,.42)
+}
+function entrance(model,s){
+  const w=s.w
+  const f=model.elevation('corner',s,{width:w,top:4.38,skin:true})
+  f.door({id:'entrance',kind:'glazed',paired:true,width:1.64,height:2.51,fanlight:'square',fanHeight:.52,paint:iron,trim})
+  f.obstacle(0,-.45,w,.9)
   for(const k of sides){
-    const x=k*3.83
-    ground.door({id:k<0?'west':'east',x,width:1.68,height:2.56,sill:.134,paint:iron,trim,
-      kind:'panelled',paired:true,fanlight:'round',fanHeight:1.03})
-    for(const d of sides){
-      for(let j=0;j<8;j++)s.box(x+d*1.14,.21+j*.341,.17,.411,.317,.425,ash)
-      s.box(x+d*1.14,2.813,.213,.566,.138,.489,trim)
-    }
-    for(let j=0;j<12;j++){
-      const t=pi*(j+.5)/12
-      s.box(x+1.157*Math.cos(t),2.79+1.05*Math.sin(t),.164,.273,.359,.312,j===5||j===6?trim:ash,0,t-pi/2)
-    }
+    const x=k*1.179
+    f.box(x,1.66,.105,.325,3.44,.32,limestone)
+    f.box(x,.47,.171,.47,1.12,.41,trim)
+    for(const y of [1.01,3.02,3.19])f.box(x,y,.17,.505,.138,.46,trim)
+    f.box(k*(w/2-.17),2,.06,.34,4.4,.24,trim)
   }
-  for(const y of [.31,1.19])s.box(0,y,.313,4.96,.151,.412,ash)
-  for(let i=-7;i<=7;i++)s.cyl(i*.307,.742,.327,.062,.062,.811,iron,8)
-  s.sign('LLOYDS   BANK   LIMITED',0,4.24,.79,10.44,.56,iron,gilt)
+  const hood=carving(f,{y:3.285,z:.018,colour:trim})
+  hood.slab([[-1.47,0],...archPath(0,0,1.47,.54,false).slice(1,-1),[1.47,0]],0,.262)
+  const panel=face(f,0,.279)
+  reliefPanel(panel,3.517)
+  coping(f,archPath(0,3.27,1.47,.54,false),.32)
+  runMoulding(f,{path:[[-1.58,3.149,.14],[1.58,3.149,.14]],section:cornice,colour:trim})
+  // A continuous soffit under the projecting octagonal wall.
+  const soffit=mouldings(f,640),bed=new Color(trim)
+  const lip=[[-1.58,0],[-1.58,.106],[-.669,1.036],[.669,1.036],[1.58,.106],[1.58,0]]
+  for(let i=1;i<lip.length;i++){
+    const [x,z]=lip[i-1],[a,b]=lip[i]
+    soffit(bed,[x,3.906,z],[a,3.906,b],[a,4.08,b],[x,4.08,z])
+    soffit(bed,[0,3.906,0],[x,3.906,z],[a,3.906,b])
+  }
+  f.part('turret',{kind:'turret',x:0,y:11.26,z:-.64,width:3.62,height:14.48})
+  lantern(model,s)
+}
+function shop(model,id,s,name,trade){
+  const w=s.w
+  model.elevation(id,face(s,0,-.65),{width:w-.85,top:4.31}).shop({
+    name,trade,tint:iron,style:'stone',return:'bow',spacing:.61,awning:true,awningTint:'#dfcea7'})
+  s.obstacle(0,-.51,w,1.02)
+  s.box(0,3.99,-.167,w,.693,.417,limestone)
+  for(const k of sides){
+    const x=k*(w/2-.212)
+    s.box(x,1.55,-.342,.429,4.3,.75,limestone)
+    for(const y of [.25,3.56,3.76])s.box(x,y,.031,.512,.148,.271,trim)
+  }
+  bow(model,id,s,w)
+  crown(model,id+'-attic',s,w)
 }
 
-// Scrolled parapets step up to the segmental crowns.
-function crown(model,id,s,w,r){
-  for(const k of [-1,1]){
-    s.box(k*w*.36,11.5,.1,w*.28,1.32,.25,limestone)
-    s.beam(k*w*.5,11.57,.34,k*w*.25,12.03,.34,.18,trim)
-    s.beam(k*w*.25,12.03,.34,k*w*.16,12.5+r,.34,.18,trim)
-    s.box(k*w*.19,11.69+r/2,.12,w*.17,1.59+r,.32,limestone)
+function bankingHall(model,s){
+  const w=s.w
+  s.obstacle(0,-.4,w,.8)
+  const ground=model.elevation('front',s,{top:4.32,skin:true})
+  ground.opening({id:'hall',kind:'segmental',x:0,y:2.19,width:4.29,height:3.14,
+    lights:5,rows:3,bars:1,rise:.76,trim})
+  jointedArch(face(s,0,.152),{width:4.31,spring:3,rise:.76,base:.37,band:.245,depth:.29,rows:7})
+  for(const k of sides){
+    const x=k*3.59
+    ground.door({id:k<0?'west':'east',x,width:1.52,height:2.512,sill:.134,paint:iron,trim,
+      kind:'panelled',paired:true,fanlight:'round',fanHeight:.814})
+    jointedArch(face(s,x,.26),{width:1.643,spring:2.646,band:.333,depth:.354,rows:7})
+    bow(model,k<0?'west':'east',face(s,k*w/4,0),w/2)
   }
-  s.box(0,11.71+r/2,.09,w*.32,1.88+r,.36,limestone)
-  s.cyl(0,12.57+r,.12,w*.16,w*.16,.39,limestone,24,0,pi/2)
-  for(let j=0;j<12;j++){
-    const a=j*pi/12,b=a+pi/12
-    s.beam(w*.16*Math.cos(a),12.57+r+w*.16*Math.sin(a),.39,w*.16*Math.cos(b),12.57+r+w*.16*Math.sin(b),.39,.15,trim)
+  for(const y of [.28,.93])s.box(0,y,.217,4.47,.127,.36,trim)
+  for(let i=-7;i<=7;i++){
+    s.cyl(i*.28,.594,.227,.047,.074,.589,trim,8)
+    s.cyl(i*.28,.47,.227,.086,.054,.223,trim,8)
   }
-  if(r>1){
-    const attic=model.elevation(id,face(s,0,.48),{width:6.91,base:11.06,top:12.98,skin:true})
-    for(const x of [-2.16,2.16])
-      attic.opening({...fitting,id:x<0?'left':'right',kind:'fan',x,y:12.01,width:2.22,height:1.78,lights:4,rows:2})
-    s.cyl(0,13.34,.43,.69,.69,.17,trim,24,0,pi/2)
-    s.cyl(0,13.34,.56,.47,.47,.13,pane,24,0,pi/2)
-  }else{
-    const attic=model.elevation(id,face(s,0,.48),{width:2.74,base:11.06,top:12.48,skin:true})
-    attic.opening({...fitting,id:'attic',kind:'fixed',x:0,y:11.81,width:2.38,height:1.09,lights:4,rows:2})
-  }
+  s.box(0,4.167,.163,w,.412,.423,iron)
+  s.sign('LLOYDS   BANK   LIMITED',0,4.163,.382,w-.47,.374,iron,gilt)
+  crown(model,'attic',s,w,true)
 }
-export function salterBank(yard){
-  // Recess the corner three metres from the earlier Savage frontage.
-  const s=face(yard,-3.1+4.85,0),side=face(s,-4.85,0,-pi/2)
-  const eaves=11.07
-  const salter={period:1909,source,base:-.89,eaves,wall:limestone,storeys:4,
-    inferred:'Office joinery, parapet relief, shop displays and rear roof.',roof:{kind:'pitched',rise:3.37,cover:lead}}
-  const corner=building(s,{...salter,id:'high-street/1',width:9.7,depth:9.69})
-  const hall=face(yard,-3.1+14.96,0)
-  const bank=building(hall,{...salter,id:'high-street/2-3',width:10.52,depth:17.75})
-  corner.part('turret',{kind:'turret',x:-3.85,y:8.48,z:-1,width:3.04,height:16.97})
-  // Split at the rear of the Cornmarket shops so that their doors can
-  // open into a clear recess. Retain the original return and curved corner.
-  for(const [frame,x,z,w,d] of [[hall,-2.49,-8.875,15.54,17.75],[s,-1,-1.5,1.7,3]]){
-    frame.box(x,(eaves-.89)/2,z,w,eaves+.89,d,limestone)
-    frame.block(x,z,w,d)
-  }
-  s.box(-2.5,(eaves+3.81)/2,-10.375,4.7,eaves-3.81,14.75,limestone)
-  s.box(-2.315,1.46,-10.375,4.33,4.7,14.75,limestone)
-  s.block(-2.315,-10.375,4.33,14.75)
-  // Return of the northern party wall follows the last Cornmarket plot.
-  s.box(.33,4.63,-17.87,10.36,10.7,.74,limestone,.072)
-  s.obstacle(.33,-17.87,10.36,.74,.072)
-  // The roof over the banking hall continues over the corner shops.
-  pitch(hall,-3.34,eaves,-8.875,17.24,17.75,3.37,lead,limestone)
-  // Negative x runs north along Cornmarket, from the turret to No. 1A.
-  pitch(side,-6.35,eaves,-2.55,6.7,5.1,2.71,lead,limestone)
-  // The rear lights follow the splayed party wall above the court.
-  const rear=corner.elevation('rear',face(face(s,.33,-17.87,pi+.072),0,.37),{width:10.36,top:9.98})
-  for(let j=-1;j<=1;j++)for(const [i,y] of [2,5.8,8.93].entries())
-    rear.opening({...fitting,id:'floor-'+i+'-'+(j+2),x:2.57*j,y,width:1.13,height:i?1.52:1.97})
-  for(const [id,f,x,shop,trade] of [['front',s,1.79,'CARFAX TOBACCO CO.','cigars'],['cornmarket',side,-6.64,'H. SAMUEL   •   JEWELLER','silver']]){
-    const plane=face(f,x,0)
-    bay(corner,id,plane,6.15,shop,trade)
-    crown(corner,id+'-attic',plane,6.15,.51)
-  }
-  // Oxford History, Cornmarket 1 and 1A. Samuel at No. 1 (1905–16).
-  // No. 1A retained the 1876 half-timbering of the former Jolly Farmers.
-  const timber=face(side,-13.69,.18)
-  const inn=building(timber,{...salter,id:'cornmarket/1a',source:'Oxford History, Cornmarket 1 and 1A. Former Jolly Farmers, 1876. Vivian’s stationers in 1901 and c.1915.',
-    width:8.02,depth:5.39,eaves:11,wall:material('render',trim),roof:{kind:'gable',rise:3.48,cover:lead}})
-  const front=inn.elevation('front',face(timber,0,-.55))
-  timber.box(0,7.37,0,8.02,7.32,.46,trim)
-  timber.gable(0,11,.02,.52,3.48,8.02,trim,pi/2)
-  timber.gable(0,11,-5.21,.18,3.48,8.02,limestone,pi/2)
-  for(const k of [-1,1]){
-    timber.beam(0,14.48,.38,k*4.02,11,.38,.25,iron)
-    timber.box(k*2.02,12.74,-2.41,5.57,.16,5.8,lead,0,-k*.71)
-    timber.beam(k*2.89,11,.29,k*1.39,12.91,.29,.15,iron)
-  }
-  for(const y of [3.73,6.58,9.41,11])timber.box(0,y,.32,7.99,.2,.25,iron)
-  for(let i=-3;i<=3;i++)timber.box(i*1.26,7.4,.31,.15,7.32,.17,iron)
-  const windows=inn.elevation('casements',face(timber,0,.705),{base:4.05,top:11.235,wall:iron})
-  for(const [i,x] of [-2.47,0,2.47].entries())for(const [j,y] of [5.12,7.97,10.18].entries()){
-    timber.box(x,y,.44,2.17,2.11,.53,iron)
-    windows.opening({...fitting,id:'light-'+i+'-'+j,kind:'casement',x,y,width:1.93,height:1.72,lights:3,rows:2})
-  }
+
+function stationer(s,a,b,c,d){
+  const f=range(s,a,b),w=f.w
+  const inn=plot(s,f,'cornmarket/1a',[a,b,c,d],{source:'Oxford History, Cornmarket 1 and 1A. Former Jolly Farmers, 1876. Vivian’s stationers in 1901 and c.1915.',
+    depth:5.39,eaves:11.37,wall:material('render',trim),roof:{kind:'gable',rise:2.43,cover:lead}})
+  const front=inn.elevation('front',face(f,0,-.65),{top:3.71})
   front.shop({name:'VIVIAN   •   STATIONER',trade:'stationer',spacing:.54,tint:iron})
-  const loft=inn.elevation('gable',face(timber,0,.455),{width:1.7,base:11.3,top:13.11,skin:true})
-  loft.opening({...fitting,id:'loft',x:0,y:12.21,width:1.13,height:1.52})
-  for(const k of sides)bay(bank,k<0?'west':'east',face(hall,k*2.63,0),5.26)
-  bankingHall(bank,hall)
-  crown(bank,'attic',hall,10.52,1.5)
-  s.cyl(-1.85,5.17,-3,3,3,11.89,limestone,24)
-  s.block(-2.9,-1.95,2.88,2.88)
-  const turret=face(s,-3.85,-1,-pi/4)
-  turret.box(0,1.87,.091,2.99,4.2,.602,ash)
-  const lobby=corner.elevation('corner',face(turret,0,.392),{width:2.99,top:3.97})
-  lobby.door({id:'entrance',kind:'glazed',paired:true,width:1.63,height:2.53,fanlight:'square',fanHeight:.61,paint:iron,trim})
-  for(const d of [-1,1])turret.cyl(d*1.03,1.89,.441,.157,.157,3.95,trim,8)
-  turret.cyl(0,8.63,-.19,1.52,1.52,9.67,limestone,8)
-  for(const y of [4.26,7.38,10.63,13.46])turret.cyl(0,y,-.19,1.88,1.88,.26,trim,8)
-  for(const d of [-1,0,1]){
-    const plane=face(face(turret,0,-.19,d*pi/4),0,1.676)
-    const f=corner.elevation('turret-'+(d+2),plane,{width:1.389,top:13.46,base:4.26,skin:true})
-    for(const [j,y] of [5.75,9.12,12.12].entries())
-      f.opening({...fitting,id:'light-'+j,x:0,y,width:1.13,height:1.97,rows:2})
+  f.obstacle(0,-.5,w,1)
+  f.box(0,6.9,-.151,w,6.48,.32,trim)
+  for(const k of sides){
+    f.box(k*(w/2-.079),7.5,.043,.154,7.74,.16,iron)
+    f.beam(0,13.81,.18,k*w/2,11.37,.18,.215,iron)
+    f.beam(k*.54,13.26,.14,k*.54,11.37,.14,.119,iron)
   }
-  for(const [y,r,R,h] of [[13.97,1.11,1.78,.85],[14.78,.94,1.11,.78],[15.47,.16,1.08,.61],[16.35,.045,.045,1.19]])turret.cyl(0,y,-.19,r,R,h,bronze,8)
-  turret.ball(0,16.97,-.19,.123,.123,.123,gilt)
+  for(const y of [3.79,6.61,9.53,10.16,11.37])f.box(0,y,.083,w,.17,.207,iron)
+  const upper=inn.elevation('casements',f,{base:3.78,top:11.37,wall:iron})
+  upper.bay({id:'oriel',width:w-.47,frontWidth:w-1.97,projection:.594,surround:iron,
+    lights:3,columns:2,rows:3,tiers:[{y:5.22,height:2.08},{y:8.03,height:2.08}],base:3.81,top:9.54,courses:[6.61,9.54]})
+  for(let i=-3;i<=3;i++)f.box(i*.705,9.84,.069,.104,.55,.135,iron)
+  const loft=inn.elevation('gable',face(f,0,.104),{width:w,base:10.14,top:11.38,skin:true,wall:trim})
+  for(const k of sides)loft.opening({...fitting,id:k<0?'left':'right',kind:'casement',x:k*.864,y:10.755,width:1.54,height:1.02,lights:3})
+  pitch(face(f,0,-2.62,pi/2),0,11.37,0,5.49,w,2.43,lead,trim)
+  f.cyl(0,13.96,0,.051,.092,.61,iron,8)
+  flank(range(s,d,a),11.37,trim)
+  flank(range(s,b,c),11.37,trim)
+}
+
+export function salterBank(yard){
+  const s=face(yard,-3.1,0)
+  const [a,b,c,d,e,g]=salterLine
+  const h=[20.24,-17.75],i=[10.66,-18.27],j=[5.39,-17.92],k=[5.39,-11.96]
+  const front=range(s,d,e),door=range(s,c,d),hall=range(s,e,g)
+  const corner=plot(s,front,'high-street/1',[b,c,d,e,i,j,k],{depth:14.5})
+  const bank=plot(s,hall,'high-street/2-3',[e,g,h,i],{roof:{kind:'pitched',rise:4.19,cover:tile}})
+  shop(corner,'front',front,'CARFAX TOBACCO CO.','cigars')
+  shop(corner,'cornmarket',range(s,b,c),'H. SAMUEL   •   JEWELLER','silver')
+  entrance(corner,door)
+  bankingHall(bank,hall)
+  stationer(s,a,b,k,j)
+  const back=range(s,i,j)
+  const rear=corner.elevation('rear',back,{width:back.w,top:12.36,skin:true})
+  back.obstacle(0,-.3,back.w,.6)
+  for(let n=-1;n<=1;n++)for(const [l,y] of [2,5.8,8.93].entries())
+    rear.opening({...fitting,id:'floor-'+l+'-'+(n+2),x:1.642*n,y,width:1.05,height:l?1.52:1.97})
+  for(const [p,q] of [[g,h],[h,i],[i,e],[j,k],[k,b]])flank(range(s,p,q),12.36)
+  s.obstacle(12,-10,15,12)
+  const draw=mouldings(s,1600),roof=new Color(tile)
+  const low=([x,z])=>[x,12.36,z]
+  const ridge=[15.45,16.55,-.71],end=[15.45,16.55,-14.22]
+  draw(roof,low(e),ridge,end,low(i))
+  draw(roof,low(g),ridge,end,low(h))
+  draw(roof,low(i),end,low(h))
+  // Close the valleys behind both smaller Flemish gables.
+  for(const f of [front,range(s,b,c)]){
+    const roofFace=mouldings(f,1600)
+    for(const k of sides)roofFace(roof,[k*(f.w/2-.18),12.36,-.46],[0,15.57,-.46],[0,14.6,-4.36],[k*f.w/2,12.36,-3.27])
+  }
+  const apex=[6.89,15.35,-7.81],north=[7.9,14.18,-15.04]
+  for(const [p,q] of [[b,c],[c,d],[d,e],[e,i],[k,b]])draw(roof,low(p),low(q),apex)
+  for(const [p,q] of [[i,j],[j,k]])draw(roof,low(p),low(q),north)
+  for(const p of [k,i])draw(roof,low(p),apex,north)
+  // North light of the continuous photographic studio above the shops.
+  const light=face(s,6.71,-9.52,.114)
+  light.box(0,14.27,0,4.25,1.62,2.14,lead)
+  for(const k of sides)light.gable(k*2.09,15.08,0,.072,.402,2.14,lead)
+  light.box(0,15.279,1.045,4.25,.445,.062,lead)
+  light.box(0,15.319,0,4.36,.091,2.36,material('glass','#68777b'),0,0,-.19)
+  for(let n=-5;n<=5;n++)light.box(n*.421,15.363,0,.053,.064,2.39,iron,0,0,-.19)
+  for(const [x,z] of [[10.02,-6],[6.08,-13],[19.49,-9]]){
+    s.box(x,14.05,z,.789,3.46,1.414,limestone)
+    s.box(x,15.73,z,.96,.227,1.57,trim)
+    for(const n of [-1,0,1])s.cyl(x,16.056,z+n*.435,.151,.172,.45,tile,9)
+  }
 }

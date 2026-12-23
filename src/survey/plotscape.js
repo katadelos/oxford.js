@@ -1,3 +1,4 @@
+import {paveFrontage} from './frontagePaving.js'
 import {framedSash} from '../core/sash.js'
 import {rectangleAt,spatialIndex} from '../core/spatial.js'
 import {drawStreet,mitres,recordFlag,laidFlags,profiledStreet} from './streetProfile.js'
@@ -330,7 +331,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     ...edges,...thomasRoads.filter(wide),castleRoads[1],
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
-  for(const street of streets)if(street[3]?.some(p=>p.left||p.right))paved.add(street)
+  for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(localWindrush&&!windrush||previous&&windrush)continue
@@ -348,6 +349,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     // stations on opposite sides for diagonal journeys across the road.
     const guides=sides.map(side=>side.some(p=>p.w>5)?[-1,1]:[0])
     const paths=guides.map(lanes=>lanes.map(()=>[]))
+    const walks=[null,null]
     const walking=width&&street!==aldatesTrack&&line!==aldatesLine
     if(walking)footways.set(line,paths)
     for(let i=1;i<line.length;i++){
@@ -441,17 +443,36 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
         if(street===aldatesTrack)continue
         if(!width&&k<0 || street===cowley&&i<=10 || street===iffley&&i<=2 ||
           street===cowleyPlace&&i<=2 || street===clements&&i<=(k>0?5:4))continue
-        const side=sides[k<0?0:1],from=side[i-1],to=side[i]
+        const h=k<0?0:1,run=sections?.[i-1].pavements?.[h?'right':'left']
+        if(run){
+          if(i===run.first+1){
+            const path=paveFrontage(paving,run,slabs,(x,z,c,t,length,w)=>{
+              indexFlag(index,x,z,c,t,length/2+.004,w/2,k)
+              recordFlag?.(x,z,Math.atan2(t,c),length,w,k,line)
+            })
+            walks[h]={...run,path}
+          }
+          continue
+        }
+        walks[h]=null
+        const side=sides[h],from=side[i-1],to=side[i]
         if(!from.w&&!to.w)continue
         strip(from.kerb,.06,.12,.19,'#c6bba4',false,to.kerb)
         strip(width?from.kerb:from.offset,.045,.09,from.w,null,false,width?to.kerb:to.offset,to.w,width?k:0)
       }
       if(!walking)continue
       const length=Math.hypot(A-a,B-b)
-      const intervals=cuts.some(side=>side.length)?Math.max(1,Math.ceil(length/2)):1
+      // Keep the opposite walk paired station for station for crossings.
+      const intervals=walks.some(Boolean)||cuts.some(side=>side.length)?Math.max(1,Math.ceil(length/2)):1
       for(let j=i===1?0:1;j<=intervals;j++){
         const t=j/intervals
         for(let h=0;h<2;h++){
+          if(walks[h]){
+            const {first,last,path}=walks[h]
+            const point=path((i-1-first+t)/(last-first))
+            for(const lane of paths[h])lane.push(point)
+            continue
+          }
           const from=sides[h][i-1],to=sides[h][i],sign=h?1:-1
           let w=from.w+t*(to.w-from.w)
           // Blend into and out of the clipped cross section. Missing
