@@ -1,3 +1,4 @@
+import {caseMould,ledge,eavesLine} from './witneyDressings.js'
 import {bowWindow} from '../../architecture/bow.js'
 import {run,face,pitch,pi,slate,sides,stack,trim,iron} from '../../architecture/range.js'
 import {throughRange} from '../../architecture/passage.js'
@@ -103,8 +104,12 @@ function angel(){
     tripartite(upper,x,4.36,2.15,1.79,4)
     upper.box(x,5.39,.08,2.52,.17,.21,oak)
     sash(back.upper,'room-'+k,-x,4.42,1.17,1.54)
-    dormer(upper,x,h,1.64)
+    dormer(upper,x,h,1.64,true)
   }
+  // Two hipped dormers and a deep painted cornice over the Angel
+  // passage, Street View Apr 2025 U5beumYMU7pL56Jf7CFvcA.
+  eavesLine(upper,h,[1])
+  ledge(upper,2.917,f.w,0,.485,true,oak)
   upper.box(0,2.85,.25,f.w,.24,.57,oak)
   upper.box(0,3.03,.29,f.w+.12,.13,.72,slate)
   upper.sign('THE ANGEL',-.79,2.86,.543,3.21,.33,oak,trim)
@@ -150,14 +155,15 @@ function ironmongers(){
   for(const x of [-6.34,-.36,6.02]){
     tripartite(f,x,5.18,2.47,1.84,2)
     dormer(f,x,6.98,1.65,true)
-    for(const k of sides)f.box(x+k*1.28,5.18,.054,.095,2.07,.15,trim)
-    f.box(x,6.18,.061,2.68,.13,.19,trim)
+    caseMould(f,x,4.242,2.47,6.121,trim)
+    ledge(f,6.21,2.816,x)
   }
   hood(f,-2.85,3.04)
   for(const [side,k] of [[f,1],[right,-1]]){
     const n=Math.round(side.w/.49)
     for(let i=0;i<n;i++)side.box(((i+.5)/n-.5)*side.w,6.74,.107,.107,.19,.24,trim)
-    side.box(0,3.82,.08,side.w,.15,.2,trim)
+    ledge(side,3.752,side.w,0,.051)
+    ledge(side,6.757,side.w,0,.126,true,'#894c3a')
     for(let i=0;i<9;i++){
       const w=i%2?.37:.56
       side.box(k*(side.w-w)/2,3.98+i*.32,.035,w,.3,.1,trim)
@@ -205,6 +211,7 @@ function southNeighbour(){
   for(const x of [-1.55,0,1.55])sash(f,'room-'+x,x,5.02,.99,1.81,2,2)
   f.shop({entry:-1,tint:'#344457',awning:true,awningTint:'#e3d6b3'})
   dormer(f,0,6.67,1.49)
+  ledge(f,6.452,f.w,0,.074,true)
   for(let i=-5;i<=5;i++)f.box(i*.435,6.36,.13,.183,.26,.31,trim)
   stack(f,.94,9.41,-4.61,3,brick)
   rear.door({id:'yard',width:1.01,height:2.14})

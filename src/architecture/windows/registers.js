@@ -49,7 +49,9 @@ export function windowLayout({width,groups,base,rows,bar=.073,extra=.192,rail=.1
         const cell={...group.defaults,...values,...treatment}
         const b=bottom+(level?rail/2:.068),t=row.head-rail/2,rise=cell.rise??0
         if(!(t-b>rise+.17&&rise>=0))throw Error('Register does not clear sill or springing')
-        const path=rise?openingContour({x,width:w,sill:b,head:t,rise,pointed:cell.pointed,steps:6}):rect(x,b,t,w)
+        // A cusped head shares one contour across the reveal, rebate and glass.
+        const path=cell.contour?cell.contour({x,width:w,sill:b,head:t,rise}):
+          rise?openingContour({x,width:w,sill:b,head:t,rise,pointed:cell.pointed,steps:6}):rect(x,b,t,w)
         bottom=row.head
         return {...cell,index,level,x,width:w,b,t,path,head:row.head}
       })
