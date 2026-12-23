@@ -1,5 +1,23 @@
 [
   {
+    "id":"botanic/danby","title":"Danby Gate sculpture","assembly":true,
+    "building":"botanic/danby","module":"university/danbyGate","recipe":"danbyDetail",
+    "variants":[
+      {"id":"charles-i","elevation":"front","part":"charles-i"},
+      {"id":"charles-ii","elevation":"front","part":"charles-ii"},
+      {"id":"bust","elevation":"front","part":"danvers"}
+    ]
+  },
+  {
+    "id":"botanic/glasshouse","title":"Glazed iron range","assembly":true,
+    "building":"botanic/palm","module":"architecture/glasshouse","recipe":"glasshouse",
+    "variants":[
+      {"id":"lantern","elevation":"front","part":"frame","sample":{"width":22.393,"height":7.292,"depth":8.512,"args":{"length":22.393,"width":8.512,"eave":3.872,"rise":3.42,"hip":4.256,"lantern":true}}},
+      {"id":"narrow","elevation":"front","part":"frame","sample":{"width":11.139,"height":2.864,"depth":2.572,"args":{"length":11.139,"width":2.572,"eave":2.006,"rise":0.858}}},
+      {"id":"wide","elevation":"front","part":"frame","sample":{"width":16.06,"height":5.959,"depth":13.771,"args":{"length":16.06,"width":13.771,"eave":2.981,"rise":2.978,"hip":6.4}}}
+    ]
+  },
+  {
     "id":"st-mary/porch","title":"St Mary’s South porch","assembly":true,
     "building":"st-mary/south-porch","module":"districts/radcliffe/radcliffeMary","recipe":"maryDetail",
     "variants":[

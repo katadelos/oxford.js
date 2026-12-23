@@ -27,6 +27,9 @@ def plots(path, fn, street, numbers, neighbours="", *, ground=False):
         PLOTS[key] = unit
 
 
+plots("university/danbyGate", "danbyGate", "botanic", "danby", "botanicRanges")
+plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge cottage service", "botanicHouses")
+plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
 plots(BROAD+"broadWest", "broadWest", "broad-street", "1 2 3 4-5 6 7-8", "broadCoxeter")

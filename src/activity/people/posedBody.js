@@ -18,7 +18,11 @@ export function posedBody(lady,hands,yaw,level=1){
   if(!bodies.has(key))bodies.set(key,model(lady,level).filter(({joint,dye})=>
     joint===3?['skin','hair','fixed'].includes(dye):
       [1,8,9].includes(Math.abs(joint))||!joint&&dye==='skin'))
-  return bodies.get(key).map(({joint,dye,geometry})=>{
+  // A bust needs the neck and posed head only. Skip the limb skinning
+  // entirely when no hand targets are supplied.
+  const parts=bodies.get(key)
+  const selected=hands.length?parts:parts.filter(p=>!p.joint||p.joint===3)
+  return selected.map(({joint,dye,geometry})=>{
     const p=geometry.attributes.position.clone()
     const side=+(joint<0),part=Math.abs(joint)
     const v=new T.Vector3(),w=new T.Vector3()

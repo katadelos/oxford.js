@@ -117,7 +117,7 @@ import {world,southRoads} from './southRoads.js'
 
 // The survey is the common space for road surfaces, footprint exclusion,
 // walking and the printed sheet.
-export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...northOxfordRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...canalBanksRoads,...northCanalRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads,...plainRoads,...plainWestRoads,...bladonRoads,...wolvercotRoads,...witneyRoads,
+export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hallRoads,...clementRoads,...cowleyRoads,...southPaths,...grandpontRoads,...hinkseyRoads,...abingdonRoads,...friarsRoads,...ebbesRoads,...crossRoads,...northOxfordRoads,...manorRoads,...mansfieldRoads,...norhamRoads,...osneyRoads,...parksRoads,...marstonRoads,...marstonLink,...linkRoads,...churchRoads,...ferryRoads,...marketRoads,...gilesRoads,...waterRoads,...canalBanksRoads,...northCanalRoads,...jerichoRoads,...castleRoads,...northRoads,...thomasRoads,...radcliffeRoads,...eastRoads,...highSouthRoads,...highNorthRoads,...botanicRoads.slice(0,2),...plainRoads,...plainWestRoads,...bladonRoads,...wolvercotRoads,...witneyRoads,
   ...begbrokeRoads,
   ...cassingtonRoads,
   ...yarntonRoads,
@@ -179,7 +179,7 @@ southRoads(street=>streets.push(street))
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
-const walks=[...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,queensWalk,...stPeterWalks]
+const walks=[...botanicRoads.slice(2),...blenheimFringeRoads,...outskirtsPaths,...burfordWalks,...minsterLovellPaths,...isisPaths,...grovePaths,...cassingtonPaths,...ducklingtonLanes,queensWalk,...stPeterWalks]
 streets.push(...walks)
 export const roads=[...roadSurfaces,...walks.map(projectRoad)]
 export const outlines=[]

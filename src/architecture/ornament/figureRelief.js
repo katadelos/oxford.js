@@ -7,11 +7,11 @@ import {mouldings} from '../nearby.js'
 // rotate around the eyes, then place the figure on the panel. Only compress
 // depth after solving the arms, so hand contacts survive the projection.
 export function figureRelief(f,{x,y,z,scale,yaw=0,lean=0,look=0,bow=0,hands,
-    dress,lady=false,compression=.29,colour='#dcc6a0',range=85,bed,depthCurve}){
+    dress,lady=false,detail=1,compression=.29,colour='#dcc6a0',range=85,bed,depthCurve}){
   const wardrobe=sculpt(0)
   dress(wardrobe)
   const costume=wardrobe.finish(()=>{})
-  const body=posedBody(lady,hands,look).filter(p=>Math.abs(p.joint)!==8)
+  const body=posedBody(lady,hands,look,detail).filter(p=>Math.abs(p.joint)!==8)
   const pose=new Matrix4().makeRotationZ(lean).multiply(new Matrix4().makeRotationY(yaw))
   const nod=new Matrix4().makeRotationX(bow)
   const draw=mouldings(f,range),stone=new Color(colour),c=new Color()
@@ -57,4 +57,19 @@ export function figureRelief(f,{x,y,z,scale,yaw=0,lean=0,look=0,bow=0,hands,
     }
   }
   return {onPanel,hands:hands.map(onPanel)}
+}
+
+
+// The eye anchor, head turn and nod are the same as for a complete
+// figure. Terminate the shoulders at a closed circular bearing on the
+// socle. A costume can dress this surface without needing dummy arms.
+export function portraitBust(f,{dress,...pose}){
+  return figureRelief(f,{compression:1,...pose,hands:[],dress(wardrobe){
+    const {joint,loft}=wardrobe
+    joint(0,1)
+    loft([[1.012,0,0],[1.012,.092,.092],[1.047,.125,.098],
+      [1.141,.206,.134],[1.206,.248,.146],[1.31,.253,.14],
+      [1.368,.21,.116],[1.407,.117,.091],[1.455,.066,.068,.012]],'white',44)
+    dress?.(wardrobe)
+  }})
 }

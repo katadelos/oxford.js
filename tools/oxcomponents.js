@@ -67,7 +67,7 @@ function construct(target,source,{building},{face,run},{gableFace}){
   }
   if(recipe==='meadowOriel'||recipe==='northOriel')return source[recipe]()
   if(recipe==='maryDetail')return source.maryDetail(target.building,part)
-  if(['schoolsDetail','ruskinDetail','libraryDetail','chapelWindow','highWindow','tomWindow','hallWindow','towerLight','cathedralWindow','meadowWindow','dormerWindow','returnWindow','gateCrown','projectionWindow'].includes(recipe))return source[recipe](part)
+  if(['danbyDetail','schoolsDetail','ruskinDetail','libraryDetail','chapelWindow','highWindow','tomWindow','hallWindow','towerLight','cathedralWindow','meadowWindow','dormerWindow','returnWindow','gateCrown','projectionWindow'].includes(recipe))return source[recipe](part)
   const site=source.westWall()
   if(recipe==='westLight'){
     const {f,backing}=wall(site,building,-1.42)

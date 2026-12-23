@@ -9,16 +9,17 @@ const {sin,cos,PI}=Math
 // concave ribs share each scallop's angular stations.
 export function shellNiche(f,{x=0,y,z,radius:r,depth,base,width,top,colour,flutes=12}){
   const g=carving(f,{x,y,z,colour,range:640}),w=width/2
-  const hood=archPath(0,0,r,r,false,flutes*3)
+  const steps=flutes?flutes*3:12
+  const hood=archPath(0,0,r,r,false,steps)
   g.slab([...hood,[w,0],[w,top-y],[-w,top-y],[-w,0]],-depth-.106,depth+.106)
-  const lip=samples(flutes*6,t=>r*(1-.037*(1+cos(2*flutes*t*PI))))
+  const lip=samples(steps*2,t=>flutes?r*(1-.037*(1+cos(2*flutes*t*PI))):r)
   g.skin(samples(12,t=>lip.map((v,i)=>{
     const a=i*PI/(lip.length-1),d=v*sin((.001+.999*t)*PI/2)
     return [d*cos(a),d*sin(a),-depth*cos(t*PI/2)]
   })))
   // Return the lobes to the true semicircular cut in the wall. The
   // scallops retreat inside the cut at each flute, especially at the feet.
-  g.skin([0,1,2].map(j=>lip.map((v,i)=>{
+  if(flutes)g.skin([0,1,2].map(j=>lip.map((v,i)=>{
     const a=i*PI/(lip.length-1)
     const d=j===2?r:j===1?v+.014:v
     return [d*cos(a),d*sin(a),j===1?.021:0]
@@ -27,7 +28,7 @@ export function shellNiche(f,{x=0,y,z,radius:r,depth,base,width,top,colour,flute
     const a=i*PI/(lip.length-1)
     return [v*cos(a),h,-depth*sin(a)]
   })))
-  for(const k of [-1,1])g.skin([base-y,0].map(h=>[[k*lip[0],h,0],[k*(lip[0]+.014),h,.021],[k*r,h,0]]))
+  if(flutes)for(const k of [-1,1])g.skin([base-y,0].map(h=>[[k*lip[0],h,0],[k*(lip[0]+.014),h,.021],[k*r,h,0]]))
   return hood.map(([a,b])=>[a+x,b+y])
 }
 

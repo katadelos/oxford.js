@@ -9,7 +9,7 @@ import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
 import * as T from 'three'
-import {cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
+import {gardenBank,cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
 import {gradeTerrainSteps,terrain,townTerrain,terrainShader} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 
@@ -118,6 +118,21 @@ export function* gradeSouth(){
         if(z<926.5||z>991.5||z>957.5&&z<986.5)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(ramp,0,21))
       }
     }
+    // Cut the bank below the masonry face and bring the lawn up behind
+    // it. Stop short of the bridge ramp and taper out into the meadow.
+    if(x>970&&x<1120&&z>394&&z<550){
+      for(let i=1;i<gardenBank.length;i++){
+        const [a,b]=gardenBank[i-1],[A,B]=gardenBank[i]
+        if(z>B)continue
+        const d=((a-x)*(B-b)+(z-b)*(A-a))/Math.hypot(A-a,B-b)
+        if(Math.abs(d)<6){
+          const cut=level-.62+2*T.MathUtils.smoothstep(d,-1.5,1.45)
+          const weight=T.MathUtils.smoothstep(z,394,410)*(1-T.MathUtils.smoothstep(z,532,550))
+          h=T.MathUtils.lerp(h,cut,weight*(1-T.MathUtils.smoothstep(Math.abs(d),3,6)))
+        }
+        break
+      }
+    }
     // OS college sheet and EA DTM (57.0–57.3 m). Retain the kitchen
     // yard on the west bank. The graded channel had cut into its sill.
     if(x>1114&&x<1153&&z>312&&z<358){
@@ -134,7 +149,11 @@ export function* gradeSouth(){
         const along=((x-a)*c+(z-b)*s)*(end?1:-1),across=(z-b)*c-(x-a)*s
         // Support every corner of the 4 m cells under the end flags, even
         // where the abutment crosses a cell diagonally above the bank.
-        const dist=Math.max((Math.abs(across)-11.6)/5,(-along-4.1)/5,(along-7)/25)
+        // The garden walk runs parallel to the rising road, below its
+        // south parapet. End the fill before the walk reaches the wall.
+        const gardenSide=end===0&&across>0
+        const shoulder=gardenSide?9.45:11.6
+        const dist=Math.max((Math.abs(across)-shoulder)/5,(-along-4.1)/5,(along-7)/25)
         h=T.MathUtils.lerp(deck(end)-.004,h,T.MathUtils.smoothstep(dist,0,1))
       }
     }
