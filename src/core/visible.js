@@ -1,9 +1,11 @@
+import {visibilityBuffer,writeVisibility} from './visibilityBuffer.js'
 import * as T from 'three'
 import {mobile} from './device.js'
 import {disposeInstanceShape} from './scene.js'
 import {timberGlass,windowShape} from './windowShapes.js'
 import {appendCompiledRuns,extendRuns,prepareCompiledRuns,profiled,wallFitting} from './instanceRuns.js'
-import {staticInstances,recordsPerPage,usesRecords} from './staticInstances.js'
+import {appendAerial} from './aerial.js'
+import {nativeBuildings,staticInstances,recordsPerPage,usesRecords,selectFinish} from './staticInstances.js'
 
 // Only planes which cut the parent bound can cut a child. Return -1
 // outside, zero for a fully enclosed sphere, or the remaining plane bits.
@@ -25,7 +27,7 @@ const identity=new T.Matrix4()
 // Share a cylinder across tapers with the same facet count. Only its side
 // normals acquire the slope, and the original caps stay horizontal.
 const tapers=new WeakMap()
-function taperSides({type,parameters}){
+export function taperSides({type,parameters}){
   if(type!=='CylinderGeometry')return
   const {radiusTop,radiusBottom,radialSegments,height,heightSegments,openEnded,thetaStart,thetaLength}=parameters
   if(height!==1||heightSegments!==1||openEnded||thetaStart!==0||thetaLength!==2*Math.PI)return
@@ -56,7 +58,7 @@ function tapered(source){
 
 // Flat lights share one sheet, and equal sashes share two offset
 // sheets. Only the pane count and the fixture intensity vary per window.
-function glazingGrid(g){
+export function glazingGrid(g){
   if(g.type!=='WindowGlass')return
   const {kind,width,rows}=g.userData.joinery
   return kind==='square'?kind:timberGlass(kind,width,rows)
@@ -70,6 +72,29 @@ function gridMaterial(source){
   gridded.set(source,material)
   source.addEventListener('dispose',()=>material.dispose())
   return material
+}
+
+// Preserve the colour vertex path, including the camera-facing box
+// rotation and static record lookup. Cutouts cannot fill solid depth.
+const depths=new WeakMap()
+export function boxDepth(source){
+  if(!source.defines?.BOX||!source.defines.LEVEL||!source.isMeshLambertMaterial||
+    source.transparent||source.alphaTest||source.map||!source.depthWrite||
+    source.depthFunc!==T.LessEqualDepth||source.polygonOffset)return
+  if(!depths.has(source)){
+    const depth=source.clone()
+    depth.defines=source.defines
+    if(visibilityBuffer)depth.glslVersion=T.GLSL3
+    depth.colorWrite=!!(visibilityBuffer&&source.defines.STATIC_RECORDS)
+    depth.onBeforeCompile=(shader,renderer)=>{
+      source.onBeforeCompile(shader,renderer)
+      shader.fragmentShader=depth.colorWrite?writeVisibility:visibilityBuffer?
+        'layout(location=0) out highp uint winner; void main(){winner=0u;}':'void main(){gl_FragColor=vec4(0.);}'
+    }
+    depths.set(source,depth)
+    source.addEventListener('dispose',()=>depth.dispose())
+  }
+  return depths.get(source)
 }
 
 // Prepare the shader a batch will actually use when it enters the view.
@@ -218,7 +243,7 @@ export function visibleInstances(scene,nearest,invalidate){
     streams.add(stream)
     return stream
   }
-  function find(item,group){
+  function find(item,group,walls){
     const source=item.mesh
     const {slots,count,batches}=group
     // One building can own every instance of a fitting on opposite
@@ -226,9 +251,21 @@ export function visibleInstances(scene,nearest,invalidate){
     // window doesn't submit the tracery on both sides of a nave.
     if(group.rigid){
       records.upload(source)
-      // One index per visible record. A single draw can cover this
-      // entire page even as new neighbours arrive during flight.
-      return slots[0]??=allocate(source,group,recordsPerPage,item.shape)
+      // WebGPU orbit produces IDs on the device. Only street-level wall
+      // culling needs a CPU list, often just a handful of a page's IDs.
+      // WebGL still uploads a fixed-size attribute for each draw.
+      const stream=slots[0]??=allocate(source,group,nativeBuildings?0:recordsPerPage,item.shape)
+      if(nativeBuildings&&walls){
+        const needed=stream.mesh.count+source.count
+        if(needed>stream.capacity){
+          const ids=stream.ids
+          const next=new Uint32Array(Math.min(recordsPerPage,Math.max(needed,128,stream.capacity*2)))
+          next.set(ids.array)
+          ids.array=next
+          ids.count=stream.capacity=next.length
+        }
+      }
+      return stream
     }
     if(batches<3&&!(count>1&&wallFitting(item.shape))){
       if(count===1&&profiled(item.shape))group.directFrame=frame
@@ -275,7 +312,8 @@ export function visibleInstances(scene,nearest,invalidate){
     stream.end=mesh.count
     if(stream.ids){
       const ids=stream.ids.array,base=source.staticOffset+first
-      for(let i=0;i<end-first;i++)ids[dst+i]=base+i
+      if(stream.features)ids.set(stream.features.subarray(base,base+end-first),dst)
+      else for(let i=0;i<end-first;i++)ids[dst+i]=base+i
       return
     }
     // Keep views of the static source arrays. Sliding the visible window
@@ -307,6 +345,7 @@ export function visibleInstances(scene,nearest,invalidate){
   // Build just the run bounds ahead of a skyline reveal. Never change
   // the current draw count, geometry or stream offsets during preparation.
   function prepare(item,distance){
+    if(nativeBuildings&&item.stream.rigid)return
     if(item.mesh.bindInstances||!item.stream.rigid&&item.stream.batches<3&&!wallFitting(item.shape))return
     const levels=item.levels
     let i=levels.length-1
@@ -321,16 +360,52 @@ export function visibleInstances(scene,nearest,invalidate){
       prepareCompiledRuns(item,count)
     }else extendRuns(item.mesh,item.parts??=[],item.fine||item.shape,count)
   }
+  // On WebGL a fully accepted or rejected prefix never needs the CPU
+  // leaf index. Descend on any ambiguous plane or range boundary.
+  const parent=new T.Sphere()
+  function classify(item,view,eye,margin,scale){
+    const {mesh,edges}=item,a=mesh.orbitClusters
+    let result
+    for(let i=0;i<a.length&&a[i+4]<mesh.count;i+=7){
+      parent.center.fromArray(a,i)
+      parent.radius=a[i+3]
+      let side=clipSphere(view,parent,edges)
+      if(side>=0&&a[i+6]<=380){
+        const d=parent.center.distanceTo(eye),reach=a[i+6]/scale
+        if(d>reach+2*parent.radius+margin)side=-1
+        else if(d+parent.radius>reach)return 0
+      }
+      if(side>0||result!==undefined&&side!==result)return 0
+      result=side
+    }
+    return result===0?1:result
+  }
   function add(item,view,walls,eye,margin,scale){
     const source=item.mesh
     const alternate=item.alternateStream&&source.geometry!==item.shape
     const distant=alternate&&!item.fine
-    const stream=find(item,alternate?item.alternateStream:item.stream)
+    const stream=find(item,alternate?item.alternateStream:item.stream,walls)
     // A rare traceried head may be the only instance of its shape.
     // It still benefits from the same rejection as a shared stream.
     const facing=margin!==undefined&&wallFitting(item.shape)
     if(!stream&&!facing&&(!walls||source.bindInstances||distant||source.count===1))return
     source.visible=false
+    if(nativeBuildings&&stream?.ids&&!walls){
+      // Keep page-local source spans until the next selection. A reused
+      // selection can still be culled against the current orbit camera.
+      const target=stream.mesh
+      const orbit=target.orbit??={sources:[],counts:[],revision:0}
+      // Source counts are mutable. Keep the prefix that was selected
+      // for this draw even if another pass changes the original mesh.
+      orbit.sources.push(source)
+      orbit.counts.push(source.count)
+      orbit.scale=scale
+      orbit.revision++
+      target.count+=source.count
+      return
+    }
+    if(stream?.ids&&!walls&&source.aerial&&margin!==undefined&&
+      appendAerial(item,stream,view,eye,margin,scale,clipSphere))return
     // Sparse styles share a draw. Prefer the near section when mixed.
     if(stream&&profiled(item.shape)){
       if(source.geometry===item.shape)stream.mesh.geometry=stream.shape
@@ -346,7 +421,10 @@ export function visibleInstances(scene,nearest,invalidate){
     // band. Only clip runs outside the view or hidden behind a wall.
     const fine=alternate&&item.fine
     const ranged=!fine&&source.userData.levels.at(-1).range<=380
-    if(source.bindInstances||distant||!item.edges&&!walls&&!facing&&!ranged){
+    const coarse=stream?.ids&&!walls&&source.orbitClusters&&(item.edges||ranged)
+      ?classify(item,view,eye,margin||0,scale):0
+    if(coarse<0)return
+    if(coarse>0||source.bindInstances||distant||!item.edges&&!walls&&!facing&&!ranged){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}
       append(stream,source,item.prefix)
       return
@@ -404,6 +482,7 @@ export function visibleInstances(scene,nearest,invalidate){
     // leaves the previous offsets intact for the next colour pass.
     if(!casting)frame++
     for(const stream of streams){
+      if(stream.mesh.orbit)stream.mesh.orbit.sources.length=stream.mesh.orbit.counts.length=0
       stream.mesh.visible=false
       stream.mesh.count=stream.end=0
       stream.dirty=stream.capacity
@@ -414,7 +493,8 @@ export function visibleInstances(scene,nearest,invalidate){
       const {mesh,buffers,dirty,end}=stream
       if(!mesh.count)continue
       mesh.visible=true
-      if(stream.ids)stream.shape.instanceCount=mesh.count
+      if(mesh.orbit?.sources.length)stream.shape.instanceCount=mesh.count
+      else if(stream.ids)selectFinish(stream)
       pass?.add(mesh)
       if(!end)continue
       for(const attr of buffers){

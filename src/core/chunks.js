@@ -22,6 +22,8 @@ function store(chunk){
 // Three caches vertex bindings by attribute identity. Allocate fresh
 // attributes only on return, when we know the street will be used again.
 function bind(chunk,bytes){
+  const archivePoses=import.meta.webgpu?new Uint8Array(bytes):null
+  if(archivePoses)archivePoses.batches=chunk.entries.length
   for(const {item,offset,count} of chunk.entries){
     const {mesh}=item
     const m=mesh.instanceMatrix,c=mesh.instanceColor
@@ -29,6 +31,7 @@ function bind(chunk,bytes){
     const colors=new c.array.constructor(bytes,offset+poses.byteLength,count*3)
     mesh.instanceMatrix=new T.InstancedBufferAttribute(poses,m.itemSize).onUpload(m.onUploadCallback)
     mesh.instanceColor=new T.InstancedBufferAttribute(colors,3,c.normalized)
+    if(archivePoses)mesh.archivePoses=archivePoses
     mesh.count=count
   }
   chunk.loaded=true
@@ -103,6 +106,7 @@ export function buildingChunks(){
       const m=mesh.instanceMatrix,c=mesh.instanceColor
       mesh.dispose()
       m.resident=false
+      if(import.meta.webgpu)mesh.archivePoses=null
       m.array=empty
       c.array=emptyColors
       m.count=c.count=mesh.count=0

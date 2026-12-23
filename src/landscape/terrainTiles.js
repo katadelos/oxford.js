@@ -142,10 +142,11 @@ export function terrainTiles(url,coarse,changed){
     pump()
     return Promise.all(waits)
   }
-  let lastX=Infinity,lastZ=Infinity,lastTime=0,lastTarget
+  let lastX=Infinity,lastZ=Infinity,lastTime=0,targetX,targetZ
   function update(x,z,target){
     const dx=x-lastX,dz=z-lastZ,d=Math.hypot(dx,dz)
-    if(d<96&&target===lastTarget)return
+    const moved=target?targetX===undefined||Math.hypot(target.x-targetX,target.z-targetZ)>=96:targetX!==undefined
+    if(d<96&&!moved)return
     const now=performance.now()
     const wanted=new Map()
     function consider(page,distance){
@@ -159,7 +160,8 @@ export function terrainTiles(url,coarse,changed){
       const lead=Math.min(1600/d,2000/Math.max(1,now-lastTime))
       around(x+dx*lead,z+dz*lead,1350,consider)
     }
-    lastX=x;lastZ=z;lastTarget=target;lastTime=now
+    targetX=target?.x;targetZ=target?.z
+    lastX=x;lastZ=z;lastTime=now
     const order=[...wanted.keys()].sort((a,b)=>wanted.get(a)-wanted.get(b))
     nearby=order.filter(p=>!p.slot&&!p.busy)
     for(let k=order.length-1;k>=0;k--)touch(order[k])

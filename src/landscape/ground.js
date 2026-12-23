@@ -1,3 +1,5 @@
+import {nativeBuildings} from '../core/staticInstances.js'
+import {groundRuns} from './groundRuns.js'
 import {localWindrush,windrushWindow} from '../survey/windrushPlaces.js'
 import {raster} from '../core/raster.js'
 import {mobile} from '../core/device.js'
@@ -104,9 +106,12 @@ export function restoreGround({regional,pitches,roads,plants},view){
   packed={
     regional,
     *roads(){
+      if(nativeBuildings)return {width:roads.width,height:roads.height,
+        pixels:groundRuns(roads.data,view),mask:groundRuns(roads.mask,view).mask}
       return {...roads,data:(yield* expand(roads.data)).data,mask:(yield* expand(roads.mask)).data}
     },
     *plants(){
+      if(nativeBuildings)return {side:plants.side,runs:groundRuns(plants.data,view)}
       if(mobile){
         const {data,...layout}=plants
         return {...layout,decode:(n,upload)=>expand(data,n,upload)}
@@ -130,7 +135,8 @@ export function landUse(x,z,a,b){
   const j=Math.floor((z-roadBounds.y)*access.height/roadBounds.w)
   if(i>=0&&j>=0&&i<access.width&&j<access.height){
     const k=j*access.width+i
-    const code=(access.mask[k>>2]>>((k&3)*2))&3
+    const byte=nativeBuildings?access.mask(k>>2):access.mask[k>>2]
+    const code=(byte>>((k&3)*2))&3
     if(code)return code
   }
   if(!farms)return 0
@@ -164,6 +170,7 @@ function landCover(){
     farms=channel(0,image.height/4,image.width,image.height*.75,true)
     canvas.width=0
     landRevision++
+    if(nativeBuildings){image.close();return}
     cover.image=image
     cover.needsUpdate=true
   }).catch(error=>console.warn('Ground cover unavailable',error))
@@ -180,11 +187,11 @@ export function groundAtlas(renderer){
   }
   function* streets(){
     const bounds=boundsFor(regional)
-    const {data,width,height,mask}=yield* (packed?packed.roads():roadSheet(bounds,regional))
+    const {data,width,height,mask,pixels}=yield* (packed?packed.roads():roadSheet(bounds,regional))
     roadBounds.copy(bounds)
     access={width,height,mask}
     landRevision++
-    return {data,width,height}
+    return {data,width,height,pixels}
   }
   // Upload and release the colour pages before expanding the road map.
   complete(compileCover())
@@ -240,7 +247,6 @@ export const groundShader=`
   vec2 p=survey.xz;
   vec2 land=surveyGrid(p);
   float growth;
-  vec4 treatment=groundLayer(land,growth);
   vec2 roadUV=atlasUV(p);
   vec4 paving=texture2D(roadMap,roadUV);
   vec3 lanes=paving.rgb;
@@ -251,11 +257,24 @@ export const groundShader=`
   float stain=mottled(p*.28)-.5;
   float dust=bank(p*1.74)-.5;
   float shoulder=smoothstep(.015,.06,lanes.r);
+  vec4 treatment=groundLayer(land,shoulder,paving.a,growth);
   float street=smoothstep(.10,.23,lanes.r);
   float rut=1.-smoothstep(.03,.12,abs(lanes.r-.79+stain*.06));
+  vec2 size=vec2(textureSize(planting,0).xy);
+  vec2 leaves=p*.48*size.x/size;
+  vec2 bladeDx=dFdx(leaves),bladeDy=dFdy(leaves);
+  vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25+chips*.49);
+  float thatch=0.;
+  vec3 verge=vec3(0.);
+  // Paving completely covers the underlying ground. Derivatives above
+  // the branch keep the same filtering at the carriageway edge.
+  #ifdef CENTRAL_PAVING
+  if(shoulder<1.){
+  #endif
   vec3 turf=mix(vec3(.085,.12,.042),vec3(.30,.285,.115),.52+stain*.65+dust*.28);
   turf*=1.+grit*.63;
   float grassCover=1.;
+  #ifndef CENTRAL_PAVING
   float fringe=smoothstep(280.,880.,length(p));
   // The central street atlas has no contribution from farmland.
   if(fringe>0.){
@@ -299,17 +318,13 @@ export const groundShader=`
     turf=mix(turf,mix(pasture,town,cover.r*distant),fringe*.94);
   }
 
-  vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25+chips*.49);
-  vec3 verge=mix(turf,yard,smoothstep(.01,.29,lanes.b));
+  #endif
+  verge=mix(turf,yard,smoothstep(.01,.29,lanes.b));
   // Authored ground replaces the generalised yard or farmland. Streets
   // keep their camber, ruts and stonework across every underlying surface.
   vec3 paint=treatment.rgb*(1.+.32*stain+.23*dust+.48*grit+.42*chips);
   verge=mix(verge,paint,treatment.a);
   grassCover=mix(grassCover*(1.-smoothstep(.01,.29,lanes.b)),growth,treatment.a);
-  float thatch=0.;
-  vec2 size=vec2(textureSize(planting,0).xy);
-  vec2 leaves=p*.48*size.x/size;
-  vec2 bladeDx=dFdx(leaves),bladeDy=dFdy(leaves);
   if(grassCover>.01 && shoulder<.99){
     // Individual blades resolve at the feet. Broader tufts and patches
     // of straw remain visible across a lawn after the blades filter out.
@@ -320,6 +335,9 @@ export const groundShader=`
     float dry=grass*smoothstep(.11,.48,dust+tufts+.42*stain);
     verge*=1.+thatch*1.02+dry*vec3(.29,.04,-.16);
   }
+  #ifdef CENTRAL_PAVING
+  }
+  #endif
   // Allow a ragged edge to the strip of dressed stone. Keep transitions
   // short so whole pebbles survive even on the smaller mobile road map.
   float pitched=1.-smoothstep(.742,.831,lanes.g+.127*dust);

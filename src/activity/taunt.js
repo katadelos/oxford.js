@@ -109,7 +109,9 @@ export function taunt(batches,elevation,air){
     rod(black,-.138,1.215,.582,-.15,1.19,.8,.006)
     rod(black,-.15,1.19,.8,-.04,1.46,.73+front,.006)
   }
-  return function photograph(time,dt,eye,view,near,shade){
+  let visible
+  function step(time,dt,eye,near){
+    visible=null
     if(air.wetness.value)return
     // Hold the bulb down for a longer exposure in the dark.
     const holding=exposureTime>=17.1&&exposureTime<17.55
@@ -120,16 +122,21 @@ export function taunt(batches,elevation,air){
       stop=stops[index]
       next=time+90
     }
-    const {x,z,yaw,pitch,space}=stop
+    const {x,z,space}=stop
     if((eye.x-x)**2+(eye.z-z)**2>90**2)return
     const y=elevation(x,z)
     bounds.center.set(x,y+.92,z)
     if(eye.distanceToSquared(bounds.center)>90**2)return
     for(const p of space){p.y=y;near.push(p)}
-    if(!view?.intersectsSphere(bounds))return
+    visible=stop
+  }
+  function render(view,shade){
+    if(!visible||!view.intersectsSphere(bounds))return
+    const {x,z,yaw,pitch,space}=visible,y=space[0].y
     root.makeRotationY(yaw).setPosition(x,y,z)
     shade(x,y,z,.52,.59,yaw)
     shade(space[1].x,y,space[1].z,.61,.61,yaw)
     draw(exposureTime,pitch)
   }
+  return {step,render}
 }

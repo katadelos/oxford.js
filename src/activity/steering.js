@@ -99,3 +99,126 @@ export function distantWalkers(){
     }
   }
 }
+
+// Predict shoulder choices and distant walking speeds off the presentation
+// thread. Each message owns one buffer until the worker hands it back.
+// Only the street solver may commit a prediction to an actor.
+function planning(anticipate,distantWalkers){
+  const band=[],people=[],leaders=new Map(),cruise=distantWalkers()
+  const byId=new Map(),pool=[],parties=[]
+  const leader=p=>p.party??p
+  // The solver checks the suggested shoulder against the live pavement
+  // and traffic only when the prediction finds a conflict.
+  const room=()=>true
+  self.onmessage=({data:{rows,count,time,wet,range,follow}})=>{
+    band.length=people.length=0
+    leaders.clear()
+    byId.clear()
+    for(let i=0;i<count;i+=16){
+      const id=rows[i],group=rows[i+1]
+      let party
+      if(group>=0){
+        party=leaders.get(group)
+        if(!party){
+          party=parties[leaders.size]??={}
+          party.id=group;party.speed=rows[i+8]
+          party.squeeze=party.cruiseUntil=party.cruise=undefined
+          leaders.set(group,party)
+        }
+      }
+      const p=pool[people.length]??={}
+      p.i=i;p.id=id;p.party=party
+      p.x=p.baseX=rows[i+2];p.z=p.baseZ=rows[i+3];p.y=rows[i+4]
+      p.sin=rows[i+5];p.cos=rows[i+6];p.motion=rows[i+7];p.speed=rows[i+8]
+      p.pace=rows[i+9];p.umbrella=rows[i+10];p.route=rows[i+11]
+      p.distance=rows[i+12];p.shoulder=rows[i+15]
+      p.scanAt=p.offer=p.foresee=p.attention=p.cruiseUntil=p.cruise=undefined
+      people.push(p)
+      if(p.distance<range){
+        band.push(p)
+        byId.set(id,p)
+      }
+    }
+    band.sort((a,b)=>a.baseX-b.baseX||a.id-b.id)
+    let first=0
+    for(const p of band){
+      if(!rows[p.i+13])continue
+      while(p.baseX-band[first].baseX>9)first++
+      const offered=rows[p.i+14]
+      if(offered>=0)p.offer=byId.get(offered)
+      anticipate(p,band,first,time,room,wet)
+    }
+    if(follow)cruise(people,time,range,leader)
+    for(const p of people){
+      const i=p.i
+      rows[i+5]=p.foresee??0;rows[i+6]=p.attention??0
+      rows[i+7]=p.offer?.id??-1;rows[i+8]=p.shoulder??0
+      rows[i+9]=p.party?.squeeze??0
+      rows[i+10]=leader(p).cruiseUntil??0;rows[i+11]=leader(p).cruise??1
+    }
+    postMessage({rows,count,time,wet},[rows.buffer])
+  }
+}
+
+export function streetPlanner(){
+  const url=URL.createObjectURL(new Blob(['(',planning.toString(),')(',anticipate.toString(),',',distantWalkers.toString(),')'],{type:'text/javascript'}))
+  const worker=new Worker(url)
+  URL.revokeObjectURL(url)
+  let followAt=0,pending=false,result,rows=new Float64Array(16*256)
+  worker.onmessage=e=>{result=e.data;pending=false}
+  function plan(local,people,time,wet,range,room){
+    if(pending)return
+    if(result){
+      const reply=result
+      result=null
+      rows=reply.rows
+      if(time-reply.time<.15&&!!wet===reply.wet)for(let i=0;i<reply.count;i+=16){
+        const p=people[rows[i]]
+        if(!p||p.visit||(p.baseX-rows[i+2])**2+(p.baseZ-rows[i+3])**2>1&&rows[i+12]<range)continue
+        if(rows[i+13]){
+          p.foresee=rows[i+5];p.attention=rows[i+6]
+          p.offer=people[rows[i+7]]??null;p.shoulder=rows[i+8]
+          if(p.offer){
+            const x=p.baseX+p.sin*.82,z=p.baseZ+p.cos*.82
+            const dx=p.shoulder*p.cos*.48,dz=-p.shoulder*p.sin*.48
+            if(!room(p,x+dx,z+dz)){
+              if(room(p,x-dx,z-dz)){
+                p.foresee=-p.foresee;p.shoulder=-p.shoulder
+              }else{
+                p.foresee=0;p.attention=0;p.offer=null
+              }
+            }
+          }
+        }
+        if(p.party&&rows[i+9])p.party.squeeze=Math.max(p.party.squeeze??0,rows[i+9])
+        if(rows[i+10]){
+          const lead=p.party?people[p.party.id]:p
+          lead.cruiseUntil=rows[i+10];lead.cruise=rows[i+11]
+        }
+      }
+    }
+    const follow=time>=followAt
+    if(!follow&&!local.some(p=>p.focused&&p.distance<range&&p.route&&!p.visit&&!(time<p.scanAt)))return
+    if(follow)followAt=time+.33
+    if(rows.length<local.length*16)rows=new Float64Array(local.length*32)
+    let i=0
+    for(const p of local){
+      if(p.distance>=150||p.progress!==undefined)continue
+      const near=p.distance<range
+      if(!near&&!follow)continue
+      const scan=p.focused&&near&&p.route&&!p.visit&&!(time<p.scanAt)
+      if(scan)p.scanAt=time+.16+.023*(p.id%4)
+      rows[i]=p.id;rows[i+1]=p.party?.id??-1
+      rows[i+2]=near?p.baseX:p.x;rows[i+3]=near?p.baseZ:p.z;rows[i+4]=p.y
+      rows[i+5]=p.sin;rows[i+6]=p.cos;rows[i+7]=p.motion;rows[i+8]=p.party?.speed??p.speed
+      rows[i+9]=p.pace;rows[i+10]=+!!p.umbrella;rows[i+11]=+(!!p.route&&!p.visit)
+      rows[i+12]=p.distance;rows[i+13]=+!!scan;rows[i+14]=p.offer?.id??-1;rows[i+15]=p.shoulder??0
+      i+=16
+    }
+    if(!i)return
+    pending=true
+    worker.postMessage({rows,count:i,time,wet:!!wet,range,follow},[rows.buffer])
+  }
+  plan.dispose=()=>worker.terminate()
+  return plan
+}

@@ -13,6 +13,8 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
   // Place the repeated workshop parts without allocating a coordinate
   // pair and a rest-argument array for every brick and glazing bar.
   return {
+    // Nested elevations inherit their parent building's compiler identity.
+    building:import.meta.worldCompiler?(builder.building??matrix):undefined,
     beforeBatch:builder.beforeBatch,
     matrix,point,height,describe:builder.describe,
     yaw:yaw+(builder.yaw??0),datum:height+(builder.datum??0),

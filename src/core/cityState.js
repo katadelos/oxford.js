@@ -28,11 +28,12 @@ function additions(rows){
   return rows.slice(start)
 }
 
-export function captureCity(builder,group,western){
+export function captureCity(builder,group,western,recordProgram){
   // Animals are animated actors. Store the herd in its survey frame and
   // keep their mutable vertex buffers out of the static street archive.
   const cattle=[]
   group.traverse(node=>{if(node.userData.cow)cattle.push(node)})
+  if(cattle.length)recordProgram?.(cattle[0])
   for(const animal of cattle){
     const herd=animal.parent.userData.herd??=[]
     herd.push(animal.userData.cow)

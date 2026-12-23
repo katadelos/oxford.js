@@ -35,9 +35,12 @@ export function crowd(group,elevation,shade,air){
   const {poses,bodies,bag,umbrella,patron:outfit,bodyCount}=wardrobe()
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.defines={CROWD:1}
-  material.onBeforeCompile=skinning(poses,palette(),elapsed)
+  const colours=palette()
+  material.onBeforeCompile=skinning(poses,colours,elapsed)
+  const rigData=import.meta.webgpu?{poses,colours,elapsed}:null
   function batch(geometry,proxy,capacity=64){
     const mesh=new T.InstancedMesh(geometry,material,capacity)
+    if(rigData)mesh.poseAtlas=rigData
     if(geometry===outfit)mesh.name='The Patron'
     mesh.frustumCulled=false
     mesh.receiveShadow=true

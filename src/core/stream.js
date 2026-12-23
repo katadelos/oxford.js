@@ -16,7 +16,8 @@ function background(bucket){
         hi=words[i+1]=(hi+input[src++]+(sum>0xffffffff))>>>0
       }
     }
-    const values=new Float64Array(words.buffer),size=stride===7?5:12
+    const values=new Float64Array(words.buffer),size=stride===7?2.5:6
+    let west=Infinity,north=Infinity,east=-Infinity,south=-Infinity
     // Count references, prefix-sum the buckets, then fill backwards so
     // the original priority of overlapping kerbs survives the transfer.
     const count=values.length/stride
@@ -27,6 +28,10 @@ function background(bucket){
       for(let i=values.length-stride;i>=0;i-=stride){
         const x=values[i],z=values[i+1],c=values[i+2],t=values[i+3],w=values[i+4],d=values[i+5]
         const u=Math.abs(c*w)+Math.abs(t*d),v=Math.abs(t*w)+Math.abs(c*d)
+        if(!items){
+          west=Math.min(west,x-u);east=Math.max(east,x+u)
+          north=Math.min(north,z-v);south=Math.max(south,z+v)
+        }
         const right=Math.floor((x+u)/size),bottom=Math.floor((z+v)/size)
         for(let a=Math.floor((x-u)/size);a<=right;a++)for(let b=Math.floor((z-v)/size);b<=bottom;b++){
           const key=bucket(a,b,capacity-1)
@@ -39,7 +44,7 @@ function background(bucket){
     for(let i=1;i<=capacity;i++)starts[i]+=starts[i-1]
     const items=new Uint32Array(starts[capacity])
     insert(items)
-    return {values,starts,items,size}
+    return {values,starts,items,size,west,east,north,south}
   }
   const archives=new Map()
   async function read(stream){
@@ -48,11 +53,14 @@ function background(bucket){
   // Undo tools/instance-packing.js directly into a single transferable
   // GPU layout. The prefix holds shared shapes, materials and batch bounds.
   function unpackMeshes(bytes,{shapes,packed}){
-    for(const shape of shapes)if(shape.index){
-      const [[type,offset,n]]=shape.index
+    function restore([[type,offset,n]]){
       const ArrayType=type==='Uint16Array'?Uint16Array:Uint32Array
       const indices=new ArrayType(bytes,offset,n)
       for(let i=1;i<n;i++)indices[i]+=indices[i-1]
+    }
+    for(const shape of shapes){
+      if(shape.index)restore(shape.index)
+      if(shape.levels)for(const level of shape.levels)restore(level.index)
     }
     if(!packed)return bytes
     const {layout:[,start,length],offset,size}=packed

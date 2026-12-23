@@ -74,7 +74,12 @@ def compile_viewer(site, output, reuse):
     for path in [*IMAGE.findall(html), *MUSIC.findall(html), 'assets/preview.jpg', 'lib/LICENSE']:
         dest = site / path
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / path, dest)
+        source = ROOT / path
+        cached = SITE / path
+        if cached.is_file() and cached.stat().st_size == source.stat().st_size and cached.stat().st_mtime_ns == source.stat().st_mtime_ns:
+            dest.hardlink_to(cached)
+        else:
+            shutil.copy2(source, dest)
     deps = site.with_name('dependencies.json')
     mode = '--pages-only' if not output else '--reuse' if reuse else deps
     subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, mode],
@@ -95,7 +100,9 @@ def compile_viewer(site, output, reuse):
         archives = archive_version(site / 'src/data')
     # Version the loader together with its matching immutable archives.
     version = blake2b(archives.encode(), digest_size=10)
-    version.update((site / 'viewer.bin').read_bytes())
+    assets = ('viewer.bin', 'webgpu.bin', 'rooms.bin')
+    for name in assets:
+        version.update((site / name).read_bytes())
     world = f'world-{version.hexdigest()}'
     selector = ''.join((ROOT / path).read_text().replace('export ', '') for path in
                        ('src/survey/windrushPlaces.js', 'src/core/device.js'))
@@ -110,7 +117,8 @@ def compile_viewer(site, output, reuse):
     else:
         (site / 'src/data').rename(site / world)
         (site / 'src').rmdir()
-    (site / 'viewer.bin').replace(site / world / 'viewer.bin')
+    for name in assets:
+        (site / name).replace(site / world / name)
     print('Built dist/pages/ and dist/index.html' if output else 'Built dist/pages/')
     return dict(world=world, archives=archives, dependencies=dependencies)
 
@@ -128,8 +136,9 @@ def sources(survey):
     names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxhook.cjs',
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
-             ['build-city.cjs', 'compile-city.js', 'instance-packing.js', 'loader.js'])
-    return stamps([*scene_inputs(ROOT), *(tools / name for name in names),
+             ['world.rs', 'transport.rs', 'transport.js', 'surfaces.rs', 'surfaces.js', 'build-city.cjs', 'compile-city.js', 'instance-packing.js', 'relief.js', 'aerial.js', 'visibility.js', 'finishes.js', 'loader.js'])
+    gpu = [] if survey else [p for p in (tools / 'webgpu').iterdir() if p.suffix in ('.js', '.wgsl', '.cjs')]
+    return stamps([*scene_inputs(ROOT), *gpu, *(tools / name for name in names),
                    tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py'])
 
 

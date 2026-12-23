@@ -14,7 +14,7 @@ import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
 import {cowley} from '../survey/plainSurvey.js'
 import {gilesAvenue,woodstock,banbury} from '../survey/gilesSurvey.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
-import {advanceTraffic,body,clearOfCab,gateLane} from './vehicleSpacing.js'
+import {advanceTraffic,body,brakeSample,clearOfCab,forecast,gateLane} from './vehicleSpacing.js'
 import {cabService} from './cabs.js'
 import {cabRoads} from './cabRoads.js'
 import {centreline,round,neighbourhoods} from './carriageways.js'
@@ -101,6 +101,7 @@ function model(batches,build,legs,horse){
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     geometry.setIndex(indices)
+    if(horse&&joint<shoeJoint)geometry.userData.coat=true
     const batch={geometry}
     if(uv.length){
       geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -322,9 +323,16 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   else addOxfordTraffic()
   const cabs=cabService(carts,elevation,roads,drivable)
   carts.push(cabs.vehicle)
-  let time=0
+  let time=0,interval=0,displayTime=0
+  const pictures=new WeakMap()
   function advance(dt,eye,night,walking){
+    interval=dt
     time+=dt
+    for(const c of carts){
+      const picture=pictures.get(c)
+      if(!picture)continue
+      picture.previous=c.body?c.odometer:undefined
+    }
     advanceTraffic(carts,cabs,dt,eye,night,walking)
   }
   // Use the live poses, even between frames or when entering Walk from
@@ -345,7 +353,6 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   // People choosing a line through the street query the same future
   // axles many times per tick. Share the regular samples and probe the
   // exact end of each sweep separately, including on bends.
-  const endpoint={}
   function clear(x,z,seconds){
     for(const cart of nearby){
       const b=cart.body
@@ -354,20 +361,14 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       if((x-b.x)**2+(z-b.z)**2>(reach+6)**2)continue
       if(!clearOfCab(b,x,z))return false
       if(!reach)continue
-      const ahead=cart.forecast??=[]
-      if(cart.forecastTime!==time){
-        cart.forecastTime=time
-        cart.predicted=0
+      const path=forecast(cart)
+      for(let i=0,d=.6;d<reach;i++,d+=.6)
+        if(!clearOfCab(brakeSample(cart,path,i,d),x,z))return false
+      if(path.endpointDistance!==reach){
+        path.endpoint=body(cart,reach,path.endpoint)
+        path.endpointDistance=reach
       }
-      let i=0
-      for(let d=.6;d<reach;d+=.6,i++){
-        if(i===cart.predicted){
-          ahead[i]=body(cart,d,ahead[i])
-          cart.predicted++
-        }
-        if(!clearOfCab(ahead[i],x,z))return false
-      }
-      if(!clearOfCab(body(cart,reach,endpoint),x,z))return false
+      if(!clearOfCab(path.endpoint,x,z))return false
     }
     return true
   }
@@ -414,23 +415,21 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     return false
   }
   const lit=[],unlit=[]
-  function select(eye,people,view,street,lamps,casters,hidden,smallRadius){
+  function interact(eye,people){
     for(const c of nearby)c.people.length=0
-    nearby.length=lit.length=unlit.length=0
+    nearby.length=0
     for(let i=0;i<carts.length;i++){
       const cart=carts[i]
-      const hired=cart===cabs.vehicle
       if(!cart.body)continue
       const {rear,horse}=cart.body
       if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
       const c=cart.body.u,s=-cart.body.v
       const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
-      cart.y=y;cart.h=h
       bounds.center.set(horse.x,h+1,horse.z)
       const d=eye.distanceTo(bounds.center)
       if(d<108){
         cart.people??=[]
-        cart.rear=rear;cart.horse=horse
+        cart.rear=rear;cart.horse=horse;cart.y=y;cart.h=h
         nearby.push(cart)
       }
       // Keep the near crowd on the same clock as the moving axles.
@@ -447,36 +446,65 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
         const ahead=along+until*((p.sin*c-p.cos*s)*p.motion-cart.pace)
         if(along> -2&&ahead<5+1.35*cart.pace&&cart.pace>.15)p.yielding=true
       }
-      if(!view)continue
-      if(d<50&&cart.pace>.1)street?.cart(cart,horse,rear,h,y)
+    }
+  }
+  function sample(cart,picture,alpha){
+    // Sample both axles along the route, never across the chord of a turn.
+    const delta=cart.odometer-picture.previous
+    const offset=cart!==cabs.vehicle&&Math.abs(delta)<.5&&cart.travel>=Math.abs(delta)?(alpha-1)*delta:0
+    picture.body=offset?body(cart,offset,picture.sample??={}):cart.body
+    picture.odometer=cart.odometer+offset
+    picture.pace=cart.pace
+    picture.y=elevation(picture.body.rear.x,picture.body.rear.z)
+    picture.h=elevation(picture.body.horse.x,picture.body.horse.z)
+  }
+  function select(eye,view,street,lamps,casters,hidden,smallRadius,alpha){
+    displayTime=time-(1-alpha)*interval
+    lit.length=unlit.length=0
+    for(const cart of carts){
+      if(!cart.body)continue
+      const {rear,horse,u:c,v:direction}=cart.body
+      if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
+      const s= -direction,hired=cart===cabs.vehicle
+      let picture=pictures.get(cart)
+      if(!picture){
+        picture={source:cart,pieces:cart.pieces,driver:cart.driver,kind:cart.kind}
+        pictures.set(cart,picture)
+      }
+      sample(cart,picture,alpha)
+      const {y,h}=picture
+      bounds.center.set(horse.x,h+1,horse.z)
+      const d=eye.distanceTo(bounds.center)
+      if(d<50&&cart.pace>.1)street?.cart(picture,picture.body.horse,picture.body.rear,h,y)
       // The horse leads the vehicle. Include the rear wheel and the
       // elevated driver's seat in the wall, frustum and lamplight tests.
       bounds.center.set(rear.x+1.5*c,(y+h)/2+1.5,rear.z-1.5*s)
       const casting=lamps.some(lamp=>lamp.distanceToSquared(bounds.center)<(12+bounds.radius)**2)
       if(casting)casters.push(new T.Vector3(horse.x,h+1,horse.z),new T.Vector3(rear.x,y+1,rear.z))
       if(hired&&cabs.riding||d<140&&(casting||view.intersectsSphere(bounds)&&!(hidden&&hidden(bounds)))){
-        cart.small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
-        cart.distance=d
+        picture.small=casting?0:smallRadius(bounds,eye.distanceTo(bounds.center))
+        picture.distance=d
         const list=casting||!lamps.length?lit:unlit
-        list.push(cart)
+        list.push(picture)
       }
     }
   }
   // Visibility, lamp selection and sound run on the street tick. Sample
   // the actual axles for each display frame, including on bends and stops.
-  function render(casting,shade,reuse){
+  function render(casting,shade,reuse,alpha){
+    if(reuse)displayTime=time-(1-alpha)*interval
     for(const cart of casting?lit:unlit){
-      if(!cart.body)continue
+      if(!cart.source.body)continue
+      if(reuse)sample(cart.source,cart,alpha)
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
-      const y=reuse?elevation(rear.x,rear.z):cart.y
-      const h=reuse?elevation(horse.x,horse.z):cart.h
-      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,cart.small,time,seatDriver)
+      const {y,h}=cart
+      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,cart.small,displayTime,seatDriver)
       if(cart.distance<70){
         shade(rear.x,y,rear.z,1.87,1.46,yaw)
         shade(horse.x,h,horse.z,1.71,.79,yaw)
       }
     }
   }
-  return {fleet:carts,select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
+  return {fleet:carts,interact,select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
 }

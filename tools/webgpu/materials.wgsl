@@ -1,0 +1,65 @@
+// Signed face coordinates on the unit box run from -.5 to .5. Filter
+// the eased edge in screen space. Only edge pixels need a tangent frame.
+fn easedEdge(n:vec3f,uv:vec2f,size:vec2f,dx:vec3f,dy:vec3f,
+             sx:vec2f,sy:vec2f,radius:f32)->vec3f{
+  let width=max(.5*size*(abs(sx)+abs(sy)),vec2f(.0001));
+  let r=min(vec2f(radius),.23*size);
+  let edge=(.5-abs(uv))*size;
+  if(all(edge>=r+width)){return n;}
+  let amount=(1.-smoothstep(-width,r+width,edge))*min(vec2f(1.),r/width)*sign(uv);
+  let u=dx*sy.y-dy*sx.y;
+  let v=dy*sx.x-dx*sy.x;
+  let weight=amount*inverseSqrt(max(vec2f(dot(u,u),dot(v,v)),vec2f(1e-24)));
+  let bend=(weight.x*u+weight.y*v)*sign(sx.x*sy.y-sx.y*sy.x);
+  return normalize(n+.73*bend);
+}
+
+// A metric surface gradient from the crown height packed in road alpha.
+fn cobbleNormal(n:vec3f,dx:vec3f,dy:vec3f,slope:vec2f)->vec3f{
+  let u=cross(dy,n);
+  let v=cross(n,dx);
+  let area=dot(dx,u);
+  let rise=(slope.x*u+slope.y*v)*sign(area)/max(abs(area),1e-9);
+  return normalize(n-rise*inverseSqrt(1.+3.*dot(rise,rise)));
+}
+
+fn schlickWeight(c:f32)->f32{
+  let x=1.-saturate(c);
+  let x2=x*x;
+  return x2*x2*x;
+}
+
+// view.direct is the irradiance of a white Lambertian divided by pi.
+// The same pi cancels out of the GGX distribution. The two broad sky
+// and ground lobes use the existing local irradiance for sky occlusion.
+fn physicalLight(base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
+                 incidence:f32,roughness:f32,id:f32,wet:f32,footprint:f32)->vec3f{
+  let iron=id==3.;
+  let brass=id==5.;
+  let conductor=select(select(0.,.36,iron),.86,brass);
+  let metalTint=select(vec3f(.28,.27,.26),mix(vec3f(.85,.54,.21),base,.42),brass);
+  let f0=mix(vec3f(mix(.04,.021,wet)),metalTint,conductor);
+  // Broaden highlights when a pixel spans more than one surface feature.
+  let rough=clamp(max(roughness,.21+.38*smoothstep(.008,.095,footprint)),.21,1.);
+  let a=rough*rough;
+  let nv=clamp(dot(n,eye),.001,1.);
+  let fresnel=f0+(max(vec3f(1.-rough),f0)-f0)*schlickWeight(nv);
+  let reflected=2.*nv*n.y-eye.y;
+  let sky=smoothstep(-.12-a,.12+a,reflected);
+  let environment=mix(ambient*.67,mix(ambient,view.skyLight.rgb,.68),sky);
+  let diffuse=base*(1.-conductor);
+  var light=ambient*diffuse*(1.-fresnel)+environment*fresnel*(1.-.43*a);
+  if(incidence>0.){
+    let halfRay=eye+view.sun.xyz;
+    let halfway=halfRay*inverseSqrt(max(dot(halfRay,halfRay),1e-7));
+    let nh=saturate(dot(n,halfway));
+    let a2=a*a;
+    let denom=1.+nh*nh*(a2-1.);
+    let distribution=a2/(denom*denom);
+    // Height-correlated Smith masking with a linear fit to each root.
+    let visibility=.5/max(.0001,mix(2.*nv*incidence,nv+incidence,a));
+    let f=f0+(1.-f0)*schlickWeight(dot(eye,halfway));
+    light+=direct*(diffuse*(1.-f)+f*(distribution*visibility));
+  }
+  return light;
+}

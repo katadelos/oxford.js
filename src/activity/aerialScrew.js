@@ -197,8 +197,6 @@ export function aerialScrew(){
   const tail=new T.Mesh(new T.PlaneGeometry(.097,.68,1,16),new T.MeshLambertMaterial({color:0xac3120,side:T.DoubleSide}))
   tail.position.set(controls.centre-.066,1.41,.028)
   frame.add(tail)
-  // The town caches static sun shadows. Don't bake a moving craft into them.
-  frame.traverse(o=>o.castShadow=false)
   // Soft contact under the deck, fading out as the skids lift clear.
   const patch=new T.RingGeometry(0,1.62,32,8).rotateX(-Math.PI/2)
   const colors=[],points=patch.attributes.position
@@ -209,6 +207,12 @@ export function aerialScrew(){
   patch.setAttribute('color',new T.Float32BufferAttribute(colors,4))
   const shade=new T.Mesh(patch,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}))
   frame.add(shade)
+  // The flight controller supplies an absolute, banked world pose.
+  // Applying the survey again separates the machine from its pilot.
+  frame.traverse(o=>{
+    o.castShadow=false
+    if(o.isMesh)o.userData.level=true
+  })
   let spin=0
   function animate(dt,time,speed,lift,grounded,altitude){
     shade.visible=altitude<3

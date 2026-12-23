@@ -89,6 +89,18 @@ option{background:var(--panel)}
 #settings #weather{width:156px}
 #settings #quality,#settings #music{width:196px;padding-inline:4px}
 #settings label:has([role=switch]){min-height:44px;cursor:pointer}
+#developer{margin-top:6px;border-top:1px solid var(--line)}
+#developer [hidden]{display:none}
+#developer summary{cursor:pointer;padding:12px 10px;color:var(--gold)}
+#developer summary:focus-visible,#developer input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#developer .row{display:flex;align-items:center;gap:8px;padding:4px}
+#developer .row select{width:auto;flex:1}
+#developer button{background:var(--gold);color:#172622;min-width:108px}
+#developer button[aria-pressed=true]{background:#fff2;color:var(--gold)}
+#developer .dial{display:grid;grid-template-columns:1fr auto;gap:0;padding:4px 8px}
+#developer input[type=range]{grid-column:1/-1;width:100%;min-width:0;accent-color:var(--gold);margin:0;height:31px;cursor:pointer}
+#developer span{color:var(--gold);font-variant-numeric:tabular-nums}
+#developer p{font-size:12px;white-space:normal;color:#efdfbd;margin:4px 8px 8px}
 [role=switch]{appearance:none;cursor:pointer;width:42px;height:24px;margin:0 6px;background:#ffffff29;border-radius:12px;padding:3px}
 [role=switch]:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#fff9e8}
 [role=switch]:checked{background:var(--gold)}
@@ -203,7 +215,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
 .mobile .mapTools #survey{width:auto;margin:0}
 .mobile #fullscreenError{display:block;padding:6px 8px}
 .mobile #tools button[aria-pressed=false],.mobile #tools #fly{background:#fff1;color:var(--gold)}
-.mobile #settings{position:static;grid-column:1/-1;width:auto;background:none;border:0;box-shadow:none;padding:0}
+.mobile #settings{position:static;grid-column:1/-1;width:auto;min-width:0;max-height:none;background:none;border:0;box-shadow:none;padding:0}
 .mobile #tools,.panel{max-height:calc(100dvh - var(--top) - var(--bottom) - 66px);overflow:auto}
 .mobile .stick{
   --size:var(--pad);
@@ -385,6 +397,39 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       </select></label>
       <label>Train sounds<input id="trainSound" type="checkbox" role="switch" checked></label>
       <label>Graphics<select id="quality"></select></label>
+      <details id="developer">
+        <summary>Dev tools</summary>
+        <label hidden>WebGPU (reloads)<input type="checkbox" role="switch" id="useWebGPU"></label>
+        <label>Override presets<input type="checkbox" role="switch" id="overrideSky"></label>
+        <div id="skyControls" hidden>
+          <div class="row">
+            <button id="playDay" aria-pressed="false">Play day</button>
+            <select id="dayLength" aria-label="Length of one day">
+              <option value="15">Day in 15 sec</option>
+              <option value="60" selected>Day in 1 min</option>
+              <option value="300">Day in 5 min</option>
+              <option value="3600">Day in 1 hour</option>
+              <option value="86400">Real time</option>
+            </select>
+          </div>
+          <label class="dial">Solar time<span></span><input type="range" id="solarTime" max="1439" value="720"></label>
+          <label>Sun path<select id="sunPath">
+            <option value="23.44">June</option>
+            <option value="0">Equinox</option>
+            <option value="-23.44">December</option>
+          </select></label>
+          <label class="dial">Bearing from north<span></span><input type="range" id="bearing" max="360" step=".1"></label>
+          <label class="dial">Elevation<span></span><input type="range" id="altitude" min="-90" max="90" step=".1"></label>
+          <p>Adjust either angle to pause the sun. Scrub time or press Play day to follow the Oxford sun path.</p>
+          <label class="dial">Cloud cover<span></span><input type="range" id="cloudCover" value="4"></label>
+          <label class="dial">Haze<span></span><input type="range" id="skyHaze" value="7"></label>
+          <label>Precipitation<select id="precipitation">
+            <option>Rain</option><option>Snow</option><option>Thunderstorm</option>
+          </select></label>
+          <label class="dial">Intensity<span></span><input type="range" id="precipitationRate" value="0"></label>
+          <p>Rain and snow bring cloud and mist. Set intensity to zero for dry weather.</p>
+        </div>
+      </details>
       <div class="links"><a id="street" target="_blank" rel="noopener">Street View ↗</a><a id="earth" target="_blank" rel="noopener">Earth ↗</a></div>
     </div>
   </div>
@@ -582,6 +627,14 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
     loading.querySelector('progress').hidden=true
     const retry=loading.querySelector('#retry')
     retry.onclick=()=>location.reload()
+    if(document.getElementById('useWebGPU').checked){
+      retry.textContent='Use WebGL'
+      retry.onclick=()=>{
+        const url=new URL(location.href)
+        url.searchParams.delete('native')
+        location.assign(url)
+      }
+    }
     retry.hidden=false
   })
 </script>

@@ -3,7 +3,7 @@ import * as T from 'three'
 // One seamless sample for the whole town. R carries the broken surface,
 // G the finer inclusions, BA the slopes of the same relief. Filtering the
 // signed slopes along with the colour lets distant grit settle to flat.
-export function surfaceGrain(){
+export function grainPixels(){
   const n=512,count=n*n,mask=n-1
   let seed=1876
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296-.5)
@@ -42,7 +42,11 @@ export function surfaceGrain(){
     pixels[4*i+2]=128+325*(field[y*n+((x+1)&mask)]-field[y*n+((x-1)&mask)])
     pixels[4*i+3]=128+325*(field[((y+1)&mask)*n+x]-field[((y-1)&mask)*n+x])
   }
-  const texture=new T.DataTexture(new Uint8Array(pixels.buffer),n,n)
+  return new Uint8Array(pixels.buffer)
+}
+
+export function surfaceGrain(data){
+  const texture=new T.DataTexture(import.meta.prebuilt?data:grainPixels(),512,512)
   texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.generateMipmaps=true
   texture.minFilter=T.LinearMipmapLinearFilter
@@ -77,11 +81,18 @@ export const grainShader=`
   // Oxfordshire Strategic Stone Study, pp. 5 and 9. Buff, shelly oolites
   // weather cream through golden brown. Preserve dark stone and grey
   // granite, and let the authored tint distinguish different quarries.
-  float limestone(vec3 tint){
+  float pigmentLime(vec3 tint){
     if(tint.r<=.19)return 0.;
     return smoothstep(.19,.39,tint.r)*smoothstep(.04,.14,tint.r-tint.b)
       *smoothstep(.5,.69,tint.g/tint.r)*smoothstep(.21,.38,tint.b/tint.r);
   }
+  #ifdef CACHED_FINISH
+    flat in float cachedLime;
+    // Snow can tint the pigment before the limestone test.
+    #define limestone(tint) (snow>0.?pigmentLime(tint):cachedLime)
+  #else
+    #define limestone(tint) pigmentLime(tint)
+  #endif
   vec3 freestone(vec3 tint){
     return mix(tint,vec3(.776,.637,.419),.52);
   }

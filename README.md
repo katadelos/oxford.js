@@ -10,10 +10,10 @@ See the [research guide](research_material/README.md) for historical maps, photo
 
 ## Build and run
 
-Run these commands from the project root with Make and Python 3.10 or later. `make build` also uses Node.js 22.12 or later and Playwright Chromium to prepare terrain and street tiles for both desktop and mobile. Install the local modelling dependencies once for offline builds.
+Run these commands from the project root with Make and Python 3.10 or later. `make build` also uses Rust 1.65 or later (rustc), Node.js 22.12 or later and Playwright Chromium to prepare terrain and street tiles for both desktop and mobile. Install the local modelling dependencies once for offline builds.
 
 ```sh
-npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1 esbuild@0.25.12
+npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1 esbuild@0.25.12 meshoptimizer@1.0.1
 PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
 ```
 
@@ -24,7 +24,11 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_module
 | `make survey` | Generate `dist/heatmap.html` and `dist/oxford-city.json` together. See [Modelling atlas](#modelling-atlas) for dependencies. |
 | `make clean` | Remove the viewer and survey outputs. Keep the cached map sheets. |
 
-The build checks source and output sizes and modification times. Unchanged builds return immediately. Editing a module outside the city compiler’s dependency graph repackages the viewer with the existing terrain and street tiles. Run `make clean` before rebuilding after a toolchain change.
+The build checks source and output sizes and modification times. Unchanged builds return immediately. Editing a module outside the city compiler’s dependency graph repackages the viewer with the existing terrain and street tiles. City edits replay the survey and construction for both layouts. The compiler matches each street packet against the previous build before generating visibility, detail levels and packed buffers. The local cache lives in `.cache/oxford/city-local` and the Pages cache in `.cache/oxford/city`. To force a cold local build, remove the local city cache and run `make clean` before rebuilding.
+
+The hosted viewer defaults to WebGL. On a browser with WebGPU support over HTTPS or localhost, open Settings → Dev tools → WebGPU to reload with the experimental renderer. The choice is stored in the URL (`?native=1`). The standalone download uses WebGL.
+
+The hosted desktop viewer selects compiled relief by projected error. The closest view uses the authored mesh. Distant groups of compatible mouldings can share a single mesh with baked vertex colours and normals. The compiler keeps short-range ornament in separate packets and prepares a separate index for sun shadows. The standalone viewer constructs the original geometry directly.
 
 Edit the root `index.html` and its source modules. The build uses esbuild to bundle each viewer as one ES module. The hosted viewer fetches the compressed module, terrain, ground cover and walking survey in parallel. Plot outlines load when a map or a visiting aircraft needs them. OS sheets load when you open the OS map. The standalone file embeds its module, graded terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 

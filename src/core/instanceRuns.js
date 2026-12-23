@@ -30,13 +30,13 @@ export function wallFitting(shape){
 // the source columns preserves the exact culling thresholds without
 // shipping a second set of coordinates.
 const stride=8
-export function compileRuns(mesh){
+export function compileRuns(mesh,clusters){
   const {level,levels,field,plant}=mesh.userData
   const shape=mesh.geometry
   if(!level||!levels||field||plant||
     shape.type!=='BoxGeometry'&&!wallFitting(shape))return
   const records=new Uint8Array(mesh.count*stride),parts=[]
-  const written=extendRuns(mesh,parts,shape,mesh.count,records)
+  const written=extendRuns(mesh,parts,shape,mesh.count,records,clusters)
   return records.subarray(0,written)
 }
 
@@ -101,7 +101,7 @@ function readBounds(mesh,k,first,centred,front){
 
 // Every detail band ends a block. Extend the index only as a closer
 // view needs the next band, leaving unseen fittings in their packed form.
-export function extendRuns(mesh,parts,geometry,limit=mesh.count,records){
+export function extendRuns(mesh,parts,geometry,limit=mesh.count,records,clusters){
   const {instanceMatrix,staticRuns}=mesh
   const centred=measure(geometry)
   // A single profiled frame can cost more than a dozen boxes. Break at
@@ -120,7 +120,7 @@ export function extendRuns(mesh,parts,geometry,limit=mesh.count,records){
   const direct=mesh.matrixWorld.equals(identity)&&centred
   const m=direct?instanceMatrix.array:matrix.elements
   const column=direct?instanceMatrix.itemSize/4:4
-  let written=0
+  let written=0,clusterStart=0
   let blockStart=parts.length,first=parts.at(-1)?.end??0
   blockBounds.makeEmpty()
   for(const {count,range} of mesh.userData.levels){
@@ -173,6 +173,18 @@ export function extendRuns(mesh,parts,geometry,limit=mesh.count,records){
         bounds.expandByPoint(point.set(x+w,y+h,z+d))
       }
       if(records){
+        // One conservative parent per group of nearby runs, never spanning
+        // a detail cutoff. The packed leaves remain available for street views.
+        if(clusters){
+          blockBounds.union(bounds)
+          if(end===count||end-clusterStart>=48){
+            blockBounds.getCenter(point)
+            const r=point.distanceTo(blockBounds.max)+.01
+            clusters.push(point.x,point.y,point.z,r,clusterStart,end-clusterStart,range)
+            blockBounds.makeEmpty()
+            clusterStart=end
+          }
+        }
         records[k]=end-first
         written+=stride
         first=end
@@ -366,7 +378,7 @@ export function appendCompiledRuns(item,stream,view,eye,margin,scale,nearest,cli
     // A change in an earlier street can shift every following span.
     // Compare the resident IDs directly before marking the upload range.
     for(let j=first;j<last;j++,dst++){
-      const id=staticOffset+j
+      const id=stream.features?stream.features[staticOffset+j]:staticOffset+j
       if(ids[dst]===id)continue
       ids[dst]=id
       if(dst<dirty)dirty=dst

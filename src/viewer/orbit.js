@@ -67,6 +67,70 @@ export function orbit(camera,canvas,elevation,ground){
     focus.sub(new T.Vector3().setFromSpherical(s))
     fly(focus,s,inTown(z)===inTown(target.z)?ms:0)
   }
+  // Project a tilt along its sphere. A cursor dolly follows the eye's
+  // actual ray instead. Require successive estimates to agree before
+  // spending any of the street cache on a manual gesture.
+  const previous=new T.Vector3(),estimate=new T.Vector3(),landing=new T.Vector3()
+  let previousTime=-Infinity,previousRadius=0,confidence=0,validUntil=0,stableSince=0
+  const drop={x:0,z:0,committed:false}
+  function aim(x,z,commit){
+    drop.x=x;drop.z=z;drop.committed=commit
+    return drop
+  }
+  function predict(time,height){
+    const dt=time-previousTime,fall=previous.y-eye.y
+    const radius=controls.getDistance()
+    const oldRadius=previousRadius,dx=eye.x-previous.x,dz=eye.z-previous.z
+    previous.copy(eye)
+    previousRadius=radius
+    previousTime=time
+    if(flight){
+      confidence=validUntil=0
+      const {to,end}=flight
+      landing.setFromSpherical(end).add(to)
+      return landing.y-elevation(landing.x,landing.z)<100?aim(landing.x,landing.z,true):null
+    }
+    if(dt>160||height<8||fall<-.25){
+      confidence=validUntil=0
+      return null
+    }
+    if(time>validUntil){
+      drop.committed=false
+      if(confidence>=3)confidence=0
+    }
+    if(fall>.1&&dt>0){
+      const span=Math.hypot(eye.x-target.x,eye.z-target.z)
+      let x,z
+      if(Math.abs(radius-oldRadius)<.025*fall&&span>1){
+        const factor=radius/span
+        x=target.x+(eye.x-target.x)*factor
+        z=target.z+(eye.z-target.z)*factor
+      }else{
+        const frames=(height-2)/fall
+        x=eye.x+dx*frames
+        z=eye.z+dz*frames
+      }
+      if(Math.hypot(x-estimate.x,z-estimate.z)>28){
+        confidence=validUntil=0
+      }
+      estimate.set(x,0,z)
+      if(++confidence>=3&&height*dt<fall*2300&&Math.hypot(x-eye.x,z-eye.z)<1400){
+        if(time>validUntil||Math.hypot(x-drop.x,z-drop.z)>48){
+          aim(x,z,false)
+          stableSince=time
+        }
+        // Only transfer the working set once the approach is sustained
+        // and a landing is imminent. A short tilt uses spare space only.
+        // A dense approach can take over a second to admit at the
+        // normal per-frame upload budget. Start earlier only when the
+        // projected endpoint has held steady through a sustained descent.
+        const sustained=time-stableSince>650&&confidence>=16
+        if(confidence>=7&&height<(sustained?480:215)&&height*dt<fall*(sustained?1450:1150))drop.committed=true
+        validUntil=time+220
+      }
+    }
+    return time<validUntil?drop:null
+  }
   function frame(time){
     if(flight){
       const {from,to,begin,end,start,ms,arc}=flight
@@ -95,5 +159,5 @@ export function orbit(camera,canvas,elevation,ground){
     camera.updateProjectionMatrix()
     return k
   }
-  return {controls,frame,north,zoom,resize,visit}
+  return {controls,frame,predict,north,zoom,resize,visit}
 }

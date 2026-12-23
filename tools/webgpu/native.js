@@ -1,0 +1,491 @@
+import * as T from 'three'
+import foliage from './foliage.wgsl'
+import shader from './native.wgsl'
+import snow from './snow.wgsl'
+import rain from './rain.wgsl'
+import curtains from './aurora.wgsl'
+import {aurora} from './aurora.js'
+import water from './water.wgsl'
+import masonry from './masonry.wgsl'
+import finishes from './materials.wgsl'
+import indirect from './transport.wgsl'
+import {transport} from './transport.js'
+import {rooms} from './rooms.js'
+import atmosphere from './sky.wgsl'
+import illumination from './lighting.wgsl'
+import {lighting} from './lighting.js'
+import {rainfall} from './rain.js'
+import {snowfall} from './snow.js'
+import film from './film.wgsl'
+import temporal from './viewer.wgsl'
+import attachments from './attachments.wgsl'
+import {layout,shadowLayout,packets} from './packets.js'
+import {texture,mipTexture} from './texture.js'
+import {setts,roadMaterials} from '../../src/landscape/sett.js'
+import {survey} from './survey.js'
+
+const reversed=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-.5,.5,0,0,0,1)
+const depthRange=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,.5,.5,0,0,0,1)
+export async function nativeCity(canvas,device,context,format){
+  const terrain=survey(device)
+  // Store untonemapped scene colour. Only history also needs an AO channel.
+  const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
+  const module=device.createShaderModule({code:terrain.constants+shader+snow+rain+water+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect})
+  const post=device.createShaderModule({code:temporal+attachments+film})
+  for(const program of [module,post]){
+    const info=await program.getCompilationInfo()
+    const errors=info.messages.filter(m=>m.type==='error')
+    if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'))
+  }
+  const blend={color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha'}}
+  // Bound concurrent Metal compilation, including the variants requested
+  // together below. Only the final pipeline handles need to stay resident.
+  const compilers=Array.from({length:3},()=>Promise.resolve())
+  let nextCompiler=0
+  function pipeline(vertex,fragment,cullMode='none',transparent=false,code=module,shared='auto',target=hdr){
+    const full=vertex==='screen',caster=!fragment||fragment==='leafDepth'
+    const buffers=vertex.startsWith('archive')?[layout[0]]:vertex.startsWith('affine')?shadowLayout:vertex==='building'||vertex==='stand'?[layout[0],{arrayStride:4,stepMode:'instance',
+      attributes:[{format:'uint32',offset:0,shaderLocation:5}]}]:full?[]:layout
+    const i=nextCompiler++%compilers.length
+    return compilers[i]=compilers[i].then(()=>device.createRenderPipelineAsync({
+      label:fragment??vertex,layout:shared,vertex:{module:code,entryPoint:vertex,buffers},
+      fragment:fragment?{module:code,entryPoint:fragment,targets:fragment==='leafDepth'?[]:[{format:target,blend:transparent?blend:undefined}]}:undefined,
+      primitive:{topology:'triangle-list',cullMode},
+      depthStencil:full&&code===post?undefined:{format:caster?'depth24plus':'depth32float',
+        depthWriteEnabled:!transparent&&!full,depthCompare:caster?'less':full?'greater-equal':'greater'}
+    }))
+  }
+  // Pipeline variants share their bind groups. A shadow pass only needs
+  // camera transforms and the terrain, never the maps it writes.
+  const vs=GPUShaderStage.VERTEX,fs=GPUShaderStage.FRAGMENT
+  const bindings=[
+    {visibility:vs|fs,buffer:{}},{visibility:vs|fs,buffer:{type:'read-only-storage'}},
+    ...Array.from({length:3},()=>({visibility:fs,texture:{}})),
+    {visibility:vs|fs,sampler:{}},{visibility:fs,texture:{sampleType:'depth'}},
+    {visibility:fs,texture:{sampleType:'depth'}},{visibility:fs,sampler:{type:'comparison'}},
+    {visibility:vs,buffer:{type:'read-only-storage'}},{visibility:vs,texture:{}},
+    {visibility:vs,buffer:{type:'read-only-storage'}},
+    ...Array.from({length:4},()=>({visibility:fs,texture:{}})),
+    {visibility:fs,texture:{viewDimension:'3d'}},{visibility:fs,texture:{}},{visibility:fs,sampler:{}},
+    {visibility:fs,buffer:{}},
+    {visibility:fs,buffer:{type:'read-only-storage'}},{visibility:fs,buffer:{type:'read-only-storage'}},
+    {visibility:fs,texture:{viewDimension:'3d'}}
+  ].map((entry,binding)=>({...entry,binding}))
+  bindings.push({binding:26,visibility:fs,texture:{}},{binding:27,visibility:fs,sampler:{}})
+  bindings.push({binding:28,visibility:fs,texture:{viewDimension:'3d'}},
+    {binding:29,visibility:fs,buffer:{type:'read-only-storage'}})
+  // Water uses the previous depth and scene in place of room interiors.
+  const riverMaterials=device.createBindGroupLayout({entries:bindings})
+  bindings.push({binding:30,visibility:fs,texture:{}})
+  const materials=device.createBindGroupLayout({entries:bindings})
+  const pageLayout=device.createBindGroupLayout({entries:[
+    {binding:0,visibility:vs,buffer:{type:'read-only-storage'}},{binding:1,visibility:vs,buffer:{}}]})
+  const surface=device.createPipelineLayout({bindGroupLayouts:[materials]})
+  const pages=device.createPipelineLayout({bindGroupLayouts:[materials,pageLayout]})
+  const projection=device.createBindGroupLayout({entries:bindings.slice(0,2)})
+  const modelLayout=device.createBindGroupLayout({entries:[{binding:1,visibility:vs,buffer:{}}]})
+  const shadow=device.createPipelineLayout({bindGroupLayouts:[projection]})
+  const rawLayout=device.createPipelineLayout({bindGroupLayouts:[projection,modelLayout]})
+  const archiveLayout=device.createBindGroupLayout({entries:[2,3].map(binding=>({
+    binding,visibility:vs,buffer:{type:'read-only-storage'}}))})
+  const archiveSun=device.createPipelineLayout({bindGroupLayouts:[projection,archiveLayout]})
+  const archivePaint=device.createPipelineLayout({bindGroupLayouts:[materials,archiveLayout]})
+  const reflection=device.createBindGroupLayout({entries:[
+    {binding:4,visibility:fs,texture:{}},{binding:5,visibility:fs,texture:{sampleType:'depth'}}]})
+  const riverLayout=device.createPipelineLayout({bindGroupLayouts:[riverMaterials,reflection]})
+  const leafBindings=device.createBindGroupLayout({entries:[0,1,15,18,19].map(i=>bindings[i])})
+  const leafSun=device.createPipelineLayout({bindGroupLayouts:[leafBindings]})
+  const leafArchive=device.createPipelineLayout({bindGroupLayouts:[leafBindings,archiveLayout]})
+  const [leaves,leafClose,leafWide,river,nearArchive,farArchive,archiveDraws,arrival,stands,nearRaw,farRaw,building,close,wide,sky,draws,accumulate,extract,scatter,develop,direct,meter]=await Promise.all([
+    Promise.all([pipeline('forward','leaves','none',false,module,surface),
+      pipeline('archiveColour','leaves','none',false,module,archivePaint),
+      pipeline('stand','leaves','none',false,module,pages)]),
+    ...['Close','Wide'].map(distance=>Promise.all([
+      pipeline('leaf'+distance,'leafDepth','none',false,module,leafSun),
+      pipeline('archiveLeaf'+distance,'leafDepth','none',false,module,leafArchive)])),
+    pipeline('forward','waterSurface','none',false,module,riverLayout),
+    pipeline('archiveClose',null,'none',false,module,archiveSun),
+    pipeline('archiveWide',null,'none',false,module,archiveSun),
+    Promise.all(['back','front','none','none'].map((side,i)=>pipeline('archiveColour','colour',side,i===3,module,archivePaint))),
+    Promise.all([pipeline('forward','emerging','none',false,module,surface),
+      pipeline('archiveColour','emerging','none',false,module,archivePaint)]),
+    Promise.all(['back','front','none','none'].map((side,i)=>pipeline('stand','colour',side,i===3,module,pages))),
+    pipeline('affineClose',null,'none',false,module,rawLayout),pipeline('affineWide',null,'none',false,module,rawLayout),
+    pipeline('building','colour','back',false,module,pages),
+    pipeline('closeShadow',null,'none',false,module,shadow),pipeline('wideShadow',null,'none',false,module,shadow),
+    pipeline('screen','backdrop'),Promise.all(['back','front','none','none'].map((side,i)=>pipeline('forward','colour',side,i===3,module,surface))),
+    pipeline('screen','resolveHDR','none',false,post,'auto','rgba16float'),
+    pipeline('screen','extract','none',false,post),pipeline('screen','scatter','none',false,post),
+    pipeline('screen','develop','none',false,post,'auto',format),pipeline('screen','direct','none',false,post,'auto',format),
+    device.createComputePipelineAsync({label:'Exposure',layout:'auto',compute:{module:post,entryPoint:'meter'}})])
+  function uniform(size){return device.createBuffer({size,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})}
+  const view=uniform(624),params=new Float32Array(156),effects=uniform(144),resolve=new Float32Array(36)
+  const exposure={buffer:device.createBuffer({size:16,usage:GPUBufferUsage.STORAGE})}
+  const upload=GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING
+  // Allocate rows of eight full-resolution signs as they enter view.
+  function lettering(height){
+    return device.createTexture({size:[4096,height],format:'rgba8unorm-srgb',usage:upload|GPUTextureUsage.COPY_SRC})
+  }
+  let labels=lettering(256)
+  function labelSheet(slot){
+    if(slot*8>=labels.height){
+      const next=lettering(labels.height*2)
+      const encoder=device.createCommandEncoder()
+      encoder.copyTextureToTexture({texture:labels},{texture:next},[labels.width,labels.height])
+      device.queue.submit([encoder.finish()])
+      labels.destroy()
+      labels=next
+      resources[4]=labels.createView()
+      if(material)bindMaterials()
+    }
+    return labels
+  }
+  const batch=await packets(device,labelSheet,pageLayout,modelLayout,archiveLayout,paintGroup)
+  const linear=device.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'})
+  function attachment(width,height,type=hdr){
+    return device.createTexture({size:[width,height],format:type,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING})
+  }
+  const street=attachment(4096,4096,'depth24plus').createView()
+  const [glow,flakes,drops]=await Promise.all([aurora(device,module,view),snowfall(device,module,hdr,view,street),
+    rainfall(device,module,hdr,view,street)])
+  const town=attachment(2048,2048,'depth24plus').createView()
+  function group(pipe,entries){
+    return device.createBindGroup({layout:pipe.getBindGroupLayout(0),
+      entries:Object.entries(entries).map(([binding,resource])=>({resource,binding:Number(binding)}))})
+  }
+  const base=[{buffer:view},{buffer:terrain.buffer}]
+  const caster=group(close,base)
+  let backdrop
+  const resources=[...base,null,texture(device,setts().image.data,512,'rgba8unorm-srgb'),labels.createView(),
+    device.createSampler({addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'}),
+    street,town,device.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'}),{buffer:batch.motionBuffer}]
+  const lanes=device.createTexture({size:[1024,1024],format:'rgba8unorm',usage:upload})
+  const road=roadMaterials().image.data
+  const layer=512*512*4
+  resources[12]=lanes.createView()
+  resources[13]=texture(device,road.subarray(0,layer),512,'rgba8unorm-srgb')
+  resources[14]=texture(device,road.subarray(layer*2),512,'rgba8unorm-srgb')
+  const frontages=device.createTexture({size:[128,64,128],dimension:'3d',format:'rgba8unorm',usage:upload})
+  const gaps=device.createTexture({size:[64,64],format:'r8unorm',usage:upload})
+  resources[15]=resources[3]
+  resources[16]=frontages.createView()
+  resources[17]=gaps.createView()
+  resources[18]=linear
+  resources[19]={buffer:uniform(32)}
+  resources[26]=glow.texture
+  resources[27]=glow.sampler
+  const [interiors]=await Promise.all([rooms(device),transport(device,resources)])
+  resources[30]=interiors
+  const lights=lighting(device,resources)
+  let stains,stainVersion=-1
+  function weathering(u){
+    const field=u.deposits.value
+    const {data,width,height,depth}=field.image
+    if(!stains){
+      stains=device.createTexture({size:[width,height,depth],dimension:'3d',format:'r8unorm',usage:upload})
+      resources[22]=stains.createView()
+      // The CPU survey advances in two-metre strips. Keep that same
+      // rolling window on the GPU instead of resending the whole volume.
+      field.userData.writeStrip=({min,max})=>{
+        const offset=(min.z*height+min.y)*width+min.x
+        device.queue.writeTexture({texture:stains,origin:[min.x,min.y,min.z]},data,
+          {offset,bytesPerRow:width,rowsPerImage:height},[max.x-min.x,max.y-min.y,max.z-min.z])
+      }
+    }
+    if(field.version!==stainVersion){
+      device.queue.writeTexture({texture:stains},data,{bytesPerRow:width,rowsPerImage:height},[width,height,depth])
+      stainVersion=field.version
+      field.onUpdate()
+    }
+    u.depositBase.value.toArray(params,116)
+    params[119]=u.surfaceWear.value
+    u.flash.value.toArray(params,120)
+  }
+  let reflectionVersion=0
+  function reflectStreet(u){
+    const field=u.frontages.value
+    if(field.version!==reflectionVersion){
+      device.queue.writeTexture({texture:frontages},field.image.data,{bytesPerRow:512,rowsPerImage:64},[128,64,128])
+      device.queue.writeTexture({texture:gaps},u.streetSteps.value.image.data,{bytesPerRow:64},[64,64])
+      reflectionVersion=field.version
+    }
+    u.streetOrigin.value.toArray(params,108)
+    params[111]=reflectionVersion?u.localBounce.value:0
+    u.skyLight.value.toArray(params,112)
+    params[115]=u.dusk.value
+  }
+  // The clock, stained glass and instrument faces retain their own
+  // resolution, colour space and UV transform across district changes.
+  const maps=new WeakMap()
+  function paintGroup(map,cutoff,casting){
+    let entry=maps.get(map)
+    if(!entry){
+      const {width,height,data}=map.image
+      const pixels=data??map.image.getContext('2d').getImageData(0,0,width,height).data
+      const format=map.colorSpace===T.SRGBColorSpace?'rgba8unorm-srgb':'rgba8unorm'
+      const mip=cutoff&&width===height&&(width&(width-1))===0
+      const tex=mip?mipTexture(device,pixels,width,format):device.createTexture({size:[width,height],format,usage:upload})
+      if(!mip)device.queue.writeTexture({texture:tex},pixels,{bytesPerRow:width*4},[width,height])
+      const buffer=uniform(32)
+      device.queue.writeBuffer(buffer,0,new Float32Array([map.repeat.x,map.repeat.y,map.offset.x,map.offset.y,
+        Number(map.flipY),Number(map.wrapS===T.RepeatWrapping),Number(map.wrapT===T.RepeatWrapping),cutoff||0]))
+      maps.set(map,entry={view:tex.createView(),buffer})
+      function release(){
+        map.removeEventListener('dispose',release)
+        tex.destroy()
+        buffer.destroy()
+        entry.group=entry.base=entry.caster=null
+        maps.delete(map)
+      }
+      map.addEventListener('dispose',release)
+    }
+    if(casting){
+      if(!entry.caster){
+        const inputs=base.slice()
+        inputs[15]=entry.view
+        inputs[18]=linear
+        inputs[19]={buffer:entry.buffer}
+        entry.caster=group(leafClose[0],inputs)
+      }
+      return entry.caster
+    }
+    if(entry.base!==material){
+      const inputs=resources.slice()
+      inputs[15]=entry.view
+      inputs[19]={buffer:entry.buffer}
+      entry.group=group(draws[0],inputs)
+      entry.base=material
+    }
+    return entry.group
+  }
+  const roadWindow=new Uint32Array(1024*1024)
+  let roadImage,lastCol,lastRow
+  function streets(atlas,{x,z}){
+    const {pixels,width,height}=atlas.image
+    const bounds=atlas.userData.bounds
+    const dx=bounds.z/width,dz=bounds.w/height
+    if(pixels===roadImage&&Math.abs((x-params[104])/dx-512)<256&&Math.abs((z-params[105])/dz-512)<256)return
+    const col=Math.max(0,Math.min(width-1024,Math.round((x-bounds.x)/dx)-512))
+    const row=Math.max(0,Math.min(height-1024,Math.round((z-bounds.y)/dz)-512))
+    if(pixels===roadImage&&col===lastCol&&row===lastRow)return
+    roadImage=pixels;lastCol=col;lastRow=row
+    for(let i=0;i<1024;i++)pixels.copy(roadWindow,i*1024,(row+i)*width+col,1024)
+    device.queue.writeTexture({texture:lanes},roadWindow,{bytesPerRow:4096},[1024,1024])
+    params.set([bounds.x+col*dx,bounds.y+row*dz,1024*dx,1024*dz],104)
+  }
+  let rig,material,waterGroup,poses,palette
+  function bindMaterials(){
+    material=group(draws[0],resources)
+    waterGroup=group(river,resources.slice(0,30))
+  }
+  function bind(air,next){
+    if(material&&rig===next)return
+    rig=next
+    resources[2]??=texture(device,air.uniforms.mineral.value.image.data,512,'rgba8unorm')
+    const {width,height,data}=rig?.poses.image??{width:1,height:1}
+    poses?.destroy();palette?.destroy()
+    poses=device.createTexture({size:[width,height],format:'rgba16float',usage:upload})
+    if(data)device.queue.writeTexture({texture:poses},data,{bytesPerRow:width*8},[width,height])
+    const colours=rig?.colours.image.data
+    palette=device.createBuffer({size:colours?.byteLength??16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST})
+    if(colours)device.queue.writeBuffer(palette,0,colours)
+    resources[10]=poses.createView()
+    resources[11]={buffer:palette}
+    bindMaterials()
+  }
+  const matrix=new T.Matrix4(),last=new T.Matrix4(),reproject=new T.Matrix4()
+  function transform(camera,offset){
+    matrix.multiplyMatrices(depthRange,camera.projectionMatrix).multiply(camera.matrixWorldInverse).toArray(params,offset)
+  }
+  function depth(view,depthClearValue=1){return {view,depthLoadOp:'clear',depthStoreOp:'store',depthClearValue}}
+  function color(view){return [{view,loadOp:'clear',storeOp:'store'}]}
+  let targets=[],groups=[],raw,frame=0,lastCloud,lastDusk,lastDay,lastDraw=0,temporalMode
+  const rasterProjection=new T.Matrix4(),rotation=new T.Matrix4()
+  function resize(width,height,taa){
+    if(taa===temporalMode&&targets.length&&width===targets[0].width&&height===targets[0].height)return
+    heavy=true
+    temporalMode=taa
+    for(const tex of targets)tex.destroy()
+    canvas.width=width;canvas.height=height
+    // In Performance modes the river still binds a valid previous view,
+    // but no full-sized temporal or bloom targets are needed.
+    const w=taa?width:1,h=taa?height:1
+    targets=[attachment(width,height),attachment(width,height,'depth32float'),attachment(w,h,'depth32float'),
+      attachment(w,h,'rgba16float'),attachment(w,h,'rgba16float'),
+      attachment(Math.ceil(w/4),Math.ceil(h/4)),attachment(Math.ceil(w/8),Math.ceil(h/8))]
+    const views=targets.map(t=>t.createView())
+    raw=views[0]
+    const depths=views.slice(1,3),history=views.slice(3,5),glints=views[5],spread=views[6]
+    const uniforms={buffer:effects}
+    groups=(taa?[0,1]:[0]).map(i=>({
+      target:history[i],depth:depths[i],glints,spread,
+      reflection:device.createBindGroup({layout:reflection,entries:[
+        {binding:4,resource:history[1-i]},{binding:5,resource:depths[1-i]}]}),
+      meter:group(meter,{0:uniforms,1:raw,4:depths[i],6:exposure}),
+      direct:group(direct,{1:raw,7:exposure}),
+      accumulate:group(accumulate,[uniforms,raw,history[1-i],linear,depths[i],depths[1-i]]),
+      extract:group(extract,{0:uniforms,2:history[i],3:linear,7:exposure}),
+      scatter:group(scatter,{3:linear,8:glints}),
+      develop:group(develop,{0:uniforms,2:history[i],3:linear,4:depths[i],7:exposure,9:spread})
+    }))
+    frame=0
+  }
+  function postPass(encoder,pipe,resources,target){
+    const p=encoder.beginRenderPass({colorAttachments:color(target)})
+    p.setPipeline(pipe);p.setBindGroup(0,resources);p.draw(3);p.end()
+  }
+  // A streamed district can only add depth. Reuse the current projection
+  // and let depth testing merge the new casters into the resident map.
+  // Movement, lighting changes and intersecting evictions still clear it.
+  const projections=new Map()
+  let heavy=false
+  function cast(scene,shadow,pipe,target,extend=false){
+    const encoder=device.createCommandEncoder()
+    if(!extend)heavy=true
+    const attachment=depth(target)
+    if(extend)attachment.depthLoadOp='load'
+    const pass=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:attachment})
+    batch.collect(scene,shadow.camera,true)
+    const fixed=pipe===close?nearArchive:farArchive
+    batch.submit(pass,[pipe,pipe,pipe],caster,pipe===close?nearRaw:farRaw,[fixed,fixed,fixed],pipe===close?leafClose:leafWide)
+    pass.end()
+    device.queue.submit([encoder.finish()])
+    if(!extend)projections.set(shadow,{pipe,target})
+    shadow.needsUpdate=false
+  }
+  return {
+    hasSign:batch.hasSign,prepareSign:batch.prepareSign,
+    arrive(meshes){
+      // Only refine a live view. The initial scene and structural shells
+      // must be fully opaque from their first frame.
+      const start=performance.now()
+      for(const mesh of meshes)if(mesh.userData.relief&&mesh.userData.maxRange<800&&!mesh.material.transparent)
+        mesh.arrival=start
+    },
+    hasDepth(shadow){return projections.has(shadow)},
+    extendDepth(patch,shadow){
+      const {pipe,target}=projections.get(shadow)
+      cast(patch,shadow,pipe,target,true)
+    },
+    // Fence the whole frame, including both projections, map copies,
+    // label uploads and work performed after the colour submission.
+    get heavy(){return heavy},
+    begin(){heavy=false},
+    size:{width:1,height:1},
+    shadow(scene,air){
+      const sun=air.sun,wideLight=scene.children.find(m=>m.isDirectionalLight&&m!==sun)
+      terrain.update()
+      transform(sun.shadow.camera,32)
+      if(wideLight.visible)transform(wideLight.shadow.camera,48)
+      params[99]=Number(wideLight.visible)
+      device.queue.writeBuffer(view,0,params)
+      if(sun.shadow.needsUpdate)cast(scene,sun.shadow,close,street)
+      if(wideLight.visible&&wideLight.shadow.needsUpdate)cast(scene,wideLight.shadow,wide,town)
+    },
+    draw(scene,camera,desktop,{width,height},air,count){
+      resize(width,height,!!count)
+      const u=air.uniforms,dome=scene.children.find(m=>m.isHemisphereLight)
+      const change=lastDay!==u.daypart.value&&!u.cycling.value
+      lastDay=u.daypart.value
+      if(change||params[83]!==u.aurora.value||Math.abs(lastCloud-u.cloud.value)>.08||Math.abs(lastDusk-u.dusk.value)>.08)frame=0
+      lastCloud=u.cloud.value;lastDusk=u.dusk.value
+      camera.updateMatrixWorld()
+      terrain.update()
+      streets(u.roads,camera.position)
+      reflectStreet(u)
+      weathering(u)
+      if(lights.update(u,air.sun)&&material)bindMaterials()
+      let actors
+      if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera,false)}})
+      else actors=batch.collect(scene,camera,false)
+      bind(air,actors)
+      // Keep the visibility frustum in Three's coordinates. Only the main
+      // raster uses reversed floating depth. Subtract the eye before the
+      // rotation so turning at Wallingford cannot cancel 17 km translations
+      // against millimetre-scale differences between a pane and its reveal.
+      rasterProjection.multiplyMatrices(reversed,camera.projectionMatrix)
+      const m=rasterProjection.elements
+      rotation.copy(camera.matrixWorldInverse).setPosition(0,0,0)
+      matrix.multiplyMatrices(rasterProjection,rotation).toArray(params,0)
+      matrix.invert().toArray(params,16)
+      camera.position.toArray(params,64)
+      params.set([1/width,1/height,2/(height*m[5]),performance.now()*.001],68)
+      u.sunDir.value.toArray(params,72)
+      function light(c,power,offset){
+        params[offset]=c.r*power;params[offset+1]=c.g*power;params[offset+2]=c.b*power
+      }
+      light(air.sun.color,air.sun.intensity/Math.PI,76)
+      light(dome.color,dome.intensity/Math.PI,80)
+      light(dome.groundColor,dome.intensity/Math.PI,84)
+      if(!backdrop){
+        const {width,height,depth,data}=scene.children.find(o=>o.name==='Sky').material.uniforms.vapour.value.image
+        const clouds=device.createTexture({size:[width,height,depth],dimension:'3d',format:'r8unorm',usage:upload})
+        device.queue.writeTexture({texture:clouds},data,{bytesPerRow:width,rowsPerImage:height},[width,height,depth])
+        const skyInputs=[base[0]]
+        skyInputs[5]=resources[5]
+        skyInputs[26]=glow.texture
+        skyInputs[27]=glow.sampler
+        skyInputs[23]=clouds.createView()
+        backdrop=group(sky,skyInputs)
+      }
+      u.skyDirection.value.toArray(params,124)
+      params[127]=u.haze.value
+      u.sunColor.value.toArray(params,128)
+      params[131]=u.detail.value
+      params[83]=u.aurora.value
+      // Previous eye-relative clip transform and lens for river reflections.
+      params[150]=Number(count&&frame>0)
+      params[79]=u.storm.value
+      u.zenith.value.toArray(params,88)
+      params[91]=u.cloud.value
+      u.horizon.value.toArray(params,92)
+      params[95]=scene.fog.density
+      params[98]=rig?.elapsed.value??0
+      params.set([u.snow.value,u.night.value,u.wetness.value,u.windTime.value],100)
+      device.queue.writeBuffer(view,0,params)
+      const encoder=device.createCommandEncoder()
+      if(params[83])glow.update(encoder,u.windTime.value)
+      batch.cull(encoder,params[70])
+      const g=groups[frame%2]
+      const output=context.getCurrentTexture().createView({format})
+      const pass=encoder.beginRenderPass({colorAttachments:color(raw),depthStencilAttachment:depth(g.depth,0)})
+      batch.submit(pass,draws,material,building,archiveDraws,leaves,stands,arrival,river,g.reflection,waterGroup,()=>{
+        pass.setPipeline(sky);pass.setBindGroup(0,backdrop);pass.draw(3)
+      })
+      if(u.wetness.value)drops(pass,scene,camera,u)
+      if(u.snow.value)flakes(pass,scene,camera,u)
+      pass.end()
+      const now=performance.now()
+      resolve.set([Math.min(.1,(now-lastDraw)*.001),u.night.value,u.flash.value.w,Number(change)],32)
+      lastDraw=now
+      if(count){
+        reproject.multiplyMatrices(last,camera.matrixWorld).toArray(resolve)
+        last.multiplyMatrices(rasterProjection,camera.matrixWorldInverse)
+        resolve.set([1/m[0],1/m[5],m[10],m[14],1/width,1/height,0,Math.min(.84,frame/(frame+1))],16)
+        u.horizon.value.toArray(resolve,24)
+        resolve.set([count,u.cloud.value,u.haze.value,u.dusk.value,Math.max(u.snow.value,u.wetness.value)],27)
+        params.copyWithin(132,0,16)
+        params[148]=m[10];params[149]=m[14]
+        camera.position.toArray(params,152)
+      }
+      device.queue.writeBuffer(effects,0,resolve)
+      const adaptation=encoder.beginComputePass()
+      adaptation.setPipeline(meter)
+      adaptation.setBindGroup(0,g.meter)
+      adaptation.dispatchWorkgroups(1)
+      adaptation.end()
+      if(count){
+        postPass(encoder,accumulate,g.accumulate,g.target)
+        postPass(encoder,extract,g.extract,g.glints)
+        postPass(encoder,scatter,g.scatter,g.spread)
+        postPass(encoder,develop,g.develop,output)
+        frame++
+      }else{
+        postPass(encoder,direct,g.direct,output)
+        frame=0
+      }
+      device.queue.submit([encoder.finish()])
+
+    }
+  }
+}

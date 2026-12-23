@@ -113,14 +113,26 @@ import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
 // Let WebKit present completed frames independently of scene
 // submission. Keep layout and gestures on the original canvas element.
-const buffer=canvas.transferControlToOffscreen()
+const gpu=import.meta.webgpu?await (await import('../tools/webgpu/viewer.js')).createViewer(canvas):null
+const buffer=gpu?new OffscreenCanvas(1,1):canvas.transferControlToOffscreen()
 const renderer=new T.WebGLRenderer({canvas:buffer})
+// The native city presents directly. Allocate the separate GL drawing
+// buffer only while a map or interior is actually rendered through GL.
+const viewport=gpu?.city?.size??buffer
+let nativeRatio=1
+function nativeSize(width,height,ratio){
+  nativeRatio=ratio
+  viewport.width=Math.floor(width*ratio)
+  viewport.height=Math.floor(height*ratio)
+}
+const gl=renderer.getContext(),inFlight=[]
 // On reload the next city can start building before WebKit has collected
 // this one. Release the GL context early unless Back can resume the page.
 addEventListener('pagehide',event=>{
   if(event.persisted)return
   renderer.setAnimationLoop(null)
   buffer.removeEventListener('webglcontextlost',releaseInstances)
+  gpu?.dispose()
   renderer.dispose()
   renderer.forceContextLoss()
 })
@@ -128,10 +140,11 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 // Detach Three's per-instance disposal listeners while their GL context
 // is lost. Travel can retire these buffers long after a new one is live.
 function releaseInstances(){
+  inFlight.length=0
   scene.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
 }
 buffer.addEventListener('webglcontextlost',releaseInstances)
-const air=environment(scene,renderer),{sun}=air
+const air=environment(scene,renderer,gpu?.city),{sun}=air
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
 const places=[
@@ -216,7 +229,7 @@ const {inPlot,pavement,footways,kerb}=plots
 // moving actors enter the scene.
 let streetSolids=review?.solids(scene)
 await loading(70,'Adding people, fields and lighting…')
-const {animate,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,localWindrush)
+const {simulate,animate,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,localWindrush)
 function free(x,z){return train.clear(x,z)&&streetClear(x,z)}
 function streetClear(x,z){
   const [a,b]=grid(x,z)
@@ -270,6 +283,7 @@ if(import.meta.prebuilt||outer){
   scene.add(outer)
 }else complete(farmland(scene,clearField))
 const {shadows,surfaces,deposits,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
+let districtPrograms=lighting?.programs
 lighting=null
 function* surroundings(group,builder){
   yield* architecture(builder,group,localWindrush)
@@ -290,6 +304,7 @@ function* attach(group,lighting){
   const meshes=yield* extend(group,lighting)
   yield* display.prepare(scene,camera,meshes)
   yield* updateDetail.extend(group,meshes,roof,camera)
+  if(gpu?.city&&lighting===null)gpu.city.arrive(meshes)
   group.visible=true
 }
 function installDistrict(group,steps){
@@ -321,6 +336,12 @@ function schedule(...tasks){
   return new Promise((resolve,reject)=>{
     const jobs=tasks.map(steps=>({steps,blocked:false}))
     construction={jobs,resolve,reject}
+    // A completed packet can hand the unused part of its slice to the
+    // next one. Do not extend the deadline or queue an unbounded burst.
+    if(handoffs>0&&performance.now()<deadline){
+      handoffs--
+      queueWork()
+    }
   })
 }
 async function expandWorld(archive){
@@ -342,7 +363,7 @@ async function expandWorld(archive){
 // Give the builder a guaranteed slice after submitting each frame. Only
 // the spare time depends on messages being delivered before the next one.
 const work=new MessageChannel()
-let queued=false,deadline=0
+let queued=false,deadline=0,handoffs=0
 function queueWork(){
   if(queued||performance.now()>=deadline)return
   queued=true
@@ -353,6 +374,7 @@ function buildMore(start,seconds){
   const frame=T.MathUtils.clamp(seconds*1000,1000/120,1000/60)
   const now=performance.now()
   const travelling=aircraft?.travelling
+  handoffs=3
   const slice=travelling?frame*.28:1
   deadline=Math.min(start+frame*.8,now+(travelling?frame*.66:5))
   for(const job of construction.jobs)job.blocked=false
@@ -361,7 +383,7 @@ function buildMore(start,seconds){
 work.port1.onmessage=()=>{
   queued=false
   const now=performance.now()
-  if(construction&&now<deadline)advance(Math.min(deadline,now+4))
+  if(construction&&!gpu?.saturated&&now<deadline)advance(Math.min(deadline,now+4))
 }
 function advance(end){
   const {jobs,resolve,reject}=construction
@@ -377,6 +399,10 @@ function advance(end){
       const step=steps.next()
       if(!step.done){
         job.blocked=!!step.value
+        if(step.value?.then)step.value.then(()=>{
+          job.blocked=false
+          queueWork()
+        })
         jobs.push(job)
       }else if(!jobs.length){
         construction=null
@@ -465,18 +491,18 @@ addEventListener('pointerdown',layout)
 let warmup
 // Submit all links before the first frame with a new output format.
 // Only wait for uniform discovery on later frames, once links are ready.
-function submitPrograms(meshes){
+function submitPrograms(meshes,previous){
   const work=display.prepare(scene,camera,meshes)
   for(;;){
     const step=work.next()
-    if(step.done)return
-    if(step.value)return work
+    if(step.done)return previous
+    if(step.value)return previous?(function*(){yield* previous;yield* work})():work
   }
 }
 const display=graphics(renderer,air,prepare=>{
   resize()
   if(prepare)warmup=submitPrograms()
-},surfaces)
+},surfaces,gpu)
 surfaces?.prepare(camera,sun,display.range<=1)
 let maxRatio,minRatio,frames=0,elapsed=0,slowest=0
 function adaptResolution(ms){
@@ -487,10 +513,13 @@ function adaptResolution(ms){
   // An isolated upload should not resize every render target twice.
   const average=(elapsed-slowest)/(frames-1)
   elapsed=frames=slowest=0
-  const ratio=renderer.getPixelRatio()
+  const ratio=gpu?.city?nativeRatio:renderer.getPixelRatio()
   const next=average>24?Math.max(minRatio,ratio*.84)
     :average<18?Math.min(maxRatio,ratio*1.08):ratio
-  if(Math.abs(next-ratio)>.01)renderer.setPixelRatio(next)
+  if(Math.abs(next-ratio)>.01){
+    if(gpu?.city)nativeSize(document.documentElement.clientWidth,document.documentElement.clientHeight,next)
+    else renderer.setPixelRatio(next)
+  }
 }
 function resize(){
   layout()
@@ -501,13 +530,18 @@ function resize(){
   canvas.style.height=height+'px'
   ;[minRatio,maxRatio]=display.resolution(width,height)
   elapsed=frames=slowest=0
-  renderer.setDrawingBufferSize(width,height,maxRatio)
+  if(gpu?.city)nativeSize(width,height,maxRatio)
+  else renderer.setDrawingBufferSize(width,height,maxRatio)
   camera.aspect=width/height;nav.resize();camera.updateProjectionMatrix()
 }
 resize();addEventListener('resize',resize)
 await loading(90,'Preparing the view…')
 // Let WebKit link while we index the scene.
 if(display.range>1||!surfaces)warmup=submitPrograms()
+if(districtPrograms){
+  warmup=submitPrograms(districtPrograms,warmup)
+  districtPrograms=null
+}
 const updateDetail=sceneDetail(scene,surfaces,deposits,air)
 const roof=skyline(updateDetail.nearby)
 // An ArrayCamera with no colour views lets Three update the sun map
@@ -1026,6 +1060,35 @@ const k=key=>Number(keys.has(key))
 let last=0
 let poseTime=0,poseCost=0
 const poseEye=new T.Vector3(),poseFacing=new T.Quaternion()
+// Presentation samples the last two completed ticks. Keep the deadline
+// on the simulation clock even when a GPU fence skips several frames.
+const streetStep=1000/30
+let streetStamp
+let lowOrbit=false
+function stepStreet(dt){
+  const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
+  const onStreet=walking&&!below&&indoorFloor==null
+  const eye=camera.position
+  advanceCrossingWalkers(dt,train.clock)
+  carts.advance(dt,onStreet?pos:eye,air.uniforms.night.value,onStreet)
+  if(!below)simulate(dt,eye,walking,flyerPosition)
+}
+function runStreet(now){
+  if(guide.open||document.hidden){
+    streetStamp=undefined
+  }else if(streetStamp===undefined){
+    streetStamp=now
+    stepStreet(0)
+  }else{
+    // Rebase on a pause. A slow task must not trigger an unbounded
+    // burst of missed ticks at the expense of the next user input.
+    streetStamp=Math.max(streetStamp,now-3*streetStep)
+    while(streetStamp+streetStep<=now){
+      streetStamp+=streetStep
+      stepStreet(streetStep/1000)
+    }
+  }
+}
 function linkedView(){
   visit(linkedIndex(),!last)
 }
@@ -1055,20 +1118,53 @@ if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
 else{
   // Vehicles arrive after the first compile. Submit their shaders even
   // if WebKit hasn't finished linking the street materials yet.
-  renderer.initTexture(aircraft.machine.card.material.map)
+  if(!gpu?.city)renderer.initTexture(aircraft.machine.card.material.map)
   const meshes=[]
   for(let i=vehicleStart;i<scene.children.length;i++)scene.children[i].traverse(mesh=>meshes.push(mesh))
-  const initial=warmup,vehicles=submitPrograms(meshes)
-  if(vehicles)warmup=initial?(function*(){yield* initial;yield* vehicles})():vehicles
+  warmup=submitPrograms(meshes,warmup)
 }
 if(!enter.hidden)await loading(100,start[0]+' is ready')
 await entry
 await loading(100,'Opening Oxford…')
 audio.prepare(pavement,roof)
 addEventListener('hashchange',linkedView)
+if(!review?.batch){
+  let timer
+  function tick(){
+    runStreet(performance.now())
+    const delay=streetStamp===undefined?streetStep:streetStamp+streetStep-performance.now()
+    timer=setTimeout(tick,Math.max(1,Math.ceil(delay)))
+  }
+  function pause(){
+    clearTimeout(timer)
+    streetStamp=undefined
+  }
+  document.addEventListener('visibilitychange',()=>{
+    pause()
+    if(!document.hidden)tick()
+  })
+  addEventListener('pagehide',pause)
+  addEventListener('pageshow',e=>{
+    if(e.persisted&&!document.hidden){pause();tick()}
+  })
+  if(!document.hidden)tick()
+}
 if(!review?.batch)renderer.setAnimationLoop(t=>{
+  if(guide.open){
+    audio.map();last=t;return
+  }
+  if(gpu&&!gpu.begin())return
+  try{renderFrame(t)}finally{gpu?.end()}
+})
+function renderFrame(t){
   const frameStart=performance.now()
-  if(guide.open){audio.map();last=t;return}
+  // A saturated GPU can accept several stale views in a burst, then
+  // block the next frame. Poll the oldest fence without waiting.
+  const pace=!gpu?.city&&!mobile&&display.range>1&&!below&&sun.castShadow
+  if(inFlight.length===2){
+    if(pace&&gl.clientWaitSync(inFlight[0],0,0)===gl.TIMEOUT_EXPIRED)return
+    gl.deleteSync(inFlight.shift())
+  }
   if(last)adaptResolution(t-last)
   const elapsed=last?Math.min(2,(t-last)/1000):0
   const seconds=Math.min(.25,elapsed)
@@ -1077,10 +1173,8 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   ship.step(seconds)
   const onStreet=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard&&!below&&indoorFloor==null
   train.step(seconds,onStreet?pos:null)
-  advanceCrossingWalkers(seconds,train.clock)
   const stop=train.currentStop
   if(stop&&stop!==places[menu.selectedIndex])selectPlace(places.indexOf(stop))
-  carts.advance(seconds,onStreet?pos:camera.position,air.uniforms.night.value,onStreet)
   if(cabs.riding&&!inCab){
     setMode('carriage')
     document.body.classList.add('riding','exterior')
@@ -1148,6 +1242,11 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
   offerAction(walking)
   writer?.tick(t,below)
+  if(gpu?.city){
+    const glView=below||!sun.castShadow
+    const w=glView?viewport.width:1,h=glView?viewport.height:1
+    if(buffer.width!==w||buffer.height!==h)renderer.setDrawingBufferSize(w,h,1)
+  }
   if(below){
     const room=audio.frame(null,true,true,pavement,roof)
     room?.walk(walked,dt,true)
@@ -1157,7 +1256,9 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
       camera.position.set(0,-.25+distance*.49,-1.28+distance)
       camera.lookAt(0,-.25,-1.28)
     }
+    gpu?.prepare(renderer,false)
     renderer.render(basement.scene,camera)
+    gpu?.present(buffer)
     return
   }
   const visiting=inspectTown.update(seconds,t*.001,camera.position,walking&&indoorFloor==null&&$('#blend').hidden)
@@ -1177,14 +1278,21 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
     needle.setAttribute('transform','rotate('+T.MathUtils.radToDeg(angle-yaw)+' 24 24)')
     compassYaw=yaw
   }
-  const {x,z}=focus,height=elevation(x,z)
-  if(towns)towns.update(x,z,distance,display.range,pending&&leavingWindrush(focus),flying&&aircraft.travelling)
-  else if(pending&&!expansion&&(!localWindrush||leavingWindrush(focus)))prepareRoute()
-  uploadTerrain(renderer)
+  // A shallow orbit can put the eye streets away from the pivot. Start
+  // preparing the descent above roof level and avoid swapping centres
+  // repeatedly while skimming the boundary. Keep navigation on the pivot.
+  lowOrbit=nav.controls.enabled&&pos.y<(lowOrbit?240:180)
+  const {x,z}=lowOrbit?pos:focus
+  const height=lowOrbit?camera.position.y-pos.y:elevation(x,z)
+  const leaving=pending&&(leavingWindrush(focus)||lowOrbit&&leavingWindrush(pos))
+  const drop=towns&&nav.controls.enabled?nav.predict(t,pos.y):null
+  if(towns)towns.update(x,z,lowOrbit?pos.y:distance,display.range,leaving,flying&&aircraft.travelling,camera,lowOrbit?focus:null,drop)
+  else if(pending&&!expansion&&(!localWindrush||leaving))prepareRoute()
+  if(!gpu?.city||!sun.castShadow)uploadTerrain(renderer)
   boats.frame(elapsed,camera.position)
   keeper.update(focus,(walking||nav.controls.enabled)&&distance<85&&!cabs.busy&&$('#blend').hidden&&!toolbar.classList.contains('open'))
   flow(t*.001)
-  const far=air.update(seconds,x,height,z,distance,camera,street)
+  const far=air.update(seconds,x,height,z,distance,camera,street,drop?.committed&&pos.y<235?pos:null)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
@@ -1193,17 +1301,22 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
   const casting=sun.castShadow&&renderer.shadowMap.needsUpdate
   production.update(worksClock,camera,casting)
   if(casting){
-    updateDetail(camera,true,buffer.height,display.range,air.shadowVolume())
-    renderer.render(scene,shadowView.copy(camera,false))
+    updateDetail(camera,true,viewport.height,display.range,air.shadowVolume())
+    if(gpu?.city){
+      gpu.city.shadow(scene,air)
+      renderer.shadowMap.needsUpdate=sun.shadow.needsUpdate=false
+    }else renderer.render(scene,shadowView.copy(camera,false))
   }
-  const hidden=updateDetail(camera,sun.castShadow,buffer.height,display.range,null,walking&&indoorFloor!=null)
+  const hidden=updateDetail(camera,sun.castShadow,viewport.height,display.range,null,walking&&indoorFloor!=null)
   ship.display(updateDetail.inView)
   production.draw()
-  if(sun.castShadow)deposits.update(camera.position,updateDetail.nearby)
+  if(sun.castShadow&&(!gpu?.city||camera.position.y-heightAt(camera.position.x,camera.position.z)<50))
+    deposits.update(camera.position,updateDetail.nearby)
   smoke(camera,sun.castShadow)
   // Reuse the street crowd and lamp shadows between mobile animation ticks.
   // Vehicles and their occupants always follow the current camera frame.
   // A fast turn or a jump must reveal the new street immediately.
+  const alpha=T.MathUtils.clamp((frameStart-(streetStamp??frameStart))/streetStep,0,1)
   poseTime+=seconds
   if(!sun.castShadow){
     poseTime=0
@@ -1213,24 +1326,30 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
       casting){
     const poseStart=performance.now()
     const lamps=shadows.select(camera)
-    const walkers=animate(poseTime,camera,lamps,street,walking,train.riders,hidden,buffer.height,flyerPosition)
-    flyBirds(poseTime,camera,nearbyActivity,buffer.height)
-    shadows.render(camera,lamps,walkers)
+    const walkers=animate(poseTime,camera,lamps,street,train.riders,hidden,viewport.height,alpha)
+    flyBirds(poseTime,camera,nearbyActivity,viewport.height)
+    if(!gpu?.city)shadows.render(camera,lamps,walkers)
     street?.finish()
     poseTime=0
     poseCost=poseCost*.8+(performance.now()-poseStart)*.2
     poseEye.copy(camera.position)
     poseFacing.copy(camera.quaternion)
-  }else advancePeople(poseTime)
+  }else advancePeople(poseTime,alpha)
   display.render(scene,camera,updateDetail.forward)
+  if(pace){
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+    if(fence)inFlight.push(fence)
+    // Hand the completed view to the driver before the next CPU solve.
+    gl.flush()
+  }
   if(splash.open){
     splash.close()
     splash.remove()
     canvas.focus()
   }
   if(construction)buildMore(frameStart,seconds)
-  if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&!mobile&&display.range>1))
-    updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)))
+  if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&(gpu?.city||!mobile&&display.range>1)))
+    updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)),gpu?.city)
   // Show the first street before compiling materials for other views.
   if(warmup&&(mobile||performance.now()-frameStart<12)&&warmup.next().done)warmup=null
-})
+}

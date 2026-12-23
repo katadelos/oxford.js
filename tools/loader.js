@@ -18,9 +18,20 @@ async function loadViewer(inline){
     }
   }
   if(inline)return start(inline)
+  const toggle=document.getElementById('useWebGPU')
+  const native=new URLSearchParams(location.search).get('native')==='1'
+  toggle.checked=native
+  toggle.disabled=!native&&!navigator.gpu
+  toggle.parentElement.hidden=false
+  toggle.onchange=()=>{
+    const url=new URL(location.href)
+    if(toggle.checked)url.searchParams.set('native','1')
+    else url.searchParams.delete('native')
+    location.assign(url)
+  }
   const source=document.getElementById('terrain')
   source.horizon=request(source.href).then(response=>response.arrayBuffer())
-  const viewer=start(new URL('viewer.bin',source.href))
+  const viewer=start(new URL(native?'webgpu.bin':'viewer.bin',source.href))
   const directory=new URL(mobile?'mobile/':'desktop/',source.href)
   const tiles=request(new URL('tiles.json',directory)).then(response=>response.json())
   const initial=new Map()
