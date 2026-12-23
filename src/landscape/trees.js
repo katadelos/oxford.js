@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import {nativeBuildings} from '../core/staticInstances.js'
+import {standRecords} from './standRecords.js'
 import {leafSpray} from './shoots.js'
 import {groundRange} from './terrain.js'
 import {clipSphere} from '../core/visible.js'
@@ -417,6 +419,7 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
 // Keep shadow casters and each patch's LOD switch intact. In the colour
 // pass draw the surviving trees together by shape, material and survey frame.
 export function visiblePlants(scene){
+  const records=nativeBuildings&&standRecords()
   const streams=new Map(),sources=new WeakMap(),updated=new Set(),active=[]
   const switches=[],centre=new THREE.Vector3()
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
@@ -452,6 +455,7 @@ export function visiblePlants(scene){
   function remove(source){
     const pair=sources.get(source)
     if(!pair)return
+    if(pair.start!==undefined)records.release(source,pair.start)
     sources.delete(source)
     for(const stream of [pair.near,pair.far]){
       if(!stream||--stream.members)continue
@@ -462,7 +466,11 @@ export function visiblePlants(scene){
   }
   scene.traverse(register)
   function allocate(source,capacity){
-    const mesh=new THREE.InstancedMesh(source.geometry,source.material,capacity)
+    const mesh=new THREE.InstancedMesh(source.geometry,source.material,records?0:capacity)
+    if(records){
+      mesh.stands=records.pool
+      mesh.slots=new Uint32Array(8192)
+    }
     mesh.name=source.name
     mesh.visible=false
     mesh.count=0
@@ -562,7 +570,8 @@ export function visiblePlants(scene){
     // Later districts can extend a stand already on screen. Keep one
     // draw per survey frame, growing only when the visible trees need it.
     const mesh=stream.mesh??=allocate(source,stream.capacity)
-    if(mesh.count+source.count>mesh.instanceMatrix.count){
+    if(records)pair.start??=records.reserve(source)
+    else if(mesh.count+source.count>mesh.instanceMatrix.count){
       const capacity=Math.min(stream.capacity,Math.max(mesh.count+source.count,mesh.instanceMatrix.count*2))
       mesh.dispose()
       for(const key of ['instanceMatrix','instanceColor']){
@@ -576,6 +585,10 @@ export function visiblePlants(scene){
       const j=mesh.count
       if(!j)active.push(stream)
       mesh.count+=source.count
+      if(records){
+        for(let i=0;i<source.count;i++)mesh.slots[j+i]=pair.start+i
+        return
+      }
       // Every source has one fixed instance count. Remember intact runs
       // so an orbit can retain a whole stand without a CPU or GPU copy.
       if(stream.order[j]===-source.id)return
@@ -597,6 +610,7 @@ export function visiblePlants(scene){
         const plant=base+i
         const j=mesh.count++
         if(!j)active.push(stream)
+        if(records){mesh.slots[j]=pair.start+i;continue}
         if(stream.order[j]===plant)continue
         stream.order[j]=plant
         stream.first=Math.min(stream.first,j)

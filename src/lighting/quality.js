@@ -1,8 +1,9 @@
 import {contactShade} from './contact.js'
+import {visibilityBuffer,visibilityTarget} from '../core/visibilityBuffer.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
-import {streamMaterial} from '../core/visible.js'
-import {recordSample} from '../core/staticInstances.js'
+import {boxDepth,streamMaterial} from '../core/visible.js'
+import {recordSample,mixedRecords} from '../core/staticInstances.js'
 
 // Distances scale independently of adaptive resolution. Brief frame drops
 // shouldn't strip the windows or chimneys from the far side of a street.
@@ -15,7 +16,7 @@ const modes={
   Ultra:{pixels:mobile?2073600:8294400,ratio:2.5,floor:1,minRatio:1.25,range:2.25,shadow:mobile?2048:4096,street:96,town:660,samples:10}
 }
 
-export function graphics(renderer,air,resize,surfaces){
+export function graphics(renderer,air,resize,surfaces,gpu){
   const select=document.getElementById('quality')
   for(const name in modes)select.add(new Option(name))
   select.value=mobile?'Performance':'High'
@@ -26,7 +27,7 @@ export function graphics(renderer,air,resize,surfaces){
     air.quality(mode)
     finish?.dispose()
     if(mode.samples)surfaces?.release()
-    finish=mode.samples?temporal(renderer,mode.samples,air.uniforms):null
+    finish=mode.samples?temporal(renderer,mode.samples,air.uniforms,gpu):null
   }
   choose()
   select.onchange=()=>{
@@ -38,6 +39,7 @@ export function graphics(renderer,air,resize,surfaces){
   return {
     get range(){return mode.range},
     *prepare(scene,camera,meshes){
+      if(gpu?.city)return
       if(finish)yield* finish.prepare(scene,camera,meshes)
       else if(!surfaces)yield* direct.prepare(scene,camera,meshes)
       else if(meshes)yield* surfaces.prepareDistrict(camera,meshes)
@@ -52,6 +54,10 @@ export function graphics(renderer,air,resize,surfaces){
       return [Math.min(max,Math.max(minimum,max*floor)),max]
     },
     render(scene,camera,desktop){
+      if(gpu?.city&&air.sun.castShadow){
+        return gpu.city.draw(scene,camera,desktop,gpu.city.size,air,mode.samples)
+      }
+      if(gpu&&(!finish||!air.sun.castShadow))gpu.prepare(renderer,false)
       if(!finish&&surfaces&&air.sun.castShadow)surfaces.render(camera)
       else if(!finish&&desktop&&air.sun.castShadow)desktop.render(camera,renderer)
       else if(finish&&air.sun.castShadow)finish.draw(scene,camera,surfaces?.forward??desktop)
@@ -59,6 +65,7 @@ export function graphics(renderer,air,resize,surfaces){
         finish?.reset()
         renderer.render(scene,camera)
       }
+      if(gpu&&(!finish||!air.sun.castShadow))gpu.present(renderer.domElement)
     }
   }
 }
@@ -71,8 +78,8 @@ function forwardPrograms(renderer,colour){
   return {
     *prepare(scene,camera,meshes,programs=[]){
       // Include hidden vehicles and one example per material and layout.
-      const pending=[]
-      function sample(mesh,material){
+      const pending=[],depth=[]
+      function sample(mesh,material,list=pending){
         const bit=1<<((mesh.isInstancedMesh?2:0)+(mesh.instanceColor?1:0))
         const flags=seen.get(material)??0
         if(flags&bit)return
@@ -80,7 +87,7 @@ function forwardPrograms(renderer,colour){
         const proxy=Object.create(mesh)
         proxy.children=[]
         proxy.material=material
-        pending.push(proxy)
+        list.push(proxy)
       }
       function visit(mesh){
         if(!mesh.isMesh&&!mesh.isSprite&&!mesh.isPoints&&!mesh.isLine)return
@@ -88,7 +95,19 @@ function forwardPrograms(renderer,colour){
         const stream=mesh.userData.levels&&streamMaterial(mesh)
         if(stream)sample(mesh,stream)
         const page=recordSample(mesh)
-        if(page)sample(page,page.material)
+        if(page){
+          sample(page,page.material)
+          if(!mobile)for(let kind=0;kind<mixedRecords;kind++){
+            const variant=recordSample(mesh,kind)
+            sample(variant,variant.material)
+            const prime=colour&&boxDepth(variant.material)
+            if(prime)sample(variant,prime,depth)
+          }
+        }
+        if(colour&&!mobile&&mesh.isInstancedMesh){
+          const stream=page??mesh,material=boxDepth(stream.material)
+          if(material)sample(stream,material,depth)
+        }
       }
       if(meshes){
         for(let i=0;i<meshes.length;i++){
@@ -96,10 +115,19 @@ function forwardPrograms(renderer,colour){
           if(i%256===255)yield
         }
       }else scene.traverse(visit)
-      if(!pending.length&&!programs.length)return
+      if(!pending.length&&!depth.length&&!programs.length)return
       // Only the lights and fog are needed from the target scene. Avoid
       // traversing the whole city for each new packet.
       const lights=new T.Scene(),samples=new T.Scene()
+      if(depth.length){
+        samples.children=depth
+        const start=renderer.info.programs.length
+        renderer.setRenderTarget(colour)
+        renderer.compile(samples,camera,lights)
+        renderer.setRenderTarget(null)
+        programs.push(...renderer.info.programs.slice(start))
+        yield
+      }
       lights.fog=scene.fog
       lights.children=scene.children.filter(o=>o.isLight)
       for(let i=0;i<pending.length;i+=24){
@@ -127,13 +155,14 @@ function forwardPrograms(renderer,colour){
 // holds linear-light colour (sRGB storage) and contact shade in alpha.
 // Neither the scene nor its depth buffer needs multisample storage.
 const offsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
-function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
+function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
   // Fresh colour is only ever read at pixel centres. Only reprojected
   // history needs bilinear filtering between adjacent samples.
   const colour=new T.WebGLRenderTarget(1,1,{
     colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1),
     minFilter:T.NearestFilter,magFilter:T.NearestFilter
   })
+  const visibility=visibilityBuffer?visibilityTarget(colour):null
   let current=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace,depthBuffer:false})
   let previous=current.clone()
   const lastView=new T.Matrix4()
@@ -249,7 +278,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       const programs=[]
       // Neither full-screen pass belongs to the city scene. Start both
       // links before mobile Safari draws the first street.
-      if(!warmed){
+      if(!warmed&&!gpu){
         warmed=true
         const start=renderer.info.programs.length
         quad.material=accumulate
@@ -264,13 +293,16 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
     },
     reset(){frame=0},
     draw(scene,camera,forward){
-      const {width,height}=renderer.domElement
-      if(colour.width!==width||colour.height!==height||cloud.value!==lastCloud||dusk.value!==lastDusk)frame=0
+      const {width,height}=gpu?gpu.prepare(renderer,true):renderer.domElement
+      if(colour.width!==width||colour.height!==height||Math.abs(cloud.value-lastCloud)>.08||Math.abs(dusk.value-lastDusk)>.08)frame=0
       lastCloud=cloud.value
       lastDusk=dusk.value
+      visibility?.setSize(width,height)
       colour.setSize(width,height)
-      previous.setSize(width,height)
-      current.setSize(width,height)
+      if(!gpu){
+        previous.setSize(width,height)
+        current.setSize(width,height)
+      }
       uniforms.pixel.value.set(1/width,1/height)
       const m=camera.projectionMatrix.elements
       uniforms.lens.value.set(1/m[0],1/m[5],m[10],m[14])
@@ -281,7 +313,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       m[9]=y/(4*height)
       renderer.setRenderTarget(colour)
       try{
-        if(forward)forward.render(camera,renderer)
+        if(forward)forward.render(camera,renderer,true,visibility)
         else renderer.render(scene,camera)
       }finally{
         m[8]=left
@@ -291,6 +323,11 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
       lastView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       uniforms.phase.value=frame*.618034%1
       uniforms.weight.value=Math.min(.84,frame/(frame+1))
+      if(gpu){
+        gpu.resolve(renderer,colour,uniforms,samples)
+        frame++
+        return
+      }
       uniforms.history.value=previous.texture
       quad.material=accumulate
       renderer.setRenderTarget(current)
@@ -304,6 +341,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness}){
     },
     dispose(){
       forward.dispose()
+      visibility?.dispose()
       colour.dispose()
       previous.dispose()
       current.dispose()

@@ -80,7 +80,7 @@ export function lampShadows(scene,air,lamps,renderer){
   })
   // Share the existing GPU buffers and terrain-aware depth materials.
   function collectCaster(mesh){
-    if(!mesh.isMesh||(!mesh.castShadow&&!mesh.userData.walkers)||mesh.userData.source==='gas')return
+    if(!mesh.isMesh||mesh.userData.proxy||(!mesh.castShadow&&!mesh.userData.walkers)||mesh.userData.source==='gas')return
     const lod=mesh.parent?.parent
     if(lod?.isLOD&&mesh.parent!==lod.levels[0].object)return
     if(mesh.userData.walkers){
@@ -94,7 +94,7 @@ export function lampShadows(scene,air,lamps,renderer){
     }else{
       if(!mesh.boundingSphere&&!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
       const bounds=(mesh.boundingSphere||mesh.geometry.boundingSphere).clone().applyMatrix4(mesh.matrixWorld)
-      casters.set(mesh,{mesh,bounds})
+      casters.set(mesh,{mesh,bounds,shape:mesh.geometry})
     }
   }
   function remove(nodes){
@@ -296,7 +296,7 @@ export function lampShadows(scene,air,lamps,renderer){
         collectLocal(caster,lamp)
       }else{
         if(!caster.copy){
-          const copy=new T.Mesh(mesh.geometry,mesh.customDepthMaterial)
+          const copy=new T.Mesh(caster.shape,mesh.customDepthMaterial)
           copy.matrixAutoUpdate=false
           copy.matrix.copy(mesh.matrixWorld)
           caster.copy=copy

@@ -19,6 +19,11 @@ for(let i=0;i<=steps;i++){
   angles[i]=Math.atan(i/steps)*scale
   spans[i]=Math.asin(i/steps)*scale
 }
+// Survey coordinates are within ±64 km horizontally and ±1 km vertically.
+export function eyeCell(x,y,z){
+  return Math.round(x/4)+32768*Math.round(z/4)+1073741824*Math.round(y/2)
+}
+
 export function occlusion(origin,travel){
   const walls=spatialIndex(reach),faces=[],rooms=new Map(),matrix=new T.Matrix4()
   const above=new Float32Array(bins),below=new Float32Array(bins)

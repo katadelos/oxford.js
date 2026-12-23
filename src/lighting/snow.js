@@ -54,7 +54,7 @@ export function snowCover(shader,snow,canopy=false){
       if(snow>0.){
         float up=inverseTransformDirection(normalize(vNormal),viewMatrix).y;
         float dusting=smoothstep(.05,.96,up)*smoothstep(.24,.86,diffuseColor.a);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.69,.8)*sampledDiffuseColor.rgb,dusting);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.69,.8)*sampledDiffuseColor.rgb,dusting*snow);
       }`)
     return
   }
@@ -81,7 +81,7 @@ export function snowCover(shader,snow,canopy=false){
             cover*=1.-street*(.24+.45*rut+.25*smoothstep(.45,.8,drift));
           #endif
           vec3 powder=vec3(.79,.86,.94)*(.86+.14*drift);
-          diffuseColor.rgb=mix(diffuseColor.rgb,powder,.94*cover);
+          diffuseColor.rgb=mix(diffuseColor.rgb,powder,.94*cover*snow);
         }
       }
     `)

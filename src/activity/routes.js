@@ -82,16 +82,22 @@ export function path(points){
     segments.push({x,z,start:length,dx:dx/l,dz:dz/l,heading:Math.atan2(dx,dz)})
     length+=l
   }
+  // Both axles and successive braking probes usually occupy one segment.
+  // The cursor is only a hint. Test the half-open interval before reuse.
+  let cursor=0
   function at(d,out={}){
     // Booked cabs sample the whole journey at 1.5 m intervals. Find
     // the last start at or before d, including at an exact junction.
-    let lo=0,hi=segments.length
-    while(hi-lo>1){
-      const mid=(lo+hi)>>>1
-      if(segments[mid].start<=d)lo=mid
-      else hi=mid
+    if(d<segments[cursor].start||cursor+1<segments.length&&d>=segments[cursor+1].start){
+      let lo=0,hi=segments.length
+      while(hi-lo>1){
+        const mid=(lo+hi)>>>1
+        if(segments[mid].start<=d)lo=mid
+        else hi=mid
+      }
+      cursor=lo
     }
-    const s=segments[lo]
+    const s=segments[cursor]
     d-=s.start
     out.x=s.x+d*s.dx
     out.z=s.z+d*s.dz

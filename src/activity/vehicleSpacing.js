@@ -41,6 +41,34 @@ export function body(cart,advance=0,out={}){
   return out
 }
 
+// A team can be queried by several drivers and by pedestrians before it
+// moves. Reuse the sampled poses until any input to track() changes.
+// The probes never alias the live body or the driver's scratch pose.
+export function forecast(cart){
+  const {route,start,travel,backing,overtake}=cart
+  const f=cart.prediction??={braking:[],crossing:[]}
+  if(f.travel!==travel||f.route!==route||f.start!==start||f.backing!==backing||f.overtake!==overtake){
+    f.route=route;f.start=start;f.travel=travel;f.backing=backing;f.overtake=overtake
+    f.brakes=f.crossings=0
+    f.endpointDistance=undefined
+  }
+  return f
+}
+export function brakeSample(cart,f,i,d){
+  if(i>=f.brakes){
+    f.braking[i]=body(cart,d,f.braking[i])
+    f.brakes=i+1
+  }
+  return f.braking[i]
+}
+function crossingSample(cart,f,i,d){
+  if(i>=f.crossings){
+    f.crossing[i]=body(cart,d,f.crossing[i])
+    f.crossings=i+1
+  }
+  return f.crossing[i]
+}
+
 function overlap(a,b){
   const dx=a.x-b.x,dz=a.z-b.z
   // Each of the six discs fits inside 3.15 m about the team centre.
@@ -51,6 +79,10 @@ function overlap(a,b){
   if(Math.abs(side-1.8*turn)>2.34+2.28*Math.abs(turn))return false
   for(let i=0;i<offsets.length;i++){
     const x=dx+offsets[i]*a.u,z=dz+offsets[i]*a.v
+    // Reject the whole row of disc tests against the second team's
+    // centreline and its longitudinal extent, including both end caps.
+    const along=x*b.u+z*b.v,radius=radii[i]
+    if(along< -1.55-radius||along>4.65+radius||Math.abs(x*b.v-z*b.u)>1.09+radius)continue
     for(let j=0;j<offsets.length;j++){
       const r=radii[i]+radii[j]
       if((x-offsets[j]*b.u)**2+(z-offsets[j]*b.v)**2<r*r)return true
@@ -219,22 +251,21 @@ function giveWay(c,other,nearby){
   const along=dx*a.u+dz*a.v
   // A driver backing away has relinquished the crossing. Their actual
   // wheels and horse still block movement until they are clear.
-  if(other.yieldTo===c||followsBend(c,other)||along< -4||dx*b.u+dz*b.v>5)return
-  const p=c.sweep??={},q=other.sweep??={}
+  if(other.yieldTo===c||along< -4||dx*b.u+dz*b.v>5||followsBend(c,other))return
+  const p=forecast(c),q=forecast(other)
   // The tail of a queue must not reserve the junction ahead of its
   // leader. Otherwise a crossing cart can end up waiting for both.
   if(other.waited>.6){
-    const next=body(other,.6,q)
+    const next=brakeSample(other,q,0,.6)
     if(other.neighbours.some(o=>o!==c&&o!==other&&overlap(next,o.body)))return
   }
   let blocked=false
-  for(let d=.8;d<=11;d+=.8){
-    if(c.yieldTo!==other&&overlap(body(other,d,q),a))return
-    if(overlap(body(c,d,p),b))blocked=true
+  for(let i=0,d=.8;d<=11;d+=.8,i++){
+    if(c.yieldTo!==other&&overlap(crossingSample(other,q,i,d),a))return
+    if(!blocked&&overlap(crossingSample(c,p,i,d),b))blocked=true
   }
   if(!blocked&&!yields(c,other))return
-  const samples=other.ahead??=[]
-  for(let i=0;i<13;i++)nearby.push(samples[i]=body(other,(i+1)*.8,samples[i]))
+  for(let i=0,d=.8;i<13;i++,d+=.8)nearby.push(crossingSample(other,q,i,d))
 }
 
 // Two teams may already be committed when the street fills or a cab
@@ -254,7 +285,8 @@ function makeRoom(c,eye,dt){
       overlap(body(other,-.6,probe),a)
     if(!following&&!yields(c,other)&&!other.overtake)continue
     let blocks=following
-    for(let d=.6;!blocks&&d<7;d+=.6)if(overlap(body(other,d,probe),a)){blocks=true;break}
+    const path=forecast(other)
+    for(let i=0,d=.6;!blocks&&d<7;i++,d+=.6)blocks=overlap(brakeSample(other,path,i,d),a)
     if(!blocks)continue
     const step=dt*.75,next=body(c,-step,probe)
     if(c.retreat>=5||atGate(next)||eye&&!clearOfCab(next,eye.x,eye.z)||occupied(next,[],c.people)||
@@ -419,8 +451,9 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
     // Only the accepted pose has to survive this sweep. Keep a second
     // pose per cart so look-ahead never moves the actual horse or wheels.
     const probe=c.probe??={}
-    if(nearby.length||c.people?.length)for(let d=.6;d<=Math.min(5,room);d+=.6){
-      if(occupied(body(c,d,probe),nearby,c.people)){
+    const path=forecast(c)
+    if(nearby.length||c.people?.length)for(let i=0,d=.6;d<=Math.min(5,room);i++,d+=.6){
+      if(occupied(brakeSample(c,path,i,d),nearby,c.people)){
         room=d-.6
         break
       }

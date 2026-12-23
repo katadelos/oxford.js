@@ -1,11 +1,12 @@
 import {distantLeaf} from '../architecture/doorLeaf.js'
 import {windowShape} from './windowShapes.js'
+import {nativeBuildings} from './staticInstances.js'
 import {buildingChunks} from './chunks.js'
 import {unitBox} from './scene.js'
 import * as T from 'three'
 import {mobile} from './device.js'
-import {clipSphere,visibleInstances} from './visible.js'
-import {occlusion} from './occlusion.js'
+import {boxDepth,clipSphere,visibleInstances} from './visible.js'
+import {eyeCell,occlusion} from './occlusion.js'
 import {visiblePlants} from '../landscape/trees.js'
 import {heightAt,groundDetail,groundRange,groundRevision} from '../landscape/terrain.js'
 import {valleyDraws} from '../lighting/valley.js'
@@ -25,6 +26,98 @@ function boxCaster(){
   shape.setAttribute('position',new T.BufferAttribute(corners,3))
   shape.setIndex(new T.BufferAttribute(indices,1))
   return shape
+}
+
+// Traverse compiler cuts in preorder. A parent spans its children at
+// every finer level. When its coarse representation meets the pixel
+// budget the entire subtree is one static index span.
+function buildingSelection(mesh,shape){
+  const levels=[shape,...shape.reliefLevels.map(l=>l.variant)]
+  const nodes=shape.buildings.map(row=>{
+    const sphere=new T.Sphere(new T.Vector3().fromArray(row),row[3]).applyMatrix4(mesh.matrixWorld)
+    return {sphere,row,stop:row[4],last:(row.length-7)/2}
+  })
+  // Adjacent choices in one level coalesce. Whole and contiguous cuts
+  // share the compiled indices, including a partially visible facade.
+  const spans=new Uint32Array(nodes.length*3),cached=new Uint32Array(spans.length)
+  const singles=[]
+  let mixed,previous=0
+  function variant(){
+    const g=new T.BufferGeometry()
+    g.attributes=shape.attributes
+    g.boundingSphere=shape.boundingSphere
+    shape.addEventListener('dispose',()=>g.dispose())
+    return g
+  }
+  return (eye,view,walls,focal,margin)=>{
+    let size=0
+    for(let i=0;i<nodes.length;){
+      const {sphere,row,stop,last}=nodes[i]
+      if(!view.intersectsSphere(sphere)||walls&&walls.hidden(eye,sphere,sphere.center.y-sphere.radius,sphere.center.y+sphere.radius)){
+        i=stop
+        continue
+      }
+      const d=sphere.distanceToPoint(eye)-margin
+      let choice=0
+      while(choice<last&&shape.reliefLevels[choice].error*focal<d)choice++
+      if(stop>i+1&&choice<=nodes[i+1].last){
+        i++
+        continue
+      }
+      i=stop
+      const first=row[5+2*choice],end=first+row[6+2*choice]
+      if(size&&spans[size-3]===choice&&spans[size-1]===first){
+        spans[size-1]=end
+        continue
+      }
+      spans[size++]=choice
+      spans[size++]=first
+      spans[size++]=end
+    }
+    if(!size)return null
+    if(size===3){
+      const level=levels[spans[0]],start=spans[1],count=spans[2]-start
+      if(!start&&count===level.index.count)return level
+      let single=singles[spans[0]]
+      if(!single){
+        singles[spans[0]]=single=variant()
+        single.attributes=level.attributes
+        single.setIndex(level.index)
+      }
+      single.setDrawRange(start,count)
+      return single
+    }
+    if(!mixed){
+      mixed=variant()
+      if(nativeBuildings){
+        // Each selection references resident, immutable index spans. A
+        // mixed cut needs no scratch index buffer or per-turn upload.
+        mixed.setIndex(shape.index)
+        mixed.reliefCut={levels,spans,size:0}
+      }else mixed.setIndex(new T.BufferAttribute(new shape.index.array.constructor(shape.index.count),1).setUsage(T.DynamicDrawUsage))
+    }
+    if(nativeBuildings){
+      mixed.reliefCut.size=size
+      return mixed
+    }
+    let changed=previous!==size
+    for(let i=0;!changed&&i<size;i++)changed=spans[i]!==cached[i]
+    if(changed){
+      cached.set(spans.subarray(0,size))
+      previous=size
+      let count=0
+      for(let i=0;i<size;i+=3){
+        const indices=levels[spans[i]].index.array.subarray(spans[i+1],spans[i+2])
+        mixed.index.array.set(indices,count)
+        count+=indices.length
+      }
+      mixed.index.clearUpdateRanges()
+      mixed.index.addUpdateRange(0,count)
+      mixed.index.needsUpdate=true
+      mixed.setDrawRange(0,count)
+    }
+    return mixed
+  }
 }
 
 // Desktop colour can submit the selected streets without walking every
@@ -59,12 +152,59 @@ function colourView(scene){
     for(const node of fixed)if(!nodes.has(node))fixed[kept++]=node
     fixed.length=kept
   }
-  function render(camera,renderer){
+  const depth=new T.Scene(),paint=[]
+  depth.matrixWorldAutoUpdate=false
+  function render(camera,renderer,prime=false,visibility){
     // Streams, vehicles and weather follow the initial scene roots.
     const n=fixed.length
-    for(let i=roots;i<scene.children.length;i++)fixed.push(scene.children[i])
-    try{renderer.render(view,camera)}
-    finally{fixed.length=n}
+    const clear=renderer.autoClear
+    try{
+      for(let i=roots;i<scene.children.length;i++){
+        const mesh=scene.children[i]
+        fixed.push(mesh)
+        // Every ID consumer must take part, even the shortest stream.
+        // Depth-only occluders still have to amortise the extra draw.
+        if(!prime||!mesh.visible||!mesh.count||!mesh.material?.visible)continue
+        if(mesh.count<32&&!(visibility&&mesh.material.defines?.STATIC_RECORDS))continue
+        const material=boxDepth(mesh.material)
+        if(!material)continue
+        depth.children.push(mesh)
+        paint.push(material)
+      }
+      if(paint.length){
+        for(let i=0;i<paint.length;i++){
+          const mesh=depth.children[i],source=mesh.material
+          mesh.material=paint[i]
+          paint[i]=source
+        }
+        const colour=renderer.getRenderTarget()
+        if(visibility)renderer.setRenderTarget(visibility)
+        try{renderer.render(depth,camera)}
+        finally{
+          if(visibility){
+            renderer.setRenderTarget(colour)
+            renderer.clear(true,false,false)
+          }
+          for(let i=0;i<paint.length;i++)depth.children[i].material=paint[i]
+        }
+        // Replaying an ID must never change visibility. Read-only
+        // depth allows an early rejection before the material lookup.
+        if(visibility)for(const source of paint)if(source.defines.STATIC_RECORDS){
+          source.depthWrite=false
+          source.depthFunc=T.EqualDepth
+        }
+        renderer.autoClear=false
+      }
+      renderer.render(view,camera)
+    }finally{
+      if(visibility)for(const source of paint)if(source.defines.STATIC_RECORDS){
+        source.depthWrite=true
+        source.depthFunc=T.LessEqualDepth
+      }
+      depth.children.length=paint.length=0
+      renderer.autoClear=clear
+      fixed.length=n
+    }
   }
   return {attach,remove,selected,render}
 }
@@ -78,6 +218,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   scene.matrixWorldAutoUpdate=false
   const desktop=mobile?null:colourView(scene)
   const chunks=buildingChunks()
+  let lastPixels=0
   let groundVersion=groundRevision
   const tiles=[],groundBlocks=new Map(),allCells=new Set(),lods=new Set(),signs=new Set(),streets=new Map()
   const arrivals=[],lettering=new Set(),pendingSigns=[]
@@ -204,6 +345,46 @@ export function sceneDetail(scene,surfaces,deposits,air){
       register({mesh,levels,sphere,low,high,bounds,front,fixed,stream,alternateStream,plant,edges:0,shape:mesh.geometry,fine,direct:false})
     }
   }
+  // Error is in local metres. Use the nearest possible eye and the
+  // projected focal length, including zoom and the edge of the viewport.
+  function reliefShape(item,eye,scale,focal,margin,shadow,occluders){
+    const {mesh,shape,sphere}=item
+    const {frontage,proxy,maxRange}=mesh.userData
+    if(frontage){
+      const [x,y,z,r,error]=frontage
+      const d=Math.hypot(x-eye.x,y-eye.y,z-eye.z)
+      const combined=!shadow&&d-r-margin>error*focal&&(d+r+margin)*scale<maxRange
+      if(!!proxy!==combined)return false
+    }
+    if(shadow){
+      mesh.geometry=shape.caster??shape
+      return true
+    }
+    mesh.geometry=shape
+    if(nativeBuildings&&maxRange>0&&maxRange<800&&!mesh.material.transparent){
+      // Selection uses a swept eye and can be reused across frames.
+      // Fade against the actual eye, using the same world-space bounds.
+      mesh.reliefBounds=sphere
+      mesh.reliefScale=scale
+    }
+    if(shape.buildings){
+      const projected=focal*mesh.matrixWorld.getMaxScaleOnAxis()
+      item.buildings??=buildingSelection(mesh,shape)
+      const selected=item.buildings(eye,view,occluders,projected,margin)
+      if(!selected)return false
+      mesh.geometry=selected
+      return true
+    }
+    if(shape.reliefLevels){
+      const distance=sphere.distanceToPoint(eye)-margin
+      const projected=focal*mesh.matrixWorld.getMaxScaleOnAxis()
+      for(const {error,variant} of shape.reliefLevels){
+        if(error*projected>=distance)break
+        mesh.geometry=variant
+      }
+    }
+    return true
+  }
   function select(item,metres,scale,landScale,fog,range,perspective){
     const {mesh,levels}=item
     const path=Math.max(0,metres)*fog
@@ -289,6 +470,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
           mesh.visible=(!mesh.userData.maxRange||metres*lastScale<=mesh.userData.maxRange)&&
             (item.fixed||select(item,metres,lastScale,landScale,lastFog,lastRange,true))
           if(!mesh.visible)continue
+          if(mesh.userData.relief&&!reliefShape(item,camera.position,lastScale,0,0,true)){
+            mesh.visible=false
+            continue
+          }
           if(mesh.userData.rigidBox)mesh.geometry=caster
           if(mesh.userData.horizonShape&&metres*landScale>750)mesh.geometry=mesh.userData.horizonShape
           if(item.stream)boxes.touch(item)
@@ -338,7 +523,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   }
   update.extend=attach
   update.remove=(root,nodes)=>{
-    air.removeCasters(nodes)
+    air.removeCasters(nodes,root)
     for(const cell of streets.get(root).values()){
       allCells.delete(cell)
       skylineArrivals.delete(cell)
@@ -417,9 +602,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
     }
     skylineArrivals.clear()
   }
-  update.prepareSkyline=(camera,renderer,deadline)=>{
+  update.prepareSkyline=(camera,renderer,deadline,city)=>{
     if(performance.now()>=deadline)return
-    boxes.preparePage(renderer)
+    if(!city)boxes.preparePage(renderer)
     const now=performance.now()
     if(now>=deadline)return
     if(now>=nextLook){
@@ -431,7 +616,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // the skyline in the direction of travel through that brief swing.
       bearing.copy(aim)
       if(!mobile&&lastRange>1&&Math.abs(aim.y)<.9999)bearing.setY(0).normalize()
-      if(preparedRange!==lastRange||origin.distanceToSquared(eye)>64**2||heading.dot(bearing)<.85){
+      if(!city&&(preparedRange!==lastRange||origin.distanceToSquared(eye)>64**2||heading.dot(bearing)<.85)){
         preparedRange=lastRange
         origin.copy(eye)
         heading.copy(bearing)
@@ -443,7 +628,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
         const d=sphere.distanceToPoint(eye)
         if(d>250||d*lastScale>165)continue
         const ahead=(sphere.center.x-eye.x)*aim.x+(sphere.center.z-eye.z)*aim.z
-        if(ahead<.45*d)continue
+        if(ahead<(city?-.25:.45)*d||city?.hasSign(mesh.material.map))continue
         item.priority=d
         pendingSigns.push(item)
       }
@@ -452,10 +637,15 @@ export function sceneDetail(scene,surfaces,deposits,air){
     while(pendingSigns.length&&performance.now()<deadline){
       const item=pendingSigns.pop(),{mesh}=item
       if(!lettering.has(item)||mesh.material.map.image)continue
+      if(city){
+        if(!city.prepareSign(mesh))pendingSigns.length=0
+        continue
+      }
       mesh.onBeforeRender()
       renderer.initTexture(mesh.material.map)
       signs.add(item)
     }
+    if(city)return
     if(!preparing&&skylineArrivals.size)preparing=skyline(skylineArrivals)
     while(preparing&&performance.now()<deadline){
       if(preparing.next().done)preparing=null
@@ -479,7 +669,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
     const distance=step.length()
     const angle=moving?attitude.angleTo(rotation):0
     const elevated=moving&&eye.y-heightAt(eye.x,eye.z)>=14
-    const climbing=moving&&Math.abs(step.y)>.02
+    // A kerb or a few centimetres of grade must not extrapolate
+    // 32 frames of vertical travel and expose the streets behind walls.
+    // covers() still rejects any eye outside the predicted volume.
+    const climbing=moving&&Math.abs(step.y)>.02&&(elevated||distance>.5)
     arc=elevated||climbing||angle>.018
     // Keep predicting camera motion when newly loaded streets force
     // a rebuild under the same projection.
@@ -672,7 +865,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       groundVersion=groundRevision
       invalid=true
     }
-    const same=!invalid&&!changed&&near===lastNear&&scale===lastScale&&camera.zoom===lastZoom&&
+    const same=pixels===lastPixels&&!invalid&&!changed&&near===lastNear&&scale===lastScale&&camera.zoom===lastZoom&&
       lens.equals(clip)&&Math.abs(lastFog-fog)<1e-12
     // Converge to the exact view on the first stationary frame.
     const reuse=!shadowView&&same&&(moved?covers(eye,camera.quaternion)&&plants.covers(eye,camera.zoom):!radius)
@@ -724,6 +917,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
           }
         }
       }
+      lastPixels=pixels
       lastNear=near
       lastFog=fog
       last.copy(eye)
@@ -741,8 +935,12 @@ export function sceneDetail(scene,surfaces,deposits,air){
     if(shadowView)view.copy(shadowView)
     const skyline=mobile&&near&&range===1
     const focal=pixels*camera.projectionMatrix.elements[5]
+    // Limit estimated displacement to half a pixel at the screen edge.
+    const projectionLimit=perspective?focal*diagonal:Infinity
     // A field uses landScale and a building uses scale. Reject a complete
     // cell only when even the longer range cannot reach its nearest point.
+    const baked=perspective&&near&&near<=1&&scale<=2&&radius<=.5&&lift<=.3&&fog<.02
+      ?eyeCell(eye.x,eye.y,eye.z):null
     const cellScale=Math.min(scale,landScale)
     for(const cell of reuse?arrivals:allCells){
       const cover=clipSphere(view,cell.bounds)
@@ -760,6 +958,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
         mesh.visible=false
         if(item.chunk&&!item.chunk.loaded)continue
         if(!active||shadowView&&!mesh.castShadow)continue
+        if(baked!==null&&mesh.userData.hiddenCells?.includes(baked))continue
         if(mesh.userData.maxRange&&nearest(eye,sphere)*scale>mesh.userData.maxRange)continue
         if((mesh.userData.featureRadius??sphere.radius)<minimumRadius&&!item.plant)continue
         if(mesh.userData.horizonShape)mesh.geometry=nearest(eye,sphere)*landScale>750?mesh.userData.horizonShape:item.shape
@@ -770,6 +969,10 @@ export function sceneDetail(scene,surfaces,deposits,air){
         if(!item.fixed&&!select(item,nearest(eye,sphere),scale,landScale,fog,range,perspective))continue
         mesh.visible=!cull||!walls.hidden(eye,sphere,item.low,item.high)
         if(!mesh.visible)continue
+        if(mesh.userData.relief&&!reliefShape(item,eye,scale,projectionLimit,radius+lift,shadowView,cull&&walls)){
+          mesh.visible=false
+          continue
+        }
         item.edges=edges
         if(shadowView&&mesh.userData.rigidBox)mesh.geometry=caster
         if(mesh.userData.sign&&mesh.userData.lazyTexture)signs.add(item)

@@ -1,10 +1,12 @@
-import {cryptCut} from '../colleges/stPeterPlan.js'
+import {churchBase,cryptCut} from '../colleges/stPeterPlan.js'
 import {reflections,reflectionField} from './reflections.js'
 import {surfacePass} from './surfaces.js'
 import {wallDeposits,wallVertex,wallSurface,wallFinish} from './masonry.js'
 import {surfaceGrain,grainShader,exposedFinish} from './grain.js'
+import {nativeBuildings} from '../core/staticInstances.js'
 import {mobile} from '../core/device.js'
-import {cellarCut} from '../university/sheldonianPlan.js'
+import {world} from '../survey/southRoads.js'
+import {centre as theatreCentre,cellarCut} from '../university/sheldonianPlan.js'
 import {cloudField} from './sky.js'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
@@ -17,14 +19,19 @@ import {windShader} from '../landscape/wind.js'
 import {groundAtlas,groundShader,atlasUV} from '../landscape/ground.js'
 import * as T from 'three'
 
-import {terrain,townTerrain,terrainShader,gridShader} from '../landscape/terrain.js'
+import {terrain,townTerrain,terrainShader,gridShader,surfaceHeight} from '../landscape/terrain.js'
 export function daylight(scene,air,renderer,staged,initial){
   air.pendants=pendants
   // Workshop comparisons adjust these multipliers on the production pass.
   air.surfaceWear={value:1}
   air.glassStrength={value:1}
   air.localBounce={value:1}
-  air.mineral={value:surfaceGrain()}
+  air.mineral={value:surfaceGrain(initial?.mineral)}
+  if(import.meta.prebuilt&&!mobile){
+    const table=new T.DataTexture(initial.courses,256,272,T.RGBAFormat,T.FloatType)
+    table.needsUpdate=true
+    air.courses={value:table}
+  }
   const lights=streetLights(scene,air,staged,initial)
   const walls=wallDeposits(air,renderer),glass=reflections(air)
   const deposits={
@@ -32,6 +39,7 @@ export function daylight(scene,air,renderer,staged,initial){
     invalidate(bounds){walls.invalidate(bounds);glass.invalidate(bounds)}
   }
   const {atlas,stone,cover,refresh}=groundAtlas(renderer)
+  if(import.meta.webgpu)air.roads=atlas
   const edges=`
     #ifdef BOX
       varying float vWall;
@@ -56,6 +64,9 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
   `
   const vertex=`
+    #if defined(BOX) && defined(LEVEL)
+      invariant gl_Position;
+    #endif
     ${location}
     ${windShader}
     #ifdef PANE_GRID
@@ -111,7 +122,11 @@ export function daylight(scene,air,renderer,staged,initial){
     #ifdef GROUND
       survey.y=0.;
     #elif defined(LEVEL)
-      survey.y-=heightAt(site.xz);
+      #ifdef CACHED_TERRAIN
+        survey.y-=surfaceHeight(site.xz);
+      #else
+        survey.y-=heightAt(site.xz);
+      #endif
     #else
       survey.y=clearance;
     #endif
@@ -136,6 +151,13 @@ export function daylight(scene,air,renderer,staged,initial){
     ${grainShader}
     ${reflectionField}
     ${wallSurface}
+    ${import.meta.prebuilt&&!mobile?`
+      uniform highp sampler2D courses;
+      #if defined(LEVEL) && !defined(GROUND) && !defined(USE_MAP) && !defined(ACTOR)
+        #define CACHED_TERRAIN
+        ${surfaceHeight}
+      #endif
+    `:''}
     // Diffuse light through the open sky above a street. The brightest
     // patch follows the sky bearing, even when the precipitation shadow
     // camera points straight down. Keep the horizontal ground exposure.
@@ -253,7 +275,7 @@ export function daylight(scene,air,renderer,staged,initial){
   const finish=`
     if(pendants[0].w>0.)
       outgoingLight+=pendantLight(vViewPosition,normal)*diffuseColor.rgb*RECIPROCAL_PI;
-    if(polish>0.){
+    if(polish>0.&&night<1.){
       // A narrow sky reflection catches the edges of varnished rails,
       // worn flagstones and the cleavage planes on slate.
       vec3 eye=normalize(vViewPosition);
@@ -262,6 +284,8 @@ export function daylight(scene,air,renderer,staged,initial){
       outgoingLight+=skyLight*(.004+.092*glint*glint*glint)*polish*smoothstep(-.26,.7,up)*(1.-night);
     }
     #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
+      float came=0.;
+      #ifndef OPAQUE_RECORDS
       #if defined(RESOLVE)
         bool glazed=colour.a==.5;
         vec3 pane=facet.xyz;
@@ -272,7 +296,6 @@ export function daylight(scene,air,renderer,staged,initial){
         bool glazed=false;
         vec3 pane=vec3(0.);
       #endif
-      float came=0.;
       #ifdef SHOP_PLATE
         bool shopGlass=true;
       #elif defined(DOOR)
@@ -398,6 +421,7 @@ export function daylight(scene,air,renderer,staged,initial){
           }
         }
       }
+      #endif
       #ifndef SHOP_PLATE
       if(exterior && face.y>.97 && vColor.g>vColor.r*1.4 && vColor.b>vColor.r*1.3 && survey.y<.1){
         vec3 gaze=normalize(cameraPosition-site);
@@ -504,7 +528,7 @@ export function daylight(scene,air,renderer,staged,initial){
     }
     return biased.get(base)
   }
-  const cutouts=new WeakMap(),fixed=new WeakMap()
+  const cutouts=new WeakMap(),single=new WeakMap(),instanced=new WeakMap()
   // Rigid workshop boxes have a single quad per face. Limit their colour
   // draw to three quads and restore the shared index for shadow passes.
   function boxFaces(){
@@ -513,11 +537,27 @@ export function daylight(scene,air,renderer,staged,initial){
   function allFaces(){
     this.geometry.drawRange.count=Infinity
   }
+  // Only a tile wholly inside the street atlas can omit the farmland
+  // shader. Keep the excavation cuts on every tile touching either cellar.
+  const central=new WeakMap(),theatre=world(...theatreCentre)
+  const tileBounds=new T.Box3()
+  function centralPaving(o){
+    if(mobile||!o.userData.groundLevels)return false
+    const {min,max}=tileBounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)
+    const x=Math.max(Math.abs(min.x),Math.abs(max.x))
+    const z=Math.max(Math.abs(min.z),Math.abs(max.z))
+    if(x*x+z*z>279**2)return false
+    const outside=([a,b],r)=>a+r<min.x||a-r>max.x||b+r<min.z||b-r>max.z
+    return outside(churchBase,40)&&outside(theatre,17)
+  }
   function shade(o){
     if(!o.isMesh||o.name==='Sky'||o.name==='Rain')return
     if(o.material.userData.transmit)o.castShadow=false
     const skin=o.material.defines?.CROWD&&o.material.onBeforeCompile
     if(o.userData.level){
+      // Three retains one current program per material. Merged and
+      // instanced reliefs share paint, but need different vertex inputs.
+      const fixed=o.isInstancedMesh?instanced:centralPaving(o)?central:single
       const original=o.material
       if(!fixed.has(original)){
         const material=original.clone()
@@ -525,6 +565,7 @@ export function daylight(scene,air,renderer,staged,initial){
         // The mesh already carries every terrain sample. Leave the extra
         // texture unit free for the OS plates on 16-sampler devices.
         if(original.name==='Oxford ground')material.defines.GROUND=1
+        if(fixed===central)material.defines.CENTRAL_PAVING=1
         fixed.set(original,material)
         original.addEventListener('dispose',()=>material.dispose())
       }
@@ -670,7 +711,8 @@ export function daylight(scene,air,renderer,staged,initial){
         shader.uniforms.groundPlan=groundPlan
         shader.uniforms.planting=planting
         shader.uniforms.roadStone={value:stone}
-        shader.fragmentShader=coverShader+'uniform highp sampler2DArray roadStone; uniform sampler2D landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cellarCut+cryptCut+groundShader)
+        const cuts=material.defines.CENTRAL_PAVING?'':cellarCut+cryptCut
+        shader.fragmentShader=coverShader+'uniform highp sampler2DArray roadStone; uniform sampler2D landCover;\n'+shader.fragmentShader.replace('#include <color_fragment>',cuts+groundShader)
       }
       // Broken cloud attenuates the direct beam, leaving the diffuse
       // skylight in shade and the reflections in glass intact.
@@ -693,8 +735,9 @@ export function daylight(scene,air,renderer,staged,initial){
   scene.traverse(mesh=>{
     shade(mesh)
     const material=mesh.material
-    if(material?.isMeshBasicMaterial&&material.map?.isDataTexture)renderer.initTexture(material.map)
+    if(!nativeBuildings&&material?.isMeshBasicMaterial&&material.map?.isDataTexture)renderer.initTexture(material.map)
   })
+  if(initial?.programs)for(const sample of initial.programs)shade(sample)
   const shadows=lampShadows(scene,air,lights.lamps,renderer)
   const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
     ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null
@@ -714,7 +757,7 @@ export function daylight(scene,air,renderer,staged,initial){
       const mesh=pending[i]
       shade(mesh)
       const map=mesh.material?.map
-      if(map?.isTexture&&map.image?.width)maps.add(map)
+      if(!nativeBuildings&&map?.isTexture&&map.image?.width)maps.add(map)
     }
     yield
     // Group small shop and college textures into the same upload.

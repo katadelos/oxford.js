@@ -179,7 +179,15 @@ export function* paintCover(){
   return {side,stack,depth,data,heights}
 }
 
-export function* installCover(renderer,{side,stack,depth,data,heights,decode},release){
+export function* installCover(renderer,{side,stack,depth,data,heights,decode,runs},release){
+  // Native materials do not sample the WebGL colour and blade arrays.
+  // Keep the survey directory and query exact heights from packed runs.
+  if(runs){
+    const directory=new Uint16Array(columns*directoryRows)
+    runs.copy(new Uint32Array(directory.buffer),0,0,directory.length/2)
+    growthSheet={side,directory,runs}
+    return
+  }
   const area=side*side
   function directoryOf(bytes){
     return new Uint16Array(bytes.buffer,bytes.byteOffset,columns*directoryRows).slice()
@@ -241,7 +249,8 @@ export function growthAt(a,b){
   const {side,heights}=growthSheet,resolution=(side-2*border)/span
   const u=Math.floor((a-span*i)*resolution)+border
   const v=Math.floor((b-span*j)*resolution)+border
-  const h=heights[layer*side*side+u+v*side]
+  const index=layer*side*side+u+v*side
+  const h=growthSheet.runs?growthSheet.runs.height(index):heights[index]
   if(h!==255)return h*.01
 }
 
@@ -250,7 +259,7 @@ export const coverShader=`
   vec2 surveyGrid(vec2 p){
     return vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(p-vec2(-83.,58.));
   }
-  vec4 groundLayer(vec2 land,out float growth){
+  vec4 groundLayer(vec2 land,float shoulder,float shade,out float growth){
     growth=0.;
     vec2 tile=floor(land/${span}.);
     ivec2 sheet=textureSize(groundPlan,0).xy;
@@ -258,6 +267,9 @@ export const coverShader=`
     float density=(side-2.*${border}.)/${span}.;
     vec2 uv=((land-tile*${span}.)*density+${border}.)/side;
     vec2 dx=dFdx(land)*density/side,dy=dFdy(land)*density/side;
+    // A complete carriageway hides every underlying layer. The only
+    // remaining contribution is the survey alpha masking road shade.
+    if(shoulder==1.&&shade==1.)return vec4(0.);
     int col=int(tile.x)+${offsetX};
     int entry=col+(int(tile.y)+${offsetZ})*${columns};
     if(col<0||col>=${columns}||entry<0||entry>=${columns*directoryRows})return vec4(0.);
@@ -275,9 +287,10 @@ export const coverShader=`
     dx.y/=stack;
     dy.y/=stack;
     layer=floor(layer/stack);
+    vec4 surface=textureGrad(groundPlan,vec3(uv,layer),dx,dy);
+    if(shoulder==1.)return surface;
     float h=textureGrad(planting,vec3(uv,layer),dx,dy).r;
     growth=smoothstep(.001,.03,h)*(1.-step(.998,h));
-    vec4 surface=textureGrad(groundPlan,vec3(uv,layer),dx,dy);
     surface.rgb=pow(surface.rgb/max(.01,surface.a),vec3(2.2));
     return surface;
   }

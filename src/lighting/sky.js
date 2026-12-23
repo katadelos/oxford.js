@@ -212,8 +212,10 @@ const fragmentShader=`
     float disc=1.-smoothstep(.000014,.000031,r2);
     float direct=(1.-overcast)*smoothstep(-.02,.05,sunDir.y)*(1.-haze*.87);
     vec2 p=cloudBase(cameraPosition,d,windTime);
-    if(cloud>.9)return mix(sky,deck(p,d,glow),visibility);
-    if(night>.5){
+    float closed=smoothstep(.78,.98,cloud);
+    if(closed>=1.)return mix(sky,deck(p,d,glow),visibility);
+    vec3 baseSky=sky;
+    if(night>0.){
       vec2 stars=d.xz/(1.+d.y)*370.;
       // Stars use the lattice corner directly, with no interpolation.
       uint cell=lattice(stars);
@@ -222,9 +224,10 @@ const fragmentShader=`
       float radius=length(fract(stars)-.5);
       float star=step(.989,seed)*(1.-smoothstep(.01,.12,radius))*(seed-.989)*52.;
       // Keep the aurora visible without a bright moon in falling snow.
-      sky+=visibility*direct*(star+(1.-snow)*sunColor*(disc*2.+halo*.21+glow*.052));
+      sky+=night*visibility*direct*(star+(1.-snow)*sunColor*(disc*2.+halo*.21+glow*.052));
       if(aurora>.5)sky+=visibility*northernLights(d);
-    }else sky+=sunColor*visibility*(glow*(.18+.24*haze)*(1.-overcast)+direct*(halo+4.2*disc));
+    }
+    sky+=(1.-night)*sunColor*visibility*(glow*(.18+.24*haze)*(1.-overcast)+direct*(halo+4.2*disc));
 
     // A wind-stretched, thin upper veil behind the lower broken cloud.
     vec2 drift=windTime*vec2(.009,.003);
@@ -236,22 +239,30 @@ const fragmentShader=`
     lit=mix(lit,vec3(.072,.096,.15),night);
     sky=mix(sky,lit,visibility*(.14+.16*cloud)*smoothstep(.04,.54,veil));
 
-    if(cloud<.1)return sky;
-    if(haze>.9){
-      float mist=turbulence(vec3(p*.16,windTime*.002));
-      return mix(horizon,sky,visibility*(.71+.53*mist));
+    if(cloud<=.04 && haze<=.80)return sky;
+    float mist=smoothstep(.80,.93,haze)*(1.-smoothstep(.70,.92,cloud));
+    float cover=visibility*smoothstep(.04,.23,cloud);
+    vec3 bank=sky;
+    if(mist<1. && cover>0.){
+      if(night<1.){
+        vec4 cloudLight=cumulus(p,d,lit,glow);
+        bank=mix(sky,sky*(1.-cloudLight.a)+cloudLight.rgb,cover);
+      }
+      if(night>0.){
+        // Thin broken cloud in moonlight, including gaps for the aurora.
+        float depth=massAt(vec3(p,.12))+.34*(cloud-.42);
+        float coverage=smoothstep(-.092,.12,depth);
+        float edge=1.-smoothstep(-.04,.18,depth);
+        vec3 moonlit=.48*zenith+.42*horizon+lit*(.07+.23*edge+.42*glow);
+        bank=mix(bank,mix(sky,moonlit,coverage*cover),night);
+      }
     }
-
-    if(night<.5){
-      vec4 bankLight=cumulus(p,d,lit,glow);
-      return mix(sky,sky*(1.-bankLight.a)+bankLight.rgb,visibility);
+    if(mist>0.){
+      float vapourDensity=turbulence(vec3(p*.16,windTime*.002));
+      bank=mix(bank,mix(horizon,sky,visibility*(.71+.53*vapourDensity)),mist);
     }
-    // Thin broken cloud in moonlight, including gaps for the aurora.
-    float depth=massAt(vec3(p,.12))+.34*(cloud-.42);
-    float coverage=smoothstep(-.092,.12,depth);
-    float edge=1.-smoothstep(-.04,.18,depth);
-    vec3 moonlit=.48*zenith+.42*horizon+lit*(.07+.23*edge+.42*glow);
-    return mix(sky,moonlit,coverage*visibility);
+    if(closed>0.)bank=mix(bank,mix(baseSky,deck(p,d,glow),visibility),closed);
+    return bank;
   }
 
   void main() {

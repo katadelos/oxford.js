@@ -166,6 +166,7 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
     const engine=sideEngine(k)
     passenger.cab={engine,side:k>0?1:0,x:engine.cab.x,z:engine.cab.z}
   }
+  let west,east,north,south
   function place(next,dt,near){
     const {road,s,dir,speed,leg,wait,since,opening}=next
     if(state?.leg===leg&&since>=state.since){
@@ -192,6 +193,15 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
     for(const {group,bogieOffset,sign,update} of engines){
       if(!motor)alignment(group,engineMotion.road,engineMotion.s,bogieOffset)
       update(sign*engineMotion.s,sign*engineMotion.speed,dt,sign===dir)
+    }
+    // A walker can make many clearance queries against the same train
+    // pose. Include the detached locomotive as well as the coaches.
+    west=north=Infinity
+    east=south=-Infinity
+    for(const {group} of bodies){
+      const {x,z}=group.position
+      west=Math.min(west,x-15);east=Math.max(east,x+15)
+      north=Math.min(north,z-15);south=Math.max(south,z+15)
     }
     train.updateMatrixWorld(true)
     if(near){
@@ -235,6 +245,7 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
       u*p.side<=1.88&&u*p.side>1.37&&Math.abs(v-nearestDoor(v))<.22
   }
   function clear(x,z){
+    if(x<west||x>east||z<north||z>south)return true
     for(const {group,length} of bodies){
       const {position:p,rotation:r}=group
       const dx=x-p.x,dz=z-p.z

@@ -1,0 +1,226 @@
+// Input is a sequence of independent tiles. All coordinates stay f64 in
+// survey space. No scene graph, graphics API or persistent object IDs.
+use std::io::{self, Read, Write};
+mod surfaces;
+mod transport;
+
+fn round(x: f64) -> f64 {
+    (x + 0.5).floor()
+}
+
+fn visibility(targets: &[f64], walls: &[f64]) -> Vec<f64> {
+    let mut result = Vec::new();
+    let mut cells = Vec::new();
+    for (id, t) in targets.chunks_exact(4).enumerate() {
+        cells.clear();
+        let [x, y, z, r] = *t else { unreachable!() };
+        for wall in walls.chunks_exact(7) {
+            let [wx, wy, wz, u, v, w, h] = *wall else {
+                unreachable!()
+            };
+            let (dx, dz) = (x - wx, z - wz);
+            if dx.abs() > 48. || dz.abs() > 48. {
+                continue;
+            }
+            let depth = dx * v - dz * u;
+            let far = depth.abs();
+            if far < r + 0.1 || far > 36. {
+                continue;
+            }
+            let across = (dx * u + dz * v).abs() + r;
+            let high = (y - wy).abs() + r;
+            let ey = round((wy - h + 2.) / 2.);
+            let up = (2. * ey - wy).abs() + 1.3;
+            // Both endpoints are bounds on the entire eye cell and target.
+            // A wall has to cover their interpolation at both extrema.
+            for a in -4..=4 {
+                let ex = round(wx / 4.) + f64::from(a);
+                let dx = 4. * ex - wx;
+                for c in -4..=4 {
+                    let ez = round(wz / 4.) + f64::from(c);
+                    let dz = 4. * ez - wz;
+                    let d = -depth.signum() * (dx * v - dz * u);
+                    if d < 4.5 {
+                        continue;
+                    }
+                    let lo = (d - 3.4) / (d - 3.4 + far + r);
+                    let hi = (d + 3.4) / (d + 3.4 + far - r);
+                    let along = (dx * u + dz * v).abs() + 3.4;
+                    let covers = |a: f64, b: f64, limit: f64| {
+                        a + (b - a) * if b > a { hi } else { lo } < limit
+                    };
+                    if covers(along, across, w) && covers(up, high, h) {
+                        let cell = ex + 32768. * ez + 1073741824. * ey;
+                        if !cells.contains(&cell) {
+                            cells.push(cell)
+                        }
+                    }
+                }
+            }
+            if cells.len() >= 96 {
+                break;
+            }
+        }
+        if !cells.is_empty() {
+            result.extend([id as f64, cells.len() as f64]);
+            result.extend_from_slice(&cells);
+        }
+    }
+    result
+}
+
+fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("surfaces") {
+        return surfaces::compile();
+    }
+    if std::env::args().nth(1).as_deref() == Some("transport") {
+        return transport::compile();
+    }
+    if std::env::args().nth(1).as_deref() == Some("courses") {
+        return courses();
+    }
+    let mut input = Vec::new();
+    io::stdin().read_to_end(&mut input)?;
+    assert_eq!(input.len() % 8, 0);
+    let values: Vec<_> = input
+        .chunks_exact(8)
+        .map(|b| f64::from_le_bytes(b.try_into().unwrap()))
+        .collect();
+    if std::env::args().nth(1).as_deref() == Some("layout") {
+        return layout(&values);
+    }
+    let mut tiles = values.as_slice();
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    std::thread::scope(|scope| -> io::Result<()> {
+        let mut jobs = Vec::new();
+        while !tiles.is_empty() {
+            let (n, m) = (tiles[0] as usize, tiles[1] as usize);
+            let (targets, tail) = tiles[2..].split_at(n * 4);
+            let (walls, tail) = tail.split_at(m * 7);
+            tiles = tail;
+            jobs.push(scope.spawn(move || visibility(targets, walls)));
+        }
+        for job in jobs {
+            let batch = job.join().unwrap();
+            out.write_all(&(batch.len() as f64).to_le_bytes())?;
+            for value in batch {
+                out.write_all(&value.to_le_bytes())?
+            }
+        }
+        out.flush()
+    })
+}
+
+// Match daylight's highp grain() with single precision operations. Each
+// pair of stone courses shares a bed joint, with independent widths and
+// offsets above and below it. Brick courses have a regular English bond.
+fn grain(x: f32, y: f32) -> f32 {
+    let fract = |x: f32| x - x.floor();
+    let a = fract(x * 0.1031);
+    let b = fract(y * 0.103);
+    let c = fract(x * 0.0973);
+    let dot = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+    fract(((a + dot) + (b + dot)) * (c + dot))
+}
+
+fn courses() -> io::Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for i in -512..1536 {
+        let pair = i as f32;
+        let row = |level: f32| [0.63 + 0.74 * grain(level, 4.), 0.74 * grain(level, 7.)];
+        let [a, b] = row(2. * pair);
+        let [c, d] = row(2. * pair + 1.);
+        for value in [grain(pair, 12.) - 0.5, a, b, 0., c, d, 0., 0.] {
+            out.write_all(&value.to_le_bytes())?;
+        }
+    }
+    // Rows 0..16 contain paired masonry courses. Rows 16..272
+    // contain all four corner heights in one RGBA32F texel per cell.
+    let mut apron = vec![0; 257 * 257 * 2];
+    io::stdin().read_exact(&mut apron)?;
+    for row in 0..256 {
+        for col in 0..256 {
+            for corner in [0, 1, 257, 258] {
+                let i = 2 * (row * 257 + col + corner);
+                let h = u16::from_le_bytes([apron[i], apron[i + 1]]);
+                out.write_all(&(f32::from(h) / 256. - 32.).to_le_bytes())?;
+            }
+        }
+    }
+    out.flush()
+}
+
+// A packet must retain whole render objects (including every child of
+// an LOD switch). Reorder indices in place at fixed survey grid lines.
+// Increasing the detail on one street then leaves unrelated branches alone.
+fn partition(
+    items: &[f64],
+    ids: &mut [u32],
+    limit: f64,
+    output: &mut impl Write,
+) -> io::Result<()> {
+    let mut low = [f64::INFINITY; 2];
+    let mut high = [f64::NEG_INFINITY; 2];
+    let mut bounds = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let mut size = 0.;
+    for &id in ids.iter() {
+        let i = id as usize * 4;
+        size += items[i + 3];
+        for k in 0..2 {
+            let x = items[i + k];
+            low[k] = low[k].min(x);
+            high[k] = high[k].max(x);
+            bounds[k] = bounds[k].min(x - items[i + 2]);
+            bounds[k + 2] = bounds[k + 2].max(x + items[i + 2]);
+        }
+    }
+    if size > limit && ids.len() > 1 {
+        let axis = usize::from(high[1] - low[1] > high[0] - low[0]);
+        let span = high[axis] - low[axis];
+        let step = if span > 0. {
+            2f64.powi(span.log2().floor() as i32)
+        } else {
+            1.
+        };
+        let line = ((low[axis] / step).floor() + 1.) * step;
+        let mut cut = 0;
+        for j in 0..ids.len() {
+            if items[ids[j] as usize * 4 + axis] < line {
+                ids.swap(cut, j);
+                cut += 1;
+            }
+        }
+        if cut == 0 || cut == ids.len() {
+            cut = ids.len() / 2
+        }
+        let (a, b) = ids.split_at_mut(cut);
+        partition(items, a, limit, output)?;
+        return partition(items, b, limit, output);
+    }
+    output.write_all(&(ids.len() as u32).to_le_bytes())?;
+    for (i, v) in bounds.iter().enumerate() {
+        let edge = if i < 2 { v.floor() } else { v.ceil() };
+        output.write_all(&(edge as i32).to_le_bytes())?;
+    }
+    for id in ids {
+        output.write_all(&id.to_le_bytes())?
+    }
+    Ok(())
+}
+
+fn layout(mut records: &[f64]) -> io::Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    while !records.is_empty() {
+        let count = records[0] as u32;
+        let limit = records[1];
+        let (items, tail) = records[2..].split_at(count as usize * 4);
+        partition(items, &mut (0..count).collect::<Vec<_>>(), limit, &mut out)?;
+        records = tail;
+    }
+    out.flush()
+}

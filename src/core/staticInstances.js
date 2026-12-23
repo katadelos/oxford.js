@@ -1,14 +1,17 @@
+import {visibilityBuffer,identify} from './visibilityBuffer.js'
 import * as T from 'three'
+import {mobile} from './device.js'
 
 // A 16-bit visible instance index addresses four RGBA32F texels. Group
 // uploads into 64 KiB layers so a new street never rewrites a whole page.
+export const nativeBuildings=import.meta.webgpu&&new URLSearchParams(location.search).get('native')==='1'
 const layerSize=1024
 export const recordsPerPage=65536
 
 function createPage(id,lit){
   const layers=recordsPerPage/layerSize
   const texture=new T.DataArrayTexture(new Float32Array(16*recordsPerPage),256,16,layers)
-  const page={id,lit,texture,dirty:new Uint8Array(layers),
+  const page={id,lit,texture,features:nativeBuildings?null:new Uint32Array(recordsPerPage),dirty:new Uint8Array(layers),
     available:recordsPerPage,free:[{start:0,end:recordsPerPage}]}
   texture.type=T.FloatType
   texture.onUpdate=()=>{page.resident=true}
@@ -22,11 +25,13 @@ const declarations=`
   #define USE_INSTANCING
   #define USE_INSTANCING_COLOR
   uniform highp sampler2DArray staticRecords;
-  attribute float recordId;
+  attribute highp uint recordId; flat out float cachedLime;
 `
 const lookup=`
   void main() {
-    int slot=int(recordId);
+    int slot=int(recordId)&65535;
+    int finishCode=int(recordId>>16u);
+    cachedLime=float(finishCode>>6)*(1./1023.);
     ivec3 address=ivec3((slot&63)*4,(slot>>6)&15,slot>>10);
     vec4 a=texelFetch(staticRecords,address,0);
     vec4 b=texelFetch(staticRecords,address+ivec3(1,0,0),0);
@@ -39,9 +44,16 @@ const lookup=`
     #endif
 `
 
-function materialFor(source,page){
+// Plain joinery, opaque ranges and mixed batches share the record layout.
+// Restrict the shader only if every selected instance permits it.
+export const mixedRecords=3
+function materialFor(source,page,features){
   const material=source.clone()
   material.defines={...source.defines,STATIC_RECORDS:1}
+  material.defines.CACHED_FINISH=1
+  if(features<2)material.defines.OPAQUE_RECORDS=1
+  if(features===0)material.defines.PLAIN_RECORDS=1
+  if(features===2)material.defines.NO_STONE=1
   // Surface capture replaces the entire fragment shader. Supply the
   // colour varying there too, without asking for a vertex colour array.
   if(!source.vertexColors)material.defines.USE_COLOR=1
@@ -55,14 +67,15 @@ function materialFor(source,page){
     shader.vertexShader=(source.vertexColors?'':'#undef USE_COLOR\n')+declarations+shader.vertexShader
       .replace('attribute float fixture;','')
       .replace('void main() {',lookup)
+    if(visibilityBuffer)identify(shader,page)
   }
   return material
 }
 
 export function usesRecords(mesh){
   const {material}=mesh
-  return !!mesh.staticRuns&&mesh.userData.rigidBox&&!mesh.bindInstances&&
-    !material.transparent&&material.depthWrite&&material.defines.BOND===undefined&&
+  return !!mesh.staticRuns&&(nativeBuildings?!!mesh.orbitClusters:!!mesh.finishes)&&!!mesh.instanceColor&&mesh.userData.rigidBox&&!mesh.bindInstances&&
+    !material.transparent&&material.depthWrite&&(nativeBuildings||material.defines.BOND===undefined)&&
     !material.defines.AUDITORIUM&&!material.map
 }
 
@@ -70,13 +83,15 @@ export function usesRecords(mesh){
 // a district has reserved addresses. The sample has no backing page and
 // never joins a render list or holds on to the district's geometry.
 const samples=new WeakMap()
-export function recordSample(mesh){
+export function recordSample(mesh,features=mixedRecords){
   const {material}=mesh
   if(!usesRecords(mesh))return
-  let sample=samples.get(material)
+  let variants=samples.get(material)
+  if(!variants)samples.set(material,variants=[])
+  let sample=variants[features]
   if(!sample){
-    sample=new T.Mesh(new T.InstancedBufferGeometry(),materialFor(material,{texture:null}))
-    samples.set(material,sample)
+    sample=new T.Mesh(new T.InstancedBufferGeometry(),materialFor(material,{texture:null},features))
+    variants[features]=sample
     material.addEventListener('dispose',()=>sample.material.dispose())
   }
   return sample
@@ -88,19 +103,40 @@ function allocate(source,n,geometry){
   for(const [name,attr] of Object.entries(geometry.attributes)){
     if(name!=='fixture')shape.setAttribute(name,attr)
   }
-  const ids=new T.InstancedBufferAttribute(new Uint16Array(n),1).setUsage(T.DynamicDrawUsage)
+  const ids=new T.InstancedBufferAttribute(new Uint32Array(n),1).setUsage(T.DynamicDrawUsage)
   shape.setAttribute('recordId',ids)
-  const mesh=new T.Mesh(shape,materialFor(source.material,source.staticPage))
+  const page=source.staticPage
+  const variants=mobile||nativeBuildings?[materialFor(source.material,page,mixedRecords)]:
+    [0,1,2,mixedRecords].map(features=>materialFor(source.material,page,features))
+  const mesh=new T.Mesh(shape,variants.at(-1))
+  if(import.meta.webgpu)mesh.recordPage=page
   mesh.count=shape.instanceCount=0
-  return {mesh,shape,buffers:[ids],ids,dirty:n,end:0}
+  return {mesh,shape,buffers:[ids],ids,variants,features:page.features,dirty:n,end:0}
 }
 
-function dispose({mesh,shape}){
+// Only rescan a changed selection. Do not reorder coplanar instances
+// or split the draw to separate a single pane from the rest of a page.
+export function selectFinish({mesh,shape,ids,variants,features,end}){
+  if(variants.length>1&&features&&(end||shape.instanceCount!==mesh.count)){
+    let kind=0
+    const visible=ids.array
+    for(let i=0;i<mesh.count&&kind<mixedRecords;i++){
+      const code=visible[i]>>>16
+      // Two 3-bit face codes. Bit 2 denotes glass on either axis.
+      if(code&0b011011)kind|=1
+      if(code&0b100100)kind|=2
+    }
+    mesh.material=variants[kind]
+  }
+  shape.instanceCount=mesh.count
+}
+
+function dispose({shape,variants}){
   // The source owns the shared vertex and index buffers.
   shape.setIndex(null)
   for(const name in shape.attributes)if(name!=='recordId')shape.deleteAttribute(name)
   shape.dispose()
-  mesh.material.dispose()
+  for(const material of variants)material.dispose()
 }
 
 // Pack once during district installation, before a turn can expose
@@ -111,13 +147,27 @@ function pack(mesh,page,start,n){
   const data=page.texture.image.data
   const m=instanceMatrix.array,c=instanceColor.array,f=mesh.geometry.attributes.fixture?.array
   const scale=instanceColor.normalized?1/255:1
+  // Negative slots encode an authored surface rather than a face pair.
+  // Match the forward shader's glass and render material conventions.
+  const bond=mesh.material.defines.BOND??0
+  const authored= -1-(bond===-.25?4:bond===4?5.5:bond)
   const end=start+n
   for(let i=start*16,j=0,k=0;i<end*16;i+=16,j+=12,k+=3){
     data[i]=m[j];data[i+1]=m[j+1];data[i+2]=m[j+2];data[i+3]=m[j+9]
     data[i+4]=m[j+3];data[i+5]=m[j+4];data[i+6]=m[j+5];data[i+7]=m[j+10]
     data[i+8]=m[j+6];data[i+9]=m[j+7];data[i+10]=m[j+8];data[i+11]=m[j+11]
     data[i+12]=c[k]*scale;data[i+13]=c[k+1]*scale;data[i+14]=c[k+2]*scale
-    data[i+15]=f?f[k/3]:0
+    // Positive tags use the exact 24-bit integer range of f32. Explicit
+    // bonds retain their signed fractional code in the low four bits.
+    if(nativeBuildings){
+      const surface=mesh.surfaceBake?.[k/3]??0
+      data[i+15]=mesh.finishes?mesh.finishes[k/3]+surface*65536:authored-surface*16
+    }else data[i+15]=f?f[k/3]:0
+  }
+  if(page.features)for(let i=start;i<end;i++){
+    // WebGL reads the limestone weight and the original face pairs.
+    const code=mesh.finishes[i-start]
+    page.features[i]=i|(((code&56)===56?code&~63:code)<<16)
   }
   page.dirty.fill(1,Math.floor(start/layerSize),Math.ceil(end/layerSize))
 }
@@ -144,7 +194,7 @@ function upload(mesh,count=mesh.count,ahead=false){
 }
 
 export function staticInstances(){
-  const pages=new Set()
+  const pages=new Set(),freeIds=[]
   let serial=0
   // Reserve stable addresses while grouping streams. Only a visible
   // prefix needs GPU storage populated, one whole layer at a time.
@@ -161,7 +211,7 @@ export function staticInstances(){
       if(range){page=candidate;break}
     }
     if(!page){
-      page=createPage(++serial,lit)
+      page=createPage(freeIds.pop()??++serial,lit)
       range=page.free[0]
       pages.add(page)
     }
@@ -176,10 +226,12 @@ export function staticInstances(){
   }
   function release(mesh){
     const {staticPage:page,staticOffset:start,staticLength}=mesh
+    if(nativeBuildings)mesh.releaseClusters?.()
     mesh.staticPage=null
     page.available+=staticLength
     if(page.available===recordsPerPage){
       pages.delete(page)
+      freeIds.push(page.id)
       page.texture.dispose()
       // A cached render list can retain a material across mode changes.
       // No live instance can sample the retired page again.
@@ -202,6 +254,7 @@ export function staticInstances(){
   // Submit up to eight speculative layers (512 KiB) from one page per
   // spare frame. If it becomes visible first, upload() takes over.
   function preparePage(renderer){
+    if(nativeBuildings)return
     for(const page of pages){
       const {dirty,texture,resident}=page
       // Let the first real draw restore this whole page after context loss.

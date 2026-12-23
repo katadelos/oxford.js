@@ -1,6 +1,17 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 
+// Factor the per-pixel rotation out of the spiral. Each tap can issue
+// independently, with the same radii, winding and accumulation order.
+const taps=[]
+for(let i=0,x=1,y=0;i<16;i++){
+  const r=Math.sqrt((i+.5)/16)
+  taps.push(`total+=texture2DCompare(directionalShadowMap[0],p.xy+rotation*vec2(${(x*r).toFixed(10)},${(y*r).toFixed(10)}),p.z+s.shadowBias);`)
+  const next=-.73737*x-.67549*y
+  y=.67549*x-.73737*y
+  x=next
+}
+
 // Both shadow coordinates are orthographic. Fade across the perimeter and
 // depth limits, including the end of the volume at low solar elevations.
 const cascade=`
@@ -23,12 +34,9 @@ const cascade=`
       float radius=s.shadowRadius*(.74+1.9*smoothstep(.001,.055,gap));
       float angle=6.283*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
       vec2 dir=vec2(cos(angle),sin(angle))*texel*radius;
+      mat2 rotation=mat2(dir,vec2(-dir.y,dir.x));
       float total=0.;
-      for(int i=0;i<16;i++){
-        vec2 uv=p.xy+dir*sqrt((float(i)+.5)/16.);
-        total+=texture2DCompare(directionalShadowMap[0],uv,p.z+s.shadowBias);
-        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-      }
+      ${taps.join('\n      ')}
       return total/16.;
     }
     float sunlightAt(){
@@ -68,9 +76,13 @@ const cascade=`
   #endif
 `
 
-const lights=T.ShaderChunk.lights_fragment_begin.replace(/directLight.color \*= .*getShadow\( directionalShadowMap.*;/,`
+// The wide projection is a zero-intensity shadow camera. Only the
+// first directional light contributes to the material response.
+const lights=T.ShaderChunk.lights_fragment_begin
+  .replace('i < NUM_DIR_LIGHTS','i < 1')
+  .replace(/directLight.color \*= .*getShadow\( directionalShadowMap.*;/,`
   #if UNROLLED_LOOP_INDEX == 0
-    if(receiveShadow && dot(directLight.direction,geometryNormal)>0.)directLight.color*=sunlightAt();
+    if(receiveShadow && any(greaterThan(directLight.color,vec3(0.))) && dot(directLight.direction,geometryNormal)>0.)directLight.color*=sunlightAt();
   #endif
 `)
 

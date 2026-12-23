@@ -1,6 +1,12 @@
+import {compileAerial} from './aerial.js'
+import {finishes} from './finishes.js'
+import {grainPixels} from '../src/lighting/grain.js'
+import {visibility} from './visibility.js'
+import {aerialVertices,prepareRelief,buildingRelief,collectFrontages} from './relief.js'
 import * as T from 'three'
 import {architecture,gradeOxford} from '../src/city.js'
 import {workshop} from '../src/core/scene.js'
+import {taperSides,glazingGrid} from '../src/core/visible.js'
 import {compileRuns,profiled} from '../src/core/instanceRuns.js'
 import {captureCity} from '../src/core/cityState.js'
 import {mobile} from '../src/core/device.js'
@@ -12,6 +18,9 @@ import {lightPlan} from '../src/lighting/night.js'
 import {farmland} from '../src/landscape/fields.js'
 import {osneyWalk} from '../src/districts/west/osney.js'
 import {buildWindrush,freeYards} from '../src/districts/west.js'
+import {extent} from '../src/data/heights.js'
+import {bakeSurfaces} from './surfaces.js'
+import {bakeTransport} from './transport.js'
 import {surveyGrid} from '../src/landscape/terrain.js'
 import {captureGround} from '../src/landscape/ground.js'
 import {setts} from '../src/landscape/sett.js'
@@ -42,16 +51,17 @@ function emit(record,metadata){
 // Compress archives on the host while the next districts are assembled.
 // Bound outstanding uploads so a slow disk cannot retain the entire city.
 const pending=new Set()
-async function post(path,body){
-  const response=await fetch(path,{method:'POST',body})
+async function post(path,body,headers){
+  const response=await fetch(path,{method:'POST',body,headers})
   if(!response.ok)throw Error(path+' failed: '+response.status)
+  return response
 }
-async function write(name){
+async function write(name,info){
   const data=new Blob(packets)
   const size=decoded
   decoded=0
   packets.length=0
-  const task=post('/city/'+name+'.bin',data)
+  const task=post('/city/'+name+'.bin',data,info&&{'X-Tile':JSON.stringify(info)})
   pending.add(task)
   task.then(()=>pending.delete(task),()=>{})
   if(pending.size>=8)await Promise.race(pending)
@@ -79,7 +89,7 @@ function rectangles(key,rows,stride){
 
 // The valley is playable with its own terrain and atlas. Its plots and
 // door markers are also part of the full world, so record them only once.
-const fixtures=new Map()
+const fixtures=new Map(),programs=new Map()
 const lights=lightPlan((mesh,values)=>fixtures.set(mesh,values))
 const local=new T.Group(),windrush=workshop(local)
 // Snapshot the same initial relief used by local construction, before
@@ -103,7 +113,7 @@ let slabStart=0
 function capture(group,builder,western){
   // Both layouts use identical walking geometry. Only the mobile
   // compiler writes it, while both still collect lamps and detach herds.
-  const state=captureCity(builder,group,western)
+  const state=captureCity(builder,group,western,mobile?null:recordProgram)
   group.updateMatrixWorld(true)
   group.traverse(lights.collect)
   if(!mobile)return
@@ -164,14 +174,16 @@ async function terrain(){
 }
 
 const survey=mobile&&terrain()
+const lighting=mobile&&bakeTransport([local,group],post)
+const surfaceBake=bakeSurfaces([local,group],post)
 atlas(false)
 await write('atlas')
 
 // Always keep LOD switches and their children together. Partition on
 // measured world bounds, weighting dense streets by their instance data.
-const tiles=[]
+const tiles=[],families=[]
 function partition(root){
-  const streets=[],detail=[],skyline=[],wide=[],painted=new Map()
+  const streets=[],structure=new Map(),ornament=new Map(),detail=[],fine=[],skyline=[],wide=[],painted=new Map()
   function gather(o){
     if(o.userData.herd)for(const animal of o.userData.herd){
       const [x,z]=world(...animal)
@@ -196,6 +208,17 @@ function partition(root){
     const entry={o,x,z,r:bounds.radius,cost}
     const paint=o.material
     const local=paint?.defines?.LEADED_GLASS||paint?.map?.userData.local
+    // A swept roof or spire is part of the skyline even though it uses
+    // the same vertex format as the carvings. Keep all its long-range
+    // bands together spatially, including repeated turrets and supports.
+    const {relief,maxRange}=o.userData
+    if(relief&&!local&&!paint?.map&&maxRange>=800){
+      const cell=Math.round(x/64)+1024*Math.round(z/64)
+      let packet=structure.get(cell)
+      if(!packet)structure.set(cell,packet=[])
+      packet.push(entry)
+      return
+    }
     if(local||paint?.map?.image&&!paint.defines?.TREE&&!paint.defines?.MASONRY&&paint.map!==setts()){
       // Keep all users of the church glass and Minster limestone together.
       // Their tiles contain only the meshes using that exact texture, so
@@ -203,28 +226,22 @@ function partition(root){
       const cell=local?paint.map:Math.floor(x/180)+1024*Math.floor(z/180)
       if(!painted.has(cell))painted.set(cell,[])
       painted.get(cell).push(entry)
-    }else if(mobile&&!o.userData.field&&o.userData.levels?.[0]?.range>=1600)skyline.push(entry)
+    }else if(o.userData.relief&&o.userData.maxRange>0&&(mobile||o.userData.maxRange<=380)){
+      entry.cost+=o.geometry.attributes.position.count*36+o.geometry.index.array.byteLength
+      // Keep relief separate from shells. Group by reach so a distant
+      // cornice cannot pull in all the joinery along the same street.
+      const band=mobile?o.userData.maxRange:380
+      if(!ornament.has(band))ornament.set(band,[])
+      ornament.get(band).push(entry)
+    }else if(!o.userData.field&&o.userData.levels?.[0]?.range>=1600)skyline.push(entry)
+    else if(mobile&&o.userData.fittings&&o.userData.levels?.[0]?.range<=90)fine.push(entry)
     else if(o.userData.fittings||o.userData.sign)detail.push(entry)
     else if(entry.r>=110)wide.push(entry)
     else streets.push(entry)
   }
   gather(root)
   function split(items,limit,kind){
-    if(!items.length)return
-    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity,size=0
-    for(const item of items){
-      l=Math.min(l,item.x-item.r);r=Math.max(r,item.x+item.r)
-      t=Math.min(t,item.z-item.r);b=Math.max(b,item.z+item.r)
-      size+=item.cost
-    }
-    if(size>limit&&items.length>1){
-      const key=r-l>b-t?'x':'z'
-      items.sort((a,b)=>a[key]-b[key])
-      let i=0
-      while(size>0&&i<items.length-1)size-=2*items[i++].cost
-      split(items.slice(0,i),limit,kind)
-      split(items.slice(i),limit,kind)
-    }else tiles.push({root,items,kind,bounds:[Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)]})
+    if(items.length)families.push({root,items,limit,kind})
   }
   // A long field hedge must not pull entire adjoining streets into view.
   // The fine fittings disappear at 380 m or closer at ordinary zoom.
@@ -233,11 +250,47 @@ function partition(root){
   split(streets,mobile?850000:2100000)
   split(wide,1400000)
   split(detail,mobile?850000:1800000,'near')
+  split(fine,360000,'fine')
+  for(const items of ornament.values())split(items,mobile?1250000:2400000,'ornament')
   split(skyline,1100000,'skyline')
+  // A cell is published as a unit. Never split a roof from the masonry
+  // immediately below it to satisfy a per-packet byte target.
+  for(const items of structure.values())split(items,Infinity,'structure')
   for(const items of painted.values())split(items,Infinity)
 }
 partition(local)
 partition(group)
+async function layout(){
+  const input=new Float64Array(families.reduce((n,f)=>n+2+4*f.items.length,0))
+  let i=0
+  for(const {items,limit} of families){
+    input[i++]=items.length
+    input[i++]=limit
+    for(const {x,z,r,cost} of items){
+      input[i++]=x;input[i++]=z;input[i++]=r;input[i++]=cost
+    }
+  }
+  const reply=await post('/layout',input)
+  const output=new Int32Array(await reply.arrayBuffer())
+  i=0
+  for(const {root,kind,items} of families){
+    let remaining=items.length
+    while(remaining){
+      const count=output[i++]
+      if(!(count>0&&count<=remaining))throw Error('Invalid compiled packet size')
+      const bounds=Array.from(output.subarray(i,i+4))
+      i+=4
+      const selected=new Array(count)
+      for(let j=0;j<count;j++)selected[j]=items[output[i++]]
+      tiles.push({root,kind,items:selected,bounds})
+      remaining-=count
+    }
+  }
+  if(i!==output.length)throw Error('Unexpected packet layout')
+  families.length=0
+}
+await layout()
+const surfaces=await surfaceBake
 
 function paintRecord(m){
   const {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
@@ -274,8 +327,25 @@ function paintAsset(mesh){
   return aliases.get(m)
 }
 
+// A district can introduce a new shader long after the first frame.
+// Record the inputs that affect linking, without shipping any of its
+// vertices, texture pixels or per-instance values ahead of the street.
+function recordProgram(mesh){
+  const {material:m,geometry:g,userData:d}=mesh
+  if(!m.isMeshLambertMaterial)return
+  const {defines,side,vertexColors,transparent,alphaTest,flatShading,fog,toneMapped}=m
+  const paint={defines,side,vertexColors,transparent,alphaTest,flatShading,fog,toneMapped}
+  const fixture=fixtures.has(mesh)
+  const taper=!!taperSides(g)
+  const sample={paint,level:!!d.level,instanced:!!mesh.isInstancedMesh,coloured:!!mesh.instanceColor,
+    stream:!!d.levels,mapped:!!m.map,fixture,box:g.type==='BoxGeometry',glass:g.type==='WindowGlass',grid:!!glazingGrid(g),taper}
+  const key=JSON.stringify(sample)
+  if(!programs.has(key))programs.set(key,sample)
+}
+
 // Store repeated geometry, paints and textures in a shared dictionary.
 // Single-tile resources travel with the street which actually uses them.
+const relief=new WeakSet()
 const owners=new Map(),shared=new Set()
 for(const tile of tiles){
   function use(asset){
@@ -285,24 +355,31 @@ for(const tile of tiles){
   }
   for(const {o,animal} of tile.items)if(!animal)o.traverse(mesh=>{
     if(!mesh.isMesh)return
+    if(!mobile)recordProgram(mesh)
+    if(mesh.userData.relief)relief.add(mesh.geometry)
     use(mesh.geometry)
     use(mesh.userData.horizonShape)
     use(paintAsset(mesh))
     if(mesh.material.map?.image&&mesh.material.map!==setts())use(mesh.material.map)
   })
 }
+// One immutable dictionary per layout. Assign tile-local IDs after its
+// last entry without cloning every shared asset for every probe and pack.
 function catalogue(save){
-  let ids=new Map()
+  let shared,local=new Map(),base=0
   function id(item){
-    if(!ids.has(item)){
-      ids.set(item,ids.size)
-      save(item)
-    }
-    return ids.get(item)
+    const known=shared?.get(item)??local.get(item)
+    if(known!==undefined)return known
+    const key=base+local.size
+    local.set(item,key)
+    save(item)
+    return key
   }
   id.seal=()=>{
-    const common=ids
-    return ()=>{ids=new Map(common)}
+    shared=local
+    base=shared.size
+    local=new Map()
+    return ()=>local.clear()
   }
   return id
 }
@@ -316,6 +393,7 @@ function attribute(a,index=false){
   }
   return [store(data),a.itemSize,a.normalized]
 }
+let probing=false
 let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage()
 const geometry=catalogue(g=>{
   // The window workshop already describes every vertex in these profiles.
@@ -324,14 +402,20 @@ const geometry=catalogue(g=>{
     return
   }
   if(!g.boundingSphere)g.computeBoundingSphere()
+  const variants=!probing&&relief.has(g)?(g.userData.buildings?buildingRelief(g):prepareRelief(g)):null
+  const skyline=aerialVertices(g,variants)
   const attributes={}
   for(const [name,a] of Object.entries(g.attributes))attributes[name]=attribute(a)
-  shapes.push({type:g.type,attributes,index:g.index&&attribute(g.index,true),sphere:sphere(g.boundingSphere),
+  const levels=variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
+  shapes.push({type:g.type,levels,skyline,buildings:probing?g.userData.buildings:g.userData.ranges,attributes,index:g.index&&attribute(g.index,true),sphere:sphere(g.boundingSphere),
     parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})
 })
+const images=new WeakMap()
 const texture=catalogue(map=>{
   const {width,height,data}=map.image
-  const pixels=data??map.image.getContext('2d').getImageData(0,0,width,height).data
+  const pixels=data??images.get(map)??map.image.getContext('2d').getImageData(0,0,width,height).data
+  if(probing&&!data)images.set(map,pixels)
+  else images.delete(map)
   const {wrapS,wrapT,magFilter,minFilter,generateMipmaps,flipY,anisotropy,colorSpace,format,type}=map
   textures.push({width,height,data:store(new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength)),
     repeat:map.repeat.toArray(),offset:map.offset.toArray(),wrapS,wrapT,magFilter,minFilter,generateMipmaps,flipY,anisotropy,colorSpace,format,type})
@@ -373,11 +457,38 @@ function visit(o,parent,lod,branch=false){
   if(o.isMesh){
     node.geometry=geometry(o.geometry)
     node.material=material(paintAsset(o))
+    // A shared dictionary can change contents without changing the ids.
+    // Include inputs read by the offline visibility and frontage passes.
+    if(probing){
+      const {defines,transparent,alphaTest,map,depthWrite}=o.material
+      node.placement=[o.matrixWorld.elements,!!o.bindInstances,!!defines?.BOX,transparent,alphaTest,
+        !!map,depthWrite,o.geometry.type,sphere(o.geometry.boundingSphere)]
+    }
     if(o.isInstancedMesh){
       if(fixtures.has(o))node.fixtures=store(fixtures.get(o))
-      const runs=compileRuns(o)
-      if(runs)indices.push([node,runs])
-      batches.add(node,o)
+      if(surfaces.has(o))node.surface=store(surfaces.get(o))
+      if(probing){
+        const {count,instanceMatrix:m,instanceColor:c,geometry:g}=o
+        if(!g.boundingBox)g.computeBoundingBox()
+        node.source=[count,m.itemSize,c?.normalized,c?.array.constructor.name,sphere(o.boundingSphere),g.type,g.boundingBox,o.matrixWorld.elements,
+          store(m.array.subarray(0,count*m.itemSize)),c&&store(c.array.subarray(0,count*c.itemSize)),o.surfaceIds&&store(o.surfaceIds)]
+      }else{
+        const clusters=o.geometry.type==='BoxGeometry'&&o.instanceColor?[]:null
+        const runs=compileRuns(o,clusters)
+        if(runs){
+          const tags=finishes(o)
+          if(tags)node.finishes=store(tags)
+          // Explicit masonry has a compiler-assigned bond instead of
+          // per-face classifications. It shares the same spatial index.
+          if(clusters?.length&&(tags||o.material.defines?.BOND!==undefined)){
+            node.orbit=store(new Float32Array(clusters))
+            const aerial=compileAerial(o,clusters)
+            if(aerial)node.aerial=store(aerial)
+          }
+          indices.push([node,runs])
+        }
+        batches.add(node,o)
+      }
       instances+=o.count
     }
   }else if(!o.isGroup&&!o.isLOD)throw Error('Unsupported city object '+o.type)
@@ -396,10 +507,25 @@ for(const asset of shared){
   else material(asset)
 }
 flush()
+if(!mobile){
+  // Match the four heights of each survey cell, including the apron
+  // across terrain packet boundaries. The surface still uses the NE-SW cut.
+  const [west,north,step]=extent,{field,columns}=surveyGrid()
+  const apron=new Uint16Array(257*257)
+  for(let row=0;row<=256;row++){
+    const offset=((-512-north)/step+row)*columns+(-512-west)/step
+    apron.set(field.subarray(offset,offset+257),row*257)
+  }
+  const courses=await post('/courses',apron)
+  emit({courses:store(new Float32Array(await courses.arrayBuffer()))})
+}
+emit({mineral:store(grainPixels())})
+if(!mobile)emit({programs:[...programs.values()]})
 await write('shared')
 const reset=[geometry.seal(),material.seal(),texture.seal()]
 const manifest=[]
-for(const {root,items,bounds,kind} of tiles){
+function assemble({root,items}){
+  instances=0
   for(const clear of reset)clear()
   count=0
   const parents=new Map([[root,0]])
@@ -408,17 +534,62 @@ for(const {root,items,bounds,kind} of tiles){
     return parents.get(o)
   }
   const herds=new Map()
+  const frontages=probing?null:collectFrontages(items)
   for(const {o,animal} of items){
     if(animal){
       if(!herds.has(o))herds.set(o,[])
       herds.get(o).push(animal)
-    }else visit(o,branch(o.parent))
+    }else{
+      if(frontages?.has(o))o.userData.frontage=frontages.get(o)
+      visit(o,branch(o.parent))
+    }
   }
+  if(frontages)for(const proxy of frontages.proxies)visit(proxy,branch(proxy.parent))
   for(const [o,herd] of herds)nodes.push({parent:branch(o),type:'Group',flags:12,data:{herd}})
   if(nodes.length)flush()
-  const bytes=await write(manifest.length)
-  manifest.push({bounds,western:root===local,kind,bytes,nodes:count+herds.size})
+  return count+herds.size
 }
-await Promise.all([...pending,survey])
+
+// Fingerprint the actual uncompressed inputs, including local resource
+// numbering, parent transforms and per-instance data. Global survey and
+// shared dictionaries are emitted independently on every city change.
+async function fingerprint(tile){
+  probing=true
+  assemble(tile)
+  probing=false
+  // Digest the typed columns directly. Blob would snapshot every slice,
+  // then copy the entire packet back from browser storage for hashing.
+  let length=0
+  for(const part of packets)length+=part.byteLength
+  const data=new Uint8Array(length)
+  let offset=0
+  for(const part of packets){
+    data.set(new Uint8Array(part.buffer,part.byteOffset,part.byteLength),offset)
+    offset+=part.byteLength
+  }
+  packets.length=decoded=0
+  const digest=await crypto.subtle.digest('SHA-256',data)
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+}
+let population=0
+for(let first=0;first<tiles.length;first+=24){
+  const batch=tiles.slice(first,first+24)
+  const keys=await Promise.all(batch.map(async(tile,i)=>[first+i,await fingerprint(tile)]))
+  const cached=await (await post('/tiles',JSON.stringify(keys))).json()
+  if(!mobile)await visibility(batch.filter((_,i)=>!cached[i]),post)
+  for(const [i,tile] of batch.entries()){
+    const {bounds,kind,root}=tile
+    let info=cached[i]
+    if(!info){
+      const nodes=assemble(tile)
+      info={bytes:decoded,nodes,instances}
+      await write(first+i,info)
+    }
+    population+=info.instances
+    const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange)):kind==='fine'?90:undefined
+    manifest.push({bounds,western:root===local,kind,reach,bytes:info.bytes,nodes:info.nodes})
+  }
+}
+await Promise.all([...pending,survey,lighting])
 await post('/city/tiles.json',JSON.stringify(manifest))
-export const stats={tiles:tiles.length,instances}
+export const stats={tiles:tiles.length,instances:population}

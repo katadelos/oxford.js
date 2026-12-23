@@ -29,7 +29,9 @@ export function bucket(i,j,mask){
 
 export function rectangleAt(tables,x,z,clearance=0,sin,cos){
   for(let k=0;k<tables.length;k++){
-    const table=tables[k],{values,starts,items,size}=table
+    const table=tables[k]
+    if(x<table.west||x>table.east||z<table.north||z>table.south)continue
+    const {values,starts,items,size}=table
     const key=bucket(Math.floor(x/size),Math.floor(z/size),starts.length-2)
     for(let n=starts[key];n<starts[key+1];n++){
       const i=items[n],dx=x-values[i],dz=z-values[i+1],c=values[i+2],t=values[i+3]

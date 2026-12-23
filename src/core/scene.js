@@ -13,6 +13,9 @@ import {ground} from '../landscape/terrain.js'
 import * as T from 'three'
 // Store large forms first. Each distance band draws a shorter prefix of the
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
+// Keep explicit finishes across batches that share the same Lambert shader.
+// These IDs live only until the compiler packs the per-instance finish.
+const surfaceIds={paint:1,wood:2,iron:3,slate:4}
 const shapes=new Map(),palette=new Map()
 const ranges=[Infinity,6400,3200,1600,800,380,185,90,48,26]
 // Visibility streams and illuminated windows wrap a shared shape. Only
@@ -169,6 +172,9 @@ export class AffineInstances extends T.InstancedMesh{
 }
 
 export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,blocks=[],footprints=[]}={}){
+  // The hosted city can page the shortest bands separately. Keep the
+  // original fittings in the compiler even with compact affine storage.
+  const trim=compact&&!(import.meta.worldCompiler&&architecture)
   const Instances=mobile&&compact?AffineInstances:T.InstancedMesh
   let rigid
   function buildings(){
@@ -190,16 +196,17 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const bandIndex=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
       key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
     // Omit small ornaments, keeping the aircraft and lights intact.
-    if(compact&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
+    if(trim&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
     const role=color?.role
     const fabric=role&&role!=='slate'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
       ?wallFabric(role,!key.startsWith('box')):color?.fabric
-    const size=batchSize(key,bandIndex,fixed&&!fabric)
     const shimmer=color?.shimmer
+    const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
+    const size=fine?32:batchSize(key,bandIndex,fixed&&!fabric)
     // Fine workshop fittings can leave memory independently of the
     // silhouette, fixed lights, bird perches and aircraft collision hull.
     const fittings=architecture&&ranges[bandIndex]<800&&!fabric&&!source&&!shimmer
-    const id=key+(fittings?'/detail':fabric?'/'+fabric.id:shimmer?'shimmer':source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
+    const id=key+(fine?'/fine':'')+(fittings?'/detail':fabric?'/'+fabric.id:shimmer?'shimmer':source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
     let group=batches.get(id)
     if(!group){
       if(!shapes.has(key))shapes.set(key,geometry())
@@ -215,6 +222,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       page[j]=m[i];page[j+1]=m[i+1];page[j+2]=m[i+2]
     }
     c.toArray(page,start+12)
+    if(import.meta.worldCompiler&&role&&surfaceIds[role]&&key.startsWith('box')){
+      const ids=page.surfaceIds??=new Uint8Array(capacity)
+      ids[slot]=surfaceIds[role]
+    }
     const band=group.bands[bandIndex]??=[]
     band.push(used++)
     group.count++
@@ -222,7 +233,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Reject fine fittings by their unrotated dimensions before doing
     // any trigonometry. Retain lights and borderline sizes for detail().
-    if(compact&&!color?.gas&&!color?.display&&!color?.pendant&&!color?.ornament&&
+    if(trim&&!color?.gas&&!color?.display&&!color?.pendant&&!color?.ornament&&
       Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324)return
     if(!rx&&!rz){
       const c=Math.cos(ry),s=Math.sin(ry)
@@ -465,6 +476,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
           if(!band)continue
           for(const index of band){
             const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
+            if(import.meta.worldCompiler&&page.surfaceIds?.[index%capacity]){
+              const ids=mesh.surfaceIds??=new Uint8Array(count)
+              ids[offset]=page.surfaceIds[index%capacity]
+            }
             if(pots&&outlet(page[start+9],page[start+10]+page[start+4]/2,page[start+11]))
               (mesh.userData.flues??=[]).push(offset)
             // A full InstancedMesh already has (0,0,0,1) in its last row.

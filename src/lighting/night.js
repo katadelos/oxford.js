@@ -196,22 +196,68 @@ export function lightPlan(assign=attachFixtures){
     if(fixtures)assign(mesh,fixtures)
   }
   function lightMap(){
-    // Header and source records share one sampler to leave room for OS plates.
-    const rows=Math.ceil(size/1024),data=new Float32Array(rows*1024*4)
+    // Crowded streets pay for a second lookup only where it eliminates
+    // enough per-fragment light tests. Four child lists share the original
+    // order and cutoffs, including at the town boundary.
+    let total=size
+    const children=new Map()
+    for(const [key,cell] of lists){
+      const {lamps,panes}=cell
+      panes.sort((a,b)=>b[1]-a[1])
+      const cost=lamps.length+2*panes.length
+      if(mobile||cost<18)continue
+      const town=key>=cells*cells,width=town?townCells:cells
+      const i=town?key-cells*cells:key
+      const x=(i%width-width/2)*step+(town?townX:0)
+      const z=(Math.floor(i/width)-width/2)*step+(town?townZ:0)
+      const parts=[]
+      let words=0
+      for(let k=0;k<4;k++){
+        const half=step/4,cx=x+half*(1+2*(k%2)),cz=z+half*(1+2*(k>>1))
+        let ceiling=-Infinity
+        const lights=lamps.filter(([x,y,z])=>{
+          const dx=Math.max(0,Math.abs(cx-x)-half),dz=Math.max(0,Math.abs(cz-z)-half)
+          if(dx*dx+dz*dz>11.01**2)return false
+          ceiling=Math.max(ceiling,y+11)
+          return true
+        })
+        const windows=panes.filter(([x,y,z,,u,v,w])=>{
+          const dx=cx-x,dz=cz-z,extent=half*(Math.abs(u)+Math.abs(v))
+          const across=Math.max(0,Math.abs(dx*u+dz*v)-extent-w)
+          const depth=Math.max(0,Math.abs(dz*u-dx*v)-extent)
+          if(across*across+depth*depth>5.91**2)return false
+          ceiling=Math.max(ceiling,y)
+          return true
+        })
+        words+=lights.length+2*windows.length
+        parts.push({lamps:lights,panes:windows,ceiling})
+      }
+      if(words>cost*2.8)continue
+      children.set(key,parts)
+      total+=4+words-cost
+    }
+    const data=new Float32Array(Math.ceil(total/1024)*4096)
     let offset=headers
-    // Lamps need one texel each. Keep the two-texel windows together,
-    // highest first, so the shader can stop at the first sill below it.
-    for(const [key,{lamps,panes,ceiling}] of lists){
+    function write(key,{lamps,panes,ceiling}){
+      if(!lamps.length&&!panes.length)return
       data[key*4]=offset
       for(const light of lamps)data.set(light,offset++*4)
       data[key*4+1]=offset
       data[key*4+2]=ceiling
-      panes.sort((a,b)=>b[1]-a[1])
       for(const pane of panes){
         data.set(pane,offset*4)
         offset+=2
       }
       data[key*4+3]=offset
+    }
+    for(const [key,cell] of lists){
+      const parts=children.get(key)
+      if(!parts){write(key,cell);continue}
+      const start=offset
+      data[key*4+2]=cell.ceiling
+      data[key*4+3]=-start
+      offset+=4
+      for(let i=0;i<4;i++)write(start+i,parts[i])
     }
     return data
   }
@@ -322,6 +368,12 @@ export const lightingShader=`
     if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(width))))return vec3(0.);
     vec4 header=recordAt((detached?${cells*cells}:0)+cell.y*width+cell.x);
     if(header.w==0.||p.y>=header.z)return vec3(0.);
+    ${mobile?'':`
+    if(header.w<0.){
+      ivec2 child=min(ivec2(fract(local/${step}.)*2.),ivec2(1));
+      header=recordAt(int(-header.w)+child.y*2+child.x);
+      if(header.w==0.||p.y>=header.z)return vec3(0.);
+    }`}
     ivec3 list=ivec3(header.xyw);
     float light=0.,shine=0.;
     vec3 colour=vec3(0.);

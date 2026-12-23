@@ -81,7 +81,8 @@ export function wallDeposits(air,renderer){
     for(const parts of cache.values())for(const part of parts)paint(part,x0,z0,x1,z1,ox,oz)
     box.min.set(dx?x:0,0,dz?z:0)
     box.max.set(box.min.x+w,rows,box.min.z+d)
-    renderer.copyTextureToTexture(staging,texture,box,box.min)
+    if(texture.userData.writeStrip)texture.userData.writeStrip(box)
+    else renderer.copyTextureToTexture(staging,texture,box,box.min)
   }
   function update(eye,nearby){
     // Shelter fades out by 19 m. Leave a guard for the widest tap
@@ -109,7 +110,7 @@ export function wallDeposits(air,renderer){
       // Shift by whole periods only, keeping the original texel origin.
       base.x+=Math.floor((x-span/2-base.x)/span)*span
       base.z+=Math.floor((z-span/2-base.z)/span)*span
-      renderer.state.activeTexture(renderer.getContext().TEXTURE0)
+      if(!texture.userData.writeStrip)renderer.state.activeTexture(renderer.getContext().TEXTURE0)
       if(sx)strip(sx,0)
       if(sz)strip(0,sz)
       return
@@ -132,7 +133,10 @@ export const wallVertex=`
     vWall=0.;
     #ifdef BOND
       vWall=float(BOND);
-    #elif defined(USE_INSTANCING_COLOR)
+    #elif defined(CACHED_FINISH)
+      int kind=(finishCode>>(abs(objectNormal.x)>.5?0:3))&7;
+      if(abs(objectNormal.y)<.1)vWall=kind==4?-.25:kind==3?3.75:float(kind);
+    #elif defined(USE_INSTANCING_COLOR) && !defined(PLAIN_RECORDS)
       vec3 tint=instanceColor;
       float spanX=length(abs(objectNormal.x)>.5?basis[2]:basis[0]);
       if(spanX>=.256&&abs(basis[1].y)>=.256&&abs(objectNormal.y)<.1){
@@ -173,6 +177,8 @@ export const wallSurface=`
 export const wallFinish=`
   #ifdef RESOLVE
     float fabric=colour.a-1.;
+  #elif defined(PLAIN_RECORDS)
+    const float fabric=0.;
   #elif defined(BOND)
     // A whole draw shares the specified finish. Keep it constant so
     // the forward shader can discard the other masonry calculations.
@@ -182,7 +188,9 @@ export const wallFinish=`
   #endif
   bool masonry=false;
   #if defined(RESOLVE) || defined(BOX)
+    #ifndef NO_STONE
     masonry=fabric>.5&&face.y<.23&&survey.y>-.1;
+    #endif
     if(masonry){
       bool clay=fabric>1.5&&fabric<2.5;
       bool rubble=fabric>2.5&&fabric<3.5;
@@ -280,6 +288,18 @@ export const wallFinish=`
         vec2 uv=uvM+(rubble?.028:clay?.004:.006)*vec2(bed.r,bed.g)+.003*rock.rg;
         float course=uv.y/scale.y;
         float pairY=floor(course*.5);
+        ${import.meta.prebuilt&&!mobile?`
+        int row=int(pairY)+512;
+        ivec2 address=ivec2(2*(row&127),row>>7);
+        vec4 lower=texelFetch(courses,address,0);
+        float splitY=clay?1.:1.+(rubble?.75:.32)*lower.x;
+        float secondY=step(splitY,course-2.*pairY);
+        float level=2.*pairY+secondY;
+        vec2 bond=secondY==0.?lower.yz:texelFetch(courses,address+ivec2(1,0),0).xy;
+        if(clay&&secondY>.5)scale.x*=.5;
+        if(rubble)scale.x*=bond.x;
+        uv.x+=clay?.058*secondY:scale.x*(.63*secondY+bond.y);
+        `:`
         float splitY=clay?1.:1.+(rubble?.75:.32)*(grain(vec2(pairY,12.))-.5);
         float secondY=step(splitY,course-2.*pairY);
         float level=2.*pairY+secondY;
@@ -287,6 +307,7 @@ export const wallFinish=`
         if(clay&&header>.5)scale.x*=.5;
         if(rubble)scale.x*=.63+.74*grain(vec2(level,4.));
         uv.x+=clay?.058*header:scale.x*(.63*header+.74*grain(vec2(level,7.)));
+        `}
         float pairX=floor(.5*uv.x/scale.x);
         float splitX=clay?1.:1.+(rubble?1.21:.86)*(grain(vec2(pairX,level)+.31)-.5);
         float secondX=step(splitX,uv.x/scale.x-2.*pairX);

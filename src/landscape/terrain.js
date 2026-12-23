@@ -241,6 +241,22 @@ export const terrainShader=`
     return (f.x+f.y-1.)*sampleGround(cell+ivec2(1),corner)+(1.-f.y)*ne+(1.-f.x)*sw;
   }
 `
+// Use precisely the same absolute grid coordinates as heightAt so
+// sub-millimetre weathering thresholds agree at both ends of a tile.
+export const surfaceHeight=`
+  float surfaceHeight(vec2 p){
+    vec2 q=(p-vec2(${west}.,${north}.))/${step}.;
+    ivec2 cell=ivec2(q);
+    ivec2 local=cell-ivec2(${(-512-west)/step},${(-512-north)/step});
+    if(all(lessThan(uvec2(local),uvec2(256)))){
+      vec4 h=texelFetch(courses,local+ivec2(0,16),0);
+      vec2 f=q-vec2(cell);
+      if(f.x+f.y<=1.)return (1.-f.x-f.y)*h.r+f.x*h.g+f.y*h.b;
+      return (f.x+f.y-1.)*h.a+(1.-f.y)*h.g+(1.-f.x)*h.b;
+    }
+    return heightAt(p);
+  }
+`
 export function surveyPoint(x,z){return [x,z,heightAt(x,z)]}
 
 // The survey has a regular grid except along its outer valley strips.

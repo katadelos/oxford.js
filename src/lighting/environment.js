@@ -1,3 +1,4 @@
+import {developerTools} from './developer.js'
 import {thunderstorm} from './storm.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
@@ -15,6 +16,9 @@ const times={
   Twilight:  {bearing:306,altitude:-5, tint:0xff9670, power:0,   sky:0x91b4fc, bounce:0xb29297, fill:.81, top:0x203761, rim:0x96849b},
   Night:     {bearing:142,altitude:34, tint:0xadcaff, power:.31, sky:0x849fdc, bounce:0x615775, fill:.32, top:0x060e22, rim:0x29354b}
 }
+for(const light of Object.values(times)){
+  for(const key of ['tint','sky','bounce','top','rim'])light[key]=new T.Color(light[key])
+}
 const skies={
   Clear:    {cloud:.04,haze:.07,density:.00021,beam:1,  grey:0,  fill:1},
   Scattered:{cloud:.46,haze:.14,density:.00032,beam:.94,grey:.10,fill:1.14},
@@ -25,7 +29,7 @@ const skies={
   Snow:     {cloud:1,  haze:.81,density:.0032, beam:.07,grey:.94,fill:1.42}
 }
 
-export function environment(scene,renderer){
+export function environment(scene,renderer,city){
   const dome=new T.HemisphereLight(),sun=new T.DirectionalLight()
   sun.castShadow=true
   // A second, unlit directional source supplies a wide shadow projection.
@@ -49,6 +53,7 @@ export function environment(scene,renderer){
       sun.shadow.map=null
       sun.shadow.mapSize.set(size,size)
     }
+    forgetTown()
     if(!town){
       wide.shadow.map?.dispose()
       wide.shadow.map=null
@@ -94,10 +99,113 @@ export function environment(scene,renderer){
     }
     return sides[face]
   }
+  // Retain just the detailed town projection while zoomed out. Wider
+  // levels share one scratch target. Keep the retained projection in
+  // the caster list so arrivals patch it and evictions invalidate it.
+  let retained,deferredTown=false
+  function forgetTown(){
+    if(!retained)return
+    projections.pop()
+    retained.shadow.map?.dispose()
+    retained=null
+  }
+  function projectTown(radius,x,y,z,reset){
+    if(!city&&!reset&&radius!==wide.shadow.camera.right){
+      if(retained&&radius===townRadius){
+        const {shadow,centre,position}=retained
+        if(!shadow.needsUpdate&&Math.hypot(x-centre.x,z-centre.z)<=radius*.32){
+          projections.pop()
+          retained=null
+          wide.shadow.map?.dispose()
+          wide.shadow=shadow
+          wide.target.position.copy(centre)
+          wide.position.copy(position)
+          wide.target.updateMatrixWorld()
+          wide.updateMatrixWorld()
+          return
+        }
+        forgetTown()
+      }else if(wide.shadow.camera.right===townRadius&&wide.shadow.map&&!wide.shadow.needsUpdate){
+        retained={visible:true,shadow:wide.shadow,centre:wide.target.position.clone(),position:wide.position.clone()}
+        projections.push(retained)
+        wide.shadow=wide.shadow.clone()
+        wide.shadow.autoUpdate=false
+      }
+    }
+    project(wide,radius,x,y,z)
+  }
+  // Installation can complete several districts between two colour
+  // frames. Keep only the caster choices made by detail.extend, which
+  // restores the ordinary instance counts and geometry before returning.
+  // The meshes own their GPU bindings, so replay them by identity.
+  const arrivals=city&&new Map()
+  function queueCasters(root){
+    const entries=[]
+    function collect(mesh){
+      if(mesh.isMesh&&mesh.castShadow&&mesh.material.visible)
+        entries.push({mesh,geometry:mesh.geometry,count:mesh.count})
+    }
+    for(const child of root.children)child.traverseVisible(collect)
+    arrivals.set(root,entries)
+  }
+  // A projection can reject a whole arrival, for example a fine-detail
+  // district beyond the current caster band. Its eviction cannot reveal
+  // anything until a full cast has had a chance to include it.
+  const patches=city&&projections.map(light=>({light,scene:new T.Scene(),omitted:null}))
+  function flushCasters(){
+    let active=false
+    for(const pass of patches){
+      const {visible,shadow}=pass.light
+      if(shadow.needsUpdate)pass.omitted=null
+      if(!arrivals.size)continue
+      pass.volume=visible&&!shadow.needsUpdate&&city.hasDepth(shadow)&&shadow.getFrustum()
+      if(pass.volume)active=true
+    }
+    if(!arrivals.size)return
+    try{
+      for(const [root,entries] of arrivals){
+        if(!root.visible)continue
+        arrivals.delete(root)
+        if(!active)continue
+        for(const pass of patches)pass.start=pass.scene.children.length
+        for(const entry of entries){
+          const {mesh,geometry,count}=entry
+          entry.geometry=mesh.geometry
+          entry.children=mesh.children
+          entry.count=mesh.count
+          entry.visible=mesh.visible
+          originals.push(entry)
+          mesh.geometry=geometry
+          if(mesh.isInstancedMesh)mesh.count=count
+          mesh.visible=true
+          mesh.children=empty
+          for(const {volume,scene} of patches){
+            if(!volume||mesh.frustumCulled&&!volume.intersectsObject(mesh))continue
+            scene.children.push(mesh)
+          }
+        }
+        for(const pass of patches)if(pass.volume&&pass.start===pass.scene.children.length){
+          pass.omitted??=new WeakSet()
+          pass.omitted.add(root)
+        }
+      }
+      for(const {scene,light} of patches)if(scene.children.length)city.extendDepth(scene,light.shadow)
+    }finally{
+      for(const {mesh,geometry,children,count,visible} of originals){
+        mesh.geometry=geometry
+        mesh.children=children
+        if(mesh.isInstancedMesh)mesh.count=count
+        mesh.visible=visible
+      }
+      originals.length=0
+      for(const pass of patches)pass.scene.children.length=0
+    }
+  }
   function addCasters(root){
+    if(city)return queueCasters(root)
     if(dirty||!sun.castShadow||renderer.shadowMap.needsUpdate)return
     for(const {visible,shadow} of projections){
-      if(!visible||!shadow.map||shadow.needsUpdate)continue
+      if(!visible||shadow.needsUpdate||!shadow.map)continue
       const volume=shadow.getFrustum()
       function collect(mesh){
         if(!mesh.isMesh||!mesh.castShadow||!mesh.material.visible)return
@@ -136,11 +244,16 @@ export function environment(scene,renderer){
       }
     }
   }
-  function removeCasters(nodes){
+  function removeCasters(nodes,root){
+    // An arrival can leave again before its first frame. It has never
+    // written depth and must not force a redraw or retain freed buffers.
+    if(city&&arrivals.delete(root))return
     // Depth can only be added incrementally. An eviction inside a cached
     // projection must reveal the surfaces behind the retiring district.
-    for(const {visible,shadow} of projections){
-      if(!visible||!shadow.map||shadow.needsUpdate)continue
+    for(let i=0;i<projections.length;i++){
+      const {visible,shadow}=projections[i]
+      if(!visible||shadow.needsUpdate||!(city?city.hasDepth(shadow):shadow.map))continue
+      if(city&&patches[i].omitted?.has(root))continue
       const volume=shadow.getFrustum()
       for(const mesh of nodes)if(mesh.isMesh&&mesh.castShadow&&
           (!mesh.frustumCulled||volume.intersectsObject(mesh))){
@@ -155,7 +268,7 @@ export function environment(scene,renderer){
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const uniforms={
-    daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
+    cycling:{value:false},daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     skyDirection:{value:new T.Vector3()},sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
@@ -184,64 +297,78 @@ export function environment(scene,renderer){
   // The camera may still be inside the cached shadow projection after
   // a restore, but the depth used by sunlight and snow shelter is gone.
   renderer.domElement.addEventListener('webglcontextrestored',()=>{dirty=true})
+  const clouds=new T.Color(0xe7f0ff),diffuse=new T.Color(0xe4eefb),stone=new T.Color(0xa6a098)
+  const cloudsTop=new T.Color(0x586574),cloudsRim=new T.Color(0xa5b2bb),powder=new T.Color(0xe0eaff)
+  const shade=new T.Color(),overhead=new T.Vector3(0,1,0),projected=new T.Vector3()
+  // Do not re-submit the entire city for every tick of an accelerated day.
+  // Track the sky continuously and coalesce shadow moves during playback.
+  let sinceShadow=0
+  const developer=developerTools(times,skies,[time,weather,lights],change)
   function change(){
-    const light=times[time.value],sky=skies[weather.value]
-    const {grey,beam}=sky
     const electric=weather.value==='Thunderstorm'
-    const wet=electric||weather.value==='Rain',snow=weather.value==='Snow'
-    const late=time.value==='Twilight',night=time.value==='Night'
+    const night=time.value==='Night',late=time.value==='Twilight'
     if(!night)lights.checked=false
-    uniforms.daypart.value=time.value
-    uniforms.storm.value=Number(electric)
-    rain.geometry.instanceCount=electric?14500:9000
-    storm?.reset()
-    const aurora=lights.checked&&!electric
-    density=sky.density*(night?1.55:1)
+    apply({
+      light:times[time.value],sky:skies[weather.value],period:time.value,
+      storm:Number(electric),wet:Number(electric||weather.value==='Rain'),snow:Number(weather.value==='Snow'),
+      late:Number(late),night:Number(night),dusk:late||night?1:time.value==='Sunset'?.28:0,
+      mist:Number(weather.value==='Mist'),aurora:lights.checked&&!electric
+    })
+    dirty=true
+  }
+  function apply({light,sky,period,storm:electric,wet,snow,night,late,dusk,mist,aurora=false,playing=false}){
+    const {grey,beam}=sky
+    uniforms.cycling.value=playing
+    uniforms.daypart.value=period
+    if(!!uniforms.storm.value!==!!electric)storm?.reset()
+    uniforms.storm.value=electric
+    rain.geometry.instanceCount=Math.round(wet*9000+electric*5500)
+    density=sky.density*(1+.55*night)
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
-    sun.color.setHex(light.tint).lerp(new T.Color(0xe7f0ff),grey)
+    sun.color.copy(light.tint).lerp(clouds,grey)
     sun.intensity=light.power*beam
     sun.shadow.radius=1.65+grey*2.6
-    dome.color.setHex(light.sky).lerp(new T.Color(0xe4eefb),grey)
-    dome.groundColor.setHex(light.bounce).lerp(new T.Color(0xa6a098),grey)
-    dome.intensity=light.fill*sky.fill*(late?1-grey*.52:1)
-    top.setHex(light.top).lerp(new T.Color(wet?0x586574:0x8193a5),grey)
-    rim.setHex(light.rim).lerp(new T.Color(wet?0xa5b2bb:0xd4dce0),grey)
-    if(weather.value==='Mist')top.lerp(rim,.64)
-    if(late){top.multiplyScalar(1-grey*.88);rim.multiplyScalar(1-grey*.77)}
+    dome.color.copy(light.sky).lerp(diffuse,grey*(1-night))
+    dome.groundColor.copy(light.bounce).lerp(stone,grey*(1-night))
+    dome.intensity=light.fill*T.MathUtils.lerp(sky.fill*(1-late*grey*.52),T.MathUtils.lerp(1+grey*.23,.74,snow),night)
+    top.copy(light.top).lerp(shade.setHex(0x8193a5).lerp(cloudsTop,wet),grey)
+    rim.copy(light.rim).lerp(shade.setHex(0xd4dce0).lerp(cloudsRim,wet),grey)
+    if(mist)top.lerp(rim,mist*.64)
+    top.multiplyScalar(1-late*grey*.88)
+    rim.multiplyScalar(1-late*grey*.77)
     if(night){
-      // The same directional source casts the moon shadows.
-      // Snow already reflects the lamps. Keep the unlit sky and fog dark.
-      top.setHex(light.top).lerp(new T.Color(0x192031),snow?0:grey)
-      rim.setHex(light.rim).lerp(new T.Color(0x37394a),snow?0:grey)
-      dome.color.setHex(light.sky)
-      dome.groundColor.setHex(light.bounce)
-      dome.intensity=light.fill*(snow?.74:1+grey*.23)
+      const veil=grey*(1-snow)
+      top.lerp(shade.setHex(0x192031).lerp(light.top,1-veil),night)
+      rim.lerp(shade.setHex(0x37394a).lerp(light.rim,1-veil),night)
     }
     if(electric){
-      top.multiplyScalar(.29)
-      rim.multiplyScalar(.43)
-      dome.color.lerp(new T.Color(0xa2b5d6),.46)
-      if(night)dome.intensity*=.7
+      top.multiplyScalar(1-.71*electric)
+      rim.multiplyScalar(1-.57*electric)
+      dome.color.lerp(shade.setHex(0xa2b5d6),.46*electric)
+      dome.intensity*=1-.3*night*electric
     }
     // The overhead precipitation map must not move the sun in the sky.
     uniforms.skyDirection.value.copy(dir)
     if(wet||snow){
-      dir.set(0,1,0)
-      if(snow&&!night)dome.groundColor.copy(dome.color).lerp(new T.Color(0xe0eaff),.32)
+      dir.copy(overhead)
+      if(snow)dome.groundColor.lerp(shade.copy(dome.color).lerp(powder,.32),snow*(1-night))
     }
     // Break up a closed deck without changing precipitation or the
     // overhead depth map used for snow shelter. Keep mist near the ground.
     if(aurora){
       if(snow)density=.0012
       rim.setHex(0x203547)
-      dome.color.lerp(new T.Color(0x59f4bd),.32)
-      dome.groundColor.lerp(new T.Color(0x699caa),snow?.45:.15)
+      dome.color.lerp(shade.setHex(0x59f4bd),.32)
+      dome.groundColor.lerp(shade.setHex(0x699caa),snow?.45:.15)
       dome.intensity*=snow?1.28:1.1
     }
     uniforms.aurora.value=Number(aurora)
-    uniforms.snow.value=Number(snow)
-    for(const material of uniforms.snow.deciduous)material.visible=!snow
-    uniforms.night.value=Number(night)
+    if(!!uniforms.snow.value!==!!snow){
+      for(const material of uniforms.snow.deciduous)material.visible=!snow
+      dirty=true
+    }
+    uniforms.snow.value=snow
+    uniforms.night.value=night
     uniforms.skyLight.value.copy(rim).lerp(top,.46)
     fill=dome.intensity
     restingRim.copy(rim)
@@ -249,12 +376,19 @@ export function environment(scene,renderer){
     uniforms.sunlight.value=sun.intensity/3
     uniforms.cloud.value=aurora?Math.min(sky.cloud,snow?.32:.51):sky.cloud
     uniforms.haze.value=aurora?sky.haze*(snow?.35:.63):sky.haze
-    uniforms.wetness.value=Number(wet)
-    uniforms.dusk.value=late||night ? 1 : time.value==='Sunset' ? .28 : 0
-    dirty=true
+    uniforms.wetness.value=wet
+    uniforms.dusk.value=dusk
   }
   change()
-  function update(dt,x,height,z,distance,camera,street){
+  function update(dt,x,height,z,distance,camera,street,landing){
+    const next=developer?.(dt)
+    sinceShadow+=dt
+    if(next){
+      const shelter=!!(uniforms.wetness.value||uniforms.snow.value)
+      apply(next)
+      const delta=projected.distanceToSquared(dir)
+      if(shelter!==!!(next.wet||next.snow)||(!next.playing?delta>0:sinceShadow>=.16&&delta>1e-6))dirty=true
+    }
     const fast=uniforms.fast.value
     uniforms.windTime.value+=Math.min(.05,dt)
     if(uniforms.storm.value){
@@ -265,7 +399,7 @@ export function environment(scene,renderer){
       rim.copy(restingRim).lerp(glow,.24*pulse)
       uniforms.skyLight.value.copy(restingSky).lerp(glow,.61*pulse)
     }
-    if(uniforms.aurora.value&&sun.castShadow){
+    if(!city&&uniforms.aurora.value&&sun.castShadow){
       panorama??=auroraPanorama(renderer,uniforms)
       panorama()
     }
@@ -278,7 +412,8 @@ export function environment(scene,renderer){
     }
     if(flakes){
       flakes.visible=!!uniforms.snow.value&&sun.castShadow
-      flakes.geometry.setDrawRange(0,fast?(mobile?5000:10000):Infinity)
+      const count=fast?(mobile?5000:10000):flakes.geometry.attributes.position.count
+      flakes.geometry.setDrawRange(0,Math.round(uniforms.snow.value*count))
     }
     wide.visible=!!uniforms.detail.value&&sun.castShadow
     // Increase coverage in steps during an ascent, keeping both cached
@@ -286,13 +421,37 @@ export function environment(scene,renderer){
     const radius=wide.visible?Math.min(1800,Math.max(townRadius,2**Math.ceil(Math.log2(distance)))):0
     if(sun.castShadow){
       const reset=dirty||renderer.shadowMap.needsUpdate
-      const moveSun=reset||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>(fast?30:44)
+      if(reset){
+        projected.copy(dir)
+        sinceShadow=0
+      }
+      if(reset||retained&&Math.hypot(x-retained.centre.x,z-retained.centre.z)>townRadius*.32)forgetTown()
       // The wider projection has its own centre. Keep the street map
       // inside its unfaded core even at the limit of both travel margins.
-      const moveWide=wide.visible&&(reset||radius!==wide.shadow.camera.right||
-        Math.hypot(x-wide.target.position.x,z-wide.target.position.z)>radius*.32)
-      if(moveSun)project(sun,streetRadius,x,height,z)
-      if(moveWide)project(wide,radius,x,height,z)
+      // A descending orbit shifts from pivot to eye just before the
+      // wide projection often halves in size. Keep the larger map while
+      // it fully covers the new street, avoiding a second city-wide cast.
+      const margin=city&&landing&&radius>townRadius?
+        Math.max(radius*.32,radius*.76-streetRadius-60):radius*.32
+      const centre=wide.target.position
+      const shift=Math.hypot(x-centre.x,z-centre.z)
+      const resize=radius!==wide.shadow.camera.right
+      const moveWide=wide.visible&&(reset||resize||shift>margin)
+      // During a committed descent put the street map at the eye a
+      // few frames before the district map follows. Keep its casters
+      // inside the projection actually used for this frame.
+      const lead=city&&landing&&wide.visible&&!moveWide&&
+        Math.hypot(landing.x-centre.x,landing.z-centre.z)+streetRadius+60<radius*.76
+      const sx=lead?landing.x:x,sz=lead?landing.z:z
+      const moveSun=reset||Math.hypot(sx-sun.target.position.x,sz-sun.target.position.z)>(fast?30:44)
+      if(moveSun)project(sun,streetRadius,sx,lead?camera.position.y-landing.y:height,sz)
+      // Stagger simultaneous translations by one frame only while the
+      // cached district still covers the street. Never delay an eviction,
+      // a resized projection, a light change or a jump outside that core.
+      deferredTown=city&&moveWide&&moveSun&&!deferredTown&&!reset&&!resize&&
+        !wide.shadow.needsUpdate&&shift+streetRadius+60<radius*.76
+      if(moveWide&&!deferredTown)projectTown(radius,x,height,z,reset)
+      if(city)flushCasters()
       renderer.shadowMap.needsUpdate=sun.shadow.needsUpdate||wide.visible&&wide.shadow.needsUpdate
       dirty=false
     }

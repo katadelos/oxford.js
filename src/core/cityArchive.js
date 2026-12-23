@@ -26,6 +26,29 @@ function paint({type,color,emissive,specular,map,...properties},textures){
   return m
 }
 
+// These stand-ins only reach renderer.compile. The normal lighting and
+// stream selectors choose their shaders just as they do on a live tile.
+function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box,glass,grid,taper}){
+  const material=Object.assign(new T.MeshLambertMaterial(),paint)
+  if(mapped)material.map=new T.Texture()
+  const shape=taper?new T.CylinderGeometry(1,1,1,3):new T.BufferGeometry()
+  if(box)shape.type='BoxGeometry'
+  if(glass){
+    shape.type='WindowGlass'
+    shape.userData.joinery={kind:grid?'square':'plain'}
+  }
+  const mesh=instanced?new T.InstancedMesh(shape,material,0):new T.Mesh(shape,material)
+  if(coloured)mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(0),3)
+  if(fixture)attachFixtures(mesh,new Float32Array(0))
+  mesh.userData.level=level
+  if(stream)mesh.userData.levels=[]
+  if(stream&&box&&coloured&&level){
+    mesh.staticRuns=new Uint8Array(0)
+    mesh.finishes=new Uint16Array(0)
+  }
+  return mesh
+}
+
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
 export function cityArchive(url,download){
@@ -63,7 +86,10 @@ export function cityArchive(url,download){
     while((page=yield* read())){
       const {record:r,view}=page
       if(shared&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
-      if(r.ground)restoreGround(r.ground,view)
+      if(r.courses)resources.courses=view(r.courses)
+      else if(r.mineral)resources.mineral=view(r.mineral)
+      else if(r.programs)resources.programs=r.programs.map(programSample)
+      else if(r.ground)restoreGround(r.ground,view)
       else if(r.rectangles){
         if(r.key==='flags')(plots.index.survey??=[]).push(page.grid)
         else state[r.key]=page.grid
@@ -112,10 +138,34 @@ export function cityArchive(url,download){
           shape.boundingSphere=sphere(g.sphere)
           for(const [name,a] of Object.entries(g.attributes))shape.setAttribute(name,attribute(a))
           if(g.index)shape.setIndex(attribute(g.index))
+          if(g.levels?.length){
+            shape.buildings=g.buildings
+            shape.reliefLevels=[]
+            let skyline
+            if(g.skyline){
+              skyline={}
+              for(const [name,a] of Object.entries(shape.attributes)){
+                const slice=a.array.subarray(0,g.skyline*a.itemSize)
+                skyline[name]=new T.BufferAttribute(slice,a.itemSize,a.normalized)
+              }
+            }
+            for(const {index,error,shadow,aerial} of g.levels){
+              const variant=new T.BufferGeometry()
+              variant.attributes=aerial?skyline:shape.attributes
+              variant.boundingSphere=shape.boundingSphere
+              variant.setIndex(attribute(index))
+              shape.addEventListener('dispose',()=>variant.dispose())
+              if(shadow)shape.caster=variant
+              else shape.reliefLevels.push({error,variant})
+            }
+          }
           shapes.push(shape)
           if(shapes.length%32===0)yield
         }
         const layout=r.packed&&view(r.packed.layout),bounds=r.packed&&view(r.packed.bounds)
+        const archivePoses=import.meta.webgpu&&r.packed?
+          new Uint8Array(page.bytes,r.packed.offset,r.packed.size-r.packed.offset):null
+        if(archivePoses)archivePoses.batches=layout.length/4
         let runs=r.packed?.size
         for(const node of r.nodes){
           const {type,batch,data,flags,lod}=node
@@ -131,7 +181,12 @@ export function cityArchive(url,download){
             o=new Instances(geometry,material,0)
             const matrix=new Float32Array(page.bytes,offset,count*stride)
             o.instanceMatrix=new T.InstancedBufferAttribute(matrix,stride)
+            if(archivePoses)o.archivePoses=archivePoses
             o.count=count
+            if(node.finishes)o.finishes=view(node.finishes)
+            if(node.surface)o.surfaceBake=view(node.surface)
+            if(node.orbit)o.orbitClusters=view(node.orbit)
+            if(node.aerial)o.aerial=view(node.aerial)
             if(node.runs){
               o.staticRuns=new Uint8Array(page.bytes,runs,node.runs)
               runs+=node.runs
