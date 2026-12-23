@@ -15,7 +15,7 @@ export function pairedTerrace(s,spec){
   const rear=b.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
   const span=width/houses,plots=[]
   for(let i=0;i<houses;i++){
-    const x=(i-(houses-1)/2)*span,hand=i%2?-1:1,id='house-'+(i+1)
+    const x=(i-(houses-1)/2)*span,hand=(i%2?-1:1)*(spec.firstHand??1),id='house-'+(i+1)
     const door=x+hand*(span/2-doorInset),window=x-hand*windowFraction*span
     const party=hand===1&&i+1<houses?x+span/2:null
     b.part(id,{kind:'house',x,y:eaves/2,width:span,height:eaves,door,window,party})

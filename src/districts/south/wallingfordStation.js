@@ -1,3 +1,5 @@
+import {flatArch} from '../../architecture/masonry/brickwork.js'
+import {wallingfordCroft} from './wallingfordCroft.js'
 import {industrialRange,industrialFlue} from '../../architecture/industrial.js'
 import {site} from '../../core/site.js'
 import {broadleaf} from '../../landscape/trees.js'
@@ -145,6 +147,7 @@ function freight(){
 }
 export function wallingfordStation(g){
   croftRoad()
+  wallingfordCroft()
   stationYards()
   works()
   stationRoad(g)
@@ -314,16 +317,19 @@ function homes(id,coords,depth,houses,eaves,rise,style={}){
   const {front,rear,plots}=pairedTerrace(s,{id:'wallingford/'+id,source:suburbSource,period,
     inferred:'Individual finishes, roof pitch, rear joinery and distribution of bay windows',
     width:s.w,depth,houses,eaves,base:-1.4,wall,storeys:2,roof:{rise,cover:slate},
-    doorInset:1.01,windowFraction:.171})
+    doorInset:style.doorInset??1.01,windowFraction:.171})
   const dress=wall===red?buff:red
-  for(const y of [.53,2.79,eaves-.36])front.course({y,height:.112,depth:.09,material:dress})
+  const gauged=id.startsWith('croft-')&&!id.startsWith('croft-villas-')
+  for(const y of [.53,gauged?2.98:2.79,eaves-.36])front.course({y,height:.112,depth:.09,material:dress})
   function sash(f,id,x,y,w,h){
     f.opening({id,kind:'sash',x,y,width:w,height:h,lights:2,rows:3})
-    f.box(x,y+h/2+.116,.044,w+.32,.214,.134,dress)
+    if(gauged)flatArch(f,{width:w,positions:[{x,y:y+h/2}],field:wall.tint,brick:dress.tint})
+    else f.box(x,y+h/2+.116,.044,w+.32,.214,.134,dress)
   }
   for(const {id,door,window,x,hand,width,party} of plots){
     const sill=gradedSill(front,door,1.1)
     front.door({id:id+'-door',x:door,width:1.02,height:2.14,sill,paint:'#324238',fanlight:'square',fanHeight:.34})
+    if(gauged)flatArch(front,{width:1.02,positions:[{x:door,y:sill+2.48}],field:wall.tint,brick:dress.tint})
     if(bay){
       front.bay({id:id+'-bay',x:window,width:2.52,frontWidth:1.34,projection:.73,
         base:-.29,top:2.7,y:1.55,height:1.73,lights:1,columns:2,rows:3,surround:dress})
@@ -385,8 +391,7 @@ function villas(){
     suburbanStore('egerton-shed-'+i,[x,b,x+7.1,b-.58],2.48,2)
   }
   homes('south-view',[9311.1,17230.3,9348.4,17227.3],9.2,8,5.88,3.35,{bay:true,porch:true})
-  homes('croft-even',[9373.8,17226.9,9375.8,17175.3],11.8,9,6.18,3.54,{bay:true,porch:true,over:true})
-  homes('croft-odd',[9391.1,17116.6,9390.4,17169.3],8.4,9,5.81,3.23,{over:true,wall:buff})
+  homes('croft-cottages',[9390.6,17155.4,9390.4,17169.3],6.24,4,5.33,2.58,{wall:buff,doorInset:.82})
   homes('croft-bank',[9389.6,17185.2,9387.9,17228],9,7,5.71,3.21,{wall:buff})
   homes('croft-bank-south',[9386.2,17244.4,9385.2,17300.6],5.62,10,5.48,2.22)
   homes('croft-corner',[9385.1,17301.4,9385.1,17316.8],12.83,2,6.57,3.31,{over:true})
@@ -430,7 +435,7 @@ function stJohns(){
 // the belt of ground behind them belongs to the old ditch.
 function westGate(){
   homes('west-corner',[9396.35,17009.6,9389.2,17006.2],5.51,1,6.38,2.61,{over:true})
-  homes('croft-head',[9391.4,17037.7,9395.2,17015.2],6.24,4,5.84,2.58,{wall:buff})
+  homes('croft-head',[9392.2,17033,9395.2,17015.2],6.24,3,5.84,2.58,{wall:buff})
   suburbanStore('corner-shed',[9375.6,17023,9386.4,17025.4],3.1,3)
   homes('gate-east',[9404.71,17017.6,9403.6,17023.76],10.62,1,6.11,3.11,{over:true})
   homes('ditch-house',[9402.2,17031.8,9400.6,17042.48],8.53,2,5.6,2.91,{wall:buff})

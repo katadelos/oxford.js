@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oxford.js · High Street in WebGPU</title>
+<link id="terrain" href="WORLD/horizon.bin">
+<style>
+body{margin:0;background:#172322;color:#fff0ca;font:14px system-ui}
+canvas{display:block;width:100vw;height:100vh}
+nav{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#10201def;display:flex;align-items:center;gap:12px;padding:10px 16px;border:1px solid #ffe4ad55;border-radius:16px;white-space:nowrap}
+button,select{font:inherit;color:#142321;background:#f5db9c;border:0;border-radius:8px;padding:6px 10px;cursor:pointer}
+output{font-variant-numeric:tabular-nums}
+#status{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:90vw;background:#101c19ee;padding:10px 18px;border-radius:12px;width:max-content}
+@media(max-width:710px){nav{flex-wrap:wrap;width:86vw;justify-content:center}}
+</style>
+<canvas></canvas>
+<nav><strong>High Street</strong>WebGPU
+<select aria-label="Renderer" disabled><option value="forward">Forward</option><option value="visibility">Visibility buffer</option></select>
+<button disabled>Walk 15 s</button><output></output></nav>
+<div id="status">Loading the compiled street…</div>
+<script type="module">
+const status=document.getElementById('status')
+try{
+  if(!navigator.gpu)throw Error('WebGPU needs a compatible browser on HTTPS or localhost.')
+  const source=document.getElementById('terrain')
+  source.horizon=fetch(source.href).then(r=>r.arrayBuffer())
+  await import('./street.js')
+}catch(error){status.textContent=error.message;console.error(error)}
+</script>

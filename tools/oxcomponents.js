@@ -52,6 +52,20 @@ function construct(target,source,{building},{face,run},{gableFace}){
     // Construction specimens carry no historical plot or city footprint.
     const {width,height,depth,base=0,args}=target.sample
     const frame=hostSite(0,0,0,0)
+    if(recipe==='flatArch'){
+      const wall={role:'brick',tint:args.field}
+      const model=building(frame,{id:target.building,width,depth,base,eaves:height,wall,
+        source:'Construction specimen',period:1900})
+      const f=model.elevation(elevation,frame,{skin:true})
+      f.part(part,{x:0,y:height/2,width,height,kind:recipe})
+      f.opening({id:'sash',kind:'sash',x:0,y:1.084,width:args.width,height:1.672,lights:1,rows:2})
+      source.flatArch(f,{...args,positions:[{x:0,y:1.92}]})
+      for(const k of [-1,1])source.brickPanel(f,{width:.342,rows:22,pattern:['Aa','Ab'],
+        palette:{a:args.brick,b:args.field},mirror:k<0,positions:[{x:k*(args.width+.342)/2,y:.248}]})
+      source.brickPanel(f,{width,rows:3,pattern:['A','AB','A'],palette:{a:args.brick,b:args.field},
+        positions:[{x:0,y:2.27}]})
+      return facingDepth
+    }
     const model=building(frame,{id:target.building,width,depth,base,eaves:base+height,
       source:'Construction specimen',period:1900,wall:'#bba886'})
     const f=model.elevation(elevation,frame)

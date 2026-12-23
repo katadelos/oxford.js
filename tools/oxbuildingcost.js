@@ -103,7 +103,7 @@ function kind(mesh,key){
   return type
 }
 
-const metrics=['triangles','instances','calls','sharedCalls','single','geometries','materials']
+const metrics=['bufferBytes','subpixel25m','triangles','instances','calls','sharedCalls','single','geometries','materials']
 function change(row,old,fields=metrics){
   return Object.fromEntries(fields.map(k=>[k,(row?.[k]??0)-(old?.[k]??0)]))
 }
@@ -122,10 +122,10 @@ export function costDelta(report,previous,limit=8){
 }
 
 function totals(){
-  return {triangles:0,instances:0,calls:0,sharedCalls:0,single:0,geometries:new Set(),materials:new Set()}
+  return {bufferBytes:0,subpixel25m:0,area25m:0,triangles:0,instances:0,calls:0,sharedCalls:0,single:0,geometries:new Set(),materials:new Set()}
 }
 function numbers(row){
-  return {...row,geometries:row.geometries.size,materials:row.materials.size}
+  return {...row,area25m:Math.round(row.area25m),geometries:row.geometries.size,materials:row.materials.size}
 }
 function rank(a,b){
   return b.triangles-a.triangles||(b.calls??0)-(a.calls??0)
@@ -154,6 +154,10 @@ function componentRow(kind,{paints,streams,cells,batches,...row}){
 export function buildingCost(root,id,{limit=8,previous,feature}={}){
   const total=totals(),components=new Map(),parts=new Map(),batches=[]
   const repeated=new Map(),opportunities=[]
+  // Compare like for like at 1080p, 60 degrees vertical field of view.
+  // Face-on surface area is an exposure estimate before depth rejection.
+  const pixelsPerMetre=1080/(2*25*Math.tan(Math.PI/6))
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),matrix=new T.Matrix4()
   const workshop={calls:0,triangles:0,instances:0,unassignedTriangles:0}
   function count(mesh,material,group){
     const draw=submission(T,mesh,material,group)
@@ -163,12 +167,26 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
     workshop.triangles+=triangles*instances*passes
     workshop.instances+=instances
     const {owners,owner,pieces,key,cell}=meshes.get(mesh)??{}
-    let selected=0,selectedInstances=0,samplePart
-    function contribute(tag,n,count){
+    let selected=0,selectedInstances=0,samplePart,small=0,area=0
+    const {index,attributes}=mesh.geometry
+    function point(p,i){
+      return p.fromBufferAttribute(attributes.position,index?index.getX(i):i).applyMatrix4(matrix)
+    }
+    function contribute(tag,n,count,start=first,instance=0){
       const building=identity(tag)
       if(!building)workshop.unassignedTriangles+=n*passes
       if(building!==id||!n)return
       if(feature&&(feature.part!==tag.part||feature.elevation!==tag.elevation))return
+      if(mesh.isInstancedMesh){
+        mesh.getMatrixAt(instance,matrix)
+        matrix.premultiply(mesh.matrixWorld)
+      }else matrix.copy(mesh.matrixWorld)
+      for(let i=start;i<start+3*n;i+=3){
+        point(a,i)
+        const pixels=point(b,i+1).sub(a).cross(point(c,i+2).sub(a)).length()*.5*pixelsPerMetre**2
+        if(pixels<1)small++
+        area+=pixels
+      }
       selected+=n
       selectedInstances+=count
       const path=[tag.elevation,tag.part].filter(Boolean).join('/')||'shell'
@@ -178,13 +196,13 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
     if(pieces){
       for(const [i,p] of pieces.entries()){
         const end=Math.min(first+triangles*3,pieces[i+1]?.first??Infinity)
-        contribute(p.owner,Math.max(0,end-Math.max(first,p.first))/3,0)
+        contribute(p.owner,Math.max(0,end-Math.max(first,p.first))/3,0,Math.max(first,p.first))
       }
       selectedInstances=1
     }else if(owners){
-      for(let i=0;i<instances;i++)contribute(owners[i],triangles,1)
+      for(let i=0;i<instances;i++)contribute(owners[i],triangles,1,first,i)
     }else{
-      contribute(owner,triangles*instances,instances)
+      for(let i=0;i<instances;i++)contribute(owner,triangles,1,first,i)
     }
     if(!selected)return
     const name=kind(mesh,key)
@@ -199,6 +217,14 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
     component.cells.add(stream+'/'+(cell??''))
     component.batches++
     for(const row of [total,component]){
+      if(!row.geometries.has(mesh.geometry)){
+        row.bufferBytes+=index?.array.byteLength??0
+        for(const attr of Object.values(attributes))row.bufferBytes+=attr.array.byteLength
+      }
+      if(mesh.isInstancedMesh)for(const attr of [mesh.instanceMatrix,mesh.instanceColor])
+        if(attr)row.bufferBytes+=selectedInstances*attr.itemSize*attr.array.BYTES_PER_ELEMENT
+      row.subpixel25m+=small*passes
+      row.area25m+=area*passes
       row.triangles+=selected*passes
       row.instances+=selectedInstances
       row[shared?'sharedCalls':'calls']+=passes
@@ -237,8 +263,13 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
     opportunities.push({kind:row.kind,samplePart,profile,profiles:row.geometries,
       reason:'Single opening in this batch. Check for unintended differences in profile or division.'})
   }
+  // These are review thresholds. Never drop authored detail to meet them.
+  const limits={subpixel25m:4096,bufferBytes:512*1024,area25m:1080*1920}
+  const exceeded=[]
+  for(const row of rows)for(const [metric,limit] of Object.entries(limits))
+    if(row[metric]>limit)exceeded.push({kind:row.kind,metric,value:row[metric],limit})
   const details=Array.from(parts,([part,triangles])=>({part,triangles})).sort((a,b)=>b.triangles-a.triangles)
-  const report={id,...numbers(total),components:rows,details:details.slice(0,limit),
+  const report={id,budget:{limits,exceeded},...numbers(total),components:rows,details:details.slice(0,limit),
     largest:batches.sort(rank).slice(0,limit),opportunities:opportunities.slice(0,limit),
     workshop,
     scope:'Full workshop geometry before visibility and stream merging. Calls exclude shared submissions. Doors are stationary.'}

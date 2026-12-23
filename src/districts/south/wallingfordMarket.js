@@ -1,12 +1,18 @@
+import {lip,surround,roofLight} from './wallingfordJoinery.js'
+import {bowWindow} from '../../architecture/bow.js'
 import {marketGround} from './wallingfordPlanting.js'
-import {Color} from 'three'
-import {mouldings} from '../../architecture/nearby.js'
+import {Color,Vector3} from 'three'
+import {entablature} from '../../architecture/classical/portico.js'
+import {mouldings,profiledSupport} from '../../architecture/nearby.js'
+import {glassFaces} from '../../architecture/masonry/deepOpening.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
+import {flatArch,brickPanel} from '../../architecture/masonry/brickwork.js'
 import {section,archPath} from '../../architecture/profiles.js'
 import {facingDepth} from '../../core/facade.js'
-import {crossGable,gableFace} from '../../architecture/gable.js'
+import {crossGable,gableFace,wallInfill} from '../../architecture/gable.js'
 import {portals} from '../../architecture/portal.js'
 import {hoodMould} from '../../architecture/hood.js'
-import {run,face,pi,sides,stone,trim,iron,brick,slate,pane,oak,sash,arch,pitch,pediment,stack,brickHead,passage} from '../../architecture/range.js'
+import {run,face,pi,sides,stone,trim,iron,brick,slate,pane,oak,arch,pitch,pediment,stack,brickHead,passage} from '../../architecture/range.js'
 import {building} from '../../architecture/building.js'
 import {hip,hippedRange} from '../../architecture/hipped.js'
 import {streetRange,projection} from '../../architecture/stoneRange.js'
@@ -407,6 +413,410 @@ function exchange(){
 
 // OS party lines. Upper floors and awnings on the east and island
 // fronts follow HT11494. West side and back buildings provisional.
+// St Martin's Street, OS SU6089SE. The Market Place numbering continues
+// along the west pavement. Use 1907 with the Feathers still trading.
+const martinView='Google Street View Aug 2025, SODC App A p12'
+const redDress='#a45237',greyStock='#8a8073',ivory='#ece4d4',soot='#413a32'
+const bond=tint=>material('brick',tint)
+
+// Flush rubbed semicircle. The brickwork outside the ring fills the
+// square corners of the cut. Use a solid tympanum on the yard doorway.
+function roundHead(f,x,y,r,band,field,blind=false,tint=redDress){
+  const R=r+band,draw=mouldings(f,1600)
+  if(f.cut(x,y+R/2,2*R,R)>=0)throw Error('Round head outside elevation')
+  const arc=(v,t)=>[x+v*Math.sin(t),y+v*Math.cos(t),0]
+  const clay=new Color(tint),dark=clay.clone().multiplyScalar(.79)
+  // Follow the host bond right to the curved bed. Clip both the
+  // spandrels and any blind infill to the same voussoir stations.
+  const {vertices,pose}=wallInfill(f,field===wash?material('render',field):bond(field))
+  const point=new Vector3()
+  function panel(...points){
+    for(const p of points)point.fromArray(p).applyMatrix4(pose).toArray(vertices,vertices.length)
+  }
+  const mortar=new Color('#ab9078')
+  const n=2*Math.round(r*21)+1
+  const curve=Array.from({length:n+1},(_,i)=>arc(r,Math.PI*(i/n-.5)).slice(0,2))
+  for(let i=0;i<n;i++){
+    const a=Math.PI*(i/n-.5),b=a+Math.PI/n
+    const p=arc(R,a),q=arc(R,b)
+    const l=[p[0],y+R,0],u=[q[0],y+R,0]
+    panel(p,q,u,p,u,l)
+    if(blind)panel([x,y,0],arc(r,b),arc(r,a))
+    draw(i%4?clay:dark,arc(r,a),arc(R,a),arc(R,b-.009/R),arc(r,b-.009/r))
+    draw(mortar,arc(r,b-.009/r),arc(R,b-.009/R),q,arc(r,b))
+  }
+  if(!blind){
+    const paint=new Color(ivory)
+    stoneTrace(glassFaces(f,1600)).plane(new Color('#789492'),-.115,curve)
+    section(curve,[[0,0],[0,-.038],[-.053,-.038],[-.062,-.115]],
+      (...p)=>draw(paint,...p))
+  }
+}
+
+// No.4. NHLE 1048507 and 9715.44,17064.84 looking west. Raise the
+// left three bays and retain the relieving arch beyond the shop case.
+function westDrapery(){
+  const s=line(208.6,242,214.91,201),w=s.w
+  const wall=bond(greyStock),eaves=7.01,split=2.46
+  const model=building(s,{...spec('west-corner',8,eaves,2.97,brick,tile,'NHLE 1048507, '+martinView),
+    width:w,wall,period:1907,inferred:'Pre-C20 cases and stock, roof covering and depth of step, original colours'})
+  s.block(0,-4,w,8)
+  s.box(0,(eaves-1.3)/2,-4,w,eaves+1.3,8-2*facingDepth,wall)
+  const f=model.elevation('front',s,{base:-1.3,skin:true})
+  const rear=model.elevation('rear',face(s,0,-8,pi),{base:-1.3,skin:true})
+  const left=w/2+split,right=w-left
+  s.box(-right/2,7.2,-4,left,.38,8,wall)
+  pitch(s,-right/2,7.39,-4,left,8,3.11,tile,wall)
+  pitch(s,left/2,7.01,-4,right,8,2.89,tile,wall,[1])
+  lip(f,7.205,left,soot,-right/2)
+  lip(f,6.825,right,soot,left/2)
+  const shopWidth=w-2.68
+  for(const k of sides)f.shop({...display,id:'case-'+k,width:shopWidth/2-.04,x:-1.28+k*shopWidth/4,
+    tint:ivory,entry:-k,return:'splay',lights:3,style:'oak',trade:k<0?'cloth':'parcels'})
+  lip(f,3.66,shopWidth+.08,ivory,-1.28)
+  const x=w/2-1.32
+  f.door({id:'yard',x,width:1.51,height:2.59,paint:'#34434b',trim:soot,kind:'glazed'})
+  roundHead(f,x,2.71,.77,.162,greyStock,true)
+  const positions=[-6.03,-3.61,-1.19,1.23,3.65]
+  for(const u of positions){
+    light(f,u,5.16,1.31,2.04)
+    light(rear,-u,4.96,1.08,1.63)
+  }
+  for(const k of sides)brickPanel(f,{width:.228,rows:27,positions:positions.map(u=>({x:u+k*.769,y:4.128})),
+    pattern:['A','aa'],palette:{a:redDress}})
+  flatArch(f,{positions:positions.map(x=>({x,y:6.18})),width:1.31,field:greyStock,brick:redDress,camber:.045})
+  brickPanel(f,{width:w,positions:[{x:0,y:6.453}],rows:2,pattern:['A','aA'],palette:{a:redDress}})
+  for(const u of [-5.16,-1.03])roofLight(model,f,u,7.39)
+  rear.door({id:'service',x:-x,width:1.29,height:2.31,paint:green,kind:'boarded'})
+  stack(s,6.56,9.53,-4,3,brick)
+}
+
+// Grey brick either side of the painted pilaster strips. 9712.09,
+// 17084.26 and 9710.92,17094.39 show the separate upper floor rhythms
+// and the flat-topped dormers. Restore cases below the surviving work.
+function westShops(){
+  const s=line(198.6,308,203,283)
+  const {front:f,rear,model}=streetRange({...spec('west-inn-north',10,6.84,3.3,brick,slate,martinView),
+    wall:bond(greyStock)},s)
+  f.shop({...display,entry:1,tint:green,lights:4,return:'splay'})
+  for(const x of [-2.07,2.07]){
+    light(f,x,5.12,1.55,1.93)
+    light(rear,-x,4.61,1.17,1.48)
+    roofLight(model,f,x,6.84,1.73)
+    for(const k of sides){
+      const u=x+k*.889
+      f.cut(u,5.12,.228,1.93)
+      f.box(u,5.12,-.08,.228,1.93,.16,bond(redDress))
+    }
+  }
+  flatArch(f,{positions:[{x:-2.07,y:6.085},{x:2.07,y:6.085}],width:1.55,field:greyStock,brick:redDress})
+  lip(f,6.67,s.w,soot)
+  stack(s,-3.62,9.82,-5,3,brick)
+
+  // Nos.20–21. Each pilaster has a recessed circular upper panel.
+  const {front:p,rear:b,model:m}=streetRange(spec('martin-panels',9,6.89,3.05,wash,slate,martinView),
+    line(203,283,206.1,260.3))
+  p.shop({...display,x:-.8,width:p.w-1.66,tint:green,lights:4,entry:-1})
+  p.door({id:'rooms',x:p.w/2-.79,width:1.09,height:2.41,fanlight:'square',fanHeight:.42,paint:oak})
+  for(const x of [-2.02,2.02]){
+    light(p,x,5.2,1.62,1.83)
+    surround(p,x,4.285,1.62,6.115,ivory)
+    light(b,x,4.98,1.25,1.62)
+    roofLight(m,p,x,6.89)
+  }
+  const relief=mouldings(p),rim=new Color(ivory)
+  const mould=[[-.021,.061],[-.021,.094],[.009,.094],[.022,.061]]
+  for(const x of [-3.71,0,3.71]){
+    p.box(x,5.21,.022,.651,3.01,.098,ivory)
+    section(Array.from({length:25},(_,i)=>[x+.194*Math.sin(i*pi/12),6.217+.194*Math.cos(i*pi/12)]),
+      mould,(...q)=>relief(rim,...q))
+    section([[x-.183,3.94],[x-.183,5.86],[x+.183,5.86],[x+.183,3.94],[x-.183,3.94]],mould,(...q)=>relief(rim,...q))
+  }
+  lip(p,6.71,p.w,soot)
+  stack(p,3.34,9.59,-4.5,2,brick)
+
+  // Later shop on the short red stretch. Only the earlier plot width
+  // and the adjoining eaves guide this elevation.
+  const {front:v,rear:q}=streetRange(spec('martin-link',8,6.69,2.91,brick,tile,
+    'pitch and joinery inferred from Nos.20–21'),line(206.1,260.3,208.6,242))
+  v.shop({...display,entry:-1,tint:'#63372b',lights:3,style:'oak'})
+  for(const x of [-1.79,0,1.79]){
+    light(v,x,5.03,1.16,1.71)
+    light(q,x,4.62,1.04,1.54)
+  }
+  flatArch(v,{positions:[-1.79,0,1.79].map(x=>({x,y:5.885})),field:brick,brick:redDress,width:1.16})
+  lip(v,6.51,v.w,trim)
+  stack(v,2.71,9.21,-4,2,brick)
+}
+
+// No.4, NHLE 1048507 (SU60705 89431). The ashlar wing faces
+// south into the yard. Window spacing, eaves and end stacks inferred.
+function martinStone(){
+  const s=run(9683.6,17065.8,9697,17067.2)
+  const {front:f,rear}=streetRange(spec('return-martin-west',4.57,9.01,1.96,stone,slate,
+    'NHLE 1048507, rear range'),s)
+  for(const k of [-2,-1,0,1,2]){
+    const x=k*2.59
+    for(const [y,h] of [[1.72,1.86],[4.93,1.82],[7.57,1.46]]){
+      if(!k&&y<2)continue
+      light(f,x,y,1.21,h)
+      surround(f,x,y-h/2,1.21,y+h/2,trim)
+    }
+    light(rear,-x,4.77,1.09,1.59)
+  }
+  f.door({id:'court',x:0,width:1.24,height:2.41,fanlight:'square',fanHeight:.37,paint:green})
+  surround(f,0,.12,1.24,2.9,trim)
+  lip(f,3.06,1.83,trim)
+  lip(f,8.81,s.w,trim)
+  for(const k of sides)stack(s,k*5.88,10.53,-2.28,2,brick)
+}
+
+// The small island between St Martin's and St Mary's. August 2025
+// from 9725.69,17033.61 and 9722.11,17044.42. The shallow tiled
+// wings have yard doors. Leave the gap in the hatching at y=183–191.
+function islandYards(){
+  const s=line(274,115,266,129)
+  const {front:f,rear}=streetRange(spec('island-stair',5.41,5.83,2.18,brick,slate,martinView),s)
+  f.door({id:'house',x:1.24,width:1.07,height:2.41,paint:green,fanlight:'square',fanHeight:.37})
+  light(f,-1.23,1.68,1.48,1.72)
+  for(const x of [-1.28,1.23]){
+    light(f,x,4.41,1.09,1.58)
+    light(rear,-x,4.19,1.04,1.49)
+  }
+  flatArch(f,{positions:[{x:-1.28,y:5.2},{x:1.23,y:5.2}],width:1.09,field:brick,brick:redDress})
+  stack(s,-1.98,7.63,-2.71,2,brick)
+
+  const half=[257.33,156.54]
+  const low=hippedRange(spec('island-northwest',5.26,3.16,1.96,brick,tile,martinView),
+    line(266,129,...half))
+  const g=low.front
+  g.door({id:'stores',x:0,width:1.87,height:2.38,paired:true,kind:'boarded',paint:green})
+  for(const k of sides){
+    light(g,k*3.06,1.64,2.41,1.46,'fixed',5)
+    light(low.rear,k*3.13,1.59,1.34,1.29,'casement',2)
+  }
+  lip(g,2.97,g.w,soot)
+  const end=hippedRange(spec('island-workroom',4.48,3.03,1.94,brick,tile,martinView),
+    line(...half,249,183))
+  const v=end.front
+  v.door({id:'shop',x:-3.67,width:1.15,height:2.21,paint:green,kind:'glazed'})
+  light(v,-.95,1.66,3.54,1.64,'fixed',6)
+  v.box(-.95,.39,.03,3.71,.83,.161,green)
+  light(end.right,0,1.71,1.23,1.09,'casement',2)
+  end.rear.door({id:'yard',x:2.12,width:1.22,height:2.19,kind:'boarded',paint:oak})
+  lip(v,2.84,v.w,soot)
+}
+
+// Four adjoining cases on the straight run to the Market Place.
+// 9718.87,17054.14 to 9713.43,17074.51. The first parapet has
+// blind centre panels, then paired gables and two red parapets.
+function islandShops(){
+  const at=t=>[246-7*t,191+54*t]
+  function plot(id,t,u,h,r,c,cover=slate){
+    const data=spec('island-'+id,8,h,r,c,cover,martinView)
+    data.inferred='Display stock, shop joinery, yard doors and roof depths'
+    if(t===0||u===1)data.gableEnds=t===0?[-1]:[1]
+    const range=streetRange(data,line(...at(t),...at(u)))
+    if(range.ends){
+      const end=range.ends[t===0?-1:1]
+      const x=t===0?-1.93:1.93
+      end.door({id:'yard',x,width:1.11,height:2.21,paint:oak,kind:'boarded'})
+      light(end,-x,4.83,1.12,1.41,'casement',2)
+      light(end,x,4.83,1.12,1.41,'casement',2)
+      if(t===0)light(end,0,7.57,1.06,1.24,'casement',2)
+    }
+    return range
+  }
+  const {front:f,rear}=plot('southwest',0,.265,8.96,2.19,brick)
+  f.shop({...display,tint:'#51382c',entry:1,lights:3,style:'oak'})
+  shopBlind(f,{id:'blind',width:f.w-.24,rail:[2.57,1.56]})
+  for(const k of sides){
+    const x=k*1.37
+    for(const [y,h] of [[5.21,1.79],[7.81,1.23]]){
+      light(f,x,y,1.06,h)
+      light(rear,x,y,1.01,h-.16)
+      flatArch(f,{width:1.06,field:brick,brick:'#d49368',positions:[{x,y:y+h/2}]})
+    }
+    for(let i=0;i<14;i++){
+      const w=i%2?.31:.439
+      f.box(k*(f.w-w)/2,3.89+.382*i,.032,w,.367,.113,stone)
+    }
+  }
+  for(const y of [5.26,7.81]){
+    f.cut(0,y,.72,1.13)
+    f.box(0,y,-.097,.72,1.13,.105,bond(brick))
+  }
+  f.course({y:6.78,height:.121,depth:.139,material:bond(redDress)})
+  f.box(0,9.155,-.03,f.w,.55,.31,stone)
+  lip(f,9.37,f.w,trim)
+  stack(f,-1.86,10.74,-4,2,brick)
+
+  const {front:p,rear:b,model}=plot('gables',.265,.544,6.48,3.47,wash)
+  p.shop({...display,entry:0,tint:'#5e332c',lights:2,return:'square'})
+  for(const x of [-1.79,0,1.79]){
+    light(p,x,4.94,x?1.12:.66,1.58,'casement',x?2:1)
+    light(b,x,4.76,.96,1.33,'casement',2)
+  }
+  for(const x of [-1.41,1.41]){
+    const d=face(p,x,-.27)
+    const a=projection(model,'attic-'+x,d,{width:1.55,base:6.55,top:8.09,depth:2.03,wall:slate})
+    light(a,0,7.42,1.19,1.08,'casement',2)
+    pitch(face(d,0,-1.13,pi/2),0,8.09,0,2.51,1.66,.54,slate,slate,[-1])
+    for(const k of sides)d.beam(k*.88,8.07,.121,0,8.64,.121,.092,ivory)
+  }
+  lip(p,6.32,p.w,trim)
+
+  for(const [id,t,u,h,height,tint,entry] of [
+    ['tall',.544,.803,6.74,2.04,'#4c3024',0],['short',.803,1,6.62,1.61,green,-1]]){
+    const a=plot(id,t,u,h,2.88,brick,tile)
+    const v=a.front,step=v.w*.219
+    v.shop({...display,tint,entry,return:'splay',lights:entry?3:2,style:entry?'paint':'oak',
+      trade:entry?'books':'jars',shelves:2})
+    for(const x of [-step,step]){
+      light(v,x,5.12,1.08,height,'sash',entry?2:3)
+      light(a.rear,x,4.87,1.02,1.48)
+      roofLight(a.model,v,x,h,1.39)
+    }
+    flatArch(v,{positions:[-step,step].map(x=>({x,y:5.12+height/2})),width:1.08,field:brick,brick:'#c58053'})
+    v.box(0,h+.21,-.018,v.w,.66,.258,bond(brick))
+    v.box(0,h+.577,-.021,v.w,.086,.336,redDress)
+    v.course({y:h-.18,height:.089,depth:.146,material:bond(redDress)})
+    stack(v,step,h+2.52,-4,2,brick)
+  }
+}
+
+// Lost north-west bend, before the supermarket. OS SU6089SE fixes
+// the break at 218,181 and the High Street return. The short frontages,
+// sash spacing, joinery, roof heights and shop divisions are conjectural.
+function martinBend(){
+  const lost='north-west bend, elevation and display stock inferred from surviving market ranges'
+  const corner=line(245,89,204,93)
+  const {front:f,left,rear}=hippedRange(spec('high-martin',10.7,9.56,2.83,wash,slate,lost),corner)
+  const split=-1.43
+  for(const k of sides){
+    const w=corner.w/2-k*split
+    f.shop({...display,id:'case-'+k,x:split+k*w/2,width:w-.086,entry:k,tint:k<0?'#67382c':green,lights:k<0?2:4})
+  }
+  for(const x of [-5.96,-3.17,.31,3.17,5.96]){
+    light(f,x,5.22,1.32,2.01)
+    light(f,x,8.01,1.21,1.56)
+    surround(f,x,4.215,1.32,6.225,ivory)
+    light(rear,-x,7.92,1.15,1.47)
+  }
+  for(const x of [-3.64,-1.19,1.21,3.61]){
+    light(left,x,5.22,1.23,2.01)
+    light(left,x,8.01,1.19,1.56)
+    if(x<0)light(left,x,1.78,1.46,1.84)
+  }
+  // Service entrance at the turn behind the two shop cases.
+  rear.door({id:'service',x:-5.89,width:1.14,height:2.33,paint:green,kind:'boarded'})
+  for(const x of [-5.96,-3.17,.31,3.17,5.96])light(rear,x,4.99,1.16,1.71)
+  left.shop({...display,id:'return',x:2.42,width:5.27,tint:'#67382c',entry:-1,return:'square'})
+  for(const g of [f,left]){
+    g.course({y:3.89,height:.164,depth:.178,material:trim})
+    lip(g,9.24,g.w,ivory)
+  }
+  stack(corner,4.11,11.84,-5.35,4,brick)
+
+  const a=line(214.91,201,218,181)
+  const {front:p,rear:q,model}=streetRange(spec('martin-south',9.65,6.51,3.68,wash,tile,lost),a)
+  p.shop({...display,x:-.84,width:a.w-1.76,tint:green,style:'oak',lights:3,entry:1,trade:'boots'})
+  const x=a.w/2-.79
+  p.door({id:'house',x,width:1.05,height:2.29,paint:oak,fanlight:'square',fanHeight:.37})
+  surround(p,x,.12,1.05,2.78,trim)
+  for(const u of [-1.92,1.87]){
+    light(p,u,4.98,1.58,1.75,'casement',3)
+    light(q,u,4.49,1.15,1.51)
+  }
+  lip(p,6.32,p.w,soot)
+  roofLight(model,p,-.14,6.51,1.91)
+  stack(a,-2.94,9.72,-4.83,3,brick)
+
+  const mid=[228.2,151]
+  const s=line(218,181,...mid)
+  const {front:n,rear:b}=streetRange({...spec('martin-north',8.75,8.89,2.56,brick,slate,lost),
+    wall:bond(greyStock)},s)
+  n.shop({...display,width:s.w-.122,entry:'both',trade:'trunks',tint:'#374754',return:'splay',lights:5,style:'iron'})
+  for(const [y,h] of [[5.07,1.86],[7.51,1.39]]){
+    const xs=[-4.21,-1.45,1.45,4.21]
+    for(const x of xs){
+      light(n,x,y,1.23,h)
+      light(b,-x,y-.14,1.07,h-.17)
+    }
+    flatArch(n,{positions:xs.map(x=>({x,y:y+h/2})),width:1.23,field:greyStock,brick:redDress})
+  }
+  n.course({y:6.45,height:.134,depth:.092,material:bond(redDress)})
+  lip(n,8.71,n.w,trim)
+  for(const k of sides)stack(s,k*4.79,11.09,-4.38,3,brick)
+
+  // A short yard throat opens behind the corner. Keep this return
+  // below the upper windows of the High Street block.
+  const t=line(...mid,239,125)
+  const {front:g,rear:r}=streetRange(spec('martin-turn',7.51,6.37,3.19,brick,tile,lost),t)
+  g.door({id:'door',x:-2.04,width:1.18,height:2.23,paint:green,fanlight:'round',fanHeight:.59})
+  surround(g,-2.04,.12,1.18,2.35,trim,.59)
+  g.shop({...display,x:2.1,width:t.w-4.37,tint:oak,entry:-1,style:'oak',lights:3})
+  for(const x of [-3.76,-.11,3.43]){
+    light(g,x,4.94,1.31,1.63)
+    light(r,-x,4.54,1.04,1.32)
+  }
+  light(g,-3.94,1.56,1.38,1.71)
+  flatArch(g,{positions:[-3.76,-.11,3.43].map(x=>({x,y:5.755})),width:1.31,field:brick,brick:redDress})
+  lip(g,6.21,t.w,soot)
+  stack(t,-4.22,9.18,-3.75,2,brick)
+}
+
+// SODC App A p13, looking north along Nos 8–11. Four separate
+// fascias, two shallow oriels under the projecting rafter ends.
+// Opposite backs of the island are poorly seen from either end of
+// the pedestrian section. Divisions, finishes and glazing inferred.
+function maryNorth(){
+  const red='#6b332b',blue='#304553'
+  const east=(t)=>[326-9*t,202+56*t]
+  const west=(t)=>t<=1?[290+10*t,252-62*t]:[300+10*(t-1),190-64*(t-1)]
+  function plot(id,path,a,b,d,h,r,c,paint,entry,bays,oriel=false){
+    const s=line(...path(a),...path(b))
+    const o=spec(id,d,h,r,c,c===brick?tile:slate,path===east?'SODC 2018 App A p13, Nos 8–11':'SODC App A p15, island east, divisions inferred')
+    const {front:f,rear,model}=streetRange(o,s)
+    f.shop({...display,tint:paint,entry,lights:bays,arched:id==='island-southeast',style:oriel?'oak':'iron',return:oriel?'splay':'square'})
+    const xs=Array.from({length:bays},(_,j)=>s.w*((j+.5)/bays-.5))
+    if(oriel){
+      f.bay({id:'oriel',x:0,width:2.93,frontWidth:2.18,projection:.59,base:3.88,top:6.31,
+        y:5.14,height:1.92,lights:3,columns:1,returnLights:1,brackets:true,surround:ivory,trim:cream})
+      for(let j=-4;j<=4;j++){
+        const x=j*(s.w-.56)/8
+        f.box(x,h-.16,.17,.112,.19,.49,cream)
+        f.box(x,h-.28,.083,.119,.09,.298,ivory)
+      }
+      f.box(0,h-.023,.18,s.w,.086,.553,tile)
+    }else{
+      for(const x of xs)light(f,x,5.14,1.18,1.78,'sash',c===brick?3:2)
+      if(c===brick)flatArch(f,{width:1.18,positions:xs.map(x=>({x,y:6.03})),field:c,brick:redDress})
+      lip(f,h-.206,s.w,trim)
+    }
+    for(const x of xs){
+      light(rear,x,4.82,1.04,1.5)
+      if(h>8){
+        light(f,x,7.81,1.1,1.45)
+        light(rear,x,7.74,.98,1.32)
+      }
+    }
+    if(h>8)lip(f,6.37,s.w,cream)
+    else if(path===west&&c===brick)roofLight(model,f,0,h)
+    stack(s,s.w/2-.58,h+r-.37,-d/2,bays,brick)
+  }
+  plot('mary-centre',east,0,.26,8,8.98,2.43,brick,green,-1,2)
+  plot('mary-nine-oriel',east,.26,.48,8,6.79,3.11,brick,soot,1,2,true)
+  plot('mary-ten',east,.48,.71,8,6.79,3.11,brick,blue,-1,2,true)
+  plot('mary-eleven',east,.71,1,8,9.37,2.49,wash,ivory,1,2)
+  plot('island-southeast',west,0,.39,9,9.17,2.87,wash,red,-1,3)
+  plot('island-lower',west,.39,.68,9,8.93,2.51,wash,soot,1,2)
+  plot('island-middle',west,.68,1,9,7.25,2.51,wash,green,0,2)
+  plot('island-northeast',west,1,1.41,7.4,9.21,2.62,brick,blue,1,3)
+  plot('island-upper',west,1.41,1.73,7.4,8.69,2.21,wash,soot,0,2)
+  plot('island-head',west,1.73,2,7.4,6.86,2.78,brick,green,-1,2)
+}
+
 function shop(id,ends,d,h,c,n,tint,entry=0,awning=false){
   const s=line(...ends),rise=Math.min(d*.38,3.2)
   const {front:f,rear}=streetRange(spec(id,d,h,rise,c,c===brick?tile:slate,'POX0119846 (east and north only)'),s)
@@ -497,7 +907,7 @@ function feathers(){
   f.box(0,8.61,.054,s.w,.1,.19,blue)
   r.box(0,8.61,.054,r.w,.1,.19,blue)
   innBoard(s,1.54,5.24,wine,true)
-  path([[9705,17101.8],[9690,17099.8],[9679,17099]],2.47,gravel)
+  path([[9705,17101.8],[9702.3,17101.51],[9693,17099.88],[9679,17099]],2.47,gravel)
 }
 
 // No.12 Oxford House and No.13, NHLE 1284537 and 1368478.
@@ -515,7 +925,7 @@ function oxfordHouse(){
   f.sign('OXFORD HOUSE',1.1,2.8,.23,3.75,.44,green,'#ecc882')
   for(const x of [-.38,2.19]){
     f.opening({id:'room-'+x,kind:'sash',x,y:4.59,width:1.31,height:1.91,lights:2,rows:2})
-    brickHead(f,x,5.58,1.37)
+    flatArch(f,{positions:[{x,y:5.545}],width:1.31,field:grey.tint,brick:redDress})
     light(rear,-x,4.55,1.07,1.51)
   }
   rear.door({id:'back',x:1.54,width:1.22,height:2.25,paint:oak,kind:'boarded'})
@@ -525,7 +935,7 @@ function oxfordHouse(){
   n.shop({tint:oak,entry:-1,lights:2,trade:'parcels'})
   for(const y of [5.08,7.74]){
     n.opening({id:'room-'+y,x:0,y,width:1.38,height:1.93,kind:'sash',lights:2,rows:2})
-    brickHead(n,0,y+1,1.42)
+    flatArch(n,{positions:[{x:0,y:y+.965}],width:1.38,field:grey.tint,brick:redDress})
     n.box(0,y+1.15,.046,.22,.33,.11,trim)
   }
   stack(b,1.41,11.21,-5.33,2,brick)
@@ -607,9 +1017,9 @@ export function wallingfordMarket(g){
   island()
   exchangeRow()
   drinkingFountain()
-  shop('west-corner',[203,283,208.6,242],8,7.15,brick,5,green,-1)
+  westDrapery()
   feathers()
-  shop('west-inn-north',[198.6,308,202.8,284],10,7.42,brick,3,green,1)
+  westShops()
   venetianPair()
   churchLaneInns()
 
@@ -617,20 +1027,16 @@ export function wallingfordMarket(g){
   // of the Corn Exchange open. Depths stop at the first yard.
   shop('high-inn',[164,97,108,101],7.36,9.59,wash,7,green,1)
   redLion()
-  shop('high-martin',[245,89,204,93],10.7,9.56,wash,5,red,0)
-  shop('high-island',[316,88,278,91],8.25,7.26,brick,5,green,1)
+  martinBend()
+  islandFront()
   seedShop()
-  shop('high-wood',[416,84,369,87],7,7.47,brick,5,green,-1)
-  shop('high-east',[492,73,439,77],10.6,9.12,wash,6,red,0)
+  woodFront()
+  woodCorner()
 
-  shop('martin-north',[218,181,235,131],9,7.28,brick,5,blue,-1)
-  shop('martin-south',[208.6,242,218,181],10,7.64,wash,6,green,0)
-  shop('island-northwest',[266,129,249,183],6.1,7.34,wash,5,red,-1)
-  shop('island-northeast',[300,190,310,126],7.4,9.21,brick,6,blue,1)
-  shop('island-southwest',[246,191,239,245],8,9.51,brick,5,green,0)
-  shop('island-southeast',[290,252,300,190],9,7.19,wash,6,red,-1)
+  islandYards()
+  maryNorth()
+  islandShops()
   maryInns()
-  shop('mary-centre',[326,202,317,258],8,7.28,wash,5,blue,1)
   mouseyLane()
   shop('wood-west',[436,165,420,108],8,7.21,brick,6,blue,0)
   shop('wood-corner',[454,229,440,173],8,7.41,wash,6,red,1)
@@ -779,51 +1185,106 @@ function maryInns(){
 // through that row. Hatching and EA DSM for the fall to Hart Street.
 // Shop divisions, fittings and all uses behind the frontage inferred.
 function mouseyLane(){
+  // App A p12. The rusticated piers stand clear of the shop cases.
+  function piers(f){
+    for(const k of sides){
+      const x=k*(f.w/2-.25)
+      for(let j=0;j<10;j++)f.box(x,.144+j*.355,.31,.494,.339,.655,stone)
+      lip(face(f,x,.573),3.53,.54,cream)
+      f.obstacle(x,.31,.491,.639)
+    }
+  }
   const source='SODC 2018 Appendix A p.12, EA DSM'
   const s=line(283,439,278.5,466)
   const {front:f,ends,rear}=streetRange({...spec('mary-south',11,10.94,1.71,brick,tile,source),gableEnds:[-1]},s)
-  f.shop({entry:0,tint:'#423631',trade:'cloth',style:'oak',lights:2})
+  piers(f)
+  f.shop({width:s.w-1,entry:0,tint:'#423631',trade:'cloth',style:'oak',lights:2})
   for(const x of [-2.89,0,2.89]){
     for(const [y,h] of [[4.99,1.93],[7.59,1.89],[9.83,.97]]){
       f.opening({id:'sash-'+x+'-'+y,kind:'sash',x,y,width:1.44,height:h,lights:4,rows:y>9?2:4})
-      f.box(x,y+h/2+.121,.042,1.66,.176,.131,stone)
+      flatArch(f,{width:1.44,positions:[{x,y:y+h/2}],field:brick,brick:redDress})
     }
     light(rear,x,5.09,1.21,1.59)
   }
   for(const k of sides)stack(s,k*4.47,12.22,-5.51,k<0?2:4,brick)
-  for(const y of [6.29,8.89,10.67])f.box(0,y,.08,s.w,.11,.232,trim)
+  for(const y of [6.29,8.89,10.62])lip(f,y,s.w,trim)
   const lane=ends[-1]
   lane.door({id:'lane',x:-2.89,width:1.27,height:2.31,kind:'boarded',paint:oak})
   for(const x of [-3.03,.15,3.26])light(lane,x,5.14,.92,1.42,'casement',2)
   for(const k of sides){
     const l=k<0?line(278.5,466,275,487):line(275,487,271.04,507)
     const {front:g,rear:r}=streetRange(spec(k<0?'mary-seven':'mary-eight',9,9.82,2.15,wash,slate,source),l)
-    g.shop({entry:k,tint:k<0?'#313e4c':green,trade:k<0?'paper':'books',shelves:1})
+    piers(g)
+    g.shop({width:l.w-1,entry:k,tint:k<0?'#313e4c':green,trade:k<0?'paper':'books',shelves:1})
     for(const x of [-2.36,0,2.36]){
       light(g,x,5.27,1.37,2.02)
       light(g,x,8.17,1.36,1.59)
       light(r,x,5.18,1.09,1.61)
     }
     g.box(0,9.89,.056,l.w,.748,.33,wash)
-    g.box(0,10.269,.086,l.w,.132,.42,trim)
-    g.box(0,9.46,.119,l.w,.19,.474,trim)
+    lip(g,10.21,l.w,trim)
+    lip(g,9.32,l.w,trim)
+    for(let j=-12;j<=12;j++)g.box(j*.293,9.24,.084,.123,.145,.201,cream)
   }
   const h=line(271.04,507,267.68,524)
-  const {front:m}=streetRange(spec('mary-nine',9,8.51,2.36,brick,tile,source),h)
-  m.shop({entry:-1,tint:oak,trade:'parcels'})
-  for(const x of [-1.54,1.54]){
-    light(m,x,5.02,1.26,1.87)
-    light(m,x,7.37,1.14,1.46)
+  const {front:m}=streetRange({...spec('mary-nine',9,8.51,2.36,brick,tile,'NHLE 1182375, Street View Aug 2025'),wall:bond(greyStock)},h)
+  m.shop({...display,entry:1,tint:soot,width:h.w-1.22,x:-.61})
+  m.door({id:'house',x:h.w/2-.6,width:.92,height:2.29,paint:green})
+  for(const [y,height] of [[5.02,1.87],[7.37,1.46]]){
+    for(const x of [-1.54,1.54]){
+      m.opening({id:'sash-'+x+'-'+y,x,y,width:1.26,height,lights:4,rows:y>6?2:4,kind:'sash'})
+      for(const k of sides)brickPanel(m,{width:.171,rows:Math.floor(height/.076),positions:[{x:x+k*.716,y:y-height/2}],
+        pattern:['R','rR'],palette:{r:redDress}})
+    }
+    flatArch(m,{positions:sides.map(k=>({x:k*1.54,y:y+height/2})),width:1.26,field:greyStock,brick:redDress})
   }
   stack(h,2.4,10.56,-4.51,3,brick)
-  const a=line(267.68,524,262.93,548)
-  const {front:v}=streetRange(spec('mary-hart',9,6.23,2.44,wash,tile,source),a)
-  v.shop({entry:1,tint:'#653e31',trade:'cloth',style:'oak'})
-  for(const x of [-3.12,0,3.12])light(v,x,4.97,1.28,1.61)
-  const b=line(262.93,548,257,578)
-  const {front:c,ends:t}=streetRange({...spec('mary-hart-corner',9,6.65,2.68,brick,tile,source),gableEnds:[1]},b)
-  c.shop({entry:0,trade:'boots',tint:green,style:'oak',lights:3})
-  for(const x of [-4.03,-1.34,1.34,4.03])light(c,x,5.12,1.29,1.84)
+
+  // From 9726,17175, paired gabled dormers and thin close studding.
+  // Compress the intermediate shop into the short OS plot at the bend.
+  const a=line(267.68,524,264.18,541.7)
+  const {front:v}=streetRange(spec('mary-hart',9,6.23,2.94,wash,tile,'Street View Aug 2025, 9726,17175'),a)
+  v.shop({...display,entry:0,tint:soot,style:'oak',lights:2})
+  for(let j=-4;j<=4;j++)v.box(j*(a.w-.13)/8,4.96,.024,.091,2.42,.114,'#756b5d')
+  for(const k of sides){
+    const x=k*1.64
+    light(v,x,4.96,1.46,1.82,'casement',2)
+    const attic=crossGable(v,'attic-'+k,{x,width:1.63,eaves:7.79,base:6.38,rise:.66,
+      z:-.46,depth:3.17,cover:slate,wall:material('render',wash)})
+    light(attic,0,7.13,1.18,1.03,'casement',2)
+    for(const t of sides)v.box(x+t*.747,7.08,-1.85,.112,1.41,2.75,slate)
+  }
+  lip(v,6.04,a.w,soot)
+  // Nos 14–15. Early C20 group taken as in place by 1914.
+  // App A p13 and 9722,17196 looking back towards the church.
+  const b=line(264.18,541.7,257,578)
+  const {model,front:c,ends:t}=streetRange({...spec('mary-hart-corner',9,6.65,2.68,brick,tile,
+    'SODC App A p13, early C20 (completion date uncertain)'),period:1914,gableEnds:[1]},b)
+  const mid=-1.64
+  const posts=[-6.57,-3.13,-.17,6.57]
+  for(const [j,x] of posts.entries()){
+    if(j){
+      const left=posts[j-1]
+      c.shop({...display,id:'shop-'+j,x:(x+left)/2,width:x-left-.378,entry:j===2?1:-1,
+        tint:j===2?soot:green,style:'oak',lights:2})
+    }
+    const pier=projection(model,'pier-'+j,face(c,x,.637),{width:.38,base:-.28,top:3.16,depth:.66,wall:bond('#365141')})
+    brickPanel(pier,{positions:[{x:0,y:.08}],width:.374,rows:40,pattern:['Gg','gG'],palette:{g:'#315140'}})
+    c.obstacle(x,.316,.378,.64)
+    c.box(x,3.48,.31,.37,.86,.69,cream)
+    c.box(x,3.61,.679,.27,.44,.19,stone)
+    pediment(face(c,x,.558),0,3.91,.48,.29,stone)
+  }
+  crossGable(c,'parapet',{x:mid,width:2.94,base:6.65,eaves:7.17,rise:.93,depth:2.91,cover:tile,wall:bond(brick),coping:stone})
+  c.bay({id:'oriel',x:1.66,width:2.83,frontWidth:2.03,projection:.56,base:3.96,top:6.44,
+    y:5.21,height:1.99,lights:3,columns:1,rows:3,brackets:true,surround:cream})
+  for(const x of [-4.97,mid,4.97]){
+    light(c,x,5.17,1.92,1.83,'casement',3)
+    flatArch(c,{positions:[{x,y:6.085}],width:1.92,field:brick,brick:redDress,camber:.062})
+  }
+  for(const x of [-4.37,1.69,4.99])roofLight(model,c,x,6.65,1.98,3)
+  for(const k of sides)c.box(mid+k*1.46,6.84,.043,.14,.94,.247,bond(redDress))
+  c.box(mid,6.47,.04,.126,.359,.13,stone)
   for(const x of [-2.75,.12,2.94])light(t[1],x,5.14,1.21,1.69)
   t[1].door({id:'hart-street',x:1.91,width:1.12,height:2.38,paint:green})
   light(t[1],-1.34,1.63,1.68,1.73)
@@ -933,7 +1394,7 @@ function returns(){
   // West of the market. Set the narrow wings back from the yard
   // entrances. The school side of Church Lane remains open.
   dependency('high-inn-west',9665.2,17044.1,9670.2,17044.4,4.81,4.6,2)
-  dependency('martin-west',9683.6,17065.8,9697,17067.2,4.57,5.68,4)
+  martinStone()
   dependency('martin-link',9674.1,17063.3,9683.7,17064,2.85,3.94,3)
   dependency('west-yard',9673.6,17078.3,9686.6,17078.5,2.94,3.83,3)
   dependency('inn-back',9664.2,17092,9664.1,17099.3,3.19,4.62,3)
@@ -947,7 +1408,6 @@ function returns(){
   // leave the narrow through passage next to the rear service range.
   dependency('churchyard-north',9662,17160.6,9681,17163.5,3.83,4.46,5)
   churchyardMews()
-  dependency('churchyard-south',9681,17185,9678.7,17199,6.23,5.7,4)
   dependency('churchyard-tail',9653,17196,9669,17198,6.47,4.53,4)
   // Wood Street and the two courts behind the exchange.
   dependency('mary-arc',9764.1,17057.8,9773,17057.1,2.8,3.68,2)
@@ -1020,7 +1480,7 @@ function returns(){
 // three ranges with blinds down. Preserve a gap of sky over No.24.
 function island(){
   const ends=[[236,277],[251,279.33],[272,282.6],[286,284.8]]
-  const left=hippedRange(spec('island-west',10,8.61,2.67,wash,tile,'POX0119843'),line(...ends[0],...ends[1]))
+  const left=hippedRange(spec('island-west',10,8.61,2.67,wash,tile,'POX0119843, Street View 2025-08, 9711,17094'),line(...ends[0],...ends[1]))
   const dark='#302a26',rust='#8a543e',ochre='#bfaa85'
   const l=left.front
   l.shop({trade:'parcels',spacing:.79,tint:'#536458',entry:-1,lights:3,return:'square'})
@@ -1028,37 +1488,69 @@ function island(){
     light(l,x,4.91,1.05,1.71)
     light(l,x,7.26,.98,1.21,'sash',2)
   }
-  for(const x of [-3.11,0,3.11]){
-    light(left.left,x,5.03,1.08,1.69)
-    light(left.left,x,7.27,.97,1.24)
-    light(left.left,x,1.85,1.36,1.86)
+  // The west return from 9710.92,17094.39. The upper triplet has a
+  // square head, the lower one a round head with a broad stone key.
+  const v=left.left
+  v.shop({...display,id:'return',x:.82,width:8.16,tint:'#536458',entry:0,lights:3})
+  v.door({id:'lodging',x:-4.14,width:1.08,height:2.35,paint:green,fanlight:'square',fanHeight:.41})
+  const x=.05
+  for(const [base,head,rise] of [[4.04,5.54,.621],[6.96,8.15,0]]){
+    light(v,x,(base+head)/2,1.24,head-base)
+    if(rise)roundHead(v,x,head,rise,.167,wash,false,trim)
+    for(const k of sides){
+      const u=x+k*1.088
+      light(v,u,(base+head)/2,.59,head-base,'sash',1)
+      surround(v,u,base,.59,head,trim)
+    }
+    surround(v,x,base,1.24,head,trim,rise)
+    v.box(x,base-.094,.066,3.11,.135,.18,trim)
   }
+  v.box(x,6.178,.064,.22,.29,.176,trim)
+  for(const g of [v,l]){
+    const k=g===v?1:-1
+    for(let i=0;i<13;i++){
+      const w=i%2?.51:.641
+      g.box(k*(g.w-w)/2,3.97+i*.379,.026,w,.365,.089,trim)
+    }
+    g.box(0,6.59,.037,g.w,.111,.168,trim)
+    g.box(0,8.88,-.04,g.w,.84,.32,material('render',wash))
+    lip(g,9.24,g.w,trim)
+  }
+
   shopBlind(l,{id:'linen',width:l.w-.32,rail:[2.46,2.12]})
   const mid=line(...ends[1],...ends[2])
-  const {front:f,rear}=streetRange(spec('island-centre',10,10.48,2.46,brick,slate,'Taunt POX0119843 and POX0119846'),mid)
-  f.shop({tint:dark,trade:'parcels',spacing:.59,lodging:true,entry:0,lights:2,style:'iron',return:'square'})
-  f.box(0,10.62,.09,f.w,.76,.42,rust)
-  f.box(0,10.18,.13,f.w+.15,.22,.53,ochre)
+
+  // Field & Hawkins, No.23. SODC App A p13 and 9711,17094.
+  // Paired consoles and incised joints in the outer stone piers.
+  const {front:f,rear}=streetRange(spec('island-centre',10,10.48,2.46,stone,slate,
+    'Taunt POX0119843 and POX0119846, SODC App A p13'),mid)
+  f.shop({...display,tint:dark,spacing:.73,entry:0,lights:2,style:'iron',return:'square'})
   for(const k of sides){
     stack(mid,k*(f.w/2-.44),12.49,-5,2,rust)
-    f.box(k*(f.w/2-.2),7.21,.06,.39,7.43,.21,rust)
-    for(const y of [5.31,8.68]){
-      light(f,k*2.54,y,1.01,1.95)
-      f.box(k*2.54,y+1.11,.073,1.32,.18,.21,ochre)
-      light(rear,k*2.54,y,1.14,1.79)
+    for(let j=0;j<17;j++)f.box(k*(f.w/2-.26),3.91+j*.385,.018,.508,.369,.117,cream)
+  }
+  for(const x of [-2.34,0,2.34]){
+    for(const [y,h] of [[5.21,1.97],[8.53,1.69]]){
+      const w=x?1.02:1.58
+      light(f,x,y,w,h,'sash',2)
+      surround(f,x,y-h/2,w,y+h/2,cream)
+      light(rear,x,y,1.09,1.71)
+      if(!x){
+        lip(f,y+h/2+.21,2.24,trim)
+        for(const k of sides){
+          f.box(k*.932,y+h/2+.04,.106,.178,.352,.27,cream)
+          f.cyl(k*.932,y+h/2+.089,.248,.089,.089,.19,trim,10)
+        }
+      }
     }
   }
-  for(const y of [5.31,8.68]){
-    light(f,0,y,1.64,2.03)
-    f.box(0,y+1.22,.17,2.17,.23,.44,ochre)
-    f.box(0,y-1.19,.34,2.6,.21,.77,stone)
-    f.box(0,y-.37,.67,2.5,.07,.08,iron)
-    for(let i=-7;i<=7;i++)f.box(i*.17,y-.73,.67,.082,.79,.088,iron)
-    for(const k of sides){
-      f.box(k*1.19,y-.37,.34,.07,.07,.67,iron)
-      f.box(k*.92,y-1.38,.21,.26,.34,.44,ochre)
-    }
-  }
+  f.box(0,7.17,.13,1.97,.085,.33,stone)
+  for(let j=-6;j<=6;j++)f.box(j*.142,7.36,.251,.032,.34,.032,iron)
+  f.box(0,7.53,.25,1.81,.047,.051,iron)
+  for(let j=-15;j<=15;j++)f.box(j*.246,10.07,.134,.12,.172,.29,cream)
+  lip(f,10.14,f.w+.15,cream)
+  f.box(0,10.43,.116,f.w+.28,.174,.59,stone)
+  lip(f,10.51,f.w+.31,trim)
   // No.24: NHLE 1048498. Two tiers of blind segmental heads
   // between incised pilasters, over the small-paned double showcase.
   const right=hippedRange(spec('island-east',10,9.21,2.19,stone,slate,
@@ -1088,6 +1580,7 @@ function island(){
 
 // NHLE 1284569, Payne and Son, No.1, and POX0119843. Firm and
 // jewellery trade from Payne's history; the lettering is inferred.
+
 function exchangeRow(){
   const dark='#34302a',warm='#cbb58b'
   const a=line(316,264,310.8,294)
@@ -1108,41 +1601,76 @@ function exchangeRow(){
     }
   }
   f.sign('PAYNE & SON',0,3.74,.131,6.6,.48,green,'#d9b56a')
-  for(const y of [4.08,7.29,10.18])f.box(0,y,.1,a.w+.17,.19,.34,trim)
-  for(const x of [-3.46,0,3.46]){
-    for(const [y,h] of [[5.66,2.18],[8.69,1.52]]){
-      light(f,x,y,1.44,h)
-      f.box(x,y+h/2+.13,.1,.32,.36,.26,trim)
-      f.box(x,y-h/2-.07,.1,1.81,.16,.28,trim)
+  // NHLE 1284569, 9734,17091. Keep the period jewellery display.
+  for(const y of [3.99,7.18,10.09])lip(f,y,a.w+.11,trim)
+  for(let j=-22;j<=22;j++)f.box(j*.24,3.944,.119,.123,.106,.154,cream)
+  for(const x of [-3.38,0,3.38]){
+    for(const [y,h,rows] of [[5.65,2.39,4],[8.62,1.28,2]]){
+      f.opening({id:'payne-'+x+'-'+rows,kind:'sash',x,y,width:1.44,height:h,lights:3,rows})
+      surround(f,x,y-h/2,1.44,y+h/2,cream)
+      f.box(x,y-h/2-.064,.1,1.81,.128,.28,trim)
     }
   }
-  f.box(0,10.52,.05,a.w,.62,.37,stone)
-  // HT11494: a short run of high parapets, then the lower, shuttered
-  // gable next to the Exchange. The two blinds meet above the doors.
+  f.box(0,10.6,.012,a.w,.62,.32,stone)
+  lip(f,10.88,a.w,stone)
+  // SODC Appendix A p12 and June 2017 views from 9734,17091 and
+  // 9738,17104. Bow lights and the shallow iron balcony are retained.
   const b=line(310.3,297,303.8,333)
-  const {front:i}=hippedRange(spec('east-inn',9,9.73,2.73,brick,slate,'Taunt HT11494, SODC Appendix A p.12'),b)
-  i.shop({tint:'#553831',entry:1,width:5.32,x:(5.32-b.w)/2,style:'oak',trade:'parcels',lights:2})
-  i.shop({id:'next',tint:'#263c3f',entry:-1,width:b.w-5.32,x:2.66,arched:true,lights:4})
-  shopBlind(i,{id:'blind',x:2.66,width:b.w-5.55,rail:[2.46,2.26]})
-  for(const x of [-5.11,-2.52,.45,2.83,5.14]){
-    light(i,x,5.17,1.16,2.1)
-    light(i,x,8.3,1.14,1.63)
+  const bank=hippedRange(spec('east-inn',9,9.73,2.73,brick,slate,'No.2, App A p12, Street View June 2017'),b)
+  const i=bank.front
+  i.door({id:'bank',x:0,width:1.53,height:2.48,paired:true,paint:oak,fanlight:'square',fanHeight:.69})
+  surround(i,0,.1,1.67,3.31,stone)
+  for(const k of sides){
+    bowWindow(i,{id:'bow-'+k,x:k*3.92,width:3.36,projection:.57,lights:7,rows:5,
+      base:-.28,sill:.5625,head:3.1875,top:3.49,paint:stone,frame:ivory})
+    i.box(k*1.23,1.77,.105,.41,3.54,.32,stone)
+    lip(i,3.25,.63,cream,k*1.23)
   }
-  i.box(0,9.91,.04,b.w,.57,.42,material('brick',brick))
-  i.box(0,9.59,.14,b.w,.21,.43,trim)
+  for(const y of [5.14,8.06])for(const x of [-2.02,1.87])light(bank.left,x,y,1.23,1.5)
+  i.box(0,3.55,.41,3.13,.21,1.01,stone)
+  for(const y of [3.71,4.48])i.box(0,y,.85,2.93,.077,.081,iron)
+  for(let j=-8;j<=8;j++){
+    const x=j*.177
+    i.box(x,4.066,.86,.078,.828,.078,iron)
+    i.cyl(x,4.29,.86,.047,.027,.12,iron,6)
+  }
+  for(const k of sides)for(const y of [3.71,4.48])i.box(k*1.44,y,.43,.046,.05,.85,iron)
+  for(const x of [-3.92,0,3.92]){
+    light(i,x,5.03,1.58,2.56)
+    light(i,x,8.07,1.54,1.67)
+    surround(i,x,3.75,1.58,6.31,stone)
+    flatArch(i,{positions:[{x,y:8.905}],width:1.54,field:brick,brick:redDress})
+  }
+  i.box(0,9.91,.04,b.w,.57,.42,bond(brick))
+  lip(i,10.14,b.w,stone)
   stack(b,4.46,12.14,-4.5,4,brick)
+
+  // No.3, 9735.58,17114.77. Both groups have a central fan
+  // beneath a raised hood. Leave air between the parapet balusters.
   const c=line(303.8,333,300,354)
-  const {front:m}=streetRange(spec('east-centre',10,10.27,3.17,wash,slate,'Taunt HT11494'),c)
-  m.shop({trade:'parcels',tint:'#41463a',entry:0,return:'square',style:'iron',awning:true})
-  m.box(0,9.85,.21,c.w+.23,.28,.68,trim)
-  m.box(0,10.31,.13,c.w,.67,.48,wash)
-  for(const x of [-2.43,0,2.43]){
-    light(m,x,5.63,1.22,2.22)
-    light(m,x,8.53,1.09,1.63)
-    m.box(x,6.89,.1,1.57,.19,.25,trim)
+  const {front:m}=streetRange(spec('east-centre',10,10.27,3.17,wash,slate,'Taunt HT11494, Street View June 2017'),c)
+  m.shop({...display,tint:'#41463a',entry:0,return:'square',style:'iron',awning:true})
+  for(const [base,head] of [[4.13,6.11],[7.48,8.93]]){
+    light(m,0,(base+head)/2,1.49,head-base,'sash',2)
+    roundHead(m,0,head,.745,.14,wash,false,cream)
+    surround(m,0,base,1.49,head,ivory,.745)
+    for(const k of sides){
+      light(m,k*1.18,(base+head)/2,.56,head-base,'sash',1)
+      surround(m,k*1.18,base,.56,head,ivory)
+      lip(m,head,.89,cream,k*1.23)
+    }
+    m.box(0,base-.09,.071,3.49,.139,.29,trim)
   }
   for(const k of sides)m.box(k*(c.w/2-.25),7.12,.081,.44,6.76,.24,stone)
-  pediment(m,0,9.55,2.73,1.54,warm)
+  lip(m,10.12,c.w+.15,ivory)
+  for(let j=-13;j<=13;j++){
+    const x=j*(c.w-.52)/26
+    const turn=profiledSupport(m,(y,r)=>Array.from({length:9},(_,k)=>
+      [x+r*Math.cos(k*pi/4),y,.066+r*Math.sin(k*pi/4)]))
+    turn(new Color(stone),[[10.27,.091],[10.4,.091],[10.56,.052],[10.72,.074],[10.79,.049],[10.87,.094]])
+  }
+  m.box(0,10.94,.06,c.w,.16,.37,stone)
+
   const g=line(299.9,354.45,293,395.4)
   const {front:p}=streetRange(spec('exchange-neighbour',10,7.36,3.54,wash,slate,
     'NHLE 1182362, pre-bank frontage in Taunt HT11494'),g)
@@ -1178,38 +1706,98 @@ function exchangeRow(){
   }
 }
 
+// The muntins continue up from the meeting rail to the three pointed
+// divisions of the head. Stop each outer branch at the circular rebate.
+function gothick(f,x,y,r){
+  const quad=mouldings(f),paint=new Color(ivory)
+  const span=(r-.05)*2/3
+  for(const j of [-1,0,1]){
+    const mid=j*span,peak=Math.sqrt((r-.054)**2-mid**2)
+    for(const k of sides){
+      const path=[]
+      for(let i=0;i<=8;i++){
+        const t=i/8
+        path.push([x+mid+k*span*(1-t*t)/2,y+t*peak])
+      }
+      section(path,[[-.013,-.061],[.013,-.061]],(...p)=>quad(paint,...p))
+    }
+  }
+}
+
+function venetian(f,x,base,spring,r,side,gothic){
+  const h=spring-base,y=base+h/2,w=2*r+2*side+.16
+  const id='venetian-'+x+'-'+base
+  f.opening({id,kind:gothic?'sash':'casement',x,y,width:2*r,height:h,lights:gothic?3:2,
+    rows:h>1.6?4:2,trim:ivory,sill:false})
+  for(const k of sides){
+    const u=x+k*(r+.08+side/2)
+    f.opening({id:id+'-side-'+k,kind:'sash',x:u,y,width:side,height:h,lights:1,rows:h>1.6?4:2,trim:ivory,sill:false})
+    f.box(x+k*(r+.04),y,-.037,.081,h,.113,ivory)
+    f.box(x+k*(r+.08+side/2),spring+.036,.011,side+.16,.072,.114,ivory)
+    f.box(x+k*(w/2+.084),y,-.071,.168,h,.142,bond(redDress))
+    f.cut(x+k*(w/2+.084),y,.168,h)
+    const len=side+.08
+    const head=x+k*(r+.168+len/2)
+    f.cut(head,spring+.09,len,.18)
+    f.box(head,spring+.09,-.08,len,.18,.16,bond(redDress))
+  }
+  roundHead(f,x,spring,r,.168,greyStock)
+  if(gothic)gothick(f,x,spring,r)
+  else{
+    const quad=mouldings(f)
+    for(const k of sides)section([[x,spring],[x+k*r*.64,spring+r*.64]],
+      [[-.014,-.061],[.014,-.061]],(...p)=>quad(new Color(ivory),...p))
+  }
+  f.box(x,base-.058,.038,w+.23,.116,.234,trim)
+}
+
 // No.14, NHLE 1284529. Two Venetian lights with rubbed red heads.
 // Ground-floor joinery before the later shop conversion is conjectural.
 function venetianPair(){
   const a=line(182.56,394.2,185.85,379.5)
-  const grey=material('brick','#877e70'),red='#9d5137'
-  const {front:f}=streetRange({...spec('west-centre',9,9.32,3.31,brick,tile,'NHLE 1284529'),wall:grey},a)
-  for(const y of [4.81,7.84]){
-    for(const k of sides)light(f,k*1.36,y-.24,.83,1.72,'sash',2)
-    light(f,0,y,1.54,2.22,'fan',2)
-    arch(f,0,y+.34,.94,.91,.17,.23,red)
-    f.box(0,y-1.22,.1,3.99,.18,.26,trim)
-  }
+  const {front:f,rear:r}=streetRange({...spec('west-centre',9,9.32,3.31,brick,tile,'NHLE 1284529, '+martinView),
+    wall:bond(greyStock)},a)
+  venetian(f,0,3.93,5.97,.81,.66,false)
+  venetian(f,0,7.16,8.14,.74,.61,false)
   f.door({id:'entry',x:-1.66,width:1.18,height:2.2,paint:green,fanlight:'square',fanHeight:.53})
   light(f,.82,1.65,2.5,2.09,'sash',4)
-  stack(a,-2.14,12.34,-4.5,3,red)
-  const n=shop('west-centre-north',[185.85,379.5,189.21,361.4],9,9.31,brick,2,green,1)
-  // SODC Appendix A, p.12, No.16. Paired dormers and brick fronts
-  // frame the southern edge of the Feathers. Earlier shop inferred.
-  const {front:b,rear}=streetRange(spec('market-16',9,6.55,3.42,brick,slate,'SODC App A p12'),
+  for(const y of [4.93,7.96])light(r,0,y,1.21,1.61)
+  lip(f,9.15,a.w,soot)
+  stack(a,-2.14,12.34,-4.5,3,brick)
+
+  // No.15, NHLE 1048501. The Bath stone ground floor and parapet are C20.
+  const s=line(185.85,379.5,189.21,361.4)
+  const {front:n,rear:back}=streetRange({...spec('west-centre-north',9,9.69,3.14,brick,tile,
+    'NHLE 1048501, '+martinView),wall:bond(greyStock),inferred:'Entrance and parlour sashes before conversion, roof pitch'},s)
+  for(const k of sides){
+    const x=k*1.64
+    venetian(n,x,4.06,6.06,.59,.445,true)
+    venetian(n,x,7.42,8.48,.56,.438,true)
+    light(n,k*2.04,1.88,1.52,2.26)
+    for(const y of [1.78,5.01,8.16])light(back,x,y,1.19,1.62)
+  }
+  flatArch(n,{width:1.52,positions:sides.map(k=>({x:k*2.04,y:3.01})),field:greyStock,brick:redDress})
+  n.door({id:'entry',x:0,width:1.24,height:2.43,paint:green,fanlight:'round',fanHeight:.62})
+  surround(n,0,.12,1.24,2.55,trim,.62)
+  for(const y of [3.61,6.99,9.36])n.course({y,height:.153,depth:.109,material:bond(redDress)})
+  lip(n,9.52,n.w,redDress)
+  stack(s,2.59,12.38,-4.5,3,brick)
+
+  // No.16. Two attic lights and a separate house entrance.
+  const {front:b,rear,model}=streetRange(spec('market-16',9,6.55,3.42,brick,slate,martinView),
     line(189.21,361.4,192.15,344.2))
-  b.shop({tint:'#49352a',entry:-1,style:'oak',trade:'parcels',lights:3})
+  b.shop({...display,id:'shop',x:.855,width:b.w-1.76,tint:'#49352a',entry:-1,style:'oak',lights:3})
+  const x=-b.w/2+.85
+  b.door({id:'house',x,width:1.14,height:2.36,fanlight:'square',fanHeight:.35,paint:oak})
+  surround(b,x,.12,1.14,2.83,trim)
+  lip(b,2.95,1.65,trim,x)
   for(const x of [-1.47,1.47]){
     light(b,x,4.84,1.26,1.76)
-    brickHead(b,x,5.76,1.32)
     light(rear,-x,4.6,1.08,1.62)
-    const d=face(b,x,-.53)
-    d.box(0,7.34,-1.17,1.77,1.74,2.34,cream)
-    d.box(0,8.21,-1.16,1.89,.12,2.53,slate)
-    pediment(d,0,8.22,1.86,.47,trim)
-    sash(d,0,7.47,1.28,1.14,2)
+    roofLight(model,b,x,6.55,1.77)
   }
-  n.box(0,3.99,.08,n.w,.18,.19,trim)
+  flatArch(b,{width:1.26,positions:sides.map(k=>({x:k*1.47,y:5.72})),field:brick,brick:redDress})
+  lip(b,6.38,b.w,trim)
 }
 
 // NHLE 1182318, SU60728 89401. Hawkins's Macfarlane drinking fountain.
@@ -1394,21 +1982,168 @@ function churchLaneInns(){
   stack(t,-1.92,7.98,-3.25,3,brick)
 }
 
-// The narrow white range beyond the post office in Geograph 2114054.
-// Turn the entrance back towards the court, away from the churchyard.
+// No.7, MOX17656, South Oxon list 11/134. View from 9692.47,
+// 17173.82. Roughcast gable with a single tier of 16, 16 and 12 panes.
 function churchyardMews(){
   const s=run(9670.7,17181.4,9686.39,17183.64)
-  const {front:f,ends}=streetRange({...spec('return-churchyard-mews',8.34,5.56,3.12,wash,slate,
-    'Geograph 2114054, south neighbour; court inferred'),gableEnds:[1]},s)
+  const {front:f,ends}=streetRange({...spec('return-churchyard-mews',8.34,5.56,3.42,'#d1cabd',tile,
+    'MOX17656, Street View Aug 2025, yard inferred'),gableEnds:[1]},s)
   const end=ends[1]
-  light(end,-1.87,4.24,1.45,1.78)
-  light(end,1.83,4.24,1.25,1.78)
-  light(end,-1.87,1.61,2.53,1.66,'sash',4)
-  end.door({id:'street',x:1.84,width:1.16,height:2.32,paint:green,trim})
-  end.box(1.84,2.48,.23,1.67,.15,.67,trim)
-  for(const x of [-5.7,-2.04,1.97,5.63])light(f,x,4.08,1.07,1.44,'casement',2)
+  for(const [y,w,h,n] of [[1.57,1.58,1.87,4],[4.31,1.43,1.79,4],[6.76,1.11,1.27,3]]){
+    light(end,0,y,w,h,'sash',n)
+    end.box(0,y+h/2+.053,.041,w+.19,.106,.206,soot)
+  }
+  end.door({id:'street',x:-2.61,width:1.17,height:2.22,paint:green,trim,fanlight:'square',fanHeight:.38})
+  surround(end,-2.61,.12,1.17,2.72,green)
+  lip(end,2.82,1.67,green,-2.61)
+  end.course({y:.082,height:.49,depth:.095,material:soot})
+  for(const k of sides)end.beam(0,9.03,.083,k*4.26,5.5,.083,.118,soot)
+  for(const x of [-5.24,-.24,4.69])light(f,x,4.08,1.28,1.67,'sash',4)
   f.door({id:'carriage',x:-4.3,width:2.84,height:2.72,paired:true,kind:'boarded',paint:green})
   f.door({id:'court',x:4.4,width:1.06,height:2.21,paint:oak})
   for(const x of [-1.21,1.22])light(f,x,1.64,1.04,1.36,'fixed',2)
-  stack(s,-6.47,8.41,-4.17,3,brick)
+  stack(s,-6.47,8.77,-4.17,3,brick)
+
+  // SU6089SE, facing the churchyard. Split the long dependency at
+  // the change in eaves visible from 9690.94,17183.66. Domestic
+  // joinery below the low tiled roof and the shop fittings inferred.
+  const mid=[9686.16,17191.19]
+  const low=streetRange(spec('return-churchyard-south',6.23,5.16,2.87,wash,tile,martinView),
+    run(...mid,9687.14,17185.99))
+  for(const x of [-1.04,1.04])light(low.front,x,4.02,1.05,1.24,'casement',2)
+  light(low.front,-.93,1.54,2.32,1.61,'casement',3)
+  low.front.door({id:'house',x:1.42,width:1.03,height:2.24,paint:green})
+  low.rear.door({id:'yard',x:1.01,width:1.14,height:2.17,paint:oak,kind:'boarded'})
+  const {front:v,rear}=streetRange(spec('churchyard-case',6.23,6.21,2.43,wash,slate,martinView),
+    run(9684.82,17199.97,...mid))
+  for(const k of sides){
+    const x=k*2.38
+    light(v,x,4.64,1.38,1.77,'casement',2)
+    light(v,x,1.61,2.28,2.08,'fixed',4)
+    surround(v,x,.57,2.28,2.65,ivory)
+    light(rear,x,4.48,1.28,1.54)
+  }
+  v.door({id:'shop',x:0,width:1.19,height:2.17,kind:'glazed',fanlight:'square',fanHeight:.36,paint:ivory})
+  surround(v,0,.12,1.19,2.65,ivory)
+  v.box(0,3.03,.073,v.w-.24,.49,.194,green)
+  lip(v,3.28,v.w-.16,ivory)
+  lip(v,6.035,v.w,trim)
+  stack(v,3.47,8.34,-3.12,2,brick)
+}
+
+// South side of High Street. Keep the OS SU6089SE yard and street
+// returns. Google Street View August 2025 gives the surviving upper
+// lights and roof breaks. Shop cases and stock are inferred for 1905.
+const highView='Google Street View 2025-08 '
+const display={trade:'parcels',shelves:1,spacing:.84}
+
+function islandFront(){
+  // 9737,17009 and 9747,17008. The two taller sashes next to the
+  // junction contrast with the blind second-floor recess at the east.
+  const s=line(316,88,278,91)
+  const {front:f,right,rear}=hippedRange(spec('high-island',8.25,9.18,2.34,wash,slate,
+    highView+'9737,17009 and 9747,17008'),s)
+  const west=s.w-7.76
+  for(const [id,x,width,tint,entry] of [['east',-s.w/2+1.95,3.9,green,1],
+    ['centre',-s.w/2+5.83,3.86,'#534033',-1],['west',3.88,west,green,1]]){
+    f.shop({...display,id,x,width:width-.058,tint,entry,lights:width>5?3:2,arched:id==='west'})
+  }
+  const east=-s.w/2+1.95,centre=east+3.88
+  light(f,east,5.18,1.29,1.89,'sash',2)
+  f.cut(east,7.91,1.29,1.38)
+  f.box(east,7.91,-.108,1.29,1.38,.11,material('render',wash))
+  f.box(east,7.16,.04,1.43,.12,.21,trim)
+  for(const y of [5.21,7.89])light(f,centre,y,1.83,1.16,'casement',3)
+  for(const x of [3.88-west*.225,3.88+west*.225]){
+    light(f,x,5.32,1.48,2.21)
+    light(f,x,7.96,1.46,1.64)
+    for(const y of [6.56,8.89])hoodMould(f,{x,spring:y,radius:.86,thickness:.094})
+  }
+  for(const x of [3.88-west/2+.12,s.w/2-.15])f.box(x,6.36,.04,.27,5.23,.15,cream)
+  for(const x of [-2.41,.24,2.58]){
+    light(right,x,5.28,1.32,1.94)
+    light(right,x,7.91,1.23,1.52)
+    light(right,x,1.77,1.32,1.91)
+  }
+  for(const x of [-5,-1.61,1.7,5.13])light(rear,x,5.17)
+  entablature(f,{y:8.96,width:f.w,height:.25,depth:.17,colour:oak})
+  stack(s,-2.31,11.31,-4.13,3,brick)
+}
+
+// Opposite the George. Two gabled dormers above the long shop and
+// a flat light above the narrower house, looking south from 9777,17005.
+function woodFront(){
+  const s=line(416,84,369,87)
+  const {model,front:f,rear:r}=streetRange(spec('high-wood',7,6.58,2.83,wash,tile,
+    highView+'9767,17006 and 9777,17005'),s)
+  const w=s.w-5.34,x=-s.w/2+2.67
+  f.shop({...display,id:'narrow',x,width:5.27,tint:cream,entry:0,lights:1,return:'splay'})
+  f.shop({...display,id:'long',x:2.67,width:w-.08,tint:green,entry:0,lights:4,return:'square'})
+  for(const u of [x-1.23,x+1.23])light(f,u,5.09,1.42,1.79)
+  const loft=projection(model,'attic',face(f,x,-.14),{width:1.69,base:6.51,top:8.05,depth:2.12,
+    wall:material('render',cream)})
+  light(loft,0,7.29,1.36,1.23,'sash',2)
+  loft.box(0,8.09,-1.04,1.87,.12,2.42,slate)
+  for(const k of sides){
+    const u=2.67+k*w*.243
+    light(f,u,5.04,2.39,1.51,'casement',4)
+    const dormer=projection(model,'roof-'+k,face(f,u,-.11),
+      {width:1.93,base:6.53,top:7.89,depth:2.61,wall:material('render',wash)})
+    light(dormer,0,7.22,1.67,1.14,'casement',4)
+    crossGable(dormer,'head',{x:0,width:1.93,eaves:7.89,rise:.76,depth:2.69,
+      wall:material('render',wash),cover:tile,coping:oak})
+  }
+  for(const u of [-6.51,-3.12,.1,3.08,6.51])light(r,u,4.96,1.22,1.57)
+  entablature(f,{width:f.w,y:6.29,height:.29,depth:.19,colour:oak})
+  stack(s,-s.w/2+5.34,9.26,-3.51,4,brick)
+}
+
+// Looking east from Wood Street (9789,17011), then back west
+// (9803,17003). The corner has brick gablets rising through its
+// parapet. The adjoining grey brick house retains a fanlight.
+function woodCorner(){
+  const joint=[472,74.51]
+  const home=line(492,73,...joint)
+  const {front:h,model}=streetRange({...spec('high-east-house',10.6,6.53,2.68,brick,tile,
+    highView+'9813,17003'),wall:material('brick','#918071')},home)
+  h.door({id:'entry',width:1.07,height:2.31,paint:'#692f24',fanlight:'round',fanHeight:.535})
+  hoodMould(h,{spring:2.43,radius:.652,rise:.652,drop:2.32,colour:brick})
+  for(const x of [-2.39,0,2.39]){
+    light(h,x,4.99,1.34,1.83)
+    brickHead(h,x,5.91,1.34)
+    if(x){
+      light(h,x,1.77,1.45,1.94)
+      brickHead(h,x,2.74,1.45)
+      const g=projection(model,'attic-'+x,face(h,x,-.19),{width:1.55,base:6.49,top:7.85,
+        depth:3.14,wall:material('render',wash)})
+      light(g,0,7.18,1.29,1.11)
+      g.box(0,7.92,-1.53,1.71,.14,3.41,slate)
+    }
+  }
+  entablature(h,{width:h.w,y:6.26,height:.26,depth:.13,colour:brick,dentils:.205})
+  const s=line(...joint,439,77)
+  const {front:f,rear:r,ends}=streetRange({...spec('high-east',10.6,6.92,2.74,brick,tile,
+    highView+'9789,17011 and 9793,17003'),gableEnds:[1]},s)
+  const w=s.w/3
+  for(const i of [-1,0,1]){
+    const x=i*w
+    f.shop({...display,id:'case-'+i,x,width:w-.071,tint:i<0?'#692f24':'#293a37',entry:i===1?-1:1,
+      lights:2,return:i?'splay':'square'})
+    light(f,x,5.02,1.42,1.86,'sash',2)
+    brickHead(f,x,5.95,1.42)
+    light(r,x,5.04,1.24,1.62)
+    const g=crossGable(f,'gable-'+i,{x,width:2.42,base:6.92,eaves:8.13,rise:.79,
+      z:.18,depth:4.04,wall:material('brick',brick),cover:tile,coping:brick})
+    light(g,0,7.74,1.32,1.32,'casement',2)
+    for(const k of sides)f.box(x+k*(w+2.42)/4,7.21,.013,(w-2.42)/2,.76,.31,brick)
+  }
+  entablature(f,{width:f.w,y:6.46,height:.27,depth:.12,colour:brick})
+  const side=ends[1]
+  for(const x of [-2.21,2.87]){
+    light(side,x,1.78,1.48,1.89,'fixed',2)
+    light(side,x,5.09,1.31,1.77,'sash',2)
+    for(const y of [2.73,5.99])brickHead(side,x,y,1.46)
+  }
+  side.door({id:'service',x:.49,width:1.12,height:2.34,paint:green})
+  stack(s,3.49,9.36,-5.32,4,brick)
 }

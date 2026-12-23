@@ -265,6 +265,13 @@
     ]
   },
   {
+    "id":"architecture/brickwork","title":"Gauged flat arches and contrasting bonds","assembly":true,"building":"workshop/brickwork","module":"architecture/masonry/brickwork","recipe":"flatArch",
+    "variants":[
+      {"id":"red","part":"red","elevation":"front","sample":{"width":2.46,"height":2.52,"depth":1,"args":{"width":1.23,"field":"#827a70","brick":"#a64d35"}}},
+      {"id":"buff","part":"buff","elevation":"front","sample":{"width":3.22,"height":2.52,"depth":1,"args":{"width":1.82,"field":"#9b4937","brick":"#e0be86","rows":4,"splay":0.18}}}
+    ]
+  },
+  {
     "id":"architecture/masonry","title":"Dressed stone and mortar joints","assembly":true,"building":"workshop/masonry","module":"architecture/masonry/jointedStone","recipe":"masonry",
     "variants":[
       {"id":"arch","part":"arch","elevation":"front","sample":{"width":4.6,"height":3.8,"depth":3.8,"args":{"style":"arch"}}},

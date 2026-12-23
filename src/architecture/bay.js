@@ -43,21 +43,26 @@ export function cantedBay(s,spec){
   // Sweep each string course as part of the wall, without leaving
   // hidden faces behind it. The top course can also form the coping.
   const coping=courses.includes(top)
-  function apron(from,to){
+  function apron(from,to,finish=colour){
     const profile=[[0,from]]
     for(const y of courses)if(y>=from&&y<=to){
       profile.push([0,y-.085],[.108,y-.085],[.14,y-.056],[.14,y+.054],[0,y+.085])
     }
     if(to>profile.at(-1)[1])profile.push([0,to])
-    if(profile.length>1)course(0,colour,profile)
+    if(profile.length>1)course(0,finish,profile)
   }
   // A weathered sill, throat, narrow bed mould and recessed soffit.
   let level=base
   for(const t of tiers){
     const sill=bottom(t),lintel=head(t)
-    apron(level,sill-.11)
+    apron(level,sill-.11,level===base&&spec.plinth?new T.Color(spec.plinth):colour)
     course(sill,colour,[[-.15,0],[0,0],[.074,-.017],[.074,-.06],[.064,-.069],[.034,-.069],[.034,-.088],[0,-.11]])
-    course(lintel,colour,[[-.15,0],[0,0],[.024,.024],[.024,.071],[.055,.089],[.055,.122],[0,.122]])
+    if(spec.head){
+      course(lintel,colour,[[-.15,0],[-spec.head.recess,0]])
+      level=lintel+spec.head.height
+      continue
+    }
+    else course(lintel,colour,[[-.15,0],[0,0],[.024,.024],[.024,.071],[.055,.089],[.055,.122],[0,.122]])
     level=lintel+.122
   }
   apron(level,top)
@@ -107,6 +112,7 @@ export function cantedBay(s,spec){
           width:opening,height,kind:joinery,lights:divisions,rows:t.rows??rows,bars,trim:paint,sill:false})
       }
       stile(start,width/2,y,height)
+      if(spec.head)spec.head.draw(b,first,head(t),opening,spec.head.height,width,spec.head.recess)
     }
     return b
   }

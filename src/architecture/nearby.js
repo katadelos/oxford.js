@@ -21,7 +21,14 @@ export function nearby(f,material,finish){
     })
   }
   const batch=batches.get(key)
-  return {...batch,pose:pose.premultiply(batch.inverse)}
+  const transform=pose.premultiply(batch.inverse)
+  if(import.meta.worldCompiler&&material.startsWith('mouldings/')&&!patterns.has(f.beforeBatch)){
+    const parts=batch.buildings??=new Map()
+    const owner=f.building??f
+    if(!parts.has(owner))parts.set(owner,{vertices:[],colours:[],indices:[]})
+    return {...parts.get(owner),pose:transform}
+  }
+  return {...batch,pose:transform}
 }
 
 // Opaque sweeps and applied relief share one material and one draw per
@@ -31,6 +38,20 @@ const finish=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 function mouldingBatch(f,range){
   return nearby(f,'mouldings/'+range,batch=>{
     const g=new T.BufferGeometry()
+    if(batch.buildings){
+      // Keep one draw per material. Each building owns a continuous
+      // index interval, including its returns and nested window frames.
+      const parts=[]
+      for(const part of batch.buildings.values()){
+        if(!part.indices.length)continue
+        const base=batch.vertices.length/3
+        for(const v of part.vertices)batch.vertices.push(v)
+        for(const c of part.colours)batch.colours.push(c)
+        for(const i of part.indices)batch.indices.push(i+base)
+        parts.push([part.vertices.length/3,part.indices.length])
+      }
+      if((parts.length>1&&batch.indices.length>=768)||batch.indices.length>3072)g.userData.buildings=parts
+    }
     g.setAttribute('position',new T.Float32BufferAttribute(batch.vertices,3))
     g.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3))
     g.setIndex(batch.indices)
