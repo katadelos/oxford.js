@@ -25,8 +25,12 @@ function approach(door,at,free){
 
 export function visits(free,elevation,air){
   const nearby=spatialIndex(5),active=new Set()
+  const thresholds=[]
   function add(doors){
-    for(const door of doors)nearby.add(door,door.x-4,door.z-4,door.x+4,door.z+4)
+    for(const door of doors){
+      if(door.walkThrough)thresholds.push(door)
+      else nearby.add(door,door.x-4,door.z-4,door.x+4,door.z+4)
+    }
   }
 
   // Pick the next call a frontage or two ahead. The door design is a
@@ -109,6 +113,13 @@ export function visits(free,elevation,air){
   // Resume the original journey at the exit point without advancing through
   // the street while the person was inside.
   function update(time,dt,eye,people,wet,flyer){
+    // Open from either side. Keep the leaf against its jamb until the
+    // visitor has passed its full swing, including when backing out.
+    for(const d of thresholds){
+      const x=eye.x-d.x,z=eye.z-d.z
+      const near=Math.abs(x*d.nz-z*d.nx)<.79&&Math.abs(eye.y-d.y-1.65)<.75
+      d.open(near?1-smoothstep(Math.abs(x*d.nx+z*d.nz),1.16,1.94):0)
+    }
     for(const p of people)if(!wet||!p.umbrella)start(p,time,eye,people,flyer)
     for(const p of active){
       const v=p.visit,{enter,leave,d,resume,end}=v

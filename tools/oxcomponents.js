@@ -73,6 +73,7 @@ function construct(target,source,{building},{face,run},{gableFace}){
     source[recipe](f,args)
     return
   }
+  if(target.building.startsWith('covered-market/'))return source[recipe](part)
   if(recipe==='sixteenEntrance'){
     const spec=source.sixteenSite(),frame=run(...spec.from,...spec.to)
     const {f,backing}=wall({frame,spec},building,-1.3)

@@ -294,7 +294,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const width=paired?w/2:w,c=Math.cos(a),s=Math.sin(a)
     for(let i=0;i<(paired?2:1);i++){
       const u=-w/2+i*width+.006
-      place('leaf/'+kind+'/'+i,()=>doorLeaf(kind,i===1),
+      const hand=color.walkThrough==='right'?1:i
+      place('leaf/'+kind+'/'+hand,()=>doorLeaf(kind,hand===1),
         x+c*u,y-h/2+.005,z-s*u,width-.012,h-.009,1,door,a)
     }
   }

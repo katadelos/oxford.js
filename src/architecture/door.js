@@ -2,14 +2,16 @@ import {doorcase} from './doorcase.js'
 
 // The clear opening is centred on x. Heights are measured from the step.
 // A fanlight belongs to the fixed case and never swings with the leaf.
+// For an accessible room, specify the hinge as seen from outside
+// with walkThrough set to left or right. The host supplies its own cut.
 export function doorway(s,{id,x=0,z=s.cut?-.046:.092,width,height,sill=.12,
-  paint='#463024',trim='#dfcdab',kind='panelled',fanlight,fanHeight=0,paired=false}){
+  paint='#463024',trim='#dfcdab',kind='panelled',fanlight,fanHeight=0,paired=false,walkThrough=false}){
   const total=height+fanHeight,y=sill+total/2
   const depth=s.cut?.(x,y,width,total)
   const entry=s.part?.(id,{kind:'entrance',x,y,z,width,height:total,sill,paint,trim,
     leaf:kind,leafHeight:height,paired,fanlight,fanHeight,depth})
   doorcase(s,{x,z,width,height,sill,trim:trim.tint??trim,fanlight,fanHeight})
-  const marker={door:paint.tint??paint,kind,paired,record:s.describe&&entry}
+  const marker={door:paint.tint??paint,kind,paired,walkThrough,record:s.describe&&entry}
   s.box(x,sill+height/2,z,width,height,.06,marker)
 }
 

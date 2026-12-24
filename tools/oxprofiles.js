@@ -162,7 +162,7 @@ export function measure(unit,face,aperture,backing){
       for(let j=0;j<count;j+=3){
         const points=[pts[index(j)],pts[index(j+1)],pts[index(j+2)]]
         const selected=belongsTo(mesh,i,j,detail)
-        const kind=!selected?'wall':g.type==='WindowGlass'||mesh.material.defines?.LEADED_GLASS||inset?'glass':mesh.userData.relief?'stone':
+        const kind=!selected?'wall':g.type==='WindowGlass'||mesh.material.defines?.LEADED_GLASS||mesh.material.defines?.SHOP_PLATE||inset?'glass':mesh.userData.relief?'stone':
           g.type==='Doorcase'||g.type==='WindowFrame'?'frame':'solid'
         if(selected)for(const p of points){
           front=Math.max(front,p.z)

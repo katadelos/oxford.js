@@ -9,12 +9,12 @@ export function passages(){
   const street=points=>points.map(([a,b])=>world(a,b))
   const gates=[[377.2,204.55],[389.2,196.7],[401.9,189.3],[412.7,182.7]]
   const approach=[[386.3,199],[396.8,191.85],[394.3,193.3],[405,187.55]]
-  const departure=[[387.7,301.45],[418.6,294.4],[416.6,294.8],[443.1,288.85]]
-  const high=[[396.1,299.6],[410,296.3],[424.6,293.1],[436.6,290.6]]
+  const departure=[[387.7,301.45],[418.6,294.4],[416.6,294.8],[443.1,288.6]]
+  const high=[[396.1,299.6],[410,296.3],[424.6,293.1],[436.6,290.35]]
   function through(from,to=from,cross){
     const x=aisles[from],u=aisles[to],p=portals[to]
     const path=[world(...approach[from])]
-    if(from===0)path.push(world(379.2,202.85))
+    if(from===0)path.push(world(379.3,201.85))
     if(from===3)path.push(world(408,185.25))
     path.push(world(...gates[from]),market(x,north(x)+2))
     if(from!==to){

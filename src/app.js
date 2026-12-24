@@ -23,6 +23,7 @@ import {hanboroughDeck} from './districts/north/hanborough.js'
 import {districts} from './core/districts.js'
 import {architecture,centre,gradeOxford} from './city.js'
 import {millDeck} from './survey/witneyMill.js'
+import {nearMarketRooms,marketLevel} from './districts/central/marketWalk.js'
 import {nearMill,millClear,millLevel,millProduction} from './activity/millProduction.js'
 import {witneyFreight} from './activity/witneyFreight.js'
 import {millViews,localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
@@ -1019,6 +1020,7 @@ canvas.onpointermove=e=>{
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
 }
 function indoorLevel(x,z,feet,snap=false){
+  if(nearMarketRooms(x,z))return marketLevel(x,z,feet,heightAt(x,z),snap)
   if(nearMill(x,z))return millLevel(...grid(x,z),feet,snap)
   if(nearChurch(x,z)){
     const base=heightAt(...churchBase)
@@ -1043,7 +1045,7 @@ function indoorStep(x,z){
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(below||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
+  if(below||nearMarketRooms(pos.x,pos.z)||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){

@@ -1,5 +1,66 @@
 [
   {
+    "id":"covered-market/zero","title":"World zero bronze","assembly":true,
+    "building":"covered-market/zero","module":"districts/central/marketZero","recipe":"marketZero",
+    "variants":[{"id":"bronze","elevation":"front","part":"mark"}]
+  },
+  {
+    "id":"covered-market/front","title":"Market Street entrance range","assembly":true,
+    "building":"covered-market/front","module":"districts/central/marketFront","recipe":"marketFrontDetail",
+    "variants":[
+      {"id":"gate","elevation":"front","part":"gate"},
+      {"id":"venetian","elevation":"front","part":"venetian"},
+      {"id":"canopy","elevation":"front","part":"canopy"}
+    ]
+  },
+  {
+    "id":"covered-market/gallery","title":"Six-light gallery casement","assembly":true,
+    "building":"covered-market/roofs","module":"districts/central/marketRoof","recipe":"marketRoofDetail",
+    "variants":[{"id":"west","elevation":"avenue-1-2-west","part":"casement-12"}]
+  },
+  {
+    "id":"covered-market/truss","title":"Avenue roof framing","assembly":true,
+    "building":"covered-market/roofs","module":"districts/central/marketRoof","recipe":"marketRoofDetail",
+    "variants":[
+      {"id":"iron","elevation":"front","part":"iron"},
+      {"id":"king","elevation":"king","part":"king"},
+      {"id":"queen","elevation":"queen","part":"queen"}
+    ]
+  },
+  {
+    "id":"covered-market/stall","title":"Market stalls","assembly":true,
+    "building":"covered-market/stalls","module":"districts/central/marketStalls","recipe":"marketStallDetail",
+    "variants":[
+      {"id":"baker","elevation":"stall-5","part":"stall-5"},
+      {"id":"clark","elevation":"front","part":"clark"},
+      {"id":"butcher","elevation":"butcher","part":"butcher"},
+      {"id":"sash","elevation":"sash","part":"sash"}
+    ]
+  },
+  {
+    "id":"covered-market/passage","title":"Southern transept and High Street passage","assembly":true,
+    "building":"covered-market/south","module":"districts/central/marketSouth","recipe":"marketSouthDetail",
+    "variants":[
+      {"id":"passage","elevation":"front","part":"passage"},
+      {"id":"shop","elevation":"front","part":"shop"}
+    ]
+  },
+  {
+    "id":"covered-market/corner","title":"Splayed stall entrance","assembly":true,
+    "building":"covered-market/corners","module":"districts/central/marketCorner","recipe":"marketCornerDetail",
+    "variants":[
+      {"id":"door","elevation":"front","part":"door"},
+      {"id":"return","elevation":"side","part":"return"}
+    ]
+  },
+  {
+    "id":"covered-market/clock","title":"Suspended market clock","assembly":true,
+    "building":"covered-market/clock","module":"districts/central/marketClock","recipe":"marketClockDetail",
+    "variants":[
+      {"id":"dial","elevation":"front","part":"dial"}
+    ]
+  },
+  {
     "id":"botanic/danby","title":"Danby Gate sculpture","assembly":true,
     "building":"botanic/danby","module":"university/danbyGate","recipe":"danbyDetail",
     "variants":[

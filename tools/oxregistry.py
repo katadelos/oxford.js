@@ -32,6 +32,15 @@ plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge c
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
+plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
+      "marketStalls marketCorners marketRoofs marketFront marketSouth marketClock marketZero")
+plots(CENTRAL+"marketZero", "marketZero", "covered-market", "zero", "marketHall")
+plots(CENTRAL+"marketFront", "marketFront", "covered-market", "front", "marketHall marketRoofs")
+plots(CENTRAL+"marketStalls", "marketStalls", "covered-market", "stalls", "marketCorners marketHall marketRoofs")
+plots(CENTRAL+"marketRoof", "marketRoofs", "covered-market", "roofs", "marketHall marketFront marketClock")
+plots(CENTRAL+"marketSouth", "marketSouth", "covered-market", "south", "marketHall marketCorners")
+plots(CENTRAL+"marketCorner", "marketCorners", "covered-market", "corners", "marketStalls marketRoofs")
+plots(CENTRAL+"marketClock", "marketClock", "covered-market", "clock", "marketHall marketRoofs")
 plots(BROAD+"broadWest", "broadWest", "broad-street", "1 2 3 4-5 6 7-8", "broadCoxeter")
 plots(BROAD+"broadCoxeter", "broadCoxeter", "broad-street", "9-10 11 12 13", "broadWest broadEast balliol")
 plots(BROAD+"broadEast", "broadEast", "broad-street", "14 15 16 17 18 19-20 21 22", "broadCoxeter broadTurl turl balliol")

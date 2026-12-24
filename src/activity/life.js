@@ -36,6 +36,7 @@ import {banburyExtension,lonsdale,portland} from '../survey/summertown.js'
 import {woodstockNorth} from '../districts/north/summertownWest.js'
 import {centreRoads} from '../districts/north/summertownCentre.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
+import {stalls,shopDepth} from '../districts/central/marketPlan.js'
 import {marketRoads,marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
@@ -133,10 +134,16 @@ export function life(s,elevation,free,streetClear,air,footways,onFootway,kerb,lo
     }
   }
   function oxfordWalkers(){
+    const bays=[...stalls()]
     for(const [row,x] of aisles.entries()){
       for(const d of [-1,1]){
+        const bank=bays.filter(b=>b.x===x&&b.d===d)
         for(const z of [-39,-25,-18,4,15,23]){
-          inMarket(x+3.57*d,z,-d*Math.PI/2,true)
+          // Keep the vendor behind the case, clear of the door swing
+          // and of party walls between neighbouring shops.
+          const bay=bank.reduce((a,b)=>Math.abs(z-b.z)<Math.abs(z-a.z)?b:a)
+          const reach=shopDepth(x,d)<1.8?.87:1.37
+          inMarket(x+(2.5+reach)*d,bay.z,-d*Math.PI/2,true)
           if((row+z)%3===0)inMarket(x+1.31*d,z,d*Math.PI/2)
         }
       }

@@ -26,7 +26,7 @@ export function doorLayout(group){
     const {x,y,z}=new T.Vector3(door.x,door.y,door.z).applyMatrix4(parent.matrixWorld)
     const n=new T.Vector3(door.s,0,door.c).transformDirection(parent.matrixWorld)
     const {w,h,color}=door
-    layout.push({x,y,z,s:n.x,c:n.z,w,h,color:{door:color.door,kind:color.kind}})
+    layout.push({x,y,z,s:n.x,c:n.z,w,h,color:{door:color.door,kind:color.kind,walkThrough:color.walkThrough}})
   }
   return layout
 }
@@ -44,15 +44,16 @@ export function buildingDoors(s){
     const {kind}=door.color
     // Visibility is decided per street, then all visible streets share a
     // draw per leaf type. Keep the near detail local even on dense rows.
-    const key=kind+'/'+Math.floor(origin.x/32)+'/'+Math.floor(origin.z/32)
+    const key=kind+(door.color.walkThrough==='right'?'/right':'')+'/'+Math.floor(origin.x/32)+'/'+Math.floor(origin.z/32)
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push({origin,normal,door})
   }
   entries.length=0
   for(const group of groups.values()){
     const {kind}=group[0].door.color
-    if(!shapes.has(kind))shapes.set(kind,doorLeaf(kind))
-    const leaves=new T.InstancedMesh(shapes.get(kind),material,group.length)
+    const right=group[0].door.color.walkThrough==='right',shape=right?kind+'/right':kind
+    if(!shapes.has(shape))shapes.set(shape,doorLeaf(kind,right))
+    const leaves=new T.InstancedMesh(shapes.get(shape),material,group.length)
     leaves.instanceMatrix.setUsage(T.DynamicDrawUsage)
     leaves.userData.level=true
     leaves.userData.levels=[{range:380,count:group.length}]
@@ -87,16 +88,18 @@ export function buildingDoors(s){
   return result
   function hinge(move,i,origin,normal,{w,h,color}){
     const angle=Math.atan2(normal.x,normal.z)
-    const X=origin.x-normal.z*(w/2-.006),Z=origin.z+normal.x*(w/2-.006)
+    const hand=color.walkThrough==='right'?-1:1,width=w-.012
+    const X=origin.x-normal.z*hand*width/2,Z=origin.z+normal.x*hand*width/2
     let previous
     function open(t){
       if(t===previous)return
-      const yaw=angle+t*Math.PI/2,c=Math.cos(yaw),sn=Math.sin(yaw)
-      matrix.set(c*(w-.012),0,sn,X, 0,h-.009,0,origin.y+.005, -sn*(w-.012),0,c,Z, 0,0,0,1)
+      const yaw=angle+hand*t*Math.PI/2,c=Math.cos(yaw),sn=Math.sin(yaw)
+      const offset=hand<0?width:0
+      matrix.set(c*width,0,sn,X-c*offset, 0,h-.009,0,origin.y+.005, -sn*width,0,c,Z+sn*offset, 0,0,0,1)
       move(i,matrix)
       previous=t
     }
     open(0)
-    return {kind:color.kind,x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62,open}
+    return {kind:color.kind,walkThrough:color.walkThrough,x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62,open}
   }
 }

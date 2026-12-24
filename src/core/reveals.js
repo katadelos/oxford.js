@@ -81,12 +81,14 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
         if(z<-.01||z>=gap||Math.abs(x)+p.w/2+facingDepth>f.w/2||Math.abs(y)+p.h/2>f.h/2)continue
         face=f;u=x;v=y;gap=z
       }
-      if(p.color.record)p.color.record.hinged=!!face&&!p.color.paired
-      if(!face||p.color.paired){
+      // A built room has its own opening, floor and rear wall.
+      if(p.color.record)p.color.record.hinged=(p.color.walkThrough||!!face)&&!p.color.paired
+      if(!face&&!p.color.walkThrough||p.color.paired){
         fixedDoor(p)
         continue
       }
       registerDoor(parent,p)
+      if(p.color.walkThrough)continue
       opening(face,p,u,v)
       const deep=face.thresholds??=[]
       deep.push(face.cuts.at(-1))
