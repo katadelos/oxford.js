@@ -61,6 +61,32 @@
     ]
   },
   {
+    "id":"blenheim/portico","title":"Blenheim Palace orders and pediment","assembly":true,
+    "building":"blenheim/palace","module":"districts/north/blenheimPalace","recipe":"palaceDetail",
+    "variants":[
+      {"id":"north","elevation":"north","part":"portico"},
+      {"id":"gable","elevation":"hall-north","part":"open-gable"},
+      {"id":"pediment","elevation":"north","part":"pediment"},
+      {"id":"south","elevation":"south","part":"portico"}
+    ]
+  },
+  {
+    "id":"blenheim/window","title":"Blenheim Palace sash and roundel","assembly":false,
+    "building":"blenheim/palace","module":"districts/north/blenheimPalace","recipe":"palaceDetail",
+    "variants":[
+      {"id":"fanlight","elevation":"north","part":"upper-5"},
+      {"id":"oculus","elevation":"north","part":"basement-2"}
+    ]
+  },
+  {
+    "id":"blenheim/lantern","title":"Blenheim Palace south-west tower","assembly":true,
+    "building":"blenheim/tower-sw","module":"districts/north/blenheimPalace","recipe":"palaceDetail",
+    "variants":[
+      {"id":"arcade","elevation":"south","part":"lantern"},
+      {"id":"coronet","elevation":"south","part":"coronet"}
+    ]
+  },
+  {
     "id":"botanic/danby","title":"Danby Gate sculpture","assembly":true,
     "building":"botanic/danby","module":"university/danbyGate","recipe":"danbyDetail",
     "variants":[

@@ -128,6 +128,15 @@ plots("university/ruskin", "delegacy", "high-street", "74-76", "examinationSchoo
 plots("districts/radcliffe/radcliffeMary", "radcliffeMary", "st-mary",
       "nave chancel south-aisle north-aisle adam-de-brome congregation-house court-west vestry south-porch tower "
       "square-west square-east catte west-wall passage high-west high-centre high-east square-gate high-gate east-gate")
+plots("districts/north/blenheimPalace", "blenheimPalace", "blenheim",
+      "palace tower-ne tower-nw tower-se tower-sw wing-east wing-west quadrant-east quadrant-west "
+      "colonnade-east colonnade-west", "blenheimCourts")
+plots("districts/north/blenheimCourts", "blenheimCourts", "blenheim",
+      "courts-east-gate courts-west-gate courts-cistern courts-orangery courts-kitchen "
+      "courts-east-north-flank courts-east-north-return courts-east-south-flank courts-east-south-return "
+      "courts-west-north-flank courts-west-north-return courts-west-south-flank courts-west-south-return "
+      "courts-cistern-north courts-cistern-south courts-stalls courts-stalls-west courts-stables courts-stables-west",
+      "blenheimPalace")
 plots("colleges/hertfordBridge", "hertfordBridge", "hertford", "bridge",
       "hertfordWest hertfordNorth radcliffeHertford", ground=True)
 plots("colleges/hertfordNorth", "hertfordNorth", "hertford", "new-lane new-broad new-east",

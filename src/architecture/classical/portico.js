@@ -122,6 +122,10 @@ export function pediment(f,{x=0,y=0,z=0,width=6,rise=1.5,depth=.38,
   course(g,c,path,section.points)
   course(g,c,[[-r-k,y-.85*k,0],[r+k,y-.85*k,0]],profile(-depth,0,.004)
     .projection(depth+.31*k).ovolo(.52*k,.4*k).fillet(.45*k).points)
+  if(!round){
+    const slope=rise/r,offset=section.points.at(-1)[1]*Math.hypot(1,slope)
+    return {rake:u=>y+rise+offset-Math.abs(u-x)*slope}
+  }
 }
 
 // Soffit recesses share their edge beams. The inner panels close against

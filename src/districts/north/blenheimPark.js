@@ -1,3 +1,5 @@
+import {carving} from '../../architecture/ornament/relief.js'
+import {posedStatue} from '../../architecture/ornament/figureRelief.js'
 import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
@@ -279,6 +281,29 @@ function lodge(){
   }
 }
 
+// NHLE 1368002 identifies the Duke in Roman dress and the four eagles.
+// The pleated skirt, mantle clasp and angle of the baton are inferred.
+function caesar({joint,loft,oval,surface}){
+  joint(0,.91)
+  for(const k of sides){
+    const x=.09*k,z=k*.063
+    oval('white',x,.049,z+.043,.058,.066,.14)
+    loft([[.024,.05,.058,z,x],[.12,.044,.047,z,x],[.35,.067,.076,z*.63,x],
+      [.455,.053,.061,z*.45,x],[.77,.086,.104,0,x]],'white',24)
+  }
+  joint(0,1)
+  loft([[.602,.23,.183],[.655,.23,.183],[.961,.156,.134]],'white',96,
+    (p,a)=>{p[2]+=.014*Math.cos(14*a)})
+  loft([[.868,.16,.133],[.95,.165,.131],[1.046,.154,.127],[1.247,.227,.162],
+    [1.339,.215,.143],[1.418,.129,.109],[1.461,.061,.067]],'white',32)
+  joint(0,.81)
+  surface(24,6,(u,v)=>{
+    const a=(u-.5)*pi,r=.118+.165*Math.min(1,6*v)+.032*v+.017*Math.cos(10*a+v)
+    return [r*Math.sin(a),1.372-v*(1.106+.09*Math.sin(a)),-r*Math.cos(a)-.051*v,'white']
+  })
+  oval('white',.175,1.326,.106,.069,.069,.051)
+}
+
 // Column of Victory, NHLE 1368002. OS axis and EA DSM square base.
 // The DSM omits the shaft: use the recorded 41 m overall height
 // and proportions in Wikimedia Commons, Blenheim Column of Victory.
@@ -308,26 +333,28 @@ function victory(){
     const x=Math.sin(i*pi/12),z=Math.cos(i*pi/12)
     f.beam(1.97*x,9.88,1.97*z,1.47*x,32.22,1.47*z,.125,trim)
   }
+  // Four corner eagles with spread wings.
   for(const k of sides)for(const l of sides){
-    f.ball(1.26*k,35.51,1.26*l,.41,.72,.44,lead)
-    f.ball(1.24*k,36.14,1.37*l,.23,.25,.29,lead)
-    f.beam(1.26*k,35.54,1.26*l,1.82*k,36.04,.53*l,.23,lead)
-    f.beam(1.26*k,35.54,1.26*l,.53*k,36.04,1.82*l,.23,lead)
+    const g=carving(face(f,1.22*k,1.22*l,Math.atan2(k,l)),{y:35.3,colour:lead,range:1600})
+    g.skin([[.05,.13,.12,-.16],[.26,.23,.24,-.07],[.59,.32,.26,.01],
+      [.84,.24,.198,.035],[.95,.126,.14,.062],[1.08,.138,.153,.096],[1.15,.04,.042,.11]]
+      .map(([y,w,d,z])=>Array.from({length:10},(_,i)=>[w*Math.sin(i*pi/5),y,z+d*Math.cos(i*pi/5)])),
+      true,true,true)
+    g.tube([[0,1.04,.22],[.083*k,1.03,.35],[.088*k,.945,.355]],.063,{scale:t=>1-.78*t})
+    for(const j of sides){
+      g.tube([[j*.12,.32,0],[j*.144,.041,.015],[j*.158,.024,.19]],.052)
+      for(let i=0;i<7;i++){
+        const tip=.99-i*.062
+        g.tube([[j*.16,.67,-.02],[j*.496,.86-i*.058,-.096],[j*tip,1.07-i*.135,-.182]],
+          .104,{scale:t=>1-.88*t*t,caps:true})
+      }
+    }
   }
   f.cyl(0,35.55,0,1.07,1.13,.66,shade,12)
-  for(const k of sides){
-    f.beam(k*.27,35.87,.13,k*.19,37.43,0,.35,lead)
-    f.ball(k*.27,35.97,.25,.21,.161,.41,lead)
-  }
-  f.cyl(0,37.53,0,.44,.78,.98,lead,12)
-  f.ball(0,38.47,0,.69,.89,.46,lead)
-  f.ball(0,39.53,.06,.37,.48,.42,lead)
-  f.ball(0,39.79,-.08,.42,.33,.43,dark)
-  f.beam(.52,38.89,0,.76,38.04,.12,.31,lead)
-  f.beam(.76,38.04,.12,.23,37.69,.56,.26,lead)
-  f.beam(-.52,38.89,0,-1.03,39.33,.17,.31,lead)
-  f.beam(-1.03,39.33,.17,-.97,40.13,.41,.25,lead)
-  f.beam(-1.24,39.83,.52,-.7,40.95,.32,.128,dark)
+  const {onPanel}=posedStatue(f,{x:0,y:35.88,z:0,height:4.22,look:.124,yaw:-.08,
+    hands:[[-.4,1.741,.204],[.104,.851,.197]],colour:lead,dress:caesar,range:1600,detail:0})
+  // Both ends pass through the same transform as the raised right hand.
+  f.beam(...onPanel([-.48,1.581,.236]),...onPanel([-.23,2.081,.136]),.12,dark)
 }
 
 export function hensingtonGate(){

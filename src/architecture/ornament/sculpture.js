@@ -1,5 +1,6 @@
 // Freestanding figures and carved heads use +Y up and +Z out.
 // The workshop examples are generic motifs, not attributions to a site.
+import {drapedStatue} from './figureRelief.js'
 import {statue} from '../../activity/people/statue.js'
 import {carving,blade,flower,carvedLeaf} from './relief.js'
 import {insetContour} from '../stoneTrace.js'
@@ -152,7 +153,7 @@ export function arms(f,{size=1,charge,outline,crest=coronet,...o}={}){
   if(crest)bearing(g.child(0,.513,.046,.782),crest)
 }
 
-function beastHead(g){
+export function beastHead(g){
   const dark=g.child(0,0,0,1,0,.47)
   g.oval(0,.028,0,.315,.285,.239,14)
   for(const s of sides){
@@ -225,38 +226,20 @@ export function lion(f,o={}){
   }
 }
 
-// Height includes plinth, folded peplos, load-bearing basket and abacus.
-// Arm stations are shoulder, elbow, wrist and palm in the standing frame.
-export function caryatid(f,{height=3,arm=[[.173,1.354,.004],[.361,1.583,.116],
-    [.249,1.822,.126],[.191,1.86,.089]],...o}={}){
-  const g=carving(f,{...o,size:height/2})
-  g.block(0,.044,-.26,.602,.088,.52,.014)
-  function drape(rows,pleats,fold){
-    g.skin(rows.map(([y,w,d,x=0,z=0])=>samples(pleats*4,t=>{
-      const a=tau*t,r=1+fold*(cos(a*pleats)+.28*cos(a*pleats*2))
-      return [x+r*w*sin(a),y,z+r*d*cos(a)]
+// The palms reach the underside of the basket in the standing frame.
+// The basket and abacus stay square to the beam as the face turns.
+export function caryatid(f,{height=3,x=0,y=0,z=0,colour='#dcc8a4',range=185}={}){
+  const size=height/2,g=carving(f,{x,y,z,size,colour,range})
+  f.box(x,y+.024*size,z,.628*size,.048*size,.553*size,colour)
+  f.box(x,y+.068*size,z,.578*size,.04*size,.508*size,colour)
+  drapedStatue(f,{x,y:y+.088*size,z,height:1.67*size,colour,range,lady:true,
+    shift:.017,step:-.033,folds:13,cope:.43,look:.062,
+    hands:[[-.192,1.781,.062],[.192,1.781,.062]]})
+  g.skin([[1.716,.121],[1.773,.148],[1.808,.137],[1.887,.21]].map(([v,r])=>
+    samples(48,t=>{
+      const d=r*(1+.037*cos(16*tau*t))
+      return [d*sin(tau*t),v,d*cos(tau*t)]
     },true)),true,true,true)
-  }
-  drape([[.111,.216,.183],[.247,.193,.166],[.543,.172,.154,.018,.014],
-    [.882,.191,.153,-.017],[1.063,.151,.119,-.018],[1.253,.172,.135,0,.014],
-    [1.36,.184,.104],[1.412,.096,.091]],16,.079)
-  drape([[.926,.201,.161,-.02],[1.103,.153,.136,-.013],[1.184,.146,.123]],14,.065)
-  g.oval(0,1.46,0,.079,.145,.083)
-  g.oval(0,1.585,-.046,.128,.184,.108)
-  face(g.child(0,1.594,.034,.385))
-  for(const s of sides){
-    g.oval(s*.079,.116,.111,.069,.03,.119)
-    g.tube(arm.map(([x,y,z])=>[s*x,y,z]),.061,{scale:t=>1-.466*t,steps:9})
-    const [x,y,z]=arm.at(-1)
-    g.oval(s*x,y,z,.053,.028,.049)
-    g.oval(s*arm[1][0],arm[1][1],arm[1][2],.044,.044,.045,8)
-    for(let i=0;i<4;i++){
-      g.tube([[s*(.112-i*.025),1.736,.047],[s*.114,1.61,.074-i*.022],
-        [s*(.108+i*.012),1.484,.011-i*.016],[s*.123,1.362,.081]],.021)
-      g.tube([[.173*s,1.385,.057],[.116*s,1.32-i*.024,.13],[0,1.277-i*.033,.15]],.012)
-    }
-  }
-  drape([[1.741,.126,.126],[1.773,.148,.148],[1.808,.137,.137],[1.887,.21,.21]],16,.037)
   g.block(0,1.899,-.246,.492,.046,.492,.007)
   g.block(0,1.961,-.28,.56,.078,.56,.008)
 }

@@ -268,7 +268,11 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
       reason:'Single opening in this batch. Check for unintended differences in profile or division.'})
   }
   // These are review thresholds. Never drop authored detail to meet them.
-  const limits={subpixel25m:4096,bufferBytes:512*1024,area25m:1080*1920}
+  // Blenheim is surveyed by complete ranges. A palace assembly includes
+  // several storeys and returns, often both sides of the same court.
+  const limits=id.startsWith('blenheim/')&&!feature
+    ?{subpixel25m:65536,bufferBytes:8*1024*1024,area25m:8*1080*1920}
+    :{subpixel25m:4096,bufferBytes:512*1024,area25m:1080*1920}
   const exceeded=[]
   for(const row of rows)for(const [metric,limit] of Object.entries(limits))
     if(row[metric]>limit)exceeded.push({kind:row.kind,metric,value:row[metric],limit})
