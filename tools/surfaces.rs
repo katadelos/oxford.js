@@ -162,6 +162,24 @@ impl Scene<'_> {
         best
     }
 
+    // Sample the drip line just outside the wall. A narrow projection
+    // delivers runoff to the face. A deep roof shields it instead. Near
+    // the bottom of an opening, a rain-exposed sill also throws splash
+    // onto the reveal. Keep these rays inside the existing page halo.
+    fn drainage(&self, id: u32, p: Point, n: Point, rain: f32) -> bool {
+        let out = offset(p, n, 0.135);
+        if rain < 2.4 && rain > 0. {
+            let outside = self.ray(id, out, [0., 1., 0.], REACH);
+            // Allow for a second course higher up the facade.
+            return outside > rain + 0.35;
+        }
+        if rain >= 2.4 {
+            let sill = self.ray(id, out, [0., -1., 0.], 0.36);
+            return sill > 0. && sill < 0.36 && self.ray(id, out, [0., 1., 0.], 2.4) >= 2.4;
+        }
+        false
+    }
+
     fn bake(&self, id: u32) -> u8 {
         let s = self.solids[id as usize];
         let [(u, w), (v, h), (mut n, r)] = s.basis();
@@ -181,9 +199,12 @@ impl Scene<'_> {
         }
         // Pairs mirrored across the facade normal. Sample a cosine-weighted
         // upper hemisphere on vertical walls and a full disk on flat tops.
-        // The moment records the side of the first unblocked sky lobe.
+        // Integrate the tangential moment only. The normal component
+        // would bias the result on east and west facing walls, even
+        // under a symmetric lintel. Choose a canonical tangent whose
+        // dominant component is positive on both faces of a wall.
         let mut blocked = 0.;
-        let mut west = 0.;
+        let mut moment = 0.;
         let mut shelter = 0.;
         for (a, b, c) in [
             (0.31, 0.18, 0.933),
@@ -201,7 +222,7 @@ impl Scene<'_> {
                 let distance = self.ray(id, p, d, REACH);
                 let weight = (1. - distance / REACH).min(1.);
                 blocked += weight;
-                west += weight * d[0];
+                moment -= weight * sign * a;
                 if d[1] > 0.8 {
                     shelter += weight;
                 }
@@ -210,6 +231,25 @@ impl Scene<'_> {
         // A vertical ray distinguishes an eave from a nearby facing wall.
         let rain = self.ray(id, p, [0., 1., 0.], REACH);
         shelter += 1. - rain / REACH;
+        let mut runoff = false;
+        if n[1] == 0. {
+            runoff = self.drainage(id, p, n, rain);
+            // A long backing wall can span many independent openings.
+            // Weight the centre twice and include both outer quarters.
+            // A lone isolated sill should not stain the entire terrace.
+            if w > 1.2 {
+                let mut wet = u8::from(runoff);
+                let mut side_cover = 0.;
+                for side in [-0.625, 0.625] {
+                    let q = offset(p, u, side * w);
+                    let height = self.ray(id, q, [0., 1., 0.], REACH);
+                    side_cover += 1. - height / REACH;
+                    wet += u8::from(self.drainage(id, q, n, height));
+                }
+                shelter += 0.25 * (side_cover - 2. * (1. - rain / REACH));
+                runoff = wet >= 2;
+            }
+        }
         // Test actual edge continuations rather than highlighting joints
         // between adjacent coplanar blocks as if they were free corners.
         let mut open = 0;
@@ -221,9 +261,12 @@ impl Scene<'_> {
         }
         let ao = (blocked * (7. / 8.) + 0.5) as u8;
         let cover = (shelter + 0.5) as u8;
-        let east = u8::from(west < 0. && ao > 0 && ao < 7);
-        let edge = ((open * 3 + 2) / 4) as u8;
-        ao | (cover << 3) | (east << 5) | (edge << 6)
+        let axis = if u[0].abs() >= u[2].abs() { u[0] } else { u[2] };
+        // Bit 5 is immaterial at zero occlusion. Set it there so that
+        // zero remains reserved for instances without a surface sample.
+        let positive = u8::from(ao == 0 || moment * axis > 0.);
+        let edge = u8::from(open >= 2);
+        ao | (cover << 3) | (positive << 5) | (u8::from(runoff) << 6) | (edge << 7)
     }
 }
 

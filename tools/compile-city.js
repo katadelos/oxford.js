@@ -2,7 +2,7 @@ import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
 import {grainPixels} from '../src/lighting/grain.js'
 import {visibility} from './visibility.js'
-import {aerialVertices,prepareRelief,buildingRelief,collectFrontages} from './relief.js'
+import {shareRelief,aerialVertices,prepareRelief,buildingRelief,collectFrontages} from './relief.js'
 import * as T from 'three'
 import {architecture,gradeOxford} from '../src/city.js'
 import {workshop} from '../src/core/scene.js'
@@ -14,13 +14,13 @@ import {gradeDuckRoad} from '../src/districts/north/duckRoad.js'
 import {gradeMarket} from '../src/districts/north/witneyHill.js'
 import {gradeBridge} from '../src/districts/north/witneyBridge.js'
 import {gradeWitneyStation} from '../src/districts/north/witneyStation.js'
-import {lightPlan} from '../src/lighting/night.js'
+import {lightPlan,cells,townCells} from '../src/lighting/night.js'
 import {farmland} from '../src/landscape/fields.js'
 import {osneyWalk} from '../src/districts/west/osney.js'
 import {buildWindrush,freeYards} from '../src/districts/west.js'
 import {extent} from '../src/data/heights.js'
 import {bakeSurfaces} from './surfaces.js'
-import {bakeTransport} from './transport.js'
+import {structuralSolids} from './transport.js'
 import {surveyGrid} from '../src/landscape/terrain.js'
 import {captureGround} from '../src/landscape/ground.js'
 import {setts} from '../src/landscape/sett.js'
@@ -138,13 +138,26 @@ function capture(group,builder,western){
   rectangles('flags',new Float64Array(flags),7)
   emit({cells:western?undefined:store(plots.index.cells),paths})
 }
-function atlas(regional){
+async function atlas(regional,walls){
+  // Share the structural survey with the daylight bake. Lamp records
+  // precede the lists, so streamed tile addresses remain independent.
+  const map=lights.lightMap(),sources=new Float32Array(1+4*lights.kinds.length)
+  sources[0]=lights.kinds.length
+  for(let i=0;i<lights.kinds.length;i++){
+    for(let j=0;j<3;j++)sources[1+4*i+j]=lights.lamps[3*i+j]
+    sources[4+4*i]=lights.kinds[i]
+  }
+  const response=await post('/lanterns',new Blob([sources,...walls]))
+  const field=new Float32Array(await response.arrayBuffer())
+  if(field.length!==4*1025+12*lights.kinds.length)throw Error('Incomplete lamp field')
+  map.set(field,4*(cells*cells+townCells*townCells))
   emit({ground:captureGround(regional,store)})
-  emit({atlas:store(lights.lightMap()),lamps:store(new Float64Array(lights.lamps)),prismatic:store(new Uint8Array(lights.prismatic))})
+  emit({atlas:store(map),lamps:store(new Float64Array(lights.lamps)),prismatic:store(new Uint8Array(lights.prismatic))})
 }
 capture(local,windrush,true)
 if(mobile)await write('western')
-atlas(true)
+const westWalls=structuralSolids([local])
+await atlas(true,[westWalls])
 await write('windrush')
 for(const _ of gradeOxford()){}
 const group=new T.Group(),builder=workshop(group,false,{blocks:windrush.blocks})
@@ -174,9 +187,10 @@ async function terrain(){
 }
 
 const survey=mobile&&terrain()
-const lighting=mobile&&bakeTransport([local,group],post)
+const walls=[westWalls,structuralSolids([group])]
+const lighting=mobile&&post('/transport',new Blob(walls))
 const surfaceBake=bakeSurfaces([local,group],post)
-atlas(false)
+await atlas(false,walls)
 await write('atlas')
 
 // Always keep LOD switches and their children together. Partition on
@@ -258,6 +272,8 @@ function partition(root){
   for(const items of structure.values())split(items,Infinity,'structure')
   for(const items of painted.values())split(items,Infinity)
 }
+const reuse=shareRelief([local,group])
+console.log('Shared relief',reuse.reused,'shapes,',reuse.vertices,'vertices')
 partition(local)
 partition(group)
 async function layout(){

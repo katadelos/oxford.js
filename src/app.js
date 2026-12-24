@@ -98,6 +98,7 @@ import {valeDeck} from './districts/west/vale.js'
 import {standlakeDeck} from './districts/west/standlake.js'
 import {west,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
+import {installTransport} from './lighting/transport.js'
 import {daylight} from './lighting/daylight.js'
 import {heightAt,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
@@ -198,7 +199,8 @@ await loading(15,'Preparing '+start[0]+'…')
 let plots,lighting
 if(import.meta.prebuilt){
   plots=plotIndex()
-  lighting=await towns.start(start,scene,s,plots,outer)
+  ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer),
+    !import.meta.webgpu&&installTransport(air.uniforms)])
 }else{
   gradeMarket()
   gradeBridge()

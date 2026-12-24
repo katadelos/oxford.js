@@ -2,7 +2,7 @@ import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
 import {spatialIndex} from '../core/spatial.js'
-import {auroraField} from '../lighting/sky.js'
+import {auroraField} from '../lighting/skyFields.js'
 import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coolingPond,pondLevel,
   minsterPond,minsterPondLevel,ducklingtonPond,ducklingtonPondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'

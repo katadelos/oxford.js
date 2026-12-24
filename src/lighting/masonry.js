@@ -197,6 +197,8 @@ export const wallFinish=`
       // Keep the original iron-rich bedding colour on weathered ashlar.
       // 1.25 is exact in both the instance shader and the surface buffer.
       bool aged=fabric==1.25;
+      vec4 dry=clay?dryBrick:rubble?dryRubble:dryAshlar;
+      if(fabric>3.875)dry=fabric>4.5?dryFlint:dryRender;
       float limeStone=!clay&&fabric<3.5?limestone(diffuseColor.rgb):0.;
       diffuseColor.rgb=mix(diffuseColor.rgb,freestone(diffuseColor.rgb),limeStone*(aged?.06:rubble?.61:1.));
       vec3 N=normalize(vec3(axis.x,0.,axis.z)),U=vec3(N.z,0.,-N.x);
@@ -215,7 +217,11 @@ export const wallFinish=`
         wash=smoothstep(.16,.81,.48*cloud+.52*streak+.21*rock.r);
       }
       float base=1.-smoothstep(.05,1.2+1.15*cloud,survey.y);
-      float deposit=shelter(site,N,U,cloud,wash);
+      float cover=float((localBake>>3)&3)/3.;
+      float shelteredWall=cover*(.16+.18*streak)*(1.-.55*wash);
+      float deposit=max(shelteredWall,shelter(site,N,U,cloud,wash));
+      float flow=float((localBake>>6)&1)*smoothstep(.35,.82,streak+.18*bed.r);
+      float damp=clamp((.68*base+.56*flow)*dry.y,0.,1.);
       float grime=.075+.18*cloud+.075*streak+.26*base;
       grime+=deposit*(.57+.57*streak+.28*bed.r+.25*rock.r);
       if(!clay)grime+=.09*(1.-smoothstep(2.,12.,survey.y))-.12*wash;
@@ -322,7 +328,7 @@ export const wallFinish=`
         // shoulder. Filter against the projected width on each axis.
         float chip=smoothstep(.135,.39,-bed.g-.54*rock.r);
         float joint=clay?.0046:rubble?.009:.0031;
-        float damage=chip*(rubble?.018:clay?.003:.005)*(.54+patina);
+        float damage=chip*(rubble?.023:.007)*dry.w*(.54+patina+.31*damp);
         vec2 dist=border-joint-damage;
         vec2 width=max(texel*.54,vec2(.00075));
         vec2 groove=(1.-smoothstep(-width,width,dist))*min(vec2(1.),(joint+.5*damage)/width);
@@ -354,7 +360,10 @@ export const wallFinish=`
           unit*=mix(grey,buff,limeStone);
         }
         vec3 lime=clay?vec3(.29,.248,.201):diffuseColor.rgb*(rubble?1.19:.67+.15*limeStone);
+        float salts=smoothstep(.15,.36,damp)*(1.-smoothstep(.36,.61,damp));
+        float chalk=salts*(.17*seam+.065*smoothstep(.07,.31,rock.g-bed.r));
         vec3 albedo=mix(unit,lime*(1.+.65*rock.g),seam);
+        albedo=mix(albedo,vec3(.74,.69,.58),chalk*surfaceWear);
         albedo*=1.-(.26-.08*limeStone)*edge+.24*rim-.19*chip*edge;
         diffuseColor.rgb=mix(diffuseColor.rgb,albedo,fade);
         // Each neighbour can have a different colour and height. Take
@@ -363,7 +372,7 @@ export const wallFinish=`
         normal=normalize(normal+mat3(viewMatrix)*(U*slope.x+vec3(0.,slope.y,0.)));
         relief=0.;
       }
-      vec2 cut=(.51*rock.ba+.19*bed.ba)*(rubble?1.28:1.);
+      vec2 cut=dry.z*(rock.ba+.37*bed.ba);
       normal=normalize(normal-mat3(viewMatrix)*(U*cut.x+vec3(0.,cut.y,0.)));
       float crust=clamp(grime*(.71+.48*cloud+.33*(patina-.5)-.42*bed.r-.31*rock.r),0.,.82);
       if(fabric>3.5)crust*=fabric>4.5?.68:.54;
@@ -380,7 +389,9 @@ export const wallFinish=`
         crust=min(.82,crust*1.26+(.045+residue)*(.44+.83*runoff)
           +.105*detail*runoff*cloud);
       }
-      float moss=smoothstep(.47,.75,base*.42+deposit*.27+bed.r*.74+rock.g*.47);
+      crust*=1.-.28*flow;
+      float moss=smoothstep(.47,.75,base*.42+deposit*.27+bed.r*.74+rock.g*.47+.24*damp);
+      diffuseColor.rgb*=1.-surfaceWear*(.14*damp+.09*flow);
       weather=max(.34,.99+(.32*bed.r+.33*rock.r+.31*(pores-.5))*(1.-.55*limeStone)+.19*rock.g);
       diffuseColor.rgb*=1.-vec3(.41,.29,.46)*moss*surfaceWear;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.035,.031),min(.94,crust*surfaceWear));

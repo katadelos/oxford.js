@@ -1,6 +1,7 @@
 // Input is a sequence of independent tiles. All coordinates stay f64 in
 // survey space. No scene graph, graphics API or persistent object IDs.
 use std::io::{self, Read, Write};
+mod lanterns;
 mod surfaces;
 mod transport;
 
@@ -70,6 +71,9 @@ fn visibility(targets: &[f64], walls: &[f64]) -> Vec<f64> {
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("lanterns") {
+        return lanterns::compile();
+    }
     if std::env::args().nth(1).as_deref() == Some("surfaces") {
         return surfaces::compile();
     }

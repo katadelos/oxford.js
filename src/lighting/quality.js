@@ -1,4 +1,5 @@
 import {contactShade} from './contact.js'
+import {adaptation,vision} from './vision.js'
 import {visibilityBuffer,visibilityTarget} from '../core/visibilityBuffer.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
@@ -21,13 +22,15 @@ export function graphics(renderer,air,resize,surfaces,gpu){
   for(const name in modes)select.add(new Option(name))
   select.value=mobile?'Performance':'High'
   const direct=surfaces?null:forwardPrograms(renderer,null)
-  let mode,finish
+  let mode,finish,eye
   function choose(){
     mode=modes[select.value]
     air.quality(mode)
     finish?.dispose()
+    eye?.dispose()
+    eye=gpu?.city?null:adaptation(air.uniforms,!mode.samples)
     if(mode.samples)surfaces?.release()
-    finish=mode.samples?temporal(renderer,mode.samples,air.uniforms,gpu):null
+    finish=mode.samples?temporal(renderer,mode.samples,air.uniforms,gpu,eye):null
   }
   choose()
   select.onchange=()=>{
@@ -40,6 +43,7 @@ export function graphics(renderer,air,resize,surfaces,gpu){
     get range(){return mode.range},
     *prepare(scene,camera,meshes){
       if(gpu?.city)return
+      eye.prepare(renderer)
       if(finish)yield* finish.prepare(scene,camera,meshes)
       else if(!surfaces)yield* direct.prepare(scene,camera,meshes)
       else if(meshes)yield* surfaces.prepareDistrict(camera,meshes)
@@ -65,6 +69,7 @@ export function graphics(renderer,air,resize,surfaces,gpu){
         finish?.reset()
         renderer.render(scene,camera)
       }
+      if(!finish&&air.sun.castShadow)eye?.draw(renderer)
       if(gpu&&(!finish||!air.sun.castShadow))gpu.present(renderer.domElement)
     }
   }
@@ -97,7 +102,7 @@ function forwardPrograms(renderer,colour){
         const page=recordSample(mesh)
         if(page){
           sample(page,page.material)
-          if(!mobile)for(let kind=0;kind<mixedRecords;kind++){
+          if(!mobile&&mesh.material.defines.BOND===undefined)for(let kind=0;kind<mixedRecords;kind++){
             const variant=recordSample(mesh,kind)
             sample(variant,variant.material)
             const prime=colour&&boxDepth(variant.material)
@@ -155,7 +160,7 @@ function forwardPrograms(renderer,colour){
 // holds linear-light colour (sRGB storage) and contact shade in alpha.
 // Neither the scene nor its depth buffer needs multisample storage.
 const offsets=[[-3,1],[1,-3],[3,3],[-1,-1],[3,-1],[-1,3],[-3,-3],[1,1]]
-function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
+function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness,night},gpu,eye){
   // Fresh colour is only ever read at pixel centres. Only reprojected
   // history needs bilinear filtering between adjacent samples.
   const colour=new T.WebGLRenderTarget(1,1,{
@@ -168,7 +173,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
   const lastView=new T.Matrix4()
   let frame=0,lastCloud,lastDusk
   const uniforms={
-    horizon,haze,dusk,cloud,snow,wetness,image:{value:colour.texture},depth:{value:colour.depthTexture},
+    horizon,haze,dusk,cloud,snow,wetness,night,pupil:eye?.pupil,image:{value:colour.texture},depth:{value:colour.depthTexture},
     history:{value:null},resolved:{value:null},reproject:{value:new T.Matrix4()},phase:{value:0},weight:{value:0},
     pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()}
   }
@@ -213,9 +218,19 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
       vec3 d=textureOffset(image,coord,ivec2(0,-1)).rgb;
       vec3 lo=min(fresh.rgb,min(min(a,b),min(c,d)));
       vec3 hi=max(fresh.rgb,max(max(a,b),max(c,d)));
-      old=clamp(old,vec4(lo,fresh.a-.25),vec4(hi,fresh.a+.25));
+      // Clip along the colour vector. Independent RGB clamps leave
+      // false colours when glazing moves across a bright stone reveal.
+      vec3 centre=.5*(lo+hi),extent=.5*(hi-lo)+.001;
+      vec3 delta=old.rgb-centre;
+      vec3 outside=abs(delta)/extent;
+      float excess=max(outside.r,max(outside.g,outside.b));
+      old=vec4(centre+delta/max(1.,excess),clamp(old.a,fresh.a-.25,fresh.a+.25));
       float motion=length((uv-coord)/pixel);
       float keep=weight*(1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion));
+      // A stale sample on a newly revealed surface can be in range
+      // for one channel. Discard its weight before reusing contact shade.
+      float reject=smoothstep(1.2,3.,excess);
+      keep*=1.-reject*smoothstep(.02,.15,length(delta));
       // Fast bright streaks and flakes change independently of depth.
       float flash=max(0.,fresh.g-max(max(a.g,b.g),max(c.g,d.g)));
       keep*=1.-.85*max(snow,wetness)*smoothstep(.035,.18,flash);
@@ -223,6 +238,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
     }
   `)
   const composite=pass(`
+    ${vision}
     uniform sampler2D resolved;
     uniform vec3 horizon;
     uniform float haze,dusk,cloud;
@@ -264,7 +280,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
       // The scene fog takes over on long sightlines and in heavy weather.
       float air=.16*(1.-exp(-z*.0017))*(1.-smoothstep(900.,2800.,z));
       c=mix(c,horizon,air*(1.-haze)*(1.-dusk));
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(nightVision(c),1.);
       #include <colorspace_fragment>
     }
   `)
@@ -333,6 +349,7 @@ function temporal(renderer,samples,{horizon,haze,dusk,cloud,snow,wetness},gpu){
       renderer.setRenderTarget(current)
       renderer.render(quad,screen)
       uniforms.resolved.value=current.texture
+      eye.draw(renderer,current.texture)
       quad.material=composite
       renderer.setRenderTarget(null)
       renderer.render(quad,screen)

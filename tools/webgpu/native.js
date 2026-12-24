@@ -7,6 +7,7 @@ import curtains from './aurora.wgsl'
 import {aurora} from './aurora.js'
 import water from './water.wgsl'
 import masonry from './masonry.wgsl'
+import {fabricConstants} from '../../src/lighting/fabric.js'
 import finishes from './materials.wgsl'
 import indirect from './transport.wgsl'
 import {transport} from './transport.js'
@@ -30,7 +31,7 @@ export async function nativeCity(canvas,device,context,format){
   const terrain=survey(device)
   // Store untonemapped scene colour. Only history also needs an AO channel.
   const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
-  const module=device.createShaderModule({code:terrain.constants+shader+snow+rain+water+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect})
+  const module=device.createShaderModule({code:terrain.constants+shader+snow+rain+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect})
   const post=device.createShaderModule({code:temporal+attachments+film})
   for(const program of [module,post]){
     const info=await program.getCompilationInfo()
@@ -322,7 +323,7 @@ export async function nativeCity(canvas,device,context,format){
       reflection:device.createBindGroup({layout:reflection,entries:[
         {binding:4,resource:history[1-i]},{binding:5,resource:depths[1-i]}]}),
       meter:group(meter,{0:uniforms,1:raw,4:depths[i],6:exposure}),
-      direct:group(direct,{1:raw,7:exposure}),
+      direct:group(direct,{0:uniforms,1:raw,7:exposure}),
       accumulate:group(accumulate,[uniforms,raw,history[1-i],linear,depths[i],depths[1-i]]),
       extract:group(extract,{0:uniforms,2:history[i],3:linear,7:exposure}),
       scatter:group(scatter,{3:linear,8:glints}),
@@ -409,6 +410,8 @@ export async function nativeCity(canvas,device,context,format){
       matrix.multiplyMatrices(rasterProjection,rotation).toArray(params,0)
       matrix.invert().toArray(params,16)
       camera.position.toArray(params,64)
+      params[67]=u.photometric.value
+      params[87]=u.hour.value
       params.set([1/width,1/height,2/(height*m[5]),performance.now()*.001],68)
       u.sunDir.value.toArray(params,72)
       function light(c,power,offset){
@@ -423,6 +426,8 @@ export async function nativeCity(canvas,device,context,format){
         device.queue.writeTexture({texture:clouds},data,{bytesPerRow:width,rowsPerImage:height},[width,height,depth])
         const skyInputs=[base[0]]
         skyInputs[5]=resources[5]
+        skyInputs[18]=linear
+        skyInputs[30]=interiors
         skyInputs[26]=glow.texture
         skyInputs[27]=glow.sampler
         skyInputs[23]=clouds.createView()
@@ -435,6 +440,7 @@ export async function nativeCity(canvas,device,context,format){
       params[83]=u.aurora.value
       // Previous eye-relative clip transform and lens for river reflections.
       params[150]=Number(count&&frame>0)
+      params[75]=u.surfaceWater.value
       params[79]=u.storm.value
       u.zenith.value.toArray(params,88)
       params[91]=u.cloud.value
@@ -458,12 +464,12 @@ export async function nativeCity(canvas,device,context,format){
       const now=performance.now()
       resolve.set([Math.min(.1,(now-lastDraw)*.001),u.night.value,u.flash.value.w,Number(change)],32)
       lastDraw=now
+      u.horizon.value.toArray(resolve,24)
+      resolve.set([count,u.cloud.value,u.haze.value,u.dusk.value,Math.max(u.snow.value,u.wetness.value)],27)
       if(count){
         reproject.multiplyMatrices(last,camera.matrixWorld).toArray(resolve)
         last.multiplyMatrices(rasterProjection,camera.matrixWorldInverse)
         resolve.set([1/m[0],1/m[5],m[10],m[14],1/width,1/height,0,Math.min(.84,frame/(frame+1))],16)
-        u.horizon.value.toArray(resolve,24)
-        resolve.set([count,u.cloud.value,u.haze.value,u.dusk.value,Math.max(u.snow.value,u.wetness.value)],27)
         params.copyWithin(132,0,16)
         params[148]=m[10];params[149]=m[14]
         camera.position.toArray(params,152)

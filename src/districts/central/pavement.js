@@ -40,3 +40,21 @@ export function pendant(s,x,y,z){
     s.beam(x+.208*c,y-.489,z+.208*t,x+.149*c,y-.852,z+.149*t,.023,iron)
   }
 }
+
+// Jackson's Oxford Journal, 14 October 1893, reported sixteen 1200 cp
+// arcs on the central streets. Oxford History, Victorian electric street
+// lamps, records the heavy numbered base on the High at Turl Street.
+// Infer the hanging head, height and ironwork on the existing kerb sites.
+export function arcStandard(s,x,z,dx,dz){
+  s.cyl(x,.58,z,.149,.185,1.16,iron)
+  s.cyl(x,4.58,z,.058,.102,6.84,iron)
+  for(const y of [.18,1.12,1.28,7.28,7.91])s.cyl(x,y,z,y<1.3?.184:.091,y<1.3?.184:.091,.091,iron)
+  s.ball(x,8.088,z,.092,.138,.092,brass)
+  const a=x+1.22*dx,b=z+1.22*dz
+  s.beam(x,7.91,z,a,7.91,b,.061,iron)
+  s.beam(x,7.28,z,x+.94*dx,7.91,z+.94*dz,.037,iron)
+  s.cyl(a,7.66,b,.114,.134,.506,iron)
+  s.cyl(a,7.352,b,.14,.348,.122,iron)
+  s.ball(a,7.016,b,.254,.319,.254,{gas:'#e5e4dc',burner:2})
+  s.cyl(a,6.71,b,.086,.052,.066,brass)
+}

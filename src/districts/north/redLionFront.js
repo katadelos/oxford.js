@@ -9,7 +9,7 @@ const line=[[101.72,63.67],[102.77,70.1],[104.67,79.28],[111.91,82.97],
   [153.81,71.87],[165.48,67.11],[172.92,63.63]]
 const red=material('brick','#99563e'),brown=material('brick','#875c48')
 const lime=material('render','#cfc4ad'),stone=material('ashlar','#afa085')
-const grey=material('slate',slate),tile=material('slate','#804c3d')
+const grey=material('slate',slate),tile=material('tile','#804c3d')
 const green='#284136',iron='#363431'
 const plan='OS 25-inch bend. Minn POX0108330 (April 1904), rounded brick range beside inn.'
 const yard=' Minn POX0102770–71 (July 1913), local analogues for court windows and stacks.'

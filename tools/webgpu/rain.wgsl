@@ -38,5 +38,5 @@ struct RainDrop {
 @fragment fn rainFragment(drop:RainDrop)->@location(0) vec4f{
   let e=drop.edge;
   let alpha=(1.-e.x*e.x)*smoothstep(0.,.7,e.y)*(1.-smoothstep(.88,1.,e.y));
-  return vec4f(view.skyLight.rgb*1.95+vec3f(.085,.1,.13),drop.opacity*alpha);
+  return vec4f(view.skyLight.rgb*vec3f(2.21,2.25,2.34),drop.opacity*alpha);
 }

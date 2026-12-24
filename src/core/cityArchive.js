@@ -214,7 +214,11 @@ export function cityArchive(url,download){
             p.centre=new T.Vector3().copy(p.centre)
             p.along=new T.Vector3().copy(p.along)
           }
-          if(node.fixtures)attachFixtures(o,view(node.fixtures))
+          if(node.fixtures){
+            const fixtures=view(node.fixtures)
+            attachFixtures(o,fixtures)
+            if(archivePoses)archivePoses.fixtureCount=(archivePoses.fixtureCount??0)+fixtures.length
+          }
           if(data.lazyTexture)restoreTexture(o)
           const parent=objects[node.parent]
           if(lod)parent.addLevel(o,...lod)

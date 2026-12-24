@@ -15,7 +15,7 @@ import * as T from 'three'
 // same GPU buffers, leaving nearby masonry, fittings and shop stock intact.
 // Keep explicit finishes across batches that share the same Lambert shader.
 // These IDs live only until the compiler packs the per-instance finish.
-const surfaceIds={paint:1,wood:2,iron:3,slate:4}
+const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
 const shapes=new Map(),palette=new Map()
 const ranges=[Infinity,6400,3200,1600,800,380,185,90,48,26]
 // Visibility streams and illuminated windows wrap a shared shape. Only
@@ -200,17 +200,17 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const role=color?.role
     const fabric=role&&role!=='slate'&&role!=='lead'&&role!=='tile'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
       ?wallFabric(role,!key.startsWith('box')):color?.fabric
-    const shimmer=color?.shimmer
+    const shimmer=color?.shimmer,burner=color?.burner
     const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
     const size=fine?32:batchSize(key,bandIndex,fixed&&!fabric)
     // Fine workshop fittings can leave memory independently of the
     // silhouette, fixed lights, bird perches and aircraft collision hull.
     const fittings=architecture&&ranges[bandIndex]<800&&!fabric&&!source&&!shimmer
-    const id=key+(fine?'/fine':'')+(fittings?'/detail':fabric?'/'+fabric.id:shimmer?'shimmer':source)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
+    const id=key+(fine?'/fine':'')+(fittings?'/detail':fabric?'/'+fabric.id:shimmer?'shimmer':burner===undefined?source:source+burner)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
     let group=batches.get(id)
     if(!group){
       if(!shapes.has(key))shapes.set(key,geometry())
-      group={geometry:shapes.get(key),fabric,source,shimmer,fittings,bands:[],count:0}
+      group={geometry:shapes.get(key),fabric,source,shimmer,burner,fittings,bands:[],count:0}
       batches.set(id,group)
     }
     const tint=fabric||color?.role?color.tint:source?color[source]:color?.ornament??color
@@ -454,7 +454,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
       let processed=0
-      for(const {geometry,fabric,source,shimmer,fittings,bands,count} of batches.values()){
+      for(const {geometry,fabric,source,shimmer,burner,fittings,bands,count} of batches.values()){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
         const paint=fabric??(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:
           geometry.type==='DoorLeaf'?leaf:geometry.attributes.sectionOffset?frameMaterial:mat)
@@ -462,6 +462,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true
+        if(burner!==undefined)mesh.userData.burner=burner
         mesh.instanceColor=mobile
           ?new T.InstancedBufferAttribute(new Uint8Array(count*3),3,true)
           :new T.InstancedBufferAttribute(new Float32Array(count*3),3)

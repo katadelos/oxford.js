@@ -136,7 +136,7 @@ def sources(survey):
     names = (['lint-pavements.cjs', 'pavements.js', 'city.js', 'complexity.js', 'oxhook.cjs',
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
-             ['world.rs', 'transport.rs', 'transport.js', 'surfaces.rs', 'surfaces.js', 'build-city.cjs', 'compile-city.js', 'instance-packing.js', 'relief.js', 'aerial.js', 'visibility.js', 'finishes.js', 'loader.js'])
+             ['world.rs', 'lanterns.rs', 'transport.rs', 'transport.js', 'surfaces.rs', 'surfaces.js', 'build-city.cjs', 'compile-city.js', 'instance-packing.js', 'relief.js', 'aerial.js', 'visibility.js', 'finishes.js', 'loader.js'])
     gpu = [] if survey else [p for p in (tools / 'webgpu').iterdir() if p.suffix in ('.js', '.wgsl', '.cjs')]
     return stamps([*scene_inputs(ROOT), *gpu, *(tools / name for name in names),
                    tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py'])

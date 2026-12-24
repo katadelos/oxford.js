@@ -72,5 +72,5 @@ fn northernLights(d:vec3f)->vec3f{
   var light=textureSampleLevel(curtains,curtainSampler,uv,.9).rgb;
   light+=.49*textureSampleLevel(curtains,curtainSampler,uv,3.).rgb
         +.40*textureSampleLevel(curtains,curtainSampler,uv,5.).rgb;
-  return light*smoothstep(.012,.085,d.y)*smoothstep(.01,.31,radius);
+  return .065*light*smoothstep(.012,.085,d.y)*smoothstep(.01,.31,radius);
 }

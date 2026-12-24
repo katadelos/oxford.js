@@ -6,6 +6,7 @@ import {face,opening,arch as archHead} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import * as T from 'three'
+import {arcStandard} from './pavement.js'
 
 // Queen Street, c.1914. Numbers and trades follow Kelly's, Oxfordshire
 // 1907, printed p.252 (Leicester p16445coll4/49309), with
@@ -571,6 +572,13 @@ export function queen() {
   for(const x of [2.21,8.25,14.17])tree(yard,x,11.51,9.5+x%3)
   for(const [a,b] of [[303,335.48],[282,353.22],[257,348.81],[236,364.13],[211,359.18],[182,376.03]]){
     const lamp=site(0,0,a,b)
+    // South kerb, bracket facing the carriageway. The Taunt 1907 view
+    // reproduced by Oxford History establishes this side of Queen Street.
+    if(a===282||a===236||a===182){
+      arcStandard(lamp,0,0,-.282,-.959)
+      lamp.block(0,0,.3,.3,false)
+      continue
+    }
     lamp.cyl(0,1.84,0,.058,.105,3.68,iron)
     lamp.cyl(0,.27,0,.15,.22,1.22,iron)
     lamp.cyl(0,3.91,0,.28,.17,.56,{gas:cream},4)

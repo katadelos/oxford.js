@@ -249,6 +249,8 @@ export const groundShader=`
   float growth;
   vec2 roadUV=atlasUV(p);
   vec4 paving=texture2D(roadMap,roadUV);
+  float ponding=max(0.,(paving.a*255.-191.)/64.);
+  paving.a=min(1.,paving.a*(255./191.));
   vec3 lanes=paving.rgb;
   if(any(lessThan(roadUV,vec2(0.)))||any(greaterThan(roadUV,vec2(1.))))lanes=vec3(0.);
   vec4 metal=texture(roadStone,vec3(p*.25,0.));

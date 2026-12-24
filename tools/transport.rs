@@ -10,7 +10,7 @@ const PAGE: usize = 128;
 const HALO: usize = 32;
 const STRIDE: usize = PAGE + 2 * HALO + 1;
 const HEIGHTS: [f32; 3] = [1., 8., 15.];
-const LAYERS: usize = HEIGHTS.len() * 2;
+const LAYERS: usize = HEIGHTS.len() * 2 + 1;
 const SLOT: usize = 9; // eight intervals plus the common boundary sample
 const ROW: usize = 32;
 const WIDTH: usize = ROW * SLOT;
@@ -22,6 +22,7 @@ struct Page {
     x: i32,
     z: i32,
     scale: usize,
+    structures: usize,
     walls: Vec<usize>,
     data: Vec<u8>,
     key: u64,
@@ -56,7 +57,74 @@ fn byte(x: f32) -> u8 {
     (255. * x + 0.5) as u8
 }
 
+// Cosine-weighted horizon integrals for a horizontal receiver and the
+// first azimuthal harmonic of a vertical receiver. The latter is
+// atan(slope) + slope/(1 + slope²); shallow rooflines affect walls
+// substantially more than a horizontal pavement.
+#[derive(Clone, Copy, Default)]
+struct Horizon {
+    slope: f32,
+    distance: f32,
+    rgb: [f32; 3],
+    near: f32,
+}
+
+impl Horizon {
+    fn visibility(self) -> f32 {
+        (2. - self.distance / 16.).clamp(0., 1.)
+    }
+
+    // Approximate opposing facades as two parallel strips. Evaluate the
+    // diffuse form factor at the centre of the visible wall, with the
+    // receiver height as the base of the strip. The same visibility
+    // window as the primary ray keeps page halos finite.
+    fn exchange(self, other: Self) -> f32 {
+        if other.slope == 0. {
+            return 0.;
+        }
+        let height = self.slope * self.distance * 0.5;
+        let separation = self.distance + other.distance;
+        let sine = |h: f32| h / (h * h + separation * separation).sqrt();
+        0.5 * (sine(other.slope * other.distance - height) + sine(height)) * other.visibility()
+    }
+}
+
 impl Page {
+    // A shared edge is sampled at the coarser neighbour's spacing.
+    // Both pages cast identical rays at the common samples. Fill in
+    // intervening texels only when assembling the atlas, so changing
+    // the neighbour's density never invalidates this page's bake.
+    fn align_edges(&mut self, scales: &HashMap<(i32, i32), usize>) {
+        let n = self.scale * (SLOT - 1);
+        let size = n + 1;
+        for (dx, dz, start, stride) in [
+            (-1, 0, 0, size),
+            (1, 0, n, size),
+            (0, -1, 0, 1),
+            (0, 1, n * size, 1),
+        ] {
+            let Some(&scale) = scales.get(&(self.x + dx, self.z + dz)) else {
+                continue;
+            };
+            if scale >= self.scale {
+                continue;
+            }
+            let step = self.scale / scale;
+            for layer in self.data.chunks_exact_mut(4 * size * size) {
+                for i in (0..n).step_by(step) {
+                    let a = 4 * (start + stride * i);
+                    let b = a + 4 * stride * step;
+                    for t in 1..step {
+                        for c in 0..4 {
+                            let value = (step - t) * layer[a + c] as usize + t * layer[b + c] as usize;
+                            layer[a + 4 * stride * t + c] = ((value + step / 2) / step) as u8;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn bake(&mut self, walls: &[Wall], rays: &[Ray]) {
         let mut field = vec![[0f32; 4]; STRIDE * STRIDE];
         for &id in &self.walls {
@@ -87,50 +155,75 @@ impl Page {
         for j in 0..size {
             for i in 0..size {
                 let center = ((HALO + j * step) * STRIDE + HALO + i * step) as isize;
-                let mut sums = [[0f32; 7]; 3];
-                for ray in rays {
-                    let mut slope = [0f32; 3];
-                    let mut hit = [[0f32; 4]; 3];
-                    let mut near = [0f32; 3];
+                let mut sums = [[0f32; 8]; 3];
+                let mut horizon = [[Horizon::default(); 3]; DIRECTIONS];
+                for (ray, samples) in rays.iter().zip(&mut horizon) {
                     for &(offset, inv) in &ray.steps {
-                        let cell = field[(center + offset) as usize];
-                        if cell[0] <= HEIGHTS[0] {
+                        let [top, r, g, b] = field[(center + offset) as usize];
+                        if top <= HEIGHTS[0] {
                             continue;
                         }
-                        for k in 0..3 {
-                            let rise = (cell[0] - HEIGHTS[k]) * inv;
-                            if rise > slope[k] {
-                                slope[k] = rise;
-                                hit[k] = cell;
-                                near[k] = near[k]
+                        for (sample, height) in samples.iter_mut().zip(HEIGHTS) {
+                            let rise = (top - height) * inv;
+                            if rise > sample.slope {
+                                sample.slope = rise;
+                                sample.distance = 1. / inv;
+                                sample.rgb = [r, g, b];
+                                sample.near = sample
+                                    .near
                                     .max(rise * rise / (1. + rise * rise) * (inv * 3.).min(1.));
                             }
                         }
                     }
-                    for k in 0..3 {
-                        // Integral of the cosine-weighted sky hidden below
-                        // the horizon is sin^2(elevation), with a radial
-                        // window to avoid counting a wall at the hard limit.
-                        let s = slope[k];
-                        let distance = (hit[k][0] - HEIGHTS[k]) / s.max(0.001);
-                        let weight = s * s / (1. + s * s) * (2. - distance / 16.).clamp(0., 1.);
-                        let sum = &mut sums[k];
-                        sum[0] += weight;
-                        sum[1] += weight * ray.x;
-                        sum[2] += weight * ray.z;
-                        sum[3] += near[k];
-                        for c in 1..4 {
-                            sum[3 + c] += weight * hit[k][c];
+                }
+                for (azimuth, ray) in rays.iter().enumerate() {
+                    let reverse = (azimuth + DIRECTIONS / 2) % DIRECTIONS;
+                    for (k, sum) in sums.iter_mut().enumerate() {
+                        let wall = horizon[azimuth][k];
+                        let s = wall.slope;
+                        if s <= 0. {
+                            continue;
                         }
+                        let opposite = horizon[reverse][k];
+                        let factor = wall.exchange(opposite);
+                        let window = wall.visibility();
+                        let weight = s * s / (1. + s * s) * window;
+                        let lateral = (s.atan() + s / (1. + s * s)) * window;
+                        sum[0] += weight;
+                        sum[1] += lateral * ray.x;
+                        sum[2] += lateral * ray.z;
+                        sum[3] += wall.near;
+                        // Part of the incoming hemisphere sees another wall
+                        // instead of sky. Return its coloured second bounce
+                        // and retain the open fraction for the moving sun.
+                        for c in 0..3 {
+                            let incoming = 1. - factor + factor * opposite.rgb[c];
+                            sum[4 + c] += weight * wall.rgb[c] * incoming;
+                        }
+                        sum[7] += weight * (1. - factor);
                     }
+                }
+                // Store the sine of the skyline elevation in four broad
+                // lobes (+X,+Z,-X,-Z). Reuse the ground rays and filter
+                // neighbouring azimuths for rough, low-frequency reflections.
+                let sky = (LAYERS - 1) * plane + (j * size + i) * 4;
+                for axis in 0..4 {
+                    let mut elevation = 0.;
+                    for (k, weight) in [1., 2., 3., 2., 1.].iter().enumerate() {
+                        let az = (axis * 4 + DIRECTIONS + k - 2) % DIRECTIONS;
+                        let wall = horizon[az][0];
+                        elevation += weight * wall.visibility() * wall.slope
+                            / (1. + wall.slope * wall.slope).sqrt();
+                    }
+                    self.data[sky + axis] = byte(elevation / 9.);
                 }
                 for (k, sum) in sums.iter().enumerate() {
                     let f = 1. / DIRECTIONS as f32;
                     let a = k * 2 * plane + (j * size + i) * 4;
                     self.data[a..a + 4].copy_from_slice(&[
                         byte(1. - sum[0] * f),
-                        byte(0.5 + sum[1] * f),
-                        byte(0.5 + sum[2] * f),
+                        byte(128. / 255. + sum[1] * f),
+                        byte(128. / 255. + sum[2] * f),
                         byte(sum[3] * f),
                     ]);
                     // Premultiply bounce by solid angle before filtering.
@@ -138,7 +231,7 @@ impl Page {
                         byte(sum[4] * f),
                         byte(sum[5] * f),
                         byte(sum[6] * f),
-                        byte(sum[0] * f),
+                        byte(sum[7] * f),
                     ]);
                 }
             }
@@ -168,25 +261,21 @@ pub fn compile() -> io::Result<()> {
                 if dist >= GRID as i32 {
                     continue;
                 }
-                let scale = if dist < 12 {
-                    4
-                } else if dist < 36 {
-                    2
-                } else {
-                    1
-                };
-                pages
-                    .entry((j, k))
-                    .or_insert_with(|| Page {
-                        x: k,
-                        z: j,
-                        scale,
-                        walls: vec![],
-                        data: vec![],
-                        key: 0,
-                    })
-                    .walls
-                    .push(i);
+                let page = pages.entry((j, k)).or_insert_with(|| Page {
+                    x: k,
+                    z: j,
+                    scale: 1,
+                    structures: 0,
+                    walls: vec![],
+                    data: vec![],
+                    key: 0,
+                });
+                page.walls.push(i);
+                // Count each solid once. A halo should cast shadows on an
+                // adjacent page without refining that entire page.
+                if tile(x) == k && tile(z) == j {
+                    page.structures += 1;
+                }
             }
         }
     }
@@ -207,8 +296,15 @@ pub fn compile() -> io::Result<()> {
     include_str!("transport.rs").hash(&mut source);
     let mut reused = 0;
     for page in &mut pages {
+        // 16, 8 or 4 m spacing based on architectural density. Fixed
+        // thresholds keep a change local even in a distant settlement.
+        page.scale = match page.structures {
+            0..=95 => 1,
+            96..=767 => 2,
+            _ => 4,
+        };
         let mut hash = source.clone();
-        (page.x, page.z).hash(&mut hash);
+        (page.x, page.z, page.scale).hash(&mut hash);
         for &id in &page.walls {
             hash.write(&raw[id * 40..id * 40 + 40]);
         }
@@ -238,10 +334,12 @@ pub fn compile() -> io::Result<()> {
     let mut grid = vec![0u32; GRID * GRID];
     let mut atlas = vec![];
     let mut slot = 0;
-    for p in &pages {
+    let scales: HashMap<_, _> = pages.iter().map(|p| ((p.x, p.z), p.scale)).collect();
+    for p in &mut pages {
         cache.write_all(&p.key.to_le_bytes())?;
         cache.write_all(&(p.data.len() as u32).to_le_bytes())?;
         cache.write_all(&p.data)?;
+        p.align_edges(&scales);
         let root = GRID as i32 / 2;
         grid[(p.z + root) as usize * GRID + (p.x + root) as usize] =
             (p.scale as u32) << 24 | slot as u32;
@@ -257,7 +355,11 @@ pub fn compile() -> io::Result<()> {
                 // Place the three elevations of each quantity together for
                 // a single hardware trilinear lookup. Keep cache pages unchanged.
                 for k in 0..LAYERS {
-                    let slice = layer + (k % 2) * HEIGHTS.len() + k / 2;
+                    let slice = layer + if k == LAYERS - 1 {
+                        k
+                    } else {
+                        (k % 2) * HEIGHTS.len() + k / 2
+                    };
                     for r in 0..SLOT {
                         let a = ((k * size + j * (SLOT - 1) + r) * size + i * (SLOT - 1)) * 4;
                         let b = ((slice * WIDTH + y + r) * WIDTH + x) * 4;

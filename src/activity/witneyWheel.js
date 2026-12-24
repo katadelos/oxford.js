@@ -44,6 +44,8 @@ export function witneyWheel(scene){
   const [x,z]=world(a,b),pivot=new T.Group()
   pivot.position.set(x,water+radius-dip,z)
   pivot.rotation.y=-yaw-angle
+  // The spray has identity instance matrices until the first nearby update.
+  pivot.visible=false
   scene.add(pivot)
   const rotor=part(pivot,f=>millWheelRotor(f,millRace)),spray=splash(pivot,millRace)
   return (seconds,eye)=>{

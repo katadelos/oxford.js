@@ -44,7 +44,7 @@ export function finishes({geometry,instanceMatrix,instanceColor,count,material,s
       const x=width(m,j),z=width(m,j+step/2)
       code|=face(z,x,h,kind)|(face(x,z,h,kind)<<3)
     }
-    if(surfaceIds?.[i]&&!(code&63))code|=56|surfaceIds[i]
+    if(surfaceIds?.[i])code=56|surfaceIds[i]
     tags[i]=code
   }
   return tags

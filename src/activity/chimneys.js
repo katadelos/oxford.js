@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {heightAt} from '../landscape/terrain.js'
-import {cloudField} from '../lighting/sky.js'
+import {cloudField} from '../lighting/skyFields.js'
 import {mobile} from '../core/device.js'
 
 // Domestic stacks are built as runs of matching tapered pots. Require a

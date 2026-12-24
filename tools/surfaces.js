@@ -3,6 +3,8 @@ import * as T from 'three'
 // The light field sees whole streets. This pass also sees the lintels,
 // sills and returns across mesh and tile boundaries. Keep the column
 // separate from materials so a weathering change cannot renumber paint.
+// Bits 0–2 occlusion, 3–4 shelter, 5 clearer tangent, 6 runoff/splash,
+// 7 exposed edges. Zero denotes an instance outside the bake.
 export async function bakeSurfaces(roots,post){
   const matrix=new T.Matrix4(),chunks=[],batches=[],result=new WeakMap()
   let chunk=new Float32Array(8*65536),used=0,count=0
@@ -45,9 +47,8 @@ export async function bakeSurfaces(roots,post){
   let index=0
   for(const [o,indices] of batches){
     const column=new Uint8Array(o.count)
-    let active=0
-    for(const i of indices)active|=column[i]=values[index++]
-    if(active)result.set(o,column)
+    for(const i of indices)column[i]=values[index++]
+    result.set(o,column)
   }
   return result
 }

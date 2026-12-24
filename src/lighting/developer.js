@@ -102,16 +102,17 @@ export function developerTools(times,skies,presets,restore){
     const [low,a]=keys[i-1],[high,b]=keys[i]
     const t=smoothstep(h,low,high),from=times[a],to=times[b]
     for(const key of colours)light[key].lerpColors(from[key],to[key],t)
-    light.power=lerp(from.power,to.power,t)
-    light.fill=lerp(from.fill,to.fill,t)
+    light.solar=h
+    light.hour=minutes/60
     state.night=1-smoothstep(h,-12,-5)
     state.late=(1-state.night)*(1-smoothstep(h,-5,7))
     state.dusk=1-.72*smoothstep(h,-5,7)-.28*smoothstep(h,7,22)
     state.period=h< -8?'Night':h<0?'Twilight':h<12?'Sunset':sun.bearing<148?'Morning':sun.bearing>212?'Afternoon':'Midday'
     // Move the light to the opposite horizon while both discs are hidden.
     // At night it stands in for a full moon.
-    light.bearing=sun.bearing+180*smoothstep(-h,5,9)
-    light.altitude=h>=-5?h:-10-h
+    const lunar=smoothstep(-h,2,5)
+    light.bearing=sun.bearing+180*lunar
+    light.altitude=h*(1-2*lunar)
     const c=cloud.valueAsNumber/100,m=haze.valueAsNumber/100
     if(c<.46)blend(sky,skies.Clear,skies.Scattered,c/.46)
     else blend(sky,skies.Scattered,skies.Overcast,(c-.46)/.54)

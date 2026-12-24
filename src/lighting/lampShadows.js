@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
+import {lampReach} from './night.js'
 import {spatialIndex} from '../core/spatial.js'
 
 // Each row holds the six directions seen from a lantern. The upper half
 // is redrawn for moving figures, leaving the street geometry cached.
-const slots=4,faceSize=192,near=.83,far=12,extent=1.04
+const slots=4,faceSize=192,near=.83,far=Math.max(...lampReach)+1,extent=1.04
 const fullReach=90,mobileReach=48
 const width=faceSize*6,height=faceSize*slots*2
 const directions=[
@@ -12,12 +13,13 @@ const directions=[
   [0,-1,0,0,0,-1],[0,0,1,0,1,0],[0,0,-1,0,1,0]
 ]
 
-export function lampShadows(scene,air,lamps,renderer){
+export function lampShadows(scene,air,lamps,renderer,prismatic){
   const lights=spatialIndex(60)
   let indexed=0
   function extend(group){
     for(let i=indexed*3;i<lamps.length;i+=3){
       const lamp=new T.Vector3().fromArray(lamps,i)
+      lamp.reach=lampReach[prismatic[indexed]>>1]+1
       lamp.id=++indexed
       lights.add(lamp,lamp.x-fullReach,lamp.z-fullReach,lamp.x+fullReach,lamp.z+fullReach)
     }
@@ -43,7 +45,7 @@ export function lampShadows(scene,air,lamps,renderer){
 
   const eye=new T.PerspectiveCamera(2*Math.atan(extent)*180/Math.PI,1,near,far)
   const street=new T.Scene(),people=new T.Scene(),casters=new Map(),moving=[]
-  const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere(undefined,11)
+  const frustum=new T.Frustum(),projection=new T.Matrix4(),pool=new T.Sphere()
   const cache=Array(slots).fill(null)
   renderer.domElement.addEventListener('webglcontextrestored',()=>{
     cache.fill(null)
@@ -137,7 +139,7 @@ export function lampShadows(scene,air,lamps,renderer){
     let faces=0
     for(const p of walkers){
       const a=p.x-lamp.x,b=p.y-lamp.y,c=p.z-lamp.z
-      if(a*a+b*b+c*c>=far*far)continue
+      if(a*a+b*b+c*c>=lamp.reach*lamp.reach)continue
       const edge=Math.max(Math.abs(a),Math.abs(b),Math.abs(c))/extent-1.8
       faces|=(a>=edge?1:0)|(-a>=edge?2:0)|(b>=edge?4:0)|(-b>=edge?8:0)|(c>=edge?16:0)|(-c>=edge?32:0)
     }
@@ -157,7 +159,7 @@ export function lampShadows(scene,air,lamps,renderer){
           const row=activeRows[r],lamp=rows[row]
           const a=m[i+12]-lamp.x,b=m[i+13]-lamp.y,c=m[i+14]-lamp.z
           const side=Math.max(Math.abs(a)-w,Math.abs(b)-h,Math.abs(c)-d)
-          if(side>far)continue
+          if(side>lamp.reach)continue
           const edge=Math.max(near,side/extent)
           let faces=occupied[row]&(
             (a+w>=edge?1:0)|(w-a>=edge?2:0)|
@@ -245,15 +247,15 @@ export function lampShadows(scene,air,lamps,renderer){
       const a=limits[k]-lamp.x,b=limits[k+1]-lamp.y,c=limits[k+2]-lamp.z
       const w=limits[k+3],h=limits[k+4],d=limits[k+5]
       const x=Math.max(0,Math.abs(a)-w),z=Math.max(0,Math.abs(c)-d)
-      // Keep a guard beyond the 11 m pool for the shadow filter.
-      if(x*x+z*z>far*far)continue
+      // Keep a guard beyond each pool for the shadow filter.
+      if(x*x+z*z>lamp.reach*lamp.reach)continue
       mesh.getMatrixAt(i,matrix)
       const side=Math.max(x,z,Math.abs(b)-h)
       for(let f=0;f<faces;f++){
         if(rigid){
           const centre=f<2?a:f<4?b:c,depth=f%2?-centre:centre
           const radius=f<2?w:f<4?h:d
-          if(depth-radius>far||depth+radius<near||side>extent*(depth+radius))continue
+          if(depth-radius>lamp.reach||depth+radius<near||side>extent*(depth+radius))continue
         }
         if(!batches[f]){
           batches[f]=staticBatch(mesh,rigid?f+1:0)
@@ -286,10 +288,10 @@ export function lampShadows(scene,air,lamps,renderer){
     eye.position.copy(lamp)
     for(const caster of casters.values()){
       const {mesh,bounds}=caster
-      if(bounds.center.distanceToSquared(lamp)>(bounds.radius+11)**2){
+      if(bounds.center.distanceToSquared(lamp)>(bounds.radius+lamp.reach)**2){
         // Retain the six floats per instance only around the current
-        // street. Even the farthest selected light reaches just 101 m.
-        if(caster.limits&&bounds.center.distanceToSquared(viewer)>(bounds.radius+120)**2)caster.limits=null
+        // street. Allow for the longest arc pool.
+        if(caster.limits&&bounds.center.distanceToSquared(viewer)>(bounds.radius+fullReach+far)**2)caster.limits=null
         continue
       }
       if(mesh.isInstancedMesh){
@@ -324,6 +326,7 @@ export function lampShadows(scene,air,lamps,renderer){
     for(const lamp of lights.at(camera.position.x,camera.position.z)??[]){
       if(lamp.distanceToSquared(camera.position)>=reach*reach)continue
       pool.center.copy(lamp)
+      pool.radius=lamp.reach-1
       if(frustum.intersectsSphere(pool))nearby.push(lamp)
     }
     nearby.sort((a,b)=>a.distanceToSquared(camera.position)-b.distanceToSquared(camera.position))
@@ -406,6 +409,7 @@ export function lampShadows(scene,air,lamps,renderer){
       const weight=1-T.MathUtils.smoothstep(lamp.distanceTo(camera.position),reach*2/3,reach)
       lampIds.setComponent(row,lamp.id)
       rows[row].set(lamp.x,lamp.y,lamp.z,weight)
+      rows[row].reach=lamp.reach
       occupied[row]=figureFaces(lamp,walkers)
       if(occupied[row])activeRows[active++]=row
     }

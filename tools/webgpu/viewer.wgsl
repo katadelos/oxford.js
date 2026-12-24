@@ -73,7 +73,14 @@ fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f
   let lo=min(fresh.rgb,min(min(a,b),min(c,d)));
   let hi=max(fresh.rgb,max(max(a,b),max(c,d)));
   let sampleColour=textureSampleLevel(history,linearSampler,uv,0.);
-  let old=clamp(sampleColour,vec4f(lo,fresh.a-.25),vec4f(hi,fresh.a+.25));
+  // Preserve hue when clipping HDR history. Reject the stale contact
+  // shadow too when a coloured highlight leaves a uniform surface.
+  let centre=.5*(lo+hi);
+  let delta=sampleColour.rgb-centre;
+  let outside=abs(delta)/(.5*(hi-lo)+.001);
+  let excess=max(outside.r,max(outside.g,outside.b));
+  let old=vec4f(centre+delta/max(1.,excess),clamp(sampleColour.a,fresh.a-.25,fresh.a+.25));
+  let reject=smoothstep(1.2,3.,excess)*smoothstep(.02,.15,length(delta));
   let motion=length(uv/u.pixel-pos);
   let difference=abs(fresh.rgb-old.rgb);
   let contrast=max(max(difference.r,difference.g),difference.b)/(.14+max(max(fresh.r,fresh.g),fresh.b));
@@ -109,7 +116,7 @@ fn blendHistory(pos:vec2f,fresh:vec4f,uv:vec2f,trust:f32,spatial:bool,mismatch:f
   }
   let reactive=smoothstep(.24,.88,contrast)*.68;
   let moving=1.-.28*smoothstep(.25,4.,motion)-.22*smoothstep(4.,42.,motion);
-  let keep=trust*(1.-mismatch*(1.-.75*stable))*mix((1.-reactive)*moving,.94,stable);
+  let keep=trust*(1.-reject)*(1.-mismatch*(1.-.75*stable))*mix((1.-reactive)*moving,.94,stable);
   return mix(current,old,keep*(1.-.85*u.precipitation*smoothstep(.035,.18,flash)));
 }
 @fragment fn composite(@builtin(position) pos:vec4f)->@location(0) vec4f{

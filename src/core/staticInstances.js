@@ -25,7 +25,7 @@ const declarations=`
   #define USE_INSTANCING
   #define USE_INSTANCING_COLOR
   uniform highp sampler2DArray staticRecords;
-  attribute highp uint recordId; flat out float cachedLime;
+  attribute highp uint recordId; flat out float cachedLime; flat out int surfaceCode;
 `
 const lookup=`
   void main() {
@@ -40,7 +40,10 @@ const lookup=`
     mat4 instanceMatrix=mat4(vec4(a.xyz,0.),vec4(b.xyz,0.),vec4(c.xyz,0.),vec4(a.w,b.w,c.w,1.));
     vec3 instanceColor=paint.rgb;
     #ifdef FIXTURES
-      float fixture=paint.a;
+      float fixture=floor(paint.a/2048.)/1024.-3.;
+      surfaceCode=int(paint.a)&2047;
+    #else
+      surfaceCode=int(paint.a);
     #endif
 `
 
@@ -50,7 +53,7 @@ export const mixedRecords=3
 function materialFor(source,page,features){
   const material=source.clone()
   material.defines={...source.defines,STATIC_RECORDS:1}
-  material.defines.CACHED_FINISH=1
+  if(source.defines.BOND===undefined)material.defines.CACHED_FINISH=1
   if(features<2)material.defines.OPAQUE_RECORDS=1
   if(features===0)material.defines.PLAIN_RECORDS=1
   if(features===2)material.defines.NO_STONE=1
@@ -74,8 +77,8 @@ function materialFor(source,page,features){
 
 export function usesRecords(mesh){
   const {material}=mesh
-  return !!mesh.staticRuns&&(nativeBuildings?!!mesh.orbitClusters:!!mesh.finishes)&&!!mesh.instanceColor&&mesh.userData.rigidBox&&!mesh.bindInstances&&
-    !material.transparent&&material.depthWrite&&(nativeBuildings||material.defines.BOND===undefined)&&
+  return !!mesh.staticRuns&&(nativeBuildings?!!mesh.orbitClusters:!!mesh.finishes||!!mesh.surfaceBake&&material.defines.BOND!==undefined)&&!!mesh.instanceColor&&mesh.userData.rigidBox&&!mesh.bindInstances&&
+    !material.transparent&&material.depthWrite&&
     !material.defines.AUDITORIUM&&!material.map
 }
 
@@ -106,7 +109,7 @@ function allocate(source,n,geometry){
   const ids=new T.InstancedBufferAttribute(new Uint32Array(n),1).setUsage(T.DynamicDrawUsage)
   shape.setAttribute('recordId',ids)
   const page=source.staticPage
-  const variants=mobile||nativeBuildings?[materialFor(source.material,page,mixedRecords)]:
+  const variants=mobile||nativeBuildings||source.material.defines.BOND!==undefined?[materialFor(source.material,page,mixedRecords)]:
     [0,1,2,mixedRecords].map(features=>materialFor(source.material,page,features))
   const mesh=new T.Mesh(shape,variants.at(-1))
   if(import.meta.webgpu)mesh.recordPage=page
@@ -161,12 +164,26 @@ function pack(mesh,page,start,n){
     // bonds retain their signed fractional code in the low four bits.
     if(nativeBuildings){
       const surface=mesh.surfaceBake?.[k/3]??0
+      // The native finish and surface already occupy all 24 integer
+      // bits in paint.w. Share paint.r with the fixture on lit instances.
+      // 2040 is an exact multiple of the archive's 255 colour steps.
+      const fixture=f?.[k/3]
+      if(fixture){
+        const red=Math.round(Math.min(1,Math.max(0,data[i+12]))*2040)
+        data[i+12]=-((Math.round((fixture+3)*1024)+1)*2048+red)
+      }
       data[i+15]=mesh.finishes?mesh.finishes[k/3]+surface*65536:authored-surface*16
-    }else data[i+15]=f?f[k/3]:0
+    }else{
+      const tag=mesh.finishes?.[k/3]??0
+      // Ten fractional bits for window power plus the three negative
+      // fixture codes still leave eleven exact bits for the surface.
+      const fixture=f?Math.round((f[k/3]+3)*1024)*2048:0
+      data[i+15]=fixture+(mesh.surfaceBake?.[k/3]??0)+((tag&56)===56?(tag&7)*256:0)
+    }
   }
   if(page.features)for(let i=start;i<end;i++){
     // WebGL reads the limestone weight and the original face pairs.
-    const code=mesh.finishes[i-start]
+    const code=mesh.finishes?.[i-start]??0
     page.features[i]=i|(((code&56)===56?code&~63:code)<<16)
   }
   page.dirty.fill(1,Math.floor(start/layerSize),Math.ceil(end/layerSize))

@@ -3,6 +3,52 @@ import {mobile} from '../core/device.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
 import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
+import {heightAt} from './terrain.js'
+
+// Fold shallow depressions into the same atlas as the carriageway.
+// Use the graded terrain and a 55 mm assumed rise to the survey crown.
+// Keep three scan lines of elevations rather than a second city raster.
+// Missing road cells form the kerb. An open downhill neighbour lets
+// water run off, while sunken shoulders collect flow from the crown.
+function drainage(data,width,west,north,sx,sz){
+  const stride=4*width
+  const rows=Array.from({length:3},()=>new Float32Array(width))
+  const diagonal=1/Math.hypot(1/sx,1/sz)
+  return function drainRow(y){
+    const row=rows[y%3],centre=rows[(y+2)%3],above=rows[(y+1)%3]
+    const z=north+(y+.5)/sz
+    for(let x=0,i=y*stride;x<width;x++,i+=4){
+      const red=data[i]
+      if(red>14){
+        const cross=Math.min(1,red/243)
+        row[x]=heightAt(west+(x+.5)/sx,z)+.055*cross*(2-cross)
+      }else row[x]=NaN
+    }
+    if(!y)return
+    for(let x=0,i=(y-1)*stride;x<width;x++,i+=4){
+      if(data[i]<=14||data[i+3]<191||!x||x===width-1||y===1)continue
+      // Reserve a one-texel margin around contact shade. Bilinear
+      // filtering should not brighten a wall base beside a wet street.
+      if(data[i-1]<191||data[i+7]<191||data[i-stride+3]<191||data[i+stride+3]<191)continue
+      const h=centre[x]
+      let low=Infinity,rise=0
+      for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
+        if(!k&&!j)continue
+        const delta=(k<0?above:k>0?row:centre)[x+j]-h
+        if(!Number.isFinite(delta))continue
+        low=Math.min(low,delta*(k&&j?diagonal:k?sz:sx))
+        rise+=Math.min(.06,Math.max(0,delta))
+      }
+      if(!Number.isFinite(low))continue
+      const basin=Math.max(0,Math.min(1,low/.0095))
+      const runoff=Math.max(0,Math.min(1,-low/.032))
+      const gutter=1-Math.min(1,data[i]/226)
+      const hard=Math.min(1,data[i+1]/128)
+      const water=(.24+.20*gutter+.08*hard+.41*basin+Math.min(.32,2.1*rise))*(1-.88*runoff)
+      data[i+3]+=Math.round(64*Math.min(1,water))
+    }
+  }
+}
 
 // Atlas in projected survey coordinates. Red is carriageway profile,
 // green selects road metal, pitched pebbles or granite. Blue encodes
@@ -142,8 +188,8 @@ export function* roadSheet(bounds,regional){
   }
   fillParcel(plainApron,'#9affaa')
   fillParcel(churchyard,'black')
-  // Store contact shade in road alpha so the lamp depth map and all
-  // survey plates fit within sixteen fragment texture units.
+  // Share alpha between shade (0–191) and ponding (191–255) so the
+  // lamp map and survey plates fit within sixteen fragment texture units.
   g.globalCompositeOperation='destination-out'
   g.fillStyle='rgba(0,0,0,.57)'
   yield* paint(g,0)
@@ -152,6 +198,7 @@ export function* roadSheet(bounds,regional){
   const {width,height}=canvas
   const data=new Uint8Array(width*height*4)
   const mask=new Uint8Array(Math.ceil(width*height/4))
+  const drainRow=drainage(data,width,west,north,sx,sz)
   for(let y=0;y<height;y+=128){
     yield
     const pixels=g.getImageData(0,y,width,Math.min(128,height-y)).data
@@ -159,7 +206,9 @@ export function* roadSheet(bounds,regional){
     for(let i=0,k=y*width;i<pixels.length;i+=4,k++){
       const code=pixels[i]>14?2:Number(pixels[i+2]>34||pixels[i+3]<190)
       mask[k>>2]|=code<<((k&3)*2)
+      data[k*4+3]=Math.round(pixels[i+3]*(191/255))
     }
+    for(let row=y;row<Math.min(height,y+128);row++)drainRow(row)
   }
   canvas.width=0
   return {data,width,height,mask}

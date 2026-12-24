@@ -33,20 +33,28 @@ fn schlickWeight(c:f32)->f32{
 // The same pi cancels out of the GGX distribution. The two broad sky
 // and ground lobes use the existing local irradiance for sky occlusion.
 fn physicalLight(base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
-                 incidence:f32,roughness:f32,id:f32,wet:f32,footprint:f32)->vec3f{
+                 incidence:f32,roughness:f32,id:f32,wet:f32,footprint:f32,variance:f32,probe:Probe)->vec3f{
   let iron=id==3.;
   let brass=id==5.;
-  let conductor=select(select(0.,.36,iron),.86,brass);
+  let conductor=select(select(select(0.,.36,iron),.86,brass),.31,id==6.);
   let metalTint=select(vec3f(.28,.27,.26),mix(vec3f(.85,.54,.21),base,.42),brass);
   let f0=mix(vec3f(mix(.04,.021,wet)),metalTint,conductor);
   // Broaden highlights when a pixel spans more than one surface feature.
   let rough=clamp(max(roughness,.21+.38*smoothstep(.008,.095,footprint)),.21,1.);
-  let a=rough*rough;
+  // Convolve the GGX width with unresolved relief. Cap the variance so
+  // silhouettes cannot turn a smooth surface completely matte.
+  let width=rough*rough;
+  let a=sqrt(min(1.,width*width+variance));
   let nv=clamp(dot(n,eye),.001,1.);
   let fresnel=f0+(max(vec3f(1.-rough),f0)-f0)*schlickWeight(nv);
   let reflected=2.*nv*n.y-eye.y;
   let sky=smoothstep(-.12-a,.12+a,reflected);
-  let environment=mix(ambient*.67,mix(ambient,view.skyLight.rgb,.68),sky);
+  var environment=mix(ambient*.67,mix(ambient,view.skyLight.rgb,.68),sky);
+  if(wet>.05||conductor>0.){
+    let mask=skylineMask(probe,reflect(-eye,n),.1+.48*a);
+    let facade=ambient*(.19+.81*probe.albedo);
+    environment=mix(environment,facade,mask*sky*max(wet,conductor));
+  }
   let diffuse=base*(1.-conductor);
   var light=ambient*diffuse*(1.-fresnel)+environment*fresnel*(1.-.43*a);
   if(incidence>0.){

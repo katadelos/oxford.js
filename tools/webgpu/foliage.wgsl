@@ -15,33 +15,49 @@ fn leafSample(uv:vec2f)->vec4f{
   if(view.weather.x>0.){tint=snowCover(tint,s.p,n,vec2f(0.),10.,leaf.a);}
   var light=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n);
   if(d<180.){light=mix(indirectLight(transportProbe(s.p,n),n,light),light,smoothstep(120.,180.,d));}
-  // Face the leaf towards the viewer before testing transmission. The
-  // resting normal still controls sky exposure and snow on both sides.
-  let front=select(-n,n,dot(n,delta)>=0.);
-  let sun=dot(front,view.sun.xyz);
-  if(sun>0.||d<95.){
-    let back=max(0.,-sun)*(1.-smoothstep(65.,95.,d))*(1.-view.weather.x);
+  // The radial crown normal interpolates across a spray. Blend its
+  // two sides through edge-on views so a slow pan cannot flip a cluster.
+  let eye=delta/d;
+  let shell=select(1.,s.room.x,s.kind.x==42.);
+  let top=select(1.,s.room.y,s.kind.x==42.);
+  let escape=.72+.17*shell+.11*top;
+  light*=mix(vec3f(.96,1.,.85),vec3f(1.),shell)*escape;
+  let side=2.*smoothstep(-.19,.19,dot(n,eye))-1.;
+  let sun=dot(n,view.sun.xyz);
+  let facing=side*sun;
+  let diffuse=max(0.,.91*facing+.09);
+  if(diffuse>0.||d<115.){
+    let back=max(0.,-facing)*(1.-smoothstep(65.,115.,d))*(1.-view.weather.x);
     let thin=1.-smoothstep(.42,.96,leaf.a);
-    let scatter=(.22+.48*pow(max(0.,dot(-delta/d,view.sun.xyz)),4.))*(1.+.32*thin);
-    let transmission=vec3f(.84,1.,.46)*back*scatter;
-    light+=view.direct.rgb*(max(0.,sun)+transmission)*sunVisibility(s.p,select(-front,front,sun>0.));
+    let forward=saturate(dot(-eye,view.sun.xyz));
+    let scatter=(.25+.58*forward*forward*forward*forward)*(1.+.27*thin);
+    // Short paths near the crown silhouette transmit warmer sunlight.
+    let transmission=mix(vec3f(.58,.83,.36),vec3f(1.,1.08,.52),shell)*back*scatter;
+    let beam=sunVisibility(s.p,select(-n,n,sun>0.));
+    light+=view.direct.rgb*(diffuse+transmission)*beam*escape;
   }
-  let lit=nightLighting(s.p,n,delta/d,tint,tint*light,10.,0.,vec3f(0.,0.,1.));
+  let lit=nightLighting(s.p,n,delta/d,tint,tint*light,10.,0.,1.);
   return vec4f(aerialLight(s.p,lit),1.);
 }
 
 struct LeafCaster { @builtin(position) clip:vec4f, @location(0) uv:vec2f }
+// Keep the silhouette coherent at shadow refresh, including the twig motion.
+fn leafWorld(v:Vertex)->vec3f{
+  let p=world(v,v.p);
+  if(v.flags.x==42.){return p+sway(v);}
+  return p;
+}
 @vertex fn leafClose(v:Vertex)->LeafCaster{
-  return LeafCaster(view.light*vec4f(world(v,v.p),1.),v.uv);
+  return LeafCaster(view.light*vec4f(leafWorld(v),1.),v.uv);
 }
 @vertex fn leafWide(v:Vertex)->LeafCaster{
-  return LeafCaster(view.town*vec4f(world(v,v.p),1.),v.uv);
+  return LeafCaster(view.town*vec4f(leafWorld(v),1.),v.uv);
 }
 @vertex fn archiveLeafClose(a:ArchivedVertex,@builtin(instance_index) id:u32)->LeafCaster{
-  return LeafCaster(view.light*vec4f(world(unpackArchive(a,id),a.p),1.),a.uv);
+  return LeafCaster(view.light*vec4f(leafWorld(unpackArchive(a,id)),1.),a.uv);
 }
 @vertex fn archiveLeafWide(a:ArchivedVertex,@builtin(instance_index) id:u32)->LeafCaster{
-  return LeafCaster(view.town*vec4f(world(unpackArchive(a,id),a.p),1.),a.uv);
+  return LeafCaster(view.town*vec4f(leafWorld(unpackArchive(a,id)),1.),a.uv);
 }
 @fragment fn leafDepth(s:LeafCaster){
   leafSample(s.uv);
@@ -57,5 +73,25 @@ fn sway(v:Vertex)->vec3f{
   let gust=.38+.64*sin(dot(root,vec2f(.121,.054))-.87*t)+.41*sin(dot(root,vec2f(.067,.092))-.53*t);
   let flex=saturate((v.p.y-.095)/.905);
   let strength=1.+.55*view.weather.z-.28*view.weather.x+view.direct.w*(.45+.24*sin(.93*t));
-  return vec3f(.91,0.,.41)*(h*.021*flex*flex*gust*strength*(1.-smoothstep(90000.,640000.,d2)));
+  let wind=vec3f(.91,0.,.41);
+  var motion=wind*(h*.021*flex*flex*gust);
+  // Match the branch wave and flexible leaf tips in landscape/wind.js.
+  // A twig's centre follows its bough. The corners rotate about it.
+  if(d2<32400.){
+    let spray=v.flags.x==42.&&v.joints.w==1u;
+    let offset=select(vec3f(0.),(vec3f(v.joints.xyz)-128.)/256.,spray);
+    let local=v.p-offset;
+    let basis=mat3x3f(v.x.xyz,v.y.xyz,v.z.xyz);
+    let twig=vec3f(v.x.w,v.y.w,v.z.w)+basis*local;
+    let bend=(1.-smoothstep(1600.,32400.,d2))*min(1.,length(local.xz)*4.2)*min(1.,h*.12);
+    let wave=sin(dot(twig,vec3f(.53,.39,.38))-1.9*view.weather.w);
+    motion+=(wind*.089+vec3f(0.,.039,0.))*bend*wave;
+    if(spray){
+      let arm=basis*offset;
+      let flutter=sin(dot(twig,vec3f(1.73,.81,-.92))-5.7*view.weather.w);
+      motion+=cross(vec3f(-wind.z,0.,wind.x),arm)*(.045*flutter+.022*wave)*bend;
+      motion.y+=.031*length(arm)*bend*sin(dot(twig.xz+arm.xz,vec2f(3.1,1.7))-7.2*view.weather.w);
+    }
+  }
+  return motion*(strength*(1.-smoothstep(90000.,640000.,d2)));
 }

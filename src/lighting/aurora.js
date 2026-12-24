@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mobile} from '../core/device.js'
-import {cloudField} from './sky.js'
+import {cloudField} from './skyFields.js'
 
 // Draw thin, folded sheets into one panorama shared by the sky and river.
 // A sightline crossing a curl several times accumulates each strand. Extend

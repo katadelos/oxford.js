@@ -4,7 +4,7 @@ import {recordSample} from '../core/staticInstances.js'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {glazing} from './glass.js'
-import {surfaceCoordinates} from './grain.js'
+import {surfaceCoordinates} from './surfaceDetail.js'
 
 // The workshops submit thousands of overlapping, often subpixel faces.
 // Rasterise their attributes together. Only the nearest surface at a pixel
@@ -25,6 +25,9 @@ const capture=`
   #ifdef BOX
     varying float vWall;
     varying vec4 panel;
+  #endif
+  #ifdef STATIC_RECORDS
+    flat in int surfaceCode;
   #endif
   ${surfaceCoordinates}
   varying vec3 vViewPosition;
@@ -53,6 +56,11 @@ const capture=`
     vec2 uv=surfaceUV(site,axis,abs(outward),h);
     // Quantise the roof bearing in world space. Rounding the camera
     // normal instead would move the slate joints as the camera turned.
+    // Fixture powers occupy [-3,1]. A positive integer above one
+    // identifies an unlit architectural record, exact in half precision.
+    #ifdef STATIC_RECORDS
+      if(f==0.&&surfaceCode!=0)f=float(surfaceCode+1);
+    #endif
     basis=vec4(axis,f);
     faceData=vec4(outward,h);
     // Alpha selects sheltered wood and paintings, moving figures or
@@ -137,7 +145,7 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         vec3 survey=vec3(site.x,facet.w,site.z);
         vec3 vColor=colour.rgb;
         vec4 diffuseColor=vec4(vColor,1.);
-        float vFixture=axes.w;
+        float vFixture=axes.w>1.?0.:axes.w;
         vec3 axis=normalize(axes.xyz);
         vec3 normal=mat3(viewMatrix)*axis;
         vec3 outward=colour.a>1.||colour.a==.5?axis:normalize(facet.xyz);
@@ -149,7 +157,10 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         if(incidence>0.)direct*=sunlightAt();
         direct*=sunlightThroughCloud(site);
         vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal)*skyExposure(normal);
-        vec3 outgoingLight=(direct+sky)*diffuseColor.rgb*RECIPROCAL_PI;
+        #ifdef STREET_FIELD
+          if(exterior)sky=streetIrradiance(survey,axis,sky,sunColor*sunlight*3.,snow,skylineUV);
+        #endif
+        vec3 outgoingLight=(direct+sky*localExposure)*diffuseColor.rgb*RECIPROCAL_PI;
         ${finish}
         #include <colorspace_fragment>
         #include <fog_fragment>

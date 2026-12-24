@@ -1,3 +1,4 @@
+import {illuminance,luminance} from './photometry.js'
 import {developerTools} from './developer.js'
 import {thunderstorm} from './storm.js'
 import * as T from 'three'
@@ -7,14 +8,14 @@ import {addSky} from './sky.js'
 import {auroraPanorama} from './aurora.js'
 import {snowfall,movingShelter,nearTrain,exposure} from './snow.js'
 
-// Illustrative summer light. Bearings run clockwise from grid north.
+// Representative local hours and clear-sky chromaticities. Bearings run clockwise from grid north.
 const times={
-  Morning:   {bearing:98, altitude:22, tint:0xffdea5, power:3.55,sky:0xaecfff, bounce:0xd7b9a6, fill:1.68, top:0x497fc0, rim:0xffecd3},
-  Midday:    {bearing:180,altitude:61, tint:0xfff8eb, power:3.65,sky:0xb5d4ff, bounce:0xd8c2ad, fill:1.72, top:0x2766ae, rim:0xd2e5f1},
-  Afternoon: {bearing:232,altitude:45, tint:0xffefd6, power:3.65,sky:0xb3d2ff, bounce:0xdbc2ac, fill:1.66, top:0x2768b2, rim:0xe1e9ee},
-  Sunset:    {bearing:296,altitude:7,  tint:0xffac63, power:3.35,sky:0xb6c8fc, bounce:0xe9a380, fill:1.16, top:0x475e94, rim:0xffbf90},
-  Twilight:  {bearing:306,altitude:-5, tint:0xff9670, power:0,   sky:0x91b4fc, bounce:0xb29297, fill:.81, top:0x203761, rim:0x96849b},
-  Night:     {bearing:142,altitude:34, tint:0xadcaff, power:.31, sky:0x849fdc, bounce:0x615775, fill:.32, top:0x060e22, rim:0x29354b}
+  Morning:   {hour:7,bearing:98, altitude:22, tint:0xffdea5,sky:0xaecfff, bounce:0xd7b9a6,top:0x497fc0, rim:0xffecd3},
+  Midday:    {hour:12,bearing:180,altitude:61, tint:0xfff8eb,sky:0xb5d4ff, bounce:0xd8c2ad,top:0x2766ae, rim:0xd2e5f1},
+  Afternoon: {hour:15,bearing:232,altitude:45, tint:0xffefd6,sky:0xb3d2ff, bounce:0xdbc2ac,top:0x2768b2, rim:0xe1e9ee},
+  Sunset:    {hour:19,bearing:296,altitude:7,  tint:0xffac63,sky:0xb6c8fc, bounce:0xe9a380,top:0x475e94, rim:0xffbf90},
+  Twilight:  {hour:20,bearing:306,altitude:-5, tint:0xff9670,   sky:0x91b4fc, bounce:0xb29297,top:0x203761, rim:0x96849b},
+  Night:     {hour:21,bearing:142,altitude:34, tint:0xadcaff, sky:0x849fdc, bounce:0x615775,top:0x060e22, rim:0x29354b}
 }
 for(const light of Object.values(times)){
   for(const key of ['tint','sky','bounce','top','rim'])light[key]=new T.Color(light[key])
@@ -22,11 +23,11 @@ for(const light of Object.values(times)){
 const skies={
   Clear:    {cloud:.04,haze:.07,density:.00021,beam:1,  grey:0,  fill:1},
   Scattered:{cloud:.46,haze:.14,density:.00032,beam:.94,grey:.10,fill:1.14},
-  Overcast: {cloud:.99,haze:.44,density:.00078,beam:.17,grey:.84,fill:1.52},
-  Mist:     {cloud:.68,haze:.93,density:.0041, beam:.24,grey:.72,fill:1.42},
-  Rain:     {cloud:1,  haze:.72,density:.0021, beam:.06,grey:.97,fill:1.18},
-  Thunderstorm:{cloud:1,haze:.75,density:.00185,beam:.025,grey:1,fill:.58},
-  Snow:     {cloud:1,  haze:.81,density:.0032, beam:.07,grey:.94,fill:1.42}
+  Overcast: {cloud:.99,haze:.44,density:.00078,beam:.025,grey:.84,fill:.58},
+  Mist:     {cloud:.68,haze:.93,density:.0041, beam:.12,grey:.72,fill:.82},
+  Rain:     {cloud:1,  haze:.72,density:.0021, beam:.012,grey:.97,fill:.34},
+  Thunderstorm:{cloud:1,haze:.75,density:.00185,beam:.004,grey:1,fill:.12},
+  Snow:     {cloud:1,  haze:.81,density:.0032, beam:.018,grey:.94,fill:.51}
 }
 
 export function environment(scene,renderer,city){
@@ -267,12 +268,14 @@ export function environment(scene,renderer,city){
   renderer.shadowMap.autoUpdate=false
   scene.fog=new T.FogExp2()
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
+  const lux={}
   const uniforms={
+    photometric:{value:0},hour:{value:0},
     cycling:{value:false},daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
     skyDirection:{value:new T.Vector3()},sunDir:{value:dir},sunColor:{value:sun.color},zenith:{value:top},horizon:{value:rim},
-    cloud:{value:0},haze:{value:0},wetness:{value:0},snow:{value:0,deciduous:new Set()},dusk:{value:0},windTime:{value:0},
+    cloud:{value:0},haze:{value:0},wetness:{value:0},surfaceWater:{value:0},snow:{value:0,deciduous:new Set()},dusk:{value:0},windTime:{value:0},
     fast:{value:false},detail:{value:0},night:{value:0},aurora:{value:0},curtains:{value:null},sunlight:{value:0},skyLight:{value:new T.Color()}
   }
   addSky(scene,uniforms)
@@ -317,7 +320,11 @@ export function environment(scene,renderer,city){
     dirty=true
   }
   function apply({light,sky,period,storm:electric,wet,snow,night,late,dusk,mist,aurora=false,playing=false}){
-    const {grey,beam}=sky
+    const {grey}=sky
+    const solar=light.solar??(night?-light.altitude:light.altitude)
+    illuminance(lux,solar,sky)
+    uniforms.photometric.value=lux.gain
+    uniforms.hour.value=light.hour
     uniforms.cycling.value=playing
     uniforms.daypart.value=period
     if(!!uniforms.storm.value!==!!electric)storm?.reset()
@@ -326,11 +333,12 @@ export function environment(scene,renderer,city){
     density=sky.density*(1+.55*night)
     dir.setFromSphericalCoords(1,T.MathUtils.degToRad(90-light.altitude),T.MathUtils.degToRad(180-light.bearing)-angle)
     sun.color.copy(light.tint).lerp(clouds,grey)
-    sun.intensity=light.power*beam
+    // Both renderers apply the Lambertian 1/pi factor after this step.
+    // Normalize each tint so colour changes preserve the calibrated lux.
+    sun.intensity=lux.direct*lux.gain/luminance(sun.color)
     sun.shadow.radius=1.65+grey*2.6
     dome.color.copy(light.sky).lerp(diffuse,grey*(1-night))
     dome.groundColor.copy(light.bounce).lerp(stone,grey*(1-night))
-    dome.intensity=light.fill*T.MathUtils.lerp(sky.fill*(1-late*grey*.52),T.MathUtils.lerp(1+grey*.23,.74,snow),night)
     top.copy(light.top).lerp(shade.setHex(0x8193a5).lerp(cloudsTop,wet),grey)
     rim.copy(light.rim).lerp(shade.setHex(0xd4dce0).lerp(cloudsRim,wet),grey)
     if(mist)top.lerp(rim,mist*.64)
@@ -345,11 +353,11 @@ export function environment(scene,renderer,city){
       top.multiplyScalar(1-.71*electric)
       rim.multiplyScalar(1-.57*electric)
       dome.color.lerp(shade.setHex(0xa2b5d6),.46*electric)
-      dome.intensity*=1-.3*night*electric
     }
     // The overhead precipitation map must not move the sun in the sky.
     uniforms.skyDirection.value.copy(dir)
     if(wet||snow){
+      sun.intensity*=Math.max(0,dir.y)
       dir.copy(overhead)
       if(snow)dome.groundColor.lerp(shade.copy(dome.color).lerp(powder,.32),snow*(1-night))
     }
@@ -360,8 +368,16 @@ export function environment(scene,renderer,city){
       rim.setHex(0x203547)
       dome.color.lerp(shade.setHex(0x59f4bd),.32)
       dome.groundColor.lerp(shade.setHex(0x699caa),snow?.45:.15)
-      dome.intensity*=snow?1.28:1.1
+      lux.diffuse+=.002
     }
+    const irradiance=lux.diffuse*lux.gain
+    dome.intensity=irradiance/luminance(dome.color)
+    // Match the sky gradient to the diffuse hemisphere. Fog, water and
+    // glazing sample the same values, even under a closed cloud deck.
+    const mean=.74*luminance(top)+.26*luminance(rim)
+    const radiance=irradiance/(Math.PI*mean)
+    top.multiplyScalar(radiance)
+    rim.multiplyScalar(radiance)
     uniforms.aurora.value=Number(aurora)
     if(!!uniforms.snow.value!==!!snow){
       for(const material of uniforms.snow.deciduous)material.visible=!snow
@@ -389,6 +405,12 @@ export function environment(scene,renderer,city){
       const delta=projected.distanceToSquared(dir)
       if(shelter!==!!(next.wet||next.snow)||(!next.playing?delta>0:sinceShadow>=.16&&delta>1e-6))dirty=true
     }
+    // Rain and its overhead depth pass stop immediately. Water already
+    // on the surface drains more slowly, particularly in shade at night.
+    const rainRate=uniforms.wetness.value,film=uniforms.surfaceWater
+    const sunHeat=uniforms.sunlight.value*Math.max(0,dir.y)
+    const drying=(.024+.085*sunHeat)*(uniforms.cycling.value?4:1)
+    film.value=uniforms.snow.value?0:Math.max(rainRate,film.value-dt*drying)
     const fast=uniforms.fast.value
     uniforms.windTime.value+=Math.min(.05,dt)
     if(uniforms.storm.value){
@@ -527,7 +549,7 @@ function rainfall(sun,{windTime,storm,skyLight,trainFrames,cabFrame}){
       varying vec2 edge;
       void main(){
         float alpha=(1.-edge.x*edge.x)*smoothstep(0.,.7,edge.y)*(1.-smoothstep(.88,1.,edge.y));
-        gl_FragColor=vec4(skyLight*1.95+vec3(.085,.1,.13),opacity*alpha);
+        gl_FragColor=vec4(skyLight*vec3(2.21,2.25,2.34),opacity*alpha);
         #include <colorspace_fragment>
       }`
   })

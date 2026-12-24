@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {angle} from '../survey/southRoads.js'
+import airData from './airData.js'
+import {cloudField,auroraField} from './skyFields.js'
 
 // Directions at infinity are the same for the main and reflected cameras.
 const vertexShader=`
@@ -14,55 +15,6 @@ const vertexShader=`
     }
     gl_Position=clip.xyww;
   }`;
-
-// Project the visible deck and its shadow into the same wind field.
-// The curved base limits the path length at grazing angles.
-export const cloudField=`
-  // One lattice sample provides both density and its analytic gradient.
-  // Use integer mixing for repeatable small-scale detail under camera motion.
-  const uint east=0x27d4eb2du,south=0x165667b1u;
-  uint lattice(vec2 p){
-    uvec2 i=uvec2(ivec2(floor(p)));
-    return i.x*east+i.y*south;
-  }
-  vec3 billow(vec2 p) {
-    uvec4 h=lattice(p)+uvec4(0u,east,south,east+south);
-    h=(h^(h>>16u))*0x85ebca6bu;
-    vec4 v=vec4(h^(h>>13u))*(1./4294967296.);
-    vec2 f=fract(p), u=f*f*(3.-2.*f);
-    vec2 stepXY=v.yz-v.xx;
-    float crossTerm=v.x-v.y-v.z+v.w;
-    return vec3(v.x+dot(stepXY,u)+crossTerm*u.x*u.y,
-                6.*f*(1.-f)*(stepXY+crossTerm*u.yx));
-  }
-
-  const mat2 turn=mat2(.8,.6,-.6,.8);
-  vec2 cloudBase(vec3 start,vec3 dir,float time){
-    float path=max(140.,850.-start.y)/sqrt(.014+dir.y*dir.y);
-    return (start.xz+dir.xz*path)*.0028+vec2(5.2,13.8)-time*vec2(.009,.003);
-  }
-  float bank(vec2 p){
-    vec3 a=billow(p);
-    return .66*a.x+.34*billow(turn*(p*2.13+.15*a.yz)).x;
-  }
-`
-
-// Tilt the ray columns towards the magnetic zenith. The river samples
-// the same panorama as the sky through its rippled reflection vector.
-export const auroraField=`
-  uniform float aurora;
-  uniform sampler2D curtains;
-  vec3 northernLights(vec3 d){
-    const vec2 north=vec2(${Math.sin(angle)},${-Math.cos(angle)});
-    vec2 p=vec2(dot(d.xz,vec2(-north.y,north.x)),dot(d.xz,north)+.27*d.y);
-    float radius=length(p);
-    if(radius<.01||d.y<=0.)return vec3(0.);
-    vec2 uv=vec2(.5+atan(p.x,p.y)/6.2831853,atan(d.y,radius)/1.5707963);
-    vec3 light=textureLod(curtains,uv,.9).rgb;
-    light+=.49*textureLod(curtains,uv,3.).rgb+.40*textureLod(curtains,uv,5.).rgb;
-    return light*smoothstep(.012,.085,d.y)*smoothstep(.01,.31,radius);
-  }
-`
 
 // Tile four octaves in a 256 KiB volume. Trilinear reads let adjacent
 // slices share the same curls, including along the light ray.
@@ -105,7 +57,7 @@ function cloudNoise(){
 const fragmentShader=`
   varying vec3 ray;
   uniform vec3 sunDir, horizon, zenith, sunColor;
-  uniform float cloud, haze, windTime, dusk, night;
+  uniform float cloud, haze, windTime, dusk, night, sunlight;
 
   uniform float detail,snow,storm;
   uniform vec4 flash;
@@ -113,6 +65,7 @@ const fragmentShader=`
   ${auroraField}
 
   uniform highp sampler3D vapour;
+  uniform sampler2D atmosphere;
   float turbulence(vec3 p){
     return textureLod(vapour,p,0.).r-.5;
   }
@@ -187,7 +140,9 @@ const fragmentShader=`
   vec3 daylight(vec3 d) {
     float y=d.y;
     // Warm forward scattering is strongest just above the skyline.
-    float shaft=(1.-night)*pow(clamp(dot(d,sunDir),0.,1.),8.)*(1.-cloud);
+    float sunPower=sunlight*dot(sunColor,vec3(.2126,.7152,.0722));
+    float solar=(1.-night)*smoothstep(.045,.48,sunPower);
+    float shaft=solar*pow(clamp(dot(d,sunDir),0.,1.),8.)*(1.-cloud);
     vec3 air=mix(horizon,sunColor,shaft*.39)*(1.+.22*shaft);
     if(y<=0.)return air;
     float overcast=max(smoothstep(.55,.97,cloud),smoothstep(.6,.9,haze));
@@ -203,6 +158,19 @@ const fragmentShader=`
     // aerosol layer near the horizon and a darker blue overhead.
     float blue=clear*(1.-clear)*(1.-overcast)*(1.-dusk);
     sky+=blue*vec3(-.24,.14,.32);
+    // Use the same column integrals and phase functions as the native
+    // sky. Keep the WebGL fog colour at the exact horizon.
+    float weight=fade*(1.-night)*(1.-dusk)*(1.-smoothstep(.55,.97,cloud))*(1.-smoothstep(.6,.9,haze));
+    if(weight>0.){
+      vec2 angles=sqrt(clamp(vec2(y,sunDir.y),0.,1.));
+      vec4 encoded=textureLod(atmosphere,(.5+angles*vec2(63.,31.))/vec2(64.,32.),0.);
+      vec4 energy=encoded*encoded;
+      float cosine=clamp(dot(d,sunDir),-1.,1.);
+      float rayleigh=.82+.54*cosine*cosine;
+      float g=1.49-1.4*cosine;
+      float mie=.51/(g*sqrt(g));
+      sky=mix(sky,1.6*energy.rgb*rayleigh+sunColor*energy.a*mie,.39*weight);
+    }
 
     // Squared chord length retains precision across the half-degree disc.
     vec3 delta=d-sunDir;
@@ -224,10 +192,10 @@ const fragmentShader=`
       float radius=length(fract(stars)-.5);
       float star=step(.989,seed)*(1.-smoothstep(.01,.12,radius))*(seed-.989)*52.;
       // Keep the aurora visible without a bright moon in falling snow.
-      sky+=night*visibility*direct*(star+(1.-snow)*sunColor*(disc*2.+halo*.21+glow*.052));
+      sky+=night*visibility*direct*(star+(1.-snow)*sunColor*(disc*2.+halo*.042+glow*.004));
       if(aurora>.5)sky+=visibility*northernLights(d);
     }
-    sky+=(1.-night)*sunColor*visibility*(glow*(.18+.24*haze)*(1.-overcast)+direct*(halo+4.2*disc));
+    sky+=solar*sunColor*visibility*(glow*(.18+.24*haze)*(1.-overcast)+direct*(halo+4.2*disc));
 
     // A wind-stretched, thin upper veil behind the lower broken cloud.
     vec2 drift=windTime*vec2(.009,.003);
@@ -236,7 +204,7 @@ const fragmentShader=`
     vec3 filament=vec3(high*vec2(.52,2.7),.34)+.42*sweep;
     float veil=sweep+turbulence(filament)+.55*turbulence(filament*3.7);
     vec3 lit=mix(vec3(1.),sunColor,.5+.38*lowSun)*(1.-.73*dusk);
-    lit=mix(lit,vec3(.072,.096,.15),night);
+    lit=mix(lit,1.5*zenith+.78*horizon,dusk);
     sky=mix(sky,lit,visibility*(.14+.16*cloud)*smoothstep(.04,.54,veil));
 
     if(cloud<=.04 && haze<=.80)return sky;
@@ -273,9 +241,12 @@ const fragmentShader=`
     gl_FragColor.rgb+=(grain-.5)/255.;
   }`;
 
-export function addSky(scene,{skyDirection,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash}) {
+export function addSky(scene,{skyDirection,horizon,zenith,sunColor,sunlight,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash}) {
+  const atmosphere=new THREE.DataTexture(airData,64,32)
+  atmosphere.minFilter=atmosphere.magFilter=THREE.LinearFilter
+  atmosphere.needsUpdate=true
   const material=new THREE.ShaderMaterial({
-    uniforms:{vapour:{value:cloudNoise()},sunDir:skyDirection,horizon,zenith,sunColor,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash},
+    uniforms:{atmosphere:{value:atmosphere},vapour:{value:cloudNoise()},sunDir:skyDirection,horizon,zenith,sunColor,sunlight,cloud,haze,windTime,dusk,night,detail,snow,aurora,curtains,storm,flash},
     side:THREE.BackSide,depthWrite:false,vertexShader,fragmentShader
   });
   const sky=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),material);

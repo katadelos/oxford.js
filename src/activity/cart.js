@@ -10,15 +10,17 @@ import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
 import {site} from '../core/site.js'
+import {arcStandard} from '../districts/central/pavement.js'
 import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 export function cart() {
   const iron='#242824'
-  function lamp(x,z) {
+  function lamp(x,z,arc=false,dx=0,dz=0) {
     const s=site(x,z,x,z)
     // The post stands on the flags. A building footprint here would
     // trim the entire slab back to the lamp and bend its walking line.
     s.obstacle(x,z,.38,.38)
+    if(arc)return arcStandard(s,x,z,dx,dz)
     for(const [y,r,t,h] of [[.09,.21,.21,.18],[.49,.16,.12,.64],[.88,.17,.11,.14],[2,.077,.055,2.16],[3.12,.11,.11,.1],[3.23,.07,.21,.14],[3.56,.19,.28,.54],[3.86,.33,.33,.07],[4,.33,.071,.22],[4.18,.057,.057,.14]])
       s.cyl(x,y,z,t,r,h,y===3.56?{gas:'#e4dabb'}:iron,y>3.17?4:10)
     for(const d of [-1,1]){
@@ -28,8 +30,18 @@ export function cart() {
     s.box(x,2.83,z,.75,.046,.046,iron)
     s.ball(x,4.27,z,.065,.085,.065,iron)
   }
+  // Assign the documented 1893 scheme to the closest available posts.
+  // Carfax and the High (including the Mitre), Cornmarket, Magdalen
+  // Street and St Aldate's. Three more standards are in queen.js.
+  const aldates=aldatesLine.slice(0,15)
+  const electric=new Map([
+    [marketRoads[2][0],[1,4,6,10]],
+    [marketRoads[0][0],[3,7,11,14]],
+    [northRoads[14][0],[3,4,7]],
+    [aldates,[3,5]]
+  ])
   for(const [line,width,,sections] of [marketRoads[0],marketRoads[2],marketRoads[4],marketRoads[6],northRoads[4],
-    [aldatesLine.slice(0,15),9.2],...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6),northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
+    [aldates,9.2],...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6),northRoads[1],northRoads[2],northRoads[3],northRoads[13],northRoads[14],broadCarriageway,...eastStreets,...plainStreets,...gilesRoads.slice(0,5)]){
     for(let j=1;j<line.length;j++){
       const [a,b]=line[j-1],dx=line[j][0]-a,dz=line[j][1]-b
       const length=Math.hypot(dx,dz)
@@ -46,7 +58,8 @@ export function cart() {
         const t=(i+(line===marketRoads[2][0]&&j===1?.56:sections?.31:.5))/count
         const w=sections?(1-t)*sections[j-1].width+t*sections[j].width:width
         const k=(i%2?-side:side)*(w/2+.42)
-        lamp(a+dx*t-k*dz,b+dz*t+k*dx)
+        const arc=i===0&&electric.get(line)?.includes(j)
+        lamp(a+dx*t-k*dz,b+dz*t+k*dx,arc,side*dz,-side*dx)
       }
     }
   }

@@ -228,7 +228,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     return old
   }
   function shape(g){
-    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin}=g.attributes
+    const {position:p,normal:n,color:c,uv,groundXZ,sectionOffset,binding,tileOrigin,twigOffset}=g.attributes
     const version=(p.version??p.data.version)+(n?.version??0)+(c?.version??0)
     let item=resident.get(p)
     if(!item||item.version!==version){
@@ -246,6 +246,15 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         if(coords){data[k+9]=coords.getX(j);data[k+10]=coords.getY(j)}
         if(c?.itemSize===4&&!binding)bytes[k*4+44]=Math.round(c.getW(j)*255)
         if(binding)bytes.set(binding.array.subarray(j*4,j*4+4),k*4+44)
+        // A spray has no skeleton. Store its local twig arm in tree
+        // height units in the same four bytes as the crowd bindings.
+        else if(twigOffset){
+          for(let axis=0;axis<3;axis++){
+            const offset=twigOffset.array[j*3+axis]
+            bytes[k*4+44+axis]=Math.max(0,Math.min(255,128+Math.round(offset*256)))
+          }
+          bytes[k*4+47]=1
+        }
       }
       item={buffer:store(item?.buffer,data,GPUBufferUsage.VERTEX),version}
       resident.set(p,item)
@@ -322,7 +331,12 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   let people,rig,shadow,view
   // The archive and stream selector already use affine columns. Avoid
   // round-tripping these through Matrix4 for every selected fitting.
-  function affine(a,k,src,c,first,end,e,scale,kind,flags,alpha,finishes,radii,paneGrid){
+  // Six flag bits precede the optional signed fixture code. Reserve
+  // zero for unlit glass, including a dark pane in an occupied batch.
+  function fixtureBits(value){
+    return value?(Math.round((value+3)*1024)+1)*64:0
+  }
+  function affine(a,k,src,c,first,end,e,scale,kind,flags,alpha,finishes,radii,paneGrid,fixture){
     for(let j=first,q=first*12;j<end;j++,k+=20,q+=12){
       for(let l=0,i=q;l<12;l+=4,i+=3){
         const x=src[i],y=src[i+1],z=src[i+2]
@@ -336,7 +350,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       a[k+11]=x*e[2]+y*e[6]+z*e[10]+e[14]
       a[k+12]=c[3*j]*scale;a[k+13]=c[3*j+1]*scale;a[k+14]=c[3*j+2]*scale
       a[k+15]=radii?radii[j*2]:paneGrid?paneGrid[j*2]*256+paneGrid[j*2+1]*2:finishes?.[j]&63
-      a[k+16]=kind;a[k+17]=flags;a[k+18]=alpha;a[k+19]=radii?-radii[j*2+1]:0
+      a[k+16]=kind;a[k+17]=flags+fixtureBits(fixture?.[j]);a[k+18]=alpha;a[k+19]=radii?-radii[j*2+1]:0
     }
   }
   let ids=new Uint32Array(32768),idBuffer,idCount
@@ -357,7 +371,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     if(!mesh.isMesh||!mesh.layers.test(view.layers)||mesh.name==='Sky')return
     const g=mesh.geometry,m=mesh.material
     if(!m.visible||!m.colorWrite||m.opacity===0||shadow&&!mesh.castShadow)return
-    const {recordId,tileOrigin,position,sectionOffset,cycle,radii,paneGrid}=g.attributes
+    const {recordId,tileOrigin,position,sectionOffset,cycle,radii,paneGrid,fixture}=g.attributes
     const count=mesh.isInstancedMesh?mesh.count:g.isInstancedBufferGeometry?g.instanceCount:1
     if(!count||!Number.isFinite(count)||!position?.count||!g.drawRange.count)return
     if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))return
@@ -444,7 +458,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     if(previous&&stream===previous.stream&&flags===previous.flags&&
        matrixWorld.equals(previous.world)&&previous.material===m&&kind===previous.kind&&
        previous.coverage===coverage&&previous.opacity===m.opacity&&previous.colour===colour&&previous.tint.equals(t)&&
-       previous.radii===radii&&vertexBuffer.size>=count*instanceWords*4){
+       previous.radii===radii&&previous.fixture===fixture&&vertexBuffer.size>=count*instanceWords*4){
       first=Math.min(count,previous.count)
       end=count>first?count:0
       function changed(attr,prior){
@@ -461,6 +475,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       changed(stream,previous.version)
       changed(colour,previous.paintVersion)
       changed(radii,previous.radiiVersion)
+      changed(fixture,previous.fixtureVersion)
     }
     const offset=instanceCount*instanceWords
     if(!stream)instanceCount+=count
@@ -478,7 +493,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       const a=instances
       if(mesh.instanceMatrix?.itemSize===12&&colour&&t?.r===1&&t.g===1&&t.b===1){
         affine(a,offset,poses.array,colour.array,first,end,matrixWorld.elements,
-          colour.normalized?1/255:1,kind,flags,m.transparent?m.opacity:coverage,mesh.finishes,radii?.array,paneGrid?.array)
+          colour.normalized?1/255:1,kind,flags,m.transparent?m.opacity:coverage,mesh.finishes,radii?.array,paneGrid?.array,fixture?.array)
       }else for(let j=first,k=offset;j<end;j++,k+=instanceWords){
         let e=matrixWorld.elements
         if(tileOrigin){
@@ -496,7 +511,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
         a[k+14]=(t?.b??1)*(colour?colour.getZ(j):1)
         a[k+15]=radii?radii.getX(j):paneGrid?paneGrid.getX(j)*256+paneGrid.getY(j)*2:mesh.finishes?.[j]&63
         a[k+16]=kind
-        a[k+17]=tileOrigin?32:flags
+        a[k+17]=tileOrigin?32:flags+fixtureBits(fixture?.array[j])
         a[k+18]=m.transparent?m.opacity:coverage
         a[k+19]=mesh.poseAtlas&&cycle?++people:radii?-radii.getY(j):0
       }
@@ -522,9 +537,11 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       item.coverage=coverage;item.material=m;item.kind=kind
       item.colour=colour;item.paintVersion=colour?.version;item.opacity=m.opacity
       item.radii=radii;item.radiiVersion=radii?.version
+      item.fixture=fixture;item.fixtureVersion=fixture?.version
       stream.clearUpdateRanges()
       colour?.clearUpdateRanges()
       radii?.clearUpdateRanges()
+      fixture?.clearUpdateRanges()
       paneGrid?.clearUpdateRanges()
     }
     const target=!shadow&&m.transparent?transparent:opaque

@@ -1,4 +1,3 @@
-import {shadowShader} from './lampShadows.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {maxGlazingDepth} from '../core/facade.js'
@@ -74,6 +73,39 @@ const cells=512,step=8
 // unmodelled countryside between the two terrain grids.
 const townCells=256,townX=5056,townZ=18720
 const headers=cells*cells+townCells*townCells
+const lampsBase=headers+1025
+// Order is shared with the street-light shaders. Bound the outer fringe
+// of the 35, 60, 1200 and 15 candlepower pools at compile time.
+export const lampReach=[11,14,30,9]
+const lampFixture=[-1.125,-1,-1.25,-1.375]
+// Positive fixture values carry sqrt(cd/m² / 36). Quantise before
+// writing either the glass or the list so both paths agree on dim rooms.
+const paneCode=L=>Math.round(1024*Math.sqrt(Math.min(36,L)/36))/1024
+
+function draw(seed){
+  let n=Math.imul(seed^(seed>>>16),0x7feb352d)
+  n=Math.imul(n^(n>>>15),0x846ca68b)
+  return ((n^(n>>>16))>>>0)/4294967296
+}
+
+// Room light is reflected from the interior, filtered by glazing and
+// curtains. E*rho/pi gives diffuse exit luminance for illumination E.
+// Ranges are reconstruction estimates, not measurements of individual rooms.
+function roomCode(x,z,h,shop){
+  const seed=Math.imul(Math.floor(x/3),73856093)^Math.imul(Math.floor(z/3),19349663)^Math.imul(Math.floor(h/3),83492791)
+  const upstairs=h>=3
+  if(draw(seed^0x41d3ef61)>(shop?.78:upstairs?.29:.48))return 0
+  const fuel=draw(seed^0x2754ad0d),level=draw(seed^0x0939f951)
+  const illuminance=shop?(fuel<.09?100+170*level:30+70*level):
+    fuel<(upstairs?.37:.14)?.5+2.5*level: // candle
+    fuel<(upstairs?.76:.51)?2+6*level: // oil
+    fuel<.94?5+15*level:15+25*level // gas or multiple burners
+  const reflectance=.26+.31*draw(seed^0x397a46bd)
+  const cover=draw(seed^0x233f98c3)
+  const transmission=shop?.82:cover<.18?.09:cover<.53?.42:.77
+  return paneCode(illuminance*reflectance*transmission/Math.PI)
+}
+
 const lit=new T.MeshLambertMaterial()
 lit.defines={FIXTURES:1}
 const litBox=new T.MeshLambertMaterial()
@@ -97,7 +129,7 @@ export function attachFixtures(mesh,fixtures){
 }
 
 export function lightPlan(assign=attachFixtures){
-  const lists=new Map(),lamps=[],prismatic=[],matrix=new T.Matrix4()
+  const lists=new Map(),lamps=[],prismatic=[],kinds=[],matrix=new T.Matrix4()
   let size=headers
   function register(x,y,z,range,light,shimmer=false){
     const detached=z>16000
@@ -107,11 +139,10 @@ export function lightPlan(assign=attachFixtures){
     // A pane only lights surfaces below it. Include the full reach of
     // gas lamps above the lantern as well as below.
     const ceiling=light[0]?y:y+range
-    const pane=light[0]>0
-    if(pane)light[4]=Math.min(1,2.3/light[4])
-    // The fourth lamp component is its one-based index in the shadow
-    // selector. Its sign distinguishes a shimmering lantern.
-    const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*lamps.length/3]
+    const pane=light[0]!==0
+    // Two low bits carry the burner class. The high bits index the
+    // one-based shadow selector and the sign marks a shimmering lantern.
+    const record=pane?[x,y,z,...light]:[x,y,z,(shimmer?-1:1)*(4*kinds.length+kinds[kinds.length-1])]
     const halfTile=.5*step*(Math.abs(light[1])+Math.abs(light[2]))
     for(let j=col(localZ-range);j<=col(localZ+range);j++)for(let i=col(localX-range);i<=col(localX+range);i++){
       if(i<0||j<0||i>=width||j>=width)continue
@@ -143,8 +174,10 @@ export function lightPlan(assign=attachFixtures){
       const axis=along.clone().transformDirection(mesh.matrixWorld)
       // A transomed opening also casts light from the upper register.
       const sill=y-heightAt(x,z)-h*.42
-      register(x,y,z,6+w*.55,[power*2.1,axis.x,axis.z,w*.5,sill])
-      if(h>5)register(x,y+h*.4,z,6+w*.55,[power*1.2,axis.x,axis.z,w*.5,sill])
+      // Negative projected aperture height marks the chapel schedule.
+      const aperture=-Math.min(3,h)*Math.min(1,2.3/Math.max(.1,sill))
+      register(x,y,z,6+w*.55,[paneCode(power*.52),axis.x,axis.z,w*.5,aperture])
+      if(h>5)register(x,y+h*.4,z,6+w*.55,[paneCode(power*.30),axis.x,axis.z,w*.5,aperture])
     }
     if(!mesh.isInstancedMesh||!mesh.instanceColor||mesh.material.defines?.MASONRY)return
     const {source,level,shimmer}=mesh.userData
@@ -171,23 +204,27 @@ export function lightPlan(assign=attachFixtures){
       let power
       if(source==='gas'){
         lamps.push(x,y,z)
-        prismatic.push(shimmer?1:0)
-        register(x,y,z,11,[0,0,0,0,0],shimmer)
-        power=shimmer?-2:-1
+        // Absent an identified fitting, infer burner size from the
+        // glass envelope. Tiny decorative jets stay dim even in groups.
+        const height=Math.abs(m[5])*(mesh.geometry.type==='SphereGeometry'?2:1)
+        const kind=mesh.userData.burner??(height<.25?3:height<.48?0:1)
+        kinds.push(kind)
+        prismatic.push((kind<<1)|(shimmer?1:0))
+        register(x,y,z,lampReach[kind],[0,0,0,0,0],shimmer)
+        power=shimmer?-2:lampFixture[kind]
       }else{
         const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
         const width=Math.max(w,d)
         if(!pane&&!source&&Math.min(w,d)>maxGlazingDepth)continue
         if(h<.85||width<.35||width>14||m[5]<.62||m[5]>4.8)continue
         // Group adjacent panes by room, independent of the viewer's position.
-        const seed=Math.sin(Math.floor(x/3)*73.7+Math.floor(z/3)*19.1+Math.floor(h/3)*43.3)*1463.51
-        const roll=seed-Math.floor(seed)
         const shop=source==='display'||(width>2.3&&h<3)
-        if(roll<(shop ? .21 : h<3 ? .51 : .67))continue
-        power=(.48+.52*roll)*(shop ? .82 : 1)
+        power=roomCode(x,z,h,shop)
+        if(!power)continue
         if(h<5.8&&(!mobile||shop||width>=1.2)){
           const u=w>d?0:8
-          register(x,y,z,6+width*.55,[power,m[u]/width,m[u+2]/width,width*.5,h])
+          const aperture=m[5]*Math.min(1,2.3/h)
+          register(x,y,z,6+width*.55,[power,m[u]/width,m[u+2]/width,width*.5,aperture])
         }
       }
       fixtures??=new Float32Array(mesh.count)
@@ -199,7 +236,9 @@ export function lightPlan(assign=attachFixtures){
     // Crowded streets pay for a second lookup only where it eliminates
     // enough per-fragment light tests. Four child lists share the original
     // order and cutoffs, including at the town boundary.
-    let total=size
+    // Three vec4s per lamp precede the lists. The offline compiler
+    // fills these with local visibility and indirect light.
+    let total=size+1025+lamps.length
     const children=new Map()
     for(const [key,cell] of lists){
       const {lamps,panes}=cell
@@ -215,10 +254,11 @@ export function lightPlan(assign=attachFixtures){
       for(let k=0;k<4;k++){
         const half=step/4,cx=x+half*(1+2*(k%2)),cz=z+half*(1+2*(k>>1))
         let ceiling=-Infinity
-        const lights=lamps.filter(([x,y,z])=>{
+        const lights=lamps.filter(([x,y,z,code])=>{
+          const reach=lampReach[Math.abs(code)&3]
           const dx=Math.max(0,Math.abs(cx-x)-half),dz=Math.max(0,Math.abs(cz-z)-half)
-          if(dx*dx+dz*dz>11.01**2)return false
-          ceiling=Math.max(ceiling,y+11)
+          if(dx*dx+dz*dz>(reach+.01)**2)return false
+          ceiling=Math.max(ceiling,y+reach)
           return true
         })
         const windows=panes.filter(([x,y,z,,u,v,w])=>{
@@ -237,7 +277,27 @@ export function lightPlan(assign=attachFixtures){
       total+=4+words-cost
     }
     const data=new Float32Array(Math.ceil(total/1024)*4096)
-    let offset=headers
+    if(!import.meta.worldCompiler){
+      // Workshops have no local caster bake. Supply the same photometry
+      // and fully open azimuth masks in the reserved compiler records.
+      for(let q=0;q<=1024;q++){
+        const cd=q*q*(36/1048576),seed=q*.618034%1
+        const close=seed>.97&&cd<2?32:20.5+3.5*seed-T.MathUtils.smoothstep(cd,2,5)
+        const t=T.MathUtils.smoothstep(cd,.1,1.8),g=.32+.27*t,b=.068+.192*t
+        const scale=cd/(.2126+.7152*g+.0722*b)
+        data.set([scale,g*scale,b*scale,close],4*(headers+q))
+      }
+      const rgb=[[1,.61,.28],[1,.66,.34],[1,.91,.76],[1,.36,.08]]
+      const cd=[35,60,1200,15]
+      for(let i=0;i<kinds.length;i++){
+        const k=kinds[i],p=lampsBase*4+i*12
+        const [r,g,b]=rgb[k]
+        const gain=cd[k]/(Math.PI*(.2126*r+.7152*g+.0722*b))
+        data[p]=gain*r;data[p+1]=gain*g;data[p+2]=gain*b
+        data.fill(16777215,p+4,p+12)
+      }
+    }
+    let offset=lampsBase+lamps.length
     function write(key,{lamps,panes,ceiling}){
       if(!lamps.length&&!panes.length)return
       data[key*4]=offset
@@ -261,7 +321,7 @@ export function lightPlan(assign=attachFixtures){
     }
     return data
   }
-  return {collect,lightMap,lamps,prismatic,lists}
+  return {collect,lightMap,lamps,prismatic,kinds,lists}
 }
 
 function lightTexture(data){
@@ -283,7 +343,7 @@ export function streetLights(scene,air,staged,initial){
   let processed=0
   function halos(){
     for(;processed<prismatic.length;processed++){
-      if(!prismatic[processed])continue
+      if(!(prismatic[processed]&1))continue
       const i=processed*3
       scene.add(lanternSparks(air,lamps[i],lamps[i+1],lamps[i+2]))
     }
@@ -293,31 +353,34 @@ export function streetLights(scene,air,staged,initial){
     return geometry
   }
   const glow=new T.Points(halos(),new T.ShaderMaterial({
-    uniforms:{windTime:air.windTime,dusk:air.dusk,haze:air.haze,pixels:{value:1}},
+    uniforms:{windTime:air.windTime,dusk:air.dusk,photometric:air.photometric,haze:air.haze,pixels:{value:1}},
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
       uniform float pixels,haze;
       attribute float prismatic;
-      varying float fade,magic;
+      varying float fade,kind;
       void main(){
         vec4 p=viewMatrix*vec4(position,1.);
         float dist=length(p.xyz);
         p.xyz-=normalize(p.xyz)*.34;
         gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp((2.4+2.*haze)*pixels/max(.1,-p.z),3.,360.);
-        magic=prismatic;
+        kind=prismatic;
+        float size=kind==4.?4.1:kind==6.?1.15:kind==0.?1.65:2.1;
+        gl_PointSize=clamp(size*(1.+.8*haze)*pixels/max(.1,-p.z),3.,360.);
         fade=(1.-smoothstep(70.,340.,dist))*smoothstep(.3,1.,dist);
       }`,
     fragmentShader:`
-      uniform float dusk,haze,windTime;
+      uniform float dusk,haze,windTime,photometric;
       ${shimmerShader}
-      varying float fade,magic;
+      varying float fade,kind;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
         float glow=(exp(-r*5.)+.48*exp(-r*r*55.))*(1.-smoothstep(.75,1.,r));
-        vec3 tint=vec3(1.,.69,.32);
-        float intensity=dusk*(.55+.32*haze);
-        if(magic>.5){
+        vec3 tint=kind==4.?vec3(1.,.91,.76):kind==6.?vec3(1.,.36,.08):
+          kind==0.?vec3(1.,.61,.28):vec3(1.,.66,.34);
+        float energy=kind==4.?1.3:kind==6.?.12:kind==0.?.24:.36;
+        float intensity=dusk*photometric*energy*(1.+.82*haze);
+        if(mod(kind,2.)==1.){
           tint=shimmer(windTime-1.6*r);
           intensity=.32+.72*dusk;
           vec2 uv=gl_PointCoord-.5;
@@ -349,82 +412,7 @@ export function streetLights(scene,air,staged,initial){
     glow.geometry.dispose()
     glow.geometry=halos()
   }
-  return {lamps,extend}
+  return {lamps,prismatic,extend}
 }
 
-export const lightingShader=`
-  ${shadowShader}
-  ${shimmerShader}
-  uniform highp sampler2D localLights;
-  uniform bool lampShadowsActive;
-  vec4 recordAt(int index){
-    return texelFetch(localLights,ivec2(index%1024,index/1024),0);
-  }
-  vec3 streetLight(vec3 p,vec3 n,vec3 albedo){
-    bool detached=p.z>16000.;
-    int width=detached?${townCells}:${cells};
-    vec2 local=detached?p.xz-vec2(${townX}.,${townZ}.):p.xz;
-    ivec2 cell=ivec2(floor(local/${step}.))+width/2;
-    if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(width))))return vec3(0.);
-    vec4 header=recordAt((detached?${cells*cells}:0)+cell.y*width+cell.x);
-    if(header.w==0.||p.y>=header.z)return vec3(0.);
-    ${mobile?'':`
-    if(header.w<0.){
-      ivec2 child=min(ivec2(fract(local/${step}.)*2.),ivec2(1));
-      header=recordAt(int(-header.w)+child.y*2+child.x);
-      if(header.w==0.||p.y>=header.z)return vec3(0.);
-    }`}
-    ivec3 list=ivec3(header.xyw);
-    float light=0.,shine=0.;
-    vec3 colour=vec3(0.);
-    for(int i=list.x;i<list.y;i++){
-      vec4 source=recordAt(i);
-      vec3 delta=source.xyz-p;
-      float rr=dot(delta,delta);
-      if(rr>=121.)continue;
-      vec3 l=delta*inversesqrt(max(.001,rr));
-      float incidence=max(0.,dot(l,n));
-      float falloff=(1.-smoothstep(36.,121.,rr))/(2.+rr);
-      if(lampShadowsActive)falloff*=visibilityAt(abs(source.w),-delta,incidence);
-      float flame=1.+.024*sin(6.*windTime+source.x)*sin(8.3*windTime+source.z);
-      float diffuse=flame*falloff*20.*(.14+.86*incidence),specular=0.;
-      if(wetness>0. && incidence>0.){
-        vec3 halfDir=normalize(normalize(cameraPosition-p)+l);
-        specular=falloff*39.*pow(max(0.,dot(halfDir,n)),38.);
-      }
-      if(source.w<0.){
-        colour+=shimmer(windTime-.18*sqrt(rr))*(albedo*diffuse+specular);
-      }else{
-        light+=diffuse;
-        shine+=specular;
-      }
-    }
-    for(int i=list.y;i<list.z;i+=2){
-      vec4 source=recordAt(i);
-      vec3 delta=source.xyz-p;
-      if(delta.y<=0.)break;
-      vec4 pane=recordAt(i+1);
-      float across=abs(dot(delta.xz,pane.xy));
-      float depth=abs(dot(delta.xz,vec2(-pane.y,pane.x)));
-      vec2 outside=vec2(max(across-pane.z,0.),depth);
-      float radius2=dot(outside,outside);
-      if(radius2>=5.9*5.9)continue;
-      // Integrate a broad source over the width of the opening. The
-      // angular width tapers continuously into the sides of the pool.
-      float blur=.32+.29*delta.y+.48*depth;
-      vec2 edges=vec2(across+pane.z,across-pane.z);
-      vec2 angles=edges*inversesqrt(edges*edges+blur*blur);
-      float aperture=.5*(angles.x-angles.y);
-      float reach=1.15+.42*delta.y;
-      float spread=depth/reach;
-      float spill=source.w*aperture/(1.+spread*spread);
-      spill*=smoothstep(0.,.65,delta.y)*pane.w;
-      spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
-      vec3 l=delta*inversesqrt(max(.001,dot(delta,delta)));
-      float incidence=max(0.,dot(l,n));
-      light+=spill*(.12+.78*incidence);
-      shine+=wetness*spill*.17*max(n.y,0.)*smoothstep(0.,.2,incidence);
-    }
-    return colour+vec3(1.,.54,.205)*(albedo*light+shine);
-  }
-`
+export {cells,step,townCells,townX,townZ,shimmerShader}

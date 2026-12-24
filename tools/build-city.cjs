@@ -77,7 +77,7 @@ async function survey(name,bytes){
 }
 
 // Record the actual dependency graph for local viewer-only edits.
-const dependencies=new Set(['tools/world.rs','tools/transport.rs','tools/surfaces.rs','tools/build.py','tools/build-city.cjs','index.html'])
+const dependencies=new Set(['tools/world.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/build.py','tools/build-city.cjs','index.html'])
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8').split('<script type="module">')[0]
 let compiler,terrain
 
@@ -85,6 +85,9 @@ async function bundle(entry,prebuilt=false,gpu=false){
   const result=await build({
     absWorkingDir:root,nodePaths:[path.join(root,'.cache/oxford/node_modules')],entryPoints:[entry],alias:{three:'./lib/three.module.min.js'},
     plugins:[{name:'people',setup(ctx){
+      ctx.onLoad({filter:/\/lighting\/airData\.js$/},async()=>({
+        contents:(await import('../src/lighting/airData.js')).default,loader:'binary'
+      }))
       ctx.onLoad({filter:/\/activity\/people\/assets\.js$/},async()=>({
         contents:(await import('../src/activity/people/assets.js')).default,loader:'binary'
       }))
@@ -130,9 +133,10 @@ async function compile(browser,hasTouch){
       if(!hasTouch&&url==='/courses')return res.end(execFileSync(native,['courses'],{input:await buffer(req),maxBuffer:2*1024*1024}))
       const lighting=hasTouch&&url==='/transport'
       const surfaces=url==='/surfaces'
-      if(surfaces||lighting||url==='/layout'||!hasTouch&&url==='/visibility'){
+      if(surfaces||lighting||url==='/lanterns'||url==='/layout'||!hasTouch&&url==='/visibility'){
         const args=[url.slice(1)]
         if(lighting)args.push(path.join(cache,'transport'),path.join(temp,'transport'))
+        if(url==='/lanterns')args.push(path.join(cache,'lanterns-'+layout),path.join(temp,'lanterns-'+layout))
         if(surfaces)args.push(path.join(cache,'surfaces-'+layout),path.join(temp,'surfaces-'+layout))
         const child=spawn(native,args,{stdio:['pipe','pipe','inherit']})
         const done=once(child,'close')
@@ -221,7 +225,7 @@ async function city(){
     'tools/relief.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
     format.update(fs.readFileSync(path.join(root,file)))
   const recipe=format.digest('hex')
-  const key=createHash('sha256').update(recipe).update(fs.readFileSync(path.join(root,'tools/transport.rs'))).update(fs.readFileSync(path.join(root,'tools/surfaces.rs'))).update(html).update(compiler).update(terrain).digest('hex')
+  const key=createHash('sha256').update(recipe).update(fs.readFileSync(path.join(root,'tools/lanterns.rs'))).update(fs.readFileSync(path.join(root,'tools/transport.rs'))).update(fs.readFileSync(path.join(root,'tools/surfaces.rs'))).update(html).update(compiler).update(terrain).digest('hex')
   function saveDependencies(files){
     if(!pagesOnly&&process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(files))
   }
@@ -254,7 +258,7 @@ async function city(){
   console.log(hits,'cached archives,',Object.keys(packets).length,'distinct packets')
   const staged=path.join(temp,'next-city')
   copyCity(temp,staged)
-  for(const name of ['transport','surfaces-mobile','surfaces-desktop'])
+  for(const name of ['transport','surfaces-mobile','surfaces-desktop','lanterns-mobile','lanterns-desktop'])
     fs.renameSync(path.join(temp,name),path.join(staged,name))
   fs.writeFileSync(path.join(staged,'city.json'),JSON.stringify({key,runtime,recipe,compiled,dependencies:files,packets}))
   if(fs.existsSync(cache))fs.renameSync(cache,path.join(temp,'previous-city'))

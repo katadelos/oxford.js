@@ -2,6 +2,14 @@
 @group(0) @binding(20) var<storage,read> lamps:array<vec4f>;
 @group(0) @binding(21) var<storage,read> exposure:array<vec4f,2>;
 
+// The survey stores pooled water above the contact-shadow range.
+// Resolve the macro-scale drainage against the local stone relief.
+fn streetMoisture(lanes:vec4f,chips:f32,grit:f32,rut:f32,crown:f32)->vec2f{
+  let ponding=max(0.,(lanes.a*255.-191.)/64.);
+  let basin=.21*chips+.12*grit+.17*rut-18.*crown+.54*ponding-.26;
+  return vec2f(smoothstep(.015,.06,lanes.r),basin);
+}
+
 // Use the production weather field for both the visible cloud base and
 // its projected shadows. The other two components store its gradient.
 fn billow(p:vec2f)->vec3f{
@@ -127,105 +135,114 @@ fn lightCell(p:vec3f)->vec4f{
   }
   return header;
 }
-// A cell lists gas lamps first, then broad window sources sorted by
-// descending height. Keep direct glass emission separate from its spill.
-fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,kind:f32,seed:f32,interiorLight:vec3f)->vec3f{
+// eye.w converts cd/m² into the pre-exposed colour buffer. bounce.w is
+// local time, shared with the visible panes and display lighting.
+fn occupied(closeAt:f32)->f32{
+  let hour=view.bounce.w;
+  let clock=select(hour,hour+24.,hour<12.);
+  let morning=28.+fract(closeAt*.57)*2.;
+  return max(1.-smoothstep(closeAt,closeAt+.15,clock),smoothstep(morning,morning+1.,clock));
+}
+fn roomRadiance(code:f32,chapel:bool)->vec3f{
+  let room=lamps[512u*512u+256u*256u+u32(floor(code*1024.+.5))];
+  return room.rgb*occupied(select(room.w,21.5,chapel));
+}
+fn burner(fixture:f32)->vec3f{
+  if(fixture< -1.31){return vec3f(1.,.36,.08)*32.;}
+  if(fixture< -1.19){return vec3f(1.,.91,.76)*400.;}
+  if(fixture< -1.06){return vec3f(1.,.61,.28)*56.;}
+  return vec3f(1.,.66,.34)*80.;
+}
+fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,kind:f32,fixture:f32,interiorLight:f32)->vec3f{
   let dusk=view.skyLight.w;
-  var result=lit;
-  if(dusk>0.){
-
-    let window=kind==4.||kind==6.;
-    // Evaluate occupancy once per opening in world space. Sampling the
-    // lamp grid per fragment can switch a light off halfway up a sash.
-    var centre=p;
-    if(window){centre-=vec3f(n.z*interiorLight.x,interiorLight.y,-n.x*interiorLight.x);}
-    let header=lightCell(centre);
-    var panePower=0.;
-    var diffuse=0.;
-    var shine=0.;
-    var emission=vec3f(0.);
-    if(header.w>0.&&(p.y<header.z||window)){
-      // Guard both list walks against a header outside the bound atlas.
-      let span=min(vec3u(header.xyw),vec3u(arrayLength(&lamps)));
-      let time=view.weather.w;
-      for(var i=span.x;i<span.y;i++){
-        let source=lamps[i];
-        let delta=source.xyz-p;
-        let rr=dot(delta,delta);
-        if(rr>=121.){continue;}
-        let l=delta*inverseSqrt(max(.001,rr));
-        let incidence=max(0.,dot(l,n));
-        let falloff=(1.-smoothstep(36.,121.,rr))/(2.+rr)*lampOcclusion(p,n,l,sqrt(rr));
-        let flame=1.+.024*sin(6.*time+source.x)*sin(8.3*time+source.z);
-        let light=flame*falloff*20.*(.14+.86*incidence);
-        var specular=0.;
-        if(incidence>0.&&(window||view.weather.z>0.)){
-          let halfRay=eye+l;
-          let cosine=saturate(dot(n,halfRay)*inverseSqrt(max(dot(halfRay,halfRay),.000001)));
-          // A small gas flame has a tight image on glass and a broader
-          // lobe on wet pavement. Both use the same lamp occlusion.
-          specular=falloff*select(39.*view.weather.z,68.,window)*pow(cosine,select(38.,310.,window));
-        }
-        if(source.w<0.){
-          emission+=lanternHue(time-.18*sqrt(rr))*(tint*light+specular);
-        }else{
-          diffuse+=light;
-          shine+=specular;
-        }
-        if(rr<.09){emission+=vec3f(2.,1.31,.57)*(1.-smoothstep(.055,.09,rr));}
-      }
-      for(var i=span.y;i+1u<span.z;i+=2u){
-        let source=lamps[i];
-        let delta=source.xyz-p;
-        if(delta.y<=0.&&(!window||source.y<=centre.y-1.5)){break;}
-        let pane=lamps[i+1u];
-        let across=abs(dot(delta.xz,pane.xy));
-        let depth=abs(dot(delta.xz,vec2f(-pane.y,pane.x)));
-        let outside=vec2f(max(across-pane.z,0.),depth);
-        let radius2=dot(outside,outside);
-        if(window&&abs(source.y-centre.y)<1.5){
-          let offset=source.xz-centre.xz;
-          let gap=vec2f(max(abs(dot(offset,pane.xy))-pane.z,0.),dot(offset,vec2f(-pane.y,pane.x)));
-          if(dot(gap,gap)<.025){panePower=max(panePower,source.w);}
-        }
-        if(radius2>=5.9*5.9||delta.y<=0.){continue;}
-        let blur=.32+.29*delta.y+.48*depth;
-        let edges=vec2f(across+pane.z,across-pane.z);
-        let angles=edges*inverseSqrt(edges*edges+vec2f(blur*blur));
-        let spread=depth/(1.15+.42*delta.y);
-        var spill=source.w*.5*(angles.x-angles.y)/(1.+spread*spread);
-        spill*=smoothstep(0.,.65,delta.y)*pane.w;
-        spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
-        let l=delta*inverseSqrt(max(.001,dot(delta,delta)));
-        let incidence=max(0.,dot(l,n));
-        diffuse+=spill*(.12+.78*incidence);
-        shine+=view.weather.z*spill*.17*max(n.y,0.)*smoothstep(0.,.2,incidence);
-      }
-    }
-    if(window&&abs(n.y)<.15){
-      // Upper panes beyond the survey's spill height have no atlas entry.
-      if(panePower==0.&&centre.y-ground(centre.xz)>4.){
-        let room=paneNoise(vec2f(floor(seed*1024.),17.));
-        panePower=select(0.,.48+.52*room,room>.67);
-      }
-      let uv=vec2f(dot(p.xz,vec2f(n.z,-n.x)),p.y);
-      let folds=.78+.12*sin(uv.x*13.)+.1*waviness(uv*2.);
-      emission+=vec3f(1.,.49,.14)*panePower*folds*interiorLight.z;
-    }
-    result+=dusk*(emission+vec3f(1.,.54,.205)*(tint*diffuse+shine));
+  if(dusk<=0.){return lit;}
+  let window=kind==4.||kind==6.;
+  let time=view.weather.w;
+  var emission=vec3f(0.);
+  if(fixture>0.&&abs(n.y)<.15){
+    let uv=vec2f(dot(p.xz,vec2f(n.z,-n.x)),p.y);
+    let folds=.78+.12*sin(uv.x*13.)+.1*waviness(uv*2.);
+    emission=roomRadiance(fixture,false)*folds*interiorLight;
+  }else if(fixture< -2.5){
+    emission=vec3f(1.,.746,.39)*48.;
+  }else if(fixture< -1.5){
+    emission=lanternHue(time)*2.5;
+  }else if(fixture<0.){
+    emission=burner(fixture);
   }
-  return result;
+  let header=lightCell(p);
+  if(header.w>0.&&p.y<header.z){
+    let span=min(vec3u(header.xyw),vec3u(arrayLength(&lamps)));
+    for(var i=span.x;i<span.y;i++){
+      let source=lamps[i];
+      let delta=source.xyz-p;
+      let rr=dot(delta,delta);
+      let code=u32(abs(source.w));
+      let k=code&3u;
+      let radius=select(select(9.,11.,k==0u),select(14.,30.,k==2u),k==1u||k==2u);
+      if(rr>=radius*radius){continue;}
+      let d=sqrt(max(.001,rr));
+      let l=delta/d;
+      let incidence=max(0.,dot(l,n));
+      let base=512u*512u+256u*256u+1025u+3u*((code>>2u)-1u);
+      let lamp=lamps[base];
+      let horizontal=length(delta.xz);
+      var visibility=1.;
+      if(horizontal>.5){
+        let ray=u32(i32(floor(atan2(-delta.z,-delta.x)*5.092958))&31);
+        let bits=u32(lamps[base+1u+ray/16u][(ray/4u)&3u]);
+        let limit=.5*f32((bits>>((ray&3u)*6u))&63u);
+        visibility=1.-smoothstep(limit+.35,limit+1.7,horizontal);
+      }
+      if(visibility>0.&&incidence>0.){visibility*=lampOcclusion(p,n,l,d);}
+      let flame=select(1.+.024*sin(6.*time+source.x)*sin(8.3*time+source.z),1.,k==2u);
+      let cutoff=1.-smoothstep(.58*radius,radius,d);
+      let beam=visibility*mix(.16,1.,smoothstep(-.55,.06,l.y))/max(.09,rr);
+      let bounce=lamp.w/(1.+rr*.12);
+      var specular=0.;
+      if(incidence>0.&&(window||view.sun.w>0.)){
+        let halfRay=eye+l;
+        let cosine=saturate(dot(n,halfRay)*inverseSqrt(max(dot(halfRay,halfRay),.000001)));
+        let width=select(mix(13.,38.,view.sun.w),310.,window);
+        specular=select(view.sun.w,1.,window)*.024*(width+2.)*pow(cosine,width);
+      }
+      var intensity=lamp.rgb;
+      if(source.w<0.){intensity=lanternHue(time-.18*d)*lamp.r;}
+      emission+=intensity*flame*cutoff*(tint*(beam*incidence+bounce)+beam*specular);
+    }
+    for(var i=span.y;i+1u<span.z;i+=2u){
+      let source=lamps[i];
+      let delta=source.xyz-p;
+      if(delta.y<=0.){break;}
+      let pane=lamps[i+1u];
+      let across=abs(dot(delta.xz,pane.xy));
+      let depth=abs(dot(delta.xz,vec2f(-pane.y,pane.x)));
+      let outside=vec2f(max(across-pane.z,0.),depth);
+      let radius2=dot(outside,outside);
+      if(radius2>=5.9*5.9){continue;}
+      let blur=.32+.29*delta.y+.48*depth;
+      let edges=vec2f(across+pane.z,across-pane.z);
+      let angles=edges*inverseSqrt(edges*edges+vec2f(blur*blur));
+      let spread=depth/(1.15+.42*delta.y);
+      var spill=min(.92,abs(pane.w)/max(1.,delta.y))*.5*(angles.x-angles.y)/(1.+spread*spread);
+      spill*=smoothstep(0.,.65,delta.y);
+      spill*=1.-smoothstep(3.,5.9,sqrt(radius2));
+      let l=delta*inverseSqrt(max(.001,dot(delta,delta)));
+      let incidence=max(0.,dot(l,n));
+      let shine=view.sun.w*.13*max(n.y,0.)*smoothstep(0.,.2,incidence);
+      emission+=roomRadiance(source.w,pane.w<0.)*spill*(tint*(.035+.76*incidence)+shine);
+    }
+  }
+  return lit+emission*(dusk*view.eye.w);
 }
 
-// The final atlas row stores integrated densities along the segment
-// between two elevations. Keep weather, sun position and colour live.
 fn aerialLight(p:vec3f,colour:vec3f)->vec3f{
   let v=p-view.eye.xyz;
   let d=length(v);
   let tau=d*view.horizon.w;
   if(tau<.006){return colour;}
   let h=sqrt(saturate(vec2f(view.eye.y,p.y)/2500.));
-  let column=textureSampleLevel(roomAtlas,glassSampler,(vec2f(.5,896.5)+h*vec2f(511.,127.))/vec2f(512.,1024.),0.).rgb;
+  let column=textureSampleLevel(roomAtlas,glassSampler,(vec2f(.5,896.5)+h*vec2f(447.,127.))/vec2f(512.,1024.),0.).rgb;
   let mist=smoothstep(.0007,.003,view.horizon.w);
   let particles=mix(column.g,column.b,mist*.72);
   // Molecular extinction depletes blue first on a long clear sightline.
@@ -253,6 +270,7 @@ fn aerialLight(p:vec3f,colour:vec3f)->vec3f{
   let square=forward*forward;
   let glow=(1.-view.weather.y)*square*square*square*square*(1.-view.zenith.w);
   let horizon=mix(view.horizon.rgb,view.sunTint.rgb,.39*glow)*(1.+.22*glow);
-  let air=horizon+view.direct.rgb*shaft*.24*(1.-smoothstep(.6,2.,opticalDepth));
+  let sky=scatteredSky(direction,horizon,smoothstep(.035,.22,opticalDepth));
+  let air=sky+view.direct.rgb*shaft*.24*(1.-smoothstep(.6,2.,opticalDepth));
   return mix(colour,air,extinction);
 }

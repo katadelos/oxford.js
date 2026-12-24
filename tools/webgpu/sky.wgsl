@@ -72,12 +72,33 @@ fn deck(p:vec2f,d:vec3f,glow:f32)->vec3f{
   return c;
 }
 
+// RGB contains the molecular and diffuse return, A the aerosol
+// return. Apply the Rayleigh and Henyey-Greenstein phase functions
+// after filtering so the solar aureole follows the live sun exactly.
+fn scatteredSky(d:vec3f,base:vec3f,strength:f32)->vec3f{
+  let weight=strength*(1.-view.weather.y)*(1.-view.skyLight.w)
+    *(1.-smoothstep(.55,.97,view.zenith.w))*(1.-smoothstep(.6,.9,view.solar.w));
+  if(weight<=0.){return base;}
+  let angles=sqrt(saturate(vec2f(d.y,view.solar.y)));
+  let coord=(vec2f(448.5,896.5)+angles*vec2f(63.,31.))/vec2f(512.,1024.);
+  let encoded=textureSampleLevel(roomAtlas,glassSampler,coord,0.);
+  let path=encoded*encoded;
+  let cosine=clamp(dot(d,view.solar.xyz),-1.,1.);
+  let rayleigh=.82+.54*cosine*cosine;
+  let g=1.49-1.4*cosine;
+  let mie=.51/(g*sqrt(g));
+  let sky=1.6*path.rgb*rayleigh+view.sunTint.rgb*path.a*mie;
+  return mix(base,sky,.39*weight);
+}
+
 fn daylight(d:vec3f,pixel:vec2f)->vec3f{
   let y=d.y;
   // Warm forward scattering is strongest just above the skyline.
-  let shaft=(1.-view.weather.y)*pow(clamp(dot(d,view.solar.xyz),0.,1.),8.)*(1.-view.zenith.w);
+  let sunPower=dot(view.direct.rgb,vec3f(.2126,.7152,.0722))*1.04719755;
+  let solar=(1.-view.weather.y)*smoothstep(.045,.48,sunPower);
+  let shaft=solar*pow(clamp(dot(d,view.solar.xyz),0.,1.),8.)*(1.-view.zenith.w);
   let air=mix(view.horizon.rgb,view.sunTint.rgb,shaft*.39)*(1.+.22*shaft);
-  if(y<=0.){return air;}
+  if(y<=0.){return scatteredSky(d,air,1.);}
   let overcast=max(smoothstep(.55,.97,view.zenith.w),smoothstep(.6,.9,view.solar.w));
   let lowSun=1.-smoothstep(.12,.56,view.solar.y);
 
@@ -90,7 +111,7 @@ fn daylight(d:vec3f,pixel:vec2f)->vec3f{
   // Blue skylight at intermediate elevations, fading to the warm
   // aerosol layer near the horizon and a darker blue overhead.
   let blue=clear*(1.-clear)*(1.-overcast)*(1.-view.skyLight.w);
-  sky+=blue*vec3f(-.24,.14,.32);
+  sky=scatteredSky(d,sky+blue*vec3f(-.24,.14,.32),1.);
 
   // Squared chord length retains precision across the half-degree disc.
   let delta=d-view.solar.xyz;
@@ -111,9 +132,9 @@ fn daylight(d:vec3f,pixel:vec2f)->vec3f{
     let radius=length(fract(stars)-.5);
     let star=select(0.,1.,seed>=.989)*(1.-smoothstep(.01,.12,radius))*(seed-.989)*52.;
     if(view.ambient.w>0.){sky+=visibility*northernLights(d);}
-    sky+=night*visibility*direct*(star+(1.-view.weather.x)*view.sunTint.rgb*(disc*2.+halo*.21+glow*.052));
+    sky+=night*visibility*direct*(star+(1.-view.weather.x)*view.sunTint.rgb*(disc*2.+halo*.042+glow*.004));
   }
-  sky+=(1.-night)*view.sunTint.rgb*visibility*(glow*(.18+.24*view.solar.w)*(1.-overcast)+direct*(halo+4.2*disc));
+  sky+=solar*view.sunTint.rgb*visibility*(glow*(.18+.24*view.solar.w)*(1.-overcast)+direct*(halo+4.2*disc));
 
   // A wind-stretched, thin upper veil behind the lower broken cloud.
   let drift=view.weather.w*vec2f(.009,.003);
@@ -122,7 +143,7 @@ fn daylight(d:vec3f,pixel:vec2f)->vec3f{
   let filament=vec3f(high*vec2f(.52,2.7),.34)+.42*sweep;
   let veil=sweep+turbulence(filament)+.55*turbulence(filament*3.7);
   var lit=mix(vec3f(1.),view.sunTint.rgb,.5+.38*lowSun)*(1.-.73*view.skyLight.w);
-  lit=mix(lit,vec3f(.072,.096,.15),view.weather.y);
+  lit=mix(lit,1.5*view.zenith.rgb+.78*view.horizon.rgb,view.skyLight.w);
   sky=mix(sky,lit,visibility*(.14+.16*view.zenith.w)*smoothstep(.04,.54,veil));
 
   if(view.zenith.w<=.04 && view.solar.w<=.80){return sky;}

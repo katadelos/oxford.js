@@ -3,7 +3,7 @@ import {heightAt} from '../src/landscape/terrain.js'
 
 // Collect structural solids before partitioning so a facade shades its
 // neighbours even when their detail pages are built or evicted separately.
-export function bakeTransport(roots,post){
+export function structuralSolids(roots){
   const matrix=new T.Matrix4(),walls=[]
   for(const root of roots)root.traverseVisible(o=>{
     const {level,levels,field,plant,fittings,shimmer}=o.userData
@@ -24,5 +24,5 @@ export function bakeTransport(roots,post){
       walls.push(x,z,m[0]/w,m[2]/w,w*.5,d*.5,top,c.getX(i),c.getY(i),c.getZ(i))
     }
   })
-  return post('/transport',new Float32Array(walls))
+  return new Float32Array(walls)
 }
