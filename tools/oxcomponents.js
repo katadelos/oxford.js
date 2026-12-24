@@ -119,7 +119,7 @@ export async function component(req,build){
   if(!unit||unit.version!==versions.join('/')){
     const modules=await Promise.all(files.map((file,i)=>import('/'+file+(versions[i]?'?v='+versions[i]:''))))
     let backing
-    unit=capture(()=>build(()=>{backing=construct(target,...modules)}))
+    unit=capture(()=>build(()=>{backing=construct(target,...modules)},undefined,true))
     unit.key=key
     unit.version=versions.join('/')
     const [model]=unit.models

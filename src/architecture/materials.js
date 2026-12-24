@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Keep the authoring description serialisable. All tints of a given bond
 // share a single instanced draw and shader, including the panels of a cut.
-const bonds={ashlar:1,weatheredAshlar:1.25,brick:2,rubble:3,render:4,flint:5,paint:0,wood:0,iron:0,slate:0,glass:-.25}
+const bonds={ashlar:1,weatheredAshlar:1.25,brick:2,rubble:3,render:4,flint:5,paint:0,wood:0,iron:0,slate:0,brass:0,lead:0,tile:0,glass:-.25}
 const fabrics=new Map()
 
 export function material(role,tint){

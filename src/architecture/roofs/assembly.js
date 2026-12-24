@@ -52,16 +52,23 @@ export function roofStack(f,{x=0,z=0,yaw=0,width=1.91,depth=.76,flues=3,
 
 // The back edges of both cheeks and each gable rake terminate on
 // the parent plane. The opening is pentagonal even on an offset roof.
-export function dormer(f,{x=0,z=0,y,pitch,opening:w=1.78,lift=1.15,rise=w*.32,colour=stone}){
-  if(!(w>.61&&lift>.56&&pitch>0&&rise>0))throw Error('Invalid dormer')
+export function dormer(f,{x=0,z=0,y,pitch,opening:w=1.78,lift=1.15,rise=w*.32,colour=stone,
+    lights=2,headRise=.148,transom}){
+  if(!(w>.61&&lift>.56&&pitch>0&&rise>0&&Number.isInteger(lights)&&lights>0&&
+    (w-.36)/lights>.156&&headRise>=0&&headRise<lift-.36&&
+    (transom==null||transom>.25&&transom<lift-headRise-.25)))throw Error('Invalid dormer')
   const g=face(f,x,z),a=w/2,top=y+lift,run=lift/pitch,end=(lift+rise)/pitch
-  const cut=openingContour({width:w-.36,sill:y+.153,head:top-.117,rise:.148})
-  const glassLine=openingContour({width:w-.45,sill:y+.198,head:top-.162,rise:.148})
+  const cut=openingContour({width:w-.36,sill:y+.153,head:top-.117,rise:headRise})
+  const glassLine=openingContour({width:w-.45,sill:y+.198,head:top-.162,rise:headRise})
   wallOpening(g,{width:w,base:y,top,depth:.145,layers:[{cut,depth:0},{cut:glassLine,depth:.061},
     {cut:glassLine,depth:.145}],front:colour,lining:dress})
   stoneTrace(glassFaces(g,640)).plane(glass,-.123,glassLine)
   diamondQuarries(g,glassLine,{z:-.105,pitch:.123,gauge:.013})
-  g.box(0,y+lift/2,-.036,.089,lift-.187,.125,dress)
+  for(let i=1;i<lights;i++){
+    const t=i*2/lights-1,h=lift-.187-headRise*(1-Math.sqrt(1-t*t))
+    g.box(t*(w-.36)/2,y+.0935+h/2,-.036,.089,h,.125,dress)
+  }
+  if(transom!=null)g.box(0,y+transom,-.027,w-.349,.105,.139,dress)
   g.box(0,y+.107,.009,w+.105,.092,.233,dress)
   const draw=mouldings(g,1600)
   draw(colour,[-a,top,0],[a,top,0],[0,top+rise,0])

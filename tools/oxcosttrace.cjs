@@ -10,7 +10,17 @@ module.exports=function costTrace(path,source){
   }
   if(path.endsWith('/architecture/building.js')){
     hook('s.describe?.(model)','oxCost.model(s,spec);s.describe?.(model)')
+    hook('const bottom=y-height/2,top=y+height/2',m=>m+';oxCost.joints.course(f,face,y,[[z-depth/2,-height/2],[z+depth/2,height/2]])')
     hook('if(face.skin)','oxCost.tag(f,spec.id,id);if(face.skin)')
+  }
+  if(path.endsWith('/architecture/geometry/junctions.js')){
+    hook('const first=spans[0],last=spans.at(-1)',m=>m+';oxCost.joints.course(f,face,y,profile,first,last)')
+  }
+  if(path.endsWith('/architecture/classical/orders.js')){
+    hook('  plinth(f,c,y,r,[[0,', "  oxCost.joints.load(f,'column',0,y,0,plinthRadius(r))\n  plinth(f,c,y,r,[[0,")
+  }
+  if(path.endsWith('/architecture/ornament/figureRelief.js')){
+    hook('const scale=height/1.73',m=>m+";oxCost.joints.load(f,'statue',pose.x,y,pose.z,.125*scale)")
   }
   if(path.endsWith('/core/placement.js')){
     hook('  return {','  return oxCost.child(builder,{')
@@ -78,12 +88,13 @@ module.exports=function costTrace(path,source){
     source="import * as shaftTrace from '/tools/oxprofiles.js';"+source
   }
   if(path.endsWith('/architecture/geometry/surfaces.js')){
-    hook('const {length,distances}=stations(path,loop)',m=>"trace.curve(f,'rail',path,loop);"+m)
+    hook('const {rows,tangents}=sweepSections(path,section,',m=>"trace.curve(f,'rail',path,loop);"+m)
     hook('const wrap=Math.abs(angle-tau)',m=>"trace.radial(f,x,z,profile);"+m)
     hook('const surface=patch(f,range),n=rings[0].length',m=>"trace.rings(f,rings,closed);"+m)
     source="import * as trace from '/tools/oxprofiles.js';"+source
   }
   if(path.endsWith('/architecture/nearby.js')){
+    hook('    recipe(local)',"    oxCost.joints.pattern(f,placements,local,recipe)")
     hook('return {...batch,pose:', 'oxCost.slice(batch,f,material);return {...batch,pose:')
     hook('const mesh=finish(batch)', 'const mesh=finish(batch);oxCost.merged(mesh,batch)')
     // Associate the source contours with this particular relief batch,

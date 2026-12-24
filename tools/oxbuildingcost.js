@@ -1,3 +1,5 @@
+import * as joints from './oxjoints.js'
+export {joints}
 // Only loaded in development workshops. Keep attribution out of both the
 // scene's userData and the production material, instance and batching keys.
 import * as T from 'three'
@@ -16,11 +18,13 @@ export function emit(owner,draw,...args){
 // subsequently rotate its arguments and must not replace that identity.
 function watch(frame,owner){
   labels.set(frame,owner)
+  joints.label(frame,owner)
   for(const method of ['box','sign','beam','cyl','ball','gable','add','opening']){
     const draw=frame[method]
     if(!draw)continue
     frame[method]=(...args)=>{
       if(active)return draw(...args)
+      if(method==='box'||method==='beam')joints.capture(frame,owner,method,args)
       const slot=method==='opening'?Object.assign(Object.create(owner),{part:args[0].id}):owner
       return emit(slot,draw,...args)
     }

@@ -32,9 +32,11 @@ function turn(f,c,b,r,points,options={}){
   revolve(f,c,points.map(([d,y])=>[b+y*r,d*r]),{steps:segments(r*1.4,mobile?20:32),creases,...options})
 }
 
+export const plinthRadius=radius=>1.43*radius
+
 export function columnBase(f,{y=0,radius:r=.5,order='ionic',colour='#d2be99',squareFoot=false}={}){
   const c=stone(colour)
-  plinth(f,c,y,r,[[0,1.43],[.25,1.43],[.31,1.36]])
+  plinth(f,c,y,r,[[0,plinthRadius(1)],[.25,plinthRadius(1)],[.31,1.36]])
   const p=profile(1.18,.31,.01)
   if(order==='tuscan'||order==='doric')p.torus(.145,.34).line(-.18,.18).fillet(.17)
   else p.torus(.167,.205).line(-.05,.035).fillet(.044).scotia(.125,.17)
@@ -191,6 +193,12 @@ export function column(f,{x=0,z=0,y=0,height=8,radius=.5,order='ionic',colour='#
   if(!(bed>y+radius))throw Error('Column too short for '+order+' base and capital')
   if(distant){
     const r=radius,ratio=options.ratio??.82
+    if(options.pilaster){
+      const foot=plinthRadius(r)
+      loft(g,stone(colour),[square(y,foot),square(y+r*.53,foot),square(y+r,r),
+        square(bed,ratio*r),square(top-.24*r,1.36*r),square(top,1.37*r)],{smooth:false,caps:true})
+      return
+    }
     revolve(g,stone(colour),[[y,1.34*r],[y+r*.53,1.34*r],[y+r,r],
       [bed,ratio*r],[top-.24*r,1.36*r],[top,1.39*r]],{steps:10,range:640,caps:true})
     return

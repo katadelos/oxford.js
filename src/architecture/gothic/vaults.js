@@ -251,7 +251,7 @@ function domeBearing(f,{style,a,b,y,rise,web,rib,domeRise,oculus}){
     oculus,ribs:8,colour:web})
 }
 
-export function vault(f,{style='fan',width=5,depth=5,y=2.7,rise=2.25,
+export function vault(f,{style='fan',springCorners,width=5,depth=5,y=2.7,rise=2.25,
     colour='#c6b18f',trim='#ead5ac',ribWidth=.135,count=6,paths=[],bosses=[],drop=rise*.093,rows=4,
     fanRadii,fanPanel,springer,crossZ=0,crossWidth=depth*.6,crossRise=rise*.81,domeRise=rise,oculus=.34}={}){
   const web=tint(colour),rib=tint(trim),a=width/2,b=depth/2
@@ -292,7 +292,14 @@ export function vault(f,{style='fan',width=5,depth=5,y=2.7,rise=2.25,
     pendentive:spherical,'dome-pendentive':spherical
   }[style]
   if(!height)throw Error('Unknown vault '+style)
-  const point=(x,z)=>[x,y+rise*height(x/a,z/b),z]
+  // Bilinear spring line. Neighbouring walks share the same two end
+  // heights along each transverse arch, including at a turn.
+  const point=(x,z)=>{
+    const u=(1+x/a)/2,v=(1+z/b)/2
+    const h=springCorners
+    const bed=h?v*((1-u)*h[0]+u*h[1])+(1-v)*((1-u)*h[3]+u*h[2]):y
+    return [x,bed+rise*height(x/a,z/b),z]
+  }
   if(height===spherical){
     // Four spherical triangles rising from the corners to the spring
     // circle. The central circular aperture remains clear for a drum.

@@ -73,7 +73,7 @@ function layout(style,width,run,count,inner,angle,splay,ratio){
 // The returned walk records are local to f and can overlap on a spiral.
 export function stairs(f,{style='straight',y=0,rise=2.88,count=16,width=1.28,run=4.5,inner=.77,
     angle,splay=0,ratio=.67,sections,colour='#c1ad90',railColour='#714b33',railStyle='wood',
-    foundation,guards=[0,1],railHeight=.91,scroll=false,deck,thickness=.135}={}){
+    foundation,nosing=.035,guards=[0,1],railHeight=.91,scroll=false,deck,thickness=.135}={}){
   const c=tint(colour),draw=mouldings(f,640),walk=[],edges=[]
   const {flights,landing}=sections?{flights:[sections]}:layout(style,width,run,count,inner,angle,splay,ratio)
   const step=rise/flights.reduce((n,a)=>n+a.length-1,0)
@@ -106,7 +106,7 @@ export function stairs(f,{style='straight',y=0,rise=2.88,count=16,width=1.28,run
       if(cantilever||hi>=y+rise-1e-6)draw(c,top[2],top[3],low[3],low[2])
       record(plan,hi,bottom)
     }
-    sweep(f,c,path,nose,{caps:true})
+    if(nosing)sweep(f,c,path,nose.map(([d,h])=>[d*nosing/.035,h]),{caps:true})
   }
   let index=0
   const rails=[[],[]]

@@ -101,8 +101,8 @@ export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolera
 // Transport a section around a spatial rail. Keep the supplied up axis
 // perpendicular to the initial tangent, then carry it through each turn.
 // For plan mitres the vertical axis stays fixed and depth follows the bisector.
-export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
-    closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt}={}){
+export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
+    loop=false,mitre=true,sectionAt}={}){
   const {length,distances}=stations(path,loop)
   const tangents=path.map((p,i)=>vector(path[(i+1)%path.length]).sub(vector(p)).normalize())
   let last,axis=vector(up).normalize()
@@ -126,6 +126,12 @@ export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
       return offset.addScaledVector(bend,offset.dot(bend)*factor).add(vector(p)).toArray()
     })
   })
+  return {rows,tangents}
+}
+
+export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
+    closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt}={}){
+  const {rows,tangents}=sweepSections(path,section,{up,twist,scale,loop,mitre,sectionAt})
   // Share normals along each smooth arc. At a mitre, keep the position
   // common but give both adjoining runs their own lighting normals.
   const surface=patch(f,range),breaks=[]

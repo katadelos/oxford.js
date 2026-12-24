@@ -198,7 +198,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(trim&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
     const role=color?.role
-    const fabric=role&&role!=='slate'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
+    const fabric=role&&role!=='slate'&&role!=='lead'&&role!=='tile'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
       ?wallFabric(role,!key.startsWith('box')):color?.fabric
     const shimmer=color?.shimmer
     const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer

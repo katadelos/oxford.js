@@ -1,3 +1,4 @@
+import {beginJoints,checkJoints} from './oxjoints.js'
 // A unit is the smallest author-controlled function we can replay safely.
 // A shop in a row owns its own buffers. Colleges keep their shared ranges.
 import * as T from 'three'
@@ -14,7 +15,7 @@ const traces=['path','construction','reflected','radial']
 const diagrams=[...traces,'vertical','section','profile']
 let graded=false
 const stages=new Map()
-function build(fn,arg){
+function build(fn,arg,partial=false){
   const root=new T.Group(),group=new T.Group()
   const rigid=workshop(group,true,{architecture:true}),lots=workshop(group)
   const [x,z]=world(0,0)
@@ -23,12 +24,14 @@ function build(fn,arg){
   root.add(group)
   const ground=arg==='ground'?workshop(root,true):null
   errors.length=0
+  beginJoints()
   withSite(rigid,()=>fn(ground??arg??lots))
   rigid.finish()
   lots.finish()
   ground?.finish()
   root.updateMatrixWorld(true)
   const issues=[],models=architectureSurvey(root,issues)
+  checkJoints(models,issues,partial)
   issues.push(...errors)
   return {root,models,issues,geometry:geometry(root),reports:new Map()}
 }

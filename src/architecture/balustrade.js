@@ -1,3 +1,4 @@
+import {bearing} from './geometry/bearings.js'
 import * as T from 'three'
 import {mouldings} from './nearby.js'
 
@@ -19,9 +20,9 @@ function baluster(quad,paint,x,y,z){
 // bed(x) gives local pavement height, including any bridge camber.
 // Report the outer plan of each projecting cap and intervening sill
 // when the caller is registering a paved walk against the balustrade.
-export function stoneBalustrade(f,{stations,z,bed,stone,cap,spacing=.29,endFitting,edge}){
+export function stoneBalustrade(f,{stations,z,bed,stone,cap,spacing=.29,pierWidth,pierFitting,endFitting,edge,collision=true}){
   const quad=mouldings(f),paint=new T.Color(stone.tint)
-  const radius=i=>i===0||i===stations.length-1?.36:.255
+  const radius=i=>pierWidth?pierWidth/2:i===0||i===stations.length-1?.36:.255
   const sill=.50
   let start,end
   for(const [i,x] of stations.entries()){
@@ -32,8 +33,9 @@ export function stoneBalustrade(f,{stations,z,bed,stone,cap,spacing=.29,endFitti
     const capWidth=w+.17
     f.box(x,y+h+.062,z,capWidth,.11,capWidth,cap)
     f.box(x,y+h+.14,z,w+.075,.052,w+.075,stone)
+    pierFitting?.(f,bearing({id:'pier-'+i,x,y:y+h+.166,z,width:w+.075,depth:w+.075}),i)
     if(i===0||i===stations.length-1)endFitting?.(f,x,z,y+h+.166)
-    f.obstacle(x,z,w,w+.084)
+    if(collision)f.obstacle(x,z,w,w+.084)
     if(i)edge?.(end,x-capWidth/2,z,sill/2)
     else start=x-capWidth/2
     edge?.(x-capWidth/2,x+capWidth/2,z,capWidth/2)
@@ -55,7 +57,7 @@ export function stoneBalustrade(f,{stations,z,bed,stone,cap,spacing=.29,endFitti
       f.box(mid,base+.972,z,length,.105,.36,stone,0,pitch)
       f.box(mid,base+1.063,z,length,.099,.47,cap,0,pitch)
     }
-    f.obstacle((a+b)/2,z,b-a,.5)
+    if(collision)f.obstacle((a+b)/2,z,b-a,.5)
   }
   return {start,end}
 }

@@ -11,7 +11,8 @@ const rectangle=(x,y,w,h)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*w/2,y
 
 // Construct related details on one drawing, with local rotation and
 // scale for each repeated motif. Keep small relief in the masonry batch.
-export function carving(f,{x=0,y=0,z=0,size=1,angle=0,ceiling=false,colour='#dcc8a4',range=185}={}){
+export function carving(f,{x=0,y=0,z=0,size=1,angle=0,ceiling=false,colour='#dcc8a4',range=185,
+    transform,scale=1}={}){
   const origin=ceiling?([u,v,d])=>[x+u,y-d,z+v]:([u,v,d])=>[x+u,y+v,z+d]
   function frame(map,k,c){
     const rows=grid=>grid.map(row=>row.map(map))
@@ -86,9 +87,9 @@ export function carving(f,{x=0,y=0,z=0,size=1,angle=0,ceiling=false,colour='#dcc
       }
       for(const {path,z,holes} of [stations[0],stations.at(-1)])trace.plane(c,z,path,holes)
     }
-    return {child,skin,tube,oval,slab,block,field,contour}
+    return {child,skin,tube,oval,slab,block,field,contour,tint:colour=>frame(map,k,new Color(colour))}
   }
-  return frame(origin,1,new Color(colour)).child(0,0,0,size,angle)
+  return frame(transform?p=>transform(origin(p)):origin,scale,new Color(colour)).child(0,0,0,size,angle)
 }
 
 // A sampled field can follow a traced boundary through its UV mapping.

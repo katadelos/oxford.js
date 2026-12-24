@@ -1,3 +1,4 @@
+import {joinedCourse} from './geometry/junctions.js'
 import {facade,panels} from '../core/facade.js'
 import {doorway} from './door.js'
 import {shopfront} from './shopfront.js'
@@ -33,6 +34,7 @@ export function building(s,spec){
     f.door=spec=>doorway(f,spec)
     f.shop=spec=>shopfront(f,spec)
     f.bay=spec=>cantedBay(f,spec)
+    f.moulding=spec=>joinedCourse(f,face,spec)
     // Returns on a projecting window have their own measured wall planes.
     f.elevation=(child,frame,options)=>elevation(id+'-'+child,frame,options)
     // Stop courses and plinths at doors and windows regardless of the

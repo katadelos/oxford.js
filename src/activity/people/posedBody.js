@@ -5,14 +5,19 @@ import * as rig from './rig.js'
 
 const bodies=new Map()
 
+export function headPose(yaw){
+  return new T.Matrix4().makeTranslation(0,1.493,.023)
+    .multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(.128,yaw,0)))
+    .multiply(new T.Matrix4().makeTranslation(0,-1.493,-.023))
+}
+
+
 // Spare the modern hats, cuffs and everyday tailoring. Retain the same
 // elbow blend as the walking sleeve and bend each hand round its prop.
 export function posedBody(lady,hands,yaw,level=1){
   const bones=[],spine=new T.Matrix4()
   for(const [i,p] of hands.entries())reachHand(bones,i,spine,new T.Vector3(...p),{curl:.45})
-  bones[rig.head]=new T.Matrix4().makeTranslation(0,1.493,.023)
-    .multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(.128,yaw,0)))
-    .multiply(new T.Matrix4().makeTranslation(0,-1.493,-.023))
+  bones[rig.head]=headPose(yaw)
 
   const key=2*level+Number(lady)
   if(!bodies.has(key))bodies.set(key,model(lady,level).filter(({joint,dye})=>
