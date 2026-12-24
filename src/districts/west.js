@@ -206,6 +206,7 @@ import {norhamNorth} from './north/norhamNorth.js'
 import {norhamSouth} from './north/norhamSouth.js'
 import {magdalenLandscape} from './east/magdalenLandscape.js'
 import {holywellDistrict} from './east/stCross.js'
+import {oriel} from '../colleges/oriel.js'
 import {mansfield} from '../colleges/mansfield.js'
 import {manchester} from '../colleges/manchester.js'
 import {somerville} from '../colleges/somerville.js'
@@ -994,6 +995,7 @@ export function* westSteps(s){
   keble(lots);yield
   holywellDistrict(lots);yield
   yield* magdalenLandscape(lots)
+  oriel(lots);yield
   mansfield();yield
   manchester(lots);yield
   somerville(lots);yield

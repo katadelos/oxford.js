@@ -43,6 +43,8 @@ export const highSouthViews=[
   ['University College',715.23,235.61,122,1.7,17],
   ['University College gateway',730,236,179,1.7,24],
   ['University College quad',731.28,278.39,355,1.7,13],
+  ['University College hall and chapel',729.8,255.25,180,1.7,13],
+  ['University College Radcliffe Quad',775.5,278,323,1.7,14],
   ['Logic Lane',789.42,253.8,185,1.68,8],
   ['Frank Cooper’s shop',842.28,247.88,214,1.7,14],
   ['Shops opposite Examination Schools',874,255,318,1.68,14],

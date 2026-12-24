@@ -1,3 +1,4 @@
+import {allSoulsEast,gardenBoundary} from '../../colleges/allSoulsEast.js'
 import {stPeter} from '../../colleges/stPeterEast.js'
 import {layFlag} from '../../survey/streetProfile.js'
 import {facade,facingDepth} from '../../core/facade.js'
@@ -113,13 +114,10 @@ function yard(ground,x,z,bearing,w,d){
 
 // West of Queen's. The Warden's 1876–7 refacing has six first-floor
 // windows. The garden gate separates No. 32 from the bookshop at 33.
-function allSoulsEast(ground){
+function eastGardens(ground){
   wardensLodgings()
-  range(721.8,205.69,713.59,163.11,6.59,7.14,2.37,10)
-  range(716.22,167.38,686.4,172.53,7.46,7.12,2.41,8)
-  range(692.07,183.17,714.95,178.69,6.01,7.4,1.97,6)
-  range(693.19,166.24,699.19,165.33,5.37,4.63,1.49,2,1)
-  range(700.57,149.47,704.14,165.93,7.65,7.79,2.49,4)
+  allSoulsEast()
+  range(...gardenBoundary.from,...gardenBoundary.to,gardenBoundary.depth,7.14,2.37,10)
   range(719.61,153.92,721.11,132.02,5.93,7.43,1.58,5)
   range(703.06,132.02,708.87,132.08,9.41,5.91,1.84,2)
   range(704.44,139.86,714.25,139.95,4.66,5.24,1.98,2)
@@ -248,7 +246,7 @@ function footways(ground){
 export function highNorth(ground){
   footways(ground)
   queensCollege(ground)
-  allSoulsEast(ground)
+  eastGardens(ground)
   stEdmund(ground)
   eastHigh()
 }

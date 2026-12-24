@@ -1,3 +1,4 @@
+import {hertfordWest} from '../../colleges/hertfordWest.js'
 import {prepareGlass} from './maryGlass.js'
 import {passageLamp} from './marysPassage.js'
 import {flags,lamp} from '../central/pavement.js'
@@ -43,7 +44,13 @@ export const radcliffeViews=[
   ['St Mary’s tower',605.9,215.9,344,32.45,-9.5],
   ['Radcliffe Square',619.1,187.7,309,1.68,19.8],
   ['Brasenose Lane',541,143.17,82,1.7,9],
-  ['All Souls',619.55,157.22,75,1.7,14],
+  ['All Souls',612.91,170.75,28,1.7,16],
+  ['All Souls Great Quad',629.58,153.73,75,1.7,17],
+  ['All Souls Cloister',657.13,147.95,255,1.7,10],
+  ['All Souls Codrington',654.01,165.18,345,1.7,12],
+  ['All Souls Chapel',642.15,131.75,164,1.7,10],
+  ['All Souls Front Quad',650.94,194.55,166,1.7,10],
+  ['All Souls High Gate',661.51,251.6,347,1.7,16],
   ['Old Schools',578.45,145.4,346,1.7,12],
   ['Schools passage',571.53,117.4,346,1.7,2],
   ...schoolsWalkViews,
@@ -56,7 +63,9 @@ export const radcliffeViews=[
   ['Bridge of Sighs',591.8,39.65,92,1.7,13.5],
   ['Hertford Bridge east',625,41.8,264,1.7,11],
   ['Hertford Old Quad',621,67,150,1.7,12],
-  ['Hertford Chapel',623,76,142,1.7,21],
+  ['Hertford Chapel',627.8,76,151,1.7,19],
+  ['Hertford Hall',630,83,292,1.7,17],
+  ['Hertford North Range',627,89,349,1.7,9],
   ['Hertford New Quad',594.3,10.1,145,1.7,20],
   ['Smith Gate',569.8,31.5,78,1.7,19],
   ['Hertford from above',552,55,78,60,-41],
@@ -192,6 +201,7 @@ function walks(s){
 export function* radcliffe(s){
   radcliffeBroad(s);yield
   radcliffeHertford(s);yield
+  hertfordWest(s);yield
   hertfordNorth(s);yield
   hertfordBridge();yield
   oldSchools();yield

@@ -40,6 +40,32 @@ plots(BROAD+"broadSankey", "broadSankey", "broad-street", "26 27", "broadTurl tu
 plots(BROAD+"blackwells", "blackwells", "broad-street", "48-49 50-51 52", "kettellHall exeterBroad")
 plots(BROAD+"kettellHall", "kettellHall", "broad-street", "53 54 54-wing", "blackwells trinityCottages broadGate exeterBroad")
 plots(BROAD+"balliolCabStand", "balliolCabStand", "broad-street", "balliol-cab-stand", "balliol broadEast")
+plots("colleges/orielGate", "orielGate", "oriel", "west-north gate west-south", "orielCourts")
+plots("colleges/orielHall", "orielHall", "oriel", "hall chapel", "orielCourts orielService")
+plots("colleges/orielLibrary", "orielLibrary", "oriel", "second-west second-east library", "orielCourts orielService")
+plots("colleges/orielCourts", "orielCourts", "oriel", "south north staircase", "orielGate orielHall orielLibrary")
+plots("colleges/orielService", "orielService", "oriel",
+      "kitchen scullery lane lodge garden yard buttery wing", "orielHall orielLibrary")
+plots("colleges/universityHigh", "universityHigh", "university-college",
+      "great-west great-gate great-east radcliffe-west radcliffe-gate radcliffe-east",
+      "universityCourts universityWest universityHall", ground=True)
+plots("colleges/universityWest", "universityWest", "university-college",
+      "shelley link library service memorial stair", "universityHigh universityCourts universityHall", ground=True)
+plots("colleges/universityHall", "universityHall", "university-college",
+      "hall chapel hall-porch hall-link", "universityCourts universityHigh universityWest", ground=True)
+plots("colleges/universityCourts", "universityCourts", "university-college",
+      "west-return great-return east-return annexe garden",
+      "universityHigh universityHall universityWest", ground=True)
+plots("colleges/mansfieldTower", "mansfieldTower", "mansfield", "tower",
+      "mansfieldNorth mansfieldChapel mansfieldLibrary", ground=True)
+plots("colleges/mansfieldNorth", "mansfieldNorth", "mansfield", "west east",
+      "mansfieldTower mansfieldChapel mansfieldLibrary", ground=True)
+plots("colleges/mansfieldChapel", "mansfieldChapel", "mansfield", "chapel",
+      "mansfieldNorth mansfieldTower", ground=True)
+plots("colleges/mansfieldLibrary", "mansfieldLibrary", "mansfield", "library lodgings",
+      "mansfieldNorth mansfieldTower", ground=True)
+plots("colleges/mansfieldGrounds", "mansfieldGrounds", "mansfield", "lodge yard shed",
+      "mansfieldChapel", ground=True)
 plots("colleges/balliol", "balliol", "balliol",
       "waterhouse/west-range waterhouse/east-range waterhouse/east-wing waterhouse/gate-tower "
       "old-hall butterfield/chapel waterhouse/dining-hall", "balliolCabStand broadCoxeter broadEast")
@@ -93,7 +119,26 @@ plots("university/ruskin", "delegacy", "high-street", "74-76", "examinationSchoo
 plots("districts/radcliffe/radcliffeMary", "radcliffeMary", "st-mary",
       "nave chancel south-aisle north-aisle adam-de-brome congregation-house court-west vestry south-porch tower "
       "square-west square-east catte west-wall passage high-west high-centre high-east square-gate high-gate east-gate")
+plots("colleges/hertfordBridge", "hertfordBridge", "hertford", "bridge",
+      "hertfordWest hertfordNorth radcliffeHertford", ground=True)
+plots("colleges/hertfordNorth", "hertfordNorth", "hertford", "new-lane new-broad new-east",
+      "hertfordBridge hertfordWest radcliffeHertford", ground=True)
+plots("colleges/hertfordWest", "hertfordWest", "hertford", "catte-corner catte-gate catte-south",
+      "hertfordBridge hertfordNorth radcliffeHertford", ground=True)
+plots("colleges/radcliffeHertford", "radcliffeHertford", "hertford", "jackson-lane jackson-court old-hall hart-hall cottage library chapel",
+      "hertfordWest hertfordNorth hertfordBridge", ground=True)
+plots("colleges/allSoulsTowers", "allSoulsTowers", "all-souls", "towers",
+      "allSoulsChapel allSoulsFront allSoulsScreen allSoulsEast wardensLodgings", ground=True)
+plots("colleges/allSoulsChapel", "allSoulsChapel", "all-souls", "chapel codrington",
+      "allSoulsTowers allSoulsFront allSoulsScreen allSoulsEast wardensLodgings", ground=True)
+plots("colleges/allSoulsFront", "allSoulsFront", "all-souls", "high-gate high-west high-east catte east-range",
+      "allSoulsTowers allSoulsChapel allSoulsScreen allSoulsEast wardensLodgings", ground=True)
+plots("colleges/allSoulsScreen", "allSoulsScreen", "all-souls", "screen",
+      "allSoulsTowers allSoulsChapel allSoulsFront allSoulsEast wardensLodgings", ground=True)
+plots("colleges/allSoulsEast", "allSoulsEast", "all-souls", "hall-return kitchen garden-east garden-north garden-south garden-lodge garden-return",
+      "allSoulsTowers allSoulsChapel allSoulsFront allSoulsScreen wardensLodgings", ground=True)
 UNITS = {unit[1]: unit for unit in PLOTS.values()}
+UNITS["wardensLodgings"] = ("districts/central/highNorthFronts", "wardensLodgings")
 UNITS["examinationSchools"] = ("university/highSouthSchools", "examinationSchools", "ground")
 
 

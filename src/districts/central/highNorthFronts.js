@@ -18,7 +18,7 @@ const ash='#bfad8d',stone='#d6c5a5',trim='#e1d6bd',old='#a9977a',brick='#965f48'
 const oak='#553929',dark='#342e27',pane='#39474d',gilt='#d5b577',red='#71362d',green='#294439'
 const ink='#283337',blue='#284856',brown='#704530',plaster='#d6c9b4'
 const render=tint=>material('render',tint),ashlar=tint=>material('ashlar',tint)
-const slate=material('slate',roof),tile=material('slate','#76624f')
+const slate=material('slate',roof),tile=material('tile','#76624f')
 const glass=material('glass',pane),sill=ashlar(stone),joinery=material('paint',trim)
 const masonry=material('brick',brick)
 const sash={kind:'sash',lights:2,rows:2,trim:joinery,sill,glass}

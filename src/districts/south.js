@@ -1,6 +1,6 @@
 import {cherwellDeck} from './east/magdalenLandscape.js'
 import {pembroke} from '../colleges/pembroke.js'
-import {oriel} from '../colleges/oriel.js'
+import {orielFloor} from '../survey/orielPorch.js'
 import {merton} from '../colleges/merton.js'
 import {barges} from '../water/barges.js'
 import * as T from 'three'
@@ -49,8 +49,11 @@ export const southPlaces=[
   view('Latin Chapel',539,488,145,17),
   view('Cloister',523,544,121,6),
   view('Corpus Christi',607.5,412.2,154,16),
-  view('Oriel College',607,386.87,87,13),
-  view('Oriel Square',574,392,79,16),
+  view('Oriel College',605.5,387.28,92,13),
+  view('Oriel Square',578.5,390.7,79,18),
+  view('Oriel gatehouse',628.2,386.52,272,13),
+  view('Oriel Second Quad',618.3,331.6,181,11),
+  view('Oriel chapel',662.5,402.7,322,27),
   view('Oriel Library',617.8,357,358,10),
   view('Oriel from above',553,449,40,-35,77),
   view('Merton Chapel',739.7,405.2,256,16),
@@ -84,6 +87,7 @@ const builder=workshop(group),deck=workshop(bridge)
 export const southBlocks=builder.blocks
 function crossing(x,z){return z>=922&&z<=996&&Math.abs(x-432-.086*(z-900))<5.85}
 export function walkingHeight(a,b,h){
+  if(a>630&&a<636&&b>383&&b<390)return orielFloor(a,b)??h
   if(a>400&&a<528&&b>445&&b<559)return h+tomHeight(a,b)
   return crossing(a,b)?deckLevel:h
 }
@@ -103,7 +107,6 @@ export function* southSteps(scene){
   tom(builder);yield
   meadowBuilding(builder);yield
   cathedral(builder);yield
-  oriel(builder);yield
   merton(builder);yield
   meadow(builder);yield
   builder.blocks.push(...deck.blocks)

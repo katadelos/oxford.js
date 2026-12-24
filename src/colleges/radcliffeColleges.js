@@ -1,3 +1,7 @@
+import {allSoulsChapel} from './allSoulsChapel.js'
+import {allSoulsScreen} from './allSoulsScreen.js'
+import {allSoulsTowers} from './allSoulsTowers.js'
+import {allSoulsFront} from './allSoulsFront.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {face,run as frontage} from '../architecture/range.js'
@@ -6,19 +10,18 @@ import {highBrasenose} from '../districts/central/highBrasenose.js'
 import {bed,surround} from '../landscape/cover.js'
 import {marysEntry} from '../districts/radcliffe/marysPassage.js'
 import {site} from '../core/site.js'
-import {world,angle} from '../survey/southRoads.js'
 
 // Exterior wall lines on the NLS 25-inch sheet. Each range runs left to right
 // as seen from the street or court, with the building behind it at negative z.
 // Ridge and parapet levels estimated from the EA 1 m DSM minus DTM. Slender
 // pinnacles, oriel projections and the carving are proportioned from views.
 const ash='#bfa986',trim='#d1bf9d',light='#dfcead',warm='#c9ad82',grey='#ae9e83'
-const pane='#3d484c',oak='#513524',lead='#686665',iron='#332f29',gold='#b48a42'
+const pane='#3d484c',oak='#513524',lead='#686665',gold='#b48a42'
 const both=[-1,1],pi=Math.PI
-const ashlar=material('ashlar',ash),cover=material('slate',lead)
+const ashlar=material('ashlar',ash),cover=material('lead',lead)
 function highRange(id){
   return {id,period:1901,wall:ashlar,
-    source:'OS 25-inch. Oxford History, The High, 24–31 before 1908 and All Souls College. EA DSM.',
+    source:'OS 25-inch. Oxford History, The High, 24–31 before 1908. EA DSM.',
     inferred:'Oriel sections, lead divisions, carved ornament and rear lights.'}
 }
 function highGate(id,s,depth,eaves,radius,spring,rise){
@@ -333,262 +336,10 @@ function newQuad(ground){
   court(542.98,230.79,21.13,39.15,-.19)
 }
 
-function towers(){
-  const s=run(663.66,118.22,677.59,168.66)
-  shell(s,7.76,12.86,1.48)
-  const c=25.5
-  // Hawksmoor's pavilions. The EA returns at the octagonal lanterns reach
-  // 31.2 m. The arms between the paired upper lights are simplified relief.
-  for(const k of both){
-    const x=c+k*5.91
-    s.box(x,10.14,-.28,5.23,21.92,8.49,trim)
-    s.block(x,1.96,5.23,4.12)
-    for(const t of both){
-      const u=x+t*2.07
-      for(const [y,h,w] of [[2.16,5.39,.89],[7.84,6.25,.71],[13.81,5.94,.58]]){
-        s.box(u,y,4.15,w,h,.73,ash)
-        s.gable(u,y+h/2,4.14,.74,.53,w,trim,pi/2)
-      }
-      pointed(s,x+t*.91,11.76,.65,15.63,1,3.99)
-      lightwell(s,x+t*.95,18.92,.5,1.61,1,3.99)
-      s.box(u,21.78,3.5,.86,1.75,.91,trim)
-      pinnacle(s,u,22.47,3.52,.41,2.89)
-      pinnacle(s,u,21.36,-2.33,.44,3.76)
-    }
-    for(const y of [.48,4.27,10.97,16.87,20.51,21.17]){
-      s.box(x,y,-.24,5.44,.18,8.66,grey)
-      s.box(x,y+.16,-.24,5.59,.17,8.81,light)
-    }
-    for(let j=-5;j<=5;j++)s.box(x+j*.472,20.32,4.08,.27,.42,.39,trim,0,pi/4)
-    for(const y of [.4,4.99,8.1])pointed(s,x,y,1.44,y+(y<1?3.36:2.33),1,3.99)
-    s.box(x,1.56,4.18,1.42,2.34,.15,oak)
-    s.ball(x,18.93,4.16,.47,.74,.23,k===1?'#745347':'#526070')
-    s.box(x,18.99,4.41,.19,1.21,.1,light,0,k*.54)
-    for(let j=-3;j<=3;j++)s.box(x+j*.37,21.94,3.68,.11,.78,.19,trim)
-    s.box(x,22.32,3.69,2.91,.14,.29,light)
-    for(const [y,h,r] of [[21.22,5.19,1.82],[26.41,2.48,1.31]]){
-      s.cyl(x,y+h/2,1.71,r,r,h,trim,8,0,0,pi/8)
-      s.cyl(x,y+h,1.71,r+.14,r+.14,.23,light,8,0,0,pi/8)
-      for(let j=0;j<8;j++){
-        const a=j*pi/4,u=x+Math.sin(a)*r*.934,z=1.71+Math.cos(a)*r*.934
-        s.box(u,y+h*.5,z,r*.31,h*.71,.1,pane,a)
-        s.box(u,y+h*.5,z,r*.04,h*.76,.16,light,a)
-        const X=x+Math.sin(a+pi/8)*r,Z=1.71+Math.cos(a+pi/8)*r
-        s.box(X,y+h*.5,Z,.19,h,.19,trim,a)
-        if(j%2===0)pinnacle(s,X,y+h-.21,Z,.224,1.92)
-      }
-    }
-  }
-  s.box(c,14.32,-2.86,6.79,3.74,7.24,trim)
-  for(const y of [4.19,10.46,13.69,15.43,16.24])
-    s.box(c,y,.72,6.79,.21,.32,light)
-  for(let j=-1;j<=1;j++)
-    for(const y of [.71,6.79,10.92])pointed(s,c+j*1.92,y,1.41,y+(y<1?3.96:2.69),1,.78)
-  for(let j=-5;j<=5;j++)s.box(c+j*.53,15.93,.89,.22,.59,.15,grey)
-  pinnacle(s,c,16.32,.68,.58,4.5)
-  // Return wings, six windows and seven spires to either side.
-  for(const k of both){
-    const m=c+k*8.48,w=k>0?s.w-m:m
-    battlements(s,m+k*w/2,-.15,w,12.96,13)
-    for(let j=0;j<6;j++){
-      const x=m+k*w*(j+.5)/6
-      for(let y of [.98,4.85,8.33])pointed(s,x,y,1.29,y+2.42,1)
-      const u=m+k*w*(j+1)/6
-      s.box(u,6.71,.22,.47,13.78,.6,trim)
-      pinnacle(s,u,13.41,.22,.31,3.91)
-    }
-  }
-}
-
-// Catte Street side of the great quadrangle. The closed iron gate is open
-// to the eye. The covered walk inside the screen continues past each pier.
-function screen(){
-  const s=run(614.77,137.62,625.68,177.72),x=20.16
-  const half=3.27,d=4.52
-  for(const [a,b] of [[0,x-half],[x+half,s.w]]){
-    const w=b-a,u=(a+b)/2
-    s.box(u,2.56,-.28,w,6.98,.63,ash)
-    s.block(u,-.28,w,.63)
-    s.box(u,5.78,-2.24,w,.34,4.76,lead)
-    for(const y of [.57,4.84,6.17])s.box(u,y,.057,w,.151,.34,trim)
-    for(let j=0;j<=4;j++){
-      const v=a+w*j/4
-      s.box(v,2.66,.034,.27,4.25,.22,grey)
-      s.box(v,2.19,-d,.63,5.58,.67,trim)
-      s.obstacle(v,-d,.63,.65)
-      s.box(v,4.71,-d,.86,.33,.84,light)
-      if(j!==4){
-        const R=w/8
-        for(let k=0;k<10;k++){
-          const t=k*pi/10,T=t+pi/10
-          s.beam(v+R+R*Math.cos(t),4.02+1.54*Math.sin(t),-d,
-            v+R+R*Math.cos(T),4.02+1.54*Math.sin(T),-d,.33,trim)
-        }
-      }
-    }
-    battlements(s,u,-.11,w,5.85,14)
-    battlements(s,u,-d,w,5.75,14)
-  }
-  passage(s,x,2*half,d,7.61,1.43,3.78,1.43)
-  for(const z of [0,-d]){
-    for(const y of [6.63,7.56])s.box(x,y,z,6.74,.24,.62,trim)
-    for(const k of both){
-      const u=x+k*2.65
-      s.box(x+k*2.39,3.71,z,1.96,.24,.62,trim)
-      s.box(u,3.5,z,.96,8.22,.92,trim)
-      s.box(u,9.06,z,.75,2.96,.75,ash)
-      s.gable(u,10.42,z,.88,.54,.86,light,pi/2)
-      s.box(u,11.25,z,.51,1.38,.51,trim)
-      s.box(u,11.82,z,.66,.18,.66,grey)
-      s.cyl(u,12.3,z,0,.37,.89,lead,4,0,0,pi/4)
-    }
-    for(let j=-4;j<=4;j++)s.box(x+j*.34,5.95-.03*j*j,z,.24,1.08+.054*j*j,.24,trim)
-  }
-  s.cyl(x,8.68,-d/2,2.26,2.26,2.34,trim,8,0,0,pi/8)
-  for(let j=0;j<8;j++){
-    const a=j*pi/4,u=x+Math.sin(a)*2.11,z=-d/2+Math.cos(a)*2.11
-    s.box(u,9.02,z,.79,.88,.13,grey,a)
-    s.box(u,9.02,z,.57,.62,.17,iron,a)
-    s.box(u,9.52,z,1.03,.13,.29,light,a)
-  }
-  const cup=[[9.73,2.51],[10.13,2.35],[10.6,2.26],[11.1,1.86],[11.85,.66],[12.4,.44],[12.58,.69],[12.86,.26]]
-  for(let i=1;i<cup.length;i++){
-    const [y,r]=cup[i-1],[Y,R]=cup[i]
-    s.cyl(x,(y+Y)/2,-d/2,R,r,Y-y,lead,8,0,0,pi/8)
-  }
-  s.ball(x,13.29,-d/2,.26,.49,.26,grey)
-  s.obstacle(x,-.5,2.84,.16)
-  for(let j=-8;j<=8;j++){
-    const u=x+j*.162,h=3.68+Math.sqrt(1.39**2-(u-x)**2)
-    s.box(u,h/2-.09,-.5,j%4===0?.056:.032,h+.18,.076,iron)
-    s.cyl(u,h-.14,-.5,0,.089,.27,gold,5)
-    if(j%2===0)for(const y of [1.04,2.93,3.88]){
-      for(const k of both)s.box(u,y,-.5,.041,.35,.052,gold,0,k*.69)
-      s.ball(u,y,-.5,.075,.076,.068,gold)
-    }
-  }
-  for(const y of [.28,1.31,2.48,3.65])s.box(x,y,-.5,2.89,.082,.094,iron)
-  s.ball(x,4.26,-.52,.29,.36,.083,gold)
-}
-
-function collegeEnd(s,chapel){
-  // The Codrington end is nearly level. The chapel has a raised central
-  // gable between the lower outside bays, and a stair turret on the north.
-  const {w,box}=s,m=w/2
-  shell(s,8.93,12.61,1.34)
-  for(const y of [.55,1.12,4.08,12.42])box(m,y,.06,w,.21,.33,trim)
-  for(const k of both){
-    const u=m+k*(m-3.38)
-    pointed(s,u,4.51,chapel?2.51:2.94,10.72,chapel?3:1)
-    for(const x of [m+k*(m-.43),m+k*4.12]){
-      box(x,7.74,.17,.57,9.55,.59,trim)
-      for(const y of [4.12,8.61,12.88])box(x,y,.27,.74,.19,.87,light)
-      pinnacle(s,x,12.71,.26,.44,4.21)
-    }
-    battlements(s,u,-.03,m-3.91,12.58,5)
-  }
-  pointed(s,m,4.58,chapel?5.28:4.52,chapel?12.27:11.72,chapel?7:3)
-  if(chapel){
-    s.gable(m,12.5,-4.48,9.32,2.78,8.23,ash,pi/2)
-    for(const k of both){
-      s.beam(m+k*4.15,12.97,.22,m,15.58,.22,.32,light)
-      for(let i=0;i<4;i++)box(m+k*(i+.46),15.6-i*.63,.16,.69,.62,.33,trim,0,-k*.56)
-    }
-    pinnacle(s,m,15.42,.12,.35,2.99)
-    s.cyl(1.11,13.32,-.13,.94,.94,4.89,ash,8)
-    s.cyl(1.11,17.03,-.13,.03,1.19,2.76,trim,8)
-    box(1.11,14.44,.78,.14,.92,.091,pane)
-  }else battlements(s,m,0,8.29,12.58,7)
-}
-function northQuad(ground){
-  collegeEnd(run(606.8,117.24,613.75,137.95),false)
-  collegeEnd(run(624.48,177.55,629.18,198.98),true)
-  screen()
-  towers()
-  // The eleven high windows of the Codrington library, sundial and door.
-  const lib=run(621.37,130.94,664.01,118.04)
-  shell(lib,12.45,12.56,1.58)
-  battlements(lib,lib.w/2,-.09,lib.w,12.32,24)
-  for(let i=0;i<=11;i++){
-    const x=i*lib.w/11
-    lib.box(x,6.08,.18,.52,13.41,.57,trim)
-    for(let y of [1.06,4.18,7.53,10.88])lib.box(x,y,.29,.71,.17,.91,light)
-    pinnacle(lib,x,12.42,.21,.35,4.23)
-    if(i<11){
-      const u=x+lib.w/22
-      pointed(lib,u,4.67,2.85,11.27,1)
-      for(let j=-2;j<=2;j++)lib.box(u+j*.47,7.51,.18,.034,5.58,.041,'#756f62')
-    }
-  }
-  const m=lib.w/2
-  pointed(lib,m,.21,2.31,4.16,1)
-  lib.box(m,1.68,.23,2.25,3.12,.18,oak)
-  lib.cyl(m,13.21,.45,1.81,1.81,.57,grey,36,0,pi/2)
-  lib.cyl(m,13.21,.75,1.47,1.47,.063,light,36,0,pi/2)
-  for(let j=-6;j<=6;j++)lib.beam(m,14.27,.8,m+1.31*Math.sin(j*.38),13.21-1.31*Math.cos(j*.38),.8,.031,gold)
-  lib.beam(m,14.27,.79,m,13.39,1.55,.08,iron)
-  const chapel=run(677.87,168.63,635.43,181.12)
-  shell(chapel,10.36,12.69,2.02,grey)
-  battlements(chapel,chapel.w/2,-.15,chapel.w,12.62,24)
-  for(let i=0;i<10;i++){
-    const x=chapel.w*(i+.5)/10
-    pointed(chapel,x,4.16,2.66,11.76,3)
-    chapel.box(x-2.06,6.62,.24,.47,12.92,.77,trim)
-    pinnacle(chapel,x-2.06,12.75,.24,.31,3.7)
-  }
-  // A broad grass oval with the corners left clear of the cloister walk.
-  const [x,z]=world(648.72,149.32)
-  ground.box(x,.021,z,44,.08,51,'#b7a585',.052)
-  ground.cyl(x,.077,z,21.03,21.03,.074,'#788446',52)
-}
-
-function southQuad(ground){
-  const catte=run(629.21,198.76,642.89,236.47)
-  shell(catte,6.53,8.61,2.91,grey)
-  for(let i=0;i<11;i++){
-    const x=catte.w*(i+.5)/11
-    for(const side of both){
-      const z=side===1?0:-6.53
-      lightwell(catte,x,2.13,1.32,1.63,2,z,side)
-      lightwell(catte,x,6.14,1.72,2.01,2,z,side)
-      for(const y of [.67,4.25,8.48])if(i===0)catte.box(catte.w/2,y,z,catte.w,.21,.37,trim)
-    }
-    dormer(catte,x,8.51,2.68,1.45)
-    if(i%2===0)catte.box(x,11.57,-3.21,.82,2.71,1.17,grey)
-  }
-  rooms(run(674.68,218.79,664.86,182.21),8.59,8.85,2.99,10)
-  const high=run(642.89,236.46,690.57,225.95)
-  const x=14.76,r=3.33,depth=8.28
-  const gate=face(high,x,0)
-  gate.w=2*r
-  const tower=highGate('all-souls/high-gate',gate,depth,15.46,1.57,2.96,1.12)
-  battlements(high,x,0,6.8,15.47,6)
-  for(const k of both){
-    high.box(x+k*3.03,7.41,.19,.62,16.42,.83,trim)
-    pinnacle(high,x+k*3.03,15.72,.19,.29,1.97)
-    pointed(high,x+k*1.51,5.49,1.15,8.78,1)
-    high.box(x+k*1.51,6.71,.32,.56,2.14,.49,trim)
-    high.ball(x+k*1.51,8.01,.37,.28,.35,.29,light)
-    high.box(x+k*1.51,5.38,.31,1.41,.31,.89,light)
-  }
-  stoneLight(tower.front,'upper',0,12.16,2.77,2.54,4)
-  for(const [a,b,A,B,n] of [[642.89,236.46,654.05,234,3],[660.51,232.58,690.57,225.95,8]]){
-    const {front,rear}=streetRange({...highRange('all-souls/high-'+(n===3?'west':'east')),
-      from:[a,b],to:[A,B],depth,eaves:9.22,roof:{kind:'pitched',rise:3.42,cover}})
-    for(let i=0;i<n;i++){
-      const u=(i+.5-n/2)*front.w/n
-      for(const f of [front,rear]){
-        stoneLight(f,'lower-'+i,u,2.32,1.51,1.62,2,0)
-        stoneLight(f,'upper-'+i,u,6.46,1.65,1.91,2)
-      }
-      if(i%2===1)dormer(front,u,9.11,2.71,1.57)
-    }
-    for(const y of [.66,4.19,9.06])front.box(0,y,.09,front.w,.21,.39,trim)
-  }
-  court(653.97,205.12,22.64,36.33,-.281)
-}
 export function radcliffeColleges(ground){
   brasenose(ground)
-  northQuad(ground)
-  southQuad(ground)
+  allSoulsChapel()
+  allSoulsScreen()
+  allSoulsTowers(ground)
+  allSoulsFront(ground)
 }
