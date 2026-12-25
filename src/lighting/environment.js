@@ -288,7 +288,7 @@ export function environment(scene,renderer,city){
     select.onchange=change
     return select
   }
-  const time=control('time',times,'Night'),weather=control('weather',skies,'Snow')
+  const time=control('time',times,'Morning'),weather=control('weather',skies,'Snow')
   const lights=document.getElementById('aurora')
   lights.onchange=()=>{
     if(lights.checked)time.value='Night'
