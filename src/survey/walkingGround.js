@@ -47,6 +47,7 @@ import {headingtonDeck} from '../districts/east/headington.js'
 import {cherwellDeck} from '../districts/east/magdalenLandscape.js'
 import {southDeck} from './grandpontSurvey.js'
 import {motteLevel} from '../districts/west/motte.js'
+import {castleMillFloor} from '../districts/west/castleMillMargins.js'
 import {canalDeck} from '../water/navigation.js'
 import {inValleyWater} from '../water/valley.js'
 import {parksBridgeHeight} from '../university/universityParks.js'
@@ -161,6 +162,10 @@ export function walkingLevel(pavement){
         ??marketDeck(a,b)??duckRoadDeck(a,b)??stationDeck(a,b)??duckMillDeck(a,b)??witneyDeck(a,b)??blenheimSteps(a,b)
         ??blenheimDeck(a,b)??troutDeck(a,b)??wolvercotDeck(a,b)??crossingDeck(a,b)??kidlingtonStationDeck(a,b)??thruppDeck(a,b)
       if(deck!==null)return deck
+    }
+    if(a> -270&&a< -45&&b>60&&b<496){
+      const mill=castleMillFloor(a,b)
+      if(mill!==null)return mill
     }
     if(b<=222){
       const canal=canalDeck(a,b)??lockDeck(a,b)??canalBanksDeck(a,b)??northCanalDeck(a,b)

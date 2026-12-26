@@ -1,3 +1,4 @@
+import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
 import {narrowboat,moor,boatman} from './narrowboat.js'
 import {thruppLevel} from '../survey/thruppCanal.js'
 import {upperCanal} from '../survey/godstow.js'
@@ -13,9 +14,6 @@ import {tree} from '../landscape/trees.js'
 // parapets and road crowns are inferred from the adjacent EA levels.
 const bridges=[
   [-594,-819,-.16,16,6.1,-2.68,12],
-  // Hythe Bridge Street crosses Castle Mill Stream and the Oxford
-  // Canal in succession. The short island carries the same roadway.
-  [-160,153.7,.196,44,14.6,-4.21,12],
   [-103,206,.84,16,11,-4.08,10],
   [...lockBridge,.675,4.6,1.66,-4.04,2.7]
 ].map(([x,z,yaw,w,d,y,ramp])=>({x,z,yaw,w,d,y,ramp,c:Math.cos(yaw),t:Math.sin(yaw),ends:[]}))
@@ -24,6 +22,7 @@ const bridges=[
 const steps={x:-583.8,z:-814.25,y:-3.23,drop:2.73,length:8.4}
 export function canalDeck(a,b){
   if(a< -616||a> -86||b< -829||b>222)return null
+  if(b>139&&b<169&&a> -196&&a< -124)return castleMillDeck(a,b)
   for(const {x,z,c,t,w,d,y,ramp,ends} of bridges){
     const u=(a-x)*c-(b-z)*t,v=(a-x)*t+(b-z)*c
     if(Math.abs(v)>d/2||Math.abs(u)>w/2+ramp)continue
@@ -72,8 +71,7 @@ export function navigation(s){
   }
   for(const {x,z,yaw,w,d,y,ramp,ends} of bridges){
     const base=s.level(x,z),f=placed(base,x,z,yaw,y-base.height)
-    const masonry=x===-103||x===-160
-    if(x===-160)f.box(0,-1.9,0,6,3.48,d,stone)
+    const masonry=x===-103
     f.box(0,-.135,0,w,.27,d,'#95866e')
     for(const k of [-1,1]){
       const u=k*(w/2+ramp)

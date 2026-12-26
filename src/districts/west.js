@@ -284,7 +284,8 @@ import {queen} from './central/queen.js'
 import {castle} from './west/castle.js'
 import {thomas} from './west/thomas.js'
 import {millQuarter} from './west/countyHall.js'
-import {wharf,fisherRow,parkEnd} from './west/mill.js'
+import {fisherRow} from './west/castleMill.js'
+import {wharf,parkEnd} from './west/mill.js'
 
 const blocks=[]
 export {blocks as yardBlocks}

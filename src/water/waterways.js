@@ -10,7 +10,8 @@ import {nearestBank,reaches,worcesterLake,lakeLevel,hinkseyLake,hinkseyLevel,coo
   minsterPond,minsterPondLevel,ducklingtonPond,ducklingtonPondLevel} from './valley.js'
 import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
-import {radii} from './stream.js'
+import {radii,water} from '../districts/west/castleMillPlan.js'
+import {race,mouths} from '../districts/west/castleMillRace.js'
 import * as T from 'three'
 import {garden,basins,gardenBank,cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
 import {gradeTerrainSteps,terrain,townTerrain,terrainShader} from '../landscape/terrain.js'
@@ -280,7 +281,24 @@ export function river(scene,air){
   const margins=channelMargins(scene,reachesV2)
   for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
-  ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
+  ribbon(streamLine,(_,i)=>radii[i],()=>water)
+  // A second wetted opening beside St George's Tower. Its west seam
+  // coincides with the bends of the main Castle Mill Stream ribbon.
+  const spill=[],bankside=[]
+  for(const [x,z,u,v,h] of race){
+    const i=spill.length/3,[a,b]=world(x,z),[c,d]=world(u,v)
+    spill.push(a,h,b,c,h,d)
+    if(i)bankside.push(i-2,i-1,i,i,i-1,i+1)
+  }
+  for(const triangle of mouths){
+    const i=spill.length/3
+    for(const [x,z] of triangle){
+      const [a,b]=world(x,z)
+      spill.push(a,water,b)
+    }
+    bankside.push(i,i+1,i+2)
+  }
+  surface(spill,bankside)
   for(const [outline,y,islands=[]] of [[blenheimLake,12.88],[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],
     [coolingPond,pondLevel],[minsterPond,minsterPondLevel],[ducklingtonPond,ducklingtonPondLevel],
     ...parkLakes.map(({bank,level,islands})=>[bank,level,islands])]){

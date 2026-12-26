@@ -8,32 +8,7 @@ import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry,material} from '../../architecture/materials.js'
 import {face,sash,pitch,stack} from '../../architecture/range.js'
-// Castle Mill was still working in 1897. Its lost elevations are inferred.
 const stone='#b6a589',trim='#decbab',iron='#353633',slate='#514f50',brick='#96563e',glass='#324042'
-function range(s,x,z,w,d,h,col,side,bays){
-  const {box}=s
-  masonry(s,x,h/2-.5,z,w,h+1,d,col,0,col===stone?'rubble':'brick')
-  s.block(x,z,w,d)
-  const front=z+side*d/2,rise=d*.27
-  for(const k of [-1,1]){
-    s.gable(x+k*(w/2-.1),h,z,.2,rise,d,col)
-    box(x,h+rise/2,z+k*d/4,w+.42,.25,d*.59,slate,0,0,k*.495)
-  }
-  box(x,h,front,w+.12,.26,.53,trim)
-  for(let i=0;i<bays;i++){
-    const u=x+w*((i+.5)/bays-.5)
-    if(x===-463&&side===-1&&Math.abs(u-x)<2)continue
-    if(z< -35&&(w>=15?Math.abs(u-x)<w*.24:i===0))continue
-    for(let y=h-1.8;y>1;y-=3.2){
-      box(u,y,front,1.44,1.95,.19,trim)
-      box(u,y,front+side*.11,1.21,1.74,.09,glass)
-      box(u,y,front+side*.18,.06,1.76,.07,stone)
-      box(u,y+.18,front+side*.18,1.23,.065,.07,stone)
-      for(const v of [-.44,.56])box(u,y+v,front+side*.18,1.2,.043,.066,stone)
-      box(u,y-.93,front+side*.15,1.65,.13,.38,trim)
-    }
-  }
-}
 // Coordinates in a frontage frame, +v into the plot.
 function frontage(s,x,z,bearing){
   const c=Math.cos(bearing),t=Math.sin(bearing)
@@ -57,82 +32,6 @@ function frontage(s,x,z,bearing){
     s.gable(X,y,Z,w,h,d,col,angle-bearing)
   }
   return {builder:s,bearing,point,box,body,cylinder,prism}
-}
-export function fisherRow(){
-  range(site(-494,60,-129,336,-.48),-494,60,12,20,8.2,brick,1,3)
-  range(site(-494,95,-115,362,-.43),-494,95,12,13,6.9,stone,-1,3)
-  // Quaking Bridge crosses the stream on the mill's upstream side.
-  const s=site(-463,103,-85,356,-.447)
-  const {box,block,cyl}=s
-  // Hoist above the loading doors, wheel and race against the waterside wall.
-  for(const k of [-1,1])range(s,-463,103+k*5.75,13,11.48,12.5,'#af8366',k,4)
-  for(const k of [-1,1]){
-    const x=-463+k*6.5
-    for(const z of [112,109,106,100,97,94]){
-      for(const y of [2.5,5.7,8.9,11.3]){
-        if(y<5&&z<106&&z>94)continue
-        box(x,y,z,.19,1.68,1.21,stone)
-        box(x+k*.12,y,z,.11,1.48,1.03,glass)
-        box(x+k*.19,y,z,.06,1.5,.054,iron)
-        for(const q of [-.29,.29])box(x+k*.19,y+q,z,.06,.054,1.05,trim)
-        box(x+k*.08,y-.82,z,.39,.14,1.44,trim)
-      }
-    }
-    for(const z of [114,103,92])cyl(x+k*.22,6.2,z,.095,.095,12.4,iron)
-  }
-  for(const z of [104.1,95.9]){
-    box(-472,1,z,.48,2,.48,'#594638')
-    box(-472,1.94,z,.57,.17,.57,iron)
-  }
-  box(-472,1.22,100,.44,.42,8.53,'#574535')
-  for(let i=0;i<8;i++){
-    const x=-468+(i%4)*.82,z=90-Math.floor(i/4)*.8
-    cyl(x,.51,z,.36,.38,1,'#8e6846',12)
-    for(const y of [.18,.8])cyl(x,y,z,.39,.39,.071,iron,12)
-  }
-  block(-466.8,89.6,3.4,1.65)
-  box(-463,4,91.16,3.3,8,.38,'#4b3326')
-  for(let i=-6;i<=6;i++)box(-463+i*.24,4,90.94,.207,7.96,.09,'#675043')
-  for(const h of [.5,3.7,4.2,7.45])box(-463,h,90.86,3.3,.11,.09,iron)
-  box(-463,10,90,2.97,3.2,3.9,'#72523d')
-  box(-463,11.7,90,3.32,.22,4.3,slate)
-  box(-463,10.2,87.42,.31,.33,2.36,iron)
-  cyl(-463,8.2,86.4,.034,.034,4,iron)
-  for(let i=0;i<24;i++){
-    const a=i*Math.PI/12
-    box(-471,1.1+3*Math.cos(a),100+3*Math.sin(a),2.4,.32,.74,'#5b4431',0,0,a)
-    if(i%3===0)box(-471,1.1,100,.27,6,.24,iron,0,0,a)
-  }
-  cyl(-471,1.1,100,.44,.44,4,iron,16,Math.PI/2)
-  // Hoist weatherboarding, leaded hood, sheaves, rope and diagonal struts.
-  for(let j=0;j<17;j++){
-    const y=8.53+j*.18
-    box(-463,y,88.02,3.07,.161,.09,j%3?'#71543d':'#795d47')
-    for(const k of [-1,1])box(-463+k*1.49,y,90,.12,.16,3.91,'#664b38')
-  }
-  for(const k of [-1,1]){
-    const x=-463+1.31*k
-    s.beam(x,6.27,90.74,x,8.47,88.22,.2,'#4f3928')
-    box(x,10,87.93,.18,3.19,.17,'#44372d')
-    box(-463+.71*k,10.05,87.91,1.22,2.48,.12,'#362821')
-    for(let j=-2;j<3;j++)box(-463+.71*k+j*.23,10.05,87.82,.21,2.37,.09,'#57402f')
-    for(const h of [9.05,10.91])box(-463+.71*k,h,87.76,1.16,.11,.12,iron)
-    for(let i=0;i<24;i++){
-      const a=i*Math.PI/12
-      box(-471+k*1.19,1.1+2.7*Math.cos(a),100+2.7*Math.sin(a),.15,.23,.74,iron,0,0,a)
-    }
-    for(const z of [108.75,97.25]){
-      for(let j=0;j<14;j++)box(-463+k*6.48,12.59+.22*j,z,.34,.22,11.6-.81*j,stone)
-      box(-463+k*6.66,13.46,z,.16,1.47,1.5,iron)
-      for(let j=0;j<6;j++)box(-463+k*6.78,12.92+.21*j,z,.12,.09,1.46,'#897b67')
-    }
-    box(-463+k*6.51,1,103,.25,1.98,23,'#97795d')
-    for(let j=0;j<9;j++)box(-463+k*6.56,6.26,114-j*2.74,.31,12.5,.34,'#946349')
-  }
-  cyl(-463,10.18,86.46,.28,.28,.26,'#6b543b',14,Math.PI/2)
-  cyl(-463,6.19,86.4,.18,.18,.22,'#79573a',10,Math.PI/2)
-  s.beam(-463,6.11,86.4,-462.93,5.87,86.4,.07,iron)
-  s.beam(-462.93,5.87,86.4,-462.78,5.98,86.4,.07,iron)
 }
 // 1910 valuation plate POX0081074 and the earlier OS in Curthoys p.162.
 // Keep the island before the garage redevelopments. Stations in metres
