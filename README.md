@@ -32,7 +32,7 @@ The hosted desktop viewer selects compiled relief by projected error. The closes
 
 Edit the root `index.html` and its source modules. The build uses esbuild to bundle each viewer as one ES module. The hosted viewer fetches the compressed module, terrain, ground cover and walking survey in parallel. Plot outlines load when a map or a visiting aircraft needs them. OS sheets load when you open the OS map. The standalone file embeds its module, graded terrain, images and music. The viewer keeps the overview and up to two nearby insets while the map is open. Git ignores `dist/`.
 
-The hosted viewer loads prebuilt streets around the starting viewpoint, including Oxford, Witney and the outlying towns. Mobile and desktop use separate geometry budgets. Buildings, hedgerows, paving, planting, lighting and collision data are prepared during the build. A background worker unpacks nearby tiles. Selecting a destination keeps its streets loaded through landing. Distant tiles are released and can be fetched again on the return journey.
+The hosted viewer loads prebuilt streets around the starting viewpoint, including Oxford, Witney and the outlying towns. Buildings, hedgerows, paving, planting, lighting and collision data are prepared during the build. A background worker unpacks nearby tiles. Selecting a destination keeps its streets loaded through landing. Distant tiles are released and can be fetched again on the return journey.
 
 Each build puts the viewer bundle, terrain and street tiles in a matching `world-…` directory. Serve the entire contents of `dist/pages/` together. To keep open tabs working across builds, retain their world directories while those tabs are in use.
 
@@ -225,7 +225,7 @@ Use relative module imports for project code and `three` for Three.js. The packe
 
 ### Measured frontages
 
-The [modelling guide](MODELLING.md) covers period evidence, builder selection, construction details, common visual faults and mobile cost checks.
+The [modelling guide](MODELLING.md) covers period evidence, builder selection, construction details and common visual faults.
 
 `./oxford inspect --place balliol-college` lists nearby building IDs. An ID selects the same range across edits. Its description includes source notes, dimensions, elevations, openings and fittings. Use the elevation and part IDs to frame a detail. Comparison views use the same camera on both revisions.
 
@@ -264,7 +264,6 @@ Choose the scope that answers the question. `work open` reads the last local sur
 ./oxford sheet exeter/broad/west --part room-2-0 --views front,oblique --touch --session stone
 ./oxford sheet turl-street/17-19 --context --views elevation,left,right --session corner
 ./oxford develop high-street/22 --session bassett
-./oxford cost --building high-street/22 --session bassett --touch
 ./oxford develop --session bassett --stop
 ```
 
@@ -272,9 +271,7 @@ Choose the scope that answers the question. `work open` reads the last local sur
 
 Use the same session, target, size, profile and views on both sides of an edit. `--compare previous` reuses cameras from the last successful pass. Read `completed` for the private sheet, `changedViews` and `boardChanged` for review, and `reused` for tile cache hits. `-o /tmp/review.png` exports a copy. Sessions have independent history and share immutable tiles. Use `--full` for camera and contribution details. `totalMs` reports workshop elapsed time, including queueing. Measure shell wall time for complete command comparisons.
 
-The workshop reports advisory component budgets. `subpixel25m` counts triangles smaller than a pixel when viewed face-on at 25 m with a 1080-pixel-high view and a 60° vertical field of view. `area25m` sums that projected surface area before occlusion. `bufferBytes` counts each referenced geometry once per component plus its selected instance attributes. Shared buffers can appear in more than one component. These measures flag candidates for inspection and do not predict frame time.
-
-Sheets include geometry costs. `cost --building` measures the complete model without drawing and reports envelope `review`, construction `issues` and changes on that profile. Shared draws depend on the selected group. The component cost separates its supporting wall where possible. Check the assembled survey for party walls, routes and collision. Use `./oxford render --place "Exeter on the Broad" --touch --cost "Exeter on the Broad"` to share a city load for a render and named camera cost. The cost uses its own named pose at the requested viewport size. See [the editing workflow](AGENTS.md#choose-the-smallest-useful-check) for the relevant integration checks.
+Check the assembled survey for party walls, routes and collision. See [the editing workflow](AGENTS.md#choose-the-smallest-useful-check) for the relevant integration checks.
 
 ### Area checks
 
@@ -296,7 +293,6 @@ For a shared dated plan, register a private **north-up, diagonally hatched** OS 
 ./oxford work claim green --district gloucester-green --scan /tmp/green-1900-crop.png \
   --scan-bounds -67.3 27.54 123.78 153.07 --note "1900 OS, Worcester Street, fig. 10"
 ./oxford iterate --claim green --fit --limit 3
-./oxford cost --claim green --building george/st-george --touch
 ./oxford audit --claim green --streets -o /tmp/green-check.png
 ./oxford work release green
 ```
@@ -326,16 +322,6 @@ Use survey metres to centre a stationary observer. Each run starts fresh at midd
 
 Reuse the session to keep the city loaded across movement edits. `update` lists reloaded modules or reports a cached or full scene. `timing` separates loading, population and simulation in milliseconds. `walkingMs` is the portion spent advancing the local crowd and negotiating with vehicles. The default step is 0.1 seconds. Check close encounters with a shorter step such as `--step .05`.
 
-### Estimate scene cost
-
-```sh
-./oxford cost carfax lloyds-bank market-parade --touch --compare HEAD --limit 3
-```
-
-`cost` reuses the local scene and runs orbit, visibility, detail and batching at each named camera without drawing a frame. It defaults to desktop High at 1152 × 700. Use `--touch` for mobile Performance or `--size W H` to change the viewport. Comparisons use the current camera locations on both revisions. Baseline counts are cached by local commit, camera pose, viewport and device setting. Editing the estimator invalidates these counts.
-
-Each view ranks geometry by estimated colour calls and triangles. `single` counts calls with one instance. `largest` shows heavy individual batches, with `sampleAt` giving a representative grid position where available. Batches can span several buildings. These CPU estimates omit moving actors, shadow passes, final transparency merging and post-processing. Measure frame time on the target device.
-
 ## Street View references
 
 `./oxford streetview` looks up a present-day Google panorama through the internal Street View endpoints used by Earth Pro. It needs network access. No API key or running Earth installation is required. The protocol is undocumented and may change.
@@ -347,7 +333,7 @@ Each view ranks geometry by estimated colour calls and triangles. `single` count
 ./oxford streetview --pano eTzmsp8xLbZ-De_QBZOW0Q --panorama --zoom 2 -o /tmp/queen-street.jpg
 ```
 
-For an authored frontage, `./oxford streetview --building exeter/broad/west --part room-2-0 --views frontage,left,right,upper,roof,detail -o /tmp/exeter.png` shares source tiles across related frames. Keep the returned batch manifest and [save a selection](research_material/README.md#private-references) for reuse. `./oxford render --match exeter/broad/west:frontage --touch` uses a selection named `frontage` with a saved camera. Repeat `--match` to compare several cameras in one pass. Each photograph retains its aspect ratio at the requested width. The named cost viewport uses the tallest frame. Verify actual panorama positions and the estimated camera height before attributing a mismatch to the model.
+For an authored frontage, `./oxford streetview --building exeter/broad/west --part room-2-0 --views frontage,left,right,upper,roof,detail -o /tmp/exeter.png` shares source tiles across related frames. Keep the returned batch manifest and [save a selection](research_material/README.md#private-references) for reuse. `./oxford render --match exeter/broad/west:frontage --touch` uses a selection named `frontage` with a saved camera. Repeat `--match` to compare several cameras in one pass. Each photograph retains its aspect ratio at the requested width. Verify actual panorama positions and the estimated camera height before attributing a mismatch to the model.
 
 Without `-o` the command requests metadata only. Check `date`, `latlon` and `distance_m` before using a view. Google chooses a panorama within `--radius` (50 m by default) and nearby streets can have newer coverage. `--pano` selects a specific result. IDs can change. The JSON includes a Google Maps link, attribution, native orientation (heading, tilt, roll in degrees) and the available image sizes by zoom level starting at zero.
 

@@ -4,7 +4,7 @@ The test is whether someone could recognise the building from a period photograp
 
 - **New building** — [Field checklist](#field-checklist) · [Evidence](#read-the-site) · [Choose the builder](#choose-the-builder) · [Set out the building](#set-out-the-building)
 - **Repair** — [Diagnose the visible fault](#diagnose-the-visible-fault) · [Read junction findings](#read-junction-findings) · [Review the result](#review-the-result)
-- **Detailed work** — [Tracery](#pointed-arches-and-tracery) · [Glazing clearance](#keep-structure-out-of-the-glass) · [Shopfronts](#bays-doors-and-shopfronts) · [Join the assemblies](#join-the-assemblies) · [Construction reference](#construction-reference) · [Mobile cost](#control-mobile-cost)
+- **Detailed work** — [Tracery](#pointed-arches-and-tracery) · [Glazing clearance](#keep-structure-out-of-the-glass) · [Shopfronts](#bays-doors-and-shopfronts) · [Join the assemblies](#join-the-assemblies) · [Construction reference](#construction-reference)
 - **Blenheim examples** — [Orders](#set-out-a-classical-order) · [Corners](#carry-a-profile-around-a-corner) · [Sculpture](#pose-figures-and-place-attributes) · [Roofs](#fit-the-roof-inside-the-parapet) · [Stairs](#build-a-walkable-monumental-stair) · [Workshop commands](#check-a-blenheim-junction)
 
 ## Field checklist
@@ -14,11 +14,11 @@ For an existing plot, start with `./oxford work open exeter/broad/west`, substit
 Work through these in order. Fix the first failed check before adding smaller details.
 
 1. **Identify the site.** Establish the street side, neighbours, historic number, date and visible route through the plot. Find the owning module and existing building ID. [Resolve conflicting evidence](#read-the-site).
-2. **Name the features that identify this frontage.** Pick two or three things you can point to in a source, such as an unequal pair of gables, a passage under the left bay and a shop that spans two houses. These are the first things to preserve in a refit.
+2. **Name the features that identify this frontage.** Start with landmarks you can point to in a source, such as an unequal pair of gables, a passage under the left bay and a shop that spans two houses. Then follow the less conspicuous lines between them. Where does a string course rise, turn a corner or stop?
 3. **Measure the outline and the empty spaces.** Mark party walls, eaves, ridges, setbacks and passages. Count openings on each floor separately. Locate the door before dividing the shop windows. Check the whole street silhouette and [resolve conflicts on the block](#check-the-block-before-detailing).
-4. **Build one difficult section first.** Take a [baseline](#review-the-result). Use the [shared builders](#choose-the-builder). Take one bay from pavement to roof, including a corner or return. Inspect it front-on, obliquely and from underneath. Repair the defect before repeating the part.
+4. **Build one difficult section first.** Take a [baseline](#review-the-result). Use the [shared builders](#choose-the-builder). Take one bay from pavement to ridge, including a corner or return. Compare it with the bay that differs most. For an oriel, [trace the supporting profile](#bays-doors-and-shopfronts) from below before repeating its lights. Inspect it front-on, obliquely and from underneath. Repair the defect before repeating the part.
 5. **Complete the range.** Follow the source for differences between plots, rear wings, exposed ends, roof junctions and entrances. Preserve documented repetition. Random shifts, tints and ornaments cannot establish a building's identity.
-6. **Check the assembled block.** Use the [review loop](#review-the-result). Check the neighbouring frontage and the mobile view. Correct visible gaps, blocked paths and avoidable costs before calling the model finished.
+6. **Check the assembled block.** Use the [review loop](#review-the-result). Check the neighbouring frontage and the mobile view. Read the photograph back against the model, floor by floor, including the roof. Correct omissions, visible gaps and blocked paths.
 
 For a narrow refit, preserve the working parts. A window repair may only need steps 1, 4 and 6. Keep the existing survey frame, IDs, occupants and routes unless evidence calls for a change.
 
@@ -122,7 +122,7 @@ For a carved panel with distinctive cuts, use [stoneTrace](src/architecture/ston
 
 Use the same production function and mounting dimensions in the [component workshop](README.md#building-workshop). Register the address and variants in [oxcomponents.json](tools/oxcomponents.json) and supply the host through [oxcomponents.js](tools/oxcomponents.js). Use the front path for cusps, widths and small openings. The section measures the actual mesh at the marked height. Inspect an oblique for self-shadow, depth and open edges. The path export is centred on the aperture, so subtract its X and Y from elevation coordinates when comparing points.
 
-Inspect this five-light example. Count the lights and the large and small roundels in the elevation. In the close-up, follow the outside moulding through the apex and check where every branch lands. Use the same checks on a touch view after simplifying geometry.
+Inspect this five-light example. Count the lights and the large and small roundels in the elevation. In the close-up, follow the outside moulding through the apex and check where every branch lands. Repeat the comparison on a touch view.
 
 ```sh
 ./oxford sheet balliol/butterfield/chapel --elevation east --part east-window \
@@ -343,7 +343,7 @@ monumentalStair(f, plan, {id:'court', stone, trim,
 
 ### Read junction findings
 
-Run `sheet` for the affected assembly or `cost --building` for a numeric check. In `issues`, find `kind: "junction"`. Read `building`, `elevation` when available, `reason` and `count`. For a repeated measured fault, `mm` records the worst discrepancy, `at` its survey position and `level` its height. Some findings have no measured distance.
+Run `sheet` for the affected assembly. In `issues`, find `kind: "junction"`. Read `building`, `elevation` when available, `reason` and `count`. For a repeated measured fault, `mm` records the worst discrepancy, `at` its survey position and `level` its height. Some findings have no measured distance.
 
 | Finding from the [workshop](tools/oxjoints.js) | First thing to check |
 | --- | --- |
@@ -433,17 +433,17 @@ course(f,stone,[[-1,2,-.24],[-1,2,0],[1,2,0],[1,2,-.24]],lip.points)
 ./oxford component architecture/vault --variant pendant --views reflected,below,construction
 ./oxford component architecture/relief --variant plaster --views soffit-raking,below
 ./oxford component architecture/deep-opening --variant tracery --views front,rear,section
-./oxford component christ-church/library-order --variant capital --views neutral,oblique,vertical --assembled-cost --touch
+./oxford component christ-church/library-order --variant capital --views neutral,oblique,vertical --touch
 ./oxford sheet christ-church/library --views elevation,distant --touch
 ```
 
 Change `--cut-y` in metres above the host datum for horizontal cuts and `--cut-x` from the component centre for vertical cuts. Repeat at the shaft, neck and abacus. Construction, radial and reflected drawings export SVG and JSON with the original spatial coordinates. Compare those guides with sections through the finished mesh. The distant view keeps the framing and applies the 800 m visibility and shape choices. Close details can disappear entirely.
 
-Use [repeatRelief](src/architecture/nearby.js) for repeated moulding geometry with one pattern per distance band. The [Christ Church Library](src/colleges/houseCourts.js) shares its order across eight placements with a reduced distant profile. Measure isolated and assembled costs separately. Only registered site components have a host for `--assembled-cost`.
+Use [repeatRelief](src/architecture/nearby.js) for repeated moulding geometry with one pattern per distance band. The [Christ Church Library](src/colleges/houseCourts.js) shares its order across eight placements with a reduced distant profile.
 
 ## Review the result
 
-Take a baseline **before editing**. Keep the same ID, elevation, part, views, size, profile and session for the next pass. Give each agent a distinct session. A component sheet includes the geometry count and issues. For example, inspect one sash before and after a change, check the variants together, then check the same aperture within the assembled range.
+Take a baseline **before editing**. Keep the same ID, elevation, part, views, size, profile and session for the next pass. Give each agent a distinct session. For example, inspect one sash before and after a change, check the variants together, then check the same aperture within the assembled range.
 
 ```sh
 ./oxford component exeter/chamber-window --session stone --touch
@@ -454,26 +454,27 @@ Take a baseline **before editing**. Keep the same ID, elevation, part, views, si
 
 ### Check a Blenheim junction
 
-Choose the smallest command that includes both sides of the joint. The component isolates the pediment and its figures. The building sheet includes the portico and its neighbours on the north face. The cost commands check the assembled palace or the separate east gate.
+Choose the smallest command that includes both sides of the joint. The component isolates the pediment and its figures. The building sheet includes the portico and its neighbours on the north face.
 
 ```sh
 ./oxford component blenheim/portico --variant pediment --views front,oblique,below --touch --session crest
 ./oxford sheet blenheim/palace --elevation north --views elevation,left,roof --touch --session court
-./oxford cost --building blenheim/palace --touch --session court
-./oxford cost --building blenheim/courts-east-gate --touch --session clock
 ```
 
 For the Great Hall gable above the portico use `--variant gable`. For the two orders use `--variant north` and `--variant south`. Repeat the same component or sheet command with `--compare previous` after editing. Read `issues` and inspect the changed views. A clean isolated pediment cannot tell you whether the cornice reaches the next wall.
 
 ### Check the assembled building
 
-For a detail without a recipe, start with the focused building sheet. Use `--part` to move the camera while retaining the host assembly. Use `cost --building ID` for numeric envelope review. Add `--context` for a change to a join. On layout edits use `iterate` on fixed bounds. Run the assembled camera costs once the group is ready.
+For a detail without a recipe, start with the focused building sheet. Use `--part` to move the camera while retaining the host assembly. Add `--context` for a change to a join. On layout edits use `iterate` on fixed bounds.
 
-For new sites, start with [survey and inspection](AGENTS.md#survey-and-iterate-with-the-agent-cli). The [workshop](tools/oxdevelop.js) covers registered builders. For a site outside it, use [city rendering](README.md#measured-frontages) and named camera costs. For a shared street, follow [the plot assignment rules](AGENTS.md#assign-and-build-complete-plots) and use the same reference and bounds throughout. Run [the area check](README.md#area-checks) once across the joined work. A footprint score cannot detect a window fault.
+For new sites, start with [survey and inspection](AGENTS.md#survey-and-iterate-with-the-agent-cli). The [workshop](tools/oxdevelop.js) covers registered builders. For a site outside it, use [city rendering](README.md#measured-frontages). For a shared street, follow [the plot assignment rules](AGENTS.md#assign-and-build-complete-plots) and use the same reference and bounds throughout. Run [the area check](README.md#area-checks) once across the joined work. A footprint score cannot detect a window fault.
 
 | View | Ask before moving on |
 | --- | --- |
 | Elevation beside the source | Do roof breaks, solid piers, sill levels, light counts and asymmetries match? Can you account for every entrance? |
+| Window head beside a close photograph | Trace each opening through the stone, including the spaces between the main lights. Which cusps frame glass, which are blind, and where do the branches meet the mullions? Compare the narrow and wide versions before repeating either. |
+| Across adjacent bays | Follow one course from end to end in the photograph and then in the model. At [Balliol](src/colleges/balliolOriels.js), the same moulding stays level over single lights, rises over selected pairs and returns around the oriel cheeks. |
+| Looking up from the pavement | Trace the shadow under the cornice, the junction of dormer and roof slope, and the outline of the ridge. What is visible between the gables? |
 | Left, right and directly underneath | Can you see wall thickness and returns? Are there bright seams, missing soffits, floating signs or trim crossing glass? |
 | Entrance and night | Does the step meet the paving? Does the door clear its case? Does lit glass leak beyond the frame or through the wall? |
 | Roof and context | Is a chimney buried, a roof cut off, a neighbour covered, or a side wall exposed without a finish? |
@@ -492,23 +493,14 @@ Use the [scene checks](AGENTS.md#check-and-package-scene-changes) for the finish
 | The street looks complete but the back is blank | Identify what faces a yard, another wall or a public view. Check the whole rear elevation and the upper wall above a lower neighbour. Give service doors a destination. Keep blind walls where justified. |
 | A tool reports no wall candidates | Check the measured range count and the footprint area outside V2. Inspect older geometry and inset wings separately. Check upper levels even where a shared wall hides the ground floor. |
 
-### Control mobile cost
-
-1. **Find the cause.** Compare `calls`, `triangles` and `single` per camera. Inspect `extraCalls` and `extraTriangles` at the worst view. A street-wide improvement can hide a regression at the door. Building `sharedCalls` may be counted by several buildings. Never sum them across plots.
-2. **Remove hidden work first.** Check for the old facade behind a replacement, duplicate glass, buried sides of mouldings and overlapping roof cores. Preserve surfaces visible through entrances, from above or after a door opens. Keep the collision footprint even when an unseen face goes.
-3. **Share repeated work.** Reuse window shapes, pane grids and material roles. For custom opaque relief, [`mouldings(f)`](src/architecture/nearby.js) batches nearby sweeps. Avoid unique materials, ranges and meshes per bar, tile or dentil. Keep the main silhouette when simplifying small bevels at distance.
-4. **Repeat the comparison.** Recheck the worst view and a neighbour on touch and desktop. Report any remaining increase and its visible benefit. [Scene cost](README.md#estimate-scene-cost) estimates static submissions. Only device timings support a frame-rate claim.
-
-The city compiler [compares relief geometry](tools/relief.js) before assigning shared assets. It checks colours, normals, index order and building boundaries under translation and horizontal rotation. Keep intentional repeats in `repeatRelief` for shared draws. Dictionary reuse saves stored geometry while preserving independent placements. Distance levels protect open borders and selected silhouette extrema. Check narrow openings and finials at the change of level.
-
 ## Example assignments
 
 **Area work.** Give every plot owner the same claim name and date. The area owner shares the registered crop and the before measurements. Assign a named person to each junction, shared roof or road that crosses the boundary.
 
-> Take the Blue Pig island in `greenFront.js`, including its court and the Gloucester Street returns. Use the `green` claim for 1900. Check the PH footprint in fig. 10 and Honey's description in Oxford Drinker 129, p. 24. Preserve the two west doors, dormer and stained-glass pig. Trace the opening between the pub and cottages before building the upper floors. Keep the route from (85, 69.6) to (89.6, 69.3) clear. If the street cuts the plot, send the conflict coordinates to the road owner. Check the first complete corner with `./oxford cost --claim green --building gloucester-green/blue-pig --touch --session island`. Return the changed IDs, your uncertain dimensions and the shared endpoints.
+> Take the Blue Pig island in `greenFront.js`, including its court and the Gloucester Street returns. Use the `green` claim for 1900. Check the PH footprint in fig. 10 and Honey's description in Oxford Drinker 129, p. 24. Preserve the two west doors, dormer and stained-glass pig. Trace the opening between the pub and cottages before building the upper floors. Keep the route from (85, 69.6) to (89.6, 69.3) clear. If the street cuts the plot, send the conflict coordinates to the road owner. Check the first complete corner with `./oxford sheet gloucester-green/blue-pig --context --touch --session island`. Return the changed IDs, your uncertain dimensions and the shared endpoints.
 
 **Single-building repair.** Limit the evidence and checks to the affected parts and their neighbours.
 
-> Refit the attic of `high-street/2-3` in `salterBank.js`. Check the 1909 model against the sources named there. Preserve the shopfronts, lower windows and street alignment. Resolve both fan window clashes and the breaks in the curved coping. Check the left and right openings close up, the roof from behind and the silhouette from Carfax. Compare touch costs with the starting revision. Leave unrelated work alone.
+> Refit the attic of `high-street/2-3` in `salterBank.js`. Check the 1909 model against the sources named there. Preserve the shopfronts, lower windows and street alignment. Resolve both fan window clashes and the breaks in the curved coping. Check the left and right openings close up, the roof from behind and the silhouette from Carfax. Leave unrelated work alone.
 
-In the handoff, identify the building and chosen date, which sources and views you actually examined, what changed, what remains inferred, and the largest per-view cost change. Flag unresolved defects or checks you could not perform. Keep temporary views outside the repository.
+In the handoff, identify the building and chosen date, which sources and views you actually examined, what changed and what remains inferred. Flag unresolved defects or checks you could not perform. Keep temporary views outside the repository.
