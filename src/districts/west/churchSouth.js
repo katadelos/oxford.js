@@ -1,219 +1,300 @@
-import * as T from 'three'
-import {masonry} from '../../architecture/materials.js'
-import {run,face,pitch,sash,opening,door,passage,stack,wall,slate,trim,oak,iron,brick,pi} from '../../architecture/range.js'
+import {churchPlots,apron} from './churchSouthPlots.js'
+import {retain} from '../../core/placement.js'
+import {facingDepth} from '../../core/facade.js'
+import {building} from '../../architecture/building.js'
+import {Color} from 'three'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
+import {gableFace} from '../../architecture/gable.js'
+import {hippedRange} from '../../architecture/hipped.js'
+import {run,face,groundLevel,iron,slate,stack,pitch,pi,sides,oak,stone} from '../../architecture/range.js'
+import {revolve} from '../../architecture/geometry/surfaces.js'
+import {downpipe} from '../../architecture/roofs/rainwater.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {entry,light,lintel,throughHouse,rain,paving,housing,source,plum,stock,green,umber,clay,lime,tile,ochre} from './churchSouthFabric.js'
 
-// OS 25-inch college plate, join through the courts at b=507. Compare
-// Hassall et al., Oxoniensia 49 (1984) fig. 62, first edition town plan.
-// July 1909. Except on the photographed stretch of Penson's Gardens,
-// heights, shop fittings, window divisions and colours are inferred.
-const buff='#b39163',soot='#68463a',red='#974f38',green='#384b42',tile='#754636'
-function range(a,b,A,B,d,h,c,r=d*.31,roof=slate){
-  const f=run(a,b,A,B)
-  masonry(f,0,h/2-.87,-d/2,f.w,h+1.74,d,c,0,'brick')
-  f.block(0,-d/2,f.w,d)
-  pitch(f,0,h,-d/2,f.w,d,r,roof,c)
-  return f
-}
-function shop(f,w,colour){
-  f.box(0,1.27,.052,w,2.65,.132,colour)
-  opening(face(f,0,.132),-.6,1.47,w-1.86,1.42,4,1,trim)
-  door(face(f,0,.14),w/2-.71,.9,2.24,colour)
-  f.box(0,2.61,.165,w,.39,.24,colour)
-  f.box(0,2.86,.155,w+.14,.12,.46,trim)
-  for(const k of [-1,1]){
-    f.box(k*(w/2-.11),1.19,.159,.19,2.49,.22,colour)
-    f.box(k*(w/2-.11),2.35,.206,.32,.14,.32,trim)
-  }
-}
-function homes(a,b,A,B,n,d,h,c,store=-1){
-  const f=range(a,b,A,B,d,h,c,d*.31,c===red?tile:slate)
-  const w=f.w/n
-  f.box(0,.19,.017,f.w,.38,.046,soot)
-  f.box(0,h-.11,.06,f.w,.17,.21,iron)
-  for(let i=0;i<n;i++){
-    const x=w*(i+.5)-f.w/2,p=face(f,x,0),back=face(f,x,-d,pi)
-    const k=i%2?1:-1
-    if(i===store)shop(p,w-.13,green)
-    else{
-      door(p,k*w*.244,.93,2.25,i%3?oak:green)
-      sash(p,-k*w*.19,1.46,Math.min(1.26,w*.29),1.34)
-      p.box(-k*w*.19,2.24,.046,Math.min(1.54,w*.29+.32),.178,.14,c===buff?brick:buff)
-    }
-    sash(p,-k*w*.17,4,1.04,1.27)
-    if(h>7)sash(p,-k*w*.17,6.53,1.04,1.16)
-    opening(back,0,3.95,.89,1.07,2,1)
-    door(back,.74,.84,2.03)
-    if(i%2===0){
-      p.cyl(-w/2+.12,h/2,.11,.055,.055,h,iron,7)
-      stack(p,w*.36,h+d*.27,-d/2,3,soot)
+// Looking north from the turn in Penson's Gardens, July 1909. Taunt
+// POX0109140 is a clearer print of Paine pl.XIV A. Follow the striped
+// blind out over the sill, then back down in front of the cellar grille.
+function shopBlind(f,x){
+  const cloth=mouldings(f),cream=new Color('#efe2c3'),stripe=new Color('#a28b72')
+  const folds=[[2.55,.081],[1.32,.112],[1.04,.272],[.65,.28]]
+  const n=12,w=1.24/n
+  for(let j=0;j<n;j++){
+    const u=x+w*(j-n/2)
+    for(let i=1;i<folds.length;i++){
+      const [a,b]=folds[i-1],[c,d]=folds[i]
+      for(const [l,r,col] of [[0,.76,cream],[.76,1,stripe]]){
+        const v=u+l*w,t=u+r*w,z=l?.013:0,Z=r===1?0:.013
+        cloth(col,[v,a,b+z],[v,c,d+z],[t,c,d+Z],[t,a,b+Z])
+      }
     }
   }
-  return f
-}
-function shed(a,b,A,B,d,h=2.72){
-  const f=range(a,b,A,B,d,h,soot,d*.26,tile)
-  door(f,1-f.w/2,.84,2.04)
-  if(f.w>3.4)opening(f,1,1.53,1,.84,3,1)
-}
-function churchStreet(){
-  const corner=homes(59,461.29,55.91,461,1,8,6.09,red)
-  opening(face(corner,corner.w/2,-3.8,pi/2),0,3.93,1.01,1.31)
-  homes(69.85,462.49,59.1,461.28,2,6.81,5.91,buff)
-  homes(79.62,463.91,69.96,462.5,3,6.8,5.53,brick)
-  homes(84.15,464.56,79.75,463.92,1,4.27,5.48,red,0)
-  shed(65.43,475.12,66.99,469.47,3.91)
-  shed(82.72,490.63,77.34,487.64,3.78)
-  homes(53.14,476.16,51.94,484.44,2,5.22,5.05,buff)
-  shed(57,485,64.76,486.27,4.71)
-  homes(48.87,499.3,60.17,501.16,2,8.39,5.67,brick)
-  homes(60.28,501.19,69.43,502.79,2,7.72,6.18,red)
-  homes(69.54,502.81,78.19,504.26,2,6.63,5.4,buff)
-  const turn=homes(78.3,504.28,88.08,504.96,2,10.41,5.78,brick)
-  const side=face(turn,turn.w/2,-5.18,pi/2)
-  for(const y of [1.58,4.16])for(const x of [-2.38,2.23])sash(side,x,y,1.07,1.27)
-  side.cyl(4.97,2.91,.09,.061,.061,5.82,iron,7)
-  for(const edge of [[59,491.49,60.43,485],[65,493.36,67.59,481.5],[70.24,496,73.59,484.9],[77,496.43,80,486],[83.84,493.9,88.94,494.97],[88.94,494.97,94.78,480.48],[94.78,480.48,96.37,467.33],[96.37,467.33,85.94,464.87]])wall(...edge,1.89,soot)
-
-  const head=homes(114.18,469.28,103.83,467.69,2,5.45,7.72,brick,1)
-  const flank=face(head,head.w/2,-2.63,pi/2)
-  for(const y of [1.51,4.14,6.73])sash(flank,0,y,1.2,1.49)
-  homes(125.05,470.87,114.28,469.36,2,5.08,6.12,red)
-  homes(134.81,472.02,125.15,470.92,2,5.31,5.54,buff)
-  homes(144.37,471.71,134.92,471.84,2,7.59,6.19,brick)
-  homes(154.91,471.39,144.51,471.6,2,8.28,7.62,red,1)
-  homes(170.09,471.11,155.02,471.39,3,8.31,5.68,buff)
-  homes(103.68,473.47,101.53,484.91,2,4.15,5.34,buff)
-  homes(101.43,485.09,97.06,499.74,3,8.02,5.41,brick)
-  shed(96.87,500,95.76,505.62,7.8)
-  homes(117.55,484.29,121.69,484.73,1,8.74,5.12,red)
-  homes(120.71,505.87,121.74,496.12,2,3.79,5.37,buff)
-  homes(121.75,496,123.03,486.38,2,3.79,5.37,buff)
-  homes(114.51,484.57,116.95,475.65,2,3.97,5.18,brick)
-  homes(130.02,488.62,128.12,497.93,2,10.82,5.04,red)
-  shed(140.31,494.3,145.18,495,8.21)
-  shed(145.44,494.99,149.55,495.46,5.87)
-  shed(149.79,494.43,164.77,495.81,4.19)
-  shed(109.62,494.33,115.68,495.41,2.62)
-  shed(109.3,502.91,113,503.64,4.9)
-  shed(109.64,487.53,115.48,488.42,3.22)
-  shed(64.84,478.21,69.73,480.32,1.78)
-  shed(68.91,475.04,71.21,470.79,3.93)
-  shed(130.19,505.97,143.35,505.96,4.74)
-  for(const edge of [[129.67,476.7,129.1,487],[134.42,477.09,133.29,488.72],[139.19,479.42,138.03,489.79],[153.61,480.12,153.27,490],[159.6,480.09,159.5,490],[104.21,504.11,112.71,505.32],[121.77,505.63,129.55,505.82]])wall(...edge,1.65,brick)
+  f.box(x,2.59,.073,1.36,.067,.124,iron)
+  f.part('striped-blind',{kind:'blind',x,y:1.6,z:.18,width:1.24,height:1.9})
 }
 
-// Paine, Oxoniensia 43 (1978), pp.212–13, PRN 6424, pl.XIV A
-// (OCL 2839, July 1909) looking N. Three floors, four houses, No 5 a
-// shop. The arch, stone plinth, paired downpipe and lamp, shutter and
-// flower box follow the photograph. Individual addresses and boundary
-// of the former British School are less clear than the grouped outline.
-function penson(){
-  const f=run(91.55,528.95,89.12,539.08)
-  const d=7.71,h=8.26
-  passage(f,d,h,.87,2.04,.82,'#86563f')
-  pitch(f,0,h,-d/2,f.w,d,2.19,slate,brick)
-  for(const k of [-1,1]){
-    f.box(k*3.13,.035,.025,4.05,.79,.091,trim)
-    f.box(k*3.31,.23,.088,.67,.26,.06,iron)
-    for(const y of [1.79,4.53,7.04]){
-      sash(f,k*2.49,y,1.17,1.49)
-      f.box(k*2.49,y+.89,.041,1.56,.22,.175,soot)
+// A square lantern on a tapered cast socket against the first sash.
+function lantern(f,x){
+  const z=1.01,y=groundLevel(f,x,z),metal=new Color(iron)
+  revolve(f,metal,[[-.04,.16],[.08,.16],[.11,.133],[.43,.123],[.53,.091],[.62,.074],
+    [.69,.085],[.73,.057],[2.87,.039],[2.92,.074],[2.99,.064],[3.09,.097]].map(([h,r])=>[h+y,r]),
+    {x,z,steps:10,range:380})
+  f.cyl(x,y+1.51,z,.036,.048,3.21,iron,8)
+  f.cyl(x,y+3.37,z,.225,.132,.48,{gas:'#f5d18b'},4,0,0,pi/4)
+  const cage=retain(f,'lantern')
+  for(const k of sides)for(const j of sides)
+    cage.beam(x+k*.097,y+3.115,z+j*.097,x+k*.167,y+3.62,z+j*.167,.024,iron)
+  cage.box(x,y+3.112,z,.235,.08,.235,iron)
+  cage.box(x,y+3.626,z,.389,.047,.389,iron)
+  f.cyl(x,y+3.725,z,.061,.269,.17,iron,4,0,0,pi/4)
+  cage.ball(x,y+3.86,z,.107,.154,.107,iron)
+  f.part('lantern',{kind:'lamp',x,y:y+1.96,z,width:.41,height:3.94})
+  f.obstacle(x,z,.23,.23)
+}
+
+// PRN 6424 gives four five-room houses. Nos.4 and 5 share a garden.
+// The ads belong to the near pair, not to a second shop by the school.
+// The exact party line, paint colours and rear joinery are inferred.
+function shopPair(){
+  const p=run(91.55,528.95,89.12,539.08),d=7.71,h=8.26
+  const {front:f,rear,end}=throughHouse(p,{id:'church-south/penson',depth:d,eaves:h,wall:stock,returnFace:true,
+    period:1909,source:housing,inferred:'Door positions, cellar vents, rear divisions, roof and colours',
+    roof:{rise:2.1,cover:slate}},0,1.74,2.04,.82)
+  for(const k of sides){
+    const x=k*2.49
+    for(const [i,y] of [1.72,4.51,7.02].entries()){
+      const ht=i===2?1.34:1.51
+      light(f,'sash-'+k+'-'+i,x,y,1.17,ht)
+      lintel(f,x,y+ht/2,1.17,stock)
+      light(rear,'yard-'+k+'-'+i,-x,y-.13,1.07,ht-.13)
     }
-    f.cyl(k*4.93,4.11,.14,.061,.061,8.24,iron,7)
-    stack(f,k*4.52,10.16,-3.9,3,soot)
+    entry(f,'entry-'+k,k*4.29,green,.91,k>0?'glazed':'panelled')
+    entry(rear,'scullery-'+k,-k*4.24,umber,.91,'boarded',0)
+    f.box(x,.32,.066,.67,.251,.046,iron)
+    for(let j=-2;j<=2;j++)f.box(x+j*.106,.32,.099,.022,.25,.024,'#61564d')
+    stack(p,k*4.42,10.13,-d/2,3,plum)
   }
-  f.box(2.5,1.74,.182,1.34,1.91,.082,'#bfad8f')
-  for(let i=0;i<6;i++)f.box(1.94+.22*i,1.74,.23,.018,1.91,.024,trim)
-  f.box(2.52,3.76,.269,1.48,.22,.42,green)
-  for(let i=0;i<8;i++)f.ball(1.91+i*.17,3.98,.28,.16,.18,.15,'#404a26')
-  f.box(.29,4.03,.063,1.51,1.21,.122,trim)
-  for(const y of [3.83,4.23])f.box(.29,y,.129,1.23,.09,.02,soot)
-  f.cyl(1.22,1.89,.13,.057,.057,3.78,iron,7)
-  f.beam(1.22,3.78,.13,.86,3.95,.13,.11,iron)
-  f.cyl(.86,6.04,.13,.057,.057,4.19,iron,7)
-  // Lantern just outside the first window.
-  f.cyl(-2.46,1.85,.45,.062,.08,3.7,iron,8)
-  f.cyl(-2.46,.34,.45,.11,.19,.94,iron,8)
-  f.cyl(-2.46,3.82,.45,.23,.14,.51,{gas:'#f3d495'},4)
-  f.cyl(-2.46,4.16,.45,.056,.29,.18,iron,4)
-  const rear=face(f,0,-d,pi)
-  for(const k of [-1,1]){
-    door(rear,1.97*k,1,2.24,green)
-    for(const y of [1.67,4.41,7.02])sash(rear,k*3.72,y,1.09,1.3)
+  f.course({y:.018,z:.013,height:.92,depth:.096,material:'#d7caaf'})
+  rain(f,h,-4.99)
+  rain(rear,h,4.93)
+  downpipe(f,{head:false,path:[[.19,h-.08,.13],[.19,3.47,.13],[1.02,3.32,.13],
+    [1.02,.21,.13],[1.02,.105,.29]],radius:.047})
+  shopBlind(f,2.49)
+  const box=retain(f,'flower-box')
+  f.part('flower-box',{kind:'planter',x:2.49,y:3.655,z:.2,width:1.49,height:.68})
+  box.box(2.49,3.65,.19,1.49,.218,.39,green)
+  for(const k of sides)box.beam(2.49+k*.46,3.33,.036,2.49+k*.46,3.56,.36,.054,iron)
+  for(let j=-4;j<=4;j++){
+    box.ball(2.49+j*.154,3.79+(j%2)*.046,.221,.203,.251,.259,j%2?'#536134':'#384528')
+    if(j%2)box.ball(2.49+j*.154,3.94,.249,.074,.091,.08,'#ba604a')
   }
-  const side=face(f,f.w/2,-3.75,pi/2)
-  door(side,-1.66,1.02,2.45,green)
-  for(const y of [1.7,4.52,7])sash(side,1.5,y,1.14,1.44)
-  const pair=homes(93.56,517.97,91.63,528.79,2,7.28,7.96,soot,0)
-  pair.box(0,.13,.061,pair.w,.42,.079,trim)
-  opening(face(pair,-pair.w/2,-3.61,-pi/2),0,4.22,1.14,1.23)
-  const wing=range(95.02,512.62,93.7,517.83,10.23,4.16,brick,1.46)
-  for(const x of [-1.17,1.17])opening(wing,x,2.31,1.14,2.42,3,3)
-  // The long blind brick return of Paradise Place ends in a hipped
-  // roof with a single tier of windows lighting the narrow back.
-  const back=run(79.42,537.61,85.1,515.67),w=back.w/2,D=6.37,H=8.09
-  masonry(back,0,H/2-.64,-D/2,2*w,H+1.28,D,soot,0,'brick')
-  back.block(0,-D/2,2*w,D)
-  for(const [y,depth] of [[.29,.13],[H-.34,.09],[H-.12,.19]])back.box(0,y,.054,2*w,.17,depth,brick)
-  for(const k of [-1,1]){
-    back.cyl(k*(w-.27),H/2,.131,.058,.058,H,iron,7)
-    for(const y of [1.34,4.53,7.47])back.cyl(k*(w-.27),y,.131,.087,.087,.09,iron,7)
+  const paper='#e8dabc',ink='#363739'
+  f.box(1.025,4.25,.024,1.29,1.04,.073,paper)
+  f.sign("COLMAN'S",1.025,4.46,.067,1.21,.457,paper,ink)
+  f.sign('STARCH',1.025,4.017,.067,1.21,.422,paper,ink)
+  f.box(2.49,3.143,.016,1.11,.604,.069,blueInk)
+  f.box(3.461,1.88,.016,.584,.43,.05,umber)
+  f.sign("RECKITT'S",2.49,3.284,.058,1.08,.29,blueInk,paper)
+  f.sign('BLUE',2.49,3.002,.058,1.08,.286,blueInk,paper)
+  f.sign('HOT TEA',3.461,1.981,.05,.566,.205,umber,paper)
+  f.sign('& COFFEE',3.461,1.782,.05,.566,.19,umber,paper)
+  entry(end,'side-entry',-1.66,green,1.02,'panelled',.31)
+  for(const y of [1.62,4.49,7.01])light(end,'return-'+y,1.31,y,1.14,1.4)
+  lantern(f,-2.49)
+  apron(f,1.06,1.11)
+  paving(88.92,533.68,98.31,535.93,1.68)
+  paving(98.31,535.93,103.39,535.12,1.49)
+}
+const blueInk='#424966'
+
+// No openings on the long east back. The one vertical file is on the
+// southern hip, seen above a board shed, left of centre in the photograph.
+function paradisePlace(){
+  const p=run(79.42,537.61,85.1,515.67),d=5.42,h=8.09
+  const {front,rear,left,right}=hippedRange({id:'church-south/paradise-place',period:1909,
+    source:housing+' '+source,wall:plum,depth:d,eaves:h,roof:{rise:1.49,cover:slate},cornice:'#57463b',
+    blindWalls:{front:'Unpierced back in POX0109140'},
+    inferred:'West entrances, north windows, chimneys beyond the near hip'},p)
+  rain(front,h,p.w/2-.18)
+  for(const y of [1.39,4.38,6.91]){
+    light(left,'end-'+y,-.47,y,1.35,1.38,'sash',2,4)
+    light(right,'north-'+y,.41,y,1.16,1.33)
   }
-  const pts=[[-w,H,0],[w,H,0],[w,H,-D],[-w,H,-D],[-w+3,H+1.49,-D/2],[w-3,H+1.49,-D/2]]
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(pts.flat(),3))
-  geo.setIndex([0,1,5,0,5,4,1,2,5,2,3,4,2,4,5,0,4,3])
-  const roof=new T.Mesh(geo.toNonIndexed(),new T.MeshLambertMaterial({color:slate,side:T.DoubleSide}))
-  roof.geometry.computeVertexNormals()
-  roof.castShadow=roof.receiveShadow=true
-  back.add(roof)
-  for(const k of [-1,1]){
-    const end=face(back,w*k,-D/2,k*pi/2)
-    for(const y of [1.6,4.36,6.88])sash(end,.41,y,1.28,1.3)
-    stack(back,k*(w-3.5),9.29,-D/2,4,brick)
+  for(const k of sides)stack(p,k*(p.w/2-3.48),9.31,-d/2,4,plum)
+  for(let j=-2;j<=2;j++){
+    const x=j*p.w/5
+    entry(rear,'door-'+j,x+1.09,green)
+    for(const y of [1.52,4.27,6.88])light(rear,'room-'+j+'-'+y,x-.83,y,1.04,1.22)
   }
-  const west=face(back,0,-D,pi)
-  for(let i=-2;i<=2;i++){
-    const p=face(west,4.42*i,0)
-    door(p,.99,.95,2.27)
-    for(const y of [1.58,4.36,6.88])sash(p,-.86,y,1.03,1.23)
-  }
-  shed(75.44,542.22,78.43,537.83,3.1)
-  // OS Smithy at the back of Paradise Square. The stack, shutters and
-  // roof vent are inferred. Leave the approach clear from Penson's.
-  const forge=run(68.96,543.54,70.34,538.15)
-  masonry(forge,0,1.04,-6.565,forge.w,4.9,13.13,soot,0,'brick')
-  forge.block(0,-6.565,forge.w,13.13)
-  pitch(face(forge,0,-6.565,pi/2),0,3.49,0,13.13,forge.w,1.56,tile,soot)
-  opening(forge,0,3.67,1.09,.71,3,1)
-  for(const k of [-1,1]){
-    forge.box(.51*k,1.29,.087,1,2.58,.17,oak)
-    for(const y of [.31,2.29])forge.box(.51*k,y,.19,.94,.093,.061,iron)
-    forge.beam(.9*k,.38,.21,.1*k,2.22,.21,.097,oak)
-  }
-  stack(forge,.71,5.17,-10.96,2,brick)
-  const flank=face(forge,forge.w/2,-6.53,pi/2)
-  for(const x of [-4.1,0,4.1])opening(flank,x,2.26,2.25,1.22,5,2)
-  forge.box(0,5.04,-6.46,1.34,.68,4.32,iron)
-  forge.box(0,5.44,-6.46,1.68,.16,4.78,slate)
-  for(const edge of [[57.85,513.33,77.61,517.94],[56.73,517.97,76.35,522.21],[55.41,522.62,74.96,527.06],[54.39,527.34,73.08,531.62],[54,532.61,72.55,536.63]])wall(...edge,1.56,soot)
-  shed(69.16,534.73,72.33,535.51,3.4)
-  shed(74.22,523.18,72.19,530.74,1.87)
-  shed(66.46,515.22,72.51,516.66,3.34)
-  shed(72.65,516.73,77.81,517.81,2.94)
-  homes(96.04,540.98,109.14,544.51,3,6.21,5.43,red)
-  homes(109.29,544.55,121.95,547.91,3,6.12,5.15,buff)
-  homes(123.84,535.99,127.63,521.56,3,6.03,5.11,brick)
-  homes(116.92,519.07,115.01,527.36,2,5.3,5.19,red)
-  homes(139.51,520.11,132.46,550.39,7,6.63,5.89,brick)
-  shed(143.12,539.37,140.51,549.14,2.81)
-  wall(135.77,516.88,139.51,520.11,1.3,brick)
-  wall(131.26,536.37,136.29,535.37,1.52,brick)
-  wall(128.66,548.97,132.46,550.39,1.63,soot)
-  shed(148.57,540.87,146,546.62,4.05)
+  rain(rear,h,2.31)
 }
 
 export function churchSouth(){
-  churchStreet()
-  penson()
+  shopPair()
+  schoolEnd()
+  tenements()
+  churchPlots()
+  paradisePlace()
+  smithy()
+  boardShed()
+}
+
+// Two deeply recessed doorways meet in the centre of the darker pair.
+// Each outer file has a plain lintel and a shallow, separate blind box.
+function schoolEnd(){
+  const from=[93.68,517.95],to=[91.55,528.95],d=7.36,h=7.97
+  const {front:f,rear}=mitredRange({id:'church-south/school-pair',period:1909,
+    from,to,leftBoundary:[108.65,521.48],rightBoundary:[99.05,530.75],
+    source:housing,depth:d,eaves:h,wall:plum,roof:{rise:1.94,cover:slate},
+    inferred:'Rear, slate pitch, assignment of house numbers'})
+  for(const k of sides){
+    const x=k*3.06
+    for(const [i,y] of [1.54,4.26,6.82].entries()){
+      light(f,'room-'+k+'-'+i,x,y,1.13,1.4)
+      f.box(x,y+.798,.013,1.47,.182,.178,'#bb9f77')
+      light(rear,'room-'+k+'-'+i,-x,y-.05,1.01,1.22,'sash',2)
+    }
+    const top=entry(f,'door-'+k,k*.75,green,.94)
+    f.box(k*.75,top+.14,.126,1.39,.15,.41,stone)
+    for(const j of sides)f.beam(k*.75+j*.556,top-.137,.038,k*.75+j*.556,top+.07,.264,.09,oak)
+    entry(rear,'yard-'+k,-k*.95,umber,.89,'boarded',0)
+  }
+  apron(f,1.51,1.06)
+  stack(f,0,h+1.8,-d/2,4,plum)
+  f.course({y:.01,height:.75,z:.018,depth:.082,material:stone})
+  rain(f,h,-.05)
+  rain(rear,h,4.59)
+  // The low former British School is set across the join of the sheets.
+  // The pair of round heads sits in the street gable. The longer span
+  // behind it and the narrow yard ranges are read from fig.62.
+  const g=run(94.99,512.39,...from),length=15.38
+  const hall=face(g,g.w/2,-length/2,pi/2),base=-1.42,eaves=3.91,rise=2.26
+  const school=building(hall,{id:'church-south/british-school',period:1909,source:housing+' '+source,
+    wall:clay,width:length,depth:g.w,base,eaves,roof:{rise,cover:slate},
+    inferred:'Length at sheet edge, sill, bars and rear use'})
+  hall.block(0,-g.w/2,length,g.w)
+  hall.box(0,(base+eaves)/2,-g.w/2,length-2*facingDepth,eaves-base,g.w-2*facingDepth,clay)
+  pitch(hall,0,eaves,-g.w/2,length,g.w,rise,slate,clay,[])
+  const [end,yard]=sides.map(k=>{
+    const plane=face(hall,k*length/2,-g.w/2,k*pi/2)
+    gableFace(plane,{base,eaves,rise,width:g.w,wall:clay})
+    return school.elevation(k<0?'left-gable':'right-gable',plane,{width:g.w,top:eaves+rise})
+  })
+  apron(end,1.76,1.51,[-1.6,1.6,.2])
+  for(const k of sides){
+    end.opening({id:'round-'+k,x:k*.79,y:3.04,width:1.32,height:2.99,kind:'fan',lights:3,rows:5})
+    end.box(k*.79,1.44,.061,1.61,.15,.27,stone)
+    end.beam(k*(g.w/2+.05),3.91,.103,0,6.2,.103,.122,umber)
+  }
+  // The wall plate runs into the houses. Only the last two bays of
+  // the south wall can light the room from the yard.
+  const south=school.elevation('front',hall,{skin:true})
+  const north=school.elevation('rear',face(hall,0,-g.w,pi),{skin:true})
+  for(const x of [1.63,5.13])light(south,'high-'+x,x,2.81,1.68,1.43,'fixed',4,3)
+  for(const x of [-5.13,-1.63,1.63,5.13])light(north,'high-'+x,x,2.81,1.68,1.43,'fixed',4,3)
+  rain(north,eaves,7.5)
+  rain(south,eaves,7.5)
+  entry(yard,'yard-door',.85,green,1.3,'boarded',0,2.34)
+  light(yard,'yard-light',-1,2.36,1.25,1.69,'fixed')
+}
+
+// The change in depth of the houses immediately east of the Castle
+// Street turn is clear on the stippled sheet. The overhang itself is a
+// reading of this narrow plot using the nearby No.20 as an analogue.
+// The unbroken bressummer returns to the post at either end. There is
+// no projection onto the ground plan along the lane.
+function tenements(){
+  const p=run(69.85,462.49,59.18,461.36),d=6.78,h=5.57,deck=2.67,out=.338,w=p.w
+  const roof={rise:2.37,cover:tile}
+  const m=building(p,{id:'church-south/jetty',width:w,depth:d,wall:lime,eaves:h,roof,
+    period:1907,source:source+' Phipson POX0077887 (1901) for local render and bressummer.',
+    inferred:'Jetty, divided doors and paired casements. Position from the two plot lines.'})
+  const ground=m.elevation('front',p,{base:-1.48,top:deck,skin:true,wall:ochre})
+  const upper=m.elevation('jetty',face(p,0,out),{base:deck,skin:true})
+  const back=m.elevation('rear',face(p,0,-d,pi),{base:-1.48,skin:true})
+  p.box(0,(h-1.48)/2,-d/2,w,h+1.48,d-2*facingDepth,lime)
+  p.box(0,(h+deck)/2,out/2-facingDepth,w,h-deck,out,lime)
+  p.block(0,-d/2,w,d)
+  p.box(0,deck-.102,out/2,w,.209,out+.112,oak)
+  pitch(p,0,h,(out-d)/2,w,d+out,roof.rise,tile,lime)
+  m.part('bressummer',{kind:'beam',x:0,y:deck-.102,z:out/2,width:w,height:.209,depth:out+.112})
+  for(const x of [-w/2+.13,0,w/2-.13]){
+    p.box(x,1.032,.041,.172,2.87,.168,umber)
+    p.beam(x,2.1,.074,x,deck-.168,out,.143,oak)
+  }
+  for(const k of sides){
+    const x=k*3.26
+    entry(ground,'leaf-'+k,k*.98,k<0?green:umber,.92,'boarded',.215,1.91)
+    light(ground,'room-'+k,x,1.48,1.69,1.12,'casement',3,3)
+    light(upper,'chamber-'+k,k*2.96,4.1,k<0?1.67:1.41,1.28,'casement',3,4)
+    upper.box(k*2.96,3.357,.041,k<0?1.89:1.63,.114,.229,umber)
+    ground.box(x,2.137,.025,1.94,.143,.168,oak)
+    entry(back,'scullery-'+k,-k*1.11,green,.87,'boarded',0)
+    light(back,'back-'+k,-x,1.47,1.06,1.05,'casement',2,3)
+    light(back,'loft-'+k,-x,3.98,1.02,1.17,'casement',2,3)
+  }
+  apron(ground,2.91,3.3)
+  upper.box(0,h-.08,.047,w,.128,.193,iron)
+  downpipe(p,{head:false,path:[[.205,h-.13,out+.09],[.205,2.46,out+.09],[.205,2.21,.096],[.205,.12,.096]]})
+  stack(p,-.43,h+2.23,(out-d)/2,3,plum)
+}
+
+// The map labels the low cross range against the square "Smithy".
+// Put the hearth near the blind west head. The broad pair of doors,
+// louvred ridge ventilator and strap hinges are deductions from use.
+function smithy(){
+  const p=run(68.96,543.54,70.34,538.15),length=13.13
+  const q=face(p,p.w/2,-length/2,pi/2)
+  q.w=length
+  const {front,rear,ends}=streetRange({id:'church-south/smithy',period:1907,source,
+    inferred:'Structure above wall plate, working lights, stack and ventilator',
+    wall:plum,depth:p.w,eaves:3.49,roof:{rise:1.56,cover:tile},gableEnds:[-1]},q)
+  const gate=ends[-1]
+  gate.door({id:'forge',sill:.087,width:2.09,height:2.5,kind:'boarded',paired:true,paint:oak})
+  gate.box(0,2.69,.014,2.41,.196,.19,umber)
+  for(const k of sides){
+    for(const y of [.36,2.34]){
+      gate.box(k*.627,y,.009,.857,.085,.054,iron)
+      gate.cyl(k*1.08,y,.056,.047,.047,.212,iron,7)
+    }
+    gate.beam(k*.954,.46,.006,k*.12,2.22,.006,.077,umber)
+    gate.beam(0,5.1,.092,k*2.84,3.52,.092,.111,umber)
+  }
+  light(gate,'over-door',0,4.106,1.15,.684,'fixed',3,2)
+  for(const x of [-4.1,0,4.1])light(front,'forge-'+x,x,2.26,2.25,1.22,'fixed',5,2,'#574138')
+  light(rear,'high',1.35,2.64,1.56,.78,'fixed',4,2)
+  stack(q,4.46,5.47,-p.w/2,2,plum)
+  const ridge=face(q,0,-p.w/2)
+  ridge.box(0,4.94,0,4.32,.92,1.09,iron)
+  for(const k of sides)for(let i=0;i<4;i++)
+    ridge.box(0,4.95+i*.114,k*.571,4.38,.049,.173,umber,0,0,k*.38)
+  pitch(ridge,0,5.36,0,4.62,1.34,.274,slate,umber)
+}
+
+// The tall end window in Taunt is partly hidden by the weatherboarded
+// shed. A pale pair of gates stands across the near side of the yard.
+function boardShed(){
+  const p=run(74.56,541.48,79.13,542.73),d=4.37
+  const q=face(p,p.w/2,-d/2,pi/2)
+  q.w=d
+  const {ends,front}=streetRange({id:'church-south/board-shed',period:1909,source:housing,
+    inferred:'Gate spacing and depth against Paradise Place',depth:p.w,eaves:3.13,
+    wall:plum,roof:{rise:1.07,cover:slate},gableEnds:[-1]},q)
+  for(const f of [ends[-1],front]){
+    for(let i=0;i<23;i++){
+      const y=.18+i*.177
+      const w=y>3.13?(f===front?0:p.w*(1-(y-3.13)/1.07)):f.w
+      if(w>.15)f.box(0,y,.064,w,.189,.067,'#564137',0,0,-.149)
+    }
+  }
+  const g=run(74.32,542.19,79.17,543.54)
+  for(const k of sides){
+    const leaf=face(g,k*g.w/4,0)
+    for(let j=-3;j<=3;j++)leaf.box(j*g.w/14,.93,.031,g.w/14-.01,2.2,.098,j===1?umber:'#91816a')
+    for(const y of [.288,1.84])leaf.box(0,y,.097,g.w/2,.104,.076,oak)
+    leaf.beam(-k*1.07,1.83,.104,k*1.07,.29,.104,.086,oak)
+    leaf.box(k*1.154,.936,.012,.19,2.41,.224,umber)
+  }
+  g.block(0,0,g.w,.16)
 }

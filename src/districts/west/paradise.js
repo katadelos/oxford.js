@@ -1,329 +1,392 @@
-import {casements} from '../../core/sash.js'
-import {run,face,pitch,arch,stack,sash,opening,door,wall,iron,slate,oak,stone,pane,cream,brick,pi,sides} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
+import {paradiseCourts} from './paradiseStreetCourts.js'
+import {oldMalthouse} from './paradiseStreetMalt.js'
+import {paving,divide} from './churchSouthFabric.js'
+import {Color} from 'three'
+import {retain} from '../../core/placement.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {gableFace} from '../../architecture/gable.js'
+import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
+import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
+import {sweep} from '../../architecture/geometry/surfaces.js'
+import {facingDepth as leaf} from '../../core/facade.js'
+import {run,face,gradedSill,stack,wall,iron,slate,oak,stone,cream,pi,sides} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 
-const wash='#dac7a3',tile='#794936',tar='#352b28',paint='#364339',chalk='#e6d9bd'
-function casement(f,x,y,w,h,n,rows=4,glazing=tar){
-  casements(f.box,x,y,0,w,h,pane,glazing,stone,n,rows,1,f.cut?.(x,y,w,h))
+const wash=material('render','#dbc6a2'),tile='#794936',tar='#352b28',paint='#364339',chalk='#e6d9bd'
+const red=material('brick','#96513d'),rubble=material('rubble','#b7a17f')
+const period=1907
+
+function light(f,id,x,y,width,height,lights=3,rows=4,kind='sash',trim=chalk){
+  f.opening({id,x,y,width,height,lights,rows,kind,trim:material('paint',trim)})
 }
 
-function barDoor(p,x){
-  const f=face(p,x,0)
-  f.box(0,.078,.09,1.08,.161,.47,stone)
-  f.box(0,1.15,-.112,.91,2.06,.109,'#241e1b')
-  for(const k of sides){
-    f.box(k*.49,1.15,-.051,.092,2.14,.24,tar)
-    for(const y of [.59,1.54])f.box(k*.203,y,-.034,.322,.746,.055,oak)
-  }
-  f.box(0,2.24,.021,1.19,.13,.19,tar)
-  f.ball(.32,1.07,.06,.079,.079,.1,'#b59357')
+function entry(f,id,x,width,height,col=paint,options={}){
+  const sill=gradedSill(f,x,width,.12)
+  f.door({id,x,width,height,sill,paint:col,trim:tar,...options})
+  f.box(x,sill-.13,.147,width+.23,.246,.415,stone)
 }
 
-// No. 20, about 1905. Museum of Oxford City Stories 920, image 2
-// (probably early 1900s), looking SE. Compare image 1 and Street View
-// OAgiPmwsm4monl63sgQ-Ag (Sept 2024), 6R4t4FULSTawM1u04hkMEA (Mar 2026).
-// NHLE 1111745: the jetty faces NORTH. The west wall has two successive
-// gables, rubble under the render and a much lower wall to the yard.
-// EA 1 m DSM/DTM at the corner gives ~8 m to the ridge. OS 25-inch PH
-// outline takes precedence over the modern mesh. Colours and lettering inferred.
+function gable(model,id,f,width,base,eaves,rise,wall){
+  gableFace(f,{width,base,eaves,rise,wall})
+  return model.elevation(id,f,{width,base,top:eaves+rise,wall})
+}
+
+function range(id,from,to,depth,eaves,rise,wall,source,inferred,cover=tile,ends=sides){
+  return streetRange({id:'paradise/'+id,from,to,depth,eaves,wall,gableEnds:ends,
+    roof:{rise,cover},period,source,inferred})
+}
+
+// No.20. Phipson's 1901 watercolour POX0077887 gives the oxblood dado and
+// return. Museum of Oxford City Stories 920 image 2, early 1900s, shows
+// two thresholds, the high central light, lamp, poster and successive
+// stacks. Image 1, 2025, shows the left gable beyond the middle.
+// NHLE 1111745 locates the jetty on the north. Omit modern hanging sign.
 export function jollyFarmers(){
-  const p=run(2.08,461.13,-6.62,460.93)
-  const w=p.w,h=5.34,d=5.18
-  // The bar is recessed behind the bressummer. Two separate thresholds
-  // break the ground floor, with a narrower central light between them.
-  for(const [l,r,col] of [[-w/2,-2.01,tar],[-1.03,.42,'#63503f'],[1.4,w/2,'#493931']]){
-    p.box((l+r)/2,.8,-d/2,r-l,3.28,d,col)
-    p.box((l+r)/2,.215,.011,r-l,.36,.07,tar)
-  }
-  for(const x of [-1.52,.91])p.box(x,.79,-d/2-.15,.98,3.27,d-.3,tar)
+  const p=run(2.08,461.13,-6.62,460.93),w=p.w,d=5.18,h=5.34
+  const base=-1.22,soffit=2.36,jetty=.41,breast=2.58
+  const source='OS 25-inch PH, POX0077887 (1901), MOX City Stories 920.2, NHLE 1111745, EA DSM ridge ~8 m'
+  const model=building(p,{id:'paradise/jolly-farmers',width:w,depth:d,eaves:h,
+    roof:{rise:2.53,cover:tile},period,source,wall:wash,
+    inferred:'Jetty depths, tile colours, rear openings, sign lettering and poster design'})
+  const dado=material('render','#874330')
   p.block(0,-d/2,w,d)
-  for(const x of [-1.52,.91])barDoor(p,x)
-  casement(p,-3.21,1.35,1.94,1.21,4)
-  casement(p,-.33,1.45,.87,1.14,2)
-  casement(p,2.65,1.4,1.47,1.27,3)
+  p.box(0,(base+soffit)/2,-d/2,w,soffit-base,d-2*leaf,dado)
+  const bar=model.elevation('front',p,{base,top:soffit,wall:dado,skin:true})
+  const back=model.elevation('rear',face(p,0,-d,pi),{base,wall:wash,skin:true})
+  for(const [id,x] of [['tap',-1.52],['parlour',.91]]){
+    entry(bar,id,x,.934,2.04,oak)
+    for(const k of sides)bar.box(x+k*.513,1.14,.03,.093,2.18,.152,tar)
+    bar.box(x,2.23,.042,1.22,.094,.224,tar)
+  }
+  light(bar,'tap-light',-3.21,1.35,1.94,1.21,4,4,'casement',tar)
+  light(bar,'snug',-.33,1.45,.87,1.14,2,4,'casement',tar)
+  light(bar,'parlour-light',2.65,1.4,1.39,1.27,3,4,'casement',tar)
+  bar.course({y:.19,height:.33,depth:.084,material:'#5e3025'})
   p.box(-3.17,2.08,.11,2.35,.081,.32,oak)
-  p.box(0,2.47,-2.39,w+.037,.245,5.74,tar)
-  p.box(-2.62,2.41,.483,3.44,.378,.106,oak)
-  p.sign('JOLLY  FARMERS',-2.62,2.41,.541,3.39,.344,tar,'#ffe9b6')
-  p.box(0,(h+2.58)/2,-2.39,w,h-2.58,5.58,wash)
-  // Steep cross roofs, set either side of a deep valley. The left
-  // head and sill project a little further than the right.
-  // Tuck the front slope inside the cheeks of the cross gables.
-  const angle=Math.atan2(2.53,2.83),slope=Math.hypot(2.53,2.83)
-  p.box(0,h+1.265,-3.825,w+.14,.146,slope+.15,'#654436',0,0,-angle)
-  p.box(0,h+1.265,-.995,w-.05,.146,slope+.15,'#76503d',0,0,angle)
-  p.box(0,h+2.53,-2.41,w+.16,.16,.178,tile)
-  for(const k of sides)p.gable(k*(w/2-.086),h,-2.41,.18,2.53,5.66,wash)
-  for(const [x,span,rise,z] of [[-2.78,3.15,2.39,.59],[2.92,2.86,2.59,.48]]){
-    const f=face(p,x,z)
-    f.box(0,3.96,-.12,span,2.76,.24,wash)
-    pitch(face(f,0,-1.68,pi/2),0,h,0,3.49,span,rise,tile,wash)
-    for(const k of sides)f.beam(k*(span/2+.03),h-.07,.115,0,h+rise+.07,.115,.115,tar)
-    casement(f,0,4.02,1.34,1.23,3)
-    f.box(0,3.27,.062,1.66,.132,.31,oak)
-    const attic=face(f,0,.066)
-    casement(attic,0,6.12,1.02,.81,3,3)
-    attic.box(0,6.64,.09,1.33,.117,.23,oak)
+  p.box(0,(soffit+breast)/2,(jetty+leaf-d)/2,w+.035,breast-soffit,d+jetty-leaf,tar)
+  for(let x=-4.1;x<4.21;x+=.64)p.box(x,soffit-.057,.211,.153,.118,.475,oak)
+  p.box(-2.62,2.41,.464,3.44,.37,.128,oak)
+  p.sign('JOLLY  FARMERS',-2.62,2.41,.535,3.39,.344,tar,'#ffe9b6')
+  p.box(0,(h+breast)/2,(jetty-d)/2,w,h-breast,d+jetty-2*leaf,wash)
+  const ridge=(jetty-d)/2
+  const wings=[{width:w+.14,y:h,z:ridge,depth:d+jetty+.16,rise:2.53}]
+  for(const k of sides)p.gable(k*(w/2-.088),h,ridge,.176,2.53,d+jetty,wash)
+  for(const [id,k,span,rise,z] of [['east',-1,3.15,2.39,.59],['west',1,2.86,2.51,.49]]){
+    const x=k*(w-span)/2,depth=z-ridge
+    const f=gable(model,id+'-gable',face(p,x,z),span,breast,h,rise,wash)
+    p.box(x,(h+breast)/2,(z+jetty)/2-leaf,span,h-breast,z-jetty,wash)
+    p.box(x,breast-.079,(z+jetty)/2,span,.166,z-jetty,tar)
+    wings.push({x,y:h,z:(z+ridge+.12)/2,width:depth+.12,depth:span+.102,rise,yaw:pi/2})
+    for(const side of sides)f.beam(side*(span/2+.03),h-.07,.111,0,h+rise+.056,.111,.104,tar)
+    light(f,'chamber',0,4.02,1.34,1.23,3,4,'casement',tar)
+    f.box(0,3.29,.052,1.56,.101,.253,oak)
+    light(f,'loft',0,6.12,1.02,.81,3,3,'casement',tar)
+    f.box(0,6.64,.09,1.33,.117,.23,oak)
   }
-  const centre=face(p,0,.405)
-  casement(centre,-.58,4.47,.91,1.28,2)
-  centre.box(0,h,.026,2.8,.112,.21,iron)
+  const centre=model.elevation('landing',face(p,.145,jetty),{width:w-6.01,base:breast,skin:true})
+  light(centre,'stair',-.725,4.47,.91,1.28,2,4,'casement',tar)
+  gutter(centre,{path:[[-1.35,h-.02,0],[1.35,h-.04,0]]})
+  const chimneys=[[-3.88,8.22,2],[3.91,7.79,2]]
+  roofPlanes(p,{wings,colour:tile,thickness:.096,openings:chimneys.map(([x,,n])=>({
+    plan:roofFootprint({x,z:ridge,width:n*.388+.17,depth:.736}),apron:.12,upstand:.133}))})
+  for(const [x,y,n] of chimneys)stack(p,x,y,ridge,n,red)
   // Bracket lamp above the return, visible in the early photograph.
-  p.box(3.99,3.4,.811,.062,.068,.86,iron)
-  p.beam(3.99,3.04,.48,3.99,3.4,1.12,.048,iron)
+  const lantern=retain(p,'farmers-lamp')
+  lantern.box(3.99,3.4,.811,.062,.068,.86,iron)
+  lantern.beam(3.99,3.04,.48,3.99,3.4,1.12,.048,iron)
   p.cyl(3.99,3.09,1.16,.193,.131,.4,{gas:'#f8d593'},4)
-  p.cyl(3.99,3.37,1.16,.045,.25,.177,iron,4)
-  for(const k of sides)p.beam(3.99+k*.136,2.88,1.16,3.99+k*.192,3.29,1.16,.03,iron)
-  for(const x of [-4.24,4.23])p.cyl(x,2.68,.54,.055,.055,5.36,iron,8)
-  stack(p,-1.64,7.69,-2.43,3,'#884b36')
-  stack(p,4.02,7.71,-2.42,2,'#844b39')
-  // West return and rear range step round the splay into Paradise Square.
-  const side=face(p,w/2,-2.59,pi/2)
-  masonry(side,0,.66,-.09,5.17,3.52,.27,'#9f8968')
-  casement(face(side,0,.05),1.31,3.05,.48,.68,2,2)
-  side.cyl(.24,3.88,.094,.072,.072,7.73,iron,8)
-  side.box(-.63,1.35,.064,1.64,1.99,.057,'#49362b')
-  side.box(-.63,1.35,.096,1.43,1.8,.036,'#b79d72')
-  side.sign('ALES',-.63,1.93,.121,1.1,.32,'#b79d72',tar)
-  side.box(-.63,1.14,.135,.41,.65,.045,'#68402d')
-  for(const y of [.79,1.46])side.box(-.63,y,.14,.47,.068,.052,tar)
-  side.box(-.63,1.56,.141,.39,.144,.056,cream)
-  side.sign('STOUT',-.63,.59,.13,1.22,.224,'#b79d72',tar)
-  const rear=run(-7.52,466.45,-8.34,470.32)
-  masonry(rear,0,.78,-3.77,rear.w,3.85,7.54,'#b49b7b')
-  rear.box(0,3.83,-3.77,rear.w,2.18,7.54,wash)
-  rear.block(0,-3.77,rear.w,7.54)
-  pitch(face(rear,0,-3.77,pi/2),0,4.92,0,7.6,rear.w,1.83,tile,wash)
-  casement(rear,.14,3.68,.68,.87,2,3)
-  rear.cyl(-1.81,2.5,.09,.072,.072,5.03,iron,8)
-  // The lower range reaches the old yard entrance behind the return.
-  const outhouse=house(-2.94,471.88,-3.28,473.89,2.13,2.43,.94,brick)
-  door(outhouse,0,.82,1.94,oak)
-  const yard=run(-8.33,470.3,-10.62,481.3)
-  masonry(yard,0,.92,0,yard.w,3.18,.35,'#98533b',0,'brick')
-  yard.block(0,0,yard.w,.35)
-  yard.box(0,2.56,0,yard.w+.1,.15,.45,tile)
-  door(yard,-2.8,1.05,2.29,paint)
-  for(const [a,b,A,B] of [[-10.62,481.3,-9.98,485.1],[-9.98,485.1,-7.74,488.03],[-7.74,488.03,-3.06,489.98]])wall(a,b,A,B,2.18,brick)
+  lantern.cyl(3.99,3.37,1.16,.045,.25,.177,iron,4)
+  for(const k of sides)lantern.beam(3.99+k*.136,2.88,1.16,3.99+k*.192,3.29,1.16,.03,iron)
+  for(const x of [-4.24,4.23])downpipe(p,{head:false,path:[[x,5.32,.646],[x,2.31,.646],
+    [x,2.08,.107],[x,.17,.107],[x,.073,.216]]})
+  // MOX 920.2 has a standing man holding a tilted board on the poster.
+  const flank=face(p,w/2,-2.59,pi/2)
+  const side=retain(face(flank,-.589,0),'farmers-poster')
+  side.box(-.63,1.35,.029,1.64,1.99,.064,'#49362b')
+  side.box(-.63,1.35,.076,1.52,1.87,.045,'#49342d')
+  for(const k of sides){
+    side.box(-.63+k*.742,1.35,.1,.036,1.87,.039,cream)
+    side.beam(-.32,1.18,.11,-.32+k*.145,.716,.11,.079,cream)
+  }
+  side.box(-.32,1.397,.107,.216,.48,.043,cream)
+  side.beam(-.342,1.54,.139,-.612,1.644,.139,.067,cream)
+  side.beam(-.269,1.473,.139,-.468,1.327,.139,.067,cream)
+  side.ball(-.32,1.741,.128,.1,.108,.046,cream)
+  side.box(-.816,1.53,.129,.9,.269,.034,cream,0,-.414)
+  side.box(-.63,.54,.125,1.45,.16,.034,cream)
+  downpipe(flank,{head:false,path:[[-.2,7.67,.09],[-.2,.15,.09],[-.2,.058,.21]]})
+  light(back,'service',3.24,1.45,.98,1.14,2,3,'casement',tar)
+  light(back,'attendant',3.24,3.96,.94,.95,2,3,'casement',tar)
+  // Two successive gables in Phipson. The rear roof runs east, lower,
+  // towards the small still-house and turns with the splay of the yard.
+  const tail=4.247
+  const rear=range('jolly-farmers/return',p.survey(w/2+1.501,-d-tail),
+    p.survey(w/2-5.959,-d-tail),tail,4.92,1.83,wash,
+    source,'Rear windows, rubble height and roof pitch')
+  const west=rear.ends[-1]
+  west.course({y:.745,height:3.17,depth:.066,material:dado})
+  light(west,'landing',.14,3.42,.68,.87,2,3,'casement',tar)
+  downpipe(west,{head:false,path:[[-2.01,4.89,.09],[-2.01,.13,.09],[-2.01,.067,.18]]})
+  light(rear.front,'yard',-.41,3.51,1.05,1.07,2,3,'casement',tar)
+  entry(rear.front,'cellar',-1.76,.92,1.96,oak)
+  const outhouse=range('jolly-farmers/still',[-2.94,471.88],[-3.28,473.89],2.13,2.43,.94,red,
+    source,'Yard door, eaves and roof pitch')
+  entry(outhouse.front,'door',0,.82,1.94,oak)
+  const yard=run(-8.33,470.3,-10.62,481.3),t=.35
+  const screen=building(yard,{id:'paradise/jolly-farmers/yard',period,source,width:yard.w,
+    eaves:2.54,depth:t,wall:red,inferred:'Door detail, coping height and bond'})
+  const door=screen.elevation('front',yard,{base:-1.2,skin:true})
+  yard.box(0,.67,-(t+leaf)/2,yard.w,3.74,t-leaf,red)
+  yard.block(0,-t/2,yard.w,t)
+  yard.box(0,2.56,-t/2,yard.w+.1,.15,.45,tile)
+  entry(door,'yard',-2.8,1.05,2.13,paint,{kind:'boarded'})
+  for(const edge of [[-10.62,481.3,-9.98,485.1],[-9.98,485.1,-7.74,488.03],[-7.74,488.03,-3.06,489.98]])
+    wall(...edge,2.18,red)
 }
 
-// No. 21 Greyfriars (NHLE 1369431). The three-storey blocks flank a
-// walled forecourt. Keep the two garden entrances and avoid bringing the
-// later link up to the eaves. Street View kdvmW5vN07tEDiITO12Jhw and
-// RVfQSX7VCgvZJwvNIRmzPA, Sept 2024. Rear lights are inferred.
-function house(a,b,A,B,d,h,r,c,roof=tile){
-  const f=run(a,b,A,B)
-  masonry(f,0,h/2-.57,-d/2,f.w,h+1.14,d,c,0,c===brick?'brick':'rubble')
-  f.block(0,-d/2,f.w,d)
-  pitch(f,0,h,-d/2,f.w,d,r,roof,c)
-  f.box(0,h-.06,.047,f.w+.13,.119,.19,iron)
-  f.cyl(-f.w/2+.126,h*.5,.082,.058,.058,h,iron,7)
-  return f
-}
-function portal(f){
-  door(f,0,1.12,2.42,paint)
+// Greyfriars, NHLE 1369431. The two early C18 entrances face at
+// right angles. Street View RVfQSX7VCgvZJwvNIRmzPA (Sept 2024) shows
+// an arched hood over the roundel, scrolled feet, a recessed segmental
+// head, fluted jambs and an outer step. Garden carving inferred by analogy.
+function portal(f,x){
+  entry(f,'doorway',x,1.12,2.17,tar,{kind:'boarded',trim:chalk})
+  const g=retain(face(f,x,0),'greyfriars-carving'),stonework=new Color(chalk)
+  const path=(r,y,rise)=>Array.from({length:21},(_,i)=>{
+    const t=pi*i/20
+    return [-r*Math.cos(t),y+rise*Math.sin(t),.118]
+  })
+  const bead=[[-.073,0],[.066,0],[.105,.028],[.129,.092],[.149,.11],[.149,.15],[-.073,.15]]
   for(const k of sides){
-    f.box(k*.82,1.39,.18,.227,2.89,.325,chalk)
-    f.box(k*.82,2.72,.19,.342,.215,.395,chalk)
+    g.box(k*.747,1.38,.084,.316,2.73,.206,chalk)
+    for(let j=-1;j<=1;j++)g.box(k*.747+j*.073,1.32,.197,.035,2.26,.043,'#ccba9d')
+    g.box(k*.747,2.394,.122,.397,.16,.291,chalk)
+    const coil=Array.from({length:25},(_,i)=>{
+      const r=.19-i*.006,t=i*.301
+      return [k*(.673+r*Math.cos(t)),3.204+r*Math.sin(t),.223]
+    })
+    sweep(g,stonework,coil,[[-.02,-.03],[.07,-.03],[.07,.03],[-.02,.03]],{up:[0,0,1],closed:true,caps:true})
   }
-  arch(f,0,2.19,.72,.39,.327,.182,chalk)
-  f.box(0,2.92,.191,2.21,.19,.51,chalk)
-  f.box(0,3.19,.132,1.51,.39,.31,chalk)
-  arch(f,0,3.23,.739,.6,.18,.21,chalk)
-  f.cyl(0,3.32,.2,.5,.5,.17,chalk,24,0,pi/2)
-  f.cyl(0,3.32,.297,.334,.334,.04,stone,24,0,pi/2)
-  for(let i=0;i<8;i++)f.ball(.215*Math.cos(i*pi/4),3.32+.215*Math.sin(i*pi/4),.343,.126,.119,.09,chalk)
+  g.box(0,2.632,.064,1.785,.564,.17,chalk)
+  sweep(g,stonework,path(.671,2.281,.208),bead,{up:[0,0,1],closed:true,caps:true})
+  g.box(0,2.581,.181,.215,.247,.19,chalk)
+  sweep(g,stonework,[[-.98,2.783,.094],[.98,2.783,.094]],
+    [[-.096,0],[.091,0],[.102,.049],[.225,.121],[.245,.173],[-.096,.173]],{closed:true,caps:true})
+  g.box(0,3.118,.051,1.467,.356,.196,chalk)
+  g.cyl(0,3.31,.127,.475,.475,.237,chalk,28,0,pi/2)
+  g.cyl(0,3.31,.252,.328,.328,.024,'#af9c7e',28,0,pi/2)
+  for(let j=0;j<8;j++){
+    const t=j*pi/4
+    g.ball(.18*Math.cos(t),3.31+.18*Math.sin(t),.284,.099,.094,.057,chalk)
+  }
+  g.ball(0,3.31,.296,.125,.125,.094,chalk)
+  sweep(g,stonework,path(.777,3.238,.602),bead,{up:[0,0,1],closed:true,caps:true})
 }
+
 function greyfriars(s){
-  const link=house(8.71,461.28,2.19,461.14,6.01,7.91,2.38,'#c9b990')
-  for(const x of [-1.55,1.58])for(const y of [4.13,6.82])sash(link,x,y,1.15,1.28)
-  sash(link,1.33,1.55,1.08,1.38)
-  link.box(0,.22,.02,link.w,.38,.05,tar)
-  const west=house(20.29,461.15,8.83,461.28,7.27,8.14,2.82,'#d4c49f')
-  for(const y of [4.21,6.85])for(const x of [-3.91,-.65,2.98])sash(west,x,y,1.28,1.42)
-  opening(west,2.9,1.71,.68,.71,2,2,cream)
-  stack(west,4.83,10.58,-3.69,4,brick)
-  const east=house(38.83,459.45,33.19,458.72,11.58,7.95,2.84,'#d8b879')
-  for(const [x,y] of [[-1.3,1.66],[1.43,1.66],[1.43,4.46],[-1.3,6.91]])sash(east,x,y,1.11,1.42)
-  const garden=face(east,east.w/2,-5.58,pi/2)
-  portal(garden)
-  for(const x of [-3.61,3.55])for(const y of [1.68,4.38,6.92])sash(garden,x,y,1.2,1.5)
-  stack(east,-1.48,10.17,-6.59,4,brick)
-  const gate=wall(33.09,459.22,20.31,461.18,3.01,'#d3c09c')
-  portal(face(gate,-4.86,.22))
-  door(face(gate,5.12,.216),0,.87,2.12,oak)
-  wall(19.21,469.1,20.34,461.13,2.32,stone)
-  wall(20.29,469.2,31.42,470.78,2.17,stone)
+  const source='Greyfriars, NHLE 1369431, Hassall et al. fig.62, OS 25-inch and 2024 street fabric'
+  const inferred='Window joinery and colour, service entrances and rear schedule'
+  const lime=material('render','#d4c49f'),ochre=material('render','#d8b879')
+  // POX0077887 and MOX 920.2 show a tall exposed flank above the PH.
+  // Keep the older house between the pub and west range. Exclude the
+  // modern link described in NHLE. kdvmW5vN07tEDiITO12Jhw, Sept 2024.
+  const house=range('greyfriars/house',[8.71,461.28],[2.08,461.13],6.01,7.91,2.38,lime,source,inferred)
+  for(const x of [-1.55,1.58])for(const y of [4.13,6.82])light(house.front,'room-'+x+'-'+y,x,y,1.15,1.28)
+  light(house.front,'lower',1.33,1.55,1.08,1.38)
+  entry(house.front,'hall',-1.76,1.03,2.21,paint,{fanlight:'square',fanHeight:.36})
+  stack(house.front,2.55,10,-3.14,2,red)
+  const west=range('greyfriars/west',[20.29,461.15],[8.71,461.28],7.27,8.14,2.82,lime,source,inferred)
+  for(const y of [4.21,6.85])for(const x of [-3.91,-.65,2.98])light(west.front,'room-'+x+'-'+y,x,y,1.28,1.42)
+  light(west.front,'small',2.9,1.71,.68,.71,2,2,'casement')
+  stack(west.front,4.83,10.58,-3.69,4,red)
+  for(const y of [1.68,4.37,6.91])for(const x of [-1.67,1.56])light(west.ends[-1],'court-'+x+'-'+y,x,y,1.23,1.45)
+  for(const {front,rear} of [house,west]){
+    front.course({y:.222,height:.36,depth:.061,material:tar})
+    downpipe(front,{head:false,path:[[.69,7.8,.117],[.69,.14,.117],[.69,.059,.238]]})
+    for(const y of [1.57,4.16,6.74])for(const k of sides){
+      const x=k*rear.w*.241
+      if(y===1.57&&k<0)entry(rear,'rear-door',x,.97,2.15,oak)
+      else light(rear,'rear-'+k+'-'+y,x,y,1.05,y>6?1.16:1.41)
+    }
+  }
+  const east=range('greyfriars/east',[33.19,458.72],[31.42,470.16],5.68,7.95,2.84,ochre,source,inferred)
+  const street=east.ends[-1]
+  for(const [x,y] of [[-1.3,1.66],[1.43,1.66],[1.43,4.46],[-1.3,6.91]])light(street,'street-'+x+'-'+y,x,y,1.05,1.42)
+  street.course({y:.179,height:.32,depth:.061,material:tar})
+  portal(east.front,0)
+  for(const x of [-3.61,3.55])for(const y of [1.68,4.38,6.92])light(east.front,'garden-'+x+'-'+y,x,y,1.2,1.5)
+  for(const y of [1.64,4.28,6.94])for(const k of sides)light(east.ends[1],'orchard-'+k+'-'+y,k*1.21,y,1.08,1.32)
+  stack(east.front,.92,10.17,-3.02,4,red)
+  const p=run(33.09,459.22,20.31,461.18),depth=.41
+  const model=building(p,{id:'paradise/greyfriars/wall',period,source,width:p.w,eaves:2.992,
+    wall:lime,depth,inferred:'Moulding profiles, relief and timber leaf'})
+  const gate=model.elevation('front',p,{base:-1,skin:true})
+  p.box(0,.996,-(depth+leaf)/2,p.w,3.992,depth-leaf,lime)
+  p.box(0,3.013,-.19,p.w+.026,.127,.526,stone)
+  p.block(0,-depth/2,p.w,depth)
+  portal(gate,-4.86)
+  entry(gate,'service',5.12,.87,2.12,oak,{kind:'boarded'})
+  wall(19.94,468.5,31.42,470.16,2.17,rubble)
   tree(s,26.45,465.2,7.6)
-  paradiseHouse()
 }
 
-// Paradise House, H.G.W. Drinkwater 1892. Oxford Heritage Walks 5,
-// ch.5 n.241. Castle Tavern photographs (OpenTable 84559081 east and
-// 86795698-1 corner) give the framing, basement and recessed entrance.
-// OS PH range, EA surface 9–10 m with stacks to 11 m. Omit the modern
-// terrace, signs and lamps. Glazing, lettering and porch lamps are inferred.
+// H.G.W. Drinkwater, 1892. The Castle Tavern photos show four short
+// ground windows along the east, a pair of cellar grilles, two unequal
+// upper lights and a projecting cross gable carried by the joist ends.
+// Use the surviving frame, omitting the new terrace, posters and lamps.
 function paradiseHouse(){
-  const p=run(45.11,460.18,38.94,459.16),w=p.w,d=13.1,h=6.44
-  const dark='#302729',plaster='#e2d4b9',red='#9f563a'
-  // Two returns enclose the lobby under the projecting corner.
-  for(const [x,z,width,depth] of [[.77,-d/2,w-1.54,d],[-w/2+.77,-d/2-.77,1.54,d-1.54]]){
-    masonry(p,x,.06,z,width,2.78,depth,red,0,'brick')
-    p.box(x,2.49,z,width,2.08,depth,plaster)
-    p.block(x,z,width,depth)
-  }
-  const lobby=face(p,-w/2+.77,-.77,-pi/4)
-  lobby.box(0,1.64,0,2.17,3.85,.11,dark)
-  door(face(lobby,0,.08),0,1.17,2.49,paint)
-  for(const k of sides){
-    lobby.box(k*.97,1.43,.095,.18,4.11,.24,dark)
-    lobby.beam(k*.93,2.65,.19,k*.27,3.38,.19,.14,dark)
-    lobby.cyl(k*.89,2.29,.33,.137,.096,.33,{gas:'#ffd58a'},4)
-    lobby.cyl(k*.89,2.52,.33,.033,.188,.14,iron,4)
-  }
-  opening(lobby,0,2.91,1.12,.44,3,0,cream)
-  for(let i=0;i<3;i++)lobby.box(0,.04+i*.086,.45-i*.15,1.56,.16,.36,stone)
-  p.box(0,4.97,-d/2,w,2.98,d,plaster)
-  pitch(face(p,0,-d/2,pi/2),0,h,0,d,w,2.84,tile,plaster)
-  const east=face(p,-w/2,-d/2,-pi/2)
-  function frame(f,width,corner){
-    const cut=corner*1.54
-    for(const y of [1.39,3.33])f.box(-cut/2,y,.067,width-1.54,.17,.16,dark)
-    for(let i=0;i<=8;i++)f.box(-cut/2+(i/8-.5)*(width-1.54),2.37,.043,.089,1.87,.117,dark)
-    for(const y of [3.54,4.38,6.41])f.box(0,y,.086,width+.04,.141,.21,dark)
-    const n=Math.round(width/.49)
-    for(let i=0;i<=n;i++){
-      const x=width*(i/n-.5)
-      f.box(x,4.96,.046,.104,2.96,.121,dark)
-      if(i%2===0)f.beam(x,3.23,.02,x,3.52,.34,.107,dark)
+  const p=run(45.11,460.18,38.94,459.16),w=p.w,d=13.1,h=6.44,rise=2.84
+  const dark='#302729',plaster=material('render','#e2d4b9'),a=w/2,lobby=1.54,beam=3.48
+  const model=building(p,{id:'paradise/paradise-house',period,width:w,depth:d,eaves:h,wall:plaster,
+    roof:{rise,cover:tile},outline:[[-a,-lobby],[-a+lobby,0],[a,0],[a,-d],[-a,-d]].map(v=>p.survey(...v)),
+    source:'Oxford Heritage Walks 5 n.241. OS PH. EA DSM 9–10m. OpenTable 84559081, 86795698-1',
+    inferred:'Timber sections, period lettering, window divisions, entry steps and rear lights'})
+  // Frame each opening with the jambs in the photograph. Posts upstairs
+  // end on the bressummer and stop against the transoms of the big lights.
+  const panel=(id,plane,width,base,top,wall)=>model.elevation(id,plane,{base,top,width,wall,skin:true})
+  // Ground occupancy stops at the entrance returns. All five faces
+  // have an outer leaf, so only the projected corner needs a soffit.
+  p.block(lobby/2,-d/2,w-lobby,d)
+  p.block(-a+lobby/2,-d/2-lobby/2,lobby,d-lobby)
+  const east=face(p,-a,-d/2,-pi/2)
+  const opening=(f,id,x,y,width,height,n)=>light(f,id,x,y,width,height,n,4,'casement',chalk)
+  for(const [id,f,length,hand,windows] of [
+    ['north',p,w,-1,[[-.59,.96],[1.66,.96]]],
+    ['east',east,d,1,[[-5.39,1.05],[-3.08,1.05],[-.21,1.05],[3.67,1.05]]]]){
+    const span=length-lobby,offset=-hand*lobby/2,g=face(f,offset,0)
+    const plinth=panel(id+'-cellar',g,span,-1.21,1.39,red)
+    const bar=panel(id+'-bar',face(f,offset,0),span,1.39,beam,plaster)
+    for(const y of [1.39,3.33])bar.box(0,y,.063,span,.157,.159,dark)
+    for(const u of sides)bar.box(u*(span/2-.046),2.39,.044,.118,2.05,.133,dark)
+    for(const [i,[u,width]] of windows.entries()){
+      const x=u-offset
+      opening(bar,'bar-'+i,x,2.21,width,1.21,3)
+      for(const k of sides)bar.box(x+k*(width/2+.065),2.39,.044,.115,1.92,.134,dark)
+      bar.box(x,2.901,.058,width+.22,.112,.133,dark)
+      if(hand===1&&i<2){
+        light(plinth,'cellar-'+i,x,.66,1.03,.46,4,1,'fixed',tar)
+        plinth.box(x,.969,.034,1.31,.122,.131,red)
+      }
     }
-    f.box(corner*(width/2-.86),2.99,.082,.164,1.86,.206,dark,0,corner*-.81)
   }
-  frame(p,w,-1)
-  frame(east,d,1)
-  const bar=(f,x,y,width,height,n)=>casement(face(f,x,.13),0,y,width,height,n,4,chalk)
-  for(const x of [-.59,1.66])bar(p,x,2.21,.96,1.21,3)
-  for(const x of [-5.39,-3.08,-.21,3.67])bar(east,x,2.21,1.05,1.21,3)
-  for(const x of [-5.39,-3.08])bar(east,x,.66,1.03,.46,4)
-  bar(east,-.64,5.33,1.46,1.32,4)
-  // Close-studded cross gable with a two-tier oriel above the bar.
-  function gable(f,width,rise){
+  const door=panel('lobby',face(p,-a+lobby/2,-lobby/2,-pi/4),lobby*Math.SQRT2,-1.21,beam,plaster)
+  door.door({id:'entry',width:1.17,height:2.32,paint,trim:dark,sill:.334,fanlight:'square',fanHeight:.539})
+  for(const k of sides){
+    door.box(k*.982,1.19,.03,.18,4.58,.209,dark)
+    door.beam(k*.95,2.65,.093,k*.64,3.43,.093,.13,dark)
+    door.cyl(k*.89,2.29,.23,.137,.096,.33,{gas:'#ffd58a'},4)
+    door.cyl(k*.89,2.52,.23,.033,.188,.14,iron,4)
+  }
+  for(let i=0;i<3;i++)door.box(0,.018+i*.115,.522-i*.19,1.56,.172,.36,stone)
+  p.box(-a+lobby/2,beam-.028,-lobby/2,lobby+.104,.087,lobby+.104,dark)
+  p.box(a-leaf/2,2.6,-d/2,leaf,7.68,d-2*leaf,plaster)
+  const front=gable(model,'front',face(p,0,0),w,beam,h,rise,plaster)
+  const rear=gable(model,'rear',face(p,0,-d,pi),w,-1.21,h,rise,plaster)
+  for(const k of sides){
+    light(rear,'chamber-'+k,k*1.48,5.11,1.25,1.45,3)
+    if(k===1)entry(rear,'delivery',1.48,1.41,2.32,oak,{kind:'boarded',paired:true})
+    else light(rear,'kitchen',-1.48,1.91,1.37,1.45,3)
+  }
+  function frame(f,len,x,width,n,top){
+    const timber=retain(f,'drinkwater-'+top)
+    for(const y of [3.54,4.38,6.41])timber.box(0,y,.056,len+.04,.136,.154,dark)
+    const gap=width/2+.059
+    for(const k of sides){
+      const start=x+k*gap,distance=len/2-k*start,steps=Math.max(1,Math.round(distance/.47))
+      for(let i=0;i<=steps;i++){
+        const u=start+k*distance*i/steps
+        timber.box(u,4.964,.046,.113,2.951,.121,dark)
+        if(i%2===0)timber.beam(u,3.261,-.278,u,3.472,.074,.125,dark)
+      }
+    }
+    const intervals=Math.round(width/.463)
+    for(let i=1;i<intervals;i++)timber.box(x+width*(i/intervals-.5),3.972,.062,.11,.823,.136,dark)
+    opening(f,'upper',x,(4.46+top)/2,width,top-4.46,n)
+    if(top<6.271)timber.box(x,(top+6.36)/2,.054,.113,6.36-top,.131,dark)
+  }
+  function braces(f,width,r){
     for(let i=-4;i<=4;i++){
-      const top=rise*(1-Math.abs(i)/5)
+      const top=r*(1-Math.abs(i)/5)
       f.box(i*width/10,h+top/2,.084,.126,top,.18,dark)
     }
     for(const k of sides){
-      f.beam(k*width/2,h,.15,0,h+rise,.15,.181,dark)
-      f.beam(k*.82,h+rise*.63,.15,0,h+rise*.29,.15,.11,dark)
+      f.beam(k*width/2,h,.15,0,h+r,.15,.181,dark)
+      f.beam(k*.82,h+r*.63,.15,0,h+r*.29,.15,.11,dark)
     }
-    f.box(0,h+rise*.29,.118,width*.71,.14,.23,dark)
+    f.box(0,h+r*.29,.118,width*.71,.14,.23,dark)
   }
-  gable(p,w,2.84)
-  bar(p,1.54,5.33,2,1.56,4)
-  const bay=face(east,4.25,.36)
-  bay.box(0,4.97,-.33,4.55,2.98,.66,plaster)
-  pitch(face(bay,0,-1.81,pi/2),0,h,0,3.75,4.55,2.72,tile,plaster)
-  gable(bay,4.55,2.72)
-  for(const y of [3.55,4.39,6.39])bay.box(0,y,.047,4.61,.15,.191,dark)
-  for(let i=-5;i<=5;i++){
-    bay.box(i*.439,4.97,.046,.112,2.89,.139,dark)
-    bay.beam(i*.439,3.17,-.39,i*.439,3.54,.08,.117,dark)
-  }
-  bar(bay,0,5.38,2.33,1.66,6)
-  for(const z of [-3.95,-10.85])stack(p,.29,9.17,z,3,red)
-  stack(p,-2.34,8.73,-4.67,2,red)
-  east.cyl(1.88,3.26,.19,.072,.072,6.67,iron,8)
+  frame(front,w,1.54,2,4,6.045)
+  braces(front,w,rise)
+  const span=4.55,axis=(d-span)/2,projection=.36
+  const upper=panel('east',face(east,-span/2,0),d-span,beam,h,plaster)
+  frame(upper,d-span,span/2-.64,1.46,4,5.884)
+  const bay=gable(model,'oriel',face(east,axis,projection),span,beam,h,2.72,plaster)
+  frame(bay,span,0,2.33,6,6.217)
+  braces(bay,span,2.72)
+  east.box(axis,4.96,projection/2-leaf,span,h-beam,projection,plaster)
+  east.box(axis,beam-.07,projection/2,span,.151,projection,dark)
+  for(let i=-5;i<=5;i++)bay.beam(i*.439,3.17,-.39,i*.439,3.54,.073,.117,dark)
+  const stacks=[[.29,-3.95,9.17,3],[.29,-10.85,9.17,3],[-2.34,-4.67,8.03,2]]
+  roofPlanes(p,{wings:[{z:-d/2,y:h,width:d+.24,depth:w+.23,rise,yaw:pi/2},
+    {x:-(a+projection+.155)/2,y:h,z:-span/2,width:a+projection+.155,depth:span+.15,rise:2.72}],
+    openings:stacks.map(([x,z,y,n])=>({plan:roofFootprint({x,z,width:n*.388+.17,depth:.736}),
+      apron:.092,upstand:.151})),colour:tile,thickness:.094})
+  for(const [x,z,y,n] of stacks)stack(p,x,y,z,n,red)
+  downpipe(east,{head:false,path:[[1.894,6.351,.174],[1.894,3.51,.174],[1.894,.143,.174],[1.894,.076,.27]]})
   east.box(-3.93,5.51,.198,3.87,.75,.18,paint)
   east.sign('PARADISE  HOUSE',-3.93,5.51,.297,3.67,.57,paint,chalk)
 }
-
-// OS 25-inch Baths. First-edition layout in Hassall et al., Oxoniensia
-// 49 (1984), p.274 fig.62 has an open garden here. Adopt the later plan.
-// Roof lanterns, masonry, service buildings and the garden wall are inferred.
-function baths(){
-  const f=house(3.16,468.48,-1.59,490.1,6.27,4.48,1.94,brick,slate)
-  for(const k of sides){
-    const side=face(f,0,k<0?-6.27:0,k<0?pi:0)
-    for(let i=-3;i<=3;i++){
-      opening(side,i*3.03,3.05,1.46,.91,4,2,cream)
-      side.box(i*3.03+1.39,2.07,.07,.283,4.62,.2,brick)
+// The Baths on the north sheet of the composite map belong to the
+// 1920s (OX095, History of Post-medieval Water Supply in Oxfordshire,
+// and Illustrated Oxford Journal, May 1922, quoted in Bathing in
+// Paradise). For 1907 follow Hassall et al., Oxoniensia 49 p.274 fig.62
+// and OX19PS13 fig.2, the OS 1:500 town plan. The latter gives the
+// dotted walks, trees and chequered ranges west of the central walk.
+function garden(s){
+  const source='OS 1878 town plan in OX19PS13 fig.2. Hassall et al. fig.62, 1880.'
+  const inferred='Garden retained to 1907. Chequered fabric interpreted as glass. Frames and potting shed conjectural.'
+  const shed=range('greyfriars/potting',[.82,482.05],[-.47,489.08],2.29,2.33,.78,red,source,inferred,slate)
+  entry(shed.front,'shed',-1.27,.971,1.93,oak,{kind:'boarded'})
+  light(shed.front,'bench',1.33,1.57,1.32,.773,3,2,'fixed',paint)
+  const hot=range('greyfriars/glasshouse',[3.66,483.13],[10.62,484.16],3.05,2.031,1.05,red,source,
+    inferred,material('glass','#596b65'))
+  for(const f of [hot.front,hot.rear]){
+    for(let i=-2;i<=2;i++){
+      const x=i*1.31
+      light(f,'frame-'+i,x,1.12,1.174,1.16,3,3,'fixed',paint)
+      f.box(x-.655,1.22,.041,.077,1.53,.096,paint)
     }
+    for(let i=-10;i<=10;i++)f.beam(i*.341,2.083,.064,i*.341,3.156,-1.525,.056,paint)
+    f.box(0,2.02,.037,f.w,.188,.223,paint)
   }
-  f.box(0,6.41,-3.14,14.74,1.21,1.73,pane)
-  for(let i=-10;i<=10;i++)for(const k of sides)f.box(i*.72,6.54,-3.14+k*.89,.08,.96,.085,iron)
-  pitch(f,0,7,-3.14,14.95,2.01,.43,slate,brick)
-  const entrance=face(f,f.w/2,-3.14,pi/2)
-  door(entrance,0,1.37,2.42,paint)
-  entrance.sign('B A T H S',0,3.12,.155,2.56,.46,paint,cream)
-  const store=house(31,474.88,12.89,471.86,7.12,3.14,1.72,brick,slate)
-  for(let i=-2;i<=2;i++)opening(store,i*3.42,1.81,1.43,1.22,3,1,cream)
-  house(35.34,478.34,32.75,491.49,4.34,3.57,1.43,brick)
-  wall(5.02,491.62,32.4,495.8,1.98,brick)
-  wall(39.5,475.34,36.13,495.72,2.13,brick)
-}
-
-// South bank of the turn towards Swan Bridge. The passage into the
-// narrow court is kept between the two ranges, as in the OS town plan.
-function court(s){
-  const bend=house(-27.92,453.77,-41.52,444.08,7.17,5.64,2.38,'#c3ae8d',slate)
-  for(let i=0;i<3;i++){
-    const f=face(bend,(i-1)*5.86,0)
-    sash(f,-1.23,1.44,1.09,1.33)
-    door(f,1.18,1.06,2.24,i?paint:tar)
-    sash(f,-.87,4.18,1.17,1.31)
-    stack(f,1.99,7.77,-3.71,2,brick)
-  }
-  const wing=house(-46.42,449.73,-53.95,457.68,4.76,4.32,2.13,brick)
-  for(const x of [-4.2,0,4.2])opening(wing,x,2.23,1.42,1.58,3,2,cream)
-  const lane=house(-20.46,456.94,-30.26,463.9,4.96,5.31,2.21,'#a99a80',slate)
-  for(const x of [-3.88,.3,4.1]){
-    sash(lane,x,4.04,1.08,1.34)
-    door(lane,x-.7,.92,2.3,oak)
-    sash(lane,x+.81,1.49,1.05,1.2)
-  }
-  stack(lane,3.02,7.24,-2.3,3,brick)
-  const corner=face(lane,-lane.w/2,-2.48,-pi/2)
-  sash(corner,0,3.96,1.07,1.28)
-  opening(corner,.34,1.34,.93,1.04,3,4,cream)
-  const square=house(-18.79,489.17,-16.89,471.17,6.51,5.67,2.21,brick,slate)
-  for(let i=0;i<4;i++){
-    const f=face(square,(i-1.5)*4.63,0)
-    door(f,1.11,1,2.24,paint)
-    sash(f,-.82,1.49,1.12,1.36)
-    sash(f,-.82,4.18,1.12,1.36)
-    if(i%2)stack(f,-2.16,7.5,-3.32,2,brick)
-  }
-  // Shallow service ranges on the backs of the Castle Ditch plots.
-  const bake=house(6.09,441.67,5.89,447.07,2.79,3.28,1.56,brick,slate)
-  door(bake,0,.98,2.29,oak)
-  house(15.31,445.97,15.47,440.95,3.58,3.14,1.53,brick)
-  house(19.72,444.34,19.67,440.41,2.74,2.88,1.29,stone)
-  for(const [a,b,A,B] of [[6.2,441.8,6.14,447.29],[9.58,441.56,9.45,447.32],
-    [22.9,439.28,23.1,448.34],[25.51,437.59,26.44,445.14],[30.13,434.69,31.62,439.55],
-    [35.74,431.78,38.71,437.49],[39.85,429.46,43.11,436.38]])wall(a,b,A,B,1.72,stone)
-  const river=house(-42.48,443.17,-61.41,431.32,5.07,4.95,1.91,brick,slate)
-  for(let i=-2;i<=2;i++){
-    const f=face(river,i*4.42,0)
-    door(f,1.02,.96,2.29,paint)
-    sash(f,-.85,1.46,1.06,1.27)
-    sash(f,-.68,3.79,1.07,1.16)
-    if(i%2===0)stack(f,-1.57,6.54,-2.47,2,brick)
-  }
-  // Close the court on the mill-stream side. The short washhouse
-  // and the brick partitions follow the OS property's dog-leg.
-  const laundry=house(-55.37,458.58,-56.36,455.81,6.71,2.75,1.21,brick)
-  opening(laundry,0,1.65,1.21,.88,3,2,cream)
-  wall(-52.7,458.94,-50.91,463.76,1.61,stone)
-  wall(-50.91,463.76,-57.31,469.18,1.61,stone)
-  wall(-57.31,469.18,-57.49,477.98,1.64,brick)
-  wall(-36.9,453.23,-30.94,460.32,1.72,brick)
-  tree(s,-42.2,464.1,6.37)
+  entry(hot.ends[-1],'entry',0,.817,1.87,paint,{kind:'glazed'})
+  const cold=range('greyfriars/cold-house',[3.14,486.28],[6.26,486.79],1.68,1.469,.522,red,source,
+    inferred,material('glass','#596b65'))
+  light(cold.front,'lights',0,.767,2.83,.804,6,2,'fixed',paint)
+  divide([[-1.11,471.34],[-4.39,489.58],[-3.06,489.98],[35.85,497.31],[41.63,473.01]],1.877,rubble)
+  divide([[37.31,472.31],[32.45,496.65]],1.63,red)
+  paving(5.88,467.64,2.13,489.21,1.2)
+  paving(5.71,470.91,32.57,474.29,1.43)
+  paving(15.48,471.83,11.62,491.03,1.069)
+  paving(13.65,481.03,33.45,484.38,1.12)
+  paving(3.38,489.33,32.13,494.94,1.01)
+  for(const [a,b,h] of [[-2.52,474.09,4.97],[-6.9,474.93,4.13],[7.53,473.41,4.37],[12.37,476.88,4.95],
+    [17.27,475.26,4.04],[18.34,484.16,5.41],[27.84,476.47,5.76],[24.43,491.79,4.2],
+    [8.26,487.79,4.71],[31.36,487.78,3.95],[20.16,490.08,3.89]])tree(s,a,b,h)
 }
 
 export function paradise(s){
   jollyFarmers()
   greyfriars(s)
-  baths()
-  court(s)
+  paradiseHouse()
+  garden(s)
+  paving(-7.65,460.34,-7.91,466.45,2.383,'#aa9b84')
+  paving(-8.1,466.33,-9.27,470.56,2.188,'#aa9b84')
+  paving(-6.69,460.24,19.99,460.43,1.53,'#aa9b84')
+  paving(20.07,460.49,33.31,458.43,1.27,'#aa9b84')
+  paving(33.2,458.13,45.86,459.33,1.93,'#aa9b84')
+  paving(45.98,459.51,43.32,473.48,2.27,'#aa9b84')
+  oldMalthouse()
+  paradiseCourts(s)
 }
