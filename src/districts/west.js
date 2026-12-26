@@ -641,7 +641,7 @@ export const westPlaces=[
   view('Prison gate',27,337,205,11),
   view('County Hall',68,319,212,12),
   view('County Hall from New Road',85,321,274,10),
-  view('Castle mound',-29,304,151,-8,19.65),
+  view('Castle mound',-29,304,151,-8,1.7),
   view('St George’s Tower',-72,334,170,17),
   view('Castle Mill',-119,351,119,9),
   view('Tidmarsh Lane',-112,237,117,9),

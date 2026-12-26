@@ -46,6 +46,7 @@ import {backboneDeck} from '../districts/west/backbone.js'
 import {headingtonDeck} from '../districts/east/headington.js'
 import {cherwellDeck} from '../districts/east/magdalenLandscape.js'
 import {southDeck} from './grandpontSurvey.js'
+import {motteLevel} from '../districts/west/motte.js'
 import {canalDeck} from '../water/navigation.js'
 import {inValleyWater} from '../water/valley.js'
 import {parksBridgeHeight} from '../university/universityParks.js'
@@ -121,6 +122,8 @@ export function walkingLevel(pavement){
       if(h!==undefined)return heightAt(...churchBase)+h
     }
     const [a,b]=grid(x,z)
+    const motte=motteLevel(a,b)
+    if(motte!==undefined)return motte
     const museum=museumFloor(a,b)
     if(museum!==undefined)return museum
     const eagle=eagleFloor(a,b)
