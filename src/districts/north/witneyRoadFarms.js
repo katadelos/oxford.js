@@ -1,3 +1,4 @@
+import {coggesShores} from './coggesShores.js'
 import {house,barn,boundary} from './ducklington.js'
 import {stoneRoof} from './burfordStone.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
@@ -33,30 +34,7 @@ function northfield(s){
 }
 
 function shoresGreen(s){
-  // Clementsfield, plot 152, beside the Witney one-mile stone.
-  house([-13811,-3224,-13805,-3222],11,4.75,2.26,'dw','ww',stoneRoof)
-  path([[-13814,-3196],[-13805,-3223]],1.6)
-  house([-13765,-3209,-13767,-3183],7.2,5.23,2.96,'wwdwwdww','wwwwwwww',stoneRoof)
-  barn([-13764,-3227,-13765,-3210],7.1,3.71,2.34,stoneRoof)
-  barn([-13764,-3203,-13746,-3202],5,2.81,1.73)
-  barn([-13745,-3178,-13744,-3192],6,3.08,2.13)
-  parcel([[-13765,-3201],[-13744,-3200],[-13746,-3176],[-13766,-3184]],gravel)
-  path([[-13756,-3170],[-13755,-3197]],3.27)
-  broadleaf(s,-13753,-3226,5.4)
-  broadleaf(s,-13755,-3214,4.7)
-  barn([-13611,-3185,-13592,-3182],5.6,3.24,2.19)
-  boundary([[-13611,-3185],[-13613,-3176],[-13595,-3173],[-13592,-3182]])
-  path([[-13579,-3117],[-13580,-3157],[-13596,-3160],[-13593,-3175]],2.9)
-
-  // Shores Green, plots 150 and 140 on opposite sides of the bend.
-  house([-13480,-3141,-13467,-3147],4.85,4.37,2.29,'wdww','wwww')
-  house([-13458,-3149,-13450,-3153],5.1,4.68,2.01,'wdw','www')
-  house([-13436,-3165,-13425,-3163],4.46,4.57,2.18,'wdw','www')
-  house([-13462,-3094,-13469,-3086],6.37,5.08,2.54,'wdw','www',stoneRoof)
-  path([[-13457,-3132],[-13465,-3145]],1.65)
-  path([[-13432,-3140],[-13434,-3164]],1.49)
-  path([[-13391,-3159],[-13402,-3155],[-13423,-3151]],1.75)
-  path([[-13490,-3122],[-13470,-3091]],2.2)
+  coggesShores(s)
   // Chosely Farm, plot 203, at the end of the straight approach.
   path([[-12896,-3371],[-12953,-3489],[-12961,-3491],[-12978,-3485]],3.9)
   house([-12994,-3498,-12978,-3503],6.46,5.12,2.94,'wwdww','wwwww',stoneRoof)

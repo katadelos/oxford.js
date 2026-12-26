@@ -1,13 +1,17 @@
+import {coggesMill} from './coggesMill.js'
+import {material} from '../../architecture/materials.js'
+import {fieldFlora} from './coggesFlora.js'
+import {rail} from './coggesWalls.js'
 import {site} from '../../core/site.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 import {windrushLevel,upperLevel} from '../../survey/windrush.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,willow} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel} from '../../landscape/cover.js'
-import {run,face,pitch,opening,door,stack,shell,sides,wall,pi,trim,brick,slate} from '../../architecture/range.js'
-import {hedge} from './duckWest.js'
+import {run,pitch,opening,door,shell,sides,wall,slate} from '../../architecture/range.js'
+import {villageHedge as hedge} from './duckHedges.js'
 
-const wood='#715338',oak='#534433',stone='#bdab89',iron='#41413b',tile='#867562'
+const wood='#715338',oak='#534433',stone='#bdab89',tile='#867562'
 // OS SP3509. Crown Lane crosses the common on two separate footbridges.
 // Two smaller FBs upstream by the gas works and the mill meadows.
 // Span ends outside the incised banks. Timber details are inferred.
@@ -37,21 +41,23 @@ const spans=[
   [-15417,-3797,-15411,-3811,1.54,16.94],
   [-15356,-3777,-15364,-3765,1.52,16.80],
   [-15584.6,-3867.3,-15579.7,-3876.5,1.42],
-  [-14734,-3315,-14724,-3303,1.42],
+  [-14734,-3315,-14718,-3300.5,1.42],
   [-14874,-3221,-14878,-3246,1.58]
 ].map(([a,b,A,B,w,deck])=>{
   const length=Math.hypot(A-a,B-b),c=(A-a)/length,s=(B-b)/length
-  return {a,b,A,B,length,c,s,w,level:deck??(a< -16300?upperLevel:windrushLevel)((b+B)/2)+1.21}
+  // Lengthen the two ramps on the common to the first bank supports.
+  const ramp=a===-15022?9.35:a===-15098?7.75:5
+  return {a,b,A,B,length,c,s,w,ramp,level:deck??(a< -16300?upperLevel:windrushLevel)((b+B)/2)+1.21}
 })
 export {spans as coggesSpans}
 function height(span,x){
-  const {length,level,west,east}=span
-  if(x<5)return west+(level-west)*x/5
-  if(x>length-5)return east+(level-east)*(length-x)/5
+  const {length,level,west,east,ramp}=span
+  if(x<ramp)return west+(level-west)*x/ramp
+  if(x>length-ramp)return east+(level-east)*(length-x)/ramp
   return level
 }
 export function coggesDeck(a,b){
-  if(a< -16818||a> -14719||b< -4542||b> -3140)return null
+  if(a< -16818||a> -14717||b< -4542||b> -3140)return null
   for(const p of spans){
     const u=a-p.a,v=b-p.b,x=u*p.c+v*p.s
     if(x>=0&&x<=p.length&&Math.abs(v*p.c-u*p.s)<p.w/2)return height(p,x)
@@ -60,7 +66,7 @@ export function coggesDeck(a,b){
 }
 function bridges(){
   for(const p of spans){
-    const {a,b,A,B,w,length}=p
+    const {a,b,A,B,w,length,ramp}=p
     p.west=heightAt(...world(a,b))+.054
     p.east=heightAt(...world(A,B))+.054
     const f=site(0,0,a,b,Math.atan2(B-b,A-a)),n=Math.ceil(length/.254)
@@ -69,9 +75,13 @@ function bridges(){
       const x=length*(i+.5)/n
       f.box(x,y(x)-.061,0,length/n-.009,.122,w,i%5?'#917b5d':'#827052')
     }
+    if(a===-15022&&b===-3162){
+      ironBridge(f,length,w,y,ramp)
+      continue
+    }
     for(const k of sides){
       const z=k*(w/2-.07)
-      for(const [x,X] of [[0,5],[5,length-5],[length-5,length]]){
+      for(const [x,X] of [[0,ramp],[ramp,length-ramp],[length-ramp,length]]){
         f.beam(x,y(x)-.21,z*.78,X,y(X)-.21,z*.78,.244,oak)
         for(const h of [.52,1.07])f.beam(x,y(x)+h,z,X,y(X)+h,z,.094,wood)
       }
@@ -89,62 +99,64 @@ function bridges(){
   }
 }
 
-// Farm Mill (Corn), OS SP359092, astride the head race on the lane
-// from Mount Mills. The OS gives the breaks in the range and sluice.
-// Wheel construction, loft doors, hoist and roof heights conjectural.
-function farmMill(){
-  const f=site(0,0,-15020,-2725,-.037),y=windrushLevel(-2725)-f.height
+// POX0560860 (1910–20): Priory left of the tower, pale paired
+// diagonal trusses between darker stone cheeks. Assign this to the
+// eastern bridge on SP3509. Panel count and the hidden bank seats
+// are inferred. Both rails follow the same grade as the walking deck.
+function ironBridge(f,length,w,y,ramp){
+  const paint='#9ea99b',edge='#616e67',base=material('rubble','#a09580')
   for(const k of sides){
-    const x=k*9.82
-    f.box(x,y+3.48,0,14.27,12.4,8.67,stone)
-    f.block(x,0,14.27,8.67)
-    f.box(x,y+1.02,0,14.48,.192,8.87,trim)
-  }
-  f.box(0,y+7.41,0,5.45,4.54,8.67,stone)
-  f.box(0,y+5.12,0,5.56,.37,8.84,oak)
-  pitch(f,0,y+9.68,0,34.47,9.19,3.44,tile,stone)
-  for(const k of sides){
-    const front=face(f,0,4.34*k,k>0?0:pi)
-    for(const x of [-15,-11.32,-7.96,-4.47,4.47,8.04,11.54,15]){
-      for(const h of [2.34,5.42,8.22])opening(front,x,y+h,1.3,1.58,3,2)
+    const a=k<0?0:length
+    f.box(a-k*1.31,y(a)-1.49,0,2.71,2.93,w+.81,base)
+    f.box(a-k*1.31,y(a)-.186,0,2.81,.221,w+.98,'#cabda2')
+    for(const j of sides){
+      const z=j*(w/2+.18)
+      f.box(a-k*1.31,y(a)-.75,z,2.81,1.67,.44,base)
+      f.box(a-k*1.31,y(a)+.11,z,2.86,.129,.53,'#c4b89c')
     }
-    opening(front,0,y+8.11,1.37,1.56,3,2)
-    const end=face(f,k*16.96,0,k*pi/2)
-    for(const h of [2.22,5.23,8.08]){
-      for(const j of sides)opening(end,j*2.97,y+h,1.09,1.46,2,2)
-      end.box(0,y+h,.092,2.06,2.32,.16,wood)
-      for(let j=-4;j<=4;j++)end.box(j*.22,y+h,.19,.02,2.23,.03,oak)
-      for(const j of sides)end.box(0,y+h+.72*j,.2,2.13,.12,.06,iron)
+    const z=k*(w/2-.064)
+    for(const [a,b,n] of [[0,ramp,6],[ramp,length-ramp,6],[length-ramp,length,6]]){
+      const step=(b-a)/n
+      for(const h of [-.18,.11,1.18])
+        f.beam(a,y(a)+h,z,b,y(b)+h,z,h<0?.206:.098,h<0?edge:paint)
+      for(let i=0;i<n;i++){
+        const u=a+i*step,v=u+step,j=i%2
+        f.box(u,y(u)+.475,z,.092,1.493,.101,paint)
+        f.beam(u,y(u)+.11+1.055*j,z,v,y(v)+1.166-1.055*j,z,.098,paint)
+        f.beam(u,y(u)+1.166-1.055*j,z+k*.034,v,y(v)+.11+1.055*j,z+k*.034,.056,paint)
+        f.box(u,y(u)+.11,z+k*.052,.216,.173,.039,edge)
+      }
     }
-    end.box(0,y+10.34,1.04,2.34,2.29,2.18,wood)
-    pitch(face(end,0,1.04,pi/2),0,y+11.5,0,2.65,2.67,1.16,slate,wood)
-    end.box(0,y+10.28,2.45,.22,.22,1.35,oak)
-    end.cyl(0,y+8.9,2.93,.024,.024,2.83,iron,7)
-    end.cyl(0,y+7.59,2.93,.18,.18,.15,iron,10,0,pi/2)
+    f.box(length,y(length)+.475,z,.092,1.493,.101,paint)
+    f.obstacle(length/2,z,length,.118)
   }
-  const wheel=face(f,0,1.59,pi/2)
-  wheel.cyl(0,y+1.61,0,.238,.238,6.3,iron,12,0,pi/2)
-  for(let i=0;i<28;i++){
-    const t=i*pi/14,X=Math.cos(t),Y=Math.sin(t)
-    wheel.box(X*2.84,y+1.61+Y*2.84,0,.51,.108,3.32,wood,0,t)
-    for(const k of sides){
-      wheel.box(X*2.55,y+1.61+Y*2.55,k*1.56,.23,.606,.173,oak,0,t)
-      if(i%2===0)wheel.beam(0,y+1.61,k*1.56,X*2.61,y+1.61+Y*2.61,k*1.56,.151,wood)
-    }
+}
+
+// Taunt POX0116189 (1900): pollard fringe and an open grazed bank
+// with rails. Exact clumps, species mix and fencing inferred along
+// the marked bends. Leave the view of the Priory over the truss open.
+function riverMeadows(g){
+  const flora=fieldFlora()
+  for(const line of [
+    [[-15070,-3182],[-15057,-3194],[-15041,-3181],[-15031,-3167]],
+    [[-15059,-3117],[-15056,-3099],[-15041,-3076],[-15029,-3047]],
+    [[-15000,-3102],[-14980,-3091],[-14965,-3063]],
+    [[-14985,-2944],[-14968,-2908],[-14967,-2856]],
+    [[-15001,-2872],[-15002,-2827],[-15005,-2780]],
+    [[-14995,-2743],[-14986,-2735],[-14977,-2738]]
+  ]){
+    path(line,2.32,{colour:'#758650',height:.33,priority:3})
+    flora.margin(line,'sedge',.53,1.46,1.65)
+    flora.margin(line,'rush',.77,4.89,1.12)
   }
-  for(const [x,z,X,Z,d,h] of [[-15013,-2729.61,-15005,-2729.9,7.4,6.3],[-15003,-2719,-15000,-2719,12,3.96],[-15035,-2729,-15026,-2729,2.69,3.5]]){
-    const r=run(x,z,X,Z)
-    shell(r,d,h,1.97,stone,slate)
-    door(r,-r.w*.22,1.3,2.3,oak)
-    if(r.w>5)opening(r,r.w*.23,1.84,1.37,1.59,3,2)
-    if(h>6)stack(r,1,h+1.26,-d/2,2,brick)
-  }
-  parcel([[-15073,-2750],[-15056,-2758],[-15033,-2732],[-15039,-2714],[-15068,-2694]],gravel)
-  for(let i=0;i<7;i++){
-    const bag=site(0,0,-15042+i*.69,-2720+i%2*.67)
-    bag.ball(0,.5,0,.405,.59,.331,'#b8a071')
-    bag.cyl(0,1.02,0,.169,.078,.174,'#a18961',7)
-  }
+  for(const p of [[-15066,-3171,8.5],[-15047,-3123,7.1],[-15010,-3098,9.3],
+    [-14983,-3076,6.7],[-14970,-2943,7.7],[-14994,-2860,8.6],[-14992,-2783,7.2],
+    [-14986,-2743,6.8],[-14952,-3063,6.4],[-14928,-3060,7.6]])willow(g,...p)
+  rail([[-14997,-3171],[-14962,-3176],[-14942,-3179]])
+  rail([[-15000,-3160],[-14979,-3164],[-14958,-3167]])
+  rail([[-14984,-3072],[-14956,-3087],[-14941,-3088]])
+  rail([[-14998,-2953],[-14996,-2908],[-14994,-2878],[-14996,-2827]])
+  flora.finish()
 }
 
 // NHLE 1016269. The old manorial site and buried mill are earthworks
@@ -155,14 +167,12 @@ function oldManor(g){
   parcel([[-14956,-3050],[-14931,-3045],[-14902,-3055],[-14897,-3030],[-14934,-3016]],lawn)
   for(const [x,z] of [[-14948,-3041],[-14935,-3039],[-14921,-3041],[-14909,-3046],
     [-14902,-3039],[-14914,-3032],[-14927,-3030],[-14940,-3030],[-14934,-3022],[-14905,-3033]])tree(g,x,z,5.7+Math.cos(x),x)
-  for(const [x,z] of [[-14969,-3049],[-14965,-3025],[-14944,-3009],[-14917,-3007],
-    [-14901,-3017],[-14882,-3033],[-14885,-3053],[-14914,-3060],[-14950,-3058]]){
-    const f=site(0,0,x,z)
-    for(let i=0;i<29;i++){
-      const t=i*2.4,r=.5*Math.sqrt(i),a=r*Math.cos(t),b=r*Math.sin(t)
-      for(const k of sides)f.beam(a,-.24,b,a+k*.23,.4+.45*Math.cos(t)**2,b+.29,.047,i%3?'#797e39':'#aaa05c')
-    }
-  }
+  const flora=fieldFlora()
+  const rim=[[-14969,-3049],[-14965,-3025],[-14944,-3009],[-14917,-3007],
+    [-14901,-3017],[-14882,-3033],[-14885,-3053],[-14914,-3060],[-14950,-3058]]
+  flora.margin(rim,'rush',.82,3.3,2.42)
+  flora.margin(rim.slice(2,6),'sedge',.51,1.16,1.85)
+  flora.finish()
   hedge([[-14892,-3094],[-14890,-3068],[-14869,-3076],[-14851,-3085]],.88)
   for(const [x,z] of [[-14887,-3082],[-14874,-3087],[-14867,-3079],[-14856,-3091],[-14842,-3077]])tree(g,x,z,6.3)
 }
@@ -217,21 +227,14 @@ export function coggesRiver(g){
   path([[-14824,-3183],[-14824,-3170]],3.57)
   path([[-14737,-3185],[-14748,-3180]],3.12)
   path([[-14719,-3156],[-14730,-3153]],2.96)
-  path([[-14703,-3265],[-14724,-3303],[-14734,-3315],[-14756,-3349]],1.4)
+  path([[-14703,-3265],[-14709,-3284],[-14713,-3296],[-14718,-3300.5],[-14734,-3315],[-14756,-3349]],1.4)
   path([[-14878,-3250],[-14868,-3289],[-14857,-3370],[-14849,-3471]],1.37)
-  hedge([[-14865,-3281],[-14854,-3371],[-14846,-3468]],1.21)
+  hedge([[-14865,-3281],[-14854,-3371],[-14847,-3456]],1.21)
   hedge([[-14868,-3254],[-14812,-3267],[-14767,-3298]],.87)
   for(const [a,b] of [[-14749,-3267],[-14731,-3273],[-14767,-3264],[-14715,-3291],
-    [-14783,-3270],[-14856,-3416],[-14861,-3338],[-14890,-3248]])tree(g,a,b,7.8)
-  // Parish allotments north of Church Lane (173 and 187).
-  for(let j=0;j<12;j++){
-    const x=-14839+j*6.12
-    const end=-3266-j*3.95
-    for(let k=0;k<4;k++)path([[x+k*1.43,-3424+j*3.7],[x-11+k*1.43,end]],1.22,
-      {colour:['#9b8c59','#687541','#736140','#738346'][(k+j)%4],height:k===2?.024:.23})
-    path([[x+5.27,-3424+j*3.7],[x-5.73,end]],.84)
-  }
-  farmMill()
+    [-14783,-3270],[-14856,-3416],[-14857,-3338],[-14890,-3248]])tree(g,a,b,7.8)
+  riverMeadows(g)
+  coggesMill()
   crownLane(g)
   oldManor(g)
   parcel([[-15149,-3293],[-15100,-3381],[-15070,-3375],[-15028,-3332],

@@ -1,10 +1,12 @@
 import {site} from '../../core/site.js'
-import {run,face,pitch,sides} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
+import {run,sides} from '../../architecture/range.js'
+import {streetRange} from '../../architecture/stoneRange.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel,clay} from '../../landscape/cover.js'
-import {barn,boundary} from './ducklington.js'
-import {hedge} from './duckWest.js'
+import {store} from './coggesLane.js'
+import {boundary,gate,rail as fence} from './coggesWalls.js'
+import {coggesFields} from './coggesFields.js'
+import {villageHedge as hedge} from './duckHedges.js'
 
 const oak='#62503a',iron='#383732',stone='#b6a68b',cap='#cebe9e',slate='#625e58'
 const track={colour:'#ac9c74',height:.043,priority:12}
@@ -12,29 +14,6 @@ const track={colour:'#ac9c74',height:.043,priority:12}
 // Cogges OS 25-inch SP3609, plots 167–175a and the field paths
 // at 264 and 267. The map fixes yard outlines and building returns.
 // Hurdles, crops, garden furniture and shed finishes are inferred.
-function fence(points){
-  for(let i=1;i<points.length;i++){
-    const f=run(...points[i-1],...points[i]),n=Math.ceil(f.w/2.31)
-    for(let j=0;j<=n;j++)f.box(f.w*(j/n-.5),.36,0,.131,1.54,.145,oak)
-    for(const y of [.37,.71,1.019])f.box(0,y,.06,f.w,.106,.075,'#8c7353')
-    f.obstacle(0,0,f.w,.162)
-  }
-}
-
-function gate(a,b,A,B,yaw){
-  const s=run(a,b,A,B),w=s.w-.35
-  for(const k of sides){
-    s.box(k*s.w/2,.55,0,.231,1.77,.246,oak)
-    s.obstacle(k*s.w/2,0,.237,.246)
-  }
-  const f=face(s,-w/2,0,yaw)
-  for(const x of [.066,w-.066])f.box(x,.679,0,.124,1.061,.108,oak)
-  for(let i=0;i<5;i++)f.box(w/2,.23+i*.222,.05,w,.087,.074,'#917054')
-  f.beam(.096,.191,-.049,w-.096,1.128,-.049,.095,oak)
-  for(const y of [.23,1.118])f.box(.232,y,.104,.652,.076,.042,iron)
-  f.obstacle(w/2,0,w,.121)
-}
-
 function kitchenGarden(a,b,A,B,n){
   const f=run(a,b,A,B)
   for(let i=0;i<n;i++){
@@ -70,9 +49,6 @@ function schoolGrounds(g){
   parcel([[-14889,-3176],[-14849,-3171],[-14856,-3145],[-14882,-3145]],lawn)
   parcel([[-14870,-3173],[-14850,-3171],[-14856,-3146],[-14875,-3147]],gravel)
   boundary([[-14879,-3178],[-14877,-3154],[-14873,-3145]],1.08)
-  boundary([[-14852,-3169],[-14866,-3172]],.83)
-  fence([[-14874,-3174],[-14877,-3175]])
-  gate(-14872,-3175,-14868,-3174,-1.24)
   kitchenGarden(-14883,-3164,-14879,-3165,5)
   kitchenGarden(-14891,-3162,-14885,-3163,4)
   path([[-14875,-3173],[-14875,-3151],[-14861,-3146]],1.11)
@@ -96,33 +72,24 @@ function schoolGrounds(g){
 }
 
 function churchLane(g){
-  // The southern edge carries an independent footpath all the way
-  // from the corner of the manor to the guidepost below Newland.
-  path([[-14754,-3217],[-14743,-3215],[-14717,-3240],[-14690,-3263],
-    [-14651,-3305],[-14625,-3328],[-14585,-3361],[-14549,-3392]],1.21,track)
-  path([[-14747,-3204],[-14719,-3199],[-14648,-3177],[-14572,-3151],[-14502,-3127]],1.43,track)
   path([[-14688,-3109],[-14666,-3082],[-14626,-3042],[-14569,-2998]],2.53,track)
-  parcel([[-14738,-3212],[-14659,-3290],[-14505,-3360],[-14500,-3139],[-14625,-3173]],pasture)
-  parcel([[-14741,-3197],[-14622,-3158],[-14505,-3119],[-14542,-2996],[-14667,-3092]],{colour:'#a2a155',height:.224})
-  hedge([[-14738,-3216],[-14694,-3257],[-14658,-3294]],1.08)
-  hedge([[-14651,-3301],[-14631,-3320],[-14588,-3355],[-14557,-3384]],.96)
   hedge([[-14742,-3199],[-14724,-3168],[-14704,-3136],[-14688,-3116]],1.22)
-  hedge([[-14680,-3091],[-14706,-3058],[-14761,-3015],[-14834,-2960]])
+  hedge([[-14683,-3093],[-14710,-3056],[-14761,-3015],[-14834,-2960]])
   hedge([[-14676,-3094],[-14635,-3054],[-14594,-3020]],1.05)
   gate(-14684,-3112,-14682,-3108,-.87)
   // Short banks and fencing around the old fish pond.
-  fence([[-14771,-3237],[-14767,-3228],[-14757,-3223]])
+  fence([[-14771,-3237],[-14767,-3228],[-14761,-3225]])
   hedge([[-14763,-3248],[-14747,-3252],[-14732,-3268]],.85)
-  fence([[-14717,-3289],[-14713,-3279],[-14709,-3276]])
+  fence([[-14717,-3289],[-14713,-3279],[-14711,-3277]])
   path([[-14746,-3225],[-14761,-3231],[-14764,-3244]],1.44,track)
   path([[-14725,-3302],[-14736,-3300],[-14753,-3291],[-14776,-3273]],1.47,track)
   // The hatched linear shed lies between the channel and the pond.
-  barn([-14767,-3271,-14757,-3278],3.14,2.32,1.49,slate)
-  barn([-14756,-3279,-14751,-3283],3.54,2.68,1.47)
+  store('pond',[-14767,-3271,-14757,-3278],3.14,2.32,1.49,slate)
+  store('pond-end',[-14756,-3279,-14751,-3283],3.54,2.68,1.47)
   fence([[-14762,-3280],[-14752,-3287]])
   for(const [a,b,h] of [[-14745,-3248,7],[-14736,-3260,6],[-14712,-3288,7],
     [-14674,-3294,9],[-14649,-3319,7],[-14717,-3235,7],[-14670,-3280,8],
-    [-14616,-3335,7],[-14570,-3368,7],[-14704,-3130,7],[-14678,-3102,6],
+    [-14612,-3331,7],[-14570,-3368,7],[-14704,-3130,7],[-14678,-3102,6],
     [-14661,-3074,7],[-14715,-3056,9],[-14780,-3003,9]])tree(g,a,b,h)
 }
 
@@ -132,7 +99,7 @@ function churchLane(g){
 function filterPlot(g){
   parcel([[-14755,-3355],[-14670,-3429],[-14639,-3411],[-14673,-3368],[-14728,-3320]],pasture)
   path([[-14668,-3430],[-14649,-3407],[-14666,-3368]],1.75,track)
-  hedge([[-14754,-3356],[-14703,-3401],[-14672,-3428]],.99)
+  hedge([[-14748,-3361],[-14703,-3401],[-14672,-3428]],.99)
   fence([[-14668,-3429],[-14639,-3460],[-14613,-3482]])
   fence([[-14669,-3426],[-14643,-3410],[-14661,-3369]])
   for(const [a,b,A,B,d] of [[-14673,-3398,-14666,-3403,5.27],
@@ -155,15 +122,15 @@ function filterPlot(g){
 
 function cottageYards(g){
   // Cottages in 169, with short cross wings backing onto the brook.
-  houseReturn([-14599.94,-3370.45,-14596.89,-3373.36],1.83)
-  houseReturn([-14580.53,-3385.68,-14577.63,-3388.44],2.37)
-  barn([-14552.36,-3414.89,-14557.27,-3418.42],2.69,2.49,1.31,slate)
-  barn([-14566,-3428,-14572,-3433],3.23,2.44,1.59)
-  barn([-14587,-3428,-14582,-3424],3.48,2.61,1.63,slate)
-  barn([-14610,-3451,-14605,-3446],3.71,2.73,1.84)
-  barn([-14615,-3473,-14609,-3467],4.04,2.52,1.72)
-  barn([-14515,-3413,-14510,-3411],3.65,2.42,1.47)
-  barn([-14526,-3452,-14522,-3457],3.28,2.59,1.47)
+  houseReturn('lower-wing',[-14599.94,-3370.45,-14596.89,-3373.36],1.83)
+  houseReturn('upper-wing',[-14580.53,-3385.68,-14577.63,-3388.44],2.37)
+  store('yard-stable',[-14552.36,-3414.89,-14557.27,-3418.42],2.69,2.49,1.31,slate)
+  store('upper-store',[-14566,-3428,-14572,-3433],3.23,2.44,1.59)
+  store('brook-store',[-14587,-3428,-14582,-3424],3.48,2.61,1.63,slate)
+  store('smithy-store',[-14610,-3451,-14605,-3446],3.71,2.73,1.84)
+  store('smithy-end',[-14615,-3473,-14609,-3467],4.04,2.52,1.72)
+  store('fork-store',[-14515,-3413,-14510,-3411],3.65,2.42,1.47)
+  store('east-store',[-14526,-3452,-14522,-3457],3.28,2.59,1.47)
   parcel([[-14648,-3361],[-14631,-3362],[-14617,-3355],[-14633,-3338]],gravel)
   parcel([[-14581,-3453],[-14561,-3436],[-14575,-3418],[-14594,-3431]],gravel)
   parcel([[-14610,-3464],[-14596,-3472],[-14580,-3456],[-14597,-3447]],clay)
@@ -179,7 +146,6 @@ function cottageYards(g){
   boundary([[-14589,-3436],[-14596,-3443],[-14604,-3449]])
   boundary([[-14586,-3434],[-14580,-3429],[-14570,-3423],[-14560,-3425]])
   boundary([[-14562,-3428],[-14554,-3420]])
-  boundary([[-14542,-3436],[-14538,-3443]])
   boundary([[-14517,-3443],[-14508,-3454]])
   kitchenGarden(-14622,-3349,-14618,-3353,3)
   kitchenGarden(-14615,-3368,-14610,-3372,2)
@@ -207,21 +173,22 @@ function cottageYards(g){
     [-14593,-3439,6],[-14600,-3454,7],[-14514,-3454,7],[-14513,-3405,6]])tree(g,...p)
 }
 
-function houseReturn(ends,d){
+function houseReturn(id,ends,d){
+  // Short cross wings facing the brook. Place the casements on
+  // the outer face, leaving the narrow junction with the row blind.
   const f=run(...ends)
-  masonry(f,0,1.475,-d/2,f.w,5.71,d,stone)
-  f.block(0,-d/2,f.w,d)
-  pitch(f,0,4.33,-d/2,f.w,d,1.91,slate,stone)
+  const {rear}=streetRange({id:'cogges/'+id,period:1913,depth:d,eaves:4.33,wall:stone,
+    source:'OS SP3609, 169',inferred:'Roof section and rear lights',
+    roof:{rise:1.91,cover:slate}},f)
   for(const x of [-1.11,1.11])for(const y of [1.41,3.38]){
-    f.box(x,y,.034,1.068,.994,.084,'#3e4848')
-    f.box(x,y,.087,.069,1.04,.073,cap)
-    f.box(x,y,.087,1.104,.051,.076,cap)
-    f.box(x,y+.57,.041,1.39,.151,.16,oak)
-    f.box(x,y-.551,.07,1.249,.12,.211,cap)
+    rear.opening({id:'room-'+x+'-'+y,x,y,kind:'casement',width:1.068,height:.994,lights:2,rows:2})
+    rear.box(x,y+.57,.041,1.39,.151,.16,oak)
+    rear.box(x,y-.551,.07,1.249,.12,.211,cap)
   }
 }
 
 export function coggesGardens(g){
+  coggesFields(g)
   schoolGrounds(g)
   churchLane(g)
   filterPlot(g)

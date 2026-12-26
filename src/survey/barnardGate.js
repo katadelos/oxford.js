@@ -34,7 +34,12 @@ export const turnpike=[
 export const barnardGateRoads=[
   profiledStreet(turnpike.map(([a,b,w])=>[a,b,w,0,0]),false),
   // Shores Green, Chosely and the lane opposite South Lodge.
-  [[[-13342,-3178],[-13282,-3131],[-13221,-3085],[-13147,-3011],[-13101,-2974]],4.6,false],
+  // SP3709 GP to GP. The splay opposite the little fold in 143
+  // gives way to the narrow passage in front of the two cottages.
+  profiledStreet([[-13342,-3178,6.09,0,0],[-13326,-3165.63,4.76,0,0],
+    [-13282,-3131,4.32,0,0],[-13221,-3085,4.15,0,0],[-13201,-3067,4.28,0,0],
+    [-13178,-3037,4.53,0,0],[-13161,-3015,5.02,0,0],[-13152,-3003,4.32,0,0],
+    [-13136,-2984,4.31,0,0],[-13101,-2974,4.6,0,0]],false),
   [[[-12896,-3371],[-12916,-3407],[-12952,-3481]],3.7,false],
   [[[-11739,-3765],[-11747,-3798]],3.4,false],
   [[[-11555,-3822],[-11563,-3864]],3.5,false],
