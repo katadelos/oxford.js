@@ -20,7 +20,8 @@ const folder=path.join(site,'src/data')
 // Keep one complete previous city. A changed street can renumber tiles,
 // so look up compressed packets by input bytes, never by tile number.
 const webgpu=process.argv[3]==='--webgpu'
-const pagesOnly=webgpu||process.argv[3]==='--pages-only'
+const windrushOnly=process.argv[3]==='--windrush'
+const pagesOnly=webgpu||windrushOnly||process.argv[3]==='--pages-only'
 const cache=path.join(root,'.cache/oxford',pagesOnly?'city':'city-local')
 const temp=path.dirname(site)
 const native=path.join(temp,'world-compiler')
@@ -30,6 +31,10 @@ const compiled={}
 const clone=(from,to)=>fs.promises.copyFile(from,to,fs.constants.COPYFILE_FICLONE)
 
 async function archive(file,raw,level=6){
+  if(windrushOnly){
+    const {bavail,bsize}=fs.statfsSync(site)
+    if(bavail*bsize<225*1024**2)throw Error('Insufficient space for the regional viewer')
+  }
   // Street packets were already matched before any derived geometry.
   if(!/^\d+\.bin$/.test(path.basename(file))){
     const key=level+'-'+createHash('sha256').update(raw).digest('hex')
@@ -94,7 +99,7 @@ async function bundle(entry,prebuilt=false,gpu=false){
     }}],
     bundle:true,format:'esm',write:false,metafile:true,minify:entry==='src/app.js',
     loader:{'.wgsl':'text'},
-    define:{'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
+    define:{'import.meta.windrushOnly':String(windrushOnly),'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
   })
   if(entry==='tools/compile-city.js'){
     for(const file of Object.keys(result.metafile.inputs))if(!file.startsWith('.cache/'))dependencies.add(file)
@@ -229,7 +234,7 @@ async function city(){
   function saveDependencies(files){
     if(!pagesOnly&&process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(files))
   }
-  if(fs.existsSync(manifest)){
+  if(!windrushOnly&&fs.existsSync(manifest)){
     const last=JSON.parse(fs.readFileSync(manifest))
     if(last.runtime===runtime){
       previous=last.packets
@@ -247,12 +252,13 @@ async function city(){
   const browser=await chromium.launch({executablePath:process.env.CHROME})
   try{
     // Each layout holds the full unculled city until its last tile.
-    if(totalmem()>=14*1024**3&&availableParallelism()>=4)
+    if(!windrushOnly&&totalmem()>=14*1024**3&&availableParallelism()>=4)
       await Promise.all([compile(browser,true),compile(browser,false)])
     else for(const touch of [true,false])await compile(browser,touch)
   }finally{
     await browser.close()
   }
+  if(windrushOnly)return
   const files=[...dependencies].sort()
   saveDependencies(files)
   console.log(hits,'cached archives,',Object.keys(packets).length,'distinct packets')

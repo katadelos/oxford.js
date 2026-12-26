@@ -1,0 +1,42 @@
+// A fixed phenological date for the whole visit. Northern lowland growing
+// season, representative timing only. Weather and solar time are independent.
+function ramp(d,a,b){
+  const t=Math.max(0,Math.min(1,(d-a)/(b-a)))
+  return t*t*(3-2*t)
+}
+export function season(day){
+  const bud=ramp(day,91,133),bronze=ramp(day,249,303),drop=ramp(day,272,331)
+  return {day,leaf:bud*(1-drop),bronze,fall:4*drop*(1-drop),
+    bloom:ramp(day,95,142)*(1-ramp(day,181,237)),
+    grain:ramp(day,117,186)*(1-ramp(day,218,246)),
+    growth:.24+.76*ramp(day,67,146)*(1-ramp(day,258,331))}
+}
+const date=Number(new URLSearchParams(globalThis.location?.search).get('day'))
+export const current=season(date>=1&&date<=366?date:180)
+const changed=new WeakSet()
+export function dressCanopy(mesh){
+  const material=mesh.material
+  if(!material?.defines?.LANDSCAPE_V2||!material.defines.DECIDUOUS)return
+  if(!changed.has(material)){
+    changed.add(material)
+    if(!mesh.instanceColor){
+      const t=current.bronze
+      material.color.setRGB(1+2.1*t,1-.51*t,1-.71*t)
+    }
+    if(!material.map?.userData.leafOptics)material.alphaTest+=(1-current.leaf)*(1.01-material.alphaTest)
+  }
+  const c=mesh.instanceColor
+  if(!c||changed.has(c))return
+  changed.add(c)
+  const shoots=material.map?.userData.leafOptics
+  let kept=0
+  for(let i=0;i<mesh.count;i++){
+    // Shed complete shoots, preserving the edges of surviving leaves.
+    if(shoots&&i*.61803398875%1>=current.leaf)continue
+    const t=current.bronze*(.83+.17*Math.sin(i*37+c.getY(i)*400))
+    if(kept!==i)mesh.instanceMatrix.array.copyWithin(16*kept,16*i,16*i+16)
+    c.setXYZ(kept++,Math.min(1,c.getX(i)*(1+2.2*t)),c.getY(i)*(1-.52*t),c.getZ(i)*(1-.63*t))
+  }
+  mesh.count=kept
+  c.needsUpdate=true
+}

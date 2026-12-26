@@ -57,15 +57,38 @@ fn ripple(q:vec2f,t:f32)->vec2f{
   let wet=view.weather.z;
   var depth=2.;
   if(d<200.){depth=mix(max(0.,p.y-ground(p.xz)),2.,smoothstep(100.,200.,d));}
+  // The mesh carries its own depth over narrow shoals, beyond the
+  // resolution of the regional relief. Fixed water and locks use the DTM.
+  let channel=s.tint.b<0.;
+  if(channel){depth=max(0.,s.tint.r);}
   let shallow=1.-smoothstep(.04,1.2,depth);
   let q=p.xz;
   var waves=vec2f(0.);
+  var froth=0.;
   if(d<360.){
     let drift=q+vec2f(.08,-.15)*t;
-    let swell=billow(drift*.57);
+    var swell=billow(drift*.57);
+    if(channel){
+      // Cross-fade two advected phases so the flow map never stretches
+      // unboundedly around bends. White water follows steep sill sections.
+      let phase=fract(t*.24);
+      let u=q-s.uv*phase/.24;
+      let v=q-s.uv*fract(phase+.5)/.24;
+      let weight=abs(phase*2.-1.);
+      let current=mix(billow(u*1.85),billow(v*1.85),weight);
+      swell=mix(swell,current,.52);
+      let agitation=s.tint.g;
+      if(agitation>.33){
+        let flake=mix(billow(u*11.3).x,billow(v*11.3).x,weight);
+        let lacy=mix(billow(u*28.).x,billow(v*28.).x,weight);
+        let aerated=.36*current.x+.43*flake+.21*lacy;
+        froth=.91*smoothstep(.36,.9,agitation)*smoothstep(.47,.72,aerated)*(1.-smoothstep(.04,.19,footprint));
+      }
+      waves+=current.yz*(.014+.054*agitation);
+    }
     let ripples=billow(drift*vec2f(2.4,4.8)+swell.x+t*.45);
     let fine=billow(drift.yx*vec2f(9.2,4.7)+swell.x*2.-t*.72);
-    waves=.018*swell.yz+.022*ripples.yz*(1.-smoothstep(.04,.25,footprint))
+    waves+=.018*swell.yz+.022*ripples.yz*(1.-smoothstep(.04,.25,footprint))
       +.014*fine.zy*(1.-smoothstep(.013,.12,footprint));
     if(wet>0.&&footprint<.08){
       waves+=.085*(ripple(q*1.9,t)+ripple(q*2.6+.37,t+.28))*(1.-smoothstep(.012,.08,footprint));
@@ -88,10 +111,23 @@ fn ripple(q:vec2f,t:f32)->vec2f{
   let sparkle=pow(saturate(dot(light,r)),mix(1250.,340.,wet));
   var sunlight=1.;
   if(d<110.){sunlight=sunVisibility(p,vec3f(0.,1.,0.));}
-  let bed=mix(vec3f(.031,.071,.056),vec3f(.154,.13,.064),shallow*shallow);
+  var bed=mix(vec3f(.031,.071,.056),vec3f(.154,.13,.064),shallow*shallow);
+  if(channel&&d<180.){
+    // Project refracted view onto the gravel plane. Water absorbs red
+    // fastest. Fine stones disappear before their projected size aliases.
+    let through=refract(-eye,n,.75);
+    let floorPoint=q+through.xz*(depth/max(.1,-through.y));
+    let gravel=(billow(floorPoint*18.).x-.5)*(1.-smoothstep(.015,.06,footprint));
+    let bars=billow(floorPoint*.47).x;
+    let shingle=mix(vec3f(.12,.074,.034),vec3f(.35,.286,.173),saturate(.15+.6*bars+.69*gravel));
+    let transmission=exp(-vec3f(2.8,1.85,1.74)*depth);
+    let tint=mix(vec3f(.028,.076,.055),shingle,transmission);
+    bed=mix(tint,bed,smoothstep(100.,180.,d));
+  }
   let illumination=view.ambient.rgb+.6*view.direct.rgb*sunlight*max(0.,light.y);
   var c=mix(bed*illumination,reflected,fresnel);
   c+=view.direct.rgb*sunlight*sparkle*1.75;
+  c=mix(c,illumination*vec3f(.75,.81,.75),froth);
   if(view.flash.w>0.){
     let burst=r-normalize(view.flash.xyz-p);
     c+=vec3f(.52,.68,1.)*view.flash.w/(1.+65.*dot(burst,burst));

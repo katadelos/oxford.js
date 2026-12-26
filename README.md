@@ -197,6 +197,21 @@ Choose **Vale from above** to see the patchwork west of Oxford, or **Marston pas
 
 The field shapes come from the National Library of Scotland’s OS 25-inch mosaic across a 16 km square. Automated tracing can merge adjoining plots or follow a path or sheet join. Neighbouring fields meet along their mapped divisions. Hedgerows, trees and occasional gaps interpret those lines. Individual crops, furrow directions and cattle placements are illustrative. Close to the ground the cereal rows have stalks, leaves and ears. From higher up the same rows are shaded into the ground. Low ground favours hay and pasture, with more cereals, stubble and turned soil on higher ground.
 
+### Landscape V2 on the Windrush
+
+Build just the valley around Crawley and New Mill with Node, Rust and the [viewer dependencies](AGENTS.md#survey-and-iterate-with-the-agent-cli).
+
+```sh
+python3 tools/build.py --windrush
+python3 -m http.server 8798 --bind 127.0.0.1 --directory dist/windrush
+```
+
+Open [Horseshoe willow](http://127.0.0.1:8798/?native=1&day=180#horseshoe-willow) in WebGPU. Try [the orchard in autumn](http://127.0.0.1:8798/?native=1&day=293#new-mill-orchard) and [the field oak in winter](http://127.0.0.1:8798/?native=1&day=14#crawley-field-oak). The `day` parameter sets the day of the year from 1 to 366 for vegetation in this reach. Weather and time of day have separate controls.
+
+Edit [the Crawley survey](src/survey/crawleyLandscape.js) in metres east and south. Parcels carry land use. Each boundary follows one line with gaps given by distance along the line and opening width, both in metres. Give a tree its own position, species and height in `standards` where the planting needs to be explicit. [River sections](src/landscape/v2/channel.js) follow [surveyed channels](src/survey/windrush.js). Field uses, management and individual trees are interpretations of the mapped landscape around 1900.
+
+The build runs [the landscape compiler](tools/landscape/compile.mjs) when its inputs change. For source previews after a survey edit, run `node tools/landscape/compile.mjs --force`. The Rust pass writes 2 m habitat samples in 64 m pages. [habitat(a,b)](src/landscape/v2/habitat.js) reads ground use, moisture, shade, litter, water, margins, hedges and wear. The [specimen builders](src/landscape/v2/specimen.js) supply both the close trees and the branches and shoots used for distant crowns.
+
 ### Ground surfaces
 
 Register flat ground in [cover.js](src/landscape/cover.js) during district construction. Use survey metres for `parcel(points, material)`, `path(points, width, material)` and `oval(x, z, radiusX, radiusZ, angle, material)`. For a rectangular lawn or walk, `bed(frame, x, z, width, depth, material)` takes a frame whose `point` returns survey coordinates. For more intricate markings, [the cricket pitch](src/landscape/pitches.js) demonstrates clipping and stripes. The drawing callback runs once for colour and once for planting, so keep it deterministic and leave paint styles to the material.

@@ -15,6 +15,25 @@ fn leafSample(uv:vec2f)->vec4f{
   if(view.weather.x>0.){tint=snowCover(tint,s.p,n,vec2f(0.),10.,leaf.a);}
   var light=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n);
   if(d<180.){light=mix(indirectLight(transportProbe(s.p,n),n,light),light,smoothstep(120.,180.,d));}
+  if(mapping[1].z==2.){
+    // Blade atlas stores optical properties separately from coverage.
+    // Undo transparent texels mixed into the filtered silhouette.
+    let blade=saturate(leaf.rgb/max(leaf.a,.01));
+    let eye=delta/d;
+    let face=select(-n,n,dot(n,eye)>0.);
+    let sun=view.sun.xyz;
+    let mu=dot(face,sun);
+    let beam=sunVisibility(s.p,select(-face,face,mu>0.));
+    let forward=pow(saturate(-dot(sun,eye)),4.);
+    let scatter=vec3f(1.23,1.08,.48)*(.31+.66*forward)*blade.g*max(0.,-mu);
+    let diffuse=vec3f(blade.r*max(0.,mu));
+    let glint=blade.b*.055*pow(saturate(dot(reflect(-sun,face),eye)),24.)*max(0.,mu);
+    let direct=view.direct.rgb*beam;
+    let vein=1.-smoothstep(.09,.36,blade.b);
+    let pigment=s.tint*mix(vec3f(1.),vec3f(1.58,1.31,1.09),vein);
+    let colour=pigment*(light*(.59*blade.r+.14*blade.g)+direct*(diffuse+scatter))+direct*glint;
+    return vec4f(aerialLight(s.p,colour),1.);
+  }
   // The radial crown normal interpolates across a spray. Blend its
   // two sides through edge-on views so a slow pan cannot flip a cluster.
   let eye=delta/d;

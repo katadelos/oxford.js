@@ -4,6 +4,10 @@ import {grid,world,angle} from '../survey/southRoads.js'
 import {cereals} from '../data/fields.js'
 import {spatialIndex} from '../core/spatial.js'
 import {heightAt} from './terrain.js'
+import {parcels,cropAngle} from '../survey/crawleyLandscape.js'
+import {current} from './v2/season.js'
+import {habitat} from './v2/habitat.js'
+import {communities} from './v2/communities.js'
 import {growthAt} from './cover.js'
 import {landRevision,landUse} from './ground.js'
 import {onRailway} from '../rail/line.js'
@@ -55,13 +59,27 @@ function blades(close,rand){
   }
   for(let i=0;i<n*n;i++){
     const x=(i%n+rand())/n-.5,z=(Math.floor(i/n)+rand())/n-.5
-    const scale=.6+.65*rand(),shade=.75+.5*rand()
+    const scale=.48+.83*rand(),shade=.72+.51*rand(),lean=rand()*Math.PI*2
     for(let k=0;k<(close?4:2);k++){
-      const a=rand()*Math.PI*2,u=Math.cos(a),v=Math.sin(a)
-      const r=close ? .012 : .015,h=scale*(.52+.52*rand()),bend=.013+.048*rand()
-      point(x-u*r,-.28,z-v*r,shade*.32)
-      point(x+u*r,-.28,z+v*r,shade*.38)
-      point(x+v*bend,h,z-u*bend,shade*1.38)
+      const a=lean+(rand()-.5)*4.9,u=Math.cos(a),v=Math.sin(a)
+      const r=close?.006:.011,h=scale*(.51+.58*rand()),bend=.022+.062*rand()
+      const dx=v*bend,dz=-u*bend
+      if(close){
+        // The blade rolls away from the root before its fine tip bends over.
+        point(x-u*r,-.18,z-v*r,shade*.32)
+        point(x+u*r,-.18,z+v*r,shade*.41)
+        point(x+dx*.23-u*r*.5,h*.57,z+dz*.23-v*r*.5,shade*.91)
+        point(x+dx*.23-u*r*.5,h*.57,z+dz*.23-v*r*.5,shade*.91)
+        point(x+u*r,-.18,z+v*r,shade*.41)
+        point(x+dx*.23+u*r*.5,h*.57,z+dz*.23+v*r*.5,shade*.97)
+        point(x+dx*.23-u*r*.5,h*.57,z+dz*.23-v*r*.5,shade*.91)
+        point(x+dx*.23+u*r*.5,h*.57,z+dz*.23+v*r*.5,shade*.97)
+        point(x+dx,h,z+dz,shade*1.34)
+      }else{
+        point(x-u*r,-.24,z-v*r,shade*.32)
+        point(x+u*r,-.24,z+v*r,shade*.39)
+        point(x+dx,h,z+dz,shade*1.28)
+      }
     }
   }
   return geometry(p,c)
@@ -105,9 +123,17 @@ export function growth(scene,clear){
     const color=new T.Color(0x93a440).lerp(new T.Color(0xe1b359),(tone-130)/70)
     enclosures.add({points,color,bearing},min.x-70,min.y-70,max.x+70,max.y+70)
   }
+  for(const parcel of parcels)if(parcel.use==='arable'){
+    const points=parcel.points.map(([a,b])=>new T.Vector2(a,b))
+    const {min,max}=new T.Box2().setFromPoints(points)
+    const bearing=cropAngle-Math.PI/2
+    const color=new T.Color(0x8c9949).lerp(new T.Color(0xd0ad59),Math.min(1,Math.max(0,(current.day-145)/59)))
+    enclosures.add({points,color,bearing,cultivated:true},min.x-70,min.y-70,max.x+70,max.y+70)
+  }
   const last=new T.Vector3(Infinity,0,0)
   const green=new T.Color('#82964a'),hay=new T.Color('#93994d')
   const available=(a,b,x,z)=>!onRailway(a,b)&&!inValleyWater(a,b)&&!inChannel(a,b)&&clear(a,b,x,z)
+  const herbs=communities(scene,available)
   function place(stand,step,a,b,x,z,y,dist,height,bearing,color,width=step){
     const mesh=step===1?stand.dense:stand.coarse
     if(mesh.count>=mesh.instanceMatrix.count)return
@@ -128,7 +154,7 @@ export function growth(scene,clear){
 
   // Draw the actual survey rows, keeping their bearing and headlands.
   function drill(a,b,eye,fields){
-    for(const {points,bearing,color} of fields){
+    for(const {points,bearing,color,cultivated} of fields){
       const cos=Math.cos(bearing),sin=Math.sin(bearing)
       const u=a*cos+b*sin,v=b*cos-a*sin
       for(const step of [1,2]){
@@ -151,11 +177,12 @@ export function growth(scene,clear){
               const d=(i-u)**2+(j-v)**2
               if(d>radius*radius)continue
               const east=i*cos-j*sin,south=i*sin+j*cos
-              if(growthAt(east,south)!==undefined)continue
+              const cut=growthAt(east,south)
+              if(cultivated?!(cut>.54):cut!==undefined)continue
               const [x,z]=world(east,south)
               if(landUse(x,z,east,south)===2||!available(east,south,x,z))continue
               const y=heightAt(x,z)
-              place(corn,step,east,south,x,z,y,d+(eye.y-y)**2,1,bearing+angle,color)
+              place(corn,step,east,south,x,z,y,d+(eye.y-y)**2,cultivated?.14+.79*current.grain:1,bearing+angle,color)
             }
           }
         }
@@ -182,18 +209,28 @@ export function growth(scene,clear){
           if(code===2)continue
           const cut=growthAt(a,b)
           if(cut===0||cut===undefined&&code||!available(a,b,x,z))continue
+          const site=habitat(a,b)
+          if(site?.use==='arable'&&cut>.54)continue
           const r0=step*.48
           const edge=bare(x+r0,z)||bare(x-r0,z)||bare(x,z+r0)||bare(x,z-r0)
-          const h=cut??(.17+.06*Math.sin(.52*a)*Math.sin(.35*b))
+          let h=cut??(.17+.06*Math.sin(.52*a)*Math.sin(.35*b))
+          let color=cut===undefined||cut>.15?hay:green
+          if(site&&site.use!=='outside'){
+            const shade=site.shade*current.leaf
+            const patch=.94+.18*Math.sin(a*.51+b*.32+Math.cos(.24*b))+.13*Math.sin(.68*b-.35*a)
+            h*=.88*current.growth*patch*(.87+.32*site.moisture)*(1-.48*shade)*(1-.6*site.wear)
+            color=tint.copy(color).lerp(green,site.moisture).multiplyScalar((1-.53*shade)*(.64+.39*patch))
+          }
           const y=heightAt(x,z)
-          place(turf,step,a,b,x,z,y,d+(eye.y-y)**2,h,((x*71+z*37+x*z)&3)*Math.PI/2,cut===undefined||cut>.15?hay:green,edge ? .48 : step)
+          place(turf,step,a,b,x,z,y,d+(eye.y-y)**2,h,((x*71+z*37+x*z)&3)*Math.PI/2,color,edge ? .48 : step)
         }
       }
     }
   }
   let revision
-  return camera=>{
+  return (camera,clock=0)=>{
     const eye=camera.position
+    herbs(eye,clock)
     if(revision===landRevision&&eye.distanceToSquared(last)<.36)return
     revision=landRevision
     last.copy(eye)

@@ -159,15 +159,18 @@ if(mobile)await write('western')
 const westWalls=structuralSolids([local])
 await atlas(true,[westWalls])
 await write('windrush')
-for(const _ of gradeOxford()){}
-const group=new T.Group(),builder=workshop(group,false,{blocks:windrush.blocks})
-for(const _ of architecture(builder,group,true)){}
-traceBuildings(group,builder.footprints)
-plotscape(group,false,plots)
-for(const _ of farmland(group,clear)){}
-capture(group,builder,false)
+const group=new T.Group()
+if(!import.meta.windrushOnly){
+  for(const _ of gradeOxford()){}
+  const builder=workshop(group,false,{blocks:windrush.blocks})
+  for(const _ of architecture(builder,group,true)){}
+  traceBuildings(group,builder.footprints)
+  plotscape(group,false,plots)
+  for(const _ of farmland(group,clear)){}
+  capture(group,builder,false)
+  if(mobile)await write('oxford')
+}
 if(mobile){
-  await write('oxford')
   // Maps and the visiting aircraft need polygons. Walking uses the
   // exact collision grid and can start without any map outlines.
   emit({sizes:store(new Uint32Array(outlines.map(p=>p.length))),vertices:store(new Float64Array(outlines.flat(2)))})
@@ -190,8 +193,10 @@ const survey=mobile&&terrain()
 const walls=[westWalls,structuralSolids([group])]
 const lighting=mobile&&post('/transport',new Blob(walls))
 const surfaceBake=bakeSurfaces([local,group],post)
-await atlas(false,walls)
-await write('atlas')
+if(!import.meta.windrushOnly){
+  await atlas(false,walls)
+  await write('atlas')
+}
 
 // Always keep LOD switches and their children together. Partition on
 // measured world bounds, weighting dense streets by their instance data.

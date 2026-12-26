@@ -239,7 +239,7 @@ export function districts(source,install,retire,expand,failed){
     }
   }
   function leave(){
-    if(!regional||upgrade||error)return
+    if(import.meta.windrushOnly||!regional||upgrade||error)return
     const survey=open('../oxford'),atlas=open('atlas')
     function* read(options){
       yield* survey(options)
@@ -254,7 +254,7 @@ export function districts(source,install,retire,expand,failed){
     const waiting=[]
     const ground=reserveTerrain(x,z)
     if(ground)waiting.push(ground.catch(failed))
-    if(outside){
+    if(outside&&!import.meta.windrushOnly){
       if(error)return Promise.resolve(false)
       leave()
       waiting.push(upgrade.promise)

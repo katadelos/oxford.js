@@ -7,6 +7,7 @@ import * as T from 'three'
 import {mobile} from './device.js'
 import {boxDepth,clipSphere,visibleInstances} from './visible.js'
 import {eyeCell,occlusion} from './occlusion.js'
+import {specimenView} from '../landscape/v2/specimenView.js'
 import {visiblePlants} from '../landscape/trees.js'
 import {heightAt,groundDetail,groundRange,groundRevision} from '../landscape/terrain.js'
 import {valleyDraws} from '../lighting/valley.js'
@@ -241,7 +242,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     cell.items.push(batch)
     if(batch.mesh.userData.lazyTexture?.[0]==='sign')lettering.add(batch)
   }
-  const boxes=visibleInstances(scene,nearest,()=>{invalid=true}),plants=visiblePlants(scene)
+  const boxes=visibleInstances(scene,nearest,()=>{invalid=true}),plants=visiblePlants(scene),specimens=specimenView()
   const caster=boxCaster()
   let walls,newWalls=false
   const wallRadius=180,wallTravel=80
@@ -284,6 +285,8 @@ export function sceneDetail(scene,surfaces,deposits,air){
   // the street query for individual pots. Index only tagged batches.
   const outlets=new Set()
   function inspect(mesh){
+    if(mesh.userData.specimen)return specimens.add(mesh)
+    if(mesh.userData.specimenPart)return
     if(mesh.isLOD)for(const level of mesh.levels){
       const {distance}=level
       lods.add({level,distance})
@@ -540,6 +543,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     for(const entry of lods)if(nodes.has(entry.level.object))lods.delete(entry)
     for(const mesh of nodes){
       outlets.delete(mesh)
+      if(mesh.userData.specimen)specimens.remove(mesh)
       plants.remove(mesh)
     }
     surfaces?.remove(nodes)
@@ -801,6 +805,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
   }
   function update(camera,modelVisible,pixels,range,shadowView,indoors=false){
     let eye=camera.position
+    specimens.update(camera,modelVisible)
     boxes.travel(eye)
     if(!modelVisible){
       valley.clear()

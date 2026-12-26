@@ -30,7 +30,7 @@ const skies={
   Snow:     {cloud:1,  haze:.81,density:.0032, beam:.018,grey:.94,fill:.51}
 }
 
-export function environment(scene,renderer,city){
+export function environment(scene,renderer,city,initialWeather='Snow'){
   const dome=new T.HemisphereLight(),sun=new T.DirectionalLight()
   sun.castShadow=true
   // A second, unlit directional source supplies a wide shadow projection.
@@ -288,7 +288,7 @@ export function environment(scene,renderer,city){
     select.onchange=change
     return select
   }
-  const time=control('time',times,'Morning'),weather=control('weather',skies,'Snow')
+  const time=control('time',times,'Morning'),weather=control('weather',skies,initialWeather)
   const lights=document.getElementById('aurora')
   lights.onchange=()=>{
     if(lights.checked)time.value='Night'

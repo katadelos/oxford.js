@@ -27,7 +27,7 @@ import {millDeck} from './survey/witneyMill.js'
 import {nearMarketRooms,marketLevel} from './districts/central/marketWalk.js'
 import {nearMill,millClear,millLevel,millProduction} from './activity/millProduction.js'
 import {witneyFreight} from './activity/witneyFreight.js'
-import {millViews,localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
+import {millViews,landscapeVisit,localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
 import {windrushCrossing} from './districts/north/windrushCrossings.js'
 import {burfordDeck} from './districts/north/burfordLanes.js'
 import {minsterLovellDeck} from './districts/north/minsterLovell.js'
@@ -147,14 +147,14 @@ function releaseInstances(){
   scene.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
 }
 buffer.addEventListener('webglcontextlost',releaseInstances)
-const air=environment(scene,renderer,gpu?.city),{sun}=air
+const air=environment(scene,renderer,gpu?.city,landscapeVisit?'Scattered':undefined),{sun}=air
 const audio=soundscape(camera,air.uniforms)
 const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
   ...libraryViews,...theatreViews,...churchViews,...stationViews,...crossingViews,...westPlaces
-].filter(place=>!stationViews.some(view=>view!==place&&view[0]===place[0]))
+].filter(place=>(!import.meta.windrushOnly||inWindrush(place[0]))&&!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
   return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
 }
@@ -1299,12 +1299,12 @@ function renderFrame(t){
   if(!gpu?.city||!sun.castShadow)uploadTerrain(renderer)
   boats.frame(elapsed,camera.position)
   keeper.update(focus,(walking||nav.controls.enabled)&&distance<85&&!cabs.busy&&$('#blend').hidden&&!toolbar.classList.contains('open'))
-  flow(t*.001)
+  flow(t*.001,camera.position)
   const far=air.update(seconds,x,height,z,distance,camera,street,drop?.committed&&pos.y<235?pos:null)
   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
-  if(sun.castShadow)vegetation(camera)
+  if(sun.castShadow)vegetation(camera,air.uniforms.windTime.value)
   graze(t*.001,camera.position)
   const casting=sun.castShadow&&renderer.shadowMap.needsUpdate
   production.update(worksClock,camera,casting)

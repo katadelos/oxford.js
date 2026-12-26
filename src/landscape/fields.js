@@ -1,3 +1,4 @@
+import {inReach} from './v2/habitat.js'
 import {yarntonFields} from '../survey/yarntonFields.js'
 import {approachFields,approachTrees} from '../survey/yarntonApproach.js'
 import {woodstockFields,woodstockTrees} from '../survey/woodstockApproach.js'
@@ -136,7 +137,7 @@ export function* farmland(scene,clear,western=false){
           (p.u-u)**2+(p.v-v)**2<81&&Math.abs(Math.sin(p.yaw-yaw))<.5))continue
         // Omit false boundaries without moving the random sequence for
         // all the hedgerows that follow on other sheets.
-        const y=heightAt(x,z),skip=survey===boundaries&&openMead(u,v)
+        const y=heightAt(x,z),skip=survey===boundaries&&openMead(u,v)||western&&inReach(u,v)
         if(next<=0){
           const h=7+rand()*8,w=h*(.8+rand()*.45),turn=rand()*6
           if(!skip)plant(1,x,y,z,turn,w,h,w)
@@ -210,7 +211,7 @@ export function* farmland(scene,clear,western=false){
     [wolvercotTrees,northTrees,westTrees,eastTrees,southTrees,approachTrees,woodstockTrees,eynshamTrees]
   for(const trees of plantations){
     for(const [type,a,b,h,w] of trees(rand)){
-      if(!available(a,b)||nearestBank(a,b)?.distance<1)continue
+      if(western&&inReach(a,b)||!available(a,b)||nearestBank(a,b)?.distance<1)continue
       const [x,z]=world(a,b)
       plant(form[type],x,heightAt(x,z),z,rand()*6,w,h,w*(.81+rand()*.36))
     }

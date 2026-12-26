@@ -1,3 +1,5 @@
+import {reachesV2} from '../landscape/v2/channel.js'
+import {channelSurface,channelMargins} from '../landscape/v2/channelMesh.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
@@ -167,16 +169,21 @@ export function river(scene,air){
   const clock={value:0}
   const material=new T.ShaderMaterial({
     uniforms:{clock,terrain,townTerrain,...air,...T.UniformsUtils.clone(T.UniformsLib.fog)},fog:true,side:T.DoubleSide,
+    vertexColors:true,
     vertexShader:`
+      varying vec2 current;
+      varying vec3 profile;
       #include <fog_pars_vertex>
       varying vec3 p;
       void main(){
+        current=uv;
+        profile=color.rgb;
         p=(modelMatrix*vec4(position,1.)).xyz;
         vec4 mvPosition=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader:`varying vec3 p;uniform float clock,wetness,sunlight,dusk,night,haze;
+    fragmentShader:`varying vec3 p,profile;varying vec2 current;uniform float clock,wetness,sunlight,dusk,night,haze;
     uniform vec3 skyLight,sunDir,sunColor;
     uniform vec4 flash;
     ${terrainShader}
@@ -184,15 +191,18 @@ export function river(scene,air){
     #include <fog_pars_fragment>
     void main(){
       vec3 v=cameraPosition-p;float dist=length(v);v/=dist;
-      float s=p.x*.79+p.z*.61,t=p.z*.79-p.x*.61;
+      vec2 q=p.xz;
+      if(profile.b<0.)q-=current*(.26*sin(clock*.72));
+      float s=q.x*.79+q.y*.61,t=q.y*.79-q.x*.61;
       s+=.16*sin(1.9*t+.38*s)+.14*sin(t*3.1-s*1.4)+.25*sin(1.6*s-.7*t);
-      float a=sin(s*6.+t*.89-clock*2.+sin(t*5.))+.6*sin(s*21.-t*3.-clock*3.4)+.45*sin(17.*t+s*37.-clock*4.);
+      float advection=profile.b<0.?dot(current,vec2(4.74,3.66))+.89*dot(current,vec2(-.61,.79)):2.;
+      float a=sin(s*6.+t*.89-clock*advection+sin(t*5.))+.6*sin(s*21.-t*3.-clock*3.4)+.45*sin(17.*t+s*37.-clock*4.);
       a+=wetness*.62*sin(56.*s+clock*9.)*sin(81.*t-clock*14.);
       // Depth gives both arms the same colour at a confluence, including
       // where the water meshes overlap beneath the banks.
       float shore=0.;
       if(dist<200.){
-        float depth=p.y-heightAt(p.xz);
+        float depth=profile.b<0.?profile.r:p.y-heightAt(p.xz);
         shore=(1.-smoothstep(.04,.83,depth))*(1.-smoothstep(90.,200.,dist));
       }
       a*=1.-.42*shore;
@@ -214,8 +224,7 @@ export function river(scene,air){
       #include <fog_fragment>
     }`
   })
-  // The fixed waterways share one opaque shader and fewer than 10,000
-  // triangles across the valley. The moving lock chambers stay separate.
+  // Profiled and fixed water share the lock chamber material.
   const positions=[],indices=[]
   function surface(points,faces){
     const base=positions.length/3
@@ -244,7 +253,9 @@ export function river(scene,air){
     surface(vertices,faces)
   }
   for(const line of channels)ribbon(line,p=>p[2]*1.12+3,()=>level)
-  for(const {points,width,level,chamber} of reaches)if(!chamber)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
+  for(const reach of reachesV2)scene.add(channelSurface(reach,material))
+  const margins=channelMargins(scene,reachesV2)
+  for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>-7.112)
   for(const [outline,y,islands=[]] of [[blenheimLake,12.88],[worcesterLake,lakeLevel],[hinkseyLake,hinkseyLevel],
@@ -261,5 +272,8 @@ export function river(scene,air){
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geo.setIndex(indices)
   scene.add(new T.Mesh(geo,material))
-  return {flow:t=>clock.value=t,material}
+  return {flow(t,eye){
+    clock.value=t
+    if(eye)margins(eye)
+  },material}
 }

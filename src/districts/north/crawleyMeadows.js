@@ -1,6 +1,9 @@
 import {site} from '../../core/site.js'
 import {tree,willow} from '../../landscape/trees.js'
 import {parcel,path,pasture,gravel,clay} from '../../landscape/cover.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {windrushLandscape} from '../../landscape/v2/windrush.js'
+import {parcels,paths,boundaries,cropAngle} from '../../survey/crawleyLandscape.js'
 import {upperWindrush} from '../../survey/windrush.js'
 import {industrialFlue} from '../../architecture/industrial.js'
 import {run,face,opening,door,shell,arch,slate,brick,iron} from '../../architecture/range.js'
@@ -24,6 +27,10 @@ function newMill(g){
   const rear=face(f,15.48,-20.71,Math.PI)
   rear.w=29.86
   shell(rear,10.31,6.72,2.85,lime,slate)
+  // Step the foundations down to the bed where the two ranges meet
+  // the race. Both courses terminate below the barred arch.
+  f.box(-2.5,-2.02,-8.2,13,1.24,4.4,'#938366')
+  f.box(3.15,-2.02,-15.555,5.3,1.24,10.31,'#938366')
   for(let i=-4;i<=4;i++)for(const h of [1.74,4.94])opening(rear,i*3.12,h,1.42,1.97,4,3)
   for(const s of [f,back]){
     for(let i=-9;i<=9;i++){
@@ -67,49 +74,58 @@ function newMill(g){
   barn([-16726.18,-4467.68,-16713.6,-4460.36],3.29)
   boundary([[-16743,-4499],[-16692,-4479],[-16694,-4475],[-16745,-4495]],1.54)
   parcel([[-16723,-4553],[-16713,-4561],[-16657,-4547],[-16661,-4538],[-16727,-4548]],clay)
-  for(let j=0;j<3;j++)for(let i=0;i<6;i++)
-    tree(g,-16729+i*10+j*3,-4512-j*12+i*2,5.2+Math.sin(i+j),i+11*j)
-  path([[-16784,-4540],[-16791,-4553]],1.61,gravel)
-  path([[-16802,-4528],[-16814,-4520],[-16812,-4504],[-16799,-4489]],1.58,gravel)
-  path([[-16816,-4474],[-16835,-4425],[-16855,-4334]],1.67,gravel)
-  const gate=run(-16808,-4538,-16796,-4546),y=19.78-gate.height
-  for(let i=-2;i<=2;i++){
-    gate.box(i*3.45,y-.16,0,.34,4.95,.38,oak)
-    if(i<2)gate.box(i*3.45+1.73,y-.94,0,3.36,2.27,.2,'#74624f')
+  // SP3411. Timber stop boards and gearing inferred. The weir cuts the
+  // bywash, leaving the wheel stream and its footbridge unobstructed.
+  const gate=run(-16809,-4546,-16803.5,-4536),y=19.824-gate.height
+  for(const side of [-1,1]){
+    // Deep cheeks carry the upper bank round both sides of the fall.
+    for(let j=0;j<8;j++)gate.box(side*5.31,y-2.59+j*.419,.22,1.8,.418,5.1,j<5?'#80725d':lime)
+    gate.box(side*5.31,y+.646,.22,1.95,.19,5.27,ash)
+    gate.box(side*4.95,y+1.043,0,.79,.612,1.12,lime)
+    gate.box(side*4.95,y+1.406,0,.89,.13,1.23,ash)
   }
-  gate.box(0,y+2.24,0,14.6,.27,.42,oak)
-  for(const x of [-5.17,-1.72,1.72,5.17])gate.cyl(x,y+1.49,0,.062,.062,3.16,iron,8)
+  for(let i=-2;i<=2;i++){
+    const x=2.24*i
+    gate.box(x,y-.09,0,.24,3.74,.28,oak)
+    gate.box(x,y+1.49,0,.29,.11,.31,iron)
+    if(i===2)continue
+    // Three retained hatches and one lowered to spill. Board ends
+    // rebate into the posts so daylight can't show between the leaves.
+    const top=i===-1?-.08:.53
+    for(let k=0;k<12;k++)gate.box(x+1.12,y+top-.101-.202*k,0,2.06,.202,.18,k%2?oak:'#735c40')
+    gate.box(x+1.12,y+top-.052,0,2.06,.112,.23,oak)
+    for(const u of [.38,1.86])gate.box(x+u,y+top-.42,-.113,.083,.82,.043,iron)
+    gate.box(x+1.12,y+(top+1.91)/2,0,.064,1.91-top,.076,iron)
+    gate.box(x+1.12,y+1.79,0,.24,.14,.24,iron)
+    gate.cyl(x+1.12,y+1.96,0,.23,.23,.065,iron,10)
+  }
+  gate.box(0,y+1.6,0,10.4,.26,.34,oak)
+  gate.obstacle(0,0,10.89,.44)
 }
 
 // SP3310–3411. Follow the narrow strips on the floodplain and leave
 // breaks through the hedges at field entrances. Planting is illustrative.
 export function crawleyMeadows(g){
   newMill(g)
+  farmlandV2(g,{parcels,paths,boundaries,cropAngle})
+  windrushLandscape(g)
+  // Beyond the surveyed reach keep the original fields and planting IDs.
   const fields=[
-    [[-16874,-5380],[-16642,-5184],[-16584,-5074],[-16722,-5162]],
-    [[-16628,-5185],[-16412,-5464],[-16216,-5398],[-16383,-5086],[-16448,-4994]],
-    [[-16831,-5172],[-16763,-5183],[-16634,-5082],[-16546,-5027],[-16671,-4826],[-16800,-4959]],
-    [[-16522,-5003],[-16467,-4971],[-16619,-4729],[-16758,-4640]],
-    [[-16444,-4950],[-16296,-4853],[-16377,-4743],[-16551,-4813]],
-    [[-16561,-4804],[-16380,-4731],[-16215,-4634],[-16221,-4441],[-16495,-4423],[-16506,-4568],[-16629,-4609]],
-    [[-17061,-5188],[-16860,-5168],[-16859,-5111],[-17094,-5109]],
-    [[-17082,-5052],[-16925,-5064],[-16962,-4909],[-17065,-4912]],
-    [[-17066,-4897],[-16970,-4891],[-16926,-4800],[-16942,-4690],[-17060,-4668]],
-    [[-17272,-4680],[-17099,-4659],[-16986,-4497],[-17107,-4408],[-17348,-4582]],
-    [[-16861,-4917],[-16812,-4959],[-16678,-4804],[-16796,-4587],[-16859,-4731]],
-    [[-16888,-4481],[-16792,-4447],[-16701,-4417],[-16833,-4329],[-17016,-4486]],
-    [[-16680,-4390],[-16565,-4339],[-16422,-4313],[-16440,-4266],[-16581,-4291],[-16621,-4219],[-16805,-4317]],
-    [[-16416,-4311],[-16308,-4332],[-16230,-4237],[-16325,-4184],[-16432,-4189]]
+    [0,[[-16874,-5380],[-16642,-5184],[-16584,-5074],[-16722,-5162]]],
+    [1,[[-16628,-5185],[-16412,-5464],[-16216,-5398],[-16383,-5086],[-16448,-4994]]],
+    [4,[[-16444,-4950],[-16296,-4853],[-16377,-4743],[-16551,-4813]]],
+    [5,[[-16561,-4804],[-16380,-4731],[-16215,-4634],[-16221,-4441],[-16495,-4423],[-16506,-4568],[-16629,-4609]]],
+    [9,[[-17272,-4650],[-17100,-4629],[-17018,-4488],[-17107,-4408],[-17348,-4582]]],
+    [12,[[-16680,-4390],[-16565,-4339],[-16422,-4313],[-16440,-4266],[-16581,-4291],[-16621,-4219],[-16805,-4317]]],
+    [13,[[-16416,-4311],[-16308,-4332],[-16230,-4237],[-16325,-4184],[-16432,-4189]]],
   ]
-  fields.forEach((p,i)=>{
+  for(const [i,p] of fields){
     parcel(p,[hay,pasture,pasture,rush,pasture][i%5])
-    hedge(p.slice(0,2),1.05+i%3*.21)
-    for(const [a,b] of p.slice(1,3))tree(g,a,b,8+i%7,991+i)
-  })
+    if(i!==9&&i!==12)hedge(p.slice(0,2),1.05+i%3*.21)
+    for(const [a,b] of p.slice(1,3))if(i!==9)tree(g,a,b,8+i%7,991+i)
+  }
   for(const line of [
-    [[-16816,-4862],[-16798,-4958],[-16810,-5116],[-16825,-5200]],
-    [[-16626,-4617],[-16505,-4572],[-16499,-4434]],
-    [[-17118,-5102],[-17173,-4983],[-17249,-4744]],
+    [[-16593,-4606],[-16505,-4572],[-16499,-4434]],
     [[-17349,-4571],[-17265,-4491],[-17041,-4251],[-16918,-4243]],
     [[-16621,-4201],[-16615,-4237],[-16534,-4222],[-16416,-4215],[-16428,-4165]]
   ])hedge(line)
@@ -134,7 +150,7 @@ export function crawleyMeadows(g){
   }
   for(let i=13;i<upperWindrush.length-1;i++){
     const [a,b,w=13]=upperWindrush[i],[x,z]=upperWindrush[i+1]
-    if(b> -4580&&b< -4450)continue
+    if(b< -4400)continue
     const d=Math.hypot(x-a,z-b),k=(i%3?1:-1)*(w/2+3.8)/d
     const u=(x+a)/2+(z-b)*k,v=(z+b)/2-(x-a)*k
     if(i%3)willow(g,u,v,6+i%6)

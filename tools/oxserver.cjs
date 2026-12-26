@@ -395,7 +395,7 @@ async function render({views,width=800,height=480,columns=1,output}){
         camera.aspect=aspect
       }
       patron.hide()
-      flow(0)
+      flow(0,camera.position)
       air.update(0,x,ground,z,top?span:above,camera,null)
       vegetation(camera)
       // Orthographic inspection uses forward shading. The screen-space

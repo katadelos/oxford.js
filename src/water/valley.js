@@ -1,3 +1,4 @@
+import {channelAt,reachesV2} from '../landscape/v2/channel.js'
 import {rowelBrook} from '../survey/worton.js'
 import {northCanalWaters} from '../survey/northCanal.js'
 import {locks} from '../survey/canalNavigation.js'
@@ -355,7 +356,11 @@ reach(7,1644,-157,1654,-132,1658,-116,1660,-94,1658,-86,1654,-74,1655,-66,1665,-
 
 for(const channel of curbridgeBrooks)add(...channel)
 for(const channel of burfordChannels)add(...channel)
-for(const [line,width,level] of upperChannels)add(line,width,level)
+for(const [line,width,level] of upperChannels){
+  const profile=reachesV2.find(reach=>reach.points===line)
+  if(profile)reaches.push(profile)
+  else add(line,width,level)
+}
 valeWater(add)
 standlakeWater(add)
 add(windrush,10,windrushLevel)
@@ -402,7 +407,8 @@ add(thruppRiver,12,b=>-2.86-(b+9445)*.0007)
 // Index only nearby banks when grading the terrain grid. Distances are
 // signed so that tributaries cut through the bank of the receiving river.
 const cells=spatialIndex(64)
-for(const {points,width,level} of reaches){
+for(const {points,width,level,sections} of reaches){
+  if(sections)continue // The section index carries grade and flow as well.
   // Quay obstacles leave gaps for street and railway decks. Grade their
   // banks with the other rivers without closing those crossing gaps.
   const managed=[basin,berth,pound,lower,sheepwash].includes(points)
@@ -471,6 +477,8 @@ export function nearestBank(x,z,grading=false){
       y=level(b+t*dz,a+t*dx)
     }
   }
+  const profile=channelAt(x,z,grading)
+  if(profile&&profile.distance<distance)return profile
   return distance<6?{distance,y}:null
 }
 export function inValleyWater(x,z){
@@ -481,7 +489,17 @@ export function valleyBed(x,z,h){
   const bank=nearestBank(x,z,true)
   if(!bank)return h
   const {distance,y}=bank
-  const bed=y+Math.max(-1.1,Math.min(.46,distance*.25-.09))
+  // Excavate the continuous surveyed section at the shared terrain
+  // samples. Leave a shallow seam below the fine shingle / turf margin.
+  const bed=bank.depth===undefined?y+Math.max(-1.1,Math.min(.46,distance*.25-.09)):
+    y+Math.min(.46,Math.max(0,distance)*.34-.19-bank.depth)
   const t=clamp((distance-1)/5)
-  return bed+(h-bed)*t*t*(3-2*t)
+  const level=bed+(h-bed)*t*t*(3-2*t)
+  // The mill cart road turns on a narrow raised shoulder above the
+  // headrace. Retain the natural section below the waterline.
+  if(distance>0&&Math.abs(x+16791)<9&&Math.abs(z+4553)<9){
+    const fill=clamp((9-Math.hypot(x+16791,z+4553))/6)*clamp(distance/1.2)
+    return level+Math.max(0,20.7-level)*fill*fill*(3-2*fill)
+  }
+  return level
 }

@@ -22,6 +22,18 @@ export const millViews=[
   ['Witney Mills Stock Room',-15580.727,-3827.355,334.86,-5,1.65],
   ['Witney Mills Counting House',-15569.595,-3815.714,88.957,-5,1.65]
 ]
+const valleyViews=[
+  ['Crawley water meadows',-17024,-5116,103,-6,5.8],
+  ['The Horseshoe, Windrush',-16919,-5062,63,-8,2.6],
+  ['Horseshoe willow',-16924,-5063,54,9,1.69],
+  ['Windrush pollards',-16910,-4928,148,12,1.76],
+  ['Crawley field oak',-16831,-4999,76,25,1.8],
+  ['Quarry birch and ash',-16831,-4952,49,14,1.72],
+  ['Windrush valley',-16983,-5214,164,-26,146],
+  ['Crawley bridle road',-17083,-4866,172,-4,1.7],
+  ['New Mill weir',-16794,-4533,303,-9,2.4],
+  ['New Mill orchard',-16723,-4532,112,-4,1.75],
+]
 export const windrushPlaces=[
   ['Shores Green',-13342,-3178,66,6],
   ['Burford',-25857,-5620,314,4],
@@ -67,6 +79,7 @@ export const windrushPlaces=[
   ['Crawley Bridge',-17043,-5262,320,5],
   ['Crawley Mill',-17120,-5224,303,8],
   ['Crawley',-16913,-5521,251,5],
+  ...valleyViews,
   ['New Mill, Witney',-16748,-4503,304,9],
   ['New Mill from the lane',-16730,-4478.3,322,19],
   ['Witney from Crawley Road',-15708,-4306,146,4],
@@ -210,4 +223,5 @@ export function leavingWindrush({x,z}){
 }
 
 const query=new URLSearchParams(location.search)
+export const landscapeVisit=valleyViews.some(([name])=>anchorFor(name)===location.hash.slice(1))
 export const localWindrush=anchors.has(location.hash.slice(1))&&!query.has('lint')&&query.get('world')!=='full'

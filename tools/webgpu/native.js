@@ -24,6 +24,8 @@ import {layout,shadowLayout,packets} from './packets.js'
 import {texture,mipTexture} from './texture.js'
 import {setts,roadMaterials} from '../../src/landscape/sett.js'
 import {survey} from './survey.js'
+import {coverWindow} from '../../src/landscape/cover.js'
+import {grid,C,S} from '../../src/survey/southRoads.js'
 
 const reversed=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-.5,.5,0,0,0,1)
 const depthRange=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,.5,.5,0,0,0,1)
@@ -31,7 +33,7 @@ export async function nativeCity(canvas,device,context,format){
   const terrain=survey(device)
   // Store untonemapped scene colour. Only history also needs an AO channel.
   const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
-  const module=device.createShaderModule({code:terrain.constants+shader+snow+rain+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect})
+  const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect})
   const post=device.createShaderModule({code:temporal+attachments+film})
   for(const program of [module,post]){
     const info=await program.getCompilationInfo()
@@ -78,6 +80,7 @@ export async function nativeCity(canvas,device,context,format){
   // Water uses the previous depth and scene in place of room interiors.
   const riverMaterials=device.createBindGroupLayout({entries:bindings})
   bindings.push({binding:30,visibility:fs,texture:{}})
+  bindings.push({binding:31,visibility:fs,texture:{viewDimension:'2d-array'}})
   const materials=device.createBindGroupLayout({entries:bindings})
   const pageLayout=device.createBindGroupLayout({entries:[
     {binding:0,visibility:vs,buffer:{type:'read-only-storage'}},{binding:1,visibility:vs,buffer:{}}]})
@@ -177,6 +180,40 @@ export async function nativeCity(canvas,device,context,format){
   resources[27]=glow.sampler
   const [interiors]=await Promise.all([rooms(device),transport(device,resources)])
   resources[30]=interiors
+  // Six by six rolling cover atlas, addressed modulo the survey page. Only
+  // the new row/column crosses the bus when walking over a page edge.
+  let sheet,tiles,stage,centreI,centreJ
+  const slots=new Array(36)
+  function allocateCover(side){
+    tiles?.destroy()
+    tiles=device.createTexture({size:[side,side,36],format:'rgba8unorm',usage:upload})
+    resources[31]=tiles.createView({dimension:'2d-array'})
+    stage=new Uint32Array(side*side)
+    slots.fill(null)
+  }
+  allocateCover(1)
+  function landscape(eye){
+    const next=coverWindow()
+    if(!next)return
+    const [a,b]=grid(eye.x,eye.z),i=Math.round(a/128),j=Math.round(b/128)
+    if(sheet===next.runs&&i===centreI&&j===centreJ)return
+    const {side}=next
+    if(tiles.width!==side){
+      allocateCover(side)
+      if(material)bindMaterials()
+    }
+    if(sheet!==next.runs)slots.fill(null)
+    sheet=next.runs
+    centreI=i;centreJ=j
+    params[96]=i;params[97]=j
+    for(let y=j-3;y<j+3;y++)for(let x=i-3;x<i+3;x++){
+      const slot=((x%6+6)%6)+6*((y%6+6)%6),key=x+65536*y
+      if(slots[slot]===key)continue
+      slots[slot]=key
+      next.copy(x,y,stage)
+      device.queue.writeTexture({texture:tiles,origin:[0,0,slot]},stage,{bytesPerRow:side*4},[side,side])
+    }
+  }
   const lights=lighting(device,resources)
   let stains,stainVersion=-1
   function weathering(u){
@@ -229,7 +266,7 @@ export async function nativeCity(canvas,device,context,format){
       if(!mip)device.queue.writeTexture({texture:tex},pixels,{bytesPerRow:width*4},[width,height])
       const buffer=uniform(32)
       device.queue.writeBuffer(buffer,0,new Float32Array([map.repeat.x,map.repeat.y,map.offset.x,map.offset.y,
-        Number(map.flipY),Number(map.wrapS===T.RepeatWrapping),Number(map.wrapT===T.RepeatWrapping),cutoff||0]))
+        map.userData.triplanar?-1:Number(map.flipY),Number(map.wrapS===T.RepeatWrapping),map.userData.leafOptics?2:Number(map.wrapT===T.RepeatWrapping),cutoff||0]))
       maps.set(map,entry={view:tex.createView(),buffer})
       function release(){
         map.removeEventListener('dispose',release)
@@ -393,6 +430,7 @@ export async function nativeCity(canvas,device,context,format){
       camera.updateMatrixWorld()
       terrain.update()
       streets(u.roads,camera.position)
+      landscape(camera.position)
       reflectStreet(u)
       weathering(u)
       if(lights.update(u,air.sun)&&material)bindMaterials()

@@ -410,6 +410,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     else if(d.SHOP_PLATE)kind=12
     else if(d.CANOPY)kind=10
     else if(d.TREE)kind=16
+    else if(d.GROWTH)kind=18
     else if(g.userData.coat||d.ACTOR)kind=17
     else if(d.AUDITORIUM||d.CROWD)kind=11
     if(d.GROUND||mesh.userData.groundLevels||tileOrigin)kind=9

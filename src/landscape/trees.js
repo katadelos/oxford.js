@@ -1,3 +1,4 @@
+import {dressCanopy} from './v2/season.js'
 import * as THREE from 'three'
 import {nativeBuildings} from '../core/staticInstances.js'
 import {standRecords} from './standRecords.js'
@@ -64,7 +65,7 @@ function spray() {
 // Draw the forks in tree-height units. A complete trunk, roots and
 // branches use a single instance and turn with the crown. The high forks
 // in a stand leave daylight below mature crowns on the edge of a wood.
-function timber(){
+export function timber(){
   const g=new THREE.BufferGeometry(),p=[],n=[],indices=[],uv=[];
   function limb(a,b,r,t,count){
     const axis=b.clone().sub(a),length=axis.length();
@@ -81,12 +82,37 @@ function timber(){
       if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
     }
   }
+  // Share each ring between both spans at a bend. Parallel transport
+  // keeps a vertical leader from twisting its bark through a fork.
+  function sweep(path,radii,count){
+    let across=new V(.31,.13,.94),distance=0
+    for(let i=0;i<path.length;i++){
+      const centre=path[i],radius=radii[i]
+      const dir=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(i-1,0)]).normalize()
+      const side=new V().crossVectors(dir,across).normalize()
+      across.crossVectors(side,dir)
+      if(i)distance+=centre.distanceTo(path[i-1])
+      for(let j=0;j<=count;j++){
+        const a=tau*j/count,v=across.clone().multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a))
+        const k=p.length/3
+        p.push(centre.x+radius*v.x,centre.y+radius*v.y,centre.z+radius*v.z)
+        n.push(v.x,v.y,v.z)
+        uv.push(j/count,distance/(radii[0]*tau))
+        if(i&&j)indices.push(k-count-2,k-count-1,k-1,k-count-1,k,k-1)
+      }
+    }
+    const cap=p.length/3
+    p.push(...path[path.length-1])
+    n.push(...path[path.length-1].clone().sub(path[path.length-2]).normalize())
+    uv.push(.5,1)
+    for(let i=1;i<=count;i++)indices.push(cap,cap-i-1,cap-i)
+  }
   function finish(){
     for(const [key,data,k] of [['position',p,3],['normal',n,3],['uv',uv,2]])g.setAttribute(key,new THREE.Float32BufferAttribute(data,k));
     g.setIndex(indices);
     return g;
   }
-  return {limb,finish}
+  return {limb,sweep,finish}
 }
 
 function framework(high,pine,pollard=false){
@@ -178,7 +204,7 @@ const forms=[
   [.167,.239,2,1], [.119,.296,2,.89], [.183,.409,2,.88],
   [.277,.385,3,1]
 ];
-function sprays(width,centre,draw,detailed=true) {
+export function sprays(width,centre,draw,detailed=true) {
   const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
   const offsets=[]
   // A fifth vertex holds the twig while the four leaf tips flex. The
@@ -365,17 +391,25 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
   const matrix=new THREE.Matrix4().compose(new V(x,0,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*.14,rand()*tau,(rand()-.5)*.1,'YXZ')),
     new V(w,height,w*(.83+.32*rand())))
+  plantForm(s,x,z,height,form,matrix,new THREE.Color(pick(trunks,rand)),
+    new THREE.Color(tint??(form.stem===3?0x899955:form.stem===2?0x476339:pick(greens,rand))).multiplyScalar(.88+.24*rand()))
+}
+
+// Shared district-level packing. The trunk, leaves, shadow and horizon
+// all inherit the same specimen frame and planted position.
+export function plantForm(s,x,z,height,form,matrix,wood,leaves){
   if(!patches.has(s))patches.set(s,new Map())
   const patchesForSite=patches.get(s)
-  const i=Math.floor(x/180),j=Math.floor(z/180),key=i*4096+j
+  const size=form.patchSize??180
+  const i=Math.floor(x/size),j=Math.floor(z/size),key=size+':'+i+':'+j
   let patch=patchesForSite.get(key)
   if(!patch||patch.count===64){
     const lod=new THREE.LOD(),near=new THREE.Group(),far=new THREE.Group()
-    lod.position.set((i+.5)*180,0,(j+.5)*180)
+    lod.position.set((i+.5)*size,0,(j+.5)*size)
     near.position.copy(lod.position).negate()
     far.position.copy(near.position)
     lod.addLevel(near,0)
-    lod.addLevel(far,320,.08)
+    lod.addLevel(far,form.farDistance??320,.08)
     s.add(lod)
     patch={near,far,meshes:new Map(),count:0}
     patchesForSite.set(key,patch)
@@ -387,7 +421,7 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
     if(!mesh||mesh.count===mesh.instanceMatrix.count){
       mesh=new THREE.InstancedMesh(geo,mat,group===patch.far?64:16)
       mesh.count=0
-      mesh.name=mat===bark?'Trunks and boughs':'Tree crowns'
+      mesh.name=mat.defines.CANOPY?'Tree crowns':'Trunks and boughs'
       mesh.userData.plant=true
       if(form.stool)mesh.userData.maxRange=175
       if(geo===farCrown)mesh.userData.horizonShape=horizonCrown
@@ -401,9 +435,7 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
     mesh.boundingSphere.union(new THREE.Sphere(new V(x,height*.5,z),height*.9+18))
   }
   const {width,low,stem}=form
-  const wood=new THREE.Color(pick(trunks,rand))
-  const leaves=new THREE.Color(tint??(stem===3?0x899955:stem===2?0x476339:pick(greens,rand))).multiplyScalar(.88+.24*rand())
-  add(patch.near,form.wood,bark,wood)
+  add(patch.near,form.wood,form.bark??bark,wood)
   add(patch.near,form.leaves,form.material,leaves)
   // Low undergrowth has no trunk obstacle or skyline silhouette.
   if(form.stool)return
@@ -411,8 +443,8 @@ function plant(s,x,z,height,rand,form,spread=1,tint){
   const tall=(1-low)/.6
   matrix.elements[13]+=height*(1-tall)
   matrix.scale(new V(width/.26,tall,width/.26))
-  add(patch.far,farCrown,stem===2?needles:foliage,leaves)
-  const diameter=height*(stem===3?.117:.051)
+  add(patch.far,farCrown,form.farMaterial??(stem===2?needles:foliage),leaves)
+  const diameter=height*(form.diameter??(stem===3?.117:.051))
   s.block(x,z,diameter,diameter)
 }
 
@@ -425,6 +457,7 @@ export function visiblePlants(scene){
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
   function register(source){
     if(!source.userData.plant&&!source.userData.field)return
+    dressCanopy(source)
     // The tree builder reserves 16 or 64 slots per species in a stand.
     // Trim unused space before either the shadow or colour pass uploads it.
     if(source.userData.plant&&source.count<source.instanceMatrix.count){

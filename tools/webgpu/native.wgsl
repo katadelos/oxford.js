@@ -5,6 +5,19 @@ struct View {
   streetOrigin:vec4f, skyLight:vec4f, depositBase:vec4f, flash:vec4f, solar:vec4f, sunTint:vec4f,
   previousClip:mat4x4f, previousLens:vec4f, previousEye:vec4f
 }
+@group(0) @binding(31) var coverPages:texture_2d_array<f32>;
+fn surveySurface(p:vec2f)->vec4f{
+  let side=f32(textureDimensions(coverPages).x);
+  if(side<8.){return vec4f(0.);}
+  let cell=(vec2f(336.,326.)+surveyRotation*(p-vec2f(-83.,58.)))/128.;
+  let tile=floor(cell);
+  let fade=1.-smoothstep(2.,3.,max(abs(cell.x-view.grid.x),abs(cell.y-view.grid.y)));
+  if(fade<=0.){return vec4f(0.);}
+  let layer=vec2i(tile-6.*floor(tile/6.));
+  let uv=(fract(cell)*(side-8.)+4.)/side;
+  let s=textureSampleLevel(coverPages,repeatSampler,uv,layer.x+6*layer.y,0.);
+  return vec4f(pow(s.rgb/max(.01,s.a),vec3f(2.2)),s.a*fade);
+}
 struct Motion {cycle:vec4f, velocity:vec4f, action:vec4f, feet:vec4f, incline:vec4f}
 @group(0) @binding(0) var<uniform> view:View;
 @group(0) @binding(1) var<storage,read> relief:array<u32>;
@@ -251,6 +264,21 @@ fn shadeVertex(v:Vertex)->Surface{
   var n=normalize(basis*(normal/max(scale,vec3f(1e-12))));
   var kind=v.flags.x;
   if(kind==42.||kind==16.){delta+=sway(v);}
+  if(kind==18.){
+    // Share the wind field with tree crowns and the WebGL blade shader.
+    let p=centre.xz+delta.xz;
+    let t=view.weather.w;
+    let h=length(v.y.xyz);
+    let tip=max(0.,v.p.y);
+    let gust=.38+.64*sin(dot(p,vec2f(.121,.054))-.87*t)+.41*sin(dot(p,vec2f(.067,.092))-.53*t);
+    let ripple=sin(dot(p,vec2f(.53,.38))-t*1.9)+.47*sin(3.1*t-p.y*1.3);
+    let strength=1.+.55*view.weather.z-.28*view.weather.x+view.direct.w*(.45+.24*sin(.93*t));
+    delta+=vec3f(.91,0.,.41)*(h*tip*tip*strength*(.11*gust+.081*ripple));
+    delta.y-=tip*h*min(.94,view.weather.x*.16/max(.05,h));
+    // Diffuse sky reaches the entire tuft. Interpolate the normals up
+    // towards the tip to soften the shading of thin two-sided leaves.
+    n=normalize(vec3f(n.x*.38,.76+.24*tip,n.z*.38));
+  }
   let site=centre+delta;
   if((u32(v.flags.y)&32u)!=0u){
     let i=vec2i((site.xz-origin)/step);
@@ -495,7 +523,9 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let delta=view.eye.xyz-p;
   let d=length(delta);
   let eye=delta/d;
-  var n=normalize(normal)*select(-1.,1.,dot(normal,eye)>=0.);
+  // A tuft's normal describes sky exposure on both sides. Turning it
+  // towards the eye would light half the blades from below on a hillside.
+  var n=normalize(normal)*select(-1.,1.,sourceKind==18.||dot(normal,eye)>=0.);
   let footprint=d*view.size.z/max(.1,dot(n,eye));
   let fixture=select(0.,(floor(code/256.)-1.)/1024.-3.,code>=256.);
   let bake=u32(max(0.,code))&255u;
@@ -508,7 +538,16 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let lod=max(0.,log2(512.*footprint));
   var tint=rgb;
   var wetRoad=vec2f(1.,0.);
-  if(kind>=32.&&kind<64.){
+  if(kind>=32.&&kind<64.&&mapping[1].x<0.){
+    // Continuous projection across fused forks. Repeat is in tiles per metre.
+    kind-=32.;
+    let scale=mapping[0].xy;
+    let w=pow(abs(n),vec3f(4.));
+    let a=textureSampleLevel(painted,repeatSampler,p.zy*scale,0.).rgb;
+    let b=textureSampleLevel(painted,repeatSampler,p.xz*scale,0.).rgb;
+    let c=textureSampleLevel(painted,repeatSampler,p.xy*scale,0.).rgb;
+    tint*=(a*w.x+b*w.y+c*w.z)/(w.x+w.y+w.z);
+  }else if(kind>=32.&&kind<64.){
     kind-=32.;
     var coords=tex*mapping[0].xy+mapping[0].zw;
     coords=select(coords,fract(coords),mapping[1].yz>vec2f(0.));
@@ -529,7 +568,13 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let grit=metal.a-.5;
     crown=.003*grit;
     rough=.88+.18*grit;
-    let turf=vec3f(.19,.205,.078)*(1.+grit*.63+detail.r*.55);
+    let plan=surveySurface(p.xz);
+    var turf=mix(vec3f(.19,.205,.078),plan.rgb,plan.a)*(1.+grit*.63+detail.r*.55);
+    if(plan.a>0.&&d<190.){
+      let mottling=billow(p.xz*vec2f(1.1,2.6)).x-.5;
+      let blades=billow(p.xz*vec2f(17.,24.)).x-.5;
+      turf*=1.+plan.a*(1.-smoothstep(100.,190.,d))*(.24*mottling+.36*blades*(1.-smoothstep(.025,.1,footprint)));
+    }
     let yard=vec3f(.32,.254,.175)*(1.+grit*.83+detail.g*.38);
     var road=metal.rgb*vec3f(1.075,1.,.91);
     let solid=smoothstep(.08,.39,lanes.g);

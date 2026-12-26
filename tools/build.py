@@ -16,7 +16,7 @@ from oxsession import browser_env, lock, scene_inputs
 
 OUTPUT = ROOT / 'dist/index.html'
 SITE = ROOT / 'dist/pages'
-IMAGE = re.compile(r'assets/(?:maps|sheldonian)/[\w.-]+\.webp')
+IMAGE = re.compile(r'assets/(?:(?:maps|sheldonian)/[\w.-]+\.webp|landscape/oak\.jpg)')
 MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
 RELIEF = OUTPUT.with_name('.relief.bin')
@@ -27,7 +27,7 @@ def standalone(output, html, script, relief):
     # costs several times the size of the finished file. Emit each asset
     # directly, using blocks divisible by three for uninterrupted base64.
     assets = re.compile('|'.join([IMAGE.pattern, MUSIC.pattern, re.escape(TERRAIN)]))
-    mime = {'.webp': 'image/webp', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream'}
+    mime = {'.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream'}
     with output.open('wb') as dest:
         def write(text):
             dest.write(text.encode())
@@ -64,7 +64,7 @@ def archive_version(data):
     return version.hexdigest()
 
 
-def compile_viewer(site, output, reuse):
+def compile_viewer(site, output, reuse, windrush=False):
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
     entry = re.search(r"""import\(['"](\./[^'"]+\.js)['"]\)""", html)
@@ -76,12 +76,14 @@ def compile_viewer(site, output, reuse):
         dest.parent.mkdir(parents=True, exist_ok=True)
         source = ROOT / path
         cached = SITE / path
-        if cached.is_file() and cached.stat().st_size == source.stat().st_size and cached.stat().st_mtime_ns == source.stat().st_mtime_ns:
+        if windrush:
+            dest.hardlink_to(source)
+        elif cached.is_file() and cached.stat().st_size == source.stat().st_size and cached.stat().st_mtime_ns == source.stat().st_mtime_ns:
             dest.hardlink_to(cached)
         else:
             shutil.copy2(source, dest)
     deps = site.with_name('dependencies.json')
-    mode = '--pages-only' if not output else '--reuse' if reuse else deps
+    mode = '--windrush' if windrush else '--pages-only' if not output else '--reuse' if reuse else deps
     subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, mode],
                    env=browser_env(), check=True)
     loader = (ROOT / 'tools/loader.js').read_text()
@@ -106,6 +108,14 @@ def compile_viewer(site, output, reuse):
     world = f'world-{version.hexdigest()}'
     selector = ''.join((ROOT / path).read_text().replace('export ', '') for path in
                        ('src/survey/windrushPlaces.js', 'src/core/device.js'))
+    if windrush:
+        selector = ("""if(!location.hash){
+  const start=new URL(location.href)
+  start.hash='horseshoe-willow'
+  if(!start.searchParams.has('native'))start.searchParams.set('native','1')
+  history.replaceState(null,'',start)
+}
+""" + selector)
     site_html = html.replace(loader, selector + loader)
     site_html = site_html.replace(TERRAIN, f'{world}/horizon.bin')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
@@ -119,7 +129,7 @@ def compile_viewer(site, output, reuse):
         (site / 'src').rmdir()
     for name in assets:
         (site / name).replace(site / world / name)
-    print('Built dist/pages/ and dist/index.html' if output else 'Built dist/pages/')
+    print('Built dist/windrush/' if windrush else 'Built dist/pages/ and dist/index.html' if output else 'Built dist/pages/')
     return dict(world=world, archives=archives, dependencies=dependencies)
 
 
@@ -149,9 +159,19 @@ def outputs(survey):
     return stamps(p for p in (OUTPUT, RELIEF, *SITE.rglob('*')) if p.is_file())
 
 
-def build(survey, pages_only):
+def build(survey, pages_only, windrush):
+    subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
+    if windrush:
+        with tempfile.TemporaryDirectory(dir=dist) as folder:
+            pages = Path(folder) / 'pages'
+            compile_viewer(pages, None, None, True)
+            target = dist / 'windrush'
+            if target.exists():
+                target.rename(Path(folder) / 'previous')
+            pages.rename(target)
+        return
     name = 'survey' if survey else 'viewer'
     manifest = dist / f'.{name}.json'
     before = sources(survey) if not pages_only else None
@@ -197,7 +217,8 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--survey', action='store_true')
     mode.add_argument('--pages-only', action='store_true')
+    mode.add_argument('--windrush', action='store_true', help='build just the western valley in dist/windrush')
     args = parser.parse_args()
     # Share the compiler memory budget between simultaneous local previews.
     with lock(Path(tempfile.gettempdir()) / f'oxford-city-{os.getuid()}.lock'):
-        build(args.survey, args.pages_only)
+        build(args.survey, args.pages_only, args.windrush)

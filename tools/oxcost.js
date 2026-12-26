@@ -107,7 +107,6 @@ export function cost(ox,{views,width,height,limit}){
   time.value='Midday'
   time.onchange()
   patron.hide()
-  flow(0)
   camera.aspect=width/height
   nav.resize()
   const rad=Math.PI/180,pixels=Math.floor(height*display.resolution(width,height)[1])
@@ -115,6 +114,7 @@ export function cost(ox,{views,width,height,limit}){
     const [place,x,z,heading,above=1.7,tilt=0]=pose
     nav.visit(x,z,elevation(x,z)+Math.max(above,1.7),heading*rad,tilt*rad,0)
     const distance=nav.frame(0),target=nav.controls.target
+    flow(0,camera.position)
     camera.far=air.update(0,target.x,elevation(target.x,target.z),target.z,distance,camera,null)
     camera.updateProjectionMatrix()
     vegetation(camera)

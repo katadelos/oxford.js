@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {meadowSoil} from './v2/soil.js'
 import {mobile} from '../core/device.js'
 import {C,S} from '../survey/southRoads.js'
 
@@ -159,7 +160,8 @@ export function* paintCover(){
       }
       return g.getImageData(0,0,side,side).data
     }
-    const pixels=paint(false)
+    const pixels=paint(false),mask=paint(true)
+    meadowSoil(pixels,mask,side,i*span-border/resolution,j*span-border/resolution,1/resolution)
     data[id*2]=++layer&255
     data[id*2+1]=layer>>8
     // Filter premultiplied colour so a sparse edge stays its original hue.
@@ -168,7 +170,6 @@ export function* paintCover(){
       pixels[k]*=a;pixels[k+1]*=a;pixels[k+2]*=a
     }
     data.set(pixels,layer*area*4)
-    const mask=paint(true)
     const growth=heights.subarray(layer*area,(layer+1)*area)
     for(let k=0;k<area;k++){
       const alpha=mask[k*4+3]
@@ -180,7 +181,7 @@ export function* paintCover(){
 }
 
 export function* installCover(renderer,{side,stack,depth,data,heights,decode,runs},release){
-  // Native materials do not sample the WebGL colour and blade arrays.
+  // Native materials page the colour atlas directly from the compressed runs.
   // Keep the survey directory and query exact heights from packed runs.
   if(runs){
     const directory=new Uint16Array(columns*directoryRows)
@@ -238,6 +239,18 @@ export function* installCover(renderer,{side,stack,depth,data,heights,decode,run
   groundPlan.value=colours
   planting.value=growth
   growthSheet={side,heights,directory}
+}
+
+// Native rendering keeps neighbouring colour pages resident, using the same
+// directory as growthAt. The caller owns the reusable transfer buffer.
+export function coverWindow(){
+  if(!growthSheet?.runs)return
+  const {side,directory,runs}=growthSheet
+  return {side,runs,copy(i,j,buffer){
+    const layer=directory[key(i,j)]
+    if(layer)runs.copy(buffer,0,side*side*layer,side*side)
+    else buffer.fill(0)
+  }}
 }
 
 // Undefined means the valley cover owns this sample. Zero is deliberate

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tree studies · Oxford</title>
+<style>
+body{margin:0;background:#242b20;color:ivory;font:15px system-ui}canvas{display:block;width:100vw;height:100dvh}
+nav,output{position:fixed;left:50%;transform:translateX(-50%);background:#171e19dc;box-shadow:0 4px 20px #0003;border-radius:18px;padding:6px}
+nav{bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;width:max-content;max-width:94vw;gap:4px}
+output{top:42%;padding:14px}output:empty{display:none}
+button,select{font:inherit;font-size:14px;background:transparent;color:inherit;border:0;padding:8px 11px;border-radius:13px;cursor:pointer}
+button:hover,select:hover{background:#ffffff20}button[aria-pressed=true]{color:#242b20;background:#f4e8c7}option{color:#222}
+</style>
+<link id="terrain" href="./">
+<canvas aria-label="Tree study. Drag to orbit, scroll to zoom, right drag to pan."></canvas>
+<output>Growing…</output>
+<nav><select id="species" aria-label="Species"><option value="oak">English oak</option><option value="birch">Silver birch</option><option value="woodland">Mixed copse</option></select><button>Meadow</button><button>Roots</button><button>Brook</button><button>Hedge</button><button>Above</button><button>Forks</button><button>Backlight</button><button>Leaf</button><input hidden type="range" min="0" max="37" step="0.05" value="0" id="walk" aria-label="Distance along footpath"><select id="leaves" aria-label="Foliage"><option>In leaf</option><option>Bare</option></select><select id="time" aria-label="Time"></select><select id="weather" aria-label="Sky"></select></nav>
+<input type="checkbox" id="aurora" hidden>
+<script type="module" src="view.js"></script>
+</html>

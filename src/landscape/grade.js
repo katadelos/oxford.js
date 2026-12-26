@@ -51,8 +51,10 @@ function bankMask(){
     mark(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),10)
   }
   for(const {x,z,dx,dz} of channels)mark(...world(x,z),...world(x+dx,z+dz),24)
-  const [quayX,quayZ]=world(0,340)
-  mark(quayX,quayZ,quayX,quayZ,120)
+  for(const [a,b,pad] of [[0,340,120],[-16774,-4510.5,52],[-16655.62,-4821.23,20]]){
+    const [x,z]=world(a,b)
+    mark(x,z,x,z,pad)
+  }
   return wet
 }
 const wet=bankMask()
@@ -78,6 +80,22 @@ export function grade(i,j,sample,valley){
     platform(51,347,18,12,-3.5,14)
     platform(-44,361,26,9,-5.83,19)
     platform(-33,303,17,17,-5.35,14)
+  }
+  // SP3411, New Mill. Infer the uphill yard cut from the surviving
+  // diagonal range and hoist threshold. Leave the low bank and tailrace.
+  if(a> -16826&&a< -16722&&b> -4563&&b< -4458){
+    const x=a+16774,z=b+4510.5,w=Math.hypot(50,35)
+    const u=(50*x-35*z)/w,v=(35*x+50*z)/w
+    const outside=Math.max(-u-1,u-33,-v-23,v-3)
+    const yard=20.33+.004*Math.max(0,u)-.004*v
+    h=lerp(Math.min(h,yard),h,smooth(outside,0,7))
+  }
+  // Round the cart track over the crest above the mill. Match the
+  // measured approaches either side of the abrupt change in slope.
+  if(Math.abs(a+16655.62)<20&&Math.abs(b+4821.23)<20){
+    const x=a+16655.62,z=b+4821.23,w=Math.hypot(128,212)
+    const u=(128*x-212*z)/w,v=(212*x+128*z)/w
+    h=lerp(33.24+.076*u-.0028*u*u,h,smooth(Math.max(Math.abs(u)-6,Math.abs(v)),2,9))
   }
   let floor=Infinity
   if(a<35&&a> -710&&b> -965&&b<520)for(const {x,z,dx,dz,width,height} of channels){
