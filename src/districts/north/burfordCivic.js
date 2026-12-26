@@ -1,252 +1,299 @@
-import {site} from '../../core/site.js'
-import {face,shell,arch,opening,sash,pitch,stack,pediment,sides,pi,trim,oak,iron,pane,slate} from '../../architecture/range.js'
-import {gabled,oriel,ashlar,wash,honey,rubble,stoneRoof,parapet,archway,green,shop,pentice,threshold} from './burfordStone.js'
-import {path,parcel,gravel} from '../../landscape/cover.js'
+import {Color} from 'three'
+import {facingDepth} from '../../core/facade.js'
+import {placed,retain} from '../../core/placement.js'
+import {building} from '../../architecture/building.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
+import {archPath,section} from '../../architecture/profiles.js'
+import {caseBlind} from './burfordPlots.js'
+import {clearPane} from '../../architecture/plateGlass.js'
+import {goods} from '../../architecture/shopStock.js'
+import {stoneSteps} from '../../architecture/masonry/jointedStone.js'
+import {face,run,groundLevel,gradedSill,stack,sides,pi,trim,iron,oak,slate} from '../../architecture/range.js'
+import {stoneRoof,honey,ashlar,wash} from './burfordStone.js'
+import {plot,light,entry,timberOriel,stoneChimney,cornice,lime,gold,walling,render,lead} from './burfordCivicDetail.js'
 
-const lead='#585652',brass='#bc9957',chalk='#e9dfbf',brick='#975d47',bluePaint='#2e3847'
+export {george,bull,oriels} from './burfordCivicInns.js'
+export {chapel,policeCourt} from './burfordCivicCourt.js'
 
-function clock(f,x,y){
-  const z=2.43
-  for(const k of sides){
-    f.box(x+k*.18,y-.59,1.26,.185,.29,2.68,oak)
-    f.beam(x+k*.24,y-.41,.075,x+k*.24,y-.42,z,.055,iron)
-    const d=face(f,x+k*.213,z,k*pi/2)
-    d.cyl(0,y,0,.644,.644,.12,lead,24,0,pi/2)
-    d.cyl(0,y,.077,.568,.568,.036,chalk,24,0,pi/2)
-    for(let i=0;i<12;i++)d.box(.469*Math.sin(i*pi/6),y+.469*Math.cos(i*pi/6),.12,.037,.131,.047,iron,0,-i*pi/6)
-    d.beam(0,y,.14,.162,y+.371,.14,.047,iron)
-    d.beam(0,y,.14,-.259,y+.129,.14,.06,iron)
-    d.ball(0,y,.177,.055,.055,.055,brass)
+// Liddell, Oxfordshire (1909) p.103, Architectural Review LI (1922)
+// pp.85,89. Four divisions: low barrier, engine doors with a row of
+// upper panes, stair, high barred light. Only the angle bay and the two
+// Sheep Street bays have the barred half-rounds. No later open arcade.
+function grille(f,id,x,base,width,rise){
+  const r=width/2,trace=stoneTrace(mouldings(f,380))
+  const circle=(u,h)=>Array.from({length:19},(_,i)=>[x-u*Math.cos(i*pi/18),base+h*Math.sin(i*pi/18)])
+  const arch=circle(r,rise),hole=circle(r-.061,rise-.062)
+  f.part(id,{kind:'grille',x,y:base+rise/2,width,height:rise})
+  f.aperture({x,width,base,top:base+rise})
+  // Cut the actual semicircle out of the rectangular facing.
+  trace.plane(new Color(honey),0,[...arch.slice(0,10),[x-r,base+rise]])
+  trace.plane(new Color(honey),0,[...arch.slice(9),[x+r,base+rise]])
+  trace.bevel(new Color('#9f9079'),arch,0,hole,-.037)
+  trace.bevel(new Color('#80715b'),hole,-.037,hole,-.144)
+  trace.plane(new Color('#242524'),-.144,hole)
+  f.box(x,base-.049,.03,width+.17,.108,.265,lime)
+  const bars=retain(f,id)
+  for(let j=-5;j<=5;j++){
+    const h=(rise-.064)*Math.sqrt(1-(j/6)**2)
+    bars.cyl(x+j*(r-.064)/6,base+h/2,-.029,.026,.026,h,'#837963',6)
   }
-  f.cyl(x,y,z,.624,.624,.414,lead,24,pi/2)
-  f.cyl(x,y-.835,z,.089,.192,.315,brass,10)
-  f.ball(x,y-1.02,z,.068,.094,.068,iron)
 }
 
-// 126 High Street. Liddell, Oxfordshire (1909) p.103 and Architectural
-// Review LI (1922) p.89. Both show the enclosed lock-up and engine bay,
-// barred side openings, stair, projecting clock and plain rendered front.
-// NHLE 1224632 describes the open arcade after the removal of the infill.
-export function tolsey(f){
-  const w=f.w,h=6.14,d=7.12
-  f.box(0,4.51,-d/2,w,3.26,d,wash)
-  f.box(0,2.87,-d/2,w+.25,.29,d+.21,oak)
-  f.box(0,2.89,.085,w+.31,.178,.282,trim)
-  f.box(0,1.01,-d/2-.51,w-.32,3.96,d-1.07,rubble)
-  f.block(0,-d/2-.51,w-.32,d-1.07)
+// Clockmaker’s four on a dark annulus. Taunt POX0117544 gives
+// the outer figures and lighter centre, stroke widths inferred.
+function dial(f,y){
+  const draw=mouldings(f),ink=new Color('#f0dfb6')
+  const hours=['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI']
+  for(const [i,n] of hours.entries()){
+    const t=pi*i/6,c=Math.cos(t),s=Math.sin(t)
+    const at=(u,v)=>[c*u+s*(.459+v),y+c*(.459+v)-s*u,.145]
+    for(let j=0;j<n.length;j++){
+      const u=(j-(n.length-1)/2)*.044
+      function stroke(a,b){
+        draw(ink,at(u+a-.008,-.051),at(u+a+.008,-.051),at(u+b+.008,.051),at(u+b-.008,.051))
+      }
+      if(n[j]==='I')stroke(0,0)
+      else for(const k of sides)stroke(n[j]==='V'?0:-.018*k,.018*k)
+    }
+  }
+}
+
+function projectingClock(s,x,y){
+  const z=2.53,r=.61,cream='#f0deaf',gilt='#be995f'
+  s.part('clock',{kind:'clock',x,y,z,width:.61,height:1.91,projection:z+r})
+  const f=retain(s,'clock')
+  f.box(x,y-.21,.071,.687,1.015,.17,oak)
+  for(const k of sides){
+    f.box(x+k*.158,y-.644,1.493,.218,.265,3.12,oak)
+    f.beam(x+k*.203,y+.162,.124,x+k*.203,y-.511,2.03,.041,iron)
+    const a=face(f,x+k*.202,z,k*pi/2)
+    a.cyl(0,y,0,r,r,.155,lead,36,0,pi/2)
+    a.cyl(0,y,.088,r-.036,r-.036,.042,gilt,36,0,pi/2)
+    a.cyl(0,y,.11,r-.076,r-.076,.031,iron,36,0,pi/2)
+    a.cyl(0,y,.132,.381,.381,.022,cream,32,0,pi/2)
+    dial(a,y)
+    a.beam(0,y,.168,.243,y+.254,.168,.043,iron)
+    a.beam(0,y,.168,-.336,y+.232,.168,.036,iron)
+    a.ball(0,y,.177,.049,.049,.065,gilt)
+  }
+  f.cyl(x,y,z,r-.014,r-.014,.331,lead,36,pi/2)
+  // Taunt POX0117544 shows the bell in a hood above the fixing.
+  f.box(x,y+.873,.167,.492,.069,.493,lead)
+  f.cyl(x,y+.699,.225,.072,.127,.292,'#896a43',12)
+  f.cyl(x,y+.542,.225,.129,.182,.078,'#9a7950',14)
+  f.ball(x,y+.456,.225,.038,.057,.038,iron)
+}
+
+function pier(f,x,z){
+  f.cyl(x,.856,z,.204,.23,3.21,gold,8)
+  for(const [y,r,R,h] of [[2.36,.245,.219,.063],[2.431,.272,.213,.085],[2.514,.332,.272,.094],[2.595,.345,.337,.073]])
+    f.cyl(x,y,z,r,R,h,lime,8)
+  f.box(x,2.683,z,.727,.112,.733,lime)
+  f.obstacle(x,z,.422,.423)
+}
+
+function infill(s,model,d){
+  const w=s.w,u=(w-.49)/4,front=-.368,side=2*u,h=2.746
+  const coreDepth=d+front-facingDepth
+  s.box(0,(h-1.32)/2,-d+coreDepth/2,2*(side-facingDepth),h+1.32,coreDepth,walling)
+  s.block(0,-(d-front)/2,side*2,d+front)
+  const f=model.elevation('infill',face(s,0,front),{width:side*2,base:-1.32,top:h,wall:gold,skin:true})
+  for(let j=-2;j<=2;j++)pier(s,j*u,-.212)
+  const rail=-1.5*u
+  f.aperture({x:rail,width:u-.181,base:1.31,top:h})
+  f.box(rail,2.008,-.139,u-.18,1.428,.029,'#312d25')
+  f.box(rail,1.31,.066,u-.09,.126,.35,lime)
+  f.box(rail,1.666,.028,.138,.614,.15,oak)
+  const doors=-.5*u,low=gradedSill(f,doors,u-.49,.028)
+  // POX0117544 has another half-round here. Liddell and AR p.89
+  // bracket the rectangular five-light engine bay retained for 1913.
+  f.door({id:'engine',x:doors,width:u-.43,sill:low,height:1.871-low,kind:'boarded',paired:true,trim:'#87795e',paint:'#88765c'})
+  light(f,'engine-lights',doors,2.272,u-.429,.681,'fixed',5,1,{trim:material('paint','#766755')})
+  for(const k of sides)for(const y of [low+.288,1.59]){
+    const x=doors+k*.678
+    f.box(x,y,.011,.669,.051,.042,iron)
+    f.box(x+k*.309,y,.035,.074,.172,.063,iron)
+  }
+  const x=.5*u,foot=gradedSill(f,x,1.764,-.018,1.043),sill=foot+.736
+  f.door({id:'stair-head',x,width:1.73,height:2.651-sill,sill,paint:'#826c50',trim:'#604b37',paired:true})
+  stoneSteps(placed(f,x,1.065,0,foot),{width:1.901,splay:.009,going:.262,count:4,rise:.184})
+  for(let i=0;i<4;i++){
+    const height=.184*i+.249
+    f.box(x,foot-.249+height/2,.918-i*.262,1.771,height,.27,gold)
+  }
+  f.obstacle(x,.481,1.889,1.094)
+  grille(f,'corner-light',1.5*u,1.701,1.87,.865)
+  for(const k of sides){
+    const l=d+front
+    const g=model.elevation(k>0?'sheep-street':'alley',face(s,k*side,-d+l/2,k*pi/2),
+      {width:l,base:-1.32,top:h,wall:gold,skin:true})
+    if(k===1){
+      for(const j of sides)grille(g,'barred-'+j,j*l/4,1.638,2.17,.891)
+      for(const z of [-d+l/2,-d+.227])pier(s,side,z)
+    }else{
+      // Location of the surviving studded door within the rear
+      // lock-up inferred. Keep the low wicket on the uphill side.
+      const door=-.762
+      const sill=entry(g,'lock-up',door,1.003,oak,1.717,{kind:'boarded',sill:gradedSill(g,door,1.003,.042)})
+      for(const y of [.27,.676,1.133,1.539])for(const j of [-2,-1,0,1,2])
+        g.ball(door+j*.189,sill+y,.012,.023,.024,.021,iron)
+    }
+  }
+  // Guard to the High Cross base (Gretton, The Burford Records,
+  // position behind the railing estimated). Return the rails on both sides.
+  const post=2*u-.13
+  for(const [x,z] of [[post,.817],[post-1.51,.817],[post,-.122]]){
+    s.cyl(x,.107,z,.092,.136,1.625,gold,8)
+    s.ball(x,.938,z,.101,.109,.105,honey)
+  }
+  for(const y of [.27,.783]){
+    s.box(post-.755,y,.817,1.509,.067,.068,iron)
+    s.box(post,y,.34,.068,.064,.994,iron)
+  }
+  s.cyl(post-.744,-.241,.307,.325,.492,.547,gold,8)
+  s.cyl(post-.744,.047,.307,.257,.338,.14,lime,8)
+  s.obstacle(post-.75,.36,1.634,1.001)
+}
+
+export function tolsey(s){
+  const w=s.w,d=7.12,h=6.04,r=2.96
+  const model=building(s,plot(s,'tolsey',d,h,r,render,'Liddell 1909 p.103, Architectural Review LI p.89, NHLE 1224632',
+    'Engine bay identified by the paired leaves, lock-up door, ironwork and bell profiles inferred'))
+  const f=model.elevation('front',s,{base:2.967,top:h,skin:true})
+  s.box(0,(h+2.967)/2,-(d+facingDepth)/2,w,h-2.967,d-facingDepth,render)
+  s.box(0,2.869,-d/2,w+.087,.269,d+.063,oak)
+  cornice(s,0,2.953,.112,w+.068,wash)
   for(const k of sides){
     const x=k*w/4
-    gabled(f,x,w/2,6.14,d+.22,2.97,wash)
-    oriel(f,x,5.18,3.06,1.54,'#887966',.416,4)
-    f.box(x,h,.16,w/2+.025,.19,.37,trim)
-  }
-  for(let j=0;j<5;j++){
-    const x=(j-2)*(w-.54)/4
-    f.cyl(x,.98,-.249,.242,.274,3.91,ashlar,8)
-    f.cyl(x,2.52,-.249,.378,.267,.28,trim,8)
-    f.box(x,2.673,-.25,.72,.152,.75,trim)
-    f.obstacle(x,-.249,.54,.54)
-  }
-  for(const z of [-1.93,-5.19]){
-    const p=face(f,w/2-.15,z,pi/2)
-    p.box(0,1.97,.031,1.88,.56,.12,pane)
-    for(let i=-5;i<=5;i++){
-      const x=i*.165,y=.31*Math.sqrt(1-(i/6)**2)
-      p.box(x,2.23+y/2,.028,.165,y,.128,pane)
-      p.box(x,1.962+y/2,.095,.051,.566+y,.08,iron)
+    f.gable(x,h,-.059,.135,r,w/2,render,pi/2)
+    f.gable(x,h,-d+.058,.129,r,w/2,render,pi/2)
+    for(const j of sides){
+      const zWidth=Math.hypot(r,w/4)
+      f.box(x+j*w/8,h+r/2,-d/2,zWidth+.135,.128,d+.41,stoneRoof,0,-j*Math.atan2(r,w/4))
+      f.beam(x+j*w/4,h,.163,x,h+r,.163,.14,'#77644d')
     }
-    arch(p,0,2.22,.971,.32,.143,.139,ashlar)
-    p.box(0,1.65,.078,2.09,.156,.281,trim)
+    f.box(x,h+r,-d/2,.152,.162,d+.423,stoneRoof)
+    timberOriel(f,'council-'+k,x,5.203,3.019,1.502,.469,'casement',false)
+    f.box(k*w/2,5.994,-d/2,.167,.162,d+.308,lead)
   }
-  const spacing=(w-.54)/4
-  for(const x of [-spacing*1.5,-spacing*.5,spacing*.5,spacing*1.5]){
-    const bay=face(f,x,-.83)
-    if(x>2){
-      bay.box(0,1.278,-.05,spacing-.21,3.12,.38,ashlar)
-      opening(bay,0,2.16,spacing-.61,.62,6,0,iron)
-    }else if(x>0){
-      bay.box(0,1.72,-.07,spacing-.42,1.88,.28,oak)
-      for(let i=0;i<4;i++)bay.box(0,.11+.185*i,.71-.219*i,spacing-.56,.22,.39,rubble)
-    }else{
-      bay.box(0,1.22,-.059,spacing-.16,2.94,.354,'#73624a')
-      for(let i=-3;i<=3;i++)bay.box(i*.237,1.24,.137,.023,2.48,.053,oak)
-      for(const y of [.66,1.95])bay.box(0,y,.145,spacing-.245,.097,.1,iron)
-    }
-  }
-  f.box(w/4,7.43,.084,.65,.93,.159,oak)
-  clock(f,w/4,7.66)
-  f.box(0,4.77,.144,.1,2.59,.098,iron)
-  f.box(0,6.074,.131,w,.131,.145,iron)
+  f.box(0,6.02,.134,.197,.148,.451,lead)
+  f.box(0,4.667,.09,.089,2.665,.098,lead)
+  f.box(0,5.863,.086,.239,.224,.223,lead)
+  f.box(0,6.04,-d/2,.236,.106,d+.404,lead)
+  const x=w/4
+  f.box(x,8.39,.038,.356,.406,.136,oak)
+  f.box(x,8.383,.119,.234,.277,.037,'#33302c')
+  projectingClock(f,x,7.669)
+  infill(s,model,d)
+  // The lower wing is well back from Sheep Street. On the EA 1 m
+  // DSM its ridge continues that of the uphill gable to station -15.
+  // Keep the whole end on the rear joint, clear of the lock-up.
+  const wing=run(...s.survey(.027,-d),...s.survey(.027,-14.991))
+  const {front:g}=streetRange(plot(wing,'tolsey-rear',5.018,4.907,2.332,walling,
+    'NHLE 1224632, Architectural Review LI p.89','Rear door, court openings and precise stack breadth'),wing)
+  for(const k of sides)light(g,'sash-'+k,k*.889,3.581,1.274,1.653)
+  entry(g,'yard-door',-1.93,1.056)
+  stoneChimney(wing,-wing.w/2+.57,6.83,-2.542,.862,.593,lime)
 }
 
-// The former George: NHLE 1224560 and Gretton, The Burford Records
-// (1920), plate IV. A yard entered through the tall centre gable.
-// This was no longer a coaching inn in the Edwardian period.
-export function george(f){
-  archway(f,8.27,6.12,3.07,honey,2.95,false)
-  gabled(f,0,f.w,6.12,8.3,3.34,honey)
-  for(const k of sides)sash(f,k*.673,4.78,1.033,1.606)
-  opening(f,0,7.08,1.53,.95,3,1)
-  f.ball(0,9.58,.115,.122,.216,.122,rubble)
-  stack(f,-1.68,9.12,-1.91,2,rubble)
-  arch(f,0,2.53,1.71,.91,.109,.119,trim)
+// No radial bars. The top of the sash follows a low segment, with
+// a central glazing bar, while the door has a separate overlight.
+function keyed(f,x,width,head,rise){
+  const spring=head-rise,path=archPath(x,spring,width/2,rise,false,8)
+  const draw=mouldings(f),stone=new Color(ashlar)
+  section(path,[[0,-.043],[.003,.056],[.092,.052],[.093,-.034]],(...p)=>draw(stone,...p))
+  f.box(x,head+.035,.079,.209,.24,.167,trim)
 }
 
-// NHLE 1223880. Gretton plate XIII for the brick storeys, pilasters,
-// stone keys, parapet panels, projecting hood and square coach entry.
-// The undercroft is deliberately open through to the stable court.
-export function bull(f){
-  const h=9.16,d=8.42,w=f.w,u=w/4,x=-w/2+2.02
-  f.box(0,6.13,-d/2,w,h-3.1,d,brick)
-  f.box(0,9.52,-d/2,w,.835,d,brick)
-  pitch(f,0,h,-d/2,w,d,2.22,stoneRoof,ashlar)
-  const spans=[[-w/2+.263,.526],[1.74,w-3.48]]
-  for(const [a,b] of spans){
-    f.box(a,.98,-d/2,b,4.21,d,honey)
-    f.block(a,-d/2,b,d)
-  }
-  f.box(0,3.19,.074,w+.28,.187,.718,trim)
-  f.box(x,3.17,.572,3.93,.142,1.38,lead)
+function shopCase(f,id,x,y,width,height,station){
+  const r=width/2,z=.427,colour='#594133'
+  f.part(id,{kind:'display',x,y,width,height,projection:z})
+  f.aperture({x,width,base:y-height/2,top:y+height/2})
+  const s=placed(f,x,-.066,0,y-height/2)
+  s.box(0,height/2,-.053,width,height,.043,'#342f2a')
+  for(const k of sides)s.box(k*r,height/2,.221,.086,height,.548,colour)
+  s.box(0,.035,.209,width+.11,.098,.613,colour)
+  s.box(0,height-.04,.213,width+.074,.112,.638,colour)
+  s.box(0,height/2,.479,.051,height,.073,colour)
+  for(const h of [.09,.668,1.237])s.box(0,h,.218,width,.036,.449,colour)
   for(const k of sides){
-    f.box(k*(w/2-.369),6.08,.13,.533,5.87,.378,ashlar)
-    f.box(k*(w/2-.369),8.81,.166,.739,.319,.51,trim)
-    f.box(k*(w/2-.369),3.59,.19,.774,.582,.52,trim)
-    f.beam(x+k*1.58,2.54,.013,x+k*1.58,3.14,1.08,.134,oak)
+    goods(s,k*.236,.114,k+station,0,{trade:'parcels'})
+    goods(s,k*.256,.697,k+station,1,{trade:station===2?'hats':'cloth'})
   }
-  for(let i=0;i<4;i++){
-    const a=(i-1.5)*u
-    for(const y of [4.81,7.57]){
-      sash(f,a,y,1.214,1.845)
-      for(let k=-1;k<=1;k++)f.box(a+k*.657,y+1.135,.123,.213,.492,.185,trim,0,-k*.34)
-      f.box(a,y-.973,.154,1.41,.163,.35,trim)
-      f.box(a,y-1.161,.04,1.28,.286,.14,ashlar)
-    }
-    f.box(a,9.505,.043,1.46,.42,.126,trim)
-    if(i)sash(f,1.029+(i-2)*2.017,1.72,1.08,1.44)
-  }
-  threshold(f,w/2-.888)
-  f.box(0,9.033,.122,w+.36,.296,.659,trim)
-  f.box(0,9.964,.04,w+.216,.176,.339,trim)
-  f.sign('BULL HOTEL',.928,3.121,.466,2.68,.398,green,chalk)
-  stack(f,w/2-.59,h+1.96,-3.28,3,rubble)
+  clearPane(face(s,0,.606),0,height/2,width,height)
 }
 
-// Gretton IX, London House to the north and the three projecting
-// oriels of 111–113. The plate shows a shop and a butcher's stall
-// under the pentice. NHLE 1224037. Occupier lettering omitted.
-export function oriels(f){
-  const h=5.68,d=7.29,u=f.w/3
-  shell(f,d,h,3.21,wash,stoneRoof)
-  for(let i=-1;i<=1;i++){
-    const x=i*u
-    gabled(f,x,u,h,d*.66,2.36,wash)
-    for(const k of sides)f.beam(x+k*u/2,h,.236,x,8.06,.236,.144,oak)
-    oriel(f,x,4.71,2.82,1.496,oak,.528,4)
-    f.box(x,5.585,.295,2.66,.128,.77,stoneRoof,0,0,.21)
-    shop(f,x+(i===1?0:.239),u-(i===1?.063:1.02),i===0?green:oak,.511)
-    if(i<1)threshold(f,x-u/2+.465,green)
-  }
-  pentice(f,f.w+.13,3.12,1.13)
-  stack(f,-f.w/2+.62,8.24,-d/2,3,brick)
-}
-
-// The Wesleyan chapel occupies the converted Jordan mansion. NHLE
-// 1223964 and 1223874: 1849 conversion, five bays, basement, fluted
-// pilasters and balustrade, central steps over the basement approach.
-export function chapel(f){
-  const d=13.39,h=8.87,u=f.w/5
-  shell(f,d,h,3.04,ashlar,slate)
-  for(let j=0;j<6;j++){
-    const x=(j-2.5)*(f.w-.46)/5
-    f.box(x,5.248,.164,.347,6.82,.37,trim)
-    for(const k of sides)f.box(x+k*.088,5.231,.367,.037,6.12,.053,honey)
-    for(const y of [2.161,8.455])f.box(x,y,.131,.615,.347,.609,trim)
-  }
-  for(let j=-2;j<=2;j++){
-    const x=j*u
-    sash(f,x,6.868,1.283,2.06)
-    f.box(x,5.539,.124,1.39,.413,.266,trim)
-    if(j){
-      sash(f,x,3.832,1.305,2.216)
-      opening(f,x,1.174,1.027,.88,2,1)
-      arch(f,x,1.603,.6,.284)
-    }
-    f.box(x,7.998,.235,.25,.415,.314,trim)
-  }
-  f.box(0,1.961,.138,f.w,.219,.474,trim)
-  f.box(0,8.768,.22,f.w+.37,.446,.66,trim)
-  f.box(0,9.026,.177,f.w+.55,.215,.846,ashlar)
-  for(let i=0;i<38;i++)f.cyl(f.w*(i/37-.5),9.56,.057,.111,.147,.87,trim,6)
-  f.box(0,9.986,.064,f.w+.33,.151,.38,trim)
-  f.box(0,2.861,.079,1.6,3.541,.191,oak)
-  opening(f,0,4.318,1.495,.559,3,0)
-  for(const k of sides)for(let i=0;i<8;i++)f.box(k*.957,1.45+.412*i,.197,i%2?.4:.53,.37,.383,trim)
-  pediment(f,0,4.922,2.53,.667)
-  for(let i=0;i<5;i++)f.box(0,.074+.209*i,2.67-i*.431,2.743,.224,.495,honey)
-  for(const k of sides){
-    f.box(k*1.352,.553,1.724,.234,1.151,2.516,trim)
-    const w=f.w/2-1.39,x=k*(w/2+1.39)
-    f.box(x,.026,6.47,w,.732,.352,rubble)
-    f.obstacle(x,6.47,w,.352)
-    for(let i=0;i<24;i++)f.box(x+w*(i/23-.5),1.01,6.47,.039,1.34,.04,iron)
-    f.box(x,1.487,6.47,w,.064,.077,iron)
-    f.box(k*1.401,.807,6.47,.467,2.186,.471,ashlar)
-    f.box(k*1.401,1.922,6.47,.59,.214,.595,trim)
-  }
-  parcel([f.point(-f.w/2,0),f.point(f.w/2,0),f.point(f.w/2,6.5),f.point(-f.w/2,6.5)],gravel)
-  path([f.point(0,0),f.point(0,8.5)],2.58)
-}
-
-// Three storeys of round-headed windows immediately above the
-// Tolsey (Architectural Review LI, p.89). Keep the short return
-// separate from the taller block to follow the falling yard.
-export function tallHouse(f){
-  const d=6.42
-  shell(f,d,9.14,2.67,ashlar,slate)
-  parapet(f,9.14)
-  for(let i=-1;i<=1;i++){
-    const x=f.w*i/3
-    for(const y of [1.7,4.9,7.71]){
-      if(i===-1&&y<2){
-        threshold(f,x,oak,2.51)
-        arch(f,x,2.64,.817,.817)
+// St Albans and its neighbour. The three close lights in the photograph
+// are only the downhill end of the front (AR LI p.89, NHLE 1266763).
+export function tallHouse(s){
+  const w=s.w,h=9.014,d=7.338
+  const {front:f,rear,ends}=streetRange({...plot(s,'st-albans',d,h,1.594,lime,
+    'NHLE 1266763, POX0117534 (1906), Architectural Review LI p.89',
+    'Shop case depth, cloth and door arrangement under blind, rear sash count',slate),gableEnds:[1]},s)
+  const split=w*.031+.636
+  const xs=[-5.881,-3.93,-1.977,.001,2.246,4.136,5.996]
+  for(const [i,x] of xs.entries()){
+    const width=i<4?1.138:1.037
+    for(const [j,y,height] of [[0,1.942,2.192],[1,5.032,2.289],[2,7.866,1.518]]){
+      const id='light-'+j+'-'+i
+      if(!j&&(i===0||i===4)){
+        const level=gradedSill(f,x,width)
+        entry(f,'door-'+i,x,width,oak,2.615-level,{sill:level,kind:i?'panelled':'glazed',fanlight:'round',fanHeight:.444})
+        keyed(f,x,width+.026,3.113,.391)
+      }else if(!j&&i<4){
+        shopCase(f,id,x,1.901,1.612,2.217,i)
       }else{
-        f.cyl(x,y+.598,.043,.618,.618,.092,pane,14,0,pi/2)
-        sash(f,x,y,1.24,1.62,2)
-        arch(f,x,y+.599,.683,.682,.114,.119,trim)
-        f.box(x,y+1.272,.103,.238,.323,.244,trim)
+        const rise=j===1?.349:.176
+        light(f,id,x,y,width,height,'segmental',1,2,{rise,bars:0,trim:'#e1d6bf'})
+        const pane=retain(f,id)
+        pane.box(x,y,-.049,.028,height,.034,trim)
+        pane.box(x,y-.032,-.058,width,.073,.063,trim)
+        keyed(f,x,width,y+height/2,rise)
+        if(j===2)f.box(x,6.944,.035,width,.23,.116,gold)
       }
     }
+    if(i%2===1)light(rear,'rear-'+i,-x,7.571,1.181,1.556)
   }
-  for(const k of sides)f.box(k*(f.w/2-.209),4.21,.13,.401,9.67,.357,honey)
-  for(const y of [3.38,6.442])f.box(0,y,.093,f.w+.06,.177,.37,trim)
-  stack(f,-f.w/2+.69,11.25,-d/2,3,rubble)
+  caseBlind(f,-2.94,7.404,[3.306,.456],[2.648,2.044],[2.217,.481])
+  light(ends[1],'side-sash',-2.137,1.419,1.418,1.81,'segmental',1,2,{rise:.246})
+  for(const x of [-w/2+.196,split,w/2-.196]){
+    const sill=groundLevel(s,x)-.21
+    f.cyl(x,(3.146+sill)/2,.06,.22,.256,3.146-sill,lime,16)
+    f.cyl(x,3.175,.06,.303,.223,.128,gold,16)
+    f.box(x,3.261,.091,.623,.116,.538,lime)
+    f.box(x,6.168,.066,.424,5.452,.233,gold)
+    f.box(x,8.787,.059,.587,.171,.437,lime)
+  }
+  for(const [y,scale] of [[3.493,1.19],[6.551,.633],[8.976,1.04]])cornice(f,0,y,.094,w,trim,scale)
+  f.box(0,9.334,-.106,w,.629,.408,lime)
+  f.box(0,9.672,-.101,w+.084,.14,.532,trim)
+  for(const k of sides)stack(s,k*(w/2-.602),10.099,-d/2,k<0?3:2,honey)
+  courtWing(s,d)
 }
 
-// 164 High Street, William Wilkinson's 1869 police station. NHLE
-// 1224739, OS Police Station and letter box below the grass bank.
-export function policeCourt(front){
-  // Set the datum a little behind the threshold, between the levels
-  // of the lower street and the higher court at the rear.
-  const [a,b]=front.point(0,-3.72),[x,z]=front.point(1,-3.72)
-  const f=site(0,-3.72,a,b,Math.atan2(z-b,x-a))
-  f.w=front.w
-  const d=7.41,h=6.39
-  shell(f,d,h,3.56,rubble,'#855949')
-  for(const k of sides){
-    stack(f,k*(f.w/2-.632),9.49,-d/2,3,rubble)
-    for(const y of [1.791,5.129])opening(f,k*4.34,y,2.458,1.847,y<3?3:2,1,trim)
-    f.box(k*4.34,3.23,.125,5.58,.17,.279,trim)
-    f.beam(k*1.57,3.23,.125,k*1.36,3.71,.125,.172,trim)
-    const w=f.w/2-1.34,x=k*(w/2+1.34)
-    f.box(x,.044,.821,w,.637,.36,honey)
-    for(let i=0;i<25;i++)f.box(x+(i/24-.5)*w,.813,.822,.042,1.24,.043,iron)
-    f.box(x,1.289,.825,w,.07,.073,iron)
-    f.obstacle(x,.821,w,.36)
-  }
-  opening(f,0,5.178,1.829,1.557,2,1,trim)
-  f.box(0,3.716,.118,2.81,.165,.379,trim)
-  threshold(f,0,bluePaint,2.37)
-  arch(f,0,2.438,.912,.502)
-  f.sign('POLICE',0,3.287,.144,1.918,.405,bluePaint,trim)
+// The court gets narrower towards the house. Keep the newel clear
+// of the lower shed to the north. Its internal stairs are unmodelled.
+function courtWing(s,d){
+  const wing=run(...s.survey(-2.491,-d+.012),...s.survey(-2.491,-d-11.025))
+  const {front:f,ends}=streetRange({...plot(wing,'st-albans-wing',4.578,5.607,2.862,walling,
+    'NHLE 1266763 C17 wing','Attribution of uphill range, exact newel position, attic lights'),
+    gableEnds:[1]},wing)
+  const sill=gradedSill(f,-2.826,3.154,.631)
+  light(f,'five',-2.826,sill+.673,3.154,1.346,'square',5,4,{bars:0})
+  light(f,'three',-2.716,4.328,2.031,1.412,'square',3,4,{bars:0})
+  cornice(f,-2.833,sill+1.514,.021,3.504,ashlar,.604)
+  const step=entry(f,'court',-.213,1.11,oak,2.087,{kind:'boarded'})
+  cornice(f,-.213,step+2.269,.052,1.476,trim,.684)
+  for(const k of sides)f.box(-.213+k*.677,step+1.036,.024,.149,2.481,.253,lime)
+  light(ends[1],'attic',0,6.232,1.203,1.248,'square',2,4,{bars:0})
+  // The return carries the gable. Its back meets the lower pitch
+  // below the rise of the newel roof.
+  const t=face(wing,4.202,.774,pi/2)
+  t.w=1.562
+  const {ends:q}=streetRange({...plot(t,'st-albans-stair',2.94,5.869,1.551,walling,
+    'NHLE 1266763','Half-landing sill and profile at main eaves'),gableEnds:[-1]},t)
+  for(const y of [2.281,4.682])light(q[-1],'stair-'+y,0,y,.798,1.188,'square',1,4,{bars:0})
 }

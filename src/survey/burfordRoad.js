@@ -1,3 +1,5 @@
+import {hillWalks} from './burford.js'
+
 // NLS OS 25-inch SP2511–3310. Use the dotted road edges between
 // verges, not the full span between walls. Widths inferred through
 // lettering, at unenclosed forks and at the Barrow junction.
@@ -120,4 +122,4 @@ const routes=[
 // Narrow dotted paths across the meadows and through the churchyards
 // have gravel underfoot without the shoulders of a made road.
 export const burfordRoadLinks=routes.filter(([,w])=>w>=2)
-export const burfordWalks=routes.filter(([,w])=>w<2)
+export const burfordWalks=routes.filter(([,w])=>w<2).concat(hillWalks)

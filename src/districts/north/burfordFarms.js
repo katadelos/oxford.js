@@ -1,26 +1,109 @@
-import {run,pi} from '../../architecture/range.js'
+import {run,gradedSill,stack,pi,sides,iron,oak} from '../../architecture/range.js'
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
-import {stoneRoof} from './burfordStone.js'
+import {stoneRoof,rubble,honey,ashlar,green} from './burfordStone.js'
+import {plot,light,entry} from './burfordStreetsPlots.js'
 import {broadleaf,tree,willow} from '../../landscape/trees.js'
 import {parcel,lawn,path,pasture,gravel} from '../../landscape/cover.js'
 import {burfordWalks} from '../../survey/burfordRoad.js'
 
-// OS 25-inch SP2611 to SP3310. Enclosed folds and detached barns follow
+// OS 25-inch SP2511 to SP3310. Enclosed folds and detached barns follow
 // the hatch. Sheds around the open yards are less certain. Ridge heights,
 // windows and farmhouse doors inferred where the old ranges have gone.
-function westFarms(){
-  // Whitehill Farm, plot 102, up the lane from the guide post.
-  house([-24266,-4774,-24271,-4787],9.76,5.21,3.35,'wsdsw','wsssw')
-  barn([-24284,-4771,-24308,-4770],4.28,3.19,2.32,stoneRoof)
-  barn([-24310,-4770,-24320,-4778],3.8,2.57,1.95,stoneRoof)
-  barn([-24277,-4788,-24281,-4800],5.36,3.92,2.48,stoneRoof)
+const farm={source:'OS 25-inch SP2511 plots 102 and 108',
+  inferred:'Pitch, stacks, yard and field elevations, internal divisions'}
+function fold(id,ends,depth,h,rise,doors,vents){
+  const {front:f,ends:g}=plot(id,ends,depth,h,rise,rubble,{...farm,gableEnds:[1]})
+  for(const [x,w] of doors){
+    const height=Math.min(3.029,h-.317-gradedSill(f,x,w,.031,.19))
+    const head=entry(f,'door-'+x,x,w,height,oak,'boarded',.031)
+    f.box(x,head+.127,.072,w+.445,.232,.301,oak)
+    for(const y of [head-.361,head-height+.361])f.box(x,y,.026,w-.072,.071,.042,iron)
+  }
+  for(const x of vents){
+    const top=h-.387
+    f.aperture({x,width:.189,base:top-.907,top})
+    f.box(x,top-.453,-.131,.19,.908,.034,oak)
+    f.box(x,top+.064,.022,.431,.129,.194,honey)
+  }
+  // Opening to the loft in the end of the range.
+  if(depth>4)g[1].door({id:'hatch',x:0,width:1.117,height:1.358,kind:'boarded',sill:h-.656,paint:oak})
+}
+
+function whitehill(){
+  const {front:f,rear,ends}=plot('whitehill/house',[-24266,-4774,-24271,-4787],9.76,5.21,3.35,honey,
+    {...farm,gableEnds:[1]})
+  for(const [i,x] of [-5.533,-2.716,.238,2.814,5.452].entries()){
+    const outside=i===0||i===4
+    if(i===2){
+      const top=entry(f,'entry',x,1.203,2.145,green,'panelled')
+      f.box(x,top+.146,.296,1.976,.169,.811,stoneRoof)
+      for(const k of sides)f.beam(x+k*.828,top-.225,.029,x+k*.828,top+.091,.517,.105,oak)
+    }else light(f,'room-'+i,x,1.532,outside?1.717:1.122,outside?1.116:1.534,3,0,outside?'casement':'sash')
+    light(f,'front-'+i,x,4.017,outside?1.366:1.113,outside?1.185:1.429,3,0,outside?'casement':'sash')
+    if(i===0)light(rear,'attic-'+i,-x,4.184,1.363,1.064,2,0,'casement')
+  }
+  light(ends[1],'dairy',1.344,1.611,2.276,1.331,3)
+  entry(ends[1],'kitchen',-1.636)
+  // Two shallow projections on the field side. The hatch gives
+  // their offsets, not the height of the windows or the hip shape.
+  for(const [x,w,d] of [[-3.898,3.168,1.539],[1.769,3.468,1.228]]){
+    rear.bay({id:'field-'+x,x,width:w,frontWidth:w-.084,projection:d,base:-1.374,top:4.963,
+      joinery:'casement',lights:3,returnLights:1,tiers:[{y:1.532,height:1.526},{y:4.061,height:1.405}],
+      roof:{ridge:[[0,5.787,0]],out:.115,colour:stoneRoof,thickness:.089}})
+    rear.obstacle(x,d/2,w,d)
+  }
+  entry(rear,'garden',-1.17)
+  for(const k of sides)stack(f,k*6.117,8.177,-4.722,k===1?2:3,rubble)
+  fold('whitehill/south',[-24284,-4777,-24308,-4776],4.28,3.19,2.32,
+    [[-9.21,2.737],[-4.896,2.65],[.41,1.275],[7.54,2.591]],[-1.531,3.43,4.52,10.461])
+  fold('whitehill/west',[-24308.27,-4776.15,-24317.05,-4784.73],3.8,2.57,1.95,
+    [[-3.137,1.271],[2.017,2.091]],[-.942,4.742])
+  fold('whitehill/gate',[-24281.1,-4789.2,-24285.61,-4798.18],5.36,3.92,2.48,
+    [[-1.976,2.786],[2.977,1.468]],[.967])
   parcel([[-24312,-4782],[-24284,-4794],[-24275,-4778],[-24306,-4774]],gravel)
   path([[-24310,-4795],[-24302,-4778],[-24279,-4784]],2.87)
-  // Plot 588 by the first milestone.
-  house([-24173,-4550,-24186,-4550],9.87,5.39,3.06,'wsdsw','wswsw')
-  barn([-24185,-4557,-24165,-4557],5.08,3.2,2.07,stoneRoof)
-  barn([-24161,-4550,-24156,-4564],4.23,3.42,2.44,stoneRoof)
+  // OS marks a windpump on the south side. Retain the site and infer
+  // the tapered iron frame and vane. Installation date unconfirmed.
+  const p=run(-24253.48,-4748.41,-24251.73,-4749.162)
+  for(const i of sides)for(const j of sides){
+    p.beam(i*.893,-.269,j*.893,i*.258,6.187,j*.258,.084,iron)
+    for(let v=0;v<3;v++){
+      const a=.864-.198*v,b=a-.198
+      p.beam(i*a,v*2,j*a,-i*b,v*2+2,j*b,.041,iron)
+      p.beam(i*a,v*2,j*a,i*b,v*2+2,-j*b,.041,iron)
+    }
+  }
+  p.obstacle(0,0,1.79,1.79)
+  p.cyl(0,6.37,0,.08,.174,.778,iron,8)
+  p.beam(0,6.75,.569,0,6.75,-2.291,.111,iron)
+  p.box(0,6.954,-1.872,.053,.764,1.017,'#817665')
+  for(let i=0;i<14;i++){
+    const t=i*pi/7,x=Math.cos(t),y=Math.sin(t)
+    p.beam(0,6.75,.568,x*1.602,6.75+y*1.602,.568,.041,iron)
+    p.box(x*1.117,6.75+y*1.117,.569,.95,.335,.065,'#877e72',0,t,.416)
+  }
+}
+
+function westFarms(){
+  // Whitehill Farm, plot 102, up the lane from the guide post.
+  whitehill()
+  // Plot 108 (.588 acres) at the first milestone. The family range
+  // faces across the narrow yard to the doors of the longer shed.
+  const {front:f,rear}=plot('milestone/house',[-24171.18,-4546.64,-24186.96,-4546.59],
+    11.081,5.39,3.06,rubble,{...farm,hip:true})
+  for(const x of [-6.112,-3.087,0,3.157,6.038]){
+    if(x)light(f,'lower-'+x,x,1.533,Math.abs(x)>4?1.66:1.122,1.587,3,0,Math.abs(x)>4?'casement':'sash')
+    light(f,'upper-'+x,x,4.167,1.224,1.483,3,0,Math.abs(x)>4?'casement':'sash')
+    if(x)light(rear,'field-'+x,-x,3.817,1.319,1.348,2,0,'casement')
+  }
+  entry(f,'entry',0,1.161,2.246,green)
+  entry(rear,'field-door',-.534)
+  for(const k of sides)stack(f,k*3.167,8.056,-5.469,3,ashlar)
+  fold('milestone/yard',[-24185.41,-4556.73,-24165.66,-4556.43],5.08,3.2,2.07,
+    [[-6.319,2.76],[1.219,1.224],[6.967,2.827]],[-3.397,-2.139,4.181])
+  fold('milestone/lane',[-24161,-4550,-24156,-4564],4.23,3.42,2.44,
+    [[-4.87,1.183],[-.631,1.271],[4.844,1.792]],[-2.673,2.111])
   path([[-24174,-4594],[-24163,-4581],[-24178,-4565]],2.6)
   // Sturt Farm on the open hill and Flat Barn in the dry valley.
   barn([-23599,-4151,-23581,-4138],7.56,3.96,2.11,stoneRoof)
