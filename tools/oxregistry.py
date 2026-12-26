@@ -36,6 +36,16 @@ plots("colleges/manchesterLibrary", "manchesterLibrary", "manchester", "library 
 plots("colleges/manchesterWest", "manchesterWest", "manchester", "kitchen boiler yard-store garden-house")
 plots("colleges/manchester", "manchesterGrounds", "manchester", "garden-arch yard-arch")
 
+plots("districts/east/cowleyNorth", "pembrokePairs", "cowley-road", "101-103 105-107 109 111-113 115-117", "princesSchool")
+plots("districts/east/cowleyNorth", "princesSchool", "cowley-road", "princes-school", "pembrokePairs")
+plots("districts/east/cowleyShops", "cowleyShops", "cowley-road",
+      "94-100 102-104 108-116 118-126 128 130-134 136 138-142 144-150 152 154-158 160 162 "
+      "164-166 168-170 172 174-180 182-184 186-188 119 121-123 125-129 131-137 139-143 145 147-151 153-157 159-161")
+plots("districts/east/wesleyHall", "wesleyHall", "cowley-road", "wesley-hall")
+NEAR["divinity"] = []
+for side, count in (("west", 40), ("east", 41)):
+    for i in range(1, count + 1):
+        PLOTS[f"divinity-road/{side}-{i}"] = ("districts/east/divinity", "divinity", "divinityPlots")
 plots("university/danbyGate", "danbyGate", "botanic", "danby", "botanicRanges")
 plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge cottage service", "botanicHouses")
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")

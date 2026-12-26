@@ -1,15 +1,16 @@
+import {pembrokePairs,princesSchool} from './cowleyNorth.js'
+import {wesleyHall} from './wesleyHall.js'
+import {cowleyShops,cowleyWest as w} from './cowleyShops.js'
+import {divinity,divinityAxis,cowleyEast as e} from './divinity.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,shrub,gardenTree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
-import {face,pitch,stack,opening,arch,sash,door,trim,stone,iron,oak,slate,pane,gilt,pi,sides} from '../../architecture/range.js'
+import {face,pitch,stack,opening,arch,door,trim,stone,iron,oak,slate,pane,gilt,pi,sides} from '../../architecture/range.js'
 
 // OS 25-inch, SP5206/5205, before widening. Take c.1905, with Jeune
 // Street and Wesley Hall but before the Co-op replaced the nursery.
-// Two local bearings follow the turn at East Avenue.
-const w=(u,v)=>[1579.7+.918*u-.396*v,675.69+.396*u+.918*v]
-const e=(u,v)=>[1967+.849*u-.528*v,857+.528*u+.849*v]
 const road=(width,...line)=>[line,width,true]
 const path=(...line)=>[line,3,false]
 export const cowleyRoads=[
@@ -54,13 +55,17 @@ export const cowleyRoads=[
   road(5.6,w(365,306),w(307,406),w(255,501)),
   road(5.4,w(450,346),w(408,428),w(370,500)),
   road(5.8,w(535,285),w(494,364)),
-  road(6,w(247,11),w(250,-128)),path(w(250,-128),w(178,-124)),
+  // The OS lane ends in the little court behind Pembroke Street.
+  // The line running farther west is a plot boundary through the yards.
+  road(6,w(247,11),w(250,-128)),path(w(250,-128),[1835.2,646.87]),
   road(6,w(342,14.8),w(345,-34)),
   // East Avenue, the drive to the guardians' premises, Divinity Road
   // and the estate descending from the Warneford boundary.
   road(6.6,w(425,24),e(8,-142),e(23,-286),e(28,-316)),
   path(e(109,13),e(123,-148),e(123,-169)),
-  road(6.6,e(215,16),e(230,-161),e(241,-244),e(247,-296),e(271,-333),e(312,-386),e(327,-458),e(349,-566),e(367,-642),[2618,462]),
+  // Headington plate, about eleven metres between front walls. The
+  // split either side of the carriageway is inferred from POX0111542.
+  profiledStreet(divinityAxis.map(point=>[...point,6.6,2.2,2.2]),true),
   road(6.5,e(292,17),e(310,-106),e(326,-238)),
   road(6.6,e(367,16),e(381,-119),e(396,-236),e(398,-310),e(426,-458),e(450,-591)),
   road(6,e(241,-244),e(326,-238),e(396,-236)),
@@ -172,59 +177,6 @@ function terraces(s,map,rows){
     }
   }
 }
-function store(f,name,c,awning){
-  const width=f.w
-  f.box(0,1.27,.11,width,3.36,.27,c)
-  const x=.565-width/2
-  f.box(x,1.24,.284,.91,2.63,.14,oak)
-  f.box(x,1.75,.375,.69,1.34,.07,pane)
-  f.box(.53,1.63,.26,width-1.58,1.91,.135,pane)
-  const n=Math.max(2,Math.round(width-1.58))
-  for(let j=0;j<=n;j++)f.box(.53+(width-1.58)*(j/n-.5),1.59,.39,.09,2.16,.13,c)
-  f.box(.53,2.29,.391,width-1.49,.076,.17,pale)
-  for(const k of sides){
-    f.box(k*(width/2-.106),1.27,.25,.196,3.24,.379,c)
-    f.box(k*(width/2-.106),2.63,.31,.3,.177,.54,trim)
-  }
-  f.box(0,3.01,.26,width,.625,.436,c)
-  f.sign(name,0,3.03,.495,width-.17,.51,c,gilt)
-  f.box(0,3.39,.271,width+.07,.138,.594,pale)
-  f.box(.52,.63,.39,width-1.5,.114,.37,oak)
-  for(let j=0;j<n;j++){
-    const x=.53+(width-1.58)*((j+.5)/n-.5)
-    if(/TAVERN|INN|COTTAGE|ARMS|CHEMIST/.test(name)){
-      for(const k of sides){
-        f.cyl(x+k*.13,.892,.388,.091,.096,.39,k>0?'#3d593e':'#70502b',7)
-        f.cyl(x+k*.13,1.127,.388,.045,.062,.143,oak,6)
-      }
-    }else{
-      for(let r=0;r<3;r++)f.box(x,.749+r*.127,.388,.51-r*.061,.116,.131,[clay,pale,paint[0]][(j+r)%3])
-    }
-  }
-  if(awning){
-    for(let j=0;j<11;j++)f.box(width*((j+.5)/11-.5),2.54,.97,width/11,.088,1.6,j%2?cream:'#c1aa7e',0,0,.24)
-    for(const k of sides)f.beam(k*(width/2-.11),1.87,.3,k*(width/2-.11),2.34,1.68,.048,iron)
-  }
-}
-function shops(s,x,z,X,Z,names,tall=false){
-  const pt=i=>w(x+(X-x)*i/names.length,z+(Z-z)*i/names.length)
-  names.forEach((name,i)=>{
-    const f=front(s,pt(i),pt(i+1)),h=tall?9.14:6.38,d=8.8+i%3*.55
-    const c=[clay,buff,red,cream,brown][(i+names.length)%5]
-    shell(f,d,h,2.59,c)
-    if(name)store(f,name,paint[(i+1)%5],i%5===3)
-    else{
-      door(f,-f.w*.261,1.03,2.49,paint[i%5])
-      window(f,f.w*.165,1.62,1.48,1.59)
-    }
-    for(const k of sides){
-      sash(f,k*f.w*.217,4.87,1.12,1.61,2)
-      if(tall)window(f,k*f.w*.217,7.63,1.09,1.39)
-    }
-    if(i%2===0)stack(f,f.w/2-.44,h+2.24,-d/2,3,brown)
-    window(face(f,0,-d,pi),0,4.37,1.16)
-  })
-}
 // H. T. Hare's 1902 replacement, NHLE 1369344. Angled wings, rendered
 // front, stone base, steep tile roofs and a single central dormer.
 function elmTree(s){
@@ -250,24 +202,14 @@ function elmTree(s){
   pitch(dormer,0,6.11,0,2.56,3.87,1.91,tile,cream)
   opening(face(f,0,.42),0,5.31,2.36,1.22,3,1)
 }
-// Oxford History, Cowley Rd renumbering tables, 1891 census vs 1893
-// directory, NE 95-161 and SW 94-188. Trade fascias are indicative,
-// without assuming each shopkeeper retained the lease. Oxford City
-// Council, Our East Oxford, pp.19-20, Lyric music hall opened 1896.
 function highStreet(s){
   elmTree(s)
-  shops(s,178,-5,188,-4,['NEW INN'],true)
-  shops(s,188,-4,242,1,['GENERAL STORES','','BOOTS','GROCER','BUTCHER','','','','DYER','PHOTOGRAPHER','','SCULPTOR'])
-  shops(s,255,0,266,1,['BAKER','PLUMBER'])
-  shops(s,304,3,326,4,['CORN MERCHANT','BOOT MAKER','SHOEING SMITH'])
-  shops(s,37,11,7,9,['CONFECTIONER','TAILOR','CRICKET BALLS','FRUITERER','TAILOR','BAKER'])
-  shops(s,77,13,54,11,['BUTCHER','','MILLINER','CONFECTIONER'])
-  shops(s,149,16,96,14,['DRAPER','BOOTS','GLASS & CHINA','BUTCHER','PROVISIONS','GROCER','PROVISIONS','BUTCHER','CHEMIST'],true)
-  shops(s,254,20,202,18,['IRONMONGER','TOBACCONIST','','TAILOR','','PRINTER','','PLUMBER','POST OFFICE'])
-  shops(s,284,21,269,20,['CHEMIST','DRAPER','BAKER'],true)
-  shops(s,307,22,284,21,['BULLINGDON ARMS','IRONMONGER'],true)
-  shops(s,337,23,307,22,['AMPNEY COTTAGE','DECORATOR','PHOTOGRAPHER','NEWSAGENT','GROCER'])
-  shops(s,392,30,351,25,['GENERAL STORES','PHOTOGRAPHER','','CROWN TAVERN','TAILOR','GREENGROCER','BUTCHER','BAKER'])
+  cowleyShops()
+  pembrokePairs()
+  princesSchool()
+  // Cinema Treasures 43989: Empire Theatre of Varieties under Ward
+  // in 1905. Earlier Constitutional Hall site at 106 in the 1893
+  // directory. Sign layout and pre-conversion elevation inferred.
   const f=front(s,w(54,11),w(37,11))
   shell(f,27,9.56,3.31,red)
   for(const x of [-5.78,5.78]){
@@ -279,13 +221,12 @@ function highStreet(s){
   door(f,0,3.26,3.42)
   opening(f,0,7.22,3.94,3.68,4,3)
   f.box(0,4.24,.27,7.68,1.16,.69,paint[1])
-  f.sign('THE LYRIC',0,4.25,.63,7.34,.82,paint[1],gilt)
+  f.sign('EMPIRE THEATRE',0,4.25,.63,7.34,.82,paint[1],gilt)
   arch(f,0,8.95,2.25,1.86,.27,.36,trim)
   for(const k of sides)f.box(k*3.7,4.69,.16,.56,10.35,.73,pale)
 }
 function sideStreets(s){
   terraces(s,w,[
-    [95,-4,156,-3,8,6.15,buff,16,1],[156,-3,165,-2,1,7.36,red,13],
     [238,-23,240,-91,13,6.24,clay,15],[240,-94,243,-123,6,6.1,buff,12],
     [261,-68,258,-23,9,5.82,red,4],[351,-4,405,3,11,5.84,brown,14],
     // South side of Stockmore, Marston Street, James and Crown.
@@ -325,22 +266,23 @@ function sideStreets(s){
       terraces(s,w,[[...(side>0?[...p,...q]:[...q,...p]),n,side>0?5.8:6.01,side>0?c:(c===red?buff:red),d,side>0?1:0]])
     }
   }
+  divinity()
+  // POX0111542, 1907, looking uphill. Clumps inside the garden walls,
+  // opposite the first long eaves. Exact plots and species inferred.
+  for(const [u,v,h] of [[214.1,-58,4.12],[214.6,-62,2.57],[228.1,-49,3.34],
+    [230.3,-74,2.9],[218.1,-97,2.17],[221.6,-128,2.56]])gardenTree(s,...e(u,v),h)
+  for(const [u,v] of [[213.96,-56],[214.4,-59.3],[214.65,-61.1],[214.8,-63],
+    [227.9,-47.2],[228.12,-50.6],[230.3,-72.9],[230.48,-75.6]])shrub(s,...e(u,v),1.57)
   terraces(s,e,[
     [7,-1,36,1,6,5.94,red,13],
     [20,-142,15,-45,18,6.17,buff,22,1],[31,-281,20,-145,25,6.22,red,21,1],
     [0,-163,14,-286,23,6.11,clay,20,1],[-5,-84,0,-161,14,6.12,buff,14,1],
     [185,3,207,4,3,6.46,clay,13,1],[234,4,285,6,9,6.28,buff,18,1],
     [303,5,357,4,10,6.22,red,16,1],
-    [209,-34,218,-129,18,5.95,red,18,1],[218,-131,226,-217,16,6.15,buff,17,1],
-    [226,-219,237,-294,14,6.11,clay,19,1],[257,-296,252,-251,9,6.14,red,19,1],
-    [250,-236,244,-161,14,6.29,clay,20,1],[244,-158,233,-36,24,5.91,buff,19,1],
     [293,-34,300,-105,14,6.12,brown,18,1],[300,-107,315,-184,15,5.88,red,16,1],
     [332,-190,322,-108,16,5.91,buff,19,1],[322,-104,311,-33,14,5.72,clay,19,1],
     [363,-40,373,-122,16,5.93,red,15,1],[373,-126,381,-191,12,6.03,brown,16,1],
     [401,-225,393,-134,18,6.13,buff,11,1],[392,-126,383,-42,16,6.17,red,10,1],
-    [239,-310,254,-334,5,6.23,brown,12,1],[267,-348,298,-385,8,6.35,red,12,1],
-    [338,-453,324,-385,12,6.28,buff,21,1],[358,-575,338,-461,20,6.37,clay,20,1],
-    [321,-469,339,-571,18,6.26,red,19,1],[310,-411,315,-445,6,6.59,buff,19,1],
     [383,-298,327,-308,10,6.18,red,15,1],[304,-252,382,-245,15,6.07,clay,16,1],
     [354,-329,384,-324,5,6.43,clay,19,1],[463,-291,411,-298,9,6.29,buff,19,1],
     [414,-321,456,-318,7,6.18,red,18,1],[397,-363,406,-438,14,6.38,buff,19,1],
@@ -379,54 +321,30 @@ function rose(f,y,r){
     f.beam(0,y,.44,r*Math.cos(a),y+r*Math.sin(a),.44,.097,trim)
   }
 }
-// Oxford History, Old Oxford: Wesley Hall postcard. NHLE 1047330.
-// Salter's hall, opened 1904. Earth 1588,651 fixes the angle to Cowley
-// Road, short return bays and school block. EA roof 14m, tower 17m.
 function wesley(s){
-  const p=front(s,[1577.2,665.4],[1592.5,663.5])
-  nave(p,21,9.53,5.37,stone)
-  opening(p,0,7.88,9.38,5.29,5,2,trim)
-  arch(p,0,10.57,4.86,1.37,.28,.32,trim)
-  for(const k of sides){
-    p.box(k*2.97,4.37,.4,.64,9.56,1.16,stone)
-    p.beam(k*2.97,4.75,1.66,k*2.97,8.32,.37,.58,trim)
-    p.box(k*2.99,2.11,.83,.91,4.9,1.75,stone)
-    opening(p,4.44*k,2.02,1.81,2.09,2,1,trim)
-    const side=face(p,k*7.68,-10.58,k*pi/2)
-    for(let j=-2;j<=2;j++){
-      const x=4.12*j
-      opening(side,x,2.96,2.39,2.84,3,1)
-      opening(side,x,7.34,2.39,4.05,3,2)
-      side.box(x+2.07,3.23,.34,.51,7.56,.99,stone)
-      if(Math.abs(j)===1)pitch(face(side,x,-1.47,pi/2),0,9.32,0,3.81,3.86,2.22,tile,stone)
-    }
-    const h=k>0?14.92:12.28,r=k>0?2.06:1.19
-    const t=face(p,k*7,-.44)
-    t.cyl(0,h/2-.53,0,r,r,h+1.06,stone,8,0,0,pi/8)
-    t.cyl(0,h+.09,0,r+.17,r+.17,.51,trim,8,0,0,pi/8)
-    t.cyl(0,h+1.89,0,.12,r+.12,3.42,'#696971',8,0,0,pi/8)
-    t.cyl(0,h+3.66,0,.08,.17,.92,trim,7)
-    for(let i=0;i<8;i++){
-      const a=i*pi/4,b=face(t,Math.sin(a)*r*.92,Math.cos(a)*r*.92,a)
-      opening(b,0,h*.719,r*.42,h*.35,1,3)
-      b.box(r*.36,h*.72,.09,.18,h*.454,.19,trim)
-    }
-  }
-  rose(p,12.65,.58)
-  door(face(p,0,1.09),0,3.56,3.54)
-  arch(p,0,3.38,1.96,1.41,1.33,.33)
-  p.gable(0,4.91,.36,2.21,1.33,4.97,stone,pi/2)
-  const hall=front(s,[1573.2,637.1],[1588.4,635.21])
-  nave(hall,12.1,5.18,3.49,red)
+  wesleyHall()
+  // Keep the schoolrooms in the wedge south of the Jeune Street
+  // terrace. The north-east angle must clear the turn in the footway.
+  const hall=front(s,[1572.6,642.9],[1585.1,641.35])
+  nave(hall,9.5,5.18,3.49,red)
   for(const x of [-4,0,4])opening(hall,x,2.74,2.97,3.39,3,3)
   wall(s,[1576,666],[1582,668],.82,stone)
   wall(s,[1587,670],[1592,672],.82,stone)
 }
 function institutions(s){
-  // Nazareth House, Cowley St John School and its replacement neighbours.
-  for(const [a,b,A,B,d,h,c,n] of [[53,-8,81,-8,9,8.67,red,8],[74,-23,82,-23,21,8.76,red,2],
+  // Nazareth House at 99 (Oxford History, 1893). The return follows
+  // Pembroke Street round the bend, not the normal to Cowley Road.
+  // Front enclosure and tree inferred from POX0147141 and the OS boundary.
+  const convent=front(s,[1659.9,681.35],[1660.96,665.65])
+  shell(convent,7.8,8.76,2.71,red,tile)
+  for(const y of [1.62,4.34,7.13])for(const x of [-7,-3.5,0,3.5,7])window(convent,x,y,1.37,1.64)
+  wall(s,w(54,-2.8),w(68,-2.05),1.36)
+  wall(s,w(70,-1.94),w(81,-1.45),1.36)
+  tree(s,...w(78,-4.67),9.4)
+  // Cowley St John School and its replacement neighbours.
+  for(const [a,b,A,B,d,h,c,n] of [[53,-8,78,-8,9,8.67,red,7],
     [271,2,287,2,23,5.28,buff,4],[292,4,311,4,28,5.91,red,5],
-    [260,-32,314,-30,8,5.11,clay,12],[372,-20,408,-16,8,4.29,red,8],
+    [269,-32,314,-30,8,5.11,clay,12],[372,-20,408,-16,8,4.29,red,8],
     [145,64,125,64,9,4.94,red,5],[152,97,143,94,23,4.47,buff,2],
     [137,150,145,127,8,4.61,red,6]]){
     const f=front(s,w(a,b),w(A,B))
