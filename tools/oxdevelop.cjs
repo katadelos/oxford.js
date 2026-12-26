@@ -53,6 +53,7 @@ function instrument(file,source){
     source=source.replace(needle,replacement)
   }
   if(file==='src/districts/central/highSouth.js')patch('  rhodes()','')
+  if(file==='src/districts/west/ebbes.js')patch('  holyTrinity(s)','')
   if(file==='src/colleges/radcliffeColleges.js')patch('  highBrasenose()','')
   if(file==='src/survey/plotscape.js'){
     patch('if(!localWindrush)index.cells=yield* centralPlots(s)','')

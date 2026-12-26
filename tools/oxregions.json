@@ -170,6 +170,7 @@
   "src/districts/west/friars.js": [150, 450, 450, 950],
   "src/districts/west/grandpont.js": [150, 850, 500, 1350],
   "src/districts/west/hinksey.js": [250, 1250, 500, 1500],
+  "src/districts/west/holyTrinity.js": [0, 750, 100, 850],
   "src/districts/west/jerichoCourts.js": [-450, -600, -350, -450],
   "src/districts/west/mill.js": [-350, 200, -150, 250],
   "src/districts/west/osneyBridgeStreet.js": [-800, 400, -700, 500],

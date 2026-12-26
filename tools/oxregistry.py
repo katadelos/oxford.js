@@ -62,6 +62,9 @@ plots("districts/west/thomas", "chequersRow", "st-thomas", "chequers west-pair c
 plots("districts/west/bulstake", "earlStreet", "earl-street",
       "west-diaper west-plain west-stone west-double west-corbel west-red west-gauged "
       "east-stock east-pair east-red east-round east-single east-pointed east-double east-blue")
+plots("districts/west/holyTrinity", "holyTrinity", "st-ebbes", "trinity-nave trinity-north trinity-south")
+plots("districts/west/ebbes", "ebbes", "st-ebbes", "jolly-bargeman row-149-823-0 works-122-819")
+plots("districts/west/friars", "friars", "blackfriars", "isis-south wharf-house chapel")
 plots("colleges/pembroke", "pembroke", "pembroke",
       "gate square-west square-east old-east old-south crossing hall broadgates north-east west chapel")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
@@ -292,6 +295,8 @@ GROUPS = [
         ("districts/west/worcester", "dispensary"),
     ]),
     (r"^jericho/", entries("districts/west", "jerichoCourts")),
+    (r"^st-ebbes/", entries("districts/west", "ebbes")),
+    (r"^blackfriars/", entries("districts/west", "friars")),
     (r"^wallingford/", entries("districts/south", "wallingfordHigh wallingfordCrowmarsh wallingfordUnion "
                                "wallingfordCastle wallingfordStation wallingfordWest wallingfordMarket "
                                "wallingfordRiver wallingfordSouth")),

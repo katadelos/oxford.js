@@ -1,12 +1,14 @@
+import {holyTrinity} from './holyTrinity.js'
 import {churchSouth} from './churchSouth.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {paradiseSquare} from './paradiseSquare.js'
 import {paradise} from './paradise.js'
-import {framedSash} from '../../core/sash.js'
+import {pairedTerrace} from '../../architecture/terrace.js'
+import {streetRange} from '../../architecture/stoneRange.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
-import {face,pitch,opening,stack,sash,door,slate,iron,oak,trim,ash,stone,brick,pane,sides,pi} from '../../architecture/range.js'
+import {face,pitch,stack,door,slate,iron,oak,trim,ash,stone,brick,pane,sides,pi} from '../../architecture/range.js'
 
 // OS town plan, 1:500, redrawn in Hassall et al., Oxoniensia 49
 // (1984), pp.273–275 fig.62, checked against the adjoining 25-inch
@@ -64,10 +66,12 @@ export const ebbesRoads=[
   road(4.5,[95,783],[137,759],[166,747],[195,731]),
   path([179,769],[198,768]),
   road(5.3,[-75,876],[-13,850],[42,824]),
-  road(4.5,[-37,793],[-24,821],[-13,850],[0,879]),
-  road(3.7,[0,879],[57,856]),
-  road(4.5,[0,879],[12,905],[25,933]),
-  road(4.6,[-60,938],[-24,922],[12,905],[22,900]),
+  // OS Grandpont inset. Sadler Street at Pike Street and Dale
+  // Street, then the gap between the timber staging posts.
+  road(4.5,[-37,793],[-24,821],[-13,850],[4.45,878.12]),
+  road(3.7,[4.45,878.12],[57,856]),
+  road(4.5,[4.45,878.12],[16.31,904.19],[22.625,922.56],[26.74,933]),
+  road(4.6,[-60,938],[-24,922],[16.31,904.19],[22,900]),
   path([-60,938],[-71,916],[-87,882],[-75,876]),
   path([146,827],[171,821],[204,817])
 ]
@@ -90,8 +94,10 @@ function shell(p,w,d,h,r,c,slates=roof){
   pitch(p,0,h,-d/2,w,d,r,slates,c)
   p.box(0,h-.088,0,w+.14,.168,.267,iron)
 }
-function light(f,x,y,w,h,c=lime){
-  framedSash(f.box,x,y,0,w,h,pane,c,c,2)
+const source='OS Oxford 1:500, Hassall et al., Oxoniensia 49 fig.62 and Grandpont 25-inch'
+const joinery=material('paint',lime)
+function light(f,id,x,y,width,height){
+  f.opening({id,x,y,width,height,kind:'sash',lights:2,rows:4,trim:joinery})
 }
 // Lanes retain their differing plot widths and rear courts. Roof lines,
 // window divisions, trades and most privies are interpretive. Divide
@@ -103,27 +109,29 @@ function row(s,x,z,X,Z,n,d,h,c,yard=0){
   for(let j=0;j<count;j++){
     const start=Math.round(n*j/count),end=Math.round(n*(j+1)/count),len=v*(end-start)
     const k=(start+end)/(n*2),p=plot(s,x+k*(X-x),z+k*(Z-z),bearing)
-    const rise=d*(c===clay?.3:.28),back=face(p,0,-d,pi)
-    shell(p,len,d,h,rise,c,c===clay?tile:slate)
-    for(let i=start;i<end;i++){
-      const a=v*(i+.5-start)-len/2,t=i%2?1:-1,b=a+t*v*.212
-      const paint=['#35473c','#583c31','#444343','#414a51','#713d34'][(i+n)%5]
-      p.box(b,.92,.083,1.11,2.39,.22,paint)
-      p.box(b,2.15,.163,1.37,.135,.31,c===buff?clay:trim)
-      p.box(b,.04,.31,1.24,.21,.55,stone)
-      p.box(b,1.87,.19,.89,.29,.066,pane)
-      const u=a-t*v*.179
-      light(p,u,1.42,Math.min(1.22,v*.29),1.31)
-      light(p,h>7?u:a-t*.23,3.99,1.06,1.29)
-      if(h>7)light(p,u,6.62,1.04,1.12)
+    const rise=d*(c===clay?.3:.28)
+    const {building,front,rear:back,plots}=pairedTerrace(p,{
+      id:'st-ebbes/row-'+x+'-'+z+'-'+j,width:len,depth:d,eaves:h,base:-1.36,
+      roof:{rise,cover:c===clay?tile:slate},wall:material('brick',c),houses:end-start,
+      firstHand:start%2?1:-1,doorInset:v*.288,windowFraction:.179,period:1907,source,
+      inferred:'Plot divisions, handed doors, sash sizes, service buildings and roof pitch'})
+    front.box(0,h-.088,0,len+.14,.168,.267,iron)
+    for(const {id,index,x:a,hand:t,door:b,window:u} of plots){
+      const i=start+index,paint=['#35473c','#583c31','#444343','#414a51','#713d34'][(i+n)%5]
+      front.door({id:id+'-door',x:b,width:.94,height:1.96,sill:.101,fanlight:'square',fanHeight:.27,paint})
+      front.box(b,2.405,.043,1.19,.135,.22,c===buff?clay:trim)
+      front.box(b,.04,.28,1.14,.16,.51,stone)
+      light(front,id+'-room',u,1.42,Math.min(1.22,v*.29),1.31)
+      light(front,id+'-chamber',h>7?u:a-t*.23,3.89,1.06,1.29)
+      if(h>7)light(front,id+'-upper',u,6.49,1.04,1.12)
       if(i%2===1||i===end-1){
         const q=i%2===1&&i>start?a-v*.43:a+.13
         p.box(q,h+rise-.09,-d/2,1.12,2.24,.69,clay)
         p.box(q,h+rise+1,-d/2,1.31,.167,.87,dark)
         for(const side of sides)p.cyl(q+side*.275,h+rise+1.36,-d/2,.11,.134,.57,'#98543b',7)
       }
-      light(back,-a,3.88,.97,1.18)
-      back.box(-b,1,.037,.98,2.14,.11,paint)
+      light(back,id+'-rear',-a,3.88,.97,1.18)
+      back.door({id:id+'-yard',x:-b,width:.89,height:2,kind:'boarded',paint})
       if(yard>0){
         back.box(-a-v/2,.49,yard/2,.135,1.59,yard,clay)
         back.block(-a-v/2,yard/2,.14,yard)
@@ -137,9 +145,10 @@ function row(s,x,z,X,Z,n,d,h,c,yard=0){
         }
       }
     }
-    if(j===0||j===count-1){
-      for(const side of sides)if(side<0?j===0:j===count-1)
-        light(face(p,side*len/2,-d/2,side*pi/2),0,4.02,.86,1.13)
+    for(const side of sides)if(side<0?j===0:j===count-1){
+      const end=face(p,side*len/2,-d/2,side*pi/2)
+      const gable=building.elevation(side<0?'left':'right',end,{width:d})
+      light(gable,'landing',0,4.02,.86,1.13)
     }
   }
 }
@@ -206,16 +215,7 @@ function churches(s){
   }
   // Oxford Illustrated, p.124, and Sharpe, Church Bells of Oxfordshire
   // p.324. Holy Trinity (1845), stone nave, side aisles and bell turret.
-  const t=plot(s,34.34,781.21,-1.144)
-  aisle(t,28.12,7.25,8.24,3.82,slate,0)
-  for(const k of sides)aisle(face(t,0,k*5.29),26.91,3.61,5.32,2.21,slate,6)
-  const turret=face(t,-12.69,0)
-  turret.box(0,11.97,0,2.47,3.94,2.4,stone)
-  for(let j=0;j<4;j++)churchLight(face(face(turret,0,0,j*pi/2),0,1.25),0,12.31,.86,1.33,1)
-  turret.cyl(0,15.24,0,.05,2.21,2.89,slate,4,0,0,pi/4)
-  turret.box(0,17.13,0,.07,1.21,.07,iron)
-  turret.box(0,17.32,0,.72,.068,.079,iron)
-  door(face(t,-14.19,0,-pi/2),0,1.71,2.99)
+  holyTrinity(s)
 }
 function terraces(s){
   churchSouth()
@@ -229,7 +229,7 @@ function terraces(s){
     [96,552,77,546,4,6.22,5.29,buff],[129,560,104,554,5,6.54,5.27,clay],
     [153,547,178.6,555.7,6,6.8,5.32,brick],[179.4,556,212.2,560.5,7,6.82,5.46,buff],
     [174,565,151,558,5,6.12,5.17,clay,5.2],[210,570,182,567.2,6,7.55,5.43,brick],
-    [180,578,174.8,600,5,6.12,5.21,buff,5],[166,604,173,572,7,7.09,5.32,brick],
+    [180,578,175.23,598.18,5,6.12,5.21,buff,5],[166,604,173,572,7,7.09,5.32,brick],
     [149,573,143,595,5,6.91,5.29,clay],[123.2,594,129,578,4,6.22,5.12,buff],
     [103,562,97,594,7,6.35,5.41,brick,8],[88,585,93,560,5,6.17,5.43,clay,7],
     [68,586.5,81,585,3,5.43,5.41,buff],[68,557,70,579,4,6.23,5.67,clay],
@@ -269,12 +269,14 @@ function terraces(s){
     // plots stop at the gas company's elevated railway (OS 25-inch).
     [-45,927,-19,915,6,6.21,5.19,clay,7.1],
     [-43,916,-53,893,5,5.52,5.16,brick],
-    [-3,884,5,903,4,6.32,5.34,buff,7.9],
+    // Sadler fronts east. The back courts run west towards the
+    // long plot boundaries behind the return onto Dale Street.
+    [10.825,900.547,2.825,881.547,4,6.32,5.34,buff,7.9],
     [-2,916,-21,925,4,5.97,5.29,brick],
-    [16,908,9,911,2,6.32,5.46,clay],
+    [13.63,908.96,6.63,911.96,2,6.32,5.46,clay],
     // Commercial Road, Gas Street, Sadler and Bridport streets.
     [182,678,179.8,647,7,7.84,5.38,brick],[189,724,187,706,4,6.7,5.17,clay],
-    [192,762,190,740,4,6.6,5.35,buff],[196,807,192,774,7,6.86,5.23,brick,9.6],
+    [192.34,763.53,191.18,750.24,3,6.6,5.35,buff],[196,807,192,774,7,6.86,5.23,brick,9.6],
     [102,775,135,755,8,6.79,5.41,brick],[135,755,178,735,10,6.22,5.21,buff],
     [149,823,195,814.4,10,6.43,5.41,clay],
     [-68,868,-19,847,11,7.16,5.39,brick,9.38],[-10,843,33,823.1,9,7.4,5.21,buff],
@@ -284,17 +286,26 @@ function terraces(s){
 }
 function hall(s,x,z,X,Z,d,h,c=brick){
   const p=line(s,x,z,X,Z),n=Math.max(2,Math.round(p.w/4))
-  shell(p,p.w,d,h,d*.417,c,slate)
-  for(let i=0;i<n;i++){
-    const a=p.w*((i+.5)/n-.5)
-    if(i===0)door(p,a,1.39,2.66)
-    else opening(p,a,h*.54,1.55,h*.49,3,2,ash)
+  const school=z<700
+  const {front,rear,ends}=streetRange({id:'st-ebbes/'+(school?'school-':'works-')+x+'-'+z,
+    depth:d,eaves:h,wall:material('brick',c),roof:{rise:d*.417,cover:slate},gableEnds:sides,
+    period:1907,source,inferred:'Roof heights, casements and goods access inferred from the building use'},p)
+  for(const f of [front,rear]){
+    for(let i=0;i<n;i++){
+      const u=p.w*((i+.5)/n-.5)
+      if(!i&&f===front)f.door({id:'door',x:u,width:school?1.39:Math.min(2.6,p.w/n-.48),
+        height:school?2.66:3.48,paired:true,paint:oak,kind:'boarded'})
+      else f.opening({id:'light-'+i,x:u,y:h*.55,width:1.55,height:h*.49,kind:'segmental',
+        lights:3,rows:5,rise:.24,trim:school?joinery:material('iron',iron)})
+    }
+    f.box(0,h-.088,0,p.w+.14,.168,.267,iron)
   }
   for(const k of sides){
-    const end=face(p,k*p.w/2,-d/2,k*pi/2)
-    churchLight(end,0,h*.67,d*.44,h*.49)
+    const end=ends[k]
+    end.opening({id:'gable',x:0,y:h*.71,width:d*.44,height:h*.49,kind:school?'pointed':'segmental',
+      lights:4,rows:5,rise:school?d*.21:.46,trim:school?joinery:material('iron',iron)})
+    if(!school)for(let i=0;i<5;i++)end.box(0,h+.47+i*.139,.052,1.28,.098,.164,oak,0,0,.38)
   }
-  return p
 }
 function schools(s){
   hall(s,129,690,124,671,9.55,5.64)
@@ -313,11 +324,20 @@ export function ebbes(s){
 function works(s){
   // The Jolly Bargeman occupied the Gas Street corner. See Oxford
   // Drinker 127 (2025), pp.10–11. The sign lettering is conjectural.
-  const pub=line(s,190.4,742,189.1,731.9)
-  shell(pub,pub.w,7.63,6.34,2.59,brick)
-  for(const x of [-3.44,0,3.44])sash(pub,x,4.96,1.12,1.49)
-  for(const k of sides)opening(pub,k*3,1.73,2.23,1.84,4,1,oak)
-  door(pub,0,1.32,2.56)
+  const {front:pub,rear,ends}=streetRange({id:'st-ebbes/jolly-bargeman',
+    from:[191.18,750.24],to:[190.02,740.14],depth:7.63,eaves:6.34,wall:material('brick',brick),
+    roof:{rise:2.59,cover:slate},gableEnds:sides,source:source+', Oxford Drinker 127 pp.10–11',
+    period:1907,inferred:'Sign lettering, public bar, upper windows and roof pitch'})
+  for(const x of [-3.44,0,3.44]){
+    light(pub,'chamber-'+x,x,4.96,1.12,1.49)
+    light(rear,'rear-'+x,x,4.96,1.04,1.42)
+  }
+  for(const k of sides){
+    pub.opening({id:'bar-'+k,x:k*3,y:1.73,width:2.23,height:1.84,kind:'fixed',lights:4,rows:2})
+    light(ends[1],'side-'+k,k*1.74,4.96,1.12,1.49)
+  }
+  pub.door({id:'bar-entry',width:1.32,height:2.23,fanlight:'square',fanHeight:.33,paint:oak})
+  rear.door({id:'service',width:1.08,height:2.08,paint:oak,kind:'boarded'})
   pub.sign('THE   JOLLY   BARGEMAN',0,3.36,.31,9.6,.85,'#52362b',trim)
   stack(pub,3.9,8.72,-3.8,4)
   // North gasworks. Oxford History, St Ebbe's Gasworks: retorts on
