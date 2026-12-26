@@ -192,6 +192,16 @@ plots("colleges/allSoulsScreen", "allSoulsScreen", "all-souls", "screen",
 plots("colleges/allSoulsEast", "allSoulsEast", "all-souls", "hall-return kitchen garden-east garden-north garden-south garden-lodge garden-return",
       "allSoulsTowers allSoulsChapel allSoulsFront allSoulsScreen wardensLodgings", ground=True)
 NORTH = "districts/north"
+plots(NORTH+"/clarendonEnds", "woodstockCorner", "woodstock-road", "1 3", "gilesWest")
+plots(NORTH+"/clarendonEnds", "waltonReturn", "walton-street", "123-126")
+plots(NORTH+"/clarendonEnds", "instrumentShop", "little-clarendon", "acutt")
+plots(NORTH+"/clarendonSouth", "clarendonSouth", "little-clarendon", "33-34 35-39 40-43 coachworks yard square-return scullery-0 scullery-1 scullery-2",
+      "instrumentShop gilesWest")
+plots(NORTH+"/clarendonNorth", "clarendonNorth", "little-clarendon",
+      "1-2 3 4 5 6 7 8 9 10 11-12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 "
+      "1-2/wing 3/wing 4/wing 5/wing 7/wing 8/wing 10/wing 11-12/wing 13/wing 16/wing 18/wing "
+      "23/wing 25/wing 26/wing 27/wing",
+      "woodstockCorner waltonReturn")
 plots(NORTH+"/gilesWest", "gilesWest", "st-giles",
       "31 32 33 33a 34 35 36 37 37a 38-39 39a 40 41 42 43 44 45-46 49 50 51 52 53-54 55 56")
 plots(NORTH+"/gilesSouth", "gilesSouth", "st-giles", "57 58-59 60 61 62 63 64 65 66 67 68 69 70 71 72 73")

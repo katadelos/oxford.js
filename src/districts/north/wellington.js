@@ -1,3 +1,6 @@
+import {clarendonNorth} from './clarendonNorth.js'
+import {clarendonSouth} from './clarendonSouth.js'
+import {woodstockCorner,instrumentShop,waltonReturn} from './clarendonEnds.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
@@ -209,7 +212,6 @@ function gardens(s){
 // 120–121 Walton's red brick and shops, the school, red brick
 // three-storey ranges at 25–31 Little Clarendon and their back wings.
 // Individual shop fittings and lost eastern ranges are interpretive.
-// The street division does not attempt a directory of trades.
 function display(f,w,paint){
   const u=w-2.07,x=.82
   f.box(0,1.48,.016,w,3.58,.142,paint)
@@ -288,8 +290,9 @@ function clarendon(s){
   }
   // Oxford History, Bedford House School photograph and Jackson’s
   // Oxford Journal, 16 Oct 1875: Tollit's new school north of No.123.
-  row([-70.1,-347.6],[-73.16,-364.21],4,9.46,9.16,2.89,red,'ogbr','',[0,4,7,3])
-  const school=range(s,[-70.23,-365.52],[-73.18,-373.76])
+  // The school and its flanking ranges face west along Walton Street.
+  waltonReturn()
+  const school=range(s,[-73.18,-373.76],[-70.23,-365.52])
   const hall=face(school,0,-9.8,pi/2)
   shell(face(hall,0,school.w/2),19.6,school.w,4.87,4.24,buff,tile)
   for(const x of [-2.79,-1.72,-.36,.72]){
@@ -309,8 +312,8 @@ function clarendon(s){
     for(let j=-2;j<=2;j++)opening(flank,j*3.57,3.09,1.24,2.2,2,3)
   }
   school.box(0,1.34,.07,school.w,.16,.14,red)
-  row([-76.01,-373.88],[-80.62,-385.1],2,10.19,9.49,2.74,red,'or','',[3,5])
-  row([-81.14,-385.9],[-85.57,-393.27],2,9.36,8.54,2.89,stock,'o')
+  row([-80.62,-385.1],[-76.01,-373.88],2,10.19,9.49,2.74,red,'or','',[3,5])
+  row([-85.57,-393.27],[-81.14,-385.9],2,9.36,8.54,2.89,stock,'o')
   // Oxford Archaeology OXSCW17 §§1.3.20–21 and Oxford History,
   // Woodstock Road number changes: 28 cottages in 1891, ten by 1899.
   // The 1897 extent of clearance along Radcliffe Row is uncertain.
@@ -320,50 +323,26 @@ function clarendon(s){
     const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
     s.box(x,-.067,z,Math.hypot(b[0]-a[0],b[1]-a[1]),.22,1.78,'#baaa8f',Math.atan2(a[1]-b[1],b[0]-a[0]))
   }
-  // The long range facing Little Clarendon, including the surviving
-  // paired gable ends and recessed centre opposite the square's NW corner.
-  const corner=row([-68.77,-341.7],[-58.2,-347.12],2,6.15,8.75,2.41,red,'go')
-  const west=face(corner,-corner.w/2,-3,-pi/2)
-  for(const y of [1.82,4.53,7.48])for(const k of sides)sash(west,k*1.29,y,1.13,1.62,2)
-  row([-58.2,-347.12],[-37.37,-359.05],4,7.14,9.76,2.92,red,'brgo','',[6,3,0,6],tile)
-  row([-36.65,-359.36],[-19.81,-369.22],3,10.17,10.08,3.13,red,'org','g g',[11,4,12],tile)
-  row([-19.18,-369.59],[-3.19,-379.95],3,7.16,8.69,2.89,stock,'b r','',[0,4,3])
-  row([-3.19,-379.95],[4.13,-383.92],1,4.01,5.75,1.83,buff,'o')
-  row([8.48,-386.69],[24.21,-396.53],3,8.59,9.19,2.78,red,'ogr','',[3.41,0,5.49])
-  row([24.21,-396.53],[31.38,-400.85],1,7.19,6.33,2.36,buff,'','d')
-  row([32.61,-401.34],[49.65,-412.4],3,10.79,9.38,3.39,stock,'og','',[8.19,12.15,15.67])
-  row([52.04,-413.59],[69.87,-424.85],3,10.01,9.55,2.87,red,'bgo','g g',[5,4,3])
-  row([69.87,-424.85],[83.71,-433.95],2,12.09,9.26,2.73,stock,' g','',[0,5])
+  // 1911 directory sequence. The 1876 town plan XXXIII.15.11
+  // (POX0582096) locates the square and approaches.
+  // Plot divisions use the later OS north inset and the building plates.
+  clarendonNorth()
+  woodstockCorner()
   // Oxford History, Woodstock Road numbering, 1876 and 1891, odd
   // numbers 1–23. The through passage is between 17 and 19.
   // The 1935 college chapel and 1927 Penrose do not belong here.
-  const end=row([98.58,-444.82],[95.36,-456.79],3,15.19,9.61,3.12,red,'og ')
-  const returnFace=face(end,-end.w/2,-7.59,-pi/2)
-  for(let i=-2;i<=2;i++)for(const y of [1.73,5.09,8.12])sash(returnFace,i*2.86,y,1.31,1.84,2)
   row([95.36,-456.79],[90.53,-476.78],6,9.88,9.14,2.72,stock,'ogg rb','',[5,0,4])
   row([89.42,-481.41],[84.13,-502.51],3,9.51,9.51,3.19,red,'ob','',[7,5,9])
-  // South row ends against the rear of 31 St Giles. Across the arm of
-  // Wellington Square the long garden walls replace the shop windows.
-  row([90.91,-427.66],[74.14,-416.2],3,7.34,8.98,2.36,red,'o g','',[0,4,0])
-  row([72.12,-414.64],[52.1,-401.89],3,10.64,9.15,2.64,stock,'bgr',' d ',[0,8,0])
-  row([52.1,-401.89],[32.71,-389.76],4,6.63,6.67,2.27,buff,'g ro','d  d',[12,5,0,4])
-  const turn=row([32.71,-389.76],[11.19,-376.36],4,10.66,9.64,3.07,red,'rbog','',[0,5,0,0])
-  const side=face(turn,turn.w/2,-5.33,pi/2)
-  for(let j=-1;j<=1;j++)for(const y of [1.97,4.89,8.05]){
-    if(j===0&&y<2)door(side,0,1.26,2.56,green)
-    else sash(side,j*3.08,y,1.21,1.81,2)
-  }
-  side.sign('LITTLE CLARENDON STREET',-3.16,3.52,.12,3.1,.41,trim,iron)
-  row([17.09,-367.25],[20.11,-362.64],1,6.62,6.14,1.98,stock)
-  row([-41.34,-345.11],[-49.19,-340.56],1,9.09,7.67,2.66,stock,'o')
+  clarendonSouth()
+  instrumentShop()
   for(const [a,b] of [
-    [[-39.88,-346.12],[-1.59,-371.26]],[[-1.59,-371.26],[10.4,-347]],
-    [[-49.19,-340.56],[-44.8,-317.5]],[[-44.8,-317.5],[-29,-251.2]],
+    [[-39.88,-346.12],[-1.15,-370.61]],[[-1.15,-370.61],[10.4,-347]],
+    [[-48.32,-338.88],[-44.8,-317.5]],[[-44.8,-317.5],[-29,-251.2]],
     [[-76,-389],[-20,-418]],[[-20,-418],[39,-454]],
     [[39,-454],[45,-443]],[[45,-443],[81,-460]],
-    [[-78,-388],[-60,-354]],[[-51,-350],[-67,-385]],
+    [[-60,-355],[-67,-369]],[[-55,-356],[-64,-377]],
     [[-22,-381],[-33,-411]],[[-8,-391],[-20,-418]],
-    [[5,-385],[-12,-423]],[[26,-402],[10,-436]],
+    [[5.05,-384.51],[-13.15,-423]],[[26,-402],[10,-436]],
     [[51,-414],[37,-452]],[[77,-442],[72,-456]],
     [[49,-377],[91.5,-310]]
   ])line(a,b)
