@@ -59,6 +59,9 @@ plots("districts/west/mill", "parkEnd", "park-end",
 plots("districts/west/parkEndSouth", "parkEndSouth", "park-end", "cooper victoria-east victoria-west castle-hotel depository hollybush")
 plots("districts/west/thomas", "thomasFronts", "st-thomas", "convent", "chequersRow")
 plots("districts/west/thomas", "chequersRow", "st-thomas", "chequers west-pair court east woodbine", "thomasFronts")
+plots("districts/west/bulstake", "earlStreet", "earl-street",
+      "west-diaper west-plain west-stone west-double west-corbel west-red west-gauged "
+      "east-stock east-pair east-red east-round east-single east-pointed east-double east-blue")
 plots("colleges/pembroke", "pembroke", "pembroke",
       "gate square-west square-east old-east old-south crossing hall broadgates north-east west chapel")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
