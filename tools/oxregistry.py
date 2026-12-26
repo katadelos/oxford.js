@@ -53,6 +53,7 @@ plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge c
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
+plots(CENTRAL+"lowerAldates", "lowerAldates", "lower-aldates", "old-anchor dolphin")
 plots("districts/west/mill", "parkEnd", "park-end",
       "railway-hotel railway-wing rewley-house railway-tap north-82 north-88.7 north-94.1 north-99.3 north-104 "
       "north-109.6 north-116.8 north-122.5 north-127.2 north-133 north-138.2 north-143")
@@ -65,12 +66,20 @@ plots("districts/west/bulstake", "earlStreet", "earl-street",
 plots("districts/west/southWorks", "gasSheds", "gasworks", "spur east south west")
 plots("districts/west/holyTrinity", "holyTrinity", "st-ebbes", "trinity-nave trinity-north trinity-south")
 plots("districts/west/ebbes", "ebbes", "st-ebbes", "jolly-bargeman row-149-823-0 works-122-819")
+plots(CENTRAL+"parish", "parishFront", "aldates-parish",
+      "north south chancel nave west porch tower corner pembroke-1 pembroke-2 pembroke-3 "
+      "pembroke-4 pembroke-5 pembroke-6 pembroke-7 pembroke-8 pembroke-9")
 plots("districts/west/friars", "friars", "blackfriars", "isis-south wharf-house chapel")
+plots(CENTRAL+"towerHill", "towerHill", "tower-hill", "palace palace-shop school playground clark brewer-1 brewer-2 malt")
 plots("districts/west/abingdon", "abingdon", "grandpont", "house salter-west")
 plots("districts/west/grandpont", "grandpont", "grandpont", "marlborough-208 st-matthew brook-shed-1 white-house-stand")
 plots("districts/west/hinksey", "hinksey", "grandpont", "estate-55-79-1")
 plots("colleges/pembroke", "pembroke", "pembroke",
-      "gate square-west square-east old-east old-south crossing hall broadgates north-east west chapel")
+      "gate square-west square-east old-east old-south crossing hall broadgates north-east west chapel",
+      "towerHill parishFront")
+plots(CENTRAL+"aldatesApproach", "aldatesApproach", "aldates-approach",
+      "82 83 84 85 88 89 90 91 92-93 jobmaster almshouses stores dragon inn-yard stables dining saddler "
+      "arch chemist wheatsheaf house corner shops black pembroke-1 pembroke-2 pembroke-3 pembroke-4")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
       "marketStalls marketCorners marketRoofs marketFront marketSouth marketClock marketZero")
 plots(CENTRAL+"marketZero", "marketZero", "covered-market", "zero", "marketHall")
@@ -301,6 +310,8 @@ GROUPS = [
     (r"^jericho/", entries("districts/west", "jerichoCourts")),
     (r"^st-ebbes/", entries("districts/west", "ebbes")),
     (r"^blackfriars/", entries("districts/west", "friars")),
+    (r"^lower-aldates/", entries("districts/central", "lowerAldates")),
+    (r"^tower-hill/", entries("districts/central", "towerHill")),
     (r"^grandpont/", entries("districts/west", "abingdon grandpont hinksey")),
     (r"^wallingford/", entries("districts/south", "wallingfordHigh wallingfordCrowmarsh wallingfordUnion "
                                "wallingfordCastle wallingfordStation wallingfordWest wallingfordMarket "

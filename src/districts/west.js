@@ -189,6 +189,8 @@ import {hinksey} from './west/hinksey.js'
 import {grandpont} from './west/grandpont.js'
 import {abingdon} from './west/abingdon.js'
 import {ebbes} from './west/ebbes.js'
+import {aldatesApproach} from './central/aldatesApproach.js'
+import {lowerAldates} from './central/lowerAldates.js'
 import {friars} from './west/friars.js'
 import {castleStreet} from './west/castleStreet.js'
 import {jerichoPoint} from './west/jerichoCourts.js'
@@ -959,6 +961,8 @@ export function* westSteps(s){
   canalBanks(lots);yield
   lockBanks(lots);yield
   worcesterGrounds(lots);yield
+  aldatesApproach();yield
+  lowerAldates();yield
   friars(lots);yield
   ebbes(lots);yield
   castleStreet(lots);yield

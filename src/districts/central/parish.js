@@ -1,128 +1,122 @@
 import {tree} from '../../landscape/trees.js'
+import {placed} from '../../core/placement.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {hippedRange} from '../../architecture/hipped.js'
+import {facingDepth} from '../../core/facade.js'
+import {building} from '../../architecture/building.js'
+import {crossGable,gableFace} from '../../architecture/gable.js'
+import {face,stack,arch,pitch,pi,sides,slate,oak} from '../../architecture/range.js'
+import {material} from '../../architecture/materials.js'
 
-// Tyler, Oxoniensia 66, fig. 10 shows the three east gables, stone boundary
-// and ironwork c.1875. The adjoining plot predates Cobb's 1899 replacement.
-export function parishFront(s,range,face){
-  const ash='#c9b895',trim='#e0d1ae',base='#b09b7d',glass='#38464b',iron='#333633'
-  const pi=Math.PI
-  function traceried(f,w,n,y,h){
-    const spring=y+h-.66*w
-    const point=t=>w*.5*(1-.46*t-.54*t*t)
-    f.b(0,(spring+y)/2,.08,w,spring-y,.15,glass)
-    for(let j=0;j<24;j++){
-      const t=(j+.5)/24
-      f.b(0,spring+t*w*.66,.08,2*point(t),w*.66/24+.01,.15,glass)
-    }
-    for(const d of [-1,1]){
-      for(let j=0;j<10;j++){
-        const a=j/10,b=a+.1
-        f.line(d*point(a),spring+a*w*.66,d*point(b),spring+b*w*.66,.24,.18,trim)
-        f.line(d*(point(a)+.19),spring+a*w*.66+.03,d*(point(b)+.19),spring+b*w*.66+.03,.22,.115,base)
-      }
-      f.column(d*(w/2+.09),(y+spring)/2,.19,.128,.156,spring-y,trim)
-    }
-    for(let j=0;j<n;j++){
-      const u=w*((j+.5)/n-.5),r=w/(2*n)
-      for(let i=0;i<8;i++){
-        const a=pi*i/8,b=pi*(i+1)/8
-        f.line(u+r*Math.cos(a),spring+r*Math.sin(a),u+r*Math.cos(b),spring+r*Math.sin(b),.24,.105,trim)
-      }
-      f.b(u,(y+spring)/2,.177,.029,spring-y,.026,base)
-      if(j>0)f.b(u-r,(y+spring)/2,.23,.119,spring-y,.161,trim)
-    }
-    for(let i=0;i<15;i++){
-      const a=i*2*pi/15,b=a+2*pi/15
-      f.line(.148*w*Math.cos(a),spring+w*(.337+.148*Math.sin(a)),.148*w*Math.cos(b),spring+w*(.337+.148*Math.sin(b)),.261,.107,trim)
-    }
-    for(let t=y+.72;t<spring;t+=.73)f.b(0,t,.18,w,.035,.053,iron)
-    f.b(0,y-.11,.21,w+.59,.23,.48,trim)
+const ash='#c9b895',trim='#e0d1ae',base='#b09b7d',iron='#333633'
+const stone=material('rubble',ash),dress=material('ashlar',trim)
+const source='Tyler, Oxoniensia 66, p.381 fig.10, c.1875; Church Heritage Record 627213; EA DSM'
+function frame(level,x,z,X,Z){
+  const f=placed(level,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0)
+  f.w=Math.hypot(X-x,Z-z)
+  return f
+}
+function light(f,id,x,width,lights,sill,height){
+  f.opening({id,x,y:sill+height/2,width,height,lights,kind:'tracery',
+    trim:dress,rise:width*.66,rows:Math.round(height/.46),bars:0})
+}
+function buttress(f,x,h,width,depth){
+  for(let j=0;j<3;j++){
+    const y=h*(.98-.315*j),z=(j+.5)*depth
+    f.box(x,y/2,z,width,y,depth+.029,base)
+    f.box(x,y,z+.035,width+.106,.197,depth+.143,trim,0,0,.54)
   }
-  // Church Heritage Record 627213. The three ridges are independently
-  // visible on the EA surface model (about 10, 12 and 11 m above grade).
-  // Omit the 1961 wraparound building and the recent glass vestibule.
-  const church=s.level(357,501)
-  function gable(x,z,w,depth,eaves,rise,n){
-    const f=range(x,z,x,z+w,-1,depth,eaves,ash,0,iron,0,church)
-    f.gable(eaves,rise)
-    for(const d of [-1,1]){
-      f.line(w*d/2,eaves,0,eaves+rise,.18,.25,trim)
-      for(let j=0;j<3;j++){
-        const height=eaves*(.98-.315*j)
-        f.b(d*(w*.5-.4),height/2,.33+j*.31,.79,height,.65,base)
-        f.b(d*(w*.5-.4),height,.38+j*.31,.89,.2,.79,trim,.56)
-      }
-    }
-    f.b(0,.67,.14,w,.31,.63,trim)
-    f.b(0,eaves+rise+.48,.17,.13,1.11,.16,trim)
-    f.b(0,eaves+rise+.69,.17,.77,.14,.16,trim)
-    traceried(f,w*.612,n,2.07,eaves-1.14)
+}
+
+// The north aisle stops short of the chancel. Keep the three east
+// gables on the same datum, with the higher nave ridge visible between.
+function churchRanges(level){
+  function ridge(id,x,z,X,Z,depth,eaves,rise,gableEnds){
+    return streetRange({id:'aldates-parish/'+id,period:1907,source,
+      inferred:'Tracery curves and the western service wing',
+      depth,eaves,wall:stone,roof:{kind:'pitched',rise,cover:slate},gableEnds},
+      frame(level,x,z,X,Z))
   }
-  gable(375.35,490.98,5.96,30.74,7.07,3.21,3)
-  gable(378.53,496.94,7.14,10.64,7.39,3.27,5)
-  gable(375.36,504.08,6.4,30.75,7.58,3.51,4)
-  range(345.31,504.08,367.9,504.08,1,7.14,8.07,ash,4.04,'#575455',0,church)
-  range(338.42,492.04,344.61,492.04,-1,4.94,4.33,ash,1.77)
-  // Five nave bays, with the porch to the west, then the two shorter
-  // chancel aisle bays to the east.
-  for(const d of [-1,1]){
-    const z=d>0?510.48:490.98,h=d>0?7.58:7.07
-    const aisle=face(344.61,z,375.36,z,d,church)
-    aisle.b(0,.56,.09,30.75,.27,.51,trim)
-    aisle.b(0,h-.21,.09,30.75,.27,.52,trim)
+  function eastern(id,x,z,width,length,eaves,rise,lights){
+    // The east apertures climb through the eaves. Return the eaves
+    // course on the long walls only so it never crosses the glass.
+    const f=frame(level,x-length,z+width,x,z+width)
+    const model=building(f,{id:'aldates-parish/'+id,period:1907,source,
+      inferred:'Tracery patterns and side windows',width:length,depth:width,eaves,
+      wall:stone,roof:{kind:'pitched',rise,cover:slate}})
+    const base=-1.42
+    f.box(-facingDepth/2,(base+eaves)/2,-width/2,length-facingDepth,eaves-base,width-2*facingDepth,stone)
+    f.block(0,-width/2,length,width)
+    pitch(f,0,eaves,-width/2,length,width,rise,slate,stone,[-1])
+    const front=model.elevation('front',f,{base,skin:true})
+    const rear=model.elevation('rear',face(f,0,-width,pi),{base,skin:true})
+    const plane=face(f,length/2,-width/2,pi/2)
+    gableFace(plane,{width,base,eaves,rise,wall:stone})
+    const end=model.elevation('right-gable',plane,{width,base,top:eaves+rise})
+    for(const k of sides){
+      end.beam(width*k/2,eaves,.133,0,eaves+rise,.133,.25,trim)
+      buttress(end,k*(width*.5-.4),eaves,.79,.305)
+    }
+    end.box(0,.67,.14,width,.31,.63,trim)
+    end.box(0,eaves+rise+.48,.17,.13,1.11,.16,{ornament:trim})
+    end.box(0,eaves+rise+.69,.17,.77,.14,.16,{ornament:trim})
+    light(end,'east',0,width*.612,lights,2.07,eaves-1.14)
+    return {front,rear}
+  }
+  const north=eastern('north',375.35,490.98,5.96,30.74,7.07,3.21,3)
+  eastern('chancel',378.53,496.94,7.14,10.64,7.39,3.27,5)
+  const south=eastern('south',375.36,504.08,6.4,30.75,7.58,3.51,4)
+  ridge('nave',346.05,504.08,367.89,504.08,7.14,8.07,4.04)
+  const wing=ridge('west',344.61,492.04,338.42,492.04,4.94,4.33,1.77)
+  wing.front.door({id:'yard',width:1.09,height:2.17,kind:'boarded'})
+  for(const k of sides)light(wing.front,'light-'+k,k*1.84,.83,1,1.26,1.92)
+
+  // Five nave bays, one behind the porch, then two shorter chancel bays.
+  for(const [aisle,k,h] of [[north.rear,-1,7.07],[south.front,1,7.58]]){
+    for(const y of [.56,h-.21])aisle.box(0,y,.09,aisle.w,.27,.51,trim)
     for(let i=0;i<7;i++){
-      const x=344.61+(i<5?i*4.54:22.7+(i-5)*4.02)
-      const w=i<5?4.54:4.02
-      const bay=face(x,z,x+w,z,d,church)
-      if(i===0&&d>0)continue
-      traceried(bay,i<5?2.51:1.84,i<5?3:2,1.95,h-2.71)
-      for(let j=0;j<3;j++){
-        const H=h*(.91-j*.29)
-        bay.b(-d*w/2,H/2,.21+j*.26,.61,H,.48,base)
-        bay.b(-d*w/2,H,.25+j*.26,.74,.19,.63,trim,.53)
-      }
+      if(i===0&&k>0)continue
+      const x=i<5?i*4.54:22.7+(i-5)*4.02,w=i<5?4.54:4.02
+      light(aisle,'bay-'+i,k*(x+w/2-aisle.w/2),i<5?2.51:1.84,i<5?3:2,1.95,h-2.71)
+      buttress(aisle,k*(x-aisle.w/2),h*.93,.61,.26)
     }
   }
-  const porch=range(344.58,513.04,348.77,513.04,1,2.56,3.53,ash,0,iron,0,church)
-  porch.gable(3.53,2.02)
-  porch.b(0,1.29,.1,2.1,2.61,.19,'#403328')
-  porch.arch(0,2.55,1.05,.38,trim)
-  for(const d of [-1,1]){
-    porch.line(d*2.11,3.49,0,5.52,.19,.2,trim)
-    porch.b(d*1.1,1.27,.27,.24,2.54,.36,trim)
-    porch.b(d*.59,1.32,.25,.85,.095,.09,iron)
+  const porch=ridge('porch',348.77,513.04,348.77,510.48,4.19,3.53,2.02,[-1]).ends[-1]
+  porch.door({id:'entrance',width:2.04,height:2.44,kind:'boarded',paired:true})
+  arch(porch,0,2.55,1.05,.38,.22,.21,{ornament:trim})
+  for(const k of sides){
+    porch.beam(k*2.11,3.49,.19,0,5.52,.19,.2,trim)
+    porch.box(k*1.1,1.27,.27,.24,2.54,.36,trim)
+    porch.box(k*.59,1.32,.019,.85,.095,.09,iron)
   }
-  // Christopher's 1873 tower, with clasping buttresses and projecting
-  // stair. EA DSM peak at E451342 N205999. Pinnacle height inferred.
+}
+
+// Christopher's 1873 tower, with clasping buttresses and projecting
+// stair. EA DSM peak at E451342 N205999. Pinnacle height inferred.
+function tower(church){
   const x=342.82,z=500.51,r=3.23
-  church.box(x,7.84,z,2*r,18.04,2*r,ash)
-  church.block(x,z,2*r,2*r)
+  const t=hippedRange({id:'aldates-parish/tower',period:1907,source,
+    inferred:'Spire ribs, louvers and pinnacle heights',wall:stone,
+    depth:2*r,eaves:16.86,roof:{rise:0,cover:slate}},frame(church,x-r,z+r,x+r,z+r))
   for(const y of [.67,5.66,11.22,15.92,16.85])church.box(x,y,z,7.09,.28,7.09,trim)
-  for(const d of [-1,1]){
-    const west=face(x+d*r,z-r,x+d*r,z+r,-d,church)
-    const side=face(x-r,z+d*r,x+r,z+d*r,d,church)
-    for(const f of [west,side]){
-      traceried(f,1.95,2,12.06,3.62)
-      for(let j=0;j<8;j++)f.b(0,12.21+j*.254,.185,1.85,.078,.049,iron)
-      f.b(0,8.67,.075,.32,1.42,.19,glass)
-      for(let j=-4;j<=4;j++)f.b(j*.72,16.41,.13,.35,.47,.22,base)
-      for(const k of [-1,1]){
-        for(let i=0;i<3;i++){
-          const H=15.98-i*5.04
-          f.b(k*2.88,H/2,.25+i*.24,.74,H,.53,base)
-          f.b(k*2.88,H,.28+i*.24,.84,.19,.6,trim,.51)
-        }
-        f.line(k*.91,17,0,19.86,-.26,.21,trim)
-        f.line(k*.47,17,0,18.85,-.25,.2,iron)
-      }
+  for(const f of [t.left,t.right,t.front,t.rear]){
+    light(f,'belfry',0,1.95,2,12.06,3.62)
+    for(let j=0;j<8;j++)f.box(0,12.21+j*.254,.043,1.85,.078,.049,iron)
+    f.opening({id:'stair',kind:'fixed',x:0,y:8.67,width:.32,height:1.42,lights:1,rows:4})
+    for(let j=-4;j<=4;j++)f.box(j*.72,16.41,.13,.35,.47,.22,base)
+    for(const k of sides){
+      buttress(f,k*2.88,16.31,.74,.275)
+      f.beam(k*.91,17,-.26,0,19.86,-.26,.21,trim)
+      f.beam(k*.47,17,-.25,0,18.85,-.25,.2,iron)
     }
-    for(const k of [-1,1]){
-      church.cyl(x+3*d,17.58,z+3*k,.035,.43,1.72,trim,4)
-      church.cyl(x+3*d,16.88,z+3*k,.46,.52,.19,base,8)
-    }
+  }
+  for(const d of sides)for(const k of sides){
+    church.cyl(x+3*d,17.58,z+3*k,.035,.43,1.72,trim,4)
+    church.cyl(x+3*d,16.88,z+3*k,.46,.52,.19,base,8)
   }
   church.cyl(343.69,5.51,504.16,1.06,1.06,11.6,base,8)
   church.block(343.69,504.16,1.96,1.96)
-  church.cyl(343.69,12.15,504.16,.07,1.26,1.85,'#56575b',8)
+  church.cyl(343.69,12.15,504.16,.07,1.26,1.85,slate,8)
   church.cyl(x,23.69,z,.068,3.48,13.66,'#656469',8,0,0,pi/8)
   for(let j=0;j<8;j++){
     const a=(j+.5)*pi/4
@@ -130,15 +124,20 @@ export function parishFront(s,range,face){
   }
   church.cyl(x,30.8,z,.038,.069,1.97,iron)
   church.box(x,31.21,z,1.02,.096,.11,iron)
+}
+
+function churchyard(s){
   function rail(x,z,X,Z){
-    const f=range(x,z,X,Z,1,.4,.69,base)
-    f.b(0,.74,-.17,f.w,.113,.52,trim)
-    for(const y of [.98,1.8])f.b(0,y,-.18,f.w,.043,.049,iron)
+    const f=frame(s.level((x+X)/2,(z+Z)/2),x,z,X,Z)
+    f.box(0,-.11,-.2,f.w,1.6,.4,base)
+    f.block(0,-.2,f.w,.4,false)
+    f.box(0,.74,-.17,f.w,.113,.52,trim)
+    for(const y of [.98,1.8])f.box(0,y,-.18,f.w,.043,.049,{ornament:iron})
     const count=Math.ceil(f.w/.159)
     for(let j=0;j<count;j++){
       const u=f.w*((j+.5)/count-.5)
-      f.b(u,1.37,-.18,.031,1.23,.032,iron)
-      if(j%12===0)f.column(u,1.42,-.18,.066,.066,1.34,iron)
+      f.box(u,1.37,-.18,.031,1.23,.032,{ornament:iron})
+      if(j%12===0)f.cyl(u,1.42,-.18,.066,.066,1.34,iron)
     }
   }
   rail(333.42,513.75,343.32,514.99)
@@ -158,37 +157,51 @@ export function parishFront(s,range,face){
     s.block(x,z,.44,.84)
   }
 
-  // Small houses on the south side of Pembroke Street. Elevations are
-  // interpretive where the street widening removed the original fronts.
-  const plots=[330,335.9,341.1,346.3,351.7,357.1,362.8,369.5,375.4,380.68]
+}
+
+// South side of Pembroke Street. The last house stops at the back of
+// the two gabled cases to keep their shallow return free of party walls.
+function houses(s){
+  function house(id,x,z,X,Z,depth,eaves,wall,rise){
+    return streetRange({id:'aldates-parish/'+id,period:1907,depth,eaves,wall,
+      source:'OS Oxford 25-inch, Pembroke Street, south side',
+      inferred:'House divisions, gables and fenestration before street widening',
+      roof:{kind:'pitched',rise,cover:slate}},frame(s.level((x+X)/2,(z+Z)/2),x,z,X,Z))
+  }
+  const plots=[330,335.9,341.1,346.3,351.7,357.1,362.8,369.5,374.2,377.94]
   const heights=[8.41,9.26,10.35,10.04,9.93,10.37,9.21,8.49,8.93]
-  for(let j=0;j<heights.length;j++){
-    const x=plots[j],X=plots[j+1],h=heights[j],z=476.23+.067*(x-330)
-    const f=range(x,z,X,z+.067*(X-x),-1,8.41,h,[ash,'#a5684f','#d5c5a6','#c2ad8f'][j%4],2.94)
-    const face=range(x-.56,z+8.4,X-.56,z+8.4+.067*(X-x),1,.14,h,ash)
-    for(const g of [f,face]){
-      g.b(0,h-.25,.14,g.w,.22,.45,trim)
-      for(const k of [-1,1]){
-        g.sash(k*g.w*.236,4.77,1.14,1.82)
-        g.sash(k*g.w*.236,h-1.42,1.08,1.41)
+  const walls=[stone,material('brick','#a5684f'),material('render','#d5c5a6'),material('ashlar','#c2ad8f')]
+  const line=x=>476.23+.067*(x-330)
+  for(const [j,h] of heights.entries()){
+    const x=plots[j],X=plots[j+1],wall=walls[j%4]
+    const {front,rear}=house('pembroke-'+(j+1),X,line(X),x,line(x),8.41,h,wall,2.94)
+    for(const f of [front,rear]){
+      f.box(0,h-.25,.14,f.w,.22,.45,trim)
+      for(const k of sides){
+        f.opening({id:'first-'+k,kind:'sash',x:k*f.w*.236,y:4.77,width:1.14,height:1.82,lights:2})
+        f.opening({id:'second-'+k,kind:'sash',x:k*f.w*.236,y:h-1.42,width:1.08,height:1.41,lights:2})
       }
-      g.sash(1.01,1.77,1.76,1.85,3)
-      g.b(-1.09,1.31,.11,1.22,2.62,.23,'#42372a')
-      for(const y of [.67,1.78])g.b(-1.09,y,.24,.85,.82,.09,'#5b4835')
-      g.b(-1.09,2.7,.18,1.62,.14,.57,trim)
-      if(j===7||j===8)g.peak(0,h-.02,g.w,2.63,ash)
+      f.opening({id:'room',kind:'sash',x:f.w*.205,y:1.77,width:Math.min(1.76,f.w*.42),height:1.85,lights:3})
+      f.door({id:'entry',x:-f.w*.242,width:1.11,height:2.21,fanlight:'square',fanHeight:.29,paint:oak})
+      f.box(-f.w*.242,2.7,.18,1.62,.14,.57,trim)
+      if(j>=7)crossGable(f,'gable',{x:0,width:f.w,eaves:h,rise:2.63,depth:4.2,wall,cover:slate})
     }
-    f.b(f.w*.42,h+2.3,-4.29,.77,3.34,1.21,'#a06b56')
-    f.b(f.w*.42,h+4.02,-4.29,.96,.22,1.44,base)
+    stack(face(front,front.w/2-.51,-4.21,pi/2),0,h+2.63,0,3,'#a06b56')
   }
-  const front=range(380.66,479.64,382.59,488.07,-1,2.68,8.95,ash,1.66)
-  for(const d of [-1,1]){
-    const u=d*2.08
-    front.peak(u,8.89,4.25,2.63,ash)
-    front.sash(u,9.67,.89,1.02)
-    for(const y of [4.5,7.05])front.sash(u,y,2.32,1.82,3)
-    front.b(u,1.73,.12,4.16,3.44,.25,d<0?'#38463f':'#68453a')
-    front.sash(u,1.68,3.47,2.21,5,base,.24)
-    front.b(u,3.4,.29,4.23,.15,.63,trim)
+  const {front}=house('corner',382.59,488.07,380.66,479.64,2.68,8.95,stone,1.66)
+  for(const k of sides){
+    const u=k*front.w/4
+    const g=crossGable(front,'gable-'+k,{x:u,width:front.w/2,eaves:8.95,rise:2.63,depth:2.68,wall:stone,cover:slate})
+    g.opening({id:'attic',kind:'sash',x:0,y:9.73,width:.89,height:1.02,lights:2})
+    for(const y of [4.76,7.05])front.opening({id:'room-'+k+'-'+y,kind:'sash',x:u,y,width:2.32,height:1.82,lights:3})
+    front.shop({id:'case-'+k,x:u,width:front.w/2-.06,entry:k,tint:k<0?'#38463f':'#68453a'})
   }
+}
+
+export function parishFront(s){
+  const church=s.level(357,501)
+  churchRanges(church)
+  tower(church)
+  churchyard(s)
+  houses(s)
 }

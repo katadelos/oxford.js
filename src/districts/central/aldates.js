@@ -368,31 +368,6 @@ export function aldates(s,deck) {
       }
     }
   }
-  function terrace(x,z,X,Z,side,widths,heights,shop=false) {
-    const total=widths.reduce((a,b)=>a+b,0)
-    let p=0
-    for(let i=0;i<widths.length;i++){
-      const q=p+widths[i]/total,h=heights[i%heights.length]
-      const col=[brick,'#ccb99a','#be8065','#e2d4b9','#934a3a','#b4a083'][i%6]
-      const f=range(x+(X-x)*p,z+(Z-z)*p,x+(X-x)*q,z+(Z-z)*q,side,11,h,col,2.53,i%4?lead:'#774036')
-      const n=Math.max(2,Math.round(f.w/2.75)),paint=[iron,oak,'#324433','#563327'][i%4]
-      for(let j=0;j<n;j++){
-        const u=(j+.5-n/2)*f.w/n
-        for(let y=h-1.7;y>3.63;y-=3.04)f.sash(u,y,1.31,1.89,2)
-        if(!shop&&j)f.sash(u,1.84,1.37,1.83,3)
-      }
-      if(shop)shopfront(f,n,paint)
-      else {
-        f.b(.91-f.w/2,.11,.32,1.73,.26,.81,stone)
-        f.b(.91-f.w/2,2.85,.29,1.77,.19,.58,ash)
-      }
-      f.b(.91-f.w/2,1.36,.19,1.28,2.72,.25,oak)
-      f.b(.91-f.w/2,1.96,.34,.91,1.01,.13,glass)
-      f.b(f.w/2-.66,h+2.53,-5.41,.91,3.17,1.39,brick)
-      for(let k of [-1,0,1])f.column(f.w/2-.66,h+4.39,-5.41+k*.47,.14,.186,.63,'#9b583f')
-      p=q
-    }
-  }
   // Oxford Heritage Walks 6 pp.53–55. The bank and gas showrooms on the
   // west side post-date this scene. Lost shop subdivisions are estimates.
   const plaster='#ddd1b9', buff='#c2a379', soot='#54463e', green='#28463d'
@@ -514,16 +489,6 @@ export function aldates(s,deck) {
   // Rear of the postal buildings and the narrow plots beyond Rochester House.
   court(308.73,430.04,327.52,427.51,3.17,4.38,1.34,5,1,stone,lead)
   court(336.29,418.63,344.61,417.02,3.98,5.71,1.49,2,-1)
-  for(const [x,z,X,Z,h] of [[342.32,468.46,347.34,469,8.37],[347.34,469,353.64,469.49,7.23],
-    [353.64,469.49,359.81,470.02,7.88],[359.81,470.02,367.51,470.74,8.41]]){
-    const f=range(x,z,X,Z,1,6.21,h,x===353.64?ash:brick,2.19,tiles)
-    for(const u of [-1.28,1.28]){
-      f.sash(u,h-1.48,1.15,1.59)
-      if(u>0)f.b(u,1.31,.123,1.09,2.63,.22,oak)
-      else f.sash(u,1.64,1.39,1.77)
-    }
-    f.b(-1.83,h+2.32,-3.33,.83,2.91,1.45,brick)
-  }
   premises(353.65,402,355.2,406.6,9.07,2,2,plaster,green,'','plain')
   premises(355.2,406.6,358.75,417.1,12.13,4,3,ash,iron,'','parapet',15)
   // Oxford Heritage Walks 6 p.54 and Kelly's Oxfordshire p.222:
@@ -586,29 +551,6 @@ export function aldates(s,deck) {
   premises(366.5,435,368.1,439.3,9.54,2,2,ash,oak,'','plain')
   premises(368.1,439.3,369.7,443.7,8.76,1,2,plaster,green,'OLD TOM','plain')
   premises(369.7,443.7,371.55,448.4,11.45,1,3,soot,oak,'','black')
-  premises(371.55,448.4,373.3,453.1,11.45,1,3,soot,iron,'','black')
-  premises(373.3,453.1,375.6,459,9.48,2,2,plaster,green,'','parapet')
-  // The southern return follows Pembroke Street. Extending the oblique
-  // St Aldate’s frontage to its full depth would block the roadway.
-  premises(367.51,470.74,377.07,471.93,10.62,3,2,buff,iron,'','corner',8.31,1)
-  const shopEnd=range(377.07,471.93,380.8,472.4,1,3.05,10.62,buff,0)
-  for(const y of [5.35,8.67])shopEnd.sash(0,y,1.42,2.13)
-  shopEnd.b(0,1.69,.18,3.69,3.37,.37,iron)
-  shopEnd.b(0,1.74,.36,3.27,2.29,.11,glass)
-  shopEnd.b(0,3.41,.22,3.74,.24,.66,ash)
-  shopEnd.b(0,10.83,.05,3.74,.61,.46,buff)
-  const corner=range(375.6,459,380.8,472.4,-1,1.79,10.62,buff)
-  for(let i=-2;i<=2;i++){
-    for(let y of [5.35,8.67]){
-      corner.sash(i*2.83,y,1.42,2.13)
-      corner.b(i*2.83,y+1.18,.21,1.81,.23,.31,ash)
-    }
-    corner.b(i*2.83,1.65,.19,2.83,3.3,.38,iron)
-    corner.b(i*2.83,1.64,.41,2.63,2.24,.09,glass)
-    corner.b(i*2.83,1.64,.48,.076,2.27,.08,oak)
-  }
-  corner.b(0,3.41,.21,14.37,.24,.66,ash)
-  corner.b(0,10.83,.05,14.37,.61,.46,buff)
   pembrokeStreet({range,face,court,premises})
   // Rivers' 1879 elevation and Oxford History's c.1905 postcard. The
   // posting clock sits in the arcade. The tower contains the southern door.
@@ -670,82 +612,8 @@ export function aldates(s,deck) {
   post.line(clock,4.05,clock+.46,4.39,.81,.048,iron)
   for(let i=-12;i<=39;i++)if(Math.abs(i*.235-clock)>1.21)post.b(i*.235,.72,.94,.041,1.33,.04,iron)
   for(let y of [.32,1.24])for(let u of [-.57,6.73])post.b(u,y,.94,4.76,.062,.071,iron)
-  parishFront(s,range,face)
-  towerHill(s,range,face)
-  // No. 83 was a grocer's. The literary souvenir trade belongs to a later date.
-  const alice=range(404,659,404.4,666,-1,12,6.33,'#d1ba97',3.16)
-  alice.peak(0,6.2,6.96,3.33,ash)
-  alice.sash(0,7.24,1.46,1.55)
-  alice.b(0,4.77,.36,3.26,2.49,.97,ash)
-  alice.sash(0,4.82,2.7,1.73,3,light,.83)
-  for(let d of [-1,1]){
-    alice.b(1.89*d,4.8,.28,.72,2.44,.86,ash)
-    alice.sash(1.85*d,4.81,.61,1.61,1,light,.58)
-  }
-  const red='#80372b'
-  alice.b(0,1.66,.17,6.87,3.32,.33,red)
-  alice.b(-2.31,1.39,.4,1.3,2.68,.14,oak)
-  alice.sash(-2.3,1.89,1,1.22,2,red,.42)
-  alice.sash(.84,1.54,4.44,2.09,5,red,.33)
-  alice.sign('GREENGROCER',0,3.01,.66,6.59,.5,red,light)
-  for(let i=0;i<12;i++) {
-    const u=.82+(i-5.5)*.342
-    alice.column(u,.87,.73,.13,.13,.41,['#ad7744','#af9684','#768069'][i%3])
-    alice.column(u,1.11,.73,.111,.14,.072,oak)
-  }
-  // Plot breaks follow the 25-inch plan, including Cambridge, Speedwell
-  // and Thames streets. Lower St Aldate's predates the municipal clearance.
-  // Historic England 1047154, SP 51404 05834. No. 82 shares the stack.
-  const next=range(404.4,666,405,675,-1,12,6.33,'#d1ba97',3.16)
-  for(let i of [-1,1]) {
-    next.peak(i*2.24,6.12,4.2,2.48,light)
-    next.sash(i*2.24,6.97,1.62,1.48,3,oak,.24)
-    next.sash(i*2.24,4.48,2.51,1.62,4)
-    next.sash(i*2.24,1.63,2.83,1.87,4,oak)
-    s.box(399,9.25,666+i*.58,.74,4.33,.74,brick,.785)
-  }
-  next.b(0,1.35,.22,1.32,2.71,.25,oak)
-  terrace(405,675,407,690,-1,[8,7],[8.4,9.17],true)
-  terrace(409,699,413,748,-1,[7,6,5,9,6,4,8],[8.3,6.71,7.6,6.23,8.17])
-  terrace(414,754,419,800,-1,[8,7,5,8,7,6,5],[9.45,6.26,9.17,7.5],true)
-  terrace(419,807,422,859,-1,[8,9,6,5,7,5,6,8],[8.9,7.61,10.38,7.3])
-  terrace(423,867,426,911,-1,[9,5,7,11,5,6],[7.51,8.06,6.9,9.12],true)
-  terrace(424,680,432,777,1,[9,6,8,10,5,9,5,7,6,8,5,7,12],[8.3,7.91,6.46,9.07,7.16])
-  terrace(433,782,438,834,1,[7,8,5,6,6,9,7],[8.35,7.31,7.77,9.01])
-  terrace(438,840,440,888,1,[6,5,8,11,8,10],[7.5,8.61,6.85,9.3],true)
-  // The yards on the east side stop at the mill stream. Coordinates
-  // are wall corners on the OS sheet, not extensions of the shop plots.
-  function yardRange(x,z,X,Z,d,h,n,col){
-    const f=range(x,z,X,Z,1,d,h,col,d*.27,lead)
-    for(let j=0;j<n;j++){
-      const u=((j+.5)/n-.5)*f.w
-      f.sash(u,h-1.31,1.24,1.4,3,ash)
-      if(j%3===0&&h>5.6){
-        f.b(u,1.48,.085,2.74,2.96,.15,oak)
-        for(let k=-4;k<=4;k++)f.b(u+.29*k,1.47,.19,.027,2.9,.055,stone)
-        for(const y of [.41,2.52])f.b(u,y,.22,2.7,.13,.077,iron)
-      }
-    }
-    for(const end of [-1,1]){
-      const u=end*(f.w/2+.08)
-      f.b(u,h*.51,-d*.5,.25,h*.58,d*.64,oak)
-      for(let i=-3;i<=3;i++)f.b(u+end*.15,h*.51,-d*(.5+i*.085),.076,h*.57,.044,iron)
-      f.b(u+end*.17,h*.51,-d*.5,.12,.11,d*.64,stone)
-      f.b(u+end*.18,h+.41,-d*.5,.11,.73,1.19,glass)
-    }
-  }
-  yardRange(436,687,482,681,11.5,6.32,9,stone)
-  yardRange(450,713,480,709,6.7,4.1,6,brick)
-  yardRange(444,733,502,727,3.1,3.26,11,brick)
-  yardRange(452,741,484,738,5,4.05,7,stone)
-  yardRange(436,753,497,750,3.35,3.28,10,brick)
-  yardRange(464,776,491,776,8.86,6.3,6,ash)
-  yardRange(443,791,481,791,7.1,5.74,7,brick)
-  yardRange(444,821,468,821,7.4,6.18,5,stone)
-  yardRange(458,859,483,856,11.07,6.44,6,brick)
-  yardRange(455,873,491,871,5.88,4.39,6,stone)
-  yardRange(476,904,490,881,9.2,5.22,4,brick)
-  yardRange(456,920,456,897,12,6.06,4,brick)
+  parishFront(s)
+  towerHill(s)
   for(const [z,Z,x,X] of [[703,733,510,500],[744,792,496,487],[808,876,486,497]]){
     const m=Math.round((Z-z)/2)
     for(let j=0;j<m;j++){
@@ -755,16 +623,6 @@ export function aldates(s,deck) {
       s.block(u,v,.38,2)
     }
   }
-  const old=range(426,911,427,918,-1,14,8.33,'#d5c5a5',3.07)
-  const dolphin=range(441,888,442,900,1,15,8.25,brick,3.24)
-  for(const [f,title] of [[old,'OLD ANCHOR'],[dolphin,'DOLPHIN & ANCHOR']]){
-    for(let j=-1;j<=1;j++)for(let h of [1.81,5.58])f.sash(j*f.w*.306,h,1.25,1.82)
-    f.b(0,1.33,.28,1.61,2.71,.29,oak)
-    f.sign(title,0,3.53,.45,f.w-.28,.83,iron,light)
-  }
-  const toll=range(427,918,427.6,923,-1,6.3,3.36,'#e4d7bb',1.7)
-  toll.sash(-1,1.85,1.62,1.87)
-  toll.b(1.18,1.31,.12,1.13,2.64,.24,oak)
   // 1820s three-arch masonry bridge, and the iron girder span of 1888.
   const ax=z=>432+.086*(z-900)
   function bridge(z1,z2,stoneSpan) {
