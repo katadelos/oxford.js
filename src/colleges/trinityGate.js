@@ -1,3 +1,6 @@
+import {retain} from '../core/placement.js'
+import {Color} from 'three'
+import {revolve} from '../architecture/geometry/surfaces.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {arch,face,pi,run,sides} from '../architecture/range.js'
@@ -30,16 +33,15 @@ function pier(p){
     p.box(0,y,0,w,h,w-.125,c)
   for(const [x,z] of [[-.56,.51],[.56,.51],[0,-.52]]){
     p.box(x,4.24,z,.47,.15,.47,stone)
-    p.cyl(x,4.39,z,.145,.218,.19,cap,10)
-    p.ball(x,4.599,z,.252,.184,.252,stone)
-    p.cyl(x,4.84,z,.103,.192,.31,stone,10)
-    p.cyl(x,5.015,z,.151,.15,.062,cap,10)
-    p.ball(x,5.106,z,.103,.119,.103,light)
-    p.ball(x,5.265,z,.056,.081,.056,cap)
+    revolve(p,new Color(light),[[4.303,.207],[4.351,.227],[4.39,.219],[4.425,.125],
+      [4.49,.142],[4.524,.23],[4.571,.261],[4.653,.241],[4.812,.144],[4.924,.112],
+      [4.949,.159],[5.006,.157],[5.036,.099],[5.118,.118],[5.193,.056],[5.296,.01]],
+      {x,z,steps:14,creases:[1,3,5,9,10,11,12,14],caps:true,range:420})
   }
 }
 
-function grille(p,width){
+function grille(host,width){
+  const p=retain(host,'gate-iron')
   ironwork(p,{width,height:2.86,spacing:.106,rails:[.12,.53,.77,2.71,2.84],colour:iron})
   // Mirrored rising scrolls between the crest and the outer standards.
   for(const k of sides){
@@ -59,7 +61,7 @@ function grille(p,width){
 
 export function broadGate(){
   const s=run(395.1,41.1,402.92,40.1)
-  const model=building(s,{id:'trinity/broad-gate',period:1905,width:s.w,depth:1.75,eaves:4.16,wall:stone,
+  const model=building(s,{id:'trinity/broad-gate',period:1910,width:s.w,depth:1.75,eaves:4.16,wall:stone,
     source:'POX0109377, Walter Scott V169, Oxford History Trinity College main gates. HE 1046621.',
     inferred:'Urn profiles, scroll pattern, open leaves, extent of ivy and lodge wicket.'})
   const f=model.elevation('front',s,{top:5.35})

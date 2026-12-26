@@ -213,6 +213,7 @@ HIGH = [
 ]
 NORTH = "districts/north"
 GROUPS = [
+    (r"^trinity/", [("colleges/trinity", "trinity")]),
     (r"^lincoln/", [("colleges/lincoln", "lincoln")]),
     (r"^corpus-christi/", [("colleges/corpusChristi", "corpusChristi")]),
     (r"^new-college/", [("colleges/newCollege", "newCollege", "ground")]),

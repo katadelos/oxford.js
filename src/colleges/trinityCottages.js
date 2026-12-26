@@ -17,7 +17,7 @@ function point(x,d=0){
   return [407.46+(32.2*x-4.1*d)/width,39.53-(4.1*x+32.2*d)/width]
 }
 function range(id,from,to,depth,wall,eaves,rise,gableEnds){
-  return streetRange({id:'trinity/'+id,from,to,depth,eaves,wall,gableEnds,roof:{cover,rise},period:1905,
+  return streetRange({id:'trinity/'+id,from,to,depth,eaves,wall,gableEnds,roof:{cover,rise},period:1910,
     source:'Oxford History 55–58 Broad Street, Walter Scott V169 and east view of rear wing. Oxford City Council POX0600045 (1949). OS 25-inch.',
     inferred:'Divisions, finishes, quad windows and stacks. Heights scaled from photographs, checked against modern EA 1 m surface.'})
 }
