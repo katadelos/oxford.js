@@ -1,5 +1,8 @@
+import {Color} from 'three'
+import {building} from '../architecture/building.js'
+import {sweep} from '../architecture/geometry/surfaces.js'
 import {placed} from '../core/placement.js'
-import {masonry} from '../architecture/materials.js'
+import {masonry,material} from '../architecture/materials.js'
 import {churchGlass} from '../districts/radcliffe/maryGlass.js'
 
 // E H New's 1906 frontispiece to White, Merton College, Oxford, shows
@@ -33,6 +36,55 @@ function ring(b,x,y,r,t,c,z=.275,n=12){
   mould(b,pts,z,t,c)
 }
 
+// POX0064475, c.1900–10, square on the east end. The seven
+// mullions' bays rise into a second tier on either side of the wheel.
+// Work the chamfer continuously round each petal, including the foot.
+function eastLight(b,x,y,w,h,edge){
+  const pale=new Color('#c8b599'),gold=new Color('#a18b6d')
+  function bar(path,r=.052,z=.235,c=pale){
+    sweep(b,c,path.map(([u,v])=>[u,v,0]),[[-r,.104],[-r,z-.04],[-r*.52,z],[r*.52,z],[r,z-.04],[r,.104]],
+      {up:[0,0,1],range:620})
+  }
+  const step=w/7,spring=y+4.25,mid=y+8.36
+  bar(edge,.135,.317,gold)
+  bar([[x-w/2-.22,y],...head(x,y+h-.65*w,w+.44,.65*w+.25,18),[x+w/2+.22,y]],.091,.382)
+  for(let i=-3;i<=3;i++){
+    const u=x+i*step
+    if(i>-3)bar([[u-step/2,y],[u-step/2,spring]],.074,.276)
+    bar(head(u,spring,step,1.31,7),.067,.264)
+    bar(head(u,spring,step*.83,.75,5),.04,.208,gold)
+    for(const k of D)bar(head(u+k*.201,spring,.403,.464,4),.028,.181)
+    if(i<3){
+      const v=u+step/2,rise=Math.abs(i+.5)>1?2.41:2.09
+      bar(head(v,spring+.34,step*.961,rise,7),.059,.26)
+      bar(head(v,spring+.34,step*.84,rise*.678,6),.036,.212,gold)
+    }
+  }
+  for(const k of D){
+    bar(head(x+k*2.48,spring+1.58,1.63,2.88,12),.071,.286)
+    bar(head(x+k*2.48,spring+1.58,1.42,2.39,10),.036,.22,gold)
+  }
+  const polar=(a,r)=>[x+r*Math.cos(a),mid+r*Math.sin(a)]
+  const circle=r=>Array.from({length:49},(_,i)=>polar(i*pi/24,r))
+  bar(circle(1.884),.082,.288)
+  bar(circle(1.754),.044,.23,gold)
+  bar(circle(.484),.064,.295)
+  for(let i=0;i<12;i++){
+    const a=i*pi/6
+    const petal=[polar(a-.217,.49),polar(a-.21,1.06)]
+    for(let j=0;j<=12;j++){
+      const t=j*pi/12
+      const r=1.322+.389*Math.sin(t),u=-.335*Math.cos(t)
+      petal.push(polar(a+Math.atan2(u,r),Math.hypot(r,u)))
+    }
+    petal.push(polar(a+.21,1.06),polar(a+.217,.49))
+    bar(petal,.046,.251)
+    bar([polar(a-.217,.49),polar(a,.71),polar(a+.217,.49)],.033,.229,gold)
+  }
+  for(let i=0;i<7;i++)b.box(x,y+.58+i*.577,.134,w,.037,.038,iron)
+  for(let j=0;j<3;j++)b.box(x,y-.123-j*.132,.13+j*.066,w+.49+j*.09,.153,.49,light,0,0,.24)
+}
+
 export function mertonChapel(s){
   const stained=churchGlass(),p=s.level(679.65,419.65)
   function window(b,x,y,w,h,n,kind,axis){
@@ -48,10 +100,11 @@ export function mertonChapel(s){
     }else{
       const f={point:(u,v)=>axis.point(...b.point(u,v+.059))}
       stained.add(f,edge,x,y,w,h,kind)
+      if(rose)return eastLight(b,x,y,w,h,edge)
       for(let v=y+.62;v<top;v+=.64)b.box(x,v,.137,w,.044,.056,iron)
     }
     mould(b,edge,.142,.32,dark)
-    mould(b,edge,.257,.135,rose?honey:light)
+    mould(b,edge,.257,.135,light)
     mould(b,head(x,top,w+.43,rise+.245),.178,.152,light)
     b.box(x,y-.072,.17,w+.62,.19,.47,light)
     const spring=top-step*.49
@@ -61,28 +114,9 @@ export function mertonChapel(s){
       mould(b,head(u,spring,step,step*.97,5),.239,.106,light)
       mould(b,head(u,spring,step*.85,step*.63,4),.266,.061,honey)
     }
-    if(rose){
-      const mid=top+1.67
-      ring(b,x,mid,1.82,.141,honey,.282,24)
-      ring(b,x,mid,.49,.129,light)
-      for(let i=0;i<12;i++){
-        const a=i*pi/6
-        ring(b,x+1.35*Math.cos(a),mid+1.35*Math.sin(a),.36,.096,light,.26,8)
-        b.beam(x+.44*Math.cos(a),mid+.44*Math.sin(a),.258,x+Math.cos(a),mid+Math.sin(a),.258,.095,honey)
-      }
-      for(let j=-3;j<=3;j++){
-        const u=x+j*step
-        for(const k of D)b.beam(u,spring+step*.47,.29,u+k*step*.46,spring-.049,.29,.069,honey)
-      }
-      for(const k of D){
-        for(const [u,v,r] of [[2.03,.79,.35],[2.66,.37,.24],[1.48,-.11,.24]])ring(b,x+k*u,top+v,r,.09,light)
-        b.beam(x+k*.21,top+3.44,.266,x+k*1.63,top+2.89,.266,.12,honey)
-      }
-    }else{
-      const r=w*.137
-      ring(b,x,top+rise*.47,r,.108,light)
-      for(const k of D)b.beam(x+k*w*.32,top,.264,x+k*r,top+rise*.46,.264,.107,light)
-    }
+    const r=w*.137
+    ring(b,x,top+rise*.47,r,.108,light)
+    for(const k of D)b.beam(x+k*w*.32,top,.264,x+k*r,top+rise*.46,.264,.107,light)
   }
   function pier(b,x,h,d){
     for(let i=0;i<3;i++){
@@ -125,7 +159,12 @@ export function mertonChapel(s){
       if(j<6)pier(side,(j-2.5)*step,11.66,1.18)
     }
   }
-  const east=face(choir,length/2,0,R)
+  const end=face(choir,length/2,0,R)
+  const model=building(end,{id:'merton/chapel',period:1903,width:10.6,depth:length,eaves:12.23,
+    source:'POX0064475, E H New 1906, OS 25-inch plate',wall:material('rubble',stone),
+    roof:{rise:5.79,cover:material('lead',lead)},inferred:'Tracery profiles and stained glass colours.'})
+  const east=model.elevation('front',end,{top:18.02})
+  east.part('wheel',{kind:'tracery',x:0,y:11.47,width:3.96,height:3.96})
   for(const y of [.52,1.08,2.76])east.box(0,y,.055,10.6,.171,.463,light)
   window(east,0,3.11,7.45,11.37,7,'east',choir)
   apex(east,12.23,10.6,5.79)
@@ -133,7 +172,10 @@ export function mertonChapel(s){
     pier(east,k*4.76,12.29,1.76)
     east.gable(k*4.76,1.19,1.74,.47,1.03,1.12,stone,R)
     for(const j of D)east.beam(k*4.76,2.27,1.97,k*4.76+j*.62,1.17,1.97,.109,dark)
-    east.gable(k*4.76,8.72,1.13,.44,1.54,.88,stone,R)
+    // The small upper gable returns into the shaft above its second setback.
+    east.box(k*4.76,8.352,.818,.89,.741,1.05,stone)
+    east.box(k*4.76,8.671,.83,1.04,.152,1.17,light)
+    east.gable(k*4.76,8.72,.818,1.054,1.54,.88,stone,R)
     for(const j of D)east.beam(k*4.76,10.21,1.37,k*4.76+j*.49,8.71,1.37,.123,honey)
     east.beam(0,16.62,.165,k*1.04,15.06,.165,.16,honey)
   }
@@ -196,8 +238,5 @@ export function mertonChapel(s){
     }
     for(let j=-4;j<=4;j++)b.box(j*1.13,30.45,.043,.59,.56,.412,light)
   }
-  tower.cyl(5.94,7.15,6.32,1.51,1.57,16.39,stone,8)
-  tower.cyl(5.94,15.49,6.32,.09,1.76,2.51,lead,8)
-  tower.cyl(5.94,16.96,6.32,.05,.09,.69,iron,6)
   p.add(stained.mesh())
 }
