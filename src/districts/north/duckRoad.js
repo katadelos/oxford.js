@@ -4,9 +4,10 @@ import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture,lawn,clay} from '../../landscape/cover.js'
 import {cow} from '../../activity/cattle.js'
-import {run,sides,brick,trim,iron} from '../../architecture/range.js'
+import {run,sides,brick,trim,iron,gradedSill} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
-import {barn} from './ducklington.js'
+import {villageRange,cartShed,light,stack,store} from './duckRanges.js'
+import {dryWall} from './duckWalls.js'
 
 // SP3408, BM 276.9 ft at the road bridge. Infer crown below parapet,
 // taper approach banks into the EA surface beyond the mapped hachures.
@@ -50,6 +51,13 @@ function crossing(){
   }
   for(const k of sides){
     f.box(0,top-f.height-.39,k*3.77,13.9,.69,.26,iron)
+    for(const y of [-.694,-.138])f.box(0,top-f.height+y,k*3.77,13.92,.087,.36,iron)
+    for(let i=-5;i<=5;i++)f.box(i*1.26,top-f.height-.41,k*3.91,.082,.57,.094,iron)
+    for(const j of sides){
+      const h=crown(k*12.84)-f.height
+      f.box(k*12.84,h+.36,j*3.72,.66,1.47,.655,brick)
+      f.box(k*12.84,h+1.19,j*3.72,.738,.183,.724,trim)
+    }
     f.box(k*7.91,top-f.height-3.55,0,2.43,6.47,7.79,brick)
     f.box(k*7.88,top-f.height-.72,0,2.71,.27,8,trim)
     f.obstacle(0,3.76*k,146,.28)
@@ -88,17 +96,64 @@ function stooks(a,b){
     f.box(.28*j,.86,k*.18,.275,.056,.28,'#8b693a')
   }
 }
+// SP3408. The two hatches at the north gate of 265 describe a
+// narrow return at the road end of the deeper range. No surviving
+// elevations identified. Infer a dwelling with the workroom towards
+// the meadow and a barn on 271a, clear of the orchard gate.
+export function roadCloses(){
+  const details={source:'OS 25-inch SP3408 parcels 265–267, 271a and 55',
+    inferred:'Occupancy, heights and end bays, outbuildings, stack and yard access'}
+  const f=villageRange('road-close',[-16248,-3078,-16236,-3081],7.73,4.59,2.72,'#7c7164',
+    {...details,gableEnds:[1]})
+  const entry=1.65
+  f.front.door({id:'entry',x:entry,width:.94,height:2.01,paint:'#4b5345',sill:gradedSill(f,entry,.94)})
+  for(const x of [-3.87,-.77,4.12]){
+    light(f.front,'upper-'+x,x,3.61,1.09,1.18,true)
+    if(x!==-.77)light(f.front,'lower-'+x,x,1.51,1.26,1.29,true)
+  }
+  f.back.door({id:'yard',x:3.84,width:1.31,height:2.12,kind:'boarded',paint:'#57412e',sill:gradedSill(f.back,3.84,1.31)})
+  light(f.back,'stair',.38,2.72,.774,1.46,false,1)
+  light(f.back,'work',1.88,1.43,1.38,1.09)
+  light(f.gables[1],'attic',-.66,5.16,.782,.92)
+  for(const k of sides)stack(f,k*5.54,7.31,-3.86)
+  const right=f.w/2
+  const el=villageRange('road-close-return',[...f.point(right,-7.73),...f.point(right,-14.75)],
+    4.06,2.83,1.61,'#814e37',details)
+  el.front.door({id:'stall',x:1.63,width:1.68,height:2.18,sill:gradedSill(el,1.63,1.68),kind:'boarded',paired:true})
+  light(el.front,'yard',-1.47,1.61,1.23,.91)
+  light(el.back,'vent',1.4,1.86,.7,.61,false,1)
+  // SP3408. The Witney Park hedge closes this forecourt on the
+  // south. Set the wicket in the return to the road, inside the tip.
+  dryWall([f.point(-right,0),f.point(-right,5.26)],.76)
+  dryWall([f.point(right,0),f.point(right,.671)],.76)
+  dryWall([f.point(right,2.39),f.point(right,3.18)],.76)
+  path([f.point(entry,.11),f.point(entry,1.53),f.point(right,1.53),[-16230,-3080]],1.15)
+  cartShed('close-cart',[-16196,-2954,-16187,-2956],4.04,2.71,details.source)
+  store('dike-hut',[-15992,-2921,-15988,-2925],4.53)
+  cartShed('moors-shelter',[-15969,-2546,-15961,-2551],3.76,2.75,details.source)
+  const barn=villageRange('road-orchard',[-16051,-2693,-16034,-2702],5.12,3.46,2.22,'#777163',
+    {...details,gableEnds:[-1,1]})
+  for(const [face,x] of [[barn.front,-1.22],[barn.back,1.22]]){
+    const sill=gradedSill(face,x,2.82)
+    face.door({id:'cart',x,width:2.82,height:2.99-sill,sill,kind:'boarded',paired:true})
+    face.box(x,3.087,.043,3.24,.226,.238,'#57412e')
+    face.box(x,sill-.183,.14,3.03,.366,.49,'#a19983')
+    for(const u of [-6.51,6.51])light(face,'air-'+u,u,2.22,.53,.721,false,1)
+  }
+  for(const k of sides){
+    const g=barn.gables[k]
+    g.door({id:'loft',x:0,width:1.23,sill:2.87,height:1.24,kind:'boarded',paired:true})
+    g.box(0,4.22,.031,1.59,.176,.211,'#5f4432')
+  }
+  parcel([barn.point(-10,.08),barn.point(9,.08),barn.point(8,6),barn.point(-11,4.7)],gravel)
+}
+
 export function duckRoad(g){
   crossing()
   orchard(g,[[-16009,-3118],[-15933,-3092],[-15944,-3013],[-15907,-3006],[-15892,-2954],[-15925,-2920],[-15973,-2979]],15.2)
   orchard(g,[[-15877,-3045],[-15846,-3048],[-15836,-3007],[-15882,-2965]],13.6)
   orchard(g,[[-16026,-2668],[-15997,-2688],[-15926,-2601],[-15981,-2559]],13)
   orchard(g,[[-15992,-2075],[-15865,-2056],[-15870,-2002],[-15920,-1994]],14)
-  barn([-16248,-3078,-16236,-3081],7.73,3.81,2.22)
-  barn([-16196,-2954,-16187,-2956],4.04)
-  barn([-15992,-2921,-15988,-2925],4.53)
-  barn([-15969,-2546,-15961,-2551],3.76)
-  barn([-16051,-2693,-16034,-2702],5.12,3.23,1.96)
   // Arable strips and enclosed pasture either side of the GWR.
   const corn={colour:'#b4a363',height:.48},hay={colour:'#a2a456',height:.33}
   parcel([[-16210,-2948],[-16043,-3000],[-16009,-2915],[-16153,-2808],[-16205,-2878]],corn)
@@ -138,7 +193,9 @@ export function duckRoad(g){
     [[-15752,-2365],[-15741,-2276],[-15753,-2229],[-15752,-2192],[-15729,-2150]],
     [[-15748,-2229],[-15624,-2252],[-15586,-2262]],
     [[-16011,-3123],[-15918,-3100]],[[-16010,-3116],[-15981,-3014],[-15960,-2959],[-15927,-2914]],
-    [[-15922,-2922],[-15891,-2951]],[[-15882,-2959],[-15837,-3001],[-15855,-3052],[-15879,-3054]],
+    // The path from the Crofts cuts the orchard corner. Infer a
+    // second gap through the hedge on its approach to the allotments.
+    [[-15922,-2922],[-15891,-2951]],[[-15878,-2962.74],[-15837,-3001],[-15855,-3052],[-15879,-3054]],
     [[-16216,-2962],[-16179,-2972],[-16188,-3088],[-16168,-3180],[-16093,-3186]],
     [[-16167,-3096],[-16070,-3094]],[[-16132,-2767],[-15960,-2870]],
     [[-16222,-2130],[-16121,-2090],[-16004,-2071]]

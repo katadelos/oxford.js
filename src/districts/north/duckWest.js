@@ -1,8 +1,9 @@
-import {barn} from './ducklington.js'
-import {store} from './duckRanges.js'
+import {store,villageRange} from './duckRanges.js'
 import {dryWall as boundary} from './duckWalls.js'
 import {villageHedge} from './duckHedges.js'
-import {run,face} from '../../architecture/range.js'
+import {run,face,gradedSill,brickHead,pitch,pi} from '../../architecture/range.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture,gravel,clay} from '../../landscape/cover.js'
 
@@ -41,23 +42,99 @@ function bank(points,h=1.22){
   villageHedge(points,h,.79)
 }
 
+// SP3408. Separate small enclosures open to the turnpike. The
+// south-west corner of 214 is an elbow, not a second roof. The marks
+// across the walls are braces. Positions of the openings are inferred.
+function pitRoad(){
+  const timber='#62513b',iron='#383833'
+  const lodge=villageRange('moors-store',[-15819.76,-1962.64,-15814.11,-1965.38],
+    3.27,2.54,1.33,'#795e49',{gableEnds:[-1],source:'OS SP3408 214, corner by GP.',
+      inferred:'Store use, paired doors, slit in blind road end, roof pitch and materials.'})
+  const sill=gradedSill(lodge,-.662,2.252)
+  lodge.front.door({id:'cart',x:-.662,sill,width:2.252,height:2.1,paint:timber,kind:'boarded',paired:true})
+  lodge.box(-.662,sill+2.208,.047,2.766,.192,.196,timber)
+  for(const k of [-1,1]){
+    for(const y of [.433,1.763])lodge.box(-.662+k*.653,sill+y,.021,.916,.061,.056,iron)
+    lodge.front.opening({id:'vent-'+k,x:1.853+k*.311,y:1.65,width:.192,height:.673,kind:'fixed',lights:1,rows:1})
+  }
+  lodge.gables[-1].opening({id:'air',x:0,y:2.901,width:.213,height:.54,kind:'fixed',lights:1,rows:1})
+  const p=(x,z)=>lodge.point(x,z)
+  boundary([p(-3.146,0),p(-3.146,1.264)],.89)
+  boundary([p(-3.146,4.57),p(-3.146,19.65),p(7.09,19.65),p(7.09,-3.27),p(3.146,-3.27)],.89)
+  boundary([p(-3.146,5.51),p(3.72,5.51)],.79)
+  path([[-15830,-1955.4],p(-5.24,2.828),p(-1.03,2.766),p(-.662,.17)],2.15,gravel)
+
+  const byre=villageRange('gravel-byre',[-15791.53,-1899.04,-15784.60,-1903.31],
+    3.71,2.57,1.56,'#777163',{gableEnds:[-1],source:'OS SP3408 213, opposite gravel pit.',
+      inferred:'Stock entry, boarded loft, window and rear ventilation. Red brick repairs inferred.'})
+  byre.front.door({id:'yard',x:-1.979,width:1.537,sill:gradedSill(byre,-1.979,1.537),
+    height:1.995,kind:'boarded',paint:timber,paired:true})
+  brickHead(byre,-1.979,2.11,1.54)
+  byre.front.opening({id:'high',x:1.66,y:1.701,width:1.139,height:.762,kind:'fixed',lights:3,rows:2})
+  brickHead(byre,1.66,2.085,1.14)
+  byre.gables[-1].door({id:'loft',x:0,sill:2.396,width:.866,height:1.028,kind:'boarded',paint:timber})
+  for(const x of [-2.84,-1.96,2.35])byre.back.opening({id:'vent-'+x,x,y:1.737,
+    width:.242,height:.53,kind:'fixed',lights:1,rows:1})
+  boundary([[-15788.11,-1901.15],[-15779.64,-1884.17],[-15789.35,-1878.63]],.81)
+  path([[-15799,-1893],[-15792,-1893.7],byre.point(-1.979,4.31),byre.point(-1.979,.34)],2.016,gravel)
+
+  pitShelter()
+}
+
+// Isolated square hatch clear of the 268 boundary. Set the wider
+// open bay towards the pit and the lock-up to the road end. Only the
+// footprint survives on the plan. Shelter, bin and uses inferred.
+function pitShelter(){
+  const f=run(-15676,-1692,-15671,-1695)
+  const h=2.68,d=4.49,edge=f.w/2,post=.599,timber='#6b533c'
+  const rubble=material('rubble','#b9aa91'),plank=material('wood','#715944')
+  const model=building(f,{id:'ducklington/sand-pit-shelter',period:1913,
+    width:f.w,depth:d,eaves:h,wall:rubble,roof:{rise:1.774,cover:'#6b706d'},
+    source:'OS SP3408 plot 268, sand pit.',inferred:'Open front, lock-up, timber bin, materials.'})
+  f.footprint(0,-d/2,f.w,d)
+  const rear=model.elevation('rear',face(f,0,-d,pi),{base:-.71,skin:true})
+  rear.opening({id:'air',x:-1.63,y:2.039,width:.63,height:.425,kind:'fixed',lights:2,rows:1})
+  f.box(0,.985,-d+.213,f.w,h+.71,.125,rubble)
+  f.obstacle(0,-d+.14,f.w,.28)
+  for(const k of [-1,1]){
+    f.box(k*(edge-.143),.985,-d/2,.286,h+.71,d,rubble)
+    f.obstacle(k*(edge-.143),-d/2,.286,d)
+  }
+  const width=edge-post-.286
+  const end=model.elevation('lock-up',face(f,post+width/2,-.19),{base:-.23,skin:true,width,wall:plank})
+  end.door({id:'store',x:.083,width:1.038,height:1.976,sill:gradedSill(end,.083,1.038),paint:'#493928',kind:'boarded'})
+  f.box(post+width/2,.985,-d/2-.07,width,h+.71,d-.545,plank)
+  f.obstacle(post+width/2,-d/2,width,d)
+  f.box(post,h/2,-.184,.178,h,.184,timber)
+  f.box(post,.095,-.184,.319,.691,.318,'#c7b497')
+  f.obstacle(post,-.184,.319,.318)
+  f.box(0,h-.118,-.158,f.w,.241,.211,timber)
+  f.beam(post,1.753,-.158,post-.923,h-.101,-.158,.154,timber)
+  f.beam(-edge+.101,1.942,-.158,-edge+.91,h-.101,-.158,.141,timber)
+  pitch(f,0,h,-d/2,f.w,d,1.774,'#6b706d',rubble)
+  for(const k of [-1,1])f.box(-1.002+k*1.11,.344,-3.25,.134,1.243,1.706,timber)
+  for(let i=0;i<4;i++)f.box(-1.002,.099+.183*i,-2.41,2.263,.175,.13,'#846041')
+  f.box(-1.002,.211,-3.18,2.207,.879,1.414,'#a38b5f')
+  f.obstacle(-1.002,-3.25,2.364,1.71)
+}
+
 export function duckWest(g){
   westernFields(g)
+  pitRoad()
   // SP3408. EA DTM and DSM checked against the OS cottage courts.
   // Small hatched returns are interpreted as stores and washhouses.
-  barn([-15819,-1963,-15813,-1966],3.3,2.54,1.33)
-  barn([-15791,-1900,-15785,-1904],3.71,2.57,1.56,'#777163')
-  barn([-15676,-1692,-15671,-1695],4.49)
   store('lane-washhouse',[-15709,-1615,-15705,-1618],2.52,2.12,1.05)
   store('lane-outbuilding',[-15664,-1566,-15659,-1561],3.36,2.42,1.43,'#746957')
   parcel([[-15734,-1624],[-15695,-1654],[-15674,-1619],[-15709,-1596]],lawn)
   parcel([[-15695,-1592],[-15674,-1612],[-15655,-1581],[-15674,-1565]],pasture)
   boundary([[-15733,-1620],[-15711,-1598],[-15695,-1582]],.88)
-  boundary([[-15716,-1604],[-15705,-1613]],.77)
+  boundary([[-15716,-1604],[-15712.31,-1606.88]],.77)
+  boundary([[-15709.44,-1609.31],[-15705,-1613]],.77)
   bank([[-15735,-1628],[-15710,-1649],[-15699,-1656]],1.05)
   bank([[-15677,-1562],[-15648,-1539],[-15622,-1521]])
-  for(const p of [[-15722,-1627,-.66],[-15701,-1629,-.66],[-15694,-1598,.71],
-    [-15669,-1574,.71],[-15473,-1424,.37],[-15441,-1409,.39],[-15382,-1382,.4]])well(...p)
+  for(const p of [[-15722,-1626.1,-.66],[-15699,-1624.65,-.66],[-15694,-1605.1,.71],
+    [-15668,-1571,.71],[-15473,-1424,.37],[-15441,-1409,.39],[-15382,-1382,.4],
+    [-15336.33,-1312,.4],[-15337.2,-1275.8,.4]])well(...p)
 
   // Gardens divided by the two lanes through the chapel plots.
   store('chapel-north',[-15448,-1471,-15439,-1467],4.3,2.32,1.57)
@@ -86,13 +163,13 @@ export function duckWest(g){
   parcel([[-15716,-1748],[-15545,-1878],[-15502,-1834],[-15684,-1668]],lawn)
   for(const line of [
     [[-15836,-1959],[-15814,-1910],[-15796,-1871],[-15757,-1793]],
-    [[-15752,-1784],[-15731,-1739]],[[-15719,-1714],[-15695,-1664]],
+    [[-15752,-1784],[-15731,-1739]],[[-15712.5,-1714],[-15689.1,-1664]],
     [[-15811,-1882],[-15784,-1821],[-15756,-1762]],
     [[-15740,-1729],[-15702,-1649]],
     [[-15773,-1908],[-15673,-1974],[-15613,-2011]],
     [[-15748,-1826],[-15629,-1917],[-15519,-1997]],
     [[-15706,-1761],[-15605,-1839]],[[-15597,-1841],[-15549,-1877]],
-    [[-15682,-1663],[-15569,-1755]],[[-15554,-1768],[-15490,-1821]],
+    [[-15682,-1663],[-15574.8,-1750.28]],[[-15554,-1768],[-15490,-1821]],
     [[-15677,-1642],[-15653,-1593],[-15641,-1574]],
     [[-15632,-1577],[-15575,-1616]],[[-15561,-1626],[-15519,-1656]],
     [[-15635,-1569],[-15582,-1516]],
@@ -100,7 +177,6 @@ export function duckWest(g){
     [[-15598,-1459],[-15615,-1420]],[[-15619,-1411],[-15642,-1346],[-15664,-1297]],
     [[-15612,-1454],[-15623,-1432]]
   ])bank(line)
-  path([[-15832,-1960],[-15823,-1960],[-15817,-1964]],2.4,gravel)
   for(const p of [[-15839,-1948,8],[-15823,-1925,6],[-15776,-1851,9],[-15762,-1838,7],
     [-15756,-1828,6],[-15726,-1718,7],[-15699,-1661,9],[-15717,-1611,5],
     [-15663,-1618,8],[-15651,-1591,6],[-15635,-1583,9],[-15626,-1589,5],
@@ -161,7 +237,7 @@ function westernFields(g){
     [[-15983,-1436],[-15705,-1262]],
     [[-15739,-1199],[-15818,-1069],[-15936,-940],[-15989,-899]],
     [[-15317,-1187],[-15457,-981],[-15455,-976],[-15323,-883]],
-    [[-15461,-973],[-15495,-929],[-15648,-737],[-15490,-675]],
+    [[-15461,-973],[-15495,-929],[-15648,-737],[-15493.9,-676.53]],
     [[-15648,-737],[-15693,-758],[-15716,-764],[-15780,-805]],
     [[-15471,-670],[-15477,-596],[-15482,-553]],
     [[-15484,-669],[-15490,-598],[-15494,-553]],
@@ -173,6 +249,6 @@ function westernFields(g){
     [-15596,-1460,8],[-15639,-1357,7],[-15668,-1308,8],[-15719,-1223,10],
     [-15743,-1198,8],[-15778,-1208,6],[-15807,-1197,8],[-15874,-1205,9],
     [-15943,-1207,8],[-15456,-976,9],[-15373,-921,7],[-15321,-886,7],
-    [-15481,-699,6],[-15488,-683,7],[-15469,-674,7],[-15491,-675,7],
+    [-15481,-699,6],[-15488,-683,7],[-15469,-674,7],[-15495,-677,7],
     [-15614,-896,7],[-15621,-892,8],[-15624,-886,6]])tree(g,...p)
 }

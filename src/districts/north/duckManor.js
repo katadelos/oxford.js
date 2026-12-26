@@ -1,10 +1,20 @@
 import {dryWall} from './duckWalls.js'
-import {run,face,pi,pitch,sides} from '../../architecture/range.js'
-import {projection} from '../../architecture/stoneRange.js'
+import {Color} from 'three'
+import {run,face,pi,pitch,sides,gradedSill} from '../../architecture/range.js'
+import {building} from '../../architecture/building.js'
+import {projection,streetRange} from '../../architecture/stoneRange.js'
+import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
+import {archPath,section} from '../../architecture/profiles.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {perimeter} from '../../architecture/geometry/perimeter.js'
+import {retain} from '../../core/placement.js'
 import {hoodMould} from '../../architecture/hood.js'
+import {historicDoor} from '../../architecture/craft/historicDoor.js'
+import {column} from '../../architecture/classical/orders.js'
 import {material} from '../../architecture/materials.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
+import {ivy} from '../../landscape/shoots.js'
 import {villageRange,stack,light} from './duckRanges.js'
 import {villageHedge as quickset} from './duckHedges.js'
 import {beds,shrub} from './ducklington.js'
@@ -14,70 +24,129 @@ const ivory='#e7dcc5',oak='#56402c',iron='#373633',green='#354e41'
 const paint=material('paint',ivory),wall=material('rubble',stone)
 
 function triplet(f,id,x,y,doors=false){
-  if(doors)f.door({id,x,width:1.34,height:2.26,paired:true,paint:ivory,kind:'glazed'})
-  else light(f,id,x,y,1.21,1.72,true,3)
-  for(const k of sides)light(f,id+'-side'+k,x+k*1.069,y,.556,1.72,true,1)
+  const width=doors?1.19:1.08,side=.382,height=1.76,head=y+height/2
+  if(doors){
+    const sill=gradedSill(f,x,width)
+    f.door({id,x,width,height:head-sill,sill,paired:true,paint:ivory,kind:'glazed'})
+  }else f.opening({id,kind:'sash',x,y,width,height,lights:3,rows:4,trim:paint})
+  for(const k of sides)f.opening({id:id+'-side'+k,kind:'sash',x:x+k*((width+side)/2+.10),
+    y,width:side,height,lights:1,rows:4,trim:paint})
+  f.box(x,head+.091,.031,width+2*side+.54,.177,.149,oak)
 }
 
-function dormer(f,x){
-  const d=face(f,x,-.41)
-  const front=projection(f.model,'dormer-'+x,d,{width:1.55,depth:1.33,base:6.32,top:7.79,wall})
-  pitch(face(d,0,-.665,pi/2),0,7.79,0,1.33,1.55,.79,slab,stone)
-  light(front,'attic',0,7.06,.98,1.04)
-  for(const j of sides)d.beam(0,8.6,.054,.83*j,7.76,.054,.107,ivory)
+function sixPane(f,id,x,y){
+  f.opening({id,x,y,width:1.131,height:1.591,kind:'sash',lights:3,rows:2,trim:paint})
+  f.box(x,y+.89,.03,1.447,.174,.137,oak)
 }
 
-// SP3507 dotted carriage loop and west corner. POX0121042 and
-// POX0121043 (1937, west) fix the porch side relative to the dormers.
-// POX0191370 shows the French doors below the right dormer. NHLE
-// 1052426 distinguishes them from the later central replacement light.
-export function rectory(){
-  const details={source:'OS SP3507, NHLE 1052426, POX0121042, POX0121043 and POX0191370',
-    inferred:'Interior roof valleys, rear bay and stable divisions, original left sash',gableEnds:[1]}
-  const f=villageRange('rectory',[-15092.3,-978.99,-15104.66,-971.38],5.35,6.06,2.84,slab,details)
-  const X=f.w/2
-  for(const k of sides){
-    const x=k*3.52
-    triplet(f.front,'upper-'+k,x,4.73)
-    triplet(f.front,'garden-'+k,x,1.555,k>0)
-    dormer(f,x)
+// POX0121042 (1910-20), POX0121043 (1937, west) and Simms POX0191370:
+// one gable over the garden wing, then a single long eaves line over
+// the porch and stair. The triple depth of NHLE 1052426 is in plan.
+// Share one face across the two later ranges, and hip the roof over it.
+function rectoryHouse(details){
+  const f=run(-15092.3,-978.99,-15104.66,-971.38),width=f.w,X=width/2
+  const spec={...details,wall,period:1913,width,base:-1.42}
+  const dormers=[-3.52,3.52]
+  const {model,front}=streetRange({...spec,id:'ducklington/rectory',depth:5.35,eaves:6.06,
+    roof:{rise:2.84,cover:slab},gableEnds:[-1,1]},f,()=>{
+      const openings=[]
+      for(const [x,z,y] of [[0,-2.675,8.9],[1.64,-9.675,8.653]]){
+        openings.push({plan:roofFootprint({x,z,width:.981,depth:.754}),apron:.099})
+        stack(f,x,y,z,true)
+      }
+      const wings=[{width:width+.18,depth:5.54,y:6.06,z:-2.675,rise:2.84},
+        {width:width+.24,depth:8.884,y:6.04,z:-9.675,rise:2.613,hip:[2.78,2.89]}]
+      for(const x of dormers)wings.push({x,y:7.769,z:-1.341,width:2.101,
+        depth:1.783,rise:.663,hip:[.722,0],yaw:pi/2})
+      roofPlanes(f,{wings,openings,colour:slab,thickness:.112})
+    })
+  for(const x of dormers){
+    const k=Math.sign(x)
+    triplet(front,'upper-'+k,x,4.73)
+    triplet(front,'garden-'+k,x,1.555,k>0)
+    const d=face(f,x,-.41)
+    const attic=projection(model,'dormer-'+x,d,{width:1.55,depth:1.33,base:6.32,top:7.79,wall})
+    light(attic,'attic',0,7.06,.98,1.04)
+    d.box(0,7.748,.054,1.746,.115,.155,honey)
   }
+  // Simms shows the French doors below the right dormer, with no
+  // sign of the C20 insertion in the central blocked lobby doorway.
   f.box(0,2.45,.054,1.59,.186,.172,oak)
-  stack(f,0,8.9,-2.67,true)
-  const offset=z=>[...f.point(-X,z),...f.point(X,z)]
-  villageRange('rectory-middle',offset(-5.35),3.26,6.02,1.54,slab,details)
-  const rear=villageRange('rectory-rear',offset(-8.61),5.39,5.98,2.44,slab,details)
-  stack(rear,-1.18,8.42,-2.69,true)
-  for(const x of [-4.73,0,4.73]){
-    light(rear.back,'upper-'+x,x,4.58,1.14,1.63,true)
-    if(x<0)triplet(rear.back,'garden',x,1.55)
-    if(x===0)light(rear.back,'centre',0,1.55,1.14,1.63,true)
+  ivy(front,[[-5.83,3.14,.031,1.03,2.54],[-2.29,2.96,.038,.94,2.59],
+    [-.27,3.12,.045,1.97,2.65],[1.81,3.2,.035,.62,2.59],[5.77,3.25,.066,.82,2.76],
+    [-3.46,3.064,.062,2.85,.404],[3.49,3.121,.05,2.69,.431]])
+  let middle,rear
+  for(const [name,z,depth] of [['rectory-middle',-5.35,3.26],['rectory-rear',-8.61,5.39]]){
+    const g=face(f,0,z),end=name==='rectory-rear',d=end?depth-.16:depth
+    const m=building(g,{...spec,id:'ducklington/'+name,depth,eaves:6.04})
+    g.box(-.08,2.31,-d/2,width-.16,7.46,d,wall)
+    g.block(0,-depth/2,width,depth)
+    if(end)rear=m
+    else middle=m
   }
-  rear.back.bay({id:'stone-bay',x:4.73,y:1.58,width:3.16,frontWidth:2.32,
+  const back=rear.elevation('rear',face(f,0,-14,pi),{skin:true})
+  const side=rear.elevation('right-gable',face(f,X,-9.595,pi/2),{width:8.49,skin:true})
+  const belt=perimeter([side,back],{closed:false})
+  belt.moulding({y:5.86,colour:iron,profile:[[-.01,0],[.1,-.03],[.172,.03],[.172,.104],[0,.104]]})
+  belt.moulding({y:.11,colour:wall,profile:[[-.01,-.26],[.06,-.26],[.06,.146],[-.01,.179]]})
+  for(const x of [-4.73,0,4.73]){
+    sixPane(back,'upper-'+x,x,4.58)
+    if(x<0)triplet(back,'garden',x,1.55)
+    if(x===0)sixPane(back,'centre',0,1.55)
+  }
+  back.bay({id:'stone-bay',x:4.73,y:1.58,width:3.16,frontWidth:2.32,
     height:1.74,projection:.91,joinery:'square',base:0,top:2.69,surround:trim})
-  const side=rear.gables[1]
-  side.opening({id:'stair',x:1.08,y:3.58,width:1.37,height:3.89,kind:'fan',lights:3,rows:7,trim:paint})
-  hoodMould(side,{x:1.08,spring:4.84,radius:.77,rise:.77,colour:trim})
-  side.door({id:'porch',x:-1.07,width:1.17,height:2.37,paint:green})
-  const porch=face(side,-1.07,0)
-  pitch(face(porch,0,1.03,pi/2),0,2.26,0,2.06,2.51,1.54,slab,oak,[1])
-  porch.box(0,.05,1,2.58,.14,2.19,stone)
+  return {side,middle}
+}
+
+// The arch above the timber props is open in POX0121042.
+// Keep the porch on the garden side of the tall stair window.
+function rectoryPorch({side,middle}){
+  const stair=-1.152,door=-3.356,sill=gradedSill(side,door,1.17,.108)
+  side.opening({id:'stair',x:stair,y:3.429,width:1.274,height:3.473,kind:'fan',lights:3,rows:6,trim:paint})
+  hoodMould(side,{x:stair,spring:4.529,radius:.721,rise:.721,colour:trim})
+  side.door({id:'porch',x:door,width:1.17,height:2.37,sill,paint:green})
+  const porch=face(side,door,0),g=retain(porch,'rectory-porch')
+  pitch(face(porch,0,1.051,pi/2),0,2.26,0,2.102,2.51,1.54,slab,oak,[])
+  g.box(0,sill-.162,1,2.58,.297,2.19,stone)
   for(const k of sides){
     const x=k*1.07
-    porch.box(x,1.17,1.89,.158,2.34,.155,oak)
-    porch.box(x,.23,1.89,.31,.44,.31,trim)
-    porch.beam(x,1.64,1.89,x,2.25,1.33,.106,oak)
-    porch.beam(x,1.64,1.89,k*.51,2.25,1.89,.106,oak)
-    porch.beam(k*1.36,2.2,2.144,0,3.87,2.144,.158,oak)
+    g.box(x,1.17,1.89,.158,2.34,.155,oak)
+    g.box(x,.23,1.89,.31,.44,.31,trim)
+    g.box(x,2.261,1,.187,.132,2.18,oak)
+    g.beam(x,1.64,1.89,x,2.25,1.33,.106,oak)
+    g.beam(k*1.36,2.2,2.144,0,3.87,2.144,.158,oak)
+    g.beam(k*.73,2.543,2.057,0,3.035,2.057,.073,oak)
     porch.obstacle(x,1.89,.31,.31)
   }
-  porch.box(0,3.43,2.15,.106,1.36,.12,oak)
+  const end=middle.elevation('right-gable',face(porch,0,1.89),{width:2.51,base:sill,top:3.95})
+  end.part('timber-arch',{kind:'passage',x:0,y:(2.758+sill)/2,width:1.982,height:2.758-sill})
+  const draw=mouldings(end),painted=new Color(oak)
+  section(archPath(0,2.04,1.052,.718,true),[[0,-.07],[0,.2],[.112,.21],[.112,-.07],[0,-.07]],
+    (...q)=>draw(painted,...q))
+  end.box(0,3.319,.191,.098,1.096,.128,oak)
+  end.ball(0,2.796,.219,.113,.149,.112,oak)
+  // Horizontal rails and ivy in Simms's winter view.
+  for(const [a,b] of [[-9.611,-4.697],[-.454,4.195]]){
+    for(let j=1;j<=7;j++)side.box((a+b)/2,.48*j,.042,b-a,.039,.05,'#6a5942')
+    for(const k of [.13,.56,.91])side.box(a+(b-a)*k,1.748,.011,.042,3.41,.044,oak)
+  }
+  ivy(side,[[-8.36,4.23,.043,1.23,1.72],[-6.652,5.24,.06,1.311,.691],
+    [.47,3.231,.048,.614,2.427],[1.618,1.723,.052,.962,1.344],
+    [3.964,4.42,.037,.532,1.46]])
+  return porch
+}
+
+export function rectory(){
+  const details={source:'OS SP3507, NHLE 1052426, POX0121042, POX0121043 and POX0191370',
+    inferred:'Hip depths, entrance offset, rear bay, stable divisions and original left sash'}
+  const porch=rectoryPorch(rectoryHouse(details))
   // The lower wing continues the north-east gable towards the stables.
-  const wing=villageRange('rectory-wing',[-15089.1,-973.79,-15083.51,-978.51],4.81,5.24,2.19,slab,details)
+  const wing=villageRange('rectory-wing',[-15089.1,-973.79,-15083.51,-978.51],4.81,5.24,2.19,slab,{...details,gableEnds:[1]})
   for(const x of [-2.44,0,2.44]){
-    light(wing.front,'upper-'+x,x,4.08,1.01,1.47,true)
-    light(wing.back,'upper-'+x,-x,4.08,1.01,1.47,true)
-    if(x)light(wing.front,'lower-'+x,x,1.52,1.01,1.47,true)
+    sixPane(wing.front,'upper-'+x,x,4.08)
+    sixPane(wing.back,'upper-'+x,-x,4.08)
+    if(x)sixPane(wing.front,'lower-'+x,x,1.52)
   }
   wing.front.door({id:'yard',width:.97,height:2.04,paint:oak})
   stack(wing,3.01,7.43,-2.41)
@@ -91,29 +160,107 @@ export function rectory(){
     end.box(k*2.055,2.472,-.942,.2,.78,1.79,wall,0,0,.38)
     light(end,'sash-'+k,k*1.07,1.38,.92,1.17,true)
   }
-  const stable=villageRange('rectory-stables',[-15083.51,-978.51,-15068.8,-985.83],4.8,3.26,2.01,slab,details)
+  // NHLE 1052426: both doors and lights turn under segmental heads.
+  // Keep the far end for hay loading above the stable floor.
+  const stable=villageRange('rectory-stables',[-15083.51,-978.51,-15068.8,-985.83],4.8,3.26,2.01,slab,
+    {...details,gableEnds:[1]})
   for(const x of [-6.2,0,6.2]){
-    stable.front.door({id:'stable-'+x,x,width:2.46,height:2.41,paired:true,kind:'boarded',paint:oak})
-    hoodMould(stable.front,{x,spring:2.53,radius:1.34,rise:.32,colour:honey})
+    const sill=gradedSill(stable.front,x,2.46,.046)
+    historicDoor(stable.front,{id:'stable-'+x,x,width:2.46,height:2.768,sill,paired:true,
+      head:'segmental',rise:.337,paint:oak,trim:honey,profile:[[-.018,-.105],[-.018,.017],[.041,.061],[.18,.061],[.18,-.013]]})
+    stable.front.box(x,sill-.108,.075,2.532,.216,.386,stone)
+    stable.back.opening({id:'vent-'+x,x,y:2.242,width:.531,height:.59,kind:'fixed',lights:2,rows:2,trim:paint})
   }
+  historicDoor(stable.gables[1],{id:'loft',width:1.249,height:1.451,sill:2.79,paint:oak,head:'square',trim:oak})
+  stable.gables[1].box(0,2.73,.046,1.604,.137,.278,honey)
   for(const x of [-3.1,3.1])stable.front.opening({id:'light-'+x,x,y:1.67,width:1.24,
     height:1.41,kind:'segmental',rise:.21,lights:2,bars:0,trim:paint})
-  // Continue the drive from the lane around the grass island.
+  // SP3507 dotted carriage loop. Keep the west entrance and the
+  // grass island clear of the porch.
   path([[-15113,-964],[-15112,-966.6],[-15109.6,-968],[-15106.6,-967.6],
-    [-15103.7,-965.7],porch.survey(0,4.2),[-15101.4,-958.4],[-15103,-955.9],
+    [-15105.3,-965.9],porch.survey(0,4.2),[-15102.87,-960.46],[-15101.4,-958.4],[-15103,-955.9],
     [-15106.3,-955.1],[-15109.9,-956.3],[-15112.4,-959.2],[-15113,-962],[-15113,-964]],2.34)
   path([porch.survey(0,4.2),porch.survey(0,.13)],1.44)
+  // Infer a service path through the break at the end of the orchard
+  // hedge, skirting the garden beds to reach the stable aprons.
+  path([[-15101.4,-958.4],[-15099,-958.68],[-15096.25,-957.37],[-15088,-959],
+    [-15083.7,-962.62],[-15071.45,-969.5],[-15069,-974],[-15069.2,-980],stable.point(6.32,2.37)],1.12)
+  parcel([stable.point(-7.9,0),stable.point(8.06,0),stable.point(8.06,3.56),stable.point(-7.9,3.56)],gravel)
+}
+
+// The two roof planes at the kitchen end die against the upper wall.
+// Use one datum for the service return, the stack feet and the lead
+// against the abutment. NHLE 1368256: no C20 garage on the other end.
+function manorRange(){
+  const f=run(-15101.57,-1038.38,-15086.22,-1053.59)
+  const X=f.w/2,depth=X-6.53,half=12.79/2
+  const details={period:1913,source:'OS SP3507 parcel 137, NHLE 1368256',wall,
+    inferred:'Casement proportions and axes before refitting, porch order and service lights'}
+  const openings=(xs,z)=>xs.map(x=>({plan:roofFootprint({x,z,width:.98,depth:.75}),apron:.08}))
+  const house=streetRange({...details,id:'ducklington/manor',eaves:5.21,depth:5.13,
+    roof:{rise:2.91,cover:slab},gableEnds:[-1,1]},f,g=>{
+    roofPlanes(g,{colour:slab,thickness:.129,
+      wings:[{width:f.w+.22,y:5.21,z:-2.565,depth:5.37,rise:2.91}],
+      openings:openings([.57-X,-2.02,X-.57],-2.565)})
+  })
+  f.front=house.front
+  f.back=house.rear
+  f.gables=house.ends
+  const s=face(f,6.53,half,-pi/2)
+  s.w=2*half
+  const service=streetRange({...details,id:'ducklington/manor-service',eaves:2.953,depth,
+    roof:{rise:1.99,cover:slab},gableEnds:[1]},s,g=>{
+    const d=depth+.23,y=2.953
+    roofPlanes(g,{wings:[{x:.048,width:2*half+.128,y,z:-depth/2,depth:d,rise:1.99}],
+      colour:slab,thickness:.12,openings:openings([5.78],-depth/2)})
+    for(const k of sides)g.beam(-half+.073,y+.042,-depth/2+k*d/2,-half+.073,y+2.067,-depth/2,.154,slate)
+  })
+  for(const side of [house.front,house.rear,service.front,service.rear]){
+    side.course({y:.11,height:.34,depth:.11,material:wall})
+    const h=side===house.front||side===house.rear?5.21:2.953
+    side.box(0,h-.11,.121,side.w+.12,.11,.123,iron)
+  }
+  // Two small high lights and the end stack are inferred.
+  for(const x of [-4.88,1.58,4.88])light(service.front,'yard-'+x,x,1.41)
+  const sill=gradedSill(service.front,-1.57,.97)
+  service.front.door({id:'kitchen',x:-1.57,width:.97,height:2.03,sill,paint:oak,kind:'boarded'})
+  service.front.box(-1.57,sill+2.146,.045,1.341,.173,.174,oak)
+  service.front.box(-1.57,sill-.113,.174,1.234,.215,.514,stone)
+  light(service.ends[1],'end',0,1.48)
+  for(const x of [-3.84,3.27])light(service.rear,'pantry-'+x,x,1.753,.897,.738)
+  stack(s,5.78,4.943,-depth/2)
+  return f
+}
+
+function classicalPorch(f){
+  const x=-.31,sill=gradedSill(f.front,x,1.13,.131),p=face(f,x,0)
+  f.front.door({id:'yard',x,width:1.13,height:2.23,sill,paint:green})
+  p.box(0,sill-.133,.673,2.49,.26,1.57,stone)
+  const bearing=sill+2.32
+  for(const k of sides){
+    const u=k*.958
+    p.box(u,sill+1.16,.111,.177,2.32,.221,ivory)
+    p.box(u,sill+.076,1.153,.324,.158,.33,honey)
+    column(p,{x:u,y:sill+.155,z:1.153,radius:.101,height:bearing-sill-.155,
+      order:'tuscan',colour:ivory,trim:ivory})
+    p.obstacle(u,1.153,.324,.33)
+  }
+  p.box(0,bearing+.094,.667,2.292,.188,1.379,ivory)
+  p.box(0,bearing+.219,.7,2.41,.072,1.479,ivory)
+  p.box(0,bearing+.298,.723,2.517,.094,1.548,trim)
+  p.box(0,bearing+.36,.734,2.548,.043,1.587,slate)
 }
 
 // Standlake Road, OS SP3507 by parcel 137. NHLE 1368256: classical
 // entrance faces the yard, with the service wing at its right. The
 // casement proportions pre-dating the C20 refit are uncertain.
 export function manor(g){
-  const f=villageRange('manor',[-15101.57,-1038.38,-15086.22,-1053.59],5.13,5.21,2.91,slab,
-    {source:'OS SP3507 parcel 137, NHLE 1368256',gableEnds:[-1,1],
-      inferred:'Casement proportions, porch sizes, internal divisions'})
+  const f=manorRange()
   for(const x of [-8.22,-3.71,2.81,7.91]){
-    light(f.front,'upper-'+x,x,4.08,1.22,1.51)
+    // Keep the survey ID. Only three ground lights are exposed. The
+    // fourth upper light must clear the service ridge, so place it on
+    // the court side of the junction rather than over the kitchen.
+    light(f.front,'upper-'+x,x>5?5.327:x,4.08,1.22,1.51)
     if(x<5)light(f.front,'lower-'+x,x,1.51,1.31,1.49)
     for(const y of [1.54,4.06]){
       if(x>1)triplet(f.back,'sash-'+x+'-'+y,-x,y)
@@ -130,28 +277,18 @@ export function manor(g){
     light(f.gables[k],'attic',0,6.14,.69,1.03)
   }
   stack(f,-2.02,8.12,-2.56)
-  const porch=face(f,-.31,0)
-  f.front.door({id:'yard',x:-.31,width:1.13,height:2.23,paint:green})
+  classicalPorch(f)
+  const sill=gradedSill(f.back,0,1.08)
+  f.back.door({id:'street',width:1.08,height:2.14,sill,paint:oak})
+  f.back.box(0,sill+2.31,.439,1.837,.172,.896,trim)
+  f.back.box(0,sill+2.422,.493,1.966,.065,1.01,slate)
+  f.back.box(0,sill-.117,.181,1.425,.228,.57,stone)
   for(const k of sides){
-    const x=k*.965
-    porch.box(x,1.24,.111,.169,2.48,.221,ivory)
-    porch.cyl(x,1.24,1.17,.081,.131,2.16,ivory,12)
-    for(const y of [.263,2.312])porch.box(x,y,1.17,.321,.218,.317,trim)
-    porch.obstacle(x,1.17,.31,.31)
+    const x=.717*k
+    f.back.box(x,sill+1.936,.052,.138,.608,.118,oak)
+    f.back.beam(x,sill+1.707,.067,x,sill+2.217,.748,.104,oak)
   }
-  porch.box(0,.064,.673,2.49,.179,1.57,stone)
-  porch.box(0,2.473,.666,2.343,.241,1.377,ivory)
-  porch.box(0,2.654,.701,2.517,.134,1.554,trim)
-  porch.box(0,2.741,.689,2.584,.059,1.601,slate)
-  f.back.door({id:'street',width:1.08,height:2.14,paint:oak})
-  f.back.box(0,2.413,.439,1.837,.172,.896,trim)
-  for(const k of sides)f.back.beam(.669*k,1.89,.067,.669*k,2.39,.749,.098,oak)
-  const service=villageRange('manor-service',[...f.point(6.53,0),...f.point(6.53,12.79)],
-    f.w/2-6.53,2.953,1.99,slab,{gableEnds:[1]})
-  for(const x of [-4.88,1.58,4.88])light(service.front,'yard-'+x,x,1.41)
-  service.front.door({id:'kitchen',x:-1.57,width:.97,height:2.03,paint:oak,kind:'boarded'})
-  light(service.gables[1],'end',0,1.48)
-  stack(service,5.78,4.94,-2.14)
+  path([[-15102.8,-1050],[-15101.3,-1051.32],f.point(0,-7.14),f.point(0,-5.35)],1.124)
   parcel([f.point(-16,0),f.point(6.53,0),f.point(6.53,12.79),f.point(-17,13.55)],gravel)
   path([[-15110,-1041],[-15105,-1036],f.point(-.31,3),f.point(-.31,0)],1.87)
   quickset([f.point(-9.3,15.16),f.point(6.17,15.16)],1.02)
@@ -162,8 +299,18 @@ export function manor(g){
   // under a broad lintel and a short light to their right. NHLE 1183394
   // dates the sashes to the late C19 but the pedestrian door to C20.
   // Ducklington Village Hall, History: parish room conversion 1920–30.
-  const hall=villageRange('manor-barn',[-15111.93,-1035.25,-15123.84,-1023.04],6.71,4.09,3.51,slab,
-    {source:'OS SP3507, NHLE 1183394, POX0191358',inferred:'Cart width, glazing and rear bay width'})
+  // NHLE 1183394 describes the rear midstrey as hipped. Its roof
+  // crosses the wall plate and drains in two valleys on the long slope.
+  const hall=run(-15111.93,-1035.25,-15123.84,-1023.04)
+  const barn={source:'OS SP3507, NHLE 1183394, POX0191358',period:1913,eaves:4.09,
+    wall,inferred:'Door widths, rear bay depth, hip pitch and yard surface'}
+  hall.front=streetRange({...barn,id:'ducklington/manor-barn',depth:6.71,
+    roof:{rise:3.51,cover:slab},gableEnds:[-1,1]},hall,g=>{
+    roofPlanes(g,{colour:slab,thickness:.138,wings:[
+      {y:4.09,z:-3.355,width:g.w+.21,depth:6.94,rise:3.51},
+      {x:-.21,y:4.09,z:-6.47,width:6.23,depth:7.16,rise:3.16,hip:[0,2.805],yaw:pi/2}
+    ]})
+  }).front
   for(const x of [-6.17,3.53,6.3]){
     const height=x===3.53?1.42:1.94
     hall.front.opening({id:'sash-'+x,x,y:2.11,width:1.18,height,kind:'sash',lights:1,rows:2,trim:paint})
@@ -173,12 +320,17 @@ export function manor(g){
   hall.front.door({id:'cart',width:3.84,height:3.21,sill:.04,paired:true,kind:'boarded',paint:oak,trim:oak})
   hall.box(0,3.42,.086,4.39,.29,.331,oak)
   for(const k of sides)for(const y of [.44,2.83])hall.box(k*1.43,y,.015,.98,.08,.054,iron)
-  const out=villageRange('barn-return',[...hall.point(3.26,-9.45),...hall.point(-3.68,-9.45)],
-    2.74,4.09,1.44,slab)
+  const out=face(hall,-.21,-9.45,pi)
+  const returnModel=building(out,{...barn,id:'ducklington/barn-return',width:6.94,depth:2.74})
+  out.block(0,-1.37,6.94,2.74)
+  out.front=projection(returnModel,'front',out,{width:6.94,base:-1.42,top:4.09,depth:2.74,wall})
   out.front.door({id:'cart',width:2.99,height:3.02,paired:true,kind:'boarded',paint:oak})
   for(const y of [.41,2.682])out.box(0,y,.019,2.98,.083,.069,iron)
   out.box(0,3.216,.079,3.41,.244,.226,honey)
   path([hall.point(0,0),hall.point(0,3.28)],3.65)
+  path([out.survey(0,.012),out.survey(0,4.14)],3.27)
+  parcel([out.survey(-3.22,2.26),out.survey(3.33,1.09),out.survey(3.62,4.02),
+    out.survey(-1.57,7.38),out.survey(-3.09,5.32)],gravel)
 }
 
 // OS SP3507, courts on either side of the footway behind the Bell.

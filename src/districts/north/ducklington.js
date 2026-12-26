@@ -1,7 +1,11 @@
 import {manor,rectory,bellCloseHouses} from './duckManor.js'
-import {mill} from './duckMill.js'
+import {retain} from '../../core/placement.js'
+import {foldHead,foldBarns,woodLight} from './duckFold.js'
+import {roadCloses} from './duckRoad.js'
+import {square,pumpRow} from './duckSquare.js'
+import {mill,tailCourt} from './duckMill.js'
 import {gableFace} from '../../architecture/gable.js'
-import {projection} from '../../architecture/stoneRange.js'
+import {projection,streetRange} from '../../architecture/stoneRange.js'
 import {church} from './duckChurch.js'
 import {school,bell} from './duckSchool.js'
 import {approach} from './duckApproach.js'
@@ -13,10 +17,10 @@ import {windrushLevel,dikeLevel} from '../../survey/windrush.js'
 import {cow} from '../../activity/cattle.js'
 import {pondPlants} from './pondPlants.js'
 import {framedSash,casements} from '../../core/sash.js'
-import * as T from 'three'
+import {roofPlanes,roofWing} from '../../architecture/roofs/roofPlanes.js'
 import {site} from '../../core/site.js'
 import {facade} from '../../core/facade.js'
-import {run,face,pi,sides,pitch} from '../../architecture/range.js'
+import {run,face,pi,sides,pitch,gradedSill} from '../../architecture/range.js'
 import {masonry,material} from '../../architecture/materials.js'
 import {tree,broadleaf,willow} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel,oval} from '../../landscape/cover.js'
@@ -157,8 +161,16 @@ function pond(g){
   }
   // Garden hedge beside the long, straight bank, broken at the
   // cottage entrance. The trampled margin stays open to the green.
-  quickset([[-15130,-1064.8],[-15131.4,-1057.5],[-15135.2,-1042.1]],1.37,.96)
+  const garden=[[-15130,-1064.8],[-15131.4,-1057.5],[-15135.2,-1042.1]]
+  dryWall(garden,.61)
+  quickset(garden,1.37,.96,{plinth:.57})
   quickset([[-15136.2,-1039.7],[-15137.7,-1033.1],[-15131,-1031.8]],1.24,.91)
+  // Infer a wicket at the landward end of the hedge. Keep the
+  // narrow path to the pool-side door outside the water margin.
+  fieldGate(-15131,-1031.8,-15129.31,-1031.96,1.31)
+  quickset([[-15129.31,-1031.96],[-15126.68,-1032.57],[-15124.41,-1033.71]],1.1,.678)
+  path([[-15128.1,-1027.3],[-15130.1,-1030.4],[-15130.15,-1031.88],
+    [-15130,-1034.97],[-15130.43,-1037.2]],.948)
   for(const p of [[-15174,-1076,6.67],[-15192.9,-1087,5.31],[-15173,-1013,6.94]]){
     broadleaf(g,...p,true)
   }
@@ -205,6 +217,7 @@ function villageLanes(){
 }
 
 export function ducklington(g){
+  roadCloses()
   villageLanes()
   parcel([[-15186,-1094],[-15131,-1073],[-15123,-1032],[-15159,-992],
     [-15183,-1043],[-15180,-1060]],lawn)
@@ -241,39 +254,74 @@ export function shrub(f,x,z,h,flower){
   }
 }
 
-// Church Farmhouse and Church View, NHLE 1052419. WODC pp.4–5
-// for the ridge, external gable stack and fenced garden. Keep the
-// two late C19/early C20 casements and omit the later dormers.
-function farmRoof(f,w,d,h,r,roof){
-  const l=-w/2-.171,b=w/2+.145,t=h+r
-  const A=[l,h,.141],B=[b,h,.141],C=[b,h,-d-.141],D=[l,h,-d-.141]
-  const ridge=[l+d/2,t,-d/2],end=[b,t,-d/2]
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(
-    [A,B,end,A,end,ridge,D,C,end,D,end,ridge,D,A,ridge].flat(),3))
-  geo.computeVertexNormals()
-  const hip=new T.Mesh(geo,new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}))
-  hip.castShadow=hip.receiveShadow=true
-  f.add(hip)
-  for(const p of [A,D,end])f.beam(...p,...ridge,.158,roof)
-  f.box(-w/2,h-.06,-d/2,.39,.377,d+.49,roof)
-  const cut=d/2
-  f.box(cut/2,h+r+.057,-d/2,w+.28-cut,.32,.52,'#af9970')
-  for(const k of sides)f.box(cut/2,h+r-.27,-d/2+k*.38,w+.31-cut,.24,.79,
-    '#aa9268',0,0,k*Math.atan2(2*r,d))
+// WODC pp.4–5, NHLE 1052419 and Simms A2915 POX0191371. The plate has
+// one small tiled head, a tiled porch and three unpotted stacks. Its
+// exposure is undated. Assume the first attic light by 1913, before
+// the second and the modern sweeping thatch. Stone slates on the return
+// before replacement in concrete tile are conjectural.
+function farmRoof(f,model,w,d,h,r){
+  const left=-w/2-.19,right=w/2+.13,crest=h+r,cut=d/2
+  const pitch=r/(cut+.2),x=2.79,y=h+.21,z=.2-.21/pitch
+  const a=.85,shoulder=y+1.22,ridge=shoulder+.57
+  const cheek=(shoulder-y)/pitch,end=(ridge-y)/pitch
+  const head=face(f,x,z)
+  gableFace(head,{width:2*a,base:y,eaves:shoulder,rise:.57,wall:material('rubble',stone)})
+  const dormer=model.elevation('street-attic',head,{width:2*a,base:y,top:ridge})
+  dormer.opening({id:'paired',x:0,y:y+.606,width:1.16,height:1,lights:2,rows:4,kind:'casement'})
+  head.box(0,y+.045,0,1.5,.085,.27,trim)
+  const cap=[]
+  for(const k of sides){
+    head.box(k*(a-.073),y+.61,-cheek/2,.146,1.22,cheek,material('rubble',stone))
+    head.beam(k*(a+.1),shoulder-.04,.141,0,ridge+.06,.141,.114,oak)
+    cap.push({colour:slab,points:[[x+k*a,shoulder,z+.21],[x+k*a,shoulder,z-cheek],
+      [x,ridge,z-end],[x,ridge,z+.21]]})
+  }
+  // Dormer rakes terminate on the thatch plane. The intersecting
+  // kitchen roof cuts both valleys on the yard side.
+  const wing=run(...f.point(4.31,-16.11),...f.point(4.31,-d))
+  const kitchenTop=4.29,wingRise=2.02
+  const details={id:'ducklington/church-farm-wing',period:1913,depth:4.43,eaves:kitchenTop,
+    wall:material('rubble',stone),roof:{rise:wingRise,cover:slab},gableEnds:[-1],
+    source:'OS SP3507, C17 rear wing NHLE 1052419, POX0191371',
+    inferred:'Attic floor, tile date, oven, interior of joint and service openings'}
+  const kitchen=streetRange(details,wing,()=>{
+    const a=wing.datum-f.datum+kitchenTop
+    const faces=roofWing({x:6.525,z:-9.68,y:a,depth:4.67,width:13.26,rise:wingRise,yaw:-pi/2})
+    roofPlanes(f,{faces:[...cap,...faces.map(points=>({points,colour:slab}))],
+      wings:[{x:(left+right)/2,z:-cut,width:right-left,depth:d+.4,rise:r,y:h,hip:[cut+.04,0]}],
+      thickness:.16,colour:thatch,lining:'#756045',flashing:'#887856',seams:j=>j.kind==='valley'})
+  })
+  f.box(-w/2,h-.06,-cut,.39,.377,d+.49,thatch)
+  f.box(cut/2,crest+.032,-cut,w+.28-cut,.24,.48,'#aa9268')
+  for(const k of sides)f.box(cut/2,crest-.27,-cut+k*.31,w+.31-cut,.174,.793,'#aa9268',0,0,k*Math.atan(pitch))
+  const {front,rear,ends}=kitchen
+  woodLight(front,'ground-3',-.45,1.37,1.19,1.08,2)
+  for(const u of [-3.13,1.58])woodLight(front,'chamber-'+u,u,3.42,1.04,.91,2)
+  rear.door({id:'lane',x:-2.18,width:.94,height:2.03,paint:oak,sill:gradedSill(rear,-2.18,.94),kind:'boarded'})
+  rear.box(-2.18,2.188,.016,1.29,.182,.18,oak)
+  woodLight(rear,'peg',-3.6,3.45,.61,.88,1)
+  woodLight(rear,'mullions',-.98,3.46,1.11,.91,2)
+  woodLight(rear,'later-bay',3.26,1.49,1.16,1.04,2)
+  woodLight(ends[-1],'attic',.91,4.09,.86,.95,1)
+  stack(wing,-4.81,kitchenTop+wingRise,-2.215)
+  masonry(wing,3.22,.68,.71,2.32,1.954,1.523,honey)
+  wing.box(3.22,1.899,.72,2.56,.16,1.91,slab,0,0,.314)
+  wing.obstacle(3.22,.71,2.32,1.52)
+  store('oven-store',[...f.point(1.34,-15.25),...f.point(1.34,-11.72)],2.97)
+  path([wing.point(2.18,-4.57),wing.point(2.18,-6.14),f.point(10.9,-4.6)],1.06)
 }
 
 function churchFarm(g){
   const farm=run(-15099.38,-1132.73,-15086.55,-1119.75)
   const w=farm.w,d=5.12,h=3.04,r=3.91,wall=material('rubble',stone)
   const model=building(farm,{id:'ducklington/church-farm',period:1913,width:w,depth:d,
-    eaves:h,wall,roof:{rise:r,cover:thatch},base:-1.2,source:'OS SP3507 by 256, NHLE 1052419',
-    inferred:'Glazing before C20 replacements, earlier doors, ridge dressing and oven'})
+    eaves:h,wall,roof:{rise:r,cover:thatch},base:-1.2,source:'OS SP3507 by 256, NHLE 1052419, POX0191371',
+    inferred:'Glazing before C20 replacements, first tiled dormer by 1913, earlier doors and ridge dressing'})
   farm.block(0,-d/2,w,d)
   farm.box(-.08,(h-1.2)/2,-d/2,w-.16,h+1.2,d-.32,wall)
-  farmRoof(farm,w,d,h,r,thatch)
   const front=model.elevation('street',farm,{skin:true})
   const back=model.elevation('yard',face(farm,0,-d,pi),{skin:true})
+  farmRoof(farm,model,w,d,h,r)
   for(const side of [front,back]){
     side.box(0,h-.065,.133,w+.36,.39,.49,thatch)
     side.box(0,h-.22,.128,w+.28,.15,.41,'#776448')
@@ -281,35 +329,33 @@ function churchFarm(g){
   parcel([farm.point(-w/2,0),farm.point(w/2,0),farm.point(w/2,2.29),
     farm.point(-w/2,2.29)],{colour:'#7d8447',height:.134,priority:14})
   for(const x of [-7.12,-3.17,2.79,6.14]){
-    light(front,'casement-'+x,x,1.412,x<0?1.237:1.59,1.131)
+    light(front,'casement-'+x,x,1.412,x<0?1.237:1.67,1.131,false,x<0?2:4)
     if(x<1)light(back,'yard-'+x,-x,1.46,1.219,1.041)
   }
   for(const x of [-5.28,.04]){
-    front.door({id:'entry-'+x,x,width:.945,height:2.02,paint:oak,kind:'boarded'})
+    front.door({id:'entry-'+x,x,width:.945,height:2.02,sill:gradedSill(farm,x,.945),paint:oak,kind:'boarded'})
     back.door({id:'gate-'+x,x:-x,width:.91,height:1.96,paint:green,kind:'boarded'})
     path([farm.point(x,.13),farm.point(x,3.21)],.967)
   }
-  stack(farm,.82,h+r,-d/2,true)
-  stack(farm,-5.06,h+r,-d/2)
-  for(let i=0;i<16;i++){
-    const x=-w/2+3.19+i*.929
-    farm.beam(x,6.84,-2.18,x+.463,6.68,-2.06,.068,'#7d6047')
-    farm.beam(x+.463,6.68,-2.06,x+.928,6.84,-2.18,.068,'#7d6047')
+  farm.box(.04,2.39,.45,1.73,.117,1.28,slab,0,0,.308)
+  farm.box(.04,2.178,.994,1.79,.124,.153,oak)
+  for(const k of sides)farm.beam(.04+k*.708,1.84,.07,.04+k*.708,2.157,.89,.101,oak)
+  for(const [x,w,y,c] of [[.82,1.16,8.79,wall],[-5.06,.727,8.29,material('brick','#965638')]]){
+    farm.box(x,y-1.47,-d/2,w,2.94,.757,c)
+    farm.box(x,y,-d/2,w+.137,.143,.86,c)
   }
   const gable=face(farm,w/2,-d/2,pi/2)
   gableFace(gable,{width:d,base:-1.2,eaves:h,rise:r,wall})
   const end=model.elevation('stack-gable',gable,{width:d,top:h+r})
   for(const y of [1.48,4.11])end.opening({id:'mullion-'+y,x:-1.01,y,
     width:.91,height:.965,kind:'square',lights:2,bars:0,rows:3})
-  masonry(end,.19,3.79,.311,1.19,9.24,.669,honey)
-  for(const y of [3.31,5.44,7.93,8.41])end.box(.19,y,.31,1.29,.123,.779,trim)
-  end.cyl(.19,8.68,.287,.098,.141,.44,'#ad6544',12)
-  end.obstacle(.19,.311,1.19,.669)
-  const wing=cottage('church-farm-wing',[...farm.point(4.31,-16.11),...farm.point(4.31,-d)],4.43,3.21,2.82,'dww','',slab,'l')
-  masonry(wing,3.22,.68,.71,2.32,1.954,1.523,honey)
-  wing.box(3.22,1.899,.72,2.56,.16,1.91,slab,0,0,.314)
-  wing.obstacle(3.22,.71,2.32,1.52)
-  store('oven-store',[...farm.point(1.34,-15.25),...farm.point(1.34,-11.72)],2.97)
+  // Broad flue base steps in above the inset drip. The wall stands
+  // beyond the gable face and finishes with a single projecting course.
+  for(const [lo,hi,w,depth] of [[-1,3.19,1.45,.84],[3.19,5.49,1.24,.72],[5.49,8.64,1.02,.64]]){
+    end.box(.19,(lo+hi)/2,depth/2,w,hi-lo,depth,wall)
+    end.box(.19,hi,depth/2,w+.11,.129,depth+.117,wall)
+  }
+  end.obstacle(.19,.42,1.45,.84)
   for(const [a,b] of [[-8.71,-5.93],[-4.62,-.638],[.716,8.59]]){
     const n=Math.ceil((b-a)/.168)
     for(let i=0;i<=n;i++){
@@ -395,9 +441,8 @@ function ducklingtonFarm(){
 // the inn. Court divisions, windows and garden gates are reconstructed.
 function bellCloses(){
   bellCloseHouses()
-  const row=cottage('pump-row',[-15180.2,-1174.8,-15157.8,-1165.24],4.86,4.67,2.83,
-    'wdwwdwwdw','wwwwww',slab,'lcr')
-  store('pump-outshut',[-15166.35,-1161.28,-15163.1,-1159.9],5.29)
+  const row=run(-15180.2,-1174.8,-15157.8,-1165.24)
+  pumpRow(row)
   store('well-store',[-15191.65,-1155.18,-15185.16,-1160],4.12)
   cottage('pump-cottage',[-15180.38,-1153.82,-15188.23,-1157.19],4.02,4.57,2.56,'wdw','ww',slab,'l')
   cottage('west-gate',[-15209.42,-1115.89,-15203.77,-1122.22],4.59,4.41,2.67,'dww','ww',tile,'l')
@@ -435,9 +480,10 @@ function bellCloses(){
 
 function churchStreet(g){
   churchFarm(g)
+  square()
   bellCloses()
-  cottage('church-bend',[-15128.3,-1124.5,-15121.8,-1130.04],6,4.71,2.83,'wdw','ww',slab,'r')
-  dryWall([[-15120,-1129],[-15110,-1117],[-15117,-1107]])
+  dryWall([[-15120,-1129],[-15114.61,-1122.53]],.86)
+  dryWall([[-15113.31,-1120.97],[-15110,-1117],[-15117,-1107]],.86)
   ducklingtonFarm()
   // North side of Church Street, individual stone courts in plots
   // 242 and 256. Keep the farm lane and the breaks beside the wells.
@@ -463,19 +509,14 @@ function churchStreet(g){
   cottage('back-lane',[-15135.98,-1177.84,-15127.12,-1190.98],4.23,4.51,2.63,'wdww','ww',slab)
   store('fold-south',[-15138.5,-1195.4,-15131.35,-1207.14],5.81)
   store('smithy-yard',[-15130,-1205,-15120.62,-1200.72],4.32)
-  cottage('smithy-pair',[-15110,-1194.58,-15090.5,-1190.55],5.69,4.8,2.46,'wdwwdw','wwww',slab)
   store('smithy-return',[-15129.14,-1210.55,-15123.26,-1218.44],3.87)
-  cottage('square-west',[-15125.9,-1159.8,-15112.4,-1169.7],4.42,4.91,2.66,'wdww','www',slate)
   store('square-byre',[-15097,-1160,-15089,-1168],4.71)
-  cottage('square-pair',[-15059.4,-1144.4,-15042.4,-1158.3],6.01,4.69,2.88,'wdwwdw','wwww',slab,'lcr')
   cottage('square-north',[-15065.85,-1183.57,-15059.61,-1199.84],5.81,4.87,2.69,'wdw','www',slate)
   store('square-store',[-15054.4,-1199.8,-15041,-1194.2],3.96)
-  cottage('square-east',[-15025.4,-1154.74,-15007.64,-1166.39],4.82,4.87,2.47,'wwdww','www',slab)
-  store('square-return',[-15011.3,-1170.1,-15007.66,-1182.78],4.23)
   path([[-15138,-1186],[-15134,-1192],[-15131,-1197],[-15130.55,-1205],[-15129,-1209.5]],2.21)
   parcel([[-15147,-1182],[-15126,-1210],[-15106,-1200],[-15126,-1173]],gravel)
   for(const p of [[-15136,-1103,5],[-15046,-1185,9],[-15080,-1151,8],
-    [-15113,-1143,7],[-15107,-1160,8],[-15175,-1180,6],[-15192,-1138,9],[-15214,-1157,8]])tree(g,...p)
+    [-15113,-1143,7],[-15107,-1160,8],[-15174,-1181.46,5],[-15192,-1138,9],[-15214,-1157,8]])tree(g,...p)
 }
 
 function close(g){
@@ -495,6 +536,8 @@ function close(g){
   house.front.door({id:'cottage',x:0,width:1.02,height:2.01,kind:'boarded',paint:green})
   house.back.door({id:'garden',x:-1.48,width:.94,height:1.97,kind:'boarded',paint:oak})
   light(house.back,'kitchen',-3.11,1.46,1.04,1.11)
+  light(house.back,'chamber',-2.41,3.41,1.18,.966)
+  light(house.back,'stairs',-.03,2.69,.693,1.179,false,1)
   light(house.gables[-1],'gable',0,1.5,1.09,1.19)
   const corner=-house.w/2+3.44
   const shed=villageRange('pond-return',[...house.point(corner,-4.27),...house.point(corner,-14.66)],
@@ -553,48 +596,16 @@ export function beds(a,b,A,B,count){
 // and the three-sided fold against the footpath to plot 246.
 // Match the long parallel roof ridges in the EA 1 m DSM.
 function northYards(g){
-  const forge=villageRange('smithy',[-15109.52,-1222.43,-15098.64,-1236.53],4.62,3.55,2.52,slab)
-  for(const x of [-6.69,1.74,6.62]){
-    light(forge.front,'smithy-'+x,x,1.79,1.53,1.39)
-    light(forge.back,'rear-'+x,-x,1.96,1.23,1.08)
-  }
-  forge.front.door({id:'office',x:4.16,width:.96,height:2.08,kind:'boarded',paint:oak})
-  const z=forge.front.cut(-3.34,1.45,3.11,2.95)
-  forge.front.part('cart-doors',{kind:'entrance',x:-3.34,y:1.45,width:3.11,height:2.95,depth:z})
-  forge.box(-3.34,1.45,z,3.11,2.95,.082,'#2e2722')
-  forge.box(-3.34,3.04,.042,3.54,.194,.226,oak)
-  for(const k of sides){
-    const leaf=face(forge,-3.34+k*1.55,0,-k*.58)
-    for(let i=0;i<8;i++)leaf.box(k*(i+.5)*.194,1.45,.049,.186,2.89,.085,oak)
-    for(const y of [.46,2.42])leaf.box(k*.775,y,.117,1.51,.095,.069,iron)
-    leaf.obstacle(k*.775,.056,1.55,.129)
-  }
-  stack(forge,7.78,6.79,-2.31)
-  masonry(forge,7.78,5.41,-2.31,1.35,2.63,1.19,honey)
-  // Spare iron rims outside the double doors.
-  for(const x of [5.62,6.08,6.54]){
-    for(let j=0;j<16;j++){
-      const t=j*pi/8
-      forge.box(x,.637+.615*Math.sin(t),1.36+.615*Math.cos(t),.091,.249,.077,iron,0,0,-t)
-    }
-  }
-  forge.obstacle(6.08,1.36,1.08,1.29)
-  forge.box(-6.79,.285,.611,2.49,.73,.931,honey)
-  forge.box(-6.79,.658,.611,2.24,.034,.72,'#536262')
-  forge.obstacle(-6.79,.611,2.49,.931)
-  store('smithy-coal',[-15118.06,-1211.58,-15115.02,-1216.44],3.57)
-  store('smithy-store',[-15114.62,-1216.81,-15111.43,-1220.85],3.52)
+  foldHead()
   store('pump-yard',[-15146.76,-1211.1,-15139.35,-1223.6],4.71,3.21,1.88)
   store('pump-yard-west',[-15155.19,-1207.66,-15147.86,-1203.3],3.29,2.47,1.47,slab)
   const fold=[[-15157,-1235],[-15139,-1257],[-15120,-1245],[-15135,-1222]]
   parcel(fold,gravel)
-  store('fold-west',[-15153.69,-1236.74,-15136.74,-1257.25],6.15,4.11,3.36,slab)
-  store('fold-east',[-15116.47,-1248.36,-15134.45,-1225.76],6.66,4.59,3.24,slab)
+  foldBarns()
   cartShed('fold-cart',[-15133.31,-1255.1,-15119.63,-1247.61],4.55,3.19)
-  store('fold-return',[-15141.48,-1243.33,-15145.22,-1246.2],3.46)
   path([[-15130.55,-1205],[-15130.55,-1209.3],[-15133.66,-1213],
     [-15132.78,-1219],[-15135.8,-1224],[-15137,-1237]],1.69)
-  path([[-15108,-1206],[-15101,-1210],[-15097,-1245]],2.84)
+  path([[-15108,-1206],[-15106,-1211],[-15101,-1221],[-15097,-1245]],1.84)
   parcel([[-15121,-1210],[-15104,-1236],[-15095,-1230],[-15111,-1205]],gravel)
   dryWall([[-15154,-1234],[-15140,-1224]])
   dryWall([[-15133,-1223],[-15126.36,-1220.75]])
@@ -628,8 +639,32 @@ function northYards(g){
 // The cottages on parcel 247, the small eastern graveyard (248)
 // and Church Farm paddock. The headstones show the extent of burial
 // ground only. Neither epitaphs nor individual graves are identified.
+// Antona A2915 (POX0191371): pales under the middle rail, two
+// crossed braces above, tall shouldered piers. Use the break on
+// plot 248 for this gate. Its location and opening angle are inferred.
+function graveyardGate(){
+  const f=run(-15071.64,-1103.7,-15068,-1100.3),a=f.w/2-.374
+  for(const k of sides){
+    const x=k*f.w/2
+    masonry(f,x,.523,0,.694,1.96,.693,honey)
+    for(const [y,w] of [[.16,.786],[1.49,.742],[1.61,.814]])f.box(x,y,0,w,.129,w,trim)
+    f.cyl(x,1.801,0,.307,.541,.284,stone,4,0,0,pi/4)
+    f.cyl(x,2.017,0,.062,.316,.192,stone,4,0,0,pi/4)
+    f.obstacle(x,0,.76,.76)
+    const leaf=retain(face(f,k*a,0,-k*1.284),'cemetery-gate'),u=-k*(a-.028)
+    for(const y of [.187,.769,1.349])leaf.box(u/2,y,0,a,.103,.081,oak)
+    for(const v of [.03,.97])leaf.box(u*v,.757,0,.116,1.367,.138,oak)
+    for(let i=1;i<12;i++)leaf.box(u*i/12,.475,.067,.074,.636,.067,oak)
+    for(const j of sides){
+      leaf.beam(.06*u,1.055+j*.258,j*.039,.94*u,1.055-j*.258,j*.039,.076,oak)
+      leaf.box(u*.145,.766+j*.577,.104,.566,.061,.039,iron)
+      leaf.cyl(0,.766+j*.577,.098,.042,.042,.181,iron,7)
+    }
+    leaf.obstacle(u/2,0,a,.173)
+  }
+}
+
 function eastCloses(g){
-  cottage('east-pair',[-15039,-1195,-15022,-1187],4.59,4.57,2.43,'dwwdw','wwww',slab)
   store('east-yard',[-15008,-1182,-15005,-1188],3.86)
   store('east-close',[-15029,-1170,-15023,-1177],3.88,3.29,1.92,slab)
   store('back-lane-store',[-15068,-1170,-15061,-1168],3.01)
@@ -654,7 +689,7 @@ function eastCloses(g){
   dryWall([[-15099,-1178],[-15101.06,-1171.86],[-15108.63,-1166.54]],.87)
   dryWall([[-15090.31,-1172.24],[-15092.33,-1171.33]],.98)
   dryWall([[-15110,-1194.58],[-15110.32,-1190.75],[-15106.71,-1189.93]],.84)
-  dryWall([[-15099.08,-1198.19],[-15097.12,-1205.06],[-15090,-1209]],1.14)
+  dryWall([[-15099.08,-1198.19],[-15097.39,-1208.36]],1.14)
   dryWall([[-15128.44,-1189.06],[-15124.68,-1188.26],[-15117.35,-1186.89]],.87)
   dryWall([[-15114.56,-1185.47],[-15109.11,-1183.91],[-15099,-1178]],.9)
   dryWall([[-15117,-1134],[-15136,-1116]])
@@ -670,7 +705,8 @@ function eastCloses(g){
   parcel(cemetery,lawn)
   dryWall([[-15079,-1110],[-15044.4,-1148.1],[-15032,-1146.6],[-15013,-1121.4],[-15052,-1085.44],[-15068,-1100.3]],.85)
   dryWall([[-15071.64,-1103.7],[-15079,-1110]],.85)
-  path([[-15074,-1101],[-15063,-1109],[-15047,-1124],[-15030,-1139]],1.56)
+  graveyardGate()
+  path([[-15072,-1099.61],[-15069.82,-1102],[-15063,-1109],[-15047,-1124],[-15030,-1139]],1.56)
   for(const k of sides){
     for(let j=0;j<10;j++){
       const a=-15060+j*3.27+k*3.4,b=-1112-j*2.94+k*4.06
@@ -707,22 +743,14 @@ function millLane(g){
   // Plot 137. The diagonal garden division is taken as quickset.
   quickset([[-15101.6,-1006.12],[-15092.3,-978.99]],.97)
   beds(-15104,-1010,-15091,-1002,3)
-  // The stepped cottage range with an angled return, between
-  // Standlake Road and the tailrace on OS 1899 plot 49.
-  cottage('tail-cottages',[-14825.2,-779.7,-14805.6,-775.9],6.22,4.57,2.78,'wdwwdw','wwww',slab)
-  cottage('tail-return',[-14806.2,-786.9,-14802.2,-791.2],5.41,4.56,2.76,'wd','ww',slab,'r')
-  store('tail-byre',[-14800.3,-791.7,-14792.5,-785.8],5.42,3.17,2.09,slate)
-  store('tail-shed',[-14799,-781.8,-14792.9,-777.2],3.17)
-  // Open cottage forecourt west of the pump on the 1899 sheet.
-  dryWall([[-14807.67,-760.4],[-14804,-775]])
-  dryWall([[-14799,-764],[-14787,-764],[-14783,-776],[-14789,-780]])
+  tailCourt()
   fence([[-14922,-817],[-14902,-797],[-14908,-790]])
   fence([[-14940,-809],[-14923,-822]])
-  path([[-14814,-757],[-14814.4,-767],[-14813,-775]],1.68)
+  path([[-14814,-757],[-14814.4,-767]],1.32)
   parcel([[-14839,-763],[-14838,-779],[-14824,-778],[-14806,-773],[-14807,-764]],lawn)
   for(const p of [[-15125,-995,9],[-15104,-992,7],[-15083,-934,9],[-15121,-956,9],[-15054,-936,6],
-    [-15022,-999,7],[-15005,-972,9],[-14987,-876,7],[-14956,-840,8],[-14937,-816,8],[-14836,-836,6],
-    [-14827,-843,7],[-14819,-849,6],[-14829,-827,7],[-14820,-833,6],[-14811,-839,7],[-14822,-818,6],
+    [-15022,-999,7],[-15005,-972,9],[-14987,-876,7],[-14956,-840,8],[-14937,-816,8],[-14831,-840,6],
+    [-14827,-843,7],[-14819,-849,6],[-14825,-830,7],[-14820,-833,6],[-14811,-839,7],[-14818,-821,6],
     [-14813,-824,7],[-14804,-830,6],[-14828,-780,8],[-14846,-777,9]])broadleaf(g,...p)
 }
 
@@ -829,11 +857,13 @@ const villageSpans=[
   // F.B. across the dike at 320. The parapet and span types are inferred.
   [-15791,-2663,10,-5,5.38,dikeLevel,true],
   [-15525,-2133,10,-5,6.69,dikeLevel,true],
-  [-15494,-2037,7.6,-3.8,1.66,dikeLevel]
-].map(([a,b,x,z,w,water=windrushLevel,stoneDeck=false])=>{
+  // The path bends north at the final board of the Moors FB.
+  // Stop the north handrail one stride short to clear the turn.
+  [-15494,-2037,7.6,-3.8,1.66,dikeLevel,false,.84]
+].map(([a,b,x,z,w,water=windrushLevel,stoneDeck=false,railCut=0])=>{
   const r=Math.hypot(x,z)
   const ground=k=>heightAt(...world(a+k*x,b+k*z))+.06
-  return {a,b,c:x/r,s:z/r,r,w,ends:[ground(-1),ground(1)],level:water(b)+1.05,stoneDeck}
+  return {a,b,c:x/r,s:z/r,r,w,ends:[ground(-1),ground(1)],level:water(b)+1.05,stoneDeck,railCut}
 })
 export {villageSpans as duckSpans}
 function deckLevel({r,ends,level},x){
@@ -871,16 +901,17 @@ function villageBridges(){
         i%3?'#8e7454':'#81664b',0,Math.atan2(y(u)-y(x),u-x))
     }
     for(const k of sides){
-      const z=k*(w/2-.082)
+      const z=k*(w/2-.082),end=r-(k<0?p.railCut:0)
       for(let j=-5;j<=5;j++){
-        const x=j*r/5
+        const x=j===5?end:j*r/5
         f.box(x,y(x)+.39,z,.135,1.4,.14,oak)
       }
       for(const [u,v] of [[-r,4.6-r],[4.6-r,r-4.6],[r-4.6,r]]){
         f.beam(u,y(u)-.2,z*.83,v,y(v)-.2,z*.83,.24,oak)
-        for(const h of [.48,1.04])f.beam(u,y(u)+h,z,v,y(v)+h,z,.101,oak)
+        const t=Math.min(v,end)
+        for(const h of [.48,1.04])f.beam(u,y(u)+h,z,t,y(t)+h,z,.101,oak)
       }
-      f.obstacle(0,z,2*r,.15)
+      f.obstacle((end-r)/2,z,r+end,.15)
       const x=k*(r-5.22)
       f.box(x,y(x)-1.84,0,1.12,3.21,w+.31,honey)
       f.box(x,y(x)-.29,0,1.26,.24,w+.53,trim)
@@ -966,7 +997,8 @@ function millFootbridge(){
     f.cyl(x+.31,y+2.148,1.43,.04,.04,.221,oak,8)
   }
   path([[-14948,-813],[-14927,-831],[-14921,-848],f.point(-10.9,0)],1.59)
-  path([f.point(10.9,0),[-14874,-847],[-14868,-836],[-14854,-842]],1.48)
+  path([f.point(10.9,0),[-14874,-847],[-14868,-836],[-14861.5,-831.28],
+    [-14851.55,-835.96],[-14852.84,-838.01]],1.48)
 }
 
 // The water meadows on each side of the race. The sheet records an
@@ -1038,8 +1070,17 @@ function millMeadows(g){
   // 1899 sheet XXXII.13, south of road 251. Small L-shaped
   // field barn still present before its removal by 1921 (Cotswold
   // Archaeology, Land south of Standlake Road pp.30–31, fig.8).
-  store('standlake-barn',[-14665.9,-708.6,-14658.8,-706.2],3.14,2.47,1.46,slab)
-  store('standlake-store',[-14666.4,-706.4,-14664.2,-705.7],2.32,2.13,.81)
+  const field=villageRange('standlake-barn',[-14665.9,-708.6,-14658.8,-706.2],3.14,2.47,1.46,slab,
+    {gableEnds:[1],source:'OS 1899 XXXII.13, Ashbrook A13 p.3',inferred:'Stable door and loft slit'})
+  field.front.door({id:'yard-0',x:1.26,width:2.13,height:2.09,sill:gradedSill(field,1.26,2.13),paint:oak,kind:'boarded',paired:true})
+  light(field.gables[1],'loft',0,2.68,.61,.702,false,1)
+  const x=-field.w/2
+  const shed=streetRange({id:'ducklington/standlake-store',period:1913,depth:2.32,eaves:2.13,
+    from:field.point(x,2.32),to:field.point(x+2.31,2.32),roof:{rise:.81,cover:tile},wall:material('rubble',stone),
+    source:'OS 1899 XXXII.13, Ashbrook A13 p.3',inferred:'Unlit store against field barn'})
+  const sill=gradedSill(shed.front,0,1.19)
+  shed.front.door({id:'yard-0',width:1.19,height:1.84,sill,paint:oak,kind:'boarded'})
+  shed.front.box(0,sill-.21,.069,1.38,.278,.384,honey)
   path([[-14673,-725],[-14673,-713],[-14669,-706],[-14662,-705]],2.19)
   quickset([[-14894,-749],[-14899,-730],[-14934,-679],[-14965,-642],[-15002,-581]])
   quickset([[-14890,-749],[-14799,-748],[-14726,-735],[-14680,-719]])
@@ -1061,9 +1102,9 @@ function millMeadows(g){
     shrub(site(0,0,x,z),0,0,1.013)
   }
   dryWall([[-14847,-767],[-14842,-776],[-14841,-781]],.93)
-  beds(-14822,-768,-14813,-768,3)
+  beds(-14825,-767,-14817,-767,2)
   store('race-shed',[-14846.8,-775,-14844.8,-780],2.71,2.33,1.18,slab)
-  windlass(-14811,-772,.156,true)
+  windlass(-14809.7,-771.86,.156,true)
   pump(-14811.7,-739.7,-1.1)
   path([[-14812,-759],[-14811,-746],[-14812,-740]],1.21)
 }
@@ -1154,11 +1195,12 @@ function farmCourts(g){
   store('pump-shed',[-15178,-1157.42,-15174.30,-1155.90],3.0)
   store('west-gate-shed',[-15204,-1111,-15199,-1116.56],3.5,2.54,1.64,slab)
   dryWall([[-15200,-1172],[-15210,-1154],[-15231,-1127]])
-  dryWall([[-15186,-1179],[-15197,-1159]])
+  dryWall([[-15194.52,-1163.51],[-15197,-1159]])
   dryWall([[-15203.77,-1122.22],[-15194,-1133],[-15184.78,-1124.36]])
   dryWall([[-15196,-1135],[-15186,-1146],[-15179,-1140]])
   parcel([[-15199,-1171],[-15188,-1178],[-15160,-1164],[-15172,-1149],[-15192,-1158]],lawn)
-  path([[-15141,-1169],[-15146.8,-1170.85],[-15154,-1164.9],[-15159.8,-1163.7]],1.58)
+  path([[-15141,-1169],[-15146.8,-1170.85],[-15150,-1167],[-15151.4,-1164.7],
+    [-15152.96,-1162.34],[-15155.47,-1162.17],[-15159.8,-1163.7]],1.58)
   path([[-15180,-1186],[-15184.75,-1178.32],[-15195.75,-1158.32],[-15194,-1149],[-15216,-1120]],1.69)
   beds(-15214,-1138,-15202,-1158,5)
   beds(-15201,-1132,-15194,-1143,3)
