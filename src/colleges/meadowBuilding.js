@@ -1,3 +1,7 @@
+import {facingDepth} from '../core/facade.js'
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {streetRange} from '../architecture/stoneRange.js'
 import {Color} from 'three'
 import {site} from '../core/site.js'
 import {face,pi,sides} from '../architecture/range.js'
@@ -246,7 +250,7 @@ function gateway(s){
 // The stables and school plots precede the Memorial Garden. Insall,
 // Faculty of Music heritage statement §§2.1.4–5, pl. 2.8 (1873–74) and
 // 25-inch OS. The trade changed around 1899, so no livery name.
-function serviceCourt(ground){
+export function serviceCourt(ground){
   const s=ground,ash='#c3af8c',trim='#e2ceaa',base='#a18e73',roof='#666869'
   const D=[-1,1],pane='#394141',lead='#454741',oak='#4f3728'
   function yardWall(x,z,X,Z,height,width,col){
@@ -259,57 +263,39 @@ function serviceCourt(ground){
     }
   }
   function yardHouse(x,z,X,Z,d,h,bays,coach=false){
-    const s=ground.level((x+X)/2,(z+Z)/2)
-    const w=Math.hypot(X-x,Z-z),C=(X-x)/w,S=(Z-z)/w,b=-Math.atan2(S,C)
-    function B(u,y,v,width,height,depth,col,rx=0){
-      s.box(x+C*u-S*v,y,z+S*u+C*v,width,height,depth,col,b,0,rx)
-    }
-    B(w/2,h/2-1.46,-d/2,w,h+2.92,d,coach?'#99664b':ash)
-    const cx=(x+X+S*d)/2,cz=(z+Z-C*d)/2
-    s.footprint(cx,cz,w,d,b)
-    s.obstacle(cx,cz,w,d,b)
+    const p=face(ground.level((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))
+    p.w=Math.hypot(X-x,Z-z)
+    const wall=coach?material('brick','#99664b'):material('ashlar',ash)
+    const {front,rear}=streetRange({id:'meadow-yard/'+x+'-'+z,period:1907,depth:d,eaves:h,
+      wall,roof:{rise:d*.34,cover:coach?'#725449':roof},gableEnds:D,gableBase:-2.92,
+      source:'OS Oxford college plate, Christ Church south yards. Anatomy School NHLE 1369650.',
+      inferred:'Pre-1970 roof form, coach doors, rear openings and sash sizes'},p)
     for(let j=0;j<bays;j++){
-      const u=w*(j+.5)/bays
+      const u=p.w*((j+.5)/bays-.5)
       if(coach){
-        B(u,1.61,.05,3.38,3.26,.14,oak)
-        for(let i=-5;i<=5;i++)B(u+i*.292,1.53,.136,.27,2.96,.066,i%2?'#54432e':'#604933')
+        const width=Math.min(3.38,p.w/bays-.41)
+        front.door({id:'coach-'+j,x:u,width,height:3.12,sill:.06,kind:'boarded',paired:true,paint:oak})
         for(const e of D){
-          for(const y of [.57,2.52])B(u+e*1.23,y,.195,.89,.088,.056,lead)
-          B(u+e*1.74,1.74,.15,.23,3.5,.36,base)
+          for(const y of [.57,2.52])front.box(u+e*(width/2-.46),y,.057,.89,.088,.056,lead)
+          front.box(u+e*(width/2+.09),1.74,.15,.19,3.5,.36,base)
         }
-        B(u,3.36,.17,3.86,.28,.4,trim)
+        front.box(u,3.36,.17,width+.44,.28,.4,trim)
         if(h>4.8){
-          B(u,h-.87,.1,1.1,.95,.2,oak)
-          for(let j=-2;j<=2;j++)B(u,h-.87+j*.16,.21,1,.084,.1,base)
+          front.opening({id:'vent-'+j,x:u,y:h-.87,kind:'fixed',width:1.1,height:.95,lights:1,rows:1})
+          for(let i=-2;i<=2;i++)front.box(u,h-.87+i*.16,.11,1,.084,.1,base)
         }
-      }else{
-        for(const y of [1.89,4.99]){
-          if(y===1.89&&j===1){
-            B(u,1.28,.1,1.34,2.56,.15,oak)
-            B(u,2.77,.15,1.83,.26,.52,trim)
-            continue
-          }
-          B(u,y,.04,1.46,2.03,.17,trim)
-          B(u,y,.14,1.24,1.78,.09,pane)
-          for(const e of D)B(u+e*.22,y,.21,.042,1.76,.05,cream)
-          for(let i=-1;i<=1;i++)B(u,y+i*.44,.21,1.26,.05,.06,cream)
-          B(u,y-.98,.2,1.62,.16,.43,base)
-        }
+      }else for(const y of [1.89,4.99]){
+        if(y===1.89&&j===1)front.door({id:'entry',x:u,width:1.34,height:2.56,paint:oak})
+        else front.opening({id:'court-'+j+'-'+y,x:u,y,kind:'sash',width:1.32,height:1.91,lights:3,rows:4})
+        if(y>2)rear.opening({id:'upper-'+j,x:-u,y,kind:'sash',width:1.13,height:1.62,lights:2,rows:4})
       }
     }
-    for(const e of D){
-      B(w/2,h,-d*(1-e)/2,w+.25,.22,.32,lead)
-      B(w/2,h+d*.17,-d/2+e*d/4,w+.35,.19,d*.61+.34,coach?'#725449':roof,e*.598)
-      const u=w/2+e*(w-.28)/2
-      s.gable(x+C*u+S*d/2,h,z+S*u-C*d/2,.29,d*.34,d,coach?'#9c674d':ash,b)
-    }
-    B(w/2,h+d*.34,-d/2,w+.46,.2,.22,base)
+    for(const e of D)p.box(0,h,-d*(1-e)/2,p.w+.25,.22,.32,lead)
     if(!coach){
-      B(w*.81,h+d*.3,-d/2,1.42,3.35,.91,'#966046')
-      for(const e of D)B(w*.81+e*.34,h+d*.3+1.89,-d/2,.39,.81,.43,'#9e604b')
+      p.box(p.w*.31,h+d*.3,-d/2,1.42,3.35,.91,'#966046')
+      for(const e of D)p.box(p.w*.31+e*.34,h+d*.3+1.89,-d/2,.39,.81,.43,'#9e604b')
     }
   }
-  const cream='#ede0c1'
   // Service sheds alongside Trill Mill Stream, on the inside bend
   // of the track to the barn. Door divisions are conjectural.
   yardHouse(516,686,500.5,663,4.65,4.07,6,true)
@@ -350,7 +336,7 @@ function serviceCourt(ground){
   }
   yardHouse(433,604,434,628,10,7.24,6)
   yardHouse(427,625,433,624,6,5.13,1,true)
-  yardHouse(443,628,456,627,6.3,6.3,3)
+  yardHouse(444.1,627.92,456,627,6.3,6.3,3)
   yardHouse(456,611,456,623,5.54,6.54,3)
   yardWall(427,604,432,606,1.77,.41,base)
   yardWall(443,608,454,610,1.66,.45,base)
@@ -378,17 +364,22 @@ function serviceCourt(ground){
     B(0,y+1.16,.16,n*.57+.51,.15,.31,base)
   }
   for(const [z,d,w,h] of [[-12.4,10.6,11.6,10.4],[.18,14.56,14.9,10.1],[12.37,9.81,14.86,9.52]]){
-    box(0,h/2-1.84,z,w,h+3.68,d,ash)
+    const model=building(face(k,0,z+d/2),{id:'meadow-yard/kitchen-'+z,period:1907,width:w,
+      depth:d,eaves:h,base:-3.68,roof:{rise:3.07,cover:roof},wall:material('ashlar',ash),
+      source:'OS college plate, Earth at 492,590 and EA DSM',inferred:'Refectory lights and rear joinery'})
+    box(0,h/2-1.84,z,w-2*facingDepth,h+3.68,d,ash)
     block(0,z,w,d)
     for(const e of D){
       box(e*w/4,h+1.53,z,Math.hypot(w/2,3.07)+.26,.21,d+.27,roof,0,-e*Math.atan(6.14/w))
       k.gable(0,h,z+e*(d-.31)/2,.32,3.07,w,ash,Math.PI/2)
       box(e*w/2,h,z,.57,.34,d+.2,trim)
+      const wall=model.elevation(e<0?'west':'east',face(k,e*w/2,z,e*pi/2),{width:d,skin:true})
       for(const i of [-1,0,1]){
-        const v=z+d*i*.33
-        lights(e*w/2,7.57,v,2,e*Math.PI/2)
-        if(i)lights(e*w/2,2.86,v,2,e*Math.PI/2)
-        else box(e*w/2,.55,v,.25,4.44,1.92,oak)
+        const x=d*i*.33
+        for(const y of [7.57,2.86]){
+          if(!i&&y<3)wall.door({id:'yard',width:1.92,height:3.1,paired:true,paint:oak})
+          else wall.opening({id:'light-'+i+'-'+y,x,y,width:1.42,height:2.14,lights:2,rows:2,kind:'square'})
+        }
       }
     }
   }
@@ -410,6 +401,11 @@ function serviceCourt(ground){
       beam(x+e*2.52,9.52,19.42,x,12.76,19.42,.19,trim)
     }
     box(x,8.12,18.2,4.92,2.84,2.21,ash)
+    // Step the projection back to the kitchen wall beneath the oriels.
+    for(const e of D){
+      box(x+e*1.89,6.59,18.16,.47,.25,2.21,base)
+      beam(x+e*1.89,6.48,19.03,x+e*1.89,5.46,17.21,.29,ash)
+    }
     lights(x,10.27,19.36,2,0)
     for(const y of [1.07,5.18,8.1])lights(x,y,y>6?19.36:17.29,3,0)
   }

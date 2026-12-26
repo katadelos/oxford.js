@@ -1,3 +1,6 @@
+import {building} from '../architecture/building.js'
+import {material} from '../architecture/materials.js'
+import {face,pi} from '../architecture/range.js'
 import {parcel,pasture} from './cover.js'
 import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
@@ -87,9 +90,13 @@ export function meadow(s){
 // Early C19 thatched barn. OS footprint and the surviving ridge in EA
 // DSM and Earth (534,701). West doors and braces are interpretive.
 // Omit both recent end extensions (Purcell, Christ Church Visitor Centre).
-function barn(ground){
+export function barn(ground){
   const b=placed(ground.level(537,700),537,700,Math.PI/2-.113,0)
   const {box,beam,block,gable}=b,oak='#5b412c',reed='#8a7455'
+  const model=building(face(b,0,3.885),{id:'meadow-yard/barn',width:25,depth:7.77,period:1907,
+    base:-.92,eaves:3.44,roof:{rise:4.29,cover:reed},wall:material('wood','#9f8565'),
+    source:'OS Oxford 25-inch, Purcell Christ Church Visitor Centre, EA DSM and Earth at 534,701',
+    inferred:'Bay divisions, door braces, west elevation and thatch thickness'})
   box(0,1.26,0,25,4.36,7.77,'#9f8565')
   block(0,0,25,7.77)
   for(const e of [-1,1]){
@@ -102,11 +109,12 @@ function barn(ground){
     box(0,.33,e*3.89,25,.83,.24,'#827463')
     for(let j=-6;j<=6;j++)box(j*2.02,1.96,e*3.9,.145,2.71,.138,oak)
     for(const y of [.9,3.09])box(0,y,e*3.89,25,.163,.19,oak)
+    const wall=model.elevation(e>0?'east':'west',face(b,0,e*3.885,e>0?0:pi))
     for(const u of [-7,0,7]){
-      for(let j=-6;j<=6;j++)box(u+.226*j,1.54,e*3.99,.221,3.1,.13,j%2?oak:'#654d37')
+      wall.door({id:'bay-'+u,x:u,width:2.94,height:3.04,sill:.04,kind:'boarded',paired:true,paint:oak})
       for(const k of [-1,1]){
-        beam(u+1.38*k,.31,e*4.09,u,2.74,e*4.09,.104,'#947456')
-        for(const y of [.31,2.74])box(u+.71*k,y,e*4.1,1.39,.128,.12,'#7a5a40')
+        wall.beam(u+1.38*k,.31,.217,u,2.74,.217,.104,'#947456')
+        for(const y of [.31,2.74])wall.box(u+.71*k,y,.211,1.39,.128,.12,'#7a5a40')
       }
     }
   }
