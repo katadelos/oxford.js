@@ -1,4 +1,4 @@
-// Crawley to New Mill, c.1900. OS 25-inch Crawley inset SP3311–3411.
+// Crawley to New Mill, 1904. OS 25-inch Crawley inset SP3311–3411.
 // Parcel numbers follow the plate. Habitat, crops, management, widths of
 // footways and individual trees are interpretations. Survey metres east / south.
 export const cropAngle=Math.atan2(-2,1)
@@ -7,8 +7,9 @@ export const paths=[
   {id:'sluice',width:1.61,points:[[-16784,-4540],[-16782.96,-4540.69],[-16791,-4553]]},
   {id:'mill-island',width:1.58,points:[[-16802,-4528],[-16814,-4520],[-16812,-4504],[-16798.08,-4489.81],[-16799,-4489]]},
   {id:'mill-walk',width:1.67,points:[[-16816,-4474],[-16835,-4425],[-16855,-4334]]},
-  // Branch east from the south bridgehead to plot 193's little F.B.
-  {id:'193',width:1.35,bridgeAt:3,points:[[-16816,-4474],[-16810,-4471],[-16788,-4447],[-16755,-4413],
+  // Carry on to the mill-walk fork clear of the southern handrail,
+  // then turn east to plot 193’s little F.B.
+  {id:'193',width:1.35,bridgeAt:3,points:[[-16816,-4474],[-16816.8,-4471.9],[-16788,-4447],[-16755,-4413],
     [-16730,-4396],[-16676,-4371],[-16648,-4356],[-16609,-4346],[-16554,-4338],
     [-16525,-4322],[-16498,-4321],[-16464,-4323],[-16382,-4325],[-16340,-4332]]},
   {id:'194',width:1.42,points:[[-16855,-4334],[-16846,-4305],[-16815,-4289],[-16765,-4268],
