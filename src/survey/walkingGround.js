@@ -19,6 +19,7 @@ import {iffleyDeck} from './iffley.js'
 import {villageStationDeck} from '../districts/north/villageStations.js'
 import {hanboroughDeck} from '../districts/north/hanborough.js'
 import {terraceFloor} from '../colleges/worcesterLevels.js'
+import {museumFloor} from '../university/ashmoleanLevels.js'
 import {millDeck} from './witneyMill.js'
 import {nearMill,millClear} from '../activity/millProduction.js'
 import {windrushCrossing} from '../districts/north/windrushCrossings.js'
@@ -118,6 +119,8 @@ export function walkingLevel(pavement){
       if(h!==undefined)return heightAt(...churchBase)+h
     }
     const [a,b]=grid(x,z)
+    const museum=museumFloor(a,b)
+    if(museum!==undefined)return museum
     const terrace=terraceFloor(a,b)
     if(terrace!==undefined)return terrace
     if(nearMill(x,z)){
