@@ -7,6 +7,7 @@ import {colonise} from './branching.js'
 // reading of the orchard symbols, not an identification of the cultivar.
 const habit={
   orchard:    {h:5.6, r:.18, reach:2.39, bole:.34, arms:6,  leaf:.082, wide:.63, count:16, length:.31, tint:0x829643, bark:0x948575, budget:3450},
+  plane:      {h:19,  r:.58, reach:6.7,  bole:.87, arms:16, leaf:.165, wide:.91, count:13, length:.55, tint:0x83a047, bark:0xe0d9b3, budget:6500},
   elm:        {h:17,  r:.45, reach:5.4,  bole:.84, arms:17, leaf:.096, wide:.61, count:23, length:.53, tint:0x789345, bark:0x857565, budget:4950},
   maple:      {h:12,  r:.31, reach:4.52, bole:.72, arms:14, leaf:.097, wide:.94, count:18, length:.47, tint:0x95a849, bark:0x91816c, budget:4600},
   lime:       {h:16,  r:.43, reach:5.25, bole:.91, arms:19, leaf:.106, wide:.84, count:21, length:.49, tint:0x91a847, bark:0x938574, budget:4900},
@@ -17,7 +18,7 @@ const habit={
 
 function blade(species){
   return (g,rand,i)=>{
-    const stalk=species==='maple'?124:species==='lime'?103:species==='orchard'?80:47
+    const stalk=species==='plane'?117:species==='maple'?124:species==='lime'?103:species==='orchard'?80:47
     g.lineTo(0,stalk+3)
     g.stroke()
     const veins=[]
@@ -25,7 +26,15 @@ function blade(species){
       g.beginPath()
       g.moveTo(0,stalk)
       const w=sign*(198+rand()*24)
-      if(species==='maple'){
+      if(species==='plane'){
+        // Platanus x hispanica. Long stalk, five angular lobes and
+        // sparse large teeth. Woodland Trust, London plane.
+        for(const [x,y] of [[.24,113],[.51,131],[.61,121],[.68,145],
+          [.98,173],[.77,182],[.76,205],[.59,216],[.93,250],[.89,259],
+          [1.04,320],[.79,308],[.82,331],[.4,309],[.26,311],
+          [.36,396],[.23,380],[.17,420],[.14,406],[0,495]])g.lineTo(w*x,y)
+        veins.push([.91*w,173,stalk],[w,315,stalk],[.31*w,387,251])
+      }else if(species==='maple'){
         // Three large lobes and two smaller basal lobes with a palmate fan.
         for(const [x,y] of [[.36,104],[.74,121],[.91,190],[.55,197],[.65,250],
           [1.08,306],[.91,319],[1,369],[.44,323],[.36,346],[.49,401],[.25,389],[0,495]]){
@@ -96,11 +105,33 @@ function bark(species){
     g.strokeStyle=smooth?'#866f5399':'#423529a0'
     g.stroke()
   }
+  if(species==='plane'){
+    // Cream inner plates break through the olive-grey skin. Repeat
+    // the contours straddling each texture edge in the adjoining tile.
+    for(let i=0;i<186;i++){
+      const a=rand()*512,b=rand()*512,r=7+35*rand()
+      const edge=[]
+      for(let j=0;j<19;j++){
+        const t=tau*j/19,w=(.59+.56*rand())*r
+        edge.push([w*Math.cos(t),w*Math.sin(t)*1.19])
+      }
+      g.fillStyle=['#a5a484','#918d71','#efe8ce','#d4cda3','#b8bb98'][i%5]
+      for(const x of [a,a<60?a+512:a-512])for(const y of [b,b<60?b+512:b-512]){
+        if(x< -60||x>572||y< -60||y>572)continue
+        g.beginPath()
+        for(const [u,v] of edge)g.lineTo(x+u,y+v)
+        g.closePath()
+        g.fill()
+        g.strokeStyle='#635f4f4d';g.stroke()
+      }
+    }
+  }
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.userData.triplanar=true
-  map.repeat.set(1.36,-1.16)
+  if(species==='plane')map.repeat.set(.57,-.51)
+  else map.repeat.set(1.36,-1.16)
   skins.set(species,map)
   return map
 }
@@ -143,7 +174,7 @@ function scaffold(wood,base,ground,rand,species){
     const spread=species==='elm'?.72+.34*Math.sin(3.6*t):species==='lime'||species==='holly'?1-.72*t:1-.48*t
     const span=reach*spread*(.85+.29*rand())
     const rise=fruit?h*(.28+.26*t):stool?h*(.6+.29*rand()):
-      (h+base.y-foot.y)*(species==='elm'?.39+.31*t+.26*rand():.19+.37*rand())
+      (h+base.y-foot.y)*(species==='elm'?.39+.31*t+.26*rand():species==='plane'?.37+.4*rand():.19+.37*rand())
     // Older scaffold bends out of the cup and turns up again. The split
     // above a crook supports two patches of leaves with daylight between.
     function joint(u,d,v){

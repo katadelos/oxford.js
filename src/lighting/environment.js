@@ -1,3 +1,4 @@
+import {environment as landscapeWeather} from '../landscape/v2/environment.js'
 import {illuminance,luminance} from './photometry.js'
 import {developerTools} from './developer.js'
 import {thunderstorm} from './storm.js'
@@ -413,6 +414,9 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     film.value=uniforms.snow.value?0:Math.max(rainRate,film.value-dt*drying)
     const fast=uniforms.fast.value
     uniforms.windTime.value+=Math.min(.05,dt)
+    landscapeWeather.wetness=film.value
+    landscapeWeather.snow=uniforms.snow.value
+    landscapeWeather.storm=uniforms.storm.value
     if(uniforms.storm.value){
       storm??=thunderstorm(scene,uniforms.flash)
       if(!sun.castShadow)storm.reset()

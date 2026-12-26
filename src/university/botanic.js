@@ -10,9 +10,12 @@ import {level} from '../water/waterways.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {site} from '../core/site.js'
-import {world} from '../survey/southRoads.js'
-import {tree,willow,broadleaf,shrub} from '../landscape/trees.js'
-import {garden,gardenBearing,botanicRoads,gardenBank} from '../survey/botanicSurvey.js'
+import {beds,parcels,paths} from '../survey/botanicLandscape.js'
+import {collections} from '../landscape/v2/collections.js'
+import {cultivatedBeds} from '../landscape/v2/cultivation.js'
+import {plantings} from '../landscape/v2/habitat.js'
+import {plantStand} from '../landscape/v2/trees.js'
+import {garden,gardenBearing,gardenBank,basins} from '../survey/botanicSurvey.js'
 import {magdalenBridge} from '../water/botanicBridge.js'
 
 export {botanicViews,botanicRoads,bridgeHeight,onBridge,cherwellHead,cherwellNorth} from '../survey/botanicSurvey.js'
@@ -119,14 +122,11 @@ function perimeter(){
 // Taunt POX0093714 and POX0089521 (1901). Grass and low hoop edging
 // in front of Danby Gate, with a gravel fork and shrubs at the piers.
 // The ground over the former Jewish cemetery is kept open.
-function grounds(s){
-  const grass=points=>parcel(points.map(p=>garden(...p)),lawn)
-  grass([[-64,-93.5],[-7,-79.87],[39.59,-66.69],[59,-58],[65,-31],[74,0],
-    [74,46],[64,69],[48,70],[10,76],[-58,64],[-62,44]])
-  parcel([...gardenBank.slice(1,-1),garden(12,73),garden(54,27),garden(52,-45)],lawn)
-  parcel([[1125,432],[1154,458],[1140,507],[1115,491],[1116,464]],pasture)
-  for(const [line,width] of botanicRoads.slice(2))path(line,width,gravel)
-  path([garden(-21,-60),garden(-12,-58),garden(0,-57.6),garden(12,-58),garden(20,-59)],3.2,gravel)
+function grounds(){
+  for(const {points,use} of parcels){
+    if(use!=='bed')parcel(points,use==='pasture'?pasture:lawn)
+  }
+  for(const {points,width} of paths)path(points,width,gravel)
   for(const k of both){
     const wire={ornament:'#545344'}
     for(const [x,z,n] of [[k*2.24,-60.1,5],[k*2.24,-76,14]]){
@@ -139,24 +139,11 @@ function grounds(s){
         }
       }
     }
-    for(const [x,h] of [[5.03,2.97],[6.47,2.37],[7.23,1.35],[10.843,1.88],[12.33,2.41]])
-      shrub(s,...world(...garden(k*x,-56.03-.4*Math.sin(x))),h)
-    path([garden(k*8.965,-58.4),garden(k*8.965,-48.4),garden(k*7,-40.9)],1.419,gravel)
   }
-  for(const [x,z,h] of [[-48,-77,15],[-21,-70,11],[7.5,-67.6,14.2],[19,-66.4,12.5]])
-    tree(s,...world(...garden(x,z)),h,0,true)
-  for(const [x,z,h] of [[-55,-83,14],[-34,-72,13],[-5,-69,11],[31,-64.9,10],[49,-56,11]])
-    broadleaf(s,...world(...garden(x,z)),h,true)
-  // Taunt POX0094018 (1913) and Minn POX0103510 (1890s). Spreading
-  // trees frame the inner walk, with open gravel against the gate.
-  // Individual stems and crown extents are approximate.
-  for(const [x,z,h] of [[-10.6,-44.8,14.8],[9.3,-44.7,15.7],[-23.8,-36.9,13.4],
-    [22.7,-36.5,12.7],[-7.8,-36.1,11.3],[11.9,-35.8,10.6]])
-    broadleaf(s,...world(...garden(x,z)),h,true)
-  river(s)
+  river()
 }
 
-function river(s){
+function river(){
   const rubble=material('rubble','#9f926f'),coping=material('weatheredAshlar','#cabb96')
   for(let i=1;i<gardenBank.length;i++){
     const [a,b]=gardenBank[i-1],[x,z]=gardenBank[i],w=Math.hypot(x-a,z-b)
@@ -167,33 +154,16 @@ function river(s){
     for(let j=0;j<n;j++)f.box((j+.5)*w/n-w/2,y+1.683,0,w/n-.014,.17,.706,coping)
     f.obstacle(0,0,w,.61)
   }
-  // POX0560742 shows a break in the far canopy at the bridge, then
-  // branches overhanging the water. Species and individual stems inferred.
-  for(const [a,b,h] of [[1128,424,9],[1123,434,13],[1119,449,11],[1116,464,12],
-    [1117,481,10],[1116,491,8],[1086,515,10],[1042,538,12],[1014,555,9]])
-    willow(s,...world(a,b),h)
-  for(const [a,b,h] of [[1136,434,14],[1131,446,16],[1124,455,12],[1138,462,15],
-    [1126,477,14],[1136,487,11],[1146,495,12],[1102,508,12],[1061,532,14],
-    [1086,487,11],[1062,501,10],[1033,516,12]])
-    broadleaf(s,...world(a,b),h,true)
-  for(const [a,b,h] of [[1123,426,3],[1118,436,4],[1116,446,3],[1115,461,3],
-    [1115,476,4],[1115,488,3],[1094,482,2],[1081,496,2.6]])
-    shrub(s,...world(a,b),h)
 }
 
-function fountain(z,scale){
-  const f=plot(0,z),water='#5c8981'
+function fountain({z,scale,datum}){
+  const base=plot(0,z),f=placed(base,0,0,0,datum-base.datum)
   const profile=[[3.764,-.5],[3.764,.276],[3.843,.312],[3.843,.482],[3.443,.482],[3.443,.256],
     [.484,.256],[.484,.339],[.345,.396],[.199,.579],[.217,.799],[.473,.964],[.797,1.068],[.891,1.198],[.888,1.283],[0,1.283]]
   const rim=new T.Mesh(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),56),new T.MeshLambertMaterial({color:wall,side:T.DoubleSide}))
   rim.scale.x=scale
   rim.castShadow=rim.receiveShadow=true
   f.add(rim)
-  const pond=new T.Mesh(new T.CylinderGeometry(3.452,3.452,.044,56),new T.MeshLambertMaterial({color:water}))
-  pond.position.y=.331
-  pond.scale.x=scale
-  pond.receiveShadow=true;f.add(pond)
-  f.cyl(0,1.294,0,.785,.785,.045,water,32)
   f.cyl(0,1.666,0,.02,.049,.75,'#b6d3c8',8)
   for(let i=0;i<8;i++){
     const pt=t=>[Math.sin(i*pi/4)*t*1.144,1.289+2.296*t-3.24*t*t,Math.cos(i*pi/4)*t*1.144]
@@ -205,73 +175,9 @@ function fountain(z,scale){
   }
 }
 function planting(s){
-  // Balfour's 1884–88 rectangular systematic beds. The OS gives walks
-  // and compartments, not a plant-by-plant record of the collection.
-  const pos=[],colors=[],tint=new T.Color()
-  let seed=1897
-  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  const leaves=['#70823a','#778a47','#657735','#4e7334','#839047','#69782f','#597144']
-  const blooms=['#f7e5ba','#cf6337','#e7c94e','#ad5358','#d9916a','#d2a3bf','#967fac']
-  const pick=a=>a[Math.floor(rand()*a.length)]
-  const [cx,cz]=world(...garden(0,0)),[bx,bz]=world(...garden(1,0))
-  const c=bx-cx,t=bz-cz
-  const f=placed(s,cx,cz,-Math.atan2(t,c),0)
-  function triangle(col,a,b,d){
-    tint.set(col).multiplyScalar(.81+.29*rand())
-    for(const [u,y,v] of [a,b,d]){
-      pos.push(cx+c*u-t*v,y,cz+t*u+c*v)
-      colors.push(tint.r,tint.g,tint.b)
-    }
-  }
-  function bed(x,z,w,d){
-    f.box(x,-.016,z,w,.152,d,'#6f5237')
-    f.box(x,.017,z,w+.087,.056,d+.095,'#a2895f')
-    const groups=Math.ceil(w/3.72)
-    for(let j=0;j<groups;j++){
-      const col=pick(leaves),flower=rand()<.63?pick(blooms):null,h=.288+rand()*.572
-      const offset=x-w/2+j*w/groups
-      f.box(offset+.264,.256,z-d*.409,.037,.46,.047,'#796448')
-      f.box(offset+.264,.478,z-d*.409,.189,.103,.031,'#e7e0cc',0,0,-.374)
-      for(let l=0;l<Math.ceil(w/groups*d*5);l++){
-        const u=offset+rand()*w/groups,v=z+(rand()-.5)*d*.92,height=h*(.46+rand()*.61),r=.13+rand()*.15
-        for(let k=0;k<4;k++){
-          const a=rand()*2*pi,sn=Math.sin(a),cs=Math.cos(a)
-          triangle(col,[u,.04,v],[u+r*sn,height,v+r*cs],[u+r*cs,.05,v-r*sn])
-        }
-        if(flower&&rand()<.35){
-          const y=height+.063
-          triangle(flower,[u-.088,y,v],[u,y-.113,v+.054],[u+.088,y,v])
-          triangle(flower,[u,y,v-.088],[u,y-.122,v],[u,y,v+.088])
-        }
-      }
-    }
-  }
-  for(const [x,w] of [[-44.75,13.37],[-16.01,22.17],[16.175,21.94],[42.061,12.46]]){
-    for(const side of both){
-      const count=x< -40?6:side<0?7:8
-      for(let j=0;j<count;j++){
-        const y=side*(8.97+3.927*j)
-        const shorten=j===0&&Math.abs(x)<20?5.24:0
-        bed(x+Math.sign(x)*shorten/2,y,w-shorten,2.117)
-      }
-    }
-  }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geometry.computeVertexNormals()
-  const plants=new T.Mesh(geometry,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
-  plants.receiveShadow=true;plants.castShadow=true;s.add(plants)
-  // Retain open views through the two axes. The locations of individual
-  // specimens and trees flanking the pinetum are approximate.
-  for(const [x,z,h] of [[-53.34,-33.211,9.3],[-38.4,-5.289,8.6],[-28.29,6.29,7.39],
-    [-26,-6.39,10.37],[-10.42,4.59,8.09],[8.22,-5.02,10.15],[27.876,-4.269,7.45],[36.289,5.496,8.72],
-    [49.14,-33.71,8.46],[-52.98,27.18,6.9],[-37.1,43.22,9.48],[-14.69,43.06,10.47],
-    [11.15,44.09,8.39],[35.316,45.76,9.86],[49.1,33.96,6.81],
-    [-61.53,-44.81,12.331],[-62.453,-33.92,14.723],[-62.16,-14.698,11.573],
-    [73.71,21.085,8.14],[73.91,30.28,12.35],[68.57,58.715,8.541],
-    [-45.76,71.65,13.844],[-37.73,74.26,12.264],[-24.43,75.3,8.44]])
-    tree(s,...world(...garden(x,z)),h)
+  plantStand(s,plantings('botanic'),{worldSpace:true})
+  cultivatedBeds(s,beds)
+  collections(s,beds)
   // Beds and equipment of the later rock and bog gardens did not yet
   // occupy the meadow south of the lower pool.
   const plinth=plot(0,63.88)
@@ -286,8 +192,7 @@ export function botanic(s){
   perimeter()
   botanicRanges()
   botanicHouses()
-  grounds(s)
-  fountain(0,1)
-  fountain(59.69,.685)
+  grounds()
+  for(const basin of basins)fountain(basin)
   planting(s)
 }

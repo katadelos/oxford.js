@@ -1,3 +1,4 @@
+import {cutHeight} from './v2/landUse.js'
 import * as T from 'three'
 import {meadowSoil} from './v2/soil.js'
 import {mobile} from '../core/device.js'
@@ -256,6 +257,8 @@ export function coverWindow(){
 // Undefined means the valley cover owns this sample. Zero is deliberate
 // bare ground, for instance a gravel walk cut through a sown enclosure.
 export function growthAt(a,b){
+  const cut=cutHeight(a,b)
+  if(cut!==undefined)return cut
   const i=Math.floor(a/span),j=Math.floor(b/span)
   const layer=growthSheet?.directory[key(i,j)]
   if(!layer)return

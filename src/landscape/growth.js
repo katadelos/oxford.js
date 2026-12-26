@@ -1,3 +1,4 @@
+import {clearance} from './v2/landUse.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {grid,world,angle} from '../survey/southRoads.js'
@@ -32,8 +33,8 @@ function stems(close,rand){
   }
   for(let row=0;row<4;row++)for(let i=0;i<6;i++){
     const x=(row-1.5)*.25+rand()*.1-.05,z=(i+rand())/6-.5
-    const h=.78+rand()*.31,bend=.03+rand()*.12
-    const w=close ? .014 : .088
+    const h=.78+rand()*.31,bend=.013+rand()*.073
+    const w=close ? .014 : .019+.017*rand()
     point(x-w,-.08,z-w,.35);point(x+w,-.08,z+w,.4);point(x+bend,h,z,.99)
     point(x,-.08,z+w,.32);point(x+bend,h,z-w,.86);point(x+bend+w,h,z,1)
     if(!close)continue
@@ -211,6 +212,8 @@ export function growth(scene,clear){
           if(cut===0||cut===undefined&&code||!available(a,b,x,z))continue
           const site=habitat(a,b)
           if(site?.use==='arable'&&cut>.54)continue
+          const width=Math.min(step,clearance(a,b)/.82)
+          if(width<.09)continue
           const r0=step*.48
           const edge=bare(x+r0,z)||bare(x-r0,z)||bare(x,z+r0)||bare(x,z-r0)
           let h=cut??(.17+.06*Math.sin(.52*a)*Math.sin(.35*b))
@@ -218,11 +221,11 @@ export function growth(scene,clear){
           if(site&&site.use!=='outside'){
             const shade=site.shade*current.leaf
             const patch=.94+.18*Math.sin(a*.51+b*.32+Math.cos(.24*b))+.13*Math.sin(.68*b-.35*a)
-            h*=.88*current.growth*patch*(.87+.32*site.moisture)*(1-.48*shade)*(1-.6*site.wear)
+            h*=.88*current.growth*patch*(.78+.28*site.moisture+.26*site.fertility)*(1-.48*shade)*(1-.6*site.wear)
             color=tint.copy(color).lerp(green,site.moisture).multiplyScalar((1-.53*shade)*(.64+.39*patch))
           }
           const y=heightAt(x,z)
-          place(turf,step,a,b,x,z,y,d+(eye.y-y)**2,h,((x*71+z*37+x*z)&3)*Math.PI/2,color,edge ? .48 : step)
+          place(turf,step,a,b,x,z,y,d+(eye.y-y)**2,h,((x*71+z*37+x*z)&3)*Math.PI/2,color,edge ? Math.min(width,.48) : width)
         }
       }
     }

@@ -1,6 +1,7 @@
 // Compile survey metres into a habitat field and stable, addressable plants.
 // Environmental scores are suitability estimates, not sampled soil chemistry.
 use std::io::{self, Read, Write};
+use std::{cmp::Reverse, collections::BinaryHeap};
 
 #[derive(Clone, Copy)]
 struct Cell {
@@ -11,10 +12,12 @@ struct Cell {
     path: f32,
     ditch: f32,
     hedge: f32,
+    managed: bool,
     moisture: f32,
     shade: f32,
     litter: f32,
     flow: f32,
+    drainage: f32,
 }
 struct Tree {
     x: f32,
@@ -40,7 +43,7 @@ fn main() {
     let cut = bytes.windows(5).position(|p| p == b"\nend\n").unwrap();
     let mut lines = std::str::from_utf8(&bytes[..cut]).unwrap().lines();
     let parse = |s: &str| s.parse::<f32>().expect("survey number");
-    let [left, top, cols, rows, step]: [f32; 5] = lines
+    let [left, top, cols, rows, step, recruit]: [f32; 6] = lines
         .next()
         .unwrap()
         .split_whitespace()
@@ -65,10 +68,12 @@ fn main() {
             path: 999.,
             ditch: 999.,
             hedge: 999.,
+            managed: false,
             moisture: 0.,
             shade: 0.,
             litter: 0.,
-            flow: 1.,
+            flow: step * step,
+            drainage: 0.,
         })
         .collect();
     assert_eq!(cells.len(), w * h);
@@ -94,26 +99,36 @@ fn main() {
         if tag == "land" {
             let points = &v[1..];
             assert!(points.len() >= 6 && points.len() % 2 == 0);
-            for (i, c) in cells.iter_mut().enumerate() {
-                let (x, z) = coord(i);
-                let mut inside = false;
-                let mut prev = &points[points.len() - 2..];
-                for p in points.chunks_exact(2) {
-                    if (p[1] > z) != (prev[1] > z)
-                        && x < p[0] + (z - p[1]) * (prev[0] - p[0]) / (prev[1] - p[1])
-                    {
-                        inside = !inside
+            let bounds = points
+                .chunks_exact(2)
+                .fold([w, h, 0, 0], |[l, t, r, b], p| {
+                    let (u, v) = (xcell(p[0]), zcell(p[1]));
+                    [l.min(u), t.min(v), r.max(u), b.max(v)]
+                });
+            for j in bounds[1]..=bounds[3] {
+                for k in bounds[0]..=bounds[2] {
+                    let i = j * w + k;
+                    let c = &mut cells[i];
+                    let (x, z) = coord(i);
+                    let mut inside = false;
+                    let mut prev = &points[points.len() - 2..];
+                    for p in points.chunks_exact(2) {
+                        if (p[1] > z) != (prev[1] > z)
+                            && x < p[0] + (z - p[1]) * (prev[0] - p[0]) / (prev[1] - p[1])
+                        {
+                            inside = !inside
+                        }
+                        prev = p;
                     }
-                    prev = p;
-                }
-                if inside && c.land == 0 {
-                    c.land = v[0] as u8
+                    if inside && c.land == 0 {
+                        c.land = v[0] as u8
+                    }
                 }
             }
             continue;
         }
         let (x, z) = (v[0], v[1]);
-        let (a, b) = if tag == "gap" { (x, z) } else { (v[4], v[5]) };
+        let (a, b) = (v[4], v[5]);
         let (dx, dz) = (a - x, b - z);
         let pad = if tag == "water" { 76. } else { 14. };
         for j in zcell(z.min(b) - pad)..=zcell(z.max(b) + pad) {
@@ -131,50 +146,53 @@ fn main() {
                             c.level = v[3] + t * (v[7] - v[3])
                         }
                     }
-                    "path" | "road" | "gap" => c.path = c.path.min(d),
+                    "path" | "road" => c.path = c.path.min(d),
                     "ditch" => c.ditch = c.ditch.min(d),
-                    "hedge" => c.hedge = c.hedge.min(d),
+                    "hedge" | "cut" if d < c.hedge => {
+                        c.hedge = d;
+                        c.managed = tag == "cut";
+                    }
+                    "hedge" | "cut" => {}
                     "fence" => {}
                     _ => panic!("unknown survey line: {}", tag),
                 }
             }
         }
     }
-    // Route runoff downhill on the DTM. Drainage converges on local hollows,
-    // drains and the channel. Flat cells retain their contribution locally.
-    let mut order: Vec<_> = (0..w * h).collect();
-    order.sort_by(|&a, &b| cells[b].height.total_cmp(&cells[a].height));
-    for i in order {
-        let c = cells[i];
+    // Priority flood. A flat or enclosed depression drains via its lowest
+    // saddle to a real outlet. The flood surface never changes the drawn DTM.
+    let mut open = BinaryHeap::new();
+    let mut parent = vec![usize::MAX; w * h];
+    let mut order = Vec::with_capacity(w * h);
+    let elev = |c: Cell| (c.height * 16.).round() as i32;
+    for (i, &c) in cells.iter().enumerate() {
         if i % w == 0 || i % w == w - 1 || i < w || i >= w * (h - 1) || c.bank < 0. || c.ditch < 0.
         {
-            continue;
+            parent[i] = i;
+            open.push(Reverse((elev(c), i)));
         }
-        let mut slope = 0.;
-        let mut out = i;
-        for k in [
-            i - w - 1,
-            i - w,
-            i - w + 1,
-            i - 1,
-            i + 1,
-            i + w - 1,
-            i + w,
-            i + w + 1,
-        ] {
-            let s = (c.height - cells[k].height)
-                / if k % w == i % w || k / w == i / w {
-                    1.
-                } else {
-                    1.414
-                };
-            if s > slope {
-                slope = s;
-                out = k
+    }
+    while let Some(Reverse((level, i))) = open.pop() {
+        order.push(i);
+        let (x, z) = (i % w, i / w);
+        for j in z.saturating_sub(1)..=(z + 1).min(h - 1) {
+            for k in x.saturating_sub(1)..=(x + 1).min(w - 1) {
+                let n = j * w + k;
+                if parent[n] != usize::MAX {
+                    continue;
+                }
+                parent[n] = i;
+                let h = elev(cells[n]);
+                let depth = (level - h).max(0) as f32 / 16.;
+                let grade = (h - level).max(0) as f32 / (16. * step);
+                cells[n].drainage = unit(0.55 + grade * 2.5 - depth * 0.9);
+                open.push(Reverse((h.max(level), n)));
             }
         }
-        if out != i {
-            cells[out].flow += c.flow
+    }
+    for i in order.into_iter().rev() {
+        if parent[i] != i {
+            cells[parent[i]].flow += cells[i].flow;
         }
     }
     // Cell-stable candidates. New survey elsewhere never advances a shared RNG.
@@ -183,17 +201,34 @@ fn main() {
         let (x, z) = coord(i);
         let seed = noise(x, z);
         let water = unit(1. - c.bank / 65.) * unit(1. - (c.height - c.level - 0.5) / 3.);
-        c.moisture =
-            unit(0.16 + water * 0.55 + unit(1. - c.ditch / 7.) * 0.42 + c.flow.ln() * 0.052);
+        c.moisture = unit(
+            0.16 + water * 0.55
+                + unit(1. - c.ditch / 7.) * 0.42
+                + (c.flow / 4.).ln_1p() * 0.045
+                + (0.55 - c.drainage) * 0.35,
+        );
         if c.land == 3 {
             c.moisture = c.moisture.max(0.88)
         }
-        if c.land == 0 || c.bank < 2.8 || c.path < 2.4 || c.ditch < 1.4 {
+        if c.path <= 0. && c.land != 0 {
+            c.land = 11
+        }
+        if recruit == 0.
+            || c.land == 11
+            || c.land == 0
+            || c.bank < 2.8
+            || c.path < 2.4
+            || c.ditch < 1.4
+        {
             continue;
         }
         let r = (seed >> 16) as f32 / 65536.;
         let v = (seed & 65535) as f32 / 65536.;
-        let (kind, height) = if c.land == 4 {
+        // Cut stools belong to the laid section, including new growth.
+        // Only an uncut boundary recruits independent shrub crowns.
+        let (kind, height) = if c.land == 4 && r < 0.19 {
+            ([0, 1, 5, 7][(seed % 4) as usize], 6. + 12. * v)
+        } else if c.land == 7 {
             if (i % w) % 4 != 1 || (i / w) % 4 != 1 {
                 continue;
             }
@@ -211,7 +246,7 @@ fn main() {
             )
         } else if c.hedge < 2.8 && r < 0.016 {
             ([0, 1, 9, 10][(seed % 4) as usize], 9. + 6. * v)
-        } else if c.hedge < 1.6 && r < 0.06 {
+        } else if !c.managed && c.hedge < 1.6 && r < 0.06 {
             (
                 if v < 0.48 {
                     7
@@ -274,7 +309,7 @@ fn main() {
     }
     let mut stdout = io::BufWriter::new(io::stdout().lock());
     for c in cells {
-        let q = |x: f32| (unit(x) * 7.).round() as u16;
+        let q = |x: f32| (unit(x) * 7.).round() as u32;
         let edge = if c.bank < 0. {
             1
         } else if c.bank < 4. || c.ditch < 2. {
@@ -284,12 +319,44 @@ fn main() {
         } else {
             0
         };
-        let word = c.land as u16
-            | q(c.moisture) << 3
-            | q(c.shade) << 6
-            | q(c.litter) << 9
-            | edge << 12
-            | ((3. * unit(1. - (c.path + 0.5) / 3.)).round() as u16) << 14;
+        // Management changes the topsoil. A dug bed and the compacted
+        // gravel beside it can share grade, parent material and canopy.
+        let wear = unit(1. - (c.path + 0.5) / 3.);
+        let shelter = unit(1. - c.hedge / 6.);
+        let dug = c.land == 10;
+        let compaction = if dug {
+            0.06
+        } else {
+            unit(
+                wear * 0.82
+                    + match c.land {
+                        1 => 0.36,
+                        8 => 0.27,
+                        _ => 0.14,
+                    },
+            )
+        };
+        let organic = unit(
+            if dug { 0.74 } else { 0.18 } + 0.41 * c.litter + 0.27 * c.moisture + 0.14 * shelter
+                - 0.22 * compaction,
+        );
+        let drainage =
+            unit(c.drainage + if dug { 0.23 } else { 0. } - 0.28 * compaction - 0.25 * c.moisture);
+        let fertility = unit(
+            0.17 + 0.73 * organic + if c.land == 5 || dug { 0.23 } else { 0. } - 0.32 * compaction,
+        );
+        let exposure = unit(1. - c.shade * 0.77 - shelter * 0.68);
+        let word = c.land as u32
+            | q(c.moisture) << 4
+            | q(c.shade) << 7
+            | q(c.litter) << 10
+            | edge << 13
+            | ((3. * wear).round() as u32) << 15
+            | q(drainage) << 17
+            | q(organic) << 20
+            | q(fertility) << 23
+            | q(compaction) << 26
+            | q(exposure) << 29;
         stdout.write_all(&word.to_le_bytes()).unwrap()
     }
     stdout.write_all(&out).unwrap()

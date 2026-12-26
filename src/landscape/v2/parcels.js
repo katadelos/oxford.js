@@ -10,7 +10,7 @@ import {division} from './parcelsPlan.js'
 
 const crops={
   hay:{colour:'#a6a052',height:.35},pasture:{colour:'#88944d',height:.19},
-  marsh:{colour:'#6c8348',height:.4},wood:{colour:'#6b783f',height:.08},
+  marsh:{colour:'#6c8348',height:.4},wood:{colour:'#6b783f',height:.08},orchard:{colour:'#83924e',height:.115},
   arable:{colour:'#b4a05c',height:.61}
 }
 const verge={colour:'#788544',height:.31,priority:4}
@@ -18,7 +18,7 @@ const timber='#776049',pale='#957d56'
 const bankMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 
 function field({points,use},angle){
-  const material={...crops[use],priority:1}
+  const material={...crops[use],priority:use==='orchard'?3:1}
   parcel(points,material)
   if(use!=='arable'&&use!=='hay')return
   const x=points.map(p=>p[0]),z=points.map(p=>p[1])
@@ -50,6 +50,9 @@ function drain(points){
   path(points,2.54,verge)
   path(points,1.23,{colour:'#625735',height:.12,priority:5})
   path(points,.65,{colour:'#3d4930',height:.027,priority:6})
+  bank(points,false)
+}
+function bank(points,hedge){
   const normals=mitres(points)
   const positions=[],colors=[],indices=[]
   for(let i=1;i<points.length;i++){
@@ -58,9 +61,12 @@ function drain(points){
       const t=j/n,A=a+(x-a)*t,B=b+(z-b)*t
       const [u,v]=normals[i-1].map((q,k)=>q+(normals[i][k]-q)*t)
       const h=.24+.047*Math.sin(.71*A+.41*B),k=positions.length/3
-      for(const sign of [-1,1])for(const [d,y,r,g,f] of [
+      const section=hedge?[
+        [0,.66*h,.09,.068,.029],[.46,h*.72,.11,.094,.041],[.79,h*.47,.139,.164,.036],[1.21,-.08,.107,.124,.033]
+      ]:[
         [.32,-.04,.085,.065,.025],[.72,h,.125,.143,.041],[1.07,h*.88,.174,.194,.068],[1.68,-.075,.117,.133,.033]
-      ]){
+      ]
+      for(const sign of [-1,1])for(const [d,y,r,g,f] of section){
         const X=A+u*d*sign,Z=B+v*d*sign
         positions.push(X,heightAt(...world(X,Z))+y,Z)
         colors.push(r,g,f)
@@ -136,12 +142,14 @@ function planks(points,i,width){
 export function farmlandV2(g,{parcels,paths,boundaries,cropAngle}){
   const {fields,runs,gates}=division(parcels,boundaries)
   for(const p of fields.values())field(p,cropAngle)
-  for(const {kind,points,uses} of runs){
+  for(const run of runs){
+    const {kind,points,uses}=run
     if(kind==='ditch')drain(points)
     else if(kind==='fence')fence(points)
     else{
       path(points,2.65,verge)
-      laidHedge(g,points,uses.has('arable')?1.52:1.21)
+      bank(points,true)
+      laidHedge(g,points,uses.has('arable')?1.52:1.21,run)
     }
   }
   for(const g of gates)gate(g)

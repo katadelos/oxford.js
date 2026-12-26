@@ -3,7 +3,7 @@ import {mobile} from '../../core/device.js'
 import {nativeBuildings} from '../../core/staticInstances.js'
 import {heightAt} from '../terrain.js'
 import {specimen} from './specimen.js'
-import {current,dressCanopy} from './season.js'
+import {phenology,dressCanopy} from './season.js'
 
 // Poly Haven, Jolcham Oak Bark 01 (CC0). Decode only on the approach
 // to an oak. Keep the same projection and scale as the isolated study.
@@ -44,7 +44,7 @@ function growModel({species,seed,height}){
     if(m.isInstancedMesh){
       if(species==='birch')mat.alphaTest=.19
       mat.defines.LANDSCAPE_V2=1
-      dressCanopy(m)
+      dressCanopy(m,species)
       if(!nativeBuildings){
         // WebGL uses the blade's coverage, with pigment in the shoot tint.
         const source=mat.map.image,canvas=document.createElement('canvas')
@@ -110,7 +110,8 @@ export function specimenView(){
     lod.autoUpdate=false
     const {species,seed}=lod.userData.specimen
     const leaves=lod.levels[1].object.children[1]
-    dressCanopy(leaves)
+    dressCanopy(leaves,species)
+    dressCanopy(lod.levels[2].object.children[1],species)
     sites.set(lod,{lod,key:species+seed,leaves,range:0})
   }
   function remove(lod){
@@ -145,6 +146,9 @@ export function specimenView(){
       mid.object.visible=!far.object.visible
     }
     close.sort((a,b)=>a.range-b.range)
+    // A jump into a grove can bring several costly growth solves into
+    // range together. Keep the matching reduced crown until its turn.
+    let grew=false
     for(const {lod,key,leaves} of close.slice(0,mobile?3:7)){
       const {species}=lod.userData.specimen
       if(species==='oak'&&!bark){
@@ -154,7 +158,11 @@ export function specimenView(){
       const [fine,mid]=lod.levels
       let model=fine.object.children[0]
       if(!model){
-        if(!library.has(key))library.set(key,growModel(lod.userData.specimen))
+        if(!library.has(key)){
+          if(grew)continue
+          library.set(key,growModel(lod.userData.specimen))
+          grew=true
+        }
         const template=library.get(key)
         model=new T.Group()
         model.scale.copy(template.scale)
@@ -179,7 +187,7 @@ export function specimenView(){
         fine.object.add(model)
         model.updateMatrixWorld(true)
         for(const mesh of model.children)if(!mesh.isInstancedMesh)seatRoots(mesh)
-        if(current.fall&&species!=='holly'){
+        if(phenology(species).fall){
           const {a,b}=lod.userData.specimen
           const sites=[]
           for(const mesh of model.children)if(mesh.isInstancedMesh){
@@ -193,7 +201,7 @@ export function specimenView(){
         }
       }
       for(const mesh of model.children)if(mesh.isInstancedMesh||mesh.userData.deciduous)
-        mesh.visible=leaves.material.visible&&(species==='holly'||current.leaf>0)
+        mesh.visible=leaves.material.visible&&phenology(species).leaf>0
       fine.object.visible=true
       mid.object.visible=false
     }

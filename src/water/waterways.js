@@ -11,7 +11,7 @@ import {ferryChannel,ferryLevel} from '../districts/east/marstonFerry.js'
 import {streamLine} from '../survey/castleSurvey.js'
 import {radii} from './stream.js'
 import * as T from 'three'
-import {gardenBank,cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
+import {garden,basins,gardenBank,cherwellNorth,cherwellHead,bridge,bridgeBearing,bridgeLength,deck} from '../survey/botanicSurvey.js'
 import {gradeTerrainSteps,terrain,townTerrain,terrainShader} from '../landscape/terrain.js'
 import {grid,world} from '../survey/southRoads.js'
 
@@ -230,6 +230,21 @@ export function river(scene,air){
     const base=positions.length/3
     for(const value of points)positions.push(value)
     for(const index of faces)indices.push(base+index)
+  }
+  // The Botanic Garden pools sit on level masonry. Share sky, rain
+  // and reflections with the river but never follow the channel datum.
+  for(const {z,scale,datum} of basins){
+    const [x,y]=world(...garden(0,z))
+    for(const [r,h] of [[3.452,.353],[.785,1.316]]){
+      const disk=[x,datum+h,y],faces=[]
+      for(let i=0;i<56;i++){
+        const t=i*Math.PI/28
+        const [u,v]=world(...garden(r*scale*Math.cos(t),z+r*Math.sin(t)))
+        disk.push(u,datum+h,v)
+        faces.push(0,(i+1)%56+1,i+1)
+      }
+      surface(disk,faces)
+    }
   }
   // Intersect successive bank offsets at each bend. Limit the extension at
   // acute turns so a tight mill race cannot project across the next bank.

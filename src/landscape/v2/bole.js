@@ -2,15 +2,15 @@ import * as T from 'three'
 
 // Fuse the roots, bole and primary forks before meshing. Each tapered
 // capsule touches only a small box of the specimen's local distance grid.
-export function bole(origin){
-  const n=208,h=.052,row=n*n,dist=new Float32Array(n*row).fill(1)
-  const zero=origin.clone().sub(new T.Vector3(5.4,.88,5.4))
+export function bole(origin,extent=5.4){
+  const h=.052,n=Math.ceil(2*extent/h),rows=208,row=n*rows,dist=new Float32Array(n*row).fill(1)
+  const zero=origin.clone().sub(new T.Vector3(extent,.88,extent))
   const local=p=>p.clone().sub(zero).divideScalar(h)
   function segment(a,b,r,s){
     const v=b.clone().sub(a),inv=1/v.lengthSq()
     const pad=(Math.max(r,s)+.21)/h
     const lo=a.clone().min(b).addScalar(-pad).floor().max(new T.Vector3())
-    const hi=a.clone().max(b).addScalar(pad).ceil().min(new T.Vector3(n-1,n-1,n-1))
+    const hi=a.clone().max(b).addScalar(pad).ceil().min(new T.Vector3(n-1,rows-1,n-1))
     const blend=Math.min(.17,r*.48)
     for(let z=lo.z;z<=hi.z;z++)for(let y=lo.y;y<=hi.y;y++){
       let i=z*row+y*n+lo.x
@@ -31,10 +31,10 @@ export function bole(origin){
 
   // Surface nets. One vertex at the average of the cell's edge crossings,
   // one quad round each sign-changing edge, continuous normals through each fork.
-  function finish(scene,map){
+  function finish(scene,map,species='Oak'){
     const p=[],indices=[],col=[],ids=new Int32Array(dist.length)
     const strides=[1,n,row],corners=[0,1,n,n+1,row,row+1,row+n,row+n+1]
-    for(let z=1;z<n-1;z++)for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
+    for(let z=1;z<n-1;z++)for(let y=1;y<rows-1;y++)for(let x=1;x<n-1;x++){
       const i=z*row+y*n+x
       if(dist[i]===1&&dist[i+1]===1&&dist[i+n]===1&&dist[i+row]===1&&dist[i+n+1]===1&&dist[i+row+1]===1&&dist[i+row+n]===1&&dist[i+row+n+1]===1)continue
       const point=new T.Vector3()
@@ -76,7 +76,7 @@ export function bole(origin){
     geometry.computeVertexNormals()
     const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide}))
     mesh.axes=axes
-    mesh.name='Oak · fused bole and scaffold'
+    mesh.name=species+' · fused bole and scaffold'
     mesh.userData.level=mesh.castShadow=mesh.receiveShadow=true
     scene.add(mesh)
   }

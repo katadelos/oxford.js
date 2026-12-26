@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {conifer} from './conifers.js'
 import {oak} from './wood.js'
 import {ash} from './ash.js'
 import {birch} from './birch.js'
@@ -11,6 +12,7 @@ import {broadleaf} from './broadleaf.js'
 export function specimen(species,seed,bark){
   const tree=new T.Group(),base=new T.Vector3(),floor=()=>0
   if(species==='oak')oak(tree,base,floor,bark)
+  else if(species==='pine'||species==='yew')conifer(tree,species,seed)
   else if(species==='birch')birch(tree,base,floor,seed,.76)
   else if(species==='beech')beech(tree,base,floor,seed)
   else if(species==='ash')ash(tree,base,floor,seed)

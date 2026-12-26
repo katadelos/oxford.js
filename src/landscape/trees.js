@@ -1,4 +1,5 @@
-import {dressCanopy} from './v2/season.js'
+import {dressCanopy,current} from './v2/season.js'
+import {dressCollection} from './v2/collections.js'
 import * as THREE from 'three'
 import {nativeBuildings} from '../core/staticInstances.js'
 import {standRecords} from './standRecords.js'
@@ -437,6 +438,13 @@ export function plantForm(s,x,z,height,form,matrix,wood,leaves){
   const {width,low,stem}=form
   add(patch.near,form.wood,form.bark??bark,wood)
   add(patch.near,form.leaves,form.material,leaves)
+  // A hedge keeps its surveyed section at distance. Its entire line,
+  // including openings, has one obstacle record per unbroken span.
+  if(form.distant){
+    add(patch.far,form.distant.wood,form.bark??bark,wood)
+    add(patch.far,form.distant.leaves,form.farMaterial,leaves)
+    return
+  }
   // Low undergrowth has no trunk obstacle or skyline silhouette.
   if(form.stool)return
   add(patch.far,farTrunk,bark,wood)
@@ -457,7 +465,8 @@ export function visiblePlants(scene){
   const matrix=new THREE.Matrix4(),box=new THREE.Box3(),patch=new THREE.Box3()
   function register(source){
     if(!source.userData.plant&&!source.userData.field)return
-    dressCanopy(source)
+    if(source.userData.collection)dressCollection(source,current)
+    else dressCanopy(source)
     // The tree builder reserves 16 or 64 slots per species in a stand.
     // Trim unused space before either the shadow or colour pass uploads it.
     if(source.userData.plant&&source.count<source.instanceMatrix.count){

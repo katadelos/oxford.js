@@ -66,7 +66,8 @@ export const botanicRoads=[
   [[bridge(0,0),bridge(bridgeLength,0)],10.08,true],
   path([[1.08,-88],[1.4,-80],[.86,-65],[0,-55],[0,-12],[0,-5.7]],3.86),
   path([[0,5.7],[.04,48.9],[0,52.85]],3.63),
-  path([[-69,-1],[-57,-1.2],[-33,-1.04],[-7,-.56]],3.51),
+  // Stop the round end at the eastern edge of the Rose Lane carriageway.
+  path([[-65.45,-1],[-57,-1.2],[-33,-1.04],[-7,-.56]],3.51),
   path([[6.35,0],[31.6,0],[56,.12],[73,.25]],3.28),
   path(Array.from({length:33},(_,i)=>[5.72*Math.cos(i*Math.PI/16),5.7*Math.sin(i*Math.PI/16)]),4.32),
   path([[-56.6,-42.73],[-56.57,46.2],[-55.4,48.9],[-53.12,50.1],[53.7,50.52],[54.96,47.34],[53.8,-37.9],[54.28,-40.65],[-53.51,-40.91],[-56.6,-39.4]],3.17),
@@ -80,7 +81,13 @@ export const botanicRoads=[
   path([[-58.49,53.01],[-52.5,58.03],[-42,60.57],[-17.93,63.4],[0,66.32],[13.16,69],[15.26,55.2],[50.78,54.66]],2.78),
   path(Array.from({length:29},(_,i)=>[6.57*Math.cos(i*Math.PI/14),59.69+6.44*Math.sin(i*Math.PI/14)]),2.78)
 ]
+// EA survey at each centre. Keep the water at the masonry datum even
+// if the viewer first loads the distant, coarse terrain at another site.
+export const basins=[{z:0,scale:1,datum:56.5-64},{z:59.69,scale:.685,datum:56.415-64}]
 export const botanicViews=[
+  ['Botanic order beds',...garden(-22,10.9335),110,1.47,-10],
+  ['Botanic family beds',...garden(-27,34.52),39,1.62,-5],
+  ['Botanic garden walk',...garden(0,22),29,1.68,-4],
   ['Danby Gate',...garden(.4,-70.35),209,1.68,11],
   ['Botanic Garden',...garden(10.94,0),299,1.68,4],
   ['The glasshouses',...garden(71.82,3.96),342,1.67,5],

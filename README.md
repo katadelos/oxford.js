@@ -197,7 +197,17 @@ Choose **Vale from above** to see the patchwork west of Oxford, or **Marston pas
 
 The field shapes come from the National Library of Scotland’s OS 25-inch mosaic across a 16 km square. Automated tracing can merge adjoining plots or follow a path or sheet join. Neighbouring fields meet along their mapped divisions. Hedgerows, trees and occasional gaps interpret those lines. Individual crops, furrow directions and cattle placements are illustrative. Close to the ground the cereal rows have stalks, leaves and ears. From higher up the same rows are shaded into the ground. Low ground favours hay and pasture, with more cereals, stubble and turned soil on higher ground.
 
-### Landscape V2 on the Windrush
+### Landscape V2
+
+Use the full city build for the Botanic Garden. Serve `dist/pages` on localhost and open [the grass aisle](http://127.0.0.1:8000/?native=1&day=180#botanic-order-beds), [the fountain walk](http://127.0.0.1:8000/?native=1&day=180#botanic-garden-walk) or [the winter collection](http://127.0.0.1:8000/?native=1&day=14#botanic-order-beds). The [garden survey](src/survey/botanicLandscape.js) uses the Danby Gate axis, with the upper fountain at the origin. Each bed controls the soil section, planting divisions, labels and grass exclusion. Family locations and individual specimens are interpretations of the garden around 1901.
+
+- **Terrain** combines the elevation field, channel sections and drainage. [Habitat](src/landscape/v2/habitat.js) reads 64 m pages at a sample spacing of 0.5 m in the garden and 2 m on the Windrush. Moisture, drainage, organic matter, compaction, fertility, acidity and exposure are relative estimates. The flood pass routes runoff through depressions without raising the terrain mesh.
+- **Land use** takes [cut lines](src/landscape/v2/landUse.js) from the survey in metres. The same boundaries guide grass clearance and the WebGPU surface pages. Use a bed for cultivated soil, a walk for metalling and a boundary with openings for a fence, hedge or ditch. Hedge management accepts `laid`, `trimmed`, `overgrown` or `formal`. For an eastbound hedge, `brush:1` puts the rough side to the south. Break the line at a change of treatment.
+- **Vegetation** uses the [stand](src/landscape/v2/stand.js) to derive competition for light, crown shape and litter distribution. The [specimen builders](src/landscape/v2/specimen.js) supply close trees and the branches and shoots used for distant crowns. [Collections](src/landscape/v2/collections.js) group herbaceous plants by family. Flowering, foliage, grain and leaf fall follow the selected day. Rain, snow and wind come from the viewer weather.
+
+The build runs [the landscape compiler](tools/landscape/compile.mjs) for each changed survey. For source previews after survey edits run `node tools/landscape/compile.mjs`. Pass `--force` to rebuild both surveys. Keep the garden's planted list explicit. The Crawley survey also recruits trees from suitable habitat.
+
+#### Windrush valley
 
 Build just the valley around Crawley and New Mill with Node, Rust and the [viewer dependencies](AGENTS.md#survey-and-iterate-with-the-agent-cli).
 
@@ -206,11 +216,9 @@ python3 tools/build.py --windrush
 python3 -m http.server 8798 --bind 127.0.0.1 --directory dist/windrush
 ```
 
-Open [Horseshoe willow](http://127.0.0.1:8798/?native=1&day=180#horseshoe-willow) in WebGPU. Try [the orchard in autumn](http://127.0.0.1:8798/?native=1&day=293#new-mill-orchard) and [the field oak in winter](http://127.0.0.1:8798/?native=1&day=14#crawley-field-oak). The `day` parameter sets the day of the year from 1 to 366 for vegetation in this reach. Weather and time of day have separate controls.
+Open [Horseshoe willow](http://127.0.0.1:8798/?native=1&day=180#horseshoe-willow) in WebGPU. Try [the laid hedge](http://127.0.0.1:8798/?native=1&day=180#windrush-hedge), [the orchard in autumn](http://127.0.0.1:8798/?native=1&day=293#new-mill-orchard) and [the field oak in winter](http://127.0.0.1:8798/?native=1&day=14#crawley-field-oak). The `day` parameter sets the day of the year from 1 to 366 for vegetation in this reach. Weather and time of day have separate controls.
 
 Edit [the Crawley survey](src/survey/crawleyLandscape.js) in metres east and south. Parcels carry land use. Each boundary follows one line with gaps given by distance along the line and opening width, both in metres. Give a tree its own position, species and height in `standards` where the planting needs to be explicit. [River sections](src/landscape/v2/channel.js) follow [surveyed channels](src/survey/windrush.js). Field uses, management and individual trees are interpretations of the mapped landscape around 1900.
-
-The build runs [the landscape compiler](tools/landscape/compile.mjs) when its inputs change. For source previews after a survey edit, run `node tools/landscape/compile.mjs --force`. The Rust pass writes 2 m habitat samples in 64 m pages. [habitat(a,b)](src/landscape/v2/habitat.js) reads ground use, moisture, shade, litter, water, margins, hedges and wear. The [specimen builders](src/landscape/v2/specimen.js) supply both the close trees and the branches and shoots used for distant crowns.
 
 ### Ground surfaces
 

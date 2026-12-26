@@ -322,7 +322,15 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // A fascia can be ten metres wide and only forty centimetres
       // high. Test its actual elevation against the roofline.
       const solid=(fixed||sign&&mesh.userData.level)&&!mesh.isInstancedMesh
-      const [base,top]=(upright||solid)&&!mesh.userData.level?groundRange(sphere):[0,0]
+      // Drape both the patch and its individual plants. Otherwise a
+      // whole hedge high above the datum can be rejected at y=0 before
+      // visiblePlants gets a chance to test the actual stems.
+      const planted=mesh.userData.plant
+      const [base,top]=(upright||solid||planted)&&!mesh.userData.level?groundRange(sphere):[0,0]
+      if(planted){
+        sphere.center.y+=(base+top)/2
+        sphere.radius+=(top-base)/2
+      }
       let low=upright?vertical[0]+m[13]+base:sphere.center.y-sphere.radius
       let high=upright?vertical[1]+m[13]+top:sphere.center.y+sphere.radius
       let bounds,front

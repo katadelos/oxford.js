@@ -24,6 +24,7 @@ import {layout,shadowLayout,packets} from './packets.js'
 import {texture,mipTexture} from './texture.js'
 import {setts,roadMaterials} from '../../src/landscape/sett.js'
 import {survey} from './survey.js'
+import {surfacePage,nearPlan} from '../../src/landscape/v2/landUse.js'
 import {coverWindow} from '../../src/landscape/cover.js'
 import {grid,C,S} from '../../src/survey/southRoads.js'
 
@@ -183,26 +184,51 @@ export async function nativeCity(canvas,device,context,format){
   // Six by six rolling cover atlas, addressed modulo the survey page. Only
   // the new row/column crosses the bus when walking over a page edge.
   let sheet,tiles,stage,centreI,centreJ
-  const slots=new Array(36)
+  const slots=new Array(111)
+  let fine=false,empty
   function allocateCover(side){
     tiles?.destroy()
-    tiles=device.createTexture({size:[side,side,36],format:'rgba8unorm',usage:upload})
+    tiles=device.createTexture({size:[side,side,fine?111:36],format:'rgba8unorm',usage:upload})
     resources[31]=tiles.createView({dimension:'2d-array'})
     stage=new Uint32Array(side*side)
+    empty=new Uint32Array(side*side)
     slots.fill(null)
   }
   allocateCover(1)
+  // Three five-by-five windows. With the eye somewhere in the middle
+  // square the inner two page radii are always resident, even on a turn.
+  function detailWindow(a,b,span,base,side){
+    const i=Math.floor(a/span),j=Math.floor(b/span)
+    for(let y=j-2;y<=j+2;y++)for(let x=i-2;x<=i+2;x++){
+      const slot=base+((x%5+5)%5)+5*((y%5+5)%5),key=x+65536*y
+      if(slots[slot]===key)continue
+      const page=surfacePage(x,y,span,side)
+      if(page||slots[slot]!=null)
+        device.queue.writeTexture({texture:tiles,origin:[0,0,slot]},page??empty,{bytesPerRow:side*4},[side,side])
+      slots[slot]=key
+    }
+  }
+  let fineX,fineZ
   function landscape(eye){
     const next=coverWindow()
     if(!next)return
     const [a,b]=grid(eye.x,eye.z),i=Math.round(a/128),j=Math.round(b/128)
-    if(sheet===next.runs&&i===centreI&&j===centreJ)return
+    const x=Math.floor(a/12),z=Math.floor(b/12)
+    if(sheet===next.runs&&i===centreI&&j===centreJ&&x===fineX&&z===fineZ)return
+    fineX=x;fineZ=z
+    const active=nearPlan(a,b,fine?280:254)
     const {side}=next
-    if(tiles.width!==side){
+    if(tiles.width!==side||active!==fine){
+      fine=active
       allocateCover(side)
       if(material)bindMaterials()
     }
-    if(sheet!==next.runs)slots.fill(null)
+    if(sheet!==next.runs)slots.fill(null,0,36)
+    if(fine){
+      detailWindow(a,b,12,36,side)
+      detailWindow(a,b,48,61,side)
+      detailWindow(a,b,120,86,side)
+    }
     sheet=next.runs
     centreI=i;centreJ=j
     params[96]=i;params[97]=j

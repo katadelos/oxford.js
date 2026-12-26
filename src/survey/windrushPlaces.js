@@ -23,6 +23,8 @@ export const millViews=[
   ['Witney Mills Counting House',-15569.595,-3815.714,88.957,-5,1.65]
 ]
 const valleyViews=[
+  ['Windrush hedge',-16797.5,-5035,312,-12,1.45],
+  ['Windrush hedge bank',-16807,-5029,49,-6,1.62],
   ['Crawley water meadows',-17024,-5116,103,-6,5.8],
   ['The Horseshoe, Windrush',-16919,-5062,63,-8,2.6],
   ['Horseshoe willow',-16924,-5063,54,9,1.69],
@@ -223,5 +225,5 @@ export function leavingWindrush({x,z}){
 }
 
 const query=new URLSearchParams(location.search)
-export const landscapeVisit=valleyViews.some(([name])=>anchorFor(name)===location.hash.slice(1))
+export const landscapeVisit=/^#(botanic-|danby-gate|the-glasshouses)/.test(location.hash)||valleyViews.some(([name])=>anchorFor(name)===location.hash.slice(1))
 export const localWindrush=anchors.has(location.hash.slice(1))&&!query.has('lint')&&query.get('world')!=='full'

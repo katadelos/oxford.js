@@ -1,4 +1,4 @@
-import {habitat,inReach} from './habitat.js'
+import {habitat,inReach,habitatRegion} from './habitat.js'
 
 function cellNoise(x,y){
   let h=Math.imul(x,73856093)^Math.imul(y,19349663)
@@ -18,13 +18,15 @@ function noise(x,y){
 // Keep metalling, trodden paths and the exact edge of a headland intact.
 export function meadowSoil(pixels,mask,side,west,north,pitch){
   const width=side*pitch
-  if(!inReach(west+width*.5,north+width*.5,width*.5))return
+  const region=habitatRegion(west+width*.5,north+width*.5,width*.5)
+  if(!region)return
+  const {step}=region
   const cells=new Map()
   function sample(i,j){
     const key=i+j*65536
     let cell=cells.get(key)
     if(!cell){
-      const s=habitat(2*i+1,2*j+1)
+      const s=habitat(step*(i+.5),step*(j+.5))
       const meadow=s&&s.use!=='outside'
       cell=meadow?[s.moisture-.35,s.shade,s.litter,s.wear]:[0,0,0,0]
       cells.set(key,cell)
@@ -36,7 +38,7 @@ export function meadowSoil(pixels,mask,side,west,north,pitch){
     if(!mask[k]||!pixels[k+3])continue
     const a=west+(x+.5)*pitch,b=north+(y+.5)*pitch
     if(!inReach(a,b))continue
-    const u=(a-1)/2,v=(b-1)/2,i=Math.floor(u),j=Math.floor(v)
+    const u=a/step-.5,v=b/step-.5,i=Math.floor(u),j=Math.floor(v)
     const p=sample(i,j),q=sample(i+1,j),r=sample(i,j+1),s=sample(i+1,j+1)
     const blend=n=>(p[n]+(q[n]-p[n])*(u-i))*(1-v+j)+(r[n]+(s[n]-r[n])*(u-i))*(v-j)
     const damp=blend(0),shade=blend(1),mulch=blend(2),wear=blend(3)

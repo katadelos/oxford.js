@@ -18,6 +18,30 @@ fn surveySurface(p:vec2f)->vec4f{
   let s=textureSampleLevel(coverPages,repeatSampler,uv,layer.x+6*layer.y,0.);
   return vec4f(pow(s.rgb/max(.01,s.a),vec3f(2.2)),s.a*fade);
 }
+fn cutPage(at:vec2f,span:f32,base:i32)->vec4f{
+  let side=f32(textureDimensions(coverPages).x);
+  let cell=at/span;
+  let tile=floor(cell);
+  let layer=vec2i(tile-5.*floor(tile/5.));
+  let uv=(fract(cell)*(side-8.)+4.)/side;
+  return textureSampleLevel(coverPages,repeatSampler,uv,base+layer.x+5*layer.y,0.);
+}
+fn surveyCut(p:vec2f)->vec4f{
+  if(textureNumLayers(coverPages)<=36u){return vec4f(0.);}
+  let delta=abs(surveyRotation*(p-view.eye.xz));
+  let reach=max(delta.x,delta.y);
+  if(reach>=240.){return vec4f(0.);}
+  let at=vec2f(336.,326.)+surveyRotation*(p-vec2f(-83.,58.));
+  var field=cutPage(at,120.,86);
+  if(reach<96.){
+    field=mix(cutPage(at,48.,61),field,smoothstep(70.,96.,reach));
+  }
+  if(reach<24.){
+    field=mix(cutPage(at,12.,36),field,smoothstep(16.,24.,reach));
+  }
+  field.a*=1.-smoothstep(207.,240.,reach);
+  return field;
+}
 struct Motion {cycle:vec4f, velocity:vec4f, action:vec4f, feet:vec4f, incline:vec4f}
 @group(0) @binding(0) var<uniform> view:View;
 @group(0) @binding(1) var<storage,read> relief:array<u32>;
@@ -595,6 +619,25 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     wetRoad=streetMoisture(lanes,detail.r,grit,rut,crown);
     road*=.73+.29*lanes.r-.16*rut+detail.r*.34+detail.g*.25;
     tint=mix(mix(turf,yard,smoothstep(.01,.29,lanes.b)),mix(.81*yard,road,smoothstep(.1,.23,lanes.r)),smoothstep(.015,.06,lanes.r));
+    let cut=surveyCut(p.xz);
+    if(cut.a>0.){
+      // A spaded edge has a dark vertical lip and a few loose grains.
+      // Trampled tracks lose that lip and break up across the verge.
+      let granular=1.-smoothstep(.015,.105,footprint);
+      let clump=billow(p.xz*vec2f(.91,1.56)).x-.5;
+      let gritMask=billow(p.xz*vec2f(32.,47.)).y-.5;
+      let soft=.23+.10*cut.b+.17*smoothstep(.036,.24,footprint);
+      let stoneMix=smoothstep(.5-soft,.5+soft,cut.r+(.15+.47*cut.b)*(gritMask*granular+clump*cut.b));
+      let sward=mix(vec3f(.129,.215,.054),vec3f(.199,.218,.064),cut.b);
+      let blades=billow(p.xz*vec2f(13.,24.)).x-.5;
+      let verge=1.-.21*(1.-cut.b)*(1.-smoothstep(0.,.48,abs(.49-cut.r)));
+      let grass=sward*verge*(.34+cut.g*1.27)*(1.+.31*clump+.48*blades*granular+.46*grit+.25*detail.r);
+      let gravel=mix(vec3f(.417,.341,.232),vec3f(.346,.253,.149),cut.b)
+        *(.48+cut.g)*(1.+.64*grit+.33*detail.g+.25*gritMask*granular+.11*clump);
+      tint=mix(tint,mix(grass,gravel,stoneMix),cut.a);
+      crown=mix(crown,.009*grit+.005*gritMask,cut.a*stoneMix);
+      snowLane=mix(snowLane,vec2f(.68*stoneMix,0.),cut.a);
+    }
   }else if(kind==8.){
     let paving=textureSampleLevel(stone,repeatSampler,p.xz*.25,max(0.,lod-2.));
     tint=paving.rgb;
