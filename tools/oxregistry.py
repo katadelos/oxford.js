@@ -80,6 +80,8 @@ plots("colleges/pembroke", "pembroke", "pembroke",
 plots(CENTRAL+"aldatesApproach", "aldatesApproach", "aldates-approach",
       "82 83 84 85 88 89 90 91 92-93 jobmaster almshouses stores dragon inn-yard stables dining saddler "
       "arch chemist wheatsheaf house corner shops black pembroke-1 pembroke-2 pembroke-3 pembroke-4")
+plots(CENTRAL+"follyBridge", "follyBridge", "folly-bridge", "isis backwater", "follyIsland")
+plots(CENTRAL+"follyIsland", "follyIsland", "folly-bridge", "castle shirley pair salters wharf cottage hut office")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
       "marketStalls marketCorners marketRoofs marketFront marketSouth marketClock marketZero")
 plots(CENTRAL+"marketZero", "marketZero", "covered-market", "zero", "marketHall")

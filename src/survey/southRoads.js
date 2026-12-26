@@ -13,7 +13,7 @@ export function grid(x,z){
 // Ease the approach past the projecting civic bays and back into Pembroke.
 export const aldatesLine=[[336,326],[341,345],[355.6,374],[365.5,399],[373,418],[380,440],
   [388,465],[391,479],[393,491],[397,515],[401.5,543],[410,640],[418,735],[427,790],
-  [430,845],[432,900],[438,970],[443,1010],[448,1095]]
+  [430,845],[432,900],[433.892,922],[438.02,970],[440.26,996],[443,1010],[448,1095]]
 export function aldatesWalk(z,side){
   if(z>=478)return [4.74,z<511?(side>0?10:4.4):z<630?6:z<783?2.5:2]
   const north=Math.max(0,Math.min(1,(399-z)/54))

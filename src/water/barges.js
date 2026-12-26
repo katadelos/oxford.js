@@ -73,14 +73,19 @@ export function barges(s){
       post(u,end-.75,-12,.093,1.64,coal)
     }
   }
-  // Punts and skiffs tied alongside the landing above the boathouses.
-  for(let j=0;j<9;j++){
-    const {b,hull}=berth(449+j*2.25,953+(j%3),1.63)
-    hull(6.1,1.43,.38,j%3===0?'#33493d':honey)
-    b(0,.36,0,4.72,.078,1.09,'#735037')
-    for(let k=-1;k<=1;k++)b(k*1.33,.49,0,.31,.1,1.31,pale)
+  // POX0204077 and POX0070097. Leave the open water off the
+  // landing steps clear of the turning circle of the moving punts.
+  for(let j=0;j<6;j++){
+    const {b}=berth(445.14+j*1.76,959.42,1.565)
+    const paint=j%3===0?'#33493d':'#62422c'
+    b(0,.024,0,6.13,.127,1.27,honey)
+    for(const k of [-1,1]){
+      b(0,.193,k*.648,6.21,.373,.073,paint)
+      b(0,.397,k*.648,6.26,.046,.102,honey)
+      b(k*3.068,.186,0,.062,.342,1.29,paint)
+      b(k*2.749,.383,0,.673,.062,1.31,honey)
+    }
+    for(let k=-1;k<=1;k++)b(k*1.346,.29,0,.287,.067,1.28,pale)
+    for(let i=-6;i<=6;i++)b(i*.382,.109,0,.063,.066,1.173,'#795438')
   }
-  const {b,post}=berth(457,957,-.026)
-  for(let j=-28;j<=28;j++)b(j*.43,.58,0,.417,.15,2.45,honey)
-  for(let i=-4;i<=4;i++)for(const d of [-1,1])post(i*2.91,.31,d*1.22,.108,1.62,coal)
 }

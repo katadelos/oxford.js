@@ -1,5 +1,6 @@
 import {reachesV2} from '../landscape/v2/channel.js'
 import {channelSurface,channelMargins} from '../landscape/v2/channelMesh.js'
+import {axis,deckLevel} from '../survey/folly.js'
 import {parkLakes} from '../survey/eynshamPark.js'
 import {blenheimLake} from '../data/blenheimLake.js'
 import {waterWalk,ditch} from '../survey/magdalenSurvey.js'
@@ -110,14 +111,15 @@ export function* gradeSouth(){
         h=nearestBank(x,z,true) ? Math.min(h,graded) : graded
       }
       if(x>1136&&x<1545&&z>24&&z<385)h=waterMeadow(x,z,h,dist)
-      if(x>361&&x<478&&z>960&&z<982)h=level+2.14
-      if(z>=961&&z<=981&&x>404&&x<448)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(Math.abs(x-436),6,11))
-      if(z>885&&z<1040){
-        const ramp=Math.max(Math.abs(x-432-.086*(z-900))-9,Math.abs(z-959)-43)
-        // OS Grandpont, Folly Bridge. Carry both abutments and the
-        // island across the last 4 m grid cell under each deck. The EA
-        // bed samples between them belong to the channels below.
-        if(z<926.5||z>991.5||z>957.5&&z<986.5)h=T.MathUtils.lerp(level+3.65,h,T.MathUtils.smoothstep(ramp,0,21))
+      if(z>885&&z<1040&&x>340&&x<500){
+        const offset=Math.abs(x-axis(z))
+        // The quay supplies the entire island surface. Submerge the
+        // coarse grid even at the tip so grass cannot pierce the wall.
+        if(z>952&&z<992&&x>=348&&x<492)h=Math.min(h,level-.82)
+        if(z<925||z>995){
+          const ramp=Math.max(offset-8,Math.abs(z-959)-42)
+          h=T.MathUtils.lerp(deckLevel,h,T.MathUtils.smoothstep(ramp,0,21))
+        }else if(offset<10)h=Math.min(h,level-.82)
       }
     }
     // Cut the bank below the masonry face and bring the lawn up behind
@@ -268,6 +270,12 @@ export function river(scene,air){
     surface(vertices,faces)
   }
   for(const line of channels)ribbon(line,p=>p[2]*1.12+3,()=>level)
+  // The plan ribbons diverge around the masonry island. Continue
+  // the water plane under its vertical quay and both landings.
+  surface([[347,950],[494,950],[494,993],[347,993]].flatMap(([a,b])=>{
+    const [x,z]=world(a,b)
+    return [x,level,z]
+  }),[0,2,1,0,3,2])
   for(const reach of reachesV2)scene.add(channelSurface(reach,material))
   const margins=channelMargins(scene,reachesV2)
   for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)

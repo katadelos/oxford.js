@@ -93,7 +93,8 @@ function survey(footways,add,across){
   for(const street of marstonWalks)streetWalkers(street,.48)
   streetWalkers(broadCarriageway,3)
   const walks=[1,-1].map(side=>lane(aldatesLine,z=>{
-    if(z<=345||z>=478)return side*(z>1010?5.74-(z-1010)*.015:5.74)
+    if(z>=900)return side*(z>1010?5.28-(z-1010)*.01:5.28)
+    if(z<=345||z>=478)return side*5.74
     const [kerb,width]=aldatesWalk(z,side)
     return side*(kerb+.17+Math.min(1.4,width/2))
   }))

@@ -246,7 +246,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   }
   // Tramways Order 1886, route 11. St Aldate’s already has individual
   // flags and Folly Bridge carries its own rails above both channels.
-  const aldatesTrack=[[...aldatesLine.slice(0,-3),[433.89,922]],9.2]
+  const aldatesTrack=[aldatesLine.slice(0,-4),9.2]
   const bridgeApproach=profiledStreet([[440.26,996,9.2,1.94,1.94],[443,1010,9.2,1.94,1.94],[448,1095,7.6,1.4,2.3]],true)
   const rails=[banbury,banburyNorth,cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   // Outside return on the North Street / East Street bend. The two

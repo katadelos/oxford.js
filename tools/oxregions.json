@@ -79,6 +79,8 @@
   "src/districts/central/cornmarketEast.js": [250, 150, 400, 350],
   "src/districts/central/cornmarketHead.js": [200, 50, 300, 200],
   "src/districts/central/cornmarketWest.js": [200, 100, 350, 350],
+  "src/districts/central/follyBridge.js": [400, 900, 500, 1050],
+  "src/districts/central/follyIsland.js": [350, 950, 500, 1000],
   "src/districts/central/greenFront.js": [0, 50, 150, 150],
   "src/districts/central/greenRanges.js": [-100, 0, 150, 150],
   "src/districts/central/hall.js": [350, 150, 450, 300],

@@ -1,3 +1,4 @@
+import {deckLevel,follyFloor} from '../survey/folly.js'
 import {cherwellDeck} from './east/magdalenLandscape.js'
 import {pembroke} from '../colleges/pembroke.js'
 import {balliolFloor} from '../survey/balliolSteps.js'
@@ -74,53 +75,51 @@ export const southPlaces=[
   view('The Isis',596.8,1006,161),
   view('College barges',654,1066,166,2),
   view('Folly Bridge',440.1,943,102,-10),
+  view('Folly Bridge from the Isis',477,942,266,3,4),
   view('Christ Church from above',473,710,3,-43,188)
 ]
-const group=new T.Group(),bridge=new T.Group()
-for(const g of [group,bridge]){
+const group=new T.Group(),moorings=new T.Group()
+for(const g of [group,moorings]){
   g.rotation.y=-angle
   const [x,z]=world(0,0)
   g.position.set(x,0,z)
 }
-const deckLevel=54.86+3.65-64
-bridge.position.y=deckLevel
-const builder=workshop(group),deck=workshop(bridge)
+moorings.position.y=deckLevel
+const builder=workshop(group),boats=workshop(moorings,true)
 export const southBlocks=builder.blocks
-function crossing(x,z){return z>=922&&z<=996&&Math.abs(x-432-.086*(z-900))<5.85}
 export function walkingHeight(a,b,h){
   if(a>316&&a<322&&b> -67&&b< -61)return balliolFloor(a,b)??h
   if(a>630&&a<636&&b>383&&b<390)return orielFloor(a,b)??h
   if(a>400&&a<528&&b>445&&b<559)return h+tomHeight(a,b)
-  return crossing(a,b)?deckLevel:h
+  return follyFloor(a,b)??h
 }
 export function inSouth(a,b){
   return (a>=225&&a<255&&b>=495&&b<=565)||b>=340&&a>=255&&b<=1158&&a<=1085&&(b>=360||a<=684)&&(b<=1012||a>=465)
 }
 export function clearSouth(a,b){
-  if(!crossing(a,b)&&!onBridge(a,b)&&inChannel(a,b)&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
+  if(follyFloor(a,b)===null&&!onBridge(a,b)&&inChannel(a,b)&&cherwellDeck(a,b)===null&&plainWestDeck(a,b)===null)return false
   return builder.free(a,b)
 }
 export function south(scene){
   for(const _ of southSteps(scene)){}
 }
 export function* southSteps(scene){
-  aldates(builder,deck);yield
+  aldates(builder);yield
   pembroke(builder);yield
   tom(builder);yield
   meadowBuilding(builder);yield
   cathedral(builder);yield
   merton(builder);yield
   meadow(builder);yield
-  builder.blocks.push(...deck.blocks)
-  barges(deck);yield
+  barges(boats);yield
   yield* builder.finishSteps()
-  yield* deck.finishSteps()
+  yield* boats.finishSteps()
   group.traverse(o=>o.userData.surveyed=true)
   group.userData.footprints=builder.footprints
-  // The bridge and barges use the same packed instance transforms as
+  // The barges use the same packed instance transforms as
   // the streets. Include them in the district's shader and culling pass
   // even when the river was loaded earlier on a Windrush start.
-  scene.add(group,bridge)
+  scene.add(group,moorings)
 }
 export function water(scene,air){
   return river(scene,air)

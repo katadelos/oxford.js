@@ -191,6 +191,7 @@ import {abingdon} from './west/abingdon.js'
 import {ebbes} from './west/ebbes.js'
 import {aldatesApproach} from './central/aldatesApproach.js'
 import {lowerAldates} from './central/lowerAldates.js'
+import {follyBridge} from './central/follyBridge.js'
 import {friars} from './west/friars.js'
 import {castleStreet} from './west/castleStreet.js'
 import {jerichoPoint} from './west/jerichoCourts.js'
@@ -742,7 +743,7 @@ export const westPlaces=[
   view('Grandpont from above',360,1347,344,-40,206),
   view('Grandpont and New Hinksey',403,2070,355,-44,619),
   view('Folly Bridge from Grandpont',487,1085,336,-24,62),
-  view('Folly Bridge punt office',437,978,327,5),
+  view('Folly Bridge punt office',433,926,315,5),
   view('Grandpont House',518,1065,305,12),
   view('Salter’s boatyard',437,1040,66,7,3.8),
   view('Marlborough Road',238.3,1059,351,6),
@@ -963,6 +964,7 @@ export function* westSteps(s){
   worcesterGrounds(lots);yield
   aldatesApproach();yield
   lowerAldates();yield
+  follyBridge();yield
   friars(lots);yield
   ebbes(lots);yield
   castleStreet(lots);yield

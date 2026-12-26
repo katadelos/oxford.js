@@ -1,3 +1,4 @@
+import {follyIsland} from './follyIsland.js'
 import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
@@ -6,7 +7,7 @@ import {layFlag} from '../../survey/streetProfile.js'
 import {aldatesLine,angle,world,aldatesWalk} from '../../survey/southRoads.js'
 // Coordinates in the Oxford survey frame. The Town Hall, St Aldate's tower
 // and the college ranges use EA surface heights above the adjacent terrain.
-export function aldates(s,deck) {
+export function aldates(s) {
   const ash='#cfbe9e', stone='#bba784', light='#e5d7b7', glass='#364040', oak='#49372c', lead='#60615d', iron='#2c3636', brick='#91543e'
   // Kerbs follow the street bends. Leave breaks at the side lanes and gateways.
   for(let j=1;j<aldatesLine.length;j++){
@@ -623,122 +624,5 @@ export function aldates(s,deck) {
       s.block(u,v,.38,2)
     }
   }
-  // 1820s three-arch masonry bridge, and the iron girder span of 1888.
-  const ax=z=>432+.086*(z-900)
-  function bridge(z1,z2,stoneSpan) {
-    const s=deck
-    const len=z2-z1,z=(z1+z2)/2
-    s.box(ax(z),-.31,z,12.4,.68,len+.22,stoneSpan?stone:iron,.086)
-    for(const d of [-1,1]){
-      const x=ax(z)+d*6.04
-      s.box(x,.52,z,.46,1.03,len+.16,stoneSpan?stone:iron,.086)
-      s.box(x,1.08,z,.61,.16,len+.24,ash,.086)
-      for(let k=z1;k<z2;k+=2)s.block(ax(k+1)+d*6.04,k+1,.51,2)
-      for(let k=z1;k<=z2;k+=(stoneSpan?len/3:len/2)) {
-        s.box(ax(k)+d*6,.54,k,.78,1.38,1.14,ash,.086)
-        s.box(ax(k)+d*6,1.27,k,.93,.19,1.27,light,.086)
-      }
-    }
-    if(!stoneSpan)return
-    for(let i=0;i<3;i++){
-      const centre=z1+(i+.5)*len/3
-      for(let j=0;j<24;j++){
-        const t=(j+.5)/12-1, v=centre+t*len/6,drop=3.24-2.65*Math.sqrt(1-t*t)
-        s.box(ax(v),-.32-drop/2,v,12.36,drop,len/72+.018,stone,.086)
-        for(let d of [-1,1])s.box(ax(v)+6.22*d,-drop,v,.12,.62,len/72-.014,ash,.086)
-      }
-    }
-    for(let i=0;i<=3;i++){
-      const v=z1+i*len/3
-      s.box(ax(v),-2.77,v,12.44,5.28,1.27,stone,.086)
-      for(let d of [-1,1])s.cyl(ax(v)+d*6.22,-2.35,v,.81,.9,3.85,stone,6)
-    }
-  }
-  bridge(922,962,true)
-  bridge(982,996,false)
-  // Continuous rails on the raised deck, including the island approach.
-  for(const k of [-1,1]){
-    deck.box(ax(959)+k*.61,.047,959,.106,.04,74.3,iron,.086)
-    deck.box(ax(959)+k*.63,.071,959,.045,.011,74.3,lead,.086)
-  }
-  // Folly island. The round castellated house sits at its upstream end.
-  // The former 1844 toll house was George Harris's punt office by 1907.
-  // South Oxford History, Folly Bridge toll house, 1907 caption and
-  // Vellum Book p.231. The fascia and lateral lights are interpretations.
-  const hire=range(431.3,968.6,430.59,960.39,1,4.73,3.58,ash,1.53,lead,0,deck)
-  for(const k of [-1,1]){
-    hire.sash(k*2.51,1.65,2.12,1.78,3,oak)
-    hire.b(k*3.89,1.79,.08,.29,3.51,.24,light)
-    hire.b(k*4.14,1.74,-2.38,.108,1.87,2.36,oak)
-    hire.b(k*4.23,1.74,-2.38,.08,1.65,2.12,glass)
-    for(let j=-1;j<=1;j++)hire.b(k*4.29,1.73,-2.38+j*.56,.077,1.66,.067,light)
-    hire.b(k*4.29,1.73,-2.38,.077,.085,2.21,light)
-  }
-  hire.b(0,1.19,.14,1.31,2.49,.23,oak)
-  hire.b(0,1.73,.28,1.04,1.16,.06,glass)
-  hire.b(0,3,.22,7.91,.68,.25,'#344742')
-  hire.sign('G. HARRIS   ·   PUNTS FOR HIRE',0,3,.36,7.77,.57,'#344742',light)
-  hire.b(2.71,5.06,-2.21,.76,2.01,.75,brick)
-  hire.b(2.71,6.09,-2.21,.94,.18,.92,ash)
-  const folly=range(425.4,963,409,964,1,13,7.23,brick,2.38)
-  for(let i=-2;i<=2;i++)for(let y of [2,5.21])folly.sash(i*3.33,y,1.4,1.78)
-  const back=face(folly.xx(-8.2,-13),folly.zz(-8.2,-13),folly.xx(8.2,-13),folly.zz(8.2,-13),-1,folly.model)
-  for(const u of [-6.4,-3.2,0,3.2,6.4]){
-    back.sash(u,5.21,1.27,1.76)
-    if(u)back.sash(u,1.88,1.34,1.61)
-    else back.b(0,1.13,.11,1.36,2.55,.24,oak)
-  }
-  for(const k of [-1,1]){
-    for(const v of [-3,-6.5,-10]){
-      folly.b(k*8.2,5.18,v,.19,1.96,1.61,light)
-      folly.b(k*8.31,5.18,v,.1,1.72,1.36,glass)
-      folly.b(k*8.38,5.18,v,.058,1.74,.074,light)
-      folly.b(k*8.38,5.18,v,.058,.081,1.38,light)
-      folly.b(k*8.31,4.22,v,.36,.135,1.84,ash)
-    }
-    folly.b(k*6.33,9.34,-6.5,.86,2.72,1.54,brick)
-    folly.b(k*6.33,10.68,-6.5,1.11,.19,1.77,ash)
-    for(let j=-1;j<=1;j++)folly.column(k*6.33,11.09,-6.5+j*.48,.13,.16,.72,brick)
-  }
-  const landing=range(447,967,471,968,-1,10,5.83,stone,2.36)
-  for(let j=-2;j<=2;j++){
-    landing.sash(j*4.5,4.22,2.08,1.81,3)
-    landing.b(j*4.5,1.41,.15,3.15,2.81,.22,oak)
-    for(const d of [-1,1])landing.b(j*4.5+d*.98,1.48,.3,.13,2.93,.11,iron)
-  }
-  landing.b(0,3.04,.23,24,.21,.44,ash)
-  for(let j=-1;j<=1;j++){
-    landing.b(j*2.8,1.66,-10.1,2.56,3.2,.24,oak)
-    landing.b(j*2.8,4.49,-10.1,1.56,1.49,.24,glass)
-  }
-  for(const d of [-1,1]){
-    for(let j=0;j<3;j++){
-      const v=-2-j*3
-      landing.b(12*d,3.8,v,.35,2.21,1.67,light)
-      landing.b(12.2*d,3.8,v,.13,1.98,1.45,glass)
-      landing.b(12.28*d,3.8,v,.05,2.03,.075,ash)
-      landing.b(12.28*d,4.08,v,.05,.07,1.49,ash)
-    }
-    for(let j=0;j<6;j++)landing.b(d*12,6.01+j*.38,-5,.17,.39,9.6-j*1.6,stone)
-  }
-  // Revetment, mooring posts and the narrow stepped landing on the backwater.
-  for(const [a,b,A,B] of [[368,963,425,960],[367,977,403,978],[404,984,430,985],[446,987,476,988],[476,988,480,970]]){
-    const quay=face(a,b,A,B,1,deck)
-    quay.b(0,-3.04,0,quay.w+.17,2.94,.87,stone)
-    quay.b(0,-1.59,0,quay.w+.23,.235,1.09,ash)
-    for(let i=1;i<quay.w;i+=4.09)quay.column(i-quay.w/2,-1.25,0,.116,.142,.52,iron)
-  }
-  for(let j=0;j<9;j++)deck.box(449,-1.58-.188*j,962.97-j*.53,4,.29,.55,stone)
-  const island=s.level(383,969)
-  island.cyl(383,5.22,969,7.07,7.07,10.6,ash,18)
-  s.block(383,969,13.3,13.3)
-  for(let i=0;i<18;i++){
-    const a=i*Math.PI/9,x=383+7*Math.sin(a),z=969+7*Math.cos(a)
-    island.box(x,10.92,z,1.23,.83,.53,ash,a)
-    if(i%2===0)for(const y of [2,5.31,8.43])island.box(x,y,z,1.21,1.83,.18,glass,a)
-  }
-  for(let i of [-1,1]){
-    island.cyl(382+i*5.61,6.03,973,1.81,1.81,12.26,stone,8)
-    island.cyl(382+i*5.61,12.68,973,2,2,.72,ash,8)
-  }
+  follyIsland(s)
 }

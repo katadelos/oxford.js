@@ -1,0 +1,33 @@
+// Grandpont 25-inch inset. The two wharves meet the raised road at
+// different stations. Keep the backwater open below the southern range.
+export const deckLevel=54.86+3.65-64
+export const axis=b=>432+.086*(b-900)
+export const islandBanks=[
+  [[354,971],[376,969.1],[406,966.5],[axis(965)-10.8,965],[axis(985)-10.8,985],[405,984],[378,983],[366,980],[359,977],[354,974]],
+  [[axis(969)+10.8,969],[455,969],[472,972],[480,980],[478,988],[axis(987.5)+10.8,987.5]]
+]
+
+export const ramps=[[-1,965,985],[1,969,987.5]]
+
+export function islandFloor(a,b){
+  if(b<964||b>988||a<354||a>480)return null
+  const side=a<438?0:1
+  const [sign,start,end]=ramps[side],offset=sign*(a-axis(b))
+  if(b>=start&&b<=end&&offset>=5.8&&offset<=10.8)return deckLevel-1.51*(offset-5.8)/5
+  const bank=islandBanks[side]
+  let inside=false
+  for(let i=0,j=bank.length-1;i<bank.length;j=i++){
+    const [x,z]=bank[i],[X,Z]=bank[j]
+    if((z>b)!==(Z>b)&&a<x+(X-x)*(b-z)/(Z-z))inside=!inside
+  }
+  return inside?deckLevel-1.51:null
+}
+
+export function follyFloor(a,b){
+  if(b<920||b>999||a<354||a>480)return null
+  const offset=Math.abs(a-axis(b))
+  if(offset<6.05)return deckLevel+.03
+  if(a>=444&&a<=455&&b>=962.8&&b<=965.25)return deckLevel-3.148
+  if(a>=449.26&&a<=451.74&&b>965.25&&b<969)return deckLevel-2.995+.166*Math.floor((b-965.25)/.38)
+  return islandFloor(a,b)
+}
