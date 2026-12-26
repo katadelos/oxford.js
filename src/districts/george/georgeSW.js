@@ -1,8 +1,13 @@
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../architecture/door.js'
 import {frontage as shopfront} from './georgeSE.js'
-import {facade} from '../../core/facade.js'
-import {masonry} from '../../architecture/materials.js'
+import * as T from 'three'
+import {gableFace} from '../../architecture/gable.js'
+import {building} from '../../architecture/building.js'
+import {run,face,pitch,stack} from '../../architecture/range.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {facade,facingDepth} from '../../core/facade.js'
+import {masonry,material} from '../../architecture/materials.js'
 
 // Oxford History, Kelly's 1895/6 and 1896/7 directories, George Street.
 // Footages follow the OS revision of 1900 and its later surviving plot lines.
@@ -72,13 +77,6 @@ const plots=[
   [63,-10.4,-4.8,8.3,7.29,2,'#bdae94','#744640','E. H. HARRIS'],
   [61,-4.8,6.2,10.1,8.23,3,'#ab704c','#4e4e36','J. CORBETT  ·  TOYS'],
   [59,6.2,17.1,25.5,11.49,4,rust,'#354448','W. F. LUCAS & CO.'],
-  // Oxford History pubs.html, Four Candles view looking west. Retain
-  // two tiers of sashes and wedge lintels over the narrower trades.
-  [57,21.6,25.6,9,9.38,2,'#bd8469','#3c4947','J. T. TIMMS'],
-  [55,25.6,30.1,10.5,9.38,2,'#a4533e','#572f2a','PUNCH BOWL'],
-  [53,32.5,36.1,7.8,9.54,1,'#b9906c','#31433a','H. BRYANT'],
-  [51,36.1,40.5,10.7,9.54,2,'#b78970','#536444','C. LARDNER'],
-  [49,40.5,44.8,8,9.54,2,'#ad6242','#514032',''],
   [47,44.8,49.1,7.6,6.62,2,rust,'#504038','A. BATTS'],
   [45,49.1,52.9,10.4,6.73,1,'#b56f50','#414d42',''],
   [43,52.9,56.5,6.2,6.9,1,'#a26249','#424136','W. WOOD'],
@@ -96,7 +94,7 @@ function street(x){
 function shop(s,[no,L,R,d,h,n,col,paint,name]){
   const x=(L+R)/2,z=(street(L)+street(R))/2,a=Math.atan2(street(R)-street(L),R-L)
   const p=s.level(x,z),f=frontage(p,x,z,a),{box,round,body,roof,sash,label}=f
-  const w=(R-L)/Math.cos(a), factory=no===59, pub=[39,55,69,73,77].includes(no)
+  const w=(R-L)/Math.cos(a), factory=no===59, pub=[39,69,73,77].includes(no)
   body(0,d/2,w,d,h,col,true)
   if(factory){
     const [X,Z]=f.at(0,d/2)
@@ -115,9 +113,7 @@ function shop(s,[no,L,R,d,h,n,col,paint,name]){
     const u=((i+.5)/n-.5)*w,y=3.45+(j+.5)*(h-3.45)/floors
     const width=Math.min(w/n*.63,factory?1.82:1.36)
     sash(u,y,0,width,Math.min(1.98,(h-3.45)/floors-.61),factory?3:2)
-    if(no>=49&&no<=57){
-      for(let k=-2;k<=2;k++)box(u+k*.307,y+1.214,-.084,.297,.388,.233,pale,-k*.092)
-    }else if(pub||factory)f.arch(u,y+.85,-.11,width*.61,stone)
+    if(pub||factory)f.arch(u,y+.85,-.11,width*.61,stone)
   }
   for(const y of [3.48,h-.18,h])box(0,y,0,w+.1,.15,.38,pale)
   box(0,h+.05,-.23,w,.13,.18,iron)
@@ -129,8 +125,8 @@ function shop(s,[no,L,R,d,h,n,col,paint,name]){
     for(const k of sides)round(u+k*.29,top+1.89,d/2,.15,.2,.82,'#9c563b')
   }
   // Multi-tiered displays stand behind the glass, set back from the
-  // transoms. Timms's lanterns and the factory retain their own fittings.
-  const trade={65:'grocer',51:'grocer',47:'boots'}[no]
+  // transoms. The factory retains its own fittings.
+  const trade={65:'grocer',47:'boots'}[no]
   if(trade){
     shopfront(p,f.at(w/2,0),f.at(-w/2,0)).shop(name,trade,paint,w>6?0:w/2-.91,false,(x,...rest)=>f.cutDoor(-x,...rest))
   }else{
@@ -154,10 +150,6 @@ function shop(s,[no,L,R,d,h,n,col,paint,name]){
         if(pub){
           box(q,1.34,-.32,b/lights-.14,1.03,.06,'#acaa87')
           box(q,1.9,-.34,b/lights-.14,.048,.047,'#c7a15e')
-        }else if(no===57){
-          box(q,1.14,-.36,.47,.49,.17,iron)
-          round(q,1.57,-.36,.088,.13,.37,iron)
-          round(q,1.17,-.48,.12,.12,.24,'#ae8950',12,pi/2)
         }else for(let m=-1;m<=1;m++){
           const t=(j+m+no)%4
           box(q+m*.21,.93+t*.051,-.344,.19,.31+t*.1,.1,['#a57948','#b5a163','#a05c43','#c0af8b'][t])
@@ -367,23 +359,107 @@ function school(s){
   }
 }
 
+// Kelly 1896/7 (Oxford History, shops_1895.html) puts Queen's Court
+// between the hairdresser and the Punch Bowl. OS 1900, Worcester Street
+// fig.10 shows the narrow throat and its turn into the open yard.
+// Oxford Drinker, Four-Candles-scaled.jpg (Feb 2022) gives the local
+// pattern of long 6/6 sashes under five pale wedges. The modern pub is
+// an analogue only. Its shop divisions and turret are not period evidence.
+export function southWestShops(){
+  const s=run(44.8,street(44.8),21.6,street(21.6))
+  const width=s.w,depth=7.8,eaves=9.5,base=-1,wall=material('brick','#a8614c')
+  const roof={rise:2.04,cover:material('slate',slate)}
+  const model=building(s,{id:'george/south-west/49-57',period:1897,width,depth,eaves,wall,roof,base,
+    source:'Kelly 1896/7 via Oxford History. OS 1900 Worcester Street fig.10. Oxford Drinker, Feb 2022, Four-Candles-scaled.jpg.',
+    inferred:'Repetition of the modern sash pattern, shop widths, paint, lettering, rear openings and roof section.'})
+  const scale=width/(44.8-21.6),at=x=>(33.2-x)*scale
+  const centre=at(31.3),gap=2.4*scale,head=3
+  const front=model.elevation('front',s,{skin:true})
+  const rear=model.elevation('rear',face(s,0,-depth,pi),{skin:true})
+  front.cut(centre,(base+head)/2,gap,head-base)
+  rear.cut(-centre,(base+head)/2,gap,head-base)
+  model.part('queens-court',{kind:'passage',x:centre,y:head/2,width:gap,height:head})
+  s.footprint(0,-depth/2,width,depth)
+  for(const [l,r] of [[at(44.8),at(32.5)],[at(30.1),at(21.6)]]){
+    const x=(l+r)/2
+    const edge=r===at(21.6)?facingDepth:0
+    s.box(x-edge/2,(base+eaves)/2,-depth/2,r-l-edge,eaves-base,depth-2*facingDepth,wall)
+    s.obstacle(x,-depth/2,r-l,depth)
+  }
+  s.box(centre,(head+eaves)/2,-depth/2,gap,eaves-head,depth-2*facingDepth,wall)
+  for(const z of [-.12,-2.62,-5.18,-7.68])s.box(centre,head-.08,z,gap,.16,.23,'#524531')
+  for(const k of sides)s.box(centre+k*(gap/2-.036),head/2,-depth/2,.072,head,depth,'#786452')
+  s.box(centre,head+.22,.044,gap,.44,.24,iron)
+  s.sign('QUEEN’S COURT',centre,head+.22,.17,gap-.31,.32,iron,pale)
+  pitch(s,0,eaves,-depth/2,width,depth,roof.rise,roof.cover,wall,[-1])
+  const end=face(s,width/2,-depth/2,pi/2)
+  gableFace(end,{width:depth,base,eaves,rise:roof.rise,wall})
+  const lane=model.elevation('george-street-place',end,{width:depth,top:eaves+roof.rise})
+  lane.door({id:'delivery',x:2.23,width:1.26,height:2.27,kind:'boarded',paint:'#3c4947'})
+  lane.opening({id:'bench',x:-1.57,y:1.87,width:1.74,height:1.5,kind:'fixed',lights:4,rows:3})
+  for(const x of [-1.82,1.82])for(const y of [5.07,8.02])
+    lane.opening({id:'lane-'+x+'-'+y,x,y,width:1.08,height:1.62,kind:'sash'})
+  lane.opening({id:'loft',x:0,y:10.08,width:.79,height:.93,kind:'casement',lights:2})
+  s.box(0,eaves-.11,.062,width,.27,.29,'#594b3e')
+  s.box(0,eaves,.184,width,.12,.17,iron)
+  for(const x of [at(40.5),at(25.6)])stack(s,x,11.37,-depth/2,3,wall)
+
+  // Both leaves have three panes across. The five wedges fan out from
+  // the narrower head of the box, with a slightly wider central stone.
+  const quad=mouldings(front),joints=[-1,-.61,-.23,.23,.61,1]
+  const voussoir=new T.Color(pale)
+  for(const [i,station] of [43.6,41.44,38.97,36.76,34.12,31.3,28.31,25.57,22.98].entries()){
+    const x=at(station)
+    for(const [j,y,height] of [[1,5.07,1.91],[2,8.02,1.72]]){
+      const id='sash-'+j+'-'+i
+      front.opening({id,x,y,width:1.06,height,kind:'sash',lights:3,rows:4})
+      rear.opening({id,x:-x,y,width:.98,height:height-.26,kind:'sash',lights:2,rows:4})
+      const h=y+height/2+.053
+      for(let n=0;n<5;n++){
+        const a=joints[n]+.009,b=joints[n+1]-.009
+        quad(voussoir,[x+.57*a,h,.039],[x+.57*b,h,.039],[x+.82*b,h+.446,.039],[x+.82*a,h+.446,.039])
+      }
+    }
+  }
+  for(const x of [at(44.66),at(32.64),at(21.74)]){
+    s.cyl(x,eaves/2,.135,.053,.053,eaves,iron,10)
+    for(const y of [.46,3.88,6.72,9.16])s.cyl(x,y,.135,.083,.083,.086,iron,10)
+  }
+  for(const [no,a,b,name,tint,trade,entry] of [
+    [51,40.5,36.1,'C. LARDNER','#536444','jars',-1],
+    [53,36.1,32.5,'H. BRYANT','#31433a','barber',1],
+    [55,30.1,25.6,'PUNCH BOWL','#572f2a','pub',-1],
+    [57,25.6,21.6,'J. T. TIMMS','#3c4947',null,1]
+  ]){
+    const x=at((a+b)/2),w=at(b)-at(a)
+    front.shop({id:'shop-'+no,x,width:w,name,tint,trade,entry,arched:no===55,return:'square'})
+    rear.door({id:'yard-'+no,x:-x+.88,width:.94,height:2.12,kind:'boarded',paint:tint})
+    rear.opening({id:'workroom-'+no,x:-x-.81,y:1.59,width:1.04,height:1.36,kind:'sash'})
+    if(no===55){
+      const u=x-w/2+.37
+      s.box(u,4.3,.75,.074,.074,1.65,iron)
+      s.box(u,3.75,1.29,.081,1.05,.87,tint)
+      for(const k of sides)face(s,u+k*.048,1.29,k*pi/2).sign('PUNCH BOWL',0,3.75,0,.85,.29,tint,pale)
+    }
+    // Timms's lanterns. Keep the chimney, brass objective and slide
+    // carrier inside the plate, with space to load from the aisle.
+    if(no===57)for(const u of [x-1.35,x-.66,x+.03]){
+      s.box(u,.86,.338,.44,.39,.287,iron)
+      s.cyl(u,1.19,.33,.084,.11,.27,iron,10)
+      s.cyl(u,.87,.499,.105,.11,.128,'#bd914f',12,0,pi/2)
+      s.cyl(u,.87,.569,.074,.074,.018,panes[0],12,0,pi/2)
+      s.box(u,.87,.441,.595,.152,.038,'#9a7744')
+    }
+  }
+  front.door({id:'house-49',x:at(43.9),width:1.02,height:2.23,paint:'#514032',fanlight:'square',fanHeight:.4})
+  front.opening({id:'parlour',x:at(41.93),y:1.79,width:1.39,height:1.89,kind:'sash'})
+  rear.door({id:'yard-49',x:-at(43.9),width:.97,height:2.16,paint:'#514032'})
+  rear.opening({id:'kitchen',x:-at(41.93),y:1.57,width:1.12,height:1.46,kind:'sash'})
+}
+
 export function georgeSW(s){
   for(const plot of plots)shop(s,plot)
-  // Oxford History pubs.html, Four Candles view. The narrow signed
-  // passage between 53 and 55 runs beneath the upper brickwork. Extent
-  // behind the threshold and treatment of the soffit are inferred.
-  const a=Math.atan(-.184),p=s.level(31.3,street(31.3))
-  const f=frontage(p,31.3,street(31.3),a)
-  const width=2.4/Math.cos(a),depth=7.8
-  const [x,z]=f.at(0,depth/2)
-  masonry(p,x,6.18,z,width,6.48,depth,rust,-a,'brick')
-  p.footprint(x,z,width,depth,-a)
-  f.roof(0,depth/2,width,depth,9.42,1.91,rust)
-  f.box(0,3.08,-.16,width,.46,.43,iron)
-  f.label('QUEEN’S COURT',0,3.08,-.39,2.08,.35,iron,pale)
-  for(const v of [.14,2.72,5.28,7.67])f.box(0,2.91,v,width,.21,.21,'#524531')
-  for(const y of [4.97,7.91])f.sash(0,y,0,1.09,1.84)
-  f.box(0,9.38,-.08,width,.196,.34,iron)
+  southWestShops()
   school(s)
   mews(s)
 }
@@ -474,7 +550,7 @@ function mews(s){
   // passage and the school's eastern court open.
   range(108.91,154.02,111.24,159.01,7.91,4.16,buff,2)
   range(111.24,159.01,118.29,174.09,9.05,6.09,red,5)
-  range(114.75,178.55,103.25,182.68,3.97,4.14,buff,3)
+  range(114.75,178.55,103.25,182.68,2.09,4.14,buff,3)
 
   function wall(x,z,X,Z,h){
     const w=Math.hypot(X-x,Z-z),a=Math.atan2(Z-z,X-x)

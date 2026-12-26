@@ -89,7 +89,7 @@ export function innNorth(s){
   for(let k=0;k<4;k++)entry.box(0,4.84,.264,.964,.047,.054,cream,0,k*Math.PI/4)
   // Detached narrow shed in the boys' schoolyard and the service range
   // on the west side of the Champion mews.
-  range(90.89,173.16,94.95,172.21,7.89,3.39,1.66,buff,2,1)
+  range(92.88,172.69,96.94,171.74,7.89,3.39,1.66,buff,2,1)
   range(101.91,175.51,96.24,157.54,1.57,3.22,.69,red,5,2)
   range(105.15,157.94,110.24,155.86,1.71,4.58,1.31,buff,2,0)
 

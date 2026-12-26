@@ -243,10 +243,12 @@ GROUPS = [
         (CENTRAL+"cornmarketEast", "cornmarketEast", "cornmarketEastIds"),
         (CENTRAL+"high", "high", "highIds"),
     ]),
+    (r"^george/south-east/", builders("districts/george/georgeSE", "southEastShops")),
+    (r"^george/south-west/", builders("districts/george/georgeSW", "southWestShops")),
     (r"^(gloucester-green/|friars-entry/|red-lion/|george/|george-corn-exchange$|worcester-)", [
         *entries("districts/central", "greenFront greenRanges"),
         *entries(NORTH, "friarsEntry redLionFront redLionYards redLionSouth"),
-        *builders("districts/george/georgeNorth", "marketShops brigade chapels theatreHouses theatre"),
+        *builders("districts/george/georgeNorth", "marketShops brigade chapels theatreHouses theatre row dairy returns stGeorgesHall"),
         ("districts/west/worcester", "dispensary"),
     ]),
     (r"^jericho/", entries("districts/west", "jerichoCourts")),

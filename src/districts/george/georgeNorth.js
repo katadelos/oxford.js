@@ -1,14 +1,20 @@
 import * as T from 'three'
 import {framedSash} from '../../core/sash.js'
-import {entrance} from '../../architecture/door.js'
 import {facade,facingDepth} from '../../core/facade.js'
-import {frontage} from './georgeSE.js'
 import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
-import {brickHead,face,pitch,stack} from '../../architecture/range.js'
+import {historicDoor} from '../../architecture/craft/historicDoor.js'
+import {hoodMould} from '../../architecture/hood.js'
+import {roundel} from '../../architecture/gothic/traceryLayout.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
+import {stoneBed} from '../../architecture/masonry/jointedStone.js'
+import {archPath} from '../../architecture/profiles.js'
+import {brickHead,face,groundLevel,pitch,stack} from '../../architecture/range.js'
 import {gableFace} from '../../architecture/gable.js'
-import {mouldings} from '../../architecture/nearby.js'
+import {carving} from '../../architecture/ornament/relief.js'
+import {bicycle} from '../central/highMagpie.js'
+import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {material,masonry} from '../../architecture/materials.js'
 import {placed} from '../../core/placement.js'
 
@@ -73,72 +79,11 @@ function frame(s,x,z,yaw,w,level=s.level(x,z)){
     box(a,y+1.3,v,1.06,.18,1.46,clay)
     for(const k of [-1,1])cyl(a+k*.235,y+1.72,v,.144,.2,.76,'#a96642',8)
   }
-  // Return elevations run back from the jamb, toward the rear court.
-  function side(k,d,h,n,col){
-    const X=k*(w/2+.052)
-    for(const y of [.43,3.55,h-.26])box(X,y,-d/2,.23,.18,d+.07,bath)
-    for(let j=0;j<n;j++){
-      const v=-d*(j+.5)/n
-      for(let y=h-1.68;y>1.02;y-=3.21){
-        box(X,y,v,.16,1.84,1.36,bath)
-        box(X+k*.084,y,v,.1,1.61,1.17,glass)
-        box(X+k*.15,y,v,.08,1.63,.057,col)
-        for(const r of [-1,0,1])box(X+k*.15,y+r*.39,v,.09,.049,1.18,col)
-        box(X+k*.15,y-.97,v,.39,.14,1.51,bath)
-        box(X+k*.066,y+1.03,v,.27,.17,1.52,red)
-      }
-    }
-    for(let j=0;j<Math.floor(h/.48);j++)box(X,.24+j*.48,-.21,.19,.43,j%2?.62:.37,bath)
-  }
   function cutDoor(x,y,width,height){
     const face=faces.find(face=>Math.abs(x-face.u)+width/2<=face.W/2)
     return face?.cut(x-face.u,y,width,height)
   }
-  return {...f,level,w,wall,roof,window,pediment,arch,stack,side,cutDoor}
-}
-
-function shop(f,x,w,name,paint,number){
-  const {box,sign}=f
-  const door=x+(number%4?1:-1)*(w/2-.93),n=Math.max(3,Math.round(w/.9))
-  for(const [l,r] of [[x-w/2,door-.6],[door+.6,x+w/2]]){
-    // The raised sill stays walkable between the two display cases.
-    f.obstacle((l+r)/2,.304,r-l,.608,0)
-    box((l+r)/2,1.53,.12,r-l,3.69,.28,paint)
-    if(r-l<.4)continue
-    box((l+r)/2,1.77,.28,r-l-.21,2.04,.12,glass)
-    for(const y of [.69,2.45])box((l+r)/2,y,.48,r-l,.075,.13,paint)
-  }
-  box(x,2.83,.48,w,.075,.13,paint)
-  box(x,3.1,.27,w,.61,.58,paint)
-  for(let j=0;j<n;j++){
-    const u=x+(w-.47)*((j+.5)/n-.5)
-    if(Math.abs(u-door)<.74)continue
-    for(let k=0;k<2;k++){
-      const y=.92+.67*k
-      box(u,y,.375,.59,.11,.15,'#50392d')
-      if([54,62,12,46,24].includes(number)){
-        for(let b=-2;b<=2;b++)box(u+b*.105,y+.22,.38,.086,.24+(b+2)%3*.045,.13,[red,buff,'#53604a'][(b+2)%3])
-      }else if([28,22,44].includes(number)){
-        f.cyl(u,y+.22,.39,.119,.18,.31,plaster)
-        f.cyl(u,y+.41,.39,.067,.13,.084,plaster)
-      }else box(u,y+.19,.38,.4,.25,.085,k?buff:'#7e6041')
-    }
-  }
-  for(let i=0;i<=n;i++){
-    const u=x+(w-.47)*(i/n-.5)
-    if(Math.abs(u-door)>.59)box(u,1.73,.48,.062,2.15,.09,paint)
-  }
-  for(const k of [-1,1]){
-    box(x+k*(w/2-.14),1.59,.32,.25,3.23,.52,paint)
-    box(x+k*(w/2-.14),2.84,.37,.37,.23,.66,bath)
-    box(x+k*(w/2-.14),.27,.35,.35,.53,.6,iron)
-  }
-  f.cutDoor(door,1.43,1.02,2.42)
-  entrance(box,door,.14,1.02,2.42,paint,paint,.22,0,true)
-  for(const k of [-1,1])box(door+k*.574,1.43,.322,.13,2.84,.55,paint)
-  box(door,.11,.502,1.36,.22,1.004,buff)
-  box(x,3.45,.33,w+.1,.15,.81,paint)
-  sign(name,x,3.105,.617,w-.19,.61,paint,gold)
+  return {...f,level,w,wall,roof,window,pediment,arch,stack,cutDoor}
 }
 
 // The shops between Worcester Street and the exchange close the back
@@ -259,41 +204,88 @@ export function theatreHouses(){
     stack(f,f.w/2-.92,eaves+depth*.237-.15,-depth/2,2,material('brick',red))
   }
 }
-function row(s){
-  const green='#30483b',blue='#334259'
-  for(const [a,b,no,name,h,d,col,paint] of [
-    [91.3,98,36,'GIRLS’ FRIENDLY SOCIETY',9.1,11.7,red,blue],
-    [98,102.85,34,'E. G. FRUIN',7.04,10.3,plaster,green],
-    [102.85,109.6,28,'J. LISEMORE',8.82,12,clay,blue],
-    [118.8,121.95,24,'BRIDGE & CO.',8.62,10,red,iron],
-    [196,205.5,14,'CONSERVATIVE & UNIONIST CLUB',11.68,15,buff,iron],
-    [233.6,237.8,4,'R. H. J. BARTLETT',9.01,12,clay,iron],
-    [237.8,245,2,'FREEMAN, HARDY & WILLIS',10.95,13,red,green]
+// Kelly 1896/7, Oxford History george_street/shops_1895.html. Lisemore
+// trades across 28–32, while the registrar, club and Society have rooms
+// rather than retail fronts. Keep the Society's shallow rear wing clear.
+export function row(s){
+  const green='#30483b',blue='#334259',oak='#553927'
+  for(const [a,b,no,h,d,col,xs] of [
+    [91.3,98,36,9.1,11.7,red,[-2.16,0,2.16]],
+    [98,102.85,34,7.04,10.3,plaster,[-1.21,1.21]],
+    [102.85,109.6,28,8.82,12,clay,[-2.19,0,2.19]],
+    [118.67,123.42,24,7.98,8.24,plaster,[0]],
+    [196,205.5,14,11.68,15,buff,[-3.23,0,3.23]],
+    [233.6,237.8,4,9.01,12,clay,[-1.05,1.05]],
+    [237.8,245,2,10.95,13,red,[-2.56,0,2.56]]
   ]){
-    const f=plot(s,a,b),{w,box}=f
-    f.wall(0,-d/2,w,d,h,col,true)
-    f.roof(0,-d/2,w,d,h,d*.237,no%8===0?tile:slate,col)
-    f.stack(w/2-.68,-d/2,h+d*.235)
-    const bays=Math.max(1,Math.round(w/2.8)),levels=h>8?2:1
-    for(let i=0;i<bays;i++)for(let j=0;j<levels;j++){
-      const x=w*((i+.5)/bays-.5),y=3.43+(h-3.43)*(j+.5)/levels
-      f.window(x,y,.02,Math.min(1.51,w/bays-.74),1.66,2,no%6?bath:plaster)
-      box(x,y+1.07,.08,1.58,.15,.29,no%6?red:bath)
+    const p=plot(s,a,b),w=p.w,wall=material(col===plaster?'render':col===buff?'ashlar':'brick',col)
+    const end=no===14?-1:no===24||no===2?1:0
+    const rise=d*.237
+    const {front:f,rear:r,ends}=streetRange({id:'george/'+no,period:1897,depth:d,eaves:h,wall,
+      gableEnds:end?[end]:undefined,roof:{rise,cover:slate},
+      source:'Kelly 1896/7 via Oxford History, George Street. OS 25-inch north inset. Minn POX0102929, Gloucester Street corner.',
+      inferred:'Party lines, printer width before widening, bay counts, heights, finishes, display contents and rear openings.'},p)
+    function sash(g,x,y,width,height){
+      g.opening({id:'sash-'+x+'-'+y,x,y,width,height,kind:'sash',lights:2,rows:4})
+      if(col===red||col===clay)brickHead(g,x,y+height/2,width)
+      else g.box(x,y+height/2+.115,.027,width+.19,.14,.17,bath)
     }
-    for(const y of [3.61,h-.24,h])box(0,y,.09,w,.17,.36,bath)
-    if(no===14)for(let j=0;j<Math.floor(w/.36);j++)box(-w/2+.18+j*.36,h-.4,.19,.17,.23,.27,bath)
-    // Kelly 1896/7. Shop displays and blind fabrics inferred.
-    const trade={34:'cloth',28:'hardware',24:'books',2:'boots'}[no]
-    if(trade){
-      frontage(f.level,f.point(-w/2,0),f.point(w/2,0)).shop(name,trade,paint,w>6?0:w/2-.94,[28,2].includes(no),f.cutDoor)
-    }else shop(f,0,w,name,paint,no)
-    if(no===14)f.side(-1,d,h,3,bath)
-    if(no===24||no===2)f.side(1,d,h,3,bath)
+    if(no===34)f.shop({name:'E. G. FRUIN',trade:'cloth',tint:green,entry:1})
+    if(no===28)f.shop({name:'J. LISEMORE',trade:'jars',tint:blue,awning:'striped'})
+    if(no===2)f.shop({name:'FREEMAN, HARDY & WILLIS',trade:'boots',tint:green,awning:true})
     if(no===24){
-      box(w/2+.91,3.84,-2.16,2.05,.085,.085,iron)
-      for(const k of [-1,1])f.sign('PRINTERS',w/2+1.05,3.19,-2.16+k*.05,1.69,.91,iron,gold,k<0?Math.PI:0)
-      f.beam(w/2,4.74,-2.16,w/2+1.52,3.84,-2.16,.064,iron)
+      f.shop({name:'BRIDGE & CO.',trade:'paper',tint:iron,entry:-1})
+      f.bay({id:'printing-room',width:3.38,projection:.47,lights:4,columns:2,
+        y:5.16,height:1.91,surround:oak,brackets:true})
+      sash(f,0,7.06,1.35,1.09)
+      const g=ends[1]
+      g.beam(-2.2,4.74,0,-2.2,3.84,1.52,.064,iron)
+      g.box(-2.2,3.84,.91,.085,.085,2.05,iron)
+      g.box(-2.2,3.33,1.05,.084,.96,1.69,iron)
+      for(const k of [-1,1])g.sign('PRINTERS',-2.2+k*.05,3.33,1.05,1.57,.77,iron,gold,k*Math.PI/2)
     }
+    if(no===14||no===36||no===4){
+      const club=no===14,office=no===4,x=club?0:xs[0]
+      f.door({id:'entry',x,width:club?1.84:1.07,height:club?2.66:2.24,paired:club,
+        paint:club?oak:blue,fanlight:'square',fanHeight:.52})
+      for(const u of xs)if(u!==x)sash(f,u,1.86,club?2.05:1.4,club?2.35:1.93)
+      f.course({y:.29,height:.58,depth:.19,material:bath})
+      if(club){
+        for(const k of [-1,1])f.box(k*1.23,1.76,.17,.36,3.5,.49,bath)
+        f.box(0,3.59,.19,3.17,.22,.64,bath)
+        f.sign('CONSERVATIVE & UNIONIST CLUB',0,3.56,.53,3.04,.35,iron,gold)
+      }else f.sign(office?'R. H. J. BARTLETT':'GIRLS’ FRIENDLY SOCIETY',x,3.14,.073,office?1.74:2.8,.29,blue,bath)
+    }
+    const levels=no===14?[5.7,9.49]:no===34?[5.31]:no===2?[5.45,8.86]:no===24?[]:[4.97,7.48]
+    for(const y of levels){
+      for(const x of xs)sash(f,x,y,no===14?1.81:1.36,no===14?2.47:no===2?2.08:1.56)
+    }
+    if(no!==36){
+      r.door({id:'yard',x:-w/4,width:1.05,height:2.16,kind:'boarded',paint:oak})
+      sash(r,w/4,1.71,1.16,1.39)
+      for(const y of no===24?[4.87,6.81]:levels)
+        for(const x of [-w/4,w/4])sash(r,x,y,1.13,no===24?1.14:1.49)
+      r.cyl(w/2-.19,h/2,.14,.066,.066,h,iron,8)
+    }else{
+      for(const y of [1.79,4.88,7.68])sash(r,1.81,y,1.23,1.73)
+      sash(r,-1.51,7.68,1.23,1.73)
+      r.cyl(3.11,4.43,.14,.068,.068,9.14,iron,8)
+    }
+    for(const g of [f,r])g.box(0,h-.13,.14,w,.14,.18,iron)
+    if(no===14||no===2)f.course({y:3.89,height:.19,depth:.34,material:bath})
+    if(no===14)for(let j=0;j<Math.floor(w/.36);j++)f.box(-w/2+.18+j*.36,h-.4,.19,.17,.23,.27,bath)
+    if(end){
+      const g=ends[end],step=d/(no===24?3:4)
+      for(let i=0;i<(no===24?3:4);i++){
+        const x=step*(i+.5)-d/2
+        if(i===(end<0?0:3))g.door({id:'side',x,width:1.14,height:2.24,paint:oak})
+        else sash(g,x,1.73,1.24,1.61)
+        for(const y of no===24?[4.96,6.92]:levels)sash(g,x,y,1.24,no===24?1.21:1.61)
+      }
+      sash(g,0,h+.79,1.02,1.03)
+      g.cyl(end*(d/2-.23),h/2,.12,.067,.067,h,iron,8)
+    }
+    p.stack(end===1?-w/2+.71:w/2-.71,-d/2,h+rise)
   }
 }
 
@@ -622,6 +614,28 @@ export function brigade(s){
   }
 }
 
+// Minn: the handle swings beside the case, clear of the spout and tub.
+// Keep the draw side inside the yard and the lane open beyond the lever.
+function yardPump(wall){
+  const x=.74,z=1.05
+  const p=placed(wall,x,z,0,groundLevel(wall,x,z))
+  const oak='#584431',edge='#766049'
+  p.obstacle(.13,.18,.79,.96)
+  p.box(0,.79,0,.32,1.74,.31,oak)
+  p.box(0,1.68,0,.39,.09,.38,edge)
+  for(const y of [.22,1.28,1.54])p.box(0,y,0,.345,.048,.332,iron)
+  const fittings=carving(p,{colour:iron,range:105})
+  fittings.tube([[-.2,1.32,0],[.25,1.32,0]],.043,{caps:true})
+  fittings.tube([[.24,1.32,0],[.44,1.1,0],[.55,.78,0],[.61,.64,0]],.026,{caps:true})
+  fittings.oval(.24,1.32,0,.052,.052,.052)
+  fittings.tube([[0,1,.12],[0,.95,.4],[0,.91,.45],[0,.82,.45]],.046,{steps:10})
+  const ring=(y,r)=>Array.from({length:16},(_,i)=>[r*Math.cos(i*Math.PI/8),y,.46+r*Math.sin(i*Math.PI/8)])
+  const tub=carving(p,{colour:edge,range:105})
+  tub.skin([ring(-.05,.23),ring(.39,.28),ring(.39,.25),ring(.28,.238)],true,false)
+  for(const y of [.07,.34])fittings.tube(ring(y,.24+y*.116),.016,{loop:true})
+  fittings.skin([ring(.27,.24),ring(.29,.24)],true,false,true)
+}
+
 // OS 1900, 38–40 George Street Statement of Significance fig. 3. Register
 // against the Fire Station and George Street, before the 1912 cinema and
 // 1935 redevelopment. Keep the two modelled walks east of the works clear.
@@ -633,7 +647,8 @@ export function chapels(s){
   const stone=material('rubble','#bda989'),brick=material('brick','#975943')
   function range(f,id,w,d,h,r,wall,cover=slate,corner=0){
     const model=building(f,{id:'george/'+id,width:w,depth:d,eaves:h,wall,base:-1.15,
-      period:'1900',source:'38–40 George Street, Statement of Significance, fig. 3. Oxford History, George Street.',
+      period:1897,source:'38–40 George Street, Statement of Significance, fig. 3. Oxford History, George Street.'+
+        (id==='society-return'?' Minn POX0102908 (1893), pump and yard wall, position inferred.':''),
       inferred:'Heights, roof form, materials and fenestration'})
     // The porch occupies the south-west corner under the nave roof.
     const inset=corner?2.7:0
@@ -767,37 +782,99 @@ export function chapels(s){
     else sash(annex.west,x,1.82)
   }
   annex.west.cyl(5.37,4.18,.13,.065,.065,8.43,iron,8)
-  const wash=range(face(wing,-.58,-11.7),'society-return',3.68,4.26,3.68,1.18,brick,tile)
-  wash.north.door({id:'yard',x:-.94,width:.96,height:2.22,sill:.34,kind:'boarded'})
-  sash(wash.north,.76,1.93)
-  for(const p of [wash.east,wash.west])casement(p,0,1.92,1.83,1.57)
+  // Kelly 1896/7 puts St George’s Place (Bown’s Yard) west of 36–38.
+  // Minn POX0102908, 1893: low stopped arch, small high light above
+  // boarded door, pantiles and square pump case. The view has no fixed
+  // street control. Assign the low wall to the west face provisionally.
+  const washFrame=face(wing,-2.42,-13.83,-Math.PI/2)
+  const wash=range(washFrame,'society-return',4.26,3.68,4.17,1.92,stone,tile)
+  wash.east.door({id:'yard',x:-.94,width:.96,height:2.12,sill:.19,kind:'boarded'})
+  sash(wash.east,.76,1.93)
+  casement(wash.north,0,1.92,1.83,1.57)
+  const yard=wash.south
+  yard.door({id:'boarded',x:.98,width:1.02,height:1.86,kind:'boarded',paint:'#504536',trim:'#655c4c'})
+  yard.box(.98,2.07,.025,1.48,.17,.23,'#847660')
+  yard.opening({id:'loft',kind:'fixed',x:1.28,y:3.51,width:.44,height:.51,lights:1,rows:1})
+  // The lower masonry seals the arch. Recess the infill behind the ring.
+  yard.cut(-.9,.45,1.88,1.62)
+  yard.box(-.9,.45,-.105,1.88,1.62,.08,material('rubble','#857964'))
+  const {block}=stoneBed(yard,{scale:'coarse'})
+  const head=archPath(-.9,.57,.94,.69,false)
+  block([...head,[.04,1.34],[-1.84,1.34]],.006,.16,new T.Color('#bda989'))
+  block([...head,...archPath(-.9,.57,1.07,.82,false).reverse()],.035,.12,new T.Color('#a69780'))
+  stack(yard,-1.32,5.52,-1.09,1,stone)
+  yard.box(0,4.11,.084,4.32,.098,.12,iron)
+  yard.cyl(2.06,2,.104,.055,.061,4.22,iron,8)
+  yardPump(yard)
 
   const rooms=range(face(society,1.33,-11.7),'society-yard',4.02,4.39,5.82,1.43,brick)
   rooms.north.door({id:'entry',x:.88,width:1.04,height:2.26,sill:.33})
   casement(rooms.north,-.89,1.72,1.38,1.55)
   for(const p of [rooms.north,rooms.west,rooms.east])casement(p,0,4.31,1.65,1.81)
-  const rear=face(society,0,-11.7,Math.PI)
-  for(const x of [-1.51,1.81]){
-    for(const y of x<0?[7.68]:[1.79,4.88,7.68]){
-      framedSash(rear.box,x,y,.02,1.23,1.73,glass,bath,bath,2,4,1)
-    }
-  }
-  rear.box(0,9,.08,society.w,.17,.24,iron)
-  rear.cyl(3.11,4.43,.14,.068,.068,9.14,iron,8)
+  congregationalChapel(plot(s,109.6,118.67,.65))
+}
 
-  const g=plot(s,109.6,118.67,.65)
-  g.wall(0,-10,g.w,20,9.1,bath,true)
-  g.gable(0,9.1,-10,20,3,g.w,buff,Math.PI/2)
-  g.pediment(0,9.08,.21,g.w,3,bath)
-  for(const k of [-1,1])g.box(k*g.w/4,10.62,-10,Math.hypot(3,g.w/2)+.13,.16,20.6,slate,0,-k*Math.atan2(6,g.w))
-  g.side(1,20,9.1,5,bath)
-  for(const x of [-3,0,3]){
-    g.window(x,5.53,.12,1.77,3.91,3)
-    g.arch(x,7.53,.28,1.92,.83)
-    g.box(x,1.36,.15,1.88,2.87,.32,'#563d31')
+// POX0097104, looking NW during demolition in 1935. The two tall lights
+// sit *between* the door bays. The outer piers finish below the inner
+// pair, leaving the eye of the gable clear. The neighbour conceals the
+// first part of the long brick wall in 1897.
+function congregationalChapel(g){
+  const w=g.w,d=20,h=10.34,rise=2.93,base=-1.15
+  const brick=material('brick','#925944'),dress=material('render','#cdc0a6')
+  const model=building(g,{id:'george/congregational',period:1897,width:w,depth:d,eaves:h,base,
+    wall:brick,roof:{rise,cover:slate},
+    source:'Oxford Archaeology Worcester Street fig.10, OS 1900. Oxford History chapels.html, brick and 1885 reslating. POX0097104 (1935), front and east flank.',
+    inferred:'Assume frontage predates 1911 repairs. Heights, render, glazing pattern, west and rear elevations inferred.'})
+  g.block(0,-d/2,w,d)
+  g.box(0,(h+base)/2,-d/2,w-2*facingDepth,h-base,d-2*facingDepth,brick)
+  const roof=face(g,0,-d/2,Math.PI/2)
+  pitch(roof,0,h,0,d,w,rise,slate,brick,[])
+  function end(id,p,wall){
+    gableFace(p,{width:w,base,eaves:h,rise,wall})
+    return model.elevation(id,p,{top:h+rise,wall})
   }
-  for(const x of [-4.47,-1.5,1.5,4.47])g.box(x,4.49,.22,.55,9.15,.75,buff)
-  g.sign('CONGREGATIONAL CHAPEL',0,8.94,.63,8.62,.57,bath,iron)
+  const f=end('street',face(g,0,0),dress)
+  end('rear',face(g,0,-d,Math.PI),brick)
+  function eye(x,y,r){
+    const outer=roundel(x,y,r*.97),inner=roundel(x,y,r*.73)
+    const trace=stoneTrace(mouldings(f)),stone=new T.Color(bath)
+    const square=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+r*u,y+r*v])
+    f.opening({id:'eye-'+x,x,y,width:2*r,height:2*r,kind:'fixed',lights:1,rows:1},()=>{
+      trace.plane(new T.Color(dress.tint),0,square,[outer])
+      trace.bevel(stone,outer,.14,outer,0)
+      trace.plane(stone,.14,outer,[inner])
+      trace.bevel(stone,inner,.14,inner,-.1)
+      trace.plane(new T.Color(glass),-.1,inner)
+      for(let j=0;j<3;j++)f.box(x,y,-.064,.045,1.45*r,.052,bath,0,j*Math.PI/3)
+    })
+  }
+  eye(0,11.25,.66)
+  for(const k of [-1,1]){
+    const x=k*3.41
+    historicDoor(f,{id:'door-'+k,x,width:1.32,height:3.12,rise:.88,paired:true,trim:bath,paint:'#45372e'})
+    eye(x,6.53,.71)
+    f.opening({id:'lancet-'+k,x:k*.93,y:5.79,width:1.47,height:5.44,kind:'pointed',rise:1.19,lights:2,bars:4,rows:12})
+    hoodMould(f,{x:k*.93,spring:7.32,radius:.79,rise:1.25,pointed:true,drop:4.25,colour:bath})
+    f.box(k*.93,2.93,.12,1.76,.19,.4,bath)
+    for(const inner of [true,false]){
+      const u=k*(inner?2.14:w/2-.23),top=inner?11.91:10.81
+      f.box(u,top/2,.26,.56,top,.62,dress)
+      for(const y of [.49,2.74,3.01,6.11,6.38,top-.41,top])
+        f.box(u,y,.29,.73,.142,.76,bath)
+      f.box(u,top+.16,.26,.68,.18,.72,bath)
+      f.ball(u,top+.45,.26,.16,.21,.16,bath)
+    }
+    f.box(x,h-.11,.12,1.83,.27,.39,bath)
+    f.beam(k*w/2,h+.06,.06,0,h+rise+.06,.06,.19,bath)
+    const side=model.elevation(k<0?'west':'east',face(g,k*w/2,-d/2,k*Math.PI/2),{width:d-2*facingDepth,skin:true})
+    for(const station of [11.64,15.07,18.48]){
+      side.opening({id:'chapel-'+station,x:k*(station-d/2),y:5.93,width:1.64,height:5.34,
+        kind:'pointed',rise:1.06,lights:2,bars:4,rows:11})
+    }
+    side.box(0,h-.08,.12,d,.16,.18,iron)
+  }
+  f.box(0,9.38,.14,4.31,.24,.41,bath)
+  for(let j=-6;j<=6;j++)f.box(j*.289,9.11,.12,.13,.31,.24,bath)
 }
 
 // Drinkwater, 1886. The contemporary account gives a 50 × 54 ft auditorium,
@@ -937,22 +1014,62 @@ export function georgeNorth(s){
   theatreHouses()
   theatre(s)
   returns(s)
-  // Victoria Dairy before the 1900 rebuilding, after T. Grimsley's sketch.
-  const dairy=plot(s,138,146.8)
-  dairy.wall(0,-5, dairy.w,10,6.13,plaster,true)
-  dairy.roof(0,-5,dairy.w,10,6.13,2.53,tile,plaster)
-  for(const k of [-1,1]){
-    const a=k*dairy.w/4
-    dairy.pediment(a,6.07,.08,dairy.w/2,2.42,plaster)
-    dairy.window(a,6.92,.37,.82,.94,2)
-    dairy.window(a,4.76,.15,1.86,1.62,3)
-    dairy.window(a,2.05,.17,1.89,1.59,3)
-  }
-  dairy.side(-1,10,6.13,3,bath)
-  dairy.box(0,1.36,.26,1.27,3.11,.31,'#4e3a2a')
-  dairy.sign('VICTORIA DAIRY',-2.18,3.53,.52,3.76,.51,plaster,iron)
-  dairy.stack(-2,-5.3,8.39)
+  dairy(s)
   stGeorgesHall(s)
+}
+
+// No. 22 before the widening at Gloucester Street. The paired gables
+// are read as two deep roofs, the western shop taking the corner.
+// Kelly 1896/7, Oxford History george_street/george_street_24_and_26.html
+// (Grimsley vignette described in the account) and Minn POX0102929.
+export function dairy(s){
+  const f=plot(s,138,146.8),w=f.w,depth=10,eaves=6.13,wall=material('render',plaster)
+  const model=building(f,{id:'george/22',period:1897,width:w,depth,eaves,wall,
+    source:'Minn POX0102929 (1890–1900). Jackson’s Oxford Journal 6 Oct 1900 via Oxford History, 24 & 26 George Street.',
+    inferred:'Pre-widening corner line, paired roof section, sign positions, shop joinery and court.'})
+  f.block(0,-depth/2,w,depth)
+  f.box(facingDepth/2,2.55,-depth/2,w-facingDepth,7.16,depth-2*facingDepth,wall)
+  const street=model.elevation('front',f,{base:-1.03,skin:true})
+  const yard=model.elevation('rear',face(f,0,-depth,Math.PI),{base:-1.03,skin:true})
+  const lane=model.elevation('gloucester',face(f,-w/2,-depth/2,-Math.PI/2),{width:depth,base:-1.03,skin:true})
+  const oak='#50392d',green='#29493b'
+  for(const k of [-1,1]){
+    const x=k*w/4,rise=k<0?2.53:2.34
+    pitch(face(f,x,-depth/2,Math.PI/2),0,eaves,0,depth,w/2,rise,tile,wall,[])
+    for(const p of [street,yard]){
+      const plane=face(p,p===street?x:-x,0)
+      gableFace(plane,{width:w/2,base:eaves,eaves,rise,wall})
+      const attic=p.elevation('gable-'+k,plane,{width:w/2,base:eaves,top:eaves+rise})
+      attic.opening({id:'garret',x:0,y:eaves+.86,width:1.04,height:1.03,kind:'casement',lights:2,rows:3})
+      for(const hand of [-1,1])plane.beam(hand*w/4,eaves,.04,0,eaves+rise,.04,.124,oak)
+    }
+    street.bay({id:'chamber-'+k,x,width:2.46,projection:.43,lights:3,columns:2,
+      y:4.73,height:1.57,rows:4,surround:oak,brackets:true})
+    const door=k*.79
+    street.door({id:'entry-'+k,x:door,width:1.01,height:2.19,paint:k<0?green:oak,fanlight:'square',fanHeight:.39})
+    street.opening({id:'lower-'+k,x:k*2.83,y:1.84,width:2.19,height:1.91,kind:'fixed',lights:4,rows:4})
+    yard.opening({id:'bedroom-'+k,x:-x,y:4.61,width:1.39,height:1.53,kind:'casement',lights:3,rows:4})
+    yard.door({id:'yard-'+k,x:-k*.93,width:.95,height:2.05,kind:'boarded',paint:oak})
+    yard.opening({id:'scullery-'+k,x:-k*2.86,y:1.63,width:1.24,height:1.28,kind:'casement',lights:2,rows:3})
+  }
+  for(const x of [-3.4,.29,3.36]){
+    lane.opening({id:'upper-'+x,x,y:4.65,width:1.32,height:1.59,kind:'casement',lights:2})
+    if(x===.29)lane.door({id:'delivery',x,width:1.43,height:2.31,paired:true,kind:'boarded',paint:green})
+    else lane.opening({id:'lower-'+x,x,y:1.76,width:1.56,height:1.54,kind:'fixed',lights:3})
+  }
+  lane.cyl(-4.74,3,.11,.067,.067,6.18,iron,8)
+  lane.cyl(0,6.07,.11,.084,.084,depth,iron,8,Math.PI/2)
+  street.box(-w/4,3.36,.115,w/2,.59,.26,green)
+  street.sign('VICTORIA DAIRY',-w/4,3.36,.257,w/2-.21,.48,green,bath)
+  // The hanging boards are seen edge-on from across the road.
+  for(const [x,name] of [[-4.07,'PEARS'],[-.26,'BEECHAM’S PILLS']]){
+    street.beam(x,4.37,0,x,3.78,1.29,.048,iron)
+    street.box(x,3.78,.75,.072,.077,1.52,iron)
+    for(const z of [.41,1.32])street.cyl(x,3.67,z,.021,.021,.25,iron,6)
+    street.box(x,3.23,.87,.085,.64,1.16,oak)
+    for(const k of [-1,1])street.sign(name,x+k*.05,3.23,.87,1.08,.53,bath,iron,k*Math.PI/2)
+  }
+  f.stack(-w/4,-5.3,8.39)
 }
 
 // F. W. Albury, 1891. Oxford History george_street/ymca.html, May 2009
@@ -961,45 +1078,66 @@ export function georgeNorth(s){
 // The 1917 and 1966 fires and rebuilding make the top storey, corona
 // and roof profile conjectural. EA DSM puts the surviving cornice at
 // about 13 m. Earth oblique from the south, heading 340, over Victoria Ct.
-function stGeorgesHall(s){
-  const f=plot(s,205.5,233.6),{w,box,cyl,beam,window,sign}=f
+export function stGeorgesHall(s){
+  const west=plot(s,196,205.5),east=plot(s,233.6,237.8)
   const granite='#655b55',cream='#e2d4b9',oak='#52362c'
-  f.wall(0,-8,w,16,15.5,red,true)
-  f.roof(0,-8,w,16,15.5,3.42,slate,red)
+  // The surveyed shop line includes the plate cases. Set their backing
+  // inside that line along both party walls. Keep the service court open.
+  const caseDepth=.64
+  const {front:f,rear}=mitredRange({id:'george/10',period:1897,
+    from:west.point(west.w/2,-caseDepth),to:east.point(-east.w/2,-caseDepth),
+    leftBoundary:west.point(west.w/2,-15),rightBoundary:east.point(-east.w/2,-12),
+    depth:12.53-caseDepth,eaves:15.5,wall:material('brick',red),roof:{rise:3.42,cover:slate},
+    source:'Oxford History george_street/ymca.html, 2009 elevation and detail. Kelly 1896/7.',
+    inferred:'Shop fit, upper storey, corona, roof, rear depth and yard windows.'})
+  const {w,box,cyl,beam,sign}=f
   const left=-w/2,right=w/2,entry=-4.6
-  for(const [a,b,name,trade,paint] of [
-    [left,entry-1.6,'TAPHOUSE & CO.  •  WORKS OF ART','frames','#593129'],
-    [entry+1.6,5.63,'W. CHENNELL  •  CYCLES','cycles','#253e4c'],
-    [5.63,right,'J. W. HUNT  •  LEATHER MERCHANT','trunks','#384333']
+  for(const [a,b,no,name,trade,tint] of [
+    [left,entry-1.6,12,'TAPHOUSE & CO.  •  WORKS OF ART','prints','#593129'],
+    [entry+1.6,5.63,8,'W. CHENNELL  •  CYCLES','cycles','#253e4c'],
+    [5.63,right,6,'J. W. HUNT  •  LEATHER MERCHANT','trunks','#384333']
   ]){
-    frontage(f.level,f.point(a,0),f.point(b,0)).shop(name,trade,paint,0,false,(_,y,W,H)=>f.cutDoor((a+b)/2,y,W,H))
-    for(const x of [a+.18,b-.18]){
-      box(x,1.62,.47,.38,3.42,.69,granite)
-      for(const [y,width] of [[.29,.48],[.57,.53],[2.86,.46],[3.05,.51],[3.27,.58]])
-        box(x,y,.5,width,y<.4?.61:.17,.8,granite)
+    const x=(a+b)/2
+    f.shop({id:'shop-'+no,x,width:b-a-.33,name,trade,tint,lights:no===8?1:undefined})
+    if(no===8){
+      // Chennell's stock is inferred. Keep the wheel rims above the sill.
+      repeatRelief(f,[{x:x-2.41},{x:x+2.41}],bicycle)
+      for(const u of [x-2.41,x+2.41])box(u,.718,.372,2.12,.15,.38,oak)
     }
   }
-  box(entry,1.67,.09,3.18,3.43,.19,bath)
-  f.arch(entry,2.12,.21,2.49,1.17)
-  for(const k of [-1,1]){
-    box(entry+k*.61,1,.2,1.21,2.23,.16,oak)
-    box(entry+k*.61,1.42,.29,.91,1.09,.07,glass)
-    box(entry+k*.61,.52,.29,.91,.52,.07,granite)
-    box(entry+k*.18,.99,.36,.054,.35,.07,gold)
+  for(const x of [left+.17,entry-1.6,entry+1.6,5.63,right-.17]){
+    box(x,1.72,.42,.38,3.51,.89,granite)
+    for(const [y,width] of [[.29,.48],[.57,.53],[2.86,.46],[3.05,.51],[3.27,.58]])
+      box(x,y,.49,width,y<.4?.61:.17,.94,granite)
   }
-  box(entry,.081,.47,2.62,.18,1.02,buff)
-  sign('ST GEORGE’S HALL',entry,3.59,.66,3.53,.41,bath,iron)
-  for(const y of [3.56,7.29,8.86,12.62,13.08,15.48,15.82])
-    box(0,y,.16,w,y===13.08?.54:.23,.79,bath)
+  f.door({id:'hall-entry',x:entry,width:2.32,height:2.22,paired:true,kind:'glazed',
+    fanlight:'festoon',fanHeight:.86,paint:oak,trim:bath})
+  box(entry,3.51,.17,3.14,.35,.78,bath)
+  sign('ST GEORGE’S HALL',entry,3.51,.57,3.14,.32,bath,iron)
+  for(const y of [3.85,7.29,8.86,12.62,13.08,15.48,15.82])
+    box(0,y,.16,w,y===13.08?.54:.21,.79,bath)
   for(const x of [left+.37,-8.93,5.65,right-.37]){
-    box(x,8.03,.18,.53,8.96,.62,bath)
+    box(x,8.16,.18,.53,8.64,.62,bath)
     for(const k of [-1,0,1])box(x+k*.125,8.05,.503,.038,7.94,.054,buff)
     for(const y of [3.99,4.25,12.06,12.31])box(x,y,.21,.74,.17,.77,cream)
   }
-  for(const x of [-11.82,-7.76,-.47,3.17,8.1,12]){
-    for(const [y,h] of [[5.55,2.94],[8.08,1.17],[10.74,2.89],[14.38,1.57]])
-      window(x,y,.05,x===-7.76?1.24:1.91,h,x===-7.76?2:3,cream)
+  const tiers=[{y:5.55,height:2.94},{y:8.08,height:1.17},{y:10.74,height:2.89},{y:14.38,height:1.57}]
+  const stone=material('ashlar',cream)
+  for(const x of [-11.82,-7.89,-.47,3.17,8.1,12]){
+    for(const {y,height} of tiers){
+      const width=x===-7.89?1.18:2.44
+      f.opening({id:'hall-'+x+'-'+y,x,y,width,height,kind:'square',lights:x===-7.89?1:2,
+        rows:Math.round(height/.47),bars:1,trim:stone})
+      for(const k of [-1,1])box(x+k*(width/2+.079),y,.048,.154,height+.28,.28,bath)
+    }
   }
+  for(const x of [-11.6,-7.8,-3.9,0,3.9,7.8,11.6]){
+    for(const y of [5.55,10.74,14.38])rear.opening({id:'yard-'+x+'-'+y,x,y,width:1.74,
+      height:y===14.38?1.49:2.83,kind:'sash',lights:3,rows:y===14.38?4:6})
+    if(x===0)rear.door({id:'service',width:1.72,height:2.63,paired:true,paint:oak})
+    else rear.opening({id:'shop-back-'+x,x,y:1.96,width:1.36,height:1.68,kind:'sash',lights:2})
+  }
+  for(const x of [-13.29,1.94,13.3])rear.cyl(x,7.61,.14,.079,.079,15.52,iron,8)
   for(const [y,h,text] of [[5.55,2.94,'1891'],[8.08,1.17,'YMCA'],[10.74,2.89,'']]){
     box(10.05,y,.13,.84,h+.31,.41,bath)
     box(10.05,y,.35,.62,h-.14,.06,granite)
@@ -1009,19 +1147,9 @@ function stGeorgesHall(s){
     }
     if(text)sign(text,10.05,y,.42,.51,.31,granite,cream)
   }
-  // Projecting central light, canted side lights and slate pyramid.
-  box(entry,9.69,.51,2.93,12.18,1.19,red)
-  for(const y of [3.85,7.29,8.86,12.62,13.15,15.67]){
-    box(entry,y,.64,3.26,.26,1.32,bath)
-    for(const k of [-1,1])box(entry+k*2.03,y,.72,1.6,.26,.39,bath,k*.81)
-  }
-  for(const [y,h] of [[5.55,2.94],[8.08,1.17],[10.74,2.89],[14.38,1.57]]){
-    window(entry,y,1.11,2.57,h,3,cream)
-    for(const k of [-1,1]){
-      const face=frontage(f.level,f.point(entry+k*2.03-.52,.58+k*.53),f.point(entry+k*2.03+.52,.58-k*.53))
-      face.sash(0,y,1.14,h,2,0,cream)
-    }
-  }
+  f.bay({id:'oriel',x:entry,width:4.92,frontWidth:2.69,projection:1.17,lights:3,columns:1,
+    returnLights:1,returnColumns:2,rows:4,surround:stone,trim:oak,base:3.73,top:15.67,
+    courses:[3.85,7.29,8.86,12.62,13.15,15.67],tiers})
   cyl(entry,18.29,-.83,.17,3.74,5.22,slate,4,0,0,Math.PI/4)
   for(const k of [-1,1])beam(entry+k*2.63,15.69,1.8,entry,20.97,-.83,.094,iron)
   cyl(entry,22.32,-.83,.039,.074,3.52,iron)
@@ -1034,29 +1162,47 @@ function stGeorgesHall(s){
   cyl(entry,24.14,-.83,.085,.12,.17,gold)
 }
 
-// Side courts east of Red Lion Square. Each surveyed
-// segment is the outside front edge, with its plot behind that edge.
-function returns(s){
-  for(const [a,b,A,B,d,h,n,col] of [
-    [187.6,81.62,190.16,92.24,9.64,7.91,3,clay],
-    [199.32,90.87,221.2,84.94,7.2,7.98,6,red],
-    [221.8,84.7,237.1,79.8,5.2,7.63,4,clay]
+// Victoria Place bends behind the hall. Respect the skew back wall
+// of the Magdalen Street shops at the eastern end of the yard.
+export function returns(){
+  for(const [id,from,to,depth,eaves,n,col] of [
+    ['victoria-place',[187.6,81.62],[190.16,92.24],8.74,7.91,3,clay],
+    ['victoria-yard',[199.32,90.87],[221.2,84.94],7.2,7.98,6,red],
+    ['east-store',[221.2,84.94],[228.9,82.48],5.2,7.63,2,clay]
   ]){
-    const w=Math.hypot(B-b,A-a),f=frame(s,(a+A)/2,(b+B)/2,Math.atan2(b-B,A-a),w)
-    f.wall(0,-d/2,w,d,h,col,true)
-    f.roof(0,-d/2,w,d,h,d*.24,n%2?slate:tile,col)
-    if(n>=3)f.stack(w*.32,-d/2,h+d*.24)
-    for(let j=0;j<n;j++){
-      const x=w*((j+.5)/n-.5)
-      if(h>5.2)f.window(x,h-1.64,.04,1.25,1.51,2)
-      if(j===0){
-        f.box(x,1.23,.17,1.61,2.79,.35,bath)
-        f.box(x,1.17,.36,1.31,2.36,.12,'#503e30')
-        for(const y of [.45,1.87])f.box(x,y,.44,1.29,.096,.06,iron)
-        f.box(x,.11,.57,1.65,.23,.85,buff)
-      }else f.window(x,1.69,.03,1.38,1.49,3)
+    const rise=depth*.24
+    const {front:f,rear,ends}=mitredRange({id:'george/'+id,period:1897,from,to,depth,eaves,
+      previous:n===2?[199.32,90.87]:undefined,next:n===6?[228.9,82.48]:undefined,
+      wall:material('brick',col),roof:{rise,cover:n===3?slate:tile},
+      source:'OS 25-inch north inset. Bellamy POX0102983 (1899), Gloucester Street, local brick and sash analogue.',
+      inferred:'Yard uses, return depths, subdivisions, roofing and fenestration.'})
+    const oak='#503e30'
+    function sash(p,x,y){
+      p.opening({id:'sash-'+x+'-'+y,x,y,width:1.25,height:1.51,kind:'sash',lights:3,rows:4})
+      brickHead(p,x,y+.755,1.25)
     }
-    for(const k of [-1,1])f.cyl(k*(w/2-.11),h/2,.17,.064,.09,h,iron)
-    f.box(0,h,.13,w,.15,.21,iron)
+    for(let j=0;j<n;j++){
+      const x=f.w*((j+.5)/n-.5)
+      sash(f,x,eaves-1.64)
+      if(j===0||j===4)f.door({id:'entry-'+j,x,width:j?1.08:1.84,height:j?2.24:2.73,
+        paint:oak,kind:'boarded',paired:!j})
+      else sash(f,x,1.76)
+      const u=rear.w*((j+.5)/n-.5)
+      sash(rear,u,eaves-1.84)
+      if(n===6&&j===2)rear.door({id:'rear',x:u,width:1.13,height:2.13,kind:'boarded',paint:oak})
+      else if(n!==2)sash(rear,u,1.71)
+    }
+    for(const g of [f,rear]){
+      for(const k of [-1,1])g.cyl(k*(g.w/2-.17),eaves/2,.13,.065,.071,eaves,iron,8)
+      g.cyl(0,eaves-.07,.13,.083,.083,g.w,iron,8,Math.PI/2)
+    }
+    if(n===3){
+      const g=ends[1]
+      g.door({id:'yard',x:-2.16,width:1.27,height:2.28,paint:oak})
+      for(const x of [-2.16,1.94])sash(g,x,6.15)
+      sash(g,1.94,1.76)
+      sash(ends[-1],0,6.15)
+    }
+    stack(f,f.w*.32,eaves+rise-.17,-depth/2,2,material('brick',red))
   }
 }

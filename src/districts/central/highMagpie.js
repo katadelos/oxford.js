@@ -77,7 +77,7 @@ function unionBank(premises){
 
 // A safety bicycle in each display. Oxford History dates the cycle
 // agency, not the stock or its arrangement. Spokes stay behind the glass.
-function bicycle(f){
+export function bicycle(f){
   const g=carving(f,{y:1.193,z:.447,colour:'#2e2b25',range:105})
   const wire=g.child(0,0,.004,1,0,5.2)
   for(const x of [-.597,.597]){
