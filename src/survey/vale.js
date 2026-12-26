@@ -1,3 +1,4 @@
+import {hardwickRoads} from './hardwick.js'
 import {profiledStreet} from './streetProfile.js'
 import {windrushLevel} from './windrush.js'
 
@@ -6,19 +7,7 @@ import {windrushLevel} from './windrush.js'
 const lane=(w,...line)=>[line,w,false]
 const road=(...rows)=>profiledStreet(rows.map(([a,b,w])=>[a,b,w,0,0]),false)
 export const valeRoads=[
-  // Ducklington to Brighthampton, keeping Hardwick village on the left.
-  lane(5.8,[-14600,-691],[-14550,-662],[-14420,-573],[-14365,-524],[-14250,-455],
-    [-14140,-390],[-14040,-334],[-13910,-242],[-13851,-216],[-13791,-148],
-    [-13730,-57],[-13660,-9],[-13614,38],[-13586,88],[-13566,163],[-13538,296],
-    [-13519,360],[-13500,402],[-13405,502],[-13348,582],[-13276,681],
-    [-13231,774],[-13165,882],[-13057,1040],[-12991,1114],[-12886,1205],
-    [-12798,1298],[-12658,1471],[-12611,1528],[-12576,1605],[-12545,1728],
-    [-12510,1832],[-12490,1888],[-12462,2000]),
-  lane(4.6,[-13276,681],[-13184,563],[-13124,469],[-13116,451],[-13055,461],
-    [-12987,452],[-12936,471],[-12901,498],[-12845,532],[-12772,571],[-12712,598],
-    [-12557,662],[-12241,806],[-11876,978],[-11731,1044],[-11572,1043]),
-  lane(3.6,[-12712,598],[-12674,704],[-12644,812],[-12570,1005],[-12508,1156],[-12470,1236]),
-  lane(3.3,[-13519,360],[-13448,279],[-13389,196],[-13324,129],[-13273,117]),
+  ...hardwickRoads,
   // Bampton to the Brighthampton fork, through Aston and past Cote.
   // Elford POX0007644 and NLS 25-inch SP3403. Broad gravel at
   // the cross (BM 231.4), tracks along the edges of the green. No
