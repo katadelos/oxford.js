@@ -3,18 +3,18 @@ import {buildPeckwater,buildLibrary,buildCanterbury} from './houseCourts.js'
 import {face} from '../architecture/range.js'
 import {cathedralChurch,southLodgings} from './houseCathedral.js'
 import {framedSash} from '../core/sash.js'
+import {corpusChristi} from './corpusChristi.js'
 import {tree} from '../landscape/trees.js'
 // British National Grid, (451000,206500). EA DSM ridges, Google Earth east/south obliques.
 // Profiles and traceries interpret the surviving buildings at pedestrian scale.
 export function cathedral(ground){
   let s=ground.level(527,396)
-  const limestone='#c5b38e', pale='#dfcfab', shade='#a79476', lead='#777b7b', slate='#525962', glass='#414642', door='#50392b'
+  const limestone='#c5b38e', pale='#dfcfab', shade='#a79476', slate='#525962', glass='#414642', door='#50392b'
   const pi=Math.PI, signs=[-1,1]
   function frame(x,z,a=0){
     const c=Math.cos(a),d=Math.sin(a)
     const X=(u,v)=>x+c*u+d*v,Z=(u,v)=>z-d*u+c*v
     function b(u,y,v,w,h,l,col=limestone,pitch=0,roll=0){s.box(X(u,v),y,Z(u,v),w,h,l,col,a,roll,pitch)}
-    function rod(u,y,v,r,t,h,col=pale,n=10){s.cyl(X(u,v),y,Z(u,v),r,t,h,col,n)}
     function line(u,y,i,j,v,w=.13,col=pale){s.beam(X(u,v),y,Z(u,v),X(i,v),j,Z(i,v),w,col)}
     function solid(u,v,w,l,h,color=limestone){
       b(u,h/2-1,v,w,h+2,l,color)
@@ -53,7 +53,7 @@ export function cathedral(ground){
         }
       }
     }
-    return {X,Z,b,rod,line,solid,pediment,sash,arch}
+    return {X,Z,b,line,solid,pediment,sash,arch}
   }
   function roof(x,z,a,w,l,y,h,col){
     const f=frame(x,z,a)
@@ -213,7 +213,7 @@ export function cathedral(ground){
   for(const i of [-.5,1.5])ivy(elevation(14.1,9.18),i*3.82,7.64,.76)
   // The old cemetery (Dearmer p.42). Stone locations are approximate.
   s=ground
-  for(const [x,z] of [[561.1,539.87],[566.2,545.11],[568.2,548.8],[557.1,536.24]]){
+  for(const [x,z] of [[561.1,537.98],[566.2,545.11],[568.2,548.8],[557.1,536.24]]){
     const grave=frame(x,z,axis)
     grave.b(0,.16,0,2.07,.34,.92,shade)
     grave.b(0,.38,0,2.16,.14,1.04,pale)
@@ -221,193 +221,7 @@ export function cathedral(ground){
   }
   s=ground.level(547,526)
 
-  // Corpus Christi. Ridge endpoints are independently read from the
-  // 25-inch sheet. A range has one level and one oriented footprint.
-  function tracery(f,u,y,w,h,count,depth=.16){
-    f.arch(u,y,depth,w,h,count)
-    const spring=y+h-w*.77, width=w/count,head=spring+.31*width
-    for(let j=0;j<count;j++){
-      const p=u+(j+.5-count/2)*width
-      f.b(p,(y+spring)/2,depth+.073,width-.1,spring-y,.047,['#53605f','#394d53','#5c5d52'][j%3])
-      for(let a=y+.54;a<spring;a+=.63)f.b(p,a,depth+.119,width-.12,.034,.039,'#282c29')
-      f.b(p,(y+spring)/2,depth+.111,.032,spring-y,.033,'#242623')
-      for(const d of signs){
-        f.line(p+d*(width*.5-.046),spring-.15,p+d*.27*width,head,depth+.15,.11)
-        f.line(p+d*.27*width,head,p,head+.22*width,depth+.15,.11)
-      }
-    }
-    if(count>2)for(const d of signs)roselet(f,u+d*.205*w,spring+.234*w,depth+.17,.099*w,10,.087)
-    roselet(f,u,spring+.396*w,depth+.16,.138*w,12,.106)
-    if(w>4)for(const d of signs)for(const k of signs)roselet(f,u+d*.053*w,spring+.396*w+k*.053*w,depth+.19,.05*w,8,.071)
-    for(const d of signs){
-      f.rod(u+d*(w/2+.11),.5*(spring+y),depth+.17,.109,.132,spring-y,shade)
-      f.b(u+d*(w/2+.1),spring,depth+.2,.41,.22,.46,pale)
-    }
-    f.b(u,y-.12,.2,w+.78,.19,.58,shade)
-  }
-  function corpusFrame(x,z,X,Z,d){
-    const a=Math.atan2(z-Z,X-x),w=Math.hypot(X-x,Z-z)
-    x=(x+X)/2
-    z=(z+Z)/2
-    s=ground.level(x,z)
-    const f=frame(x,z,a)
-    s.footprint(x,z,w,d,a)
-    function body(h,opening=0,spring=0){
-      const width=(w-opening)/2
-      if(!opening){
-        f.b(0,h/2-.68,0,w,h+1.36,d)
-        s.obstacle(x,z,w,d,a)
-        return
-      }
-      for(const k of signs){
-        const u=k*(w+opening)/4
-        f.b(u,h/2-.68,0,width,h+1.36,d)
-        s.obstacle(f.X(u,0),f.Z(u,0),width,d,a)
-      }
-      const r=opening/2
-      for(let j=0;j<18;j++){
-        const t=j*pi/18,U=r*Math.cos(t),V=r*Math.cos(t+pi/18)
-        const y=spring+r*Math.sin(t+pi/36)
-        f.b((U+V)/2,(h+y)/2,0,U-V+.012,h-y,d)
-      }
-    }
-    const side=k=>frame(f.X(0,k*d/2),f.Z(0,k*d/2),a+(k<0?pi:0))
-    return {f,x,z,a,w,body,side}
-  }
-
-  // Main court and its gatehouse, centred on the crossed passage mark.
-  s=ground
-  const main=frame(611.32,440.91,.024)
-  main.b(0,.025,0,24.63,.05,30.13,'#b79d7c')
-  for(const d of signs){
-    main.b(d*10.61,.06,0,.19,.04,26.82,pale)
-    main.b(0,.06,d*13.41,21.41,.04,.19,pale)
-  }
-  const entry=corpusFrame(608.86,422.64,616.52,422.38,7.31)
-  entry.body(13.57,3.62,3.38)
-  for(const d of signs){
-    const f=entry.side(d)
-    f.arch(0,0,.07,3.62,5.19,1,true,true)
-    for(const j of [-1,0,1])f.arch(j*.99,6.06,.08,.79,2.16,1)
-    for(const j of signs){
-      f.rod(3.31*j,7,.07,.59,.67,14,limestone,8)
-      f.rod(3.31*j,14,.07,.84,.84,.55,pale,8)
-      f.rod(3.31*j,14.91,.07,0,.63,1.31,shade,8)
-    }
-    for(let j=-3;j<=3;j++)f.b(j,13.94,.02,.57,.92,.48,pale)
-    f.b(0,9.25,0,7.77,.31,.77,pale)
-    f.b(0,11.2,.17,1.72,1.94,.21,shade)
-    f.arch(0,10.4,.32,1.27,1.62,2)
-  }
-  function tudor(x,z,a,w,l,n,h,attic=false,filled=false){
-    const range=frame(x,z,a)
-    if(!filled)range.solid(0,0,w,l,h)
-    roof(x,z,a,w,l,h,2.58,'#766e60')
-    for(const k of signs){
-      const g=frame(range.X(0,k*l/2),range.Z(0,k*l/2),a+(k<0?pi:0))
-      for(const y of [.47,h/2,h-.22])g.b(0,y,0,w,.17,.36,pale)
-      for(let i=0;i<n;i++){
-        const u=w*((i+.5)/n-.5)
-        for(const y of [h*.268,h*.72]){
-          g.b(u,y,.08,2.2,2.2,.21,pale)
-          for(const j of [-1,0,1])g.b(u+j*.685,y,.21,.55,1.88,.09,glass)
-          g.b(u,y+.27,.29,2.17,.084,.14,pale)
-          g.b(u,y+1.12,.19,2.44,.13,.36,shade)
-        }
-        if(attic&&k>0){
-          g.b(u,h+.85,-.87,1.46,1.72,1.33,limestone)
-          g.sash(u,h+.83,-.16,.89,1.02)
-          g.pediment(u,h+1.54,-.19,1.71,.68)
-        }
-      }
-    }
-  }
-  function corpusWing(x,z,X,Z,d,n,h,attic=false){
-    const wing=corpusFrame(x,z,X,Z,d)
-    wing.body(h)
-    tudor(wing.x,wing.z,wing.a,wing.w,d,n,h,attic,true)
-  }
-  corpusWing(590.97,423.31,608.86,422.64,6.82,5,8.38)
-  corpusWing(616.52,422.38,631.87,421.93,6.93,4,8.38)
-  corpusWing(595.97,465.09,594.74,426.33,7.66,9,8.37)
-  corpusWing(627.61,425.26,628.46,455.58,9.18,7,8.46,true)
-  corpusWing(599.68,460.61,620.88,460.41,8.96,5,7.87)
-  // Narrow south-east passage through to the cloister and Fellows' Building.
-  const link=corpusFrame(620.88,460.41,624.56,460.31,9.28)
-  link.body(7.96,2.51,2.17)
-  roof(link.x,link.z,link.a,link.w,9.28,7.96,2.58,'#766e60')
-  for(const k of signs){
-    link.side(k).arch(0,0,.09,2.51,3.425,1,true,true)
-    link.side(k).sash(0,5.61,.08,1.61,1.98)
-  }
-  // Eastern service court. The outer range turns twice towards Merton Street.
-  corpusWing(632.24,435.43,649.45,435.37,10.08,4,6.92)
-  corpusWing(644.82,417.56,653.77,414.46,6.38,2,7.69)
-  corpusWing(651.95,418.29,653.07,430.39,6.12,3,7.89)
-  corpusWing(651.66,430.16,651.89,451.34,8.74,5,11.15)
-  corpusWing(652.47,466.77,652.87,451.32,6.46,4,7.19)
-  corpusWing(636.72,441.83,642.03,441.76,2.72,1,5.26)
-  corpusWing(634.81,453.49,644.53,453.24,3.59,2,5.74)
-  const chapel=corpusFrame(624.56,460.31,649.42,460.13,9.64)
-  chapel.body(8.53)
-  roof(chapel.x,chapel.z,chapel.a,chapel.w,9.64,8.53,2.43,slate)
-  for(const k of signs){
-    const g=chapel.side(k)
-    g.b(0,8.31,0,chapel.w,.24,.52,pale)
-    for(let j=-2;j<=2;j++)tracery(g,j*4.91,1.6,2.76,6.19,4)
-    for(let j=-2.5;j<=2.5;j++){
-      g.b(j*4.91,4,.32,.73,7.95,.79,limestone)
-      g.b(j*4.91,8.01,.36,.89,.23,.92,pale)
-    }
-  }
-  // The roofed walk beneath the chapel looks onto the long, narrow court.
-  const walk=frame(636.87,466.14,.007)
-  walk.b(0,3.54,0,24.33,.31,2.36,lead)
-  for(let j=-4;j<=4;j++){
-    walk.rod(j*2.95,1.72,.91,.19,.23,3.49,limestone,8)
-    s.obstacle(walk.X(j*2.95,.91),walk.Z(j*2.95,.91),.42,.42,.007)
-    if(j<4)walk.arch((j+.5)*2.95,.1,.88,2.56,3.31,1,true,true)
-  }
-  const fellows=corpusFrame(618.93,478.83,655.71,478.24,9.28)
-  fellows.body(13.07,2.39,2.11)
-  fellows.f.b(0,13.2,0,fellows.w+.16,.55,9.59,lead)
-  for(const k of signs){
-    const g=fellows.side(k)
-    for(const y of [4.46,12.08,12.7])g.b(0,y,.09,fellows.w+.21,.22,.53,pale)
-    g.arch(0,0,.12,2.39,3.305,1,true,true)
-    for(let j=-5;j<=5;j++){
-      for(const y of [2.41,6.51,10.02])if(j||y>3)g.sash(j*3.27,y,.08,1.52,2.18)
-      if(j%3===0)g.b(j*3.27,13.95,-2.6,1.36,2,.87,shade)
-    }
-    g.pediment(0,12.66,.19,10.19,1.82)
-  }
-  corpusWing(652.68,473.68,652.75,466.67,6.05,2,7.19)
-  corpusWing(620.88,474.38,620.62,465.02,4.63,2,6.79)
-  // West lodgings and Garden Quad, leaving the north lawn clear.
-  corpusWing(589.53,465.17,589.88,480.76,12.36,4,7.52)
-  corpusWing(600.82,481.75,618.99,481.12,4.65,4,6.14)
-  corpusWing(590.77,480.62,591.16,496.28,9.72,4,8.29)
-  corpusWing(595.56,482.12,599.46,481.97,4.18,1,6.51)
-  s=ground
-  frame(607.93,473.25,.027).b(0,.033,0,16.55,.074,11.23,'#71874a')
-  s=ground.level(611.32,440.91)
-  // Turnbull's pelican dial. Gnomons and gilded bird above the stone shaft.
-  const dial=frame(611.32,440.91)
-  s.footprint(611.32,440.91,1.39,1.39,0)
-  s.obstacle(611.32,440.91,1.39,1.39,0)
-  for(let i=0;i<3;i++)dial.rod(0,.14+i*.17,0,1.32-i*.23,1.32-i*.23,.17,pale,8)
-  dial.rod(0,1.84,0,.27,.41,2.72,shade,8)
-  dial.b(0,3.57,0,.97,.97,.97)
-  for(let j=0;j<4;j++){
-    const g=frame(611.32,440.91,j*pi/2)
-    for(let i=-4;i<=4;i++)g.line(0,3.94,i*.103,3.2,.5,.017,door)
-    g.b(0,3.77,.76,.038,.038,.56,door,.53)
-  }
-  dial.rod(0,4.08,0,.71,.61,.16,pale,8)
-  s.ball(611.32,4.51,440.91,.29,.35,.35,'#bc9346')
-  s.ball(611.32,4.87,441.11,.135,.141,.15,'#c29e59')
-  for(const k of signs)s.beam(611.32,4.37,440.91,611.32+k*.48,4.91,440.91,.15,'#b99557')
-  s.beam(611.32,4.84,441.17,611.32,4.54,441.29,.071,'#c29e59')
+  corpusChristi(ground)
 
   s=ground
   // Deanery garden. Christ Church Archive drainage plans, 1881 and
@@ -535,6 +349,29 @@ export function cathedral(ground){
   }
   s=ground.level(491,414)
   // Surviving south-west return of Peckwater, with open passage at its east corner.
+  function tudor(x,z,a,w,l,n,h,attic=false,filled=false){
+    const range=frame(x,z,a)
+    if(!filled)range.solid(0,0,w,l,h)
+    roof(x,z,a,w,l,h,2.58,'#766e60')
+    for(const k of signs){
+      const g=frame(range.X(0,k*l/2),range.Z(0,k*l/2),a+(k<0?pi:0))
+      for(const y of [.47,h/2,h-.22])g.b(0,y,0,w,.17,.36,pale)
+      for(let i=0;i<n;i++){
+        const u=w*((i+.5)/n-.5)
+        for(const y of [h*.268,h*.72]){
+          g.b(u,y,.08,2.2,2.2,.21,pale)
+          for(const j of [-1,0,1])g.b(u+j*.685,y,.21,.55,1.88,.09,glass)
+          g.b(u,y+.27,.29,2.17,.084,.14,pale)
+          g.b(u,y+1.12,.19,2.44,.13,.36,shade)
+        }
+        if(attic&&k>0){
+          g.b(u,h+.85,-.87,1.46,1.72,1.33,limestone)
+          g.sash(u,h+.83,-.16,.89,1.02)
+          g.pediment(u,h+1.54,-.19,1.71,.68)
+        }
+      }
+    }
+  }
   tudor(489.43,410.87,.115,13.47,11.2,4,13.63,true)
   tudor(488,420,.115,12,9,3,12.67)
   const returnEnd=frame(493.97,419.31,pi/2+.115)
