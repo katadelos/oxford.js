@@ -51,6 +51,12 @@ plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge c
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
+plots("districts/west/mill", "parkEnd", "park-end",
+      "railway-hotel railway-wing rewley-house railway-tap north-82 north-88.7 north-94.1 north-99.3 north-104 "
+      "north-109.6 north-116.8 north-122.5 north-127.2 north-133 north-138.2 north-143")
+plots("districts/west/parkEndSouth", "parkEndSouth", "park-end", "cooper victoria-east victoria-west castle-hotel depository hollybush")
+plots("districts/west/thomas", "thomasFronts", "st-thomas", "convent", "chequersRow")
+plots("districts/west/thomas", "chequersRow", "st-thomas", "chequers west-pair court east woodbine", "thomasFronts")
 plots("colleges/pembroke", "pembroke", "pembroke",
       "gate square-west square-east old-east old-south crossing hall broadgates north-east west chapel")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",

@@ -1,11 +1,13 @@
-import {framedSash} from '../../core/sash.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {crossGable} from '../../architecture/gable.js'
+import {hippedRange} from '../../architecture/hipped.js'
 import {placed} from '../../core/placement.js'
 import {narrowboat,moor} from '../../water/narrowboat.js'
 import {basin,berth,canalLevel} from '../../water/valley.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
-import {face,sash,pitch} from '../../architecture/range.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {face,sash,pitch,stack} from '../../architecture/range.js'
 // The Castle Mill was still working in 1897. Its lost elevations and the
 // wharf buildings here are interpretations. County Hall follows HE 1047201.
 const stone='#b6a589',trim='#decbab',iron='#353633',slate='#514f50',brick='#96563e',glass='#324042'
@@ -268,129 +270,166 @@ export function fisherRow(){
   s.beam(-463,6.11,86.4,-462.93,5.87,86.4,.07,iron)
   s.beam(-462.93,5.87,86.4,-462.78,5.98,86.4,.07,iron)
 }
+// 1910 valuation plate POX0081074 and the earlier OS in Curthoys p.162.
+// Keep the island before the garage redevelopments. Stations in metres
+// east of the Railway Hotel corner, measured along the north building line.
 export function parkEnd(s){
-  // Curthoys, Oxoniensia 82, pp.140,150,162–3: Taunt's 1919/20 photographs
-  // before redevelopment and the earlier OS island plan. The later city sheet
-  // anchors the kerb, hotel and Wareham Stream; the garages postdate 1897.
-  const plaster='#d0c6ac',clay='#835744',chalk='#e2d7bd'
-  // Distances run east from the Rewley Road corner in the registered grid.
-  const kerb=[[-328.3,238.6],[-307.8,237.4],[-285.5,235.7],[-233,232],[-190,227.7],[-174,226.5]]
+  const render=material('render','#cfc4ae'),red=material('brick',brick)
+  // The kerb bends away at the garden. Set the shop walls behind the
+  // full north flag widths in thomasSurvey, including the display cases.
+  const line=[[-328.3,238.6],[-307.8,237.4],[-301.56,237.2],[-246.3,232.04],[-213.8,229.64],[-174,226.27]]
   function point(u){
-    const a=u-328.3
-    const i=kerb.findIndex(([x])=>a<x),[x,z]=kerb[i-1],[X,Z]=kerb[i]
+    const a=u-328.3,i=line.findIndex(([x])=>a<x),[x,z]=line[i-1],[X,Z]=line[i]
     return [a,z+(a-x)*(Z-z)/(X-x)]
   }
-  function plot(u,w,inset=0){
-    const [x,z]=point(u),[X,Z]=point(u+w)
-    const angle=Math.atan2(Z-z,w)
-    const plotSite=s.level((x+X)/2,(z+Z)/2-inset)
-    const frame=frontage(plotSite,(x+X)/2,(z+Z)/2-inset,angle)
-    frame.label=(name,a,y,v,width,height,bg,fg)=>{
-      const [A,B]=frame.point(a,v)
-      plotSite.sign(name,A,y,B,width,height,bg,fg,-angle)
+  function plot(a,b){
+    const [x,z]=point(a),[X,Z]=point(b),u=(x+X)/2,v=(z+Z)/2
+    const f=face(s.level(u,v),u,v,-Math.atan2(Z-z,X-x))
+    f.w=Math.hypot(X-x,Z-z)
+    return f
+  }
+  const source='POX0081074, Minn POX0106398 (1909), POX0106399 (1913), Taunt POX0105901 (1919), POX0105971 (1920)'
+  function range(f,id,depth,eaves,rise,wall,hipped=false){
+    return (hipped?hippedRange:streetRange)({id:'park-end/'+id,period:1910,source,
+      inferred:'Plot divisions, heights, back lights, colours and shop fittings. Later views used for surviving fabric.',
+      depth,eaves,wall,gableEnds:[-1],roof:{kind:hipped?'hipped':'pitched',rise,cover:slate}},f)
+  }
+  function light(f,id,x,y,width=1.13,height=1.62){
+    f.opening({kind:'sash',id,x,y,width,height,lights:3,rows:4})
+  }
+  // Taunt, Curthoys fig.7. Two different ridge heights on Rewley Road.
+  // The drip mould turns down clear of the outer mullions on the lower lights.
+  function hotelBay(f,x,id,door=false){
+    for(const y of [1.99,5.08]){
+      if(door&&y<3)continue
+      const h=y<3?1.91:1.54
+      f.opening({kind:'square',id:id+'-'+y,x,y,width:2.46,height:h,lights:3,bars:0,rows:2})
+      if(y<3){
+        f.box(x,3.12,.097,2.92,.135,.24,stone)
+        for(const k of [-1,1])f.box(x+k*1.4,2.99,.097,.12,.32,.24,stone)
+      }
     }
-    return frame
   }
-  function range(f,w,d,h,col,roof=slate){
-    const {box,cylinder}=f,r=d*.247
-    if(col===plaster){
-      box(0,h/2-.42,-d/2,w,h+.84,d,col)
-      f.builder.footprint(...f.point(0,-d/2),w,d,-f.bearing)
-      f.builder.obstacle(...f.point(0,-d/2),w,d,-f.bearing)
-    }else f.body(0,-d/2,w,h,d,col,'brick')
-    for(const k of [-1,1]){
-      f.prism(k*(w/2-.09),h,-d/2,.18,r,d,col)
-      box(0,h+r/2,-d/2+k*d/4,w+.24,.19,d*.57,roof,0,0,k*.459)
-      const a=k*(w/2-.26)
-      cylinder(a,h/2,.16,.056,.079,h,iron,7)
-      for(const y of [.46,h*.54,h-.34])cylinder(a,y,.16,.098,.098,.13,iron,7)
+  const main=plot(0,19.6),hotel=range(main,'railway-hotel',8,6.71,2.86,render)
+  const wing=face(main,-6.39,-8)
+  wing.w=6.82
+  const back=range(wing,'railway-wing',7.38,6.29,2.41,render)
+  for(const [f,h,name] of [[hotel.ends[-1],6.71,'HOTEL'],[back.ends[-1],6.29,'RAILWAY']]){
+    hotelBay(f,0,'end')
+    f.opening({id:'attic',x:0,y:h+1.26,width:.45,height:.74,kind:'fixed',lights:1,rows:2})
+    f.sign(name,0,h+.12,.13,name==='HOTEL'?4.1:5.54,.62,'#cfc4ae',iron)
+    f.course({y:.92,z:.012,height:1.84,depth:.036,material:material('render','#998473')})
+  }
+  const inn=hotel.front
+  for(const x of [-6.9,-2,2.2,6.6])hotelBay(inn,x,'room-'+x,x===-2)
+  inn.course({y:.92,z:.012,height:1.84,depth:.036,material:material('render','#998473')})
+  inn.door({id:'entrance',x:-2,width:1.73,height:2.42,paired:true,paint:'#324139',fanHeight:.46,fanlight:'square'})
+  // Projecting iron sign cradle, visible edge-on down the street.
+  for(const x of [-3.28,-.72]){
+    inn.beam(x,3.5,.04,x,3.5,1.21,.057,iron)
+    inn.beam(x,3.91,.04,x,3.5,1.16,.042,iron)
+  }
+  inn.sign('RAILWAY HOTEL',-2,3.34,1.19,2.68,.36,iron,trim)
+  for(const [x,w,r] of [[-2,4.54,2.88],[6.6,4.14,2.54]]){
+    const gable=crossGable(inn,'gable-'+x,{x,width:w,eaves:6.71,rise:r,depth:4,wall:render,cover:slate,coping:iron})
+    if(x>0)gable.opening({id:'loft',x:0,y:7.62,width:.78,height:1.11,kind:'fixed',lights:2,rows:2})
+  }
+  for(let i=0;i<49;i++){
+    const x=-9.6+i*.4
+    if(Math.abs(x+2)>2.32&&Math.abs(x-6.6)>2.14)inn.box(x,6.43,.097,.127,.21,.24,stone)
+  }
+  stack(inn,-4.86,9.42,-4,4,red)
+  stack(back.front,1.68,8.63,-3.69,3,red)
+  // The much taller, two-bay brick house in fig.7 stands between the
+  // inn and the Hythe Bridge group. Its rear depth and trade are uncertain.
+  const returnFront=face(wing,-wing.w/2,-9.55,-Math.PI/2)
+  returnFront.w=4.34
+  const house=range(returnFront,'rewley-house',8.13,11.73,2.16,material('brick','#794534'))
+  for(const x of [-1.04,1.04]){
+    for(const [i,y] of [4.52,7.49,10.36].entries()){
+      light(house.front,'sash-'+i+'-'+x,x,y,1.09,i===2?1.34:1.8)
+      house.front.box(x,y+(i===2?.78:1.01),.05,1.37,.19,.17,stone)
+      light(house.rear,'back-'+i+'-'+x,x,y,.92,1.37)
     }
-    box(0,h+r,-d/2,w+.18,.16,.23,'#775b4c')
-    box(0,h,.15,w+.1,.14,.26,iron)
-    box(0,h-.24,.05,w,.19,.26,stone)
-    const a=w*.31
-    box(a,h+r,-d/2,1.07,2.86,1.21,brick)
-    box(a,h+r+1.36,-d/2,1.23,.23,1.38,stone)
-    for(const k of [-1,1])cylinder(a+k*.26,h+r+1.8,-d/2,.14,.21,.74,'#9c5b47',8)
   }
-  function sash(f,x,y,n=1){
-    const w=n===1?1.21:2.37
-    framedSash(f.box,x,y,0,w,1.76,glass,chalk,stone,3,4)
-    f.box(x,y+1.001,.035,w+.29,.15,.196,n===1?stone:chalk)
+  house.front.opening({kind:'fixed',id:'display',x:-1.04,y:1.62,width:1.66,height:2.19,lights:3,rows:3})
+  house.front.door({id:'entry',x:.98,width:1.12,height:2.18,fanHeight:.56,fanlight:'square',paint:'#392f28'})
+  for(const y of [3.07,9.37,11.68])house.front.box(0,y,.09,4.38,.16,.26,stone)
+  stack(house.front,1.12,13.86,-4,4,red)
+  const tap=range(plot(19.6,26.74),'railway-tap',11.6,6.36,2.46,render)
+  for(const x of [-1.84,1.84]){
+    light(tap.front,'upper-'+x,x,4.87)
+    light(tap.front,'bar-'+x,x,1.76,1.38,1.94)
   }
-  function gable(f,x,w,h){
-    f.prism(x,h,-.39,1.03,2.76,w,plaster,Math.PI/2)
-    for(const k of [-1,1])f.box(x+k*w/4,h+1.38,-.45,Math.hypot(w/2,2.76)+.2,.14,1.43,slate,0,-k*Math.atan2(2.76,w/2))
+  tap.front.door({id:'tap',width:1.12,height:2.24,paint:'#57342a',fanHeight:.39,fanlight:'square'})
+  stack(tap.front,2.61,8.59,-5.8,3,red)
+
+  // Minn 7/33. Bill boards on a low brick footing, a break and a
+  // timber gate beside the two-storey public house. No inferred text.
+  const garden=plot(26.74,82)
+  garden.box(0,.035,-9,garden.w,.062,18,'#83845a')
+  for(const [left,right] of [[-garden.w/2,-4.5],[-1.5,24.4]]){
+    const u=(left+right)/2,w=right-left,n=Math.ceil(w/3.7)
+    garden.box(u,.11,-.33,w,1.31,.43,red)
+    garden.block(u,-.33,w,.43)
+    garden.box(u,1.83,-.32,w,2.19,.16,'#533f30')
+    for(let j=0;j<n;j++){
+      const x=left+w*(j+.5)/n
+      garden.box(x,1.84,-.216,w/n-.13,1.97,.054,'#867a66')
+      garden.box(x,2.98,-.32,w/n,.12,.32,iron)
+    }
   }
-  // The two unequal gables facing Rewley Road and the Park End entrance.
-  const hotel=plot(0,19.6)
-  range(hotel,19.5,8,6.97,plaster)
-  hotel.box(0,.92,.06,19.5,1.83,.16,'#957f6a')
-  for(const a of [-6.9,-2,2.2,6.6]){
-    sash(hotel,a,5.25,3)
-    if(a!==-2)sash(hotel,a,1.98,3)
-  }
-  for(const a of [-2,6.6])gable(hotel,a,4.25,6.95)
-  hotel.box(-2,1.53,.25,1.94,3.06,.34,'#33433d')
-  hotel.box(-2,2.68,.45,1.67,.62,.08,glass)
-  hotel.box(-2,3.19,.57,2.58,.21,1.38,stone)
-  hotel.label('RAILWAY HOTEL',-2,3.39,1.29,3.83,.46,iron,chalk)
-  const end=frontage(hotel.builder,-329.03,226.34,1.511)
-  end.body(0,-3.4,8.2,6.43,6.8,stone,'ashlar')
-  for(const k of [-1,1])end.box(k*2,7.81,-3.54,5.1,.17,7.09,slate,0,-k*.602)
-  end.box(0,9.13,-3.54,.22,.23,7.26,clay)
-  end.box(1.29,8.64,-5.61,1.16,3.72,1.02,brick)
-  end.box(1.29,10.46,-5.61,1.34,.22,1.21,stone)
-  for(const [z,w,h,title] of [[234.4,8.3,6.97,'HOTEL'],[226.14,8.05,6.43,'RAILWAY']]){
-    const face=frontage(hotel.builder,-328.3+(z-238.6)*.06,z,1.511)
-    face.box(0,h/2,.08,w,h,.24,plaster)
-    face.box(0,.88,.22,w,1.76,.14,'#957f6a')
-    gable(face,0,w,h)
-    for(const y of [2,5.12])sash(face,0,y,3)
-    face.box(0,h+1.42,.22,.54,.88,.09,iron)
-    const [a,b]=face.point(0,.35)
-    hotel.builder.sign(title,a,h+.41,b,w*.64,.65,plaster,iron,-1.511)
-  }
-  const tap=plot(20,6.74)
-  range(tap,6.7,14,8.8,brick)
-  for(const x of [-1.37,1.37])for(const y of [1.65,4.69,7.39])sash(tap,x,y)
-  tap.label('RAILWAY TAP',0,3.2,.31,6.3,.76,'#513527',chalk)
-  // The long garden break on the earlier plan survived between the public
-  // house and the small tenements. Individual shop trades are illustrative.
-  const garden=plot(27,55)
-  garden.box(0,.035,-9,55,.062,18,'#83845a')
-  for(const [u,w] of [[-16,23],[13,29]]){
-    garden.body(u,-.32,w,1.44,.44,brick,'brick')
-    garden.box(u,1.49,-.32,w+.15,.15,.61,stone)
-  }
+  garden.box(26,.8,-.32,3.2,2.08,.16,'#554839')
+  garden.block(26,-.32,3.2,.16)
   for(const [u,v,h] of [[-21,-8,9],[-9,-12,13],[1,-9,8],[16,-8,11],[24,-13,9]])
-    tree(s,...garden.point(u,v),h,1897)
+    tree(s,...garden.survey(u,v),h,1897)
+
+  // Preserve the alley between the two short ranges. The three sashes
+  // above the bridge shop and its bare hipped return show in Minn 1913.
+  // Figures are frontage stations, not street numbers. Trades indicative
+  // of the pre-redevelopment row in Curthoys fig.16, not tenant attributions.
   const fronts=[
-    [82,88.7,10.4,9.18,brick,3],[88.7,94.1,8.3,8.88,brick,2],
-    [94.1,99.3,9.2,8.62,'#a16c50',2],[99.3,104,10,6.85,plaster,2],
-    [104,109.6,10.1,8.67,brick,2],[109.6,114.5,11.2,6.7,'#ae7554',2],
-    [116.8,122.5,9,6.36,brick,2],[122.5,127.2,9.4,6.4,brick,2],
-    [127.2,133,10.2,7.34,'#a96c50',2],[133,138.2,11,7.24,'#a56144',2],
-    [138.2,143,8.2,6.32,brick,2],[143,153.4,9.1,6.85,plaster,3]
+    [82,88.7,10.4,6.47,render,1,'pub'],
+    [88.7,94.1,8.3,8.98,red,2,'rooms'],
+    [94.1,99.3,9.2,9.31,red,2,'rooms'],
+    [99.3,104,10,6.85,render,2,'antiques'],
+    [104,109.6,10.1,9.26,red,2,'rooms'],
+    [109.6,114.5,11.2,6.7,red,2,'boots'],
+    [116.8,122.5,9,6.36,red,2,'fish'],
+    [122.5,127.2,9.4,6.4,red,2,'rooms'],
+    [127.2,133,10.2,7.34,red,2,'confectioner'],
+    [133,138.2,11,7.24,material('brick','#a56144'),2,'beer'],
+    [138.2,143,8.2,6.32,red,2,'confectioner'],
+    [143,153.4,9.1,6.85,render,3,'bridge']
   ]
-  for(const [i,[a,b,d,h,col,n]] of fronts.entries()){
-    const w=b-a-.035,f=plot(a,w),{box}=f
-    range(f,w,d,h,col,i%3?slate:clay)
-    for(let j=0;j<n;j++)for(let y=h-1.57;y>3.5;y-=2.69)sash(f,w*((j+.5)/n-.5),y)
-    const paint=['#33483e','#4d322c','#3e4750','#63503c'][i%4],door=i%2?-.5*w+1:.5*w-1
-    box(0,1.58,.11,w,3.16,.22,paint)
-    box(0,1.75,.24,w-.56,2.12,.1,glass)
-    for(let j=0;j<=n*2;j++)box((w-.53)*(j/(2*n)-.5),1.73,.32,.074,2.16,.1,paint)
-    for(const y of [.63,2.38,2.87])box(0,y,.34,w,.1,.14,paint)
-    box(door,1.33,.4,1.24,2.66,.17,paint)
-    box(door,1.68,.51,.87,1.38,.08,glass)
-    box(door,.14,.6,1.35,.28,.91,stone)
-    box(0,3.32,.39,w+.1,.18,.71,paint)
-    if([3,5,6,8,10].includes(i)){
-      for(let j=0;j<12;j++)box(w*((j+.5)/12-.5),2.88,1.18,w/12,.053,1.94,j%2?chalk:i%3?'#999671':'#915d4a',0,0,.31)
-      box(0,2.47,2.1,w,.25,.08,chalk)
-      for(const k of [-1,1])box(k*(w/2-.17),2.25,1.19,.052,.052,1.98,iron,0,0,-.28)
+  for(const [a,b,d,h,wall,n,use] of fronts){
+    const f=plot(a,b),bridge=use==='bridge',w=f.w
+    const {front,rear}=range(f,'north-'+a,d,h,d*.247,wall,bridge)
+    for(let j=0;j<n;j++){
+      const x=w*((j+.5)/n-.5)
+      light(front,'upper-'+j,x,h-1.49,1.12,bridge?2.04:1.63)
+      light(rear,'yard-'+j,-x,h-1.53,.94,1.41)
+      if(h>8){
+        light(front,'first-'+j,x,h-4.17,1.21,1.78)
+        light(rear,'back-'+j,-x,h-4.17)
+      }
     }
+    rear.door({id:'service',x:1.14,width:.96,height:2.03,kind:'boarded',paint:'#554637'})
+    light(rear,'kitchen',-1.04,1.65,1.26,1.49)
+    if(use==='rooms'){
+      front.door({id:'lodgings',x:1.29,width:1.06,height:2.24,fanHeight:.44,fanlight:'square',paint:'#383e37'})
+      light(front,'parlour',-.91,1.83,1.47,1.96)
+    }else{
+      const tint=use==='pub'?'#493128':bridge?'#35413b':a===109.6?'#403a32':'#4c3831'
+      front.shop({id:'case',tint,entry:bridge?.26:a===82?1:-1,
+        trade:bridge?'cigars':use,return:bridge?'square':'splay',
+        awning:[109.6,127.2,138.2].includes(a),awningTint:'#b4a680'})
+    }
+    const x=w/2-.28
+    front.cyl(x,h/2,.12,.051,.068,h,iron,7)
+    front.box(0,h,.13,w,.134,.22,iron)
+    const flue=bridge?1.81:w/2-.88
+    stack(front,flue,h+d*.247-.16,-d/2,bridge?2:h>8?4:3,red)
   }
 }
 
