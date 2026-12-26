@@ -1,4 +1,6 @@
-import {framedSash,stoneWindow} from '../../core/sash.js'
+import {stHildas,stHildasAxis as hall} from '../../colleges/stHildas.js'
+import {axis,face,range,gable,chimney,window,doorway,arch,curvedHead,
+  ashlar,light,sand,slate,timber,greyBrick} from './cowleyPlace.js'
 import {collegePitch} from '../../landscape/pitches.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -6,24 +8,13 @@ import {world,angle as rotation} from '../../survey/southRoads.js'
 import {surveyPoint} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 
-// The Plain, Cowley Place and the cricket ground. OS 1898 revision (published
-// 1900), checked against the Oxford Archaeology figures 11–12 for St Hilda's.
+// The Plain, Cowley Place and the cricket ground. OS 1898 revision (published 1900).
 // Local axes run along each building, in metres from its own survey point.
 const pi=Math.PI,both=[-1,1]
-const rubble='#b59c76',ashlar='#cab898',light='#dfcda6',sand='#c0af92',dark='#816e53'
-const slate='#5c5b59',tile='#804f3c',lead='#7f827f',iron='#34352e',oak='#563b2b'
-const timber='#dfd8ca',glass='#36454b',brick='#955d45',greyBrick='#99785d'
-function axis(a,b,angle){
-  const c=Math.cos(angle),s=Math.sin(angle)
-  const point=(x,z)=>[a+x*c-z*s,b+x*s+z*c]
-  point.site=()=>site(0,0,a,b,angle)
-  return point
-}
+const rubble='#b59c76',tile='#804f3c',lead='#7f827f',iron='#34352e',oak='#563b2b',brick='#955d45'
 const school=axis(1231.04,540.143,-2.346)
-const hall=axis(1193.87,604.614,1.673)
 const grange=axis(1143.71,736.4,-.796)
 const villa=axis(1390.2,778.14,-2.097)
-const face=(f,x,z,a=0)=>placed(f,x,z,-a,0)
 const outer=(points,width=1.72)=>[points,width,false]
 const path=(axis,points,w)=>outer(points.map(p=>axis(...p)),w)
 export const plainWestRoads=[
@@ -55,57 +46,6 @@ export const plainWestViews=[
   ['Cowley Place from above',1296.43,743.92,327,130,-38]
 ]
 
-function range(f,x,z,w,d,h,r,c,cover=slate,turn=0){
-  const g=face(f,x,z,turn)
-  g.box(0,h/2-.95,-d/2,w,h+1.9,d,c)
-  g.block(0,-d/2,w,d)
-  for(const k of both){
-    g.gable(k*(w/2-.095),h,-d/2,.203,r,d,c)
-    g.box(0,h+r/2,(k-2)*d/4,w+.092,.15,Math.hypot(d/2,r)+.237,cover,0,0,k*Math.atan2(2*r,d))
-    g.box(0,h-.128,(k-1)*d/2,w+.198,.17,.39,iron)
-  }
-  g.box(0,h+r,-d/2,w+.145,.143,.239,cover)
-  return g
-}
-function gable(f,x,y,w,r,d,c,roof=slate,barge=ashlar){
-  f.gable(x,y,-d/2+.087,d,r,w,c,pi/2)
-  for(const k of both){
-    f.box(x+k*w/4,y+r/2,-d/2+.13,Math.hypot(w/2,r)+.186,.144,d+.145,roof,0,-k*Math.atan2(2*r,w))
-    f.beam(x+k*w/2,y,.297,x,y+r,.297,.168,barge)
-  }
-}
-function chimney(f,x,z,h,c,n=3){
-  const w=.438*n+.21
-  f.box(x,h-.741,z,w,3.835,.823,c)
-  for(const y of [h-.74,h+1.126])f.box(x,y,z,w+.189,.197,.993,ashlar)
-  for(let i=0;i<n;i++)f.cyl(x+.416*(i+.5-n/2),h+1.509,z,.154,.178,.694,'#8d5d46',8)
-}
-function window(f,x,y,w,h,n=2,c=ashlar,sash=false,z=0){
-  if(sash)framedSash(f.box,x,y,z,w,h,glass,c,sand,n,4)
-  else stoneWindow(f,x,y,w,h,n,c,glass,{z,sill:sand})
-}
-function doorway(f,x,w,h){
-  f.box(x,h/2,.084,w+.573,h+.456,.281,ashlar)
-  f.box(x,h/2,.204,w+.14,h+.081,.13,dark)
-  f.box(x,h/2,.271,w,h,.112,oak)
-  for(const k of both)for(const j of [.263,.7])f.box(x+k*w*.235,h*j,.308,w*.388,h*.33,.092,'#422e20')
-  f.box(x,h+.113,.17,w+.756,.205,.549,light)
-  f.box(x,.038,.43,w+.635,.223,1.022,sand)
-  f.ball(x+w*.317,h*.434,.392,.069,.068,.061,'#bc9f61')
-}
-function arch(f,x,y,r,rise,z,c,width){
-  for(let j=0;j<14;j++){
-    const p=j*pi/14,q=(j+1)*pi/14
-    f.beam(x+r*Math.cos(p),y+rise*Math.sin(p),z,x+r*Math.cos(q),y+rise*Math.sin(q),z,width,c)
-  }
-}
-function curvedHead(f,x,y,r,rise,z){
-  for(let i=0;i<13;i++){
-    const a=r*(i-6)/6.5,h=rise*Math.sqrt(1-(a/r)**2)
-    f.box(x+a,y+h/2,z,r*.162,h,.102,glass)
-  }
-  arch(f,x,y,r,rise,z+.097,ashlar,.161)
-}
 function clockTower(f){
   const g=placed(f,9.614,-9.749,0,-1.334)
   g.cyl(0,12.698,0,1.249,1.331,5.473,rubble,8)
@@ -214,82 +154,6 @@ function schoolHouse(){
     arch(garden,x,3.896,1.257,.333,.176,ashlar,.161)
   }
   clockTower(f)
-}
-
-// The river elevation can be read in the 1923 St Hilda's photograph.
-// Stop at Day's 1897–98 wing. The 1909 and 1935 ranges are absent.
-function oldHall(){
-  const f=hall.site()
-  const core=range(f,.312,-.391,20.918,10.673,12.282,1.136,greyBrick,slate)
-  const reverse=face(core,0,-10.673,pi)
-  for(const side of [core,reverse]){
-    side.box(0,12.42,.071,21.068,.688,.467,greyBrick)
-    side.box(0,12.786,.078,21.117,.151,.597,sand)
-    for(const h of [1.102,5.284,9.374])side.box(0,h,.044,20.981,.148,.18,ashlar)
-    for(const u of [-6.728,6.219]){
-      window(side,u,3.275,1.355,1.983,3,timber,true)
-      curvedHead(side,u,4.253,.662,.507,.162)
-      for(const k of both)window(side,u+k*1.103,3.275,.438,1.982,1,timber,true)
-      window(side,u,7.383,1.714,2.316,3,timber,true)
-      window(side,u,10.782,1.481,1.569,3,timber,true)
-    }
-  }
-  const bay=face(core,-.574,1.179)
-  bay.box(0,6.618,-.716,3.29,11.824,1.42,greyBrick)
-  for(const k of both){
-    const flank=face(bay,k*1.949,-.628,-k*1.062)
-    flank.box(0,6.711,-.17,1.639,11.77,.392,greyBrick)
-    for(const h of [3.153,7.39,10.77])window(flank,0,h,.829,h>10?1.534:2.321,2,timber,true)
-  }
-  for(const h of [3.153,7.39,10.77])window(bay,0,h,1.813,h>10?1.534:2.31,3,timber,true)
-  for(const y of [1.446,5.341,9.353,12.353])bay.box(0,y,-.472,4.621,.142,1.488,light)
-  const entry=face(reverse,.473,3.719)
-  entry.box(0,5.802,-1.953,6.034,13.52,3.919,greyBrick)
-  entry.block(0,-1.79,6.034,3.523)
-  for(const y of [7.174,10.829])for(const x of [-1.419,1.419])window(entry,x,y,1.366,1.829,3,timber,true)
-  entry.box(0,12.588,-1.914,6.218,.26,4.291,light)
-  doorway(entry,0,1.811,3.086)
-  for(const k of both)entry.cyl(k*1.593,1.653,.786,.197,.217,3.371,ashlar,10)
-  entry.box(0,3.48,.662,4.068,.425,2.219,sand)
-  for(const x of [-9.103,8.818])chimney(core,x,-5.461,13.304,greyBrick,4)
-
-  const wing=range(f,-13.424,-.306,6.637,13.043,11.634,2.437,greyBrick,slate)
-  const porch=face(wing,0,2.145)
-  porch.box(0,7.451,-1.326,5.331,7.937,2.497,greyBrick)
-  porch.box(0,1.203,-1.22,5.512,2.008,2.791,ashlar)
-  for(const y of [2.14,5.617,8.692,11.391])porch.box(0,y,-1.075,5.694,.213,2.706,sand)
-  porch.block(0,-1.113,5.325,2.182)
-  for(let j=0;j<4;j++){
-    const x=(j-1.5)*1.418
-    porch.cyl(x,3.453,-.029,.118,.147,2.697,sand,10)
-    porch.box(x,4.794,-.029,.451,.249,.474,light)
-    if(j<3)arch(porch,x+.709,4.749,.709,.614,.029,ashlar,.139)
-  }
-  for(let i=0;i<11;i++){
-    const h=(11-i)*.19
-    porch.box(0,h/2-.229,.337+i*.295,3.964,h+.458,.31,sand)
-  }
-  porch.obstacle(0,1.684,3.88,3.259)
-  for(const x of [-1.123,1.123]){
-    window(porch,x,6.984,1.121,1.497,2,timber,true)
-    curvedHead(porch,x,7.745,.57,.53,.171)
-  }
-  gable(porch,0,11.312,5.37,3.053,5.31,greyBrick)
-  for(const x of [-1.085,0,1.085]){
-    window(porch,x,10.064,.679,1.484,1,timber)
-    curvedHead(porch,x,10.798,.347,.437,.176)
-  }
-  const road=face(wing,0,-13.043,pi)
-  for(const x of [-1.575,1.575])for(const y of [2.931,7.183,10.177])window(road,x,y,1.377,1.916,3,timber,true)
-  const south=range(f,14.378,-.461,7.447,10.114,11.347,3.161,greyBrick,slate)
-  for(const side of [south,face(south,0,-10.114,pi)]){
-    gable(side,0,11.327,7.565,3.825,5.441,greyBrick)
-    for(const x of [-1.446,1.446])for(const y of [2.984,6.613,10.042])window(side,x,y,1.093,1.969,2,timber,true)
-    window(side,0,12.454,1.359,1.139,2,timber,true)
-  }
-  const tail=face(south,3.725,-5.057,-pi/2)
-  for(const x of [-2.872,.332,3.413])for(const y of [2.933,6.677,10.075])window(tail,x,y,1.085,1.669,2,timber,true)
-  chimney(south,2.886,-5.023,14.176,greyBrick,3)
 }
 
 // Cowley Grange in private occupation, using the Vernon Harcourt family
@@ -552,7 +416,7 @@ function grounds(s){
 }
 export function plainWest(s){
   schoolHouse()
-  oldHall()
+  stHildas()
   cowleyGrange()
   serviceYards()
   // East OS plate, Christ Church ground 14. Square inferred south of the pavilion.
