@@ -254,6 +254,7 @@ import {cattleMarket} from './central/cattleMarket.js'
 import {magdalen} from './north/magdalen.js'
 import {exeter} from '../colleges/exeter.js'
 import {lincoln} from '../colleges/lincoln.js'
+import {allSaints} from './central/allSaints.js'
 import {jesus} from '../colleges/jesus.js'
 import {redLion} from './north/redLion.js'
 import {randolph} from './north/randolph.js'
@@ -1014,6 +1015,7 @@ export function* westSteps(s){
   oldAsh(lots);yield
   exeter(lots);yield
   lincoln(lots);yield
+  allSaints(lots);yield
   jesus(lots);yield
   yield* finish(s)
 }

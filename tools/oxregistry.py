@@ -203,7 +203,7 @@ HIGH = [
     (CENTRAL+"highNorthFronts", "northShops", "northShopIds"),
     (CENTRAL+"highNorthFronts", "wardensLodgings"),
     *builders(CENTRAL+"highSouth", "kingEdward westShops cooper eastShops"),
-    ("colleges/lincoln", "lincoln"),
+    (CENTRAL+"allSaints", "allSaints"),
     ("colleges/radcliffeColleges", "radcliffeColleges", "ground"),
     ("districts/radcliffe/radcliffeMary", "radcliffeMary"),
     ("colleges/highSouthUniversity", "universityCollege", "ground"),
@@ -213,6 +213,7 @@ HIGH = [
 ]
 NORTH = "districts/north"
 GROUPS = [
+    (r"^lincoln/", [("colleges/lincoln", "lincoln")]),
     (r"^corpus-christi/", [("colleges/corpusChristi", "corpusChristi")]),
     (r"^new-college/", [("colleges/newCollege", "newCollege", "ground")]),
     (r"^keble/", [("colleges/keble", "keble")]),

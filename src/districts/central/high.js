@@ -1,4 +1,5 @@
 import {crossRoofs,southFloors,passageHead} from './highWheatsheaf.js'
+import {alfredRows,alfredBack,depository,fosterReturn,shopIronwork} from './highAlfred.js'
 import {francis} from './highFrancis.js'
 import {facingDepth} from '../../core/facade.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
@@ -15,7 +16,7 @@ import {face,pitch,pi,sides} from '../../architecture/range.js'
 import {shopAlphabet} from '../../architecture/shopfront.js'
 import {storeyLight} from '../../architecture/streetHouse.js'
 import {shopBlind} from '../../architecture/shopBlind.js'
-import {gillShops,marketShops,westOfWheatsheaf,eastOfWheatsheaf} from './highShops.js'
+import {gillShops,marketShops,westOfWheatsheaf} from './highShops.js'
 
 // The High in 1909. Stephanie Jenkins, Oxford History, The High Nos 1–18:
 // Mowbray replaced Standen at No. 9 this year, Johnson and Bradbury share
@@ -141,7 +142,7 @@ function premises(s,w,plot,d=plot.depth){
     (plot.paired?' Jackson’s Oxford Journal, 16 Oct 1897 and July 2026 elevation.':
       plot.south&&recess?' Bellamy, POX0103632 (1900), sash arrangement.':
       plot.south?' July 2026 Street View for surviving opening groups.':'')
-  const b=building(s,{...plot,period:1909,source,
+  const b=building(s,{...plot,period:plot.city?1907:1909,source,
     inferred:'Apportioned plot widths, storey heights, colours, stock and rear joinery.',
     width:w,depth:d,base:-.7,storeys:levels+1,tenant:tenant.name,roof:{kind:'pitched',rise,cover:slate}})
   // At the narrow flags east of Alfred Street the showcases sit beneath
@@ -152,7 +153,8 @@ function premises(s,w,plot,d=plot.depth){
     const end=plot.corner??0,side=end?facingDepth:0
     function core(base,top,inset){
       const start=inset+facingDepth
-      s.box(-end*side/2,(base+top)/2,-(d+start)/2,w-side,top-base,d-start,wall)
+      const back=d-(plot.city?facingDepth:0)
+      s.box(-end*side/2,(base+top)/2,-(back+start)/2,w-side,top-base,back-start,wall)
     }
     if(recess){
       core(-.7,3.86,recess)
@@ -163,11 +165,12 @@ function premises(s,w,plot,d=plot.depth){
     s.box(0,1.58,-(d+recess)/2,w,4.56,d-recess,wall)
   }else s.box(0,(h-.7)/2,-d/2,w,h+.7,d,wall)
   s.block(0,-(d+recess)/2,w,d-recess)
-  if(plot.south&&plot.gables)crossRoofs({...s,w},plot)
+  if(plot.city)alfredBack(b,s,w,plot)
+  else if(plot.south&&plot.gables)crossRoofs({...s,w},plot)
   else pitch(s,0,h,-d/2,w,d,rise,slate,wall)
   if(plot.rearWindows)backElevation(b,s,0,-d,w,h)
   const f=b.elevation('front',s,{skin:!!plot.south,base:plot.south&&recess?3.86:-.7})
-  for(const k of sides){
+  if(!plot.city)for(const k of sides){
     const x=k*(w/2-.43)
     s.box(x,h+1.34,-6,.72,3.15,1.43,'#96573d')
     s.box(x,h+2.94,-6,.84,.19,1.54,stone)
@@ -178,13 +181,16 @@ function premises(s,w,plot,d=plot.depth){
   if(plot.francis)return francis(b,f,plot,shopFront)
   if(plot.south){
     southFloors(b,f,plot)
-    if(plot.corner)cornerReturn(b,f,plot)
+    if(plot.id==='high-street/124'||plot.id==='high-street/125')shopIronwork(f,plot)
+    if(plot.id==='high-street/116')depository(f)
+    if(plot.id==='high-street/123')fosterReturn(b,f,plot)
+    else if(plot.corner)cornerReturn(b,f,plot)
   }else upperFloors(b,f,plot)
   shopFront.shop(tenant)
 }
 
 export const highIds=[
-  ...gillShops,...marketShops.flat(),...westOfWheatsheaf.flatMap(row=>row.plots),...eastOfWheatsheaf.flatMap(row=>row.plots)
+  ...gillShops,...marketShops.flat(),...westOfWheatsheaf.flatMap(row=>row.plots),...alfredRows.flatMap(row=>row.plots)
 ].map(plot=>plot.id)
 
 export function high(only){
@@ -223,7 +229,7 @@ export function high(only){
   if(structures)marketFront(market,front,shoulder,avenues)
   for(const line of westOfWheatsheaf)row(line)
   if(structures)wheatsheaf()
-  for(const line of eastOfWheatsheaf)row(line)
+  for(const line of alfredRows)row(line)
   if(!structures)return
   marketPortals(avenues,front,depth)
   carfax()

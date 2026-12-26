@@ -1,3 +1,6 @@
+import {innPaving} from './mitreYard.js'
+import {facade} from '../../core/facade.js'
+import {cornerLights,diningLights} from './mitreWindows.js'
 import {crown} from './marketJoinery.js'
 import {ironBar} from '../../architecture/craft/wrought.js'
 import {repeatRelief} from '../../architecture/nearby.js'
@@ -5,8 +8,8 @@ import {course} from '../../architecture/geometry/moulding.js'
 import * as T from 'three'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
-import {face} from '../../architecture/range.js'
-import {placed} from '../../core/placement.js'
+import {face,gradedSill,groundLevel} from '../../architecture/range.js'
+import {placed,retain} from '../../core/placement.js'
 import {marketAngle} from '../../survey/marketSurvey.js'
 
 const cream='#e5dabf',ash='#c7b597',chalk='#d8ccb3',slate='#525454',brick='#9b6552'
@@ -14,11 +17,11 @@ const wine='#5c3429',iron='#333934',oak='#60402c',glass='#3d4c4f',gold='#ead098'
 const pi=Math.PI
 
 const marketSource='M. Graham, Oxoniensia XLIV (1979), p.83. OS city plate, Covered Market.'
-const mitreSource='Oxford History, 17–18 High Street. Frith postcard, 1907. OS city plate and EA surface at SP5145 0623.'
+const mitreSource='Oxford History, 17–18 High Street. Frith postcard, 1907. POX0101602, 1907. OS city plate and EA surface at SP5145 0623.'
 const joinery={kind:'sash',trim:cream,glass,sill:ash,lights:3,rows:4}
 
-export function backElevation(model,s,x,z,w,h,id='rear'){
-  const f=model.elevation(id,face(s,x,z,pi),{width:w,top:h})
+export function backElevation(model,s,x,z,w,h,id='rear',skin=false){
+  const f=model.elevation(id,face(s,x,z,pi),{width:w,top:h,skin})
   const n=Math.max(1,Math.floor(w/2.3))
   f.box(0,h-.12,.11,w,.18,.25,oak)
   f.box(0,h,.22,w,.14,.14,iron)
@@ -26,7 +29,9 @@ export function backElevation(model,s,x,z,w,h,id='rear'){
   for(let j=0;j<n;j++){
     const u=w*(.5-(j+.5)/n)
     if(!j){
-      f.door({id:'service',x:u,width:Math.min(1.01,w-.38),height:2.09,kind:'boarded',paint:oak,trim:ash})
+      const width=Math.min(1.01,w-.38)
+      const sill=skin?gradedSill(f,u,width,.151):.12
+      f.door({id:'service',x:u,width,sill,height:2.21-sill,kind:'boarded',paint:oak,trim:ash})
       f.box(u,2.35,.1,1.45,.19,.34,ash)
     }else f.opening({...joinery,id:'ground-'+j,x:u,y:1.81,width:1.03,height:1.41})
     for(let floor=1,y=4.62;y<h-.85;y+=2.8,floor++)
@@ -34,17 +39,20 @@ export function backElevation(model,s,x,z,w,h,id='rear'){
   }
 }
 
-export function marketRange(s,{id,centre:[x,z],width:w,depth:d,eaves:h,rise:r,wall,source=mitreSource}){
+export function marketRange(s,{id,centre:[x,z],width:w,depth:d,eaves:h,rise:r,wall,source=mitreSource,inn=false}){
   const frame=face(s,x,z+d/2)
-  const model=building(frame,{id,period:1909,width:w,depth:d,eaves:h,base:-.96,
+  const model=building(frame,{id,period:inn?1907:1909,width:w,depth:d,eaves:h,base:-.96,
     source,inferred:'Service doors, roof sections, rear windows and wings.',wall,roof:{kind:'pitched',rise:r,cover:slate}})
-  frame.box(0,h/2-.48,-d/2,w,h+.96,d,wall)
+  const inset=inn?.16:0
+  if(inn)frame.cut=facade(frame,w,h,-.96,wall)
+  frame.box(0,h/2-.48,-d/2,w,h+.96,d-2*inset,wall)
   frame.block(0,-d/2,w,d)
   for(const k of [-1,1]){
     frame.gable(k*(w/2-.08),h,-d/2,.16,r,d,wall)
     frame.box(0,h+r/2,-d/2+k*d/4,w+.08,.13,Math.hypot(d/2,r)+.2,slate,0,0,k*Math.atan2(2*r,d))
   }
-  backElevation(model,frame,0,-d,w,h)
+  if(inn)frame.box(0,h+r,-d/2,w+.095,.156,.17,'#676769')
+  backElevation(model,frame,0,-d,w,h,'rear',inn)
   return {model,frame}
 }
 
@@ -148,12 +156,12 @@ function railing(f){
 export function mitre(s,left,front){
   const end=44.7,office=left+2.9,corner=end-4.7
   const middle=(office+left)/2,mid=(office+corner)/2
-  const {model:coach,frame:officePlane}=marketRange(s,{id:'high-street/17',centre:[middle,front-7],
+  const {model:coach,frame:officePlane}=marketRange(s,{inn:true,id:'high-street/17',centre:[middle,front-7],
     width:office-left,depth:14,eaves:10.2,rise:2.1,wall:material('ashlar',chalk)})
   const officeFront=coach.elevation('front',officePlane)
-  marketRange(s,{id:'high-street/17/annexe',centre:[24.55,36.3],
+  marketRange(s,{inn:true,id:'high-street/17/annexe',centre:[24.55,36.3],
     width:1.9,depth:2.6,eaves:5.32,rise:.82,wall:material('brick',brick)})
-  const {model:hotel,frame:hotelPlane}=marketRange(s,{id:'high-street/18',centre:[mid,front-5.9],
+  const {model:hotel,frame:hotelPlane}=marketRange(s,{inn:true,id:'high-street/18',centre:[mid,front-5.9],
     width:corner-office,depth:11.8,eaves:9.82,rise:2.3,wall:material('ashlar',chalk)})
   const dining=hotel.elevation('front',hotelPlane)
   const high=mitreCorner(s,front,end)
@@ -166,7 +174,7 @@ export function mitre(s,left,front){
   officeFront.box(-.55,2.98,.09,1.76,.51,.27,iron)
   officeFront.opening({id:'ticket-window',kind:'fixed',x:-.55,y:1.75,width:1.55,height:1.91,
     lights:4,rows:2,trim:cream,sill:iron,glass})
-  officeFront.door({id:'coach-office',x:.78,width:.9,height:2.13,sill:.11,z:.19,kind:'glazed',
+  officeFront.door({id:'coach-office',x:.78,width:.9,height:2.13,sill:gradedSill(officeFront,.78,.9,.167),z:-.043,kind:'glazed',
     fanlight:'square',fanHeight:.47,paint:wine,trim:iron})
   officeFront.sign('GREAT WESTERN RAILWAY',-.55,1.67,.18,1.39,.204,wine,gold)
   officeFront.sign('COACH  OFFICE',0,3.02,.3,2.87,.42,iron,gold)
@@ -185,23 +193,25 @@ export function mitre(s,left,front){
       tiers:[5.02,8.15].map(y=>({y,height:1.81})),courses:[3.56,6.49,9.47,10.27]})
   }
   crown(high,0,12.174,.05,4.86,true)
-  for(const y of [3.33,9.72,12.51])high.box(0,y,.09,4.9,.22,.36,cream)
-  for(let j=0;j<20;j++)for(const x of [40.27,44.42])high.box(x-42.35,3.58+j*.45,.085,.43+j%2*.19,.42,.26,cream)
-  for(const x of [-.98,1.04])high.opening({...joinery,id:x<0?'left':'right',x,y:5,width:1.17,height:1.88})
-  high.opening({...joinery,id:'middle',x:0,y:8.03,width:2.03,height:1.73})
-  high.opening({...joinery,id:'upper',x:0,y:11.12,width:1.47,height:1.51})
-  // Flush leaded hotel canopy with an iron balustrade and glazed returns.
-  for(const [f,x,w] of [[dining,30.14-mid,7.28],[dining,38.04-mid,4.08],[high,.04,4.55]]){
-    f.box(x,1.56,.12,w,3.29,.26,oak)
-    f.box(x,1.72,.28,w-.26,2.22,.1,{display:'#354347'})
-    const n=Math.ceil(w/.49)
-    for(let j=0;j<=n;j++)f.box(x+(j/n-.5)*(w-.26),1.72,.36,.052,2.31,.07,cream)
-    for(const y of [.6,1.4,2.16,2.84])f.box(x,y,.38,w-.19,.067,.07,cream)
-    for(const d of [-1,1])f.box(x+d*(w/2-.12),1.59,.36,.22,3.24,.27,iron)
+  for(const y of [3.23,9.72,12.51]){
+    const length=y===9.72?2.01:15.9
+    course(high,new T.Color(y===3.23?iron:ash),[[-2.35,y,0],[2.35,y,0],
+      [2.35+length*Math.cos(pi/2+.034+marketAngle),y,-length*Math.sin(pi/2+.034+marketAngle)]],
+      [[0,-.097],[.111,-.097],[.158,-.044],[.158,.018],[.216,.018],[.216,.092],[0,.116]])
   }
-  dining.door({id:'hotel',x:34.89-mid,width:1.86,height:2.62,paired:true,kind:'glazed',paint:wine,trim:iron,z:.18})
-  for(const [y,z,w] of [[.018,.292,2.16],[-.15,.581,2.27],[-.318,.87,2.38]])
-    b(34.89,y-.173,z,w,.346,.331,ash)
+  for(let j=0;j<20;j++)for(const x of [40.27,44.42])high.box(x-42.35,3.58+j*.45,.085,.43+j%2*.19,.42,.26,cream)
+  for(const x of [-.98,1.04])high.opening({...joinery,id:x<0?'left':'right',x,y:5,width:1.17,height:1.88,lights:2,rows:2})
+  high.opening({...joinery,id:'upper',x:0,y:11.12,width:1.147,height:1.405,lights:3})
+  cornerLights(high)
+  diningLights(dining,30.14-mid,7.28,3,'dining')
+  diningLights(dining,38.04-mid,3.92,2,'lounge')
+  dining.door({id:'hotel',x:34.89-mid,width:1.86,height:2.62,paired:true,kind:'glazed',paint:wine,trim:iron,z:-.045})
+  const foot=gradedSill(dining,34.89-mid,2.38,.07,.87)
+  const steps=Math.max(1,Math.ceil((.108-foot)/.176))
+  for(let i=0;i<steps;i++){
+    const y=.108-(.108-foot)*i/steps
+    b(34.89,y-.179,.136+.282*i,2.11+i*.071,.358,.322,ash)
+  }
   dining.part('canopy',{kind:'canopy',x:33.25-mid,y:3.19,width:13.55,height:.17,projection:2.11})
   b(33.25,3.19,.98,13.55,.17,2.26,iron)
   for(const y of [3.32,3.84])b(33.25,y,2.06,13.55,.068,.071,iron)
@@ -222,26 +232,31 @@ export function mitre(s,left,front){
     for(const z of [-6,-5.45,-4.9])dining.cyl(x-mid,h+.65,z,.109,.143,.62,brick,8)
   }
   // Frith shows the lantern just below the fine ironwork on the canopy.
-  b(34.89,2.97,1.64,.044,.43,.044,iron)
-  dining.cyl(34.89-mid,2.72,1.64,.18,.13,.37,{gas:'#f9deae'},6)
-  dining.cyl(34.89-mid,2.95,1.64,.047,.23,.143,iron,6)
-  dining.cyl(34.89-mid,2.49,1.64,.153,.047,.092,iron,6)
+  const lantern=retain(dining,'canopy-lantern')
+  lantern.box(34.89-mid,2.982,1.64,.047,.448,.047,iron)
+  lantern.cyl(34.89-mid,2.72,1.64,.18,.13,.37,{gas:'#f9deae'},6)
+  lantern.cyl(34.89-mid,2.95,1.64,.047,.23,.143,iron,6)
+  lantern.cyl(34.89-mid,2.49,1.64,.153,.047,.092,iron,6)
   // Rear court and a lower kitchen range alongside the last passage.
-  const {model:court,frame:courtPlane}=marketRange(s,{id:'high-street/18/court',centre:[29.27,34.46],
+  const {model:court,frame:courtPlane}=marketRange(s,{inn:true,id:'high-street/18/court',centre:[29.27,34.46],
     width:7.54,depth:7.95,eaves:8.43,rise:2.22,wall:material('brick',brick)})
-  marketRange(s,{id:'high-street/18/kitchen',centre:[27.58,27.74],
+  marketRange(s,{inn:true,id:'high-street/18/kitchen',centre:[27.58,27.74],
     width:4.16,depth:5.49,eaves:6.45,rise:1.28,wall:material('ashlar',ash)})
-  marketRange(s,{id:'high-street/18/service',centre:[35.42,37.41],
-    width:5.11,depth:5.12,eaves:6.1,rise:1.64,wall:material('ashlar',ash)})
-  s.box(35.7,-.18,30.25,11.75,.44,9.3,'#938570')
+  marketRange(s,{inn:true,id:'high-street/18/service',centre:[35.51,37.32],
+    width:4.94,depth:4.96,eaves:6.1,rise:1.64,wall:material('ashlar',ash)})
+  innPaving(s)
   courtPlane.box(1.93,9.41,-4.555,1.53,3.76,.78,brick)
   courtPlane.box(1.93,11.35,-4.555,1.66,.17,.9,ash)
   for(const x of [30.76,31.2,31.64])courtPlane.cyl(x-29.27,11.76,-4.555,.109,.143,.71,brick,8)
-  for(const x of [34.05,34.98,35.91]){
-    s.cyl(x,.35,34.1,.42,.36,.57,oak,12)
-    s.cyl(x,.92,34.1,.36,.42,.57,oak,12)
-    for(const y of [.31,.99])s.cyl(x,y,34.1,.41,.41,.058,iron,12)
-    s.block(x,34.1,.81,.81,false)
+  // Chocks on the service apron keep the casks off the wet flags.
+  const y=groundLevel(s,34.59,34.1)+.144
+  for(const z of [33.89,34.31])s.box(34.59,y-.048,z,2.75,.096,.169,oak)
+  for(const x of [33.66,34.59,35.52]){
+    s.cyl(x,y+.285,34.1,.42,.36,.57,oak,12)
+    s.cyl(x,y+.855,34.1,.36,.42,.57,oak,12)
+    for(const h of [.245,.925])s.cyl(x,y+h,34.1,.41,.41,.058,iron,12)
+    s.box(x,y-.189,34.1,.743,.19,.77,ash)
+    s.block(x,34.1,.84,.84,false)
   }
   courtPlane.flue(1.93,12.115,-4.555)
   const courtSide=court.elevation('court',face(s,33.04,34.46,pi/2),{width:7.95})
@@ -263,26 +278,26 @@ function mitreCorner(s,front,end){
   // Two street faces, a splayed west wall and a short northern end.
   // The private entrance needs a deep return behind the jambs.
   const plane=face(s,end-width/2,front)
-  const hotel=building(plane,{id:'high-street/18/turl',period:1909,source:mitreSource,
+  const hotel=building(plane,{id:'high-street/18/turl',period:1907,source:mitreSource,
     inferred:'Corner taper, door details and ground floor joinery.',width,depth,eaves:h,base:-.9,
     wall:material('ashlar',chalk),roof:{kind:'hipped',rise:1.56,cover:slate}})
-  const high=hotel.elevation('front',plane)
+  const high=hotel.elevation('front',plane,{skin:true})
   const t=placed(plane,width/2,0,turn,0)
-  const street=hotel.elevation('turl',face(t,length/2,0),{width:length})
+  const street=hotel.elevation('turl',face(t,length/2,0),{width:length,base:3.11,skin:true})
   // Keep the coffee-room dado and the private step under the projecting
   // string course. Only 0.7–0.8 m of flagging remains at this pinch point.
   const run=length-.42,inset=.274
   const lowerFace=face(t,0,-inset)
-  const coffee=hotel.elevation('coffee-room',face(lowerFace,length/2,0),{width:length,top:3.11})
-  t.box(run/2,(h+3.11)/2,-2.17,run,h-3.11,4.34,chalk)
-  lowerFace.box(run/2,1.105,-2.17,run,4.01,4.34,chalk)
+  const coffee=hotel.elevation('coffee-room',face(lowerFace,length/2,0),{width:length,top:3.11,skin:true})
+  t.box(run/2+.09,(h+3.11)/2,-2.25,run-.18,h-3.11,4.18,chalk)
+  lowerFace.box(run/2+.09,1.105,-2.25,run-.18,4.01,4.18,chalk)
   lowerFace.block(run/2,-2.17,run,4.34)
-  plane.box(0,h/2-.45,-.41,width,h+.9,.82,chalk)
+  plane.box(-.19,h/2-.45,-.49,width-.38,h+.9,.66,chalk)
   plane.block(0,-.41,width,.82)
-  plane.box(-width/2+.29,h/2-.45,-depth/2,.58,h+.9,depth,chalk)
+  plane.box(-width/2+.37,h/2-.45,-depth/2,.42,h+.9,depth-.36,chalk)
   plane.block(-width/2+.29,-depth/2,.58,depth)
   const backWidth=width*Math.sin(turn)+depth*Math.cos(turn)
-  t.box(length-.21,h/2-.45,-backWidth/2,.42,h+.9,backWidth,chalk)
+  t.box(length-.29,h/2-.45,-backWidth/2,.26,h+.9,backWidth-.32,chalk)
   t.block(length-.21,-backWidth/2,.42,backWidth)
   // Four slate planes with a short southern hip and a wider northern
   // hip. The ridge follows the taper of the plot, not the High.
@@ -297,9 +312,13 @@ function mitreCorner(s,front,end){
   t.add(hip)
   for(const [p,q] of [[a,u],[b,v],[c,v],[d,u],[u,v]])t.beam(...p,...q,.115,'#66686a')
   t.box(length/2,h-.03,.036,length+.19,.18,.19,iron)
-  t.cyl(8.26,7.795,.086,.051,.051,9.37,iron,8)
-  lowerFace.cyl(8.26,1.535,.086,.051,.051,3.17,iron,8)
+  t.cyl(8.26,7.852,.086,.051,.051,9.256,iron,8)
+  t.beam(8.26,3.224,.086,8.26,2.947,.086-inset,.102,iron)
+  const foot=groundLevel(lowerFace,8.26)
+  lowerFace.cyl(8.26,(2.947+foot)/2,.086,.051,.051,2.947-foot,iron,8)
   t.box(8.26,12.18,.091,.21,.23,.2,iron)
+  const drain=retain(t,'corner-downpipe')
+  for(const y of [4.21,7.13,10.18])drain.box(8.26,y,.054,.158,.049,.194,iron)
   // The long blank panel separates the corner lights from the three
   // closely spaced stacks at the rear. Quoins wrap around the corner.
   for(let j=0;j<20;j++)t.box(.16,3.58+j*.45,.032,j%2?.32:.49,.42,.13,cream)
@@ -310,8 +329,7 @@ function mitreCorner(s,front,end){
   crown(street,0,h-.306,.05,length+.12,true)
   for(const x of [1.05,7.19,10.28,13.85])for(const y of [5.944,8.933,11.889])
     crown(street,x-length/2,y,0,1.381)
-  t.box(.96,9.72,.052,2.01,.21,.25,cream)
-  t.box(7.93,3.18,.036,16.04,.24,.26,iron)
+  t.box(7.93,3.08,-.121,16.04,.122,.342,iron)
   t.sign('TURL STREET',1.25,3.51,.083,2.18,.301,iron,cream)
   // Panelled dado and small-paned coffee-room lights below the fascia.
   for(const [i,[x,w,n]] of [[2.88,5.32,5],[10.34,3.26,3],[13.81,3.34,3]].entries()){
@@ -329,17 +347,18 @@ function mitreCorner(s,front,end){
       for(const y of [.26,2.91])lowerFace.box(u,y,.1,.23,.195,.28,oak)
     }
   }
-  coffee.door({id:'private',x:7.13-length/2,width:1.23,height:2.39,z:.016,paint:wine,trim:cream})
+  const step=gradedSill(lowerFace,7.13,1.92,.172)
+  coffee.door({id:'private',x:7.13-length/2,width:1.23,height:2.51-step,sill:step,z:-.043,paint:wine,trim:cream})
   for(const k of [-1,1]){
     lowerFace.box(7.13+k*.83,1.36,.041,.19,2.68,.184,ash)
     lowerFace.box(7.13+k*.83,2.57,.09,.29,.196,.25,cream)
     lowerFace.beam(7.13+k*.89,2.61,.13,7.13,2.98,.13,.107,cream)
   }
-  lowerFace.box(7.13,.084,.139,1.92,.156,.39,ash)
+  lowerFace.box(7.13,step-.228,.139,1.92,.452,.39,ash)
   lowerFace.box(7.13,2.69,.035,1.98,.134,.278,cream)
   // The lower range north of the hipped roof abuts 2 Turl Street.
   const wing=placed(t,length,0,0,0)
-  const {model:annexe,frame:wingPlane}=marketRange(wing,{id:'high-street/18/turl-wing',centre:[3.59,-3.79],
+  const {model:annexe,frame:wingPlane}=marketRange(wing,{inn:true,id:'high-street/18/turl-wing',centre:[3.59,-3.79],
     width:7.18,depth:7.58,eaves:7.54,rise:2.27,wall:material('brick',brick)})
   const lower=annexe.elevation('front',wingPlane)
   for(const [i,u] of [1.34,3.61,5.86].entries()){
@@ -347,16 +366,16 @@ function mitreCorner(s,front,end){
     for(const [j,y] of [3.67,6.06].entries())lower.opening({...joinery,id:'upper-'+j+'-'+i,x,y,width:1.13,height:1.48})
     if(i!==1)lower.opening({...joinery,id:'ground-'+i,x,y:1.46,width:1.22,height:1.58})
   }
-  lower.door({id:'wing',x:.02,width:1.04,height:2.18,z:0,paint:oak,trim:ash})
+  lower.door({id:'wing',x:.02,width:1.04,height:2.18,sill:gradedSill(lower,.02,1.04,.16),z:-.046,paint:oak,trim:ash})
   lower.box(0,2.59,.025,7.18,.13,.19,ash)
   lower.box(0,7.49,.057,7.29,.18,.23,iron)
   lower.cyl(3.37,3.73,.08,.058,.058,7.55,iron,8)
   const north=placed(t,length,-backWidth/2,pi/2,0)
-  const back=hotel.elevation('north',north,{width:backWidth})
+  const back=hotel.elevation('north',north,{width:backWidth,skin:true})
   for(const x of [-1.82,.92])back.opening({...joinery,id:x<0?'left':'right',x,y:10.95,width:1.02,height:1.44})
   north.box(0,h-.08,.01,backWidth,.169,.236,iron)
   // Short sash returns above the roof of the dining rooms.
-  const west=hotel.elevation('west',face(s,end-width,front-depth/2,-pi/2),{width:depth})
+  const west=hotel.elevation('west',face(s,end-width,front-depth/2,-pi/2),{width:depth,skin:true})
   for(const [i,z] of [7.6,11.1,14.39].entries())
     west.opening({...joinery,id:'return-'+(i+1),x:depth/2-z,y:11.22,width:.94,height:1.32})
   t.box(9.94,13.03,-5.23,1.57,3.58,.77,brick)

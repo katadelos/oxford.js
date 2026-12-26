@@ -1,3 +1,6 @@
+import {yardMouth} from './mitreYard.js'
+import {turlPlot} from './turlPlots.js'
+import {retain} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {crossGable} from '../../architecture/gable.js'
@@ -30,13 +33,9 @@ function house(line,no,depth,eaves,rise,tint,source,gables=0,frontDepth=facingDe
     for(let i=0;i<gables;i++){
       const x=span*(i+.5-gables/2)
       const attic=crossGable(f,'gable-'+i,{x,width:span,eaves,rise,depth:depth+over,
-        wall,cover:no===3?'#80503c':slate,z:over,coping:no===10?tint:light})
+        wall,cover:slate,z:over,coping:no===10?tint:light})
       s.gable(x,eaves,-depth+.085,.17,rise,span,wall,pi/2)
-      if(no!==10){
-        const west=no===4
-        attic.opening({...sash,id:'light',kind:west?'fan':'sash',x:0,y:eaves+(no===3?1.12:.825),
-          width:no===3?1.85:west?.77:1.22,height:no===3?1.26:.946,lights:no===3?3:2})
-      }
+      if(no!==10)attic.opening({...sash,id:'light',x:0,y:eaves+.825,width:1.22,height:.946})
       stack(f,x-span*.31,eaves+rise*.72,-depth*.66,2,brick)
     }
     if(over){
@@ -68,40 +67,67 @@ function pair(f,y,width,height,lights=2,rows=2){
 }
 
 function rail(f,x,w,y,h){
+  f=retain(f,'sash-guard')
   f.box(x,y,.208,w,.075,.514,iron)
+  for(const k of sides)f.beam(x+k*.394*w,y-.22,-.029,x+k*.394*w,y,.354,.052,iron)
   f.box(x,y+h,.424,w,.046,.044,iron)
   for(const k of sides)f.box(x+k*w/2,y+h,.215,.043,.047,.44,iron)
   const n=Math.ceil(w/.2)
   for(let i=0;i<=n;i++)f.box(x+(i/n-.5)*w,y+h/2,.421,.026,h,.031,iron)
 }
 
+// No legible trade on these cases. Infer plain lidded boxes and
+// parcels on display boards, without identifying their contents.
+function unsignedCase(f,spec){
+  const {x=0,width=f.w,entry}=spec
+  const shelves=spec.style==='oak'?2:1
+  f.shop({...spec,shelves})
+  const g=retain(f,'case-stock')
+  for(const k of entry?[-entry]:sides){
+    const outside=x+k*(width/2-.31)
+    const turn=spec.return==='bow'?.27:.18
+    const inside=x+k*((entry?-width/2+.777:0)+.68+turn)
+    const span=Math.abs(outside-inside),n=Math.max(1,Math.floor(span/.517))
+    for(let j=0;j<shelves;j++)for(let i=0;i<n;i++){
+      const u=inside+k*span*(i+.5)/n,w=Math.min(.455,span/n-.066)
+      const paper=['#b99b74','#6c4838','#d1b994','#40504d']
+      let y=.675
+      for(let m=0;m<1+(i+j)%3;m++){
+        const h=m?.115:.173,c=paper[(i+2*j+m)%4],v=y+j*.684
+        g.box(u,v+h/2,.352,w,h,.303,c)
+        g.box(u,v+h+.009,.352,w+.014,.018,.317,c)
+        g.box(u,v+h*.57,.507,w*.32,.048,.009,'#dfceae')
+        y+=h+.018
+      }
+    }
+  }
+}
+
 export function southern(){
-  const two=house([458,260,457.98,254.23],2,8.7,9.32,1.98,'#cba995','Return beside the Mitre. Case recessed under the upper floors, depth inferred.',0,.56)
+  const two=turlPlot(2,9.32,1.98,'#cba995',.656,'Return beside the Mitre.')
   pair(two,5.14,1.33,2.13,3,4)
   pair(two,7.96,1.34,1.628,3,4)
-  // The Turl narrows to 4.6 m here. Recess the display and its door
-  // together behind the upper wall, retaining both plaster jambs.
-  const span=two.w-.24
-  two.cut(0,1.453,span,4.894)
-  const shop=two.elevation('case',face(two,0,-.397),{width:span,base:-.994,top:3.9,skin:true})
-  shop.shop({tint:green,entry:1})
-  const three=house([457.98,254.23,456.71,246.7],3,9.88,9.95,3.57,'#dbd7c1','NHLE 1047096. Three lights below two sashes and a broad attic.',1)
+  unsignedCase(two.cases,{tint:green,entry:1,lights:3,return:'bow'})
+  const three=turlPlot(3,9.95,3.57,'#dbd7c1',.614,'NHLE 1047096. Three lights below two sashes and a broad attic.')
   for(const i of [-1,0,1])three.opening({...sash,id:'first-'+i,x:2.25*i,y:5.13,width:1.254,height:2.069,rows:4})
   pair(three,8.19,1.442,2.11,2,4)
-  three.shop({tint:oak,entry:0,lights:2})
-  for(const [no,line] of [[4,[456.71,246.7,455.53,241.82]],[5,[455.53,241.82,454.96,237.36]]]){
-    const f=house(line,no,9.5,9.834,2.59,'#e4dbca','Paired pediments, left round head, right square. Street View MDQ-1Y6lY3TqkK9QNEcvmQ.',1)
+  unsignedCase(three.cases,{tint:oak,entry:0,lights:2,style:'oak',return:'splay'})
+  for(const no of [4,5]){
+    const f=turlPlot(no,9.834,2.59,no===4?'#e4dbca':'#c1a087',no===4?.413:.368,
+      'Paired pediments, left round head, right square. Street View MDQ-1Y6lY3TqkK9QNEcvmQ.')
     pair(f,5.283,1.165,2.216)
     pair(f,8.245,1.129,1.872)
     for(const y of [6.72,6.87,9.58])f.box(0,y,.079,f.w,.099,.25,light)
     for(let i=-4;i<=4;i++)f.box(i*f.w*.107,9.595,.14,.16,.286,.207,light)
     if(no===5)rail(f,f.w*.231,1.332,4.084,.316)
-    f.shop({tint:no===4?'#412e23':'#252e37',entry:no===4?-1:1})
+    unsignedCase(f.cases,{tint:no===4?'#412e23':'#252e37',entry:no===4?-1:1,
+      style:no===4?'oak':'iron',lights:no===4?2:1})
+    if(no===5)f.cases.sign('5',f.cases.w/2-.781,3.256,.755,.387,.273,'#252e37',light)
   }
 }
 
 export function ducker(){
-  const f=house([454.96,237.36,453.36,230],6,8.72,9.86,2.28,'#cad2ce',
+  const f=turlPlot(6,9.86,2.28,'#cad2ce',.352,
     'NHLE 1369437. POX0216809 (Peacock c.1911) shows number 6 by DUCKER & SON, beside 5, despite catalogue title. June 2022 Vk8hFOVoxpB1Fjno0YqZSQ.')
   for(const k of sides){
     const x=k*f.w/4
@@ -113,13 +139,24 @@ export function ducker(){
     for(let i=0;i<n;i++)f.opening({id:'fan-'+k+'-'+i,kind:'fan',x:x+(i+.5-n/2)*.631,y:8.258,width:.536,height:1.775,lights:1,rows:4})
   }
   f.box(0,7.062,.04,f.w,.113,.185,light)
-  for(let i=-13;i<=13;i++)f.box(i*.272,9.61,.149,.141,.181,.231,light)
-  f.shop({id:'ducker',x:-f.w/4,width:f.w/2,tint:'#362521',name:'DUCKER & SON',number:6,entry:1,trade:'boots',shelves:3,lights:1})
-  f.shop({id:'north',x:f.w/4,width:f.w/2,tint:green,entry:1})
-  f.beam(0,7.203,0,0,7.203,1.061,.047,iron)
-  f.beam(0,6.568,0,0,7.203,.986,.045,iron)
-  f.cyl(0,6.834,1.014,.226,.134,.433,{gas:'#f7deab'},8)
-  f.cyl(0,7.101,1.014,.079,.287,.177,iron,8)
+  const cornice=retain(f,'ducker-cornice')
+  for(let i=-13;i<=13;i++)cornice.box(i*.272,9.62,.114,.141,.204,.268,light)
+  // POX0216809, p.219, taken a few years after the chosen date. The
+  // number is repeated at both ends and stock is set out in three ranks.
+  // Assume that the case and the kickboard lettering were already here.
+  const cases=f.cases,w=cases.w/2,paint='#362521'
+  cases.shop({id:'ducker',x:-w/2,width:w,tint:paint,name:'DUCKER & SON',font:'roman',
+    number:6,entry:1,trade:'boots',shelves:3,lights:1,spacing:.416})
+  // Rebate for price tickets on the forward edge of the bottom shelf.
+  cases.box(-w+.235+(w-1.776)/2,.672,.546,w-1.846,.023,.05,'#a38657')
+  cases.sign('FOOTBALL    BOATING    TENNIS',-w+.235+(w-1.776)/2,.332,.659,w-1.88,.132,paint,light)
+  unsignedCase(cases,{id:'north',x:w/2,width:w,tint:green,entry:1,lights:2,return:'bow'})
+  const arm=retain(f,'gas-bracket')
+  arm.box(0,6.913,.026,.149,.786,.156,iron)
+  arm.beam(0,7.203,0,0,7.203,1.061,.047,iron)
+  arm.beam(0,6.568,0,0,7.203,.986,.045,iron)
+  arm.cyl(0,6.834,1.014,.226,.134,.433,{gas:'#f7deab'},8)
+  arm.cyl(0,7.101,1.014,.079,.287,.177,iron,8)
 }
 
 export function maidenhead(){
@@ -171,6 +208,7 @@ export function hedderly(){
 export function turlShops(){
   southern()
   ducker()
+  yardMouth()
   maidenhead()
   hedderly()
 }
