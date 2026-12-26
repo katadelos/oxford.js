@@ -1,97 +1,11 @@
-import {run,face,pitch,door,sash,opening,stack,wall} from '../../architecture/range.js'
-import {range,works,terrace,loading} from './thomasFabric.js'
-import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
+import {goodsYard,coalRoad,roadBuildings,gateOffices} from './rewleyYard.js'
+import {terminus} from './rewleyTerminus.js'
+import {run,face} from '../../architecture/range.js'
+import {placed,retain} from '../../core/placement.js'
 
-// Oxford Archaeology, From Studium to Station, pp 68–80, plates 18–19:
-// 24 ft modules and retained ridge-and-furrow roof before the later reroofing.
 // Grid controls on the OS sheet. Locations of yard stock are illustrative.
-const iron='#374440',wood='#594436',pale='#dfd2ae',panel='#486054',roof='#5b5957',rail='#888587'
+const iron='#374440',wood='#594436',pale='#dfd2ae',rail='#888587'
 const D=[-1,1],pi=Math.PI
-function station(s){
-  const f=placed(s.level(-389,198),-375,220,.56,0)
-  f.footprint(0,-51.24,15,102.48)
-  for(let j=0;j<14;j++){
-    const z=-7.32*j
-    for(const k of D){
-      f.cyl(k*7.32,2.48,z,.115,.142,5.91,iron)
-      f.cyl(k*7.32,4.59,z,.21,.21,.18,pale)
-      f.cyl(k*7.32,.22,z,.25,.25,.74,iron)
-      f.box(k*7.32,5.13,z-3.66,.19,.59,7.39,panel)
-      f.beam(k*7.32,3.89,z,k*5.64,5.19,z,.138,iron)
-      if(j>=3){
-        f.box(k*7.36,2.12,z-3.66,.19,5.13,7.39,'#bfac8a')
-        f.box(k*7.36,4.17,z-3.66,.21,1.62,7.38,'#657476')
-        for(let i=0;i<6;i++)f.box(k*7.36,4.17,z-i*1.22,.29,1.71,.078,pale)
-      }
-    }
-    for(let n=0;n<2;n++){
-      const v=z-3.66*n
-      f.box(0,5.31,v,14.82,.17,.21,iron)
-      for(const k of D){
-        f.box(0,5.98,v-1.83+k*.915,14.98,.105,2.13,j===0?'#a9b3ae':k===1?'#7e9197':roof,0,0,k*.524)
-        for(const u of [-7.39,-3.66,0,3.66,7.39])f.beam(u,5.43,v-1.83+k*1.83,u,6.53,v-1.83,.105,iron)
-      }
-      f.box(0,6.53,v-1.83,14.97,.112,.158,pale)
-      for(const k of D)f.beam(k*7.29,5.39,v,0,6.43,v-1.83,.096,iron)
-    }
-  }
-  for(const k of D){
-    const x=k*10.98
-    f.box(x,2.14,-14.64,7.32,5.71,14.64,pale)
-    f.block(x,-14.64,7.32,14.64)
-    pitch(face(f,x,-14.64,pi/2),0,4.93,0,14.64,7.42,1.48,roof,pale)
-    // Taunt, 1914, CC54/00324 (Oxford Archaeology plate 14). Pale
-    // panelled waiting rooms flank the much darker iron and glass canopy.
-    f.box(x,4.81,-14.64,7.61,.29,15.02,iron)
-    f.box(x,4.81,-14.64,7.67,.107,15.11,pale)
-    stack(f,x,6.35,-15.88,3,'#895139')
-    for(let i=-2;i<=2;i++){
-      f.box(x+i*1.79,2.41,-7.24,.16,4.85,.24,pale)
-      f.box(k*14.69,2.41,-14.64+i*3.61,.23,4.85,.17,pale)
-    }
-    f.box(x,.43,-14.64,7.47,1.28,14.8,panel)
-    for(let j=0;j<4;j++){
-      const u=x+(j-1.5)*1.76
-      f.box(u,2.55,-7.26,1.41,2.38,.21,'#495756')
-      f.box(u,2.55,-7.13,.061,2.38,.082,pale)
-      f.box(u,2.55,-7.13,1.41,.068,.082,pale)
-      f.box(u,1.29,-7.17,1.61,.129,.34,wood)
-      f.box(u,3.78,-7.16,1.58,.161,.36,pale)
-      for(const q of D)f.box(u+.68*q,2.55,-7.12,.111,2.38,.13,pale)
-      for(const a of [7.25,14.71]){
-        const v=-9.15-j*3.66
-        f.box(k*a,2.51,v,.19,2.42,2.35,'#516264')
-        f.box(k*a,2.5,v,.23,.084,2.35,pale)
-        f.box(k*a,2.51,v,.23,2.42,.092,pale)
-      }
-    }
-    f.box(k*5.39,.14,-62.14,3.69,.57,80.21,'#a49c87')
-    f.box(k*3.54,.39,-62.14,.24,.11,80.21,pale)
-    f.block(k*7.36,-62.14,.21,80.21)
-    f.box(k*4.61,1.97,-7.32,5.41,4.13,.19,panel)
-    f.block(k*4.61,-7.32,5.41,.21)
-    f.box(k*4.61,2.51,-7.32,4.86,2.12,.21,'#627680')
-    for(let i=-3;i<=3;i++)f.box(k*4.61+i*.71,2.51,-7.32,.081,2.24,.27,pale)
-    f.box(k*4.61,2.51,-7.32,5,.091,.27,pale)
-  }
-  // Porte-cochère, with circular openings in the spandrels.
-  for(const x of [-3.66,3.66]){
-    for(const k of D)f.cyl(x+k*1.83,2.48,0,.096,.12,5.9,iron)
-    for(let i=0;i<16;i++){
-      const a=(i+.5)*pi/16
-      f.box(x+3.58*Math.cos(a),2.79+1.56*Math.sin(a),.02,.14,.46,.17,pale,0,Math.atan2(3.58*Math.sin(a),1.56*Math.cos(a)))
-      for(const k of D)f.box(x+k*2.65+.43*Math.cos(a*2),4.52+.43*Math.sin(a*2),0,.071,.18,.14,pale,0,2*a)
-    }
-  }
-  f.cyl(0,2.57,0,.128,.158,5.75,iron)
-  f.sign('LONDON  &  NORTH  WESTERN  RAILWAY',0,5.19,.19,14.73,.81,panel,pale)
-  f.sign('O X F O R D',0,4.66,-7.16,6.26,.88,iron,pale)
-  for(const k of D){
-    f.box(k*1.98,.84,-23.2,2.74,.37,.31,wood)
-    for(const j of D)f.box(k*1.98+j*.709,.47,-23.2,.23,1.01,.31,iron)
-  }
-}
 function tracks(f,pts){
   for(let i=1;i<pts.length;i++){
     const [x,z]=pts[i-1],[X,Z]=pts[i]
@@ -120,9 +34,7 @@ function swing(s){
   for(let i=-15;i<=15;i++)f.box(0,2.34,i*.91,3,.12,.21,'#735844')
 }
 export function rewley(s){
-  station(s)
-  const local=placed(s,-375,220,.56,0)
-  for(const k of D)tracks(local,[[k*1.98,-23.2],[k*1.98,-114],[0,-135]])
+  terminus(s)
   tracks(s,[[-446.71,105.63],[-476,57],[-506,5],[-533.6,-49.2]])
   tracks(s,[[-476,57],[-467,87],[-439,145],[-410,194]])
   tracks(s,[[-493,27],[-487,68],[-469,121],[-445,156]])
@@ -144,170 +56,115 @@ export function rewley(s){
   }
   swing(s)
   tracks(s,[[-562.38,-110.8],[-577,-148],[-593,-210],[-615,-299],[-649,-402],[-672,-509],[-684,-592],[-692,-713],[-696,-823],[-698,-948]])
-  // Parallel sidings on the north bank and the goods shed by Sheepwash.
+  // Parallel sidings on the north bank by the Sheepwash engine shed.
   for(const offset of [6,11,16,21]){
     tracks(s,[[-571,-133],[-572-offset,-164],[-600-offset,-264],[-621-offset,-340],[-649,-402]])
   }
-  const shed=placed(s.level(-581,-227),-581,-227,.232,0)
-  masonry(shed,0,2.96,0,10.8,7.16,54,'#915745',0,'brick')
-  shed.block(0,0,10.8,54)
-  for(const k of D){
-    const roofBay=placed(shed,k*2.7,0,pi/2,0)
-    roofBay.gable(0,6.54,0,54,1.29,5.4,'#a36147')
-    for(const j of D)roofBay.box(0,7.19,j*1.35,54.4,.16,3.12,roof,0,0,j*.443)
-    for(let i=-4;i<=4;i++){
-      shed.box(k*5.4,2.42,5.78*i,.18,4.81,3.78,wood)
-      shed.box(k*5.4,4.89,5.78*i,.57,.26,4.24,pale)
-    }
-  }
-  tracks(s,[[-487,68],[-478,115],[-452.27,168.45],[-426.76,211.71]])
-  goodsYard()
-  forecourt()
+  goodsYard(s,tracks)
+  gateOffices()
+  roadBuildings()
+  coalRoad()
+  paving(s)
+  forecourt(s)
 }
 
-// OS 1876 fig 36 in From Studium to Station and the later 25-inch plan.
-// Approach from the east end of the board fence, leaving the cab rank
-// between it and the porte-cochère. Lamp and notice details approximate.
-function forecourt(){
-  const fence=run(-416.3,238.5,-371.45,235.42)
-  for(let i=0;i<fence.w/.16;i++)fence.box(i*.16-fence.w/2,.81,0,.142,1.76,.13,wood)
-  for(const y of [.34,1.48])fence.box(0,y,-.089,fence.w,.14,.11,iron)
-  fence.block(0,0,fence.w,.18,false)
-  for(const [x,text,c] of [[-4,'MAPLE & CO.','#795339'],[2,'HUDSON’S  SOAP','#294140'],[14,'BURGOYNE’S','#74392a']])
-    fence.sign(text,x,.98,.096,4.91,1.13,c,pale)
-  fence.box(8,2.45,0,8.23,1.84,.32,wood)
-  fence.sign('LONDON  &  NORTH  WESTERN  RAILWAY',8,2.45,.19,7.89,1.58,panel,pale)
-  for(const x of [-22.25,4,12.1,22.22]){
-    fence.cyl(x,2.04,0,.084,.168,4.18,iron)
-    fence.cyl(x,4.43,0,.35,.212,.78,{gas:'#f8e0a2'},6)
-    fence.cyl(x,4.98,0,.056,.46,.36,iron,6)
-  }
-  const lodge=run(-361.61,206.6,-345.7,205.6)
-  range(lodge,9.4,6.38,3.95,'#944f37',roof,2)
-  for(const k of D){
-    const x=k*3.91
-    sash(lodge,x,7.42,1.34,1.34,2)
-    for(const j of D){
-      lodge.beam(x,10.47,.21,x+j*4.12,6.4,.21,.187,pale)
-      lodge.beam(x,9.86,.18,x+j*1.49,8.43,.18,.111,pale)
-      sash(lodge,x+j*1.58,4.64,1.21,1.84,2)
+// Compacted yard metal, darker cart road and stone edging at the
+// iron drain. Keep the cambers of the actual survey under the aprons.
+function paving(s){
+  const strips=[
+    [-394.32,230.58,-357.42,228.65,12.57,'#a8947c'],
+    [-364.14,236.89,-372.71,221.411,9.51,'#a6937b'],
+    [-370.11,225.23,-350.12,216.63,9.07,'#a8947c'],
+    [-410.91,238.23,-422.07,193.4,8.21,'#988875'],
+    [-441.86,189.49,-416.65,224.93,6.63,'#9c8b76'],
+    [-448.64,229.08,-464.77,195.81,5.23,'#a9937e'],
+    [-404.06,107.49,-326.73,140.24,7.12,'#877664']
+  ]
+  for(const [i,[x,z,X,Z,w,colour]] of strips.entries()){
+    const f=placed(s,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0),l=Math.hypot(X-x,Z-z)
+    f.box(0,-.051+i*.002,0,l,.143,w,colour)
+    if(i===3){
+      for(const k of D)f.box(0,.008,k*(w/2-.37),l,.057,.177,'#82725b')
     }
-    lodge.box(x,8.45,.17,4.09,.147,.19,pale)
-    door(lodge,x-k*1.39)
-    opening(lodge,x+k*1.31,1.66,2.06,1.74,3)
-    stack(lodge,x,10.23,-6.32,4,'#844230')
-  }
-  terrace(-346.91,196.1,-351.14,177.6,4,9.36,6.11,'#a76a4d')
-  const weigh=run(-359.31,158.88,-348.55,156.35)
-  range(weigh,6.42,3.81,2.45,'#9c5c42')
-  opening(weigh,-2.53,1.92,3.19,1.66,4)
-  door(weigh,.29,1.05,2.51,panel)
-  opening(weigh,2.89,1.92,2.25,1.66)
-  weigh.sign('WEIGH  OFFICE',0,3.26,.222,6.58,.589,panel,pale)
-  weigh.box(0,.082,3.03,8.71,.139,3.14,iron)
-  for(let i=-8;i<=8;i++)weigh.box(i*.46,.158,3.03,.414,.047,2.97,rail)
-  // Rear plots between Hythe Bridge Street and the sidings. The dry
-  // passage runs continuously inside the coal depot wall.
-  for(const [x,z,Z,d] of [[-340,162,184,7],[-329,160,171,5],[-318,159,178,5.5],
-    [-309,158,171,4],[-298,156,172,5],[-286,152,169,6.4],[-277,151,165,4.4],
-    [-266,148,163,5.1],[-254,145,160,6.8],[-241,140,153,6.1]]){
-    const g=run(x,z,x+(Z-z)*.27,Z)
-    range(g,d,4.1,d*.32,'#9c6148')
-    for(let i=-1;i<=1;i++)sash(g,i*g.w*.306,2.31,1.27,1.48,2)
-    const end=face(g,-g.w/2,-d/2,-pi/2)
-    loading(end,0,0,d*.52,2.71)
-  }
-  const tower=run(-487.3,175,-480.31,171.33)
-  masonry(tower,0,3.41,-3.4,tower.w,8.26,6.8,'#934737',0,'brick')
-  tower.block(0,-3.4,tower.w,6.8)
-  door(tower,0,1.41,2.67,panel)
-  opening(tower,0,5.33,2.39,2.35,3,3)
-  tower.box(0,8.87,-3.4,8.54,3.26,7.76,iron)
-  for(let i=0;i<4;i++){
-    const side=face(tower,0,-3.4,i*pi/2)
-    const width=i%2?7.78:8.56,z=i%2?4.29:3.89
-    for(let j=0;j<5;j++){
-      const x=width*(j-2)/5
-      side.box(x,8.84,z,width/5-.081,3.03,.08,panel)
-      for(const k of D)side.beam(x-.68,8.9+k*1.46,z+.059,x+.68,8.9-k*1.46,z+.059,.068,iron)
+    if(i===0){
+      f.box(-6.52,.023,4.345,l-13.04,.066,.188,'#b7a78d')
+      f.box(-6.52,.029,4.095,l-13.04,.043,.309,'#766456')
+      for(const u of [-16,-7,4.83])f.box(u,.047,4.095,.76,.038,.312,iron)
     }
   }
-  wall(-342.13,160,-271.4,145.5,1.86,'#975f42')
 }
 
-function goodsYard(){
-  const f=run(-458.85,172.32,-433.32,215.58)
-  const {w}=f,d=15.27,red='#96533d'
-  // The siding stops short of the end office. Leaving the centre
-  // clear also lets the shed be entered from the siding on foot.
-  for(const k of D){
-    const side=face(f,0,k>0?0:-d,k>0?0:pi)
-    side.box(0,.24,-2.5,w,1.24,4.95,'#846b57')
-    side.block(0,-2.5,w,4.95)
-    side.box(0,.91,-4.84,w,.14,.33,pale)
-    for(let j=0;j<=8;j++){
-      const x=w*(j/8-.5)
-      masonry(side,x,3.09,0,1.22,7.49,.78,red,0,'brick')
-      side.box(x,5.41,0,1.47,.34,1.02,pale)
-      side.box(x,6.39,0,1.54,.39,.94,red)
-      side.beam(x,3.31,.29,x,5.11,2.32,.164,iron)
-      side.box(x,5.13,1.35,.17,.15,2.87,iron)
-      if(j===8)continue
-      const u=x+w/16
-      if(j%3)loading(side,u,.93,w/8-1.21,4.31,'#644435')
-      side.box(u,5.93,0,w/8-.82,1.49,.48,red)
-      side.box(u,5.96,.27,4.19,.86,.13,'#4d5654')
-      for(let m=-3;m<=3;m++)side.box(u+m*.63,5.96,.35,.078,.91,.08,pale)
-    }
-    side.box(0,5.37,1.43,w,.142,3.22,roof,0,0,.113)
-    side.box(0,5.16,3.04,w,.21,.18,panel)
-    const end=face(f,w*k/2,-d/2,k*pi/2)
-    for(const j of D){
-      masonry(end,j*5.08,3.01,0,5.21,7.39,.78,red,0,'brick')
-      opening(face(end,0,.39),j*5.12,3.12,2.68,2.83,4,3)
-    }
-    end.box(0,6.16,0,5.28,1.07,.71,red)
-    end.sign('GOODS   DEPARTMENT',0,6.31,.43,9.2,.93,panel,pale)
-    end.box(0,7.27,.173,14.38,.19,.42,pale)
-    opening(end,0,8.31,4.84,1.51,6)
+// POX0000485 / OA plate 14. A low, closely spaced picket fence with
+// pointed heads, a high pictorial board and a lamp in front, one panel
+// west of the Burgoyne's advertisement. No legible copy on the tall board.
+function pickets(s,a,b,A,B,h=1.44,tint=wood,railings=false){
+  const f=placed(s,(a+A)/2,(b+B)/2,Math.atan2(b-B,A-a),0)
+  f.w=Math.hypot(A-a,B-b)
+  const n=Math.ceil(f.w/(railings?.225:.176))
+  const p=retain(f,'rewley/fence')
+  for(let i=0;i<n;i++){
+    const x=f.w*((i+.5)/n-.5)
+    p.box(x,h*.444,0,railings?.032:.113,h*.99,.061,tint)
+    if(!railings)p.gable(x,h*.939,0,.061,.119,.113,tint,pi/2)
+    else p.cyl(x,h-.018,0,.008,.056,.141,tint,4)
   }
-  pitch(f,0,6.79,-d/2,w,15.81,3.41,roof,red)
-  f.box(0,10.22,-d/2,w*.79,1.39,2.21,'#586362')
-  for(const k of D)for(let i=-15;i<=15;i++)f.box(i*1.31,10.54,-d/2+k*1.13,.09,.931,.14,pale)
-  pitch(f,0,10.92,-d/2,w*.81,2.64,.74,roof,red)
-  const office=run(-435,225.18,-428.43,221.5)
-  range(office,7.06,4.02,2.61,red)
-  door(office,-2.06)
-  opening(office,1.15,2.13,2.83,1.82,4)
-  for(const k of D){
-    const side=face(office,k*office.w/2,-3.53,k*pi/2)
-    for(const j of D)sash(side,1.47*j,2.21,1.49,1.93)
-    side.cyl(0,4.81,.12,.43,.43,.24,iron,12,0,pi/2)
+  for(const y of [.19,h-.244])p.box(0,y,-.066,f.w,.086,.081,tint)
+  f.block(0,0,f.w,.173,false)
+  return run(a,b,A,B)
+}
+function gate(s,a,b,turn,h=1.72){
+  const g=placed(s.level(a,b),a,b,turn,0)
+  g.box(0,h/2,0,.237,h+.22,.231,iron)
+  g.box(0,h+.153,0,.352,.163,.341,pale)
+  g.cyl(0,h+.32,0,.03,.17,.255,iron,6)
+  g.obstacle(0,0,.327,.327)
+  const leaf=retain(face(g,1.47,0),'rewley/gate')
+  for(const y of [.19,h-.219])leaf.box(0,y,0,2.72,.087,.095,iron)
+  for(let j=-6;j<=6;j++)leaf.box(j*.218,h/2,0,.05,h-.101,.064,iron)
+  leaf.beam(-1.293,.19,.05,1.293,h-.217,.05,.074,iron)
+  leaf.obstacle(0,0,2.72,.096)
+}
+function lamp(f,x){
+  const p=retain(f,'rewley/forecourt-lamp')
+  p.cyl(x,1.932,.32,.065,.107,4,iron)
+  p.cyl(x,.367,.32,.132,.201,.93,iron,8)
+  for(const y of [.86,3.806])p.cyl(x,y,.32,.18,.14,.152,iron)
+  f.cyl(x,4.257,.32,.332,.191,.704,{gas:'#f8e0a2'},6)
+  for(let j=0;j<6;j++){
+    const u=Math.sin(j*pi/3),v=Math.cos(j*pi/3)
+    p.beam(x+.19*u,3.904,.32+.19*v,x+.327*u,4.611,.32+.327*v,.031,iron)
   }
-  stack(office,2.56,6.41,-3.5,2,red)
-  // The siding terminates under the trusses inside the south portal.
-  for(const k of D){
-    f.box(w/2-1.36,1.01,-d/2+k*.78,.26,1.79,.26,iron)
-    f.beam(w/2-1.36,1.31,-d/2+k*.78,w/2-.27,.19,-d/2+k*.78,.19,iron)
+  p.cyl(x,4.77,.32,.046,.395,.343,iron,6)
+  p.cyl(x,5.006,.32,.039,.097,.143,iron,6)
+  f.obstacle(x,.32,.229,.229)
+}
+function forecourt(s){
+  // The goods gate meets the GWR boundary at this one post.
+  for(const [a,b,t] of [[-453,227,1.31],[-446,229.26,1.67],[-438.41,231.37,1.64],
+    [-432.42,232.36,1.51],[-416,236.56,1.33],[-406.24,237.08,1.82],
+    [-369.61,235.12,2.85],[-345.69,217.43,1.58],[-353.6,165.63,1.98]])gate(s,a,b,t)
+  pickets(s,-432.42,232.36,-416,236.56,1.733,iron,true)
+  const rank=pickets(s,-406.24,237.08,-369.61,235.12)
+  for(const [x,label,w,bg,fg] of [[-10.71,'MAPLE & CO.',6.16,pale,iron],[-4.83,'BURGOYNE’S',4.72,'#6e3028',pale],
+    [9.615,'BURGOYNE’S',3.871,pale,'#774231'],[15.87,'MAPLE & CO.',4.28,pale,iron]]){
+    rank.box(x,.77,.061,w,1.122,.126,wood)
+    rank.sign(label,x,.77,.136,w-.073,1.05,bg,fg)
   }
-  f.box(w/2-1.36,1.52,-d/2,.28,.41,2.98,wood)
-  // Staithes along the oblique coal road, narrow handling platforms,
-  // a broken row of merchants' huts and the larger store along the spur.
-  const coal=run(-410,109,-317.31,149.3)
-  const bay=coal.w/13
-  for(let i=0;i<13;i++){
-    const x=bay*(i-6)
-    for(let j=0;j<5;j++)coal.box(x,.18+.29*j,0,bay,.261,.19,wood)
-    for(const k of D){
-      coal.box(x+k*bay*.48,.93,0,.21,2.22,.42,iron)
-      coal.box(x+k*bay*.49,.71,-3.6,.18,1.73,7.2,wood)
-    }
-    for(let j=0;j<3;j++)coal.ball(x+1.66*(j-1),.15,-3.41+.81*Math.sin(i+j),1.96,1.58+.87*Math.sin(i*7+j),2.35,'#383231')
-  }
-  coal.block(0,-3.58,coal.w,7.23)
-  works(-342,86,-325,93,7,4.43,4,'#84604a')
-  works(-302.74,110.6,-291.64,114.4,6.86,4.06,3)
-  works(-284.4,120.83,-269,126.1,8.44,4.44,4)
-  works(-369,73,-356,78.86,6.31,3.47,3)
-  works(-331.61,102.24,-308.53,110.91,4.72,3.63,5)
+  rank.box(2.86,2.52,-.111,6.69,1.83,.18,wood)
+  for(const k of D)rank.box(2.86+k*2.81,1.633,-.183,.152,3.5,.174,iron)
+  rank.box(2.86,2.519,-.009,6.32,1.517,.039,'#776147')
+  lamp(rank,-8.14)
+  lamp(rank,17.91)
+  // The carriage rail steps away from the porte-cochère to the
+  // goods road. Keep the gap at its north end beside the clerk.
+  const bar=run(-396.7,236.51,-394.18,226.43)
+  for(let i=0;i<=5;i++)bar.box(bar.w*(i/5-.5),.585,0,.141,1.316,.142,iron)
+  for(let j=1;j<=4;j++)bar.box(0,.273*j,0,bar.w,.073,.076,wood)
+  bar.block(0,0,bar.w,.156,false)
+  pickets(s,-362.79,209.55,-346.81,211.29,1.142,pale)
+  pickets(s,-346.81,211.29,-345.69,217.43,1.142,pale)
+  // Return along the coal lane north of the public walk.
+  pickets(s,-342.17,155.59,-325,151.214,1.646)
+  pickets(s,-325,151.214,-282,145.99,1.646)
+  pickets(s,-282,145.99,-268,139.99,1.646)
 }

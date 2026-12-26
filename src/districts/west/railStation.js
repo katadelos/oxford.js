@@ -1,4 +1,9 @@
-import {framedSash} from '../../core/sash.js'
+import {gradeRewley,rewleyHeight} from './rewleyTerminus.js'
+import {approach,bookingHeight} from './gwrApproach.js'
+import {subway,stairHeight} from './gwrSubway.js'
+import {yardBuildings,engineRoad} from './gwrYard.js'
+import {gwrPassenger} from './gwrPassenger.js'
+import {building} from '../../architecture/building.js'
 import {littlemore} from '../../rail/littlemore.js'
 import {layExtensions} from '../../rail/earthworks.js'
 import {haltsAndBridges} from '../../rail/halts.js'
@@ -12,9 +17,9 @@ import {bletchleyCrossing} from '../../survey/canalBanks.js'
 import * as T from 'three'
 import {grid,world} from '../../survey/southRoads.js'
 import {gradeTerrain,surveyPoint} from '../../landscape/terrain.js'
-import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
-import {tree} from '../../landscape/trees.js'
+import {placed,retain} from '../../core/placement.js'
+import {material,masonry} from '../../architecture/materials.js'
+import {botleyWalk} from '../../survey/canalSurvey.js'
 
 // GWR after the 1891 reconstruction. 25-inch OS, Jericho to Osney;
 // Culham Ticket Office's contemporary views of Botley Road station.
@@ -44,7 +49,16 @@ function roadCoordinates(a,b){
   return [dx*co-dz*si,dx*si+dz*co]
 }
 const pathLevel=x=>walkLevel+Math.max(0,Math.abs(x)-10)*(x<0?.021:.027)
-const pathCentre=x=>6.54+Math.max(0,Math.abs(x)-10)*(x<0?.068:.047)
+// Project the actual transition to the Osney walk. A single tangent
+// through the western wing puts a parapet across the final two metres.
+const footPoints=[roadCoordinates(-580,261.8),roadCoordinates(-559,258.45),
+  [-10,6.54],[10,6.54],...botleyWalk.slice(2).map(q=>roadCoordinates(...q))]
+function pathCentre(x){
+  let i=1
+  while(i<footPoints.length-1&&x>footPoints[i][0])i++
+  const [a,b]=footPoints[i-1],[A,B]=footPoints[i]
+  return b+(B-b)*(x-a)/(A-a)
+}
 
 // Keep the railway horizontal across the platforms and over the two spans.
 // The lower Botley carriageway and the separate southern footway pass below.
@@ -92,12 +106,26 @@ export function gradeRail(){
       const bed=mix(railLevel,Math.abs(u)-bank,15)
       const edge=b<0?-b-7.8:b-pathCentre(a)-.44
       const weight=T.MathUtils.smoothstep(Math.max(edge,(r-50)*.46),0,7)
-      return T.MathUtils.lerp(road,bed,weight)
+      // The office sits on the retained band at the east bearing,
+      // above the carriageway. Blend away from its garden door.
+      const ledge=T.MathUtils.smoothstep(Math.max(a-17,-a-1,b+11.4,-b-19),0,2.26)
+      return T.MathUtils.lerp(road,T.MathUtils.lerp(railLevel-.21,bed,ledge),Math.max(weight,1-ledge))
     }
     if(Math.abs(z+83)<14)return h
-    const w=z< -97?12:z<205?25:12
+    // A continuous plane beneath the waiting horses. Fade out before
+    // the LNWR carriage road and the fall to the Botley cutting.
+    const court=T.MathUtils.smoothstep(z,67,92)*(1-T.MathUtils.smoothstep(z,186,202))
+    const w=z< -97?12:z<205?25+(u>0?15:3)*court:12
     return mix(formation(z).y,Math.max(Math.abs(u)-w,-141-z,z-287),14)
   })
+  // Excavate beyond the wells by one terrain cell. All four running
+  // lines bear on the same continuous track slab above the crossing.
+  gradeTerrain(-565,148,-507,188,(x,z,h)=>{
+    const [a,b]=grid(x,z),u=Math.abs((a-centre(b))*along)
+    const v=(a-centre(0))*Math.sin(angle)+b*along
+    return u<18.95&&v>161.4&&v<180.4?railLevel-3.54:h
+  })
+  gradeRewley()
 }
 
 // Invert the rigid station frames. A point on Botley Road or the raised
@@ -108,136 +136,40 @@ export function railHeight(a,b,h){
     const u=x*c-z*t
     if(Math.abs(z*c+x*t)<=2.96&&u>=-52&&u<=waltonLanding)return Math.max(h,crossingHeight(u))
   }
-  if(a< -610||a> -364||b< -15||b>282)return h
+  if(a< -610||a> -360||b< -15||b>282)return h
   if(b>229){
     const [x,z]=roadCoordinates(a,b)
-    if(Math.abs(x)<=52&&Math.abs(z-pathCentre(x))<1.18)return railLevel+pathLevel(x)
+    if(Math.abs(x)<=52&&Math.abs(z-pathCentre(x))<1.36){
+      const t=Math.max(0,(Math.abs(x)-48)/4)
+      return T.MathUtils.lerp(railLevel+pathLevel(x),h,t)
+    }
     return h
   }
-  const u=Math.abs((a-centre(b))*along)
+  const signed=(a-centre(b))*along,u=Math.abs(signed)
   const v=(a-centre(0))*Math.sin(angle)+b*along
+  const hall=bookingHeight(signed,v)
+  if(hall!=null)return hall
+  const step=stairHeight(u,v)
+  if(step!=null)return railLevel+step
   if(u>7.15&&u<15.86&&v>=-12&&v<=218){
     const t=Math.min(1,(v+12)/6,(218-v)/6)
     return railLevel+t*(u<7.56?.864:.77)
   }
   if(u<7.15&&v>=-12&&v<=218)return railLevel+.156
-  const dx=a+375,dz=b-220,c=Math.cos(.56),t=Math.sin(.56)
-  const side=Math.abs(dx*c-dz*t),distance=-dx*t-dz*c
-  if(side<7.24&&distance>22.03&&distance<102.245){
-    const base=surveyPoint(...world(-389,198))[2]
-    return base+(side>3.53?.425:.156)
-  }
-  return h
+  return rewleyHeight(a,b,h)
 }
 
-function shedRoof(f,w,d,h,r){
-  f.gable(0,h,0,w,r,d,red)
-  for(const k of K)f.box(0,h+r/2,k*d/4,w+.39,.17,Math.hypot(r,d/2)+.53,roof,0,0,k*Math.atan2(2*r,d))
-  f.box(0,h+r+.07,0,w+.26,.18,.33,lead)
-}
 const lead='#706863'
-function sash(f,x,y,w,h){
-  framedSash(f.box,x,y,0,w,h,glass,cream,stone,2,4)
-}
-function office(p,w,d,h,n,main=false){
-  masonry(p,0,(h-.94)/2,0,w,h+.94,d,red,0,'brick')
-  p.block(0,0,w,d)
-  shedRoof(p,w,d,h,d*.283)
-  for(const k of K){
-    const f=placed(p,0,k*d/2,k<0?pi:0,0)
-    for(const y of [h-.41,h-.17])f.box(0,y,.12,w+.22,.19,.36,stone)
-    let from=-w/2-.11
-    function course(to){
-      f.box((from+to)/2,1.24,.12,to-from,.19,.36,stone)
-    }
-    for(let i=0;i<n;i++){
-      const x=w*((i+.5)/n-.5)
-      if(i%4===1){
-        course(x-.87)
-        from=x+.87
-        // The inward doors meet the platform. From the level forecourt
-        // three 160 mm risers climb to the existing 480 mm threshold.
-        const sill=k<0?.77:.48
-        if(k>0)for(let j=0;j<3;j++){
-          const top=sill-j*.16
-          const depth=j?.335:.7
-          f.box(x,(top-.28)/2,.7+j*.335-depth/2,2.04+j*.092,top+.28,depth,stone)
-        }
-        f.box(x,(4.055+sill)/2,.081,1.74,4.055-sill,.27,cream)
-        f.box(x,(3.76+sill)/2,.22,1.48,3.76-sill,.12,brown)
-        for(const j of K)f.box(x+.344*j,2.68,.305,.563,1.63,.13,glass)
-        f.box(x,4.04,.24,2.06,.27,.48,stone)
-      }else sash(f,x,2.94,1.48,2.05)
-      if(h>7)sash(f,x,6.57,1.36,1.86)
-    }
-    course(w/2+.11)
-    for(const j of K)f.cyl(j*(w/2-.19),h/2,.2,.072,.097,h,iron,8)
-    if(main){
-      f.sign('GREAT WESTERN RAILWAY',0,4.74,.33,13.59,.86,brown,cream)
-      for(const x of [-w/2,-5.8,5.8,w/2])f.box(x,h/2,.08,.49,h,.36,stone)
-    }
-  }
-  for(const k of K){
-    const x=k*w*.32
-    p.box(x,h+d*.22,0,1.38,3.93,1.08,red)
-    p.box(x,h+d*.22+1.86,0,1.66,.26,1.38,stone)
-    for(const j of [-1,0,1])p.cyl(x+j*.45,h+d*.22+2.45,0,.17,.198,.94,red,9)
-  }
-}
-function canopy(f,n){
-  for(let i=0;i<n;i++){
-    const x=(i-(n-1)/2)*6.1
-    for(const k of K){
-      f.box(x,5.94,k*2.07,6.12,.13,4.36,k>0?roof:'#696865',0,0,k*.232)
-      f.box(x,5.39,k*4.17,6.12,.36,.14,brown)
-      for(let j=0;j<20;j++)f.box(x-2.91+j*.305,5.14,k*4.2,.222,.25,.103,cream)
-      f.box(x,6.39,k*.46,6.09,.065,.87,'#8a9b99',0,0,k*.232)
-    }
-    for(const z of [-2.57,2.57]){
-      f.cyl(x,3.11,z,.082,.128,4.87,green,10)
-      for(const y of [1.09,1.41,4.82,5.21])f.cyl(x,y,z,.192,.192,.18,cream,10)
-      for(const k of K)f.beam(x,4.21,z,x+k*1.76,5.31,z,.101,green)
-    }
-    f.box(x,5.36,0,.153,.138,8.45,green)
-    for(const k of K)f.beam(x,5.37,k*4.11,x,6.38,0,.11,green)
-    f.box(x,5.95,0,.11,1.06,.12,green)
-  }
-}
 function station(p){
+  subway(p)
   for(const k of K){
     // Separate Down and Up buildings, facing Cripley and the Rewley yard.
     const platform=placed(p,k*11.52,103,k*pi/2,0)
-    platform.box(0,.371,0,218,.798,8.68,'#948572')
     for(let i=-54;i<55;i++)platform.box(i*2-.98,.79,-4.17,1.987,.148,.411,cream)
-    canopy(placed(platform,0,0,0,0),35)
     for(const j of K){
       platform.box(j*112,.301,0,6.06,.17,8.68,'#948572',0,-j*Math.atan(.77/6))
       platform.box(j*112,.385,-4.17,6.06,.154,.41,cream,0,-j*Math.atan(.77/6))
     }
-    for(const x of [-86,-41,23,91]){
-      for(const j of K)platform.box(x+j*2.43,2.12,-2.89,.119,2.78,.119,green)
-      platform.box(x,3.09,-2.89,5.12,1,.16,brown)
-      for(const j of K)platform.sign('O X F O R D',x,3.091,-2.89+.096*j,4.91,.79,brown,cream,j>0?0:pi)
-    }
-    const building=placed(p,k*18.91,140,k*pi/2,0)
-    office(building,34.93,6.51,8.17,11,true)
-    for(const j of K)office(placed(building,j*34.18,0,0,0),33.34,6.51,5.09,10)
-    if(k===1)canopy(placed(building,0,6.81,0,-1.1),5)
-    for(const z of [28,65,96,165,196]){
-      const f=placed(p,k*13,z,k*pi/2,0)
-      f.box(0,1.22,0,4.11,.13,.49,brown)
-      for(const x of [-1.59,1.59])f.box(x,1.16,0,.11,.89,.35,green)
-      f.box(0,1.56,.2,4.11,.41,.079,brown)
-    }
-    // Subway entrances on the two platforms.
-    const mouth=placed(p,k*11.35,171,k*pi/2,0)
-    mouth.box(0,.818,0,4.5,.101,2.58,iron)
-    for(const j of K){
-      mouth.box(0,1.31,1.33*j,4.73,1.1,.28,red)
-      mouth.box(0,1.91,1.33*j,4.83,.13,.36,cream)
-    }
-    mouth.sign('SUBWAY',0,1.47,1.51,2.31,.49,green,cream)
-    mouth.block(0,0,4.71,2.71)
   }
 }
 
@@ -332,6 +264,7 @@ function wagon(f,i){
 const skew=Math.tan(angle-roadAngle),bridgeWidth=16.88
 function botleyBridge(frame){
   const f=placed(frame,centre(248),248,roadAngle,0)
+  const fence=retain(f,'botley-bank')
   const brick='#88483a',blue='#4c4546',sand='#bcaa8e',lining='#c2b399'
   const span=10.48,mid=-.36,foot=6.54,r=.92,spring=walkLevel+1.57
   // Skew plate girders along the rail lines. The short joists beneath
@@ -402,6 +335,20 @@ function botleyBridge(frame){
   vault.rotation.y=pi/2
   vault.position.set(foot*skew-bridgeWidth/2,0,foot)
   f.add(vault)
+  // Recess the thin ring joints into the springing. The joint spacing
+  // and limewashed dado are inferred from the scale of the bore.
+  for(let i=-3;i<=3;i++){
+    const x=skew*foot+i*2.31
+    for(let j=0;j<24;j++){
+      const a=(j+.5)*pi/24
+      f.box(x,spring+r*Math.sin(a),foot+r*Math.cos(a),.221,.124,.047,
+        j%3?material('brick','#794336'):material('brick','#874534'),0,0,-a)
+    }
+  }
+  for(const k of K){
+    f.box(skew*foot,spring-.014,foot+k*(r-.031),bridgeWidth,.09,.086,sand)
+    f.box(skew*foot,walkLevel+.136,foot+k*(r-.022),bridgeWidth,.273,.069,blue)
+  }
   f.box(skew*foot,walkLevel-.44,foot,bridgeWidth,.88,2.02,'#817568')
   for(const k of K){
     f.box(skew*foot,walkLevel+.791,foot+k*(r+.014),bridgeWidth,1.59,.059,lining)
@@ -444,24 +391,27 @@ function botleyBridge(frame){
   // section rises from the level floor of the subway to the road outside.
   for(const k of K){
     const start=bridgeWidth/2+k*skew*foot
+    const finish=surveyPoint(...world(...f.survey(k*52,pathCentre(k*52))))[2]-railLevel
     for(let i=0;i<11;i++){
-      const a=start+i*(52-start)/11,b=start+(i+1)*(52-start)/11
-      const t=(a+b)/2,z=pathCentre(k*t),y=pathLevel(k*t)
-      const dz=pathCentre(k*b)-pathCentre(k*a),dy=pathLevel(k*b)-pathLevel(k*a)
+      const a=start+i*(48-start)/10,b=i===10?52:start+(i+1)*(48-start)/10
+      const low=pathLevel(k*a),high=i===10?finish:pathLevel(k*b)
+      const t=(a+b)/2,z=(pathCentre(k*a)+pathCentre(k*b))/2,y=(low+high)/2
+      const dz=pathCentre(k*b)-pathCentre(k*a),dy=high-low
       const w=Math.hypot(b-a,dz)
       const strip=placed(f,k*t,z,-Math.atan2(k*dz,b-a),y)
       // Local X points out of the tunnel. Positive Z is the outer
       // parapet on the east approach and the inner one on the west.
       const g=k<0?placed(strip,0,0,pi,0):strip
-      g.box(0,-.79,0,w+.029,1.58,2.27,'#786b5c')
+      const railings=retain(g,'botley-footway')
+      g.box(0,-.89,0,w+.029,1.46,2.27,'#786b5c',0,Math.atan2(dy,w))
       g.box(0,-.065,0,w+.039,.13,2.27,'#a7977f',0,Math.atan2(dy,w))
       for(const j of K){
         const v=k*j*1.214
-        masonry(g,0,-.649,v,w+.125,1.73,.337,brick,0,'brick')
+        g.box(0,-.675,v,w+.045,1.655,.337,material('brick',brick),0,Math.atan2(dy,w))
         g.block(0,v,w+.078,.334,false)
-        g.box(0,.194,v,w+.09,.137,.464,sand)
-        for(let m=-1;m<=1;m++)g.box(m*w/3,.69,v,.062,1.01,.062,iron)
-        for(const h of [.651,1.145])g.box(0,h,v,w+.08,.065,.068,iron,0,Math.atan2(dy,w))
+        g.box(0,.194,v,w+.04,.137,.464,sand,0,Math.atan2(dy,w))
+        for(let m=-1;m<=1;m++)railings.box(m*w/3,.69+m*dy/3,v,.062,1.01,.062,iron)
+        for(const h of [.651,1.145])railings.box(0,h,v,w+.08,.065,.068,iron,0,Math.atan2(dy,w))
       }
     }
     // Retaining walls against the station forecourts and the north
@@ -472,9 +422,9 @@ function botleyBridge(frame){
       masonry(f,k*t,top/2-2.54,z,3.55,top+5.08,.58,brick,0,'brick')
       f.block(k*t,z,3.53,.57,false)
       f.box(k*t,top,z,3.56,.183,.721,sand)
-      for(let m=-5;m<=5;m++)f.box(k*t+m*.317,top+.549,z,.047,1.1,.05,iron)
-      for(const h of [.27,.994])f.box(k*t,top+h,z,3.55,.074,.069,iron)
-      f.box(k*(t-1.69),top+.539,z,.135,1.26,.132,iron)
+      for(let m=-5;m<=5;m++)fence.box(k*t+m*.317,top+.549,z,.047,1.1,.05,iron)
+      for(const h of [.27,.994])fence.box(k*t,top+h,z,3.55,.074,.069,iron)
+      fence.box(k*(t-1.69),top+.539,z,.135,1.26,.132,iron)
     }
     // Gas standards beyond the wing walls.
     for(const u of [15,41]){
@@ -489,26 +439,46 @@ function botleyBridge(frame){
 }
 
 // S.B. on the 25-inch plan opposite the southern throat of the station.
-// Timber operating floor over the brick locking room. Glazing, lever
-// layout, access stair and semaphore details are interpretive.
+// Timber operating floor over the brick locking room. Glazing,
+// access stair and semaphore details are interpretive.
 function southCabin(s){
   const f=placed(s.level(-534.1,278.74),-534.1,278.74,angle+pi/2,0)
   const length=11.25,depth=4.08
-  masonry(f,0,1.04,0,length,4.28,depth,red,0,'brick')
+  // Preserve the existing locking-room site on the Osney sheet.
+  // A continuous sill returns to the door at the top of the stair.
+  const brick=material('brick',red),boards=material('paint',cream)
+  const model=building(placed(f,0,depth/2,0,0),{id:'gwr-station/oxford-south',
+    period:1907,source:'OS 25-inch Osney, box beside the southern crossings.',
+    inferred:'Signal-box window schedule, board, stair and lever colours.',
+    width:length,depth,eaves:5.55,wall:brick,roof:{kind:'pitched',rise:1.29,cover:roof}})
   f.block(0,0,length,depth)
-  f.box(0,3.46,0,length+.21,.99,depth+.21,cream)
-  f.box(0,4.71,0,length+.22,1.64,depth+.22,glass)
-  for(const y of [2.98,3.87,5.48])f.box(0,y,0,length+.44,.163,depth+.44,brown)
+  f.box(0,2.987,0,length+.44,.172,depth+.44,brown)
+  f.box(0,5.56,0,length+.44,.163,depth+.44,brown)
   for(const k of K){
-    const long=placed(f,0,k*2.18,k<0?pi:0,0)
-    for(let i=-2;i<=2;i++)sash(long,2.03*i,1.69,1.22,1.03)
-    long.sign('O X F O R D   S O U T H',0,3.43,.129,5.53,.611,black,cream)
-    const end=placed(f,k*5.76,0,k*pi/2,0)
-    for(const [face,w,n] of [[long,11.46,24],[end,4.39,9]]){
-      for(let i=0;i<=n;i++)face.box(w*(i/n-.5),4.7,.043,i%3?.044:.095,1.65,.131,cream)
-      face.box(0,5.026,.064,w,.081,.131,cream)
-      for(let i=-2;i<=2;i++)face.box(0,3.455+i*.14,.012,w,.036,.055,wood)
-      face.box(0,5.57,.161,w+.365,.175,.368,cream)
+    const long=placed(f,0,k*depth/2,k<0?pi:0,0)
+    const end=placed(f,k*length/2,0,k*pi/2,0)
+    for(const [g,id,w,n] of [[long,k>0?'front':'rear',length,8],[end,k>0?'north':'south',depth,3]]){
+      const low=model.elevation(id,g,{skin:true,base:-2.4,top:3,width:w})
+      if(n===8)for(let i=-2;i<=2;i++)low.opening({id:'locking-'+i,kind:'sash',x:2.03*i,y:1.69,
+        width:1.22,height:1.03,lights:2,rows:4})
+      const upper=model.elevation(id+'-cabin',placed(g,0,.108,0,0),
+        {skin:true,base:3,top:5.48,width:w+.216,wall:boards})
+      const spacing=(w-.06)/n,head=5.4475
+      for(let i=0;i<n;i++){
+        if(id==='north'&&i===2){
+          upper.door({id:'landing',x:1.34,sill:3.045,width:1.056,height:2.012,
+            kind:'boarded',paint:brown,fanlight:'square',fanHeight:head-3.045-2.012})
+          continue
+        }
+        upper.opening({id:'light-'+i,kind:'fixed',x:(i-(n-1)/2)*spacing,y:head-1.543/2,
+          width:spacing-.077,height:1.543,lights:3,rows:2,trim:boards})
+      }
+      for(let i=-2;i<=2;i++)upper.moulding({y:3.455+i*.14,mitres:[1,1],colour:wood,
+        profile:[[0,-.025],[.042,-.025],[.044,.013],[0,.021]]})
+      upper.moulding({y:3.837,mitres:[1,1],colour:brown,
+        profile:[[0,-.065],[.11,-.065],[.11,.025],[.025,.065],[0,.065]]})
+      upper.box(0,5.57,.161,w+.536,.175,.368,cream)
+      if(n===8)upper.sign('O X F O R D   S O U T H',0,3.43,.129,5.53,.611,black,cream)
     }
     f.box(0,6.18,k*1.27,11.97,.161,2.86,roof,0,0,k*.471)
     f.gable(k*5.68,5.55,0,.187,1.29,4.57,brown)
@@ -518,22 +488,20 @@ function southCabin(s){
   f.box(-4.28,6.37,-.72,.77,2.89,.82,red)
   f.box(-4.28,7.79,-.72,.96,.21,1,stone)
   f.cyl(-4.28,8.17,-.72,.135,.19,.72,red)
-  const stair=placed(f,5.77,0,pi/2,0)
-  stair.box(.82,4.026,.107,1.07,2.32,.23,brown)
-  sash(stair,.82,4.52,.636,.78)
-  stair.box(.82,2.97,.661,1.31,.189,1.49,wood)
+  const stair=placed(f,5.77,-1.34,pi/2,0)
+  stair.box(0,2.97,.661,1.31,.189,1.49,wood)
   for(const k of K){
-    const x=.82+k*.605
+    const x=k*.605
     stair.box(x,1.39,1.22,.121,3.36,.121,brown)
     stair.box(x,3.53,1.22,.078,1.18,.078,cream)
     stair.box(x,3.971,.71,.083,.078,1.39,cream)
     for(const y of [2.85,3.97])stair.beam(x,y,1.36,x,y-3.04,5.66,.107,y<3?brown:cream)
   }
   for(let i=0;i<16;i++){
-    stair.box(.82,2.84-.191*i,1.56+.268*i,1.27,.087,.286,wood)
-    if(i%2===1)for(const k of K)stair.box(.82+k*.605,3.36-.191*i,1.56+.268*i,.067,1.13,.067,cream)
+    stair.box(0,2.84-.191*i,1.56+.268*i,1.27,.087,.286,wood)
+    if(i%2===1)for(const k of K)stair.box(k*.605,3.36-.191*i,1.56+.268*i,.067,1.13,.067,cream)
   }
-  stair.block(.82,2.81,1.31,5.69)
+  stair.block(0,2.81,1.31,5.69)
   const signal=placed(s.level(-506.9,275),-506.9,275,angle,0)
   signal.box(0,4.697,0,.248,9.83,.236,cream)
   signal.block(0,0,.25,.25)
@@ -542,44 +510,6 @@ function southCabin(s){
   // The semaphore arm and lamp are operated by rail/signals.
   for(const k of K)signal.box(k*.23,4.64,.37,.048,9.3,.051,iron)
   for(let i=0;i<27;i++)signal.box(0,i*.331+.34,.37,.481,.041,.046,iron)
-}
-
-// The planted triangles on either side of the station throat, and the
-// office against the east bank of the cut, as drawn on the 25-inch OS.
-function stationBanks(s){
-  for(const [x,z,h] of [[-561,211,10],[-565,219,8],[-556,229,9],[-545,235,9],[-564,232,10],
-    [-505,222,9],[-500,232,10],[-490,230,9],[-484,234,7],[-509,233,8]])tree(s,x,z,h,1897)
-  const east=placed(s.level(-512.67,235),-512.67,235,.175,0)
-  masonry(east,0,.94,0,8.24,6.05,7.6,red,0,'brick')
-  east.block(0,0,8.24,7.6)
-  shedRoof(east,8.34,7.73,3.97,2.41)
-  for(const k of K){
-    const side=placed(east,k*4.12,0,k*pi/2,0)
-    for(const j of K)sash(side,j*1.83,2.1,1.58,1.81)
-    const front=placed(east,0,k*3.8,k>0?0:pi,0)
-    front.box(0,1.26,.087,1.34,2.76,.217,brown)
-    front.box(0,2.11,.217,.96,.76,.063,glass)
-    front.box(0,2.76,.15,1.69,.18,.416,stone)
-    for(const j of K)sash(front,2.49*j,1.96,1.28,1.78)
-  }
-  east.box(2.8,6.49,0,.89,2.71,.74,red)
-  east.box(2.8,7.68,0,1.061,.233,.917,stone)
-  for(const k of K)east.cyl(2.8+k*.204,8.13,0,.14,.182,.71,red)
-  const west=placed(s.level(-553.26,219.3),-553.26,219.3,angle-pi/2,0)
-  masonry(west,0,1.69,0,23.14,5.35,5.31,'#a08561',0,'brick')
-  west.block(0,0,23.14,5.31)
-  shedRoof(west,23.14,5.31,4.34,1.92)
-  for(const k of K){
-    const wing=placed(west,0,k*2.65,k<0?pi:0,0)
-    for(let i=-3;i<=3;i++){
-      if(i)sash(wing,i*3.15,2.12,1.53,1.97)
-      else wing.box(0,1.52,.063,1.56,3.18,.218,brown)
-    }
-    const end=placed(west,k*11.57,0,k*pi/2,0)
-    sash(end,0,2.15,2.13,1.82)
-    west.box(k*8,6.52,0,1.08,2.53,.86,red)
-    west.box(k*8,7.74,0,1.25,.22,1.07,stone)
-  }
 }
 
 function sheepwashBridge(p,v,d){
@@ -624,34 +554,6 @@ function osneyBridge(s){
 }
 
 function engineYard(s){
-  // Long shed on the west bank of the main line, shortened southern
-  // bays, water column, turntable and the radial stabling roads.
-  const house=placed(s.level(-623,-132),-623,-132,.206,0)
-  for(let i=-1;i<=1;i++){
-    const L=i===0?75:i<0?43:54
-    const f=placed(house,i*8.04,-24+L/2,pi/2,0)
-    shedRoof(f,L,8.04,5.66,2.3)
-    f.box(0,7.78,0,L-2.48,.81,1.48,wood)
-    f.box(0,8.31,0,L-1.92,.29,1.92,roof)
-    for(let j=0;j<L-4;j+=4.78){
-      const x=j-L/2+2.39
-      f.box(x,5.53,0,.16,.24,8.25,iron)
-      for(const k of K)f.box(x,2.69,k*3.93,.38,6.18,.41,red)
-    }
-    for(const k of K){
-      if(k===i){
-        masonry(f,0,2.3,k*4,L,6.71,.34,red,0,'brick')
-        for(let j=0;j<L-4;j+=4.78){
-          const side=placed(f,j-L/2+2.39,k*4,k>0?0:pi,0)
-          sash(side,0,3.21,2.34,2.99)
-        }
-      }
-      f.box(-L/2,2.49,k*3.04,.43,6.38,1.93,red)
-    }
-    f.box(-L/2,5.19,0,.23,1.02,4.44,cream)
-    f.box(L/2,2.17,0,.34,6.98,8.01,red)
-    f.block(0,0,L,8.02)
-  }
   const pivot=placed(s.level(-725,-262),-725,-262,.37,0)
   pivot.cyl(0,.02,0,10.12,10.3,.26,red,44)
   pivot.cyl(0,.154,0,9.73,9.73,.058,iron,44)
@@ -687,14 +589,12 @@ function pens(f,n){
   for(const k of K)f.box(0,.78,k*3.14,w,.14,.29,stone)
 }
 function southernSidings(s){
-  pens(placed(s.level(-463,145),-463,145,-1.09,0),6)
-  pens(placed(s.level(-448,428),-448,428,-1.31,0),7)
-  office(placed(s.level(-437,411),-437,411,1.68,0),8.25,4.36,4.54,3)
-  office(placed(s.level(-449,273),-449,273,1.56,0),9.8,4.51,4.47,3)
-  const dock=placed(s.level(-457,321),-457,321,1.595,0)
-  dock.box(0,.279,0,69,1.22,4.08,stone)
-  dock.block(0,0,69,4.08)
-  for(const k of K)dock.box(0,.91,k*1.94,69,.151,.31,wood)
+  pens(placed(s.level(-476.24,159.17),-476.24,159.17,-1.047,0),4)
+  pens(placed(s.level(-450,426),-450,426,-1.465,0),7)
+  const dock=placed(s.level(-457,321),-457.33,321,1.576,0)
+  dock.box(0,.279,0,69,1.22,3.61,stone)
+  dock.block(0,0,69,3.61)
+  for(const k of K)dock.box(0,.91,k*1.71,69,.151,.31,wood)
   for(const [x,z,n] of [[-21,0,4],[-6,-.34,3],[18,.11,5]]){
     for(let i=0;i<n;i++)for(let j=0;j<2;j++){
       const a=x+i*1.43,b=z+j*1.25-.6
@@ -705,7 +605,6 @@ function southernSidings(s){
       }
     }
   }
-  for(let i=0;i<4;i++)wagon(placed(s.level(-453,336),-453,325+i*6.81,pi/2,0),i+1)
   // A pair of hand cranes on the open transfer bank.
   for(const x of [-28,9]){
     dock.cyl(x,2.34,0,.21,.38,3.18,iron,12)
@@ -716,23 +615,24 @@ function southernSidings(s){
     dock.box(x,4.92,4.61,.043,2.17,.043,iron)
     dock.ball(x,3.81,4.61,.12,.18,.12,iron)
   }
-  for(const x of [-493,-487,-480]){
-    const p=placed(s.level(x+6,311),x+6,311,pi/2-.16,0)
-    for(let i=0;i<4;i++)wagon(placed(p,(i-1.5)*6.9,0,0,0),i)
-  }
   osneyBridge(s)
 }
-export function* railStation(s){
+export function gwrStation(s){
   const frame=s.level(centre(140),140)
   const p=placed(frame,centre(0),0,angle,0)
   station(p)
+  gwrPassenger(s,frame,p)
+  approach(s,p)
+  yardBuildings(s,p)
+  botleyBridge(frame)
+  southCabin(s)
+  return {frame,p}
+}
+export function* railStation(s){
+  const {frame,p}=gwrStation(s)
   yield
   passengers(p)
   sheepwashBridge(p,-83/along,24.6)
-  botleyBridge(frame)
-  yield
-  southCabin(s)
-  stationBanks(s)
   yield
   locomotive(placed(p,1.85,62,pi/2,0))
   for(let j=0;j<7;j++)wagon(placed(p,1.85,74.87+j*6.89,pi/2,0),j)
@@ -766,7 +666,7 @@ function passengers(p){
     f.box(0,y+.534,0,.271,.041,.044,black)
     f.box(-.143,y+.231,.269,.136,.081,.014,cream,0,-.16)
   }
-  for(const [u,v,a] of [[14.3,79,.12],[-11.8,116,-.15],[11.63,150,.03]]){
+  for(const [u,v,a] of [[14.3,79,.12],[-11.8,116,-.15],[13.46,150,.03]]){
     const cart=placed(p,u,v,a,.77)
     for(const k of K){
       for(const j of K)cart.cyl(j*.495,.227,k*.68,.216,.216,.097,iron,11,pi/2)
@@ -779,9 +679,9 @@ function passengers(p){
     trunk(placed(cart,-.04,.04,.08,0),.996,1)
   }
   let i=0
-  for(const [u,v,a] of [[12,70,-1.48],[11.45,71.3,-2.78],[10.43,81,-1.79],
+  for(const [u,v,a] of [[12,70,-1.48],[11.45,71.3,-2.78],[11.8,81,-1.79],
     [12.68,106,-1.24],[13.36,108,-2.63],[9.88,119,-1.34],[12,140,-1.23],
-    [10.35,152,-.74],[-10.48,51,1.63],[-11.23,92,1.48],[-13.4,111,1.25],
+    [13.49,152,-.74],[-12.14,51,1.63],[-11.23,92,1.48],[-13.4,111,1.25],
     [-10.25,130,1.78],[-10,131.21,2.52],[-11.9,181,1.46]]){
     const f=placed(p,u,v,a,.77)
     const dress=i%3===1,coat=['#454340','#6a4850','#485053','#2e3841','#526057'][i%5]
@@ -917,11 +817,18 @@ function sidings(fixed,platform,trackway){
     const {x,slope}=formation(b)
     return [x+k*5.55*Math.hypot(1,slope),b]
   }
-  function yard(points,stop=true){
+  function yard(points,stop=true,stock){
     const path=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
     const coords=path.getSpacedPoints(Math.ceil(path.getLength()/3)).map(({x,z})=>
       [x,z,surveyPoint(...world(x,z))[2]])
     trackway(coords,true)
+    // Measure back along the actual goods road from its buffer.
+    // Every wagon follows its own tangent, including at the dock.
+    if(stock)for(let i=0;i<4;i++){
+      const t=1-(stock+6.87*i)/path.getLength()
+      const {x,z}=path.getPointAt(t),v=path.getTangentAt(t)
+      wagon(placed(fixed,x,z,Math.atan2(v.x,v.z)-pi/2,surveyPoint(...world(x,z))[2]),i)
+    }
     const [x,z,h]=coords[0],[a,b]=coords[1]
     const toe=placed(fixed,x,z,Math.atan2(a-x,b-z),h)
     for(const k of K){
@@ -949,11 +856,11 @@ function sidings(fixed,platform,trackway){
   // Oxford engine yard. The running line lies east of the turntable,
   // carriage roads and long shed. Keep the radial roads clear of it.
   yard([lead(-742,-1),[-713,-690],[-711,-634],[-700,-515],[-686,-435],
-    [-678,-380],[-663,-323],[-647,-269],[-630,-204],[-619,-156]],false)
+    [-678,-380],[-663,-323],[-647,-269],[-630,-204],[-619,-156],engineRoad(0)],false)
   for(let i=1;i<=4;i++){
     const d=i*4
     yard([[-700,-515],[-686-d*.54,-435],[-678-d,-380],[-663-d,-323],
-      [-647-d,-269],[-630-d,-204],[-619-d,-156]],false)
+      [-647-d,-269],[-630-d,-204],[-619-d,-156],engineRoad(i)],false)
   }
   for(let i=0;i<4;i++){
     yard([[-711,-634],[-708-i*4.2,-580],[-704-i*4.2,-478],[-699-i*4.2,-397]])
@@ -963,11 +870,13 @@ function sidings(fixed,platform,trackway){
   // Becket Street goods roads and the transfer dock.
   yard([lead(444,-1),[-503,393],[-516,365],[-530,282]])
   yard([[-503,393],[-511,365],[-525,282]])
-  yard([lead(466,1),[-469,440],[-478,393],[-482,342],[-493,274]])
-  for(const x of [-487,-480])yard([[-469,440],[x+14,393],[x+11,342],[x,274]])
-  yard([lead(422,1),[-463,405],[-461,351],[-460,282]])
-  yard([[-469,440],[-457,413],[-453,366],[-453,282]])
-  yard([[-457,413],[-445,370],[-447,323],[-448,283]])
+  yard([lead(466,1),[-469,440],[-478,393],[-482,342],[-493,274]],true,27)
+  for(const x of [-487,-480])yard([[-469,440],[x+14,393],[x+11,342],[x,274]],true,27)
+  // The three short sidings flank the transfer dock and the
+  // weighbridge. Leave a cart width clear between the buffer beams.
+  yard([lead(422,1),[-463,405],[-461,351],[-461.15,282]])
+  yard([[-469,440],[-457,413],[-453,366],[-453.63,322],[-454.15,282]],true,43)
+  yard([[-457,413],[-445,370],[-447,323],[-447.72,283]])
 }
 
 function approaches(s,platform){

@@ -285,6 +285,8 @@ GROUPS = [
     (r"^canal-wharf/", builders("districts/west/canalWharf", "wharf")),
     (r"^tidmarsh/", entries("districts/west", "tidmarsh")),
     (r"^hythe/", entries("districts/west", "hythe")),
+    (r"^gwr-station/", builders("districts/west/railStation", "gwrStation")),
+    (r"^rewley/", entries("districts/west", "rewley")),
     (r"^lion-brewery/", entries("districts/west", "lion")),
     (r"^paradise/", entries("districts/west", "paradise")),
     (r"^paradise-square/", entries("districts/west", "paradiseSquare")),
