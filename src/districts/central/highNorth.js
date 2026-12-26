@@ -1,3 +1,4 @@
+import {lane} from '../../colleges/stEdmundLane.js'
 import {allSoulsEast,gardenBoundary} from '../../colleges/allSoulsEast.js'
 import {stPeter} from '../../colleges/stPeterEast.js'
 import {layFlag} from '../../survey/streetProfile.js'
@@ -132,60 +133,12 @@ function eastGardens(ground){
 }
 
 export function stEdmund(ground){
-  // Hall range and the small pedimented gate with the oriel on its right,
-  // as in the early Queen’s Lane drawing reproduced by the Victorian Web.
-  const s=line(843.98,180.14,836.04,211.98),d=7.73,g=16.38
-  passage(s,g,d,10.35,1.07,2.51,.58)
-  pitched(s,d,10.35,3.23,ash)
-  for(const y of [.57,6.16,10.24])s.box(s.w/2,y,.04,s.w,.16,.37,stone)
-  for(const x of [1.91,5.55,9.56,13.38,18.66,21.42,25.46,29.99]){
-    sash(s,x,8.21,0,1.82,1.76,3)
-    if(x<10)sash(s,x,3.74,0,1.67,3.94,3,stone)
-    else{
-      if(x!==21.42)sash(s,x,4.49,0,1.76,1.74,3,stone)
-      sash(s,x,1.96,0,1.21,1.34,2)
-    }
-  }
-  for(let i=0;i<7;i++){
-    const x=s.w*(i+.5)/7
-    gable(s,x,10.26,.07,2.72,2.54,ash)
-    sash(s,x,11.01,.28,1.43,1.21,3)
-    if(i%2===0)stack(s,x,4.4,13.41,old)
-  }
-  s.gable(g,3.69,.07,.57,1.29,3.61,ash,pi/2)
-  for(const k of both){
-    s.beam(g+1.87*k,3.69,.36,g,5.11,.36,.16,trim)
-    s.box(g+1.37*k,1.74,.15,.36,3.81,.39,stone)
-    s.box(g+1.37*k,2.42,.2,.57,.21,.55,trim)
-  }
-  s.box(g,3.52,.21,3.39,.27,.39,trim)
-  s.ball(g,4.15,.43,.27,.39,.17,red)
-  s.box(g,4.21,.62,.49,.081,.063,gilt)
-  s.box(g,4.15,.62,.081,.46,.063,gilt)
-  const origin=placed(s,s.w/2,0,0,0)
-  const hall=building(origin,{id:'st-edmund-hall/queens-lane',width:s.w,depth:d,eaves:10.35,
-    base:-.96,wall:material('ashlar',ash),period:1914,
-    source:'Queen’s Lane drawing, Victorian Web. HE CC51/00325, May 1915 (catalogue caption).',
-    inferred:'Oriel divisions, support profile, position and projection.'})
-  hall.elevation('front',origin).bay({id:'oriel',x:21.03-s.w/2,y:4.86,width:2.74,height:2.17,
-    projection:.93,joinery:'square',lights:4,rows:5,returnLights:1,surround:stone,trim,brackets:true})
-  const north=range(848.76,186.69,883.42,187.72,6.93,7.13,3.22,9,2)
-  for(let i=0;i<6;i++){
-    const x=(i+.5)*north.w/6
-    gable(north,x,7.04,0,2.86,2.13,ash)
-    sash(north,x,7.9,.2,1.31,1.21)
-  }
-  range(881.23,207.51,843.29,200.74,5.94,7.62,2.51,9)
-  const chapel=range(883.27,187.79,880.99,207.45,5.67,8.52,2.03,5,2)
-  range(888.23,199.28,898.93,201.12,7.57,7.93,2.67,3,1)
-  for(const k of both)chapel.cyl(6.72+1.31*k,1.97,.39,.23,.27,4.18,stone,10)
-  chapel.gable(6.72,4.01,.36,.98,1.22,3.85,stone,pi/2)
-  yard(ground,864.46,195.46,.09,36.45,16.56)
+  lane(ground)
   // Vicarage garden wall, before the 1960s and 1970s college additions.
   wall(829.33,117.71,868.87,116.93,2.15)
   wall(868.87,116.93,889.35,122.37,2.15)
   wall(889.35,122.37,879.97,180.78,2.27)
-  wall(895.5,195.61,933.84,200.16,2.41)
+  wall(899.89,193.61,933.84,200.16,2.41)
   stPeter(ground)
 }
 function eastHigh(){
