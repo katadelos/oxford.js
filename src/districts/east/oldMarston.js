@@ -1,11 +1,14 @@
-import {framedSash} from '../../core/sash.js'
-import {placed} from '../../core/placement.js'
+import {oldLanesAndYards,wall,gate} from './oldMarstonLanes.js'
+import {range,entry,light,eavesLights,cottage,barn,wagonBay,taproom} from './oldMarstonRanges.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {planting} from './marstonFieldsGrowth.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
 import {masonry} from '../../architecture/materials.js'
-import {tile,lime,ash,iron,gold,range,dormer,board,stone,dress,slate,oak,brick,sides,pi,plot,pitch,window,door,stack,house} from './marstonFabric.js'
+import {tile,lime,ash,gold,board,stone,dress,slate,oak,brick,sides,pi,plot,pitch,stack} from './marstonFabric.js'
 
-// Old Marston, c.1911–14. NLS OS 25-inch SP 525–529 086–090, beyond
+// Old Marston, 1913. NLS OS 25-inch SP 525–529 086–090, beyond
 // the 1876 town plans. Register each range at its own bearing. Historic
 // England list entries give the surviving fabric. Lost yard buildings,
 // rear elevations, signs and planting are interpretations. Page references
@@ -29,7 +32,7 @@ function arch(f,x,y,z,w){
   }
 }
 function sash(f,x,y,z,w=1.23,h=1.45){
-  framedSash(f.box,x,y,z,w,h,'#334142',dress,dress,3,4)
+  light(f.front,x,y,w,h,3,dress,'sash')
   f.box(x,y+h/2+.092,z+.024,w+.241,.14,.17,oak)
 }
 
@@ -38,32 +41,34 @@ function sash(f,x,y,z,w=1.23,h=1.45){
 // Earth and EA section, SP 52703 08728: low transverse ridge about
 // 6.4 m. Retain the courtyard and older gable returns (appraisal p.18).
 function inns(s){
-  const shoes=range(s,1697.15,-2218.83,15.96,4.98,.298,4.58,2.04,lime)
+  const shoes=range(s,'three-horseshoes',1697.15,-2218.83,15.96,4.98,.298,4.58,2.04,lime,tile,{room:true})
   for(const x of [-6.02,-.42,5.48]){
-    if(x>0)window(shoes,x,1.32,2.49,2.12,1.5,1,6)
-    else window(shoes,x,1.37,2.49,1.54,1.29,1,3)
-    window(shoes,x,3.56,2.49,1.28,1.21,1)
-    window(shoes,x,1.34,-2.49,1.41,1.28,-1,3)
+    if(x>0)light(shoes.front,x,1.32,2.12,1.5,6)
+    else light(shoes.front,x,1.37,1.54,1.29,3)
+    light(shoes.front,x,3.56,1.28,1.21)
+    light(shoes.rear,-x,1.34,1.41,1.28,3)
   }
   for(const k of sides){
     stack(shoes,k*7.42,6.57)
-    door(shoes,k*3.06,2.49,2.06,green)
+    entry(shoes.front,k*3.06,2.06,green)
   }
-  const end=placed(shoes,-7.98,0,-pi/2,0)
-  window(end,0,3.79,0,1.16,1.11,1)
+  taproom(shoes,.28,5.02,-1)
+  const end=shoes.ends[-1]
+  light(end,0,3.79,1.16,1.11)
   end.sign('THREE HORSESHOES',0,2.54,.093,4.58,.54,green,gold)
   board(shoes,-7.16,2.5,3.98,'THREE HORSESHOES',green)
 
-  const hart=range(s,1716.43,-2210.83,20.63,5.56,-1.345,5.11,2.58)
+  const hart=range(s,'white-hart',1716.43,-2210.83,20.63,5.56,-1.345,5.11,2.58,stone,tile,{room:true,joined:true})
   for(const x of [-8.35,-4.14,.39,4.25,8.34]){
-    if(x===.39)door(hart,x,2.78,2.21,'#632e26')
-    else window(hart,x,1.44,2.78,1.63,1.29,1,3)
-    window(hart,x,3.96,2.78,1.42,1.16,1,3)
-    window(hart,x,1.62,-2.78,1.25,1.26,-1)
+    if(x===.39)entry(hart.front,x,2.21,'#632e26')
+    else light(hart.front,x,1.44,1.63,1.29,3)
+    light(hart.front,x,3.96,1.42,1.16,3)
+    light(hart.rear,-x,1.62,1.25,1.26)
     hart.box(x,2.22,2.83,2.02,.168,.184,oak)
   }
   for(const x of [-9.53,-2.44,9.37])stack(hart,x,7.51)
-  for(const x of [-6.64,5.92])dormer(hart,x,2.16,5.18,1.79,stone)
+  taproom(hart,-2.74,5.28,1)
+  eavesLights(hart,[[-6.64,1.79],[5.92,1.79]])
   hart.sign('THE WHITE HART',.39,2.91,2.958,5.78,.62,'#62291f',dress)
   board(hart,9.44,2.8,4.26,'WHITE HART','#632e26')
   path([[1688,-2207],[1692,-2211],[1702,-2212],[1713,-2211]],2.17)
@@ -73,20 +78,21 @@ function inns(s){
 
   // 39 Church Lane, appraisal pp.18,43. Plastered front, hooded
   // entrance and lower service wing. Omit the later boxed porch.
-  const arms=range(s,1738.5,-2418.49,11.39,7.51,.212,5.22,2.83,lime,slate)
+  const arms=range(s,'bricklayers-arms',1738.5,-2418.49,11.39,7.51,.212,5.22,2.83,lime,slate,{room:true})
   for(const k of sides){
-    window(arms,k*3.57,1.52,3.76,1.85,1.53,1,3,oak)
-    window(arms,k*3.57,4.01,3.76,1.29,1.36,1,2,oak)
+    light(arms.front,k*3.57,1.52,1.85,1.53,3,oak)
+    light(arms.front,k*3.57,4.01,1.29,1.36,2,oak)
     stack(arms,k*5.14,7.91)
     arms.box(k*.91,1.21,4.63,.14,2.6,.16,oak)
     arms.box(k*.62,2.92,4.39,1.62,.147,1.89,slate,0,-k*.65)
   }
-  door(arms,0,3.76,2.27,oak)
+  entry(arms.front,0,2.27,oak)
   arms.gable(0,2.41,4.38,1.54,.956,2.44,lime,pi/2)
   arms.sign('BRICKLAYERS ARMS',0,4.23,3.89,4.82,.582,green,gold)
   board(arms,-5.08,3.77,3.98,'BRICKLAYERS ARMS',green)
-  const west=placed(arms,-5.7,0,-pi/2,0)
-  for(const k of sides)for(const y of [1.54,4.04])window(west,k*1.94,y,.03,1.27,1.22,1)
+  taproom(arms,1.07,-2.77,1)
+  const west=arms.ends[-1]
+  for(const k of sides)for(const y of [1.54,4.04])light(west,k*1.94,y,1.27,1.22)
 }
 
 // HE 1047566. Omit the oriel dormers absent from the early views.
@@ -94,23 +100,22 @@ function inns(s){
 // H. Taunt’s 1885 view reproduced on p.41 shows the thatched cottage
 // by the pond, with long stone walls and the roofs in the distance.
 function millLane(s){
-  const c=range(s,1596.71,-2416.23,14.36,7,.034,5.46,3.31)
-  c.box(0,.31,0,14.79,.66,7.32,ash)
+  const c=range(s,'cromwell',1596.71,-2416.23,14.36,7,.034,5.46,3.31)
+  c.front.course({y:.275,height:.57,depth:.135,material:ash})
   for(const k of sides){
     for(const y of [1.52,4.21]){
-      window(c,k*3.81,y,3.54,1.91,1.58,1,3,oak)
-      window(c,k*3.68,y,-3.52,1.74,1.44,-1,3)
-      for(let j=-3;j<=3;j++)c.box(k*3.81+j*.212,y,3.701,.022,1.57,.022,iron)
+      light(c.front,k*3.81,y,1.91,1.58,3,oak)
+      light(c.rear,-k*3.68,y,1.74,1.44,3)
       c.box(k*3.81,y+.94,3.58,2.31,.172,.21,oak)
     }
     stack(c,k*6.51,8.68)
     c.beam(k*1.16,2.51,3.76,0,3.15,3.76,.201,dress)
     c.box(k*.83,1.2,3.66,.21,2.53,.284,dress)
   }
-  door(c,0,3.51,2.39,oak)
+  entry(c.front,0,2.39,oak)
   c.gable(0,2.46,3.61,.19,.61,1.86,dress,pi/2)
-  const manor=range(s,1613.59,-2418.72,13.67,10.08,.108,6.35,3.08,ash,slate)
-  door(manor,0,5.05,2.57,green)
+  const manor=range(s,'manor',1613.59,-2418.72,13.67,10.08,.108,6.35,3.08,ash,slate)
+  entry(manor.front,0,2.57,green)
   for(let i=-2;i<=2;i++){
     if(i)sash(manor,i*2.64,1.81,5.04,1.41,1.78)
     sash(manor,i*2.64,4.96,5.04,1.28,1.59)
@@ -121,86 +126,138 @@ function millLane(s){
   }
   manor.box(0,2.94,5.51,2.95,.253,1.24,dress)
 
-  // Alan Court, HE 1047609. Its projecting bay and the present
-  // ground-floor mullions follow a 1930s refit (p.40). Keep the
-  // earlier casements, gate and stone chimneys.
-  const alan=range(s,1638.03,-2419.72,24.47,7.14,.326,4.92,3.15,stone,'#817867')
-  for(const x of [-9.14,-3.35,2.92,8.91]){
-    for(const y of [1.49,3.83])window(alan,x,y,3.57,1.89,1.26,1,3,oak)
-    window(alan,x,1.51,-3.57,1.49,1.31,-1,3)
+  // Home Farm (Alan Court), HE 1047609. Three surviving leaded
+  // casements over the farm front and a barn attached on the right.
+  // Omit the bay and mullions associated with the 1930s work (p.40).
+  // The present arch and ironwork are undated. Infer a timber-headed
+  // cart opening in the earlier outbuilding within the same OS block.
+  const site=plot(s,1638.03,-2419.72,.326)
+  const alan=range(s,'alan-court',...site.point(-3.15,0),18.17,7.14,.326,4.92,3.15,stone,'#817867')
+  for(const x of [-5.99,-.2,6.07]){
+    for(const y of [1.49,3.83]){
+      light(alan.front,x,y,1.89,1.26,3,oak)
+      alan.front.box(x,y+.697,.031,2.27,.146,.162,oak)
+    }
+    light(alan.rear,-x,1.51,1.49,1.31,3)
   }
-  door(alan,-.07,3.57,2.28,oak)
-  for(const x of [-10.95,-5.9,5.73,11.38]){
+  entry(alan.front,3.08,2.28,oak)
+  for(const x of [-7.8,-2.75,8.3]){
     alan.box(x,7.18,0,1.12,4.67,1.29,stone)
     for(const y of [9.18,9.54])alan.box(x,y,0,1.37,.167,1.49,dress)
   }
+  const cart=range(s,'home-farm-cartway',...site.point(9.085,0),6.3,6.58,.326,3.74,2.67,stone,'#88765e',{room:'barn'})
+  for(const p of [cart.front,cart.rear])wagonBay(p,0,3.64,3.74,true)
+  for(const k of sides){
+    cart.box(k*1.09,3.55,0,.238,.24,6.24,oak)
+    cart.box(0,4.94,k*1.61,5.98,.184,.164,oak)
+    cart.beam(0,3.69,k*2.96,0,6.19,0,.188,oak)
+  }
+  cart.box(0,3.61,0,.167,.243,6.12,oak)
+  path([cart.point(0,13.8),cart.point(0,8.2),cart.point(0,-8.4)],3.06,gravel)
+  // Kelly 1914 records the blocked north entry. Keep infill recessed
+  // between its squared jambs, distinguishable from a working door.
+  const north=c.rear
+  north.box(0,1.164,.017,1.31,2.328,.058,'#b59f7d')
+  for(const k of sides)north.box(k*.733,1.17,.038,.172,2.34,.133,dress)
+  north.box(0,2.42,.052,1.732,.197,.225,dress)
   path([[1597,-2407],[1597,-2413]],1.61)
   path([[1639,-2410],[1639,-2417]],1.82)
   tree(s,1585,-2415,15.72,2)
 }
 
-// Cross Farmhouse, HE 1047571 and p.15. Four casements and a blind
-// end bay towards the former barn. Later dormer dates are uncertain.
+// POX0013394 and POX0589146 looking north. The door falls between
+// the wide casement and two dwindling pairs. Three flush dormers, a
+// low barn at the south and a blank return towards the Cross. HE
+// 1047571. The parish history dates the barn loss to 1964.
+// Through lobby inferred from the long-house account in 1900s in Marston.
 function crossFarm(s){
-  const f=range(s,1645.46,-2303.61,21.86,6.92,1.8,3.32,3.49,lime)
-  for(const x of [-6.32,-2.27,4.29,8.56]){
-    window(f,x,1.41,3.46,1.71,1.42,1,x===-6.32?4:3)
-    f.box(x,2.23,3.48,2.06,.182,.23,oak)
-    dormer(f,x,2.98,3.08,2.24,lime)
-    window(f,x,1.43,-3.46,1.36,1.42,-1,3)
+  const f=range(s,'cross-farm',1645.46,-2303.61,21.86,6.92,1.8,3.32,3.49,lime,'#80543a',
+    {joined:true,room:true})
+  const bays=[[-6.32,1.42,3],[-2.27,1.67,4],[4.29,1.31,3],[8.56,1.09,2]]
+  for(const [x,w,n] of bays){
+    light(f.front,x,1.47,w,1.17,n)
+    light(f.rear,-x,1.43,1.36,1.29,3)
   }
-  door(f,1,3.46,2.17,green)
-  for(let i=-4;i<=4;i++)f.box(1+i*.103,1.03,3.65,.018,2.06,.026,oak)
-  const end=placed(f,10.94,0,pi/2,0)
-  for(const k of sides)window(end,k*1.33,3.98,0,.78,.93,1,2,oak)
-  for(const x of [-4.32,2.83])stack(f,x,6.92)
+  eavesLights(f,[[-2.27,1.87,3,1.17,.99],[4.29,1.64,3,1.14,.91],[8.56,1.37,2,1.09,.81]])
+  entry(f.front,1,2.14,'#615444',.99)
+  entry(f.rear,-1,2.05,oak,1.11)
+  for(const k of sides){
+    const post=1+k*1.1
+    for(const j of sides){
+      f.box(post,1.36,j*1.831,.16,2.72,2.502,'#d7c7aa')
+      f.obstacle(post,j*1.831,.16,2.502)
+      f.box(post,1.04,j*.609,.226,2.08,.115,oak)
+    }
+    f.box(post,2.36,0,.158,.72,1.16,'#d7c7aa')
+    f.box(post,2.076,0,.202,.153,1.38,oak)
+    const hearth=k<0?-4.32:2.83
+    f.box(hearth,1.357,-2.26,1.93,2.714,1.64,stone)
+    f.box(hearth,.721,-1.41,1.25,1.363,.074,'#291f19')
+    f.box(hearth,1.462,-1.368,1.76,.191,.17,oak)
+    f.box(hearth,.081,-1.167,1.53,.111,.59,'#766654')
+    f.obstacle(hearth,-2.19,1.93,1.78)
+    f.box(.94+k*1.11,2.31,0,.24,.23,6.15,oak)
+  }
+  for(const x of [-4.32,2.83]){
+    f.box(x,6.71,0,.96,3.46,.84,brick)
+    for(const y of [8.19,8.39])f.box(x,y,0,1.08,.107,.98,'#914e35')
+  }
+  path([f.point(1,7.6),f.point(1,3.5)],1.22)
 }
 
 // Church Farmhouse, HE 1047607. Earlier L-plan, segmental heads
 // and brickwork, lighter keyblocks and a lower slated northern unit.
 function churchFarm(s){
-  const f=range(s,1715.24,-2476.18,17.91,5.91,1.701,4.83,2.61)
+  // POX0410253 (1987–89) confirms the unequal north light. Use
+  // only its masonry and aperture, not the glazed replacement door.
+  const f=range(s,'church-farm',1715.24,-2476.18,17.91,5.91,1.701,4.83,2.61)
   for(const x of [-6.52,1.57,6.56]){
-    window(f,x,1.39,2.96,1.62,1.39,1,3)
-    arch(f,x,2.23,3.034,1.98)
+    light(f.front,x,x>6?1.66:1.39,x>6?.82:1.62,x>6?.84:1.39,x>6?1:3)
+    arch(f,x,2.23,3.034,x>6?1.21:1.98)
   }
-  door(f,-2.48,2.96,2.05,green)
+  entry(f.front,-2.48,2.05,green)
   arch(f,-2.48,2.22,3.034,1.52)
   for(const k of sides){
-    window(f,k*6.47,3.79,2.96,1.21,1.2,1)
+    light(f.front,k*6.47,3.79,1.21,1.2)
     stack(f,k*8.36,7.37)
   }
   stack(f,3.69,7.37)
-  const wing=range(s,1709.1,-2461.57,16.81,6.53,.139,4.7,2.61)
+  const wing=range(s,'church-farm-wing',1709.1,-2461.57,16.81,6.53,.139,4.7,2.61)
   for(const x of [-5.74,-2.11,1.33,5.71]){
-    window(wing,x,1.5,3.27,1.36,1.29,1)
-    window(wing,x,3.72,3.27,1.14,1.08,1)
+    light(wing.front,x,1.5,1.36,1.29)
+    light(wing.front,x,3.72,1.14,1.08)
   }
   stack(wing,-7.71,7.84)
-  house(s,1713,-2492.47,14.22,5.12,1.65,4.05,'brick',2)
+  cottage(s,1713,-2492.47,14.22,5.12,1.65,4.05,'brick',2)
 }
 
 // Court Place, HE 1369227. The lower medieval range projects on
 // both sides of the later cross range. Stone mullions and transoms
 // under relieving arches are part of the c.1880 work.
 function courtPlace(s){
-  const f=range(s,1813.47,-2159.43,20.53,8.36,-1.406,5.22,3.6)
-  const wing=range(s,1805.77,-2160.11,7.42,6.35,.143,5.11,3.03)
-  for(const [p,xs,z] of [[f,[-7.54,5.84,8.63],4.19],[placed(wing,-3.71,0,-pi/2,0),[-1.53,1.52],0]]){
+  const f=range(s,'court-place',1813.47,-2159.43,20.53,8.36,-1.406,5.22,3.6,stone,tile,{joined:true})
+  const wing=range(s,'court-place-medieval',...f.point(-.47,7.87),7.42,6.35,f.yaw+pi/2,5.11,3.03,stone,tile,{joined:true})
+  roofPlanes(f,{wings:[
+    {width:20.81,depth:8.59,y:5.17,rise:3.65},
+    {x:-.47,z:5.854,y:5.05+wing.datum-f.datum,width:11.78,depth:6.69,rise:3.09,yaw:pi/2}
+  ],colour:tile,thickness:.115})
+  for(const [p,xs,z] of [[f.front,[-7.54,5.84,8.63],0],[wing.ends[-1],[-1.53,1.52],0]]){
     for(const x of xs){
       for(const y of [1.57,3.99]){
-        window(p,x,y,z,1.76,1.49,1,3)
-        for(const k of sides)p.box(x+k*.291,y,z+.16,.11,1.64,.146,dress)
+        light(p,x,y,1.76,1.49,3,dress,'square')
+        for(const k of sides)p.box(x+k*.951,y,-.013,.141,1.636,.179,dress)
+        p.box(x,y-.792,.024,2.119,.113,.252,dress)
+        p.box(x,y+.797,.025,2.064,.126,.193,dress)
       }
-      p.box(x,1.86,z+.18,1.89,.118,.15,dress)
-      arch(p,x,2.45,z+.16,2.12)
+      p.box(x,1.86,z-.023,1.86,.118,.173,dress)
+      arch(p,x,2.499,z+.042,2.12)
     }
   }
   wing.box(-3.71,.34,0,.24,.24,6.56,ash)
   wing.box(-3.71,2.92,0,.24,.16,6.56,ash)
-  door(f,3.33,4.19,2.27,oak)
+  entry(f.front,3.33,2.27,oak)
   for(const x of [-9.57,-2.26,9.49])stack(f,x,8.67)
-  for(const y of [1.54,4.01])for(const x of [-6.67,0,6.67])window(f,x,y,-4.19,1.32,1.39,-1,2)
+  for(const y of [1.54,4.01])for(const x of [-6.67,0,6.67])light(f.rear,-x,y,1.32,1.39,2)
   stack(wing,-2.88,8.11)
 }
 
@@ -244,7 +301,7 @@ const cottages=[
 export function oldMarston(s){
   for(const row of cottages){
     const [x,z,w,d,yaw,h,kind,n=1]=row
-    const f=house(s,...row)
+    const f=cottage(s,...row)
     if(kind==='brick'){
       // Nos. 10–12 Oxford Road were originally four cottages (p.18).
       // Shallow slate roofs with brick dressings, small garden strips.
@@ -255,16 +312,16 @@ export function oldMarston(s){
         arch(f,a,h-.356,d/2+.078,1.4)
       }
       for(const k of sides){
-        const end=placed(f,k*w/2,0,k*pi/2,0)
-        for(const y of [1.56,h-1.25])window(end,0,y,.027,1.02,1.26,1)
+        const end=f.ends[k]
+        for(const y of [1.56,h-1.25])light(end,0,y,1.02,1.26)
       }
     }
     if(x===1810.13||x===1867.41){
       // Gable lights, porch canopies and brackets on the larger
       // village houses are inferred from surviving local examples.
       for(const k of sides){
-        const end=placed(f,k*w/2,0,k*pi/2,0)
-        for(const j of sides)for(const y of [1.56,h-1.19])window(end,j*d*.244,y,.033,1.34,1.43,1,3)
+        const end=f.ends[k]
+        for(const j of sides)for(const y of [1.56,h-1.19])light(end,j*d*.244,y,1.34,1.43,3)
       }
       const bays=Math.round(w/3.1),entry=w*((Math.floor(bays/2)+.5)/bays-.5)
       f.box(entry,2.76,d/2+.68,2.74,.197,1.76,slate,0,0,.32)
@@ -283,6 +340,7 @@ export function oldMarston(s){
   laneCottage(s)
   farmBuildings(s)
   villageGardens(s)
+  oldLanesAndYards(s)
 }
 
 // 20 Oxford Road, The Orchard. HE 1369229, SP 52690 08678. Keep
@@ -290,35 +348,31 @@ export function oldMarston(s){
 // high boundaries, dense box and tall garden trees, hedge arch at the
 // gate. The size of the rear part and positions of fruit trees are inferred.
 function orchard(s){
-  const f=range(s,1692.94,-2170.98,16.94,7.13,2.138,5.16,2.66,stone,slate)
+  const f=range(s,'orchard',1692.94,-2170.98,16.94,7.13,2.138,5.16,2.66,stone,slate)
   for(const [x,n] of [[-5.81,3],[.33,2],[5.71,3]]){
     for(const y of [1.52,3.99]){
       const count=y<2?x>5?2:3:n,w=count*.602
-      window(f,x,y,3.59,w,1.4,1,count,oak)
+      light(f.front,x,y,w,1.4,count,oak)
       f.box(x,y+.87,3.63,w+.49,.18,.188,oak)
-      for(let i=1;i<3*count;i++)f.box(x+w*(i/(3*count)-.5),y,3.755,.024,1.42,.026,iron)
     }
   }
-  door(f,-2.72,3.61,2.23,green)
+  entry(f.front,-2.72,2.23,green)
   f.box(-2.72,2.46,3.68,1.73,.17,.21,oak)
   for(const x of [-7.91,-1.75])stack(f,x,7.78)
   for(const k of sides){
-    const end=placed(f,k*8.47,0,k*pi/2,0)
-    window(end,0,3.91,.021,1.33,1.41,1,2)
-    window(end,0,1.52,.021,1.41,1.52,1,3)
+    const end=f.ends[k]
+    light(end,0,3.91,1.33,1.41,2)
+    light(end,0,1.52,1.41,1.52,3)
   }
-  const back=placed(f,.91,-5.94,pi,0)
-  back.block(0,0,12.49,4.75)
-  masonry(back,0,1.68,0,12.49,5.92,4.75,brick,0,'brick')
-  pitch(back,12.49,4.75,4.64,2.18,slate,brick)
+  const back=range(s,'orchard-rear',...f.point(.91,-5.94),12.49,4.75,2.138+pi,4.64,2.18,brick,slate)
   for(const x of [-4.52,-.28,4.19])for(const y of [1.52,3.53])sash(back,x,y,2.38,1.17,1.24)
   stack(back,5.71,6.84)
   path([f.point(-2.72,3.75),[1703.32,-2175.88],[1708.97,-2178.66]],1.39)
   const hedge=plot(s,1703.32,-2175.88,2.138)
   for(const k of sides){
-    hedge.box(k*2.79,1.17,0,3.48,2.97,1.08,'#465832')
+    laidHedge(s,[hedge.point(k*1.04,0),hedge.point(k*4.53,0)],2.64,
+      {management:'formal',width:1.08,species:'yew'})
     hedge.ball(k*1.41,2.58,0,.79,.76,.66,'#41532f')
-    hedge.obstacle(k*2.79,0,3.48,1.08)
   }
   hedge.ball(0,3.18,0,1.67,.63,.719,'#45572f')
   for(const [x,z,h] of [[1695,-2187,11],[1707,-2169,9],[1680,-2189,11],
@@ -331,23 +385,23 @@ function orchard(s){
 // (p.41) shows the deep brow of the thatch and the hooded door. The
 // small pond in that view is absent from the later OS and is omitted.
 function laneCottage(s){
-  const f=range(s,1624.41,-2344.79,11.33,6.92,1.757,2.98,3.74,lime,'#95764d')
+  const f=range(s,'pond-cottage',1624.41,-2344.79,11.33,6.92,1.757,2.98,3.74,lime,'#95764d')
   for(const k of sides){
-    window(f,k*3.42,1.42,3.47,1.86,1.2,1,3,oak)
-    window(f,k*3.17,1.44,-3.47,1.4,1.15,-1,2)
+    light(f.front,k*3.42,1.42,1.86,1.2,3,oak)
+    light(f.rear,-k*3.17,1.44,1.4,1.15,2)
     f.box(0,2.98,k*3.54,11.79,.44,.59,'#88704b')
     for(const j of sides)f.beam(k*5.72,2.85,j*3.67,k*5.72,6.78,0,.38,'#947c58')
-    const end=placed(f,k*5.68,0,k*pi/2,0)
-    window(end,0,3.89,.023,1.15,1.09,1,2,oak)
+    const end=f.ends[k]
+    light(end,0,3.89,1.15,1.09,2,oak)
   }
   f.box(0,6.74,0,11.79,.39,.67,'#a08661')
   stack(f,4.77,6.88)
-  door(f,0,3.46,2.04,green)
+  entry(f.front,0,2.04,green)
   f.box(0,2.44,4.02,2.34,.22,1.51,slate,0,0,.32)
   for(const k of sides)f.beam(k*.76,1.66,3.47,k*.76,2.18,4.54,.102,oak)
   path([[1628,-2345],[1636,-2345],[1641,-2345]],1.23)
-  boundary(s,[[1632,-2346.71],[1630,-2354],[1623,-2376]],1.12)
-  boundary(s,[[1632.84,-2343.46],[1634,-2339],[1628,-2336]],1.03)
+  wall(s,[[1632,-2346.71],[1630,-2354],[1623,-2376]],1.12)
+  wall(s,[[1632.84,-2343.46],[1634,-2339],[1628,-2336]],1.03)
   tree(s,1630,-2350,8.77,412)
 }
 
@@ -426,29 +480,34 @@ function farmBuildings(s){
     [1715.15,-2147.77,13.51,5.47,.407,3.62],
     [1742.08,-2150.37,10.65,5.31,2.201,3.56],
     [1765.14,-2142.2,29.96,7.41,.19,4.08],
-    [1786.53,-2161.63,28.84,6.51,1.384,4.13],
     [1789.54,-2181.61,9.82,5.46,1.802,3.67],
     [1821.91,-2171.68,8.71,4.35,.431,3.68]
   ]){
-    const f=plot(s,x,z,yaw)
-    house(s,x,z,w,d,yaw,h,'barn')
-    for(const k of sides){
-      const end=placed(f,k*w/2,0,k*pi/2,0)
-      if(d>5){
-        for(const a of [-1.29,0,1.29])end.box(a,h-.76,.052,.127,.77,.094,iron)
-        end.box(0,h+.49,.07,1.04,.91,.097,oak)
-        end.box(0,h+.94,.08,1.27,.14,.19,dress)
-        for(const j of sides)end.box(0,h+.48+j*.27,.144,.98,.082,.058,iron)
-      }
-      if(w>9.9){
-        window(f,k*w*.36,h*.6,d/2,1.07,.93,1,2,oak)
-        f.box(k*w*.36,h*.6+.57,d/2+.068,1.46,.185,.186,oak)
-      }
-    }
+    const f=barn(s,x,z,w,d,yaw,h)
     if(w>19){
       f.box(0,h+.16,d*.42,4.82,.19,1.84,slate,0,0,.36)
       for(const k of sides)f.beam(k*1.89,h-.91,d/2,k*1.89,h-.19,d/2+.47,.135,oak)
     }
+  }
+  // The long barn divides the house enclosure from the working
+  // court. Keep the east hedge outside the stone back and the west
+  // doors facing into the court. Internal stalls and ties inferred.
+  const byre=range(s,'court-place-byre',1786.08,-2161.63,28.84,5.57,1.384,
+    4.13,2.56,stone,'#816958',{room:'barn'})
+  for(const x of [-9.28,0,9.28]){
+    wagonBay(byre.rear,x,3.46,3.84,true)
+    for(const k of sides){
+      const t=x+k*2.78
+      byre.front.aperture({x:t,width:.15,base:1.68,top:2.79})
+      byre.box(t,3.87,0,.173,.224,5.17,oak)
+      byre.box(t,5.12,0,.155,2.49,.155,oak)
+      for(const side of sides)byre.beam(t,4.05,side*2.61,t,6.47,0,.135,oak)
+    }
+  }
+  for(const k of sides){
+    byre.box(0,5.26,k*1.38,28.43,.149,.166,oak)
+    byre.box(k*4.65,.769,.34,.194,1.64,4.09,'#78583f')
+    byre.obstacle(k*4.65,.34,.194,4.09)
   }
   cartShed(s,1600.18,-2306.77,11.35,5.79,-.051,3.05)
   cartShed(s,1601.44,-2285.69,14.45,10.92,2.99,3.24)
@@ -457,27 +516,6 @@ function farmBuildings(s){
   cartShed(s,1757.34,-2157.74,19.03,4.89,.245,3.06)
 }
 
-// Rubble copings, hedged crofts and plank gates. Subdivide long runs
-// so the bottom of each wall follows the changing level of the lane.
-function boundary(s,points,h,hedge=false){
-  for(let i=1;i<points.length;i++){
-    const [x,z]=points[i-1],[X,Z]=points[i],w=Math.hypot(X-x,Z-z)
-    const n=Math.ceil(w/(hedge?2.2:5.9)),yaw=Math.atan2(z-Z,X-x)
-    for(let j=0;j<n;j++){
-      const t=(j+.5)/n,a=x+(X-x)*t,b=z+(Z-z)*t
-      const f=plot(s,a,b,yaw),size=w/n
-      if(hedge){
-        const v=Math.sin(a*2.3+b),c=v>0?'#56612e':'#495329'
-        f.box(0,h*.38,0,size+.1,h+.14,.75,c)
-        f.ball(0,h-.17,0,size*.77,.43+.14*v,.59,c)
-      }else{
-        masonry(f,0,h*.5-.26,0,size+.05,h+.52,.4,stone,0,'rubble')
-        f.box(0,h,0,size+.058,.146,.489,ash)
-      }
-      f.obstacle(0,0,size,hedge?.69:.396)
-    }
-  }
-}
 function piers(s,x,z,X,Z,h,finial=false){
   for(const [a,b] of [[x,z],[X,Z]]){
     const f=plot(s,a,b,Math.atan2(z-Z,X-x))
@@ -494,7 +532,7 @@ function villageGardens(s){
   for(const pts of [
     [[1582,-2411],[1596,-2409.8]],[[1598.7,-2409.71],[1606,-2410.16],[1612,-2410.84]],
     [[1615,-2411],[1620,-2410],[1620,-2415]],
-    [[1627,-2406.65],[1637,-2409.1]],[[1641.69,-2410.37],[1651,-2412.65],[1676,-2425]],
+    [[1627,-2406.65],[1637,-2409.1]],[[1641.69,-2410.37],[1648.07,-2411.98]],[[1652.3,-2413.3],[1676,-2425]],
     [[1635.74,-2401.91],[1655.58,-2407.28],[1677.67,-2415.94],[1692.5,-2408.2],[1703,-2402]],
     [[1703,-2402],[1700,-2384]],[[1687,-2488],[1688,-2455],[1701,-2456]],
     [[1709,-2466],[1710,-2480],[1699,-2480]],
@@ -509,26 +547,32 @@ function villageGardens(s){
     [[1678.29,-2213.51],[1674.87,-2219.91]],[[1691.24,-2193.13],[1697.12,-2184.51]],
     [[1647.33,-2201.84],[1659.39,-2201.6]],[[1698.63,-2182.31],[1701.78,-2177.34]],
     [[1708.22,-2170],[1711.83,-2165.13]],[[1658,-2155],[1677,-2160]],
-    [[1752,-2133],[1767,-2136],[1780,-2139]],[[1789,-2143],[1796,-2145],[1799,-2165]]
-  ])boundary(s,pts,1.14)
+    [[1752,-2133],[1767,-2136],[1780,-2139]],[[1789,-2143],[1796,-2145],[1797,-2150]]
+  ])wall(s,pts,1.14)
   for(const pts of [
     [[1582,-2416],[1577,-2454],[1613,-2473],[1631,-2477]],
     [[1595,-2471],[1607,-2432],[1609,-2426]],
     [[1635,-2479],[1640,-2481],[1678,-2488],[1689,-2490]],
-    [[1643,-2430],[1658,-2434],[1669,-2439]],[[1641,-2451],[1658,-2457],[1674,-2458]],
+    [[1646.03,-2430.8],[1658,-2434],[1669,-2439]],[[1641,-2451],[1658,-2457],[1674,-2458]],
     [[1608,-2350],[1604,-2400],[1620,-2398],[1626,-2377]],
     [[1614,-2355],[1620,-2359]],[[1624,-2378],[1627,-2371],[1638,-2349]],
     [[1659,-2366],[1675,-2372],[1697,-2376]],[[1665,-2398],[1680,-2405],[1686,-2384]],
     [[1742,-2441],[1771,-2430],[1774,-2440]],[[1782,-2434],[1785,-2418]],
     [[1780,-2382],[1775,-2364],[1776,-2338]],[[1782,-2386],[1817,-2398],[1836,-2387],[1867,-2384]],
     [[1829,-2339],[1828,-2356],[1825,-2382]],[[1849,-2338],[1850,-2381]],
-    [[1592,-2312],[1595,-2270],[1632,-2270],[1653,-2271]],[[1615,-2269],[1616,-2243],[1628,-2245]],
+    [[1615,-2269],[1616,-2243],[1628,-2245]],
     [[1668,-2273],[1735,-2284]],[[1688,-2323],[1690,-2305],[1698,-2277]],
     [[1740,-2282],[1805,-2293]],[[1676,-2238],[1713,-2239],[1754,-2246]],
     [[1692,-2192],[1650,-2172],[1612,-2175]],[[1664,-2211],[1658,-2234],[1620,-2232]],
     [[1755,-2180],[1767,-2183],[1785,-2189],[1814,-2188]],[[1800,-2167],[1804,-2182],[1824,-2179]],
     [[1829,-2143],[1827,-2175],[1853,-2170]],[[1673,-2146],[1699,-2150],[1712,-2151]]
-  ])boundary(s,pts,1.21,true)
+  ]){
+    const orchard=pts[0][1]>-2220&&pts[0][1]<-2140
+    laidHedge(s,pts,orchard?1.49:1.19,{management:orchard?'trimmed':'laid',width:.747,
+      species:orchard?{box:.67,yew:.33}:{hawthorn:.66,blackthorn:.21,hazel:.13}})
+  }
+  gate(s,[1683.3,-2323.54],[1686.73,-2323.84],1)
+  gate(s,[1807,-2326.41],[1811,-2326.54],1)
   piers(s,1596,-2409.8,1598.7,-2409.71,1.49,true)
   piers(s,1637,-2409.1,1641.69,-2410.37,1.87,true)
   piers(s,1683.3,-2323.54,1686.73,-2323.84,1.53)
@@ -550,12 +594,28 @@ function villageGardens(s){
     [[1663,-2214],[1685,-2214],[1684,-2205],[1650,-2198]]
   ])parcel(pts,gravel)
   for(const pts of [
-    [[1658,-2298],[1648,-2305]],[[1666,-2341],[1659,-2325]],
+    [[1666,-2341],[1659,-2325]],
     [[1685,-2326],[1686,-2317],[1678,-2306]],[[1707,-2332],[1708,-2324],[1722,-2319]],
-    [[1809,-2332],[1808,-2317],[1803,-2305]],[[1746,-2148],[1775,-2152],[1807,-2157]],
+    [[1809,-2332],[1808,-2317],[1803,-2305]],[[1746,-2148],[1775,-2152],[1779,-2158]],
     [[1697,-2173],[1704,-2175],[1709,-2178]],[[1758,-2402],[1760,-2389]],
-    [[1691,-2409],[1700,-2398],[1717,-2397]],[[1847,-2333],[1855,-2353],[1868,-2363]]
+    [[1847,-2333],[1855,-2353],[1868,-2363]]
   ])path(pts,1.94)
+  // Household plots inferred within the long garden strips. Leave
+  // cross paths and turning ground at the hedge and orchard ends.
+  const beds=planting(s)
+  for(const [x,z,a,length,n] of [[1664,-2376,.34,10.3,5],[1613,-2364,.29,8.7,4],
+    [1674,-2288,.125,9.1,5],[1704,-2291,.15,7.23,4],[1791,-2148,.21,6.4,3],
+    [1667,-2171,.19,6.7,4],[1630,-2249,.18,11.6,6]]){
+    const garden=plot(s,x,z,a)
+    parcel([garden.point(0,0),garden.point(length,0),garden.point(length,.69*n),
+      garden.point(0,.69*n)],{colour:'#806247',height:0,priority:9})
+    for(let i=0;i<n;i++){
+      const t=(i+.5)*.69
+      beds.line(i<2?'leaf':i===2?'earth':'haulm',garden.point(.12,t),garden.point(length-.12,t))
+    }
+    path([garden.point(-.56,-.4),garden.point(-.56,.69*n+.49)],.77,{colour:'#9f8b63',height:.012,priority:10})
+  }
+  beds.finish()
   // The very large yews facing the inns and broad crowns over the
   // crossroads are described on pp.12 and 34. Orchard grids, kept
   // separate, are part of the wider Marston planting.
@@ -569,13 +629,13 @@ function villageGardens(s){
     [1756,-2379,12],[1777,-2365,10],[1781,-2343,13],[1796,-2373,14],
     [1799,-2339,11],[1817,-2339,10],[1830,-2365,11],[1847,-2344,9],
     [1621,-2315,12],[1632,-2326,9],[1642,-2334,10],[1643,-2272,8],
-    [1661,-2318,11],[1674,-2316,12],[1689,-2314,8],[1697,-2324,13],
+    [1666.3,-2314.6,14.1],[1674,-2316,12],[1689,-2314,8],[1697,-2324,13],
     [1712,-2292,10],[1726,-2286,9],[1717,-2269,8],[1723,-2251,11],
     [1768,-2320,9],[1781,-2318,11],[1794,-2321,8],[1822,-2306,9],
     [1647,-2275,9],[1667,-2267,7],[1678,-2245,11],[1698,-2236,9],
     [1655,-2223,7],[1662,-2212,6],[1681,-2185,9],[1693,-2184,11],
     [1696,-2193,8],[1714,-2187,9],[1748,-2195,11],[1758,-2168,9],
     [1689,-2150,8],[1711,-2132,7],[1726,-2148,9],[1743,-2163,10],
-    [1794,-2157,8],[1800,-2142,12],[1821,-2177,9],[1825,-2159,8]
+    [1792,-2165,8],[1800,-2142,12],[1821,-2177,9],[1825,-2159,8]
   ])if(s.free(x,z))tree(s,x,z,h,x,x===1693&&z===-2184)
 }
