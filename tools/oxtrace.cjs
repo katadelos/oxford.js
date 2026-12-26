@@ -42,7 +42,7 @@ module.exports=function instrument(path,source,replay=false){
   const leaf=path.match(/^src\/districts\/(?:west|north|east)\/(\w+)\.js$/)?.[1]
   const isolated=['botleyNorth','botleySouth','botleyParade','osneyFrontages','frideswide',
     'jerichoWharf','barnabas','rewley','jerichoWalton','stLaurence','hinkseyVillage',
-    'hinkseyHill','sepulchre','southWorks','parade','waltonManor','woodstock','marston']
+    'hinkseyHill','sepulchre','southWorks','parade','waltonManor','woodstock','marston','gilesEast']
   const part=(isolated.includes(leaf)||path==='src/colleges/mertonMob.js')&&original.match(/^export function (\w+)\(/m)?.[1]
   if(path.endsWith('/activity/doors.js')){
     // The paused survey never consumes animated doors. Do not retain discarded parents.

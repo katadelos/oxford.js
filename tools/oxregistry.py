@@ -182,6 +182,13 @@ plots("colleges/allSoulsScreen", "allSoulsScreen", "all-souls", "screen",
       "allSoulsTowers allSoulsChapel allSoulsFront allSoulsEast wardensLodgings", ground=True)
 plots("colleges/allSoulsEast", "allSoulsEast", "all-souls", "hall-return kitchen garden-east garden-north garden-south garden-lodge garden-return",
       "allSoulsTowers allSoulsChapel allSoulsFront allSoulsScreen wardensLodgings", ground=True)
+NORTH = "districts/north"
+plots(NORTH+"/gilesWest", "gilesWest", "st-giles",
+      "31 32 33 33a 34 35 36 37 37a 38-39 39a 40 41 42 43 44 45-46 50 51 52 53-54 55 56")
+plots(NORTH+"/gilesSouth", "gilesSouth", "st-giles", "57 58-59 60 61 62 63 64 65 66 67 68 69 70 71 72 73")
+plots(NORTH+"/gilesEast", "gilesEast", "st-giles/east", "2-4 11 12 13 14 15 16 17-19 20 21 21-wing 22-23 24-26 27 28-29 30")
+plots(NORTH+"/gilesChurch", "gilesChurch", "st-giles/church", "nave south-aisle north-aisle chancel south-chapel tower")
+plots(NORTH+"/gilesChurch", "gilesChurch", "st-giles/woodstock", "1 2 3 4")
 UNITS = {unit[1]: unit for unit in PLOTS.values()}
 UNITS["wardensLodgings"] = ("districts/central/highNorthFronts", "wardensLodgings")
 UNITS["examinationSchools"] = ("university/highSouthSchools", "examinationSchools", "ground")
@@ -211,7 +218,6 @@ HIGH = [
     ("colleges/queensCollege", "queensCollege", "ground"),
     ("colleges/magdalenStreet", "magdalenStreet", "ground"),
 ]
-NORTH = "districts/north"
 GROUPS = [
     (r"^trinity/", [("colleges/trinity", "trinity")]),
     (r"^lincoln/", [("colleges/lincoln", "lincoln")]),

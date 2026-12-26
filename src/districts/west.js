@@ -232,6 +232,8 @@ import {wadham} from '../colleges/wadham.js'
 import {alfred} from './north/alfred.js'
 import {stJohnStreet} from './north/stJohnStreet.js'
 import {wellington} from './north/wellington.js'
+import {gilesChurch} from './north/gilesChurch.js'
+import {gilesSouth} from './north/gilesSouth.js'
 import {gilesWest} from './north/gilesWest.js'
 import {gilesEast} from './north/gilesEast.js'
 import {parksEnvirons} from '../university/parksEnvirons.js'
@@ -987,6 +989,8 @@ export function* westSteps(s){
   wellington(lots);yield
   alfred(lots);yield
   gilesWest(lots);yield
+  gilesSouth();yield
+  gilesChurch(lots);yield
   gilesEast(lots);yield
   universityMuseum(lots);yield
   parksEnvirons(lots);yield
