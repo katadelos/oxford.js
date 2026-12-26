@@ -1,12 +1,20 @@
 import {site} from '../../core/site.js'
-import {facade} from '../../core/facade.js'
+import {Color} from 'three'
+import {roundel} from '../../architecture/gothic/tracery.js'
+import {historicDoor} from '../../architecture/craft/historicDoor.js'
+import {glassFaces} from '../../architecture/masonry/deepOpening.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {building} from '../../architecture/building.js'
+import {gableFace} from '../../architecture/gable.js'
+import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
+import {mouldings} from '../../architecture/nearby.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {path,parcel,gravel,lawn,pasture} from '../../landscape/cover.js'
 import {minsterLovellRoads} from '../../survey/minsterLovell.js'
-import {arch,face,pitch,opening,door,iron,oak,pane,pi,sides,slate} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
-import {hip} from './woodstockCentre.js'
-import {barn} from './wolvercotHouses.js'
+import {arch,gradedSill,face,pitch,iron,oak,pi,sides,slate} from '../../architecture/range.js'
+import {material} from '../../architecture/materials.js'
+import {boundary} from './ducklington.js'
 
 // Charterville, c.1905. NLS OS 25 inch SP 310 095–317 110. Follow
 // the later holdings and yard plans where they differ from the 1851
@@ -19,237 +27,418 @@ const render=['#d6c9ae','#cfbfa2','#e1d6bd','#d8cfb6','#cdbfa7']
 const roofs=['#636364','#5b6062','#686560','#5e5d58']
 const gates=['#4e5943','#5c4a35','#3e5549','#774836','#625641']
 
-// Adams figs. 3–4, including the Northern Star plan, 13 Feb 1847.
-// NHLE 1053464, No. 44 Brize Norton Road: roughcast over rubble,
-// rendered quoins, hipped slate, end stacks and central rear stack.
-// Omit the later glazed porch. The observed four-lobed ventilator is
-// repeated on the other projected kitchen gables. EA 1 m DSM minus
-// DTM around SP313106 gives surviving ridges close to 4.4 m.
-function kitchen(f,wall,roof,paint){
-  const p=face(f,0,.91)
-  p.box(0,.79,-.55,4.35,4.12,.78,wall)
-  p.cut=facade(p,4.35,2.85,-1.27,wall)
-  p.block(0,-.455,4.35,.91)
-  door(p,0,.983,2.26,paint)
-  p.box(0,.036,.43,1.7,.208,.611,ashlar)
-  for(const k of sides){
-    opening(p,k*1.37,1.54,.493,1.32,1,2,cream)
-    for(let j=0;j<7;j++){
-      const w=j%2?.231:.374
-      p.box(k*(2.185-w/2),.25+.387*j,.022,w,.363,.092,ashlar)
-      p.box(k*2.188,.25+.387*j,-.191,.065,.363,.42-w*.49,ashlar)
+// Adams (1991) figs 2–4. Northern Star, 13 Feb 1847, puts the front
+// door straight into the projecting kitchen. One narrow light either
+// side, one broad light to each outer room. Fig. 4 shows the low
+// centre stack just clearing the ridge. Omit the later glazed porches
+// and moved doors at Nos 17 Upper Crescent and 44 Brize Norton Road.
+const chalk=material('paint',cream),stone=material('ashlar',sill)
+const farmStone=material('rubble',rubble)
+const edge=new Color(ashlar),reveal=new Color('#8b8068'),shadow=new Color('#312e29')
+
+function vent(p,double){
+  const y=3.69,half=double?.293:.167
+  const surround=[[-.154,y-half],[-.154,y+half],[.154,y+half],[.154,y-half]]
+  p.aperture({x:0,width:.308,base:y-half,top:y+half,part:'ventilator'})
+  const trace=stoneTrace(mouldings(p))
+  // POX0130580 (August 1957) shows the two holes one above the other.
+  const holes=(double?[-.135,.135]:[0]).map(offset=>roundel(0,y+offset,.108,4))
+  trace.plane(edge,.014,surround,holes)
+  trace.bevel(edge,surround,.014,surround,-.16)
+  for(const hole of holes)trace.bevel(reveal,hole,.014,hole,-.16)
+  trace.plane(shadow,-.165,surround)
+}
+
+// Grid references distinguish the listed fittings even where numbering
+// has changed. Open porches and the verandah are undated. Earlier fabric
+// at renewed doors and lights follows the four-opening type at No 44.
+const listed={
+  'turnpike-2':{id:1300775,stone:true,shafts:'rear',plain:true},
+  'turnpike-4':{id:1053466,stone:true,sash:true,porch:'brick',glass:true},
+  'turnpike-7':{id:1200407,porch:'trellis',sash:true,glass:true,plain:true},
+  'turnpike-9':{id:1200461,porch:'verandah',glass:true,plain:true},
+  'turnpike-11':{id:1053469,stone:true,porch:'open',glass:true,plain:true},
+  'crescent-5':{id:1200588},
+  'crescent-6':{id:1053437,sash:true,plain:true,shafts:'ends'},
+  'witney-2':{id:1367733},
+  'brize-west-1':{id:1053464},
+  'brize-west-10':{id:1053465,pair:true},
+  'brize-east-12':{id:1053462,glass:true},
+  'brize-east-14':{id:1200233,glass:true},
+  'brize-east-15':{id:1053463,pair:true,porch:'open',glass:true},
+  'brize-east-18':{id:1200249,porch:'open',glass:true,brick:true},
+  'bushey-7':{id:1367734},
+  'bushey-10':{id:1200436,shafts:'ends',glass:true,plain:true},
+  'brooks-holding':{id:1053467,pair:true,shafts:'right'}
+}
+
+function cottagePorch(p,type,roof){
+  if(type==='verandah'){
+    // Full width over a projecting central kitchen, separate half
+    // rafters at the offsets. Keep the path open between the braces.
+    for(const x of [-5.809,-2.344,-.971,.971,2.344,5.809]){
+      p.box(x,.921,1.023,.116,2.661,.116,chalk)
+      p.box(x,.091,1.023,.207,.51,.207,stone)
+      p.obstacle(x,1.023,.175,.175)
+      for(const k of sides)if(Math.abs(x+k*.449)<6.087)
+        p.beam(x,1.832,1.023,x+k*.449,2.276,1.023,.064,chalk)
     }
-    p.beam(k*2.28,2.86,.085,0,4.25,.085,.104,'#e6ddcc')
+    p.box(0,2.28,1.023,12.116,.166,.139,chalk)
+    p.box(0,2.523,.117,12.243,.104,2.203,roof,0,0,.154)
+    p.box(0,2.328,1.18,12.29,.152,.102,chalk)
+    for(let j=-8;j<=8;j++)p.beam(j*.723,2.609,-.832,j*.723,2.311,1.212,.074,chalk)
+    return
   }
-  pitch(face(f,0,-.81,pi/2),0,2.85,0,3.45,4.39,1.42,roof,wall)
-  p.cyl(0,3.55,.083,.188,.188,.069,cream,8,0,pi/2)
+  const lattice=type==='trellis',pier=type==='brick'?material('brick','#9b684f'):chalk
+  const w=type==='brick'?.219:.121
   for(const k of sides){
-    p.cyl(.061*k,3.55,.126,.055,.055,.03,iron,9,0,pi/2)
-    p.cyl(0,3.55+.061*k,.126,.055,.055,.03,iron,9,0,pi/2)
+    p.box(k*.763,1.069,.966,w,2.397,w,pier)
+    p.obstacle(k*.763,.966,w,w)
+    if(!lattice)continue
+    p.box(k*.763,1.069,.093,w,2.397,w,chalk)
+    for(let j=0;j<4;j++){
+      const y=.337+j*.439
+      p.beam(k*.763,y,.115,k*.763,y+.439,.943,.039,chalk)
+      p.beam(k*.763,y+.439,.115,k*.763,y,.943,.039,chalk)
+    }
+    p.obstacle(k*.763,.525,.071,.902)
   }
+  p.box(0,2.27,.523,1.749,.14,1.109,pier)
+  pitch(face(p,0,.571,pi/2),0,2.341,0,1.158,1.755,.47,roof,pier,[-1])
 }
 
 function flue(f,x,z,y,wall){
-  f.box(x,y-.68,z,.55,1.89,.59,wall)
+  f.box(x,y-.73,z,.55,2.02,.59,wall)
   f.box(x,y+.214,z,.661,.13,.693,ashlar)
   f.box(x,y+.34,z,.706,.093,.741,wall)
   f.cyl(x,y+.572,z,.136,.167,.394,clay,9)
   f.cyl(x,y+.774,z,.158,.149,.084,clay,9)
+  f.flue(x,y+.816,z)
 }
 
-// General type used on both sides of the old turnpike. Survey origins
-// are midpoints of the long front wall, +z towards the lane. Type 1
-// retains just the service range, 2 a single return, 3 both returns.
-// Negative values put the long wing at the opposite end of the yard.
-export function chartist(g,a,b,angle,type=1,index=0){
-  const f=site(0,0,a,b,angle),w=12.22,d=5.64,h=2.85
-  const wall=render[index%render.length],roof=roofs[index%roofs.length]
-  f.box(0,.79,-(d+.16)/2,w,4.12,d-.16,wall)
-  f.cut=facade(f,w,h,-1.27,wall)
+// The perpendicular gable meets the two hipped roof planes at the
+// common ridge. Cut the slate at all three flues. The OS front lines
+// measure the wall behind the projecting kitchen, not its threshold.
+export function chartist(a,b,angle,type,index,plot){
+  const f=site(0,0,a,b,angle),w=12.22,d=5.64,h=2.85,base=-1.27
+  const details=listed[plot]||{}
+  const kind=details.sash?'sash':'casement'
+  const wall=details.stone?farmStone:material('render',render[index%render.length]),roof=roofs[index%roofs.length]
+  const source=details.id?'NHLE '+details.id:'NHLE 1053464 type'
+  const model=building(f,{id:'minster-lovell/charterville/'+plot,width:w,depth:d,eaves:h,base,
+    wall,period:1905,source:'OS 25 inch, Adams figs 2–4, '+source,
+    inferred:'Earlier glazing, lean-to openings, uses and heights of surviving yard ranges',
+    outline:[[-6.11,0],[-2.175,0],[-2.175,.91],[2.175,.91],[2.175,0],[6.11,0],
+      [6.11,-d],[-6.11,-d]].map(p=>f.point(...p))})
+  f.box(0,(base+h)/2,-d/2,w,h-base,d-.32,wall)
   f.block(0,-d/2,w,d)
-  hip(f,w,d,h,1.57,roof)
+  const front=model.elevation('front',f,{skin:true})
+  const projected=face(f,0,.91)
+  gableFace(projected,{width:4.35,base,eaves:h,rise:1.51,wall})
+  const p=model.elevation('kitchen',projected,{width:4.35,top:4.36})
+  p.box(0,(base+h)/2,-.535,4.35,h-base,.75,wall)
+  p.block(0,-.455,4.35,.91)
+  const level=gradedSill(p,0,1.5,.119)
+  p.door({id:'entrance',kind:details.glass?'glazed':'panelled',width:.974,sill:level,height:2.205-level,paint:gates[index%gates.length],trim:cream})
+  p.box(0,level-.152,.257,1.47,.274,.632,stone)
+  if(details.porch)cottagePorch(p,details.porch,roof)
+  if(!details.plain)vent(p,details.pair)
+  // Brooks retains only the right end flue. The date of loss of
+  // other stacks is uncertain. Keep the full set at Windrush.
+  const shafts=[]
+  if(!details.shafts||details.shafts==='ends')shafts.push([-5.7,-2.82,4.18])
+  if(details.shafts!=='rear')shafts.push([5.7,-2.82,4.18])
+  if(!details.shafts||details.shafts==='rear')shafts.push([0,-4.41,4.096])
+  const masonry=details.brick?material('brick','#995b45'):details.id===1053464||details.id===1200407?farmStone:wall
+  for(const [x,z,y] of shafts)flue(f,x,z,y,masonry)
+  roofPlanes(f,{wings:[{width:w+.32,depth:d+.32,z:-d/2,y:h,rise:1.57,hip:d/2+.16},
+    {width:d/2+1.043,depth:4.55,z:(1.043-d/2)/2,y:h,rise:1.57,yaw:pi/2}],
+    openings:shafts.map(([x,z])=>({plan:roofFootprint({x,z,width:.55,depth:.59}),apron:.08,upstand:.089})),
+    thickness:.076,colour:roof,flashing:'#777674'})
   for(const k of sides){
-    opening(f,k*4.26,1.54,1.19,1.34,2,2,cream)
+    const side=k<0?'left':'right'
+    if(!details.sash)front.box(k*4.243,2.274,.009,1.282,.127,.126,dress)
+    p.box(k*1.369,2.274,.009,.686,.127,.126,dress)
+    front.opening({id:k<0?'sitting-room':'bedroom',kind,x:k*4.243,y:1.55,
+      width:1.096,height:1.283,lights:2,rows:kind==='sash'?2:3,trim:chalk,sill:stone})
+    p.opening({id:side,kind,x:k*1.369,y:1.55,width:.529,height:1.283,lights:1,rows:kind==='sash'?2:3,trim:chalk,sill:stone})
+    if(![1300775,1053466,1053437].includes(details.id)&&plot!=='crescent-7')for(let j=0;j<7;j++){
+      const q=j%2?.224:.361
+      p.box(k*(2.187-q/2),.21+.405*j,.009,q,.38,.035,stone)
+      p.box(k*2.179,.21+.405*j,-.251+q*.25,.036,.38,.502-q*.5,stone)
+      front.box(k*(w/2+.012-q/2),.21+.405*j,.007,q,.38,.035,stone)
+    }
+    p.beam(k*2.246,2.83,.073,0,4.381,.073,.095,cream)
     f.box(k*4.18,2.741,.055,4.06,.162,.183,cream)
     f.box(k*4.18,2.81,.17,4.13,.087,.12,iron)
-    f.cyl(k*5.78,1.25,.117,.047,.047,3.08,iron,7)
+    if(details.porch!=='verandah')f.cyl(k*5.78,1.25,.117,.047,.047,3.08,iron,7)
     f.box(k*6.136,2.74,-d/2,.147,.177,d+.167,cream)
-    flue(f,k*5.3,-2.86,4.03,ashlar)
   }
-  flue(f,-.16,-3.89,4.417,wall)
-  kitchen(f,wall,roof,gates[index%gates.length])
-  if(type)yard(f,type,index)
+  const rear=model.elevation('rear',face(f,0,-d,pi),{skin:true})
+  if(type)yard(f,model,type,index)
   else{
-    const back=face(f,0,-d,pi)
-    door(back,0,.91,2.05,plank)
-    for(const k of sides)opening(back,k*4.11,1.47,.83,1.04,2,1)
+    rear.door({id:'service',sill:gradedSill(rear,0,.94),width:.91,height:2.05,kind:'boarded',paint:plank})
+    for(const k of sides){
+      // SP3109 plot 26 has only the north stub against the rear wall.
+      // A narrow open strip separates it from the detached square shed.
+      if(plot==='brize-west-13'&&k<0){
+        const wing=face(rear,-4.798,3.071)
+        const end=model.elevation('wash-house',wing,{width:2.602,top:2.14,skin:true,wall:farmStone})
+        end.box(0,.435,-1.615,2.602,3.41,2.91,farmStone)
+        end.block(0,-1.536,2.602,3.071)
+        end.door({id:'yard',sill:gradedSill(end,0,.911),width:.911,height:1.84,kind:'boarded',paint:plank})
+        pitch(end,0,2.14,-1.536,2.602,3.071,.681,slate,farmStone)
+      }else rear.opening({id:k<0?'left':'right',x:k*4.11,y:1.47,
+        width:.83,height:1.04,lights:2,rows:2,kind:'casement',trim:chalk})
+    }
   }
   return f
 }
 
-// The published design proposed a dairy, cart shed and byres behind
-// the kitchen, and a walled yard with pigsties and a fowl house. The
-// survey shows substantial variation by 1900. Uses of individual sheds
-// and the extent of timber, slate and pantile are inferred.
-function yard(f,type,index){
+// The 1847 plan sets a cart bay between pony stall and wash house,
+// with cow house and dairy outboard. Returns abut the outer doors
+// on many of the later OS plans. Set their doors in the returns.
+// For short courts keep the troughs and the rear opening clear.
+function yard(f,model,type,index){
   const roof=index%4===1?'#885b46':'#746d5d',n=Math.abs(type)
-  const back=face(f,0,-8.47,pi)
-  back.box(0,.59,-1.42,12.18,3.08,2.84,rubble)
-  back.block(0,-1.42,12.18,2.84)
-  back.box(0,2.47,-1.42,12.43,.137,3.28,roof,0,0,.237)
+  const back=face(f,0,-8.47,pi),base=-1.28,w=12.18
+  const b=model.elevation('service',back,{width:w,base,top:2.27,wall:farmStone,skin:true})
+  b.box(0,.495,-1.495,w,3.55,2.67,farmStone)
+  b.block(0,-1.415,w,2.83)
+  // Close both triangular cheeks under the common pent roof.
+  b.box(0,2.54,-1.35,w+.17,.132,3.05,roof,0,0,.223)
+  const draw=mouldings(b,1600)
   for(const k of sides){
-    back.box(k*2.03,1,-.002,1.12,2.02,.082,plank)
-    back.beam(k*2.03-.48,.12,.056,k*2.03+.48,1.88,.056,.095,tar)
-    back.box(k*2.03,2.069,.018,1.32,.127,.21,oak)
-    back.box(k*3.23,1.42,.046,.625,.48,.049,pane)
+    const x=k*w/2
+    draw(edge,[x,2.26,0],[x,2.26,-2.83],[x,2.843,-2.83])
   }
-  back.box(0,1.012,.021,1.67,2.03,.08,index%2?tar:oak)
-  back.box(0,1.013,.074,.074,2.03,.077,plank)
+  function door(p,id,x,w,head,pair=false){
+    const sill=gradedSill(p,x,w)
+    p.door({id,x,width:w,height:head-sill,sill,kind:'boarded',paired:pair,paint:tar,trim:plank})
+    p.box(x,head+.092,.034,w+.248,.154,.161,oak)
+  }
+  door(b,'cart',.27,1.875,2.045,true)
+  door(b,'wash',-2.177,.942,1.97)
+  door(b,'stall',2.094,1.022,1.97)
+  b.opening({id:'wash-light',kind:'fixed',x:-3.105,y:1.466,width:.561,height:.684,lights:2,rows:2,trim:chalk})
+  const enclosed=k=>n>2||n===2&&k===Math.sign(type)
+  const rear=n===4?17.75:n===3?15.64:14.55
   parcel([f.point(-5.84,-8.51),f.point(5.84,-8.51),
-    f.point(5.84,-17.7),f.point(-5.84,-17.7)],{...gravel,colour:'#a49171'})
-  if(n<2)return
+    f.point(5.84,-rear),f.point(-5.84,-rear)],{...gravel,colour:'#a49171'})
   for(const k of sides){
-    if(n===2&&k!==Math.sign(type))continue
-    const w=k===Math.sign(type)?6.02+index%4:4.18+index%3
-    const s=face(f,k*3.53,-8.47-w/2,-k*pi/2)
-    s.box(0,.495,-1.29,w,2.81,2.58,rubble)
-    s.block(0,-1.29,w,2.58)
-    pitch(s,0,1.9,-1.29,w,2.58,.77,roof,rubble)
-    for(const j of sides){
-      s.box(j*w*.239,.76,.028,1.06,1.56,.057,tar)
-      s.box(j*w*.239,.52,.076,.978,1.057,.082,plank)
-      s.beam(j*w*.239-.45,.11,.137,j*w*.239+.45,.96,.137,.078,tar)
+    if(!enclosed(k)){
+      door(b,k<0?'byre':'dairy',-k*4.034,1.047,1.94)
+      b.opening({id:k<0?'vent':'dairy-light',kind:'fixed',x:-k*5.284,y:1.526,
+        width:.861,height:k<0?.386:.775,lights:2,rows:2,trim:chalk})
+      continue
     }
-  }
-  if(n===4){
-    const rear=face(f,0,-17.73,pi)
-    for(const k of sides){
-      rear.box(k*3.67,.31,0,4.87,1.94,.37,rubble)
-      rear.box(k*3.67,1.317,0,4.9,.115,.418,ashlar)
-      rear.obstacle(k*3.67,0,4.87,.37)
+    const length=k===Math.sign(type)?rear-8.47:n===4?7.76:4.64
+    const p=face(f,k*3.59,-8.47-length/2,-k*pi/2)
+    const s=model.elevation(k<0?'sties':'stores',p,{width:length,base,top:2.03,wall:farmStone,skin:true})
+    s.box(0,.375,-1.33,length,3.31,2.34,farmStone)
+    s.block(0,-1.25,length,2.5)
+    pitch(s,0,2.03,-1.25,length,2.5,.77,roof,farmStone)
+    door(s,k<0?'byre':'dairy',k*(length/2-1.07),1.047,1.855)
+    door(s,k<0?'sty':'fuel',-k*(length/2-1.165),1.063,k<0?1.34:1.839)
+    if(length>5.5)s.opening({id:'high-light',kind:'fixed',x:0,y:1.507,
+      width:.657,height:.467,lights:3,rows:1,trim:material('wood',oak)})
+    if(k<0&&length>5.5){
+      // Low plank hurdles in front of the sty, facing across the yard.
+      const x=-k*(length/2-1.25)
+      for(const j of sides){
+        s.box(x+j*1.089,.28,.87,.074,1.075,1.74,plank)
+        s.obstacle(x+j*1.089,.87,.084,1.74)
+      }
+      for(const y of [.14,.42,.69])s.box(x,y,1.73,2.21,.213,.069,plank)
+      for(const u of [-1,0,1])s.box(x+u,.254,1.769,.093,1.325,.099,oak)
+      s.obstacle(x,1.73,2.21,.121)
+    }
+    if(n===4){
+      const wall=face(f,0,-rear-.19,pi)
+      const short=length<rear-8.47
+      wall.box(k*(short?3.67:2.41),.31,0,short?4.87:2.36,1.94,.37,farmStone)
+      wall.box(k*(short?3.67:2.41),1.317,0,short?4.9:2.39,.115,.418,ashlar)
+      wall.obstacle(k*(short?3.67:2.41),0,short?4.87:2.36,.37)
     }
   }
 }
 
-// NHLE 1053438, 19 and 21 Upper Crescent. The former Chartist school
-// and meeting room has three basket-arched doorways, cross windows
-// and an octagonal attic light. The institutional use had ended.
-// EA 1 m profiles SP31209 10884: 9–10 m centre, roughly 5.8 m wings.
+// NHLE 1053438, Nos 19 and 21 Upper Crescent. By 1905 no longer the
+// meeting room. POX0130581 (1957), POX0011621 and POX0011622 (1991):
+// three short stone porches with pitched caps, the east gable slit,
+// tall paired flues behind the cornice and a ridge above the octagon.
+// Match the surviving cross-windows of the wings in the altered centre.
+const schoolWall=material('ashlar','#b7ac95'),dress=material('ashlar','#d0bea1')
+const schoolSlate='#626565'
 function schoolPorch(f,centre){
-  const w=centre?2.63:2.26
-  f.block(0,-.86,w,1.72)
-  const back=face(f,0,-1.62)
-  door(back,0,1.14,2.41,oak)
+  const w=centre?2.61:2.26,d=centre?1.76:1.57,gate=face(f,0,d)
+  const sill=gradedSill(f,0,1.26,.135),r=centre?.743:.666,spring=sill+1.964
+  f.door({id:'entrance',width:1.207,height:2.304,sill,kind:'boarded',paint:oak,trim:plank})
+  const top=spring+.564
+  gate.box(0,sill-.21,-.49,w+.14,.39,2*d-.31,dress)
   for(const k of sides){
-    const x=k*(w/2-.245)
-    masonry(f,x,.88,-.81,.478,2.81,1.76,ashlar,0,'ashlar')
-    if(centre)for(let i=0;i<7;i++)
-      f.box(x,.19+.322*i,.091,.537,.288,.258,sill)
-    f.box(x,2.19,.036,.576,.13,.336,cream)
+    const x=k*(w/2+r)/2
+    gate.box(x,(spring-1)/2,-d/2,w/2-r,spring+1,d,schoolWall)
+    gate.obstacle(x,-d/2,w/2-r,d)
+    for(let j=0;j<6;j++){
+      const h=(spring-sill)/6
+      gate.box(x,sill+h*(.5+j),.007,w/2-r+.039,h-.018,.124,centre?dress:schoolWall)
+    }
+    gate.box(x,spring-.04,0,w/2-r+.122,.106,.247,dress)
+    gate.beam(k*(w/2+.074),top+.03,.022,0,top+.897,.022,.125,stone)
   }
-  f.box(0,2.754,-.8,w,.42,1.77,ashlar)
-  f.box(0,3.027,-.8,w+.262,.176,1.97,sill)
-  for(let i=0;i<13;i++){
-    const t=pi*(i+.5)/13,x=(w/2-.465)*Math.cos(t)
-    const y=2.199+.45*Math.sin(t)
-    f.box(x,y,-.719,.242,i===6?.388:.277,1.826,i===6?cream:sill,0,
-      -Math.atan2(.45*Math.cos(t),(w/2-.465)*Math.sin(t)))
+  const draw=mouldings(gate,640)
+  // A shallow elliptical intrados. Each stone runs through to the
+  // flat soffit at the back. Keep the joint at the edge of the key.
+  const at=(j,lift=0)=>[r*Math.cos(j*pi/13),spring+.286*Math.sin(j*pi/13)+lift]
+  for(let j=0;j<13;j++){
+    const [x,y]=at(j),[X,Y]=at(j+1),z=j===6?.079:.021
+    draw(edge,[x,y,z],[X,Y,z],[X,top,z],[x,top,z])
+    draw(reveal,[x,y,z],[X,Y,z],[X,Y,-d],[x,y,-d])
+    for(const [a,b] of [[x,y],[X,Y]])draw(reveal,[a,b,z],[a,top,z],[a,top,-d],[a,b,-d])
   }
-  f.box(0,.071,-.56,w+.18,.189,2.23,sill)
+  for(const k of sides)gate.box(k*(w/2+r)/2,(top+spring)/2,-d/2,w/2-r,top-spring,d,schoolWall)
+  pitch(face(gate,0,-d/2,pi/2),0,top,0,d,w,.826,schoolSlate,schoolWall)
+}
+
+// Octagonal attic opening with two glazed leaves, set in the cut gable.
+function atticLight(f){
+  const y=7.097,r=.596
+  const loop=radius=>Array.from({length:8},(_,i)=>[radius*Math.cos((i+.5)*pi/4),
+    y+radius*Math.sin((i+.5)*pi/4)])
+  const outer=loop(r),pane=loop(.48),h=r*Math.cos(pi/8)
+  const surround=[[-h,y-h],[-h,y+h],[h,y+h],[h,y-h]]
+  f.opening({id:'octagon',kind:'casement',width:2*h,x:0,y,height:2*h,lights:2,rows:1},()=>{
+    const trace=stoneTrace(mouldings(f,640))
+    trace.plane(edge,.016,surround,[pane])
+    trace.bevel(edge,outer,.062,outer,.016)
+    trace.plane(new Color(sill),.062,outer,[pane])
+    trace.bevel(reveal,pane,.062,pane,-.105)
+    stoneTrace(glassFaces(f,640)).plane(new Color('#414b55'),-.11,pane)
+    f.box(0,y,-.061,.068,.879,.058,cream)
+    f.box(0,y-h-.069,.061,1.043,.112,.176,dress)
+  })
 }
 
 function school(){
-  const f=site(0,0,-19806.4,-4388.1,3.032)
-  const roof='#555c61'
-  function window(p,x,y){
-    opening(p,x,y,1.411,1.761,2,1,cream)
-    p.box(x,y+1.043,.082,1.89,.222,.284,sill)
-    p.box(x,y+1.041,.108,.252,.349,.341,ashlar)
-    for(const k of sides)p.box(x+k*.353,y,.078,.032,1.73,.05,cream)
-    for(const j of [-1,1])p.box(x,y+j*.435,.079,1.406,.038,.049,cream)
+  const f=site(0,0,-19806.4,-4388.1,3.032),w=9.6,h=7.497,d=7.44
+  const model=building(f,{id:'minster-lovell/charterville/school',width:w,depth:d,eaves:h,
+    wall:schoolWall,base:-1.47,period:1905,source:'NHLE 1053438, POX0130581, POX0011621–2',
+    inferred:'Central windows, chimney backs, yard doors',
+    outline:[[-4.8,0],[4.8,0],[4.8,-.76],[15.8,-.76],[15.8,-6.73],[4.8,-6.73],
+      [4.8,-d],[-4.8,-d],[-4.8,-6.73],[-15.8,-6.73],[-15.8,-.76],[-4.8,-.76]].map(p=>f.point(...p))})
+  function window(p,id,x,y,wing=false){
+    const width=wing?1.421:1.234
+    p.opening({id,x,y,width,height:1.763,kind:'casement',lights:2,rows:3,sill:stone,trim:chalk})
+    p.box(x,y+1.003,.015,width+.29,.214,.184,dress)
+    p.box(x,y+.998,.033,.204,.28,.213,stone)
+    p.box(x,y+.284,.001,width,.081,.096,cream)
   }
-  function body(p,w,h,d){
-    masonry(p,0,h/2-.771,-d/2,w,h+1.542,d,rubble,0,'ashlar')
-    p.block(0,-d/2,w,d)
-    p.box(0,h-.19,-d/2,w+.18,.203,d+.22,sill)
-    for(const k of sides)for(let j=0;j<h/.44-1;j++){
-      const width=j%2?.265:.487
-      p.box(k*(w-width)/2,.24+j*.44,.032,width,.418,.124,ashlar)
+  function quoins(p,w,h){
+    for(const k of sides)for(let j=0;j<h/.411-1;j++){
+      const width=j%2?.26:.422
+      p.box(k*(w-width)/2,.228+j*.411,.024,width,.392,.115,dress)
+      p.box(k*w/2,.228+j*.411,-.153,.046,.392,.33,dress)
     }
   }
-  body(f,9.6,6.89,7.44)
-  f.box(0,3.324,-3.72,9.84,.174,7.71,sill)
-  pitch(f,0,6.89,-3.72,9.62,7.43,2.47,roof,rubble)
-  pitch(face(f,0,-2.03,pi/2),0,6.89,0,4.39,8.17,2.83,roof,ashlar)
-  schoolPorch(face(f,0,1.72),true)
-  const attic=face(f,0,.153)
-  for(let j=0;j<8;j++){
-    const t=(j+.5)*pi/4
-    attic.beam(.705*Math.cos(t),7.997+.705*Math.sin(t),.106,
-      .705*Math.cos(t+pi/4),7.997+.705*Math.sin(t+pi/4),.106,.164,sill)
-  }
-  attic.cyl(0,7.997,.041,.671,.671,.083,pane,8,0,pi/2)
-  attic.box(0,7.997,.105,.087,1.2,.095,cream)
-  window(f,0,5.095)
+  const central=face(f,0,0)
+  gableFace(central,{width:w,base:-1.47,eaves:h,rise:3.49,wall:schoolWall})
+  const front=model.elevation('front',central,{top:h+3.49})
+  const rear=model.elevation('yard',face(f,0,-d,pi),{skin:true})
+  f.box(0,(h-1.47)/2,-d/2,w,h+1.47,d-.32,schoolWall)
+  f.block(0,-d/2,w,d)
+  f.box(0,3.29,-d/2,w+.123,.143,d+.152,dress)
+  f.box(0,6.196,-d/2,w+.123,.162,d+.152,dress)
+  roofPlanes(f,{wings:[{width:d+.09,depth:w+.128,y:h,z:-d/2,rise:3.533,yaw:pi/2},
+    {width:w+.116,depth:4.49,y:h,z:-5.49,rise:1.597,hip:1.96}],colour:schoolSlate,thickness:.107})
+  f.gable(0,h,-d+.085,.17,3.49,w,schoolWall,pi/2)
+  window(front,'upper-centre',0,4.919)
+  schoolPorch(front,true)
+  atticLight(front)
+  quoins(front,w,h)
+  rear.door({id:'back',width:1.064,height:2.12,sill:gradedSill(rear,0,1.26),kind:'boarded'})
   for(const k of sides){
-    attic.beam(0,9.824,.119,k*4.286,6.834,.119,.176,sill)
-    window(f,k*3.091,1.712)
-    window(f,k*3.091,5.095)
-    const wing=face(f,k*10.296,-.76)
-    body(wing,11,4.11,5.97)
-    schoolPorch(face(wing,0,1.72),false)
-    pitch(wing,0,4.11,-2.985,11,5.97,1.71,roof,ashlar)
-    wing.box(0,4.249,.012,11,.554,.38,ashlar)
-    wing.box(0,4.562,.012,11.08,.132,.455,sill)
-    for(const j of sides){
-      window(wing,j*3.39,1.846)
-      window(face(wing,0,-5.97,pi),j*3.39,1.638)
-      wing.beam(k*5.5,5.864,-2.985,k*5.5,4.118,-2.985+j*3.096,.158,sill)
-      f.beam(k*4.826,9.428,-3.72,k*4.826,6.921,-3.72+j*3.85,.171,sill)
+    const id=k<0?'east':'west'
+    f.beam(0,11.078,.052,k*4.837,h+.022,.052,.147,dress)
+    for(const [y,floor] of [[1.67,'lower'],[4.919,'upper']]){
+      window(front,id+'-'+floor,k*3.179,y)
+      window(rear,id+'-'+floor,k*2.763,y)
     }
-    flue(wing,k*4.14,-2.973,6.432,ashlar)
-    const rear=face(f,0,-7.44,pi)
-    window(rear,k*2.667,1.692)
-    window(rear,k*2.667,5.057)
-    path([wing.point(0,1.59),wing.point(0,8.92)],1.199)
+    const wing=face(f,k*10.3,-.76)
+    wing.w=11
+    const {front:street,rear:yard,ends}=streetRange({id:'minster-lovell/charterville/school-'+id,
+      period:1905,source:'NHLE 1053438, POX0130581, POX0011622',inferred:'Rear lights and entrance',
+      depth:5.97,eaves:4.11,wall:schoolWall,gableEnds:[k],roof:{rise:1.97,cover:schoolSlate}},wing)
+    quoins(street,11,4.11)
+    schoolPorch(street,false)
+    yard.door({id:'back',width:.972,height:2.053,sill:gradedSill(yard,0,1.083),kind:'boarded'})
+    for(const j of sides){
+      window(street,'room-'+j,j*3.39,1.81,true)
+      window(yard,'room-'+j,j*3.39,1.634,true)
+      wing.beam(k*5.515,6.169,-2.985,k*5.515,4.112,-2.985+j*3.091,.174,dress)
+    }
+    ends[k].opening({id:'slit',kind:'fixed',x:0,y:4.828,width:.22,height:.688,rows:1,lights:1,trim:dress})
+    // The band returns round the foot of each gable, below its slit.
+    wing.box(0,4.117,.012,11,.314,.31,schoolWall)
+    wing.box(0,4.295,.012,11.08,.116,.386,dress)
+    const x=k*3.93,z=-4.586
+    f.box(x,9.031,z,.674,4.415,1.067,schoolWall)
+    f.box(x,11.226,z,.837,.174,1.209,dress)
+    for(const j of sides){
+      f.box(x,11.605,z+j*.265,.421,.633,.429,'#7e5b47')
+      f.box(x,11.893,z+j*.265,.482,.129,.482,'#8d6c54')
+      f.flue(x,11.956,z+j*.265)
+    }
+    path([wing.survey(0,1.59),wing.survey(0,9.38)],1.274)
   }
-  parcel([f.point(-16.7,1.16),f.point(16.7,1.16),f.point(16.7,8.41),
-    f.point(-16.7,8.41)],lawn)
-  path([f.point(0,1.52),f.point(0,8.71)],2.46)
-  barn(-19790.5,-4385.1,-19783.4,-4386,3.57,2.44)
-  barn(-19797.4,-4372.65,-19789.3,-4373.3,5.81,2.64,slate)
+  parcel([f.point(-16.7,1.16),f.point(16.7,1.16),f.point(16.7,8.41),f.point(-16.7,8.41)],lawn)
+  path([f.point(0,1.52),f.point(0,9.89)],1.984)
+  // POX0130581: hedges rather than a single continuous wall across the
+  // three porch axes. Use a low return on the east, per POX0011622.
+  for(const [x,X] of [[-15.78,-11.57],[-9.18,-2.031],[1.79,9.18],[11.57,15.78]])
+    hedge(...f.point(x,5.87),...f.point(X,5.87),.91)
+  boundary([f.point(-15.944,5.87),f.point(-15.944,-.32),f.point(-15.944,-.71)],1.063)
+  shed('school-coal',[-19790.5,-4385.1],[-19783.4,-4386],3.57,2.44)
+  shed('school-yard',[-19797.4,-4372.65],[-19789.3,-4373.3],5.81,2.64)
 }
 
-// Primitive Methodist chapel on the east of Brize Norton Road,
-// OS SP312 101 at BM 388.7. The Methodist 1940 inventory records
-// stone and 100 sittings. EA composite still shows a narrow 6 m
-// ridge. The entrance, gable furniture and glazing are conjectural.
+// Primitive Methodist chapel on Brize Norton Road, BM 388.7. OS SP312
+// 101, Methodist 1940 inventory (Minster East End), Geograph 308095
+// dates it to 1893. Stone hall only. The narrow ridge survives at
+// about 6 m. The round heads and division of the glazing are inferred.
 function chapel(){
-  const f=site(0,0,-19782.2,-3606.4,2.226)
-  const w=5.36,d=10.09,h=4.19
-  masonry(f,0,h/2-.63,-d/2,w,h+1.26,d,rubble)
-  f.block(0,-d/2,w,d)
-  pitch(face(f,0,-d/2,pi/2),0,h,0,d,w,2.016,slate,ashlar)
-  door(f,0,1.428,2.317,'#594638')
-  f.cyl(0,2.325,.096,.648,.648,.109,pane,22,0,pi/2)
-  f.box(0,1.128,.22,.056,2.223,.072,tar)
-  arch(f,0,2.34,.775,.715,.172,.161,cream)
-  f.box(0,3.712,.067,2.28,.752,.19,ashlar)
-  f.sign('PRIMITIVE',0,3.851,.17,2.03,.258,ashlar,tar)
-  f.sign('METHODIST CHAPEL',0,3.547,.17,2.093,.229,ashlar,tar)
-  f.cyl(0,4.803,.069,.39,.39,.116,sill,16,0,pi/2)
-  f.cyl(0,4.803,.133,.292,.292,.038,iron,16,0,pi/2)
+  const g=site(0,0,-19782.2,-3606.4,2.226),w=5.36,d=10.09,h=4.19
+  const f=face(g,w/2,-d/2,pi/2)
+  f.w=d
+  const {front,rear,ends}=streetRange({id:'minster-lovell/charterville/primitive',period:1905,
+    source:'OS 25 inch BM 388.7, Methodist Inventory 1940, Geograph 308095',
+    inferred:'Arched joinery, south return and gate',wall:farmStone,depth:w,eaves:h,
+    roof:{cover:slate,rise:2.016},gableEnds:sides},f)
+  const entry=ends[-1]
+  const sill=gradedSill(entry,0,1.627,.116)
+  historicDoor(entry,{id:'door',width:1.384,height:2.795,sill,paint:'#554336',paired:true,
+    head:'round',trim:ashlar,hardware:'strap',rise:.692})
+  entry.box(0,sill-.169,.29,1.921,.32,.764,dress)
   for(const k of sides){
-    f.beam(0,6.29,.067,k*2.8,4.184,.067,.177,sill)
-    f.box(k*(w/2-.203),2.012,.043,.411,4.287,.208,ashlar)
-    const side=face(f,k*w/2,-d/2,k*pi/2)
-    for(const x of [-3.042,0,3.042]){
-      side.cyl(x,2.907,.048,.591,.591,.071,pane,16,0,pi/2)
-      opening(side,x,2.08,1.18,1.689,3,2,cream)
-      arch(side,x,2.927,.646,.622,.102,.126,sill)
-    }
+    entry.beam(0,6.262,.049,k*2.8,4.184,.049,.153,dress)
+    entry.box(k*2.528,1.57,.029,.313,5.261,.161,dress)
+    entry.opening({id:'side-'+k,kind:'fan',x:k*1.681,y:2.187,width:.624,height:1.762,
+      lights:2,rows:3,trim:chalk})
   }
-  path([f.point(0,.27),f.point(0,7.43)],1.773)
+  entry.aperture({x:0,width:.87,base:4.027,top:4.897,part:'vent'})
+  const trace=stoneTrace(mouldings(entry,380)),outer=roundel(0,4.462,.414),inner=roundel(0,4.462,.319)
+  trace.plane(edge,.006,[[-.435,4.027],[-.435,4.897],[.435,4.897],[.435,4.027]],[inner])
+  trace.bevel(edge,outer,.076,outer,.006)
+  trace.plane(edge,.076,outer,[inner])
+  trace.bevel(reveal,inner,.076,inner,-.138)
+  trace.plane(shadow,-.144,inner)
+  for(let j=-2;j<=2;j++)entry.box(0,4.462+.101*j,-.054,.607-.073*Math.abs(j),.048,.07,plank,0,0,.4)
+  for(const p of [front,rear])for(const x of [-3.042,0,3.042]){
+    p.opening({id:'light-'+x,x,y:2.28,width:1.115,height:2.402,lights:3,rows:4,
+      kind:'fan',trim:chalk,sill:stone})
+    arch(p,x,2.924,.629,.628,.103,.119,ashlar)
+  }
+  path([entry.survey(0,.27),entry.survey(0,9.92)],1.773)
 }
 
 // Each frontage is taken separately, including abandoned and rebuilt
@@ -292,7 +481,7 @@ const west=[
   [-19790.7,-3893.9,-1.61,4],[-19788.6,-3839.2,-1.584,2],
   [-19793.4,-3780,-1.46,4],[-19799.6,-3724.8,-1.508,2],
   [-19829.2,-3620.6,-1.254,3],[-19848.8,-3565.8,-1.413,3],
-  [-19862.9,-3516.9,-1.429,-2],[-19876.2,-3462.4,-1.326,2],
+  [-19862.9,-3516.9,-1.429,0],[-19876.2,-3462.4,-1.326,2],
   [-19890.7,-3409.6,-1.332,3],[-19912.3,-3355.9,-1.238,2],
   [-19939.8,-3297.4,-1.247,2],[-19964,-3227.9,-1.253,1],
   [-20006.9,-3136,-1.109,-2]
@@ -432,9 +621,25 @@ function garden(s,f,entry,index,angle,approach){
   if(index%3===2)broadleaf(s,...point(-side*5.31,length-2.3),5.83,true)
 }
 
-function holdings(s,plots,road,offset){
+// Detached buildings read independently of the lean-to. POX0065318
+// (1971) shows a framed gable and open cart entrance beside the house.
+// Use this as a type only. Individual joinery is conjectural.
+function shed(plot,from,to,depth,eaves){
+  const {front,ends}=streetRange({id:'minster-lovell/charterville/'+plot,from,to,
+    period:1905,source:'OS SP3110, SP3109, POX0065318',inferred:'Use and carpentry',
+    depth,eaves,wall:farmStone,roof:{rise:depth*.352,cover:slate},gableEnds:[-1]})
+  const x=front.w*.116,w=Math.min(2.66,front.w*.516)
+  const sill=gradedSill(front,x,w)
+  front.door({id:'cart',x,width:w,height:eaves-.314-sill,sill,kind:'boarded',paired:true,paint:plank,trim:oak})
+  front.box(x,eaves-.217,.01,w+.297,.208,.208,oak)
+  if(front.w>5.98)front.opening({id:'light',kind:'fixed',x:-front.w*.33,y:1.453,width:.831,
+    height:.713,lights:3,rows:2,trim:material('wood',plank)})
+  ends[-1].opening({id:'vent',kind:'fixed',x:0,y:eaves-.04,width:.203,height:.613,rows:1,lights:1,trim:stone})
+}
+
+function holdings(s,plots,road,offset,street){
   for(const [i,[a,b,angle,type,x,z,approach=angle]] of plots.entries()){
-    const index=i+offset,f=chartist(s,a,b,angle,type,index)
+    const index=i+offset,f=chartist(a,b,angle,type,index,street+'-'+(i+1))
     const entry=entrance(road,a,b,approach)
     if(entry){
       gate(s,entry,index)
@@ -539,18 +744,28 @@ export function charterville(s){
   const brize=minsterLovellRoads.find(([line])=>line.at(-1)[0]===-20030)
   const upper=minsterLovellRoads.find(([line])=>line[0][0]===-20040)
   const spur=minsterLovellRoads.find(([line])=>line[0][0]===-19899)
-  holdings(s,crescent,upper,0)
-  holdings(s,witneyRoad,minsterLovellRoads[0],8)
-  holdings(s,east,brize,11)
-  holdings(s,west,brize,37)
-  holdings(s,bushey,spur,56)
+  holdings(s,crescent,upper,0,'crescent')
+  holdings(s,witneyRoad,minsterLovellRoads[0],8,'witney')
+  holdings(s,east,brize,11,'brize-east')
+  holdings(s,west,brize,37,'brize-west')
+  holdings(s,bushey,spur,56,'bushey')
   school()
   chapel()
   pump(-19817,-4376.3)
-  barn(-19456,-4490.5,-19440.8,-4487.4,3.722,2.67,slate)
-  barn(-19600.3,-3317.4,-19590.1,-3320.3,3.45,2.36)
-  barn(-19289.1,-3334.6,-19280.1,-3334.6,5.71,2.96)
-  barn(-19290,-3396.5,-19295.6,-3407.5,4.71,2.61)
+  shed('witney-yard',[-19456,-4490.5],[-19440.8,-4487.4],3.722,2.67)
+  shed('bushey-yard',[-19600.3,-3317.4],[-19590.1,-3320.3],3.45,2.36)
+  // NHLE 1053467 SP31708 09843. The little roof beyond the end of
+  // the track is a house, turned a quarter turn to face the path.
+  const end=chartist(-19290.05,-3340.18,1.598,1,68,'brooks-holding')
+  path([end.point(0,1.01),[-19300.4,-3341.09],[-19313.4,-3368]],1.44)
+  pump(-19285.1,-3333.67)
+  shed('bushey-east',[-19290,-3396.5],[-19295.6,-3407.5],4.71,2.61)
+  // Detached working ranges in 17k, 26, 16d and 22d.
+  shed('orchard-west',[-19822,-3787],[-19810.1,-3785.8],3.84,2.32)
+  shed('orchard-south',[-19819,-3766.8],[-19808.2,-3768.1],3.55,2.25)
+  shed('allotment-26',[-19878,-3510.7],[-19871.6,-3509.1],4.97,2.44)
+  shed('allotment-16d',[-19551.5,-4258.1],[-19545.9,-4256],3.13,2.347)
+  shed('allotment-22d',[-19904.3,-3110.4],[-19899.9,-3108.8],5.42,2.46)
   pump(-19852.6,-4381.43)
   orchards(s)
   strips()

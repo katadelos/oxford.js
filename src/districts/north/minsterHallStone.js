@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {mouldings,patch as loft} from '../../architecture/nearby.js'
+import {wallInfill} from '../../architecture/gable.js'
+import {material} from '../../architecture/materials.js'
+import {section} from '../../architecture/profiles.js'
 import {face,sides,pi} from '../../architecture/range.js'
 
 export const rubble='#b5a68b',grey='#a89b86',ashlar='#ccbea3',pale='#dacfb5',moss='#797557'
@@ -84,15 +88,19 @@ function arc(t,r,h){
 }
 
 export function order(f,x,y,r,h,z,w,c=ashlar){
-  for(const k of sides)for(let j=0;j<9;j++){
-    const [a,b]=arc(j/9,r,h),[A,B]=arc((j+1)/9,r,h)
-    f.beam(x+k*a,y+b,z,x+k*A,y+B,z,w,c)
-  }
+  const side=k=>Array.from({length:10},(_,j)=>{
+    const [a,b]=arc(j/9,r,h)
+    return [x+k*a,y+b]
+  })
+  const q=mouldings(f,380),paint=new T.Color(c)
+  const profile=[[-.5,-.5],[-.5,.33],[-.33,.5],[.33,.5],[.5,.33],[.5,-.5],[-.5,-.5]]
+  section([...side(-1),...side(1).reverse().slice(1)],profile.map(([a,t])=>[a*w,z+t*w]),
+    (...p)=>q(paint,...p))
 }
 
 // The web above a head fits the same arcs as its stone dressings.
 // It spans the full thickness so that walking through gives a soffit.
-function head(f,x,w,y,h,d){
+export function head(f,x,w,y,h,d){
   const r=w/2,outline=new T.Shape()
   outline.moveTo(x-r,y)
   for(const k of sides)for(let j=1;j<=9;j++){
@@ -101,10 +109,35 @@ function head(f,x,w,y,h,d){
   }
   outline.lineTo(x+r,y+h+.073)
   outline.lineTo(x-r,y+h+.073)
-  const geo=new T.ExtrudeGeometry(outline,{depth:d,bevelEnabled:false}).translate(0,0,-d/2)
-  const mesh=new T.Mesh(geo,vaultMaterial)
-  mesh.castShadow=mesh.receiveShadow=true
-  f.add(mesh)
+  infill(f,outline,d)
+}
+
+function infill(f,outline,d){
+  const {vertices,pose}=wallInfill(f,material('rubble',rubble))
+  const panel=new T.ExtrudeGeometry(outline,{depth:d,bevelEnabled:false})
+  panel.translate(0,0,-d/2).applyMatrix4(pose)
+  vertices.push(...panel.attributes.position.array)
+}
+
+// POX0071290, c.1900–03: daylight through a fourth little vent
+// under the ridge. The rakes have lost their weathering in places.
+export function gable(f){
+  const outline=new T.Shape()
+  outline.moveTo(-.399,11.737)
+  for(const [x,y] of [[.952,12.72],[1.499,13.09],[1.822,13.08],[3.112,14.152],
+    [4.376,15.538],[4.993,15.543],[6.456,14.248],[7.663,13.36],[9.82,11.737]])outline.lineTo(x,y)
+  const vent=new T.Path()
+  vent.moveTo(4.445,13.284)
+  vent.lineTo(4.445,14.002)
+  vent.lineTo(4.937,14.002)
+  vent.lineTo(4.937,13.284)
+  outline.holes.push(vent)
+  infill(f,outline,1.179)
+  for(const k of sides){
+    tornEnd(face(f,k<0?.172:9.248,0),0,.429,.996,k,11.65)
+    f.box(4.717,14.093,k*.583,.914,.193,.158,grey)
+    f.box(4.717,13.223,k*.577,.837,.123,.117,ashlar)
+  }
 }
 
 // A light or passage is [centre, width, sill, spring, rise]. Provide
@@ -121,8 +154,9 @@ export function wall(f,left,right,h,d,holes=[],col=rubble){
     }
     pier(f,l,r,h,d,base,col)
   }
-  for(const [x,w,b,y,rise] of holes){
+  for(const [x,w,b,y,rise,bare] of holes){
     if(rise)head(f,x,w,y,rise,d)
+    if(bare)continue
     for(const k of sides){
       const z=k*(d/2+.014)
       if(rise){
@@ -139,6 +173,30 @@ export function wall(f,left,right,h,d,holes=[],col=rubble){
   }
 }
 
+// The same schedule locates the masonry cuts, unglazed tracery and
+// workshop elevations. A passage is measured above the walking surface,
+// but the void goes right through the foundation on the sloping site.
+export function measured(model,id,f,l,r,h,d,schedule,k=1,col=rubble,top=h){
+  const centre=(l+r)/2,front=model.elevation(id,face(f,centre,k*d/2,k<0?pi:0),{
+    width:r-l,base:0,top,wall:col
+  })
+  const holes=[]
+  for(const [name,x,width,b,spring,rise,bare=false,fill] of schedule){
+    const sill=Math.max(0,b),height=spring+rise-sill
+    const part={x:k*(x-centre),y:sill+height/2,width,height,rise}
+    if(b<0){
+      front.part(name,{kind:'passage',...part})
+      holes.push([x,width,b,spring,rise,bare])
+    }else front.opening({id:name,...part,kind:fill?'tracery':rise?'pointed':'square',
+      lights:fill?2:1,bars:0},item=>{
+      holes.push([centre+k*item.x,item.width,b,spring,item.rise,bare])
+      fill?.(f,x,b,width,height)
+    })
+  }
+  wall(f,l,r,h,d,holes,col)
+  return front
+}
+
 // Broken masonry is placed by course along a measured skyline.
 // Cap stones overhang the face, with an occasional tuft in a joint.
 export function scar(f,left,right,y,d,seed=0){
@@ -149,16 +207,53 @@ export function scar(f,left,right,y,d,seed=0){
     f.box(x,y+h/2-.032,.038*u,w-.014,h+.065,d+.049*u,chips[(j+seed)%6],0,.048*u)
     if(u>.45)f.box(x-.049,y+h+.044,.081*v,w*.87,.109,d*.82,chips[(j+seed+1)%6],0,-.097*u)
     if(v>.82)f.ball(x,y+h+.073,.312*d*u,.242,.117,.174,moss)
+    if(d>.6&&u<.14){
+      const k=u<-.37?-1:1
+      for(let j=0;j<3;j++){
+        const len=w*(.83+.27*Math.sin(x*5+j))
+        f.box(x+.07*Math.cos(j+x),y-.065-j*.127,k*(d*.5-.069),
+          len,.122,.238+.077*Math.cos(j*4.8+x),chips[(j+seed+2)%6],.078*u,.04*v)
+      }
+    }
   }
 }
 
 export function broken(f,l,r,base,top,d=1){
-  const n=Math.ceil((r-l)/.409),step=(r-l)/n
+  // Slipped beds alternate with slopes of exposed core. Keep the
+  // skyline continuous through the rubble and both skins. Collision
+  // still follows the individual lengths above ankle height.
+  const n=Math.ceil((r-l)/.366),step=(r-l)/n
+  const path=new T.Shape()
+  path.moveTo(l,base)
+  let last=base,raised=false
   for(let i=0;i<n;i++){
-    const a=l+i*step,b=a+step,y=top((a+b)/2)
-    if(y<base+.02)continue
-    pier(f,a,b,y,d,base,i%3?rubble:grey)
-    scar(f,a,b,y,d,i)
+    const a=l+i*step,b=a+step,x=(a+b)/2
+    const u=Math.sin(8.2*x+base),v=Math.cos(x*3.77)
+    const y=Math.max(base+.003,top(x))
+    if(y<base+.014){
+      if(i)path.lineTo(a,base+.003)
+      last=base+.003
+      continue
+    }
+    const y0=Math.max(base+.004,.73*y+.27*(i?last:y)+.056*u)
+    path.lineTo(a,y0)
+    path.lineTo(x-.04,Math.max(base+.004,y+.054*v))
+    path.lineTo(b-.034,Math.max(base+.004,y-.037*u))
+    if(base<1.7&&y>.24)f.block(x,0,step,d)
+    last=y
+    raised=true
+    const h=.137+.058*u
+    f.box(x,y-.012,.022*u,step+.023,h,d+.067*v,chips[i%6],0,.178*u)
+    if(v>.1){
+      const k=u<0?-1:1
+      f.box(x,y+.086,k*.14*d,step*.87,.135,d*.61,grey,.076*v,-.208*u)
+      if(u>.48)f.ball(x,y+.153,.092*d,.23,.123,.22,moss)
+    }
+  }
+  if(raised){
+    path.lineTo(r,last)
+    path.lineTo(r,base)
+    infill(f,path,d)
   }
 }
 
@@ -174,53 +269,36 @@ export function tornEnd(f,x,h,d,dir,base=0){
 // Islands of old lime plaster with edges lost in small scallops and
 // flakes. Keep individual exposures clear of jambs, recesses and lights.
 export function plaster(f,x,y,z,w,h,tint='#c3ad89'){
-  const shape=new T.Shape()
-  for(let j=0;j<46;j++){
-    const a=j*pi/23,n=.88+.122*Math.sin(5*a+x)+.106*Math.sin(j*5.184+y)
-    const t=Math.cos(a),u=Math.sin(a)
-    const X=x+w*.46*Math.sign(t)*Math.pow(Math.abs(t),.45)*n
-    const Y=y+h*.46*Math.sign(u)*Math.pow(Math.abs(u),.45)*n
+  // Keep edge losses the size of one stone on long panels too.
+  // Broad sheltered islands survive on the reveals, with smaller
+  // flakes coming free along the margins of the plaster.
+  const shape=new T.Shape(),n=Math.ceil((w+h)*5.5)
+  for(let j=0;j<n;j++){
+    const a=j*2*pi/n,t=Math.cos(a),u=Math.sin(a)
+    const r=.887+.068*Math.sin(3*a+x)+.052*Math.sin(5*a+y)
+    const chip=.063*Math.sin(11*a+y)+.048*Math.sin(j*2.16+x)
+    const X=x+Math.sign(t)*Math.pow(Math.abs(t),.545)*(w*.49*r+chip)
+    const Y=y+Math.sign(u)*Math.pow(Math.abs(u),.545)*(h*.49*r+chip)
     if(j)shape.lineTo(X,Y)
     else shape.moveTo(X,Y)
   }
-  const geo=new T.ShapeGeometry(shape)
-  geo.translate(0,0,z)
-  const lime=new T.Mesh(geo,new T.MeshLambertMaterial({color:tint,side:T.DoubleSide}))
-  lime.receiveShadow=true
-  f.add(lime)
-}
-
-// Cusped transomed pairs. The lights are empty and the quatrefoils
-// are pierced. Each curved bar has depth when seen from the side.
-export function tracery(f,x,b,w,h,z,tiers=2){
-  const r=w/4-.046
-  f.box(x,b+h/2,z,.109,h,.229,ashlar)
-  for(let i=0;i<tiers;i++){
-    const top=b+h*(i+1)/tiers,y=top-r*1.44
-    if(i)f.box(x,b+h*i/tiers,z,w,.14,.268,ashlar)
-    for(const k of sides){
-      const u=x+k*w/4
-      for(const j of sides){
-        const p=(a,t)=>[u+j*r*a,y+t*r,z]
-        const points=[p(1,0),p(.88,.39),p(.65,.51),p(.71,.72),p(.399,.877),p(.34,1.1),p(.125,1.193),p(0,1.424)]
-        for(let n=1;n<points.length;n++)f.beam(...points[n-1],...points[n],.087,pale)
-        quatrefoil(f,u+j*.737*r,top-.314*r,z,.227*r)
-      }
+  const {vertices,pose}=wallInfill(f,material('render',tint))
+  const lime=new T.ShapeGeometry(shape).toNonIndexed()
+  if(z<0){
+    const p=lime.attributes.position
+    for(let j=0;j<p.count;j+=3){
+      const x=p.getX(j),y=p.getY(j)
+      p.setXY(j,p.getX(j+1),p.getY(j+1))
+      p.setXY(j+1,x,y)
     }
   }
-}
-
-export function quatrefoil(f,x,y,z,r){
-  function point(i){
-    const t=i*pi/8,d=r*(1+.177*Math.cos(4*t))
-    return [x+d*Math.cos(t),y+d*Math.sin(t),z]
-  }
-  for(let j=0;j<16;j++)f.beam(...point(j),...point(j+1),Math.max(.046,r*.29),ashlar)
+  lime.translate(0,0,z).applyMatrix4(pose)
+  vertices.push(...lime.attributes.position.array)
 }
 
 // Intersecting barrel vaults. Four webs run from the diagonal ribs to
 // the wall and transverse arches. The aisle is clear beneath each rib.
-export function bay(f,x,z,y,r,d,rise){
+export function bay(f,x,z,y,r,d,rise,rose){
   const points=[]
   for(const k of sides)for(const swap of [false,true]){
     const p=(j,edge)=>{
@@ -230,8 +308,23 @@ export function bay(f,x,z,y,r,d,rise){
     for(let j=-10;j<10;j++){
       if(j>-10)points.push(...p(j,0),...p(j,1),...p(j+1,0))
       if(j<9)points.push(...p(j,1),...p(j+1,1),...p(j+1,0))
-      if(!swap)f.beam(...p(j,0),...p(j+1,0),.135,pale)
     }
+  }
+  // The rib is set into both webs. Two fillets border a projecting
+  // roll which reaches the carved boss and the respond capital.
+  const draw=loft(f,185),stone=new T.Color(pale)
+  const rib=[[-.114,.052],[-.103,-.048],[-.064,-.052],[-.037,-.113],[.037,-.113],[.064,-.052],[.103,-.048],[.114,.052]]
+  const span=Math.hypot(r,d)
+  for(const k of sides){
+    const rings=[]
+    for(let j=-10;j<=10;j++){
+      const a=j*pi/20,c=Math.cos(a),s=Math.sin(a)
+      rings.push(rib.map(([u,v])=>{
+        const t=s*(1+v/span)
+        return [x+k*r*t+d*u/span,y+(rise+v)*c,z+d*t-k*r*u/span]
+      }))
+    }
+    draw(stone,rings)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -240,8 +333,22 @@ export function bay(f,x,z,y,r,d,rise){
   web.castShadow=web.receiveShadow=true
   f.add(web)
   f.cyl(x,y+rise-.077,z,.264,.224,.163,ashlar,12)
-  for(let i=0;i<8;i++)f.ball(x+.162*Math.cos(i*pi/4),y+rise-.196,z+.162*Math.sin(i*pi/4),.096,.082,.096,pale)
-  f.ball(x,y+rise-.238,z,.117,.084,.117,ashlar)
+  // Emery p.118: oak leaf and rose. Their radial arrangement and
+  // sequence here are inferred. Model ridges in relief on the underside.
+  const q=mouldings(f),cream=new T.Color(ashlar)
+  const count=rose?5:6
+  for(let i=0;i<count;i++){
+    const a=i*2*pi/count,c=Math.cos(a),s=Math.sin(a)
+    const tip=(t,u,v)=>[x+t*c-u*s,y+rise-.14-v,z+t*s+u*c]
+    const leaf=rose?[[0,0],[.1,.078],[.18,.11],[.249,.08],[.293,0]]:
+      [[0,0],[.109,.062],[.125,.029],[.18,.087],[.213,.053],[.248,.093],[.284,.061],[.309,0]]
+    for(const k of sides)for(let j=1;j<leaf.length;j++){
+      const [t,w]=leaf[j-1],[T,W]=leaf[j]
+      q(rose?cream:stone,tip(t,0,.108-.18*t),tip(t,k*w,.031),tip(T,k*W,.031),tip(T,0,.108-.18*T))
+      q(cream,tip(t,k*w,.032),tip(t,k*w,-.044),tip(T,k*W,-.044),tip(T,k*W,.032))
+    }
+  }
+  f.cyl(x,y+rise-.228,z,rose?.108:.087,.078,.09,pale,9)
 }
 
 export function returnWall(s,x,z){

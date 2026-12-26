@@ -1,3 +1,8 @@
+import {Color} from 'three'
+import {mouldings} from '../../architecture/nearby.js'
+import {building} from '../../architecture/building.js'
+import {retain} from '../../core/placement.js'
+import {court} from './minsterHallCourt.js'
 import {site} from '../../core/site.js'
 import {face,pi,sides,iron,oak} from '../../architecture/range.js'
 import {broadleaf} from '../../landscape/trees.js'
@@ -12,23 +17,40 @@ import {rubble,grey,ashlar,limestone} from './minsterHallStone.js'
 function dovecote(){
   const s=site(0,0,-18539.95,-4946.3,.32)
   const count=40,w=8.6*Math.tan(pi/count)
-  for(let i=1;i<count;i++){
+  const circle=(r,i)=>[r*Math.sin(i*2*pi/count),r*Math.cos(i*2*pi/count)]
+  const outline=Array.from({length:count},(_,i)=>s.survey(...circle(4.3,i+.5)))
+  const model=building(face(s,0,4.3),{id:'minster-lovell/dovecote',period:1905,
+    width:8.6,depth:8.6,eaves:5.839,rise:4.542,wall:rubble,outline,
+    source:'OS SP3211, NHLE 1014554, 1367756 and EA DSM',
+    inferred:'Door bearing and hinge fittings. Height follows EA.'})
+  for(let i=2;i<count-1;i++){
     const a=i*2*pi/count,f=face(s,3.7*Math.sin(a),3.7*Math.cos(a),a)
-    limestone(f,0,2.22,0,w+.002,7.124,1.2,i%7?rubble:'#b09e80')
+    limestone(f,0,1.457,0,w+.002,5.598,1.2,i%7?rubble:'#b09e80')
+    limestone(f,0,4.557,0,w+.002,.602,1.2,'#978c74')
+    limestone(f,0,5.319,0,w+.002,.922,1.2,ashlar)
     f.obstacle(0,0,w,1.2)
   }
-  // Nearly circular filled footprint with a recessed, closed door.
-  for(let j=-5;j<=5;j++){
-    const z=j*.772,w=2*Math.sqrt(4.3**2-z*z)
-    s.footprint(0,z,w,.772)
-  }
+  s.footprintPolygon(outline.map((_,i)=>circle(4.3,i+.5)))
   s.obstacle(0,0,5.8,5.8)
-  const door=face(s,0,4.3)
-  limestone(door,0,2.22,-.611,w+.014,7.124,1.2,rubble)
-  door.box(0,1.855,-.011,1.695,.351,.247,ashlar)
+  // Cut through three staves. Set the leaf behind the chord between
+  // their outer arrises. UK Southwest 'Dovecote', 14 February 2020,
+  // shows the darker band of weathering below the projecting eaves.
+  const [half,z]=circle(4.3,1.5)
+  const front=model.elevation('yard',face(s,0,z),{width:half*2})
+  front.part('leaf',{kind:'door',x:0,y:.833,width:1.113,height:1.695})
+  const door=retain(face(s,0,z-.198),'dovecote-door')
+  limestone(front,0,2.971,-.582,2*half+.029,2.57,1.164,rubble)
+  limestone(front,0,4.557,-.582,2*half+.029,.602,1.164,'#978c74')
+  limestone(front,0,5.319,-.582,2*half+.029,.922,1.164,ashlar)
+  for(const k of sides){
+    limestone(front,k*(half+.557)/2,.177,-.582,half-.557,3.03,1.164,rubble)
+    front.obstacle(k*(half+.557)/2,-.582,half-.557,1.164)
+  }
+  front.obstacle(0,-.227,1.129,.149)
+  door.box(0,1.855,.17,1.695,.351,.247,ashlar)
   door.box(0,.736,.015,1.113,1.967,.062,'#3d352a')
   for(const k of sides){
-    for(let i=0;i<7;i++)door.box(.659*k,.012+.257*i,.033,.234,.249,.195,i%3===1?grey:ashlar)
+    for(let i=0;i<7;i++)door.box(.675*k,.012+.257*i,.072,.234,.249,.312,i%3===1?grey:ashlar)
     door.box(k*.523,.769,.071,.086,1.812,.128,oak)
   }
   for(let j=-3;j<=3;j++)door.box(j*.134,.771,.061,.128,1.796,.081,j%2?'#765e41':'#705b40')
@@ -39,7 +61,7 @@ function dovecote(){
     for(const x of [-.431,-.164,.039])door.ball(x,y,.142,.019,.019,.017,'#665d52')
   }
   door.box(.366,.828,.127,.222,.092,.041,iron)
-  door.box(0,.025,.147,1.197,.148,.483,grey)
+  door.box(0,.025,.254,1.197,.148,.694,grey)
   for(const [y,r,h,c] of [[5.328,4.396,.154,ashlar],[5.49,4.356,.168,grey],[5.638,4.458,.142,ashlar],
     [5.767,4.551,.116,'#635c4d']])s.cyl(0,y,0,r,r,h,c,count)
   const slate=['#665e52','#736b59','#71665a','#645f50']
@@ -69,17 +91,22 @@ function dovecote(){
 // here at the date modelled.
 function marsh(){
   const ground={colour:'#687145',height:.38,priority:2}
+  const blades=['#828245','#6a7339','#9b9448'].map(c=>new Color(c))
   parcel([[-18549,-4799],[-18543,-4805],[-18522,-4811],[-18502,-4816],
     [-18498,-4805],[-18495,-4793],[-18501,-4782],[-18515,-4784],[-18524,-4791],
     [-18533,-4793],[-18546,-4795]],ground)
-  for(const [a,b,n] of [[-18546,-4799,8],[-18538,-4804,8],[-18528,-4807,10],[-18524,-4794,6],
+  for(const [a,b,n] of [[-18546,-4799,8],[-18538,-4804,8],[-18526.65,-4806.41,10],[-18524,-4794,6],
     [-18516,-4801,4],[-18513,-4788,7],[-18510,-4810,5],[-18506,-4795,6]]){
     for(let i=0;i<n;i++){
-      const f=site(0,0,a+i*.756,b+1.08*Math.sin(i*2.734),i*1.681)
+      const f=retain(site(0,0,a+i*.756,b+1.08*Math.sin(i*2.734),i*1.681),'rushes')
       const h=.731+.221*Math.sin(i*3.973)
-      for(const k of sides){
-        f.beam(.11,-.151,.102,k*.281,h*.828,k*.246,.042,'#888643')
-        f.beam(0,-.113,0,k*.164,h,.037,.037,'#757544')
+      const draw=mouldings(f)
+      for(let j=0;j<11;j++){
+        const angle=j*2.4,s=Math.sin(angle),c=Math.cos(angle),height=h*(.78+.17*c)
+        const point=(length,y,w)=>[length*c-s*w,y,length*s+c*w]
+        const l=point(.229,height*.713,-.046),r=point(.229,height*.713,.046)
+        draw(blades[j%3],point(.084,-.161,-.029),point(.084,-.161,.029),r,l)
+        draw(blades[(j+1)%3],l,r,point(.427,height,0))
       }
       f.cyl(0,.41*h,0,.015,.018,h*1.367,'#878044',5)
       f.cyl(0,h,0,.038,.046,.203,'#71502f',6)
@@ -88,12 +115,12 @@ function marsh(){
 }
 
 export function grounds(g,s){
+  court(g,s)
   dovecote()
   marsh()
-  // The court has open grass to its south. Mature trees and a cluster
-  // of lower forms are confined to the meadow boundary on the west.
+  // Open grass between the ruined wings, taller trees in the west meadow.
   parcel([s.point(-26,1),s.point(18,-7),s.point(33,20),s.point(30,41),s.point(-21,41)],lawn)
-  for(const [x,z,h] of [[-27.51,11.066,15.37],[-28.33,17.462,8.451],[-28.61,30.84,12.223],
+  for(const [x,z,h] of [[-31.359,12.896,13.87],[-28.33,17.462,8.451],[-28.61,30.84,12.223],
     [-26.975,34.52,7.713],[-25.64,38.894,4.883]])broadleaf(g,...s.point(x,z),h,true)
   // Emery III p.118 describes decorative cobbles of uncertain date.
   // A broken diamond border is inferred. Ground paint follows the ramp.

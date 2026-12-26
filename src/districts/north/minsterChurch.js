@@ -6,8 +6,14 @@ import {minsterLovellPaths} from '../../survey/minsterLovell.js'
 import {path,lawn,parcel} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {pi,sides,run,face,oak,iron} from '../../architecture/range.js'
+import {placed} from '../../core/placement.js'
+import {gothicOrder,blindPanel} from '../../architecture/gothic/orders.js'
+import {building} from '../../architecture/building.js'
+import {openingContour} from '../../architecture/masonry/deepOpening.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
 import {masonry} from '../../architecture/materials.js'
-import {rubble,ashlar,weather,edge,order,archHead,window,buttress,roof} from './minsterChurchGothic.js'
+import {rubble,ashlar,weather,edge,order,archHead,churchWall,fabric,window,buttress,roof} from './minsterChurchGothic.js'
 import {fittings} from './minsterChurchInterior.js'
 
 // St Kenelm, c.1905. OS 25-inch SP3211, plot 136. The EA 1m DSM
@@ -36,17 +42,17 @@ function foundation(){
 // change section at the string below the bell chamber. Hopkins,
 // The English Village Church (1921), plate 81, shows the slender
 // flagstaff, four crenels a side and open north porch from the NW.
-function tower(f){
-  masonry(f,0,11.42,0,6.36,6.58,6.36,rubble)
+function tower(f,model){
+  f.box(0,8.224,0,6.33,.18,6.33,'#635441')
   f.cyl(.17,16.262,.31,.047,.07,3.794,'#ae9b72',8)
   f.ball(.17,18.17,.31,.086,.116,.086,weather)
   for(const [y,w,h,col] of [[10.6,6.68,.146,weather],[10.71,6.61,.11,ashlar],
     [14.17,6.59,.12,weather],[14.28,6.78,.142,ashlar],[14.38,6.65,.09,edge]])
     f.box(0,y,0,w,h,w,col)
   for(let i=0;i<4;i++){
-    const side=face(face(f,0,0,i*pi/2),0,3.18)
-    window(side,0,10.91,1.76,2.79,2,false,true)
-    if(i===0||i===3)window(side,1.34,8.95,.437,1.16,1)
+    const side=churchWall(model,'tower-'+i,face(face(f,0,0,i*pi/2),0,3.18),6.36,14.372,0,8.125,.551)
+    window(side,'belfry',0,10.91,1.76,2.79,2,true)
+    if(i===0||i===3)window(side,'lower',1.76,8.95,.437,1.16,1)
     masonry(side,0,14.754,-.159,6.37,.81,.375,rubble)
     side.box(0,15.096,-.142,6.42,.131,.508,ashlar)
     for(let j=-1;j<=2;j++){
@@ -80,18 +86,38 @@ function plankDoor(f,w,h){
   f.ball(.21,.91,.159,.047,.047,.06,'#9d7d48')
 }
 
-function doorway(f,w,h,rise,blocked=false){
+// Recessed closures at the west and south of the nave. The smaller
+// plank doors face opposite ways, towards the yard and into the choir.
+function doorway(g,id,x,w,h,rise,blocked=false,reverse=false){
+  const cut=openingContour({x,width:w,sill:.01,head:h+rise,rise,pointed:true})
+  g.pierce(cut)
+  g.part(id,{kind:'door',x,y:(h+rise)/2,width:w,height:h+rise})
+  const f=face(g,x,reverse?-g.depth:0,reverse?pi:0)
+  const panel=stoneTrace(mouldings(f,640)),draw=new T.Color(blocked?'#b6a78a':oak)
+  const opening=cut.map(([u,v])=>[u-x,v])
+  panel.plane(draw,-.197,opening)
+  panel.plane(draw,-.253,opening)
   for(const k of sides){
-    f.box(k*(w/2+.067),h/2,.086,.178,h,.174,ashlar)
-    f.box(k*(w/2+.126),h,.142,.283,.158,.193,weather)
+    f.box(k*(w/2+.067),h/2,.014,.148,h,.174,ashlar)
+    f.box(k*(w/2+.126),h,.049,.231,.118,.193,weather)
+    if(blocked){
+      f.ball(k*(w/2+.187),h-.114,.107,.092,.112,.105,ashlar)
+      f.box(k*(w/2+.187),h-.045,.112,.206,.077,.219,edge)
+    }
   }
-  order(f,0,h,w/2+.065,rise,.104,.158,ashlar)
-  order(f,0,h,w/2+.195,rise+.144,.159,.097,edge)
-  if(blocked)masonry(f,0,h/2,.032,w-.068,h,.059,'#ada086')
-  else plankDoor(f,w,h)
+  order(f,0,h,w/2+.065,rise+.063,.031,.141,ashlar)
+  order(f,0,h,w/2+.157,rise+.16,.089,.09,edge)
+  if(blocked){
+    masonry(f,0,h/2,-.2,w,h,.223,'#ad9f87')
+    const inner=face(f,0,-g.depth,pi)
+    order(inner,0,h,w/2+.055,rise+.062,.011,.109,ashlar)
+  }else{
+    plankDoor(face(f,0,-.26),w,h)
+    f.box(0,.057,-.084,w,.106,.551,ashlar)
+  }
 }
 
-function porch(f){
+function porch(f,model){
   // The two-centred outer opening stays clear through to the nave.
   // The 19th-century plank door is swung inward against the west jamb.
   const d=3.69,w=3.51,h=3.32
@@ -104,7 +130,8 @@ function porch(f){
     f.obstacle(k*1.191,d/2,.348,d-.84)
   }
   roof(face(f,0,0,-pi/2),d,w,h,2.113,3,true)
-  const p=face(f,0,d)
+  const p=model.elevation('porch',face(f,0,d),{width:w,top:h+2.113})
+  p.part('outer',{kind:'passage',x:0,y:1.424,width:2.054,height:2.849})
   archHead(p,1.027,w/2,1.875,.974,h,.42)
   for(const k of sides){
     masonry(p,k*1.277,.63,-.217,.493,2.49,.419,rubble)
@@ -122,11 +149,15 @@ function porch(f){
   }
   order(f,0,2.158,.837,.324,.134,.143,ashlar)
   f.box(0,2.56,.111,2.06,.155,.176,ashlar)
-  for(const [x,y,r] of [[0,2.78,.186],[-1.105,1.27,.152]]){
-    f.box(x,y+.169,.11,r*2,.337,.06,weather)
-    order(f,x,y+.34,r,.149,.158,.068,edge,5)
-    f.box(x,y,.15,r*2+.185,.098,.264,ashlar)
-  }
+  // NHLE 1053434 distinguishes the plain niche above the door
+  // from the cusped image niche tucked into the left-hand angle.
+  f.box(0,2.949,.027,.382,.337,.074,weather)
+  order(f,0,3.118,.186,.149,.068,.068,edge)
+  f.box(0,2.776,.089,.551,.098,.192,ashlar)
+  const niche=placed(f,-1.167,.131,.308,1.272)
+  blindPanel(niche,{width:.413,height:.611,rise:.17,margin:.046,depth:.117,stone:ashlar,recess:weather})
+  niche.box(0,.326,-.07,.405,.636,.159,ashlar)
+  niche.box(0,0,.046,.455,.118,.284,edge)
   const leaf=face(f,.742,-1.27,-pi/2)
   plankDoor(leaf,1.443,2.121)
   leaf.obstacle(0,0,1.443,.114)
@@ -134,57 +165,60 @@ function porch(f){
 
 // The arms use independent lengths and gables. In each local frame
 // x points out from the crossing. The front of each wall is z=0.
-function arm(s,angle,len,w,h,rise,part){
+function arm(s,model,angle,len,w,h,rise,part){
   const f=face(face(s,0,0,angle),3.175,0)
   const nave=part==='nave',choir=part==='choir',short=!nave&&!choir
   f.footprint(len/2,0,len,w)
   f.box(len/2,-.043,0,len,.22,w,'#a69981')
   roof(f,len,w,h,rise,nave?8:short?5:9)
   for(const k of sides){
-    const g=face(f,len/2,k*w/2,k<0?pi:0)
-    const entrance=nave&&k>0,doorX=2.25-len/2
-    function panel(x,X){
-      masonry(g,(x+X)/2,h/2-.73,-.254,X-x,h+1.46,.508,rubble)
-      g.box((x+X)/2,.338,.047,X-x,.162,.161,ashlar)
-      g.obstacle((x+X)/2,-.254,X-x,.508)
-    }
+    const plane=face(f,(len-.52)/2,k*w/2,k<0?pi:0)
+    const g=churchWall(model,part+(k>0?'-left':'-right'),plane,len-.52,h)
+    const entrance=nave&&k>0,doorX=k*(2.25-(len-.52)/2)
+    const end=(len-.52)/2
+    function obstacle(from,to){g.obstacle((from+to)/2,-.26,to-from,.52)}
     if(entrance){
-      panel(-len/2,doorX-.787)
-      panel(doorX+.787,len/2)
+      obstacle(-end,doorX-.787)
+      obstacle(doorX+.787,end)
       const opening=face(g,doorX,0)
-      archHead(opening,.787,.787,2.16,.32,h,.508)
-      porch(opening)
-    }else panel(-len/2,len/2)
-    const inside=face(g,0,-.508,pi)
-    function bay(x,y,width,height,n){
-      window(g,x,y,width,height,n)
-      window(inside,-x,y,width,height,n,true)
-    }
+      g.part('inner',{kind:'passage',x:doorX,y:1.24,width:1.574,height:2.48})
+      g.pierce(openingContour({x:doorX,width:1.574,sill:0,head:2.48,rise:.32,pointed:true}))
+      porch(opening,model)
+    }else obstacle(-end,end)
+    const x=choir?k*.014*len:k*1.24
     if(nave){
-      bay(k*(len*.694-len/2),2.04,1.437,3.106,2)
-      if(k<0)doorway(face(g,-doorX,0),1.349,1.785,.774,true)
+      window(g,'nave-light',k*(len*.694-end),2.04,1.437,3.106,2)
+      if(k<0)doorway(g,'blocked-south',doorX,1.349,1.785,.774,true)
     }else if(choir){
-      for(const x of [-1,1])bay(x*len*.309,1.483,2.05,3.844,3)
-      if(k>0)doorway(g,1.027,1.91,.272)
-      else doorway(inside,1.098,1.93,.297)
+      for(const j of [-1,1])window(g,j>0?'right':'left',j*len*.309+k*.26,1.483,2.05,3.844,3)
+      if(k>0)doorway(g,'priest',.26,1.027,1.91,.272)
+      else doorway(g,'vestry',-.26,1.098,1.93,.297,false,true)
     }
     if(!short){
-      const x=choir?k*len*.014:k*1.24
-      g.box(x,h/2,.112,.085,h,.098,weather)
-      for(const y of [.49,2.54,4.47])g.box(x,y,.11,.119,.046,.147,ashlar)
+      const pipe=nave?x-k*.37:x+k*1.41
+      g.cyl(pipe,h/2,.092,.054,.054,h,weather,8)
+      for(const y of [.49,2.54,4.47])g.box(pipe,y,.092,.119,.046,.147,ashlar)
     }
+    const plinth=(a,b)=>g.box((a+b)/2,.338,.047,b-a,.162,.161,ashlar)
+    if(nave||choir&&k>0){
+      const u=choir?.26:doorX,r=choir?.65:.797
+      plinth(-end,u-r)
+      plinth(u+r,end)
+    }else plinth(-end,end)
   }
-  const end=face(f,len,0,pi/2),inside=face(end,0,-.52,pi)
-  masonry(end,0,h/2-.73,-.26,w,h+1.46,.52,rubble)
+  const end=churchWall(model,part+'-end',face(f,len,0,pi/2),w,h,rise)
   end.box(0,.341,.04,w+.048,.161,.147,ashlar)
   end.obstacle(0,-.26,w,.52)
-  for(const k of sides)buttress(end,k*(w/2-.35),short?3.423:h-.47)
-  for(const p of [inside,end]){
-    const inner=p===inside
-    if(short)window(p,0,1.58,2.256,4.593,3,inner)
-    else window(p,0,nave?2.98:2.26,3.945,nave?4.31:5.128,5,inner)
+  for(const k of sides){
+    const p=face(end,k*(w/2-.298),-.281,k*pi/4)
+    buttress(p,0,short?3.423:h-.47)
   }
-  if(nave)doorway(end,1.473,1.87,.856,true)
+  if(short)window(end,'transept',0,1.58,2.256,4.593,3)
+  else window(end,nave?'west':'east',0,nave?2.98:2.26,3.945,nave?4.31:5.128,5)
+  if(nave){
+    doorway(end,'blocked-west',0,1.473,1.87,.856,true)
+    end.box(0,2.893,.067,w,.108,.202,ashlar)
+  }
   if(short)end.box(0,7.816,.107,.36,.23,.334,weather)
 }
 
@@ -215,13 +249,27 @@ export function minsterChurch(g){
   const f=site(0,0,a,b,turn)
   f.footprint(0,0,6.35,6.35)
   f.box(0,-.041,0,6.4,.216,6.4,'#a89a80')
-  tower(f)
-  arm(f,pi,10.017,6.857,5.84,3.824,'nave')
-  arm(f,0,11.671,6.878,5.711,3.722,'choir')
-  arm(f,pi/2,6.971,6.946,5.685,3.872,'north')
-  arm(f,-pi/2,5.622,6.945,5.671,3.865,'south')
+  // The crossing follows SP3211 plot 136 (E432402.2 N211367.8),
+  // not the later DSM's displaced summit. Each arm retains its own
+  // projection and rake. The centroid is north of the nave mid-line.
+  const outline=[[-13.192,3.429],[-13.192,-3.429],[-7.18,-3.429],[-7.18,-7.119],
+    [-3.47,-7.119],[-3.47,-10.146],[3.47,-10.146],[3.47,-3.439],[6.85,-3.439],
+    [6.85,-6.313],[11.04,-6.313],[11.04,-3.439],[14.846,-3.439],[14.846,3.439],
+    [3.47,3.439],[3.47,8.797],[-3.47,8.797],[-3.47,3.429]]
+  const model=building(f,{id:'minster-lovell/church',width:28.038,depth:18.943,eaves:5.84,
+    wall:fabric,outline:outline.map(p=>f.survey(...p)),period:1905,
+    source:'OS SP3211 136, NHLE 1053434, Taunt POX0115995/6, POX0118843',
+    inferred:'Wall thickness, secondary arches and tracery sections'})
+  const tracery=gothicOrder(f)
+  model.repeat=tracery.repeat
+  tower(f,model)
+  arm(f,model,pi,10.017,6.857,5.84,3.824,'nave')
+  arm(f,model,0,11.671,6.878,5.711,3.722,'choir')
+  arm(f,model,pi/2,6.971,6.946,5.685,3.872,'north')
+  arm(f,model,-pi/2,5.622,6.945,5.671,3.865,'south')
   vestry(f)
-  fittings(f)
+  fittings(f,model)
+  tracery.finish()
   churchyard(g)
 }
 
@@ -279,11 +327,21 @@ function chest(a,b,high){
     const side=face(f,0,k*.428,k<0?pi:0)
     for(const x of [-.941,-.687,.687,.941])side.box(x,h/2+.054,.041,.059,h-.132,.097,ashlar)
     for(const y of [.233,h-.094])side.box(0,y,.037,1.894,.062,.077,ashlar)
-    for(const x of [-.809,0,.809])side.box(x,h/2+.068,.028,x?.151:1.25,h-.418,.04,'#a09680')
+    for(const x of [-.809,0,.809]){
+      const width=x?.151:1.25,y=h/2+.068
+      side.box(x,y,.014,width,h-.418,.042,'#a09680')
+      if(high)for(const k of sides){
+        side.box(x+k*(width-.025)/2,y,.039,.028,h-.421,.041,ashlar)
+        side.box(x,y+k*(h-.445)/2,.039,width,.025,.041,ashlar)
+      }
+    }
     f.box(k*1.01,h/2+.062,0,.061,h-.331,.678,ashlar)
     if(high)f.box(0,h+.311,k*.158,1.827,.147,.381,ashlar,0,0,k*.34)
   }
-  if(high)f.cyl(0,h+.4,0,.103,.103,1.873,weather,8,pi/2)
+  if(high){
+    f.cyl(0,h+.4,0,.103,.103,1.873,weather,8,pi/2)
+    for(const k of sides)f.cyl(k*.896,h+.4,0,.121,.121,.096,ashlar,8,pi/2)
+  }
   f.obstacle(0,0,2.239,1.064)
 }
 
@@ -358,7 +416,7 @@ function churchyard(g){
     broadleaf(g,x,z,h,true)
   broadleaf(g,-18577.1,-4863.5,8.2)
   for(const [x,z] of [[-18620.4,-4889.4],[-18618.7,-4850],[-18588,-4884],[-18598,-4846.85],
-    [-18604,-4885.16],[-18626.1,-4870.25],[-18578.02,-4864.95],[-18593,-4861.11]]){
+    [-18604,-4885.16],[-18626.1,-4870.25],[-18578.02,-4864.95],[-18592,-4858.92]]){
     const shrub=site(0,0,x,z)
     for(let j=-1;j<2;j++)shrub.ball(j*.61,.504,.32*j,1.014,1.087+.185*j,1.123,j?'#465634':'#56653e')
   }

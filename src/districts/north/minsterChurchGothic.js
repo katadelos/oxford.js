@@ -1,28 +1,32 @@
 import * as T from 'three'
 import {face,pi,sides,iron} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {wallInfill} from '../../architecture/gable.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {stoneTrace,insetContour} from '../../architecture/stoneTrace.js'
+import {archPath,section} from '../../architecture/profiles.js'
+import {traceryLayout,cuspedHead} from '../../architecture/gothic/tracery.js'
+import {glassFaces,openingContour} from '../../architecture/masonry/deepOpening.js'
+import {diamondQuarries} from '../../architecture/craft/leaded.js'
 
 export const rubble='#bcaf96',ashlar='#cbbc9f',weather='#96866d',edge='#d6c9ae'
-const quoin='#b8a78a',stoneSlates='#766c5f',ridge='#99866a'
+const quoin='#b8a78a',stoneSlates=material('slate','#766c5f'),ridge='#99866a'
 
-// Each order follows the same pair of arcs as the opening. Measure up
-// from the impost, with a steeper lower curve for the wider door heads.
-export function order(f,x,y,r,rise,z,w,c,n=8){
-  for(const k of sides)for(let i=0;i<n;i++){
-    const t=i/n,u=(i+1)/n
-    f.beam(x+k*r*(1-t*t),y+t*rise,z,x+k*r*(1-u*u),y+u*rise,z,w,c)
-  }
+// A roll with a narrow fillet on the outer arris, carried through
+// the apex and returning into the wall on both sides.
+export function order(f,x,y,r,rise,z,w,c,n=12){
+  const draw=mouldings(f,460),stone=new T.Color(c)
+  section(archPath(x,y,r,rise,true,n),
+    [[-.5,-.61],[-.5,.14],[-.24,.46],[.12,.46],[.5,.13],[.5,-.61]].map(([a,b])=>[a*w,z+b*w]),
+    (...points)=>draw(stone,...points))
 }
 
-// Make the soffit a continuous surface, leaving the opening passable.
 export function archHead(f,r,half,spring,rise,top,depth){
+  const path=archPath(0,spring,r,rise,true)
   const shape=new T.Shape()
   shape.moveTo(-half,top)
   shape.lineTo(-half,spring)
-  for(let i=0;i<=20;i++){
-    const t=i/10-1
-    shape.lineTo(r*t*(2-Math.abs(t)),spring+(1-Math.abs(t))*rise)
-  }
+  for(const [x,y] of path)shape.lineTo(x,y)
   shape.lineTo(half,spring)
   shape.lineTo(half,top)
   shape.closePath()
@@ -33,53 +37,113 @@ export function archHead(f,r,half,spring,rise,top,depth){
   f.add(mesh)
 }
 
-// Garlick, Geograph 4484235, and Hitchborne, 3687828. Long lights
-// with cusped heads, alternate upper mullions and lozenge panes. The
-// harp-shaped belfry louvres instead use a single central mullion.
-export function window(f,x,sill,width,height,count,inside=false,bells=false){
-  const r=width/2,rise=Math.min(width*.55,height*.405),y=sill+height-rise
-  const glow=inside?'#c4c7b4':bells?'#2f2c27':'#3c4647'
-  const stone=inside?edge:ashlar,span=width/count
-  f.box(x,(sill+y)/2,.014,width,y-sill,.048,glow)
-  for(let i=0;i<10;i++){
-    const t=(i+.5)/10
-    f.box(x,y+rise*t,.014,width*(1-t*t),rise/10+.01,.048,glow)
+// One continuous cut through both the wall and its gable. The inside
+// edge, outside label and the actual opening all use the same curve.
+export const fabric=material('rubble',rubble)
+const headRise=(width,height)=>width<.5?.29:Math.min(width*.476,height*.392)
+export function churchWall(model,id,f,width,eaves,rise=0,base=-1.46,depth=.52){
+  const outline=[[-width/2,base],[-width/2,eaves]]
+  if(rise)outline.push([0,eaves+rise])
+  outline.push([width/2,eaves],[width/2,base])
+  const shape=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y)))
+  f.beforeBatch(()=>{
+    const {vertices,pose}=wallInfill(f,fabric)
+    const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false})
+    g.translate(0,0,-depth).applyMatrix4(pose)
+    vertices.push(...g.attributes.position.array)
+  })
+  const wall=model.elevation(id,f,{width,base,top:eaves+rise,wall:fabric})
+  wall.pierce=points=>shape.holes.push(new T.Path(points.map(([x,y])=>new T.Vector2(x,y))))
+  wall.cut=(x,y,width,height)=>{
+    const rise=headRise(width,height)
+    wall.pierce(openingContour({width,x,sill:y-height/2,head:y+height/2,rise,pointed:true}))
+    return -.11
   }
-  for(const k of sides){
-    f.box(x+k*(r+.073),(sill+y)/2,.073,.201,y-sill+.12,.162,stone)
-    f.box(x+k*(r-.01),(sill+y)/2,.122,.067,y-sill,.064,weather)
+  wall.repeat=model.repeat
+  wall.depth=depth
+  return wall
+}
+
+// POX0115995, POX0115996 and Packer POX0194838. The narrow upper
+// lights straddle the springing of the lower ones. Eight full panels
+// and two remnant slips over the five tall lights at the ends.
+// The tower has a foiled eye instead of the vertical bars.
+function pattern(width,height,rise,n,bells){
+  const jamb=n===1?.062:.099,r=width/2-jamb,spring=height-rise
+  if(bells||n===1){
+    const lower={lights:[{rise:.346,cusps:5},{rise:.346,cusps:5}],head:spring-.065,rail:.062}
+    const upper={roundel:{radius:.262,y:spring+.376,foils:4,phase:pi/4}}
+    const design=bells?{tiers:[lower,upper]}:{rise:rise-jamb,cusps:3}
+    return traceryLayout({width,height,rise,design,jamb}).holes
   }
-  f.box(x,sill-.082,.092,width+.427,.177,.273,stone,0,0,.13)
-  order(f,x,y,r+.073,rise+.087,.082,.18,stone)
-  order(f,x,y,r-.01,rise,.133,.062,weather)
-  const impost=y-span*.39
-  for(let i=0;i<count;i++){
-    const u=x-r+i*span,v=u+span/2
-    if(i){
-      const h=y-sill+rise*Math.sqrt(1-Math.abs(u-x)/r)
-      f.box(u,sill+h/2,.106,.11,h,.153,stone)
-      f.box(u,sill+h/2,.19,.046,h,.034,edge)
+  // Each lower light throws two upper panels into the enclosing
+  // pointed head. At either jamb only a thin triangular slip remains.
+  const bar=n===5?.127:.113,span=(2*r+bar)/n,half=(span-bar)/2
+  const head=archPath(0,spring,r,rise-jamb,true,18)
+  const at=(curve,x)=>{
+    const i=curve.findIndex(([a])=>a>=x)
+    if(i===0)return curve[0][1]
+    if(i<0)return curve.at(-1)[1]
+    const [a,b]=curve[i-1],[u,v]=curve[i]
+    return b+(v-b)*(x-a)/(u-a)
+  }
+  const crop=(curve,a,b)=>[[a,at(curve,a)],...curve.filter(([u])=>a+.004<u&&u<b-.004),[b,at(curve,b)]]
+  const holes=[]
+  for(let i=0;i<n;i++){
+    const x=(i-(n-1)/2)*span,y=spring-.488*span
+    holes.push({mouth:[[x-half,jamb],...cuspedHead(x,y,half,.429*span,5),[x+half,jamb]],maxBevel:.017})
+    const cap=archPath(x,y,half+.037,.429*span+.085,true,9)
+    for(const k of sides){
+      const a=x+(k<0?-half:.034),b=x+(k<0?-.034:half)
+      holes.push({mouth:[...crop(head,a,b),...crop(cap,a,b).reverse()],maxBevel:.004})
     }
-    if(!bells){
-      const h=impost-sill
-      for(let j=1;j<=3;j++)f.box(v,sill+h*j/4,.061,span,.029,.044,iron)
-      const rows=Math.round(h/.37)
-      for(let j=0;j<rows;j++)for(const k of sides){
-        const t=sill+h*j/rows
-        f.beam(v-k*span*.46,t,.049,v+k*span*.46,t+h/rows,.049,.015,'#60594a')
+  }
+  return holes
+}
+
+export function window(f,id,x,sill,width,height,n,bells=false){
+  const rise=headRise(width,height)
+  const spring=height-rise
+  const spec={id,x,y:sill+height/2,width,height,kind:'tracery',lights:n,rise,bars:0,pattern:bells?'foiled-eye':'panel'}
+  f.opening(spec,()=>{
+    if(bells)for(const k of sides)for(let j=0;j<7;j++)
+      f.box(x+k*.421,sill+.196+j*.208,-.212,.72,.149,.152,'#554634',0,0,.52)
+    if(!bells&&n>1)for(let y=.62;y<spring-.19;y+=.61){
+      for(const z of [-.136,-.272])f.box(x,sill+y,z,width-.13,.024,.024,iron)
+    }
+    f.box(x,sill-.069,.02,width+.327,.134,.217,ashlar,0,0,.116)
+    f.repeat(f,x,sill,0,[width,height,n,bells,f.depth],panel=>{
+      const design=pattern(width,height,rise,n,bells)
+      const draw=mouldings(panel,1300),stone=stoneTrace(draw)
+      const colour=new T.Color(ashlar),pale=new T.Color(edge),shade=new T.Color(weather)
+      const outer=openingContour({width,sill:0,head:height,rise,pointed:true})
+      const holes=design.map(h=>h.mouth)
+      const inner=holes.map((h,i)=>insetContour(h,Math.min(.019,design[i].maxBevel)))
+      const front=-.11,back=-.294
+      stone.plane(colour,front,outer,holes)
+      stone.plane(pale,back,outer,holes)
+      const glass=!bells&&stoneTrace(glassFaces(panel,1310))
+      const bed=-.195
+      for(const [i,hole] of holes.entries()){
+        const neck=inner[i]
+        stone.bevel(pale,hole,front,neck,front-.037)
+        stone.bevel(shade,neck,front-.037,neck,back+.035)
+        stone.bevel(colour,neck,back+.035,hole,back)
+        if(!bells){
+          glass.plane(new T.Color('#485153'),bed+.003,neck)
+          glass.plane(new T.Color('#d0d2bf'),bed-.003,neck)
+          // POX0115996. Keep the fine leads distinct close to the glass.
+          // Across the crossing only the heavier saddle bars resolve.
+          for(const z of [bed+.006,bed-.006])diamondQuarries(panel,neck,{z,pitch:.217,gauge:.012,range:11})
+        }
       }
-    }else for(let j=0;j<7;j++)
-      f.box(v,sill+(impost-sill)*(j+.6)/7,.085,span*.88,.079,.16,'#65594a',0,0,.48)
-    const head=impost+span*.49
-    order(f,v,impost,span*.485,span*.49,.119,.088,stone,4)
-    for(const k of sides)f.beam(v+k*span*.41,impost,.123,v+k*span*.284,impost+span*.19,.123,.067,stone)
-    const top=y+rise*Math.sqrt(Math.max(0,1-Math.abs(v-x)/r))
-    if(!bells&&top>head+.1)f.box(v,(top+head)/2,.111,.063,top-head,.106,stone)
-  }
-  if(bells){
-    f.cyl(x,y+rise*.545,.102,.218,.218,.092,stone,12,0,pi/2)
-    f.cyl(x,y+rise*.545,.156,.153,.153,.044,glow,10,0,pi/2)
-  }
+      const bead=[[0,-.117],[-.027,-.059],[.004,-.019],[.022,.007],[.058,.007],[.077,-.016],[.157,-.016]]
+      section(outer,bead,(...q)=>draw(colour,...q))
+      section(outer,[[0,back],[0,-f.depth+.055],[.035,-f.depth-.012],[.099,-f.depth-.012],[.133,-f.depth+.014]],
+        (...q)=>draw(pale,...q))
+      if(n>1)order(panel,0,spring,width/2+.113,rise+.125,.021,.094,ashlar)
+    })
+  })
 }
 
 export function buttress(f,x,h){
@@ -96,15 +160,21 @@ export function buttress(f,x,h){
 export function roof(f,len,w,eaves,rise,bays,porch=false){
   const slope=Math.atan2(2*rise,w),run=Math.hypot(w/2,rise)
   const g=face(f,len,0,pi/2)
-  g.gable(0,eaves,-.198,.429,rise,w,rubble,pi/2)
+  if(porch)g.gable(0,eaves,-.198,.429,rise,w,rubble,pi/2)
   for(const k of sides){
     f.box(len/2,eaves+rise/2,k*w/4,len+.12,.157,run+.24,stoneSlates,0,0,k*slope)
     f.box(len/2,eaves+rise/2-.166,k*w/4,len,.132,run,porch?'#6e5941':'#cec4ad',0,0,k*slope)
     const n=porch?10:24
-    for(let i=1;i<n;i++){
-      const t=(i/n)**1.23
-      f.box(len/2,eaves+rise*(1-t)+.112,k*w*t/2,len+.111,.049,.075,
-        i%4?'#665e54':'#817363',0,0,k*slope)
+    // Lay the lower edge of each course over the next one. At the
+    // far wall of the yard keep only the unbroken stone slope below.
+    const draw=mouldings(f,8)
+    const grey=new T.Color(stoneSlates.tint),light=new T.Color('#796f62'),lip=new T.Color('#655e53')
+    const at=(x,t,h)=>[x,eaves+rise*(1-t)+h,k*w*t/2]
+    for(let i=0;i<n;i++){
+      const a=(i/n)**1.23,b=((i+1)/n)**1.23
+      const left=at(0,b,.169),right=at(len,b,.169)
+      draw(i%4?grey:light,at(0,a,.135),at(len,a,.135),right,left)
+      draw(lip,left,right,at(len,b,.135),at(0,b,.135))
     }
     g.beam(0,eaves+rise+.146,.01,k*(w/2+.066),eaves+.023,.01,.206,ashlar)
     f.box(len/2,eaves-.045,k*(w/2+.089),len+.16,.103,.176,weather)
