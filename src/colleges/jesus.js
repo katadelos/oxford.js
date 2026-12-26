@@ -1,310 +1,500 @@
+import {stoneTrace,insetContour} from '../architecture/stoneTrace.js'
+import {glazedLight} from '../architecture/windows/lights.js'
+import {jesusChapel} from './jesusChapel.js'
+import {jesusRear} from './jesusRear.js'
+import {recordFlag} from '../survey/streetProfile.js'
+import {world,angle} from '../survey/southRoads.js'
 import {gradedSill} from '../architecture/range.js'
 import {Color} from 'three'
 import {archPath} from '../architecture/profiles.js'
-import {mouldings} from '../architecture/nearby.js'
+import {mouldings,repeatRelief} from '../architecture/nearby.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {portals} from '../architecture/portal.js'
 import {hoodMould} from '../architecture/hood.js'
-import {gableFace} from '../architecture/gable.js'
+import {facetedBay,cantedPlan} from '../architecture/masonry/facetedBay.js'
+import {roofPlanes} from '../architecture/roofs/roofPlanes.js'
+import {carving,scroll,leaf} from '../architecture/ornament/relief.js'
+import {carvedFace} from '../architecture/ornament/sculpture.js'
 import {facingDepth} from '../core/facade.js'
 import {broadleaf} from '../landscape/trees.js'
 import {ivy} from '../landscape/shoots.js'
-import {placed} from '../core/placement.js'
+import {panel} from '../architecture/craft/oak.js'
+import {placed,retain} from '../core/placement.js'
 
-// The two courts before the twentieth-century extensions. OS plot and
-// surviving ridge heights, with fenestration and planting reconstructed.
-// College History pp. 92–97 dates the kitchen oriel to after the 1913 fire.
+const P=Math.PI,R=P/2,D=[-1,1],base=-1.5,stone='#c8b38d',trim='#e4d4ad',aged='#af9874'
+const ash=material('ashlar',stone),dress=material('ashlar',trim),lead='#505452',slate='#626665'
+const courseProfile=[[0,-.09],[.085,-.09],[.129,-.048],[.129,.037],[0,.086]]
+
+// Early 1913, before the December fire. College History pp.92–97:
+// 1815 slates and battlements in First Quad, Buckler's 1854–56 outer
+// front, Bodley & Garner's 1884 lodgings. OS 25-inch court and path axes.
 export function jesus(s){
-  const P=Math.PI,R=P/2,D=[-1,1],p=placed(s.level(385,161),385,161,P/10,0)
-  const g=placed(s,385,161,P/10,0),face=(x,z,a=0)=>placed(p,x,z,a,0)
-  const stone='#c8b38d',trim='#e4d4ad',aged='#af9874',smoke='#8d775c',glass='#344549',lead='#505452',slate='#626665',oak='#523625'
-  function floor(x,z,w,d,c,h=.045){
-    g.box(x,h-.045,z,w,.09,d,c)
-  }
-  floor(22.5,1.5,28,23.8,'#b6a58a')
-  floor(-15.7,0,29,32,'#bba987')
-  floor(-16.1,-.8,17.5,21.2,'#708242',.078)
-  for(const [x,w] of [[17,9.3],[29.4,11.1]])for(const [z,d] of [[-3.3,8.5],[7.1,7.7]])floor(x,z,w,d,'#728645',.078)
-  for(const [x,z,w,d] of [[40,-2,7.5,3.3],[3.5,5.1,10.2,3]])floor(x,z,w,d,'#9c907b',.055)
-  function range(x,X,z,Z,e,r,ns=false,gap=null,col=stone,street=false){
-    const u=(x+X)/2,v=(z+Z)/2,w=X-x,d=Z-z
-    const b=face(u,v,ns?R:0),len=ns?d:w,span=ns?w:d
-    const inset=street?facingDepth:0
-    function solid(a,c){
-      p.box(u-inset/2,e/2-.75,(a+c)/2,w-inset,e+1.5,c-a,col)
-      p.block(u,(a+c)/2,w,c-a)
-    }
-    if(gap){
-      solid(z,gap[0]);solid(gap[1],Z)
-      p.box(u-inset/2,(e+3.85)/2,(gap[0]+gap[1])/2,w-inset,e-3.85,gap[1]-gap[0],col)
-      if(!street)for(let i=0;i<5;i++)for(const k of D){
-        const y=3.06+.18*i,depth=.08+i*i*.042
-        p.box(u,y,k<0?gap[0]+depth/2:gap[1]-depth/2,w,.19,depth,aged)
+  const p=placed(s.level(385,161),385,161,P/10,0),g=placed(s,385,161,P/10,0)
+  thresholdFlags(g)
+  firstCourt(g)
+  turl(p)
+  market(p)
+  lodgings(p)
+  jesusChapel(p)
+  jesusRear(s,p,g)
+  garden(s,p,g)
+}
+
+// The private strip between the OS building line and the back of the
+// public flags widens westward on Market Street. Local stations projected
+// from marketSurvey, with a small lap under the public paving at the bend.
+function thresholdFlags(g){
+  function apron(f,stations){
+    const route=stations.map(([x,d])=>f.survey(x,d/2))
+    for(let j=1;j<stations.length;j++){
+      const [a,d]=stations[j-1],[b,D]=stations[j],n=Math.ceil((b-a)/1.12)
+      const width=(b-a)/n
+      for(let i=0;i<n;i++){
+        const x=a+(i+.5)*width,depth=d+(D-d)*(i+.5)/n
+        const rows=Math.ceil(depth/1.26),pitch=depth/rows
+        for(let k=0;k<rows;k++)
+          f.box(x,-.013,(k+.5)*pitch,width-.009,.183,pitch-.006,(i+k)%3?'#b4a993':'#b9ad97')
+        recordFlag?.(...world(...f.survey(x,depth/2)),f.yaw-angle,width,depth,0,route)
       }
-    }else solid(z,Z)
-    if(street&&!ns)b.gable(-len/2+.11,e,0,.22,r,span,col)
-    else b.gable(0,e,0,len,r,span,col)
+    }
+  }
+  apron(placed(g,0,20.65,0,0),[[-1.45,4.19],[3.67,3.39],[21.61,2.34],[43.65,.86]])
+  apron(placed(g,43.65,0,R,0),[[-21.5,.93],[7.56,.87],[10.3,.93]])
+  // Allow for the plinth below the east light and the thicker rubble wall.
+  apron(placed(g,43.82,0,R,0),[[10.3,.76],[19.1,.92]])
+  apron(placed(g,43.89,0,R,0),[[19.1,.85],[36.55,1.15]])
+  apron(placed(g,0,-39.58,P,0),[[-40.86,.6],[-36.1,.71],[-5.54,.16],[6.53,.13]])
+}
+
+function firstCourt(g){
+  // The walk from the Turl meets the cross walk seven metres north
+  // of the screens. Keep the grass edges on the two different axes.
+  const flag='#b7a990'
+  g.box(22.5,0,1.5,28,.09,23.6,flag)
+  g.box(3.525,.008,5.1,9.95,.09,3,'#9e907a')
+  g.box(40.075,.01,-2,7.15,.09,3.3,'#998f7e')
+  for(const [x,X] of [[11.2,21.25],[23.75,34.4]]){
+    for(const [z,Z] of x<20?[[-8.12,3.87],[6.33,11.22]]:[[-8.12,-3.24],[-.76,11.22]]){
+      g.box((x+X)/2,.044,(z+Z)/2,X-x,.09,Z-z,'#748443')
+      for(const u of [x,X])g.box(u,.06,(z+Z)/2,.094,.063,Z-z,'#b09f83')
+      for(const v of [z,Z])g.box((x+X)/2,.06,v,X-x,.063,.094,'#b09f83')
+    }
+  }
+  for(const [x,z,length,a] of [[30.125,-2,12.75,0],[14.875,5.1,12.75,0],[22.5,1.5,23.6,R]]){
+    const paving=placed(g,x,z,a,0),n=Math.round(length/1.14),pitch=length/n
+    for(let i=-1;i<=1;i++)for(let j=0;j<n;j++)
+      paving.box((j+.5-n/2)*pitch,-.048,i*.813,pitch-.013,.198,.8,(j+i)%3?flag:'#b1a48e')
+  }
+}
+
+function battlements(f,w,y,count,cap=trim){
+  f.box(0,y+.28,-.17,w,.58,.36,ash)
+  f.box(0,y-.03,.025,w,.124,.25,aged)
+  const step=w/(count-.4)
+  for(let i=0;i<count;i++){
+    const x=(i-(count-1)/2)*step
+    f.box(x,y+.91,-.17,.6*step,.68,.36,ash)
+    f.box(x,y+1.265,-.17,.6*step+.055,.104,.46,cap)
+    if(i)f.box(x-step/2,y+.579,-.17,.4*step,.094,.46,cap)
+  }
+}
+
+function pipe(f,x,h){
+  f=retain(f,'rainwater')
+  f.cyl(x,h/2-.25,.209,.059,.059,h+.5,lead,8)
+  for(const y of [1,3.51,6.85,h-.44])f.box(x,y,.142,.158,.065,.29,lead)
+  f.box(x,h-.17,.196,.32,.34,.312,lead)
+  f.box(x,h,.19,.395,.062,.36,lead)
+}
+function flues(p,x,z,h,a=0){
+  const f=placed(p,x,z,a,0)
+  f.box(0,(h+9.25)/2,0,1.16,h-9.25,.64,ash)
+  for(const k of D){
+    f.box(k*.298,h+.51,0,.537,1.04,.56,dress)
+    f.box(k*.298,h+1.025,0,.59,.123,.61,aged)
+    f.box(k*.298,h+1.09,0,.348,.012,.354,'#514b42')
+  }
+  for(const y of [h-.2,h])f.box(0,y,0,1.31,.116,.78,dress)
+}
+
+function room(f,id,x,y,lights,h,arched=false,width=.61*lights+.06){
+  const spec={id,x,y,width,height:h,kind:'square',lights,bars:0,rows:Math.round(h/.33),trim:dress}
+  if(arched)stoneLights(f,spec,false,f.patterns)
+  else f.opening(spec)
+  hoodMould(f,{x,spring:y+h/2+.13,radius:width/2+.144,drop:.222,colour:stone})
+}
+
+function stair(f,x,id){
+  f.door({id,x,width:1.055,height:2.42,sill:.108,paint:'#36241c',trim,kind:'boarded'})
+  f=retain(f,id)
+  f.box(x,.057,.124,1.34,.126,.48,aged)
+  f.box(x+.34,1.14,.018,.103,.23,.056,lead)
+  f.ball(x+.34,1.14,.08,.051,.052,.05,'#ad8851')
+}
+
+function belt(f,levels,mitres=[0,0]){
+  f.moulding({y:.209,profile:[[0,-.295],[.101,-.295],[.101,.225],[.038,.295],[0,.295]],colour:aged,mitres})
+  for(const y of levels)f.moulding({y,profile:courseProfile,colour:stone,mitres})
+}
+
+function turl(p){
+  const b=placed(p,43.65,-2,R,0),inside=placed(p,36.5,-2,-R,0)
+  const model=building(placed(b,-7.175,0,0,0),{id:'jesus/turl',period:1913,width:30.95,depth:7.15,eaves:9.6,base,wall:ash,
+    source:'POX0104286, 1890s. Street View kqEKAfCXSVttF_u3wn73Vw, March 2026. Commons: Tower first quad Jesus College.',
+    inferred:'Southern spacing, heraldic colours, gate ironwork and stack sections.'})
+  // Split the core through both skins. At the Market return the outer
+  // 16 cm belongs to the south elevation, not the chamber behind it.
+  for(const [z,Z] of [[-10.3,-3.65],[-.35,20.65]]){
+    const d=Z-z-(Z===20.65?facingDepth:0)
+    p.box(40.075,4.05,z+d/2,7.15-2*facingDepth,11.1,d,ash)
+    p.block(40.075,(z+Z)/2,7.15,Z-z)
+  }
+  p.box(40.075,6.725,-2,6.83,5.75,3.3,ash)
+  for(const k of D){
+    b.box(k*1.73,1.15,-3.575,.16,5.4,7.15,ash)
+    const span=k<0?19.22:4.87,centre=k*(3.43+span/2)
+    const f=model.elevation(k<0?'south':'north',placed(b,centre,0,0,0),{width:span,skin:true})
+    f.patterns=new Map()
+    const rows=k<0?[-8.11,-4.84,-1.68,1.83,5.37,8.18]:[0]
+    belt(f,[.46,3.36,6.68,9.62,10.41],k<0?[1,0]:[0,0])
+    f.box(0,9.996,-.139,span,.8,.278,ash)
+    for(const [i,u] of rows.entries()){
+      const narrow=k<0&&(i===2||i===5)
+      for(const [j,y,h] of [[0,2.014,1.967],[1,5.106,2.165],[2,8.168,1.648]])
+        room(f,'room-'+i+'-'+j,u,y,narrow?2:3,h,true,narrow?1.31:1.961)
+    }
+    repeatLights(f)
+    for(const u of k<0?[-6.39,.09,6.807]:[1.83])pipe(f,u,9.55)
+  }
+  // Straight across the inner wall: the third floor steps up at the
+  // tower. Two doorways flank the arch and a four-light spans it.
+  for(const [id,x,w,stations] of [['court-north',-5.865,4.87,[-4.41]],['court-south',9.365,11.87,[4.46,7.99,11.31,14.16]]]){
+    const f=model.elevation(id,placed(inside,x,0,0,0),{width:w,skin:true})
+    belt(f,[3.21,6.56,9.57],x>0?[0,-1]:[0,0])
+    battlements(f,w,9.6,Math.round(w/1.03))
+    for(const [i,u] of stations.entries()){
+      const a=u-x
+      if(!i)stair(f,a,'stair')
+      else room(f,'lower-'+i,a,1.87,i===3?2:3,1.94)
+      room(f,'upper-'+i,a,5.02,i===3?2:3,2.03)
+      room(f,'attic-'+i,a,7.96,2,1.35)
+    }
+    if(x>0)pipe(f,.42,9.45)
+  }
+  const f=model.elevation('gateway',b,{width:6.86,top:14.48,skin:true})
+  const rear=model.elevation('court-gate',inside,{width:6.86,top:14.48,skin:true})
+  portals({stone,trim})(f,{id:'passage',width:3.3,height:3.85,spring:2.689,depth:7.15,gates:true,cut:true,rear})
+  belt(rear,[3.21,6.56])
+  room(rear,'four-light',0,5.21,4,1.94)
+  room(rear,'upper',0,8.52,2,1.71,true)
+  gateway(model,f,rear,p)
+  // No Turl ridge through the tower.
+  roofPlanes(p,{colour:slate,thickness:.085,wings:[
+    {x:40.075,z:-7.865,width:4.87,depth:7.15,yaw:R,y:9.6,rise:1.91},
+    {x:40.075,z:11.04,width:19.22,depth:7.15,yaw:R,y:9.6,rise:1.91,hip:[3.57,0]},
+    {x:24.29,z:16.975,width:31.58,depth:7.35,y:9.6,rise:1.98}
+  ]})
+  for(const z of [-8.73,4.24,10.91,17.53])flues(p,42.87,z,11.61,R)
+}
+
+// Three silver stags passant, two over one. The arms are on the
+// spandrel of the street arch, not high up on the court tower.
+function stags(f,x,y,z,size){
+  const field=carving(f,{x,y,z,size,colour:'#214836'})
+  field.slab([[-.44,.41],[.44,.41],[.41,-.07],[.31,-.27],[0,-.49],[-.31,-.27],[-.41,-.07]],0,.076,.024)
+  for(const [a,b] of [[-.193,.181],[.193,.181],[0,-.122]]){
+    const g=carving(f,{x:x+a*size,y:y+b*size,z:z+.076*size,size,colour:'#e3dfcb'})
+    g.oval(.012,0,.013,.111,.041,.022,7)
+    g.tube([[-.065,0,.015],[-.115,.081,.015],[-.154,.084,.015]],.023,{steps:4})
     for(const k of D){
-      b.box(0,e+r/2,k*span/4,len+.14,.14,Math.hypot(span/2,r)+.17,slate,0,0,k*Math.atan2(2*r,span))
-      b.box(0,e,k*span/2,len,.19,.29,lead)
-      if(gap){
-        for(const [a,c] of [[z,gap[0]],[gap[1],Z]])b.box(v-(a+c)/2,.23,k*span/2,c-a,.53,.25,aged)
-      }else b.box(0,.23,k*span/2,len,.53,.25,aged)
-    }
-    b.box(0,e+r,0,len+.18,.17,.27,smoke)
-  }
-  function crown(b,x,y,w){
-    b.box(x,y+.16,0,w,.52,.4,stone)
-    b.box(x,y-.14,.07,w+.13,.16,.5,trim)
-    const n=Math.ceil(w/1.58)
-    for(let i=0;i<n;i++){
-      const a=x+w*((i+.5)/n-.5)
-      b.box(a,y+.67,0,w/n*.56,.55,.41,stone)
-      b.box(a,y+.97,0,w/n*.56+.07,.105,.49,trim)
+      g.tube([[-.105,.089,.013],[-.109+k*.024,.128,.014],[-.088+k*.039,.155,.014]],.008,{steps:4})
+      for(const u of [-.065,.075])g.tube([[u,0,.011],[u+.03*k,-.059,.015],[u+.047*k-.014,-.093,.016]],.01,{steps:4})
     }
   }
-  function light(b,x,y,w,h,n=3,gothic=false){
-    const t=y+h/2
-    b.box(x,y,0,w+.3,h+.33,.23,trim)
-    b.box(x,y,.122,w,h,.082,glass)
-    b.box(x,y-h/2-.14,.092,w+.52,.145,.45,aged)
-    b.box(x,t+.19,.132,w+.55,.126,.39,trim)
-    for(let i=1;i<n;i++)b.box(x+w*(i/n-.5),y,.201,.096,h,.16,trim)
-    b.box(x,y+h*.13,.19,w,.103,.14,trim)
-    if(!gothic)return
-    for(let j=1;j<h/.53;j++)b.box(x,t-j*.53,.169,w,.031,.04,lead)
-    for(let j=0;j<n;j++)for(const k of D){
-      const u=x+w*((j+.5)/n-.5)
-      b.beam(u,t,.195,u+k*w/n/2,t-.56,.195,.082,trim)
-      b.beam(u,y+.13*h,.195,u+k*w/n/2,y+.13*h-.47,.195,.074,trim)
-    }
-  }
-  function arch(b,x,w,h,open=false){
-    if(!open)b.box(x,h/2-.4,.09,w,h+.8,.19,oak)
-    for(const k of D){
-      b.box(x+k*(w/2+.13),h/2-.36,.12,.34,h+.72,.43,trim)
-      b.box(x+k*(w/2+.13),h*.76,.14,.51,.18,.54,aged)
-      b.beam(x+k*w/2,.78*h,.26,x+k*w*.34,h*.91,.26,.27,trim)
-      b.beam(x+k*w*.34,h*.91,.26,x,h,.26,.27,trim)
-      if(!open)for(const y of [.48,1.72])b.box(x+k*w*.31,y,.214,w*.38,.084,.085,lead)
-    }
-    b.box(x,h+.15,.16,w+.88,.18,.59,trim)
-  }
-  function stack(x,z,h){
-    p.box(x,h-.68,z,1.63,3.1,.94,aged)
-    p.box(x,h+.77,z,1.89,.25,1.25,trim)
-    for(const j of [-1,0,1])p.cyl(x+j*.49,h+1.15,z,.17,.2,.62,'#85533d',8)
-  }
-  function chambers(b,start,end,n,doors=[],old=false){
-    const pitch=(end-start)/n
-    if(!old)crown(b,(start+end)/2,9.6,end-start)
-    for(let i=0;i<n;i++){
-      const x=start+(i+.5)*pitch,w=Math.min(2,pitch-.87)
-      if(doors.includes(i))arch(b,x,1.39,2.66)
-      else light(b,x,1.82,w,1.88)
-      light(b,x,5.14,w,2.17)
-      if(!old)light(b,x,8.07,w-.17,1.61)
-      else{
-        b.box(x,8,-.92,2.64,1.41,2,stone)
-        b.gable(x,8.69,-.93,2.14,1.69,2.64,stone,R)
-        light(b,x,8.34,1.18,1.25,2)
-        for(const k of D){
-          b.beam(x,10.45,.16,x+k*1.48,8.62,.16,.18,trim)
-          b.box(x+k*.69,9.53,-.99,2.23,.14,2.31,slate,R,0,k*Math.atan2(1.69,1.32))
-        }
-        b.ball(x,10.57,.12,.14,.19,.14,aged)
-      }
-    }
-  }
-  // Turl Street, POX0104286 (1890s) and March 2026 Street View
-  // kqEKAfCXSVttF_u3wn73Vw and 7XeZFLNMz1QeqLNvAH6n9Q. Buckler's
-  // parapet is plain except at the gatehouse and its narrow turret.
-  const ash=material('ashlar',stone),dress=material('ashlar',trim)
-  const portal=portals({stone,trim})
-  function turlStreet(b){
-    const x=-7.175,w=30.95
-    const model=building(placed(b,x,0,0,0),{id:'jesus/turl',period:1913,width:w,depth:7.15,eaves:9.6,wall:ash,
-      source:'POX0104286, 1890s. Street View kqEKAfCXSVttF_u3wn73Vw, March 2026.',
-      inferred:'Southern bay spacing, heraldic detail and stack sections.'})
-    for(const k of D){
-      const span=k<0?19.22:4.87,centre=k*(3.43+span/2)
-      const f=model.elevation(k<0?'south':'north',placed(b,centre,0,0,0),{width:span,base:-1.5,skin:true})
-      const rows=k<0?[-8.11,-4.84,-1.68,1.83,5.37,8.18]:[0]
-      for(const y of [.46,3.36,6.68,9.62,10.41])f.box(0,y,.081,span,.147,.284,aged)
-      f.box(0,9.996,-.057,span,.78,.31,ash)
-      for(const [i,u] of rows.entries()){
-        const narrow=k<0&&(i===2||i===5)
-        for(const [j,y,height] of [[0,2.014,1.967],[1,5.106,2.165],[2,8.168,1.648]]){
-          const width=narrow?1.31:1.961
-          f.opening({id:'room-'+i+'-'+j,x:u,y,width,height,kind:'square',lights:narrow?2:3,bars:0,rows:6,trim:dress})
-          hoodMould(f,{x:u,spring:y+height/2+.136,radius:width/2+.176,drop:.251,colour:aged})
-        }
-      }
-      for(const u of k<0?[-6.39,.09,6.807]:[1.83]){
-        f.cyl(u,4.89,.21,.067,.067,9.78,lead,9)
-        f.box(u,9.346,.209,.358,.341,.317,lead)
-      }
-    }
-    const f=model.elevation('gateway',b,{width:6.86,base:-1.5,top:14.48,skin:true})
-    f.cut(0,1.175,3.3,5.35)
-    portal(f,{id:'passage',width:3.3,height:3.85,spring:2.689,depth:7.15,gates:true})
-    hoodMould(f,{spring:4.51,radius:2.38,drop:1.87,thickness:.204,colour:aged})
-    f.bay({id:'oriel',x:0,width:3.37,projection:1.09,frontWidth:1.928,joinery:'square',lights:3,
-      rows:7,bars:0,base:5.12,top:8.58,y:6.917,height:2.76,brackets:true,trim,surround:stone,courses:[5.307,8.58]})
+}
+
+function gateway(model,f,rear,p){
+  const relief=retain(f,'gate-spandrels')
+  rear=retain(rear,'court-lantern')
+  p.box(40.075,14.49,-2,6.72,.05,6.47,lead)
+  p.box(40.075,12.04,-2,6.83,4.88,6.86,ash)
+  for(const k of D){
+    const side=placed(p,40.075,-2+k*3.43,k===1?0:P,0)
+    battlements(side,7.15,14.48,5)
+    const b=k>0?relief:rear
+    battlements(b,6.86,14.48,5)
     for(let i=-3;i<=3;i++){
-      const u=i*.281
-      f.box(u,8.884,.991,.288,.456,.193,ash)
-      f.cyl(u,8.89,1.102,.095,.095,.037,smoke,8,0,R)
+      b.box(i*1.024,14.29,.081,.218,.32,.244,aged)
+      leaf(b,{x:i*1.024,y:14.13,z:.204,size:.32,veins:false})
     }
-    f.box(0,9.139,.988,2.21,.11,.342,trim)
-    f.opening({id:'upper',x:0,y:11.862,width:1.783,height:2.06,kind:'square',lights:2,bars:0,rows:6,trim:dress})
-    hoodMould(f,{radius:1.115,spring:13.041,drop:.241,colour:aged})
-    for(const k of D){
-      f.cyl(k*1.897,3.969,.121,.231,.231,.093,k<0?'#944c39':'#224534',12,0,R)
-      f.box(k*1.897,3.969,.191,.291,.049,.055,trim)
-    }
-  }
-  function chapelEnd(b){
-    const spec={width:8.8,base:-1.5,eaves:8.55,rise:3.21,wall:ash}
-    const model=building(b,{...spec,id:'jesus/chapel',period:1913,depth:35.15,
-      source:'POX0104286 and Street View 4_4o62x3eteMr3D2azhhkA, March 2026.',
-      inferred:'East tracery pattern, mullion sizes and coping sections.'})
-    gableFace(b,spec)
-    const f=model.elevation('east',b,{top:11.76})
-    f.opening({id:'east-window',kind:'tracery',pattern:'panel',x:0,y:5.92,width:4.78,height:7.08,rise:2.137,lights:5,bars:1,rows:14,trim:dress})
-    hoodMould(f,{spring:7.323,radius:2.519,rise:2.291,pointed:true,drop:.23,thickness:.19,colour:aged})
-    f.box(0,2.22,.106,8.8,.182,.373,trim)
-    for(const k of D){
-      f.beam(k*4.455,8.55,.086,0,11.855,.086,.229,aged)
-      f.box(k*4.131,4.137,.087,.49,8.78,.32,dress)
-    }
-  }
-  // Buckler's gate and the lower chambers on the Turl
-  range(36.5,43.65,-10.3,20.65,9.6,1.91,true,[-3.65,-.35],stone,true)
-  range(8.5,36.5,13.3,20.65,9.6,1.98)
-  chambers(face(0,13.3,P),-36.5,-8.5,9,[1,5])
-  chambers(face(0,20.65),8.5,43.65,11)
-  for(const x of [11,20,29,38])stack(x,17,11.51)
-  for(const z of [5,12])stack(40,z,11.56)
-  function bay(b,y){
-    b.box(0,y,.58,3.27,3.46,1.23,stone)
-    b.box(0,y-1.79,.61,3.56,.24,1.46,trim)
-    b.box(0,y+1.79,.58,3.64,.21,1.6,trim)
-    light(placed(b,0,1.22,0,0),0,y,2.74,2.72,4,true)
-    for(const k of D){
-      light(placed(b,k*1.65,.63,k*R,0),0,y,.76,2.67,1)
-      b.beam(k*1.29,y-2.71,0,k*1.29,y-1.85,1.18,.31,aged)
-    }
-  }
-  p.box(40.08-facingDepth/2,12,-2,7.14-facingDepth,4.92,6.86,stone)
-  for(const k of D){
-    const b=face(k===1?43.65:36.5,-2,k*R)
-    if(k===1)turlStreet(b)
-    else{
-      chambers(b,3.5,15.3,4,[1])
-      chambers(b,-8.3,-3.5,1)
-      bay(b,7.21)
-      light(b,0,11.86,2.26,2.15,3,true)
-    }
-    crown(b,0,14.48,7.03)
     for(const j of D){
-      b.box(j*3.16,7,.17,.58,15,.75,aged)
-      for(const y of [4.4,9.6,13.75])b.box(j*3.16,y,.2,.74,.25,.97,trim)
+      b.box(j*1.929,4.899,.043,.065,.492,.106,lead)
+      b.box(j*1.929,4.899,.049,.491,.064,.115,lead)
     }
-    // Three silver stags on green, two above one.
-    b.box(0,9.88,.24,1.12,.84,.22,'#20553d')
-    for(let i=0;i<5;i++)b.box(0,9.43-i*.064,.24,1.08-i*.2,.07,.22,'#20553d')
-    for(const [x,y] of [[-.26,10.03],[.26,10.03],[0,9.62]]){
-      b.ball(x,y,.373,.134,.059,.042,trim)
-      b.beam(x-.09,y,.38,x-.16,y+.126,.38,.063,trim)
-      for(const j of D){
-        b.beam(x+j*.08,y,.38,x+j*.125,y-.125,.38,.03,trim)
-        b.beam(x-.16,y+.126,.38,x-.15+j*.05,y+.216,.38,.021,trim)
-      }
-    }
-    crown(face(40,-2+k*3.43,k===1?0:P),0,14.48,7.5)
   }
-  p.box(42.29,12.7,-5.1,2.59,9.36,2.58,stone)
+  // Return the label at the spring course. The two coloured bosses
+  // are much smaller than the tracery of the projecting window.
+  hoodMould(f,{spring:4.51,radius:2.38,drop:1.87,thickness:.204,colour:aged})
+  for(const k of D){
+    relief.cyl(k*1.897,3.969,.138,.288,.288,.309,trim,16,0,R)
+    relief.cyl(k*1.897,3.969,.296,.244,.244,.045,k<0?'#944c39':'#224534',16,0,R)
+    if(k>0)stags(f,1.897,3.969,.32,.37)
+    else for(const j of [-1,0,1])leaf(f,{x:-1.897+.079*j,y:3.85,z:.318,size:.218,angle:-j*.29,colour:'#cda354',veins:false})
+    scroll(f,{x:k*1.476,y:4.153,z:.245,size:.245,angle:k*R})
+  }
+  f.part('oriel',{kind:'bay',x:0,y:6.85,width:3.37,height:3.46,projection:1.09})
+  const bay=facetedBay(model,f,{id:'gateway-oriel-front',faces:[{id:'gateway-oriel-left'},{},{id:'gateway-oriel-right'}],
+    plan:cantedPlan({width:3.37,frontWidth:1.928,projection:1.09}),base:5.12,top:9.095,wall:ash,
+    support:{strips:[[[4.53,.49,.12],[4.65,.57,.23],[4.88,.73,.51],[5.03,.93,.87],[5.12,1]]]}})
+  for(const [i,b] of bay.leaves.entries()){
+    stoneLights(b,{id:'tier-1-light-1',kind:'square',x:0,y:6.917,width:b.w-.22,height:2.76,lights:i===1?3:1,rows:7,trim:dress},true)
+    const count=i===1?6:4
+    for(let j=0;j<count;j++){
+      const x=b.w*((j+.5)/count-.5)
+      const foil=carving(b,{x,y:8.849,z:.014,colour:'#65574a'})
+      const loop=Array.from({length:20},(_,i)=>{
+        const t=i*P/10,r=.093-.024*Math.cos(4*t)
+        return [r*Math.cos(t),r*Math.sin(t)]
+      })
+      foil.slab(loop,-.018,.025,.008)
+    }
+  }
+  for(const y of [5.13,5.33,8.48,8.59,9.09])bay.band(y,trim,courseProfile)
+  // The shield sits on the sloping bed beneath the oriel.
+  f.cyl(0,4.82,.424,.294,.185,.436,stone,8,0,R)
+  stags(f,0,4.82,.633,.555)
+  // The soffit ribs spread from the bed beside the shield to the
+  // arrises and mullions. Their feet die into the top of the label.
+  const rib=carving(f,{colour:trim,range:380})
+  for(const k of D)for(const u of [.36,.94,1.41]){
+    const z=u>1?.394:1.09
+    rib.tube([[k*u*.59,4.537,.133],[k*u*.65,4.65,z*.255],
+      [k*u*.78,4.88,z*.53],[k*u*.955,5.03,z*.914],[k*u,5.124,z]],.033,{steps:5})
+  }
+  room(f,'upper',0,11.862,2,2.06,true,1.783)
+  // The narrow stair turret rises clear at the chapel side of the tower.
+  p.box(42.29,15.905,-5.1,2.27,2.85,2.27,ash)
   for(let i=0;i<4;i++){
-    const b=face(42.29+1.29*Math.sin(i*R),-5.1+1.29*Math.cos(i*R),i*R)
-    crown(b,0,17.33,2.6)
-    light(b,0,15.94,.51,1.19,1)
+    const b=placed(p,42.29+1.295*Math.sin(i*R),-5.1+1.295*Math.cos(i*R),i*R,0)
+    const t=model.elevation('turret-'+i,b,{width:2.59,base:14.48,top:17.33,skin:true})
+    battlements(t,2.59,17.33,3)
+    t.opening({id:'slit',kind:'square',x:0,y:15.94,width:.43,height:1.04,lights:1,rows:3,bars:0})
   }
-  // Chapel and hall
-  range(8.5,43.65,-19.1,-10.3,8.55,3.21,false,null,stone,true)
-  function eastWindow(b,y){
-    light(b,0,y,4.3,5.07,5,true)
-    b.gable(0,y+2.48,.15,.21,1.89,4.44,trim,R)
-    b.gable(0,y+2.48,.28,.13,1.56,3.93,glass,R)
-    for(const k of D){
-      b.beam(k*2.37,y+2.51,.35,0,y+4.53,.35,.16,trim)
-      b.beam(k*1.19,y+2.49,.38,0,y+3.96,.38,.094,trim)
-      b.box(k*3.55,3.63,.32,.76,8.63,.78,aged)
-      b.box(k*3.55,7.99,.29,.91,.25,.97,trim)
+  p.box(42.29,12.04,-5.91,2.59,4.88,.96,ash)
+  // The court lantern hangs under the order, outside the gate swing.
+  rear.cyl(0,3.83,.346,.023,.023,.64,lead,6)
+  rear.beam(0,4.14,0,0,4.14,.346,.044,lead)
+  rear.cyl(0,3.43,.346,.087,.063,.193,'#d2cdb3',6)
+  for(const y of [3.32,3.54])rear.cyl(0,y,.346,.089,.121,.058,lead,6)
+}
+// Street View Op2a-zDU6Cn0LTW-QrNbHQ and ceaV_-UpsJgeVoHjTDXzWg,
+// March 2026. The broad cross gable straddles the end of the hall.
+// The drip rises over its four-light and falls twice towards the Turl.
+function market(p){
+  const centre=24.275,b=placed(p,centre,20.65,0,0)
+  const model=building(b,{id:'jesus/market',width:38.75,depth:7.35,eaves:9.6,base,wall:ash,period:1913,
+    outline:[[8.5,13.3],[36.5,13.3],[36.5,20.65],[8.5,20.65]].map(([x,z])=>p.survey(x,z)),
+    source:'OS 25-inch. Street View Op2a-zDU6Cn0LTW-QrNbHQ, March 2026. Commons: First Quad, Jesus College.',
+    inferred:'Ends obscured in street views, window widths, stair spacing, ridge intersections.'})
+  p.box(22.5,4.05,16.975,28,11.1,7.03,ash)
+  p.block(22.5,16.975,28,7.35)
+  const f=model.elevation('market',b,{skin:true})
+  belt(f,[.46],[0,1])
+  for(const y of [9.62,10.41])f.moulding({y,from:12.1-centre,profile:courseProfile,colour:stone,mitres:[0,1]})
+  for(const y of [3.36,6.68]){
+    const u=8.5-centre
+    f.moulding({y,profile:courseProfile,to:u-1.61,colour:stone})
+    f.moulding({y,profile:courseProfile,from:u+1.61,colour:stone,mitres:[0,1]})
+    hoodMould(f,{x:u,spring:y+.383,radius:1.61,drop:.383,colour:stone})
+  }
+  f.patterns=new Map()
+  const stations=[[5.93,1],[8.5,4],[11.47,2],[14.03,2],[16.7,1],[19.7,3],[22.84,3],
+    [26.2,3],[29.5,3],[32.39,2],[35.2,1],[38.34,2],[41.58,3]]
+  for(const [i,[x,n]] of stations.entries()){
+    const u=x-centre
+    if(i===1){
+      f.opening({id:'cross',x:u,y:2.17,width:2.59,height:2.61,lights:4,kind:'square',bars:1,rows:7,trim:dress})
+      room(f,'cross-upper',u,5.45,4,2.05,true)
+      room(f,'cross-attic',u,8.24,4,2.4,true)
+    }else{
+      const low=i===4||i===9||i===10
+      room(f,'lower-'+i,u,low?1.49:1.89,n,low?1.32:1.85)
+      room(f,'upper-'+i,u,5.02,n,2.06,true)
+      if(i!==4&&i!==10)room(f,'attic-'+i,u,8.11,Math.min(2,n),1.42)
     }
   }
-  chapelEnd(face(43.65,-14.7,R))
-  p.box(43.51,12.1,-14.7,.17,1.49,.16,trim)
-  p.box(43.51,12.37,-14.7,.17,.18,.94,trim)
-  const chapel=face(0,-10.3)
-  crown(chapel,22.5,8.55,28)
-  for(const x of [16.4,20.67,24.94,29.21,33.48,38.15]){
-    if(x<36)light(chapel,x,4.81,2.47,4.07,3,true)
-    light(face(0,-19.1,P),-x,4.81,2.47,4.07,3,true)
-    chapel.box(x-1.98,3.8,.22,.52,8,.65,aged)
+  repeatLights(f)
+  for(const x of [12.69,24.48,37.04])pipe(f,x-centre,9.61)
+  p.box(27.875,9.94,20.501,31.55,.68,.298,ash)
+  p.box(27.875,10.31,20.51,31.55,.119,.443,trim)
+  const end=retain(placed(p,8.5,20.65,0,0),'market-gable')
+  end.gable(0,9.6,-.09,.18,3.83,7.2,ash,R)
+  for(const k of D)end.beam(k*3.6,9.63,0,0,13.48,0,.19,trim)
+  end.cyl(0,13.58,0,.066,.114,.391,trim,8)
+  end.ball(0,13.82,0,.107,.126,.107,stone)
+  roofPlanes(end,{colour:slate,thickness:.115,wings:[{z:-1.98,width:3.64,depth:7.2,y:9.59,yaw:R,rise:3.83,hip:[0,1.45]}]})
+  // The inner wall retains Hughes's long battlement. Counted from
+  // the kitchen end in First Quad, Jesus College and the reverse
+  // in Jesus College first quad from entrance. East return inferred.
+  const court=model.elevation('court',placed(p,22.5,13.3,P,0),{width:28,skin:true})
+  belt(court,[3.21,6.56,9.57],[-1,0])
+  battlements(court,28,9.6,24)
+  for(const [i,x] of [-12.39,-9.39,-6.31,-3.19,.17,3.39,6.46,9.36,12.39].entries()){
+    const n=i===2||i===7?2:3
+    if(i===1||i===5)stair(court,x,'stair-'+i)
+    else room(court,'lower-'+i,x,1.84,n,1.89)
+    room(court,'upper-'+i,x,5.01,n,2.04)
+    room(court,'attic-'+i,x,8.02,2,1.362)
   }
-  arch(chapel,12,2.17,3.41)
-  for(const k of D){
-    chapel.cyl(12+k*1.68,1.96,.51,.24,.29,3.96,trim,12)
-    for(const y of [.24,3.82])chapel.box(12+k*1.68,y,.51,.67,.32,.73,aged)
-  }
-  chapel.box(12,4.19,.38,4.51,.64,1.11,trim)
-  chapel.gable(12,4.51,.38,1.12,1.41,4.51,aged,R)
-  chapel.sign('ASCENDAT ORATIO • DESCENDAT GRATIA',12,4.21,.96,4.23,.38,trim,oak)
-  range(-1.45,8.5,-19.1,21.6,10.17,4.21,true,[3.6,6.6])
-  for(const k of D){
-    const b=face(k===1?8.5:-1.45,0,k*R)
-    arch(b,-5.1*k,3,3.87,true)
-    crown(b,0,10.17,28)
-    for(const z of (k===1?[-8.25,-4.98,.94]:[-4.98,.94]))light(b,-k*z,5.66,2.37,5.48,3,true)
-    for(const z of [5.1,8.47,11.7])light(b,-k*z,7.22,1.95,2.91)
-    for(const z of [8.47,11.7])light(b,-k*z,2.05,1.85,2)
-  }
-  p.box(8.84,6.76,-2.08,1.46,15.08,2.61,aged)
-  for(const y of [1,9.48,13.96])p.box(8.84,y,-2.08,1.77,.29,2.89,trim)
-  p.block(8.84,-2.08,1.46,2.61,false)
-  stack(4,14.4,14.63)
-  chambers(face(3.54,21.6),-4.97,4.97,3,[1])
-  // Second Quad, with its garret gablets and the Fellows' Library
-  for(const k of D){
-    range(-30,-1.45,k===1?15.8:-23.5,k===1?23.7:-15.8,7.45,4.12)
-    chambers(face(-15.725,k*15.8,k===1?P:0),-14.25,14.25,7,[1,5],true)
-    chambers(face(-15.725,k===1?23.7:-23.5,k===1?0:P),-14.25,14.25,7,[],true)
-    for(const x of [-26,-17,-6])stack(x,19.71*k,11.65)
-  }
-  range(-38.5,-30,-23.5,28.2,8.86,3.68,true)
-  eastWindow(face(-34.25,28.2),6.41)
-  for(const k of D){
-    const b=face(k===1?-30:-38.5,0,k*R)
-    for(let i=-5;i<=6;i++){
-      if(k===1&&(i< -4 || i>4))continue
-      const x=i*3.86
-      light(b,x,6.24,2.22,3.64,3,true)
-      if(i===-2||i===3)arch(b,x,1.39,2.78)
-      else light(b,x,1.88,1.89,1.89)
-      b.box(x-1.69,4,.13,.34,8.91,.46,aged)
+  for(const x of [-7.86,4.94,10.84])pipe(court,x,9.51)
+  for(const x of [14.9,22.14,29.73,35.51])flues(p,x,17.05,12.18)
+  ivy(court,[[7.5,3.25,.218,5.6,.434],[5.07,1.63,.237,.412,1.48],[11.02,1.83,.194,.48,1.57]])
+}
+// Bodley & Garner, 1884. Commons: Jesus College Third Quad (west
+// return), Jesus College Oxford Quad 2, and College History p.96.
+// The short wing has its own roof, dying into the longer garden range.
+function lodgings(p){
+  const model=building(placed(p,.175,-36.4,P,0),{id:'jesus/lodgings',period:1913,width:13.65,depth:17.3,base,eaves:9.6,wall:ash,
+    outline:[[-6.65,-36.4],[7,-36.4],[7,-19.1],[-1.45,-19.1],[-1.45,-26.63],[-6.65,-26.63]].map(([x,z])=>p.survey(x,z)),
+    source:'OS 25-inch. College History pp.95–96. Commons: Jesus College Third Quad, Lodgings front door, Jesus College lodgings and chapel.',
+    inferred:'Garden and Ship Street openings, concealed flues and the west return behind the north range.'})
+  p.box(2.775,4.05,-27.67,8.13,11.1,17.14,ash)
+  p.block(2.775,-27.75,8.45,17.3)
+  p.box(-3.97,4.05,-31.515,5.04,11.1,9.45,ash)
+  p.block(-4.05,-31.515,5.2,9.77)
+  function side(id,x,z,a,w,rows,door){
+    const f=model.elevation(id,placed(p,x,z,a,0),{width:w,skin:true})
+    const turns={garden:[0,1],ship:[1,1],yard:[1,1],return:[1,-1],service:[-1,0]}
+    belt(f,[3.27,6.6],turns[id])
+    battlements(f,w,9.6,Math.round(w/1.35),stone)
+    for(const [i,[u,n]] of rows.entries()){
+      if(i===door)stair(f,u,'garden-door')
+      else room(f,'lower-'+i,u,1.95,n,1.98)
+      room(f,'upper-'+i,u,5.03,n,2.19)
+      room(f,'attic-'+i,u,8.08,Math.min(3,n),1.53)
     }
-    b.box(-k*2.34,3.88,.13,51.7,.17,.35,trim)
+    return f
   }
-  // Principal's Lodgings and the walled garden on Ship Street
-  range(-1.45,7,-36.4,-19.1,9.6,3.68,true)
-  range(-6.65,-1.45,-36.4,-26.63,9.6,3.29)
-  chambers(face(.17,-36.4,P),-6.8,6.8,4)
-  chambers(face(7,-27.75,R),-8.6,8.6,5,[3])
-  chambers(face(-1.45,-16.08,-R),-5.4,5.4,3,[0])
-  bay(face(-1.45,-8.5,-R),5.8)
-  stack(2.6,-33.7,13.23)
+  const east=side('garden',7,-27.75,R,17.3,[[-6.72,3],[-3.25,2],[.07,3],[3.38,2],[6.53,3]],3)
+  pipe(east,-1.62,9.54)
+  pipe(east,5.06,9.54)
+  side('ship',.175,-36.4,P,13.65,[[-4.98,3],[-1.56,3],[1.52,2],[4.49,3]])
+  side('yard',-6.65,-31.515,-R,9.77,[[-2.71,4],[2.37,3]])
+  side('return',-4.05,-26.63,0,5.2,[[0,3]])
+  // The north range of Second Quad abuts the rest of this wall.
+  side('service',-1.45,-25.065,-R,3.13,[[0,3]])
+  p.box(-1.37,4.05,-21.3,.16,11.1,4.4,ash)
+  roofPlanes(p,{colour:slate,thickness:.107,wings:[
+    {x:2.775,z:-27.75,width:17.3,depth:8.45,rise:3.68,y:9.6,yaw:R,hip:[0,4.1]},
+    {x:-1.94,z:-31.515,width:9.42,depth:9.77,rise:3.29,y:9.6,hip:[3.42,0]}
+  ]})
+  flues(p,2.76,-33.67,13.33)
+  flues(p,2.76,-22.01,13.39)
+  const b=placed(p,-1.45,-14.37,-R,0)
+  const bay=facetedBay(model,b,{id:'west-oriel',plan:cantedPlan({width:2.65,frontWidth:2.65,projection:.81}),
+    base:4.05,top:7.18,wall:ash,support:{strips:[[[3.69,.83,.13],[3.81,.89,.62],[4,1,.93],[4.05,1]]]}})
+  for(const [i,f] of bay.leaves.entries()){
+    const n=i===1?5:1
+    for(const [j,y,h] of [[0,5.168,1.392],[1,6.48,1.022]])
+      stoneLights(f,{id:'lights-'+j,kind:'square',x:0,y,width:f.w-.172,height:h,lights:n,rows:4,trim:dress},j===1)
+  }
+  for(const y of [4.07,4.29,5.92,7.18])bay.band(y,stone,courseProfile)
+  const parapet=retain(b,'oriel-crest')
+  for(let i=-4;i<=4;i++){
+    const x=i*.288
+    parapet.box(x,7.32,.756,.119,.264,.13,ash)
+    parapet.ball(x,7.48,.756,.074,.095,.074,trim)
+  }
+  const entry=model.elevation('first-court',placed(p,11.88,-10.3,0,0),{width:2.24})
+  hoodedDoor(entry)
+}
+
+// John Townesend I, 1698. Commons: Lodgings front door. Plain oval
+// cartouche under a concave shell. Undercutting of foliage conjectural.
+// The north wall owns the aperture, sharing the doorway station.
+function hoodedDoor(f){
+  f.part('principal',{kind:'entrance',x:0,y:2.068,width:2.13,height:4.136})
+  f.box(0,1.425,-.119,1.52,2.63,.071,'#40241a')
+  for(const k of D){
+    f.box(k*.693,1.425,-.052,.134,2.63,.17,dress)
+    for(const [y,h] of [[.11,.884],[.994,.492],[1.486,.724],[2.21,.53]])
+      panel(placed(f,k*.312,-.081,0,y),{width:.623,height:h,style:'raised',colour:'#48281b'})
+  }
+  f=retain(f,'principal-canopy')
+  f.box(0,-.098,.136,1.72,.424,.45,aged)
+  const brass='#bb9a5c'
+  f.box(-.34,1.854,-.026,.243,.08,.048,brass)
+  f.ball(-.47,1.325,-.008,.064,.066,.072,brass)
+  const knocker=carving(f,{y:2.08,z:-.013,colour:brass})
+  knocker.oval(0,.103,0,.052,.071,.036)
+  knocker.tube(archPath(0,-.11,.05,.14,false,6).map(([x,y])=>[x,-y-.1,.057]),.014)
+  const shell=mouldings(f,640),colour=new Color('#dbc8a4')
+  const at=(u,v)=>[.982*Math.cos(u)*Math.cos(v),3.245+.849*Math.sin(u)*Math.cos(v),.88-.86*Math.sin(v)]
+  for(let i=0;i<24;i++)for(let j=0;j<7;j++){
+    const a=P*i/24,b=P*(i+1)/24,c=R*j/7,d=R*(j+1)/7
+    shell(colour,at(a,c),at(b,c),at(b,d),at(a,d))
+  }
+  // Hollow return, open towards the visitor. The carved lip lies on
+  // the projecting edge, with the scrolls set back inside it.
+  for(let i=0;i<24;i++){
+    const a=P*i/24,b=P*(i+1)/24
+    const back=u=>[.982*Math.cos(u),3.245+.849*Math.sin(u),0]
+    shell(colour,back(a),back(b),at(b,0),at(a,0))
+  }
+  const rim=placed(f,0,.88,0,0)
+  hoodMould(rim,{spring:3.245,radius:.982,rise:.849,thickness:.121,colour:stone})
+  const g=carving(f,{y:3.637,z:.142,colour:trim})
+  g.oval(0,0,0,.204,.236,.087)
+  g.oval(0,0,.05,.159,.201,.057)
+  for(const k of D){
+    f.box(k*.872,3.254,.466,.265,.134,1.062,dress)
+    f.beam(k*.872,2.879,.05,k*.872,3.206,.778,.129,stone)
+    scroll(f,{x:k*.354,y:3.627,z:.188,size:.324,angle:k*1.36})
+    for(let i=0;i<3;i++)leaf(f,{x:k*(.183+i*.102),y:3.371,z:.221,size:.342,angle:-k*(.51+i*.27)})
+  }
+  const mask=carving(f,{y:3.049,z:.048,size:.289,colour:stone})
+  mask.oval(0,0,0,.43,.445,.117)
+  carvedFace(mask)
+}
+// Buckler's low arched heads sit inside square labels. The rebate follows
+// each individual light, including the two small cusps on the oriel.
+function repeatLights(f){
+  for(const {stations,draw} of f.patterns.values())repeatRelief(f,stations,draw)
+}
+function stoneLights(f,spec,cusps=false,patterns){
+  f.opening(spec,({x,y,width:w,height:h,lights:n,rows})=>{
+    f.box(x,y-h/2-.04,.012,w+.15,.092,.19,'#c1ad89')
+    if(!patterns)return lightStone(f,x,y,w,h,n,rows,cusps)
+    const key=[w,h,n,rows].join('/')
+    if(!patterns.has(key))patterns.set(key,{stations:[],draw:g=>lightStone(g,0,0,w,h,n,rows,false)})
+    patterns.get(key).stations.push({x,y})
+  })
+}
+
+function lightStone(f,x,y,w,h,n,rows,cusps){
+  const rim=stoneTrace(mouldings(f,900)),stone=new Color('#dbc79f')
+  const bottom=y-h/2,top=y+h/2,l=x-w/2,r=x+w/2
+  const outside=[[l,bottom],[l,top],[r,top],[r,bottom]],holes=[]
+  const pitch=(w-.056)/n,a=pitch/2-.043
+  for(let i=0;i<n;i++){
+    const u=l+.028+(i+.5)*pitch,spring=top-.086-a*.8
+    const head=cusps?[[-1,0],[-.98,.18],[-.84,.34],[-.56,.38],[-.64,.5],[-.52,.63],[-.27,.71],[0,.87],
+      [.27,.71],[.52,.63],[.64,.5],[.56,.38],[.84,.34],[.98,.18],[1,0]].map(([dx,dy])=>[u+a*dx,spring+a*dy]):
+      archPath(u,spring,a,a*.8,true,4)
+    const path=[[u-a,bottom+.065],...head,[u+a,bottom+.065]]
+    holes.push(path)
+    const throat=insetContour(path,.027)
+    rim.bevel(stone,path,-.012,throat,-.051)
+    rim.bevel(stone,throat,-.051,throat,-.137)
+    glazedLight(f,throat,-.129,{glass:'#394648',grid:{columns:[.5],rows:Array.from({length:rows-1},(_,i)=>(i+1)/rows)}},6400)
+  }
+  rim.plane(stone,-.012,outside,holes)
+}
+
+function garden(s,p,g){
+  const face=(x,z,a=0)=>placed(p,x,z,a,0)
+  const floor=(x,z,w,d,c,h)=>g.box(x,h-.045,z,w,.09,d,c)
   // NHLE 1046729 and the Street View looking southwest across the
   // junction. The rusticated gate cuts off the corner of the garden.
   // Return lengths, timber finish and panel heights estimated.
@@ -319,15 +509,15 @@ export function jesus(s){
   wall((shipEnd-6.615)/2,-39.34,shipEnd+6.615,.48)
   wall(43.64,(turlEnd-24.64)/2,.5,-24.64-turlEnd)
   const entry=face(shipEnd+cut/2,turlEnd-cut/2,3*P/4)
-  gardenGate(entry,cut*Math.SQRT2)
-  const plaque=face(shipEnd-1.06,-39.6,P)
+  gardenGate(retain(entry,'garden-gate'),cut*Math.SQRT2)
+  const plaque=retain(face(shipEnd-1.06,-39.575,P),'ship-plaque')
   plaque.sign('SHIP STREET',0,.88,.05,1.22,.205,lead,'#f1ead6')
-  for(const k of D)plaque.box(.54*k,.43,.035,.046,.9,.048,lead)
-  for(const k of D)plaque.beam(-.73-k*.16,2.03,.03,-.73+k*.16,2.51,.03,.055,lead)
+  for(const k of D)plaque.box(.54*k,.43,.017,.046,.9,.064,lead)
+  for(const k of D)plaque.beam(-.73-k*.16,2.03,.008,-.73+k*.16,2.51,.008,.055,lead)
   wall(43.64,-19.88,.5,1.56)
   wall(-6.65,-37.81,.48,3.05)
   // Narrow barred garden entrance under a continuous coping.
-  const gate=face(43.64,-22.65,R)
+  const gate=retain(face(43.64,-22.65,R),'garden-grille')
   for(const k of D)wall(43.64,-22.65+k*1.219,.5,1.57)
   gate.box(0,2.785,0,.892,1.089,.5,ash)
   gate.box(0,3.33,0,.961,.21,.65,trim)
