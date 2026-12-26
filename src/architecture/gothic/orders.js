@@ -161,6 +161,6 @@ export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',
     for(const {placements,draw,distant} of patterns.values())repeatRelief(host,placements,draw,distant)
     patterns.clear()
   }
-  return {label,pinnacle,buttresses,window,finish,
+  return {label,pinnacle,buttresses,window,finish,repeat,
     battlement:(f,spec)=>battlement(f,{stone,trim:edge,...spec})}
 }

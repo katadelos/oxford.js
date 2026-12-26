@@ -787,6 +787,12 @@
     ]
   },
   {
+    "id":"balliol/flower", "title":"Broad Street five-petal window",
+    "building":"balliol/waterhouse/west-range", "module":"colleges/balliolWindows", "recipe":"balliolFlower",
+    "variants":[{"id":"default","elevation":"front","part":"west-1-ground","also":[
+      {"elevation":"front","part":"west-2-ground"},{"elevation":"front","part":"west-3-ground"}]}]
+  },
+  {
     "id": "exeter/chamber-window", "title": "Exeter chamber window",
     "building": "exeter/broad/west", "module": "colleges/exeterBroad", "recipe": "westLight",
     "variants": [

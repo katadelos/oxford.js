@@ -1,5 +1,6 @@
 import {cherwellDeck} from './east/magdalenLandscape.js'
 import {pembroke} from '../colleges/pembroke.js'
+import {balliolFloor} from '../survey/balliolSteps.js'
 import {orielFloor} from '../survey/orielPorch.js'
 import {merton} from '../colleges/merton.js'
 import {barges} from '../water/barges.js'
@@ -87,6 +88,7 @@ const builder=workshop(group),deck=workshop(bridge)
 export const southBlocks=builder.blocks
 function crossing(x,z){return z>=922&&z<=996&&Math.abs(x-432-.086*(z-900))<5.85}
 export function walkingHeight(a,b,h){
+  if(a>316&&a<322&&b> -67&&b< -61)return balliolFloor(a,b)??h
   if(a>630&&a<636&&b>383&&b<390)return orielFloor(a,b)??h
   if(a>400&&a<528&&b>445&&b<559)return h+tomHeight(a,b)
   return crossing(a,b)?deckLevel:h

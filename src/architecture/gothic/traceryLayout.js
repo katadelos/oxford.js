@@ -29,7 +29,7 @@ export function cuspedHead(x,spring,r,rise,foils=3){
 // their cusp points. The axes and radius are local metres, like a light.
 export function roundel(x,y,r,foils=0,phase=Math.PI/2){
   if(!Number.isFinite(x+y+r+phase)||!(r>0&&Number.isInteger(foils)&&(foils===0||foils>=3)))throw Error('Invalid roundel')
-  if(!foils)return sample([arc([x,y],r)])
+  if(!foils)return sample([arc([x,y],r,phase)])
   const step=2*Math.PI/foils
   const point=(i,d)=>[x+r*d*Math.cos(phase+i*step),y+r*d*Math.sin(phase+i*step)]
   const throat=1-1.36/foils

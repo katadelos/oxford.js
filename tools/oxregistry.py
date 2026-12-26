@@ -77,7 +77,9 @@ plots("colleges/mansfieldGrounds", "mansfieldGrounds", "mansfield", "lodge yard 
       "mansfieldChapel", ground=True)
 plots("colleges/balliol", "balliol", "balliol",
       "waterhouse/west-range waterhouse/east-range waterhouse/east-wing waterhouse/gate-tower "
-      "old-hall butterfield/chapel waterhouse/dining-hall", "balliolCabStand broadCoxeter broadEast")
+      "fisher-south fisher-west bristol lodgings salvin/gate salvin/gate-south salvin/south salvin/north north-house "
+      "kitchens lodgings-court garden-court hall-stair garden-east "
+      "library old-library old-hall butterfield/chapel waterhouse/dining-hall", "balliolCabStand broadCoxeter broadEast")
 plots("colleges/tomQuad", "quadChambers", "christ-church/tom-quad", "north-west south-west north buttery east", "tomTower")
 plots("colleges/tomQuad", "greatHall", "christ-church", "great-hall hall-link", "quadChambers")
 plots("colleges/tomQuad", "killcanon", "christ-church", "killcanon", "quadChambers")

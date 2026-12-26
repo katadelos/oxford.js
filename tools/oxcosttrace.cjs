@@ -29,6 +29,9 @@ module.exports=function costTrace(path,source){
   if(path.endsWith('/architecture/shopfront.js')){
     hook('const f=offset?face(s,offset,0):s','s=oxCost.part(s,id);const f=offset?face(s,offset,0):s')
   }
+  if(path.endsWith('/colleges/balliolWindows.js')){
+    hook('function flower(order,f,id,x){',m=>m+'f=oxCost.part(f,id);')
+  }
   if(path.endsWith('/colleges/exeterWindows.js')){
     // The stone relief, sill and label stops extend beyond the glazier callback.
     for(const name of ['chamberWindow','stairWindow'])

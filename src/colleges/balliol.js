@@ -1,3 +1,18 @@
+import {oriel,stringRail,guard} from './balliolOriels.js'
+import {masonryAssembly} from '../architecture/geometry/assembly.js'
+import {block} from '../architecture/geometry/solids.js'
+import {profile} from '../architecture/geometry/moulding.js'
+import {pediment} from '../architecture/classical/portico.js'
+import {gateRoof,collegeRoof,verge,lantern,pipe} from './balliolRoofs.js'
+import {drapedStatue} from '../architecture/ornament/figureRelief.js'
+import {shield} from '../architecture/ornament/sculpture.js'
+import {hallStair,hallFoot,hallFront,doorX} from '../survey/balliolSteps.js'
+import {stairs} from '../architecture/circulation/stairs.js'
+import {waterhouseOrder,flower,drip,chapelEast,chapelSide,hallEnd,hallWindow,plate} from './balliolWindows.js'
+import {gothicOrder} from '../architecture/gothic/orders.js'
+import {roundel} from '../architecture/gothic/tracery.js'
+import {ivy} from '../landscape/shoots.js'
+import {placed} from '../core/placement.js'
 import {stoneWindow} from '../core/sash.js'
 import {bed,path as footpath} from '../landscape/cover.js'
 import {portals} from '../architecture/portal.js'
@@ -21,37 +36,53 @@ export function balliol(s){
   const ash='#c6af88',warm='#b89c74',light='#e4d2aa',dark='#967858',iron='#444643',slate='#54585a',glass='#344041'
   const limestone=material('ashlar',ash),dressed=material('ashlar',light)
   const quarries=material('glass',glass)
-  function roof(b,w,d,e,h,c=ash,inset=0,shift=0){
-    b.gable(shift,e,0,w-inset,h,d,c)
-    for(const k of D){
-      b.box(0,e+h/2,k*d/4,w+.16,.16,Math.hypot(h,d/2)+.17,slate,0,0,k*Math.atan2(2*h,d))
-      b.box(0,e,k*d/2,w+.1,.21,.34,iron)
-    }
-    b.box(0,e+h,0,w+.13,.19,.24,dark)
-  }
-  function range(x,X,z,Z,e,h,ns=false,c=ash,ends=0){
+  function range(x,X,z,Z,e,h,ns=false,c=ash){
     const u=(x+X)/2,v=(z+Z)/2,w=X-x,d=Z-z
-    // Reserve one facing at the street/east gable, or both at the
-    // Dining Hall. The roof planes and collision keep the full span.
-    const inset=ends*facingDepth,shift=ends===1?-inset/2:0
-    if(ns)p.box(u,e/2-.86,v+shift,w,e+1.72,d-inset,c)
-    else p.box(u+shift,e/2-.86,v,w-inset,e+1.72,d,c)
+    const wall=material('ashlar',c)
+    p.box(u,e/2-.86,v,w,e+1.72,d,wall)
     p.block(u,v,w,d)
-    if(h)roof(face(p,u,v,ns?R:0),ns?d:w,ns?w:d,e,h,c,inset,ns?-shift:shift)
+    if(h)collegeRoof(face(p,u,v,ns?R:0),{width:ns?d:w,depth:ns?w:d,y:e,rise:h,wall}).finish()
   }
   // Survey extents in the college frame drive the shell and collision.
   // Apertures and ornaments use each range's own outward-facing frame.
-  function principal({id,left,right,front,rear,eaves,rise,cross=false,wall=limestone,ends=0,...record}){
+  function principal({id,left,right,front,rear,eaves,rise,cross=false,wall=limestone,ends=0,backId='quad',cores,...record}){
     const width=right-left,depth=front-rear
     const f=face(p,(left+right)/2,front)
-    const b=building(f,{id:'balliol/'+id,width,depth,eaves,wall,period:1905,...record,
+    const b=building(f,{id:'balliol/'+id,width,depth,eaves,wall,period:1911,...record,
       roof:{rise,axis:cross?'north-south':'east-west',cover:material('slate',slate)}})
-    range(left,right,rear,front,eaves,rise,cross,wall,ends)
+    const u=(left+right)/2,v=(front+rear)/2
+    const inset=ends*facingDepth,shift=ends===1?-inset/2:0
+    const coreWidth=width-(cross?2*facingDepth:inset),coreDepth=depth-(cross?inset:2*facingDepth)
+    if(cores)cores.add(id,f,block(0,-depth/2,coreWidth,coreDepth,-1.72,eaves),wall)
+    else p.box(u+(cross?0:shift),eaves/2-.86,v+(cross?shift:0),coreWidth,eaves+1.72,coreDepth,wall)
+    p.block(u,v,width,depth)
+    const roof=collegeRoof(face(f,0,-depth/2,cross?R:0),{width:cross?depth:width,depth:cross?width:depth,
+      y:eaves,rise,ends,wall,cross,crest:id.startsWith('waterhouse/')||id==='butterfield/chapel'})
+    roofs.push(roof)
     function gable(id,frame,span){
       const f=b.elevation(id,frame,{width:span,base:-1.72,top:eaves+rise})
       return gableFace(f,{width:span,base:-1.72,eaves,rise,wall})
     }
-    return {b,gable,front:cross&&ends?gable('front',f,width):b.elevation('front',f,{base:-1.72})}
+    function long(id,x,z,yaw){
+      return roof.side(b.elevation(id,face(p,x,z,yaw),{width:cross?depth:width,base:-1.72,skin:true}),yaw===0||yaw===R?1:-1)
+    }
+    if(cross)return {b,gable,roof,front:ends?gable('front',f,width):b.elevation('front',f,{base:-1.72}),
+      west:long('west',left,v,-R),east:long('east',right,v,R)}
+    return {b,gable,roof,front:long('front',u,front,0),back:long(backId,u,rear,P)}
+  }
+  const roofs=[]
+  const cornice=profile(0,-.216).projection(.079).ovolo(.057,.065).fillet(.037)
+    .projection(.109).drip(.054,.021).fillet(.089).cymaRecta(.084,.117).fillet(.046).weather(.327,.058).points
+  const order=waterhouseOrder(p)
+  const college=gothicOrder(p,{stone:warm,trim:light,edge:dark})
+  function string(f,y,around=[]){f.moulding({y,around,profile:drip,colour:light,range:720})}
+  function lights(f,id,x,sill,width,height,n,{rise=.23,bar=0,cusps=3,style=order,hood=true}={}){
+    const head={rise:Math.min(.52,width/n*.49),cusps}
+    const light=bar?{tiers:[{head:bar},head]}:head
+    style.window(f,{id,x,sill,width,height,rise,glass,pitch:.25,jamb:.093,mullion:.113,
+      design:{lights:Array(n).fill(light)}})
+    if(hood)style.label(f,{x,spring:sill+height-rise,width:width+.23,rise:rise+.096,drop:.12})
+    f.box(x,sill-.045,.042,width+.29,.11,.257,dressed)
   }
   function opening(f,spec){
     f.opening({trim:dressed,glass:quarries,sill:material('ashlar',warm),bars:0,...spec})
@@ -73,57 +104,25 @@ export function balliol(s){
       left=x+width/2
     }
   }
-  function bay(b,x,y,w,h){
-    const f=face(b,x,0)
-    f.box(0,y,.49,w,h,1.04,ash)
-    window(face(f,0,1.02),0,y,w-.4,h-.45,3)
-    for(const k of D){
-      window(face(f,k*w/2,.51,k*R),0,y,.68,h-.46,1)
-      f.box(0,y+k*h/2,.55,w+.24,.22,1.33,light)
-      if(y>3)f.beam(k*w*.4,y-h/2,1,k*w*.23,y-h/2-1.19,0,.28,warm)
-    }
-    if(y>3)for(let i=0;i<5;i++)f.box(0,y-h/2-.21-i*.21,.46-i*.09,w*(1-i*.15),.215,1-i*.17,warm)
-  }
-  function dormer(b,x,w,e,r){
-    b.box(x,e+.68,-1.34,w,1.78,2.83,ash)
-    b.gable(x,e+1.53,-1.31,2.89,r,w,ash,R)
-    for(const k of D){
-      b.box(x+k*w/4,e+1.53+r/2,-1.28,3,.128,Math.hypot(w/2,r)+.16,slate,R,0,k*Math.atan2(r,w/2))
-      b.beam(x,e+1.54+r,.24,x+k*(w/2+.17),e+1.42,.24,.169,light)
-    }
-    const opening=face(b,x,.176)
-    stoneWindow(opening,0,e+.63,w*.47,1.69,w>3?2:1,light,glass,{kind:'segmental',rows:4,bars:0})
-    opening.cyl(0,e+1.6+r*.657,.069,.176,.176,.13,dark,10,0,R)
-    b.ball(x,e+1.5+r+.16,.23,.145,.29,.145,warm)
-  }
-  function stack(x,z,y,a=0){
-    const b=face(p,x,z,a)
-    b.box(0,y-1.36,0,2.11,5.93,.94,warm)
-    for(const h of [1.1,1.69])b.box(0,y+h,0,2.39,.24,1.15,ash)
-    for(const i of [-1,0,1]){
-      b.cyl(i*.62,y+2.04,0,.186,.22,.67,dark,8)
-      b.flue(i*.62,y+2.375,0)
-    }
-  }
   function belt(b,w,y,c=light){b.box(0,y,.025,w,.122,.206,c)}
-  function turret(x,z,y,h,r){
-    p.cyl(x,y,z,r,r,h,ash,8)
-    p.cyl(x,y+h/2+.14,z,r+.16,r+.11,.31,light,8)
-    p.cyl(x,y+h/2+r*1.64+.33,z,.05,r+.12,r*3.28,slate,8)
-    p.ball(x,y+h/2+r*3.28+.36,z,.136,.23,.135,dark)
+  function turret(x,z,y,h,r,open=false){
+    const f=face(p,x,z)
+    f.cyl(0,y,0,r,r,h,ash,8)
+    for(const v of [y-h/2+.31,y])f.cyl(0,v,0,r+.075,r+.063,.16,light,8)
+    lantern(f,y+h/2,r,r*3.28,{open})
   }
 
   // Brackenbury Buildings and the Master's Lodgings. The arch is
   // traversable under the tower, with no ground-level collision slab.
   const waterhouse={
-    source:"Valentine’s 1905 Balliol postcard, Oxford History, Broad Street north, Balliol College. 25-inch OS and EA surface.",
-    inferred:'Bay dimensions, inner cusps, leading, and court elevations.',
+    source:"Valentine’s 1905 Balliol postcard, Oxford History, Broad Street north, Balliol College. OHC POX0119171, POX0150583, POX0145277, POX0089907. Victorian Web 4f. Street View June 2022. 25-inch OS and EA surface.",
+    inferred:'Bay dimensions, inner cusps, leading and obscured court openings.',
     storeys:[.5,4.84,8.41],front:4.27,rear:-5.76,eaves:11.05,rise:5.7
   }
   const westRange=principal({...waterhouse,id:'waterhouse/west-range',left:-23,right:-3.27})
   const eastRange=principal({...waterhouse,id:'waterhouse/east-range',left:3.27,right:15})
   const wing=principal({...waterhouse,id:'waterhouse/east-wing',left:15,right:24.15,rear:-29.1,rise:5.84,cross:true,ends:1})
-  const tower=building(face(p,0,4.62),{id:'balliol/waterhouse/gate-tower',period:1905,
+  const tower=building(face(p,0,4.62),{id:'balliol/waterhouse/gate-tower',period:1911,
     source:waterhouse.source+' Victorian Web, Balliol 1g. S. Cadman, Main Gate, Balliol College (2007), Wikimedia Commons.',
     inferred:'Vault section, heraldry, court face, gate depth, folded leaf profile and scroll dimensions.',
     width:6.54,depth:10.8,eaves:20.8,wall:limestone,storeys:[4.7,9.99,14.12,18.43]})
@@ -134,65 +133,86 @@ export function balliol(s){
     const a=k*2.49
     p.box(a,1.6,-.78,1.56,6.2,10.8,limestone)
     p.block(a,-.78,1.56,10.8)
-    p.box(0,20.69+k*.36,-.78,7.04,.31,11.27,light)
   }
-  // The lancets straddle the edges of the two supporting piers.
-  p.box(0,12.76,-.78,6.54,16.12,10.8,limestone)
+  // The pierced parapet stands on the lead deck above the last string.
+  p.box(0,12.12,-.78,6.54,14.84,10.8-2*facingDepth,limestone)
+  gateRoof(face(p,0,-.78),19.55)
   turret(-2.71,-5.34,17.45,8.23,1.39)
   for(const k of D){
-    const b=tower.elevation(k===1?'front':'quad',face(p,0,-.78+k*5.4,k===1?0:P),{base:-1.5})
+    const b=tower.elevation(k===1?'front':'quad',face(p,0,-.78+k*5.4,k===1?0:P),{base:4.7,top:19.54,skin:true})
     if(k>0)portal(b,mainGate)
     else b.part('gate',{kind:'passage',x:0,y:2.35,...mainGate})
     interruptedBelt(b,6.54,mainGate.height*.61,[0],mainGate.width+.72)
-    for(const h of [9.99,14.12,18.43,19.4])belt(b,6.59,h)
+    for(const h of [9.99,14.12,18.43])string(b,h)
+    b.moulding({y:19.35,profile:cornice,colour:light})
     for(let i=-5;i<=5;i++){
-      b.box(i*.566,19.99,.104,.294,.48,.122,glass)
       b.box(i*.566,18.98,.15,.24,.4,.41,warm)
     }
-    opening(b,{id:'upper',kind:'square',x:0,y:16.32,width:2.36,height:3.09,lights:3,rows:6,bars:1})
+    lights(b,'upper',0,14.47,2.517,3.641,3,{bar:1.32,rise:.19,hood:false})
     for(const i of D){
-      opening(b,{id:i<0?'left-lancet':'right-lancet',kind:'pointed',x:i*1.69,y:12.105,
-        width:.61,height:2.45,lights:1,rows:4,rise:.25})
-      b.beam(i*1.45,7.32,.23,0,4.86,.23,.243,light)
+      lights(b,i<0?'left-lancet':'right-lancet',i*1.69,10.88,.712,2.45,1,{rise:.35})
       b.beam(i*1.02,13.22,.25,0,14.33,.25,.187,light)
     }
-    b.part('oriel',{kind:'bay',x:0,y:8.37,width:3.41,height:2.85,projection:1.02})
-    bay(b,0,8.37,3.41,2.85)
-    b.box(0,12.31,.29,1.24,1.79,.49,warm)
-    b.ball(0,12.74,.62,.28,.31,.26,light)
-    b.cyl(0,12.04,.64,.21,.39,1.06,light,8)
-    b.box(0,5.91,.41,.99,.98,.42,light)
-    b.gable(0,6.4,.41,.43,.39,1.01,light,R)
-    b.ball(0,5.97,.66,.34,.38,.1,dark)
+    oriel(b,'oriel',0,'tower')
+    b.box(0,11.276,.187,1.071,.182,.666,light)
+    order.label(b,{spring:13.036,width:1.108,rise:.807,drop:.113})
+    drapedStatue(b,{x:0,y:11.36,z:.312,height:1.598,colour:light,bow:.135,twist:.117})
+    b.box(0,5.484,.137,.797,.724,.342,light)
+    shield(b,{x:0,y:5.484,z:.316,size:.614,colour:warm})
   }
-  const front=face(p,0,4.27)
-  for(const [x,w] of [[-13.14,19.72],[13.71,20.9]]){
-    const b=face(front,x,0)
-    for(const y of [.5,4.84,8.41,9.58])belt(b,w,y)
-    for(let i=0;i<Math.floor(w/.44);i++)b.box(-w/2+.25+i*.44,9.39,.121,.24,.35,.35,dark)
+  for(const k of D){
+    const side=face(p,k*3.27,-.78,k*R)
+    for(const h of [18.43,19.4])belt(side,10.84,h)
+    for(let i=-8;i<=8;i++)side.box(i*.59,18.98,.15,.24,.4,.41,warm)
+  }
+  // Cadman and Street View (June 2022). The lower rail on the
+  // west runs into the spring of each arch. Above it the shallow
+  // lifts belong to pairs, never to the single lights beside the gate.
+  const westFace=westRange.front,eastFace=eastRange.front
+  const flowerAxes=[-7.725,-3.645,.395]
+  let start=-westFace.w/2
+  for(const x of flowerAxes){
+    stringRail(westFace,3.39,start,x-1.241)
+    start=x+1.241
+  }
+  stringRail(westFace,3.39,start,westFace.w/2,[4.495])
+  stringRail(westFace,8.26,-westFace.w/2,westFace.w/2,[-7.725,.395,4.495])
+  for(const f of [westFace,eastFace,wing.front]){
+    string(f,.68)
+    if(f===westFace)stringRail(f,5.24,-f.w/2,f.w/2)
+    f.moulding({y:9.841,profile:cornice,colour:light,range:760})
+    const n=Math.floor(f.w/.44)
+    for(let i=0;i<n;i++)f.box(f.w*((i+.5)/n-.5),9.39,.104,.18,.26,.27,warm)
   }
   // Centres measured left-to-right from each range's midpoint. In the
   // 1905 Broad Street view the three pointed bays stop before the gate.
   function frontage(f,bays){
-    for(const {id,x,gothic,oriel,attic=3.44} of bays){
+    for(const {id,x,gothic,oriel:projecting,attic=3.44} of bays){
       if(gothic){
-        opening(f,{id:id+'-ground',kind:'tracery',pattern:'geometric',x,y:2.537,
-          width:2.24,height:3.494,rise:1.254,lights:3,rows:9})
-        opening(f,{id:id+'-upper',kind:'pointed',pattern:'y',x,y:6.751,
-          width:1.76,height:2.712,rise:.722,lights:2,rows:4,bars:1})
+        flower(order,f,id+'-ground',x)
+        for(const k of D)opening(f,{id:id+'-cellar-'+k,kind:'square',x:x+k*.49,y:.355,
+          width:.77,height:.392,lights:1,rows:1})
+      }else if(projecting){
+        for(const k of D)opening(f,{id:id+'-ground-'+k,kind:'square',x:x+k*1.113,y:2.245,width:.582,height:2.134,lights:1,rows:4})
+        oriel(f,id+'-oriel',x,'pierced')
       }else{
-        opening(f,{id:id+'-ground',kind:'segmental',x,y:2.14,width:1.49,height:2.04,lights:2,rows:5})
-        if(oriel){
-          f.part(id+'-oriel',{kind:'bay',x,y:6.1,width:2.53,height:3.17,projection:1.02})
-          bay(f,x,6.1,2.53,3.17)
-        }else opening(f,{id:id+'-upper',kind:'segmental',x,y:6.43,width:1.61,height:2.34,lights:2,rows:5,bars:1})
+        const single=id==='gate'
+        opening(f,{id:id+'-ground',kind:'square',x,y:2.14,width:single?.811:1.49,height:2.04,lights:single?1:2,rows:5})
       }
-      f.part(id+'-attic',{kind:'dormer',x,y:12.235,width:attic,height:4.31})
-      dormer(f,x,attic,10.08,2.78)
+      if(!projecting){
+        const pair=attic>3
+        opening(f,{id:id+'-upper',kind:'square',x,y:6.667,width:pair?1.64:.855,height:2.316,lights:pair?2:1,rows:2,bars:1})
+        if(pair){
+          f.cyl(x,6.645,.083,.08,.095,2.171,light,12)
+          for(const y of [5.637,7.613])f.cyl(x,y,.083,.139,.138,.132,warm,12)
+          if(f===eastFace||id==='west-1')guard(f,x,5.28,1.872)
+        }
+      }
+      f.roofLight(id+'-attic',x,attic,attic>3?2.78:2.194,attic>3?2:1,lights)
     }
   }
   frontage(westRange.front,[
-    {id:'west-1',x:-7.725,gothic:true},{id:'west-2',x:-3.645,gothic:true},
+    {id:'west-1',x:-7.725,gothic:true},{id:'west-2',x:-3.645,gothic:true,attic:2.35},
     {id:'west-3',x:.395,gothic:true},{id:'west-4',x:4.495},{id:'gate',x:8.215,attic:2.35}
   ])
   frontage(eastRange.front,[
@@ -201,76 +221,118 @@ export function balliol(s){
   const end=wing.front
   for(const k of D){
     const hand=k<0?'left':'right'
-    end.beam(k*4.68,10.88,.16,0,17.04,.16,.22,light)
     opening(end,{id:hand+'-ground',kind:'square',x:k*2.98,y:2.14,width:1.57,height:2.02,lights:2,rows:4,bars:1})
-    opening(end,{id:hand+'-upper',kind:'square',x:k*2.07,y:6.13,width:1.17,height:2.48,lights:1,rows:6})
-    opening(end,{id:hand+'-attic',kind:'pointed',x:k*2.67,y:9.715,width:.9,height:2.34,lights:1,rows:4,rise:.37})
+    opening(end,{id:hand+'-upper',kind:'square',x:k*2.19,y:6.63,width:1.17,height:2.38,lights:1,rows:6})
+    opening(end,{id:hand+'-attic',kind:'pointed',x:k*2.67,y:9.715,width:.9,height:2.067,lights:1,rows:4,rise:.37})
   }
-  end.part('oriel',{kind:'bay',x:0,y:6.03,width:2.92,height:3.59,projection:1.02})
-  bay(end,0,6.03,2.92,3.59)
-  opening(end,{id:'gable',kind:'tracery',pattern:'geometric',x:0,y:13.056,
-    width:1.69,height:2.933,rise:.693,lights:2,rows:4,bars:1})
+  oriel(end,'oriel',0,'east')
+  verge(end,9.15,11.05,5.84)
+  order.window(end,{id:'gable',x:0,sill:11.59,width:1.79,height:3.139,rise:1.189,glass,
+    design:{tiers:[{head:2.107,arch:.447,lights:[{rise:.392,cusps:3},{rise:.392,cusps:3}]},
+      {roundel:{y:2.537,radius:.289,foils:4}}]}})
+  order.label(end,{spring:13.54,width:2.04,rise:1.31})
+  end.box(0,10.015,.109,.675,.416,.556,light)
+  drapedStatue(end,{x:0,y:10.223,z:.184,height:.94,colour:light,bow:.147})
+  order.label(end,{spring:11.019,width:.704,rise:.342,drop:.112})
   turret(23.61,3.74,10.1,8.8,.73)
-  for(const x of [-18.72,-6.59,10.55])stack(x,-.82,17.7)
-  for(const z of [-6.85,-19])stack(19.6,z,17.38,R)
-  function rooms(b,len,n,floors,doors=[],attic=false){
-    const pitch=len/n
-    interruptedBelt(b,len,.42,doors.map(i=>pitch*(i+.5)-len/2),1.98,warm)
-    for(let j=1;j<floors;j++)belt(b,len,j*3.47+.42,warm)
+  for(const x of [-18.72,-6.59])westRange.roof.stack(x+13.135,0,19.04)
+  eastRange.roof.stack(1.415,0,18.871)
+  for(const z of [-6.85,-19])wing.roof.stack(-12.415-z,0,19.17)
+  for(const x of [-5.68,-1.62,2.44,6.42])pipe(westRange.front,x,10.92)
+  for(const x of [-2.47,1.48])pipe(eastRange.front,x,10.92)
+  // The service court is only partly visible behind the hall in
+  // POX0145276. Use simpler square casements below its gables.
+  const service={source:'25-inch OS. Minn POX0145276, c.1900. Taunt POX0095074.',
+    inferred:'Service door positions, attic lights and casement spacing.'}
+  function rooms(b,n,door=-1,attic=false,mitres=[0,0]){
+    const pitch=b.w/n
+    b.moulding({y:3.77,mitres,profile:drip,colour:light})
     for(let i=0;i<n;i++){
-      const x=pitch*(i+.5)-len/2
-      for(let j=0;j<floors;j++){
-        if(!j&&doors.includes(i))portal(b,{id:b.part?'stair-'+(i+1):undefined,x,width:1.53,height:2.84})
-        else window(b,x,2+j*3.47,Math.min(2.06,pitch-.91),2.09,3)
-      }
-      if(attic)dormer(b,x,Math.min(2.78,pitch-.31),floors*3.47+.12,1.98)
+      const x=pitch*(i+.5)-b.w/2,w=Math.min(1.83,pitch-.73)
+      if(i===door)portal(b,{id:'stair-'+i,x,width:1.43,height:2.757})
+      else opening(b,{id:'kitchen-'+i,x,y:2.11,width:w,height:1.907,kind:'square',lights:2,rows:5})
+      lights(b,'room-'+i,x,4.569,w,1.963,2,{hood:false})
+      if(attic)b.roofLight('attic-'+i,x,Math.min(pitch-.41,2.58),1.92,1,lights)
     }
   }
-  rooms(wing.b.elevation('quad',face(p,15,-17.43,-R),{width:23.34}),23.34,6,3,[1,4],true)
-  rooms(face(p,24.15,-12.52,R),33.4,8,3,[],true)
-  rooms(westRange.b.elevation('quad',face(p,-13.13,-5.76,P)),19.7,5,3,[1],true)
-  rooms(eastRange.b.elevation('quad',face(p,9.14,-5.76,P)),11.72,3,3,[0],true)
+  // POX0145277 looking towards the paired gables. The first bay
+  // next to the chapel is lower than the bedroom windows to its right.
+  function chambers(f,axes,doors,gables=[]){
+    for(const y of [3.62,7.03])string(f,y)
+    f.moulding({y:10.21,profile:cornice,colour:light})
+    for(const [i,x] of axes.entries()){
+      const id='room-'+(i+1),stair=doors.includes(i),gable=gables.includes(i)
+      if(stair)portal(f,{id:'stair-'+i,x,width:1.43,height:2.88})
+      else lights(f,id+'-lower',x,.91,1.79,2.13,2,{hood:false})
+      for(const j of [1,2]){
+        const y=stair?j*3.41+.46:j*3.41+.87
+        lights(f,id+'-'+j,x,y,stair?1.31:1.86,2.06,2,{hood:!stair&&j===1})
+      }
+      if(!stair)f.roofLight(id+'-attic',x,gable?3.76:2.49,gable?3.42:2.02,gable?2:1,lights)
+    }
+  }
+  chambers(wing.west,[-13.48,-9.72,-5.44,-1.67,2.06,6.35],[1,4],[0,2])
+  chambers(wing.east,[-14.21,-10.12,-6.03,-1.94,2.15,6.24,10.33,14.42],[],[1,6])
+  chambers(westRange.back,[-8,-4.34,-.34,3.87,7.81],[1],[3])
+  chambers(eastRange.back,[-3.82,0,3.85],[0],[1])
   // Old Hall, library and Butterfield's chapel
-  range(-34,-23,-22.8,-5.76,8.63,2.68,true,warm)
-  const oldHall=principal({id:'old-hall',left:-34,right:-23,rear:-38.43,front:-25.8,
-    eaves:8.82,rise:2.46,cross:true,wall:material('ashlar',warm),
-    source:'25-inch OS, EA heights.',inferred:'West aperture spacing, panel tracery and leading.'})
-  const old=face(p,-28.5,-38.43,P)
-  for(const y of [.46,4.25,8.68])belt(old,11,y)
+  const medieval={wall:material('ashlar',warm),
+    source:'Victorian Web, Front Quadrangle 1 and 2k. OHC POX0089907, POX0090108 (1911).',
+    inferred:'Window sections, garden openings and lower lights behind planting.'}
+  const library=principal({...medieval,id:'library',left:-23,right:-.4,rear:-35.2,front:-27.2,eaves:8.36,rise:2.79})
+  const reading=principal({...medieval,id:'old-library',left:-34,right:-23,rear:-22.8,front:-5.76,
+    eaves:8.63,rise:2.68,cross:true})
+  const oldHall=principal({...medieval,id:'old-hall',left:-34,right:-23,rear:-38.43,front:-25.8,
+    eaves:8.82,rise:2.46,cross:true,ends:2})
+  const old=oldHall.gable('garden',face(p,-28.5,-38.43,P),11)
+  for(const y of [.46,4.25,8.68])string(old,y)
   for(const x of [-3.7,0,3.7]){
-    window(old,x,2.1,1.47,1.91,2)
-    window(old,x,6.37,1.99,2.39,3)
+    lights(old,'lower-'+x,x,1.12,1.47,1.91,2,{style:college})
+    lights(old,'upper-'+x,x,5.16,1.99,2.39,3,{style:college})
   }
   p.box(-28.5,6.38,-24.3,11,5.24,3,warm)
   portal(face(p,-23,-24.3,R),{width:3,depth:11,height:3.76})
-  range(-23,-.4,-35.2,-27.2,8.36,2.79,false,warm)
-  for(const k of D){
-    const b=face(p,k===1?-23:-34,-14.28,k*R)
-    for(let j=-2;j<=2;j++){
-      window(b,j*3.32,5.76,1.96,3.34,3,true)
-      if(j)window(b,j*3.32,1.89,1.61,1.91)
-      else portal(b,{width:1.61,height:2.69})
-    }
-    const lib=face(p,-11.7,k===1?-27.2:-35.2,k===1?0:P)
-    for(let i=-3;i<=3;i++){
-      window(lib,i*3.16,6.15,1.8,2.26,3)
-      if(i===-2)portal(lib,{x:-6.32,width:1.37,height:2.86})
-      else window(lib,i*3.16,2.17,1.23,1.74,2)
-    }
-    for(const [e,w,h] of [[lib,22.6,8.36],[b,17.04,8.63]]){
-      belt(e,w,h-.19)
-      e.box(0,h+.19,-.07,w,.59,.4,ash)
-      const count=Math.round(w/1.16)
-      for(let i=0;i<count;i++)e.box(w*((i+.5)/count-.5),h+.69,-.05,.62,.52,.43,light)
-    }
-    if(k<0){
-      const f=oldHall.b.elevation('west',face(p,-34,-32,-R),{width:12.63,top:9.35})
-      opening(f,{id:'hall',kind:'tracery',pattern:'panel',x:0,y:6.16,
-        width:4.39,height:5.1,rise:2.17,lights:5,rows:13})
-      for(const x of [-4.46,4.46])for(const y of [2.1,6.08])window(f,x,y,1.52,2.08,2)
-      for(let i=-4;i<=4;i++)f.box(i*1.34,9.02,0,.71,.66,.43,ash)
-    }
+  function parapet(f,y){
+    string(f,y-.17)
+    college.battlement(f,{from:[-f.w/2,y-.1],to:[f.w/2,y-.1],count:Math.round(f.w/1.18),
+      low:.52,high:1.06,depth:.41,trim:light})
   }
+  // Four deep pointed bays turn the corner into eleven low heads.
+  // Keep the transoms below the spring line through both ranges.
+  for(const f of [reading.east,reading.west]){
+    const axes=[-6.39,-2.13,2.13,6.39]
+    for(const [i,x] of axes.entries()){
+      college.window(f,{id:'reading-'+i,x,sill:1.67,width:2.24,height:5.93,rise:1.28,glass,pitch:.24,
+        design:{tiers:[{head:2.18,lights:[{},{}]},
+          {head:4.86,arch:.46,lights:[{rise:.58,cusps:3},{rise:.58,cusps:3}]},
+          {roundel:{y:5.29,radius:.32,foils:4}}]}})
+      college.label(f,{x,width:2.52,spring:6.32,rise:1.42,drop:.26})
+      f.box(x,1.61,.057,2.62,.14,.34,light)
+    }
+    college.buttresses(f,{axes:[-4.26,0,4.26],base:-.45,stages:[
+      {top:1.67,width:.61,depth:.71},{top:6.38,width:.49,depth:.46},{top:7.66,width:.42,depth:.27}]})
+    parapet(f,8.63)
+  }
+  for(const f of [library.front,library.back]){
+    for(let i=-5;i<=5;i++){
+      const x=i*2.038
+      lights(f,'desk-'+(i+6),x,3.54,1.381,3.78,2,{rise:.218,bar:1.46,cusps:5,style:college,hood:false})
+      if(i===5)portal(f,{id:'door',x,width:1.35,height:2.81})
+      else if(i%2===0)lights(f,'lower-'+(i+6),x,.99,1.48,1.83,3,{style:college,hood:false})
+    }
+    string(f,3.31)
+    parapet(f,8.36)
+  }
+  const libDoor=face(library.front,10.19,0)
+  for(const k of D)libDoor.beam(k*.992,2.55,.32,0,3.38,.32,.132,light)
+  college.pinnacle(libDoor,{y:3.31,z:.32,width:.17,shaft:.17,height:.58,crockets:2,panel:false})
+  ivy(library.front,[[-7.5,1.88,.14,3.63,1.46],[-1.71,2.06,.12,3.51,1.28],[5.82,1.76,.125,2.88,1.55],
+    [-9.12,.83,.08,.43,1.02],[-3.6,1.07,.09,.57,1.28],[.47,1.03,.08,.32,1.23],[6.84,.83,.08,.55,.96]])
+  ivy(reading.east,[[-2.66,2.32,.25,2.29,1.98],[-5.81,2.6,.16,1.68,2.41]])
+  const hallWest=oldHall.west
+  lights(hallWest,'hall',0,3.61,4.39,5.01,5,{rise:1.64,bar:1.85,cusps:5,style:college})
+  for(const x of [-4.46,4.46])for(const y of [2.1,6.08])lights(hallWest,'side-'+x+'-'+y,x,y-1.04,1.52,2.08,2,{style:college})
+  parapet(hallWest,8.82)
   // Butterfield's chapel. Balliol College Chapel, Notes on the History
   // and Interpretation of the Stained Glass (2019), pp.1–6,15. The CVMA
   // numbers run east to west. The south wall abuts Waterhouse for the
@@ -278,31 +340,10 @@ export function balliol(s){
   // Oxford/Balliol (2012). Use the stonework only, before the 1912 reset.
   const red='#9e6351',chalk='#e1cfb2'
   const chapel=principal({id:'butterfield/chapel',left:-.4,right:23.5,rear:-39.1,front:-29.1,
-    eaves:10.51,rise:7.46,ends:1,wall:material('ashlar',chalk),
-    source:'Balliol College Chapel, Stained Glass (2019), pp.1–6,15. Victorian Web, Balliol 2 and 2k, Landow 2012.',
+    eaves:10.51,rise:7.46,ends:2,backId:'north',wall:material('ashlar',chalk),
+    source:'Balliol College Chapel, Stained Glass (2019), pp.1–6,15. Victorian Web, Balliol 2 and 2k, Landow 2012. Taunt, POX0090299 and POX0089907, 1911.',
     inferred:'Bay sizes, north heads and foils. Wailes glass of 1859 represented by tone only.'})
-  // Measure the east window relative to the centre and shoulders of the
-  // five lights. Two paired arches flank a narrow pointed central field.
-  const eastHead={
-    lightRise:.12,
-    paths:D.flatMap(k=>[
-      [[k,0],[k*.96,.114],[k*.86,.215],[k*.76,.267],[k*.6,.312],
-        [k*.44,.267],[k*.34,.215],[k*.24,.114],[k*.2,0]],
-      [[k*.2,0],[k*.18,.155],[k*.12,.29],[0,.4]],
-      [[k*.6,.312],[k*.51,.338]]
-    ]),
-    roundels:[[0,.755,.235,.13,4],[-.34,.5,.34,.188,6],[.34,.5,.34,.188,6],
-      [-.6,.207,.155,.086,3],[.6,.207,.155,.086,3]]
-  }
-  const chapelHead={
-    lightRise:.19,
-    paths:D.flatMap(k=>[
-      [[k/3,0],[k/3,.09],[k*.405,.17]],
-      [[k*2/3,.19],[k*.602,.214]],
-      [[0,.19],[k*.109,.289]]
-    ]),
-    roundels:[[0,.68,.354,.22,4],[-.402,.365,.318,.195,0],[.402,.365,.318,.195,0]]
-  }
+  const butterfield=gothicOrder(chapel.front,{stone:chalk,trim:light,edge:red,style:'earlyEnglish'})
   // Stop each coloured stone course at the reveal. A continuous facing
   // laid over a cut wall would stripe the recessed glass.
   function courses(f,width,count,holes,gable=false){
@@ -322,173 +363,196 @@ export function balliol(s){
     }
   }
   for(const k of D){
-    const south=k>0,b=south?chapel.front:chapel.b.elevation('north',face(p,11.55,-39.1,P))
+    const south=k>0,b=south?chapel.front:chapel.back
     const windows=south?[['sIV',2],['sIII',3],['sII',3]]:[['nII',2],['nIII',2],['nIV',3],['nV',3],['nVI',2]]
     const pitch=23.9/5
     const holes=windows.map(([id,lights],i)=>({
-      id,kind:'tracery',pattern:lights===2?'geometric':chapelHead,x:(i-2)*pitch,y:6.18,
+      id,x:(i-2)*pitch,y:6.18,
       width:lights===2?1.98:3.04,height:6.52,rise:lights===2?1.88:2.34,lights,rows:16
     }))
     courses(b,23.89,9,holes)
-    for(const o of holes)opening(b,o)
-    for(let i=0;i<=windows.length;i++){
-      const x=(i-2.5)*pitch
-      b.box(x,4.68,.31,.66,10.49,.81,ash)
-      b.box(x,2,.72,.78,4.99,.61,warm)
-      b.box(x,9.94,.33,.81,.23,1.12,light)
-      for(const y of [1.11,4.36,7.62])b.box(x,y,.43,.83,.21,y<5?1.3:.83,red)
+    for(const o of holes)chapelSide(butterfield,b,o)
+    const axes=Array.from({length:windows.length+1},(_,i)=>(i-2.5)*pitch)
+    butterfield.buttresses(b,{axes,base:-.52,stages:[
+      {top:1.24,width:.87,depth:1.06},{top:4.49,width:.755,depth:.94},
+      {top:7.76,width:.68,depth:.705},{top:10.23,width:.57,depth:.495}]})
+    string(b,10.19)
+    for(const x of axes){
+      for(const [y,w,d] of [[1.1,.89,1.07],[4.32,.78,.96],[7.59,.7,.72]])
+        b.box(x,y,d/2,w,.143,d+.028,red)
     }
-    const end=k>0?chapel.gable('east',face(p,23.5,-34.1,R),10):
-      chapel.b.elevation('west',face(p,-.4,-34.1,-R),{width:10,top:17.97})
-    const east={id:'east-window',kind:'tracery',pattern:eastHead,x:0,y:8.33,width:5.68,height:9.9,rise:4.95,lights:5,rows:25}
-    courses(end,10,15,k>0?[east]:[],true)
-    for(const t of D)end.beam(0,18,.1,t*5,10.56,.1,.25,light)
-    if(k>0)opening(end,east)
-    else{
-      end.part('rose',{kind:'rose',x:0,y:12.28,width:3.34,height:3.34})
-      end.cyl(0,12.28,.097,1.67,1.67,.196,light,32,0,R)
-      end.cyl(0,12.28,.21,1.48,1.48,.074,warm,32,0,R)
-      end.cyl(0,12.28,.261,1.34,1.34,.068,light,32,0,R)
+    if(south)ivy(b,[[-7.17,3.11,1,.64,2.8],[-2.39,3.31,.99,.65,3.18],
+      [-9.26,1.31,.16,1.96,1.12],[-4.88,1.72,.16,1.95,1.17],[.016,1.44,.16,1.86,1.28]])
+    const end=chapel.gable(k>0?'east':'west',face(p,k>0?23.5:-.4,-34.1,k*R),10)
+    const east={x:0,y:8.33,width:5.68,height:9.9}
+    const rose={x:0,y:12.28,width:3.34,height:3.34}
+    courses(end,10,15,k>0?[east]:[rose],true)
+    verge(end,10,10.51,7.46)
+    if(k>0){
+      chapelEast(butterfield,end)
+      butterfield.buttresses(end,{axes:[-4.36,4.36],id:'corner',base:-.46,stages:[
+        {top:3.3,width:1.14,depth:1.19},{top:9.26,width:.96,depth:.95},{top:10.74,width:.84,depth:.68}],
+        pinnacle:{width:.72,shaft:1.21,height:1.83,sides:8,crockets:3}})
+      ivy(end,[[-2.96,1.64,.24,1.57,1.41],[.18,1.54,.18,2.16,1.21],[3.21,1.39,.16,1.27,1.08]])
+    }else{
+      const holes=[roundel(0,1.52,.354,6)]
       for(let i=0;i<8;i++){
         const a=i*P/4
-        end.cyl(.884*Math.sin(a),12.28+.884*Math.cos(a),.301,.319,.319,.061,glass,12,0,R)
+        holes.push(roundel(.909*Math.sin(a),1.52+.909*Math.cos(a),.302,3,P/2-a))
       }
-      end.cyl(0,12.28,.31,.42,.42,.065,glass,12,0,R)
+      plate(butterfield,end,{id:'rose',x:0,sill:10.61,width:3.34,height:3.34,rise:1.29,lights:1,holes})
     }
   }
+  butterfield.finish()
   const spire=face(p,.22,-38.91)
   spire.cyl(0,7.79,0,1.21,1.21,16.46,chalk,8)
   for(let i=0;i<14;i++)spire.cyl(0,1.1+i*1.086,0,1.232,1.232,.302,red,8)
-  for(let i=0;i<8;i++){
-    const a=i*P/4
-    spire.cyl(.99*Math.sin(a),17.32,.99*Math.cos(a),.144,.18,2.69,light,8)
-  }
-  for(const y of [16.1,18.53])spire.cyl(0,y,0,1.31,1.34,.34,ash,8)
-  spire.cyl(0,21.02,0,.025,1.31,4.78,slate,8)
-  spire.cyl(0,23.63,0,.041,.075,.98,iron,6)
+  lantern(spire,16.021,1.28,5.614,{open:true})
 
   // The two fronts of Keene's Fisher Building turn at Magdalen Street.
   // Earth plans and obliques at 319,52 and 291,51. The dormered range
   // east of it stops short of the turret at the Master's Lodgings.
   p=frame(-54,-6)
   const honey='#c9b692',pale='#d4c3a1'
-  function classical(f,w,n,h,pediment){
-    for(const y of [.51,4.13,h-.47,h]){
-      belt(f,w,y)
-      if(y===h)f.box(0,y,.14,w+.3,.27,.61,light)
-    }
+  // POX0092948, POX0095515 and Victorian Web 4e. The garden front
+  // has a doorway in the sash rhythm and ivy climbing its piers.
+  const georgian={source:'Taunt POX0092948, POX0095515 (1912). Victorian Web 1c, 4e. 25-inch OS.',
+    inferred:'Sash spacing, glazing bars, stair doors, roof and cornice sections.'}
+  function classical(f,n,h,centre,door=-1,mitres=[0,0]){
+    const ends={mitres,returns:mitres.map(m=>m?0:.119)}
+    for(const y of [4.13,h-.47])f.moulding({y,profile:drip,colour:light,...ends})
+    f.moulding({y:h-.11,profile:cornice,colour:light,range:840,...ends})
+    const pitch=f.w/n
     for(let i=0;i<n;i++){
-      const x=w*((i+.5)/n-.5)
-      for(const [y,H] of [[2.26,2.03],[6.29,2.36],[h-1.81,1.53]]){
-        sash(f,x,y,1.28,H)
-        if(H>2)f.box(x,y+H/2+.19,.097,1.66,.229,.288,light)
+      const x=pitch*(i+.5-n/2)
+      for(const [j,[y,H]] of [[2.26,2.03],[6.29,2.36],[h-1.81,1.53]].entries()){
+        if(!j&&i===door){
+          f.door({id:'garden-stair',x,width:1.42,height:2.88})
+          continue
+        }
+        f.opening({id:'sash-'+i+'-'+j,kind:'sash',x,y,width:1.28,height:H,lights:3,rows:4})
+        if(j===1)f.moulding({from:x-.843,to:x+.843,y:y+H/2+.245,colour:light,
+          profile:profile(0,-.132).projection(.09).fillet(.113).ovolo(.107,.069).fillet(.056).points})
+        if(!j&&door<0)for(let k=-3;k<=3;k++)f.box(x+k*.161,y,-.019,.022,H,.026,iron)
       }
     }
-    if(pediment){
-      const span=w/n*3.15
-      f.gable(0,h,.11,.61,2.16,span,pale,R)
-      for(const k of D){
-        f.box(k*(span/2-.18),h/2,.153,.43,h,.391,light)
-        f.beam(k*span/2,h,.45,0,h+2.19,.45,.255,light)
-      }
+    if(centre){
+      const span=pitch*3.15
+      pediment(f,{y:h+.044,z:.277,width:span,rise:2.16,colour:light,stonework:pale})
+      for(const k of D)f.box(k*(span/2-.18),h/2,.102,.43,h-.29,.258,light)
     }
   }
-  range(-79.65,-48.55,-5.29,4.75,11.91,2.11,false,pale)
-  classical(face(p,-64.1,4.75),31.1,11,11.91,true)
-  classical(face(p,-64.1,-5.29,P),31.1,11,11.91,false)
-  classical(face(p,-79.65,-.27,-R),10.04,3,11.91,false)
-  range(-48.55,-29,-5.29,4.75,10.71,4.18,false,honey)
-  range(-48.55,-34,-12.32,-5.29,9.39,3.84)
-  range(-34,-23,-5.76,-1.22,8.49,2.91)
-  rooms(face(p,-41.27,-12.32,P),14.55,4,2,[0],true)
-  const lodge=face(p,-38.775,4.75)
-  for(const y of [.64,4.1,7.64,10.52])belt(lodge,19.55,y)
-  for(const x of [-7.1,-2.82,1.86,6.94]){
-    window(lodge,x,2.31,2.17,2.23,3)
-    if(x===1.86)bay(lodge,x,6.12,2.78,3.04)
-    else window(lodge,x,6.14,2.41,2.29,3)
-    dormer(lodge,x,x< -6?5.32:3.15,9.72,x< -6?3.68:2.54)
+  const fisherSouth=principal({...georgian,id:'fisher-south',left:-79.65,right:-48.55,rear:-5.29,
+    front:4.75,eaves:11.91,rise:2.11,wall:material('ashlar',pale),ends:2})
+  classical(fisherSouth.front,11,11.91,true,-1,[1,0])
+  classical(fisherSouth.back,11,11.91,false,6,[0,1])
+  classical(fisherSouth.gable('west',face(p,-79.65,-.27,-R),10.04),3,11.91,false,-1,[1,1])
+  fisherSouth.gable('east',face(p,-48.55,-.27,R),10.04)
+  const link=principal({id:'lodgings',left:-48.55,right:-29,rear:-5.29,front:4.75,
+    eaves:10.71,rise:4.18,wall:material('ashlar',honey),source:'Taunt POX0150291, 1913. Victorian Web 1d.',
+    inferred:'Upper returns, hidden windows and stack sections.'})
+  const lodgingCourt=principal({...service,id:'lodgings-court',left:-48.55,right:-34,rear:-12.32,front:-5.29,
+    eaves:9.39,rise:3.84})
+  range(-29,-23,-5.76,-1.22,8.49,2.91)
+  range(-34,-29,-5.76,-5.29,8.49,0)
+  rooms(lodgingCourt.back,4,0,true)
+  const lodge=link.front
+  for(const y of [4.1,7.89,9.136])string(lodge,y)
+  lodge.moulding({y:9.29,profile:cornice,colour:light})
+  for(const [i,x] of [-7.1,-2.82,1.86,6.94].entries()){
+    if(i===1)portal(lodge,{id:'street-door',x,width:1.654,height:3.314})
+    else lights(lodge,'lower-'+i,x,1.13,2.17,2.23,3,{hood:false})
+    if(i===2)oriel(lodge,'oriel',x,'lodging')
+    else lights(lodge,'upper-'+i,x,4.994,2.41,2.29,3,{hood:false})
+    lodge.roofLight('attic-'+i,x,i?3.15:4.76,i?2.54:3.15,2,lights)
+    if(i)pipe(lodge,x-2.02,9.131)
   }
-  for(const x of [-73.7,-67.5,-60.9,-54.5,-47,-38,-31])stack(x,-.51,x< -48?13.71:15.34)
+  for(const x of [-73.7,-67.5,-60.9,-54.5])fisherSouth.roof.stack(x+64.1,0,15.18)
+  for(const x of [-47,-38,-31])link.roof.stack(x+38.775,0,16.81)
   range(-29,-23,3.97,4.68,3.45,0)
   p.box(-26,3.49,4.31,6.1,.21,.91,light)
-  turret(-22.75,3.95,8.86,6.49,.93)
+  // Hall, POX0119171. The round turret bears on a stepped cone and
+  // has an open stage above the slit lights, immediately below the roof.
+  for(let j=0;j<4;j++)p.cyl(-22.75,3.642+j*.172,3.95,.704+j*.137,.563+j*.137,.174,warm,8)
+  for(const y of [5.49,8.39,10.88])for(const k of [-1,0,1]){
+    const a=k*P/4
+    const f=face(p,-22.75+1.084*Math.sin(a),3.95+1.084*Math.cos(a),a)
+    window(f,0,y,.295,.926,1,true)
+  }
+  turret(-22.75,3.95,8.16,7.89,1.087,true)
 
   // West elevations. Local X runs south down the street. Set each bend
   // out from the 25-inch north plate rather than rotating the whole row.
-  function west(x,z,X,Z,d,h,r,c){
+  const salvinCores=masonryAssembly(p),serviceCores=masonryAssembly(p)
+  function west(id,x,z,X,Z,d,h,r,c,evidence=georgian,cores){
     const w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x)
     const f=face(frame((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,a)
-    masonry(f,0,h/2-.62,-d/2,w,h+1.24,d,c,0,'ashlar')
+    const wall=material('ashlar',c)
+    const b=building(f,{id:'balliol/'+id,width:w,depth:d,eaves:h,period:1911,wall,...evidence,
+      roof:{rise:r,axis:'east-west',cover:material('slate',slate)}})
+    if(cores)cores.add(id,f,block(0,-d/2,w,d-2*facingDepth,-1.24,h),wall)
+    else f.box(0,h/2-.62,-d/2,w,h+1.24,d-2*facingDepth,wall)
     f.block(0,-d/2,w,d)
-    roof(face(f,0,-d/2),w,d,h,r,c)
-    return [f,w,face(f,0,-d,P)]
+    const roof=collegeRoof(face(f,0,-d/2),{width:w,depth:d,y:h,rise:r,wall})
+    roofs.push(roof)
+    const opts={base:-1.24,skin:true}
+    return [roof.side(b.elevation('front',f,opts),1),roof.side(b.elevation('garden',face(f,0,-d,P),opts),-1),roof]
   }
-  const [fisher,length,garden]=west(-79.15,-47.6,-79.65,-5.25,9.28,11.94,1.83,pale)
-  classical(fisher,length,15,11.94,true)
-  classical(garden,length,15,11.94,false)
-  for(const x of [-17,-9,-1,7,15]){
-    fisher.box(x,13.68,-4.61,1.34,2.74,.76,honey)
-    fisher.box(x,15.04,-4.61,1.53,.19,.93,light)
-    for(const k of D)fisher.cyl(x+k*.39,15.41,-4.61,.14,.17,.61,dark,8)
+  const [fisher,garden,fisherRoof]=west('fisher-west',-79.15,-47.6,-79.65,-5.25,9.28,11.94,1.83,pale)
+  classical(fisher,15,11.94,true)
+  classical(garden,15,11.94,false,5)
+  for(const x of [-17,-9,-1,7,15])fisherRoof.stack(x,0,15.04)
+  const [basevi,rear,bristol]=west('bristol',-82.13,-69.2,-79.15,-47.49,9.56,10.81,2.53,honey)
+  classical(basevi,7,10.81,false)
+  classical(rear,7,10.81,false,3)
+  for(const k of D){
+    bristol.stack(k*7.64,0,14.72)
+    pediment(rear,{x:k*7.336,y:10.86,z:.234,width:6.87,rise:1.327,colour:pale})
   }
-  const [basevi,len,rear]=west(-82.13,-69.2,-79.15,-47.49,9.56,10.81,2.53,honey)
-  classical(basevi,len,7,10.81,false)
-  for(let i=-2;i<=2;i++){
-    const x=i*4.11
-    for(const y of [2.2,5.95,9.33]){
-      if(Math.abs(i)===1)bay(rear,x,y,2.61,2.65)
-      else window(rear,x,y,2.21,2.26,3)
-    }
-  }
-  for(const k of D)basevi.box(k*7.64,12.98,-4.7,2.12,3.94,1.21,honey)
-
+  ivy(rear,[[-1.546,3.02,.103,.78,3.23],[1.85,4.17,.084,1.11,3.87],[.042,3.37,.104,1.47,.58]])
   // Salvin, 1853. Oxford History St Giles east, Salvin Buildings
   // (NHLE 1046768), Balliol Carvings and Inscriptions G.1. The tower
   // is at the cross on the north plate, opposite the end of Beaumont.
   // EA 1 m profile at N206544 gives 15–16 m above pavement.
-  function salvin(x,z,X,Z,n){
-    const [street,w,quad]=west(x,z,X,Z,9.37,8.29,4.16,pale)
+  function salvin(id,x,z,X,Z,n){
+    const [street,quad,roof]=west('salvin/'+id,x,z,X,Z,9.37,8.29,4.16,pale,{
+      source:'NHLE 1046768, Victorian Web 1f, Oxford History St Giles east.',
+      inferred:'Garden elevation, bay widths, attic openings and gable rise.'},salvinCores)
+    const w=street.w
     for(const f of [street,quad]){
       const stairs=[]
       if(f===quad)for(let i=1;i<n;i+=3)stairs.push(w*((i+.5)/n-.5))
       interruptedBelt(f,w,.61,stairs,1.92)
-      belt(f,w,8.23)
+      string(f,4.242)
       for(let i=0;i<n;i++){
         const u=w*((i+.5)/n-.5)
-        if(f===quad&&i%3===1)portal(f,{x:u,width:1.48,height:2.93})
-        else window(f,u,2.24,1.43,1.62,2)
-        window(f,u,6.01,2.01,2.31,3)
-        const g=face(f,u,0)
-        g.box(0,8.76,-1.83,3.96,1.21,3.83,pale)
-        roof(face(g,0,-1.89,R),4.02,3.96,9.36,2.95,pale)
-        for(const k of D)g.beam(k*2.07,9.26,.196,0,12.39,.196,.165,light)
-        window(g,0,9.6,1.28,1.74,2)
-        if(i%2===1&&f===street){
-          const a=u-w/n*.5
-          g.box(-w/n*.5,11,-3.46,.96,5.01,1.73,honey)
-          street.box(a,13.48,-3.46,1.18,.32,1.98,light)
-          for(const k of D)street.cyl(a,13.97,-3.46+k*.46,.205,.246,.79,dark,8)
-        }
+        if(f===quad&&i%3===1)portal(f,{id:'stair-'+i,x:u,width:1.48,height:2.93})
+        else lights(f,'ground-'+i,u,1.243,1.663,1.912,3,{hood:false,style:college})
+        lights(f,'first-'+i,u,4.83,2.034,2.318,3,{bar:1.397,hood:false,style:college})
+        f.roofLight('gable-'+i,u,3.964,2.95,2,lights)
+        if(i%2===1&&f===street)roof.stack(u-w/n*.5,0,13.486)
       }
     }
   }
-  salvin(-86.02,-107.39,-85.62,-96.62,2)
-  salvin(-85.62,-96.62,-82.13,-69.19,5)
-  salvin(-85.86,-119.79,-86.02,-113.61,1)
+  salvin('gate-south',-86.02,-107.39,-85.62,-96.62,2)
+  salvin('south',-85.62,-96.62,-82.13,-69.19,5)
+  salvin('north',-85.86,-119.79,-86.02,-113.61,1)
 
+  salvinCores.finish()
   const gate=face(frame(-81.3,-110.5),-86.02,-110.5,-R)
   const depth=9.55
+  const salvinGate=building(gate,{id:'balliol/salvin/gate',period:1911,width:6.22,depth,eaves:14.83,
+    wall:material('ashlar',pale),source:'NHLE 1046768, Victorian Web 1f.',inferred:'Oriel returns, support section and court lights.'})
   for(const k of D){
     masonry(gate,k*2.39,1.98,-depth/2,1.44,5.34,depth,pale,0,'ashlar')
     gate.block(k*2.39,-depth/2,1.44,depth)
   }
-  portal(gate,{width:3.34,height:4.22,depth,gates:true})
   gate.box(0,4.435,-depth/2,3.34,.43,depth,pale)
-  masonry(gate,0,9.74,-depth/2,6.22,10.18,depth,pale,0,'ashlar')
+  masonry(gate,0,9.74,-depth/2,6.22,10.18,depth-2*facingDepth,pale,0,'ashlar')
   gate.box(0,14.89,-depth/2,6.34,.21,depth+.08,slate)
   for(const k of D){
-    const front=face(gate,0,k===1?0:-depth,k===1?0:P)
+    const front=salvinGate.elevation(k===1?'front':'garden',face(gate,0,k===1?0:-depth,k===1?0:P),{base:4.65,skin:true})
+    if(k===1)portal(front,{id:'gate',width:3.34,height:4.22,depth,gates:true})
     const side=face(gate,k*3.11,-depth/2,k*R)
     for(const [f,w,n] of [[front,6.22,4],[side,depth,6]]){
       for(const y of [14.28,14.5,15.24])f.box(0,y,0,w+.23,.211,.41,y===14.28?warm:light)
@@ -496,24 +560,10 @@ export function balliol(s){
       for(let j=0;j<n;j++)f.box(w*(j/(n-1)-.5)*.89,15.73,-.081,.973,.762,.404,pale)
       if(f===side)window(f,-.39,12.42,1.08,1.72,2)
     }
-    window(front,0,12.63,1.32,1.69,2)
-    if(k===1){
-      // Canted stone oriel below, hooded three-light window above.
-      front.box(0,6.53,.369,2.13,3.61,.831,pale)
-      for(const t of D){
-        front.box(t*1.16,6.53,.34,1.03,3.61,.29,pale,t*.83)
-        window(face(front,t*1.29,.47,t*.83),0,6.51,.49,2.46,1)
-      }
-      window(face(front,0,.81),0,6.51,1.73,2.57,3)
-      for(const y of [4.84,8.07,8.32])front.box(0,y,.413,2.74,.163,1.16,light)
-      for(let i=0;i<4;i++)front.box(0,4.73-i*.14,.381-i*.071,2.32-i*.43,.17,.88-i*.17,honey)
-      window(front,0,9.94,1.87,2.24,3)
-      front.box(0,11.31,.22,2.37,.241,.53,light)
-      for(const t of D){
-        front.beam(t*1.23,11.33,.32,0,11.64,.32,.121,light)
-        front.box(t*1.13,9.88,.234,.125,2.61,.47,honey)
-      }
-    }else for(const y of [6.36,10.03])window(front,0,y,1.87,2.33,3)
+    lights(front,'upper',0,11.891,1.32,1.69,2,{style:college})
+    if(k===1)oriel(front,'oriel',0,'salvin')
+    else lights(front,'lower',0,5.12,1.87,2.33,3,{style:college})
+    lights(front,'middle',0,8.915,1.87,2.24,3,{style:college})
     for(const y of [.46,2.56,4.31])gate.box(k*2.68,y,.091,.71,.135,.31,light)
     gate.box(k*2.61,3.86,.116,.39,.44,.32,honey)
     gate.ball(k*2.61,3.91,.32,.17,.23,.136,light)
@@ -534,10 +584,11 @@ export function balliol(s){
   const entry=face(warren,7.51,0)
   entry.w=4.44
   passageVault(entry,9.46,5.16,1.69,2.58,1.67,buff)
-  masonry(warren,-2.22,1.99,-4.73,15.02,6.34,9.46,buff,0,'ashlar')
+  const guiting=material('ashlar',buff)
+  serviceCores.add('warren-ground',warren,block(-2.22,-4.73,15.02,9.46,-1.18,5.16),guiting)
   warren.block(-2.22,-4.73,15.02,9.46)
-  masonry(warren,0,8.39,-4.73,19.46,6.46,9.46,buff,0,'ashlar')
-  roof(face(warren,0,-4.73),19.46,9.46,11.62,2.81,buff)
+  serviceCores.add('warren-upper',warren,block(0,-4.73,19.46,9.46,5.16,11.62),guiting)
+  collegeRoof(face(warren,0,-4.73),{width:19.46,depth:9.46,y:11.62,rise:2.81,wall:buff}).finish()
   warren.box(-2.22,1.02,.081,15.02,.196,.351,light)
   for(const y of [4.59,8.01,11.58])belt(warren,19.54,y)
   for(let i=-5;i<=5;i++){
@@ -571,58 +622,95 @@ export function balliol(s){
   for(const y of [4.12,8.35,12.42])bartizan.cyl(0,y,0,1.02,1.02,.177,light,8)
   for(const y of [6.31,10.46])bartizan.box(0,y,.91,.322,1.52,.109,glass)
   bartizan.cyl(0,13.52,0,.05,1.02,2.13,slate,8)
-  const [house,w]=west(-83.83,-152.54,-84.69,-139.1,10.07,10.61,2.7,pale)
-  classical(house,w,4,10.61,false)
+  const [house,houseRear]=west('north-house',-83.83,-152.54,-84.69,-139.1,10.07,10.61,2.7,pale,georgian,serviceCores)
+  classical(house,4,10.61,false)
+  classical(houseRear,4,10.61,false,1)
   // Dining hall, stairs and older service buildings
-  p=frame(-42,-123)
-  range(-76.3,-48.5,-134.7,-126.55,9.23,4.03)
-  range(-76.49,-60,-118.64,-113.71,8.28,4.19)
+  p=frame(...hallFoot)
+  const kitchens=principal({...service,cores:serviceCores,id:'kitchens',left:-76.3,right:-48.5,rear:-134.7,front:-126.55,
+    eaves:9.23,rise:4.03})
+  serviceCores.finish()
+  const yard=principal({...service,id:'garden-court',left:-76.49,right:-60,rear:-118.64,front:-113.71,
+    eaves:8.28,rise:4.19})
   range(-60,-54.16,-146,-134.7,9.66,3.14,true)
   range(-74,-60,-148,-142,7.91,3.27)
   range(-74,-62,-141.99,-134.7,6.51,3.23)
-  rooms(face(p,-68.24,-113.71),16.49,5,2,[0],true)
-  rooms(face(p,-62.4,-126.55),27.8,7,2,[4],true)
-  const dining=principal({id:'waterhouse/dining-hall',left:-48.5,right:-12.61,rear:-134.7,front:-119.31,
-    eaves:12.71,rise:6.57,ends:2,storeys:[1,4.47],
-    source:'Victorian Web, Oxford/Balliol 3h, Landow. Four lights at end, pairs along the sides.',
-    inferred:'Lateral spacing, opposite end, undercroft, boarded wicket and foil profiles.'})
+  rooms(yard.front,5,0,true)
+  rooms(yard.back,5,2)
+  rooms(kitchens.front,7,4,true)
+  rooms(kitchens.back,7,1)
+  const dining=principal({id:'waterhouse/dining-hall',left:-48.5,right:-12.61,rear:-134.7,front:hallFront,
+    backId:'north',eaves:12.71,rise:6.57,ends:2,storeys:[1,4.47],
+    source:'Victorian Web, Oxford/Balliol 3f and 3h, Landow. POX0095846, hall steps, 1909.',
+    inferred:'Lateral spacing, opposite end, position and rise of stair, undercroft, boarded wicket and foil profiles.'})
   range(-44.2,-15.77,-142,-134.7,7.95,3.56)
-  range(-17,-11.23,-119.31,-106.38,8.81,3.87,true)
-  range(-11.23,-6.29,-112.72,-94.35,8.11,3.19,true)
-  rooms(face(p,-17,-112.85,-R),12.92,3,2,[0])
-  rooms(face(p,-14.12,-106.38),5.77,2,2)
-  rooms(face(p,-11.23,-103.53,-R),18.37,5,2,[2])
-  rooms(face(p,-8.76,-94.35),4.94,2,2)
-  const hall=dining.front
-  interruptedBelt(hall,35.89,1,[-15],3.04)
-  for(const y of [3.9,4.47,12.28])belt(hall,35.89,y)
-  for(let i=-3;i<=3;i++){
-    const x=i*5
-    if(i===-3){
-      portal(hall,{id:'portal',x,width:2.59,height:3.61,wicket:{sill:.1,height:1.98}})
-    }else opening(hall,{id:'undercroft-'+(i+4),kind:'square',x,y:2.21,width:2.13,height:1.88,lights:3,rows:4,bars:1})
-    opening(hall,{id:'hall-'+(i+4),kind:'tracery',pattern:'geometric',x,y:8.604,
-      width:3.19,height:6.968,rise:2.29,lights:2,rows:17})
+  const stairRange=principal({...service,id:'hall-stair',left:-17,right:-11.23,rear:hallFront,front:-106.38,
+    eaves:8.81,rise:3.87,cross:true,ends:1})
+  const gardenRange=principal({...service,id:'garden-east',left:-11.23,right:-6.29,rear:-112.72,front:-94.35,
+    eaves:8.11,rise:3.19,cross:true,ends:1})
+  rooms(stairRange.west,3,0,false,[0,1])
+  rooms(stairRange.front,2,-1,false,[1,0])
+  rooms(gardenRange.west,5,2,false,[0,1])
+  rooms(gardenRange.front,2,-1,false,[1,1])
+  rooms(gardenRange.east,5,-1,false,[1,0])
+  for(const [range,w,y,rise] of [[stairRange,5.77,8.81,3.87],[gardenRange,4.94,8.11,3.19]]){
+    verge(range.front,w,y,rise)
+    lights(range.front,'attic',0,y-.39,1.43,1.794,2,{rise:.34})
   }
-  for(let j=-3.5;j<4;j++){
-    hall.box(j*5,5.89,.25,.64,13.14,.82,ash)
-    hall.box(j*5,3.39,.61,.78,7.76,.49,warm)
-    hall.box(j*5,7.35,.47,.86,.21,.9,light)
-  }
-  const hallHead={
-    lightRise:.16,
-    paths:D.flatMap(k=>[
-      [[k,0],[k*.94,.26],[k*.76,.48],[k*.5,.586],[k*.24,.48],[k*.06,.26],[0,0]],
-      [[k*.5,0],[k*.5,.165]],
-      [[k*.24,.48],[k*.21,.545]]
-    ]),
-    roundels:[[0,.7,.304,.214,4],[-.5,.37,.291,.205,5],[.5,.37,.291,.205,5]]
+  // The gable above the stair is framed by the paired chimney crowns
+  // in Landow 3d and 3e. Leave daylight between its parapet shafts.
+  const hallOrder=waterhouseOrder(dining.front)
+  const hallBay=10
+  dining.front.roofLight('stair-gable',hallBay,4.39,3.15,2,lights,1.59)
+  for(const k of D)dining.roof.stack(hallBay+k*2.038,5.65,16.2)
+  for(const hall of [dining.front,dining.back]){
+    const south=hall===dining.front
+    const axes=south?[-17.525,-12.5,-7.5,-2.5,2.5,7.5,12.5]:[-12.5,-7.5,-2.5,2.5,7.5,12.5]
+    const piers=order.buttresses(hall,{axes,base:-.62,stages:[
+      {top:4.46,width:.84,depth:1.02,weather:.38},{top:10.91,width:.674,depth:.737,weather:.52},
+      {top:12.55,width:.578,depth:.282}]})
+    hall.moulding({y:4.52,profile:drip,colour:light,around:piers,stopAt:south?[{x:10,width:3.72}]:[]})
+    hall.moulding({y:12.534,profile:cornice,colour:light})
+    for(let i=-3;i<=(south?2:3);i++){
+      const x=i*5
+      if(south&&x===hallBay){
+        const {width,rise,landing,sections,front}=hallStair
+        const landingFrame=face(hall,x,0)
+        for(let j=-5;j<=5;j++)landingFrame.cyl(j*.369,12.763,.473,.076,.112,.59,light,8)
+        for(const y of [12.44,13.08])landingFrame.box(0,y,.339,4.613,.147,.688,light)
+        stairs(landingFrame,{sections,rise,guards:[],foundation:-.54,colour:warm})
+        landingFrame.box(0,rise/2-.27,landing/2,width,rise+.54,landing,ash)
+        hall.part('portal',{kind:'entrance',x,y:rise+1.443,width:2.39,height:2.886})
+        portal(placed(hall,x,0,0,rise),{width:2.39,height:2.886,wicket:{sill:.1,height:1.98}})
+        for(const k of D){
+          const u=k*width/2
+          landingFrame.beam(u,.67,front,u,rise+.67,landing,.23,light)
+          landingFrame.obstacle(u,front/2,.24,front)
+          for(let j=0;j<sections.length;j++){
+            const z=sections[j][0][1],h=rise*j/(sections.length-1)+.64
+            landingFrame.box(u,h/2-.21,z,.226,h+.42,.32,ash)
+          }
+          landingFrame.box(u,.82,landing/2,.235,2.58,landing,ash)
+          landingFrame.box(u,.39,front,.44,1.16,.44,warm)
+          landingFrame.cyl(u,1.52,front,.049,.078,1.21,iron,8)
+          landingFrame.cyl(u,2.33,front,.241,.151,.48,{gas:light},6)
+          landingFrame.cyl(u,2.68,front,.04,.291,.232,iron,6)
+        }
+      }else if(south)lights(hall,'undercroft-'+(i+4),x,1.07,2.19,2.27,3,{hood:false})
+      hallWindow(hallOrder,hall,x,'hall-'+(i+4))
+      if(!south||x!==hallBay)for(let j=-2;j<=2;j++)hall.box(x+j*.73,12.243,.128,.223,.312,.386,warm)
+    }
+    if(south)ivy(hall,[[7.49,2.32,1.04,.51,2.07],[8.21,3.94,.24,.8,.89],[-7.46,1.62,1.06,.51,1.23]])
   }
   for(const k of D){
     const f=dining.gable(k>0?'east':'west',face(p,k>0?-12.61:-48.5,-127.005,k*R),15.39)
-    opening(f,{id:'great-window',kind:'tracery',pattern:hallHead,x:0,y:10.235,
-      width:6.03,height:8.86,rise:4.08,lights:4,rows:16})
+    hallEnd(hallOrder,f)
+    verge(f,15.39,12.71,6.57)
   }
+  for(const roof of roofs)roof.finish()
+  hallOrder.finish()
+  order.finish()
+  college.finish()
   turret(-47.8,-120,12.71,6.3,1.34)
   for(const y of [11.62,14.82])p.cyl(-47.8,y,-120,1.43,1.43,.27,light,8)
   for(const k of D){
@@ -653,6 +741,7 @@ export function balliol(s){
   lawn(-38.67,-109.39,41.4,19.6)
   path(3.15,[-23,-24.3],[-38,-24.3],[-44,-29],[-43,-105],[-46,-110],[-46,-119])
   path(3.34,[-66,-8],[-66,-83],[-70,-103],[-52,-110],[-45,-109],[-22,-109],[-11,-98],[-10,-54],[-14,-46],[-43,-46],[-63,-51],[-66,-62],[-10,-62])
+  path(3.12,[-22,-109],[doorX,-113],[doorX,hallFront])
   path(2.74,[-66,-81],[-43,-81])
   path(2.53,[-66,-15],[-50,-15],[-44,-29])
   // Planting inferred from the plan and the surviving belts of trees.
