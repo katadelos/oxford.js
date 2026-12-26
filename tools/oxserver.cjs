@@ -25,6 +25,32 @@ function stale(state){
 // route helpers. Keep the surveyed roads, door registry and terrain alive.
 const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
 
+// Follow static imports back to every consumer. A shared singleton, an
+// unowned edge or an assembler outside the replaceable set requires a new page.
+function replacements(state,paths){
+  const work=new Set(paths),roots=new Set()
+  for(const file of work){
+    if(state.parts.includes(file)){roots.add(file);continue}
+    if(!/^src\/(architecture|districts|colleges|university)\//.test(file))return
+    const parents=state.parents.get(file)
+    if(!parents?.size)return
+    for(const parent of parents)work.add(parent)
+  }
+  if(!roots.size)return
+  state.generation++
+  for(const file of work)if(!roots.has(file))state.versions.set(file,state.generation)
+  return [...roots]
+}
+function imports(state,file,source){
+  return source.replace(/(\b(?:from|import)\s*['"])(\.\.?\/[^'"]+\.js)(['"])/g,(_,pre,spec,post)=>{
+    const dep=path.join(path.dirname(file),spec)
+    if(!state.parents.has(dep))state.parents.set(dep,new Set())
+    state.parents.get(dep).add(file)
+    const rev=state.versions.get(dep)
+    return pre+spec+(rev?'?part='+rev:'')+post
+  })
+}
+
 async function load(kind,force=[]){
   const old=pages.get(kind)
   let invalidated=[]
@@ -38,13 +64,13 @@ async function load(kind,force=[]){
       old.update=paths
       return old
     }
-    if(kind==='survey'&&paths.every(file=>old.parts.includes(file))){
+    const roots=kind==='survey'&&replacements(old,paths)
+    if(roots){
       try{
-        const updated=await old.page.evaluate(paths=>window.ox.lint.replace(paths),paths)
-        if(updated){
+        const updated=await old.page.evaluate(paths=>window.ox.lint.replace(paths),roots)
+        if(updated&&await old.page.evaluate(()=>window.ox.parts.routesValid())){
           old.cache.clear()
-          old.checkRoutes=true
-          old.update=paths
+          old.update=roots
           return old
         }
       }catch(error){
@@ -61,7 +87,7 @@ async function load(kind,force=[]){
   })
   const survey=kind==='survey',files=new Map()
   const page=await browser.newPage({hasTouch:kind==='touch',viewport:{width:800,height:480}})
-  const state={page,files,invalidated,generation:0,cache:new Map(),update:'full'}
+  const state={page,files,invalidated,parents:new Map(),versions:new Map(),generation:0,cache:new Map(),update:'full'}
   let failure
   page.on('pageerror',error=>{failure=error})
   page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
@@ -92,7 +118,7 @@ async function load(kind,force=[]){
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
           let source=fs.readFileSync(file,'utf8')
-          if(survey)source=trace(name,source,url.searchParams.has('part'))
+          if(survey)source=trace(name,imports(state,name,source),url.searchParams.has('part'))
           if(name==='src/app.js')source=kind==='simulation'?hook.simulation(source):hook(source,survey)
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else await route.fulfill({path:file})
@@ -182,14 +208,6 @@ async function dispatch(req){
   if(!path.isAbsolute(req.output))throw Error('An absolute output path is required')
   const isLint=req.op==='lint'
   let state=await load(isLint?'survey':req.touch?'touch':'render',req.modules)
-  if(isLint&&state.checkRoutes){
-    if(!await state.page.evaluate(()=>window.ox.parts.routesValid())){
-      await state.page.close()
-      state=await load('survey')
-      state.update='full: routes changed'
-    }
-    state.checkRoutes=false
-  }
   const loaded=Date.now()
   // Keep one completed exposure per device, including every camera input.
   const {output,...options}=req

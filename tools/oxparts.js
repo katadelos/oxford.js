@@ -34,7 +34,7 @@ function construct(build,args){
     }
     const free=(x,z)=>x<a||x>A||z<b||z>B||rigid.free(x,z)&&lots.free(x,z)
     const touches=route=>route.right>=left-4&&route.left<=right+4&&route.bottom>=top-4&&route.top<=bottom+4
-    return {root,free,touches,errors:errors.slice(start)}
+    return {root,free,touches,blocks:[...rigid.blocks,...lots.blocks],errors:errors.slice(start)}
   }finally{
     errors.length=start
   }
@@ -43,7 +43,9 @@ function construct(build,args){
 export function register(path,name,build,args){
   if(parts.has(path))throw Error('Repeated survey builder '+path)
   const part=construct(build,args)
-  withSite(null,parent=>parent.add(part.root))
+  // South owns its own rotated group, independent of the west site batch.
+  if(path.startsWith('src/colleges/'))args[0].surveyParent.add(part.root)
+  else withSite(null,parent=>parent.add(part.root))
   errors.push(...part.errors)
   parts.set(path,{...part,name,args})
 }
@@ -106,7 +108,8 @@ export async function replace(paths,routes){
     const before=old.root.userData.footprints.map(projection).filter(Boolean)
     const after=project(next.root)
     if(old.root.children.some(o=>o.userData.footprints)||next.root.children.some(o=>o.userData.footprints))return false
-    if(!before.length||!after.length||!outside(before)||!outside(after))return false
+    if(!before.length||!after.length)return false
+    if((!outside(before)||!outside(after))&&JSON.stringify(before)!==JSON.stringify(after))return false
     const index=outlines.indexOf(before[0])
     if(index<0||before.some((poly,i)=>poly!==outlines[index+i]))return false
     changes.push({index,before,after,old,next,parent})
@@ -120,7 +123,7 @@ export async function replace(paths,routes){
     errors.push(...next.errors)
     // pavement() lazily caches corrected offsets. Include the old bounds
     // so removing a projection also restores the original line.
-    for(const route of routes){
+    if(JSON.stringify(old.blocks)!==JSON.stringify(next.blocks))for(const route of routes){
       if(!old.touches(route)&&!next.touches(route))continue
       if(!route.reset)return false
       route.reset()

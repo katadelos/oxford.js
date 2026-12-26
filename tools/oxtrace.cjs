@@ -17,7 +17,7 @@ module.exports=function instrument(path,source,replay=false){
     const matrix='const m=transform.elements,x=m[12],z=m[14]'
     if(!source.includes(matrix))throw Error('Missing workshop transform hook')
     source=source.replace(matrix,matrix+';oxTrace.check(key,m,x,z)')
-      .replace('const api={','const api={describe:item=>oxTrace.describe(scene,item),')
+      .replace('const api={','const api={surveyParent:scene,describe:item=>oxTrace.describe(scene,item),')
   }
   source=source.replace(/\b((?:\w+\.)?footprints)\.push\((?!\.\.\.)/g,'oxTrace.record($1,')
   for(const match of original.matchAll(/^export const (\w+(?:Roads|Paths)|marstonLink|streets)\s*=\s*\[/gm)){
@@ -43,7 +43,7 @@ module.exports=function instrument(path,source,replay=false){
   const isolated=['botleyNorth','botleySouth','botleyParade','osneyFrontages','frideswide',
     'jerichoWharf','barnabas','rewley','jerichoWalton','stLaurence','hinkseyVillage',
     'hinkseyHill','sepulchre','southWorks','parade','waltonManor','woodstock','marston']
-  const part=isolated.includes(leaf)&&original.match(/^export function (\w+)\(/m)?.[1]
+  const part=(isolated.includes(leaf)||path==='src/colleges/mertonMob.js')&&original.match(/^export function (\w+)\(/m)?.[1]
   if(path.endsWith('/activity/routes.js')){
     source=source.replace('return {...route,onFootway,free,at(', 'return {...route,onFootway,free,reset:()=>cache.clear(),at(')
   }
