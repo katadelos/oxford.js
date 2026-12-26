@@ -14,7 +14,8 @@ import {upperHigh,lowerHigh} from '../survey/eastSurvey.js'
 import {cowley} from '../survey/plainSurvey.js'
 import {gilesAvenue,woodstock,banbury} from '../survey/gilesSurvey.js'
 import {abingdonRoads} from '../districts/west/abingdon.js'
-import {advanceTraffic,body,brakeSample,clearOfCab,forecast,gateLane} from './vehicleSpacing.js'
+import {advanceTraffic,body,clearOfCab,gateLane} from './vehicleSpacing.js'
+import {rightOfWay} from './rightOfWay.js'
 import {cabService} from './cabs.js'
 import {cabRoads} from './cabRoads.js'
 import {centreline,round,neighbourhoods} from './carriageways.js'
@@ -323,6 +324,8 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
   else addOxfordTraffic()
   const cabs=cabService(carts,elevation,roads,drivable)
   carts.push(cabs.vehicle)
+  const street=rightOfWay(carts,cabs,elevation,free)
+  const {nearby,interact,publish,predict,quiet,clear}=street
   let time=0,interval=0,displayTime=0
   const pictures=new WeakMap()
   function advance(dt,eye,night,walking){
@@ -334,6 +337,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       picture.previous=c.body?c.odometer:undefined
     }
     advanceTraffic(carts,cabs,dt,eye,night,walking)
+    street.advance(eye,dt)
   }
   // Use the live poses, even between frames or when entering Walk from
   // a distant orbit. The render list belongs to the previous camera.
@@ -344,60 +348,13 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     return true
   }
   const bounds=new T.Sphere(new T.Vector3(),3.8)
-  const nearby=[]
-  // Enough notice to walk back across the kerb before a team arrives.
-  function quiet(x,z){
-    for(const {body:b} of nearby)if(b&&(b.x-x)**2+(b.z-z)**2<21**2)return false
-    return true
-  }
-  // People choosing a line through the street query the same future
-  // axles many times per tick. Share the regular samples and probe the
-  // exact end of each sweep separately, including on bends.
-  function clear(x,z,seconds){
-    for(const cart of nearby){
-      const b=cart.body
-      if(!b)continue
-      const reach=(cart.overtake?.speed??cart.speed)*seconds
-      if((x-b.x)**2+(z-b.z)**2>(reach+6)**2)continue
-      if(!clearOfCab(b,x,z))return false
-      if(!reach)continue
-      const path=forecast(cart)
-      for(let i=0,d=.6;d<reach;i++,d+=.6)
-        if(!clearOfCab(brakeSample(cart,path,i,d),x,z))return false
-      if(path.endpointDistance!==reach){
-        path.endpoint=body(cart,reach,path.endpoint)
-        path.endpointDistance=reach
-      }
-      if(!clearOfCab(path.endpoint,x,z))return false
-    }
-    return true
-  }
-  // When walking along the road, step aside from an approaching
-  // horse or a standing cab. A transverse walker waits or goes through.
-  function sidestep(p){
-    for(const {body:b} of nearby){
-      if(!b||Math.abs(b.u*p.sin+b.v*p.cos)<.68)continue
-      const dx=b.x-p.x,dz=b.z-p.z
-      if(dx*dx+dz*dz>11**2)continue
-      const front=b.u*p.sin+b.v*p.cos>0?-1.5:4.7
-      const x=dx+b.u*front,z=dz+b.v*front
-      const along=x*p.sin+z*p.cos,side=x*p.cos-z*p.sin
-      if(along< -6||along>6||Math.abs(side)>1.6)continue
-      return side+(side<0?1.65:-1.65)
-    }
-    return 0
-  }
-  // Distant walkers follow the clock. When they first come into local
-  // view a team may already occupy their spot. Also give a walker who
-  // has stopped directly in a horse's path a clear way out to the side.
+  // When a neighbourhood first enters detailed simulation, join it
+  // outside occupied wheel tracks. A tracked walker keeps their own feet.
   function besideTeam(p){
+    if(p.tracked)return
     const x=p.baseX,z=p.baseZ
-    for(const cart of p.tracked?nearby:carts){
-      const b=cart.body
-      if(!b||Math.abs(b.x-x)>7||Math.abs(b.z-z)>7)continue
-      // Let a crossing party use the gap ahead of a waiting horse.
-      if(clearOfCab(b,x,z)&&(!p.tracked||cart.parked||cart.pace>.2||
-        p.party&&Math.abs(b.u*p.sin+b.v*p.cos)<.68||clearOfCab(body(cart,.85),x,z)))continue
+    for(const {body:b} of nearby){
+      if(clearOfCab(b,x,z))continue
       const side=(x-b.x)*b.v-(z-b.z)*b.u
       const sign=side<0?-1:1
       for(const d of [1.62,2.1,-1.62,-2.1]){
@@ -415,44 +372,11 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     return false
   }
   const lit=[],unlit=[]
-  function interact(eye,people){
-    for(const c of nearby)c.people.length=0
-    nearby.length=0
-    for(let i=0;i<carts.length;i++){
-      const cart=carts[i]
-      if(!cart.body)continue
-      const {rear,horse}=cart.body
-      if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
-      const c=cart.body.u,s=-cart.body.v
-      const y=elevation(rear.x,rear.z),h=elevation(horse.x,horse.z)
-      bounds.center.set(horse.x,h+1,horse.z)
-      const d=eye.distanceTo(bounds.center)
-      if(d<108){
-        cart.people??=[]
-        cart.rear=rear;cart.horse=horse;cart.y=y;cart.h=h
-        nearby.push(cart)
-      }
-      // Keep the near crowd on the same clock as the moving axles.
-      // Wait outside a passing team. Once committed, keep crossing and
-      // let the horse yield. Include people around the next bend.
-      if(d<108)for(const p of people){
-        const u=p.x-rear.x,v=p.z-rear.z
-        if(u*u+v*v>14**2||Math.abs(p.y-y)>1)continue
-        cart.people.push(p)
-        const along=u*c-v*s,across=u*s+v*c
-        const closing=-(p.cos*c+p.sin*s)*Math.sign(across)*p.motion
-        if(closing<.15||Math.abs(across)<1.45||Math.abs(across)>2.45)continue
-        const until=(Math.abs(across)-1.25)/closing
-        const ahead=along+until*((p.sin*c-p.cos*s)*p.motion-cart.pace)
-        if(along> -2&&ahead<5+1.35*cart.pace&&cart.pace>.15)p.yielding=true
-      }
-    }
-  }
   function sample(cart,picture,alpha){
     // Sample both axles along the route, never across the chord of a turn.
     const delta=cart.odometer-picture.previous
     const offset=cart!==cabs.vehicle&&Math.abs(delta)<.5&&cart.travel>=Math.abs(delta)?(alpha-1)*delta:0
-    picture.body=offset?body(cart,offset,picture.sample??={}):cart.body
+    picture.body=offset?body(cart,cart.backing?-offset:offset,picture.sample??={}):cart.body
     picture.odometer=cart.odometer+offset
     picture.pace=cart.pace
     picture.y=elevation(picture.body.rear.x,picture.body.rear.z)
@@ -467,7 +391,9 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       if((eye.x-rear.x)**2+(eye.z-rear.z)**2>150**2)continue
       const s= -direction,hired=cart===cabs.vehicle
       let picture=pictures.get(cart)
-      if(!picture){
+      // Successive fares share a vehicle slot, but may hire different
+      // drivers, horses and types of carriage.
+      if(!picture||picture.driver!==cart.driver){
         picture={source:cart,pieces:cart.pieces,driver:cart.driver,kind:cart.kind}
         pictures.set(cart,picture)
       }
@@ -506,5 +432,5 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       }
     }
   }
-  return {fleet:carts,interact,select,render,advance,addOxfordTraffic,walkable,sidestep,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
+  return {fleet:carts,interact,publish,predict,select,render,advance,addOxfordTraffic,walkable,besideTeam,clearForWalker,cabs,disturbance,clear,quiet}
 }

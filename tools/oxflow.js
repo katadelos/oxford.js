@@ -33,7 +33,7 @@ export function flow(city,{at,span,seconds,daypart,weather}){
   const step=Math.min(2,Math.max(1,Math.floor(scale*.045)))
   for(let j=0;j<width;j+=step)for(let i=0;i<width;i+=step){
     const [x,z]=world(left+(i+step/2)/scale,north+(j+step/2)/scale)
-    g.fillStyle=!streetClear(x,z)?'#526371':pavement(x,z)?'#fff9e6':'#c2d1d8'
+    g.fillStyle=!streetClear(x,z)||!city.index.space(x,z)?'#526371':pavement(x,z)?'#fff9e6':'#c2d1d8'
     g.fillRect(i,j,step,step)
   }
   g.scale(scale,scale);g.translate(-left,-north)

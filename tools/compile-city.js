@@ -25,6 +25,10 @@ import {surveyGrid} from '../src/landscape/terrain.js'
 import {captureGround} from '../src/landscape/ground.js'
 import {setts} from '../src/landscape/sett.js'
 import {traceBuildings,outlines,streets} from '../src/survey/plan.js'
+import {clearSites} from '../src/core/site.js'
+import {walkingGround} from '../src/survey/walkingGround.js'
+import {compileWalks} from '../src/activity/walks.js'
+import {streetFittings} from '../src/survey/streetFittings.js'
 import {plotscape} from '../src/survey/plotscape.js'
 import {world} from '../src/survey/southRoads.js'
 import {instancePage} from './instance-packing.js'
@@ -106,10 +110,11 @@ gradeDuckRoad()
 buildWindrush(windrush)
 windrush.finish()
 traceBuildings(local,windrush.footprints)
-const plots=plotscape(local,true)
+windrush.blocks.fittings=streetFittings(local)
+const plots=plotscape(local,true,undefined,windrush.blocks)
 const clear=(a,b)=>freeYards(a,b)&&!plots.inPlot(a,b)&&!osneyWalk(a,b)
 for(const _ of farmland(local,clear,true)){}
-let slabStart=0
+let surfaceStart=0
 function capture(group,builder,western){
   // Both layouts use identical walking geometry. Only the mobile
   // compiler writes it, while both still collect lamps and detach herds.
@@ -130,13 +135,13 @@ function capture(group,builder,western){
   for(const [key,rows] of Object.entries(state)){
     for(let i=0;i<rows.length||i===0;i+=1024)emit({key,rows:rows.slice(i,i+1024)})
   }
-  const paths=[],flags=plots.index.slabs.slice(slabStart)
-  slabStart=plots.index.slabs.length
+  const paths=[],surfaces=plots.index.surfaces.slice(surfaceStart)
+  surfaceStart=plots.index.surfaces.length
   streets.forEach(([line],i)=>{
     if((line[0][0]<= -11000)===western&&plots.footways.has(line))paths.push([i,plots.footways.get(line)])
   })
-  rectangles('flags',new Float64Array(flags),7)
-  emit({cells:western?undefined:store(plots.index.cells),paths})
+  const walks=western?undefined:compileWalks(plots,walkingGround(builder,plots,clearSites)).map(store)
+  emit({cells:western?undefined:store(plots.index.cells),paths,surfaces:store(new Float64Array(surfaces)),walks})
 }
 async function atlas(regional,walls){
   // Share the structural survey with the daylight bake. Lamp records
@@ -165,7 +170,8 @@ if(!import.meta.windrushOnly){
   const builder=workshop(group,false,{blocks:windrush.blocks})
   for(const _ of architecture(builder,group,true)){}
   traceBuildings(group,builder.footprints)
-  plotscape(group,false,plots)
+  builder.blocks.fittings=streetFittings(group)
+  plotscape(group,false,plots,builder.blocks)
   for(const _ of farmland(group,clear)){}
   capture(group,builder,false)
   if(mobile)await write('oxford')

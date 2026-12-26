@@ -58,6 +58,8 @@ For the historic survey overlay, choose **More controls → OS map** (**M**).
 
 ## Pavement review
 
+The [paving plan](src/survey/pavementPlan.js) keeps the surveyed kerb and fits the other edge to the frontage. A projecting shop case can narrow the flags. A free-standing post takes up walking space but leaves the paving behind it. Where the survey lacks widths, a 1.92 m starting width and nearby walls guide the fit. Use [paired threshold and kerb points](MODELLING.md#lay-pavement-around-a-corner) for a measured return. The same panels supply the walking surface, kerb height and pavement review.
+
 Run `make dev` and open [Pavement review](http://127.0.0.1:8000/?lint=pavements#carfax) in a desktop browser. The source viewer scans the full model before drawing. Filter by **Centre** to start with walkers inside solids. **Shoulder** means less than 23 cm from the walking line to a solid. Search by nearby viewpoint or enter survey metres such as [443, 198](http://127.0.0.1:8000/?lint=pavements&at=443,198#carfax) for sites within 50 m. Choose **Show site** for a daylight view. Use **M**, **Top view** and **Plot outlines** to compare against the OS map.
 
 The review queue and JSON are sorted by priority out of 100. [Start with scores of 90 or more](http://127.0.0.1:8000/?lint=pavements&min=90#carfax) or use the minimum score filter. Coordinate searches show the nearest match first. The score estimates the impact of a collision. Historical accuracy still needs review.
@@ -77,7 +79,7 @@ Each component in `points` is rounded to whole points and added to give `score`.
 | Both | Footprint overlap with less than 46 cm left or an additional projection over 25 cm |
 | Route | Walking line and collision boundary where the pavement has little or no measured overlap |
 
-These are review suggestions. Verify the frontage and kerb against period evidence before editing. The lint samples clipped survey flags and registered hand-laid strips every 16 cm along and 8 cm across, reporting intrusions from 12 cm. It ignores isolated narrow fittings outside footprints unless a walker makes contact. It samples both directions of registered pedestrian journeys at up to 15 cm intervals against upright instanced boxes and cylinders at body height. Custom meshes, small details, crowd avoidance and unscripted detours can escape detection. Tapered posts and intentional thresholds can produce false positives.
+These are review suggestions. Verify the frontage and kerb against period evidence before editing. The lint samples clipped survey flags and registered hand-laid strips every 16 cm along and 8 cm across, reporting intrusions from 12 cm. It ignores isolated narrow fittings outside footprints unless a walker makes contact. It samples every link in the pedestrian network and each railway crossing route at up to 15 cm intervals against upright instanced boxes and cylinders at body height. A walker contact includes the obstacle dimensions and its bottom and top above the walking surface. Custom meshes, small details, crowd avoidance and unscripted detours can escape detection. Tapered posts and intentional thresholds can produce false positives.
 
 **Save JSON** exports the full list. For an unattended scan, use Node with the `playwright` package and its Chromium browser, or set `CHROME` to a local Chromium executable. No running server is needed.
 
@@ -85,7 +87,7 @@ These are review suggestions. Verify the frontage and kerb against period eviden
 node tools/lint-pavements.cjs > /tmp/oxford-pavements.json
 ```
 
-The command prints counts to stderr and returns a nonzero status on scan failure. Each entry groups nearby hits over up to 12 m. `at` locates the worst walker contact or deepest intrusion in survey metres. `from` and `to` locate the first and last samples. `depth` and `footprintDepth` are maximum measured reaches into the paving, overall and within traced footprints respectively. Negative `walkerGap` means penetration. `streetIndex` refers to `streets` in `src/survey/plan.js`, `routeIndex` to the unique walking routes in population order and `along` to metres along that route. Indices can change when the model changes.
+The command prints counts to stderr and returns a nonzero status on scan failure. Each entry groups nearby hits over up to 12 m. `at` locates the worst walker contact or deepest intrusion in survey metres. `from` and `to` locate the first and last samples. `depth` and `footprintDepth` are maximum measured reaches into the paving, overall and within traced footprints respectively. Negative `walkerGap` means penetration. `streetIndex` refers to `streets` in `src/survey/plan.js`. The `routeIndex` sequence starts with railway crossing routes, followed by public walking links in node order. `along` gives metres along that route. Indices can change when the model changes.
 
 ## Terrain and building review
 
@@ -120,6 +122,10 @@ Priority combines discrepancy (45 points), dash strength (20), length (20) and p
 ## Street life and sound
 
 Try **St Giles** at midday to see carriages spread out across the avenue and pedestrians cut diagonally between the two pavements. Local drivers choose new turns around Oxford, favouring quieter streets between the regular through routes. Pedestrians walk alone, in pairs and in threes. They make room to pass, step out along the road and wait for gaps between teams. Fewer people and vehicles are out at night. Many walkers carry umbrellas in rain. The delivery rounds and crowd patterns are illustrative.
+
+Walkers choose destinations at the start of each journey. Distance, likely use of a doorway, weather, the time of day and demand for a narrow passage influence the choice. A party can fall into single file and re-form beyond a pinch point. Pedestrians and drivers anticipate the horse, shafts and wheel tracks through a turn. After a prolonged wait, a driver can take a turn between groups of people crossing. Shop visits and journeys continue out of sight. Door uses and journeys are illustrative.
+
+In the source viewer, open the [pedestrian inspector](http://127.0.0.1:8000/?inspect=walkers#carfax) and select someone in the street or on the 20 m plan. Blue follows the chosen route, red shows the next proposed steps and gold marks kerbs. The readout includes the destination, speed, available width, passing choice and carriage response.
 
 Choose **Cricket at Balliol** for a view from beside the wicket. Matches also take place at Merton, New College, Worcester, Christ Church, Brasenose and University Parks. Play runs from **Morning** through **Afternoon** in **Clear**, **Scattered** or **Overcast** weather.
 
@@ -522,6 +528,8 @@ Use survey metres to centre a stationary observer. Each run starts fresh at midd
 `flow.lamps` counts distinct walkers within 1.5 m of each post inside the plot. `nearest` measures centre-to-centre distance in metres. `sharpTurnPct` and `offPavementPct` give shares of moving time there (speed at least 0.5 m/s). A road crossing also counts as time off the pavement. Plotting adds sampling and drawing time to the simulation.
 
 `moving` counts actors observed travelling at least a metre. `held` counts actors staying within a metre of their last progress point for 15 seconds or longer. `peakHeld` is the largest simultaneous count anywhere in the radius. Check `longest` for locations, start times and durations before treating separate stops as a queue. `yieldTicks` counts walker updates spent yielding to traffic.
+
+The `network` section counts public links, connected entrances and the starting population. Link lengths include alternative crossings, approaches and opposite sides of the same street. `overlapTicks` counts pedestrian samples inside a horse or carriage clearance envelope, including standing cabs. `flipFlops` counts quick returns to the previous decision about the same team within 0.65 seconds. Inspect the positions in `contacts` and `pedestrians.changes` to distinguish a new hazard from indecision.
 
 `pedestrians.motion` samples nearby walkers within 40 m. It reports the percentages of moving time spent travelling sideways faster than 0.45 m/s and turning faster than 2.8 radians/s, the fraction of planted foot samples beyond the animation correction limit, contacts within 56 cm and companion separation beyond 3 m. Activity counts cover the full reported radius. Greetings and conversations count participants. `roadWalkers` counts people covering at least five uninterrupted metres on a voluntary road walk.
 

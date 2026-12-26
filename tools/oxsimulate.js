@@ -1,3 +1,4 @@
+import {clearOfCab} from '../src/activity/vehicleSpacing.js'
 import {flow} from './oxflow.js'
 import {trackStride,plantFoot} from '../src/activity/people/crowd.js'
 import {buildingDoors} from '../src/activity/doors.js'
@@ -26,7 +27,7 @@ function progress(grid,limit,inspect){
     if(wait>=15&&wait>a.worst){
       if(a.event?.start!==a.since){
         a.event={id,at:grid(x,z).map(Math.round),start:a.since,route:actor.name,
-          ...inspect?.(actor),party:actor.party?.id,passing:actor.passing?.other.id,yieldTo:actor.yieldTo?.driver.id}
+          ...inspect?.(actor),party:actor.party?.id,passing:actor.passing?.other?.id,yieldTo:actor.yieldTo?.driver.id}
       }
       a.worst=wait
     }
@@ -50,9 +51,13 @@ function behaviour(plot,pavement){
   let planted=0,slip=0,unexplainedStops=0
   const seen=new Set()
   const activities=()=>{
-    const counts={connected:0,meetings:0,arrivals:0,greetings:0,conversations:0,browsed:0,visits:0,children:0}
+    const counts={replans:0,emergencyStops:0,avoidReversals:0,destinations:0,connected:0,meetings:0,arrivals:0,greetings:0,conversations:0,browsed:0,visits:0,children:0}
     for(const p of seen){
       if(p.route.destination)counts.connected++
+      counts.replans+=p.replans??0
+      counts.emergencyStops+=p.emergencyStops??0
+      counts.avoidReversals+=p.avoidReversals??0
+      counts.destinations+=p.arrivals??0
       if(p.release!==undefined)counts.arrivals++
       if(p.child)counts.children++
       counts.meetings+=p.meetings??0
@@ -143,8 +148,43 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
   for(const gate of crossings)gate.stopping=gate.closed=gate.cartBusy=gate.walkBusy=false
   const protect=gatekeeper()
   let clock=2
-  const {carts,walk,meetTraffic,interactionRange:radius,advanceCrossingWalkers}=life(new T.Group(),elevation,streetClear,
-    openRoads?()=>true:streetClear,air,footways,openRoads?()=>false:pavement,kerb,false,doors)
+  const {carts,walk,trips,people:actors,meetTraffic,interactionRange:radius,advanceCrossingWalkers}=life(new T.Group(),elevation,streetClear,
+    openRoads?()=>true:streetClear,air,footways,openRoads?()=>false:pavement,kerb,openRoads?{...city.index,walks:null}:city.index,false,doors)
+  const network={fittings:city.index.fittings?.length/6,links:0,metres:0,doors:0,anchors:{},people:actors.length,station:actors.filter(p=>p.arrival).length}
+  for(const q of trips.nodes){
+    network.doors+=q.doors.length
+    if(q.edges.length&&q.kind)network.anchors[q.kind]=(network.anchors[q.kind]??0)+1
+    for(const {to,d} of q.edges)if(q.id<to.id){network.links++;network.metres+=d}
+  }
+  network.metres=Math.round(network.metres)
+  const rounded=x=>Number.isFinite(x)?+x.toFixed(2):undefined
+  const point=(x,z)=>grid(x,z).map(rounded)
+  function clearance(p){
+    const dx=p.goalX-p.x,dz=p.goalZ-p.z,l=Math.hypot(dx,dz)
+    if(!l)return
+    const s=dx/l,c=dz/l
+    function reach(u,v,until){
+      for(let d=.01;d<until;d+=.04){
+        const x=p.x+d*u,z=p.z+d*v
+        if(!streetClear(x,z))return ['street',rounded(d)]
+        if(city.index.space&&!city.index.space(x,z))return ['fitting',rounded(d)]
+        if(Math.abs(elevation(x,z)-p.y)>.235)return ['level',rounded(d)]
+      }
+    }
+    return {ahead:reach(s,c,l),left:reach(-c,s,1.5),right:reach(c,-s,1.5),
+      waypoint:p.escape&&point(...p.escape.path[p.escape.index]),stuck:p.stuck}
+  }
+  const pose=p=>({at:point(p.x,p.z),goal:point(p.goalX,p.goalZ),along:rounded(p.along),
+    heading:rounded(p.heading),speed:rounded(p.speed),requested:rounded(p.walkSpeed),
+    fraction:rounded(p.fraction),limitBy:p.limitBy,aim:point(p.aimX,p.aimZ),
+    planSpeed:rounded(Math.hypot(p.motionPlan?.vx,p.motionPlan?.vz)),
+    reason:p.motionPlan?.reason,angle:rounded(p.motionPlan?.angle),other:p.motionPlan?.other})
+  const driver=c=>({pace:rounded(c.pace),yieldWalker:c.yieldWalker??undefined,stop:rounded(c.stopForWalker),
+    room:rounded(c.roadRoom),travel:rounded(c.travel)})
+  function signal(p){
+    const c=p.teams?.find(c=>c.driver.id===p.crossing?.driver)
+    if(c)return {...p.crossing,cap:rounded(p.trafficPace),...driver(c),...relative(p,c.body)}
+  }
   const traffic=progress(grid,limit,c=>{
     const {x,z,u,v}=c.body
     const byTeam=[]
@@ -156,28 +196,36 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
       const dx=q.body.x-x,dz=q.body.z-z
       return {id:q.driver.id,ahead:+(dx*u+dz*v).toFixed(1),side:+(dx*v-dz*u).toFixed(1)}
     })
-    return {byTeam,teams,pace:+c.pace.toFixed(2),waited:+(c.waited??0).toFixed(1),retreat:c.retreat&&+c.retreat.toFixed(1),overtaking:!!c.overtake}
+    return {byTeam,teams,...driver(c),waited:+(c.waited??0).toFixed(1),retreat:c.retreat&&+c.retreat.toFixed(1),overtaking:!!c.overtake}
   }),people=progress(grid,limit,p=>({
-    goal:grid(p.goalX,p.goalZ).map(x=>+x.toFixed(1)),
-    motion:+p.motion.toFixed(2),speed:+(p.party?.speed??p.speed).toFixed(2),
-    detours:p.blockedAttempts,remaining:p.steps?.length,yielding:p.yielding,
+    ...pose(p),length:rounded(p.route.length),motion:rounded(p.motion),
+    leader:p.slot?pose(actors[p.party.id]):undefined,
+    detours:p.blockedAttempts,yielding:p.yielding,clearance:clearance(p),
+    crossing:signal(p),
     paved:!!pavement(p.x,p.z),blocked:!streetClear(p.goalX,p.goalZ)?'street':
       !carts.clear(p.goalX,p.goalZ,0)?'traffic':undefined
   }))
+  function relative(p,b){
+    const x=p.x-b.x,z=p.z-b.z
+    return {ahead:rounded(x*b.u+z*b.v),across:rounded(x*b.v-z*b.u)}
+  }
   const populated=performance.now()
   const plot=span?flow(city,{at,span,seconds,daypart,weather}):null
   const roadWalks=new Set(),motion=behaviour(plot,pavement)
   let longestRoadWalk=0
   const ready=performance.now()
-  let yields=0,walkingMs=0
+  const changes=[],bodies=[],contacts=[]
+  let yields=0,walkingMs=0,overlaps=0,transitions=0,flipFlops=0
   for(let i=0;i*step<seconds;i++){
     const dt=Math.min(step,seconds-i*step),time=i*step+dt
     if(!openRoads)clock=protect(clock,dt)
     if(walkers)advanceCrossingWalkers(dt,clock)
     carts.advance(dt,eye,false,false)
     let held=0
+    bodies.length=0
     for(const c of carts.fleet){
       const b=c.body
+      if(b&&(b.x-x)**2+(b.z-z)**2<(radius+6)**2)bodies.push(c)
       if(!b||c.parked||(b.x-x)**2+(b.z-z)**2>radius**2)continue
       if(traffic.sample(c,b.x,b.z,time,step))held++
     }
@@ -199,12 +247,30 @@ export function simulate(city,life,{at,seconds,step,walkers,openRoads,limit,dayp
         longestRoadWalk=Math.max(longestRoadWalk,distance)
       }
       if(p.yielding)yields++
+      for(const c of bodies)if(!clearOfCab(c.body,p.x,p.z)){
+        overlaps++
+        if(contacts.length<limit)contacts.push({id:p.id,time:rounded(time),at:point(p.x,p.z),driver:c.driver.id,...relative(p,c.body)})
+        break
+      }
+      const phase=p.crossing?.phase
+      if(phase&&p.lastSignal!==phase){
+        if(phase!=='clear'){
+          transitions++
+          if(p.lastTeam===p.crossing.driver&&time-p.lastChange<.65&&phase===p.previousSignal){
+            flipFlops++
+            if(changes.length<limit)changes.push({id:p.id,at:point(p.x,p.z),time:rounded(time),
+              from:p.lastSignal,to:phase,driver:p.crossing.driver})
+          }
+          p.previousSignal=p.lastSignal;p.lastTeam=p.crossing.driver;p.lastChange=time
+        }
+        p.lastSignal=phase
+      }
       if(people.sample(p,p.x,p.z,time,step))held++
     }
     people.count(held)
   }
-  return {at,seconds,step,daypart,weather,openRoads,radius,traffic:traffic.result(),
-    pedestrians:walkers?{...people.result(),motion:motion.result(),yieldTicks:yields,roadWalkers:roadWalks.size,longestRoadMetres:+longestRoadWalk.toFixed(1)}:null,
+  return {at,seconds,step,daypart,weather,openRoads,radius,network,contacts,traffic:traffic.result(),
+    pedestrians:walkers?{...people.result(),motion:motion.result(),yieldTicks:yields,overlapTicks:overlaps,transitions,flipFlops,changes,roadWalkers:roadWalks.size,longestRoadMetres:+longestRoadWalk.toFixed(1)}:null,
     phases:{walkingMs:Math.round(walkingMs),populationMs:Math.round(populated-start),simulationMs:Math.round(performance.now()-ready)},
     ...plot?.result()}
 }

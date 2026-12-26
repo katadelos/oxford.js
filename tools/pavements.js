@@ -6,7 +6,6 @@ import {outlines,streets} from '../src/survey/plan.js'
 import {collectFlags} from '../src/survey/streetProfile.js'
 import {plates} from '../src/viewer/map.js'
 import {grid,angle} from '../src/survey/southRoads.js'
-import {journey} from '../src/activity/routes.js'
 import {complexity} from './complexity.js'
 import {buildings,scanCity} from './city.js'
 
@@ -98,7 +97,7 @@ export function clearance(roots,flagsToCheck=flags,sourceMeshes){
         if(u>=gap||v>=gap)continue
         gap=Math.min(gap,u>0&&v>0?Math.hypot(u,v):Math.max(u,v))
       }
-      if(hit&&gap<before)hit.root=b.root
+      if(hit&&gap<before){hit.root=b.root;hit.body=b}
     }
     return gap
   }
@@ -158,16 +157,18 @@ function checkFlags(gap,inside,elevation,flagsToCheck=flags){
   return nearby
 }
 
-// Use the same corrected positions, directional offsets and turns as journey.
-// An absent eye requests the close-up route at every sample along the street.
+// Sample the continuous corridor spine. The swept envelope of individual
+// passing decisions is measured in the moving street simulation.
 function checkWalkers(routes,nearby,gap,elevation){
-  const offStreet=[]
+  const offStreet=[],hit={}
   for(const [routeIndex,route] of [...routes].entries()){
-    const walker={route,pace:1,wait:0,offset:0},period=route.length-2+.8
     let last
-    for(let i=0;i<2*period/.15;i++){
-      const p=journey(walker,i*.15)
-      const clearance=gap(p.x,p.z,elevation(p.x,p.z),radius)
+    const n=Math.ceil(route.length/.15)
+    for(let i=0;i<=n;i++){
+      const p=route.at(route.length*i/n)
+      p.distance=route.length*i/n
+      const y=elevation(p.x,p.z)
+      const clearance=gap(p.x,p.z,y,radius,hit)
       if(clearance>=radius)continue
       let nearest,dist=radius
       for(const f of nearby.at(p.x,p.z)??[]){
@@ -183,7 +184,12 @@ function checkWalkers(routes,nearby,gap,elevation){
         }
         nearest=last
       }
-      if(clearance<(nearest.walk?.gap??radius))nearest.walk={x:p.x,z:p.z,gap:clearance,routeIndex,along:round(p.distance)}
+      if(clearance<(nearest.walk?.gap??radius)){
+        const b=hit.body,level=b.fixed?y:y-heightAt(p.x,p.z)
+        const obstacle={at:point(b),width:round(2*b.w),depth:round(2*b.d),round:b.cylinder,
+          base:round(b.base-level),top:round(b.top-level)}
+        nearest.walk={x:p.x,z:p.z,gap:clearance,routeIndex,along:round(p.distance),obstacle}
+      }
     }
   }
   return offStreet
@@ -253,7 +259,7 @@ function findings(samples,places){
     const issue={...priority(r,walker),review:r.review,reason:r.reason,walker,near,at:point(p),from:point(r.start),to:point(r.end),
       streetIndex:streetIds.get(f.line)??null,routeIndex:r.walk?.routeIndex??null,along:r.walk?.along??null,
       width:f.width?round(r.deepest.width):null,depth:round(r.depth),footprintDepth:round(r.core),
-      walkerGap:r.walk?round(r.walk.gap):null,side:f.side<0?'left':f.side>0?'right':null}
+      walkerGap:r.walk?round(r.walk.gap):null,obstacle:r.walk?.obstacle,side:f.side<0?'left':f.side>0?'right':null}
     return {issue,f,p}
   }).sort(({issue:a},{issue:b})=>b.score-a.score||(a.walkerGap??1)-(b.walkerGap??1)||b.depth-a.depth)
 }

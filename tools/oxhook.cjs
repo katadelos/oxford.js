@@ -11,8 +11,8 @@ module.exports=function hook(source,survey,agent=survey){
     // Load the registry before the city. Instrumented district builders
     // import it in turn, while the plan collects roads from those districts.
     if(agent){
-      if(!source.includes('&&clearSites(a,b)'))throw Error('Missing route clearance hook')
-      source='import * as oxParts from "/tools/oxparts.js";'+source.replace('&&clearSites(a,b)','&&clearSites(a,b)&&oxParts.free(a,b)')
+      if(!source.includes('walkingGround(s,plots,clearSites)'))throw Error('Missing route clearance hook')
+      source='import * as oxParts from "/tools/oxparts.js";'+source.replace('walkingGround(s,plots,clearSites)','walkingGround(s,plots,(a,b)=>clearSites(a,b)&&oxParts.free(a,b))')
     }
     source=source.replace('let streetSolids=', 'const roots=scene.children.slice();let streetSolids=')
       .replace(train,'').replace(marker,train+';scene.children=roots;'+marker)
@@ -36,7 +36,7 @@ module.exports.simulation=function(source){
   const marker='let streetSolids='
   if(!source.includes(marker))throw Error('Missing street simulation boundary')
   return source.replace(marker,`
-    globalThis.ox={scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,air:air.uniforms}
+    globalThis.ox={scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index:plots.index,air:air.uniforms}
     await new Promise(()=>{})
     ${marker}`)
 }

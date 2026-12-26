@@ -1,87 +1,241 @@
-import {nearbyStreets} from './routes.js'
+import {spatialIndex} from '../core/spatial.js'
+import {angle,world} from '../survey/southRoads.js'
+import {roads,roadSurfaces} from '../survey/plan.js'
+import {mitres} from '../survey/streetProfile.js'
+import {siteBlocks} from '../core/site.js'
+import {yardBlocks} from '../districts/west.js'
+import {southBlocks} from '../districts/south.js'
 
-// A lazy square navigation mesh. Sample only cells touched by searches,
-// sharing their surface and level between trips. Moving obstacles never
-// enter the tile cache. Survey coordinates are already in world metres.
-const pitch=.4,side=32
-const directions=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
-function road(x,z){
-  for(const e of nearbyStreets(x,z)){
-    const u=x-e.x,v=z-e.z
-    const t=Math.max(0,Math.min(1,(u*e.dx+v*e.dz)/(e.dx*e.dx+e.dz*e.dz)))
-    if((u-e.dx*t)**2+(v-e.dz*t)**2<e.width**2/4)return true
+// Every tile is cut at the actual kerb, wall and collision edges. A* only
+// has to cross triangles near a join or a blockage. Whole journeys use
+// the precomputed connections between districts in walks.js.
+const size=12,eps=.00001
+const side=([x,z],[u,v],[a,b])=>(u-x)*(b-z)-(v-z)*(a-x)
+const dist=([x,z],[a,b])=>Math.hypot(x-a,z-b)
+function bounds(poly){
+  let l=Infinity,t=l,r=-l,b=r
+  for(const [x,z] of poly){l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x);b=Math.max(b,z)}
+  return [l,t,r,b]
+}
+function split(poly,a,b){
+  const inside=[],outside=[]
+  let p=poly.at(-1),u=side(a,b,p)
+  for(const q of poly){
+    const v=side(a,b,q)
+    if(u*v<0){
+      const t=u/(u-v),cut=[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]
+      inside.push(cut);outside.push(cut)
+    }
+    if(v>=0)inside.push(q)
+    if(v<=0)outside.push(q)
+    p=q;u=v
   }
-  return false
+  return [inside,outside]
+}
+function cut(shape,mask,rest){
+  let p=shape
+  for(let i=0;i<mask.length;i++){
+    const a=mask[i],b=mask[(i+1)%mask.length]
+    if(dist(a,b)<eps)continue
+    const [inside,outside]=split(p,a,b)
+    if(inside.length<3){rest.push(shape);return}
+    if(outside.length>2)rest.push(outside)
+    p=inside
+  }
+  return p
 }
 
-export function footmesh(clear,paved,elevation){
-  const tiles=new Map()
-  function cell(i,j){
-    const key=(i>>5)*65536+(j>>5)
-    let tile=tiles.get(key)
-    if(!tile){
-      if(tiles.size>=192)tiles.delete(tiles.keys().next().value)
-      tiles.set(key,tile=new Array(side*side))
+// A join can end midway along a longer edge. Use the shared interval,
+// never just a common vertex, as the opening between the triangles.
+function portals(faces){
+  const edges=new Map()
+  for(const f of faces){
+    for(let i=0;i<3;i++){
+      const [x,z]=f.poly[i],[u,v]=f.poly[(i+1)%3]
+      const length=Math.hypot(x-u,z-v)
+      let c=(u-x)/length,s=(v-z)/length
+      if(c< -eps||Math.abs(c)<=eps&&s<0){c=-c;s=-s}
+      const h=c*z-s*x
+      const key=Math.round(c*1e6)+','+Math.round(s*1e6)+','+Math.round(h*1e4)
+      let row=edges.get(key)
+      if(!row)edges.set(key,row=[])
+      const a=c*x+s*z,b=c*u+s*v,lo=Math.min(a,b),hi=Math.max(a,b)
+      for(const q of row){
+        const left=Math.max(lo,q.lo),right=Math.min(hi,q.hi)
+        if(right-left<.012)continue
+        const m=(left+right)/2,p=[m*c-h*s,m*s+h*c]
+        q.f.links.push({p,to:f})
+        f.links.push({p,to:q.f})
+      }
+      row.push({lo,hi,f})
     }
-    const n=(i&31)+side*(j&31)
-    if(tile[n]!==undefined)return tile[n]
-    const x=i*pitch,z=j*pitch
-    if(!clear(x,z))return tile[n]=null
-    const flag=paved(x,z,.12)
-    return tile[n]={i,j,x,z,h:elevation(x,z),cost:flag?1:road(x,z)?1.8:1.2}
+  }
+}
+
+export function footmesh(clear,paved,elevation,index,blocks){
+  let masks,roadsAt
+  const tiles=new Map()
+  function add(poly,kind){
+    const area=side(poly[0],poly[1],poly[2])||side(poly[0],poly[2],poly[3])
+    if(area<0)poly.reverse()
+    if(area)masks.add({poly,kind},...bounds(poly))
+  }
+  function wallShape(x,z,c,s,w,d){
+    return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>[x+c*a+s*b,z-s*a+c*b])
+  }
+  function fittings(x,z){
+    const pieces=[],v=index.fittings,visited=new Set()
+    for(let i=x;i<x+size;i+=4)for(let j=z;j<z+size;j+=4)
+      for(const k of index.space.at(i,j)??[]){
+        if(visited.has(k))continue
+        visited.add(k)
+        pieces.push({poly:wallShape(v[k],v[k+1],v[k+2],v[k+3],v[k+4],v[k+5]),kind:'blocked'})
+      }
+    return pieces
+  }
+  function walls(rows,local){
+    function wall(x,z,w,d,c=1,s=0){
+      if(!local){
+        ;[x,z]=world(x,z)
+        const yaw=Math.atan2(s,c)-angle
+        c=Math.cos(yaw);s=Math.sin(yaw)
+      }
+      add(wallShape(x,z,c,s,w,d),'blocked')
+    }
+    for(const row of rows)wall(...row)
+    function rectangles(v){
+      for(let i=0;i<v.length;i+=6)wall(v[i],v[i+1],v[i+4],v[i+5],v[i+2],v[i+3])
+    }
+    for(const {values} of rows.survey??[])rectangles(values)
+  }
+  function streets(){
+    roadsAt=spatialIndex(size)
+    for(const [j,[line,width,,sections]] of roads.entries()){
+      if(!width||line.length<2)continue
+      const normals=mitres(line)
+      let last
+      for(let i=0;i<line.length;i++){
+        const [x,z]=line[i],[dx,dz]=normals[i],r=(sections?.[i].width??width)/2
+        const pair=[[x-dx*r,z-dz*r],[x+dx*r,z+dz*r]]
+        if(last){
+          const poly=[last[0],pair[0],pair[1],last[1]]
+          roadsAt.add({poly,kind:j<roadSurfaces.length&&width>=3?'road':'walk'},...bounds(poly))
+        }
+        last=pair
+      }
+    }
+  }
+  function surface(x,z){
+    if(!clear(x,z))return 'blocked'
+    if(paved(x,z))return 'pavement'
+    if(!roadsAt)streets()
+    for(const {poly,kind} of roadsAt.at(x,z)??[]){
+      let gutter=false,inside=true
+      for(let i=0;i<4;i++){
+        const a=poly[i],b=poly[(i+1)%4],d=(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0])
+        if(d<0){inside=false;break}
+        if(!(i%2)&&d<.42*dist(a,b))gutter=true
+      }
+      if(inside)return gutter&&kind==='road'?'gutter':kind
+    }
+    return 'open'
+  }
+  function tile(i,j){
+    const key=i+65536*j
+    if(tiles.has(key))return tiles.get(key)
+    if(!masks){
+      masks=spatialIndex(size)
+      walls(blocks,true);walls(siteBlocks,false);walls(yardBlocks,false);walls(southBlocks,false)
+      const v=index.surfaces
+      for(let k=0;k<v.length;k+=10)add([[v[k],v[k+1]],[v[k+2],v[k+3]],[v[k+4],v[k+5]],[v[k+6],v[k+7]]],'pavement')
+      if(!roadsAt)streets()
+    }
+    const x=i*size,z=j*size,triangles=[]
+    let open=[[[x,z],[x+size,z],[x+size,z+size],[x,z+size]]]
+    function triangulate(p,kind){
+      for(let k=2;k<p.length;k++){
+        const a=p[0],b=p[k-1],c=p[k]
+        if(side(a,b,c)<eps)continue
+        const centre=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3]
+        if(clear(...centre))triangles.push({poly:[a,b,c],centre,kind})
+      }
+    }
+    // Solids are subtracted first. Flags take precedence over the road
+    // paint at junctions, just as they do in the player's ground query.
+    for(const row of [index.space&&fittings(x,z),masks.at(x,z),roadsAt.at(x,z)])for(const {poly,kind} of row??[]){
+      const next=[]
+      for(const piece of open){
+        const outside=[],inside=cut(piece,poly,outside)
+        if(!inside)next.push(piece)
+        else{
+          next.push(...outside)
+          if(kind!=='blocked')triangulate(inside,kind)
+        }
+      }
+      open=next
+    }
+    for(const poly of open)triangulate(poly,'open')
+    if(tiles.size>=160)tiles.delete(tiles.keys().next().value)
+    tiles.set(key,triangles)
+    return triangles
   }
   function straight(x,z,a,b){
-    const n=Math.ceil(Math.hypot(x-a,z-b)/.23)
+    const n=Math.max(1,Math.ceil(Math.hypot(a-x,b-z)/.23))
     let y=elevation(x,z)
     for(let k=1;k<=n;k++){
       const u=x+(a-x)*k/n,v=z+(b-z)*k/n
       if(!clear(u,v))return false
-      const height=elevation(u,v)
-      if(Math.abs(y-height)>.23)return false
-      y=height
+      const h=elevation(u,v)
+      if(Math.abs(h-y)>.23)return false
+      y=h
     }
     return true
   }
-  // A* joins surveyed walks across a square, a side street or a gate.
-  // Use the authored walks for the long legs. Never cut a diagonal
-  // across a blocked corner or join two different decks of a bridge.
   function connect(x,z,a,b){
-    const start=cell(Math.round(x/pitch),Math.round(z/pitch))
-    const goal=cell(Math.round(a/pitch),Math.round(b/pitch))
-    if(!start||!goal||!straight(x,z,start.x,start.z)||!straight(goal.x,goal.z,a,b))return
-    const open=[{node:start,g:0,f:0}],scores=new Map([[start,0]])
-    while(open.length&&scores.size<650){
-      let min=0
-      for(let i=1;i<open.length;i++)if(open[i].f<open[min].f)min=i
-      const from=open[min],tail=open.pop()
-      if(min<open.length)open[min]=tail
-      const r=from.node
-      if(from.g>scores.get(r))continue
-      if(r===goal){
-        const points=[[a,b]]
-        for(let q=from;q;q=q.from)points.push([q.node.x,q.node.z])
-        points.push([x,z])
-        // Shorten stair steps while keeping the chosen side of the kerb.
-        const path=[]
-        for(let i=points.length-1;i>=0;){
-          path.push(points[i])
-          let k=i-1
-          while(k>0&&i-k<6&&straight(...points[i],...points[k-1]))k--
-          i=k
+    if(!clear(x,z)||!clear(a,b))return
+    const start=[x,z],goal=[a,b]
+    if(straight(x,z,a,b))return [start,goal]
+    const faces=[]
+    let first,last
+    const contains=(p,v)=>side(p[0],p[1],v)>=-eps&&side(p[1],p[2],v)>=-eps&&side(p[2],p[0],v)>=-eps
+    for(let i=Math.floor((Math.min(x,a)-3)/size);i<=Math.floor((Math.max(x,a)+3)/size);i++)
+      for(let j=Math.floor((Math.min(z,b)-3)/size);j<=Math.floor((Math.max(z,b)+3)/size);j++)
+        for(const f of tile(i,j)){
+          const q={...f,links:[],cost:Infinity}
+          faces.push(q)
+          if(contains(f.poly,start))first=q
+          if(contains(f.poly,goal))last=q
         }
-        return path
+    if(!first||!last)return
+    portals(faces)
+    const queue=[first]
+    first.cost=first.rank=0;first.p=start
+    while(queue.length){
+      let k=0
+      for(let j=1;j<queue.length;j++)if(queue[j].rank<queue[k].rank)k=j
+      const q=queue[k]
+      queue[k]=queue.at(-1);queue.pop()
+      if(q===last){
+        const path=[goal]
+        for(let r=q;r;r=r.from)path.push(r.p)
+        const result=[start]
+        for(let i=path.length-1;i>0;){
+          let j=0
+          while(j<i&&!straight(...path[i],...path[j]))j++
+          if(i===j)return
+          result.push(path[j]);i=j
+        }
+        return result
       }
-      for(const [di,dj] of directions){
-        const next=cell(r.i+di,r.j+dj)
-        if(!next||Math.abs(next.h-r.h)>.23)continue
-        const g=from.g+next.cost*(di&&dj?1.414:1)
-        if(g>=(scores.get(next)??Infinity))continue
-        if(di&&dj&&(!cell(r.i+di,r.j)||!cell(r.i,r.j+dj)))continue
-        if(!clear((r.x+next.x)/2,(r.z+next.z)/2))continue
-        scores.set(next,g)
-        open.push({node:next,from,g,f:g+Math.hypot(next.i-goal.i,next.j-goal.j)})
+      q.closed=true
+      for(const {p,to} of q.links){
+        if(to.closed)continue
+        const cost=q.cost+dist(q.p,p)*(q.kind==='road'?1.85:q.kind==='open'?1.16:1)
+        if(cost>=to.cost||!clear(...p))continue
+        if(to.cost===Infinity)queue.push(to)
+        to.cost=cost;to.rank=cost+dist(p,goal);to.from=q;to.p=p
       }
     }
   }
-  return {connect,straight,clear:()=>tiles.clear()}
+  return {connect,straight,surface,tile,clear(){tiles.clear();masks=roadsAt=null}}
 }

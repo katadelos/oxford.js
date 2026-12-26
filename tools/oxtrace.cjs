@@ -44,9 +44,6 @@ module.exports=function instrument(path,source,replay=false){
     'jerichoWharf','barnabas','rewley','jerichoWalton','stLaurence','hinkseyVillage',
     'hinkseyHill','sepulchre','southWorks','parade','waltonManor','woodstock','marston']
   const part=(isolated.includes(leaf)||path==='src/colleges/mertonMob.js')&&original.match(/^export function (\w+)\(/m)?.[1]
-  if(path.endsWith('/activity/routes.js')){
-    source=source.replace('return {...route,onFootway,free,at(', 'return {...route,onFootway,free,reset:()=>cache.clear(),at(')
-  }
   if(path.endsWith('/activity/doors.js')){
     // The paused survey never consumes animated doors. Do not retain discarded parents.
     source=source.replace('entries.push({parent,door})','')

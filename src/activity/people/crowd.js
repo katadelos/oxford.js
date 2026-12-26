@@ -255,7 +255,7 @@ export function trackStride(p,frame,dt){
   // Follow the stride through a merge. Keep the route tangent separate
   // for traffic prediction and damp small corrections from neighbours.
   let facing=p.heading
-  if(tracked&&p.route&&!p.visit&&distance>.12*dt){
+  if(tracked&&p.route&&!p.visit&&!p.aside&&distance>.12*dt){
     const forward=dx*p.sin+dz*p.cos,across=dx*p.cos-dz*p.sin
     const steer=atan2(across,max(.08*dt,forward))
     facing+=steer*smoothstep(distance/dt,.12,.58)

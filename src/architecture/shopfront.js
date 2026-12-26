@@ -41,6 +41,7 @@ function display(f,x,w,left,right,spec,joinery){
   // A solid plinth, panel backing, and cap carry the display above the
   // paving. A stone foot extends under the flanks of the pilasters.
   f.box(u,.041,.312,span,.191,.656,style==='stone'?'#aa977b':'#393634')
+  f.obstacle(u,.312,span,.656)
   f.box(u,.343,.326,span,.424,.578,tint)
   f.box(u,.587,.351,span+.025,.11,.673,tint)
   const count=Math.max(1,1+Math.floor((span-.61)/spacing))
@@ -74,6 +75,7 @@ function fascia(f,w,{name,number,tint,style,font}){
     const u=k*(w/2-.135)
     f.box(u,1.547,.326,.221,2.822,.704,pier)
     f.box(u,.146,.321,.264,.564,.764,style==='stone'?'#a5967e':tint)
+    f.obstacle(u,.321,.264,.764)
     f.box(u,.454,.589,.27,.085,.296,pier)
     f.box(u,2.836,.595,.276,.149,.296,pier)
     f.box(u,3.249,.745,.236,.663,.052,pier)
@@ -126,6 +128,7 @@ export function shopfront(s,site){
     if(jamb>pier)display(f,(jamb+pier)/2,jamb-pier,i>0,!last,spec,details)
     if(last)break
     f.box(x,(3.372+head)/2,.038,width,3.372-head,.181,tint)
+    f.obstacle(x,.074,width,.06)
     f.box(x,.023,.413,gap,.138,.528,'#55483c')
     f.box(x,.061,.685,gap,.068,.083,'#b6a181')
     doorway(s,{id:id+(i?'-side-door':'-door'),x:offset+x,z:.074,width,height,sill,
@@ -134,7 +137,6 @@ export function shopfront(s,site){
     pier=x+gap/2
   }
   fascia(f,w,spec)
-  f.obstacle(0,.336,w,.607)
   if(spec.awning)shopBlind(s,{id:id+'-blind',x:offset,width:w-.19,
     tint:spec.awningTint??tint,striped:spec.awning==='striped'})
 }

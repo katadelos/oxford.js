@@ -1,6 +1,6 @@
 import {MathUtils} from 'three'
 import {spatialIndex} from '../core/spatial.js'
-import {journey,path} from './routes.js'
+import {path} from './routes.js'
 
 const {smoothstep}=MathUtils
 const swing=.62
@@ -38,7 +38,7 @@ export function visits(free,elevation,air){
   // private until the visitor actually reaches the threshold.
   const point={}
   function plan(p,time){
-    if(p.intent==='lecture'||!p.direction)return
+    if(p.intent==='lecture')return
     const shopping=p.intent==='meal'||p.intent==='shopping'
     const service=p.intent==='service'||p.intent==='errand'
     const preferred=shopping?'glazed':service?'boarded':'panelled'
@@ -58,8 +58,8 @@ export function visits(free,elevation,air){
         if(depth<.38||depth>3.4||Math.abs(ahead)>2.2||Math.abs(s*door.nx+c*door.nz)>.36||d+ahead<.6)continue
         const seed=(Math.imul(p.id+1,73856093)^Math.imul(Math.round(door.x*8),19349663)^
           Math.imul(Math.round(door.z*8),83492791)^(p.trips??0))>>>0
-        if(seed%10>=chance)continue
-        const score=d+ahead+(door.kind===preferred?0:7)
+        if(door!==p.route.door&&seed%10>=chance)continue
+        const score=d+ahead+(door.kind===preferred?0:7)-(door===p.route.door?30:0)
         if(score<best){
           best=score
           p.call={door,seed,shopping,service,dir:p.direction,until:time+6+2*d/p.pace}
@@ -74,6 +74,12 @@ export function visits(free,elevation,air){
     p.windowLook=0
     if(!p.route?.onFootway||!p.onPaving||p.party||p.passing||p.visit||p.friend||p.meeting||
       p.distance>48||time<p.nextVisit||p.release!==undefined)return
+    const destination=p.route.door
+    const arrived=p.restUntil&&destination&&p.lastDoor!==destination
+    if(arrived){
+      p.call={door:destination,seed:p.seed>>>0,shopping:destination.kind==='glazed',
+        service:destination.kind==='boarded',dir:p.direction,until:p.restUntil}
+    }
     if(p.call&&(p.call.dir!==p.direction||time>p.call.until))p.call=null
     if(!p.call&&!(time<p.planAt))plan(p,time)
     if(!p.call)return
@@ -81,12 +87,12 @@ export function visits(free,elevation,air){
     if(flyer&&(d.x-flyer.x)**2+(d.z-flyer.z)**2<5**2)return
     if(d.busy||time<d.nextVisit||Math.abs(d.y-p.y)>.45)return
     const dx=d.x-p.x,dz=d.z-p.z
-    if(Math.abs(p.sin*d.nx+p.cos*d.nz)>.23)return
+    if(!arrived&&Math.abs(p.sin*d.nx+p.cos*d.nz)>.23)return
     const ahead=dx*p.sin+dz*p.cos
-    if(ahead<.65){p.call=null;return}
-    if(ahead>3.6)return
+    if(!arrived&&ahead<.65){p.call=null;return}
+    if(dx*dx+dz*dz>4.5**2)return
     p.windowLook=Math.atan2(dx*p.cos-dz*p.sin,ahead)*.79
-    if(ahead>1.05||p.gait<.72){
+    if(!arrived&&(ahead>1.05||p.gait<.72)){
       if(shopping&&ahead<1.9&&!(time<p.nextBrowse)){
         p.browseUntil=time+1.6+(seed>>>12)%3
         p.nextBrowse=time+38
@@ -94,9 +100,10 @@ export function visits(free,elevation,air){
       }
       return
     }
-    const resume=time-p.delay+2*ahead/p.pace
-    const end=journey(p,resume,eye)
-    if(end.gait<.95||!p.route.onFootway(end.x,end.z))return
+    const resume=arrived?p.route.length:Math.min(p.route.length,p.along+2*ahead)
+    const end=p.route.at(resume)
+    end.phase=p.step
+    if(!p.route.onFootway(end.x,end.z))return
     const enter=approach(d,p,free),leave=approach(d,end,free)
     if(!enter||!leave)return
     if(people.some(q=>q!==p&&(q.x-d.x)**2+(q.z-d.z)**2<.8**2))return
@@ -137,8 +144,9 @@ export function visits(free,elevation,air){
         d.open(0)
         d.busy=false;d.nextVisit=time+5
         p.nextVisit=time+(p.purpose==='shopping'?9:35)+p.id%27
-        p.delay=time-resume
-        p.shift=0
+        p.along=resume
+        p.x=end.x;p.z=end.z;p.heading=end.heading;p.seenAt=time
+        p.vxLast=p.vzLast=undefined
         p.visit=null
         active.delete(p)
         continue

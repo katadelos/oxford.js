@@ -154,9 +154,16 @@ export const northRoads=[
   [[[84.2,81.54],[83.48,96.4],[83.34,107.7],[83.71,113.52],[78.7,115.9]],2.13,false],
   [[[125.27,51.55],[127.26,61.73],[129.11,69.08]],2.24,false],
   [[[23.94,36.8],[30.8,35.35],[56.1,37.44],[76,39.64],[93.6,39.3]],2.6,false],
+  // Turl mouth. OS north/city join, POX0591107 looking south past the
+  // Barnett House lamp. Keep the east walk broad and the west single
+  // file at Walker's case. Widths inferred under the lettering. Continue
+  // the Turl cross-section and tangent exactly at (410,78).
+  profiledStreet([
+    [410,78,6.5,1.4,2.6],[409.15,75.8,6.15,1.4,2.6],
+    [407.8,72,6.65,1.81,2.66],[405.1,67.1,6.7,1.84,2.31],[403.7,58.1,6.7,1.92,1.92]
+  ],'macadam'),
   // Broad Street widens east of Turl Street. Two different necks join
   // Catte Street, at the Indian Institute and beside the Clarendon Building.
-  [[[410,78],[405.1,67.1],[403.7,58.1]],6.7,'macadam'],
   broadCarriageway,
   [[[510.9,26.9],[529.1,18.6],[542.7,13.6],[556.2,11.7],[569.5,11]],9.6,'macadam'],
   // Parks Road, Holywell and the western end of Savile Road

@@ -19,8 +19,11 @@ export function streetPoses(){
       a.fromZ=continuous?a.toZ:p.z
       a.toX=p.x;a.toY=p.y;a.toZ=p.z
       a.generation=generation
-      a.heading=p.heading;a.sin=p.sin;a.cos=p.cos
+      const turn=continuous?p.heading-a.toHeading:0
+      a.turn=Math.atan2(Math.sin(turn),Math.cos(turn))
+      a.toHeading=p.heading
       a.route=!!p.route;a.visit=!!p.visit;a.focused=p.focused
+      a.aside=p.aside
       a.step=p.step;a.gait=p.gait;a.look=p.look;a.socialLook=p.socialLook
       a.talking=p.talking;a.speaking=p.speaking;a.umbrella=p.umbrella
       a.hello=p.hello;a.gatherStart=p.gatherStart;a.gatherUntil=p.gatherUntil
@@ -36,6 +39,8 @@ export function streetPoses(){
       a.x=a.fromX+alpha*(a.toX-a.fromX)
       a.y=a.fromY+alpha*(a.toY-a.fromY)
       a.z=a.fromZ+alpha*(a.toZ-a.fromZ)
+      a.heading=a.toHeading-(1-alpha)*a.turn
+      a.sin=Math.sin(a.heading);a.cos=Math.cos(a.heading)
       a.distance=Math.sqrt((a.x-eye.x)**2+(a.y+.94-eye.y)**2+(a.z-eye.z)**2)
     }
     return visible

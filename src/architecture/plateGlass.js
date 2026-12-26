@@ -45,7 +45,9 @@ export function plateGlass(f,x,w,spec,left,right){
       else sheet(u,v,a,b)
       path.push([u,v])
       // A plain base still closes the plinth outside the joinery range.
-      f.box((a+u)/2,.298,(b+v)/2,Math.hypot(u-a,v-b)+.009,.606,.052,{ornament:tint},Math.atan2(k*(b-v),k*(u-a)))
+      const x=(a+u)/2,z=(b+v)/2,w=Math.hypot(u-a,v-b)+.009,yaw=Math.atan2(k*(b-v),k*(u-a))
+      f.box(x,.298,z,w,.606,.052,{ornament:tint},yaw)
+      f.obstacle(x,z,w,.052,yaw)
       a=u;b=v
     }
     if(spec.return==='bow'){

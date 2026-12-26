@@ -4,12 +4,15 @@ const {damp,clamp,smoothstep}=MathUtils
 
 // An acquaintance is a stable pair, independent of frame or camera order.
 // Meet only on a broad, clear walk. A nod in passing needs much less room.
-function meet(p,q,time,distance){
+function meet(p,q,time,distance,mesh){
   if(q.visit||!q.route||q.id<=p.id||time<p.nextHello||time<q.nextHello||
     distance>3.5||distance<1.65||p.sin*q.sin+p.cos*q.cos>-.6)return
   const pair=(Math.imul(p.id+31,73856093)^Math.imul(q.id+1,19349663))>>>0
-  if(pair%9)return
-  const stop=pair%18===0&&!p.party&&!q.party&&!p.passing&&!q.passing&&
+  if(pair%9||!mesh.straight(p.baseX,p.baseZ,q.baseX,q.baseZ))return
+  // A passing agreement with the friend being greeted can become a
+  // conversation. Keep promises to everyone else, including drivers.
+  const stop=pair%18===0&&!p.party&&!q.party&&!p.yielding&&!q.yielding&&
+    (!p.passing||p.passing.other===q)&&(!q.passing||q.passing.other===p)&&
     p.onPaving&&q.onPaving&&p.route.onFootway?.(p.x,p.z,.42)&&q.route.onFootway?.(q.x,q.z,.42)
   for(const a of [p,q]){
     a.friend=a===p?q:p
@@ -17,15 +20,16 @@ function meet(p,q,time,distance){
     a.nextHello=time+48
     a.greetings=(a.greetings??0)+1
     if(stop){
+      a.passing=null
       a.chatUntil=time+3.8+pair%4
       a.conversations=(a.conversations??0)+1
     }
   }
 }
 
-export function encounters(p,near,first,time,dt,lead,air,quiet){
+export function encounters(p,near,first,time,dt,lead,air,quiet,mesh){
   let focus=0
-  const wet=air.wetness.value
+  const wet=air.wetness.value||air.snow?.value
   if(!(time<p.noticeAt)){
     p.noticeAt=time+.32
     p.interest=0
@@ -35,7 +39,7 @@ export function encounters(p,near,first,time,dt,lead,air,quiet){
       if(p===q||p.party&&p.party===q.party||Math.abs(p.y-q.y)>.55||dx*dx+dz*dz>16)continue
       const ahead=dx*p.sin+dz*p.cos
       if(ahead<.25)continue
-      if(!wet)meet(p,q,time,Math.hypot(dx,dz))
+      if(!wet)meet(p,q,time,Math.hypot(dx,dz),mesh)
       if(!q.route&&(q.vendor||q.talking)){
         p.interest=Math.atan2(dx*p.cos-dz*p.sin,ahead)
         if(!p.party&&!wet&&p.onPaving&&p.purpose==='shopping'&&ahead<2&&
@@ -96,9 +100,9 @@ export function rendezvous(p,near,first,time,mesh,traffic){
     if((Math.imul(p.id+17,107)^q.id)%29)continue
     const distance=Math.hypot(dx,dz)
     if(distance<4||distance>9||Math.abs(dx*p.sin+dz*p.cos)>2)continue
-    if(!traffic.quiet(q.baseX,q.baseZ))continue
-    const line=mesh.connect(p.baseX,p.baseZ,q.baseX-dx/distance,q.baseZ-dz/distance)
-    if(!line||line.some(([x,z])=>!traffic.clear(x,z,3)))continue
+    if(!traffic.quiet(q.baseX,q.baseZ)||!mesh.straight(p.baseX,p.baseZ,q.baseX,q.baseZ))continue
+    const line=[[p.baseX,p.baseZ],[q.baseX-dx/distance,q.baseZ-dz/distance]]
+    if(line.some(([x,z])=>!traffic.clear(x,z,3)))continue
     const seconds=(distance-1)/p.pace
     p.meeting={line,index:1,wait:0,returning:false,until:time+2*seconds+7}
     p.meetings=(p.meetings??0)+1
@@ -127,10 +131,6 @@ export function meetingStep(p,time){
     if(m.returning&&m.index===0){p.meeting=null;return}
     if(m.index<m.line.length)m.index+=m.returning?-1:1
   }
-  p.target=0
-  p.x=x;p.z=z;p.clear=false;p.onPaving=false
-  if(dx*dx+dz*dz>.02){
-    p.heading=Math.atan2(dx,dz)
-    p.sin=Math.sin(p.heading);p.cos=Math.cos(p.heading)
-  }
+  p.aimX=x;p.aimZ=z
+  p.target=m.wait&&!m.returning?0:1
 }

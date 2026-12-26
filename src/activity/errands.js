@@ -1,83 +1,161 @@
 import {spatialIndex} from '../core/spatial.js'
-import {path,pavement} from './routes.js'
+import {corridor} from './routes.js'
+import {uses} from './walks.js'
 import {timetable} from '../rail/timetable.js'
 
-// Stitch surveyed routes where their walking surfaces meet. Index points
-// along a street too, since a college gate seldom lies at the street end.
-export function errands(mesh,free,paved,kerb){
-  const walks=new Map(),links=spatialIndex(16)
-  function add(route,points,kind){
-    const line=path(points)
-    const walk={line,kind,points}
-    walks.set(route,walk)
-    const n=Math.ceil(line.length/6)
-    for(let i=0;i<=n;i++){
-      const d=line.length*i/n,{x,z}=line.at(d)
-      links.add({x,z,d,walk},x-9,z-9,x+9,z+9)
+// An opening is a destination for an errand. A door type suggests a use,
+// never an attribution to a named shopkeeper or household.
+const use=door=>door.kind==='glazed'?'shopping':door.kind==='boarded'?'service':'home'
+const roll=(a,b)=>((Math.imul(a+7,1597334677)^Math.imul(b+19,3812015801))>>>0)/4294967296
+export function errands([vertices,edges],doors,paved,clear,air){
+  const nodes=[],nearby=spatialIndex(8)
+  for(let i=0;i<vertices.length;i+=6){
+    const x=vertices[i],z=vertices[i+1]
+    const q={id:i/6,x,z,width:vertices[i+2],kind:uses[vertices[i+3]],groups:vertices[i+4],
+      demand:vertices[i+5],edges:[],doors:[],generation:0,expected:0,calls:0}
+    nodes.push(q)
+    nearby.add(q,x-6,z-6,x+6,z+6)
+  }
+  for(let i=0;i<edges.length;i+=3){
+    const a=nodes[edges[i]],b=nodes[edges[i+1]],d=Math.hypot(a.x-b.x,a.z-b.z)
+    const exposed=edges[i+2],cost=d*(1+.09/Math.max(.3,a.width+b.width))+exposed*.64
+    const narrow=Math.min(a.width||Infinity,b.width||Infinity)<1.15
+    const out={to:b,cost,d,exposed},back={to:a,cost,d,exposed}
+    if(narrow){
+      out.coming=back;back.coming=out
+      out.booked=back.booked=0
     }
+    a.edges.push(out);b.edges.push(back)
+  }
+  function add(doors){
+    for(const door of doors){
+      if(door.walkThrough)continue
+      let best=30,access
+      const {x,z,nx,nz}=door
+      for(const q of nearby.at(x,z)??[]){
+        if(!q.edges.length||!q.kind||!q.width)continue
+        const dx=q.x-x,dz=q.z-z,depth=dx*nx+dz*nz
+        if(depth<.42||depth>4.5)continue
+        const score=dx*dx+dz*dz+(q.kind==='street'?0:1)
+        if(score>=best)continue
+        let visible=true
+        for(let t=.75;t*depth>.5;t-=.15)if(!clear(x+dx*t,z+dz*t)){visible=false;break}
+        if(visible){access=q;best=score}
+      }
+      if(access)access.doors.push(door)
+    }
+  }
+  add(doors)
+
+  // One bounded shortest-path tree per departure. Weight possible calls
+  // by purpose, distance, time of day and the side just approached.
+  // A cul-de-sac really does require leaving by the same mouth.
+  let generation=0
+  const queue=[]
+  function plan(start,intent,seed,previous,goal,size=1){
+    generation++
+    const wet=air.wetness.value||air.snow.value
+    const range=goal?400:75+roll(seed,start.id)*155
+    let best=-Infinity,last,door
+    queue.length=0
+    start.cost=start.length=0;start.from=null;start.generation=generation
+    queue.push(start)
+    while(queue.length){
+      let j=0
+      for(let i=1;i<queue.length;i++)if(queue[i].cost<queue[j].cost)j=i
+      const q=queue[j]
+      queue[j]=queue.at(-1);queue.pop()
+      if(q===goal){last=q;break}
+      if(!goal&&q.length>.8&&q.kind&&q.width>0){
+        const target=q.doors.find(d=>use(d)===intent)??q.doors[0]
+        const purpose=target?use(target):q.kind
+        const match=purpose===intent||intent==='lecture'&&q.kind==='college'||
+          intent==='meal'&&purpose==='shopping'||intent==='errand'&&purpose==='service'
+        const shelter=wet&&(q.kind==='shopping'||target?.kind==='glazed')
+        const score=Math.min(range,q.length)-.35*Math.abs(range-q.length)-(q.length<=8?130:0)+(shelter?12:0)+
+          (match?66:target?28:0)+roll(q.id,seed)*35-(q.width<.4?24:0)-.45*(q.cost-q.length)-18*q.calls
+        if(score>best){best=score;last=q;door=target}
+      }
+      for(const edge of q.edges){
+        // Estimate demand at departure only. Once under way, nobody
+        // abandons a street because another party chose it too.
+        const t=edge.to
+        const busy=goal?0:Math.max(0,(t.expected+size)/(1+2*t.width)-1)
+        // In a one-person entrance, meeting a party coming out can mean
+        // waiting for the whole file. Prefer a wider approach when one
+        // exists, while still allowing a visit to the yard itself.
+        const wait=edge.coming&&!goal?Math.min(22,edge.coming.booked*5+(size-1)*3):0
+        const cost=q.cost+edge.cost+edge.d*Math.min(.68,.072*busy)+wait+(wet?.48*edge.exposed:0)+
+          (q===start&&t===previous&&q.edges.length>1?40:0)
+        if(cost>range+26||t.generation===generation&&t.cost<=cost)continue
+        if(t.generation!==generation)queue.push(t)
+        t.cost=cost;t.from=q;t.arrival=edge;t.length=q.length+edge.d;t.generation=generation
+      }
+    }
+    if(!last)return
+    const points=[],via=[],passages=[]
+    for(let q=last;q;q=q.from){
+      points.push([q.x,q.z,q.width])
+      via.push(q)
+      if(q.from&&q.arrival.coming)passages.push(q.arrival)
+    }
+    const route=corridor(points.reverse(),paved,start.kind,door?use(door):last.kind)
+    route.end=last;route.approach=last.from;route.door=door
+    if(!goal){
+      for(const node of via)node.expected+=size
+      for(const edge of passages)edge.booked+=size
+      last.calls++
+      route.release=()=>{
+        for(const node of via)node.expected-=size
+        for(const edge of passages)edge.booked-=size
+        last.calls--
+      }
+    }
+    return route
   }
 
-  function extend(walk,reverse,purpose){
-    const points=reverse?walk.points.slice().reverse():walk.points
-    const [x,z]=points.at(-1),[u,v]=points.at(-2)
-    const options=[]
-    for(const q of links.at(x,z)??[]){
-      if(q.walk===walk)continue
-      const dist=Math.hypot(q.x-x,q.z-z)
-      if(dist>9)continue
-      const {line,kind}=q.walk
-      for(const sign of [-1,1]){
-        const reach=sign>0?line.length-q.d:q.d
-        if(reach<20)continue
-        const end=line.at(q.d+sign*Math.min(reach,16))
-        const dot=((end.x-x)*(x-u)+(end.z-z)*(z-v))/Math.max(.01,Math.hypot(x-u,z-v))
-        if(dot< -5)continue
-        const score=dist-.21*dot-(kind===purpose?6:0)
-        options.push({q,sign,score})
+  function populate(people,person){
+    for(const q of nodes){
+      if(!q.edges.length||!q.demand)continue
+      const demand=q.demand/27+q.doors.reduce((n,d)=>n+(use(d)==='shopping'?.33:.095),0)
+      const n=Math.floor(demand+roll(q.id,173))
+      for(let i=0;i<n;){
+        const id=people.length,r=roll(id,q.id),seed=(id+1)*197
+        const size=q.groups&&r<.24?(r<.048?3:2):1
+        const party=size>1?{id,size,file:0,reverse:1,check:0,squeeze:0}:null
+        const purpose=q.kind==='college'?'college':q.kind==='shopping'?'shopping':
+          q.kind==='station'?'service':size>1?'promenade':['shopping','service','promenade','home'][id%4]
+        const trip=plan(q,purpose,seed,null,null,size)
+        if(!trip)break
+        const along=trip.length*(.03+.92*roll(q.id,id))
+        for(let k=0;k<size;k++){
+          const p=person(q.x,q.z,0,false,trip,false,party)
+          p.purpose=purpose;p.along=along;p.direction=1
+          p.departures=1
+        }
+        i+=size
       }
-    }
-    options.sort((a,b)=>a.score-b.score)
-    for(const {q,sign} of options.slice(0,2)){
-      const join=mesh.connect(x,z,q.x,q.z)
-      if(!join)continue
-      const {line,kind}=q.walk
-      const length=Math.min(180,sign>0?line.length-q.d:q.d)
-      const trip=[...points,...join.slice(1)]
-      const count=Math.ceil(length/3)
-      for(let i=1;i<=count;i++){
-        const at=line.at(q.d+sign*length*i/count)
-        trip.push([at.x,at.z])
-      }
-      const route=pavement(trip,free,paved,kerb)
-      route.destination=kind
-      route.origin=walk.kind
-      return route
     }
   }
-  function assign(people){
-    for(const p of people){
-      if(!p.route||p.slot)continue
-      const walk=walks.get(p.route)
-      if(!walk)continue
-      p.purpose=p.scholar||walk.kind==='college'?'college':p.casework?'delivery':p.party?'promenade':
-        ['shopping','service','promenade','shopping'][p.id%4]
-      if(p.id%6!==1&&walk.kind==='street')continue
-      const reverse=walk.kind==='college'||walk.kind==='station'||p.id%3===0
-      const key=reverse?'inward':'outward'
-      if(walk[key]===undefined)walk[key]=extend(walk,reverse,p.purpose)??null
-      const trip=walk[key]
-      if(!trip)continue
-      const scale=(trip.length-2)/(p.route.length-2)
-      for(let i=0;i<(p.party?.size??1);i++){
-        const q=people[p.id+i]
-        q.route=trip
-        q.offset*=scale
-      }
-    }
-    walks.clear()
-    mesh.clear()
+  function depart(p){
+    const next=plan(p.route.end,p.intent??p.purpose,p.seed+(++p.departures)*103,p.route.approach,null,p.party?.size)
+    if(next)p.route.release?.()
+    return next
   }
-  return {add,assign}
+  function arrival([x,z],[u,v]){
+    function closest(x,z,kind){
+      let dist=11,node
+      for(const q of nearby.at(x,z)??[]){
+        if(q.kind!==kind||!q.edges.length)continue
+        const r=Math.hypot(q.x-x,q.z-z)
+        if(r<dist){dist=r;node=q}
+      }
+      return node
+    }
+    const start=closest(x,z,'station'),end=closest(u,v,'street')
+    if(start&&end)return plan(start,'arrival',0,null,end)
+  }
+  return {populate,depart,add,nodes,arrival}
 }
 
 // Small parties leave the forecourt a few seconds apart after a scheduled
@@ -92,9 +170,9 @@ export function stationFlow(passengers){
       last=train
       let slot=0
       for(const p of passengers){
-        if(p.release!==undefined&&time-p.delay<p.release+p.duration)continue
+        if(p.release!==undefined&&!p.finished)continue
         p.release=time+3+slot*2.4
-        p.delay=0;p.speed=1;p.target=1
+        p.restUntil=0;p.along=0;p.finished=false;p.seenAt=undefined;p.speed=1;p.target=1
         if(++slot===6)break
       }
     }

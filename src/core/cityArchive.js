@@ -90,14 +90,13 @@ export function cityArchive(url,download){
       else if(r.mineral)resources.mineral=view(r.mineral)
       else if(r.programs)resources.programs=r.programs.map(programSample)
       else if(r.ground)restoreGround(r.ground,view)
-      else if(r.rectangles){
-        if(r.key==='flags')(plots.index.survey??=[]).push(page.grid)
-        else state[r.key]=page.grid
-      }else if(r.key){
+      else if(r.rectangles)state[r.key]=page.grid
+      else if(r.key){
         const rows=state[r.key]??=[]
         rows.push(...r.rows)
       }else if(r.paths){
-        installPlots(plots,r.cells&&view(r.cells),r.paths)
+        installPlots(plots,r.cells&&view(r.cells),r.paths,view(r.surfaces))
+        if(r.walks)plots.index.walks=r.walks.map(view)
       }else if(r.atlas){
         lighting.atlas=view(r.atlas)
         lighting.lamps=view(r.lamps)

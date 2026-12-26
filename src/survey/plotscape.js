@@ -1,7 +1,8 @@
-import {paveFrontage} from './frontagePaving.js'
+import {pavingStones} from './frontagePaving.js'
+import {pavementPlan,banks,distance,mix} from './pavementPlan.js'
+import {pavementSurface} from './pavementSurface.js'
 import {framedSash} from '../core/sash.js'
-import {rectangleAt,spatialIndex} from '../core/spatial.js'
-import {drawStreet,mitres,recordFlag,laidFlags,profiledStreet} from './streetProfile.js'
+import {drawStreet,mitres,laidFlags,profiledStreet} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -21,9 +22,12 @@ import {cowley,iffley,clements,cowleyPlace,plainKerbs,plainStreets,plainRoads} f
 import {botanicRoads} from './botanicSurvey.js'
 import {jerichoRoads} from '../districts/west/jericho.js'
 import {walton} from './canalSurvey.js'
-import {banbury,gilesRoads} from './gilesSurvey.js'
+import {banbury,gilesAvenue,gilesRoads} from './gilesSurvey.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
+import {siteBlocks} from '../core/site.js'
+import {yardBlocks} from '../districts/west.js'
+import {southBlocks} from '../districts/south.js'
 import {heightAt} from '../landscape/terrain.js'
 import {aldatesLine,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
@@ -160,142 +164,64 @@ export function* buildPlots(s,mask,accepted){
 }
 
 // Keep the built plot mask and the survey line identities used by walkers.
-export function installPlots({index},cells,paths){
+export function installPlots({index},cells,paths,surfaces){
   if(cells)index.cells=cells
+  index.install(surfaces)
   for(const [id,lanes] of paths)index.footways.set(streets[id][0],lanes)
-}
-// Store each slab once, even where it touches several cells. A street query
-// only needs numeric offsets, without a separate JS array per paving stone.
-function indexFlag({flags,slabs},x,z,c,t,w,d,side){
-  const offset=slabs.length,r=Math.hypot(w,d)
-  slabs.push(x,z,c,t,w,d,side)
-  for(let m=Math.floor((x-r)/5);m<=Math.floor((x+r)/5);m++)for(let n=Math.floor((z-r)/5);n<=Math.floor((z+r)/5);n++){
-    const key=m*4096+n
-    if(!flags.has(key))flags.set(key,[])
-    flags.get(key).push(offset)
-  }
 }
 
 export function plotIndex(){
-  const index={flags:new Map(),slabs:[],footways:new Map()}
-  const {flags,slabs,footways}=index
+  const index={...pavementSurface(),footways:new Map()}
   function inPlot(a,b){
     if(!index.cells||a< -425||a>=750||b< -640||b>=495)return false
     const i=Math.floor((a+425)*2)+2350*Math.floor((b+640)*2)
     return !!(index.cells[i>>3]&(1<<(i&7)))
   }
-  let active=slabs
-  function flagAt(x,z,clearance=0,sin,cos){
-    if(index.survey){
-      const table=rectangleAt(index.survey,x,z,clearance,sin,cos)
-      if(!table)return -1
-      active=table.values
-      return table.hit
-    }
-    const nearby=flags.get(Math.floor(x/5)*4096+Math.floor(z/5))
-    if(nearby)for(let j=0;j<nearby.length;j++){
-      const i=nearby[j],dx=x-slabs[i],dz=z-slabs[i+1],c=slabs[i+2],t=slabs[i+3]
-      if(sin!==undefined&&(!slabs[i+6]||Math.abs(t*cos-c*sin)<=.85))continue
-      if(Math.abs(dx*c-dz*t)<slabs[i+4]&&Math.abs(dx*t+dz*c)<slabs[i+5]-clearance)return i
-    }
-    return -1
-  }
-  function pavement(x,z,clearance){
-    return flagAt(x,z,clearance)>=0 ? .09 : 0
-  }
-  // Signed offset from the walking line to the carriageway side of
-  // the kerb. Reject transverse flags at intersecting streets.
-  function kerb(x,z,sin,cos){
-    const i=flagAt(x,z,0,sin,cos)
-    if(i<0)return
-    const a=active[i],b=active[i+1],c=active[i+2],t=active[i+3],half=active[i+5],k=active[i+6]
-    const alignment=t*cos-c*sin
-    if(k&&Math.abs(alignment)>.85)return (-k*(half+.19)-(x-a)*t-(z-b)*c)/alignment
-  }
+  const {pavement,kerb,footways}=index
   return {inPlot,pavement,footways,kerb,index}
 }
 
-// A side street cuts the flags only inside its painted quadrilateral.
-// Intersect a stone run with all four half planes, including the end
-// faces. Extending a line past a T junction can erase the opposite walk.
-function roadFaces(a,b,x,z,start,end,p,q){
-  const corners=[[a-p[0]*start,b-p[1]*start],[x-q[0]*end,z-q[1]*end],
-    [x+q[0]*end,z+q[1]*end],[a+p[0]*start,b+p[1]*start]]
-  return corners.map(([u,v],i)=>{
-    const [r,s]=corners[(i+1)%4]
-    return {u,v,nx:v-s,nz:r-u}
-  })
-}
-
-// The measured kerb stays fixed. Stop the outer edge at a projecting
-// frontage, using the same clipped width for rendering and walking.
-function frontageLimits(){
-  const walls=spatialIndex(12)
-  for(const poly of outlines){
-    const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1])
-    walls.add(poly,Math.min(...xs)-1,Math.min(...zs)-1,Math.max(...xs)+1,Math.max(...zs)+1)
-  }
-  return (x,z,c,s,width,side)=>{
-    const a=x-side*s*width/2,b=z-side*c*width/2
-    let limit=width
-    for(const poly of walls.at(x,z)??[]){
-      let inside=false
-      for(let j=poly.length-1,i=0;i<poly.length;j=i++){
-        const [X,Z]=poly[j],[u,v]=poly[i],dx=u-X,dz=v-Z
-        if((Z>b)!==(v>b)&&a<X+(b-Z)*dx/dz)inside=!inside
-        const along=dx*c-dz*s
-        if(Math.abs(along)<.001)continue
-        const t=((a-X)*c-(b-Z)*s)/along
-        if(t<0||t>1)continue
-        const d=side*((X+t*dx-a)*s+(Z+t*dz-b)*c)
-        if(d>0&&d<limit)limit=d
-      }
-      if(inside)return 0
+// A traced corner can turn through several stations of the carriageway.
+// Share its measured points between the stonework and street entrances.
+function tracedWalk({points},line,side,paving,between){
+  const walk=[],at=[0]
+  let previous
+  for(const [wall,kerb] of points){
+    const edge=world(...kerb),front=world(...wall),next={edge,front,span:distance(edge,front)}
+    const p=mix(edge,front,.53)
+    if(previous){
+      // Cut round projecting sills without extending beyond the trace.
+      paving.run(between(line,previous,next,0),line,side)
+      at.push(at.at(-1)+distance(walk.at(-1),p))
     }
-    return limit
+    walk.push(p)
+    previous=next
+  }
+  return fraction=>{
+    const d=at.at(-1)*fraction
+    let j=1
+    while(j<at.length-1&&at[j]<d)j++
+    return mix(walk[j-1],walk[j],(d-at[j-1])/(at[j]-at[j-1]))
   }
 }
 
 // A later Oxford build adds to the same indexes held by the map, walking
 // camera and route planner. Only the newly painted flags enter its group.
-export function plotscape(scene,localWindrush=false,previous){
-  const steps=plotscapeSteps(scene,localWindrush,previous)
+export function plotscape(scene,localWindrush=false,previous,worldBlocks,districts){
+  const steps=plotscapeSteps(scene,localWindrush,previous,worldBlocks,districts)
   for(;;){
     const step=steps.next()
     if(step.done)return step.value
   }
 }
 
-export function* plotscapeSteps(scene,localWindrush=false,previous){
+export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks]){
   const group=new T.Group(),s=workshop(group)
   group.userData.surveyed=true
   const result=previous??plotIndex(),{index}=result
   if(!localWindrush)index.cells=yield* centralPlots(s)
-  // The tram rails and flagstones share the OS centreline. Intersect the
-  // offset lines at bends so the kerb stays continuous on the outside.
-  // Index segments by easting so each flagstone run only tests nearby
-  // junctions. Include the full width and mitre allowance in each band.
-  const limit=frontageLimits(),bands=new Map()
-  const band=x=>Math.floor(x/64)
-  let n=0
-  for(const [line,w,,sections] of streets){
-    if(++n%64===0)yield
-    const normals=mitres(line)
-    for(let j=1;j<line.length;j++){
-      const [a,b]=line[j-1],da=line[j][0]-a,db=line[j][1]-b
-      const pad=w/2+10
-      const start=sections?sections[j-1].width/2:w/2,end=sections?sections[j].width/2:start
-      const segment={line,a,b,da,db,length2:da*da+db*db,r:Math.max(start,end),
-        faces:roadFaces(a,b,a+da,b+db,start,end,normals[j-1],normals[j])}
-      for(let k=band(Math.min(a,a+da)-pad);k<=band(Math.max(a,a+da)+pad);k++){
-        if(!bands.has(k))bands.set(k,[])
-        bands.get(k).push(segment)
-      }
-    }
-  }
-  for(const flag of laidFlags)indexFlag(index,...flag)
+  for(const flag of laidFlags)index.hand(...flag)
   laidFlags.length=0
-  // Only flags left after clipping at intersections support feet and the camera.
   const {footways}=index
   // Bake the road furniture into world space. Keep vertical edges plumb,
   // fitting a plane to the four corners. Split only where a change of grade
@@ -323,7 +249,6 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
   const aldatesTrack=[[...aldatesLine.slice(0,-3),[433.89,922]],9.2]
   const bridgeApproach=profiledStreet([[440.26,996,9.2,1.94,1.94],[443,1010,9.2,1.94,1.94],[448,1095,7.6,1.4,2.3]],true)
   const rails=[banbury,banburyNorth,cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
-  const slabs=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
   // Outside return on the North Street / East Street bend. The two
   // square street ends leave the outer quadrant between them unpaved.
   const islandReturn=Array.from({length:9},(_,i)=>{
@@ -338,105 +263,42 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
     ...friarsRoads.filter(wide),...ebbesRoads.filter(wide),...crossStreets,
     ...northOxfordRoads.filter(wide),...manorRoads.filter(wide),...mansfieldRoads.slice(0,2),
     walton,marstonLink[0],...linkRoads.filter(([,w])=>w>=5),
-    ...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,...marketRoads,
+    ...osneyRoads.filter(([,w,stone])=>stone&&w>=5),...jerichoRoads,
+    // The Crown and Golden Cross are shared passages, paved across their
+    // mouths on Cornmarket. Neither has raised footways down both walls.
+    ...marketRoads.filter(([,w])=>w>=3.3),
     ...gilesRoads.filter(([,w])=>w>4),...eastStreets,...plainStreets,...plainRoads.slice(6,12),
     ...edges,...thomasRoads.filter(wide),castleRoads[1],
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
+  const between=pavementPlan(outlines,streets,paved,worldBlocks,districts),stones=pavingStones(paving,index)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(localWindrush&&!windrush||previous&&windrush)continue
     const [line,width,,sections]=street,osney=osneyRoads.includes(street)
-    const walk=width?Math.min(2.26,width*.19):1.73
-    const offsets=mitres(line)
-    const sides=[-1,1].map(k=>line.map((_,i)=>{
-      const section=sections?.[i]
-      const r=section?section.width/2:width/2
-      const w=section?Math.max(0,section[k<0?'left':'right']-.19):walk
-      const offset=k*(r+.19+w/2)
-      return {kerb:k*(r+.095),offset,w}
-    }))
-    // Lay both sides from the fixed kerb outwards. Keep corresponding
-    // stations on opposite sides for diagonal journeys across the road.
-    const guides=sides.map(side=>side.some(p=>p.w>5)?[-1,1]:[0])
-    const paths=guides.map(lanes=>lanes.map(()=>[]))
-    const walks=[null,null]
+    const sides=banks(street),offsets=mitres(line),traced=[]
+    // The through route shifts west across the head of Magdalen Street
+    // island. At Salvin's gate retain the eastern bank of Magdalen Street
+    // East as the first cross-section of the St Giles pavement.
+    if(street===gilesAvenue)sides[1][0]=banks(northRoads[16])[1].at(-1)
+    const paths=[[[]],[[]]]
+    // These are anchors for the navigation graph. The polygons above
+    // determine which parts of the pavement can actually be traversed.
     const walking=width&&street!==aldatesTrack&&line!==aldatesLine
     if(walking)footways.set(line,paths)
     for(let i=1;i<line.length;i++){
-      // The hand-laid St Aldate's flags start at southing 345.
-      // Clip the first section to the Queen Street and High junction.
       if(line===aldatesLine&&i>1)break
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
-      const near=[],reach=width/2+10
-      if(width)for(let k=band(Math.min(a,A)-reach);k<=band(Math.max(a,A)+reach);k++){
-        for(const e of bands.get(k)??[])if(e.line!==line&&
-          !(street===lowerHigh&&e.line===botanicRoads[1][0])&&
-          Math.max(e.a,e.a+e.da)+e.r+reach>=Math.min(a,A)&&Math.min(e.a,e.a+e.da)-e.r-reach<=Math.max(a,A)&&
-          Math.max(e.b,e.b+e.db)+e.r+reach>=Math.min(b,B)&&Math.min(e.b,e.b+e.db)-e.r-reach<=Math.max(b,B)&&!near.includes(e))near.push(e)
-      }
-      const cuts=[[],[]]
-      function strip(offset,y,h,startWidth,col,rail=false,endOffset=offset,endWidth=startWidth,side=0){
-        const x=a+offset*offsets[i-1][0],z=b+offset*offsets[i-1][1]
-        const dx=A+endOffset*offsets[i][0]-x,dz=B+endOffset*offsets[i][1]-z
-        const len=Math.hypot(dx,dz),count=Math.ceil(len/(rail?2:1.18)),step=len/count
-        const turn=-angle-Math.atan2(dz,dx),cos=Math.cos(turn),sin=Math.sin(turn)
+      function rail(start,end,y,h,span,tint){
+        const x=a+start*offsets[i-1][0],z=b+start*offsets[i-1][1]
+        const dx=A+end*offsets[i][0]-x,dz=B+end*offsets[i][1]-z
+        const length=Math.hypot(dx,dz),count=Math.ceil(length/2),half=(length/count+.025)*.5
+        const turn=-angle-Math.atan2(dz,dx),c=Math.cos(turn),s=Math.sin(turn)
         for(let j=0;j<count;j++){
-          let t=(j+.5)/count
-          // A taper changes depth, never the bearing of the flags.
-          const span=startWidth+t*(endWidth-startWidth)
-          const lateral=side*(.095+span/2)
-          const centreX=x+t*dx-lateral*dz/len,centreZ=z+t*dz+lateral*dx/len
-          if(osney&&osneyDeck(a+t*(A-a),b+t*(B-b))!==null)continue
-          // Trim the stone at the crossing instead of losing a whole flag.
-          // At narrow yard entries the pavement continues past a low kerb.
-          let start=-step/2,end=step/2,crossover=false
-          if(!rail)for(const e of near){
-            const u=centreX-e.a,v=centreZ-e.b
-            const f=Math.max(0,Math.min(1,(u*e.da+v*e.db)/e.length2))
-            if((u-f*e.da)**2+(v-f*e.db)**2>(e.r*1.2+(step+span)/2)**2)continue
-            if(e.r<1.65){crossover=true;continue}
-            for(const across of [-span/2,0,span/2]){
-              const X=centreX-across*dz/len,Z=centreZ+across*dx/len
-              let lo=start,hi=end
-              for(const {u,v,nx,nz} of e.faces){
-                const gap=(X-u)*nx+(Z-v)*nz,slope=(dx*nx+dz*nz)/len
-                if(slope>1e-6)lo=Math.max(lo,-gap/slope)
-                else if(slope< -1e-6)hi=Math.min(hi,-gap/slope)
-                else if(gap<0)hi=lo
-                if(hi<=lo)break
-              }
-              if(hi<=lo)continue
-              if(lo-start>end-hi)end=lo
-              else start=hi
-            }
-            if(end-start<.12)break
-          }
-          const length=end-start
-          if(length<.12)continue
-          t+=(start+end)/(2*len)
-          const half=(length+(rail?.025:-.013))*.5
-          const u=x+t*dx,v=z+t*dz,full=startWidth+t*(endWidth-startWidth)
-          const shift=side*(.095+full/2)
-          let [X,Z]=world(u-shift*dz/len,v+shift*dx/len)
-          const w=side?limit(X,Z,cos,sin,full,side):full
-          if(walking&&side&&full-w>.08)cuts[side<0?0:1].push({t,w})
-          if(w<.05&&!rail)continue
-          X+=side*sin*(w-full)/2
-          Z+=side*cos*(w-full)/2
-          if(!rail&&w>.2){
-            recordFlag?.(X,Z,turn,half*2,w,side,line)
-            indexFlag(index,X,Z,cos,sin,length/2,w/2,side)
-          }
-          const drop=crossover&&w<=.2?.03:0
-          const rows=col?1:Math.max(1,Math.round(w/1.35)),depth=w/rows
-          for(let row=0;row<rows;row++){
-            const shift=(row+.5)*depth-w/2
-            slab(X+sin*shift,y-drop,Z+cos*shift,cos*half,-sin*half,sin*depth/2,cos*depth/2,
-              h,col||slabs[(i*7+j*3+row)%slabs.length])
-          }
+          const t=(j+.5)/count,[X,Z]=world(x+t*dx,z+t*dz)
+          slab(X,y,Z,c*half,-s*half,s*span/2,c*span/2,h,tint)
         }
       }
       for(const k of [-1,1]){
@@ -444,63 +306,44 @@ export function* plotscapeSteps(scene,localWindrush=false,previous){
         // Oxford History, Summertown postcard c.1905. The northern
         // loop ends opposite South Parade. Its length is approximate.
         function track(start,end){
-          strip(start+k*.61,.014,.028,.104,'#443b33',true,end+k*.61)
-          strip(start+k*.63,.031,.009,.037,'#aaa9a1',true,end+k*.63)
+          rail(start+k*.61,end+k*.61,.014,.028,.104,'#443b33')
+          rail(start+k*.63,end+k*.63,.031,.009,.037,'#aaa9a1')
         }
         if(rails.includes(street)||street===walton&&b> -865)track(0,0)
         if(street===banburyExtension&&b> -2649){
           if(b> -2591)track(0,0)
           else for(const side of [-1,1])track(b===-2591?0:side*1.31,B===-2649?0:side*1.31)
         }
-        if(street===aldatesTrack)continue
-        if(!width&&k<0 || street===cowley&&i<=10 || street===iffley&&i<=2 ||
-          street===cowleyPlace&&i<=2 || street===clements&&i<=(k>0?5:4))continue
+        if(street===aldatesTrack||!width&&k<0)continue
         const h=k<0?0:1,run=sections?.[i-1].pavements?.[h?'right':'left']
+        const from=sides[h][i-1],to=sides[h][i]
+        const plain=street===cowley&&i<=10||street===iffley&&i<=2||
+          street===cowleyPlace&&i<=2||street===clements&&i<=(k>0?5:4)
+        let anchor
         if(run){
-          if(i===run.first+1){
-            const path=paveFrontage(paving,run,slabs,(x,z,c,t,length,w)=>{
-              indexFlag(index,x,z,c,t,length/2+.004,w/2,k)
-              recordFlag?.(x,z,Math.atan2(t,c),length,w,k,line)
-            })
-            walks[h]={...run,path}
+          if(traced[h]?.run!==run)traced[h]={run,point:tracedWalk(run,line,k,stones,between)}
+          anchor=t=>traced[h].point((i-1-run.first+t)/(run.last-run.first))
+        }else{
+          // The Plain and the outside Osney return have separately
+          // digitised kerbs. Respect the authored open carriageway.
+          const onDeck=osney?t=>osneyDeck(a+t*(A-a),b+t*(B-b))!==null:null
+          const panels=plain?[]:width?between(line,from,to,sections ? .7 : 1.35,
+            street===lowerHigh?botanicRoads[1][0]:null,onDeck):[{left:from,right:to}]
+          stones.run(panels,line,k)
+          anchor=t=>{
+            const p=panels.find(q=>q.start<=t&&t<=q.end)
+            const front=p?mix(p.left.front,p.right.front,(t-p.start)/(p.end-p.start)):mix(from.front,to.front,t)
+            return mix(mix(from.edge,to.edge,t),front,.53)
           }
-          continue
         }
-        walks[h]=null
-        const side=sides[h],from=side[i-1],to=side[i]
-        if(!from.w&&!to.w)continue
-        strip(from.kerb,.06,.12,.19,'#c6bba4',false,to.kerb)
-        strip(width?from.kerb:from.offset,.045,.09,from.w,null,false,width?to.kerb:to.offset,to.w,width?k:0)
-      }
-      if(!walking)continue
-      const length=Math.hypot(A-a,B-b)
-      // Keep the opposite walk paired station for station for crossings.
-      const intervals=walks.some(Boolean)||cuts.some(side=>side.length)?Math.max(1,Math.ceil(length/2)):1
-      for(let j=i===1?0:1;j<=intervals;j++){
-        const t=j/intervals
-        for(let h=0;h<2;h++){
-          if(walks[h]){
-            const {first,last,path}=walks[h]
-            const point=path((i-1-first+t)/(last-first))
-            for(const lane of paths[h])lane.push(point)
-            continue
-          }
-          const from=sides[h][i-1],to=sides[h][i],sign=h?1:-1
-          let w=from.w+t*(to.w-from.w)
-          // Blend into and out of the clipped cross section. Missing
-          // stones at side roads are crossings, not frontage constraints.
-          for(const cut of cuts[h])w=Math.min(w,cut.w+.65*Math.abs(t-cut.t)*length)
-          for(const [l,lane] of guides[h].entries()){
-            const d=sign*(.095+w/2)+lane*Math.max(0,w/2-1.35)
-            const u=from.kerb+d,v=to.kerb+d
-            paths[h][l].push(world(
-              (1-t)*(a+offsets[i-1][0]*u)+t*(A+offsets[i][0]*v),
-              (1-t)*(b+offsets[i-1][1]*u)+t*(B+offsets[i][1]*v)))
-          }
+        if(walking){
+          const n=Math.ceil(Math.hypot(A-a,B-b)/(run?2:6))
+          for(let j=i===1?0:1;j<=n;j++)paths[h][0].push(anchor(j/n))
         }
       }
     }
   }
+  yield* stones.finish()
   yield* paving.finishSteps()
   yield* s.finishSteps()
   scene.add(group)

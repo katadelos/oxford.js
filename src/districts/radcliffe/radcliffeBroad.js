@@ -12,11 +12,13 @@ const ashlar='#d1b481',dark='#9f815c',pale='#e3ca98',glass='#273239'
 const iron='#302d28',lead='#797b78'
 const ground=(u,v)=>surveyPoint(...world(X+c*u+s*v,Z+c*v-s*u))[2]
 export const broadLevels=[]
-const tread=i=>broadLevels[0]+(broadLevels[1]-broadLevels[0])*i/8
+const landing=44.3,going=.39,risers=8,halfFlight=6.09,southLip=25.987,southRise=.135
+const tread=i=>broadLevels[0]+(broadLevels[1]-broadLevels[0])*i/risers
 export function broadHeight(x,z,height){
   const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c
-  if(!broadLevels.length||v< -47.42||v> -25.77||Math.abs(u)>(v< -40.4?6.05:1.39))return height
-  if(v< -44.3)return Math.max(height,tread(1+Math.floor((-44.3-v)/.39)))
+  if(!broadLevels.length||v<=-landing-going*risers||v>going-southLip||Math.abs(u)>(v< -40.4?halfFlight:1.39))return height
+  if(v> -southLip)return Math.max(height,broadLevels[0]-southRise)
+  if(v< -landing)return Math.max(height,tread(1+Math.floor((-landing-v)/going)))
   return Math.max(height,broadLevels[0])
 }
 function columns(f,u,v,y,h,r){
@@ -76,7 +78,7 @@ function pediment(f,y,v,w,h,d){
 }
 function clarendon(m){
   // A western start only has coarse Oxford heights at module import.
-  const floor=ground(0,-26)+.27
+  const floor=ground(0,-26)+2*southRise
   broadLevels.push(floor,ground(0,-47.5))
   const wing=placed(m,0,-33.4,0,floor-m.height),half=16.88,depth=7.02
   for(const d of both){
@@ -91,11 +93,18 @@ function clarendon(m){
   }
   // The broad flight reaches the open northern portico. The south portico
   // has engaged columns and the level changes by only the last two risers.
-  wing.box(0,-.493,-2.092,2.75,.986,19.01,'#afa08a')
-  wing.box(0,-.73,-8.96,12.13,1.455,3.92,dark)
-  for(let i=0;i<8;i++){
-    const top=tread(i+1)-floor
-    wing.box(0,top-.362,-11.095-.39*i,12.18,.72,.398,'#baa881')
+  // Terminate the passage slab at the first riser, leaving every tread
+  // exposed down the middle of the flight as well as between the columns.
+  const head=landing-33.4,south=33.4-southLip
+  wing.box(0,-.493,(south-head)/2,2.75,.986,south+head,'#afa08a')
+  // Assume the same going at the two shallower southern risers.
+  wing.box(0,-southRise-.2,south+going/2,2.75,.4,going,'#afa08a')
+  wing.box(0,-.73,-(depth+head)/2,12.13,1.455,head-depth,dark)
+  for(let i=0;i<risers;i++){
+    const top=tread(i+1),run=(i+.5)*going
+    wing.box(0,top-floor-.362,-head-run,2*halfFlight,.72,going+.008,'#baa881')
+    for(const k of both)if(top-ground(k*halfFlight,-landing-run)>.22)
+      wing.obstacle(k*halfFlight,-head-run,.012,going)
   }
   for(const d of both){
     const north=d<0,f=placed(wing,0,d*depth,north?pi:0,0)

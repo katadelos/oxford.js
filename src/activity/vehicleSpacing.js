@@ -34,7 +34,9 @@ export function track(cart,advance=0,out){
 
 export function body(cart,advance=0,out={}){
   const rear=out.rear=track(cart,advance,out.rear)
-  const horse=out.horse=track(cart,advance+2.91,out.horse)
+  // When backing into the rank, travel reverses but the shafts still
+  // point forward along the route the cab just drove out on.
+  const horse=out.horse=track(cart,advance+(cart.backing?-2.91:2.91),out.horse)
   const dx=horse.x-rear.x,dz=horse.z-rear.z,l=Math.hypot(dx,dz)
   out.x=rear.x;out.z=rear.z
   out.u=dx/l;out.v=dz/l
@@ -50,7 +52,6 @@ export function forecast(cart){
   if(f.travel!==travel||f.route!==route||f.start!==start||f.backing!==backing||f.overtake!==overtake){
     f.route=route;f.start=start;f.travel=travel;f.backing=backing;f.overtake=overtake
     f.brakes=f.crossings=0
-    f.endpointDistance=undefined
   }
   return f
 }
@@ -97,10 +98,21 @@ function occupied(team,others,people){
   return false
 }
 
-export function clearOfCab(b,x,z){
+// Signed clearance for a pedestrian, including their shoulder. The
+// shafts and horse have a narrower envelope than the wheels and step.
+// Keep that distinction behind the shoulder of a turning horse too.
+export function cabGap(b,x,z){
   const dx=x-b.x,dz=z-b.z
   const along=dx*b.u+dz*b.v,side=Math.abs(dx*b.v-dz*b.u)
-  return along<=-1.54||along>=4.7||side>=(along<1.94?1.29:.72)
+  return Math.min(Math.max(Math.abs(along-.2)-1.74,side-1.29),
+    Math.max(Math.abs(along-3.3)-1.4,side-.72))
+}
+export const clearOfCab=(b,x,z)=>cabGap(b,x,z)>=0
+
+// The same acceleration, braking and free running speed govern both
+// actual travel and the prediction a pedestrian sees before crossing.
+export function driverPace(pace,target,room,dt){
+  return Math.min(Math.max(target,pace-dt*1.8),pace+dt*1.16,Math.sqrt(3.6*room))
 }
 
 const roadGates=crossings.filter(p=>!p.foot)
@@ -143,10 +155,11 @@ function crossingRoom(c,active){
   return Infinity
 }
 
-export function clearStart(carts,cart,eye){
+export function clearStart(carts,cart,eye,people=carts.walkers){
   const entry=body(cart)
   if(atGate(entry)?.stopping)return false
   if(eye&&!clearOfCab(entry,eye.x,eye.z))return false
+  if(people?.some(p=>!clearOfCab(entry,p.x,p.z)))return false
   const rolling=cart.speed&&!cart.parked&&!cart.home&&!cart.active
   return !carts.some(c=>{
     if(c===cart||!c.body||c.away)return false
@@ -370,7 +383,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
   // Daylight can bring a whole round back into view. Only rejoin in a
   // clear space, giving the standing rank and the hired cab first claim.
   for(const c of joining){
-    if(clearStart(active,c,walking?eye:null)){
+    if(clearStart(active,c,walking?eye:null,carts.walkers)){
       c.body=body(c)
       active.push(c)
     }else if(c!==cabs.vehicle&&!c.home)c.travel+=dt*c.speed
@@ -405,7 +418,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       if(Math.abs(b.x-x)>16||Math.abs(b.z-z)>16)continue
       nearby.push(b)
       if(!hired&&!c.home&&!other.parked&&other!==cabs.vehicle&&!other.home)giveWay(c,other,nearby)
-      if(c.overtake||c.passWait||c.backing||other.overtake||
+      if(c.overtake||c.passWait||c.backing||other.overtake||c.yieldWalker!=null||
         !other.parked&&(c.speed-other.speed<.25&&other.pace>.25||u*b.u+v*b.v<.91))continue
       const gap=(b.x-x)*u+(b.z-z)*v
       if(gap<7||gap>15||Math.abs((b.z-z)*u-(b.x-x)*v)>1.65)continue
@@ -437,29 +450,27 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         if(!c.backing&&ahead>3&&ahead<9)room=Math.min(room,Math.max(0,ahead-5))
       }
     }
-    // Leave a stride ahead of the horse for a party already crossing.
-    // At a diagonal the next walker can be nearer than the first.
-    if(!c.backing&&c.people)for(const p of c.people){
-      if(!p.party||p.onPaving||p.yielding||Math.abs(u*p.sin+v*p.cos)>=.68)continue
-      const dx=p.x-x,dz=p.z-z,along=dx*u+dz*v,across=dx*v-dz*u
-      const approaching=across*(p.sin*v-p.cos*u)<0
-      if(along>3&&along<11&&Math.abs(across)<(approaching?2.5:1.45))
-        room=Math.min(room,Math.max(0,along-5.9))
-    }
     // Look along the route rather than comparing start indices. Brake
     // for a queue or a broadside crossing and never step into occupied space.
     // Only the accepted pose has to survive this sweep. Keep a second
     // pose per cart so look-ahead never moves the actual horse or wheels.
     const probe=c.probe??={}
     const path=forecast(c)
-    if(nearby.length||c.people?.length)for(let i=0,d=.6;d<=Math.min(5,room);i++,d+=.6){
-      if(occupied(brakeSample(c,path,i,d),nearby,c.people)){
+    const observer=walking&&(eye.x-x)**2+(eye.z-z)**2<10**2
+    if(nearby.length||observer)for(let i=0,d=.6;d<=Math.min(5,room);i++,d+=.6){
+      const trial=brakeSample(c,path,i,d)
+      if(observer&&!clearOfCab(trial,eye.x,eye.z)||occupied(trial,nearby)){
         room=d-.6
         break
       }
     }
-    const target=c.overtake?.speed??c.speed
-    c.pace=Math.min(Math.max(target,c.pace-dt*1.8),c.pace+dt*1.16,Math.sqrt(3.6*room))
+    // Do not reserve a walker's present position metres into the future.
+    // Their crossing plan limits our pace and stopping point. The next
+    // actual step must still be clear of every foot, even in an emergency.
+    c.roadRoom=room
+    room=Math.min(room,c.stopForWalker??Infinity)
+    const target=Math.min(c.overtake?.speed??c.speed,c.walkerPace??Infinity)
+    c.pace=driverPace(c.pace,target,room,dt)
     const step=Math.min(room,c.pace*dt)
     const next=step&&body(c,step,probe)
     if(!step||walking&&!clearOfCab(next,eye.x,eye.z)||occupied(next,nearby,c.people)){
@@ -467,16 +478,18 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
       // Count that as a halt too, so the driver can give way and back up.
       c.pace=0
       c.waited=(c.waited??0)+dt
-      if(!hired&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt)&&moved(c))indexTraffic(active)
+      if(!hired&&c.yieldWalker==null&&c.waited>1.5&&makeRoom(c,walking?eye:null,dt)&&moved(c))indexTraffic(active)
     }else{
       c.waited=0
+      c.roadRoom-=step
       c.travel+=step
       if(c.retreat){
         c.retreat=Math.max(0,c.retreat-step)
       }
       if(c.yieldTo&&!c.retreat)c.yieldTo=null
       if(c.overtake&&c.travel>=c.overtake.start+c.overtake.span)c.overtake=null
-      c.odometer+=step
+      // Wheels and hooves retrace their travel on a cancelled fare.
+      c.odometer+=c.backing?-step:step
       c.probe=c.body
       c.body=next
       if(c.renew&&!c.home&&!c.overtake&&c.start+c.travel>=c.route.length){
@@ -506,7 +519,7 @@ export function advanceTraffic(carts,cabs,dt,eye,night,walking){
         const end=c===cabs.vehicle?cabs.remaining:c.home?homeDistance(c):Infinity
         for(let d=.5;d<=Math.min(end,2*p.reach+18);d+=.5){
           const next=body(c,d)
-          if(active.some(o=>o!==c&&overlap(next,o.body))||walking&&!clearOfCab(next,eye.x,eye.z))break
+          if(occupied(next,[],c.people)||active.some(o=>o!==c&&overlap(next,o.body))||walking&&!clearOfCab(next,eye.x,eye.z))break
           if(gateGap(p,next)<1.4)continue
           c.travel+=d
           c.odometer+=d

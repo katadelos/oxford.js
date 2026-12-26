@@ -86,6 +86,7 @@ function outside(polys){
 
 export async function replace(paths,routes){
   if(paths.some(path=>!parts.has(path)))return false
+  const {streetFittings}=await import('../src/survey/streetFittings.js')
   const changes=[]
   for(const path of paths){
     const old=parts.get(path)
@@ -115,19 +116,19 @@ export async function replace(paths,routes){
     changes.push({index,before,after,old,next,parent})
   }
   for(const {index,before,after,old,next,parent} of changes.sort((a,b)=>b.index-a.index)){
+    const previous=streetFittings(old.root)
     outlines.splice(index,before.length,...after)
     parent.children[parent.children.indexOf(old.root)]=next.root
     next.root.parent=parent
     old.root.parent=null
     for(const error of old.errors)errors.splice(errors.indexOf(error),1)
     errors.push(...next.errors)
-    // pavement() lazily caches corrected offsets. Include the old bounds
-    // so removing a projection also restores the original line.
-    if(JSON.stringify(old.blocks)!==JSON.stringify(next.blocks))for(const route of routes){
-      if(!old.touches(route)&&!next.touches(route))continue
-      if(!route.reset)return false
-      route.reset()
-    }
+    // A changed case or jamb can cut a different panel even when the
+    // author has kept the same footprint and walking collision boxes.
+    const current=streetFittings(next.root)
+    if(previous.length!==current.length||previous.some((x,i)=>x!==current[i]))return false
+    if(JSON.stringify(old.blocks)!==JSON.stringify(next.blocks))
+      for(const route of routes)if(old.touches(route)||next.touches(route))return false
     Object.assign(old,next)
   }
   return true

@@ -7,6 +7,7 @@ import {grid,world} from '/src/survey/southRoads.js'
 import {terraceFloor} from '/src/colleges/worcesterLevels.js'
 import {heightAt} from '/src/landscape/terrain.js'
 import {collectFlags,recordFlag,laidFlags} from '/src/survey/streetProfile.js'
+import {streetFittings} from '/src/survey/streetFittings.js'
 
 let previous
 function inside([a,b],[w,n,e,s]){return a>=w&&a<=e&&b>=n&&b<=s}
@@ -42,7 +43,7 @@ export function pave(root,plotscape,plan){
     laidFlags.push([x,z,c,s,length/2+.01,width/2,side])
   collectFlags((...args)=>flags.push(mark(...args)))
   try{
-    const result=plotscape(root)
+    const result=plotscape(root,false,undefined,plan.worldBlocks,plan.blocks)
     root.userData.flags=flags
     root.userData.pavement=result.pavement
   }finally{
@@ -107,7 +108,7 @@ function measure(units,flags,pavement,req){
 }
 
 export async function streetReview(studio,units,req){
-  // frontageLimits and footprint tests read the shared plan. A subsequent
+  // The pavement and footprint tests read the shared plan. A subsequent
   // isolated sheet in the same browser must not inherit these walls.
   const saved=outlines.splice(0)
   try{
@@ -150,6 +151,9 @@ function prepare(units){
     traceBuildings(u.root,[])
     for(const row of u.marks)flags.push(mark(...row))
   }
-  const key=JSON.stringify([outlines,flags.map(({x,z,c,s,length,width,side})=>[x,z,c,s,length,width,side])])
-  return {flags,key,footprints:outlines.slice()}
+  const worldBlocks=units.flatMap(u=>u.worldBlocks),blocks=units.map(u=>u.blocks)
+  worldBlocks.fittings=streetFittings(units.map(u=>u.root))
+  const key=JSON.stringify([outlines,worldBlocks,blocks,Array.from(worldBlocks.fittings),
+    flags.map(({x,z,c,s,length,width,side})=>[x,z,c,s,length,width,side])])
+  return {flags,key,footprints:outlines.slice(),worldBlocks,blocks}
 }

@@ -23,7 +23,7 @@ function stale(state){
 
 // Re-import movement together so cars and pedestrians share the same
 // route helpers. Keep the surveyed roads, door registry and terrain alive.
-const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
+const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
 
 // Follow static imports back to every consumer. A shared singleton, an
 // unowned edge or an assembler outside the replaceable set requires a new page.
@@ -60,6 +60,8 @@ async function load(kind,force=[]){
     if(!paths.length){old.invalidated=[];old.update='cached';return old}
     invalidated=paths
     if(kind==='simulation'&&paths.every(file=>movement(file)||file==='tools/oxsimulate.js')){
+      if(paths.some(p=>/\/(walks|routes|footmesh)\.js$/.test(p)))
+        await old.page.evaluate(()=>delete window.ox.index.walks)
       old.generation++
       old.update=paths
       return old
