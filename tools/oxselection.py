@@ -25,6 +25,14 @@ def selected(building):
 
 def reference(spec):
     """Resolve a selected image without refreshing the original source."""
+    if spec.startswith("local:") or re.fullmatch(r"POX\d+", spec):
+        from oxcatalogue import catalogue
+        row = catalogue().get(spec)
+        if not row or row["asset"] not in ("preview", "selection"):
+            raise ValueError(f"No archived image for {spec}. Use library or heritage {spec} --preview first")
+        if row["asset"] == "selection":
+            return row
+        return dict(file=row["file"], source=row["url"], date=row.get("date"), catalogue=row)
     if spec.startswith(("https://", "http://")):
         base = Path(archive(spec, offline=True)["directory"])
         info = json.loads((base / "source.json").read_text())

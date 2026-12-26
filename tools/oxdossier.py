@@ -23,7 +23,7 @@ def add_parsers(commands):
     p.add_argument("--measurement", action="append", nargs=4, default=[], metavar=("FEATURE", "METRES", "CONFIDENCE", "SOURCE"))
     p.add_argument("--camera", action="append", nargs=6, default=[], metavar=("NAME", "E", "S", "HEADING", "HEIGHT", "PITCH"))
     p.add_argument("--select", action="append", nargs=3, default=[], metavar=("NAME", "ROLE", "SOURCE"),
-                   help="pin a private image, archived URL, streetview JSON#view or building:name")
+                   help="pin a POX ID, local:NAME, private image, archived URL, streetview JSON#view or building:name")
     p.add_argument("--crop", action="append", nargs=5, default=[], metavar=("NAME", "X", "Y", "W", "H"),
                    help="detail from a pinned image, in original pixels after EXIF orientation")
     p.add_argument("--feature", action="append", nargs=5, default=[],
@@ -256,6 +256,7 @@ def location(model):
 
 
 def run(args):
+    from oxinventory import check_inventory
     if args.command == "align":
         from oxphoto import align
         return align(args)
@@ -267,7 +268,7 @@ def run(args):
             args.lidar, args.lidar_dir, args.refresh and not args.check)):
         if args.check:
             _, model = survey(args.building, args.refresh, cached=not args.refresh)
-            views.update(checks=check_schedule(model, views["schedule"]),
+            views.update(inventory=check_inventory(model), checks=check_schedule(model, views["schedule"]),
                          survey_mtime=Session().snapshot.stat().st_mtime)
         return dict(id=args.building, **views)
     with lock(folder / ".lock"):
@@ -294,7 +295,7 @@ def run(args):
         record.update(research=notes, photographs=photographs(folder), references=references, code=location(model))
         save(path, record)
         if args.check:
-            views.update(checks=check_schedule(model, views["schedule"]))
+            views.update(inventory=check_inventory(model), checks=check_schedule(model, views["schedule"]))
         return dict(**files(args.building), **views, id=args.building, survey_mtime=record["survey_mtime"],
                     code=record["code"], period=model["period"], source=model["source"], inferred=model.get("inferred"),
                     research=notes, neighbours=[b["id"] for b in record["neighbours"]], viewpoints=record["viewpoints"],

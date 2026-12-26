@@ -124,12 +124,10 @@ def guides(photo, face, model, transform):
     return image
 
 
-def differences(photo, rendered, mask, face, transform):
-    """Visualise unmatched edges. The topmost edge is a cue, not an inferred historical roof height."""
+def edge_map(photo, rendered, mask, transform):
     import cv2
     import numpy as np
 
-    w = mask.shape[1]
     scale = transform[0, 0]
     valid = cv2.erode(mask, np.ones((9, 9), np.uint8)).astype(bool)
     result = np.full_like(photo, (23, 30, 38))
@@ -147,6 +145,16 @@ def differences(photo, rendered, mask, face, transform):
         result[edge > 0] = colours[i]
         result[(edge > 0) & (cv2.dilate(edges[1 - i], kernel) > 0)] = (212, 223, 224)
 
+    return result, edges, kernel
+
+
+def differences(photo, rendered, mask, face, transform):
+    """Visualise unmatched edges. The topmost edge is a cue, not an inferred historical roof height."""
+    import numpy as np
+
+    w = mask.shape[1]
+    scale = transform[0, 0]
+    result, edges, _ = edge_map(photo, rendered, mask, transform)
     # Exclude adjacent ranges. Compare only columns with two observed edges above the upper storey.
     x = np.where(np.abs(np.arange(w) - transform[0, 2]) < face["width"] * .48 * scale)[0]
     below = int(transform[1, 2] - (face["top"] - 1.5) * scale)
