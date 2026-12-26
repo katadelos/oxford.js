@@ -1,255 +1,259 @@
+import {Color} from 'three'
 import {site} from '../../core/site.js'
-import {lancet} from '../../colleges/collegeGothic.js'
-import {masonry} from '../../architecture/materials.js'
-import {run,face,opening,stack,door,pitch,pi,sides,iron,trim,slate,lead,arch} from '../../architecture/range.js'
-import {shell,belt,boundary,buff,stone,tile,brick,lime,sash,house,outbuilding} from '../east/oldHeadingtonFabric.js'
-import {parcel,path,lawn} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {building} from '../../architecture/building.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {gableFace} from '../../architecture/gable.js'
+import {run,face,gradedSill,stack,pi,sides,iron,slate} from '../../architecture/range.js'
+import {bondRun} from '../../architecture/masonry/brickwork.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {archPath,section} from '../../architecture/profiles.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
+import {parcel,path,lawn,clay} from '../../landscape/cover.js'
+import {broadleaf,willow} from '../../landscape/trees.js'
+import {attic,rails} from './astonLanes.js'
+import {range,light,paving,shed,rubble,dress,stoneSlates,washed,boards} from './standlakeFabric.js'
+import {churchPlots,yardWall} from './standlakeEnd.js'
+import {stGiles} from './standlakeGiles.js'
 
-// St Giles after Rolfe's 1880-91 restoration. NHLE 1367885, Kelly’s
-// Oxfordshire p.321 (Leicester 49378), OS 25-inch BM 222. EA 1 m
-// SP 397 036 DSM less DTM gives a 9.7 m nave ridge and 19 m on the
-// spire. Finial, original roof colour and individual tracery inferred.
-function spire(f){
-  const r=2.32,stonework='#c4b498'
-  f.cyl(0,5.66,0,r,r,13.46,stonework,8,0,0,pi/8)
-  f.block(0,0,4.35,4.35)
-  for(const y of [.48,5.87,9.12,12.34,13.29])f.cyl(0,y,0,r+.17,r+.19,.24,trim,8,0,0,pi/8)
-  for(let i=0;i<8;i++){
-    const a=i*pi/4,side=face(f,0,0,a),panel=face(side,0,2.14)
-    lancet(panel,0,9.67,.82,2.11,2,.49,true)
-    panel.box(0,11.88,.15,1.39,.16,.39,buff)
-    if(i>3&&i<7)lancet(panel,0,6.62,.5,1.81,1,.47)
-    const corner=face(f,0,0,a+pi/8)
-    for(const [y,h,d] of [[1.12,4.2,.75],[4.51,2.6,.56],[6.97,2.51,.36]]){
-      corner.box(0,y,r+d/2-.07,.49,h,d+.16,stonework)
-      corner.box(0,y+h/2,r+d/2-.07,.55,.17,d+.27,trim,0,0,.31)
-    }
-    corner.obstacle(0,2.48,.5,1.14)
-    for(let j=-1;j<=1;j++){
-      const u=j*.61
-      for(const k of sides){
-        panel.box(u+k*.27,12.64,0,.087,.47,.24,buff)
-        panel.beam(u+k*.27,12.86,0,u,13.11,0,.12,buff)
-      }
-    }
-    corner.beam(0,13.14,1.93,0,20.61,0,.101,trim)
-  }
-  f.cyl(0,16.72,0,.035,1.99,7.83,buff,8,0,0,pi/8)
-  f.cyl(0,20.91,0,.03,.07,.96,iron,8)
-  f.box(0,21.08,0,.51,.063,.064,iron)
-  f.cyl(-.1,3.88,2.29,.82,.82,9.24,stonework,8)
-  f.cyl(-.1,8.95,2.29,.06,.96,1.03,stonework,8)
-  for(let i=0;i<3;i++)f.box(-.1,1.4+i*2.39,3.07,.15,.73,.08,iron)
-  f.obstacle(-.1,2.33,1.52,1.59)
-}
-
-function support(f,x){
-  masonry(f,x,1.14,.36,.67,3.68,.78,stone)
-  f.box(x,3,.36,.72,.21,.88,trim,0,0,.29)
-  f.box(x,3.46,.2,.58,.77,.44,buff)
-  f.box(x,3.89,.21,.63,.17,.52,trim,0,0,.28)
-  f.obstacle(x,.36,.67,.8)
-}
-
-export function stGiles(s){
-  const f=site(0,0,-11285,2883,-.626)
-  spire(f)
-  const nave=face(f,10.5,3.25)
-  nave.w=17
-  shell(nave,6.5,8.26,1.83,stone,tile)
+// NHLE 1053147 and OS 25-inch, SP3987703490. Tuckwell's low front
+// outshut between the two older gables. Earlier casements inferred
+// under the surviving left labels, before the C20 replacement sets.
+function rectory(s){
+  const root=run(-11136.41,3000.66,-11123.83,3017.41)
+  const data={period:1910,source:'OS 25-inch SP3903, NHLE 1053147',
+    inferred:'Reconstructed hall and parlour casements, rear joinery and flue positions.',
+    gableEnds:sides}
+  const hall=face(root,0,-1.18)
+  hall.w=8.52
+  const {model,rear}=streetRange({...data,id:'standlake/rectory-hall',eaves:4.18,depth:7.37,
+    wall:washed,roof:{rise:3.32,cover:stoneSlates}},hall,attic([2.01,6.51],1.638,1.177))
+  const f=model.elevation('outshut',root,{width:8.54,base:-.91,top:3.071,skin:true,wall:rubble})
+  f.box(0,1.041,-.689,8.52,4.054,1.045,rubble)
+  f.box(0,3.218,-.584,8.562,.196,1.541,stoneSlates,0,0,.286)
+  f.block(0,-.583,8.54,1.166)
+  f.door({id:'hall-door',x:-1.68,width:1.788,height:2.449,paired:true,kind:'panelled',sill:gradedSill(f,-1.68,1.788)})
+  light(f,'hall',2.071,1.562,1.89,1.432,3)
   for(const k of sides){
-    const upper=face(f,9.7,3.25*k,k<0?pi:0)
-    const aisle=face(f,9.7,7.08*k,k<0?pi:0)
-    const west=face(f,2,5.11*k,-pi/2)
-    masonry(aisle,0,1.59,-1.94,15.4,5.86,3.88,stone)
-    aisle.block(0,-1.94,15.4,3.88)
-    aisle.box(0,5.46,-1.93,15.67,.19,4.52,tile,0,0,.453)
-    aisle.box(0,4.55,0,15.53,.19,.31,trim)
-    lancet(west,0,1.1,2.21,2.98,k===1?4:2,1.21)
-    for(let j=0;j<4;j++){
-      const u=(j-1.5)*3.85
-      lancet(upper,u,6.57,1.24,1.33,2,.49)
-      if(j!==1)lancet(aisle,u*k,1.05,1.98,2.86,3,1.06)
-      else door(aisle,u*k,1.36,2.4)
-      support(aisle,(u-1.82)*k)
-    }
-    const cross=face(f,23.31,k*5.92,pi/2)
-    cross.w=12.08
-    shell(cross,6.28,6.38,2.38,stone,lead)
-    const end=face(f,20.17,k*11.91,k<0?pi:0)
-    lancet(end,0,1.71,3.24,4.83,3,1.96)
-    for(const j of sides)support(end,j*2.76)
-    lancet(face(f,17.03,k*9.57,-pi/2),0,1.23,1.94,3.37,k>0?2:1,1.14)
-    const east=face(f,23.31,k*7.66,pi/2)
-    if(k>0)lancet(east,0,1.39,2.13,3.19,2,1.23)
-    else for(const j of sides)lancet(east,1.62*j,1.49,1.02,3.55,1,1.22)
-  }
-  const chancel=face(f,29.43,3.18)
-  chancel.w=12.59
-  const rear=shell(chancel,6.36,5.38,3.02,stone,tile)
-  for(const k of sides){
-    lancet(chancel,k*3.61,1.37,2.56,3.22,3,1.37)
-    lancet(rear,k*3.62,1.41,1.11,3.17,1,1.03)
-    support(chancel,k*5.92)
-    support(rear,k*5.92)
-  }
-  door(chancel,0,1.23,2.16)
-  arch(chancel,0,1.83,.83,.66)
-  const east=face(f,35.725,0,pi/2)
-  for(let j=-1;j<=1;j++)lancet(east,j*1.38,1.56,1.04,4.83-.75*Math.abs(j),1,1.08)
-  // Open porch with recessed door. The approach continues to the yard gate.
-  const porch=face(f,7.77,10.63)
-  for(const k of sides){
-    masonry(porch,k*1.48,1.04,-1.78,.56,3.89,3.55,stone)
-    porch.obstacle(k*1.48,-1.78,.56,3.55)
-  }
-  porch.footprint(0,-1.78,3.48,3.55)
-  porch.box(0,2.87,-.21,3.52,.42,.5,stone)
-  pitch(face(porch,0,-1.78,pi/2),0,3,0,3.56,3.56,1.69,tile,stone)
-  arch(porch,0,1.86,1.24,.91,.47,.22)
-  const yard=[[-11333,2885],[-11273,2846],[-11231,2866],[-11275,2931],[-11333,2885]]
-  parcel(yard,lawn)
-  boundary([yard[0],yard[1],[-11236,2864]],1.21)
-  boundary([[-11234,2870],yard[3],[-11282,2925]],1.21)
-  boundary([[-11286,2922],yard[4]],1.21)
-  path([[-11234,2867],[-11249,2883],[-11266,2895],porch.point(0,0),porch.point(0,-3.5)],1.75)
-  path([[-11266,2895],[-11281,2917],[-11287,2927]],1.32)
-  for(const [x,z] of [[34,-5],[6,15]]){
-    f.box(x,.47,z,2.09,1.27,1.13,stone)
-    f.box(x,1.17,z,2.29,.21,1.35,buff)
-    if(z>0)f.cyl(x,1.39,z,.31,.31,1.74,trim,12,pi/2)
-    f.obstacle(x,z,2.25,1.21)
-  }
-  for(let i=0;i<6;i++)for(let j=0;j<5;j++){
-    const x=-6.2-3.22*i,z=-7+3.43*j,h=.91+.19*Math.sin(i*4+j)
-    f.box(x,h/2-.19,z,.18,h+.37,.68,buff)
-    f.cyl(x,h,z,.34,.34,.18,buff,8,pi/2)
-    f.obstacle(x,z,.23,.73)
-  }
-  belt(s,[[-11329,2884],[-11303,2866],[-11276,2851]],11.4,10)
-  tree(s,-11260,2857,10.4)
-  tree(s,-11298,2906,9)
-}
-
-// NHLE 1053147, Old Rectory. Lower rendered hall between gable
-// fronts, with Tuckwell's double doors. The replacement casements
-// postdate the scene, so earlier glazing is reconstructed.
-function rectory(){
-  const f=run(-11136,3001,-11124,3017)
-  const middle=face(f,0,-1)
-  middle.w=8.4
-  shell(middle,7.5,4.24,3.48,lime,tile)
-  for(const k of sides){
-    const x=k*6.94,d=k<0?16.2:10.8
-    const wing=face(f,x+2.89,-d/2,pi/2)
+    const x=7.354*k,d=k<0?16.34:10.764
+    light(rear,'garden-'+k,k*2.25,1.643,1.153,1.697,2,'sash')
+    f.box(k<0?-1.68:2.071,k<0?2.638:2.388,.048,2.259,.196,.181,dress)
+    const wing=face(root,x+3.094,-d/2,pi/2)
     wing.w=d
-    shell(wing,5.78,5.92,3.01,stone,tile)
-    const end=face(f,x,0)
-    end.cyl(0,9.24,0,.045,.32,.74,trim,4,0,0,pi/4)
+    const {front,rear:back,ends}=streetRange({...data,id:'standlake/rectory-'+(k<0?'parlour':'chamber'),
+      depth:6.188,eaves:5.834,wall:rubble,roof:{rise:3.142,cover:stoneSlates}},wing)
+    const end=ends[-1],side=k<0?back:front
+    end.cyl(0,9.212,0,.027,.316,.632,dress,4,0,0,pi/4)
     if(k>0){
-      sash(end,0,1.58,2.3,1.82,3)
-      sash(end,0,4.45,1.44,1.74)
-      opening(end,0,6.98,1.17,1.02,2)
-    }else for(const y of [1.63,4.48]){
-      opening(end,0,y,1.92,1.65,3)
-      end.box(0,y+.98,.13,2.49,.13,.27,trim)
+      light(end,'tripartite',0,1.576,2.266,1.821,3,'sash')
+      light(end,'solar',0,4.419,1.436,1.745,2,'sash')
+      light(end,'attic',0,6.928,1.177,1.056)
+    }else for(const y of [1.618,4.399]){
+      light(end,'parlour-'+y,0,y,2.057,1.619,3,'square')
+      end.box(0,y+.976,.117,2.449,.129,.262,dress)
+      for(const j of sides)end.box(j*1.169,y+.799,.091,.115,.366,.193,dress)
     }
-    stack(wing,0,8.36,-2.9,3,stone)
+    stack(wing,0,8.471,-3.091,3,rubble)
     for(let j=0;j<3;j++){
-      const side=face(f,k*9.83,-d*(j+.5)/3,k*pi/2)
-      opening(side,0,1.52,1.41,1.53,2)
-      opening(side,0,4.46,1.42,1.4,2)
+      const u=(j-1)*d/3
+      light(side,'upper-'+j,u,4.428,1.584,1.449,k<0?j+2:2,'square')
+      if(j!==1)light(side,'lower-'+j,u,1.572,1.637,1.489,2,'square')
     }
-    const dormer=face(middle,k*2.14,.05)
-    dormer.box(0,4.76,-.61,1.87,1.49,1.46,stone)
-    pitch(face(dormer,0,-.61,pi/2),0,5.48,0,1.54,1.92,.92,tile,stone)
-    opening(face(dormer,0,.14),0,4.87,1.24,.97,2)
+    ends[1].door({id:'garden',x:-.971,sill:gradedSill(ends[1],-.971,.996),width:.996,height:2.17,kind:'boarded'})
+    light(ends[1],'bedroom',0,4.451,1.254,1.64,2,'sash')
   }
-  f.box(0,1.08,-.52,8.12,3.98,1.2,stone)
-  f.box(0,3.17,-.52,8.32,.25,1.44,tile,0,0,.25)
-  f.obstacle(0,-.52,8.12,1.19)
-  door(face(f,0,.1),-1.68,1.78,2.53)
-  opening(face(f,0,.1),2.07,1.59,1.89,1.41,3)
-  boundary([[-11118,3019],[-11133,3026],[-11124,3046]],1.47)
+  yardWall([[-11118,3019],[-11133,3026],[-11124,3046]],1.47)
+  parcel([[-11148,2990],[-11125,2989],[-11065,3055],[-11084,3067],[-11138,3042]],lawn)
+  path([[-11141,3007],root.survey(-1.68,.11)],2.748)
+  // POX0200392, 1890–1900: long waterside walk, pollarded opposite
+  // bank. Keep the path between the trunks and the river.
+  const bank=[[-11143,2965],[-11134,2984],[-11108,3016],[-11075,3051]]
+  path(bank,1.26)
+  path([[-11114,3002],[-11126,2995],[-11133,2985]],1.132)
+  for(const [a,b] of [[-11148,2963],[-11144,2974],[-11138,2986],[-11116,3012],[-11111,3022],
+    [-11100,3034],[-11092,3043],[-11080,3050]])broadleaf(s,a,b,12.93)
+  willow(s,-11134,2979,9.652)
 }
 
-// Tiller, Oxoniensia 71 (2006), plate X. Paired white barred
-// lancets, darker headers, two tablets and recessed plank door.
-// The OS leader points to this gable on the west edge of the Green.
-function methodist(){
-  const f=run(-11155.7,3167.8,-11145.4,3169.8)
-  shell(f,5.94,4.91,2.87,'#ad6746',slate)
-  const end=face(f,f.w/2,-2.97,pi/2)
-  for(let j=0;j<13;j++)end.box(0,.39+j*.34,.02,5.93,.069,.057,'#795139')
-  function window(g,x){
-    lancet(g,x,1.49,.87,3.02,1,.72)
-    for(const k of sides)g.box(x+k*.147,2.82,.174,.031,2.67,.04,lime)
-    for(let i=0;i<8;i++)g.box(x,1.59+i*.31,.176,.94,.032,.042,lime)
+// Elford plans 6 Sept 1905 POX0579869–70. 60 by 18 ft and 30 by
+// 15 ft clear. The infants' door faces the lane. Two quite different
+// gables in POX0579871–72, 75 (13 Sept) and desks in POX0579876.
+function school(id){
+  const g=site(0,0,-11180.08,3029.37,-1.176),base=-1
+  const b=building(g,{id,period:1910,width:19.04,eaves:4.34,depth:6.246,wall:rubble,base,
+    source:'POX0579869, POX0579870, POX0579871–72, POX0579875–76. OS 25-inch 193.',
+    inferred:'Plan thickness, sill levels, stove positions and yard gates estimated.',
+    outline:[[-9.52,-6.246],[9.52,-6.246],[9.52,2.863],[3.391,2.863],[3.391,9.779],
+      [-9.52,9.779]].map(p=>g.survey(...p)),roof:{rise:2.463,cover:stoneSlates}})
+  const plane=(name,f,width,top,rise=0)=>{
+    if(rise)gableFace(f,{width,eaves:top,rise,base,wall:rubble})
+    return b.elevation(name,f,{width,top:top+rise,skin:!rise})
+  }
+  const sash=(f,id,x,y,w,h,n)=>{
+    light(f,id,x,y,w,h,n,'sash')
+    for(let i=1;i<n;i++)f.box(x+w*(i/n-.5),y,-.151,.059,h,.047,'#e0d5bb')
+    f.box(x,y,-.151,w,.063,.061,'#e0d5bb')
+    f.box(x,y-h/2,-.19,w+.13,.083,.193,dress)
+  }
+  const door=(f,x,width,id='door')=>{
+    const sill=gradedSill(f,x,width,.068)
+    f.door({id,x,width,height:2.129,kind:'boarded',paint:'#434034',sill,walkThrough:'left'})
+    f.box(x,sill-.14,.06,width+.149,.271,.462,dress)
+  }
+  const seat=(x,z,length)=>{
+    g.box(x,.682,z,length,.082,.349,boards)
+    g.box(x,.394,z-.375,length,.074,.216,boards)
+    for(const k of sides)g.box(x+k*(length/2-.183),.247,z-.13,.107,.825,.624,boards)
+    g.obstacle(x,z-.125,length,.613)
+  }
+  const wall=(x,z,w,d)=>g.obstacle(x,z,w,d)
+  g.footprint(0,-3.123,19.04,6.246)
+  g.footprint(.76,4.89,5.262,9.778)
+  paving(g,-9.46,-6.18,18.92,6.18,'#987954')
+  paving(g,-1.856,0,5.191,9.71,'#927052')
+  paving(g,-6.107,0,4.25,3.136,'#977857')
+  paving(g,3.335,0,6.14,3.136,'#977857')
+  const rear=plane('playground',face(g,0,-6.246,pi),19.04,4.34)
+  const front=plane('school',g,19.04,4.34)
+  for(const k of sides){
+    const end=plane(k<0?'girls':'boys',face(g,k*9.52,-3.123,k*pi/2),6.246,4.34,2.463)
+    sash(end,'three',0,2.23,2.272,2.492,3)
+    light(end,'upper',0,5.364,.616,1.072,1,'sash')
+    wall(k*9.414,-3.123,.208,6.246)
+    g.cyl(k*8.463,.958,-.869,.287,.342,1.897,iron,12)
+    g.cyl(k*8.463,3.411,-.869,.072,.089,3.678,iron,8)
+    wall(k*8.463,-.869,.682,.682)
+  }
+  for(const z of [-4.747,-3.587,-2.427])for(const x of [-6.946,-3.543,.291,4.058,7.374])
+    seat(x,z,2.464)
+  for(const x of [-6.717,-2.489,1.657,5.963])sash(rear,'yard-'+x,x,2.704,1.346,1.883,2)
+  wall(0,-6.139,19.04,.207)
+  door(front,-7.416,1.076,'girls')
+  door(front,1.77,1.106,'infants')
+  door(front,4.713,1.061,'boys')
+  for(const [lo,hi] of [[-9.52,-7.954],[-6.878,1.217],[2.323,4.182],[5.244,9.52]])
+    wall((lo+hi)/2,-.106,hi-lo,.212)
+  for(let i=-2;i<=2;i++){
+    const x=i*3.551
+    g.box(x,4.062,-3.117,.135,.154,6.222,boards)
+    for(const k of sides)g.beam(x,4.151,-3.123+k*3.027,x,6.62,-3.123,.129,boards)
+  }
+  const end=plane('infants',face(g,.76,9.779),5.262,4.224,2.364)
+  door(end,0,1.227)
+  sash(end,'upper',0,3.652,2.113,2.303,3)
+  for(const k of sides){
+    light(end,'narrow-'+k,k*1.641,1.554,.582,1.681,1,'fixed')
+    wall(.76+k*1.628,9.667,2.016,.224)
+    const side=plane('infants-'+k,face(g,.76+2.631*k,4.889,k*pi/2),9.779,4.224)
+    wall(.76+2.528*k,4.889,.206,9.779)
+    if(k>0)for(const u of [-2.831,.021])light(side,'light-'+u,u,2.581,1.524,1.754,2,'casement')
+    for(const z of [3.247,4.435,5.623,6.811])seat(.76+k*1.351,z,1.447)
+  }
+  roofPlanes(g,{wings:[{z:-3.123,width:19.329,depth:6.547,y:4.226,rise:2.636},
+    {x:.76,z:3.447,width:12.924,depth:5.521,y:4.13,rise:2.504,yaw:pi/2}],
+    colour:'#806f5b',thickness:.125})
+  const line=(x,X,z)=>[...g.survey(x,z),...g.survey(X,z)]
+  const h=range('standlake/school-house',line(-9.52,-1.871,9.774),6.51,5.06,2.53,rubble,stoneSlates,
+    {source:'POX0579869–70, POX0200471, OS 25-inch 193'})
+  for(const x of [-2.52,2.434]){
+    light(h.front,'bed-'+x,x,3.969,1.156,1.334)
+    light(h.front,'front-'+x,x,1.539,1.277,1.368)
+  }
+  h.front.door({id:'door',x:-.189,width:.961,height:2.036,kind:'panelled',sill:gradedSill(h,-.189,.961)})
+  stack(h,-2.759,7.012,-3.245,4,rubble)
+  // Cloakrooms nest under the two taller roofs.
+  for(const [x,X] of [[-6.17,-1.871],[3.391,9.52]]){
+    const p=plane('lobby-'+x,face(g,(x+X)/2,3.2),X-x,2.689)
+    light(p,'cloak',0,1.616,1.266,1.141)
+    if(x<0)p.obstacle(0,-.133,X-x,.264)
+    const side=plane('yard-'+x,face(g,x<0?x:X,1.6,x<0?-pi/2:pi/2),3.2,2.689,1.173)
+    if(x>0){
+      side.obstacle(0,-.1,3.2,.21)
+      door(p,-1.734,.983)
+      p.obstacle(-2.645,-.133,.817,.266)
+      p.obstacle(.903,-.133,4.282,.266)
+    }else{
+      door(side,.365,.951)
+      side.obstacle(-.851,-.112,1.481,.224)
+      side.obstacle(1.219,-.112,.748,.224)
+    }
+    roofPlanes(g,{wings:[{x:(x+X)/2,z:1.6,width:X-x+.058,depth:3.411,y:2.611,rise:1.284}],
+      colour:stoneSlates,thickness:.112})
+  }
+  g.box(-9.66,2.894,1.151,.146,7.221,.154,boards)
+  g.box(-9.66,6.627,1.151,.89,.089,.841,slate)
+  g.cyl(-9.66,6.103,1.151,.145,.273,.465,iron,12)
+  for(const k of sides)g.box(-9.66+k*.356,6.18,1.151,.064,.89,.079,boards)
+  // Gates to both playgrounds. The outbuildings split the rear yard.
+  for(const [x,X] of [[-13.7,-7.45],[-4.08,-.572],[2.058,12.64]])rails(line(x,X,10.814),1.219)
+  path([g.survey(.76,9.78),g.survey(.76,12.2),[-11160.7,3031]],1.597)
+  parcel([[-11171,3015],[-11165,3029],[-11172,3045],[-11209,3022],[-11203,3008]],clay)
+  yardWall([[-11166,3016],[-11198,3008],[-11208,3021.5],[-11176,3044],g.survey(-13.7,10.814)],.937)
+  shed('standlake/closets',line(-2.66,3.041,-11.811),3.051,2.176)
+  yardWall([g.survey(0,-6.246),g.survey(0,-11.84)],1.737)
+}
+
+// Tiller, Oxoniensia 71 (2006) plate X. 1866. A triplet of narrow
+// panes under each pointed arch, dark headers turning the corner. The
+// later image is used for the envelope, not for the roadside or notices.
+function methodist(id){
+  const g=run(-11145.6,3169.34,-11144.63,3163.4)
+  const brick=material('brick','#a56543'),base=-.853,w=g.w,d=10.744,h=4.868,r=3.315
+  const b=building(g,{id,period:1910,source:'OS 25-inch, Tiller Oxoniensia 2006 plate X',
+    inferred:'Seat layout, gate, rear and north windows',width:w,depth:d,base,eaves:h,wall:brick,
+    roof:{rise:r,cover:slate}})
+  g.footprint(0,-d/2,w,d)
+  const front=face(g,0,0)
+  gableFace(front,{width:w,base,eaves:h,rise:r,wall:brick})
+  const f=b.elevation('gable',front,{top:h+r})
+  const sill=gradedSill(f,0,1.252)
+  f.door({id:'chapel',x:0,sill,width:1.252,height:2.189,kind:'boarded',walkThrough:'left',paint:'#563526'})
+  const spring=sill+2.189,head=archPath(0,spring,.626,1.02,true)
+  f.aperture({part:'door-head',width:1.252,base:spring,top:spring+1.02})
+  const draw=mouldings(f,700),trace=stoneTrace(draw)
+  trace.plane(new Color('#573828'),-.056,head)
+  const window=(a,x)=>{
+    a.opening({id:'light-'+x,x,y:2.788,width:.812,height:2.839,kind:'pointed',rise:.659,
+      lights:1,bars:0,rows:8,trim:material('paint','#e3ded0')})
+    for(const k of sides)a.box(x+k*.133,2.653,-.051,.033,2.512,.042,'#e5ded1')
   }
   for(const k of sides){
-    window(end,1.86*k)
-    for(const x of [-2.26,2.26])window(k<0?face(f,0,-5.94,pi):f,x)
+    trace.plane(new Color(brick.tint),0,[...head.filter(([x])=>x*k>=0),[k*.626,spring+1.02]])
+    f.obstacle(k*(w+1.252)/4,-.11,(w-1.252)/2,.224)
+    window(f,k*1.861)
+    const side=b.elevation('return-'+k,face(g,k*w/2,-d/2,k*pi/2),{skin:true,width:d})
+    for(const x of [-2.39,2.39])window(side,x)
+    side.obstacle(0,-.111,d,.222)
+    for(let i=0;i<8;i++){
+      const z=-1.846-i*.915
+      g.box(k*1.608,.465,z,1.867,.112,.411,boards)
+      g.box(k*1.608,.45,z+.209,1.867,.927,.082,boards)
+    }
+    g.obstacle(k*1.608,-5.013,1.867,6.895)
+    rails([...g.survey(k*.926,1.425),...g.survey(k*w/2,1.425)])
   }
-  lancet(end,0,.1,1.25,3.03,1,.91,true)
-  end.box(0,1.13,.25,1.12,2.22,.11,'#56311e')
-  end.box(0,4.21,.092,.59,.74,.16,buff)
-  end.box(0,5.82,.092,.63,.53,.16,buff)
+  section(head,[[0,-.133],[0,.019],[.102,.063],[.212,.012],[.212,-.018]],(...p)=>draw(new Color('#b27751'),...p))
+  for(const y of [4.206,6.174]){
+    f.box(0,y,.023,.606,.523,.149,dress)
+    if(y>5)f.gable(0,y+.24,.024,.152,.319,.612,dress,pi/2)
+  }
+  bondRun([{f}],{pattern:['ddD'],palette:{d:'#774e38'},
+    beds:Array.from({length:13},(_,i)=>.426+i*.322),reveal:.035})
+  paving(g,-w/2+.074,.1-d,w-.148,d-.193,'#936f55')
+  f.box(0,.722,.157-d,w-.24,3.172,.313,brick)
+  f.box(0,3.52,.157-d,w-.24,2.89,.313,brick)
+  f.gable(0,h,.157-d,.314,r,w,brick,pi/2)
+  f.obstacle(0,.157-d,w,.314)
+  roofPlanes(g,{wings:[{z:-d/2,y:h-.062,width:d+.21,depth:w+.212,rise:r+.135,yaw:pi/2}],
+    colour:slate,thickness:.108})
+  path([g.survey(0,.05),[-11138,3167]],1.631)
 }
 
-function school(){
-  const f=run(-11190,3034,-11174,3040)
-  shell(f,7.2,4.59,2.76,stone,slate)
-  for(const x of [-5.8,-1.42,2.3,5.7])opening(f,x,2.46,2.16,2.78,3,3)
-  const east=face(f,f.w/2,-3.6,pi/2)
-  lancet(east,0,1.44,3.13,4.09,3,1.24)
-  east.box(0,7.44,0,1.44,.19,.82,buff)
-  for(const k of sides){
-    east.box(.53*k,8.13,0,.28,1.24,.68,buff)
-    east.beam(.7*k,8.7,0,0,9.44,0,.19,trim)
-  }
-  east.cyl(0,8.07,0,.17,.36,.55,iron,12)
-  house(-11181,3018,-11185,3026,7.15,5.43,2.17,stone)
-  outbuilding(-11189,3017,-11192,3022,3.5)
-  boundary([[-11199,3028],[-11176,3043],[-11165,3046],[-11165,3035]],.84)
-  path([[-11158,3031],[-11166,3033],[-11174,3031]],2.5)
-}
-
-// Church End, from the farm to the schoolyard. Secondary dwellings
-// follow 25-inch ranges, with heights and openings inferred where lost.
 export function churchEnd(s){
-  stGiles(s)
-  rectory()
-  school()
-  methodist()
-  house(-11216,2877,-11230,2869,8.2,5.16,2.81,stone)
-  outbuilding(-11216,2879,-11207,2887,4.08)
-  outbuilding(-11234,2904,-11223,2913,4.92)
-  outbuilding(-11224,2915,-11241,2932,4.7)
-  outbuilding(-11191,2912,-11198,2899,4.08)
-  house(-11173,2970,-11177,2959,6.36,4.58,2.97)
-  outbuilding(-11170,2984,-11174,2972,3.05)
-  house(-11190,2979,-11180,2975,5.65,3.88,2.25,stone,1,'thatch')
-  house(-11192,2994,-11175,2999,5.21,4.48,2.07,buff,2)
-  outbuilding(-11170,2998,-11162,3000,3.53)
-  house(-11155,3029,-11155,3046,5.28,4.64,2.42,stone,3)
-  house(-11166,3059,-11174,3071,6.05,4.79,2.33,stone,2)
-  outbuilding(-11196,3053,-11208,3070,4.12)
-  house(-11187,3084,-11181,3077,5.3,3.61,2.51,stone,1,'thatch')
-  house(-11187,3111,-11196,3106,5.52,4.12,2.31,buff)
-  house(-11174,3125,-11185,3118,5.65,4.72,2.18,stone)
-  house(-11147,3116,-11140,3138,3.9,3.67,1.93,stone,3,'thatch')
-  house(-11173,3139,-11154,3137,5.92,4.83,2.24,stone,2)
-  outbuilding(-11174,3140,-11180,3155,3.82)
-  outbuilding(-11184,3160,-11169,3164,3.84)
-  house(-11147,3177,-11148,3190,5.54,4,2.63,stone,2,'thatch')
-  house(-11148,3190,-11149,3201,6.1,5.39,2.45,brick)
-  boundary([[-11182,2956],[-11174,2956],[-11163,2987]],.86)
-  boundary([[-11198,3008],[-11166,3016],[-11165,3028]],1.03)
-  boundary([[-11163,3059],[-11157,3072],[-11156,3097]],.91)
-  boundary([[-11159,3115],[-11153,3141],[-11148,3156]],.95)
-  parcel([[-11129,3175],[-11107,3188],[-11127,3199]],lawn)
-  for(const line of [[[-11190,2855],[-11165,2830],[-11128,2860]],[[-11233,2967],[-11218,2978],[-11210,3013]],
-    [[-11149,2977],[-11136,2983],[-11114,2975]],[[-11147,3029],[-11149,3055],[-11133,3088]],
-    [[-11224,3134],[-11210,3152],[-11191,3155]],[[-11213,3095],[-11205,3076]]])belt(s,line,10.5,11.5)
+  stGiles(s,'standlake/st-giles')
+  rectory(s)
+  school('standlake/school')
+  methodist('standlake/primitive-chapel')
+  churchPlots(s,'standlake/')
 }

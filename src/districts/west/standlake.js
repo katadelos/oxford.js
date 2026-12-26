@@ -1,13 +1,21 @@
-import {run,face,stack,opening,door,arch,pi,sides,iron} from '../../architecture/range.js'
-import {house,outbuilding,shell,belt,boundary,stone,buff,brick,tile} from '../east/oldHeadingtonFabric.js'
+import {run,face,stack,arch,passage,pi,sides,iron} from '../../architecture/range.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {belt} from '../east/oldHeadingtonFabric.js'
 import {path,parcel,lawn,clay} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
-import {hedge} from '../north/duckWest.js'
+import {range,light,rubble,dress,stoneSlates,shed,carts,boards} from './standlakeFabric.js'
+import {boundary,gate} from './standlakeWalls.js'
+import {rackEnd} from './standlakeRack.js'
 import {churchEnd} from './standlakeChurch.js'
 import {standlakeHigh} from './standlakeHigh.js'
 import {standlakeMills} from './standlakeWater.js'
 import {brighthampton} from './standlakeFarms.js'
-export {standlakeDeck} from './standlakeWater.js'
+import {standlakeDeck as bridgeDeck} from './standlakeWater.js'
+import {standlakeLanes,rackDeck} from './standlakeLanes.js'
+import {standlakeFields} from './standlakeFields.js'
+
+export function standlakeDeck(a,b){
+  return bridgeDeck(a,b)??rackDeck(a,b)
+}
 
 export const standlakeViews=[
   ['Standlake',-11243,3339,49,5],
@@ -25,88 +33,114 @@ export const standlakeViews=[
   ['Standlake from above',-11650,3840,39,-34,364]
 ]
 
-// Gaunt House. NHLE 1048951, SP 40729 03234. Stone slated hips
-// over an earlier H-plan. Original opening positions reconstructed
-// in the altered right bay. The OS identifies a dry moat.
+// Taunt, HT08026 / POX0118580, 1901. Pediment and rampant beast.
+// The silhouette is clear, the heraldic detail isn't. Keep the arched
+// opening free between the garden wall and the bridge into the court.
+function gauntGate(){
+  const g=run(-10251.78,3282.31,-10247.76,3279.31)
+  passage(g,.78,3.28,1.21,1.99,.63,dress.tint)
+  g.gable(0,3.28,-.39,.78,1.09,g.w,dress,pi/2)
+  g.box(0,3.29,-.38,g.w+.32,.149,1,dress)
+  for(const k of sides){
+    g.beam(k*(g.w/2+.14),3.28,.052,0,4.44,.052,.159,dress)
+    g.box(k*1.48,1.35,.114,.238,2.77,.25,dress)
+    g.box(k*1.48,2.74,.114,.36,.156,.324,dress)
+  }
+  g.box(0,4.41,-.33,.69,.193,.72,dress)
+  const buff='#b9a986'
+  g.ball(.015,4.94,-.31,.197,.348,.169,buff)
+  g.ball(-.058,5.254,-.31,.216,.217,.171,buff)
+  g.ball(-.241,5.217,-.31,.102,.091,.091,buff)
+  for(const k of sides){
+    const z=-.31+k*.077
+    g.beam(.042,4.56,z,.141,4.88,z,.124,buff)
+    g.beam(-.012,4.97,z,-.356,5.059+k*.127,z,.081,buff)
+  }
+  g.beam(.157,4.857,-.31,.366,5.076,-.31,.064,buff)
+  g.beam(.366,5.076,-.31,.308,5.336,-.31,.056,buff)
+  g.box(0,.006,1.85,2.76,.184,4.41,dress)
+  boundary([[-10251.78,3282.31],[-10287,3309],[-10307,3283]],1.39)
+  boundary([[-10247.76,3279.31],[-10243,3276],[-10248,3270]],1.39)
+}
+
+// Gaunt House, NHLE 1048951, SP 40729 03234. Retain the hips
+// over the earlier H plan. POX0200394 shows paving, lapped door and
+// a single raking canopy, POX0200398 the gate towards the barns.
 function gaunt(s){
-  const f=run(-10276.8,3279.8,-10255.8,3264.1)
-  const rear=shell(f,7.62,5.88,2.79,stone,tile,true)
+  const f=range('standlake/gaunt',[-10276.8,3279.8,-10255.8,3264.1],7.62,5.88,2.79,rubble,stoneSlates,{
+    source:'NHLE 1048951, Taunt 1901 POX0200394, plot 148',gables:[],
+    outline:[[-13.11,0],[13.11,0],[13.11,-14.4],[6.49,-14.4],[6.49,-7.62],[-6.49,-7.62],[-6.49,-14.4],[-13.11,-14.4]],
+    roof:(s,{width,depth,eaves,rise,colour})=>roofPlanes(s,{wings:[
+      {width:width+.71,depth:depth+.3,z:-depth/2,y:eaves,rise,hip:3.74},
+      ...sides.map(k=>({width:11.05,depth:7.13,z:-9.04,x:9.8*k,y:5.81,rise:2.46,yaw:pi/2,hip:[0,3.1]}))
+    ],colour,thickness:.134})})
   for(let i=-2;i<=2;i++){
     const x=i*5.17
-    opening(f,x,4.39,2.06,1.46,3)
+    light(f.front,'upper-'+i,x,4.39,2.06,1.46,3,'square',dress)
     if(i===1){
-      door(f,x,1.43,2.38)
+      f.front.door({id:'hall',x,width:1.43,height:2.38,kind:'boarded',paint:'#493825'})
       arch(f,x,1.91,.87,.62)
-      for(const y of [.47,1.98])f.box(x,y,.18,1.17,.082,.07,iron)
-    }else opening(f,x,1.64,2.14,1.93,3,2)
-    if(Math.abs(i)<2)opening(rear,-x,4.39,1.53,1.31,2)
+      for(const y of [.47,1.98])f.box(x,y,.052,1.17,.082,.078,iron)
+      f.box(x,2.93,.84,4.29,.144,2.03,stoneSlates,0,0,.39)
+      for(const k of sides)f.box(x+k*1.82,1.25,1.71,.148,2.69,.149,boards)
+    }else light(f.front,'hall-'+i,x,1.64,2.14,1.93,3,'square',dress)
+    if(Math.abs(i)<2)light(f.rear,'room-'+i,-x,4.39,1.53,1.31,2)
   }
   for(const k of sides){
-    const wing=face(f,k*9.8+3.16,-10.97,pi/2)
-    wing.w=6.86
-    shell(wing,6.32,5.81,2.46,stone,tile,true)
-    const side=face(f,k*12.96,-7.12,k*pi/2)
+    const wing=face(f,k*9.8,-14.4,pi)
+    wing.box(0,2.21,-3.43,6.62,7.19,6.86,rubble)
+    wing.obstacle(0,-3.43,6.62,6.86)
+    wing.footprint(0,-3.43,6.62,6.86)
+    const side=f.model.elevation(k<0?'west':'east',face(f,k*(f.w/2+.16),-7.2,k*pi/2),
+      {width:14.4,base:-1.42,skin:true})
+    const end=f.model.elevation('court-'+k,face(wing,0,.16),{width:6.62,base:-1.42,skin:true})
+    for(const x of [-1.57,1.57])for(const y of [1.47,4.32])light(end,'rear-'+x+'-'+y,x,y,1.47,1.61,2,'square',dress)
     for(const x of [-4.64,0,4.64]){
-      opening(side,x,1.49,1.75,1.77,3)
-      opening(side,x,4.32,1.63,1.43,3)
+      light(side,'ground-'+x,x,1.49,1.75,1.77,3,'square',dress)
+      light(side,'upper-'+x,x,4.32,1.63,1.43,3,'square',dress)
     }
-    stack(wing,0,8.12,-3.08,2,stone)
+    stack(wing,0,8.12,-3.08,2,rubble)
   }
-  stack(f,-6.21,8.25,-3.81,3,stone)
-  f.box(3.74,3.49,-7.86,1.82,8.11,1.37,stone)
+  stack(f,-6.21,8.25,-3.81,3,rubble)
+  f.box(3.74,3.49,-7.86,1.82,8.11,1.37,rubble)
   f.obstacle(3.74,-7.86,1.82,1.37)
-  stack(f,3.74,7.49,-7.86,3,buff)
-  f.cyl(0,9.07,-3.8,.16,.31,.96,buff,8)
-  f.ball(0,9.66,-3.8,.19,.22,.21,buff)
-  outbuilding(-10253,3244,-10224,3222,6.64,4.06)
-  outbuilding(-10229,3213,-10262,3185,5.23,3.87)
-  outbuilding(-10267,3207,-10261,3196,4.28)
-  outbuilding(-10217,3251,-10234,3232,4.39)
-  outbuilding(-10231,3269,-10215,3258,4.66)
-  outbuilding(-10229,3292,-10236,3303,6.45)
+  stack(f,3.74,7.49,-7.86,3,dress)
+  f.cyl(0,9.07,-3.8,.16,.31,.96,dress,8)
+  f.ball(0,9.66,-3.8,.19,.22,.21,dress)
+  const barn=range('standlake/gaunt-barn',[-10253,3244,-10224,3222],6.64,4.06,3.01,rubble,stoneSlates)
+  barn.front.door({id:'barn',x:-.51,width:3.27,height:3.61,paired:true,kind:'boarded',paint:boards})
+  barn.ends[-1].door({id:'fold',x:.27,width:1.74,height:2.51,paint:boards,kind:'boarded'})
+  barn.ends[-1].door({id:'loft',x:0,width:1.2,height:1.65,sill:3.05,paint:boards,kind:'boarded'})
+  for(const x of [-12,-6.1,5.95,12])light(barn.front,'vent-'+x,x,2.43,1.18,1.04,3,'fixed')
+  carts('standlake/gaunt-lodge',[-10229,3213,-10262,3185],5.23,3.87)
+  shed('standlake/gaunt-byre',[-10267,3207,-10261,3196],4.28)
+  shed('standlake/gaunt-dove',[-10217,3251,-10234,3232],4.39)
+  shed('standlake/gaunt-fold',[-10231,3269,-10215,3258],4.66)
+  shed('standlake/gaunt-lane',[-10229,3292,-10236,3303],6.45)
   parcel([[-10321,3259],[-10285,3229],[-10251,3268],[-10287,3296]],lawn)
-  path([[-10245,3284],[-10251,3278],f.point(5.17,0)],2.6)
+  parcel([[-10250,3213],[-10238,3229],[-10263,3249],[-10275,3232]],clay)
+  gauntGate()
+  path([[-10245,3284],[-10249.77,3280.81],[-10254,3275],f.point(5.17,0)],2.41)
   path([[-10289,3307],[-10368,3197],[-10355,3185],[-10307,3243],[-10274,3219]],4.62,clay)
-  boundary([[-10296,3216],[-10246,3273],[-10242,3276]],1.41)
+  // POX0200399 shows water despite the later dry moat. A wet bed
+  // along its recorded outline, no inferred hydraulic link to the river.
+  const moat=[[-10308,3243],[-10287,3227],[-10252,3267],[-10250,3275]]
+  for(const [width,colour,height] of [[6.2,'#647345',.41],[3.8,'#5c6957',.08]])
+    path(moat,width,{colour,height,priority:7})
+  boundary([[-10296,3216],[-10271,3244],[-10264,3251]],1.41)
+  gate([-10244,3273],[-10240,3270],-1,true)
+  path([[-10242,3278],[-10242,3271],[-10252,3255],[-10237,3241]],3.12,clay)
   belt(s,[[-10290,3287],[-10348,3214],[-10361,3198]],13.2,13.5)
   belt(s,[[-10238,3179],[-10188,3153],[-10176,3154]],11.2,15)
 }
 
-// Narrow groups along the upper bank above Rack End. Long gaps
-// between yards on parcels 142, 143 and 144 are intentional.
-function rackEnd(s){
-  house(-11099,3181,-11088,3163,4.98,4.1,2.81,stone,2,'thatch')
-  house(-11094,3185,-11086,3173,4.66,4.26,2.23)
-  outbuilding(-11076,3177,-11063,3156,4.68)
-  house(-11072,3199,-11064,3190,5.51,4.77,2.52)
-  house(-11030,3227,-11024,3218,4.67,3.79,2.48,stone,1,'thatch')
-  outbuilding(-10914,3290,-10894,3263,4.64)
-  house(-10899,3295,-10872,3308,5.67,4.52,2.29,stone,4)
-  outbuilding(-10888,3291,-10884,3284,4.51)
-  house(-10861,3314,-10848,3322,5.26,3.94,2.61,stone,2,'thatch')
-  house(-10824,3330,-10803,3342,5.12,4.85,2.61,buff,3)
-  house(-10792,3352,-10773,3360,5.16,4.72,2.44,stone,2)
-  outbuilding(-10773,3351,-10768,3337,3.89)
-  outbuilding(-10766,3361,-10760,3348,4.05)
-  outbuilding(-10787,3409,-10805,3401,4.22)
-  house(-10746,3396,-10756,3391,4.91,3.92,2.62,stone,1,'thatch')
-  house(-10719,3407,-10738,3397,5.08,4.61,2.37,brick,3)
-  boundary([[-10802,3349],[-10828,3335]],1.14)
-  hedge([[-11053,3211],[-10936,3275],[-10920,3285]])
-  hedge([[-10810,3370],[-10834,3422],[-10754,3451]])
-  hedge([[-10905,3314],[-10941,3363],[-10862,3402],[-10828,3354]])
-  belt(s,[[-10814,3312],[-10748,3305],[-10690,3338]],9.8,16)
-  belt(s,[[-11129,3133],[-11083,3137],[-11055,3116]],9.29,13)
-  tree(s,-11022,3207,9.8)
-  tree(s,-10749,3365,11.3)
-  tree(s,-10701,3392,9.2)
-}
-
 export function standlake(s){
+  standlakeFields(s)
+  standlakeLanes()
   churchEnd(s)
   standlakeHigh(s)
   standlakeMills(s)
   gaunt(s)
   rackEnd(s)
-  brighthampton(s)
+  brighthampton(s,'standlake/golden-balls')
 }
