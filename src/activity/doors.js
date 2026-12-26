@@ -35,58 +35,64 @@ export function doorLayout(group){
 // Update only that instance when a visitor opens the door. Fixed leaves
 // in shallow structures use exactly the same geometry in the workshop.
 export function buildingDoors(s){
-  const groups=new Map(),shapes=new Map(),material=leafMaterial()
+  const groups=new Map(),styles=new Map(),material=leafMaterial()
   const matrix=new T.Matrix4(),colour=new T.Color(),result=[]
+  let last
   for(const {parent,door} of entries){
-    parent.updateWorldMatrix(true,false)
+    if(parent!==last){
+      parent.updateWorldMatrix(true,false)
+      last=parent
+    }
     const origin=new T.Vector3(door.x,door.y-door.h/2,door.z).applyMatrix4(parent.matrixWorld)
     const normal=new T.Vector3(door.s,0,door.c).transformDirection(parent.matrixWorld)
     const {kind}=door.color
-    // Visibility is decided per street, then all visible streets share a
-    // draw per leaf type. Keep the near detail local even on dense rows.
-    const key=kind+(door.color.walkThrough==='right'?'/right':'')+'/'+Math.floor(origin.x/32)+'/'+Math.floor(origin.z/32)
-    if(!groups.has(key))groups.set(key,[])
-    groups.get(key).push({origin,normal,door})
+    const right=door.color.walkThrough==='right',shape=right?kind+'/right':kind
+    if(!styles.has(shape))styles.set(shape,{kind,right,count:0})
+    const style=styles.get(shape)
+    style.count++
+    const key=shape+'/'+Math.floor(origin.x/32)+'/'+Math.floor(origin.z/32)
+    if(!groups.has(key))groups.set(key,{style,doors:[]})
+    groups.get(key).doors.push({origin,normal,door})
   }
   entries.length=0
-  for(const group of groups.values()){
-    const {kind}=group[0].door.color
-    const right=group[0].door.color.walkThrough==='right',shape=right?kind+'/right':kind
-    if(!shapes.has(shape))shapes.set(shape,doorLeaf(kind,right))
-    const leaves=new T.InstancedMesh(shapes.get(shape),material,group.length)
+  // A street keeps its own visibility bounds and detail band, but all
+  // streets of a style share one backing store. Only visible rows need
+  // slots in the renderer's near and distant instance buffers.
+  for(const style of styles.values()){
+    const {kind,right,count}=style
+    const leaves=style.leaves=new T.InstancedMesh(doorLeaf(kind,right),material,count)
+    leaves.geometry.computeBoundingSphere()
+    leaves.doorRows=[]
     leaves.instanceMatrix.setUsage(T.DynamicDrawUsage)
     leaves.userData.level=true
-    leaves.userData.levels=[{range:380,count:group.length}]
+    leaves.userData.levels=[{range:380,count}]
     leaves.receiveShadow=true
-    // A stationary camera reuses its previous visibility selection. Write
-    // an opening door through to that selection without rebuilding the row.
-    let visible,offset
-    leaves.bindInstances=(target,first)=>{visible=target;offset=first}
-    function move(i,pose){
-      leaves.setMatrixAt(i,pose)
-      leaves.instanceMatrix.needsUpdate=true
-      if(!visible)return
-      visible.setMatrixAt(offset+i,pose)
-      visible.instanceMatrix.addUpdateRange((offset+i)*16,16)
-      visible.instanceMatrix.needsUpdate=true
-    }
+    style.next=0
+    s.add(leaves)
+  }
+  const leaf=new T.Sphere()
+  for(const {style,doors} of groups.values()){
+    const {leaves,next:first}=style
+    const end=style.next=first+doors.length
+    const row={first,end,sphere:new T.Sphere(),target:null}
     let low=Infinity,high=-Infinity,radius=0,reach=0
-    group.forEach(({origin,normal,door},i)=>{
+    for(let i=first;i<end;i++){
+      const {origin,normal,door}=doors[i-first]
       low=Math.min(low,origin.y)
       high=Math.max(high,origin.y+door.h)
       radius=Math.max(radius,.5*Math.hypot(door.w,door.h,.2))
       reach=Math.max(reach,door.w)
       leaves.setColorAt(i,colour.set(door.color.door))
-      result.push(hinge(move,i,origin,normal,door))
-    })
-    leaves.userData.vertical=[low,high]
-    leaves.userData.featureRadius=radius
-    leaves.computeBoundingSphere()
-    leaves.boundingSphere.radius+=reach
-    s.add(leaves)
+      result.push(hinge(leaves,row,i,origin,normal,door))
+      leaves.getMatrixAt(i,matrix)
+      row.sphere.union(leaf.copy(leaves.geometry.boundingSphere).applyMatrix4(matrix))
+    }
+    row.sphere.radius+=reach
+    row.low=low;row.high=high;row.radius=radius
+    leaves.doorRows.push(row)
   }
   return result
-  function hinge(move,i,origin,normal,{w,h,color}){
+  function hinge(leaves,row,i,origin,normal,{w,h,color}){
     const angle=Math.atan2(normal.x,normal.z)
     const hand=color.walkThrough==='right'?-1:1,width=w-.012
     const X=origin.x-normal.z*hand*width/2,Z=origin.z+normal.x*hand*width/2
@@ -96,7 +102,15 @@ export function buildingDoors(s){
       const yaw=angle+hand*t*Math.PI/2,c=Math.cos(yaw),sn=Math.sin(yaw)
       const offset=hand<0?width:0
       matrix.set(c*width,0,sn,X-c*offset, 0,h-.009,0,origin.y+.005, -sn*width,0,c,Z+sn*offset, 0,0,0,1)
-      move(i,matrix)
+      leaves.setMatrixAt(i,matrix)
+      // A stationary camera reuses the last selection. Update the
+      // visible copy directly until the next street selection.
+      if(row.target){
+        const at=row.offset+i-row.first
+        row.target.setMatrixAt(at,matrix)
+        row.target.instanceMatrix.addUpdateRange(at*16,16)
+        row.target.instanceMatrix.needsUpdate=true
+      }
       previous=t
     }
     open(0)

@@ -270,9 +270,12 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     return true
   }
   const roads=cabRoads()
+  // Share exact wide-road clearance samples across through services
+  // and local rounds. Never grow the survey during a later diversion.
+  const survey={rows:new Map(),record:true}
   function service(line,count,speed,name,carrierStart){
     const carrier=carrierStart!==undefined
-    const build=carrier?()=>line:round(centreline(line),drivable)
+    const build=carrier?()=>line:round(centreline(line),drivable,survey)
     for(let i=0;i<count;i++){
       const route=build(carts.length)
       const kind=carrier||i%4===0?null:types[(i-1)%types.length]
@@ -306,9 +309,6 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     service([...aldatesLine.slice(11,-1),...abingdonRoads[0][0].slice(0,-1),
       ...abingdonRoads[1][0]],20,2.5,'Folly Bridge to New Hinksey')
     if(!localWindrush)railwayTraffic()
-    // Index only the initial rounds, so later turns and diversions
-    // cannot grow the retained street survey over a long session.
-    const survey={rows:new Map(),record:true}
     neighbourhoods(roads.edges,drivable,(line,next,place)=>{
       const id=carts.length,kind=id%3?types[id%4%3]:null
       const speed=kind?2.3+place*.65:1.95

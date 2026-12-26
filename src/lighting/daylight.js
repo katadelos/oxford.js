@@ -837,7 +837,7 @@ export function daylight(scene,air,renderer,staged,initial){
   })
   if(initial?.programs)for(const sample of initial.programs)shade(sample)
   const shadows=lampShadows(scene,air,lights.lamps,renderer,lights.prismatic)
-  const surfaces=mobile&&renderer.extensions.has('EXT_color_buffer_float')
+  const surfaces=mobile&&!nativeBuildings&&renderer.extensions.has('EXT_color_buffer_float')
     ?surfacePass(renderer,scene,air,{surface,relief,finish,terrainShader,atlas}):null
   function* extend(group,lighting){
     // The same district list feeds fixture discovery, shading, shader

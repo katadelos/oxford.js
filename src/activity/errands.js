@@ -12,7 +12,8 @@ export function errands([vertices,edges],doors,paved,clear,air){
   for(let i=0;i<vertices.length;i+=6){
     const x=vertices[i],z=vertices[i+1]
     const q={id:i/6,x,z,width:vertices[i+2],kind:uses[vertices[i+3]],groups:vertices[i+4],
-      demand:vertices[i+5],edges:[],doors:[],generation:0,expected:0,calls:0}
+      demand:vertices[i+5],edges:[],doors:[],generation:0,expected:0,calls:0,
+      cost:0,length:0,from:null,arrival:null}
     nodes.push(q)
     nearby.add(q,x-6,z-6,x+6,z+6)
   }
@@ -57,17 +58,24 @@ export function errands([vertices,edges],doors,paved,clear,air){
     const wet=air.wetness.value||air.snow.value
     const range=goal?400:75+roll(seed,start.id)*155
     let best=-Infinity,last,door
-    queue.length=0
+    let count=1
     start.cost=start.length=0;start.from=null;start.generation=generation
-    queue.push(start)
-    while(queue.length){
-      let j=0
-      for(let i=1;i<queue.length;i++)if(queue[i].cost<queue[j].cost)j=i
+    queue[0]=start
+    while(count){
+      let j=0,least=queue[0].cost
+      for(let i=1;i<count;i++){
+        const cost=queue[i].cost
+        if(cost<least){least=cost;j=i}
+      }
       const q=queue[j]
-      queue[j]=queue.at(-1);queue.pop()
+      queue[j]=queue[--count]
       if(q===goal){last=q;break}
       if(!goal&&q.length>.8&&q.kind&&q.width>0){
-        const target=q.doors.find(d=>use(d)===intent)??q.doors[0]
+        let target=q.doors[0]
+        if(q.doors.length>1)for(let k=0;k<q.doors.length;k++){
+          const d=q.doors[k]
+          if(use(d)===intent){target=d;break}
+        }
         const purpose=target?use(target):q.kind
         const match=purpose===intent||intent==='lecture'&&q.kind==='college'||
           intent==='meal'&&purpose==='shopping'||intent==='errand'&&purpose==='service'
@@ -76,19 +84,23 @@ export function errands([vertices,edges],doors,paved,clear,air){
           (match?66:target?28:0)+roll(q.id,seed)*35-(q.width<.4?24:0)-.45*(q.cost-q.length)-18*q.calls
         if(score>best){best=score;last=q;door=target}
       }
-      for(const edge of q.edges){
+      for(let k=0;k<q.edges.length;k++){
+        const edge=q.edges[k]
         // Estimate demand at departure only. Once under way, nobody
         // abandons a street because another party chose it too.
-        const t=edge.to
+        // Every penalty is nonnegative. Skip a beaten approach before
+        // pricing crowding, opposing traffic and the weather.
+        const t=edge.to,base=least+edge.cost,seen=t.generation===generation
+        if(base>range+26||seen&&t.cost<=base)continue
         const busy=goal?0:Math.max(0,(t.expected+size)/(1+2*t.width)-1)
         // In a one-person entrance, meeting a party coming out can mean
         // waiting for the whole file. Prefer a wider approach when one
         // exists, while still allowing a visit to the yard itself.
         const wait=edge.coming&&!goal?Math.min(22,edge.coming.booked*5+(size-1)*3):0
-        const cost=q.cost+edge.cost+edge.d*Math.min(.68,.072*busy)+wait+(wet?.48*edge.exposed:0)+
+        const cost=base+edge.d*Math.min(.68,.072*busy)+wait+(wet?.48*edge.exposed:0)+
           (q===start&&t===previous&&q.edges.length>1?40:0)
-        if(cost>range+26||t.generation===generation&&t.cost<=cost)continue
-        if(t.generation!==generation)queue.push(t)
+        if(cost>range+26||seen&&t.cost<=cost)continue
+        if(!seen)queue[count++]=t
         t.cost=cost;t.from=q;t.arrival=edge;t.length=q.length+edge.d;t.generation=generation
       }
     }

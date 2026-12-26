@@ -226,6 +226,7 @@ function partition(root){
       if(!shape.boundingSphere)shape.computeBoundingSphere()
       bounds.union(part.copy(shape.boundingSphere).applyMatrix4(mesh.matrixWorld))
       if(mesh.isInstancedMesh)cost+=mesh.count*(mobile?51:76)
+      else if(mobile&&o.isMesh&&!o.userData.relief)cost+=mesh.geometry.attributes.position.count*36
     })
     const {x,z}=bounds.center
     if(!Number.isFinite(x+z+bounds.radius))throw Error('Invalid district bounds at '+x+', '+z)
@@ -236,7 +237,12 @@ function partition(root){
     // the same vertex format as the carvings. Keep all its long-range
     // bands together spatially, including repeated turrets and supports.
     const {relief,maxRange}=o.userData
-    if(relief&&!local&&!paint?.map&&maxRange>=800){
+    // Free-standing masonry (including the three bands of the Radcliffe
+    // Camera) has no detail cutoff. Keep it with its roof cell even when
+    // the eye is above the street-detail ring.
+    const solid=mobile&&o.isMesh&&!o.isInstancedMesh&&o.userData.level&&o.castShadow&&
+      !o.userData.specimenPart&&!maxRange&&bounds.radius>=8
+    if(!local&&!paint?.map&&(relief&&maxRange>=800||solid)){
       const cell=Math.round(x/64)+1024*Math.round(z/64)
       let packet=structure.get(cell)
       if(!packet)structure.set(cell,packet=[])
@@ -293,11 +299,14 @@ console.log('Shared relief',reuse.reused,'shapes,',reuse.vertices,'vertices')
 partition(local)
 partition(group)
 async function layout(){
-  const input=new Float64Array(families.reduce((n,f)=>n+2+4*f.items.length,0))
+  const input=new Float64Array(families.reduce((n,f)=>n+3+4*f.items.length,0))
   let i=0
-  for(const {items,limit} of families){
+  for(const {items,limit,kind} of families){
     input[i++]=items.length
     input[i++]=limit
+    // A sparse band of carvings can span kilometres despite fitting
+    // under the byte limit. Keep single textures and roof cells intact.
+    input[i++]=mobile&&kind==='ornament'?224:Infinity
     for(const {x,z,r,cost} of items){
       input[i++]=x;input[i++]=z;input[i++]=r;input[i++]=cost
     }
@@ -649,7 +658,7 @@ for(let first=0;first<tiles.length;first+=24){
       await write(first+i,info)
     }
     population+=info.instances
-    const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange)):kind==='fine'?90:undefined
+    const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange??800)):kind==='fine'?90:undefined
     manifest.push({bounds,western:root===local,kind,reach,bytes:info.bytes,nodes:info.nodes,libraries:tile.libraries})
   }
 }

@@ -25,6 +25,7 @@ export function centreline(line){
 // the round and the inside of tight turns close to the centre.
 function corridor(line,clear,survey){
   const normals=mitres(line),sections=[]
+  const narrow=[[],[]]
   let distance=0
   for(let i=1;i<line.length;i++){
     const [a,b,w]=line[i-1],[x,z,width]=line[i]
@@ -45,12 +46,13 @@ function corridor(line,clear,survey){
       // the route-specific steering limits replace either side below.
       const row=r>6&&survey?.rows.get(X)
       const reuse=row&&row.z===Z&&row.u===u&&row.v===v&&row.r===r
-      const spaces=reuse?row.spaces.slice():[[],[]]
+      const spaces=r<=6?narrow:reuse?row.spaces.slice():[[],[]]
       if(!reuse&&r>6){
+        const centre=clear(X,Z)
         for(const k of [-1,1]){
           const gaps=spaces[k===1?0:1]
-          let start=inner
-          for(let d=0;d<=outer+1.3;d+=.5){
+          let start=centre?inner:1.5
+          for(let d=.5;d<=outer+1.3;d+=.5){
             if(clear(X+k*u*d,Z+k*v*d))continue
             if(d-1.5>=start)gaps.push([start,d-1.5])
             start=d+1.5
@@ -83,7 +85,7 @@ function corridor(line,clear,survey){
   return sections
 }
 
-function side(sections,k,seed,origin,destination){
+function side(sections,k,seed,points,origin,destination){
   const last=sections.at(-1).at
   function approach(p,{x,z,u,v}){
     return p?k*((p.x-x)*u+(p.z-z)*v):1.85
@@ -92,9 +94,10 @@ function side(sections,k,seed,origin,destination){
   const preference=fraction(seed*.61803399+k*.21)
   // Drivers choose a side of each obstruction and start easing over
   // before a narrowing. A faster cab can still pass on the open side.
-  const offsets=[],low=[],high=[]
+  const n=sections.length,offsets=new Float64Array(n),low=new Float64Array(n),high=new Float64Array(n)
   let shift=start,previous=0
-  for(const {at,inner,outer,spaces} of sections){
+  for(let i=0;i<n;i++){
+    const {at,inner,outer,spaces}=sections[i]
     const spread=min(.96,max(.035,preference+.13*Math.sin(at/45+seed)))
     const target=inner+spread*(outer-inner)
     const depart=.26*at,arrive=.26*(last-at)
@@ -106,8 +109,8 @@ function side(sections,k,seed,origin,destination){
       const q=max(lo,min(hi,aim)),cost=Math.abs(q-aim)+10*max(0,Math.abs(q-shift)-reach)
       if(cost<best){best=cost;d=q;left=lo;right=hi}
     }
-    offsets.push(shift=d)
-    low.push(left);high.push(right)
+    offsets[i]=shift=d
+    low[i]=left;high[i]=right
   }
   // Propagate a pinch in both directions, limiting the steering angle.
   for(const step of [1,-1]){
@@ -123,16 +126,23 @@ function side(sections,k,seed,origin,destination){
     const d=(offsets[i-1]+2*offsets[i]+offsets[i+1])/4
     offsets[i]=max(low[i],min(high[i],d))
   }
-  return sections.map(({x,z,u,v},i)=>[x+k*offsets[i]*u,z+k*offsets[i]*v])
+  for(let i=0;i<n;i++){
+    const {x,z,u,v}=sections[i],p=points[i]??=[]
+    p[0]=x+k*offsets[i]*u
+    p[1]=z+k*offsets[i]*v
+  }
+  return points
 }
 
 export function drivingLine(line,clear,origin,destination,seed){
-  return side(corridor(line,clear),-1,seed,origin,destination)
+  return side(corridor(line,clear),-1,seed,[],origin,destination)
 }
 
 export function round(line,clear,survey){
-  const sections=corridor(line,clear,survey)
-  return seed=>path(circuit(side(sections,-1,seed),side(sections,1,seed).reverse()))
+  // Once path has packed the steering samples, use the same point pairs
+  // for the next driver on this service.
+  const sections=corridor(line,clear,survey),out=[],back=[]
+  return seed=>path(circuit(side(sections,-1,seed,out),side(sections,1,seed,back).reverse()))
 }
 
 // Start district traffic along the connected cab graph, weighted by

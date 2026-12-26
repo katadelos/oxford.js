@@ -162,6 +162,21 @@ function background(bucket){
       }else self.postMessage({ticket,page:{bytes,record}},[bytes])
     }
   }
+  // A brief loss of connectivity should not strand a walk. Retry once
+  // before publishing any pages, never replay an already consumed stream.
+  async function download(url){
+    for(let attempt=0;;attempt++){
+      try{
+        const response=await fetch(url)
+        if(response.ok)return response
+        throw Object.assign(new Error('Request failed: '+url),{status:response.status})
+      }catch(error){
+        const status=error.status
+        if(attempt||status&&status!==408&&status!==429&&status<500)throw error
+        await new Promise(resolve=>setTimeout(resolve,250))
+      }
+    }
+  }
   async function run({op,url,id,bytes,ticket}){
     if(op==='pack'){
       const blob=new Blob([bytes])
@@ -170,8 +185,7 @@ function background(bucket){
       return
     }
     if(op==='unpack')return read(archives.get(id).stream())
-    const response=bytes?new Response(bytes):await fetch(url)
-    if(!response.ok)throw Object.assign(new Error('Request failed: '+url),{status:response.status})
+    const response=bytes?new Response(bytes):await download(url)
     if(op==='city')return city(response,ticket)
     const buffer=await read(response.body)
     if(op==='survey'){
@@ -214,7 +228,7 @@ worker.onmessage=({data})=>{
     return onPage(page)
   }
   requests.delete(data.ticket)
-  if(data.error)reject(Object.assign(new Error(data.error),{status:data.status}))
+  if(data.error)reject(Object.assign(new Error(data.error),{status:data.status,archive:true}))
   else resolve(data.bytes)
 }
 worker.onerror=event=>{

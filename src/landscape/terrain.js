@@ -2,6 +2,7 @@ import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
 import {valleyBed} from '../water/valley.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {terrainTiles,tileSize,tiledSamples} from './terrainTiles.js'
+import {streamCover} from './cover.js'
 import {gradeRow,reliefHeight} from './grade.js'
 import {grid,world} from '../survey/southRoads.js'
 import {stream} from '../core/stream.js'
@@ -71,9 +72,11 @@ function sampleHeight(i,j){
   return k<0?valleyHeight(west+i*step,north+j*step):at(k)
 }
 export function reserveTerrain(x,z){
+  streamCover(x,z,true)
   return cache?.reserve(x,z)
 }
 export function streamTerrain(x,z,target){
+  streamCover(x,z)
   cache?.update(x,z,target)
 }
 

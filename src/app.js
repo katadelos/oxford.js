@@ -72,7 +72,6 @@ const buffer=gpu?new OffscreenCanvas(1,1):canvas.transferControlToOffscreen()
 const renderer=new T.WebGLRenderer({canvas:buffer})
 // The native city presents directly. Allocate the separate GL drawing
 // buffer only while a map or interior is actually rendered through GL.
-const viewport=gpu?.city?.size??buffer
 let nativeRatio=1
 function nativeSize(width,height,ratio){
   nativeRatio=ratio
@@ -143,11 +142,23 @@ function loading(percent,message){
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
 await loading(15,'Preparing '+start[0]+'…')
-let plots,lighting
+let plots,lighting,streetSolids,population
+function populate(){
+  const {footways,pavement,kerb,index}=plots
+  index.blocks=s.blocks
+  const {elevation,streetClear}=walkingGround(s,plots,clearSites)
+  const free=(x,z)=>train.clear(x,z)&&streetClear(x,z)
+  const people=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,index,localWindrush)
+  delete s.blocks.fittings
+  population={elevation,free,...people}
+}
 if(import.meta.prebuilt){
   plots=plotIndex()
-  ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer,fraction=>{progress.value=15+38*fraction}),
-    !import.meta.webgpu&&installTransport(air.uniforms)])
+  ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer,fraction=>{progress.value=15+50*fraction},()=>{
+    paving(s)
+    populate()
+  }),
+    !import.meta.webgpu&&installTransport(air.uniforms),gpu?.prepareCity()])
 }else{
   gradeMarket()
   gradeBridge()
@@ -167,24 +178,20 @@ if(import.meta.prebuilt){
   }
   await build(s.finishSteps())
   if(!localWindrush)await build(southSteps(scene))
-}
-await loading(55,'Laying out streets and terrain…')
-paving(s)
-if(!import.meta.prebuilt){
+  await loading(55,'Laying out streets and terrain…')
+  paving(s)
   traceBuildings(scene,s.footprints)
   s.blocks.fittings=streetFittings(scene)
   plots=await build(plotscapeSteps(scene,localWindrush,undefined,s.blocks))
+  // Record static geometry before moving actors enter the scene.
+  streetSolids=review?.solids(scene)
+  await loading(70,'Adding people, fields and lighting…')
+  populate()
 }
-const {inPlot,pavement,footways,kerb}=plots
-plots.index.blocks=s.blocks
-const {elevation,streetClear}=walkingGround(s,plots,clearSites)
-// Record static geometry before lighting replaces window batches and before
-// moving actors enter the scene.
-let streetSolids=review?.solids(scene)
-await loading(70,'Adding people, fields and lighting…')
-const {simulate,animate,observe,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,plots.index,localWindrush)
-delete s.blocks.fittings
-function free(x,z){return train.clear(x,z)&&streetClear(x,z)}
+const viewport=gpu?.city?.size??buffer
+if(import.meta.prebuilt)await loading(70,'Adding fields and lighting…')
+const {inPlot,pavement,footways}=plots
+const {elevation,free,simulate,animate,observe,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=population
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
 const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
   &&s.free(x,z)&&!pavement(x,z))
@@ -961,7 +968,7 @@ function linkedView(){
   visit(linkedIndex(),!last)
 }
 linkedView()
-if(mobile)shadows.prepare(camera)
+if(mobile&&!gpu?.city)shadows.prepare(camera)
 if(review){
   await loading(95,'Checking pavements and pedestrian routes…')
   review.inspect(streetSolids,walkingRoutes(),places,elevation,(x,z,heading,focus,near)=>{
@@ -983,10 +990,10 @@ if(mobile&&indoorFloor!=null&&nearMill(pos.x,pos.z)){
   freight.update(0,camera.position)
 }
 if(surfaces&&display.range<=1)surfaces.prepareVehicles(camera)
-else{
+else if(!gpu?.city){
   // Vehicles arrive after the first compile. Submit their shaders even
   // if WebKit hasn't finished linking the street materials yet.
-  if(!gpu?.city)renderer.initTexture(aircraft.machine.card.material.map)
+  renderer.initTexture(aircraft.machine.card.material.map)
   const meshes=[]
   for(let i=vehicleStart;i<scene.children.length;i++)scene.children[i].traverse(mesh=>meshes.push(mesh))
   warmup=submitPrograms(meshes,warmup)

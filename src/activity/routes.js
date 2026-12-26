@@ -66,9 +66,12 @@ export function circuit(out,back){
   return [...out,...turn(out.at(-1),back[0]),...back,...turn(back.at(-1),out[0]),out[0]]
 }
 
+// The carriage rounds alone contain almost 200,000 segments. Keep the
+// original double precision without a separate object per steering sample.
+const stride=8,start=0,east=1,south=2,alongX=3,alongZ=4,yaw=5,span=6,point=7
 export function path(points){
-  let length=0
-  const segments=[]
+  let length=0,count=0
+  const data=new Float64Array((points.length-1)*stride)
   let [left,top]=points[0],right=left,bottom=top
   for(let i=1;i<points.length;i++){
     left=Math.min(left,points[i][0]);right=Math.max(right,points[i][0])
@@ -76,29 +79,34 @@ export function path(points){
     const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
     const l=Math.hypot(dx,dz)
     if(l<.01)continue
-    segments.push({x,z,start:length,length:l,dx:dx/l,dz:dz/l,heading:Math.atan2(dx,dz),index:i-1})
+    const k=count++*stride
+    data[k+start]=length
+    data[k+east]=x;data[k+south]=z
+    data[k+alongX]=dx/l;data[k+alongZ]=dz/l
+    data[k+yaw]=Math.atan2(dx,dz)
+    data[k+span]=l;data[k+point]=i-1
     length+=l
   }
   // Both axles and successive braking probes usually occupy one segment.
   // The cursor is only a hint. Test the half-open interval before reuse.
+  const segments=count*stride===data.length?data:data.subarray(0,count*stride)
   let cursor=0
   function at(d,out={}){
     // Booked cabs sample the whole journey at 1.5 m intervals. Find
     // the last start at or before d, including at an exact junction.
-    if(d<segments[cursor].start||cursor+1<segments.length&&d>=segments[cursor+1].start){
-      let lo=0,hi=segments.length
+    if(d<segments[cursor+start]||cursor+stride<segments.length&&d>=segments[cursor+stride+start]){
+      let lo=0,hi=count
       while(hi-lo>1){
         const mid=(lo+hi)>>>1
-        if(segments[mid].start<=d)lo=mid
+        if(segments[mid*stride+start]<=d)lo=mid
         else hi=mid
       }
-      cursor=lo
+      cursor=lo*stride
     }
-    const s=segments[cursor]
-    d-=s.start
-    out.x=s.x+d*s.dx
-    out.z=s.z+d*s.dz
-    out.heading=s.heading
+    d-=segments[cursor+start]
+    out.x=segments[cursor+east]+d*segments[cursor+alongX]
+    out.z=segments[cursor+south]+d*segments[cursor+alongZ]
+    out.heading=segments[cursor+yaw]
     return out
   }
   return {length,at,left,right,top,bottom,segments}
@@ -110,29 +118,30 @@ export function corridor(points,onFootway,origin,destination){
   const line=path(points),{segments}=line
   let cursor=0
   function locate(d){
-    if(d<segments[cursor].start)while(cursor&&d<segments[cursor].start)cursor--
-    else while(cursor+1<segments.length&&d>=segments[cursor+1].start)cursor++
+    if(d<segments[cursor+start])while(cursor&&d<segments[cursor+start])cursor-=stride
+    else while(cursor+stride<segments.length&&d>=segments[cursor+stride+start])cursor+=stride
     return cursor
   }
   function at(d,out={}){
     d=Math.max(0,Math.min(line.length,d))
-    const q=segments[locate(d)],along=d-q.start
-    const w=points[q.index][2]??1.6,v=points[q.index+1][2]??1.6
-    out.x=q.x+along*q.dx
-    out.z=q.z+along*q.dz
-    out.heading=q.heading
-    out.left=out.right=Math.max(0,(w+(v-w)*along/q.length)*.5-.14)
+    const k=locate(d),along=d-segments[k+start],i=segments[k+point]
+    const w=points[i][2]??1.6,v=points[i+1][2]??1.6
+    out.x=segments[k+east]+along*segments[k+alongX]
+    out.z=segments[k+south]+along*segments[k+alongZ]
+    out.heading=segments[k+yaw]
+    out.left=out.right=Math.max(0,(w+(v-w)*along/segments[k+span])*.5-.14)
     return out
   }
   function project(x,z,d){
     let best=Infinity,at=d
-    for(let k=locate(Math.max(0,d-.65));k<segments.length;k++){
-      const q=segments[k]
-      if(q.start>d+3.5)break
-      const dx=x-q.x,dz=z-q.z
-      const t=Math.max(0,Math.min(q.length,dx*q.dx+dz*q.dz))
-      const cost=(dx-q.dx*t)**2+(dz-q.dz*t)**2+.012*(q.start+t-d)**2
-      if(cost<best){at=q.start+t;best=cost}
+    for(let k=locate(Math.max(0,d-.65));k<segments.length;k+=stride){
+      const from=segments[k+start]
+      if(from>d+3.5)break
+      const dx=x-segments[k+east],dz=z-segments[k+south]
+      const u=segments[k+alongX],v=segments[k+alongZ]
+      const t=Math.max(0,Math.min(segments[k+span],dx*u+dz*v))
+      const cost=(dx-u*t)**2+(dz-v*t)**2+.012*(from+t-d)**2
+      if(cost<best){at=from+t;best=cost}
     }
     return Math.max(d,at)
   }

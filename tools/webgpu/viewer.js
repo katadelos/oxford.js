@@ -7,36 +7,41 @@ import {nativeCity} from './native.js'
 // Keep the photographic map, custom city materials and moving meshes in
 // the existing scene. Transfer the colour and 24-bit depth on the GPU.
 export async function createViewer(canvas){
-  const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'})
-  if(!adapter||adapter.info.isFallbackAdapter)throw Error('This preview needs hardware WebGPU over HTTPS or localhost.')
+  if(!navigator.gpu)throw Error(isSecureContext?'WebGPU is unavailable in this browser.':'WebGPU requires HTTPS or localhost.')
+  const adapter=await navigator.gpu.requestAdapter()
+  if(!adapter)throw Error('The browser could not provide a WebGPU adapter.')
   const packed='rg11b10ufloat-renderable'
   const requiredFeatures=nativeBuildings&&adapter.features.has(packed)?[packed]:[]
   const device=await adapter.requestDevice({requiredFeatures})
-  let disposed=false,failed=false,pending=0,drain=false
-  let lastProgress=0
+  let disposed=false,failed=null,pending=0,drain=false
   function stop(error){
     if(disposed||failed)return
-    failed=true
+    failed=error
+    const splash=document.getElementById('loading')
+    if(splash)return splash.failed(error)
     console.error('WebGPU stopped',error)
     const help=document.querySelector('small')
     help.textContent='Graphics stopped. Reload to try again.'
     help.classList.add('notice')
   }
-  document.addEventListener('visibilitychange',()=>{lastProgress=performance.now()})
   device.lost.then(stop)
   device.addEventListener('uncapturederror',event=>stop(event.error))
   const context=canvas.getContext('webgpu')
   const format=navigator.gpu.getPreferredCanvasFormat(),srgb=format+'-srgb'
   const usage=GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT
   context.configure({device,format,usage,viewFormats:[srgb],alphaMode:'opaque'})
-  const city=nativeBuildings
-    ?await nativeCity(canvas,device,context,srgb):null
-  const module=device.createShaderModule({code:shader+external})
-  function pipeline(entryPoint){
-    return device.createRenderPipelineAsync({layout:'auto',label:entryPoint,
-      vertex:{module,entryPoint:'screen'},fragment:{module,entryPoint,targets:[{format:srgb}]}})
+  // Compile the native renderer while the worker restores the survey.
+  // The GL colour/depth bridge is only used by the hybrid viewer.
+  const city=nativeBuildings?{}:null
+  let accumulate,composite
+  if(!city){
+    const module=device.createShaderModule({code:shader+external})
+    function pipeline(entryPoint){
+      return device.createRenderPipelineAsync({layout:'auto',label:entryPoint,
+        vertex:{module,entryPoint:'screen'},fragment:{module,entryPoint,targets:[{format:srgb}]}})
+    }
+    ;[accumulate,composite]=await Promise.all([pipeline('accumulate'),pipeline('composite')])
   }
-  const [accumulate,composite]=await Promise.all([pipeline('accumulate'),pipeline('composite')])
   const params=new Float32Array(36)
   const uniforms=device.createBuffer({size:params.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
   const linear=device.createSampler({minFilter:'linear',magFilter:'linear'})
@@ -87,25 +92,24 @@ export async function createViewer(canvas){
   }
   return {
     city,
+    async prepareCity(){
+      if(city)Object.assign(city,await nativeCity(canvas,device,context,srgb))
+      if(failed)throw failed
+    },
     // Never spin waiting for a fence. After a major depth refresh or
     // attachment change, drain that frame before admitting another.
     begin(){
-      if(disposed||failed)return false
-      if(pending&&performance.now()-lastProgress>1500)stop(Error('GPU queue stopped advancing'))
-      if(failed||pending>=2||drain&&pending)return false
+      if(disposed||failed||pending>=2||drain&&pending)return false
       city?.begin()
       return true
     },
     end(){
       if(disposed||failed)return
-      drain=city?.heavy
-      if(!pending)lastProgress=performance.now()
+      drain=city?.heavy()
       pending++
-      device.queue.onSubmittedWorkDone().then(()=>{
-        if(performance.now()-lastProgress>1500&&document.visibilityState==='visible')stop(Error('GPU queue stalled'))
-        lastProgress=performance.now()
-        pending--
-      },stop)
+      // A delayed callback can mean WebKit paused the tab or the main
+      // thread was busy. Only a failed submission or device loss is fatal.
+      device.queue.onSubmittedWorkDone().then(()=>{pending--},stop)
     },
     get saturated(){return failed||disposed||pending>=2||drain&&pending>0},
     // The GL backbuffer is used only for transport. Leave the renderer's

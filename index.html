@@ -617,18 +617,19 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
   <div id="mapHint">Choose a place to visit</div>
 </dialog>
 <script type="module">
-  import('./src/app.js').catch(error=>{
+  const loading=document.getElementById('loading')
+  loading.failed=error=>{
     console.error(error)
-    const loading=document.getElementById('loading')
+    const native=document.getElementById('useWebGPU').checked
     loading.querySelector('span').textContent=error.status
-      ?'Could not load the terrain (HTTP '+error.status+').'
-      :'Oxford could not start. Please try again.'
+      ?'Could not load Oxford (HTTP '+error.status+').'
+      :native&&error.message?error.message.split('\n')[0].slice(0,160):'Oxford could not start. Please try again.'
     loading.onclick=null
     loading.querySelector('#enter').hidden=true
     loading.querySelector('progress').hidden=true
     const retry=loading.querySelector('#retry')
     retry.onclick=()=>location.reload()
-    if(document.getElementById('useWebGPU').checked){
+    if(native){
       retry.textContent='Use WebGL'
       retry.onclick=()=>{
         const url=new URL(location.href)
@@ -637,6 +638,7 @@ body.mobile{--edge:8px;--above-bar:calc(var(--bottom) + 60px);--pad:clamp(96px,m
       }
     }
     retry.hidden=false
-  })
+  }
+  import('./src/app.js').catch(loading.failed)
 </script>
 </html>

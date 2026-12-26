@@ -3,7 +3,7 @@ import {nearTrain} from '../../src/lighting/snow.js'
 // Use the same world-space seeds and quality-dependent draw range as
 // the city weather system. WebGPU expands each point into a four-corner
 // triangle strip so the diameter can vary with distance.
-export async function snowfall(device,module,format,view,street){
+export async function snowfall(device,module,format,weatherGroup){
   const pipeline=await device.createRenderPipelineAsync({
     label:'Snowfall',layout:'auto',
     vertex:{module,entryPoint:'snowVertex',buffers:[
@@ -18,11 +18,7 @@ export async function snowfall(device,module,format,view,street){
   })
   const data=new Float32Array(104)
   const shelter=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
-  const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
-    {binding:0,resource:{buffer:view}},
-    {binding:6,resource:street},
-    {binding:25,resource:{buffer:shelter}}
-  ]})
+  const group=weatherGroup(pipeline,shelter)
   let flakes,seeds
   return (pass,scene,camera,u)=>{
     if(!flakes){
@@ -41,7 +37,7 @@ export async function snowfall(device,module,format,view,street){
     for(let i=0;i<lamps.length;i++)lamps[i].toArray(data,88+4*i)
     device.queue.writeBuffer(shelter,0,data)
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0,group)
+    pass.setBindGroup(0,group())
     pass.setVertexBuffer(0,seeds)
     const g=flakes.geometry
     pass.draw(4,Math.min(g.attributes.position.count,g.drawRange.count))

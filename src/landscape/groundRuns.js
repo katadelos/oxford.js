@@ -26,17 +26,24 @@ export function groundRuns(sheet,view){
     }
     return codes[i]===65535?id:codes[i]
   }
-  function copy(pixels,offset,from,count){
+  function copy(pixels,offset,from,count,heights){
     const k=(from>>>8)*3
     let i=directory[k],pos=directory[k+1],id=directory[k+2]
     const limit=from+count
     while(pos<limit){
       const end=pos+runs[i],code=codes[i++]
-      const value=values[code===65535?id++:code]
+      const index=code===65535?id++:code
       if(end>from){
+        const value=values[index]
         const stop=offset+Math.min(limit,end)-from
-        if(stop-offset>8){pixels.fill(value,offset,stop);offset=stop}
-        else while(offset<stop)pixels[offset++]=value
+        if(stop-offset>8){
+          pixels.fill(value,offset,stop)
+          if(heights)heights.fill(growth[index],offset,stop)
+          offset=stop
+        }else while(offset<stop){
+          if(heights)heights[offset]=growth[index]
+          pixels[offset++]=value
+        }
         from=end
       }
       pos=end

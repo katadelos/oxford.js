@@ -26,6 +26,7 @@ import {setts,roadMaterials} from '../../src/landscape/sett.js'
 import {survey} from './survey.js'
 import {surfacePage,nearPlan} from '../../src/landscape/v2/landUse.js'
 import {coverWindow} from '../../src/landscape/cover.js'
+import {mobile} from '../../src/core/device.js'
 import {grid,C,S} from '../../src/survey/southRoads.js'
 
 const reversed=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-.5,.5,0,0,0,1)
@@ -150,10 +151,8 @@ export async function nativeCity(canvas,device,context,format){
   function attachment(width,height,type=hdr){
     return device.createTexture({size:[width,height],format:type,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING})
   }
-  const street=attachment(4096,4096,'depth24plus').createView()
-  const [glow,flakes,drops]=await Promise.all([aurora(device,module,view),snowfall(device,module,hdr,view,street),
-    rainfall(device,module,hdr,view,street)])
-  const town=attachment(2048,2048,'depth24plus').createView()
+  const [glow,flakes,drops]=await Promise.all([aurora(device,module,view),snowfall(device,module,hdr,weatherGroup),
+    rainfall(device,module,hdr,weatherGroup)])
   function group(pipe,entries){
     return device.createBindGroup({layout:pipe.getBindGroupLayout(0),
       entries:Object.entries(entries).map(([binding,resource])=>({resource,binding:Number(binding)}))})
@@ -163,7 +162,19 @@ export async function nativeCity(canvas,device,context,format){
   let backdrop
   const resources=[...base,null,texture(device,setts().image.data,512,'rgba8unorm-srgb'),labels.createView(),
     device.createSampler({addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'}),
-    street,town,device.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'}),{buffer:batch.motionBuffer}]
+    null,null,device.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'}),{buffer:batch.motionBuffer}]
+  // Snow and rain share the street depth. A quality change can replace
+  // that view while either weather effect is out of season.
+  function weatherGroup(pipe,shelter){
+    let street,binding
+    return ()=>{
+      if(street!==resources[6]){
+        street=resources[6]
+        binding=group(pipe,{0:base[0],6:street,25:{buffer:shelter}})
+      }
+      return binding
+    }
+  }
   const lanes=device.createTexture({size:[1024,1024],format:'rgba8unorm',usage:upload})
   const road=roadMaterials().image.data
   const layer=512*512*4
@@ -402,6 +413,29 @@ export async function nativeCity(canvas,device,context,format){
   // and let depth testing merge the new casters into the resident map.
   // Movement, lighting changes and intersecting evictions still clear it.
   const projections=new Map()
+  let street,town
+  function shadowTargets(sun,wideLight){
+    const near=mobile?Math.min(2048,sun.shadow.mapSize.x):4096
+    const far=wideLight.visible?wideLight.shadow.mapSize.x:0
+    if(street?.width===near&&(town?.width??0)===far)return
+    if(street?.width!==near){
+      street?.destroy()
+      street=attachment(near,near,'depth24plus')
+      resources[6]=street.createView()
+      projections.delete(sun.shadow)
+      sun.shadow.needsUpdate=true
+    }
+    if((town?.width??0)!==far){
+      town?.destroy()
+      town=far?attachment(far,far,'depth24plus'):null
+      projections.delete(wideLight.shadow)
+      wideLight.shadow.needsUpdate=!!far
+    }
+    // Performance has no wide projection. Bind the already resident
+    // street view to the unused depth input instead of allocating a map.
+    resources[7]=town?.createView()??resources[6]
+    if(material)bindMaterials()
+  }
   let heavy=false
   function cast(scene,shadow,pipe,target,extend=false){
     const encoder=device.createCommandEncoder()
@@ -433,18 +467,19 @@ export async function nativeCity(canvas,device,context,format){
     },
     // Fence the whole frame, including both projections, map copies,
     // label uploads and work performed after the colour submission.
-    get heavy(){return heavy},
+    heavy(){return heavy},
     begin(){heavy=false},
     size:{width:1,height:1},
     shadow(scene,air){
       const sun=air.sun,wideLight=scene.children.find(m=>m.isDirectionalLight&&m!==sun)
+      shadowTargets(sun,wideLight)
       terrain.update()
       transform(sun.shadow.camera,32)
       if(wideLight.visible)transform(wideLight.shadow.camera,48)
       params[99]=Number(wideLight.visible)
       device.queue.writeBuffer(view,0,params)
-      if(sun.shadow.needsUpdate)cast(scene,sun.shadow,close,street)
-      if(wideLight.visible&&wideLight.shadow.needsUpdate)cast(scene,wideLight.shadow,wide,town)
+      if(sun.shadow.needsUpdate)cast(scene,sun.shadow,close,resources[6])
+      if(wideLight.visible&&wideLight.shadow.needsUpdate)cast(scene,wideLight.shadow,wide,resources[7])
     },
     draw(scene,camera,desktop,{width,height},air,count){
       resize(width,height,!!count)

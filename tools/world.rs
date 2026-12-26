@@ -161,6 +161,7 @@ fn partition(
     items: &[f64],
     ids: &mut [u32],
     limit: f64,
+    extent: f64,
     output: &mut impl Write,
 ) -> io::Result<()> {
     let mut low = [f64::INFINITY; 2];
@@ -183,9 +184,9 @@ fn partition(
             bounds[k + 2] = bounds[k + 2].max(x + items[i + 2]);
         }
     }
-    if size > limit && ids.len() > 1 {
-        let axis = usize::from(high[1] - low[1] > high[0] - low[0]);
-        let span = high[axis] - low[axis];
+    let axis = usize::from(high[1] - low[1] > high[0] - low[0]);
+    let span = high[axis] - low[axis];
+    if (size > limit || (span > extent && size > 65536.)) && ids.len() > 1 {
         let step = if span > 0. {
             2f64.powi(span.log2().floor() as i32)
         } else {
@@ -203,8 +204,8 @@ fn partition(
             cut = ids.len() / 2
         }
         let (a, b) = ids.split_at_mut(cut);
-        partition(items, a, limit, output)?;
-        return partition(items, b, limit, output);
+        partition(items, a, limit, extent, output)?;
+        return partition(items, b, limit, extent, output);
     }
     output.write_all(&(ids.len() as u32).to_le_bytes())?;
     for (i, v) in bounds.iter().enumerate() {
@@ -222,8 +223,9 @@ fn layout(mut records: &[f64]) -> io::Result<()> {
     while !records.is_empty() {
         let count = records[0] as u32;
         let limit = records[1];
-        let (items, tail) = records[2..].split_at(count as usize * 4);
-        partition(items, &mut (0..count).collect::<Vec<_>>(), limit, &mut out)?;
+        let extent = records[2];
+        let (items, tail) = records[3..].split_at(count as usize * 4);
+        partition(items, &mut (0..count).collect::<Vec<_>>(), limit, extent, &mut out)?;
         records = tail;
     }
     out.flush()

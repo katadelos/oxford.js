@@ -2,7 +2,7 @@ import {nearTrain} from '../../src/lighting/snow.js'
 
 // Reuse the rain volume seeded by the weather system and the roof and vehicle
 // shelter shader shared with falling snow. Only the shelter data changes per frame.
-export async function rainfall(device,module,format,view,street){
+export async function rainfall(device,module,format,weatherGroup){
   const pipeline=await device.createRenderPipelineAsync({
     label:'Rainfall',layout:'auto',
     vertex:{module,entryPoint:'rainVertex',buffers:[
@@ -17,11 +17,7 @@ export async function rainfall(device,module,format,view,street){
   })
   const data=new Float32Array(104)
   const shelter=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
-  const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
-    {binding:0,resource:{buffer:view}},
-    {binding:6,resource:street},
-    {binding:25,resource:{buffer:shelter}}
-  ]})
+  const group=weatherGroup(pipeline,shelter)
   let drops,seeds
   return (pass,scene,camera,u)=>{
     if(!drops){
@@ -40,7 +36,7 @@ export async function rainfall(device,module,format,view,street){
     data[6]=2/innerHeight
     device.queue.writeBuffer(shelter,0,data)
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0,group)
+    pass.setBindGroup(0,group())
     pass.setVertexBuffer(0,seeds)
     pass.draw(4,drops.geometry.instanceCount)
   }

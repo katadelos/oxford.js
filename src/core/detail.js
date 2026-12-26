@@ -297,6 +297,14 @@ export function sceneDetail(scene,surfaces,deposits,air){
     if(!mesh.isMesh)return
     if(mesh.userData.flues)outlets.add(mesh)
     const {levels,groundLevels}=mesh.userData
+    if(mesh.doorRows){
+      const stream=boxes.register(mesh),alternateStream=boxes.register(mesh,distantLeaf)
+      for(const row of mesh.doorRows){
+        const {sphere,low,high}=row
+        register({mesh,row,levels,sphere,low,high,stream,alternateStream,shape:mesh.geometry})
+      }
+      return
+    }
     const sign=mesh.material.isMeshBasicMaterial&&mesh.material.map
     const fixed=!levels&&!groundLevels&&!sign
     const interior=mesh.userData.level&&!mesh.isInstancedMesh&&
@@ -442,7 +450,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       const districts=new Map()
       for(const {mesh} of cell.items){
         const {parent}=mesh
-        if(!parent.isGroup||parent.parent?.isLOD||parent.children.length<32)continue
+        if(mesh.doorRows||!parent.isGroup||parent.parent?.isLOD||parent.children.length<32)continue
         if(!districts.has(parent))districts.set(parent,[])
         districts.get(parent).push(mesh)
       }
@@ -973,7 +981,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
         if(!active||shadowView&&!mesh.castShadow)continue
         if(baked!==null&&mesh.userData.hiddenCells?.includes(baked))continue
         if(mesh.userData.maxRange&&nearest(eye,sphere)*scale>mesh.userData.maxRange)continue
-        if((mesh.userData.featureRadius??sphere.radius)<minimumRadius&&!item.plant)continue
+        if((item.row?.radius??mesh.userData.featureRadius??sphere.radius)<minimumRadius&&!item.plant)continue
         if(mesh.userData.horizonShape)mesh.geometry=nearest(eye,sphere)*landScale>750?mesh.userData.horizonShape:item.shape
         const edges=cover&&clipSphere(view,sphere,cover)
         if(edges<0)continue

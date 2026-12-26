@@ -2,7 +2,9 @@ import {cutHeight} from './v2/landUse.js'
 import * as T from 'three'
 import {meadowSoil} from './v2/soil.js'
 import {mobile} from '../core/device.js'
-import {C,S} from '../survey/southRoads.js'
+import {C,S,grid} from '../survey/southRoads.js'
+import {nativeBuildings} from '../core/staticInstances.js'
+import {coverCache,coverTiles,tileSampling} from './coverTiles.js'
 
 // Surface plans use survey metres. Only pages touched by a plan consume
 // texture storage. The first layer is a directory for the entire valley.
@@ -16,6 +18,7 @@ const pages=new Map()
 // on the first mobile page, including the upper Windrush and east Oxford.
 const directoryRows=276,columns=296,offsetX=210,offsetZ=114
 const key=(i,j)=>i+offsetX+(j+offsetZ)*columns
+const windowKey=(i,j)=>i< -offsetX||i>=columns-offsetX?-1:key(i,j)
 export const groundPlan={value:null},planting={value:null}
 
 export const lawn={colour:'#7d904b',height:.065}
@@ -181,23 +184,35 @@ export function* paintCover(){
   return {side,stack,depth,data,heights}
 }
 
-export function* installCover(renderer,{side,stack,depth,data,heights,decode,runs},release){
-  // Native materials page the colour atlas directly from the compressed runs.
-  // Keep the survey directory and query exact heights from packed runs.
-  if(runs){
-    const directory=new Uint16Array(columns*directoryRows)
-    runs.copy(new Uint32Array(directory.buffer),0,0,directory.length/2)
-    growthSheet={side,directory,runs}
-    return
-  }
+let centreX,centreZ
+export function streamCover(x,z,reserve=false){
+  if(!mobile||nativeBuildings||reserve&&centreX!==undefined)return
+  const [a,b]=grid(x,z)
+  centreX=a/span
+  centreZ=b/span
+  growthSheet?.update?.(centreX,centreZ,groundPlan.value,planting.value)
+}
+
+export function* installCover(renderer,sheet,release){
+  const {side,runs}=sheet
   const area=side*side
-  function directoryOf(bytes){
-    return new Uint16Array(bytes.buffer,bytes.byteOffset,columns*directoryRows).slice()
-  }
+  let directory,update
+  if(runs){
+    directory=new Uint16Array(columns*directoryRows)
+    runs.copy(new Uint32Array(directory.buffer),0,0,directory.length/2)
+    if(nativeBuildings){
+      growthSheet={side,directory,runs}
+      return
+    }
+    const tiles=yield* coverTiles(sheet)
+    update=coverCache(renderer,sheet,directory,tiles.base,windowKey)
+    update(centreX,centreZ,tiles.data,tiles.heights)
+    sheet=tiles
+  }else directory=new Uint16Array(sheet.data.buffer,sheet.data.byteOffset,columns*directoryRows).slice()
+  const {stack,depth,data,heights}=sheet
   function upload(bytes,format){
     const texture=new T.DataArrayTexture(bytes,side,side*stack,depth)
     texture.format=format
-    texture.source.dataReady=!!bytes
     texture.generateMipmaps=true
     texture.minFilter=T.LinearMipmapLinearFilter
     texture.magFilter=T.LinearFilter
@@ -205,41 +220,21 @@ export function* installCover(renderer,{side,stack,depth,data,heights,decode,run
     if(release)texture.onUpdate=t=>{t.image.data=null}
     texture.needsUpdate=true
     if(renderer)renderer.initTexture(texture)
+    // The moving window writes base-level pages only. The valley mips
+    // above it are immutable and must not be rebuilt after every copy.
+    if(update)texture.generateMipmaps=false
     return texture
   }
-  let colours,directory
-  if(decode){
-    // The mobile cover can exceed 100 MiB. Keep the final array texture
-    // and stage only a few complete layers at the original resolution.
-    const layer=area*stack
-    const batch=Math.min(depth,Math.max(1,Math.floor(8*1024*1024/(4*layer))))
-    const stage=new T.Data3DTexture(null,side,side*stack,batch)
-    const at=new T.Vector3()
-    colours=upload(null,T.RGBAFormat)
-    const sheet=yield* decode(batch*layer,(bytes,offset,count)=>{
-      if(!offset)directory=directoryOf(bytes)
-      stage.image.data=bytes
-      stage.image.depth=count/layer
-      at.z=offset/layer
-      colours.generateMipmaps=at.z+stage.image.depth===depth
-      renderer.copyTextureToTexture(stage,colours,null,at)
-    })
-    heights=sheet.heights
-  }else{
-    directory=directoryOf(data)
-    colours=upload(data,T.RGBAFormat)
-    yield true
-  }
-  // Repeat the thatch sample only after transfer. The CPU uses the same
-  // directory as the shader and can release the rest of the colour map.
-  for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
+  const colours=upload(data,T.RGBAFormat)
+  yield true
+  if(!runs)for(let i=1;i<stack;i++)heights.copyWithin(i*area,0,area)
   const growth=upload(heights,T.RedFormat)
-  // The directory and both sheets must describe the same page layout.
+  update?.(centreX,centreZ,colours,growth)
   groundPlan.value?.dispose()
   planting.value?.dispose()
   groundPlan.value=colours
   planting.value=growth
-  growthSheet={side,heights,directory}
+  growthSheet={side,heights:runs?null:heights,directory,runs,update}
 }
 
 // Native rendering keeps neighbouring colour pages resident, using the same
@@ -299,6 +294,7 @@ export const coverShader=`
     dx/=scale;
     dy/=scale;
     float stack=float(sheet.y)/side;
+    ${import.meta.prebuilt&&mobile?tileSampling:`
     uv.y=(uv.y+mod(layer,stack))/stack;
     dx.y/=stack;
     dy.y/=stack;
@@ -306,6 +302,7 @@ export const coverShader=`
     vec4 surface=textureGrad(groundPlan,vec3(uv,layer),dx,dy);
     if(shoulder==1.)return surface;
     float h=textureGrad(planting,vec3(uv,layer),dx,dy).r;
+    `}
     growth=smoothstep(.001,.03,h)*(1.-step(.998,h));
     surface.rgb=pow(surface.rgb/max(.01,surface.a),vec3(2.2));
     return surface;

@@ -267,7 +267,7 @@ export function visibleInstances(scene,nearest,invalidate){
       }
       return stream
     }
-    if(batches<3&&!(count>1&&wallFitting(item.shape))){
+    if(!item.row&&batches<3&&!(count>1&&wallFitting(item.shape))){
       if(count===1&&profiled(item.shape))group.directFrame=frame
       return null
     }
@@ -280,21 +280,22 @@ export function visibleInstances(scene,nearest,invalidate){
     // only as the visible streets fill them, retaining the phone budget.
     // Leave room for adjoining streets. The first district to arrive
     // often has only a handful of instances of an otherwise common shape.
+    const needed=item.row?item.row.end-item.row.first:source.count
     const capacity=Math.min(Math.max(count,128),source.geometry.attributes.fixture?16384:mobile?4096:8192)
-    if(source.count>capacity)return
+    if(needed>capacity&&!item.row)return
     // Dense frame styles get a separate page for the distant section.
     // One close sash should not promote every sash along a street.
     if(count>=64&&profiled(item.shape)&&source.geometry!==item.shape)tile+=2
-    // Only allocate overflow pages as needed, within the original
-    // four-page limit for large groups on touch devices.
-    const limit=mobile?(split?2:count>=16384?4:1):Infinity
+    // Static batches can fall back to their own draw when the phone's
+    // pages fill up. A door row always needs a slot for its visible copy.
+    const limit=mobile&&!item.row?(split?2:count>=16384?4:1):Infinity
     for(let page=0;page<limit;page++,tile+=4){
       let stream=slots[tile]
       if(!stream){
-        stream=allocate(source,group,capacity,group===item.stream?item.shape:source.geometry)
+        stream=allocate(source,group,Math.max(needed,capacity),group===item.stream?item.shape:source.geometry)
         slots[tile]=stream
       }
-      if(source.count<=stream.capacity-stream.mesh.count)return stream
+      if(needed<=stream.capacity-stream.mesh.count)return stream
     }
   }
   function append(stream,source,part){
@@ -346,7 +347,7 @@ export function visibleInstances(scene,nearest,invalidate){
   // the current draw count, geometry or stream offsets during preparation.
   function prepare(item,distance){
     if(nativeBuildings&&item.stream.rigid)return
-    if(item.mesh.bindInstances||!item.stream.rigid&&item.stream.batches<3&&!wallFitting(item.shape))return
+    if(item.row||!item.stream.rigid&&item.stream.batches<3&&!wallFitting(item.shape))return
     const levels=item.levels
     let i=levels.length-1
     while(i>=0&&levels[i].range<distance)i--
@@ -388,8 +389,16 @@ export function visibleInstances(scene,nearest,invalidate){
     // A rare traceried head may be the only instance of its shape.
     // It still benefits from the same rejection as a shared stream.
     const facing=margin!==undefined&&wallFitting(item.shape)
-    if(!stream&&!facing&&(!walls||source.bindInstances||distant||source.count===1))return
+    if(!stream&&!facing&&(!walls||distant||source.count===1))return
     source.visible=false
+    // A moving leaf can update its visible copy between selections.
+    // Never draw the shared store directly, even for a single street.
+    if(item.row){
+      item.row.target=stream.mesh
+      moving.push(item.row)
+      append(stream,source,item.row)
+      return
+    }
     if(nativeBuildings&&stream?.ids&&!walls){
       // Keep page-local source spans until the next selection. A reused
       // selection can still be culled against the current orbit camera.
@@ -411,12 +420,6 @@ export function visibleInstances(scene,nearest,invalidate){
       if(source.geometry===item.shape)stream.mesh.geometry=stream.shape
       else if(!stream.mesh.count)stream.mesh.geometry=source.geometry
     }
-    // Moving hinges keep one contiguous range for direct updates. The
-    // shared distant silhouette needs no runs of detailed geometry.
-    if(source.bindInstances){
-      source.bindInstances(stream.mesh,stream.mesh.count)
-      moving.push(source)
-    }
     // The close-up cylinders and spheres retain the whole selected detail
     // band. Only clip runs outside the view or hidden behind a wall.
     const fine=alternate&&item.fine
@@ -424,7 +427,7 @@ export function visibleInstances(scene,nearest,invalidate){
     const coarse=stream?.ids&&!walls&&source.orbitClusters&&(item.edges||ranged)
       ?classify(item,view,eye,margin||0,scale):0
     if(coarse<0)return
-    if(coarse>0||source.bindInstances||distant||!item.edges&&!walls&&!facing&&!ranged){
+    if(coarse>0||distant||!item.edges&&!walls&&!facing&&!ranged){
       if(item.prefix?.end!==source.count)item.prefix={first:0,end:source.count,frame:0,offset:-1}
       append(stream,source,item.prefix)
       return
@@ -476,7 +479,7 @@ export function visibleInstances(scene,nearest,invalidate){
     }
   }
   function clear(casting){
-    for(const source of moving)source.bindInstances(null,0)
+    for(const row of moving)row.target=null
     moving.length=0
     // Only colour passes write the streams. A sun refresh in between
     // leaves the previous offsets intact for the next colour pass.
