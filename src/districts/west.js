@@ -283,9 +283,10 @@ import {workshop} from '../core/scene.js'
 import {queen} from './central/queen.js'
 import {castle} from './west/castle.js'
 import {thomas} from './west/thomas.js'
+import {wharf} from './west/canalWharf.js'
 import {millQuarter} from './west/countyHall.js'
 import {fisherRow} from './west/castleMill.js'
-import {wharf,parkEnd} from './west/mill.js'
+import {parkEnd} from './west/mill.js'
 
 const blocks=[]
 export {blocks as yardBlocks}

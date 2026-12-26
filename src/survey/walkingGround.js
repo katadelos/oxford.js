@@ -49,6 +49,7 @@ import {southDeck} from './grandpontSurvey.js'
 import {motteLevel} from '../districts/west/motte.js'
 import {castleMillFloor} from '../districts/west/castleMillMargins.js'
 import {canalDeck} from '../water/navigation.js'
+import {canalWharfLevel} from '../districts/west/canalWharfLevels.js'
 import {inValleyWater} from '../water/valley.js'
 import {parksBridgeHeight} from '../university/universityParks.js'
 import {landingHeight} from '../districts/east/marstonFerry.js'
@@ -172,6 +173,10 @@ export function walkingLevel(pavement){
       if(canal!==null)return canal
     }
     const h=walkingHeight(a,b,heightAt(x,z))
+    if(a> -153&&a<12&&b>128&&b<254||a> -230&&a< -225&&b>110&&b<115){
+      const quay=canalWharfLevel(a,b,h)
+      if(quay!==null)return quay
+    }
     if(Math.abs(.906*(a+548)-.423*(b+80))<2.25){
       const run=Math.abs(.423*(a+548)+.906*(b+80))
       if(run<34)return h+Math.min(2.35,(34-run)*.1175)

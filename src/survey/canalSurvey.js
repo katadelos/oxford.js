@@ -34,7 +34,10 @@ export const waterRoads=[walton,[tow,2.12,false],[hayfieldTow,2.08,false],
   [botleyWalk,2.5,false],
   [stationDrive,6,false],
   [[[-349,168],[-345,160],[-323,155],[-281,150],[-266,143]],4,false],
-  [[[-193,163],[-203,143],[-220,125],[-249,103],[-281,82],[-319,55]],2.75,false],
+  // Upper Fisher Row, OS 1900 (OXWOCPBA fig 10) and POX0103923.
+  // Pass the east return of the Running Horses, keeping to the stream.
+  [[[-184,159.8],[-190,145],[-192.86,139.97],[-209.24,124.09],[-235.91,101.91],
+    [-264.53,85.14],[-281,73.1],[-319,45.2]],2.75,false],
   [[[-587,-818],[-607,-821],[-624.2,-824.14],[-660.65,-830.47],[-704,-838],[-755.23,-846.9]],5.4,false]]
 
 // OS SP5006, BM 189.8. The angled F.B. spans the mill stream before

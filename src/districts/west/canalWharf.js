@@ -1,0 +1,114 @@
+import {wharfQuays} from './canalWharfQuays.js'
+import {goodsWarehouse} from './canalWharfGoods.js'
+import {wharfStores} from './canalWharfStores.js'
+import {trade} from './canalWharfTrade.js'
+import {material} from '../../architecture/materials.js'
+import {run,groundLevel,sides} from '../../architecture/range.js'
+import {site} from '../../core/site.js'
+
+const wall=material('rubble','#b19f86'),freestone=material('weatheredAshlar','#c1b397')
+const cap='#cabb9e',wood='#604632',iron='#3b3732'
+
+function boundary(points,h,stone=wall){
+  for(let j=1;j<points.length;j++){
+    const f=run(...points[j-1],...points[j])
+    const n=Math.ceil(f.w/3.5),span=f.w/n
+    let y=groundLevel(f,-f.w/2)
+    for(let i=0;i<n;i++){
+      const x=(i+.5)*span-f.w/2,Y=groundLevel(f,x+span/2),top=h+(y+Y)/2
+      const pitch=Math.atan2(Y-y,span),w=Math.hypot(span,Y-y)
+      f.box(x,top-h/2-.72,0,w+.037,h+1.44,.425,stone,0,pitch)
+      f.box(x,top+.068,0,w+.067,.164,.544,cap,0,pitch)
+      if(i)f.box(x-span/2,y+.5*h-.39,0,.452,h+.926,.578,stone)
+      y=Y
+    }
+    f.obstacle(0,0,f.w,.425)
+  }
+}
+
+function pier(x,z,h=2.42){
+  const f=site(0,0,x,z)
+  f.box(0,h/2-.47,0,.73,h+.94,.73,freestone)
+  f.box(0,h-.164,0,.794,.098,.794,cap)
+  f.box(0,h+.071,0,.972,.159,.972,cap)
+  f.cyl(0,h+.205,0,.274,.644,.14,cap,4,0,0,Math.PI/4)
+  f.obstacle(0,0,.749,.749)
+}
+
+// New Road gate. Road offices on either side are in newRoadCanal.
+// Keep the leaves against the stops, clear of both the footway and
+// the weighing deck. Gauge and mechanism inferred from WM, fig 10.
+function scales(){
+  boundary([[40.38,286.14],[43.6,287.64]],2.1,freestone)
+  boundary([[50.81,290.78],[53.62,291.89]],2.1,freestone)
+  for(const [x,z,k] of [[43.6,287.64,-1],[50.81,290.78,1]]){
+    pier(x,z,2.9)
+    const g=site(0,0,x+.21,z-.481,-1.154+k*.109)
+    for(let i=0;i<14;i++)g.box(.116+i*.233,1.071,0,.22,1.93,.114,wood)
+    for(const h of [.35,1.71])g.box(1.63,h,.061,3.26,.117,.112,iron)
+    g.beam(.054,.38,.079,3.19,1.68,.079,.115,wood)
+    g.obstacle(1.63,0,3.26,.174)
+  }
+  const g=site(0,0,50.09,282.67,.482)
+  // The two runners carry a single plane across the camber.
+  const gradient=(groundLevel(g,0,3.43)-groundLevel(g,0,-3.43))/6.86
+  const angle=-Math.atan(gradient),length=1/Math.cos(angle)
+  let bed=0
+  for(const x of [-1.57,0,1.57])for(let j=-10;j<=10;j++){
+    const z=j*.343
+    bed=Math.max(bed,groundLevel(g,x,z)-gradient*z)
+  }
+  for(let j=-9;j<=9;j++){
+    const z=j*.352
+    g.box(0,bed+gradient*z-.082,z,3.14,.264,.346*length,j%2?'#796049':'#685440',0,0,angle)
+  }
+  for(const k of sides){
+    g.box(k*1.51,bed-.031,0,.119,.19,6.69*length,iron,0,0,angle)
+    g.box(0,bed+gradient*3.43*k-.059,k*3.43,3.36,.208,.175,iron,0,0,angle)
+  }
+}
+
+// 1907. OS 1900 (OXWOCPBA fig 10) against the two 1878 enlargements,
+// figs 8–9. Check the school corner, the bend by the Wharfinger's
+// House and the turn of the mews. Keep the separate pairs of gates
+// either side of Worcester Street shown in the 1852 plan, fig 17.
+// The office and the closed northern gate are in worcester.js.
+export function wharf(s){
+  wharfQuays(s)
+  goodsWarehouse()
+  wharfStores()
+  trade(s)
+  scales()
+
+  boundary([[-130.46,155.98],[-135.58,157.01],[-138.84,158.82]],1.82)
+  boundary([[-100.45,152.30],[-88.5,151.39],[-81.01,151.91]],2.13)
+  boundary([[-72.57,179.53],[-74.52,181.81]],2.04)
+  boundary([[-82.28,185.8],[-88.57,189.45],[-97.64,196.51]],2.04)
+  pier(-74.52,181.81)
+  pier(-82.28,185.8)
+  boundary([[-119.07,214.09],[-114.23,208.93],[-111.36,206.91]],1.9)
+  pier(-119.07,214.09)
+  // The corner is a quadrant of bonded stone, not a square yard
+  // end. The identifying board also appears from behind in fig 22.
+  boundary([[-97.41,224.51],[-101.12,222.87],[-102.96,220.86],[-103.36,218.12],
+    [-102.74,215.64],[-100.52,212.85]],2.06,freestone)
+  boundary([[-97.41,224.51],[-78.55,230.17],[-56.86,239.43],[-36.13,248.57],
+    [-13.04,260.15],[13.29,274.39],[20.5,279.4]],2.06,freestone)
+  const board=site(0,0,-93.14,225.79,.292)
+  for(const k of sides){
+    board.box(k*2.93,2.68,0,.158,1.56,.164,wood)
+    board.beam(k*2.93,3.19,0,k*2.93,2.1,-.63,.124,wood)
+    board.box(k*2.93,2.07,-.286,.156,.148,.849,wood)
+  }
+  board.box(0,3.13,0,7.41,1.24,.136,wood)
+  board.sign('OXFORD CANAL',0,3.416,.084,7.29,.583,'#413b32','#ecd9b1')
+  board.sign('COAL WHARF',0,2.843,.084,7.29,.573,'#413b32','#ecd9b1')
+  boundary([[-89.51,199.22],[-80.76,193.69],[-76.82,191.65]],2.17,freestone)
+  pier(-76.82,191.65)
+  pier(-71.98,189.54)
+  boundary([[-71.98,189.54],[-65.9,186.94],[-62.93,192.08]],1.87)
+  boundary([[-35.78,197.95],[-37,204.08],[-24.72,205.9],[-6.46,211.07],
+    [9.04,213.35],[13.8,217.06],[24.3,218.42],[33,218.77],[34.34,220.49],[37.72,228.27]],2.42)
+  boundary([[37.72,228.27],[39.15,239.81],[39.61,245.43],[54.31,252.9],
+    [63.33,260.14],[66.37,268.62],[65.79,285.44],[63.12,297.29]],2.24)
+}

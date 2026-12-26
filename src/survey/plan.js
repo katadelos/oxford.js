@@ -144,8 +144,9 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   ...curbridgeRoads,...ducklingtonTracks,...towerTracks,...crawleyNorthTracks,
   ...burfordRoadLinks,...burfordRoads,...burfordLanes,...minsterLovellRoads,
   ...witneySouthRoads,...witneyMillRoads,...witneyBackRoads,...westEndRoads,...woodGreenRoads,...crawleyRoads,...upperWindrushRoads,...windrushPaths,...towerHillRoads,...coggesRoads,...woodstockTownRoads,...wallingfordRoads,...ducklingtonRoads,...bladonSouthRoads,...thruppPaths,...blenheimRoads,
-  [[[41,227],[44,244],[66,254],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
-  [[[140.8,218],[133,220],[97,235],[78,243],[59,250]],2.1,false],
+  // Bulwarks Lane between the high school and the coal wharf (OS 1900).
+  [[[41,227],[42.09,245.12],[59,252.02],[66,254.94],[80,263.5],[93,275],[102,288],[109,303],[111.8,326],[112,343.5]],2.5,true],
+  [[[140.8,218],[133,220],[97,235],[78,243],[66.5,247.1],[59,252.02]],2.1,false],
   [[[146.9,234],[131,239]],2.1,true],
   [[[151.7,246],[137,250],[111,263],[103,266],[113,285],[140,273],[150,268],[158.7,266]],1.65,false],
   [[[174.4,306.8],[156,311.8],[142,317.4],[126,323]],2.7,true],

@@ -216,8 +216,14 @@ add([[-1280,656],[-1256,689],[-1228,706],[-1181,764],[-1122,825],
 
 // The Oxford Canal and the Castle Mill Stream above Hythe Bridge
 add(pound,10,()=>canalLevel)
-export const basin=[[-144.4,160],[-135,178],[-103,206],[-88,215],[-60,226],[-29,233],[6,245]]
-export const berth=[[-135,178],[-118,178],[-105,175]]
+// OS 1900, Oxford Archaeology OXWOCPBA figs 8–10, 21, 30. Flare at the
+// fork, ease into the coal arm and carry the goods cut under the west arch.
+// The length under cover is inferred from the east loading doors.
+export const basin=[[-144.4,160,10],[-135.65,176.2,14],[-124.6,188.05,10.4],
+  [-103,206,8.6],[-88,215.15,9.7],[-60,226.45,9.7],[-36.8,231.78,9.7],
+  [-30,232.12,9.7],[5.88,244.48,9.7]]
+export const berth=[[-135.65,176.2,11.8],[-122.3,177.45,6.6],[-107.42,174.96,6.45],
+  [-85.1,169.995,6.45]]
 add(basin,10,()=>canalLevel)
 add(berth,8,()=>canalLevel)
 add(lower,17,()=>-7.112)
