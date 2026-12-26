@@ -27,11 +27,20 @@ def plots(path, fn, street, numbers, neighbours="", *, ground=False):
         PLOTS[key] = unit
 
 
+# A malformed chapel light must not block a section of the gate oriel.
+plots("colleges/manchesterGate", "manchesterGate", "manchester", "gate vestibule professors")
+plots("colleges/manchesterChapel", "manchesterChapel", "manchester", "chapel vestry")
+plots("colleges/manchesterLibrary", "manchesterLibrary", "manchester", "library corridor stair")
+plots("colleges/manchesterWest", "manchesterWest", "manchester", "kitchen boiler yard-store garden-house")
+plots("colleges/manchester", "manchesterGrounds", "manchester", "garden-arch yard-arch")
+
 plots("university/danbyGate", "danbyGate", "botanic", "danby", "botanicRanges")
 plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge cottage service", "botanicHouses")
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
 BROAD = "districts/broad/"
 CENTRAL = "districts/central/"
+plots("colleges/pembroke", "pembroke", "pembroke",
+      "gate square-west square-east old-east old-south crossing hall broadgates north-east west chapel")
 plots(CENTRAL+"hall", "marketHall", "covered-market", "hall",
       "marketStalls marketCorners marketRoofs marketFront marketSouth marketClock marketZero")
 plots(CENTRAL+"marketZero", "marketZero", "covered-market", "zero", "marketHall")
@@ -49,6 +58,11 @@ plots(BROAD+"broadSankey", "broadSankey", "broad-street", "26 27", "broadTurl tu
 plots(BROAD+"blackwells", "blackwells", "broad-street", "48-49 50-51 52", "kettellHall exeterBroad")
 plots(BROAD+"kettellHall", "kettellHall", "broad-street", "53 54 54-wing", "blackwells trinityCottages broadGate exeterBroad")
 plots(BROAD+"balliolCabStand", "balliolCabStand", "broad-street", "balliol-cab-stand", "balliol broadEast")
+plots("colleges/mertonChapel", "mertonChapel", "merton", "chapel", "mertonFront mobQuad")
+plots("colleges/mertonGrove", "mertonGrove", "merton", "grove grove-north grove-south")
+plots("colleges/merton", "mertonFront", "merton", "front screens hall stairs east lodge chambers alban-west alban-east alban-return alban-wing", "mobQuad mertonFellows mertonChapel")
+plots("colleges/mertonMob", "mobQuad", "merton", "mob mob-west mob-north mob-east treasury patey mob-service mob-return", "mertonFront mertonFellows mertonChapel")
+plots("colleges/merton", "mertonFellows", "merton", "fellows fellows-west fellows-sw fellows-se fellows-east fellows-return fellows-street", "mertonFront mobQuad")
 plots("colleges/orielGate", "orielGate", "oriel", "west-north gate west-south", "orielCourts")
 plots("colleges/orielHall", "orielHall", "oriel", "hall chapel", "orielCourts orielService")
 plots("colleges/orielLibrary", "orielLibrary", "oriel", "second-west second-east library", "orielCourts orielService")
@@ -75,6 +89,11 @@ plots("colleges/mansfieldLibrary", "mansfieldLibrary", "mansfield", "library lod
       "mansfieldNorth mansfieldTower", ground=True)
 plots("colleges/mansfieldGrounds", "mansfieldGrounds", "mansfield", "lodge yard shed",
       "mansfieldChapel", ground=True)
+plots("colleges/stJohns", "stJohns", "st-johns",
+      "front/north-west front/gate front/south-west front/south chapel hall screens "
+      "canterbury/west canterbury/east canterbury/north canterbury/south canterbury/wing "
+      "north/scott north/gate north/7 north/8 north/east north/lodging north/kitchens "
+      "north/service north/stable north/shop-yard north/court north/yard north/link north/return")
 plots("colleges/balliol", "balliol", "balliol",
       "waterhouse/west-range waterhouse/east-range waterhouse/east-wing waterhouse/gate-tower "
       "fisher-south fisher-west bristol lodgings salvin/gate salvin/gate-south salvin/south salvin/north north-house "
@@ -92,6 +111,10 @@ plots("colleges/houseCathedral", "cathedralRanges", "christ-church/cathedral",
 plots("colleges/houseCourts", "peckwater", "christ-church/peckwater", "north west east")
 plots("colleges/houseCourts", "libraryCourt", "christ-church", "library", "peckwater")
 plots("colleges/houseCourts", "canterburyCourt", "christ-church/canterbury", "north south gate-north gate-south gate", "libraryCourt")
+plots("landscape/meadow", "barn", "meadow-yard", "barn")
+plots("colleges/meadowBuilding", "serviceCourt", "meadow-yard",
+      "516-686 521.8-698 413-574 425-572 443-585 433-604 427-625 444.1-627.92 456-611 474.8-605 "
+      "kitchen--12.4 kitchen-0.18 kitchen-12.37")
 plots("colleges/meadowBuilding", "meadowRanges", "christ-church/meadow", "west east gate")
 plots("colleges/houseOriel", "meadowOriel", "christ-church/meadow", "oriel")
 plots("colleges/tomStreet", "tomStreet", "christ-church/st-aldate", "north south")
@@ -188,6 +211,15 @@ HIGH = [
 ]
 NORTH = "districts/north"
 GROUPS = [
+    (r"^corpus-christi/", [("colleges/corpusChristi", "corpusChristi")]),
+    (r"^new-college/", [("colleges/newCollege", "newCollege", "ground")]),
+    (r"^keble/", [("colleges/keble", "keble")]),
+    (r"^wadham/", [("colleges/wadham", "wadham")]),
+    (r"^worcester-college/", [("colleges/worcesterCollege", "worcesterCollege")]),
+    (r"^somerville/", [("colleges/somerville", "somerville")]),
+    (r"^lady-margaret/", [("colleges/ladyMargaret", "ladyMargaret")]),
+    (r"^st-hughs/", [("colleges/stHughs", "stHughs")]),
+    (r"^st-hildas/", [("colleges/stHildas", "stHildas")]),
     (r"^(high-street|all-souls|brasenose|st-mary|university-college|magdalen|queens)/", HIGH),
     (r"^st-peter-east/", [("colleges/stPeterEast", "stPeter", "ground")]),
     (r"^st-edmund-hall/queens-lane$", [(CENTRAL+"highNorth", "stEdmund", "ground")]),

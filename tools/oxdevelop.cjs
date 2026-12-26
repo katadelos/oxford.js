@@ -52,6 +52,7 @@ function instrument(file,source){
     if(!source.includes(needle))throw Error('Workshop hook missing in '+file+': '+needle)
     source=source.replace(needle,replacement)
   }
+  if(file==='src/districts/central/highSouth.js')patch('  rhodes()','')
   if(file==='src/colleges/radcliffeColleges.js')patch('  highBrasenose()','')
   if(file==='src/survey/plotscape.js'){
     patch('if(!localWindrush)index.cells=yield* centralPlots(s)','')
