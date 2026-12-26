@@ -1,6 +1,5 @@
 import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
-import {grainPixels} from '../src/lighting/grain.js'
 import {visibility} from './visibility.js'
 import {shareRelief,aerialVertices,prepareRelief,buildingRelief,collectFrontages} from './relief.js'
 import * as T from 'three'
@@ -251,8 +250,14 @@ function partition(root){
       const cell=local?paint.map:Math.floor(x/180)+1024*Math.floor(z/180)
       if(!painted.has(cell))painted.set(cell,[])
       painted.get(cell).push(entry)
-    }else if(o.userData.relief&&o.userData.maxRange>0&&(mobile||o.userData.maxRange<=380)){
+    }else if(relief&&maxRange>0){
       entry.cost+=o.geometry.attributes.position.count*36+o.geometry.index.array.byteLength
+      // Desktop keeps the longer-range facades with the street. Count
+      // their vertices too, or a single packet can span several colleges.
+      if(!mobile&&maxRange>380){
+        streets.push(entry)
+        return
+      }
       // Keep relief separate from shells. Group by reach so a distant
       // cornice cannot pull in all the joinery along the same street.
       const band=mobile?o.userData.maxRange:380
@@ -373,12 +378,17 @@ function recordProgram(mesh){
 // Store repeated geometry, paints and textures in a shared dictionary.
 // Single-tile resources travel with the street which actually uses them.
 const relief=new WeakSet()
-const owners=new Map(),shared=new Set()
-for(const tile of tiles){
+const owners=new Map(),shared=new Set(),heavy=new Map()
+for(const [i,tile] of tiles.entries()){
   function use(asset){
     if(!asset)return
-    if(!owners.has(asset))owners.set(asset,tile)
-    else if(owners.get(asset)!==tile)shared.add(asset)
+    if(!owners.has(asset)){
+      owners.set(asset,i)
+      if(asset.isBufferGeometry&&!asset.userData.joinery&&
+        Object.values(asset.attributes).reduce((n,a)=>n+a.array.byteLength,0)>=65536)
+        heavy.set(asset,new Set())
+    }else if(owners.get(asset)!==i)shared.add(asset)
+    heavy.get(asset)?.add(i)
   }
   for(const {o,animal} of tile.items)if(!animal)o.traverse(mesh=>{
     if(!mesh.isMesh)return
@@ -429,6 +439,14 @@ const geometry=catalogue(g=>{
     return
   }
   if(!g.boundingSphere)g.computeBoundingSphere()
+  if(g.userData.crown){
+    const {clusters,...crown}=g.userData.crown
+    shapes.push({crown,clusters:store(clusters),sphere:sphere(g.boundingSphere)})
+    // The decoded street budget includes the expanded vertices and indices.
+    decoded+=g.index.array.byteLength-clusters.byteLength
+    for(const a of Object.values(g.attributes))decoded+=a.array.byteLength
+    return
+  }
   const variants=!probing&&relief.has(g)?(g.userData.buildings?buildingRelief(g):prepareRelief(g)):null
   const skyline=aerialVertices(g,variants)
   const attributes={}
@@ -453,9 +471,9 @@ const material=catalogue(m=>{
   paints.push(record)
 })
 const indices=[]
-function flush(){
+function flush(first,shapeCount){
   const packed=batches.finish(store)
-  const page={shapes,paints,textures,nodes,packed}
+  const page={shapes,paints,textures,nodes,packed,first,shapeCount}
   // Keep the mobile street budget independent of the visibility index.
   // Append the index after the compressed columns so it cannot change
   // a packet boundary, geometry offset or the cost of its metadata.
@@ -528,12 +546,23 @@ function visit(o,parent,lod,branch=false){
   }
 }
 const identity=new T.Matrix4()
+// A detailed tree model might be shared by just two neighbouring patches.
+// Keep one geometry ID across both, but only ship it with those patches.
+// Combine shapes with identical consumers into a single download.
+const libraries=new Map()
+let deferred=0
 for(const asset of shared){
-  if(asset.isTexture)texture(asset)
+  const users=heavy.get(asset)
+  if(users){
+    const key=[...users].join(',')
+    if(!libraries.has(key))libraries.set(key,{users,assets:[]})
+    libraries.get(key).assets.push(asset)
+    deferred++
+  }else if(asset.isTexture)texture(asset)
   else if(asset.isBufferGeometry)geometry(asset)
   else material(asset)
 }
-flush()
+flush(0,shapes.length+deferred)
 if(!mobile){
   // Match the four heights of each survey cell, including the apron
   // across terrain packet boundaries. The surface still uses the NE-SW cut.
@@ -546,9 +575,16 @@ if(!mobile){
   const courses=await post('/courses',apron)
   emit({courses:store(new Float32Array(await courses.arrayBuffer()))})
 }
-emit({mineral:store(grainPixels())})
 if(!mobile)emit({programs:[...programs.values()]})
 await write('shared')
+let library=0
+for(const {users,assets} of libraries.values()){
+  const first=geometry(assets[0])
+  for(let i=1;i<assets.length;i++)geometry(assets[i])
+  flush(first)
+  for(const i of users)(tiles[i].libraries??=[]).push(library)
+  await write('shapes-'+library++)
+}
 const reset=[geometry.seal(),material.seal(),texture.seal()]
 const manifest=[]
 function assemble({root,items}){
@@ -614,7 +650,7 @@ for(let first=0;first<tiles.length;first+=24){
     }
     population+=info.instances
     const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange)):kind==='fine'?90:undefined
-    manifest.push({bounds,western:root===local,kind,reach,bytes:info.bytes,nodes:info.nodes})
+    manifest.push({bounds,western:root===local,kind,reach,bytes:info.bytes,nodes:info.nodes,libraries:tile.libraries})
   }
 }
 await Promise.all([...pending,survey,lighting])

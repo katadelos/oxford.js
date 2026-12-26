@@ -39,6 +39,22 @@ function clusterMap(blade,seed,species){
   g.fillRect(0,0,192,192)
   return new T.CanvasTexture(canvas)
 }
+// Two crossing sprays grow from each cluster. Keep the cluster centres
+// and the seed so the viewer can draw the same eight vertices per shoot.
+export function clusterCrown({species,seed,radius},clusters){
+  const h=habits[species],rand=random(seed)
+  const leaves=sprays(h.width,(1+h.low)/2,add=>{
+    for(let j=0;j<clusters.length;j+=5){
+      const r=radius*Math.min(1.28,.76+.14*Math.sqrt(clusters[j+4]))*(.85+.27*rand())
+      const a=rand()*tau
+      for(let i=0;i<2;i++)add(clusters[j],clusters[j+1],clusters[j+2],r,r,a+i*1.57,rand()*1.62-.81,clusters[j+3])
+    }
+  },false)
+  const color=leaves.attributes.color,base=new T.Color(h.tint)
+  for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))
+  return leaves
+}
+
 function reduce(tree,species,seed){
   const axes=[],buds=[]
   let height=0,blade
@@ -64,7 +80,7 @@ function reduce(tree,species,seed){
   const green=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:clusterMap(blade,seed,species),alphaTest:.27})
   green.defines={CANOPY:1,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen(species))}
   function tier(far){
-    const {sweep,finish}=timber(),rand=random(seed),group=new T.Group()
+    const {sweep,finish}=timber(),group=new T.Group()
     for(const {path,radii} of axes){
       if(radii[0]<(far?.0028:.0013)*height)continue
       const p=[],r=[]
@@ -81,16 +97,15 @@ function reduce(tree,species,seed){
       const cell=cloud.get(key)
       cell.x+=x;cell.y+=y;cell.z+=z;cell.t+=t;cell.n++
     }
-    const leaves=sprays(h.width,(1+h.low)/2,add=>{
-      for(const {x,y,z,t,n} of cloud.values()){
-        const r=(far?farRadius:nearRadius)*Math.min(1.28,.76+.14*Math.sqrt(n))*(.85+.27*rand())
-        const tone=Math.min(1.08,.42+1.59*t/n)
-        const a=rand()*tau
-        for(let i=0;i<2;i++)add(x/n/height,y/n/height,z/n/height,r,r,a+i*1.57,rand()*1.62-.81,tone)
-      }
-    },false)
-    const color=leaves.attributes.color,base=new T.Color(h.tint)
-    for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))
+    const crown={species,seed,radius:far?farRadius:nearRadius}
+    const clusters=new Float64Array(cloud.size*5)
+    let j=0
+    for(const {x,y,z,t,n} of cloud.values()){
+      clusters.set([x/n/height,y/n/height,z/n/height,Math.min(1.08,.42+1.59*t/n),n],j)
+      j+=5
+    }
+    const leaves=clusterCrown(crown,clusters)
+    if(import.meta.worldCompiler)leaves.userData.crown={...crown,clusters}
     group.add(new T.Mesh(finish().scale(1/height,1/height,1/height),wood),new T.Mesh(leaves,green))
     for(const mesh of group.children){
       mesh.userData.level=mesh.userData.specimenPart=true

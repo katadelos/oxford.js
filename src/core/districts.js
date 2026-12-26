@@ -4,12 +4,14 @@ import {mobile} from './device.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
-// On the loading screen, resume as soon as the worker delivers a packet.
-// Once playing, the same generators run within the renderer's frame budget.
-async function startup(steps,budget=12){
+// Yield between construction passes so Enter responds even while the
+// standalone viewer is building whole districts on the main thread.
+export async function startup(steps,budget=12){
   let limit=performance.now()+budget
-  for(const wait of steps){
-    if(wait)await wait
+  for(;;){
+    const step=steps.next()
+    if(step.done)return step.value
+    if(step.value)await step.value
     if(performance.now()>limit){
       await new Promise(resolve=>setTimeout(resolve,0))
       limit=performance.now()+budget
@@ -42,13 +44,21 @@ function distance({bounds:[l,t,r,b]},x,z){
 export function districts(source,install,retire,expand,failed){
   const shared={shapes:[],paints:[],textures:[]}
   const url=name=>new URL(name+'.bin',source.directory).href
+  const libraries=new Map()
+  function shapes(id){
+    if(!libraries.has(id)){
+      const read=cityArchive(url('shapes-'+id))
+      libraries.set(id,startup(read({resources:shared}),2))
+    }
+    return libraries.get(id)
+  }
   function open(name){
     const item=packed.get(name)
     if(item){
       packed.delete(name)
       packedSize-=item.size
     }
-    return cityArchive(url(name),item?.download??source.initial.get(name))
+    return cityArchive(url(name),item?.download??source.initial.get(name),tiles[name]?.libraries?.map(shapes))
   }
   const tiles=[],cold=[]
   // Decoded packets share their ArrayBuffers. Each scene node also owns
@@ -134,7 +144,7 @@ export function districts(source,install,retire,expand,failed){
     expected.sort((a,b)=>b.predicted-a.predicted)
     fill()
   }
-  async function start([,x,z],group,builder,plots,streets){
+  async function start([,x,z,,height=1.7],group,builder,plots,streets,progress){
     const lighting={}
     const ground=reserveTerrain(x,z)
     const resources=startup(open('shared')({resources:shared}))
@@ -145,14 +155,21 @@ export function districts(source,install,retire,expand,failed){
     }
     async function nearby(){
       const requests=[]
+      // At street level start with the immediate blocks and their skyline.
+      // The first update fills the normal travel radius, ahead of walking.
+      // Keep the full panorama for elevated viewpoints.
+      const street=Math.min(entryRadius,40+Math.max(0,height-2)*2)
+      const buildings=Math.min(480,120+Math.max(0,height-2)*10)
       for(const [id,record] of (await source.tiles).entries()){
         const tile={...record,id,near:record.kind==='near',structure:record.kind==='structure',cost:record.bytes+3072*record.nodes}
         tiles.push(tile)
-        if(full||(!regional||tile.western)&&distance(tile,x,z)<=arrival(tile))requests.push(tile)
+        const radius=tile.kind==='skyline'?480:tile.structure?buildings:street
+        if(full||(!regional||tile.western)&&distance(tile,x,z)<=radius)requests.push(tile)
       }
+      let next=0,installed=0
       async function load(){
-        while(requests.length){
-          const tile=requests.shift(),read=open(tile.id)
+        while(next<requests.length){
+          const tile=requests[next++],read=open(tile.id)
           resident+=tile.cost
           await resources
           await ground
@@ -160,15 +177,15 @@ export function districts(source,install,retire,expand,failed){
           await startup(read({group:district,shared}))
           streets.add(district)
           tile.group=district
+          progress(++installed/requests.length)
         }
       }
-      await Promise.all(Array.from({length:mobile?2:4},load))
+      await Promise.all(Array.from({length:mobile?6:8},load))
     }
     await Promise.all([ground,resources,state(),startup(atlas({lighting})),nearby()])
     lighting.programs=shared.programs
     source.initial.clear()
     lighting.courses=shared.courses
-    lighting.mineral=shared.mineral
     return lighting
   }
   function priority(tile){

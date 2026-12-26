@@ -29,7 +29,7 @@ export function daylight(scene,air,renderer,staged,initial){
   air.surfaceWear={value:1}
   air.glassStrength={value:1}
   air.localBounce={value:1}
-  air.mineral={value:surfaceGrain(initial?.mineral)}
+  air.mineral={value:surfaceGrain()}
   if(import.meta.prebuilt&&!mobile){
     const table=new T.DataTexture(initial.courses,256,272,T.RGBAFormat,T.FloatType)
     table.needsUpdate=true

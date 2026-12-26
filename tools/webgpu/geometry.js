@@ -3,6 +3,7 @@ import {cityArchive} from '../../src/core/cityArchive.js'
 import {reserveTerrain,heightAt} from '../../src/landscape/terrain.js'
 import {world,angle} from '../../src/survey/southRoads.js'
 import {setts} from '../../src/landscape/sett.js'
+import {grainPixels} from '../../src/lighting/grain.js'
 import '../../src/university/libraryPaint.js'
 import '../../src/university/sheldonianHall.js'
 import '../../src/districts/north/eagle.js'
@@ -43,6 +44,8 @@ export async function street(status){
   for(const [i,{bounds:[a,b,c,d]}] of tiles.entries()){
     if(a<x+245&&c>x-30&&b<z+95&&d>z-65)ids.push(i)
   }
+  const libraries=new Set(ids.flatMap(i=>tiles[i].libraries??[]))
+  await Promise.all([...libraries].map(id=>read('shapes-'+id,{resources:shared})))
   const batch=new T.Group()
   let cursor=0
   async function load(){
@@ -153,5 +156,5 @@ export async function street(status){
   road.updateMatrixWorld()
   emit(road,0)
   return {vertices:vertices.subarray(0,v),indices:indices.subarray(0,k),signs,
-    mineral:shared.mineral,stone:setts().image.data,centre:new T.Vector3(x+30,0,z-10)}
+    mineral:grainPixels(),stone:setts().image.data,centre:new T.Vector3(x+30,0,z-10)}
 }

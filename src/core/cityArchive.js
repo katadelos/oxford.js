@@ -5,6 +5,7 @@ import {restoreTexture} from './lazyTextures.js'
 import {restoreCity,restoreHerds} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
 import {setts} from '../landscape/sett.js'
+import {clusterCrown} from '../landscape/v2/trees.js'
 import {installPlots} from '../survey/plotscape.js'
 import {outlines} from '../survey/plan.js'
 import {stream} from './stream.js'
@@ -51,9 +52,13 @@ function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box
 
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
-export function cityArchive(url,download){
+export function cityArchive(url,download,dependencies){
   const pages=[]
   let finished=false,error,wake
+  function failed(e){error=e;wake?.()}
+  // Inflate this street in parallel with its shared shapes. Do not take
+  // a copy of the shape table until all of its referenced slots are live.
+  if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;wake?.()},failed)
   function receive(bytes){
     return stream({op:'city',url,bytes},page=>{
       pages.push(page)
@@ -61,7 +66,7 @@ export function cityArchive(url,download){
     })
   }
   const request=download?download.then(receive):receive()
-  request.then(()=>{finished=true;wake?.()},e=>{error=e;wake?.()})
+  request.then(()=>{finished=true;wake?.()},failed)
   function* read(){
     while(!pages.length){
       if(error)throw error
@@ -77,6 +82,11 @@ export function cityArchive(url,download){
     return {record,view,bytes,grid}
   }
   return function* unpack({group,builder,plots,western,lighting,shared,resources}){
+    while(dependencies){
+      if(error)throw error
+      yield new Promise(resolve=>{wake=resolve})
+      wake=null
+    }
     const {shapes,paints,textures}=resources??{
       shapes:shared?.shapes.slice(),paints:shared?.paints.slice(),textures:shared?.textures.slice()
     }
@@ -87,7 +97,6 @@ export function cityArchive(url,download){
       const {record:r,view}=page
       if(shared&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
       if(r.courses)resources.courses=view(r.courses)
-      else if(r.mineral)resources.mineral=view(r.mineral)
       else if(r.programs)resources.programs=r.programs.map(programSample)
       else if(r.ground)restoreGround(r.ground,view)
       else if(r.rectangles)state[r.key]=page.grid
@@ -122,12 +131,23 @@ export function cityArchive(url,download){
           textures.push(t)
         }
         for(const m of r.paints)paints.push(paint(m,textures))
+        // Libraries may finish in any order. Reserve the entire shared
+        // prefix so street-local IDs and disposal always start after it.
+        if(r.shapeCount!==undefined)shapes.length=r.shapeCount
+        let slot=r.first??shapes.length
         for(const g of r.shapes){
+          if(g.crown){
+            const shape=clusterCrown(g.crown,view(g.clusters))
+            shape.boundingSphere=sphere(g.sphere)
+            shapes[slot++]=shape
+            yield
+            continue
+          }
           if(g.joinery){
             const shape=windowShape(g.joinery,g.joinery.part)
             shape.computeBoundingSphere()
-            shapes.push(shape)
-            if(shapes.length%16===0)yield
+            shapes[slot++]=shape
+            if(slot%16===0)yield
             continue
           }
           const shape=new T.BufferGeometry()
@@ -158,8 +178,8 @@ export function cityArchive(url,download){
               else shape.reliefLevels.push({error,variant})
             }
           }
-          shapes.push(shape)
-          if(shapes.length%32===0)yield
+          shapes[slot++]=shape
+          if(slot%32===0)yield
         }
         const layout=r.packed&&view(r.packed.layout),bounds=r.packed&&view(r.packed.bounds)
         const archivePoses=import.meta.webgpu&&r.packed?

@@ -45,8 +45,8 @@ export function grainPixels(){
   return new Uint8Array(pixels.buffer)
 }
 
-export function surfaceGrain(data){
-  const texture=new T.DataTexture(import.meta.prebuilt?data:grainPixels(),512,512)
+export function surfaceGrain(){
+  const texture=new T.DataTexture(grainPixels(),512,512)
   texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.generateMipmaps=true
   texture.minFilter=T.LinearMipmapLinearFilter

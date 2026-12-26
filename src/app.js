@@ -1,6 +1,6 @@
 import {workingBoats} from './water/workingBoats.js'
 import {lockKeeper} from './viewer/lockKeeper.js'
-import {districts} from './core/districts.js'
+import {districts,startup} from './core/districts.js'
 import {nearGarden,gardenFloor} from './colleges/worcesterLevels.js'
 import {architecture,centre,gradeOxford} from './city.js'
 import {nearMarketRooms,marketLevel} from './districts/central/marketWalk.js'
@@ -11,7 +11,7 @@ import {gradeDuckRoad} from './districts/north/duckRoad.js'
 import {gradeMarket} from './districts/north/witneyHill.js'
 import {gradeWitneyStation} from './districts/north/witneyStation.js'
 import {gradeBridge} from './districts/north/witneyBridge.js'
-import {northOxford,northOxfordViews} from './districts/north/northOxford.js'
+import {northOxfordSteps,northOxfordViews} from './districts/north/northOxford.js'
 import {atlas} from './viewer/atlas.js'
 import {growth} from './landscape/growth.js'
 import {farmland} from './landscape/fields.js'
@@ -42,13 +42,13 @@ import {patrol} from './activity/patrol.js'
 import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
 import {traceBuildings} from './survey/plan.js'
-import {plotIndex,plotscape,plotscapeSteps} from './survey/plotscape.js'
+import {plotIndex,plotscapeSteps} from './survey/plotscape.js'
 import {surveyMap,coordinates} from './viewer/map.js'
 import {walkingGround} from './survey/walkingGround.js'
 import {streetFittings} from './survey/streetFittings.js'
 import {world,grid,angle} from './survey/southRoads.js'
-import {south,water,clearSouth,southPlaces} from './districts/south.js'
-import {west,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
+import {southSteps,water,clearSouth,southPlaces} from './districts/south.js'
+import {westSteps,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
 import {installTransport} from './lighting/transport.js'
 import {daylight} from './lighting/daylight.js'
@@ -119,15 +119,11 @@ const review=!import.meta.packed&&import.meta.url.startsWith('http')&&new URLSea
   ?await import('../tools/pavements.js'):null
 // The hosted bundle drops all the local construction passes at build time.
 const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,expandWorld,loadFailed)
-const staged=localWindrush||!towns&&!review&&mobile&&centralView(places[linkedIndex()])
+const start=places[linkedIndex()]
+const staged=localWindrush||!towns&&!review&&centralView(start)&&new URLSearchParams(location.search).get('world')!=='full'
 const outer=(staged||towns)&&new T.Group()
-function complete(steps){
-  let step
-  do step=steps.next()
-  while(!step.done)
-  return step.value
-}
-const splash=$('#loading'),enter=$('#enter')
+const build=steps=>startup(steps,review?Infinity:48)
+const splash=$('#loading'),enter=$('#enter'),progress=splash.querySelector('progress')
 const entry=new Promise(resolve=>{
   if(review)return resolve()
   enter.hidden=false
@@ -142,16 +138,15 @@ const entry=new Promise(resolve=>{
 // Give WebKit a paint between passes, before the next district allocates
 // its temporary instance buffers.
 function loading(percent,message){
-  splash.querySelector('progress').value=percent
+  progress.value=percent
   splash.querySelector('span').textContent=message
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
-const start=places[linkedIndex()]
 await loading(15,'Preparing '+start[0]+'…')
 let plots,lighting
 if(import.meta.prebuilt){
   plots=plotIndex()
-  ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer),
+  ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer,fraction=>{progress.value=15+38*fraction}),
     !import.meta.webgpu&&installTransport(air.uniforms)])
 }else{
   gradeMarket()
@@ -161,24 +156,24 @@ if(import.meta.prebuilt){
   if(localWindrush){
     buildWindrush(s)
   }else{
-    complete(gradeOxford())
-    complete(centre(s))
+    await build(gradeOxford())
+    await build(centre(s))
     await loading(35,'Building the colleges and streets…')
-    west(s)
+    await build(westSteps(s))
     if(!staged){
-      northOxford(s)
-      complete(outskirts(s))
+      await build(northOxfordSteps(s))
+      await build(outskirts(s))
     }
   }
-  s.finish()
-  if(!localWindrush)south(scene)
+  await build(s.finishSteps())
+  if(!localWindrush)await build(southSteps(scene))
 }
 await loading(55,'Laying out streets and terrain…')
 paving(s)
 if(!import.meta.prebuilt){
   traceBuildings(scene,s.footprints)
   s.blocks.fittings=streetFittings(scene)
-  plots=plotscape(scene,localWindrush,undefined,s.blocks)
+  plots=await build(plotscapeSteps(scene,localWindrush,undefined,s.blocks))
 }
 const {inPlot,pavement,footways,kerb}=plots
 plots.index.blocks=s.blocks
@@ -193,13 +188,13 @@ function free(x,z){return train.clear(x,z)&&streetClear(x,z)}
 const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
 const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
   &&s.free(x,z)&&!pavement(x,z))
-if(!import.meta.prebuilt&&(localWindrush||!staged))complete(farmland(scene,clearField,true))
+if(!import.meta.prebuilt&&(localWindrush||!staged))await build(farmland(scene,clearField,true))
 let expansion,construction
 let pending=staged
 if(import.meta.prebuilt||outer){
   outer.userData.districts=true
   scene.add(outer)
-}else complete(farmland(scene,clearField))
+}else await build(farmland(scene,clearField))
 const {shadows,surfaces,deposits,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
 let districtPrograms=lighting?.programs
 lighting=null
@@ -676,7 +671,10 @@ function visit(i,instant=false){
   const ticket=++destination
   i=(i+places.length)%places.length
   const outside=pending&&(localWindrush?!inWindrush(places[i][0]):!centralView(places[i]))
-  const preparation=towns?towns.destination(places[i],outside,flying):outside?prepareRoute():null
+  // Only the opening location has already been installed. A changed
+  // hash during startup still needs the usual destination reservation.
+  const opening=!last&&places[i]===start
+  const preparation=towns&&!opening?towns.destination(places[i],outside,flying):outside?prepareRoute():null
   if(preparation&&!flying){
     const help=$('small'),previous=help.textContent
     const status='Preparing '+places[i][0]+'…'
