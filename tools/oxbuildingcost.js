@@ -3,6 +3,7 @@ export {joints}
 // Only loaded in development workshops. Keep attribution out of both the
 // scene's userData and the production material, instance and batching keys.
 import * as T from 'three'
+import {mark,owner as origin} from './oxowners.js'
 import {submission} from './oxcost.js'
 
 const labels=new WeakMap(),meshes=new WeakMap()
@@ -56,9 +57,27 @@ export function tag(frame,id,elevation){
   }
   return watch(frame,owner)
 }
+export function assembly(frame,result,id,minimum){
+  const owner=Object.create(labels.get(frame)??null)
+  owner.assembly=id
+  owner.minimum=minimum
+  owner.part??=id
+  return watch(result,owner)
+}
 export function part(frame,name){
   const owner=labels.get(frame)
   return name&&owner?watch({...frame},Object.assign(Object.create(owner),{part:name})):frame
+}
+
+// The breast, offsets, caps and pots may end up in separate instanced
+// draws and merged relief. Preserve the identity of this particular call.
+export function stack(frame,kind,x,z){
+  const label=Object.create(labels.get(frame)??null)
+  const stack={kind,x,z}
+  mark(stack)
+  stack.owner=origin(stack)
+  label.stack=stack
+  return watch({...frame},label)
 }
 
 export function batch(mesh,owners,key,cell){
@@ -87,6 +106,23 @@ export function slice(group,frame,key){
 }
 export function merged(mesh,group){
   meshes.set(mesh,{pieces:group.pieces,key:group.kind})
+}
+
+// Iterate ownership runs before any camera-dependent culling. The affine
+// instance buffer on touch pages has 12 components rather than 16.
+export function* members(mesh,g,count){
+  const {owner,owners,pieces,key}=meshes.get(mesh)??{}
+  const size=g.index?.count??g.attributes.position.count
+  const first=Math.max(0,g.drawRange.start),end=Math.min(size,first+g.drawRange.count)
+  for(let i=0;i<count;i++){
+    const range=mesh.userData.levels?.find(l=>l.count>i)?.range??mesh.userData.maxRange
+    if(pieces){
+      for(const [j,p] of pieces.entries()){
+        const a=Math.max(first,p.first),b=Math.min(end,pieces[j+1]?.first??size)
+        if(b>a)yield {tag:p.owner,key,i,start:a,end:b,range}
+      }
+    }else if(end>first)yield {tag:owners?.[i]??owner,key,i,start:first,end,range}
+  }
 }
 
 // Read only the aperture's own triangles, even when the sill and backing

@@ -1,7 +1,7 @@
 // Keep names on the original arrays until the model has projected them.
 const sources=new WeakMap(),projected=new WeakMap()
 export const errors=[]
-function caller(){
+function caller(deep=false){
   const frames=[]
   for(const line of new Error().stack.split('\n')){
     const match=line.match(/at (?:(.*?) \()?https?:\/\/[^/]+\/(src\/.*?\.js)(?:\?[^:]*)?:(\d+):\d+/)
@@ -12,6 +12,15 @@ function caller(){
   // Retain both the district call and shared factory so changes to either
   // can locate affected plots. Rows in loops share a source location.
   const primary=frames.find(f=>!f.source.startsWith('src/architecture/')&&!['range','wall','shell','houses','terrace','works','row','south','Object.block'].includes(f.function))||frames[0]
+  // A rear wing may be nested behind several placed() transforms.
+  // Pay for a longer stack only when the normal trace ends in the core.
+  if(!primary&&!deep){
+    const limit=Error.stackTraceLimit
+    try{
+      Error.stackTraceLimit=32
+      return caller(true)
+    }finally{Error.stackTraceLimit=limit}
+  }
   return primary?{...primary,frames:frames.slice(0,6)}:null
 }
 export function mark(item){sources.set(item,caller())}

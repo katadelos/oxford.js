@@ -7,15 +7,28 @@ export const facingDepth=.16
 export const maxGlazingDepth=.121
 
 export function facade(s,w,top,base,material,depth=facingDepth){
-  const openings=[]
+  const openings=[],eps=1e-7
+  const rejected=s.rejectedCuts=[]
   const panel=typeof material==='function'?material:(...args)=>s.box(...args,material)
   s.beforeBatch(()=>{
     panels(w,base,top,openings,(x,y,width,height)=>panel(x,y,-depth/2,width,height,depth))
   })
   return (x,y,width,height)=>{
     const left=x-width/2,right=x+width/2,bottom=y-height/2,head=y+height/2
-    if(left< -w/2||right>w/2||bottom<base||head>top)return .01
-    openings.push({left,right,bottom,head})
+    // Reconstructing an edge from centre and span can put it a few
+    // ulps outside the host. Snap only within a tenth of a micron.
+    const misses=[]
+    if(!(width>0&&height>0&&Number.isFinite(left+right+bottom+head)))misses.push('invalid dimensions')
+    if(left< -w/2-eps)misses.push('left')
+    if(right>w/2+eps)misses.push('right')
+    if(bottom<base-eps)misses.push('base')
+    if(head>top+eps)misses.push('top')
+    if(misses.length){
+      rejected.push({reason:misses.join(', '),x,y,width,height,bounds:[-w/2,base,w/2,top]})
+      return .01
+    }
+    openings.push({left:left<=-w/2+eps?-w/2:left,right:right>=w/2-eps?w/2:right,
+      bottom:bottom<=base+eps?base:bottom,head:head>=top-eps?top:head})
     return -.12
   }
 }

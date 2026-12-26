@@ -54,7 +54,7 @@ export function jointedArch(f,{width=2.14,spring=1.91,rise=width/2,band=.421,dep
     }
     return [...row(-extra*.55),...row(band+extra).reverse()]
   }
-  const height=spring-base-.144
+  const height=spring-base-.144,shoulders=[]
   for(const s of [-1,1]){
     const a=s*r,b=s*(r+band)
     bed(rect(a,base,b,base+height),0,depth)
@@ -66,15 +66,20 @@ export function jointedArch(f,{width=2.14,spring=1.91,rise=width/2,band=.421,dep
       cap[2][1]=y
       cap.splice(3,0,[a+s*band*Math.sin(angle),y],[a,spring])
     }
+    shoulders.push([[b,base],[b,base+height],cap[1],cap[2]])
     block(cap,.07,depth+.14,keyStone)
   }
-  bed(wedge(-1,1,0,steps*count),0,depth)
+  const ring=wedge(-1,1,0,steps*count)
+  bed(ring,0,depth)
   for(let i=0;i<count;i++){
     const a=2*i/count-1,b=2*(i+1)/count-1
     const centre=key&&i===(count-1)/2
     if(centre)block(insetContour(wedge(a,b,.109),.006),.128,depth+.171,keyStone)
     else stone(wedge(a,b),0,depth)
   }
+  // The springer, joints and lining of a passage share chord stations.
+  return {intrados:ring.slice(0,steps*count+1),
+    courseContour:[...shoulders[1],...ring.slice(steps*count+1),...shoulders[0].reverse()]}
 }
 
 export function rusticatedWall(f,{width=4.2,height=3.17,depth=.47,rows=8,columns=4,...settings}={}){

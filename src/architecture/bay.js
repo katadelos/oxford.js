@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {projection,cantedPlan} from './masonry/facetedBay.js'
 import {mouldings} from './nearby.js'
 import {face,sides,trim,stone} from './range.js'
 
@@ -21,17 +22,12 @@ export function cantedBay(s,spec){
     brackets,surround,trim:paint,tiers,courses})
 
   const f=face(s,x,0),front=frontWidth/2,cut=w/2-front
-  const span=Math.hypot(cut,depth),mitre=depth/(cut+span)
+  const bay=projection(f,cantedPlan(spec)),plan=bay.rail
+  const span=bay.facets[0].width,mitre=depth/(cut+span)
   const quad=mouldings(f)
   const colour=new T.Color(surround.tint??surround),shade=colour.clone().multiplyScalar(.61)
   const lead=new T.Color('#615e54')
 
-  // Sweep the common sections around both corners. Clip the back of
-  // the returns at the original wall, including on the sloping roof.
-  function plan(y,offset=0){
-    const r=front+offset*mitre,d=depth+offset,end=w/2+offset*span/depth
-    return [[-end,y,0],[-r,y,d],[r,y,d],[end,y,0]]
-  }
   function course(y,c,profile){
     let last
     for(const [offset,h] of profile){
@@ -66,13 +62,18 @@ export function cantedBay(s,spec){
     level=lintel+.122
   }
   apron(level,top)
-  quad(shade,...plan(base).reverse())
-  if(!coping)course(top,lead,[[0,0],[.072,0],[.072,.021]])
-  const eaves=top+(coping?.085:.021),edge=plan(eaves,coping?0:.072)
-  for(let i=0;i<3;i++)quad(lead,edge[i],edge[i+1],[0,eaves+.047,0])
+  if(spec.support)bay.support({colour:surround,...spec.support})
+  else if(!spec.openBase)quad(shade,...plan(base).reverse())
+  for(const hood of spec.weatherings??[])bay.weather(hood)
+  if(spec.roof)bay.roof({y:top,bed:top,...spec.roof})
+  else {
+    if(!coping)course(top,lead,[[0,0],[.072,0],[.072,.021]])
+    const eaves=top+(coping?.085:.021),edge=plan(eaves,coping?0:.072)
+    for(let i=0;i<3;i++)quad(lead,edge[i],edge[i+1],[0,eaves+.047,0])
+  }
 
   function facet(name,k,width,count){
-    const p=k?face(f,k*(front+cut/2),depth/2,k*Math.atan2(depth,cut)):face(f,0,depth)
+    const p=bay.facets[k+1].plane
     const b=s.elevation(id+'-'+name,p,{width,base,top,wall:surround})
     // A stone post or timber corner box separates the sash linings.
     // Only render its exposed faces. The two legs meet on the mitre.
@@ -130,5 +131,6 @@ export function cantedBay(s,spec){
       for(const points of [left,right])quad(colour,points[0],points[i-1],points[i])
     }
   }
+  spec.compose?.(bay)
   return faces
 }

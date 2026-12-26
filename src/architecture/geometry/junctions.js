@@ -2,10 +2,38 @@ import {Color} from 'three'
 import {mouldings} from '../nearby.js'
 import {cap} from './surfaces.js'
 
+const eps=1e-7
+// The masonry behind a course and its applied profile use the same stops.
+// An ordered portal can have a wider impost than jamb, or a narrower
+// head. Clip the outside contour to the actual height of this course.
+export function* courseStops(face,base,top){
+  yield* face.openings
+  for(const p of face.parts){
+    if(p.courseContour){
+      const xs=[],points=p.courseContour
+      let low=Infinity,high=-Infinity
+      for(let i=0;i<points.length;i++){
+        const [x,y]=points[i],[u,v]=points[(i+1)%points.length]
+        low=Math.min(low,y);high=Math.max(high,y)
+        if(y>=base&&y<=top)xs.push(x)
+        for(const h of [base,top])if(h>Math.min(y,v)&&h<Math.max(y,v))xs.push(x+(h-y)*(u-x)/(v-y))
+      }
+      if(!xs.length||low>=top||high<=base)continue
+      const a=Math.min(...xs),b=Math.max(...xs)
+      yield {x:p.x+(a+b)/2,width:b-a,y:(low+high)/2,height:high-low}
+    }else if(p.leaf)yield {x:p.x,y:p.y,width:p.width+.184,height:p.height}
+    else if(p.kind==='passage'&&Number.isFinite(p.x+p.y+p.width+p.height))yield p
+  }
+  // A profiled surround replaces the rectangular construction cut.
+  for(const stop of face.abutments??[]){
+    if(stop.part&&face.parts.some(p=>p.id===stop.part&&p.courseContour))continue
+    yield stop
+  }
+}
+
 // A course follows the outer envelope of the projections that cross its
 // section. Stations are cut once for the whole section, so a drip and an
 // ovolo turn together. Named parts can be declared after the course.
-const eps=1e-7
 export function courseRuns(face,{y,z=0,profile,around=[],stopAt=[],clearance=0,
     from=-face.width/2,to=face.width/2,returns=[0,0],mitres=[0,0]}){
   const base=Math.min(...profile.map(p=>p[1]))+y,top=Math.max(...profile.map(p=>p[1]))+y
@@ -18,7 +46,7 @@ export function courseRuns(face,{y,z=0,profile,around=[],stopAt=[],clearance=0,
     const p=typeof ref==='string'?face.parts.find(o=>o.id===ref):ref
     if(!p)throw Error('Unknown abutment '+face.id+'/'+ref)
     if(p.y!=null&&p.height!=null&&(p.y-p.height/2>=top-eps||p.y+p.height/2<=base+eps))return
-    const half=p.width/2+(stop?clearance+(p.leaf?.092:0):0)
+    const half=p.width/2+(stop?clearance+(typeof p.leaf==='string'?.092:0):0)
     // A surveyed intersection may differ from a named end pier by
     // floating-point roundoff. Keep the mitre on that common station.
     const a=p.x-half<=from+eps?from:p.x-half,b=p.x+half>=to-eps?to:p.x+half
@@ -32,8 +60,7 @@ export function courseRuns(face,{y,z=0,profile,around=[],stopAt=[],clearance=0,
   }
   for(const p of around)include(p,false)
   for(const p of stopAt)include(p,true)
-  for(const p of face.openings)include(p,true)
-  for(const p of face.parts)if(p.leaf)include(p,true)
+  for(const p of courseStops(face,base,top))include(p,true)
   cuts.sort((a,b)=>a-b)
   const runs=[]
   let run

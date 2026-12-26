@@ -1,15 +1,29 @@
 import * as T from 'three'
-import {section} from './profiles.js'
+import {archPath,section} from './profiles.js'
 
 const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const iron='#312e2c',edge='#625548',oak='#573727'
 const planks=['#533626','#553523','#62402c','#5c3926','#503220']
 const sides=[-1,1]
+const jamb=.405,impost=.55,hood=.527
+
+// Outside arris of the outermost order, including the projecting impost.
+// Keep the crown mitre from the same sweep as the visible moulding.
+function outline(head,r,spring,scale){
+  const points=[]
+  section(head,[[0,0],[hood*scale,0]],(a,b,c,d)=>{
+    if(!points.length)points.push(d.slice(0,2))
+    points.push(c.slice(0,2))
+  })
+  const side=k=>[[k*(r+jamb*scale),-.83],[k*(r+jamb*scale),spring-.115],
+    [k*(r+impost*scale),spring-.115],[k*(r+impost*scale),spring+.075]]
+  return [...side(-1),...points,...side(1).reverse()]
+}
 
 // The passage starts on the elevation plane and extends towards -z.
 // Stone, oak and iron share one indexed shell. Only the wicket moves.
-function shell({width,height,depth,gates,wicket,spring,stone,trim}){
-  const r=width/2,rise=height-spring
+function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},head){
+  const r=width/2
   const positions=[],indices=[],colours=[],colour=new T.Color()
   let place=p=>p
   function quad(c,...points){
@@ -30,20 +44,19 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim}){
   }
   // Two circular arcs with vertical tangents at the spring. The same
   // intrados clips the boards, forms the vault and carries the orders.
-  const peak=Math.max(rise,r*1.43)
-  const radius=(r*r+peak*peak)/(2*r),angle=Math.acos(1-r/radius)
-  const head=[],steps=depth?12:8
-  for(let i=-steps;i<=steps;i++){
-    const a=angle*(1-Math.abs(i)/steps)
-    head.push([Math.sign(i)*(r-radius*(1-Math.cos(a))),spring+rise/peak*radius*Math.sin(a)])
+  function top(x){
+    let i=1
+    while(i<head.length-1&&head[i][0]<x)i++
+    const [a,b]=head[i-1],[u,v]=head[i]
+    return b+(v-b)*Math.min(1,Math.max(0,(x-a)/(u-a)))
   }
   const path=[[-r,-.83],...head,[r,-.83]]
   function surround(){
     const scale=depth?1:.72
     sweep(path,[[0,.001],[0,.132],[.042,.174],[.093,.174],[.112,.152],[.144,.219],
-      [.18,.241],[.215,.226],[.241,.17],[.29,.205],[.313,.258],[.356,.258],[.405,.189],[.405,-.014]]
+      [.18,.241],[.215,.226],[.241,.17],[.29,.205],[.313,.258],[.356,.258],[jamb,.189],[jamb,-.014]]
       .map(([x,z])=>[x*scale,z]),stone)
-    sweep(head,[[.39,.1],[.41,.252],[.47,.291],[.514,.265],[.527,.2],[.527,-.009]]
+    sweep(head,[[.39,.1],[.41,.252],[.47,.291],[.514,.265],[hood,.2],[hood,-.009]]
       .map(([x,z])=>[x*scale,z]),trim)
     for(const k of sides){
       const x=k*r
@@ -51,19 +64,19 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim}){
       const z=[.19,.282,.31,.305]
       for(let i=1;i<ends.length;i++){
         const y=ends[i-1],t=ends[i]
-        quad(i===1?stone:trim,[x,y,z[i-1]],[x+k*.55*scale,y,z[i-1]],
-          [x+k*.55*scale,t,z[i]],[x,t,z[i]])
+        quad(i===1?stone:trim,[x,y,z[i-1]],[x+k*impost*scale,y,z[i-1]],
+          [x+k*impost*scale,t,z[i]],[x,t,z[i]])
       }
-      for(const a of [x,x+k*.55*scale])
+      for(const a of [x,x+k*impost*scale])
         quad(stone,[a,spring-.115,0],[a,spring-.115,.19],[a,spring+.075,.305],[a,spring+.075,0])
-      quad(stone,[x,spring+.075,.305],[x+k*.55*scale,spring+.075,.305],
-        [x+k*.55*scale,spring+.075,0],[x,spring+.075,0])
+      quad(stone,[x,spring+.075,.305],[x+k*impost*scale,spring+.075,.305],
+        [x+k*impost*scale,spring+.075,0],[x,spring+.075,0])
     }
   }
   surround()
   if(depth){
     place=([x,y,z])=>[-x,y,-depth-z]
-    surround()
+    if(!continued)surround()
     place=p=>p
     // A full-height pocket behind the front arch takes the folded
     // gate leaves, including their pointed upper corners.
@@ -72,7 +85,7 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim}){
       const [x,y]=head[i-1],[u,v]=head[i]
       for(const [a,b] of vaults){
         quad('#987e60',[x,y,a],[u,v,a],[u,v,b],[x,y,b])
-        for(const z of [a,b])quad(stone,[x,y,z],[u,v,z],[u,height,z],[x,height,z])
+        for(const z of [a,b])if(!continued||z!==-depth)quad(stone,[x,y,z],[u,v,z],[u,height,z],[x,height,z])
       }
     }
   }
@@ -82,7 +95,6 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim}){
     if(depth)place=([x,y,z])=>[k*(r-.018-z),y,-.54-r+k*x]
     const count=Math.max(4,Math.round(r/.152)),pitch=r/count
     const cut=wicket&&k===-1
-    const top=x=>spring+rise/peak*Math.sqrt(Math.max(0,radius*radius-(radius-r+Math.abs(x))**2))
     for(let i=0;i<count;i++){
       const a=k*(i*pitch+.006),b=k*((i+1)*pitch-.006)
       const low=cut&&i&&i<count-1?wicket.height+wicket.sill:-.69
@@ -144,9 +156,17 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim}){
 // portal's level frame so no survey coordinates leak into the renderer.
 export function portals({stone,trim}){
   const batches=new Map()
-  return function portal(f,{id,x=0,width,height,depth=0,gates=false,wicket,spring=.61*height}){
-    const spec={width,height,depth,gates,wicket,spring,stone,trim}
-    if(id)f.part(id,{kind:depth?'passage':'entrance',x,y:height/2,...spec})
+  return function portal(f,{id,x=0,width,height,depth=0,gates=false,wicket,spring=.61*height,
+      cut=false,rear,exit='exit',continued=false}){
+    const spec={width,height,depth,gates,wicket,spring,stone,trim,continued}
+    const head=archPath(0,spring,width/2,height-spring,true,depth?12:8)
+    const courseContour=outline(head,width/2,spring,depth?1:.72)
+    function mouth(g,name,x){
+      if(cut)g.aperture({x,width,top:height,base:depth?undefined:-.83,part:name})
+      if(name)g.part(name,{kind:depth?'passage':'entrance',x,y:height/2,z:-depth/2,...spec,courseContour})
+    }
+    mouth(f,id,x)
+    if(rear)mouth(rear,exit,-x)
     const key=JSON.stringify(spec)
     const [a,b]=f.survey(x,0)
     const pose=new T.Matrix4().makeRotationY(f.yaw).setPosition(a,f.datum,b)
@@ -156,7 +176,7 @@ export function portals({stone,trim}){
       const instances=[]
       batches.set(key,{inverse,instances})
       f.beforeBatch(()=>{
-        const mesh=new T.InstancedMesh(shell(spec),paint,instances.length)
+        const mesh=new T.InstancedMesh(shell(spec,head),paint,instances.length)
         instances.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
         mesh.computeBoundingSphere()
         mesh.castShadow=mesh.receiveShadow=true
@@ -169,5 +189,6 @@ export function portals({stone,trim}){
       const r=width/2,pitch=r/Math.max(4,Math.round(r/.152))
       f.box(x-r/2,wicket.sill+wicket.height/2,.023,r-2*pitch,wicket.height,.06,{door:oak,kind:'boarded'})
     }
+    return {x,width,height,spring,depth,intrados:head}
   }
 }

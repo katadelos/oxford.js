@@ -24,6 +24,7 @@ module.exports=function costTrace(path,source){
   }
   if(path.endsWith('/core/placement.js')){
     hook('  return {','  return oxCost.child(builder,{')
+    hook('  return result','  return oxCost.assembly(frame,result,id,minimum)')
     hook('builder.add(o)}\n  }','builder.add(o)}\n  })')
   }
   if(path.endsWith('/architecture/shopfront.js')){
@@ -106,6 +107,12 @@ module.exports=function costTrace(path,source){
     hook('if(points.length===4)indices.push(i,i+2,i+3)\n  }',m=>m+';return trace.pen(quad,vertices,pose)')
     hook('const mesh=new T.Mesh(g,finish)',m=>m+';trace.finish(mesh,batch.vertices)')
     source="import * as trace from '/tools/oxprofiles.js';"+source
+  }
+  if(path.endsWith('/architecture/range.js')){
+    hook('function stack(s,x,y,z,n=3,c=shadow){',m=>m+"s=oxCost.stack(s,'stack',x,z);")
+  }
+  if(path.endsWith('/architecture/roofs/assembly.js')){
+    hook('const g=face(f,x,z,yaw),spacing=',"const g=oxCost.stack(face(f,x,z,yaw),'roofStack',x,z),spacing=")
   }
   if(path.endsWith('/architecture/portal.js')){
     hook('instances.push(pose.', 'oxCost.portal(instances,f,id);instances.push(pose.')

@@ -8,7 +8,7 @@ import {timberGlass,sillShape,windowShape} from './windowShapes.js'
 import {lazyTexture} from './lazyTextures.js'
 import {spatialIndex,rectangleAt} from './spatial.js'
 import {mobile} from './device.js'
-import {level} from './placement.js'
+import {level,detailRanges as ranges} from './placement.js'
 import {ground} from '../landscape/terrain.js'
 import * as T from 'three'
 // Store large forms first. Each distance band draws a shorter prefix of the
@@ -17,7 +17,6 @@ import * as T from 'three'
 // These IDs live only until the compiler packs the per-instance finish.
 const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
 const shapes=new Map(),palette=new Map()
-const ranges=[Infinity,6400,3200,1600,800,380,185,90,48,26]
 // Visibility streams and illuminated windows wrap a shared shape. Only
 // the instance attribute belongs to the wrapper, not the vertex buffers.
 export function disposeInstanceShape(shape){
@@ -190,11 +189,14 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   const pages=[],capacity=4096,stride=15
   let used=0
   function batch(key,geometry,transform,color){
+    const minimum=color?.memberBand
+    if(minimum)color=color.finish
     const m=transform.elements,x=m[12],z=m[14]
     const source=color?.gas?'gas':color?.display?'display':color?.pendant?'pendant':''
     // Even the farthest lit pane must survive a view along the 62 m hall.
-    const bandIndex=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
+    const normal=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
       key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
+    const bandIndex=minimum?Math.min(normal,minimum):normal
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(trim&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
     const role=color?.role
@@ -233,7 +235,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Reject fine fittings by their unrotated dimensions before doing
     // any trigonometry. Retain lights and borderline sizes for detail().
-    if(trim&&!color?.gas&&!color?.display&&!color?.pendant&&!color?.ornament&&
+    if(trim&&!color?.memberBand&&!color?.gas&&!color?.display&&!color?.pendant&&!color?.ornament&&
       Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324)return
     if(!rx&&!rz){
       const c=Math.cos(ry),s=Math.sin(ry)
@@ -303,6 +305,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function box(x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Explicitly cut windows already have a reveal. Custom glass can
     // opt into the same cut even when tinted outside the daylight palette.
+    if(color?.memberBand)return solid(x,y,z,w,h,d,color,ry,rz,rx)
     if(color?.window){
       const spec=color.window,a=ry+(spec.side<0?Math.PI:0)
       if(joinery)return joinery.window(x,y,z,w,h,spec,a)

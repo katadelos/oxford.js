@@ -178,3 +178,50 @@ export function mitredRange(spec){
   const rear=elevation('rear',face(s,(L+R)/2,-depth,pi),R-L,depth,-1)
   return {front,rear,model,ridge,ends}
 }
+
+// A short passage between existing ranges. Unlike a street mitre the
+// two end walls are already fixed, normal to their respective ridges.
+// Work about the ridge centre so both skins, cheeks and footprints meet
+// those planes without moving the opening off its surveyed axis.
+export function abuttingPassage(centre,{previous,from,to,next,depth,base,eaves,wall,width,height,x=0}){
+  const half=Math.hypot(to[0]-from[0],to[1]-from[1])/2,d=depth/2
+  const angle=bearing(from,to)
+  const slopes=[Math.tan(angle-bearing(previous,from)),Math.tan(angle-bearing(to,next))]
+  const edge=(k,z)=>k*half+z*slopes[k<0?0:1]
+  const jamb=k=>x+k*width/2
+  const inner=d-facingDepth,draw=masonryFaces(centre,wall)
+  const plan=(a,b,l,r)=>[[l(a),a],[r(a),a],[r(b),b],[l(b),b]]
+  const left=z=>edge(-1,z),right=z=>edge(1,z)
+  function solid(points,low,high){
+    const top=points.map(([u,z])=>[u,high,z]),foot=points.map(([u,z])=>[u,low,z])
+    draw(...top)
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      draw(foot[i],foot[j],top[j],top[i])
+    }
+    draw(...foot.reverse())
+  }
+  if(!(height>base&&height<eaves&&inner>0&&width>0))throw Error('Invalid abutting passage')
+  for(const k of [-1,1]){
+    const u=jamb(k),outer=z=>edge(k,z)
+    const l=k<0?outer:()=>u,r=k>0?outer:()=>u
+    const a=outer(d),b=outer(-d),span=Math.min(k*(a-u),k*(b-u))
+    if(!(span>0))throw Error('Party wall crosses jamb')
+    centre.footprintPolygon(plan(d,-d,l,r))
+    centre.obstacle(u+k*span/2,0,span,depth)
+    centre.obstacle((a+b)/2,0,.001,Math.hypot(depth,a-b),Math.atan2(a-b,depth))
+    solid(plan(inner,-inner,l,r),base,eaves)
+  }
+  solid(plan(inner,-inner,()=>jamb(-1),()=>jamb(1)),height,eaves)
+  function skin(f,k){
+    f.cut=facade(f,2*half,eaves,base,(u,y,z,w,h)=>{
+      const a=k*u-w/2,b=k*u+w/2
+      const l=Math.abs(a+half)<1e-7?left:()=>a,r=Math.abs(b-half)<1e-7?right:()=>b
+      const points=plan(k>0?d:-inner,k>0?inner:-d,l,r)
+      if(points[0][0]>=points[1][0]||points[3][0]>=points[2][0])throw Error('Aperture crosses party wall')
+      solid(points,y-h/2,y+h/2)
+    })
+    return f
+  }
+  return {skin,outline:plan(d,-d,left,right).map(p=>centre.survey(...p))}
+}

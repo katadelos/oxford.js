@@ -1,4 +1,5 @@
-import {joinedCourse} from './geometry/junctions.js'
+import {retain} from '../core/placement.js'
+import {joinedCourse,courseStops} from './geometry/junctions.js'
 import {facade,panels} from '../core/facade.js'
 import {doorway} from './door.js'
 import {shopfront} from './shopfront.js'
@@ -31,6 +32,25 @@ export function building(s,spec){
     const face={width,base:spec.base??0,top:eaves,wall,...options,...frame(plane),id,parts:[],openings:[]}
     model.elevations.push(face)
     const f={...plane,w:face.width,part:part(face.parts),opening}
+    // One rectangular cut for the full depth of an applied reveal.
+    const abut=stop=>{
+      const stops=face.abutments??=[]
+      stops.push(stop)
+    }
+    f.aperture=({x=0,width,base=face.base,top,part})=>{
+      const y=(base+top)/2,height=top-base,depth=f.cut(x,y,width,height)
+      if(depth<0)abut({x,y,width,height,part})
+      return depth
+    }
+    f.courseStops=(bottom,top)=>courseStops(face,bottom,top)
+    // A projecting order has its own openings but stops courses on the
+    // backing elevation. Measure it in that plane, including datum shifts.
+    f.abut=(child,{x=0,width=child.w,base,top})=>{
+      const [a,b]=child.survey(x,0),[u,v]=face.origin
+      if(Math.abs(Math.sin(child.yaw-face.yaw))>1e-7)throw Error('Expected parallel abutment on '+face.id)
+      const station=(a-u)*Math.cos(face.yaw)-(b-v)*Math.sin(face.yaw)
+      abut({x:station,width,y:(base+top)/2+child.datum-face.datum,height:top-base})
+    }
     f.door=spec=>doorway(f,spec)
     f.shop=spec=>shopfront(f,spec)
     f.bay=spec=>cantedBay(f,spec)
@@ -39,18 +59,23 @@ export function building(s,spec){
     f.elevation=(child,frame,options)=>elevation(id+'-'+child,frame,options)
     // Stop courses and plinths at doors and windows regardless of the
     // order in which they were declared. Keep the bond across the join.
-    f.course=({y,z=0,height,depth,material})=>f.beforeBatch(()=>{
+    f.course=({y,z=0,height,depth,material,assembly,from=-face.width/2,to=face.width/2})=>f.beforeBatch(()=>{
       const bottom=y-height/2,top=y+height/2
       const cuts=[]
-      for(const o of [...face.openings,...face.parts.filter(p=>p.leaf)]){
+      for(const o of f.courseStops(bottom,top)){
         const low=Math.max(bottom,o.y-o.height/2),high=Math.min(top,o.y+o.height/2)
         if(low>=high)continue
-        const jamb=o.leaf?.092:0
-        cuts.push({left:o.x-o.width/2-jamb,right:o.x+o.width/2+jamb,bottom:low,head:high})
+        cuts.push({left:o.x-o.width/2,right:o.x+o.width/2,bottom:low,head:high})
       }
-      panels(face.width,bottom,top,cuts,(x,v,w,h)=>f.box(x,v,z,w,h,depth,material))
+      if(from> -face.width/2)cuts.push({left:-face.width/2,right:from,bottom,head:top})
+      if(to<face.width/2)cuts.push({left:to,right:face.width/2,bottom,head:top})
+      // A narrow remnant between adjacent jambs still belongs to the
+      // continuous course. Apply its distance band after clipping.
+      const host=assembly?retain(f,assembly):f
+      panels(face.width,bottom,top,cuts,(x,v,w,h)=>host.box(x,v,z,w,h,depth,material))
     })
     if(face.skin)f.cut=facade(f,face.width,face.top,face.base,face.wall)
+    if(f.rejectedCuts)face.rejectedCuts=f.rejectedCuts
     // Centre and height include the head. Authors work in metres. Only the
     // instanced shape stores the head rise as a fraction of the aperture.
     function opening(o,glazier){

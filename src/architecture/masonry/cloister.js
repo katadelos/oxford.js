@@ -51,7 +51,9 @@ export function vaultedWalk(f,{pier,leaf,top,colour,trim,respond=.16,base=-.7,
     const {kind,yaw,turn,other}=support??{kind:'pier',yaw:0}
     const wall=kind==='wall',corner=turn&&!wall
     const width=corner?leaf+pier/2:pier,d=wall?respond:corner?width:kind==='pier'?pier:leaf
-    const shift=wall?-d/2:kind==='pier'?0:corner?(leaf-pier/2)/2:d/2
+    // At an inside turn both leaves lie in the same quadrant. Keep the
+    // clear vault corner free, with half a pier beyond each outer arris.
+    const shift=wall?-d/2:kind==='pier'?0:turn===1?(leaf-pier/2)/2:d/2
     const x=p.x+shift*(Math.sin(yaw)+(corner?Math.sin(other):0))
     const z=p.z+shift*(Math.cos(yaw)+(corner?Math.cos(other):0))
     const g=face(f,x,z,yaw)
@@ -65,11 +67,12 @@ export function vaultedWalk(f,{pier,leaf,top,colour,trim,respond=.16,base=-.7,
   for(const arc of arcs){
     arc.start=supports.get(arc.a).turn??0
     arc.end=supports.get(arc.b).turn??0
+    arc.l=-arc.width/2+pier/2+(arc.start<0?leaf:0)
+    arc.r=arc.width/2-pier/2-(arc.end<0?leaf:0)
+    if(arc.r<=arc.l)throw Error('Arcade too narrow at return')
   }
-  repeated(f,arcs,a=>[a.width,a.left,a.right,a.start,a.end],(g,{width,left,right,start,end})=>{
+  repeated(f,arcs,a=>[a.width,a.left,a.right,a.start,a.end],(g,{width,left,right,start,end,l,r})=>{
     const draw=mouldings(g,900),trace=stoneTrace(draw)
-    const l=-width/2+(start<0?leaf:pier/2),r=width/2-(end<0?leaf:pier/2)
-    if(r<=l)throw Error('Arcade too narrow at return')
     const arc=samples(28,t=>{
       const x=(r+l-(r-l)*Math.cos(Math.PI*t))/2
       return [x,left+(right-left)*t+grid.rise*Math.sin(Math.PI*t)]
@@ -89,7 +92,7 @@ export function vaultedWalk(f,{pier,leaf,top,colour,trim,respond=.16,base=-.7,
   if(paving)for(const {points} of cells)parcel(points.map(p=>f.survey(p.x,p.z)),paving)
   repeated(f,cells,c=>[c.width,c.depth,...c.points.map(p=>p.y)],(g,{width,depth,points,rise})=>
     vault(g,{style:'groin',width,depth,springCorners:points.map(p=>p.y),rise,colour:dress}))
-  return plan
+  return {...plan,arcs}
 }
 
 export function cloister(f,{from,to,count,depth,leaf,...spec}){

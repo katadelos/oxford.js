@@ -50,6 +50,15 @@ export function roofWing({x=0,z=0,y=0,width,depth,rise,offset=0,hip=0,yaw=0}){
   const ridge=left+right===width?[l]:[l,h]
   return [[p,q,...ridge.slice().reverse()],[r,t,...ridge],...(right?[[q,r,h]]:[]),...(left?[[t,p,l]]:[])]
 }
+// Four surveyed corners of one unbroken roof slope. The author chooses
+// which opposing corners share the straight generator. Preserve that
+// ownership through both envelope trimming and cuts for stacks.
+export function roofField(points,{diagonal=0,colour}={}){
+  if(points.length!==4||![0,1].includes(diagonal))throw Error('Expected four roof corners and diagonal 0 or 1')
+  const [a,b,c,d]=diagonal?[...points.slice(1),points[0]]:points
+  const field={}
+  return [[a,b,c],[c,d,a]].map(points=>({points,field,colour}))
+}
 function plane(face){
   const points=face.points??face
   const [a,b,c]=points.map(p=>new Vector3(...p))
@@ -57,7 +66,7 @@ function plane(face){
   if(Math.abs(n.y)<eps)throw Error('Vertical or collapsed roof face')
   const height=(x,z)=>a.y-((x-a.x)*n.x+(z-a.z)*n.z)/n.y
   if(points.some(([x,y,z])=>Math.abs(y-height(x,z))>.001))throw Error('Non-planar roof face')
-  return {colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height}
+  return {field:face.field,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height}
 }
 
 // A projection is used both for the bearing and for the actual cut.
@@ -168,11 +177,15 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
       }
       return
     }
+    if(p.field!=null&&p.field===q.field)return
     const [x,,z]=rail(p,1,0)[0],slope=p.height(x,z)-q.height(x,z)
     if(Math.abs(slope)<eps)return
     const valley=slope>0
-    joints.push({a,b,valley})
-    if(!seams)return
+    const kind=valley?'valley':Math.abs(a[1]-b[1])<eps?'ridge':'hip'
+    const joint={a,b,valley,kind}
+    joints.push(joint)
+    const showSeam=typeof seams==='function'?seams(joint):seams
+    if(!showSeam)return
     const profile=valley?[[.184,.031],[.172,.009],[0,.009],[-.172,.009],[-.184,.031]]:
       [[.122,.007],[.056,.026],[.032,.071],[0,.091],[-.032,.071],[-.056,.026],[-.122,.007]]
     loft(f,lead,profile.map(([d,h])=>rail(d>0?p:q,d,h)),{closed:false,smooth:false,range:1600})

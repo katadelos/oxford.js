@@ -52,3 +52,29 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
 export function level(builder,a,b){
   return placed(builder,0,0,0,surveyPoint(...world(a,b))[2])
 }
+
+// Longest to shortest. A smaller index keeps the instance for longer.
+export const detailRanges=[Infinity,6400,3200,1600,800,380,185,90,48,26]
+
+// Structural fittings share a minimum draw distance with their host.
+// Wrap only the solid primitives. Explicit joinery and mesh recipes
+// have their own visibility rules and should use the original frame.
+export function retain(frame,id,minimum=185){
+  const band=detailRanges.indexOf(minimum)
+  if(!id||band<1||minimum<185)throw Error('Expected assembly name and detail band of at least 185 m')
+  const result={...frame},finishes=new Map()
+  for(const method of ['box','beam','ball','cyl','gable']){
+    const at=method==='beam'?7:6
+    result[method]=(...args)=>{
+      const paint=args[at]
+      if(!finishes.has(paint)){
+        if(paint?.door||paint?.doorcase||paint?.window||paint?.inset||paint?.glass)
+          throw Error('Use the joinery frame for openings in '+id)
+        finishes.set(paint,{memberBand:Math.min(band,paint?.memberBand??band),finish:paint?.finish??paint})
+      }
+      args[at]=finishes.get(paint)
+      frame[method](...args)
+    }
+  }
+  return result
+}
