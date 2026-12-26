@@ -1,3 +1,6 @@
+import {retain} from '../core/placement.js'
+import {drapedStatue} from '../architecture/ornament/figureRelief.js'
+import {headwear,mitre} from '../architecture/ornament/heraldry.js'
 import {mitredRange} from '../architecture/mitredRange.js'
 import {Color} from 'three'
 import {section} from '../architecture/profiles.js'
@@ -20,7 +23,7 @@ const inferred='Roof falls, court lights, carvings, stone colours and heights es
 const depth=10.86,eaves=12.08,tower=5.84
 const rooms=[[2.62,2.21],[6.31,2.27],[10.06,1.96]]
 function spec(name){
-  return {id:'exeter/broad/'+name,period:1905,source,inferred,wall:ash,depth,eaves,roof:{rise:3.38,cover:slate}}
+  return {id:'exeter/broad/'+name,period:1913,source,inferred,wall:ash,depth,eaves,roof:{rise:3.38,cover:slate}}
 }
 
 function plan(){
@@ -46,15 +49,21 @@ function wing(s,name){
     f.course({y,z:.037,height:.137,depth:.264,material:trim})
     f.course({y:y+.084,z:.081,height:.052,depth:.239,material:drip})
   }
+  // Staircase 12 and the Rector's Lodgings return across the end
+  // bays on the court. Keep the party walls blind below their roofs.
+  for(const y of [1.03,4.42,8.29,11.99])rear.course({y,z:.05,height:.143,depth:.252,material:trim})
   for(let i=0;i<6;i++){
+    if(east?i>0:i<2)continue
     const x=p.w*((i+.5)/6-.5)
     for(const [j,[y,height]] of rooms.entries())
-      rear.opening({id:'quad-'+i+'-'+j,x,y,kind:'square',width:1.61,height:height*.91,lights:2,rows:5,trim:ash})
+      if(!j&&i===4)rear.door({id:'staircase',x,width:1.42,height:2.82,kind:'boarded'})
+      else rear.opening({id:'quad-'+i+'-'+j,x,y,kind:'square',width:1.61,height:height*.91,lights:2,rows:5,trim:ash})
   }
   return f
 }
 
-function pipe(f,x){
+function pipe(host,x){
+  const f=retain(host,'broad-pipe')
   f.cyl(x,6,.208,.065,.065,12.06,lead,8)
   for(const y of [1.19,4.59,8.44,11.88])f.cyl(x,y,.208,.102,.102,.144,lead,8)
   f.box(x,12.14,.213,.276,.287,.272,lead)
@@ -112,23 +121,33 @@ function westWing(f){
   f.box(0,13.07,-.172,1.45,2.337,1.02,ash)
   for(const y of [4.37,8.29,11.99,14.23])f.box(0,y,.039,1.62,.163,.791,trim)
   for(const k of sides)pipe(f,k*6.79)
-  for(const x of [-f.w/2+.596,0,f.w/2-.596])chimneys(f,x)
+  for(const x of [-f.w/2+.596,0,f.w/2-.596])chimneys(retain(f,'broad-flues'),x)
 }
 
 const portal=portals({stone:'#c8b28e',trim})
 function gateway(s){
   const p=face(s,-1.13,.23),d=depth+.23,h=16.41
   const model=building(p,{...spec('gate'),width:tower,depth:d,eaves:h,roof:{rise:0,cover:lead}})
-  const f=model.elevation('front',p,{skin:true,base:4.6})
-  const rear=model.elevation('court',face(p,0,-d,pi),{skin:true,base:4.6})
+  const f=model.elevation('front',p,{skin:true,base:-1.28})
+  const rear=model.elevation('court',face(p,0,-d,pi),{skin:true,base:-1.28})
   for(const k of sides){
     const x=k*(tower+2.84)/4,w=(tower-2.84)/2
-    p.box(x,1.66,-d/2,w,5.88,d,ash)
+    p.box(x,1.66,-d/2,w,5.88,d-2*facingDepth,ash)
     p.block(x,-d/2,w,d)
   }
   p.box(0,(h+4.6)/2,-d/2,tower,h-4.6,d-2*facingDepth,ash)
-  portal(f,{id:'passage',width:2.84,height:4.6,depth:d,spring:2.57,gates:true})
+  portal(f,{id:'passage',width:2.84,height:4.6,depth:d,spring:2.57,gates:true,cut:true,rear})
+  for(const k of sides){
+    const side=face(p,k*tower/2,-d/2,k*pi/2)
+    side.box(0,h,.012,d,.213,.437,trim)
+    for(let i=-3;i<=3;i++){
+      side.box(i*1.319,h+.36,-.081,.812,.594,.365,ash)
+      side.box(i*1.319,h+.704,-.081,.87,.117,.45,trim)
+    }
+  }
+  p.box(0,h-.021,-d/2,tower-.31,.109,d-.32,lead)
   for(const end of [f,rear]){
+    for(const y of [4.725,9.839,12.932,16.08])end.course({y,z:.046,height:.109,depth:.217,material:drip})
     end.box(0,h,.012,tower+.19,.213,.437,trim)
     for(let i=-2;i<=2;i++){
       const x=i*1.251
@@ -241,18 +260,48 @@ function gateDetail(f){
     f.box(k*2.231,3.937,.181,.741,1.056,.328,trim)
     pipe(f,k*(tower/2-.099))
   }
-  // Central robed figure in the upper niche, reduced to the main folds.
-  f.box(0,13.304,.216,.854,.206,.586,trim)
-  f.cyl(0,14.159,.225,.323,.174,1.571,ash,9)
-  for(const k of sides)f.beam(k*.233,14.826,.26,k*.094,14.385,.467,.154,trim)
-  f.ball(0,15.056,.245,.174,.231,.17,trim)
-  f.box(0,15.481,.188,.755,.112,.525,ash)
-  f.cyl(0,15.736,.201,.463,.05,.47,trim,6)
+  niche(retain(f,'broad-founder'))
+}
+
+// April 2026 Broad St panorama at 453.30,50.51, looking 155° up
+// between the lancets. The dark against the shoulders is the canopy's
+// shadow. Attribution to Stapledon tentative (Van der Krogt GBse133).
+// Mitre, hand positions and hidden folds interpreted, no staff assumed.
+function niche(f){
+  const y=13.426
+  f.part('founder',{kind:'sculpture',x:0,y:y+1.004,z:.297,width:1.135,height:3.184})
+  for(const [v,r,R,h] of [[-.426,.227,.103,.314],[-.261,.454,.211,.181],
+    [-.152,.551,.455,.097],[-.064,.489,.549,.128]]){
+    f.cyl(0,y+v,.234,r,R,h,trim,8)
+  }
+  for(let i=-2;i<=2;i++){
+    const a=i*pi/5
+    f.ball(.35*Math.sin(a),y-.247,.202+.349*Math.cos(a),.084,.128,.084,ash)
+  }
+  f.box(0,y-.183,.224,.538,.366,.666,ash)
+  const figure=drapedStatue(f,{x:0,y,z:.299,height:1.548,colour:trim,
+    look:.087,bow:.128,twist:-.108,step:.071,shift:.036,cope:1.09,folds:8,
+    hands:[[-.155,1.23,.221],[.114,1.028,.211]]})
+  headwear(f,figure,mitre,{colour:trim,size:.192})
+  for(const k of sides){
+    f.cyl(k*.428,y+.879,.164,.069,.082,1.795,trim,8)
+    for(const v of [.036,1.735])f.cyl(k*.428,y+v,.164,.119,.117,.126,ash,8)
+  }
+  // Three projecting pointed faces, mitred round the polygonal hood.
+  for(let j=-1;j<=1;j++){
+    const a=j*pi/3,g=face(f,.461*Math.sin(a),.174+.461*Math.cos(a),a)
+    g.gable(0,y+1.827,-.095,.196,.351,.536,ash,pi/2)
+    hoodMould(g,{spring:y+1.765,radius:.266,rise:.375,pointed:true,colour:trim,thickness:.092})
+    g.cyl(0,y+2.173,.03,.012,.074,.238,trim,5)
+    g.ball(.253,y+1.776,0,.074,.122,.087,trim)
+  }
+  f.cyl(0,y+2.036,.174,.542,.481,.39,ash,6)
+  f.cyl(0,y+2.284,.174,.535,.602,.113,trim,6)
 }
 
 export function exeterBroad(){
   const s=plan()
   westWing(wing(s,'west'))
-  gateDetail(gateway(s))
+  gateDetail(retain(gateway(s),'broad-oriel'))
   eastWing(wing(s,'east'))
 }

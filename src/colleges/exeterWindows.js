@@ -152,3 +152,24 @@ export function chamberWindow(f,id,x,y,width,height,attic=false){
     }
   }
 }
+
+// Underwood's narrow Turl lights. The leaded casements sit a full order
+// behind the chamfer. POX0064966 and March 2026 kqEKAfCXSVttF_u3wn73Vw.
+export function turlLight(f,id,x,y,n,h,wall){
+  const pitch=.593,w=n*pitch+.088,r=w/2,b=y-h/2,t=b+h
+  const {plane,bevel}=stoneTrace(mouldings(face(f,x,0)))
+  const rect=a=>[[-r+a,b+a],[r-a,b+a],[r-a,t-a],[-r+a,t-a]]
+  const cuts=Array.from({length:n},(_,i)=>light((i-(n-1)/2)*pitch,b+.075,t-.073,.259,.282))
+  f.opening({id,x,y,width:w,height:h,kind:'square',lights:n,rows:6,bars:0,trim:wall,sill:false},item=>{
+    f.box(x,y,-.17,w-.066,h-.07,.06,{window:{...item,record:f.describe&&item}})
+  })
+  bevel(honey,rect(0),0,rect(.025),-.057)
+  plane(edge,-.057,rect(.025),cuts)
+  for(const [i,cut] of cuts.entries()){
+    const stop=light((i-(n-1)/2)*pitch,b+.104,t-.11,.224,.259)
+    bevel(splay,cut,-.057,stop,-.119)
+    bevel(shade,stop,-.119,stop,-.271)
+  }
+  f.box(x,b-.055,.009,w+.183,.11,.244,trim)
+  hoodMould(f,{x,spring:t+.152,radius:r+.127,drop:.35,thickness:.104,colour:trim})
+}
