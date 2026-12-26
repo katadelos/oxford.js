@@ -1,7 +1,8 @@
 import {placed} from '../../core/placement.js'
 import {backboneAngle,coalSpur} from '../../survey/grandpontSurvey.js'
 import {brick,iron,oak,slate,trim,stone,sides,pi,face,opening,pitch} from '../../architecture/range.js'
-import {masonry} from '../../architecture/materials.js'
+import {material} from '../../architecture/materials.js'
+import {industrialRange} from '../../architecture/industrial.js'
 
 const green='#3e534b',rust='#724536',steel='#666965',coal='#353634',plank='#917451'
 function holder(s,x,z,r,h,lift){
@@ -27,6 +28,22 @@ function holder(s,x,z,r,h,lift){
   }
   for(const k of sides)p.box(k*.41,h/2,r+.59,.092,h,.1,iron)
   for(let y=1;y<h;y+=.39)p.box(0,y,r+.62,.84,.052,.084,steel)
+}
+
+// Retain the diagonal to the spur on each of the OS yard ranges.
+// A loading pair faces the yard and small iron lights face the holders.
+export function gasSheds(){
+  for(const [name,x,z,w,d,t,bays] of [
+    ['spur',-39,1049,26,9,.31,6],['east',-19,1067,15,8,.15,3],
+    ['south',-123,1097,34,11,.13,8],['west',-177,1040,17,8,-.24,4]]){
+    const c=Math.cos(t),r=Math.sin(t)
+    const end=k=>[x+(k*w*c+d*r)/2,z+(d*c-k*w*r)/2]
+    industrialRange({id:'gasworks/'+name,period:1907,from:end(-1),to:end(1),
+      source:'OS Oxford 25-inch, Grandpont gasworks, south bank',
+      inferred:'Roof slopes, iron window divisions and positions of loading doors',
+      depth:d,levels:1,floor:4.31,rise:d*.3,bays,wall:material('brick',brick),
+      segmental:true,doors:[Math.floor((bays-1)/2)],rearDoors:[],windowWidth:1.96})
+  }
 }
 
 // Hawksley's 1886–87 crossing. South Oxford History, St Ebbe's gasworks,
@@ -74,16 +91,7 @@ function gasworks(s,fixed){
       }
     }
   }
-  for(const [x,z,w,d,t] of [[-39,1049,26,9,.31],[-19,1067,15,8,.15],[-123,1097,34,11,.13],[-177,1040,17,8,-.24]]){
-    const f=face(s.level(x,z),x,z,t)
-    masonry(f,0,1.6,0,w,6.6,d,brick,0,'brick')
-    pitch(f,0,4.9,0,w,d,d*.3,slate,brick)
-    f.block(0,0,w,d)
-    for(const k of sides){
-      const front=face(f,0,k*d/2,k<0?pi:0)
-      for(let i=3;i<w-1;i+=4.4)opening(front,i-w/2,2.85,1.96,2.38,4,3,iron)
-    }
-  }
+  gasSheds()
   // Unloading gantry on the retort-house side of the bridge.
   const stage=placed(fixed,61,905,.419,-5.39)
   for(const k of sides){

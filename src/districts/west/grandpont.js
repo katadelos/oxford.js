@@ -1,8 +1,14 @@
+import {fieldBridge,fieldBridgeHeight} from '../../survey/grandpontSurvey.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
-import {face,door,sash,pitch,opening,stack,trim,iron,slate,oak,pane,pi,sides} from '../../architecture/range.js'
+import {brick,lights,rangeAt,returnBlock} from './grandpontRanges.js'
+import {pairedTerrace} from '../../architecture/terrace.js'
+import {building} from '../../architecture/building.js'
+import {facingDepth} from '../../core/facade.js'
+import {crossGable,gableFace} from '../../architecture/gable.js'
+import {material} from '../../architecture/materials.js'
+import {face,brickHead,pitch,stack,trim,iron,slate,oak,pane,pi,sides} from '../../architecture/range.js'
 
 // OS 25-inch, Grandpont (the former GWR terminus). South Oxford History,
 // Victorian Development, 1879 estate plan and 1880–1914 building sequence:
@@ -26,7 +32,9 @@ export const grandpontRoads=[
   road(6.2,[305.5,977.5],[310,1002],[321.5,1057],[327,1087],[329,1111]),
   road(6.3,[227,986],[240,977],[254,971],[268,967],[279,967],[293,970],[305.5,977.5]),
   road(5.6,[386,1013],[392,1034],[400,1070],[402,1099]),
-  road(5.5,[211,1293],[254,1285],[291.5,1284],[355,1269],[401,1256],[467.8,1238])
+  // OS White House Road. The two garden lines step past each other
+  // before the southern row starts at the Marlborough junction.
+  road(5.5,[211,1293],[232,1290.1],[254,1288.3],[263,1287.4],[276,1285.2],[291.5,1284],[355,1269],[401,1256],[467.8,1238])
 ]
 const red='#a15740',clay='#8e5140',buff='#b89e72',ochre='#ab865e',stone='#bcae91'
 const paint=['#3d4540','#4f3026','#5a3835','#273c42','#50533f']
@@ -36,12 +44,6 @@ function front(s,x,z,X,Z){
   f.site=placed(s,u,v,t,0)
   f.w=Math.hypot(X-x,Z-z)
   return f
-}
-function range(f,w,d,h,t,c){
-  masonry(f,0,h/2-.49,-d/2,w,h+.98,d,c,0,c===stone?'rubble':'brick')
-  f.block(0,-d/2,w,d)
-  pitch(f,0,h,-d/2,w,d,t,slate,c)
-  f.box(0,h-.089,.027,w,.137,.192,iron)
 }
 function wall(f,x,z,w,h,c){
   f.box(x,h/2-.33,z,w,h+.66,.196,c)
@@ -58,29 +60,20 @@ function rail(f,x,z,w){
     f.box(x+k*w/2,1.244,z,.257,.092,.29,trim)
   }
 }
-function bay(f,x,tall,c){
-  const h=tall?5.99:3.08
-  f.box(x,h/2-.35,.382,1.72,h+.7,.827,c)
-  for(const k of sides){
-    const v=face(f,x+k*.974,.396,k*pi/4)
-    v.box(0,h/2-.36,-.156,.851,h+.72,.567,c)
-    for(const y of tall?[1.706,4.62]:[1.706])sash(v,0,y,.534,1.53,1)
-  }
-  for(const y of tall?[1.706,4.62]:[1.706]){
-    sash(face(f,x,.8),0,y,1.27,1.53,2)
-    f.box(x,y+.952,.461,2.565,.149,1.112,trim)
-  }
-  f.box(x,h-.048,.46,2.67,.132,1.14,slate,0,0,.214)
-  f.obstacle(x,.45,2.39,.96)
-}
-function rear(f,w,d,l,k,i,c){
-  const g=face(f,0,-d,pi),p=face(f.site,0,-d,pi)
-  sash(g,-k*.26*w,4.49,.91,1.21,2)
+function rear(f,rear,id,x,w,d,l,k,i,c){
+  const p=face(f.site,0,-d,pi)
+  const u=-x-k*.26*w
+  lights(rear,id+'-landing',u,4.49,.91,1.21)
+  lights(rear,id+'-kitchen',u,1.47,.94,1.37)
   if(l<5)return
-  const t=face(g,k*.212*w,3.86)
-  range(t,2.45,3.87,i%3?4.63:2.49,1.04,c)
-  t.box(0,.96,.083,.91,2.3,.179,oak)
-  if(i%3)sash(t,0,3.43,.861,1.064,2)
+  const t=face(rear,-x+k*.212*w,3.86)
+  const h=i%3?4.63:2.49
+  const scullery=rear.elevation(id+'-scullery',t,{width:2.45,base:-.98,top:h,skin:true})
+  t.box(0,h/2-.49,-2.015,2.45,h+.98,3.71,brick(c))
+  t.block(0,-1.935,2.45,3.87)
+  pitch(t,0,h,-1.935,2.45,3.87,1.04,slate,c)
+  scullery.door({id:'yard',width:.91,height:2.02,paint:oak,kind:'boarded'})
+  if(i%3)lights(scullery,'upper',0,3.43,.861,1.064)
   p.box(0,-.089,l/2,w,.186,l,i%3?'#87865e':'#918565')
   p.box(w/2,.56,l/2,.133,1.706,l,clay)
   p.obstacle(w/2,l/2,.133,l)
@@ -93,33 +86,51 @@ function rear(f,w,d,l,k,i,c){
 }
 // Small builders bought contiguous groups. Keep common roof lines within
 // each purchase, with party stacks and paired entry paths.
-function terrace(s,x,z,X,Z,n,c,l,style=1,d=8.2){
+function terrace(s,street,x,z,X,Z,n,c,l,style=1,d=8.2){
   const f=front(s,x,z,X,Z),w=f.w/n,h=style===2?6.64:style===0?5.87:6.19,r=style===2?2.82:2.46
-  range(f,f.w,d,h,r,c)
-  const band=c===buff||c===ochre?red:trim
-  for(const y of [3.13,h-.344])f.box(0,y,.043,f.w,.114,.126,band)
-  for(let i=0;i<n;i++){
-    const a=(i+.5)*w-f.w/2,g=face(f,a,0),k=i%2?-1:1,b=-k*.182*w,u=k*(w/2-.896)
+  const wall=brick(c),band=c===buff||c===ochre?red:trim
+  const {front:streetFace,rear:back,plots}=pairedTerrace(f,{
+    id:'grandpont/'+street+'-'+x,width:f.w,depth:d,eaves:h,base:-.98,roof:{rise:r,cover:slate},wall,
+    houses:n,doorInset:.896,windowFraction:.182,period:'1907',
+    source:'OS Grandpont SP 512 054. Woolley, Victorian Development, 1879 estate plan. EA DSM and Earth 270 1050.',
+    inferred:'Builder groups, glazing, door colours and yard additions'
+  })
+  for(const y of [3.13,h-.344])streetFace.course({y,z:.043,height:.114,depth:.126,material:band})
+  for(const {id,index:i,x:a,hand:k,window,door:u,party} of plots){
+    const g=face(f,a,0)
     g.site=face(f.site,a,0)
-    door(g,u,.938,2.36,paint[(i+Math.floor(x))%paint.length])
-    g.box(u,2.24,.228,.873,.226,.067,pane)
-    if(style)bay(g,b,style===2,c)
-    else sash(g,b,1.61,1.38,1.62,2)
-    if(style!==2)sash(g,b,4.58,1.113,1.464,2)
-    sash(g,u,4.58,.842,1.464,2)
-    for(const v of [b,u])g.box(v,5.439,.09,v===u?1.25:1.51,.186,.215,band)
-    if(style===2){
-      g.gable(b,h-.19,-.858,2.275,1.695,2.72,c,pi/2)
-      for(const j of sides){
-        g.box(b+j*.699,h+.686,-.83,2.248,.153,2.54,slate,0,-j*.886)
-        g.beam(b+j*1.462,h-.177,.398,b,h+1.613,.398,.115,trim)
-      }
-      g.cyl(b,h+.409,.313,.259,.259,.193,pane,12,0,pi/2)
+    streetFace.door({id:id+'-entry',x:u,width:.938,height:2.02,fanlight:'square',fanHeight:.26,
+      paint:paint[(i+Math.floor(x))%paint.length]})
+    brickHead(streetFace,u,2.53,1.075,band)
+    streetFace.box(u,.038,.187,1.15,.162,.414,stone)
+    if(style){
+      const tiers=[{y:1.706,height:1.53}]
+      if(style===2)tiers.push({y:4.62,height:1.53})
+      const span=Math.min(2.55,w*.588)
+      streetFace.bay({id:id+'-bay',x:window,base:-.69,top:style===2?5.99:3.02,width:span,
+        frontWidth:1.34,projection:.8,lights:1,columns:2,tiers,surround:wall,courses:style===2?[2.86,5.89]:[2.86]})
+      streetFace.obstacle(window,.397,span-.32,.8)
+    }else{
+      lights(streetFace,id+'-parlour',window,1.61,1.38,1.62)
+      brickHead(streetFace,window,2.43,1.38,band)
     }
-    if(i%2===0)stack(g,w/2-(i===n-1?.932:0),h+r-.479,-d/2,4,red)
-    rear(g,w,d,l,k,i,c)
-    if(i%3===1&&l>13)tree(s,...f.site.point(a+k,-d-l*.69),4.3+i%4)
-    g.site.box(u,-.095,1.496,1.054,.228,2.992,'#b6a58b')
+    if(style!==2){
+      lights(streetFace,id+'-room',window,4.58,1.113,1.464)
+      brickHead(streetFace,window,5.315,1.113,band)
+    }
+    lights(streetFace,id+'-box-room',u,4.58,.842,1.464)
+    brickHead(streetFace,u,5.315,.842,band)
+    if(style===2){
+      const loft=crossGable(streetFace,id+'-gable',{x:window,base:6.04,eaves:h-.19,rise:1.695,
+        width:2.72,z:.23,depth:2.44,wall,cover:slate})
+      loft.cyl(0,h+.409,.037,.313,.313,.15,trim,16,0,pi/2)
+      loft.cyl(0,h+.409,.12,.237,.237,.065,pane,16,0,pi/2)
+    }
+    if(party!==null||i===n-1&&k>0)stack(f,party??a,h+r-.479,-d/2,4,red)
+    const garden=Array.isArray(l)?l[i]:l
+    rear(g,back,id,a,w,d,garden,k,i,c)
+    if(i%3===1&&garden>13)tree(s,...f.site.point(a+k,-d-garden*.69),4.3+i%4)
+    g.site.box(u-a,-.095,1.496,1.054,.228,2.992,'#b6a58b')
     rail(g.site,-k*.759,2.875,w-1.623)
     g.site.box(w/2,.177,1.411,.132,.71,2.847,clay)
   }
@@ -127,109 +138,97 @@ function terrace(s,x,z,X,Z,n,c,l,style=1,d=8.2){
 function houses(s){
   const row=(...args)=>terrace(s,...args)
   // Marlborough Road. Long gardens against the west embankment.
-  row(208,922,205.1,902,4,buff,22,0)
-  row(211.1,939,209,925,3,red,23)
-  row(217,978,211.5,940,8,ochre,22)
-  row(220,993,217,978,3,red,21,2)
-  row(227,1038,221,999,8,buff,24,0)
-  row(231,1062,227,1038,5,red,25)
-  row(234.7,1083,231,1062,4,clay,25,1)
-  row(241.8,1123,235.4,1087,8,buff,24,0)
-  row(249,1152,241.8,1123,6,red,24)
-  row(257.6,1191,249,1152,8,ochre,23,1)
-  row(268,1229,263,1209,4,red,24,2)
-  row(282,1278,274,1250,6,buff,19)
-  row(218.7,888,223.6,921,6,red,16)
-  row(224,922,231,966.5,9,buff,18,0)
-  row(240,1018,247.2,1057,8,ochre,20)
-  row(251,1080,252.4,1089,2,red,16,0)
-  row(254,1095,256,1106,2,buff,6,0)
-  row(262.5,1141,267,1161,4,red,7)
+  row('marlborough',208,922,205.1,902,4,buff,22,0)
+  row('marlborough',211.1,939,209,925,3,red,23)
+  row('marlborough',217,978,211.5,940,8,ochre,22)
+  // Short plots at the head of the drainage cut. The footway
+  // threads between these sculleries and the gardens to the south.
+  row('marlborough',220,993,217,978,3,red,[12,14,18],2)
+  row('marlborough',227,1038,221,999,8,buff,24,0)
+  row('marlborough',231,1062,227,1038,5,red,25)
+  row('marlborough',234.7,1083,231,1062,4,clay,25,1)
+  row('marlborough',241.8,1123,235.4,1087,8,buff,24,0)
+  row('marlborough',249,1152,241.8,1123,6,red,24)
+  row('marlborough',257.6,1191,249,1152,8,ochre,23,1)
+  row('marlborough',268,1229,263,1209,4,red,24,2)
+  row('marlborough',282,1278,274,1250,6,buff,[10,16,19,19,19,19])
+  row('marlborough',218.7,888,223.6,921,6,red,16)
+  row('marlborough',224,922,231,966.5,9,buff,18,0)
+  row('marlborough',240,1018,247.2,1057,8,ochre,20)
+  row('marlborough',251,1080,252.4,1089,2,red,16,0)
+  row('marlborough',254,1095,256,1106,2,buff,6,0)
+  row('marlborough',262.5,1141,267,1161,4,red,7)
   // Cobden Crescent and Buckingham Street.
-  row(270,981,239,990,6,buff,11)
-  row(296,980,282,981,3,red,10,0)
-  row(261,955,279,955,3,ochre,6,1)
-  row(319,1010,324.8,1040,6,red,22,2)
-  row(324.8,1040,331,1074,7,buff,22)
-  row(331.7,1076,335.5,1098,4,red,8,0)
-  row(318.3,1082,313.4,1050,7,red,19)
-  row(313.4,1050,304.4,1007.9,9,clay,18,2)
+  row('cobden',270,981,239,990,6,buff,11)
+  row('cobden',296,980,282,981,3,red,10,0)
+  row('cobden',261,955,279,955,3,ochre,6,1)
+  row('buckingham',319,1010,324.8,1040,6,red,22,2)
+  row('buckingham',324.8,1040,331,1074,7,buff,22)
+  row('buckingham',331.7,1076,335.5,1098,4,red,8,0)
+  row('buckingham',318.3,1082,313.4,1050,7,red,19)
+  row('buckingham',313.4,1050,304.4,1007.9,9,clay,18,2)
   // Western Road and the short return on Brook Street.
-  row(270,1113,290,1109.4,4,buff,12,0)
-  row(290,1109.4,317.7,1104.3,6,red,12)
-  row(342,1100.7,366,1096,5,red,10,1)
-  row(366,1096,393.2,1091.5,6,buff,10,0)
-  row(408,1090,420,1088,2,red,6)
-  row(400,1107,366,1111.5,7,buff,18)
-  row(366,1111.5,336,1118,6,red,20,2)
-  row(336,1118,301,1124.3,7,ochre,24)
-  row(301,1124.3,265.5,1130,7,buff,14,0)
-  row(390,1066,386,1046,4,red,6,0)
+  row('western',270,1113,290,1109.4,4,buff,12,0)
+  row('western',290,1109.4,317.7,1104.3,6,red,12)
+  row('western',344,1100.31,366,1096,5,red,10,1)
+  row('western',366,1096,393.2,1091.5,6,buff,10,0)
+  row('western',408,1090,420,1088,2,red,6)
+  row('western',400,1107,366,1111.5,7,buff,18)
+  row('western-south',366,1111.5,336,1118,6,red,20,2)
+  row('western',336,1118,301,1124.3,7,ochre,24)
+  row('western',301,1124.3,265.5,1130,7,buff,14,0)
+  row('brook',390,1066,386,1046,4,red,6,0)
 }
 
 // Marlborough House, 1888, 60 Marlborough Rd at Western Road. P.H. on OS.
 // South Oxford History, Pubs. Price, Businesses in Grandpont, p.9.
 function tavern(s){
-  const f=front(s,257.9,1115.2,270,1113)
-  range(f,f.w,9.6,6.86,3.13,red)
-  stack(f,-3.7,9.31,-4.8,4,red)
-  stack(f,3.7,9.31,-4.8,4,red)
-  for(const [v,w] of [[f,f.w],[face(f,-f.w/2,-4.8,-pi/2),9.6]]){
-    v.box(0,1.31,.055,w,3.986,.163,paint[0])
+  const {front:f,ends}=rangeAt(front(s,257.9,1115.2,270,1113),'marlborough-house',9.6,6.86,3.13,brick(red),
+    'OS Grandpont PH. Price, Businesses in Grandpont p.9','Bar fronts, paint and sign setting')
+  for(const k of sides)stack(f,k*3.7,9.31,-4.8,4,red)
+  for(const v of [f,ends[-1]]){
+    const w=v.w
+    v.moulding({y:1.31,colour:paint[0],mitres:v===f?[1,0]:[0,1],
+      profile:[[0,-1.993],[.136,-1.993],[.136,1.993],[0,1.993]]})
     for(const k of sides){
       const x=k*w*.288
-      opening(face(v,0,.157),x,1.704,w*.301,1.654,4,2)
-      v.box(x,1.351,.39,w*.302,.69,.052,'#b5b4a3')
+      lights(v,'bar-'+k,x,1.704,w*.301,1.654,4,2,{kind:'fixed'})
+      v.box(x,1.351,.01,w*.302,.69,.052,'#b5b4a3')
       for(const j of sides){
         v.box(x+j*w*.182,1.39,.184,.24,3.27,.416,paint[0])
         v.box(x+j*w*.182,2.691,.19,.449,.203,.514,trim)
       }
-      sash(v,x,4.935,1.275,1.793,2)
+      lights(v,'upper-'+k,x,4.935,1.275,1.793)
     }
-    door(face(v,0,.159),0,1.427,2.586,paint[0])
-    sash(v,0,4.935,1.275,1.793,2)
+    v.door({id:'saloon',width:1.427,height:2.17,fanlight:'square',fanHeight:.316,paint:paint[0],kind:'glazed',paired:true})
+    lights(v,'landing',0,4.935,1.275,1.793)
     v.sign('MARLBOROUGH  HOUSE',0,3.083,.245,w-.65,.591,paint[0],'#efd19b')
     v.box(0,3.458,.213,w,.13,.512,trim)
   }
   // The disused Old White House west of Hare's 1897 replacement
   // survived until 1919. Retain the smaller footprint, without the
   // proposed extensions (Brasenose College drawings, ibid.).
-  const old=front(s,414.2,1239.5,423.9,1236)
-  range(old,old.w,11.8,5.431,2.541,stone)
+  const source='South Oxford History, Pubs. Brasenose College drawings, Old White House'
+  const {front:old,ends:returns}=rangeAt(front(s,414.2,1239.5,423.9,1236),'old-white-house',11.8,5.431,2.541,
+    material('rubble',stone),source,'Sash divisions, eaves and service range')
   for(const k of sides){
     stack(old,k*4.28,7.2,-5.85,2,clay)
-    for(const y of [1.521,4.12])sash(old,k*3.21,y,1.223,1.329)
-    const side=face(old,k*old.w/2,-5.9,k*pi/2)
-    for(const u of [-2.7,2.7])sash(side,u,3.86,.83,1.036,2)
+    for(const y of [1.521,4.12])lights(old,'room-'+k+'-'+y,k*3.21,y,1.223,1.329,3)
+    for(const u of [-2.7,2.7])lights(returns[k],'room-'+u,u,3.86,.83,1.036)
   }
-  sash(old,0,4.12,1.083,1.329)
-  door(old,0,1.14,2.357)
-  range(face(old,-3.2,-11.799),7.43,5.68,3.66,1.934,clay)
+  lights(old,'landing',0,4.12,1.083,1.329,3)
+  old.door({id:'entry',width:1.14,height:2.237})
+  const wing=face(old,-3.2,-11.8)
+  wing.w=7.43
+  const yard=rangeAt(wing,'white-house-yard',5.68,3.66,1.934,brick(clay),source,'Yard joinery').rear
+  yard.door({id:'yard',width:1.2,height:2,kind:'boarded'})
+  for(const k of sides)lights(yard,'store-'+k,k*2.21,1.68,1.14,1.13)
   for(const [x,z,h] of [[399,1192,9],[415,1187,7],[402,1202,7.3],[419,1197,8.4]])tree(s,x,z,h)
 }
 
-function tracery(f,x,sill,w,h,n,col){
-  const r=w*.42,y=sill+h-r
-  f.box(x,(sill+y)/2,.096,w+.3,y-sill+.327,.232,trim)
-  f.gable(x,y,.096,.232,r+.232,w+.3,trim,pi/2)
-  f.box(x,(sill+y)/2,.225,w,y-sill,.052,col)
-  f.gable(x,y,.225,.052,r,w,col,pi/2)
-  f.cyl(x,y+r*.54,.317,.101*w,.101*w,.118,trim,16,0,pi/2)
-  f.cyl(x,y+r*.54,.387,.068*w,.068*w,.056,col,16,0,pi/2)
-  for(const j of sides){
-    f.beam(x+j*(w/2+.08),y,.302,x,y+r+.13,.302,.193,trim)
-    const a=x+j*w*.228,b=y+.101*w
-    f.cyl(a,b,.327,.108*w,.108*w,.131,trim,12,0,pi/2)
-    f.cyl(a,b,.397,.072*w,.072*w,.068,col,12,0,pi/2)
-  }
-  for(let j=0;j<n;j++){
-    const a=x+w*(j/n-.5),b=w/n
-    if(j)f.box(a,(sill+y)/2,.284,.128,y-sill,.164,trim)
-    for(const k of [0,1])f.beam(a+k*b,y-.351*b,.284,a+b/2,y+.058,.284,.107,trim)
-  }
-  f.box(x,sill-.076,.227,w+.52,.211,.476,trim)
-  f.box(x,y+.014,.292,w,.117,.146,trim)
-  for(let j=1;j<5;j++)f.box(x,sill+j*(y-sill)/5,.263,w,.048,.052,iron)
+function tracery(f,id,x,sill,width,height,n,col){
+  f.opening({id,x,y:sill+height/2,width,height,kind:'tracery',lights:n,rows:7,bars:4,
+    rise:width*.42,glass:material('glass',col)})
 }
 
 // Parish, A History of St Matthew's Church, p.1, June 1890. Omit the
@@ -239,9 +238,19 @@ function tracery(f,x,sill,w,h,n,col){
 function matthew(s){
   const f=front(s,279.2,1179.8,281.2,1189)
   const w=f.w,d=33
-  range(face(f,w/2,-d/2,pi/2),d,w,8.74,5.53,stone)
-  for(const g of [f,face(f,0,-d,pi)]){
-    tracery(g,0,2.641,4.727,6.969,4,'#494052')
+  const source="Parish, A History of St Matthew's Church p.1. EA DSM and Earth 293 1178"
+  const inferred='Window pattern and coloured glass',wall=material('rubble',stone)
+  // The great window rises above the spring. Stop the nave eaves at
+  // the buttresses so no part of the roof band crosses the tracery.
+  const nave=building(f,{id:'grandpont/st-matthew',width:w,depth:d,base:-1.42,eaves:8.74,
+    roof:{rise:5.53,cover:slate},wall,period:'1907',source,inferred})
+  f.box(0,3.66,-d/2,w,10.16,d-2*facingDepth,wall)
+  f.block(0,-d/2,w,d)
+  pitch(face(f,0,-d/2,pi/2),0,8.74,0,d,w,5.53,slate,wall,[])
+  for(const [id,plane] of [['front',f],['east',face(f,0,-d,pi)]]){
+    gableFace(plane,{width:w,base:-1.42,eaves:8.74,rise:5.53,wall})
+    const g=nave.elevation(id,plane,{top:14.27})
+    tracery(g,'great-window',0,2.641,4.727,6.969,4,'#494052')
     for(const k of sides){
       const x=k*(w/2-.339)
       g.box(x,4.213,.354,.701,9.516,.954,stone)
@@ -256,9 +265,9 @@ function matthew(s){
     g.box(0,15.112,.047,.863,.141,.153,trim)
   }
   for(const k of sides){
-    const g=face(f,k*(w/2+3.82),-16.5,k*pi/2)
-    masonry(g,0,3.532,-1.969,26.3,8.47,3.939,stone)
-    g.block(0,-1.969,26.3,3.939)
+    const plane=face(f,k*(w/2+3.82),-16.5,k*pi/2)
+    const {front:g,ends:returns}=returnBlock(plane,k<0?'north-aisle':'south-aisle',26.3,3.939,7.77,wall,
+      {rise:1.2,cover:'#75777b'},source,inferred)
     g.box(0,8.326,-1.885,26.615,.152,4.29,'#75777b',0,0,.286)
     g.box(0,7.623,.033,26.42,.283,.339,trim)
     g.box(0,1.067,.033,26.42,.203,.364,trim)
@@ -266,15 +275,20 @@ function matthew(s){
       const x=(i-2.5)*5.115
       g.box(x,3.415,.268,.641,8,.721,stone)
       for(const y of [1.214,4.881,7.303])g.box(x,y,.33,.782,.202,.78,trim)
-      if(i<5)tracery(g,x+2.557,1.79,3.029,4.972,4,k<0?pane:'#584755')
+      if(i<5&&!(k>0&&i===4))tracery(g,'aisle-'+i,x+2.557,1.79,3.029,4.972,4,k<0?pane:'#584755')
     }
-    for(const j of sides)tracery(face(g,j*13.15,-1.911,j*pi/2),0,2,2.395,4.56,3,pane)
+    for(const j of sides){
+      // The concealed half of this gable falls inside the nave.
+      g.gable(j*13.06,7.75,-3.82,.18,1.125,7.64,wall)
+      if(k<0||j<0)tracery(returns[j],'end',0,2,2.395,4.56,3,pane)
+    }
   }
   const porch=face(f,7.069,-4.69,pi/2)
-  const p=face(porch,0,3.221)
-  range(p,4.56,6.17,4.715,2.559,stone)
-  tracery(face(p,-2.28,-2.984,-pi/2),0,1.129,2.162,3.021,3,pane)
-  door(p,0,1.87,3.23,oak)
+  const entry=face(porch,0,3.221)
+  entry.w=4.56
+  const {front:p,ends:cheeks}=rangeAt(entry,'st-matthew-porch',6.17,4.715,2.559,wall,source,inferred)
+  tracery(cheeks[-1],'side',1.65,1.129,2.162,3.021,3,pane)
+  p.door({id:'portal',width:1.87,height:3.11,kind:'boarded',paired:true,paint:oak})
   p.gable(0,3.226,.198,.141,1.115,2.012,oak,pi/2)
   for(const k of sides)p.beam(k*1.18,3.263,.293,0,4.615,.293,.217,trim)
   for(const [a,b,A,B] of [[266.7,1164,270.4,1180],[272.5,1190,275,1201],[275,1201,303,1195]]){
@@ -290,71 +304,75 @@ function matthew(s){
 // Oxford Journal Illustrated's predecessor, 16 Dec 1893). T-plan from OS.
 // Earth 302 1297 shows later development. Classroom elevations conjectural.
 function infants(s){
-  const f=front(s,317.4,1290.3,300.1,1292.6)
-  range(f,f.w,14.2,5.38,3.997,red)
-  const rear=face(f,0,-19.2,pi)
-  range(rear,8.92,6.712,4.743,3.01,red)
-  for(const g of [f,face(f,f.w/2,-7.1,pi/2),face(f,-f.w/2,-7.1,-pi/2)]){
+  const source='South Oxford History, Schools, 16 Dec 1893. OS Grandpont 25-inch'
+  const inferred='Classroom elevations, roof pitch and glazing'
+  const entry=front(s,317.4,1290.3,300.1,1292.6)
+  const {front:f,ends}=rangeAt(entry,'infants',14.2,5.38,3.997,brick(red),source,inferred)
+  const wing=face(entry,0,-20.912,pi)
+  wing.w=8.92
+  const rear=rangeAt(wing,'infants-wing',6.712,4.743,3.01,brick(red),source,inferred).front
+  for(const g of [f,...Object.values(ends)]){
     const w=g===f?f.w:14.2
     for(const y of [1.34,4.472,5.12])g.box(0,y,.087,w,.153,.218,buff)
     for(const k of sides){
-      opening(g,k*w*.29,2.87,3.17,2.733,4,3)
+      lights(g,'class-'+k,k*w*.29,2.87,3.17,2.733,4,4,{kind:'fixed'})
       for(const j of sides)g.box(k*(w*.296+j*2.15),2.244,.153,.504,5.514,.517,red)
     }
     if(g===f){
-      door(g,0,1.67,3.329)
+      g.door({id:'school',width:1.67,height:2.6,fanlight:'square',fanHeight:.61,paired:true})
       g.sign('INFANTS',0,3.964,.163,2.387,.5,trim,iron)
     }else{
-      opening(g,0,2.87,2.537,2.733,3,3)
+      lights(g,'centre',0,2.87,2.537,2.733,3,4,{kind:'fixed'})
       g.cyl(0,6.345,.14,.931,.931,.287,buff,16,0,pi/2)
       g.cyl(0,6.345,.302,.637,.637,.121,pane,16,0,pi/2)
       for(const k of sides)g.beam(k*7.211,5.346,.176,0,9.57,.176,.244,buff)
     }
   }
   for(const k of sides){
-    opening(rear,k*2,2.426,2.374,2.395,3,3)
+    lights(rear,'rear-'+k,k*2,2.426,2.374,2.395,3,4,{kind:'fixed'})
     stack(f,k*6.349,8.92,-7.11,3,red)
-    rail(f.site,k*5.43,2.117,8.152)
+    rail(entry.site,k*5.43,2.117,8.152)
   }
-  range(front(s,320,1315,331,1313.5),11,3.782,2.436,.956,clay)
+  rangeAt(front(s,320,1315,331,1313.5),'infants-yard',3.782,2.436,.956,brick(clay),source,inferred)
   for(const v of [[303,1309,304,1319],[304,1319,332,1316],[332,1316,330,1307]]){
     const e=front(s,...v)
     wall(e.site,0,0,e.w,1.78,red)
   }
   // Roundabout Close. Kingerlee's terrace postdates this OS revision.
   // South Oxford History, Victorian Development: lots sold May 1900.
-  terrace(s,347,1280,321,1286,5,red,11,2,9)
-  terrace(s,441,1254,363,1276,16,red,12,2,9)
+  terrace(s,'white-house',347,1280,321,1286,5,red,11,2,9)
+  terrace(s,'white-house',441,1254,363,1276,16,red,12,2,9)
 }
 
 function riverside(s){
   // The two broad open ends to Folly Bridge and Brook Street, plus
   // waterside outbuildings on the crescent. Timber cladding inferred.
-  for(const [x,z,t,d,n,h] of [[400.8,1014.5,pi+.386,34,2,4.115],[414,1046,pi+.386,20,1,3.31],
-    [268,923,pi+.156,10,2,3.72],[329,1001,pi+.115,8.35,2,3.24],
-    [385,969,pi+.043,9,2,4.41],[259,895,1.157,6,3,2.762]]){
+  const source='OS Grandpont, Berkshire VI.3. Insall fig 2.11. OHC POX0088726, Taunt 1909'
+  const inferred='Timber siding, workshop window schedule and door ironwork'
+  for(const [name,x,z,t,d,n,h] of [['brook',400.8,1014.5,pi+.386,34,2,4.115],
+    ['brook-yard',414,1046,pi+.386,20,1,3.31],['crescent',268,923,pi+.156,10,2,3.72],
+    ['buckingham',329,1001,pi+.115,6.86,2,3.24],['marlborough',259,895,1.157,6,3,2.762]]){
     const g=placed(s.level(x,z),x,z,t,0)
     const w=n>2?4.6:7.605
     for(let i=0;i<n;i++){
-      const f=face(g,(i+.5-n/2)*w,0)
-      f.box(0,h/2-.445,-d/2,w,h+.89,d,'#75533b')
-      f.block(0,-d/2,w,d)
-      pitch(face(f,0,-d/2,pi/2),0,h,0,d,w,w*.266,slate,oak)
+      const p=face(g,(i+1-n/2)*w,-d/2,pi/2)
+      p.w=d
+      const {front,ends,rear}=rangeAt(p,name+'-shed-'+(i+1),w,h,w*.266,material('wood','#75533b'),source,inferred)
+      const f=ends[-1]
+      f.door({id:'slip',width:w*.782,height:h*.72,kind:'boarded',paired:true,paint:paint[0]})
       for(const k of sides){
-        f.box(k*w*.198,h*.362,.101,w*.389,h*.886,.172,paint[0])
-        f.beam(k*w*.366,.119,.232,k*.244,h*.709,.232,.126,oak)
+        f.beam(k*w*.366,.119,.083,k*.244,h*.709,.083,.126,oak)
+        f.beam(k*w*.5,h,.082,0,h+w*.266,.082,.145,oak)
       }
-      f.box(0,h*.907,.111,w*.814,.411,.101,pane)
-      for(let j=-3;j<=3;j++)f.box(j*w*.122,h*.907,.173,.063,.434,.095,trim)
-      for(const k of sides){
-        const v=face(f,k*w/2,-d/2,k*pi/2)
-        for(let b=3;b<d-1;b+=5)opening(v,b-d/2,h*.61,2.266,1.195,4)
+      lights(f,'transom',0,h*.872,w*.814,.321,8,1,{kind:'fixed'})
+      for(const v of [front,rear]){
+        if(v===front?i<n-1:i>0)continue
+        for(let b=3;b<d-1;b+=5)lights(v,'bench-'+b,b-d/2,h*.61,2.266,1.195,4,2,{kind:'fixed'})
       }
     }
   }
-  const shed=front(s,353,1048,381,1042)
-  range(shed,shed.w,10.36,3.748,2.59,clay)
-  for(let j=-2;j<=2;j++)opening(shed,j*5.46,1.934,3.158,1.882,5,2)
+  const shed=rangeAt(front(s,353,1048,381,1042),'brook-workshop',10.36,3.748,2.59,brick(clay),source,inferred)
+  for(let j=-2;j<=2;j++)lights(shed.front,'bench-'+j,j*5.46,1.934,3.158,1.882,5,3,{kind:'fixed'})
   for(const [a,b,A,B] of [[229,975,247,965],[247,965,266,960],[266,960,282,959],[282,959,294,963],[310,977,337,991],[343,994,365,1005],[365,1005,383,1011]]){
     const e=front(s,a,b,A,B)
     rail(e.site,0,0,e.w)
@@ -411,7 +429,13 @@ function whitehouseGround(s){
   }
   for(const x of [5,10])f.box(x,1.315,33.7,.317,3.55,.317,timber)
   f.sign('OXFORD CITY  F.C.',7.5,2.827,33.7,5.6,.692,'#374353',post)
-  const stand=face(f,23.5,30.95,pi)
+  const [a,b]=f.survey(23.5,30.95)
+  const stand=placed(s.level(a,b),a,b,f.yaw+pi,0)
+  const model=building(stand,{id:'grandpont/white-house-stand',period:1907,width:25,depth:3.646,
+    eaves:4.126,base:-.61,wall:material('wood',timber),source:'Mudd et al., Oxoniensia 58 fig.1, South Oxford History, Oxford’s First Football Ground',
+    inferred:'Seat tiers, posts, braces and pitch of the canopy'})
+  const elevation=model.elevation('pitch',stand)
+  for(let i=0;i<6;i++)elevation.part('bay-'+i,{x:(i-2.5)*4.096,y:2,width:3.955,height:4})
   stand.box(0,1.627,-3.566,25,4.44,.193,timber)
   stand.block(0,-1.823,25,3.646)
   for(let i=0;i<5;i++){
@@ -426,7 +450,33 @@ function whitehouseGround(s){
   stand.box(0,4.126,.443,25.57,.243,.155,trim)
 }
 
+function whiteHouseCrossing(s){
+  const {a,b,y,angle,length,width}=fieldBridge
+  const level=s.level(a,b),p=placed(level,a,b,angle,y-level.height)
+  const h=x=>fieldBridgeHeight(x)-y
+  const count=Math.ceil(length/.24),step=length/count
+  for(let i=0;i<count;i++){
+    const x=(i+.5-count/2)*step
+    const tilt=Math.atan2(h(x+step/2)-h(x-step/2),step)
+    p.box(x,h(x)-.065,0,step-.007,.13,width,'#907353',0,tilt)
+  }
+  for(const k of sides){
+    p.obstacle(0,k*1.02,length,.105)
+    let previous
+    for(const x of [-9,-7,-5,-3,0,3,5,7,9]){
+      p.box(x,h(x)+.25,k*1.02,.134,1.35,.134,oak)
+      if(Math.abs(x)===3)p.box(x,-1.57,k*.81,.27,2.94,.27,oak)
+      if(previous!==undefined){
+        for(const [offset,z,size] of [[-.26,.81,.24],[.77,1.02,.1]])
+          p.beam(previous,h(previous)+offset,k*z,x,h(x)+offset,k*z,size,oak)
+      }
+      previous=x
+    }
+    p.box(k*5,-1.2,0,3.98,2.1,width-.06,stone)
+  }
+}
 export function grandpont(s){
+  whiteHouseCrossing(s)
   houses(s)
   tavern(s)
   matthew(s)
