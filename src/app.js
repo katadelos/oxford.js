@@ -21,6 +21,7 @@ import {iffleyDeck} from './survey/iffley.js'
 import {villageStationDeck} from './districts/north/villageStations.js'
 import {hanboroughDeck} from './districts/north/hanborough.js'
 import {districts} from './core/districts.js'
+import {nearGarden,gardenFloor,terraceFloor} from './colleges/worcesterLevels.js'
 import {architecture,centre,gradeOxford} from './city.js'
 import {millDeck} from './survey/witneyMill.js'
 import {nearMarketRooms,marketLevel} from './districts/central/marketWalk.js'
@@ -438,6 +439,8 @@ function elevation(x,z){
     if(h!==undefined)return heightAt(...churchBase)+h
   }
   const [a,b]=grid(x,z)
+  const terrace=terraceFloor(a,b)
+  if(terrace!==undefined)return terrace
   if(nearMill(x,z)){
     const deck=millDeck(a,b)
     if(deck!==null)return deck
@@ -1022,6 +1025,7 @@ canvas.onpointermove=e=>{
   pitch=T.MathUtils.clamp(pitch+dy*.0035,-1.54,train.outside?-.18:1.54)
 }
 function indoorLevel(x,z,feet,snap=false){
+  if(nearGarden(x,z))return gardenFloor(x,z,feet)
   if(nearMarketRooms(x,z))return marketLevel(x,z,feet,heightAt(x,z),snap)
   if(nearMill(x,z))return millLevel(...grid(x,z),feet,snap)
   if(nearChurch(x,z)){
@@ -1047,7 +1051,7 @@ function indoorStep(x,z){
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(below||nearMarketRooms(pos.x,pos.z)||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
+  if(below||nearGarden(pos.x,pos.z)||nearMarketRooms(pos.x,pos.z)||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){
