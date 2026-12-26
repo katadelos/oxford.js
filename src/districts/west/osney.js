@@ -1,5 +1,5 @@
 import {bayPaths,bayDeck,gradeBay,tumblingBay,meadowPlots} from './tumblingBay.js'
-import {osneyWest} from './osneyWest.js'
+import {osneyWest,westTerraces} from './osneyWest.js'
 import {osneySouth} from './osneySouth.js'
 import {osneyEast} from './osneyEast.js'
 import {osneyBridgeStreet} from './osneyBridgeStreet.js'
@@ -67,11 +67,16 @@ export const westStreet=profiledStreet([
 const mill=[[-601,265.7],[-595.1,302.4],[-590.1,338],[-584,365.9],[-578,404],[-565,486.5],[-561.1,514.5]]
 const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
   [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
+// Follow the centre of the timber span before turning into Swan Street.
+// OS 25-inch FB. Width and bearing inferred between the two banks.
+const schoolDeck=-7.15,schoolAngle=.052
+const landing=k=>[-886+k*9.5*Math.cos(schoolAngle),465-k*9.5*Math.sin(schoolAngle)]
+const schoolEast=landing(1),schoolWest=landing(-1)
 export const osneyRoads=[
   botley,[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
   // The 1914 school footbridge connects to the rear yard. Swan Street
   // stops at the east bank, leaving the assembly hall and playground clear.
-  [[[-875,463.38],[-886,465],[-895.5,465.5],[-901,460],[-901,445],[-906,443.7]],1.95,false],
+  [[[-875,463.38],schoolEast,schoolWest,[-901,460],[-901,445],[-905.2,443.7]],1.95,false],
   [[[-864,284],[-864.2,297],[-859,302],[-858,307]],2.12,false],
   [[[-948.5,431],[-940,435],[-921,440]],2.16,false],
   // The cemetery paths run past the lodge to Underwood's chapel.
@@ -135,7 +140,7 @@ const footYaw=-1.34,footDrop=2.71,footLength=17.5
 function footLevel(u){return deckLevel+.12-footDrop*u/footLength}
 // Short spans over the backwater at Bridge Street and Swan Street.
 // Deck heights and simple timber parapets are inferred from the approaches.
-const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,.052,19,2.36,-7.15]]
+const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,schoolAngle,19,2.36,schoolDeck]]
 export function osneyDeck(a,b){
   const deck=botleyDeck(a,b)??millDeck(a,b)??bayDeck(a,b)
   if(deck!=null)return deck
@@ -175,6 +180,13 @@ export function gradeOsney(){
     const edge=Math.max(Math.abs(.968*v-.249*u)-25,Math.abs(.968*u+.249*v-7)-22)
     return T.MathUtils.lerp(schoolLevel,h,T.MathUtils.smoothstep(edge,0,4))
   })
+  // Support both ends of the footbridge across the last terrain cell.
+  for(const [a,b] of [schoolEast,schoolWest]){
+    gradeTerrain(a-6,b-6,a+6,b+6,(x,z,h)=>{
+      const [u,v]=grid(x,z)
+      return T.MathUtils.lerp(schoolDeck,h,T.MathUtils.smoothstep(Math.hypot(u-a,v-b),2.9,5.6))
+    })
+  }
   // OS XXXIII.14, Mill Cottage and the lock keeper's plot. The EA
   // 1 m DTM puts the two door yards around 56.8–57.0 m. Keep their
   // sills above the pool without flattening the neighbouring channels.
@@ -293,13 +305,13 @@ export function* osney(s){
     s.box((x+X)/2,h/2-.16,(z+Z)/2,L,h+.32,w,col,yaw)
     if(solid)s.obstacle((x+X)/2,(z+Z)/2,L,w,yaw)
   }
-  function backPlot(g,u,pitch,depth,entry,c,d,last,swan){
-    const a=g.point(u-pitch/2,-depth),b=g.point(u+pitch/2,-depth)
+  function backPlot(g,u,pitch,depth,entry,c,d,last,wingLength){
+    const a=g.survey(u-pitch/2,-depth),b=g.survey(u+pitch/2,-depth)
     const len=lengths(mix(a,b,.5),mix(c,d,.5))
     if(len<1.45)return
     const point=(r,t)=>mix(mix(a,b,r),mix(c,d,r),t)
     const section=(x,X,t,T,y,col)=>surface(point(x,t),point(X,t),point(x,T),point(X,T),y,col)
-    const yard=Math.min(1,(4.42+rand()*2.32)/len)
+    const yard=Math.min(1,(wingLength?wingLength+.94:4.42+rand()*2.32)/len)
     section(0,1,0,yard,.058,sample(paving))
     if(yard<1){
       section(0,1,yard,1,.048,sample(greens))
@@ -320,9 +332,9 @@ export function* osney(s){
     if(yard<.94)divide(edge,c,h*.79,.29,sample(['#475431','#55613a','#615b3a','#506036']))
     divide(c,d,.89,.16,sample(boundary))
     if(last)divide(b,d,1.04,.16,sample(boundary))
-    if(len>4.2){
-      const extension=swan?4.3:Math.min(len*.56,2.1+rand()*2.73)
-      const w=Math.min(pitch*.48,2.38),H=swan?3.06:rand()>.82?4.66:2.64+rand()*.46
+    if(!wingLength&&len>4.2){
+      const extension=Math.min(len*.56,2.1+rand()*2.73)
+      const w=Math.min(pitch*.48,2.38),H=rand()>.82?4.66:2.64+rand()*.46
       const U=u+Math.sign(entry-u)*(pitch-w-.2)/2
       g.box(U,H/2-.49,-depth-extension/2,w,H+.98,extension,sample([brick,red,stock]))
       g.box(U,H+.098,-depth-extension/2,w+.22,.16,extension+.29,slate,0,0,-.115)
@@ -330,7 +342,7 @@ export function* osney(s){
       g.block(U,-depth-extension/2,w,extension)
       if(H>4)g.box(U,1.12,-depth-extension-.08,.95,2.23,.14,sample(paint))
     }
-    if(!swan&&len>9&&rand()<.42){
+    if(!wingLength&&len>9&&rand()<.42){
       const [x,z]=point(entry>u?.7:.3,1-1.26/len)
       const yaw=Math.atan2(c[1]-d[1],d[0]-c[0])
       s.box(x,.868,z,1.72,2.12,1.9,sample(boundary),yaw)
@@ -376,9 +388,6 @@ export function* osney(s){
         }
         if(band||pair)for(let l=-2;l<=2;l++)
           box(win+.26*l,5.232-.022*l*l,.133,.222,.173,.106,accent,0,-l*.095)
-        if(style==='swan'){
-          for(let t=-2;t<=2;t++)box(win+t*.264,2.57-.018*t*t,.148,.253,.15,.114,red,0,-t*.119)
-        }
         if(j%2===0)stack(g,u+pitch*.37,h+r,-d*.52,brick)
         if(j%2===0){
           g.cyl(u-pitch*.48,h/2,.145,.043,.053,h,iron,6)
@@ -392,7 +401,7 @@ export function* osney(s){
         if(rear){
           const index=i+j
           const end=t=>[rear[0]+(rear[2]-rear[0])*t/n,rear[1]+(rear[3]-rear[1])*t/n]
-          backPlot(g,u,pitch,d,entry,end(index),end(index+1),index===n-1,style==='swan')
+          backPlot(g,u,pitch,d,entry,end(index),end(index+1),index===n-1)
         }
         if(bay){
           box(win,.347,2.31,pitch*.55,.83,.173,c)
@@ -411,11 +420,12 @@ export function* osney(s){
   yield
   osneyEast(s,row)
   yield
-  osneyBridgeStreet(s,row)
+  osneyBridgeStreet(s,row,backPlot)
   yield
   osneySouth(s,row)
   yield
   osneyWest({row,frontage,shell,sash,door,stack})
+  for(const plot of westTerraces(s))backPlot(...plot)
 
   // The last four numbers, when present, are the two rear boundary corners.
   const houses=[

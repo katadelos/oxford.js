@@ -1,6 +1,9 @@
-import {run,face,pitch,door,sash,opening,arch,stack,pi,sides,iron,oak,gilt,cream,slate} from '../../architecture/range.js'
+import {gradedSill,run,face,pitch,door,sash,opening,arch,stack,pi,sides,iron,oak,gilt,cream,slate} from '../../architecture/range.js'
+import {scullery} from './osneyWest.js'
 import {range,worksLight,loading} from './thomasFabric.js'
-import {masonry} from '../../architecture/materials.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {flatArch} from '../../architecture/masonry/brickwork.js'
+import {material,masonry} from '../../architecture/materials.js'
 
 const red='#8d4837',brick='#a1593d',stock='#ba9162',lime='#e8d7b9'
 
@@ -142,12 +145,84 @@ function school(){
   }
 }
 
+// OS 25-inch Osney inset SP 502 060. Six short pitches and separate
+// back buildings above the break, then two pairs of deeper wings.
+// Street View May 2026 (-755.72,441.20; -754.67,451.18; -753.61,461.39):
+// 22 ends the left-handed row. At 23 the quoin turns into the entry,
+// the belt continues through 24–26 but the little upper sash does not.
+export function bridgeCottages(){
+  const plots=[]
+  const north=run(-753.3,422.01,-751.12,443.86)
+  const south=run(-750.99,445.1,-749.01,462.45)
+  for(const f of [north,south]){
+    const wide=f===south,n=wide?4:6,w=f.w/n,depth=wide?8.31:7.32
+    const eaves=wide?5.61:5.45,rise=depth*.302,field=wide?'#a05b40':'#995b43'
+    const {front,rear,model}=streetRange({
+      id:'osney/bridge/'+(wide?'south-pairs':'north-row'),period:1914,
+      source:'OS 25-inch Osney SP 502 060, Street View Bridge Street May 2026 at 22, 24 and 26.',
+      inferred:'Party lines, gate depth, original colours, replaced sash divisions, wing heights and yard joinery.',
+      depth,eaves,storeys:2,wall:material('brick',field),roof:{type:'pitched',rise,cover:slate}
+    },f)
+    const dress=wide?'#d8bd90':'#c89163'
+    const head=(x,y,width)=>flatArch(front,{positions:[{x,y}],width,field,brick:dress,
+      rows:wide?4:3,splay:wide?.19:.097})
+    const end=i=>wide?[-723.8+1.6*i/n,442+17.3*i/n]:[-725.7+1.9*i/n,418.9+23.1*i/n]
+    front.box(0,eaves-.035,.116,f.w,.12,.16,iron)
+    if(wide){
+      for(const y of [.29,2.97])front.course({y,z:.014,height:.153,depth:.067,material:material('brick',dress)})
+      for(const k of sides)for(let j=0;j<18;j++){
+        const width=j%2?.18:.34
+        const y=.437+.287*j
+        front.box(k*(f.w-width)/2,y,.012,width,.287,.043,dress)
+        if(k===-1){
+          const turn=.52-width
+          front.box(-f.w/2-.012,y,-turn/2,.043,.287,turn,dress)
+        }
+      }
+      for(let i=0;i<9;i++)front.box(-f.w/2+(i+.5)*w/9,eaves-.19,.078,.102,.17,.255,dress)
+    }
+    for(let i=0;i<n;i++){
+      const u=(i+.5)*w-f.w/2,hand=wide&&i%2===0?1:-1
+      const entry=u+hand*(w/2-.76),light=u-hand*w*.121,id='plot-'+(i+1)
+      const sill=gradedSill(front,entry,1.06,.155)
+      front.door({id:id+'-door',x:entry,width:.94,sill,height:2.04,fanlight:'square',fanHeight:.28,
+        paint:wide?'#28453c':'#553933',trim:lime})
+      front.box(entry,sill-.161,.058,1.135,.166,.303,'#a79479')
+      head(entry,sill+2.32,.94)
+      for(const upper of [false,true]){
+        const y=upper?eaves-1.38:1.61,height=upper?1.36:1.57,width=wide?1.16:1.02
+        front.opening({id:id+(upper?'-chamber':'-parlour'),kind:'sash',x:light,y,width,height,lights:3,rows:4})
+        head(light,y+height/2,width)
+        rear.opening({id:id+(upper?'-back':'-yard'),kind:'sash',x:-u+hand*w*.225,y,width:.93,height:1.27,lights:2,rows:4})
+      }
+      if(wide&&i===0){
+        front.opening({id:'landing',kind:'sash',x:entry,y:eaves-1.27,width:.63,height:1.14,lights:2,rows:2})
+        head(entry,eaves-.7,.63)
+      }
+      if(!wide||i%2===0){
+        const x=u-w/2+.13
+        stack(face(f,u-w/2+(i===0?.39:0),-depth/2,pi/2),0,eaves+rise-.3,0,wide?3:2,brick)
+        front.cyl(x,eaves/2,.108,.045,.045,eaves,iron,7)
+      }
+      const length=wide?(i<2?4.48:5.1):2.56
+      scullery(f,u,w,depth,entry,{model,id,length,width:wide?2.12:1.82,height:2.68,wall:field})
+      plots.push([f,u,w,depth,entry,end(i),end(i+1),i===n-1,length])
+    }
+  }
+  // The gate closes a private side entry. Leave the strip behind open.
+  const gate=run(-751.12,443.86,-750.99,445.1)
+  for(let i=0;i<9;i++)gate.box(((i+.5)/9-.5)*gate.w,.95,-.29,gate.w/9-.006,1.84,.059,'#475645')
+  for(const k of sides)gate.box(k*(gate.w/2-.06),.94,-.26,.12,2,.14,oak)
+  gate.obstacle(0,-.29,gate.w,.13)
+  return plots
+}
+
 // NLS OS Osney inset, SP 502 060. Follow party lines at the deep
 // shop plots and the irregular pitches near the yards. Earth obliques
 // at -760,420 and EA 1 m DSM minus DTM give mostly 7–8 m ridges.
 // The modern infill opposite the inn (fig 35) is left out. Individual
 // finishes and the small rear extensions are interpretations.
-export function osneyBridgeStreet(s,row){
+export function osneyBridgeStreet(s,row,backPlot){
   hollyBush()
   serviceYard()
   shop()
@@ -158,8 +233,7 @@ export function osneyBridgeStreet(s,row){
   row(-757.73,387.5,-756.43,400.06,3,brick,5.69,7.56,'',[-729.3,384.3,-727.7,396.8])
   row(-756.43,400.06,-754.82,410.42,3,stock,5.39,7.28,'',[-727.7,396.8,-726.8,407.1])
   row(-754.02,416.02,-753.3,422.01,1,lime,5.7,11.73,'',[-726.2,412.9,-725.7,418.9])
-  row(-753.3,422.01,-750.99,445.1,5,brick,5.45,7.32,'',[-725.7,418.9,-723.8,442])
-  row(-750.99,445.1,-749.01,462.45,3,stock,5.61,8.31,'',[-723.8,442,-722.2,459.3])
+  for(const plot of bridgeCottages())backPlot(...plot)
   row(-749.01,462.45,-746.54,486.12,5,brick,5.47,7.31,'',[-722.2,459.3,-720.6,483])
   row(-746.54,486.12,-745.24,501.61,3,stock,5.67,7.57,'',[-720.6,483,-719.5,498.5])
 

@@ -46,6 +46,8 @@ NEAR["divinity"] = []
 for side, count in (("west", 40), ("east", 41)):
     for i in range(1, count + 1):
         PLOTS[f"divinity-road/{side}-{i}"] = ("districts/east/divinity", "divinity", "divinityPlots")
+plots("districts/west/osneyBridgeStreet", "bridgeCottages", "osney/bridge", "south-pairs north-row")
+plots("districts/west/osneyWest", "westTerraces", "osney", "swan west/1885 west/stone west/tall west/lane")
 plots("university/danbyGate", "danbyGate", "botanic", "danby", "botanicRanges")
 plots("university/botanicRanges", "botanicRanges", "botanic", "east west lodge cottage service", "botanicHouses")
 plots("university/botanicRanges", "botanicHouses", "botanic", "north lodge-glass palm river link cross long south", "botanicRanges")
