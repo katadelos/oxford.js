@@ -1,8 +1,12 @@
+import {highStreet} from './bamptonHigh.js'
 import {bamptonEdges} from './bamptonEdges.js'
 import {bamptonChurch} from './bamptonChurch.js'
 import {bamptonMarket} from './bamptonMarket.js'
-import {arch,door,face,opening,run,sides,slate,stack,trim} from '../../architecture/range.js'
-import {boundary,brick,buff,gable,house,lime,outbuilding,sash,shell,sign,stone,tile} from '../east/oldHeadingtonFabric.js'
+import {sides,slate,stack,trim} from '../../architecture/range.js'
+import {boundary} from '../east/oldHeadingtonFabric.js'
+import {ashlar,rubble,honey,brick,wash,green,blue,umber,tile,reed,plot,light,entry,
+  atticRoof,cottages,yard,board,rail} from './bamptonFabric.js'
+import {nationalSchool} from './bamptonSchool.js'
 import {tree} from '../../landscape/trees.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
 
@@ -18,149 +22,175 @@ export const bamptonViews=[
   ["St Mary's, Bampton",-19696,3205,311,18]
 ]
 
-// OS SP3103, Broad Street and Church Street. Keep the narrowing at
-// the inn and the open green to the north. Heights follow the EA DSM,
-// distribution of doors and windows on secondary ranges inferred.
+// OS 1899 second edition (BCA 2022.3831), POX0117380 and BCA
+// 2023.4850 c.1904. The cart is on the turf. Young trees on that
+// central strip, older elms at the north end. Keep the south end
+// stagger and the little paths across the grass.
 function broadStreet(s){
-  parcel([[-19610,3091],[-19623,3094],[-19621,3157],[-19612,3195],
-    [-19606,3228],[-19591,3231],[-19597,3181]],lawn)
-  // West ranges stepped behind the green.
-  house(-19626.9,3101.7,-19630.1,3089.4,17.32,5.8,3.29,stone)
-  house(-19620,3120,-19626.9,3101.7,5.67,5.14,3.01,stone,3)
-  house(-19615,3148,-19618.6,3124.3,6.18,5.34,3.19,buff,3)
-  house(-19612,3163,-19614.9,3148,16.41,6.12,3.44,buff,1,'villa')
-  house(-19607.1,3185.5,-19612,3163,7.42,5.33,3.23,stone,3)
-  house(-19604.7,3198.2,-19607.1,3185.5,9.43,5.22,3.2)
-  house(-19603.4,3206.7,-19604.7,3198.2,8.7,5.75,3.16,lime)
-  house(-19599.8,3233.2,-19601.4,3213.4,12.88,5.84,3.17,stone,3)
-  outbuilding(-19623,3213.6,-19607.4,3213,3.79)
-  outbuilding(-19657,3131,-19641,3130,3.51)
-  for(const [a,b] of [[-19612,3095],[-19612,3128],[-19605,3166],[-19600,3193]])tree(s,a,b,10.2)
-  // East ranges.
-  house(-19594,3083.4,-19598.6,3099.9,8.83,5.14,3.36)
-  house(-19598.75,3102.5,-19597.8,3119.3,6.25,5.63,2.97,stone,3)
-  house(-19597.8,3119.3,-19595,3139.6,6.58,4.94,2.74,buff,4)
-  outbuilding(-19590,3150,-19584.1,3149,6.06)
-  house(-19591.3,3155.6,-19590.1,3160.8,11.45,5.08,2.44,buff)
-  house(-19589.9,3161.2,-19586.5,3175.5,9.04,5.19,2.84,stone,3)
-  house(-19586.5,3175.5,-19585,3186,6.16,4.53,3.71,stone,1,'thatch')
-  house(-19585,3186,-19582.7,3199,10.09,6.23,3.48,buff,1,'villa')
-  house(-19582.7,3199,-19581.3,3207.4,9.43,5,3.04,stone)
-  house(-19580.6,3210.2,-19578.7,3225.7,6.35,5.65,2.84,stone,2)
-  outbuilding(-19561,3151,-19574,3153,4.14)
-  outbuilding(-19544,3080,-19541,3092,5.09)
-  outbuilding(-19546,3209,-19543,3218,5.41)
-  boundary([[-19578,3208],[-19541,3198],[-19548,3151],[-19562,3120]],1.68)
-  boundary([[-19595,3141],[-19593,3153]],1.38)
-  path([[-19587,3201],[-19609,3205],[-19644,3211]],1.52)
-  path([[-19622,3155],[-19603,3150]],1.26)
+  const source='OS 1899 BCA 2022.3831, BCA 2023.4850 c.1904 and POX0117380'
+  parcel([[-19611,3088],[-19624,3093],[-19618,3142],[-19610,3188],
+    [-19603,3229],[-19592,3230],[-19599,3175]],lawn)
+  path([[-19625,3086],[-19617,3126],[-19610,3161],[-19602,3206],[-19598,3237]],2.53)
+  // The three ranges around a pump court. The long outer barn lies
+  // almost north/south behind a narrower range facing the green.
+  yard('broad/pump-barn',[-19644,3120,-19649,3097],6.65,4.58,3.1,[-4,2.87,8.63])
+  yard('broad/pump-north',[-19648.7,3097,-19630.3,3096],6.52,3.74,2.72,[3.39,-5.61])
+  yard('broad/pump-east',[-19625,3120,-19630.3,3096],5.18,3.65,2.62,[-4.6,3,9.47])
+  parcel([[-19648,3097],[-19631,3096],[-19625,3122],[-19643,3122]],gravel)
+  path([[-19637,3113],[-19634,3122],[-19618,3122],[-19603,3121]],2.75)
+  cottages('broad/railings',[-19616,3141.5,-19619,3124.4],6.58,5.24,3.15,[5.3,-5.1,-6.97],honey,tile,
+    {source,roof:atticRoof([-5.94,.31,5.78]),paint:green})
+  yard('broad/kitchen-outshot',[-19633.7,3145,-19621.8,3144],4.11,3.09,1.56,[0,4.11],honey)
+  const villa=cottages('broad/stone-villa',[-19612.6,3164,-19615,3148],8.41,6.12,3.44,[16],ashlar,slate,{source,hip:3.76,blind:[0]})
+  for(const k of sides)rail(villa,k<0?-8:.91,k<0?-.91:8,1.66)
+  yard('broad/villa-wing',[-19628.64,3159.34,-19622.87,3158.44],8,4.43,2.55,[0],rubble,{stall:true})
+  cottages('broad/green-end',[-19608.47,3186,-19612.6,3164],6.46,5.33,3.23,[7.29,8.13,-7.12],rubble,tile,
+    {source,sash:true,roof:atticRoof([-7,.55,7.34]),stacks:[-9.54,3.22,9.7]})
+  cottages('broad/middle',[-19605.1,3198.5,-19607.1,3190.5],9.43,5.22,3.2,[-8],honey,tile,{source})
+  cottages('broad/porch',[-19603.4,3206.7,-19605.1,3198.5],8.7,5.75,3.16,[8],wash,slate,{hood:true})
+  const south=cottages('broad/green-south',[-19599.8,3233.2,-19601.4,3213.4],9.28,5.84,3.17,[10.3,-9.55],rubble,tile,
+    {source,sash:true,roof:atticRoof([-4.75,4.8]),stacks:[-8.8,.45,9.01]})
+  rail(south,-3.48,3.44,1.53)
+  yard('broad/porch-barn',[-19617,3218,-19610,3217.4],4.63)
+  yard('broad/south-outshot',[-19614,3230,-19609,3229.43],4.25,3.64)
+  for(const [a,b] of [[-19612,3096],[-19612,3113],[-19609,3134],[-19605,3150]])tree(s,a,b,10.2)
+  for(let i=0;i<6;i++)tree(s,-19604+1.97*i,3161+11.76*i,4.18)
+  // East. Close-set sash boxes, a blank end wall, two lower
+  // casements by the nearer group of children in POX0117380.
+  cottages('broad/north-turn',[-19594,3083.4,-19598.4,3098.8],8.1,5.14,3.36,[7.22,-8.8],honey,tile,{ends:[-1]})
+  cottages('broad/east-north',[-19598.75,3102.5,-19597.8,3119.3],6.25,5.63,2.97,[5.74,-5.14,-6.1],rubble,slate,
+    {source,next:[-19595,3139.6],blind:[1]})
+  cottages('broad/east-four',[-19597.8,3119.3,-19595,3139.6],7.58,5.34,2.74,[5.22,-4.64,4.92,-5.71],honey,slate,
+    {source,previous:[-19598.75,3102.5],stacks:[-9.3,-.14,9]})
+  yard('broad/east-return',[-19591,3113,-19578,3110],3.57,2.96,1.67,[-2.39,3.74])
+  yard('broad/covered-cart',[-19590,3150,-19584.1,3149],6.06)
+  cottages('broad/east-low',[-19591.3,3155.6,-19590.1,3160.8],10.45,4.82,2.44,[5.4],honey,tile,{source})
+  cottages('broad/east-three',[-19589.9,3161.2,-19586.5,3175.5],6.04,5.19,2.84,[-5,4.53,-5.18],rubble,slate,
+    {source,next:[-19585,3186]})
+  cottages('broad/brow',[-19586.5,3175.5,-19585,3186],6.16,4.23,3.71,[10],rubble,reed,
+    {source,previous:[-19589.9,3161.2],next:[-19582.7,3199]})
+  cottages('broad/tall-pair',[-19585,3186,-19582.7,3199],9.09,6.23,3.48,[6.4,-6.85],ashlar,slate,
+    {source,previous:[-19586.5,3175.5],next:[-19581.3,3207.4],blind:[1]})
+  cottages('broad/end-house',[-19582.7,3199,-19581.3,3207.4],7.43,5,3.04,[8],rubble,tile,{previous:[-19585,3186]})
+  cottages('broad/plough-pair',[-19580.6,3211.8,-19578.7,3225.7],6.35,5.65,2.84,[6.15,-8.13],rubble,slate,{source})
+  yard('broad/back-stalls',[-19562,3151,-19574,3153],4.14,2.81,1.54,[0,4.3],rubble,{stall:true})
+  yard('broad/back-barn',[-19544,3080,-19541,3092],5.09)
+  yard('broad/long-gardens',[-19557,3184,-19565,3186],4.05,2.81,1.43,[-1.5],honey,{stall:true})
+  yard('broad/plough-outbuilding',[-19546,3209,-19543,3218],5.41)
+  for(const [a,b,A,B] of [[-19589,3099,-19562,3095],[-19590,3118,-19559,3113],[-19587,3140,-19552,3133],
+    [-19582,3173,-19545,3164],[-19576,3188,-19544,3178],[-19574,3207,-19541,3198]])boundary([[a,b],[A,B]],1.39)
+  boundary([[-19541,3198],[-19548,3151],[-19562,3095]],1.68)
+  boundary([[-19594,3141],[-19592,3153]],1.38)
+  path([[-19581,3209],[-19600,3209],[-19644,3211]],1.52)
+  path([[-19612,3155],[-19592,3150]],1.26)
 }
 
+// BCA 2023.4970, 2022.3438. A garden wall, not another frontage,
+// turns into Church Street from the green. Keep the opening to the
+// stone house well away from that blind corner.
 function churchStreet(){
-  house(-19684.5,3238.7,-19663,3237.4,8.21,5.54,3.39,stone,3)
-  house(-19662,3237,-19650,3236.7,8.3,5.68,3.16,buff)
-  house(-19685,3208,-19681,3230,5.26,4.81,2.87,stone,3)
-  house(-19670,3206,-19645,3203,8.61,6.62,3.33,buff,1,'villa')
-  outbuilding(-19641,3169,-19637,3195,5)
-  outbuilding(-19621,3234,-19614.7,3234,10)
-  boundary([[-19647,3236],[-19619,3234],[-19619,3210],[-19644,3211]],1.49)
-  boundary([[-19686,3207],[-19686,3199],[-19683,3199]],1.38)
-  house(-19670,3252,-19684,3253.3,6.18,4.86,3.21,stone,3)
-  house(-19639,3245.75,-19661,3248.3,6.91,5.38,2.81,buff,3)
-  outbuilding(-19673.1,3277,-19665,3273,4.12)
-  outbuilding(-19668,3265.1,-19678,3268,3.42)
-  // Smithy with wide timber gates, beside the turn into Cheapside.
-  outbuilding(-19605.3,3244.7,-19623.3,3245.5,5.77,3.92,2.44)
-  const smithy=run(-19595.2,3244.3,-19605.3,3244.7)
-  shell(smithy,5.76,3.75,2.79,stone,slate)
-  for(const k of sides){
-    smithy.box(k*.97,1.33,.055,1.93,3.26,.19,'#584438')
-    smithy.beam(0,.13,.17,k*1.89,2.84,.17,.14,'#916a4b')
-    opening(smithy,k*3.47,2.27,1.34,1.14,3)
-  }
-  stack(smithy,4.38,6.61,-2.53,2,brick)
-  house(-19585.4,3258.5,-19590.8,3248.8,8.04,5.06,2.89)
-  house(-19576.7,3263.3,-19584.9,3267.3,7.99,5.74,3.16,buff)
-  house(-19565.4,3270,-19569.7,3262.5,6.82,5.22,2.93)
-  house(-19554.3,3275.2,-19560.8,3267.4,10.24,5.1,3.03)
-  outbuilding(-19561,3280,-19587,3290,3.48)
-  // Inn on the splayed corner. Archive's Broad Street and the Plough.
-  const plough=run(-19576.1,3229.2,-19567,3235.4)
-  shell(plough,8.52,5.71,2.97,buff,tile)
-  for(const x of [-3.71,0,3.71]){
-    sash(plough,x,4.38,1.27,1.52)
-    if(x)sash(plough,x,1.48,1.49,1.51)
-    else door(plough,x,1.14,2.42)
-  }
-  sign(plough,'THE PLOUGH',4.37,2.96)
-  for(const k of sides)stack(plough,4.88*k,8.32,-4.36,3,buff)
-  outbuilding(-19563.1,3228.7,-19551.3,3220,5)
-  house(-19549,3249.6,-19538,3255.6,6.71,5.59,2.73,stone,2)
-  house(-19538,3255.6,-19528,3260.8,12.4,5.83,3.36)
-  house(-19527.6,3261.1,-19508,3266.5,5.05,5.32,2.75,stone,3)
-  house(-19501,3269,-19487,3269,9.13,5.77,3.19,stone)
-  outbuilding(-19537,3248,-19523,3228,4.97)
-  outbuilding(-19520,3243,-19505,3251,4.17)
+  cottages('church/north-row',[-19673.4,3238.7,-19655.9,3238.1],8.21,5.54,3.39,[6.5,-5.45,5.58],rubble,tile,
+    {blind:[0],roof:atticRoof([-5.44,5.8])})
+  cottages('church/north-end',[-19651.8,3237.5,-19641,3237.2],8.3,5.68,3.16,[11],honey,tile,{sash:true})
+  cottages('church/view',[-19685,3211,-19683,3225],5.26,4.81,2.87,[6.85,-7.19],rubble,tile)
+  cottages('church/court',[-19679,3201,-19666.5,3203],8.61,6.62,3.33,[12],ashlar,slate,{hip:3.9})
+  yard('church/court-return',[-19687,3201,-19679,3201],6.6,4.26)
+  yard('church/north-yard',[-19641,3169,-19637,3195],5,3.23,2.28,[-6.15,2.31,8.12])
+  yard('church/wall-store',[-19643,3218,-19627,3216.9],4.69,3.14,1.93,[-3.16,5.31])
+  boundary([[-19641,3236],[-19619,3234],[-19619,3210],[-19644,3211]],1.89)
+  boundary([[-19686,3211],[-19686,3202],[-19683,3202]],1.78)
+  boundary([[-19685,3225],[-19683.7,3236.6],[-19682,3238.8],[-19677,3238.8]],2.01)
+  path([[-19675,3245],[-19675,3228],[-19664,3211]],1.89)
+  cottages('church/south-row',[-19665,3249.5,-19684.1,3251.1],6.18,4.86,3.21,[-6.3,5.4,-5.46,6.58],rubble,tile,
+    {stacks:[-10.98,-.4,9.88],ends:[1]})
+  cottages('church/south-pair',[-19639,3245.75,-19661,3248.3],6.91,5.38,2.81,[11.12,11.04],honey,slate)
+  yard('church/cowhouse',[-19673.1,3277,-19665,3273],4.12)
+  yard('church/south-stalls',[-19669,3262.6,-19678,3264.7],3.42,2.92,1.51,[2.52,-3.42])
+  yard('church/smithy',[-19595.2,3244.3,-19605.3,3244.7],5.76,3.75,2.79,[0],rubble,{cover:slate})
+  yard('church/forge-stores',[-19605.3,3244.7,-19623.3,3245.5],5.77,3.92,2.44,[4.45,-3.8,-7.1])
+  const smith=plot('church/forge-end',[-19590,3244,-19595.2,3244.3],8.2,4.81,2.65,rubble,tile,{ends:[-1]})
+  light(smith.front,'bench',0,2.16,1.96,1.29,'fixed',4,3)
+  light(smith.ends[-1],'loft',1.74,3.89,1.16,1.11,'casement',2,3)
+  stack(smith.front,1.67,7.6,-4.1,2,brick.tint)
+  cottages('church/corner',[-19585.4,3258.5,-19590,3252.2],7.14,5.06,2.89,[-8],wash,tile)
+  cottages('church/splay',[-19576.7,3263.3,-19584.9,3267.3],7.99,5.74,3.16,[9],honey,tile)
+  cottages('church/cheapside',[-19565.4,3270,-19569.7,3262.5],6.82,5.22,2.93,[8],rubble,tile,{ends:[1]})
+  cottages('church/post-turn',[-19554.3,3275.2,-19560.8,3267.4],10.24,5.1,3.03,[10],honey,slate)
+  yard('church/post-stalls',[-19561,3280,-19587,3290],3.48,3.31,1.68,[3.7,-7.91,9.14])
+  // The Plough is on the splay in OS 1899. BCA 2023.4748 and
+  // 2023.4806 show the short sign bracket and steep paired roofline.
+  const inn=cottages('broad/plough',[-19576.1,3229.2,-19565,3237.4],8.52,5.71,2.97,[13],honey,tile,
+    {ends:[-1],sash:true,source:'BCA 2023.4748/4806, OS 1899 BCA 2022.3831'})
+  inn.sign('THE PLOUGH',0,3.05,.106,4.4,.49,green,trim)
+  board(inn,-2.64,3.86,'PLOUGH')
+  yard('broad/plough-stable',[-19563.1,3228.7,-19551.3,3220],5,3.73,2.05,[2.51,-4.1])
+  path([[-19562,3248],[-19558,3237],[-19555,3227]],2.83)
+  cottages('cheapside/lane',[-19549,3249.6,-19538,3255.6],6.71,5.59,2.73,[6.13,-6.38],rubble,tile,{next:[-19528,3260.8]})
+  cottages('cheapside/north',[-19538,3255.6,-19528,3260.8],10.4,5.83,3.36,[11],honey,tile,{previous:[-19549,3249.6]})
+  const row=cottages('cheapside/attics',[-19527.6,3261.1,-19508,3266.5],5.05,5.32,2.75,[6.87,-6.33,-7.24],rubble,tile,
+    {roof:atticRoof([-6.99,0,6.71]),source:'BCA 2023.6117 and OS 1899. Precise trade boundaries uncertain.'})
+  rail(row,-4.69,2.61,1.18)
+  yard('cheapside/barn',[-19537,3248,-19523,3228],4.97,3.36,2.06,[0,-9,7])
+  yard('cheapside/back-house',[-19520,3243,-19505,3251],4.17,3.09,1.91,[4.29,-5.16])
 }
 
-function lavender(){
-  // Lavender Square and the east side of the long tenements.
-  // The Lamb and the elm on its doorstep were lost to a garage.
-  house(-19469.7,3248,-19472.4,3267,6.7,5.46,3.19,stone,2)
-  house(-19454,3236.7,-19466,3246.7,6.12,5.32,3.27,stone,2)
-  house(-19445,3199,-19445.7,3228.5,5.93,5.09,3.08,stone,3)
-  house(-19436.7,3165,-19444,3188,7.13,5.01,3.41,stone,3)
-  house(-19416,3105.3,-19432.4,3108.5,7.66,6.16,2.91,buff,1,'villa')
-  house(-19509,3221,-19494.4,3217,6,5.08,2.86)
-  house(-19478,3214,-19477,3231,7.81,5.37,3.13,buff)
-  outbuilding(-19456,3199,-19456,3181,7.64)
-  outbuilding(-19466,3084,-19462,3106,5.14)
-  outbuilding(-19481,3137,-19466,3135,5.12)
-  outbuilding(-19425,3250,-19425,3236,6.48)
-  outbuilding(-19401,3248,-19400,3215,6.79)
+function lavender(s){
+  // BCA 2023.6117 looking east over the north-west corner of the
+  // hall. The bleached gable has a single upper sash under the sign,
+  // the elm on the far corner. Position from the OS 1899 inn plot,
+  // identification from BCA 2023.4754. Omit the garage.
+  const {front:f,ends}=plot('lavender/lamb',[-19485.4,3269.7,-19485,3256.1],8.47,5.37,2.74,wash,tile,
+    {ends:[-1],source:'BCA 2023.6117, 2023.4754, OS 1899 2022.3831'})
+  for(const x of [-4.66,-1.62,1.51,4.62]){
+    if(x===1.51)entry(f,'tap',x,green)
+    else light(f,'ground-'+x,x,1.41,1.54,1.38,'casement',3,3)
+    light(f,'upper-'+x,x,4.21,1.08,1.51)
+  }
+  const g=ends[-1]
+  light(g,'bar',0,1.33,2.17,1.45,'casement',3,3)
+  light(g,'chamber',0,4.38,1.07,1.41)
+  g.sign('LAMB INN',0,6.15,.119,1.91,1.21,green,trim)
+  stack(f,4.36,7.87,-4.12,3,brick.tint)
+  rail(g,-4.14,4.14,1.07)
+  tree(s,-19504.1,3267.1,11.3)
+  cottages('lavender/elm',[-19502.5,3269.5,-19494,3269.4],6.14,4.65,2.91,[8],honey,tile)
+  yard('lavender/inn-yard',[-19503,3257,-19493.52,3255.9],4.27)
+  path([[-19505,3270],[-19505,3260],[-19499,3259]],2.16)
+  cottages('lavender/square',[-19469.7,3248,-19472.4,3267],6.7,5.46,3.19,[6.27,-5.68,-7.39],rubble,tile,
+    {stacks:[-8.73,-3.2,8.25],ends:[1]})
+  cottages('lavender/angle',[-19454,3236.7,-19466,3246.7],6.12,5.32,3.27,[7.66,-8.12],honey,tile,{ends:[-1]})
+  cottages('lavender/garden-end',[-19445,3199,-19445.7,3228.5],5.93,5.09,3.08,[6.3,-7.52,-5.34,10.12],rubble,tile)
+  cottages('lavender/north',[-19436.7,3165,-19444,3188],7.13,5.01,3.41,[7.3,-6.81,10],honey,tile)
+  cottages('lavender/upper',[-19416,3105.3,-19432.4,3108.5],7.66,6.16,2.91,[16],ashlar,slate,{hip:3.58})
+  const malt=plot('lavender/malt-shovel',[-19512.7,3224.4,-19495.5,3221.94],6,5.08,3.31,rubble,tile,
+    {source:'BCA 2023.4802, later view. Surviving stone casements, former door inferred.'}).front
+  for(const x of [-6.37,-2.13,1.29,5.96]){
+    if(x===-2.13)entry(malt,'door',x,blue)
+    else light(malt,'tap-'+x,x,1.49,1.96,1.28,'square',3,3)
+    light(malt,'room-'+x,x,3.99,1.41,1.07,'casement',3,3)
+  }
+  stack(malt,1.86,8.21,-3,2,brick.tint)
+  stack(malt,-7.9,8.14,-3,2,brick.tint)
+  cottages('lavender/old-lane',[-19482,3214,-19481.7,3229],7.81,5.37,3.13,[-7.23,7.8],honey,tile)
+  yard('lavender/long-barn',[-19457,3199,-19457,3181],7.64,3.92,2.92,[-2.39,6.37])
+  yard('lavender/north-barn',[-19466,3084,-19462,3106],5.14,3.45,2.07,[2.78,-6.17,9.01])
+  yard('lavender/north-close',[-19481,3137,-19466,3135],5.12)
+  yard('lavender/angle-return',[-19425,3250,-19425,3236],6.48)
+  yard('lavender/tithe',[-19407,3248,-19406,3215],6.79,4.52,3.14,[-3,7.71,-12.63])
   boundary([[-19487,3202],[-19457,3204],[-19458,3230],[-19464,3233]],1.75)
   boundary([[-19442,3254],[-19405,3259]],1.42)
-}
-
-function school(){
-  // Church Lane. South of the cottages the OS shows two cross-wings
-  // and a schoolroom facing the lane across the playground.
-  house(-19675.5,3287,-19684.5,3272,5.44,4.77,3.05,stone,2)
-  house(-19665,3303.4,-19675.5,3287,11.5,6.7,3.24,buff,1,'villa')
-  house(-19656.98,3325.6,-19665,3304.1,6.06,5.18,2.96,stone,3)
-  house(-19654.6,3347.7,-19656.81,3327.2,8.17,5.27,3.05,stone,3)
-  house(-19651.3,3369.4,-19654.6,3347.7,4.11,4.95,2.82,buff,2)
-  house(-19664.1,3288,-19658.6,3296,7.32,4.99,2.87)
-  house(-19657,3305,-19653,3314.8,7.79,5.19,3.17)
-  house(-19650.5,3317.4,-19647,3333,6.84,5.44,3.18,stone,2)
-  outbuilding(-19635,3299,-19631,3329,5.42)
-  outbuilding(-19623,3299,-19619,3332,5.34)
-  outbuilding(-19642,3334,-19640,3344,3.85)
-  outbuilding(-19630,3350,-19646,3354,4.61)
-  const room=run(-19680.9,3394.2,-19685.2,3377)
-  shell(room,8.61,4.76,3.42,stone,slate)
-  for(const x of [-7,-3.5,0,3.5,7])opening(room,x,2.59,2.38,2.87,3,2)
-  for(const k of sides){
-    const end=face(room,6.91*k,k>0?6.82:5.13)
-    end.w=7.72
-    shell(end,k>0?6.82:5.13,4.31,3.04,buff,slate)
-    gable(end,0,7.54,4.3,3.07,buff,5.87)
-    opening(end,0,2.61,4.47,3.06,5,2)
-    arch(end,0,4.49,.54,.56,.14,.145,trim)
-    opening(end,0,4.17,.81,.73,1)
-  }
-  parcel([[-19695,3377],[-19653,3367],[-19647,3394],[-19690,3404]],gravel)
-  path([[-19676,3386],[-19647,3380]],2.51)
-  boundary([[-19668,3370],[-19652,3366],[-19650,3378]],1.3)
-  boundary([[-19649,3382],[-19648,3393],[-19682,3402]],1.46)
+  boundary([[-19445,3227],[-19429,3228],[-19427,3215]],1.34)
+  path([[-19466,3237],[-19452,3233],[-19421,3230],[-19409,3232]],2.86)
+  parcel([[-19425,3235],[-19426,3247],[-19407,3248],[-19406,3227]],gravel)
 }
 
 export function bampton(s){
   bamptonChurch(s)
   bamptonMarket()
+  highStreet()
   broadStreet(s)
   churchStreet()
-  lavender()
-  school()
+  lavender(s)
+  nationalSchool(s)
   bamptonEdges(s)
 }

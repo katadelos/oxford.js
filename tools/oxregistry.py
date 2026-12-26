@@ -336,6 +336,7 @@ GROUPS = [
     (r"^woodstock/station-", [("rail/northStations", "woodstockStation")]),
     (r"^woodstock/", entries(NORTH, "woodstockHigh woodstockMarket woodstockSouth woodstockGas "
                              "woodstockNorth woodstockSchool woodstockCentre")),
+    (r"^bampton/", entries("districts/west", "bampton")),
     (r"^ducklington/", entries(NORTH, "ducklington duckWest")),
     (r"^witney-high/", [*entries(NORTH, "witneyHigh"), (NORTH+"/witneyLowerWest", "lowerWest")]),
     (r"^witney-lower-east/", [(NORTH+"/witneyLowerEast", "lowerEast")]),
