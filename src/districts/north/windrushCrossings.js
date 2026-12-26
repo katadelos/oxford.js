@@ -18,9 +18,13 @@ const spans=[
   // Assume the earlier bridge had the same braced timber rails.
   [-22796,-5305,.31,-1,14.5,5.39,1.63],
   [-22786,-5354,.207,-1,9.7,4.84,1.37],
-  [-22306,-4963,.57,-1,13.5,1.71,1.2],
+  // The south bank stands over 3 m above the water. Run the
+  // plank approach out to the toe of its path on the higher bank.
+  [-22306,-4963,.57,-1,16,1.71,2.55],
   // NHLE 1053513, three round arches with a separate southern eye.
-  [-22022,-4989,0,-1,21,5.35,2.39,[[-8.25,2.36],[.1,1.89],[4.98,1.89],[9.86,1.89]]],
+  // POX0061763 (1922–36), unequal clear spans. Keep the two
+  // cutwaters on their axes and open out the middle eye.
+  [-22022,-4989,0,-1,21,5.35,2.39,[[-8.25,2.14],[.04,1.58],[4.98,2.04],[9.92,1.55]]],
   [-21098,-4134,.49,-1,15,4.53,1.97,[[-3,2.5],[3,2.5]]]
 ].map(([a,b,u,v,r,w,h,arches])=>{
   const len=Math.hypot(u,v),c=u/len,s=v/len

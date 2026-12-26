@@ -1,3 +1,4 @@
+import {asthallChurch} from './asthallChurch.js'
 import {site} from '../../core/site.js'
 import {face,pi,sides,arch,pitch,oak,trim} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
@@ -110,33 +111,8 @@ function swinbrook(g){
   broadleaf(g,-23039,-5658,11)
 }
 
-// St Nicholas, Asthall. NHLE 1053514. The north porch, north transept,
-// triple lancet and restored west tower belong to the pre-1914 church.
-function asthall(g){
-  const f=site(0,0,-22289,-4885,.02)
-  range(f,0,0,12.1,6.3,6.22,3.06)
-  range(f,10.48,0,8.86,5.31,5.01,2.49)
-  range(f,-1.36,-4.58,9.32,2.86,4.73,1.09)
-  range(f,5.47,-5.41,4.31,4.55,6.02,2.2)
-  tower(f,-8.44,4.78,12.85)
-  porch(face(f,-2.05,-9.12,pi))
-  lancet(face(f,5.47,-7.685,pi),0,1.74,2.47,3.37,3,1.22)
-  for(const x of [-3.66,3.75])lancet(face(f,x,3.15),0,1.32,1.91,3.22,3,.97)
-  const side=face(f,10.48,2.655)
-  for(const x of [-3.31,0])lancet(side,x,1.33,1.35,2.42,2,.86)
-  for(let i=0;i<3;i++)lancet(side,2.04+i*.74,1.37,.45,i===1?2.86:2.43,1,.44)
-  lancet(face(f,14.91,0,pi/2),0,1.26,2.64,3.27,3,1.11)
-  const yard=[[-22311,-4903],[-22268,-4892],[-22279,-4869],[-22285,-4863],[-22308,-4883]]
-  parcel(yard,lawn)
-  boundary([yard[0],[-22294,-4899]],.67)
-  boundary([[-22290,-4898],...yard.slice(1),yard[0]],.67)
-  path([[-22290,-4906],[-22292,-4899],[-22291,-4894]],1.3)
-  stones(f,[[-13,-8,5],[-3,5,4],[6,4,6],[11,4,3]])
-  broadleaf(g,-22303,-4891,8.21)
-  tree(g,-22278,-4892,7,3,true)
-}
 export function windrushChurches(g){
   widford()
   swinbrook(g)
-  asthall(g)
+  asthallChurch(g)
 }
