@@ -1,87 +1,238 @@
-import {framedSash} from '../../core/sash.js'
-import {placed} from '../../core/placement.js'
+import {building} from '../../architecture/building.js'
+import {material} from '../../architecture/materials.js'
+import {face,groundLevel,pi,run,sides} from '../../architecture/range.js'
+import {Color} from 'three'
+import {patch} from '../../architecture/nearby.js'
+import {perimeter} from '../../architecture/geometry/perimeter.js'
+import {facingDepth} from '../../core/facade.js'
+import {beaumontReturn} from './beaumontReturn.js'
 
-// Beaumont Street. Party walls from the 25-inch sheet. Historic
-// England 1047375 and 1185150 describe the shared design. The distribution
-// of individual door types, mansards and balcony ironwork is interpretive.
-export function terrace(s,corners,depths,side){
-  const stone='#d6c49f',cream='#e6d7b7',iron='#303431',slate='#514f51',glass='#3a4446'
-  const fronts=['#cdb995','#c6b797','#caba9f','#d1bf9d']
-  for(let i=0;i<depths.length;i++){
-    const [a,b]=corners[i],[A,B]=corners[i+1]
-    const x=(a+A)/2,z=(b+B)/2,w=Math.hypot(A-a,B-b),d=depths[i]
-    const f=placed(s.level(x,z),x,z,Math.atan2((b-B)*side,(A-a)*side),0)
-    const {box,beam,cyl}=f
-    const col=fronts[i%4],brick='#955e48',eave=side===1?11.12:10.99
-    const rise=side===1?3.25:2.86
-    f.block(0,-d/2,w,d)
-    box(0,(eave-1)/2,-d/2,w,eave+1,d,brick)
-    box(0,5.5,-.06,w,11.94,.21,col)
-    for(const [y,h,proj] of [[.45,.78,.13],[4.29,.21,.23],[8.16,.13,.12],[10.73,.14,.18],[10.92,.21,.31],[11.46,.12,.15]])
-      box(0,y,.04,w,h,proj*2,stone)
-    const mansard=i%3!==1
-    for(const k of [-1,1]){
-      function slope(start,end,y,Y){
-        box(0,(y+Y)/2,-d/2+k*(start+end)/2,w,.15,Math.hypot(end-start,Y-y),slate,0,0,k*Math.atan2(y-Y,end-start))
-      }
-      if(mansard){
-        slope(0,d/2-1.15,eave+rise,eave+2.17)
-        slope(d/2-1.15,d/2,eave+2.17,eave)
-      }else slope(0,d/2,eave+rise,eave)
-      f.gable(k*(w/2-.09),eave,-d/2,.18,rise,d,brick)
-      if(mansard)for(const end of [-1,1])
-        f.gable(k*(w/2-.09),eave,-d/2+end*(d/2-1.15),.18,2.17,2.3,brick)
-    }
-    const stack=i%2?-1:1
-    box(stack*(w/2-.41),eave+2.55,-d*.48,.82,3.47,1.72,brick)
-    box(stack*(w/2-.41),eave+4.19,-d*.48,.99,.23,1.89,stone)
-    for(const k of [-1,0,1])cyl(stack*(w/2-.41),eave+4.59,-d*.48+k*.52,.15,.2,.68,'#aa6745',8)
-    function sash(u,y,v,W,H,face=1){
-      framedSash(box,u,y,v,W,H,glass,cream,stone,3,6,face)
-    }
-    const bays=w>6.45?3:2
-    for(let j=0;j<bays;j++){
-      const u=w*((j+.5)/bays-.5)
-      if(j!==(i%2?0:bays-1))sash(u,2.45,.045,1.17,2.12)
-      sash(u,6.04,.045,1.25,2.39)
-      sash(u,9.29,.045,1.15,1.54)
-      for(const y of [2.38,5.95,9.23])sash(u,y,-d,.99,1.61,-1)
-      if(mansard&&j!==1){
-        box(u,11.87,-.72,1.39,1.83,1.38,slate)
-        box(u,12.83,-.74,1.54,.13,1.72,stone)
-        sash(u,12,-.03,.91,1.13)
-      }
-    }
-    const door=(i%2?-1:1)*w*(.5-.5/bays)
-    box(door,1.89,.139,1.41,2.56,.22,['#38433b','#563c32','#2d383c'][i%3])
-    // Fanlight above the lintel. Each horizontal chord ends at the arch.
-    for(let row=0;row<12;row++){
-      const h=(row+.5)/12
-      box(door,3.12+h*.68,.146,1.36*Math.sqrt(1-h*h),.059,.12,glass)
-    }
-    box(door,3.13,.27,1.46,.099,.14,cream)
-    for(let j=0;j<12;j++){
-      const t=(j+.5)*Math.PI/12
-      box(door+.79*Math.cos(t),3.12+.79*Math.sin(t),.23,.23,.215,.32,stone,0,t)
-      if(j%2)beam(door,3.12,.31,door+.68*Math.cos(t),3.12+.68*Math.sin(t),.31,.037,cream)
-    }
-    for(const k of [-1,1]){
-      for(const y of [1.08,1.83,2.58])box(door+k*.32,y,.26,.47,.58,.055,'#43362d')
-      cyl(door+k*.81,1.91,.26,.119,.164,2.53,stone,9)
-      box(door+k*.81,3.13,.27,.37,.18,.43,cream)
-    }
-    for(let t=0;t<4;t++)box(door,.08+.16*t,.73-.15*t,1.94,.17,1.49-.3*t,stone)
-    const veranda=side===1&&i>=8&&i<=9
-    const reach=veranda?1.16:.59
-    box(0,4.66,reach/2,w-.34,.15,reach,stone)
-    for(const h of [4.79,5.51])box(0,h,reach,w-.36,.061,.071,iron)
-    const bars=Math.ceil(w/.164)
-    for(let j=0;j<=bars;j++)box((j/bars-.5)*(w-.41),5.15,reach,.031,.74,.035,iron)
-    if(veranda){
-      for(const k of [-1,0,1])cyl(k*(w/2-.21),6.17,reach,.046,.061,3.07,iron,8)
-      box(0,7.76,.64,w,.12,1.51,'#536055',0,0,.19)
-    }
+const bath=material('ashlar','#d8c6a5'),brick=material('brick','#985e49')
+const stone='#cfbc99',light='#e3d4b6',iron='#343732',slate='#57575b'
+const period='September 1909'
+const source='OS 25-inch party walls. Picture Oxon POX0101219, looking west from Gloucester Street. Historic England 1047375 and 1185150. Street View July 2026, surviving bays and joinery.'
+const inferred='Heights, colour, rear lights, dormers and iron patterns estimated. Door hand and balconies less certain east of Gloucester Street, especially the three lost Playhouse plots.'
+
+// Each house read from outside, in west-to-east plot order. At St John
+// Street the end houses turn their entrances round the corner. On the
+// south side the paired pediments meet over the party line. The continuous
+// run of high sashes above them belongs to separate iron balconies.
+// Door position, upper bays, balcony, door surround, attic.
+const rows={
+  nw:[
+    ['right',2],['left',2,'rail','pediment'],['right',2,'rail','pediment',true],
+    ['right',3,'veranda'],['right',3,'veranda'],['right',3,'rail'],
+    ['right',2],['left',2],['right',3,null,null,true],['side',2,null,null,true]
+  ],
+  ne:[
+    ['side',3,'veranda'],['left',3,'veranda'],['right',3,'veranda'],['left',3,'rail']
+  ],
+  sw:[
+    ['right',2,'rail'],['left',2,'guards'],['right',2,'rail','pediment'],
+    ['left',2,'rail','pediment'],['right',2,'rail','pediment'],['centre',3,'rail','lintel'],
+    ['left',2,'rail','pediment'],['right',2,'rail','pediment'],
+    ['left',2,'rail','pediment'],['right',2,'rail','pediment']
+  ],
+  se:[
+    ['left',2,'rail','pediment'],['right',2,'rail','pediment'],['left',2,'rail','pediment'],
+    ['right',2,'rail'],['left',2,'rail'],['right',2,'rail'],
+    ['left',2,'guards'],['right',2,'guards','pediment'],['left',2,'guards'],
+    ['centre',3,null,'lintel'],['centre',3,null,'pediment']
+  ]
+}
+
+// Carry the same section round the St John returns and across the
+// shallow bends. End the stone at a change of level.
+function beaumontCourses(faces){
+  for(let i=0;i<faces.length;){
+    const first=i++
+    while(i<faces.length&&Math.abs(faces[i].datum-faces[first].datum)<.002)i++
+    const f=perimeter(faces.slice(first,i),{closed:false})
+    f.moulding({y:.584,colour:stone,profile:[[0,-.079],[.046,-.079],[.046,.02],[0,.042]]})
+    f.moulding({y:4.29,colour:stone,profile:[
+      [0,-.12],[.06,-.12],[.08,-.09],[.08,.045],[.109,.045],[.109,.085],[0,.118]]})
+    f.moulding({y:10.92,colour:light,profile:[
+      [0,-.245],[.07,-.245],[.07,-.19],[.122,-.159],[.145,-.09],[.29,-.09],
+      [.29,.01],[.316,.01],[.316,.048],[.29,.062],[.319,.115],[.36,.144],[.36,.186],[0,.215]]})
+    f.moulding({y:11.43,colour:stone,profile:[[0,-.06],[.065,-.06],[.065,.016],[0,.043]]})
   }
+}
+
+function entrance(f,x,style,paint){
+  const columns=style==='pediment',round=!style
+  const ground=groundLevel(f,x,.86),sill=ground+.55
+  const width=round?1.32:1.14
+  f.door({id:'entry',x,width,height:2.37,sill,paint,trim:light,
+    z:round?-.111:-.046,fanlight:round?'round':'festoon',fanHeight:round?.72:.54})
+  for(let j=0;j<3;j++){
+    const d=1.01-.28*j
+    f.box(x,ground+.18*j+.066,d/2,1.84-.09*j,.21,d,stone)
+  }
+  f.obstacle(x,.49,1.84,.98)
+  if(round){
+    // Carry the wall to the semicircle, ahead of the fixed timber head.
+    const draw=patch(f),spring=sill+2.37+.088,r=.66
+    const arch=Array.from({length:25},(_,i)=>[x-r*Math.cos(i*pi/24),spring+.62*Math.sin(i*pi/24),.003])
+    const colour=new Color(bath.tint)
+    draw(colour,[arch,arch.map(([u])=>[u,sill+3.09,.003])])
+    draw(colour,[arch,arch.map(([u,v])=>[u,v,-.045])])
+    return
+  }
+  const head=sill+2.91
+  for(const k of sides){
+    const u=x+k*.733
+    if(columns){
+      f.box(u,sill+.1,.17,.364,.2,.39,stone)
+      f.cyl(u,sill+.237,.17,.158,.182,.075,light,12)
+      f.cyl(u,sill+1.462,.17,.122,.146,2.38,light,12)
+      f.cyl(u,head-.221,.17,.141,.124,.08,stone,12)
+      f.cyl(u,head-.14,.17,.182,.132,.084,light,12)
+      f.box(u,head-.056,.17,.37,.114,.39,stone)
+    }else f.box(u,sill+1.455,.078,.215,2.91,.191,stone)
+  }
+  f.box(x,head+.054,.17,1.84,.11,.4,stone)
+  if(columns){
+    f.gable(x,head+.1,.086,.19,.33,1.93,stone,pi/2)
+    for(const k of sides){
+      f.beam(x+k*1.01,head+.104,.207,x,head+.481,.207,.119,light)
+      f.box(x+k*.733,head+.12,.191,.498,.078,.423,light)
+    }
+  }else f.box(x,head+.143,.193,2.01,.077,.44,light)
+}
+
+function cellar(f,x,south,j){
+  const y=groundLevel(f,x,.16)
+  if(south){
+    // A flush pavement grate at the pedimented doors. The cellar itself
+    // is below the terrain mesh, so leave the pedestrian line continuous.
+    f.box(x,y+.095,.31,1.07,.036,.56,iron)
+    for(let i=-5;i<=5;i++)f.box(x+i*.09,y+.12,.31,.028,.019,.51,{ornament:'#696458'})
+  }else{
+    f.cut(x,y+.24,1.19,.35)
+    f.part('cellar-'+j,{kind:'grille',x,y:y+.24,width:1.19,height:.35})
+    f.box(x,y+.24,-.121,1.19,.35,.045,'#292924')
+    for(let i=-5;i<=5;i++)f.box(x+i*.098,y+.24,.012,.028,.35,.04,{ornament:iron})
+  }
+}
+
+function balcony(f,x,w,veranda){
+  const z=veranda?1.23:.73,y=4.57,c={ornament:veranda?'#d8d5bf':iron}
+  const draw=patch(f,80),tint=new Color(c.ornament)
+  const count=Math.round(w/.61),step=w/count
+  f.box(x,y-.052,z/2,w,.104,z,veranda?stone:iron)
+  for(const k of sides){
+    const edge=x+k*w/2
+    for(const dy of [.055,.856])f.box(edge,y+dy,z/2,.045,.047,z,c)
+    for(let i=0;i<5;i++)f.box(edge,y+.446,z*(i+1)/6,.024,.816,.024,c)
+  }
+  for(const dy of [.055,.856])f.box(x,y+dy,z,w,.047,.047,c)
+  for(let i=0;i<=count;i++){
+    const u=x-w/2+i*step
+    f.box(u,y+.446,z,.034,.882,.035,c)
+    if(i%2===0||i===count){
+      f.beam(u,y-.408,0,u,y-.126,z*.77,.062,c)
+      f.box(u,y-.129,z/2,.068,.07,z,c)
+    }
+    if(i===count)continue
+    // Opposed C scrolls in each panel, tied through the centre.
+    for(const k of sides){
+      const loop=r=>Array.from({length:15},(_,j)=>{
+        const a=j*pi/7
+        return [u+step*(.5+r*Math.cos(a)),y+.45+k*(.184+.397*r*Math.sin(a)),z+.012]
+      })
+      draw(tint,[loop(.42),loop(.46)])
+    }
+    f.box(u+step/2,y+.45,z,.025,.76,.026,c)
+    f.ball(u+step/2,y+.45,z,.062,.032,.033,c)
+  }
+  if(!veranda)return
+  // Four compound standards stand on the deck, clear of the sash cases.
+  for(let j=0;j<4;j++){
+    const u=x+(j/3-.5)*(w-.27)
+    for(const dx of [-.091,0,.091])f.box(u+dx,6.185,z-.085,.035,3.23,.046,c)
+    for(const level of [4.68,5.42,6.92,7.619])f.box(u,level,z-.085,.254,.068,.099,c)
+  }
+  f.box(x,7.916,z*.54,w+.076,.091,z*1.09,slate,0,0,.126)
+  f.box(x,7.771,z+.066,w+.083,.127,.093,c)
+  const n=Math.round(w/.265)
+  for(let i=0;i<n;i++)f.cyl(x+w*((i+.5)/n-.5),7.715,z+.065,w/(2*n),w/(2*n),.048,c,8,0,pi/2)
+}
+
+function attic(model,s,depth,eaves,mansard,end,bays){
+  const rise=mansard?2.94:2.58,w=s.w
+  // Stop the ridge short only at the street return. Cutting a hip on
+  // the party side leaves the stack poised over an open valley.
+  const draw=patch(s,1600),cover=new Color(slate),gable=new Color(brick.tint)
+  const section=mansard?[[0,0],[.12,.72],[.5,1]]:[[0,0],[.5,1]]
+  const slope=(side,k)=>section.map(([inset,lift])=>[
+    k*(w/2+(k===end?-1.83*lift:.051)),eaves+rise*lift,-depth*(side===1?inset:1-inset)])
+  for(const k of sides){
+    const a=slope(k,-1),b=slope(k,1)
+    for(let j=1;j<a.length;j++)draw(cover,[[a[j-1],b[j-1]],[a[j],b[j]]])
+    draw(k===end?cover:gable,[slope(-1,k),slope(1,k)])
+  }
+  if(mansard)for(const k of sides){
+    const x=k*(w/2-w/(2*bays))
+    const f=model.elevation(k<0?'dormer-left':'dormer-right',face(s,x,-.054),
+      {width:1.29,base:eaves,top:eaves+1.34,skin:true,wall:material('slate',slate)})
+    s.box(x,eaves+.67,-.813,1.29,1.34,1.2,slate)
+    f.opening({id:'attic',kind:'sash',x:0,y:eaves+.676,width:1.04,height:1.07,lights:2,rows:2})
+    s.box(x,eaves+1.39,-.657,1.44,.106,1.355,slate)
+  }
+  const x=(end===1?-1:1)*(w/2-.41),y=eaves+rise
+  s.box(x,y-.48,-depth/2,.796,2.5,1.68,brick)
+  s.box(x,y+.717,-depth/2,.921,.166,1.83,'#8e5c47')
+  for(const i of [-1,0,1])s.cyl(x,y+1.058,-depth/2+.49*i,.15,.194,.564,'#ac6847',9)
+}
+
+export function terrace(s,corners,depths,side){
+  const row=(side===1?'n':'s')+(corners[0][0]<80?'w':'e')
+  const fronts=[]
+  for(const [i,depth] of depths.entries()){
+    const from=corners[side===1?i:i+1],to=corners[side===1?i+1:i]
+    const frame=run(...from,...to),width=frame.w,eaves=11.46,base=-1.06
+    const [door,bays,rail,style,mansard]=rows[row][i]
+    const end=door==='side'?(row==='nw'?1:-1):0
+    const id='beaumont/'+row+'-'+(i+1)
+    const model=building(frame,{id,period,source,inferred,width,depth,eaves,base,wall:bath,
+      roof:{kind:mansard?'mansard':'hipped',cover:slate,rise:mansard?2.94:2.58}})
+    const inset=end*facingDepth
+    frame.box(-inset/2,(eaves+base)/2,-depth/2,width-Math.abs(inset),eaves-base,depth-2*facingDepth,brick)
+    frame.block(0,-depth/2,width,depth)
+    const f=model.elevation('front',frame,{skin:true})
+    const rear=model.elevation('rear',face(frame,-inset/2,-depth,pi),
+      {width:width-Math.abs(inset),skin:true,wall:brick})
+    fronts.push(f)
+    if(end){
+      const sideFace=beaumontReturn(model,frame,end,depth,eaves)
+      if(end===1)fronts.push(sideFace)
+      else fronts.unshift(sideFace)
+    }
+    const spacing=width/bays
+    const entry=door==='side'?-1:door==='left'?0:door==='right'?bays-1:1
+    for(let j=0;j<bays;j++){
+      const x=spacing*(j+.5-bays/2)
+      if(j===entry)entrance(f,x,style,style?'#363b40':'#284139')
+      else{
+        f.opening({kind:'sash',id:'ground-'+j,x,y:2.392,width:1.19,height:2.174,rows:6})
+        cellar(f,x,side===-1,j)
+      }
+      f.opening({kind:'sash',id:'first-'+j,x,y:5.965,width:1.23,height:2.504,rows:6})
+      f.opening({kind:'sash',id:'second-'+j,x,y:9.237,width:1.17,height:1.592,rows:4})
+      for(const [floor,y] of [2.38,5.95,9.23].entries())
+        rear.opening({kind:'sash',id:'room-'+floor+'-'+j,x:-x-inset/2,y,width:.99,height:1.61})
+      if(rail==='guards')balcony(f,x,1.526,false)
+    }
+    if(rail==='rail')balcony(f,0,width-spacing+1.674,false)
+    if(rail==='veranda')balcony(f,0,width-.245,true)
+    attic(model,frame,depth,eaves,mansard,end,bays)
+  }
+  beaumontCourses(side===1?fronts:fronts.reverse())
+}
+
+export function beaumontNorthEast(s){
+  terrace(s,[[85.54,-22.4],[92.27,-23.04],[99.2,-23.6],[106.71,-24.18],[116.52,-25.22]],
+    [9.96,9.77,10.51,10.31],1)
 }
 
 export function beaumont(s){

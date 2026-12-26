@@ -1,8 +1,12 @@
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
-import {face,pitch,sash,opening,pediment,arch,sides,pi} from '../../architecture/range.js'
-import {terrace} from './beaumont.js'
+import {building} from '../../architecture/building.js'
+import {roofFootprint,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {facingDepth} from '../../core/facade.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {run,groundLevel,face,pitch,sash,opening,pediment,arch,sides,pi} from '../../architecture/range.js'
+import {beaumontNorthEast} from './beaumont.js'
+import {beaumontYards} from './beaumontReturn.js'
 
 // Worlledge, Pusey Lane Heritage Report (Dec 2022), pp 7–12, 22.
 // Compare the St John's estate plan, OS 1:500 (survey 1874), 1898 and
@@ -26,16 +30,14 @@ function frontage(s,a,b,A,B){
   return f
 }
 
-function railing(f,x,y,z,w,h){
-  for(const v of [.08,h-.04])f.box(x,y+v,z,w,.055,.067,iron)
+function railing(f,x,y,z,w,h,colour=iron){
+  for(const v of [.08,h-.04])f.box(x,y+v,z,w,.055,.067,colour)
   const n=Math.ceil(w/.17)
-  for(let i=0;i<=n;i++)f.box(x+w*(i/n-.5),y+h*.52,z,.035,h*1.04,.046,iron)
+  for(let i=0;i<=n;i++)f.box(x+w*(i/n-.5),y+h*.52,z,.035,h*1.04,.046,colour)
 }
 
-// Historic England 1047113. Six panels, glazed overlight or fan,
-// occasional pediment over the adjacent entrances.
-function threshold(f,x,i,high){
-  const c=paint[i%5],y=high?.53:.32,h=high?2.31:2.04
+function threshold(f,x,i){
+  const c=paint[i%5],y=.32,h=2.04
   const u=face(f,x,0)
   for(let j=0;j<3;j++)u.box(0,y*(j+.5)/3,.49-.123*j,1.53,y/3+.01,.98-.246*j,stone)
   u.box(0,y+h/2,.07,1.22,h,.18,iron)
@@ -45,13 +47,13 @@ function threshold(f,x,i,high){
       u.box(k*.235,y+h*t,.20,.397,t===.54?.88:.49,.052,'#292624')
       u.box(k*.235,y+h*t,.23,.322,t===.54?.77:.41,.045,c)
     }
-    u.box(k*.65,y+h/2,.139,.15,h,.23,high?light:stone)
+    u.box(k*.65,y+h/2,.139,.15,h,.23,stone)
   }
   u.ball(.31,y+.98,.32,.052,.052,.06,'#b08b54')
   const top=y+h
   if(i%4<2){
     u.cyl(0,top,.107,.57,.57,.065,glass,20,0,pi/2)
-    arch(u,0,top,.636,.61,.15,.152,high?light:clay)
+    arch(u,0,top,.636,.61,.15,.152,clay)
     for(let j=1;j<6;j++)u.beam(0,top,.17,.55*Math.cos(pi*j/6),top+.55*Math.sin(pi*j/6),.17,.034,light)
   }else{
     u.box(0,top+.18,.09,1.16,.35,.14,glass)
@@ -85,23 +87,234 @@ function attic(f,w,d,h,r,c,dormer){
   }
 }
 
+// September 1909. NHLE 1047113, OS north plate. Stations count from
+// the first survey point in each run, not the historical house numbers.
+// Google Street View, survey metres, looking across the street at 75/255°:
+// (70.68,-58.19) Mar 2026: coupled pediments, off-axis upper pairs,
+// curled guards opposite. (54.09,-118.56), (27.46,-218.11) Jan 2021:
+// single upper stacks, pavement gratings, square overlights. (59.96,-97.67)
+// Jan 2021 and (62.88,-77.49) July 2015: mixed round and pedimented
+// entries. Handing between views, sash divisions, paint and cellars
+// above the uncut ground plane are reconstructions.
+const cornice=[[0,-.24],[.058,-.24],[.058,-.207],[.082,-.207],[.097,-.171],
+  [.148,-.133],[.148,-.109],[.231,-.109],[.231,-.038],[.254,-.025],[.254,.015],[0,.04]]
+const stock=material('brick','#b69a70'),backWall=material('brick',brick)
+
+const wrought={ornament:iron}
+
+function cellar(f,x,width,index=0){
+  const grade=groundLevel(f,x,.46)
+  f.opening({id:'cellar-'+index,kind:'sash',x,y:grade+.24,width,height:.72,lights:3,rows:2})
+  // The grate is flush with the flags. Leave the pavement clear.
+  f.box(x,grade+.104,.47,width+.09,.044,.94,'#242524')
+  for(let n=-6;n<=6;n++)f.box(x+n*width/12,grade+.14,.47,.028,.03,.94,wrought)
+  for(const z of [.05,.46,.91])f.box(x,grade+.143,z,width+.09,.032,.044,wrought)
+}
+
+function guard(f,x,y,scroll){
+  f.box(x,y,.16,1.4,.045,.36,wrought)
+  if(!scroll){
+    railing(f,x,y,.33,1.4,.56,wrought)
+    for(const k of sides)f.box(x+k*.69,y+.52,.165,.046,.05,.33,wrought)
+    return
+  }
+  // Paired scrolls rise from the shoe, the larger loop facing inwards.
+  for(const k of sides){
+    let u=0,v=0
+    for(let j=1;j<=20;j++){
+      const a=j*pi/10,r=.26-.008*j
+      const U=.29-r*Math.cos(a),V=.23+r*Math.sin(a)
+      f.beam(x+k*u,y+v,.31,x+k*U,y+V,.31,.029,wrought)
+      u=U;v=V
+    }
+    f.beam(x+k*.68,y,.31,x+k*.48,y+.38,.31,.033,wrought)
+    f.box(x+k*.65,y,.165,.046,.05,.33,wrought)
+  }
+}
+
+function entry(f,x,i,form){
+  const sill=groundLevel(f,x,.55)+.42
+  const round=form==='round',hood=form==='hood'
+  const head=3.35,height=head-sill-(round?.65:.46)
+  f.door({id:'door',x,sill,width:1.06,height,paint:paint[i%5],trim:light,
+    fanlight:round?'round':'square',fanHeight:head-sill-height})
+  const span=hood?1.78:1.4
+  for(let j=0;j<2;j++)f.box(x,sill-.092-.16*j,.19+.16*j,span,.17,.4+.32*j,stone)
+  f.obstacle(x,.355,span,.71)
+  if(!hood)return
+  for(const k of sides){
+    const u=x+k*.707
+    f.cyl(u,(sill+head)/2,.142,.102,.132,head-sill,light,10)
+    for(const y of [sill+.09,head-.11]){
+      f.box(u,y,.133,.321,.182,.348,stone)
+      f.cyl(u,y+(y<head-.5?.118:-.118),.142,.15,.15,.069,{ornament:light},10)
+    }
+  }
+  pediment(f,x,head+.037,1.58,.283,stone)
+}
+
+function townHouse(f,d,i,east,h,r,mansard){
+  const w=f.w,id='st-john-street/'+(east?'east-':'west-')+i
+  const northEnd=east?i===23||i===24:i<=33
+  const wall=northEnd?stock:material('ashlar',bath[east&&i===5?4:i%5])
+  // One set of bed joints across the paired doorcases. Take the shared
+  // party datum instead of two independently sampled pavement levels.
+  if(east&&(i===4||i===5))f=placed(f,0,0,0,groundLevel(f,i===4?w/2:-w/2,0))
+  if(i===24&&east)h+=.98
+  const model=building(f,{id,width:w,depth:d,eaves:h,wall,period:'1909',
+    source:'OS north, NHLE 1047113, Street View 2008–26 (stations in source)',
+    inferred:'Door handing between views, basement levels, rear lights and roofs'})
+  f.block(0,-d/2,w,d)
+  const end=east?(i===7?-1:[6,33].includes(i)?1:0):
+    [35,48,61].includes(i)?-1:[47,60].includes(i)?1:0
+  f.box(-end*facingDepth/2,(h-.84)/2,-d/2,w-Math.abs(end)*facingDepth,h+.84,d-2*facingDepth,northEnd?stock:backWall)
+  // Jan 2021 (36.95,-156.25), both approaches. The pediments face
+  // Beaumont Place and Alfred Street, not the long street.
+  const sideEntry=east?i===33:i===35
+  if(end){
+    const side=model.elevation('lane',face(f,end*w/2,-d/2,end*pi/2),
+      {width:d-2*facingDepth,skin:true,base:-.84,wall:sideEntry?material('render',light):backWall})
+    // Beaumont Lane: a single low light and small vents in the common
+    // brickwork. The opposite Alfred Lane wall has two service lights.
+    if(sideEntry){
+      entry(side,-end*.85,i,'hood')
+      for(const [j,y] of [5.83,8.88].entries())
+        side.opening({id:'stairs-'+j,kind:'sash',x:-end*.85,y,width:.92,height:1.4})
+      for(const [j,y] of [2.35,5.83,8.88].entries())
+        side.opening({id:'room-'+j,kind:'sash',x:end*2,y,width:1.09,height:j===2?1.4:1.86})
+    }else if(i===61||i===48){
+      side.opening({id:'service',kind:'sash',x:0,y:1.8,width:.84,height:1.44,lights:2})
+      for(const y of [4.34,7.48])for(const x of [-.81,.82])
+        side.box(x,y,.006,.236,.53,.024,iron)
+    }else if(i!==6&&i!==60){
+      for(const [j,y] of [2.4,5.75,8.8].entries())
+        side.opening({id:'landing-'+j,kind:'sash',x:end*1.6,y,width:1.08,height:j===2?1.31:1.78})
+    }
+  }
+  const front=model.elevation('front',f,{skin:true,base:-.84,top:h+.49})
+  const rear=model.elevation('rear',face(f,0,-d,pi),{skin:true,base:-.84,wall:northEnd?stock:backWall})
+  if(!northEnd)attic(f,w,d,h,r,sideEntry?material('render',light):backWall,mansard)
+  stack(f,w/2-.27,h+r,-d*.52,4)
+  for(const k of sides)for(const [j,y] of [.202,.536,.839].entries())
+    rear.opening({id:'rear-'+k+'-'+j,kind:'sash',x:k*w*.225,y:y*h,width:.97,height:h*.148})
+  if(northEnd)return gabledHouse(front,i,east,h,d,r)
+  const south=east?i<=6:i>=61
+  const handed=east?[2,4,6,8,9,10,11,13,14,15,16,17,18,19,21,25,27,28,30,32]:
+    [35,37,39,41,43,45,47,48,49,51,53,55,57,59,62]
+  const k=handed.includes(i)?1:-1
+  const hood=east?[4,5,19,20].includes(i):[48,50,51,52,53].includes(i)
+  const round=east?[7,16,17].includes(i):[49,54,55].includes(i)
+  const door=k*(w/2-(hood?.94:1.04))
+  if(!sideEntry)entry(front,door,i,hood?'hood':round?'round':'square')
+  front.moulding({y:.72,colour:stone,profile:[[0,-.07],[.057,-.07],[.057,.043],[0,.071]]})
+  front.moulding({y:4,colour:stone,profile:[[0,-.124],[.092,-.124],[.092,.083],[.113,.11],[0,.137]]})
+  front.moulding({y:h+.28,profile:cornice})
+  front.moulding({y:h+.49,colour:stone,profile:[[0,-.09],[.081,-.09],[.081,.01],[0,.04]]})
+  const wide=w>6.8,room=-k*w*(wide?.31:.176)
+  const ground=sideEntry?[-w*.29,0,w*.29]:wide?[room,0]:[room]
+  for(const [j,x] of ground.entries()){
+    front.opening({id:'parlour-'+j,kind:'sash',x,y:2.32,width:1.255,height:2.22})
+    cellar(front,x,1.16,j)
+  }
+  // In the paired southern houses the two windows lie over the parlour
+  // and its inner jamb. The axis of the door is left blank.
+  const upper=sideEntry?ground:south?[room-k*.68,room+k*1.28]:wide?[...ground,door]:
+    (east?[8,9,28,29,33]:[37,38,40,44,46,53,54]).includes(i)?[room,door]:[room]
+  for(const [j,x] of upper.entries()){
+    const tall=south||hood||round,y=tall?5.36:5.63,H=tall?2.38:2.09
+    // Jan 2021 (48.55,-138.58), looking east. The canted oriel
+    // stops above the string. Its installation date is uncertain.
+    if(east&&i===11){
+      front.bay({id:'oriel',x,y:5.72,width:2.48,frontWidth:1.34,projection:.72,
+        height:2.42,base:4.19,top:7.16,lights:1,columns:2,rows:4,returnColumns:1,
+        surround:light,brackets:true,courses:[4.32,7.13]})
+    }else front.opening({id:'drawing-'+j,kind:'sash',x,y,width:1.175,height:H})
+    front.opening({id:'bedroom-'+j,kind:'sash',x,y:h-1.39,width:1.1,height:1.48})
+    if(east?i===4||i===6||i===10||i===22:i===61)guard(front,x,y-H/2,i===61)
+  }
+  if(!hood||k<0){
+    const x=w/2-.052
+    f.cyl(x,h/2,.137,.045,.045,h+.28,iron,8)
+    for(const y of [.57,4.15,h-.4])f.box(x,y,.069,.131,.066,.194,iron)
+  }
+}
+
+// Wellington Square end. Google Street View (16.90,-255.11) June 2008,
+// (20.32,-243.17) July 2015. Six gables opposite a two-storey canted
+// bay and a wider arched pair. Attic and end junctions estimated.
+function gabledHouse(f,i,east,h,d,r){
+  const k=east?(i===23?1:-1):(i%2?1:-1)
+  const x=-k*.68,w=f.w
+  if(i!==24){
+    const door=k*(w/2-.858),sill=groundLevel(f,door)+.43
+    f.door({id:'entry',x:door,width:.95,height:2.25,sill,fanlight:'round',
+      fanHeight:.59,paint:paint[2],trim:stone})
+    for(let j=0;j<2;j++)f.box(door,sill-.092-.16*j,.17+.16*j,1.26,.17,.36+.32*j,stone)
+    f.obstacle(door,.335,1.26,.67)
+    if(east)for(const [j,y] of [5.83,9.03].entries())
+      f.opening({id:'stair-'+j,kind:'sash',x:door,y,width:.69,height:1.67,lights:1,rows:2})
+  }
+  const tiers=[{y:2.33,height:2.24}]
+  if(east&&i===23)tiers.push({y:5.91,height:2.25})
+  if(east&&i===24){
+    for(const y of [2.33,5.91]){
+      for(const sign of sides)f.opening({id:'paired-'+y+'-'+sign,kind:'sash',x:x+sign*.559,y,width:.956,height:2.24,lights:2,rows:2})
+      arch(f,x,y+1,1.24,.61,.125,.17,{ornament:stone})
+      for(const k of sides)f.box(x+1.23*k,y,.101,.19,2.19,.221,stone)
+      f.box(x,y-1.176,.066,2.81,.19,.31,light)
+    }
+    cellar(f,x,1.54)
+  }else{
+    f.bay({id:'bay',x,width:2.66,frontWidth:1.55,projection:.72,lights:1,columns:2,tiers,
+      base:-.32,top:tiers.at(-1).y+1.49,courses:[tiers.at(-1).y+1.39],surround:stone})
+    f.block(x,.36,2.66,.72,false)
+  }
+  for(const [level,y,n] of [['first',5.91,3],['second',9.46,2]]){
+    if(level==='first'&&east)continue
+    for(let j=0;j<n;j++)f.opening({id:level+'-'+j,kind:'sash',x:x+(j-(n-1)/2)*.82,
+      y,width:.706,height:level==='first'?2.17:1.83,lights:1,rows:2})
+    f.box(x,y+(level==='first'?1.18:1.014),.04,n*.82+.2,.158,.196,stone)
+  }
+  f.moulding({y:4.1,colour:stone,profile:[[0,-.08],[.086,-.08],[.105,.053],[0,.088]]})
+  const span=i===24?1.86:Math.min(w-1.44,3.25)
+  // The paired lights straddle the top of the parapet. Give the
+  // gable its own leaf down to the lintel of the pair below. At 23
+  // that lintel stands above the eaves, leaving a shorter sash.
+  const base=Math.max(h,10.56),top=h+1.52,sill=base+.1,head=top-.18
+  f.aperture({x,width:span,base,top:h+.49})
+  const attic=f.elevation('attic',face(f,x,0),{width:span,skin:true,base,top,wall:stock})
+  // Stop the near slope behind the reveal. Keep slate out of
+  // both window linings down to the sill.
+  const cut=roofFootprint({x,z:-.61,width:span-.04,depth:1.4})
+  roofPlanes(f,{wings:[{y:h+.077,z:-d/2,width:w+.12,depth:d+.12,rise:r}],
+    openings:[cut],colour:slate,thickness:.154})
+  for(const sign of sides)f.gable(sign*(w/2-.096),h,-d/2,.2,r,d,stock)
+  attic.box(0,(base+top)/2,-.72-facingDepth/2,span,top-base,1.44-facingDepth,stock)
+  pitch(face(attic,0,-d*.19,pi/2),0,h+1.52,0,d*.38,span,1.47,slate,stock)
+  for(const sign of sides){
+    attic.opening({id:sign<0?'left':'right',kind:'sash',x:sign*.419,y:(sill+head)/2,
+      width:.712,height:head-sill,lights:1})
+    attic.beam(sign*span/2,h+1.52,.092,0,h+3,.092,.116,stone)
+  }
+  if(!east){
+    railing(f,x,.25,1.07,2.82,.87,wrought)
+    f.box(x,.065,1.07,2.82,.33,.215,stone)
+    f.block(x,1.07,2.82,.215,false)
+  }
+}
+
 function house(f,w,d,i,kind,h,r,dormer){
-  const high=kind==='john',walton=kind==='walton',small=kind==='mews'
-  const c=high?bath[i%5]:walton&&i>=20?['#dbceae','#dcc6a6','#d4c8af'][i%3]:[brick,'#91503e','#a8654e'][i%3]
-  const wall=high?brick:c
+  const walton=kind==='walton',small=kind==='mews'
+  const c=walton&&i>=20?['#dbceae','#dcc6a6','#d4c8af'][i%3]:[brick,'#91503e','#a8654e'][i%3]
+  const wall=c
   f.block(0,-d/2,w,d)
   masonry(f,0,(h-.84)/2,-d/2,w,h+.84,d,wall,0,walton&&i>=20?'ashlar':'brick')
-  if(high){
-    masonry(f,0,h/2,.028,w,h+1,.12,c,0,'ashlar')
-    for(const [y,H,D] of [[.36,.52,.17],[4.04,.16,.16],[h-.21,.13,.22],[h,.22,.38],[h+.54,.11,.2]])
-      f.box(0,y,.043,w,H,D,stone)
-  }else f.box(0,h-.09,0,w,.18,.23,iron)
+  f.box(0,h-.09,0,w,.18,.23,iron)
   attic(f,w,d,h,r,wall,dormer)
   stack(f,w/2-.27,h+r,-d*.52,small?3:4)
   const bays=w>6.82?3:2,doorSide=i%2?-1:1
   const door=doorSide*w*(.5-.5/bays)
-  threshold(f,door,i,high)
-  if(high&&i%6===2)pediment(f,w/2,3.43,3.12,.44)
+  threshold(f,door,i)
   const rear=face(f,0,-d,pi)
   for(let j=0;j<bays;j++){
     const x=w*((j+.5)/bays-.5),width=small?.93:1.17
@@ -116,7 +329,6 @@ function house(f,w,d,i,kind,h,r,dormer){
     }
     sash(f,x,h*.552,width,h*.197)
     sash(f,x,h*.851,width-.092,h*.134)
-    if(high&&i%5===1)railing(f,x,h*.46,.34,width+.15,.65)
     for(const y of [.202,.536,.839])opening(rear,-x,h*y,.93,h*.14,2)
   }
   if(!small){
@@ -182,12 +394,13 @@ function row(s,a,A,bounds,depths,kind,first,h,r,ends,attics=[]){
   for(let j=0;j<bounds.length-1;j++){
     const b=bounds[j],B=bounds[j+1],i=j+first
     const f=frontage(s,east(b),b,east(B),B),d=depths[j]
-    house(f,f.w,d,i,kind,h,r,attics.includes(i))
+    if(kind==='john')townHouse(run(east(b),b,east(B),B),d,i,B>b,h,r,attics.includes(i))
+    else house(f,f.w,d,i,kind,h,r,attics.includes(i))
     garden(f,f.w,d,ends[j],i)
   }
 }
 
-function stJohn(s){
+export function stJohn(s){
   // East side from Wellington Square down to Alfred Street, then the
   // long middle terrace (22 at the corner), then the original five.
   row(s,23.5,42.1,[-244.5,-239,-233.4,-228,-222.5,-216.8,-210.4,-204.7,-198.8,-192.6,-187,-177.4],
@@ -201,7 +414,7 @@ function stJohn(s){
     [10.8,9.86,10.32,9.47,8.8],'john',2,10.32,3.26,[27,27,26,25.5,25],[2,3,5,6])
   // West side, partitioned by Beaumont Lane, Place and the passage
   // which returns towards the north end of Beaumont Buildings.
-  row(s,63.9,59.7,[-57,-62.66,-67.23,-71.7],[9.2,9.21,9.47],'john',61,10.35,3.32,[28,28,28],[61,62])
+  row(s,63.9,59.7,[-57,-62.66,-67.23,-71.7],[9.2,9.21,9.47],'john',61,10.35,3.32,[28,28,28],[62])
   row(s,57.4,37,[-77.6,-82.6,-88.1,-93.8,-99,-104.3,-111.1,-117.4,-123.7,-129.8,-135.4,-140.4,-145.6,-150.4],
     [8.1,8.3,8.5,8.7,8.93,9.5,9.32,8.73,8.65,8.27,8.46,8.81,8.94],
     'john',48,10.41,3.53,[31,31,31,31,24,24,30,30,24,24,24,24,23.5],[49,50,51,52,53,54,56,57,58,59,60])
@@ -210,13 +423,6 @@ function stJohn(s){
     'john',35,10.17,3.17,[30,30,30,30,30,30,30,30,29,26,23,20,12],[35,36,37,38,40,42,44,45,46])
   row(s,10.8,3,[-233,-238.1,-243.5,-249.7,-254.3,-260,-265.5],
     [7.44,8.22,8.3,8.6,9.32,9.19],'john',28,11.37,3.75,[30,35,36,36,36,35],[28,29,30,31,32,33])
-  // Ends exposed on the cross streets.
-  for(const [a,b,A,B] of [[36.9,-150.4,28.3,-148],[54.9,-171.8,45.3,-169],
-    [42.1,-177.4,52.6,-180.3],[24.7,-154.6,34.6,-157.4],[77.5,-49.8,86,-52.4],
-    [55,-54.5,63.9,-57],[49.5,-75.4,57.4,-77.6],[78,-83.8,69.1,-81.4]]){
-    const f=frontage(s,a,b,A,B)
-    for(const x of [-2.41,.38,2.66])for(const y of [2.4,5.75,8.8])sash(f,x,y,1.08,y>8?1.31:1.78)
-  }
   // Mews and coach houses facing Alfred Lane.
   for(const [a,b,A,B] of [[101,-84.7,103,-77.5],[103.1,-77.4,104.8,-69.7],[104.9,-69.4,107,-57.8],
        [92.6,-111,95,-103],[87,-132,89.5,-122.3],[83.6,-143.4,85.1,-137.2],
@@ -238,11 +444,11 @@ function beaumontBuildings(s){
     [7.9,-141.7,11,-130.7,6.31,5],[11,-130.7,14.45,-118.3,5,4.81],
     [16.5,-111.3,18.6,-103.1,3.54,3.31],[17.4,-66,14.5,-76.2,6.25,5.18],
     [29.9,-62.9,33,-51,5.8,5.62],[34,-51,42.6,-53,4.7,5.14],
-    [26,-145.7,36.6,-148.9,4.56,4.91],[19.2,-154.2,25,-156,3.6,3.01],
+    [19.2,-154.2,25,-156,3.6,3.01],
     [2,-157,3.8,-151,3.38,3.14],[-3,-180.1,-1.1,-172,3.7,3.97],
     [8.1,-41.8,-1,-39.1,4.6,4.79],[19.7,-44.8,15,-43.6,5.8,3.56],
-    [39.6,-48.3,35,-47.3,4.3,4.54],[54.7,-52,45.6,-49.5,6.43,4.33],
-    [64.3,-54.8,58.8,-53.3,5.9,5.24],[67.5,-44,68.7,-31.4,4,6.2],
+    [39.6,-48.3,35,-47.3,4.3,4.54],[54.7,-49.65,45.6,-47.4,5.23,4.33],
+    [65.24,-52.22,59.21,-50.72,5.13,5.24],[68.12,-41.6,66.49,-47.2,2.84,4.09],
     [-36.4,-40.1,-29.8,-42.4,14.8,5.05],[-29.9,-42.4,-1,-51.6,3.74,3.12],
     [6.8,-66,6.3,-86.2,4.71,4.4],[-16.1,-66,-7.4,-66.4,18.71,5.34],
     [-7.4,-66.4,2.8,-66.7,18.47,5.34],[-21,-72.9,-16,-73.3,4.31,3.5],
@@ -253,10 +459,10 @@ function beaumontBuildings(s){
     service(f,f.w,d,h)
   }
 
-  terrace(s,[[85.54,-22.4],[92.27,-23.04],[99.2,-23.6],[106.71,-24.18],[116.52,-25.22]],
-    [9.96,9.77,10.51,10.31],1)
-  for(const [a,b,A,B,d,h] of [[86,-32,89.8,-32.4,8.61,7.84],[91.8,-32,95.4,-32.3,13.5,6.28],
-    [97.1,-45,102,-46,4.7,4.6],[100.6,-33.8,104.6,-34.25,12.69,5.97],[109.5,-35,114.8,-35.42,14.72,5.31]]){
+  beaumontNorthEast(s)
+  beaumontYards()
+  for(const [a,b,A,B,d,h] of [[91.8,-32,95.4,-32.3,13.5,6.28],
+    [97.1,-45,102,-46,4.7,4.6],[100.6,-33.8,104.6,-34.25,10.72,5.97],[109.5,-35,114.8,-35.42,14.72,5.31]]){
     const f=frontage(s,a,b,A,B)
     service(f,f.w,d,h)
   }

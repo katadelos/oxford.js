@@ -155,6 +155,15 @@ plots("university/ruskin", "delegacy", "high-street", "74-76", "examinationSchoo
 plots("districts/radcliffe/radcliffeMary", "radcliffeMary", "st-mary",
       "nave chancel south-aisle north-aisle adam-de-brome congregation-house court-west vestry south-porch tower "
       "square-west square-east catte west-wall passage high-west high-centre high-east square-gate high-gate east-gate")
+plots("districts/north/beaumont", "beaumont", "beaumont",
+      " ".join(f"{side}-{n}" for side in ("nw", "sw") for n in range(1, 11)), "beaumontNorthEast beaumontEast")
+plots("districts/north/beaumont", "beaumontNorthEast", "beaumont",
+      "ne-1 ne-2 ne-3 ne-4", "beaumont beaumontEast stJohn")
+plots("districts/north/beaumontEast", "beaumontEast", "beaumont",
+      " ".join(f"se-{n}" for n in range(1, 12)), "beaumont beaumontNorthEast")
+plots("districts/north/stJohnStreet", "stJohn", "st-john-street",
+      " ".join(f"{side}-{n}" for side, a, b in (("east", 2, 33), ("west", 28, 33), ("west", 35, 63))
+               for n in range(a, b+1)), "beaumont beaumontNorthEast")
 plots("districts/north/blenheimPalace", "blenheimPalace", "blenheim",
       "palace tower-ne tower-nw tower-se tower-sw wing-east wing-west quadrant-east quadrant-west "
       "colonnade-east colonnade-west", "blenheimCourts")
