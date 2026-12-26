@@ -223,14 +223,114 @@ The [oxford.js workflow](.github/workflows/build.yml) builds only the hosted vie
 
 Use relative module imports for project code and `three` for Three.js. The packer follows static imports from the entry point.
 
+### Start a modelling task
+
+Use the smallest command that can answer the question. These examples use the [workshop](#building-workshop), a local browser running the production builders. Install its dependencies from [the setup instructions](AGENTS.md#survey-and-iterate-with-the-agent-cli). For source lookup install the JavaScript parser separately.
+
+```sh
+npm install --prefix .cache/oxford/recipes --no-save --no-package-lock --ignore-scripts acorn@8.15.0
+./oxford packet st-johns/front/gate
+./oxford recipe gothicOrder --limit 2
+./oxford check st-johns/front/gate --session lodge
+```
+
+`packet` reads the last numeric survey, workshop registry, nearby claims and private selections. Each entry in `faces` gives opening and part counts, in that order. `near` lists registered neighbouring builders. A null claim list means the plot lacks surveyed bounds. Without a current survey, the scene registry can measure the requested builder directly. `surveyCurrent` indicates whether the last numeric survey matches the current input timestamps and sizes. Use `work open ID` for individual opening IDs, neighbouring plots and reference paths. Neither command acquires ownership.
+
+`recipe` parses production JavaScript with Acorn. Search by symbol, enclosing function or module path, with spaces between terms. The result includes abbreviated signatures, production calls and the importers of the displayed definitions. Paste an exact `at` value into `./oxford recipe --example FILE:LINE:COLUMN` for the whole expression. Rerun the search after moving code. The local index reparses changed files. `affectedModules` includes the defining modules and transitive static importers. Matching a method name can find unrelated receivers. Confirm the import and inspect the caller before adopting a detail.
+
+| Question | Command | What runs |
+| --- | --- | --- |
+| How is the member cut? | `./oxford check exeter/chamber-window` | First registered variant, including tracing and section |
+| Which treatment does this bay use? | `./oxford check exeter/broad/west --elevation front --part room-2-0` | Registered occurrence, otherwise a current surveyed stock cut when available, otherwise front and oblique in the building |
+| Does the façade read from the side? | `./oxford check st-giles/east/11` | Elevation and left approach |
+| Does the bridge meet the island? | `./oxford check folly-bridge/isis --context` | Registered group, elevation and both approaches |
+| Does a changed shop affect a sightline? | `./oxford street shop --building high-street/22` | [Persistent street workshop](#persistent-street-workshop) with nearby plots and local paving |
+| Can a walker cross the gate? | `./oxford check merton/mob --path 706.41 451.8 709.64 464.04` | Survey, clipped street checks and explicit route |
+
+The workshop starts on the touch profile. Add `--desktop` for desktop geometry. `--context --part` keeps a detail in its assembly. Read `built` to see which builders contributed. A zero join count leaves physical contact unmeasured. For routes, provide survey metres in walking order and repeat `--path` for distinct approaches. Use `audit --bounds` for a wider area or a site without a measured range.
+
+### Share a frozen scene
+
+One person captures the current checkout, including uncommitted model inputs. Each author can borrow that exact starting point. Keep edits in the normal checkout. Copy only the inputs you want to evaluate into your scene.
+
+```sh
+./oxford scene create colleges
+./oxford scene create lodge --from colleges
+./oxford --scene lodge packet st-johns/front/gate
+./oxford --scene lodge check st-johns/front/gate --session stone
+./oxford scene sync lodge src/colleges/stJohns.js
+./oxford --scene lodge check st-johns/front/gate --session stone
+./oxford scene status lodge
+./oxford --scene lodge stop --session stone
+```
+
+A scene freezes `src/`, `lib/`, `assets/`, the viewer entry page, browser workshop modules, component catalogue, route declarations and coarse search regions. Python, Node server code, private references and advisory claims remain shared. Install Acorn as described above before creating a scene. Use short scene names. `--scene` comes before the command. `--session` chooses a workshop history within that scene. Omit `--scene` to work directly against the checkout.
+
+`./oxford --scene lodge workshop list st-johns` uses the current city survey when available. With a missing or stale survey the workshop builds candidates from this scene and records the IDs they actually emit, including generated rows. A filtered list limits the work. The first unfiltered list can build every registered range. `packet` reports the measured owner, openings and plots within three metres by outline bounds. Local workshop measurements leave `surveyCurrent` false.
+
+Add plots inside a registered builder or export a standalone district function with no arguments or a workshop argument named `s` or `ground`. Keep the ID or its literal prefix inside that function for discovery. Register custom calling conventions in `tools/oxregistry.py` before creating the pin. `tools/oxregions.json` gives coarse search areas for local frames. Refresh these with `python3 tools/oxregister.py` after measuring the live checkout. Street selection checks emitted plot bounds and includes synced builders even when an edit moves them beyond their old search area.
+
+- Run a scoped `./oxford --scene colleges inspect --building st-johns/front/gate` before forking when several authors need measured openings. A fork links the current numeric snapshot if its inputs still match. Check `inheritedSurvey`. A child that needs new route probes starts its own browser.
+- Forking links frozen files locally. Sync replaces whole files in the child. Never edit the files under `.cache/oxford/scenes` directly. A parent sync leaves existing children alone.
+- Give `sync` all dependent files in one call, including new imports. It also accepts paths deleted from the checkout. Source syntax, relative imports and registered exports are checked before publication. Separate sessions may read concurrently. Sync takes an exclusive lock. The next CLI reader completes any interrupted publication before reading.
+- To try one local variant, use `./oxford scene sync lodge --overlay /tmp/variant src/colleges/stJohns.js`. Each named path must be a regular file under the overlay directory. Only those files enter the scene. Repeat the sync without `--overlay` to restore the checkout versions.
+- `scene status NAME` compares the pin with the checkout. `--scene NAME status` describes the running survey. The scene generation records the last published sync. The last survey may predate it. Run a scoped `inspect` after a host layout change before using stock dimensions.
+- `--changed` uses Git and requires the live checkout. Bring each owner's files into the integration scene, then verify the integrated checkout before delivery. Scene sync never writes back to source. Stop only your own named session or your own pinned survey.
+
+For a local design alternative, keep the same relative paths under a private directory. For example, `./oxford scene sync lodge --overlay /tmp/lodge-study src/colleges/stJohns.js` reads `/tmp/lodge-study/src/colleges/stJohns.js`. Restore from the checkout by omitting `--overlay`. A missing overlay file is an error. Import and export checks run before the generation advances. A valid import graph can still contain a runtime error, so always open the affected assembly.
+
+### What an edit invalidates
+
+The warm city survey records static imports while loading builders. When an input changes, it follows the dependent modules back to registered survey parts. If every consumer can be rebuilt independently, it replaces the affected workshops, footprints, owner records and collision data. It invalidates nearby pavement calculations when collision rectangles change and checks saved routing decisions before returning a result. A changed central footprint, a shared dependency outside that set or a changed routing answer requires full construction. Use `status` for the registered parts and `iterate` for the update actually performed. An isolated sheet has its own builder cache. Full city rendering has a separate page.
+
+```sh
+./oxford --scene colleges iterate --bounds 680 401 740 458
+./oxford scene sync colleges src/architecture/openingRow.js src/colleges/mertonMob.js
+./oxford --scene colleges iterate --bounds 680 401 740 458
+```
+
+An unchanged footprint can coexist with a changed opening, collision or façade. Use a sheet for the surface and a route probe for a passage. The map comparison alone covers neither.
+
+### Read a result once
+
+`street`, `audit`, `lint`, `survey`, `inspect`, `sheet`, `component`, `render`, `heritage` searches and `align` normally print a compact result with a local `run` ID. The detailed JSON stays under `.cache/oxford/results`. Use real IDs from the output in place of the capitalised words.
+
+```sh
+./oxford explain RUN
+./oxford explain RUN list
+./oxford explain RUN list --new --limit 3
+./oxford explain RUN list --owner parkEnd --kind blocked
+./oxford explain RUN FINDING
+```
+
+Use `--full` on the original command when a script needs the detailed schema immediately. This bypasses the compact result history. Normal command limits still apply. Compact audit and lint runs retain the full finding set for drill-down. A result ID is local to the checkout and may refer to private file paths.
+
+Filter `list` by a building, source file or builder substring with `--owner`, or by exact `--kind`. These filters read the saved findings locally. Use `--new` after a matching earlier pass. A first pass has no comparison.
+
+For comparable scopes, `delta` lists counts and the first few added, updated or absent finding IDs. An updated finding retains its identity but its recorded details changed, for example the depth at the same contact. The comparison uses the command options, including scene, selection and device. Finding IDs use the reason, location and available part or route identifiers. Moving a defect can make one ID disappear and another appear. Inspect both sides before interpreting a reduction. Scores alone do not establish a clear route.
+
+For images, open `completed` first. `tiles` lists changed views, including the variant name in `changedViews` where applicable. Use `explain RUN` for all views, vector paths, cameras, timings, joins and costs. A cost warning, a schedule mismatch and a geometric intersection answer different questions. Check each separately.
+
+### Repeat a city view
+
+```sh
+./oxford render --at 700 444 --heading 345 --pitch 9 --court --touch --size 360 270 --save-camera mob
+./oxford render --camera mob --touch
+./oxford render --camera mob --touch --compare HEAD
+```
+
+`--court` turns clockwise through four quarter turns at one location, starting at the requested heading. With the default two columns read across, then down. Move the eye for a separate view through an arch. `--save-camera` also works on ordinary city views. It stores pose, weather, lighting, pixel dimensions and columns under `.cache/oxford/cameras`. Saving the same name replaces the set. Reuse across scenes with `--camera` and specify the device profile on every call. Registered photographs use `--match` separately.
+
+The render server caches its last complete exposure per profile. Read `stages.current.cached` and separate startup, queue, page load, drawing and writing. Compare a cold run, an unchanged repeat and an actual edit separately. A warm cache can avoid drawing altogether.
+
 ### Measured frontages
 
 The [modelling guide](MODELLING.md) covers period evidence, builder selection, construction details and common visual faults.
 
-`./oxford inspect --place balliol-college` lists nearby building IDs. An ID selects the same range across edits. Its description includes source notes, dimensions, elevations, openings and fittings. Use the elevation and part IDs to frame a detail. Comparison views use the same camera on both revisions.
+`./oxford inspect --place balliol-college` lists nearby building IDs. An ID selects the same range across edits. Its `--full` description includes source notes, dimensions, elevations, openings and fittings. Use the elevation and part IDs to frame a detail. Comparison views use the same camera on both revisions.
 
 ```sh
-./oxford inspect --building high-street/104
+./oxford inspect --building high-street/104 --full
 ./oxford lint --building jericho/cranham-terrace/north --kind architecture
 ./oxford render --building balliol/butterfield/chapel --elevation east --part east-window \
   --views elevation,detail --touch --compare HEAD -o /tmp/chapel.png
@@ -241,6 +341,71 @@ The [modelling guide](MODELLING.md) covers period evidence, builder selection, c
 Use `building(frame, spec)` for a surveyed range. Give it a stable ID, date, source and any inferred details. Each `elevation` uses its own outward-facing frame in metres. Positive x runs right as seen from outside, positive z faces the street. Set `skin: true` where the elevation supplies the wall facing. Use `opening` for the full aperture including its head, `door` for a leaf measured from its sill with an optional fixed fanlight, and `course` for bands that stop at openings. Assign fabric with `material(role, tint)`.
 
 See `src/colleges/balliol.js` for tracery and vaulted passages, `src/districts/central/orielFronts.js` for shops and lodging entrances, `src/districts/west/jerichoCourts.js` for paired houses, and `src/districts/broad/balliolCabStand.js` for a small structure with canted corners.
+
+### Persistent street workshop
+
+Use `street` for a repeated decision involving more than one building. Choose a name for the inspection, then supply a survey rectangle and one or more eyes. The north coordinate is the smaller southing. Each eye takes east, south, heading clockwise from north, pitch above horizontal and eye height above the surface. The path below checks the first few metres towards the Railway Hotel from the camera.
+
+```sh
+./oxford library --bounds -410 195 -294 278 --limit 3
+./oxford inventory --bounds -410 195 -294 278 --list
+./oxford street railway --bounds -410 195 -294 278 \
+  --eye -340 250 59 8 1.7 --eye -314 247 295 7 1.65 \
+  --path -340 250 -336 248 --size 540 330
+./oxford street railway --compare previous
+./oxford street railway --physical --detail-loss
+./oxford audit --bounds -410 195 -294 278 --streets --path -340 250 -336 248
+```
+
+The first call saves the framing and paths after a successful render. Edit a builder between the first two street calls. On a [frozen scene](#share-a-frozen-scene), sync the changed source first and use the same `--scene NAME` prefix each time. Repeat the inspection name to replay. Define it again with bounds or a building to replace the selection. Use `--session NAME` on every call if several inspections share one browser. The session defaults to the inspection name. Scene, session and inspection separate histories. Keep the active inspection warm while working a join. Switching neighbourhoods can replace the ground and lighting.
+
+| Camera choice | Behaviour |
+| --- | --- |
+| `./oxford street shop --building high-street/22` | Uses the measured outline with 32 m around it. The first frame looks towards the frontage. Check the camera for obstructions. |
+| `--bounds W N E S` alone | Opposing views from the centre along the longer axis. Supply eyes when the centre lands in a building. |
+| `--camera NAME` | Replays a saved perspective set from [render](#repeat-a-city-view). The first set supplies the size unless overridden. |
+| `--match /tmp/shop.jpg.json#east` | Takes the recorded bearing, lens and aspect from a photographic selection. Keeps the source beside the model. Preserve the private source file. |
+| `--desktop` | Selects desktop geometry. The default is touch. Repeat the flag for subsequent desktop passes. |
+
+Repeat cameras, eyes or matches for several views. Order within a category is preserved. The board groups saved sets, eyes, then matches. Keep each side within 500 m and each eye and path within the rectangle. Use up to 20 views and 16 megapixels of rendered frames. For separate stretches, save two inspections. A large intervening area adds unrelated plots and paving.
+
+#### Choosing a window
+
+These are starting windows in survey metres. Narrow each one after inspecting the opposite frontage. Reuse the team's recorded eyes or photograph selections where available.
+
+| Area | West north east south | Decision to make |
+| --- | --- | --- |
+| George Street | `-60 76 247 191` | Compare the long approaches with obliques at the cross streets. Check which roofs disappear behind the next bay. |
+| Little Clarendon Street | `-80 -460 128 -320` | Look west from `--eye 103 -439 295 17 1.7`. Follow the shop thresholds through the turn. |
+| Divinity Road and Cowley Road | `2160 554 2590 929` and `1580 633 1780 822` | Use independent inspections for the two slopes and the shop returns. Compare repeated sashes at the same distance. |
+| Beaumont Street and St John Street | `-10 -167 155 32` | Take the return from both streets. Check the side passages against an independent door count. |
+| Park End Street and St Thomas Street | `-442 190 -159 373` | Look back from the station and through the yards. Probe both sides of the tight approach. |
+| Earl Street and Osney | `-1460 273 -1350 421` and `-883 357 -680 566` | Use four directions at the junction and independent views of the side entry and bridge frontage. |
+
+#### Reading a revision
+
+- `models` counts measured IDs in the search window with a 12 m neighbour margin. A builder can also construct connected fabric farther away. `built` and `update` collapse long lists to counts. Read `explain RUN` for exact addresses, owners, routes and per-stage timings. An owner can be rebuilt during discovery before drawing begins.
+- `changedViews` identifies changed inputs. `reused` counts tiles served from cache. A tile previously seen in another inspection can still differ from the last frame here. With `--compare previous`, `pixels` counts locations where at least one RGB channel changed. The saved `pixelChanges` includes bounding rectangles in tile pixels. Look closely if the intended view has no pixel changes. A repaint elsewhere or a moving shadow can change many pixels.
+- `flags` counts paving samples by section centre. `paths` includes individual street segments clipped to the rectangle and your explicit paths. A probe samples at most 10 cm apart and reports contiguous blocked, centre and 23 cm shoulder contacts plus its largest level step. `contacts` counts route contacts. Paving penetrations appear separately as findings. A contact’s `owner` comes from the unrounded sample at the deepest penetration. Read `masks` for builders blocking the walking test and `solid` for the closest tested geometry. A projecting fitting can belong to a different builder from the wall. `nearBuilding` is the closest model origin in the primary builder when it has named models. Check the actual fitting before moving a wall.
+- `checksCached` refers to geometry, routes and poses. [Independent inventories](research_material/README.md#count-before-modelling) and selected opening schedules are checked again on replay. A partial window checks present plots. Missing plots and street totals require the whole inventory extent. Use [the construction guide](MODELLING.md) for support and device checks.
+- `discoveryMs` includes locating edited builders. `checkMs` covers local paving and routes. `viewMs` covers camera work and drawing. Measure the shell command for end-to-end time, including sync separately when pinned. Compare the first call, an unchanged replay and a visible source edit independently.
+
+#### Check who owns the ground beside a gate
+
+`street` and `sheet --context` include older builders with no named building. The [neighbour search](tools/oxneighbours.py) follows construction frames in the last local survey and the workshop calls in the city source. A fresh scene can use source coordinates alone. It replays candidates and compares their current footprints and obstacle bounds in survey metres, including separate outbuildings and garden walls. An inspection by `--bounds` can have zero measured IDs.
+
+For example, look towards Somerville from Woodstock Road. The first line heads into the houses on the south, the second through the arch. Check who owns the contact before changing the gate.
+
+```sh
+./oxford street woodstock-entry --bounds 55 -559 89 -522 --eye 81 -548 285 4 1.65 \
+  --path 77 -544.7 69.31 -541.12 61.74 -538.54 \
+  --path 80.4 -546.5 74.46 -546.15 70.65 -544.91 63.45 -542.58 59.72 -541.36 --full
+./oxford sheet somerville/gate --context --views elevation,left,right --touch
+```
+
+- Look for `waltonManor` in `coverage.builders`. These are additional city builders selected outside the named workshop list. See `built` for the whole selection.
+- `coverage.survey` can be `current`, `stale` or `absent`. `outlines` counts survey outlines in the search window. `unresolved` counts those whose source could not be associated with a selected builder. `infill` counts secondary plots selected from that survey. The workshop rebuilds their solids and half-metre walking cells from the plot source. Refresh the city after moving a boundary that controls which plots fit. A stale or missing survey or any unresolved owner produces a context issue even if the routes show no contacts.
+- The search can miss procedural locations, distant shadow casters, special decks and traffic. A resolved owner establishes that a builder was selected. Individual pieces still need inspection. Verify each changed crossing, gate and level in the assembled [area checks](#area-checks), then reuse the saved camera in the city for the final sightline.
 
 ### Building workshop
 
@@ -267,7 +432,26 @@ Choose the scope that answers the question. `work open` reads the last local sur
 ./oxford develop --session bassett --stop
 ```
 
-**A building** uses its registered builder or group. `sheet` defaults to elevation and left. `--part` focuses detail cameras within that building. Add `--context` to construct registered neighbours and check declared joins. Inspect `built` and `joins` for the actual scope. `develop` prints the interactive URL and keeps the camera across edits. Stop only your own session.
+**A building** uses its registered builder or group. `sheet` defaults to elevation and left. `--part` focuses detail cameras within that building. Add `--context` to construct [nearby owners](#check-who-owns-the-ground-beside-a-gate) and check declared joins. Inspect `built` and `joins` for the actual scope. `develop` prints the interactive URL and keeps the camera across edits. Stop only your own session.
+
+**Cut the assembly** with `sheet`. An elevation, its named part or a building-level part supplies the frame. It slices the actual host, backing and any unlabelled fittings. Manchester’s gate, chapel, library, west range and grounds share a datum and can be inspected independently. Add `--context` to include adjacent builders. No component recipe is required.
+
+```sh
+./oxford sheet manchester/gate --elevation street --part oriel --cut-y 6 --cut-x 0 --cut-z .9 --touch
+./oxford sheet manchester/gate --elevation street --part oriel --views oblique,section --cut-y 9.2 --touch
+./oxford sheet new-college/muniment --elevation porch --part stair-vault --cut-x 0 --cut-z -3.43
+./oxford sheet worcester-college/hanging-garden --part garden-stair --cut-x 0
+```
+
+| View | Plane in local metres | Reading |
+| --- | --- | --- |
+| `section` | `--cut-y` above the elevation datum | Plan with the street towards the bottom |
+| `vertical` | `--cut-x` relative to the part or elevation centre | Profile with the street on the right |
+| `transverse` | `--cut-z` from the face, positive outwards | Looking squarely into the elevation |
+
+A cut position selects its view unless you supply `--views`. For an explicit list include the corresponding view. Omit the position to cut through the centre. A building-level part uses its building frame. The tile labels give the resulting plane coordinate and a scale bar. Blue marks glazing. Orange dashes show the plan limits of walker blocks including shoulder clearance. These limits can extend below an upper storey. Use a route probe to check actual passage and level changes.
+
+`sections` gives the planes and intersected buildings. An empty centreline can pass exactly between two stones. Move the plane a few millimetres to check a bearing. At Manchester, cut the splays on each floor and look for the room through the throat, then check where the underside carries the front. A solid line through the throat can be a continuous wall behind a convincing façade.
 
 Use the same session, target, size, profile and views on both sides of an edit. `--compare previous` reuses cameras from the last successful pass. Read `completed` for the private sheet, `changedViews` and `boardChanged` for review, and `reused` for tile cache hits. `-o /tmp/review.png` exports a copy. Sessions have independent history and share immutable tiles. Use `--full` for camera and contribution details. `totalMs` reports workshop elapsed time, including queueing. Measure shell wall time for complete command comparisons.
 

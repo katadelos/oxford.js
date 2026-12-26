@@ -3,13 +3,13 @@
 The test is whether someone could recognise the building from a period photograph, approach it along the pavement and still believe the construction when looking up from the door. A correct footprint establishes position. It tells you little about the view from the street.
 
 - **New building** — [Field checklist](#field-checklist) · [Evidence](#read-the-site) · [Choose the builder](#choose-the-builder) · [Set out the building](#set-out-the-building)
-- **Repair** — [Diagnose the visible fault](#diagnose-the-visible-fault) · [Read junction findings](#read-junction-findings) · [Review the result](#review-the-result)
+- **Repair** — [Diagnose the visible fault](#diagnose-the-visible-fault) · [Read junction findings](#read-junction-findings) · [Check attachments](#check-attachments-and-clear-glass) · [Find lost detail](#find-detail-lost-on-touch) · [Review the result](#review-the-result)
 - **Detailed work** — [Tracery](#pointed-arches-and-tracery) · [Glazing clearance](#keep-structure-out-of-the-glass) · [Shopfronts](#bays-doors-and-shopfronts) · [Join the assemblies](#join-the-assemblies) · [Construction reference](#construction-reference)
 - **Blenheim examples** — [Orders](#set-out-a-classical-order) · [Corners](#carry-a-profile-around-a-corner) · [Sculpture](#pose-figures-and-place-attributes) · [Roofs](#fit-the-roof-inside-the-parapet) · [Stairs](#build-a-walkable-monumental-stair) · [Workshop commands](#check-a-blenheim-junction)
 
 ## Field checklist
 
-For an existing plot, start with `./oxford work open exeter/broad/west`, substituting the actual building ID. If you only know the street, use `./oxford workshop list exeter` with the district name. Check the owner, evidence and neighbouring plots before editing.
+For an existing plot, start with `./oxford packet exeter/broad/west`, substituting the actual building ID. If you only know the street, use `./oxford workshop list exeter` with the district name. Check the owner, evidence and neighbouring plots before editing.
 
 Work through these in order. Fix the first failed check before adding smaller details.
 
@@ -85,6 +85,50 @@ Use `project(point,reference)` for a perpendicular foot and `mirror(point,refere
 Use [`frontagePavement(street, side, from, to, pairs)`](src/survey/streetProfile.js) when the threshold and kerb follow different bends. Pick two existing stations on a `profiledStreet` and choose `'left'` or `'right'` looking along it. Supply `[threshold, kerb]` pairs in that order along the street, with each point in survey metres. The run replaces the automatic flags and walking line on that side.
 
 Use `null` for an entire first or last pair to meet the street profile. Inside the run, `[null, kerb]` interpolates the threshold along a straight frontage and `[threshold, null]` keeps the kerb straight. At a junction, share one end pair between streets. [Carfax](src/survey/marketSurvey.js) takes its thresholds from the same points as the bank.
+
+## Set out a row before cutting the wall
+
+Read the extreme bays first. On the court face of Merton's south reading room the first centre sits at −9.72 m. Eleven lights at 1.684 m centres put the last centre at +7.12 m. The other side of the same range has fourteen. The passage sits beneath the run. Its position constrains the masonry below without imposing a new rhythm upstairs.
+
+Find both the shared emitter and the caller that sets the dimensions.
+
+```sh
+./oxford recipe openingRow
+./oxford recipe lancets mertonMob
+./oxford packet merton/mob
+./oxford check merton/mob --part library-0 --elevation front
+```
+
+Use [openingRow](src/architecture/openingRow.js) with a measured elevation. The callback takes the host and one window specification. [Mob Quad](src/colleges/mertonMob.js) uses the same Gothic window emitter as its individually set lights. The production call for the south range expands to the following dimensions.
+
+```js
+openingRow(f,{
+  id:'library',start:-9.72,count:11,step:1.684,pier:.68,end:.25,
+  clear:[{id:'arch',x:-4.31,width:2.42,bottom:-1.46,top:2.99}],
+  window:{sill:4.29,width:.721,height:2.324,rise:.47,
+    jamb:.079,pitch:.183,design:{rise:.348,cusps:3}}
+},order.window)
+```
+
+All distances are local metres. Set `start` to the first centre and `step` to the positive distance between stations. `sill` is the bottom height. Include the head in `height`. A callback wrapping a centre-based opening must convert sill to centre and supply its glazing type. `pier` is the minimum masonry between aperture edges. `end` is the minimum return to either end of the elevation. Set both from construction needs. The numerical minima in this example are design checks, separate from the observed window count.
+
+For an irregular row, `except:{2:null,5:{width:1.12,sill:3.86}}` leaves station 2 empty and changes station 5 only. Indices begin at zero. Later IDs and centres stay fixed. An explicit `x` overrides the centre. The whole row is checked for indices, dimensions, pier widths, end margins and conflicts with the supplied rectangular clearances before the first call to the emitter. Order adjacent stations from left to right. Use separate rows for staggered levels.
+
+Keep the actual wall cut, arch and collision tied to the same dimensions. A clearance rectangle checks the proposed apertures against a reserved area. It cannot detect an independent corbel, iron gate or paving step. Look under the arch, check the assembled path and trace the shoulders through its narrowest point. Use the [private schedule](research_material/README.md#private-references) to compare against a count made from the photograph. Counting the output of the same loop would miss a wrong count in the design.
+
+### Measure a return in the workshop
+
+A measured range can declare `joins:[{to:'merton/mob-east',axis:true}]` in its `building` specification. The current front's right endpoint meets the next front's left endpoint. By default the measurement follows the face. `axis:true` moves each endpoint back by half its own range depth. The Treasury and the east side of Mob Quad share that setting-out point at (712.04, 432.03) while their front faces change direction. Use this only for ranges actually set out on a common axis.
+
+`step` gives the expected outward offset in the first face's frame. `straight:true` also requires equal bearings. A displacement over 1 mm or a required bearing difference of at least 0.0001 radians raises a finding. Include the other builder in the workshop neighbour group. A missing declared neighbour is itself a finding in context.
+
+```sh
+./oxford check merton/mob --context
+./oxford check merton/mob --path 706.41 451.8 709.64 464.04
+./oxford render --at 700 444 --court --heading 345 --pitch 9 --touch --save-camera mob
+```
+
+Read the detailed `joins` array through `explain`. The signed gap runs along the first façade. The offset runs along its outward normal. A matching centreline leaves the wall thickness, corner bond, roof intersection and sill returns to inspect. At a skewed corner the outer rectangular shells may intersect even where the inside wall reads correctly. Inspect the plan before moving either surveyed axis.
 
 ## Diagnose the visible fault
 
@@ -165,6 +209,9 @@ The left opening is centred at `(-2.16, 12.01)`, 2.22 m wide and 1.78 m high. It
 
 - **Upper windows.** For a sash, check two offset leaves, meeting rail, box lining, slender glazing bars and a single weathered sill. In a flat sash `lights:3, rows:4` gives three columns and four rows overall, six panes per leaf. Choose `casement` or `fixed` when the construction differs. Use the shared sheet glazing upstairs. Reserve broad [display plate](src/architecture/plateGlass.js) for the shop case.
 - **Bays.** In [`f.bay`](src/architecture/bay.js), `width` spans the wall abutments, `frontWidth` spans the outer corners and `projection` is depth out from the wall. Equal widths give a square bay. For sash bays, `lights` counts separate sash boxes and `columns` divides each one. Set `returnLights:0` for blind sides. Give one continuous stack a single `tiers` array, lowest first. Carry courses round the corners. Inspect the underside, mitres and top flashing.
+- **Irregular plans and different storeys.** [`projection(f,plan,front)`](src/architecture/masonry/facetedBay.js) takes local `[x,z]` corners from left abutment to right, with the front facet numbered from zero. Call `bay.storey(model,{id,base,top,wall,faces})` for each section, then cut windows and doors on the returned `front` and `leaves`. Override a facet’s `id`, `base`, `top` or `skin` in `faces`. Use `bay.facets[i].plane` for an open arcade and `bay.deck(y,colour,true)` for the soffit above it. Keep the space behind the cheeks clear. For one capped section use `facetedBay(model,f,{plan,front,id,base,top,wall})`.
+- **Follow the arris.** `bay.rail(y,out)` returns mitred points at a true perpendicular offset, clipped to each abutment’s z. Use `bay.band(y,colour,section)` for a moulding and `bay.weather({y,out,rise,thickness,colour})` for a hood rising from an outer drip at y. [St Hilda’s river front](src/colleges/stHildasRiver.js) uses `f.bay` with `openBase:true`, `weatherings` and `compose(bay)` to set the landing and balcony out on the sash perimeter.
+- **Bearing and roof.** On `f.bay` and `facetedBay`, `support` replaces the flat soffit and `roof` replaces the default cap. Give `support.strips` ascending lists of `[height,widthScale,depthScale]` around an optional `centre:[x,z]`. Depth defaults to the width scale. A new strip continues at the preceding station with a sharp crease. End at full size at the bay base. Give `roof` a colour, eaves `y`, overhang `out` and `ridge` of one or two local `[x,y,z]` points. [Somerville West](src/colleges/somervilleWest.js) sizes the hip rolls independently. For a gable put the near ridge end over the front, the far end at the junction, and pass adjacent roof `faces` as in [St Hilda’s porch](src/colleges/stHildasNorth.js).
 - **Corbels and projecting stonework.** Use profiled extrusion as standard for corbels, brackets and moulded oriel bases. Trace the underside in section and sweep it around the plan and returns with [`profiledSupport`](src/architecture/nearby.js). Use [`quarterRoll`](src/architecture/profiles.js) for rounded sections. Keep normals smooth along each curve and split the strips at sharp fillets and mitres. Cap exposed soffits and preserve gaps between separate supports. Stacked boxes lose the curved silhouette. Compare the [paired feet at Meadow Gate](src/colleges/houseOriel.js) with the [divided Meadow oriel](src/colleges/meadowProjection.js). Check from below, obliquely and in section with `./oxford component christ-church/meadow-oriel --variant corbels --views below,oblique,section --touch --session gate`.
 - **Read the exceptions.** At [Bocardo Chambers](src/colleges/frewinGate.js), Woodward has one projecting tier with flat windows above. Boswell has two tiers and blind returns. The office door and the public lane are different routes. Copying the first bay across all four gables loses all three distinctions.
 - **Doors.** [`f.door`](src/architecture/door.js) measures leaf height up from `sill`. Add `fanHeight` separately. Choose `fanlight:'festoon'` for a rectangular light with radial bars, scallops and glazed corners as at Nos. 16–19 Turl Street. Check the fixed fanlight, hinge side, step and moving leaf. For a sash with a fan head, pass `kind:'fan'` to `f.opening` and include the head in the aperture. Avoid doubling the transom or drawing a second door over the shop entry.
@@ -177,6 +224,17 @@ The left opening is centred at `(-2.16, 12.01)`, 2.22 m wide and 1.78 m high. It
 Use `material('render', tint)` for a stucco wall, `brick` for brickwork, `ashlar` for dressed stone and `rubble` for irregular masonry. Carry the same role through matching returns, gables and the infill above arches. Check for seams where a window cut divides the wall into panels.
 
 Look across several courses. Mortar joints should retain their scale across a narrow pier and a broad wall. Model projecting bands, quoins and coping where shown. Let the [shared finish](src/lighting/masonry.js) supply surface relief and deposits. Check how grime relates to sills, eaves and projections before darkening a whole facade. Avoid a separate mesh per brick or an identical stain on every plot.
+
+For a coloured diaper, call [`bondRun`](src/architecture/masonry/brickwork.js) **after** declaring the openings. Walk the faces in order, left to right as seen from outside. Limit a run with `{f,left,right}` in metres. The pattern reads upwards, lowercase for a header and uppercase for a stretcher. Each row spans the same number of header widths. A physical offset `phase` in metres carries a cut brick through a corner. Whole repeats share geometry, including repeats on different faces.
+
+```js
+bondRun([{f:left},{f:front},{f:right}],{
+  palette:{r:red,c:cream},pattern:['RR','crcr','RR'],beds:[4.24,5.81],
+  header:.114,course:.076,phase:.057,reveal:.065
+})
+```
+
+`beds` gives the bottom of each repeat on the first face’s datum. A rectangular band replaces the facing and mitres its mortar bed into the return. Keep it within the cuttable wall and set `reveal` short of the joinery. For an existing triangular gable give `rake:[leftSpring,apex,rightSpring]` in local `[x,y]` points. Each brick clips against both pitches over the existing bed. Compare the [Pusey clock and dormer](src/colleges/kebleBond.js), then inspect both approaches and the corner at the transom.
 
 ## Build from plans and sections
 
@@ -230,11 +288,22 @@ Set the origin of [galleryBridge](src/architecture/masonry/galleryBridge.js) hal
 
 Compare [Hertford Bridge](src/colleges/hertfordBridge.js) with both hosts using `./oxford sheet hertford/bridge --context --elevation west --views elevation,left,roof --touch`. Repeat on the east. Check the end lights against the receiving windows and the arch ring against the wall courses. Probe along the street under the soffit. Stair geometry inside a gallery does not establish a walking route upstairs.
 
+### Carry an arch through the wall
+
+On a measured skin, `f.aperture({x,width,top})` cuts down to the wall base. Supply `base` for a raised sill. The cut also stops courses. Set `part` to the ID of a profiled surround to use its outer contour as the stop. [Facade](src/core/facade.js) snaps edges within 0.0000001 m of the boundary. A rejected cut leaves the wall intact. Inspect the requested dimensions and host bounds in `rejectedCuts` on the surveyed elevation.
+
+- Give a [pointed portal](src/architecture/portal.js) `cut:true` and the opposite elevation as `rear`. It cuts the two skins at opposite stations and returns the sampled head. Leave the full width clear in the structural core.
+- For the [Muniment stair](src/colleges/newCollegeWest.js), `continued:true` omits the exit surround. Pass the returned mouth to [vaultedStair](src/architecture/masonry/vaultedStair.js). Measure rib distances and the back wall from the entrance plane, positive inwards. The rake begins behind the throat and levels at `count*going`. Check the treads and rib seats with `./oxford sheet new-college/muniment --elevation porch --part stair-vault --views vertical,transverse --cut-z -3.43`. Stairs inside a blocked host remain scenery.
+- For a segmental or semicircular head use [jointedPassage](src/architecture/masonry/jointedPassage.js). Set the clear width, spring and rise once. Give the courses, band and joint dimensions in `ring`. The lining uses the actual voussoir bed stations. Compare both [Woodstock](src/colleges/somervilleEntrance.js) and [Walton](src/colleges/somervilleWaltonGate.js).
+- For a short link against existing cross walls, [abuttingPassage](src/architecture/mitredRange.js) takes four successive ridge points. `from` and `to` are the two junctions. `previous` and `next` fix the end wall normals. Register its outline and use its paired skins in the same frame as the opening. Check both outside arrises in plan.
+
 ### Plan a vaulted walk
 
 Use [cloister](src/architecture/masonry/cloister.js) for a straight arcade against a wall. For a turn or crossing, give `vaultedWalk` increasing `xs` and `zs` at the clear bay boundaries. Each run joins two inclusive bay indices along one axis. A three-by-three grid with `runs:[{from:[0,1],to:[2,1]},{from:[1,0],to:[1,2]}]` gives five bays including one crossing. Rotate the host frame to the surveyed bearing.
 
 Supply `spring` as a height or a function of x and z. Return `arcade`, `wall`, `threshold` or `open` from `edge({cell,k})`. Side zero faces positive z and side one positive x. A wall edge adds responds against existing masonry. The paving and threshold materials paint the terrain. Select a drain by corner and give its pipe path in pier coordinates. Check the springing from below and probe the actual route through both ends.
+
+At a re-entrant turn the two arcades share one pier outside the clear bay. Each arch starts half a pier beyond the outer leaf. Read the returned `arcs` for actual clear limits `l,r` relative to each bay centre. [Corpus](src/colleges/corpusChapel.js) projects the gallery jamb onto the adjoining walk to place the respond and carries one mitred course round the elbow.
 
 ### Seat a column or statue
 
@@ -286,7 +355,8 @@ ledge(perimeter([rear, east, {face:court, around}, west]), 15.991)
 
 - Call `belt.moulding({y,profile,colour})` on the returned perimeter. Measure `y` from the **first** face’s datum. Supply `profile` as ordered `[projection,height]` offsets in metres. The same section passes through every turn.
 - For a partial run use `perimeter(faces,{closed:false})`. Set `from` on the first entry and `to` on the last for measured free ends. Use the local x of each face.
-- Use `around:['pier']` to follow a projection and `stopAt:['gate']` to interrupt the course. The names refer to parts on that face. Give a pier `x`, `width` and either `projection` or centre `z` and `depth`. Centre `y` and `height` restrict it to the courses it crosses. Openings and door leaves already interrupt the run. `clearance:.02` adds 20 mm at each stop.
+- Use `around:['pier']` to follow a projection and `stopAt:['gate']` to interrupt the course. The names refer to parts on that face. Give a pier `x`, `width` and either `projection` or centre `z` and `depth`. Centre `y` and `height` restrict it to the courses it crosses. Openings, door leaves and passages already interrupt the run. `clearance:.02` adds 20 mm at each stop.
+- `f.course` and `f.moulding` share `f.courseStops(bottom,top)`. For a bespoke surround give the part a `courseContour` of ordered `[x,y]` pairs, x relative to the part centre and y above the elevation datum. Include the outside arris of the jamb, impost and head. A projecting stage on a parallel elevation can stop the backing course with `f.abut(stage,{base,top})`, as on [Wadham Hall](src/colleges/wadhamEast.js).
 - [Junctions](src/architecture/geometry/junctions.js) resolve after registration. Check the outer lip and the deepest recess at the corner. If a short return folds back on itself, compare its length with the projection of the section and the angles at both ends.
 
 ### Join hoods and consoles
@@ -311,6 +381,10 @@ Use [armorialShield or cartouche](src/architecture/ornament/heraldry.js) for a d
 
 ### Fit the roof inside the parapet
 
+For two unequal gables that share a continuous slope, pass `...roofField([frontLeft,frontRight,rearRight,rearLeft])` in the `faces` array of [roofPlanes](src/architecture/roofs/roofPlanes.js). List the corners in perimeter order. The generator runs from corner 0 to 2, or from 1 to 3 with `{diagonal:1}`. The two facets belong to one field through clipping, so the internal diagonal receives no flashing. Use separate fields for a real change of pitch.
+
+Inspect the [St Hugh’s cross-gables](src/colleges/stHughsRoof.js) from above and along the street. Look for a continuous lead valley against the raised stair head and separate aprons returning around the stacks. The returned `joints` carry endpoints and a `kind` of `ridge`, `hip` or `valley`. A `seams(joint)` predicate can suppress a specific lead profile while preserving the joint in the result. The default draws all three.
+
 Use [leadRoof](src/architecture/roofs/leadRoof.js) when the parapet, drainage and roof share a wall head. Read [wingRoof](src/districts/north/blenheimSides.js) for a flat deck and [hallRoof](src/districts/north/blenheimHall.js) for pitched work.
 
 1. Supply a clockwise convex `support` polygon in local `[x,z]` metres, without repeating the first point. `roofFootprint` supplies this order for a rectangle. Entry `edges[i]` runs from vertex `i` to the next vertex, including the closing edge.
@@ -322,6 +396,15 @@ Use [leadRoof](src/architecture/roofs/leadRoof.js) when the parapet, drainage an
 For a [gable dormer](src/architecture/roofs/assembly.js) specify the number of `lights`, the `headRise` above the spring and the optional `transom` height above the dormer base. Hart Hall uses three lights with a flat head. Return the pentagonal fitting mask to the parent roof.
 
 For an irregular roof, give [roofOnPlan](src/architecture/roofs/planRoof.js) one clockwise simple perimeter in local [x,z]. Combine adjacent collinear segments first. Edge i begins at vertex i. Supply `pitch` as rise per metre of run, `Infinity` for a gable and `eaves` for a different starting level. Inspect `skeleton.arcs` and the vertical closures at unequal levels. Specify parapet depth, gutter width and outlet stations measured from the edge midpoint. Keep enough room for the inset eaves. Use convex fitting masks for `openings` and specify `clearance` in metres. Resolve a failing clearance against the evidence before moving a stack. Use `abutments` for cuts against standing masonry.
+
+### Join terraces, stairs and turf
+
+Set out each [groundSection](src/architecture/circulation/groundSection.js) in the host’s local plan. Place `x,z` on the upper landing and give the signed `run` along Z, the tread `count` and a `halfWidth` in metres or a function of descent from 0 to 1. For a quarter-turn set `fan` to the radius of the upper landing and place the origin at the centre of the arc. The fan sweeps from −X towards +Z.
+
+- A straight flight uses `masonry(frame,top,foot,{base,wall,stone})`. The top of each cap is the walking plane. Put the base below the foot. A fan uses `sweep(surface,stone,top,foot,segments)` for its treads, risers and retaining faces.
+- Share `station(t)`, `edge(t)` and `at(x,z)` with the terrain bed, turf strips and coping. Sample the lower lawn after grading. `level(x,z,top,foot,margin)` uses the same tread fractions, returning `undefined` outside the flight. Use `first:1,last:4` for three intermediate treads between two landings.
+- At [Worcester](src/colleges/worcesterLevels.js) the Main Quad surface takes precedence over the coarse terrain. The hanging garden also has a passage **under** its lawn. The flight’s `obstacle(frame)` stops the lower route short of the masonry and leaves the first riser accessible. Carry the previous foot height across each step to distinguish the garden from its undercroft. Keep the layout available when a compiled district supplies the meshes.
+- Probe from level ground, up the flight, over the lower route and back. Probe the passage separately. A clear centreline alone misses a step through a shoulder or a sudden drop at the edge of a bank.
 
 ### Build a walkable monumental stair
 
@@ -353,6 +436,83 @@ Run `sheet` for the affected assembly. In `issues`, find `kind: "junction"`. Rea
 | `crossing braces at corner` | Inspect the plan for two sloping members drawn from separate faces. |
 | `coplanar cap and backing` | Look for broad overlapping horizontal box tops. A shared plane can flicker with zero penetration. |
 | `interference in …` | Locate the two named volumes. Compare their measured overlap against the intended joint and inspect the actual surfaces. |
+
+### Check attachments and clear glass
+
+Use `--physical` when the question concerns real contact. A stack can look seated in elevation while its foot floats over the slope. A fanlight can fit inside its own cut and still disappear behind a fascia. Ask for the smallest scene containing the two surfaces. Keep the same device for a comparison after an edit.
+
+```sh
+./oxford sheet mansfield/lodgings --physical --views roof,left --session seats
+./oxford sheet high-street/22 --part shop-22-door --views front,oblique --physical --touch --session bassett
+./oxford sheet high-street/2-3 --elevation attic --part oculus --views front,oblique --physical --session salter
+```
+
+A building sheet checks the requested building against the geometry present, including the neighbours you request with `--context`. `--part` frames the camera. It leaves the rest of the building available to support or obstruct the detail. A `component` checks the isolated specimen on its workshop host. A `street` checks members and lights centred within the inspection bounds. It retains loaded neighbours outside those bounds as potential supports and obstructions. A single image can therefore have findings behind the camera.
+
+Read the compact result first. Substitute the returned run ID in `./oxford explain RUN list`, then request `./oxford explain RUN FINDING` for a particular joint. `./oxford explain RUN` gives the full `physical.summary` and `physical.findings` alongside the views. Each component variant has its own report. Repeated detached fittings of the same size on one named part share an entry. Read `count` and `others` for the remaining positions. Use `--full` directly for scripts.
+
+| Question | Where to look |
+| --- | --- |
+| Which piece is loose? | `kind: attachment`, `building`, `elevation`, `part`, `profile` and `owner.frames`. The source frames follow the emitter back to its caller. A generated `stack@x,z` or `roofStack@x,z` uses the call's local axis in metres. Use the building ID for the sheet. The generated label need not be a registered camera target. |
+| Where is the contact? | `at` gives the representative member's survey easting and southing, `level` its height above world zero. `bottom` gives the lowest level of the detached assembly. `span_mm` runs east, up, south. `members` counts connected pieces, so several pots may belong to one finding. |
+| How far above the roof? | `gap_mm` gives the shortest **sampled vertical** gap. `probe` locates its upper endpoint in survey east, world height, survey south. `below` identifies the geometry found beneath it. A missing distance means the probes did not find a surface within four metres. Check the oblique and a section. |
+| Why is a fan dark? | `kind: clearance` identifies the aperture. `blocker` identifies the member covering the most samples, which may be a long moulding centred elsewhere. `affected_m` brackets the affected rows above the elevation datum. `nearest_mm` is the smallest sampled projection of the foremost obstruction beyond the glass. |
+| How broad is the problem? | `summary.rigid` counts tested members, `stacks` counts tagged calls and `detached` counts detached members. `lights` counts measurable fans. Check `unmeasured` for fans without usable glazing samples and `unassigned` for geometry without an unambiguous host in the loaded units, subject to the street bounds. |
+
+**Read the seat from the underside.** The [attachment check](tools/oxphysical.js) follows contacts between boxes, gables, cylinders, balls and the emitted pieces of the shared stack builders. It includes the lofted shoulders of [roofStack](src/architecture/roofs/assembly.js). Bounding boxes narrow the search. The contact test compares oriented boxes and transformed triangles within 2 mm. A chain reaching the building datum within 20 mm, or touching a custom surface such as a roof plane, has a possible seat. Terrain-following builders use the local ground under each vertex. Their deformed triangles also supply the survey heights in the device comparison. A separate set of nine vertical probes measures the gap under a detached chain where the probes hit its underside.
+
+For a floating chimney, locate the lowest course, the cut through the slope and the adjacent uncut roof plane. Check the correct frame, yaw, depth and ridge height. Derive the foot and flashing from that roof section. Keep the surveyed chimney axis and pot height unless the evidence changes them. At a shared wall, include the adjoining roof before lowering the breast. For a projecting fitting, find the bracket or fixing. A rail touching its own end caps can still lack a bearing at either end.
+
+Contact in this check means geometric contact. A collision, a light bracket touching glazing or a single touching corner can connect the whole assembly. Custom surfaces outside tagged stacks can act as hosts without a check of their own support. Detached ornaments, intentionally separate stock and unloaded neighbours need interpretation. Use [declared clearances](#declare-solid-clearances) for interference, [junction findings](#read-junction-findings) for required bearings and a route check for pedestrian space.
+
+**Read the fan from the glass outwards.** The workshop projects the actual triangles of a declared door fanlight or `kind:'fan'` opening onto a 41 × 29 grid aligned with its face. It masks the aperture's own frame, spokes and opaque spandrels. It reports other geometry covering at least 4% of the remaining samples, looking straight out up to 1.05 m in front of the aperture plane. `covered / total` describes the clear samples and `percent` gives their blocked fraction. Fine wires, unregistered glazing, transparent finishes and oblique occlusion need visual inspection.
+
+At a shop, trace the lower arris of the fascia, the applied rules and the blind independently. Inspect both the recessed door and the projecting case. A blind farther out may shade a correctly made fan. For an attic compare the two heads on the same gable, including the glass between the spokes. After moving the offending member inspect both openings again.
+
+### Find detail lost on touch
+
+Use `--detail-loss` when the same building reads differently across devices. It builds both workshop profiles from one generation. The requested profile supplies the board. The other supplies geometry without another image pass. Combine with `--physical` to ask whether a retained fitting still has a support on the requested profile.
+
+```sh
+./oxford component exeter/chamber-window --detail-loss --touch --views front,oblique --session lights
+./oxford sheet merton/mob --part east-desk --views front,oblique --detail-loss --touch --session desks
+./oxford sheet merton/mob --part east-desk --views front,oblique --session desks
+```
+
+The two Merton sheets show the same library dormer on touch and desktop. Follow each return light and the rounded stones above it. Compare the full silhouette against the photograph. A parent range can shed small fittings while the oriel retains every light.
+
+The [geometry walker](tools/oxmembers.js) reads original, unlit instance buffers and slices of merged relief. It restores the measured joinery offsets and transforms triangle vertices into survey metres. The [comparison](tools/oxdetail.py) matches occurrences, including repeated copies, by owner, profile and positioned geometry rounded to millimetres. Batches may have different names, packing and order. The display distance belongs to the individual instance's band.
+
+- **No matching geometry on touch** means no exact occurrence or unique, geometrically similar alternative survived. Compare the largest examples first. A different construction or a change of part ID can still yield both a missing member and a `touchOnly` occurrence.
+- **Shorter touch range** means the member survives nearby. Read `desktopRange_m` and `touchRange_m` against the viewing distance. Null means no finite cutoff. Changes still visible at 800 m or more go to `detailLoss.variations` and `summary.distantRange`. They cannot explain a missing latch at arm's length.
+- **Simplified on touch** in `variations` means fewer triangles at the same address, as at the Corpus cloister vault or Worcester chapel columns. A denser equivalent counts as `retessellated`. For custom meshes with at least 16 triangles, different triangle counts and the same profile, check centre and spans within 2 mm, area within 3%, summed unsigned projection differences within 4% of surface area, and surface centroid within 3 mm or 0.5% of each span, whichever is greater. This estimate can miss local cuts. Inspect the opening itself.
+- `summary.matched` includes these equivalents and members with changed ranges. `matched + missing` counts desktop occurrences. `matched + touchOnly` counts touch occurrences. Each finding groups repeated occurrences by address, profile and ranges. `count`, `triangles` and `touchTriangles` cover the group. `at`, `level` and `span_mm` describe a large example. Check both ends of a repeated run.
+- Prefer a tagged part. `inferred` means the centre fitted just one range envelope with a 0.6 m margin. `inferredPart` means it fell within a single declared fitting on that elevation. Resolve ambiguities against the named source and view. Unassigned members can still affect contacts and occlusion but cannot reliably be charged to one building.
+
+#### Keep a small support with its assembly
+
+Use [retain](src/core/placement.js) on the smallest frame containing the connected solids. At [Old Hall](src/colleges/ladyMargaretOldHall.js), the shaft, necking, capital and abacus must meet below the porch arch. At [St Hugh’s](src/colleges/stHughsGarden.js) the handrail needs the slender bars socketed in the steps. Preserve the observed sections and materials.
+
+```js
+import {retain} from '../core/placement.js'
+
+const guard=retain(f,'stone-flight')
+rail(guard,left,.08,left,1.45,landing)
+rail(guard,left,1.45,head,1.45,landing)
+```
+
+Use the registered part ID where available. A name alone tags the geometry without registering a camera. The derived frame keeps `box`, `beam`, `ball`, `cyl` and `gable` members through touch trimming, including primitives in nested faces. Their minimum distance defaults to 185 m. A longer existing band survives. For a longer sightline pass the required band in metres as the third argument (380, 800, 1600, 3200 or 6400). This keeps the small pieces out of the compiler’s fine stream without a draw per assembly. Leave incidental detail on the ordinary frame.
+
+Retained boxes are solids. Use the original frame for walls needing automatic cuts, glazing, doors and window recipes. Merged relief and custom meshes keep their own draw distances. Set their ranges explicitly where they meet the solids.
+
+```sh
+./oxford sheet lady-margaret/old-hall --elevation approach --part porch --views front,oblique,below --touch --physical --detail-loss --full --session porch
+./oxford sheet st-hughs/villa --elevation garden --part stone-flight --views front,oblique --touch --physical --detail-loss --full --session rails
+```
+
+Give a clipped course an `assembly` name to retain the short lengths between its openings. At [St Hilda’s](src/colleges/stHildasNorth.js), `assembly:'porch-bands'` carries each dark brick band through the narrow piers between the attic lights. Each fragment shares the same minimum range.
+
+Read `detailLoss.summary.retainedMissing` first. It includes whole named assemblies absent on touch. In `physical.assemblies` check the surviving rigid members for `detached` and `belowMinimum`. The sheet frames the part and checks the host, so other elevations can contribute to the totals. Contact can run through a neighbouring member. Inspect each bearing from the side. Geometry comparisons cannot measure the effect of lighting, material loss, atmospheric contrast or runtime streaming.
 
 ### Declare solid clearances
 
