@@ -278,6 +278,9 @@ HIGH = [
 ]
 GROUPS = [
     (r"^oxford-castle/", entries("districts/west", "castle")),
+    (r"^county-hall/", builders("districts/west/countyHall", "millQuarter")),
+    (r"^castle-street/", entries("districts/west", "castleStreet")),
+    (r"^new-road/", entries("districts/west", "newRoad")),
     (r"^ashmolean/", [("university/ashmolean", "ashmolean")]),
     (r"^trinity/", [("colleges/trinity", "trinity")]),
     (r"^lincoln/", [("colleges/lincoln", "lincoln")]),

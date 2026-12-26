@@ -189,8 +189,10 @@ export const castleRoads=[
   [[[-127,353],[-115,350],[-105,345],[-92,339],[-78,332]],6,true],
   // Castle Hill and County Hall approaches
   [[[42,300],[43,304],[38,314],[23,327],[18,337],[15,345],[23,360]],5,true],
-  [[[83,325],[79,324],[78,330],[77,339],[74,348],[69,359]],5,true],
-  [[[57,337],[63,328],[67,322],[68,315.5]],4,true],
+  // OCC survey, 5 Oct 1910 and POX0091396. Carriages take the
+  // eastern lane. The foot gate is offset from the porch axis.
+  [[[91.9,330.93],[86.19,337.755],[81.5,344.2],[76.2,350.3],[69,359]],3.05,false],
+  [[[59.1,331.96],[63,328.9],[72.9,335.34],[75.38,331.3],[80,323]],3.2,false],
   // OS city inset, Paradise Street. The paired dots give way to a single
   // broken kerb near the castle. Infer the narrow flags at the PH and
   // the opposite bend. Keep the return outside the pub's jetty.
