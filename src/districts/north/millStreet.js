@@ -1,3 +1,4 @@
+import {yardRoom} from './witneyNorthRanges.js'
 import {face,stack,sides,pi,slate,trim,brick,iron} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {projection,streetRange} from '../../architecture/stoneRange.js'
@@ -6,7 +7,9 @@ import {path,gravel} from '../../landscape/cover.js'
 
 const ash='#bfad8c',wash='#ddd9c9',tile='#857667',oak='#4d3d31',pine='#27433d'
 const rubble=material('rubble',ash),plaster=material('render',wash),boards=material('wood','#705b46')
-const period=1912
+// Retain the two reconstructed rows here. The dating of the
+// repair work at 1–4 and first occupancy of the south row is open.
+const period=1905
 
 // WODC, Witney & Cogges appraisal (2013), §1.6.15 fig.18 looking
 // east. Bracketed oriels on a roughcast upper floor, a timber-faced
@@ -117,7 +120,36 @@ function riverside(){
   stack(flank,6.48,7.72,-3.96,3,ash)
 }
 
+// OS SP3510, plots 99–100. The narrow double outline just east
+// of the six-bay return faces the works yard. Keep a lane between
+// the rib of stores and the long cross mill. Its two loading aprons
+// and those under the leat range must remain open. OHC B1/8/1/2Y/2
+// (1893-12-04, catalogue b8c68d70-d2db-e882-a561-ab24a6328b3e,
+// plan not digitised) names departments without assigning this
+// strip. East wall set back to pass the long ramp. Use and
+// lights inferred. POX0441256, 1920, shows the
+// gables behind the orchard pairs. Their heights in 1905 are open.
+function eastYard(){
+  const source='OS SP3510, plots 99–100. POX0441256, 1920'
+  yardRoom('mill-yard-east',[-15489.16,-3823.35],[-15495.29,-3810.8],
+    4.873,5.682,2.14,'wdwc',{source,wall:rubble,cover:slate,work:true,loft:3,ends:[1]})
+  yardRoom('mill-yard-porch',[-15496.68,-3807.49],[-15492.67,-3805.52],
+    3.541,3.587,1.869,'c',{source,wall:rubble,cover:slate,ends:[1]})
+  yardRoom('mill-yard-leat',[-15489.2,-3832.81],[-15481.22,-3828.16],
+    2.77,3.39,1.358,'wdw',{source,wall:rubble,cover:slate,work:true})
+  path([[-15497.45,-3784.8],[-15494.32,-3793.67],[-15492.67,-3803.49],
+    [-15499.41,-3807.58],[-15497.42,-3812.88],[-15490.74,-3823.78],
+    [-15492.26,-3829.98],[-15486.41,-3826.86]],2.37,gravel)
+  // Two detached service rooms behind the last orchard pair and
+  // the separate house. The other outshuts belong to puckLane.
+  yardRoom('mill-yard-wash',[-15457.14,-3795.48],[-15451.93,-3793.77],
+    2.031,2.991,1.143,'wd',{source,wall:rubble,cover:slate,chimney:-1})
+  yardRoom('mill-yard-99',[-15450.18,-3792.17],[-15447.19,-3791.16],
+    3.62,3.218,1.34,'d',{source,wall:rubble,ends:[1]})
+}
+
 export function lowerMillStreet(){
+  eastYard()
   millRow()
   riverside()
 }

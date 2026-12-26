@@ -4,8 +4,8 @@ import {hip} from '../../architecture/hipped.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
-import {stoneLight} from '../../architecture/stoneRange.js'
-import {run,face,pitch,stack,pi,sides,trim,iron} from '../../architecture/range.js'
+import {projection,streetRange,stoneLight} from '../../architecture/stoneRange.js'
+import {run,face,pitch,stack,pi,sides,trim,iron,gradedSill} from '../../architecture/range.js'
 import {facingDepth} from '../../core/facade.js'
 import {site} from '../../core/site.js'
 import {lamp} from '../central/pavement.js'
@@ -21,7 +21,7 @@ const slate='#817361',oak='#56412e',wrought={ornament:iron}
 function almshouses(){
   const s=run(-15366.75,-2791.93,-15357.12,-2766.09)
   const w=s.w,bay=w/6,d=5.04,h=4.26,r=2.76,base=-1.23
-  const model=building(s,{id:'witney/holloways',period:1913,
+  const model=building(s,{id:'witney/holloways',period:1905,
     source:'OS SP3509, POX0066855 (1869), POX0170204, NHLE 1213538',
     inferred:'Scale fitted to OS. Rear lights, doors within paired porches and roof heights estimated.',
     width:w,depth:d,eaves:h,base,wall:stone,roof:{kind:'pitched',rise:r,cover:slate}})
@@ -63,15 +63,81 @@ function almshouses(){
     entry.gable(0,2.78,.014,.083,.384,1.39,oak,pi/2)
     hip(face(entry,0,.46),2.66,1.36,3.24,.78,slate)
     const back=face(s,centre,-d,pi)
-    back.box(0,.76,1.52,8.04,3.43,3.04,stone)
-    back.block(0,1.52,8.04,3.04)
-    hip(face(back,0,1.52),8.04,3.04,2.49,1.23,slate)
-    const scullery=model.elevation('scullery-'+i,face(back,0,3.04),{width:8.04,top:2.49})
-    for(const k of sides)stoneLight(scullery,'light-'+k,k*2.56,1.48,1.02,.97,2)
-    scullery.door({id:'yard',width:.91,height:2.09,kind:'boarded',paint:oak,trim})
+    // Wilkinson 1869, POX0066855. A narrow open court separates
+    // the sculleries of each pair. The privy stands opposite the
+    // shared porch. Shorten the wings at the turn of Station Lane.
+    const reach=2.346+(2-i)*.365
+    for(const k of sides){
+      const x=k*2.83
+      const scullery=projection(model,'scullery-'+i+(k>0?'-right':''),face(back,x,reach),
+        {width:3.18,base:-1.09,depth:reach,top:2.49,wall:stone})
+      back.block(x,reach/2,3.18,reach)
+      hip(face(back,x,reach/2),3.18,reach,2.49,.917,slate)
+      stoneLight(scullery,'light-'+k,k*.582,1.48,1.02,.97,2)
+      scullery.door({id:'yard',x:-k*.79,width:.842,height:2.04,
+        sill:gradedSill(scullery,-k*.79,.842),kind:'boarded',paint:oak,trim})
+    }
+    const end=face(back,0,1.389+(2-i)*.39,pi)
+    const privy=projection(model,'privy-'+i,end,{width:2.097,depth:1.195,base:-.88,top:2.23,wall:stone})
+    end.block(0,-.5975,2.097,1.195)
+    pitch(end,0,2.23,-.5975,2.097,1.195,.664,slate,stone)
+    for(const k of sides){
+      privy.door({id:'leaf-'+k,x:k*.51,width:.738,height:1.841,kind:'boarded',paint:oak})
+      privy.box(k*.51,1.618,.009,.208,.067,.039,wrought)
+    }
     path([s.point(centre,2.14),s.point(centre,.24)],1.32)
   }
+  // Low coping towards the road in Street View ifm3jb7Mr7QOo8toDt-kHQ
+  // (Apr 2025). Keep a gate to each pair. Later rear changes unclear.
+  const edge=x=>s.point(x,-9.44+.119*x)
+  for(let j=0;j<3;j++){
+    const x=2*(j-1)*bay
+    boundary(edge(x-1.47),edge(x+1.47),1.122)
+  }
   path([[-15370.9,-2797.5],s.point(-w/2,2.14),s.point(w/2,2.14),[-15354.1,-2761.6]],1.65)
+}
+
+// SP3509S, the walled court between Holloway's and the Leys.
+// No.14 (NHLE 1289003) has two main bays, flat arches below and
+// timber lintels above. Street View roLEtDXYD3uP2Vy25NWyxg and
+// ifm3jb7Mr7QOo8toDt-kHQ (Apr 2025) show the blank road gable.
+// Omit C20 additions and concrete tiles. The print is later, so
+// the facing range, division of the court and fittings are uncertain.
+// Keep the registration of the existing road and the chancel path.
+function stationCourt(){
+  const plot={period:1905,wall:stone,source:'SP3509S, NHLE 1289003, Street View roLEtDXYD3uP2Vy25NWyxg Apr 2025',
+    inferred:'Original joinery lost. Width constrained by the lane and chancel path. South service range use inferred.'}
+  const home=streetRange({...plot,id:'witney/holloways-court-14',from:[-15352.38,-2745.82],to:[-15345.82,-2747.7],
+    eaves:5.64,depth:5.42,roof:{rise:2.194,cover:slate},gableEnds:[1]})
+  const chalk='#d9d2bf',timber='#475447'
+  function casement(f,x,y,width,lintel){
+    f.opening({id:'light-'+x+'-'+y,x,y,width,height:1.257,kind:'casement',lights:2,rows:3,trim:chalk})
+    f.box(x,y+.742,.036,width+.275,.192,.127,lintel)
+  }
+  for(const x of [-1.981,1.754]){
+    casement(home.front,x,1.46,1.126,ashlar)
+    casement(home.front,x,4.277,1.138,oak)
+  }
+  home.front.door({id:'entry',x:-.078,width:.97,height:2.046,paint:timber})
+  home.front.box(-.078,2.272,.05,1.335,.192,.143,ashlar)
+  casement(home.rear,1.52,1.615,1.014,oak)
+  casement(home.rear,-.938,4.2,.945,oak)
+  home.ends[1].opening({id:'attic',x:0,y:6.324,width:.911,height:.896,lights:2,rows:2,kind:'casement',trim:chalk})
+  stack(home.front,-2.71,7.505,-2.71,2,material('brick','#955e46'))
+  const south=streetRange({...plot,id:'witney/holloways-court-south',from:[-15342.97,-2740.64],to:[-15349.79,-2738.62],
+    eaves:4.314,depth:5.513,roof:{rise:2.107,cover:slate},gableEnds:[-1]})
+  const yard=south.front
+  casement(yard,2.218,1.592,1.034,oak)
+  casement(yard,-1.426,3.326,1.236,oak)
+  casement(south.rear,-1.21,1.415,.943,oak)
+  yard.door({id:'store',x:-1.522,width:2.455,height:2.378,paired:true,kind:'boarded',paint:timber})
+  yard.door({id:'workroom',x:.691,width:.918,height:2.091,kind:'boarded',paint:oak})
+  yard.box(-1.521,2.6,.05,2.744,.205,.161,oak)
+  stack(yard,2.78,6.09,-2.766,1,stone)
+  boundary([-15352.38,-2745.82],[-15349.79,-2738.62],1.89)
+  boundary([-15345.82,-2747.7],[-15345.08,-2745.41],1.736)
+  boundary([-15343.97,-2742.81],[-15342.97,-2740.64],1.736)
+  path([[-15341.4,-2745.37],[-15344.53,-2744.12],[-15348.631,-2742.78],home.front.survey(-.078,.216)],1.236)
 }
 
 // Short runs keep the coping close to the local grade along the lane.
@@ -108,9 +174,16 @@ function northGate(){
       f.box(x,h,0,.64,.14,.56,ashlar)
       f.obstacle(x,0,.62,.48)
     }
-    for(const [x,y,r] of [[1.94,2.57,.26],[1.61,3.44,.19],[.42,4.21,.18]]){
+    // Each scroll grows out of the curved rib. The two counter-
+    // turning feet die into the same fixing on the cap of the pier.
+    f.beam(k*1.89,2.231,.083,k*1.89,2.473,.083,.095,wrought)
+    f.beam(k*1.89,2.286,.083,k*2.296,2.458,.083,.049,wrought)
+    f.beam(k*.389,4.076,.083,0,4.497,.083,.049,wrought)
+    for(const a of [.141,.605,1.277]){
+      const u=1.879*Math.cos(a),h=2.28+1.879*Math.sin(a)
+      const r=a<.2?.226:.154,x=u+r*Math.cos(a),y=h+r*Math.sin(a)
       const at=i=>{
-        const t=i*pi/8,radius=r*(1-i/33)
+        const t=pi+a+i*pi/8,radius=r*(1-i/29)
         return [k*(x+radius*Math.cos(t)),y+radius*Math.sin(t),.089]
       }
       for(let i=0;i<20;i++)f.beam(...at(i),...at(i+1),.037,wrought)
@@ -201,17 +274,18 @@ export function churchyard(g){
   green(g)
   northGate()
   almshouses()
+  stationCourt()
   // SP3509. Fork behind the gate, skirt the north transept, then turn
   // around the chancel to the south door. The west lane leads to the Leys.
   parcel([[-15405.7,-2783.65],[-15358,-2801.92],[-15330,-2695],[-15393,-2674]],lawn)
   path([[-15394.7,-2793],gate,[-15392,-2780],[-15394,-2770],[-15400,-2758],[-15398.22,-2752.83]],2.04)
   path([[-15392,-2780],[-15380,-2773],[-15360,-2761],[-15355,-2756],[-15354.4,-2746],
-    [-15368.32,-2741.57],[-15364.3,-2731.39],[-15366.25,-2730.62]],1.68)
+    [-15362.12,-2743.01],[-15363.08,-2739.4],[-15366.8,-2737.89],[-15364.3,-2731.39],[-15365.62,-2730.87]],1.68)
   path([[-15406,-2741],[-15404,-2735],[-15398.25,-2737.13]],1.78)
   path([[-15394,-2770],[-15406.7,-2753]],1.49)
   boundary([-15405.7,-2783.65],[-15404.3,-2758.8],1.04)
   boundary([-15403,-2731],[-15400.5,-2707],1.12)
   boundary([-15400.5,-2707],[-15393,-2674],1.14)
   boundary([-15393,-2674],[-15330,-2695],1.04)
-  boundary([-15330,-2695],[-15346,-2749],1.06)
+  boundary([-15330,-2695],[-15341.56,-2735.342],1.06)
 }

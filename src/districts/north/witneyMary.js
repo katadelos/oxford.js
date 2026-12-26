@@ -3,14 +3,16 @@ import {site} from '../../core/site.js'
 import {facingDepth} from '../../core/facade.js'
 import {face,pitch,pi,sides,trim,lead,iron,oak} from '../../architecture/range.js'
 import {section,archPath} from '../../architecture/profiles.js'
-import {mouldings} from '../../architecture/nearby.js'
+import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {gableFace} from '../../architecture/gable.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {buttress as offsetPier,niche} from '../../architecture/gothic/stonework.js'
 import {finial,vane} from '../../architecture/roofs/crowns.js'
-import {gargoyle} from '../../architecture/ornament/sculpture.js'
+import {blade,carving} from '../../architecture/ornament/relief.js'
+import {traceryWindow} from '../../architecture/gothic/tracery.js'
+import {gargoyle,carvedFace,beastHead} from '../../architecture/ornament/sculpture.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
 import {ledge,mullions} from './witneyDressings.js'
 import {churchLight} from './witneyTracery.js'
@@ -25,25 +27,54 @@ const gilt='#caab65',stone='#b3a489',dressed='#cebd9e',shade='#a59378',tile='#79
 // 5326451 (north chapel), 7004995 (chancel), 8009774 (south doorway).
 // Retain the pre-clock north face seen in the Simms photograph POX0170213.
 const masonry=material('rubble',stone)
-function range(p,name,x,z,w,d,h,r,cover=lead){
+function range(p,name,x,z,w,d,h,r,cover=lead,lean=false){
   const origin=face(p,x,z+d/2)
-  const model=building(origin,{id:'witney/st-mary/'+name,period:1913,width:w,depth:d,eaves:h,base:-1.52,
+  const model=building(origin,{id:'witney/st-mary/'+name,period:1905,width:w,depth:d,eaves:h,base:-1.52,
     source:'OS SP3509S, NHLE 1053046, Geograph 7936553/4, 5326451, 7004995, POX0440509',
     inferred:'EA SP35NE roof sections. Subsidiary glazing, leadwork and carving estimated.',wall:masonry})
   p.box(x,(h-1.52)/2,z,w-2*facingDepth,h+1.52,d-2*facingDepth,masonry)
   p.block(x,z,w,d)
-  pitch(p,x,h,z,w,d,r,cover,masonry)
+  if(lean){
+    p.box(x,h+r/2+.044,z,Math.hypot(w,r)+.24,.151,d+.225,cover,0,Math.atan2(r,w))
+    for(const k of sides){
+      const a=z+k*d/2
+      mouldings(p)(new T.Color(stone),[x-w/2,h,a],[x+w/2,h,a],[x+w/2,h+r,a])
+      p.beam(x-w/2-.08,h+.13,a,x+w/2,h+r+.13,a,.218,dressed)
+    }
+  }else pitch(p,x,h,z,w,d,r,cover,masonry)
   const ends={}
   for(const k of sides){
     const a=k<0?'north':'south',b=k<0?'west':'east'
     ends[a]=model.elevation(a,face(p,x,z+k*d/2,k<0?pi:0),{skin:true})
     ends[b]=model.elevation(b,face(p,x+k*w/2,z,k*pi/2),{skin:true,width:d})
     for(const f of [ends[a],ends[b]]){
-      f.course({y:.51,z:.018,height:.21,depth:.29,material:dressed})
+      f.moulding({y:.51,colour:dressed,mitres:[1,1],profile:[[0,-.105],[.148,-.105],[.148,.049],[0,.105]]})
       ledge(f,h-.22,f.w,0,0,true)
     }
   }
   return ends
+}
+
+// NHLE 1053046. Empty niches, their shafts standing on a common
+// oversailing sill. POX0440534: stiff leaves below the square abaci.
+// The distribution and expressions of the human and animal masks
+// on the C14 table are conjectural, as are the details of the foliage.
+function tabernacle(f,width,y,spring){
+  f.box(0,y+.201,-.22,width+.168,.21,.609,dressed)
+  f.box(0,y+.068,-.22,width+.061,.13,.498,shade)
+  niche(f,{width,depth:.44,y,spring,figure:null})
+}
+function corbelTable(side){
+  const heads=[],masks=[]
+  for(let i=-8;i<=8;i++){
+    const x=i*.888
+    side.box(x,9.234,.082,.191,.249,.257,stone)
+    side.box(x,9.326,.142,.314,.116,.347,dressed)
+    if(i%2)(i%4===1||i%4===-3?heads:masks).push({x,y:9.147,z:.197})
+  }
+  for(const [places,carve] of [[heads,carvedFace],[masks,beastHead]]){
+    repeatRelief(side,places,f=>carve(carving(f,{size:.394,colour:dressed,range:106})))
+  }
 }
 
 function buttress(f,x,height,depth=1.04){
@@ -134,7 +165,9 @@ function crossing(f){
   // 1900 and POX0440509). Heights estimated against the pinnacles.
   for(let i=0;i<8;i++){
     const facet=face(f,0,0,i*pi/4)
-    for(const k of sides)facet.beam(0,35.78,1.995,k*.876,35.02,2.129,.119,shade)
+    facet.box(0,35.026,2.127,1.791,.093,.135,dressed)
+    mouldings(facet,640)(new T.Color('#786d59'),[-.87,35.02,2.143],[.87,35.02,2.143],[0,35.78,2.014])
+    for(const k of sides)facet.beam(0,35.78,2.035,k*.876,35.02,2.162,.119,dressed)
   }
   f.ball(0,46.42,0,.19,.25,.19,gilt)
   vane(f,{y:46.48,size:.77})
@@ -142,7 +175,7 @@ function crossing(f){
 
 // Picture Oxon POX0440534 (undated) shows the boarded gates and open
 // lattice. POX0064629 (c.1947) shows the same orders with gates open.
-// Gate survival in 1913 and depth of the inner threshold are uncertain.
+// Gate survival in 1905 and depth of the inner threshold are uncertain.
 function northPortal(entry){
   entry.part('gates',{kind:'entrance',x:0,y:1.775,width:2.48,height:3.55,spring:2.31})
   const path=archPath(0,2.31,1.24,1.24,false,16).reverse()
@@ -156,6 +189,8 @@ function northPortal(entry){
       entry.box(x,.62,(z-.62)/2,.21,3.36,z+.62,stone)
       entry.cyl(x,1.13,z+.039,.094,.105,2.06,dressed,10)
       entry.cyl(x,2.2,z+.039,.146,.094,.16,trim,8)
+      const bell=carving(entry,{x,y:2.097,z:z+.128,size:.156,colour:'#d7c9ad',range:75})
+      for(const a of [-1,0,1])blade(bell.child(a*.185,0,0,1.03,-a*.371),{curl:.427,lobes:2,veins:false})
       entry.box(x,2.298,z+.039,.26,.09,.29,trim)
       entry.box(x,.076,z+.039,.23,.19,.25,shade)
     }
@@ -212,7 +247,7 @@ export function parishChurch(){
     const transept=building(front,{id:'witney/st-mary/'+(k<0?'north':'south')+'-transept',
       source:k<0?'POX0170213, POX0116186 (1900), Geograph 7936554, Street View M7HZPfp-WqDv8aHVj_UCzg (April 2025)':'POX0440512, POX0440514',
       inferred:'Upper tracery and subsidiary light divisions estimated from oblique views.',
-      period:1913,width:8.51,depth:15.87,eaves:10.51,base:-1.635,wall:masonry})
+      period:1905,width:8.51,depth:15.87,eaves:10.51,base:-1.635,wall:masonry})
     arm.box(facingDepth*k/2,4.44,0,15.87-facingDepth,12.15,8.51-2*facingDepth,masonry)
     arm.block(0,0,15.87,8.51)
     pitch(arm,0,10.51,0,15.87,8.51,1.61,lead,stone,[])
@@ -228,7 +263,7 @@ export function parishChurch(){
       buttress(front,j*3.83,k<0?9.36:2.73)
       front.beam(j*4.37,11.14,.07,0,12.79,.07,.207,dressed)
       if(k<0){
-        niche(face(front,j*3.83,1.08),{width:.83,depth:.44,y:4.52,spring:6.27,figure:null})
+        tabernacle(face(front,j*3.83,1.08),.83,4.52,6.27)
         gargoyle(front,{x:j*3.48,y:10.7,z:.09,size:.41,length:.78})
       }
     }
@@ -257,6 +292,7 @@ export function parishChurch(){
     for(const x of [-6.99,6.99])gargoyle(outer,{x,y:10.99,size:.42,length:1.03})
     if(k<0)for(const x of [-7.27,-4.11,-.33,3.45,7.27])gargoyle(inner,{x,y:9.5,size:.28,length:.73})
     for(const side of [inner,outer]){
+      if(k<0)corbelTable(side)
       side.box(0,10.78,0,15.98,.63,.35,stone)
       for(const y of [9.42,11.12])side.box(0,y,.08,16.12,.18,.44,dressed)
     }
@@ -283,7 +319,7 @@ export function parishChurch(){
   // POX0440512 and POX0440509 from the Leys. Three-light chapel
   // below a single slope running down from the transept's west wall.
   const chapel=face(p,-6.78,20.52)
-  const chapelModel=building(chapel,{id:'witney/st-mary/south-chapel',period:1913,width:5.05,
+  const chapelModel=building(chapel,{id:'witney/st-mary/south-chapel',period:1905,width:5.05,
     depth:10.96,eaves:7.83,base:-1.67,wall:masonry,source:'POX0440512, POX0440509',inferred:'Slope and west bays estimated.'})
   chapel.box(.08,3.08,-5.56,4.89,9.5,10.8,masonry)
   chapel.block(0,-5.48,5.05,10.96)
@@ -299,7 +335,7 @@ export function parishChurch(){
   churchLight(chapelEnd,'south',0,2.84,2.51,3.97,3,1.31)
   chapel.box(0,2.63,.072,5.11,.18,.33,dressed)
   buttress(chapel,-2.14,5.95)
-  const north=range(p,'north-chapel',-6.38,-12.76,4.25,4.45,6.56,1.08)
+  const north=range(p,'north-chapel',-6.38,-12.76,4.25,4.45,6.56,1.409,lead,true)
   churchLight(north.north,'head',0,1.84,2.56,4.32,3,1.64,'flowing')
   mullions(north.west,'pair',0,3.65,1.77,2.72,2,{hood:true})
   const south=range(p,'chancel-chapel',7.21,6.14,5.91,3.79,6.69,.41)
@@ -315,7 +351,7 @@ export function parishChurch(){
     porch.obstacle(k*1.892,3.76,1.306,.63)
   }
   const plane=face(porch,0,4.068)
-  const model=building(plane,{id:'witney/st-mary/north-porch',period:1913,width:5.09,
+  const model=building(plane,{id:'witney/st-mary/north-porch',period:1905,width:5.09,
     source:'OS SP3509, POX0440534, POX0064629',
     inferred:'Arch mouldings and gate proportions estimated. Date of gate removal unknown.',
     depth:4.068,eaves:6.52,wall:masonry})
@@ -324,12 +360,13 @@ export function parishChurch(){
   northPortal(entry)
   pitch(face(porch,0,2.05,pi/2),0,6.52,0,4.49,5.39,1.82,tile,stone,[1])
   for(const k of sides){
-    entry.opening({id:'porch-light-'+k,kind:'pointed',x:k*1.21,y:5.61,width:.756,
-      height:1.44,lights:1,bars:0,rows:4,rise:.391})
+    traceryWindow(entry,{id:'porch-light-'+k,x:k*1.21,sill:4.89,width:.756,height:1.44,
+      rise:.395,jamb:.073,design:{cusps:3,rise:.358},stone:dressed,depth:.134,pitch:.191})
+    entry.box(k*1.21,4.844,.057,.983,.116,.223,dressed)
     entry.beam(k*2.71,6.5,.127,0,8.47,.127,.224,dressed)
     buttress(entry,k*2.22,4.29,.67)
   }
-  niche(face(entry,0,.44),{width:.961,depth:.44,y:4.55,spring:6.24,figure:null})
+  tabernacle(face(entry,0,.44),.961,4.55,6.24)
   finial(entry,{y:8.39,radius:.153,height:.68})
   const west=nave.west
   churchLight(west,'west',0,3.58,5.77,8.54,6,3.27,'west')

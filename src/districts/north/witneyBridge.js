@@ -1,21 +1,25 @@
 import * as T from 'three'
 import {setts} from '../../landscape/sett.js'
 import {material} from '../../architecture/materials.js'
-import {industrialFlue} from '../../architecture/industrial.js'
+import {building} from '../../architecture/building.js'
+import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
+import {wallInfill,gableFace} from '../../architecture/gable.js'
+import {hoodMould} from '../../architecture/hood.js'
+import {carving} from '../../architecture/ornament/relief.js'
+import {steamWorks,smithyIsland,gasWorks} from './witneyBridgeWorks.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {recordFlag} from '../../survey/streetProfile.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {angle,grid,world} from '../../survey/southRoads.js'
-import {run,face,arch,pi,trim,slate,brick,iron,door,shell,opening,stack,sash} from '../../architecture/range.js'
-import {path,parcel,gravel,clay} from '../../landscape/cover.js'
+import {run,face,gradedSill,pitch,pi,trim,slate,brick,iron} from '../../architecture/range.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {windrush} from '../../survey/windrush.js'
 import {bridgeMasonry} from './witneyBridgeMasonry.js'
 import {bridgeParapets} from './witneyBridgeParapets.js'
 import {bridgeHouse} from './witneyBridgeHouse.js'
 
-const stone='#bcaa8b',ash='#d1bb99',tile='#82776a',oak='#4d3a2d',sides=[-1,1]
+const stone='#bcaa8b',ash='#d1bb99',oak='#4d3a2d',sides=[-1,1]
 const a=-15236.6,b=-3689.8,t=-.956,c=Math.cos(t),s=Math.sin(t)
 const ends=sides.map(k=>heightAt(...world(a+15*k*c,b+15*k*s)))
 export {ends as witneyEnds}
@@ -32,7 +36,7 @@ export function gradeBridge(){
   })
 }
 // OS SP3510SE, BM 273.7 ft on the parapet. EA SP3510 DSM reads
-// about 82 m OD on the crown. Rise and profile estimated for c.1912.
+// about 82 m OD on the crown. Rise and profile estimated for c.1905.
 function level(x){
   return 18.10+(ends[Number(x>0)]-18.10)*Math.pow(Math.abs(x)/15,1.6)
 }
@@ -121,7 +125,7 @@ function bridge(){
 // Two further bays to their left complete the nine-bay elevation.
 // Keep the keyed heads, omit the conversion's new glazing and board.
 function shapedGable(f,x,rise,stepped){
-  const t=face(f,x,.09)
+  const t=face(f,x,.217)
   const base=7.58,r=stepped?2.29:2.31,shoulder=base+rise-r
   const w=stepped?3.8:2.39
   const profile=new T.Shape()
@@ -136,30 +140,49 @@ function shapedGable(f,x,rise,stepped){
       profile.lineTo(k*u,h)
       if(!i)continue
       const [v,y]=points[i-1]
-      t.beam(k*u,h,.14,k*v,y,.14,.154,trim)
+      t.beam(k*u,h,.035,k*v,y,.035,.154,trim)
     }
     if(k<0)profile.absarc(0,shoulder,r,pi,0,true)
     if(stepped){
-      t.cyl(2.81*k,shoulder-.17,.142,.292,.292,.16,ash,16,0,pi/2)
-      t.cyl(2.81*k,shoulder-.17,.237,.157,.157,.059,trim,12,0,pi/2)
+      // The shoulder curls back into the step below the arc.
+      const v=carving(t,{x:k*2.79,y:shoulder-.19,colour:ash})
+      const spiral=[]
+      for(let i=0;i<=17;i++){
+        const a=pi*i/7,r=.332-.016*i
+        spiral.push([k*r*Math.cos(a),r*Math.sin(a),.075])
+      }
+      v.tube(spiral,.064,{steps:5})
     }
   }
   profile.closePath()
-  const panel=new T.Mesh(new T.ExtrudeGeometry(profile,{depth:.37,bevelEnabled:false}),
-    new T.MeshLambertMaterial({color:stepped?stone:ash}))
-  panel.position.z=-.29
-  panel.castShadow=panel.receiveShadow=true
-  t.add(panel)
-  arch(t,0,shoulder,r,r,.14,.16,trim)
+  const width=1.74,height=1.76,y=shoulder+.38
+  const hole=new T.Path()
+  hole.moveTo(-width/2,y-height/2)
+  hole.lineTo(-width/2,y+height/2)
+  hole.lineTo(width/2,y+height/2)
+  hole.lineTo(width/2,y-height/2)
+  hole.closePath()
+  profile.holes.push(hole)
+  const {vertices,pose}=wallInfill(t,millStone)
+  const panel=new T.ExtrudeGeometry(profile,{depth:.37,bevelEnabled:false,curveSegments:10})
+  panel.translate(0,0,-.37).applyMatrix4(pose)
+  vertices.push(...panel.attributes.position.array)
+  hoodMould(t,{spring:shoulder,radius:r,rise:r,thickness:.188,colour:trim})
+  // The same contour sets the physical opening and the rebate.
+  t.cut=()=>-.12
+  const attic=f.elevation('dutch-'+x,t,{width:w*2,base,top:shoulder+r})
+  attic.opening({id:'attic',x:0,y,width,height,kind:'fixed',lights:3,rows:3,trim:frame})
+  t.box(0,y+height/2+.116,.042,width+.45,.229,.182,ash)
+  t.box(0,y+height/2+.162,.123,.243,.344,.149,trim)
   const top=shoulder+r
   t.box(0,top+.05,.056,.48,.18,.42,ash)
-  t.ball(0,top+.33,.056,.22,.24,.22,trim)
-  opening(face(t,0,.099),0,shoulder+.38,1.74,1.76,3,3,iron)
+  t.ball(0,top+.33,.056,.22,.24,.22,{ornament:trim})
 }
 
-const frame=material('paint',iron),millStone=material('rubble',stone)
+const frame=material('paint','#ded6c4'),millStone=material('ashlar','#ab9b83')
 function millLight(f,x,y,w,h){
-  f.opening({id:'loom-'+x+'-'+y,kind:'fixed',x,y,width:w,height:h,lights:4,rows:5,trim:frame})
+  f.opening({id:'loom-'+x+'-'+y,kind:'fixed',x,y,width:w,height:h,lights:3,rows:3,trim:frame})
+  f.box(x,y+h*.17,-.065,w-.092,.076,.094,frame)
   for(const k of sides)f.box(x+k*(w/2+.09),y,.061,.19,h+.18,.16,ash)
   f.box(x,y+h/2+.113,.052,w+.46,.222,.19,ash)
   f.box(x,y+h/2+.121,.11,.274,.37,.18,trim)
@@ -169,7 +192,7 @@ function millLight(f,x,y,w,h){
 // the 1899 works and the river. Keep the seven openings in three groups
 // between the house and loft, with the two narrower northern bays.
 function mill(g){
-  const common={period:1912,wall:millStone,source:'OS SP3510SE, NHLE 1211895, POX0069736, Witney Wool Trail p20',
+  const common={period:1905,wall:millStone,source:'OS SP3510SE, NHLE 1211895, POX0069736, POX0134009 (1905), Witney Wool Trail p20',
     inferred:'Party lines, roof heights and iron glazing. Earlier river wings, sheds and chimney estimated.'}
   const joint=[-15207.47,-3715.56]
   const {front:f,rear}=streetRange({...common,id:'witney/bridge-street-mill',
@@ -182,109 +205,67 @@ function mill(g){
     for(const u of k<0?[-2.56,0,2.56]:[-1.81,1.81]){
       const x=mid+u
       for(const y of [2.06,5.62]){
-        if(k<0&&u===0&&y<3)f.door({id:'works',x,width:1.51,height:2.73,paired:true,
+        if(k<0&&u===0&&y<3)f.door({id:'works',x,width:1.51,height:2.73,sill:gradedSill(f,x,1.51,.161),paired:true,
           fanlight:'square',fanHeight:.54,paint:oak})
         else millLight(f,x,y,1.82,2.26)
         rear.opening({id:'rear-'+x+'-'+y,kind:'fixed',x:-x,y,width:1.82,height:2.22,lights:4,rows:5,trim:frame})
       }
     }
-    for(const j of sides){
+    for(const j of k<1?[-1]:sides){
       const x=mid+j*(w/2-.21)
       f.cyl(x,3.61,.17,.063,.063,8.12,iron,8)
       for(const y of [.51,3.64,7.41])f.cyl(x,y,.17,.099,.099,.092,iron,8)
     }
   }
   f.box(0,3.82,.078,f.w,.125,.196,ash)
-  const {front:loft,rear:stores}=streetRange({...common,id:'witney/bridge-street-loft',
-    from:[-15201,-3723.4],to:joint,depth:12.8,eaves:7.88,roof:{rise:3.1,cover:slate}})
-  const bay=loft.w/4
-  shapedGable(loft,-bay,3.23,false)
+  // POX0134009 puts a broad arched entrance under the plain
+  // northern gable, then the round head and three sash boxes. The
+  // door is open for a delivery. The unseen rear bed is inferred.
+  const gateLine=run(-15201,-3723.4,...joint)
+  const bay=gateLine.w/4,depth=12.8,eaves=7.88
+  const office=face(gateLine,bay,0),gate=face(gateLine,-bay,0)
+  gate.w=office.w=2*bay
+  const spec={...common,depth,eaves,roof:{rise:3.1,cover:slate}}
+  const {front:loft,rear:stores}=streetRange({...spec,id:'witney/bridge-street-loft'},office)
+  shapedGable(loft,0,3.23,false)
   for(const y of [2.08,5.78]){
-    for(const k of [-1,0,1])loft.opening({id:'office-'+k+'-'+y,x:-bay+k*1.31,y,width:k?.87:1.27,height:2.09,
+    for(const k of [-1,0,1])loft.opening({id:'office-'+k+'-'+y,x:k*1.31,y,width:k?.87:1.27,height:2.09,
       lights:k?2:3,kind:'sash',rows:4})
-    loft.box(-bay,y+1.21,.1,4.12,.187,.39,trim)
-    loft.box(-bay,y+1.36,.123,4.34,.133,.51,ash)
-    millLight(loft,bay,y,2.61,2.28)
-    for(const k of sides)stores.opening({id:'store-'+k+'-'+y,kind:'fixed',x:bay*k,y,width:1.91,height:2.16,lights:4,rows:5,trim:frame})
+    loft.box(0,y+1.21,.1,4.12,.187,.39,trim)
+    loft.box(0,y+1.36,.123,4.34,.133,.51,ash)
+    stores.opening({id:'store-1-'+y,x:0,y,width:1.91,height:2.16,lights:4,rows:5,trim:frame,kind:'fixed'})
   }
-  loft.gable(bay,7.65,.05,.31,3.16,bay*2,stone,pi/2)
-  opening(face(loft,bay,.21),0,8.81,1.41,1.53,3,3,iron)
-  for(const k of sides)loft.beam(bay+k*bay,7.66,.21,bay,10.91,.21,.22,brick)
-  const end=face(loft,-loft.w/2,-6.4,-pi/2)
-  for(const x of [-4.3,0,4.3])opening(end,x,5.73,1.69,2.36,3,4,iron)
-  for(let i=0;i<21;i++)end.box(-5+i*.29,.1+i*.168,.81,.32,.15,1.51,iron)
-  end.beam(-5,1,1.55,1,4.44,1.55,.061,iron)
-  for(let i=0;i<=5;i++)end.box(-5+i*1.17,.55+i*.67,1.55,.052,1.01,.052,iron)
-  door(face(end,0,.02),3.92,1.87,2.83,oak)
-  const chimney=site(0,0,-15166.4,-3696,0)
-  chimney.box(0,2.4,0,4,6.7,4,stone)
-  chimney.cyl(0,17,0,1.09,1.94,25.6,stone,12)
-  for(const y of [5.56,28.62,29.8])chimney.cyl(0,y,0,y<6?2.4:1.34,y<6?2.45:1.39,.41,ash,12)
-  industrialFlue(chimney,30.065,.93,12,'#302c2a')
-  chimney.block(0,0,4,4)
-  for(const [x,z,X,Z,d,h] of [
-    [-15215,-3679,-15155,-3623,10.41,5.36],[-15206,-3690,-15142,-3630,10.74,6.27],
-    [-15176,-3717,-15111,-3653,12.18,5.98],[-15162,-3732,-15098,-3667,10.35,5.41]
-  ]){
-    const r=run(x,z,X,Z)
-    const back=shell(r,d,h,2.31,stone,x===-15215?tile:slate)
-    for(const side of [r,back])for(let i=0;i<16;i++){
-      const u=r.w*((i+.5)/16-.5)
-      if(i%8===0)door(side,u,2.47,3.06,oak)
-      else opening(side,u,h*.54,2.29,2.75,4,4,iron)
-    }
-    for(const k of sides)for(const u of [-2.23,2.23])opening(face(r,k*r.w/2,-d/2,k*pi/2),u,2.6,2,2.8,4,4,iron)
+  const model=building(gate,{...spec,width:gate.w,id:'witney/bridge-street-mill-gate'})
+  const [front,back]=jointedPassage(model,gate,{...spec,width:4.16,spring:3.53,rise:1.21,
+    ring:{band:.31,depth:.37,base:-.54,rows:9,scale:'medium',count:17}})
+  // The lintel of the small attic opening sits beneath the brick
+  // coping. Use a true cut through the projecting gable.
+  const screen=face(front,0,.181)
+  gableFace(screen,{width:gate.w,base:7.64,eaves,wall:millStone,rise:3.01})
+  const attic=front.elevation('plain-gable',screen,{width:gate.w,base:7.64,top:10.89})
+  attic.opening({id:'light',x:0,y:8.91,width:1.23,height:1.37,kind:'fixed',lights:3,rows:3,trim:frame})
+  for(const k of sides){
+    gate.beam(k*bay,7.95,.147,0,10.97,.147,.22,brick)
+    const leaf=face(gate,k*1.976,-1.47,-k*pi/2)
+    leaf.box(0,1.764,0,2.018,3.45,.136,oak)
+    leaf.obstacle(0,0,2.018,.136)
+    for(const y of [.59,2.96])leaf.box(0,y,.094,1.88,.113,.047,iron)
   }
+  back.opening({id:'store--1-5.78',x:0,y:6.42,width:1.91,height:1.79,kind:'fixed',lights:4,rows:4,trim:frame})
+  pitch(gate,0,eaves,-depth/2,gate.w,depth,3.1,slate,millStone,[-1])
+  steamWorks(gate,depth)
   // Three broadleaf marks across the bridge, immediately
   // upstream on the opposite side of the road. OS SP3510SE.
   for(const p of [[-15260,-3731,13.6],[-15248,-3719,15.4],[-15235,-3709,14.2]])
     broadleaf(g,...p,true)
-  parcel([[-15225,-3688],[-15191,-3731],[-15102,-3666],[-15147,-3628]],gravel)
 }
 
-// Smithy island and Witney Gas & Coke Co. works from the OS plan.
-// Two tank diameters from the plate; guide frames, retort fittings,
-// level of the telescoping bells and smithy doors conjectural.
-function trades(){
-  const smithy=run(-15404,-3194.2,-15402,-3165.8)
-  shell(smithy,7.82,4.01,2.33,stone,tile)
-  for(const x of [-11.3,-6.2,2.9,11.36])opening(smithy,x,1.81,1.64,1.49,3,2)
-  for(const x of [-1.66,7.32]){
-    door(smithy,x,3.08,3.21,oak)
-    for(const k of sides)smithy.box(x+k*.74,1.55,.24,.07,3.07,.08,iron)
-  }
-  stack(smithy,-8.6,6.61,-3.9,3,brick)
-  const end=face(smithy,smithy.w/2,-3.91,pi/2)
-  door(end,1.68,1.01,2.29,oak)
-  sash(end,-1.44,1.61,1.4,1.67)
-  parcel([[-15387,-3255],[-15277,-3251],[-15276,-3219],[-15364,-3223]],clay)
-  path([[-15395,-3276],[-15361,-3266],[-15329,-3252],[-15290,-3241]],3.2)
-  for(const [x,z,r,h] of [[-15330,-3240,6.93,6.8],[-15290,-3230,5.37,4.61]]){
-    const f=site(0,0,x,z)
-    f.block(0,0,r*1.86,r*1.86)
-    f.cyl(0,-.33,0,r+.39,r+.45,2.09,brick,28)
-    f.cyl(0,h/2,0,r,r,h,'#464946',32)
-    f.cyl(0,h+.33,0,r*.54,r,.66,'#595952',32)
-    for(const y of [.74,h*.53,h-.24])f.cyl(0,y,0,r+.12,r+.12,.16,iron,32)
-    for(let i=0;i<12;i++){
-      const q=i*pi/6,p=face(f,Math.sin(q)*(r+.23),Math.cos(q)*(r+.23),q)
-      p.box(0,5,0,.19,10,.19,iron)
-      for(const y of [5.3,9.65])p.beam(0,y,0,(r+.23)*.5,y,-(r+.23)*.134,.11,iron)
-      p.beam(0,.83,0,(r+.23)*.5,5.3,-(r+.23)*.134,.082,iron)
-    }
-  }
-  for(const [x,z,X,Z,d,h] of [[-15343,-3244,-15341,-3253,12,5.16],[-15391,-3236,-15363,-3239,4.78,3.1],[-15363,-3244,-15356,-3246,5,3.57]]){
-    const f=run(x,z,X,Z)
-    shell(f,d,h,2.26,brick,slate)
-    door(f,-f.w*.24,2.27,2.68,oak)
-    opening(f,f.w*.25,1.84,1.66,1.85,3,3,iron)
-  }
-}
 export function witneyBridge(g){
   bridge()
   bridgeHouse(level)
   mill(g)
-  trades()
+  smithyIsland()
+  gasWorks()
   for(let i=0;i<windrush.length;i++){
     const [x,z]=windrush[i]
     if(z< -3530||z> -1300||(z> -3200&&z< -3090)||(z> -2810&&z< -2640)||i%4===0)continue

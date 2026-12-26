@@ -27,12 +27,13 @@ function width(b){
   else if(b< -3210)front=-15429.15
   else if(b< -3207)front=-15429.3
   else if(b< -3180)front=-15429.97
-  else if(b< -3168)front=-15430.3+.046*(b+3180)
+  else if(b< -3164.5)front=-15429.55+.046*(b+3180)
   else if(b< -3164)front=-15429.09
   else if(b< -3155)front=-15429.5
   else if(b< -3147)front=-15427.89
   else if(b< -3136)front=-15427.89-.059*(b+3147)
-  else front=-15428.58+.054*(b+3136)
+  else if(b< -3131.5)front=-15428.58+.054*(b+3136)
+  else front=-15427.31+.052*(b+3131.5)
   return edge(b)-front
 }
 function interpolate(b,i){
@@ -63,7 +64,18 @@ function surface(b,d){
   const base=ground(a-d,b)+.055
   return base+Math.max(0,y-base)*Math.min(1,(b+3230)/4,(-3130-b)/4)
 }
+// Corn Street chapel forecourt, Christian Messenger 1904/242.
+// The three treads end at the closed door inside the iron fence.
+export const chapelSteps={from:[-15580.27,-3080.37],to:[-15572.04,-3080.32],rise:.134,tread:.36}
+const {from:[x,z],to:[X,Z],rise,tread}=chapelSteps
+const centreX=(x+X)/2,centreZ=(z+Z)/2,bearing=Math.atan2(Z-z,X-x)
+const c=Math.cos(bearing),s=Math.sin(bearing)
 export function marketDeck(a,b){
+  if(Math.abs(a-centreX)<1.1&&Math.abs(b-centreZ)<1.5){
+    const x=(a-centreX)*c+(b-centreZ)*s,d=(b-centreZ)*c-(a-centreX)*s
+    if(Math.abs(x)<=1.02&&d>=0&&d<4*tread)
+      return ground(centreX,centreZ)+rise*Math.min(3,4-Math.floor(d/tread))
+  }
   if(b< -3230||b> -3130)return null
   const d=edge(b)-a
   return d>=0&&d<=width(b)?surface(b,d):null

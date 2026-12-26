@@ -1,12 +1,16 @@
 import {path,parcel,gravel} from '../../landscape/cover.js'
-import {run,face,sides,stack,brick,oak,trim} from '../../architecture/range.js'
-import {projection,streetRange} from '../../architecture/stoneRange.js'
+import {run,face,sides,stack,brick,oak,trim,pitch,pi} from '../../architecture/range.js'
+import {projection,streetRange,gateTower} from '../../architecture/stoneRange.js'
 import {hip,hippedRange} from '../../architecture/hipped.js'
 import {building} from '../../architecture/building.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {material} from '../../architecture/materials.js'
 import {crossGable} from '../../architecture/gable.js'
-import {arcade} from '../../architecture/arcade.js'
+import {Color} from 'three'
+import {section,archPath} from '../../architecture/profiles.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {registerWindow} from '../../architecture/windows/registers.js'
+import {openingContour} from '../../architecture/masonry/deepOpening.js'
 import {hoodMould,keyedSurround} from '../../architecture/hood.js'
 import {pediment} from '../../architecture/classical/portico.js'
 import {runMoulding} from '../../architecture/geometry/moulding.js'
@@ -20,7 +24,7 @@ import {caseMould,eavesLine,ledge,mullions,quoins} from './witneyDressings.js'
 const wall=material('rubble','#beae90'),dress=material('ashlar','#d6c6aa')
 const stoneSlate='#817461',welsh='#565860',paint='#e5dfce',green='#445347'
 function plot(name,from,to,depth,eaves,rise,source,cover=stoneSlate){
-  return {id:'witney/church-green-'+name,period:1912,from,to,depth,eaves,wall,
+  return {id:'witney/church-green-'+name,period:1905,from,to,depth,eaves,wall,
     source:'OS SP3509S, '+source,inferred:'Rear lights, stack heights, colours and joinery estimated.',roof:{rise,cover}}
 }
 function sash(f,id,x,y,width=1.26,height=1.62,lights=3,rows=2){
@@ -72,18 +76,44 @@ function cottages(){
   for(const x of [-11.83,-4.08,4.08,11.83])stack(f,x,7.28,-3.14,2,brick)
 }
 
+// Geograph 6077900. The centre sash breaks up through its two
+// neighbours. Repeat this cut over the arcade, below a blind gable.
+function courtWindows(f,id,x,base,width){
+  const shoulder=({head,...cell})=>openingContour({...cell,head:head-.297,pointed:true,steps:5})
+  const cells=[{contour:shoulder},{},{contour:shoulder}]
+  registerWindow(f,{id,x,width,base,bar:.114,groups:[3],glass:'#455159',
+    colours:{pale:'#caba9a',bed:'#ac987b',deep:'#86765c'},
+    rows:[{head:base+2.051,pointed:true,rise:.211,device:'clear',cells,
+      grid:{columns:[],rows:[.478],gauge:.05}}],
+    profiles:{surround:false,sill:{width:width+.16,style:'plain',colour:dress.tint}}})
+  for(const k of sides)f.beam(x,base+2.184,.075,x+k*(width*.505),base+1.741,.075,.158,dress)
+}
+function courtsArcade(f,span){
+  const draw=mouldings(f,640),paint=new Color(dress.tint),rubble=new Color(wall.tint)
+  for(let i=0;i<3;i++){
+    const x=(i-1)*span
+    f.part('arch-'+i,{kind:'arch',x,y:1.478,width:span,height:2.956,spring:2.226,rise:.73,depth:.58})
+    const arch=archPath(x,2.226,span/2,.73,true,10)
+    section(arch,[[0,-.58],[0,-.045],[.081,.017],[.164,.017],[.191,-.025]],(...pts)=>draw(paint,...pts))
+    for(let j=1;j<arch.length;j++){
+      const [a,b]=arch[j-1],[u,v]=arch[j]
+      for(const z of [0,-.58])draw(rubble,[a,b,z],[u,v,z],[u,3.16,z],[a,3.16,z])
+    }
+  }
+}
+
 // Wilkinson's police station. The street arcade stands in front of the
 // recessed hall. Only its four piers close the walk under the upper floor.
 function policeStation(){
-  const source='NHLE 1053061, William Wilkinson 1860. Street View May 2022, north wing and drive.'
+  const source='NHLE 1053061, William Wilkinson 1860. Geograph 6077900, Street View May 2022. Carriage doors folded on the left side of the arcade.'
   const a=[-15417.96,-2782.16],b=[-15418.39,-2791.69],c=[-15419.08,-2806.83],d=[-15419.61,-2813.61]
   for(const [id,p,q,depth,k] of [['south',a,b,10.53,-1],['north',c,d,9.21,1]]){
     const {front:f,right,left}=hippedRange(plot('police-'+id,p,q,depth,6.42,3.49,source,welsh))
     apron(f,1.78)
     const x=k*.73
-    for(const y of [1.75,4.78])mullions(f,'triplet-'+y,x,y,3.16,1.94,3,{rise:.28})
-    if(k<0)f.door({id:'carriage',x:2.73,width:2.69,height:2.81,kind:'boarded',paired:true,paint:oak})
-    else mullions(f,'single',-2.17,1.78,1.08,1.84,1,{rise:.23})
+    courtWindows(f,'triplet-1.75',x,.716,3.16)
+    courtWindows(f,'triplet-4.78',0,3.862,3.056)
+    mullions(f,'single',k<0?2.873:-2.17,1.873,1.08,1.646,1,{rise:.23,plain:true})
     ledge(f,3.24)
     eavesLine(f,6.42,[k])
     const side=k>0?right:left
@@ -94,19 +124,31 @@ function policeStation(){
   const s=run(...b,...c),width=s.w,span=width/3
   apron(s,1.73)
   const spec=plot('police',b,c,8.85,6.31,2.56,source,welsh)
-  const inner=face(s,0,-2.2)
-  const {front:f,rear}=streetRange({...spec,depth:6.65,from:inner.survey(-width/2,0),
-    to:inner.survey(width/2,0)},{...inner,w:width})
+  const inner={...face(s,span/2,-2.2),w:2*span}
+  const {front:f,rear}=streetRange({...spec,depth:6.65,gableEnds:[],from:inner.survey(-span,0),
+    to:inner.survey(span,0)},inner,()=>pitch(s,0,6.31,-4.425,width,8.85,3.351,welsh,wall))
   for(const k of sides){
-    f.door({id:'door-'+k,x:k*span,width:1.45,height:2.29,kind:'boarded',paint:oak})
-    hoodMould(f,{x:k*span,radius:.88,spring:2.11,pointed:true,rise:.68,drop:2.02})
-    sash(rear,'rear-'+k,k*span,4.67)
+    f.door({id:'door-'+k,x:-span/2+k*.956,width:1.411,height:2.29,kind:'boarded',paint:oak})
+    hoodMould(f,{x:-span/2+k*.956,radius:.88,spring:2.11,pointed:true,rise:.68,drop:2.02})
+    sash(rear,'rear-'+k,k*2.921,4.67)
   }
-  mullions(f,'hall',0,1.68,2.68,1.89,3,{cross:true,rise:.25})
+  mullions(f,'hall',span/2,1.68,2.68,1.89,3,{cross:true,rise:.25})
+  const lane={...face(s,-span,-2.2),w:span}
+  const gallery={...spec,id:spec.id+'-passage',width:span,depth:6.65,from:lane.survey(-span/2,0),to:lane.survey(span/2,0)}
+  const [entry,back]=gateTower(building(lane,gallery),lane,{...gallery,radius:1.811,spring:2.227,rise:.654})
+  entry.part('carriage',{kind:'passage',x:0,y:1.429,width:3.42,height:2.858})
+  for(const k of sides){
+    const g=face(lane,k*1.754,-1.081,-k*pi/2)
+    for(let i=-4;i<=4;i++)g.box(i*.194,1.127,0,.187,2.29,.074,oak)
+    for(const y of [.391,1.963])g.box(0,y,.057,1.754,.135,.067,oak)
+    g.obstacle(0,0,1.758,.137)
+  }
+  sash(back,'loft',0,4.712,1.291,1.55,2)
+  path([s.survey(-span,3.139),s.survey(-span,-9.263),[-15435.11,-2795.71]],2.584)
   const model=building(s,{...spec,id:spec.id+'-arcade',width,depth:2.2,base:3.16})
   apron(f,2.3)
   const arch=model.elevation('street',s,{base:0,top:3.16})
-  arcade(arch,{id:'arch',count:3,span,spring:2.22,rise:.816,top:3.16,depth:.58,wall})
+  courtsArcade(arch,span)
   for(const x of [-width/2+.23,-span/2,span/2,width/2-.23]){
     s.box(x,.91,-.29,.549,2.82,.58,dress)
     s.box(x,2.18,-.29,.699,.196,.74,dress)
@@ -117,10 +159,12 @@ function policeStation(){
   s.footprint(0,-1.1,width,2.2)
   ledge(upper,3.17)
   for(const k of sides)upper.box(k*(width/2-.08),4.736,-1.17,.157,3.15,2.08,wall)
-  for(const k of sides)mullions(upper,'court-'+k,k*3.16,4.82,2.79,1.85,3,{rise:.28})
-  s.box(0,6.289,-1.13,width,.124,2.31,welsh)
-  const g=crossGable(upper,'centre',{x:0,width:4.84,eaves:6.31,rise:2.56,depth:5.29,wall,cover:welsh})
-  mullions(g,'apex',0,7.04,.89,1.17,1,{rise:.27})
+  for(const k of sides)courtWindows(upper,'court-'+k,k*2.361,3.928,2.966)
+  s.box(0,6.289,-1.13,width,.124,2.31,wall)
+  const g=crossGable(upper,'centre',{x:0,width:4.84,eaves:6.31,rise:2.715,depth:3.683,wall,cover:welsh})
+  g.part('apex',{kind:'panel',x:0,y:7.203,width:2.17,height:1.537})
+  for(const k of sides)g.beam(k*1.383,6.331,.091,0,8.209,.091,.129,dress)
+  g.box(0,6.336,.073,2.743,.138,.172,dress)
   eavesLine(upper,6.31,sides)
 }
 

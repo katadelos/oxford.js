@@ -1,4 +1,10 @@
-import {run,face,shell,pitch,opening,door,sash,stack,arch,wall,slate,trim,pi} from '../../architecture/range.js'
+import {pairedTerrace} from '../../architecture/terrace.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {plot,light,entry,stone,wood} from './witneyShops.js'
+import {mullions,eavesLine,caseMould,ledge} from './witneyDressings.js'
+import {gableRange} from './witneyExchange.js'
+import {run,face,pitch,stack,arch,wall,slate,trim,pi,sides} from '../../architecture/range.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {industrialFlue} from '../../architecture/industrial.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
@@ -14,41 +20,59 @@ const timber='#553a29',iron='#393635',green='#39584a',tile='#837464'
 
 function terrace(a,b,A,B,n,d,h,r,c,wing,depth){
   const f=run(-a,-b,-A,-B)
-  const rear=shell(f,d,h,r,c,slate),w=f.w/n
-  for(let j=0;j<n;j++){
-    const x=(j+.5)*w-f.w/2,k=j%2?-1:1
-    const entry=x+k*w*.27,bay=x-k*w*.174
-    door(f,entry,.952,2.37,j%3===0?green:timber)
-    sash(f,bay,1.61,1.37,1.68,2)
-    sash(f,bay,h-1.19,1.26,1.51,2)
-    if(w>5.1)sash(f,entry,h-1.19,.83,1.37,2)
-    for(const y of [2.56,h-.32])f.box(bay,y,.082,1.74,.147,.173,j%2?timber:ash)
-    f.box(x-w/2+.093,h/2,.171,.085,h,.074,iron)
-    sash(rear,-bay,h-1.23,1.09,1.37,2)
-    opening(rear,-bay,1.61,1.14,1.32,2,1)
-    if(j%2===0){
-      stack(f,x-w*.3,h+r-.36,-d/2,3,c)
-      if(j+1<n){
-        const t=face(f,x+w/2,-d-wing,pi)
-        const width=w*1.11,top=h-.47
-        t.box(0,top/2-.54,-wing/2,width,top+1.08,wing,c)
-        t.block(0,-wing/2,width,wing)
-        pitch(face(t,0,-wing/2,pi/2),0,top,0,wing+.13,width,r*.77,slate,c)
-        for(const s of [-1,1]){
-          door(t,s*width*.248,.91,2.14,timber)
-          opening(t,s*width*.248,top-1.08,1.07,1.16,2,1)
-        }
-      }
+  const id='crofts-'+Math.round(a)+'-'+Math.round(b)
+  const w=f.w/n,wall=material(c===red?'brick':'rubble',c)
+  const field=a===15738.96
+  const spec=plot(id,[-a,-b,-A,-B],d,h,r,wall,slate,'16TC-PHS pp.1,3–4,10–11')
+  spec.inferred='Terrace and back wing divisions from OS. Colours, back doors and shared stacks interpreted.'
+  const {front,rear,plots}=pairedTerrace(f,{...spec,base:-1.42,width:f.w,houses:n,
+    doorInset:field?.736:w*.232,windowFraction:field?.192:.174,firstHand:field?-1:1})
+  for(const {id:house,index:j,x,hand:k,door,window:u,party} of plots){
+    const pair=field&&(j===1||j===2),sash=c===red||w>5.72
+    entry(front,house+'-door',door,.932,2.047,pair?'#232729':c===dun?timber:green)
+    if(pair){
+      // Nos 16 and 18. The transom survives downstairs. The upper
+      // case and the glass pattern predate the photographs only by inference.
+      mullions(front,house+'-cross',u,1.618,1.39,1.691,2,{cross:true})
+      light(front,house+'-upper',u,h-1.106,1.642,1.265,3,2,'casement')
+      caseMould(front,u,h-1.738,1.642,h-.473)
+      front.box(door,2.731,.038,1.48,.193,.191,ash)
+    }else{
+      const type=sash?'sash':'casement',size=sash?1.386:1.518
+      light(front,house+'-front',u,1.602,size,1.626,sash?2:3,3,type)
+      light(front,house+'-upper',u,h-1.16,size-.065,1.389,sash?2:3,3,type)
+      if(w>5.1)light(front,house+'-stair',door,h-1.16,.837,1.303,2,3,type)
+      for(const y of [2.508,h-.379])front.box(u,y,.067,size+.336,.158,.191,c===dun?timber:ash)
     }
+    if(!field||pair){
+      light(rear,house+'-bed',-u,h-1.125,1.193,1.262,2,2,'casement')
+      light(rear,house+'-scullery',-u,1.554,1.247,1.431,2,3,'casement')
+    }
+    if(party!==null){
+      const top=h-.283,span=field?4.798:w*1.068
+      const t=face(f,party,-d-wing,pi)
+      t.w=span
+      const returns=gableRange(t,{id:id+'-return-'+j,depth:wing,eaves:top,rise:r*.774,wall,
+        source:spec.source,inferred:'Paired rear gables. Former door in side of No.16, matching door inferred opposite.'}).returns
+      for(const [i,side] of returns.entries()){
+        const sign=i?-1:1
+        entry(side,'kitchen',sign*wing*.246,.879,2.084,timber,null,'boarded')
+        if(wing>=3.46)light(side,'wash',-sign*wing*.186,1.51,1.076,1.26,2,2,'casement')
+        light(side,'chamber',-sign*wing*.127,top-1.047,1.07,1.211,2,2,'casement')
+      }
+      stack(f,party,top+r*.774-.21,-d-wing*.84,2,c)
+    }
+    if((field?j===1||j===3:j%2===0))stack(f,x-w*.39,h+r-.36,-d/2,3,c)
     if(depth){
       const z=depth-.18
-      f.box(bay,.15,z,w*.6,1.039,.26,c)
-      f.box(bay,.74,z,w*.6+.12,.17,.34,ash)
-      f.obstacle(bay,z,w*.6,.26)
-      path([f.point(entry,0),f.point(entry,depth)],1.12)
+      f.box(u,.15,z,w*.592,1.039,.26,c)
+      f.box(u,.74,z,w*.592+.12,.17,.34,ash)
+      f.obstacle(u,z,w*.592,.26)
+      path([f.survey(door,0),f.survey(door,depth)],1.12)
     }
   }
-  for(let x=.17-f.w/2;x<f.w/2;x+=.48)f.box(x,h-.29,.122,.084,.125,.39,timber)
+  eavesLine(front,h)
+  for(let x=.17-f.w/2;x<f.w/2;x+=.48)f.box(x,h-.182,.122,.084,.125,.39,timber)
 }
 
 function crofts(){
@@ -58,7 +82,7 @@ function crofts(){
   terrace(15729.71,2919.96,15729.13,2900.72,4,7.73,5.72,2.41,lime,4.06,1.82)
   terrace(15737.46,2858.47,15738.46,2897.44,8,7.12,5.59,2.52,lime,3.84,0)
   terrace(15738.61,2897.52,15738.9,2919.89,4,7.43,5.37,2.39,dun,3.51,0)
-  terrace(15738.96,2920.03,15739.27,2936.57,4,6.91,5.41,2.36,ash,2.77,0)
+  terrace(15738.96,2920.03,15739.27,2936.57,4,6.91,5.41,2.36,ash,4.71,0)
   terrace(15723.76,2837.86,15723.61,2805.83,6,8.08,5.71,2.59,lime,5.61,1.04)
   terrace(15723.55,2805.54,15723.47,2782.34,4,8.21,5.83,2.51,ash,4.17,1.29)
   terrace(15721.96,2758.62,15721.47,2719.71,8,8.12,5.69,2.37,lime,4.49,2.33)
@@ -73,20 +97,48 @@ function crofts(){
 
 function shed(x,z,X,Z,d,h,r,c=lime,material=slate){
   const f=run(-x,-z,-X,-Z)
-  const rear=shell(f,d,h,r,c,material)
-  const n=Math.max(1,Math.floor(f.w/4.14))
+  const tower=c===red,wall={role:tower?'brick':'rubble',tint:c}
+  const id=tower?'brewhouse':'south-'+Math.round(x)+'-'+Math.round(z)
+  const spec=plot(id,[-x,-z,-X,-Z],d,h,r,wall,material)
+  spec.inferred='SP3509. Taking-in bays and lintels interpreted. Brewery heights and machinery uncertain.'
+  const {front,rear,ends}=streetRange({...spec,gableEnds:tower?sides:undefined},f)
+  const n=Math.max(1,Math.floor(f.w/(tower?4.07:4.14))),step=f.w/n
   for(let i=0;i<n;i++){
-    const u=f.w*((i+.5)/n-.5)
-    if(i%5===0)door(f,u,2.36,2.82,timber)
-    else opening(f,u,1.67,1.51,1.54,3,2,iron)
-    for(let y=4.67;y<h-.67;y+=2.96){
-      for(const side of [f,rear]){
-        opening(side,u,y,1.46,1.64,3,3,iron)
-        arch(side,u,y+.86,.89,.24,.12,.17,red)
+    const u=(i+.5)*step-f.w/2
+    if(i%5===0){
+      entry(front,'dray-'+i,u,Math.min(2.45,step-.527),Math.min(h-.39,2.815),timber,null,'boarded')
+    }else{
+      light(front,'work-'+i,u,1.579,1.538,1.478,3,2,'fixed')
+      front.box(u,2.436,.066,1.879,.189,.193,timber)
+    }
+    for(let y=4.633;y<h-.781;y+=2.96){
+      const height=Math.min(1.659,2*(h-y-.223))
+      for(const side of [front,rear]){
+        if(!tower&&i%5===0&&y<5){
+          side.door({id:'loft-'+i,x:u,sill:y-height/2,width:1.52,height,paired:true,kind:'boarded',paint:green})
+          continue
+        }
+        light(side,'light-'+i+'-'+y,u,y,1.463,height,3,3,'fixed')
+        if(tower)arch(side,u,y+height/2+.068,.816,.213,.112,.136,ash)
+        else side.box(u,y+height/2+.077,.053,1.722,.147,.161,red)
       }
     }
+    if(tower&&i>0)front.box(u-step/2,h/2-.35,.077,.437,h+.7,.252,red)
   }
-  return f
+  if(tower){
+    ledge(front,h-.379,front.w,0,.134,true,ash)
+    for(const k of sides){
+      const end=ends[k]
+      for(const u of [-7,-3.5,0,3.5,7])for(const y of [1.81,4.67,7.63,10.57]){
+        if(k===1&&y<7.7)continue
+        light(end,'iron-'+u+'-'+y,u,y,1.54,1.72,3,3,'fixed')
+        arch(end,u,y+.91,.94,.27,.142,.163,ash)
+      }
+      end.cyl(0,13.99,.121,.87,.87,.23,iron,20,0,pi/2)
+      for(let i=-2;i<=2;i++)end.box(0,13.99+i*.246,.257,1.52-.096*i*i,.112,.175,timber)
+    }
+  }
+  return front
 }
 
 // Clinch & Co., Eagle Brewery. Brewery History Society, Clinch
@@ -98,11 +150,28 @@ function brewery(){
     [-15608,-2961]],gravel)
   path([[-15623,-3023],[-15579,-3029],[-15497,-3040],[-15468,-3042]],3.53)
   shed(15616.4,3011.63,15551.31,3019.81,5.47,5.7,2.21,dun)
-  shed(15538.98,3014.74,15479.61,3023.14,6.84,6.31,2.36,lime)
+  // SP3509N. The X joins the north stores to the brewing block.
+  // Keep the dray road open below the transfer floor, east to west.
+  shed(15538.98,3014.74,15517.47,3016.72,5.71,5.92,2.36,dun)
+  shed(15517.47,3016.72,15487.45,3019.11,6.09,6.31,2.36,lime)
+  const link=run(-15512.97,-3012.18,-15496.95,-3013.92)
+  link.footprint(0,-2.241,link.w,4.482)
+  link.box(0,5.061,-2.241,link.w,3.035,4.482,wood)
+  for(let z=-.38;z>-4.5;z-=.87)link.box(0,3.423,z,link.w,.289,.23,timber)
+  for(const k of sides){
+    const end=face(link,k*link.w/2,-2.241,k*pi/2)
+    for(const x of [-1.36,0,1.36]){
+      end.box(x,5.051,.066,1.062,1.69,.163,iron)
+      for(const u of [-.51,0,.51])end.box(x+u,5.051,.162,.064,1.698,.076,ash)
+      for(const y of [4.246,5.051,5.856])end.box(x,y,.162,1.115,.068,.076,ash)
+    }
+  }
+  pitch(face(link,0,-2.241,pi/2),0,6.577,0,4.52,link.w,1.146,slate,dun)
+  path([[-15547,-3009],[-15523,-3013.26],[-15513,-3014.43],[-15496,-3016.22],[-15481,-3016.73]],3.34)
   shed(15613.65,3004.36,15611.16,2971.81,5.62,5.36,2.48,dun,tile)
   shed(15604.91,3003.84,15601.12,2956.39,5.55,5.47,2.11,lime)
-  const brewhouse=shed(15536.97,2984.95,15511.61,2987.62,21.03,12.16,4.37,red)
-  const t=face(brewhouse,0,-10.51)
+  const brewhouse=shed(15536.97,2992.54,15511.61,2995.21,17.04,12.16,4.37,red)
+  const t=face(brewhouse,0,-8.52)
   t.box(0,16.64,0,18.13,1.47,2.52,dun)
   pitch(t,0,17.32,0,18.68,3.45,.98,slate,dun)
   for(const k of [-1,1]){
@@ -111,22 +180,21 @@ function brewery(){
       f.box(x,16.84,0,1.77,.83,.126,iron)
       for(const y of [16.64,16.92,17.17])f.box(x,y,.105,1.79,.089,.189,timber)
     }
-    const end=face(t,k*12.68,0,k*pi/2)
-    for(const x of [-7,-3.5,0,3.5,7])for(const y of [1.81,4.67,7.63,10.57]){
-      opening(end,x,y,1.54,1.72,3,3,iron)
-      arch(end,x,y+.91,.94,.27,.142,.163,ash)
-    }
-    end.cyl(0,13.99,.121,.87,.87,.23,iron,20,0,pi/2)
   }
-  brewhouse.sign('CLINCH & CO. LTD.',0,11.79,.159,10.19,.65,iron,trim)
-  const flue=run(-15502.6,-2996.2,-15499.2,-2996.6)
+  // The small square west of the tower is a more plausible flue
+  // position than the occupied eastern part of the OS footprint.
+  const flue=run(-15552.43,-2988.16,-15549.12,-2988.51)
   flue.box(0,1.64,0,3.25,5.46,3.25,red)
   flue.block(0,0,3.25,3.25)
   flue.cyl(0,15.2,0,.81,1.58,22.1,red,12)
   for(const y of [25.5,26.27])flue.cyl(0,y,0,1.01,1.01,.23,dun,12)
   industrialFlue(flue,26.455,.74,12,iron)
-  shed(15511.01,3008.44,15467.28,3012.07,6.13,7.62,2.58,lime)
-  shed(15494.81,2987.31,15487.53,2987.94,18.38,7.29,3.17,lime)
+  shed(15536.68,2983.79,15530.5,2984.56,8.55,5.42,2.381,dun)
+  shed(15511.59,2995.21,15496.59,2996.53,17.313,8.64,3.652,lime)
+  shed(15503.09,2993.21,15496.41,2993.71,2.78,4.51,1.89,lime)
+  shed(15487.22,3009.43,15466.02,3010.06,6.13,6.31,2.58,lime)
+  shed(15487.1,3003.62,15477.3,3004.51,5.196,4.93,2.18,dun)
+  shed(15494.81,2987.31,15487.53,2987.94,16.28,7.29,3.17,lime)
   wall(-15609,-2949,-15503,-2964,1.56,lime)
   wall(-15606,-2899,-15471,-2911,1.49,dun)
   shed(15603,2894,15591,2895,5.53,3.16,1.72)
@@ -171,7 +239,9 @@ function gardens(g){
     [15683,2724,3,15.94]])for(let j=0;j<count;j++)
     broadleaf(g,-x+j*spacing,-z-1.26*j,4.89+.71*Math.cos(x+j),true)
   for(const line of [
-    [[-15869,-2862],[-15765,-2920],[-15772,-2970],[-15773,-3014],[-15740,-3016]],
+    // SP3408. Leave the field track through both sides of plot 53.
+    [[-15869,-2862],[-15851.31,-2871.87]],
+    [[-15848.52,-2873.42],[-15765,-2920],[-15772,-2970],[-15773,-3014],[-15740,-3016]],
     [[-15767,-2910],[-15760,-2847],[-15740,-2856]],
     [[-15816,-2812],[-15765,-2844]],
     [[-15837,-3003],[-15774,-2970],[-15741,-2970]],
@@ -225,10 +295,13 @@ function smithy(){
 }
 
 export function witneySouth(g){
-  crofts()
-  brewery()
   gardens(g)
   smithy()
+}
+
+export function southBuildings(){
+  crofts()
+  brewery()
   shed(15753.31,2999.17,15743.14,2999.17,3.99,3.71,1.98)
   shed(15732.21,3003.86,15727.51,3003.86,7.25,3.08,1.78)
   shed(15665.71,2868.93,15672.31,2867.49,15.34,4.33,1.84)

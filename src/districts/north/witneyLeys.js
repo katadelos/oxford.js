@@ -1,3 +1,5 @@
+import {lamp} from '../central/pavement.js'
+import {retain} from '../../core/placement.js'
 import {ironwork} from '../../architecture/railings.js'
 import {run,sides} from '../../architecture/range.js'
 import {parcel,path} from '../../landscape/cover.js'
@@ -30,10 +32,18 @@ function avenue(g){
   }
 }
 
-function entrance(){
+function entrance(g){
   // Open both leaves against the sides of the walk. The wicket has
   // a low row of pales and a crossed upper panel in POX0170187.
-  const f=run(-15366.1,-2475.9,-15356.9,-2477.1)
+  const f=retain(run(-15366.1,-2475.9,-15356.9,-2477.1),'leys-gate')
+  // Packer's lamp is on the wicket side. The first two trees
+  // stand closer together than the rest of the avenue.
+  lamp(f.survey(-1.937,-2.62))
+  for(const k of sides){
+    broadleaf(g,...f.survey(k*3.213,-.587),15.827)
+    f.obstacle(k*3.213,-.587,.741,.741)
+  }
+  hedge([f.survey(3.615,-.43),f.survey(7.39,-.93),f.survey(18.1,-4.67)],1.152)
   const wood={ornament:'#b8a484'},iron={ornament:'#43443b'}
   for(const k of sides){
     const x=k*2.32,d=k<0?1.12:3.38,n=k<0?7:21
@@ -58,5 +68,5 @@ export function witneyLeys(g){
     [-15361,-2474],[-15263,-2528],[-15331,-2687],walk[0]],grass)
   hedge(west,1.03)
   avenue(g)
-  entrance()
+  entrance(g)
 }

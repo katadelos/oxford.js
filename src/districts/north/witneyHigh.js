@@ -1,24 +1,37 @@
+import {jointedArch} from '../../architecture/masonry/jointedStone.js'
+import {path} from '../../landscape/cover.js'
 import {crossGable} from '../../architecture/gable.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {hip} from '../../architecture/hipped.js'
 import {throughRange} from '../../architecture/passage.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {run,face,pitch,stack,trim,pi,sides} from '../../architecture/range.js'
+import {run,face,pitch,stack,trim,pi,sides,iron,gradedSill} from '../../architecture/range.js'
 
 const rubble=material('rubble','#c4b296'),stoneSlate='#827766',brick='#925a45',oak='#493325',green='#264739'
-const period='1905–1912'
+const period=1905
 const inferred='OS SP3509 street divisions, heights and rear openings approximate. Paint, stock and ground joinery conjectural.'
 
 function windowAt(f,id,x,y,width,height,lights=2,rows=3,kind='sash'){
   f.opening({id,kind,x,y,width,height,lights,rows})
 }
 
-function dormer(f,x,h,width=1.32){
-  const g=face(f,x,-.63)
-  g.box(0,h+.58,-.98,width,1.58,2,rubble)
-  pitch(face(g,0,-.98,pi/2),0,h+1.37,0,2.08,width,.57,stoneSlate,rubble)
-  windowAt(f.elevation('dormer-'+x,face(g,0,.023),{width,base:h-.21,top:h+1.37}), 'light',0,h+.62,width-.35,1.27,1,2)
+// Keep the sash cill above the stone slates. The cheek starts
+// behind the cut leaf and dies where its ridge meets the main roof.
+function dormer(f,x,h,width=1.32,slope=.66){
+  const g=face(f,x,-.54)
+  const foot=h+.54*slope,top=foot+1.39,d=1.96/slope
+  g.box(0,foot+.614,-d/2-.08,width,1.552,d-.16,rubble)
+  pitch(face(g,0,-d/2,pi/2),0,top,0,d,width,.57,stoneSlate,rubble)
+  const sash=f.elevation('dormer-'+x,g,{width,base:foot-.162,top,wall:rubble,skin:true})
+  windowAt(sash,'light',0,foot+.72,width-.31,1.14,2,2)
+  for(const k of sides)g.beam(k*(width/2+.031),top,.082,0,top+.61,.082,.096,trim)
+}
+
+function threshold(f,id,x,width,height,paint,options={}){
+  const sill=gradedSill(f,x,width,.111)
+  f.door({id,x,width,height,sill,paint,...options})
+  f.box(x,sill-.27,.12,width+.14,.527,.379,trim)
 }
 
 // Leicester p16445coll4/180080 p.613 lists the Royal Oak on High Street.
@@ -36,15 +49,37 @@ function royalOak(){
   for(const [i,{upper,flanks}] of ends.entries()){
     const k=i?-1:1
     upper.box(0,h-.09,.04,w,.18,.29,trim)
-    for(const j of sides)windowAt(upper,'sash-'+j,j*2.22,4.32,1.13,1.72)
+    for(const j of sides){
+      const x=j*2.22
+      if(i){
+        windowAt(upper,'sash-'+j,x,4.09,1.23,1.15,2,2,'casement')
+        upper.box(x,4.797,.041,1.57,.24,.184,oak)
+      }else{
+        windowAt(upper,'sash-'+j,x,4.32,1.13,1.72,3,4)
+        upper.box(x,5.273,.021,1.62,.186,.151,rubble)
+      }
+    }
     const lower=flanks[1]
-    lower.door({id:'entry',x:k*1.6,width:.99,height:2.29,paint:green,trim})
+    threshold(lower,'entry',k*1.6,.99,2.29,green,{trim})
     for(const j of sides)windowAt(lower,'bar-'+j,-k*.66+j*.79,1.57,1.31,1.69,3,4)
     if(k===1)for(const j of sides)dormer(upper,j*2.22,h)
     stack(s,k*(w/2-.52),h+r-.5,-d/2,2,brick)
   }
+  // The roof in POX0571972 clears the low yard window. Carry
+  // the dark timber through both reveals and keep the view open.
+  for(const z of [-.46,-1.84,-3.42,-4.94,-6.62,-8.21])
+    s.box(gate,head-.088,z,clear,.18,.154,oak)
+  for(const j of sides){
+    s.box(gate+j*(clear/2-.041),head-.132,-d/2,.102,.271,d,oak)
+    const leaf=face(s,gate+j*(clear/2-.063),-1.19,-j*pi/2)
+    leaf.box(0,1.37,0,1.42,2.51,.089,oak)
+    for(const y of [.46,2.22])leaf.box(0,y,.062,1.36,.069,.041,iron)
+    leaf.obstacle(0,0,1.42,.089)
+  }
   s.sign('ROYAL OAK',bar,2.99,.19,w-post-clear,.39,green,trim)
-  s.box(-.26,4.91,.63,.07,.07,1.36,oak)
+  s.box(-.26,4.91,.63,.07,.07,1.36,iron)
+  s.beam(-.26,5.34,.06,-.26,4.91,.84,.051,iron)
+  for(const z of [.77,1.27])s.box(-.26,4.829,z,.043,.183,.043,iron)
   const board=face(s,-.26,1.02,pi/2)
   board.box(0,4.18,0,.74,1.18,.095,green)
   for(const k of sides)board.sign('OAK',0,4.18,k*.057,.68,.23,green,trim,k===1?0:pi)
@@ -54,28 +89,60 @@ function royalOak(){
 // opening separate the two shop windows. POX0571975 shows the lower
 // rear wing and its different roof pitch. No tenant attribution.
 function pairedShops(){
-  const {front:f,rear}=streetRange({id:'witney-high/15',period,source:'POX0571974, POX0571975 (1974)',inferred,
-    from:[-15398.9,-3319],to:[-15394.79,-3331.98],depth:9.33,eaves:6.39,wall:rubble,roof:{rise:3.43,cover:stoneSlate}})
+  // The X on SP3509N falls under the narrow centre sash. Keep
+  // POX0571974's paired planks open against the cheeks for access.
+  const s=run(-15398.9,-3319,-15394.79,-3331.98)
+  const {ends:[street,back]}=throughRange(s,{id:'witney-high/15',period,
+    source:'OS SP3509N, POX0571974, POX0571975 (1974)',inferred,
+    depth:9.33,eaves:6.39,wall:rubble,roof:{rise:3.43,cover:stoneSlate}},
+    {id:'stores',x:0,width:1.88,height:2.91,lintel:rubble})
+  pitch(s,0,6.39,-4.665,s.w,9.33,3.43,stoneSlate,rubble)
+  const f=street.upper,rear=back.upper
   windowAt(f,'centre',0,4.92,1.12,1.87,1,2)
-  f.door({id:'stores',width:1.84,height:2.48,kind:'boarded',paired:true,paint:oak,trim})
+  jointedArch(face(f,0,.126),{width:1.88,spring:2.52,rise:.237,band:.212,depth:.32,
+    base:-.338,count:11,rows:8,scale:'medium'})
+  for(const z of [-.47,-2.18,-3.89,-5.6,-7.31,-8.97])s.box(0,2.793,z,1.88,.239,.147,oak)
+  path([s.point(0,1.43),s.point(0,-9.33),s.point(0,-23.4)],1.68)
   for(const k of sides){
+    const leaf=face(s,k*.894,-.983,-k*pi/2)
+    leaf.box(0,1.309,0,.936,2.39,.098,oak)
+    for(const y of [.39,2.26])leaf.box(0,y,.071,.85,.082,.051,iron)
+    leaf.obstacle(0,0,.936,.098)
     const x=k*4.41
-    f.shop({id:'case-'+k,x:k*3.94,width:5.42,entry:-k,style:'oak',tint:k<0?oak:green,return:'square'})
-    windowAt(f,'upper-'+k,x,4.92,2.32,1.87,3,2,'casement')
+    street.flanks[k].shop({id:'case-'+k,width:5.42,entry:-k,style:'oak',tint:k<0?oak:green,return:'square'})
+    // POX0571974. The upper window is one sash between two
+    // narrower sashes, each with its own meeting rail and box.
+    windowAt(f,'upper-'+k,x,4.92,1.09,1.87,2,2)
+    for(const j of sides){
+      windowAt(f,'side-'+k+'-'+j,x+j*.924,4.92,.433,1.87,1,2)
+      f.box(x+j*.626,4.92,.037,.157,1.92,.18,trim)
+    }
     f.box(x,5.95,.04,2.69,.15,.21,trim)
-    dormer(f,x,6.39,1.51)
+    f.box(x,3.911,.059,2.62,.127,.27,trim)
+    dormer(f,x,6.39,1.51,.735)
     stack(f,k*6.12,9.55,-4.67,3,brick)
     windowAt(rear,'upper-'+k,k*4.46,4.87,1.21,1.52)
   }
-  rear.door({id:'yard',x:1.33,width:1.06,height:2.14})
-  windowAt(rear,'stores',4.46,1.69,1.28,1.47)
+  threshold(back.flanks[-1],'yard',-1.56,1.06,2.14,oak)
+  windowAt(back.flanks[-1],'stores',.69,1.69,1.28,1.47)
+  dormer(rear,3.89,6.39,1.48,.735)
+  // Look east along the south court, as in POX0571975. The return
+  // on the left has a high two-light casement, then a lower sash.
+  // The Oak approach sees the opposite, plainer side.
   const wing=streetRange({id:'witney-high/15-wing',period,source:'POX0571975 (1974), OS SP3509',inferred,
-    from:[-15403.69,-3334.53],to:[-15413.69,-3337.69],depth:4.89,eaves:5.29,wall:rubble,roof:{rise:2.05,cover:stoneSlate}})
-  for(const k of sides){
-    windowAt(wing.front,'loft-'+k,k*2.71,4.08,1.05,1.38,2,3,'casement')
-    windowAt(wing.front,'lower-'+k,k*2.71,1.62,1.2,1.49,2,3,'casement')
+    from:[-15403.69,-3334.53],to:[-15413.69,-3337.69],depth:4.89,eaves:5.29,
+    wall:material('render','#d6c9b4'),roof:{rise:2.05,cover:stoneSlate},gableEnds:[1]})
+  const wall=wing.rear
+  for(const [i,x] of [-3.64,.34,3.71].entries()){
+    windowAt(wall,'service-'+i,x,1.61,i===1?1.31:.97,1.39,2,2,'casement')
+    windowAt(wall,'loft-'+i,x,i===2?3.96:4.47,i===2?1.35:1.19,i===2?1.61:1.22,2,3,i===2?'sash':'casement')
+    if(i===2)for(const j of sides)wall.box(x+j*.744,3.96,.078,.135,1.84,.25,trim)
   }
-  wing.front.door({id:'entry',width:.95,height:2.06})
+  wall.cyl(-2.45,2.49,.126,.053,.053,5.47,iron,8)
+  windowAt(wing.front,'loft-1',2.66,4.11,1.06,1.23,2,2,'casement')
+  windowAt(wing.front,'lower-1',2.71,1.62,1.2,1.49,2,3,'casement')
+  windowAt(wing.ends[1],'store',0,3.87,.96,1.16,2,2,'casement')
+  threshold(wing.front,'entry',0,.95,2.06,oak)
 }
 
 // POX0571973: the house abuts the Oak. NHLE 1213223 dates the
@@ -97,8 +164,11 @@ function house(){
       f.box(k*(f.w-w)/2,.21+.43*n,.02,w,.411,.09,trim)
     }
   }
-  f.door({id:'entry',width:1.14,height:2.36,paint:green})
-  rear.door({id:'yard-entry',width:1.05,height:2.19})
+  threshold(f,'entry',0,1.14,2.36,green)
+  threshold(rear,'yard-entry',0,1.05,2.19,oak)
+  f.box(0,2.605,.051,6.99,.178,.191,oak)
+  f.box(0,2.709,.091,7.04,.069,.279,trim)
+  dormer(f,1.48,5.83,1.27,.62)
   stack(f,f.w/2-.59,8.21,-4.45,2,brick)
 }
 
@@ -242,11 +312,11 @@ function gasLane(){
     f.box(x,5.81,.05,1.42,.13,.16,oak)
   }
   for(const x of [-4.63,-.93,3.66]){
-    const d=face(f,x,-.89)
-    d.box(0,6.88,-.88,1.44,1.35,1.76,rubble)
-    hip(face(d,0,-.88),1.49,1.82,7.54,.52,stoneSlate)
-    const attic=f.elevation('dormer-'+x,d,{base:6.2,top:7.55,width:1.44})
-    windowAt(attic,'light',0,6.93,1.13,1.05,2,2,'casement')
+    const d=face(f,x,-.83)
+    d.box(0,7.27,-1.13,1.44,1.43,1.94,rubble)
+    hip(face(d,0,-1.05,pi/2),2.09,1.52,7.99,.52,stoneSlate)
+    const attic=f.elevation('dormer-'+x,d,{base:6.55,top:7.99,width:1.44,skin:true,wall:rubble})
+    windowAt(attic,'light',0,7.34,1.13,1.05,2,2,'casement')
   }
   f.shop({id:'north',x:-2.83,width:6.24,entry:-1,tint:'#65423a',awning:'striped'})
   f.shop({id:'south',x:3.13,width:5.48,entry:-1,tint:oak,style:'oak'})

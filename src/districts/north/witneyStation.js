@@ -4,6 +4,7 @@ import {weatherboard,platformCanopy} from '../../architecture/station.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
+import {retain} from '../../core/placement.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
@@ -138,7 +139,21 @@ function bookingHall(f,y){
     const h=(7-j)*.175
     rear.box(0,y+h/2,.165+j*.33,2.5,h,.33,'#a59782')
   }
-  for(const k of sides)rear.obstacle(k*1.25,1.155,.07,2.31)
+  // Return both rails into the timber newels on the seven existing
+  // risers. The stair and its swept width coincide with stationDeck.
+  const rail=retain(rear,'forecourt-stair')
+  for(const k of sides){
+    const x=k*1.25
+    rear.obstacle(x,1.155,.07,2.31)
+    for(const j of [0,3,6]){
+      const z=.165+j*.33,top=y+(7-j)*.175+.94
+      rail.box(x,top-.57,z,.108,1.24,.108,brown)
+      rail.box(x,top+.061,z,.15,.081,.15,light)
+    }
+    for(const h of [.339,.869])rail.beam(x,y+1.225+h,.165,x,y+.175+h,2.145,.088,brown)
+    for(let j=0;j<7;j++)rail.box(x,y+(7-j)*.0875-.12,(j+.5)*.33,.135,(7-j)*.175+.226,.332,brick)
+  }
+  path([rear.survey(0,2.24),rear.survey(0,6.77)],2.598,gravel)
 }
 
 // July 1956 view west (Museum of Thin Objects, Along the Fairford

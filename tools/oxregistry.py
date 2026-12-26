@@ -341,6 +341,7 @@ GROUPS = [
     (r"^burford/", entries(NORTH, "burford burfordLanes burfordFarms")),
     (r"^minster-lovell/", entries(NORTH, "minsterLovell minsterFarm minsterChurch minsterHall charterville")),
     (r"^ducklington/", entries(NORTH, "ducklington duckWest")),
+    (r"^witney-market/", entries(NORTH, "witneyMarket")),
     (r"^witney-high/", [*entries(NORTH, "witneyHigh"), (NORTH+"/witneyLowerWest", "lowerWest")]),
     (r"^witney-lower-east/", [(NORTH+"/witneyLowerEast", "lowerEast")]),
     (r"^witney-corner/", entries(NORTH, "witneyCorner")),

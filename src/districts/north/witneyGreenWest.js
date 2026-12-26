@@ -1,8 +1,12 @@
+import {westYards} from './witneyGreenYards.js'
 import {Color} from 'three'
+import {grammarSchool} from './witneyGreenGrammar.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {runMoulding} from '../../architecture/geometry/moulding.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
-import {parapet} from '../../architecture/gothic/stonework.js'
+import {projection,cantedPlan} from '../../architecture/masonry/facetedBay.js'
+import {revolve} from '../../architecture/geometry/surfaces.js'
+import {cherub} from '../../architecture/baroque/figures.js'
 import {column} from '../../architecture/classical/orders.js'
 import {pediment} from '../../architecture/classical/portico.js'
 import {stoneBalustrade} from '../../architecture/balustrade.js'
@@ -65,11 +69,13 @@ function clinchGable(front){
 // Ridge and bay spacing follow EA after allowing for the local OS offset.
 // Centre gable outline simplified; slate colour and rear lights inferred.
 export function churchGreenWest(){
+  westYards()
+  grammarSchool()
   bullInn()
   georgianHouses()
   doubleGable()
   gabledHouses()
-  const {front,rear,ends}=streetRange({id:'witney/church-green-26',period:1912,
+  const {front,rear,ends}=streetRange({id:'witney/church-green-26',period:1905,
     source:'OS SP3509S, EA SP35NE, NHLE 1212251, POX0116171 (1912)',
     inferred:'Centre gable profile simplified. Roof colour, side and garden windows estimated.',
     from:[-15422.04,-2867.04],to:[-15422.18,-2886.72],wall,depth:11.48,eaves:9.26,
@@ -89,6 +95,8 @@ export function churchGreenWest(){
     pilaster(front,k*2.88,.12,3.31)
     for(const y of [.57,1.23,1.89,2.55])front.box(k*2.88,y,.15,.45,.18,.29,trim)
     column(front,{x:k*1.21,z:.414,y:.1,height:2.964,radius:.183,order:'doric',colour:dress.tint})
+    front.box(k*1.21,-.151,.414,.604,.502,.604,dress)
+    front.obstacle(k*1.21,.414,.604,.604)
     ledge(front,6.446,3.99,x,1.476)
     for(const y of [4.99,7.92]){
       plate(front,'middle-'+k+'-'+y,k*.69,y,1.14,y<6?2.09:1.72)
@@ -118,7 +126,7 @@ export function churchGreenWest(){
 // party lines to the gap beside 22 and the lane north of No. 2, not
 // to the catalogue points inside the houses. Ends run south to north.
 function range(number,from,to,depth,eaves,rise,source,inferred,stone=wall){
-  const result=streetRange({id:'witney/church-green-'+number,period:1912,from,to,wall:stone,
+  const result=streetRange({id:'witney/church-green-'+number,period:1905,from,to,wall:stone,
     source:'OS SP3509S, EA SP35NE, '+source,inferred:inferred+' Rear openings estimated.',
     depth,eaves,roof:{rise,cover}})
   const {rear}=result
@@ -193,7 +201,8 @@ function georgianHouses(){
     stack(hall,k*7.91,9.46,-4.61,2,dress)
     stack(rectory,k*6.21,8.26,-3.56,2,brick)
     column(rectory,{x:k*.94,z:.98,y:.069,height:2.371,radius:.161,order:'tuscan',colour:trim})
-    rectory.obstacle(k*.94,.98,.38,.38)
+    rectory.box(k*.94,-.15,.98,.546,.438,.546,dress)
+    rectory.obstacle(k*.94,.98,.546,.546)
     dormer(rectory,k*3.59,5.56,2)
   }
   hall.box(0,7.48,-.08,hall.w,.94,.46,wall)
@@ -222,6 +231,67 @@ function gable(f,x,width,eaves,rise,depth,lights=1){
 
 function gothic(f,x,y,w,n){
   mullions(f,'light-'+x+'-'+y,x,y,w,1.86,n,{cross:true,rise:.189,hood:n>1})
+}
+
+// Street View k7jgNTkCcYrnVWfgNzDgKw, Apr 2025. Three star piercings
+// on the front and one on each splay, with pairs of smaller drillings.
+// The two-light face and single returns share one folded cornice.
+function orielHouseBay(f){
+  const x=-2.1,width=3.47,frontWidth=2.17,depth=1.16
+  f.part('canted',{x,y:1.56,width,height:3.894,projection:depth,kind:'bay'})
+  const bay=projection(face(f,x,0),cantedPlan({width,frontWidth,projection:depth}))
+  const {leaves}=bay.storey(f,{id:'canted-front',base:-.78,top:2.921,wall:dress,
+    faces:[{id:'canted-left'},{id:'canted-front'},{id:'canted-right'}]})
+  f.obstacle(x,depth/2,width,depth)
+  const stone=new Color(dress.tint),bed=new Color('#aa9576')
+  bay.band(2.87,stone,[[-.14,0],[.046,0],[.106,.074],[.106,.132],[-.14,.132]])
+  bay.band(3.42,bed,[[-.14,-.02],[.094,-.02],[.094,.058],[-.14,.126]])
+  bay.deck(2.921,dress)
+  f.box(x,3.2,.015,3.437,.416,.025,'#655442')
+  for(const [i,p] of leaves.entries()){
+    const n=i===1?3:1,span=(p.w-.141)/n
+    mullions(p,'lights',0,1.677,p.w-.296,2.213,n===3?2:1,{cross:true,rise:.225})
+    const t=stoneTrace(mouldings(p,380)),r=p.w/2
+    const outline=[[-r,2.993],[r,2.993],[r,3.412],[-r,3.412]],holes=[]
+    for(let j=0;j<=n;j++){
+      const a=span*(j-n/2)
+      for(const h of [3.104,3.307])
+        holes.push(Array.from({length:10},(_,k)=>[a+.048*Math.sin(k*pi/5),h+.048*Math.cos(k*pi/5)]))
+      if(j===n)break
+      holes.push(Array.from({length:16},(_,k)=>{
+        const d=k%2?.115:.168
+        return [a+span/2+d*Math.sin(k*pi/8),3.201+d*Math.cos(k*pi/8)]
+      }))
+    }
+    for(const z of [.043,-.084])t.plane(stone,z,outline,holes)
+    for(const h of holes)t.bevel(bed,h,.043,h,-.084)
+  }
+}
+
+// NHLE 1053058 identifies the carved angel. Its face is worn even
+// in the close view. Fit the winged head under the necking, above
+// the carriage arch, leaving the silhouette of the older opening.
+function angelOriel(f){
+  f.part('oriel',{x:0,y:4.94,width:1.72,height:2.56,projection:.86,kind:'bay'})
+  f.part('angel',{x:0,y:3.55,width:.64,height:.59,kind:'carving'})
+  const stone=new Color('#c2ad8d'),weathered=new Color('#a59174')
+  const arc={angle:pi,start:-pi/2,steps:24,caps:true}
+  revolve(f,stone,[[3.254,.219],[3.831,.394],[3.881,.441],[3.955,.691],[4.039,.851],
+    [4.132,.89],[4.192,.848],[4.318,.726]],{...arc,creases:[1,2,5]})
+  revolve(f,weathered,[[6.017,.722],[6.124,.767],[6.189,.87],[6.278,.884],[6.389,.727]],arc)
+  // Three narrow lights between radiating stone jambs. Bed the glass
+  // inside the curved sill. The arrises return to the wall at both ends.
+  for(const k of [-1,0,1]){
+    const a=k*pi/3,side=face(f,0,0,a)
+    const p=f.elevation('oriel-'+(k<0?'left':k?'right':'front'),face(side,0,.653),
+      {width:.754,base:4.297,top:6.037,skin:true,wall:dress})
+    p.opening({id:'light',x:0,y:5.171,width:.514,height:1.626,lights:1,rows:3,kind:'casement',
+      trim:paint,sill:false})
+    const j=face(f,0,0,a+pi/6)
+    j.box(0,5.168,.701,.119,1.766,.183,dress)
+  }
+  f.box(-.701,5.168,0,.183,1.766,.119,dress)
+  cherub(f,{x:0,y:3.698,z:.409,size:.546,colour:weathered,range:90})
 }
 
 // POX0572104/03/02/01 (1974), BLB 103586 and NHLE 1053058.
@@ -281,12 +351,7 @@ function gabledHouses(){
     gable(oriel,x,4.15,6.4,3.57,4.96)
     gothic(oriel,x,4.86,2.61,3)
   }
-  oriel.bay({id:'canted',x:-2.1,width:3.47,frontWidth:2.17,projection:1.16,joinery:'square',
-    lights:3,returnLights:1,bars:1,surround:dress,base:-.78,top:2.97,y:1.64,height:1.97})
-  oriel.block(-2.1,.58,3.47,1.16)
-  // Quatrefoils above the bay, Apr 2025 Street View and POX0572101.
-  parapet(face(oriel,-2.1,1.22),{width:2.22,y:2.965,height:.479,count:5})
-  for(const k of sides)parapet(face(oriel,-2.1+k*1.431,.61,k*1.055),{width:1.38,y:2.965,height:.479,count:3})
+  orielHouseBay(oriel)
   gothic(oriel,3.32,1.69,1.16,2)
   oriel.door({id:'entry',x:1.27,width:1.39,height:2.39,fanlight:'square',fanHeight:.46})
   hoodMould(oriel,{x:1.27,spring:2.58,radius:.88,rise:.86,pointed:true,drop:2.58})
@@ -294,16 +359,12 @@ function gabledHouses(){
 
   const s=run(-15422.57,-2968.13,-15422.57,-2972.22)
   const site={id:'witney/church-green-10-passage',width:s.w,depth:9.92,eaves:6.4,wall:dress,
-    period:1912,source:'NHLE 1053058, OS SP3509S, POX0572101',
-    inferred:'Faceted approximation of the rounded oriel. Carved angel omitted. Passage width estimated.'}
-  const [gate]=gateTower(building(s,site),s,{...site,radius:1.42,spring:2.59,rise:.56})
+    period:1905,source:'NHLE 1053058, OS SP3509S, POX0572101, Street View k7jgNTkCcYrnVWfgNzDgKw Apr 2025',
+    inferred:'Angel features, oriel sash division and passage width estimated.'}
+  const [gate,court]=gateTower(building(s,site),s,{...site,radius:1.42,spring:2.59,rise:.56})
   pitch(s,0,6.4,-4.96,s.w,9.92,3.57,cover,dress)
-  gate.bay({id:'oriel',width:2.47,frontWidth:1.01,projection:1.08,joinery:'square',lights:2,
-    returnLights:2,y:4.98,height:1.72,base:3.72,top:6.16,surround:dress})
-  gate.cyl(0,3.493,.32,.878,.236,.48,trim,10)
-  hoodMould(gate,{radius:1.48,spring:2.59,rise:.642,drop:2.49,colour:dress})
-  ledge(gate,3.695,1.17,0,1.069)
-  ledge(gate,6.053,1.16,0,1.068)
+  angelOriel(gate)
+  mullions(court,'landing',0,4.774,1.458,1.706,2,{hood:true})
   path([[-15420,-2970.17],[-15434,-2970.17]],2.35)
 
   // POX0018578, looking north. Paired projecting ground windows,
@@ -336,7 +397,7 @@ function gabledHouses(){
 // The former Bull has the exposed return at the north side of the lane.
 // NHLE 1213490 identifies the C19 case and attic casements at No. 46.
 function bullInn(){
-  const {front,rear,ends}=streetRange({id:'witney/market-square-46',period:1912,
+  const {front,rear,ends}=streetRange({id:'witney/market-square-46',period:1905,
     source:'OS SP3509N, EA SP35NE, NHLE 1213490, BLB 102781',
     inferred:'Door leaf, return light and rear elevation. Trading sign unconfirmed.',
     from:[-15425.92,-3022.86],to:[-15425.97,-3037.77],depth:9.11,wall,

@@ -1,3 +1,4 @@
+import {eastYards} from './witneyGreenYards.js'
 import {path} from '../../landscape/cover.js'
 import {caseMould,eavesLine,ledge,mullions,quoins} from './witneyDressings.js'
 import {pediment} from '../../architecture/classical/portico.js'
@@ -17,7 +18,7 @@ const buff=material('rubble','#c2b397'),ashlar=material('ashlar','#d4c4a5')
 const stucco=material('render','#e0d8c6'),pale=material('paint','#eae5d8')
 const slates=material('slate','#776d5e'),green='#35463b'
 function plot(id,from,to,depth,eaves,rise,wall,source){
-  return {id:'witney-east/'+id,period:1912,from,to,depth,eaves,wall,source,roof:{rise,cover:slates}}
+  return {id:'witney-east/'+id,period:1905,from,to,depth,eaves,wall,source,roof:{rise,cover:slates}}
 }
 function sash(f,id,x,y,w=1.31,h=1.71,lights=3,rows=4){
   f.opening({id,kind:'sash',x,y,width:w,height:h,lights,rows,bars:0,trim:pale,sill:ashlar})
@@ -152,7 +153,11 @@ function fleece(){
   overlight(f,0,'#332521')
   path([f.survey(0,0),f.survey(0,3.81)],1.78)
   caseMould(f,0,.13,1.16,2.642)
-  for(const k of sides)column(f,{x:k*.91,z:.813,y:.09,height:2.77,order:'tuscan',radius:.112,colour:pale.tint})
+  for(const k of sides){
+    f.box(k*.91,-.116,.813,.369,.412,.369,pale)
+    f.obstacle(k*.91,.813,.369,.369)
+    column(f,{x:k*.91,z:.813,y:.09,height:2.77,order:'tuscan',radius:.112,colour:pale.tint})
+  }
   ledge(f,2.824,10.63,0,1.061,true,pale.tint)
   eavesLine(f,6.67,[])
   for(const x of [-3.57,0,3.57]){
@@ -240,6 +245,7 @@ function marketEnd(){
 }
 
 export function witneyGreenEast(){
+  eastYards()
   marketEnd()
   numberOne()
   hermitage()

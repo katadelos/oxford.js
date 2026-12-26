@@ -1,7 +1,18 @@
+import {chapelSteps} from './witneyHill.js'
+import {Color} from 'three'
+import {building} from '../../architecture/building.js'
+import {stoneTrace,insetContour} from '../../architecture/stoneTrace.js'
+import {glassFaces,openingContour} from '../../architecture/masonry/deepOpening.js'
+import {roundel} from '../../architecture/gothic/tracery.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {retain} from '../../core/placement.js'
+import {gableRange} from './witneyExchange.js'
+import {entry,light as cut,dormer} from './witneyShops.js'
+import {caseMould,eavesLine} from './witneyDressings.js'
 import {witneyCorner} from './witneyCorner.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
-import {run,wall,face,shell,pitch,passage,door,sash,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
+import {run,wall,face,pitch,passage,door,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
@@ -14,28 +25,26 @@ import {hedge} from './duckWest.js'
 const stone='#bead91',cream='#e5ddc8',buff='#cab899',wash='#d9ccb3',brick='#8b5542'
 const oak='#593b2e',green='#31463e',red='#73382d',tile='#837462',iron='#31302c'
 
-function light(f,x,y,w){
-  opening(f,x,y,w,1.42,2,1,trim)
-  f.box(x,y+.83,.08,w+.32,.162,.18,oak)
+function corn(s,d,h,r,c,cover){
+  const [a,b]=s.survey(-s.w/2,0)
+  const wall=material(c===brick?'brick':c===wash||c===cream?'render':'rubble',c)
+  return {id:'witney-corn/'+Math.round(-a*10)+'-'+Math.round(-b*10),period:1905,
+    source:'OS 25-inch SP3509N and SP3409, EA metre DSM/DTM',
+    inferred:'Shop joinery, rear lights and uses, location of roof lights inferred.',
+    width:s.w,depth:d,eaves:h,wall,roof:{rise:r,cover}}
 }
 
-function display(f,x,w,c){
-  const p=face(f,x,.24)
-  p.box(0,.14,-.132,w,.94,.31,c)
-  opening(p,0,1.62,w-.23,2.01,Math.max(2,Math.round(w/.82)),1,c)
+function display(f,id,x,w,c){
+  cut(f,id,x,1.62,w-.279,2.01,Math.max(2,Math.round(w/.781)),2,'fixed')
+  const p=face(f,x,.182)
+  p.box(0,.117,-.107,w,.95,.263,c)
   for(const k of sides){
     p.box(k*(w/2-.085),1.41,0,.16,3,.24,c)
     p.box(k*(w/2-.085),2.69,0,.27,.21,.32,trim)
   }
   p.box(0,2.98,-.04,w+.15,.42,.46,c)
   p.box(0,3.23,-.04,w+.26,.115,.62,trim)
-}
-
-function dormer(f,x,h,c){
-  const d=face(f,x,-.63)
-  d.box(0,h+.57,-.91,1.57,1.45,1.86,c)
-  opening(d,0,h+.56,1.21,1.08,2,1,trim)
-  pitch(face(d,0,-.91,pi/2),0,h+1.27,0,2.25,1.76,.61,tile,c)
+  p.box(0,.594,-.017,w,.13,.418,trim)
 }
 
 // Bay keys read left to right from the road. 'a' is a through arch,
@@ -44,39 +53,52 @@ function row(a,b,A,B,plots){
   const z=x=>b+(x-a)*(B-b)/(A-a)
   let u=a
   for(const [v,d,h,r,bays,c=stone,attic=[],roof=tile,paint=green,name] of plots){
-    const f=run(-u,z(u),-v,z(v))
+    const s=run(-u,z(u),-v,z(v)),spec=corn(s,d,h,r,c,roof)
     u=v
-    const w=f.w/bays.length
+    const w=s.w/bays.length
     if(bays==='a'){
-      passage(f,d,h,Math.min(1.49,f.w*.397),2.49,.56,c)
-      pitch(f,0,h,-d/2,f.w,d,r,roof,c)
-      sash(f,0,h-1.26,1.26,1.39,2)
+      const radius=Math.min(1.49,w*.397),vault=building(s,spec)
+      vault.part('carriage',{kind:'passage',width:2*radius,x:0,y:1.525,height:3.05})
+      passage(s,d,3.16,radius,2.49,.56,c)
+      pitch(s,0,h,-d/2,w,d,r,roof,c)
+      s.box(0,(h+3.16)/2,-d/2,w,h-3.16,d-.32,spec.wall)
+      for(const k of sides){
+        const t=vault.elevation(k<0?'front':'rear',k<0?s:face(s,0,-d,pi),{base:3.16,skin:true})
+        cut(t,'room',0,h-1.157,1.26,1.348)
+      }
+      path([s.survey(0,1.8),s.survey(0,-d-1)],2*radius-.327)
       continue
     }
-    const rear=shell(f,d,h,r,c,roof)
+    const {front:f,rear}=streetRange(spec,s)
     for(let i=0;i<bays.length;i++){
       const x=(i+.5)*w-f.w/2,key=bays[i],width=Math.min(w*.58,1.29)
       if(key==='d'||key==='p'){
-        door(f,x,1.02,2.33,paint)
+        entry(f,'entry-'+i,x,1.02,2.09,paint,h>4.72?'square':null)
         if(key==='p')pediment(f,x,2.68,1.98,.47)
-      }else if(key==='w')display(f,x,w-.21,paint)
+      }else if(key==='w')display(f,'display-'+i,x,w-.21,paint)
       else if(key==='g'){
-        f.box(x,1.19,.036,w-.12,3.09,.11,oak)
-        for(let j=1;j<13;j++)f.box(x+(j/13-.5)*(w-.12),1.38,.108,.022,2.68,.043,iron)
+        entry(f,'gates-'+i,x,w-.249,2.62,oak,null,'boarded')
         f.box(x,2.83,.063,w,.19,.31,oak)
-      }else if(key==='c')light(f,x,1.49,width)
-      else if(key==='t')opening(f,x,1.57,Math.min(2.28,w-.39),1.79,3,3,name?paint:trim)
-      else sash(f,x,1.58,width,1.73,3)
-      if(h>7.6)sash(f,x,4.05,width,1.52,2)
-      if(key==='c'||name==='CHEQUERS')light(f,x,h-1.1,width)
-      else if(key==='p'&&bays==='sps')f.box(x,h-1.25,.064,1.19,1.56,.14,buff)
+      }else if(key==='c'){
+        cut(f,'casement-'+i,x,1.457,width,1.322,2,2,'casement')
+        f.box(x,2.205,.056,width+.332,.162,.181,oak)
+      }else if(key==='t')cut(f,'triple-'+i,x,1.57,Math.min(2.28,w-.39),1.79,3,3,'fixed')
+      else cut(f,'sash-'+i,x,1.58,width,1.73,3)
+      if(h>7.6)cut(f,'upper-'+i,x,4.05,width,1.52)
+      if(key==='c'||name==='CHEQUERS'){
+        cut(f,'attic-'+i,x,h-.968,width,1.25,2,2,'casement')
+        f.box(x,h-.252,.059,width+.321,.153,.181,oak)
+      }else if(key==='p'&&bays==='sps')f.box(x,h-1.25,.064,1.19,1.56,.14,buff)
       else if(bays==='tptt'){
-        opening(f,x,h-1.33,1.41,1.31,2,3,oak)
-        arch(f,x,h-.67,.75,.37)
-      }else sash(f,x,h-1.19,width,1.47,2)
-      opening(rear,x,h-1.21,width,1.18,2,1)
-      if(i===0)door(rear,x,.91,2.11,oak)
-      else opening(rear,x,1.51,width,1.29,2,1)
+        cut(f,'chamber-'+i,x,h-1.33,1.41,1.31,2,3,'casement')
+        arch(retain(f,'arch-'+i),x,h-.67,.75,.37)
+      }else{
+        cut(f,'room-'+i,x,h-1.122,width,1.413)
+        if(c===wash||name)caseMould(f,x,h-1.83,width,h-.416)
+      }
+      cut(rear,'rear-'+i,x,h-1.084,width,1.18,2,2,'casement')
+      if(i===0)entry(rear,'court',x,.91,2.11,oak,null,'boarded')
+      else cut(rear,'ground-'+i,x,1.51,width,1.29,2,2,'casement')
     }
     if(name){
       f.box(0,3.05,.21,f.w-.32,.177,.57,oak)
@@ -84,17 +106,28 @@ function row(a,b,A,B,plots){
       f.box(-f.w*.36,4.02,.85,.073,.092,1.91,iron)
       f.box(-f.w*.36,3.41,1.31,.102,1.07,.79,paint)
     }
-    for(const x of attic)dormer(f,x*f.w,h,c)
-    f.box(0,h-.11,.17,f.w,.115,.14,iron)
-    f.box(-f.w/2+.18,h/2,.14,.088,h,.091,iron)
+    for(const x of attic)dormer(f,x*f.w,h,2,false,roof)
+    eavesLine(f,h)
     stack(f,-f.w/2+.59,h+r-.44,-d/2,f.w>8?3:2,brick)
     if(f.w>11||name)stack(f,f.w/2-.58,h+r-.53,-d/2,2,brick)
   }
 }
 
-function roundLight(f,x,y,r,depth=.11){
-  f.cyl(x,y,depth,r,r,.116,trim,16,0,pi/2)
-  f.cyl(x,y,depth+.066,r*.78,r*.78,.035,'#435155',16,0,pi/2)
+// Christian Messenger 1904/242 and Hill (July 2017). The circles
+// are separate openings. Carry the three long lights through the
+// transom to the original stone sill below the later shop fascia.
+function plate(f,id,x,y,w,h,holes){
+  const trace=stoneTrace(mouldings(f)),glaze=stoneTrace(glassFaces(f,561))
+  const rectangle=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*w/2,y+v*h/2])
+  f.opening({id,x,y,width:w,height:h,kind:'tracery',lights:holes.length,bars:0},()=>{
+    trace.plane(new Color(buff),.016,rectangle,holes)
+    for(const mouth of holes){
+      const throat=insetContour(mouth,.026)
+      trace.bevel(new Color(trim),mouth,.016,throat,-.064)
+      trace.bevel(new Color(stone),throat,-.064,throat,-.128)
+      glaze.plane(new Color('#4c585d'),-.128,throat)
+    }
+  })
 }
 
 function archedLight(f,x,sill,spring,w){
@@ -111,19 +144,22 @@ function archedLight(f,x,sill,spring,w){
 // view. Janet Gimber, Witney pm.jpg (2023), for the surviving quatrefoil
 // and date panel above the later shopfronts. EA ridge about 8.6 m.
 function primitiveChapel(){
-  const f=run(-15580.27,-3080.37,-15572.04,-3080.32),d=15.94,h=6.14
-  f.box(0,h/2-.6,-d/2,f.w,h+1.2,d,stone)
-  f.block(0,-d/2,f.w,d)
-  pitch(face(f,0,-d/2,pi/2),0,h,0,d+.24,f.w+.18,2.61,slate,stone)
+  const {from,to,tread,rise}=chapelSteps
+  const {front:f,returns}=gableRange(run(...from,...to),{
+    id:'primitive-chapel',district:'witney-corn',depth:15.94,eaves:6.14,rise:2.61,wall:material('rubble',stone),
+    source:'Christian Messenger 1904/242 and Hill, 2017, My Primitive Methodists',
+    inferred:'Return lights and leading, depth of the steps, lettering.'})
+  const detail=retain(f,'masonry')
   for(const k of sides){
     const x=k*2.34
-    for(const dx of [-.43,0,.43])archedLight(f,x+dx,1.82,4.46,.345)
-    for(const j of sides)roundLight(f,x+j*.209,4.88,.212,.166)
+    const holes=[-.443,0,.443].map(dx=>openingContour({x:x+dx,sill:1.819,head:4.631,width:.345,rise:.173}))
+    for(const j of sides)holes.push(roundel(x+j*.211,4.869,.173))
+    plate(f,'triple-'+k,x,3.443,1.391,3.328,holes)
     f.box(x,1.73,.138,1.72,.152,.32,trim)
     f.box(x,3.43,.149,1.39,.072,.114,buff)
     for(const dx of [-.699,.699])f.box(x+dx,3.09,.107,.149,2.83,.212,trim)
-    arch(f,x,4.41,.765,.821,.167,.154,trim)
-    arch(f,x,4.41,.886,.951,.129,.108,buff)
+    arch(detail,x,4.41,.765,.821,.167,.154,trim)
+    arch(detail,x,4.41,.886,.951,.129,.108,buff)
     const pier=k*(f.w/2-.245)
     f.box(pier,2.85,.139,.47,6.65,.318,buff)
     for(let j=0;j<10;j++)f.box(pier,1.17+.511*j,.267,.5,.225,.117,trim)
@@ -131,41 +167,44 @@ function primitiveChapel(){
     f.gable(pier,6.34,.146,.44,.34,.59,trim,pi/2)
     f.beam(pier,6.25,.128,0,8.87,.128,.109,slate)
     for(const z of [-7.14,-10.27,-13.54]){
-      const side=face(f,k*f.w/2,z,k*pi/2)
-      archedLight(side,0,1.93,4.43,1.18)
-      side.box(0,3.35,.156,1.24,.07,.09,trim)
+      const side=returns[k<0?0:1],u=-k*(z+7.97)
+      cut(side,'aisle-'+z,u,3.475,1.18,3.09,2,6,'fan')
+      side.box(u,3.35,.075,1.24,.07,.09,trim)
     }
     const fence=k*2.58
-    f.box(fence,.035,1.98,3.04,.38,.28,buff)
+    detail.box(fence,.035,1.98,3.04,.38,.28,buff)
     for(let i=-7;i<=7;i++){
-      f.box(fence+i*.193,.87,1.98,.036,1.42,.039,iron)
-      f.cyl(fence+i*.193,1.63,1.98,.005,.065,.182,iron,4)
+      detail.box(fence+i*.193,.87,1.98,.036,1.42,.039,iron)
+      detail.cyl(fence+i*.193,1.63,1.98,.005,.065,.182,iron,4)
     }
-    for(const y of [.36,1.43])f.box(fence,y,1.98,3.04,.063,.061,iron)
-    f.box(k*1.09,.82,1.98,.114,1.95,.115,iron)
-    f.ball(k*1.09,1.86,1.98,.095,.108,.095,iron)
+    for(const y of [.36,1.43])detail.box(fence,y,1.98,3.04,.063,.061,iron)
+    detail.box(k*1.09,.82,1.98,.114,1.95,.115,iron)
+    detail.ball(k*1.09,1.86,1.98,.095,.108,.095,iron)
     f.obstacle(fence,1.98,3.04,.248)
   }
-  for(let i=0;i<4;i++){
-    const t=i*pi/2
-    roundLight(f,.324*Math.sin(t),5.79+.324*Math.cos(t),.221,.165)
+  const circles=[0,1,2,3].map(i=>roundel(.309*Math.sin(i*pi/2),5.796+.309*Math.cos(i*pi/2),.182))
+  plate(f,'oculus',0,5.796,1.081,1.081,circles)
+  for(const ring of [.541,.593])for(let i=0;i<24;i++){
+    const at=t=>[ring*Math.cos(t*pi/12),5.796+ring*Math.sin(t*pi/12),.074]
+    detail.beam(...at(i),...at(i+1),.081,trim)
   }
-  f.cyl(0,5.79,.095,.589,.589,.15,trim,24,0,pi/2)
   f.sign('1869',0,7.54,.142,1.04,.32,buff,iron)
   arch(f,0,7.39,.57,.42,.112,.088,buff)
   f.box(0,8.88,0,.327,.298,.319,buff)
   // Three steps behind the railings, with the opening on the street axis.
-  for(let i=0;i<3;i++)f.box(0,.069+i*.134,1.24-i*.36,2.04,.143,.36,buff)
-  f.box(0,.092,.18,2.04,.598,.36,buff)
-  f.cyl(0,2.87,.074,.862,.862,.138,oak,24,0,pi/2)
-  f.box(0,1.65,.086,1.72,2.55,.14,oak)
+  for(let i=0;i<3;i++){
+    const h=(i+1)*rise
+    f.box(0,h/2-.068,(3.5-i)*tread,2.04,h+.136,tread,buff)
+  }
+  f.box(0,1.5*rise-.068,tread/2,2.04,3*rise+.136,tread,buff)
+  f.door({id:'porch',x:0,width:1.72,height:2.461,sill:.409,kind:'panelled',
+    paired:true,paint:oak,fanlight:'round',fanHeight:.86})
   for(const k of sides){
-    for(const y of [1.22,2.21])f.box(.426*k,y,.166,.663,.811,.065,'#614936')
     f.box(k*.985,1.622,.154,.246,2.61,.326,trim)
     f.box(k*.985,2.87,.19,.343,.137,.434,trim)
   }
-  arch(f,0,2.87,.98,1.11,.163,.239,trim)
-  arch(f,0,2.87,1.147,1.303,.118,.115,buff)
+  arch(detail,0,2.87,.98,1.11,.163,.239,trim)
+  arch(detail,0,2.87,1.147,1.303,.118,.115,buff)
   parcel([f.point(-4,0),f.point(4,0),f.point(4,2.22),f.point(-4,2.22)],gravel)
 }
 
@@ -186,7 +225,7 @@ function puckCottage(){
   rear.door({id:'court',x:.84,width:.91,height:2.05,paint:oak})
   light(rear,'kitchen',-.78,1.42,1.04)
   light(rear,'upper',-.43,4.03,1.13)
-  dormer(front,0,5.28,stone)
+  dormer(front,0,5.28)
   stack(front,-1.18,7.56,-2.92,2,brick)
 }
 
@@ -422,32 +461,35 @@ function yards(){
     [15818.95,3079.92,15811.17,3079.57,3.54,2.63,1.17],
     [15824.75,3058.65,15816.54,3060.51,2.66,2.63,1.17]
   ]){
-    const f=run(-a,-b,-A,-B)
-    const back=shell(f,d,h,r,stone,h>7?slate:tile)
-    const n=Math.max(2,Math.round(f.w/4.24))
+    const s=run(-a,-b,-A,-B)
+    const {front:f,rear}=streetRange(corn(s,d,h,r,stone,h>7?slate:tile),s)
+    const n=Math.max(1,Math.round(f.w/4.24))
     for(let j=0;j<n;j++){
       const x=f.w*((j+.5)/n-.5)
-      if(j===0)door(f,x,1.48,2.14,oak)
-      else opening(f,x,1.53,1.18,1.12,2,1,trim)
+      if(j===0)entry(f,'yard',x,1.48,Math.min(2.14,h-.39),oak,null,'boarded')
+      else cut(f,'bench-'+j,x,1.53,1.18,1.12,2,2,'casement')
       if(h>4){
-        opening(f,x,h-1.04,1.08,1.12,2,1,trim)
-        if(j%2)opening(back,x,h-1.06,.91,1.08,2,1,trim)
+        cut(f,'upper-'+j,x,h-1.04,1.08,1.12,2,2,'casement')
+        if(j%2)cut(rear,'loft-'+j,x,h-1.06,.91,1.08,2,2,'casement')
       }
-      if(h>7)sash(f,x,4.14,1.03,1.34,2)
+      if(h>7)cut(f,'store-'+j,x,4.14,1.03,1.34)
     }
   }
 }
 
 function cottages(ends,n,d,h,c){
-  const f=run(...ends),rear=shell(f,d,h,2.34,c,slate)
+  const s=run(...ends),{front:f,rear}=streetRange(corn(s,d,h,2.34,c,slate),s)
   const w=f.w/n
   for(let i=0;i<n;i++){
     const x=w*(i+.5)-f.w/2,k=i%2?-1:1
-    door(f,x+k*w*.265,.94,2.16,i%3?green:oak)
-    light(f,x-k*w*.165,1.44,1.28)
-    light(f,x-k*w*.165,h-1.03,1.19)
-    opening(rear,-x,h-1.03,1.06,1.17,2,1)
-    door(rear,-x+k*w*.27,.94,2.06,oak)
+    entry(f,'door-'+i,x+k*w*.265,.94,2.093,i%3?green:oak,null)
+    for(const y of [1.44,h-1.03]){
+      const u=x-k*w*.165
+      cut(f,'room-'+i+'-'+y,u,y,1.24,1.325,2,2,'casement')
+      f.box(u,y+.759,.044,1.552,.15,.164,oak)
+    }
+    cut(rear,'back-'+i,-x,h-1.03,1.06,1.17,2,2,'casement')
+    entry(rear,'yard-'+i,-x+k*w*.27,.94,2.06,oak,null,'boarded')
     if(i%2===0)stack(f,x+w*.41,h+1.81,-d/2,3,brick)
   }
 }

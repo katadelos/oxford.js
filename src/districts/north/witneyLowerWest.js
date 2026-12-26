@@ -1,10 +1,11 @@
+import {diamondQuarries} from '../../architecture/craft/leaded.js'
 import {building} from '../../architecture/building.js'
 import {facingDepth} from '../../core/facade.js'
-import {streetRange} from '../../architecture/stoneRange.js'
+import {streetRange,projection} from '../../architecture/stoneRange.js'
 import {throughRange} from '../../architecture/passage.js'
 import {hip} from '../../architecture/hipped.js'
 import {material} from '../../architecture/materials.js'
-import {run,face,pitch,stack,sides,pi,slate,brick,oak,trim,iron} from '../../architecture/range.js'
+import {run,face,pitch,stack,sides,pi,slate,brick,oak,trim,iron,gradedSill} from '../../architecture/range.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
 import {broadleaf} from '../../landscape/trees.js'
 
@@ -16,7 +17,7 @@ const rubble=material('rubble','#bdaf94'),wash=material('render','#e2dbca')
 const pale=material('paint','#ece5d2'),stoneSlate='#7a7162',green='#2d473c'
 const inferred='Party lines, early shop glazing, colours, yard openings and outbuilding heights estimated.'
 function plot(id,from,to,depth,eaves,rise,source,wall=rubble,cover=stoneSlate){
-  return {id:'witney-high/'+id,period:1912,from,to,depth,eaves,source,inferred,wall,roof:{rise,cover}}
+  return {id:'witney-high/'+id,period:1905,from,to,depth,eaves,source,inferred,wall,roof:{rise,cover}}
 }
 function light(f,id,x,y,width,height,lights=2,rows=4,kind='sash'){
   f.opening({id,x,y,width,height,lights,rows,kind,bars:0,trim:pale})
@@ -49,7 +50,10 @@ function millCorner(){
     if(u!==x)light(f,'ground-'+u,u,1.54,1.15,1.54,1,2)
     light(rear,'back-'+u,-u,3.92,1.13,1.42,2,3,'casement')
   }
-  f.box(0,.19,.022,f.w,.38,.09,'#aaa28f')
+  f.course({y:.19,z:.022,height:.38,depth:.09,material:'#aaa28f'})
+  rear.door({id:'back-hall',x:-x,width:1.11,height:2.08,kind:'boarded',paint:oak,
+    sill:gradedSill(rear,-x,1.11,.118)})
+  light(rear,'ground-room',3.37,1.56,1.31,1.44,2,3,'casement')
   const end=ends[1]
   light(end,'return',-.97,3.92,.97,1.33,2,3,'casement')
   end.box(0,.19,.022,end.w,.38,.09,'#aaa28f')
@@ -63,6 +67,9 @@ function millCorner(){
   light(small.front,'ground',.68,1.53,1.52,1.62,3,4)
   for(const u of [-1.13,.86])light(small.front,'upper-'+u,u,4.07,1.06,1.43,2,2)
   light(small.rear,'yard',.25,3.93,1.19,1.43,2,3,'casement')
+  small.rear.door({id:'yard-entry',x:.87,width:.96,height:2.08,sill:gradedSill(small.rear,.87,.96,.106),paint:oak})
+  light(small.rear,'work',-.89,1.43,.91,1.31,2,2,'casement')
+  stack(small.front,-1.58,7.04,-3.49,2,brick)
 }
 
 // NHLE 1289181, BLB 114725. The double doors and overlight at
@@ -83,6 +90,8 @@ function number103(){
     }
   }
   f.door({id:'north',x:1.56,width:.94,height:2.19,paint:green})
+  rear.door({id:'yard',x:.91,width:.97,height:2.14,sill:gradedSill(rear,.91,.97,.118),paint:oak})
+  for(const x of [-2.35,3.79])light(rear,'work-'+x,x,1.59,1.51,1.57,2,3,'casement')
   for(const x of [-3.23,.21,3.74])light(rear,'rear-'+x,x,4.05,1.1,1.39,2,3,'casement')
   light(ends[-1],'side',.67,3.94,1.12,1.37,2,3,'casement')
   stack(f,-5.04,7.35,-3.92,2,brick)
@@ -126,9 +135,26 @@ function squareBays(){
     f.obstacle(x,.37,1.79,.74)
     light(f,'sash-'+k,x,4.21,1.16,1.48)
     f.box(x,5.04,.032,1.53,.129,.164,oak)
-    light(rear,'rear-'+k,x,4.06,1.36,1.48,3,3,'casement')
     stack(f,k*3.19,8.1,-3.82,2,brick)
   }
+  // NHLE 1213215. Only one of the three lights is quarried.
+  // Which light, and the setback of the bay into the C19 service
+  // range, are inferred. Keep the upper sash over its own sill.
+  for(const k of [-1,0,1]){
+    const x=-1.63+k*.583
+    light(rear,k?'casement-'+k:'rear--1',x,3.96,.508,1.37,1,k?3:1,'casement')
+    if(!k)diamondQuarries(face(rear,x,0),[[-.163,3.349],[.163,3.349],[.163,4.571],[-.163,4.571]],
+      {z:-.058,pitch:.154,gauge:.011})
+  }
+  rear.box(-1.63,4.74,.043,2.06,.169,.197,oak)
+  rear.door({id:'back',x:-.29,width:.94,height:2.14,sill:gradedSill(rear,-.29,.94,.116),paint:oak})
+  light(rear,'wash',-2.16,1.41,1.29,1.27,3,2,'casement')
+  const bay=projection(rear,'rear-bay',face(rear,1.87,1.57),{width:2.57,depth:1.61,
+    base:-1.36,top:4.91,wall:rubble})
+  bay.block(0,-.785,2.57,1.57)
+  hip(face(bay,0,-.789),2.67,1.69,4.93,.76,stoneSlate)
+  light(bay,'rear-1',0,3.92,1.42,1.41,3,3,'casement')
+  light(bay,'below',0,1.54,1.28,1.49,2,3,'casement')
   const south=streetRange({...plot('south-of-99',[-15254.4,-3620.8],[-15254.72,-3626.94],
     7.64,5.42,2.35,'SP3510SE southern division inferred',wash),gableEnds:[-1]})
   south.front.door({id:'house',x:-1.69,width:1.07,height:2.23,paint:oak})
@@ -153,9 +179,17 @@ function yards(g){
   for(let i=-2;i<=2;i++)for(const y of [.38,1.26,1.85])
     f.ball(1.11+i*.18,y,.018,.03,.03,.03,{ornament:iron})
   for(const x of [-4.99,-1.95,4.28]){
-    light(f,'casement-'+x,x,1.49,1.23,1.39,2,3,'casement')
+    if(x!==4.28)light(f,'casement-'+x,x,1.49,1.23,1.39,2,3,'casement')
     light(f,'loft-'+x,x,3.78,1.06,1.16,2,3,'casement')
   }
+  for(const k of sides)f.box(1.11+k*.612,1.141,.059,.13,2.26,.166,rubble)
+  f.box(1.11,2.319,.054,1.49,.128,.223,rubble)
+  // The old plank door belongs to the outshut. The short slate
+  // pitch and aperture return towards Mill Street.
+  const shed=projection(f,'outshut',face(f,5.42,1.24),{width:2.36,depth:1.29,wall:rubble,base:-.82,top:2.42})
+  shed.block(0,-.62,2.36,1.24)
+  shed.box(0,2.73,-.66,2.58,.127,1.73,slate,0,0,.48)
+  shed.door({id:'plank',width:.93,height:1.96,kind:'boarded',sill:gradedSill(shed,0,.93,.128),paint:oak})
   godstone.ends[-1].door({id:'yard',width:.94,height:1.94,kind:'boarded',paint:oak})
   stack(f,-3.41,6.44,-2.16,2,brick)
 
@@ -176,7 +210,9 @@ function yards(g){
   store.front.door({id:'doors',x:-3.96,width:2.48,height:2.49,paired:true,kind:'boarded',paint:oak})
   for(const x of [.14,4.48])light(store.front,'light-'+x,x,1.67,1.51,1.32,3,3,'casement')
   light(store.ends[-1],'west',0,1.71,1.04,1.39,2,3,'casement')
-  const terrace=streetRange({...plot('99-wing',[-15286.1,-3626.5],[-15264.3,-3623.8],
+  // Turn the east end short of No.99's two-storey rear bay so
+  // the service way can bend beside the exposed gable.
+  const terrace=streetRange({...plot('99-wing',[-15286.1,-3626.5],[-15266.54,-3624.08],
     8.07,5.15,2.32,'SP3510SE, NHLE 1213215 service extension'),gableEnds:[-1,1]})
   for(let i=0;i<4;i++){
     const x=(i-1.5)*terrace.front.w/4
@@ -184,6 +220,11 @@ function yards(g){
     light(terrace.front,'ground-'+i,x+.89,1.48,1.28,1.45,2,3,'casement')
     light(terrace.front,'upper-'+i,x+.31,3.94,1.16,1.38,2,3,'casement')
     light(terrace.rear,'yard-'+i,-x,3.84,1.13,1.37,2,3,'casement')
+  }
+  for(const x of [-6.91,3.22]){
+    terrace.rear.door({id:'service-'+x,x,width:1.06,height:2.06,kind:'boarded',paint:oak,
+      sill:gradedSill(terrace.rear,x,1.06,.123)})
+    light(terrace.rear,'wash-'+x,x+2.14,1.42,1.02,1.19,2,2,'casement')
   }
   for(const k of sides){
     stack(terrace.front,k*5.42,7.18,-4.04,3,brick)

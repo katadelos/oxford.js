@@ -1,4 +1,4 @@
-import {run,face,pi,pitch,stack,sides,trim,iron,oak,brick,slate} from '../../architecture/range.js'
+import {run,face,pi,pitch,stack,sides,trim,iron,oak,brick,slate,gradedSill} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {streetRange,projection} from '../../architecture/stoneRange.js'
 import {throughRange} from '../../architecture/passage.js'
@@ -6,22 +6,23 @@ import {crossGable} from '../../architecture/gable.js'
 
 const stone=material('rubble','#beac90'),lime=material('render','#decfb4')
 const tile='#817364',green='#32483b',wine='#632e29'
-const source='OS SP3509N, POX0442762 (1938), R Drayton Geograph 1010325 (2008), EA 1 m DSM'
+const source='OS SP3510SE and SP3509N, POX0170214 (1910–30), POX0442762 (1938), R Drayton Geograph 1010325 (2008), EA 1 m DSM'
 const inferred='Pre-redevelopment elevations estimated. Rear joinery, stacks, colours and sign design conjectural.'
 function plot(name,depth,eaves,rise,wall=stone,cover=tile){
-  return {id:'witney-lower-east/'+name,period:'1912–13',source,inferred,depth,eaves,roof:{rise,cover},wall}
+  return {id:'witney-lower-east/'+name,period:1905,source,inferred,depth,eaves,roof:{rise,cover},wall}
 }
 
 function light(f,x,y,width,height,lights=3,kind='sash'){
   f.opening({id:'light-'+x+'-'+y,x,y,width,height,kind,lights,rows:4})
 }
 function yard(f,x,paint=oak){
-  f.door({id:'yard',x,width:1.12,height:2.21,paint})
+  f.door({id:'yard',x,width:1.12,height:2.21,sill:gradedSill(f,x,1.12,.129),paint})
 }
 function way(f,s,x,width,height){
   const {ends}=throughRange(f,s,{id:'court',x,width,height,lintel:oak})
   pitch(f,0,s.eaves,-s.depth/2,f.w,s.depth,s.roof.rise,s.roof.cover,s.wall)
   for(const {upper} of ends)upper.box(0,s.eaves-.11,.05,f.w,.17,.26,trim)
+  for(let z=-.68;z>-s.depth;z-=1.87)f.box(x,height-.067,z,width,.137,.154,oak)
   return ends
 }
 
@@ -33,19 +34,42 @@ function bridgeEnd(){
   const cut=7.61,depth=6.48
   const a=face(f,(cut-f.w)/2,0)
   a.w=cut
-  const {front,rear,ends}=streetRange({...plot('bridge-end',depth,6.16,2.68),gableEnds:[-1]},a)
+  // Looking north, POX0170214 shows block dressings and a
+  // tall sash above paired lights. The later board in POX0442762
+  // marks the return towards the river. No early legend established.
+  const faceStone=material('ashlar','#c0b097')
+  const {front,rear,ends}=streetRange({...plot('bridge-end',depth,6.16,2.68,faceStone),gableEnds:[-1]},a)
   const end=ends[-1]
-  light(end,-1.54,1.46,1.34,1.6,2)
-  light(end,1.32,1.46,1.47,1.6,2)
-  light(end,.14,4.41,1.31,1.58)
+  for(const x of [-1.54,1.32]){
+    light(end,x,1.53,1.42,1.61,2,'casement')
+    end.box(x,2.458,.061,1.69,.237,.204,faceStone)
+  }
+  light(end,.14,4.51,1.28,1.77)
   end.box(0,2.98,.06,4.36,.65,.16,green)
   for(const k of sides)end.box(0,2.98+k*.31,.12,4.42,.058,.16,trim)
-  front.door({id:'entry',x:-2.79,width:1.13,height:2.34,paint:green})
-  for(const x of [-.72,1.87])light(front,x,1.51,1.82,1.8,4,'fixed')
+  front.door({id:'entry',x:-2.79,width:1.13,height:2.34,sill:gradedSill(front,-2.79,1.13,.106),paint:green})
+  for(const x of [-.72,1.87]){
+    for(const k of sides){
+      const u=x+k*.482
+      front.opening({id:'pair-'+u,x:u,y:1.51,width:.812,height:1.82,kind:'casement',lights:2,rows:3})
+    }
+    front.box(x,1.51,.044,.15,1.87,.156,trim)
+    front.box(x,2.513,.053,2.13,.183,.198,faceStone)
+    front.box(x,.539,.093,2.03,.128,.276,trim)
+  }
   for(const x of [-2.76,-.41,2.04]){
-    light(front,x,4.56,1.16,1.56,2)
+    light(front,x,4.56,1.16,1.78,3)
+    for(const k of sides)for(let i=0;i<6;i++){
+      const w=i%2?.19:.31
+      front.box(x+k*(.58+w/2),3.82+.298*i,.054,w,.282,.133,faceStone)
+    }
+    front.box(x,3.61,.081,1.59,.146,.229,trim)
+    front.box(x,5.526,.049,1.52,.137,.161,faceStone)
     light(rear,-x,4.52,1.19,1.43,2)
   }
+  const band={y:3.06,colour:trim,profile:[[0,-.066],[.092,-.066],[.138,-.027],[.138,.059],[0,.092]]}
+  front.moulding({...band,mitres:[1,0]})
+  end.moulding({...band,mitres:[0,1]})
   yard(rear,2.46)
   light(rear,-1.35,1.41,1.51,1.39)
   stack(a,2.93,8.65,-depth/2,3,brick)
@@ -189,6 +213,15 @@ function plough(f){
     }
     if(i)yard(flanks[1],0)
   }
+  // Geograph 1834546 has stone between the two ground sashes.
+  // Infer an entrance off the passage, behind the lintel. Leave
+  // the way through the house open for the yard beyond.
+  const cheek=face(f,-3.927,-2.79,-pi/2)
+  const bar=street.upper.elevation('bar',cheek,{width:3.32,base:-.47,top:2.38,skin:true,wall:stone})
+  bar.door({id:'tap',width:1.05,height:2.05,kind:'panelled',paint:green,sill:gradedSill(bar,0,1.05,.082)})
+  bar.box(0,2.221,.024,1.27,.126,.159,oak)
+  bar.obstacle(0,-.085,3.32,.17)
+  for(const k of sides)f.box(-4.46+k*.621,1.12,.031,.116,2.51,.166,oak)
   const p=street.upper
   p.box(.48,3.51,.057,3.79,.62,.16,green)
   p.sign('THE PLOUGH',.48,3.51,.145,3.46,.33,green,trim)
@@ -211,28 +244,31 @@ function plough(f){
 function ploughShop(f){
   const {front,rear}=streetRange(hallPlot('96',6.41,5.59,3.23,'NHLE 1213000',lime),f)
   for(const x of [-3.16,-.99]){
-    light(front,x,4.25,1.12,1.48,2)
+    front.opening({id:'light-'+x+'-4.25',x,y:4.25,width:1.12,height:1.48,kind:'sash',lights:1,rows:2})
     for(const k of sides)front.box(x+k*.633,4.25,.05,.106,1.62,.17,trim)
     front.box(x,5.06,.05,1.43,.12,.18,trim)
   }
   for(const x of [-4.24,.11])for(let i=0;i<13;i++)
     front.box(x,.206+i*.407,.06,.29,.391,.175,trim)
-  front.bay({id:'shop',x:-2.73,width:2.38,projection:.48,frontWidth:1.69,base:0,top:2.73,
+  front.bay({id:'shop',x:-2.73,width:2.38,projection:.48,frontWidth:1.69,base:-.69,top:2.73,
     lights:2,y:1.62,height:1.93,rows:2,surround:green})
+  front.obstacle(-2.73,.237,2.38,.48)
   front.door({id:'shop-door',x:-.77,width:1.02,height:2.21,kind:'glazed',fanlight:'square',fanHeight:.39,paint:green})
   front.box(-2.11,2.99,.21,4.18,.47,.56,green)
   const out=projection(front,'outshut',face(front,2.39,.46),{width:4.02,wall:stone,base:-1,top:5.44,depth:.54})
+  out.obstacle(0,-.23,4.02,.46)
   out.box(0,5.49,-.23,4.15,.16,.76,tile,0,0,.31)
   light(out,-.36,4.15,1.36,1.45,2,'casement')
   light(out,0,1.5,2.56,1.54,3,'casement')
   out.box(0,2.41,.049,2.89,.184,.21,oak)
   for(const x of [1.12,3.44]){
-    const p=face(front,x,-.64)
-    p.box(0,6.22,-1.01,1.54,1.65,1.72,stone)
-    const window=front.elevation('dormer-'+x,p,{width:1.54,base:5.4,top:7.04,skin:true,wall:lime})
-    light(window,0,6.35,1.14,1.07,2,'casement')
-    crossGable(window,'hood',{x:0,width:1.54,eaves:7.04,rise:.81,wall:lime,depth:2.37,cover:tile})
+    const p=face(front,x,-.48)
+    p.box(0,6.58,-1.068,1.54,1.39,1.816,stone)
+    const window=front.elevation('dormer-'+x,p,{width:1.54,base:5.885,top:7.275,skin:true,wall:lime})
+    window.opening({id:'light-0-6.35',x:0,y:6.689,width:1.14,height:.922,kind:'casement',lights:2,rows:1})
+    crossGable(window,'hood',{x:0,width:1.54,eaves:7.275,rise:.81,wall:lime,depth:2.07,cover:tile})
   }
+  f.box(-3.64,8.48,-3.21,1.51,1.97,.89,stone)
   stack(f,-3.64,8.77,-3.21,3,brick)
   yard(rear,-3.37)
   light(rear,-1.42,1.45,1.37,1.41,2)

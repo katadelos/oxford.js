@@ -1,4 +1,5 @@
-import {dormer} from './burfordStone.js'
+import {cottageRange,entrance,yardRoom} from './witneyNorthRanges.js'
+import {profile} from '../../architecture/geometry/moulding.js'
 import {site} from '../../core/site.js'
 import {hippedRange} from '../../architecture/hipped.js'
 import {run,sides,stack,arch,gradedSill,groundLevel} from '../../architecture/range.js'
@@ -7,7 +8,7 @@ import {yardGate} from '../../architecture/yardGate.js'
 import {material} from '../../architecture/materials.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,gravel,lawn,pasture} from '../../landscape/cover.js'
-import {house,barn,boundary} from './ducklington.js'
+import {house as farmhouse,barn as farmShed,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
 
 const stone='#bead90',trim='#ddcbac',oak='#5c4434',iron='#353635',slab='#7e7463',slate='#56595f'
@@ -20,48 +21,52 @@ const tile='#855340',cream='#e9dfc7',green='#2c5141'
 function chestnuts(){
   const wall=material('rubble',stone),dressing=material('ashlar',trim)
   const {front:f,rear,ends}=streetRange({
-    id:'witney/chestnuts',period:'1910–12',source:'NHLE 1214023, OS SP3610 parcel 124',
-    from:[-14916.53,-4121.93],to:[-14898.72,-4109.49],depth:8.57,eaves:6.26,
-    wall,roof:{rise:3.6,cover:slab},gableEnds:sides
+    id:'witney/chestnuts',period:1905,source:'NHLE 1214023, OS SP3610 parcel 124',
+    from:[-14918.7,-4124.17],to:[-14908.58,-4117.13],depth:7.41,eaves:6.26,
+    wall,roof:{rise:3.6,cover:slab},gableEnds:[-1]
   })
-  // Packer POX0170243 and POX0170244 (1910–30), identified by
-  // the pediment, end stacks and return at the lane. Set the small
-  // dormers back behind the cornice; their precise spacing is inferred.
-  for(const k of sides)dormer(f,k*4.19,6.82,trim,slab)
-  const d=8.57
+  // Packer POX0170243 and POX0170244 (1910–30). Two doorcases.
+  // The hip over the side windows and the small dormers belong
+  // to No.45, not to the three-bay gabled house on its left.
+  const d=7.41
   function sash(side,id,x,y){
     side.opening({id,kind:'sash',x,y,width:1.31,height:1.822,lights:2,rows:3,
       trim:material('paint',cream),sill:dressing})
     for(const k of sides)side.box(x+k*.786,y,.086,.16,2.17,.196,dressing)
     side.box(x,y+1.012,.101,1.82,.201,.231,dressing)
   }
-  for(const y of [.29,5.89,6.13]){
-    for(const side of [f,rear])side.course({y,height:.171,depth:.4,material:dressing})
-    for(const k of sides)ends[k].course({y,height:.171,depth:.29,material:dressing})
+  for(const [side,mitres] of [[f,[1,0]],[rear,[0,1]],[ends[-1],[1,1]]]){
+    side.moulding({y:5.831,mitres,colour:trim,profile:profile(-.024,0)
+      .projection(.142).fillet(.054).ovolo(.042,.064).fillet(.071)
+      .cavetto(.104,.092).fillet(.106).weather(.288,.042).points})
+    side.moulding({y:.29,mitres,colour:trim,profile:[[0,-.102],[.137,-.102],[.137,.058],[0,.104]]})
   }
   for(const k of sides){
     const u=(f.w/2-.615)*k
     f.box(u,9.37,-d/2,1.03,3.28,1.23,wall)
     for(const y of [10.73,11.06])f.box(u,y,-d/2,1.21,.161,1.42,dressing)
     for(const j of sides)f.cyl(u,11.374,-d/2+j*.299,.128,.169,.591,'#986449',9)
-    for(const y of [1.87,4.65])sash(ends[k],'return-'+y,1.94,y)
   }
   for(const y of [1.85,4.716]){
-    for(const k of sides)sash(f,'side-'+k+'-'+y,k*6.21,y)
-    sash(rear,'garden-'+y,-6.21,y)
+    for(const k of sides)sash(f,'side-'+k+'-'+y,k*3.895,y)
+    sash(rear,'garden-'+y,-3.83,y)
   }
   sash(f,'centre',0,4.716)
-  f.door({id:'hall',width:1.37,height:2.36,paint:green,trim,fanlight:'round',fanHeight:.574})
+  entrance(f,'hall',0,1.37,green,{height:2.36,trim,fanlight:'round',fanHeight:.574})
+  entrance(rear,'garden',-.51,1.13,oak)
   for(const k of sides){
     f.box(k*.871,1.33,.156,.241,2.664,.314,trim)
     for(const x of [-.063,0,.063])f.box(k*.871+x,1.37,.318,.031,2.29,.037,stone)
     f.box(k*.871,2.94,.28,.288,.582,.447,trim)
+    for(const [y,w,d] of [[.192,.341,.391],[2.638,.369,.429],[3.189,.449,.689]])
+      f.box(k*.871,y,d/2-.014,w,.137,d,trim)
+    f.beam(k*.871,2.812,.311,k*.871,3.118,.602,.13,trim)
     f.beam(k*1.21,3.226,.532,0,3.82,.532,.151,trim)
   }
   // Rear service wing and stair turret in the listing. The plan
   // resolves the long wing but not the turret roof or stair lights.
   const service=streetRange({
-    id:'witney/chestnuts-service',period:'1910–12',source:'NHLE 1214023',
+    id:'witney/chestnuts-service',period:1905,source:'NHLE 1214023',
     from:[-14906.47,-4125.37],to:[-14900.47,-4134.37],depth:4.18,
     eaves:4.99,wall,roof:{rise:2.53,cover:slab}
   })
@@ -71,18 +76,104 @@ function chestnuts(){
       side.opening({id:'light-'+x+'-'+y,kind:'casement',x,y,width:1.12,height:1.32,lights:2,rows:3})
   }
   const stair=streetRange({
-    id:'witney/chestnuts-stair',period:'1910–12',source:'NHLE 1214023',
+    id:'witney/chestnuts-stair',period:1905,source:'NHLE 1214023',
     from:[-14899.78,-4124.42],to:[-14902.65,-4126.43],depth:3.12,
     eaves:6.42,wall,roof:{rise:1.66,cover:slab}
   })
   for(const y of [2.86,5.33])stair.front.opening({id:'landing-'+y,kind:'sash',
     x:0,y,width:1.08,height:1.54,lights:2,rows:3})
-  barn([-14885,-4123,-14879,-4131],4.51,3.75,2.36)
-  // Centre the inferred opening on the hall rather than the plot.
-  yardGate(run(-14922,-4117,-14882,-4090),{clear:2.34,x:-11.48,height:1.56,wall,cap:dressing})
+  // No.45, NHLE 1214025. Plainer timber lintels on the
+  // eight-pane windows. Date of fanlight and attic joinery uncertain.
+  const house45=cottageRange({id:'witney/wood-green-45',period:1905,
+    source:'NHLE 1214025, OS SP3610, POX0170243 and POX0170244',
+    inferred:'Dormer spacing, door paint, rear windows and west ridge stack',
+    from:[-14908.49,-4117.08],to:[-14897.08,-4109.19],depth:10.78,
+    wall,eaves:6.64,roof:{rise:3.94,cover:slab},hip:4.07},
+    [-2.66,2.36].map(x=>({x,setback:.78,hipped:true,w:1.51,lift:1.621,head:.489})))
+  const right=house45.front
+  // Free hip with two sashes to the garden. Reserve a full
+  // facing on the end and meet it at both jamb returns.
+  const garden=house45.ends[1]
+  function largeSash(side,x,y){
+    side.opening({id:'sash-'+x+'-'+y,kind:'sash',x,y,width:1.584,height:1.919,
+      lights:4,rows:4,trim:material('paint',cream),sill:dressing})
+    side.box(x,y+1.054,.05,1.977,.184,.183,oak)
+  }
+  for(const side of [right,house45.rear]){
+    for(const y of [1.88,4.966])for(const k of sides){
+      if(side===right||k===-1)largeSash(side,k*4.029,y)
+    }
+    largeSash(side,0,4.966)
+  }
+  for(const y of [1.88,4.966])for(const x of [-2.837,2.576])largeSash(garden,x,y)
+  entrance(right,'hall',0,1.478,green,{kind:'glazed',height:2.297,fanlight:'round',fanHeight:.719})
+  arch(right,0,2.415,.817,.817,.139,.217,trim)
+  for(const k of sides){
+    right.box(k*.867,1.258,.071,.18,2.315,.197,trim)
+    right.beam(k*.981,2.811,.061,k*.981,3.18,.521,.149,trim)
+    right.box(k*.981,3.219,.293,.493,.133,.701,trim)
+    right.beam(k*1.377,3.249,.539,0,3.988,.539,.169,trim)
+  }
+  stack(right,-5.627,10.026,-5.39,3,stone)
+  stack(right,1.551,10.24,-5.39,2,tile)
+  yardRoom('wood-green-45-store',[-14885,-4123],[-14879,-4131],4.51,3.75,2.36,'cdw',
+    {source:'OS parcel 124, POX0650323'})
+  yardGate(run(-14922,-4117,-14911,-4109.57),{clear:2.32,x:-.772,height:1.46,wall,cap:dressing})
+  yardGate(run(-14911,-4109.57,-14882,-4090),{clear:2.34,x:-12.12,height:1.56,wall,cap:dressing})
   boundary([[-14879,-4092],[-14860,-4107]],.94)
-  path([[-14907.63,-4115.71],[-14911.52,-4109.93],[-14917,-4102]],1.83)
+  path([f.survey(0,.11),[-14917.14,-4113.71],[-14922,-4107]],1.66)
+  path([right.survey(0,.11),[-14906.55,-4106.55],[-14911.72,-4099]],1.83)
   parcel([[-14916,-4119],[-14898,-4106],[-14885,-4096],[-14906,-4105],[-14921,-4115]],lawn)
+}
+
+// Small houses climbing Narrow Hill and Madley Lane. OS SP3510
+// and SP3610–11. Lower and upper rhythms from the plot schedules
+// below, sash weights and lintels after WODC CAA §§8.3–4. Infer
+// the unphotographed yard faces. No further opening on party walls.
+function house([a,b,A,B],depth,eaves,rise,down,up,cover=slab,stacks='lr'){
+  const name=a>=-14845?'madley':a<=-15015?'narrow-hill':'wood-green'
+  const line=run(a,b,A,B)
+  const base=Math.min(-.73,...sides.flatMap(k=>[0,-depth].map(z=>groundLevel(line,k*line.w/2,z)-.417)))
+  const {front,rear}=streetRange({
+    id:'witney/'+name+'-'+Math.abs(Math.round(a))+'-'+Math.abs(Math.round(b)),period:1905,
+    source:'OS SP3510–3611, WODC Witney & Cogges CAA §§8.3–4',
+    inferred:'Openings, yard windows, chimneys and hood',
+    from:[a,b],to:[A,B],depth,eaves,roof:{rise,cover},wall:material('rubble',stone),
+    gableEnds:[],gableBase:base
+  },line)
+  const width=front.w
+  for(const [level,row] of [down,up].entries()){
+    const step=width/row.length
+    for(const [i,code] of [...row].entries()){
+      const x=step*(i+.5)-width/2
+      if(code==='d'){
+        const sill=entrance(front,'entry-'+i,x,1.016,cover===slab?oak:green,
+          {kind:cover===slab?'boarded':'panelled',height:2.052})
+        if(cover===slab)front.box(x,sill+2.143,.039,1.414,.156,.174,oak)
+        else{
+          front.box(x,sill+2.296,.266,1.607,.079,.712,cover,0,0,.22)
+          for(const k of sides)front.beam(x+k*.594,sill+1.942,.092,x+k*.594,sill+2.202,.496,.086,green)
+        }
+        entrance(rear,'yard-'+i,-x,.911,oak,{kind:'boarded',height:1.944})
+        continue
+      }
+      const sash=code==='s',id=(level?'chamber-':'lower-')+i
+      const w=Math.min(step-.548,sash?1.213:step>3.72?1.625:1.304)
+      const h=sash?(level?1.463:1.596):(level?1.046:1.235)
+      const y=level?eaves-h/2-.437:groundLevel(front,x)+1.513
+      front.opening({id,x,y,width:w,height:h,kind:sash?'sash':'casement',
+        lights:sash||w>1.51?3:2,rows:sash?4:2})
+      front.box(x,y+h/2+.078,.04,w+.328,.15,.158,sash?trim:oak)
+      if(!level||i===0||i===row.length-1)
+        rear.opening({id:'back-'+id,x:-x,y:level?eaves-1.08:groundLevel(rear,-x)+1.39,
+          width:1.114,height:1.084,kind:'casement',lights:2,rows:2})
+    }
+  }
+  for(const s of stacks){
+    const k=s==='l'?-1:s==='r'?1:0
+    stack(front,k*(width/2-.726),eaves+rise-.471,-depth/2,k?2:4,cover===slab?stone:tile)
+    if(k)front.cyl(k*(width/2-.146),eaves/2-.28,.152,.049,.049,eaves+.508,iron,6)
+  }
 }
 
 // SP3510, the short house below the fork. The ground at the upper
@@ -90,7 +181,7 @@ function chestnuts(){
 // thresholds independently, keeping one level ridge and upper floor.
 function hillCottage(){
   const {front,rear}=streetRange({
-    id:'witney/narrow-hill-cottage',period:'1910–12',source:'OS SP3510',
+    id:'witney/narrow-hill-cottage',period:1905,source:'OS SP3510',
     from:[-15074.45,-3928.03],to:[-15079.49,-3920.1],depth:4.16,
     eaves:5.07,wall:material('rubble',stone),roof:{rise:2.43,cover:slab}
   })
@@ -122,24 +213,24 @@ function narrowHill(g){
   house([-15051,-3980,-15043,-3992],5.74,4.66,2.53,'wdwdw','wwww',tile)
   house([-15042,-3994,-15034,-4005],6.21,5.21,2.69,'wwdw','www',slab)
   house([-15033,-4006,-15024,-4018],6.46,5.23,2.86,'sdss','sss',slate)
-  barn([-15047,-3998,-15057,-4006],4.33)
-  barn([-15061,-3988,-15069,-3994],3.88)
-  barn([-15075,-3970,-15086,-3979],4.22)
-  barn([-15091,-3969,-15099,-3957],4.63)
-  barn([-15100,-3930,-15113,-3942],5.62,3.57,2.31,slab)
+  yardRoom('hill-yard',[-15047,-3998],[-15057,-4006],4.33,3.01,1.72,'wcw',{source:'OS SP3510–3611'})
+  yardRoom('hill-end',[-15061,-3988],[-15069,-3994],3.88,2.97,1.41,'dw',{source:'OS SP3510–3611'})
+  yardRoom('hill-shed',[-15075,-3970],[-15086,-3979],4.22,3.21,1.97,'wdcw',{source:'OS SP3510–3611'})
+  yardRoom('hill-barn',[-15091,-3969],[-15099,-3957],4.63,3.13,2.35,'ccw',{source:'OS SP3510–3611'})
+  yardRoom('hill-back',[-15100,-3930],[-15113,-3942],5.62,3.57,2.31,'wcwd',{source:'OS SP3510–3611'})
   house([-15057,-3953,-15051,-3947],5.32,4.68,2.51,'dww','ww',slab,'l')
   house([-15029,-3987,-15048,-3963],6.79,5.21,2.67,'wdwwdwwdw','wwwwww',slab,'lcr')
   house([-15018,-4003,-15028,-3991],5.62,5.29,2.71,'sds','sss',slate)
   house([-15024,-3980,-15037,-3962],4.74,4.78,2.42,'dwwdww','wwww',slab)
-  barn([-15016,-3989,-15020,-3984],2.91)
+  yardRoom('hill-fuel',[-15016,-3989],[-15020,-3984],2.91,2.77,1.54,'dw',{source:'OS SP3510–3611'})
   house([-15069.4,-3935.62,-15074.37,-3928.16],5.12,4.87,2.46,'wdw','ww',slab,'r')
   hillCottage()
   house([-15084.58,-3916,-15087.81,-3910.41],4.11,4.91,2.21,'wd','ww',slate,'l')
   house([-15087.9,-3910.27,-15090.74,-3906],4.08,5.08,2.17,'dw','ww',slate,'r')
   house([-15065.21,-3936.84,-15058.2,-3932.81],4.4,5.14,2.23,'wwd','ww',slab,'l')
   house([-15058.11,-3932.76,-15052.42,-3929.4],4.32,5.25,2.19,'wd','ww',slab,'r')
-  barn([-15051.43,-3928.72,-15045.23,-3925.61],3.55)
-  barn([-15023,-3920,-15037,-3925],4.68,3.09,1.89,slab)
+  yardRoom('hill-wash',[-15051.43,-3928.72],[-15045.23,-3925.61],3.55,2.95,1.462,'wd',{source:'OS SP3510–3611'})
+  yardRoom('hill-east',[-15023,-3920],[-15037,-3925],4.68,3.09,1.89,'cw-w',{source:'OS SP3510–3611'})
   boundary([[-15074,-3915],[-15045,-3892]])
   boundary([[-15065,-3928],[-15049,-3917],[-15041,-3910]])
   boundary([[-15031,-3950],[-15015,-3963],[-15014,-3978]],.91)
@@ -168,7 +259,7 @@ function common(g){
   path([[-14933,-4124],[-14934,-4122]],1.21)
   // Packer's views show an avenue on the north side of the green,
   // with open grass in front. Keep the path to No.43 between trunks.
-  for(const [a,b,h] of [[-14939,-4119,13],[-14921,-4107,15],[-14903,-4092,14],
+  for(const [a,b,h] of [[-14939,-4119,13],[-14918,-4105,15],[-14903,-4092,14],
     [-14881,-4078,16],[-14862,-4062,13],[-14895,-4096,14]])broadleaf(g,a,b,h,true)
   for(const [a,b,h] of [[-14975,-4038,10],[-15010,-3972,6],
     [-14995,-3955,8],[-15035,-3942,7],[-14950,-4052,9]])tree(g,a,b,h)
@@ -189,7 +280,7 @@ function common(g){
 function greenCorner(){
   const wall=material('rubble',stone)
   const {front,rear,left,right}=hippedRange({
-    id:'witney/wood-green-corner',source:'OS SP3610, POX0170243 and POX0170244',period:'1910–12',
+    id:'witney/wood-green-corner',source:'OS SP3610, POX0170243 and POX0170244',period:1905,
     from:[-14942,-4130],to:[-14927,-4120],depth:10.47,eaves:6.51,
     wall,roof:{rise:3.32,cover:slab}
   })
@@ -221,7 +312,7 @@ function greenCorner(){
 function granary(g){
   const wall=material('rubble',stone)
   const {front,right,rear}=hippedRange({
-    id:'witney/wood-green-granary',period:'1910–12',source:'NHLE 1214026, POX0650323',
+    id:'witney/wood-green-granary',period:1905,source:'NHLE 1214026, POX0650323',
     from:[-14860.1,-4119.3],to:[-14855.48,-4115.45],depth:6.02,
     eaves:6.61,wall,roof:{rise:2.39,cover:slab}
   })
@@ -255,15 +346,15 @@ function granary(g){
 function upper(g){
   chestnuts()
   greenCorner()
-  barn([-14910,-4135,-14902,-4146],4.21,3.04,1.87)
+  yardRoom('green-stable',[-14910,-4135],[-14902,-4146],4.21,3.04,1.87,'cwcd',{source:'OS SP3510–3611'})
   granary(g)
   house([-15002,-4079,-14995,-4090],6.32,4.66,2.95,'wdww','www',slab)
   house([-14987,-4101,-14976,-4116],6.65,4.83,2.89,'wdwwdw','wwww',slab)
   house([-14961,-4134,-14976,-4144],8.71,5.84,3.44,'sdss','ssss',slab)
-  barn([-14979,-4147,-14969,-4160],4.61,3.14,1.9,slate)
+  yardRoom('green-coach',[-14979,-4147],[-14969,-4160],4.61,3.14,1.9,'wccw',{source:'OS SP3510–3611',cover:slate})
   house([-14995,-4131,-14982,-4147],7.32,5.51,3.21,'wdwwd','www',slab)
-  barn([-14951,-4141,-14957,-4147],4.25)
-  barn([-14953,-4182,-14960,-4188],4.62)
+  yardRoom('green-hearth',[-14951,-4141],[-14957,-4147],4.25,3.032,1.661,'dw',{source:'OS SP3510–3611'})
+  yardRoom('green-hay',[-14953,-4182],[-14960,-4188],4.62,3.381,1.685,'cw',{source:'OS SP3510–3611'})
   boundary([[-14951,-4137],[-14942,-4151],[-14963,-4168]])
   hedge([[-14979,-4128],[-14961,-4113]])
   hedge([[-15045,-4145],[-15006,-4121],[-14973,-4099]],1.36)
@@ -275,9 +366,9 @@ function upper(g){
   house([-14912,-4258,-14904,-4272],13.29,6.64,3.81,'ssds','ssss',slate)
   house([-14900,-4252,-14893,-4264],5.75,6.09,3.67,'ss','ss',tile)
   house([-14887,-4304,-14877,-4321],11.12,6.28,3.98,'ssds','ssss',slate)
-  barn([-14864,-4320,-14881,-4330],5.31,4.8,2.86,slate)
-  barn([-14889,-4328,-14898,-4334],4.44)
-  barn([-14946,-4306,-14942,-4312],5.44)
+  yardRoom('elmfield-stable',[-14864,-4320],[-14881,-4330],5.31,4.8,2.86,'wccdw',{source:'OS SP3510–3611',cover:slate,loft:1})
+  yardRoom('elmfield-feed',[-14889,-4328],[-14898,-4334],4.44,2.94,1.53,'cdw',{source:'OS SP3510–3611'})
+  yardRoom('gables-coach',[-14946,-4306],[-14942,-4312],5.44,3.21,1.737,'cw',{source:'OS SP3510–3611'})
   parcel([[-14987,-4307],[-14947,-4355],[-14841,-4286],[-14881,-4229]],lawn)
   path([[-14874,-4250],[-14894,-4245],[-14903,-4252],[-14917,-4260]],2.52)
   path([[-14855,-4274],[-14877,-4295],[-14869,-4310],[-14866,-4323]],2.66)
@@ -293,22 +384,22 @@ function upper(g){
 function madley(g){
   house([-14843,-4033,-14825,-4047],6.27,5.46,2.58,'wdwwdw','wwww',slab)
   house([-14824,-4048,-14811,-4057],6.37,5.17,2.74,'wsdw','www',slate)
-  barn([-14823,-4037,-14815,-4025],4.35)
+  yardRoom('madley-end',[-14823,-4037],[-14815,-4025],4.35,3.35,1.89,'cwcd',{source:'OS SP3510–3611'})
   // OS SP3610 Madley Lane. Detached ranges on 122a and 126,
   // pairs set back on 127 and the much tighter cottages opposite.
   // EA 1 m roof sections for surviving pairs. Ground-floor bays,
   // rear kitchens and date of individual infill pairs uncertain.
   house([-14776,-4119,-14769,-4126],6.21,5.31,2.78,'sds','sss',slab)
   house([-14762,-4130,-14768,-4136],4.72,4.77,2.23,'wd','ww',slab,'l')
-  barn([-14800,-4160,-14795,-4165],5.42)
+  yardRoom('madley-shed',[-14800,-4160],[-14795,-4165],5.42,3.07,1.72,'wd',{source:'OS SP3510–3611'})
   house([-14700,-4169,-14688,-4173],8.41,5.73,3.21,'sdss','ssss',slate)
-  barn([-14694,-4184,-14689,-4186],6.67)
+  yardRoom('madley-barn',[-14694,-4184],[-14689,-4186],6.67,3.37,2.26,'c',{source:'OS SP3510–3611'})
   house([-14658,-4183,-14645.9,-4187.5],11.66,5.74,3.34,'sdds','ssss',slate,'c')
   house([-14637.5,-4196,-14625.6,-4199.7],8.41,5.41,3.14,'dssd','ssss',slate)
   house([-14617.3,-4203.4,-14606.8,-4207],7.43,5.24,2.61,'sdds','ssss',slate,'c')
-  barn([-14619,-4215,-14613,-4217],2.47)
+  yardRoom('madley-fuel',[-14619,-4215],[-14613,-4217],2.47,2.91,1.57,'dw',{source:'OS SP3510–3611'})
   house([-14592.4,-4201.8,-14588.4,-4205.1],14.31,5.13,3.04,'sd','ss',tile)
-  barn([-14581,-4209,-14587,-4219],3.76)
+  yardRoom('madley-plot',[-14581,-4209],[-14587,-4219],3.76,3.09,1.8,'cdw',{source:'OS SP3510–3611'})
   house([-14577,-4205,-14563,-4209],7.72,5.48,2.88,'wdwdw','wwww',slate)
   house([-14725.5,-4118,-14741,-4110.5],5.14,4.78,2.28,'wdwwdw','wwww',slab)
   house([-14719,-4119.5,-14725,-4116.8],7.93,5.31,2.39,'sd','ss',slate,'l')
@@ -319,8 +410,8 @@ function madley(g){
   house([-14590.6,-4166.2,-14601.3,-4163],10.03,5.14,2.72,'sdds','ssss',slate)
   house([-14582.2,-4169.3,-14590.3,-4166.6],8.66,5.68,3.23,'sds','sss',tile)
   house([-14567,-4174.1,-14581.9,-4169.2],9.37,5.32,2.91,'sdssds','ssss',slate)
-  barn([-14690.5,-4083,-14686.5,-4085],5.12)
-  barn([-14661,-4079,-14656,-4081],5.36)
+  yardRoom('madley-dairy',[-14690.5,-4083],[-14686.5,-4085],5.12,3.14,2.2,'d',{source:'OS SP3510–3611'})
+  yardRoom('madley-byre',[-14661,-4079],[-14656,-4081],5.36,2.87,2.3,'c',{source:'OS SP3510–3611'})
   house([-14641,-4079,-14651.5,-4075],6.21,4.96,2.41,'sdds','ssss',slate)
   house([-14622,-4086.5,-14632.4,-4082.3],6.17,5.13,2.32,'dssd','ssss',tile)
   // Plots 156a, 157 and 161a turn progressively towards the road.
@@ -332,10 +423,10 @@ function madley(g){
   house([-14473.4,-4234.4,-14462.5,-4237.2],11.18,5.56,2.95,'ssddss','ssss',tile,'c')
   house([-14460.3,-4238,-14449,-4241.4],9.84,5.42,2.67,'sdds','ssss',slate)
   house([-14427,-4249.4,-14422.8,-4252.1],11.22,4.99,2.53,'wd','ww',slab,'l')
-  barn([-14436,-4258.4,-14444.1,-4271.3],3.69,3.23,1.66,slate)
+  yardRoom('madley-carts',[-14436,-4258.4],[-14444.1,-4271.3],3.69,3.23,1.66,'wcw',{source:'OS SP3510–3611',cover:slate})
   house([-14411.4,-4256.7,-14399,-4266],8.19,5.21,2.95,'wdwwdw','wwww',slate)
   house([-14395,-4267.7,-14381.4,-4277.5],11.7,5.65,3.09,'sdssds','ssss',slate)
-  barn([-14374,-4283,-14380,-4290],6.1)
+  yardRoom('madley-lane',[-14374,-4283],[-14380,-4290],6.1,3.08,1.924,'wd',{source:'OS SP3510–3611'})
   house([-14480.6,-4185,-14490.2,-4182],11.77,5.47,3.11,'sds','sss',tile)
   for(const line of [
     [[-14749,-4127],[-14794,-4172]], [[-14756,-4123],[-14810,-4176]],
@@ -386,17 +477,17 @@ function middlefield(g){
   }
   hedge([[-14772,-4316],[-14737,-4287],[-14620,-4399]])
   hedge([[-14721,-4340],[-14701,-4321]])
-  barn([-14749,-4299,-14742,-4294],4.57)
-  house([-14632.5,-4729,-14607.6,-4750.7],5.76,5.42,3.31,'sdsws','sssss',slab)
-  barn([-14608,-4749,-14592,-4731],7.62,4.27,3.64,slab)
-  barn([-14621,-4729.8,-14612,-4719.8],5.14,3.63,2.56)
-  barn([-14607,-4725.6,-14600.9,-4731.3],5.17,3.42,2.38,slab)
-  barn([-14591,-4727,-14575,-4710],7.28,4.16,3.17,slab)
-  barn([-14589,-4712,-14603,-4702],6.63,3.58,2.72)
-  barn([-14603,-4702,-14625.3,-4687.2],6.47,4.8,3.66,slab)
-  barn([-14643,-4688,-14654,-4685],6.13,3.45,2.12)
-  barn([-14660,-4706,-14653,-4709],6.36,3.59,2.77,slab)
-  barn([-14648,-4723,-14653,-4733],4.45)
+  yardRoom('middlefield-end',[-14749,-4299],[-14742,-4294],4.57,3.19,2.36,'wc',{source:'OS SP3510–3611'})
+  farmhouse([-14632.5,-4729,-14607.6,-4750.7],5.76,5.42,3.31,'sdsws','sssss',slab)
+  farmShed([-14608,-4749,-14592,-4731],7.62,4.27,3.64,slab)
+  farmShed([-14621,-4729.8,-14612,-4719.8],5.14,3.63,2.56)
+  farmShed([-14607,-4725.6,-14600.9,-4731.3],5.17,3.42,2.38,slab)
+  farmShed([-14591,-4727,-14575,-4710],7.28,4.16,3.17,slab)
+  farmShed([-14589,-4712,-14603,-4702],6.63,3.58,2.72)
+  farmShed([-14603,-4702,-14625.3,-4687.2],6.47,4.8,3.66,slab)
+  farmShed([-14643,-4688,-14654,-4685],6.13,3.45,2.12)
+  farmShed([-14660,-4706,-14653,-4709],6.36,3.59,2.77,slab)
+  farmShed([-14648,-4723,-14653,-4733],4.45)
   parcel([[-14638,-4723],[-14613,-4743],[-14590,-4729],[-14622,-4701]],gravel)
   parcel([[-14613,-4659],[-14582,-4686],[-14560,-4664],[-14587,-4631]],pasture)
   path([[-14645,-4727],[-14631,-4721],[-14619,-4724]],2.56)

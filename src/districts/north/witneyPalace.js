@@ -1,61 +1,108 @@
 import {ironwork} from '../../architecture/railings.js'
 import {hippedRange} from '../../architecture/hipped.js'
 import {hoodMould} from '../../architecture/hood.js'
-import {streetRange} from '../../architecture/stoneRange.js'
+import {streetRange,projection} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
-import {run,face,wall,pitch,stack,pi,sides,trim,oak,lead,pane} from '../../architecture/range.js'
+import {Color} from 'three'
+import {blade,carving} from '../../architecture/ornament/relief.js'
+import {shield} from '../../architecture/ornament/sculpture.js'
+import {mitre} from '../../architecture/ornament/heraldry.js'
+import {pediment} from '../../architecture/classical/portico.js'
+import {section} from '../../architecture/profiles.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {run,face,wall,pitch,stack,pi,sides,trim,oak,lead,gradedSill} from '../../architecture/range.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {path,parcel,lawn,gravel,oval} from '../../landscape/cover.js'
 
 const stone='#c5b79d',tile='#796f60',dress=material('ashlar','#d4c5aa')
 
-const rectorySite={period:1913,wall:dress,source:'OS SP3509S parcel 29, EA SP35NE, NHLE 1212211, POX0570074 (1964)',
+const rectorySite={period:1905,wall:dress,source:'OS SP3509S parcel 29, EA SP35NE, NHLE 1212211, POX0570074 (1964)',
   inferred:'Dimensions of sash boxes and dormers, rear lights and carved detail.'}
-const mountSite={period:1913,wall:dress,source:'OS SP3509S parcel 24, EA SP35NE, POX0442550/55/56/59 (1982)',
+const mountSite={period:1905,wall:dress,source:'OS SP3509S parcel 24, EA SP35NE, POX0442550/55/56/59 (1982)',
   inferred:'Bay spacing and openings beyond the porch, roof junction and stack positions.'}
 const flat={rise:0,cover:lead}
 
+// POX0570074: a low segment, struck on the chord joining the
+// springing blocks. Return the soffit to the timber in the wall cut.
+function architrave(f,x,b,w,h){
+  const r=w/2,t=b+h,d=.142,R=(r*r+d*d)/(2*d)
+  const arc=Array.from({length:13},(_,j)=>{
+    const u=r*(j/6-1)
+    return [x+u,t-R+Math.sqrt(R*R-u*u)]
+  })
+  const draw=mouldings(f,380),colour=new Color('#d4c6aa')
+  for(let i=0;i<12;i++){
+    const [u,y]=arc[i],[v,z]=arc[i+1]
+    draw(colour,[u,y,.041],[v,z,.041],[v,t+.025,.041],[u,t+.025,.041])
+  }
+  section([[x-r,b],...arc,[x+r,b]],[[0,-.097],[0,.083],[.041,.126],
+    [.079,.126],[.103,.099],[.145,.099],[.148,-.03]],(...p)=>draw(colour,...p))
+}
 function sash(f,x,y,w,h,lights=2,rows=2){
   f.opening({id:'sash-'+x+'-'+y,kind:'sash',x,y,width:w,height:h,lights,rows})
-  hoodMould(f,{x,spring:y+h/2,radius:w/2+.08,rise:.18,thickness:.14,colour:trim})
-  for(const k of sides)f.box(x+k*(w/2+.08),y,.066,.15,h,.15,trim)
+  architrave(f,x,y-h/2,w,h)
+}
+
+// NHLE 1212211 identifies Trelawney's arms. Retain the family
+// chevron in low relief. The photograph cannot resolve tinctures,
+// subsidiary charges or impalement. Mitre and leaves reconstructed.
+function rectoryArms(f){
+  f.part('arms',{x:0,y:3.764,width:.873,height:1.198,projection:.343,kind:'carving'})
+  f.box(0,3.698,.139,.781,1.139,.286,dress)
+  f.box(0,3.167,.157,.896,.126,.367,trim)
+  pediment(f,{y:4.214,width:.908,z:.361,depth:.378,rise:.156,colour:trim,stonework:dress})
+  shield(f,{y:3.589,z:.269,size:.574,colour:trim,range:106,charge:g=>{
+    g.slab([[-.39,-.077],[0,.244],[.39,-.077],[.353,-.216],[0,.063],[-.353,-.216]],0,.055,.012)
+  }})
+  mitre(carving(f,{y:3.874,z:.318,size:.246,range:106,colour:trim}))
+  for(const k of sides){
+    const side=carving(f,{x:k*.278,y:3.433,z:.262,size:.331,range:106,colour:'#c6b395'})
+    side.tube([[-k*.57,-.611,.023],[k*.016,-.371,.09],[k*.313,.057,.13],[k*.35,1.19,.038]],.064)
+    for(const h of [0,.463])blade(side.child(k*.14,h,.093,.783,k*.084),{curl:.197,lobes:2,veins:false})
+  }
 }
 
 // OS SP3509S parcel 29. NHLE 1212211, 1053057. POX0570074 (1964)
 // shows the ashlar house despite the catalogue's Church Green address.
-// EA SP35NE ridge 12 m, stack tops 14 m. Arms reduced to shield relief.
+// EA SP35NE ridge 12 m, stack tops 14 m. Segmental architraves and aprons.
 // Coach entry blocking date uncertain. Yard ranges inferred from plan.
 function rectory(){
   const f=run(-15417,-2729,-15418.5,-2743)
-  const {front,rear,left:south,right:north}=hippedRange({...rectorySite,id:'witney/old-rectory',
+  const {model,front,rear,left:south,right:north}=hippedRange({...rectorySite,id:'witney/old-rectory',
     depth:12.7,eaves:8.16,roof:{rise:3.84,cover:tile}},f)
   for(const k of sides){
     f.box(k*3.1,11.91,-6.35,2.43,4.18,.89,stone)
     f.box(k*3.1,13.95,-6.35,2.68,.22,1.08,trim)
+    f.box(k*3.1,13.613,-6.35,2.575,.093,1.027,dress)
+    for(const u of [-1,0,1])f.box(k*3.1+u*1.166,12.317,-6.35,.123,2.628,.988,dress)
   }
   for(const p of [front,rear]){
-    p.box(0,4,.09,f.w,.2,.24,trim)
+    p.moulding({y:4,colour:trim,mitres:[1,1],profile:[[0,-.098],[.134,-.098],[.134,.066],[0,.102]]})
+    p.moulding({y:7.92,colour:trim,mitres:[1,1],profile:[[0,-.103],[.092,-.103],[.196,-.017],[.243,.081],[0,.1]]})
     for(const k of sides)p.box(k*6.62,3.88,.047,.59,7.84,.132,dress)
     for(const x of [-5.22,-2.61,0,2.61,5.22]){
       if(x)sash(p,x,2.03,1.41,2.42,1)
       if(x||p===front)sash(p,x,5.66,1.41,2.32)
-      p.box(x,7.62,.064,1.67,.54,.17,trim)
+      p.box(x,7.604,.051,1.934,.59,.135,dress)
+      for(const k of sides)p.box(x+k*.747,7.182,.051,.44,.258,.135,dress)
     }
     for(const x of [-2.45,0,2.45]){
-      const dormer=face(p,x,-1.27)
-      dormer.box(0,8.68,-1.07,1.46,1.56,2.14,stone)
-      dormer.box(0,8.82,.03,1.16,1.05,.09,pane)
-      for(const u of [-.58,-.19,.19,.58])dormer.box(u,8.82,.09,.06,1.11,.08,trim)
-      pitch(face(dormer,0,-1.11,pi/2),0,9.46,0,2.35,1.57,.57,tile,stone)
+      const dormer=face(p,x,-.51)
+      const outer=projection(model,(p===front?'east':'west')+'-dormer-'+x,dormer,
+        {width:1.592,base:8.426,top:9.934,depth:2.83,wall:dress})
+      outer.opening({id:'pair',kind:'casement',x:0,y:9.223,width:1.172,height:1.096,lights:2,rows:1})
+      pitch(face(dormer,0,-1.448,pi/2),0,9.885,0,2.895,1.595,.559,tile,stone)
+      pediment(outer,{y:9.914,z:.176,width:1.704,rise:.588,depth:.243,colour:trim,stonework:dress})
     }
   }
-  front.door({id:'entrance',width:1.34,height:2.32,sill:.1,fanlight:'square',fanHeight:.54,paint:oak})
-  front.box(0,3.1,.178,1.892,.169,.45,trim)
-  front.box(0,3.52,.15,.51,.51,.22,trim,0,pi/4)
+  front.door({id:'entrance',width:1.34,height:2.32,sill:.1,fanlight:'square',fanHeight:.61,paint:oak})
+  architrave(front,0,.098,1.48,2.936)
+  rectoryArms(front)
   rear.opening({kind:'fan',id:'stairs',x:0,y:4.03,width:1.64,height:4.18})
   for(const p of [south,north]){
-    p.box(0,4,.09,12.7,.2,.24,trim)
+    p.moulding({y:4,colour:trim,mitres:[1,1],profile:[[0,-.098],[.134,-.098],[.134,.066],[0,.102]]})
+    p.moulding({y:7.92,colour:trim,mitres:[1,1],profile:[[0,-.103],[.092,-.103],[.196,-.017],[.243,.081],[0,.1]]})
     for(const x of [-4.52,-1.53,1.53,4.52])sash(p,x,5.66,1.41,2.32)
   }
   for(const x of [-4.18,4.18]){
@@ -94,7 +141,7 @@ function rectory(){
 }
 
 
-// OS SP3509S parcel 24, c.1913. NHLE 1018654: site of the Bishop's
+// OS SP3509S parcel 24, c. March 1905. NHLE 1018654: site of the Bishop's
 // Palace beneath house and grounds, before the 1984 excavation.
 // POX0442550/55/56/59 (1982) porch, sashes and garden; EA SP35NE T-shaped ridge
 // 9.58 m. Bay spacing, service roofs, planting and boundary heights inferred.
@@ -122,7 +169,8 @@ function mount(){
     stack(f,-2.62,8.86,-4.95+k*2.68,3,stone)
   }
   west.box(0,3.12,.61,3.17,.34,1.63,trim)
-  pitch(face(west,0,.69,pi/2),0,3.29,0,1.52,3.27,.58,lead,trim)
+  // Shallow curved head on the west garden portico, POX0442556.
+  pediment(west,{y:3.32,width:3.17,z:1.348,depth:1.39,rise:.742,round:true,colour:trim,stonework:dress})
   const wing=run(-15282,-2762,-15267,-2762)
   const {front:garden,left,right}=hippedRange({...mountSite,id:'witney/mount-garden-wing',
     depth:8,eaves:7.13,roof:{rise:2.45,cover:tile}},wing)
@@ -138,10 +186,21 @@ function mount(){
     [-15254,-2740,-15259,-2771,4.39,3.41],
     [-15265,-2777,-15251,-2778,6,3.76]
   ]){
-    const {front:p}=streetRange({id:'witney/mount-yard-'+(-b),period:1913,from:[a,b],to:[A,B],
+    const {front:p}=streetRange({id:'witney/mount-yard-'+(-b),period:1905,from:[a,b],to:[A,B],
       source:'OS SP3509S parcel 24, east service court',inferred:'Roof form, heights and openings.',
       depth:d,eaves:h,wall:material('rubble',stone),roof:{rise:1.92,cover:tile}})
-    p.door({id:'yard-door',width:2.85,height:2.42,sill:.1,kind:'boarded',paired:true,paint:oak})
+    const wide=b!==-2732
+    const aperture=wide?2.85:1.168
+    p.door({id:'yard-door',width:aperture,height:wide?2.42:2.04,sill:gradedSill(p,0,aperture),kind:'boarded',
+      paired:wide,paint:wide?oak:'#4d594a'})
+    if(b===-2740){
+      p.door({id:'stable',x:6.754,width:1.556,height:2.176,sill:gradedSill(p,6.754,1.556),kind:'boarded',paint:oak})
+      p.door({id:'stable-south',x:-6.754,width:1.556,height:2.176,sill:gradedSill(p,-6.754,1.556),kind:'boarded',paint:oak})
+    }
+    if(b===-2732){
+      stack(p,2.857,5.859,-4.66,2,stone)
+      p.opening({id:'loft',x:0,y:3.404,width:1.227,height:.998,lights:2,rows:2,kind:'casement'})
+    }
     const n=Math.floor(p.w/8)
     for(let i=1;i<=n;i++)for(const k of sides){
       const x=k*i*p.w/(2*n+1)
@@ -178,7 +237,7 @@ function rectoryGarden(g){
 // Mount House, OS parcel 24. POX0170204 looks across the Green to
 // the trees behind the almshouses. POX0442553/56/57/59 (1982) show
 // the open lawn, perimeter hedge, large spreading trees and curved
-// borders. The 1913 planting pattern and bed positions are conjectural.
+// borders. The 1905 planting pattern and bed positions are conjectural.
 function mountGarden(g){
   for(const p of [
     [-15328,-2785,9],[-15322,-2777,13],[-15326,-2766,11.8],

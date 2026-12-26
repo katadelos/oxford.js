@@ -1,3 +1,12 @@
+import {building} from '../../architecture/building.js'
+import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
+import {profile,runMoulding} from '../../architecture/geometry/moulding.js'
+import {gableFace} from '../../architecture/gable.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {cottageRange,entrance,yardRoom} from './witneyNorthRanges.js'
+import {throughRange} from '../../architecture/passage.js'
+import {countyCourt} from './witneyCourt.js'
+import {trinity} from './witneyTrinity.js'
 import {villageHedge} from './duckHedges.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {hippedRange} from '../../architecture/hipped.js'
@@ -7,7 +16,7 @@ import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {industrialRange} from '../../architecture/industrial.js'
 import {millNeighbours,stapleHall} from './witneyStaple.js'
-import {run,face,shell,wall,arch,pitch,pediment,stack,sash,opening,door,trim,slate,brick,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
+import {run,face,wall,arch,pitch,pediment,stack,trim,slate,brick,pi,sides,gradedSill,groundLevel} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {bed,path,parcel,gravel,clay,lawn} from '../../landscape/cover.js'
 
@@ -17,78 +26,125 @@ import {bed,path,parcel,gravel,clay,lawn} from '../../landscape/cover.js'
 // Door positions, garden divisions and the colours are estimates.
 // Breaks include the side courts and covered carriage ways on the OS.
 const rubble='#bdac8e',ash='#cdb997',wash='#e2d8bf',tile='#877a67'
-const green='#304e43',oak='#503326',pane='#38454a'
-function house(a,b,A,B,d,h,r,bays,c=rubble,roof=tile,dormers=[]){
-  const f=run(a,b,A,B),back=shell(f,d,h,r,c,roof)
-  const step=f.w/bays.length
+const green='#304e43',oak='#503326'
+
+// POX0138409, POX0138420 (c.1900), POX0561032. The first
+// floor often has a single casement above the lower pair. Windows
+// facing gardens are smaller. Opening positions between surviving
+// returns and colours are inferred, as is the use of the glazed bays.
+function house(a,b,A,B,d,h,r,bays,c=rubble,roof=tile,dormers=[],name){
+  const span=Math.hypot(A-a,B-b),step=span/bays.length
+  const greenRoad=b< -3848
+  const id=name??(greenRoad?'wood-green-plot-':'oxford-hill-')+Math.abs(Math.round(a))+'-'+Math.abs(Math.round(b))
+  const source=greenRoad?'OS SP3510/3610, POX0118765 background':
+    'OS SP3610, Picture Oxon POX0138409, POX0138420 and POX0561032'
+  const {front:f,rear}=cottageRange({id:'witney/'+id,period:1905,source,
+    inferred:'Roof breaks, upper casements, hoods and yard lights',
+    from:[a,b],to:[A,B],depth:d,eaves:h,roof:{rise:r,cover:roof},
+    wall:material(c===wash?'render':'rubble',c)
+  },dormers.map(j=>({x:(j+.5)*step-span/2})))
   for(const [i,code] of [...bays].entries()){
-    const x=(i+.5)*step-f.w/2,w=Math.min(step*.52,1.32)
-    if(code==='d')door(f,x,1.07,2.37,c===wash?green:oak)
-    if(code==='s')sash(f,x,1.62,w,1.79,3)
-    if(code==='c')opening(f,x,1.51,1.51,1.38,3,1)
-    if(code==='b'){
-      const bay=face(f,x,.51)
-      bay.box(0,1.24,-.33,step-.2,3.47,.66,green)
-      opening(bay,0,1.6,step-.66,1.92,4,1,trim)
-      bay.box(0,2.92,0,step,.23,.32,trim)
+    const x=(i+.5)*step-span/2,w=Math.min(step*.54,1.33),cross=code==='c'||code==='w'
+    const kind=cross?'casement':'sash'
+    if(code==='d'){
+      const paint=c===wash?green:oak
+      const sill=entrance(f,'entry-'+i,x,1.03,paint,{kind:roof===tile?'boarded':'panelled'})
+      entrance(rear,'yard-'+i,-x,.95,oak,{kind:'boarded',height:1.99})
+      if(roof===slate||c===wash){
+        f.box(x,sill+2.363,.31,1.57,.124,.776,tile,0,0,.136)
+        for(const k of sides)f.beam(x+k*.612,sill+2.07,.08,x+k*.612,sill+2.284,.546,.092,paint)
+      }
+    }else{
+      if(code==='b'){
+        const width=step-.52
+        f.bay({id:'show-'+i,x,width,frontWidth:width-.56,projection:.585,base:-1.14,top:2.71,
+          y:1.556,height:1.854,joinery:'fixed',lights:4,returnLights:1,rows:3,courses:[.367],
+          surround:green,trim:material('paint',trim)})
+        f.obstacle(x,.291,width,.584)
+      }else{
+        const y=groundLevel(f,x)+(cross?1.436:1.598),height=cross?1.317:1.698
+        const width=cross?Math.min(1.54,step-.516):w
+        f.opening({id:'lower-'+i,x,y,width,height,kind,lights:cross?2:3,rows:cross?3:4})
+        f.box(x,y+height/2+.092,.036,width+.369,.173,.166,cross?oak:ash)
+      }
+      rear.opening({id:'back-'+i,x:-x,y:groundLevel(rear,-x)+1.391,width:1.149,height:1.117,
+        kind:'casement',lights:2,rows:2})
     }
-    if(code==='c')opening(f,x,h-1.08,1.43,1.19,3,1)
-    else sash(f,x,h>7.6?4.72:h-1.24,w,1.47,3)
-    if(h>7.6)sash(f,x,h-1.07,w,1.14,2)
-    opening(back,-x,h-1.12,1.1,1.29,2,1)
-    if(code==='d')door(back,-x,.96,2.08,oak)
-    else opening(back,-x,1.46,1.21,1.27,2,1)
-    if(dormers.includes(i)){
-      const t=face(f,x,-.76)
-      t.box(0,h+.64,-.82,1.53,1.39,1.72,c)
-      opening(t,0,h+.7,1.01,.94,2,1)
-      pitch(face(t,0,-.81,pi/2),0,h+1.33,0,1.98,1.72,.62,roof,c)
+    if(code!=='d'||step>3.45){
+      f.opening({id:'chamber-'+i,x,y:h-(cross?1.091:1.188),width:cross?Math.min(step-.54,1.397):w,
+        height:cross?1.168:1.418,kind,lights:cross?2:3,rows:cross?2:4})
+      rear.opening({id:'rear-'+i,x:-x,y:h-1.092,width:1.112,height:1.154,kind:'casement',lights:2,rows:2})
     }
+    if(code==='d'&&bays[i+1]==='d')stack(f,x+step/2,h+r-.46,-d/2,3,brick)
   }
-  for(const k of f.w>12?sides:[-1])stack(f,k*(f.w/2-.72),h+r-.64,-d/2,2,c===ash?brick:rubble)
+  for(const k of f.w>12&&!bays.includes('dd')?sides:[-1])
+    stack(f,k*(f.w/2-.72),h+r-.473,-d/2,2,c===ash?brick:rubble)
+  f.box(0,h-.096,.134,f.w,.117,.136,'#42403a')
   return f
 }
 
-function bridgeStreet(){
-  // Kelly's Directory, Oxfordshire p.354 (Leicester 49411), No.28,
-  // county court, 1858. OS front block and rear range. The public
-  // entrance and detailing of the stone hall are reconstructed.
-  const court=run(-15084.8,-3833.3,-15097.36,-3827.4)
-  shell(court,14.74,7.12,3.16,ash,slate)
-  court.box(0,3.63,.12,court.w,.2,.36,trim)
-  for(const x of [-4.66,-2.33,0,2.33,4.66]){
-    if(x)opening(court,x,1.92,1.35,2.15,3,3)
-    else door(court,x,1.58,2.84,oak)
-    sash(court,x,5.13,1.35,2.07,3)
-    arch(court,x,6.16,.73,.41)
+// A diagonal cross on SP3510SE opens into the long strip south
+// of the County Court. Pass between the sculleries and the taller
+// workshop, past the dogleg in its yard. Taunt POX0134009, 1905,
+// looks up the street, too far to read lintel or individual panes.
+function bridgeCourt(){
+  const source='OS SP3510SE, Taunt POX0134009 (1905)'
+  const s=run(-15146.8,-3783.8,-15154.7,-3776.5),x=-3.112,depth=9.37,width=2.936
+  const {ends:[street,yard]}=throughRange(s,{id:'witney/court-way',source,period:1905,
+    inferred:'Cartway head, ironwork and adjoining cottages',wall:factoryStone,depth,eaves:5.89,
+    roof:{rise:2.71,cover:tile}},{id:'passage',x,width,height:2.694,lintel:oak})
+  pitch(s,0,5.89,-depth/2,s.w,depth,2.71,tile,factoryStone)
+  for(const [i,{upper,flanks}] of [street,yard].entries()){
+    const k=i?-1:1
+    for(const u of [x,.647,3.65])upper.opening({id:'chamber-'+u,x:k*u,y:4.617,
+      width:1.432,height:1.334,kind:'casement',lights:3,rows:3})
+    const room=flanks[1]
+    entrance(room,'door',-k*1.931,1.03,i?oak:green,{kind:i?'boarded':'panelled'})
+    room.opening({id:'parlour',x:k*1.394,y:1.561,width:1.71,height:1.378,kind:'casement',lights:3,rows:3})
   }
-  court.sign('COUNTY COURT',0,3.43,.3,4.29,.49,ash,oak)
-  pediment(court,0,7.17,6.32,1.72)
+  for(const z of [-1.5,-4.68,-7.86])s.box(x,2.636,z,width,.142,.235,oak)
   for(const k of sides){
-    court.box(k*6.51,3.34,.05,.52,7.85,.43,trim)
-    const end=face(court,k*court.w/2,-7.37,k*pi/2)
-    for(const x of [-5.12,-1.71,1.71,5.12])opening(end,x,3.8,1.62,3.52,3,5)
+    const gate=face(s,x+k*(width/2-.083),-.936,-k*pi/2)
+    gate.box(0,1.282,0,1.431,2.53,.113,oak)
+    gate.obstacle(0,0,1.431,.113)
+    for(const y of [.33,2.184])gate.box(0,y,.071,1.34,.093,.066,'#383731')
   }
+  stack(s,4.671,8.147,-4.685,2,brick)
+  path([s.point(x,2.28),s.point(x,-10.71),[-15133.71,-3770.31],[-15124.22,-3763.05],
+    [-15118.55,-3756.57],[-15107.31,-3746.21]],2.18)
+  parcel([[-15140,-3777],[-15132,-3783],[-15120,-3767],[-15125,-3761]],gravel)
+  yardRoom('court-way-workshop',[-15128.94,-3774.32],[-15120.38,-3764.7],5.12,5.59,2.19,'wdww',
+    {source,work:true,cover:slate,ends:[1]})
+  yardRoom('court-way-end',[-15119.77,-3764.17],[-15113.86,-3758.41],4.47,3.44,1.77,'cw',
+    {source,ends:[1]})
+  yardRoom('court-way-kitchen',[-15142.05,-3767.27],[-15148.88,-3773.42],3.06,3.14,1.69,'wd',
+    {source,chimney:-1})
+  yardRoom('court-way-loft',[-15133.03,-3764.55],[-15145.91,-3750.61],5.43,5.01,2.42,'wwcw',
+    {source,loft:2,ends:[-1]})
+}
+
+function bridgeStreet(){
+  countyCourt()
   stapleHall()
-  house(-15119.61,-3808.1,-15131.1,-3797.98,19.31,6.46,3.36,'ssds',ash,slate)
-  house(-15131.6,-3797.48,-15138.5,-3791.38,11.48,5.91,2.77,'dsc')
-  house(-15138.7,-3791.2,-15146.7,-3783.9,9.91,5.32,3.16,'sds',wash,tile,[0,2])
-  house(-15146.8,-3783.8,-15154.7,-3776.5,9,5.89,2.71,'cddc')
-  house(-15155.03,-3776.2,-15161.4,-3769.45,9.4,5.69,2.94,'db',ash,slate)
+  house(-15132.65,-3796.54,-15140.11,-3789.94,11.48,5.91,2.77,'sds',wash,tile,[0,2],'court-next')
+  house(-15140.22,-3789.85,-15146.7,-3783.9,9.91,5.32,3.16,'dcs',rubble,tile,[],'court-dormers')
+  bridgeCourt()
+  house(-15155.03,-3776.2,-15161.4,-3769.45,9.4,5.69,2.94,'db',ash,slate,[],'court-bay')
   millNeighbours()
+  wall(-15084.59,-3833.32,-15097.5,-3827.1,1.26)
   wall(-15097.5,-3827.1,-15118.9,-3808.56,1.26)
   wall(-15180,-3747,-15187.1,-3739.4,1.52)
   parcel([[-15119,-3807],[-15098,-3825],[-15063,-3787],[-15075,-3754]],lawn)
 }
 
-// Newland c.1911. Kelly's Oxfordshire Directory p.354 (Leicester
+// Newland c.1905. Kelly's Oxfordshire Directory p.354 (Leicester
 // 52059), NHLE 1289015, Witney Wool Trail (2019) p.11 photograph.
 // Six units and eight upper lights. Door pairs below continuous
 // labels, central tablet and moulded ashlar stacks. Door colour
 // before C20 replacements and rear outshut details conjectural.
 function townsend(){
   const f=run(-15013.24,-3833.12,-14987.78,-3817.69)
-  const {front,rear}=streetRange({id:'witney/townsend',period:'1911–12',depth:5.52,eaves:5.01,
+  const {front,rear}=streetRange({id:'witney/townsend',period:1905,depth:5.52,eaves:5.01,
     source:'OS SP3610, NHLE 1289015, Kelly’s Oxfordshire p.354',
     inferred:'Door leaves, inscription and outshut lights',wall:material('ashlar',ash),
     roof:{rise:1.89,cover:slate}},f)
@@ -108,7 +164,7 @@ function townsend(){
     const w=x-k*1.01
     pair('ground-'+i,w,1.52)
     pair('upper-'+i,w,3.94)
-    rear.opening({id:'rear-'+i,kind:'casement',x:-x,y:3.94,width:1.01,height:1.13,lights:2,rows:3})
+    rear.opening({id:'rear-'+i,kind:'casement',x:-x,y:4.256,width:1.01,height:.986,lights:2,rows:3})
     const entry=x+k*(step/2-.78)
     front.door({id:'door-'+i,x:entry,width:.94,height:2.01,kind:'boarded',paint:green})
     for(const side of sides)front.box(entry+side*.607,1.13,.054,.132,2.31,.184,ash)
@@ -127,11 +183,28 @@ function townsend(){
   f.box(0,3.92,.091,2.21,1.31,.18,rubble)
   for(const y of [3.23,4.61])f.box(0,y,.191,2.52,.123,.29,trim)
   for(const y of [3.61,3.79,4.01,4.23])f.box(0,y,.197,1.46,.027,.022,tile)
-  f.box(0,1.19,-6.59,f.w,3.04,2.14,rubble)
-  f.box(0,2.97,-6.6,f.w+.14,.15,2.67,slate,0,0,-.36)
-  f.block(0,-6.59,f.w,2.14)
-  const sheds=face(f,0,-7.66,pi)
-  for(const x of [-12.16,-7.43,-2.48,2.48,7.43,12.16])opening(sheds,x,1.41,.75,.93,2,1)
+  // Six washhouses below one lean-to. Keep the door pairs on
+  // the paths out to the back walk and the sloping eaves clear
+  // of the chambers over them.
+  const g=face(f,0,-7.66,pi)
+  g.w=f.w
+  const shed=building(g,{id:'witney/townsend-washhouses',period:1905,
+    source:'OS SP3610, NHLE 1289015',inferred:'Use and openings of back extension',
+    width:f.w,depth:2.14,eaves:3.307,wall:factoryStone,roof:{rise:.367,cover:slate}})
+  g.box(0,.944,-1.15,g.w,4.727,1.98,factoryStone)
+  g.block(0,-1.07,g.w,2.14)
+  roofPlanes(g,{colour:slate,faces:[[[-15,3.285,.14],[15,3.285,.14],[15,3.674,-2.14],[-15,3.674,-2.14]]]})
+  for(const k of sides){
+    const x=k*(g.w/2-.094)
+    g.gable(x,3.305,-2.14,.181,.371,4.28,factoryStone)
+  }
+  const sheds=shed.elevation('rear',g,{skin:true,base:-1.42})
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*step,k=i%2?-1:1
+    entrance(sheds,'door-'+i,x+k*1.47,.87,oak,{kind:'boarded',height:1.939})
+    sheds.opening({id:'scullery-'+i,x:x-k*.86,y:2.429,width:.86,height:.91,
+      kind:'casement',lights:2,rows:2})
+  }
   const at=(x,z)=>f.point(x,z)
   parcel([at(-15,0),at(-15,3.14),at(15,3.14),at(15,0)],lawn)
   const boundary=face(f,0,3.15)
@@ -151,7 +224,7 @@ function townsend(){
 // Preserve the narrower two-storey bay to the viewer's left.
 function newlandHouse(){
   const f=run(-14827.54,-3713.46,-14840.47,-3722.31)
-  const site={period:'1911–12',source:'OS SP3610 Newland House, NHLE 1289018',
+  const site={period:1905,source:'OS SP3610 Newland House, NHLE 1289018',
     inferred:'Garden windows, details of copings, rear path and paint',wall:material('ashlar',ash)}
   const {front}=streetRange({...site,id:'witney/newland-house',depth:6.49,eaves:8.84,
     roof:{rise:1.98,cover:slate}},f)
@@ -208,7 +281,7 @@ function newlandHouse(){
 
 const factoryStone=material('rubble',rubble)
 const newlandSite={
-  period:'1911–12',wall:factoryStone,source:'OS SP3610 plot 184, Witney Wool Trail (2019) p.10',
+  period:1905,wall:factoryStone,source:'OS SP3610 plot 184, Witney Wool Trail (2019) p.10',
   inferred:'Office stair position, roof breaks and mill fenestration'
 }
 function blanketOffice(){
@@ -233,23 +306,16 @@ function blanketOffice(){
         }
       }
     }
-    f.course({y:3.06,height:.16,depth:.22,material:material('ashlar',ash)})
+    f.moulding({y:3.025,mitres:f===front?[1,0]:f===rear?[0,1]:[1,1],
+      profile:[[0,-.082],[.126,-.082],[.126,.024],[0,.068]],colour:ash})
   }
   stack(front,6.71,8.78,-5.84,2,brick)
 }
 
 function workshops(rows){
-  for(const [a,b,A,B,d,h,r] of rows){
-    const f=run(a,b,A,B),rear=shell(f,d,h,r,rubble,slate)
-    const n=Math.max(1,Math.round(f.w/3.65))
-    for(let i=0;i<n;i++){
-      const x=f.w*((i+.5)/n-.5)
-      if(i===0)door(f,x,Math.min(2.29,f.w/n-.56),2.37,oak)
-      else opening(f,x,1.57,1.7,1.76,4,3,pane)
-      if(h>5)opening(f,x,h-1.44,1.71,1.82,4,3,pane)
-      opening(rear,x,h/2,1.69,h>4.8?2.58:1.62,4,3,pane)
-    }
-  }
+  for(const [name,a,b,A,B,d,h,r,order] of rows)
+    yardRoom(name,[a,b],[A,B],d,h,r,order,{source:'OS SP3610, 184, 185 and 189',
+      wall:factoryStone,cover:slate,work:true})
 }
 
 // OS SP3610 184, 185 and 189. Newland Blanket Factory had a
@@ -260,11 +326,11 @@ function newlandWorks(g){
   // South of the almshouses, the narrow stores are behind the
   // break in the frontage and frame the yard of the County Court.
   workshops([
-    [-15007.64,-3808.67,-15027.23,-3815.38,4.14,3.12,1.88],
-    [-15054.48,-3805.17,-15045.55,-3814.35,4.91,3.51,2.08],
-    [-15045.51,-3814.39,-15038.04,-3822.06,4.87,3.14,1.97],
-    [-15052.85,-3790.13,-15036.73,-3777.67,3.4,3.04,1.61],
-    [-14970.17,-3839.31,-14961.64,-3846.09,5.31,3.12,2.03]
+    ['inn-store',-15007.64,-3808.67,-15027.23,-3815.38,4.14,3.12,1.88,'cdwwcw'],
+    ['court-rear',-15054.48,-3805.17,-15045.55,-3814.35,4.91,3.51,2.08,'wcw'],
+    ['court-pen',-15045.51,-3814.39,-15038.04,-3822.06,4.87,3.14,1.97,'cwd'],
+    ['court-shed',-15052.85,-3790.13,-15036.73,-3777.67,3.4,3.04,1.61,'dww-dw'],
+    ['turnpike-store',-14970.17,-3839.31,-14961.64,-3846.09,5.31,3.12,2.03,'wcw']
   ])
   path([[-15031,-3834],[-15030,-3821],[-15031,-3813],[-15045,-3796]],2.94)
   path([[-14985,-3809],[-14978,-3821],[-14972,-3830],[-14959,-3838]],2.45)
@@ -280,13 +346,13 @@ function newlandWorks(g){
   ])industrialRange({...newlandSite,id:'witney/newland-'+name,from,to,depth,floor,rise,bays,ends,
     levels:2,doors:[1],rearDoors:[]})
   workshops([
-    [-14923.08,-3705.7,-14908.68,-3683.89,4.41,3.58,1.74],
-    [-14730.61,-3584.32,-14719.58,-3593.21,2.32,3.19,1.74],
-    [-14733.4,-3551.21,-14725.51,-3557.64,4.96,4.02,2.55]
+    ['newland-return',-14923.08,-3705.7,-14908.68,-3683.89,4.41,3.58,1.74,'wwdwwcw'],
+    ['glove-shed',-14730.61,-3584.32,-14719.58,-3593.21,2.32,3.19,1.74,'cwwd'],
+    ['glove-west',-14733.4,-3551.21,-14725.51,-3557.64,4.96,4.02,2.55,'wcw']
   ])
   // The glove shop faces across the narrow court towards the
   // allotment lane. No firm identification of the occupier.
-  const glove={period:'1911–12',source:'OS SP3610 Glove Factory, east of 186',
+  const glove={period:1905,source:'OS SP3610 Glove Factory, east of 186',
     inferred:'Storeys, glazing, slate, loading doors and division of workrooms',wall:factoryStone}
   industrialRange({...glove,id:'witney/glove-shop',from:[-14730.1,-3582.76],to:[-14713.14,-3561.34],
     depth:8.8,levels:2,floor:2.61,rise:2.63,bays:8,doors:[1,6],rearDoors:[2],ends:[1],segmental:1})
@@ -332,7 +398,7 @@ function oxfordCottages(){
     ['lane',[-14717.7,-3624.2],[-14733.44,-3640.51],4,8.12,5.46,2.64,tile,factoryStone]
   ]){
     const s=run(...from,...to)
-    const {front,rear,plots}=pairedTerrace(s,{id:'witney/oxford-road-'+name,period:'1911–12',
+    const {front,rear,plots}=pairedTerrace(s,{id:'witney/oxford-road-'+name,period:1905,
       source:'OS SP3610 plot 185, POX0138409, POX0138420',inferred:'Divisions, stacks and rear service lights',
       width:s.w,depth,eaves,base:-1.47,wall:finish,roof:{rise,cover},houses,doorInset:.91,windowFraction:.17})
     // Leave the service walk and rear door swings clear before
@@ -371,7 +437,7 @@ function oxfordCottages(){
 // Tentatively associate it with the narrow range by the OS label.
 // Omit the later sign and porch. Door and lights are reconstructions.
 function missionChapel(){
-  const {front,rear,ends}=streetRange({id:'witney/newland-chapel',period:'1911–12',
+  const {front,rear,ends}=streetRange({id:'witney/newland-chapel',period:1905,
     source:'OS SP3610 plot 189, OHC NM2/21, POX0570012 (1984)',
     inferred:'Exact range, entrance and window details',from:[-14695.21,-3560.31],
     to:[-14685.4,-3568.83],depth:6.4,eaves:4.43,wall:factoryStone,
@@ -397,7 +463,7 @@ function missionChapel(){
 // opposite 278. Projecting board and return stable use are inferred.
 function carpenters(g){
   const inn=run(-14628.25,-3509.48,-14639.1,-3522.1)
-  const site={period:'1911–12',source:'OS SP3610 Carpenters’ Arms, plot 189',
+  const site={period:1905,source:'OS SP3610 Carpenters’ Arms, plot 189',
     inferred:'Bay rhythm, sign paint, rear service use and gateway',wall:factoryStone}
   const {front,rear,ends}=streetRange({...site,id:'witney/carpenters-arms',depth:8.47,
     eaves:6.17,roof:{rise:2.68,cover:slate},gableEnds:[-1]},inn)
@@ -432,10 +498,36 @@ function carpenters(g){
   stable.front.opening({id:'stable',x:-2.11,y:1.69,width:1.57,height:.91,kind:'fixed',lights:4,rows:2})
 }
 
+// SP3610 plot 189, smithy east of the Carpenters’ Arms. The
+// narrow return on the other side of the lane and the offset
+// stores run across the backs. Keep the lane and approach clear.
+function smithy(){
+  const source='OS SP3610, Smithy, Carpenters’ Arms and plot 189'
+  yardRoom('smithy',[-14616.16,-3495.98],[-14624.16,-3505.38],6.09,4.079,2.641,'wcw',
+    {source,work:true,chimney:1,ends:[-1]})
+  yardRoom('smithy-back',[-14623.74,-3491.16],[-14628.3,-3496.63],2.21,3.041,1.312,'dw',
+    {source,cover:slate})
+  yardRoom('smithy-kitchen',[-14602.94,-3472.06],[-14611.14,-3464.83],3.68,3.206,1.628,'wdw',
+    {source,chimney:-1})
+  // The shallow back range stops at the Griffin side of the plot.
+  // The detached dwelling to the east occupies the deeper rectangle.
+  yardRoom('smithy-return',[-14595.39,-3468.41],[-14601.54,-3462.99],2.247,4.611,1.243,'dc',
+    {source,ends:[1]})
+  yardRoom('newland-long-store',[-14650.2,-3522.91],[-14660.07,-3514.79],3.55,3.173,1.573,'wcdw',
+    {source,ends:[1]})
+  yardRoom('newland-far-return',[-14661.04,-3502.44],[-14651.47,-3491.26],4.24,3.743,2.011,'cwcd',
+    {source,cover:slate})
+  yardRoom('newland-189',[-14617.91,-3541.28],[-14609.16,-3549.02],5.472,4.762,2.431,'wdc',
+    {source,loft:2,cover:slate})
+  yardRoom('newland-190',[-14594.92,-3534.4],[-14589.28,-3539.764],2.065,2.712,1.019,'wd',
+    {source})
+}
+
 function newland(g){
+  smithy()
   carpenters(g)
   house(-14639.3,-3522.3,-14654.7,-3539.8,7.17,5.34,2.32,'cdscdc')
-  house(-14610.6,-3490.2,-14624.8,-3506.2,7.29,5.57,2.69,'dscsdc',wash)
+  house(-14610.6,-3490.2,-14615.98,-3495.82,7.29,5.57,2.69,'dsc',wash)
   house(-14594.9,-3473.2,-14610.5,-3490.1,7.41,5.23,2.39,'sddccs')
   house(-14636.9,-3561.66,-14623.5,-3546.8,9.14,5.67,2.59,'cddssc')
   house(-14607.7,-3527.7,-14590.2,-3507.1,7.82,5.36,2.64,'cdcsddcs',wash,slate)
@@ -475,75 +567,6 @@ function newland(g){
   ])house(...row)
 }
 
-// Holy Trinity, 1849, Benjamin Ferrey. WODC Witney conservation
-// area appraisal §8.4.5 (graduated lancets, nave, chancel, gabled
-// bellcote). Taunt CC48/00135, 1883, catalogue only. EA roof profile.
-// Buttress details, bell and churchyard memorials are interpretative.
-function lancet(f,x,w,h,sill){
-  const rise=w*.84
-  f.box(x,sill+h/2,.046,w,h,.11,pane)
-  f.gable(x,sill+h,.047,.114,rise,w,pane,pi/2)
-  f.box(x,sill-.08,.11,w+.36,.18,.39,trim)
-  for(const k of sides){
-    f.box(x+k*(w/2+.07),sill+h/2,.12,.16,h,.2,trim)
-    f.beam(x+k*(w/2+.07),sill+h,.12,x,sill+h+rise+.09,.12,.17,trim)
-  }
-  for(let j=1;j<5;j++)f.box(x,sill+h*j/5,.13,w,.042,.04,oak)
-}
-function trinity(g){
-  const nave=run(-14993.61,-3999.37,-14973.86,-4006.28)
-  shell(nave,9.13,6.92,5.29,rubble,slate)
-  const east=run(-14973.43,-4007.47,-14963.16,-4011.06)
-  shell(east,7.16,5.67,4.59,rubble,slate)
-  for(const [f,d,h,count] of [[nave,9.13,6.92,5],[east,7.16,5.67,3]]){
-    for(const k of sides){
-      const side=face(f,0,k<0?-d:0,k<0?pi:0)
-      for(let i=0;i<=count;i++){
-        const x=f.w*(i/count-.5)
-        if(i<count)lancet(side,x+f.w/(2*count),1.04,h-3.89,2.04)
-        side.box(x,h*.31,.25,.58,h*.79,.63,ash)
-        side.box(x,h*.24,.58,.64,h*.51,.31,rubble)
-        side.box(x,h*.5,.55,.76,.17,.62,trim)
-        side.box(x,h*.72,.25,.71,.18,.89,trim)
-      }
-      side.box(0,.44,.11,f.w,.28,.37,ash)
-    }
-  }
-  const end=face(east,east.w/2,-3.58,pi/2)
-  for(let i=-1;i<=1;i++)lancet(end,i*1.56,1.21,5.47-Math.abs(i)*1.37,1.72)
-  const west=face(nave,-nave.w/2,-4.565,-pi/2)
-  for(let i=-1;i<=1;i++)lancet(west,i*1.68,1.14,4.14-Math.abs(i)*1.42,3.66)
-  door(west,0,1.73,2.66,oak)
-  arch(west,0,2.71,.99,.77)
-  for(const k of sides){
-    west.box(k*.97,12.13,-.09,.41,3.74,1.14,ash)
-    west.beam(k*1.49,13.83,-.09,0,15.68,-.09,.36,trim)
-    west.beam(k*1.49,13.83,.43,0,15.68,.43,.36,trim)
-  }
-  west.box(0,11.87,-.09,2.76,.41,1.41,trim)
-  west.box(0,13.91,-.09,2.61,.31,1.36,trim)
-  west.gable(0,14,-.09,1.09,1.47,2.37,ash,pi/2)
-  west.cyl(0,12.89,-.09,.29,.54,.84,'#88724b',12)
-  west.box(0,13.52,-.09,.1,.58,.12,oak)
-  west.box(0,15.93,-.09,.16,1.33,.18,trim)
-  west.box(0,16.14,-.09,.86,.19,.18,trim)
-  // OS SP3610 parcel 92, angled corner following Narrow Hill.
-  const grounds=[[-15000.7,-4025.7],[-14983.4,-4051.4],[-14959.3,-4036.5],
-    [-14952.4,-4007.6],[-14966.4,-3969.7],[-14990.3,-3966.1],[-14997,-4000]]
-  parcel(grounds,lawn)
-  for(let i=0;i<grounds.length-1;i++)wall(...grounds[i],...grounds[i+1],1.04)
-  yardGate(run(-14997,-4000,-14998.14,-4008.4),{clear:2.73,height:1.04,wall:rubble,cap:ash})
-  wall(-14998.14,-4008.4,...grounds[0],1.04)
-  path([[-15003,-4003.2],[-14997.57,-4004.2],[-14995.78,-4003.45]],2.13)
-  for(let j=0;j<4;j++)for(let i=0;i<5;i++){
-    const x=i*3.31-6.52,z=j*4.21+5.1
-    nave.box(x,.42,z,.21,1.41,.73,ash)
-    nave.box(x,.1,z,.52,.31,1.02,trim)
-    if(i%2===j%2)nave.box(x,.93,z,.23,.16,1.03,ash)
-  }
-  for(const [x,z,h] of [[-14990,-4028,13],[-14976,-4032,16],[-14967,-4030,14],[-14962,-3994,12],[-14988,-3980,10]])tree(g,x,z,h,-x)
-}
-
 // OS SP3510, c.1911. The eastern bank drops nearly three metres
 // across the seven bays. Inferred steps at the three door groups.
 // Keep a rigid ridge per group and take each doorstep from the DTM:
@@ -554,7 +577,7 @@ function bankHouses(name,line,depth,eaves,rise,groups,wall,cover){
   for(const [index,bays] of groups.entries()){
     const end=start+step*bays.length
     const s=run(...baseline.point(start,0),...baseline.point(end,0))
-    const {front,rear}=streetRange({id:'witney/green-road-'+name+'-'+(index+1),period:'1911–12',
+    const {front,rear}=streetRange({id:'witney/green-road-'+name+'-'+(index+1),period:1905,
       source:'OS SP3510, EA DTM',inferred:'Roof divisions, thresholds, sash and casement positions',
       depth,eaves,wall,roof:{rise,cover}},s)
     for(const [i,code] of [...bays].entries()){
@@ -578,6 +601,100 @@ function bankHouses(name,line,depth,eaves,rise,groups,wall,cover){
   }
 }
 
+// Cross wings touch the pitched roof all the way up the valley.
+// These are single houses with a common datum across the return.
+// Carry the wing cheeks up to the eaves and rake the coping back.
+function gabledFront(site,projects){
+  const {depth,eaves,wall,roof:{rise,cover:colour}}=site
+  const {front,rear}=streetRange({...site,gableEnds:[]},undefined,()=>{})
+  const wings=[{z:-depth/2,y:eaves,width:front.w+.16,depth:depth+.18,rise}]
+  for(const k of sides)front.gable(k*(front.w/2-.1),eaves,-depth/2,.202,rise,depth,wall)
+  const bays=projects.map(([x,width,extent,lift],i)=>{
+    const a=width/2
+    const p=face(front,x,extent)
+    const base=-1.57
+    gableFace(p,{width,base,eaves,rise:lift,wall})
+    const bay=front.elevation('gable-'+i,p,{width,base,top:eaves+lift})
+    p.box(0,(base+eaves)/2,-(extent+.16)/2,width,eaves-base,extent-.16,wall)
+    p.block(0,-extent/2,width,extent)
+    for(const k of sides)p.beam(k*a,eaves+.096,.047,0,eaves+lift+.125,.047,.185,trim)
+    const span=extent+.091+depth/2
+    wings.push({x,z:extent+.091-span/2,y:eaves,width:span,depth:width+.208,yaw:pi/2,rise:lift})
+    return bay
+  })
+  roofPlanes(front,{colour,wings})
+  return {front,rear,bays}
+}
+
+// Wood Green 67. NHLE 1214034, 1712 with a c.1890 addition on
+// the right. No later porch or half dormer. Two hall lights to
+// the left of the sash. Centring of entry, sash subdivision,
+// depth of the cross wing and pitch of through arch are estimates.
+function friends(){
+  const site={period:1905,source:'OS SP3510SE, SP3610. NHLE 1214034',
+    inferred:'Door and sash positions on altered ranges, pitch and passage lining',wall:factoryStone}
+  const gateway=run(-14987.16,-3917.23,-14990.38,-3913.86)
+  const gate={...site,id:'witney/friends-arch',depth:10.53,eaves:5.39,
+    width:gateway.w,roof:{rise:2.73,cover:tile}}
+  const passage=jointedPassage(building(gateway,gate),gateway,{...gate,width:2.823,
+    spring:2.021,rise:.754,ring:{band:.208,depth:.291,rows:7,base:-.49}})
+  for(const side of passage)side.opening({id:'chamber',x:0,y:4.158,
+    kind:'casement',width:1.279,height:1.129,lights:2,rows:2})
+  pitch(gateway,0,gate.eaves,-gate.depth/2,gateway.w,gate.depth,gate.roof.rise,tile,site.wall)
+  path([gateway.point(0,4.19),gateway.point(0,-12.4),[-14981.86,-3900.62],[-14990.1,-3891.71]],1.94)
+  const {front,rear}=streetRange({...site,id:'witney/chapter-cottage',from:[-14980.2,-3924.9],
+    to:[-14987.09,-3917.33],depth:12.92,eaves:5.46,roof:{rise:3.22,cover:tile}})
+  for(const side of [front,rear]){
+    entrance(side,'entry',0,1.052,oak,{kind:'boarded'})
+    for(const k of sides)for(const y of [1.57,4.193])
+      side.opening({id:'sash-'+k+'-'+y,x:k*2.54,y,width:1.239,height:1.54,
+        kind:'sash',lights:3,rows:4})
+  }
+  stack(front,-4.47,8.29,-6.46,3,brick)
+  const hall=gabledFront({...site,id:'witney/friends-meeting',from:[-14990.46,-3913.8],
+    to:[-15000.96,-3902.3],depth:10.53,eaves:4.262,roof:{rise:3.59,cover:tile}},
+    [[5.105,5.19,2.33,2.621]])
+  for(const [i,x] of [-6.257,-1.48].entries()){
+    hall.front.opening({id:'meeting-'+i,x,y:2.067,width:1.568,height:2.39,
+      kind:'sash',lights:3,rows:6})
+    hall.front.box(x,3.363,.044,1.95,.192,.146,oak)
+  }
+  entrance(hall.front,'meeting',-3.891,1.412,oak,{kind:'boarded',paired:true,height:2.29})
+  // Ovolo architraves. Return the moulding down both jambs and
+  // mitre the horizontal transom between the mullions.
+  function light(f,id,x,y,width,height,kind,lights){
+    f.opening({id,x,y,width,height,kind,lights,rows:3,bars:0})
+    const a=x-width/2,b=x+width/2,low=y-height/2,top=y+height/2
+    runMoulding(f,{colour:trim,plane:'elevation',
+      path:[[b,low,0],[b,top,0],[a,top,0],[a,low,0]],
+      section:profile(.014,-.019).line(.117,0).ovolo(.047,.062).fillet(.03).projection(-.16).points})
+  }
+  light(hall.front,'extension',1.224,1.923,1.113,1.628,'sash',2)
+  const [g]=hall.bays
+  light(g,'lower',0,1.761,2.673,1.769,'square',3)
+  light(g,'upper',0,3.269,2.673,.981,'square',3)
+  g.box(0,2.706,.049,2.894,.147,.231,trim)
+  for(const k of sides)g.box(k*.445,2.32,.048,.124,2.885,.221,trim)
+  entrance(hall.rear,'garden',.926,1.22,oak,{kind:'boarded'})
+  for(const x of [-5.91,-2.33,5.42])hall.rear.opening({id:'light-'+x,x,y:2.09,width:1.67,
+    height:2.41,kind:'sash',lights:3,rows:6})
+  // Friends Cottage, NHLE 1214100. Short forward return at the
+  // L, south of the garden wall. Joinery replaced in C20.
+  const home=gabledFront({...site,id:'witney/friends-cottage',source:'OS SP3510SE, NHLE 1214100',
+    from:[-15011.39,-3891.8],to:[-15022.28,-3879.5],depth:6.91,eaves:5.46,
+    roof:{rise:2.91,cover:tile}},[[5.32,5.5,1.89,2.49]])
+  entrance(home.front,'cottage',-2.429,1.083,green)
+  entrance(home.rear,'yard',2.429,1.02,oak,{kind:'boarded'})
+  for(const y of [1.551,4.238]){
+    for(const x of [-5.82,.987])home.front.opening({id:'window-'+x+'-'+y,x,y,
+      width:1.429,height:1.282,kind:'casement',lights:3,rows:2})
+    for(const x of [-5.71,-1.031,5.82])home.rear.opening({id:'back-'+x+'-'+y,x,y,
+      width:1.277,height:1.162,kind:'casement',lights:2,rows:2})
+    home.bays[0].opening({id:'wing-'+y,x:0,y,width:1.676,height:1.442,kind:'casement',lights:3,rows:3})
+  }
+  for(const k of sides)stack(home.front,7.56*k,8.11,-3.46,2,rubble)
+}
+
 function greenRoad(){
   // Fronts at the fork, Friends Cottage (NHLE 1214100), Friends
   // Meeting House and the ranges stepping up the east of Wood Green.
@@ -590,9 +707,7 @@ function greenRoad(){
     [-15037.84,-3896.7,-15032.56,-3902.61,6.44,5.51,2.58,'dc'],
     [-15032.48,-3902.7,-15027.11,-3908.7,7.36,5.69,2.73,'scd'],
     [-15041.16,-3858.61,-15044.18,-3855.33,4.67,5.32,2.23,'dc'],
-    [-15011.39,-3891.8,-15022.28,-3879.5,6.91,5.46,2.43,'dcsc'],
     [-15016.1,-3911.5,-15005.7,-3922.9,6.68,5.67,2.87,'cddc',wash],
-    [-14980.2,-3924.9,-14989.9,-3914.2,12.92,6.23,3.06,'sds',ash,slate],
     [-14966.7,-3939.8,-14980.1,-3925,9.33,5.34,2.72,'sdsdc'],
     [-14955.5,-3951.9,-14966.6,-3939.9,8.69,5.82,2.69,'cdds',wash],
     [-14939.7,-3967.1,-14954.7,-3951.6,8.47,5.41,2.47,'cdccdc'],
@@ -606,10 +721,7 @@ function greenRoad(){
     ['cd','sd','dcs'],material('ashlar',ash),slate)
   const bank=house(-15037.84,-3862.2,-15041.09,-3858.7,4.47,5.18,2.18,'cd')
   bank.box(0,-2.13,-2.235,bank.w,1.58,4.47,rubble)
-  const meeting=run(-14990.46,-3913.8,-15000.96,-3902.3)
-  shell(meeting,10.53,5.98,3.07,rubble,tile)
-  for(const u of [-5.8,-2.88,2.88,5.8])opening(meeting,u,3.1,1.42,3.11,3,5)
-  door(meeting,0,1.55,2.62,oak)
+  friends()
   wall(-15010.6,-3891.5,-15004.9,-3897.9,1.63)
   wall(-15002.3,-3900.8,-14986.3,-3882.6,1.63)
   parcel([[-15013,-3891],[-14988,-3917],[-14969,-3893],[-14999,-3862]],clay)
@@ -620,7 +732,7 @@ function greenRoad(){
 // lights, a pedimented entrance and deep cornice on the return.
 // The print predates the target and is used for detail, not plan.
 function woodgreenFactory(g){
-  const site={period:'1911–12',source:'OS SP3610, Early POX0441081 (1850)',
+  const site={period:1905,source:'OS SP3610, Early POX0441081 (1850)',
     inferred:'Retention of entrance case and loading bays, yard elevations and roof pitch',
     wall:factoryStone}
   const wing=hippedRange({...site,id:'witney/woodgreen-office',
@@ -656,15 +768,24 @@ function woodgreenFactory(g){
   stack(mill.front,10.46,10.31,-4.07,2,ash)
   stack(mill.front,-9.89,10.44,-4.07,2,brick)
   parcel([[-14939,-3972],[-14918,-3990],[-14914,-3985],[-14938,-3968]],gravel)
-  const villa=house(-14851.14,-3995.45,-14864.68,-3985.64,13.42,6.74,3.98,'ssds',ash,slate,[0,3])
-  for(const x of [-5.67,5.67]){
-    const bay=face(villa,x,1.07)
-    bay.box(0,2.97,-.51,3.62,7.4,1.21,ash)
-    pitch(face(bay,0,-1.62,pi/2),0,6.66,0,3.76,3.91,2.25,slate,ash)
-    for(const y of [1.74,4.8])opening(bay,0,y,2.04,1.79,3,3,trim)
-    opening(bay,0,7.19,.84,.74,2,1,trim)
-    bay.block(0,-.53,3.62,1.08)
+  const villa=gabledFront({...site,id:'witney/woodlands',source:'OS SP3610, Woodlands (114)',
+    inferred:'Gable heights, attic sashes and porch',from:[-14851.14,-3995.45],
+    to:[-14864.68,-3985.64],depth:13.42,eaves:6.74,roof:{rise:3.98,cover:slate}},
+    [[-5.67,3.62,1.07,2.25],[5.67,3.62,1.07,2.25]])
+  const level=entrance(villa.front,'hall',1.806,1.28,green,{fanlight:'square',fanHeight:.46})
+  villa.front.box(1.806,level+2.899,.379,2.23,.176,.894,trim)
+  for(const k of sides)villa.front.beam(1.806+k*.82,level+2.28,.124,1.806+k*.82,level+2.823,.673,.158,ash)
+  for(const y of [1.74,4.8]){
+    for(const x of [-1.814,1.806])if(y>2||x<0)villa.front.opening({id:'sash-'+x+'-'+y,x,y,
+      width:1.327,height:1.79,kind:'sash',lights:3,rows:4})
+    for(const bay of villa.bays)bay.opening({id:'window-'+y,x:0,y,width:2.04,
+      height:1.79,kind:'sash',lights:4,rows:4})
+    for(const x of [-5.58,-1.814,1.806,5.58])villa.rear.opening({id:'garden-'+x+'-'+y,
+      x,y,width:1.326,height:1.79,kind:'sash',lights:3,rows:4})
   }
+  for(const bay of villa.bays)bay.opening({id:'attic',x:0,y:7.19,width:.84,height:.74,
+    kind:'casement',lights:2,rows:2})
+  for(const k of sides)stack(villa.front,k*6.39,10.38,-6.71,4,brick)
   house(-14844.48,-4002.32,-14849.14,-3996.85,7.54,4.63,2.31,'wd',rubble,tile)
   parcel([[-14901,-4005],[-14868,-4030],[-14840,-4006],[-14867,-3977]],lawn)
   path([[-14898,-4014],[-14890,-4004],[-14883,-3998],[-14875,-3998],

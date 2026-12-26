@@ -4,32 +4,31 @@ import {column,arcade} from '../../architecture/arcade.js'
 import {clock} from '../../architecture/clock.js'
 import {witneyGreenEast,southIsland} from './witneyGreenEast.js'
 import {churchGreenWest} from './witneyGreenWest.js'
-import {hip} from '../../architecture/hipped.js'
+import {hip,hippedRange} from '../../architecture/hipped.js'
+import {streetRange,projection} from '../../architecture/stoneRange.js'
+import {stoneTrace} from '../../architecture/stoneTrace.js'
+import {ironwork} from '../../architecture/railings.js'
+import {finial,vane} from '../../architecture/roofs/crowns.js'
+import {caseMould,ledge,eavesLine} from './witneyDressings.js'
 import * as T from 'three'
-import {nearby} from '../../architecture/nearby.js'
+import {nearby,mouldings} from '../../architecture/nearby.js'
 import {gableFace} from '../../architecture/gable.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
 import {site} from '../../core/site.js'
-import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
-import {run,face,shell,pitch,door,opening,arch,pi,sides,trim,lead,iron,pane,oak} from '../../architecture/range.js'
+import {face,pitch,pi,sides,trim,lead,iron,oak,stack} from '../../architecture/range.js'
 import {witneyPalace} from './witneyPalace.js'
 import {churchyard} from './witneyChurchyard.js'
 import {witneyLeys} from './witneyLeys.js'
 
-// Witney, c.1913. OS 25-inch SP3509N/S; EA 1 m DSM/DTM, SP35NE.
+// Witney, c. March 1905. OS 25-inch SP3509N/S; EA 1 m DSM/DTM, SP35NE.
 // Follow the OS for siting (the modern roofs are generally 2–3 m
 // farther east), contemporary roof heights for surviving fabric.
 const stone='#baab90',dressed='#d5c2a1',shade='#a59378',lime='#e6dfce'
-const tile='#766958',slate='#56575a',brick='#925943',green='#435449',gilt='#caab65'
-
-function sash(f,x,y,w,h,n=3,rows=4){
-  framedSash(f.box,x,y,0,w,h,pane,lime,dressed,n,rows,1,f.cut?.(x,y,w,h)??.044)
-  f.box(x,y+h/2+.12,.055,w+.46,.173,.206,dressed)
-}
+const tile='#766958',slate='#56575a',brick='#925943',green='#435449'
 
 function panels(f,points,colour){
   // Keep the Butter Cross roof and lead cap to one draw each, even in
@@ -44,14 +43,41 @@ function panels(f,points,colour){
   for(const p of points)point.fromArray(p).applyMatrix4(pose).toArray(vertices,vertices.length)
 }
 
+// Taunt POX0116195 (1900). Scallops cut back from the lower edge of
+// each board. The little piercings and the rolled ends read in shadow
+// against the two banks of diagonal boarding. Piercing shapes estimated.
+function bargeboard(g,k){
+  const trace=stoneTrace(mouldings(g)),faceColour=new T.Color('#795237'),edge=new T.Color(oak)
+  const length=Math.hypot(2.74,4.01),c=2.74/length,s=4.01/length
+  const point=(u,v)=>[k*(c*u-s*v),8.17-s*u-c*v]
+  const outline=[point(.021,-.055),point(length,-.055),point(length,.12)]
+  const holes=[]
+  for(let i=7;i>=0;i--){
+    const u=.52+i*.55
+    for(const [a,b] of [[.275,.123],[.184,.141],[.126,.238],[.081,.299],[0,.327],
+      [-.081,.299],[-.126,.238],[-.184,.141]])outline.push(point(u+a,b))
+    holes.push(Array.from({length:12},(_,j)=>{
+      const t=j*pi/6,r=.075-.012*Math.cos(4*t)
+      return point(u+r*Math.cos(t),.192+r*Math.sin(t))
+    }))
+  }
+  outline.push(point(.245,.123),point(.16,.12))
+  trace.plane(faceColour,.206,outline,holes)
+  trace.plane(edge,.113,outline,holes)
+  for(const a of [outline,...holes])trace.bevel(edge,a,.113,a,.206)
+  g.beam(k*2.77,4.12,.15,0,8.18,.15,.094,oak)
+  for(const [r,z,tint] of [[.212,.18,'#775338'],[.16,.213,oak],[.096,.233,'#906946']])
+    g.cyl(k*2.53,4.22,z,r,r,.046,tint,16,0,pi/2)
+}
+
 // Butter Cross. NHLE 1213348; V&A O596520 (Atkins), Britain Express
 // Witney 7520/7523, Geograph 1834584. Thirteen piers including the
 // shaft on the stepped base. The open market floor remains traversable.
 function butterCross(){
   const f=site(0,0,-15396.86,-3067.63,-.105)
-  const model=building(face(f,0,4.155),{id:'witney/butter-cross',period:1912,width:7.73,depth:8.31,eaves:2.97,
+  const model=building(face(f,0,4.155),{id:'witney/butter-cross',period:1905,width:7.73,depth:8.31,eaves:2.97,
     wall:material('wood',oak),source:'OS SP3509, NHLE 1213348, Taunt POX0116195 and POX0116190 (1900), POX0170262',
-    inferred:'Bargeboard carving, dial marks and vane simplified. Timber colour inferred.'})
+    inferred:'Bargeboard piercings, dial marks, vane and timber colour estimated.'})
   f.footprint(0,0,7.73,8.31)
   for(const x of [-3.46,-1.15,1.15,3.46])for(const z of [-3.75,-1.25,1.25,3.75]){
     if(Math.abs(x)<3&&Math.abs(z)<3)continue
@@ -61,8 +87,8 @@ function butterCross(){
   f.obstacle(0,0,2.42,2.42)
   f.cyl(0,2.14,0,.341,.38,2.94,dressed,12)
   for(const k of sides){
-    f.box(k*1.15,2.97,0,.232,.33,8.18,oak)
-    f.box(0,2.99,k*1.25,7.83,.33,.237,oak)
+    f.box(k*1.15,2.97,0,.232,.33,7.96,oak)
+    f.box(0,2.99,k*1.25,7.52,.33,.237,oak)
   }
   for(let i=0;i<4;i++){
     const side=face(f,0,0,i*pi/2)
@@ -75,25 +101,21 @@ function butterCross(){
     // Paired fields of diagonal boarding behind the carved bargeboards.
     // Both are visible in Taunt, before the later plain infill.
     g.gable(0,4.14,-.095,.19,3.93,5.32,material('wood','#82634a'),pi/2)
+    g.part('boarding',{kind:'gable',x:0,y:6.105,width:5.32,height:3.93})
     g.box(0,5.97,0,.183,3.76,.16,oak)
     g.box(0,5.83,0,3.09,.15,.17,oak)
     for(const k of sides){
       for(let j=0;j<9;j++){
-        const x=.15+.26*j,h=Math.min(1.74,(2.57-x)*1.19)
+        const x=.15+.26*j,h=Math.min(1.64,(2.62-x)/1.09)
         g.beam(k*x,4.19,.031,k*(x+.41*h),4.19+h,.031,.038,{ornament:oak})
       }
       for(let j=0;j<4;j++){
-        const x=.16+.31*j,h=(1.46-x)*1.23
+        const x=.16+.31*j,h=(1.46-x)/1.09
         g.beam(k*x,5.88,.031,k*(x+.41*h),5.88+h,.031,.038,{ornament:oak})
       }
-      g.beam(k*2.76,4.13,.119,0,8.17,.119,.173,oak)
-      for(let j=0;j<10;j++){
-        const x=.21+j*.25
-        g.cyl(k*x,7.94-1.46*x,.115,.137,.137,.104,oak,10,0,pi/2)
-      }
-      g.cyl(k*2.63,4.27,.125,.234,.234,.148,oak,12,0,pi/2)
+      bargeboard(g,k)
     }
-    g.cyl(0,8.23,0,.021,.118,.91,{ornament:oak},8)
+    finial(face(g,0,.104),{y:8.048,height:.61,radius:.09,colour:new T.Color(oak)})
     for(let j=-12;j<=12;j++)side.box(j*.27,2.81,d-.52,.121,.19,.14,oak)
     const ridge=[0,8.07,2.82],centre=[0,8.07,0]
     for(const k of sides){
@@ -127,23 +149,21 @@ function butterCross(){
       panels(cap,[[-a,y,a],[a,y,a],[b,v,b],[-a,y,a],[b,v,b],[-b,v,b]],lead)
     }
   }
-  f.cyl(0,10.78,0,.043,.056,1.37,iron,8)
-  f.ball(0,10.51,0,.166,.17,.165,gilt)
-  f.box(.19,11.21,0,.69,.156,.061,gilt)
+  vane(f,{y:10.33,size:.85})
 }
 
 // NHLE 1213347, Town Hall. BLB photographs 102407 and 102408:
-// southern pediment and tripartite sash, Tuscan arcade, one blocked
-// arch to the north and ashlar return over a keyed eastern doorway.
+// southern pediment and tripartite sash, Tuscan arcade. Use the open
+// arcades in POX0116192. The infill and present stair date to 1930.
 function townHall(){
   const f=site(0,0,-15398.64,-3085.59,-.049)
   const width=7.52,depth=12.56,base=4.72,eaves=8.32,rise=2.59
   const ashlar=material('ashlar',stone),dress=material('ashlar',dressed)
-  const hall=building(f,{id:'witney/town-hall',period:1912,width,depth,eaves,wall:ashlar,
-    source:'OS SP3509S, NHLE 1213347, POX0116190 (1900), POX0170261/62, Commons 137121591/92 (2023)',
-    inferred:'Upper floor depth, rear enclosure joinery and lean-to roof pitch. Later lobby fittings omitted.'})
+  const hall=building(f,{id:'witney/town-hall',period:1905,width,depth,eaves,wall:ashlar,
+    source:'OS SP3509S, NHLE 1213347, Taunt POX0116190/92 (1900), POX0170261/62, Witney TC Town Hall Info Flyer p.2',
+    inferred:'Town House display projection, rail spacing, early east stair enclosure and entrance joinery.'})
   // The meeting room spans the market. Only the supports and enclosed
-  // northern bay reach the ground. Leave both cross aisles clear.
+  // stair on the east reach the ground. Leave both cross aisles clear.
   f.footprint(0,-depth/2,width,depth)
   f.box(0,(base+eaves)/2,-depth/2,width-2*facingDepth,eaves-base,depth-2*facingDepth,ashlar)
   f.box(0,4.55,-depth/2,7.89,.34,12.87,dress)
@@ -163,6 +183,7 @@ function townHall(){
       light(p,'centre',0,6.42,1.23,2.42,3,4)
       for(const j of sides)light(p,'side-'+j,j*1.12,6.42,.43,2.42,1,4)
       p.cyl(0,8.83,.25,.04,.054,5.56,lime,8)
+      for(const y of [7.72,8.38])p.box(0,y,.127,.137,.124,.32,iron)
     }
     for(const j of sides){
       p.beam(j*3.94,8.31,.096,0,11.03,.096,.232,trim)
@@ -192,11 +213,19 @@ function townHall(){
   }
   column(f,{x:0,z:-.29,top:spring,radius:.214,shaft:stone,cap:dressed})
 
-  // Blocked west arch and the recessed doors under the northern bay.
-  f.box(0,1.81,-10.52,7.24,5.43,3.53,ashlar)
-  f.obstacle(0,-10.44,7.24,3.85)
-  const lobby=hall.elevation('under-hall',face(f,0,-8.6),{width:7.24,base:-.87,top:4.4,skin:true})
-  lobby.door({id:'entry',x:1.42,width:1.69,height:2.41,paired:true,fanlight:'square',fanHeight:.51,paint:oak})
+  // A grille across the last west arch, daylight through to the
+  // east and a shop window looking south beneath the chamber. The
+  // Town House bay survived until 1925 (Witney TC, Town Hall, p.2).
+  ironwork(face(f,-3.48,-11.82,-pi/2),{width:3.47,height:1.92,spacing:.112,rails:[.18,1.53,1.73]})
+  const lobby=hall.elevation('under-hall',face(f,0,-12.08),{width:6.09,base:-.87,top:4.4,skin:true})
+  f.box(0,1.76,-12.406,6.09,5.28,.39,ashlar)
+  f.obstacle(0,-12.36,6.09,.56)
+  lobby.door({id:'entry',x:2.09,width:1.12,height:2.34,fanlight:'square',fanHeight:.51,paint:oak})
+  lobby.bay({id:'display',x:-.82,width:3.63,frontWidth:2.78,projection:1.19,base:-.31,
+    top:3.03,y:1.73,height:2.17,lights:3,columns:2,rows:4,returnColumns:2,
+    trim:green,surround:green,courses:[.37,3.03]})
+  lobby.obstacle(-.82,.59,3.63,1.19)
+  ledge(lobby,3.065,3.01,-.82,1.165,false,green)
   const east=face(f,5.87,-10.47,pi/2)
   east.box(0,2.64,-1.16,4.32,8.17,2,ashlar)
   east.block(0,-1.08,4.32,2.16)
@@ -204,135 +233,88 @@ function townHall(){
   const entry=hall.elevation('east-entry',east,{width:4.32,base:-1.44,top:6.73,skin:true})
   light(entry,'stair',0,5.51,1.21,1.82)
   entry.door({id:'double-door',width:1.62,height:2.53,paired:true,paint:oak})
-  for(const k of sides)for(let j=0;j<7;j++)entry.box(k*.981,j*.39+.18,.081,j%2?.28:.37,.375,.25,dress)
-  entry.box(0,2.83,.132,2.36,.32,.47,dress)
-  entry.box(0,2.81,.271,.36,.54,.244,trim)
+  caseMould(entry,0,.12,1.62,2.68)
+  ledge(entry,2.75,2.13)
   f.box(3,9.21,-8.42,.83,3.21,.74,ashlar)
   f.box(3,10.92,-8.42,.97,.22,.93,trim)
 }
 
-function stack(f,x,z,y,n=2){
-  f.box(x,y,z,.42*n+.18,2.37,.693,brick)
-  for(const h of [.867,1.16])f.box(x,y+h,z,.42*n+.291,.118,.818,'#865440')
-  for(let i=0;i<n;i++)f.cyl(x+(i-(n-1)/2)*.42,y+1.53,z,.106,.138,.682,'#ac6a4b',8)
-}
-
-function dormer(f,x,h){
-  const d=face(f,x,-.47)
-  d.box(0,h+.691,-.941,1.52,1.46,1.91,stone)
-  pitch(face(d,0,-.92,pi/2),0,h+1.41,0,2.15,1.71,.63,slate,dressed)
-  sash(d,0,h+.755,1.14,1.08,2,2)
-}
-
-function frontage(ends,d,h,r,n,entry,wall=stone,roof=tile,dormers=[]){
-  const f=run(...ends)
-  const rear=shell(f,d,h,r,wall,roof)
-  const w=f.w/n
-  for(let j=0;j<n;j++){
-    const x=w*(j-(n-1)/2)
-    if(j===entry)door(f,x,1.12,2.32,green)
-    else sash(f,x,1.64,Math.min(1.43,w*.55),1.61)
-    sash(f,x,Math.min(h-.99,4.51),Math.min(1.32,w*.52),1.48,2,3)
-    if(h>7.5)sash(f,x,h-1.23,1.13,1.26,2,3)
-    if(dormers.includes(j))dormer(f,x,h+.14)
-    if(j%2===0)sash(rear,x,4.13,1.16,1.23,2,3)
+// The island is seen end-on from the Marlborough. Four small upper
+// sashes and two dormers in POX0137301, a long low blind hard against
+// the loggia in POX0170261. Keep the two shops on different bearings.
+function islandShops(){
+  const cloth=material('render','#cec1aa'),buff=material('rubble',stone)
+  const sash=(p,id,x,y,w,h,n=3)=>p.opening({id,x,y,width:w,height:h,kind:'sash',
+    lights:n,rows:4,trim:material('paint',lime)})
+  const {model,front,left:north,rear}=hippedRange({id:'witney/market-square-north-shop',period:1905,
+    from:[-15405.41,-3122.56],to:[-15404.73,-3111.76],depth:11.97,eaves:6.71,wall:cloth,
+    roof:{rise:4.14,cover:tile},source:'OS SP3509, Taunt POX0137301 (1900), POX0170261',
+    inferred:'East return, west door, paint and shop joinery. Fascia too small to read.'})
+  north.shop({id:'shop',width:10.66,tint:'#40362e',entry:0,lights:3})
+  for(const x of [-4.35,-1.45,1.45,4.35])sash(north,'upper-'+x,x,5.02,1.09,1.57)
+  eavesLine(north,6.71,sides)
+  for(const x of [-2.24,2.24]){
+    const dormer=face(north,x,-.84)
+    const p=projection(model,'dormer-'+x,dormer,{base:7.04,top:8.38,width:1.61,depth:2.05,wall:buff})
+    p.opening({id:'casement',x:0,y:7.767,width:1.32,height:1.06,kind:'casement',lights:3,rows:3})
+    hip(face(dormer,0,-1.025),1.61,2.05,8.38,.546,tile)
   }
-  for(const k of sides){
-    stack(f,k*(f.w/2-.68),-d/2,h+r-.31)
-    f.box(k*(f.w/2-.27),h/2,.104,.097,h,.116,iron)
+  for(const x of [-3.54,0,3.54]){
+    sash(front,'upper-'+x,x,4.96,1.12,1.63)
+    if(x)sash(front,'lower-'+x,x,1.82,1.29,1.85)
+    sash(rear,'upper-'+x,x,4.91,1.24,1.59)
   }
-  f.box(0,h-.18,.152,f.w,.138,.171,lead)
-}
+  front.door({id:'side',width:1.12,height:2.35,paint:green,fanlight:'square',fanHeight:.414})
+  rear.shop({id:'return',width:7.62,x:1.03,tint:'#544637',entry:1})
+  stack(rear,-4.16,8.31,-5.59,2,brick)
 
-function outbuilding(ends,d,h,r){
-  const f=run(...ends)
-  shell(f,d,h,r,stone,slate)
-  const n=Math.max(1,Math.round(f.w/5.61))
-  for(let j=0;j<n;j++){
-    const x=f.w*((j+.5)/n-.5)
-    if(j===0)door(f,x,1.56,2.21,oak)
-    else opening(f,x,1.61,1.31,1.07,2,1,lime)
-    if(h>4.39)opening(f,x,h-1.09,1.12,1.11,2,1,lime)
+  // The shop bay at the southern end is set out inside the Town Hall
+  // above. The front and rear shops stop short of the two arcade piers.
+  const house=streetRange({id:'witney/market-square-town-house',period:1905,
+    from:[-15404.73,-3111.76],to:[-15404.01,-3097.87],depth:11.97,eaves:5.98,
+    wall:cloth,roof:{rise:3.66,cover:tile},gableEnds:[1],
+    source:'OS SP3509, Witney TC Town Hall Info Flyer p.2, POX0170166 and POX0170261',
+    inferred:'East side openings, upper sash spacing and roof junction.'})
+  house.front.shop({id:'west',width:10.73,x:-.31,tint:'#403027',entry:-1,awning:'plain'})
+  house.front.door({id:'side',x:5.96,width:1.04,height:2.18,paint:oak})
+  for(const x of [-4.88,-1.73,1.44,4.72])sash(house.front,'upper-'+x,x,4.762,1.17,1.58,2)
+  for(const x of [-2.31,1.32,4.93]){
+    sash(house.rear,'upper-'+x,x,4.79,1.22,1.43)
+    if(x<4)sash(house.rear,'lower-'+x,x,1.71,1.38,1.65)
   }
+  house.rear.door({id:'east',x:4.93,width:1.19,height:2.18,paint:green})
+  eavesLine(house.front,5.98,[1])
+  stack(house.front,-6.12,9.65,-6.34,3,brick)
 }
 
 function islands(){
   townHall()
   butterCross()
-  frontage([-15404.7,-3111.63,-15404.08,-3098.61],12.01,5.66,2.92,3,0,lime,slate)
-  frontage([-15405.41,-3122.56,-15404.73,-3111.76],11.97,6.71,3.03,3,1,stone,tile,[0,2])
+  islandShops()
   southIsland()
   parcel([[-15408,-3124],[-15391,-3125],[-15388,-3083],[-15407,-3082]],gravel)
   parcel([[-15404,-3072],[-15389,-3074],[-15384,-3027],[-15400,-3025]],gravel)
-}
-
-function westFront(){
-  churchGreenWest()
-  for(const [x,z,length,d] of [[-15435,-3029,26,5.3],
-    [-15433,-3000,25,6.3],[-15436,-2981,21,5.52],[-15434,-2960,22,6.3],[-15435,-2951,20,4.45],
-    [-15434,-2931,38,5.7],[-15432,-2912,18,4.9],[-15434,-2891,24,6.92],[-15431,-2807,29,5.18]])
-    outbuilding([x-length,z,x,z-.89],d,4.91,2.28)
 }
 
 export function witneyGreen(g){
   islands()
   parishChurch()
   witneyGreenSouth()
-  westFront()
-  eastFront()
-  grammarSchool(g)
+  churchGreenWest()
+  witneyGreenEast()
+  schoolApproach(g)
   churchyard(g)
   witneyPalace(g)
   tombs()
   witneyLeys(g)
 }
 
-// East of the green. NHLE 1212014 (No.1; BLB photo 103164), 1053084
-// (Fleece Hotel), 1367893 (St Mary's School) and 1053044 (Wychwood).
-// The Oxford Journal Illustrated index records the Electric Theatre
-// opening in January 1913. Its hall follows the OS, fascia unknown.
-function eastFront(){
-  witneyGreenEast()
-  outbuilding([-15335.18,-3067.52,-15362.98,-3063.82],6.49,4.08,2.43)
-  outbuilding([-15330.35,-3041.11,-15359.6,-3036.81],7.54,3.58,2.42)
-  const theatre=run(-15360.18,-3045.43,-15328.76,-3050.18)
-  shell(theatre,10.77,5.46,3.35,brick,slate)
-  for(let j=-2;j<=2;j++)opening(theatre,j*5.22,3.04,1.36,2.33,3,2,dressed)
-  for(const [x,z,w,d] of [[-15355,-3017,18,6],[-15353,-3008,20,5],[-15350,-2997,16,5],
-    [-15346,-2974,25,7],[-15343,-2965,21,6],[-15341,-2947,29,5],[-15338,-2934,17,6],
-    [-15327,-2873,29,6],[-15322,-2856,22,6]])
-    outbuilding([x+w,z-w*.154,x,z],d,4.94,2.32)
-}
-
-// Witney Grammar School, NHLE 1212271 (1660). U-plan, central hall,
-// cross windows with lunettes and diamond-set flues. Approach avenue
-// follows the OS orchard marks; specimen sizes and positions inferred.
-function grammarSchool(g){
-  const f=run(-15570.26,-2798.94,-15573.78,-2829.37)
-  f.box(0,3.39,-4.08,f.w,9.41,8.16,lime)
-  f.block(0,-4.08,f.w,8.16)
-  hip(face(f,0,-4.08),f.w,8.16,8.08,3.83,slate)
-  door(f,0,1.99,2.72,oak)
-  f.sign('HENRI BOX   A.D. 1660',0,3.28,.22,2.68,.43,dressed,iron)
-  for(const x of [-6.24,-2.43,2.43,6.24]){
-    opening(f,x,4.68,1.99,3.21,2,1,trim)
-    f.cyl(x,6.22,.08,.978,.978,.119,pane,18,0,pi/2)
-    arch(f,x,6.22,1.04,1.02,.17,.134,trim)
-  }
-  for(const k of sides){
-    const wing=face(f,k*11.78,5.66)
-    wing.box(0,3.31,-2.83,6.83,9.61,5.66,lime)
-    wing.block(0,-2.83,6.83,5.66)
-    pitch(face(wing,0,-4.68,pi/2),0,8.12,0,9.46,6.83,3.39,slate,lime)
-    for(const y of [2.56,6.01])opening(wing,0,y,2.37,2.46,2,1,trim)
-    opening(wing,0,9.29,1.43,1.37,2,1,trim)
-    for(const x of [6.01,11.79]){
-      const n=x<10?3:6
-      for(let j=0;j<n;j++)f.box(k*x+(j%3-1)*.612,12.01,-4.52+Math.floor(j/3)*.66,.442,2.59,.442,dressed,pi/4)
-    }
-    for(let i=0;i<13;i++)tree(g,-15553+i*10.36,-2816.48-i*.89+k*5.89,7.35+(i%3)*1.58)
-  }
-  path([[-15570,-2814],[-15545,-2816],[-15424,-2825]],3.33)
+// The avenue on SP3509S stops before the east court of the school.
+// Tree species and heights estimated from the orchard symbols.
+function schoolApproach(g){
+  for(const k of sides)for(let i=0;i<13;i++)
+    tree(g,-15553+i*10.36,-2816.48-i*.89+k*5.89,7.35+(i%3)*1.58)
+  path([[-15567,-2814.5],[-15545,-2816],[-15424,-2825]],3.33)
 }
 
 function tombs(){
@@ -347,7 +329,8 @@ function tombs(){
     for(const y of [.149,.871])t.box(0,y,0,2.19,.17,1.04,dressed)
     t.obstacle(0,0,2.07,.98)
   }
-  for(let i=0;i<37;i++){
+  // Leave the turn of the chancel path outside the first grave.
+  for(let i=1;i<=37;i++){
     const t=site(0,0,...f.point(8.2+(i%4)*3.48+.49*Math.sin(i),10.5+Math.floor(i/4)*2.99+.41*Math.cos(i*7)),-.376)
     const h=.88+.21*Math.sin(3.8*i)
     t.box(0,h/2-.23,0,.159,h+.46,.64,stone)

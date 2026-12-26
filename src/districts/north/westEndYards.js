@@ -1,7 +1,9 @@
+import {entrance,yardRoom} from './witneyNorthRanges.js'
+import {pairedTerrace} from '../../architecture/terrace.js'
 import {yardGate} from '../../architecture/yardGate.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
-import {run,face,shell,wall,sash,door,opening,arch,stack,pitch,trim,slate,iron,oak,sides,pi} from '../../architecture/range.js'
+import {run,groundLevel,face,shell,wall,sash,door,opening,arch,stack,pitch,trim,slate,iron,oak,sides,pi} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 
@@ -26,7 +28,7 @@ function warehouseLight(f,x,y,w){
 // facing the entrance between 34A and 36. No power chimney.
 function captainsMill(){
   const f=run(-15177.61,-4010.13,-15159.41,-3997.08)
-  const mill={period:'1910–12',source:'Witney Wool Trail stop 22, OS SP3510',
+  const mill={period:1905,source:'Witney Wool Trail stop 22, OS SP3510',
     wall:material('rubble',rubble),inferred:'Window spacing, rear lights and crane reach'}
   const {front,rear,ends}=streetRange({...mill,id:'witney/captains-mill',depth:7.56,
     eaves:8.51,roof:{rise:2.47,cover:slate},gableEnds:sides},f)
@@ -102,7 +104,7 @@ function range(a,b,A,B,d,h,r,n,c=rubble,style='store'){
 // plot divisions and long arms follow the plan, the doors, finishes
 // and stack positions are inferred. No trade assigned to the stores.
 function poolCourt(){
-  const source='OS SP3510 Canon Pool, plot 13',period='1910–12'
+  const source='OS SP3510 Canon Pool, plot 13',period=1905
   const stone=material('rubble',rubble),cap=material('ashlar',ash)
   function light(f,id,x,y,width=1.29){
     f.opening({id,kind:'casement',x,y,width,height:1.28,lights:2,rows:3,sill:cap})
@@ -161,21 +163,84 @@ function poolCourt(){
   path([[-15407,-4135],[-15414,-4138],[-15424,-4142]],2.41)
 }
 
+// SP3510 and the first rows on SP3511. Retain separate doors on
+// the uphill and yard sides, a shared flue on each party line. The
+// narrow terminal cottages have no mate for their yard entrance.
+const northSource='OS SP3510 and SP3511. WODC CAA §§10.1.2–4, West End'
+function cottages(name,from,to,depth,eaves,rise,houses,colour,firstHand=1){
+  const f=run(...from,...to)
+  const {front,rear,plots}=pairedTerrace(f,{id:'witney/'+name,
+    source:northSource,period:1905,inferred:'Rear entrances, casement sizes and flue positions',
+    width:f.w,depth,eaves,wall:material('rubble',colour),base:-1.83,
+    roof:{rise,cover:slate},houses,doorInset:.839,firstHand,windowFraction:.157})
+  for(const {id,door:x,window:u,party,width} of plots){
+    const paint=colour===ash?blue:pine
+    const level=entrance(front,id+'-entry',x,.913,paint,{height:2.058,kind:'boarded'})
+    front.box(x,level+2.153,.031,1.35,.166,.179,oak)
+    entrance(rear,id+'-yard',-x,.872,oak,{height:1.939,kind:'boarded'})
+    for(const side of [front,rear]){
+      const back=side===rear,v=back?-u:u
+      for(const [i,y] of [groundLevel(side,v)+1.446,eaves-1.083].entries()){
+        const w=back?1.056:i?1.19:width>4.523?1.555:1.299
+        side.opening({id:id+'-'+i,x:v,y,width:w,height:i?1.147:1.284,
+          kind:'casement',lights:w>1.54?3:2,rows:back?2:3})
+        if(!back)side.box(v,y+(i?.663:.729),.033,w+.281,.166,.165,colour===ash?trim:oak)
+      }
+    }
+    if(party!==null){
+      stack(front,party,eaves+rise-.43,-depth/2,3,brick)
+      rear.cyl(-party,eaves/2-.18,.141,.056,.056,eaves+.361,iron,6)
+    }
+  }
+  if(houses%2)stack(front,firstHand*(f.w/2-.704),eaves+rise-.43,-depth/2,2,brick)
+}
+
+function detached(name,from,to,depth,eaves,rise,count,colour){
+  const {front,rear}=streetRange({id:'witney/'+name,source:northSource,period:1905,
+    inferred:'Sill heights, panelled doors and case positions',
+    from,to,depth,eaves,wall:material(colour===lime?'render':'rubble',colour),roof:{rise,cover:slate}})
+  const step=front.w/count
+  for(let i=0;i<count;i++){
+    const x=(i+.5)*step-front.w/2
+    if(i===Math.floor(count/2)){
+      const sill=entrance(front,'hall',x,1.172,blue,{height:2.214,fanlight:'square',fanHeight:.342})
+      front.box(x,sill+2.717,.209,1.743,.124,.571,trim)
+      entrance(rear,'service',-x,.952,oak,{kind:'boarded'})
+    }else front.opening({id:'lower-'+i,x,y:1.547,width:1.217,height:1.658,kind:'sash',lights:3,rows:4})
+    front.opening({id:'upper-'+i,x,y:eaves-1.319,width:1.207,height:1.471,kind:'sash',lights:3,rows:4})
+    rear.opening({id:'yard-'+i,x:-x,y:eaves-1.111,width:1.07,height:1.184,kind:'casement',lights:2,rows:2})
+  }
+  for(const k of sides)stack(front,k*(front.w/2-.659),eaves+rise-.361,-depth/2,2,brick)
+}
+
 function canonPool(){
   // Canon Pool is named at the guidepost junction on the 25-inch
   // sheet. Open land to the east, no open-water outline here.
   poolCourt()
-  range(15477.76,4148.43,15464.74,4141.43,6.04,5.17,2.52,3,ash,'cottages')
-  range(15502.47,4163.35,15489.49,4156.69,5.19,4.82,2.12,3,rubble,'cottages')
-  range(15489.42,4156.62,15478.93,4151.09,5.11,4.83,2.14,3,rubble,'cottages')
-  range(15515.35,4174.57,15505.68,4168.15,7.16,6.47,2.97,3,lime,'house')
-  range(15532.91,4191.43,15519.26,4184.44,4.34,3.24,2.12,3)
-  range(15485.64,4186.43,15475.53,4181.68,3.66,2.79,1.78,3)
-  range(15464.26,4175.84,15455.74,4171.47,3.47,2.86,1.67,2)
-  range(15459.56,4123.52,15462.76,4118.02,6.23,5.21,2.41,1,ash,'cottages')
-  range(15463.31,4117.52,15466.27,4112.49,6.05,5.29,2.34,1,rubble,'cottages')
-  range(15484.64,4136.78,15497.74,4144.27,5.81,4.87,2.35,3,ash,'cottages')
-  path([[-15504,-4158],[-15498,-4168],[-15490,-4188],[-15484,-4206]],2.37)
+  cottages('pool-east',[-15477.76,-4148.43],[-15464.74,-4141.43],6.04,5.17,2.52,3,ash)
+  cottages('pool-west',[-15502.47,-4163.35],[-15489.49,-4156.69],5.19,4.82,2.12,3,rubble,-1)
+  cottages('pool-middle',[-15489.42,-4156.62],[-15478.93,-4151.09],5.11,4.83,2.14,3,rubble)
+  detached('pool-house',[-15515.35,-4174.57],[-15505.68,-4168.15],7.16,6.47,2.97,3,lime)
+  yardRoom('pool-store',[-15532.91,-4191.43],[-15519.26,-4184.44],4.34,3.24,2.12,'cwcd',{source:northSource})
+  yardRoom('pool-back',[-15485.64,-4186.43],[-15475.53,-4181.68],3.66,2.79,1.78,'cdw',{source:northSource})
+  yardRoom('pool-shed',[-15464.26,-4175.84],[-15455.74,-4171.47],3.47,2.86,1.67,'wd',{source:northSource})
+  cottages('pool-south',[-15459.56,-4123.52],[-15462.76,-4118.02],6.23,5.21,2.41,1,ash)
+  cottages('pool-bend',[-15463.31,-4117.52],[-15466.27,-4112.49],6.05,5.29,2.34,1,rubble,-1)
+  cottages('pool-low',[-15484.64,-4136.78],[-15497.74,-4144.27],5.81,4.87,2.35,3,ash)
+  // 25-inch plot 14. The side arm and detached kitchens sit
+  // against the division with the allotments. The side lane
+  // runs through to them from the well in front of the pair.
+  cottages('pool-well',[-15536.98,-4187.42],[-15526.54,-4181.43],4.183,4.967,2.23,2,rubble)
+  yardRoom('pool-kitchen',[-15528.68,-4197.18],[-15525.55,-4202.56],3.157,3.22,1.487,'dw',
+    {source:northSource,chimney:-1})
+  yardRoom('pool-return',[-15508.32,-4181.43],[-15510.39,-4177.34],4.67,4.19,1.772,'wd',
+    {source:northSource})
+  yardRoom('pool-east-kitchen',[-15472.06,-4168.18],[-15469.78,-4173.26],2.324,2.763,1.145,'wd',
+    {source:northSource})
+  yardRoom('pool-wall',[-15491.14,-4182.82],[-15485.29,-4180.11],1.81,2.612,1.002,'dd',
+    {source:northSource})
+  path([[-15507.18,-4159.32],[-15504.075,-4165.75],[-15500.92,-4171.08],
+    [-15494.62,-4188.42],[-15484,-4206]],2.37)
   path([[-15457,-4132],[-15466,-4111],[-15477,-4098]],2.81)
   path([[-15446.6,-4120],[-15438.6,-4138.2],[-15432.7,-4150.3]],2.15)
   for(const [a,b,A,B,h] of [
@@ -188,21 +253,22 @@ function canonPool(){
 function burgages(g){
   // Supplement the existing cross wings without closing the narrow
   // cart entries. Outlying stores follow the long rear boundaries.
-  for(const [a,b,A,B,d,h,n] of [
-    [15250.5,4087.9,15257.3,4077.8,5.93,5.24,2],
-    [15257.4,4077.6,15263.4,4068.2,6.07,5.19,2],
-    [15253.1,4062.1,15259.3,4053.6,5.24,4.56,2],
-    [15259.4,4053.5,15264.3,4046.8,5.23,4.27,2],
-    [15247,4043,15254,4033,4.61,4.08,2],
-    [15241,4114,15220,4100,3.39,3.08,4],
-    [15217,4099,15208,4093,6.13,4.12,2],
-    [15193,4085,15177,4074,3.44,3.38,3],
-    [15210,4012,15204,4008,3.16,2.89,2],
-    [15336.1,4122.2,15329.7,4120.5,5.31,3.17,2],
-    [15386.8,4051.8,15381.2,4050.5,2.31,2.64,2],
-    [15292.4,4074.48,15281.23,4069.17,4.16,3.61,2],
-    [15228,3938.5,15218,3931.9,3.16,2.92,3]
-  ])range(a,b,A,B,d,h,h*.44,n)
+  for(const [a,b,A,B,d,h,order,loft] of [
+    [15250.5,4087.9,15257.3,4077.8,5.93,5.24,'cdw',0],
+    [15257.4,4077.6,15263.4,4068.2,6.07,5.19,'wdc',2],
+    [15253.1,4062.1,15259.3,4053.6,5.24,4.56,'wdw'],
+    [15259.4,4053.5,15264.3,4046.8,5.23,4.27,'cw'],
+    [15247,4043,15254,4033,4.61,4.08,'wwd'],
+    [15241,4114,15220,4100,3.39,3.08,'cwwdwwc'],
+    [15217,4099,15208,4093,6.13,4.12,'ddw'],
+    [15193,4085,15177,4074,3.44,3.38,'cdw-wc'],
+    [15210,4012,15204,4008,3.16,2.89,'dw'],
+    [15336.1,4122.2,15329.7,4120.5,5.31,3.17,'wd'],
+    [15386.8,4051.8,15381.2,4050.5,2.31,2.64,'wd'],
+    [15292.4,4074.48,15281.23,4069.17,4.16,3.61,'wdcw'],
+    [15228,3938.5,15218,3931.9,3.16,2.92,'wwd']
+  ])yardRoom('burgage-'+Math.round(a)+'-'+Math.round(b),[-a,-b],[-A,-B],d,h,h*.44,order,
+    {source:northSource,loft,ends:loft==null?[]:[1]})
   for(const [a,b,A,B,h] of [
     [15235,4026,15212,4058,1.28],[15242,4029,15218,4064,1.61],
     [15257,4060,15227,4041,1.81],[15225,4040,15203,4024,1.39],
@@ -337,35 +403,35 @@ function allotments(){
 // paired plot widths rather than projecting today's longer terraces.
 function outliers(g){
   // Osborne's Row and Osborne Cottage beside the quarry
-  range(15589.41,4274.42,15570.04,4267.41,6.89,5.24,2.62,5,rubble,'cottages')
-  range(15564.42,4264.21,15549.05,4259.83,7.31,5.83,3.07,3,ash,'house')
-  range(15560.71,4278.74,15545.91,4274.31,4.75,3.42,1.98,3)
-  range(15583.7,4290.65,15576.21,4288.01,3.43,2.47,1.38,2)
+  cottages('osborne-row',[-15589.41,-4274.42],[-15570.04,-4267.41],6.89,5.24,2.62,5,rubble)
+  detached('osborne-cottage',[-15564.42,-4264.21],[-15549.05,-4259.83],7.31,5.83,3.07,3,ash)
+  yardRoom('osborne-coach',[-15560.71,-4278.74],[-15545.91,-4274.31],4.75,3.42,1.98,'cwwd',{source:northSource})
+  yardRoom('osborne-yard',[-15583.7,-4290.65],[-15576.21,-4288.01],3.43,2.47,1.38,'dw',{source:northSource})
   path([[-15600,-4235],[-15592,-4263],[-15580,-4292]],1.91)
   path([[-15575,-4219],[-15564,-4253],[-15554,-4272]],1.89)
   // Mount Pleasant
-  range(15793.15,4385.41,15778.74,4377.53,7.29,5.51,2.83,3,ash,'cottages')
-  range(15750.15,4361.53,15742.02,4357.14,6.17,5.32,2.64,2,lime,'house')
-  range(15774.45,4389.36,15757.21,4382.32,4.33,3.07,1.77,3)
-  range(15835.58,4402.87,15848.76,4412.64,6.43,5.63,2.31,3,rubble,'cottages')
-  range(15854.53,4417.25,15864.37,4423.47,6.32,5.24,2.67,2,ash,'cottages')
-  range(15825.4,4395.63,15832.41,4400.61,4.71,3.67,1.98,1)
+  cottages('pleasant-east',[-15793.15,-4385.41],[-15778.74,-4377.53],7.29,5.51,2.83,3,ash)
+  detached('pleasant-house',[-15750.15,-4361.53],[-15742.02,-4357.14],6.17,5.32,2.64,2,lime)
+  yardRoom('pleasant-barn',[-15774.45,-4389.36],[-15757.21,-4382.32],4.33,3.07,1.77,'wccw',{source:northSource})
+  cottages('pleasant-row',[-15835.58,-4402.87],[-15848.76,-4412.64],6.43,5.63,2.31,3,rubble,-1)
+  cottages('pleasant-pair',[-15854.53,-4417.25],[-15864.37,-4423.47],6.32,5.24,2.67,2,ash)
+  yardRoom('pleasant-yard',[-15825.4,-4395.63],[-15832.41,-4400.61],4.71,3.67,1.98,'cd',{source:northSource})
   for(let i=0;i<5;i++)tree(g,-15795+4.58*i,-4404-14.22*i,4.98+i%2,370+i)
   // Hailey Fields: the long row faces the well in plot 42,
   // opposite the four cottages and pump in 48. OS SP3510/11.
   // Low rear outshuts from EA DSM. Pump design is inferred.
-  range(15224.86,4419.86,15234.22,4406.31,5.52,5.32,2.55,4,rubble,'cottages')
-  range(15234.29,4406.21,15245.81,4389.22,5.47,5.13,2.39,5,ash,'cottages')
-  range(15219.55,4414.25,15217.21,4411.26,2.58,2.52,1.22,1)
-  range(15227.16,4402.29,15224.48,4398.44,2.91,2.62,1.46,1)
-  range(15237.52,4386.13,15234.94,4382.19,2.47,2.46,1.36,1)
-  range(15244.19,4378.07,15241.28,4375.74,2.44,2.47,1.33,1)
-  range(15274.44,4386.75,15259.89,4376.42,4.92,4.99,2.43,3,ash,'cottages')
-  range(15259.89,4376.42,15250.18,4369.53,4.92,4.99,2.43,2,ash,'cottages')
-  range(15292.22,4404.43,15285.39,4422.99,8.19,5.69,2.86,4,rubble,'cottages')
-  range(15283.71,4430.24,15293.02,4433.48,7,5.63,2.71,3,lime,'house')
-  range(15312.36,4442.76,15304.27,4440.04,4.21,3.25,1.82,2)
-  range(15311.63,4410.74,15308.11,4419.01,4.06,3.39,1.84,2)
+  cottages('hailey-fields-south',[-15224.86,-4419.86],[-15234.22,-4406.31],5.52,5.32,2.55,4,rubble,-1)
+  cottages('hailey-fields-north',[-15234.29,-4406.21],[-15245.81,-4389.22],5.47,5.13,2.39,5,ash)
+  yardRoom('fields-shed',[-15219.55,-4414.25],[-15217.21,-4411.26],2.58,2.52,1.22,'d',{source:northSource})
+  yardRoom('fields-fuel',[-15227.16,-4402.29],[-15224.48,-4398.44],2.91,2.62,1.46,'d',{source:northSource})
+  yardRoom('fields-west',[-15237.52,-4386.13],[-15234.94,-4382.19],2.47,2.46,1.36,'d',{source:northSource})
+  yardRoom('fields-east',[-15244.19,-4378.07],[-15241.28,-4375.74],2.44,2.47,1.33,'d',{source:northSource})
+  cottages('fields-three',[-15274.44,-4386.75],[-15259.89,-4376.42],4.92,4.99,2.43,3,ash)
+  cottages('fields-two',[-15259.89,-4376.42],[-15250.18,-4369.53],4.92,4.99,2.43,2,ash,-1)
+  cottages('fields-pump',[-15292.22,-4404.43],[-15285.39,-4422.99],8.19,5.69,2.86,4,rubble)
+  detached('fields-lane',[-15283.71,-4430.24],[-15293.02,-4433.48],7,5.63,2.71,3,lime)
+  yardRoom('fields-coach',[-15312.36,-4442.76],[-15304.27,-4440.04],4.21,3.25,1.82,'dwc',{source:northSource})
+  yardRoom('fields-barn',[-15311.63,-4410.74],[-15308.11,-4419.01],4.06,3.39,1.84,'cw',{source:northSource})
   path([[-15275,-4397],[-15251,-4381],[-15235,-4406],[-15227,-4418]],1.89)
   parcel([[-15271,-4393],[-15250,-4380],[-15244,-4390],[-15261,-4405]],lawn)
   parcel([[-15279,-4403],[-15291,-4406],[-15283,-4428],[-15271,-4425]],lawn)

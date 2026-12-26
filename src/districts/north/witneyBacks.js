@@ -1,4 +1,11 @@
-import {run,face,shell,pitch,wall,stack,sash,opening,door,arch,pi,sides,trim,slate,iron,oak} from '../../architecture/range.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {retain} from '../../core/placement.js'
+import {gableRange} from './witneyExchange.js'
+import {plot,entry,light,stone} from './witneyShops.js'
+import {caseMould,eavesLine} from './witneyDressings.js'
+import {workshop} from './witneyCourts.js'
+import {run,face,shell,pitch,wall,stack,opening,door,arch,pi,sides,trim,slate,iron,oak} from '../../architecture/range.js'
 import {broadleaf,tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
 
@@ -8,35 +15,28 @@ import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
 const lime='#bca98d',ash='#d3c1a3',grey='#817565',brick='#985a43',pine='#415149'
 
 function range(a,b,A,B,d,h,r,kind='shed',c=lime){
-  const f=run(-a,-b,-A,-B)
-  const rear=shell(f,d,h,r,c,kind==='loft'?slate:grey)
-  const n=kind==='house'?3:Math.max(1,Math.round(f.w/(kind==='cottages'?5.45:4.43)))
-  const w=f.w/n
-  for(let i=0;i<n;i++){
-    const u=(i+.5)*w-f.w/2
-    if(kind==='house'){
-      if(i===1)door(f,u,1.13,2.46,pine)
-      else sash(f,u,1.56,1.3,1.61,2)
-      sash(f,u,h-1.16,1.2,1.5,2)
-      if(i!==1)stack(f,(i-1)*(f.w/2-.68),h+r-.53,-d/2,2,brick)
-    }else if(kind==='cottages'){
-      const s=i%2?-1:1
-      door(f,u+s*w*.26,.93,2.19,pine)
-      opening(f,u-s*w*.16,1.49,1.29,1.27,2,1)
-      opening(f,u-s*.34,h-1.08,1.26,1.26,2,1)
-      if(i%2===0)stack(f,u-w*.39,h+r-.48,-d/2,3,lime)
-    }else if(kind==='loft'&&i===Math.floor(n/2)){
-      door(f,u,2.36,2.51,oak)
-      f.box(u,h-1.14,.062,1.34,1.69,.157,oak)
-      for(const k of sides)f.box(u,h-1.14+k*.59,.167,1.42,.08,.076,iron)
-    }else{
-      if(i%3===0)door(f,u,Math.min(w-.36,2.42),2.36,oak)
-      else opening(f,u,1.53,1.31,1.12,2,1)
-      if(h>4.18)opening(f,u,h-1.07,1.18,1.04,2,1)
-    }
-    if(h>4.18)opening(rear,-u,h-1.12,1.07,1.13,2,1)
+  const wall=material(c===brick?'brick':c===ash?'ashlar':'rubble',c)
+  if(kind!=='house'){
+    const type=kind==='cottages'?'C':kind==='loft'&&h>4?'L':'S'
+    workshop(-a,-b,-A,-B,d,h,type,r,wall,kind==='loft'?slate:grey)
+    return
   }
-  return f
+  const spec=plot('lane-'+Math.round(a)+'-'+Math.round(b),[-a,-b,-A,-B],d,h,r,wall,grey)
+  const {front:f,rear}=streetRange(spec)
+  for(const k of sides){
+    const x=k*f.w*.329
+    light(f,'parlour-'+k,x,1.579,1.372,1.691,3)
+    light(rear,'back-'+k,-x,h-1.078,1.223,1.319,2,2,'casement')
+    stack(f,k*(f.w/2-.686),h+r-.431,-d/2,2,brick)
+  }
+  for(const x of [-f.w*.329,0,f.w*.329]){
+    light(f,'room-'+x,x,h-1.161,1.245,1.527,3)
+    f.box(x,h-.309,.048,1.562,.158,.187,oak)
+  }
+  entry(f,'entry',0,1.126,2.113,pine)
+  caseMould(f,0,.082,1.127,2.619)
+  entry(rear,'yard',0,.984,2.11,oak,null,'boarded')
+  eavesLine(f,h)
 }
 
 // 1911 Electric Lighting Orders, Witney (1 & 2 Geo.5 c.clxi);
@@ -67,7 +67,10 @@ function station(){
   for(const k of sides)for(let j=0;j<4;j++)
     f.box(0,9.41+j*.162,-6.39+k*1.21,8.81,.078,.14,iron)
   pitch(f,0,10.06,-6.39,9.41,2.97,.65,slate,brick)
-  range(15404.82,3579.49,15393.06,3577.12,7.11,3.68,2.08,'shed',brick)
+  const annexe=run(-15404.82,-3579.49,-15393.06,-3577.12)
+  shell(annexe,7.11,3.68,2.08,brick,slate)
+  door(annexe,-3.9,2.42,2.36,oak)
+  for(const u of [0,3.9])opening(annexe,u,1.53,1.31,1.12,2,1)
   wall(-15410,-3576,-15388,-3571,1.51,lime)
 }
 
@@ -76,24 +79,32 @@ function meetingHouseLane(){
   // gable to the lane, cross windows on the right and rear outshut.
   // C20 entrance replaced here by timber leaves. No.32D NHLE
   // 1213525 on the south. The dispensary is labelled on the OS.
-  const f=run(-15500.16,-3135.74,-15490.96,-3136.43)
-  const d=14.01
-  f.box(0,1.79,-d/2,f.w,5.69,d,lime)
-  f.block(0,-d/2,f.w,d)
-  pitch(face(f,0,-d/2,pi/2),0,4.64,0,d,f.w,3.61,grey,lime)
-  door(f,0,1.64,2.67,oak)
-  f.box(0,5.17,.082,1.33,1.57,.191,oak)
-  f.box(0,6.03,.112,1.83,.22,.29,oak)
-  const side=face(f,f.w/2,-d/2,pi/2)
+  const {front:f,returns:[,side]}=gableRange(run(-15500.16,-3135.74,-15490.96,-3136.43),
+    {id:'meeting-house',depth:14.01,eaves:4.64,rise:3.61,wall:stone,cover:grey,
+      source:'OS SP3509N. NHLE 1213452',inferred:'Earlier timber doors and loft shutter, cross-window proportions.'})
+  entry(f,'chapel',0,1.649,2.547,oak,null,'boarded')
+  f.door({id:'hatch',x:0,width:1.354,height:1.579,sill:4.38,paint:oak,kind:'boarded'})
+  for(const y of [2.789,6.07])f.box(0,y,.091,2.124,.207,.271,oak)
   for(const x of [-3.31,3.31]){
-    opening(side,x,2.42,1.91,2.34,2,2,oak)
+    light(side,'cross-'+x,x,2.42,1.91,2.34,2,4,'fixed')
+    side.box(x,2.42,.012,.125,2.34,.161,oak)
+    side.box(x,2.788,.012,1.91,.116,.163,oak)
     side.box(x,3.72,.099,2.38,.19,.217,oak)
   }
-  range(15492.35,3154.73,15501.02,3154.08,3.69,2.63,1.28,'loft')
+  // Outshut roof climbs to the north gable below the loft floor.
+  const out=plot('meeting-outshut',[-15492.35,-3154.73,-15501.02,-3154.08],3.69,2.63,1.28,stone,slate,'NHLE 1213452')
+  const {front:store}=streetRange({...out,gableEnds:[]},undefined,(s,{width,depth,eaves,rise})=>{
+    s.box(0,eaves+rise/2,-depth/2,width+.21,.146,Math.hypot(depth,rise)+.25,slate,0,0,Math.atan2(rise,depth))
+    for(const k of sides)s.gable(k*(width/2-.09),eaves,-depth,.18,rise,2*depth,stone)
+  })
+  entry(store,'store',-2.473,.934,2.082,oak,null,'boarded')
+  light(store,'back',1.781,1.532,1.286,1.195,2,2,'casement')
   range(15515.98,3125.78,15528.56,3120.57,5.76,5.34,2.74,'house')
   range(15532.49,3128.07,15520.16,3133.92,6.08,5.87,2.71,'house',ash)
   range(15519.93,3134.01,15508.38,3136.09,6.21,5.49,2.82,'cottages')
-  range(15490.41,3136.59,15478.17,3137.58,10.15,5.43,3.24,'loft')
+  // The narrow strip alongside the cross windows extends beyond
+  // the short neighbouring range to the garden.
+  range(15486.87,3136.89,15480.97,3137.36,14.13,5.43,3.24,'loft')
   range(15478.08,3137.58,15466.18,3138.38,6.61,5.21,2.64,'cottages')
   range(15467.61,3128.91,15487.43,3127.97,7.23,5.26,2.69,'cottages')
   range(15488.02,3127.74,15500.81,3127.16,6.78,4.67,2.12,'loft')
@@ -104,13 +115,13 @@ function meetingHouseLane(){
   // vestry from 1869. Plot division and recess from OS XXXI.8.
   // Room assignment and door positions uncertain. The eastern
   // house beyond the recess meets Meeting House Lane.
-  const school=run(-15570.97,-3103.48,-15563.69,-3103.84)
-  shell(school,5.82,5.55,2.33,lime,slate)
+  const {front:school}=streetRange(plot('old-school',[-15570.97,-3103.48,-15563.69,-3103.84],
+    5.82,5.55,2.33,stone,slate,'My Primitive Methodists, Hill (2017), earlier room'))
   for(const x of [-2.24,2.24]){
-    opening(school,x,2.28,1.31,2.22,2,3)
-    arch(school,x,3.37,.71,.52,.136,.134,ash)
+    light(school,'school-'+x,x,2.533,1.31,2.741,2,4,'fan')
+    arch(retain(school,'head-'+x),x,3.248,.732,.725,.106,.134,ash)
   }
-  door(school,0,1.21,2.43,oak)
+  entry(school,'door',0,1.21,2.163,oak)
   path([[-15567.33,-3103.48],[-15563.91,-3098.47],[-15563.36,-3084.31]],1.49)
   wall(-15547,-3120,-15552,-3162,1.67,lime)
   wall(-15552,-3162,-15558,-3212,1.64,lime)
@@ -209,7 +220,10 @@ function plots(g){
 
 export function witneyBacks(g){
   station()
+  plots(g)
+}
+
+export function backBuildings(){
   meetingHouseLane()
   courts()
-  plots(g)
 }

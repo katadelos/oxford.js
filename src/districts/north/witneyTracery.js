@@ -4,6 +4,8 @@ import {mouldings} from '../../architecture/nearby.js'
 import {stoneTrace,insetContour} from '../../architecture/stoneTrace.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {material} from '../../architecture/materials.js'
+import {cuspedHead} from '../../architecture/gothic/traceryLayout.js'
+import {diamondQuarries} from '../../architecture/craft/leaded.js'
 import {sides} from '../../architecture/range.js'
 
 const ash=new Color('#cbbb9d'),cut=new Color('#a9987e'),roll=new Color('#ddceaf')
@@ -135,15 +137,28 @@ function north(f,x,b,r,top){
   }
 }
 
-// A pair of equal side lobes and two arcs struck to the crown. Construct
-// directly in metres so that shallow heads also have circular arrises.
-function trefoil(x,b,r,top,rise){
-  rise=Math.min(rise,1.55*r,(top-b)*.81)
-  const y=top-rise,u=.52*r,v=.48*rise
-  const side=((r-u)**2+v*v)/(2*(r-u))
-  const half=compass(0,top,[u,y+v,-Math.hypot(u,rise-v)*.65],[r,y,-side])
-  return [[x+r,b],...[...half].reverse().map(([a,h])=>[x+a,h]),
-    ...half.slice(1).map(([a,h])=>[x-a,h]),[x-r,b]]
+// POX0440514: cinquefoils under the transom and at the heads of
+// the tall south lights. The point at which two lobes meet must belong
+// to the daylight cut itself, including on the very short upper tier.
+function trefoil(x,b,r,top,rise,n=3){
+  const h=Math.min(rise,1.55*r,(top-b)*.81)
+  return [[x-r,b],...cuspedHead(x,top-h,r,h,n),[x+r,b]]
+}
+
+// North chapel, Street View M7HZPfp-WqDv8aHVj_UCzg (Apr 2025).
+// Paired pointed lozenges between the three main lights, an eye
+// above them and two small leaves at the springing. The same form
+// on the transept flanks is an inference (NHLE 1053046).
+function lozenges(holes,x,y,r,h){
+  for(const k of sides){
+    const pane=compass(.335,.072,[.588,.325,-.563],[.36,.612,.342],
+      [.09,.398,.331],[.335,.072,-.649]).slice(0,-1)
+    holes.push(pane.map(([a,c])=>[x+k*a*r,y+c*h]))
+    const side=compass(.719,.27,[.952,.056,.383],[.757,.445,1.104],[.719,.27,-.254]).slice(0,-1)
+    holes.push(side.map(([a,c])=>[x+k*a*r,y+c*h]))
+  }
+  const eye=compass(0,.925,[.272,.676,-.847],[0,.491,-.36])
+  holes.push(reflected(eye).map(([a,c])=>[x+a*r,y+c*h]))
 }
 
 function leading(f,x,b,w,h,diamond){
@@ -151,29 +166,59 @@ function leading(f,x,b,w,h,diamond){
   function bar(u,v,a,c,t){
     draw(iron,[x+u,b+v,-.118],[x+a,b+c,-.118],[x+a,b+c+t,-.118],[x+u,b+v+t,-.118])
   }
-  if(diamond){
-    for(const k of sides)for(let y=-r*1.48;y<h+r*1.48;y+=.31){
-      const a=Math.max(-r,-y/1.48),c=Math.min(r,(h-y)/1.48)
-      if(c>a)bar(k*a,y+a*1.48,k*c,y+c*1.48,.017)
-    }
-  }else for(let y=.32;y<h;y+=.32)bar(-r,y,r,y,.011)
+  if(!diamond)for(let y=.32;y<h;y+=.32)bar(-r,y,r,y,.011)
   for(let y=.78;y<h;y+=.82)bar(-r,y,r,y,.038)
 }
 
 // POX0440514 (south), Geograph 7936553 (west). The latter has six
 // shafts of glass below the two branches and three tiers of narrow panels.
+// The south centre rises clear of two much wider subsidiary heads.
+// Taper the shoulders into the two outer arcs rather than laying a
+// branch across the glass of an adjoining light.
+function southPanels(holes,x,y,r,h){
+  const v=(a,c)=>[x+a*r,y+c*h]
+  for(const k of sides){
+    const slot=compass(.55,.014,[.565,.284,-2.04],[.61,.383,-.18],
+      [.701,.214,-.238],[.715,.014,-1.749])
+    // Two parallel panels set back from the branch, with a pointed
+    // lozenge in the fork above them.
+    for(const shift of [-.112,.111])
+      holes.push(slot.map(([a,b])=>v(k*(a+shift-.019),b)))
+    const fork=compass(.59,.389,[.688,.472,.157],[.59,.583,.169],[.486,.477,.14],[.59,.389,.139])
+    holes.push(fork.slice(0,-1).map(([a,b])=>v(k*a,b)))
+    const side=compass(.869,.007,[.96,.011,.12],[.885,.341,.98],[.869,.007,-1.77])
+    holes.push(side.slice(0,-1).map(([a,b])=>v(k*a,b)))
+    // Leave stone under the primary roll at the fork.
+    const branch=compass(.282,.01,[.378,.522,-1.49],[.408,.578,-.43],[.371,.01,2.813])
+    holes.push(branch.map(([a,b])=>v(k*a,b)))
+    const crown=compass(.043,.501,[.191,.495,1.863],[.202,.777,2.183],[.04,.916,1.655])
+    holes.push(crown.map(([a,b])=>v(k*a,b)))
+  }
+  holes.push(trefoil(x,y+.019,r*.153,y+h*.428,.242))
+}
+
 function panels(holes,x,y,r,h,count,west){
   const dx=r*2/count
   for(let i=0;i<count;i++){
     const u=(i+.5)*dx-r
     const radius=(h*h+r*r)/(2*r)
     const height=t=>Math.sqrt(Math.max(0,radius**2-(r*t+radius-r)**2))
+    if(!west){
+      for(const k of sides){
+        const c=u+k*dx*.25,w=dx*.201
+        const crown=y+height(Math.abs(c)/r)-.064
+        const flank=y+height((Math.abs(c)+w)/r)-.066
+        const peak=Math.min(crown,flank+w*1.47)
+        if(peak>y+.098)holes.push(trefoil(x+c,y,w,peak,Math.min(.237,peak-y)))
+      }
+      continue
+    }
     const split=y+Math.min(h*(Math.abs(u)<r*.34?.46:.33),height((Math.abs(u)+dx*.48)/r)*.58)
     for(const k of sides){
       const c=x+u+k*dx*.25
       if(split-y>.27)holes.push(trefoil(c,y,dx*.204,split-.055,dx*.22))
       const start=split-y>.27?split:y
-      const n=west?2:1
+      const n=2
       for(let j=0;j<n;j++){
         const a=c+((j+.5)/n-.5)*dx*.46
         const peak=y+height((Math.abs(a)+dx*.23/n)/r)-.08
@@ -199,47 +244,43 @@ export function churchLight(f,id,x,b,width,height,lights,rise,design='panel'){
       const u=x-R+i*step,t=Math.min(.037,.05*step)
       section([[u,b],[u,spring-.12]],[[t,.002],[t,.1],[t*.6,.142],[-t*.6,.142],[-t,.1],[-t,.002]],(...p)=>draw(ash,...p))
     }
-    const west=design==='west',south=design==='south'
+    const west=design==='west',south=design==='south',flowing=design==='flowing'
     const y=spring
     const low=b+edge
     const transom=south?b+height*.328:0
     for(let i=0;i<lights;i++){
       const u=x+(i-(lights-1)/2)*step,w=step-Math.min(.108,step*.15)
       if(south){
-        holes.push(trefoil(u,low,w/2,transom-.082,.48))
+        holes.push(trefoil(u,low,w/2,transom-.082,.517,5))
         leading(f,u,low,w,transom-low-.49,true)
       }
       const base=south?transom+.082:low
-      const cap=lights===1?top-edge:y-.058
-      const depth=lights===1?rise:Math.min(.61,step*.65)
+      const cap=lights===1?top-edge:flowing?y+rise*(i===1?.34:.227):y-.058
+      const depth=lights===1?rise:flowing?Math.min(.647,step*.78):Math.min(.61,step*.65)
       if(lights===1){
         const d=cap-spring,a=w/2
         const side=compass(0,cap,[a,spring,-(a*a+d*d)/(2*a)])
         holes.push([[x-a,base],...side.slice(1).reverse().map(([q,v])=>[x-q,v]),
           ...side.map(([q,v])=>[x+q,v]),[x+a,base]])
-      }else holes.push(trefoil(u,base,w/2,cap,depth))
+      }else holes.push(trefoil(u,base,w/2,cap,depth,south?5:3))
       leading(f,u,base,w,cap-depth-base,width>2)
     }
     if(lights>1){
-      if(design==='flowing'){
-        for(const k of sides){
-          const pane=compass(.06,.54,[.77,.34,-.42],[.69,.14,.5],[.06,.54,-.56]).slice(0,-1)
-          holes.push(pane.map(([a,c])=>[x+k*a*R,y+c*rise]))
-        }
-        holes.push(reflected(compass(0,.95,[0,.68,-.145])).map(([a,c])=>[x+a*R,y+c*rise]))
-        holes.push(trefoil(x,y,R*.21,y+rise*.4,rise*.35))
-      }else panels(holes,x,y,R,rise,lights,west)
+      if(flowing)lozenges(holes,x,y,R,rise)
+      else if(south)southPanels(holes,x,y,R,rise)
+      else panels(holes,x,y,R,rise,lights,west)
     }
     trace.plane(ash,.058,outline,holes)
     for(const hole of holes){
       // Projecting roll, undercut hollow, quirk and inner chamfer.
       // Reduce the fillet width in the tight returning cusps.
       const large=hole[0][1]===low||south&&hole[0][1]===transom+.082
-      const width=large?Math.min(.054,step*.082):.006
-      const back=insetContour(hole,width)
+      const bevel=large?Math.min(.042,step*.068):flowing?.016:south?.015:.009
+      const back=insetContour(hole,bevel)
+      if(width>2)diamondQuarries(f,back,{z:-.118,pitch:.239,range:84})
       const profile=large?
         [[.27,.09],[.49,.065],[.39,.011],[.78,-.022],[1,-.075],[1,-.133]]:
-        [[.66,.031],[1,-.133]]
+        [[.27,.071],[.69,.017],[1,-.133]]
       let prev=hole,z=.058
       for(const [t,d] of profile){
         const next=hole.map(([u,v],i)=>[u+t*(back[i][0]-u),v+t*(back[i][1]-v)])
@@ -251,7 +292,7 @@ export function churchLight(f,id,x,b,width,height,lights,rise,design='panel'){
       // Main branches spring from the two stronger mullions flanking
       // the high central panels. The ends die into the arch reveal.
       for(const k of sides){
-        const u=step*(west?1:.5),v=r*.64
+        const u=step*(west?1:.5),v=west?r*.64:r*.471
         const h=Math.sqrt(radius**2-(v+radius-r)**2)
         const path=compass(u,0,[v,h,-((v-u)**2+h*h)/(2*(v-u))])
         const rail=path.map(([a,c])=>[x+k*a,spring+c])
@@ -264,6 +305,6 @@ export function churchLight(f,id,x,b,width,height,lights,rise,design='panel'){
       (...p)=>draw(ash,...p))
     hoodMould(f,{x,spring,radius:r+.23,rise:rise+.23,pointed:true,drop:.13,thickness:.115,colour:'#cdbb99'})
     f.box(x,b-.066,.042,width+.36,.143,.31,'#cebd9e',0,0,.16)
-    if(south)f.box(x,transom,-.004,width,.109,.127,'#cdbd9d')
+    if(south)f.box(x,transom,.069,width,.114,.181,'#cdbd9d')
   })
 }

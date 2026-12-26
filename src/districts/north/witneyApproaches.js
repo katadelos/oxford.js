@@ -1,8 +1,10 @@
+import {bridgeWest} from './witneyBridgeWest.js'
 import {building} from '../../architecture/building.js'
-import {streetRange,gateTower} from '../../architecture/stoneRange.js'
+import {jointedPassage} from '../../architecture/masonry/jointedPassage.js'
+import {streetRange} from '../../architecture/stoneRange.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {ironwork} from '../../architecture/railings.js'
-import {run,face,wall,shell,arch,pitch,pi,door,sash,opening,stack,pediment,slate,trim,brick} from '../../architecture/range.js'
+import {run,face,wall,pitch,pi,stack,slate,trim,brick,gradedSill} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {material} from '../../architecture/materials.js'
 import {gravel,parcel,path} from '../../landscape/cover.js'
@@ -12,51 +14,8 @@ import {gravel,parcel,path} from '../../landscape/cover.js'
 // locate the surviving groups. Bay widths, yard doors, colours, signs
 // and infill between the documented elevations are provisional.
 const ash='#cab994',wash='#ded4ba',rubble='#bbaa8d',stone='#867968'
-const dark='#304238',oak='#553c2c',cream='#ebe1c8',iron='#393c36'
-function row(points,d,h,r,pattern,wall=rubble,roof=stone,dormers=[]){
-  const f=run(...points)
-  const rear=shell(f,d,h,r,wall,roof)
-  const bay=f.w/pattern.length
-  f.bay=i=>(i+.5)*bay-f.w/2
-  for(const [i,code] of [...pattern].entries()){
-    const x=f.bay(i),w=Math.min(1.37,bay*.51)
-    if(code==='d'||code==='a'){
-      door(f,x,1.07,2.33,wall===wash?dark:oak)
-      if(code==='a'){
-        arch(f,x,2.41,.71,.67,.18,.17,trim)
-        f.cyl(x,2.44,.057,.52,.52,.08,'#3c4647',16,0,pi/2)
-        f.box(x,2.22,.111,1.1,.49,.07,oak)
-        for(const k of [-1,0,1])f.beam(x,2.47,.126,x+.39*k,2.47+.51-.16*Math.abs(k),.126,.04,cream)
-      }
-    }else if(code==='g'){
-      for(const k of [-1,1]){
-        f.box(x+k*.7,1.43,.094,1.39,3.11,.16,oak)
-        for(const y of [.51,2.45])f.box(x+k*.99,y,.19,.81,.086,.05,iron)
-      }
-      f.box(x,3.08,.11,3.13,.18,.3,trim)
-    }else if(code==='c')opening(f,x,1.52,1.57,1.31,3,1)
-    else if(code==='b'){
-      const t=face(f,x,.44)
-      t.box(0,1.32,-.23,bay-.13,3.22,.51,dark)
-      opening(t,0,1.62,bay-.65,1.96,4,1,cream)
-      t.box(0,2.97,.12,bay+.07,.18,.36,dark)
-    }else sash(f,x,1.64,w,1.75,2)
-    if(code==='c')opening(f,x,h-1.19,1.54,1.34,3,1)
-    else sash(f,x,h>7.6?4.78:h-1.34,w,1.55,2)
-    if(h>7.6)sash(f,x,h-1.03,w,1.19,2)
-    if(i%2===0)opening(rear,-x,h-1.36,1.1,1.29,2,1)
-    if(dormers.includes(i)){
-      const t=face(f,x,-.66)
-      t.box(0,h+.81,-1,1.66,1.59,2,wall)
-      opening(t,0,h+.83,1.07,1.04,2)
-      pitch(face(t,0,-.99,pi/2),0,h+1.56,0,2.25,1.81,.59,roof,wall)
-    }
-  }
-  for(const k of f.w>12?[-1,1]:[1])stack(f,k*(f.w/2-.72),h+r-.51,-d/2,2,wall===ash?ash:brick)
-  return f
-}
-
-// Bridge Street west, 1912. OS SP3510SE distances along the front,
+const dark='#304238',oak='#553c2c',cream='#ebe1c8'
+// Bridge Street west, 1905. OS SP3510SE distances along the front,
 // registered to the bridge approach and the bend at the next group.
 // POX0134009 (1905) looking north past Smith's Mill fixes the sequence
 // of door, railings, carriage arch, York and Buchan. EA SP3510 DSM
@@ -91,11 +50,14 @@ function bridgeHouses(){
   const axis=run(-15222.7,-3720.1,-15181.8,-3770.2)
   const at=(x,z=0)=>axis.point(x-axis.w/2,z)
   function plot(id,from,to,depth,eaves,rise,wall,cover,source,inferred,gableEnds){
-    return streetRange({id:'witney/bridge-street-'+id,period:1912,from,to,depth,eaves,wall,
+    return streetRange({id:'witney/bridge-street-'+id,period:1905,from,to,depth,eaves,wall,
       source:'OS SP3510SE, EA DSM SP3510, '+source,inferred,roof:{rise,cover},gableEnds})
   }
+  function yardDoor(f,x,width){
+    f.door({id:'yard-entry',x,width,height:2.14,sill:gradedSill(f,x,width,.126),kind:'boarded',paint:oak})
+  }
   const early='POX0134009 (1905), POX0069736 (1900–15), POX0170214'
-  const first=plot(1,at(5.22,-.47),at(14.92,-.47),13.94,6.59,2.91,freestone,slate,early,
+  const first=plot(1,at(5.22,-.47),at(15,-.47),13.94,6.59,2.91,freestone,slate,early,
     'South doorway position, double-depth roof division, colours and yard sashes.',[-1])
   const one=first.front
   parapet(one,6.59,3.22)
@@ -108,10 +70,12 @@ function bridgeHouses(){
   for(const x of [-3.22,.17,3.58]){
     bridgeLight(first.ends[-1],'return-'+x,x,4.82,1.2,1.83)
   }
+  yardDoor(first.rear,-.41,1.14)
+  for(const x of [-3.31,3.46])bridgeLight(first.rear,'kitchen-'+x,x,1.64,1.26,1.52)
   stack(one,-4.05,9.18,-6.97,2,ash)
   wall(...at(-5.62,-.52),...at(4.99,-.52),1.92,rubble)
 
-  const three=plot(3,at(15),at(26.74),14.72,6.59,2.91,freestone,slate,early,
+  const three=plot(3,at(15),at(26.75),14.72,6.59,2.91,freestone,slate,early,
     'Railings and central approach width estimated. Rear lights provisional.')
   const f=three.front
   parapet(f,6.59,3.22)
@@ -124,14 +88,24 @@ function bridgeHouses(){
     }else roundEntry(f,'entry',0,1.21,.47)
     bridgeLight(three.rear,'upper-'+x,x,4.73,1.27,1.68)
   }
+  // Taunt POX0134009. Narrow rusticated beds stop at the arched
+  // doorway and at each sill. No.1 beside it has a plain lower wall.
+  for(let i=0;i<7;i++)f.course({y:.226+i*.444,z:-.021,height:.417,depth:.139,material:freestone})
+  yardDoor(three.rear,-.62,1.09)
+  bridgeLight(three.rear,'yard-sash',3.52,1.58,1.41,1.57)
   stack(f,-5.37,9.17,-7.36,3,ash)
 
   // The arch opens into a narrow court. Keep the wings on opposite
   // sides of the mapped passage and leave the full soffit walkable.
-  const carriage=run(...at(26.75),...at(30.23))
-  const spec={id:'witney/bridge-street-3-arch',period:1912,width:carriage.w,depth:6.33,eaves:6.59,
+  const carriage=run(...at(26.75),...at(30.28))
+  const spec={id:'witney/bridge-street-3-arch',period:1905,width:carriage.w,depth:6.33,eaves:6.59,
     wall:freestone,source:'OS SP3510SE, POX0134009 (1905)',inferred:'Arch rise and inner elevation.'}
-  const [entry]=gateTower(building(carriage,spec),carriage,{...spec,radius:1.37,spring:2.7,rise:.49})
+  const model=building(carriage,spec)
+  // Keep the existing street and court keys on the new arch.
+  const arch={elevation:(id,...args)=>model.elevation(id==='front'?'street':id,...args)}
+  const [entry,back]=jointedPassage(arch,carriage,{...spec,width:2.74,spring:2.64,rise:.47,
+    projection:.106,ring:{rows:8,count:13,band:.224,base:-.38,depth:.34,scale:'medium'}})
+  bridgeLight(back,'landing',-.04,4.83,1.03,1.39)
   pitch(carriage,0,6.59,-3.165,carriage.w,6.33,2.91,slate,freestone)
   bridgeLight(entry,'over-arch',0,4.88,1.24,1.89)
   parapet(entry,6.59,3.44)
@@ -139,7 +113,7 @@ function bridgeHouses(){
 
   // York House, No. 5. The replacement plank door and the adjoining
   // carriage arch are separate openings in the 1905 oblique.
-  const york=plot(5,at(30.28),at(38.14),8.82,8.67,2.71,freestone,slate,
+  const york=plot(5,at(30.28),at(38.2),8.82,8.67,2.71,freestone,slate,
     'NHLE 1212007, POX0134009 (1905), BLB 114809',
     'Earlier left leaf and rear window divisions inferred.')
   const y=york.front
@@ -155,9 +129,11 @@ function bridgeHouses(){
     stack(y,k*3.48,11.42,-4.41,2,ash)
   }
 
+  yardDoor(york.rear,0,1.12)
+
   // No dormers visible on Buchan in 1905. NHLE dates those seen
   // above the modern parapet only to the twentieth century.
-  const buchan=plot('7-9',at(38.2),at(52.21),9.46,7.39,3.62,freestone,slate,
+  const buchan=plot('7-9',at(38.2),at(52.28),9.46,7.39,3.62,freestone,slate,
     'NHLE 1367891, BLB 115732, POX0134009 (1905)',
     'Raised thresholds, sash margins and attic treatment estimated.')
   const b=buchan.front
@@ -173,6 +149,8 @@ function bridgeHouses(){
   }
   bridgeLight(b,'single',-3.14,2.23,1.35,2.17)
   for(const i of [-1,0,1])bridgeLight(b,'tripartite-'+i,2.51+i*1.06,2.23,i?.54:1.28,2.17,i?1:3)
+  yardDoor(buchan.rear,2.48,1.07)
+  for(const x of [-5.08,-2.26,5.32])bridgeLight(buchan.rear,'work-'+x,x,2.01,1.12,1.92)
   stack(b,0,11.12,-4.73,4,wash)
 
   // No. 11. The listing distinguishes the raking dormer from the
@@ -188,14 +166,16 @@ function bridgeHouses(){
       e.opening({id:'case-'+x+'-'+h,kind:'casement',x,y:h,width:1.94,height:1.69,lights:3,rows:3})
       e.box(x,h+.956,.069,2.22,.19,.179,oak)
     }
-    const d=face(e,x,-.83)
-    d.box(0,6.19,-1.18,1.86,1.37,2.04,masonry)
-    const window=e.elevation('dormer-'+k,d,{width:1.86,base:5.51,top:6.88,skin:true})
-    window.opening({kind:'casement',id:'light',x:0,y:6.21,width:1.67,height:1.14,lights:3,rows:2})
-    if(k>0)pitch(face(d,0,-1.12,pi/2),0,6.88,0,2.36,1.86,.79,stone,masonry)
-    else d.box(0,7.32,-1.19,2.04,.14,2.84,slate,0,0,.347)
+    const d=face(e,x,-.47)
+    d.box(0,6.56,-1.18,1.86,1.43,2.04,masonry)
+    const window=e.elevation('dormer-'+k,d,{width:1.86,base:5.84,top:7.28,skin:true})
+    window.opening({kind:'casement',id:'light',x:0,y:6.56,width:1.67,height:1.14,lights:3,rows:2})
+    if(k>0)pitch(face(d,0,-1.12,pi/2),0,7.28,0,2.36,1.86,.79,stone,masonry)
+    else d.box(0,7.72,-1.19,2.04,.14,2.84,slate,0,0,.347)
     bridgeLight(eleven.rear,'rear-'+k,x,4.03,1.25,1.51)
   }
+  yardDoor(eleven.rear,-3.19,.92)
+  bridgeLight(eleven.rear,'yard-light',-1.44,1.42,1.41,1.33)
   stack(e,0,8.62,-4.15,3,brick)
 
   for(const [name,x,z,end,d,h] of [
@@ -222,23 +202,7 @@ function bridgeHouses(){
 
 function bridgeStreet(g){
   bridgeHouses()
-  // NHLE 1367930 and 1053081. Older casements and stone slates.
-  row([-15181.7,-3770.3,-15173.5,-3779.26],7.25,5.17,3.27,'cddc',rubble,stone,[0,3])
-  row([-15173.4,-3779.4,-15160.62,-3791.3],8.23,5.93,3.11,'sdsdb',ash,slate)
-  row([-15160.51,-3791.39,-15151.68,-3799.64],7.9,5.68,2.96,'sds',wash,stone,[0,2])
-  row([-15151.61,-3799.76,-15144.2,-3806.52],9.1,5.38,2.41,'dcs')
-  // NHLE 1053080. Nos.35–37. The Court Inn turns the corner
-  // at the far end of this row, see witneyWestEnd.
-  const shop=row([-15144.09,-3806.6,-15132.44,-3817.21],7.5,6.11,2.66,'bsdsdg',wash,slate,[1,4])
-  pediment(shop,shop.bay(2),2.89,1.86,.41)
-  row([-15132.33,-3817.32,-15123.29,-3825.13],8.67,5.94,2.94,'dscs',ash,stone)
-  row([-15123.21,-3825.2,-15115.14,-3832.37],7.43,5.78,2.86,'ssd',rubble,stone)
-  for(const [x,z,X,Z,d] of [
-    [-15179,-3790,-15208,-3811,5.66],[-15160,-3808,-15183,-3828,4.28],[-15133,-3832,-15152,-3847,7.1]]){
-    const f=run(x,z,X,Z)
-    shell(f,d,3.71,1.98,rubble,slate)
-    for(const u of [-.31,0,.31])door(f,f.w*u,2.09,2.73,oak)
-  }
+  bridgeWest()
   for(const [x,z] of [[-15259,-3755],[-15241,-3781],[-15213,-3809],[-15192,-3821]])tree(g,x,z,10+Math.abs(x%6),-x)
 }
 
