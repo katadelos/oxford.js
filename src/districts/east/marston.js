@@ -1,9 +1,9 @@
 import {millWalk} from '../../survey/marstonSurvey.js'
 import {tree,willow} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
-import {masonry} from '../../architecture/materials.js'
-import {parcel,gravel,path} from '../../landscape/cover.js'
-import {stone,dress,oak,sides,house,ash,pi,brick,slate,plot,stack,window,door,pitch,iron} from './marstonFabric.js'
+import {kingsMill} from './newMarstonMill.js'
+import {parcel,gravel} from '../../landscape/cover.js'
+import {stone,dress,oak,sides,pi,brick,plot,pitch,iron} from './marstonFabric.js'
 import {oldMarston,oldMarstonViews} from './oldMarston.js'
 import {marstonChurch,marstonChurchViews} from './marstonChurch.js'
 import {newMarston,newMarstonViews} from './newMarston.js'
@@ -40,39 +40,8 @@ function bounds(s,line,h,wall=false){
     }
   }
 }
-// HE 1047222. The 1857 Jackson’s Oxford Journal sale notice describes
-// the mill as a cottage (Headington History, King’s Mill House).
-// OS SP 526 066 shows the race and footbridges.
-// L20 plan and 20:30 oblique at SP 52664 06676, EA 1 m DSM and DTM.
-// Slate, three-light casements and attic lights follow the listing.
-// The mill-race gearing and farm buildings are reconstructed.
 function mill(s){
-  const f=plot(s,1663.25,-175.44,.094)
-  const w=8.45,d=5.68,h=5.03
-  f.block(0,0,w,d)
-  masonry(f,0,h/2-.8,0,w,h+1.6,d,stone,0,'rubble')
-  pitch(f,w,d,h,2.15,slate,stone)
-  for(const k of sides){
-    const end=placed(f,k*w/2,0,k*pi/2,0)
-    window(end,.07,5.84,0,1.04,.87,1,2)
-    window(end,-.4,3.87,0,1.47,1.2,1,3)
-    for(let i=0;i<14;i++)for(const j of sides){
-      const dx=i%2?.55:.29,dz=i%2?.31:.56
-      f.box(k*(w-dx)/2,.17+i*.352,j*(d-dz)/2,dx+.068,.315,dz+.068,dress)
-    }
-    for(const y of [1.37,3.85]){
-      window(f,k*2.49,y,-d/2,1.62,1.32,-1,3)
-      if(y>2||k>0)window(f,k*2.49,y,d/2,1.61,1.31,1,3)
-    }
-  }
-  stack(f,-3.43,7.11)
-  const porch=placed(f,-1.74,d/2+1.18,0,0)
-  porch.block(0,0,3.94,2.36)
-  porch.box(0,1.1,0,3.94,4.26,2.36,ash)
-  porch.box(0,3.54,0,4.25,.141,2.84,slate,0,0,.35)
-  door(porch,0,1.19,2.09,'#2c4b39')
-  window(placed(porch,1.97,0,pi/2,0),-.25,1.46,0,1.12,.91,1)
-  house(s,1657.5,-185.8,7.3,3.3,-1.07,2.63,'barn')
+  kingsMill(s)
   const sill=s.level(1671,-177),sluice=placed(sill,1671,-177,0,-8.97-sill.height)
   for(const k of sides){
     sluice.box(3.1*k,0,0,.35,3.91,.36,oak)
@@ -85,19 +54,6 @@ function mill(s){
   for(let j=0;j<14;j++)sluice.box(-2.73+j*.42,.13,0,.407,1.89,.15,'#756149')
   for(const y of [.16,.84])sluice.box(0,y,.13,6.17,.14,.12,oak)
 
-  // King’s Mill Farm, OS SP 527 066. Census household of George
-  // Baker, cowman, at King’s Mill Cottage by 1906 (Headington History,
-  // Herbert Baker). Long north ranges, cattle yard and glasshouse beds.
-  const cottages=house(s,1725,-155.8,11.9,5.8,.09,4.96,'stone',2)
-  for(const k of sides){
-    window(placed(cottages,k*5.95,0,k*pi/2,0),.25,3.68,0,1.39,1.19,1,3)
-    cottages.box(k*2.71,2.39,3.23,1.88,.136,1.08,slate,0,0,.38)
-  }
-  house(s,1736,-155.4,8.8,5.2,.24,4.54,'lime')
-  house(s,1752,-157.48,22.9,4.88,3.21,3.58,'barn')
-  house(s,1734.6,-142.4,10.5,8,1.32,3.35,'barn')
-  house(s,1750,-139.45,17.76,3.7,.1,2.84,'barn')
-  house(s,1761.35,-144,10.5,3.67,1.54,3.03,'barn')
   const byre=plot(s,1749.16,-152.41,.066)
   byre.box(0,2.94,0,16.22,.19,4.92,'#78564a',0,0,.213)
   byre.box(0,2.36,2.17,16.24,.22,.18,oak)
@@ -108,12 +64,6 @@ function mill(s){
     for(const k of sides)if(Math.abs(i+k)<=3)byre.beam(x,1.78,2.17,x+k*.57,2.38,2.17,.106,oak)
   }
   parcel([[1712,-164],[1768,-166],[1766,-136],[1713,-132]],gravel)
-  path([[1710,-167],[1712,-161],[1715,-146],[1722,-133]],2.91)
-  path([[1776,-169],[1774,-140],[1771,-121]],2.43)
-  // Keep both entries into the yard open along the south edge of the lane.
-  bounds(s,[[1685,-161],[1706,-162]],1.09,true)
-  bounds(s,[[1716,-163],[1768,-165]],1.02,true)
-  bounds(s,[[1780,-166],[1846,-169]],1.08,true)
   bounds(s,[[1681,-159],[1679,-121],[1701,-118]],1.31)
   const beds=plot(s,1755.38,-115,-.117)
   for(let i=0;i<4;i++){
@@ -133,16 +83,17 @@ function mill(s){
     }
   }
   for(const [x,z,h] of [[1633,-194,10],[1651,-177,8.7],[1677,-187,7.65],[1680,-113,9.5]])willow(s,x,z,h)
-  for(let i=1;i<21;i++){
-    if(i===12||i===13)continue
+  for(let i=1;i<millWalk.length;i++){
     const [a,b]=millWalk[i-1],[x,z]=millWalk[i],len=Math.hypot(x-a,z-b)
+    if(a>=1656)break
+    if(a>=1485&&a<1539)continue
     for(let j=6;j<len;j+=12.5){
       const offset=3.41+Math.sin(j*i)*.58
       const u=a+((x-a)*j-(z-b)*offset)/len,v=b+((z-b)*j+(x-a)*offset)/len
       tree(s,u,v,6.65+1.55*Math.sin(i+j))
     }
   }
-  for(const [x,z,h] of [[1652,-188,8],[1649,-176,7],[1637,-178,10],[1685,-187,7],[1692,-144,8],[1715,-151,6],[1782,-131,7],[1808,-128,8],[1830,-146,10]])tree(s,x,z,h)
+  for(const [x,z,h] of [[1652,-188,8],[1649,-176,7],[1637,-178,10],[1685,-187,7],[1692,-144,8],[1712,-147,6],[1782,-131,7],[1808,-128,8],[1830,-146,10]])tree(s,x,z,h)
   for(let i=0;i<21;i++){
     const t=i/22
     tree(s,1825-16*t+Math.sin(i)*2,4+161*t,8.2+2.6*Math.sin(i*1.3))
@@ -176,12 +127,6 @@ export function marston(s){
     [[1599,-2197],[1652,-2203]],[[1720,-2120],[1745,-2113]],[[1749,-2097],[1760,-2061]],
     [[1767,-2032],[1767,-1994],[1740,-1992],[1595,-1998],[1485,-2011]],
     [[1740,-1937],[1655,-1939],[1656,-1819]],[[1608,-1801],[1554,-1800],[1499,-1792],[1389,-1770]],
-    [[1859,-180],[1950,-195],[2074,-218],[2140,-247]],
-    [[1271,-766],[1410,-671],[1569,-559],[1691,-494],[1829,-469]],
-    [[1312,-839],[1463,-753],[1500,-724]],
-    [[1511,-859],[1652,-757]],
-    [[1335,-984],[1504,-911],[1622,-853],[1742,-802]],
-    [[1287,-509],[1322,-485],[1372,-458],[1456,-424],[1532,-380],[1584,-336]],
     [[1704,-2030],[1702,-1992],[1734,-1987],[1762,-1986]],
     [[1740,-1961],[1742,-1934],[1750,-1914],[1755,-1862]],
     [[1796,-1876],[1829,-1869],[1843,-1864],[1854,-1896]],

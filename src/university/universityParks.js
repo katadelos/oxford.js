@@ -341,9 +341,15 @@ export function universityParks(s){
 const crossings=[
   [1128,-243.35,1156,-250.3,2.62,.54], // Napper’s Bridge, Manor Road
   [1262,-498,1272.97,-468.75,1.86,.53],
-  // Two timber crossings on the Mesopotamia path, and the narrow
+  // Timber crossings on the Mesopotamia path, and the narrow
   // footbridge beside the Oxford Road brook, OS 25-inch SP 52 06/07.
-  [1500,-377.5,1539,-346,2.32,.58],
+  // Mill Walk. The 25-inch path changes bearing above the channel.
+  // Carry the last boards back to the bank. Level at the knee inferred.
+  [1485,-384.375,1500,-377.5,2.32,.086,undefined,-8.18],
+  [1500,-377.5,1539,-346,2.32,.58,-8.18],
+  // SP525068, second Foot Bridge, across the eastern channel to
+  // Trinity's rail gap. Infer the span from the two dry landings.
+  [1553.28,-333.4,1577,-351.95,1.82,.46],
   [1656,-165.8,1686,-166.4,2.37,.52],
   [1772,-1365,1772,-1390,2.12,.31],
   [1786,-1368,1776,-1390.5,6.22,.14],
