@@ -11,13 +11,13 @@ import {burfordLevel} from '../../survey/burfordRiver.js'
 const spans=[
   // Easting, southing, road tangent, approach length either side,
   // overall width, height above water, arch centres and radii.
-  [-23751,-5307,1,.83,14,4.72,1.73,[[-3,2.5],[3,2.5]]],
-  [-23560,-5426,1,.1,10.6,1.73,1.18],
+  [-23751,-5307,1,.926,15.7,4.49,1.73,[[-3,2.5],[3,2.5]]],
+  [-23560,-5426,1,.1,11.8,1.73,1.18],
   [-23014,-5401,1,.95,15,1.82,1.29],
-  // K. J. Macfee, HRM23A02_093 (1924), cart from the south.
-  // Assume the earlier bridge had the same braced timber rails.
-  [-22796,-5305,.31,-1,14.5,5.39,1.63],
-  [-22786,-5354,.207,-1,9.7,4.84,1.37],
+  // Taunt POX0137285, POX0090309 (1897). Braced timber rails,
+  // the shorter span crossed on a skew beside the mill.
+  [-22796,-5305,.31,-1,15.8,5.03,1.63],
+  [-22786,-5354,.207,-1,11.8,4.65,1.37],
   // The south bank stands over 3 m above the water. Run the
   // plank approach out to the toe of its path on the higher bank.
   [-22306,-4963,.57,-1,16,1.71,2.55],
