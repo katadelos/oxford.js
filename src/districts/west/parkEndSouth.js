@@ -1,34 +1,100 @@
-import {run,face,gradedSill,passage,wall,arch,opening,stack,cream,stone,iron,brick,slate,pi,sides} from '../../architecture/range.js'
+import {run,face,gradedSill,passage,wall,arch,stack,cream,stone,iron,brick,slate,pi,sides} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {crossGable} from '../../architecture/gable.js'
+import {Shape,ExtrudeGeometry} from 'three'
+import {retain} from '../../core/placement.js'
+import {crossGable,wallInfill} from '../../architecture/gable.js'
 import {hip,hippedRange} from '../../architecture/hipped.js'
-import {range,works,worksLight,terrace,loading} from './thomasFabric.js'
+import {fisherBacks} from './parkEndFisher.js'
+import {leadRoof,ridgeLight} from '../../architecture/roofs/leadRoof.js'
+import {yardGate} from '../../architecture/yardGate.js'
 import {material} from '../../architecture/materials.js'
 import {building} from '../../architecture/building.js'
 import {inscription} from '../../architecture/ornament/sculpture.js'
-import {industrialFlue,industrialRange} from '../../architecture/industrial.js'
+import {industrialRange,industrialFlue} from '../../architecture/industrial.js'
+import {archer} from './parkEndArcher.js'
+import {eagle,cartTrack,towerBrewery} from './parkEndEagle.js'
 import {facingDepth} from '../../core/facade.js'
 
 // OS plots and 1910–12 valuation plan POX0081074. Quinton's Victoria
 // Works, no. 27. Taunt POX0088436 shows shops in 1904, POX0106012 the
 // replacement lights in 1906. Minn POX0106420 (1914) confirms the latter
 // and the low garden wall before the works extended to Hollybush Row.
-const period=1910
+const period=1907
 const ironwork=material('iron','#4a4640')
+// Quinton, CEDBP 206 NS in Woolley fig.20. Scale the floor plans by
+// the 18.56 m frontage. The boiling floor fills the lower third of
+// the L, the loft turns back beside it. Keep out the 1912 extensions.
+function boilingRoom(f,depth,red){
+  const source='Quinton 1902, CEDBP 206 NS (Woolley fig.20). POX0081074.'
+  const inferred='Single-storey centre with roof lantern, loft eaves, flue height and external openings estimated.'
+  const along=9.37,leg=5.12,end=5.31
+  const house=face(f,0,-depth-along)
+  house.w=f.w
+  const back=hippedRange({id:'park-end/cooper-loft',period,depth:end,eaves:7.38,wall:red,
+    roof:{kind:'hipped',rise:1.67,cover:slate},source,inferred},house)
+  const west=face(f,f.w/2-leg,-depth-along/2,-pi/2)
+  west.w=along
+  const side=streetRange({id:'park-end/cooper-return',period,depth:leg,eaves:7.38,wall:red,
+    roof:{kind:'pitched',rise:1.67,cover:slate},source,inferred},west)
+  const room=face(f,-leg/2,-depth)
+  room.w=f.w-leg
+  const vat=hippedRange({id:'park-end/cooper-boiling',period,depth:along,eaves:4.27,wall:red,
+    roof:{kind:'flat',rise:0,cover:slate},source,inferred},room)
+  vat.front.door({id:'boiling-doors',x:leg/2,width:3.02,height:3.02,sill:gradedSill(vat.front,leg/2,3.02),
+    paint:'#523c32',kind:'boarded',paired:true})
+  ridgeLight(room,{x:0,z:-along/2,y:4.31,width:8.81,depth:3.5,rise:1.01,upstand:.1,bars:11})
+  // Linked glazed ridge over the jar loft, running south then east.
+  const lantern=face(house,0,-end/2)
+  ridgeLight(lantern,{x:1.95,z:0,y:8.92,width:6.44,depth:1.26,rise:.49,bars:9,upstand:.11})
+  ridgeLight(face(west,0,-leg/2),{x:-.46,z:0,y:8.93,width:7.54,depth:1.32,rise:.54,bars:11,upstand:.12})
+  for(const [plane,n,heights] of [[vat.left,3,[2.32]],[back.left,2,[2.01,5.67]],
+    [back.rear,5,[1.92,5.79]],[back.front,3,[5.81]],[side.front,3,[5.76]]]){
+    for(let i=0;i<n;i++)for(const y of heights){
+      const span=plane===back.front?room.w:plane.w
+      const x=(i+.5-n/2)*span/n-(plane===back.front?leg/2:0)
+      if(plane===back.rear&&i===4)continue
+      plane.opening({id:'bay-'+i+'-'+y,x,y,width:1.592,height:1.86,kind:'segmental',lights:3,rows:4,trim:ironwork})
+    }
+  }
+  const x=-f.w/2+.74,z=-depth-along-end+.771
+  f.cyl(x,10.83,z,.66,1.1,22.83,'#8f4835',16)
+  for(const y of [20.78,21.93,22.28])f.cyl(x,y,z,.83,.83,.21,'#563c32',16)
+  industrialFlue(face(f,x,z),22.4,.53,16)
+}
+
+// Woolley fig.21. The two end fruits hang from the ribbons below the
+// main swag. The panel repeats between the narrow central mullions.
+function oranges(f){
+  const cut=retain(f,'carved-oranges')
+  for(let j=-1;j<=1;j++){
+    const x=j*3.1/3
+    cut.box(x,6.867,.033,.998,.512,.139,stone)
+    for(const k of sides){
+      cut.box(x+k*.464,6.867,.115,.082,.543,.134,cream)
+      cut.box(x,6.867+k*.236,.12,.97,.092,.143,cream)
+      cut.ball(x+k*.327,6.943,.112,.088,.071,.055,cream)
+      cut.ball(x+k*.334,6.743,.125,.057,.053,.042,cream)
+      cut.beam(x+k*.333,6.734,.14,x+k*.342,6.962,.14,.036,cream)
+    }
+    for(let i=-3;i<=3;i++)cut.ball(x+i*.104,6.779+.012*i*i,.144,.063,.062,.061,cream)
+  }
+}
+
 function cooper(){
   const f=run(-353.26,259.86,-371.78,261.06),{w}=f
   const red=material('brick','#963e2d'),depth=13.74,eaves=14.79
   const model=building(f,{id:'park-end/cooper',period,width:w,depth,eaves,wall:red,
-    roof:{kind:'flat',cover:slate},source:'Taunt POX0106012 (1906), Minn POX0106420 (1914)',
+    roof:{kind:'flat',cover:slate},source:'Taunt POX0106012 (1906), Minn POX0106420 (1914), Woolley figs.19–21',
     inferred:'Storey heights from the arch and facade proportions. Returns and yard schedule estimated.'})
   // Recess the shell by a facing on both sides of the entrance. The same
   // vault carries the centre lights and leaves the cart way open behind.
   const radius=1.84,spring=2.86,rise=.65,base=spring+rise+.04
   const vault=face(f,0,-facingDepth)
-  vault.w=w
+  vault.w=w-2*facingDepth
   passage(vault,depth-facingDepth,base,radius,spring,rise,red.tint)
+  cartTrack(f,0,-.65,depth,3.59)
   model.part('cart-way',{kind:'passage',x:0,y:(spring+rise)/2,width:2*radius,height:spring+rise,spring,rise})
-  f.box(0,(base+eaves)/2,-depth/2,w,eaves-base,depth-2*facingDepth,red)
+  f.box(0,(base+eaves)/2,-depth/2,w-2*facingDepth,eaves-base,depth-2*facingDepth,red)
   const front=model.elevation('front',f,{base,skin:true})
   const rear=model.elevation('rear',face(f,0,-depth,pi),{base,skin:true})
   const wing=(w/2-radius)/2
@@ -57,13 +123,24 @@ function cooper(){
     arch(f,x,9.46,3.13,.73,.214,.192)
     for(let i=-1;i<=1;i++)f.box(x+i*1.94,10.3-Math.abs(i)*.18,.222,.26,.45,.33,cream)
     // Low segmental parapets conceal the roof behind the two side bays.
+    const profile=new Shape()
+    profile.moveTo(x-3.03,14.78)
+    let last
     for(let i=-10;i<=10;i++){
-      const r=.97-.0093*i*i
-      f.box(x+.294*i,14.86+r/2,.022,.306,r+.12,.49,red)
-      f.box(x+.294*i,14.94+r,.028,.33,.16,.62,cream,0,-i*.062)
+      const u=x+.303*i,y=15.83-.0093*i*i
+      profile.lineTo(u,y)
+      if(last)f.beam(...last,u,y,.041,.221,cream)
+      last=[u,y,.041]
     }
-    const side=face(f,k*w/2,-6.87,k*pi/2)
-    for(let i=-2;i<=2;i++)for(const y of [2.09,5.43,8.74,12.81])worksLight(side,2.58*i,y,1.44,2.21)
+    profile.lineTo(x+3.03,14.78)
+    const {vertices,pose}=wallInfill(f,red)
+    const segment=new ExtrudeGeometry(profile,{depth:.51,bevelEnabled:false})
+    segment.translate(0,0,-.453).applyMatrix4(pose)
+    vertices.push(...segment.attributes.position.array)
+    const side=model.elevation(k<0?'garden':'party',face(f,k*w/2,-depth/2,k*pi/2),
+      {width:depth,base:-1.24,top:eaves,skin:true})
+    if(k<0)for(let i=-2;i<=2;i++)for(const y of [2.09,5.43,8.74,12.81])
+      side.opening({id:'works-'+i+'-'+y,x:2.58*i,y,width:1.44,height:2.21,kind:'segmental',lights:3,rows:5,trim:ironwork})
   }
   for(const y of [3.79,11.24,14.42,14.81])f.box(0,y,.14,w+.36,.19,.46,cream)
   for(let j=-1;j<=1;j++){
@@ -84,25 +161,61 @@ function cooper(){
       f.box(0,10.17,.21,.41,.41,.29,stone)
     }
   }
-  f.box(0,14.82,-depth/2,w,.18,depth,slate)
+  oranges(f)
+  const openings=[-2.65,2.62].map(x=>ridgeLight(f,{x,z:-7.41,y:14.91,width:1.79,depth:1.81,rise:.53,bars:3}))
+  leadRoof(f,{y:14.91,support:[[-w/2,0],[w/2,0],[w/2,-depth],[-w/2,-depth]],openings,deckThickness:.157})
   for(const [r,c,z] of [[1.17,red,.03],[.61,cream,.12],[.44,iron,.19]])
     f.cyl(0,15.06,z,r,r,.22,c,32,0,pi/2)
   // Freestanding capitals span the brickwork, downstands and window heads.
   for(const [text,y,height] of [['FRANK  COOPER',10.39,.78],['OXFORD  MARMALADE',6.58,.77]]){
-    f.box(0,y+.065,.221,15.27,.043,.048,iron)
+    for(const x of [-7.49,-3.16,-1.67,1.67,3.16,7.49])f.box(x,y+.065,.149,.05,.072,.302,iron)
+    f.box(0,y+.065,.261,15.27,.05,.068,iron)
     inscription(f,{text,x:0,y,height,advance:1.15,z:.285,colour:'#f4e6c9',range:220})
   }
-  for(let i=-3;i<=3;i++)for(const [level,y] of [5.42,8.76,12.92].entries())
-    rear.opening({id:'light-'+level+'-'+(i+3),x:i*2.45,y,width:1.56,height:2.19,kind:'segmental',lights:4,rows:4,trim:ironwork})
-  // Boiling room and boiler house behind the bottling and cutting rooms.
-  works(-344.8,282.86,-370,284.42,7.61,5.41,6,brick,true)
-  works(-344,276.4,-352.29,276.96,6.37,4.79,2)
-  f.cyl(3.1,10.83,-19.6,.66,1.1,22.83,'#8f4835',16)
-  f.block(3.1,-19.6,2.21,2.21)
-  for(const y of [20.78,21.93,22.28])f.cyl(3.1,y,-19.6,.83,.83,.21,'#563c32',16)
-  industrialFlue(face(f,3.1,-19.6),22.4,.53,16)
+  for(let i=-3;i<=3;i++)for(const [level,y] of [5.692,8.76,12.92].entries()){
+    if(!level&&i<=-2)continue
+    rear.opening({id:'light-'+level+'-'+(i+3),x:i*2.45,y,width:1.56,height:level?2.19:1.536,kind:'segmental',lights:3,rows:4,trim:ironwork})
+  }
+  boilingRoom(f,depth,red)
   wall(-353.26,259.86,-342.44,259.37,1.32,brick)
   wall(-342.44,259.37,-339.6,284.41,1.98,brick)
+  // Behind the boundary, short gable to Hollybush Row. The 25-inch
+  // plan separates this from the boiling room. No 1912 extension.
+  const shed=streetRange({id:'park-end/hollybush-store',period,from:[-341.09,294.32],to:[-342.15,282.96],
+    depth:7.11,eaves:3.59,gableEnds:sides,wall:material('brick','#955f46'),roof:{rise:2.57,cover:slate},
+    source:'OS city inset and POX0081074. Woolley figs.19–21 for Cooper’s chronology.',
+    inferred:'Yard door, loft, walling and iron lights.'})
+  for(const g of [shed.front,shed.rear])for(const k of sides)
+    g.opening({id:'light-'+k,x:k*3.62,y:2.14,width:2.15,height:1.58,kind:'segmental',lights:4,rows:4})
+  shed.front.door({id:'entry',width:2.72,height:2.84,paired:true,kind:'boarded'})
+  shed.ends[-1].opening({id:'loft',x:0,y:4.28,width:1.49,height:1.36,kind:'casement',lights:2,rows:3})
+}
+
+// The 25-inch hatching returns down just the party side of each
+// narrow lot, then stops well short of the low cross-range. Keep the
+// other half open from the scullery door to the shared service court.
+function scullery(f,id,length,width,depth,right,red){
+  const k=right?1:-1,h=length>8.4?6.12:3.36
+  const g=face(f,k*(f.w/2-width),-depth-length/2,-k*pi/2)
+  g.w=length
+  const {front,ends}=streetRange({id:'park-end/victoria-'+id,period,depth:width,eaves:h,
+    wall:red,roof:{kind:'pitched',rise:width*.387,cover:slate},gableEnds:[-k],
+    source:'OS 25-inch, POX0081074, Victoria Buildings.',
+    inferred:'Back wing lengths and eaves, service doors and chimney placements estimated.'},g)
+  const bays=length>10?4:3
+  for(let j=0;j<bays;j++){
+    const x=(j+.5-bays/2)*length/bays
+    if(j===(k===1?1:bays-2))
+      front.door({id:'kitchen',x,width:.92,sill:gradedSill(front,x,.92),height:2.06,paint:'#564035',kind:'boarded'})
+    else front.opening({id:'room-'+j,x,y:1.784,width:1.159,height:1.427,kind:'sash',lights:2,rows:4})
+    if(h>5&&j!==1)front.opening({id:'upper-'+j,x,y:4.766,width:1.061,height:1.277,kind:'sash',lights:2,rows:4})
+  }
+  const end=ends[-k]
+  end.opening({id:'yard',x:0,y:1.717,width:1.288,height:1.33,kind:'casement',lights:3,rows:3})
+  if(h>5)end.opening({id:'loft',x:0,y:4.814,width:1.113,height:1.338,kind:'casement',lights:2,rows:3})
+  front.box(0,h-.111,.155,length,.129,.147,iron)
+  front.cyl(-k*(length/2-.246),h/2,.158,.052,.052,h,iron,6)
+  if(h>5)stack(front,-k*(length/2-1.231),h+width*.356,-width/2,2,red)
 }
 
 // Moore's two ranges around Cobb's Castle Hotel. The eight plots, two
@@ -123,11 +236,12 @@ function moore(f,n,west){
     const x=w*(i+.5-n/2),oriel=west?i===2:i===1
     const chemist=!west&&i===0,fruit=west&&(i===1||i===2)
     const g=face(f,x,0)
+    g.w=w
     const id='plot-'+(i+1)
     for(const y of [3.74,4.27,6.57,7.49,9.94,10.36])g.box(0,y,.05,w,.129,.219,stone)
     for(const k of sides)g.box(k*(w/2-.151),7.17,.049,.26,6.88,.26,red)
     if(oriel){
-      front.bay({id:id+'-oriel',x,width:4.78,frontWidth:2.43,projection:1.14,lights:2,
+      front.bay({id:id+'-oriel',x,width:west?4.29:4.78,frontWidth:2.43,projection:1.14,lights:2,
         base:3.74,top:eaves,tiers:[{y:5.42,height:1.9},{y:8.66,height:1.91}],
         courses:[4.27,6.57,7.49,9.94,10.36],surround:red,trim:cream,mullion:.18})
       // The forward hip reaches the oriel, leaving a wedge of sky
@@ -148,11 +262,11 @@ function moore(f,n,west){
       trade:chemist?'drugs':undefined,tint:chemist?'#4a3024':fruit?'#2d4738':'#343d44'})
     if(fruit){
       // Shallow trays leave the two neighbouring entrances free.
-      for(let j=-2;j<=2;j++){
-        const u=(i===1?-.87:.87)+j*.76
-        g.box(u,.747,.378,.73,.17,.409,'#916d4b')
-        for(let row=0;row<2;row++)for(let a=-2;a<=2;a++)
-          g.ball(u+a*.132,.864+row*.085,.47-row*.17,.066,.066,.066,{ornament:j<0?'#9e4426':'#af9d46'})
+      for(let j=-1.5;j<=1.5;j++){
+        const u=(i===1?-.694:.694)+j*.638
+        g.box(u,.716,.347,.612,.17,.409,'#916d4b')
+        for(let row=0;row<2;row++)for(let a=-1;a<=1;a++)
+          g.ball(u+a*.146,.862,.438-row*.17,.073,.07,.073,{ornament:j<0?'#9e4426':'#af9d46'})
       }
     }
     if(chemist){
@@ -163,8 +277,15 @@ function moore(f,n,west){
       g.block(-2.12,2.21,.8,.8,false)
     }
     if(west&&i===2)g.sign('VICTORIA  BUILDINGS',0,7.04,1.158,2.4,.49,cream,iron)
-    for(const [level,y] of [2,5.32,8.73].entries())for(const k of sides)
-      back.opening({id:id+'-'+level+'-'+k,x:-x+k*1.33,y,kind:'sash',width:1.44,height:1.97,lights:2,rows:4})
+    const length=(west?[9.9,11.16,7.69,10.33,7.58]:[12.32,9.26,11.77])[i]
+    const right=i%2===0&&i<n-1,hand=right?1:-1
+    scullery(g,(west?'west-':'east-')+id,length,w*.528,depth,right,red)
+    const door=-x+hand*w*.235
+    back.door({id:id+'-yard',x:door,width:.941,height:2.131,sill:gradedSill(back,door,.941),kind:'boarded',paint:'#443835'})
+    for(const [level,y] of [5.32,8.83].entries())for(const k of sides){
+      if(k!==hand&&!level&&length>8.4)continue
+      back.opening({id:id+'-'+level+'-'+k,x:-x+k*w*.234,y,kind:'sash',width:1.31,height:1.736,lights:2,rows:4})
+    }
     if(i%2===1){
       const chimney=face(g,w/2,-6.23,pi/2)
       chimney.box(0,11.46,0,1.722,1.82,.736,red)
@@ -174,7 +295,7 @@ function moore(f,n,west){
 }
 function hotel(){
   const f=run(-389.63,262.13,-401.64,262.87)
-  const {model,front}=streetRange({id:'park-end/castle-hotel',period,depth:10.31,eaves:10.08,
+  const {model,front,rear}=streetRange({id:'park-end/castle-hotel',period,depth:10.31,eaves:10.08,
     wall:material('brick','#995039'),roof:{kind:'pitched',rise:3.24,cover:'#754538'},
     source:'Oxford Heritage Walks IV p 32. Surviving turret and rear wing.',
     inferred:'Bar frontage, glazing and colours estimated.'},f)
@@ -194,58 +315,23 @@ function hotel(){
   }
   front.shop({name:'THE   CASTLE   HOTEL',trade:'pub',entry:0,tint:'#42332a',style:'oak',width:f.w-.14})
   stack(f,-4.97,13.43,-5.19,5,brick)
-  works(-400.44,273.04,-399.68,292.16,6.98,6.82,5)
-}
-
-// Tollit's 1885 Eagle tower (CEDBP 1020 OS, Woolley fig 10): different
-// heights each side of the round-headed hoist, oculus and parapet. The
-// siting within the earlier Eagle/Weaving complex is approximate.
-function eagle(){
-  const gate=run(-278.81,252,-287.56,252.47)
+  const lodging=face(f,f.w/2-6.98,-10.31-9.56,-pi/2)
+  lodging.w=19.12
+  const wing=streetRange({id:'park-end/castle-lodging',period,depth:6.98,eaves:6.82,wall:material('brick','#914934'),
+    roof:{kind:'pitched',rise:2.11,cover:slate},gableEnds:[-1],source:'OS 25-inch, Castle Hotel rear wing.',
+    inferred:'Upper lodging rooms, yard door, two flues and roof pitch estimated.'},lodging)
+  for(let i=-2;i<=2;i++){
+    const x=i*3.714
+    if(i===1)wing.front.door({id:'kitchen',x,sill:gradedSill(wing.front,x,1.23),width:1.23,height:2.14,paint:'#433729'})
+    else wing.front.opening({id:'bar-'+i,x,y:1.935,width:1.748,height:1.926,kind:'sash',lights:3,rows:4})
+    for(const b of [wing.front,wing.rear])b.opening({id:'bed-'+i,x,y:5.237,width:1.38,height:1.816,kind:'sash',lights:2,rows:4})
+  }
   for(const k of sides){
-    const x=3.67*k
-    gate.box(x,1.68,0,.84,3.91,.88,brick)
-    gate.block(x,0,.88,.88)
-    for(const y of [.28,3.31,3.74])gate.box(x,y,0,1.09,.194,1.1,stone)
-    gate.cyl(x,4.27,0,.451,.29,.91,{gas:'#f9d393'},6)
-    gate.cyl(x,4.89,0,.05,.56,.42,iron,6)
-    for(let i=0;i<22;i++)gate.box(3.19*k,1.36,-i*.142,.047,2.73,.047,iron)
-    for(const y of [.16,1.27,2.41])gate.box(3.19*k,y,-1.51,.083,.09,3.19,iron)
-    gate.beam(0,5.14,0,k*1.26,5.71,0,.228,iron)
-    for(let i=0;i<6;i++)gate.beam(k*(.37+i*.147),5.26+i*.075,0,k*(.71+i*.15),4.96+i*.072,0,.127,iron)
+    stack(wing.front,k*5.557,8.71,-3.49,3,brick)
+    for(const y of [1.99,5.173])wing.ends[-1].opening({id:'back-'+y+'-'+k,x:1.68*k,y,width:1.331,height:1.733,kind:'sash',lights:2,rows:4})
+    for(const y of [5.276,8.548])rear.opening({id:'room-'+y+'-'+k,x:3.51+k*1.126,y,width:1.134,height:1.795,kind:'sash',lights:2,rows:4})
   }
-  gate.ball(0,5.24,0,.34,.57,.32,iron)
-  gate.ball(.18,5.72,0,.21,.23,.19,iron)
-  arch(gate,0,3.36,3.69,1.29,.04,.196,iron)
-  gate.sign('EAGLE   BREWERY',0,4.36,.19,5.46,.627,'#263933',cream)
-  const t=run(-282.04,271,-290.67,271.47)
-  range(t,20.7,15.84,1.83,'#975038')
-  for(const y of [3.34,8.53,14.47,16.96])t.box(0,y,.081,8.95,.256,.48,cream)
-  t.box(0,15.87,.02,8.67,2.07,.31,brick)
-  for(const side of sides){
-    t.box(side*3.94,8.27,.092,.56,17.02,.38,brick)
-    t.cyl(side*3.94,17.44,.092,.32,.44,.97,stone,8)
-    t.ball(side*3.94,18.03,.092,.274,.27,.27,cream)
-  }
-  for(const y of [2.01,5.83,10.98,15.64])worksLight(t,2.07,y,1.51,y>15?1.26:2.21)
-  t.cyl(-1.49,6.25,.098,1.23,1.23,.26,cream,24,0,pi/2)
-  t.cyl(-1.49,6.25,.25,.961,.961,.141,iron,24,0,pi/2)
-  for(let i=0;i<4;i++)t.box(-1.49,6.25,.34,.051,1.93,.057,cream,0,i*pi/4)
-  loading(t,-1.52,0,2.84,2.83)
-  loading(t,-1.52,8.79,2.31,3.45)
-  arch(t,-1.52,12.16,1.42,1.21,.19,.349)
-  opening(t,-1.49,15.71,2.47,1.33,2)
-  const side=face(t,-4.32,-10.38,-pi/2)
-  for(let i=-2;i<=2;i++)for(const y of [2,5.66,9.88,13.61])worksLight(side,i*3.82,y,2.08,2.13)
-  t.cyl(4.92,12.1,-16.71,.66,1.31,24.2,brick,12)
-  t.cyl(4.92,24.03,-16.71,.88,.88,.48,'#693a2c',12)
-  works(-292.04,265,-312.97,266.49,7.62,8.06,5)
-  works(-299,294,-300.52,274.41,6.46,6.14,5)
-  works(-291,293,-306.25,294.31,7.47,8.33,4)
-  works(-280.57,268.92,-279.2,292.65,11.24,10.81,6,'#a35e43',true)
-  works(-270.49,251.17,-267.66,291.97,14.13,10.42,9,'#934938',true)
-  works(-256.1,250.33,-253.3,289.47,13.51,9.61,9,'#a45e41')
-  works(-239.99,290.85,-265.87,292.36,8.84,5.31,6)
+  rear.door({id:'service',x:2.64,sill:gradedSill(rear,2.64,1.22),width:1.22,height:2.27,paint:'#482f1f'})
 }
 
 // The east corner of Hollybush Row. Minn POX0106397 and POX0106420
@@ -255,10 +341,10 @@ function eagle(){
 function hollybushCorner(){
   const depth=10.22,eaves=5.73,rise=3.84
   const {front,rear,right,model}=hippedRange({id:'park-end/hollybush',period,
-    from:[-287.65,252.58],to:[-314.21,254.34],depth,eaves,wall:material('brick','#9b654b'),
+    from:[-287.65,252.58],to:[-327.97,255.42],depth,eaves,wall:material('brick','#9b654b'),
     cornice:iron,roof:{kind:'hipped',rise,cover:slate},source:'OS 1898–1900 and Minn POX0106397, POX0106420.',
-    inferred:'Five divisions retained. Openings away from the corner, east hip, yard and colours estimated.'})
-  const pitch=front.w/5
+    inferred:'Western three bays to the Hollybush corner inferred. Openings away from the corner, east hip, yard and colours estimated.'})
+  const pitch=front.w/8
   function light(f,id,x,y,width,height){
     f.opening({id,x,y,width,height,kind:'sash',lights:2,rows:4})
     f.box(x,y+height/2+.09,.052,width+.26,.168,.19,'#7b4935')
@@ -266,15 +352,15 @@ function hollybushCorner(){
   function door(f,id,x){
     f.door({id,x,width:.94,height:2.07,sill:gradedSill(f,x,.94),paint:'#343b36',fanlight:'square',fanHeight:.29})
   }
-  for(let i=0;i<5;i++){
-    const x=(i-2)*pitch,hand=i%2?-1:1
+  for(let i=0;i<8;i++){
+    const x=(i-3.5)*pitch,hand=i%2?-1:1
     const u=x+hand*.83,v=x-hand*1.58
     door(front,'door-'+i,v)
     light(front,'parlour-'+i,u,1.58,1.42,1.43)
-    light(front,'chamber-'+i,i===4?v:u,4.43,1.19,1.41)
+    light(front,'chamber-'+i,u,4.43,1.19,1.41)
     door(rear,'yard-'+i,-v)
     for(const y of [1.58,4.43])light(rear,'rear-'+i+'-'+y,-u,y,1.08,1.34)
-    if(i%2===1){
+    if(i%2===1&&i<7){
       stack(front,x+pitch/2,eaves+rise-.17,-depth/2,3,brick)
       front.cyl(x+pitch/2,eaves/2,.158,.058,.058,eaves,iron,8)
     }
@@ -282,15 +368,20 @@ function hollybushCorner(){
   for(const [i,x] of [-2.48,.36,3.17].entries()){
     light(right,'room-'+i,x,4.38,1.36,1.23)
     if(i===1)door(right,'return-door',x)
-    else light(right,'shop-'+i,x,1.58,1.47,1.42)
+    else if(i===2)light(right,'shop-'+i,x,1.58,1.47,1.42)
   }
   front.cyl(0,eaves-.06,.142,.076,.076,front.w,iron,8,pi/2)
   const end=front.w/2
   front.sign('BOVRIL',end-1.03,3.14,.09,1.97,.64,'#63352c',cream)
   for(const [f,x,w,h,y] of [[front,end-1.02,1.86,1.41,4.39],[right,-4.28,1.56,2,4.22],[right,-2.17,3.97,.62,3.14]]){
-    f.box(x,y,.064,w,h,.092,'#4e4337')
-    f.box(x,y,.119,w-.097,h-.11,.031,'#c5ae86')
+    f.box(x,y,.031,w,h,.143,'#4e4337')
+    f.box(x,y,.108,w-.097,h-.11,.037,'#c5ae86')
   }
+  // Minn's roof stack stands on the hip, short of the ridge.
+  stack(right,-.77,8.622,-3.83,3,brick)
+  right.box(-2.153,1.627,.041,2.233,1.49,.136,'#6a4a37')
+  for(let j=-3;j<=3;j++)right.box(-2.153+j*.292,1.627,.114,.276,1.307,.063,'#beb396')
+  right.box(-2.153,.883,.132,2.302,.141,.233,stone)
   // The shallow cap pitches back to meet the steeper main slope.
   const z=-1.62,y=eaves-z*rise*2/depth
   const frame=face(right,1.03,z)
@@ -304,33 +395,23 @@ export function parkEndSouth(){
   cooper()
   moore(run(-371.8,261.08,-389.63,262.13),3,false)
   hotel()
-  moore(run(-401.64,262.87,-434.34,265.11),5,true)
-  for(const [x,z,d] of [[-426,275,13],[-416,274,19],[-410,273,17],[-387.8,273,18],[-379,272,19],[-370,272,11]])
-    works(x,z,x+1.11,z+d,6.28,6.49,3)
-  works(-425,296.81,-400.88,295.39,5.35,4.29,6)
-  works(-402,302.28,-422.48,303.46,5.54,4.16,5)
+  // The corner itself belongs to the Beckett Street houses in osney.js.
+  // Their 8.79 m return stops at -426.42. Divide the remaining frontage
+  // between the five shops rather than burying two inside that return.
+  moore(run(-401.64,262.87,-426.38,264.56),5,true)
+  industrialRange({id:'park-end/victoria-cart-shed',period,from:[-424.92,295.1],to:[-400.88,293.69],
+    depth:4.31,levels:1,floor:3.162,bays:6,doors:[2,3,4],rearDoors:[0],ends:[-1],rise:1.752,
+    segmental:true,graded:true,wall:material('brick','#875342'),source:'OS 25-inch, POX0081074.',
+    inferred:'Service use, head heights and boarded door schedule estimated.'})
+  const gate=run(-434.4,284.8,-434.9,297.4)
+  yardGate(gate,{x:-2.73,clear:4.6,height:1.924,wall:brick})
+  cartTrack(gate,-2.73,-.09,32.9,4.35)
   eagle()
   hollybushCorner()
-  works(-270.55,251.07,-278.7,251.68,15.46,7.41,2)
-  works(-318,274.65,-308,273.55,7.4,4.57,3,'#8b523d')
-  works(-303.9,286.71,-319.1,288.09,5.11,4.57,4)
-  // Narrow cart shed and open court behind the Park End dwellings.
-  works(-219.2,273.8,-222.6,262.4,5.17,4.17,3)
-  works(-239.31,270,-230,267.51,8.18,5.25,2)
-  const {front:depository}=industrialRange({id:'park-end/depository',period,from:[-204.29,246.68],to:[-232.46,248.76],
-    depth:12.91,levels:3,floor:3.22,bays:7,rise:3.7,wall:material('brick','#9c5f46'),segmental:true,
-    ends:[1],doors:[3],hoist:3,rearDoors:[3],graded:true,source:'POX0081074, 1910–12 valuation plan.',
-    inferred:'Seven bays, hoist, lettering and rear elevation estimated.'})
-  // Keep the jib and the three vertically aligned loading openings clear.
-  for(const k of sides)depository.sign(k<0?'SAUNDERS':'FURNITURE   DEPOSITORY',k*8.06,6.44,.167,10.9,.59,'#522e26',cream)
-  works(-200.74,246.38,-204.33,246.63,15.44,7.11,1)
-  works(-186.91,245.47,-200.68,246.43,25.6,8.63,4,'#a56445')
-  works(-190.66,275.64,-206.52,277.3,9.57,5.07,4)
+  archer()
+  towerBrewery()
   wall(-206.1,300.34,-237.76,308.32,1.52)
-  wall(-237.76,308.32,-237.5,340.23,1.48)
-  // Between the race and Lower Fisher Row.
-  terrace(-161.87,271,-169.69,244.67,5,6.79,5.93,'#a67754')
-  terrace(-147.63,302.73,-162.17,271.36,7,8.21,6.22,'#a76246')
-  terrace(-137.92,318.41,-147.62,302.8,4,7.42,5.84,'#ae8760')
-  works(-151.73,348.52,-155.84,342.6,7.4,4.23,2)
+  // Stop at the court wall behind the two dormers at the bend.
+  wall(-237.76,308.32,-237.58,331.37,1.48)
+  fisherBacks()
 }
