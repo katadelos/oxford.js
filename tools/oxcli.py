@@ -28,15 +28,18 @@ from oxwork import use_claim, work
 
 
 def modules_for(args, commit):
+    root = Session().root
     if args.module:
         suffix = args.module.removesuffix(".js") + ".js"
         options = [
-            str(p.relative_to(ROOT)) for p in (ROOT / "src").rglob("*.js") if str(p).endswith("/" + suffix)
+            str(p.relative_to(root)) for p in (root / "src").rglob("*.js") if str(p).endswith("/" + suffix)
         ]
         if len(options) != 1:
             raise ValueError(f"Expected one source module for {suffix}. Matches: {options}")
         return options
     if args.changed:
+        if root != ROOT:
+            raise ValueError("Use explicit modules or bounds in a pinned scene")
         return changed(commit or "HEAD")
     return []
 
@@ -180,7 +183,22 @@ def render(args, commit, data=None, box=None, polygon=None, model=None):
     out.parent.mkdir(exist_ok=True, parents=True)
     images = {}
     photos = []
-    if args.match:
+    if args.camera or args.save_camera:
+        import json, re
+        from oxsession import CACHE, lock
+        name = args.camera or args.save_camera
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", name) or args.compare == "earth" or args.match:
+            raise ValueError("Use a simple name and model cameras only")
+        path = CACHE / "cameras" / (name + ".json")
+    if args.court and (not args.at or args.views or args.overlay or args.compare == "earth"):
+        raise ValueError("Choose --at with --court and omit --views and overlays")
+    if args.camera:
+        if args.save_camera or args.views or args.overlay or args.elevation or args.part or any(
+                v is not None for v in (args.heading, args.above, args.pitch, args.span)):
+            raise ValueError("Saved cameras already define the views and pose")
+        saved = json.loads(path.read_bytes())
+        views, args.size, args.columns = saved["views"], saved["size"], saved["columns"]
+    elif args.match:
         from oxdossier import reference
         if args.views or args.elevation or args.part or args.overlay or args.compare == "earth" or any(
                 v is not None for v in (args.above, args.heading, args.span, args.pitch)):
@@ -200,6 +218,9 @@ def render(args, commit, data=None, box=None, polygon=None, model=None):
         args.columns = 1
     else:
         views = scoped_views(args, data, box, polygon, model, out, images)
+        if args.court:
+            first = views[0]
+            views = [dict(first, heading=(first["heading"] + turn) % 360) for turn in (0, 90, 180, 270)]
     w, h = args.size
     if not 0 < args.columns <= 8 or not 0 < min(w, h) or w * h * len(views) > 32000000:
         raise ValueError("Choose 1–8 columns and a sheet up to 32 megapixels")
@@ -212,6 +233,13 @@ def render(args, commit, data=None, box=None, polygon=None, model=None):
         stats[label] = {k: info[k] for k in ("cached", "update", "invalidated", "timing")}
         images[label] = str(path)
     result = dict(files=images, views=views, stages=stats)
+    if args.save_camera:
+        from oxdossier import save
+        target = CACHE / "cameras" / (name + ".json")
+        with lock(target.with_suffix(".lock")):
+            save(target, dict(views=views, size=args.size, columns=args.columns))
+    if args.camera or args.save_camera:
+        result["camera"] = name
     if photos:
         from PIL import Image, ImageDraw, ImageFont
         from oxdevelop import save_png
@@ -370,10 +398,11 @@ def run(args):
     if op == "audit":
         import oxaudit
 
-        oxaudit.prepare(args)
+        if not getattr(args, "_prepared", False):
+            oxaudit.prepare(args)
     ref = getattr(args, "compare", None) or ("HEAD" if getattr(args, "regressions", False) else None)
     commit = revision(ref) if ref and not (op == "render" and ref == "earth") else None
-    if op == "render" and args.match:
+    if op == "render" and (args.match or args.camera):
         return render(args, commit)
     modules = modules_for(args, commit)
     if args.changed and not modules:
@@ -448,6 +477,7 @@ def run(args):
         if args.kind:
             rows = [r for r in rows if r["kind"] in args.kind]
         rows.sort(key=lambda r: -r.get("score", 100 if r["kind"] == "invalid" else 50))
+        args._all_findings = rows
         return dict(
             bounds=box,
             counts=counts(rows),

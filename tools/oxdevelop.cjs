@@ -89,7 +89,7 @@ function serve(req,res){
     const pack=url.pathname==='/survey'
     const key=url.searchParams.get('key')
     if(!(pack?surveys:underlays).has(key))return fail(404)
-    const file=path.resolve('.cache/oxford/registrations',key+(pack?'.survey.json':'.png'))
+    const file=path.resolve(__dirname,'../.cache/oxford/registrations',key+(pack?'.survey.json':'.png'))
     if(!fs.existsSync(file)||fs.realpathSync(file)!==file)return fail(404)
     res.setHeader('Content-Type',pack?'application/json':'image/png')
     return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
@@ -101,7 +101,7 @@ function serve(req,res){
     return res.end(JSON.stringify(/^[a-f0-9]{16}$/.test(key)&&files.every(ext=>fs.existsSync('.cache/oxford/tiles/'+key+ext))))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
-  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/[\w/-]+\.(webp|png)|tools\/ox\w+\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
+  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
   try{
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])
@@ -138,11 +138,12 @@ exports.command=async(req,browser)=>{
     if(req.selection)params.set('selection',JSON.stringify(req.selection))
   }
   const state=changes(),generation=serial
-  if(req.action==='sheet'){
+  if(req.action==='sheet'||req.action==='street'){
     // Include rendering inputs in addition to the geometry seen by each camera.
-    const inputs=['tools/oxviews.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin']
+    const inputs=['tools/oxviews.js','tools/oxstreet.js','tools/oxgeometry.js','src/districts/central/hall.js','tools/oxdevelop.cjs','tools/oxdevelop.js','src/data/terrain.bin']
     for(const dir of ['src/lighting','src/landscape','src/core','src/survey'])
       for(const file of fs.readdirSync(dir))if(file.endsWith('.js'))inputs.push(dir+'/'+file)
+    if(!req.component&&req.views?.some(v=>['section','vertical','transverse'].includes(v)))inputs.push('tools/oxsection.js','tools/oxmembers.js')
     if(req.component)inputs.push('tools/oxcomponents.js','tools/oxprofiles.js','tools/oxcomponents.json')
     state.style=inputs.map(stamp).join('|')
   }
@@ -155,7 +156,9 @@ exports.command=async(req,browser)=>{
     page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
     page.on('pageerror',e=>console.error(e))
     page.on('response',r=>{if(!r.ok())console.error(r.status(),r.url())})
-    entry={page,restart:state.restart}
+    entry={page,restart:state.restart,errors:[]}
+    page.on('response',r=>{if(!r.ok())entry.errors.push(r.status()+' '+r.url())})
+    page.on('pageerror',e=>entry.errors.push(e.message))
     pages.set(req.touch,entry)
     await page.goto(origin+'/?headless=1&'+params)
   }
@@ -167,6 +170,7 @@ exports.command=async(req,browser)=>{
     return {...result,generation,invalidated:state.invalidated,phases:{pageMs:ready-begin,queryMs:Date.now()-ready}}
   }catch(e){
     await entry.page.close()
+    if(entry.errors.length)throw Error(e.message+"\n"+entry.errors.slice(-3).join("\n"))
     throw e
   }
 }

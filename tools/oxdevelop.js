@@ -4,15 +4,17 @@ import {beginJoints,checkJoints} from './oxjoints.js'
 import * as T from 'three'
 import {workshop} from '/src/core/scene.js'
 import {withSite} from '/src/core/site.js'
-import {world,angle} from '/src/survey/southRoads.js'
+import {world,angle,grid} from '/src/survey/southRoads.js'
 import {architectureSurvey} from './oxarchitecture.js'
 import {geometry} from './oxgeometry.js'
 import {buildingCost,costDelta} from './oxbuildingcost.js'
 import {errors} from './oxowners.js'
+import {laidFlags,collectFlags,recordFlag} from '/src/survey/streetProfile.js'
 import {plates} from '/src/viewer/map.js'
 
 const traces=['path','construction','reflected','radial']
 const diagrams=[...traces,'vertical','section','profile']
+const sectionViews=['section','vertical','transverse']
 let graded=false
 const stages=new Map()
 function build(fn,arg,partial=false){
@@ -22,18 +24,29 @@ function build(fn,arg,partial=false){
   group.position.set(x,0,z)
   group.rotation.y=-angle
   root.add(group)
-  const ground=arg==='ground'?workshop(root,true):null
+  const ground=arg==='ground'?workshop(root,true):arg==='world'?workshop(root):null
   errors.length=0
   beginJoints()
-  withSite(rigid,()=>fn(ground??arg??lots))
-  rigid.finish()
-  lots.finish()
-  ground?.finish()
+  const marks=[],start=laidFlags.length,previous=recordFlag
+  collectFlags((...row)=>marks.push(row))
+  try{
+    withSite(rigid,()=>fn(ground??arg??lots))
+    rigid.finish()
+    lots.finish()
+    ground?.finish()
+  }finally{
+    collectFlags(previous)
+    laidFlags.length=start
+  }
+  group.userData.footprints=[...rigid.footprints,...lots.footprints]
+  if(ground)root.userData.footprints=ground.footprints
+  const free=(x,z,a,b)=>rigid.free(a,b)&&lots.free(a,b)&&(!ground||ground.free(x,z))
   root.updateMatrixWorld(true)
   const issues=[],models=architectureSurvey(root,issues)
   checkJoints(models,issues,partial)
   issues.push(...errors)
-  return {root,models,issues,geometry:geometry(root),reports:new Map()}
+  return {root,free,marks,models,issues,blocks:[...rigid.blocks,...lots.blocks],worldBlocks:ground?.blocks??[],
+    geometry:geometry(root),reports:new Map()}
 }
 function report(unit,id,{limit=8,previous}={}){
   if(!unit.reports.has(id))unit.reports.set(id,buildingCost(unit.root,id,{limit:Infinity}))
@@ -48,17 +61,20 @@ function report(unit,id,{limit=8,previous}={}){
 // Broad Street, unlike the single baseline up Turl along Walker's return.
 function checkJoins(units,issues){
   const models=new Map(units.flatMap(u=>u.models.map(b=>[b.id,b]))),joins=[]
-  function join(a,b,straight=false,step=0){
+  function join(a,b,straight=false,step=0,axis=false){
     const [first,sideA]=a.split(':'),[second,sideB]=b.split(':')
     if(!models.has(first)||!models.has(second))return
     const f=elevation(models.get(first),sideA||'front'),g=elevation(models.get(second),sideB||'front')
     const c=Math.cos(f.yaw),s=Math.sin(f.yaw)
     const x=g.origin[0]-g.width*Math.cos(g.yaw)/2-f.origin[0]-f.width*c/2
     const z=g.origin[1]+g.width*Math.sin(g.yaw)/2-f.origin[1]+f.width*s/2
-    const gap=c*x-s*z,offset=s*x+c*z
+    // Ranges of differing depth sometimes share a setting-out line through the core.
+    const dx=axis?x+(s*models.get(first).depth-Math.sin(g.yaw)*models.get(second).depth)/2:x
+    const dz=axis?z+(c*models.get(first).depth-Math.cos(g.yaw)*models.get(second).depth)/2:z
+    const gap=c*dx-s*dz,offset=s*dx+c*dz
     const turn=g.yaw-f.yaw,angle=Math.atan2(Math.sin(turn),Math.cos(turn))
     const aligned=Math.hypot(gap,offset-step)<=.001&&(!straight||Math.abs(angle)<.0001)
-    joins.push({from:a,to:b,gap_m:+gap.toFixed(5),offset_m:+offset.toFixed(5),
+    joins.push({from:a,to:b,axis,gap_m:+gap.toFixed(5),offset_m:+offset.toFixed(5),
       turn_deg:+(angle*180/Math.PI).toFixed(4),straight,expectedOffset_m:step,aligned})
     if(!aligned)issues.push({kind:'join',building:first,part:second,
       reason:'Check shared frontage endpoints'+(straight?' and bearing':'')})
@@ -75,16 +91,77 @@ function checkJoins(units,issues){
   join('exeter/broad/gate','exeter/broad/west',true,-.23)
   join('broad-street/52','broad-street/50-51')
   join('broad-street/50-51','broad-street/48-49')
+  for(const model of models.values()){
+    for(const {to,straight,step,axis} of model.joins??[]){
+      if(!models.has(to))issues.push({kind:'join',building:model.id,part:to,reason:'Missing neighbour for declared join'})
+      else join(model.id,to,straight,step,axis)
+    }
+  }
   return joins
+}
+
+// A garden wall or a lodge can carry collision without a registered
+// elevation, or lie far beyond its builder’s principal model. Measure each
+// obstacle and footprint in survey metres, never the whole district box.
+function siteBounds(unit){
+  const bounds=[]
+  function rectangles(items,convert){
+    for(const [x,z,w,d,c=1,s=0] of items){
+      const points=[]
+      for(const a of [-w,w])for(const b of [-d,d]){
+        const u=x+c*a+s*b,v=z-s*a+c*b
+        points.push(convert?grid(u,v):[u,v])
+      }
+      add(points)
+    }
+  }
+  function add(points){
+    let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
+    for(const [x,z] of points){
+      west=Math.min(x,west);east=Math.max(x,east)
+      north=Math.min(z,north);south=Math.max(z,south)
+    }
+    if(Number.isFinite(west+east+north+south))bounds.push([west,north,east,south])
+  }
+  rectangles(unit.blocks,false)
+  rectangles(unit.worldBlocks,true)
+  unit.root.traverse(o=>{
+    for(const points of o.userData.footprints??[]){
+      if(!Array.isArray(points[0]))continue
+      const m=o.matrixWorld.elements
+      add(points.map(([x,z])=>grid(m[0]*x+m[8]*z+m[12],m[2]*x+m[10]*z+m[14])))
+    }
+  })
+  return bounds
+}
+
+let infill
+async function localInfill(centres,updates){
+  const signature=JSON.stringify(centres)
+  if(infill?.signature===signature)return infill
+  const {buildPlots,plotIndex}=await import('/src/survey/plotscape.js')
+  const {index,inPlot}=plotIndex(),accepted=new Set(centres.map(c=>c.join(',')))
+  const unit=build(s=>{
+    const plots=buildPlots(s,null,accepted)
+    let step
+    do step=plots.next();while(!step.done)
+    index.cells=step.value
+  },'world')
+  if(accepted.size)throw Error('Plot centres changed. Refresh the city survey before inspecting this area.')
+  const key='centralPlots'
+  updates.push(key)
+  infill={...unit,key,signature,file:'src/survey/plotscape.js',free:(x,z,a,b)=>!inPlot(a,b)}
+  return infill
 }
 
 async function load({id,versions,action,selection}){
   const before=performance.now(),updates=[]
-  if(!selection?.units?.length)throw Error('No workshop unit selected for '+id)
+  if(!selection?.units?.length&&!selection?.infill?.length)throw Error('No workshop unit selected for '+id)
   const modules=await Promise.all(selection.units.map(async ([path,fn,kind])=>{
     const file='src/'+path+'.js',version=versions[file]||0
     const module=await import('/'+file+(version?'?v='+version:''))
-    const items=kind&&kind!=='ground'?[...module[kind]]:[kind]
+    if(typeof module[fn]!=='function')throw Error(file+' does not export builder '+fn+'. Check this scene’s registry and synced modules.')
+    const items=kind&&kind!=='ground'&&kind!=='world'?[...module[kind]]:[kind]
     if(fn==='high'){
       if(!selection.context&&selection.units.length===1&&!items.includes(id))items.length=0
       items.push('other')
@@ -92,31 +169,48 @@ async function load({id,versions,action,selection}){
     return {fn,file,version,module,items}
   }))
   const single=!selection.context&&modules.some(m=>m.items.includes(id))
-  const units=[]
+  const units=[],registration=[],sites=[]
   for(const {fn,file,version,module,items} of modules){
+    const start=units.length
+    const filter=action.startsWith('street')&&items.some(arg=>selection.ids.includes(arg))
     for(const arg of items){
+      if(filter&&arg!=='other'&&!selection.ids.includes(arg))continue
       if(single&&arg!==id)continue
-      const key=arg&&arg!=='ground'&&arg!=='other'?arg:fn
+      const key=arg&&arg!=='ground'&&arg!=='world'&&arg!=='other'?arg:fn
       const name=file+'#'+key
       let unit=stages.get(name)
       if(!unit||unit.version!==version){
         // Equal pixels can still have different part attribution. Refresh
         // the source report and leave image reuse to the camera cache.
-        unit={...build(module[fn],arg),version,key}
+        unit={...build(module[fn],arg),version,key,file}
         stages.set(name,unit)
         updates.push(key)
       }
       units.push(unit)
     }
+    if(action==='register'){
+      const group=units.slice(start)
+      registration.push(group.flatMap(u=>u.models))
+      sites.push(group.flatMap(siteBounds))
+    }
   }
+  if(action==='register')return {registration,sites}
+  if(selection.infill?.length)units.push(await localInfill(selection.infill,updates))
   const hits=units.flatMap(unit=>unit.models.filter(b=>b.id===id).map(model=>({unit,model})))
+  // A bounded street can consist entirely of older builders with no
+  // named model. Its camera and probes come from the street window.
+  if(action.startsWith('street')&&!selection.ids.length){
+    return {unit:{issues:units.flatMap(u=>u.issues)},neighbours:units,updates,joins:[],
+      built:units.map(u=>u.key),buildMs:Math.round(performance.now()-before)}
+  }
   if(hits.length!==1)throw Error(hits.length?'Duplicate building ID '+id:'No workshop building found for '+id)
   const {unit,model}=hits[0]
   const [a,b]=model.origin
-  const neighbours=units.filter(u=>u===unit||u.models.some(m=>
+  const neighbours=action==='street'||action==='streetInventory'?units:units.filter(u=>u===unit||u===infill||
+    selection.spatial?.includes(u.file.slice(4,-3))||u.models.some(m=>
     Math.hypot(m.origin[0]-a,m.origin[1]-b)<65+(m.width+model.width)/2))
   // Lighting changes material and geometry wrappers. Capture source counts first.
-  if(action!=='cost')for(const u of neighbours)for(const b of u.models)report(u,b.id)
+  if(action!=='cost'&&!action.startsWith('street'))for(const u of neighbours)for(const b of u.models)report(u,b.id)
   const issues=neighbours.flatMap(u=>u.issues)
   const joins=selection.context?checkJoins(neighbours,issues):undefined
   return {unit:{...unit,issues},model,neighbours,updates,joins,built:units.map(u=>u.key),
@@ -145,15 +239,43 @@ async function construct(req){
 }
 
 export async function query(req){
+  if(req.action==='register')return construct(req)
   const {unit,model,neighbours,updates,buildMs,detail,built,joins}=await construct(req)
+  if(req.action==='streetInventory')return {inventory:(await import('./oxphysical.js')).inventory(neighbours,null,null,req.bounds)}
+  if(req.action==='street'){
+    if(!req.poses.length){
+      const face=elevation(model)
+      const [a,b]=face.origin,yaw=face.yaw
+      const distance=Math.min(10,Math.max(4,face.width*.7))
+      req.poses=[{at:[a+distance*Math.sin(yaw),b+distance*Math.cos(yaw)],
+        heading:-yaw*180/Math.PI,above:1.65,pitch:9,fov:68,time:'Midday',weather:'Clear'}]
+    }
+    const studio=await loadViewer()
+    const {streetReview}=await import('./oxstreet.js')
+    const result=await streetReview(studio,neighbours,req)
+    if(req.detailLoss)result.inventory=(await import('./oxphysical.js')).inventory(neighbours,null,null,req.bounds)
+    return {...result,buildMs,built,joins,update:result.changedOwners.length?result.changedOwners:'cached',
+      issues:[...unit.issues.filter(i=>!i.building||req.selection.ids.includes(i.building)),...result.issues],
+      models:neighbours.flatMap(u=>u.models).filter(m=>req.selection.ids.includes(m.id))}
+  }
   const cost=report(unit,model.id,req)
-  const result={model,cost,issues:unit.issues,buildMs,update:updates.length?updates:'cached',detail,built,joins}
+  const result={model,cost,coverage:req.selection?.coverage,issues:unit.issues,buildMs,update:updates.length?updates:'cached',detail,built,joins}
+  if(result.coverage&&(result.coverage.survey!=='current'||Object.keys(result.coverage.unresolved).length)){
+    const {survey,unresolved}=result.coverage
+    result.issues.push({kind:'context',reason:'Incomplete street coverage',survey,unresolved})
+  }
+  if(req.physical||req.detailLoss){
+    const {physical,inventory}=await import('./oxphysical.js')
+    if(req.physical)result.physical=physical(neighbours,req.street?null:model.id,detail)
+    if(req.detailLoss)result.inventory=inventory(unit,req.street?null:model.id,detail)
+  }
   if(req.action==='cost'){
     result.plates=plates
     result.neighbours=Object.fromEntries(neighbours.flatMap(u=>u.models.map(m=>[m.id,m.outline])))
   }
   if(req.action==='sheet'){
-    const face=elevation(model,detail?.elevation??req.elevation)
+    const sectionOnly=!detail&&req.views.every(n=>sectionViews.includes(n))
+    const face=sectionOnly&&!model.elevations.length&&!req.elevation?model:elevation(model,detail?.elevation??req.elevation)
     result.elevation=face.id
     const start=performance.now()
     const tiles=[]
@@ -169,13 +291,17 @@ export async function query(req){
     }
     if(detail&&!req.commonSpan)
       req.commonSpan=1.34*Math.max(detail.width,req.size[0]/req.size[1]*detail.height)
-    const views=req.views.filter(name=>!diagrams.includes(name))
+    const drawings=detail?diagrams:sectionViews
+    const views=req.views.filter(name=>!drawings.includes(name))
     if(views.length){
       const studio=await loadViewer()
       await studio.replace(neighbours,model,detail)
       tiles.push(...await studio.sheet(model,face,{...req,views,detail}))
     }
-    if(views.length!==req.views.length){
+    if(!detail&&views.length!==req.views.length){
+      const {sections}=await import('./oxsection.js')
+      tiles.push(...await sections(neighbours,model,face,req,req.views.filter(name=>drawings.includes(name))))
+    }else if(views.length!==req.views.length){
       const {diagram}=await import('./oxcomponents.js')
       const {diagramKey}=await import('./oxgeometry.js')
       for(const name of req.views)if(!views.includes(name)){

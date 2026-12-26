@@ -2,7 +2,7 @@
 // Keep individual mesh bounds so a change outside a camera can reuse its PNG.
 import * as T from 'three'
 
-class Stamp{
+export class Stamp{
   a=0x811c9dc5
   b=5381
   bytes(data){
@@ -31,11 +31,18 @@ function shapeKey(g){
   shapes.set(g,key)
   return key
 }
+// Lighting replaces the wrapper geometry and culling shortens instance
+// counts. Keep the authored streams for checks requested on a warm page.
+const sources=new WeakMap()
+export function sourceMeshes(root){return sources.get(root)}
 export function geometry(root){
+  const sourceMeshes=[]
+  sources.set(root,sourceMeshes)
   const meshes=[],total=new Stamp()
   root.traverse(o=>{
     if(!o.isMesh)return
     const hash=new Stamp(),g=o.geometry
+    sourceMeshes.push({mesh:o,g,count:o.isInstancedMesh?o.count:1,matrix:o.matrixWorld.clone()})
     const paint=[].concat(o.material).map(m=>[m.name,m.color,m.defines,m.opacity,m.side,m.userData])
     hash.value([shapeKey(g),o.matrixWorld.elements,paint,o.userData.lazyTexture,o.userData.source,o.castShadow,o.count])
     if(o.userData.horizonShape)hash.value(shapeKey(o.userData.horizonShape))

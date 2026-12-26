@@ -12,6 +12,7 @@ from oxcli import run
 
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
+    root.add_argument("--scene", help="pin inspection to named scene inputs")
     commands = root.add_subparsers(dest="command", required=True)
     import oxdevelop, oxdiscover, oxdossier, oxheritage, oxstreetview
     oxdevelop.add_parsers(commands)
@@ -25,7 +26,9 @@ def parser():
     group.add_argument("--refresh", action="store_true", help="replace the saved copy")
     group.add_argument("--offline", action="store_true", help="only locate existing copies")
     for op in ("start", "stop", "status"):
-        commands.add_parser(op, help=f"{op} the local survey server")
+        p = commands.add_parser(op, help=f"{op} the local survey server")
+        if op != "start":
+            oxdevelop.session_option(p)
     p = commands.add_parser("reload", help="rebuild loaded scene and survey cache")
     p.add_argument(
         "module",
@@ -126,6 +129,9 @@ def parser():
             p.add_argument("--lidar-dir", type=Path, help="local directory containing dsm.tif and dtm.tif")
             p.add_argument("--earth", action="store_true", help="also render Earth views (AZ:PITCH)")
         if op == "render":
+            group.add_argument("--camera", help="reuse a saved city camera set")
+            p.add_argument("--save-camera", help="name this city camera set for reuse")
+            p.add_argument("--court", action="store_true", help="four street views a quarter turn apart at --at")
             group.add_argument("--match", action="append", metavar="PHOTO", help="match a saved Street View camera (JSON, batch.json#view or building:selection), repeatable")
             p.add_argument("--cost", nargs="+", metavar="PLACE", help="also measure these named cameras on the same device")
             p.add_argument("--touch", action="store_true", help="use the touch device geometry budget")
@@ -164,12 +170,66 @@ def parser():
             p.add_argument("--note", default="")
             p.add_argument("--gap", type=float, default=25)
             p.add_argument("--update", action="store_true")
+    import oxbrief, oxauthor, oxreview, oxstreet
+    oxstreet.parser(commands)
+    oxreview.parsers(commands)
+    oxauthor.parsers(commands)
+    for op in oxbrief.COMMANDS:
+        if op not in ("sheet", "component", "street"):
+            commands.choices[op].add_argument("--full", action="store_true", help="print detailed JSON instead of the inspection summary")
+    p = commands.add_parser("explain", help="read a saved result or finding")
+    p.add_argument("run")
+    p.add_argument("finding", nargs="?", help="finding ID or list")
+    p.add_argument("--owner", help="filter list by building, source file or function")
+    p.add_argument("--kind", help="filter list by finding kind")
+    p.add_argument("--new", action="store_true", help="show only additions since the previous matching pass")
+    p.add_argument("--limit", type=int, help="maximum number of findings")
+    scene = commands.add_parser("scene", help="pin an independent copy of current model inputs")
+    actions = scene.add_subparsers(dest="action", required=True)
+    for action in ("create", "sync", "status"):
+        p = actions.add_parser(action)
+        p.add_argument("name")
+        if action == "create":
+            p.add_argument("--from", dest="parent", help="share a frozen baseline with another session")
+        if action == "sync":
+            p.add_argument("--overlay", type=Path, help="read the listed inputs from this local directory")
+            p.add_argument("files", nargs="+", help="relative input files to refresh together")
     return root
+
+
+def execute(args):
+    from contextlib import nullcontext
+    import oxbrief, oxscene
+    if args.command == "scene":
+        if args.scene:
+            raise ValueError("Specify the scene name after the action")
+        return oxscene.manage(args)
+    if args.command == "explain":
+        return oxbrief.explain(args)
+    import oxdevelop
+    oxdevelop.preflight(args)
+    import oxstreet
+    if args.command == "street":
+        oxstreet.preflight(args)
+    if args.command == "audit":
+        import oxaudit
+        oxaudit.prepare(args)
+        args._prepared = True
+    with oxscene.pinned(args.scene) if args.scene else nullcontext() as data:
+        generation = data["generation"] if data else None
+        import oxauthor, oxreview
+        if args.command == "check":
+            args = oxauthor.check(args, parser())
+        action = {"street": oxstreet.run, "inventory": oxreview.inventory, "library": oxreview.library, "review": oxreview.review, "packet": oxauthor.packet, "recipe": oxauthor.recipe}.get(args.command, run)
+        result = oxbrief.summary(args, action(args), generation)
+        if data and isinstance(result, dict):
+            result.update(scene=args.scene, sceneGeneration=generation)
+        return result
 
 
 if __name__ == "__main__":
     try:
-        result = run(parser().parse_args())
+        result = execute(parser().parse_args())
         print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, ImportError) as exc:
         sys.exit(f"oxford: {exc}")

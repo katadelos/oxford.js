@@ -224,6 +224,7 @@ def audit(args, data, box, rows, previous, old, paths, streets, model):
     walls = sorted((r for m in models for r in exposed(m, context, require_shell=True)), key=lambda r: -r["length_m"])
     limit = args.limit
     ranked = sorted(rows, key=lambda r: (r.get("walker") in ("Centre", "Shoulder"), r.get("score", 50)), reverse=True)
+    args._all_findings = ranked
     repeats = repeated(models)
     result = dict(reference=str(args.scan) if scan else "bundled OS (mixed revisions)", score=metrics,
                   missing=patches(missing[inner], origin, limit), excess=patches(excess[inner], origin, limit),
@@ -242,6 +243,7 @@ def audit(args, data, box, rows, previous, old, paths, streets, model):
         checks = paths[len(args.path):]
         hits = [dict(street=i, owner=compact(data["roadOwners"][i]), **p)
                 for (i, _), p in zip(streets, checks, strict=True) if p["contacts"]]
+        args._street_hits = hits
         result["streets"] = dict(segments=len(checks), with_contacts=len(hits), check=hits[:limit])
     if previous:
         result.update(baseline=args.compare, before=masks(previous, box, 3, scan=scan)[0], before_issues=counts(old))

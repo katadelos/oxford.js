@@ -14,6 +14,8 @@ from oxsession import CACHE, TOOLS, Session, lock
 
 COMPONENT_VIEWS = "front,oblique,below,night,path,section,profile,vertical,rear,plan,soffit,soffit-raking,neutral,raking,silhouette,distant,construction,reflected,radial"
 VIEWS = "elevation,street,left,right,entrance,roof,night,context,distant"
+SHEET_VIEWS = VIEWS + ",front,detail,oblique,below,section,vertical,transverse"
+PLANES = {"y": "section", "x": "vertical", "z": "transverse"}
 
 
 def session_option(p):
@@ -45,6 +47,10 @@ def add_parsers(commands):
         else:
             p.add_argument("building", nargs="?" if name == "develop" else None, help="e.g. high-street/22")
             p.add_argument("--context", action="store_true", help="include registered neighbours and join checks")
+        if name == "sheet":
+            p.add_argument("--cut-y", type=float, help="horizontal section height above elevation datum (m)")
+            p.add_argument("--cut-x", type=float, help="vertical section offset from part or elevation centre (m)")
+            p.add_argument("--cut-z", type=float, help="transverse section from elevation plane, positive outwards (m)")
         session_option(p)
         p.add_argument("--touch", action="store_true", help="use mobile geometry")
         p.add_argument("--elevation", help="elevation ID (front, or first by default)")
@@ -59,16 +65,18 @@ def add_parsers(commands):
         else:
             p.add_argument("--size", type=int, nargs=2, default=(400, 392) if name == "component" else (480, 390), metavar=("W", "H"))
             p.add_argument("--views", help="comma-separated views. " + (
-                COMPONENT_VIEWS if name == "component" else VIEWS + ",front,detail,oblique,below"))
+                COMPONENT_VIEWS if name == "component" else SHEET_VIEWS))
             p.add_argument("--part", help="named part or opening for detail views")
             p.add_argument("--reference", help="photo, building:selection or batch.json#view to include beside the model")
             p.add_argument("--compare", choices=["previous"], help="reuse the last sheet's cameras")
+            p.add_argument("--physical", action="store_true", help="inspect support, attachment and clearances")
+            p.add_argument("--detail-loss", action="store_true", help="compare desktop and touch geometry")
             p.add_argument("--full", action="store_true", help="include full attribution and camera data")
             p.add_argument("-o", "--output", type=Path, help="also export the completed inspection PNG")
 
 
 def catalog():
-    return json.loads((TOOLS / "oxcomponents.json").read_bytes())
+    return json.loads((Session().root / "tools/oxcomponents.json").read_bytes())
 
 
 def cases(args):
@@ -120,10 +128,10 @@ def atomic(path, data):
     Path(temp.name).replace(path)
 
 
-def elevation_image(building, elevation, path, size):
+def elevation_image(building, elevation, path, size, plane=None):
     from oxregistry import resolve
     result = Session(session="photos").command("dev", action="sheet", id=building, touch=False, selection=resolve(building),
-                                             elevation=elevation, views=["elevation"], size=size, raw=True)
+                                             elevation=elevation, views=["elevation"], size=size, raw=True, plane=plane)
     tile = result["tiles"][0]
     atomic(path, base64.b64decode(tile["png"]))
     return dict(model=result["model"], span=tile["span"], above=tile["above"])
@@ -253,6 +261,59 @@ def inventory(args):
     return out
 
 
+def compare_profiles(session, request, result):
+    from oxdetail import compare_detail
+    other = session.command("dev", **(request | dict(action="streetInventory" if request.get("street") else "cost", touch=not request["touch"], physical=False)))
+    if (other["pid"], other["generation"]) != (result["pid"], result["generation"]):
+        raise ValueError("Workshop changed between device profiles. Repeat the command.")
+    touch, desktop = (result, other) if request["touch"] else (other, result)
+    result["detailLoss"] = compare_detail(desktop.pop("inventory"), touch.pop("inventory"))
+
+
+def preflight(args):
+    """Reject invalid combinations before waiting for a scene, session or browser."""
+    op = args.command
+    if op in ("sheet", "component"):
+        if op == "component" and args.live and (args.physical or args.detail_loss):
+            raise ValueError("Use --physical and --detail-loss on a sheet")
+        if op == "sheet":
+            from math import isfinite
+            cuts = {view: getattr(args, "cut_" + axis) for axis, view in PLANES.items()}
+            chosen = [view for view, value in cuts.items() if value is not None]
+            if not all(isfinite(cuts[view]) for view in chosen):
+                raise ValueError("Section positions must be finite")
+            if chosen and not args.views:
+                args.views = ",".join(chosen)
+            if chosen and set(chosen) - set(args.views.split(",")):
+                raise ValueError("Include the corresponding views " + ",".join(chosen))
+        names = (args.views or "").split(",") if args.views else []
+        choices = COMPONENT_VIEWS if op == "component" else SHEET_VIEWS
+        if len(set(names)) != len(names) or set(names) - set(choices.split(",")):
+            raise ValueError("Choose distinct views from " + choices)
+        if op == "sheet" and set(names) & {"front", "detail", "oblique", "below"} and not args.part:
+            raise ValueError("Use --views elevation,left,right for a building. Detail views require --part ID.")
+        if min(args.size) < 96 or max(args.size) > 2048 or (args.output and args.output.suffix.lower() != ".png"):
+            raise ValueError("Use a PNG path and dimensions between 96 and 2048")
+        if op == "component":
+            from math import isfinite
+            if not all(isfinite(x) for x in (args.cut_x, args.cut_y) if x is not None):
+                raise ValueError("Section positions must be finite")
+            if args.live and (args.cut_x is not None or args.cut_y is not None or args.assembled_cost):
+                raise ValueError("Use section positions and assembled costs on a component sheet")
+            if args.component and (args.part or args.elevation):
+                raise ValueError("Select a variant or use --building ID --part ID")
+            if args.building and not args.part:
+                raise ValueError("Supply --part ID with --building")
+            if args.live and (args.views or args.output or args.compare or args.reference or args.variants):
+                raise ValueError("Choose a single live component and select views in the editor")
+            if args.registered and (args.variants or args.reference or names and not {"front","path"}.intersection(names)):
+                raise ValueError("Use one registered component with front or path")
+    if op == "render" and args.match and (args.save_camera or args.views or args.elevation or args.part
+            or args.overlay or args.compare == "earth" or args.court or any(
+                v is not None for v in (args.above, args.heading, args.span, args.pitch))):
+        raise ValueError("--match uses saved photo cameras. Omit other framing and camera options.")
+
+
 def run(args, *, scan=None):
     from oxdossier import files
     from oxregistry import resolve
@@ -270,12 +331,14 @@ def run(args, *, scan=None):
         raise ValueError("Supply an authored building ID, e.g. high-street/22")
     action = "develop" if getattr(args, "live", False) else "sheet" if component else args.command
     params = dict(action=action, id=building, touch=args.touch, elevation=getattr(args, "elevation", None))
+    if action == "sheet":
+        params.update(physical=getattr(args, "physical", False), detailLoss=getattr(args, "detail_loss", False))
     if component and args.assembled_cost:
         if building.startswith("workshop/"):
             raise ValueError("Select a site component for --assembled-cost. Construction specimens have no city host.")
-        assembled = resolve(building)
+        assembled = resolve(building, session=session.cache.name, touch=args.touch)
     if not component:
-        params["selection"] = resolve(building, context=args.context)
+        params["selection"] = resolve(building, context=args.context, session=session.cache.name, touch=args.touch)
     if action == "develop":
         if not component and (args.survey or args.photo or args.registered or args.earth or args.lidar or args.foreground is not None):
             from oxsurveyPack import pack
@@ -298,7 +361,7 @@ def run(args, *, scan=None):
             raise ValueError("Use cost --building ID [--compare previous] [--limit N], or cost PLACE --compare REV")
         params.update(limit=args.limit)
     else:
-        choices = COMPONENT_VIEWS if component else VIEWS + ",front,detail,oblique,below"
+        choices = COMPONENT_VIEWS if component else SHEET_VIEWS
         defaults = "elevation,left"
         if component:
             defaults = "front" if args.variants else "front,path,oblique,section"
@@ -315,6 +378,8 @@ def run(args, *, scan=None):
         if args.size[0] * args.size[1] * len(targets) * (len(views) + bool(photo)) * (2 if args.compare else 1) > 32000000:
             raise ValueError("Choose views and sizes up to 32 megapixels per comparison")
         params.update(size=args.size, views=views, part=args.part)
+        if not component:
+            params.update({"cut" + a.upper(): getattr(args, "cut_" + a, None) for a in PLANES})
         if len(targets) > 1:
             params["family"] = targets
     if component:
@@ -347,6 +412,8 @@ def run(args, *, scan=None):
             result = session.command("dev", **request)
             if results and (result["pid"], result["generation"]) != (results[0]["pid"], results[0]["generation"]):
                 raise ValueError("Workshop changed between variants. Repeat the command.")
+            if request.get("detailLoss"):
+                compare_profiles(session, request, result)
             model = result.pop("model")
             result.update(session=session.cache.name, building=building, owner=model.get("owner"), **files(building))
             if model.get("declaration"):
@@ -361,6 +428,8 @@ def run(args, *, scan=None):
                     result["owner"] = dict(source="src/" + entry["module"] + ".js", function=entry["recipe"])
             else:
                 from oxdossier import selected, check_schedule
+                from oxinventory import check_inventory
+                result["issues"].extend(check_inventory(model))
                 schedule = selected(building)["schedule"]
                 if schedule:
                     result["schedule"] = check_schedule(model, schedule)
@@ -384,7 +453,9 @@ def run(args, *, scan=None):
             result["cost"]["components"] = result["cost"]["components"][:args.limit]
             reply = result
         else:
-            title = targets[0].get("component") or building + "  /  " + result["elevation"]
+            title = targets[0].get("component") or building
+            if not component and result["elevation"] != building:
+                title += "  /  " + result["elevation"]
             board, changed = sheet(args, results, previous, root, title + ("  ·  touch" if args.touch else ""))
             board_changed = previous.get("board", {}).get("signature") != board["signature"]
             previous["board"] = board
@@ -396,14 +467,6 @@ def run(args, *, scan=None):
             item["cost"] = row["cost"]
             item.setdefault("tiles", {}).update({v["name"]: v for v in row.get("views", [])})
         atomic(history, json.dumps(previous, allow_nan=False).encode())
-        if action == "sheet" and not args.full:
-            for row in results:
-                for view in row["views"]:
-                    view.pop("camera", None)
-                if row["owner"]:
-                    row["owner"].pop("frames", None)
-                row["cost"] = {k: v for k, v in row["cost"].items() if k not in
-                               ("components", "largest", "opportunities", "details", "scope")}
     reply["totalMs"] = round((perf_counter() - start) * 1000)
     return reply
 
@@ -450,10 +513,10 @@ def open_work(args):
             for f in model.get("elevations", [])]
     output = dict(building=building, session=session, units=units, surveyNs=data.get("version"),
                   source=model.get("source"), period=model.get("period"), inferred=model.get("inferred"),
-                  owner=model.get("declaration") or model.get("owner"), bounds=data.get("bounds"),
+                  owner=model.get("declaration") or model.get("owner") or data.get("owner"), bounds=data.get("bounds"),
                   neighbours=data.get("neighbours", []), elevations=rows,
                   components=[item for item in catalog() if item["building"] == building],
-                  claims={k: t for k, t in tasks.items() if data and overlaps(t["bounds"], data["bounds"], args.gap)},
+                  claims={k: t for k, t in tasks.items() if data.get("bounds") and overlaps(t["bounds"], data["bounds"], args.gap)},
                   references={name: {k: item[k] for k in ("role", "source", "date", "file") if k in item}
                               for name, item in evidence["selection"].items()},
                   referenceSheet=evidence["sheet"], schedule=evidence["schedule"],

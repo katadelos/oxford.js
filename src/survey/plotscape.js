@@ -35,8 +35,8 @@ import {plots} from '../data/plots.js'
 
 // Build the occupancy mask in sheet metres before committing any secondary
 // ranges. A hand-modelled footprint or a surveyed carriageway always wins.
+const cols=2350,rows=2270
 function* centralPlots(s){
-  const cols=2350,rows=2270
   const canvas=document.createElement('canvas')
   canvas.width=cols;canvas.height=rows
   const g=canvas.getContext('2d',{willReadFrequently:true})
@@ -98,13 +98,22 @@ function* centralPlots(s){
     }
   }
   canvas.width=canvas.height=0
+  return yield* buildPlots(s,mask)
+}
+
+// A local workshop has only part of the exclusion mask. Use the centres
+// accepted by a full survey and reconstruct both solids and walking cells.
+export function* buildPlots(s,mask,accepted){
   // Road and frontage exclusions are only used during construction.
   // Keep one bit per accepted half-metre cell for the walking test.
+  let n=0
   const cells=new Uint8Array(Math.ceil(cols*rows/8))
   const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)
   const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
   for(const [a,b,bearing,w,d,ridge] of plots){
-    if(++n%32===0)yield
+    if(accepted){
+      if(!accepted.has(a+','+b))continue
+    }else if(++n%32===0)yield
     const rad=bearing*Math.PI/180,c=Math.cos(rad),t=Math.sin(rad)
     const minX=w*Math.abs(c)/2+d*Math.abs(t)/2,minZ=w*Math.abs(t)/2+d*Math.abs(c)/2
     if(a-minX< -425||a+minX>750||b-minZ< -640||b+minZ>495)continue
@@ -112,13 +121,16 @@ function* centralPlots(s){
     let blocked=false
     for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
       const key=index(a+c*i-t*j,b+t*i+c*j)
-      if((mask[key>>3]|cells[key>>3])&(1<<(key&7))){blocked=true;break}
+      if(((mask?.[key>>3]??0)|cells[key>>3])&(1<<(key&7))){blocked=true;break}
       occupied.push(key)
     }
     if(blocked)continue
     for(const key of occupied)cells[key>>3]|=1<<(key&7)
     const point=(i,j)=>world(a+c*i-t*j,b+t*i+c*j)
-    outlines.push([point(-w/2,-d/2),point(w/2,-d/2),point(w/2,d/2),point(-w/2,d/2)])
+    if(accepted){
+      s.footprint(...point(0,0),w,d,-rad-angle)
+      accepted.delete(a+','+b)
+    }else outlines.push([point(-w/2,-d/2),point(w/2,-d/2),point(w/2,d/2),point(-w/2,d/2)])
     const seed=Math.round(Math.abs(a*13+b*23)),col=palette[seed%palette.length]
     const building=s.level(a,b)
     const rise=Math.min(d*.28,ridge*.29),h=ridge-rise

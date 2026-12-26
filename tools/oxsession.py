@@ -59,9 +59,9 @@ def scene_inputs(root):
 def inputs(root):
     yield from scene_inputs(root)
     # Workshop-only changes do not invalidate a full-city survey.
-    for path in TOOLS.glob("*.js"):
-        if path.stem not in {"oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids", "oxbuildingcost", "oxcomponents", "oxprofiles",
-                             "oxparameters", "oxsurveyBoard", "oxsurveyMath"}:
+    for path in (root / "tools").glob("*.js"):
+        if path.stem not in {"oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids", "oxbuildingcost", "oxcomponents", "oxprofiles", "oxsection",
+                             "oxparameters", "oxphysical", "oxmembers", "oxstreet", "oxsurveyBoard", "oxsurveyMath"}:
             yield path
     for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs"):
         yield TOOLS / name
@@ -106,8 +106,14 @@ class Session:
                 raise ValueError("Use up to 24 letters, digits, underscores or hyphens for --session")
             self.cache = CACHE / "edit" / session
         self.root = self.cache / "scene" if commit else ROOT
+        if not commit and (pinned := os.environ.get("OXFORD_PINNED")):
+            self.root = Path(pinned) / "root"
+            self.cache = Path(pinned) / self.cache.relative_to(CACHE)
         self.lock = self.cache / "lock"
         self.address = self.cache / "scene.sock"
+        if len(os.fsencode(self.address)) >= 103:
+            from hashlib import blake2s
+            self.address = CACHE / (blake2s(os.fsencode(self.cache), digest_size=10).hexdigest() + ".sock")
         self.log = self.cache / "server.log"
         self.snapshot = self.cache / "survey.json"
         self.state = self.cache / "inputs.json"

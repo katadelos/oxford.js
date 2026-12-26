@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {OrbitControls} from '/lib/OrbitControls.js'
 import {disposeInstanceShape} from '/src/core/scene.js'
-import {world} from '/src/survey/southRoads.js'
+import {world,angle} from '/src/survey/southRoads.js'
 import {heightAt} from '/src/landscape/terrain.js'
 import {environment} from '/src/lighting/environment.js'
 import {contactShade} from '/src/lighting/contact.js'
@@ -13,12 +13,15 @@ import {lightPlan,attachFixtures} from '/src/lighting/night.js'
 
 const $=id=>document.getElementById(id)
 export const presets=['elevation','street','left','right','entrance','roof','night','context','distant']
-async function ground([a,b]){
+async function ground([a,b],plan){
   const {plotscape}=await import('/src/survey/plotscape.js')
   const root=new T.Group(),[x,z]=world(a,b)
-  root.userData.near=(u,v,U,V)=>Math.max(u,U)>a-110&&Math.min(u,U)<a+110&&Math.max(v,V)>b-110&&Math.min(v,V)<b+110
-  root.userData.pavement=plotscape(root).pavement
-  const geometry=new T.PlaneGeometry(320,320,240,240).rotateX(-Math.PI/2).translate(x,0,z)
+  const [w,n,e,s]=plan?.bounds??[a-80,b-80,a+80,b+80]
+  root.userData.near=(u,v,U,V)=>Math.max(u,U)>w-30&&Math.min(u,U)<e+30&&Math.max(v,V)>n-30&&Math.min(v,V)<s+30
+  if(plan)(await import('./oxstreet.js')).pave(root,plotscape,plan)
+  else root.userData.pavement=plotscape(root).pavement
+  const span=Math.max(320,Math.ceil(Math.hypot(e-w,s-n)+100)),steps=Math.ceil(.75*span)
+  const geometry=new T.PlaneGeometry(span,span,steps,steps).rotateX(-Math.PI/2).translate(x,0,z)
   const positions=geometry.attributes.position
   for(let i=0;i<positions.count;i++)positions.setY(i,heightAt(positions.getX(i),positions.getZ(i)))
   geometry.computeVertexNormals()
@@ -52,7 +55,7 @@ function clearFraction(units,model,x,z,dx,dz){
   }
   return fraction
 }
-function frame(model,face,name,aspect,part,pavement,units,saved,cutY){
+function frame(model,face,name,aspect,part,pavement,units,saved,cutY,plane){
   const {origin:[a,b],datum,width,yaw}=face,c=Math.cos(yaw),s=Math.sin(yaw)
   function point(x,y,z){
     const [X,Z]=world(a+c*x+s*z,b-s*x+c*z)
@@ -99,6 +102,7 @@ function frame(model,face,name,aspect,part,pavement,units,saved,cutY){
   let x=0,offset=0,distance=11,eye=1.68,near=.07
   const top=name==='roof',flat=name==='elevation'||name==='distant'
   if(flat){
+    if(plane){x=plane.offset??0;above=plane.above;span=plane.span}
     eye=above
     distance=7
   }else if(top){
@@ -246,14 +250,21 @@ export function viewer(){
       }
     })
   }
-  async function replace(units,model,detail){
-    subject=detail
-    const [a,b]=model.origin
-    if(!detail&&(!focus||Math.hypot(a-focus[0],b-focus[1])>34)){
+  let groundKey
+  async function prepare(origin,plan){
+    const [a,b]=origin
+    if(!focus||plan?.key!==groundKey||Math.hypot(a-focus[0],b-focus[1])>34){
+      const next=await ground(origin,plan)
       if(street){scene.remove(street);retire(street)}
-      street=await ground(model.origin)
-      focus=model.origin
+      street=next
+      focus=origin
+      groundKey=plan?.key
     }
+    return street
+  }
+  async function replace(units,model,detail,plan){
+    subject=detail
+    if(!detail)await prepare(model.origin,plan)
     for(const u of sources??[])if(units.some(v=>v.key===u.key&&v.root!==u.root))retire(u.root)
     sources=units
     const next=units.map(u=>u.root)
@@ -449,12 +460,37 @@ export function viewer(){
     })
     draw(active)
   }
+  async function streetViews(req,plan){
+    const tiles=[],rad=Math.PI/180
+    for(const [i,pose] of req.poses.entries()){
+      const {at,heading,pitch,above,fov=68}=pose
+      const [x,z]=world(...at),w=req.size[0],h=pose.frameHeight??req.size[1]
+      const camera=new T.PerspectiveCamera(fov,w/h,.07,28000)
+      camera.position.set(x,(pose.datum??(heightAt(x,z)+street.userData.pavement(x,z,0)))+above,z)
+      camera.rotation.set(pitch*rad,-(heading*rad+angle),0,'YXZ')
+      camera.updateMatrixWorld()
+      const target=camera.getWorldDirection(new T.Vector3()).multiplyScalar(9).add(camera.position)
+      const name=pose.time==='Night'?'night':'street'
+      time.value=pose.time
+      weather.value=pose.weather
+      time.onchange()
+      const view={camera,target,name}
+      const key=cameraKey(sources,view,{...req,style:[req.style,plan.key,pose.time,pose.weather]},name,air.uniforms.sunDir.value)
+      const tile={name:'camera-'+(i+1),key,camera:pose}
+      tiles.push(tile)
+      if(await (await fetch('/cached?key='+key)).json())continue
+      renderer.setSize(w,h,false)
+      draw(view)
+      tile.png=canvas.toDataURL().split(',')[1]
+    }
+    return tiles
+  }
   async function sheet(model,face,req){
     const [w,h]=req.size
     renderer.setSize(w,h,false)
     const result=[]
     for(const name of req.views){
-      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,street?.userData.pavement,sources,req.cameras?.[name],req.cutY)
+      const view=frame(model,face,name,w/h,req.detail?{...req.detail,span:req.commonSpan}:req.part,street?.userData.pavement,sources,req.cameras?.[name],req.cutY,req.plane)
       time.value=name==='night'?'Night':'Midday'
       time.onchange()
       const key=cameraKey(sources,view,req,name,air.uniforms.sunDir.value)
@@ -529,5 +565,5 @@ export function viewer(){
     }
     return copy
   }
-  return {replace,show,sheet,survey,redraw:()=>draw(active)}
+  return {prepare,replace,show,sheet,streetViews,survey,redraw:()=>draw(active)}
 }

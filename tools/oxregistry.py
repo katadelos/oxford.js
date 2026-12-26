@@ -9,6 +9,8 @@ import sqlite3
 
 from oxquery import extent
 from oxsession import Session, lock
+from oxauthor import current_survey
+from oxregister import Registry
 
 # An entry names a module, its public builder and optionally the plot ID list
 # accepted by that builder (or "ground" for unrotated sites). These compact
@@ -265,10 +267,6 @@ GROUPS = [
 ]
 
 
-def group(building):
-    return next((units for pattern, units in GROUPS if re.match(pattern, building)), None)
-
-
 @contextmanager
 def snapshot_index():
     """Share one local index across work open, stock cuts, coverage and cost.
@@ -278,7 +276,7 @@ def snapshot_index():
     Keep large model records separate from the frequently scanned envelopes.
     """
     snapshot = Session().snapshot
-    if not snapshot.is_file():
+    if not current_survey():
         yield None, None
         return
     cache = snapshot.with_name("workshop.sqlite")
@@ -315,14 +313,19 @@ def surveyed(building):
         raise ValueError("Choose an authored building ID")
     with snapshot_index() as (db, version):
         model = model_for(db, building) if db is not None else None
-        if not model:
-            return {}
-        bounds = extent(model["outline"])
-        # Same 3 m margin as overlaps(..., gap=3). Retain survey order.
-        sql = ("SELECT id FROM plots WHERE east>=?-3 AND south>=?-3 "
-               "AND west<=?+3 AND north<=?+3 AND id<>? ORDER BY rowid")
-        neighbours = [k for k, in db.execute(sql, (*bounds, building))]
-        return dict(version=version, model=model, neighbours=neighbours, bounds=bounds)
+        if model:
+            bounds = extent(model["outline"])
+            sql = ("SELECT id FROM plots WHERE east>=?-3 AND south>=?-3 "
+                   "AND west<=?+3 AND north<=?+3 AND id<>? ORDER BY rowid")
+            neighbours = [k for k, in db.execute(sql, (*bounds, building))]
+            return dict(version=version, model=model, neighbours=neighbours, bounds=bounds)
+
+    # No current survey. Measure the production unit and its touching
+    # neighbours locally, never take opening dimensions from a stale city.
+    registry = Registry()
+    model = registry.locate(building)
+    neighbours = registry.neighbours(building, extent(model["outline"], 3))
+    return dict(version=None, model=model, neighbours=neighbours, bounds=extent(model["outline"]))
 
 
 def surroundings():
@@ -332,44 +335,72 @@ def surroundings():
         return {key: json.loads(outline) for key, outline in db.execute("SELECT id,outline FROM plots")}
 
 
-def resolve(building, context=False):
-    if building in PLOTS:
-        unit = PLOTS[building]
-        units = [unit]
-        if context:
-            units.extend(UNITS[key] for key in NEAR[unit[1]])
-    else:
-        units = group(building)
-        if not units:
-            raise ValueError(f"No workshop builder for {building}. Use render --building for a surveyed building.")
-        with snapshot_index() as (db, _):
-            if db is None:
-                return dict(units=units, context=context)
-            model = model_for(db, building)
-            if not model:
-                raise ValueError(f"No workshop building {building} in the last survey. Check the ID or refresh the survey.")
-        if not context:
-            owner = model.get("owner") or {}
-            for frame in owner.get("frames", []):
-                module, fn = frame["source"][4:-3], frame["function"]
-                owners = [u for u in units if u[0] == module]
-                exact = [u for u in owners if u[1] == fn]
-                if exact or len(owners) == 1:
-                    units = exact or owners
-                    break
-    return dict(units=units, context=context)
+def resolve(building, context=False, session="registry", touch=True):
+    registry = Registry(session, touch)
+    model = registry.locate(building)
+    owner = registry.owners[building]
+    units = [owner]
+    if not context:
+        return dict(units=units, context=False)
+    from oxneighbours import street_context
+    explicit = [registry.by_name[n] for n in registry.near.get(owner[1], [])]
+    registry.record(explicit)
+    spatial, _, coverage, infill = street_context(registry, extent(model["outline"], 12), current_survey())
+    return dict(units=registry.selection(units + sorted(spatial) + explicit), context=True,
+                spatial=[u[0] for u in spatial], coverage=coverage, infill=infill)
 
 
 def inventory(query=None):
     query = (query or "").lower()
-    ids = {key for key in PLOTS if query in key.lower()}
+    registry = Registry()
     stock = Counter()
+    ids, unsupported = set(), []
     with snapshot_index() as (db, version):
         if db is not None:
             for key, kinds in db.execute("SELECT id,kinds FROM plots"):
                 if query in key.lower():
                     ids.add(key)
                     stock.update(json.loads(kinds))
-    available = sorted(key for key in ids if key in PLOTS or group(key))
+                    if key not in registry.plots and not registry.matching(key):
+                        unsupported.append(key)
+    if version is None:
+        candidates = [u for key, u in registry.plots.items() if query in key.lower()]
+        for name, units in registry.units.items():
+            if query in name.lower() or any(query in key.lower() or key.endswith("/") and query.startswith(key)
+                                            for key in registry.ids[name]):
+                candidates.extend(units)
+        registry.record(candidates)
+        for models in registry.models.values():
+            for model in models:
+                if query in model["id"].lower():
+                    ids.add(model["id"])
+                    stock.update(o["kind"] for f in model["elevations"] for o in f["openings"] if o.get("leaf"))
+    available = sorted(ids.difference(unsupported))
     return dict(buildings=available, count=len(available), survey=version is not None,
-                stockOpenings=dict(stock), unsupported=sorted(ids - set(available)))
+                stockOpenings=dict(stock), unsupported=sorted(unsupported))
+
+
+def workshop_units():
+    return sorted(set(PLOTS.values()) | {unit for _, units in GROUPS for unit in units})
+
+
+def street_units(bounds=None, *, building=None, session="registry", gap=3, touch=True):
+    """Resolve by measured outlines in this scene, including generated IDs."""
+    registry = Registry(session, touch)
+    if building:
+        model = registry.locate(building)
+        bounds = extent(model["outline"])
+    if bounds is None or len(bounds) != 4 or not all(bounds[i] < bounds[i+2] for i in (0, 1)):
+        raise ValueError("Supply ordered street bounds or a building ID")
+    window = [v+(-gap if i < 2 else gap) for i, v in enumerate(bounds)]
+    from oxneighbours import street_context
+    current = current_survey()
+    units, hits, coverage, infill = street_context(registry, window, current)
+    if not units and not infill:
+        raise ValueError("No replayable workshop plots or obstacles in these bounds. Check the city survey.")
+    return dict(units=sorted(units, key=lambda u:u[:2]), context=True, ids=sorted(hits),
+                bounds=bounds, surveyCurrent=current, coverage=coverage, infill=infill)
+
+
+def routing():
+    return dict(units=workshop_units(), plots=PLOTS, neighbours=NEAR, groups=GROUPS)

@@ -1,0 +1,289 @@
+"""Scene-local source graph and measured workshop index."""
+import json
+from pathlib import Path
+import os
+import re
+import subprocess
+import tempfile
+
+from oxquery import extent, overlaps
+from oxsession import CACHE, TOOLS, Session, lock
+
+
+def atomic(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        out.write(json.dumps(data, separators=(",", ":")).encode())
+    Path(out.name).replace(path)
+
+
+def signature(file):
+    st = file.stat()
+    return [st.st_mtime_ns, st.st_size]
+
+
+def graph(root, cache, override=None):
+    """Index each changed module once. A staged deletion shadows its old file."""
+    files = {str(p.relative_to(root)): p for folder in ("src", "lib")
+             for p in (root / folder).rglob("*.js")}
+    for name, replacement in (override or {}).items():
+        if name.startswith(("src/", "lib/")) and name.endswith(".js"):
+            if replacement:
+                files[name] = replacement
+            else:
+                files.pop(name, None)
+    parser = TOOLS / "oxregister.cjs"
+    with lock(cache / "modules.lock"):
+        path = cache / "modules.json"
+        data = json.loads(path.read_bytes()) if path.exists() else {}
+        prior = data.get("modules", {}) if data.get("parser") == signature(parser) else {}
+        stamps = {k: signature(v) for k, v in files.items()}
+        changed = [[k, str(p)] for k, p in files.items() if prior.get(k, {}).get("stamp") != stamps[k]]
+        modules = {k: prior[k] for k in files if k in prior}
+        if changed:
+            if not (CACHE / "recipes/node_modules/acorn").is_dir():
+                raise ValueError("Install Acorn with npm install --prefix .cache/oxford/recipes --no-package-lock --no-save --ignore-scripts acorn@8.15.0")
+            result = subprocess.run(["node", parser], text=True, input=json.dumps(dict(files=changed)), capture_output=True)
+            if result.returncode:
+                raise ValueError(result.stderr[:700])
+            for k, item in json.loads(result.stdout).items():
+                if signature(files[k]) != stamps[k]:
+                    raise ValueError("Source changed while indexing " + k)
+                modules[k] = dict(item, stamp=stamps[k])
+        if not override and (changed or modules.keys() != prior.keys()):
+            atomic(path, dict(parser=signature(parser), modules=modules))
+    return modules
+
+
+def dependencies(modules, roots):
+    pending = list(roots)
+    seen = {}
+    for name in pending:
+        if name in seen:
+            continue
+        item = modules.get(name)
+        if not item:
+            raise ValueError("Missing workshop module " + name)
+        if "error" in item:
+            raise ValueError(name + ": " + item["error"])
+        seen[name] = item["stamp"]
+        for dep, line, imports in item["imports"]:
+            if dep not in modules:
+                raise ValueError(f"{name}:{line} imports missing {dep}. Include both files in scene sync.")
+            if "error" not in modules[dep]:
+                missing = set(imports) - set(modules[dep]["symbols"])
+                if missing:
+                    raise ValueError(f"{name}:{line} needs {', '.join(sorted(missing))} from {dep}. Check the export or sync both files.")
+            pending.append(dep)
+    return seen
+
+
+def source(unit):
+    return "src/" + unit[0] + ".js"
+
+
+def validate(modules, unit):
+    name = source(unit)
+    deps = dependencies(modules, [name])
+    symbols = modules[name]["symbols"]
+    for symbol in unit[1:]:
+        if symbol not in ("ground", "world") and symbol not in symbols:
+            raise ValueError(f"{name} has no workshop export {symbol}. Check the registration and source.")
+    return deps
+
+
+class Registry:
+    def __init__(self, session="registry", touch=True):
+        self.city = Session()
+        self.browser = Session(session=session)
+        self.cache = self.city.cache / "registry"
+        self.touch = touch
+        self.modules = graph(self.city.root, self.cache)
+        from oxregistry import routing
+        pin = os.environ.get("OXFORD_PINNED")
+        data = json.loads((Path(pin) / "inputs.json").read_bytes()) if pin else {}
+        routes = data["routing"] if "routing" in data else routing()
+        self.plots = {key: tuple(unit) for key, unit in routes["plots"].items()}
+        self.near = routes["neighbours"]
+        self.groups = routes["groups"]
+        self.moved = set(data.get("synced", []))
+        areas = self.city.root / "tools/oxregions.json"
+        self.areas = json.loads(areas.read_bytes()) if areas.exists() else {}
+        self.units = {}
+        for row in routes["units"]:
+            unit = tuple(row)
+            if source(unit) in self.modules:
+                self.units.setdefault(source(unit), []).append(unit)
+        children = {dep for name in self.units for dep, _, _ in self.modules[name].get("imports", [])}
+        # Standalone street builders can be introduced with the source alone.
+        # Never call a helper taking application-specific arguments.
+        for name, item in self.modules.items():
+            if not name.startswith("src/districts/") or name in children or not item.get("ids"):
+                continue
+            registered = {unit[1] for unit in self.units.get(name, [])}
+            for fn, (start, end, arg) in item["functions"].items():
+                if fn in registered or fn in item["calls"] or arg not in (None, "s", "ground"):
+                    continue
+                if not any(start <= line <= end for _, line in item["ids"]):
+                    continue
+                unit = (name[4:-3], fn)
+                self.units.setdefault(name, []).append(unit)
+        # An imported plot table or private helper can own the literal
+        # while its caller owns the replayable workshop.
+        self.ids = {}
+        for name in self.units:
+            seen = set()
+            pending = [name]
+            for path in pending:
+                if path in seen or path not in self.modules:
+                    continue
+                seen.add(path)
+                pending.extend(dep for dep, _, _ in self.modules[path].get("imports", [])
+                               if dep not in self.units and dep.startswith(("src/districts/", "src/colleges/", "src/university/")))
+            self.ids[name] = {key for path in seen for key, _ in self.modules[path].get("ids", [])}
+        self.by_name = {u[1]: u for units in self.units.values() for u in units}
+        self.sites = {}
+        self.models = {}
+        self.owners = {}
+        self.contains = {}
+
+    def candidates(self, bounds):
+        result = []
+        for name, units in self.units.items():
+            # A sync can move a complete plot away from its scheduling area.
+            # Include all modified owners as well as the old spatial candidates.
+            area = self.areas.get(name)
+            near = area and overlaps(area, bounds)
+            if not near and self.moved:
+                near = bool(self.moved.intersection(dependencies(self.modules, [name])))
+            if not near:
+                # Only absolute run/site locations are useful for a registered
+                # range. Local joinery and room coordinates can be near (0,0).
+                field = "anchors" if area else "points"
+                near = any(overlaps([x, y, x, y], bounds, 25) for x, y in self.modules[name].get(field, []))
+            if near:
+                result.extend(units)
+        return result
+
+    def matching(self, building):
+        prefix = building.split("/")[0] + "/"
+        matches = [u for k, u in self.plots.items() if k.startswith(prefix)]
+        for name, units in self.units.items():
+            if any(key == building or key.startswith(prefix) for key in self.ids[name]):
+                matches.extend(units)
+        if not matches:
+            matches.extend(tuple(u) for pattern, units in self.groups if re.match(pattern, building) for u in units)
+        return list(dict.fromkeys(matches))
+
+    def locate(self, key):
+        if key in self.plots:
+            self.record([self.plots[key]])
+        if key not in self.owners:
+            self.record(self.matching(key))
+        if key not in self.owners:
+            self.record(tuple(u) for pattern, units in self.groups if re.match(pattern, key) for u in units)
+        if key not in self.owners:
+            raise ValueError(f"No workshop emitted {key}. Check the ID, module export and scene imports.")
+        unit = self.owners[key]
+        return next(m for m in self.models[unit] if m["id"] == key)
+
+    def neighbours(self, key, bounds):
+        unit = self.owners[key]
+        self.record(self.candidates(bounds) + [self.by_name[n] for n in self.near.get(unit[1], [])])
+        return [k for k in self.find(bounds) if k != key]
+
+    def record(self, units):
+        stamps, paths, dirty = {}, {}, []
+        for unit in dict.fromkeys(units):
+            if unit in self.models:
+                continue
+            path = self.cache / (unit[0].replace("/", ".") + "." + unit[1] + ".json")
+            paths[unit] = path
+            deps = validate(self.modules, unit)
+            stamps[unit] = dict(unit=list(unit), deps=deps, touch=self.touch,
+                                renderer=signature(self.city.root / "tools/oxdevelop.js"),
+                                instrument=signature(TOOLS / "oxdevelop.cjs"),
+                                terrain=signature(self.city.root / "src/data/terrain.bin"))
+            if path.exists():
+                data = json.loads(path.read_bytes())
+                if data["inputs"] == stamps[unit] and "sites" in data:
+                    self.sites[unit] = data["sites"]
+                    self.add(unit, data["models"])
+                    continue
+            dirty.append(unit)
+        if not dirty:
+            return
+        if "action==='register'" not in (self.city.root / "tools/oxdevelop.js").read_text():
+            raise ValueError("Sync tools/oxdevelop.js and tools/oxregions.json into this scene to register workshops")
+        result = self.browser.command("dev", action="register", touch=self.touch, id="workshop/registry",
+                                      selection=dict(context=True, units=dirty))
+        if "sites" not in result:
+            raise ValueError("Sync tools/oxdevelop.js into this scene to measure workshop obstacles")
+        for unit, models, sites in zip(dirty, result["registration"], result["sites"], strict=True):
+            self.sites[unit] = sites
+            self.add(unit, models)
+            atomic(paths[unit], dict(inputs=stamps[unit], models=models, sites=sites))
+
+    def add(self, unit, models):
+        self.models[unit] = models
+        def outlines(u):
+            return {m["id"]: m["outline"] for m in self.models[u]}
+        for model in models:
+            key = model["id"]
+            owner = model.get("owner")
+            if owner and owner["function"] == "<module>" and owner["source"] == source(unit):
+                owner["function"] = unit[1]
+            other = self.owners.get(key)
+            if not other:
+                self.owners[key] = unit
+                continue
+            # An assembler can invoke an independently registered range. Only
+            # absorb a complete child with identical survey outlines.
+            for parent, child in ((unit, other), (other, unit)):
+                module = self.modules[source(parent)]
+                direct = source(child) == source(parent) and child[1] in module["children"].get(parent[1], [])
+                if direct or source(child) in {k for k, _, _ in module["imports"]}:
+                    if child in self.contains.get(parent, set()) or outlines(child).items() <= outlines(parent).items():
+                        self.contains.setdefault(parent, set()).add(child)
+                        self.owners[key] = child
+                        break
+            else:
+                raise ValueError(f"Duplicate workshop ID {key} in {other[1]} and {unit[1]}")
+
+    def selection(self, units):
+        units = list(dict.fromkeys(units))
+        covered = {child for u in units for child in self.contains.get(u, ())}
+        return [u for u in units if u not in covered]
+
+    def find(self, bounds):
+        return {m["id"]: unit for unit, models in self.models.items() for m in models
+                if overlaps(extent(m["outline"]), bounds)}
+
+
+def regions():
+    """Coarse scheduling envelopes. Retain unchecked regions on a partial pass."""
+    import math
+    from oxregistry import PLOTS, workshop_units
+    city = Session()
+    dest = TOOLS / 'oxregions.json'
+    areas = json.loads(dest.read_text()) if dest.exists() else {}
+    points = {}
+    sources = {source(unit) for unit in workshop_units()}
+    for m in json.loads(city.snapshot.read_bytes())["architecture"] if city.snapshot.exists() else []:
+        name = source(PLOTS[m["id"]]) if m["id"] in PLOTS else next(
+            (frame["source"] for frame in (m.get("owner") or {}).get("frames", []) if frame["source"] in sources), None)
+        if name:
+            points.setdefault(name, []).extend(m["outline"])
+    for path in (city.cache / "registry").glob("*.json"):
+        if path.stem == "modules":
+            continue
+        item = json.loads(path.read_bytes())
+        if all((city.root / k).exists() and signature(city.root / k) == v for k, v in item["inputs"]["deps"].items()):
+            for m in item["models"]:
+                points.setdefault(source(item["inputs"]["unit"]), []).extend(m["outline"])
+    for name, outline in points.items():
+        areas[name] = [50 * (math.floor if i < 2 else math.ceil)(x/50) for i, x in enumerate(extent(outline, 10))]
+    dest.write_text('{\n' + ',\n'.join(f'  "{k}": {v}' for k, v in sorted(areas.items())) + '\n}\n')
+
+
+if __name__ == "__main__":
+    regions()
