@@ -1,3 +1,4 @@
+import {lambInn} from './lambInn.js'
 import {stoneWindow} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry,material} from '../../architecture/materials.js'
@@ -143,41 +144,10 @@ function middleton(){
   }
 }
 
-// POX0410075 and NHLE 5/527: three axes above two windows and the
-// coachway. POX0144747 (c.1900) looks west under this flat soffit.
-// The passage lies on the Museum Road walking line; the tap door
-// opens off its north cheek. No 13 remains an independent shop.
-function lamb(){
-  const from=[207.97,-285.8],to=[208.87,-276.45],d=10,h=9.58
-  const s=run(...from,...to),w=s.w,left=-w/2,right=w/2
-  const b=building(s,{...plot('12',from,to,d,h,2.42,lime,'POX0144747; POX0410075; NHLE 5/527.'),width:w})
-  const soffit=3.44,jamb=right-3.61,end=right-.26,body=jamb-left
-  s.box(0,(h+soffit)/2,-d/2,w,h-soffit,d-.32,lime)
-  s.box(left+(body-.16)/2,soffit/2-.46,-d/2,body-.16,soffit+.92,d-.32,lime)
-  s.block(left+body/2,-d/2,body,d)
-  s.box(right-.13,soffit/2-.46,-d/2,.26,soffit+.92,d,lime)
-  s.block(right-.13,-d/2,.26,d)
-  const cheek=b.elevation('lane',face(s,jamb,-d/2,pi/2),{width:d,base:-.92,top:soffit,skin:true})
-  entry(cheek,-1.87,green,1.21,2.08)
-  window(cheek,'bar',1.22,1.74,1.41,1.53)
-  b.part('coachway',{kind:'passage',x:(jamb+end)/2,y:soffit/2,width:end-jamb,height:soffit})
-  for(const [name,p,k] of [['front',s,1],['rear',face(s,0,-d,pi),-1]]){
-    const f=b.elevation(name,p,{base:soffit,skin:true})
-    const g=b.elevation(name+'-bar',face(p,k*(left+body/2),0),{base:-.92,top:soffit,width:body,skin:true})
-    row(g,'tap',[-1.47,1.47],1.94,1.48,1.99)
-    row(f,'first',[-2.92,0,2.92],5.05,1.21,1.87)
-    row(f,'upper',[-2.92,0,2.92],8.06,1.18,1.64)
-    cornice(f,h)
-    for(const x of [-2.92,0,2.92])f.box(x,6.14,.077,1.56,.123,.32,trim)
-  }
-  pitch(s,0,h,-d/2,w,d,2.42,lead,lime)
-  stack(s,-3.68,h+2.29,-5,3,red)
-  s.box(0,3.66,.069,w,.404,.216,green)
-  s.sign('LAMB & FLAG',0,3.66,.184,4.35,.381,green,gold)
-  s.box(1.42,5.8,.83,.085,.092,1.89,{ornament:iron})
-  s.beam(1.42,5.15,.026,1.42,5.8,1.09,.066,iron)
-  for(const z of [.93,1.56])s.box(1.42,5.57,z,.036,.42,.036,{ornament:iron})
-  for(const k of sides)s.sign('LAMB & FLAG',1.42+k*.048,4.99,1.25,1.12,.83,green,gold,k*pi/2)
+function lamb(s){
+  const from=[207.97,-285.8]
+  lambInn(s,from,[208.87,-276.45])
+  // No 13 remains an independent shop.
   const f=range('13',[207.18,-289.47],from,10.4,11.64,2.41,lime,'Oxford History, No 13, 1867 sale.')
   f.shop({id:'shop',width:f.w-.09,tint:oak,entry:-1})
   for(const [i,y] of [5.12,7.94,10.39].entries()){
@@ -396,7 +366,7 @@ function northEnd(){
 export function gilesEast(s){
   dolphin()
   middleton()
-  lamb()
+  lamb(s)
   campion()
   judges()
   lodgingHouses()
@@ -408,7 +378,7 @@ export function gilesEast(s){
   }
   // Back wings and stables. Keep the passage south of the inn open.
   for(const [x,z,X,Z,d,h] of [
-    [221,-281.9,239,-287.4,4.8,4.12],[216,-294,235,-300,4.6,5.67],
+    [216,-294,235,-300,4.6,5.67],
     [217,-314,230,-318,4.7,5.38],[211,-341,221,-344,4.81,5.6],
     [196,-413,201,-388,4,4.52],[198.94,-444.31,215,-449,3.8,4.71],
     [189,-456,205,-461,3.23,3.95],[189,-470,209,-476,4.57,4.81],
@@ -422,7 +392,7 @@ export function gilesEast(s){
     for(const k of [-1,0,1])f.box(-w*.27,1.28+k,.153,2.16,.11,.07,'#413428')
     for(let i=0;i<w*.4;i+=3.16)stoneWindow(f,i,1.97,1.26,1.46,3,trim,glass)
   }
-  for(const ab of [[190,-478.77,207,-485.76],[207,-485.76,218,-450],[218,-450,226,-437],[191,-439,226,-449],[191,-424,231,-437],[191,-418,239,-429],[202,-373,262,-400],[201,-363,270,-390],[211,-341,285,-370],[230,-318,270,-335],[221,-282,242,-290],[221,-276,239,-277.8],[213.05,-256.45,224,-259.2]]){
+  for(const ab of [[190,-478.77,207,-485.76],[207,-485.76,218,-450],[218,-450,226,-437],[191,-439,226,-449],[191,-424,231,-437],[191,-418,239,-429],[202,-373,262,-400],[201,-363,270,-390],[211,-341,285,-370],[230,-318,270,-335],[213.05,-256.45,224,-259.2]]){
     const [f,w]=edge(...ab)
     masonry(f,0,.78,0,w,2.47,.39,ash)
     f.box(0,2.05,0,w,.15,.53,trim)
