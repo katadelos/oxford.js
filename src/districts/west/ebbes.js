@@ -1,9 +1,11 @@
+import {hippedRange} from '../../architecture/hipped.js'
+import {stoop,eavesDrain,ebbesCourts} from './ebbesCourts.js'
+import {ebbesGasStreet} from './ebbesGasStreet.js'
 import {holyTrinity} from './holyTrinity.js'
 import {churchSouth} from './churchSouth.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {paradiseSquare} from './paradiseSquare.js'
 import {paradise} from './paradise.js'
-import {pairedTerrace} from '../../architecture/terrace.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {placed} from '../../core/placement.js'
 import {masonry,material} from '../../architecture/materials.js'
@@ -76,7 +78,7 @@ export const ebbesRoads=[
   path([-60,938],[-71,916],[-87,882],[-75,876]),
   path([146,827],[171,821],[204,817])
 ]
-const clay='#965742',buff='#b4976c',dark='#6d4839',tile='#825443',lime='#dbcbb0',roof='#54535a'
+const clay='#965742',dark='#6d4839',tile='#825443',lime='#dbcbb0',roof='#54535a'
 function plot(s,x,z,a){return placed(s.level(x,z),x,z,a,0)}
 function line(s,x,z,X,Z){
   const f=plot(s,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))
@@ -99,59 +101,6 @@ const source='OS Oxford 1:500, Hassall et al., Oxoniensia 49 fig.62 and Grandpon
 const joinery=material('paint',lime)
 function light(f,id,x,y,width,height){
   f.opening({id,x,y,width,height,kind:'sash',lights:2,rows:4,trim:joinery})
-}
-// Lanes retain their differing plot widths and rear courts. Roof lines,
-// window divisions, trades and most privies are interpretive. Divide
-// longer ranges on party lines so the sills step with the street.
-function row(s,x,z,X,Z,n,d,h,c,yard=0){
-  const w=Math.hypot(X-x,Z-z),v=w/n
-  const bearing=Math.atan2(z-Z,X-x)
-  const count=Math.ceil(w/26)
-  for(let j=0;j<count;j++){
-    const start=Math.round(n*j/count),end=Math.round(n*(j+1)/count),len=v*(end-start)
-    const k=(start+end)/(n*2),p=plot(s,x+k*(X-x),z+k*(Z-z),bearing)
-    const rise=d*(c===clay?.3:.28)
-    const {building,front,rear:back,plots}=pairedTerrace(p,{
-      id:'st-ebbes/row-'+x+'-'+z+'-'+j,width:len,depth:d,eaves:h,base:-1.36,
-      roof:{rise,cover:c===clay?tile:slate},wall:material('brick',c),houses:end-start,
-      firstHand:start%2?1:-1,doorInset:v*.288,windowFraction:.179,period:1907,source,
-      inferred:'Plot divisions, handed doors, sash sizes, service buildings and roof pitch'})
-    front.box(0,h-.088,0,len+.14,.168,.267,iron)
-    for(const {id,index,x:a,hand:t,door:b,window:u} of plots){
-      const i=start+index,paint=['#35473c','#583c31','#444343','#414a51','#713d34'][(i+n)%5]
-      front.door({id:id+'-door',x:b,width:.94,height:1.96,sill:.101,fanlight:'square',fanHeight:.27,paint})
-      front.box(b,2.405,.043,1.19,.135,.22,c===buff?clay:trim)
-      front.box(b,.04,.28,1.14,.16,.51,stone)
-      light(front,id+'-room',u,1.42,Math.min(1.22,v*.29),1.31)
-      light(front,id+'-chamber',h>7?u:a-t*.23,3.89,1.06,1.29)
-      if(h>7)light(front,id+'-upper',u,6.49,1.04,1.12)
-      if(i%2===1||i===end-1){
-        const q=i%2===1&&i>start?a-v*.43:a+.13
-        p.box(q,h+rise-.09,-d/2,1.12,2.24,.69,clay)
-        p.box(q,h+rise+1,-d/2,1.31,.167,.87,dark)
-        for(const side of sides)p.cyl(q+side*.275,h+rise+1.36,-d/2,.11,.134,.57,'#98543b',7)
-      }
-      light(back,id+'-rear',-a,3.88,.97,1.18)
-      back.door({id:id+'-yard',x:-b,width:.89,height:2,kind:'boarded',paint})
-      if(yard>0){
-        back.box(-a-v/2,.49,yard/2,.135,1.59,yard,clay)
-        back.block(-a-v/2,yard/2,.14,yard)
-        back.box(-a,.58,yard,v,1.86,.17,dark)
-        back.block(-a,yard,v,.17)
-        if(yard>4.2){
-          const l=i%3===0?2.9:1.84,z0=i%3===0?l/2:yard-l/2
-          back.box(-u,1.07,z0,1.91,3.01,l,c)
-          back.box(-u,2.6,z0,2.12,.16,l+.19,slate,0,0,.141)
-          back.block(-u,z0,1.91,l)
-        }
-      }
-    }
-    for(const side of sides)if(side<0?j===0:j===count-1){
-      const end=face(p,side*len/2,-d/2,side*pi/2)
-      const gable=building.elevation(side<0?'left':'right',end,{width:d})
-      light(gable,'landing',0,4.02,.86,1.13)
-    }
-  }
 }
 function churchLight(f,x,y,w,h,n=3){
   const r=w/2
@@ -221,68 +170,8 @@ function churches(s){
 function terraces(s){
   churchSouth()
   paradiseSquare(s)
-  for(const r of [
-    [-30.84,464.33,-52.38,480.68,5,4.44,5.41,brick],
-    [-26.98,474.66,-43.57,487.86,4,5.12,5.19,clay],
-    [-54,499,-43,491,3,5.9,4.84,clay],
-    [175,471,174.19,496,5,6.74,5.47,clay],
-    [96,552,77,546,4,6.22,5.29,buff],[129,560,104,554,5,6.54,5.27,clay],
-    [153,547,178.6,555.7,6,6.8,5.32,brick],[179.4,556,212.2,560.5,7,6.82,5.46,buff],
-    [174,565,151,558,5,6.12,5.17,clay,5.2],[210,570,182,567.2,6,7.55,5.43,brick],
-    [180,578,175.23,598.18,5,6.12,5.21,buff,5],[166,604,173,572,7,7.09,5.32,brick],
-    [149,573,143,595,5,6.91,5.29,clay],[123.2,594,129,578,4,6.22,5.12,buff],
-    [103,562,97,594,7,6.35,5.41,brick,8],[88,585,93,560,5,6.17,5.43,clay,7],
-    [68,586.5,81,585,3,5.43,5.41,buff],[68,557,70,579,4,6.23,5.67,clay],
-    [95,605,123,600,6,6.72,5.17,brick],[208.5,600,210.6,579,4,8.21,5.48,clay],
-    [205,623,207,610,3,7.51,5.36,buff],[183,612,197.5,616,3,6.73,5.29,brick],
-    // Lanes behind Church Street and the former Greyfriars site.
-    [188,521,214,526,5,6.14,5.27,clay],[215.5,518,215,506,3,7.2,5.31,buff],
-    [190,515,190,504,2,5.84,5.23,brick],[149,504,166,509,3,5.26,5.19,clay],
-    [174,525.5,147,517.6,6,5.12,5.28,brick],
-    [212,534,180,527,7,5.17,5.32,clay],[211,546,181,539,6,5.16,5.17,buff],
-    [170,537,154,532,3,5.71,5.28,clay],
-    [52,569,55,545,5,4.35,4.72,buff],
-    [152,594,160,595,2,4.93,5.03,clay],[191,589,191,579,2,4.47,5.13,buff],
-    // Abbey Place, New Street, Norfolk and Wood Street.
-    [-76,584,-31,638,15,7.04,5.12,clay,9.65],[-62,616,-74,602,4,5.61,5.11,buff],
-    [-26,639,-6,636.9,5,6.44,5.24,brick,11],[-5.8,636.9,30,632.6,8,7.37,5.4,clay,9],
-    [30,632.6,66,628,8,7.83,5.3,buff,11.6],[68,627,80,625.5,2,8.34,7.44,brick],
-    [34,640.9,2.6,645,7,7.03,5.4,clay,10],[77,635,35,640.8,9,6.8,5.48,brick,6],
-    [92,623,127,616.2,8,6.92,5.45,clay],[127,616.2,162,610,7,8.09,5.37,buff],
-    [119,626.4,90,631.7,6,6.75,5.31,brick,6.7],[162,619,119,626.4,9,7.44,5.61,clay,6.4],
-    [172,619,174.4,630,3,7.08,5.34,buff],[182,635,201,628.8,4,7.46,5.64,brick],
-    // Union and Friars Street, then Blackfriars Road down to the water.
-    [-23.2,651,-10.2,693,10,5.77,5.34,clay],
-    [-19,698,-25.1,687,3,4.75,5.13,brick],
-    [-68,728,-19,709,11,6.96,5.2,brick,12],[-2,701,44,681.4,10,6.84,5.43,buff,8],
-    [44,681.4,89.5,662.1,10,6.42,5.4,clay],[101,656,138,648,8,6.7,5.29,brick],
-    [138,648,166,641.1,6,6.49,5.11,buff],[166,652,148,655.8,4,6.63,5.31,brick],
-    [123,661.6,100,667,5,7.61,5.51,buff],[96,668.4,51,688,10,7.13,5.2,brick,11.45],
-    [51,688,0,710.6,11,6.51,5.17,clay,13.43],[-15,718,-64,737,11,6.8,5.46,buff,15.14],
-    [-78,808,-37,788,10,7.2,5.29,clay,15.11],[-37,788,8.6,767,10,7,5.48,brick,13.5],
-    [-42,800.6,-84,819.1,9,7.84,5.42,buff,14.4],[12,775.7,-32,795.9,9,7.71,5.28,clay,10.8],
-    [18.4,761.6,60,743.4,9,7.01,5.26,buff,12.7],[60,743.4,91,729.7,7,6.9,5.56,brick,11.4],
-    [99,726,128,712.6,6,7.46,5.46,buff,10.1],[128,712.6,183.7,685.6,12,7.13,5.46,clay],
-    [80,745.6,38.6,764.2,9,7.62,5.61,brick,9],[131,721,80,745.6,11,6.58,5.22,clay],
-    [184,697.2,131,721,12,7.14,5.25,buff,9.2],
-    // Dale Street at the end of the New Street spur. The long narrow
-    // plots stop at the gas company's elevated railway (OS 25-inch).
-    [-45,927,-19,915,6,6.21,5.19,clay,7.1],
-    [-43,916,-53,893,5,5.52,5.16,brick],
-    // Sadler fronts east. The back courts run west towards the
-    // long plot boundaries behind the return onto Dale Street.
-    [10.825,900.547,2.825,881.547,4,6.32,5.34,buff,7.9],
-    [-2,916,-21,925,4,5.97,5.29,brick],
-    [13.63,908.96,6.63,911.96,2,6.32,5.46,clay],
-    // Commercial Road, Gas Street, Sadler and Bridport streets.
-    [182,678,179.8,647,7,7.84,5.38,brick],[189,724,187,706,4,6.7,5.17,clay],
-    [192.34,763.53,191.18,750.24,3,6.6,5.35,buff],[196,807,192,774,7,6.86,5.23,brick,9.6],
-    [102,775,135,755,8,6.79,5.41,brick],[135,755,178,735,10,6.22,5.21,buff],
-    [149,823,195,814.4,10,6.43,5.41,clay],
-    [-68,868,-19,847,11,7.16,5.39,brick,9.38],[-10,843,33,823.1,9,7.4,5.21,buff],
-    [-27,804,-15,836,7,5.84,5.2,clay],[31,813,16,783,7,6.5,5.44,brick],
-    [-19,858,-62,876,9,6.73,5.34,clay,7],[41,829,-6,851,10,6.74,5.42,brick,12.24]
-  ])row(s,...r)
+  ebbesCourts(s)
+  ebbesGasStreet(s)
 }
 function hall(s,x,z,X,Z,d,h,c=brick){
   const p=line(s,x,z,X,Z),n=Math.max(2,Math.round(p.w/4))
@@ -322,12 +211,12 @@ export function ebbes(s){
 }
 
 function works(s){
-  // The Jolly Bargeman occupied the Gas Street corner. See Oxford
-  // Drinker 127 (2025), pp.10–11. The sign lettering is conjectural.
-  const {front:pub,rear,ends}=streetRange({id:'st-ebbes/jolly-bargeman',
+  speedwellCorner()
+  // Kelly’s 1911 p.232, Commercial Road, beer retailer at 15.
+  const {front:pub,rear,ends}=streetRange({id:'st-ebbes/commercial-15',
     from:[191.18,750.24],to:[190.02,740.14],depth:7.63,eaves:6.34,wall:material('brick',brick),
-    roof:{rise:2.59,cover:slate},gableEnds:sides,source:source+', Oxford Drinker 127 pp.10–11',
-    period:1907,inferred:'Sign lettering, public bar, upper windows and roof pitch'})
+    roof:{rise:2.59,cover:slate},gableEnds:sides,source:source+', Kelly’s 1911 p.232 Commercial Road',
+    period:1907,inferred:'Public bar, upper windows and roof pitch'})
   for(const x of [-3.44,0,3.44]){
     light(pub,'chamber-'+x,x,4.96,1.12,1.49)
     light(rear,'rear-'+x,x,4.96,1.04,1.42)
@@ -338,7 +227,8 @@ function works(s){
   }
   pub.door({id:'bar-entry',width:1.32,height:2.23,fanlight:'square',fanHeight:.33,paint:oak})
   rear.door({id:'service',width:1.08,height:2.08,paint:oak,kind:'boarded'})
-  pub.sign('THE   JOLLY   BARGEMAN',0,3.36,.31,9.6,.85,'#52362b',trim)
+  eavesDrain(pub,6.34,-4.84)
+  eavesDrain(rear,6.34,4.84)
   stack(pub,3.9,8.72,-3.8,4)
   // North gasworks. Oxford History, St Ebbe's Gasworks: retorts on
   // this bank, additional holders across the river from the 1880s.
@@ -365,4 +255,42 @@ function works(s){
     const x=70+(i%6)*5.77,z=819-(i%6)*2.35+Math.floor(i/6)*6
     s.cyl(x,.98,z,.48,3.03,2.23,iron,9)
   }
+}
+
+// Oxford Drinker 127 p.12 and Kelly’s 1911 p.256 (25 Speedwell Street).
+// POX0109196 and POX0109223, 1967, show the blank upper corner with
+// a single sash on the wharf. Omit the later brewery boards.
+function speedwellCorner(){
+  const record={period:1907,source:source+', POX0109196, POX0109223; Oxford Drinker 127 p.12; Kelly’s 1911 p.256',
+    inferred:'Earlier colours, hipped roof and bar glazing, exact lot width and rear access'}
+  const {front:f,right,rear}=hippedRange({...record,id:'st-ebbes/jolly-bargeman',
+    from:[206.79,733.724],to:[201.31,734.3],eaves:8.21,depth:8.57,
+    roof:{rise:1.36,cover:slate},wall:material('render','#d9cbae'),cornice:'#51463a'})
+  for(const [p,x] of [[f,-.75],[right,-2.67]]){
+    p.opening({id:'bar',kind:'fan',x,y:1.964,width:1.28,height:1.99,lights:2,rows:2,trim:material('paint',oak)})
+    stoop(p,'entry',p===f?1.9:.74,oak,{fan:.27,kind:'glazed',height:2.17})
+    const mitres=p===f?[0,1]:[1,0]
+    p.moulding({y:-.11,mitres,colour:'#524139',profile:[[0,-.375],[.047,-.375],[.047,.352],[0,.375]]})
+    p.moulding({y:3.26,mitres,colour:'#c5b493',profile:[[0,-.056],[.067,-.056],[.067,.028],[0,.056]]})
+  }
+  for(const y of [4.78,7.16]){
+    light(f,'sash-'+y,-.78,y,1.243,y<5?1.55:1.23)
+    light(rear,'back-'+y,.78,y,1.09,1.28)
+  }
+  light(right,'landing',2.32,4.78,.95,1.41)
+  eavesDrain(f,8.21,-2.63)
+  eavesDrain(right,8.21,1.86)
+  stack(face(f,-2.17,-4.23,pi/2),0,9.32,0,4,material('brick',dark))
+
+  const {front:n,rear:r}=streetRange({...record,id:'st-ebbes/speedwell-26',
+    from:[213.49,733.02],to:[206.79,733.724],eaves:8.21,depth:8.57,wall:material('brick',dark),
+    roof:{rise:1.86,cover:slate}})
+  stoop(n,'entry',-2.41,oak,{round:true,fan:.52,height:2.09})
+  stoop(r,'service',2.33,oak,{kind:'boarded',fan:0})
+  for(const y of [1.61,4.77,7.12]){
+    light(n,'sash-'+y,.63,y,1.34,y>7?1.22:1.54)
+    light(r,'back-'+y,-.63,y,1.12,1.29)
+  }
+  eavesDrain(n,8.21,-3.14)
+  stack(face(n,-2.93,-4.24,pi/2),0,9.87,0,4,material('brick',dark))
 }

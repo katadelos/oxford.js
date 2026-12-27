@@ -1,10 +1,14 @@
+import {friarsLittleGate} from './friarsLittleGate.js'
+import {stoop,eavesDrain} from './ebbesCourts.js'
+import {friarsThames} from './friarsThames.js'
+import {friarsLanes} from './friarsLanes.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {material} from '../../architecture/materials.js'
-import {face,door,pitch,arch,trim,iron,slate,oak,pane,pi,sides,stack} from '../../architecture/range.js'
+import {face,pitch,arch,trim,iron,slate,oak,pane,pi,sides,stack} from '../../architecture/range.js'
 
 // OS Oxford 25-inch, Blackfriars and Folly Bridge. Treadwell's plots
 // around Speedwell bend with the old Overee Lane. Clark's Row remains
@@ -79,17 +83,14 @@ function row(s,name,x,z,X,Z,n,d,h,c,depth=0,style='',trade){
     if(party!==null||i===n-1&&k===1){
       const chimney=party??a-w*.38
       stack(face(street,chimney,-d/2,pi/2),0,h+t-.52,0,party===null?2:4,fabric(clay))
-      street.cyl(a-w*.46,h/2,.16,.052,.052,h,iron,6)
     }
-    if(style==='inn'){
-      if(i===0)street.shop({id:'bar',tint:paints[0],name:'WHARF HOUSE',entry:'both',trade:'pub'})
-    }else if(label!==undefined){
+    if(label!==undefined){
       street.shop({id:id+'-shop',x:a,width:w-.08,tint:paint,name:label,entry:1})
+    }else if(name==='gate-porch'&&i===1){
+      light(street,id+'-parlour',b,1.581,1.49,1.467)
     }else{
       const round=style==='band'||style==='old'
-      street.door({id:id+'-door',x:u,width:1.015,height:2.03,paint,
-        fanlight:round?'round':'square',fanHeight:round?.54:.29})
-      street.box(u,.029,.15,1.245,.164,.52,stone)
+      stoop(street,id+'-door',u,paint,{width:1.015,height:2.03,round,fan:round?.54:.29})
       light(street,id+'-parlour',b,1.581,w>5?1.49:1.173,1.467,c===brick||c===red?2:4)
       if(c===clay||c===stock||round){
         street.box(b,2.466,.055,w>5?1.76:1.48,.157,.153,c===stock?clay:trim)
@@ -105,7 +106,7 @@ function row(s,name,x,z,X,Z,n,d,h,c,depth=0,style='',trade){
       light(rear,id+'-back-'+j,-a,y,1,1.28)
       if(style==='band'||c===stock)street.box(b,floor+height/2+.1,.053,1.41,.157,.173,style==='band'?red:clay)
     }
-    if(style==='old'){
+    if(style==='old'&&(name!=='beef-corner'||i===1||i===3)){
       const g=crossGable(street,id+'-gable',{x:a,width:w-.14,eaves:h,rise:t*.94,depth:d/2,wall,cover,z:.124})
       light(g,'attic',0,h+.76,1.03,1.25)
     }
@@ -119,7 +120,8 @@ function row(s,name,x,z,X,Z,n,d,h,c,depth=0,style='',trade){
     }else light(rear,id+'-kitchen',-a+k*w*.21,1.58,1.01,1.326)
     rear.door({id:id+'-yard',x:-a-k*w*.259,width:.86,height:1.94,paint:oak})
   }
-  for(const z of [0,-d])f.box(0,h-.09,z,f.w,.134,.24,iron)
+  eavesDrain(street,h,-f.w/2+.167,f.w/2-.167)
+  eavesDrain(rear,h,f.w/2-.171)
   if(style==='band')street.course({y:2.936,z:.044,height:.19,depth:.157,material:red})
   if(c===stock)for(const y of [.41,2.916,h-.527])street.course({y,z:.027,height:.095,depth:.085,material:clay})
   return {street,building}
@@ -150,26 +152,26 @@ function warehouse(s,name,x,z,X,Z,d,h,c){
 // shop (1894), and No.10 with its projecting porch. The medieval
 // arch behind the later wall was concealed until the 1960s restoration.
 function littleGate(s){
+  friarsLittleGate()
   row(s,'beef-corner',245.41,468.36,223.36,466.78,4,10.47,7.06,pale,0,'old',{1:'',3:''})
   row(s,'beef-band',272.03,470.12,245.41,468.36,5,8.96,7.99,stock,11.9,'band')
   row(s,'beef-middle',287.3,471.26,272.03,470.12,3,11.33,7.14,pale)
   row(s,'beef-east',320.79,473.55,287.3,471.26,6,8.57,8.46,brick,0,'',{1:'',4:''})
   row(s,'little-gate-head',224.52,479.48,225.76,494.59,3,8.25,6.2,pale,0,'old',{0:'',2:''})
-  warehouse(s,'beef-store',234.32,496.46,247.4,495.6,5.53,4.7,brick)
   row(s,'beef-yard',281.68,495.91,311.36,495.27,6,5.6,5.92,stock)
   warehouse(s,'beef-loft',318.63,494.92,325.26,494.51,11.18,5.34,red)
   row(s,'little-gate-shops',226.77,505.1,227.38,518.47,3,7.22,6.01,pale,0,'old',{0:''})
   warehouse(s,'gate-store',230.62,521.64,230.64,531.28,10.19,5.87,stone)
   wall(s,230.64,531.28,227.4,547.38,2.34)
-  row(s,'gate-stone',225.97,554.74,223.29,569.47,3,8.74,6.02,stone)
-  row(s,'gate-fish',223.29,569.47,220.42,591.46,4,8.51,6.14,pale,0,'',{3:''})
   row(s,'gate-brick',220.42,591.46,218.57,612.79,4,9.28,6.39,brick,0,'band')
   warehouse(s,'gate-loft',235.43,613.75,237.46,593,5.81,4.72,brick)
   const {street:house}=row(s,'gate-porch',241.37,630.43,218.59,629.65,3,7.46,5.97,stone)
   const porch=face(house,-2.11,1.51)
-  porch.box(0,1.11,-.8,2.08,3.9,1.71,stone)
-  door(porch,0,1.1,2.08)
-  pitch(face(porch,0,0,pi/2),.81,3.06,0,1.83,2.35,1.14,tile,stone)
+  porch.box(0,1.11,-.835,2.08,3.9,1.35,fabric(stone))
+  porch.obstacle(0,-.755,2.08,1.51)
+  const g=house.elevation('porch',porch,{width:2.08,base:-.84,top:3.06,skin:true,wall:fabric(stone)})
+  stoop(g,'entry',0,oak,{width:1.1,height:2.08,fan:0})
+  pitch(face(porch,0,0,pi/2),.737,3.06,0,1.556,2.35,1.14,tile,fabric(stone))
   row(s,'gate-return',227.19,646.4,235.37,646.2,2,2.45,5.79,brick)
   wall(s,223.57,639.31,222.19,646.27)
   wall(s,235.7,646.24,236.23,638.35)
@@ -207,103 +209,86 @@ function chapel(s){
 }
 function speedwell(s){
   // The old alignment of Albert Street and the turning at Albion.
-  row(s,'albert-head',246.68,656.66,245.75,637.61,4,4.13,5.94,stock)
-  row(s,'albert-middle',249.06,689.71,246.68,656.66,7,8.27,5.62,clay,8.87)
-  row(s,'albert-foot',249.14,708.19,247.39,693,3,6.56,6.04,brick)
-  row(s,'cambridge-west',255.96,663.6,258.03,692.67,6,6.13,5.81,red,5.41)
-  row(s,'cambridge-east',286.68,690.51,282.89,660.47,6,5.89,5.73,stock,5.43,'band')
+  friarsLanes(s,'albert-head',246.68,656.66,245.75,637.61,4,4.13,5.94,stock)
+  friarsLanes(s,'albert-middle',249.06,689.71,246.68,656.66,7,8.27,5.62,clay,8.87)
+  friarsLanes(s,'albert-foot',249.14,708.19,247.39,693,3,6.56,6.04,brick)
+  friarsLanes(s,'cambridge-west',255.96,663.6,258.03,692.67,6,6.13,5.81,red,5.41)
+  friarsLanes(s,'cambridge-east',286.68,690.51,282.89,660.47,6,5.89,5.73,stock,5.43,'band')
   // The Church Army hostel was on this north side by 1894/95
   // (Kelly's Oxford Directory p.133, via Graham p.17).
-  row(s,'cambridge-hostel',254.36,647.85,280.07,645.22,5,7.1,6.09,pale)
-  row(s,'cambridge-north',280.07,645.22,311.67,644.41,6,8.19,6.21,brick)
-  row(s,'cambridge-south',280.92,655.14,258.78,657.91,4,4.46,5.33,stock)
-  row(s,'cambridge-court',291.39,660.14,293.42,686.52,5,6.16,5.53,brick,12.75)
-  row(s,'cambridge-return',309.55,652.17,291.03,653.72,4,4.78,6.04,stone)
-  row(s,'cambridge-end',317.32,666.61,315.14,652.86,3,5.67,5.43,stock)
+  friarsLanes(s,'cambridge-hostel',254.36,647.85,280.07,645.22,5,7.1,6.09,pale)
+  friarsLanes(s,'cambridge-north',280.07,645.22,311.67,644.41,6,8.19,6.21,brick)
+  friarsLanes(s,'cambridge-south',280.92,655.14,258.78,657.91,4,4.46,5.33,stock)
+  friarsLanes(s,'cambridge-court',291.39,660.14,293.42,686.52,5,6.16,5.53,brick,12.75)
+  friarsLanes(s,'cambridge-return',309.55,652.17,291.03,653.72,4,4.78,6.04,stone)
+  friarsLanes(s,'cambridge-end',317.32,666.61,315.14,652.86,3,5.67,5.43,stock)
   // Three-storey Union Place, approached through square posts.
-  row(s,'union-east',334.65,657.91,339.84,695.87,8,4.94,8.17,pale)
+  friarsLanes(s,'union-east',334.65,657.91,339.84,695.87,8,4.94,8.17,pale)
   for(const x of [330.92,334.52]){
     s.box(x,.91,650.44,.61,2.73,.61,stone)
     s.box(x,2.31,650.44,.73,.173,.73,trim)
   }
-  row(s,'union-west',349.97,694.12,345.59,661.69,6,5.02,5.83,brick)
+  friarsLanes(s,'union-west',349.97,694.12,345.59,661.69,6,5.02,5.83,brick)
   warehouse(s,'union-store',391.48,659.07,365.09,658.07,5.64,5.03,red)
   warehouse(s,'union-shed',365.93,669.29,383.05,682.17,5.93,4.29,stock)
   wall(s,352.73,664.12,359.67,696.81)
   // Speedwell on both sides. The reverse curves in the eastern
   // half leave access to the close behind the St Aldate's fronts.
-  row(s,'speedwell-nw',199.67,722.91,229.23,719.46,6,7.61,5.58,clay,11.47)
-  row(s,'speedwell-albert',229.23,719.46,251.08,718.08,4,9.07,6.17,stock,0,'band',{3:''})
-  row(s,'speedwell-cambridge',261.43,714.9,288.78,711.66,6,7.3,5.72,red,9.85)
-  row(s,'speedwell-union',299.84,710.86,332.71,706.73,7,8.41,5.97,brick,9.6)
-  row(s,'speedwell-bend',332.71,706.73,364.24,698.42,6,7.68,6.38,stock)
-  row(s,'speedwell-ne',371.41,696.34,396.01,689.68,5,7.69,6.03,pale)
-  row(s,'speedwell-sw',251.54,728.66,213.49,733.02,8,7.45,5.53,brick,6.92)
-  row(s,'speedwell-centre',289.87,723.69,262.09,726.95,6,6.72,5.89,clay)
-  row(s,'speedwell-luther',333.04,717.06,299.78,720.93,7,8.34,5.52,stock,7.14)
-  row(s,'speedwell-cromwell',366.71,709.72,341.59,716.02,5,7.94,6.37,brick)
-  row(s,'speedwell-se',396.61,702.3,371.07,708.48,5,8.17,6.13,red)
+  friarsLanes(s,'speedwell-nw',199.67,722.91,229.23,719.46,6,7.61,8.34,clay,11.47)
+  friarsLanes(s,'speedwell-albert',229.23,719.46,251.08,718.08,4,9.07,8.38,stock,0,'band',{3:''})
+  friarsLanes(s,'speedwell-cambridge',261.43,714.9,288.78,711.66,5,7.3,8.43,red,9.85)
+  friarsLanes(s,'speedwell-union',299.84,710.86,332.71,706.73,7,8.41,5.97,brick,9.6)
+  friarsLanes(s,'speedwell-bend',332.71,706.73,364.24,698.42,6,7.68,6.38,stock)
+  friarsLanes(s,'speedwell-ne',371.41,696.34,396.01,689.68,5,7.69,6.03,pale)
+  friarsLanes(s,'speedwell-sw',251.54,728.66,213.49,733.02,8,7.45,8.21,brick,6.92)
+  friarsLanes(s,'speedwell-centre',289.87,723.69,262.09,726.95,6,6.72,5.89,clay)
+  friarsLanes(s,'speedwell-luther',333.04,717.06,299.78,720.93,7,8.34,5.52,stock,7.14)
+  friarsLanes(s,'speedwell-cromwell',366.71,709.72,341.59,716.02,5,7.94,6.37,brick)
+  friarsLanes(s,'speedwell-se',396.61,702.3,371.07,708.48,5,8.17,6.13,red)
 }
 function wharf(s){
-  // The former wharf house became a public house. The OS marks it
-  // at the corner of the cul-de-sac beside the earlier dock.
-  const {building,street:pub}=row(s,'wharf-house',213.49,733.02,201.31,734.3,2,8.58,6.1,stone,0,'inn')
-  const side=building.elevation('wharf',face(pub,pub.w/2,-4.29,pi/2),{width:8.58,base:-1})
-  side.shop({id:'bar',width:8.37,name:'WHARF HOUSE',tint:paints[0],trade:'pub'})
-  for(const i of [-1,0,1])light(side,'room-'+i,i*2.56,4.79,1.16,1.44)
-  side.box(2.82,4.11,.64,.103,.107,1.39,iron)
-  side.beam(2.82,3.69,0,2.82,4.11,.74,.077,iron)
-  side.cyl(2.82,3.59,1.22,.28,.178,.62,'#e0cb91',4)
-  side.cyl(2.82,3.97,1.22,.08,.362,.218,iron,4)
-  row(s,'wharf-north',201.91,742.89,203.83,770.06,6,6.36,5.61,red,11.59)
-  row(s,'wharf-south',203.83,770.06,207.38,799.45,6,7.83,5.52,stock,14.7)
+  // The Jolly Bargeman and its neighbour turn the corner in ebbes.js.
+  friarsLanes(s,'wharf-north',202.21,742.82,204.76,777.74,5,6.36,8.18,red,11.59)
+  friarsLanes(s,'wharf-south',204.76,777.74,207.38,799.45,6,7.83,5.52,stock,14.7)
   warehouse(s,'wharf-store',247.31,805.76,224.02,808.14,6.02,5.38,clay)
   warehouse(s,'wharf-loft',226.73,803.46,249.86,801.94,4.39,4.31,red)
   wall(s,234.31,745.1,237.74,790.61)
   wall(s,216.24,799.14,222.74,798.14)
   wall(s,215.33,755.83,232.92,754.47)
   warehouse(s,'wharf-workshop',231.19,774.4,232.49,786.34,4.82,3.41,red)
-  row(s,'albert-stub',252.43,754.87,251.27,743.71,2,7.01,5.97,stock)
-  row(s,'albert-south',258.22,799.13,253.83,762.81,8,7.47,5.83,brick,8.06)
+  friarsLanes(s,'albert-stub',252.43,754.87,251.27,743.71,2,7.01,5.97,stock)
+  friarsLanes(s,'albert-south',258.22,799.13,253.83,762.81,8,7.47,5.83,brick,8.06)
   // The rear walls stop at the north kerb of Luther Street. The
   // earlier full terrace lengths extended into the cross street.
-  row(s,'luther-west',262.3,733.87,267.66,794.46,14,6.39,5.79,red,5.91)
-  row(s,'luther-middle',296.43,790.22,290.21,733.69,13,6.07,5.77,clay,6.03)
-  row(s,'luther-east',303.12,755.82,306.42,789.03,7,6.88,5.68,stock,11.45)
+  friarsLanes(s,'luther-west',262.3,733.87,267.66,794.46,14,6.39,5.79,red,5.91)
+  friarsLanes(s,'luther-middle',296.43,790.22,290.21,733.69,13,6.07,5.77,clay,6.03)
+  friarsLanes(s,'luther-east',303.12,755.82,306.42,789.03,7,6.88,5.68,stock,11.45)
   // Cromwell Street widens into the timber courts off Luther.
-  row(s,'cromwell-west',339.02,773.49,333.22,735.37,8,6.48,5.94,brick)
-  row(s,'cromwell-foot',342.12,786.76,339.83,776.98,2,7.91,5.71,stock)
-  row(s,'cromwell-head',342.53,724.91,346.36,734.03,2,5.98,5.31,red)
-  row(s,'cromwell-east',346.61,742.38,347.95,757.88,3,8.41,6.07,stock)
-  row(s,'clark-north',373.81,722.43,397.48,717.32,5,5.7,5.37,clay)
-  row(s,'clark-south',398.27,730.87,362.29,738.44,7,5.78,5.71,pale)
-  row(s,'timber-north',364.46,754.16,401.13,747.28,7,7.79,6.17,red)
-  row(s,'timber-south',403.24,758.73,363.15,765.74,8,6.21,5.61,stock)
+  friarsLanes(s,'cromwell-west',339.02,773.49,333.22,735.37,8,6.48,5.94,brick)
+  friarsLanes(s,'cromwell-foot',342.12,786.76,339.83,776.98,2,7.91,5.71,stock)
+  friarsLanes(s,'cromwell-head',342.53,724.91,346.36,734.03,2,5.98,5.31,red)
+  friarsLanes(s,'cromwell-east',346.61,742.38,347.95,757.88,3,8.41,6.07,stock)
+  friarsLanes(s,'clark-north',373.81,722.43,397.48,717.32,5,5.7,5.37,clay)
+  friarsLanes(s,'clark-south',398.27,730.87,362.29,738.44,7,5.78,5.71,pale)
+  friarsLanes(s,'timber-north',364.46,754.16,401.13,747.28,7,7.79,6.17,red)
+  friarsLanes(s,'timber-south',403.24,758.73,363.15,765.74,8,6.21,5.61,stock)
   warehouse(s,'timber-store',402.42,773.19,365.64,779.34,7.15,5.33,clay)
-  row(s,'timber-court',403.22,787.42,370.18,790.1,6,4.23,5.32,red)
-  row(s,'timber-lofts',368.24,800.46,408.16,798.96,8,5.46,5.8,brick)
-  row(s,'timber-yard',402.83,810.08,365.1,809.91,7,5.65,5.87,stock)
-  row(s,'luther-bend',342.98,794.78,307.12,799.39,7,7.23,5.98,red,6.41)
-  row(s,'luther-return',307.12,799.39,270.19,804.68,8,6.94,5.53,clay,7.7)
+  friarsLanes(s,'timber-court',403.22,787.42,370.18,790.1,6,4.23,5.32,red)
+  friarsLanes(s,'timber-lofts',368.24,800.46,408.16,798.96,8,5.46,5.8,brick)
+  friarsLanes(s,'timber-yard',402.83,810.08,365.1,809.91,7,5.65,5.87,stock)
+  friarsLanes(s,'luther-bend',342.98,794.78,307.12,799.39,7,7.23,5.98,red,6.41)
+  friarsLanes(s,'luther-return',307.12,799.39,270.19,804.68,8,6.94,5.53,clay,7.7)
   warehouse(s,'luther-store',267.11,811.62,244.39,814.66,6.52,4.63,stock)
   wall(s,346.52,809.11,360.79,807.62)
   wall(s,361.3,804.75,362.84,838.07)
 }
 function thames(s){
+  friarsThames()
   // Thames Street, Isis Street and the tight yards along the river.
-  row(s,'thames-west',320.13,861,353.91,860.18,7,7.56,5.63,red)
-  row(s,'thames-north',353.91,860.18,389.1,859.55,7,8.19,5.84,stock,8.41)
-  row(s,'thames-east',389.1,859.55,410.55,859.04,4,8.43,6.2,brick)
   warehouse(s,'thames-store',318.64,853.03,333.84,852.72,8.93,5.8,brick)
   warehouse(s,'thames-yard',410.45,822.27,398.16,822.81,5.11,5.18,stock)
   wall(s,319.28,838.56,360.71,838.28)
   wall(s,383.42,844.81,393.28,813.78)
-  row(s,'thames-corner',410.72,869.72,385.81,870.03,5,8.27,7.51,stock)
-  row(s,'thames-south',385.81,870.03,353.05,870.59,7,8.81,5.92,clay,11.88)
-  row(s,'thames-bend',353.05,870.59,319.49,871.18,7,8.84,6.07,red,8.13,'band')
-  row(s,'isis-north',340.94,906.34,398.78,903.16,12,6.81,5.67,stock)
-  row(s,'isis-south',416.32,911.44,358.29,915.32,12,8.05,5.45,brick,7.59)
-  row(s,'isis-west',352.96,915.58,340.92,916.11,2,7.55,5.54,red)
   warehouse(s,'river-store',316.49,869.57,288.59,851.1,7.11,6.46,brick)
   warehouse(s,'river-shed',315.73,884.51,300.32,874.31,4.5,4.51,clay)
   warehouse(s,'river-loft',316.22,887.11,330.32,886.34,4.92,4.03,red)
