@@ -1,4 +1,6 @@
 import {run,face,shell,stack,opening,sash,door,wall,arch,pitch,pediment,brick,cream,iron,oak,slate,trim,stone,sides,pi} from '../../architecture/range.js'
+import {bathAndGeorge} from './stClementsCherwell.js'
+import {glebeStreet} from './stClementsGlebe.js'
 import {premises} from './plainEast.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -20,55 +22,45 @@ export const linkRoads=[
 ]
 const red='#9e533e',stock='#b28c62',lime='#d2c2a6',blue='#273b49',wine='#612f2d',green='#294638'
 export function clemLink(s){
-  let seed=0
-  function row(a,b,n,d,h,c=brick,style=''){
-    const [x,z]=pt(a),[X,Z]=pt(b)
+  // The old trade schedule is unsigned here. Keep the shops tied to
+  // their own plots, including the house between the two display cases.
+  function row(a,b,d,style,plots){
+    const [x,z]=pt(a),[X,Z]=pt(b),n=plots.length
     const at=i=>[x+(X-x)*i/n,z+(Z-z)*i/n]
-    for(let i=0;i<n;i++){
-      const finish=c||[lime,brick,red,stock,cream][seed%5],hand=seed++%2?1:-1
-      const store=style==='shops'&&i%3!==1
-      const f=premises(at(i),at(i+1),d,h+(c?0:i%3*.24),d*.275,finish,2,
-        store?'':undefined,store?['bread','iron','cloth','fruit'][seed%4]:undefined,
-        [green,blue,oak,wine][seed%4],store?'band':style,hand)
-      if(i===0||i===n-1){
-        const k=i===0?-1:1
+    for(const [i,[h,finish,hand,paint,kind]] of plots.entries()){
+      const ends=i===0?[-1]:i===n-1?[1]:[]
+      const f=premises(at(i),at(i+1),d,h,d*.275,finish,2,
+        kind?'':undefined,kind,paint,kind?'band':style,hand,{ends})
+      if(kind)for(const k of ends){
         const g=face(f,k*f.w/2,-d/2,k*pi/2)
         for(const y of [1.61,4.26])sash(g,0,y,1.11,1.4)
       }
     }
   }
-  row([134.22,833.34],[185,819],3,8.87,6.36,null,'shops')
-  row([185,819],[233,797],4,8.3,7.91,null,'shops')
-  row([274,773],[328,749],4,7.84,6.16,brick)
-  row([328,749],[381,712],3,8.9,7.97,null,'shops')
+  row([134.22,833.34],[185,819],8.87,'',[
+    [6.36,lime,-1,blue,'iron'],[6.6,brick,1,oak],[6.84,red,-1,wine,'fruit']])
+  row([185,819],[233,797],8.3,'',[
+    [7.91,stock,1,green,'bread'],[8.15,cream,-1,blue],[8.39,lime,1,oak,'cloth'],[7.91,brick,-1,wine,'fruit']])
+  row([274,773],[328,749],7.84,'',[
+    [6.16,brick,1,green],[6.16,brick,-1,blue],[6.16,brick,1,oak],[6.16,brick,-1,wine]])
+  row([328,749],[381,712],8.9,'',[
+    [7.97,brick,1,green,'bread'],[8.21,red,-1,blue],[8.45,stock,1,oak,'cloth']])
   // London Place. NHLE 1047210 and the city conservation area
   // appraisal, p.14. EA 1 m ridges 10.4–11.7 m, with the stuccoed
   // pilasters and attic parapet before the break to the yellow brick.
-  row([406,689],[445,656],3,8.21,8.24,lime,'band')
-  row([445,656],[485,593],5,8.97,8.71,cream,'band')
-  row([485,593],[506,565],2,8.19,8.48,lime)
+  const paired=(count,h,finish,hand)=>Array.from({length:count},(_,i)=>
+    [h,finish,i%2?-hand:hand,finish===stock?oak:green])
+  row([406,689],[445,656],8.21,'band',paired(3,8.24,lime,-1))
+  row([445,656],[485,593],8.97,'band',paired(5,8.71,cream,1))
+  row([485,593],[506,565],8.19,'',paired(2,8.48,lime,-1))
   londonPlace()
-  row([577,483],[609,449],2,8.88,8.37,lime,'band')
-  row([609,449],[682,379],8,8.64,8.39,stock,'gable')
-  row([475,710],[431,741],3,7.83,6.24,stock)
-  row([425,748],[309,814],8,8.52,6.51,null)
-  row([610,846],[512,750],9,6.64,5.77,brick)
-  // Bath and George Streets, New Street and Little Brewery Street.
-  row([145,575],[261,757],14,7.53,5.68,brick)
-  row([201,752],[137,638],8,7.13,5.56,stock)
-  row([364,690],[313,609],6,7.42,5.58,red)
-  row([305,547],[328,580],2,8.22,6.15,lime)
-  row([186,410],[151,361],3,7.44,5.82,brick)
-  row([192,454],[156,476],3,6.12,5.67,stock)
-  row([300,574],[220,622],6,6.2,5.39,brick)
-  row([529,358],[508,398],3,8.37,6.32,red)
-  row([494,420],[462,481],5,6.94,5.79,stock)
-  row([481,233],[542,259],4,7.59,6.33,lime)
-  row([336,179],[416,213],6,8.81,5.74,stock)
-  row([416,213],[481,233],4,8.12,5.97,brick)
-  row([550,277],[602,300],4,7.46,6.15,red)
-  row([659,327],[692,339],2,8.08,6.15,cream)
-  row([632,347],[560,318],5,8.42,6.32,brick)
+  row([577,483],[609,449],8.88,'band',paired(2,8.37,lime,-1))
+  row([609,449],[682,379],8.64,'gable',paired(8,8.39,stock,-1))
+  row([475,710],[431,741],7.83,'',paired(3,6.24,stock,-1))
+  row([425,748],[309,814],8.52,'',[
+    ...paired(3,6.51,red,1),...paired(3,6.75,brick,-1),...paired(2,6.51,lime,1)])
+  glebeStreet()
+  bathAndGeorge()
   // St Clement's Brewery. Yard, malt floors and the corner engine house.
   function range(a,b,d,h,n){
     const f=run(...pt(a),...pt(b))

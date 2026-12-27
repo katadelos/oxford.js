@@ -1,3 +1,4 @@
+import {circusAndTemple} from './plainCourts.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
@@ -404,39 +405,11 @@ function sideStreets(g){
   const circus=axis(1375,721,1417,692),bend=axis(1417,692,1454,632)
   const temple=axis(1406,771,1488,720),corner=axis(1488,720,1524,656)
   const stock=axis(1434,819,1538,751),last=axis(1538,751,1578,680)
-  function row(ref,a,b,A,B,n,d,h,c,r,off=0){
-    const at=i=>ref(a+(A-a)*i/n,b+(B-b)*i/n)
-    for(let j=0;j<n;j++){
-      const f=run(...at(j),...at(j+1)),k=j%2?1:-1
-      const material=Array.isArray(c)?c[j]:c
-      const rear=shell(f,d,h,r,material)
-      const x=k*(f.w/2-.897),u=-k*.717
-      door(f,x,.917,2.218,k===1?port:green)
-      headed(f,u,1.686,1.279,1.628,2,material===red?buff:trim)
-      for(const i of [u,x])sash(f,i,h-1.471,1.057,1.529,2)
-      sash(rear,u,h-1.473,1.061,1.496,2)
-      if(j%2===0)stack(f,k*(f.w/2-.514),h+r-.282,-d/2,3,brown)
-      if(off)wing(f,x,-.082+d,off,1.968,h-.782,material)
-    }
-  }
-  // Circus Street narrows against the former circus yard. Only the short
-  // runs marked as built on the early OS occupy the outside of the bend.
-  row(circus,40.111,-1.618,56.496,-4.887,3,7.716,5.847,[red,brick,brick],2.09)
-  row(circus,54.792,4.916,37.213,7.019,4,7.071,6.238,[brown,red,red,brick],2.131,2.475)
-  row(bend,33.761,9.581,1.593,5.493,7,6.572,5.966,brick,2.175,3.006)
+  circusAndTemple(circus,bend,temple,corner,stock,last)
   wall(...circus(25.412,-1.542),...circus(40.036,-1.419),2.122,brick)
   wall(...circus(24.047,7.246),...circus(37.086,7.104),1.899,brick)
   wall(...bend(14.411,-2.433),...bend(50.316,.137),1.921,brown)
   wall(...bend(39.102,9.878),...bend(55.451,8.499),2.074,brown)
-  row(temple,35.561,-6.046,50.802,-5.641,3,7.284,6.174,[red,brown,red],2.011,3.253)
-  row(temple,50.802,-5.641,76.841,-5.668,6,7.841,5.924,brick,2.272,2.316)
-  row(temple,76.841,-5.668,92.787,-6.931,3,7.107,6.563,[red,red,brick],2.774,3.116)
-  row(temple,99.002,4.074,83.706,7.134,3,8.212,5.891,[brick,stucco,brown],2.252,2.193)
-  row(corner,15.746,-4.276,38.986,-4.937,5,7.227,6.319,[stucco,brick,red,brown,brick],2.096,2.297)
-  row(corner,31.424,5.331,5.644,5.269,5,8.103,6.191,[brown,red,brick,brick,red],2.644,3.112)
-  row(stock,93.115,-5.516,114.621,-5.732,5,7.178,5.936,[red,brick,brick,stucco,brick],2.131,3.541)
-  row(stock,114.621,-5.732,124.338,-7.114,2,6.954,5.691,red,2.321,3.041)
-  row(last,8.734,-4.896,26.847,.179,4,7.502,6.251,[red,brown,brick,red],1.909,2.619)
   // Small stock yards trailing back from the shop rows.
   function shed(p,q,d,h,r,c=brick,roof=slate){
     const f=run(...p,...q)
@@ -453,11 +426,13 @@ function sideStreets(g){
   shed([1330.348,618.321],[1336.772,608.747],3.813,3.319,1.342)
   shed([1380.349,640.112],[1378.412,644.676],5.262,3.686,1.147)
   shed([1420.312,670.093],[1438.112,642.153],3.489,3.011,1.182,brown)
-  shed([1496.461,686.221],[1477.459,679.867],3.277,3.621,1.33,brick,tile)
+  // The two long yard sheds stop behind the Temple Street kitchens.
+  // Their outer ends and axes are surveyed, the clearances inferred.
+  shed([1490.39,684.19],[1477.459,679.867],3.277,3.621,1.33,brick,tile)
   const fire=shed([1519.585,686.142],[1525.382,673.218],4.82,4.923,2.148)
   fire.sign('VOLUNTEER FIRE BRIGADE',0,3.664,.254,8.774,.651,port,gilt)
   shed([1540.623,709.47],[1546.362,700.757],4.643,3.356,1.247,brown)
-  shed([1485.904,733.626],[1496.554,747.781],4.129,3.924,1.327,brick,tile)
+  shed([1490.29,739.46],[1496.554,747.781],4.129,3.924,1.327,brick,tile)
   // Victoria Saw Mill. The hatching encloses a long works range along
   // the east side of the empty yard. Industrial fittings are inferred.
   const works=shed(stock(80.43,-7.085),stock(81.643,-38.336),10.442,5.968,2.992,brown)

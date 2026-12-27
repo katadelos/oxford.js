@@ -1,3 +1,4 @@
+import {cowleyPlaceCottages} from './plainCourts.js'
 import {stHildas,stHildasAxis as hall} from '../../colleges/stHildas.js'
 import {axis,face,range,gable,chimney,window,doorway,arch,curvedHead,
   ashlar,light,sand,slate,timber,greyBrick} from './cowleyPlace.js'
@@ -221,9 +222,7 @@ function serviceYards(){
   cottage(1203.31,562.605,1205.231,551.698,5.652,5.773,2.124,3,brick)
   cottage(1214.472,556.595,1220.029,558.703,4.341,3.326,1.361,2,ashlar)
   // The three cottages and smaller outbuildings precede the 1906 school.
-  cottage(1160.209,665.798,1168.819,666.373,13.669,5.996,3.286,3,sand)
-  cottage(1168.819,665.071,1176.665,665.307,14.413,6.209,3.837,3,brick)
-  cottage(1176.665,665.307,1185.704,665.527,11.504,5.349,2.997,3,sand)
+  cowleyPlaceCottages()
   cottage(1154.542,652.537,1160.726,653.782,8.153,3.317,1.729,2,rubble)
   cottage(1153.612,664.441,1156.425,652.523,3.557,3.421,1.262,3,brick)
   cottage(1155.536,680.157,1164.208,694.196,4.724,3.125,1.869,4,sand)

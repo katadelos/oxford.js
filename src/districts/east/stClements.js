@@ -1,6 +1,10 @@
 import {profiledStreet} from '../../survey/streetProfile.js'
-import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,iron,slate,brick,cream,oak,stone,trim,sides,pi} from '../../architecture/range.js'
-import {premises} from './plainEast.js'
+import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,slate,brick,cream,oak,stone,trim,sides,pi} from '../../architecture/range.js'
+import {stClementsCrossPembroke} from './stClementsCrossPembroke.js'
+import {jeuneStreet,bathHouses} from './stClementsJeuneBath.js'
+import {princesStreet} from './stClementsPrinces.js'
+import {cottages,common,stock as yellow} from './stClementsHouses.js'
+import {cherwellHouses} from './stClementsCherwell.js'
 import {tree} from '../../landscape/trees.js'
 
 // NLS OS 25-inch. The revision changes in the middle of this block.
@@ -50,8 +54,6 @@ export const clementRoads=[
 ]
 
 const red='#9f563e',buff='#ba9161',stock='#b8a180',tile='#854532',timber='#836a4c',green='#354338'
-const fences=['#60412f',green,'#36414b','#642f26']
-
 export function stClements(s){
   south()
   chapels(s)
@@ -61,91 +63,16 @@ export function stClements(s){
   parkEdge(s)
 }
 
-// Earth L20 (1588,574), (1747,544), (1556,318) and EA composite
-// 1 m DSM–DTM. The short, slightly splayed rows step up individually.
-// Rear kitchens, yard walls, party stacks and window details inferred.
-function terrace(x,z,X,Z,n,c=brick,h=5.78,d=7.04,garden=8,bay=false){
-  const at=i=>[x+(X-x)*i/n,z+(Z-z)*i/n]
-  for(let i=0;i<n;i++){
-    const k=i%2?1:-1,u=at(i),v=at(i+1),w=Math.hypot(v[0]-u[0],v[1]-u[1])
-    const f=premises(u,v,d,h,d*.313,c,w>4.21?2:1,undefined,undefined,fences[i%4],'',k)
-    arch(f,k*(w/2-.971),2.39,.628,.362,.18,.126,c===red?trim:red)
-    f.box(k*(w/2-.971),-.094,.364,1.43,.389,.681,stone)
-    if(bay){
-      const a=face(f,-k*.89,.968)
-      a.box(0,1.31,-.483,2.09,3.51,1.11,c)
-      opening(a,0,1.54,1.68,1.62,3,1)
-      a.box(0,3.05,-.42,2.49,.169,1.36,slate,0,0,.161)
-      a.box(0,.181,.698,2.61,.714,.228,red)
-      a.box(0,.557,.698,2.7,.083,.288,trim)
-      a.box(0,1.03,.698,2.65,.057,.059,iron)
-      for(let j=-5;j<=5;j++)a.box(.247*j,.791,.698,.035,.572,.039,iron)
-    }
-    if(garden){
-      const b=face(f,k*w*.214,-d-3.5,pi)
-      b.w=w*.47
-      shell(b,3.5,3.24,1.04,c)
-      sash(b,0,1.67,.853,1.24,2)
-      f.box(w/2,.21,-d-garden/2,.156,2.23,garden,stock)
-      f.box(w/2,1.35,-d-garden/2,.206,.14,garden,trim)
-      f.block(w/2,-d-garden/2,.139,garden)
-      if(i%4===2&&garden>9){
-        const q=face(f,-k*w*.184,-d-garden+1.96,pi)
-        q.w=1.99
-        shell(q,1.96,2.07,.676,brick)
-        q.box(0,.884,.041,.971,1.92,.118,oak)
-      }
-    }
-  }
-}
-
 function south(){
   // South side between Stone's Hospital and the Port Mahon.
-  terrace(1561.83,476.2,1531.49,484.24,5,buff,8.16,7.93,8)
-  // Pembroke Street west side and its courts.
-  terrace(1638.63,552.87,1631.47,524.97,6,brick,5.68,7.19,19)
-  terrace(1642.63,567.51,1640.42,556.22,2,red,5.82,7.32,10)
-  terrace(1653.95,613.17,1647.82,587.47,5,buff,5.84,7.01,13)
-  terrace(1659.42,640.01,1653.95,613.17,6,brick,5.61,7.4,14)
-  terrace(1659.31,664.04,1659.28,646.54,4,red,5.93,7.1,8)
-  terrace(1596.44,552.71,1619.19,546.74,5,stock,5.32,6.38,0)
-  terrace(1620.23,552.63,1596.49,557.74,5,brick,5.19,5.79,0)
-  terrace(1617.42,644.86,1644.46,638.74,5,buff,5.28,6.31,0)
-  terrace(1618.1,654.14,1648.36,648.01,6,brick,5.09,5.84,0)
-  // Opposite the two chapels.
-  terrace(1640.44,496.66,1650.72,540.11,9,stock,6.07,7.16,7)
-  terrace(1655.29,558.51,1661.62,584.75,5,red,7.93,8.31,9,true)
-  terrace(1665.01,597.77,1669.19,618.81,4,brick,5.76,7.22,13)
-  terrace(1672.4,638.33,1673.1,656.02,4,buff,5.84,7.34,13)
-  terrace(1673.54,662.2,1672.91,674.91,2,stock,5.74,7.1,12)
-  // Cross Street follows the field boundary. The terraces stop short
-  // of the corner houses on the western leg.
-  terrace(1662.23,538.93,1681.28,534.94,4,red,5.67,7.12,8)
-  terrace(1681.28,534.94,1710.1,528.72,6,brick,5.74,7.31,11)
-  terrace(1719.83,526.88,1743.4,521.43,5,buff,5.81,7.49,6)
-  terrace(1729.3,539.93,1692.34,547.89,8,brick,5.61,7.26,13)
-  terrace(1692.34,547.89,1672.61,552.16,4,red,5.93,7.4,16)
-  terrace(1811.78,518.58,1775.34,527.52,8,stock,5.81,7.39,8)
-  // Windmill Street, now the top of Princes Street.
-  terrace(1735.62,492.42,1729.56,464.35,6,red,5.81,7.28,10)
-  terrace(1741.09,513.11,1735.62,492.42,5,buff,5.85,7.31,0)
-  terrace(1741.13,459,1747.83,484.79,6,brick,5.71,7.14,12)
-  terrace(1747.83,484.79,1756.92,514.92,6,red,5.88,7.06,10)
-  terrace(1758.95,575.03,1748.47,535.88,8,brick,5.72,7.13,15)
-  terrace(1765.63,609,1758.95,575.03,7,buff,5.71,7.34,15)
-  terrace(1765.14,641.53,1765.63,609,7,red,5.82,7.2,16)
-  terrace(1756.4,671.39,1765.14,641.53,6,brick,5.77,7.15,16)
-  terrace(1739.18,710.96,1756.4,671.39,9,stock,5.88,7.18,11)
-  terrace(1768.82,535.3,1776.01,568.51,7,brick,5.72,7.44,10)
-  terrace(1776.01,568.51,1781.44,604,7,red,5.71,7.3,16)
-  terrace(1781.44,604,1781.32,636.45,7,buff,5.76,7.1,13)
-  terrace(1781.32,636.45,1773.48,666.1,6,brick,5.89,7.64,16)
-  terrace(1773.48,666.1,1751.24,715.28,11,red,5.91,7.31,14)
+  cottages({id:'st-clements/port-mahon-west',period:1899,source:'OS 25-inch East, SP5206.',
+    inferred:'Houses between the hospital and inn. Sashes, heights and service bays.',
+    from:[1561.83,476.2],to:[1531.49,484.24],count:5,wall:yellow,depth:7.93,eaves:8.16,
+    head:'stone',upper:2,rows:4,wing:3.24,yard:8})
+  stClementsCrossPembroke()
+  princesStreet()
   // Jeune Street is later than the adjoining Cowley Road houses.
-  terrace(1583.38,629.18,1572.74,608.73,5,brick,6.03,7.26,10)
-  terrace(1572.74,608.73,1561.04,558.08,10,red,5.91,7.01,8)
-  terrace(1572.18,548.68,1580.81,586.08,8,stock,5.93,7.16,7)
-  terrace(1580.81,586.08,1596.4,636,11,brick,5.81,7.08,8)
+  jeuneStreet()
 }
 
 // Gardner's Directory (1852), transcribed in Headington History,
@@ -218,26 +145,9 @@ function hall(x,z,X,Z,d,h,r,c,n){
 function bathStreet(s){
   // Bath Square, the infants' school and the short returns down
   // New Street. Oxford History, Schools list, St Clement's (1874).
-  terrace(1482.19,334.18,1498.88,325.04,4,buff,5.19,4.03,0)
-  wall(1483.77,329.38,1509.5,320.12,1.51)
-  wall(1509.5,320.12,1517.53,331.44,1.48)
+  bathHouses()
   tree(s,1510,323,5)
-  tree(s,1523,339,7)
   tree(s,1539,324,5)
-  terrace(1474.71,334.11,1490.24,355.67,5,buff,5.38,6.19,0)
-  terrace(1501.26,351.55,1520.31,339.02,5,brick,5.52,6.41,5)
-  terrace(1528.97,346.21,1515.67,327.28,4,stock,5.72,6.17,0)
-  terrace(1546.97,372.11,1534.49,354.8,4,brick,5.43,6.16,0)
-  terrace(1553.34,383.27,1547.41,375.82,2,stock,5.51,6.41,0)
-  terrace(1561.72,395.72,1556.28,387.47,2,brick,5.51,6.46,0)
-  terrace(1550.84,343.39,1564.44,362.4,5,red,5.61,6.52,5)
-  terrace(1569.93,333.81,1589.48,321.07,5,buff,5.48,6.73,0)
-  terrace(1574.18,301.47,1588.31,321.04,4,brick,5.79,7.09,0)
-  terrace(1604.39,326.42,1591.51,305.74,5,stock,5.78,6.96,0)
-  terrace(1595.58,294.26,1585.82,280.21,3,red,5.51,6.22,0)
-  terrace(1615.11,354.25,1600.12,331.61,5,brick,5.95,7.26,5)
-  terrace(1622.47,369.24,1642.52,356.11,4,stock,5.94,6.54,0)
-  terrace(1658.24,327.08,1665.13,338.55,3,brick,5.68,6.38,0)
   const school=hall(1527.44,315.61,1540.16,332.43,10.69,5.52,3.68,buff,5)
   const bell=face(school,-4.32,-5.32)
   bell.box(0,9.54,0,1.37,1.45,1.37,red)
@@ -248,22 +158,17 @@ function bathStreet(s){
   wall(1531,311,1543,304,1.34)
   // Back courts, perpendicular to the grain of the surviving terraces.
   for(const [x,z,X,Z] of [[1561,407,1548,415],[1566,415,1555,424],[1570,425,1557,433],
-    [1578,434,1568,441],[1597,425,1609,418],[1592,417,1603,410],[1585,406,1596,399],
-    [1579,396,1591,389],[1572,386,1584,379],[1565,376,1577,369],[1634,389,1620,398],
+    [1578,434,1568,441],
+    [1634,389,1620,398],
     [1627,379,1614,387],[1598,379,1611,371],[1575,362,1588,354],[1614,289,1632,314],
     [1604,302,1620,291],[1603,323,1628,307],[1611,337,1639,320],[1616,344,1645,327]])
     wall(x,z,X,Z,1.29,stock)
-  for(const [x,z,h] of [[1550,318,5],[1529,371,5],[1564,426,5],[1589,399,5],
+  for(const [x,z,h] of [[1550,318,5],[1564,426,5],
     [1608,404,6],[1614,412,7],[1599,342,5],[1622,311,6]])tree(s,x,z,h)
 }
 
 function cherwellStreet(s){
-  terrace(1620.83,240.35,1629.31,243.51,2,buff,5.26,5.18,0)
-  terrace(1627.91,259.88,1615.99,255.41,2,stock,6.13,8.42,0)
-
-  terrace(1731.61,277.68,1749.78,284.57,4,brick,6.01,7.22,0)
-  terrace(1749.85,282.28,1754.52,262.97,4,buff,6.21,7.34,0)
-  terrace(1754.63,258.37,1757.43,251.59,1,red,6.91,8.29,0)
+  cherwellHouses()
   const house=run(1737.48,266.69,1749.23,270.99)
   shell(house,13.33,7.21,3.26,brick)
   door(house,0,1.51,2.64)
@@ -273,11 +178,10 @@ function cherwellStreet(s){
     const side=face(house,k*house.w/2,-6.67,k*pi/2)
     for(const x of [-3.88,0,3.88])for(const y of [1.76,5.29])sash(side,x,y,1.39,1.83)
   }
-  for(const [x,z,X,Z] of [[1622,211,1728,256],[1728,256,1732,245],[1732,245,1761,256],
-    [1633,216,1627,231],[1640,219,1635,231],[1646,222,1641,234],[1653,224,1647,238],
-    [1660,227,1654,240],[1666,229,1660,243],[1672,232,1666,245],[1679,235,1673,248],
-    [1685,237,1679,250],[1692,240,1686,254],[1701,244,1696,258],[1707,247,1702,260],
-    [1716,251,1710,264],[1727,256,1721,270],[1732,300,1718,288],[1726,307,1711,294],
+  // The two garden exits serve the bathing path and the short cross path.
+  for(const [x,z,X,Z] of [[1622,211,1626.39,212.86],[1629.08,214.01,1635.91,216.91],
+    [1638.79,218.13,1728,256],[1728,256,1732,245],[1732,245,1761,256],
+    [1732,300,1718,288],[1726,307,1711,294],
     [1719,314,1703,302],[1711,322,1696,310],[1703,330,1688,316],[1695,338,1685,329]])
     wall(x,z,X,Z,1.31,stock)
   for(const [x,z,h] of [[1685,225,6],[1706,231,8],[1743,251,5],[1639,226,5],[1714,256,5]])tree(s,x,z,h)
@@ -325,9 +229,15 @@ function parkEdge(s){
   // City Council appraisal p.14, Headington History (Headington Hill,
   // Louse Hall), Oxford City Branch (St Clement). Removed in 1929.
   // The widened junction obscures the precise frontage and house count.
-  terrace(1750.45,328.43,1735.12,347.81,5,buff,6.31,6.71,0)
-  terrace(1735.12,347.81,1719.23,367.37,5,brick,6.28,6.54,0)
-  terrace(1719.23,367.37,1710.14,380.94,3,stock,5.96,6.28,0)
+  const harp={period:1899,source:'Headington History, Louse Hall. City conservation appraisal p.14.',
+    inferred:'Harpsichord Row before the junction widening. Divisions, height, roof and sashes.',
+    head:'plain',rows:4,upper:1}
+  cottages({...harp,id:'harpsichord-row/head',from:[1750.45,328.43],to:[1735.12,347.81],
+    count:5,wall:yellow,eaves:6.31,depth:6.71,ends:[-1]})
+  cottages({...harp,id:'harpsichord-row/middle',from:[1735.12,347.81],to:[1719.23,367.37],
+    count:5,wall:common,eaves:6.28,depth:6.54})
+  cottages({...harp,id:'harpsichord-row/foot',from:[1719.23,367.37],to:[1710.14,380.94],
+    count:3,wall:yellow,eaves:5.96,depth:6.28,ends:[1]})
   const points=[[1764,409],[1783.9,446.85],[1802,484.42],[1818,516.41],
     [1830,543.38],[1843,572.14],[1858,605.28],[1870,645]]
   for(let j=1;j<points.length;j++){
@@ -350,8 +260,4 @@ function parkEdge(s){
   wall(1703,493.61,1740,485.97,1.24)
   wall(1670.2,480.81,1677.11,511.72,1.37)
   wall(1677.11,511.72,1703.69,504.7,1.37)
-  for(let j=0;j<9;j++){
-    const x=1786.31+1.023*j,z=542.1+j*5.11
-    wall(x,z,x+31.4+j*1.396,z-6.88,1.07,stock)
-  }
 }

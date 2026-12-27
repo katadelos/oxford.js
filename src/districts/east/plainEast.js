@@ -1,3 +1,5 @@
+import {williamAndAlma} from './plainCourts.js'
+import {mixedFront} from './plainStClements.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -120,36 +122,17 @@ export function shop(f,name,kind,color,side=-1){
 
 // Every street interval is a frontage on the sheet, measured in the
 // direction it reads from the street. The boundaries include party walls.
-export function premises(p,q,d,h,r,c,n,name,kind,paint,style='',hand=-1){
-  const f=run(...p,...q),w=f.w
-  const rear=shell(f,d,h,r,c,style==='tile'?tile:slate)
-  const floors=h>7.68?3:2
-  const head=name!==undefined?3.25:2.966
-  const step=(h-head)/(floors-1)
-  for(let i=0;i<n;i++){
-    const x=w*((i+.5)/n-.5)
-    for(let j=0;j<floors-1;j++){
-      const y=head+step*(j+.481),wh=Math.min(step*.63,j?1.427:1.786)
-      if(style==='stone')opening(f,x,y,1.46,wh,2,1)
-      else{
-        sash(f,x,y,Math.min(1.283,w/n*.589),wh)
-        if(c===brick||c===red||c===buff)f.box(x,y+wh/2+.123,.121,1.586,.193,.32,stone)
-      }
-      if(w>4.8||i===0)panes(rear,x,y,1.025,wh*.861,2)
-    }
-    if(style==='dormer')dormer(f,x,h-.046,Math.min(1.65,w/n*.712))
-  }
-  if(name!==undefined)shop(f,name,kind,paint,hand)
-  else{
-    door(f,hand*(w/2-.971),1.033,2.24,paint||pine)
-    sash(f,-hand*.67,1.47,Math.min(1.783,w-.962*3),1.64)
-  }
+export function premises(p,q,d,h,r,c,n,name,kind,paint,style='',hand=-1,options={}){
+  const role=c===rubble?'rubble':c===stone?'ashlar':
+    [brick,red,buff,'#9e533e','#b28c62','#a67554'].includes(c)?'brick':'render'
+  const f=mixedFront(p,q,d,h,r,c,n,name,kind,paint||pine,style,hand,
+    {role,cover:style==='tile'?tile:slate,goods,...options})
+  const w=f.w
+  if(style==='dormer')for(let i=0;i<n;i++)dormer(f,w*((i+.5)/n-.5),h-.046,Math.min(1.65,w/n*.712))
   if(style==='gable'){
     cross(f,0,h-.07,w-.033,r+.263,d*.543,c,tile)
     opening(face(f,0,.066),0,h+.654,1.452,.942,3,0)
   }
-  if(style==='band')f.box(0,head+.021,.092,w,.183,.267,ash)
-  stack(f,w/2-.598,h+r-.44,-d*.497,w>7.18?3:2,brick)
   return f
 }
 
@@ -498,49 +481,6 @@ function yards(s){
   walk(s,1458.38,536.01,1479.61,531.54,2.57)
 }
 
-// Individual terraces on the straight sections. Front garden walls
-// have a break for each doorway. The returns follow the back plot angle.
-function terrace(a,b,A,B,count,depth,h,colors,length,porches=false){
-  const f=run(a,b,A,B)
-  const w=f.w/count
-  for(let i=0;i<count;i++){
-    const x=w*(i+.5-count/2),hand=i%2?-1:1
-    const c=colors[i%colors.length],eave=h+Math.floor(i/4)*.083
-    const t=run(...f.point(x-w/2,0),...f.point(x+w/2,0))
-    const rear=shell(t,depth,eave,depth*.293,c)
-    const u=hand*(w/2-.858)
-    door(t,u,.889,2.145,i%3?pine:wine)
-    sash(t,-hand*.726,1.523,1.422,1.572)
-    sash(t,0,eave-1.314,1.376,1.522)
-    panes(rear,0,eave-1.329,1.026,1.298,2)
-    if(i%2===0)stack(t,w/2-.047,eave+depth*.293-.699,-depth*.5,3,brick)
-    if(porches){
-      t.box(u,2.561,.216,1.43,.149,.661,stone)
-      t.box(-hand*.726,2.418,.105,1.769,.124,.277,ash)
-    }
-    if(i%3!==0){
-      const wing=face(t,hand*.037,-depth-1.84,hand*pi/2)
-      wing.w=3.771
-      shell(wing,Math.min(2.611,w*.478),3.561,1.323,c,tile)
-    }
-    if(length>0)wall(...f.point(x-w/2,-depth),...f.point(x-w/2,-length),1.322,rubble)
-    if(length>10){
-      t.box(-hand*.689,.235,1.916,w-1.462,1.272,.243,brick)
-      t.box(-hand*.689,.917,1.916,w-1.405,.139,.313,stone)
-      t.obstacle(-hand*.689,1.916,w-1.461,.243)
-    }
-  }
-}
-function williamAndAlma(){
-  terrace(1450.43,582.73,1446.84,564.86,4,6.632,5.235,[brick,red,stone,render],15.09)
-  terrace(1446.74,563.32,1441.86,540.84,5,7.277,5.511,[brick,brick,rubble,brick,buff],20.28)
-  terrace(1458.62,548.12,1471.82,613.89,14,7.058,5.668,[render,buff,brick,brick,red,brick],21.76,true)
-  terrace(1510.63,551.19,1509.5,534.77,4,7.416,5.18,[red,brick],19.13)
-  terrace(1519.09,613.01,1513.53,558.56,12,7.362,5.662,[red,brick,render,brick,stone],21.8)
-  terrace(1526.69,533.81,1529.36,562.42,6,7.09,5.546,[render,brick,brick,rubble],23.74,true)
-  terrace(1530.41,571.11,1531.45,581.23,2,8.09,5.427,[red,red],22.63)
-  terrace(1532.07,588.56,1537.68,625.47,8,7.214,5.333,[brick,red,render,brick],20.41,true)
-}
 export function plainEast(s){
   plain()
   cowley()

@@ -1,3 +1,4 @@
+import {yorkPlace} from './plainCourts.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
@@ -56,16 +57,6 @@ function oldBurialGround(s){
   }
 }
 
-function awning(f,w,colour){
-  const count=Math.ceil(w/.43)
-  for(let j=0;j<count;j++){
-    const x=w*((j+.5)/count-.5),c=j%2?colour:cream
-    f.box(x,2.797,1.194,w/count+.009,.047,1.917,c,0,0,.335)
-    f.box(x,2.397,2.097,w/count+.004,.17,.057,c)
-  }
-  for(const k of sides)f.beam(k*w*.484,1.83,.36,k*w*.484,2.456,2.099,.043,iron)
-}
-
 // The post-war Waynflete site. The continuous cornice turns with the
 // bridge approach. Each lot steps independently down towards the Cherwell.
 function bend(){
@@ -100,8 +91,7 @@ function bend(){
     }
   }
   // No. 9 was backed by No. 10. The long hipped return faces the river.
-  const grocer=premises(points.at(-1),[1274.43,491.63],10.57,8.724,2.01,pale,3,'J. CHAMBERLAIN','fruit',green)
-  awning(grocer,grocer.w-.051,'#e0d4b9')
+  const grocer=premises(points.at(-1),[1274.43,491.63],10.57,8.724,2.01,pale,3,'J. CHAMBERLAIN','fruit',green,'',-1,{blind:true})
   const wing=face(grocer,0,-10.49)
   wing.box(0,2.661,-6.281,5.103,7.108,12.562,lime)
   wing.block(0,-6.281,5.103,12.562)
@@ -145,8 +135,7 @@ function highStreet(){
   // York Place to Caroline Street. Party walls fan out around the bend.
   function row(start,lots){
     for(const [x,z,d,e,r,c,n,label,kind,paint,style,side] of lots){
-      const f=premises(start,[x,z],d,e,r,c,n,label,kind,paint,style,side)
-      if(kind==='fruit'||kind==='bread')awning(f,f.w-.18,'#d6b889')
+      premises(start,[x,z],d,e,r,c,n,label,kind,paint,style,side,{blind:kind==='fruit'||kind==='bread'})
       start=[x,z]
     }
   }
@@ -296,18 +285,7 @@ function riverside(s){
       for(let k=0;k<n;k++)sash(wing,d*((k+.5)/n-.5),h-1.35,1.077,1.275)
     }
   }
-  for(let i=0;i<10;i++){
-    const x=1314.15+4.367*i,z=461.73-.572*i
-    const f=run(x,z,x+4.367,z-.572)
-    const rear=shell(f,7.618,5.369,2.109,i%4===1?wash:brick)
-    const j=i%2?1:-1
-    door(f,j*1.237,.945,2.141,green)
-    sash(f,-j*.669,1.461,1.428,1.448)
-    sash(f,-j*.335,4.139,1.219,1.357)
-    sash(rear,0,4.139,1.12,1.339)
-    if(i%2)stack(f,-2.04,7.174,-3.854,3,brick)
-    wall(x,z-7.7,x-3.84,z-33.37,1.264,stock)
-  }
+  yorkPlace()
   for(const p of [[1221.7,454.03,1234.15,472.96],[1234.15,472.96,1243.44,451.21],
     [1256.82,475.69,1248.24,444.31],[1269.19,478.03,1257.78,440.37],[1279.29,457.17,1273,437.9],
     [1291.46,477.83,1283.4,436.5],[1328.85,493.65,1326.61,461.1],[1349.89,492.7,1347.47,455.74]])

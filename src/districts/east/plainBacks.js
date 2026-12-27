@@ -1,68 +1,18 @@
-import {run,face,shell,stack,sash,door,wall,brick,slate,oak,pane,cream,stone,iron,sides,pi} from '../../architecture/range.js'
+import {run,shell,sash,wall,brick,slate,oak,stone} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
+import {cottages,red as clay,common,stock} from './stClementsHouses.js'
 import {world} from '../../survey/southRoads.js'
 
 // OS 25-inch street, plot and terrace lines, cross-checked against the
 // first edition six-inch survey. Boulter Street retains its Victorian
 // scale and roof shapes. Most of Caroline Street and Magdalen Prospect
 // have been replaced. Their brickwork, heights and details are inferred.
-const red='#994e3b',buff='#b08968',tile='#81513f',pale='#deceac',lime='#d1c6ad'
-const doors=['#254036','#4a2922','#354351',oak]
-
-function canted(f,u){
-  f.box(u,.397,.359,2.015,1.085,.661,brick)
-  f.box(u,.733,.444,2.213,.154,.884,stone)
-  f.box(u,1.576,.363,1.872,1.562,.639,pane)
-  sash(face(f,u,.612),0,1.549,1.064,1.468,2)
-  for(const k of sides){
-    const g=face(f,u+k*.891,.306,k*.773)
-    g.box(0,1.532,.049,.754,1.627,.117,cream)
-    g.box(0,1.534,.115,.617,1.447,.052,pane)
-    g.box(0,1.534,.162,.645,.071,.059,cream)
-    g.box(k*.355,1.532,.144,.109,1.679,.128,pale)
-  }
-  f.box(u,2.427,.413,2.322,.189,.981,cream)
-  f.box(u,2.673,.364,2.385,.154,1.173,slate,0,0,.31)
-}
-
-// Put a series of houses between successive changes of bearing. Each
-// house, bay and rear return has one level, including the end chimneys.
-function houses(a,b,A,B,n,d,h,r,finish,garden=0,returns=true){
-  const axis=run(a,b,A,B),w=axis.w/n
-  const line=i=>axis.point(w*(i-n*.5),0)
-  for(let i=0;i<n;i++){
-    const f=run(...line(i),...line(i+1)),k=i%2?-1:1
-    const c=finish[i%finish.length],u=k*(w/2-.876)
-    const back=shell(f,d,h,r,c)
-    door(f,u,.948,2.164,doors[(i+Math.floor(a))%doors.length])
-    if(garden){
-      canted(f,-k*.709)
-      f.box(u,2.512,.148,1.366,.118,.411,pale)
-      const gap=1.462
-      f.box(-k*gap/2,.146,garden,w-gap,.941,.217,red)
-      f.box(-k*gap/2,.637,garden,w-gap+.072,.117,.287,stone)
-      f.obstacle(-k*gap/2,garden,w-gap,.231)
-      f.box(k*(w/2-gap),.287,garden,.267,1.321,.267,brick)
-      f.box(k*(w/2-gap),.986,garden,.322,.124,.341,cream)
-      f.box(-k*w/2,.116,garden*.5,.176,.999,garden,red)
-      f.box(-k*w/2,.621,garden*.5,.245,.098,garden,stone)
-      f.obstacle(-k*w*.5,garden*.5,.161,garden)
-    }else sash(f,-k*.721,1.467,1.247,1.414)
-    sash(f,-k*.292,h-1.211,1.244,1.403)
-    sash(back,k*.453,h-1.211,1.046,1.271,2)
-    if(c===red||c===brick){
-      f.box(-k*.292,h-.424,.081,1.607,.173,.218,buff)
-      f.box(0,2.876,.039,w,.099,.124,buff)
-    }
-    if(i%2===0)stack(f,w/2-.163,h+r-.779,-d/2,3,brick)
-    if(returns){
-      const wing=face(f,0,-d-1.537,k*pi/2)
-      wing.w=3.174
-      shell(wing,w*.433,3.426,1.028,i%3?brick:c,slate)
-      sash(wing,-.414,1.615,1.07,1.147,2)
-      door(back,-k*1.073,1.018,2.109)
-    }
-  }
+const red='#994e3b',buff='#b08968',tile='#81513f'
+const source='OS 25-inch East SP5206. Boulter Street, city appraisal fig.33 and Street View May 2022 at 1500.73,390.50.'
+const inferred='Original lights, yard openings, bay spread, paint, demolished terraces and roofs.'
+function houses(id,from,to,count,depth,eaves,rise,wall,options){
+  cottages({id:'plain/'+id,from,to,count,depth,eaves,rise,wall,period:1899,source,inferred,
+    head:'plain',rows:4,...options})
 }
 
 function yard(a,b,A,B,d,h,c=brick){
@@ -87,24 +37,28 @@ function yard(a,b,A,B,d,h,c=brick){
 // Shallow gardens enclosed on three sides and a break in each terrace
 // where the streets turn. EA surface samples give ridges near 7.8 m.
 function boulter(){
-  houses(1485.37,392.27,1456.84,356.48,10,7.037,5.614,2.286,[red,brick,brick,brick,lime],1.849)
-  houses(1515.03,430.17,1488.44,396.71,9,7.168,5.721,2.209,[brick,brick,lime,brick,red,red],1.794)
-  houses(1473.21,356.64,1502.28,391.43,10,6.952,5.462,2.216,[red,red,brick,buff,red],1.766)
-  houses(1504.66,394.17,1537.07,437.99,12,6.812,5.511,2.071,[brick,red,brick,brick,lime],1.727)
+  const bay={head:'stone',rows:2,band:'buff',rails:true,wing:3.174,ends:[-1,1]}
+  houses('boulter-west-head',[1485.37,392.27],[1456.84,356.48],10,7.037,5.614,2.286,common,
+    {...bay,garden:1.849,bays:Array(10).fill('canted')})
+  houses('boulter-west-foot',[1515.03,430.17],[1488.44,396.71],9,7.168,5.721,2.209,clay,
+    {...bay,garden:1.794,bays:Array(9).fill('canted')})
+  houses('boulter-east-head',[1473.21,356.64],[1502.28,391.43],10,6.952,5.462,2.216,clay,
+    {...bay,garden:1.766,wing:2.13,bays:Array(10).fill('canted')})
+  houses('boulter-east-foot',[1504.66,394.17],[1537.07,437.99],12,6.812,5.511,2.071,common,
+    {...bay,garden:1.727,wing:[2.64,2.64,...Array(10).fill(3.174)],bays:Array(12).fill('canted')})
   // Boundary of the older plots on Bath Street, before the three arms
   // of Phelps Place. Keep the rear lane open at the terrace break.
   for(const e of [
     [1486.62,357.71,1502.8,376.49],[1502.8,376.49,1536.78,417.49],
-    [1536.78,417.49,1547.39,431.97],[1517.68,360.14,1542.19,393.71],
-    [1498.54,371.58,1521.49,355.94],[1504.62,378.11,1531.21,358.07],
-    [1509.29,384.29,1531.74,370.43],[1513.99,390.51,1529.43,380.24],
-    [1519.52,396.52,1549.48,377.91],[1525.26,403.19,1554.11,384.3],
-    [1530.51,409.41,1558.64,391.64],[1536.78,417.49,1559.15,403.21],
+    [1536.78,417.49,1547.39,431.97],
+    [1498.54,371.58,1521.49,355.94],[1504.62,378.11,1521.53,365.38],
+    [1509.29,384.29,1523.4,375.58],[1513.99,390.51,1524.83,383.3],
+    [1519.52,396.52,1530.66,389.68],[1525.26,403.19,1544.51,390.45],
+    [1530.51,409.41,1548.84,397.8],[1536.78,417.49,1559.15,403.21],
     [1541.91,425.51,1558.82,416.28],[1546.88,431.74,1559.39,424.51],
     [1449.28,364.61,1468.39,389.22],[1468.39,389.22,1487.57,414.79],
     [1487.57,414.79,1503.51,434.28],[1503.51,434.28,1510.62,446.81]
   ])wall(...e,1.511,buff)
-  yard(1535.81,362.54,1544.21,356.54,5.683,5.233,red)
   yard(1543.03,400.72,1554.04,393.59,3.58,3.183)
   yard(1541.19,451.27,1554.86,447.03,4.102,4.932)
   yard(1554.84,447.12,1560.16,445.76,6.361,4.801,red)
@@ -113,8 +67,10 @@ function boulter(){
 function caroline(){
   // The bare patch at the upper end is deliberate. The contemporary
   // sheet breaks off the built frontage well short of the river.
-  houses(1470.92,469.88,1456.48,438.21,8,6.283,5.136,1.842,[buff,brick,red,brick,brick,stone],0,false)
-  houses(1465.47,430.91,1478.71,460.87,7,6.141,5.264,1.938,[brick,brick,buff,red,stone],0,false)
+  houses('caroline-west',[1470.92,469.88],[1456.48,438.21],8,6.283,5.136,1.842,stock,
+    {ends:[1],wing:[0,0,0,0,1.94,0,0,0]})
+  houses('caroline-east',[1465.47,430.91],[1478.71,460.87],7,6.141,5.264,1.938,common,
+    {ends:[-1],head:'gauged',hand:-1,wing:[0,0,0,1.86,1.86,0,0]})
   yard(1437.98,383.76,1444.92,373.52,5.332,3.942)
   yard(1443.13,389.67,1455.96,381.58,2.232,2.244,red)
   for(const e of [
@@ -138,10 +94,14 @@ function caroline(){
 function prospect(){
   // The two small blocks lie beside the former landing for the
   // footbridge. They predate the modern halls occupying this bank.
-  houses(1394.21,433.02,1390.18,418.44,4,6.603,5.188,1.869,[red,buff,brick,brick],0,false)
-  houses(1399.31,415.8,1404.66,433.77,4,6.814,5.332,2.025,[brick,red,brick,stone],0,false)
-  houses(1409.57,485.55,1397.11,442.93,10,6.797,5.412,2.092,[brick,red,brick,buff,brick],0,false)
-  houses(1410.18,454.58,1414.96,473.79,4,6.827,5.287,2.013,[brick,brick,red,buff],0,false)
+  houses('prospect-west-head',[1394.21,433.02],[1390.18,418.44],4,6.603,5.188,1.869,common,
+    {ends:[-1,1],wing:1.85,gableBase:-1.86})
+  houses('prospect-east-head',[1399.31,415.8],[1404.66,433.77],4,6.814,5.332,2.025,common,
+    {ends:[-1,1],hand:-1,wing:2.39})
+  houses('prospect-west-foot',[1409.57,485.55],[1397.11,442.93],10,6.797,5.412,2.092,clay,
+    {ends:[1],head:'gauged',wing:[0,0,0,1.69,0,0,0,0,0,0]})
+  houses('prospect-east-foot',[1410.18,454.58],[1414.96,473.79],4,6.827,5.287,2.013,stock,
+    {ends:[-1],head:'stone',hand:-1})
   for(const e of [
     [1375.64,424.27,1384.24,421.86],[1375.84,428.92,1385.21,425.38],
     [1376.02,432.71,1386.21,429.47],[1376.33,436.41,1387.31,433.34],
@@ -174,6 +134,6 @@ export function plainBacks(s){
     [1413.2,437.56,5.92],[1425.23,449.43,4.818],[1429.76,469.22,5.134],[1444.53,447.19,4.19],
     [1455.11,412.71,5.613],[1481.94,430.75,4.37],[1496.46,435.47,5.102],
     [1521.32,372.27,5.192],[1536.58,380.49,7.22],[1542.26,387.11,6.27],[1537.11,400.48,7.63],
-    [1547.83,412.31,5.62],[1553.96,425.29,6.13],[1557.33,373.33,7.91]])
+    [1547.83,412.31,5.62],[1553.96,425.29,6.13]])
     tree(s,...world(a,b),h)
 }
