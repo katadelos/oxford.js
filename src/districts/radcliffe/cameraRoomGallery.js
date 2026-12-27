@@ -2,10 +2,11 @@ import {Color} from 'three'
 import {mobile} from '../../core/device.js'
 import {placed} from '../../core/placement.js'
 import {profile} from '../../architecture/geometry/moulding.js'
+import {roundAperture} from '../../architecture/geometry/aperture.js'
 import {revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {posedStatue} from '../../architecture/ornament/figureRelief.js'
-import {reading,aisle,stepRadius,gallery,south,cut} from './cameraFloor.js'
+import {reading,aisle,stepRadius,gallery,south,cut,spiral} from './cameraFloor.js'
 
 // Gibbs, Bibliotheca Radcliviana (1747), III–IV, IX, XI–XIV. Two little
 // doorways face each other down the annulus. The eighth great arch houses
@@ -73,44 +74,41 @@ function turn(f,col,trace,n=64,a=-PI,b=PI){
   })
 }
 
-function deck(f,stair){
-  const bottom=gallery-.32
-  const boards=['#956641','#a16e48','#996941','#9a6942','#a8754d']
-  const timber=a=>boards[Math.floor((a+half)*30/sector)%boards.length]
-  function floor(a,b,r,R){
-    for(const [y,col] of [[gallery,timber((a+b)/2)],[bottom,lime]])f.quad(col,
-      radial(a,r,y),radial(b,R,y),radial(b,wall+.035,y),radial(a,wall+.035,y))
-  }
-  // Intersect radial boards with both sides of the circular opening.
-  const limit=stair?asin(cut/south):0
-  const hit=a=>{
-    const c=chord(cut,Math.min(cut,Math.abs(south*sin(a)))),r=south*cos(a)
-    return [r-c,r+c]
-  }
+// The boards stop against the outside of the timber lining. Keep the
+// inside at the inferred stair radius, including on the stone landing.
+const lip=.066,nose=.024
+export function galleryDeck(){
+  const at=(a,r)=>[r*sin(a),r*cos(a)]
   const ends=samples(30,t=>sector*t-half)
-  if(stair)ends.push(...samples(24,t=>asin(cut*sin((t-.5)*PI)/south)))
-  ends.sort((a,b)=>a-b)
-  for(let j=1;j<ends.length;j++){
-    const a=ends[j-1],b=ends[j]
-    if(b-a<1e-7)continue
-    if(!stair||Math.abs((a+b)/2)>limit){
-      floor(a,b,stepRadius,stepRadius)
-      continue
-    }
-    const [r,u]=hit(a),[R,v]=hit(b)
-    floor(a,b,u,v)
-    for(const [y,col] of [[gallery,timber((a+b)/2)],[bottom,lime]])f.quad(col,
-      radial(a,stepRadius,y),radial(b,stepRadius,y),radial(b,R,y),radial(a,r,y))
-    for(const [x,z] of [[r,R],[u,v]])f.quad(dark,radial(a,x,bottom),
-      radial(b,z,bottom),radial(b,z,gallery),radial(a,x,gallery))
+  const boards=ends.slice(1).map((b,i)=>{
+    const a=ends[i]
+    return [at(a,stepRadius),at(b,stepRadius),at(b,wall+.035),at(a,wall+.035)]
+  })
+  const opening=roundAperture(boards,{centre:[0,south],radius:cut+lip,marks:spiral.map(t=>t.a)})
+  return {boards,opening,bottom:gallery-.32,railRadius:cut+(lip-nose)/2}
+}
+
+function deck(f,{boards,opening,bottom},stair){
+  const timber=['#956641','#a16e48','#996941','#9a6942','#a8754d']
+  const face=stair?f.tri:f.quad
+  for(const [i,board] of boards.entries()){
+    const panels=stair?opening.panels[i]:[board]
+    for(const panel of panels)for(const [y,col] of [[gallery,timber[i%timber.length]],[bottom,lime]])
+      face(col,...panel.map(([x,z])=>[x,y,z]))
   }
-  // A narrow timber nosing takes up the joint between the radial boards
-  // and the stone landing, whose treads divide the circle differently.
   if(stair){
-    const p=(t,r,h)=>[r*sin(t),gallery+h,south+r*cos(t)]
-    band(f,'#774b2a',48,t=>[p(2*PI*t,cut-.024,.008),p(2*PI*t,cut+.066,.002)])
-    band(f,dark,48,t=>[p(2*PI*t,cut-.024,.008),p(2*PI*t,cut-.024,-.059)])
-    band(f,dark,48,t=>[p(2*PI*t,cut-.024,-.059),p(2*PI*t,cut+.012,-.059)])
+    // From the board joint over the eased nose, down the well and back
+    // under the plaster. Both returns use the actual cut edge.
+    const section=([x,z])=>{
+      const p=(d,y)=>[x*(cut+d)/(cut+lip),y,south+(z-south)*(cut+d)/(cut+lip)]
+      return [[x,gallery,z],p(.004-nose,gallery+.008),p(-nose,gallery+.004),p(-nose,gallery-.059),
+        p(0,gallery-.059),p(0,bottom),[x,bottom,z]]
+    }
+    const rim=opening.rim.map(section)
+    for(const [i,b] of rim.entries()){
+      const a=rim.at(i-1)
+      for(let j=1;j<b.length;j++)f.quad(j===1?'#774b2a':dark,a[j-1],b[j-1],b[j],a[j])
+    }
   }
   turn(f,pale,[[7.52,bottom-.01],[7.31,bottom-.01],[7.31,bottom+.05],[7.36,bottom+.08],
     [7.36,gallery-.11],[7.294,gallery-.048],[7.294,gallery+.006],[7.55,gallery+.006]],10,-half,half)
@@ -227,13 +225,13 @@ function serviceDoors(f){
   }
 }
 
-export function cameraGallery(f){
+export function cameraGallery(f,layout){
   for(let i=0;i<8;i++){
     const g=bay(f,i*sector)
     pier(bay(f,i*sector+half))
     lining(g,drum,18.28,24.22,1.05,7.65,[[19.97,23.25,.17]])
     if(i===4)continue
-    deck(g,i===0)
+    deck(g,layout,i===0)
     lining(g,wall,aisle,16.84,.706,13.1,[[8.97,10.37],[12.18,15.06]])
     pediment(g)
   }

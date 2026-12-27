@@ -2,7 +2,7 @@ import * as T from 'three'
 import {portraitBust} from '../../architecture/ornament/figureRelief.js'
 import {mobile} from '../../core/device.js'
 import {lazyTexture} from '../../core/lazyTextures.js'
-import {sweep,revolve} from '../../architecture/geometry/surfaces.js'
+import {sweep,revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {stairs,spiral,oval,winding,gallery,reading,aisle,well,south,cut,entrance,store,storeSill,stepRadius,rx,rz,consoleShelf} from './cameraFloor.js'
 import {doorPlane} from './cameraExteriorStair.js'
 
@@ -58,41 +58,44 @@ function handrail(f){
     f.ball(x,y+.037,z,.074,.065,.074,rail)
   }
 }
-function galleryRail(f){
-  const at=(t,y,d=.065)=>[(cut-d)*Math.cos(t),y,south+(cut-d)*Math.sin(t)]
+function galleryRail(f,{railRadius}){
+  // The rising rail stands on the stone treads. The level guard stands
+  // on the timber lip. The newels receive both rails in their cheeks.
+  const lower=cut-.065,post=(lower+railRadius)/2
+  const at=(t,y,r)=>[r*Math.cos(t),y,south+r*Math.sin(t)]
   f.cyl(0,(aisle+gallery+.98)/2,south,.145,.145,gallery+.98-aisle,oak,14)
   for(const y of [aisle+.12,gallery+.9])f.cyl(0,y,south,.18,.18,.14,rail,14)
   f.ball(0,gallery+1.03,south,.13,.13,.13,rail)
   for(const {a,b,y,rise} of spiral){
     if(!rise){
       for(let j=0;j<5;j++){
-        const r=.145+j*(cut-.21)/4
-        const [x,h,z]=at(b,y,cut-r)
+        const r=.145+j*(post-.145)/4
+        const [x,h,z]=at(b,y,r)
         f.box(x,h+.46,z,.039,.92,.039,iron)
       }
-      f.beam(...at(b,y+.94,cut-.145),...at(b,y+.94),.081,rail)
+      f.beam(...at(b,y+.94,.145),...at(b,y+.94,post),.081,rail)
       continue
     }
-    for(const [lo,hi] of [[y-rise,y],[gallery,gallery]]){
-      for(const v of [.84,.94])f.beam(...at(a,lo+v),...at(b,hi+v),v===.94?.079:.021,v===.94?rail:iron)
+    for(const [lo,hi,radius] of [[y-rise,y,lower],[gallery,gallery,railRadius]]){
+      for(const v of [.84,.94])f.beam(...at(a,lo+v,radius),...at(b,hi+v,radius),v===.94?.079:.021,v===.94?rail:iron)
       for(const j of [.16,.67]){
-        const [x,h,z]=at(a+j*(b-a),hi)
+        const [x,h,z]=at(a+j*(b-a),hi,radius)
         f.box(x,h+.429,z,.022,.88,.022,iron)
         f.cyl(x,h+.103,z,.027,.04,.095,copper,6)
       }
     }
   }
   for(const t of [spiral[0].a,spiral.at(-2).b]){
-    const [x,h,z]=at(t,gallery)
+    const [x,h,z]=at(t,gallery,post)
     f.cyl(x,h+.478,z,.045,.064,.966,oak,9)
     f.ball(x,h+1.016,z,.07,.079,.07,rail)
   }
 }
-function flight(f,steps,point){
-  for(const {a,b,y,rise} of steps){
-    const count=rise?2:8
-    for(let i=0;i<count;i++){
-      const t=a+(b-a)*i/count,u=a+(b-a)*(i+1)/count
+function flight(f,steps,point,deck){
+  for(const [j,{a,b,y,rise}] of steps.entries()){
+    const angles=deck?deck.opening.spans[j]:samples(rise?2:8,t=>a+(b-a)*t)
+    for(let i=0;i<angles.length-1;i++){
+      const t=angles[i],u=angles[i+1]
       const p=point(t,y),q=point(u,y),r=point(u,y,true),s=point(t,y,true)
       const h=y-.19
       f.quad(stone,p,q,r,s)
@@ -105,8 +108,12 @@ function flight(f,steps,point){
       }
       f.quad(soffit,point(t,h),point(u,h),point(u,h,true),point(t,h,true))
       f.quad(lime,s,r,point(u,h,true),point(t,h,true))
-      if(point===winding)f.quad(oak,p,q,point(u,h),point(t,h))
-      else if(rise){
+      if(point===winding){
+        // The lining owns the face above the soffit. Only the projecting
+        // part of a tread below it needs its own edge.
+        const top=Math.min(y,deck.bottom)
+        if(top>h)f.quad(oak,point(t,top),point(u,top),point(u,h),point(t,h))
+      }else if(rise){
         // Stepped stone skirting beds the wide ends into the curved wall.
         const lip=(t,h)=>[-(rx-.043)*Math.sin(t),h,well-(rz-.043)*Math.cos(t)]
         f.quad(soffit,lip(t,y-rise),lip(u,y-rise),lip(u,y+.129),lip(t,y+.129))
@@ -122,7 +129,7 @@ function flight(f,steps,point){
           f.quad(joint,point(a-d,y-.03),point(a-d,y-.03,true),point(a,y-.055,true),point(a,y-.055))
         }
       }
-      if(i===count-1)f.quad(soffit,q,r,point(u,h,true),point(u,h))
+      if(i===angles.length-2)f.quad(soffit,q,r,point(u,h,true),point(u,h))
     }
   }
 }
@@ -286,8 +293,11 @@ function landing(f){
 export function cameraStairs(f){
   stairWall(f)
   flight(f,stairs,oval)
-  flight(f,spiral,winding)
   handrail(f)
-  galleryRail(f)
   landing(f)
+}
+
+export function galleryStair(f,deck){
+  flight(f,spiral,winding,deck)
+  galleryRail(f,deck)
 }

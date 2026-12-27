@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {cameraGallery} from './cameraRoomGallery.js'
+import {cameraGallery,galleryDeck} from './cameraRoomGallery.js'
 import {workshop} from '../../core/scene.js'
 import {cameraStore,cameraCases} from './cameraRoomStore.js'
-import {cameraStairs} from './cameraRoomStairs.js'
+import {cameraStairs,galleryStair} from './cameraRoomStairs.js'
 import {cameraReading} from './cameraRoomReading.js'
 import {reading,stepRadius,aisle} from './cameraFloor.js'
 
@@ -96,8 +96,12 @@ export function cameraRooms(m){
   // The first turn silhouettes against the bookstack from the north gate.
   interior(m,cameraStairs,58,3)
   interior(m,f=>{
+    // The lining closes the upper treads and carries the level guard.
+    // Keep all three on the same distance switch and centre.
+    const layout=galleryDeck()
     pavement(f)
-    cameraGallery(f)
+    galleryStair(f,layout)
+    cameraGallery(f,layout)
   },42,10)
   interior(m,cameraReading,28,11)
   interior(m,cameraStore,58,3)
