@@ -171,6 +171,24 @@ Keep a fixed session for one detail. First compare its outline and cut against t
 - First pair → edit between calls. Defaults front, path, oblique, section. Exact occurrence → replace component ID with `--building exeter/broad/west --elevation front --part room-2-0`. Stock = recorded opening dimensions + host, live shared joinery. Host edit → refresh measurements. Bespoke → production recipe. `sheet --part` frames part, builds whole.
 - Trace → `--views path`, read `svg`, `paths`, `overlay`. Authored = stone before triangulation. `derived: true` = projected silhouette, fine detail can vanish. Follow perimeter + every hole incl. spandrel panes. Blind trefoil or clear? `--views section,profile` → steps, rebate, glass depth from wall face. Catch crossed contours, daylight leaks, backing penetration, missed cuts, bars across void. Typical + exception (attic), then lit.
 - Saved comparison → `--reference exeter/broad/west:window`. Registered → confirm name + plane, `./oxford component --building exeter/broad/west --part room-2-0 --registered room-2-0 --live --touch --session ex-detail`. Loopback editor, photo under front path. Zoom/pan/adjust lines, edit shared emitter, keep editor across saves. Drop `--live` for sheet.
+
+#### Carry the opening ID through the cut
+
+For a bespoke light, put the part name on the frame before emitting the first stone. The sill and label stops can fall outside the glazing callback. See [Exeter](src/colleges/exeterWindows.js) for two lights with different settings.
+
+```js
+import {costs} from '../core/inspection.js'
+
+function chamberLight(f,id,x,y){
+  if(costs)f=costs.part(f,id)
+  // Pass this frame to the sill, tracery and glazing builders.
+}
+```
+
+- For a shared mesh, call `costs?.slice(batch,f,material)` before appending the first index or vertex for each contribution. Call `costs?.merged(mesh,batch)` once when the mesh exists. [St Mary’s glass](src/districts/radcliffe/maryGlass.js) shows how unindexed painted strips keep separate owners.
+- For a deferred emitter, retain the frame until drawing. Where only numeric rows survive, capture `costs.active` at collection and use `costs.emit(owner,draw,...args)` on replay. Guard both operations with `if(costs)`. [Wall cuts](src/core/reveals.js) follow this pattern.
+- Use the existing profile builders to inspect the authored path. A new contour primitive can use `profiles` from the same inspection module before triangulation. Keep temporary contour arrays inside the observer guard.
+
 ## Diagnose the visible fault
 
 | Reject this result | Repair it here | Check it from |
