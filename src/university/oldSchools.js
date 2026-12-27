@@ -2,11 +2,11 @@ import {schoolsOrigin,schoolsAngle} from '../survey/radcliffeSurvey.js'
 import {fiveOrders} from './fiveOrders.js'
 import {placed} from '../core/placement.js'
 import {divinitySchool} from './divinitySchool.js'
-import {arcade,archHead,curve,spire,tracery,vault} from './schoolsFabric.js'
+import {arcade,archHead,curve,spire,tracery} from './schoolsFabric.js'
 import {face as plane,sides,pi} from '../architecture/range.js'
 import {masonry} from '../architecture/materials.js'
 import {site} from '../core/site.js'
-import {pendant} from '../districts/central/pavement.js'
+import {passage} from './oldSchoolsGates.js'
 
 // South-west corner of Schools Quadrangle. NLS 25-inch plan, EA 1 m
 // DSM minus DTM and the 2013 Old Bodleian Conservation Plan §§3.3.1–2.
@@ -25,78 +25,6 @@ export function oldSchools(){
       s.gable(x+(along?0:k*(l/2-.11)),eave,z+(along?k*(l/2-.11):0),.22,rise,b,stone,a)
     }
     s.box(x,eave+rise,z,l,.16,.2,'#88827b',a)
-  }
-  // RCHME (1939), Bodleian ground plan and plate, Gate-Hall vault.
-  // Three star vaults run through each narrow range. The great gate
-  // has one lierne vault between paired, studded oak doors.
-  function passage(x,z,w,d,along=false){
-    const g=plane(s,x,z,along?right:0)
-    const r=w/2,h=2.15+r
-    g.footprint(0,0,w,d)
-    for(const k of sides){
-      const end=plane(g,0,k*d/2,k>0?0:pi)
-      archHead(end,r,2.15,r,h+.24,.34,stone,0)
-      for(const a of sides){
-        for(let i=0;i<4;i++){
-          const b=pi*(i+.5)/8
-          const u=r+.34
-          end.box(a*u*Math.cos(b),2.15+u*Math.sin(b),.24,.133,.133,.09,pale,0,pi/4)
-        }
-        end.box(a*(r+.32),2.16,.13,.6,.19,.41,pale)
-      }
-      end.box(0,h+.36,.071,w+1.12,.14,.51,light)
-    }
-    g.box(0,(16+h+.21)/2,0,w,16-h-.21,d,stone)
-    vault(plane(g,0,0,right),d-.61,w,2.21,r+.15,along?1:3,'passage')
-    pendant(g,0,h+.04,0)
-    if(along){
-      // University arms in the vault and the carved stops beside the oriel.
-      const outer=plane(g,0,d/2)
-      for(const k of sides){
-        outer.box(k*2.32,3.28,.09,.133,2.37,.33,pale)
-        outer.ball(k*2.33,2.21,.243,.172,.172,.18,honey)
-        outer.ball(k*2.33,2.19,.347,.091,.137,.141,pale)
-        outer.ball(k*1.93,3.98,.14,.241,.267,.129,shadow)
-        outer.box(k*1.93,3.99,.233,.25,.25,.094,honey,0,pi/4)
-        for(let i=0;i<5;i++){
-          const a=pi*i/2.5
-          outer.ball(k*1.93+.274*Math.sin(a),3.98+.287*Math.cos(a),.21,.088,.094,.102,pale)
-        }
-      }
-      g.cyl(0,h-.178,0,.274,.217,.137,shadow,8)
-    }
-    if(!along){
-      // The open gates fold into the passage. A radial fan of wrought
-      // iron fills the round head on the street side.
-      const e=plane(g,0,z===-5?4.76:-4.76,z===-5?0:pi)
-      e.box(0,2.15,0,w,.07,.095,iron)
-      for(let i=-6;i<=6;i++){
-        const a=i*pi/14
-        e.beam(0,2.15,0,r*Math.sin(a),2.15+r*Math.cos(a),0,.024,iron)
-      }
-      for(let i=-5;i<=5;i++){
-        const a=i*pi/12,u=.927*Math.sin(a),y=2.15+.927*Math.cos(a)
-        curve(e,u,y,-.009,.095,.112,.027,iron,0,6)
-      }
-      for(const k of sides){
-        const gate=plane(e,k*(r-.09),-.61,-k*right)
-        for(let i=-4;i<=4;i++)gate.box(i*.127,1,0,.027,2.25,.027,iron)
-        for(const y of [.16,.67,2.06])gate.box(0,y,0,1.14,.052,.08,iron)
-        gate.obstacle(0,0,1.14,.087)
-      }
-    }
-    if(along)for(const k of sides){
-      const leaf=plane(g,k*(r-.09),d/2-1.27,-k*right)
-      leaf.box(0,1.84,0,2.03,3.86,.148,oak)
-      leaf.block(0,0,2.03,.148,false)
-      for(let i=-1;i<=1;i++)for(let j=0;j<5;j++){
-        const u=.63*i,y=.41+j*.71
-        leaf.box(u,y,.071,.55,.62,.076,iron)
-        leaf.box(u,y,.112,.43,.51,.074,oak)
-        leaf.box(u,y,.164,.237,.237,.057,'#805834',0,pi/4)
-        leaf.ball(u,y,.201,.061,.061,.034,light)
-      }
-    }
   }
   // Painted school titles and studded leaves. Door positions follow the
   // inventory plan. Lettering, colour and abbreviated legends inferred.
@@ -203,7 +131,7 @@ export function oldSchools(){
   // Wall ends and returns on the OS plan in the rotated frame.
   for(const z of [-5,-45.5]){
     for(const [l,r] of [[0,17.43],[19.87,44.5]])range((l+r)/2,z,r-l,10,15.96,1.83)
-    passage(18.65,z,2.44,10)
+    passage(s,18.65,z,2.44,10)
     for(const k of [-1,1])s.box(18.65,16.875,z+k*2.5,2.46,.18,5.33,lead,0,0,k*.351)
     const outward=z===-5?0:Math.PI
     const ext=face(0,z===-5?0:-50.5,outward),d=z===-5?1:-1
@@ -222,7 +150,7 @@ export function oldSchools(){
     }
   }
   for(const z of [-16.65,-33.85])range(39.75,z,9.5,13.3,15.96,1.83,true)
-  passage(39.75,-25.25,3.9,9.5,true)
+  passage(s,39.75,-25.25,3.9,9.5,true)
   const east=face(44.5,-25.25,right),west=face(35,-25.25,-right)
   for(const k of [-1,1]){
     const l=k===1?4.65:-25.25,r=k===1?25.25:-4.65
@@ -230,14 +158,6 @@ export function oldSchools(){
     west.front(k===1?4.65:-10.85,k===1?10.85:-4.65,[7.53*k],[10.32*k])
   }
   masonry(s,39.75,15.2,-25.25,9.5,21.68,9.3,stone,0,'ashlar')
-  for(const side of [east,west]){
-    side.arch(0,1.95)
-    for(let j=0;j<5;j++){
-      const y=5.15+j*5.18
-      side.box(0,y,0,9.66,.35,.62,pale)
-      side.box(0,y-.28,0,9.5,.19,.45,shadow)
-    }
-  }
   fiveOrders(s,east,west,face)
   // Stair towers occupy the re-entrant corners, including the half landings.
   for(const x of [4.28,32.53])for(const z of [-12.45,-38.05]){
