@@ -17,6 +17,8 @@ function stick(id){
     else state.since=null
   }
   function release(){
+    if(pointer===undefined)return
+    if(pad.hasPointerCapture(pointer))pad.releasePointerCapture(pointer)
     pointer=undefined
     knob.style.transform=''
     pad.classList.remove('active')
@@ -24,16 +26,23 @@ function stick(id){
     state.since=null
   }
   pad.onpointerdown=e=>{
-    if(pointer!==undefined)return
+    if(e.button!==0)return
+    if(pointer!==undefined&&pointer!==e.pointerId&&pad.hasPointerCapture(pointer))return
+    release()
+    pad.setPointerCapture(e.pointerId)
     pointer=e.pointerId
-    pad.setPointerCapture(pointer)
     pad.classList.add('active')
     steer(e)
   }
   pad.onpointermove=steer
-  pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{
+  function end(e){
     if(e.pointerId===pointer)release()
   }
+  // Capture interrupted before the first move can leave the up or cancel
+  // on another element without ever firing lostpointercapture on the pad.
+  addEventListener('pointerup',end,true)
+  addEventListener('pointercancel',end,true)
+  pad.onlostpointercapture=end
   return state
 }
 
@@ -74,6 +83,7 @@ export function touchControls(){
   }
   function release(){left.release();right.release();speed(false)}
   addEventListener('blur',release)
+  addEventListener('pagehide',release)
   document.addEventListener('visibilitychange',release)
   addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch')document.body.classList.add('touch')
