@@ -1,6 +1,9 @@
+import {Vector3} from 'three'
 import {facingDepth} from '../core/facade.js'
+import {placed} from '../core/placement.js'
 import {building} from './building.js'
-import {face,pitch,pi} from './range.js'
+import {wallInfill} from './gable.js'
+import {face,pitch,pi,groundLevel,gradedSill} from './range.js'
 
 // One rigid shell and two cut faces for the full run. Plot centres are
 // measured left to right from the street, so the rear sees -x.
@@ -21,5 +24,67 @@ export function pairedTerrace(s,spec){
     b.part(id,{kind:'house',x,y:eaves/2,width:span,height:eaves,door,window,party})
     plots.push({id,index:i,x,hand,width:span,door,window,party})
   }
-  return {building:b,front,rear,plots}
+  return {building:b,front,rear,plots,rearWings:options=>rearWings(rear,plots,eaves,options)}
+}
+
+// Two wash houses meet at the door-side party line. The shorter plan
+// sets the common ground station, so even unequal wings have one ridge.
+// A lone house at either end keeps its own half and a closed high wall.
+function rearWings(rear,plots,top,{id,width,depth,base,eaves,wall,groundInset=0,roof}){
+  const {rise,cover,thickness,out}=roof
+  const lengths=plots.map(p=>typeof depth==='function'?depth(p):depth)
+  if(!(id&&width>facingDepth&&eaves>base&&rise>0&&out>=0&&thickness>0&&groundInset>=0&&wall?.role&&cover)
+    ||plots.some((p,i)=>!(Math.abs(p.hand)===1&&width+out<=p.width&&lengths[i]>facingDepth&&lengths[i]>=groundInset)))
+    throw Error('Invalid rear wing dimensions or wall material for '+id)
+  const slope=rise/width,angle=Math.atan(slope),cos=Math.cos(angle)
+  const ridge=eaves+rise+thickness/cos
+  return plots.map(p=>{
+    const {index,hand:k}=p,mate=plots[index+k],d=lengths[index]
+    const party=-(p.party??mate?.party??p.x+k*p.width/2)
+    const shared=mate?Math.min(d,lengths[mate.index]):0
+    const datum=groundLevel(rear,party,(shared||d)-groundInset)
+    const f=placed(rear,0,0,0,datum),side=party+k*width,x=party+k*width/2
+    const name=p.id+'-'+id,run=d-facingDepth
+    const end=rear.elevation(name+'-end',face(f,x,d),{width,base,top:eaves,wall,skin:true})
+    const flank=rear.elevation(name+'-side',face(f,side,run/2,k*pi/2),
+      {width:run,base,top:eaves,wall,skin:true})
+    f.box(x-k*facingDepth/2,(eaves+base)/2,run/2,width-facingDepth,eaves-base,run,wall)
+    f.block(x,d/2,width,d)
+    rear.abut(end,{base,top:eaves})
+    rear.part(name,{kind:'wing',x,y:datum+(ridge+base)/2,z:d/2,width,height:ridge-base,
+      depth:d,party,eaves:datum+eaves,ridge:datum+ridge})
+
+    // End triangle and any exposed party cheek, in the wall's own bond.
+    const {vertices,pose}=wallInfill(f,wall),v=new Vector3()
+    function triangle(a,b,c){
+      for(const point of k>0?[a,b,c]:[a,c,b])v.fromArray(point).applyMatrix4(pose).toArray(vertices,vertices.length)
+    }
+    const foot=[party,eaves,d],peak=[party,eaves+rise,d]
+    triangle(foot,[side,eaves,d],peak)
+    if(shared<d){
+      const start=[party,eaves,shared]
+      triangle(foot,peak,start)
+      triangle(peak,[party,eaves+rise,shared],start)
+    }
+    // Both upper arrises meet at the shared ridge above the party wall.
+    const reach=width+out
+    f.box(party+k*(reach-thickness*Math.sin(angle))/2,ridge-(reach*slope+thickness*cos)/2,
+      (d+out)/2,reach/cos,thickness,d+out,cover,0,-k*angle)
+
+    // Ground and plot limits use the aperture. The standard stone in
+    // core/scene.js projects 73.5 mm past each jamb. Sample the slate
+    // under its uphill end, stopping at the party ridge.
+    function rearOpening({level,clearance,at=.11,roofGap=.14,headLimit=top,...o}){
+      const {x,width,height}=o
+      const near=k*(x-party)-width/2,eps=1e-7
+      const uphill=o.sill===false?near:Math.max(0,near-.147/2)
+      let sill=level
+      if(clearance!==undefined)sill=Math.max(sill,gradedSill(rear,x,width,clearance,at))
+      if(uphill<=reach)sill=Math.max(sill,datum+ridge-slope*uphill+roofGap)
+      if(!(width>0&&height>0&&near>=-eps&&near+width<=p.width+eps&&sill+height<=Math.min(headLimit,top)+eps))
+        throw Error('Rear opening outside '+name+' plot or above head limit: '+o.id)
+      rear.opening({...o,y:sill+height/2})
+    }
+    return {frame:f,end,flank,x,side,party,width,depth:d,eaves,rearOpening}
+  })
 }

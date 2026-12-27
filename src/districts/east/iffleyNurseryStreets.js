@@ -100,29 +100,16 @@ function canted(f,p,y,high){
   f.block(x,.44,2.21,.88)
 }
 
-// The high edges of the paired wash-house roofs meet over the party
-// wall. Doors to the separate side yards are on the exposed returns.
-function yard(rear,p,length,depth,close){
-  const {hand:k,width:w,id}=p
-  const wing=w*.48,party=-p.x-k*w/2,u=party+k*wing/2
-  const d=Math.min(depth,length-1.85),height=2.53,side=party+k*wing
-  // The wing stands down the garden, often considerably below the
-  // parlour. Derive its datum at the shared ridge and the sill at
-  // the outside wing wall so that each pair has one roof.
-  const f={...placed(rear,0,0,0,groundLevel(rear,party,d-.93)),elevation:rear.elevation}
-  const end=f.elevation(id+'-scullery-end',face(f,u,d),{width:wing,base:-1.2,top:height,wall:red,skin:true})
-  const flank=f.elevation(id+'-scullery-side',face(f,side,(d-.16)/2,k*pi/2),
-    {width:d-.16,base:-1.2,top:height,wall:red,skin:true})
-  f.box(u-k*.08,(height-1.2)/2,(d-.16)/2,wing-.16,height+1.2,d-.16,red)
-  f.block(u,d/2,wing,d)
-  light(end,'light',0,1.51,1.14,1.16)
+// The doors face separate side yards. Keep the wash-house window above
+// the bank even when the garden climbs away from the party line.
+function yard(p,length,close,{frame:f,end,flank,x:u,side,width:wing,depth:d,eaves}){
+  const {hand:k,width:w}=p
+  light(end,'light',0,Math.max(.93,gradedSill(end,0,1.14,.568,.15))+.58,1.14,1.16)
   const door=-k*(d/2-.93)
   flank.door({id:'yard',x:door,sill:gradedSill(flank,door,1,.12),width:.91,height:1.94,
     kind:'boarded',paint})
-  f.box(u,2.58,d/2,wing-.014,.56,d-.013,red,0,-k*.142)
-  f.box(u+k*.045,2.89,d/2,wing+.11,.124,d+.21,slates,0,-k*.142)
-  f.box(side+k*.095,2.675,d/2,.105,.109,d+.12,iron)
-  pipe(flank,k*(d/2-.41),2.663,.099)
+  f.box(side+k*.095,eaves-.025,d/2,.105,.109,d+.12,iron)
+  pipe(flank,k*(d/2-.41),eaves-.037,.099)
   const yardX=u+k*(wing+.76)/2
   path([f.survey(yardX,.48),f.survey(yardX,d+.88)],.97)
   const plotEnd=groundLevel(f,-p.x,length)
@@ -187,9 +174,16 @@ function terrace(id,line,start,offset,n,form,{length=16,depth=8.1,wing=4.35,
   const high=form==='raised',pent=form==='pent',gable=form==='gable'
   const y=Math.max(high?1.32:sill,groundLevel(s,-s.w/2)+.175,groundLevel(s,s.w/2)+.175)
   const h=y+5.67,rise=depth*.314
-  const {building:model,front:f,rear,plots}=pairedTerrace(s,{id:'iffley-fields/'+id,width:s.w,houses:n,
+  const {building:model,front:f,rear,plots,rearWings}=pairedTerrace(s,{id:'iffley-fields/'+id,width:s.w,houses:n,
     storeys:2,doorInset:.91,windowFraction:.156,depth,eaves:h,base:-1.42,wall,
     period,source,inferred,roof:{type:'pitched',rise,cover:slates}})
+  const garden=p=>Array.isArray(length)?length[p.index]:length
+  // One slate pitch across each half. Keep the 2.89 m mid-slope datum
+  // on the narrower plots and step the ridge between successive pairs.
+  const width=plots[0].width*.48,angle=.142,thickness=.124,wingRise=width*Math.tan(angle)
+  const wings=rearWings({id:'scullery',width,depth:p=>Math.min(wing,garden(p)-1.85),
+    base:-1.2,groundInset:.93,eaves:2.89-wingRise/2-thickness/(2*Math.cos(angle)),wall:red,
+    roof:{rise:wingRise,cover:slates,thickness,out:.105}})
   for(const plane of [f,rear])plane.box(0,h-.12,.098,s.w,.136,.182,iron)
   if(pent){
     f.box(0,y+2.63,.463,s.w,.118,1.047,slates,0,0,.246)
@@ -231,11 +225,13 @@ function terrace(id,line,start,offset,n,form,{length=16,depth=8.1,wing=4.35,
       light(g,'attic',0,h+.622,1.34,.914)
     }
     entrance(f,p,y,gate,high,wall===stock?'#34404b':high||gable?claret:paint)
-    const kitchen=Math.max(y+1.42,groundLevel(rear,-x,.15)+1.278)
-    light(rear,id+'-kitchen',-x,kitchen,1.07,1.42)
-    light(rear,id+'-bed',-x,h-1.32,1.07,1.42)
-    light(rear,id+'-stair',-door,h-1.67,.72,1.15)
-    yard(rear,p,Array.isArray(length)?length[p.index]:length,wing,close)
+    const addition=wings[p.index],bed=h-1.32
+    addition.rearOpening({...sash,id:id+'-kitchen',x:-x,width:1.07,height:1.42,
+      level:y+.71,clearance:.568,at:.15,headLimit:bed-.71-.14})
+    light(rear,id+'-bed',-x,bed,1.07,1.42)
+    addition.rearOpening({...sash,id:id+'-stair',x:-door,width:.72,height:1.15,
+      level:h-2.245,roofGap:.14})
+    yard(p,garden(p),close,addition)
     if(k>0){
       const party=p.x-p.width/2
       stack(f,party+(p.index===0?.752:0),h+rise-.22,-depth/2,p.index===0?3:4,wall)
