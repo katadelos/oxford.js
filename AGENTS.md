@@ -70,10 +70,11 @@ Upper window edit → skip road survey, repeat pavement lint, city rebuild, pack
 
 ## Spend the context on the building
 
+- Read the relevant section once. `./oxford guide roofPlanes --limit 2` → `./oxford guide --section FILE:LINE` from `at`. Use the current field checklist before modelling.
 - Start with `./oxford packet ID`. Read the owner, measured faces, neighbours, schedule, claims and registration names. Missing bounds → claims unknown. Use `work open ID` for individual cuts and the complete evidence list. A current survey supplies the city record. A filtered workshop lookup can measure new builders in the selected scene. A changed host needs a fresh measurement before replaying stock parts.
 - Find the construction once. `./oxford recipe gothicOrder --limit 2` → signatures, production calls, importers. Narrow by caller or module. `./oxford recipe --example FILE:LINE:COLUMN` with a returned address → exact source. Check the receiver. Similar method names can belong to different orders.
 - `./oxford check ID` chooses a touch sheet. Component ID → isolated recipe. Building + `--part` → registered occurrence, surveyed stock or assembled detail. `--context` → keep the neighbours. `--path E S E S` → numeric city audit. Use explicit workshop commands for a variant, fixed comparison or different camera. [Examples](README.md#start-a-modelling-task).
-- Open the returned board once. Read warnings even on a cache hit. Compact result → `./oxford explain RUN list` then `./oxford explain RUN FINDING` for a disputed contact or issue. Full saved result → `./oxford explain RUN`. Machine consumers request `--full` up front. Preserve IDs in handoffs. An absent finding may simply have moved.
+- Open the returned board once. Read warnings even on a cache hit. Compact result → `./oxford explain RUN list` then `./oxford explain RUN FINDING` for a disputed contact or issue. Read one value with `./oxford explain RUN --field /views/0/file`. Compare findings with `list --new`, `--updated` or `--removed`. Full saved result → `./oxford explain RUN`. Machine consumers request `--full` up front. Preserve IDs in handoffs. An absent finding may simply have moved.
 - For repetition, test the awkward bay and reserve the passage before cutting. [Opening rows and measured joins](MODELLING.md#set-out-a-row-before-cutting-the-wall) allow a named omission, altered station, minimum pier or shared core axis. Keep source observations independent of generated counts.
 
 ## Work a street between edits
@@ -88,7 +89,7 @@ Use the [persistent street workshop](README.md#persistent-street-workshop) when 
 ```
 
 - Make the edit between street calls. Repeat the name for the same eyes and paths. Name doubles as session unless you set `--session`. A pinned team uses the same `--scene NAME` on each call, with `scene sync NAME FILE...` before replay. Sync complete imports in one batch. Keep each author's pin independent.
-- One identified range → `street shop --building high-street/22`. Multiple photos → repeat `--match PHOTO` on the first call. Saved city approaches → `--camera NAME`. Unmeasured street → `render` in the city. Resolve an unfamiliar address with `packet` or a filtered workshop list before paying for a full survey.
+- One identified range → `street shop --building high-street/22`. Multiple photos → repeat `--match PHOTO` on the first call. Saved city approaches → `--camera NAME`. Unregistered assembly → `street NAME --builder MODULE:EXPORT` with fixed bounds and eyes. Add `--context` for neighbours, `--paired` for touch and desktop. Verify the final city sightline. Resolve an unfamiliar address with `packet` or a filtered workshop list before paying for a full survey.
 - Inspect `pixels` after an edit. A changed camera input can yield the same picture. Confirm the part occupies the changed region. A clean unchanged replay measures cache reuse. Time a real revision separately, including sync. Check `discoveryMs`, `checkMs` and `viewMs` before attributing delay to the renderer.
 - `street railway --physical --detail-loss` → trace an unsupported member, fanlight obstruction or a difference in touch detail. Repeat expensive checks at the affected scale. A near building name is a lead. Use the reported owner and inspect the actual meeting in section.
 - A local probe covers the selected obstacles and paving. Keep the final integrated route across bends, special decks and both ends of a passage. Integrator checks the joined city once. Send the exact bounds, camera, path, scene generation, finding and any missing context.
@@ -103,17 +104,7 @@ Use the [persistent street workshop](README.md#persistent-street-workshop) when 
 
 [Workshop](README.md#building-workshop) + [construction](MODELLING.md). Keep hard case on true host, material, aperture, orientation, depth. Front hides rebate. Take oblique or cut.
 
-```sh
-./oxford component exeter/chamber-window --session ex-detail --touch
-./oxford component exeter/chamber-window --session ex-detail --touch --compare previous
-./oxford component exeter/chamber-window --variants --touch --session ex-detail
-./oxford component exeter/dormer --views front,below,oblique --touch --session ex-detail
-./oxford sheet exeter/broad/west --part room-0-0 --views front,oblique --touch --session ex-detail
-```
-
-- First pair → edit between calls. Defaults front, path, oblique, section. Exact occurrence → replace component ID with `--building exeter/broad/west --elevation front --part room-2-0`. Stock = recorded opening dimensions + host, live shared joinery. Host edit → refresh measurements. Bespoke → production recipe. `sheet --part` frames part, builds whole.
-- Trace → `--views path`, read `svg`, `paths`, `overlay`. Authored = stone before triangulation. `derived: true` = projected silhouette, fine detail can vanish. Follow perimeter + every hole incl. spandrel panes. Blind trefoil or clear? `--views section,profile` → steps, rebate, glass depth from wall face. Catch crossed contours, daylight leaks, backing penetration, missed cuts, bars across void. Typical + exception (attic), then lit.
-- Saved comparison → `--reference exeter/broad/west:window`. Registered → confirm name + plane, `./oxford component --building exeter/broad/west --part room-2-0 --registered room-2-0 --live --touch --session ex-detail`. Loopback editor, photo under front path. Zoom/pan/adjust lines, edit shared emitter, keep editor across saves. Drop `--live` for sheet.
+- [Component commands and reading the cuts](MODELLING.md#inspect-an-opening-in-its-host). A stock cut uses recorded host dimensions. Refresh after a host edit. Use `sheet --part` for the whole assembly. Compare photographic controls on the same plane. Trace every opening and void, inspect the glass in section and check the attic exception in light.
 - Distinctive part → same emitter production + workshop. Dimensions/placement in production. Addresses + variants `tools/oxcomponents.json`, smallest faithful host `tools/oxcomponents.js`. Attribute whole emitter incl. deferred mouldings. Independent ranges + required neighbour groups → `tools/oxregistry.py`. Exclude instrumentation + private photos from package.
 - Read `issues` and dimensions alongside the source. Start with the photograph and point out what is missing in the model. A clean sheet cannot flag a course or a whole family of windows you never drew.
 - Joined → `./oxford sheet turl-street/17-19 --context --views elevation,left,right --touch --session corner`. Read `built`, `joins`, evidence. Only declared seams measured. Empty list ≠ sound join. Keep bends, setbacks, gate projections.
@@ -151,6 +142,8 @@ For concurrent changes to the city, [share a scene](README.md#share-a-frozen-sce
 
 `scene status wing` lists divergence from the checkout. Share scene name, generation, target, disputed ID and the smallest evidence needed. Use separate sessions for unrelated views. Stop your own workshop with `./oxford --scene wing stop --session NAME`. Integration owner syncs related files together and checks the live checkout before handoff. Never stop a shared server to clear your own history.
 
+For expensive city checks across pins, agree on [`--queue`](README.md#check-the-local-renderer-before-joining-a-queue) before the command. It checks permissions before waiting. Keep local workshops independent.
+
 One shared evidence owner, one owner per common component, owners by place, one integrator. Combine roles as needed. Same dirty baseline, date, coordinates, apertures, references, unknowns. Separate workshop sessions. Integrator alone schedules shared city checks, packaging, preview refresh.
 
 - Brief each other directly. Desired observable result + nearby case to preserve + cheapest way to disprove your reading. Tackle uncertainty first. Own consequences across files. Gate → cut, route, collision, paving. Passenger → seat, pose, vehicle transform, update timing.
@@ -180,22 +173,10 @@ One shared evidence owner, one owner per common component, owners by place, one 
 
 Repo root, `./oxford` → JSON. `--limit 3` first pass, `./oxford COMMAND --help`. macOS/Linux, Python 3.12+, Node 22, Playwright Chromium. Missing deps → install locally.
 
-```sh
-python3 -m pip install -r tools/requirements.txt
-npm install --prefix .cache/oxford/recipes --no-package-lock --no-save --ignore-scripts acorn@8.15.0
-npm install --prefix .cache/oxford --no-package-lock --no-save --ignore-scripts playwright@1.66.1
-PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/oxford/browsers" .cache/oxford/node_modules/.bin/playwright install --only-shell chromium
-```
-
-Pick needed operations only. Substitute live IDs/bounds.
+Use the [build dependencies](README.md#build-and-run), `python3 -m pip install -r tools/requirements.txt` and [Acorn](README.md#start-a-modelling-task). Run `./oxford doctor` for socket, browser and import failures.
 
 - Shared → `./oxford work list`, `./oxford work claim botley-south --bounds -1150 310 -980 460 --modules west/botleySouth --note "south frontages"`, `./oxford work neighbours botley-south`. Local advisory claims. Agree endpoints + files. Finish → `./oxford work release botley-south`.
-- Scope → `./oxford survey --district new-botley --limit 3` for plots, streets, water, sheets, omissions, cached refs, scores. New Botley `--bounds -1200 80 -875 525` = W N E S. `--at -1100 345 --radius 40` = square, 40 m half-width. `./oxford places botley` → `--place` candidates. Heuristic, verify polygon + owner.
-- Locate → `./oxford inspect --at -1100 345 --radius 20` outlines + source. `buildings` ID → [measured frontages](README.md#measured-frontages). Else `./oxford inspect --building INDEX` → construction stack. Indices survey-local.
-- Leads → `./oxford evidence "Botley Road" --alias "New Botley"`, repeat `--root PATH` books/directories, `--ocr` scans. `./oxford discover "Botley Road" --alias "New Botley" --limit 3` external catalogues. `./oxford heritage "Botley Road" --digitised --years 1897 1914 --limit 6 --sheet` → `./oxford heritage POX0102768 --preview`. Inspect files, share IDs + directions.
-- Fit → `./oxford fit --at -1100 345 --radius 60 --limit 3`. Compare polygons, rotations, divisions, wings, kerbs to plate. Corrections evaluated independently. Roof → `./oxford measure --bounds -1104 333 -1096 363 --earth --views 0:90 90:30 -o /tmp/botley-roof`. Prefer one outline or `--polygon` for irregulars. `--offline` cache only. Check trees, neighbours, later changes.
-- Before layout + after joins → `./oxford audit --district new-botley --streets --limit 3 -o /tmp/botley.png` fixed bounds. `--compare HEAD` revision delta. Dirty start → also save baseline in /tmp. Largest missing/excess on plan → plots → `./oxford lint --module west/botleySouth`. Local `--changed`, shared builder explicit bounds.
-- Private north-up hatched OS crop → `work claim` once with `--scan FILE --scan-bounds W N E S` for entire image. Share claim. `--claim NAME` on `audit`, `iterate`, `fit`. Narrow via `--at` or `--bounds`. [Area checks](README.md#area-checks).
+- [Area command examples](README.md#survey-one-block) cover survey, module ownership, archive searches, fixed bounds, overlays and private OS crops. Verify the real owner and plan before changing a plot. Keep a dirty baseline outside the checkout. Check joined bounds and routes.
 
 ### Reading the OS reference
 
@@ -207,23 +188,13 @@ Pick needed operations only. Substitute live IDs/bounds.
 - Footprint → `./oxford iterate --district new-botley` fixed bounds, optional `--fit --limit 3`. Single measured range → `./oxford sheet high-street/22 --touch --session bassett`. Inspect issues, exposed walls and coverage before extending.
 - Keep the on-demand headless browser warm. A helper edit can replace several independent owners if all import paths end in replaceable builders. Central footprint changes, shared inputs and changed routing decisions force a replay. `update` = `full` / `cached` / rebuilt files. `./oxford status` → `parts`.
 - Delta vs last successful pass same window/session. Separate session for independent history. Changed polygons → removed + added with source + OS coverage. IDs tied to survey. Road `scope: collection` → declaring array.
+- Keep the same window and surveyed bends with `audit --replay NAME`. Check contacts, shoulders and steps after each change. Add `--integrated` for the final fresh city comparison.
 - `iterate` footprint only. `audit` assembled intersections + clearance after each group. Route decision change → full rebuild. Render views load separately.
 - `./oxford reload west/botleySouth` force builder + physical checks. `./oxford reload` clean survey. `./oxford stop` after other agents finish. Numeric snapshots `.cache/oxford`. Compare trusted local revisions only, browser executes scene code.
 
 ## Measure with the Earth tile extractor
 
-Project root. [Setup](README.md#earth-references). Live 3D tiles → labelled ortho. References outside project.
-
-```sh
-python3 tools/earth.py --help
-python3 tools/earth.py --at 333 323 --span 100 --level 20 --views 0:90 90:30 270:30 -o /tmp/carfax.png
-python3 tools/earth.py "Radcliffe Camera" --span 80 --above 15 --level 21 --views 0:90 90:30 -o /tmp/radcliffe.png
-```
-
-- Survey `--at a b` metres east/south from E451000 N206500 before Three.js rotation. Carfax `333 323` = E451333 N206177. Named targets `--help`.
-- `heading:pitch` clockwise from north, pitch above horizontal. `0:90` north-up, `90:30` looking east from west. Batch ≤8 to share downloads.
-- `--span` width m. Plan for widths/setbacks. Oblique ticks in image plane, verify heights LiDAR. `--above` aim above local ground. `--size W H` pixels/view.
-- Block level 20 → narrow span before 21–22 frontage. Tile limit → reduce `--level`, span or views. More pixels alone won't recover detail.
+Project root. See [Earth references](README.md#earth-references) for angles, scales and commands. Work in survey metres. Check plan, independent oblique and LiDAR heights. Keep references outside the project.
 
 ## Edit the scene
 
