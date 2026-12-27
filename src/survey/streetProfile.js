@@ -13,10 +13,12 @@ export function layFlag(x,z,yaw,length,width,side,line){
 
 // Easting, southing, carriageway width and clear footways (including kerb)
 // on the left and right looking along the line. Keep the enclosing width
-// for spatial indexing. Each cross-section is perpendicular to the street.
-export function profiledStreet(rows,stone){
+// for spatial indexing. Where the sheet distinguishes public flags from
+// a private setback, specify the boundary on that side of the street.
+export function profiledStreet(rows,stone,boundary){
   const line=rows.map(([a,b])=>[a,b])
-  const sections=rows.map(([, ,width,left,right])=>({width,left,right}))
+  const sections=rows.map(([a,b,width,left,right])=>({width,left,right,
+    boundary:typeof boundary==='function'?boundary(a,b):boundary}))
   return [line,Math.max(...sections.map(s=>s.width)),stone,sections]
 }
 

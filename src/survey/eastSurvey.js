@@ -14,13 +14,14 @@ const standard=[11.8,2.43,2.43]
 // Interpolate the north edge through the P.O. label and the south edge
 // past the Schools steps. Both halves meet on the same cross-section.
 const queensLane=[827.5,244.1,16.1,3.48,3.36]
+// Queen’s and the college walks west of the lodge have their own flags.
 export const upperHigh=profiledStreet([
   [543,272.1,...standard],[565,266.4,11.3,2.24,2.35],[590,259.38,10.4,2.12,1.83],
   [608,254.48,10.1,2.45,2.17],[627,249.65,11.2,2.63,2.37],[641.8,246.39,...standard],
   [662.3,242.03,...standard],[682.9,238.41,...standard],[706.1,235.51,...standard],
   [729.6,234.03,...standard],[750,234.26,...standard],[770,235.73,...standard],
   [790,238.22,...standard],[806.8,241.1,...standard],queensLane
-],'centre-setts')
+],'centre-setts',x=>x>=641.8?{left:'profile'}:undefined)
 // OS east plate. The south walk pinches against the Eastgate shops
 // and opens again opposite Magdalen. The gateway label hides part of
 // the kerb, interpolated between the visible dashes.

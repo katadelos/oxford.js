@@ -22,7 +22,7 @@ import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
 import {thomasRoads} from '../survey/thomasSurvey.js'
 import {botleyWalk,stationDrive} from '../survey/canalSurvey.js'
-import {aldatesLine,broad,newWalk,aldatesWalk} from '../survey/southRoads.js'
+import {aldatesStreet,broad,newWalk} from '../survey/southRoads.js'
 import {path,lane} from './routes.js'
 import {footmesh} from './footmesh.js'
 import {spatialIndex} from '../core/spatial.js'
@@ -92,14 +92,7 @@ function survey(footways,add,across){
   walkers([[1755,297],[1761,269],[1778,232],[1798,191],[1814,150]],2.51,1)
   for(const street of marstonWalks)streetWalkers(street,.48)
   streetWalkers(broadCarriageway,3)
-  const walks=[1,-1].map(side=>lane(aldatesLine,z=>{
-    if(z>=900)return side*(z>1010?5.28-(z-1010)*.01:5.28)
-    if(z<=345||z>=478)return side*5.74
-    const [kerb,width]=aldatesWalk(z,side)
-    return side*(kerb+.17+Math.min(1.4,width/2))
-  }))
-  populate(walks,2,true,true,'street')
-  across(walks)
+  streetWalkers(aldatesStreet,2)
   for(const road of [...grandpontRoads,...abingdonRoads,...hinkseyRoads.slice(0,6)])streetWalkers(road,1)
   walkers([[20,2259],[3,2278]],1.2,1)
   walkers([[-65,2382],[-43,2404]],1.46,1)
@@ -121,7 +114,7 @@ function survey(footways,add,across){
   // Quieter residential streets share the same pavement and crossing rules.
   for(const street of surveyedStreets){
     const [line,width,stone]=street,[a,b]=line[0]
-    if(walked.has(line)||line===aldatesLine)continue
+    if(walked.has(line))continue
     if(footways.has(line))streetWalkers(street,.38)
     else if(width>1&&width<4.5&&stone&&Math.hypot(a-333,b-323)<4300)
       populate([lane(line,0)],.21,false,false)

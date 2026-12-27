@@ -46,6 +46,8 @@ export const marketRoads=[
   ],'centre-setts'),
   // NLS OS 25-inch city plate, SP 514 063. Ship Street's northern
   // wall lies near the old line. Centre between the two frontages.
+  // On Ship, Turl and Market the private Jesus apron meets the public
+  // edge of the profile. See thresholdFlags in colleges/jesus.js.
   // Narrow between the railings and Harvey's return. The width under
   // the OS lettering and the division of the flags are inferred.
   profiledStreet([
@@ -54,7 +56,7 @@ export const marketRoads=[
     [306.8,138.61,4.04,1.14,1.2],[311.5,137.33,4.16,1.17,1.21],
     [331,131.65,4.27,1.28,1.33],[353,125.4,4.18,1.26,1.34],
     [377,118.45,4.25,1.37,1.28],[406,108.8,3.7,1.3,1.1],[418.6,105.4,3.6,1.2,1.1]
-  ],true),
+  ],true,x=>x>=353?{right:'profile'}:undefined),
   // Turl narrows past the two projections on Lincoln’s west front.
   profiledStreet([
     [410,78,6.5,2.6,1.4],[414.25,89,5.25,1.68,1.31],[416.58,96,4.9,1.49,1.35],[418.6,105.4,4.6,1.35,1.45],[428.25,139,4.4,1.25,1.3],
@@ -62,7 +64,7 @@ export const marketRoads=[
     [447.55,199,3.73,1.18,1.1],[448.88,203.5,3.48,1.12,1.13],
     [453.5,216,4,1.2,1.1],[457.4,228,4.4,1.3,1.3],[460.5,241,4.4,1.4,1.2],
     [461,251,4.2,1.8,1.1]
-  ],true),
+  ],true,(_,z)=>z>=105.4&&z<169.2?{right:'profile'}:undefined),
   // NLS city plate, Mitre return opposite All Saints. The 4.6 m neck
   // includes both footways. Continue over the High into Alfred Street.
   profiledStreet([
@@ -75,7 +77,7 @@ export const marketRoads=[
     [342.7,215.9,5.59,1.64,1.75],[351.1,212.96,5.54,1.6,1.78],[366.7,207.3,5.9,1.84,1.77],
     [371.7,204.1,4.8,2,1.15],[391.4,191,6.1,2.1,1.1],
     [397.5,187.6,6.1,2.2,1.1],[413.6,179.1,3.8,1.25,1.05],[437.8,169.2,3.75,1.2,1.05]
-  ],true),
+  ],true,x=>x>=371.7?{left:'profile'}:undefined),
   // The Golden Cross carriage entrance stops at its yard.
   [[[318.2,281.25],[327,278.5],[337,275.4],[359.5,268.45]],3.1,true],
   // Queen Street ends at the New Road and Castle Street fork.

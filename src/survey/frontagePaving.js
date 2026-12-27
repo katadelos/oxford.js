@@ -1,10 +1,14 @@
 import {BufferGeometry,Float32BufferAttribute,Uint8BufferAttribute,Mesh,MeshLambertMaterial,Color,Matrix4} from 'three'
 import {heightAt} from '../landscape/terrain.js'
+import {detailRanges} from '../core/placement.js'
 import {recordFlag} from './streetProfile.js'
 import {distance,mix} from './pavementPlan.js'
 
 const flags=['#b3a892','#baaf99','#afa48f','#b9ab93','#bdb29c']
 const kerb='#c6bba4',channel='#887d6e'
+// Small closing pieces on a slope are part of the surface. Keep them
+// through the touch detail cut, including sub-divided kerbs and gullies.
+const stonePaint=new Map([...flags,kerb,channel].map(finish=>[finish,{memberBand:detailRanges.indexOf(185),finish}]))
 
 // A cut stone carries its actual four corners through to the renderer.
 // Batch cut stones by street block. Ordinary parallel beds can share the
@@ -72,7 +76,7 @@ export function pavingStones(paving,index){
       (B+C-A-D)/2,.16,(D+C-A-B)/2,y-.08,
       (b[1]+c[1]-a[1]-d[1])/2,0,(d[1]+c[1]-a[1]-b[1])/2,z,
       0,0,0,1)
-    paving.boxMatrix(matrix,tint)
+    paving.boxMatrix(matrix,stonePaint.get(tint))
   }
 
   // The diagnostic survey accepts oriented rectangles. Keep that sampling
@@ -123,7 +127,7 @@ export function pavingStones(paving,index){
   // Keep the kerb and whole courses running past a jamb. Only the last
   // course is cut back to the case or carried into the shop entrance.
   // Levels, course widths and joint positions are construction estimates.
-  function course(panels,start,end,line,side){
+  function course(panels,start,end,side){
     const drop=panels[start].drop,low=drop?.045:.09
     let narrow=Infinity
     for(let i=start;i<end;i++){
@@ -153,12 +157,6 @@ export function pavingStones(paving,index){
       const l=side>0?left:right,r=side>0?right:left
       const {edge:a,front:d}=l,{edge:b,front:c}=r
       const depth=(distance(a,d)+distance(b,c))/2
-      const parts=Math.ceil(Math.max(distance(a,b),distance(c,d))/8)
-      for(let j=0;j<parts;j++){
-        const t=j/parts,h=(j+1)/parts
-        index.add(...mix(a,b,t),...mix(a,b,h),...mix(d,c,h),...mix(d,c,t),low,level(depth))
-      }
-      if(recordFlag)survey(a,b,c,d,line,side)
       if(distance(a,d)<=bed&&distance(b,c)<=bed)continue
       const rows=Math.max(1,Math.round((depth-bed)/.97))
       const from=panels[start].start,to=panels[end-1].end
@@ -173,7 +171,18 @@ export function pavingStones(paving,index){
       }
     }
   }
-  function run(panels,line,side){
+  function run({bed:panels,walk},line,side){
+    for(const {left,right,drop} of walk){
+      const {edge:a,front:d}=side>0?left:right,{edge:b,front:c}=side>0?right:left
+      const depth=(distance(a,d)+distance(b,c))/2
+      const low=drop?.045:.09,high=drop?.09:.09+.012*Math.min(3,depth)
+      const parts=Math.ceil(Math.max(distance(a,b),distance(c,d))/8)
+      for(let j=0;j<parts;j++){
+        const t=j/parts,h=(j+1)/parts
+        index.add(...mix(a,b,t),...mix(a,b,h),...mix(d,c,h),...mix(d,c,t),low,high)
+      }
+      if(recordFlag)survey(a,b,c,d,line,side)
+    }
     for(let start=0;start<panels.length;){
       let end=start+1
       while(end<panels.length){
@@ -182,7 +191,7 @@ export function pavingStones(paving,index){
             l.left.width<.25||l.right.width<.25||r.left.width<.25||r.right.width<.25)break
         end++
       }
-      course(panels,start,end,line,side)
+      course(panels,start,end,side)
       start=end
     }
   }

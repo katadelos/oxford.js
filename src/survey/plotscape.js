@@ -2,7 +2,7 @@ import {pavingStones} from './frontagePaving.js'
 import {pavementPlan,banks,distance,mix} from './pavementPlan.js'
 import {pavementSurface} from './pavementSurface.js'
 import {framedSash} from '../core/sash.js'
-import {drawStreet,mitres,laidFlags,profiledStreet} from './streetProfile.js'
+import {drawStreet,mitres,laidFlags} from './streetProfile.js'
 import {northOxfordRoads} from '../districts/north/northOxford.js'
 import {clementRoads} from '../districts/east/stClements.js'
 import {cowleyRoads} from '../districts/east/cowley.js'
@@ -29,12 +29,12 @@ import {siteBlocks} from '../core/site.js'
 import {yardBlocks} from '../districts/west.js'
 import {southBlocks} from '../districts/south.js'
 import {heightAt} from '../landscape/terrain.js'
-import {aldatesLine,world,grid,angle} from './southRoads.js'
+import {aldatesStreet,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
 import {upperHigh,lowerHigh,eastStreets} from './eastSurvey.js'
 import {marketRoads} from './marketSurvey.js'
 import {thomasRoads} from './thomasSurvey.js'
-import {castleRoads,northRoads} from './castleSurvey.js'
+import {broadCarriageway,broadEnd,castleRoads,northRoads} from './castleSurvey.js'
 import {plots} from '../data/plots.js'
 
 // Build the occupancy mask in sheet metres before committing any secondary
@@ -187,11 +187,11 @@ function tracedWalk({points},line,side,paving,between){
   const walk=[],at=[0]
   let previous
   for(const [wall,kerb] of points){
-    const edge=world(...kerb),front=world(...wall),next={edge,front,span:distance(edge,front)}
+    const edge=world(...kerb),front=world(...wall),next={edge,front,span:distance(edge,front),boundary:'trace'}
     const p=mix(edge,front,.53)
     if(previous){
       // Cut round projecting sills without extending beyond the trace.
-      paving.run(between(line,previous,next,0),line,side)
+      paving.run(between(line,previous,next),line,side)
       at.push(at.at(-1)+distance(walk.at(-1),p))
     }
     walk.push(p)
@@ -244,11 +244,8 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
     transform.set(2*dx,0,2*wx,x, (b+d-a-c)/2,h,(c+d-a-b)/2,base+y, 2*dz,0,2*wz,z, 0,0,0,1)
     paving.boxMatrix(transform,color)
   }
-  // Tramways Order 1886, route 11. St Aldate’s already has individual
-  // flags and Folly Bridge carries its own rails above both channels.
-  const aldatesTrack=[aldatesLine.slice(0,-4),9.2]
-  const bridgeApproach=profiledStreet([[440.26,996,9.2,1.94,1.94],[443,1010,9.2,1.94,1.94],[448,1095,7.6,1.4,2.3]],true)
-  const rails=[banbury,banburyNorth,cowleyRoads[0],aldatesTrack,bridgeApproach,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
+  // Tramways Order 1886, route 11.
+  const rails=[banbury,banburyNorth,cowleyRoads[0],aldatesStreet,abingdonRoads[0],marketRoads[0],marketRoads[2],marketRoads[8],upperHigh,lowerHigh,cowley]
   // Outside return on the North Street / East Street bend. The two
   // square street ends leave the outer quadrant between them unpaved.
   const islandReturn=Array.from({length:9},(_,i)=>{
@@ -258,7 +255,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   const edges=[...plainKerbs,islandReturn].map(line=>[line,0])
   const wide=([,width])=>width>=4.5
   const paved=new Set([
-    ...clementRoads.filter(wide),...cowleyRoads.filter(wide),aldatesTrack,bridgeApproach,
+    ...clementRoads.filter(wide),...cowleyRoads.filter(wide),
     ...grandpontRoads.filter(wide),...hinkseyRoads.filter(wide),...abingdonRoads,
     ...friarsRoads.filter(wide),...ebbesRoads.filter(wide),...crossStreets,
     ...northOxfordRoads.filter(wide),...manorRoads.filter(wide),...mansfieldRoads.slice(0,2),
@@ -281,16 +278,18 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
     // The through route shifts west across the head of Magdalen Street
     // island. At Salvin's gate retain the eastern bank of Magdalen Street
     // East as the first cross-section of the St Giles pavement.
-    if(street===gilesAvenue)sides[1][0]=banks(northRoads[16])[1].at(-1)
+    if(street===gilesAvenue){
+      const joint=banks(northRoads[16])[1].at(-1)
+      sides[1][0]={...joint,boundary:sides[1][0].boundary}
+    }
     const paths=[[[]],[[]]]
     // These are anchors for the navigation graph. The polygons above
     // determine which parts of the pavement can actually be traversed.
-    const walking=width&&street!==aldatesTrack&&line!==aldatesLine
-    if(walking)footways.set(line,paths)
+    if(width)footways.set(line,paths)
     for(let i=1;i<line.length;i++){
-      if(line===aldatesLine&&i>1)break
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
+      const deck=street===aldatesStreet&&b>=920&&B<=996
       function rail(start,end,y,h,span,tint){
         const x=a+start*offsets[i-1][0],z=b+start*offsets[i-1][1]
         const dx=A+end*offsets[i][0]-x,dz=B+end*offsets[i][1]-z
@@ -309,12 +308,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
           rail(start+k*.61,end+k*.61,.014,.028,.104,'#443b33')
           rail(start+k*.63,end+k*.63,.031,.009,.037,'#aaa9a1')
         }
-        if(rails.includes(street)||street===walton&&b> -865)track(0,0)
+        if(!deck&&rails.includes(street)||street===walton&&b> -865)track(0,0)
         if(street===banburyExtension&&b> -2649){
           if(b> -2591)track(0,0)
           else for(const side of [-1,1])track(b===-2591?0:side*1.31,B===-2649?0:side*1.31)
         }
-        if(street===aldatesTrack||!width&&k<0)continue
+        if(!width&&k<0)continue
         const h=k<0?0:1,run=sections?.[i-1].pavements?.[h?'right':'left']
         const from=sides[h][i-1],to=sides[h][i]
         const plain=street===cowley&&i<=10||street===iffley&&i<=2||
@@ -327,16 +326,25 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
           // The Plain and the outside Osney return have separately
           // digitised kerbs. Respect the authored open carriageway.
           const onDeck=osney?t=>osneyDeck(a+t*(A-a),b+t*(B-b))!==null:null
-          const panels=plain?[]:width?between(line,from,to,sections ? .7 : 1.35,
-            street===lowerHigh?botanicRoads[1][0]:null,onDeck):[{left:from,right:to}]
-          stones.run(panels,line,k)
+          let walk=[]
+          if(!width){
+            const strip=[{left:from,right:to}]
+            stones.run({bed:strip,walk:strip},line,k)
+          }else if(!deck&&!plain){
+            // A continuation with its own trace must not cut a second
+            // corner out of the approach at the common station.
+            const continuation=street===lowerHigh?botanicRoads[1]:street===broadCarriageway&&k<0?broadEnd:null
+            const plan=between(line,from,to,continuation?.[0],onDeck)
+            stones.run(plan,line,k)
+            walk=plan.walk
+          }
           anchor=t=>{
-            const p=panels.find(q=>q.start<=t&&t<=q.end)
+            const p=walk.find(q=>q.start<=t&&t<=q.end)
             const front=p?mix(p.left.front,p.right.front,(t-p.start)/(p.end-p.start)):mix(from.front,to.front,t)
             return mix(mix(from.edge,to.edge,t),front,.53)
           }
         }
-        if(walking){
+        if(width){
           const n=Math.ceil(Math.hypot(A-a,B-b)/(run?2:6))
           for(let j=i===1?0:1;j<=n;j++)paths[h][0].push(anchor(j/n))
         }

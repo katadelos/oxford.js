@@ -3,33 +3,25 @@ import {framedSash} from '../../core/sash.js'
 import {pembrokeStreet} from './pembrokeStreet.js'
 import {parishFront} from './parish.js'
 import {towerHill} from './towerHill.js'
-import {layFlag} from '../../survey/streetProfile.js'
-import {aldatesLine,angle,world,aldatesWalk} from '../../survey/southRoads.js'
+import {aldatesStreet} from '../../survey/southRoads.js'
 // Coordinates in the Oxford survey frame. The Town Hall, St Aldate's tower
 // and the college ranges use EA surface heights above the adjacent terrain.
 export function aldates(s) {
   const ash='#cfbe9e', stone='#bba784', light='#e5d7b7', glass='#364040', oak='#49372c', lead='#60615d', iron='#2c3636', brick='#91543e'
-  // Kerbs follow the street bends. Leave breaks at the side lanes and gateways.
-  for(let j=1;j<aldatesLine.length;j++){
-    const [x,z]=aldatesLine[j-1],[X,Z]=aldatesLine[j]
-    const a=Math.atan2(X-x,Z-z),L=Math.hypot(X-x,Z-z),N=Math.ceil(L/1.27)
-    for(let i=0;i<N;i++){
+  // Iron gullies just below the kerb, clear of the side roads.
+  const [alignment,,,sections]=aldatesStreet
+  for(let j=1;j<alignment.length;j++){
+    const [x,z]=alignment[j-1],[X,Z]=alignment[j]
+    const a=Math.atan2(X-x,Z-z),N=Math.ceil(Math.hypot(X-x,Z-z)/1.27)
+    for(let i=6;i<N;i+=16){
       const t=(i+.5)/N,u=x+t*(X-x),v=z+t*(Z-z)
       if(v<345||v>920)continue
+      const offset=((1-t)*sections[j-1].width+t*sections[j].width)/2-.16
       for(const d of [-1,1]){
         if((d<0?[474,517,566,594,631,650,695,751,803,863,907]:[400,592,665,779,837,906]).some(y=>Math.abs(v-y)<3.8))continue
-        const [kerb,width]=aldatesWalk(v,d)
-        const start=kerb+.17
-        const slab=(off,h,w,len,col)=>s.box(u+d*off*Math.cos(a),h/2-.025,v-d*off*Math.sin(a),w,h,len,col,a)
-        const off=d*(start+width/2)
-        layFlag(...world(u+off*Math.cos(a),v-off*Math.sin(a)),a-angle-Math.PI/2,L/N-.019,width,-d,aldatesLine)
-        const flags=Math.ceil(width/1.28)
-        for(let k=0;k<flags;k++)slab(start+(k+.5)*width/flags,.156,width/flags-.014,L/N-.019,['#afa591','#b1a792','#a89e8b','#b5aa95'][(i+j+3*k)%4])
-        slab(kerb,.178,.305,L/N-.013,'#98907e')
-        if(i%16===6) {
-          slab(kerb-.3,.082,.31,.67,iron)
-          for(let k=-2;k<=2;k++)s.box(u+d*(kerb-.3)*Math.cos(a)+k*.113*Math.sin(a),.067,v-d*(kerb-.3)*Math.sin(a)+k*.113*Math.cos(a),.32,.021,.033,lead,a)
-        }
+        const A=u+d*offset*Math.cos(a),B=v-d*offset*Math.sin(a)
+        s.box(A,.016,B,.31,.082,.67,iron,a)
+        for(let k=-2;k<=2;k++)s.box(A+k*.113*Math.sin(a),.067,B+k*.113*Math.cos(a),.32,.021,.033,lead,a)
       }
     }
   }

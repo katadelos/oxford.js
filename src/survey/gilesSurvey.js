@@ -15,7 +15,7 @@ export const gilesAvenue=profiledStreet([
   [186.5,-240,52.1,3.6,2.95],[183,-260,52,3.6,3.1],
   [179.3,-280,49.8,3.1,3],[174.8,-300,47.7,3,2.55],[169.5,-320,49.1,3.2,2.9],
   [158,-362,55.3,2.7,2.7]
-],true)
+],true,(_,z)=>z> -144?{right:'frontage'}:undefined)
 
 // Woodstock Road widens markedly at the churchyard. The second plate
 // (northward, SP 508 077) shows the villa boundaries more clearly than
@@ -59,7 +59,7 @@ export const parks=profiledStreet([
   [367.9,-490,8.5,2.4,3.1],[360.5,-510,8.7,2.3,3],[354.2,-524,9,2.3,3],
   [339.6,-541,9.4,2.9,3.1],[315.6,-563,10.1,3,3],[289.7,-585,10.2,2.9,3],
   [269.4,-605,10.6,2.9,3.2],[251.5,-629,10.9,2.8,3.2],[246,-640,9.65,2.7,3]
-],true)
+],true,{right:'profile'})
 export const museumRoad=profiledStreet([
   [262,-278.6,3.4,1,1],[278,-286.9,4.6,1.5,1.4],[296,-299.1,7.6,2,1.7],
   [316,-309,7.7,2,1.7],[338,-319.6,7.7,1.9,1.8],[356,-328.7,7.9,1.9,1.8],

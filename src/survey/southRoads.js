@@ -9,36 +9,36 @@ export function world(a,b){
 export function grid(x,z){
   return [336+C*(x+83)+S*(z-58),326-S*(x+83)+C*(z-58)]
 }
-// OS city inset. The western dotted kerb crosses the former model axis.
-// Ease the approach past the projecting civic bays and back into Pembroke.
-export const aldatesLine=[[336,326],[341,345],[355.6,374],[365.5,399],[373,418],[380,440],
-  [388,465],[391,479],[393,491],[397,515],[401.5,543],[410,640],[418,735],[427,790],
-  [430,845],[432,900],[433.892,922],[438.02,970],[440.26,996],[443,1010],[448,1095]]
-export function aldatesWalk(z,side){
-  if(z>=478)return [4.74,z<511?(side>0?10:4.4):z<630?6:z<783?2.5:2]
-  const north=Math.max(0,Math.min(1,(399-z)/54))
-  const tower=Math.max(0,Math.min(1,(z-399)/19,(447-z)/29))
-  const south=Math.max(0,Math.min(1,(z-418)/47))
-  if(side>0)return [5.4-.66*north-.66*south,2.1+1.8*tower+1.4*south]
-  return [5.4-.66*north-.66*south,6.9-2.1*tower-4.8*south]
-}
+// OS city and Grandpont insets. The Town Hall apron widens towards the
+// bank. Interpolate the walk at the Post Office and through the lettering
+// at Tom Tower. The Folly Bridge deck carries its own kerbs and rails.
+export const aldatesStreet=profiledStreet([
+  [336,326,9.2,2.41,3.4],[341,345,9.2,4.8,2.9],[355.6,374,9.91,4.1,4.7],
+  [365.5,399,10.52,3.1,5.5],[373,418,10.52,3.9,5.1],[380,440,9.90,3.15,4.96],
+  [388,465,9.2,3.81,2.41],[391,479,9.2,4.5,3.4],[393,491,9.2,5.8,3.5],
+  [397,515,9.2,6.31,4.71],[401.5,543,9.2,5.6,3.3],[410,640,9.2,3.4,2.8],
+  [418,735,9.2,2.81,2.81],[427,790,9.2,2.31,2.31],[430,845,9.2,2.31,2.31],
+  [432,900,9.2,2.31,2.31],[433.72,920,9.19,1.18,1.18],[438.02,970,9.19,1.18,1.18],
+  // The dashed kerbs draw in below the bridge, leaving a walk against
+  // Salter's stable wall. Interpolate the returns at the two entrances.
+  [440.26,996,9.19,1.18,1.18],[441.35,1010,7.9,1.75,1.94],[442.8,1033,7.75,2.4,1.94],
+  [444,1050,7.72,2.22,1.94],[445.25,1068,7.72,2.1,2],[446.36,1083,7.75,2.3,2.3],
+  [448,1095,8.5,1.9,2.3]
+],true,(_,z)=>z<543?{left:'frontage',right:'frontage'}:z<640?{left:'frontage'}:undefined)
+export const aldatesLine=aldatesStreet[0]
 export const broad=[[407,591],[441,598],[460,602],[487,620],[560,616],[693,612],[778,609],[878,580],[938,558]]
 export const newWalk=[[564,615.88],[565,638],[571.5,699],[581.7,805],[591.2,924],[594.6,973],[597.4,1016]]
 export const bankWalk=[[502,940],[511,950],[534,967],[571,992],[597.4,1016],[624,1032],[652,1050],[694,1075],[725,1101],[761,1128],[806,1148],[897,1170],[940,1148],[993,1152],[1032,1132],[1051,1035],[1032,995],[992,921],[962,870],[949,817],[956,773],[939,748],[912,719],[899,681],[930,621],[942,558]]
 export function southRoads(road){
   function line(points,width,sett=false){road([points,width,sett])}
-  const sections=aldatesLine.map(([,z])=>{
-    const [kerb,left]=aldatesWalk(z,1)
-    return {width:2*kerb-.28,left:left+.31,right:aldatesWalk(z,-1)[1]+.31}
-  })
-  road([aldatesLine,10.52,true,sections])
+  road(aldatesStreet)
   // Four ways down from the High to Bear Lane and Oriel Square.
   line([[466,314],[470,333.5],[475.4,349.4],[482.6,365.4]],4.1,true)
   // OS city inset. The two kerbs separate towards the Bear Lane junction.
   road(profiledStreet([
     [539.4,273,6,2,1.5],[541,280.5,6,2,1.5],[547.2,312,6,2,1.5],
     [550.4,327.7,6,2,1.5],[554.7,343.3,6,2,1.5],[560,353.4,6,1.8,1.5]
-  ],true))
+  ],true,{left:'frontage',right:'frontage'}))
   line([[365.5,399],[389,396.1],[420,392.5],[441.6,387.8],[465.7,376.9],[482.6,365.4],
     [487,362.3],[521.3,358.3],[551.2,353.6],[560,353.4],[572.8,359.2],[592,360]],4.8,true)
   line([[590,259.38],[593.3,288.5],[595.8,313],[596.4,317],[595.4,333],[592,360],

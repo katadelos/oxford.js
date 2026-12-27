@@ -1,4 +1,4 @@
-import {profiledStreet} from './streetProfile.js'
+import {frontagePavement,profiledStreet} from './streetProfile.js'
 // British National Grid metres east and south of E451000 N206500.
 export const streamLine=[[-258,75],[-229,92],[-201,115],[-183,133],[-172,156],[-164,183],[-155,211],[-149,233],[-149,242],[-147.9,254],[-145.1,271],[-141.7,281],[-135.1,292],[-124.5,307],[-115.7,320],[-107.3,332],[-102.1,343.6],[-93,360],[-86,377],[-81.8,389],[-78.6,400],[-71.6,415],[-70.5,429],[-71.5,455],[-71.2,477],[-70.5,495]]
 // The wheeled cabmen's shelter shares its position with the rank and
@@ -19,7 +19,30 @@ export const broadCarriageway=profiledStreet([
   [479,40.1,16.5,2.05,5.4],
   [490,36.2,14,2.25,4.8],[496,33.6,12.3,2.7,2.5],
   [504,29.5,10,3,1.7],[510.9,26.9,9.6,3,1.7]
+],'macadam',{left:'frontage',right:'frontage'})
+
+// Broad Street 47–35, relative widths from the 1772 survey where known
+// (Oxford History, new_bod_houses). Share the reconstructed bend between
+// the shop fronts and the flags. The OS inset shows the later library.
+const widths=[6.16,6.58,8.77,6.69,6.74,5.13,9.42,4.96,5.43,5.39,4.31,5.41]
+const total=widths.reduce((a,b)=>a+b)
+const front=t=>[490.24+60.43*t,25.49-31.69*t+Math.sin(t*Math.PI)*2.1]
+export const broadShopFronts=[front(0)]
+let t=0
+for(const width of widths)broadShopFronts.push(front(t+=width/total))
+
+// The north walk turns towards the Coach & Horses while the through
+// carriageway leads to Catte Street. Pick up the last Broad Street kerb
+// opposite Adams Biddick. Width towards the pub is inferred.
+export const broadEnd=profiledStreet([
+  [510.9,26.9,9.6,3,1.7],[529.1,18.6,9.6,2.5,1.92],[542.7,13.6,9.6,2.4,1.92],
+  [556.2,11.7,9.6,2.4,1.92],[569.5,11,9.6,2.4,1.92]
 ],'macadam')
+const northKerb=[[509.207,22.408],[514.8,19.5],[520.2,16.5],[524.2,13.65],[531.5,9.05],
+  [535.44,6.35],[539.83,3.67],[544.17,.96],[547.6,-1.28],[551.97,-4.17]]
+frontagePavement(broadEnd,'left',broadEnd[0][0],broadEnd[0].at(-1),
+  northKerb.map((kerb,i)=>[broadShopFronts[i+3],kerb]))
+
 export const northRoads=[
   // Rewley Road, Hythe Bridge Street, Worcester Street and George Street
   [[[-337,246.7],[-339,206],[-349,168]],8,false],
@@ -165,7 +188,7 @@ export const northRoads=[
   // Broad Street widens east of Turl Street. Two different necks join
   // Catte Street, at the Indian Institute and beside the Clarendon Building.
   broadCarriageway,
-  [[[510.9,26.9],[529.1,18.6],[542.7,13.6],[556.2,11.7],[569.5,11]],9.6,'macadam'],
+  broadEnd,
   // Parks Road, Holywell and the western end of Savile Road
   [[[557,-15],[547.9,-34.1],[537.3,-56.5],[526.7,-79.4],[516.8,-101.9],
     [506.2,-126.8],[495.3,-151.2],[485.1,-173.5],[477.4,-190]],9.4,true],

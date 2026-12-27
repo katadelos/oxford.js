@@ -409,11 +409,18 @@ function pavilion(s,north){
   }else for(const u of [-1.48,1.48])for(const y of [3.34,8.03])flat(f,'room-'+u+'-'+y,u,y,2,2.75,1.526,1)
   for(const k of sides){
     const centre=face(f,k*4.06,-1.12)
-    centre.block(0,0,3.44,3.44)
+    // The St Aldate's flags run into the splays of the two turrets.
+    // Opposite pairs of faces also give the four collision rectangles.
+    const apothem=1.78,radius=apothem/Math.cos(pi/8)
+    centre.footprintPolygon(Array.from({length:8},(_,i)=>{
+      const a=(i+.5)*pi/4
+      return [radius*Math.sin(a),radius*Math.cos(a)]
+    }))
+    for(let i=0;i<4;i++)centre.obstacle(0,0,2*radius*Math.sin(pi/8),2*apothem,i*pi/4)
     centre.cyl(0,(h-2.9)/2,0,1.427,1.427,h+2.9,ash,8,0,0,pi/8)
     for(let i=-4;i<4;i++){
       const a=i*pi/4
-      const wall=g.model.elevation('turret-'+k+'-'+i,face(centre,1.78*Math.sin(a),1.78*Math.cos(a),a),{width:1.48})
+      const wall=g.model.elevation('turret-'+k+'-'+i,face(centre,apothem*Math.sin(a),apothem*Math.cos(a),a),{width:1.48})
       wall.cut=facade(wall,1.48,h,-2.9,ash,leaf)
       if(Math.abs(i)>2)continue
       rail(wall,h,1)

@@ -40,11 +40,15 @@ export function streetFittings(scene){
         }
         if(!low)continue
       }
-      // Ignore small ornaments entirely contained in another upright.
+      // A projecting sill limits a walker's shoulders. Only the plinth
+      // underneath it can terminate the stone at pavement level.
+      const raised=y-h>.15
+      // A fitting above the flags cannot hide a narrower one at grade.
       const nearby=parts.at(x,z)
       let contained=false
       if(nearby)for(let j=0;j<nearby.length;j++){
         const k=nearby[j],l=rows[k+2],t=rows[k+3]
+        if(!raised&&rows[k+6])continue
         const dx=x-rows[k],dz=z-rows[k+1],cos=Math.abs(l*c+t*s),sin=Math.abs(l*s-t*c)
         if(Math.abs(l*dx-t*dz)+w*cos+d*sin<=rows[k+4]+.003&&
            Math.abs(t*dx+l*dz)+w*sin+d*cos<=rows[k+5]+.003){contained=true;break}
@@ -52,7 +56,7 @@ export function streetFittings(scene){
       if(contained)continue
       const r=Math.abs(c*w)+Math.abs(s*d),b=Math.abs(s*w)+Math.abs(c*d)
       parts.add(rows.length,x-r,z-b,x+r,z+b)
-      rows.push(x,z,c,s,w,d)
+      rows.push(x,z,c,s,w,d,+raised)
     }
   }
   for(const group of Array.isArray(scene)?scene:[scene]){
@@ -97,7 +101,7 @@ export function exposedFittings(rows,clear,paths){
       }
     return false
   }
-  for(let i=0;i<rows.length;i+=6){
+  for(let i=0;i<rows.length;i+=7){
     const x=rows[i],z=rows[i+1],c=rows[i+2],s=rows[i+3],w=rows[i+4]+.24,d=rows[i+5]+.24
     if(!close(x,z,c,s,w,d))continue
     const test=(a,b)=>clear(x+a*c+b*s,z-a*s+b*c)

@@ -5,6 +5,7 @@ import {tree} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {balliolCabStand} from './balliolCabStand.js'
+import {broadShopFronts} from '../../survey/castleSurvey.js'
 
 // Kelly's 1896–7, Oxford History Broad Street building records and images
 // (new_bod_houses, aerial_north, 49_chaundy, oldest_house, postcard_2).
@@ -107,18 +108,15 @@ export function broadNorth(s){
   blackwells()
   // Former row looking over the Theatre railings.
   const lost=[
-    [6.16,9.3,2,3,buff,null,'',1.52],[6.58,9.62,3,3,cream,null,'twin'],
-    [8.77,12.51,4,4,'#bdb09d','ADAMS BIDDICK & CO.',''],
-    [6.69,11.83,3,4,'#d4cbb4','H. E. ABRAMS','oriel'],
-    [6.74,11.68,2,4,cream,null,'oriel'],[5.13,9.2,3,3,brick,null,'attic'],
-    [9.42,10.4,4,3,stone,null,'attic'],[4.96,9.63,2,3,'#d5c7b4',null,''],
-    [5.43,11.45,2,4,'#bea785',null,''],[5.39,11.97,2,4,buff,null,''],
-    [4.31,8.87,2,3,brick,'B. T. WELLS',''],[5.41,8.69,2,3,cream,'COACH & HORSES','pub']]
-  const sum=lost.reduce((a,v)=>a+v[0],0)
-  let t=0
-  const at=t=>[490.24+60.43*t,25.49-31.69*t+Math.sin(t*pi)*2.1]
-  for(const [width,h,n,f,col,label,type,gap] of lost){
-    const A=at(t),B=at(t+=width/sum),w=Math.hypot(A[0]-B[0],A[1]-B[1])
+    [9.3,2,3,buff,null,'',1.52],[9.62,3,3,cream,null,'twin'],
+    [12.51,4,4,'#bdb09d','ADAMS BIDDICK & CO.',''],
+    [11.83,3,4,'#d4cbb4','H. E. ABRAMS','oriel'],
+    [11.68,2,4,cream,null,'oriel'],[9.2,3,3,brick,null,'attic'],
+    [10.4,4,3,stone,null,'attic'],[9.63,2,3,'#d5c7b4',null,''],
+    [11.45,2,4,'#bea785',null,''],[11.97,2,4,buff,null,''],
+    [8.87,2,3,brick,'B. T. WELLS',''],[8.69,2,3,cream,'COACH & HORSES','pub']]
+  for(const [i,[h,n,f,col,label,type,gap]] of lost.entries()){
+    const A=broadShopFronts[i],B=broadShopFronts[i+1],w=Math.hypot(A[0]-B[0],A[1]-B[1])
     const p=house(...A,...B,10.37,h,type==='twin'?1.28:2.93,col,n,f,label,type==='pub'?'#483023':'#354339',type,gap)
     if(type==='twin'||type==='attic')for(let l of both)dormer(p,l*w*.25,h-.08,type==='twin'?w/2:1.43,type==='twin'?1.67:.87,type==='twin'?.017:-1.3,col)
     if(type==='pub'){

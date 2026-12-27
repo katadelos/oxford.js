@@ -58,7 +58,7 @@ For the historic survey overlay, choose **More controls → OS map** (**M**).
 
 ## Pavement review
 
-The [paving plan](src/survey/pavementPlan.js) keeps the surveyed kerb and fits the other edge to the frontage. A projecting shop case can narrow the flags. A free-standing post takes up walking space but leaves the paving behind it. Where the survey lacks widths, a 1.92 m starting width and nearby walls guide the fit. Use [paired threshold and kerb points](MODELLING.md#lay-pavement-around-a-corner) for a measured return. The same panels supply the walking surface, kerb height and pavement review.
+The [paving plan](src/survey/pavementPlan.js) sets the flags between surveyed kerbs and street-facing edges of the built plots. It follows skew walls, joins nearby jambs across short entrances and cuts around plinths. Flags continue under a projecting sill, but the covered part gives a walker no extra room. On open ground the survey supplies the width, estimated at 1.92 m where unrecorded. Use [pavement boundaries](MODELLING.md#lay-pavement-around-a-corner) to distinguish a wide public apron from a garden or to trace a corner. The same panels supply the walking surface, kerb height and pavement review.
 
 Run `make dev` and open [Pavement review](http://127.0.0.1:8000/?lint=pavements#carfax) in a desktop browser. The source viewer scans the full model before drawing. Filter by **Centre** to start with walkers inside solids. **Shoulder** means less than 23 cm from the walking line to a solid. Search by nearby viewpoint or enter survey metres such as [443, 198](http://127.0.0.1:8000/?lint=pavements&at=443,198#carfax) for sites within 50 m. Choose **Show site** for a daylight view. Use **M**, **Top view** and **Plot outlines** to compare against the OS map.
 

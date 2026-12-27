@@ -82,6 +82,10 @@ Use `project(point,reference)` for a perpendicular foot and `mirror(point,refere
 
 ### Lay pavement around a corner
 
+Trace both kerbs on the OS plan. In `profiledStreet(rows, stone, boundary)` each row gives easting, southing, carriageway width, left and right footway widths including the kerb. Look along the street in survey order. The widths set the open-ground edge. Nearby street-facing walls set the back of the flags along built plots.
+
+Where the map resolves a setback, give the affected side in `boundary`. Use `{right:'profile'}` to keep a verge, garden or separate private paving beyond the right footway. Use `{left:'frontage'}` where public flags extend to a more distant building line. The [King Edward Street survey](src/survey/southRoads.js) uses both frontages. For part of a street, supply a function of easting and southing. Its result applies from that station to the next. Leave a side unspecified for the ordinary fit.
+
 Use [`frontagePavement(street, side, from, to, pairs)`](src/survey/streetProfile.js) when the threshold and kerb follow different bends. Pick two existing stations on a `profiledStreet` and choose `'left'` or `'right'` looking along it. Supply `[threshold, kerb]` pairs in that order along the street, with each point in survey metres. The run replaces the automatic flags and walking line on that side.
 
 Use `null` for an entire first or last pair to meet the street profile. Inside the run, `[null, kerb]` interpolates the threshold along a straight frontage and `[threshold, null]` keeps the kerb straight. At a junction, share one end pair between streets. [Carfax](src/survey/marketSurvey.js) takes its thresholds from the same points as the bank.
