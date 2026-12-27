@@ -184,26 +184,14 @@ function roof(s,k){
   const R=[43.87,foot,L[2]],C=[35.63,foot,M[2]]
   const E=[R[0],foot,T[2]],W=[C[0],foot,T[2]]
   const faces=[[L,M,A],[L,A,B,R],[A,M,C,B],[B,C,W,T],[R,B,T,E]]
-  const {panels}=roofPlanes(s,{faces,colour:metal,flashing:'#8f9e8c',thickness:.12})
+  // Keep the two returns on the same sheet grid. Start at the garden
+  // eave and centre a sheet on the hip. Allow for the full 32 mm roll
+  // and its underside where it dies against the lead.
+  const spacing=.79
+  const {rails}=roofPlanes(s,{faces,colour:metal,flashing:'#8f9e8c',thickness:.12,
+    profiles:{spacing,origin:[L[0],z+k*spacing/2],clearance:.024,minLength:.064}})
   s.box(22.25,15.868,z,43.7,.18,9.2,'#585859')
   s.box(39.75,15.868,centre+k*9.75,8.7,.18,10.2,'#585859')
-  // Sheet rolls clipped to hips and valleys, clear of their flashings.
   const rolls=retain(s,'copper-rolls')
-  panels.forEach((panel,i)=>{
-    const along=i===1||i===2,u=along?0:2
-    const stations=panel.map(p=>p[u]),l=Math.min(...stations),r=Math.max(...stations)
-    const n=Math.round((r-l)/.79)
-    for(let j=1;j<n;j++){
-      const x=l+(r-l)*j/n,ends=[]
-      for(const [m,p] of panel.entries()){
-        const q=panel[(m+1)%panel.length]
-        if((p[u]<=x)===(q[u]<=x))continue
-        const t=(x-p[u])/(q[u]-p[u])
-        ends.push(p.map((a,i)=>a+(q[i]-a)*t))
-      }
-      if(ends.length!==2)continue
-      const [a,b]=ends
-      rolls.beam(a[0],a[1]+.009,a[2],b[0],b[1]+.009,b[2],.032,'#83998a')
-    }
-  })
+  for(const [a,b] of rails)rolls.beam(a[0],a[1]+.009,a[2],b[0],b[1]+.009,b[2],.032,'#83998a')
 }

@@ -126,7 +126,7 @@ export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
       return offset.addScaledVector(bend,offset.dot(bend)*factor).add(vector(p)).toArray()
     })
   })
-  return {rows,tangents}
+  return {rows,tangents,distances,length}
 }
 
 export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,

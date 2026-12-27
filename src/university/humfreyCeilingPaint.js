@@ -98,14 +98,19 @@ export function paintCeiling(g){
   grain.addColorStop(0,'#492a18');grain.addColorStop(.6,'#785137')
   grain.addColorStop(.8,'#41271c');grain.addColorStop(1,'#916443')
   fill(grain,512,384,320,128)
-  for(let j=0;j<4;j++){
-    g.save();g.translate(512+j*80+40,432);g.scale(1,j%2?1:-1)
+  // libraryPaint.scroll samples x=514…830. Continue the neighbouring
+  // curls into both two-pixel gutters so the fork joins across repeats.
+  g.save();g.beginPath();g.rect(512,384,320,96);g.clip()
+  g.translate(514,432);g.scale(316/320,1)
+  for(let j=-1;j<=4;j++){
+    g.save();g.translate(j*80+40,0);g.scale(1,j%2?1:-1)
     const vine='M-40 0C-5 -52 43 -23 18 5C1 21 -22 2 -8 -10Q2 -15 4 -2C1 3 -7 -3 -4 -5M-40 0Q0 52 40 0'
     line('#382317',10,vine);line('#b68858',6,vine);line('#e4bc7c',1.8,vine)
     shape('#b79062','M-34 -3Q-36 -33 -17 -33L-23 -18Q-7 -32 0 -32L-14 -14Z')
     dot('#deb67f',0,14,5)
     g.restore()
   }
+  g.restore()
   for(const y of [388,475,492])fill('#bb8956',512,y,320,2)
 
   // Andrew Clark, 1906 guide p.35. Five golden stars in saltire on

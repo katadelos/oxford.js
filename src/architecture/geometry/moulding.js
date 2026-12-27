@@ -1,5 +1,5 @@
 import {Color} from 'three'
-import {samples,arcSteps,sweep,stations} from './surfaces.js'
+import {samples,arcSteps,sweep,sweepSections,stations} from './surfaces.js'
 
 // All offsets are relative to the previous end. A section reads from
 // bottom to top in [projection, height] metres, facing local +z.
@@ -38,6 +38,49 @@ export function course(f,colour,path,points,options={}){
   const a=points[0],b=points.at(-1)
   const section=b[0]===a[0]?points:[...points,[a[0],b[1]]]
   return sweep(f,colour,path,section,{closed:true,caps:true,...options})
+}
+
+function tileStations(distances,length,count,spacing){
+  if(count===undefined&&spacing===undefined)return
+  if(count!==undefined){
+    if(spacing!==undefined)throw Error('Choose a repeat count or spacing')
+    if(!Number.isSafeInteger(count)||count<1)throw Error('Expected a positive repeat count')
+    spacing=length/count
+  }
+  if(!Number.isFinite(spacing)||spacing<=0||length/spacing>Number.MAX_SAFE_INTEGER)
+    throw Error('Expected a positive repeat spacing in metres')
+  // Snap exact station joins so roundoff never creates a hairline tile.
+  return distances.map(d=>{
+    const t=d/spacing,n=Math.round(t)
+    return Math.abs(t-n)<1e-9?n:t
+  })
+}
+
+// A band paints directed edges of the section, from the bottom of its
+// atlas strip to the top. Split only that band's faces at tile boundaries.
+// Interpolating the existing arrises keeps both mitres and plain neighbours.
+export function atlasMoulding(f,{path,section,bands,...options}){
+  const {rows,distances,length}=sweepSections(path,section,options)
+  for(const {edges,paint,count,spacing} of bands){
+    for(const [j,k] of edges){
+      const step=Math.abs(j-k)
+      if(!section[j]||!section[k]||!step||step!==1&&step!==section.length-1)
+        throw Error('Atlas edges must join adjacent section points')
+    }
+    const u=tileStations(distances,length,count,spacing)
+    for(let i=1;i<distances.length;i++){
+      const a=rows[i-1],b=rows[i%rows.length]
+      const start=u?u[i-1]:0,stop=u?u[i]:1
+      let left=a
+      for(let n=Math.floor(start);n<stop;n++){
+        const end=Math.min(n+1,stop),t=(end-start)/(stop-start)
+        const right=end===stop?b:a.map((p,j)=>p.map((v,k)=>v+t*(b[j][k]-v)))
+        for(const [j,k] of edges)paint(f,[left[j],right[j],right[k],left[k]],Math.max(0,start-n),end-n)
+        left=right
+      }
+    }
+  }
+  return rows
 }
 
 // Sections are [projection,height] polygons, one per surveyed station.

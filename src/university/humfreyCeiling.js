@@ -1,5 +1,6 @@
 import {face,pi,sides} from '../architecture/range.js'
-import {samples,sweepSections} from '../architecture/geometry/surfaces.js'
+import {atlasMoulding} from '../architecture/geometry/moulding.js'
+import {samples} from '../architecture/geometry/surfaces.js'
 import {retain} from '../core/placement.js'
 import {surfaces} from './sheldonianFabric.js'
 
@@ -10,37 +11,25 @@ import {surfaces} from './sheldonianFabric.js'
 // Oxford Tree-Ring Laboratory, Bodleian Library (VAG record 1100).
 const timber='#503220',arris='#895c36',shadow='#362318',stone='#cdb58e'
 const right=pi/2
+const oak=(art,edges,lip=false)=>({edges,paint:(f,p)=>art.wood(f,p,lip)})
 
 // The painted faces travel round the bow. The stopped ends enter the
 // post at the foot and the underside of the tie at the head.
-function painted(f,art,path,height,depth,period){
+function painted(f,art,path,height,depth,count){
   const h=height/2,d=depth/2,c=.032
   if(path[0][0]>path.at(-1)[0])path.reverse()
-  const {rows}=sweepSections(path,[[-h,-d],[h-c,-d],[h,-d+c],[h,d-c],[h-c,d],[-h,d]],{up:[0,0,1]})
-  for(let i=1;i<rows.length;i++){
-    const a=rows[i-1],b=rows[i],u=(i-1)%period/period
-    art.scroll(f,[a[1],b[1],b[0],a[0]],u,u+1/period)
-    art.scroll(f,[a[4],b[4],b[5],a[5]],u,u+1/period)
-    // A straight tie needs the repeats only on its painted cheeks.
-    if(period===1&&i>1)continue
-    const end=period===1?rows.at(-1):b
-    for(const j of [1,2,3,5]){
-      const k=(j+1)%6
-      art.wood(f,[a[j],end[j],end[k],a[k]],j===1||j===3)
-    }
-  }
+  atlasMoulding(f,{path,up:[0,0,1],
+    section:[[-h,-d],[h-c,-d],[h,-d+c],[h,d-c],[h-c,d],[-h,d]],
+    bands:[{edges:[[1,0],[4,5]],paint:art.scroll,count},
+      oak(art,[[1,2],[3,4]],true),oak(art,[[2,3],[5,0]])]})
 }
 
 // The ribs run through several panels. Keep the splayed section and
 // carry the narrow central reed on its soffit in the same oak strip.
 function reed(f,art,a,b,w,d){
-  const {rows:[p,q]}=sweepSections([a,b],[[-w,.027],[-w,-d*.71],[-w*.61,-d],
-    [w*.61,-d],[w,-d*.71],[w,.027]])
-  for(let j=1;j<p.length;j++){
-    const strip=[p[j-1],q[j-1],q[j],p[j]]
-    if(j===3)art.reed(f,strip)
-    else art.wood(f,strip,j===2||j===4)
-  }
+  atlasMoulding(f,{path:[a,b],
+    section:[[-w,.027],[-w,-d*.71],[-w*.61,-d],[w*.61,-d],[w,-d*.71],[w,.027]],
+    bands:[oak(art,[[0,1],[4,5]]),oak(art,[[1,2],[3,4]],true),{edges:[[2,3]],paint:art.reed}]})
 }
 
 function boss(f,art,x,y,z,slope){
@@ -117,13 +106,12 @@ function corbel(f,carving,k,r,y,angel,plain){
 function principal(f,art,carving,r,seat,rise,arts,middle){
   const tie=seat-.322,top=tie-.284
   const spring=arts?(middle?6.361:6.125):3.633
-  const n=arts?8:16
   const bow=i=>{
     const a=1.25*(i*2-1)
     return [Math.sin(a)/Math.sin(1.25)*(r-.126),top-(top-spring)*(1-Math.cos(a))/(1-Math.cos(1.25)),0]
   }
-  painted(f,art,samples(n,bow),.258,.207,4)
-  painted(f,art,samples(n/2,i=>[(2*i-1)*r,tie,0]),.324,.289,1)
+  painted(f,art,samples(arts?8:16,bow),.258,.207,arts?2:4)
+  painted(f,art,[[-r,tie,0],[r,tie,0]],.324,.289,arts?4:8)
   for(const k of sides){
     const h=tie+.135-spring
     f.box(k*(r-.13),spring+h/2,0,.231,h,.223,timber)
@@ -155,7 +143,7 @@ function intermediate(f,art,carving,r,seat,rise){
     f.box(heel,spring+h/2,0,.19,h,.187,timber)
     corbel(f,carving,k,r,spring,false,false)
     const brace=t=>[heel+(k*r/2-heel)*t,spring+(head-spring)*t*(1.55-.55*t),0]
-    painted(f,art,samples(6,brace),.196,.164,2)
+    painted(f,art,samples(6,brace),.196,.164,3)
     const [x,y]=brace(.326),u=seat+rise*(1-Math.abs(x)/r)-.07
     f.box(x,(y+u)/2,0,.098,u-y,.119,timber)
   }

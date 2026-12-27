@@ -66,7 +66,7 @@ function plane(face){
   if(Math.abs(n.y)<eps)throw Error('Vertical or collapsed roof face')
   const height=(x,z)=>a.y-((x-a.x)*n.x+(z-a.z)*n.z)/n.y
   if(points.some(([x,y,z])=>Math.abs(y-height(x,z))>.001))throw Error('Non-planar roof face')
-  return {field:face.field,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height}
+  return {field:face.field,colour:face.colour&&stone(face.colour),plan:points.map(([x,,z])=>[x,z]),height,normal:n}
 }
 
 // A projection is used both for the bearing and for the actual cut.
@@ -115,11 +115,83 @@ function matchEdges(edges,visit){
   }
 }
 
+// In sheet coordinates the rail is a vertical line at x+d. Intersect
+// it with the finite flashing strip, allowing clearance round both ends.
+// A grazing roll can foul an apron without crossing the opening itself.
+function flashingStop(stops,d,{y,u,v,length,cover},clearance){
+  if(cover===null)return // construction diagonal
+  // Project (d,r) onto the edge normal and tangent. Keep only r with
+  // |r*u-d*v| <= width and -clearance <= d*u+r*v <= length+clearance.
+  const width=cover+clearance
+  if(!width)return
+  let lo=-Infinity,hi=Infinity
+  if(Math.abs(u)>eps){
+    const mid=d*v/u,r=width/Math.abs(u)
+    lo=mid-r;hi=mid+r
+  }else if(Math.abs(d)>width)return
+  if(Math.abs(v)>eps){
+    const mid=(length/2-d*u)/v,r=(length/2+clearance)/Math.abs(v)
+    lo=Math.max(lo,mid-r);hi=Math.min(hi,mid+r)
+  }else if(d*u< -clearance||d*u>length+clearance)return
+  if(hi>lo)stops.push([y+lo,y+hi])
+}
+
+// Lay out the whole pitch at once. Its exposed edges can enclose holes
+// or several islands. Cuts between scraps of one plane never stop a roll.
+function profileRails({height,normal,edges},{origin=[0,0],spacing,across,clearance=0,minLength=0}){
+  if(!Array.isArray(origin)||origin.length!==2||![...origin,spacing,clearance,minLength].every(Number.isFinite)||
+      clearance<0||spacing<=eps||minLength<0)
+    throw Error('Invalid roof profile spacing or clearance')
+  if(!edges.length)return []
+  // Measure x across the sheets and y down the fall in plan. A flat deck
+  // needs an explicit laying angle measured from +x towards +z.
+  const n=normal.y<0?normal.clone().negate():normal
+  const fall=Math.hypot(n.x,n.z)
+  if(fall<eps&&!Number.isFinite(across))throw Error('Set across for profiles on a flat roof')
+  const c=fall<eps?Math.cos(across):n.z/fall,s=fall<eps?Math.sin(across):-n.x/fall
+  const project=([x,,z])=>[c*(x-origin[0])+s*(z-origin[1]),c*(z-origin[1])-s*(x-origin[0])]
+  const borders=edges.map(({a,b,cover})=>{
+    const [x,y]=project(a),[X,Y]=project(b),length=Math.hypot(X-x,Y-y)
+    return {x,y,X,Y,u:(X-x)/length,v:(Y-y)/length,cover,length}
+  })
+  const stations=borders.flatMap(e=>[e.x,e.X]),rails=[]
+  const first=Math.ceil((Math.min(...stations)+eps)/spacing),last=Math.floor((Math.max(...stations)-eps)/spacing)
+  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last))throw Error('Roof profile station out of range')
+  for(let j=first;j<=last;j++){
+    const t=j*spacing,cuts=[],stops=[]
+    for(const edge of borders){
+      const {x,y,X,Y}=edge
+      if((x<t-eps)!==(X<t-eps))cuts.push(y+(t-x)*(Y-y)/(X-x))
+      flashingStop(stops,t-x,edge,clearance)
+    }
+    cuts.sort((a,b)=>a-b)
+    if(cuts.length%2)throw Error('Open roof profile boundary at station '+t)
+    stops.sort((a,b)=>a[0]-b[0])
+    const point=r=>{
+      const x=origin[0]+c*t-s*r,z=origin[1]+s*t+c*r
+      return [x,height(x,z),z]
+    }
+    const add=(a,b)=>{if(b-a>eps&&b-a>=minLength)rails.push([point(a),point(b)])}
+    for(let i=0;i<cuts.length;i+=2){
+      let start=cuts[i]
+      const end=cuts[i+1]
+      for(const [a,b] of stops){
+        if(a>=end)break
+        add(start,a)
+        start=Math.max(start,b)
+      }
+      add(start,end)
+    }
+  }
+  return rails
+}
+
 // Plain [x,z] masks cut an unlined hole. A fitting with a plan, apron
 // width and upstand height turns the lead up around a shaft or curb.
 export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing='#858585',
-    thickness=0,lining='#796952',seams=true}){
+    thickness=0,lining='#796952',seams=true,profiles}){
   const planes=[...faces,...wings.flatMap(roofWing)].map(plane)
+  if(profiles)for(const p of planes)p.edges=[]
   const draw=mouldings(f,1600),c=stone(colour),lead=stone(flashing),back=stone(lining)
   const panels=[],joints=[],edges=[],boundary=[]
   const holes=openings.map(mask=>Array.isArray(mask)?{plan:mask,apron:0,upstand:0}:mask)
@@ -155,6 +227,12 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
   }
   matchEdges(edges,(a,b,p,q)=>{
     const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
+    const border=cover=>{
+      if(!profiles)return
+      const edge={a,b,cover}
+      p.edges.push(edge)
+      if(q)q.edges.push(edge)
+    }
     // Positive distance goes inwards from an exposed edge. Project the
     // metal to the two actual slopes instead of assuming a right angle.
     const rail=(plane,d,lift)=>[a,b].map(([x,,z])=>{
@@ -170,27 +248,31 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
         return Math.abs((x-u)*(V-v)-(z-v)*(U-u))<eps&&(x-u)*(x-U)+(z-v)*(z-V)<=eps
       }))
       boundary.push({a,b,opening})
-      if(opening){
-        const {apron=.136,upstand=.123}=opening
-        if(apron||upstand)loft(f,lead,[rail(p,apron,.013),rail(p,.012,.021),
-          rail(p,.012,upstand),rail(p,-.015,upstand+.023)],{closed:false,smooth:false,range:640})
-      }
+      if(!opening)return border(0)
+      const {apron=.136,upstand=.123}=opening
+      if(!apron&&!upstand)return border(0)
+      border(Math.max(apron,.012))
+      loft(f,lead,[rail(p,apron,.013),rail(p,.012,.021),
+        rail(p,.012,upstand),rail(p,-.015,upstand+.023)],{closed:false,smooth:false,range:640})
       return
     }
-    if(p.field!=null&&p.field===q.field)return
+    if(p.field!=null&&p.field===q.field)return border(null)
     const [x,,z]=rail(p,1,0)[0],slope=p.height(x,z)-q.height(x,z)
-    if(Math.abs(slope)<eps)return
+    if(Math.abs(slope)<eps)return border(null)
     const valley=slope>0
     const kind=valley?'valley':Math.abs(a[1]-b[1])<eps?'ridge':'hip'
     const joint={a,b,valley,kind}
     joints.push(joint)
     const showSeam=typeof seams==='function'?seams(joint):seams
-    if(!showSeam)return
+    if(!showSeam)return border(0)
     const profile=valley?[[.184,.031],[.172,.009],[0,.009],[-.172,.009],[-.184,.031]]:
       [[.122,.007],[.056,.026],[.032,.071],[0,.091],[-.032,.071],[-.056,.026],[-.122,.007]]
+    border(profile[0][0])
     loft(f,lead,profile.map(([d,h])=>rail(d>0?p:q,d,h)),{closed:false,smooth:false,range:1600})
   })
-  return {panels,joints,boundary}
+  const roof={panels,joints,boundary}
+  if(profiles)roof.rails=planes.flatMap(p=>profileRails(p,profiles))
+  return roof
 }
 
 // Cross-section from ridge to eave, expressed as fractions of run and rise.
