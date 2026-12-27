@@ -10,7 +10,8 @@ import {radcliffeColleges} from '../../colleges/radcliffeColleges.js'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
-import {catteWalk,lawn,cameraCentre,cameraYaw,schoolsPoint} from '../../survey/radcliffeSurvey.js'
+import {catteWalk,cameraCentre,cameraYaw,schoolsPoint} from '../../survey/radcliffeSurvey.js'
+import {cameraEnclosure,cameraWalk} from './cameraExteriorFence.js'
 import {radcliffeCamera} from './radcliffeCamera.js'
 import {radcliffeMary} from './radcliffeMary.js'
 import {oldSchools} from '../../university/oldSchools.js'
@@ -114,22 +115,7 @@ function pier(p,h=2.48,w=.76){
   s.obstacle(0,0,w,w)
 }
 function enclosure(){
-  // The OS outline has straight sides and two different end curves.
-  for(const k of [-1,1]){
-    let p=lawn(k*1.53,-38.5)
-    pier(p,1.34,.38)
-    for(let i=1;i<=14;i++){
-      const a=.081+(Math.PI/2-.081)*i/14
-      const q=lawn(k*18.79*Math.sin(a),-19.64-18.91*Math.cos(a))
-      fence(p,q);p=q
-    }
-    const end=lawn(k*18.79+.36,20.39)
-    fence(p,end);p=end
-    for(let i=1;i<=16;i++){
-      const a=i*Math.PI/32,q=lawn(.36+k*18.79*Math.cos(a),20.39+18.67*Math.sin(a))
-      fence(p,q);p=q
-    }
-  }
+  cameraEnclosure()
   // Exeter Fellows' Garden raised walk and the wall to Brasenose Lane.
   const edge=[[481.5,123.46],[489.18,147.17],[515.3,142.8],[540.1,139.5],[557.42,136.37],[552.4,117.8],schoolsPoint(-6.14,-.19)]
   for(let i=1;i<edge.length;i++)fence(edge[i-1],edge[i],i===5?3.6:2.79,0)
@@ -155,7 +141,7 @@ function walks(s){
     [[578.2,207.3],[621.8,199.37],1.65],[catteWalk[0],catteWalk[1],1.03],
     [catteWalk[1],catteWalk[2],1.03],[[584.49,254.3],[638.27,239.89],1.71],
     [[584.08,58.47],[596.63,106.84],1.56],
-    [[602.85,202.9],[604.94,212.45],2.83],[lawn(0,-39.32),lawn(0,-20.8),2.51]
+    [[602.85,202.9],[604.94,212.45],2.83],cameraWalk
   ])flags(s,p,q,w)
   // Full-width staggered flags between the Brasenose walls and the
   // church, running up to the west porch at the south end.
