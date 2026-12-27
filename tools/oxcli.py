@@ -318,9 +318,24 @@ def cost(args, live):
                 scope="Estimated static colour pass. Excludes animation, shadows, post-processing and GPU timing.")
 
 
+def prepare_audit(args):
+    import oxaudit
+    if args.integrated and not args.replay:
+        raise ValueError("--integrated requires --replay NAME")
+    # Resolve the scan before checking its output path or inferring
+    # narrower bounds from a walking line inside a larger claim.
+    if args.claim:
+        use_claim(args)
+    oxaudit.prepare(args)
+    args._prepared = True
+
+
 def run(args):
     op = args.command
-    if getattr(args, "claim", None):
+    if op == "audit":
+        if not getattr(args, "_prepared", False):
+            prepare_audit(args)
+    elif getattr(args, "claim", None):
         use_claim(args)
     scan = None
     if op in ("iterate", "fit", "cost") and getattr(args, "scan", None):
@@ -398,8 +413,9 @@ def run(args):
     if op == "audit":
         import oxaudit
 
-        if not getattr(args, "_prepared", False):
-            oxaudit.prepare(args)
+        if getattr(args, "replay", None):
+            import oxclearance
+            return oxclearance.run(args, live)
     ref = getattr(args, "compare", None) or ("HEAD" if getattr(args, "regressions", False) else None)
     commit = revision(ref) if ref and not (op == "render" and ref == "earth") else None
     if op == "render" and (args.match or args.camera):
@@ -465,9 +481,7 @@ def run(args):
         rows = [r for r in rows if r.get("building", model["id"]) == model["id"]]
         old = [r for r in old if r.get("building", model["id"]) == model["id"]]
     if op == "audit":
-        streets = list(oxaudit.street_paths(data, box)) if args.streets else []
-        routes = args.path + [p for _, p in streets]
-        paths = live.command("probe", paths=routes)["paths"] if routes else []
+        paths, streets, _ = oxaudit.probe(args, live, data, box)
         if paths and stamp(live.root) != inputs:
             raise ValueError("Inputs changed during the path check. Rerun for a consistent survey.")
         return oxaudit.audit(args, data, box, rows, previous if commit else None, old, paths, streets, model)

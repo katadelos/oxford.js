@@ -16,7 +16,7 @@ def prepare(args):
     for i, coords in enumerate(args.path):
         if len(coords) < 4 or len(coords) % 2 or not all(map(math.isfinite, coords)):
             raise ValueError("Each --path needs two or more finite EAST SOUTH pairs")
-        points = list(zip(coords[::2], coords[1::2]))
+        points = [[x, y] for x, y in zip(coords[::2], coords[1::2])]
         if sum(math.dist(a, b) for a, b in zip(points, points[1:])) > 10000:
             raise ValueError("Keep each path within 10 km")
         args.path[i] = points
@@ -158,7 +158,10 @@ def street_paths(data, box):
     """Clip in centimetres. Keep disjoint visits to the window separate."""
     a, b, A, B = (round(v * 100) for v in box)
     rect = (a, b, A - a + 1, B - b + 1)
-    for i, (points, *_) in enumerate(data["streets"]):
+    for i, street in enumerate(data["streets"]):
+        if street is None:
+            continue
+        points = street[0]
         if not overlaps(box, extent(points)):
             continue
         line = []
@@ -175,6 +178,17 @@ def street_paths(data, box):
             line.append(end)
         if line:
             yield i, line
+
+
+def probe(args, live, data, box, **options):
+    streets = list(street_paths(data, box)) if args.streets else []
+    routes = args.path + [line for _, line in streets]
+    if not routes:
+        return [], streets, None
+    reply = live.command("probe", paths=routes, **options)
+    if len(reply["paths"]) != len(routes):
+        raise ValueError("Incomplete route check. Repeat the audit.")
+    return reply["paths"], streets, reply["timing"]
 
 
 def overlay(path, origin, image, missing, excess, unknown, context, walls, routes, paths, scan):
@@ -241,8 +255,8 @@ def audit(args, data, box, rows, previous, old, paths, streets, model):
         result["outside_v2"] = patches(outside, origin, limit)
     if args.streets:
         checks = paths[len(args.path):]
-        hits = [dict(street=i, owner=compact(data["roadOwners"][i]), **p)
-                for (i, _), p in zip(streets, checks, strict=True) if p["contacts"]]
+        hits = [dict(street=i, clipped=line, owner=compact(data["roadOwners"][i]), **p)
+                for (i, line), p in zip(streets, checks, strict=True) if p["contacts"]]
         args._street_hits = hits
         result["streets"] = dict(segments=len(checks), with_contacts=len(hits), check=hits[:limit])
     if previous:

@@ -13,9 +13,16 @@ from oxcli import run
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     root.add_argument("--scene", help="pin inspection to named scene inputs")
+    root.add_argument("--queue", action="store_true", help="preflight, then share one city slot across scenes")
     commands = root.add_subparsers(dest="command", required=True)
     import oxdevelop, oxdiscover, oxdossier, oxheritage, oxstreetview
     oxdevelop.add_parsers(commands)
+    p = commands.add_parser("doctor", help="check sockets, imports, scene hooks and headless WebGL before launching the city")
+    oxdevelop.session_option(p)
+    p = commands.add_parser("guide", help="look up local guidance by topic, builder or command")
+    p.add_argument("terms", nargs="*")
+    p.add_argument("--limit", type=int, default=3)
+    p.add_argument("--section", metavar="FILE:LINE", help="read the heading returned in at")
     oxdossier.add_parsers(commands)
     oxheritage.add_parsers(commands)
     oxdiscover.add_parsers(commands)
@@ -95,6 +102,9 @@ def parser():
             oxdevelop.session_option(p)
             p.add_argument("--fit", action="store_true", help="also extract OS correction candidates")
         if op == "audit":
+            oxdevelop.session_option(p)
+            p.add_argument("--replay", metavar="NAME", help="save or recheck an integrated window, routes and findings")
+            p.add_argument("--integrated", action="store_true", help="force a fresh city build for this replay")
             p.add_argument("--streets", action="store_true", help="probe registered centrelines inside the window")
             p.add_argument("--path", action="append", nargs="+", type=float, default=[], metavar="M",
                            help="sample a route EAST SOUTH EAST SOUTH ... in metres, repeat for more routes")
@@ -182,46 +192,70 @@ def parser():
     p.add_argument("finding", nargs="?", help="finding ID or list")
     p.add_argument("--owner", help="filter list by building, source file or function")
     p.add_argument("--kind", help="filter list by finding kind")
-    p.add_argument("--new", action="store_true", help="show only additions since the previous matching pass")
-    p.add_argument("--limit", type=int, help="maximum number of findings")
+    changes = p.add_mutually_exclusive_group()
+    changes.add_argument("--new", action="store_true", help="show only additions since the previous matching pass")
+    changes.add_argument("--updated", action="store_true", help="matching findings with changed measurements")
+    changes.add_argument("--removed", action="store_true", help="findings missing from this pass, read from the previous result")
+    p.add_argument("--field", action="append", metavar="/PATH", help="extract a field by JSON Pointer, repeatable")
+    p.add_argument("--limit", type=int, help="maximum number of findings or selected array entries")
+    p.add_argument("--offset", type=int, default=0, help="skip matching findings or selected array entries")
     scene = commands.add_parser("scene", help="pin an independent copy of current model inputs")
     actions = scene.add_subparsers(dest="action", required=True)
     for action in ("create", "sync", "status"):
         p = actions.add_parser(action)
         p.add_argument("name")
+        if action == "status":
+            p.add_argument("--limit", type=int, default=8, help="maximum divergent paths")
+            p.add_argument("--full", action="store_true", help="list all divergent paths")
         if action == "create":
             p.add_argument("--from", dest="parent", help="share a frozen baseline with another session")
         if action == "sync":
             p.add_argument("--overlay", type=Path, help="read the listed inputs from this local directory")
-            p.add_argument("files", nargs="+", help="relative input files to refresh together")
+            p.add_argument("--tools", action="store_true", help="refresh the browser inspection modules and workshop registrations")
+            p.add_argument("files", nargs="*", help="relative input files to refresh together")
     return root
 
 
 def execute(args):
     from contextlib import nullcontext
     import oxbrief, oxscene
+    if args.queue and args.command not in ("start", "reload", "simulate", "cost", "audit", "render", "iterate", "survey", "lint", "inspect"):
+        raise ValueError("--queue applies to integrated city commands only")
     if args.command == "scene":
         if args.scene:
             raise ValueError("Specify the scene name after the action")
         return oxscene.manage(args)
     if args.command == "explain":
         return oxbrief.explain(args)
+    if args.command == "guide":
+        from oxguide import guide
+        return guide(args)
     import oxdevelop
     oxdevelop.preflight(args)
     import oxstreet
     if args.command == "street":
         oxstreet.preflight(args)
     if args.command == "audit":
-        import oxaudit
-        oxaudit.prepare(args)
-        args._prepared = True
+        from oxcli import prepare_audit
+        prepare_audit(args)
     with oxscene.pinned(args.scene) if args.scene else nullcontext() as data:
         generation = data["generation"] if data else None
+        if args.command == "doctor":
+            from oxdoctor import check
+            return dict(check(args), scene=args.scene, sceneGeneration=generation)
         import oxauthor, oxreview
         if args.command == "check":
             args = oxauthor.check(args, parser())
         action = {"street": oxstreet.run, "inventory": oxreview.inventory, "library": oxreview.library, "review": oxreview.review, "packet": oxauthor.packet, "recipe": oxauthor.recipe}.get(args.command, run)
-        result = oxbrief.summary(args, action(args), generation)
+        if args.queue:
+            from oxdoctor import city_slot
+            with city_slot(args) as timing:
+                raw = action(args)
+            if isinstance(raw, dict):
+                raw["cityQueue"] = timing
+        else:
+            raw = action(args)
+        result = oxbrief.summary(args, raw, generation)
         if data and isinstance(result, dict):
             result.update(scene=args.scene, sceneGeneration=generation)
         return result
@@ -231,5 +265,5 @@ if __name__ == "__main__":
     try:
         result = execute(parser().parse_args())
         print(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
-    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, ImportError) as exc:
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError, ImportError) as exc:
         sys.exit(f"oxford: {exc}")
