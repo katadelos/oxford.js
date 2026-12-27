@@ -1,7 +1,10 @@
+import {villaHost,villaLight,villaDoor,villaPeak,villaBay,rain} from './norhamVillas.js'
+import {face,gradedSill} from '../../architecture/range.js'
+import {material} from '../../architecture/materials.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 
-// Park side, OS 25-inch. The survey stops showing detail at the edge of
+// Park side, 1898. OS 25-inch. The survey stops showing detail at the edge of
 // the north sheet, so continue on the Cherwell plate. Heights from EA
 // 1 m DSM minus DTM. Oxfordshire Buildings Index, Norham Gardens entries,
 // and Wright & Wright heritage statement pp.12,27 for building phases.
@@ -28,11 +31,6 @@ function roof(p,y,w,d,r,col,cover){
   }
   p.box(0,y+r,0,w+.47,.21,.23,cover)
 }
-function shell(p,w,d,y,r,col,cover){
-  p.block(0,0,w,d)
-  p.box(0,(y-.9)/2,0,w,y+.9,d,col)
-  roof(p,y,w,d,r,col,cover)
-}
 function lights(f,x,y,n,h=1.97,pointed=false){
   const step=n===1?1.18:.91
   const w=step*n
@@ -49,17 +47,6 @@ function lights(f,x,y,n,h=1.97,pointed=false){
   }
   f.box(x,y-h/2-.15,.14,w+.39,.15,.39,stone)
   if(!pointed)f.box(x,y+h/2+.15,.11,w+.33,.18,.29,cream)
-}
-function bay(f,x,col,h){
-  const p=placed(f,x,0,0,0)
-  p.box(0,h/2-.25,.83,3.97,h+.5,1.66,col)
-  p.block(0,.83,3.97,1.66)
-  for(let y=2.42;y<h;y+=3.89){
-    lights(placed(p,0,1.66,0,0),0,y,3,2.19)
-    for(const k of [-1,1])lights(placed(p,k*1.985,.84,k*pi/2,0),0,y,1,2.19)
-    p.box(0,y+1.52,.85,4.22,.18,1.88,stone)
-  }
-  p.box(0,h,.85,4.34,.21,2,slate)
 }
 function gable(f,x,w,y,r,col,cover,n){
   const p=placed(f,x,-1.87,pi/2,0)
@@ -80,6 +67,7 @@ function door(f,x){
 function stack(p,x,z,y,w){
   p.box(x,y-2.63,z,w,5.26,.82,russet)
   for(const v of [.18,.52])p.box(x,y-v,z,w+.22,.19,1.06,brick)
+  p.flue(x,y+.62,z)
   for(let u=.23;u<w;u+=.46)p.cyl(x-w/2+u,y+.31,z,.135,.164,.62,tile)
 }
 
@@ -115,38 +103,50 @@ const houses=[
 ]
 function villa(s,[id,x,z,a,w,d,y,r,col,cover,entry,peaks]){
   const p=placed(s.level(x,z),x,z,a,0)
-  shell(p,w,d,y,r,col,cover)
-  const street=placed(p,0,-d/2,pi,0),garden=placed(p,0,d/2,0,0)
+  const {front:street,rear:garden,ends}=villaHost(face(p,0,-d/2,pi),{id:'norham-gardens/'+id,
+    w,d,h:y,r,col,cover,source:'OS 25-inch, Cherwell sheet. Wright & Wright pp.12,27.',
+    inferred:'Bay divisions, garden front, roof joinery and porch depth.'})
   for(const f of [street,garden]){
-    for(const h of [.57,4.32,y-.46])f.box(0,h,.025,w+.13,.164,.21,col===brick?stone:brick)
+    for(const h of [.57,4.32,y-.46])f.course({y:h,height:.164,z:.025,depth:.21,
+      material:material(col===brick?'ashlar':'brick',col===brick?stone:brick)})
+    rain(f,y)
   }
   if(id===19)gunfield(street)
   else{
     for(const [u,width,n] of peaks){
-      gable(street,u,width,y,Math.min(r,width*.8),col,cover,n)
-      lights(street,u,6.31,n+1,1.97,id===9)
-      if(width>6.1&&id!==13)bay(street,u,col,4.19)
-      else lights(street,u,2.43,n,2.24)
+      const name='front-'+u
+      villaPeak(street,name,width/2+Math.abs(u)>w/2?Math.sign(u)*(w-width)/2:u,width,y,
+        Math.min(r,width*.8),d/2,col,cover,n)
+      if(id===9)street.opening({id:'chamber-'+u,kind:'pointed',x:u,y:6.486,width:2.613,
+        height:2.444,rise:.638,lights:3,rows:4})
+      else villaLight(street,'chamber-'+u,u,6.31,.912*(n+1),1.97,n+1)
+      if(width>6.1&&id!==13&&id!==1) villaBay(street,'bay-'+u,u,{w:3.97,front:3.97,d:1.66,
+        lights:3,y:2.42,h:2.19,plinth:col,roof:true})
+      else villaLight(street,'room-'+u,u,2.43,Math.max(1.108,n*.921),2.24,n)
     }
-    if(id!==13)door(street,entry)
-    lights(street,entry,6.34,1)
+    if(id!==13)villaDoor(street,'hall',entry,{paint:oak,sill:.532,fan:id===5?'round':'square'})
+    villaLight(street,'stair',entry,6.34)
   }
   for(const k of [-1,1]){
-    const side=placed(p,k*w/2,0,k*pi/2,0)
-    if(id===15&&k===1)bay(side,0,col,12.03)
-    else{
-      for(const u of [-d*.28,d*.28])for(const h of [2.24,6.33])lights(side,u,h,1)
-      if(id===13&&k===-1)door(side,0)
+    const side=ends[-k]
+    if(id===15&&k===1){
+      side.bay({id:'east-bay',width:3.97,projection:1.66,base:-.52,top:11.952,surround:stone,
+        lights:3,aperture:.947,returnAperture:1.071,courses:[.57,4.32,8.053],
+        tiers:[2.42,6.31,10.2].map(y=>({y,height:2.19}))})
+      side.block(0,.83,3.97,1.66)
+    }else{
+      for(const u of [-d*.28,d*.28])for(const h of [2.24,6.33])villaLight(side,'side'+u+'-'+h,u,h,1.106,1.781,1,false)
+      if(id===13&&k===-1)villaDoor(side,'hall',0,{paint:oak,sill:.537})
     }
     stack(p,k*(w/2-.96),k*1.36,y+r+(id===19?2.21:1.01),id===19?1.84:1.43)
     const u=k*(w/2-3.44)
-    if(id===13||id===9||k===1)gable(garden,u,6.38,y,r-.41,col,cover,2)
-    lights(garden,u,6.34,3)
-    if(k===1||id===13)bay(garden,u,col,4.29)
-    else lights(garden,u,2.41,3,2.18)
+    if(id===13||id===9||k===1)villaPeak(garden,'gable'+k,u,6.38,y,r-.41,d/2,col,cover,2)
+    villaLight(garden,'chamber'+k,u,6.34,2.713,1.974,3)
+    if(k===1||id===13)villaBay(garden,'bay'+k,u,{w:3.97,front:3.97,d:1.66,lights:3,y:2.42,h:2.19,plinth:col})
+    else villaLight(garden,'room'+k,u,2.41,2.717,2.18,3)
   }
-  lights(garden,0,2.51,2)
-  lights(garden,0,6.51,2)
+  villaLight(garden,'centre',0,2.51,1.811,1.87,2)
+  villaLight(garden,'above',0,6.51,1.811,1.87,2)
   if(w>18)stack(p,-1.51,-1.46,y+r+1.35,1.57)
   return id===13?p.point(-w/2-1.86,0):p.point(-entry,-d/2-2.1)
 }
@@ -178,13 +178,13 @@ function outbuildings(s){
     [514,-1031,.64,7.41,4.8,3.67,brick]
   ]){
     const f=placed(s.level(x,z),x,z,a,0)
-    shell(f,w,d,h,d*.36,col,slate)
-    const g=placed(f,0,-d/2,pi,0)
-    g.box(0,1.13,.063,1.91,2.4,.16,oak)
-    for(const u of [-.83,0,.83])g.box(u,1.18,.17,.083,2.35,.071,'#725038')
-    if(w>6)for(const u of [-w*.32,w*.32])lights(g,u,1.71,1,1.21)
-    if(h>5)lights(g,0,4.2,2,1.56)
-    lights(placed(f,0,d/2,0,0),0,1.72,1,1.32)
+    const {front:g,rear}=villaHost(face(f,0,-d/2,pi),{id:'norham-gardens/outbuilding-'+x,
+      w,d,h,r:d*.36,col,source:'OS 25-inch, Cherwell sheet. Uses uncertain.'})
+    g.door({id:'yard',width:1.926,height:2.215,sill:gradedSill(g,0,1.926),paint:oak,kind:'boarded',paired:true})
+    if(w>6)for(const u of [-w*.32,w*.32])villaLight(g,'side-'+u,u,1.71,.956,1.21,1,false)
+    if(h>5)villaLight(g,'above',0,4.2,1.764,1.56,2)
+    rear.opening({id:'rear',kind:'fixed',x:0,y:1.61,width:.94,height:1.163,lights:2,rows:3})
+    rain(g,h)
   }
 }
 export function norhamSouth(s){
@@ -199,7 +199,7 @@ export function norhamSouth(s){
       f.box((u+v)/2,.33,0,v-u,.96,.39,house[8])
       f.box((u+v)/2,.84,0,v-u,.134,.51,stone)
       f.obstacle((u+v)/2,0,v-u,.39)
-      if(i%2===0)f.box((u+v)/2,.79,.61,v-u,1.42,.93,'#515b37')
+      if([1,5,9,11,13].includes(house[0]))f.box((u+v)/2,.79,.61,v-u,1.42,.93,'#515b37')
       else{
         for(let j=u+.2;j<v;j+=.232)f.box(j,1.17,0,.037,.86,.036,'#343631')
         f.box((u+v)/2,1.44,0,v-u,.06,.069,'#343631')

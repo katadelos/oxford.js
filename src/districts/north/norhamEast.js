@@ -1,6 +1,9 @@
+import {face,stack,gradedSill,brickHead} from '../../architecture/range.js'
+import {retain,placed} from '../../core/placement.js'
+import {villaHost,rain} from './norhamVillas.js'
+import {fyfield} from './norhamFyfield.js'
 import {framedSash} from '../../core/sash.js'
 import {bed} from '../../landscape/cover.js'
-import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 
 // OS 25-inch, origin SP 51500 07700, x along Norham Road.
@@ -10,7 +13,7 @@ import {tree} from '../../landscape/trees.js'
 // are inferred, as are the demolished stables' heights and openings.
 const yaw=24*Math.PI/180, c=Math.cos(yaw), t=Math.sin(yaw)
 const xy=(x,z)=>[500+c*x+t*z,-1200+c*z-t*x]
-const pi=Math.PI,brick='#a85d45',red='#884330',stock='#b49a73',slate='#4c5057',
+const pi=Math.PI,brick='#a85d45',stock='#b49a73',slate='#4c5057',
   tile='#844537',cream='#e3dac0',stone='#cdb896',glass='#39474d',green='#37473e',iron='#3a3734'
 export const norhamEastViews=[
   ['Fyfield villas',...xy(-54,-42),78,1.7,13],
@@ -36,152 +39,38 @@ function sash(p,x,y,w=1.13,h=1.85){
   framedSash(p.box,x,y,0,w,h,glass,cream,stone,2)
   p.box(x,y+h/2+.13,.02,w+.255,.23,.16,stone)
 }
-function stack(p,x,y,z,n){
-  const w=n*.43+.16
-  p.box(x,y-1.94,z,w,3.88,.72,brick)
-  for(const j of [.11,.46])p.box(x,y-j,z,w+.23,.14,.94,red)
-  for(let i=0;i<n;i++)p.cyl(x+(i-(n-1)/2)*.43,y+.31,z,.155,.18,.62,tile)
-}
-function porch(f,x,col){
-  f.box(x,1.65,.095,1.92,3.29,.31,stone)
-  f.box(x,1.53,.29,1.46,2.82,.16,green)
-  f.box(x,2.73,.4,1.21,.38,.055,glass)
-  for(const k of [-1,1]){
-    for(const y of [1,2.02])f.box(x+k*.31,y,.39,.49,.77,.08,'#45594c')
-    f.box(x+k*1.06,1.67,1.24,.25,3.1,.26,cream)
-  }
-  for(let i=0;i<3;i++)f.box(x,.08+i*.153,1.82-i*.32,2.27,.17,.4,stone)
-  roof(placed(f,x,.89,pi/2,0),1.65,2.52,3.16,1.18,col,slate)
-}
-function bay(f,x,col,h){
-  const b=placed(f,x,0,0,0)
-  b.box(0,h/2,.68,2.19,h,1.36,col)
-  for(const k of [-1,1]){
-    const side=placed(b,k*1.54,.68,k*.75,0)
-    side.box(0,h/2,-.2,1.77,h,.48,col)
-    for(let y=2.11;y<h;y+=3.55)sash(side,0,y,.84)
-  }
-  const front=placed(b,0,1.36,0,0)
-  for(let y=2.11;y<h;y+=3.55)for(const k of [-1,1])sash(front,k*.53,y,.88)
-  b.box(0,h,.72,4.24,.23,1.79,stone)
-  b.box(0,h+.16,.72,4.39,.12,1.9,slate)
-}
-function peak(f,x,w,h,r,col,cover){
-  const g=placed(f,x,-1.92,pi/2,0)
-  roof(g,4.36,w,h,r,col,cover)
-  for(const k of [-1,1])f.beam(x,h+r,.45,x+k*w/2,h,.45,.17,cream)
-  sash(placed(f,0,.31,0,0),x,h+.94,.83,1.21)
-}
-function villas(plot){
-  // End house on Norham Road, with a long low return facing north.
-  const corner=plot(-29.9,-56.48,-pi/2)
-  shell(corner,12.4,12.94,6.85,3.39,stock)
-  const front=placed(corner,0,6.47,0,0)
-  bay(front,-2.94,stock,3.71)
-  peak(front,-2.94,5.23,6.85,3.47,stock,slate)
-  porch(front,1.35,stock)
-  for(const x of [-3.85,-2.09,1.35,4.43])sash(front,x,5.29)
-  sash(front,4.43,2.08)
-  stack(corner,4.83,11.12,.81,3)
-  const wing=plot(-19.9,-60.02,pi)
-  shell(wing,7.45,4.31,5.98,1.97,stock)
-  for(const p of [placed(corner,0,0,pi/2,0),placed(corner,0,0,-pi/2,0),wing]){
-    const f=placed(p,0,p===wing?2.16:6.2,0,0)
-    for(const x of p===wing?[-2,1.45]:[-4,-.52,3.65])for(const y of [1.87,4.75])sash(f,x,y,1.05,1.53)
-  }
-  // The two semi-detached pairs have deep projecting end gables,
-  // a shared central stack and separate side paths.
-  for(const [z,w,d,h,r,col,cover] of [[-37.78,15.94,11.88,9.77,4.34,brick,slate],[-12.86,17.28,11.41,9.42,4.61,stock,tile]]){
-    const p=plot(-35.9+d/2,z,-pi/2)
-    shell(p,w,d,h,r,col,cover)
-    const f=placed(p,0,d/2,0,0),back=placed(p,0,-d/2,pi,0)
-    for(const y of [.48,3.88,7.26,9.09])f.box(0,y,.055,w,.159,.27,col===brick?stock:red)
-    for(const k of [-1,1]){
-      const x=k*(w/2-2.83)
-      peak(f,x,5.65,h,r-.27,col,cover)
-      bay(f,x,col,col===brick?7.05:3.58)
-      for(const y of [5.52,8.19]){
-        if(col!==brick||y>7)for(const j of [-1,1])sash(f,x+j*.92,y,1.05,1.52)
-        sash(f,k*1.62,y,1.12,1.53)
-      }
-      porch(f,k*1.62,col)
-      for(const y of [2,5.33,8.39])for(const u of [1.48,4.26,6.58])sash(back,k*u,y,1.08,1.71)
-      const end=placed(p,k*w/2,0,k*pi/2,0)
-      for(const y of [2.15,5.35,8.41])for(const u of [-3.34,2.96])sash(end,u,y,.91,1.64)
-      stack(p,k*(w/2-.76),h+r+.53,-1.62,3)
-      const scullery=placed(p,x,-d/2-1.94,0,0)
-      shell(scullery,4.12,3.88,3.25,1.52,col,cover)
-      sash(placed(scullery,0,-1.94,pi,0),0,1.75)
-    }
-    stack(p,0,h+r+1.48,.42,5)
-  }
-  // Eaves and lot divisions change on either side of the narrow lane.
-  for(const [z,w,d,h,r,col,bays] of [[16.64,34.36,12.46,7.34,3.54,brick,[-10.14,1.72,11.86]],[60.96,28.07,11.04,9.61,4.19,stock,[-9.33,.18,9.44]]]){
-    const p=plot(-28.96,z,-pi/2)
-    shell(p,w,d,h,r,col)
-    const f=placed(p,0,d/2,0,0),back=placed(p,0,-d/2,pi,0)
-    for(const y of [.41,3.99,h-.48])f.box(0,y,.09,w,.22,.33,col===brick?stock:red)
-    for(const x of bays){
-      const right=x>2||x>0&&z<40
-      const b=x+(right?1.64:-1.64),door=x+(right?-2.13:2.13)
-      porch(f,door,col)
-      bay(f,b,col,3.57)
-      peak(f,b,z>40?5.11:4.48,h,r-.19,col,slate)
-      for(const y of z>40?[5.12,8.14]:[5.54]){
-        for(const k of [-1,1])sash(f,b+k*.89,y,1.17,1.64)
-        sash(f,door,y,1.04,1.65)
-      }
-      stack(p,x+2.66,h+r+.86,-.62,4)
-      for(const y of [2.11,5.34])for(const u of [-2.88,.25,3.04])sash(back,u-x,y)
-    }
-    for(const k of [-1,1]){
-      const end=placed(p,k*w/2,0,k*pi/2,0)
-      for(const y of [2,5.43])for(const x of [-3.62,0,3.62])sash(end,x,y)
-      sash(end,0,h+.81,.94,1.29)
-    }
-  }
-  const lodge=plot(-23.31,95.74,-pi/2+.13)
-  shell(lodge,11.64,12.33,7.19,3.45,red,tile)
-  const door=placed(lodge,0,6.17,0,0)
-  porch(door,-2.57,red)
-  peak(door,2.32,5.14,7.19,3.71,red,tile)
-  bay(door,2.32,stock,3.53)
-  for(const x of [-3.3,-1.76,1.45,3.14])sash(door,x,5.32)
-  stack(lodge,-4.5,11.47,.39,3)
-  const end=placed(lodge,5.82,0,pi/2,0)
-  for(const x of [-3.6,0,3.6])for(const y of [2,5.36])sash(end,x,y)
-  sash(end,0,8.16)
-}
-
 function mews(plot,g){
   // Keep the carriage opening on Benson Place clear between the ranges.
   function stable(x,z,X,Z,d,n,h){
     const w=Math.hypot(X-x,Z-z),p=plot((x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))
-    shell(p,w,d,h,1.96,brick)
-    const f=placed(p,0,d/2,0,0)
-    f.box(0,h-.43,.13,w,.18,.26,stock)
+    const {front:f,rear}=villaHost(face(p,0,d/2),{id:'norham-mews/'+x+'-'+z,w,d,h,r:1.96,col:brick,
+      source:'OS 25-inch SP 515 077. Saint pp.90–91.',inferred:'Stall divisions, hoists, heights and vents.'})
+    f.course({y:h-.348,height:.151,depth:.198,z:.019,material:stock})
+    const fittings=retain(f,'mews-iron')
     for(let i=0;i<n;i++){
-      const u=w*((i+.5)/n-.5)
-      f.box(u,1.44,.05,3.49,2.95,.24,stock)
+      const u=w*((i+.5)/n-.5),sill=gradedSill(f,u,3.018,.031)
+      f.door({id:'stable-'+i,x:u,sill,width:3.018,height:2.653,paired:true,paint:green,kind:'boarded',trim:'#675740'})
+      brickHead(f,u,sill+2.657,3.18,'#b89c73')
       for(const k of [-1,1]){
-        f.box(u+k*.756,1.37,.2,1.48,2.73,.13,green)
-        for(const y of [.39,2.28])f.box(u+k*.75,y,.3,1.47,.09,.08,iron)
-        f.beam(u+k*.11,.44,.31,u+k*1.36,2.25,.31,.11,iron)
+        fittings.beam(u+k*.116,sill+.49,.025,u+k*1.391,sill+2.178,.025,.073,iron)
+        f.box(u+k*1.756,sill+.304,.048,.222,.735,.261,stock)
       }
       if(h>4.2&&i%3===2){
-        f.box(u,4.18,.15,1.6,1.82,.24,green)
-        f.box(u,4.18,.29,.07,1.82,.08,iron)
-        f.box(u,5.15,.74,.18,.21,1.65,iron)
-        f.beam(u,4.65,.23,u,5.06,1.19,.13,iron)
-        f.cyl(u,5.02,1.4,.186,.186,.13,iron,10,0,pi/2)
-      }else if(h>4.2)sash(f,u,3.97,1.18,1.07)
-      else f.box(u,3.18,.08,1.12,.35,.16,iron)
-      if(i%3===1)stack(p,u+1.71,h+2.43,-.75,2)
+        f.door({id:'hay-'+i,x:u,width:1.424,sill:3.336,height:1.393,paint:green,paired:true,kind:'boarded'})
+        f.box(u,4.931,.74,.18,.181,1.65,iron)
+        f.beam(u,4.432,.131,u,4.877,1.191,.117,iron)
+        f.cyl(u,4.784,1.41,.167,.167,.113,iron,10,0,pi/2)
+      }else if(h>4.2)f.opening({id:'loft-'+i,kind:'casement',x:u,y:3.97,width:1.18,height:1.07,lights:2,rows:2})
+      else{
+        f.aperture({x:u,width:1.12,base:3.089,top:3.465})
+        f.box(u,3.275,-.146,1.12,.378,.032,iron)
+        for(let j=0;j<4;j++)fittings.box(u,3.138+j*.087,-.04,1.117,.049,.141,green,0,0,.29)
+      }
+      if(i%3===1)stack(p,u+1.537,h+1.265,-.75,2,brick)
+      if(Math.abs(X-x)<4)rear.opening({id:'outer-'+i,kind:'fixed',x:u,y:h-1.131,width:.91,height:.92,lights:2,rows:2})
     }
-    if(Math.abs(X-x)<4){
-      const back=placed(p,0,-d/2,pi,0)
-      for(let i=0;i<n;i++)sash(back,w*((i+.5)/n-.5),h-1.13,.91,.92)
-    }
+    rain(f,h)
+    rain(rear,h)
   }
   g.box(29,.006,38,44,.027,65,'#ab957a')
   g.box(54,.017,27,13,.048,4.59,'#b19d85')
@@ -193,8 +82,11 @@ function mews(plot,g){
   stable(43.83,69.69,18,71.88,5.04,5,4.98)
   for(const [x,z] of [[33,21],[29,46]]){
     const p=plot(x,z,.09)
-    shell(p,3.96,5.33,2.54,1.26,stock)
-    sash(placed(p,0,2.67,0,0),0,1.49,.88,.9)
+    const {front,ends}=villaHost(face(p,0,2.665),{id:'norham-mews/yard-'+z,w:3.96,d:5.33,h:2.54,r:1.26,
+      col:stock,source:'OS 25-inch SP 515 077. Saint pp.90–91.'})
+    front.opening({id:'yard',kind:'fixed',x:0,y:1.491,width:.88,height:.91,lights:2,rows:2})
+    ends[1].door({id:'door',width:.91,sill:gradedSill(ends[1],0,.91),height:2.045,kind:'boarded'})
+    rain(front,2.54)
   }
 }
 
@@ -233,7 +125,7 @@ export function norhamEast(s){
     const [u,v]=xy(x,z)
     return placed(s.level(u,v),u,v,yaw+a,0)
   }
-  villas(plot)
+  fyfield(plot)
   mews(plot,g)
   tennis(plot,g)
   function fence(x,z,X,Z,h,col){
@@ -242,14 +134,14 @@ export function norhamEast(s){
     g.obstacle((x+X)/2,(z+Z)/2,w,.36,a)
     if(col===brick)g.box((x+X)/2,h,(z+Z)/2,w+.06,.12,.47,stock,a)
   }
-  for(const z of [-66,-49,-37.78,-25.61,-12.86,-.88,13.15,21.4,34.49,43.03,54.32,65.86,77.22]){
+  for(const z of [-66,-49,-37.78,-25.61,-12.86,-.88,10.91,22.37,34.49,43.03,56.28,65.64,77.22]){
     const x=z>41?-45:-46
-    if([-37.78,-12.86,13.15,21.4,54.32,65.86].includes(z)){
+    if([-37.78,-12.86,10.91,22.37,56.28,65.64].includes(z)){
       fence(x,z,-36,z,1.08,'#536039')
       fence(-22,z,4,z-.34,1.44,'#536039')
     }else fence(x,z,z>41?5:3.15,z-.28,1.48,z===-66?brick:'#546034')
   }
-  const gates=[-66,-55.1,-39.4,-36.16,-14.48,-11.24,8.63,16.23,26.37,34.49,43.03,53.76,63.27,68.27,93.15,114]
+  const gates=[-66,-55.1,-44.365,-31.195,-20.115,-5.605,8.05,13.78,25.23,34.49,43.03,49.26,58.62,67.98,93.15,114]
   for(let i=1;i<gates.length;i++){
     const z=gates[i],x=z>41?-45:-46
     if(z!==34.49&&z!==43.03&&z!==114){
@@ -260,7 +152,9 @@ export function norhamEast(s){
       }
     }
     if(z===43.03||z-gates[i-1]<3.1)continue
-    fence(x,gates[i-1]+1.28,x,z-1.28,.94,brick)
+    const from=gates[i-1]+1.28,to=z-1.28
+    fence(x,from,x,to,.81,brick)
+    if(to-from>5.6&&z<78)fence(x+1.19,from+.54,x+1.19,to-.54,1.34,'#4b5835')
   }
   fence(6,-65,6,1,1.84,brick)
   fence(6,-65,47,-64,1.17,'#526333')
@@ -270,5 +164,5 @@ export function norhamEast(s){
   fence(68,-17,163,-17,1.22,'#59663a')
   fence(164,-17,164,85,1.33,'#59663a')
   fence(-43,114,50,92,1.28,'#556037')
-  for(const [x,z,h] of [[-42,-62,9],[-7,-54,12],[-41,-45,8],[-16,-31,9],[-5,-21,11],[-42,-5,10],[-13,9,8],[-4,19,9],[-41,32,7],[-9,48,12],[-42,58,8],[-15,73,9],[-38,86,11],[-13,102,9],[3,88,10],[39,82,8],[14,-50,10],[45,-56,9],[31,-22,12],[50,-14,7],[71,-13,6],[71,80,9]])tree(s,...xy(x,z),h)
+  for(const [x,z,h] of [[-42,-62,9],[-7,-54,12],[-41,-40.8,8],[-16,-31,9],[-5,-21,11],[-42,-9,10],[-13,9,8],[-4,19,9],[-41,32,7],[-9,48,12],[-42,61.8,8],[-15,73,9],[-38,86,11],[-13,102,9],[3,88,10],[39,82,8],[14,-50,10],[45,-56,9],[31,-22,12],[50,-14,7],[71,-13,6],[71,80,9]])tree(s,...xy(x,z),h)
 }

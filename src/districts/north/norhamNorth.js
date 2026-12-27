@@ -1,4 +1,6 @@
-import {framedSash} from '../../core/sash.js'
+import {villaHost,villaDoor,villaLight,villaBay,villaPeak,villaDormer,rain} from './norhamVillas.js'
+import {face,stack,gradedSill} from '../../architecture/range.js'
+import {material} from '../../architecture/materials.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -16,74 +18,34 @@ export const norhamNorthViews=[
   ['Norham Manor from above',...at(477,922),357,149,-47]
 ]
 const red='#a35742',ochre='#bd9567',stock='#b59773',brown='#955846',
-  dress='#dcc6a0',slate='#50535c',tile='#834e3c',sash='#e3d8c0',glass='#424e52',iron='#36352e'
+  dress='#dcc6a0',slate='#50535c',tile='#834e3c',iron='#36352e'
 const pi=Math.PI
-function light(f,x,y,z,h,w,paired=false){
-  if(paired)for(const k of [-1,1])framedSash(f.box,x+k*w/4,y,z,w/2,h,glass,sash,dress)
-  else framedSash(f.box,x,y,z,w,h,glass,sash,dress,2)
-  f.box(x,y+h/2+.103,z,w+.22,.16,.157,red)
-}
-function roof(f,w,d,h,r,c,cover){
-  f.gable(0,h,0,w,r,d,c)
-  for(const k of [-1,1]){
-    f.box(0,h+r/2,k*d/4,w+.37,.17,Math.hypot(d/2,r)+.51,cover,0,0,k*Math.atan2(r,d/2))
-    f.box(0,h-.04,k*(d/2+.19),w+.43,.16,.15,iron)
-  }
-  f.box(0,h+r,0,w+.4,.21,.29,cover)
-}
-function cross(f,x,z,w,h,r,c,cover){
-  f.gable(x,h,z-1.78,3.76,r,w,c,pi/2)
-  for(const k of [-1,1]){
-    f.box(x+k*w/4,h+r/2,z-1.78,Math.hypot(w/2,r)+.43,.16,4.17,cover,0,-k*Math.atan2(r,w/2))
-    f.beam(x,h+r,z+.29,x+k*w/2,h,z+.29,.153,dress)
-  }
-  light(f,x,h+.72,z+.13,1.36,w>4.4?1.45:.83,w>4.4)
-}
-function projection(f,x,height,c){
-  f.box(x,height/2-.35,.67,3.36,height+.7,1.46,c)
-  f.box(x,height,.74,4.48,.21,1.58,slate)
-  f.block(x,.69,3.72,1.48)
-  for(const k of [-1,1]){
-    const cheek=placed(f,x+k*1.66,.67,k*.75,0)
-    cheek.box(0,height/2-.35,0,1.91,height+.7,.22,c)
-    for(let y=2.22;y<height;y+=3.61)light(cheek,0,y,.13,2,.79)
-  }
-  for(let y=2.22;y<height;y+=3.61)light(f,x,y,1.43,2.06,2.39,true)
-}
-function porch(f,x,c){
-  f.box(x,1.68,0,1.75,3.31,.32,dress)
-  f.box(x,1.56,.2,1.36,2.93,.19,'#483934')
-  f.box(x,2.77,.31,1.16,.37,.075,glass)
-  for(const k of [-1,1]){
-    f.box(x+k*.29,1.65,.31,.43,1.4,.07,'#694a36')
-    f.box(x+k*1.09,1.53,1.11,.26,3.54,.29,c)
-    f.box(x+k*1.09,3.06,1.11,.45,.28,.47,dress)
-  }
-  for(let j=0;j<3;j++)f.box(x,.34-j*.15,1+j*.28,2.32,.17,1.76-j*.28,dress)
-  f.box(x,3.33,.65,2.62,.24,1.66,dress)
-  f.gable(x,3.45,.67,1.67,.97,2.6,c,pi/2)
-  for(const k of [-1,1])f.box(x+k*.67,3.94,.68,1.83,.14,1.96,slate,0,-k*.64)
-}
-
 // Centre, bearing, principal span and depth, ridge, wall, roof, then
 // intervals along the frontage. G = projecting gable, B = canted bay,
 // D = door, S = sash, T = tall canted bay, A = attic dormer.
+// May 2017 (276.28,-909.58) and (338.24,-932.08) show the buff
+// cants, steep dormers and raised entrances. March 2026 at (408.21,
+// -977.97), no.20 has three contiguous gables, cants under the flanks,
+// axial stone porch and a visible basement. Omit later glazed work.
+// X denotes a tall bay within a full gable.
 const gardens=[
- [166,705,.354,23.1,10.2,13.1,red,slate,'GSDASGDS'],
+ [166,705,.354,23.1,10.2,13.1,stock,slate,'XDAGDX'],
  [285,659,.399,22.4,10.6,12.8,stock,slate,'DBSGASD'],
- [365,624,.482,18.8,11.3,13.8,ochre,tile,'BSDAG'],
+ [365,624,.482,18.8,11.3,13.8,stock,tile,'TADG'],
  [435,583,.465,20.4,12.2,13.8,red,slate,'GASDBS'],
  [503,540,.566,19.7,12.1,15.4,stock,slate,'SGBDAS'],
- [579,484,.635,19.8,10.3,15,brown,tile,'TDSSG'],
+ [579,484,.635,19.8,10.3,15,red,tile,'XDX'],
  [643,430,.647,21.7,11.1,15,ochre,slate,'GSDDSG'],
  [708,372,.655,17.1,11.3,13,red,tile,'BDAG'],
  [775,311,.68,14.3,11.7,14.2,stock,slate,'GSDB'],
  [824,268,.64,16.2,10.9,13.9,brown,slate,'BDSG']
 ]
+// June 2022 Crick Road from (339.92,-1076.64). Paired arched
+// entrances inward of the two low square bays below the attic gables (Y).
 const crick=[
  [300,340,pi+.48,15.8,10,10.7,stock,slate,'SGDB'],
  [355,314,pi+.46,15.3,10.7,10.5,ochre,slate,'BDSG'],
- [426,281,pi+.48,20.7,10.9,10,red,tile,'DSAASD'],
+ [426,281,pi+.48,20.7,10.9,10.76,red,tile,'YDDY'],
  [495,249,pi+.43,13.8,10.7,9.6,brown,slate,'SDBG'],
  [565,212,pi+.48,15.3,11,9.8,ochre,tile,'GBSD'],
  [640,170,pi+.455,21.1,11.6,9,red,slate,'DSGGSD'],
@@ -93,7 +55,7 @@ const crick=[
 ]
 // Gate and porch share an axis. The brick boundary follows the street,
 // independently of the house's bearing on the plot.
-function frontage(s,p,start,end){
+function frontage(s,p,start,end,pairs){
   const [x,z]=at(...start),[X,Z]=at(...end)
   const w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x)
   const fence=placed(s,x,z,a,0),gates=[]
@@ -112,8 +74,10 @@ function frontage(s,p,start,end){
       if(width>.2){
         fence.box(mid,.18,0,width,.86,.35,red)
         fence.box(mid,.62,0,width,.12,.41,dress)
-        for(const y of [.79,1.16])fence.box(mid,y,0,width,.053,.068,iron)
-        for(let i=0;i<width;i+=.24)fence.box(last+i,.95,0,.035,.7,.035,iron)
+        if(pairs){
+          for(const y of [.79,1.16])fence.box(mid,y,0,width,.065,.068,iron)
+          for(let i=.12;i<width;i+=.182)fence.box(last+i,.99,0,.041,.778,.041,iron)
+        }else if(width>1.73)fence.box(mid,.701,-.634,width-.512,1.316,.794,'#525d36')
         fence.obstacle(mid,0,width,.35)
       }
       if(b<w)for(const k of [-1,1]){
@@ -129,40 +93,58 @@ function frontage(s,p,start,end){
 function villa(s,[x,z,a,w,d,ridge,c,cover,bays],start,end){
   const [u,v]=at(x,z)
   const p=placed(s.level(u,v),u,v,a,0)
-  const h=ridge>12?ridge-4.14:ridge-2.77
+  const h=ridge>12?ridge-4.14:Math.max(6.87,ridge-2.77)
   const r=ridge-h
-  p.block(0,0,w,d)
-  p.box(0,h/2-.55,0,w,h+1.1,d,c)
-  roof(p,w,d,h,r,c,cover)
-  const f=placed(p,0,d/2,0,0), rear=placed(p,0,-d/2,pi,0)
-  const boundary=frontage(s,p,start,end)
+  const {front:f,rear,ends}=villaHost(face(p,0,d/2),{id:'norham-manor/'+x+'-'+z,w,d,h,r,col:c,cover,
+    source:'OS 25-inch 1898 revision, SP 513 075. Saint, street catalogue. North Oxford appraisal.'})
+  const boundary=frontage(s,p,start,end,a>pi)
   const step=w/bays.length
+  const no20=x===579,paired=x===426
   for(const facade of [f,rear]){
-    for(const y of [.49,3.81,h-.33])facade.box(0,y,.042,w+.1,.17,.23,y===.49?dress:c===red?ochre:red)
+    for(const y of [.51,3.879,h-.324])facade.course({y,height:.15,z:.032,depth:.169,
+      material:material('brick',c===red?'#874334':red)})
+    if(no20&&facade===f){
+      rain(f,h,-step/2)
+      f.cyl(step/2,h*.5,.148,.053,.061,h+.196,iron,8)
+      for(const k of [-1,1])f.beam(k*step/2,h-.321,.148,k*step/2,h-.101,.272,.121,iron)
+    }else rain(facade,h)
   }
   for(let j=0;j<bays.length;j++){
-    const x=(j+.5)*step-w/2,b=bays[j]
+    const b=bays[j],u=(j+.5)*step-w/2
+    const bay='XTYB'.includes(b),tall=b==='X'||b==='T'
+    const gable='GXY'.includes(b)||no20
+    const y=no20?2.774:2.212,upper=no20?6.287:5.486
     if(b==='D'){
-      porch(f,x,c)
-      boundary.drive(x,d/2)
-    }else if(b==='T'||b==='B')projection(f,x,b==='T'?7.18:3.78,c)
-    else light(f,x,2.23,0,2.06,b==='G'?2:1.11,b==='G')
-    if(b!=='T')light(f,x,5.51,0,1.75,b==='G'?1.82:1.12,b==='G')
-    if(b==='G'||b==='A'){
-      const span=b==='A'?2.43:step+.52
-      cross(f,x,0,span,h,b==='A'?2.53:r,c,cover)
-    }else if(h>9.8)light(f,x,8.58,0,1.43,1.04)
-    for(const y of [2.17,5.37])light(rear,x,y,0,1.68,1.01)
+      villaDoor(f,'entry-'+j,u,{fan:paired?'round':'square',hood:paired?false:bays.includes('DD')?'flat':'gable',
+        sill:no20?1.083:paired?.374:.549,paint:paired?'#293d30':'#453532'})
+      boundary.drive(u,d/2)
+    }else if(bay){
+      const width=Math.min(step-.486,tall?4.63:4.002)
+      villaBay(f,'bay-'+j,u,{w:width,front:b==='Y'?width:width*.611,lights:b==='Y'?3:2,
+        plinth:c,cellar:no20,wall:no20?'#ac6952':dress,y,upper,tall,roof:!no20&&tall})
+    }else villaLight(f,'lower-'+j,u,y,b==='G'?2.07:1.146,2.06,b==='G'?2:1)
+    if(!tall){
+      const n=no20?3:gable?2:1
+      villaLight(f,'chamber-'+j,u,upper,n===1?1.132:n*.944,1.77,n)
+    }
+    if(gable)villaPeak(f,'peak-'+j,u,step-.078,h,r-.16,d/2,c,cover,
+      no20?0:step>4.38?2:1,c===red?'#7b4438':dress)
+    if(h>9.488){
+      const n=no20?3:gable||tall?2:1
+      villaLight(f,'upper-'+j,u,h-1.453,n===3?2.831:n>1?1.934:1.074,1.453,n)
+    }
+    if(b==='A')villaDormer(f,'dormer-'+j,u,h,2*r/d,cover)
+    if(b==='D')rear.door({id:'yard-'+j,x:-u,sill:gradedSill(rear,-u,.962),width:.962,height:2.122,kind:'boarded'})
+    else villaLight(rear,'garden-'+j,-u,2.11,1.167,1.791,1,false)
+    villaLight(rear,'back-'+j,-u,5.364,1.142,1.717,1,false)
+    if(h>9.488)villaLight(rear,'loft-'+j,-u,h-1.47,1.051,1.464,1,false)
   }
   boundary.build()
   for(const k of [-1,1]){
-    const end=placed(p,k*w/2,0,k*pi/2,0)
-    for(const y of [2.24,5.48])for(const x of [-d*.21,d*.21])light(end,x,y,0,1.71,1.04)
-    light(end,0,h+.51,0,1.39,.94)
-    const x=k*(w/2-1.35),z=k*d*.13
-    p.box(x,ridge-.9,z,1.41,4.21,.82,red)
-    for(const y of [.8,1.14])p.box(x,ridge+y,z,1.68,.16,1.04,c)
-    for(const j of [-1,0,1])p.cyl(x+j*.45,ridge+1.55,z,.13,.16,.72,tile)
+    const end=ends[k]
+    for(const y of [2.24,5.48])for(const x of [-d*.21,d*.21])villaLight(end,'return'+y+'-'+x,x,y,1.04,1.71,1,false)
+    villaLight(end,'attic',0,h+.872,.94,1.39)
+    stack(p,k*(w/2-1.35),ridge-.174,k*d*.091,3,c)
   }
 }
 export function norhamNorth(s){
@@ -199,13 +181,11 @@ export function norhamNorth(s){
   for(const [x,z,a,w,d] of [[212,524,.42,11.83,4.11],[470,401,.63,8.46,4.16],
     [663,369,.72,5.35,4.21],[782,74,.47,11.82,9.77]]){
     const [u,v]=at(x,z),f=placed(s.level(u,v),u,v,a,0)
-    f.box(0,1.15,0,w,3.54,d,stock)
-    f.block(0,0,w,d)
-    roof(f,w,d,2.92,d*.33,stock,slate)
-    for(const k of [-1,1]){
-      f.box(k*.64,1.12,d/2,1.23,2.37,.16,'#564335')
-      if(w>7)light(f,k*w*.32,1.56,d/2,1.24,.89)
-    }
+    const {front}=villaHost(face(f,0,d/2),{id:'norham-manor/garden-'+x,w,d,h:2.92,r:d*.33,col:stock,cover:slate,
+      source:'OS 25-inch 1898 revision, SP 513 075.',inferred:'Uses and access uncertain. Double boarded leaves facing the gardens.'})
+    front.door({id:'yard',sill:gradedSill(front,0,2.414),width:2.414,height:2.267,paint:'#564335',kind:'boarded',paired:true})
+    if(w>7)for(const k of [-1,1])villaLight(front,'side'+k,k*w*.32,1.56,.89,1.24,1,false)
+    rain(front,2.92)
   }
   for(const [x,z,h] of [
     [147,601,13],[204,635,10],[249,585,12],[295,549,11],[345,527,9],[391,482,13],

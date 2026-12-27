@@ -1,3 +1,5 @@
+import {pairs} from './northWardChalfont.js'
+import {hayfieldCottages} from './northWardHayfield.js'
 import {placed} from '../../core/placement.js'
 import {narrowboat,moor} from '../../water/narrowboat.js'
 import {canalLevel} from '../../water/valley.js'
@@ -5,7 +7,7 @@ import {masonry} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {world,angle} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
-import {run,face,surface,wall,pitch,sash,door,stack,opening,arch,trim,slate,iron,oak,brick,ash,sides,pi} from '../../architecture/range.js'
+import {run,face,surface,wall,pitch,sash,door,stack,opening,trim,slate,iron,oak,brick,ash,sides,pi} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
 
@@ -43,8 +45,7 @@ export const northWardViews=[
   ['North Ward plan',-350,-1320,0,587,-89.95]
 ]
 
-const clay='#81473d',stock='#ad9069',rust='#a8513c',cream='#dfd7c1'
-const paints=[oak,'#354941','#364048','#633832']
+const clay='#81473d',stock='#ad9069'
 function roofed(f,d,h,r,c,tile,style='brick'){
   masonry(f,0,(h-1.46)/2,-d/2,f.w,h+1.46,d,c,0,style)
   f.block(0,-d/2,f.w,d)
@@ -53,202 +54,55 @@ function roofed(f,d,h,r,c,tile,style='brick'){
   return face(f,0,-d,pi)
 }
 
-function bay(f,x,w,y){
-  const b=face(f,x,.852)
-  b.box(0,y/2-.3,-.436,w,y+.6,.91,brick)
-  for(const k of sides){
-    const cheek=face(b,k*(w/2+.249),-.46,k*1.052)
-    cheek.box(0,y/2-.31,-.31,1.12,y+.62,.69,brick)
-    sash(cheek,0,1.85,.671,1.734,2)
-  }
-  sash(b,0,1.85,w-.18,1.73,3)
-  for(const h of [.819,y-.114])b.box(0,h,-.32,w+1.126,.13,1.136,ash)
-  b.box(0,y+.09,-.373,w+1.24,.139,1.329,slate,0,0,.264)
-}
-
-// Chalfont Road (Street View qJx7Eu7ERZRCaVmJVSjXdQ, June 2022).
-// Both runs have full-height bays, continuous light bands at the
-// upper lintels and wide three-light attic windows below short gables.
-function chalfontBay(f,x,w,h,c,roof){
-  const b=face(f,x,1.08)
-  b.box(0,h/2-.34,-.592,w+.412,h+.684,1.18,c)
-  for(const y of [1.896,4.982]){
-    opening(b,0,y,w,1.949,3)
-    for(const k of sides)opening(face(b,k*(w/2+.212),-.482,k*pi/2),0,y,.66,1.949,1)
-  }
-  b.box(0,h,-.469,w+.78,.219,1.47,roof,0,0,.217)
-}
-function frontGable(f,x,h,w,r,c,tile,wide=false){
-  f.gable(x,h,-1.76,3.94,r,w,c,pi/2)
-  for(const k of sides){
-    f.box(x+k*w/4,h+r/2,-1.81,Math.hypot(w/2,r)+.226,.148,4.12,tile,0,-k*Math.atan2(2*r,w))
-    f.beam(x+k*w/2,h,.314,x,h+r,.314,.158,cream)
-  }
-  if(wide)opening(face(f,x,.212),0,h+1.092,w*.661,1.423,3)
-  else sash(face(f,x,.212),0,h+.92,Math.min(w*.251,1.19),1.176,2)
-}
-
-// Numbers are front corners, main depth, dwellings, setback to the
-// boundary and return depth. Rear wings, fenestration and garden trees
-// are inferred where obscured. Split the longer terraces on the grade.
-function homes(g,rows,kind){
-  const cottage=kind==='cottage',terrace=kind==='terrace',plain=cottage||terrace
-  for(const [a,b,A,B,d,n,setback,wing,garden=0] of rows){
-    const f=run(a,b,A,B),w=f.w/n,key=Math.abs(Math.round(7*a+9*b))
-    const roof=cottage||terrace&&key%3?slate:clay
-    const h=cottage?5.56:terrace?6.27:kind==='small'?6.73:7.84+key%4*.267
-    const r=plain?2.27:Math.min(4.19,d*.372)
-    const c=terrace&&key%3?stock:[brick,rust,'#9f4937','#93523c'][key%4]
-    const back=roofed(f,d,h,r,c,roof),yaw=Math.atan2(B-b,A-a)
-    const bank=a<=-462&&B<b&&b>=-1680&&b<=-1222
-    const chalfont=kind==='small'&&Math.abs(B-b)>Math.abs(A-a)
-    // Farndon near the Kingston end, Street View April 2026
-    // nBmg_xrOJkZ9qAASuzrZ5A. Retain the stone bands and door arches,
-    // leaving out recent side additions and roof lights.
-    const farndon=b>=-1194&&b<=-1150&&a>=-416&&a<=-370&&Math.abs(B-b)<Math.abs(A-a)
-    if(chalfont||farndon){
-      for(const y of [3.35,6.105])f.box(0,y,.083,f.w,.184,.209,trim)
-    }
-    const point=(x,z)=>world(...f.point(x,z))
-    for(let i=0;i<n;i++){
-      const x=w*(i+.5-n/2),k=i%2?-1:1
-      const entry=x+k*w*.274,bow=x-k*w*.175
-      if(chalfont){
-        chalfontBay(f,bow,Math.min(2.51,w*.431),h,brick,roof)
-        frontGable(f,bow,h,w*.685,r*.746,c,roof,true)
-        sash(f,entry,4.81,1.047,1.685,2)
-      }else if(!plain){
-        bay(f,bow,Math.min(2.36,w*.281),3.29)
-        if(key%3||kind==='small')frontGable(f,bow,h,w*.599,r*.944,c,roof)
-        else f.box(bow,h-.53,.11,w*.417,.227,.311,ash)
-        f.box(bow,3.651,.083,w*.57,.17,.34,ash)
-        sash(f,entry,5.21,1.04,1.61,2)
-        if(h>8.3)sash(f,entry,h-.93,.84,1.158,2)
-      }else{
-        sash(f,bow,1.805,Math.min(w*.329,1.638),1.654,2)
-        f.box(bow,2.757,.137,w*.393,.167,.253,ash)
-      }
-      if(!chalfont)sash(f,bow,plain?4.448:5.254,Math.min(1.74,w*.327),plain?1.394:1.859,2)
-      door(f,entry,Math.min(1.187,w*.195),2.299,paints[(key+i)%4])
-      if(chalfont||farndon)arch(f,entry,2.347,.692,.592,.211,.187,trim)
-      else f.box(entry,2.611,.247,1.594,.141,.649,slate,0,0,.211)
-      if(!cottage||i%2===0)stack(f,x-k*(w/2-.244),h+r-.31,-d*.51,plain?2:4,c)
-      if(!plain&&key%3===0)stack(f,x+k*(w*.37),h+r-.89,-d*.31,3,c)
-      if(i%2===0)f.cyl(x-w/2+.114,h*.475,.124,.052,.06,h*1.065,iron,7)
-      // Stone dressings above the small Hayfield windows (North
-      // Oxford appraisal fig. 28). Simplify the carved leaf pattern.
-      if(cottage){
-        // Hayfield Rd, Street View 4R-IFFIj-MbG5_M327QnPg, Apr 2026.
-        // Pairs of small upper windows over the adjoining doors, continuous
-        // pale stone lintel across each pair of ground floors.
-        f.box(x,2.712,.252,w+.008,.239,.166,trim)
-        sash(f,entry,4.46,.61,1.34,1)
-        for(const y of [2.77,5.31]){
-          f.box(bow,y,.097,w*.376,.171,.269,ash)
-          for(const side of sides)f.ball(bow+side*.157,y,.238,.156,.083,.065,trim)
-        }
-        f.box(entry,2.479,.09,w*.26,.179,.257,ash)
-      }
-      const offset=k*w*.179
-      sash(back,-x+offset,1.686,1.017,1.486,2)
-      sash(back,-x+offset,4.504,1.036,1.536,2)
-      if(wing){
-        const rear=face(back,-x-offset,wing)
-        rear.w=w*(plain?.47:.512)
-        const e=plain?3.11:5.795
-        roofed(rear,wing+.092,e,Math.min(1.71,wing*.349),c,roof)
-        door(rear,0,.901,2.097)
-        if(!plain)sash(rear,0,4.382,1.205,1.37,2)
-      }
-      if(setback>.4){
-        for(const side of sides){
-          const z=side<0?x-w/2:entry+.64,Z=side<0?entry-.64:x+w/2
-          f.box((z+Z)/2,.051,setback,Z-z,1.214,.248,c)
-          f.box((z+Z)/2,.692,setback,Z-z,.137,.331,ash)
-          f.obstacle((z+Z)/2,setback,Z-z,.234)
-          f.box(entry+side*.641,.241,setback,.31,1.765,.33,c)
-          f.box(entry+side*.64,1.147,setback,.416,.154,.427,trim)
-        }
-        surface(g,...f.point(entry,setback/2),1.16,setback,yaw,.047,'#bba788')
-        // The appraisal (pp. 36–38, figs. 29–30) shows the line of
-        // low walls behind the verge and planting shielding the bays.
-        if(setback>2){
-          const span=w*.54
-          f.ball(bow,.682,setback-.71,span/2,.61+(key+i)%4*.16,.684,
-            ['#566535','#5c6538','#455132'][(key+i)%3])
-          if(i===0||!plain){
-            f.box(x-w/2,.192,setback/2,.179,1.194,setback,c)
-            f.box(x-w/2,.812,setback/2,.234,.118,setback,ash)
-          }
-          if(setback>4.8){
-            surface(g,...f.point(bow,setback/2+.54),span,setback-1.34,yaw,.032,'#7c864d')
-            if((i+key)%3!==0)tree(g,...point(bow,setback-1.33),4.75+key%5)
-          }
-          if(setback>10)tree(g,...point(x-k*w*.37,setback*.56),9.76+key%4)
-        }
-      }
-      if(garden&&!bank){
-        if(i>0||!plain||garden>10){
-          const edge=x-w/2
-          wall(...f.point(edge,-d),...f.point(edge,-d-garden),plain?1.42:1.18,stock)
-        }
-        const seed=i+key
-        if(garden>10){
-          const length=garden-wing
-          surface(g,...f.point(x+offset,-d-wing-length/2),.79,length,yaw,.039,'#ab997e')
-          for(let j=0;j<2;j++)surface(g,...f.point(x-offset,-d-wing-length*(.222+.312*j)),
-            w*.39,length*.265,yaw,.035,seed%3?'#788249':'#736244')
-          if(seed%4===0){
-            const shed=face(f,x-offset,-d-garden+3.12)
-            shed.w=Math.min(w*.43,3.78)
-            roofed(shed,2.57,2.03,.77,stock,slate)
-            door(shed,0,.84,1.89)
-          }
-          if(seed%3!==0)tree(g,...point(x+offset,-d-garden*.795),6.22+seed%6)
-          if(garden>20)tree(g,...point(x-offset,-d-garden*.51),5.19+seed%4)
-          f.ball(x,.793,-d-garden+.71,w*.495,.961,.842,seed%2?'#525e33':'#465831')
-        }
-      }
-    }
-    if(bank)canalGardens(g,f,d,n)
-    else if(garden)wall(...f.point(-f.w/2,-d-garden),...f.point(f.w/2,-d-garden),1.45,stock)
-    if(!plain)for(const k of sides){
-      const end=face(f,k*f.w/2,-d/2,k*pi/2)
-      sash(end,-.41,4.012,1.031,1.41,2)
-      sash(end,0,h+.577,.901,1.199,2)
-    }
-  }
-}
-
 // The backs of the north Leckford pairs step out around Tackley Place.
 // See Oxford City Council North Oxford Appraisal, pp.34–35 and the
-// entry for 47–53 Leckford Road. Grey plots on the later OS inset
-// are not a reason to fill their intervening gardens.
+// entry for 47–53 Leckford Road. Rear depths at each plot boundary
+// follow the OS kink near (-403,-961), where the short gardens backing
+// Kingston become the long plots reaching the Tackley boundary.
+// Private boundary distances stop behind the flags through the bends.
+// The longer frontage of the last three north pairs keeps the six
+// plots between Warnborough and Woodstock listed in Kelly 1911 p.243.
 function leckford(g){
-  homes(g,[
-    [-406,-891,-398,-898,9,2,5,4],[-398,-898,-381,-911,9,4,5,3.5],
-    [-381,-911,-365,-923,9.6,4,5,3.6],[-364,-924,-347,-937,9.7,4,5,4],
-    [-347,-937,-339,-943,9.6,2,5,4],[-336,-945,-327,-953,10,2,6,4],
-    [-412,-1048,-399,-1049,10.5,2,6,4,18],[-396,-1050,-384,-1051,11,2,6,4,19],
+  pairs(g,[
+    [-406,-891,-398,-898,9,2,4,4],[-398,-898,-381,-911,9,4,5,3.5,[0,5.8,12.8,19.8,26.8]],
+    [-381,-911,-365,-923,9.6,4,5,3.6,[26.7,33.3,40,43.6,43.3]],
+  ],'leckfordWest')
+  pairs(g,[
+    [-364,-924,-355.9,-930.4,9.7,2,5,4,[43,42.6,42.1]],
+    [-355.26,-930.91,-347,-937,9.7,2,5,4,[41.9,41.7,41.4]],
+    [-347,-937,-339,-943,9.6,2,5,4,[41.5,41.2,40.9]],
+    [-336,-945,-327,-953,10,2,6,4,[40.9,40,39.1]],
+  ],'leckford')
+  pairs(g,[
+    [-412,-1048,-399,-1049,10.5,2,5.55,4,18],[-396,-1050,-384,-1051,11,2,6,4,19],
     [-381,-1052,-369,-1055,10.6,2,6,4,19],
-    [-386,-1028,-408,-1025,8.15,4,6.2,3.4,25],[-358,-1035,-382,-1029,8,4,6.6,3.8,26],
+    [-386,-1028,-408,-1025,8.15,4,6.2,3.4,25],[-358,-1035,-382,-1029,8,4,5.25,3.8,26],
+  ],'tackley')
+  pairs(g,[
     [-405,-1153,-416,-1152,9.74,2,6,4,27],[-389,-1155,-401,-1154,8.4,2,6,3.5,27]
-  ],'terrace')
-  homes(g,[
+  ],'farndon')
+  pairs(g,[
     [-282,-992,-267,-997,9.6,2,7,3.1,9],
-    [-258,-1005,-245,-1011,9.6,1,7,4],[-240,-1014,-228,-1019,10.5,1,7,4],
+    [-258,-1005,-245,-1011,9.6,2,7,4],[-240,-1014,-228,-1019,10.5,2,7,4],
+  ],'leckford')
+  pairs(g,[
     [-307,-968,-311,-980,12.3,1,7,3],[-315,-992,-318,-1003,12.4,1,7,3,9],
     [-321,-1010,-325,-1024,11.2,1,7,3.4,16],[-326,-1028,-330,-1043,9,2,6,3],
-    [-292,-1023,-289,-1012,11,1,7,3,10],[-291,-1027,-288,-1015,9.8,2,8,4,24],
-    [-298,-1042,-294,-1029,10.4,1,6,3.6,24],[-305,-1061,-301,-1046,11.6,2,7,4,29],
-    [-310,-1079,-306,-1065,11.1,2,7,3.4,28],[-315,-1094,-312,-1084,10.6,1,8,4,28],
+    // OS shows one divided block on this side of Warnborough.
+    [-291,-1027,-288,-1015,9.8,2,8,4,24],
+    [-298,-1042,-294,-1029,10.4,1,6,3.6,24],[-305,-1061,-301,-1046,11.6,2,6.45,4,29],
+    [-310,-1079,-306,-1065,11.1,2,7,3.4,28],[-315,-1094,-312,-1084,10.6,1,6.96,4,28],
     [-318,-1117,-315,-1102,9.9,2,7,4,30],[-322,-1136,-319,-1121,9.2,2,7,3,29],
     [-326,-1155,-323,-1139,9.1,2,7,3.1,29],
     [-339,-1066,-342,-1077,9.4,1,7,3.1,24],[-345,-1087,-348,-1097,8.9,1,6,3,24],
     [-347,-1101,-350,-1112,9.7,1,7,3,27],[-350,-1120,-353,-1132,9.5,1,6.3,3,26],
     [-354,-1136,-356,-1149,10.8,1,6.6,4,23],[-359,-1155,-361,-1167,10.7,1,7,4,21],
+  ],'warnborough')
+  pairs(g,[
     [-315,-1181,-330,-1176,9,2,7,3,14],[-292,-1189,-308,-1186,10,2,8,3,31],
     [-272,-1196,-288,-1192,10,2,8,3,32],
+  ],'farndon')
+  pairs(g,[
     // East end of Leckford: long return running across the plot
     // between the school and the last pair, and its two short wings.
     [-222,-1047,-228,-1064,6,1,0,0],
@@ -257,7 +111,7 @@ function leckford(g){
     [-191,-1089,-195,-1099,11,1,16,4,29],[-198,-1112,-200,-1126,13.1,1,17,4,31],
     [-203,-1132,-207,-1152,11.4,2,16,4,39],[-210,-1161,-212,-1174,12.2,1,14,4,32],
     [-215,-1195,-219,-1215,11.5,1,17,4,33]
-  ],'villa')
+  ],'woodstock')
 }
 
 // Secondary ranges and garden ends on the inset. The former school
@@ -296,38 +150,59 @@ function returns(g){
 // North Oxford appraisal pp.36–38, fig.29: paired red brick houses,
 // clay roofs and trees in the verges on both east-west streets.
 function margaret(g){
-  homes(g,[
+  pairs(g,[
     [-439,-1190,-438,-1179,9,2,6.4,5.5,18],[-439,-1206,-439,-1191,9,3,6.4,5.4,18],
-    [-440,-1220,-439,-1207,9,3,6.4,5.7,18],[-440,-1244,-440,-1221,9,4,6.3,5,18],
-    [-441,-1263,-441,-1250,11,2,6,4],[-462,-1178,-463,-1191,9.1,2,4.3,4.9,22],
+  ],'kingstonCottages')
+  pairs(g,[
+    [-440,-1220,-439,-1207,9,3,5.5,5.7,18],[-440,-1244,-440,-1221,9,4,6.4,5,18],
+    [-441,-1263,-441,-1250,11,2,5.4,4],
+  ],'kingstonGables')
+  pairs(g,[
+    [-462,-1178,-463,-1191,9.1,2,4.3,4.9,22],
     [-462,-1194,-463,-1205,9,2,4,4.9,22],[-463,-1210,-463,-1220,9,2,4,5,19],
+  ],'kingstonPairs')
+  pairs(g,[
     [-463,-1222,-463,-1253,8,6,4,8],[-465,-1257,-465,-1263,7.1,1,4,7],
+  ],'kingstonPairs',canalGardens)
+  pairs(g,[
     [-465,-1268,-465,-1280,8,2,4,3,39],[-465,-1290,-466,-1303,8,2,4,3,38],
     [-467,-1306,-469,-1319,8.7,2,4,3,37],[-469,-1322,-471,-1334,9,2,4,3,37],
+  ],'kingstonBasements',canalGardens)
+  pairs(g,[
     [-471,-1338,-473,-1352,9,2,4,3,37],[-473,-1354,-475,-1366,9,2,4,3,35],
     [-475,-1368,-477,-1378,9,2,4,3,33],[-478,-1381,-479,-1391,10,2,4,3],
+  ],'kingstonCanal',canalGardens)
+  pairs(g,[
     [-450,-1348,-448,-1336,10,2,2.3,3],[-452,-1362,-451,-1351,10,2,2.3,3],
     [-454,-1374,-453,-1365,11,2,2.3,3],[-457,-1387,-455,-1377,12,2,2.3,4]
-  ],'terrace')
-  homes(g,[
+  ],'kingstonEast')
+  pairs(g,[
     // Farndon north: kink opposite Warnborough and the narrower
     // four pairs west of it. The two eastern grounds run to Woodstock.
     [-410,-1180,-399,-1181,10,2,7,3,30],[-396,-1183,-384,-1186,10.6,2,7,4,27],
+  ],'farndonWest')
+  pairs(g,[
     [-382,-1188,-370,-1192,10.9,2,7,5,26],[-368,-1194,-357,-1199,11,2,7,5,24],
     [-355,-1203,-337,-1210,10.1,2,7,4,23],[-331,-1214,-320,-1218,9.4,2,8,4,21],
     [-315,-1220,-302,-1223,10,2,8,4,22],[-297,-1226,-284,-1229,9.7,2,8,3,22],
+  ],'farndon')
+  pairs(g,[
     // St Margaret's south. The building line follows the south kerb
     // closely, breaking opposite the east end of the churchyard.
     [-406,-1273,-416,-1270,10.6,2,7,3,22],[-382,-1280,-400,-1275,10.3,3,7,4,24],
     [-366,-1285,-378,-1281,10.1,2,7,3,24],[-351,-1289,-363,-1286,10.5,2,7,3,24],
     [-335,-1294,-347,-1291,10.4,2,7,4,24],[-314,-1300,-328,-1296,12.3,2,7,4,23],
     [-288,-1308,-300,-1305,10,1,8,4,18],
-    [-396,-1311,-383,-1315,10.6,2,7,3,30],[-380,-1315,-368,-1319,10,2,7,4,29],
-    [-365,-1320,-352,-1324,10,2,7,4,29],[-350,-1324,-337,-1328,11,2,7,4,31],
-    [-333,-1328,-318,-1332,11.3,2,7,4,32],[-315,-1333,-300,-1337,11,2,7,4,31],
-    [-298,-1337,-282,-1341,12,2,7,4,29],[-280,-1342,-268,-1345,11.7,1,7,4,27],
-    [-418,-1392,-431,-1389,11,2,6,4,23],[-400,-1399,-415,-1394,11,2,7,4,23],
-    [-385,-1404,-397,-1401,11,2,7,4,23],[-369,-1410,-382,-1406,11.2,2,7,4,23],
+  ],'margaretSouth')
+  pairs(g,[
+    [-396,-1311,-383,-1315,10.6,2,6.35,3,30],[-380,-1315,-368,-1319,10,2,6,4,29],
+    [-365,-1320,-352,-1324,10,2,7,4,29],[-350,-1324,-337,-1328,11,2,6.8,4,31],
+    [-333,-1328,-318,-1332,11.3,2,5.97,4,32],[-315,-1333,-300,-1337,11,2,5.95,4,31],
+    [-298,-1337,-282,-1341,12,2,4.98,4,29],[-280,-1342,-268,-1345,11.7,1,5.25,4,27],
+  ],'margaretNorth')
+  pairs(g,[
+    [-418,-1392,-431,-1389,11,2,5.48,4,23],[-400,-1399,-415,-1394,11,2,5.17,4,23],
+    [-385,-1404,-397,-1401,11,2,5.41,4,23],[-369,-1410,-382,-1406,11.2,2,7,4,23],
     [-353,-1417,-367,-1412,13.5,2,7,4,25],[-332,-1426,-350,-1419,12.5,2,7,4,25],
     [-318,-1433,-331,-1428,12.34,2,7,3.6,26],
     [-299,-1439,-315,-1436,12.4,2,7,4,29],
@@ -335,10 +210,12 @@ function margaret(g){
     [-417,-1421,-405,-1426,11.2,2,7,3.8,24],[-401,-1427,-391,-1432,11,1,7,4,24],
     [-388,-1435,-372,-1442,14.8,2,4,4,27],[-349,-1457,-334,-1461,13,2,7,4,21],
     [-332,-1462,-317,-1467,11.3,2,7,4,27],[-315,-1468,-301,-1472,11,2,7,3,27],
+  ],'polstead')
+  pairs(g,[
     [-223,-1240,-228,-1257,12,1,15,5,15],[-229,-1267,-232,-1281,12.2,1,17,4,18],
     [-238,-1301,-241,-1318,12.1,1,16,4,18],[-241,-1355,-244,-1368,16,1,10,4],
     [-280,-1381,-282,-1394,12.3,1,0,4],[-249,-1397,-251,-1413,14,1,15,3],[-251,-1435,-253,-1449,13,1,14,3]
-  ],'villa')
+  ],'woodstock')
   for(const [line] of [northWardRoads[4],northWardRoads[5]]){
     for(let i=1;i<line.length;i++){
       const [x,z]=line[i-1],[X,Z]=line[i],n=Math.round(Math.hypot(X-x,Z-z)/17)
@@ -351,46 +228,41 @@ function margaret(g){
   }
 }
 
-// North Oxford appraisal p.36: eight cottages per block, paired doors,
-// slate roofs. Rear outshots alternate on the old wharf plots.
 function hayfield(g){
-  homes(g,[
-    [-490.8,-1487,-491,-1501,7.13,3,0,3,26],
-    [-491,-1501,-492,-1541,7.13,8,0,3,25],
-    [-492,-1542,-494,-1583,7.24,8,0,3.2,23],
-    [-494,-1585,-496,-1625,7.45,8,0,2.9,21],
-    [-496,-1626,-499,-1667,7.08,8,0,2.9,18],
-    [-499,-1668,-500,-1680,7.13,2,0,3,18],
-    [-489,-1680,-487,-1641,7.9,8,0,3.2,36],
-    [-487,-1639,-484,-1600,7.9,8,0,3.2,34],
-    [-484,-1599,-482,-1559,7.9,8,0,3.2,32],
-    [-482,-1558,-480,-1518,7.9,8,0,3.2,30],
-    [-480,-1517,-478,-1478,7.9,8,0,3.2,29],
-    [-478,-1477,-476,-1455,7.9,4,0,3.2,27],
-    [-476,-1453,-476,-1443,8,2,0,4,22]
-  ],'cottage')
-  homes(g,[
+  hayfieldCottages(g,canalGardens)
+  pairs(g,[
     [-388,-1479,-390,-1489,11,1,7,4,23],[-391,-1495,-393,-1506,11,2,7,4,24],
     [-395,-1509,-397,-1520,11,2,7,4,22],[-398,-1522,-400,-1533,9,2,7,3,23],
     [-400,-1535,-402,-1546,9,2,7,4,23],[-402,-1548,-403,-1558,9,2,7,4,22],
-    [-403,-1560,-404,-1571,10,2,7,4,21],[-404,-1574,-405,-1584,9,2,7,3,20],
-    [-405,-1587,-406,-1597,10,2,7,3,19],[-406,-1598,-407,-1611,10,2,7,3,18],
-    [-407,-1612,-409,-1625,11,2,7,3,17],[-409,-1626,-410,-1640,11,2,7,4,17],
-    [-410,-1642,-412,-1654,10,2,7,5,17],[-413,-1656,-415,-1668,10,2,7,5,16],
-    [-415,-1670,-416,-1681,10,2,7,5,16],[-416,-1684,-417,-1696,10,2,7,5,15],
-    [-418,-1701,-420,-1713,10,2,7,4,12],
+    [-403,-1560,-404,-1571,10,2,6.78,4,21],[-404,-1574,-405,-1584,9,2,6.52,3,20],
+    [-405,-1587,-406,-1597,10,2,6.34,3,19],[-406,-1598,-407,-1611,10,2,6.26,3,18],
+    [-407,-1612,-409,-1625,11,2,6.18,3,17],[-409,-1626,-410,-1640,11,2,6.02,4,17],
+  ],'chalfont')
+  pairs(g,[
+    [-410,-1642,-412,-1654,10,2,5.69,5,17],[-413,-1656,-415,-1668,10,2,6.58,5,16],
+    [-415,-1670,-416,-1681,10,2,5.87,5,16],[-416,-1684,-417,-1696,10,2,5.03,5,15],
+    [-418,-1701,-420,-1713,10,2,5.53,4,12],
+  ],'chalfontNorth')
+  pairs(g,[
     [-384,-1672,-383,-1658,10,2,8,8,23],[-383,-1656,-380,-1643,10,2,8,5,25],
     [-380,-1641,-378,-1626,10,2,8,7,25],[-378,-1625,-376,-1611,10,2,8,8,25],
     [-378,-1609,-377,-1597,10,2,7,8,24],[-376,-1595,-375,-1581,11,2,7,6,23],
+  ],'chalfontEast')
+  pairs(g,[
     [-374,-1579,-372,-1566,11,2,7,6,23],[-371,-1564,-369,-1550,11,2,7,6,22],
     [-370,-1548,-367,-1535,11,2,7,6,22],[-367,-1533,-364,-1521,11,2,7,5,24],
     [-364,-1519,-360,-1506,11,2,7,6,24],
-    [-387,-1716,-398,-1714,16,2,6,3],[-372,-1720,-385,-1717,17,2,6,3],[-357,-1724,-369,-1721,16,2,5,3],
+  ],'chalfontSouth')
+  pairs(g,[
+    // Front walls on the south side turn short of the Frenchay flags.
+    [-387,-1716,-398,-1714,16,2,4.42,3],[-372,-1720,-385,-1717,17,2,3.46,3],[-357,-1724,-369,-1721,16,2,3.84,3],
+  ],'frenchaySouth')
+  pairs(g,[
     [-441,-1733,-430,-1735,14,2,6,4],[-428,-1735,-414,-1737,14,2,6,4],
     [-412,-1737,-400,-1740,14,2,6,4],[-398,-1740,-385,-1743,14,2,6,4],
     [-384,-1743,-371,-1746,14,2,6,4],[-370,-1746,-356,-1749,14,2,6,4]
-  ],'small')
-  homes(g,[
+  ],'frenchayNorth')
+  pairs(g,[
     [-259,-1481,-262,-1492,13,1,18,4,26],[-263,-1494,-265,-1506,13,1,18,4,24],
     [-265,-1507,-268,-1519,13,1,18,4,26],[-265,-1521,-267,-1533,13,1,15,4,26],
     [-268,-1535,-270,-1546,13,1,15,4,25],[-271,-1548,-274,-1560,13,1,15,4,23],
@@ -403,7 +275,7 @@ function hayfield(g){
     [-300,-1682,-304,-1697,14,1,9,4,23],[-305,-1699,-309,-1713,14,1,9,4,22],
     [-311,-1716,-316,-1735,14,1,9,4,16],
     [-321,-1759,-326,-1779,12,1,9,4,12]
-  ],'villa')
+  ],'woodstock')
 }
 
 // Oxford History, St Margaret's Church: pre-war view and Picture Oxon
@@ -463,7 +335,7 @@ function church(g){
     }
   }
   lamp([-447.94,-1290.23])
-  homes(g,[[-409,-1325,-413,-1339,10.18,1,5,3]],'villa')
+  pairs(g,[[-409,-1325,-413,-1339,10.18,1,5,3]],'vicarage')
   for(const p of [[-410,-1307],[-420,-1303]])tree(g,...world(...p),7.29)
 }
 

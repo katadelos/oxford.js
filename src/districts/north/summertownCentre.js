@@ -1,3 +1,6 @@
+import {georgeStreet,summertownHomes} from './summertownStratfield.js'
+import {cooperative,paradeShops,twiningCase} from './summertownParade.js'
+import {banburyShops} from './summertownBanbury.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
@@ -60,7 +63,6 @@ export const centreViews=[
 
 const rust='#a4533e',clay='#8a4a3e',stock='#bf966e',white='#ded4c0',grey='#83776c'
 const green='#304c40',wine='#682e28',blue='#374858',gold='#e8c981',chalk='#efe2c6'
-const paint=[green,wine,blue,oak]
 function rail(f,l,r,z,c=iron,h=1.04){
   if(r<=l)return
   const x=(l+r)/2,w=r-l,n=Math.ceil(w/.22)
@@ -91,20 +93,6 @@ function yardBuildings(ranges){
     }
   }
 }
-function garden(f,x,w,gate,z){
-  path([f.point(gate,0),f.point(gate,z)],1.18)
-  for(const k of sides){
-    const l=k<0?x-w/2:gate+.76,R=k<0?gate-.76:x+w/2
-    if(R-l<.15)continue
-    f.box((l+R)/2,.16,z,R-l,.69,.23,brick)
-    f.box((l+R)/2,.54,z,R-l,.126,.29,trim)
-    f.block((l+R)/2,z,R-l,.25,false)
-    const post=gate+k*.76
-    f.box(post,.53,z,.34,1.49,.35,brick)
-    f.box(post,1.29,z,.43,.12,.44,trim)
-    if(w>5.5&&R-l>.95)f.box((l+R)/2,.82,z-.33,R-l,.79,.57,'#536139')
-  }
-}
 function crossGable(f,x,w,y,r,c,tile,barge=trim){
   f.gable(x,y,-1.57,3.55,r,w,c,pi/2)
   for(const k of sides){
@@ -125,118 +113,6 @@ function bay(f,x,w,h,c){
   f.block(x,.45,w+1.11,.91)
 }
 
-// Small shop windows with panelled stallrisers and a recessed entrance.
-// Fascias unlettered unless the trade or premises can be placed.
-function counter(f,w,c,label){
-  f.box(0,1.14,.06,w,3.55,.16,c)
-  door(face(f,0,.13),0,1.1,2.58,c)
-  const side=(w-1.62)/2
-  for(const k of sides){
-    const x=k*(.77+side/2)
-    f.box(x,.16,.26,side,.8,.39,c)
-    f.box(x,1.56,.193,side,2.05,.046,{display:pane})
-    // Tins and packets behind the glazing are interpretations, as
-    // is the arrangement of the two display cases at the grocer’s.
-    const count=Math.floor(side/.37)
-    for(const y of label?[.67,1.26]:[.67]){
-      f.box(x,y-.032,.316,side,.055,.238,oak)
-      for(let i=0;i<count;i++){
-        const u=x+side*((i+.5)/count-.5),h=.23+.067*(i%3)
-        const colour=[stock,wine,white,green,gold][i%5]
-        if(label&&k===1){
-          f.cyl(u,y+h/2,.339,.113,.113,h,colour,12)
-          f.cyl(u,y+h,.339,.119,.119,.037,gold,12)
-        }else f.box(u,y+h/2,.333,side/count-.106,h,.19,colour)
-        f.box(u,y+h*.59,.448,.15,.074,.028,colour===white?wine:chalk)
-      }
-    }
-    for(const y of [.55,2.06,2.61])f.box(x,y,.419,side,.087,.164,trim)
-    for(const u of [-1,0,1])f.box(x+u*side/2,1.56,.42,.079,2.09,.129,trim)
-    for(const u of [-1,1])f.box(x+u*side/4,2.35,.423,.051,.51,.065,trim)
-    f.box(k*(w/2-.148),1.28,.36,.26,3.52,.47,c)
-    for(const y of [.31,2.63,3.29])f.box(k*(w/2-.148),y,.386,.37,.14,.58,trim)
-  }
-  f.box(0,2.973,.34,w,.63,.49,c)
-  f.box(0,3.34,.331,w+.13,.136,.69,trim)
-  if(label)f.sign(label,0,2.98,.603,w-.63,.446,c,gold)
-}
-
-// Survey front corners from left to right, depth, number of dwellings,
-// eaves, material, distance to the front boundary, and return length.
-// Individual side doors, rear uses and the obscured divisions are inferred.
-function houses(rows,kind){
-  const villa=kind==='villa',shop=kind==='shop',parade=kind==='parade',corner=kind==='corner'
-  for(const [a,b,A,B,d,n,h,c,setback=0,extension=0] of rows){
-    const f=run(a,b,A,B),w=f.w/n
-    const roof=villa||shop?clay:slate,r=Math.min(d*(villa||shop?.39:.33),3.77)
-    const rear=shell(f,d,h,r,c,roof)
-    const seed=Math.round(-a-b)
-    if(villa&&d>11.5){
-      for(const k of sides){
-        const side=face(f,k*f.w/2,-d/2,k*pi/2)
-        sash(side,0,h+.87,.85,1.11,2)
-        for(const u of [-d*.23,d*.23])for(const y of [1.65,h-1.52])sash(side,u,y,1.12,1.5,2)
-      }
-    }
-    if(villa||shop)f.box(0,3.52,.028,f.w,.165,.184,trim)
-    for(let i=0;i<n;i++){
-      const x=w*(i+.5-n/2),hand=i%2?-1:1,entry=x+hand*w*.29,bow=x-hand*w*.152
-      const colour=paint[(seed+i)%paint.length]
-      const projecting=(shop||villa)&&w>5.2
-      if(shop||parade||(corner&&i===n-1))counter(face(f,x,0),w-.08,colour)
-      else{
-        door(f,entry,.98,2.31,colour)
-        if(villa||kind==='row')arch(f,entry,2.46,.71,.34,.229,.154,ash)
-        if(projecting)bay(f,bow,Math.min(w*.334,2.32),5.96,c)
-        else sash(f,bow,1.56,Math.min(w*.31,1.47),1.55,2)
-        if(setback>1.4)garden(f,x,w,entry,setback)
-      }
-      if(shop&&projecting){
-        const b=face(f,bow,.76)
-        b.box(0,4.77,-.394,w*.54,2.81,.79,c)
-        opening(b,0,4.76,w*.45,1.79,3)
-        b.box(0,6.15,-.32,w*.56,.19,1,trim)
-      }
-      if(!projecting)sash(f,bow,h-1.47,Math.min(w*.285,1.37),1.36,2)
-      if(w>4.84)sash(f,entry,h-1.49,1.02,1.38,2)
-      // East oblique at -205,-2500: some bays finish under their own
-      // short tiled pitch, others continue through the main eaves.
-      if(shop&&projecting&&(seed+i)%3===1){
-        f.box(bow,6.34,-.29,w*.64,.173,1.83,roof,0,0,.43)
-      }else if(projecting){
-        const width=Math.min(w*.68,4.5)
-        crossGable(f,bow,width,h,r*.86,shop?white:c,roof,shop?oak:trim)
-        const gable=face(f,bow,.232)
-        if(shop){
-          for(const u of [-2,-1,0,1,2]){
-            const height=r*.86*(1-Math.abs(u)/3)
-            gable.box(u*width/6,h+height/2,.032,.13,height,.143,oak)
-          }
-          gable.box(0,h+.265,.057,width*.924,.13,.17,oak)
-        }
-        if(r>2.84)sash(face(gable,0,.082),0,h+.93,width*.291,1.18,2)
-      }else if((parade&&i%2===0)||(corner&&i===n-1)){
-        const dormer=face(f,x,-.64)
-        dormer.box(0,h+.43,-.64,1.62,1.17,1.46,c)
-        crossGable(dormer,0,1.72,h+1,.738,c,slate)
-        sash(face(dormer,0,.105),0,h+.478,1,.963,2)
-      }
-      sash(rear,-entry,1.62,1.07,1.37,2)
-      sash(rear,-entry,h-1.59,1.11,1.27,2)
-      if(extension){
-        const depth=extension-(i%2)*.49
-        const back=face(rear,-bow,depth,0)
-        back.w=Math.min(w*.586,4.48)
-        const height=h-(shop?2.84:.67)
-        shell(back,depth,height,Math.min(depth*.322,1.76),c,slate)
-        sash(back,0,1.56,1.05,1.28,2)
-        if(height>4.72)sash(back,0,height-1.35,.944,1.2,2)
-      }
-      if(i%2===0)stack(f,x+(i<n-1?w/2:-w*.285),h+r-.32,-d/2,n>1?4:2,brick)
-    }
-  }
-}
-
 // The red-tiled, bay-fronted range on the west, with deep narrow rear
 // wings. Compare H. Minn, Oxoniensia XI–XII (1946–47) pl. XVI A, May
 // 1904, looking north from Moreton, and Earth plan and east oblique at
@@ -244,7 +120,7 @@ function houses(rows,kind){
 // Summertown.info, A brief history of Summertown, “Filling in”: garden
 // plots and rooms becoming shops. Which houses had converted is uncertain.
 function banburyWest(){
-  houses([
+  summertownHomes([
     [-130.7,-2206,-133.6,-2215.1,11.4,1,6.5,brick,6,4.4],
     [-136.2,-2222.4,-140,-2235,8.8,2,6.38,rust,6,3.2],
     [-139.9,-2244.9,-144,-2259.1,10.3,2,6.52,stock,5.4,3.9],
@@ -260,8 +136,8 @@ function banburyWest(){
     [-185.2,-2430.9,-187,-2441.5,9,2,6.43,brick,5.51,7.6],
     [-187.5,-2444.4,-190,-2453.8,8.05,2,6.3,stock,5.21,8.28],
     [-191,-2456.5,-193.6,-2466.8,8.91,2,6.69,rust,4.4,5.42]
-  ],'villa')
-  houses([
+  ],'banbury-west','villa')
+  banburyShops([
     [-194.2,-2470.2,-196.7,-2479.9,8.6,2,6.33,brick,0,5.2],
     [-197.6,-2481.6,-200.3,-2493.8,9.27,2,6.57,rust,0,10.17],
     [-200.3,-2493.8,-202,-2500,9.6,1,6.57,rust,0,10.17],
@@ -271,7 +147,7 @@ function banburyWest(){
     [-210.2,-2534.1,-211.5,-2540,9.46,1,6.52,rust,0,9.8],
     [-211.9,-2541.3,-214.3,-2550.6,9.2,2,6.22,brick,0,10.14],
     [-214.5,-2552.4,-217.6,-2563.2,9.84,2,6.66,rust,0,10.1]
-  ],'shop')
+  ])
   // Bank on the south corner of Oakthorpe, OS. Stone surround,
   // materials and lettering inferred. No firm assigned.
   const bank=run(-167,-2353.2,-170.3,-2367)
@@ -292,7 +168,7 @@ function banburyWest(){
     [-167.29,-2198.31,-159.91,-2200.18,5.94,3.13],
     [-168.34,-2268.67,-148.14,-2273.73,3.69,3.25]
   ])
-  houses([
+  summertownHomes([
     [-244,-2368,-222.4,-2373.2,8.16,4,6.31,stock,0,5.1],
     [-181.9,-2358,-222.4,-2347.85,8.7,7,6.31,rust,2.1,6.36],
     [-222.4,-2347.85,-243.7,-2342.1,8.37,4,6.47,brick,2.41,5.22],
@@ -300,14 +176,14 @@ function banburyWest(){
     [-222,-2277.13,-192.35,-2285,9.1,5,6.41,rust,2.75,5.14],
     [-185.3,-2268.3,-209,-2261.6,8.83,4,6.46,stock,2.6,5.72],
     [-210.23,-2261.3,-243.41,-2252.4,8.89,6,6.32,rust,2.75,5.61]
-  ],'row')
+  ],'oakthorpe-east','row')
 }
 
 // H. Minn pp.153–157 identifies Diamond Terrace and the pre-villa
 // cottages. Pl. XV A/B (June 1929) preserves the low eaves, six-over-six
 // windows, arches and fenced gardens of 240–254 and 258–262.
 function banburyEast(){
-  houses([
+  summertownHomes([
     [-86.25,-2166.7,-83.72,-2156.8,13.46,2,6.41,stock,8.26,2.2],
     [-90.07,-2184.15,-87.42,-2171.35,12.22,2,6.53,brick,8.29,3.6],
     [-95.1,-2199.2,-92.02,-2188.47,13.8,2,6.61,rust,7.34,2.56],
@@ -322,14 +198,14 @@ function banburyEast(){
     [-131.2,-2449,-128.56,-2440.4,11.6,1,6.49,brick,0,4.1],
     [-158.15,-2514.3,-153.85,-2501.18,14.44,1,7.19,stock,17.3,1.86],
     [-184.39,-2583.79,-181.47,-2574.56,12.12,1,6.67,brick,12.18,3.1]
-  ],'villa')
-  houses([
+  ],'banbury-east','villa')
+  summertownHomes([
     [-125.77,-2305.63,-116.58,-2273.58,9.88,7,5.89,white,2.76,3.23],
     [-93.86,-2315.33,-84.1,-2292.26,6.32,4,5.56,stock,0,2.3],
     [-156.3,-2424.2,-149.95,-2400.87,8.55,5,5.9,brick,0,4.8],
     [-150.49,-2484.6,-145.24,-2461.12,8.7,4,5.94,'#915644'],
     [-172.39,-2557.14,-164.3,-2534.2,8.52,4,5.9,rust,0,4.24]
-  ],'row')
+  ],'diamond','row')
   for(const [a,b,A,B] of [[-171,-2477,-168.7,-2469],[-168.25,-2467.28,-164.61,-2453.73],
     [-189.5,-2546.65,-187.5,-2538.7],[-188.63,-2537.2,-186.13,-2528.42]]){
     const f=run(a,b,A,B)
@@ -449,18 +325,11 @@ function stJohn(g){
 // Earth 72° oblique and plan at (-200,-2670) confirm parallel tile
 // ridges, later rear additions and the arch above the shop’s upper lights.
 function twining(){
-  const f=run(-209.47,-2655.85,-206.26,-2646.89)
-  gabled(f,24,6.42,4.92,rust,clay)
-  counter(f,9.26,blue,'TWINING BROTHERS')
+  const f=twiningCase()
   for(const k of sides){
     for(const y of [1.84,4.29])f.box(k*4.71,y,-12,.12,.215,24,stock)
     f.box(k*4.29,3.45,.386,.46,.22,.66,ash)
     f.box(k*4.29,3.84,.296,.35,.52,.483,ash)
-    for(let i=0;i<3;i++){
-      const x=k*(1.48+i*.922)
-      opening(f,x,4.65,.793,1.88,1,1)
-      for(const j of sides)f.beam(x+j*.256,5.29,.192,x,5.017,.192,.064,trim)
-    }
     f.beam(k*.82,5.51,.286,0,6.08,.286,.181,trim)
     f.box(k*4.6,6.37,.087,.35,.4,.39,ash)
   }
@@ -474,17 +343,6 @@ function twining(){
   f.box(0,8.64,.121,5.24,.344,.17,ash)
   f.box(0,11.44,0,.452,.89,.45,brick)
   f.ball(0,12,0,.249,.263,.239,ash)
-  // Oxford History’s photograph shows crossed transom bars and a
-  // fanlight above the recessed shop door. The long, nearly blind
-  // return has only small high openings. Their original date is unclear.
-  for(const k of sides)for(let i=0;i<4;i++){
-    const x=k*(1.263+i*.952)
-    for(const j of sides)f.beam(x+j*.36,2.58,.516,x-j*.36,2.13,.516,.043,trim)
-  }
-  arch(f,0,2.15,.608,.46,.422,.077,trim)
-  for(let i=1;i<6;i++)f.beam(0,2.15,.42,.59*Math.cos(pi*i/6),2.15+.46*Math.sin(pi*i/6),.42,.05,trim)
-  const flank=face(f,f.w/2,-12,pi/2)
-  for(const [x,y] of [[1.44,5.61],[8.71,4.94]])opening(flank,x,y,.83,.62,1,0)
   // Congregational chapel. EA surface at the nave ridge reaches
   // 10.8–11.3 m above pavement. Retain its 1910 transept and the
   // small spirelet visible on the ridge in the c.1905 photograph.
@@ -530,32 +388,27 @@ function twining(){
 // present roofs at (-355,-2615), Earth plan and oblique, include
 // later extensions. The smithy and police station follow the OS.
 function southParade(g){
-  houses([
+  cooperative()
+  georgeStreet()
+  paradeShops([
     [-359.3,-2603.4,-352.6,-2606.14,8.33,1,6.51,brick,0,4.8],
     [-351.5,-2606.96,-341.08,-2611.58,7.72,2,6.26,stock,0,6.28],
     [-339.9,-2611.86,-330.18,-2615.96,9.34,2,6.19,brick,0,5.65],
     [-328.9,-2617.06,-318.65,-2621.37,7.93,2,6.39,stock,0,6.74],
     [-317.9,-2621.91,-310.36,-2625.22,9.61,1,6.47,rust,0,5.24]
-  ],'parade')
-  houses([
-    [-307.5,-2627.55,-291.5,-2634.94,10.26,3,6.39,white,0,5.62],
+  ])
+  summertownHomes([
+    [-307.5,-2627.55,-300.8,-2630.65,10.26,1,6.39,white,0,5.62],
     [-288.72,-2635,-275.06,-2640.67,8.93,2,6.25,brick,0,2.14],
     [-307.08,-2613.02,-324.24,-2605.9,11.97,3,6.36,stock,0,3.75],
     [-383.8,-2653.52,-378.87,-2643.76,8.45,2,5.68,stock],
     [-376.54,-2639.4,-371.34,-2629.29,6.28,2,5.94,brick],
-    [-369.34,-2625.65,-365.41,-2616.87,7.76,2,5.97,white],
     [-383.32,-2704.53,-405.51,-2694.12,5.83,4,6.24,brick],
     [-399.64,-2681.33,-396.77,-2675.31,6.51,1,5.66,stock]
-  ],'row')
+  ],'south-parade','row')
   // Projecting display, hanging boards and dormer on the left in
   // the westward photograph. The exact shop boundary is uncertain.
-  houses([[-324.45,-2606.12,-336.88,-2600.62,10,2,6.12,brick,0,5.67]],'corner')
-  const corner=run(-336.88,-2600.62,-332.83,-2591.48)
-  for(const x of [-3.14,0,3.14]){
-    sash(corner,x,4.73,1.29,1.54)
-    opening(corner,x,1.62,1.73,1.92,2)
-  }
-  sash(corner,0,7.19,1.04,1.33)
+  summertownHomes([[-324.45,-2606.12,-336.88,-2600.62,10,2,6.12,brick,0,5.67]],'stratfield-turn','corner')
   for(const [a,b,A,B,c] of [[-336.61,-2600.74,-330.87,-2603.27,wine],[-338.82,-2612.36,-334.41,-2614.07,green]]){
     const f=run(a,b,A,B)
     f.box(0,3.74,.86,.094,.91,1.17,c)
@@ -679,7 +532,7 @@ function southParade(g){
 // The public house is labelled on the older plate and the 1911 revision.
 // Its outbuildings, the mouldings and the painted boards are inferred.
 function oldVillage(){
-  houses([
+  summertownHomes([
     [-459.65,-2828.83,-451.15,-2811.56,9,3,5.77,brick,1.5],
     [-449.56,-2809.46,-444.38,-2798.74,8.48,2,5.68,stock],
     [-445.82,-2796.21,-436.46,-2776.22,9.49,4,5.82,rust],
@@ -705,14 +558,14 @@ function oldVillage(){
     [-312.77,-2737.84,-328.69,-2730.71,6.42,3,5.53,white],
     [-328.8,-2730.62,-353.86,-2719.24,7.58,5,5.72,stock],
     [-298,-2739.4,-299.95,-2743.8,6.82,1,5.76,stock]
-  ],'row')
-  houses([
+  ],'grove-church','row')
+  summertownHomes([
     [-311.61,-2893.1,-328.68,-2886.51,5.15,3,6.28,stock],
     [-286.97,-2803.56,-290.49,-2815.32,9.12,2,6.49,brick],
     [-276.92,-2773.49,-281.82,-2785.81,14.63,2,6.48,rust,5.72],
     [-262.7,-2746.88,-266.23,-2756.49,9.13,2,6.46,stock,2.12],
     [-263.37,-2713.36,-267.52,-2723.78,12.41,1,7.08,rust,7.62]
-  ],'villa')
+  ],'albert','villa')
   // The narrow transverse ranges behind Albert Road and the detached
   // buildings between the King’s Arms and the cottages on Grove Street.
   // No evidence that the runs across the yards were public lanes.
@@ -776,7 +629,7 @@ function oldVillage(){
 // garden boundary turning through the centre of the block. Gate piers
 // are kept behind both curves in the pavement.
 function stratfield(g){
-  houses([
+  summertownHomes([
     [-322.38,-2558.87,-319.25,-2550.86,10.87,1,6.69,brick,1.85,4.57],
     [-318.06,-2548.87,-314.97,-2540.77,9.67,1,6.48,rust,1.94,4.08],
     [-313.85,-2538.76,-309.48,-2527.97,10.48,2,6.53,stock,1.95,4.03],
@@ -789,7 +642,7 @@ function stratfield(g){
     [-274.98,-2442.84,-271.96,-2434.54,9.17,1,6.71,stock,2.64,5.44],
     [-270.44,-2431.76,-268.22,-2422.34,10.12,2,6.42,rust,0,4.72],
     [-267.0,-2419.48,-262.26,-2397.3,9.79,4,6.49,brick,1.68,5.29]
-  ],'villa')
+  ],'stratfield-east','villa')
   fence(-267,-2565,-226.55,-2386.18,1.3)
   for(const [a,b,A,B] of [
     [-304,-2540,-270,-2552],[-293,-2511,-263,-2521],[-280,-2488,-258,-2496],
@@ -807,10 +660,10 @@ function upperBanbury(){
   // 1914, looking NE over the low paling. Eight whitewashed cottages
   // under one shallow roof. The OS block is already partly rebuilt on
   // the later mosaic. Retain the unbroken terrace seen in the photograph.
-  houses([
+  summertownHomes([
     [-197.42,-2647.42,-192.39,-2618.8,7.52,8,5.34,white],
     [-193.42,-2618.3,-190.22,-2603.46,10.03,2,6.69,brick,0,3.63]
-  ],'row')
+  ],'pharaoh','row')
   for(const [a,b,A,B] of [
     [-213.9,-2641.18,-210.65,-2630],[-209.97,-2628.19,-206.85,-2618.05]
   ]){
@@ -831,7 +684,7 @@ function upperBanbury(){
   // 1911 revision. Prominent bend beside the Congregational Church.
   // Follow the cottages and projected wings south of Lonsdale,
   // continuing the more substantial paired houses towards Portland.
-  houses([
+  summertownHomes([
     [-222.4,-2702.47,-218.98,-2689.64,9.5,2,6.64,brick,3.93,6.8],
     [-218.98,-2689.64,-215.36,-2675.8,9.44,2,6.54,rust,3.9,7.22],
     [-171.71,-2715.64,-204.3,-2709.3,9.98,5,6.61,brick,1.91,4.26],
@@ -844,7 +697,7 @@ function upperBanbury(){
     [-295.16,-2942.32,-290.96,-2931,9,1,6.44,brick,6.41,3.38],
     [-327.52,-3030.19,-323.87,-3019.32,12.62,1,6.84,rust,5.82,2.13],
     [-287.78,-2997.78,-300.06,-2993.39,10.12,1,6.58,brick,0,4.35]
-  ],'villa')
+  ],'upper-banbury','villa')
 }
 
 // Plotted walls, entries and the long south lawn. Intermediate garden

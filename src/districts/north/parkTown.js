@@ -1,9 +1,12 @@
+import {parkTownVilla} from './parkTownVillas.js'
+import {retain,placed} from '../../core/placement.js'
+import {crescentHouse} from './parkTownCrescents.js'
 import {oval as gardenOval,path,lawn,gravel} from '../../landscape/cover.js'
 import {banburyNorth,manorRoads} from '../../survey/manorRoads.js'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {world,angle} from '../../survey/southRoads.js'
-import {face,run,sash,door,shell,passage,arch,stack,pitch,trim,cream,brick,slate,oak,iron,sides,pi} from '../../architecture/range.js'
+import {face,run,sash,door,shell,passage,arch,pitch,trim,cream,brick,slate,oak,iron,sides,pi} from '../../architecture/range.js'
 import {lamp} from '../central/pavement.js'
 
 // Park Town, c.1910. Registered to OS 25-inch, checked against the 1876
@@ -45,7 +48,7 @@ export const parkTownViews=[
   ['Park Town from above',291,-1121,347,149,-40],
   ['Park Town plan',247,-1301,0,410,-89.95]
 ]
-const stock='#c5ac7c',render='#d9c8aa',pale='#efdfc1',buff='#b8956c',russet='#a35840',tile='#774e40'
+const render='#d9c8aa',buff='#b8956c',tile='#774e40'
 
 // Surveyed party wall intersections, from left to right as seen from
 // the green. Let each house turn a few degrees at the party wall.
@@ -62,29 +65,13 @@ const eastern=[[339.26,-1383.41],[344.14,-1380.67],[348.51,-1377.69],[353.15,-13
 
 function rail(f,x,z,w,h=1.1){
   for(const y of [.17,h-.17])f.box(x,y,z,w,.045,.049,iron)
-  const n=Math.round(w/.171)
+  const n=Math.round(w/.171),bars=retain(f,'crescent-rail')
   for(let i=0;i<=n;i++){
     const u=x+(i/n-.5)*w
-    f.box(u,h/2-.061,z,i%6?.028:.057,h+.13,.04,iron)
+    bars.box(u,h/2-.061,z,i%6?.028:.057,h+.13,.04,iron)
     if(!(i%6))f.ball(u,h+.037,z,.062,.073,.062,iron)
   }
 }
-function entry(f,x,k,h){
-  const n=Math.round(h/.175)
-  for(let i=0;i<n;i++)f.box(x,h*(i+.5)/n,.22+(n-i)*.232,1.47,h/n,.254,trim)
-  for(const d of sides){
-    f.box(x+.718*d,h*.5-.243,.34+n*.118,.139,h+.53,.42+n*.231,buff)
-    f.box(x+.778*d,h+1.39,.135,.188,2.9,.34,pale)
-    f.box(x+.778*d,h+2.77,.155,.279,.155,.419,trim)
-  }
-  f.box(x,h+1.43,.047,1.38,2.93,.132,'#443530')
-  f.box(x,h+1.14,.123,1.074,2.29,.062,k>0?'#32474a':'#594137')
-  for(const d of sides)for(const v of [.53,1.38,1.965])f.box(x+d*.239,h+v,.171,.38,v===.53?.74:.425,.046,oak)
-  f.box(x,h+2.549,.143,1.11,.413,.058,'#536169')
-  for(const u of [-.28,0,.28])f.box(x+u,h+2.549,.18,.035,.417,.037,trim)
-  f.box(x,h+2.937,.144,1.988,.189,.546,cream)
-}
-
 // Compare front and brick rear of no.16, HIA p.10, and the Park Town
 // group description reproduced in the 29 Park Town HIA (Oct 2024) p.9.
 // Lower yellow-brick end terrace with its dated open arch. EA 1 m DSM
@@ -93,9 +80,14 @@ function entry(f,x,k,h){
 // Shared tripartite lower windows and rustication. The Terrace has a
 // low pavement wall and short attic lights under the eaves.
 function row(points,east=false){
-  for(let i=0;i<points.length-1;i++){
-    const f=run(...points[i],...points[i+1]),w=f.w,d=east?10.17:10.04
-    const h=east?10.82:11.53,k=(east&&i>8?-1:1)*(i%2?1:-1)
+  // The continuous strings govern the datum across each run. Grade the
+  // bottom riser at each house and keep the freestanding arch on its own.
+  const frames=points.slice(1).map((end,i)=>run(...points[i],...end))
+  const angle=j=>-frames[j].yaw
+  for(const [i,frame] of frames.entries()){
+    const datum=frames[east?(i<8?4:i===8?8:12):5].datum
+    const f=placed(frame,0,0,0,datum-frame.datum),w=f.w=frame.w,d=east?10.17:10.04
+    const k=(east&&i>8?-1:1)*(i%2?1:-1)
     if(east&&i===8){
       // Freestanding opening, lettering and lamp, C. Hilton Geograph
       // 5479925 (2017). The road continues on foot through the back lane.
@@ -120,74 +112,20 @@ function row(points,east=false){
       f.cyl(0,4.095,.594,.189,.085,.107,iron,4)
       continue
     }
-    // Widen behind the front to close the fan of rear party walls.
-    const back=face(f,0,-d,pi)
-    f.block(0,-d/2,w,d)
-    f.box(0,h/2-.62,-d/2,w,h+1.24,d,east?stock:'#a76b52')
-    const extra=east?.58:.45
-    f.box(0,h/2-.6,-d*.715,w+extra*2,h+1.2,d*.568,east?stock:'#a76b52')
-    f.box(0,h/2-.3,-d*.293,w+extra,h+.589,d*.414,east?stock:'#a76b52')
-    pitch(f,0,h,-d/2,w+extra*2,d,east?1.65:2.03,slate,stock)
-    f.box(0,h/2-.42,-.033,w+.054,h+.84,.136,east?stock:render)
-    for(let j=0;j<14;j++)f.box(0,j*.361-.281,.057,w+.057,.328,.146,east?'#b7a588':'#ad8760')
-    for(const y of [1.08,4.543,4.772,h-.34,h-.078])f.box(0,y,.137,w+.086,.142,.433,pale)
-    if(!east){
-      f.box(0,8.008,.09,w+.06,.127,.263,trim)
-      f.box(0,h+.233,.024,w+.12,.48,.304,render)
-      f.box(0,h+.538,.036,w+.14,.176,.432,pale)
+    const left=i===0||east&&i===9?0:d*Math.tan((angle(i)-angle(i-1))/2)
+    const right=i===points.length-2||east&&i===7?0:d*Math.tan((angle(i+1)-angle(i))/2)
+    const range=east?'terrace':points===northern?'north':'south'
+    const stair=!east&&i%2===0
+    const outshot=(points===northern&&i===3)||(points===southern&&[1,2,6].includes(i))||(east&&[5,11,12].includes(i))
+    const {model,back}=crescentHouse(f,range+'-'+(i+1),east,left,right,rail,stair,outshot?k:0)
+    if(stair){
+      const side=model.elevation('stair',face(back,Math.min(w*.37,back.w/2-.879),.644),{
+        width:1.73,base:-.52,top:10.676,skin:true,wall:brick})
+      side.box(0,5.113,-.402,side.w,11.11,.484,brick)
+      side.box(0,10.707,-.31,1.894,.122,.97,slate)
+      for(const y of [1.64,4.71,8.073])side.opening({id:'landing-'+y,kind:'sash',x:0,y,width:.664,height:1.16,lights:2,rows:4})
     }
-    const x=k*w*.283
-    entry(face(f,0,.125),x,k,east?1.29:1.145)
-    const lower=face(f,-k*w*.162,.114)
-    const scale=east?.814:1
-    for(const j of [-1,0,1])sash(lower,j*.961*scale,2.819,(j?.614:1.198)*scale,2.194,2)
-    lower.box(0,.243,.075,2.324*scale,.692,.156,'#36312e')
-    for(let j=-6;j<=6;j++)lower.box(j*.172*scale,.239,.166,.041,.684,.062,iron)
-    lower.box(0,.622,.136,2.49*scale,.099,.249,trim)
-    for(const a of sides){
-      const u=a*w*.219
-      sash(f,u,6.249,1.295,2.264,2)
-      sash(f,u,east?9.795:9.638,1.222,east?1.083:1.915,2)
-      for(const s of sides)f.box(u+s*.544,4.94,.198,.127,.267,.234,trim)
-      for(const y of [2.72,6.197,9.51])sash(back,u,y,1.226,1.793,2)
-    }
-    if(i===0||i===points.length-2||east&&(i===7||i===9)){
-      const end=i===0||east&&i===9?-1:1
-      const side=face(f,end*(w/2+extra),-d*.5,end*pi/2)
-      side.box(0,h/2-.442,-.246,d,h+.884,.572,east?stock:'#a76b52')
-      for(const y of [.52,4.54,h-.17])side.box(0,y,.048,d,.149,.204,trim)
-      side.cyl(d*.391,5.45,.136,.063,.071,11.713,iron,7)
-    }
-    if(east){
-      f.box(-k*.922,.025,2.244,w-1.86,.852,.374,buff)
-      f.box(-k*.922,.492,2.244,w-1.83,.125,.411,trim)
-    }else rail(f,-k*.922,2.244,w-1.86,1.213)
-    f.cyl(k*w*.473,h*.49,.289,.051,.061,h+.26,iron,7)
-    f.box(x,1.779,.334,.26,.127,.076,'#b28b43')
-    if(east){
-      for(const a of sides)f.box(a*w*.219,7.489,.072,1.53,.197,.17,trim)
-    }else{
-      for(const a of sides){
-        f.box(a*w*.219,7.486,.157,1.699,.153,.384,pale)
-        f.box(a*w*.219,10.682,.122,1.587,.141,.29,trim)
-      }
-    }
-    stack(f,w*.424,h+2.161,-d*.49,3,brick)
-    // Brick relieving arches, narrow rear stair and iron rainwater
-    // goods after no.16 (HIA p.10). The 25-inch shows only occasional
-    // outshots, rather than a continuous range of rear extensions.
-    back.cyl(-w*.454,h/2-.11,.111,.065,.082,h+.33,iron,8)
-    back.box(0,h-.086,.159,w+extra*2,.148,.228,iron)
-    for(const a of sides)for(const y of [3.72,7.197,10.51])
-      back.box(a*w*.219,y,.049,1.47,.18,.128,'#8d513b')
-    if(!east&&i%2===0){
-      const stair=face(back,-k*w*.37,.644)
-      stair.w=1.73
-      stair.box(0,5.113,-.296,stair.w,11.11,.688,brick)
-      stair.box(0,10.707,-.31,1.894,.122,.97,slate)
-      for(const y of [1.64,4.71,8.073])sash(stair,0,y,.664,1.16,2)
-    }
-    if((points===northern&&i===3)||(points===southern&&[1,2,6].includes(i))||(east&&[5,11,12].includes(i))){
+    if(outshot){
       const shed=face(back,k*1.34,2.38)
       shed.w=2.68
       shell(shed,2.43,3.22,.93,brick)
@@ -248,126 +186,56 @@ function gardens(g){
 const streets=[banburyNorth,manorRoads.at(-1),...parkTownRoads.filter(([,w])=>w>5)]
 function driveway(g,f,x,yaw,step,k,c){
   const [a,b]=f.point(x,0),dx=-Math.sin(yaw),dz=Math.cos(yaw)
-  let length=Infinity
+  let length=Infinity,gate
   for(const [line,width] of streets)for(let i=1;i<line.length;i++){
     const [u,v]=line[i-1],X=line[i][0]-u,Z=line[i][1]-v
     const det=dx*Z-dz*X
     if(Math.abs(det)<.001)continue
     const t=((u-a)*dz-(v-b)*dx)/det
     const d=((u-a)*Z-(v-b)*X)/det
-    if(t>=0&&t<=1&&d>0)length=Math.min(length,d-width*.5)
+    if(t<0||t>1||d<=0)continue
+    const cross=Math.abs(det)/Math.hypot(X,Z)
+    const edge=d-width*.5/cross
+    if(edge<length){
+      length=edge
+      // Behind both flags and kerb, including the projecting pier cap.
+      gate=edge-2.357/cross
+    }
   }
   if(length<1.6||length>40)return
   const [X,Z]=world(...f.point(x,length/2))
   g.box(X,-.081,Z,1.984,.246,length,'#b9a889',-angle-yaw)
-  if(length<3.4)return
+  if(gate<1.963)return
   for(const j of sides){
     const u=x+j*1.252
-    const [U,V]=world(...f.point(u,length-1.85))
+    const [U,V]=world(...f.point(u,gate))
     g.box(U,.438,V,.397,2.11,.397,c,-angle-yaw)
     g.box(U,1.523,V,.53,.147,.53,trim,-angle-yaw)
     const w=(j===k?.224:.776)*step-1.5
     if(w<.36)continue
-    const [P,Q]=world(...f.point(u+j*w/2,length-1.85))
+    const [P,Q]=world(...f.point(u+j*w/2,gate))
     g.box(P,-.144,Q,w,1.17,.28,c,-angle-yaw)
     g.box(P,.456,Q,w+.096,.099,.342,trim,-angle-yaw)
     g.box(P,.856,Q,w,.822,.393,'#57613d',-angle-yaw)
   }
-  if(length>6){
-    const [A,B]=world(...f.point(x-k*step*.42,length-3.58))
+  if(gate>4.14){
+    const [A,B]=world(...f.point(x-k*step*.42,gate-1.73))
     g.ball(A,.748,B,1.543,1.141,1.342,'#626e48')
     if(length>10)tree(g,A,B,6.61+step*.259)
   }
 }
 
 function villa(g,a,b,yaw,w,d,h,style=0,paired=false){
-  const f=site(0,-d/2,a,b,yaw),c=[render,stock,russet,buff][style]
-  f.w=w
-  const gothic=style>=2,rise=gothic?3.9:2.27
-  const back=shell(f,d,h,rise,c,gothic?tile:slate)
-  const step=paired?w/2:w
-  for(const u of paired?[-w/4,w/4]:[0]){
-    const k=u<0?-1:1
-    const bay=u-k*step*.167
-    if(gothic){
-      const t=face(f,bay,-2.41,pi/2)
-      pitch(t,0,h-.21,0,6.02,step*.539,rise,tile,c)
-      f.box(bay,h/2-.39,.28,step*.539,h+.48,.631,c)
-      // May 2019 Street View, Bardwell at (188,-1406), looking
-      // south. The corner pair has dark timber across the gables.
-      if(a===205){
-        f.gable(bay,h-.21,.696,.14,rise,step*.539,cream,pi/2)
-        for(let j=-3;j<=3;j++){
-          const length=(1-Math.abs(j)*.214)*rise
-          f.box(bay+j*step*.056,h-.21+length/2,.783,.127,length,.106,oak)
-        }
-        for(const j of sides)f.beam(bay+j*step*.268,h-.21,.811,bay,h+rise-.21,.811,.237,oak)
-        f.box(bay,h-.113,.791,step*.545,.228,.162,oak)
-      }
-      sash(face(f,0,a===205?.842:.661),bay,h+1.082,.97,1.27,2)
-      for(const side of sides)f.beam(bay+side*step*.274,h-.21,.752,bay,h+rise-.21,.752,.152,cream)
-    }
-    const p=face(f,bay,gothic?.63:0)
-    const width=Math.min(step*.27,3.24)
-    p.box(0,1.57,.488,width+.37,4.03,1.18,c)
-    p.box(0,3.642,.549,width+.57,.222,1.37,trim)
-    p.box(0,3.805,.549,width+.58,.117,1.39,slate)
-    const q=face(p,0,1.08)
-    for(const j of [-1,0,1])sash(q,j*width*.315,2.091,width*.267,1.99,2)
-    for(const j of sides)sash(face(p,j*(width+.37)/2,.584,j*pi/2),0,2.099,.781,1.94,2)
-    const x=u+k*step*.276
-    driveway(g,f,x,yaw,step,k,c)
-    door(f,x,1.163,2.657)
-    // March 2026 Street View near the east pair (300,-1321) and
-    // the west turn (207,-1282). Projecting attic pediments, arched
-    // lights and tripartite windows over the bays.
-    if(!style){
-      const width=step*.409
-      p.box(0,6.4,.173,width,.17,.461,pale)
-      p.box(0,6.58,.124,width+.22,.148,.61,trim)
-      for(const j of sides)p.box(j*(width/2-.124),5.166,.121,.185,2.41,.237,trim)
-      p.gable(0,h-.27,.039,.392,1.003,width,c,pi/2)
-      for(const j of sides){
-        p.beam(0,h+.763,.27,j*(width/2+.128),h-.31,.27,.179,cream)
-        p.box(j*.848,h-.521,.217,.104,.549,.217,trim)
-      }
-      sash(p,0,8.977,1.171,1.46)
-      arch(p,0,9.754,.681,.447,.128,.125,pale)
-      f.box(x,2.861,.136,1.227,.364,.151,'#383535')
-      arch(f,x,2.805,.772,.571,.291,.167,pale)
-    }
-    f.box(x,style?2.947:3.522,.54,2.37,.173,1.48,trim)
-    for(const j of sides)f.cyl(x+j*.888,style?1.355:1.628,1.087,.102,.146,style?2.997:3.511,pale,8)
-    for(const y of h>9?[5.23,style?8.312:8.862]:[5.257]){
-      sash(f,x,y,1.177,1.74)
-      if(style)for(const j of sides)sash(p,j*.783,y,1.197,1.711)
-      else if(y<6)for(const j of [-1,0,1])sash(p,j*.932,y,j?.657:1.025,1.97)
-    }
-    for(const y of h>9?[1.91,5.23,8.31]:[1.91,5.23])
-      for(const j of [-1,0,1])sash(back,u+j*step*.292,y,1.236,1.638,2)
-    stack(f,u+k*step*.393,h+rise-.336,-d*.5,4,brick)
-  }
-  for(const y of [.441,3.971,h-.387])f.box(0,y,.096,w+.07,.172,.278,pale)
-  for(const j of sides){
-    const side=face(f,j*w/2,-d/2,j*pi/2)
-    for(const y of [1.91,5.23])for(const u of [-d*.263,d*.263])sash(side,u,y,1.137,1.718)
-  }
-  if(d>9){
-    const annex=face(back,w*.191,3.493)
-    annex.w=w*.37
-    shell(annex,3.61,5.531,1.58,c)
-    sash(annex,0,4.163,1.199,1.65)
-    door(annex,0)
-  }
-  const [x,z]=world(...f.point(-w*.39,d*-1.83))
-  tree(g,x,z,7.13+w*.206)
+  parkTownVilla(g,a,b,yaw,w,d,h,style,paired,driveway)
 }
 
 function parkVillas(g){
   for(const [x,y,w,d] of [[121,-1190,12,11],[137,-1213,10.68,11.5],[155,-1230,11.34,11.25],
     [180,-1245,13.61,11.94],[196,-1250,12.64,11.97],[211,-1255,11.8,11.79],
-    [308,-1297,11.51,10.8],[328,-1306,17.2,11.1],[345,-1314,10.49,10.66]])
-    villa(g,x,y,pi+axis,w,d,10.11,0,w>16)
+    // Two party lines on the 25-inch between the green and the
+    // Clarendon return. The last strip against the return is a yard.
+    [307.79,-1297.89,15.84,10.8],[327.41,-1306.41,16.12,11.1]])
+    villa(g,x,y,pi+axis,w,d,10.11,0,w>15)
   // The former Clarendon plot at the SE turn folds back twice to
   // the boundary. Follow both legs of the 25-inch footprint.
   for(const [a,b,A,B,d,h] of [[359.38,-1291.42,352.06,-1309.52,4.86,6.33],
@@ -409,11 +277,11 @@ function bardwell(g){
   villa(g,296,-1528,-1.91,22.28,13.06,9.31,2,true)
   villa(g,342,-1546,1.198,16.48,11.07,8.86,2)
   villa(g,358,-1498,pi-.37,16.51,7.18,7.12,2)
-  // Deeper rear return and the service entrance west of Bardwell.
-  for(const [a,b,A,B,d] of [[110,-1398,113,-1387,5.04],[259,-1391,269,-1395,10.92],
-    [210,-1381,214,-1372,5.13],[394,-1521,389,-1519,4.07]]){
-    const f=run(a,b,A,B)
-    const rear=shell(f,d,5.16,2.48,brick,tile)
+  // Service entrance west of Bardwell. The two attached Bardwell
+  // returns are set out with the villas to share their back wall.
+  {
+    const f=run(110,-1398,113,-1387)
+    const rear=shell(f,5.04,5.16,2.48,brick,tile)
     for(const side of [f,rear])for(const k of sides)sash(side,k*f.w*.231,3.91,1.04,1.51)
     door(f,0,1.41,2.24)
   }
@@ -556,6 +424,9 @@ function gardenRanges(){
     [213,-1229,221,-1232,3.46,2.74],[221,-1232,228,-1235,3.36,2.63,true],
     [171,-1240,178,-1243,6.06,2.48,true],[174,-1208,180,-1211,10.81,3.24],
     [217,-1222,220,-1223,5.42,2.38],[286,-1251.2,283,-1250.1,2.36,2.41,true],
+    // Small detached range on the party wall behind the eastern
+    // Bardwell plot. The use of this unhatched outline is uncertain.
+    [389.66,-1520.56,393.51,-1522.21,2.65,2.41],
     [195,-1494,207,-1499,5.4,3.71],[343,-1400,352,-1404,3.37,2.31],
     [375,-1416,391,-1422,6.14,3.83],[416,-1425,424,-1428,5.63,3.4],
     [397,-1363,402,-1365,7.71,3.32],[424,-1344,429,-1346,8.51,3.61]

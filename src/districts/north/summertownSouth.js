@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {beechPair,southVilla,openGate} from './summertownSouthVillas.js'
 import {banburyNorth} from '../../survey/manorRoads.js'
 import {banburyExtension} from '../../survey/summertown.js'
 import {woodstock} from '../../survey/gilesSurvey.js'
@@ -101,7 +102,7 @@ function forecourt(g,f,[line,width,,sections],entrances,c,key){
     const r=(left?-1:1)*(offset+setback)/Math.hypot(dx,dz)
     gate=site(0,0,X-dz*r,Z+dx*r,Math.atan2(dz,dx)+(left?0:pi))
   }
-  const half=f.w/2+.25
+  const close=line===beechCroft[0],half=f.w/2+(close?0:.25)
   parcel([gate.point(-half,0),gate.point(half,0),f.point(half,0),f.point(-half,0)],lawn)
   function section(a,b){
     if(b-a<.18)return
@@ -116,19 +117,23 @@ function forecourt(g,f,[line,width,,sections],entrances,c,key){
   }
   let start=-half
   for(const x of entrances){
-    section(start,x-1)
+    const gap=close?.941:1.03
+    section(start,x-gap)
     for(const k of sides){
-      const u=x+k*1.03
+      const u=x+k*gap
+      if(close&&k===-1&&Math.abs(u)<.01)continue
       gate.box(u,.44,0,.377,1.76,.39,c)
       gate.box(u,1.35,0,.47,.123,.47,trim)
       gate.obstacle(u,0,.39,.39)
     }
     path([gate.point(x,.54),f.point(x,.3)],1.36)
-    start=x+1
+    const hand=x<0?-1:1
+    openGate(gate,x+hand*(gap-.199),-.106,hand,!close)
+    start=x+gap
   }
   section(start,half)
   // Keep both stems and low shrubs to the lawn side of each gate.
-  const close=line===beechCroft[0],widthPerHouse=f.w/entrances.length
+  const widthPerHouse=f.w/entrances.length
   function lawnPoint(x,t){
     const a=gate.point(x,0),b=f.point(x,0)
     return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
@@ -175,117 +180,39 @@ function hipHouse(f,d,h,r,c,roof){
   return face(f,0,-d,pi)
 }
 
-// Oxford City Council North Oxford appraisal pp.45–46 figs.39–40
-// and map 15. Stepped pairs, red tile, projecting gabled bays, with
-// close timbering and roughcast on Lathbury. EA 1 m DSM less DTM and
-// Earth plan / obliques at -171,-1820, -211,-2010 and -211,-2165.
-// The OS widths, depth and party lines govern each pair. Upper lights,
-// trims, gate positions and incomplete rear wings are inferred.
-function bow(f,x,w,h,r,c,tile,timber,roofDepth){
-  const front=face(f,x,1.12),top=roofDepth?h:3.25
-  front.box(0,top/2-.35,-.59,w,top+.7,1.18,c)
+// The lost Cherwell Croft villa has a single lean-to over each bow.
+function croftBow(f){
+  const front=face(f,0,1.12),w=3.86
+  front.box(0,1.275,-.59,w,3.95,1.18,stock)
   front.block(0,-.56,w,1.12)
-  for(const y of roofDepth?[1.82,4.91]:[1.82]){
-    opening(front,0,y,w-.53,1.71,3)
-    for(const k of sides)opening(face(front,k*w/2,-.55,k*pi/2),0,y,.574,1.61,1)
-  }
+  opening(front,0,1.82,w-.53,1.71,3)
+  for(const k of sides)opening(face(front,k*w/2,-.55,k*pi/2),0,1.82,.574,1.61,1)
   front.box(0,3.16,-.54,w+.22,.14,1.34,trim)
-  if(!roofDepth){
-    front.box(0,3.49,-.54,w+.41,.156,1.57,tile,0,0,.36)
-    opening(f,x,4.96,w-.76,1.57,2)
-    return
-  }
-  front.box(0,h-.1,-.56,w+.18,.21,1.38,trim)
-  const gable=face(front,0,.14),span=1.26+roofDepth/2
-  pitch(face(gable,0,-span/2,pi/2),0,h,0,span,w+.32,r,tile,timber?cream:c)
-  for(const k of sides){
-    gable.beam(k*(w/2+.18),h,.11,0,h+r,.11,.158,timber?oak:trim)
-    if(timber)gable.beam(k*w*.395,h,.059,k*w*.189,h+r*.54,.059,.133,oak)
-  }
-  if(timber){
-    gable.box(0,h+.088,.07,w+.27,.179,.137,oak)
-    gable.box(0,h+r/2,.06,.123,r,.127,oak)
-  }
-  if(r>2.4)opening(face(gable,0,.141),0,h+.84,Math.min(w*.45,1.62),1.16,2)
-  gable.cyl(0,h+r+.11,0,.035,.07,.58,oak,6)
+  front.box(0,3.49,-.54,w+.41,.156,1.57,slate,0,0,.36)
+  opening(f,0,4.96,w-.76,1.57,2)
 }
 
-// Front corners, body depth, ridge, rear return, number of houses,
-// wall and (where legible) the side of the return on a detached house.
+// EA 1 m DSM less DTM and Earth plan / obliques at -171,-1820,
+// -211,-2010 and -211,-2165. Front corners, depth, ridge, rear
+// return, house count, wall and detached-house handing. On the two
+// close rows only faces exposed at a break take a cut gable.
 function houses(g,road,plots){
-  const narrow=road===beechCroft,hipped=road===moreton||road===ferry
-  for(const [a,b,A,B,d,ridge,wing,n=1,c=red,hand] of plots){
+  const narrow=road===beechCroft,hip=road===moreton||road===ferry
+  const street=road===staverton?'staverton':road===lathbury?'lathbury':narrow?'beech-croft':
+    road===moreton?'moreton':road===ferry?'marston-ferry':road===woodstock||road===woodstockNorth?'woodstock':'banbury'
+  for(const [a,b,A,B,d,ridge,wing,n=1,c=red,hand=1] of plots){
     const f=run(a,b,A,B),w=f.w/n,key=Math.abs(Math.round(a+3*b))
-    const tile=narrow||c===stock?slate:clay
     const h=Math.min(ridge-2.65,Math.max(6.12,ridge-(narrow?3.06:3.52))),rise=ridge-h
-    const back=(hipped?hipHouse:shell)(f,d,h,rise,c,tile)
-    const entries=[]
-    for(let i=0;i<n;i++){
-      const k=n===1?(hand??(key%2?1:-1)):i?1:-1,x=(i-(n-1)/2)*w
-      const wide=w>9.5,entry=x-k*w*(wide?.04:.28),bay=x+k*w*(wide?.288:.16)
-      const timber=road===lathbury||c===cream||road===staverton&&key%3===1
-      const full=narrow?key%4!==2:!hipped||key%3===1
-      entries.push(entry)
-      bow(f,bay,Math.min(w*.45,3.78),h,rise*.93,c,tile,timber,full?d:0)
-      const paint=gates[(key+i)%gates.length]
-      door(f,entry,1.07,2.41,paint)
-      sash(f,entry,4.97,1.02,1.57,2)
-      if(narrow){
-        arch(f,entry,2.45,.74,.5,.18,.166,russet)
-        for(const k of sides)f.box(entry+k*.74,1.13,.166,.186,2.63,.19,trim)
-      }else{
-        for(const j of sides){
-          f.box(entry+j*.919,1.22,.96,.14,2.91,.14,oak)
-          f.beam(entry+j*.919,2.16,.96,entry+j*.43,2.72,.96,.102,oak)
-        }
-        f.box(entry,2.88,.63,2.14,.154,1.69,tile,0,0,.33)
-      }
-      if(wide)for(const y of [1.88,5.04])sash(f,x-k*w*.317,y,1.66,1.82,3)
-      for(const y of [1.75,4.76])sash(back,-entry,y,1.17,1.52,2)
-      if(wing){
-        const extension=face(back,-bay,wing),eave=Math.min(5.83,h-.48)
-        const span=Math.min(4.15,w*.55)
-        extension.box(0,eave/2-.61,-wing/2,span,eave+1.22,wing,c)
-        extension.block(0,-wing/2,span,wing)
-        pitch(face(extension,0,-wing/2,pi/2),0,eave,0,wing,span,span*.42,tile,c)
-        for(const y of [1.65,4.42])sash(extension,0,y,1.14,1.38,2)
-        sash(face(extension,-k*span/2,-wing*.54,-k*pi/2),0,1.72,1.02,1.36,2)
-      }else{
-        for(const y of [1.77,4.86])sash(back,-bay,y,1.2,1.55)
-        if(wide)for(const y of [1.77,4.86])sash(back,-x+k*w*.318,y,1.43,1.61)
-      }
-    }
-    if(narrow)for(const y of [.68,3.32,h-.57])f.box(0,y,.033,f.w,.128,.163,trim)
-    for(const k of sides){
-      const end=face(f,k*f.w/2,-d/2,k*pi/2)
-      for(const y of [1.86,4.9])sash(end,k*d*.226,y,1.085,1.528,2)
-      if(!hipped){
-        sash(end,0,h+.957,1.08,1.21,2)
-        for(const j of sides)end.beam(j*(d/2+.12),h-.04,.05,0,h+rise+.03,.05,.155,trim)
-        if(road===lathbury||road===staverton){
-          end.box(0,h-.12,.023,d,.18,.17,trim)
-          for(const j of sides){
-            end.box(j*d*.152,h+.173*rise,.082,.132,rise*.36,.14,oak)
-            end.beam(j*d*.36,h,.061,j*d*.152,h+.36*rise,.061,.14,oak)
-          }
-        }
-      }
-      if(!narrow){
-        end.cyl(-k*(d/2-.207),h/2,.109,.071,.071,h+.22,'#473934',6)
-        for(const y of [1.79,4.91]){
-          sash(end,-k*d*.223,y,1.03,1.42,2)
-          end.box(0,y+.93,.033,d,.137,.133,c===cream?stock:russet)
-        }
-      }
-      if(!narrow)stack(f,k*f.w*(hipped?.216:.387),ridge-.4,-d/2,3,russet)
-      if(road===lathbury&&c===cream){
-        const x=k*(f.w/2-.27)
-        f.box(x,1.71,.42,.66,4.78,.89,cream)
-        f.box(x,4.24,.36,.74,.22,1.27,clay,0,0,.54)
-        f.obstacle(x,.42,.66,.89)
-      }
-    }
-    if(narrow)stack(f,0,ridge-.41,-d/2,4,russet)
+    const id='summertown/'+street+'/'+(a<0?'w':'e')+Math.abs(a)+'-n'+Math.abs(b)
+    const ends=sides.filter(k=>!plots.some(([u,v,U,V])=>k<0?U===a&&V===b:u===A&&v===B))
+    const blind=narrow&&A>a&&a>=-295&&a< -260
+    const inside=road===lathbury&&a===-205.4
+    const tint=blind?red:inside?cream:c
+    const plot={id,n,d,h,rise,wing,tint,hand,ends}
+    const rough=inside||c===cream||c===render
+    const entries=narrow?beechPair(f,{...plot,blind}):
+      southVilla(f,{...plot,inside,hip,cover:c===stock?slate:clay,render:rough,
+        timber:inside||road===lathbury&&rough})
     forecourt(g,f,road,entries,narrow?russet:red,key)
     const garden=narrow?15:road===lathbury?14:17
     parcel([f.point(-f.w/2,-d),f.point(f.w/2,-d),f.point(f.w/2,-d-garden),f.point(-f.w/2,-d-garden)],lawn)
@@ -705,7 +632,7 @@ function cherwellCroft(g){
     f.box(k*1.37,1.49,.937,.297,3.41,1.95,trim)
     stack(f,k*4.71,9.91,-6.88,4,stock)
     const end=face(f,k*f.w/2,-7.09,k*pi/2)
-    bow(end,0,3.86,7.54,2.88,stock,slate,false,0)
+    croftBow(end)
     for(const x of [-4.51,4.51])for(const y of [1.96,5.42])sash(end,x,y,1.24,1.91)
   }
   door(f,0,1.38,2.72)

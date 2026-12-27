@@ -1,3 +1,5 @@
+import {strange} from './summertownParade.js'
+import {summertownHomes} from './summertownStratfield.js'
 import * as T from 'three'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
@@ -5,7 +7,7 @@ import {site} from '../../core/site.js'
 import {parcel,path,lawn,bed,oval,gravel} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {lamp} from '../central/pavement.js'
-import {run,face,shell,pitch,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../../architecture/range.js'
+import {run,face,shell,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../../architecture/range.js'
 import {stEdwardsSchool,schoolWalks} from './stEdwardsSchool.js'
 
 // Summertown, c.1914. The COS:995.238 1:500 index ends south of this
@@ -180,7 +182,7 @@ function brickworks(g){
   stackBase.cyl(0,13.72,0,.91,1.52,19.64,'#8e4c37',8)
   for(const h of [22.51,23.33])stackBase.cyl(0,h,0,1.14,1.19,.32,'#693c30',8)
   stackBase.cyl(0,23.56,0,.77,.78,.08,iron,8)
-  houses(g,'cottage',[[-581,-1964,-585,-1972,7.3,1,0,0,stock]])
+  houses(g,'brickworks','cottage',[[-581,-1964,-585,-1972,7.3,1,0,0,stock]])
   for(const [a,b,n] of [[-505,-2091,4],[-632,-2112,3],[-676,-2068,4],[-536,-2007,3],[-704,-2082,3],[-568,-2158,5]]){
     const f=site(0,0,a,b,-.45)
     for(let i=0;i<n;i++){
@@ -197,146 +199,50 @@ function brickworks(g){
 // (March 2019), pp.77–78, 89–91. TSH DAS p.5 shows both the Stratfield
 // yellow brick and tile-hung Woodstock Road types. Divisions of lights,
 // rear additions and front gardens are estimates.
-function bay(f,x,w,h,c,two){
-  const b=face(f,x,1.21),top=two?h:3.15
-  b.box(0,top/2-.45,-.61,w,top+.9,1.24,c)
-  b.block(0,-.61,w,1.22,false)
-  for(const y of two?[1.83,4.93]:[1.83]){
-    opening(b,0,y,w-.46,y===1.83?1.88:1.59,3)
-    for(const k of sides)opening(face(b,k*w/2,-.57,k*pi/2),0,y,.63,1.53,1)
-  }
-  b.box(0,3.02,-.49,w+.3,.19,1.57,trim)
-  if(!two)b.box(0,3.36,-.57,w+.41,.15,1.81,slate,0,0,.39)
-}
-function gable(f,x,w,h,r,c,roof,timber){
-  pitch(face(f,x,1.57,pi/2),2.56,h,0,5.14,w,r,roof,timber?paper:c)
-  for(const k of sides)f.beam(x+k*w/2,h,1.68,x,h+r,1.68,.15,timber?oak:trim)
-  if(timber)for(let j=-2;j<=2;j++){
-    const height=r*(1-Math.abs(j)/3)
-    f.box(x+j*w/6,h+height/2,1.62,.12,height,.14,oak)
-  }
-  if(r>2.13)opening(face(f,x,1.7),0,h+.76,1.15,1.05,2)
-}
-function garden(g,f,x,w,entry,length,c,key){
-  const a=x-w/2,b=x+w/2
-  path([f.point(entry,0),f.point(entry,length)],1.19)
-  for(const [l,r] of [[a,entry-.85],[entry+.85,b]]){
-    if(r<=l)continue
-    const mid=(l+r)/2
-    f.box(mid,.04,length,r-l,1.37,.29,c)
-    f.box(mid,.79,length,r-l+.04,.14,.34,trim)
-    f.obstacle(mid,length,r-l,.29)
-    if(r-l>1.31)f.ball(mid,.83,length-.53,(r-l)*.46,.51+.1*(key%4),.64,'#556339')
-  }
-  for(const k of sides){
-    f.box(entry+.84*k,.26,length,.36,1.99,.36,c)
-    f.box(entry+.84*k,1.32,length,.46,.13,.46,trim)
-  }
-  if(length>6&&key%3!==0)plant(g,f.point(x+(entry<x?1:-1)*w*.38,length-2),6.8+key%6)
-  if(length>3.6){
-    const side=entry<x?1:-1
-    bed(f,x+side*w*.36,length*.57,.96,length-2.53,{colour:'#73543e',height:0})
-    for(let j=1.94;j<length-1.12;j+=1.23){
-      f.ball(x+side*w*.36,.26,j,.49,.45,.63,'#637640')
-      f.ball(x+side*w*.36,.65,j,.24,.14,.27,['#d4bc75','#993d38','#ddc9ac','#a27788'][key%4])
+// The OS strips reach beyond the sculleries to the back hedge.
+// Keep the existing canopy and planting plan independent of the houses.
+function houses(g,street,kind,rows){
+  const ranges=rows.map(([a,b,A,B,d,n,set,yard,colour,feature])=>{
+    const h=kind==='villa'?7.36:kind==='cottage'?5.67:kind==='osberton'?6.31:6.57
+    const wall=colour??(kind==='villa'?red:stock)
+    return [a,b,A,B,d,n,h,wall,set,yard>6?Math.min(d*.48,5.17):0,feature]
+  })
+  summertownHomes(ranges,street,kind,(j,i,f,x,w,bow,lane)=>{
+    const [a,b,,,d,,length,gardenDepth]=rows[j],key=Math.abs(Math.round(a*5+b))+i
+    const side=bow<x?-1:1
+    if(i===0){
+      if(length>2)bed(f,0,length/2,f.w,length,lawn)
+      if(gardenDepth>6)bed(f,0,-d-gardenDepth/2,f.w,gardenDepth,lawn)
     }
-  }
-}
-// Front corners, main depth, houses, front garden and back garden.
-// Split each row at changes of grade, bearing, material and ridge.
-function houses(g,kind,rows){
-  const villa=kind==='villa',small=kind==='cottage',osbertonRow=kind==='osberton'
-  for(const [a,b,A,B,d,n,set,gardenDepth,colour,feature] of rows){
-    const f=run(a,b,A,B),w=f.w/n,key=Math.abs(Math.round(a*5+b))
-    const h=(villa?7.21:small?5.62:6.48)+.13*(key%4)
-    const r=(villa?3.86:small?2.19:3.09)+.14*(key%3)
-    const c=colour??(villa?[red,brick,'#a86b46'][key%3]:key%4?stock:red)
-    const roof=villa||c===red&&!small?tile:slate
-    const rear=shell(f,d,h,r,c,roof)
-    if(set>2)bed(f,0,set/2,f.w,set,lawn)
-    if(gardenDepth>6)bed(f,0,-d-gardenDepth/2,f.w,gardenDepth,lawn)
-    if(osbertonRow)f.box(0,3.49,.67,f.w+.06,.15,2.09,roof,0,0,.48)
-    for(let i=0;i<n;i++){
-      const k=i%2?-1:1,x=w*(i+.5-n/2)
-      const entry=x+k*w*(w>8?.155:.268),bow=x-k*w*(w>8?.242:.156)
-      const wide=w>8.6,lights=wide?2:1
-      const colour=[green,oak,'#573932','#39484e'][(key+i)%4]
-      door(f,entry,1.03,villa?2.67:2.35,colour)
-      sash(f,entry,small?4.21:4.87,wide?1.33:.87,small?1.29:1.43,lights)
-      if(small){
-        sash(f,bow,1.71,1.34,1.59,2)
-        sash(f,bow,4.24,1.2,1.39,2)
-        if(feature==='porch'){
-          // Minn pl. XVII A, slated pair at the Parade corner.
-          pitch(face(f,entry,1.02,pi/2),.46,2.55,0,1.09,1.92,.63,tile,paper)
-          for(const j of sides)f.box(entry+j*.79,1.09,.82,.12,2.87,.13,oak)
-        }
-        if(feature==='flowers')for(const j of sides){
-          // Crappell Row's flower beds, Badcock in Minn, p.159.
-          f.ball(bow+j*.51,.19,.59,.52,.41,.43,'#62713f')
-          f.ball(bow+j*.51,.55,.61,.27,.15,.24,i%2?'#ceba77':'#b66461')
-        }
-      }else{
-        const two=villa||!osbertonRow&&key%3!==0
-        const span=Math.min(4.52,w*(wide?.41:.54))
-        bay(f,bow,span-.41,h,c,two)
-        if(!two)opening(f,bow,4.94,span-.68,1.59,2)
-        if(!osbertonRow)gable(f,bow,span,h,r*.88,c,roof,villa&&key%3===0)
-        if(osbertonRow){
-          // Contrasting brick sill bands and covered entries under
-          // the shared tile pent. Slate pediments over attic lights.
-          for(const y of [.54,4.12,5.82])f.box(x,y,.055,w,.16,.17,c===stock?red:stock)
-          f.box(entry+k*.74,1.42,1.13,.117,3.78,.13,trim)
-          const dorm=face(f,x,-1.51)
-          dorm.box(0,h+1.22,-.71,1.57,1.14,1.52,c)
-          opening(dorm,0,h+1.27,1.08,.92,2)
-          pitch(face(dorm,0,.09,pi/2),1.39,h+1.82,0,2.94,1.66,.86,slate,c)
-        }
-        if(villa){
-          f.box(entry,2.97,.81,2.46,.18,2.19,tile,0,0,.33)
-          for(const j of sides)f.box(entry+j*.96,1.23,1.46,.13,2.81,.13,oak)
-          for(const y of [.63,3.19,5.93])f.box(x,y,.06,w,.13,.24,key%2?ash:brick)
-        }
-        if(wide)for(const y of [1.89,4.96])sash(f,x+k*w*.367,y,1.17,1.69,2)
+    if(length>6&&key%3!==0)plant(g,f.point(x+side*w*.38,length-2),6.8+key%6)
+    if(length>3.6){
+      bed(f,x+side*w*.36,length*.57,.96,length-2.53,{colour:'#73543e',height:0})
+      for(let t=1.94;t<length-1.12;t+=1.23){
+        f.ball(x+side*w*.36,.26,t,.49,.45,.63,'#637640')
+        f.ball(x+side*w*.36,.65,t,.24,.14,.27,['#d4bc75','#993d38','#ddc9ac','#a27788'][key%4])
       }
-      const returnWidth=Math.min(w*.43,4.51),returnDepth=Math.min(d*.48,5.17)
-      for(const y of [1.83,4.44])sash(rear,-bow,y,1.1,1.56,2)
-      if(gardenDepth>6){
-        const wing=face(rear,-x-k*(w-returnWidth)*.39,returnDepth)
-        wing.w=returnWidth
-        shell(wing,returnDepth,small?2.87:5.57,1.68,c,roof)
-        door(wing,0,.91,2.16)
-        if(!small)sash(wing,0,4.25,1,1.29,2)
-        const end=-d-gardenDepth
-        hedge(f.point(x-w/2,-d),f.point(x-w/2,end),1.19)
-        hedge(f.point(x-w/2,end),f.point(x+w/2,end),1.32)
-        if((key+i)%3!==1)plant(g,f.point(bow,end+1.73),5.2+(key+i)%6)
-        if(gardenDepth>10){
-          const lane=x+k*(w-returnWidth)*.39
-          path([f.point(lane,-d-returnDepth),f.point(lane,end+1.4)],.88)
-          if((key+i)%4!==1){
-            const dBed=gardenDepth-returnDepth-3.4
-            bed(f,x-k*w*.2,end+2.49+dBed/2,w*.39,dBed,{colour:'#71543f',height:.06},5)
-            for(let j=2.95;j<dBed+2.3;j+=1.37)f.ball(x-k*w*.22,.14,end+j,.58,.27,.48,'#788442')
-          }
-        }
+    }
+    if(gardenDepth<=6)return
+    const end=-d-gardenDepth,returnDepth=ranges[j][9]
+    hedge(f.point(x-w/2,-d),f.point(x-w/2,end),1.19)
+    hedge(f.point(x-w/2,end),f.point(x+w/2,end),1.32)
+    if(key%3!==1)plant(g,f.point(x-side*w*.22,end+1.73),5.2+key%6)
+    if(gardenDepth>10){
+      path([f.point(lane,-d-returnDepth),f.point(lane,end+1.4)],.88)
+      if(key%4!==1){
+        const dBed=gardenDepth-returnDepth-3.4
+        bed(f,x-side*w*.2,end+2.49+dBed/2,w*.39,dBed,{colour:'#71543f',height:.06},5)
+        for(let t=2.95;t<dBed+2.3;t+=1.37)f.ball(x-side*w*.22,.14,end+t,.58,.27,.48,'#788442')
       }
-      if(set>.5)garden(g,f,x,w,entry,set,c,key+i)
-      if(i%2===0||villa)stack(f,x-k*w*.324,h+r-.41,-d/2,small?2:4,c)
     }
-    if(villa)for(const k of sides){
-      const end=face(f,k*f.w/2,-d/2,k*pi/2)
-      sash(end,0,h+.71,1.21,1.54,2)
-      for(const y of [1.98,5.24])sash(end,k*1.84,y,1.27,1.65,2)
-    }
-  }
+  })
 }
 
 // Woodstock Road, Earth L20 (-340,-1830) plan and from the east.
 // EA DSM–DTM ridges about 11–12 m. Keep the pavilion track and the
 // gap opposite the Thorncliffe Road turn towards the school fields.
 function approaches(g){
-  houses(g,'villa',[
+  houses(g,'woodstock-south','villa',[
     [-326,-1784,-329.8,-1805,11,2,8,14],[-331.7,-1808,-334,-1820,14,1,8.7,16],
     [-335,-1824,-339,-1845,14,2,8,14],[-340,-1849,-342,-1862,15,1,9,12],
     [-342.3,-1880,-343,-1889,9.4,1,6,13],[-343,-1891,-344.1,-1906,13.5,1,5,17],
@@ -354,20 +260,24 @@ function approaches(g){
     [-401,-2258,-396,-2247,15.1,1,7,12],[-394,-2243,-390,-2233,14,1,6.7,11],
     [-431,-2315,-420,-2320,9.1,1,6.4,8]
   ])
-  houses(g,'terrace',[
+  houses(g,'stratfield-west','terrace',[
     // Stratfield Road, west. The gaps north and south of the middle
     // pairs are visible in the 25-inch survey.
     [-284,-2392,-287,-2404,11.3,2,4.8,19],[-288,-2411,-291,-2423,11.7,2,4.6,23],
     [-291,-2425,-296,-2440,10.9,2,4.1,19],[-297,-2442,-303,-2456,11.3,2,4.8,19],
     [-309,-2477,-314,-2490,10,2,3,18],[-317,-2496,-322,-2509,10,2,3.1,21],
     [-324,-2511,-328,-2523,10.6,2,3.6,20],[-330,-2526,-336,-2541,11,2,4.4,21],
-    // Oakthorpe Road and Thorncliffe Road, west of the cross lane.
+  ])
+  // Oakthorpe Road and Thorncliffe Road, west of the cross lane.
+  houses(g,'oakthorpe-west','terrace',[
     [-392,-2330,-379,-2335,10.6,2,5,24],[-375,-2336,-361,-2340,10.5,2,5.8,22],
     [-357,-2341,-332,-2348,10.6,4,5.7,20],[-330,-2349,-305,-2356,10.9,4,5.3,22],
     [-302,-2357,-290,-2360,10.6,2,4.5,19],
     [-353,-2316,-367,-2312,11,2,6,23],[-338,-2321,-352,-2317,10.9,2,5.9,24],
     [-322,-2325,-336,-2321,10,2,6,22],[-303,-2331,-318,-2327,10.2,2,6,24],
     [-267,-2342,-280,-2338,10.8,2,5,23],
+  ])
+  houses(g,'thorncliffe-west','terrace',[
     [-351,-2242,-338,-2245,11.2,2,3.6,21],[-336,-2246,-322,-2250,10.4,2,3.9,22],
     [-318,-2251,-304,-2255,10.3,2,3.7,22],[-302,-2256,-288,-2260,10.3,2,4.2,21],
     [-264,-2267,-249,-2271,11.6,2,4.4,19],
@@ -375,46 +285,6 @@ function approaches(g){
     [-293,-2237,-306,-2233,10.8,2,4.2,20],[-278,-2241,-291,-2237,10.9,2,4.4,20],
     [-248,-2250,-274,-2242,10.9,4,3.7,21]
   ])
-}
-
-// C. W. Strange, no.39. Oxford History, Old Oxford, Summertown, c.1905
-// looking west: shallow paired gables and horizontal bands on the
-// projecting upper floors. Earth (-370,-2600), 320° and 295°, confirms
-// the corner return and slate ridges. Continued tenancy in 1914,
-// colours and displayed goods uncertain.
-function grocery(){
-  const f=run(-381.7,-2592,-372.1,-2597.4)
-  const rear=shell(f,10,8.63,3.33,stock,slate)
-  const end=face(f,f.w/2,-5,pi/2)
-  for(const [side,w] of [[f,f.w],[end,10]]){
-    for(const y of [.51,3.1,4.16,5.52,6.84,8.05])side.box(0,y,.06,w,.17,.2,red)
-    for(const k of sides){
-      const x=k*w*.245
-      for(const y of [4.73,7.23])sash(side,x,y,1.45,1.64,2)
-      const glass=face(side,x,.22)
-      glass.box(0,1.52,-.075,w*.47,2.9,.22,green)
-      opening(glass,0,1.61,w*.395,2.04,3,0,paper)
-      for(const j of [-1,0,1]){
-        glass.box(j*1.21,.78,.26,1.14,.36,.55,oak)
-        for(let n=-2;n<=2;n++)glass.ball(j*1.21+n*.194,.99,.32,.106,.113,.12,
-          ['#a39743','#ba783c','#957645'][j+1])
-      }
-      glass.box(0,2.91,.43,w*.46,.095,.96,paper,0,0,.26)
-    }
-    side.box(0,3.36,.34,w+.3,.65,.47,green)
-    side.sign('C. W. STRANGE',0,3.36,.59,w-.34,.52,green,gilt)
-    side.box(0,3.74,.35,w+.45,.13,.65,oak)
-    side.obstacle(0,.23,w,.76)
-  }
-  for(const k of sides){
-    const x=k*f.w*.247
-    pitch(face(f,x,.23,pi/2),2.26,8.62,0,4.66,4.21,2.11,slate,stock)
-    for(const j of sides)f.beam(x+j*2.13,8.65,.37,x,10.77,.37,.144,paper)
-    for(const h of [1.64,4.72,7.2])sash(rear,x,h,1.18,1.55,2)
-  }
-  door(face(f,0,.5),0,1.18,2.67,oak)
-  stack(f,-3.67,11.62,-5,4,brick)
-  stack(f,3.64,11.62,-5,4,brick)
 }
 
 // Red Lion at 268 Woodstock Road on the inset and in the 1911 St Giles
@@ -445,7 +315,7 @@ function redLion(){
   for(const k of sides)f.sign('RED LION',-6.52+k*.087,3.87,1.36,1.19,.58,garnet,gilt,k*pi/2)
 }
 function village(g){
-  grocery()
+  strange()
   redLion()
   // Return at the Stratfield turn opposite Strange. The 1905 print
   // shows short brick garden walls and railings on the south side.
@@ -467,7 +337,7 @@ function village(g){
   corner.cyl(0,6.59,.16,.52,.52,.17,trim,16,0,pi/2)
   corner.cyl(0,6.59,.26,.37,.37,.11,iron,16,0,pi/2)
   plant(g,corner.survey(-4.31,1.32),6.29)
-  houses(g,'cottage',[
+  houses(g,'george-west','cottage',[
     // Western South Parade, first gardens and the low wall at the drive.
     [-410,-2576,-395,-2583.97,9.31,3,0,16],[-394,-2584,-383,-2590,8,2,0,13],
     [-355.8,-2589,-370.2,-2581.2,10,2,2,8],[-371.8,-2580.1,-387,-2571.8,8.6,3,1.5,9],
@@ -485,7 +355,7 @@ function village(g){
   // Earth plan (-542,-2738) and both ends (-461,-2769), (-632,-2700),
   // cross-checked with the 1911 OS. Summertown Plan p.61: continuous
   // pent roofs shelter the projecting bays on Osberton Road.
-  houses(g,'osberton',[
+  houses(g,'osberton','osberton',[
     [-583,-2738,-558,-2749.6,9,5,2,15,red],[-558,-2749.6,-531.3,-2762,9.7,5,2,17,red],
     [-529,-2763,-503.1,-2775,9.4,5,2,18,brick],[-503.1,-2775,-476,-2787.5,9,5,2,13,brick],
     [-476.5,-2768,-499.4,-2757.5,9.4,4,3,18,stock],[-499.48,-2757.46,-523,-2746.6,9.55,4,3,20,stock]
@@ -494,7 +364,7 @@ function village(g){
   // the Rouse pair, two tenement alleys, Seal's Buildings and a brick
   // row of six. Pl.XVII A (May 1929) shows 264/266 with a projecting
   // tiled porch. Omit the garage conversion visible in that view.
-  houses(g,'cottage',[
+  houses(g,'crappell','cottage',[
     [-546.6,-2521,-541.4,-2510.5,8.5,2,0,0,'#d9c4a4','porch'],
     [-596,-2617,-586.4,-2598,9.3,4,0,0,brick],
     [-606.9,-2639,-600.2,-2627.2,8.2,2,0,0],
@@ -503,7 +373,7 @@ function village(g){
     [-608.4,-2663.5,-597.2,-2669.1,6.4,2,0,0],[-623.3,-2672.3,-617.9,-2661.1,9.3,2,0,0,red],
     [-628,-2686,-623.6,-2677,9.2,2,0,0],[-612.4,-2676.9,-592.4,-2687.4,5.44,4,0,0]
   ])
-  houses(g,'villa',[
+  houses(g,'field-house','villa',[
     [-464,-2587.9,-448,-2595.4,13.32,1,14,16,'#ba906b'],
     [-430,-2648,-420,-2652.2,8.62,1,5.9,14],
     [-603,-2733,-587,-2741,15.6,1,6,11,stock],
@@ -735,14 +605,14 @@ function northernGrounds(g){
   path([[-514,-2824],[-520,-2833],[-526,-2836]],2.42)
   oval(-582,-2899,21,7,-.51,lawn)
   oval(-577,-2864,19,21,.41,lawn)
-  houses(g,'cottage',[
+  houses(g,'woodstock-lodges','cottage',[
     [-767,-3047,-764,-3041,5.52,1,0,0],[-708,-2940,-704,-2933,6.11,1,0,0],
     [-700,-2927,-696,-2920,8.66,1,3.9,0],[-675,-2975,-666,-2981,7.15,1,0,0],
     [-683,-2984,-674,-2990,6,1,0,0],[-666,-3184,-655,-3189,6,2,0,0]
   ])
   // The detached western plots are additions on the 1911 revision.
   // Intervals and returns on that lower scale sheet are less certain.
-  houses(g,'villa',[
+  houses(g,'woodstock-north','villa',[
     [-644,-2650,-650,-2662,12.21,1,10,17],[-661,-2681,-667,-2694,10.41,1,11,17],
     [-673,-2714,-679,-2730,12.18,1,11,18],[-680,-2742,-687,-2762,12.12,2,10,17],
     [-690,-2771,-695,-2785,12.67,1,10,16],[-698,-2793,-704,-2815,13.51,2,11,18],
