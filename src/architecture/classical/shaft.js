@@ -52,75 +52,113 @@ export function shaft(f,{bottom,top,radius:r,ratio=.82,entasis=.028,flutes=0,
   if(sections.at(-1)?.to!==1)throw Error('Shaft sections must reach the neck')
   const arc=Math.PI*(1-engaged)
   const n=Math.min(mobile?24:40,Math.max(8,arcSteps(r,tau,mobile?.005:.002)))
-  // Every section shares the same plan knots, including the square
-  // arrises and the ends of the lands, so no chord crosses an adjacent
-  // ring where a plain drum changes to a fluted one.
-  const shared=[]
-  if(sections.length>1){
-    shared.push(...samples(Math.ceil(n/8)*8,t=>(2*t-1)*arc))
-    for(const section of sections){
-      const count=section.flutes??flutes
-      if(!Number.isInteger(count))throw Error('Invalid flute count')
-      for(let i=-Math.ceil(count/2);i<Math.ceil(count/2);i++)
-        shared.push(...samples(mobile?4:6,u=>tau*(i+(1-fillet)*u)/count))
-    }
-    for(let i=-3;i<=3;i+=2)shared.push(i*tau/8)
-  }
+  const unique=values=>values.sort((a,b)=>a-b).filter((t,i,a)=>!i||t-a[i-1]>1e-7)
+  const plans=[]
   let start=0,square=Number((sections[0].shape??(pilaster?'square':'round'))==='square')
   for(const section of sections){
-    const {to,shape=pilaster?'square':'round',flutes:count=flutes,cable:fill=cable,reeded:raised=reeded}=section
-    if(!(to>start&&fill>=0&&fill<1&&Number.isInteger(count)&&(count===0||count>=3)&&
-      fillet>=0&&fillet<1&&['square','round'].includes(shape)))throw Error('Invalid shaft section')
+    const {to,shape=pilaster?'square':'round',flutes:count=flutes,cable:fill=cable,reeded:raised=reeded,
+      stops=[.34,.68,1]}=section
     const end=Number(shape==='square'),round=!(square||end)
-    const span=to-start,stop=Math.min(.15,Math.PI*r*(1-fillet)/(count*h*span))
-    const pitch=tau/count
-    const levels=[...knots,start,to]
+    // Steps span one hollow, or the visible arc when the stone is plain.
+    const plain=round?n:square&&end?8:Math.ceil(n/8)*8
+    const steps=section.steps??(count?(mobile?4:6):plain)
+    if(!(to>start&&to<=1&&fill>=0&&fill<1&&Number.isInteger(count)&&(count===0||count>=3)&&
+      Number.isInteger(steps)&&steps>=(count?2:3)&&fillet>=0&&fillet<1&&['square','round'].includes(shape)))
+      throw Error('Invalid shaft section')
+    if(!Array.isArray(stops)||stops.at(-1)!==1||stops.some((v,i)=>!(v>(stops[i-1]??0)))||
+      section.levels!==undefined&&(!Array.isArray(section.levels)||
+        section.levels.some((t,i)=>!(t>(section.levels[i-1]??start)&&t<to))))throw Error('Invalid shaft levels')
+    // Explicit levels replace interpolation samples, never survey points.
+    const span=to-start,levels=[...(section.levels??knots)]
+    if(data&&section.levels)for(const [u] of data)levels.push(u)
+    let stop
     if(count){
-      for(const v of [.34,.68,1]){
+      // A measured tool cut can stay constant along a taper. Both
+      // dimensions are in metres, with stops sampled up to full depth.
+      const height=span*h
+      stop=(section.stopLength??Math.min(.15*height,Math.PI*r*(1-fillet)/count))/height
+      if(!(stop>0&&stop<=.5))throw Error('Invalid shaft flute stop')
+      for(const v of stops){
         levels.push(start+span*stop*v,to-span*stop*v)
         if(fill)levels.push(start+span*(fill+stop*v))
       }
       if(fill)levels.push(start+span*fill)
     }
     for(const t of joints)levels.push(t-joint/h,t,t+joint/h)
-    const rows=levels.filter(t=>t>=start&&t<=to).sort((a,b)=>a-b).filter((t,i,a)=>!i||t-a[i-1]>1e-7)
-      .map(t=>({t,y:bottom+t*h,d:r*radius(t)-(joints.includes(t)?joint:0),v:(t-start)/span}))
+    const inside=unique(levels.filter(t=>t>start+1e-7&&t<to-1e-7))
+    const rows=[start,...inside,to].map(t=>{
+      const v=(t-start)/span
+      const d=r*radius(t)-(joints.includes(t)?joint:0),cut=section.cutDepth??d*fluteDepth
+      if(count&&!(cut>=0&&cut<d))throw Error('Invalid shaft flute depth')
+      return {t,y:bottom+t*h,d,v,cut,squareness:square+(end-square)*v}
+    })
+    const strips=[]
     function strip(a,b,steps,hollow){
       const lo=Math.max(-arc,a),hi=Math.min(arc,b)
-      if(!(hi>lo))return
-      const angles=shared.length?[lo,hi]:samples(steps,u=>lo+(hi-lo)*u)
-      for(const q of shared)if(q>lo+1e-7&&q<hi-1e-7&&!angles.some(t=>Math.abs(q-t)<1e-7))angles.push(q)
-      if(!round)for(let i=-3;i<=3;i+=2){
-        const theta=i*tau/8
-        if(theta>lo+1e-6&&theta<hi-1e-6&&!angles.some(q=>Math.abs(theta-q)<1e-6))angles.push(theta)
+      if(hi-lo<1e-12)return
+      const angles=samples(steps,u=>u===1?hi:lo+(hi-lo)*u)
+      if(round)strips.push({a,b,hollow,angles})
+      else{
+        for(let i=-3;i<=3;i+=2){
+          const theta=i*tau/8
+          if(theta>lo+1e-7&&theta<hi-1e-7)angles.push(theta)
+        }
+        const facets=unique(angles)
+        for(let i=1;i<facets.length;i++)strips.push({a,b,hollow,angles:[facets[i-1],facets[i]]})
       }
-      angles.sort((x,y)=>x-y)
-      const grid=rows.map(({y,d,v})=>angles.map(angle=>{
-        const s=Math.sin(angle),c=Math.cos(angle)
-        const plan=1+(square+(end-square)*v)*(1/Math.max(Math.abs(s),Math.abs(c))-1)
-        const relief=hollow?fluteDepth*flute(2*(angle-a)/(b-a)-1,v,stop,fill,raised):0
-        const k=d*(plan+relief)
-        return [k*s,y,k*c]
-      }))
+    }
+    if(count){
+      const pitch=tau/count
+      for(let i=-Math.ceil(count/2);i<Math.ceil(count/2);i++){
+        const a=pitch*i,b=pitch*(i+1),edge=b-pitch*fillet
+        strip(a,edge,steps,true)
+        strip(edge,b,1,false)
+      }
+    }else strip(-arc,arc,steps,false)
+
+    // A stopped flute dies on the plain bed. Preserve its two arrises
+    // there, but let the plain plan set the curve between them. Only
+    // this one ring must agree, even when two flute counts meet.
+    const plan={strips,rows,stop,fill,raised,count,wrap:round&&!count&&!engaged}
+    const previous=plans.at(-1)
+    if(previous){
+      const bed=[...previous.strips,...strips].flatMap(({angles,hollow})=>
+        hollow&&!(previous.count&&count)?[angles[0],angles.at(-1)]:angles)
+      previous.head=plan.foot=unique(bed)
+    }
+    plans.push(plan)
+    square=end
+    start=to
+  }
+  for(const {strips,rows,stop,fill,raised,foot,head,wrap} of plans){
+    for(const {a,b,angles,hollow} of strips){
+      function bed(points){
+        const lo=angles[0],hi=angles.at(-1)
+        return [lo,...points.filter(q=>q>lo+1e-7&&q<hi-1e-7),hi]
+      }
+      const stations=Array(rows.length).fill(angles)
+      if(foot)stations[0]=bed(foot)
+      if(head)stations[rows.length-1]=bed(head)
+      const grid=rows.map(({y,d,v,cut,squareness},i)=>{
+        const points=wrap?stations[i].slice(0,-1):stations[i]
+        return points.map(angle=>{
+          const s=Math.abs(angle)===Math.PI?0:Math.sin(angle),c=Math.cos(angle)
+          const plan=1+squareness*(1/Math.max(Math.abs(s),Math.abs(c))-1)
+          const relief=hollow?cut*flute(2*(angle-a)/(b-a)-1,v,stop,fill,raised):0
+          const k=d*plan+relief
+          return [k*s,y,k*c]
+        })
+      })
       // Split at the joint beds so the bevels catch a separate highlight.
-      const wrap=round&&!count&&!engaged
       let low=0
       for(let j=1;j<rows.length;j++){
         if(j<rows.length-1&&!joints.includes(rows[j].t))continue
         const drum=joints.filter(t=>t<=rows[low].t).length
-        const colour=colours[drum]??c,stone=grid.slice(low,j+1)
-        if(round)draw(colour,wrap?stone.map(row=>row.slice(0,-1)):stone,{wrap})
-        else for(let i=1;i<angles.length;i++)draw(colour,stone.map(row=>[row[i-1],row[i]]))
+        draw(colours[drum]??c,grid.slice(low,j+1),{wrap,stations:foot||head?stations.slice(low,j+1):undefined})
         low=j
       }
     }
-    if(count)for(let i=-Math.ceil(count/2);i<Math.ceil(count/2);i++){
-      const a=pitch*i,b=pitch*(i+1),edge=b-pitch*fillet
-      strip(a,edge,mobile?4:6,true)
-      strip(edge,b,1,false)
-    }
-    else strip(-arc,arc,round?n:8,false)
-    square=end
-    start=to
   }
+  // Applied carving follows the uncut taper, before flutes and joints.
+  return t=>r*radius(t)
 }

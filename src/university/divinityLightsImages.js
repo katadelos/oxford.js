@@ -19,13 +19,15 @@ const light=new Color(pale),stone=new Color(ash),hollow=new Color('#927453')
 const range=48
 const lower=4.29,upper=5.50,central=5.382,neck=.187
 
-// The square stone is let into the backing. At the centre it springs
-// from the point of the blind arch, at the sides from the shaft or
-// the flat cap of the hood below. The octagonal bell flares out under
-// the projecting bed, leaving the entire hem on the upper surface.
+// The outer bells spring from the shaft or the flat cap of the hood
+// below. Only the middle niche needs a stone let into the backing,
+// down to the point of the blind arch. Keep the hem on the flat bed.
 function corbel(f,x,y){
-  const bottom=x===0?5.053:y-neck,bed=y-.047
-  f.box(x,(bottom+bed)/2,.092,.194,bed-bottom,.36,ash)
+  const bed=y-.047
+  if(x===0){
+    const bottom=5.053
+    f.box(x,(bottom+bed)/2,.092,.194,bed-bottom,.36,ash)
+  }
   f.box(x,(y+bed)/2,.157,.426,y-bed,.478,honey)
   revolve(f,stone,[[y-neck,.089],[y-.144,.123],[y-.079,.187],[y-.061,.208],[bed,.199]],
     {x,z:.182,steps:8,range,creases:[3]})
@@ -181,7 +183,7 @@ export function divinityNiches(f,west){
     pier.block(0,(lower-neck+.074)/2,-.069,.188,lower-neck-.074,.25)
     pier.block(0,.34,-.08,.288,.555,.259)
     revolve(f,light,[[.125,.142],[.587,.142],[.672,.115],[.707,.119],[.781,.078],
-      [3.972,.078],[4.069,.116],[lower-neck,.111]],{x,z:.184,range,steps:8,creases:[2,4,5]})
+      [3.972,.078],[4.069,.116],[lower-neck,.111]],{x,z:.184,range,steps:8,caps:true,creases:[2,4,5]})
     canopy(f,x,lower,upper-neck-.317-lower)
     canopy(f,x,upper,.685)
     statue(f,x,lower,west?'evangelist':k<0?'peter':'paul',k)

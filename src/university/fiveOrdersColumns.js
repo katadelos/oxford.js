@@ -2,8 +2,8 @@ import {Color} from 'three'
 import {mobile} from '../core/device.js'
 import {pi,sides} from '../architecture/range.js'
 import {columnRow} from '../architecture/classical/completeOrder.js'
-import {column,columnBase,capital} from '../architecture/classical/orders.js'
-import {mouldings,patch,repeatRelief} from '../architecture/nearby.js'
+import {column,columnBase,shaft,capital} from '../architecture/classical/orders.js'
+import {mouldings,repeatRelief} from '../architecture/nearby.js'
 import {course} from '../architecture/geometry/moulding.js'
 import {loft,samples} from '../architecture/geometry/surfaces.js'
 import {carving} from '../architecture/ornament/relief.js'
@@ -29,18 +29,15 @@ const orders=[
 // RCHME, west detail. The 2013 Conservation Plan p.53 gives two
 // fifths for the Doric diaper. Other bands estimated from fig.21.1.
 // The two finishes follow the same taper and the same entasis.
-function barrel(f,r,bottom,neck,j){
-  const h=neck-bottom,step=2*pi/16,stop=r*.148/h
+function barrel(f,r,bottom,neck,j,ratio){
+  const h=neck-bottom
   const start=j===1?.4:.318
-  const radius=t=>r*(1-.138*t+.028*sin(t*pi))
-  const point=(a,t,d=0)=>[(radius(t)+d)*sin(a),bottom+h*t,(radius(t)+d)*cos(a)]
-  const grid=patch(f)
-  grid(stone,[0,start/2,start].map(t=>samples(32,v=>point(v*2*pi,t),true)),{wrap:true})
-  for(let i=0;i<16;i++){
-    const a=i*step
-    const levels=[[start,0],[start+stop,1],[.66,1],[1-stop,1],[1,0]]
-    grid(stone,levels.map(([t,k])=>samples(mobile?3:4,u=>point(a+step*u*.78,t,-r*.078*k*Math.sqrt(4*u*(1-u))))))
-    grid(stone,levels.map(([t])=>[point(a+.78*step,t),point(a+step,t)]))
+  const radius=shaft(f,{bottom,top:neck,radius:r,ratio,colour:honey,fillet:.22,
+    sections:[{to:start,steps:32,levels:[start/2]},
+      {to:1,flutes:16,steps:mobile?3:4,levels:[.66],cutDepth:r*.078,stopLength:r*.148,stops:[1]}]})
+  function point(a,t,d){
+    const k=radius(t)+d
+    return [k*sin(a),bottom+h*t,k*cos(a)]
   }
   const draw=mouldings(f,90),count=j===1?10:9,rows=j===1?6:5
   const cell=start/rows
@@ -69,8 +66,8 @@ function shafts(f,places,order,base,bearing,r,j){
   const neck=bearing-head
   repeatRelief(f,places,g=>{
     columnBase(g,{y:base,radius:r,order,colour:pale})
-    barrel(g,r,base+r,neck,j)
-    capital(g,{y:neck,radius:r,order,height:head,colour:pale,neckRatio:.862,volutes:'diagonal'})
+    barrel(g,r,base+r,neck,j,options.ratio)
+    capital(g,{y:neck,radius:r,order,height:head,colour:pale,neckRatio:options.ratio,volutes:'diagonal'})
   },g=>column(g,{...options,y:base,height,distant:true}))
 }
 
