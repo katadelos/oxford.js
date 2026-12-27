@@ -83,14 +83,6 @@ function manor(f){
   }
 }
 
-export const garsingtonViews=[
-  ['Denton',8360,3967,315,6],
-  ['Garsington',7079,4166,153,4],
-  ['Garsington church',7072,4509,331,10],
-  ['Garsington Manor',7220,4509,182,7],
-  ['Garsington from Oxford',6891,3936,148,4]
-]
-
 // OS 25-inch SP 5801/5802, before the Morrells. Orchard rows
 // represent the mapped planting symbols, not individual trees.
 function southend(s){

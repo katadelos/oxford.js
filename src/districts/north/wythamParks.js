@@ -1,8 +1,9 @@
-import {broadleaf,tree,willow} from '../../landscape/trees.js'
+import {millEdges} from '../../survey/wythamRides.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {estateTrees} from './wythamRide.js'
 import {parcel,path,clay,pasture} from '../../landscape/cover.js'
 import {run,face,pi,oak,iron,door,opening,stack} from '../../architecture/range.js'
 import {house,range,barn,rubble,thatch,brick,stoneSlate,boundary} from './wolvercotHouses.js'
-import {hedge} from './duckWest.js'
 
 // Wytham c.1910. Berkshire OS 25-inch, SP 47 08–09, compared with
 // maps 2–4 of the Vale's Wytham Conservation Area Appraisal (2008).
@@ -10,7 +11,7 @@ import {hedge} from './duckWest.js'
 // on map 3 (1912–24). Species, heights and path surfaces inferred.
 export function wythamParks(g){
   millGrounds(g)
-  hillView()
+  hillView(g)
   parkEdge(g)
 }
 
@@ -21,19 +22,18 @@ function millGrounds(g){
     [-3344,-2920],[-3374,-2909]],clay)
   path([[-3370,-2931],[-3361,-2932],[-3344,-2921],[-3333,-2925]],2.35)
   parcel([[-3365,-2900],[-3341,-2887],[-3323,-2908],[-3333,-2922]],pasture)
-  hedge([[-3359,-2902],[-3345,-2892],[-3334,-2886],[-3318,-2899]],1.1)
-  hedge([[-3390,-2920],[-3406,-2959],[-3384,-2972],[-3370,-2966]],1.2)
-  for(const [a,b,h] of [[-3353,-2929,7],[-3343,-2923,9],[-3330,-2914,8]])
-    broadleaf(g,a,b,h,true)
+  laidHedge(g,millEdges[0],1.1,{management:'laid',brush:-1})
+  laidHedge(g,millEdges[1],1.2,{management:'laid',brush:-1})
+  estateTrees(g,[[-3353,-2929,7,'maple'],[-3343,-2923,9,'elm'],[-3330,-2914,8,'ash']])
 
   // Seacourt Stream, banks beside the overflow and the flood meadow.
   // The channel here is simplified. Keep the F.P. and plot 39 open.
-  for(const [a,b,h] of [
+  estateTrees(g,[
     [-3447,-3198,9],[-3440,-3163,7],[-3428,-3148,11],[-3388,-3096,9],
     [-3375,-3070,8],[-3356,-3032,7],[-3321,-2899,7],[-3290,-2813,9],
     [-3278,-2788,7],[-3256,-2752,8],[-3273,-2734,10],[-3284,-2704,6],
     [-3300,-2668,10],[-3307,-2648,8],[-3298,-2620,6]
-  ])willow(g,a,b,h)
+  ].map(([a,b,h])=>[a,b,h,h<8?'pollard':'willow']))
 }
 
 function pump(a,b){
@@ -52,7 +52,7 @@ function pump(a,b){
 // a thatched right extension and unlike end stacks. The listing
 // describes later casements and porch. Earlier joinery, west-facing
 // entrance and attic lights are interpreted from the plan.
-function hillView(){
+function hillView(g){
   const f=range(-3323.8,-2614.4,-3328.1,-2600.5,6.24,2.89,3.54,rubble,thatch)
   door(f,-.37,1,1.97,'#515941')
   for(const x of [-4.37,3.62]){
@@ -67,7 +67,7 @@ function hillView(){
   const wing=range(-3328.1,-2600.5,-3329.9,-2594.6,5.77,2.53,3.12,rubble,thatch)
   opening(wing,.6,1.28,1.25,1,2,1)
   opening(face(wing,wing.w/2,-2.88,pi/2),0,3.54,.85,.86,2,1)
-  hedge([[-3337,-2599],[-3346,-2602],[-3337,-2629],[-3315,-2626]],1.08)
+  laidHedge(g,millEdges[2],1.08,{management:'trimmed',width:.84})
   path([[-3331,-2581],[-3335,-2590],[-3331,-2603],f.point(-.37,.45)],1.05)
   pump(-3332,-2606)
 
@@ -92,7 +92,7 @@ function parkEdge(g){
   parcel([[-3177,-1839],[-3168,-1844],[-3133,-1828],[-3110,-1826],
     [-3100,-1834],[-3044,-1721],[-3026,-1698],[-3062,-1720],
     [-3099,-1788],[-3132,-1810],[-3176,-1826]],underwood)
-  for(const [a,b,h,pine] of [
+  const belt=[
     [-3224,-1960,13],[-3211,-1950,15],[-3207,-1963,13,1],[-3197,-1955,9],
     [-3190,-1947,15,1],[-3183,-1938,11],[-3170,-1932,14,1],[-3161,-1926,12],
     [-3173,-1918,11],[-3162,-1909,13],[-3153,-1915,16,1],[-3141,-1901,13],
@@ -101,10 +101,10 @@ function parkEdge(g){
     [-3125,-1812,12],[-3118,-1818,16,1],[-3108,-1824,10],[-3104,-1808,12],
     [-3096,-1797,15,1],[-3095,-1784,10],[-3081,-1763,13],[-3072,-1753,14,1],
     [-3067,-1741,11],[-3055,-1723,12],[-3035,-1707,9]
-  ])tree(g,a,b,h,0,!!pine)
+  ].map(([a,b,h,pine])=>[a,b,h,pine?'pine':h>12?'beech':'ash'])
 
   // Individual open-grown crowns either side of the diagonal ride.
-  for(const [a,b,h] of [
+  const park=[
     [-3375,-1953,12],[-3360,-1952,15],[-3344,-1946,13],[-3364,-1932,14],
     [-3309,-1932,16],[-3314,-1910,14],[-3286,-1897,12],[-3272,-1882,15],
     [-3314,-1878,13],[-3334,-1861,14],[-3277,-1857,17],[-3246,-1839,14],
@@ -115,7 +115,8 @@ function parkEdge(g){
     [-3278,-1779,14],[-3269,-1759,11],[-3258,-1746,13],[-3243,-1764,17],
     [-3240,-1713,15],[-3215,-1697,14],[-3206,-1714,16],[-3160,-1695,15],
     [-3171,-1680,12],[-3078,-1664,16]
-  ])broadleaf(g,a,b,h,true)
+  ].map(([a,b,h])=>[a,b,h,h>13?'oak':h<12?'ash':'elm'])
+  estateTrees(g,[...belt,...park])
 
   // Return along the park boundary from the end of the fenced lane.
   // Leave a gap into the field at the turn. The shed's use is unknown.
@@ -123,6 +124,6 @@ function parkEdge(g){
   boundary([[-2970,-1647],[-2984,-1629],[-2994,-1617]],1.12)
   boundary([[-2999,-1610],[-3020,-1584]],1.12)
   barn(-2991,-1619,-3001,-1607,5.18,2.69,stoneSlate)
-  for(const [a,b,h] of [[-3013,-1682,11],[-2995,-1664,9],[-2983,-1651,12],
-    [-2988,-1631,8],[-3005,-1612,11],[-3026,-1590,13]])broadleaf(g,a,b,h)
+  estateTrees(g,[[-3013,-1682,11],[-2995,-1664,9],[-2983,-1651,12],
+    [-2988,-1631,8],[-3005,-1612,11],[-3026,-1590,13]].map(([a,b,h])=>[a,b,h,h>10?'oak':'ash']))
 }

@@ -2,14 +2,21 @@
 // arcs analytic through trimming and region construction. Only sample when
 // passing the finished sketch to a sweep, reveal or triangulation.
 const tau=2*Math.PI,eps=1e-8
-const sub=([x,y],[u,v])=>[x-u,y-v]
-const dot=([x,y],[u,v])=>x*u+y*v
-const cross=([x,y],[u,v])=>x*v-y*u
-const length=([x,y])=>Math.hypot(x,y)
-const left=([x,y])=>[-y,x]
-const move=([x,y],[u,v],s)=>[x+s*u,y+s*v]
-const same=(a,b)=>length(sub(a,b))<=eps
-const angle=([x,y])=>Math.atan2(y,x)
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]]
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]
+const cross=(a,b)=>a[0]*b[1]-a[1]*b[0]
+const length=a=>Math.hypot(a[0],a[1])
+const left=a=>[-a[1],a[0]]
+const move=(a,b,s)=>[a[0]+s*b[0],a[1]+s*b[1]]
+// Most edge pairs are unrelated. Keep the circular tolerance at joins
+// without allocating a vector or measuring a length for distant pairs.
+function same(a,b){
+  const x=a[0]-b[0]
+  if(Math.abs(x)>eps)return false
+  const y=a[1]-b[1]
+  return Math.abs(y)<=eps&&Math.hypot(x,y)<=eps
+}
+const angle=a=>Math.atan2(a[1],a[0])
 const positive=t=>(t%tau+tau)%tau
 // Cardinal tangencies must share the exact coordinate with their jamb.
 const snap=x=>Math.abs(x)<1e-14?0:x
@@ -44,8 +51,8 @@ export function point(e,t){
 function parameter(e,p){
   if(same(p,e.a))return 0
   if(same(p,e.b))return 1
-  if(e.d)return dot(sub(p,e.a),e.d)/dot(e.d,e.d)
-  const turn=angle(sub(p,e.centre))-e.start
+  if(e.d)return ((p[0]-e.a[0])*e.d[0]+(p[1]-e.a[1])*e.d[1])/dot(e.d,e.d)
+  const turn=Math.atan2(p[1]-e.centre[1],p[0]-e.centre[0])-e.start
   return positive(turn*Math.sign(e.sweep))/Math.abs(e.sweep)
 }
 
@@ -173,8 +180,9 @@ export function combine(a,b,operation='union'){
   for(const path of [...a,...b])if(!path.length||!path.every((e,i)=>same(e.a,path.at(i-1).b)))
     throw Error('Region needs closed paths')
   function fill(p){
-    const l=contains(a,p),r=contains(b,p)
-    return operation==='union'?l||r:operation==='difference'?l&&!r:l&&r
+    const l=contains(a,p)
+    if(operation==='union')return l||contains(b,p)
+    return l&&(operation==='difference'?!contains(b,p):contains(b,p))
   }
   const edges=[]
   function split(paths,tools){

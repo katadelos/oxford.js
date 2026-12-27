@@ -1,22 +1,19 @@
+import {a,b,angle,head,c,s,top,clamp,road,co,si} from './northStationLevels.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {facingDepth} from '../core/facade.js'
 import {site} from '../core/site.js'
 import {placed} from '../core/placement.js'
-import {grid,world} from '../survey/southRoads.js'
-import {gradeTerrain,heightAt} from '../landscape/terrain.js'
+import {grid} from '../survey/southRoads.js'
+import {gradeTerrain} from '../landscape/terrain.js'
 import {path,parcel,gravel} from '../landscape/cover.js'
 import {broadleaf} from '../landscape/trees.js'
 import {face,pitch,sides,pi,trim,iron,slate,brick} from '../architecture/range.js'
 import {hip} from '../districts/north/woodstockCentre.js'
 import {railwayTrack} from '../districts/north/thruppRail.js'
-import {terminus,northernLines} from './north.js'
+import {northernLines} from './north.js'
 
-const {a,b,angle,head}=terminus,c=Math.cos(angle),s=Math.sin(angle)
-const top=head+.86,clamp=t=>Math.min(1,Math.max(0,t))
 const stone='#cbb48e',cream='#efe3c4',paint='#3a4d40',brown='#583b2b'
-const road={a:-2506,b:-5528,angle:Math.atan2(77,86),top:2.66}
-const co=Math.cos(road.angle),si=Math.sin(road.angle)
 
 // A third railway on the west side of the Oxford & Birmingham tracks.
 // Pair the branch openings with the existing spans at Thrupp, including
@@ -66,22 +63,6 @@ function branchBridges(){
     if(line.points[i][1]> -10000)continue
     girders(line.points[i],line.points[j],line===branch?4.18:8.47)
   }
-}
-
-// The station's transverse block opens from Oxford Road straight onto
-// the platform. Keep a continuous level through the booking hall.
-export function northDeck(u,v){
-  if(Math.abs(u-road.a)<66&&Math.abs(v-road.b)<66){
-    const dx=u-road.a,dz=v-road.b
-    const r=Math.abs(dx*co+dz*si)
-    if(r<30&&Math.abs(dz*co-dx*si)<4.72)
-      return Math.max(road.top,heightAt(...world(u,v)))
-  }
-  if(u<a-24||u>a+133||v<b-100||v>b+31)return null
-  const x=(u-a)*c+(v-b)*s,z=(v-b)*c-(u-a)*s
-  if(x>=-17&&x<0&&z>=-9&&z<=10.9)return top
-  if(z>=1.72&&z<=5.69&&x>=0&&x<154)return top-1.22*clamp((x-146)/8)
-  return null
 }
 
 export function gradeNorthStations(){

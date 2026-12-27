@@ -1,3 +1,4 @@
+import {grand,lake,south} from '../../survey/southStreetSurvey.js'
 import {hinkseyRows} from './hinkseyNewtonLake.js'
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
@@ -6,36 +7,6 @@ import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 import {face,pitch,opening,arch,slate,iron,oak,trim,stone,pane,sides,pi} from '../../architecture/range.js'
 
-// OS 25-inch, Grandpont & New Hinksey, c.1900. Each estate has its own
-// baseline. Use c.1910 for the later Salter plots, St John's and the
-// southern estates. See South Oxford History, Victorian development,
-// esp. 1899 sale of Roundabout Close and Farthing's 1891 16 ft lots.
-const grand=(u,v)=>[293+.985*u+.172*v,1283-.172*u+.985*v]
-const lake=(u,v)=>[398+.8*u+.6*v,1793-.6*u+.8*v]
-const south=(u,v)=>[506+.86*u+.51*v,1971-.51*u+.86*v]
-const street=(w,...p)=>[p,w,true]
-const lane=(...p)=>[p,2.6,false]
-export const hinkseyRoads=[
-  street(6.2,[291.5,1284],grand(-4,55),grand(-4,104),grand(-2,174),grand(1,223),grand(3,266)),
-  street(6.4,[355,1269],grand(63,82),grand(60,125),grand(62,174),grand(69,255)),
-  street(6.9,grand(63,82),grand(123,81),[494,1333]),
-  street(6.1,grand(62,174),grand(135,164),[516.3,1399]),
-  street(6.4,grand(69,255),grand(160,243),[535,1480],[546.35,1478]),
-  street(6.3,lake(0,2),lake(114,-2),lake(176,-5),lake(246,-7),[610.9,1623]),
-  lane(lake(59,0),lake(59,-41),lake(134,-44)),
-  street(4.2,lake(114,-2),lake(114,35),lake(114,126)),
-  street(4.8,lake(176,-5),lake(177,48),lake(177,89)),
-  lane(lake(14,35),lake(61,34),lake(114,35)),
-  lane(lake(14,35),lake(13,82),lake(13,129)),
-  lane(lake(62,128),lake(62,65)),
-  lane(lake(164,89),lake(165,178)),
-  street(4.3,lake(-22,130),lake(13,129),lake(114,126),lake(165,126),lake(235,125),[667,1744]),
-  lane(lake(13,61),lake(-14,61),lake(-16,54),[404.5,1852]),
-  lane(lake(-22,130),lake(-28,170),south(-10,-34)),
-  street(5.4,south(-10,-34),south(-9,10),south(-5,91),south(-2,125)),
-  street(6.3,south(-9,10),south(99,6.5),south(196,1),[712,1848]),
-  street(6.3,south(-57,93),south(-5,91),south(123,86),south(221,83),[746,1931])
-]
 const red='#a4553f',brown='#935d49',buff='#bca078',stock='#b58c63',sand='#d7bc90',tile='#87493a'
 function line(s,[x,z],[X,Z]){
   const a=(x+X)/2,b=(z+Z)/2

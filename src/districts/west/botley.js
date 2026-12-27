@@ -1,7 +1,7 @@
-import {bulstake,bulstakeRoads} from './bulstake.js'
+import {bulstake} from './bulstake.js'
 import {masonry} from '../../architecture/materials.js'
 import {run,face,pitch,wall,door,opening,sash,stack,brick,iron,cream,stone,slate,pi,sides} from '../../architecture/range.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
+import {crossings,binsey,decks} from './osneyLevels.js'
 import {botleyNorth} from './botleyNorth.js'
 import {botleySouth} from './botleySouth.js'
 import {botleyParade} from './botleyParade.js'
@@ -12,33 +12,6 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 
 const red='#9e5139',buff='#b79362',blue='#393e44'
-
-// New Botley, c.1914. OHC City Engineers Deposited Estate Plans 2 and 30,
-// reproduced in Woolley, Kingerlee 150, pp 26–28. Use the OS streets as
-// built rather than extending Oatlands Road to its projected length.
-// Osney inset, OS 25-inch. Kerbs are dotted along the parade and
-// at the junction mouths. Infer side-street flags inside the plot lines.
-export const estateStreets=[
-  profiledStreet([[-925,289,7,1.58,1.76],[-929.5,321,6.4,1.65,2.19],[-932,350,6.3,1.6,2.22],
-    [-936.3,380,6.32,1.52,2.25],[-939.6,400,6.52,1.42,2.08],[-944.4,420,6.79,1.41,2.1],
-    [-948.5,431,7,1.38,2.12],[-953,442,7.2,1.43,2.1],[-960.5,455,7.5,1.55,2.25],
-    [-963.5,466,6.93,1.57,2],[-974,485,6.5,1.6,1.87],[-986,502,6.1,1.43,1.58],
-    [-1019,561,5.9,1.27,1.35],[-1059,672,5.9,1.24,1.29]],true),
-  profiledStreet([[-987,291.8,6,1.67,1.91],[-988.1,312,5.83,1.76,1.78],[-988.9,319,5.87,1.77,1.81],[-990.3,326,5.9,1.78,1.91],[-994.8,383,5.82,1.81,1.86],
-    [-996.5,400,5.8,1.9,1.87],[-1006,454,5.75,1.87,1.91]],true),
-  profiledStreet([[-1046,293.8,6.9,1.85,1.96],[-1049,330,6.57,2,2.1],
-    [-1051,386,6.6,2.05,1.98],[-1054.2,451,6.46,2.04,2.06]],true),
-  profiledStreet([[-1110.4,293.3,6.2,1.8,1.92],[-1110.4,328,5.9,1.81,1.86],[-1113,383.7,5.82,1.86,1.89]],true),
-  profiledStreet([[-987,291.8,6.14,1.62,1.73],[-984.86,255,5.88,1.61,1.7],[-1033.94,145.49,5.78,1.65,1.74]],true),
-  profiledStreet([[-1046,293.8,6.14,1.67,1.95],[-1046,255,6.1,1.87,1.7],
-    [-1080,179,6.16,2.09,1.67],[-1107.7,118.3,6,2.34,1.66]],true)
-]
-const estate=[
-  ...estateStreets,
-  [[[-1095,294],[-1113.4,255.5],[-1169.9,129.7],[-1175.7,113.6],[-1183,101],[-1190.3,88.4],[-1201,76],[-1237,50],[-1263,22],[-1306,-44]],5.08,false],
-  [[[-889,285.4],[-901,266],[-937,221],[-978,188],[-1033.94,145.49],[-1075,125],
-    [-1107.7,118.3],[-1121,107],[-1161,98],[-1170,102],[-1175.7,113.6]],4.46,false]
-]
 
 // Ryan Cowan's Helen Road photograph, p 28. The 1905–06 houses have
 // three-light upstairs sashes, canted bays with hipped caps, black coping
@@ -128,54 +101,6 @@ function lamps(){
   }
 }
 
-// Road from the Botley sheet at 2 px/m. The developed ribbon ends at
-// Poplar Road. Leave the low meadows between the bridges open.
-export const botleyRoads=[
-  [[[-2760,554],[-2621,478],[-2533,412],[-2501,385],[-2430,328],
-    [-2394,300],[-2358,274],[-2320,250],[-2250,220],[-2176,193],
-    [-2134,186],[-2074,189],[-1998,197],[-1943,204],[-1901,209],
-    [-1772,218],[-1624,234],[-1457,250],[-1405,256],[-1343,267],
-    [-1309,271],[-1245,277]],9.7,true],
-  ...estate,
-  ...bulstakeRoads,
-  [[[-2176,193],[-2171,220],[-2154,243],[-2131,292],[-2097,343],[-2059,390],[-2016,466]],5.44,true],
-  [[[-2154,243],[-2110,228],[-2067,209],[-2050,191]],4.1,false],
-  [[[-2131,292],[-2097,254],[-2067,209]],2.44,false],
-  [[[-2134,186],[-2183,163],[-2204,144],[-2239,76],[-2278,-10]],4.65,false],
-  [[[-2056,191],[-2064,155],[-2052,144],[-1981,109],[-1940,84]],2.49,false],
-  [[[-1986,198],[-1985,207],[-1974,220],[-1966,234],[-1968,250]],2.91,false],
-  [[[-2048,192],[-2045,210],[-2031,240],[-2026,255]],2.32,false],
-  [[[-2131,292],[-2110,270],[-2046,250],[-2026,255],[-1997,258],[-1971,272]],1.84,false],
-  [[[-2162,231],[-2145,221],[-2131,211]],1.59,false],
-  [[[-2074,190],[-2083,202],[-2145,225]],1.63,false],
-  [[[-2097,343],[-2158,376],[-2253,452]],2.81,false],
-  [[[-2501,385],[-2527,349],[-2561,304],[-2586,272]],5.6,true],
-  [[[-2430,328],[-2454,296],[-2503,237]],5.6,true],
-  [[[-2409,312],[-2387,370],[-2366,419]],3.14,false]
-]
-
-// The causeway crossed the mill leat, a flood relief opening and
-// Bulstake Stream. The number of small arches at Seven Arches and the
-// parapet limits follow the OS. Other spans and masonry profiles inferred.
-// See Oxford Urban Archaeological Resource Assessment, Post-medieval p 29.
-const crossings=[
-  [-1943,204,.112,36,3,-5.14],
-  [-1624,234,.103,44,7,-5.21],
-  // EA 1 m DTM at Bulstake gives a bed near -8.95. Hold the
-  // approach grade one terrain sample past the masonry.
-  [-1293.4,272.5,.101,27,3,-5.37,3.54,3.8]
-]
-// Binsey Lane by the laundry. OS BM 189.4 ft. Infer a simple
-// timber-railed deck between masonry abutments on the narrow crossing.
-const binsey=[-1183,101,Math.atan2(12.6,7.3),29.12,1,189.4*.3048-64,2.55,4.15,2.58]
-const decks=[...crossings,binsey]
-export function botleyDeck(a,b){
-  for(const [x,z,t,w,,level,,,halfWidth=6.55] of decks){
-    const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
-    if(Math.abs(u*c+v*s)<=w*.5&&Math.abs(v*c-u*s)<=halfWidth)return level
-  }
-  return null
-}
 export function gradeBotley(){
   // The four-metre terrain samples straddle the backwater at the east
   // corner of the plot 33 store. Hold the bank up to the sill here.

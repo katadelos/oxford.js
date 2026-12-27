@@ -2,10 +2,10 @@ import {quarryBeaumontRoad} from './quarryBeaumontRoad.js'
 import {quarryTrinityRoad,quarryHollow} from './quarryTrinityRoad.js'
 import {quarryGreenRoad} from './quarryGreenRoad.js'
 import {quarryHighStreet} from './quarryHighStreet.js'
-import {tree} from '../../landscape/trees.js'
+import {quarryGardens} from './headingtonFields.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
-import {oval,parcel,path,lawn} from '../../landscape/cover.js'
+import {oval} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {run,face,door,trim,slate,pi} from '../../architecture/range.js'
 import {house,shell,outbuilding,stone,brick,belt,boundary} from './oldHeadingtonFabric.js'
@@ -42,20 +42,8 @@ function quarryFloor(s){
       s.level(x,z).box(x,.14,z,.61+.32*Math.sin(j),.54+.21*Math.cos(j*7),.72,j%2?stone:trim,theta,.2,.34)
     }
   }
-  // OS recreation ground, allotments and quarry-side orchards. Plant
-  // the inclined boundaries, keeping the long diagonal footpath open.
-  parcel([[4135,-578],[4273,-537],[4295,-416],[4178,-288]],lawn)
   outbuilding(4203,-349,4194,-358,5,2.78)
-  belt(s,[[4155,-644],[4192,-577],[4222,-507]],8.8,17)
-  belt(s,[[4139,-411],[4181,-309],[4263,-386]],7,13)
-  for(let j=0;j<6;j++)for(let i=0;i<5;i++){
-    const x=4230+i*14+j*7,z=-705-i*9+j*12
-    tree(s,x,z,5.7+Math.sin(i*2+j*6))
-  }
-  for(let i=0;i<13;i++){
-    const x=3830+i*17,b=-702+i*7
-    path([[x,b],[x+58,b+126]],1.24,{colour:'#82633a',height:.075})
-  }
+  quarryGardens(s)
 }
 
 function trinityRoad(s){

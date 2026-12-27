@@ -1,27 +1,9 @@
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
-import {bayHead,bayTail} from '../../water/valley.js'
+import {bayHead} from '../../water/thamesLevels.js'
+import {upper,lower,bayFoot as footLevel,clamp} from './osneyLevels.js'
 import {run,face,door,sash,iron,slate,pi,sides} from '../../architecture/range.js'
 import {range} from './thomasFabric.js'
-
-// Summer 1914. OS 25-inch Osney plots 19, 26, 27, 41 and Botley
-// 43–48. The ferry path runs outside the new enclosure to the lasher.
-export const bayPaths=[
-  [[[-701,-76],[-715,-74.4],[-752,-70.7],[-776,-69],[-779.7,-67.9],[-798,-63.2],[-826,-56.2],[-852,-49.7]],1.9,false],
-  [[[-708,-75.2],[-710,-69.7],[-720,-68.7],[-737,-67],[-752,-65.5]],1.42,false],
-  [[[-750.8,-65.3],[-736,-62.8],[-718,-57.8]],1.35,false],
-  [[[-734,-67],[-734,-62.2]],1.32,false],
-  [[[-715.5,-69],[-715.5,-57.6]],1.35,false],
-  [[[-668,-82],[-659,-79.2],[-649,-78],[-647.4,-58.4],[-624.3,-59]],1.75,false],
-  [[[-1218,281],[-1265,190]],1.78,false],
-  [[[-1141,287],[-1175,209],[-1208,141]],1.76,false],
-  [[[-1597,237],[-1595,226],[-1609,218],[-1605,182],[-1593,75],[-1571,-89]],2.62,false],
-  [[[-1593,75],[-1631,70],[-1608,-127]],2.32,false],
-  [[[-1529,243],[-1524,193],[-1502,-6]],2.68,false],
-  [[[-1524,193],[-1605,182],[-1646,179],[-1675,136],[-1669,66]],2.24,false],
-  [[[-1481,247],[-1460,36]],2.15,false],
-  [[[-1394,254],[-1375,102]],1.91,false]
-]
 
 // Tracks and river define the blocks. Individual tenancies, planting,
 // paths within the beds and the distribution of toolsheds are inferred.
@@ -38,10 +20,7 @@ export function meadowPlots(plots){
   plots([-1215,273],[-1149,280],[-1262,185],[-1206,145],13)
 }
 
-const footLevel=190.2*.3048-64
-const upper=bayHead+.53,lower=bayTail+.59
 const timber='#795839',dark='#4f392c',sheet='#838b8a',lime='#ada795'
-const clamp=x=>Math.min(1,Math.max(0,x))
 export function gradeBay(){
   // Two narrow dry terraces above the pools. Leave the south hedge on
   // the natural bank and grade back into the meadow behind the sheds.
@@ -62,18 +41,6 @@ export function gradeBay(){
     const level=lower+(upper-lower)*clamp((x+782)/8)
     return h+(level-h)*mix
   })
-}
-
-export function bayDeck(x,z){
-  if(x< -860||x> -645||z< -84||z> -39)return null
-  if(z>=-78.05&&z<=-58.34&&Math.abs(x+649-(z+78)*1.6/19.6)<1.08)
-    return footLevel-.22*clamp((z+63)/4.6)
-  if(Math.abs(x+752)<.94&&z>=-67&&z<=-43.5)return upper+.09
-  if(x>=-754&&x<=-714&&Math.abs(z+65.64-(x+752)*.27)<1.07)return upper
-  if(x>=-855.05&&x<=-777.95&&Math.abs(z+47.2+(x+855)*.25)<.96)return lower
-  if(x>=-705&&x<=-697&&Math.abs(z+76)<1.22)return upper
-  if(x>=-680&&x<=-668&&Math.abs(z+82)<1.22)return upper
-  return null
 }
 
 // Keep structural levels independent of the channel bed under the decks.

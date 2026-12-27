@@ -78,3 +78,24 @@ export const eatonChannels=[
   [head,18,upper],[backwater,9,upper],[ray,12,()=>-6.73],
   [meads,19,lower],[brook,8,lower],[island,8,lower],[haven,8,lower],[cut,3.5,lower]
 ]
+
+// Breaks in the rush margin, 1906 interpretation. Start station on
+// the surveyed reach, side (+ clockwise from the tangent, i.e.
+// south along an eastbound reach), fractions along that one span.
+// Leave the boat houses, drove, rail approaches and brows of both
+// bridges bare. The map fixes the bank, not the individual beds.
+export const rushes=[
+  [head,-24,-6800,-1,.14,.65],[head,39,-6730,1,.2,.85],
+  [backwater,338,-6873,1,.12,.78],[backwater,535,-6964,-1,.11,.67],
+  [meads,1493,-6853,1,.37,.84],[meads,1463,-6355,-1,.14,.59],
+  [meads,1125,-5884,1,.16,.66],[meads,714,-5668,1,.31,.85],
+  [meads,783,-5477,-1,.24,.58],[meads,815,-5426,1,.19,.71],
+  [meads,877,-5370,-1,.15,.45],[meads,877,-5370,-1,.56,.81],
+  [brook,1271,-5596,-1,.16,.51],[brook,1301,-5537,1,.15,.62],
+  [meads,1028,-5269,1,.49,.91],[meads,573,-4840,1,.17,.78],
+  [meads,546,-4728,1,.23,.56],[meads,707,-4533,-1,.36,.73],
+  [island,1251,-3937,1,.39,.87],[island,1271,-3740,1,.24,.8],
+  [meads,1194,-3809,-1,.19,.86],[meads,773,-3523,1,.12,.47],
+  [meads,538,-3447,-1,.23,.63],[meads,278,-3341,1,.14,.6],
+  [meads,263,-3248,-1,.42,.65],[meads,212,-3007,1,.21,.73]
+]

@@ -1,4 +1,6 @@
 import {environment as landscapeWeather} from '../landscape/v2/environment.js'
+import {random} from '../landscape/v2/random.js'
+import {preview} from '../core/inspection.js'
 import {illuminance,luminance} from './photometry.js'
 import {developerTools} from './developer.js'
 import {thunderstorm} from './storm.js'
@@ -150,15 +152,11 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     for(const child of root.children)child.traverseVisible(collect)
     arrivals.set(root,entries)
   }
-  // A projection can reject a whole arrival, for example a fine-detail
-  // district beyond the current caster band. Its eviction cannot reveal
-  // anything until a full cast has had a chance to include it.
-  const patches=city&&projections.map(light=>({light,scene:new T.Scene(),omitted:null}))
+  const patches=city&&projections.map(light=>({light,scene:new T.Scene()}))
   function flushCasters(){
     let active=false
     for(const pass of patches){
       const {visible,shadow}=pass.light
-      if(shadow.needsUpdate)pass.omitted=null
       if(!arrivals.size)continue
       pass.volume=visible&&!shadow.needsUpdate&&city.hasDepth(shadow)&&shadow.getFrustum()
       if(pass.volume)active=true
@@ -169,7 +167,6 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
         if(!root.visible)continue
         arrivals.delete(root)
         if(!active)continue
-        for(const pass of patches)pass.start=pass.scene.children.length
         for(const entry of entries){
           const {mesh,geometry,count}=entry
           entry.geometry=mesh.geometry
@@ -185,10 +182,6 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
             if(!volume||mesh.frustumCulled&&!volume.intersectsObject(mesh))continue
             scene.children.push(mesh)
           }
-        }
-        for(const pass of patches)if(pass.volume&&pass.start===pass.scene.children.length){
-          pass.omitted??=new WeakSet()
-          pass.omitted.add(root)
         }
       }
       for(const {scene,light} of patches)if(scene.children.length)city.extendDepth(scene,light.shadow)
@@ -254,8 +247,12 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     // projection must reveal the surfaces behind the retiring district.
     for(let i=0;i<projections.length;i++){
       const {visible,shadow}=projections[i]
-      if(!visible||shadow.needsUpdate||!(city?city.hasDepth(shadow):shadow.map))continue
-      if(city&&patches[i].omitted?.has(root))continue
+      if(!visible||shadow.needsUpdate)continue
+      if(city){
+        if(city.contributedDepth(shadow,root))shadow.needsUpdate=true
+        continue
+      }
+      if(!shadow.map)continue
       const volume=shadow.getFrustum()
       for(const mesh of nodes)if(mesh.isMesh&&mesh.castShadow&&
           (!mesh.frustumCulled||volume.intersectsObject(mesh))){
@@ -496,6 +493,9 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   return {sun,uniforms,update,quality,shadowVolume,addCasters,removeCasters}
 }
 
+// Workshop captures on both devices start with the same streaks.
+const rainSequence=preview&&random(1729)
+
 // Wrap world-space streaks around the eye. Depth testing keeps drops behind
 // walls and roofs out of view, including when looking down from a tower.
 function rainfall(sun,{windTime,storm,skyLight,trainFrames,cabFrame}){
@@ -503,7 +503,8 @@ function rainfall(sun,{windTime,storm,skyLight,trainFrames,cabFrame}){
   // A WebGL line is one backing pixel wide. Give each streak a
   // tapered ribbon whose width survives dynamic resolution changes.
   const count=14500,origins=new Float32Array(count*3)
-  for(let i=0;i<origins.length;i++)origins[i]=Math.random()*32
+  const sample=rainSequence||Math.random
+  for(let i=0;i<origins.length;i++)origins[i]=sample()*32
   const geometry=new T.InstancedBufferGeometry()
   geometry.instanceCount=count
   geometry.setAttribute('origin',new T.InstancedBufferAttribute(origins,3))

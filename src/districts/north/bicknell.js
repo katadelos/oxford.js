@@ -5,11 +5,6 @@ import {run,face,sides,pi,brick,oak,slate,pitch,door,opening,stack} from '../../
 import {range} from './wolvercotHouses.js'
 import {barn} from './ducklington.js'
 
-export const bicknellViews=[
-  ['Wolvercot Brick Works',-1155,-3846,273,5],
-  ['Bicknell Cottage',-1050,-3938,347,5]
-]
-
 // OS 25-inch SP 498 103, plots 63–66. Liz Woolley, Kingerlee 150
 // (2018), p.12 reproduces the 1899 OS; pumping stopped in the 1930s.
 // Keep the clay exposed. The mapped circle, diameter 27 m, is treated

@@ -1,24 +1,9 @@
+import {norhamPoint as point,norhamYaw as yaw} from '../../survey/centralStreetSurvey.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
-import {point,yaw,brick,stone} from '../../colleges/norhamSite.js'
+import {brick,stone} from '../../colleges/norhamSite.js'
 import {stHughs} from '../../colleges/stHughs.js'
 import {ladyMargaret} from '../../colleges/ladyMargaret.js'
-
-export const norhamViews=[
-  ['St Hugh’s Hall',...point(-120,-22),143,1.7,15],
-  ['St Hugh’s garden',...point(-112,30),332,1.7,10],
-  ['Lady Margaret Hall',...point(-22,-30),145,1.7,15],
-  ['Old Hall',...point(54,-27),144,1.7,12],
-  ['Wordsworth from the garden',...point(-11,32),312,1.7,10],
-  ['Norham Gardens from above',...point(-38,164),323,135,-39]
-]
-export const norhamRoads=[
-  [[point(-43,-20),[566,-1026]],1.9,false],
-  [[point(-2,-1.18),point(40,-1.4)],3,false],
-  [[point(-123.8,-20),point(-123.8,-4)],2.2,false],
-  [[point(-15.86,-20),point(-15.86,-7)],2.5,false],
-  [[point(32,-23),point(47.26,-15),point(47.26,-6)],2.4,false]
-]
 
 export function norham(s){
   stHughs(s)

@@ -1,7 +1,6 @@
 import {Color} from 'three'
 import {crest,statues,bayHead} from './rhodesCarving.js'
-import {column} from '../architecture/classical/orders.js'
-import {repeatRelief} from '../architecture/nearby.js'
+import {repeatColumn} from '../architecture/classical/orders.js'
 import {jointedArch} from '../architecture/masonry/jointedStone.js'
 import {samples,sweep,revolve,loft} from '../architecture/geometry/surfaces.js'
 import {inscription,shield,keystone} from '../architecture/ornament/sculpture.js'
@@ -153,7 +152,7 @@ export function rhodesGate(front,d,evidence,dressed,limestone,cover){
   for(const k of sides)gate.box(k*2.384,9.348,.309,1.219,.121,.688,dressed)
   gate.box(0,13.386,.072,1.371,1.433,.239,limestone)
   for(const k of sides)gate.box(k*.51,12.693,.261,.354,.096,.682,dressed)
-  repeatRelief(gate,positions,f=>column(f,{y:9.402,height:4.503,radius:.214,order:'corinthian',drums:6}))
+  repeatColumn(gate,positions,{horizon:false,y:9.402,height:4.503,radius:.214,order:'corinthian',drums:6})
   statues(gate,'king',sides.map(k=>({x:k*2.374,y:5.982,z:.654,wall:.386})))
   gate.box(0,11.634,.084,1.198,2.344,.239,limestone)
   statues(gate,'suit',[{x:0,y:10.751,z:.461,wall:.201}])

@@ -1,4 +1,5 @@
 import {Color,Matrix4,Vector3} from 'three'
+import {costs} from '../../core/inspection.js'
 import {posedBody,headPose} from '../../activity/people/posedBody.js'
 import {sculpt} from '../../activity/people/wardrobe.js'
 import {mouldings} from '../nearby.js'
@@ -104,6 +105,7 @@ export function portraitBust(f,{dress,...pose}){
 export function posedStatue(f,{y,height=2,hands=[[-.27,.92,.19],[.14,1.18,.26]],
     dress=mantle,range=460,...pose}){
   const scale=height/1.73
+  costs?.joints.load(f,'statue',pose.x,y,pose.z,.125*scale)
   return figureRelief(f,{...pose,y:y+1.58*scale,scale,hands,dress,range,compression:1})
 }
 

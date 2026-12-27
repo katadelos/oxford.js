@@ -1,6 +1,7 @@
+import {millEdges,wharfEdges} from '../../survey/evenlodeEdges.js'
 import {site} from '../../core/site.js'
 import {parcel,path,oval,gravel,pasture,lawn} from '../../landscape/cover.js'
-import {willow} from '../../landscape/trees.js'
+import {tailMeadows} from './evenlodeLandscape.js'
 import {hanboroughRoads,lowerEvenlode} from '../../survey/hanborough.js'
 import {wortonRoads} from '../../survey/worton.js'
 import {cassingtonRoads,cassingtonPaths} from '../../survey/cassington.js'
@@ -9,7 +10,7 @@ import {cassingtonValeRoads,millTail,millBrook,millBywash,meadowDrain,
   tailDrain,eastDrain} from '../../survey/cassingtonVale.js'
 import {run,face,opening,door,stack,oak,iron,trim,brick,slate,sides,pi} from '../../architecture/range.js'
 import {range,boundary,rubble} from './wolvercotHouses.js'
-import {parkPlanting} from './blenheimWoods.js'
+import {estatePlanting} from './blenheimWoods.js'
 
 // SP4309–4310. Gates stand back against the fence on the inside
 // of an opening. Hinges, rails and the height of the posts inferred.
@@ -72,26 +73,9 @@ function spill(a,b,angle,w,level){
 // OS SP4311 plots 12–17, 178–179 and 195–199. Leave the flood
 // meadows clear except for the long, double-lined boundary, the mill
 // gardens and scattered riverside trees. Thorn versus fence uncertain.
-function upperMeadows(g,{hedge,line,stand}){
-  for(const edge of [
-    [[-7287,-5482],[-7261,-5484],[-7221,-5483]],
-    [[-7220,-5549],[-7223,-5371],[-7219,-5263],[-7212,-5163],[-7195,-5006]],
-    [[-7193,-4998],[-7187,-4945]], [[-7185,-4938],[-7167,-4817],[-7139,-4650],[-7128,-4580]],
-    [[-7253,-5260],[-7219,-5263],[-7097,-5293]],
-    [[-7256,-5108],[-7223,-5110],[-7223,-5000],[-7179,-5005]],
-    [[-7223,-5000],[-7245,-4886],[-7282,-4786],[-7414,-4679],[-7464,-4667],[-7547,-4669]],
-    [[-7256,-4648],[-7263,-4542]], [[-7258,-4605],[-7128,-4579]],
-    [[-7091,-5505],[-7035,-5549],[-6802,-5519]],
-    [[-7036,-5549],[-7040,-5507]],
-    [[-7079,-5319],[-6871,-5265],[-6810,-5247]],
-    [[-6871,-5265],[-6832,-5309],[-6811,-5326]],
-    [[-7076,-5033],[-7029,-5039],[-7012,-4984],[-6883,-5002]],
-    [[-7012,-4984],[-6970,-4802],[-6941,-4721],[-6895,-4631],[-6849,-4543],
-      [-6805,-4498],[-6758,-4448],[-6654,-4301],[-6654,-4291],[-6607,-4247]],
-    [[-6958,-4659],[-6921,-4688],[-6819,-4731],[-6781,-4769]],
-    [[-6702,-4556],[-6770,-4481]], [[-6493,-4332],[-6557,-4211]]
-  ])hedge(edge,1.06+.17*Math.cos(edge[0][0]),1.23)
-  line([[-7386,-4563],[-7338,-4549],[-7268,-4528]],16,7,12)
+function upperMeadows({hedge,line,stand}){
+  for(const edge of millEdges)hedge(edge,1.12,1.23,'laid')
+  line([[-7386,-4563],[-7338,-4549],[-7268,-4528]],16,7,12,0,'alder')
   line([[-7114,-4527],[-7108,-4542],[-7090,-4558]],10,9,14)
   for(const p of [[-7211,-5174,11],[-7189,-4977,9],[-7172,-4891,12],
     [-7154,-4780,9],[-7141,-4690,13],[-7252,-4624,9],[-7241,-4597,12],
@@ -104,39 +88,14 @@ function upperMeadows(g,{hedge,line,stand}){
   for(const p of [[-7117,-5437,8],[-7076,-5298,10],[-7106,-5188,7],[-7066,-5063,8],
     [-7156,-5015,6],[-7106,-4908,8],[-7105,-4791,9],[-7030,-4714,8],
     [-7022,-4669,7],[-7099,-4608,10],[-7134,-4529,9],[-7047,-4523,7],
-    [-6973,-4479,6],[-6754,-4652,6],[-6759,-4660,5]])willow(g,...p)
+    [-6973,-4479,6],[-6754,-4652,6],[-6759,-4660,5]])stand(...p,false,4,true,'willow')
 }
 
 // OS SP4310–4409. The path to Cassington Wharf runs across open
 // meadow. The double lines ending at Cassington Bridge are drains.
 // Plot 62, west of Cassington House, has no internal divisions.
-function lowerMeadows(g,{hedge,stand,line}){
-  for(const edge of [
-    [[-7623,-4255],[-7620,-3987],[-7587,-3864]],
-    [[-7432,-4255],[-7432,-4053],[-7429,-4024],[-7271,-3809]],
-    [[-7314,-4152],[-7293,-4139],[-7184,-3880],[-7176,-3874]],
-    [[-7531,-3884],[-7494,-3877],[-7450,-3843],[-7352,-3713],[-7320,-3681]],
-    [[-7314,-3675],[-7244,-3606],[-7180,-3552],[-7140,-3527],[-7107,-3520],
-      [-6989,-3500],[-6968,-3362]],
-    [[-7455,-3352],[-7458,-3486],[-7351,-3709],[-7271,-3809],[-7176,-3874],[-7057,-3976]],
-    [[-7249,-3823],[-7101,-3676]], [[-7230,-3578],[-7053,-3719],[-6820,-3938]],
-    [[-6910,-3852],[-6867,-3761],[-6843,-3626],[-6813,-3556],[-6718,-3596]],
-    [[-6989,-3500],[-6843,-3626]], [[-6904,-3566],[-6833,-3359]],
-    [[-6796,-3563],[-6797,-3544],[-6771,-3497],[-6762,-3453],[-6750,-3429]],
-    [[-6836,-3995],[-6805,-4237],[-6798,-4270]],
-    [[-6688,-3976],[-6584,-3842],[-6492,-3724],[-6393,-3608]],
-    [[-6493,-4332],[-6316,-4184],[-6391,-4097]],
-    [[-6316,-4184],[-6193,-4347],[-6105,-4445]],
-    [[-6315,-4024],[-6286,-3931],[-6260,-3857],[-6231,-3785],[-6202,-3710]],
-    [[-5995,-3836],[-5866,-3662],[-5814,-3591]],
-    [[-5783,-3998],[-5690,-3877],[-5615,-3815],[-5563,-3737]],
-    [[-5826,-4305],[-5889,-4219],[-5833,-4198],[-5745,-4102]],
-    [[-5596,-5512],[-5505,-5303],[-5467,-5206],[-5393,-5024],[-5357,-4906]],
-    [[-5467,-5206],[-5513,-5216],[-5582,-5190],[-5601,-5166]],
-    [[-5404,-5480],[-5380,-5341],[-5341,-5201],[-5303,-5038],[-5285,-4937]],
-    [[-5341,-5201],[-5201,-5250]], [[-5408,-5076],[-5321,-5128]],
-    [[-5390,-5099],[-5350,-5036],[-5370,-5013],[-5331,-4964],[-5349,-4921]]
-  ])hedge(edge,1.18+.18*Math.sin(edge[0][1]),1.36)
+function lowerMeadows({hedge,stand,line}){
+  for(const edge of wharfEdges)hedge(edge,1.18,1.36,'trimmed')
   line([[-7516,-3886],[-7480,-3869]],13,8,11)
   line([[-7144,-3525],[-7081,-3510]],23,9,13)
   line([[-5368,-5073],[-5342,-5022]],17,7,11)
@@ -148,14 +107,10 @@ function lowerMeadows(g,{hedge,stand,line}){
   for(const p of [[-6966,-4437,7],[-6885,-4400,9],[-6829,-4338,6],[-6774,-4270,7],
     [-6745,-4259,7],[-6658,-4242,8],[-6562,-4208,8],[-6607,-4128,7],
     [-6596,-4048,8],[-6491,-4156,7],[-6324,-4039,6],[-6303,-3850,8],
-    [-7044,-4054,8],[-7004,-4013,9],[-6954,-3985,7],[-6831,-3991,8],
-    [-6780,-3959,7],[-6804,-3908,8],[-6766,-3843,9],[-6681,-3996,7],
+    [-7044,-4054,8],[-7004,-4013,9],[-6954,-3985,7],
+    [-6766,-3843,9],[-6681,-3996,7],
     [-6664,-4012,9],[-6616,-4022,8],[-6485,-3953,8],[-6362,-3883,9],
-    [-6401,-3820,7],[-6310,-3793,8],[-6264,-3724,7]])willow(g,...p)
-  // Pasture either side of the path. Stop short of the wharf approach.
-  parcel([[-7242,-4241],[-7181,-4199],[-7064,-4051],[-7056,-3991],
-    [-7174,-3879],[-7288,-4137],[-7311,-4158]],pasture)
-  parcel([[-6801,-3955],[-6691,-3972],[-6407,-3604],[-6524,-3647]],pasture)
+    [-6401,-3820,7],[-6310,-3793,8],[-6264,-3724,7]])stand(...p,false,4,true,'willow')
   fieldGate(-7286,-4270,-7281.8,-4270.2)
   fieldGate(-7330,-3692,-7326.8,-3688.8)
   fieldGate(-6402,-3613,-6404.8,-3616.5)
@@ -166,8 +121,10 @@ export function cassingtonVale(g){
   spill(-7087,-4570,pi/2,6.6,-.78)
   const water=[[lowerEvenlode,16],[millBrook,4],[millBywash,5],[meadowDrain,3],
     [millTail,15],[tailDrain,5],[eastDrain,4]]
-  const planting=parkPlanting(g,[hanboroughRoads,wortonRoads,cassingtonRoads,
+  const planting=estatePlanting(g,[hanboroughRoads,wortonRoads,cassingtonRoads,
     cassingtonPaths,eynshamFarmRoads,cassingtonValeRoads,water])
-  upperMeadows(g,planting)
-  lowerMeadows(g,planting)
+  tailMeadows(g,planting)
+  upperMeadows(planting)
+  lowerMeadows(planting)
+  planting.finish()
 }

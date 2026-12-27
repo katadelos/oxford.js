@@ -1,5 +1,5 @@
 import {surveyVilla} from './bradmore.js'
-import {canterbury,stMargaret,rawlinson,linton,northmoor} from './northOxford.js'
+import {canterbury,stMargaret,rawlinson,linton,northmoor} from '../../survey/northStreetSurvey.js'
 import {banburyNorth,churchWalk,winchester} from '../../survey/manorRoads.js'
 import {woodstock} from '../../survey/gilesSurvey.js'
 import {placed} from '../../core/placement.js'

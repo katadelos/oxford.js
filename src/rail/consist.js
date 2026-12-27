@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {enginePosition} from './timetable.js'
+import {coachLength,motorOffset} from './dimensions.js'
 import {local,platformPoint} from './network.js'
 import {rollingStock} from './stock.js'
 import {railSound} from './sound.js'
 import {passengers,seatPosition} from './passengers.js'
-import {coachLength,coachFloor,aisle,bays,lavatoryZ} from './coach.js'
+import {coachFloor,aisle,bays,lavatoryZ} from './coach.js'
 
 const {clamp,smoothstep}=T.MathUtils
 
@@ -27,16 +27,13 @@ export function contact(){
   }
 }
 
-function alignment(group,road,d,axle){
-  // A carriage is a rigid chord between two bogie pivots. Keep both
-  // pivots on the grade, including across crests and bridge approaches.
-  const p=road.sample(d-axle),q=road.sample(d+axle)
-  const dx=q.x-p.x,dz=q.z-p.z
-  group.position.set((p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2)
-  group.rotation.set(-Math.atan2(q.y-p.y,Math.hypot(dx,dz)),Math.atan2(dx,dz),0,'YXZ')
+function alignment(group,body){
+  group.position.set(body.x,body.y,body.z)
+  group.rotation.set(body.pitch,body.yaw,0,'YXZ')
 }
 
-export function consist(scene,camera,air,audio,shadow,service,distant,elevation){
+export function consist(scene,camera,air,audio,shadow,run,distant,elevation){
+  const {service}=run
   const train=new T.Group()
   scene.add(train)
   const {cars,engines}=rollingStock(service.kind,service.number,air.dusk,distant)
@@ -44,8 +41,9 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
   const centre=i=>(i+.5)*coachLength-half
   const middle=cars[Math.floor(count/2)].group
   const bodies=motor?cars:[...cars,...engines],batches=[],signs=[]
-  for(const body of bodies){
-    shadow(body.group,body.length,motor?body.offset:0)
+  const frames=run.resolve()
+  for(const [i,body] of bodies.entries()){
+    shadow(body.group,frames[i].length,frames[i].datum)
     train.add(body.group)
   }
   train.traverse(m=>{
@@ -166,8 +164,8 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
     const engine=sideEngine(k)
     passenger.cab={engine,side:k>0?1:0,x:engine.cab.x,z:engine.cab.z}
   }
-  let west,east,north,south
-  function place(next,dt,near){
+  function place(dt,near){
+    const next=run.state,poses=run.resolve()
     const {road,s,dir,speed,leg,wait,since,opening}=next
     if(state?.leg===leg&&since>=state.since){
       if(state.wait>1&&wait<=1||state.remaining>11&&next.remaining<=11)sound.whistle(dir)
@@ -177,38 +175,28 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
     }
     state=next
     for(const hinge of hinges)hinge.step(dt)
-    cars.forEach(({group,bogies,doors,bogieOffset,offset,tailLamp},i)=>{
-      const d=s+offset
-      alignment(group,road,d,bogieOffset)
-      if(motor)group.translateZ(-offset)
+    cars.forEach(({group,bogies,doors,tailLamp},i)=>{
+      const body=poses[i],d=s+body.offset
+      alignment(group,body)
       bogies.forEach((bogie,j)=>{
-        const pivot=d+(j?1:-1)*bogieOffset
+        const pivot=d+(j?1:-1)*body.pivot
         const p=road.sample(pivot-1),q=road.sample(pivot+1)
         bogie.rotation.y=Math.atan2(q.x-p.x,q.z-p.z)-group.rotation.y
       })
       doors?.(smoothstep(opening,0,1),leg.stop.side)
       tailLamp?.(-dir)
     })
-    engineMotion=motor?state:enginePosition(state,engines[0].offset)
-    for(const {group,bogieOffset,sign,update} of engines){
-      if(!motor)alignment(group,engineMotion.road,engineMotion.s,bogieOffset)
+    engineMotion=run.power
+    for(const {group,sign,update} of engines){
+      if(!motor)alignment(group,poses[count])
       update(sign*engineMotion.s,sign*engineMotion.speed,dt,sign===dir)
-    }
-    // A walker can make many clearance queries against the same train
-    // pose. Include the detached locomotive as well as the coaches.
-    west=north=Infinity
-    east=south=-Infinity
-    for(const {group} of bodies){
-      const {x,z}=group.position
-      west=Math.min(west,x-15);east=Math.max(east,x+15)
-      north=Math.min(north,z-15);south=Math.max(south,z+15)
     }
     train.updateMatrixWorld(true)
     if(near){
       travellers?.step(dt,available(),speed!==0,passenger)
       const frames=air.trainFrames.value
       for(let i=0;i<3;i++)frames[i].copy((cars[i]??cars[0]).group.matrixWorld).invert()
-      if(motor)frames[1].elements[14]-=2*cars[0].offset
+      if(motor)frames[1].elements[14]-=2*motorOffset
       for(let i=0;i<2;i++)frames[3+i].copy((engines[i]??engines[0]).group.matrixWorld).invert()
     }
   }
@@ -244,19 +232,6 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
     return (Math.cos(p.angle)*dx-Math.sin(p.angle)*dz)*p.side<-.0001&&
       u*p.side<=1.88&&u*p.side>1.37&&Math.abs(v-nearestDoor(v))<.22
   }
-  function clear(x,z){
-    if(x<west||x>east||z<north||z>south)return true
-    for(const {group,length} of bodies){
-      const {position:p,rotation:r}=group
-      const dx=x-p.x,dz=z-p.z
-      if(Math.abs(dx)>15||Math.abs(dz)>15)continue
-      const angle=r.y,cos=Math.cos(angle),sin=Math.sin(angle)
-      if(Math.abs(cos*dx-sin*dz)<1.59&&Math.abs(sin*dx+cos*dz-(motor?cars[0].offset:0))<length/2&&
-        Math.abs(elevation(x,z)-p.y)<3.9)return false
-    }
-    return true
-  }
-
   // Passengers walk in continuous train coordinates. Split steps at the
   // scale of the doors to keep a hurried diagonal move inside the walls.
   function walk(forward,side,yaw){
@@ -320,7 +295,7 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
     camera.position.copy(eye)
     camera.rotation.set(pitch,-yaw,0,'YXZ')
     if(outside){
-      const {x,y,z}=state.road.sample(state.s+(motor?cars[0].offset:direction()*5))
+      const {x,y,z}=state.road.sample(state.s+(motor?motorOffset:direction()*5))
       const range=(motor?16:27)+half/camera.aspect
       camera.position.set(0,0,range).applyQuaternion(camera.quaternion)
       camera.position.add(other.set(x,y+2.2,z))
@@ -351,7 +326,7 @@ export function consist(scene,camera,air,audio,shadow,service,distant,elevation)
   function listen(){
     sound.update(state,engineMotion,!!passenger&&!outside&&!passenger.cab,outside)
   }
-  return {place,display,listen,quiet:sound.quiet,clear,available,board,alight,entry,leave,
+  return {place,display,listen,quiet:sound.quiet,available,board,alight,entry,leave,
     walk,ride,toggle,choices,interact,get primary(){return primary},get secondary(){return secondary},
     get riders(){return travellers?.riders},get outside(){return outside},
     get walked(){return passenger.step},

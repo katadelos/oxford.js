@@ -343,6 +343,9 @@ pub fn compile() -> io::Result<()> {
     let layers = slots.div_ceil(ROW * ROW) * LAYERS;
     assert!(slots > 0 && layers <= 256);
     let mut atlas = vec![0; layers * WIDTH * WIDTH * 4];
+    // Adjacent 1 km squares share network slabs. Keep the busiest
+    // central blocks together across the four survey quadrants.
+    pages.sort_by_key(|p| ((p.z + 4).div_euclid(8), (p.x + 4).div_euclid(8), p.z, p.x));
     let mut slot = 0;
     let scales: HashMap<_, _> = pages.iter().map(|p| ((p.x, p.z), p.scale)).collect();
     for p in &mut pages {

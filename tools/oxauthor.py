@@ -74,7 +74,7 @@ def packet(args):
 
 def check(args, parser):
     from oxdevelop import catalog
-    from oxregistry import surveyed
+    from oxregistry import snapshot_index, model_for
     from re import sub
     name = args.building
     options = []
@@ -97,13 +97,19 @@ def check(args, parser):
             cmd = ["sheet", name]
             if args.part:
                 options.extend(["--part", args.part])
-                faces = surveyed(name).get("model", {}).get("elevations", [])
-                hits = [o for f in faces if not args.elevation or f["id"] == args.elevation
-                        for o in f["openings"] if o["id"] == args.part]
                 registered = any(addr["part"] == args.part and (not args.elevation or addr["elevation"] == args.elevation)
                                  for c in kinds if c["building"] == name for v in c["variants"]
                                  for addr in [v, *v.get("also", [])])
-                if not args.context and (registered or len(hits) == 1 and hits[0].get("leaf") and current_survey()):
+                stock = False
+                if not args.context and not registered:
+                    # Only a current survey can select a stock cut automatically.
+                    with snapshot_index() as (db, _):
+                        model = model_for(db, name) if db is not None else None
+                    hits = [o for f in (model or {}).get("elevations", [])
+                            if not args.elevation or f["id"] == args.elevation
+                            for o in f["openings"] if o["id"] == args.part]
+                    stock = len(hits) == 1 and hits[0].get("leaf")
+                if not args.context and (registered or stock):
                     cmd = ["component", "--building", name]
                 else:
                     options.extend(["--views", "front,oblique"])

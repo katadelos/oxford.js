@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {run,groundLevel} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
-import {broadleaf,willow,shrub} from '../../landscape/trees.js'
+import {widfordPastures} from './widfordPastures.js'
+import {swinbrookPastures} from './swinbrookPastures.js'
 import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {current} from '../../landscape/v2/season.js'
 import {parcel,path,oval} from '../../landscape/cover.js'
@@ -94,7 +95,7 @@ function southHill(g){
     [-23507,-5176],[-23522,-5267]],'grain',1.79)
   parcel([[-23179,-5382],[-23062,-5326],[-22988,-5284],[-22932,-5228],
     [-22878,-5192],[-22918,-5115],[-23056,-5010],[-23262,-5057]],bite)
-  broadleaf(g,-22975,-5182,9.3,true)
+  standards(g,[['oak',-22975,-5182,9.3]])
   thorn(g,[[-23564,-4898],[-23538,-4902],[-23538,-4959]],1.27,'laid')
   drift([[-23787,-5183],[-23821,-5151],[-23849,-5129]],'grain')
   drift([[-23509,-5364],[-23461,-5390],[-23408,-5404]],'grain')
@@ -117,7 +118,6 @@ function upperMeadow(g){
   path([[-23345,-5729],[-23331,-5709],[-23336,-5693],[-23334,-5678]],4.3,wet)
   path([[-23334,-5672],[-23333,-5628],[-23341,-5613],[-23388,-5598]],3.14,wet)
   drift([[-23338,-5691],[-23340,-5680]],'rush')
-  willow(g,-23352,-5726,5.3)
   // The path must get through the division east of the Widford
   // homestead. Stop short of the two lettering-obscured approaches.
   thorn(g,[[-23537,-5682],[-23517,-5601]],1.13)
@@ -226,8 +226,6 @@ function village(g){
   till([[-22771,-5861],[-22680,-5841],[-22679,-5601],[-22782,-5625],
     [-22825,-5661],[-22818,-5761],[-22795,-5748]],'grain',1.78)
   thorn(g,[[-22799,-5750],[-22827,-5765],[-22855,-5795]],1.23,'laid')
-  broadleaf(g,-22875,-5750,10.7,true)
-  broadleaf(g,-22826,-5781,9.8,true)
   drift([[-22764,-5623],[-22729,-5617]])
   drift([[-22919,-5501],[-22876,-5492]])
 }
@@ -248,7 +246,8 @@ function quarry(g){
     [-23213,-5893],[-23231,-5912]],brash)
   path([[-23161,-5871],[-23122,-5854],[-23064,-5842],[-23021,-5832],[-23012,-5825],
     [-23010,-5794]],3.1,{colour:'#a79268',height:.04,priority:-3})
-  for(const [a,b] of [[-23236,-5928],[-23228,-5903],[-23191,-5935],[-23155,-5885]])shrub(g,a,b,2.8)
+  standards(g,[['blackthorn',-23236,-5928,2.8],['hazel',-23228,-5903,3.8],
+    ['blackthorn',-23191,-5935,2.7],['blackthorn',-23155,-5885,3.1]])
   thorn(g,[[-23063,-5759],[-23055,-5815]],1.04)
   drift([[-22913,-5966],[-22907,-5933]])
 }
@@ -269,8 +268,7 @@ function springs(g){
   path(race,6.4,wet)
   drift([[-22972,-6345],[-22946,-6337]],'rush')
   drift([[-22924,-6228],[-22923,-6211],[-22932,-6176]],'rush')
-  willow(g,-22929,-6273,4.9)
-  broadleaf(g,-22935,-6203,9.6)
+  standards(g,[['pollard',-22929,-6273,4.9],['alder',-22935,-6203,9.6]])
   parcel([[-22845,-6327],[-22785,-6434],[-22702,-6421],[-22680,-6359],
     [-22680,-6171],[-22839,-6211],[-22843,-6132],[-22862,-6125],
     [-22878,-6197],[-22872,-6272]],rough)
@@ -282,6 +280,8 @@ function springs(g){
 
 export function swinbrookFields(g){
   widfordFields(g)
+  widfordPastures(g)
+  swinbrookPastures(g)
   southHill(g)
   upperMeadow(g)
   river(g)

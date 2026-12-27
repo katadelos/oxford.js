@@ -15,126 +15,122 @@ for(const [district,names] of Object.entries({
 builders.set('src/colleges/mertonMob.js','mobQuad')
 builders.set('src/districts/east/newHeadingtonWindmill.js','windmillHouses')
 
-// Retain the actual edges of the loaded page. A change to the graph itself
-// needs a new page, so an old import can never silently survive a rewire.
-const imports=/(\b(?:import|export)\s*(?:(?:\{[^{}]*\}|\*(?:\s+as\s+\w+)?|\w+)\s*from\s*)?['"])(\.{1,2}\/[\w./-]+\.js|three)(['"])/g
-function dependencies(file,source){
-  const edges=[...source.matchAll(imports)]
-  const deps=edges.filter(m=>m[2]!=='three').map(m=>paths.join(paths.dirname(file),m[2]))
-  // The viewer imports inspection tools dynamically. Any unrecognised
-  // source edge makes ownership incomplete, including a new dynamic import.
-  const rest=source.replace(imports,'').replace(/\bimport\(['"]\.\.\/tools\/[\w./-]+\.js['"]\)/g,'')
-    .replace(/^\s*\/\/.*$/gm,'')
-  const unknown=/\bimport\b(?!\s*\.)|\bexport\s*(?:\*|\{[^{}]*\}\s*from)/.test(rest)
+// The registry already parsed each scene module. Keep just the source
+// locations and reparse edited modules against their current text. A pin
+// and a live session have distinct source trees and distinct registries.
+const inspect=require('./oxregister.cjs')
+let index
+function locations(file,source){
+  if(!index){
+    index=new Map()
+    const pin=process.env.OXFORD_PINNED
+    const cache=pin&&paths.resolve(pin,'root')===process.cwd()?pin:'.cache/oxford'
+    const registry=paths.join(cache,'live/registry/modules.json')
+    if(fs.existsSync(registry)){
+      const {parser,modules}=JSON.parse(fs.readFileSync(registry,'utf8'))
+      const current=fs.statSync(require.resolve('./oxregister.cjs'),{bigint:true})
+      if(parser?.[0]===Number(current.mtimeNs)&&parser[1]===Number(current.size))
+        for(const [path,{stamp,trace}] of Object.entries(modules))if(trace)index.set(path,{stamp,trace})
+    }
+  }
+  const stat=fs.statSync(file,{bigint:true,throwIfNoEntry:false})
+  if(!stat)return inspect(file,source).trace
+  const entry=index.get(file),time=Number(stat.mtimeNs),size=Number(stat.size)
+  if(entry&&entry.stamp[0]===time&&entry.stamp[1]===size)return entry.trace
+  const {trace}=inspect(file,source)
+  index.set(file,{stamp:[time,size],trace})
+  return trace
+}
+
+// Retain the actual edges of the loaded page. Changing the declaration
+// itself requires a new page so no old imported binding survives a rewire.
+function dependencies(file,source,{edges,unknown}){
+  const deps=[],signature=[]
+  for(const [start,end,,spec,binding] of edges){
+    signature.push(source.slice(start,end))
+    if(spec==='three')continue
+    const dep=paths.join(paths.dirname(file),spec),name=builders.get(dep)
+    if(name&&name!==binding)unknown=true
+    deps.push(dep)
+  }
   const unsafe=/\b(?:Math\s*\.\s*random|gradeTerrain|recordFlag|layFlag|laidFlags|finishSites|collectFlags)\b/.test(source)
-  const escapes=edges.some(([,pre,spec])=>{
-    const name=builders.get(paths.join(paths.dirname(file),spec))
-    return name&&!pre.replace(/\s/g,'').startsWith('import{'+name+'}from')
-  })
-  return {deps,unsafe,unknown:unknown||escapes,signature:edges.map(m=>m[0]).join('\n')}
+  return {deps,unsafe,unknown,signature:signature.join('\n')}
 }
-module.exports=function instrument(path,source,replay=false){
-  const original=source
-  source=declarations(path,source,replay)
-  // Only the stock glazier in a measured, cut wall is replayable from
-  // survey data. Bespoke callbacks and gable/mitre cuts require a recipe.
-  if(path.endsWith('/core/facade.js')){
-    source=source.replace('return (x,y,width,height)=>{','const cut=(x,y,width,height)=>{')
-      .replace('return -.12\n  }','return -.12\n  };cut.leaf=depth;return cut')
+
+// Version module specifiers and lazy paint identities in a single pass.
+// The offsets come from the same untouched source as the ownership lines.
+function versioned(file,source,{edges,paint},suffix,stamp){
+  const edits=[]
+  for(const [,,at,spec] of edges)if(spec!=='three'){
+    const change=suffix(paths.join(paths.dirname(file),spec))
+    if(change)edits.push([at,change])
   }
-  if(path.endsWith('/architecture/building.js')){
-    source=source.replace('face.openings.push(item)',
-      'if(!glazier&&f.cut?.leaf&&item.depth<0&&!item.blind)item.leaf=f.cut.leaf;face.openings.push(item)')
+  if(stamp&&paint.length){
+    const revision='@'+stamp(file)
+    for(const at of paint)edits.push([at,revision])
+    edits.sort((a,b)=>a[0]-b[0])
   }
-  if(path.endsWith('/core/scene.js')){
-    const matrix='const m=transform.elements,x=m[12],z=m[14]'
-    if(!source.includes(matrix))throw Error('Missing workshop transform hook')
-    source=source.replace(matrix,matrix+';oxTrace.check(key,m,x,z)')
-      .replace('const api={','const api={surveyParent:scene,describe:item=>oxTrace.describe(scene,item),')
+  if(!edits.length)return source
+  let output='',start=0
+  for(const [end,add] of edits){
+    output+=source.slice(start,end)+add
+    start=end
   }
-  source=source.replace(/\b((?:\w+\.)?footprints)\.push\((?!\.\.\.)/g,'oxTrace.record($1,')
-  for(const match of original.matchAll(/^export const (\w+(?:Roads|Paths)|marstonLink|streets)\s*=\s*\[/gm)){
-    const line=original.slice(0,match.index).split('\n').length
-    source+='\noxTrace.roads('+match[1]+',"'+path+'",'+line+',"'+match[1]+'")'
-  }
-  if(path.endsWith('/survey/plan.js')){
-    source=source.replace('southRoads(street=>streets.push(street))',
-      'southRoads(street=>{oxTrace.mark(street[0]);streets.push(street)})')
-    source=source.replace('outlines.push(transform?', 'oxTrace.transfer(outlines,footprint,transform?')
-  }
-  if(path.endsWith('/survey/plotscape.js')){
-    source=source.replace('outlines.push(', 'oxTrace.record(outlines,')
-  }
-  if(path.endsWith('/survey/streetProfile.js')){
-    source=source.replace('return [line,Math.max','oxTrace.mark(line);return [line,Math.max')
-  }
-  if(path.endsWith('/core/site.js')){
-    source+='\nexport function withSite(next,fn){const previous=build;try{if(next)build=next;return fn(group,previous)}finally{build=previous}}'
-  }
-  // Isolated workshops keep their own collision indexes. Include their
-  // rectangles in the two production passes that read district rows directly.
-  function observe(needle,replacement){
-    if(!source.includes(needle))throw Error('Missing survey dependency in '+path+': '+needle)
-    source=source.replace(needle,replacement)
-  }
-  if(path==='src/survey/plotscape.js')
-    observe('[siteBlocks,yardBlocks,southBlocks]','[siteBlocks,yardBlocks,southBlocks,...oxDeps.districts]')
-  if(path==='src/survey/pavementPlan.js'){
-    observe('for(const f of features.at','oxDeps.panel(i,j,cell);for(const f of features.at')
-  }
-  if(path==='src/activity/footmesh.js'){
-    observe('walls(southBlocks,false)','walls(southBlocks,false);for(const rows of oxDeps.districts)walls(rows,false)')
-    observe('function tile(i,j){','function tile(i,j){oxDeps.tile(i,j,size);')
-  }
-  if(path==='src/survey/streetFittings.js'){
-    observe('function streetFittings(scene){','function streetFittings(scene,oxRaw=false){')
-    observe('const nearby=parts.at(x,z)','if(oxRaw){rows.push(x,z,c,s,w,d,+raised);continue}const nearby=parts.at(x,z)')
-    observe('function close(x,z,c,s,w,d){','oxDeps.paths(close);function close(x,z,c,s,w,d){')
-  }
-  if(source.includes('oxDeps.'))source="import * as oxDeps from '/tools/oxdependencies.js';"+source
-  const part=builders.get(path)
-  if(path.endsWith('/activity/doors.js')){
-    // The paused survey never consumes animated doors. Do not retain discarded parents.
-    source=source.replace('entries.push({parent,door})','')
-  }
+  return output+source.slice(start)
+}
+
+function declared(file,source,{plots,roads},survey,replay){
+  const calls=[]
+  if(/^src\/(districts|colleges|university)\//.test(file)&&(plots.length||replay))
+    calls.push('oxTrace.declare('+JSON.stringify(file)+','+JSON.stringify(plots)+')')
+  if(survey)for(const [name,line] of roads)
+    calls.push('oxTrace.roads('+name+',"'+file+'",'+line+',"'+name+'")')
+  return calls.length?"import * as oxTrace from '/tools/oxowners.js';"+source+'\n'+calls.join('\n'):source
+}
+
+function instrument(file,source,replay=false,state){
+  // The public module owns registration. Import the initial implementation
+  // through the same versioned URL as subsequent revisions.
+  const part=builders.get(file)
   if(part&&!replay){
-    const signature='export function '+part+'('
-    if(source.includes(signature)){
-      source=source.replace(signature,'function '+part+'(')
-      source+='\nimport {register as oxRegister} from "/tools/oxparts.js";export function oxBuild(...args){return oxRegister("'+path+'","'+part+'",'+part+',args)};export {oxBuild as '+part+'}'
+    const entry=JSON.stringify('/'+file+'?part=0')
+    return [
+      'export * from '+entry,
+      'import {'+part+' as draw} from '+entry,
+      'import {register} from "/tools/oxparts.js"',
+      'export function '+part+'(...args){return register("'+file+'","'+part+'",draw,args)}'
+    ].join('\n')
+  }
+  const trace=locations(file,source)
+  if(state){
+    const graph=state.graph??=new Map()
+    if(!graph.has(file)){
+      const info=dependencies(file,source,trace)
+      graph.set(file,info)
+      if(info.unknown)state.incomplete=true
+      for(const dep of info.deps){
+        if(!state.parents.has(dep))state.parents.set(dep,new Set())
+        state.parents.get(dep).add(file)
+      }
     }
+    if(state.versions.size)source=versioned(file,source,trace,dep=>{
+      const rev=state.versions.get(dep)
+      return rev&&'?part='+rev
+    })
   }
-  return original===source?source:"import * as oxTrace from '/tools/oxowners.js';"+source
+  if(file==='src/core/inspection.js')return [
+    "export * as recorder from '/tools/oxowners.js'",
+    "export * as queries from '/tools/oxdependencies.js'",
+    "export const costs=null,profiles=null,preview=null"
+  ].join('\n')
+  return declared(file,source,trace,true,replay)
 }
-
-// A row's call stack ends at its loop. Index explicit plot IDs at their
-// declarations without adding fields to production specifications.
-function declarations(path,source,replay=false){
-  if(!/^src\/(districts|colleges|university)\//.test(path))return source
-  const ids=[]
-  for(const match of source.matchAll(/\bid:\s*['"]([\w-]+\/[\w./-]+)['"]/g)){
-    ids.push([match[1],source.slice(0,match.index).split('\n').length])
-  }
-  return ids.length||replay?source+'\noxTrace.declare('+JSON.stringify(path)+','+JSON.stringify(ids)+')':source
+module.exports=instrument
+module.exports.workshop=(file,source,suffix,stamp)=>{
+  const trace=locations(file,source)
+  return declared(file,versioned(file,source,trace,suffix,stamp),trace,false,false)
 }
-module.exports.declarations=declarations
-
-module.exports.imports=function(state,file,source){
-  const graph=state.graph??=new Map()
-  if(!graph.has(file)){
-    const info=dependencies(file,source)
-    graph.set(file,info)
-    if(info.unknown)state.incomplete=true
-    for(const dep of info.deps){
-      if(!state.parents.has(dep))state.parents.set(dep,new Set())
-      state.parents.get(dep).add(file)
-    }
-  }
-  return source.replace(imports,(_,pre,spec,post)=>{
-    const rev=state.versions.get(paths.join(paths.dirname(file),spec))
-    return pre+spec+(rev?'?part='+rev:'')+post
-  })
-}
+module.exports.movement=(file,source,suffix)=>versioned(file,source,locations(file,source),suffix)
 
 // A different request (including iterate) may consume the edit before
 // a named audit. Retain all the input names, not just the root's mtime.
@@ -157,9 +153,8 @@ module.exports.replacements=function(state,changed){
   }
   for(const file of changed){
     if(!owned.has(file)||!fs.existsSync(file))return
-    const source=fs.readFileSync(file,'utf8'),info=dependencies(file,source)
+    const source=fs.readFileSync(file,'utf8'),info=dependencies(file,source,locations(file,source))
     if(info.unsafe||info.unknown||info.signature!==state.graph.get(file).signature)return
-    if(roots.has(file)&&!source.includes('export function '+builders.get(file)+'('))return
   }
   // Re-evaluate private helpers too. They can close over counters or a
   // seeded sequence. All consumers see one fresh copy, in construction order.

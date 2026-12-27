@@ -1,22 +1,12 @@
 import {militaryCollege,barracks} from './cowleyVillageWorks.js'
 import {churchCowley} from './cowleyVillageChurch.js'
-import {tree} from '../../landscape/trees.js'
+import {marshLane,cowleyOrchards} from './cowleyFields.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {run,face,opening,trim,slate,door,oak,pi,sides,iron} from '../../architecture/range.js'
 import {house,shell,sash,sign,gable,boundary,brick,red,stone,buff,lime,belt,outbuilding} from './oldHeadingtonFabric.js'
-
-export const cowleyVillageViews=[
-  ['Cowley',3495,2268,69,6],
-  ['Cowley High Street',3353,2458,43,4],
-  ['Temple Cowley',3510,2102,35,5],
-  ['Church Cowley',2954,2703,48,10],
-  ['Cowley Barracks',4043,1406,62,12],
-  ['Cowley Steam Plough Works',2993,2483,46,6],
-  ['Temple Cowley from above',3418,2397,23,-28,162]
-]
 
 // The redeveloped works site has a steep bank through the middle
 // of the long assembly shops. Grade the yard from the two street
@@ -68,14 +58,12 @@ function oxfordRoad(s){
   belt(s,[[2498,1324],[2593,1244],[2652,1162]],5.5,18)
   belt(s,[[2680,1524],[2849,1351],[2962,1416]],8.3,20)
   belt(s,[[2724,1582],[2820,1645],[2899,1737]],9.5,18)
-  belt(s,[[2821,1714],[2795,1734],[2739,1778]],7.1,19)
-  belt(s,[[2513,1650],[2636,1784],[2687,1883]],6.8,15)
-  // Allotments on either side of Marsh Lane.
-  for(let j=0;j<13;j++){
-    const x=2552+j*5,z=1696+j*5.6
-    path([[x,z],[x-64,z+47]],4.1,{colour:j%3?'#8a704c':'#74613e',height:.08})
-    if(j%4===0)outbuilding(x-64,z+47,x-61,z+50,2.5,1.87,.7)
+  // Sheds on the lower allotment plots beside Marsh Lane.
+  for(const j of [0,4,8,12]){
+    const x=2488+j*5,z=1743+j*5.6
+    outbuilding(x,z,x+3,z+3,2.5,1.87,.7)
   }
+  marshLane(s)
   const exeter=house(2983,1833,2990,1841,11,6.52,3,red)
   sign(exeter,'EXETER HALL',6.2)
   sign(house(3137,1785,3125,1786,9,6.05,3,brick),'BULLINGDON ARMS',7.2)
@@ -151,10 +139,6 @@ function highStreet(s){
   belt(s,[[3276,2509],[3302,2572]],5.7,13)
   belt(s,[[3223,2498],[3208,2380],[3261,2322]],7.87,13)
   belt(s,[[3426,2412],[3452,2382],[3456,2373]],6.1,12)
-  for(let j=0;j<5;j++)for(let i=0;i<4;i++){
-    tree(s,3166+j*10,2411+i*14-j*2,4.89+.61*Math.sin(i+j))
-    tree(s,3339+i*19+j*11,2692-i*11+j*18,5.15+.68*Math.cos(i-j))
-  }
 }
 
 // OS 1900: the Steam Plough Works occupied the corner before
@@ -235,7 +219,7 @@ function temple(s){
   belt(s,[[3280,1851],[3369,1876],[3410,1899]],6.6,14)
   belt(s,[[3527,1927],[3508,1994],[3451,2079]],6,13)
   belt(s,[[3469,1888],[3477,1857],[3529,1874]],8,12)
-  for(let i=0;i<9;i++)for(let j=0;j<4;j++)tree(s,3284+i*20-j*11,1902+i*9+j*21,5.83+.61*Math.sin(i+j))
+  cowleyOrchards(s)
 }
 
 function schools(s){

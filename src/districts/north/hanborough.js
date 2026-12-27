@@ -1,64 +1,16 @@
+import {crossings,crown,local} from './hanboroughLevels.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
 import {grid} from '../../survey/southRoads.js'
-import {wortonBridge,burleighBridge,farmBridge,brookBridge,pondBridge,
-  riverBridge,floodBridge,sluice} from '../../survey/worton.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
-import {parkPlanting} from './blenheimWoods.js'
-import {hedge} from './duckWest.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
-import {path,parcel,pasture,gravel} from '../../landscape/cover.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {hanboroughRoads} from '../../survey/hanborough.js'
+import {pinsley,pinsleyFirs,pinsleyRoutes,rides,lodgeWay,eastWay,stationWay,goodsWood,lodgeBelt,follyGrove} from '../../survey/pinsleyWood.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {path,parcel,gravel} from '../../landscape/cover.js'
 import {run,sides,arch,stone,trim,brick,slate,oak} from '../../architecture/range.js'
 import {dormer,stoneSlate} from './wolvercotHouses.js'
 import {house,barn,boundary} from './ducklington.js'
-
-// OS SP4314 BM 277.3 (railway), SP4414 BM 230.0 (Evenlode) and
-// SP4308 Chilmore Bridge. Interpolate the road crowns from the bench
-// marks and EA DTM beyond the banks. Widths inside the parapets.
-// Share the OS axis and both landings with the highway centre line.
-// RAIB 01/2024 §19 describes the single skew arch of the 1853 Yarnton
-// Road bridge. The other two rail crossings follow their own GWR
-// chords. Rises and wing walls inferred from the cutting and EA DTM.
-function crossing(axis,width,span,top,left,right,details){
-  return {...axis,end:axis.length,width,span,top,left,right,...details}
-}
-const crossings=[
-  {a:-7834,b:-7793.2,angle:-.062,width:6.7,span:24,end:46,top:19.79,left:19.87,right:18.27,rail:.576},
-  {a:-6955,b:-7737,angle:.496,width:6.1,span:9,end:21,top:5.49,left:4.52,right:4.56},
-  {a:-7991,b:-2472,angle:1.289,width:6.8,span:4,end:16,top:-.69,left:-1.28,right:-1.07},
-  crossing(wortonBridge,5.5,13,12.27,7.83,9.04,{rail:.414}),
-  crossing(burleighBridge,5.02,16,16.94,12.94,12.15,{rail:.599}),
-  crossing(farmBridge,3.1,12,15.92,13.86,10.94,{rail:.519}),
-  crossing(brookBridge,7.88,4.1,3.82,3.24,3.44,{radius:2.7,rise:1.13}),
-  crossing(pondBridge,5.21,3.4,3.57,3.15,3.24,{radius:2.25,rise:1}),
-  crossing(riverBridge,5.62,9.3,1.68,-2.16,1.44,{radius:7.5,rise:4}),
-  crossing(floodBridge,6.24,6,-1.51,-2.76,-2.66,{radius:4.3,rise:1.47}),
-  crossing(sluice,1.8,2.7,-2.13,-2.18,-2.12,{timber:true}),
-  // SP4311 BM 212.8 and SP4309. Keep the three pecked routes on
-  // narrow timber spans. Deck levels and trestle construction inferred.
-  {a:-7552,b:-4642,angle:1.798,width:5.9,span:3.8,end:13,top:.99,left:.91,right:.82,radius:1.68,rise:.58},
-  // The FP west of City Farm crosses on the gravel bed at the ford.
-  {a:-8864,b:-4662,angle:-1.249,width:2.64,span:2.4,end:9.49,top:7.48,left:7.98,right:8.04,ford:true},
-  {a:-7991,b:-4858,angle:Math.PI/2,width:1.72,span:3.2,end:7,top:3.54,left:3.6,right:3.32,plank:true},
-  {a:-6634.5,b:-6077.4,angle:1.914,width:1.5,span:8,end:13.38,top:1.7,left:1.08,right:1.5,plank:true},
-  {a:-6812,b:-3958,angle:.359,width:1.56,span:4.4,end:8.54,top:-1.52,left:-1.38,right:-1.69,plank:true}
-]
-function crown(p,x){
-  const t=Math.max(0,(Math.abs(x)-p.span)/(p.end-p.span))
-  return p.top+t*((x<0?p.left:p.right)-p.top)
-}
-function local(p,a,b){
-  const c=Math.cos(p.angle),s=Math.sin(p.angle)
-  return [(a-p.a)*c+(b-p.b)*s,(b-p.b)*c-(a-p.a)*s]
-}
-export function hanboroughDeck(a,b){
-  for(const p of crossings){
-    if(Math.abs(a-p.a)>p.end+4||Math.abs(b-p.b)>p.end+4)continue
-    const [x,z]=local(p,a,b)
-    if(Math.abs(x)<=p.end&&Math.abs(z)<=p.width/2+.24)return crown(p,x)
-  }
-  return null
-}
 export function gradeBridges(){
   for(const p of crossings){
     const r=p.end+8
@@ -76,7 +28,11 @@ export function gradeBridges(){
         return t>0?h+t*(bed-h):h
       }
       if(p.plank){
-        const t=Math.min(1,(p.end+3-Math.abs(x))/3,(Math.abs(x)-p.span+1)/2,(3.5-Math.abs(z))/2)
+        // At the wharf the last board falls inside a 4 m triangle.
+        // Seat all three corners of that triangle on the west bank
+        // without extending the grade into the channel.
+        const pad=p.westLanding&&x<0?1.6:0
+        const t=Math.min(1,(p.end+3+pad-Math.abs(x))/3,(Math.abs(x)-p.span+1)/2,(3.5+pad-Math.abs(z))/2)
         const deck=crown(p,Math.max(-p.end,Math.min(p.end,x)))
         return t>0?h+t*(deck-.06-h):h
       }
@@ -198,25 +154,37 @@ function bridges(){
 
 export function hanborough(g){
   bridges()
-  // OS SP4213: Pinsley Wood, between the Church Road and the station.
-  // Generalise the scalloped coppice edge, leave the headlands clear.
-  const wood=[[-8531,-7035],[-8436,-7155],[-8456,-7245],[-8230,-7388],
-    [-8095,-7378],[-7994,-7290],[-7900,-7202],[-7775,-7258],[-7708,-7119],
-    [-7751,-6953],[-7848,-6822],[-7784,-6726],[-7906,-6497],[-8159,-6714],
-    [-8300,-6669],[-8510,-6852]]
-  parcel(wood,{colour:'#61723b',height:.13})
-  parkPlanting(g).wood(wood,25,14,23)
+  const p=estatePlanting(g,[hanboroughRoads,pinsleyRoutes])
+  farmlandV2(g,{parcels:[pinsley,goodsWood,lodgeBelt,follyGrove].map((points,id)=>({id,points,use:'wood'})),
+    paths:[{points:lodgeWay,width:1.34},{points:eastWay,width:1.42},{points:stationWay,width:1.55}]
+  })
+  for(const ride of rides)path(ride,3.3,{colour:'#7d8345',height:.077,priority:2})
+
+  // Botley West ES Appendix 9.1, Pinsley Wood LWS, suggests oak and
+  // ash today. Infer the stools and age structure at the Lodge fork.
+  // Leave the angle of the cross ride clear between the two groups.
+  p.close(-7892,-6615,18.1,'oak',7)
+  p.close(-7907,-6612,20.2,'ash',6)
+  p.close(-7904,-6631,14.7,'oak',6)
+  for(const firs of pinsleyFirs)p.wood(firs,11,12,18,1)
+  // The small southern spur has mixed conifers. Give it first claim
+  // on the ground before filling the larger deciduous compartment.
+  p.wood([[-8011,-6713],[-7859,-6700],[-7912,-6551],[-7951,-6570],[-8033,-6634]],13,9,15,.55)
+  p.wood(pinsley,23,14,23)
+  p.wood([[-7880,-6663],[-7843,-6696],[-7827,-6668],[-7872,-6600],[-7885,-6618]],9,2.2,5,0,'hazel')
+  p.wood([[-8101,-6648],[-8052,-6627],[-8016,-6593],[-8049,-6603]],8,2.7,5.3,0,'hazel')
+  p.line([[-7720,-7009],[-7624,-7010],[-7524,-7009]],31,10,14,0,'elm')
 
   // Looking west from the railway bridge, Hanborough Parish Appraisal
   // p.10. Continue the coping to the verges with field gates beyond.
   boundary([[-7880,-7794.2],[-7894,-7794.3],[-7910,-7795.7]],.94)
   boundary([[-7880,-7786.5],[-7897,-7785.5],[-7907,-7786.2]],.89)
-  hedge([[-7911,-7796],[-7944,-7799],[-7980,-7803]],1.08)
-  hedge([[-7917,-7786],[-7941,-7786],[-7978,-7791]],1.32)
+  p.hedge([[-7911,-7796],[-7944,-7799],[-7980,-7803]],1.08)
+  p.hedge([[-7917,-7786],[-7941,-7786],[-7978,-7791]],1.32)
   for(const [a,b,h] of [[-7921,-7781,19],[-7949,-7780,15],[-7977,-7812,16],
     [-7886,-7771,11],[-7863,-7768,16],[-7823,-7761,13],[-7799,-7740,12],
     [-7777,-7732,10],[-7761,-7716,14],[-7739,-7707,12],[-7715,-7682,15]])
-    broadleaf(g,a,b,h,true)
+    p.stand(a,b,h)
   // OS plots 280, 284, 291, 43. Handborough Lodge, station cottages,
   // mill road cottages and Hanborough Folly. Bay details are inferred.
   house([-7707,-7787.7,-7728,-7787.7],9.3,5.19,2.45,'sddssdss','ss-ss-ss',slate,'lcr')
@@ -264,17 +232,18 @@ export function hanborough(g){
   barn([-7535,-5297,-7545,-5297],6.4)
   path([[-7556,-5310],[-7526,-5310]],4)
 
-  // Plots 45, 279 and 283: the riverside grove, triangular plantation
-  // below the goods shed and belt behind the lodge. Individual trees inferred.
-  for(const [a,b,w,d,n] of [[-6839,-7770,53,43,24],[-7556,-7543,52,28,27],[-7567,-7869,65,13,17]]){
-    for(let i=0;i<n;i++){
-      const x=a+w*Math.sin(i*27),z=b+d*Math.cos(i*7.45)
-      if(a===-7567&&z>-7861-.24*(x+7567))continue
-      tree(g,x,z,8+3*Math.sin(i*1.7),i)
-    }
-  }
+  // SP4314. Keep the breaks each side of the Lodge drive and the
+  // broadleaves of 45 separate from mixed plantations 283 and 287.
+  p.wood(goodsWood,15,9,15,.32)
+  p.wood(lodgeBelt,16,10,19,.43)
+  p.wood(follyGrove,17,9,15)
   for(const [a,b] of [[-6984,-7740],[-6988,-7734],[-6976,-7759],[-6952,-7750],[-6942,-7776],[-6938,-7700]])
-    tree(g,a,b,11+3*Math.cos(a))
-  for(let i=0;i<15;i++)tree(g,-7151+11.5*i,-7852+6*i,10+3*Math.sin(i*3.6),i)
-  parcel([[-7609,-7503],[-7585,-7566],[-7566,-7600],[-7474,-7542],[-7524,-7511]],pasture)
+    p.stand(a,b,11+3*Math.cos(a))
+  // The road trees stop at a long opening opposite 293. Sizes and
+  // species inferred from the two symbol sizes and the river margin.
+  for(const [a,b,h] of [[-7150,-7856,13],[-7138,-7850,11],[-7128,-7845,8],
+    [-7111,-7835,12],[-7102,-7830,8],[-7089,-7822,14],[-7041,-7791,8],
+    [-7017,-7781,13],[-6996,-7770,12],[-6982,-7764,8],[-6974,-7758,7]])
+    p.stand(a,b,h,false,4,true,h<10?'alder':'ash')
+  p.finish()
 }

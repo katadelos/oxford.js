@@ -1,9 +1,14 @@
+import {rootsLifted} from './marstonFieldsGrowth.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {run,groundLevel} from '../../architecture/range.js'
 import {path,parcel,surface} from '../../landscape/cover.js'
+import {meadHedges,newBanks} from '../../survey/marstonMargins.js'
 import {fieldEdges} from './newMarstonEdges.js'
 import {current} from '../../landscape/v2/season.js'
-import {gardenTree,willow,broadleaf,shrub} from '../../landscape/trees.js'
+import {treatment,workedCycle,workedParcels} from '../../landscape/v2/husbandry.js'
+import {estatePlanting} from '../north/blenheimWoods.js'
+import {marstonRoads} from '../../survey/marstonSurvey.js'
+import {gardenTree,shrub} from '../../landscape/trees.js'
 import {plantRows,earthRidge,colonies,rick} from './newMarstonFlora.js'
 
 // 1913. Kelly's, New Marston, Commercial lists the allotment association
@@ -13,11 +18,11 @@ import {plantRows,earthRidge,colonies,rick} from './newMarstonFlora.js'
 // Individual tenancies, vegetables, timing and the limits of the plots
 // within the field are choices. No association of a tenant with a bed.
 const soil={colour:'#775738',height:0,priority:5}
-const earth={colour:'#93724e',height:.012,priority:6}
+const earth={colour:'#93724e',height:0,priority:6}
 const tilth={colour:'#644c36',height:0,priority:6}
-const stock={colour:'#556a39',height:.19*current.growth,priority:7}
-const leaf={colour:'#768942',height:.085*current.growth,priority:7}
-const ridge={colour:'#627b3d',height:.21*current.growth,priority:7}
+const stock={colour:current.leaf?'#556a39':'#755b40',height:0,priority:7}
+const leaf={colour:current.growth<.4?'#6c6045':'#768942',height:0,priority:7}
+const ridge={colour:!rootsLifted?'#627b3d':'#78543a',height:0,priority:7}
 const trodden={colour:'#a18b60',height:.019,priority:10}
 const plans=[
   [stock,stock,earth,stock],[leaf,tilth,ridge,leaf],[ridge,ridge,earth,leaf],
@@ -26,7 +31,7 @@ const plans=[
 
 // Give the end strips their real taper. The transverse walking strip,
 // worked soil, ridges and short drills share the same sloping ground.
-function plots(s,a,b,A,B,left,right,order,nursery=false){
+export function plots(s,a,b,A,B,left,right,order,nursery=false){
   const f=run(a,b,A,B),w=f.w/order.length
   const rows=[],broad=[],young=[]
   const depth=x=>left+(right-left)*(x/f.w+.5)
@@ -46,21 +51,21 @@ function plots(s,a,b,A,B,left,right,order,nursery=false){
       for(let k=0;k<drills;k++){
         const X=u+(v-u)*(k+.5)/drills
         const plants=bed===stock?young:bed===ridge?rows:broad
+        const crossing=depth(X)*.53
         if(bed===ridge){
-          earthRidge(f,X,.79,depth(u)*.53-.43)
-          earthRidge(f,X,depth(u)*.53+.49,end+.42)
+          earthRidge(f,X,.79,crossing-.52)
+          earthRidge(f,X,crossing+.52,end+.42)
         }
         const step=bed===stock?1.23:bed===ridge?.65:.59
         for(let d=1.38+k*.26;d<end;d+=step){
           const phase=d*.59+X*1.91
-          if(Math.sin(phase*3+i)>.94||Math.abs(d-depth(u)*.53)<.47)continue
+          if(Math.sin(phase*3+i)>.94||Math.abs(d-crossing)<.64)continue
           const U=X+.061*Math.cos(phase),Z=-d+.048*Math.sin(d*3+i)
           plants.push({x:U,z:Z,y:groundLevel(f,U,Z),yaw:2.4*phase})
         }
       }
     }
-    const mid=depth(x)*.53
-    path([f.point(x,-mid),f.point(x+w,-mid)],.61,trodden)
+    path([f.point(x,-depth(x)*.53),f.point(x+w,-depth(x+w)*.53)],.61,trodden)
     if(nursery||plan!==4)continue
     const [X,Z]=f.point(x+w*.6,-depth(x+w*.6)+.78)
     gardenTree(s,X,Z,3.6+i*.16,0x718341)
@@ -74,7 +79,11 @@ function cultivation(s){
   plots(s,2005,-1003,2061,-1005,25,24,[0,4,0,3,0,0,1],true)
   plots(s,1950,-922,1999,-928,43,45,[4,0,2,3,4,0],true)
   plots(s,2007,-928,2028,-932,42,36,[5,0,1],true)
-  path([[1944,-990],[1945,-973],[1946,-936],[1945,-907]],1.38,trodden)
+  // 876, Cherwell inset. Come round the eastern end of the yard
+  // and the short return of the boundary, then take the opening
+  // by Tilehurst Cottages. The two small bends are inferred.
+  path([[1944,-990],[1949.4,-989],[1949.4,-980],[1944.5,-975],[1944.5,-971],
+    [1946,-936],[1945,-917],[1939,-913],[1939,-908],[1945,-907]],1.38,trodden)
   // Edgeway north. Leave turning space at both gates and the grass
   // triangle up to the partition behind the easternmost holdings.
   plots(s,1599,-720,1655,-678,39,55,[1,5,3,4,1,2,5,4,3])
@@ -95,51 +104,9 @@ function cultivation(s){
 // Each optional third ordinate is the clear gap between gateposts.
 // Field side is on the right, so the open leaf folds into grass.
 function margins(s){
-  // SP52 06–07. The mead divisions follow the long channel bends.
-  // Split the three hedge lines on the pecked mead path at the stiles.
-  // Keep the avenues and pollard stools away from these openings.
-  for(const line of [
-    [[1859,-180],[1950,-195],[2074,-218],[2140,-247]],
-    [[1271,-766],[1390.5,-684.34]],[[1394.9,-681.32],[1410,-671],[1569,-559],[1691,-494],[1829,-469]],
-    [[1312,-839],[1446,-762.7]],[[1451.35,-759.63],[1463,-753],[1500,-724]],
-    [[1511,-859],[1652,-757]],
-    [[1335,-984],[1504,-911],[1506.65,-909.7]],[[1511.34,-907.4],[1622,-853],[1742,-802]]
-  ])laidHedge(s,line,1.37,{management:'laid',width:1.02,
+  for(const line of meadHedges)laidHedge(s,line,1.37,{management:'laid',width:1.02,
     species:{hawthorn:6,blackthorn:3,hazel:1}})
-  const boundaries=[]
-  function verge(points,management='trimmed',kind='hedge'){
-    let at=0
-    const gaps=[]
-    for(let i=1;i<points.length;i++){
-      const [x,z,width]=points[i],[a,b]=points[i-1]
-      at+=Math.hypot(x-a,z-b)
-      if(width)gaps.push([at,width+.2])
-    }
-    boundaries.push({points:points.map(([a,b])=>[a,b]),gaps,kind,management,
-      width:management==='laid'?.82:1.02,
-      species:management==='laid'?{hawthorn:8,blackthorn:2}:{blackthorn:3,hazel:2,hawthorn:6}})
-  }
-  verge([[1914,-1139],[1890,-1091],[1876,-1062,4.2],[1869,-1047],[1858,-1007],[1851,-975]],'laid')
-  verge([[1829,-845],[1830,-841,3.8],[1830,-828],[1829,-804],[1829,-781]],'trimmed','fence')
-  verge([[1829,-781],[1829,-733],[1830.5,-704,4],[1834,-656],[1837,-611]])
-  // Two entrances into the allotments and a narrower cross path
-  // between them and the last garden hedge above the turn.
-  verge([[1721,-651],[1710,-640],[1704,-644]],'laid')
-  verge([[1697,-647],[1674,-663],[1661.7,-670,3.6],[1650,-680],[1615,-706],
-    [1595,-722,3.6],[1575,-736],[1566,-742]],'laid')
-  verge([[1863,-184],[1863,-203],[1857,-245],[1854.7,-273,4],[1855,-302],[1858,-352],
-    [1856,-380],[1854.2,-401.5,4.4],[1850,-444],[1850,-454],[1865,-455]])
-  // The transverse stock fence continues the step on William's
-  // eastern boundary. Split it for passage between the hay closes.
-  verge([[2139,-410],[2141,-370],[2102,-370],[2054,-369],[2038,-368,4.3],
-    [1952,-365],[1860,-362]],'trimmed','fence')
-  // Shallow grassed grips on the wet side. The two spoil lips are
-  // broken where the pecked footpath crosses the field division.
-  const grip=points=>boundaries.push({points,gaps:[],kind:'ditch'})
-  grip([[1277,-762],[1369,-696],[1384,-685]])
-  grip([[1394,-678],[1412,-664],[1474,-620],[1543,-571]])
-  grip([[1293,-512],[1325,-497],[1374,-471],[1458,-429],[1525,-392]])
-  fieldEdges(s,boundaries)
+  fieldEdges(s,newBanks)
   // Bare throats widen on the field side. Let the dark marks of
   // the wheels diverge as they leave the post and run into grass.
   for(const [a,b,end] of [
@@ -166,7 +133,7 @@ function margins(s){
 // (Oxford Heritage Asset Register recommendations 2025, New Marston
 // Meadows). Widths, direction and individual wetter furrows estimated.
 const annual=current.growth
-const hay={colour:'#a5a257',height:.49*annual,priority:-6}
+const hay=treatment('hay',9)
 const grazed={colour:'#8a994d',height:.14*annual,priority:-6}
 const ley={colour:'#899045',height:.32*annual,priority:-6}
 const low={colour:'#7b924c',height:.54*annual,priority:-5}
@@ -175,12 +142,18 @@ const damp={colour:'#788548',height:.59*annual,priority:-3}
 const fringe={colour:'#667940',height:.43*annual,priority:-2}
 
 function meadow(points,along,material,interval){
+  const standing=material===hay
+  if(standing){
+    const {height,colour}=workedCycle(hay.worked,current.day)
+    material={height,colour,worked:hay.worked,priority:-6}
+    workedParcels.push({points,use:'hay',tone:hay.tone,bearing:along-Math.PI/2,head:2.15,pitch:interval,priority:-6})
+  }
   parcel(points,material)
   const X=points.map(p=>p[0]),Z=points.map(p=>p[1])
   const a=Math.min(...X),b=Math.min(...Z),A=Math.max(...X),B=Math.max(...Z)
   const r=Math.hypot(A-a,B-b)*.6
-  surface([a,b,A,B],{...material,colour:material===hay?'#96984d':'#819147',
-    height:material.height+.054*annual,priority:-5},g=>{
+  surface([a,b,A,B],{...material,colour:standing&&annual>.64?'#96984d':'#819147',
+    height:material.height+(standing?0:.054*annual),priority:-5},g=>{
     g.beginPath()
     for(const [x,z] of points)g.lineTo(x,z)
     g.closePath()
@@ -291,21 +264,25 @@ function southernCloses(){
 }
 
 function fieldTrees(s){
+  const trees=estatePlanting(s,[marstonRoads])
   for(const [a,b,h] of [
     [2247,-1103,12],[2280,-1078,11],[2237,-1038,8],[2277,-1030,9],
     [1873,-260,9],[1892,-258,11],[1912,-253,10],[1930,-251,8],
     [1973,-245,10],[2004,-244,9],[2041,-238,11],[2080,-236,10],
     [2136,-443,9],[2140,-418,8],[1871,-1051,9],[1818,-717,7]
-  ])broadleaf(s,a,b,h,h>9)
+  ])trees.stand(a,b,h,false,3,h>9)
   // Pollard stools stand landward of the brook, well clear of the
   // pecked path. The longer gap across Ferry preserves the view down
   // the two successive fields. Species and height are estimates.
+  for(const [a,b,h] of [[1257,-784,6.5],[1263,-809,8.1],[1464,-426,6.9],[1528,-390,8.6]])
+    trees.close(a,b,h,'pollard')
   for(const [a,b,h] of [
-    [1257,-784,6.5],[1263,-809,8.1],[1286,-866,7.3],[1302,-885,6.6],
+    [1286,-866,7.3],[1302,-885,6.6],
     [1352,-927,8.7],[1411,-964,7.2],[1444,-984,8.3],[1482,-1007,6.1],
     [1314,-505,7.6],[1329,-494,6.3],[1379,-466,7.3],[1438,-437,8.4],
-    [1464,-426,6.9],[1528,-390,8.6],[1543,-380,6.4]
-  ])willow(s,a,b,h)
+    [1543,-380,6.4]
+  ])trees.stand(a,b,h,false,4,true,'pollard')
+  trees.finish()
   for(const [a,b,h] of [
     [1259,-769,1.93],[1288,-758,2.14],[1360,-698,1.44],[1374,-690,1.7],
     [1456,-638,1.36],[1459,-636,1.93],[1523,-591,1.5],[1561,-562,2.36],

@@ -6,32 +6,6 @@ import {tree} from '../../landscape/trees.js'
 import {path} from '../../landscape/cover.js'
 import {world} from '../../survey/southRoads.js'
 
-// North Ward, c.1905. OS 25-inch, relative to E451000 N206500.
-// Front endpoints are wall lines (excluding bays). Keep breaks in the
-// terrace for side lanes and the changes of bearing at the two doglegs.
-// Compare WMRA Kingston Road, 1876 survey, published 1887, and Oxfordshire
-// History Centre postcard of 1905 looking north from Walton Well Road.
-export const kingstonRoads=[
-  [[[-450,-948],[-452,-994],[-453,-1034],[-453,-1098],[-451,-1168]],8.5,true],
-  // The first 59 m of Southmoor Road belong to the Walton Well sheet.
-  [[[-531.5,-867.5],[-534,-884],[-537,-910],[-538,-947],[-536,-992],[-532,-1052],[-526,-1099],[-520,-1138],[-511,-1178]],6.7,true],
-  [[[-536,-992],[-489,-993.4],[-451,-994]],5.9,true],
-  [[[-529.5,-808.5],[-527,-818],[-509,-825],[-465,-845],[-431,-855]],6.2,true],
-  [[[-436,-865],[-399,-884],[-359,-912],[-326,-936],[-293,-965],[-250,-987],[-207,-1007],[-157,-1028],[-139,-1031]],7.1,false],
-  [[[-326,-936],[-307,-891],[-289,-860]],6.4,true],
-  [[[-415,-812],[-384,-822],[-329,-843],[-289,-860],[-256,-867],[-193,-888],[-135,-911],[-95,-927]],5.7,true],
-  [[[-289,-860],[-282,-845],[-277,-824],[-272,-790]],2.1,false]
-]
-export const kingstonViews=[
-  ['Kingston Road',-426,-845,338,1.7,9],
-  ['Rolfe’s terraces',-452.9,-1060,68,1.7,9],
-  ['Southmoor Road',-535,-983,5,1.7,8],
-  ['Longworth Road',-516,-823,66,1.7,8],
-  ['Leckford Road',-411,-877,53,1.7,9],
-  ['Plantation Road',-372,-827,73,1.7,8],
-  ['Leckford Place',-294,-871,336,1.7,9],
-  ['Kingston Road from above',-402,-753,345,166,-41]
-]
 const buff='#c09a6c',red='#aa5941',clay='#94503b',cream='#e4d8bd',stock='#b08860'
 // EA 1m DSM less DTM E450390–450960, N207240–207740 and Earth
 // obliques over -433,-936. Southmoor ridges mostly 10–12 m, Kingston

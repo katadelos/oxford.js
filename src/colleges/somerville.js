@@ -13,13 +13,6 @@ import {broadleaf} from '../landscape/trees.js'
 // decades". The 1903 library, Maitland and Wolfson are outside this date.
 // EA 1m DSM minus DTM for surviving ridges. Rear elevations, service
 // buildings, planting and the lodge detail are inferred.
-export const somervilleViews=[
-  ['Somerville College',80.4,-546.5,259,1.7,6],
-  ['Walton House',4,-501,12,1.7,14],
-  ['Somerville West',-67,-424,318,1.7,12],
-  ['Somerville from above',-2,-390,340,95,-49]
-]
-
 export function somerville(s){
   somervilleWalton()
   somervilleWest()

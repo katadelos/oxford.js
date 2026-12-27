@@ -1,6 +1,7 @@
 import {run,groundLevel} from '../../architecture/range.js'
-import {parcel,path,surface,oval} from '../../landscape/cover.js'
-import {broadleaf,willow,shrub} from '../../landscape/trees.js'
+import {parcel,path,oval} from '../../landscape/cover.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {hillHay,driftEdge} from '../../survey/coggesBanks.js'
 import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {current} from '../../landscape/v2/season.js'
@@ -8,7 +9,8 @@ import {random} from '../../landscape/v2/wood.js'
 import {turnpike} from '../../survey/barnardGate.js'
 import {hillLane,meadowWalk,clementsWalk} from '../../survey/cogges.js'
 import {mitres} from '../../survey/streetProfile.js'
-import {fieldFlora} from './coggesFlora.js'
+import {fieldFlora,coggesStand,fieldStand} from './coggesFlora.js'
+import {osier} from './millOsier.js'
 
 // Cogges, 1913. NLS OS 25-inch SP3609–3709, Witney inset and the county
 // sheets between Newland and Shores Green. Kelly's, Oxfordshire, Cogges
@@ -17,13 +19,10 @@ import {fieldFlora} from './coggesFlora.js'
 // alluvial meadow, a dry spur at the village, workable limestone slopes
 // eastwards. The plans give enclosures and allotments, not a crop return.
 // The distribution of hay, standing grain and grazed leys is a choice.
-const {growth,grain}=current
+const {growth}=current
 const grazing={colour:'#83924b',height:.126*growth}
 const ley={colour:'#8c9a4d',height:.222*growth}
 const wet={colour:'#718546',height:.295*growth}
-const aftermath={colour:'#a7a05d',height:.085*growth}
-const hay={colour:'#9b9c50',height:.387*growth}
-const corn={colour:grain>.65?'#a5a354':'#889149',height:.14+.55*grain}
 const stony={colour:'#a29d60',height:.123*growth,priority:3}
 const verge={colour:'#849048',height:.32*growth,priority:3}
 const tread={colour:'#ab9770',height:.023,priority:11}
@@ -31,51 +30,25 @@ const loam={colour:'#806444',height:0,priority:3}
 const seed={colour:'#7f8c40',height:.11*growth,priority:4}
 const leaf={colour:'#617d40',height:.25*growth,priority:4}
 
-function clip(points,material,draw){
-  const x=points.map(p=>p[0]),z=points.map(p=>p[1])
-  surface([Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z)],material,g=>{
-    g.beginPath()
-    for(const [u,v] of points)g.lineTo(u,v)
-    g.closePath()
-    g.clip()
-    draw(g)
-  })
-}
-
-// Work parallel to the longest serviceable side of each close. Beds stop
-// at the headland. The narrow missed cuts in the hay retain standing grass.
-function field(points,material,axis,swath){
-  parcel(points,{...material,priority:1})
-  if(!axis)return
-  const arable=material===corn,cut=material===aftermath
-  const [a,b]=points[0],angle=Math.atan2(axis[1],axis[0])
-  const r=Math.max(...points.map(([x,z])=>Math.hypot(x-a,z-b)))
-  const shade=arable?{colour:'#949046',height:corn.height*.81}:
-    cut?{colour:'#b6a661',height:.225*growth}:{colour:'#94964a',height:.32*growth}
-  clip(points,{...shade,priority:1},g=>{
-    g.translate(a,b)
-    g.rotate(angle)
-    g.beginPath()
-    g.lineWidth=swath*(cut?.18:arable?.25:.42)
-    for(let i=-Math.ceil(r/swath)*swath;i<r;i+=swath){
-      const bend=.42*Math.cos(i*.061)
-      g.moveTo(-r,i+bend)
-      g.quadraticCurveTo(r*.26,i+1.7*bend,r,i-bend)
-    }
-    g.stroke()
-  })
-  clip(points,{colour:arable?'#99924f':'#8c9149',height:(cut?.095:.18)*growth,priority:2},g=>{
-    g.lineWidth=arable?9.2:cut?6.3:3.6
-    g.stroke()
-  })
+// Retain the long working direction and local cut width of each
+// close. Late hay on the open hill contrasts with earlier cuts below.
+function field(points,use,axis,pitch){
+  if(use===grazing)return workedField({points,use:'pasture'})
+  if(!axis){
+    parcel(points,{...use,priority:1})
+    return
+  }
+  workedField({points,use,angle:Math.atan2(axis[1],axis[0]),pitch,
+    head:use==='arable'?4.6:1.8,cutDay:192})
 }
 
 // Leave part of these three mown parcels in windrows. Raked material
 // follows the cut direction, broken into lengths for carting and kept
 // back from both turns. Their state of work is an inference for June.
 function raked(flora,points,axis,swath){
-  field(points,aftermath,axis,swath)
-  if(current.day<155||current.day>210)return
+  const cutDay=176
+  workedField({points,use:'hay',angle:Math.atan2(axis[1],axis[0]),pitch:swath,head:3.15,cutDay})
+  if(current.day<cutDay||current.day>cutDay+7)return
   const [a,b]=points[0],d=Math.hypot(...axis),u=axis[0]/d,v=axis[1]/d
   const rows=points.map(([x,z])=>[(x-a)*u+(z-b)*v,(z-b)*u-(x-a)*v])
   const stations=rows.map(q=>q[1]),end=Math.max(...stations)
@@ -125,11 +98,7 @@ function belowManor(g,flora){
     [-14616,-3028],[-14581,-2991],[-14539,-2926],[-14528,-2898],
     [-14628,-2837],[-14726,-2784],[-14765,-2756],[-14788,-2794],
     [-14844,-2882]],wet)
-  field([[-14737,-3212],[-14661,-3293],[-14558,-3380],[-14510,-3350],
-    [-14469,-3332],[-14418,-3295],[-14385,-3249],[-14372,-3200],
-    [-14365,-3135],[-14372,-3079],[-14389,-2926],[-14390,-2827],
-    [-14520,-2896],[-14534,-2922],[-14563,-2978],[-14677,-3100],
-    [-14716,-3162]],hay,[153,52],5.24)
+  field(hillHay,'hay',[153,52],5.24)
   // Drain follows the valley bed drawn in survey/windrush. Keep the
   // straight bank grazed except at the outfall and two wet hollows.
   const edge=[[-14882,-3024],[-14877,-2984],[-14850,-2910],[-14843,-2875],[-14796,-2796]]
@@ -141,15 +110,23 @@ function belowManor(g,flora){
   }
   flora.margin([[-14881,-3012],[-14878,-2983],[-14869,-2960]],'sedge',.58,4.6,2.3)
   flora.margin([[-14845,-2892],[-14840,-2873],[-14829,-2855]],'rush',.71,3.9,1.78)
-  for(const p of [[-14878,-2994,6.4],[-14853,-2917,7.1],[-14840,-2875,5.9],
-    [-14814,-2822,8.1],[-14803,-2809,6.6]])willow(g,...p)
+  fieldStand(g,[['pollard',-14878,-2994,6.4],['alder',-14852,-2918,7.1],
+    ['pollard',-14840,-2875,5.9],['willow',-14811,-2822,8.1],['alder',-14803,-2809,6.6]])
+  osier(g,-14849,-2905,2.99,1.31,132)
+  osier(g,-14848,-2901,2.86,1.96,133)
   const drift=[[-14679,-3095],[-14707,-3055],[-14761,-3013],[-14832,-2958],[-14849,-2938]]
   path(drift,3.55,{...grazing,priority:6})
   path(drift,1.62,tread)
-  // These lengths continue the ends of the existing manor hedge. The
-  // brush is towards the field. Both ends leave room for the footpath.
-  laidHedge(g,[[-14851,-2940],[-14841,-2949],[-14834,-2960]],1.38,
-    {management:'laid',brush:-1,species:{hawthorn:7,hazel:2,blackthorn:1}})
+  // The brush falls towards 132. Leave the turn at the projecting
+  // farm buildings clear, then follow the back of the drift to the cut.
+  laidHedge(g,driftEdge,1.32,
+    {management:'laid',brush:1,width:.81,species:{hawthorn:7,hazel:2,blackthorn:1}})
+  // A low grass lip at the foot of the pleachers, scuffed flat as
+  // the cart line bears into it at the lower bend. End short of each turn.
+  flora.verge([-14688,-3086],[-14707,-3060],.83,1.43,-1,.43)
+  flora.verge([-14713,-3053.5],[-14742,-3030.2],1.39,.91,-1,.57)
+  flora.verge([-14771,-3007.5],[-14828,-2964.6],1.12,.56,-1,.36)
+  flora.margin([[-14712,-3056],[-14768,-3012],[-14822,-2971]],'brome',.56,2.5,1.25)
   laidHedge(g,[[-14589,-3008],[-14574,-2991],[-14558,-2964]],1.12,
     {management:'trimmed',species:{hawthorn:4,blackthorn:3}})
   path([[-14569,-2998],[-14546,-2961],[-14520,-2898],[-14468,-2869],[-14385,-2825]],2.23,tread)
@@ -168,13 +145,13 @@ function hill(g,flora){
     [-13944,-3026],[-13948,-2994],[-13978,-2928],[-14009,-2916],[-14030,-2932],
     [-14052,-2914],[-14104,-2960],[-14130,-2924],[-14180,-2880],[-14277,-2842],
     [-14337,-2797],[-14380,-2804],[-14381,-2923],[-14362,-3080],[-14356,-3132],
-    [-14338,-3133],[-14272,-3130],[-14234,-3117]],corn,[269,83],3.62)
+    [-14338,-3133],[-14272,-3130],[-14234,-3117]],'arable',[269,83],3.62)
   field([...south(-13884,-13809),[-13830,-3144],[-13830,-3116],[-13827,-3092],
     [-13871,-3048],[-13919,-2977],[-13948,-2994],[-13944,-3026],[-13925,-3076],
     [-13992,-3074],[-13937,-3151]],grazing)
   field([...south(-13809,-13583),[-13571,-3056],[-13638,-3017],[-13715,-2995],
     [-13758,-2972],[-13804,-3038],[-13827,-3092],[-13830,-3116],[-13830,-3144]],
-    hay,[55,226],6.13)
+    'hay',[55,226],6.13)
   field([[-13827,-3092],[-13804,-3038],[-13758,-2972],[-13764,-2890],
     [-13797,-2857],[-13855,-2851],[-13868,-2880],[-13921,-2922],
     [-13929,-2941],[-13919,-2977],[-13871,-3048]],ley)
@@ -205,8 +182,8 @@ function hill(g,flora){
     [[[-14369,-3100],edge(14,5.3),edge(13,5.1)],'laid'],
     [[[-14363,-3071],edge(16,-5.1),edge(17,-5.6)],'overgrown']
   ])laidHedge(g,points,kind==='laid'?1.16:1.64,{management:kind,brush:-1})
-  for(const p of [[-14370,-3114,8.7],[-14380,-2952,10.8],[-14385,-2882,7.1],
-    [-14234,-3120,7.4],[-13963,-3078,6.1]])broadleaf(g,...p)
+  fieldStand(g,[['ash',-14370,-3114,8.7],['oak',-14380,-2952,10.8],
+    ['maple',-14385,-2882,7.1],['ash',-14234,-3120,7.4],['maple',-13963,-3078,6.1]])
   flora.margin([[-14247,-3106],[-14209,-3117],[-14178,-3125]],'corn',.65,4.4,1.87)
   flora.margin([[-13974,-3186],[-13954,-3196],[-13904,-3218]],'corn',.69,4.1,1.8)
 }
@@ -220,9 +197,9 @@ function risingGround(g,flora){
     [-14297,-3427]],grazing)
   field([[-14246,-3399],[-14198,-3507],[-14164,-3498],[-14226,-3359],[-14260,-3379]],ley)
   field([...north(-14235,-14184),[-14126,-3486],[-14164,-3498]],grazing)
-  field([...north(-14184,-14123),[-14068,-3463],[-14126,-3486]],hay,[57,-164],5.3)
+  field([...north(-14184,-14123),[-14068,-3463],[-14126,-3486]],'hay',[57,-164],5.3)
   field([...north(-14123,-13951),[-13927,-3316],[-13895,-3416],
-    [-13996,-3443],[-14068,-3463]],corn,[49,-164],3.39)
+    [-13996,-3443],[-14068,-3463]],'arable',[49,-164],3.39)
   field([...north(-13951,-13822),[-13808,-3246],[-13770,-3232],[-13762,-3273],
     [-13745,-3353],[-13732,-3417],[-13720,-3457],[-13790,-3476],[-13801,-3506],
     [-13814,-3521],[-13832,-3523],[-13872,-3516],[-13895,-3416],[-13927,-3316]],
@@ -234,18 +211,18 @@ function risingGround(g,flora){
   flora.margin([[-13782,-3418],[-13778,-3424],[-13773,-3424]],'rush',.69,2.6,2.6)
   field([...north(-13743,-13597),[-13620,-3164],[-13621,-3193],[-13588,-3190],
     [-13591,-3224],[-13591,-3278],[-13577,-3342],[-13564,-3375],[-13552,-3432],
-    [-13732,-3417],[-13745,-3353],[-13762,-3273],[-13732,-3267]],corn,[-35,151],3.23)
+    [-13732,-3417],[-13745,-3353],[-13762,-3273],[-13732,-3267]],'arable',[-35,151],3.23)
   field([...north(-13569,-13552),[-13458,-3180],
     ...north(-13392,-13240),[-13319,-3303],[-13463,-3435],[-13552,-3432],
     [-13564,-3375],[-13577,-3342],[-13591,-3278],[-13591,-3224],[-13574,-3189]],
     grazing)
   field([[-13463,-3435],[-13319,-3452],[-13236,-3459],[-13319,-3303]],
-    hay,[-77,156],5.84)
+    'hay',[-77,156],5.84)
   // 198 and 199a above the closes. Respect the orchard and return to
   // Northfield Farm further north. The east edge of 198 is stepped.
   field([[-14225,-3518],[-14145,-3660],[-14022,-3658],[-13882,-3516],
     [-13872,-3516],[-13895,-3416],[-13996,-3443],[-14068,-3463],[-14126,-3486],
-    [-14164,-3498]],corn,[227,75],3.74)
+    [-14164,-3498]],'arable',[227,75],3.74)
   field([[-13832,-3523],[-13846,-3621],[-13787,-3631],[-13594,-3618],[-13632,-3498],
     [-13708,-3473],[-13720,-3457],[-13790,-3476],[-13801,-3506],[-13814,-3521]],ley)
   // No second hedge over the generated standards and the spinney on
@@ -254,8 +231,8 @@ function risingGround(g,flora){
     {management:'trimmed',species:{hawthorn:5,hazel:1}})
   laidHedge(g,[[-14230,-3357],[-14219,-3379]],1.24,
     {management:'laid',species:{hawthorn:4,blackthorn:1}})
-  for(const p of [[-14226,-3424,6.7],[-14367,-3492,7.6],[-13960,-3436,9.5],
-    [-13714,-3421,10.3],[-13561,-3401,7.9],[-13314,-3310,8.1]])broadleaf(g,...p)
+  fieldStand(g,[['ash',-14226,-3424,6.7],['maple',-14367,-3492,7.6],['oak',-13960,-3436,9.5],
+    ['ash',-13714,-3421,10.3],['oak',-13561,-3401,7.9],['elm',-13314,-3310,8.1]])
   flora.margin([[-14084,-3318],[-14041,-3306],[-14012,-3296]],'corn',.66,4.1,1.14)
 }
 
@@ -273,18 +250,18 @@ function shores(g,flora){
   field([[-13452,-3120],[-13340,-3030],[-13351,-3022],[-13392,-3019],
     [-13413,-3030],[-13456,-3035],[-13470,-3042],[-13441,-3080]],grazing)
   field([[-13283,-3119],[-13221,-3076],[-13197,-3046],[-13203,-2999],
-    ...grip.slice(6).reverse()],hay,[58,-82],4.8)
+    ...grip.slice(6).reverse()],'hay',[58,-82],4.8)
   field([...south(-13333,-13136),[-13107,-3138],[-13153,-3024],
-    [-13211,-3087],[-13279,-3140]],corn,[72,108],3.24)
+    [-13211,-3087],[-13279,-3140]],'arable',[72,108],3.24)
   path(grip,5.52,{...wet,priority:3})
   path(grip,1.24,{colour:'#5b643a',height:.12*growth,priority:4})
   flora.margin(grip.slice(0,3),'rush',.57,5.2,1.71)
   flora.margin(grip.slice(6,10),'sedge',.49,5.8,1.22)
-  for(const p of [[-13432,-3034,6.8],[-13383,-3012,5.3],[-13299,-3002,7.9]])willow(g,...p)
+  fieldStand(g,[['pollard',-13432,-3034,6.8],['willow',-13383,-3012,5.3],['alder',-13299,-3002,7.9],
+    ['hazel',-13575,-3105,1.88],['blackthorn',-13573,-3106,1.3],['blackthorn',-13568,-3103,1.8],
+    ['hazel',-13356,-3183,1.9],['blackthorn',-13359,-3181,1.49]])
   // Keep the drier infield margin distinct from the turnpike ditch.
   flora.margin([[-13398,-3112],[-13371,-3088],[-13342,-3061]],'brome',.43,5.3,1.62)
-  for(const p of [[-13575,-3105,1.88],[-13573,-3106,1.3],[-13568,-3103,1.8],
-    [-13356,-3183,1.9],[-13359,-3181,1.49]])shrub(g,...p)
 }
 
 // SP3609 plot 172. NHLE 1016269 and Oxford Archaeology WITBY04:
@@ -299,7 +276,14 @@ function fishPond(g,flora){
   path(foot,1.41,{colour:'#657439',height:.45*growth,priority:4})
   flora.margin(foot,'rush',.69,3.52,1.23)
   flora.margin([[-14759,-3263],[-14750,-3268],[-14734,-3284]],'sedge',.52,3.12,1.31)
-  for(const p of [[-14754,-3265,6.3],[-14722,-3276,5.7],[-14676,-3348,7.7]])willow(g,...p)
+  coggesStand(g,[['willow',-14754,-3265,6.3],['pollard',-14721,-3275,5.7],['alder',-14676,-3348,7.7]])
+  // Short rods below the pond, taller beside the shed. Keep the
+  // opening at the footbridge clear from the Church Lane approach.
+  osier(g,-14760,-3251,-1.48,1.16,171)
+  osier(g,-14756,-3252,-1.18,1.44,172)
+  osier(g,-14753,-3265,1.14,2.37,173)
+  flora.runners([-14743,-3255],[-14737,-3260],true)
+  flora.runners([-14725,-3273],[-14722,-3276],false)
   path([[-14695,-3332],[-14680,-3344],[-14663,-3356]],3.3,wet)
   flora.margin([[-14694,-3331],[-14679,-3342]],'meadow',.49,3.6,2.2)
   // A low raised lip along the outfall. Leave the F.B. and approach
@@ -390,8 +374,8 @@ function allotments(g,flora){
   path([[-14849,-3461],[-14828,-3453],[-14805,-3432],[-14749,-3365]],1.21,tread)
   laidHedge(g,[[-14837,-3471],[-14794,-3529]],1.02,
     {management:'laid',species:{hawthorn:5,hazel:1}})
-  for(const p of [[-14847,-3456,5.3],[-14812,-3434,4.43],[-14740,-3509,4.16],
-    [-14753,-3361,5.1],[-14820,-3262,4.1]])broadleaf(g,...p)
+  fieldStand(g,[['maple',-14847,-3456,5.3],['orchard',-14812,-3434,4.43],
+    ['orchard',-14740,-3509,4.16],['maple',-14753,-3361,5.1],['hazel',-14820,-3262,4.1]])
 }
 
 export function coggesFields(g){

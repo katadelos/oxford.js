@@ -3,7 +3,7 @@ import {ironwork} from '../../architecture/railings.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {run,face,groundLevel,gradedSill,brickHead,stack,slate,iron,sides} from '../../architecture/range.js'
-import {cowleyWest as w} from './cowleyShops.js'
+import {cowleyWest as w} from '../../survey/eastStreetSurvey.js'
 
 // OS 25-inch Headington, SP5205–5305. At Denmark Street the older grid
 // is almost perpendicular to James. Its x increases towards the sharp

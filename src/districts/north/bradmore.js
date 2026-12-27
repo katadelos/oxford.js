@@ -7,15 +7,6 @@ import {manorPoint,gardens,banburyNorth,bradmore,norhamRoad,crick} from '../../s
 // heights sampled on EA composite 1m DSM minus DTM. Altered houses take
 // the outline on the survey. Rear lights, garden planting, paint colours
 // and bay divisions outside the photographed houses are interpretations.
-export const bradmoreVillasViews=[
-  ['Bradmore Road',245,-913,346,1.7,7],
-  ['Wycliffe Hall',128,-878,89,1.7,13],
-  ['North Parade',111,-1104,232,1.7,9],
-  ['Banbury Road villas',120,-993,345,1.7,8],
-  ['Crick Road',293,-1054,40,1.7,10],
-  ['Norham Road',330,-1204,88,1.7,13],
-  ['Bradmore from above',171,-841,12,154,-48]
-]
 const buff='#be9e73',stock='#b39671',warm='#ab7953',rose='#9c5741',pale='#c7af89',tile='#764b40'
 function cross(f,x,y,w,h,d,c,roof){
   const p=face(f,x,.3,pi/2)

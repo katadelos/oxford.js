@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oxford.js · High Street in WebGPU</title>
-<link id="terrain" href="WORLD/horizon.bin">
+<link id="terrain" href="HORIZON">
 <style>
 body{margin:0;background:#172322;color:#fff0ca;font:14px system-ui}
 canvas{display:block;width:100vw;height:100vh}
@@ -22,6 +22,13 @@ const status=document.getElementById('status')
 try{
   if(!navigator.gpu)throw Error('WebGPU needs a compatible browser on HTTPS or localhost.')
   const source=document.getElementById('terrain')
+  const files=WORLD_FILES
+  source.asset=key=>new URL('../'+files[key],document.baseURI)
+  source.payload=async key=>{
+    const response=await fetch(source.asset(key))
+    if(!response.ok)throw Error('Could not load '+key)
+    return new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  }
   source.horizon=fetch(source.href).then(r=>r.arrayBuffer())
   await import('./street.js')
 }catch(error){status.textContent=error.message;console.error(error)}

@@ -2,8 +2,7 @@ import {panels} from '../../core/facade.js'
 import {Color} from 'three'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
-import {heightAt} from '../../landscape/terrain.js'
-import {world} from '../../survey/southRoads.js'
+import {chapel} from './crawleyChapelLevels.js'
 import {face,pi,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {building} from '../../architecture/building.js'
@@ -17,20 +16,8 @@ import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 // p.112 (Leicester 51817). In 1904 the schoolroom was attached at
 // the NE and the 1812 bell above the south door. No later extension
 // to the burial ground or electric fittings.
-const A=-17119.33,B=-5654.17,yaw=.383,c=Math.cos(yaw),s=Math.sin(yaw)
-const w=6.74,d=11.41,h=4.59,r=3.07,apron=2.7
-const at=(x,z)=>heightAt(...world(A+c*x-s*z,B+s*x+c*z))
-function floor(){
-  return Math.max(at(0,0),at(-3,-11),at(3,-11),at(3,0),at(-3,0))+.09
-}
-export function chapelFloor(a,b){
-  const x=(a-A)*c+(b-B)*s,z=(b-B)*c-(a-A)*s
-  if(Math.abs(x)>w/2||z< -d||z>apron)return null
-  if(z<=0)return floor()
-  if(Math.abs(x)>.92)return null
-  return floor()+(at(0,apron)+.04-floor())*z/apron
-}
-
+const {A,B,yaw,w,d,apron,at,floor}=chapel
+const h=4.59,r=3.07
 const oak='#6e503a',tile='#827a6b'
 const wall=material('rubble','#baac94'),cap=material('ashlar','#d5c4a4')
 function lancet(f,id,x,width=.79,head=3.97){

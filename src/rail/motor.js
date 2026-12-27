@@ -1,3 +1,4 @@
+import {motorOffset as offset,motorPivot as bogieOffset} from './dimensions.js'
 import * as T from 'three'
 import {placed} from '../core/placement.js'
 import {bays,bogie,coachFloor,glass,moquette,parts,passageDoor} from './coach.js'
@@ -10,8 +11,7 @@ import {gauge} from './footplate.js'
 // these workings, pivot centres and saloon partitions are conjectural.
 // The passenger datum puts the entrance and benches in the same frame as
 // the Dean stock. The entire car rides between just two bogie pivots.
-export const motorOffset=2.76,motorLength=22.32
-const pi=Math.PI,both=[-1,1],offset=motorOffset,half=10.668,bogieOffset=8
+const pi=Math.PI,both=[-1,1],half=10.668
 const radius=.6096,axle=1.2192,crank=.2032,entry=bays[4]
 const gold='#e2b968',brass='#d7a455',iron='#27272a',steel='#aaa89c',
   wood='#8c4929',oak='#b87946',cream='#f4dda8'
@@ -335,7 +335,7 @@ function cab(group,sign,roll,steam,distant){
     if(z< -4.38||z< -3.651&&x>-.246)return false
     return Math.hypot(x,z+half-bogieOffset)>.92
   }
-  return {group:frame,integral:true,sign,offset:frame.position.z,length:0,exhaustStride:radius*pi/2,
+  return {group:frame,integral:true,sign,exhaustStride:radius*pi/2,
     cab:{x:power?-.75:.604,z:power?-1.067:-.611,floor:coachFloor,free},update}
 }
 
@@ -383,7 +383,7 @@ function outline(group,{body,roof}){
 export function railMotor(number,dusk,distant){
   const paint=livery(String(number))
   const group=new T.Group(),bogies=[]
-  const car={group,offset,length:motorLength,bogieOffset,bogies,lavatories:[],doorZ:[entry],free}
+  const car={group,bogies,lavatories:[],doorZ:[entry],free}
   let roll
   if(distant)outline(group,paint)
   else{

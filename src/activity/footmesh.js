@@ -1,10 +1,9 @@
+import {queries} from '../core/inspection.js'
 import {spatialIndex} from '../core/spatial.js'
 import {angle,world} from '../survey/southRoads.js'
 import {roads,roadSurfaces} from '../survey/plan.js'
 import {mitres} from '../survey/streetProfile.js'
-import {siteBlocks} from '../core/site.js'
-import {yardBlocks} from '../districts/west.js'
-import {southBlocks} from '../districts/south.js'
+import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
 
 // Every tile is cut at the actual kerb, wall and collision edges. A* only
 // has to cross triangles near a join or a blockage. Whole journeys use
@@ -73,7 +72,7 @@ function portals(faces){
 }
 
 export function footmesh(clear,paved,elevation,index,blocks){
-  let masks,roadsAt
+  let masks,roadsAt,revision
   const tiles=new Map()
   function add(poly,kind){
     const area=side(poly[0],poly[1],poly[2])||side(poly[0],poly[2],poly[3])
@@ -141,11 +140,18 @@ export function footmesh(clear,paved,elevation,index,blocks){
     return 'open'
   }
   function tile(i,j){
+    queries?.tile(i,j,size)
+    if(index.revision!==revision){
+      tiles.clear()
+      masks=null
+      revision=index.revision
+    }
     const key=i+65536*j
     if(tiles.has(key))return tiles.get(key)
     if(!masks){
       masks=spatialIndex(size)
       walls(blocks,true);walls(siteBlocks,false);walls(yardBlocks,false);walls(southBlocks,false)
+      if(queries)for(const rows of queries.districts)walls(rows,false)
       const v=index.surfaces
       for(let k=0;k<v.length;k+=10)add([[v[k],v[k+1]],[v[k+2],v[k+3]],[v[k+4],v[k+5]],[v[k+6],v[k+7]]],'pavement')
       if(!roadsAt)streets()

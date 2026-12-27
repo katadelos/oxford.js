@@ -1,5 +1,66 @@
 import * as T from 'three'
 
+// A field cluster can span a metre or more. Lay out several sprays of
+// small blades along forks instead of enlarging the individual leaves.
+// Keep one shared cutout per species through all three distances.
+export function fieldSpray(blade,seed,species){
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const narrow=species==='willow'||species==='pollard'
+  const needles=species==='pine'||species==='yew'
+  const open=species==='ash'||species==='birch'
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
+  const size=192
+  canvas.width=canvas.height=size
+  const ratio=narrow?.31:open?.54:needles?.89:.71
+  g.translate(96,96)
+  g.strokeStyle='#978777'
+  g.lineWidth=1.1
+  const forks=narrow?9:open?6:8
+  for(let i=0;i<forks;i++){
+    g.save()
+    g.rotate(i*2.4+rand()*.37)
+    const reach=53+rand()*24,bend=rand()*25-12
+    g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(bend,-.5*reach,0,-reach);g.stroke()
+    // Leave open slots between the side shoots. A solid centre here
+    // reads as a single enormous leaf looking up into a standard.
+    const laterals=needles?7:5
+    for(let k=0;k<laterals;k++){
+      g.save()
+      const t=(k+1.1)/(laterals+.5)
+      g.translate(2*t*(1-t)*bend,-t*reach)
+      g.rotate((.58+rand()*.71)*(k%2?1:-1)*(1-.39*t))
+      const length=(.81+rand()*.45)*(36-16*t)
+      g.beginPath();g.moveTo(0,0);g.lineTo(0,-length);g.stroke()
+      const count=narrow?9:needles?7:6
+      for(let j=0;j<count;j++){
+        g.save()
+        g.translate(0,-length*(.18+.82*j/(count-1)))
+        g.rotate((j%2?1:-1)*(.44+rand()*.91))
+        const tile=Math.floor(rand()*4)
+        const h=(narrow?16:needles?21:12)*(.66+.59*rand()),w=ratio*h
+        g.drawImage(blade.image,tile%2*512,(tile>>1)*512,512,512,-w*.5,-h,w,h)
+        g.restore()
+      }
+      g.restore()
+    }
+    g.restore()
+  }
+  // R stores blade reflectance. Fill the transparent texels too so a
+  // filtered edge against bright sky has no dark fringe.
+  const {data}=g.getImageData(0,0,size,size)
+  for(let i=0;i<data.length;i+=4){
+    const tone=data[i+3]?Math.max(92,194+(data[i]-191)*1.85):201
+    data[i]=data[i+1]=data[i+2]=tone
+  }
+  const map=new T.DataTexture(new Uint8Array(data.buffer),size,size)
+  map.flipY=true
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
+
 // Quercus robur. Draw both sides independently, from the tiny ears at
 // the short stalk to the terminal lobe. Veins end inside the lobes.
 // Linear R = reflectance, G = transmission, B = wax highlight, A = coverage.
@@ -125,5 +186,16 @@ export function leafShoot(rand,len,count,dimensions,pinnate=false){
     g.setAttribute(name,new T.Float32BufferAttribute(data,name==='uv'?2:3))
   g.setIndex(indices)
   g.computeVertexNormals()
+  return g
+}
+
+// From below a high crown the fold is smaller than a screen pixel.
+// Retain the four corners of each 3 × 3 blade, including their original
+// normals, texture coordinates and offsets from the moving petiole.
+export function flatShoot(shoot){
+  const g=new T.BufferGeometry(),indices=[]
+  for(const [name,attr] of Object.entries(shoot.attributes))g.setAttribute(name,attr)
+  for(let i=0;i<shoot.attributes.position.count;i+=9)indices.push(i,i+2,i+8,i,i+8,i+6)
+  g.setIndex(indices)
   return g
 }

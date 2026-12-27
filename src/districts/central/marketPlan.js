@@ -2,7 +2,8 @@ import {aisles,edge,north} from '../../survey/marketSurvey.js'
 
 // World (0,0) falls in the second avenue at (-2.430,7.450).
 // Keep the service stair, aisle routes and crossing roofs in this frame.
-export const stairDoor=13.81
+// Fictional private stair between two stalls in the second aisle.
+export const stairDoor=13.81,stairEntry=[aisles[1]+2.34,stairDoor]
 export const partitions=[-edge,-11,2.55,15.4,edge]
 export const depth=(x,d)=>Math.abs(partitions[aisles.indexOf(x)+(d>0?1:0)]-x)
 export const shopDepth=(x,d)=>Math.min(depth(x,d),edge-x*d-.2)-2.5

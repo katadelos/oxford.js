@@ -93,7 +93,7 @@ const flowers=palette(['#d1bcca','#bf99a6','#dfc76c','#d9d7ac'])
 // of New Mill. Grow the taller fans on the damp landward side of breaks
 // in the turf. Fold the drying blades back towards the ground. On the
 // quarry lip use fine tufts and the occasional flower among seed heads.
-function margin(points,wet){
+export function margin(points,wet){
   const rand=random(points[0][0]*149+points[0][1]),tones=wet?sedge:fescue
   path(points,wet?2.1:1.68,wet?{colour:'#798848',height:.36}:{colour:'#9f995a',height:.22})
   for(let i=1;i<points.length;i++){

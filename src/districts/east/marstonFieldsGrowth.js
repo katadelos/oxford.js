@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {workedField} from '../../landscape/v2/cultivation.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
 import {surface,parcel,path} from '../../landscape/cover.js'
@@ -6,6 +7,9 @@ import {surface,parcel,path} from '../../landscape/cover.js'
 // Heights from the growing season rather than the simulation clock. The
 // lifted rows sit on top of the shorter undergrowth in the cover plan.
 const {growth,grain,bloom}=current
+// Spring-planted roots in the earthing-up drills. Winter brassicas
+// hold their low rosettes after the taller haulm has gone.
+export const rootsLifted=current.day<105||current.day>274
 const colours={
   bank:['#77803d','#918f44','#b6a35a'],rush:['#627837','#778444','#64402a'],
   leaf:['#657645','#729058','#adc06e'],haulm:['#556d33','#66823d','#87a24f'],
@@ -21,8 +25,10 @@ function row(kind){
   if(shapes.has(kind))return shapes.get(kind)
   const positions=[],tones=[],indices=[],rand=random(715+kind.charCodeAt(1))
   const vegetable=kind==='leaf'||kind==='haulm'
-  const earth=kind==='earth',wet=kind==='rush',reed=kind==='corn'
+  const earth=kind==='earth'||kind==='haulm'&&rootsLifted,wet=kind==='rush',reed=kind==='corn'
   const palette=colours[kind].map(c=>new T.Color(c))
+  // Leave straw in the wet grips and a little overwintering brassica.
+  if(wet||kind==='bank')for(const c of palette)c.lerp(new T.Color('#977a4d'),1-growth)
   function point(x,y,z,c,light){
     positions.push(x,y,z)
     tones.push(c.r*light,c.g*light,c.b*light)
@@ -44,7 +50,7 @@ function row(kind){
         const x=3*((i+.46+.1*rand())/n-.5),z=.071*(rand()-.5),vigor=.68+.45*rand()
         for(let k=0;k<7;k++){
           const a=k*2.4+4*i,c=Math.cos(a),s=Math.sin(a),tone=palette[k%3]
-          const r=vigor*(k<5?.25:.128),w=r*(kind==='leaf'?.53:.43)
+          const r=vigor*(k<5?.25:.128)*(.47+.53*growth),w=r*(kind==='leaf'?.53:.43)
           const h=vigor*(kind==='leaf'?.235:.405)*(k<5?.74:1)*growth
           const j=point(x,.063,z,tone,.36)
           point(x+r*.51*c+s*w,.085+h*.63,z+r*.51*s-c*w,tone,.87)
@@ -124,23 +130,32 @@ const turf={colour:'#838944',height:.094*growth,priority:5}
 const track={colour:'#a18b66',height:0,priority:15}
 const soil={colour:'#7d5f44',height:0,priority:8}
 const beds={
-  leaf:{colour:'#64784a',height:.148*growth,priority:9},
-  haulm:{colour:'#637738',height:.217*growth,priority:9},
+  leaf:{colour:growth<.38?'#715d45':'#64784a',height:0,priority:9},
+  haulm:rootsLifted?soil:{colour:'#637738',height:0,priority:9},
   earth:soil
 }
 function mix(p,q,t){return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]}
-function strip(rows,kind,p,q,r,t,close){
+export function gardenBed(rows,kind,p,q,r,t,close){
   parcel([p,q,r,t],soil)
   const width=Math.hypot(p[0]-q[0],p[1]-q[1])
   const n=Math.max(1,Math.floor(width/(kind==='leaf'?.77:.69)))
-  const colour=beds[kind]
   // The mask carries the low field of leaves beyond the resolved drills.
   // Coalesce the drills in twos so the map holds them at touch density.
+  const drills=[]
   for(let i=0;i<n;i++){
     const a=mix(p,q,(i+.5)/n),b=mix(t,r,(i+.5)/n)
-    if(kind!=='earth'&&i%2===0)path([a,b],width/n*1.49,colour)
+    if(beds[kind]!==soil&&i%2===0)drills.push([a,b])
     if(close||kind!=='earth'&&i%2===0)rows.line(kind,a,b)
   }
+  if(!drills.length)return
+  const xs=[p[0],q[0],r[0],t[0]],zs=[p[1],q[1],r[1],t[1]]
+  surface([Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],beds[kind],g=>{
+    g.beginPath()
+    for(const [a,b] of drills){g.moveTo(...a);g.lineTo(...b)}
+    g.lineWidth=width/n*1.49
+    g.lineCap='butt'
+    g.stroke()
+  })
 }
 
 // OS pecks fix the through ways only. Count and length of tenancies are
@@ -159,7 +174,7 @@ function garden(rows,[a,b,c,d],count,n,seed){
       for(const [near,far] of [[front,split-.009],[split+.006,back]]){
         const crop=rand(),kind=crop<fallow?'earth':crop>.7?'leaf':'haulm'
         const close=width||j===0||j===n-1&&i%4===2
-        strip(rows,kind,point(u,near),point(v,near),point(v,far),point(u,far),close)
+        gardenBed(rows,kind,point(u,near),point(v,near),point(v,far),point(u,far),close)
       }
     }
   }
@@ -196,21 +211,26 @@ export function allotments(s,rows){
 }
 
 const swards={
-  hay:['#9a9a55',.46],grazed:['#879246',.134],mead:['#88934d',.3],
-  damp:['#748747',.34],corn:['#a6a44e',.78],lea:['#92954c',.22]
+  mead:['#88934d',.3],
+  damp:['#748747',.34],lea:['#92954c',.22]
 }
 
 // A few long waisted swaths follow the direction of work. The western
 // hay is left on the stem. Ridge and furrow east of Court Place reads
 // through alternating tall sward and darker damp lows.
 export function field(use,points,angle=0,spacing=5.4){
-  const [colour,h]=swards[use],crop=use==='corn',tall=crop?grain:growth
-  parcel(points,{colour,height:h*tall,priority:1})
-  if(use==='grazed'||use==='damp')return
+  if(use==='corn'||use==='hay'||use==='grazed'){
+    const crop=use==='corn'?'arable':use==='grazed'?'pasture':'hay'
+    workedField({points,use:crop,angle,pitch:spacing,head:crop==='arable'?7.24:2.1})
+    return
+  }
+  const [colour,h]=swards[use]
+  parcel(points,{colour,height:h*growth,priority:1})
+  if(use==='damp')return
   const X=points.map(p=>p[0]),Z=points.map(p=>p[1])
   const a=Math.min(...X),b=Math.min(...Z),x=Math.max(...X),z=Math.max(...Z)
   const r=Math.hypot(x-a,z-b)
-  surface([a,b,x,z],{colour:crop?'#989742':use==='hay'?'#a09d58':'#7d8e4c',height:h*tall*.81,priority:2},g=>{
+  surface([a,b,x,z],{colour:'#7d8e4c',height:h*growth*.81,priority:2},g=>{
     g.beginPath()
     for(const [u,v] of points)g.lineTo(u,v)
     g.closePath()
@@ -218,13 +238,12 @@ export function field(use,points,angle=0,spacing=5.4){
     g.translate(a,b)
     g.rotate(angle)
     g.beginPath()
-    g.lineWidth=spacing*(crop?.21:.31)
+    g.lineWidth=spacing*.31
     for(let o=-r;o<r;o+=spacing){
       g.moveTo(-r,o)
-      if(crop)g.lineTo(r,o)
-      else g.bezierCurveTo(-r/2,o+3.11,0,o-4.13,r,o+2.02)
+      g.bezierCurveTo(-r/2,o+3.11,0,o-4.13,r,o+2.02)
     }
     g.stroke()
   })
-  path([...points,points[0]],crop?7.24:2.1,{colour:crop?'#908443':'#7e884c',height:growth*(crop?.12:.27),priority:3})
+  path([...points,points[0]],2.1,{colour:'#7e884c',height:growth*.27,priority:3})
 }

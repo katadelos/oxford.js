@@ -1,3 +1,4 @@
+import {norhamNorthPoint as at} from '../../survey/norhamSurvey.js'
 import {villaHost,villaDoor,villaLight,villaBay,villaPeak,villaDormer,rain} from './norhamVillas.js'
 import {face,stack,gradedSill} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
@@ -10,13 +11,6 @@ import {tree} from '../../landscape/trees.js'
 // and Oxford City Council's 7 Norham Gardens appraisal for estate context.
 // The bay returns and party lines follow the plan. Window divisions,
 // brick colours, planting and porch designs are inferred.
-const at=(x,z)=>[150+(125+x/2)/1.7,-1650+(875+z/2)/1.7]
-export const norhamNorthViews=[
-  ['Norham villas',335,-928.6,18,1.7,12],
-  ['Crick Road villas',...at(466,173),153,1.7,10],
-  ['Bradmore Road corner',...at(82,578),30,1.7,9],
-  ['Norham Manor from above',...at(477,922),357,149,-47]
-]
 const red='#a35742',ochre='#bd9567',stock='#b59773',brown='#955846',
   dress='#dcc6a0',slate='#50535c',tile='#834e3c',iron='#36352e'
 const pi=Math.PI

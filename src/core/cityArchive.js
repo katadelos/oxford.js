@@ -1,7 +1,14 @@
+import {unpackLights} from '../lighting/lightArchive.js'
+import {pageDoors} from '../activity/doors.js'
+import {mapFields} from '../survey/mapFields.js'
 import * as T from 'three'
-import {AffineInstances} from './scene.js'
+import {AffineInstances,lettering} from './scene.js'
 import {windowShape} from './windowShapes.js'
-import {restoreTexture} from './lazyTextures.js'
+import {textureReader} from './lazyTextures.js'
+import {bindings as books} from '../university/libraryPaint.js'
+import {canvasArt} from '../university/sheldonianPaint.js'
+import {almanack,bindings as presses} from '../districts/radcliffe/cameraPaint.js'
+import {emblem} from '../districts/north/eaglePaint.js'
 import {restoreCity,restoreHerds} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
 import {setts} from '../landscape/sett.js'
@@ -11,7 +18,8 @@ import {outlines} from '../survey/plan.js'
 import {stream} from './stream.js'
 import {attachFixtures} from '../lighting/night.js'
 
-const arrays={Float32Array,Float64Array,Uint32Array,Uint16Array,Uint8Array}
+const restoreTexture=textureReader([lettering,books,canvasArt,almanack,presses,emblem])
+const arrays={Float32Array,Float64Array,Int32Array,Uint32Array,Uint16Array,Uint8Array}
 const materials={MeshLambertMaterial:T.MeshLambertMaterial,MeshBasicMaterial:T.MeshBasicMaterial,
   MeshPhongMaterial:T.MeshPhongMaterial,MeshStandardMaterial:T.MeshStandardMaterial}
 
@@ -52,7 +60,7 @@ function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box
 
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
-export function cityArchive(url,{download,dependencies,survey,onReady}={}){
+export function cityArchive(url,{download,dependencies,columns,survey,onReady,overview}={}){
   const pages=[]
   let finished=false,error,wake
   function notify(){
@@ -72,9 +80,10 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
   }
   // Inflate this street in parallel with its shared shapes. Do not take
   // a copy of the shape table until all of its referenced slots are live.
+  if(overview)(dependencies??=[]).push(overview.then(result=>{overview=result}))
   if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;notify()},failed)
   function receive(bytes){
-    return stream({op:'city',url,bytes,survey},page=>{
+    return stream({op:'city',url,bytes,columns,survey},page=>{
       if(error)return page.consumed()
       pages.push(page)
       notify()
@@ -96,7 +105,7 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
     }
     return {record,view,bytes,grid}
   }
-  function* unpack({group,builder,plots,western,lighting,shared,resources}){
+  function* unpack({group,builder,plots,western,lighting,shared,resources,physical}){
     while(dependencies){
       if(error)throw error
       yield new Promise(resolve=>{wake=resolve})
@@ -105,26 +114,45 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
     const {shapes,paints,textures}=resources??{
       shapes:shared?.shapes.slice(),paints:shared?.paints.slice(),textures:shared?.textures.slice()
     }
-    const objects=[group],state={}
+    const objects=[group],state=physical??{}
     if(shared)group.userData.buffers=[]
     let page
     while((page=yield* read())){
       const {record:r,view}=page
       if(shared&&page.bytes.byteLength)group.userData.buffers.push(page.bytes)
-      if(r.courses)resources.courses=view(r.courses)
+      if(r.hinges)group.userData.doors=pageDoors(group,view(r.hinges),r.styles)
+      else if(r.courses)resources.courses=view(r.courses)
       else if(r.programs)resources.programs=r.programs.map(programSample)
-      else if(r.ground)restoreGround(r.ground,view)
+      else if(r.ground){state.ground=r.ground;state.groundView=view}
+      else if(r.roads)yield restoreGround(state.ground,state.groundView,r.roads,view,overview)
+      else if(r.physical)plots.physical.register(r.physical,r.fittingLength)
+      else if(r.panels){
+        state.panels=view(r.panels)
+        state.order=view(r.order)
+        if(r.fittings){state.fittings=view(r.fittings);state.ids=view(r.ids)}
+      }
       else if(r.rectangles)state[r.key]=page.grid
       else if(r.key){
         const rows=state[r.key]??=[]
         rows.push(...r.rows)
       }else if(r.paths){
-        installPlots(plots,r.cells&&view(r.cells),r.paths,view(r.surfaces))
-        if(r.walks)plots.index.walks=r.walks.map(view)
+        installPlots(plots,r.cells&&view(r.cells),r.paths)
+        if(r.walks){
+          plots.index.walks=r.walks.map(view)
+          plots.index.porters=r.porters
+        }
       }else if(r.atlas){
-        lighting.atlas=view(r.atlas)
+        lighting.atlas=unpackLights(view(r.atlas))
         lighting.lamps=view(r.lamps)
         lighting.prismatic=view(r.prismatic)
+      }else if(r.fieldLengths){
+        const points=view(r.fieldPoints)
+        let i=0
+        mapFields.length=0
+        for(const n of view(r.fieldLengths)){
+          mapFields.push(points.subarray(i,i+n))
+          i+=n
+        }
       }else if(r.sizes){
         const points=view(r.vertices)
         let i=0
@@ -138,11 +166,23 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
         function attribute([data,size,normalized]){
           return new T.BufferAttribute(view(data),size,normalized)
         }
+        // A library can finish before the dictionary. Keep early pixels
+        // until their descriptor arrives. A later library fills the same
+        // texture already referenced by all its materials.
+        if(r.pixels)for(const [slot,data] of r.pixels){
+          const t=textures[slot]
+          if(t){
+            t.image.data=view(data)
+            t.needsUpdate=true
+          }else (resources.images??=new Map()).set(slot,view(data))
+        }
         for(const {width,height,data,repeat,offset,...settings} of r.textures){
-          const t=Object.assign(new T.DataTexture(view(data),width,height),settings)
+          const pixels=data?view(data):resources.images?.get(textures.length)
+          if(!data&&pixels)resources.images.delete(textures.length)
+          const t=Object.assign(new T.DataTexture(pixels,width,height),settings)
           t.repeat.fromArray(repeat)
           t.offset.fromArray(offset)
-          t.needsUpdate=true
+          if(pixels)t.needsUpdate=true
           textures.push(t)
         }
         for(const m of r.paints)paints.push(paint(m,textures))
@@ -151,6 +191,8 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
         if(r.shapeCount!==undefined)shapes.length=r.shapeCount
         let slot=r.first??shapes.length
         for(const g of r.shapes){
+          if(g.deferred){slot++;continue}
+          if(g.slot!==undefined)slot=g.slot
           if(g.crown){
             const shape=clusterCrown(g.crown,view(g.clusters))
             shape.boundingSphere=sphere(g.sphere)
@@ -242,6 +284,7 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
           o.visible=!!(flags&4)
           o.frustumCulled=!!(flags&8)
           o.userData=data
+          if(data.nearShape!==undefined)data.nearShape=shapes[data.nearShape]
           if(data.horizonShape!==undefined)data.horizonShape=shapes[data.horizonShape]
           if(data.levels)for(const level of data.levels)level.range??=Infinity
           if(data.openings)for(const p of data.openings){
@@ -263,7 +306,7 @@ export function cityArchive(url,{download,dependencies,survey,onReady}={}){
       }
       yield
     }
-    if(state.blocks)yield* restoreCity(builder,group,state,western)
+    if(state.blocks)restoreCity(builder,group,state,western)
     if(shared){
       // The tile owns only the tail of each dictionary. All its views
       // leave memory together, without a second copy per instance array.

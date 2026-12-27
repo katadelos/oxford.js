@@ -1,3 +1,4 @@
+import {costs} from '../core/inspection.js'
 import {mouldings} from './nearby.js'
 import {doorway} from './door.js'
 import {facade,facingDepth} from '../core/facade.js'
@@ -65,6 +66,7 @@ export function surface(g,a,b,w,d,bearing,y,c){
   g.box(x,y-.123,z,w,.246,d,c,-angle-bearing)
 }
 export function stack(s,x,y,z,n=3,c=shadow){
+  if(costs)s=costs.stack(s,'stack',x,z)
   s.box(x,y,z,n*.388+.17,2.784,.736,c)
   for(const dy of [1.08,1.32])s.box(x,y+dy,z,n*.396+.346,.157,.888,ash)
   for(let i=0;i<n;i++)s.cyl(x+(i-(n-1)/2)*.386,y+1.73,z,.109,.143,.681,'#885640',8)

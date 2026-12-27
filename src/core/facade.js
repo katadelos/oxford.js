@@ -13,7 +13,7 @@ export function facade(s,w,top,base,material,depth=facingDepth){
   s.beforeBatch(()=>{
     panels(w,base,top,openings,(x,y,width,height)=>panel(x,y,-depth/2,width,height,depth))
   })
-  return (x,y,width,height)=>{
+  const cut=(x,y,width,height)=>{
     const left=x-width/2,right=x+width/2,bottom=y-height/2,head=y+height/2
     // Reconstructing an edge from centre and span can put it a few
     // ulps outside the host. Snap only within a tenth of a micron.
@@ -31,6 +31,8 @@ export function facade(s,w,top,base,material,depth=facingDepth){
       bottom:bottom<=base+eps?base:bottom,head:head>=top-eps?top:head})
     return -.12
   }
+  cut.leaf=depth
+  return cut
 }
 
 export function panels(w,base,top,openings,panel){

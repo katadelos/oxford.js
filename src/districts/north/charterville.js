@@ -9,8 +9,11 @@ import {gableFace} from '../../architecture/gable.js'
 import {roofPlanes,roofFootprint} from '../../architecture/roofs/roofPlanes.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
 import {mouldings} from '../../architecture/nearby.js'
-import {broadleaf} from '../../landscape/trees.js'
-import {path,parcel,gravel,lawn,pasture} from '../../landscape/cover.js'
+import {hedge,timber} from './minsterMeadows.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {current} from '../../landscape/v2/season.js'
+import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {minsterLovellRoads} from '../../survey/minsterLovell.js'
 import {arch,gradedSill,face,pitch,iron,oak,pi,sides,slate} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
@@ -320,7 +323,7 @@ function atticLight(f){
   })
 }
 
-function school(){
+function school(s){
   const f=site(0,0,-19806.4,-4388.1,3.032),w=9.6,h=7.497,d=7.44
   const model=building(f,{id:'minster-lovell/charterville/school',width:w,depth:d,eaves:h,
     wall:schoolWall,base:-1.47,period:1905,source:'NHLE 1053438, POX0130581, POX0011621–2',
@@ -396,7 +399,7 @@ function school(){
   // POX0130581: hedges rather than a single continuous wall across the
   // three porch axes. Use a low return on the east, per POX0011622.
   for(const [x,X] of [[-15.78,-11.57],[-9.18,-2.031],[1.79,9.18],[11.57,15.78]])
-    hedge(...f.point(x,5.87),...f.point(X,5.87),.91)
+    hedge(s,[f.point(x,5.87),f.point(X,5.87)],.91)
   boundary([f.point(-15.944,5.87),f.point(-15.944,-.32),f.point(-15.944,-.71)],1.063)
   shed('school-coal',[-19790.5,-4385.1],[-19783.4,-4386],3.57,2.44)
   shed('school-yard',[-19797.4,-4372.65],[-19789.3,-4373.3],5.81,2.64)
@@ -529,7 +532,7 @@ function entrance([points,width],a,b,angle){
   return gate
 }
 
-function gate(s,g,index){
+function gate(s,g,index,trees){
   const f=site(0,0,g.x,g.z,g.turn),colour=index%3===0?gates[index%5]:plank
   for(const k of sides){
     f.box(k*1.159,.372,0,.188,1.719,.193,oak)
@@ -548,13 +551,12 @@ function gate(s,g,index){
       // rail, leaving the gate leaf and the line of sight open.
       if(run>2&&(index+k+j*3)%5!==0){
         const h=.756+.134*((index+j)%5)
-        p.box(0,h/2-.24,.512,2.086,h+.277,.69,'#4f6235')
-        for(const m of [-.74,0,.71])
-          p.ball(m,h-.131+.097*Math.sin(j+m),.523,.596,.368,.438,
-            (index+j)%2?'#637644':'#5a6d3b')
+        // Collision stays on the rail, including the break at its post.
+        laidHedge(s,[p.point(-1.03,.512),p.point(1.03,.512)],h,
+          {management:'trimmed',width:.69,obstacle:false})
       }
     }
-    if(g.d>24&&(index+2*k)%3===0)broadleaf(s,...f.point(k*8.92,2.02),5.73+index%5)
+    if(g.d>24&&(index+2*k)%3===0)trees.push([...f.point(k*8.92,2.02),5.73+index%5,index%2?'ash':'elm'])
   }
   // Hang each leaf open into the holding, clear of the road and path.
   const k=index%2?-1:1,leaf=face(f,k*1.086,.11,k*.211)
@@ -566,7 +568,7 @@ function gate(s,g,index){
   leaf.obstacle(0,.992,.093,2.031)
 }
 
-function garden(s,f,entry,index,angle,approach){
+function garden(s,f,entry,index,angle,approach,trees){
   const end=Math.min(21,entry.d-6.52)
   const walk=[f.point(0,1.01),[entry.x,entry.z],[entry.A,entry.B]]
   path(walk,1.51,{...gravel,colour:'#b3a07d'})
@@ -577,11 +579,11 @@ function garden(s,f,entry,index,angle,approach){
   const last=Math.min(11.75,end-1)
   if(last>4){
     const soil={colour:index%2?'#937448':'#836c4f',height:.042,priority:6}
-    const row={colour:index%3?'#637742':'#73804a',height:.28,priority:7}
+    const row={colour:index%3?'#637742':'#73804a',height:.28*current.growth,priority:7}
     const bed=(x,X,material)=>parcel([f.point(x,2.6),f.point(X,2.6),f.point(X,last),f.point(x,last)],material)
     bed(side*1.64,side*5.79,soil)
     for(let i=0;i<6;i++)bed(side*(1.76+i*.678),side*(2.13+i*.678),row)
-    if(index%3!==0)broadleaf(s,...f.point(-side*5.3,last),4.37+(index%5)*.43)
+    if(index%3!==0)trees.push([...f.point(-side*5.3,last),4.37+(index%5)*.43,'orchard'])
     const shrub=site(0,0,...f.point(-side*2.19,3.46))
     for(let j=0;j<4;j++){
       shrub.ball(j*.42*side,.368,j*.174,.42,.492,.54,j%2?'#636c38':'#4c6137')
@@ -608,8 +610,7 @@ function garden(s,f,entry,index,angle,approach){
       }
     }
     if(index%3!==1||k===side){
-      const [a,b]=point(k*8.99,3.25),[A,B]=point(k*8.99,length)
-      hedge(a,b,A,B,.765+.1*(index%4))
+      hedge(s,[point(k*8.99,3.25),point(k*8.99,length)],.765+.1*(index%4))
     }
   }
   if(index%4!==3){
@@ -618,7 +619,7 @@ function garden(s,f,entry,index,angle,approach){
       row.beam(.829*j-1.66,0,k*.52,.829*j-1.66,1.875,-k*.1,.037,plank)
     row.box(0,1.579,0,3.95,.049,.054,oak)
   }
-  if(index%3===2)broadleaf(s,...point(-side*5.31,length-2.3),5.83,true)
+  if(index%3===2)trees.push([...point(-side*5.31,length-2.3),5.83,'orchard'])
 }
 
 // Detached buildings read independently of the lean-to. POX0065318
@@ -638,34 +639,38 @@ function shed(plot,from,to,depth,eaves){
 }
 
 function holdings(s,plots,road,offset,street){
+  const trees=[]
   for(const [i,[a,b,angle,type,x,z,approach=angle]] of plots.entries()){
     const index=i+offset,f=chartist(a,b,angle,type,index,street+'-'+(i+1))
     const entry=entrance(road,a,b,approach)
     if(entry){
-      gate(s,entry,index)
-      garden(s,f,entry,index,angle,approach)
+      gate(s,entry,index,trees)
+      garden(s,f,entry,index,angle,approach,trees)
     }
     if(x)pump(x,z)
   }
+  timber(s,trees)
 }
 
 // Orchard outlines from tree symbols, particularly 17k west of the
 // Brize road and the fruit rows in 26a–c. Keep the open centre of
 // each cottage approach and leave the much longer arable plots bare.
 function orchards(s){
+  const trees=[]
   for(const [a,b,n,m,dx,dz] of [
     [-20017,-3825,12,9,16.09,-1.91],
     [-19991,-3477,7,3,16.43,-.65],[-19998,-3426,6,2,16.58,.28],
     [-19837,-3393,9,3,16.01,1.2],[-19866,-3342,4,1,15.6,2.98]
   ]){
     const corner=(i,j)=>[a+dx*i-dz*j,b+dz*i+dx*j]
-    parcel([corner(-.46,-.46),corner(n-.54,-.46),corner(n-.54,m-.54),corner(-.46,m-.54)],pasture)
+    workedField({points:[corner(-.46,-.46),corner(n-.54,-.46),corner(n-.54,m-.54),corner(-.46,m-.54)],
+      use:'orchard',priority:-1})
     for(let j=0;j<m;j++)for(let i=0;i<n;i++){
       const [x,z]=corner(i,j),seed=i*97+j*37
       if(x< -19848&&x> -19895&&z> -3408&&z< -3347)continue
       if(x> -19900&&z> -3475&&z< -3454)continue
       if(x> -19832&&x< -19790&&z> -3389&&z< -3359)continue
-      broadleaf(s,x+.84*Math.sin(seed),z+1.02*Math.cos(seed),4.24+seed%7*.49,true)
+      trees.push([x+.84*Math.sin(seed),z+1.02*Math.cos(seed),4.24+seed%7*.49,'orchard'])
     }
   }
   for(const [x,z] of [
@@ -682,26 +687,14 @@ function orchards(s){
     [-19628,-3223],[-19633,-3209],[-19594,-3226],[-19514,-3292],[-19501,-3299],
     [-19514,-3272],[-19379,-3361],[-19366,-3369],[-19360,-3341],[-19344,-3343],
     [-19357,-3324],[-19348,-3337],[-19332,-3336]
-  ])broadleaf(s,x,z,4.1+Math.abs(x*7+z)%6*.61,true)
+  ])trees.push([x,z,4.1+Math.abs(x*7+z)%6*.61,'orchard'])
+  timber(s,trees)
 }
 
 // The survey distinguishes solid boundaries from lightly dotted
 // divisions. Reserve hedges for the former. Draw the long strips of
 // tillage across the contours, using turf and soil as field colours.
-function hedge(a,b,A,B,h=1.2){
-  const angle=Math.atan2(B-b,A-a),length=Math.hypot(A-a,B-b)
-  const n=Math.ceil(length/5.8),w=length/n
-  for(let i=0;i<n;i++){
-    const u=(i+.5)/n
-    const p=site(0,0,a+(A-a)*u,b+(B-b)*u,angle)
-    p.box(0,h*.37-.36,0,w+.022,h+.71,1.07,'#4d5b33')
-    for(const k of sides)p.ball(k*w/4,h-.197+.09*Math.sin(i*13+k),0,
-      .355*w,.38,.683,i%3?'#62743e':'#596935')
-    p.obstacle(0,0,w,.95)
-  }
-}
-
-function strips(){
+function strips(s){
   for(const [a,b,A,B] of [
     [-20040,-4381,-20040,-4146],[-20040,-4146,-19654,-4195],
     [-19700,-4394,-19712,-4184],[-19832,-4362,-19840,-4103],
@@ -718,7 +711,7 @@ function strips(){
     [-19718,-4044,-19728,-4021],[-19770,-3883,-19787,-3888],
     [-19746,-3646,-19758,-3646],[-19774,-3615,-19756,-3613],
     [-19756,-3613,-19770,-3598],[-19366,-3341,-19362,-3309]
-  ])hedge(a,b,A,B,1.04+Math.abs(b)%6*.11)
+  ])hedge(s,[[a,b],[A,B]],1.04+Math.abs(b)%6*.11,'laid')
   // Plot ends taken at the old outer hedge, not the post-war roads.
   const bands=[
     [-19560,-4356,-19334,-4316],[-19580,-4319,-19348,-4261],
@@ -733,10 +726,11 @@ function strips(){
     const [a,b,A,B]=bands[j-1],[x,z,X,Z]=bands[j]
     const strip=(u,v)=>[[a+(A-a)*u,b+(B-b)*u],[a+(A-a)*v,b+(B-b)*v],
       [x+(X-x)*v,z+(Z-z)*v],[x+(X-x)*u,z+(Z-z)*u]]
-    const field={colour:['#9f9a5a','#8d904d','#958d4f','#99924c','#947951'][j%5],height:.227,priority:-2}
-    parcel(strip(.335,.993),field)
+    // Keep each working direction on its own strip. The dotted
+    // divisions have no physical hedge between the tilled holdings.
+    workedField({points:strip(.335,.993),use:j===4||j===10?'hay':'arable',edge:0,priority:-2})
     for(let i=0;i<6;i++)parcel(strip(.34+i*.036,.36+i*.036),
-      {colour:j%2?'#817347':'#758248',height:.202,priority:-1})
+      {colour:j%2?'#817347':'#758248',height:.202*current.growth,priority:-1})
   }
 }
 
@@ -749,7 +743,7 @@ export function charterville(s){
   holdings(s,east,brize,11,'brize-east')
   holdings(s,west,brize,37,'brize-west')
   holdings(s,bushey,spur,56,'bushey')
-  school()
+  school(s)
   chapel()
   pump(-19817,-4376.3)
   shed('witney-yard',[-19456,-4490.5],[-19440.8,-4487.4],3.722,2.67)
@@ -768,5 +762,5 @@ export function charterville(s){
   shed('allotment-22d',[-19904.3,-3110.4],[-19899.9,-3108.8],5.42,2.46)
   pump(-19852.6,-4381.43)
   orchards(s)
-  strips()
+  strips(s)
 }

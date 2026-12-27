@@ -1,25 +1,10 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {gravel,lawn,parcel,pasture,path} from '../../landscape/cover.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
 import {slate} from '../../architecture/range.js'
 import {barn,boundary,brick,house,range,rubble,stoneSlate,tile} from './wolvercotHouses.js'
-import {hedge} from './summertownGardens.js'
-
-// NLS 25-inch, Kidlington inset SP 514 113 to 518 106. Two dotted
-// lines follow the bend beside the river, turn out past the cottages
-// and cross the headland north of the stackyard. Width inferred.
-const track=[[450,-4859],[458,-4848],[479,-4827],[493,-4812],[490,-4769],
-  [487,-4723],[491,-4680],[499,-4650],[513,-4631],[592,-4547],[669,-4468],
-  [681,-4455],[693,-4434],[707,-4394],[723,-4348],[748,-4293],[765,-4242],
-  [787,-4194],[796,-4177],[804,-4161],[811,-4151]]
-export const southfieldFarmRoads=[
-  [track,3.1,false],
-  [[[513,-4631],[505,-4627],[508,-4614],[513,-4596],[514,-4591]],1.65,false]
-]
-export const southfieldFarmViews=[
-  ['Southfield Farm',807,-4147,97,4],
-  ['South Field Cottages',509,-4606,169,6],
-  ['Southfield Farm from above',758,-4052,31,-32,78]
-]
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
+import {southfieldEdges} from '../../survey/eatonCloses.js'
+import {timber} from './eatonWoods.js'
 
 // Water Eaton plot 14. NLS 25_inch_holes_england 18/130158/86830
 // reads South Field Cottages. The narrow garden and small detached
@@ -37,10 +22,10 @@ function cottages(s){
     parcel([[x,b],[x+7,b-1.3],[x+7.3,b+.28],[x+.3,b+1.58]],
       {colour:i%2?'#667539':'#886b49',height:i%2?.29:.03})
   }
-  hedge(s,493,-4627,501,-4578,0,1.17)
-  hedge(s,510,-4626,521,-4584,0,1.36)
-  for(const t of [[497,-4610,4.1],[503,-4593,4.8],[502,-4601,3.7],[519,-4598,5.3]])
-    broadleaf(s,...t,true)
+  timber(s,[
+    ['orchard',497,-4610,4.1],['orchard',503,-4593,4.8],['orchard',502,-4601,3.7],
+    ['orchard',519,-4598,5.3]
+  ])
 }
 
 // Southfield Farm, plot 6. NLS Oxford 18/130161–2/86834–5. North
@@ -64,9 +49,11 @@ function buildings(s){
   barn(840,-4158,840,-4146.2,5.71,3.29,slate)
   barn(841,-4166,825.9,-4161.5,3.8,2.34)
   path([[840,-4138],[840,-4136],[847,-4137],[863,-4142],[876,-4147]],1.23)
-  for(const t of [[865,-4150,4.6],[870,-4154,4.2],[875,-4152,5.5],
-    [829,-4137,5.4],[779,-4169,7.4],[749,-4131,8.6],[866,-4187,8.3]])
-    broadleaf(s,...t,true)
+  timber(s,[
+    ['orchard',865,-4150,4.6],['orchard',870,-4154,4.2],['orchard',875,-4152,5.5],
+    ['orchard',829,-4137,5.4],['maple',779,-4169,7.4],['ash',749,-4131,8.6],
+    ['elm',866,-4187,8.3]
+  ])
 }
 
 // The diagonal marked with standards runs along plots 10, 8 and 2.
@@ -76,6 +63,7 @@ function buildings(s){
 function belts(s){
   const line=[[344,-4194],[376,-4139],[393,-4095],[432,-4021],[469,-3975],
     [521,-3915],[564,-3861],[608,-3799],[613,-3785],[615,-3738],[617,-3706],[621,-3632],[625,-3562]]
+  const belt=[]
   for(let i=1;i<line.length;i++){
     const [a,b]=line[i-1],[A,B]=line[i],n=Math.round(Math.hypot(A-a,B-b)/12)
     for(let j=0;j<n;j++){
@@ -83,28 +71,27 @@ function belts(s){
       if(seed%11===2||seed%19===1)continue
       const x=a+(A-a)*t+1.3*Math.cos(seed),z=b+(B-b)*t
       if(z> -3734&&z< -3716)continue
-      broadleaf(s,x,z,9+3.31*Math.sin(seed*4)+1.6*Math.cos(seed),seed%4===2)
+      belt.push([z< -3915?'ash':'elm',x,z,9+3.31*Math.sin(seed*4)+1.6*Math.cos(seed)])
     }
   }
-  for(const t of [[503,-4560,9.3],[517,-4512,7.8],[523,-4487,11.2],[530,-4440,9.2],
-    [535,-4422,10.7],[550,-4351,7.6],[544,-4357,6.1],[529,-4330,8.8],
-    [456,-4840,6.8],[481,-4796,9.4],[479,-4757,8.1],[497,-4683,7.9]])
-    broadleaf(s,...t)
-  hedge(s,381,-4130,390,-4098,0,1.44)
-  hedge(s,398,-4083,422,-4037,0,1.26)
-  hedge(s,538,-4345,549,-4350,0,1.05)
-  hedge(s,516,-4340,533,-4345,0,1.13)
+  timber(s,[...belt,
+    ['ash',503,-4560,9.3],['willow',517,-4512,7.8],['ash',523,-4487,11.2],
+    ['maple',530,-4440,9.2],['ash',535,-4422,10.7],['willow',550,-4351,7.6],
+    ['pollard',544,-4357,6.1],['willow',529,-4330,8.8],['willow',456,-4840,6.8],
+    ['ash',481,-4796,9.4],['maple',479,-4757,8.1],['maple',497,-4683,7.9]
+  ])
 }
 
 export function southfieldFarm(s){
-  parcel([[504,-4569],[548,-4559],[657,-4447],[689,-4371],[707,-4329],[554,-4329]],pasture)
-  parcel([[390,-4191],[547,-4295],[682,-4089],[474,-3984],[420,-4055]],{colour:'#a89f58',height:.41})
-  parcel([[478,-3974],[666,-4070],[753,-3929],[587,-3848]],{colour:'#8c9957',height:.25})
-  parcel([[673,-4076],[798,-4148],[884,-4134],[940,-4032],[765,-3931]],pasture)
-  parcel([[343,-3856],[521,-3897],[570,-3842],[609,-3784],[609,-3735],
-    [500,-3701],[415,-3691],[362,-3719]],{colour:'#9a964d',height:.33})
+  workedField({points:[[504,-4569],[548,-4559],[657,-4447],[689,-4371],[707,-4329],[554,-4329]],use:'pasture'})
+  workedField({points:[[390,-4191],[547,-4295],[682,-4089],[474,-3984],[420,-4055]],use:'hay'})
+  workedField({points:[[478,-3974],[666,-4070],[753,-3929],[587,-3848]],use:'pasture'})
+  workedField({points:[[673,-4076],[798,-4148],[884,-4134],[940,-4032],[765,-3931]],use:'pasture'})
+  workedField({points:[[343,-3856],[521,-3897],[570,-3842],[609,-3784],[609,-3735],
+    [500,-3701],[415,-3691],[362,-3719]],use:'hay'})
   barn(370,-3696,385,-3700,4.96,2.81,slate)
   barn(730,-3906,743,-3913,4.89,2.61)
+  fieldHedges(s,southfieldEdges)
   cottages(s)
   buildings(s)
   belts(s)

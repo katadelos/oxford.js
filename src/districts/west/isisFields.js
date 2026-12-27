@@ -1,6 +1,6 @@
 import {placed} from '../../core/placement.js'
 import {onRailway} from '../../rail/line.js'
-import {tree} from '../../landscape/trees.js'
+import {isisMeadows,radleyPark} from './isisMeadows.js'
 import {face,opening,stack,pitch,sides,pi,trim,oak,brick,iron,slate} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 
@@ -106,43 +106,23 @@ function sheds(s){
   }
 }
 const green='#485443'
-// Uneven field divisions and clipped willows, rather than a continuous
-// avenue. OS plots 28, 36 and 42. Planting density is interpretive.
-export function boundary(s,points,kind){
+// The pavilion path and terrace gaps meet these existing rails.
+export function rails(s,points){
   for(let j=1;j<points.length;j++){
     const [a,b]=points[j-1],[x,z]=points[j],w=Math.hypot(x-a,z-b)
     const f=face(s,(a+x)/2,(b+z)/2,Math.atan2(b-z,x-a))
-    const n=Math.ceil(w/(kind==='willows'?9.7:4.6)),step=w/n
+    const n=Math.ceil(w/4.6),step=w/n
     for(let i=0;i<n;i++){
-      const u=(i+.5)*step-w/2,r=Math.sin(a*7+z*.4+i*19.83)
+      const u=(i+.5)*step-w/2
       if(onRailway(...f.point(u,0)))continue
-      if(kind==='rail'){
-        for(const h of [.51,1.04])f.box(u,h,0,step,.1,.1,oak)
-        f.box(u-step/2,.49,0,.153,1.41,.15,oak)
-        continue
-      }
-      if(kind==='willows'){
-        if(r>-.25)tree(s,...f.point(u,1.12*r),6.7+4.32*r)
-        if(r<.22)continue
-      }
-      f.ball(u,.61,.34*r,step*.79,.98+.24*r,1.31+r*.36,r>.23?'#606039':'#505736')
-      if(kind==='hedge'&&r>.977)tree(s,...f.point(u,-1),6.21+r*3)
+      for(const h of [.51,1.04])f.box(u,h,0,step,.1,.1,oak)
+      f.box(u-step/2,.49,0,.153,1.41,.15,oak)
     }
   }
 }
 export function isisFields(s){
   university(s)
   sheds(s)
-  for(const line of [
-    [[561,1282],[709,1210]],[[580,1490],[644,1462],[718,1444],[742,1449],[789,1431],[873,1362]],
-    [[778,1461],[804,1533],[969,1696],[1032,1764],[1090,1735]],
-    [[694,1759],[893,1685],[970,1696]],[[886,1691],[942,1924],[1008,1906]],
-    [[779,1973],[977,1914]],[[1032,1764],[1077,1985],[1090,2088]],
-    [[-511,1289],[-438,1195],[-370,1102]], [[-148,1260],[-31,1212],[106,1178],[195,1287]],
-    [[-140,1337],[-49,1412],[33,1455]],[[54,1449],[111,1469],[191,1483],[184,1518],[143,1569]],
-    [[57,1435],[77,1379],[146,1361],[206,1327],[267,1297]],
-    [[-38,1872],[42,1799],[146,1736]],[[134,2084.3],[205,2103],[312,2110],[377,2071]]
-  ])boundary(s,line,'hedge')
   for(const line of [
     // The pavilion path opens onto the towpath by the sluice.
     [[548,1096],[651,1171],[706.75,1211.79]],[[709.71,1213.96],[733,1231],[847,1322],[894,1371]],
@@ -153,16 +133,7 @@ export function isisFields(s){
     [[-210,914],[-221,978]],[[-194,1024],[-162,1099],[-116,1102],[-23,1094],[24.1,1077.06]],[[28.6,1075.44],[91,1053],[169,1027]],
     [[-177,1154],[-109,1269],[-19,1423],[78,1584],[152,1706],[256,1881]],
     [[114,1569],[197,1603],[256,1623],[288,1644]],[[324,1686],[364,1739],[393,1840]]
-  ])boundary(s,line,'rail')
-  for(const line of [
-    [[126,1571],[190,1598],[240,1618],[277,1652],[306,1675]],
-    [[350,1705],[381,1748],[392,1787],[404,1836]],[[414,1861],[425,1912],[422,1945],[399,1959],[374,1954]],
-    [[231,1851],[259,1904]],[[309,1934],[354,2011],[424,2131]],
-    [[-315,917],[-233,894],[-165,881]], [[-143,951],[-97,987]],[[19,1012],[58,968],[83,937],[103,919],[170,892]],
-    [[-307,1284],[-252,1238],[-206,1211]],[[-119,1141],[-54,1130],[3,1179],[75,1174]],
-    [[-325,1457],[-204,1513],[-142,1581]],[[56,1463],[184,1507]],
-    [[584,1118],[648,1165]],[[753,1243],[844,1319]],[[853,1410],[889,1454]],
-    [[983,1521],[1028,1618],[1081,1705]],[[1120,1824],[1132,1860]],
-    [[994,1333],[1034,1392],[1067,1498],[1130,1586],[1191,1689]]
-  ])boundary(s,line,'willows')
+  ])rails(s,line)
+  isisMeadows(s)
+  radleyPark(s)
 }

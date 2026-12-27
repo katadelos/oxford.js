@@ -1,5 +1,6 @@
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
 import {grid} from '../../survey/southRoads.js'
 
 // OS 25 inch SP 483 159, Oxford & Birmingham section of the GWR.
@@ -13,6 +14,31 @@ const line=[
 ]
 const spans=[[-9667,4],[-9546,4],[-9445,16],[-9362,5],[-8975,4]]
 const clamp=t=>Math.max(0,Math.min(1,t))
+
+// Low, grazed-looking sward inferred on the OS hachures. The Woodstock
+// single runs 6.46 m west of the main axis. Leave its ballast, the signal
+// ladders and the abutment returns open. Narrow the toes in the cutting.
+function shoulders(){
+  let start=-9798
+  for(let j=0;j<=spans.length;j++){
+    const end=j===spans.length?-8800:spans[j][0]-spans[j][1]-10
+    const stations=[start,...line.map(p=>p[1]).filter(b=>b>start&&b<end),end]
+    for(const side of [-1,1]){
+      const lip=[],toe=[]
+      for(const b of stations){
+        const i=line.findIndex(p=>p[1]>=b)
+        const [a,v]=line[i-1],[A,V]=line[i]
+        const axis=a+(A-a)*(b-v)/(V-v)
+        const edge=axis+(side<0?-9.1:5.4)
+        const width=6.9-2.8*clamp((b+9120)/320)
+        lip.push([edge,b])
+        toe.push([edge+side*width,b])
+      }
+      workedField({points:[...lip,...toe.reverse()],use:'pasture',priority:2})
+    }
+    if(j<spans.length)start=spans[j][0]+spans[j][1]+10
+  }
+}
 
 // Keep the footpath beneath the railway, including the four-metre
 // terrain cells straddling each abutment. The south end is in cutting.
@@ -71,6 +97,7 @@ export function railwayTrack(line,double=true){
 
 export function thruppRail(){
   railwayTrack(line)
+  shoulders()
   function frame(b){
     const i=line.findIndex(p=>p[1]>=b)
     const [a,v,h]=line[i-1],[A,V,H]=line[i],t=(b-v)/(V-v)

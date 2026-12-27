@@ -2,13 +2,6 @@ import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 
-// SP 51000 06500. Graveyard, processional walk and return round the
-// church from OS 25-inch. Elevations after NHLE 1369413, heights estimated.
-export const churchRoads=[
-  [[[1778,232],[1775,239],[1770,238],[1740,225],[1716,214],[1702,209],[1680,208],[1675,206],[1673,201],[1673,190]],3.04,false],
-  [[[1716,214],[1716,207],[1738,217],[1740,225]],1.63,false],
-  [[[1716,207],[1709.6,204.2],[1717.5,186.4],[1710.6,183.4],[1724.7,151.6],[1705,142.8],[1688.5,179.5],[1692.3,181.2],[1690.4,186.5],[1701,190.8],[1702.6,187.2],[1708.4,189.8],[1710.6,183.4]],2.02,false]
-]
 const stone='#b8ac93',trim='#d2c5aa',shadow='#746758',slate='#525659',glass='#334044',
   oak='#563d2e',iron='#393936',pi=Math.PI,sides=[-1,1],yaw=-.418
 

@@ -4,6 +4,7 @@ import {carry,hold,observe,stepLength,tend,walk} from './people/rig.js'
 import {millPorter} from './millHands.js'
 import {millFloor,millWorld,millYaw,millDoors,millRooms} from '../survey/witneyMill.js'
 import {angle} from '../survey/southRoads.js'
+import {receivingBench,pressRollers} from '../survey/millStations.js'
 import {part} from '../rail/engine.js'
 import {blanketBale,spokedWheel} from '../architecture/industrial.js'
 import {freightLeg,round} from './witneyFreightRoute.js'
@@ -15,8 +16,6 @@ const oak='#885630',iron='#373532',door=millDoors[2].x
 export const landingZ=.768
 export const landingHeight=.292+(millDoors[2].level-millFloor)*landingZ/millDoors[2].length
 const run=4.4+landingZ
-export const receivingBench={x:1.36,z:-2.75,width:1.19,depth:.87}
-export const pressRollers={x:door+1.49,z:-4.4,width:1.68,depth:1.01}
 
 // Period analogues: Science Museum Group co8420770 (hand truck,
 // c.1900), co210027 (SE&CR platform barrow). The works handling

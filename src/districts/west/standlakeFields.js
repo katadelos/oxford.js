@@ -1,4 +1,6 @@
+import {Color} from 'three'
 import {parcel,path,surface} from '../../landscape/cover.js'
+import {fieldAngle,treatment,workedCycle,workedParcels} from '../../landscape/v2/husbandry.js'
 import {current} from '../../landscape/v2/season.js'
 import {standlakeFlora} from './standlakeFlora.js'
 
@@ -13,15 +15,18 @@ import {standlakeFlora} from './standlakeFlora.js'
 // in 1903, pasture on the former common, 49% permanent grass by 1914.
 // Wheat and barley then ahead of oats and roots. Individual choices
 // of stand and cultivation direction are inferred.
-const corn={colour:'#a4a653',height:.77*current.grain,swath:'#a9a955',pitch:3.45,turn:4.1}
-const barley={colour:'#afb05b',height:.62*current.grain,swath:'#b8b45f',pitch:3.1,turn:3.8}
+// Keep the farm's own widths and headlands. Choose a range of county
+// treatments by land use, so the short barley ripens before the wheat
+// and the long flood meadows are cut after the Newbridge Road hay.
+const corn={use:'arable',first:2,count:8,pitch:3.45,turn:4.1}
+const barley={use:'arable',first:14,count:9,pitch:3.1,turn:3.8}
 const roots={colour:'#877348',height:.055,swath:'#798443',pitch:2.05,turn:3.2}
-const hay={colour:'#999d55',height:.47*current.growth,swath:'#9ca35a',pitch:5.9,turn:2.2}
-const mowing={colour:'#a7a562',height:.092,swath:'#b2ab62',pitch:2.58,turn:2.45}
-const ley={colour:'#909950',height:.23*current.growth}
-const grass={colour:'#83904c',height:.14*current.growth}
+const hay={use:'hay',first:5,count:6,pitch:5.9,turn:2.2}
+const mowing={use:'hay',first:2,count:1,pitch:2.58,turn:2.45}
+const ley={use:'pasture',first:8,count:4}
+const grass={use:'pasture',first:3,count:5}
 const wet={colour:'#768747',height:.29*current.growth}
-const aftermath={colour:'#8d974f',height:.11*current.growth}
+const aftermath={use:'pasture',first:0,count:3}
 const edge={colour:'#838b4c',height:.195*current.growth,priority:-3}
 const loam={colour:'#978052',height:.028,priority:-3}
 const grazing={colour:'#899650',height:.095*current.growth,priority:-3}
@@ -29,17 +34,27 @@ const grazing={colour:'#899650',height:.095*current.growth,priority:-3}
 // One working direction per enclosure. A bout covers several drills.
 // The headland follows the entire boundary, including acute corners.
 function field(crop,points,bearing){
-  if(crop===mowing&&(current.day<171||current.day>=202))crop=hay
-  parcel(points,{...crop,priority:-6})
+  const angle=bearing===undefined?fieldAngle(points):bearing*Math.PI/180
+  let material=crop,swath=crop.swath
+  if(crop.use){
+    const [a,b]=points[0],seed=crop.first+Math.abs(Math.round(a*7+b*13))%crop.count
+    const {worked,tone}=treatment(crop.use,seed)
+    const {colour,height,stage}=workedCycle(worked,current.day)
+    material={worked,colour,height}
+    if(crop===mowing&&stage!=='cut')crop=hay
+    workedParcels.push({points,use:crop.use,tone,bearing:angle-Math.PI/2,
+      head:crop.turn??0,pitch:crop.pitch??0,priority:-6})
+    if(crop.pitch)swath='#'+new Color(colour).multiplyScalar(crop===mowing?1.16:1.075).getHexString()
+  }
+  parcel(points,{...material,priority:-6})
   if(bearing===undefined)return
   const x=points.map(p=>p[0]),z=points.map(p=>p[1])
   const west=Math.min(...x),east=Math.max(...x),north=Math.min(...z),south=Math.max(...z)
-  const angle=bearing*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+  const c=Math.cos(angle),s=Math.sin(angle)
   const u=points.map(([a,b])=>(a-west)*c+(b-north)*s)
   const v=points.map(([a,b])=>(b-north)*c-(a-west)*s)
   const left=Math.min(...u),right=Math.max(...u),start=Math.min(...v),end=Math.max(...v)
-  const fill={colour:crop.swath,priority:-5,
-    height:crop===roots ? .29*current.growth : crop===mowing ? .21*current.growth : crop.height*.92}
+  const fill={...material,colour:swath,priority:-5,height:crop===roots ? .29*current.growth : material.height}
   const bounds=[west,north,east,south]
   surface(bounds,fill,g=>{
     g.beginPath()
@@ -289,7 +304,16 @@ function rackAndFloods(){
     [-10550,2727],[-10592,2708],[-10594,2668],[-10619,2650]])
   field(wet,[[-10396,2673],[-10264,2721],[-10387,2856],[-10291,3017],
     [-10449,3071],[-10485,3045],[-10489,2992],[-10417,2892],[-10430,2821],[-10483,2787]])
-  field(ley,[[-10493,3055],[-10460,3088],[-10317,3216],[-10396,3292],[-10508,3164],[-10575,3139],[-10579,3081]])
+  // SP4003. The sluice below Rack separates the triangle of 145
+  // from 91. Across the river the bank curves into 154, with a return
+  // round the fruit close of 147. Keep the drive to Gaunt House bare.
+  field(grass,[[-10728,3302],[-10662,3251],[-10639,3331],[-10623,3350],
+    [-10607,3364],[-10620,3379],[-10652,3347]])
+  field(ley,[[-10493,3055],[-10431,3119],[-10365,3196],[-10373,3206],
+    [-10331,3262],[-10439,3358],[-10544,3257],[-10523,3211],[-10523,3187],
+    [-10535,3167],[-10575,3142],[-10592,3102],[-10580,3081]])
+  field(grass,[[-10434,3366],[-10327,3268],[-10295,3308],[-10377,3392],
+    [-10402,3382],[-10415,3387],[-10426,3381]])
   field(grass,[[-10435,3090],[-10306,3030],[-10184,3142],[-10213,3166],
     [-10258,3158],[-10316,3182],[-10357,3161]])
   field(hay,[[-10369,2858],[-10245,2731],[-10116,2762],[-10067,2854],[-10093,2918],

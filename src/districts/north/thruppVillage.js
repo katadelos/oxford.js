@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {tree} from '../../landscape/trees.js'
+import {thruppTrees} from './thruppMargins.js'
 import {parcel,path,gravel,clay,pasture} from '../../landscape/cover.js'
 import {facade} from '../../core/facade.js'
 import {framedSash,casements} from '../../core/sash.js'
@@ -280,7 +280,10 @@ function inland(g){
   parcel([[-2934,-9385],[-2897,-9366],[-2918,-9345],[-2943,-9357]],pasture)
   path([[-2944,-9328],[-2941,-9342],[-2929,-9348]],2.35,clay)
   path([[-2941,-9321],[-2936,-9331]],1.73,clay)
-  for(const [a,b,h] of [[-2949,-9341,6.3],[-2928,-9323,6.7],[-2926,-9318,8.4],
-    [-2935,-9375,8.78],[-2926,-9364,5.5],[-2966,-9326,7.1],[-2975,-9351,4.49],
-    [-2915,-9361,5.75],[-2902,-9368,4.94],[-2916,-9327,5.04]])tree(g,a,b,h)
+  thruppTrees(g,[
+    ['maple',-2949,-9341,6.3],['orchard',-2928,-9323,6.7],['ash',-2926,-9318,8.4],
+    ['ash',-2935,-9375,8.78],['maple',-2926,-9364,5.5],['ash',-2966,-9326,7.1],
+    ['maple',-2975,-9351,4.49],['orchard',-2915,-9361,5.75],
+    ['orchard',-2902,-9368,4.94],['orchard',-2916,-9327,5.04]
+  ])
 }

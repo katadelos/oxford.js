@@ -2,7 +2,7 @@ import {Color} from 'three'
 import {site} from '../core/site.js'
 import {stagedTower} from '../architecture/roofs/tower.js'
 import {openingContour,wallOpening} from '../architecture/masonry/deepOpening.js'
-import {column} from '../architecture/classical/orders.js'
+import {repeatColumn} from '../architecture/classical/orders.js'
 import {acanthusSpray,carving,rosette} from '../architecture/ornament/relief.js'
 import {face,pi,sides} from '../architecture/range.js'
 import {material} from '../architecture/materials.js'
@@ -192,7 +192,7 @@ function loggia(f,axes){
     }
     f.part('arcade-'+axes.indexOf(x),{kind:'arch',x,y:2.1,width:pitch,height:4.19,z:depth/2,depth})
   }
-  repeatRelief(f,shafts,g=>column(g,{height:2.312,radius:.185,order:'ionic',colour:trim,flutes:0}))
+  repeatColumn(f,shafts,{horizon:false,height:2.312,radius:.185,order:'ionic',colour:trim,flutes:0})
   repeatRelief(f,plants,g=>{
     acanthusSpray(carving(g,{size:.659,colour:trim}),{fine:false})
     rosette(g,{y:.472,z:.071,size:.197,petals:5,colour:trim})

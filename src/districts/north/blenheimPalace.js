@@ -1,6 +1,6 @@
+import {a,b,bearing,point,levels,stairs} from './blenheimPalaceLevels.js'
 import {perimeter} from '../../architecture/geometry/perimeter.js'
 import {bedBlock,attach} from '../../architecture/geometry/bearings.js'
-import {monumentalPlan} from '../../architecture/circulation/approach.js'
 import {monumentalStair} from '../../architecture/circulation/monumental.js'
 import {plinthRadius} from '../../architecture/classical/orders.js'
 import {posedStatue} from '../../architecture/ornament/figureRelief.js'
@@ -12,7 +12,7 @@ import {arcBays} from '../../architecture/masonry/bayRange.js'
 import {arc,point as pointAt} from '../../architecture/geometry/sketch.js'
 import {facingDepth as skin} from '../../core/facade.js'
 import {elevationGrid} from '../../architecture/elevationGrid.js'
-import {settingOut,divide,line,plane,intersect} from '../../architecture/geometry/settingOut.js'
+import {divide} from '../../architecture/geometry/settingOut.js'
 import {hallRoof} from './blenheimHall.js'
 import {stoneBalustrade} from '../../architecture/balustrade.js'
 import {hallFront as northGable} from './blenheimNorthFront.js'
@@ -32,20 +32,8 @@ import {parcel,gravel,lawn} from '../../landscape/cover.js'
 // and palace-north-front-gates photographs, World History image 16375.
 // The four lanterns, open pediment, quadrants and courtyards follow the
 // surviving massing. Sculptures, roof lights and internal faces schematic.
-const a=-6891,b=-9577.5,bearing=-.567,c=Math.cos(bearing),s=Math.sin(bearing)
 const stone='#c9b28a',trim='#dbc79e',lead='#66676a'
 const ashlar='#bfaa86',bronze='#433d32',gold='#d3a74d'
-const point=(x,z)=>[a+c*x-s*z,b+s*x+c*z]
-export function blenheimSteps(A,B){
-  if(Math.abs(A-a)>43||Math.abs(B-b)>59)return null
-  const x=Math.abs((A-a)*c+(B-b)*s),z=(B-b)*c-(A-a)*s
-  for(const q of stairs){
-    const floor=q.plan.floor(x,(z-q.z)*q.side)
-    if(floor!==null)return 33+floor
-  }
-  return null
-}
-
 // WGA blenhei31. Vary the head, stance and grip across the six
 // parapet figures. Attributes and handedness are interpretive.
 function parapetStatue(f,seat,k,i){
@@ -90,19 +78,6 @@ const record={period:1912,wall,base:-1.7,
   source:'NHLE 1052912, OS plot 59, EA DSM. Commons Blenheim Palace North Gate 2014, facade and Water Terraces October 2016, Blenheim Plan and Blenheim-Palace aerial. WGA blenhei41.',
   inferred:'Carving, moulding sections, roof drainage, internal court openings and concealed returns.'}
 const respondProjection=.41
-const levels=settingOut({north:12.15,south:44.11,depth:g=>g('south')-g('north'),
-  eaves:17.93,clerestory:24.97,ridge:['clerestory',2.91],landing:2.65,
-  hallFront:['north',0],hallBack:28.815,wall:20,axis:0,
-  northPlane:g=>plane([0,0,g('north')],[0,0,1]),
-  centre:g=>intersect(line([g('axis'),0,0],[g('axis'),0,1]),g('northPlane'))
-})
-
-function approachPlan(side,z,w,length,steps){
-  const landing=Math.abs(z-(side<0?levels.north:levels.south))
-  const plan=monumentalPlan({rise:levels.landing,width:w,landing,flights:[{length,steps}]})
-  return {side,z,w,plan}
-}
-const stairs=[approachPlan(-1,6.1,15.6,5.95,16),approachPlan(1,49.4,18.2,7.05,18)]
 
 function rail(f,w,y){
   stoneBalustrade(f,{collision:false,stations:divide(-w/2+.36,w/2-.36,Math.ceil(w/4.8)),z:0,

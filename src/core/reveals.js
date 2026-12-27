@@ -1,6 +1,7 @@
 import {registerDoor} from '../activity/doors.js'
 import {spatialIndex} from './spatial.js'
 import {facingDepth,panels} from './facade.js'
+import {costs} from './inspection.js'
 
 // All dimensions are in the rigid workshop frame. A pane may be on any of
 // the four faces, including the returns of a projecting bay. Compare planes
@@ -20,36 +21,49 @@ function opening(f,p,x,y){
 }
 function skin(box,f,depth,offset=0){
   const {x,y,z,w,h,c,s,a,color,cuts}=f
+  if(costs)box=costs.emit.bind(null,f.owner,box)
   panels(w,-h/2,h/2,cuts,(u,v,width,height)=>{
     box(x+c*u+s*offset,y+v,z-s*u+c*offset,width,height,depth,color,a)
   })
 }
 
 export function windowJoinery(box,parent,fitWindow,fixedDoor){
+  // The cutting pass runs after other buildings have emitted their parts.
+  // Only the workshop needs to carry the original owner through that pass.
   const doors=[]
   function door(x,y,z,w,h,d,color,a){
-    doors.push({x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)})
+    const part={x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)}
+    if(costs)part.owner=costs.active
+    doors.push(part)
   }
   const walls=[],panes=[],backs=[],bars=[]
   function window(x,y,z,w,h,color,a){
-    panes.push({x,y,z,w,h,d:.06,color,a,c:Math.cos(a),s:Math.sin(a),fitted:true})
+    const part={x,y,z,w,h,d:.06,color,a,c:Math.cos(a),s:Math.sin(a),fitted:true}
+    if(costs)part.owner=costs.active
+    panes.push(part)
   }
   function collect(x,y,z,w,h,d,color,a,glazed){
     if(w<=.3&&d>=.29&&w<d){[w,d]=[d,w];a+=Math.PI/2}
     if(w>=.34&&d>=.34&&h>=.65){
-      walls.push({x,y,z,w,h,d,color,a})
+      const wall={x,y,z,w,h,d,color,a}
+      if(costs)wall.owner=costs.active
+      walls.push(wall)
     }else if(d<=.3&&w>=.29&&h>=.48){
       const part={x,y,z,w,h,d,color,a,c:Math.cos(a),s:Math.sin(a)}
+      if(costs)part.owner=costs.active
       if(glazed&&d<=.2&&w<=14&&h<=6)panes.push(part)
       else backs.push(part)
     }else if(d<=.2&&Math.min(w,h)<=.16&&Math.max(w,h)>=.25||
       h>=.075&&h<=.21&&w>=.63&&w<=5.5&&d>.2&&d<=.54){
-      bars.push({x,y,z,w,h,d,color,a})
+      const bar={x,y,z,w,h,d,color,a}
+      if(costs)bar.owner=costs.active
+      bars.push(bar)
     }else return false
     return true
   }
   function draw(p){
-    box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.a)
+    if(costs)costs.emit(p.owner,box,p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.a)
+    else box(p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.a)
   }
   function* finish(){
     let processed=0
@@ -66,6 +80,7 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
       for(let i=0;i<4;i++){
         const yaw=a+i*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw),r=(i%2?w:d)/2
         const f={x:x+r*s,y,z:z+r*c,w:i%2?d:w,depth:2*r,h,color,a:yaw,c,s}
+        if(costs)f.owner=wall.owner
         wall.faces.push(f)
         indexFace(faces,f)
       }
@@ -84,17 +99,21 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
       // A built room has its own opening, floor and rear wall.
       if(p.color.record)p.color.record.hinged=(p.color.walkThrough||!!face)&&!p.color.paired
       if(!face&&!p.color.walkThrough||p.color.paired){
-        fixedDoor(p)
+        if(costs)costs.emit(p.owner,fixedDoor,p)
+        else fixedDoor(p)
         continue
       }
-      registerDoor(parent,p)
+      // A stationary leaf stands in for each interactive door in the workshop.
+      if(costs)costs.emit(p.owner,fixedDoor,p)
+      else registerDoor(parent,p)
       if(p.color.walkThrough)continue
       opening(face,p,u,v)
       const deep=face.thresholds??=[]
       deep.push(face.cuts.at(-1))
       // Dark rear wall and wooden floor beyond the shadow of the lintel.
-      box(p.x-1.96*p.s,p.y,p.z-1.96*p.c,p.w,p.h,.07,'#221c19',p.a)
-      box(p.x-.96*p.s,p.y-p.h/2-.027,p.z-.96*p.c,p.w,.067,1.95,'#564437',p.a)
+      const lining=costs?costs.emit.bind(null,p.owner,box):box
+      lining(p.x-1.96*p.s,p.y,p.z-1.96*p.c,p.w,p.h,.07,'#221c19',p.a)
+      lining(p.x-.96*p.s,p.y-p.h/2-.027,p.z-.96*p.c,p.w,.067,1.95,'#564437',p.a)
     }
     doors.length=0
     for(const p of panes){
@@ -175,7 +194,9 @@ export function windowJoinery(box,parent,fitWindow,fixedDoor){
         if(p.shift!==undefined){
           p.x+=p.s*(p.shift+.12);p.z+=p.c*(p.shift+.12)
         }
-        fitWindow(p,p.shift!==undefined||p.color.depth<0)
+        const recessed=p.shift!==undefined||p.color.depth<0
+        if(costs)costs.emit(p.owner,fitWindow,p,recessed)
+        else fitWindow(p,recessed)
         continue
       }
       if(p.shift!==undefined){

@@ -3,7 +3,15 @@ import {addAtLevel} from '../../core/site.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 import {oval,parcel,path} from '../../landscape/cover.js'
-import {broadleaf,willow,shrub} from '../../landscape/trees.js'
+import {shrub} from '../../landscape/trees.js'
+import {current} from '../../landscape/v2/season.js'
+import {plantStand} from '../../landscape/v2/trees.js'
+import {fieldSeed} from '../../landscape/v2/fieldEcology.js'
+import {fieldTrees} from '../../landscape/v2/fieldTrees.js'
+import {habits} from '../../landscape/v2/stand.js'
+import {recordMargins,recordWalk} from '../../landscape/v2/groundRegion.js'
+import {bridle92} from '../../survey/asthallPastures.js'
+import {copse146,highVerge} from '../../survey/worshamPastures.js'
 import {fringe,grazing,rough,rush,sedges,seep,sow,thorn,windrow} from './asthallFields.js'
 
 // Worsham, 1908. OS 25-inch SP2910–3011. Field numbers restart at
@@ -21,6 +29,7 @@ const bank=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 // Cut low in the grass, with two turf lips above the damp bottom.
 // Carry the lips together in a single mesh along each surveyed run.
 function grip(points,width=1.4){
+  recordMargins([{points,width,kind:'ditch'}])
   path(points,width+3.41,{...rush,priority:4})
   path(points,width+.48,mud)
   path(points,width,silt)
@@ -90,7 +99,7 @@ function waterMeadow(g){
     [-21366,-4291,-21319,-4239],[-21354,-4292,-21310,-4248]
   ]){
     const line=[[a,b],[x,z]]
-    path(line,6.7,{colour:'#909c58',height:.39,priority:2})
+    path(line,6.7,{colour:'#909c58',height:.39*current.growth,priority:2})
     path(line,1.36,{...rush,priority:3})
   }
   grip([[-21480,-4248],[-21442,-4264],[-21395,-4287],[-21358,-4302]],1.16)
@@ -106,9 +115,10 @@ function waterMeadow(g){
   sedges(-21265,-4246,-21225,-4200,4.21)
   sedges(-21156,-4128,-21115,-4137,4.24)
   sedges(-21081,-4117,-21081,-4081,-4.27)
-  // Leave the orchard-like spacing on the raised road itself to worsham.
-  for(const p of [[-21340,-4313,6.44],[-21321,-4290,6.92],[-21271,-4251,6.18],
-    [-21172,-4127,6.5],[-21193,-4153,5.44],[-21089,-4047,6.7]])willow(g,...p)
+  // Keep the raised road itself clear for the eight mapped standards.
+  plantStand(g,[[-21340,-4313,6.44],[-21321,-4290,6.92],[-21271,-4251,6.18],
+    [-21172,-4127,6.5],[-21193,-4153,5.44],[-21089,-4047,6.7]]
+    .map(([a,b,height])=>({a,b,height,species:'pollard',seed:fieldSeed(a,b)})))
   for(const p of [[-21413,-4270,1.16],[-21300,-4250,1.66],[-21292,-4246,1.23],
     [-21158,-4120,1.89],[-21146,-4124,1.2]])shrub(g,...p)
 }
@@ -155,21 +165,69 @@ function cleeve(g){
   fringe('rush',[[-21510,-4526],[-21470,-4543]],1.63)
   fringe('grain',[[-21164,-4923],[-21153,-4841],[-21141,-4705]],1.49)
   fringe('bent',[[-21118,-4505],[-21110,-4461],[-21104,-4415]],1.3)
-  for(const p of [[-21289,-4622,8.9],[-21298,-4612,11.34],[-21291,-4593,9.7],
+  hillsideTimber(g)
+}
+
+function hillsideTimber(g){
+  // The Cleeve (88). Retain the individual stations. Give the high
+  // east edge to ash and oak, the strip along the wet bottom to alder.
+  // Short stools share the crown calculation with the standards.
+  const records=[]
+  function stem(species,a,b,height){
+    const {width,diameter}=habits[species]
+    records.push({a,b,height,width:2*height*width,species,seed:fieldSeed(a,b)})
+    if(height>3)g.block(a,b,height*diameter,height*diameter,false)
+  }
+  for(const [a,b,h] of [[-21289,-4622,8.9],[-21298,-4612,11.34],[-21291,-4593,9.7],
     [-21298,-4584,10.8],[-21288,-4567,8.2],[-21291,-4558,9.77],
     [-21285,-4541,8.42],[-21294,-4524,9.1],[-21288,-4500,10.76],
     [-21294,-4492,12.2],[-21281,-4482,9.94],[-21287,-4476,10.7],
     [-21292,-4460,8.83],[-21284,-4450,9.8],[-21278,-4436,10.7],
     [-21282,-4425,9.45],[-21280,-4412,10.18],[-21288,-4403,8.04],
-    [-21277,-4381,9.14],[-21288,-4360,8.93]])broadleaf(g,...p)
+    [-21277,-4381,9.14],[-21288,-4360,8.93]]){
+    const edge=-21292+(b+4622)*.052
+    stem(a<edge?'alder':h>10?'oak':'ash',a,b,h)
+  }
   for(const p of [[-21294,-4598,2.13],[-21293,-4520,2.8],[-21282,-4505,2.29],
-    [-21282,-4462,2.83],[-21284,-4416,2.6],[-21287,-4397,1.67]])shrub(g,...p)
+    [-21282,-4462,2.83],[-21284,-4416,2.6],[-21287,-4397,1.67]])
+    stem(p[2]>2?'hazel':'blackthorn',...p)
+
+  // Above B.M. 393.9 the narrow end of 146 is the first bit of
+  // shade on the climb. Follow the two groups of broadleaf signs,
+  // keeping light in the middle. The plot number interrupts the
+  // symbols, so the actual stocking and the underwood are estimates.
+  parcel(copse146,{colour:'#707643',height:.128*current.growth,priority:3})
+  path(highVerge,7.16,{...rough,priority:7})
+  path(highVerge,4.1,{colour:'#b7a580',height:0,priority:15},'track')
+  for(const p of [
+    ['ash',-21181,-5260,14],['beech',-21173,-5266,16.2],
+    ['beech',-21168,-5254,17.1],['ash',-21183,-5247,11.8],
+    ['ash',-21175,-5248,15.4],['oak',-21163,-5244,14.6],
+    ['ash',-21181,-5235,14.1],['beech',-21171,-5238,17.8],
+    ['oak',-21182,-5219,15.1],['ash',-21157,-5218,13.3],
+    ['ash',-21176,-5209,12.5],['beech',-21164,-5209,16],
+    ['beech',-21177,-5197,15.3],['ash',-21165,-5199,12.4],
+    ['ash',-21170,-5188,14.8],['oak',-21176,-5181,13],['ash',-21169,-5178,11.6],
+    ['holly',-21173,-5256,4.1],['holly',-21179,-5241,3.2],['hazel',-21164,-5232,3.6],
+    ['hazel',-21177,-5221,3.2],['hazel',-21157,-5211,2.6],['holly',-21170,-5204,3.5],
+    ['blackthorn',-21165,-5185,2.7],['hazel',-21174,-5176,3.4]
+  ])stem(...p)
+  fringe('bent',[[-21159,-5230],[-21153,-5214],[-21158,-5195]],1.8)
+  fieldTrees(g,records,[],{worldSpace:false})
 }
 
 // The lower edge of plot 49 follows the bend in the bridle path. Its
 // south corner meets the long division between 40 and 34. Keep lusher
 // growth up to the spring where the dotted path turns back to the road.
 function aboveSpring(g){
+  // The double rule of 92 wraps the corner of 75. The northern
+  // hedge belongs to burfordFields. Let a horse turn on the turf,
+  // then narrow the worn strip where it joins the dotted path.
+  recordWalk(bridle92,1.86,'track')
+  path(bridle92,5.71,{...grazing,priority:7})
+  path(bridle92,1.86,{colour:'#a69768',height:.035,priority:12})
+  thorn(g,[[-21703,-4486],[-21596,-4515],[-21560,-4525]],1.03,'trimmed')
+  fringe('bent',[[-21592,-4517],[-21560,-4526.6]],1.21)
   sow([[-21843,-4577],[-21778,-4590],[-21746,-4604],[-21717,-4501],
     [-21697,-4395],[-21658,-4207],[-21722,-4223],[-21795,-4205],
     [-21819,-4364]],'barley',82,3.9)

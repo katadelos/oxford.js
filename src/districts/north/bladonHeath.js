@@ -4,12 +4,14 @@ import {onRailway} from '../../rail/line.js'
 import {wortonRoads} from '../../survey/worton.js'
 import {begbrokeRoads} from '../../survey/begbroke.js'
 import {yarntonRoads} from '../../survey/yarnton.js'
-import {parkPlanting} from './blenheimWoods.js'
+import {bladonSouthRoads} from '../../survey/bladonSouth.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {woodstockMargins} from './woodstockMargins.js'
 import {run,face,pi,sides,pitch,opening,stack,door,oak,trim,iron} from '../../architecture/range.js'
 import {range,barn,boundary,rubble,stoneSlate,tile} from './wolvercotHouses.js'
-import {hedge} from './summertownGardens.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
 
-// NLS OS 25-inch SP 44–46 12–14. The straight grass rides of Burleigh
+// 1912. NLS OS 25-inch SP 44–46 12–14. The straight grass rides of Burleigh
 // Wood are quite distinct from the paths converging on Keeper's Lodge
 // and the two sides of the Round Castle earthwork. The marks govern
 // the mix and limits of the stands. Individual stems are inferred.
@@ -47,11 +49,13 @@ function clearings(){
       index.add([x,z,a-x,b-z,r],Math.min(x,a)-r,Math.min(z,b)-r,Math.max(x,a)+r,Math.max(z,b)+r)
     }
   }
-  for(const roads of [wortonRoads,begbrokeRoads,yarntonRoads])for(const [line,w] of roads)reserve(line,w/2+4.6)
+  for(const roads of [wortonRoads,begbrokeRoads,yarntonRoads,bladonSouthRoads])
+    for(const [line,w] of roads)reserve(line,w/2+4.6)
   rides.forEach((line,i)=>reserve(line,i===0?7.5:4.3))
   return (a,b)=>{
     if(onRailway(a,b))return true
-    if(Math.abs(a+5701)<50&&Math.abs(b+7448)<39)return true
+    if(Math.abs(a+5701)<28&&Math.abs(b+7458)<30)return true
+    if(Math.abs(a+5668)<19&&Math.abs(b+7442)<15)return true
     if(Math.abs(a+6244)<31&&Math.abs(b+7212)<36)return true
     if(Math.abs(a+4570)<60&&b>-6454)return true
     return index.at(a,b)?.some(([x,z,u,v,r])=>{
@@ -70,7 +74,7 @@ function inside(line,x,z){
   return hit
 }
 
-const woodland={colour:'#65753c',height:.139},copse={colour:'#707a3e',height:.208}
+const woodland={colour:'#696e3f',height:.097},copse={colour:'#727949',height:.163}
 const furze={colour:'#838142',height:.385},heath={colour:'#8b884e',height:.34}
 const ride={colour:'#889152',height:.072,priority:4}
 
@@ -95,7 +99,7 @@ function well(a,b){
   pitch(face(f,0,0,pi/2),0,2.32,0,1.39,2.16,.582,tile,oak)
 }
 
-function lodges(g,stand){
+function lodges(g,{stand,close}){
   // Burleigh Lodge. The small isolated roof beyond the ride is a
   // separate stipple on the 25-inch sheet, on the far side of W.
   const burleigh=range(-6248.79,-7196.27,-6257.14,-7196.87,6.44,2.83,2.26,rubble,stoneSlate)
@@ -140,18 +144,33 @@ function lodges(g,stand){
   path([[-5715,-7433],[-5713,-7441]],1.57)
   path([[-5693,-7428],[-5683,-7441],[-5674,-7446]],1.85)
   path([[-5708,-7440],[-5698,-7449],[-5697,-7454]],1.13)
-  hedge(g,-5724,-7449,-5714,-7470)
-  hedge(g,-5714,-7470,-5706,-7484)
-  hedge(g,-5706,-7484,-5681,-7473)
-  hedge(g,-5681,-7473,-5698,-7437)
-  for(const [x,z,h] of [[-6240,-7220,13],[-6250,-7223,9],[-6234,-7196,7],
-    [-6241,-7185,14],[-6221,-7217,12],[-5753,-7474,11],[-5743,-7450,16],
-    [-5706,-7472,8],[-5696,-7465,6],[-5685,-7452,10],[-5678,-7438,7],
-    [-5663,-7464,14],[-5653,-7447,12],[-5703,-7417,13]])stand(x,z,h)
+  // Leave the full frontage open for the two separate ways in.
+  const hedge=[[-5724,-7449],[-5714,-7470],[-5706,-7484],[-5681,-7473],[-5698,-7437]]
+  path(hedge,1.68,{colour:'#656438',height:.17,priority:5})
+  laidHedge(g,hedge,1.17,{management:'trimmed',brush:-1})
+  for(const [x,z,h,species] of [
+    [-6240,-7220,13,'ash'],[-6250,-7223,9,'birch'],[-6234,-7196,7,'maple'],
+    [-6241,-7185,14,'oak'],[-6221,-7217,12,'ash'],[-5753,-7474,11,'birch'],
+    [-5743,-7450,16,'oak'],[-5706,-7472,8,'birch'],[-5696,-7465,6,'hazel'],
+    [-5685,-7452,10,'ash'],[-5678,-7438,7,'holly'],[-5703,-7417,13,'ash']
+  ])close(x,z,h,species)
+  stand(-5663,-7464,14,false,5,false,'beech')
+  stand(-5653,-7447,12,false,5,false,'ash')
 }
 
 export function bladonHeath(g){
-  const {stand}=parkPlanting(g),reserved=clearings()
+  const planting=estatePlanting(g,[wortonRoads,begbrokeRoads,yarntonRoads,bladonSouthRoads])
+  const {stand,close}=planting,reserved=clearings()
+  lodges(g,planting)
+  // At Burleigh a strip of light follows the longer grass ride.
+  // Keep the shorter hazel on the cut side of the beech.
+  for(const [x,z,h,species] of [
+    [-6663,-7126,20,'beech'],[-6670,-7117,14,'ash'],[-6659,-7121,3.7,'hazel'],
+    [-6636,-7136,17,'birch'],[-6631,-7132,11,'birch'],[-6633,-7111,19,'oak'],
+    [-6640,-7096,4.5,'holly'],[-6652,-7097,16,'beech']
+  ])if(!reserved(x,z))close(x,z,h,species,h>12?6:3)
+  const timber=['beech','ash','oak','beech','oak']
+  const stools=['hazel','birch','ash','oak','ash','birch']
   function plant(line,ground,step,low,high,pine=0){
     parcel(line,ground)
     const xs=line.map(p=>p[0]),zs=line.map(p=>p[1])
@@ -159,17 +178,28 @@ export function bladonHeath(g){
     let seed=(left*73856093)^(top*19349663)
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     const scrub=ground===heath||ground===furze
+    const mix=ground===woodland?timber:stools
     for(let z=top;z<bottom;z+=step)for(let x=left;x<right;x+=step){
-      const a=x+step*rand(),b=z+step*rand()
-      if(!inside(line,a,b)||reserved(a,b))continue
+      // The compartment divides grow together behind the cut. Close
+      // the canopy on each approach to the two principal crossings,
+      // keeping the light along the full length of the intersecting rides.
+      const crossing=!scrub&&(Math.hypot(x+6651,z+7118)<111||Math.hypot(x+5705,z+7441)<119)
+      const pitch=crossing?step*.5:step
+      for(let k=0;k<(crossing?4:1);k++)recruit(x+pitch*((k&1)+rand()),z+pitch*((k>>1)+rand()),pitch,crossing)
+    }
+    function recruit(a,b,pitch,crossing){
+      if(!inside(line,a,b)||reserved(a,b))return
       const h=low+rand()*(high-low)
-      if(!stand(a,b,h,rand()<pine,step*.48,!scrub))continue
+      const species=scrub?(h>4?'birch':'blackthorn'):rand()<pine?'pine':mix[Math.floor(rand()*mix.length)]
+      const height=species==='hazel'?Math.min(h,4.1+rand()*2.4):h
+      if(!stand(a,b,height,species==='pine',pitch*.48,!scrub,species))return
       // A second stool under occasional standards. The southern heath
-      // remains low with isolated, uneven clumps of gorse and thorn.
-      if(rand()>(scrub?.62:.12))continue
+      // remains low with thorn used for the indistinct furze symbols.
+      if(rand()>(scrub?.62:crossing?.46:.12))return
       const angle=rand()*Math.PI*2,r=scrub?3.4:8.6
       const u=a+r*Math.cos(angle),v=b+r*Math.sin(angle)
-      if(!reserved(u,v)&&inside(line,u,v))stand(u,v,1.7+rand()*(scrub?1.56:6),false,2.8)
+      if(!reserved(u,v)&&inside(line,u,v))stand(u,v,1.7+rand()*(scrub?1.56:3.7),
+        false,2.8,true,scrub?'blackthorn':rand()<.23?'holly':'hazel')
     }
   }
 
@@ -214,6 +244,10 @@ export function bladonHeath(g){
   plant([[-4619,-6553],[-4567,-6546],[-4497,-6573],[-4435,-6631],[-4344,-6692],
     [-4228,-6736],[-4171,-6586],[-4232,-6573],[-4250,-6572],[-4240,-6511],
     [-4434,-6427],[-4451,-6402],[-4526,-6429],[-4599,-6444]],copse,24,10,18,.08)
-  rides.forEach((line,i)=>path(line,i===0?5.7:3.3,ride))
-  lodges(g,stand)
+  rides.forEach((line,i)=>{
+    path(line,(i===0?5.7:3.3)+2.4,{colour:'#84884b',height:.22,priority:3})
+    path(line,i===0?5.7:3.3,ride)
+  })
+  planting.finish()
+  woodstockMargins(g)
 }

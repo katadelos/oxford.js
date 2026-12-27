@@ -1,4 +1,9 @@
+import {directoryRows,columns,offsetX,offsetZ} from './coverGrid.js'
+import {farmShader} from './v2/fieldSurface.js'
 import {cutHeight} from './v2/landUse.js'
+import {recordWalk} from './v2/groundRegion.js'
+import {workedCycle} from './v2/husbandry.js'
+import {current} from './v2/season.js'
 import * as T from 'three'
 import {meadowSoil} from './v2/soil.js'
 import {mobile} from '../core/device.js'
@@ -16,9 +21,8 @@ let growthSheet
 const pages=new Map()
 // Two 16-bit layer numbers per texel keep the whole survey directory
 // on the first mobile page, including the upper Windrush and east Oxford.
-const directoryRows=276,columns=296,offsetX=210,offsetZ=114
-const key=(i,j)=>i+offsetX+(j+offsetZ)*columns
-const windowKey=(i,j)=>i< -offsetX||i>=columns-offsetX?-1:key(i,j)
+const key=(i,j)=>i< -offsetX||i>=columns-offsetX||j< -offsetZ||j>=directoryRows-offsetZ?-1:
+  i+offsetX+(j+offsetZ)*columns
 export const groundPlan={value:null},planting={value:null}
 
 export const lawn={colour:'#7d904b',height:.065}
@@ -29,14 +33,18 @@ export const clay={colour:'#bdad75',height:0,priority:15}
 // A layer can paint any number of shapes in one local coordinate system.
 // Painting and planting see identical clipping, stroke widths and priority.
 // height is the physical height of the growth, in metres, never a mesh lift.
-export function surface(bounds,material,draw){
-  register(bounds,{material,draw})
+// The compiler can reuse surveyed shapes from their drawing inputs.
+// Custom painters use path commands, transforms, lineWidth and lineCap.
+// Supply a complete recipe for canvas reads or opaque objects like Path2D.
+export function surface(bounds,material,draw,recipe){
+  register(bounds,{material,draw,recipe})
 }
 function register([x,z,X,Z],layer){
   const pad=border/minDensity
   for(let j=Math.floor((z-pad)/span);j<=Math.floor((Z+pad)/span);j++){
     for(let i=Math.floor((x-pad)/span);i<=Math.floor((X+pad)/span);i++){
       const id=key(i,j)
+      if(id<0)continue
       if(!pages.has(id))pages.set(id,{i,j,layers:[]})
       const {layers}=pages.get(id)
       if(layers.at(-1)!==layer)layers.push(layer)
@@ -55,12 +63,13 @@ export function parcel(points,material){
   surface(bounds(points),material,g=>{
     trace(g,points)
     g.fill('evenodd')
-  })
+  },import.meta.worldCompiler&&['parcel',points])
 }
-export function path(points,width,material=gravel){
+export function path(points,width,material=gravel,kind){
+  if(!material.height)recordWalk(points,width,kind)
   // Index the corridor, not the rectangle between the two farthest
   // points. Paint the whole stroke once per page to retain round joins.
-  const layer={material,draw(g){
+  const layer={material,recipe:import.meta.worldCompiler&&['path',points,width],draw(g){
     trace(g,points)
     g.lineWidth=width
     g.stroke()
@@ -85,7 +94,7 @@ export function oval(x,z,w,d,angle,material,inner=0){
     g.ellipse(x,z,w,d,angle,0,2*Math.PI)
     if(inner)g.ellipse(x,z,w*inner,d*inner,angle,0,2*Math.PI)
     g.fill('evenodd')
-  })
+  },import.meta.worldCompiler&&['oval',x,z,w,d,angle,inner])
 }
 
 // A seamless sample of overlapping leaves continues below the last
@@ -115,9 +124,7 @@ function thatch(g,side){
   return g.getImageData(0,0,side,side).data
 }
 
-// Render the colour and the planting rule from the same paths. Retain
-// just one byte per texel on the CPU for near-ground instance placement.
-export function* paintCover(){
+export function coverPlan(){
   // Bound the combined RGBA + R8 sheets before mipmaps. A full
   // valley at two texels/metre exceeds a GiB on desktop. Keep the
   // higher density for regional views with fewer resident pages.
@@ -138,33 +145,55 @@ export function* paintCover(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=side
   const g=canvas.getContext('2d',{willReadFrequently:true})
-  const area=side*side
-  // Stack pages vertically when the plan exceeds WebGL 2's guaranteed
-  // 256 layers. Whole pages stay contiguous for CPU lookups.
-  const data=new Uint8Array(stack*depth*area*4)
-  const heights=new Uint8Array(stack*depth*area)
   const blades=thatch(g,side)
-  for(let k=0;k<area;k++)heights[k]=blades[4*k]
-  let layer=stack-1
-  for(const [id,page] of pages){
-    yield
-    const {i,j,layers}=page
-    layers.sort((a,b)=>(a.material.priority??0)-(b.material.priority??0))
+  function raster({i,j,layers,maskLayers=layers}){
     function paint(mask){
       g.resetTransform()
+      g.beginPath()
       g.clearRect(0,0,side,side)
       g.setTransform(resolution,0,0,resolution,border-i*span*resolution,border-j*span*resolution)
       g.lineJoin=g.lineCap='round'
-      for(const {material,draw} of layers){
+      for(const {material,draw} of mask?maskLayers:layers){
+        // The swath shadow changes only the colour. Painting it again
+        // in the mask rounds the height down along every raked edge.
+        if(mask&&material.wash)continue
         g.save()
         const h=T.MathUtils.clamp(Math.round(material.height*100),0,254)
-        g.fillStyle=g.strokeStyle=mask?'rgb('+h+',0,0)':material.colour
+        // Leave four levels per treatment for canvas rounding.
+        const tag=material.worked?',255,'+((material.worked-192)*4+2):',0,0'
+        g.fillStyle=g.strokeStyle=mask?'rgb('+h+tag+')':material.colour
         draw(g)
         g.restore()
       }
       return g.getImageData(0,0,side,side).data
     }
-    const pixels=paint(false),mask=paint(true)
+    return {pixels:paint(false),mask:paint(true)}
+  }
+  // Stable priority across both the valley and county passes, including
+  // a reused first pass where the standard shapes never reach a canvas.
+  for(const {layers} of pages.values())
+    layers.sort((a,b)=>(a.material.priority??0)-(b.material.priority??0))
+  return {side,stack,depth,resolution,blades,pages,raster,dispose(){canvas.width=0}}
+}
+
+// Render the colour and the planting rule from the same paths. Retain
+// just one byte per texel on the CPU for near-ground instance placement.
+export function* paintCover(archive=false,plan=coverPlan(),drawings){
+  const {side,stack,depth,resolution,blades}=plan
+  const fieldHeights=Uint8Array.from({length:63},(_,i)=>archive?
+    192+i:Math.round(workedCycle(192+i,current.day).height*100))
+  const area=side*side
+  // Stack pages vertically when the plan exceeds WebGL 2's guaranteed
+  // 256 layers. Whole pages stay contiguous for CPU lookups.
+  const data=new Uint8Array(stack*depth*area*4)
+  const heights=new Uint8Array(stack*depth*area)
+  for(let k=0;k<area;k++)heights[k]=blades[4*k]
+  let layer=stack-1
+  for(const [id,page] of pages){
+    yield
+    const {i,j}=page
+    const {pixels,mask}=plan.raster(drawings?.get(id)??page)
+    drawings?.delete(id)
     meadowSoil(pixels,mask,side,i*span-border/resolution,j*span-border/resolution,1/resolution)
     data[id*2]=++layer&255
     data[id*2+1]=layer>>8
@@ -176,21 +205,61 @@ export function* paintCover(){
     data.set(pixels,layer*area*4)
     const growth=heights.subarray(layer*area,(layer+1)*area)
     for(let k=0;k<area;k++){
-      const alpha=mask[k*4+3]
-      growth[k]=alpha<8?255:alpha<224?0:mask[k*4]
+      const alpha=mask[k*4+3],worked=mask[k*4+1]
+      // Only accept a fully painted field. An antialiased crossing
+      // with metalling must never invent a different crop or bearing.
+      if(alpha<224)growth[k]=alpha<8?255:0
+      else if(worked&&(worked<255||alpha<255))growth[k]=Math.min(8,mask[k*4])
+      else if(worked)growth[k]=fieldHeights[mask[k*4+2]>>2]
+      else growth[k]=Math.min(191,mask[k*4])
     }
   }
-  canvas.width=0
+  plan.dispose()
   return {side,stack,depth,data,heights}
 }
 
-let centreX,centreZ
+// Only the palette changes between visits. Retain the relief, soil
+// mottling and row shadows baked at the survey's reference date.
+export function dressFields(pixels,tags){
+  const heights=new Uint8Array(tags.length)
+  const cycles=[]
+  for(let n=192;n<255;n++){
+    const base=workedCycle(n,180),today=workedCycle(n,current.day)
+    const source=parseInt(base.colour.slice(1),16),dest=parseInt(today.colour.slice(1),16)
+    const gain=shift=>((dest>>shift)&255)/((source>>shift)&255)
+    cycles[n]=[gain(16),gain(8),gain(0),Math.round(today.height*100)]
+  }
+  for(let k=0;k<tags.length;k++){
+    const tag=tags[k]
+    if(tag<256){heights[k]=tag;continue}
+    const [r,g,b,h]=cycles[tag&255]
+    const value=pixels[k],a=value>>>24
+    heights[k]=h
+    pixels[k]=Math.min(a,Math.round((value&255)*r))|
+      Math.min(a,Math.round((value>>8&255)*g))<<8|
+      Math.min(a,Math.round((value>>16&255)*b))<<16|a<<24
+  }
+  return heights
+}
+
+let centreX,centreZ,landing
+export function primeCover(runs){
+  const [x,z]=landing??[centreX,centreZ]
+  if(x!==undefined)return runs.request(x,z,true)
+}
 export function streamCover(x,z,reserve=false){
-  if(!mobile||nativeBuildings||reserve&&centreX!==undefined)return
-  const [a,b]=grid(x,z)
-  centreX=a/span
-  centreZ=b/span
-  growthSheet?.update?.(centreX,centreZ,groundPlan.value,planting.value)
+  if(!import.meta.prebuilt)return
+  const [a,b]=grid(x,z),u=a/span,v=b/span
+  const runs=growthSheet?.runs
+  if(reserve){
+    landing=[u,v]
+    if(centreX===undefined){centreX=u;centreZ=v}
+    return runs?.request(u,v,true)
+  }
+  centreX=u
+  centreZ=v
+  runs?.request(u,v)
+  growthSheet?.update?.(u,v,groundPlan.value,planting.value)
 }
 
 export function* installCover(renderer,sheet,release){
@@ -205,7 +274,7 @@ export function* installCover(renderer,sheet,release){
       return
     }
     const tiles=yield* coverTiles(sheet)
-    update=coverCache(renderer,sheet,directory,tiles.base,windowKey)
+    update=coverCache(renderer,sheet,directory,tiles.base,key)
     update(centreX,centreZ,tiles.data,tiles.heights)
     sheet=tiles
   }else directory=new Uint16Array(sheet.data.buffer,sheet.data.byteOffset,columns*directoryRows).slice()
@@ -253,19 +322,21 @@ export function coverWindow(){
 // bare ground, for instance a gravel walk cut through a sown enclosure.
 export function growthAt(a,b){
   const cut=cutHeight(a,b)
-  if(cut!==undefined)return cut
+  if(cut===0)return 0
   const i=Math.floor(a/span),j=Math.floor(b/span)
   const layer=growthSheet?.directory[key(i,j)]
-  if(!layer)return
+  if(!layer)return cut
   const {side,heights}=growthSheet,resolution=(side-2*border)/span
   const u=Math.floor((a-span*i)*resolution)+border
   const v=Math.floor((b-span*j)*resolution)+border
   const index=layer*side*side+u+v*side
   const h=growthSheet.runs?growthSheet.runs.height(index):heights[index]
-  if(h!==255)return h*.01
+  if(h===255)return cut
+  return cut===undefined?h*.01:Math.min(cut,h*.01)
 }
 
 export const coverShader=`
+  ${farmShader}
   uniform highp sampler2DArray groundPlan,planting;
   vec2 surveyGrid(vec2 p){
     return vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(p-vec2(-83.,58.));
@@ -294,7 +365,7 @@ export const coverShader=`
     dx/=scale;
     dy/=scale;
     float stack=float(sheet.y)/side;
-    ${import.meta.prebuilt&&mobile?tileSampling:`
+    ${import.meta.prebuilt?tileSampling:`
     uv.y=(uv.y+mod(layer,stack))/stack;
     dx.y/=stack;
     dy.y/=stack;

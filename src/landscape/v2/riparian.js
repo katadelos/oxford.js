@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,limb,plant,V,random,radial,tau,up} from './wood.js'
+import {Batch,limb,snag,plant,random,radial,tau,up} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
 import {colonise} from './branching.js'
 
@@ -76,18 +76,24 @@ function bark(alder){
 
 export function riparian(scene,base,ground,seed,species){
   const rand=random(seed),alder=species==='alder',cut=species==='pollard'
-  const wood=new Batch(),twigs=new Batch(),sites=[],targets=[],sprays=[]
-  const angle=tau*rand(),size=alder?.36:cut?.51:.61
+  const wood=new Batch(scene),twigs=new Batch(scene),sites=[],targets=[],sprays=[]
+  // Taunt, Cogges on the Windrush, POX0116189 (1900). Above the gate
+  // a sloping stock carries a narrow head, a stub and a few long poles.
+  // Recut and lapsed neighbours are deductions, not dated cut cycles.
+  const recut=cut&&seed%3===2,lapsed=cut&&seed%3===0
+  const bank=species==='willow'&&seed>=2728
+  const angle=tau*rand(),size=alder?.36:lapsed?.68:cut?.51:.61
+  const drift=lapsed?1.78:recut?.57:bank?1.32:1
   const offset=(p,a,d,h)=>p.clone().addScaledVector(radial(a),d).addScaledVector(up,h)
   const curve=(points,n)=>new T.CatmullRomCurve3(points).getPoints(n)
   const trunk=curve([
-    offset(base,angle,0,-.26),offset(base,angle,.13,.68),
-    offset(base,angle+.22,.42,1.44),offset(base,angle+.13,.51,2.01),
-    offset(base,angle+.034,.64,cut?2.53:2.81)
+    offset(base,angle,0,-.26),offset(base,angle,.13*drift,.68),
+    offset(base,angle+.22,.42*drift,1.44),offset(base,angle+.13,.51*drift,2.01),
+    offset(base,angle+.034,.64*drift,cut?2.53:2.81)
   ],56)
   const thickness=trunk.map((_,i)=>{
     const t=i/56
-    const head=cut?.54*exp(-(((t-.93)/.14)**2)):.2*t**4
+    const head=cut?(recut?.78:.54)*exp(-(((t-.93)/.14)**2)):.2*t**4
     return size*(1-.31*t+.76*exp(-13*t)+head)
   })
   // Close the top inside the knuckle, where the last generation was cut.
@@ -124,38 +130,62 @@ export function riparian(scene,base,ground,seed,species){
   }
   // Low forking, far-reaching willow boughs contrast with the steep,
   // uneven group of regrowth rods springing from individual pollard cuts.
-  const stems=alder?3:cut?10:6
+  if(cut){
+    const a=angle-.91
+    snag(wood,[trunk[44],offset(trunk[47],a,size,.04),
+      offset(trunk[47],a+.13,size*(lapsed?2.38:1.79),lapsed?.15:.48)],size*.4)
+    // A healed ring round a cut face remains between groups of rods.
+    for(let j=0;j<(recut?4:2);j++){
+      const turn=angle+.61+2.4*j,r=size*(j?.31:.41)
+      const p=offset(trunk[51],turn,.91*size,.18)
+      const path=[trunk[47],p,offset(p,turn,.16,.19),offset(p,turn,.18,.21)]
+      limb(wood,path,[1.27*r,1.42*r,1.07*r,.75*r],16,0x9e9077)
+      if(wood.scaffoldOnly)continue
+      const centre=wood.p.length/3
+      wood.point(path[3].clone().addScaledVector(up,-.04),new T.Color(0x32231c))
+      for(let i=0;i<16;i++)wood.index.push(centre,centre-16+i,centre-16+(i+1)%16)
+    }
+  }else if(bank){
+    const a=angle+2.4
+    snag(wood,[trunk[32],offset(trunk[32],a,.76,.36),offset(trunk[32],a+.18,1.61,.28),
+      offset(trunk[32],a+.21,2.02,.15)],.19)
+  }
+  const stems=alder?3:recut?12:lapsed?4:cut?5:6
   for(let i=0;i<stems;i++){
-    const a=angle+i*2.4+.48*rand()
-    const foot=cut?offset(trunk[51],a,size*.65,0):alder&&i?trunk[8+i*5]:trunk[i?23+6*i:52]
-    const reach=alder?(i?2.5+rand():1.1):cut?.86+rand()*2.24:i?3.7+rand()*1.79:1.16
-    const lift=alder?9.6+rand()*1.93:cut?4.3+rand()*2.55:i?3.4+rand()*3.88:8.42
+    const a=angle+(recut?Math.floor(i/3)*2.4+i%3*.25:i*2.4)+.48*rand()
+    const sweeping=bank&&i===2
+    const foot=cut?offset(trunk[51-i%4],a,size*.65,0):alder&&i?trunk[8+i*5]:trunk[i?23+6*i:52]
+    const reach=alder?(i?2.5+rand():1.1):recut?.61+rand()*1.34:
+      lapsed?(i===0?5.29:1.62+rand()*2.37):cut?1.24+rand()*2.42:sweeping?6.68:i?3.7+rand()*1.79:1.16
+    const lift=alder?9.6+rand()*1.93:recut?2.04+rand()*1.63:
+      lapsed?(i===0?3.49:6.92+rand()*2.48):cut?5.1+rand()*2.55:sweeping?2.32:i?3.4+rand()*3.88:8.42
     const bend=(rand()-.5)*(cut?.53:.98)
     const path=curve([foot,...[.18,.41,.62,.83,1].map((t,j)=>{
       const arc=cut?.051:.12
-      const y=lift*(t+arc*sin(6*t+i)*sin(PI*t))
+      const y=lift*(t+arc*sin(6*t+i)*sin(PI*t))-(sweeping?1.33*sin(PI*t):0)
       const d=reach*(t+(cut?-.08:.08)*sin(t*PI))
       return offset(foot,a+t*bend+.103*sin(4*j+i),d,y)
     })],24)
-    const r=size*(alder?i?.64:.89:cut?.19+.10*rand():i?.38+.13*rand():.64)
+    const r=size*(alder?i?.64:.89:recut?.11+.06*rand():lapsed?.37+.12*rand():
+      cut?.24+.12*rand():i?.38+.13*rand():.64)
     if(cut){
       const knuckle=curve([trunk[48],foot,path[2],path[3]],8)
       limb(wood,knuckle,knuckle.map((_,j)=>r*(1.14+.88*sin(PI*j/8)-.31*j/8)),14,0xab9e89)
     }
     limb(wood,path,path.map((_,j)=>r*(1-j/25)**1.22+.014),cut?12:18,0xbaaf9b,.66)
-    buds(path,a,cut?9:13)
-    const count=alder?7:cut?2:4
+    buds(path,a,recut?13:cut?9:13)
+    const count=alder?7:recut?1:lapsed?5:cut?3:4
     for(let j=0;j<count;j++){
       const start=path[5+Math.floor(j*15/count)],turn=a+(j%2?1:-1)*(.61+rand()*1.07)
-      const span=(alder?2.7:cut?1.34:2.11)*(.71+.49*rand())
-      const rise=(alder?1.32:cut?1.97:1.18)*(.56+.91*rand())
+      const span=(alder?2.7:recut?.75:lapsed?2.37:cut?1.34:2.11)*(.71+.49*rand())
+      const rise=(alder?1.32:recut?1.12:cut?1.97:1.18)*(.56+.91*rand())
       const side=curve([start,offset(start,turn-.16,span*.28,rise*.49),
         offset(start,turn+.19,span*.7,rise*.57),offset(start,turn,span,rise)],10)
       limb(wood,side,side.map((_,k)=>r*.31*(1-k/11)+.009),8,0xb7aa91,.48)
       buds(side,turn,3)
     }
   }
-  wood.finish(scene,species+' · bole and boughs',base,12,bark(alder))
+  wood.finish(scene,species+' · bole and boughs',base,12,wood.scaffoldOnly?null:bark(alder))
   const tips=colonise(sites,targets,rand,alder?.81:.87)
   for(const {path,radii,tip} of tips){
     limb(twigs,path,radii.map(r=>r*.74),5,0x685638)

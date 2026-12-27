@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {hoodMould} from '../architecture/hood.js'
 import {mouldings} from '../architecture/nearby.js'
 import {archPath} from '../architecture/profiles.js'
@@ -57,6 +58,7 @@ function foil(y,r,lobes=3){
 // The stair lights share one sheet of leaded glass behind all three cuts.
 // A short outer arch closes the two corners of the rectangular wall cut.
 export function stairWindow(f,id,x){
+  if(costs)f=costs.part(f,id)
   const bottom=8.545,spring=10.41,r=.84
   const {plane,bevel}=stoneTrace(mouldings(face(f,x,0)))
   f.opening({id,x,y:9.96,kind:'tracery',width:2*r,height:2.83,lights:2,rows:9,trim},item=>{
@@ -89,6 +91,7 @@ export function stairWindow(f,id,x){
 }
 
 export function chamberWindow(f,id,x,y,width,height,attic=false){
+  if(costs)f=costs.part(f,id)
   // The survey opening measures the mouth of the reveal. Set the actual
   // sash behind the stone, including the sliding upper leaf and its bars.
   const r=width/2,h=height/2,frame=attic?.105:.185

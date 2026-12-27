@@ -1,3 +1,4 @@
+import {rose,bush,northDoor,tapDoor,barDoor} from './newbridgeLevels.js'
 import {Color,Vector3} from 'three'
 import {placed} from '../../core/placement.js'
 import {building} from '../../architecture/building.js'
@@ -20,35 +21,6 @@ const stone=material('rubble','#bdaf93'),slab=material('ashlar','#cebea1')
 const lime=material('render','#d2c7ae'),red=material('brick','#884e38')
 const milk=material('paint','#e1d9c8'),oak='#65422b',coal='#342d25',board='#996d48'
 const slate='#797264',paint='#434934'
-function plot(a,b,A,B,d,y){
-  const w=Math.hypot(A-a,B-b),c=(A-a)/w,s=(B-b)/w
-  return {a,b,A,B,w,c,s,d,y}
-}
-const rose=plot(-10624.95,5061.38,-10621.87,5077.58,10.06,.215)
-const bush=plot(-10645.73,5143.31,-10643.62,5124.59,6.77,1.055)
-// The river end of the Rose stands on appreciably lower ground.
-// Two stone treads below each sill, set out from the respective floors.
-const northDoor={x:5.47,rise:.075},tapDoor={x:12.6,rise:.144},barDoor={x:8.3,rise:.153}
-rose.doors=[northDoor,tapDoor]
-bush.doors=[barDoor]
-
-// Use the same two surveyed baselines for the ground floors, steps,
-// interior collisions and silhouettes. The forecourt is several feet
-// below the bridge crest, particularly on the Rose side.
-export function innFloor(a,b){
-  if(a< -10656||a> -10609||b<5057||b>5146)return null
-  for(const p of [rose,bush]){
-    const u=a-p.a,v=b-p.b,x=u*p.c+v*p.s,z=v*p.c-u*p.s
-    if(x<0||x>p.w||z< -p.d)continue
-    if(z<=.014)return p.y
-    if(z<.73)for(const door of p.doors){
-      const n=z>.375?2:1
-      if(Math.abs(x-door.x)<.715+.09*n)return p.y-door.rise*n
-    }
-  }
-  return null
-}
-
 function frame(p){
   const g=run(p.a,p.b,p.A,p.B)
   return placed(g,-p.w/2,0,0,p.y-g.datum)

@@ -1,3 +1,4 @@
+import {costs} from '../core/inspection.js'
 import {face,sides} from '../architecture/range.js'
 import {stoneTrace,insetContour} from '../architecture/stoneTrace.js'
 import {mouldings} from '../architecture/nearby.js'
@@ -10,6 +11,7 @@ const sector=[[-.054,.45],[-.068,.54],[-.112,.56],[-.35,1.34],[-.318,1.42],
   [-.409,1.462],[-.402,1.563],[-.362,1.627],[-.282,1.65],[-.195,1.613],
   [-.202,1.71],[-.16,1.795],[-.089,1.846]]
 export function wheel(f,id){
+  if(costs)f=costs.part(f,id)
   const y=8.87,r=2.53,quad=mouldings(face(f,0,0))
   const {plane,bevel}=stoneTrace(quad)
   const ring=(radius,n=80)=>circle(0,y,radius,n)
@@ -61,6 +63,7 @@ export function wheel(f,id){
 // Latin Chapel, Dearmer p.103. Three cusped lights. A fork above each
 // trefoil rises between the outer vesicas and the central diamond.
 export function latinLight(f,id,x){
+  if(costs)f=costs.part(f,id)
   const b=1.2,w=2.97,h=7.07,t=b+h,s=t-2.38
   const holes=[]
   for(const u of [-.87,0,.87]){
@@ -80,6 +83,7 @@ export function latinLight(f,id,x){
 // six-lobed wheels below an oculus. The Lady Chapel has branching
 // stems with smaller open leaves between them.
 export function chapelEast(f,id,latin){
+  if(costs)f=costs.part(f,id)
   const w=latin?3.72:3.06,h=latin?7.56:6.48,rise=latin?3.08:2.16
   const b=1.18,s=b+h-rise,a=(w-.31)/8,holes=[]
   for(const i of [-3,-1,1,3]){
@@ -113,6 +117,7 @@ export function chapelEast(f,id,latin){
 // Taunt POX0116465 and POX0116511 (1907). The main branches spring
 // from the mullions. Subdivision of the upper panels is interpretive.
 export function northLight(f,id){
+  if(costs)f=costs.part(f,id)
   const holes=[],s=8.94
   for(let j=-2;j<=2;j++){
     const x=j*.952,y=s+(2-Math.abs(j))*.263

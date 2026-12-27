@@ -1,3 +1,4 @@
+import {lowerThames} from './lowerThames.js'
 import {profiledStreet} from './streetProfile.js'
 
 // 1900. OS 25-inch Newbridge plate SP4001 (3 px/m), then the Vale
@@ -62,6 +63,7 @@ export const newbridgeRoads=[causeway,...lanes.slice(0,4),hill,lanes[4]].map(roa
 // encloses 144; 142 has a broad mill tail pinching down to the road.
 // Surface widths from opposite bank lines, summer depths inferred.
 export function newbridgeWater(add,grade){
+  lowerThames(add)
   const pool=grade(4400,4638,-.26,-.63),tail=grade(4638,5103,-1.09,-1.89)
   add([[-10745,4400,12],[-10756,4446],[-10799,4522],[-10817,4554],[-10824,4590,10],
     [-10822,4607,10],[-10817,4628,10],[-10816,4633,10]],11,pool)

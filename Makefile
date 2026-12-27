@@ -15,4 +15,4 @@ dev:
 	python3 tools/serve.py $(PORT)
 
 clean:
-	rm -rf dist/pages dist/index.html dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.relief.bin dist/.offline.bin dist/.survey.json
+	rm -rf dist/pages dist/windrush dist/.windrush.json dist/index.html dist/heatmap.html dist/oxford-city.json dist/.viewer.json dist/.relief.bin dist/.offline.bin dist/.survey.json

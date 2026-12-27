@@ -16,19 +16,6 @@ import {run,face,shell,pitch,sash,opening,door,stack,trim,slate,oak,sides,pi,gra
 // New Marston, 1913. The 25-inch plates are later than the settlement
 // described in Kelly's 1913 directory. Omit the council estate, the
 // 1927–28 school, the memorial and the terraces along Hugh Allen Crescent.
-export const newMarstonViews=[
-  ['William Street, New Marston',1881,-514,85,6,1.7],
-  ['New Marston Scout Hall',1855.8,-511,175,8,1.7],
-  ['Ferry Road',1723,-552.8,299,5,1.7],
-  ['St Nicholas Mission Chapel',1678.2,-578.42,85,18,1.7],
-  ['Edgeway Road',1783,-594,258,6,1.7],
-  ['Tilehurst Cottages',1862,-950,49,5,1.7],
-  ['Wadham College cricket ground',1624,-1034,324,5,1.7],
-  ["Jack Straw's Farm",2069,-914,58,6,1.7],
-  ['Cowley House',2383,-943,206,9,1.7],
-  ['New Marston from above',1674,-367,38,-34,146]
-]
-
 const red='#9d503b',rust='#824534',buff='#bf996d',lime='#cdc0a0'
 const iron='#303631',tile='#834333'
 function casement(f,x,y,w,h,color){

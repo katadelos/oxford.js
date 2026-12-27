@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {costs} from '../../core/inspection.js'
 import {mouldings} from '../nearby.js'
 import {cap} from './surfaces.js'
 
@@ -122,6 +123,7 @@ export function joinedCourse(f,face,spec){
         }
       }
       const first=spans[0],last=spans.at(-1)
+      costs?.joints.course(f,face,y,profile,first,last)
       if(first.left||!first.start&&!first.joinedStart)cap(draw,paint,rings[0].reverse())
       if(last.right||!last.end&&!last.joinedEnd)cap(draw,paint,rings.at(-1))
     }

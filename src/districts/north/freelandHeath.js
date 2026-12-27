@@ -1,7 +1,8 @@
 import {northLeighRoads} from '../../survey/northLeigh.js'
 import {longHanboroughRoads} from '../../survey/longHanborough.js'
 import {path,parcel,oval,clay,pasture} from '../../landscape/cover.js'
-import {parkPlanting} from './blenheimWoods.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {millwoodRides} from '../../survey/hanboroughLandscape.js'
 import {run,pitch,face,door,arch,slate,oak,iron,trim} from '../../architecture/range.js'
 import {house,inn,range,barn,boundary,brick,rubble,lime,tile,thatch} from './wolvercotHouses.js'
 
@@ -219,7 +220,9 @@ export function freelandHeath(g){
   works()
   kilns()
   eastEnd()
-  const p=parkPlanting(g,[northLeighRoads,longHanboroughRoads])
+  const p=estatePlanting(g,[northLeighRoads,longHanboroughRoads])
+  for(const {points,width} of millwoodRides)p.reserve(points,width)
   common(p)
   closes(p)
+  p.finish()
 }

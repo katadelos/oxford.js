@@ -5,17 +5,6 @@ import {newbridge} from './newbridge.js'
 import {belt,house,stone,outbuilding} from '../east/oldHeadingtonFabric.js'
 import {path} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
-export {valeDeck} from './newbridge.js'
-
-export const valeViews=[
-  ['Aston',-16918,3481,265,5],
-  ['St James, Aston',-16788,3463,13,15],
-  ['Hardwick',-13088,456,93,4],
-  ['Newbridge',-10639.5,5131,7,3],
-  ['Newbridge from the May Bush',-10667,5133,38,2],
-  ['Newbridge Mill',-10777,4675,326,9],
-  ['Newbridge from above',-10713,5184,42,-32,79]
-]
 
 // OS SU 40 99. The woods on Kingston Hill close in at the bend, then
 // open out into arable land above the road to Longworth. Farm elevations

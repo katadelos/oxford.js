@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {run,groundLevel} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
-import {broadleaf,willow,shrub} from '../../landscape/trees.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {spinney} from '../../survey/widfordPastures.js'
 import {plantStand} from '../../landscape/v2/trees.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {current} from '../../landscape/v2/season.js'
@@ -32,36 +33,37 @@ export function standards(g,trees){
 // enclosure. A wheel turns on a short grassy headland inside the boundary.
 // Both the ground map and the near-eye grass batches read the same cut.
 export function till(points,use,angle){
-  const roots=use==='roots',hay=use==='hay'
-  const h=roots?.19*grass:hay?.415*grass:.095+.57*current.grain
-  const [colour,light,margin,step]=roots?['#92805a','#819040',4.6,2.35]:
-    hay?['#989e53','#919a50',2.7,7.4]:['#a9a050','#9e9c45',5.5,4.6]
+  if(use!=='roots'){
+    workedField({points,use:use==='grain'?'arable':use,angle,priority:-9})
+    return
+  }
+  // Kelly's turnips. Keep the earth visible between the raised drills.
+  const h=.19*grass,step=2.35
   const x=points.map(p=>p[0]),z=points.map(p=>p[1])
   const a=Math.min(...x),b=Math.min(...z),A=Math.max(...x),B=Math.max(...z)
   const r=Math.hypot(A-a,B-b),bounds=[a,b,A,B]
-  const crop={colour,height:roots?.036:h,priority:-9}
-  parcel(points,crop)
+  parcel(points,{colour:'#92805a',height:.036,priority:-9})
   function clip(g){
     g.beginPath()
     for(const [u,v] of points)g.lineTo(u,v)
     g.closePath()
     g.clip()
   }
-  surface(bounds,{colour:light,height:h*(roots?1:.88),priority:-8},g=>{
+  surface(bounds,{colour:'#819040',height:h,priority:-8},g=>{
     clip(g)
     g.translate(a,b)
     g.rotate(angle)
     g.beginPath()
-    g.lineWidth=step*(roots?.55:hay?.33:.44)
+    g.lineWidth=step*.55
     for(let v=-r;v<r;v+=step){
       g.moveTo(-r,v)
       g.quadraticCurveTo(0,v+.92,r,v+.43)
     }
     g.stroke()
   })
-  surface(bounds,{colour:hay?'#8b964e':'#998e53',height:.155*grass,priority:-7},g=>{
+  surface(bounds,{colour:'#998e53',height:.155*grass,priority:-7},g=>{
     clip(g)
-    g.lineWidth=margin*2
+    g.lineWidth=9.2
     g.stroke()
   })
 }
@@ -83,6 +85,7 @@ const white=new T.Color('#e7dfba'),yellow=new T.Color('#d9bb52')
 // All stems and seed heads share the local relief batch.
 export function drift(line,kind='dry'){
   const rush=kind==='rush',ears=kind==='grain'
+  if(ears&&current.grain<.15)return
   const rand=random(Math.imul(line[0][0],4373)^Math.imul(line[0][1],7151))
   for(let i=1;i<line.length;i++){
     const f=run(...line[i-1],...line[i]),draw=mouldings(f,48)
@@ -136,9 +139,8 @@ function whitehill(g){
   thorn(g,[[-24382,-4790],[-24390,-4843],[-24394,-4853]],1.08,'laid')
   drift([[-24369,-4790],[-24319,-4804]])
   drift([[-24138,-4863],[-24103,-4884],[-24079,-4897]],'grain')
-  willow(g,-24401,-4956,5.8)
-  broadleaf(g,-24213,-5042,8.5,true)
-  willow(g,-24140,-5069,6.7)
+  standards(g,[['willow',-24401,-4956,5.8],['ash',-24213,-5042,8.5],
+    ['willow',-24140,-5069,6.7]])
 }
 
 // The narrow plantation above Manor Farm (32), and the much smaller
@@ -159,19 +161,15 @@ function manor(g){
     [-23981,-5624],[-24054,-5751]],'grain',1.21)
   parcel([[-23922,-5629],[-23822,-5684],[-23807,-5641],[-23857,-5554],
     [-23891,-5581]],rough)
-  parcel([[-23815,-5777],[-23769,-5997],[-23742,-5997],[-23783,-5770]],underwood)
-  const rand=random(362)
-  for(let i=0;i<24;i++){
-    const a=-23762-i*1.77+rand()*17,b=-5991+i*9.07
-    broadleaf(g,a,b,8+rand()*6)
-    if(i%2)shrub(g,a-4,b+2,3.6)
-  }
+  // Canopy of 32 supplied to the county via widfordTrees. Keep 37
+  // lower and more open towards the meadow, thickening at the thorn.
+  parcel(spinney,underwood)
   parcel([[-24100,-5396],[-24037,-5445],[-24002,-5370],[-24073,-5352]],underwood)
-  for(let j=0;j<18;j++){
-    const a=-24088+rand()*55,b=-5372-rand()*24-(a+24088)*.36
-    shrub(g,a,b,2.5+rand()*2.3)
-    if(j%4===0)broadleaf(g,a+3,b+2,6+rand()*3)
-  }
+  standards(g,[['ash',-24085,-5396,8.7],['ash',-24070,-5403,8.4],
+    ['maple',-24062,-5387,7.3],['ash',-24039,-5416,9.1],['oak',-24026,-5392,8.3],
+    ['hazel',-24077,-5400,4.5],['hazel',-24062,-5406,3.2],['hazel',-24037,-5411,3.6],
+    ['blackthorn',-24040,-5377,3.4],['blackthorn',-24045,-5376,3.2],
+    ['hazel',-24024,-5396,4.4],['holly',-24021,-5395,3.7]])
   // Orchard 54, between the two arms of the access track. The closer
   // group south of the house belongs to the yard builder.
   parcel([[-23966,-5609],[-23929,-5632],[-23894,-5581],[-23917,-5552],[-23936,-5558]],bite)
@@ -200,8 +198,8 @@ function churchMead(g){
   parcel([[-23685,-5674],[-23546,-5686],[-23517,-5546],[-23586,-5522],[-23619,-5526],
     [-23633,-5580],[-23651,-5612],[-23669,-5611]],grazing)
   // The church path crosses this bite. Do not bring a hedge down it.
-  broadleaf(g,-23628,-5568,7.7,true)
-  standards(g,[['oak',-23607,-5970,14],['oak',-23592,-5799,13.7],
+  standards(g,[['ash',-23628,-5568,7.7],['oak',-23614,-6031,13.1],
+    ['oak',-23607,-5970,14],['oak',-23592,-5799,13.7],
     ['oak',-23582,-5773,12.3],['oak',-23568,-5752,14.5]])
   path([[-23606,-5996],[-23605,-5851],[-23593,-5801],[-23566,-5751],[-23547,-5694]],
     3.1,{...rough,priority:-4})
@@ -216,8 +214,7 @@ function churchMead(g){
   parcel([[-23540,-5417],[-23567,-5428],[-23587,-5493],[-23502,-5508],
     [-23451,-5472],[-23424,-5436],[-23501,-5415]],grazing)
   drift([[-23670,-5331],[-23661,-5362]],'rush')
-  willow(g,-23678,-5325,5.5)
-  willow(g,-23584,-5431,5.8)
+  standards(g,[['willow',-23678,-5325,5.5],['willow',-23584,-5431,5.8]])
 }
 
 export function widfordFields(g){

@@ -13,23 +13,6 @@ import {tree} from '../../landscape/trees.js'
 import {wardensLodgings,northShops} from './highNorthFronts.js'
 import {queensCollege} from '../../colleges/queensCollege.js'
 
-export const highNorthViews=[
-  ['The Queen’s College',792.1,242.91,3,1.69,18],
-  ['Queen’s Front Quad',792.95,218.12,3.5,1.72,17],
-  ['Queen’s Back Quad',795.18,135.45,176,1.71,11],
-  ['Queen’s Lane',828.15,230.3,4,1.73,10],
-  ['High Street Post Office',827.31,243.49,42,1.67,13],
-  ['St Edmund Hall',830.33,192,78,1.68,12],
-  ['St Peter-in-the-East',831.71,166,16,1.68,18],
-  ['Dee’s Passage',897.6,257.18,340,1.69,16],
-  ['Queen’s from above',865,296,331,83,-41]
-]
-export const highNorthRoads=[
-  [[[827.5,244.1],[827.5,236.1],[828.53,226.35],[830.66,206.73],[833.35,184.71],[833.83,178.95],[831.78,161.4],[831.33,156.25],[832.61,150.04],[831.55,143.4],[829.89,135.6],[827.25,131.83],[824.4,121.1]],4.66,true],
-  [[[824.4,121.1],[807.51,121.23],[783.44,121.17],[762.5,122],[740.1,118.08],[719.41,114.05],[701.2,108.45]],3.27,true],
-  [[[832.56,194.16],[847.82,197.97],[868.11,199.53]],1.84,false]
-]
-
 const pi=Math.PI,both=[-1,1]
 const ash='#bfad8d',stone='#d6c5a5',trim='#e1d6bd',old='#a9977a',brick='#965f48',roof='#5c5954'
 const oak='#553929',pane='#39474d',gilt='#d5b577',red='#71362d'

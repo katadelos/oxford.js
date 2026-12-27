@@ -45,7 +45,7 @@ function mesh(parts){
   const count=parts.reduce((sum,p)=>sum+p.geometry.index.count,0)
   const positions=new Float32Array(n*3),normals=new Int8Array(n*4)
   const colours=new Uint8Array(n*4),binding=new Uint8Array(n*4)
-  const indices=new Uint16Array(count+(count%2))
+  const indices=new Uint16Array(count)
   let base=0,index=0
   for(const {joint,dye,geometry} of parts){
     const {position,normal,color}=geometry.attributes
@@ -65,24 +65,47 @@ function mesh(parts){
     for(const i of geometry.index.array)indices[index++]=base+i
     base+=position.count
   }
-  return [new Uint32Array([n,count]),positions,normals,colours,binding,indices]
+  return {n,count,positions,normals,colours,binding,indices}
 }
 
 function pack(){
-  const chunks=[motionAtlas()]
-  for(const lady of [false,true])for(let i=0;i<rig.levels.length;i++)chunks.push(...mesh(model(lady,i)))
-  for(const rain of [false,true])chunks.push(...mesh(prop(rain)))
+  const meshes=[]
+  for(const lady of [false,true])for(let i=0;i<rig.levels.length;i++)meshes.push(mesh(model(lady,i)))
+  for(const rain of [false,true])meshes.push(mesh(prop(rain)))
   // Keep the whole head at the end of the index buffer so a first-person
   // view can omit it without a second model or a second draw.
   const patron=model(false,0,true).filter(part=>part.dye!=='beard')
   const body=patron.filter(part=>part.joint!==3)
   const head=patron.filter(part=>part.joint===3)
-  chunks.push(new Uint32Array([body.reduce((n,p)=>n+p.geometry.index.count,0)]),...mesh([...body,...head]))
-  const data=new Uint8Array(chunks.reduce((sum,a)=>sum+a.byteLength,0))
-  let at=0
-  for(const a of chunks){
-    data.set(new Uint8Array(a.buffer),at)
-    at+=a.byteLength
+  meshes.push(mesh([...body,...head]))
+  const bodyCount=body.reduce((n,p)=>n+p.geometry.index.count,0)
+  const header=new Uint32Array([bodyCount,...meshes.flatMap(({n,count})=>[n,count])])
+  const poses=motionAtlas()
+  const length=meshes.reduce((size,m)=>size+24*m.n+2*m.count,header.byteLength+poses.byteLength)
+  const data=new Uint8Array(length)
+  data.set(new Uint8Array(header.buffer))
+  let at=header.byteLength
+  // Keep matching bytes of consecutive keys and vertices together across
+  // outfits. Encode byte differences modulo 256, including float bit patterns.
+  function planes(arrays,stride){
+    const views=arrays.map(a=>new Uint8Array(a.buffer))
+    for(let i=0;i<stride;i++){
+      let previous=0
+      for(const view of views)for(let j=i;j<view.length;j+=stride){
+        data[at++]=view[j]-previous
+        previous=view[j]
+      }
+    }
+  }
+  planes([poses],rig.joints*12*2)
+  planes(meshes.map(m=>m.positions),12)
+  for(const name of ['normals','colours','binding'])planes(meshes.map(m=>m[name]),4)
+  // Surface grids repeat the same few index steps at every row.
+  const steps=new Uint16Array(data.buffer,at)
+  let index=0,previous=0
+  for(const m of meshes)for(const vertex of m.indices){
+    steps[index++]=vertex-previous
+    previous=vertex
   }
   return data
 }

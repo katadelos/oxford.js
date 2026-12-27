@@ -1,34 +1,39 @@
 import {run} from '../../architecture/range.js'
-import {parcel,path,pasture,lawn} from '../../landscape/cover.js'
-import {tree,willow} from '../../landscape/trees.js'
+import {parcel,path,lawn} from '../../landscape/cover.js'
+import {fieldTrees} from '../../landscape/v2/fieldTrees.js'
+import {habits} from '../../landscape/v2/stand.js'
+import {recordMargins} from '../../landscape/v2/groundRegion.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {farmTrack} from '../../landscape/v2/wear.js'
+import {current} from '../../landscape/v2/season.js'
+import {moorsCloses,railToe} from '../../survey/millMargins.js'
+import {millStand,thorn} from './millBanks.js'
+import {osier} from './millOsier.js'
 import {emmasDike} from '../../survey/windrush.js'
 
 // NLS OS 25-inch SP3508–3608, parcels 219–240 and 318–336.
 // Delineate narrow grips as damp grass and silt rather than grading
 // them as broad streams. Species, cutting cycle and hedge heights
 // inferred. The two main channels are graded by water/valley.
-const wet={colour:'#677b46',height:.34}
-const rush={colour:'#5e6e3f',height:.47}
-const silt={colour:'#504f36',height:.04}
-const hay={colour:'#9b9856',height:.26}
-const trodden={colour:'#aa9b70',height:.041,priority:12}
+const wet={colour:'#677b46',height:.34*current.growth,priority:2}
+const rush={colour:'#5e6e3f',height:.47*current.growth,priority:3}
+const silt={colour:'#504f36',height:.04,priority:4}
 const oak='#65543c',iron='#4d4c46',ash='#afa085'
 function grip(points,w=1.59){
   path(points,w+2.7,wet)
   path(points,w+.92,rush)
   path(points,w,silt)
+  recordMargins([{points,kind:'ditch'}])
 }
-function hedge(points){
-  for(let j=1;j<points.length;j++){
-    const [x,z]=points[j-1],[X,Z]=points[j],n=Math.ceil(Math.hypot(X-x,Z-z)/6)
-    const at=t=>[x+t*(X-x),z+t*(Z-z)]
-    for(let i=0;i<n;i++){
-      const f=run(...at(i/n),...at((i+1)/n)),r=Math.sin(i*6.91+x)
-      f.box(0,.28,0,f.w+.09,1.39,1.11,'#4e5833')
-      f.ball(0,.93,.13*r,f.w*.63,.42+.17*r,.75,r>0?'#626d37':'#5d6536')
-      f.obstacle(0,0,f.w,.94)
-    }
-  }
+
+function standards(g,trees){
+  const stems=trees.map(([a,b,height,species])=>{
+    const h=habits[species],width=height*h.width*2
+    const seed=(Math.imul(a,73856093)^Math.imul(b,19349663))>>>0
+    g.block(a,b,height*h.diameter,height*h.diameter,false)
+    return {a,b,height,width,species,seed}
+  })
+  fieldTrees(g,stems,[],{worldSpace:false})
 }
 
 // Low timber footboards at the F.B. marks. A single rail on the
@@ -79,11 +84,11 @@ function dikeBanks(g){
       }
     }
   }
-  for(const p of [[-15619,-2383,7.4],[-15595,-2346,6.5],[-15569,-2270,8.1],
-    [-15539,-2189,6.9],[-15527,-2154,7.2],[-15529,-2126,5.8],
-    [-15517,-2090,7.3],[-15508,-2061,6.2],[-15480,-2027,7.6],
-    [-15449,-1963,5.9],[-15379,-1892,7.9],[-15344,-1853,6.1],
-    [-15244,-1729,7.3],[-15187,-1671,6.4]])willow(g,...p)
+  standards(g,[[-15619,-2383,7.4,'willow'],[-15595,-2346,6.5,'alder'],[-15569,-2270,8.1,'alder'],
+    [-15539,-2189,6.9,'pollard'],[-15527,-2154,7.2,'willow'],[-15529,-2126,5.8,'pollard'],
+    [-15517,-2090,7.3,'alder'],[-15508,-2061,6.2,'pollard'],[-15480,-2027,7.6,'alder'],
+    [-15449,-1963,5.9,'pollard'],[-15379,-1892,7.9,'willow'],[-15344,-1853,6.1,'pollard'],
+    [-15244,-1729,7.3,'alder'],[-15187,-1671,6.4,'pollard']])
 }
 
 // OS XXXI.12. Keep the path clear of the open drains beside parcels
@@ -108,11 +113,21 @@ function moors(g){
     [-15576.1,-1771.8,-15574.45,-1766.3],[-15565.58,-1722.84,-15565,-1720],
     [-15565,-1720,-15561,-1714],[-15561,-1714,-15561.75,-1711],[-15568.4,-1621,-15568,-1615]
   ])plank(...p)
-  // Leave a gap either side of the crossing between fields 222 and 226.
-  for(let i=0;i<22;i++){
-    if(i===6||i===7)continue
-    willow(g,-15637+12.1*i,-1653-10.52*i,5.1+1.17*Math.sin(4*i))
-  }
+  // OS XXXI.12. Paired marks track a single, tree-lined grip, not
+  // two hedges. Keep both ends of the central footboard in sunlight.
+  // Individual stools, age since cutting and interruptions inferred.
+  millStand(g,[
+    ['pollard',-15641,-1655,5.4],['alder',-15623,-1666,7.2],
+    ['willow',-15602,-1686,8.1],['alder',-15598,-1688,6.7],['pollard',-15577,-1707,4.6],
+    ['pollard',-15549,-1730,6.6],['pollard',-15540,-1738,5.9],
+    ['alder',-15516,-1759,7.8],['willow',-15509,-1764,6.7],
+    ['alder',-15487,-1781,8.2],['pollard',-15466,-1800,5.3],
+    ['willow',-15425,-1836,8.9],['alder',-15416,-1844,7],['pollard',-15398,-1859,6.8]
+  ])
+  osier(g,-15573,-1711,1.16,2.24,222)
+  osier(g,-15570,-1713,1.11,1.54,223)
+  osier(g,-15553,-1725,1.03,1.2,224)
+  osier(g,-15551,-1727,1.33,1.77,225)
 }
 
 export function witneyMeadows(g){
@@ -120,40 +135,21 @@ export function witneyMeadows(g){
   moors(g)
   dikeBanks(g)
   // West to east from the railway embankment to the mill race.
-  parcel([[-15599,-2385],[-15388,-2362],[-15353,-2300],[-15518,-2264]],pasture)
-  parcel([[-15519,-2259],[-15459,-2281],[-15363,-2097],[-15490,-2036]],hay)
+  workedField({points:[[-15599,-2385],[-15388,-2362],[-15353,-2300],[-15518,-2264]],use:'pasture'})
+  workedField({points:[[-15519,-2259],[-15459,-2281],[-15363,-2097],[-15490,-2036]],use:'hay'})
   parcel([[-15457,-2281],[-15371,-2319],[-15282,-2110],[-15361,-2098]],lawn)
-  parcel([[-15365,-2315],[-15114,-2334],[-15094,-2200],[-15288,-2132]],pasture)
+  workedField({points:[[-15365,-2315],[-15114,-2334],[-15094,-2200],[-15288,-2132]],use:'pasture'})
   parcel([[-15289,-2129],[-15112,-2145],[-15118,-1896],[-15229,-1881]],wet)
-  parcel([[-15491,-2035],[-15378,-2092],[-15283,-2104],[-15234,-1901],[-15349,-1854]],pasture)
-  parcel([[-15346,-1851],[-15230,-1896],[-15206,-1818],[-15288,-1789]],hay)
+  workedField({points:[[-15491,-2035],[-15378,-2092],[-15283,-2104],[-15234,-1901],[-15349,-1854]],use:'pasture'})
+  workedField({points:[[-15346,-1851],[-15230,-1896],[-15206,-1818],[-15288,-1789]],use:'hay'})
   parcel([[-15225,-1879],[-15118,-1891],[-15105,-1828],[-15205,-1820]],lawn)
-  parcel([[-15063,-2193],[-14930,-2203],[-14926,-1799],[-15076,-1819]],pasture)
-  parcel([[-15047,-1795],[-14925,-1792],[-14920,-1537],[-15055,-1535]],hay)
+  workedField({points:[[-15063,-2193],[-14930,-2203],[-14926,-1799],[-15076,-1819]],use:'pasture'})
+  workedField({points:[[-15047,-1795],[-14925,-1792],[-14920,-1537],[-15055,-1535]],use:'hay'})
   parcel([[-14918,-1790],[-14835,-1794],[-14838,-1743],[-14770,-1679],[-14910,-1660]],wet)
-  parcel([[-14907,-1658],[-14763,-1675],[-14745,-1565],[-14866,-1526]],pasture)
+  workedField({points:[[-14907,-1658],[-14763,-1675],[-14745,-1565],[-14866,-1526]],use:'pasture'})
   // Keep openings at the footboards and the two eastern treads.
-  for(const points of [
-    [[-15587,-2375],[-15532,-2211],[-15523,-2179],[-15519,-2146]],
-    [[-15528,-2286],[-15474,-2292]],
-    [[-15451,-2274],[-15364,-2097]],
-    [[-15385,-2361],[-15300,-2159],[-15258,-2008],[-15223.3,-1883.2]],
-    [[-15222.1,-1878.9],[-15206,-1821]],
-    [[-15360,-2316],[-15143,-2334]],
-    [[-15506,-2126],[-15483,-2048]],
-    [[-15485,-2035],[-15453,-1992],[-15400,-1917],[-15340,-1851]],
-    [[-15336.8,-1847.4],[-15330,-1840],[-15209,-1691],[-15097,-1560]],
-    [[-15486,-2042],[-15385,-2090],[-15315,-2101]],
-    [[-15306,-2104],[-15283,-2107]],
-    [[-15419,-1940],[-15354,-1981],[-15345,-1966],[-15261,-1990]],
-    [[-15343,-1850],[-15241,-1893]],
-    [[-14922,-2195],[-14922,-1812]],
-    [[-14816,-2195],[-14759,-1957],[-14665,-1953],[-14622,-1934]],
-    [[-14921,-1789],[-14919.47,-1599]],
-    [[-14919.43,-1594.2],[-14919,-1541]],
-    [[-14908,-1659],[-14777,-1676]],
-    [[-14907,-1656],[-14866,-1534],[-14828,-1406]]
-  ])hedge(points)
+  path(railToe,1.84,rush)
+  for(const line of moorsCloses)thorn(g,line)
   for(const p of [
     [[-15301,-2152],[-15277,-2075],[-15206,-1820],[-15197,-1794],[-15149,-1691]],
     [[-15292,-1786],[-15202,-1819],[-15107,-1827]],
@@ -170,23 +166,23 @@ export function witneyMeadows(g){
   // numbered parcels and carry the grips into the western boundaries.
   const strips=[
     [[-15555,-1500],[-15304,-1793]],
-    [[-15511,-1479],[-15277,-1765]],
-    [[-15465,-1462],[-15245,-1733]],
-    [[-15382,-1433],[-15196,-1672]],
-    [[-15335,-1440],[-15172,-1643]],
-    [[-15285,-1414],[-15143,-1609]]
+    [[-15511,-1479],[-15277,-1765],'hay',174],
+    [[-15465,-1462],[-15245,-1733],'pasture'],
+    [[-15382,-1433],[-15196,-1672],'pasture'],
+    [[-15335,-1440],[-15172,-1643],'hay',191],
+    [[-15285,-1414],[-15143,-1609],'hay',181]
   ]
   for(let i=0;i<strips.length;i++){
-    const [a,b]=strips[i]
-    if(i>0)parcel([strips[i-1][0],strips[i-1][1],b,a],i%2?pasture:hay)
+    const [a,b,use,cutDay]=strips[i]
+    if(i>0)workedField({points:[strips[i-1][0],strips[i-1][1],b,a],use,edge:0,cutDay})
     grip([a,b],1.06)
   }
   const tread=[[-15048,-2307],[-15054,-2277],[-15052,-2227],[-15055,-2162],
     [-15067,-2038],[-15072,-1930],[-15077,-1814],[-15046,-1799],
     [-14923,-1602],[-14876,-1531],[-14838,-1410]]
-  path(tread,1.34,trodden)
-  path([[-15283,-1787],[-15205,-1817],[-15105,-1824]],1.21,trodden)
-  path([[-15336,-1850],[-15231,-1892],[-15223,-1881],[-15112,-1892]],1.19,trodden)
+  farmTrack(tread,1.34)
+  farmTrack([[-15283,-1787],[-15205,-1817],[-15105,-1824]],1.21)
+  farmTrack([[-15336,-1850],[-15231,-1892],[-15223,-1881],[-15112,-1892]],1.19)
   // At the two marked eastern crossings the grip runs between the
   // fields. Each board follows the direction of the connecting path.
   for(const p of [
@@ -194,20 +190,20 @@ export function witneyMeadows(g){
     [-15212.5,-1814.12,-15207.4,-1816.08],
     [-15077.4,-1817,-15076.5,-1811.6]
   ])plank(...p)
-  for(const [x,z,h] of [
-    [-15483,-2051,7],[-15481,-2008,8],[-15443,-1953,6],[-15398,-1891,7],
-    [-15372,-1860,9],[-15347,-1839,7],[-15318,-1808,8],[-15292,-1782,7],
-    [-15234,-1896,7],[-15217,-1820,8],[-15200,-1828,7],[-15181,-1822,6],
-    [-15165,-1841,9],[-15121,-1910,8],[-15110,-1898,7],[-15106,-1838,8],
-    [-15063,-1811,6],[-15037,-1812,8],[-15014,-1817,8],[-14981,-1815,6],
-    [-14901,-1795,7],[-14869,-1801,8],[-14847,-1806,9],[-14828,-1727,7],
-    [-14802,-1719,8],[-14767,-1672,7],[-14742,-1574,6],[-14736,-1563,8],
-    [-14930,-2080,7],[-14898,-1992,6],[-14888,-1974,8],[-14842,-1860,8],
-    [-14824,-1956,9],[-14857,-2014,7],[-15151,-1680,6],[-15129,-1689,7]
-  ])willow(g,x,z,h)
-  for(const [x,z,h] of [[-15451,-2088,11],[-15393,-2090,8],[-15354,-2103,12],
-    [-15304,-2112,9],[-15272,-2048,10],[-15254,-1996,8],[-15244,-1950,10],
-    [-15350,-1974,8],[-15389,-1962,7],[-15426,-1942,10],[-15497,-1757,9],
-    [-15526,-1744,9],[-15542,-1730,7],[-15447,-1655,8],[-15418,-1630,8],
-    [-14767,-1988,9],[-14750,-1961,10],[-14665,-1953,9],[-14623,-1937,12]])tree(g,x,z,h,-x)
+  standards(g,[
+    [-15483,-2051,7,'pollard'],[-15481,-2008,8,'willow'],[-15443,-1953,6,'alder'],[-15398,-1891,7,'alder'],
+    [-15372,-1860,9,'willow'],[-15347,-1839,7,'pollard'],[-15318,-1808,8,'alder'],[-15292,-1782,7,'willow'],
+    [-15234,-1896,7,'alder'],[-15217,-1820,8,'pollard'],[-15200,-1828,7,'willow'],[-15181,-1822,6,'pollard'],
+    [-15165,-1841,9,'willow'],[-15121,-1910,8,'alder'],[-15110,-1898,7,'pollard'],[-15106,-1838,8,'alder'],
+    [-15063,-1811,6,'pollard'],[-15037,-1812,8,'willow'],[-15014,-1817,8,'alder'],[-14981,-1815,6,'pollard'],
+    [-14901,-1795,7,'willow'],[-14869,-1801,8,'pollard'],[-14847,-1806,9,'alder'],[-14828,-1727,7,'willow'],
+    [-14802,-1719,8,'alder'],[-14767,-1672,7,'pollard'],[-14742,-1574,6,'pollard'],[-14736,-1563,8,'alder'],
+    [-14930,-2080,7,'willow'],[-14898,-1992,6,'alder'],[-14888,-1974,8,'alder'],[-14842,-1860,8,'willow'],
+    [-14824,-1956,9,'pollard'],[-14857,-2014,7,'willow'],[-15151,-1680,6,'pollard'],[-15129,-1689,7,'alder']
+  ])
+  standards(g,[[-15451,-2088,11,'oak'],[-15393,-2090,8,'elm'],[-15354,-2103,12,'ash'],
+    [-15304,-2112,9,'ash'],[-15272,-2048,10,'elm'],[-15254,-1996,8,'ash'],[-15244,-1950,10,'oak'],
+    [-15350,-1974,8,'elm'],[-15389,-1962,7,'ash'],[-15431,-1939,10,'oak'],[-15497,-1757,9,'elm'],
+    [-15526,-1744,9,'elm'],[-15542,-1730,7,'ash'],[-15447,-1655,8,'ash'],[-15418,-1630,8,'elm'],
+    [-14767,-1988,9,'oak'],[-14750,-1961,10,'elm'],[-14665,-1953,9,'ash'],[-14623,-1937,12,'oak']])
 }

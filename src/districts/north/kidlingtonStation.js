@@ -1,3 +1,5 @@
+import {clamp,top} from './kidlingtonStationLevels.js'
+import {stationMargins} from './kidlingtonMargins.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
@@ -16,8 +18,7 @@ import {house,barn,boundary} from './ducklington.js'
 const line=[[-2673,-8710,1.6],[-2677,-8620,1.61],[-2680,-8540,1.62],
   [-2680,-8450,1.68],[-2679,-8370,1.74],[-2677,-8290,1.8],
   [-2672,-8200,1.85],[-2661,-8000,2],[-2644,-7820,2.15]]
-const clamp=t=>Math.max(0,Math.min(1,t))
-const top=2.9,paint='#374e43',cream='#eee0c3',chocolate='#593b2a'
+const paint='#374e43',cream='#eee0c3',chocolate='#593b2a'
 
 export function gradeKidlington(){
   // Hairpin between the canal bridge and the railway bridge. Grade
@@ -47,19 +48,6 @@ export function gradeKidlington(){
     const level=h+(7.48-h)*ramp
     return h+(bed+(level-bed)*bank-h)*clamp((-7820-b)/16)
   })
-}
-
-// The footbridge stairs turn along the platforms, facing opposite ways.
-export function kidlingtonStationDeck(a,b){
-  const z=b+8349,x=a+2678.5-z*.025
-  if(Math.abs(x)>16||Math.abs(z)>98)return null
-  if(Math.abs(z)<1.06&&Math.abs(x)<9.5)return top+4.65
-  const k=Math.sign(x)
-  if(Math.abs(Math.abs(x)-8.5)<1.05&&k*z>=1&&k*z<10)return top+4.65*(10-k*z)/9
-  if(Math.abs(x)<3.59||Math.abs(x)>(k<0?12.6:9.75))return null
-  const ramp=clamp(1+Math.min(z+39,83-z)/6)
-  if(ramp)return top-1.21*(1-ramp)
-  return null
 }
 function platforms(){
   const f=site(0,0,-2678.5,-8349,-.025),y=top-f.height
@@ -161,8 +149,11 @@ function stationYard(g){
   house([-2644,-8353,-2643,-8366],5.3,4.78,2.14,'ccdc','ccc',slate)
   house([-2522,-8360,-2502,-8355],7.12,4.88,2.09,'cdcddc','cccc',slate,'lcr')
   barn([-2784,-8454,-2778,-8465],5.3,2.72,1.53,slate)
-  path([[-2920,-8796],[-2873,-8712],[-2834,-8642],[-2804,-8579],[-2784,-8534],
-    [-2783,-8521],[-2787,-8509],[-2811,-8470],[-2864,-8377],[-2904,-8310],
+  // The dotted walk meets the G.P. at the fork beside bridge 220.
+  // Take the road crossing west of the parapet before turning back
+  // along the cut to the coal yard. The exact ramp is inferred.
+  path([[-2920,-8796],[-2873,-8712],[-2834,-8642],[-2804,-8579],[-2789,-8543],
+    [-2788,-8533],[-2790,-8523],[-2792,-8518],[-2787,-8509],[-2811,-8470],[-2864,-8377],[-2904,-8310],
     [-2911,-8283],[-2926,-8194],[-2930,-8141],[-2929,-8069],[-2912,-7993],[-2886,-7921]],1.75)
   for(const [a,b] of [[-2746,-8361],[-2738,-8363],[-2752,-8347],[-2746,-8328]]){
     const f=site(0,0,a,b,.089)
@@ -171,7 +162,7 @@ function stationYard(g){
   }
   for(const [a,b,h] of [[-2645,-8464,11],[-2612,-8461,9],[-2584,-8393,13],
     [-2638,-8411,10],[-2649,-8392,8],[-2616,-8416,12],[-2591,-8398,7],
-    [-2746,-8427,13],[-2761,-8429,9],[-2739,-8301,13],[-2750,-8294,9],
+    [-2739,-8301,13],[-2750,-8294,9],
     [-2660,-8257,10],[-2658,-8278,11],[-2652,-8313,14],[-2693,-8258,10],
     [-2651,-8280,9],[-2652,-8244,11],[-2699,-8235,8],[-2699,-8213,13],
     [-2745,-8542,13],[-2758,-8532,11],[-2800,-8500,10],[-2775,-8478,9],
@@ -185,6 +176,7 @@ export function kidlingtonStation(g){
   parcel([[-2730,-8382],[-2694,-8421],[-2690,-8290],[-2745,-8285]],{...gravel,colour:'#887d69'})
   path([[-2710,-8337],[-2690,-8326]],6.3)
   stationYard(g)
+  stationMargins(g)
   platforms()
   buildings()
 }

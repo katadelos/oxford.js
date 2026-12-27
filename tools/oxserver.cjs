@@ -10,8 +10,8 @@ const hook=require('./oxhook.cjs')
 // A city-only session never imports the workshop. Editing workshop hooks
 // must not evict its survey between the area and clipped path requests.
 const version=files=>files.map(file=>stamp(path.resolve(__dirname,file))).join(':')
-const cityVersion=()=>version([__filename,'oxhook.cjs','oxtrace.cjs'])
-const workshopVersion=()=>version(['oxdevelop.cjs','oxcosttrace.cjs'])
+const cityVersion=()=>version([__filename,'oxhook.cjs','oxtrace.cjs','oxregister.cjs'])
+const workshopVersion=()=>version(['oxdevelop.cjs'])
 const pages=new Map(),started=cityVersion()
 let browser,develop,workshop,serial=0
 // A second request can run between a window and its clipped street probes.
@@ -29,7 +29,7 @@ function stale(state){
 
 // Re-import movement together so cars and pedestrians share the same
 // route helpers. Keep the surveyed roads, door registry and terrain alive.
-const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
+const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|doorAccess|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
 
 async function load(kind,force=[],fresh=false){
   const old=pages.get(kind)
@@ -88,13 +88,9 @@ async function load(kind,force=[],fresh=false){
   page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
   page.on('crash',()=>page.close().catch(()=>{}))
   try{
-    let trace
-    if(survey){
-      const file=require.resolve('./oxtrace.cjs')
-      files.set(file,stamp(file))
-      delete require.cache[file]
-      state.trace=trace=require(file)
-    }
+    // cityVersion restarts the server when the parser or hooks change.
+    // Share their source index across the workshop and fresh survey pages.
+    if(survey)state.trace=require('./oxtrace.cjs')
     await page.addInitScript(()=>{
       let seed=1897
       Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -108,12 +104,12 @@ async function load(kind,force=[],fresh=false){
       try{
         files.set(file,stamp(file))
         if(kind==='simulation'&&movement(name)&&url.search){
-          const source=fs.readFileSync(file,'utf8').replace(/(from ['"]\.\/)(\w+\.js)(['"])/g,
-            (match,pre,dep,post)=>movement('src/activity/'+dep)?pre+dep+url.search+post:match)
+          const source=require('./oxtrace.cjs').movement(name,fs.readFileSync(file,'utf8'),
+            dep=>movement(dep)&&url.search)
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
           let source=fs.readFileSync(file,'utf8')
-          if(survey)source=trace(name,trace.imports(state,name,source),url.searchParams.has('part'))
+          if(survey)source=state.trace(name,source,url.searchParams.has('part'),state)
           if(name==='src/app.js')source=kind==='simulation'?hook.simulation(source):hook(source,survey)
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else await route.fulfill({path:file})

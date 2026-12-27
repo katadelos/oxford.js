@@ -1,7 +1,7 @@
 import {bed,lawn,gravel,path} from '../landscape/cover.js'
 import {gardenTree,shrub} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
-import {point,yaw} from './norhamSite.js'
+import {norhamPoint as point,norhamYaw as yaw} from '../survey/centralStreetSurvey.js'
 import {oldHall} from './ladyMargaretOldHall.js'
 import {newHall} from './ladyMargaretNewHall.js'
 import {wordsworthCourt} from './ladyMargaretCourt.js'

@@ -1,3 +1,4 @@
+import {width,sections,foot,span,dx,dz,wharfLevel} from './wallingfordRiverLevels.js'
 import {riverGardens} from './wallingfordPlanting.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
@@ -14,36 +15,12 @@ import {hip,hippedRange} from '../../architecture/hipped.js'
 import {brickHead,run,face,stack,sides,gradedSill,pitch,wall} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {building} from '../../architecture/building.js'
-import {landing,landingLevel,bridgeStair,stair,stairLevel} from './wallingfordLanding.js'
+import {stair} from './wallingfordLandingLevels.js'
+import {landing,bridgeStair} from './wallingfordLanding.js'
 import {lamp} from '../central/pavement.js'
 import {material,fabric} from '../../architecture/materials.js'
-import {willow,broadleaf} from '../../landscape/trees.js'
 
 const stone='#b7a78b',dress='#dacbad',flint='#766f64'
-const width=8.2
-// OS SU6089/6189, BM 160.0 and 155.9, assumed ~0.9 m above road. HE 1368917 and Taunt POX0119821
-// (1890) for the five balustraded river openings. Flood arches as in
-// POX0009749, spacing estimated from cutwaters and the toll house.
-const stations=[[9956,17014,null],[9984,17024,-16.75],[10040,17043.8,-16.13],
-  [10173,17090,-17.38],[10195,17099,null]]
-const sections=stations.slice(1).map(([A,B,Y],i)=>{
-  const [a,b,y]=stations[i],length=Math.hypot(A-a,B-b)
-  return {a,b,c:(A-a)/length,s:(B-b)/length,length,
-    level(x){
-      const l=y??heightAt(...world(a,b))+.06,r=Y??heightAt(...world(A,B))+.06
-      return l+(r-l)*x/length
-    }}
-})
-// OS SU6089SE footbridge at the mouth of Lower Wharf. Span and
-// direction from the banks, timber framing and rail sections inferred.
-const foot=[9891.48,17545.6,9889.36,17557.2]
-const span=Math.hypot(foot[2]-foot[0],foot[3]-foot[1])
-const dx=(foot[2]-foot[0])/span,dz=(foot[3]-foot[1])/span
-function wharfLevel(t){
-  const north=heightAt(...world(foot[0],foot[1]))
-  const south=heightAt(...world(foot[2],foot[3]))
-  return north+(south-north)*t/span+.045+.67*Math.sin(Math.PI*t/span)
-}
 function quayBridge(){
   const f=site(0,0,foot[0],foot[1],Math.atan2(dz,dx)),timber='#695341'
   const level=t=>wharfLevel(t)-f.height
@@ -65,24 +42,6 @@ function quayBridge(){
   }
   path([[9890.5,17509],[9891.72,17524],[9891.48,17545.6]],1.63)
   path([[9889.36,17557.2],[9887,17569],[9884,17591]],1.5)
-}
-export function wallingfordDeck(a,b){
-  if(a>9887&&a<9893&&b>17544&&b<17559){
-    const u=a-foot[0],v=b-foot[1],t=u*dx+v*dz
-    if(t>=0&&t<=span&&Math.abs(v*dx-u*dz)<.92)return wharfLevel(t)
-  }
-  if(a>=9970&&a<=10017&&b>=16977&&b<=17020){
-    const p=sections[0],u=a-p.a,v=b-p.b
-    const deck=stairLevel(u*p.c+v*p.s,v*p.c-u*p.s,p.level)??landingLevel(a,b)
-    if(deck!==null)return deck
-  }
-  if(a<9954||a>10197||b<17009||b>17104)return null
-  for(const p of sections){
-    const u=a-p.a,v=b-p.b,x=u*p.c+v*p.s
-    if(x>=-.22&&x<=p.length+.22&&Math.abs(v*p.c-u*p.s)<=width/2)
-      return p.level(x)+(Math.abs(v*p.c-u*p.s)>2.51?.078:0)
-  }
-  return null
 }
 // POX0119827 (1888), POX0119829 (1890) and POX0202284 (1911).
 // Low cutwaters with stepped bands, a continuous string below the
@@ -530,10 +489,6 @@ export function wallingfordRiver(g){
   gateCottages()
   churchyard()
   riverGardens(g)
-  for(const [a,b,h] of [[9974,17050,13],[9976,17095,11],[9957,17177,14],
-    [9999,16982,11],[10049,17012,10],[10036,17083,11],[10030,17123,9],[10102,16951,13]])willow(g,a,b,h)
-  for(const [a,b,h] of [[9947,17038,13],[9966,17051,16],[9959,17066,12],[9960,17092,15],
-    [9961,16962,12],[9984,16943,10],[10033,16944,9],[9995,16937,8],[10065,17071,16],[10104,17085,18],[10141,17068,13],[10162,17099,19]])broadleaf(g,a,b,h)
 }
 
 // 103 High Street, Walcroft's boat houses. The conservation appraisal,

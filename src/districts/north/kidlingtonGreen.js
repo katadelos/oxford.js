@@ -1,8 +1,8 @@
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree} from '../../landscape/trees.js'
 import {path,parcel,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {run,face,shell,pitch,wall,opening,sash,arch,door,stack,pediment,passage,slate,brick,iron,trim,pi} from '../../architecture/range.js'
 import {hip} from './woodstockCentre.js'
-import {hedge} from './duckWest.js'
+import {hedge,fruitTrees} from './kidlingtonMargins.js'
 import {house as cottage,dormer,thatch} from './wolvercotHouses.js'
 
 // Kidlington c.1910, before the Crown cottages fire and the shop at
@@ -44,10 +44,10 @@ function range(a,b,A,B,d,h=2.74,r=1.71,roof=tiles){
 function enclosure(points,h=1.07){
   for(let i=1;i<points.length;i++)wall(...points[i-1],...points[i],h,stone)
 }
-function orchard(g,a,b,n,m,dx,dz,skew=.35){
+function orchard(fruit,a,b,n,m,dx,dz,skew=.35){
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
     const seed=(i+7)*(j+13)+Math.abs(a)
-    broadleaf(g,a+i*dx+j*dz*skew+1.36*Math.sin(seed),b+j*dz-i*dx*skew+Math.cos(seed),4.8+seed%4)
+    fruit.push([a+i*dx+j*dz*skew+1.36*Math.sin(seed),b+j*dz-i*dx*skew+Math.cos(seed),4.8+seed%4])
   }
 }
 function inn(f,name,bg){
@@ -156,8 +156,8 @@ function school(g){
   range(-1478,-7759,-1464,-7751,3.39,2.44,1.24,slate)
   enclosure([[-1510,-7720.6],[-1481,-7767],[-1454,-7751],[-1476,-7711],[-1487,-7714]])
   enclosure([[-1510,-7720.6],[-1491,-7715.2]])
-  hedge([[-1502,-7738],[-1468,-7795],[-1448,-7834]],1)
-  hedge([[-1442,-7832],[-1406,-7804],[-1385,-7788]],1)
+  hedge(g,[[-1502,-7738],[-1468,-7795],[-1448,-7834]],1)
+  hedge(g,[[-1442,-7832],[-1406,-7804],[-1385,-7788]],1)
   for(const p of [[-1457,-7834,10],[-1438,-7822,13],[-1424,-7810,10],[-1412,-7804,8]])tree(g,...p)
   path([[-1488,-7710],[-1484,-7727],[-1483,-7733]],2.35)
   tree(g,-1506,-7724,13)
@@ -193,7 +193,7 @@ function dog(g){
 
 // Appraisal pp.39–40 and 82. Casements at 20–22, the short stretch
 // of iron on a brick dwarf wall at 28 and the sash terrace at 36–40.
-function lowerGreen(g){
+function lowerGreen(g,fruit){
   house(-1490,-7704.8,-1503.1,-7708.6,5.95,4.82,2.76,'cdwdwc')
   range(-1489,-7692.1,-1477,-7690,6.4)
   range(-1481,-7654.3,-1464,-7656,3.7)
@@ -215,7 +215,7 @@ function lowerGreen(g){
   range(-1416.4,-7670,-1406.2,-7667,7.19,3.02,2.17)
   path([[-1427,-7691],[-1425,-7684],[-1425,-7681]],2.36)
   for(const p of [[-1496,-7687,7],[-1480,-7640,7],[-1503,-7635,6],[-1439,-7660,9],[-1441,-7645,7]])tree(g,...p)
-  hedge([[-1441,-7690],[-1451,-7638],[-1385,-7631],[-1383,-7642]])
+  hedge(g,[[-1441,-7690],[-1451,-7638],[-1385,-7631],[-1383,-7642]])
 
   // The former farmhouses set well back from Mill Street. NHLE 1220538
   // and 1220541 and appraisal pp.75–76. Omit the later dormers at 40.
@@ -233,11 +233,11 @@ function lowerGreen(g){
   range(-1312,-7625,-1304,-7607,3.45)
   parcel([[-1404,-7696],[-1347,-7705],[-1283,-7716],[-1265,-7686],
     [-1305,-7658],[-1365,-7670],[-1381,-7667]],pasture)
-  orchard(g,-1379,-7781,4,7,9.3,10.3,-.47)
+  orchard(fruit,-1379,-7781,4,7,9.3,10.3,-.47)
   tree(g,-1413,-7706,6)
-  orchard(g,-1355,-7625,3,5,10.9,10.5)
-  hedge([[-1424,-7694],[-1382,-7791]],1)
-  hedge([[-1376,-7704],[-1348,-7764]],1)
+  orchard(fruit,-1355,-7625,3,5,10.9,10.5)
+  hedge(g,[[-1424,-7694],[-1382,-7791]],1)
+  hedge(g,[[-1376,-7704],[-1348,-7764]],1)
   enclosure([[-1383,-7667],[-1373,-7665]])
   enclosure([[-1364,-7663],[-1360,-7664],[-1360,-7635],[-1327,-7631]])
 }
@@ -246,7 +246,7 @@ function lowerGreen(g){
 // in J. Amor, Kidlington Past and Present, reproduced in the Kidlington
 // Framework Masterplan (Dec 2016), fig.2.6, p.8. Keep the unevenly
 // recessed fronts and alternating low and two-storey service ranges.
-function turnpike(g){
+function turnpike(g,fruit){
   // The pair flanking the P mark north of BM 216.3. The precise
   // form of pump, sheds and roadside cottage is uncertain.
   house(-2221,-7841,-2217.6,-7836.2,7.25,4.48,2.61,'dw',slabs)
@@ -257,11 +257,11 @@ function turnpike(g){
   pump.box(0,1.03,.21,.11,.12,.57,iron)
   pump.beam(.08,1.35,0,.45,.76,0,.05,iron)
   pump.obstacle(0,0,.47,.51)
-  hedge([[-2224,-7844],[-2198,-7859],[-2186,-7844],[-2214,-7829]],1.06)
+  hedge(g,[[-2224,-7844],[-2198,-7859],[-2186,-7844],[-2214,-7829]],1.06)
   house(-2203.5,-7780.7,-2208.1,-7787.4,7.82,5.15,2.41,'sdw',slate,brick)
   range(-2216,-7783,-2219,-7787,2.31)
   range(-2190,-7755,-2194,-7761,5.11)
-  hedge([[-2191,-7750],[-2215,-7780],[-2221,-7789],[-2212,-7794]])
+  hedge(g,[[-2191,-7750],[-2215,-7780],[-2221,-7789],[-2212,-7794]])
   path([[-2200,-7788],[-2206,-7784]],1.61)
   house(-2161.6,-7721.8,-2173,-7737,5.59,4.82,2.64,'cdwcdc')
   house(-2137.8,-7690,-2151,-7707.4,6.9,5.32,2.23,'sdsdsdss',slate,brick)
@@ -286,9 +286,9 @@ function turnpike(g){
   range(-2069,-7577,-2071.6,-7581,4.34)
   enclosure([[-2197,-7776],[-2161,-7723],[-2156,-7716]],.93)
   enclosure([[-2148,-7692],[-2141,-7681],[-2136,-7673],[-2120,-7654]])
-  hedge([[-2136,-7672],[-2182,-7642],[-2157,-7602],[-2110,-7584],[-2096,-7605]])
-  orchard(g,-2188,-7636,3,5,13,11)
-  orchard(g,-2151,-7646,3,6,11,10,.42)
+  hedge(g,[[-2136,-7672],[-2182,-7642],[-2157,-7602],[-2110,-7584],[-2096,-7605]])
+  orchard(fruit,-2188,-7636,3,5,13,11)
+  orchard(fruit,-2151,-7646,3,6,11,10,.42)
   for(const p of [[-2190,-7750,9],[-2180,-7739,7],[-2164,-7716,9],[-2111,-7621,12],[-2109,-7606,15]])tree(g,...p)
 
   // East side, including the narrower entrances to the rear courts.
@@ -306,8 +306,8 @@ function turnpike(g){
   range(-2016,-7594,-2004,-7599,9.12)
   range(-2020,-7607,-2014,-7609,7.54)
   enclosure([[-2036,-7598],[-2029,-7602],[-2022,-7605]])
-  hedge([[-2095,-7694],[-2050,-7700],[-2020,-7650],[-2013,-7632]])
-  orchard(g,-2038,-7713,5,6,10,11,.61)
+  hedge(g,[[-2095,-7694],[-2050,-7700],[-2020,-7650],[-2013,-7632]])
+  orchard(fruit,-2038,-7713,5,6,10,11,.61)
   for(const p of [[-2011,-7647,8],[-2015,-7656,10],[-2022,-7671,8],[-1993,-7627,8],[-1990,-7640,7]])tree(g,...p)
 }
 
@@ -315,7 +315,7 @@ function turnpike(g){
 // and Pubwiki Kidlington, Black Horse (1901 census). The Red Lion is
 // the 1840s inn against the bend. Bull Inn follows the survey name.
 // Sign layouts and the precise fenestration of the inns are inferred.
-function crossroads(g){
+function crossroads(g,fruit){
   const horse=house(-2069.8,-7638.5,-2058.4,-7619.7,5.84,5.07,2.77,'wcdwcwdw',slabs)
   inn(horse,'BLACK HORSE','#2e3832')
   stack(horse,-1.21,7.52,-2.92,3,brick)
@@ -358,13 +358,13 @@ function crossroads(g){
   house(-1918,-7580.9,-1931,-7576,8.36,5.3,2.53,'sdssds',slate,brick)
   house(-1901,-7587.3,-1918,-7580.9,9.07,5.1,2.52,'sdwcds',tiles)
   range(-1910,-7565,-1906,-7558,4.61)
-  orchard(g,-1863,-7595,2,6,13,11)
-  orchard(g,-1720,-7628,6,7,11,12)
-  orchard(g,-1632,-7691,2,5,11,12)
-  hedge([[-1946,-7550],[-1936,-7548],[-1890,-7564],[-1899,-7587]])
-  hedge([[-1730,-7634],[-1654,-7664],[-1612,-7564],[-1687,-7536],[-1730,-7634]])
-  hedge([[-1884,-7593],[-1851,-7534],[-1816,-7542],[-1847,-7609]])
-  hedge([[-1767,-7639],[-1713,-7659],[-1654,-7684],[-1621,-7709]],1.04)
+  orchard(fruit,-1863,-7595,2,6,13,11)
+  orchard(fruit,-1720,-7628,6,7,11,12)
+  orchard(fruit,-1632,-7691,2,5,11,12)
+  hedge(g,[[-1946,-7550],[-1936,-7548],[-1890,-7564],[-1899,-7587]])
+  hedge(g,[[-1730,-7634],[-1654,-7664],[-1612,-7564],[-1687,-7536],[-1730,-7634]])
+  hedge(g,[[-1884,-7593],[-1851,-7534],[-1816,-7542],[-1847,-7609]])
+  hedge(g,[[-1767,-7639],[-1713,-7659],[-1654,-7684],[-1621,-7709]],1.04)
 }
 
 function pickets(a,b,A,B){
@@ -439,7 +439,7 @@ function crown(g){
 // OS plots 283, 297–298. The thatched cottages following the bend
 // burnt down in 1911 (appraisal §8.2). At the Court House keep the
 // two differently pitched wings and the square rear stair (§8.5).
-function grove(g){
+function grove(g,fruit){
   cottage(-2041.8,-7300.6,-2034.2,-7320.8,5.31,3,3.47,stone,thatch)
   enclosure([[-2034,-7322],[-2032,-7321],[-2036,-7306],[-2038,-7301]])
   enclosure([[-2040,-7299],[-2046,-7301],[-2050,-7287],[-2042,-7286],[-2039,-7287]],1.55)
@@ -470,16 +470,16 @@ function grove(g){
   path([[-2044,-7262],[-2046.7,-7262.7],[-2049.6,-7265.9]],1.54)
   path([[-2072,-7287],[-2055,-7284]],3.21)
   parcel([[-2090,-7283],[-2050,-7273],[-2055,-7247],[-2098,-7257]],gravel)
-  hedge([[-2051,-7250],[-2058,-7211],[-2095,-7228],[-2089,-7256]])
-  hedge([[-2102,-7318],[-2112,-7277],[-2130,-7244],[-2164,-7250],[-2150,-7354],[-2098,-7346]])
-  orchard(g,-2143,-7344,5,6,8.8,10.3,-.21)
+  hedge(g,[[-2051,-7250],[-2058,-7211],[-2095,-7228],[-2089,-7256]])
+  hedge(g,[[-2102,-7318],[-2112,-7277],[-2130,-7244],[-2164,-7250],[-2150,-7354],[-2098,-7346]],1.46,'overgrown',-1)
+  orchard(fruit,-2143,-7344,5,6,8.8,10.3,-.21)
   for(const p of [[-2037,-7330,7],[-2044,-7287,8],[-2035,-7258,9],[-2047,-7247,8],[-2069,-7318,8]])tree(g,...p)
 }
 
 // The late C19 brick terraces on Lyne Road (appraisal §4.3) face
 // the lane. Farther west the long courts and workshops lie at right
 // angles. Their uses, subdivision and roof treatments are approximate.
-function lyneRoad(g){
+function lyneRoad(g,fruit){
   house(-2112.9,-7536,-2097.1,-7538.2,8.24,5.47,2.35,'sdsdsd',slate,brick)
   house(-2092,-7538.6,-2082.5,-7539.9,9.64,5.57,2.29,'sdds',slate,brick)
   house(-2082.5,-7539.9,-2071.8,-7541.4,9.98,5.42,2.41,'sdss',slate,brick)
@@ -498,8 +498,8 @@ function lyneRoad(g){
   parcel([[-2222,-7569],[-2160,-7585],[-2147,-7536],[-2211,-7532]],gravel)
   path([[-2178,-7529],[-2180,-7544],[-2186,-7577]],3.26)
   path([[-2147,-7528],[-2151,-7542],[-2158,-7560]],2.94)
-  hedge([[-2178,-7598],[-2228,-7582],[-2284,-7570],[-2258,-7525],[-2214,-7533]])
-  orchard(g,-2266,-7569,4,4,9.2,10.8,.42)
+  hedge(g,[[-2178,-7598],[-2228,-7582],[-2284,-7570],[-2258,-7525],[-2214,-7533]])
+  orchard(fruit,-2266,-7569,4,4,9.2,10.8,.42)
   for(const p of [[-2247,-7532,9],[-2232,-7540,8],[-2225,-7550,9],[-2171,-7583,7],
     [-2162,-7587,7],[-2139,-7576,7],[-2125,-7573,11],[-2129,-7587,9]])tree(g,...p)
   // Southern court, plot 223, behind the cottages at the western end.
@@ -517,13 +517,13 @@ function lyneRoad(g){
   range(-2165,-7469,-2150,-7472,3.57)
   range(-2136,-7471.8,-2124,-7473.2,3.61)
   parcel([[-2201,-7511],[-2144,-7515],[-2142,-7472],[-2191,-7469]],gravel)
-  hedge([[-2260,-7508],[-2257,-7490],[-2260,-7460],[-2198,-7475]])
-  hedge([[-2200,-7454],[-2160,-7442],[-2149,-7447],[-2147,-7470]])
+  hedge(g,[[-2260,-7508],[-2257,-7490],[-2260,-7460],[-2198,-7475]])
+  hedge(g,[[-2200,-7454],[-2160,-7442],[-2149,-7447],[-2147,-7470]])
   path([[-2226,-7525],[-2224,-7514],[-2228,-7492]],2.15)
   // Last isolated cottage and outshot, plot 214, by the western bend.
   house(-2381,-7536,-2370,-7535.1,8.49,4.87,2.44,'cdw')
   range(-2370,-7535.1,-2362,-7534.5,4.91)
-  hedge([[-2394,-7543],[-2392,-7555],[-2381,-7559],[-2366,-7557],[-2339,-7542],[-2342,-7533]])
+  hedge(g,[[-2394,-7543],[-2392,-7555],[-2381,-7559],[-2366,-7557],[-2339,-7542],[-2342,-7533]])
   tree(g,-2386,-7551,9)
   tree(g,-2367,-7549,11)
 }
@@ -531,34 +531,36 @@ function lyneRoad(g){
 // Kidlington Green was enclosed in 1818. Across Oxford Road from
 // the long orchard and the rear of the Red Lion, the small pair on
 // plot 279 faces the road across short gardens.
-function oldGreen(g){
+function oldGreen(g,fruit){
   house(-1871.7,-7440.3,-1865.3,-7431,7.26,5.38,2.46,'sdds',slate,brick)
   range(-1855.7,-7447.2,-1851.1,-7440.8,4.13)
-  hedge([[-1875,-7444],[-1848,-7463],[-1835,-7443],[-1862,-7426]],1.05)
+  hedge(g,[[-1875,-7444],[-1848,-7463],[-1835,-7443],[-1862,-7426]],1.05)
   path([[-1882,-7437],[-1874,-7436],[-1868,-7436]],1.87)
   tree(g,-1845,-7443,8)
   tree(g,-1876,-7469,7)
-  orchard(g,-2038,-7520,4,4,12.2,10.84)
+  orchard(fruit,-2038,-7520,4,4,12.2,10.84)
   parcel([[-2042,-7527],[-2001,-7537],[-1968,-7520],[-2032,-7457]],pasture)
-  hedge([[-2041,-7527],[-2015,-7535],[-1990,-7533],[-1974,-7520],[-2031,-7459]])
-  hedge([[-2039,-7515],[-2025,-7461],[-2021,-7440],[-2020,-7379]])
-  hedge([[-2021,-7366],[-2022,-7318],[-2026,-7299],[-1990,-7291],[-1962,-7293],[-1826,-7330]])
+  hedge(g,[[-2041,-7527],[-2015,-7535],[-1990,-7533],[-1974,-7520],[-2031,-7459]],1.09,'laid')
+  hedge(g,[[-2039,-7515],[-2025,-7461],[-2021,-7440],[-2020,-7379]])
+  hedge(g,[[-2021,-7366],[-2022,-7318],[-2026,-7299],[-1990,-7291],[-1962,-7293],[-1826,-7330]],1.23,'laid',-1)
   range(-2000,-7291,-1990,-7290,5.8,2.47,1.24)
-  hedge([[-1824,-7609],[-1757,-7495],[-1831,-7444],[-1886,-7534]])
-  hedge([[-1759,-7643.5],[-1684,-7428]])
-  hedge([[-1620,-7611],[-1562,-7474],[-1508,-7495]])
+  hedge(g,[[-1824,-7609],[-1757,-7495],[-1831,-7444],[-1886,-7534]],1.21,'laid')
+  hedge(g,[[-1759,-7643.5],[-1684,-7428]],1.22,'laid',-1)
+  hedge(g,[[-1620,-7611],[-1562,-7474],[-1508,-7495]],1.18,'laid')
   for(const p of [[-2016,-7448,9],[-2018,-7438,7],[-1987,-7297,8],[-2003,-7304,9],[-1605,-7488,8]])tree(g,...p)
 }
 
 export function kidlingtonGreen(g){
+  const fruit=[]
   chapelRoad(g)
   school(g)
   dog(g)
-  lowerGreen(g)
-  turnpike(g)
-  crossroads(g)
+  lowerGreen(g,fruit)
+  turnpike(g,fruit)
+  crossroads(g,fruit)
   crown(g)
-  grove(g)
-  lyneRoad(g)
-  oldGreen(g)
+  grove(g,fruit)
+  lyneRoad(g,fruit)
+  oldGreen(g,fruit)
+  fruitTrees(g,fruit)
 }

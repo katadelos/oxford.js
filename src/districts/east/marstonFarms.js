@@ -14,17 +14,6 @@ import {tile,lime,ash,board,stone,dress,slate,oak,brick,sides,pi,stack} from './
 // The barn elevations, garden divisions, painted finishes and signs are
 // interpretive. The ridge estimates use EA DSM–DTM and Earth L20.
 const straw='#9a8055',green='#364d3e',cream='#eddfbf',red='#792e25'
-export const farmViews=[
-  ['Bishops Farm',1786,-1998,38,7],
-  ['The Red Lion, Marston',1800,-1939,316,7],
-  ['Primrose Cottage',1802,-1926,116,6],
-  ['Boults Lane',1807,-1961,88,6],
-  ['Halford House',1876,-1940,171,9],
-  ['Boults Farm',1830,-1794,48,7],
-  ['Oxford Road, Marston',1795,-1906,3,4],
-  ['Marston farmyards',1910,-1764,327,-31,97]
-]
-
 function lintel(f,x,y,w,n=2){
   light(f,x,y,w,1.08,n)
   f.box(x,y+.68,.035,w+.42,.138,.204,oak)

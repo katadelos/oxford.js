@@ -25,11 +25,18 @@ function approach(door,at,free){
 
 export function visits(free,elevation,air){
   const nearby=spatialIndex(5),active=new Set()
-  const thresholds=[]
+  const thresholds=new Set()
   function add(doors){
     for(const door of doors){
-      if(door.walkThrough)thresholds.push(door)
+      if(door.walkThrough)thresholds.add(door)
       else nearby.add(door,door.x-4,door.z-4,door.x+4,door.z+4)
+    }
+  }
+
+  function remove(doors){
+    for(const door of doors){
+      if(door.walkThrough)thresholds.delete(door)
+      else nearby.remove(door,door.x-4,door.z-4,door.x+4,door.z+4)
     }
   }
 
@@ -85,6 +92,7 @@ export function visits(free,elevation,air){
     if(!p.call)return
     const {door:d,seed,shopping,service}=p.call
     if(flyer&&(d.x-flyer.x)**2+(d.z-flyer.z)**2<5**2)return
+    if(d.draw===null){p.call=null;return}
     if(d.busy||time<d.nextVisit||Math.abs(d.y-p.y)>.45)return
     const dx=d.x-p.x,dz=d.z-p.z
     if(!arrived&&Math.abs(p.sin*d.nx+p.cos*d.nz)>.23)return
@@ -141,8 +149,8 @@ export function visits(free,elevation,air){
       const route=exiting?leave:enter,t=exiting?v.elapsed-departure:v.elapsed
       const distance=exiting?route.length-t*p.pace:t*p.pace
       if(exiting&&distance<=0){
-        d.open(0)
         d.busy=false;d.nextVisit=time+5
+        d.open(0)
         p.nextVisit=time+(p.purpose==='shopping'?9:35)+p.id%27
         p.along=resume
         p.x=end.x;p.z=end.z;p.heading=end.heading;p.seenAt=time
@@ -178,5 +186,5 @@ export function visits(free,elevation,air){
       v.state=at
     }
   }
-  return {update,add}
+  return {update,add,remove}
 }

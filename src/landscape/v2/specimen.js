@@ -9,9 +9,10 @@ import {broadleaf} from './broadleaf.js'
 
 // The study and production share the full, metre-scale growth solve. Work
 // about the origin so a 1 mm petiole survives the trip west to the Windrush.
-export function specimen(species,seed,bark){
+export function specimen(species,seed,bark,scaffoldOnly=false){
   const tree=new T.Group(),base=new T.Vector3(),floor=()=>0
-  if(species==='oak')oak(tree,base,floor,bark)
+  tree.userData.scaffoldOnly=scaffoldOnly
+  if(species==='oak')oak(tree,base,floor,bark,seed)
   else if(species==='pine'||species==='yew')conifer(tree,species,seed)
   else if(species==='birch')birch(tree,base,floor,seed,.76)
   else if(species==='beech')beech(tree,base,floor,seed)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {costs} from './inspection.js'
 import {world} from '../survey/southRoads.js'
 import {surveyPoint} from '../landscape/terrain.js'
 
@@ -12,7 +13,7 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
   const point=(a,b)=>[east(a,b),south(a,b)]
   // Place the repeated workshop parts without allocating a coordinate
   // pair and a rest-argument array for every brick and glazing bar.
-  return {
+  const frame={
     // Nested elevations inherit their parent building's compiler identity.
     building:import.meta.worldCompiler?(builder.building??matrix):undefined,
     beforeBatch:builder.beforeBatch,
@@ -47,6 +48,7 @@ export function placed(builder,X,Z,yaw,height,x=0,z=0){
     },
     add(o){o.applyMatrix4(matrix);builder.add(o)}
   }
+  return costs?costs.child(builder,frame):frame
 }
 
 export function level(builder,a,b){
@@ -76,5 +78,5 @@ export function retain(frame,id,minimum=185){
       frame[method](...args)
     }
   }
-  return result
+  return costs?costs.assembly(frame,result,id,minimum):result
 }

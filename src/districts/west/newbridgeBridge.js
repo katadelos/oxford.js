@@ -1,7 +1,7 @@
+import {bridges,river,flood,splay,camber,grade,approachEnd,axis,half,
+  approachHeight,runout,toe} from './newbridgeLevels.js'
 import {BufferGeometry,Color,DataTexture,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial} from 'three'
 import {site} from '../../core/site.js'
-import {world} from '../../survey/southRoads.js'
-import {heightAt} from '../../landscape/terrain.js'
 import {building} from '../../architecture/building.js'
 import {stoneBridge} from '../../architecture/stoneBridge.js'
 import {material} from '../../architecture/materials.js'
@@ -19,79 +19,6 @@ const stone=material('weatheredAshlar','#b3a48b')
 const dress=['#c2b397','#bbab91','#ccbc9f','#b7a588','#bfae94']
 const chalk=new Color('#c6b798'),worn=new Color('#b0a086'),wet=new Color('#91826d')
 const cap=[[-.245,-.066],[-.245,.038],[-.207,.076],[0,.101],[.207,.076],[.245,.038],[.245,-.066]]
-function crossing(id,a,b,dx,dz,width,y,apron,water,piers,fall){
-  const length=Math.hypot(dx,dz)
-  return {id,a,b,c:dx/length,s:dz/length,angle:Math.atan2(dz,dx),width,y,water,apron,r:length/2,piers,fall}
-}
-const river=crossing('thames',-10637.2,5101,-4,42,4.9,2.16,6,-1.89,[-14.65,-7.57,-.19,7.33,14.48],[.37,.56])
-const flood=crossing('flood',-10640.25,5163.5,-.5,37,5.4,1.26,7,-1.17,[-12.54,-6.29,0,6.29,12.54],[.19,.13])
-const bridges=[river,flood,
-  crossing('relief',-10851,4707,12,4.5,5.3,1.34,8,-1.18,[],[.11,.12]),
-  crossing('mill-tail',-10803,4725,14,5.25,5.3,1.28,8,-1.24,[],[.11,.13])]
-
-// The upstream wing follows the last turn from Standlake on SP4001.
-// Keep the outside wheel line inside it as the approach straightens.
-const splay=1.63
-const camber=(q,z)=>.036*Math.min(1,(2*z/q.width)**2)
-
-function grade(q,x){
-  const u=Math.abs(x),drop=q.fall[x<0?0:1]
-  if(u<=q.r)return q.y-drop*u/q.r
-  const end=Math.sign(x)*(q.r+q.apron)
-  const h=heightAt(...world(q.a+q.c*end,q.b+q.s*end))+.048
-  return q.y-drop+(h-q.y+drop)*(u-q.r)/q.apron
-}
-
-// The bend is already under way at the end of the upstream parapet.
-// Bring the gravel round with it. The river bed cuts under the outer
-// wheel track on the coarse terrain grid, particularly at the last yard.
-// t is the distance back from the landing along the bridge axis.
-const approachEnd=-river.r-river.apron
-const axis=t=>splay/2+1.073*t
-const half=t=>river.width/2+splay/2+Math.min(1,t/3.5)*1.66
-function bankHeight(t,z){
-  const x=approachEnd-t,{a,b,c,s}=river
-  return heightAt(...world(a+c*x-s*z,b+s*x+c*z))
-}
-function approachHeight(t,z){
-  const offset=z-axis(t),u=Math.min(1,t/3.5)
-  const at=i=>i?bankHeight(i,axis(i))+.025:grade(river,approachEnd)
-  const i=Math.floor(t),start=at(i),y=start+(at(i+1)-start)*(t-i)
-  const fall=camber(river,z)*(1-u)+camber(river,offset*.65)*u
-  const fade=Math.min(1,Math.max(0,Math.abs(offset)-half(t),(t-11)/3))
-  const ground=bankHeight(t,z)
-  return Math.max(y-fall,ground+.052*Math.min(1,t))*(1-fade)+(ground-.085)*fade
-}
-// Spread the end of the metalling back into the verges. The shoulders
-// on each side meet the ground at different heights.
-const runout=1.86
-function toe(q,x,z){
-  const end=Math.sign(x)*(q.r+q.apron),u=(x-end)*Math.sign(x)/runout
-  const bank=heightAt(...world(q.a+q.c*x-q.s*z,q.b+q.s*x+q.c*z))
-  return (grade(q,end)-camber(q,z))*(1-u)+(bank-.018)*u
-}
-export function bridgeDeck(a,b){
-  if(a< -10869||a> -10626||b<4696||b>5192)return null
-  for(const q of bridges){
-    const u=a-q.a,v=b-q.b,x=u*q.c+v*q.s,z=v*q.c-u*q.s
-    if(q===river&&x<approachEnd){
-      const t=approachEnd-x
-      if(t<14&&Math.abs(z-axis(t))<half(t)+1)
-        return Math.max(approachHeight(t,z),heightAt(...world(a,b)))
-    }
-    const t=Math.abs(x)-q.r-q.apron
-    if(t>0){
-      if(t<runout&&Math.abs(z)<q.width/2+.4)return Math.max(toe(q,x,z),heightAt(...world(a,b)))
-      continue
-    }
-    const extra=q===river&&z>0&&x< -q.r?splay*(-q.r-x)/q.apron:0
-    const offset=Math.abs(z)-q.width/2-extra
-    if(offset>.05&&(q!==river||!q.piers.some(p=>Math.abs(x-p)+offset<=1.12)))continue
-    return Math.max(grade(q,x)-camber(q,z),heightAt(...world(a,b)))
-  }
-  return null
-}
-
 // The three arrises of each refuge stand directly over the cutwater.
 // A flat triangle at deck level fills the recess, inside the splayed
 // parapet; take collision along its two returns, never across the mouth.

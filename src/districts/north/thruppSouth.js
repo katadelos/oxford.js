@@ -1,6 +1,6 @@
 import {run,face,door,shell,sash,opening,stack,slate,oak,pi,sides} from '../../architecture/range.js'
 import {parcel,path,gravel,pasture,lawn} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {thruppTrees} from './thruppMargins.js'
 
 // Lower Farm, Thrupp, c.1900. OS 25-inch plots 28–30 and 24, EA 1 m
 // DSM minus DTM, SP479 156: the long ranges rise 7–8 m, the flanking
@@ -78,8 +78,10 @@ function lowerFarm(g){
   parcel([[-3076,-9202],[-3054,-9222],[-3028,-9194],[-3046,-9175]],gravel)
   path([[-3061,-9154],[-3069,-9170],[-3059,-9188],[-3069,-9202]],3.8)
   path([[-3094,-9139],[-3087,-9153],[-3091,-9166],[-3106,-9182]],2.8)
-  for(const [a,b,h] of [[-3084,-9178,9],[-3081,-9191,12],[-3093,-9206,11],
-    [-3083,-9186,7],[-3098,-9163,10],[-3114,-9159,9],[-3127,-9173,13]])tree(g,a,b,h)
+  // The evergreens marked at the house stop at the yard. The fruit
+  // trees beyond belong to the grazing plot, set out in thruppMargins.
+  thruppTrees(g,[['ash',-3084,-9178,9],['pine',-3081,-9191,12],['ash',-3093,-9206,11],
+    ['pine',-3083,-9186,7],['maple',-3098,-9163,10],['ash',-3114,-9159,9],['elm',-3127,-9173,13]])
   // Open out of the stock yards towards the lane, with a hurdle
   // between the two folds. The OS records the divisions alone.
   hurdle([-3093.2,-9180.1],[-3080.1,-9164.7])
@@ -88,9 +90,6 @@ function lowerFarm(g){
   hurdle([-3053,-9175.3],[-3058,-9170])
   hurdle([-3065.2,-9166.6],[-3070.3,-9178.6])
   hurdle([-3050,-9181.4],[-3061,-9194])
-  // Orchard west of the house on OS parcel 30.
-  for(let i=0;i<5;i++)for(let j=0;j<3;j++)
-    tree(g,-3152+i*10+j*7+Math.sin(i),-9195-i*9+j*8+Math.cos(j),5+(i*7+j)%4)
 }
 
 function hurdle(start,end){

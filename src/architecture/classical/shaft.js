@@ -2,6 +2,7 @@
 // in metres [y, radius]. Shape-preserving cubic tangents keep the swell
 // at the measured maximum. A section ends at its 'to' fraction.
 import {Color} from 'three'
+import {profiles} from '../../core/inspection.js'
 import {mobile} from '../../core/device.js'
 import {samples,arcSteps} from '../geometry/surfaces.js'
 import {patch} from '../nearby.js'
@@ -93,6 +94,7 @@ export function shaft(f,{bottom,top,radius:r,ratio=.82,entasis=.028,flutes=0,
       return {t,y:bottom+t*h,d,v,cut,squareness:square+(end-square)*v}
     })
     const strips=[]
+    profiles?.radial(f,0,0,rows.map(({y,d})=>[y,d]))
     function strip(a,b,steps,hollow){
       const lo=Math.max(-arc,a),hi=Math.min(arc,b)
       if(hi-lo<1e-12)return

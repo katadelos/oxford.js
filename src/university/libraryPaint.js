@@ -46,7 +46,7 @@ function paint(map){
   return canvas
 }
 
-const bindings=lazyTexture('library',mesh=>{
+export const bindings=lazyTexture('library',mesh=>{
   const map=mesh.material.map=new T.Texture()
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   mesh.onBeforeRender=()=>{

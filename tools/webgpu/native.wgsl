@@ -287,7 +287,7 @@ fn shadeVertex(v:Vertex)->Surface{
   let scale=vec3f(dot(v.x.xyz,v.x.xyz),dot(v.y.xyz,v.y.xyz),dot(v.z.xyz,v.z.xyz));
   var n=normalize(basis*(normal/max(scale,vec3f(1e-12))));
   var kind=v.flags.x;
-  if(kind==42.||kind==16.){delta+=sway(v);}
+  if(kind==42.||kind==16.||kind==48.){delta+=sway(v);}
   if(kind==18.){
     // Share the wind field with tree crowns and the WebGL blade shader.
     let p=centre.xz+delta.xz;
@@ -562,7 +562,15 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let lod=max(0.,log2(512.*footprint));
   var tint=rgb;
   var wetRoad=vec2f(1.,0.);
-  if(kind>=32.&&kind<64.&&mapping[1].x<0.){
+  if(kind==48.){
+    // A turn around a branch is one repeat. The length coordinate follows
+    // the sweep through a fork, with no seam at a change of direction.
+    kind=16.;
+    if(d<55.){
+      let bark=textureSampleGrad(painted,repeatSampler,tex,sx,sy).rgb;
+      tint*=mix(bark,vec3f(1.),smoothstep(30.,55.,d));
+    }
+  }else if(kind>=32.&&kind<64.&&mapping[1].x<0.){
     // Continuous projection across fused forks. Repeat is in tiles per metre.
     kind-=32.;
     let scale=mapping[0].xy;
@@ -588,12 +596,15 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     if(all(abs(coords-.5)<vec2f(.499))){
       lanes=textureSampleLevel(roadMap,repeatSampler,coords,0.);
     }
+    lanes.r=countryLane(p.xz,lanes.rgb);
     let metal=textureSampleLevel(aggregate,repeatSampler,p.xz*.25,max(0.,lod-2.));
     let grit=metal.a-.5;
     crown=.003*grit;
     rough=.88+.18*grit;
     let plan=surveySurface(p.xz);
-    var turf=mix(vec3f(.19,.205,.078),plan.rgb,plan.a)*(1.+grit*.63+detail.r*.55);
+    var turf=plan.rgb;
+    if(plan.a<1.){turf=mix(farmSurface(p.xz,footprint,detail.xy),turf,plan.a);}
+    turf*=1.+grit*.63+detail.r*.55;
     if(plan.a>0.&&d<190.){
       let mottling=billow(p.xz*vec2f(1.1,2.6)).x-.5;
       let blades=billow(p.xz*vec2f(17.,24.)).x-.5;
@@ -634,9 +645,14 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       let grass=sward*verge*(.34+cut.g*1.27)*(1.+.31*clump+.48*blades*granular+.46*grit+.25*detail.r);
       let gravel=mix(vec3f(.417,.341,.232),vec3f(.346,.253,.149),cut.b)
         *(.48+cut.g)*(1.+.64*grit+.33*detail.g+.25*gritMask*granular+.11*clump);
-      tint=mix(tint,mix(grass,gravel,stoneMix),cut.a);
-      crown=mix(crown,.009*grit+.005*gritMask,cut.a*stoneMix);
-      snowLane=mix(snowLane,vec2f(.68*stoneMix,0.),cut.a);
+      // Low green on the rough verge marks humus, clear of wheel wear.
+      let litter=(1.-smoothstep(.12,.16,cut.g))*smoothstep(.88,.98,cut.b);
+      let humus=vec3f(.085,.043,.016)*(1.+.46*grit+.33*detail.g+.25*gritMask*granular+.11*clump);
+      let soil=mix(gravel,humus,litter);
+      let coverage=cut.a*(1.-smoothstep(.015,.06,lanes.r)*litter);
+      tint=mix(tint,mix(grass,soil,stoneMix),coverage);
+      crown=mix(crown,.009*grit+.005*gritMask,coverage*stoneMix);
+      snowLane=mix(snowLane,vec2f(.68*stoneMix*(1.-litter),0.),coverage);
     }
   }else if(kind==8.){
     let paving=textureSampleLevel(stone,repeatSampler,p.xz*.25,max(0.,lod-2.));

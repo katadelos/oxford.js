@@ -1,4 +1,6 @@
-import {parkPlanting} from './blenheimWoods.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {broadMarsh} from './hanboroughLandscape.js'
+import {middleLodgeHedges} from '../../survey/hanboroughLandscape.js'
 import {house,boundary,stoneSlate,range} from './wolvercotHouses.js'
 import {run,face,pi,trim,iron,arch,sash,door,pediment,slate} from '../../architecture/range.js'
 import {parcel,pasture,oval,gravel} from '../../landscape/cover.js'
@@ -62,9 +64,6 @@ function avenues({line,wood,stand,walk}){
     [[-10709,-6979],[-10684,-6991],[-10562,-6710],[-10511,-6550],[-10508,-6405],
       [-10538,-6215],[-10560,-5957],[-10594,-5955],[-10556,-6412],[-10606,-6641]],
     [[-10451,-6667],[-10200,-6763],[-10178,-6616],[-10310,-6579],[-10420,-6554]],
-    [[-10640,-6312],[-10323,-6321],[-10008,-6389],[-9970,-6313],[-10182,-6251],
-      [-10254,-6232],[-10267,-6153],[-10333,-6078],[-10372,-5952],[-10445,-6068],
-      [-10507,-6179],[-10671,-6193]],
     [[-10004,-6341],[-9860,-6333],[-9805,-6274],[-9836,-6165],[-9892,-6093],
       [-9971,-6131],[-9991,-6241],[-10068,-6251]],
     [[-10641,-6125],[-10603,-6224],[-10569,-6246],[-10598,-6047],[-10608,-6017]],
@@ -136,16 +135,11 @@ function closes({hedge,line}){
     [[-9986,-6824],[-10061,-6781],[-10121,-6732]],
     [[-10447,-6651],[-10381,-6373],[-10374,-6325]],
     [[-10155,-6580],[-10143,-6356]],
-    [[-10029,-6008],[-10169,-5955],[-10452,-5943]],
     [[-9897,-5802],[-9888,-5749],[-9900,-5686]],
     [[-10596,-5406],[-10366,-5337],[-10310,-5304]],
     [[-10365,-5254],[-10130,-5212],[-10089,-5413]],
     [[-10111,-5104],[-10098,-5206],[-9902,-5198]],
-    [[-10908,-4607],[-10895,-4721],[-10878,-4880]],
-    [[-11199,-4563],[-11245,-4480],[-11276,-4335]],
-    [[-11199,-4563],[-11052,-4503],[-10892,-4505],[-10771,-4483]],
-    [[-11236,-4446],[-11115,-4415],[-11056,-4409]],
-    [[-11026,-4571],[-10993,-4457],[-10966,-4331],[-10962,-4241]]
+    ...middleLodgeHedges
   ])hedge(edge,1.27,1.25)
   line([[-10364,-5255],[-10131,-5214]],31,7,13)
   line([[-10338,-7155],[-10240,-7174],[-10148,-7189]],27,9,15)
@@ -154,13 +148,15 @@ function closes({hedge,line}){
 }
 
 export function eynshamPark(g){
-  const planting=parkPlanting(g,[eynshamParkRoads,freelandRoads,longHanboroughRoads,
+  const planting=estatePlanting(g,[eynshamParkRoads,freelandRoads,longHanboroughRoads,
     northLeighRoads,leighFieldRoads,witneyRoads])
+  broadMarsh(g,planting)
   eastLodge()
   southLodge(planting)
   lakeWalks(planting)
   avenues(planting)
   closes(planting)
+  planting.finish()
 }
 
 // South Lodge, NHLE 1283897, and gates 1048981. Use the mapped L and

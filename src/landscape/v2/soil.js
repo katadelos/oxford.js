@@ -1,16 +1,57 @@
-import {habitat,inReach,habitatRegion} from './habitat.js'
+import {habitat,inReach,habitatRegion,canopyAt} from './habitat.js'
+import {nearWood,soilNoise} from './groundRegion.js'
+import {environment} from './environment.js'
 
-function cellNoise(x,y){
-  let h=Math.imul(x,73856093)^Math.imul(y,19349663)
-  h=Math.imul(h^(h>>>16),0x7feb352d)
-  return ((h^(h>>>15))>>>0)/2147483648-1
+// Riutta et al. (2012), Wytham Woods, pp. 127–129. Moist interior plots
+// lost litter faster than dry edges. Rates here are visual estimates.
+// Use soil moisture for breakdown and the passing shower only for wetting.
+export function floorState(site){
+  const {moisture,drainage,shadow,litter,wear,fresh}=site
+  const {wetness,snow}=environment
+  const damp=Math.min(1,moisture+wetness*(.12+.38*(1-drainage)))
+  const light=(1-.59*shadow)*(1-.22*wetness-.09*damp)
+  const decay=moisture*(.26+.23*drainage)*(1-fresh)
+  return {damp,light,fresh:fresh*(1-.37*damp),
+    litter:litter*(1-decay)*(1-.8*wear)*(1-snow)}
 }
-function noise(x,y){
-  const a=Math.floor(x),b=Math.floor(y)
-  let u=x-a,v=y-b
-  u*=u*(3-2*u);v*=v*(3-2*v)
-  return (cellNoise(a,b)*(1-u)+cellNoise(a+1,b)*u)*(1-v)+
-    (cellNoise(a,b+1)*(1-u)+cellNoise(a+1,b+1)*u)*v
+
+// The archived plan holds the long-term humus layer. A cold bare crown
+// still has dark soil below it. Keep the day's leaf bank in floorState.
+// Sample only near actual trees, on a survey-aligned lattice shared by
+// touching pages. Three tones preserve long runs in the packed fields.
+function stainCover(pixels,mask,side,west,north,pitch,region){
+  const step=4,width=side*pitch
+  if(!nearWood(west+width/2,north+width/2,width/2+step))return
+  const left=Math.floor(west/step)*step,top=Math.floor(north/step)*step
+  const n=Math.ceil(width/step)+2,bed=new Float32Array(n*n),site={}
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    canopyAt(left+step*i,top+step*j,site)
+    // The copse study's split between oblique shade and vertical cover.
+    // Fallen leaves soften that edge downwind of the outermost boughs.
+    const cover=.43*site.shade+.57*site.overhead
+    bed[i+j*n]=.8*cover+.2*site.mulch
+  }
+  const edge=m=>Math.max(0,Math.min(side,Math.ceil(m/pitch-.5)))
+  for(let j=1;j<n;j++)for(let i=1;i<n;i++){
+    const k=i+n*j,p=bed[k-n-1],q=bed[k-n],r=bed[k-1],s=bed[k]
+    if(Math.max(p,q,r,s)<.24)continue
+    const u=left-west+step*(i-1),v=top-north+step*(j-1)
+    const x0=edge(u),x1=edge(u+step),y0=edge(v),y1=edge(v+step)
+    for(let y=y0;y<y1;y++){
+      const t=((y+.5)*pitch-v)/step,l=p+(r-p)*t,h=q+(s-q)*t
+      for(let x=x0;x<x1;x++){
+        const offset=4*(x+side*y)
+        if(!mask[offset]||mask[offset]>54||!pixels[offset+3])continue
+        if(region&&inReach(west+(x+.5)*pitch,north+(y+.5)*pitch))continue
+        const f=l+(h-l)*((x+.5)*pitch-u)/step
+        if(f<.24)continue
+        const w=f<.4?.23:f<.58?.49:.78
+        pixels[offset]+=(83-pixels[offset])*w
+        pixels[offset+1]+=(57-pixels[offset+1])*w
+        pixels[offset+2]+=(33-pixels[offset+2])*w
+      }
+    }
+  }
 }
 
 // Stain the field plan before compression. Work in the same survey frame
@@ -19,6 +60,7 @@ function noise(x,y){
 export function meadowSoil(pixels,mask,side,west,north,pitch){
   const width=side*pitch
   const region=habitatRegion(west+width*.5,north+width*.5,width*.5)
+  stainCover(pixels,mask,side,west,north,pitch,region)
   if(!region)return
   const {step}=region
   const cells=new Map()
@@ -28,7 +70,7 @@ export function meadowSoil(pixels,mask,side,west,north,pitch){
     if(!cell){
       const s=habitat(step*(i+.5),step*(j+.5))
       const meadow=s&&s.use!=='outside'
-      cell=meadow?[s.moisture-.35,s.shade,s.litter,s.wear]:[0,0,0,0]
+      cell=meadow?[s.moisture-.35,s.shade,s.mulch,s.wear]:[0,0,0,0]
       cells.set(key,cell)
     }
     return cell
@@ -42,9 +84,10 @@ export function meadowSoil(pixels,mask,side,west,north,pitch){
     const p=sample(i,j),q=sample(i+1,j),r=sample(i,j+1),s=sample(i+1,j+1)
     const blend=n=>(p[n]+(q[n]-p[n])*(u-i))*(1-v+j)+(r[n]+(s[n]-r[n])*(u-i))*(v-j)
     const damp=blend(0),shade=blend(1),mulch=blend(2),wear=blend(3)
-    // Blown grass and the longer, irregular sweeps of a wet hollow.
-    const sweep=noise(.029*a+.041*b,.019*a-.021*b)
-    const tuft=noise(.31*a-.14*b+2*sweep,.11*a+.19*b)
+    // Taunt POX0091306, Crawley, 1900. Short mottled pasture down to
+    // the water. The broad sweeps of damp ground are inferred.
+    const sweep=soilNoise(.029*a+.041*b,.019*a-.021*b)
+    const tuft=soilNoise(.31*a-.14*b+2*sweep,.11*a+.19*b)
     const light=1-.13*damp-.24*shade+.066*sweep+.069*tuft
     pixels[k]=pixels[k]*light-12*damp+11*mulch+16*wear
     pixels[k+1]=pixels[k+1]*light-8*mulch+4*wear

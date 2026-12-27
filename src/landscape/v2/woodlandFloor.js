@@ -1,0 +1,165 @@
+import {Batch,limb,V,radial,tau} from './wood.js'
+import {current,phenology} from './season.js'
+
+// A shared clump in metres. Keep both faces of a folded blade on its
+// midrib. Shoots, even those left bare, spring from the supporting cane.
+const bark=[.18,.118,.065],stalk=[.087,.166,.033]
+const move=(p,a,r,h)=>p.clone().addScaledVector(radial(a),r).add(new V(0,h,0))
+function rod(tri,p,q,r,tone=bark){
+  const axis=q.clone().sub(p)
+  for(const dir of [new V(1,0,0),new V(0,0,1)]){
+    const n=dir.cross(axis).setLength(r)
+    const l=p.clone().sub(n),u=q.clone().addScaledVector(n,.74)
+    tri(l,p.clone().add(n),u,tone)
+    tri(l,u,q.clone().addScaledVector(n,-.74),tone)
+  }
+}
+function blade(tri,p,a,len,width,rise,tone,prickly=false){
+  const tip=move(p,a,len,rise),mid=move(p,a,.48*len,.66*rise+.008)
+  for(const side of [-1,1]){
+    const edge=move(mid,a+side*Math.PI/2,width,-.006)
+    if(!prickly)tri(p,edge,tip,tone)
+    else{
+      const tooth=move(edge,a,-.27*len,.012),end=move(edge,a,.22*len,.007)
+      tri(p,tooth,mid,tone)
+      tri(mid,tooth,edge,tone)
+      tri(mid,edge,end,tone)
+      tri(mid,end,tip,tone)
+    }
+  }
+}
+
+// A dog’s mercury colony runs along a rhizome. The lowest internodes are
+// long and bare, with the leaf pairs gathered above, each turned a quarter.
+function mercury(tri,rand){
+  const green=[.128,.241,.052],pale=[.18,.299,.082]
+  const laid=Math.min(1,Math.max(0,(current.day-257)/61))
+  for(let i=0;i<10;i++){
+    const x=(i-4.5)*.091,z=.12*Math.sin(8*x)+.23*(rand()-.5)
+    const root=new V(x,-.056,z),a=rand()*tau,h=.23+rand()*.16
+    const tip=move(root,a,.06+laid*.154,h*(1-.66*laid))
+    rod(tri,root,tip,.0033,stalk)
+    for(let j=0;j<4;j++){
+      const p=tip.clone().lerp(root,j*.11)
+      for(const side of [0,Math.PI]){
+        const len=.075+.022*Math.sin(j)
+        blade(tri,p,a+j*Math.PI/2+side,len,.025+.004*j,.04-.012*j-.04*laid,j?green:pale)
+      }
+    }
+    if(current.day>63&&current.day<143)rod(tri,tip,move(tip,a+.9,.039,.052),.003,pale)
+  }
+}
+
+function fern(tri,rand){
+  // Last year's outer fronds lie flat round the live croziers. Keep the
+  // broken tips in place after the summer blades have gone over.
+  const leaf=current.growth,dead=[.237,.156,.047]
+  for(let i=0;i<10;i++){
+    const a=i*2.4,h=.34+.24*rand(),r=.29+.26*rand()
+    const spent=i<2||leaf<.35+rand()*.42,colour=spent?dead:[.155,.305,.044]
+    const at=(t,s=0)=>{
+      const d=.028+r*(spent?t:t*t)
+      const y=t===0?-.05:spent?.092*Math.sin(t*2.86):h*Math.sin(2.4*t)
+      return move(move(new V(),a,d,y),a+Math.PI/2,s,-.15*Math.abs(s))
+    }
+    const n=spent?5:9
+    for(let j=0;j<n;j++){
+      const t=j/n,mid=at(t+.36/n),p=at(t),q=at(t+1/n)
+      tri(p,at(t,.007),q,colour)
+      tri(at(t,.007),q,at(t+1/n,.005),colour)
+      if(j<1)continue
+      for(const side of [-1,1]){
+        const w=side*(spent?.053:.104)*Math.sin(t*3.04)
+        tri(p,at(t+.077,w),mid,colour)
+        tri(at(t+.47/n),at(t+.115,w*.94),at(t+.83/n),colour)
+      }
+    }
+  }
+}
+
+function bramble(tri,rand){
+  // A long arch touches down and roots again. Retain spent canes through
+  // winter and let a fraction of the tougher leaflets persist.
+  for(let k=0;k<3;k++){
+    const a=2.12*k,h=.27+rand()*.34,r=.52+rand()*.24
+    const wood=k===0?bark:[.126,.094,.037]
+    const at=t=>move(new V(),a,t*r,h*4*t*(1-t)-.032)
+    for(let i=0;i<8;i++){
+      const p=at(i/8),q=at((i+1)/8)
+      rod(tri,p,q,.007,wood)
+      const b=a+(i%2?1.28:-1.28)
+      tri(p,p.clone().lerp(q,.11),move(p,b,.021,-.007),wood)
+      if(k===0||i===0)continue
+      const tip=move(p,b,.07,.042)
+      const show=rand()<.26+.74*current.growth,rise=.012-rand()*.04
+      if(!show)continue
+      rod(tri,p,tip,.0035,stalk)
+      for(const side of [-1,0,1])
+        blade(tri,tip,b+side*1.04,.127-.017*Math.abs(side),.047,rise,[.072,.136,.026])
+    }
+  }
+}
+
+function shrub(tri,rand,holly){
+  const {leaf,bronze}=phenology(holly?'holly':'hazel')
+  const light=holly?[.047,.107,.03]:[.196+.185*bronze,.299-.138*bronze,.045]
+  const dark=holly?[.021,.063,.016]:[.099+.122*bronze,.176-.077*bronze,.021]
+  // Hazel stools fork from one cut head. On holly, tier the sprays on a
+  // single leader instead, carrying glossy, prickly lower leaves all year.
+  const foot=new V(0,-.066,0),head=new V(.019,1.02,.016)
+  if(holly)rod(tri,foot,head,.024)
+  const count=holly?15:9
+  for(let i=0;i<count;i++){
+    const u=i/count,a=i*2.4+.52*rand(),h=.63+.37*rand()
+    const root=holly?foot.clone().lerp(head,.095+.78*u):move(foot,a,.032,0)
+    const knee=move(root,a,holly?.062*(1-u):.061+.13*rand(),holly?.071:h*.43)
+    const tip=move(knee,a-.46+rand(),holly?.21*(1-.68*u):.09+.17*rand(),holly?.096:h*.55)
+    rod(tri,root,knee,holly?.011:.014)
+    rod(tri,knee,tip,.008)
+    for(let j=0;j<5;j++){
+      const p=knee.clone().lerp(tip,j*.24),b=a+(j%2?1.32:-1.32)+rand()-.5
+      const q=move(p,b,.081+.093*rand(),holly?.012+.086*rand():.074+.12*rand())
+      rod(tri,p,q,.005)
+      for(let k=0;k<8;k++){
+        const leafAt=p.clone().lerp(q,k/7),rise=-.068+rand()*.138
+        const turn=b+(k%2?.8:-.91)+rand()*.6
+        if(rand()>leaf)continue
+        blade(tri,leafAt,turn,holly?.098:.089,holly?.034:.039,
+          rise,k>2?light:dark,holly&&j===0&&k<3)
+      }
+    }
+  }
+}
+
+function bough(tri){
+  const batch=new Batch()
+  const path=[[-.89,.044,-.04],[-.48,.055,.01],[-.19,.039,-.01],[.25,.083,.06],
+    [.59,.045,.02],[.92,.013,-.11]].map(p=>new V(...p))
+  const run=(start,points,radii,sides)=>limb(batch,[start,...points.map(p=>new V(...p))],radii,sides,0x83684f)
+  limb(batch,path,[.071,.058,.055,.044,.03,.008],7,0x826b53)
+  run(path[2],[[.03,.16,-.18],[.19,.195,-.25]],[.031,.021,.013],5)
+  run(path[3],[[.43,.09,.27],[.68,.035,.39],[.87,.026,.54]],[.029,.023,.013,.003],5)
+  run(new V(.43,.09,.27),[[.52,.11,.46],[.64,.113,.59]],[.011,.007,.001],4)
+  run(path[4],[[.77,.12,.04],[.86,.17,.12]],[.016,.009,.003],4)
+  const point=i=>batch.p.slice(3*i,3*i+3)
+  for(let i=0;i<batch.index.length;i+=3){
+    const j=batch.index[i]
+    const [x,y]=point(j),moss=y>.083&&x<.18
+    tri(point(j),point(batch.index[i+1]),point(batch.index[i+2]),moss?[.108,.109,.041]:batch.c.slice(j*3,j*3+3))
+  }
+  // Split end grain, recessed between the long splinters at the break.
+  const heart=new V(-.872,.045,-.04)
+  for(let i=0;i<7;i++){
+    const l=point(i),r=point((i+1)%7)
+    tri(l,r,heart,[.41,.255,.121])
+    if(i%2)tri(l,r,[-.94-.013*i,l[1],l[2]],[.263,.153,.068])
+  }
+}
+
+export function woodlandForm(kind,tri,rand){
+  if(kind==='mercury')mercury(tri,rand)
+  if(kind==='fern')fern(tri,rand)
+  if(kind==='bramble')bramble(tri,rand)
+  if(kind==='holly'||kind==='hazel')shrub(tri,rand,kind==='holly')
+  if(kind==='bough')bough(tri)
+}

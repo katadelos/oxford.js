@@ -1,4 +1,5 @@
 import {archPath} from '../architecture/profiles.js'
+import {constructionForm} from '../architecture/forms.js'
 import {arc,line,through,combine,regions,sample} from '../architecture/geometry/sketch.js'
 import {Color} from 'three'
 import {glassFaces} from '../architecture/masonry/deepOpening.js'
@@ -21,6 +22,10 @@ export function rim(trace,mouth,scale=1,z=.014){
 // Work from the extrados of each lancet and wheel. The little panes
 // left between them inherit the same arcs, even at an uneven spring.
 export function spandrels(x,spring,width,rise,heads,eyes,margin=.12){
+  return constructionForm('keble-spandrel',[x,spring,width,rise,heads,eyes,margin],
+    ()=>cutSpandrels(x,spring,width,rise,heads,eyes,margin))
+}
+function cutSpandrels(x,spring,width,rise,heads,eyes,margin){
   const bottom=Math.min(spring,...heads.map(h=>h[1]))-.09
   const path=points=>[points.map((p,i)=>line(p,points[(i+1)%points.length]))]
   const r=width/2-margin
@@ -131,8 +136,8 @@ export function bayHead(frontWidth,count){
   }}
 }
 
-export function cutwork(order,f,spec){
-  const {x=0,sill,width,height,rise,id,design,bars=0,lights=design?.lights?.length??1}=spec
+function cutworkLayout(spec){
+  const {width,height,rise,design,lights}=spec
   const layout=design?traceryLayout(spec):greatHead(width,height,rise,lights)
   if(design?.tiers){
     const {radius,y}=design.tiers.at(-1).roundel
@@ -146,13 +151,20 @@ export function cutwork(order,f,spec){
     for(const mouth of spandrels(0,height-rise,width,rise,heads,[[0,y,radius+.074]],spec.jamb))
       layout.holes.push({mouth,maxBevel:0})
   }
+  return layout
+}
+
+export function cutwork(order,f,spec){
+  const {x=0,sill,width,height,rise,id,design,bars=0,lights=design?.lights?.length??1}=spec
   f.opening({id,x,y:sill+height/2,width,height,lights,rise,bars,kind:'tracery',pattern:design},(_,wall)=>{
     const pattern={width,height,rise,design,lights,jamb:spec.jamb,mullion:spec.mullion,rail:spec.rail,pitch:spec.pitch}
     order.repeat(f,x,sill,0,['cutwork',pattern],g=>{
-      piercedTracery(g,layout,{stone,trim:buff,wall,pitch:spec.pitch??.238,bevel:.024})
+      // Cut every opening on its host, but solve each local plate only once.
+      const layout=cutworkLayout(pattern)
+      piercedTracery(g,layout,{stone,trim:buff,wall,pitch:pattern.pitch??.238,bevel:.024})
       const trace=stoneTrace(mouldings(g,420))
       for(const hole of layout.holes)if(hole.maxBevel)rim(trace,hole.mouth,design?.tiers ? .64 : .82,.016)
-    })
+    },undefined,{stone,trim:buff,wall})
   })
 }
 

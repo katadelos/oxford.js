@@ -5,16 +5,6 @@ import {range,house,barn,boundary,rubble,lime,tile,stoneSlate,thatch,brick} from
 import {sluice} from '../../survey/worton.js'
 import {bladonHeath} from './bladonHeath.js'
 
-export const wortonViews=[
-  ['Worton',-4791,-4843,55,5],
-  ['Old Rectory, Worton',-4812,-4840,305,6],
-  ['Rectory Farm, Worton',-4605,-4918,48,7],
-  ['Yarnton Road Bridge',-4215,-5138.8,113,-9],
-  ['Burleigh Farm',-6000,-6458,255,5],
-  ['Bladon Heath',-4885,-7241,282,0],
-  ['Cassington Bridge',-6218,-3673,168,-7]
-]
-
 // OS 25-inch SP4611 plots 122–126, c.1910. Cassington Parish Council,
 // Local History (Worton), after VCH Oxon XII, Cassington. Old rectory
 // enlarged about 1840, eastern farm dated 1808. EA 1 m DTM and DSM

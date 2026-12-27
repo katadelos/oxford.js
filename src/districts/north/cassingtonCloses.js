@@ -1,14 +1,15 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {parcel,path,clay,pasture,lawn} from '../../landscape/cover.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {branchCloses} from './evenlodeLandscape.js'
+import {wortonRoads} from '../../survey/worton.js'
+import {parcel,path,clay,pasture} from '../../landscape/cover.js'
 import {run,oak,iron,sides} from '../../architecture/range.js'
 import {barn,boundary,stoneSlate,tile} from './wolvercotHouses.js'
-import {hedge} from './duckWest.js'
 import {cart} from './yarntonSands.js'
 
 // OS 25-inch Oxfordshire SP 46 11, c.1910. The two buildings by
 // Manor Farm in plot 115 face each other across a small yard. No
 // dwelling or well marked. Uses, roof finishes and gates inferred.
-function manorFold(g){
+function manorFold(p){
   parcel([[-4789,-4767],[-4782,-4780],[-4764,-4784],
     [-4761,-4769],[-4766,-4754],[-4786,-4761]],clay)
   barn(-4765.2,-4755.2,-4782.5,-4761.2,6.13,3.52,stoneSlate)
@@ -20,9 +21,9 @@ function manorFold(g){
   path([[-4780,-4770],[-4774,-4768],[-4773,-4759]],2.4,clay)
   cart(-4769,-4770,-4766,-4768)
   // Rubble and thorn around the small projection behind the fold.
-  hedge([[-4775,-4738],[-4782,-4735],[-4782,-4726],[-4771,-4722]],1.11)
-  broadleaf(g,-4794,-4796,10,true)
-  broadleaf(g,-4779,-4729,7,true)
+  p.hedge([[-4775,-4738],[-4782,-4735],[-4782,-4726],[-4771,-4722]],1.11)
+  p.stand(-4794,-4796,10,false,4,true,'elm')
+  p.stand(-4779,-4729,7,false,4,true,'ash')
 }
 
 // The long isolated shelter in 109 backs onto the Witney railway.
@@ -40,13 +41,10 @@ function commonBarn(){
 // Cassington plots 29 and 76, SP 45 10. The orchard is split by
 // plot 75 at the railway. Follow the individual OS tree marks,
 // keeping the long sides of the two adjoining fields clear.
-function orchard(g){
+function orchard(p){
   barn(-5645,-3664,-5638.4,-3671.9,3.34,2.44)
-  hedge([[-5655,-3671],[-5645,-3664]],1.07)
-  hedge([[-5638,-3672],[-5632,-3677],[-5615,-3663]],1.18)
-  const belt=[[-5461,-3570],[-5406,-3622],[-5384,-3647],[-5354,-3677],
-    [-5326,-3659],[-5258,-3740],[-5224,-3663],[-5433,-3548],[-5448,-3544]]
-  parcel(belt,lawn)
+  p.hedge([[-5655,-3671],[-5645,-3664]],1.07)
+  p.hedge([[-5638,-3672],[-5632,-3677],[-5615,-3663]],1.18)
   for(const [a,b,h] of [
     [-5448,-3561,5],[-5427,-3559,6],[-5405,-3563,5],[-5425,-3581,5],
     [-5406,-3581,6],[-5385,-3583,5],[-5365,-3582,7],[-5347,-3586,5],
@@ -59,7 +57,7 @@ function orchard(g){
     [-5367,-3662,5],[-5349,-3662,5],[-5288,-3668,6],[-5274,-3674,6],
     [-5259,-3676,5],[-5245,-3679,6],[-5231,-3667,6],[-5274,-3690,5],
     [-5260,-3690,5],[-5246,-3696,6],[-5260,-3706,6],[-5274,-3701,5]
-  ])broadleaf(g,a,b,h,true)
+  ])p.stand(a,b,h,false,4,true,'orchard')
 }
 
 // A pair of F.B. marks either side of the branch, with others at
@@ -78,9 +76,12 @@ function plank(a,b,A,B,hand){
 }
 
 export function cassingtonCloses(g){
-  manorFold(g)
+  const p=estatePlanting(g,[wortonRoads])
+  branchCloses(g)
+  manorFold(p)
   commonBarn()
-  orchard(g)
+  orchard(p)
+  p.finish()
   plank(-5026.3,-4263.6,-5021.7,-4262.4,1)
   plank(-4763.5,-4196.9,-4760.9,-4193.55,-1)
   plank(-4753,-4183.4,-4750.3,-4180,1)

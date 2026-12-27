@@ -5,6 +5,8 @@ import {profiledStreet} from './streetProfile.js'
 // near the quarry and the station are inferred where the lines merge.
 const lane=(...rows)=>profiledStreet(rows.map(([x,z,w])=>[x,z,w,0,0]),false)
 const track=(w,...points)=>[points,w,false]
+// The Home Farm cartway narrows between plot 15 and the Common.
+export const commonWay=track(3,[7154,348],[7142,360],[7123,429],[7093,507],[7050,630],[7008,745])
 export const wheatleyApproachRoads=[
   // Turnpike past Shotover's two lodges and the Eyehill quarries.
   lane([7184,-669,8.2],[7240,-651,8],[7248,-647,8],[7254,-646,8],[7282,-635,8],
@@ -32,8 +34,7 @@ export const wheatleyApproachRoads=[
     [8033,728,5.4],[8068,736,5.4],[8117,744,5.4],[8146,744,5.4],[8178,734,5.8],
     [8229,696,5.7],[8271,665,5.6],[8311,632,5.5],[8329,606,5.9]),
   track(3.1,[7426,159],[7431,184],[7441,211],[7446,235],[7469,273],[7471,281],[7452,294]),
-  track(3,[7446,235],[7411,253],[7361,277],[7293,301],[7213,329],[7154,348],
-    [7142,360],[7123,429],[7093,507],[7050,630],[7008,745]),
+  track(commonWay[1],[7446,235],[7411,253],[7361,277],[7293,301],[7213,329],...commonWay[0]),
   track(3,[7550,806],[7558,830],[7542,846],[7521,854]),
   track(3,[7780,760],[7770,771],[7767,799],[7765,850]),
   lane([7780,760,5.4],[7772,781,4.8],[7771,821,4.5],[7770,863,4.4],

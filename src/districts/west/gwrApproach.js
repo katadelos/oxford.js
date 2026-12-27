@@ -1,10 +1,10 @@
+import {booking,tread,landing,rise,front} from './gwrApproachLevels.js'
 import {placed,retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
 import {mitres,layFlag} from '../../survey/streetProfile.js'
 import {stationDrive} from '../../survey/canalSurvey.js'
 import {tree} from '../../landscape/trees.js'
 import {angle,world} from '../../survey/southRoads.js'
-import {railLevel} from '../../rail/line.js'
 import {lamp} from '../central/pavement.js'
 
 // Oxford c.1907. OS Jericho and Osney insets: dotted walks stop at the
@@ -101,17 +101,6 @@ function walk(s,i,k){
   layFlag(...world((x+X)/2,(z+Z)/2),yaw-angle,l,1.68,k,stationDrive)
 }
 
-// Planked strip under the brackets in Taunt CC73/636 (POX0089686).
-// The four risers and width of boards are deductions from the levels.
-const booking=143.5,walkTop=.13,tread=.354,landing=.82,rise=(.77-walkTop)/4
-const front=k=>k>0?22.4:19.1
-export function bookingHeight(u,v){
-  const x=Math.abs(u)-front(Math.sign(u)),d=Math.abs(v-booking)
-  if(Math.abs(u)<14.55||v<109||v>174||x>2.71)return
-  if(d<2.25&&x<landing+3*tread)
-    return railLevel+.77-rise*Math.max(0,1+Math.floor((x-landing)/tread))
-  if(x>=0)return railLevel+walkTop
-}
 function boardwalk(p,k){
   const f=placed(p,k*front(k),booking,k*pi/2,0)
   const l=65,mid=k*2

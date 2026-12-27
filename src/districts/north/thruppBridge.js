@@ -1,3 +1,4 @@
+import {a,b,turn,top,ends,level,angle,banks,approach,archLevel} from './thruppLevels.js'
 import {site} from '../../core/site.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
@@ -8,25 +9,8 @@ import {world} from '../../survey/southRoads.js'
 // (2008), show both sides before automation. Balance beams, chains,
 // rails and abutments follow those views. Period finish, span, grade
 // and pivot detail inferred. Local +x points away from the towpath.
-const a=-2726,b=-9444,turn=.72,c=Math.cos(turn),s=Math.sin(turn)
-const top=1.23,ends=[top,top]
 const tar='#292822',paint='#deddd0',iron='#333331',plank='#887761'
 const brick='#634b40',stone='#978770'
-function level(x){
-  return top+(ends[Number(x>0)]-top)*Math.max(0,Math.abs(x)-3.2)/6
-}
-
-export function thruppDeck(A,B){
-  if(Math.abs(A+2979)<24&&Math.abs(B+8917)<13){
-    const x=(A+2979)*east-(B+8917)*north,z=(B+8917)*east+(A+2979)*north
-    if(Math.abs(x)<=approach&&Math.abs(z)<=1.42)return Math.max(archLevel(x),heightAt(...world(A,B)))
-  }
-  if(Math.abs(A-a)>10||Math.abs(B-b)>10)return null
-  const x=(A-a)*c+(B-b)*s,z=(B-b)*c-(A-a)*s
-  if(Math.abs(x)>9.2||Math.abs(z)>1.65)return null
-  return Math.max(level(x),heightAt(...world(A,B)))
-}
-
 export function thruppBridge(){
   sparrowgapBridge()
   const f=site(0,0,a,b,turn),y=top-f.height
@@ -74,14 +58,6 @@ export function thruppBridge(){
 // Sparrowgap Bridge 223 at the Britannia, Oxfordshire HER MOX3792.
 // Coursed limestone and keyed segmental arch. Rise, springing, stone
 // sizes and ramps estimated from the OS 25-inch crossing and banks.
-const angle=.45,east=Math.cos(angle),north=Math.sin(angle)
-const banks=[0,0],approach=23
-export {banks as sparrowgapBanks,ends as thruppEnds}
-function archLevel(x){
-  // Ease the crest and the foot of the ramp into the towpath grade.
-  const t=Math.abs(x)/approach
-  return 3.52+(banks[Number(x>0)]-3.52)*t*t*(3-2*t)
-}
 function sparrowgapBridge(){
   const f=site(0,0,-2979,-8917,-angle)
   const limestone='#ada183',ashlar='#c5b794'

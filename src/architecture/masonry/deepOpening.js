@@ -12,7 +12,7 @@ const plaster=new Color('#e7ddcb'),oak='#654127',glass=new Color('#7d9896')
 
 // A double-sided sheet may follow several chords of a bow. Keep the
 // glass in its own daylight pass even where its edge matches the stone.
-const leaded=leadedGlass()
+export const cutGlass=leadedGlass()
 export function glassFaces(f,range){
   const {vertices,colours,indices,pose}=nearby(f,'cut-glass/'+range,b=>{
     const g=new BufferGeometry()
@@ -20,7 +20,7 @@ export function glassFaces(f,range){
     g.setAttribute('color',new Float32BufferAttribute(b.colours,3))
     g.setIndex(b.indices)
     g.computeVertexNormals()
-    const mesh=new Mesh(g,leaded)
+    const mesh=new Mesh(g,cutGlass)
     mesh.userData.maxRange=range
     return mesh
   })

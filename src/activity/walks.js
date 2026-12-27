@@ -1,22 +1,17 @@
 import {streets as surveyedStreets} from '../survey/plan.js'
-import {squareStreets} from '../districts/west/ebbes.js'
-import {estateStreets} from '../districts/west/botley.js'
+import {squareStreets} from '../survey/westStreetSurvey.js'
 import {quads} from './quads.js'
 import {passages,cattleWalks} from './passages.js'
 import {marstonLink,marstonWalks} from '../survey/marstonSurvey.js'
-import {eastStreet,bridgeStreet,westStreet,botley} from '../districts/west/osney.js'
-import {grandpontRoads} from '../districts/west/grandpont.js'
-import {abingdonRoads} from '../districts/west/abingdon.js'
-import {hinkseyRoads} from '../districts/west/hinksey.js'
+import {eastStreet,bridgeStreet,westStreet,botley,estateStreets} from '../districts/west/osneyStreets.js'
+import {grandpontRoads,abingdonRoads,hinkseyRoads} from '../survey/southStreetSurvey.js'
 import {crossStreets} from '../survey/stCrossSurvey.js'
 import {plainStreets} from '../survey/plainSurvey.js'
 import {eastStreets} from '../survey/eastSurvey.js'
 import {bridge,bridgeLength} from '../survey/botanicSurvey.js'
 import {catteWalk,radcliffeRoads} from '../survey/radcliffeSurvey.js'
 import {banburyNorth} from '../survey/manorRoads.js'
-import {banburyExtension,lonsdale,portland} from '../survey/summertown.js'
-import {woodstockNorth} from '../districts/north/summertownWest.js'
-import {centreRoads} from '../districts/north/summertownCentre.js'
+import {banburyExtension,lonsdale,portland,woodstockNorth,centreRoads} from '../survey/summertown.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 import {northRoads,broadCarriageway,castleRoads} from '../survey/castleSurvey.js'
@@ -26,7 +21,7 @@ import {aldatesStreet,broad,newWalk} from '../survey/southRoads.js'
 import {path,lane} from './routes.js'
 import {footmesh} from './footmesh.js'
 import {spatialIndex} from '../core/spatial.js'
-import {exposedFittings,walkingSpace} from '../survey/streetFittings.js'
+import {exposedFittings,walkingSpace} from './walkingSpace.js'
 
 // The old walking survey records which side of a bridge is open, which
 // passage goes through, and the districts served by a street. These are
@@ -121,14 +116,19 @@ function survey(footways,add,across){
   }
 }
 
+export function walkingSurvey(footways){
+  const lines=[],crossings=[]
+  survey(footways,(...args)=>lines.push(args),pair=>crossings.push(pair))
+  return {lines,crossings}
+}
+
 // The mobile and desktop viewers read the same sections and openings.
 // A vertex stores a clear station, measured width, use, group access and
 // a demand per metre. A link records both ends and exposed road length.
 export const uses=['walk','street','shopping','college','station','platform']
-export function compileWalks(plots,{streetClear,elevation,blocks}){
-  const {footways,pavement,index}=plots
-  const lines=[],crossings=[]
-  survey(footways,(...args)=>lines.push(args),pair=>crossings.push(pair))
+export function compileWalks(plots,{streetClear,elevation,blocks},plan=walkingSurvey(plots.footways)){
+  const {pavement,index}=plots
+  const {lines,crossings}=plan
   const fittings=exposedFittings(blocks.fittings,streetClear,lines.map(run=>run[0]))
   const space=walkingSpace(fittings)
   const clear=(x,z)=>space(x,z)&&streetClear(x,z)

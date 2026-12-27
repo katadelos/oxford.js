@@ -1,4 +1,4 @@
-import {chapelSteps} from './witneyHill.js'
+import {chapelSteps} from './witneyHillLevels.js'
 import {Color} from 'three'
 import {building} from '../../architecture/building.js'
 import {stoneTrace,insetContour} from '../../architecture/stoneTrace.js'

@@ -3,7 +3,7 @@ import {face,sides,pi,oak,iron,brick} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {sash,slateRoof} from '../../architecture/streetHouse.js'
 import {projection} from '../../architecture/stoneRange.js'
-import {column} from '../../architecture/classical/orders.js'
+import {column,repeatColumn} from '../../architecture/classical/orders.js'
 import {entablature} from '../../architecture/classical/portico.js'
 import {ionicPilaster} from '../../architecture/classical/pilaster.js'
 import {placed} from '../../core/placement.js'
@@ -54,8 +54,8 @@ function walford(premises){
   f.shop({name:'WALFORD  &  SPOKES',tint:oak,trade:'silver',style:'stone',return:'square',
     entry:-pitch/(f.w-1.554),lights:2,spacing:.683})
   const columns=Array.from({length:7},(_,i)=>({x:(i-3)*pitch}))
-  repeatRelief(f,columns,g=>column(g,{y:.037,z:.893,height:2.879,radius:.263,order:'doric',
-    flutes:16,fillet:.074,ratio:.872,colour:'#bba481',trim:'#ccb493'}))
+  repeatColumn(f,columns,{horizon:false,y:.037,z:.893,height:2.879,radius:.263,order:'doric',
+    flutes:16,fillet:.074,ratio:.872,colour:'#bba481',trim:'#ccb493'})
   for(const {x} of columns){
     f.box(x,.045,.886,.717,.225,.728,'#92836b')
     f.obstacle(x,.873,.55,.581)
@@ -131,8 +131,8 @@ function grocers(premises){
   }
   entablature(f,{width:f.w,y:9.565,height:.225,depth:.159,colour:pale})
   const posts=[-3.421,-.849,.849,3.421].map(x=>({x}))
-  repeatRelief(f,posts,g=>column(g,{y:.091,height:2.849,z:.685,radius:.236,order:'corinthian',
-    colour:green,trim:brass,flutes:14,ratio:.943}))
+  repeatColumn(f,posts,{horizon:false,y:.091,height:2.849,z:.685,radius:.236,order:'corinthian',
+    colour:green,trim:brass,flutes:14,ratio:.943})
   entablature(f,{width:f.w,y:3.47,height:.243,depth:.872,dentils:.105,colour:green})
   const {model,front:c}=premises({
     ...grocer,id:'high-street/83',from:[839.67,258.7],to:[833.61,257.6],depth:14.196,eaves:12.868,

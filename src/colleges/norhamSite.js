@@ -1,12 +1,7 @@
+import {norhamPoint as point,norhamYaw as yaw} from '../survey/centralStreetSurvey.js'
 import {framedSash} from '../core/sash.js'
 import {placed} from '../core/placement.js'
 
-// OS 25-inch, checked against the 1898 inset in Wright & Wright's
-// 17 Norham Gardens heritage statement p.12. The composite sheet includes
-// later infill east of Wordsworth. Retain the open walk between the halls.
-// Local x runs ENE along the last straight of Norham Gardens.
-export const yaw=.639
-export const point=(x,z)=>[578.82+.8027*x+.5964*z,-1085.29-.5964*x+.8027*z]
 export function plot(s,x,z,a=0){
   const [u,v]=point(x,z)
   return placed(s.level(u,v),u,v,yaw+a,0)

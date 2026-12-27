@@ -1,3 +1,4 @@
+import {thames,osneyPool,bayHead,bayTail} from './thamesLevels.js'
 import {channelAt,reachesV2} from '../landscape/v2/channel.js'
 import {rowelBrook} from '../survey/worton.js'
 import {northCanalWaters} from '../survey/northCanal.js'
@@ -39,12 +40,7 @@ export const worcesterLake=[
 // Levels relative to the viewer's 64 m datum. Interpolate the falls between
 // the existing ferry, lock, Castle Mill and southern river levels.
 const clamp=t=>Math.max(0,Math.min(1,t))
-// EA 1 m returns at Osney, 56.14 m south of the bridge. Hold the
-// pool through East Street. The intervening river gradients are inferred.
-export const osneyPool=56.14-64
 export {canalLevel}
-const thames=z=>-7.112+(osneyPool+7.112)*clamp((z+80)/281)
-  +(-9.14-osneyPool)*clamp((z-436)/419)
 const cherwell=z=>-8.06-1.08*clamp((z+900)/825)
 // New Hinksey reservoir. OS Oxford 25-inch depicts the embankment but
 // omits the basin. EA DTM 54.75 m pool, checked against Earth from
@@ -168,10 +164,6 @@ osneyArm([[-632.82,648.78,5.28],[-631.8,650.2,5.28],[-628.9,654.3,6],[-622,661,1
   [-66,971,32],[-35,989,32],[-14,995,32],[3,989,32],[24,970,32],
   [61,922,32],[91,895,32],[148,866,31],[174,840,30],[190,835,28]],tail)
 osney(13,178,45,269,125,288,151,293,206,308,241,353,302,405,358,422,373,431,416)
-// Tumbling Bay, OS Osney plots 19 and 27. Hold the upper pool level
-// with the Thames at the ferry. EA 1 m DTM gives a 0.65 m difference
-// across the lasher. The absolute level follows the simulated Thames.
-export const bayHead=thames(-58),bayTail=bayHead-.65
 add([[-687,-58,20],[-704,-49,18],[-715,-47.4,16.4],[-732,-51.6,16],
   [-752,-54.7,18],[-767,-58.84,16.2],[-775,-56.8,20]],18,()=>bayHead)
 add([[-775,-56.8,20],[-793,-52.2,19],[-816,-48.2,15.5],[-855,-40.4,14.6],

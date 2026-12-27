@@ -2,11 +2,31 @@
 // coloured face. Index half-edges by surveyed endpoints (either direction).
 // A wet margin or a lane may separate faces, leaving an edge with one owner.
 const key=([a,b],[x,z])=>a<x||a===x&&b<z?[a,b,x,z].join():[x,z,a,b].join()
+
+// Full width and height above the root line, in metres. In the Crawley
+// survey SP3411, 119 separates the road from wet pasture. Neither it nor
+// the open grazing by the Horseshoe (Taunt, POX0091306, 1900) needs thorn.
+const sizes={
+  laid:[.88,1.21],trimmed:[1.13,1.34],overgrown:[1.72,1.82],formal:[.34,.78],
+  wall:[.66,1.24],mortared:[.48,1.56],fence:[.18,1.18],bank:[2.42,.44],ditch:[3.36,.24]
+}
+const treatment=({kind,management})=>kind&&kind!=='hedge'?kind:management??'trimmed'
+export function boundaryRun(line){
+  const management=treatment(line)
+  if(management==='open')return
+  const size=sizes[management]
+  if(!size)throw Error('Unknown boundary '+management)
+  const width=line.width??size[0],height=line.height??size[1]
+  if(!(width>0&&height>0))throw Error('Invalid boundary size '+line.id)
+  return {...line,management,width,height,brush:line.brush<0?-1:1}
+}
+
 export function division(parcels,boundaries){
   const edges=new Map(),fields=new Map()
-  for(const {id,use,points} of parcels){
+  for(const parcel of parcels){
+    const {id,points}=parcel
     if(fields.has(id))throw Error('Repeated field '+id)
-    const field={id,use,points,edges:[],neighbours:new Set()}
+    const field={...parcel,edges:[],neighbours:new Set()}
     fields.set(id,field)
     for(let j=0;j<points.length;j++){
       const a=points[j],b=points[(j+1)%points.length],k=key(a,b)
@@ -23,7 +43,8 @@ export function division(parcels,boundaries){
   }
   const runs=[],gates=[]
   for(const boundary of boundaries){
-    const {points,gaps,id}=boundary
+    const {points,gaps=[],id}=boundary
+    const kind=treatment(boundary)
     let length=0
     const distances=[0],uses=new Set()
     for(let j=1;j<points.length;j++){
@@ -44,17 +65,25 @@ export function division(parcels,boundaries){
     }
     // Cut once by station so hedge, bank, collision and gate share the
     // same ends even when the opening straddles a change of bearing.
+    const gated=boundary.gate!==false&&kind!=='ditch'&&kind!=='bank'&&kind!=='open'
+    let previousGate
     function part(a,b){
       if(b<=a)return
       const line=points.filter((p,i)=>a<distances[i]&&distances[i]<b)
-      runs.push({...boundary,points:[at(a),...line,at(b)],uses})
+      const section=[at(a),...line,at(b)]
+      runs.push({...boundary,points:section,uses,gateStart:gated&&a>0,gateEnd:gated&&b<length})
+      if(previousGate)previousGate.after=section[1]
+      return section.at(-2)
     }
     let start=0
     for(const [centre,w] of gaps){
       const a=centre-w/2,b=centre+w/2
       if(a<start||b>length||w<=0)throw Error('Bad opening at '+id+' station '+centre)
-      part(start,a)
-      if(boundary.kind!=='ditch')gates.push({from:at(a),to:at(b)})
+      const before=part(start,a)
+      if(gated){
+        previousGate={from:at(a),to:at(b),before,boundary,id}
+        gates.push(previousGate)
+      }
       start=b
     }
     part(start,length)

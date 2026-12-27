@@ -45,7 +45,7 @@ export function* radcliffeCamera(s,x,z,angle){
       pane(f,13.203,.19,14.47,14.47,true)
     }
   }
-  s.footprints.push(perimeter)
+  s.footprintPolygon(perimeter)
   yield
   repeatRelief(m,windows,f=>basement(f,true),f=>basement(f,true,true))
   repeatRelief(m,niches,f=>basement(f,false),f=>basement(f,false,true))

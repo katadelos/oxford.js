@@ -1,40 +1,16 @@
 import {site} from '../../core/site.js'
-import {grid,world} from '../../survey/southRoads.js'
-import {heightAt,gradeTerrain} from '../../landscape/terrain.js'
-import {tree} from '../../landscape/trees.js'
-import {parcel,path,gravel,pasture,lawn,clay} from '../../landscape/cover.js'
+import {roadSpan,crown} from './duckRoadLevels.js'
+import {standards,fieldEdge,pitCovert} from './duckCloses.js'
+import {farmTrack,gateWear} from '../../landscape/v2/wear.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {parcel,path,gravel,clay} from '../../landscape/cover.js'
 import {cow} from '../../activity/cattle.js'
-import {run,sides,brick,trim,iron,gradedSill} from '../../architecture/range.js'
-import {hedge} from './duckWest.js'
+import {run,face,groundLevel,sides,brick,trim,iron,gradedSill} from '../../architecture/range.js'
 import {villageRange,cartShed,light,stack,store} from './duckRanges.js'
 import {dryWall} from './duckWalls.js'
 
-// SP3408, BM 276.9 ft at the road bridge. Infer crown below parapet,
-// taper approach banks into the EA surface beyond the mapped hachures.
-const turn=1.23,c=Math.cos(turn),s=Math.sin(turn),A=-15917,B=-2359
-const top=20.94
-const ends=[]
-export {ends as duckRoadEnds}
-function crown(x){
-  const t=Math.max(0,(Math.abs(x)-7)/66)
-  return top+((x<0?ends[0]:ends[1])-top)*t
-}
-export function duckRoadDeck(a,b){
-  if(Math.abs(a-A)>31||Math.abs(b-B)>74)return null
-  const x=(a-A)*c+(b-B)*s,z=(b-B)*c-(a-A)*s
-  if(Math.abs(x)>73||Math.abs(z)>3.93)return null
-  return crown(x)
-}
-export function gradeDuckRoad(){
-  for(const k of sides)ends.push(heightAt(...world(A+73*c*k,B+73*s*k)))
-  gradeTerrain(A-49,B-78,A+49,B+78,(X,Z,h)=>{
-    const [a,b]=grid(X,Z),x=(a-A)*c+(b-B)*s,z=(b-B)*c-(a-A)*s
-    if(Math.abs(x)>73||Math.abs(x)<6)return h
-    const mix=Math.min(1,(Math.abs(x)-6)/6,Math.max(0,(14-Math.abs(z))/10))
-    return h+mix*Math.max(0,crown(x)-.23-h)
-  })
-}
 function crossing(){
+  const {A,B,turn,top}=roadSpan
   const f=site(0,0,A,B,turn)
   for(let x=-72.5;x<73;x++){
     const y=crown(x)-f.height,r=Math.atan(crown(x+.5)-crown(x-.5))
@@ -67,7 +43,8 @@ function crossing(){
 // OS orchards 55 and 271. Stagger the fruit trees within their enclosures.
 // Species, gate designs, grazing stock and cultivation are interpretations.
 function orchard(g,points,spacing){
-  parcel(points,lawn)
+  workedField({points,use:'orchard'})
+  const fruit=[]
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
   let row=0
   for(let z=Math.min(...zs)+5;z<Math.max(...zs);z+=spacing,row++){
@@ -77,17 +54,29 @@ function orchard(g,points,spacing){
         const [a,b]=points[i],[u,v]=points[(i+1)%points.length]
         if((b>z)!==(v>z)&&x<a+(z-b)*(u-a)/(v-b))inside=!inside
       }
-      if(inside)tree(g,x+1.4*Math.sin(z),z+1.3*Math.cos(x),5.4+Math.sin(x+z),row)
+      if(inside)fruit.push([x+1.4*Math.sin(z),z+1.3*Math.cos(x),5.4+Math.sin(x+z)])
     }
   }
+  standards(g,fruit,'orchard')
 }
-function gate(a,b,x,z){
-  const f=run(a,b,x,z)
-  for(const k of sides)f.box(k*f.w/2,.52,0,.19,1.89,.21,'#584737')
-  for(let i=0;i<5;i++)f.box(0,.24+i*.222,0,f.w,.106,.069,'#968065')
-  f.beam(-f.w/2,.17,.07,f.w/2,1.17,.07,.105,'#80664a')
-  for(const h of [.23,1.11])f.box(.48*f.w,h,.069,.53,.065,.05,iron)
-  f.obstacle(0,0,f.w,.18)
+// Leave the three working tracks open. The leaf hangs on the first
+// post on the field side, pulled back clear of the metalled lane.
+function gate(a,b,x,z,angle=0){
+  const f=run(a,b,x,z),w=f.w-.25
+  const foot=groundLevel(f,-f.w/2,0)
+  for(const k of sides){
+    const X=k*f.w/2
+    f.box(X,groundLevel(f,X,0)+.52,0,.19,1.89,.21,'#584737')
+    f.obstacle(X,0,.19,.21)
+  }
+  const leaf=face(f,-w/2,0,angle)
+  const y=Math.max(foot,groundLevel(leaf,w,0)-.07)
+  for(const u of [.076,w-.076])leaf.box(u,y+.66,0,.122,1.12,.089,'#80664a')
+  for(let i=0;i<5;i++)leaf.box(w/2,y+.24+i*.222,0,w,.106,.069,'#968065')
+  leaf.beam(.096,y+.21,.07,w-.096,y+1.14,.07,.105,'#80664a')
+  for(const h of [.23,1.11])leaf.box(.16,y+h,.069,.53,.065,.05,iron)
+  leaf.obstacle(w/2,0,w,.18)
+  if(angle)gateWear({from:[a,b],to:[x,z]})
 }
 function stooks(a,b){
   const f=site(0,0,a,b,.4)
@@ -153,18 +142,17 @@ export function duckRoad(g){
   orchard(g,[[-16009,-3118],[-15933,-3092],[-15944,-3013],[-15907,-3006],[-15892,-2954],[-15925,-2920],[-15973,-2979]],15.2)
   orchard(g,[[-15877,-3045],[-15846,-3048],[-15836,-3007],[-15882,-2965]],13.6)
   orchard(g,[[-16026,-2668],[-15997,-2688],[-15926,-2601],[-15981,-2559]],13)
-  orchard(g,[[-15992,-2075],[-15865,-2056],[-15870,-2002],[-15920,-1994]],14)
+  pitCovert(g)
   // Arable strips and enclosed pasture either side of the GWR.
-  const corn={colour:'#b4a363',height:.48},hay={colour:'#a2a456',height:.33}
-  parcel([[-16210,-2948],[-16043,-3000],[-16009,-2915],[-16153,-2808],[-16205,-2878]],corn)
-  parcel([[-16139,-2780],[-15996,-2904],[-15913,-2800],[-16058,-2708]],hay)
-  parcel([[-16044,-2696],[-15908,-2792],[-15799,-2665],[-15911,-2604]],pasture)
-  parcel([[-15907,-2589],[-15790,-2655],[-15741,-2609],[-15877,-2513]],corn)
-  parcel([[-15979,-2540],[-15918,-2585],[-15836,-2389],[-15911,-2371]],hay)
-  parcel([[-15877,-2506],[-15731,-2601],[-15677,-2509],[-15834,-2410]],pasture)
-  parcel([[-15901,-2348],[-15759,-2373],[-15757,-2228],[-15855,-2180]],corn)
-  parcel([[-16214,-2266],[-15931,-2341],[-15867,-2165],[-16103,-2189]],pasture)
-  parcel([[-15841,-2070],[-15713,-2100],[-15688,-2048],[-15820,-1984]],hay)
+  workedField({use:'arable',points:[[-16210,-2948],[-16043,-3000],[-16009,-2915],[-16153,-2808],[-16205,-2878]]})
+  workedField({use:'hay',points:[[-16139,-2780],[-15996,-2904],[-15913,-2800],[-16058,-2708]]})
+  workedField({use:'pasture',points:[[-16044,-2696],[-15908,-2792],[-15799,-2665],[-15911,-2604]]})
+  workedField({use:'arable',points:[[-15907,-2589],[-15790,-2655],[-15741,-2609],[-15877,-2513]]})
+  workedField({use:'hay',points:[[-15979,-2540],[-15918,-2585],[-15836,-2389],[-15911,-2371]]})
+  workedField({use:'pasture',points:[[-15877,-2506],[-15731,-2601],[-15677,-2509],[-15834,-2410]]})
+  workedField({use:'arable',points:[[-15901,-2348],[-15759,-2373],[-15757,-2228],[-15855,-2180]]})
+  workedField({use:'pasture',points:[[-16214,-2266],[-15931,-2341],[-15867,-2165],[-16103,-2189]]})
+  workedField({use:'hay',points:[[-15841,-2070],[-15713,-2100],[-15688,-2048],[-15820,-1984]]})
   parcel([[-15926,-2271],[-15913,-2285],[-15906,-2271],[-15926,-2257]],clay)
   for(let i=0;i<6;i++){
     stooks(-16167+i*18,-2907-i*6)
@@ -199,15 +187,21 @@ export function duckRoad(g){
     [[-16216,-2962],[-16179,-2972],[-16188,-3088],[-16168,-3180],[-16093,-3186]],
     [[-16167,-3096],[-16070,-3094]],[[-16132,-2767],[-15960,-2870]],
     [[-16222,-2130],[-16121,-2090],[-16004,-2071]]
-  ])hedge(line,1.37)
-  for(const p of [[-16065,-2712,-16060,-2708],[-15981,-2541,-15979,-2536],[-15865,-2164,-15864,-2159],
+  ])fieldEdge(g,line,1.37,1,'laid',.79)
+  for(const p of [[-16065,-2712,-16060,-2708,2.57],[-15981,-2541,-15979,-2536,2.67],
+    [-15865,-2164,-15864,-2159,-2.68],
     [-15753,-2229,-15748,-2229],[-15953,-2437,-15951,-2432]])gate(...p)
-  path([[-15989,-2539],[-15981,-2538],[-15963,-2546]],2.34)
-  path([[-15857,-2161],[-15865,-2161],[-15896,-2173]],2.38)
-  path([[-16064,-2704],[-16045,-2698],[-16031,-2706]],3,gravel)
-  for(const p of [[-16234,-3024,11],[-16226,-2927,8],[-16221,-2891,12],[-16190,-2844,9],
-    [-16153,-2792,13],[-16093,-2716,9],[-16072,-2702,7],[-16038,-2642,10],[-16010,-2590,8],
-    [-15995,-2545,12],[-15975,-2529,8],[-15949,-2471,12],[-15961,-2453,8],[-15881,-2223,9],
-    [-15873,-2176,11],[-15845,-2134,9],[-15869,-2102,8],[-15865,-2055,12],[-15862,-2011,7],
-    [-15856,-1987,9],[-15823,-1988,8],[-15804,-1998,9],[-15774,-2014,11]])tree(g,...p)
+  farmTrack([[-15989,-2539],[-15981,-2538],[-15963,-2546]],2.34)
+  farmTrack([[-15857,-2161],[-15865,-2161],[-15896,-2173]],2.38)
+  // Leave the turnpike at its bend and work along the barn apron.
+  // The old straight chord ran through 271a. Infer a tight return
+  // around the east gable between the opposing cart doors.
+  path([[-16064,-2704],[-16054,-2691],[-16048,-2691],[-16042,-2694],
+    [-16034,-2698],[-16031,-2701],[-16031,-2706]],3,gravel)
+  farmTrack([[-16064,-2704],[-16062.5,-2710],[-16053,-2717]],2.32)
+  standards(g,[[-16234,-3024,11],[-16226,-2927,8],[-16221,-2891,12,'oak'],[-16190,-2844,9],
+    [-16153,-2792,13,'elm'],[-16093,-2716,9],[-16072,-2702,7],[-16038,-2642,10],[-16010,-2590,8],
+    [-15995,-2545,12,'oak'],[-15975,-2529,8],[-15949,-2471,12],[-15961,-2453,8],[-15881,-2223,9],
+    [-15873,-2176,11],[-15845,-2134,9],[-15869,-2102,8],[-15865,-2055,12,'elm'],[-15862,-2011,7],
+    [-15856,-1987,9],[-15823,-1988,8,'alder'],[-15804,-1998,9],[-15774,-2014,11,'willow']])
 }

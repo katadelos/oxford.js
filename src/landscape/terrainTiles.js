@@ -15,7 +15,7 @@ const nx=Math.ceil(columns/tileSize),nz=Math.ceil(rows/tileSize)
 const first=1+Math.ceil(across*down/area)
 const capacity=mobile?48:64
 
-export function terrainTiles(url,coarse,changed){
+export function terrainTiles(asset,coarse,changed){
   const field=new Uint16Array((first+capacity)*area)
   field.set(coarse,area)
   const data=new Uint8Array(field.buffer)
@@ -60,6 +60,7 @@ export function terrainTiles(url,coarse,changed){
     resident.set(page,slot)
     changed()
     page.busy=false
+    page.failures=page.retryAfter=0
     page.need?.resolve()
     page.need=null
   }
@@ -67,21 +68,26 @@ export function terrainTiles(url,coarse,changed){
   // Keep at most three transfers (including decoded tiles) outstanding.
   // Publish the heights and their address in the same frame. A fast flight
   // can replace the request list without leaving an old route in the queue.
-  let loading=0,nearby=[]
+  let loading=0,nearby=[],nextRetry=Infinity,wanted=new Map()
   const ready=[],urgent=new Set()
   async function fetchTile(page){
     page.busy=true
     loading++
     try{
-      const path=new URL('terrain/'+page.i+'-'+page.j+'.bin',url)
+      const path=asset('terrain/'+page.i+'-'+page.j+'.bin')
       const bytes=await stream({op:'survey',url:path.href})
       if(bytes.byteLength!==area*2)throw Error('Invalid terrain tile '+path)
       if(uploaded)ready.push({page,bytes})
       else install(page,bytes)
     }catch(error){
       page.busy=false
+      if(wanted.has(page)){
+        page.failures=(page.failures??0)+1
+        page.retryAfter=page.failures<=3?performance.now()+2500*2**(page.failures-1):Infinity
+        nextRetry=Math.min(nextRetry,page.retryAfter)
+      }
       if(page.need)page.need.reject(error)
-      else console.warn('Could not load terrain',error)
+      else if(wanted.has(page))console.warn('Could not load terrain',error)
       page.need=null
     }finally{
       loading--
@@ -92,7 +98,7 @@ export function terrainTiles(url,coarse,changed){
     while(loading+ready.length<3){
       const page=urgent.values().next().value??nearby.shift()
       if(!page)return
-      urgent.delete(page)
+      if(!urgent.delete(page)&&page.retryAfter>performance.now())continue
       if(!page.busy&&!page.slot)fetchTile(page)
     }
   }
@@ -146,9 +152,10 @@ export function terrainTiles(url,coarse,changed){
   function update(x,z,target){
     const dx=x-lastX,dz=z-lastZ,d=Math.hypot(dx,dz)
     const moved=target?targetX===undefined||Math.hypot(target.x-targetX,target.z-targetZ)>=96:targetX!==undefined
-    if(d<96&&!moved)return
     const now=performance.now()
-    const wanted=new Map()
+    if(d<96&&!moved&&now<nextRetry)return
+    const previous=wanted
+    wanted=new Map()
     function consider(page,distance){
       if(!wanted.has(page)||distance<wanted.get(page))wanted.set(page,distance)
     }
@@ -163,7 +170,18 @@ export function terrainTiles(url,coarse,changed){
     targetX=target?.x;targetZ=target?.z
     lastX=x;lastZ=z;lastTime=now
     const order=[...wanted.keys()].sort((a,b)=>wanted.get(a)-wanted.get(b))
-    nearby=order.filter(p=>!p.slot&&!p.busy)
+    // Retry only pages still on the current route. A fresh visit gets a
+    // new allowance, and an explicit reservation always takes priority.
+    for(const page of previous.keys())if(!wanted.has(page))page.failures=page.retryAfter=0
+    nextRetry=Infinity
+    nearby=order.filter(page=>{
+      if(page.slot||page.busy)return false
+      if(page.retryAfter>now){
+        nextRetry=Math.min(nextRetry,page.retryAfter)
+        return false
+      }
+      return true
+    })
     for(let k=order.length-1;k>=0;k--)touch(order[k])
     pump()
   }

@@ -3,26 +3,26 @@ import {groundLevel,run} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {parcel,surface,path} from '../../landscape/cover.js'
 import {current} from '../../landscape/v2/season.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
 import {random} from '../../landscape/v2/wood.js'
 
 // OS 25-inch SP2412, 2512 and 2613. Kelly's Oxfordshire p.96 gives
 // cereals and field roots for the parish. Crop, direction and state at
 // each headland are choices. Leave stone and short grass on the turn.
 // The low-resolution surface controls the moving near-eye growth too.
-const {grain,growth}=current
-const crops={
-  corn:[grain>.6?'#b4a65e':'#879546',.09+.68*grain,grain>.6?'#aa994e':'#788c44',.08+.55*grain,3.4],
-  oats:[grain>.6?'#a6a354':'#839343',.10+.59*grain,grain>.6?'#acaa57':'#8c994e',.12+.66*grain,4.1],
-  roots:['#817949',.12*growth,'#67783d',.23*growth,2.38],
-  hay:['#a59e58',.41*growth,'#9c9b4e',.33*growth,7.25]
-}
-const turf={colour:'#868d4b',height:.165*growth,priority:2}
+const {growth}=current
+const pitches={corn:3.4,oats:4.1,roots:2.38,hay:7.25}
 const turn={colour:'#968a56',height:.093*growth,priority:2}
 
 // Follow the survey bearing of a long side. End rows against a
 // continuous headland even at the oblique corner of a tapered field.
 export function cultivated(points,edge,kind='corn',head=4.3){
-  const [colour,height,tint,h,pitch]=crops[kind]
+  const pitch=pitches[kind]
+  if(kind!=='roots'){
+    workedField({points,edge,pitch,head,use:kind==='hay'?'hay':'arable'})
+    return
+  }
+  // Keep the narrow green drills on the dark soil of the root break.
   const [a,b]=points[edge],[x,z]=points[(edge+1)%points.length]
   const angle=Math.atan2(z-b,x-a),c=Math.cos(angle),s=Math.sin(angle)
   const u=points.map(([X,Z])=>(X-a)*c+(Z-b)*s),v=points.map(([X,Z])=>(Z-b)*c-(X-a)*s)
@@ -35,8 +35,8 @@ export function cultivated(points,edge,kind='corn',head=4.3){
     g.closePath()
     g.clip()
   }
-  parcel(points,{colour,height,priority:1})
-  surface(bounds,{colour:tint,height:h,priority:1},g=>{
+  parcel(points,{colour:'#817949',height:.12*growth,priority:1})
+  surface(bounds,{colour:'#67783d',height:.23*growth,priority:1},g=>{
     clipped(g)
     g.translate(a,b)
     g.rotate(angle)
@@ -49,7 +49,7 @@ export function cultivated(points,edge,kind='corn',head=4.3){
       g.stroke()
     }
   })
-  surface(bounds,kind==='hay'?turf:turn,g=>{
+  surface(bounds,turn,g=>{
     clipped(g)
     g.lineWidth=2*head
     g.stroke()

@@ -1,10 +1,9 @@
+import {cowleyEast,divinityAxis} from '../../survey/eastStreetSurvey.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {material} from '../../architecture/materials.js'
 import {bargeboard,brace} from '../../architecture/craft/timber.js'
 import {crossGable} from '../../architecture/gable.js'
 import {run,face,groundLevel,gradedSill,stack,slate,iron,sides,pi} from '../../architecture/range.js'
-
-export const cowleyEast=(u,v)=>[1967+.849*u-.528*v,857+.528*u+.849*v]
 
 // c.1905. Graham, The Suburbs of Victorian Oxford, p.98, citing City
 // Engineer's Estates 6 (Bartlemas, March 1891) and 56 (Southfield,
@@ -106,11 +105,6 @@ const east=[
 ]
 
 const e=cowleyEast
-export const divinityAxis=[
-  e(215,16),e(221,-60),e(225,-114),e(230,-161),e(241,-244),
-  e(247,-296),e(260,-318),e(271,-333),e(295,-358),e(312,-380),
-  e(320,-396),e(333,-458),e(354,-566),e(361,-611),e(367,-642),[2618,462]
-]
 
 const ranges=new Map()
 for(const [side,rows] of [['west',west],['east',east]]){

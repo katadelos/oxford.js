@@ -7,6 +7,7 @@ import {surfaceGrain} from './grain.js'
 import {grainShader,exposedFinish} from './surfaceDetail.js'
 import {nativeBuildings} from '../core/staticInstances.js'
 import {mobile} from '../core/device.js'
+import {preview} from '../core/inspection.js'
 import {world} from '../survey/southRoads.js'
 import {centre as theatreCentre,cellarCut} from '../university/sheldonianPlan.js'
 import {cloudField} from './skyFields.js'
@@ -568,6 +569,19 @@ export function daylight(scene,air,renderer,staged,initial){
     #include <opaque_fragment>
   `
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+  // A cutout reduced to a single average alpha can erase the whole
+  // hedge at once. Keep at least four samples across each distant spray.
+  function canopyMap(shader){
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #ifdef USE_MAP
+        vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);
+        float width=max(dot(dx,dx),dot(dy,dy));
+        float limit=inversesqrt(max(1.,16.*width));
+        vec4 sampledDiffuseColor=textureGrad(map,vMapUv,dx*limit,dy*limit);
+        diffuseColor*=sampledDiffuseColor;
+      #endif
+    `)
+  }
   function bind(shader){
     shader.uniforms.terrain=terrain
     shader.uniforms.townTerrain=townTerrain
@@ -650,7 +664,9 @@ export function daylight(scene,air,renderer,staged,initial){
       if(!cutouts.has(o.material)){
         const leafDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:o.material.map,alphaTest:o.material.alphaTest,side:T.DoubleSide})
         if(o.userData.level)leafDepth.defines={LEVEL:1}
-        leafDepth.onBeforeCompile=bind
+        if(o.material.defines?.CANOPY&&o.material.defines.LANDSCAPE_V2){
+          leafDepth.onBeforeCompile=shader=>{bind(shader);canopyMap(shader)}
+        }else leafDepth.onBeforeCompile=bind
         cutouts.set(o.material,leafDepth)
         o.material.addEventListener('dispose',()=>leafDepth.dispose())
       }
@@ -704,6 +720,7 @@ export function daylight(scene,air,renderer,staged,initial){
         `)
       }
       if(material.defines?.CANOPY){
+        if(material.defines.LANDSCAPE_V2)canopyMap(shader)
         shader.uniforms.windTime=air.windTime
         shader.uniforms.wetness=air.wetness
         shader.uniforms.storm=air.storm
@@ -798,7 +815,8 @@ export function daylight(scene,air,renderer,staged,initial){
       shader.uniforms.roadBounds={value:atlas.userData.bounds}
       if(material.name==='Oxford ground'){
         if(material.defines.SURVEY_GRID)gridShader(shader)
-        else if(mobile)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
+        // The workshop crop uses full XYZ positions on both devices.
+        else if(mobile&&!preview)shader.vertexShader='attribute vec2 groundXZ;\n'+shader.vertexShader
           .replace('#include <begin_vertex>','vec3 transformed=vec3(groundXZ.x,position.x,groundXZ.y);')
         shader.uniforms.landCover=cover
         shader.uniforms.groundPlan=groundPlan
@@ -871,5 +889,5 @@ export function daylight(scene,air,renderer,staged,initial){
     shadows.extend(group)
     return pending
   }
-  return {shadows,surfaces,deposits,extend,refreshGround:refresh}
+  return {shadows,surfaces,deposits,extend,refreshGround:refresh,coverReady:cover.value.ready}
 }

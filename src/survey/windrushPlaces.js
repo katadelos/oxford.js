@@ -1,3 +1,5 @@
+import {countrysideViews} from './countrysideViews.js'
+
 // Keep this catalogue independent of scene builders so the terrain request
 // can be selected before the first building samples its foundations.
 // Eye heights relative to the ground deck, including upper storeys.
@@ -25,6 +27,8 @@ export const millViews=[
 const valleyViews=[
   ['Windrush hedge',-16797.5,-5035,312,-12,1.45],
   ['Windrush hedge bank',-16807,-5029,49,-6,1.62],
+  // Step back uphill to keep the laid top of 88 below the Horseshoe.
+  ['Windrush hedge from above',-16792,-5035,312,-20,6.2],
   ['Crawley water meadows',-17024,-5116,103,-6,5.8],
   ['The Horseshoe, Windrush',-16919,-5062,63,-8,2.6],
   ['Horseshoe willow',-16924,-5063,54,9,1.69],
@@ -225,5 +229,8 @@ export function leavingWindrush({x,z}){
 }
 
 const query=new URLSearchParams(location.search)
-export const landscapeVisit=/^#(botanic-|danby-gate|the-glasshouses)/.test(location.hash)||valleyViews.some(([name])=>anchorFor(name)===location.hash.slice(1))
-export const localWindrush=anchors.has(location.hash.slice(1))&&!query.has('lint')&&query.get('world')!=='full'
+const anchor=location.hash.slice(1)
+const selected=([name])=>anchorFor(name)===anchor
+export const landscapeVisit=/^(botanic-|danby-gate|the-glasshouses)/.test(anchor)||
+  valleyViews.some(selected)||countrysideViews.some(selected)
+export const localWindrush=import.meta.windrushOnly||anchors.has(anchor)&&!query.has('lint')&&query.get('world')!=='full'

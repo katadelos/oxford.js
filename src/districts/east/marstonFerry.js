@@ -1,43 +1,17 @@
+import {ferryRoads} from '../../survey/eastStreetSurvey.js'
+import {ferryChannel as line,ferryLevel as level,plankHeight} from './marstonLevels.js'
 import * as T from 'three'
-import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
-import {grid,world} from '../../survey/southRoads.js'
+import {gradeTerrain} from '../../landscape/terrain.js'
+import {grid} from '../../survey/southRoads.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
-import {tree,broadleaf,willow} from '../../landscape/trees.js'
+import {broadleaf} from '../../landscape/trees.js'
 import {parcel,lawn,path,gravel} from '../../landscape/cover.js'
 import {plot,house,door,board,tile,window} from './marstonFabric.js'
+import {planting} from './marstonFieldsGrowth.js'
+import {ferryMeadows} from './marstonMeads.js'
 import {face,pitch} from '../../architecture/range.js'
 
-// The ferry is upstream of the modern road bridge. On the OS survey the
-// western carriage road ends at the field gate. A footpath continues to
-// the landing, then resumes on the opposite bank below the Victoria Arms.
-export const ferryRoads=[
-  [[[157,-2234],[273,-2268],[306,-2276],[381,-2282],
-    [475,-2311],[525,-2317],[615,-2333],[639,-2338]],5.26,false],
-  [[[639,-2338],[679,-2372],[728,-2415],[775,-2458],[799,-2481],[804,-2483],[809,-2483],[866,-2476],
-    [903,-2472],[934,-2469]],1.82,false],
-  [[[958,-2469],[966,-2469],[983,-2473],[994,-2473.5],[1000,-2474],[999,-2480],[1008,-2487],[1032,-2489],
-    [1116,-2495],[1161,-2498],[1274,-2486],[1425,-2472],[1481,-2455],[1558,-2430]],1.91,false],
-  [[[999,-2480],[990,-2540],[980,-2624],[959,-2720],[936,-2800]],1.57,false],
-  [[[1000,-2474],[1001,-2424],[985,-2398],[972,-2352],[955,-2298],
-    [917,-2225],[889,-2157],[843,-2068],[771,-1877],[747,-1824],[711,-1745]],1.46,false],
-  [[[157,-2234],[167,-2318],[169,-2484],[126,-2590],[87,-2700]],1.64,false],
-  [[[639,-2338],[634,-2394],[627,-2464],[622,-2491],[620,-2508],[612.5,-2524]],1.58,false],
-  [[[804,-2483],[801,-2354],[801,-2187],[623,-2160]],1.38,false]
-]
-
-// OS centre and half breadth. EA LiDAR water samples along this reach
-// are 55.93–55.94 m OD. Preserve the rise to the old inn on the east bank.
-const line=[
-  [533,-2810,11],[568,-2785,11.7],[618,-2766,10.9],[653,-2750,10],
-  [691,-2741,10.6],[711,-2726,9.1],[733,-2700,9.4],[768,-2669,8.9],
-  [802,-2612,9.8],[835,-2587,10.1],[886,-2548,10.4],[928,-2513,11.4],
-  [942,-2498,12.2],[948,-2480,13.8],[946,-2469,12.5],[944,-2455,10.9],
-  [945,-2440,10.8],[955,-2420,9.7],[957,-2401,9.4],[950,-2388,10.7],
-  [951,-2362,11],[943,-2325,11.2],[924,-2283,10.1],[900,-2233,11.3],
-  [886,-2197,11.3],[854,-2133,11],[836,-2080,11],[811,-2018,10.1]
-]
-const level=55.94-64
 export function gradeFerry(){
   gradeTerrain(495,-2818,992,-1998,(X,Z,h)=>{
     const [x,z]=grid(X,Z)
@@ -55,21 +29,11 @@ export function gradeFerry(){
   })
 }
 const K=[-1,1],pi=Math.PI,oak='#5c4431',elm='#99734f',pale='#d7c39d',dark='#393b36'
-export {line as ferryChannel,level as ferryLevel}
 function river(s){
   for(let i=1;i<line.length;i++){
     const [a,b,r]=line[i],[x,z]=line[i-1]
     s.obstacle((a+x)/2,(b+z)/2,2*r-(Math.abs(b+2469)<20?7:2.4),Math.hypot(a-x,b-z),Math.atan2(a-x,b-z))
   }
-}
-
-export function landingHeight(x,z){
-  if(Math.abs(x-803.7)<3.2&&Math.abs(z+2483)<1.07)return plankHeight(x)
-  const u=Math.abs(x-946)-11.82
-  if(Math.abs(z+2469)>1.12||u< -2.12||u>6.5)return null
-  const top=level+.455+Math.max(0,Math.min(1.91,u-2))*.051
-  if(u<3.91)return top
-  return T.MathUtils.lerp(top,heightAt(...world(x,z)),T.MathUtils.smoothstep(u,3.91,6.5))
 }
 
 // Oxford Preservation Trust 1991 account and the captions to Taunt
@@ -141,14 +105,6 @@ function landing(s){
   }
 }
 
-
-// OS 25-inch SP 518 090, F.B. at the corner of parcel 155. This is
-// a plank crossing of a field drain, separate from the ferry. Use the
-// bank levels at either end rather than following the channel bottom.
-function plankHeight(x){
-  const h=heightAt(...world(800.5,-2483)),H=heightAt(...world(806.9,-2483))
-  return T.MathUtils.lerp(h,H,(x-800.5)/6.4)+.109
-}
 function footbridge(s){
   const x=803.7,z=-2483,level=s.level(x,z)
   const f=placed(level,x,z,0,plankHeight(x)-level.height)
@@ -166,24 +122,6 @@ function footbridge(s){
     for(const y of [.52,1.07])f.beam(0,y,-.94,k*2.86,y+rise*k,-.94,.093,elm)
   }
   f.obstacle(0,-.94,5.78,.09)
-  path([[803,-2491],[803.7,-2483],[803,-2473],[802,-2447],[801,-2411]],1.82,{colour:'#626a47',height:.22})
-  for(let i=0;i<13;i++){
-    const z=-2478+i*3.8
-    s.ball(802.9+.52*Math.sin(i),.34,z,1.06,.63,1.76,i%2?'#73823f':'#7b7d44')
-  }
-}
-function hedgerow(s,line,h=1.44){
-  for(let i=1;i<line.length;i++){
-    const [x,z]=line[i-1],[a,b]=line[i],d=Math.hypot(a-x,b-z),n=Math.ceil(d/4.5)
-    for(let j=0;j<n;j++){
-      const t=(j+.5)/n,w=d/n,y=h+.19*Math.cos(3.5*x+j)
-      const f=plot(s,x+(a-x)*t,z+(b-z)*t,Math.atan2(z-b,a-x))
-      f.box(0,y/2-.32,0,w+.03,y+.64,.74,'#516534')
-      for(const k of K)f.ball(k*.229*w,y-.06,.12*Math.sin(j),w*.332,.47,.64,
-        ['#65763f','#526735','#647944'][(i+j)%3])
-      f.obstacle(0,0,w,.71)
-    }
-  }
 }
 function fieldGate(s,x,z,angle,w){
   const f=plot(s,x,z,angle)
@@ -212,8 +150,6 @@ function meadowFarm(s){
   parcel([[586.7,-2520.1],[608,-2525.72],[616.3,-2500.7],[592.1,-2494.52]],lawn)
   path([[619.5,-2510],[610,-2508],[605,-2513],main.point(.47,3.7)],2.81)
   path([[615,-2509],[618,-2514],[617.1,-2505.1]],2.13)
-  hedgerow(s,[[596.4,-2522.8],[586.7,-2520.1],[592.1,-2494.52],[611,-2499.1]])
-  hedgerow(s,[[592.1,-2494.52],[531,-2480.3],[465,-2471],[424,-2467]],1.1)
   for(const [x,z,h] of [[589,-2516,11],[592,-2507,8],[595,-2500,7],[602,-2501,5],[606,-2503,6],
     [602,-2531,10],[594,-2527,9],[614,-2494,8],[624,-2512,9],[620,-2522,8]])broadleaf(s,x,z,h)
 }
@@ -223,16 +159,6 @@ function approach(s){
   // Gate on the last bend and the hedge to the farm track. The crossing
   // in the field, the turn to the ferry and the southward path are open.
   fieldGate(s,647.5,-2345.23,-.87,3.73)
-  hedgerow(s,[[164,-2231],[273,-2263.3],[306,-2271.1],[384,-2277.8],[476,-2306.2],
-    [525,-2312.5],[615,-2328.2],[642,-2334],[650,-2342]],1.09)
-  hedgerow(s,[[162,-2240.3],[272,-2272.4],[305,-2280.7],[380,-2286.88],
-    [473.2,-2315.5],[525,-2321.8],[615,-2337.6],[631,-2340.9]],1.24)
-  hedgerow(s,[[631,-2340.9],[627,-2399.2],[619,-2465.7],[616,-2491]],1.32)
-  hedgerow(s,[[645.2,-2348.1],[641.2,-2391.2],[634,-2463.3],[624.2,-2501.11]],1.11)
-  for(const [x,z,h] of [[196,-2255,7],[227,-2250,9],[304,-2283,10],[379,-2275,10],
-    [405,-2283,8],[466,-2316,7],[492,-2318,9],[548,-2313,10],[578,-2318,11],
-    [636,-2329,12],[649,-2339,8],[649,-2357,9],[626,-2402,11],[620,-2453,9],
-    [812,-2493,10],[786,-2475,7],[829,-2474,9],[877,-2469,6],[903,-2466,5]])broadleaf(s,x,z,h)
 }
 
 // Victoria Arms, SP 520 090. OS 25-inch parcel 53, the 1904 postcard
@@ -325,16 +251,15 @@ function inn(s){
   path([[1010,-2487],f.point(0,-3.44)],2.43)
   path([[1024,-2488],[1023,-2474],[1023,-2466],[1020,-2452],[1021,-2428]],2.1)
   parcel([[1020,-2480],[1027,-2481],[1027,-2467],[1020,-2467]],gravel)
-  hedgerow(s,[[963,-2477],[982,-2479],[996,-2480]],1.04)
-  hedgerow(s,[[1004,-2471],[1004,-2463],[1020,-2464]],1.12)
-  hedgerow(s,[[1025,-2464.5],[1045,-2466],[1045,-2486],[1026,-2484.7]],1.38)
-  hedgerow(s,[[1003,-2418.7],[1018,-2420.6]],.94)
   fieldGate(s,1022.8,-2464.41,.09,4.42)
+  // Four existing kitchen strips on the service side of the inn.
+  const kitchen=planting(s)
   for(let i=0;i<4;i++){
     const z=-2468-i*4
-    path([[1030,z],[1041,z-1]],2.52,{colour:'#725539',height:.04})
-    for(let j=0;j<9;j++)s.ball(1030+j*1.35,.24,z-.122*j,.65,.31,.61,i%2?'#768844':'#65753c')
+    path([[1030,z],[1041,z-1]],2.52,{colour:'#725539',height:0,priority:8})
+    for(const k of [-.78,0,.78])kitchen.line(i%2?'leaf':'haulm',[1030,z+k],[1041,z+k-1])
   }
+  kitchen.finish()
   for(const [x,z] of [[1021,-2478],[1021.3,-2479.1],[1022.24,-2479.83]]){
     const c=plot(s,x,z)
     for(const k of K)c.cyl(0,.481+k*.239,0,k>0?.344:.394,k>0?.394:.344,.488,elm,12)
@@ -365,8 +290,6 @@ function inn(s){
 }
 
 function riverside(s){
-  for(const [x,z,h] of [[929,-2478,8],[927,-2459,10],[963,-2461,11],[969,-2479,8],
-    [962,-2496,12],[964,-2449,8],[972,-2429,10],[932,-2448,6]])willow(s,x,z,h)
   for(const [x,z,yaw] of [[934.6,-2475,.15],[933.9,-2465,.13],[960,-2474,.18],[957,-2464,.18]]){
     const f=plot(s,x,z,yaw)
     for(const j of [-1,0,1]){
@@ -374,25 +297,13 @@ function riverside(s){
       f.box(.05,.25,j*1.18,.13,.22,1.18,elm)
     }
   }
-  // Tufts of sedge on the waterline. Leave the landing open.
-  for(const [x,z] of [[933,-2484],[934,-2477],[934,-2456],[934,-2448],
-    [960,-2475],[962,-2482],[956,-2461],[956,-2451],[957,-2440]]){
-    for(let i=-8;i<=8;i++){
-      const a=x+.53*Math.sin(4*i),b=z+.31*i
-      s.beam(a,-.16,b,a+.22*Math.cos(i),.58+.31*Math.sin(i*7),b+.21,.059,i%2?'#90834b':'#828143')
-    }
-  }
 }
 
 export function marstonFerry(s){
+  ferryMeadows(s,line,ferryRoads)
   riverside(s)
   approach(s)
   river(s)
   landing(s)
   inn(s)
-  for(const [x,z,h] of [[980,-2444,9],[983,-2447,12],[996,-2487,10],
-    [994,-2502,7],[1008,-2460,9],[930,-2517,7],[965,-2529,10],
-    [966,-2386,8],[928,-2437,10],[937,-2371,8],[816,-2478,7],[824,-2479,10],
-    [624,-2365,9],[617,-2350,7],[609,-2352,8],[280,-2280,9],[265,-2275,8]])
-    tree(s,x,z,h)
 }

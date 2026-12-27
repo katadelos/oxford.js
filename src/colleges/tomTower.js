@@ -1,5 +1,6 @@
 import {statue} from '../activity/people/statue.js'
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {site} from '../core/site.js'
 import {building} from '../architecture/building.js'
 import {facade} from '../core/facade.js'
@@ -7,7 +8,7 @@ import {face,pi,sides,ash,trim,shadow,iron,oak} from '../architecture/range.js'
 import {archPath,section} from '../architecture/profiles.js'
 import {stoneTrace,insetContour} from '../architecture/stoneTrace.js'
 import {mouldings} from '../architecture/nearby.js'
-import {tomAngle} from './tomTerrace.js'
+import {tomAngle} from '../survey/tomSurvey.js'
 
 // Tom Tower, 1899, before the 1901 work on the pinnacles. The St Aldate’s
 // elevation and shaft divisions follow the LCCN 2002708037 photochrom and
@@ -65,6 +66,7 @@ function head(r,b,s,h){
 // The central bay is a canopied niche. The two glazed pairs on the west
 // fork below a reversed drop, the east has a row of short cusped lights.
 function greatLight(f,id,court){
+  if(costs)f=costs.part(f,id)
   const quad=mouldings(f,250),{plane,bevel}=stoneTrace(quad)
   const b=court?7.6:8.42,s=11.2,r=2.26,h=2.42
   const mouth=head(r,b,s,h),inner=head(r-.18,b+.18,s,h-.18)

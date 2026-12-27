@@ -1,3 +1,4 @@
+import {magdalenEdge,whitesFarm} from './cowleyFields.js'
 import {crest,lancet} from '../../colleges/collegeGothic.js'
 import {masonry} from '../../architecture/materials.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
@@ -155,7 +156,7 @@ export function barracks(s){
   parcel([[4104,1410],[4206,1473],[4192,1517],[4172,1522],[4068,1461]],gravel)
   path([[4066,1463],[4092,1410],[4106,1388]],3.3)
   path([[4026,1491],[4150,1556],[4176,1518]],3.3)
-  belt(s,[[4005,1502],[3953,1585],[3916,1671]],7.5,17)
+  whitesFarm(s)
   belt(s,[[4150,1568],[4230,1605]],8.8,14)
   belt(s,[[4171,1238],[4247,1119]],8.4,16)
   // Wood Farm and the dense western edge of Magdalen Wood.
@@ -163,8 +164,5 @@ export function barracks(s){
   outbuilding(4153,621,4178,612,7.5,4.52)
   outbuilding(4160,651,4181,641,8)
   outbuilding(4115,613,4119,624,5)
-  for(let j=0;j<11;j++){
-    const x=4127+j*20
-    belt(s,[[x,758-j*7],[x+85,960-j*8]],10.87+j%4,14)
-  }
+  magdalenEdge(s)
 }

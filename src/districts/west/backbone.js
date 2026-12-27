@@ -1,39 +1,9 @@
+import {crossing,bridges} from './backboneLevels.js'
 import {placed} from '../../core/placement.js'
 import {grid} from '../../survey/southRoads.js'
-import {backboneAngle} from '../../survey/grandpontSurvey.js'
+import {route,stream,ditch} from '../../survey/westStreetSurvey.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
-import {tree} from '../../landscape/trees.js'
-
-// Devil's Backbone, c.1910, adjoining Hinksey Halt. The Lake Street
-// bridge and high GWR crossing are in southWorks. The OS 25-inch
-// sheet (SP 510 044) marks an F.B. at the bend in Hinksey Stream.
-// South Oxford History, Meaning of street names, quotes the 1814
-// estate map. The path predates both the reservoir and the railway.
-const landing=[309-32*Math.cos(backboneAngle),1907+32*Math.sin(backboneAngle),-7.7]
-const stream=[[193,2042,-7.99],[179,2050,-7.99]]
-const ditch=[[58.8,2168.5,-8.08],[51,2178,-8.08]]
-const route=[
-  landing,[269,1930,-7.82],[249,1946,-7.97],[226,1964,-8.08],
-  [209,1979,-8.14],[201,1988,-8.22],[198,1994,-8.24],[196.8,2009,-8.2],
-  [195,2030,-8.12],...stream,[165,2056.8,-8.14],[149,2064,-8.24],
-  [140,2071,-8.33],[125,2087,-8.32],[109,2109,-8.28],[90,2132,-8.24],
-  [74,2150,-8.16],...ditch,[51,2180,-8.04]
-]
-export const backboneRoads=[[route.map(([x,z])=>[x,z]),2.22,false]]
-
-function span([[x,z,y],[X,Z]],width,bays){
-  const length=Math.hypot(x-X,z-Z)
-  return {a:(X+x)/2,b:(Z+z)/2,y,c:(x-X)/length,t:(Z-z)/length,length,width,bays}
-}
-const bridges=[span(stream,2.19,5),span(ditch,1.98,3)]
-export function backboneDeck(a,b){
-  if(a<48||a>196||b<2039||b>2181)return null
-  for(const p of bridges){
-    const x=a-p.a,z=b-p.b
-    if(Math.abs(x*p.c-z*p.t)<=p.length/2+.13&&Math.abs(z*p.c+x*p.t)<=p.width/2)return p.y
-  }
-  return null
-}
+import {closeStand} from './isisMeadows.js'
 
 // EA 1m DTM/DSM: the meadow falls to 54.8m OD. Earth views at
 // 186,2046 and 242,1976 show the same bend but also a much later
@@ -53,7 +23,11 @@ export function gradeBackbone(){
     if(d>=8)return h
     for(const p of bridges){
       const u=a-p.a,v=b-p.b
-      if(Math.abs(u*p.c-v*p.t)<p.length/2-1.63&&Math.abs(v*p.c+u*p.t)<9)return h
+      const along=u*p.c-v*p.t,across=Math.abs(v*p.c+u*p.t)
+      // The NE approach turns over one dry four-metre sample under
+      // the last few boards (190.25,2042.32). Seat that shoulder too.
+      if(p===crossing&&along>p.length/2-2.8&&across<1.4)continue
+      if(Math.abs(along)<p.length/2-1.63&&across<9)return h
     }
     const t=Math.max(0,(d-2.76)/5.24)
     return y-.035+(h-y+.035)*t*t*(3-2*t)
@@ -136,12 +110,18 @@ export function backbone(s){
   rail(s,177.3,2048.3,151,2059.6)
   rail(s,143,2073.9,156,2064.8)
   rail(s,81.1,2144,93.3,2130.8)
-  for(const [x,z,h] of [[235,1942,7],[222,1956,5],[202,1967,7],
-    [202.8,2009,6],[189.4,2018,8],[179,2021,9],[170,2032,7],
-    [196,2049,9],[188.4,2058,6],[199,2061,8],[207,2069,11],
-    [207,2094,8],[224,2102,9],[154,2055,5],[156,2065,6],
-    [106,2101,5],[96,2118,7],[82,2131,6],[66,2153,7],
-    [116,2118,8],[84,2152,7],[74,2171,8],[42,2162,6]])tree(s,x,z,h)
+  // A break on the far side of the F.B. opens the long meadow.
+  // Use the two dry lips of the bend, outside the graded stream bed.
+  closeStand(s,[
+    [235,1942,7,'pollard'],[222,1956,5,'pollard'],[202,1967,7,'alder'],
+    [202.8,2009,6,'alder'],[189.4,2018,8,'pollard'],[179,2021,9,'willow'],
+    [170,2032,7,'pollard'],[196,2049,9,'alder'],[185,2059,6,'pollard'],
+    [202,2061,8,'pollard'],[207,2069,11,'willow'],[202,2092,8,'alder'],
+    [224,2102,9,'alder'],[154,2055,5,'pollard'],[156,2065,6,'pollard'],
+    [106,2101,5,'pollard'],[96,2118,7,'alder'],[82,2131,6,'pollard'],
+    [66,2153,7,'alder'],[116,2118,8,'pollard'],[84,2152,7,'pollard'],
+    [74,2171,8,'willow'],[42,2162,6,'alder']
+  ])
   // Broken patches of rushes beside the footbridge leave the banks visible.
   for(const [u,v] of [[170,2034],[180,2028],[197,2053],[191,2062],[203,2060],[198,2078],[152,1984]]){
     for(let j=0;j<16;j++){

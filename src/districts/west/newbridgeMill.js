@@ -1,3 +1,4 @@
+import {mill} from './newbridgeLevels.js'
 import {Color} from 'three'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
@@ -23,25 +24,10 @@ import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
 // Do not project the modern extension (W75/1214) over the lost water mill.
 const period=1900
 const source='OS 25-inch SP 402 018, plot 139. POX0650741, Newbridge Mill c.1900, SW view.'
-const w=15.94,d=8.26,h=6.34,r=3.33
+const {a,b,angle,w,d,floor}=mill
+const h=6.34,r=3.33
 const stone=material('rubble','#b7a88e'),dress=material('ashlar','#cabb9f')
 const chalk=material('paint','#d4ccaf'),oak='#664c35',oldOak='#504131',iron='#403e35',slates='#726e60'
-const a=-10819.55,b=4643.35,angle=-.291,c=Math.cos(angle),s=Math.sin(angle)
-const floor=.405
-
-// One datum across the meal floor and the house sill. Only the
-// dry gallery beside the wheel pit has a walking surface in the mill.
-export function millFloor(e,n){
-  const x=(e-a)*c+(n-b)*s,z=(n-b)*c-(e-a)*s
-  if(x>=10.65&&x<=25.1&&z>=-15.35&&z<=-d)return floor
-  if(x>=10.65&&x<=w&&z>=-d&&z<=0)return floor
-  if(x>=w&&x<=28&&z>=-6.92&&z<=0)return floor
-  if(x>=w&&x<=25.1&&z>=-d&&z< -6.92)return floor
-  if(Math.abs(x-23.32)<.81&&z>0&&z<.52)return floor-.09
-  if(Math.abs(z+11.64)<1.17&&x>25.1&&x<26.48)return floor-.12*(x-25.1)
-  return null
-}
-
 function millLight(f,id,x,y,width,height,lights=2,rows=3){
   f.opening({id,x,y,width,height,lights,rows,kind:'casement',trim:chalk,sill:dress})
   f.box(x,y+height/2+.072,.013,width+.34,.144,.115,oldOak)

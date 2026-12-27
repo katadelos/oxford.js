@@ -1,9 +1,13 @@
 import {hardwickHedges,gateways} from '../../survey/hardwick.js'
-import {broadleaf,gardenTree,tree,willow,shrub} from '../../landscape/trees.js'
+import {gardenTree,shrub} from '../../landscape/trees.js'
 import {current} from '../../landscape/v2/season.js'
 import {plantStand} from '../../landscape/v2/trees.js'
 import {path,parcel,oval} from '../../landscape/cover.js'
 import {run} from '../../architecture/range.js'
+import {hardwickMeadows,woodland} from './hardwickMeadows.js'
+import {hardwickSides,hardwickDrains} from '../../survey/hardwickMasks.js'
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
+import {fieldSeed} from '../../landscape/v2/fieldEcology.js'
 import {margins,field,ridges} from './hardwickFlora.js'
 
 function standards(s,species,points){
@@ -20,7 +24,7 @@ function standards(s,species,points){
 // scale. Individual rotations, cut dates and hedge management inferred.
 // The OS tree symbols distinguish orchard, scattered trees and belts.
 // Species and the number of stems within a group are estimates.
-function park(s,{hedge}){
+function park(s,{place,belt}){
   // North Lodge avenue. Two rows draw together at the bend. Keep the
   // centre open all the way from the lodge to the lower turn.
   field('park',[[-14209,-412],[-14045,-320],[-13915,-226],[-13743,-42],[-13646,38],
@@ -33,7 +37,7 @@ function park(s,{hedge}){
       const [x,z]=line[j-1],[a,b]=line[j],count=Math.round(Math.hypot(a-x,b-z)/18)
       for(let i=0;i<count;i++){
         const t=i/count
-        broadleaf(s,x+t*(a-x),z+t*(b-z),14.6+1.8*Math.cos(i*2.4+b),true)
+        place('lime',x+t*(a-x),z+t*(b-z),14.6+1.8*Math.cos(i*2.4+b),.91)
       }
     }
   }
@@ -54,7 +58,7 @@ function park(s,{hedge}){
     [-13677,262,11],[-13665,262,13],[-13590,280,12],[-13637,293,9],
     [-13644,314,11],[-13575,346,14],[-13599,376,13],[-13617,367,10],
     [-13716,353,12],[-13759,311,14],[-13881,85,10],[-13912,197,14]
-  ])broadleaf(s,...p,true)
+  ])place(p[2]>=13?'oak':'ash',...p,1.02)
   // Churchyard 59. The south walk meets the footpath outside the
   // splayed boundary. Keep the pair west of the tower off the footpath.
   parcel([[-13663,246],[-13634,234],[-13620,265],[-13649,277]],{colour:'#839052',height:.097})
@@ -79,29 +83,16 @@ function park(s,{hedge}){
     [[-13973,-342],[-13914,-330],[-13901,-329]],
     [[-13911,-314],[-13902,-283],[-13884,-244],[-13843,-239],
       [-13804,-198],[-13798,-164],[-13770,-134],[-13740,-109]]
-  ])belt(s,line,11.5,12,.17)
+  ])belt(line,11.5,12,.17)
   for(const p of [[-13750,18],[-13745,44],[-13728,29],[-13714,36]])gardenTree(s,...p,6)
-  hedge([[-14240,-337],[-14277,-297],[-14325,-268],[-14358,-189],[-14405,-84]],1.18)
-}
-
-function belt(s,line,height,step,conifers=0){
-  for(let i=1;i<line.length;i++){
-    const [a,b]=line[i-1],[x,z]=line[i],count=Math.ceil(Math.hypot(x-a,z-b)/step)
-    for(let k=0;k<count;k++){
-      const t=k/count,X=a+(x-a)*t,Z=b+(z-b)*t
-      const h=height*(.94+.21*Math.sin(4.7*X+.28*Z))
-      if(Math.abs(Math.sin(X*2.17+Z))<conifers)tree(s,X,Z,h,0,true)
-      else broadleaf(s,X,Z,h)
-    }
-  }
 }
 
 // Ducklington to the ford above Hardwick Mill. FPM 7 in Fjordr,
 // Historic Extent of Floodplain Meadows (2022), fig.27 and pp.41–42,
 // identifies the meadow allotments between the two arms of the Windrush
 // from the 1838 tithe. The 25-inch shows the later straight divisions.
-// The generated Windrush trace already plants many northern divisions.
-function upperMead(s,{hedge,reeds,ditch}){
+// The county trace supplies the northern divisions away from the rides.
+function upperMead(s,{hedge,reeds},{place,belt}){
   field('grazing',[[-14591,-677],[-14541,-641],[-14606,-478],[-14606,-629]])
   field('wheat',[[-14538,-641],[-14480,-608],[-14431,-574],[-14389,-539],[-14347,-511],[-14240,-441],
     [-14306,-287],[-14606,-460]],31)
@@ -120,8 +111,6 @@ function upperMead(s,{hedge,reeds,ditch}){
   field('wet',[[-13664,-134],[-13532,-286],[-13414,-194],[-13383,-141],[-13282,-94],
     [-13241,-53],[-13329,86],[-13391,63],[-13430,21],[-13542,-37]])
   field('hay',[[-13704,-40],[-13658,-125],[-13541,-35],[-13615,36],[-13647,7]],-54)
-  ditch([[-13849,-507],[-13856,-471],[-13929,-438],[-13914,-407]])
-  ditch([[-13650,-425],[-13559,-319],[-13462,-243],[-13308,-194]])
   // Outside the eight-metre main channel, broken at both landings.
   reeds([[-14009,-361],[-14012.1,-352],[-14013,-349]],1.85,true)
   reeds([[-14010,-338],[-14002,-336.4],[-13990,-333.3]],2.55)
@@ -142,13 +131,13 @@ function upperMead(s,{hedge,reeds,ditch}){
   reeds([[-13710,-251],[-13645,-212],[-13615,-247],[-13552,-252],[-13501,-209]],3.9)
   for(const p of [[-14399,-619,7],[-14258,-562,6],[-14003,-380,7],[-13943,-337,8],
     [-13872,-323,6],[-13861,-323,7],[-13787,-270,8],[-13625,-244,7],[-13432,-166,8]])
-    willow(s,...p)
+    place('willow',...p,.94)
   // Plantation 11 returns as a single, partly coniferous belt on 61.
   // Keep the access south of it, and the winding channel to its east.
   field('wood',[[-13447,35],[-13410,35],[-13389,86],[-13355,88],[-13322,140],
     [-13390,198],[-13449,274],[-13449,257],[-13395,191],[-13399,137]])
-  belt(s,[[-13432,43],[-13406,91],[-13369,97],[-13343,136],[-13384,172]],11,10)
-  belt(s,[[-13410,65],[-13393,148],[-13378,163],[-13440,252]],10,12,.46)
+  belt([[-13432,43],[-13406,91],[-13369,97],[-13343,136],[-13384,172]],11,10)
+  belt([[-13410,65],[-13393,148],[-13378,163],[-13440,252]],10,12,.46)
   for(const [a,b] of [[-13460,142],[-13453,134],[-13436,126],[-13431,139],[-13444,144],[-13451,151]])
     gardenTree(s,a,b,6.4)
   hedge([[-13464,146],[-13432,117],[-13424,142],[-13450,160],[-13462,153]],1.05,'trimmed')
@@ -158,8 +147,6 @@ function upperMead(s,{hedge,reeds,ditch}){
     [-13496,395]])
   field('hay',[[-13446,439],[-13274,248],[-13240,272],[-13226,312],[-13208,337],
     [-13205,404],[-13221,429]],-4)
-  hedge([[-13444,432],[-13274,247],[-13243,268],[-13231,293]],1.06)
-  hedge([[-13270,246],[-13352,194]],1.03)
   field('wet',[[-13333,185],[-13317,167],[-13306,183],[-13240,169],[-13216,136],
     [-13188,212],[-13225,248],[-13200,263],[-13228,295],[-13242,272]])
   reeds([[-13294,155],[-13286,170],[-13259,168],[-13229,180]])
@@ -167,13 +154,13 @@ function upperMead(s,{hedge,reeds,ditch}){
   reeds([[-13192,181],[-13186,215],[-13216,247]],2.8)
   reeds([[-13200,271],[-13212,287],[-13202,302],[-13174,322]],2.4)
   reeds([[-13181,328],[-13152,348],[-13146,364]],4.1)
-  for(const p of [[-13283,177,7],[-13253,177,6.1],[-13200,228,8.1],[-13226,287,6.4]])willow(s,...p)
+  for(const p of [[-13283,177,7],[-13253,177,6.1],[-13200,228,8.1],[-13226,287,6.4]])place('willow',...p,.94)
 }
 
 // The mill footbridges face the open meadows. The northern parcels are
 // drawn right up to the field drains, with no continuous hedge forced
 // round the river. OS 40, the small loop, carries the marsh symbol.
-function millMeadows(s,{ditch,reeds,clump}){
+function millMeadows(s,{reeds,clump}){
   field('hay',[[-13201,138],[-13149,56],[-12972,199],[-13063,319],
     [-13078,303],[-13105,331],[-13132,315],[-13179,253]],39)
   field('wet',[[-13211,138],[-13271,106],[-13217,-14],[-13152,51]])
@@ -186,12 +173,6 @@ function millMeadows(s,{ditch,reeds,clump}){
     [-12874,443],[-12877,455]],-54)
   field('wet',[[-12871,445],[-12849,429],[-12817,439],[-12837,448],[-12862,465]])
   field('wet',[[-12844,509],[-12835,477],[-12749,450],[-12724,550],[-12714,583],[-12804,542]])
-  ditch([[-13190,8],[-13139,60],[-13085,91],[-12967,196],[-13019,272],[-13012,378]])
-  ditch([[-12841,8],[-12878,92],[-12817,113],[-12825,167],[-12800,195],[-12827,225],
-    [-12777,268],[-12727,306],[-12691,351],[-12643,358],[-12604,354],[-12561,368],[-12527,356]])
-  ditch([[-12525,356],[-12502,364],[-12465,371],[-12403,396],[-12339,410],[-12231,446],
-    [-12182,469],[-12123,495],[-12061,476],[-11983,406]])
-  ditch([[-12756,437],[-12735,461],[-12720,441],[-12699,468],[-12697,538],[-12658,517]])
   reeds([[-13186,264],[-13172,283],[-13149,307],[-13131,337]],2.9)
   reeds([[-13097,320],[-13082,305],[-13059,327],[-13055,357],[-13031,377]],2.7)
   reeds([[-13065,396],[-13037,398]],2.7)
@@ -327,7 +308,6 @@ function manor(s,{hedge,clump,windrow}){
     [-12863,650],[-12877,679],[-12886,699],[-12897,712]],1.24,'trimmed')
   hedge([[-12950,709],[-12937,730]],1.13,'trimmed')
   hedge([[-12885,816],[-12894,824],[-12889,846],[-12812,935]],1.19,'overgrown')
-  hedge([[-12808,936],[-12795,960],[-12761,991]],1.24)
   // OS 24. Seven symbols in the fold. A clear diagonal footpath passes
   // the west cheek of the orchard to the sheds on plot 21.
   orchard(s,[[-12869,750],[-12852,750],[-12830,783],[-12833,797],[-12854,810],[-12875,809]],[
@@ -339,7 +319,7 @@ function manor(s,{hedge,clump,windrow}){
 // Plot 22. The water line makes the long eastern boundary of the farm
 // and turns again below the footbridge. Separate the two soft margins
 // at the crossing. The bank section supplies the exposed sides of the cut.
-function eastFields(s,{hedge,ditch,reeds,windrow}){
+function eastFields(s,{reeds,windrow},{belt}){
   field('wet',[[-12704,587],[-12727,528],[-12652,473],[-12626,427],
     [-12557,498],[-12594,628]])
   field('cut',[[-12588,642],[-12565,548],[-12494,527],[-12367,580],[-12178,478],
@@ -358,8 +338,8 @@ function eastFields(s,{hedge,ditch,reeds,windrow}){
   field('rough',[[-11788,431],[-11620,431],[-11571,603],[-11659,688],
     [-11681,698],[-11710,682],[-11740,628],[-11792,604],[-11783,552]])
   field('wood',[[-11659,700],[-11573,642],[-11572,677],[-11616,712]])
-  belt(s,[[-11646,697],[-11614,678],[-11577,652]],8.2,11)
-  belt(s,[[-11615,706],[-11575,671]],9.1,10)
+  belt([[-11646,697],[-11614,678],[-11577,652]],8.2,11)
+  belt([[-11615,706],[-11575,671]],9.1,10)
   field('wet',[[-11685,812],[-11621,868],[-11576,913],[-11570,1033],[-11665,1034]])
   field('grazing',[[-11705,1056],[-11685,1057],[-11637,1152],[-11574,1219],[-11574,1259],
     [-11620,1289],[-11682,1096]])
@@ -375,13 +355,6 @@ function eastFields(s,{hedge,ditch,reeds,windrow}){
   field('wheat',[[-12157,1198],[-12155,1170],[-11947,1580],[-12109,1682],
     [-12454,1236],[-12361,1096]],43)
   field('hay',[[-11871,978],[-11744,1052],[-11710,1052],[-11637,1271]],42)
-  hedge([[-12569,646],[-12551,563],[-12495,528]],1.02)
-  hedge([[-12495,528],[-12370,575],[-12183,471]],.99)
-  hedge([[-12190,798],[-12069,623]],1.03)
-  hedge([[-12476,716],[-12478,889],[-12560,944]],1.18)
-  hedge([[-12033,939],[-12159,1184],[-12361,1085],[-12469,723]],1.06)
-  ditch([[-12123,507],[-12055,622],[-11925,874],[-11890,941]])
-  ditch([[-11872,984],[-11808,1092],[-11633,1286]])
   reeds([[-11826,583],[-11772,610],[-11756,662],[-11738,679],[-11744,718]],4)
   for(const line of [
     [[-12710,613],[-12677,719],[-12610,890],[-12548,1039]],
@@ -431,15 +404,13 @@ function allotments({hedge}){
   }
   ridges(f,patches)
   path([point(0,0),point(f.w,0)],2.14,{colour:'#ad9165',height:0,priority:14})
-  hedge([[-13124,998],[-13266,1090],[-13238,1130]],1.02)
-  hedge([[-13231,1143],[-13206,1180],[-13070,1091]],.97)
   hedge([[-13082,1031],[-13093,1014],[-13107,993]],.91,'laid')
 }
 
 // South across the gravel. The long lands south of the Round Tree
 // continue towards Brighthampton. Field vegetation is sparse at the
 // scraped western edge of pit 281 and coarser in its deeper bottom.
-function south(s,{hedge,reeds,clump}){
+function south(s,{reeds,clump}){
   field('barley',[[-13582,952],[-13452,833],[-13355,934],[-13201,842],[-13125,987],
     [-13269,1088],[-13463,1212]],-34)
   field('grazing',[[-13467,1218],[-13268,1099],[-13209,1184],[-13410,1309]])
@@ -471,19 +442,6 @@ function south(s,{hedge,reeds,clump}){
   field('grazing',[[-12933,1998],[-12885,1919],[-12796,1998]])
   field('wheat',[[-13085,1732],[-12928,1666],[-12851,1584],[-12766,1652],
     [-12656,1548],[-12591,1731],[-12539,1869],[-12476,1998],[-12785,1998]],119)
-  hedge([[-13415,812],[-13352,921],[-13204,850]],1.07)
-  hedge([[-13404,1176],[-13278,1098]],1.12)
-  hedge([[-13400,1305],[-13211,1185]],1.28)
-  hedge([[-13402,1492],[-12967,1206]],1.06)
-  hedge([[-13402,1703],[-13223,1584],[-12891,1398],[-12859,1367]],1.28)
-  hedge([[-13399,1863],[-13096,1732],[-12937,1658],[-12842,1580],[-12731,1465]],.95)
-  hedge([[-13338,1462],[-13223,1582],[-13099,1728],[-12989,1811],[-13165,1997]],1.12)
-  hedge([[-12759,996],[-12616,909]],1.26)
-  hedge([[-12987,1144],[-12778,1010],[-12656,1189],[-12535,1106]],1.19)
-  hedge([[-12810,1301],[-12663,1193]],1.06)
-  hedge([[-12723,1259],[-12640,1343],[-12699,1429]],1.04)
-  hedge([[-12636,1178],[-12528,1252],[-12487,1228]],1.28)
-  hedge([[-12659,1539],[-12767,1646],[-12844,1578]],.89)
   // Round Tree. The OS gives its name and position. Oak and mature
   // spread are a choice. Keep the bole on the north cheek of the gate.
   standards(s,'oak',[[-12836,1320,14.9]])
@@ -501,15 +459,29 @@ function south(s,{hedge,reeds,clump}){
 }
 
 export function hardwickFields(s){
-  const edges=margins(s)
-  park(s,edges)
-  upperMead(s,edges)
+  const edges=margins(s),woods=woodland(s)
+  park(s,woods)
+  upperMead(s,edges,woods)
+  hardwickMeadows(s,woods,edges)
   millMeadows(s,edges)
   villageOrchards(s,edges)
   manor(s,edges)
-  eastFields(s,edges)
+  eastFields(s,edges,woods)
   allotments(edges)
   south(s,edges)
+  woods.finish()
+  // The same measured runs reserve the field margins in the county
+  // trace. Keep the living field bank under each long length of thorn.
+  const runs=hardwickSides.map(([height,management,points])=>{
+    const [a,b]=points[0]
+    edges.bank(points)
+    return {points,width:1.09,height,management,seed:fieldSeed(a,b)}
+  })
+  for(const points of hardwickDrains){
+    edges.ditch(points)
+    runs.push({points,management:'ditch',seed:fieldSeed(...points[0])})
+  }
+  fieldHedges(s,runs)
   // Put the brush of the pleachers towards the stock. The short east
   // hedge on the way to the village is uninterrupted by gateways.
   for(const line of hardwickHedges){

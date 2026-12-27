@@ -1,3 +1,6 @@
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {gateWear} from '../../landscape/v2/wear.js'
+
 // OS 25-inch SP 39–42 15–17. Blenheim Palace Parkland Management
 // Plan (March 2014), §§2.3.5–7 and 4.8.12–15, West Valleys timeline,
 // 1900 panel. Leave the low meadows and the open wolds clear. Field
@@ -11,24 +14,20 @@ export function outerWest(planting){
   walk([[-8330,-9296],[-8284,-9286],[-8229,-9282],[-8184,-9271],[-8149,-9266],[-8100,-9271]],2.71)
   walk([[-8669,-9320],[-8686,-9288],[-8716,-9217],[-8746,-9172],[-8781,-9128],
     [-8817,-9096],[-8868,-8993],[-8911,-8924],[-8952,-8869],[-8985,-8802],[-9012,-8733],[-9053,-8659],[-9057,-8552]],3.89)
-  walk([[-8842,-9116],[-8793,-9115],[-8729,-9125],[-8634,-9143],[-8571,-9152],
-    [-8497,-9131],[-8418,-9105],[-8291,-9087],[-8218,-9063],[-8175,-9038]],1.48)
+  const footpath=[[-8842,-9116],[-8793,-9115],[-8729,-9125],[-8634,-9143],[-8571,-9152],
+    [-8497,-9131],[-8418,-9105],[-8291,-9087],[-8218,-9063],[-8175,-9038]]
+  walk(footpath,1.48)
 
   valley(planting)
   northFields(planting)
   southFields(planting)
 
-  // Conifer symbols inside the new plantations, mixed wood on the
-  // lower slopes. Keep the East End allotments separate from High Park.
-  wood([[-8689,-9246],[-8664,-9304],[-8518,-9233],[-8534,-9196],[-8570,-9162],
-    [-8640,-9203]],15,10,17,.88)
+  bolton(planting)
   hedge([[-8674,-9313],[-8701,-9260],[-8730,-9198],[-8771,-9210],[-8846,-9247],
     [-8805,-9391]],1.38)
   hedge([[-8838,-9402],[-8871,-9348],[-8937,-9227]],1.54)
-  hedge([[-8654,-9315],[-8613,-9313],[-8537,-9294],[-8414,-9261],[-8367,-9249]],1.42)
-  hedge([[-8361,-9245],[-8302,-9202],[-8262,-9170],[-8235,-9131],[-8211,-9079]],1.59)
-  hedge([[-8539,-9251],[-8567,-9165]],1.65)
-  hedge([[-8571,-9148],[-8401,-9102],[-8298,-9084]],1.41)
+  // The south bank of 119 follows every turn of the footpath.
+  hedge([...footpath.slice(4,7).map(([a,b])=>[a,b+4]),[-8298,-9084]],1.41)
   hedge([[-8291,-9187],[-8368,-9105]],1.33)
   hedge([[-8294,-9078],[-8377,-9004],[-8271,-8981]],1.55)
   hedge([[-8266,-9062],[-8357,-8958],[-8327,-8932],[-8246,-9019]],1.21)
@@ -54,6 +53,51 @@ export function outerWest(planting){
   hedge([[-8631,-8520],[-8784,-8574]],1.48)
   wood([[-8877,-8764],[-8841,-8760],[-8833,-8716],[-8841,-8684],[-8819,-8648],
     [-8784,-8621],[-8809,-8586],[-8868,-8632],[-8919,-8681],[-8924,-8727]],18,13,21,.62)
+}
+
+// Combe Lodge and East End, SP 41 15. The OS separates the park
+// wall, a line of trees just inside, and the field bank across the
+// road. Leave the lodge approach open to the start of the ride.
+function bolton({wood,stand,hedge}){
+  hedge([[-8758,-9590],[-8716,-9520],[-8648,-9439],[-8566,-9385],
+    [-8481,-9330],[-8408,-9288],[-8370,-9275]],2.07,.72,'wall')
+  hedge([[-8355,-9265],[-8298,-9219],[-8233,-9171],[-8206,-9137],
+    [-8186,-9100],[-8170,-9047]],2.07,.72,'wall')
+  for(const [a,b,h] of [[-8643,-9448,19],[-8629,-9438,16],[-8591,-9415,21],
+    [-8531,-9371,18],[-8519,-9365,19],[-8502,-9357,18],[-8469,-9337,17],
+    [-8444,-9321,19],[-8433,-9315,21],[-8410,-9302,18],[-8398,-9293,14]]){
+    stand(a,b,h,false,7,true,'oak')
+  }
+
+  // Conifer symbols in 123, right up to the footpath. The oblique
+  // return of 122 follows the copse. Tillage, grazing and the depth
+  // of wear in the break opposite the lodge are interpretations.
+  const copse=[[-8689,-9246],[-8664,-9304],[-8518,-9233],[-8534,-9196],
+    [-8570,-9162],[-8640,-9203]]
+  wood(copse,15,10,17,.88)
+  workedField({use:'wood',points:copse})
+  const north=[[-8654,-9315],[-8613,-9313],[-8537,-9294],[-8414,-9261],[-8367,-9249]]
+  const east=[[-8361,-9245],[-8302,-9202],[-8262,-9170],[-8235,-9131],[-8211,-9079]]
+  hedge(north,1.42)
+  hedge(east,1.59)
+  hedge(copse.slice(2,5),1.65)
+  gateWear({from:north.at(-1),to:east[0]})
+  const end=[-8377,-9103],tip=[-8569,-9153]
+  workedField({use:'arable',points:[...north,east[0],east[1],[-8291,-9187],end,
+    tip,copse[4],copse[3],copse[2],copse[1]],edge:1})
+  workedField({use:'hay',points:[[-8291,-9187],east[2],east[3],[-8286,-9082],end],edge:4})
+  // 35 and 117 flank Bolton's Farm. The F.P. goes across both,
+  // with no boundary along its edge until the corner of the copse.
+  workedField({use:'pasture',points:[[-8693,-9244],copse[5],copse[4],tip,[-8635,-9051],
+    [-8760,-9050],[-8735,-9092],[-8771,-9117],[-8724,-9181]]})
+  workedField({use:'hay',points:[[-8833,-9394],[-8801,-9379],[-8838,-9250],
+    [-8730,-9198],[-8775,-9121],[-8965,-9157]],edge:5})
+  // 34 is a single 56.915 acre field. The abrupt pale strip on the
+  // inset is the sheet edge. Work up from Jacob's Hill in one piece.
+  workedField({use:'arable',points:[tip,end,[-8482,-8981],[-8394,-8962],
+    [-8288,-8851],[-8318,-8815],[-8307,-8772],[-8294,-8639],[-8377,-8627],
+    [-8447,-8603],[-8631,-8520],[-8784,-8574],[-8841,-8611],[-8841,-8684],
+    [-8833,-8716],[-8877,-8764],[-8821,-8861],[-8767,-8889],[-8751,-8884]],edge:18})
 }
 
 // Mapleton Valley. The 1900 sheet shows strips on the sides of
@@ -260,9 +304,9 @@ function southFields({line,wood,stand,hedge,walk}){
   hedge([[-9403,-9595],[-9390,-9450],[-9499,-9474],[-9516,-9593]],1.42)
   hedge([[-9361,-9481],[-9359,-9415],[-9426,-9385],[-9507,-9360]],1.54)
   for(const [x,z] of [[-9890,-9447],[-9448,-9537],[-9405,-9563],[-9763,-9070],[-9394,-9145]]){
-    line([[x-13,z-19],[x+13,z-19]],12,5,9)
-    line([[x-14,z+1],[x+11,z+1]],11,5,9)
-    line([[x-19,z+18],[x+8,z+18]],13,5,9)
+    line([[x-13,z-19],[x+13,z-19]],12,5,9,0,'orchard')
+    line([[x-14,z+1],[x+11,z+1]],11,5,9,0,'orchard')
+    line([[x-19,z+18],[x+8,z+18]],13,5,9,0,'orchard')
   }
   for(const p of [[-9976,-9469,15],[-9987,-9472,12],[-9915,-9489,9],[-9877,-9502,11],
     [-9868,-9428,14],[-9852,-9452,12],[-9955,-9463,13],[-9898,-9394,10],

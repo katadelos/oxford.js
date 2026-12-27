@@ -1,16 +1,8 @@
 import * as T from 'three'
-import {engine,engineLength,cabFloor,cabFree,exhaustStride,part,exhaust,lamp} from './engine.js'
-import {coach,coachLength,bogieOffset,axleOffset,coachFree,doorZ} from './coach.js'
-import {railMotor,motorOffset,motorLength} from './motor.js'
-
-const coachCount=kind=>kind==='local'?2:3
-// Distances from the timetable datum to the leading and trailing buffers.
-// A motor changes driving ends. The tank runs round its coaches instead.
-export function trainEnds(kind,dir){
-  if(kind==='motor')return [motorLength/2+dir*motorOffset,motorLength/2-dir*motorOffset]
-  const rake=coachCount(kind)*coachLength
-  return [rake/2+engineLength,rake/2]
-}
+import {engine,cabFloor,cabFree,exhaustStride,part,exhaust,lamp} from './engine.js'
+import {coach,axleOffset,coachFree,doorZ} from './coach.js'
+import {railMotor} from './motor.js'
+import {coachCount,bogieOffset,enginePivot} from './dimensions.js'
 
 // Circa 1912, before the December renumbering. Assume the oldest Dean
 // stock still carries chocolate and cream. Rake lengths, fleet numbers
@@ -28,13 +20,11 @@ export function rollingStock(kind,number,dusk,distant=false){
       car.tailLamp=sign=>{tail.visible=sign===end}
       car.tailLamp(-1)
     }
-    return {...car,length:coachLength,bogieOffset,offset:(i+.5-count/2)*coachLength,
-      doorZ,free:coachFree}
+    return {...car,doorZ,free:coachFree}
   })
   const tank=distant?prairieOutline():engine(number)
   const cab={x:.9,z:-3.47,floor:cabFloor,free:cabFree}
-  return {cars,engines:[{...tank,sign:1,length:engineLength,bogieOffset:4.09,
-    offset:(count*coachLength+engineLength)/2,cab,exhaustStride}]}
+  return {cars,engines:[{...tank,sign:1,cab,exhaustStride}]}
 }
 
 // Keep other trains inexpensive. One batch of opaque panels plus wheels,
@@ -79,7 +69,7 @@ function prairieOutline(){
     for(const k of [-1,1]){
       f.box(0,1.05,k*4.74,2.64,.43,.12,'#b72b1d')
       f.box(k*1.04,.86,3,.59,.84,.94,iron)
-      f.cyl(0,.483,k*4.09,.483,.483,1.64,iron,12,Math.PI/2)
+      f.cyl(0,.483,k*enginePivot,.483,.483,1.64,iron,12,Math.PI/2)
       f.box(k*.935,.61,-.23,.12,.13,3.61,'#aaa496')
     }
     for(const z of [-1.9812,-.1524,1.524])f.cyl(0,.705,z,.705,.705,1.63,iron,12,Math.PI/2)

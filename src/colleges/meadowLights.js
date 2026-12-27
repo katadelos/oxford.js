@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {face,sides} from '../architecture/range.js'
 import {archPath,section} from '../architecture/profiles.js'
 import {mouldings} from '../architecture/nearby.js'
@@ -57,6 +58,7 @@ function spandrels(f,draw,trace){
 }
 
 export function meadowLight(f,id,x,type){
+  if(costs)f=costs.part(f,id)
   const [width,b,t,n,rise]=dimensions[type],w=width/2,h=t-b
   const g=face(f,x,0),draw=mouldings(g),trace=stoneTrace(draw),cuts=[]
   function line(col,x0,y0,x1,y1,z){

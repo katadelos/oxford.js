@@ -1,7 +1,6 @@
 import {georgeStreet,summertownHomes} from './summertownStratfield.js'
 import {cooperative,paradeShops,twiningCase} from './summertownParade.js'
 import {banburyShops} from './summertownBanbury.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
@@ -9,57 +8,6 @@ import {masonry} from '../../architecture/materials.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
 import {run,face,wall,pitch,shell,sash,door,stack,opening,arch,trim,slate,iron,oak,brick,ash,stone,pane,sides,pi} from '../../architecture/range.js'
-
-// Summertown, February 1914. The 1876 OS town plans end south of here.
-// NLS 25-inch, SP 506–509 086–094. The change of sheet near Lonsdale
-// Road also changes the date. Compare the 1911 six-inch revision in
-// Worlledge Associates, Summertown Villa, Heritage Impact Statement
-// (Jan 2022), p.10. Use that revision for the east side north of Lonsdale.
-// Kerbs estimated through the lettering, and along the narrow lanes
-// where only the property lines survive. Names follow the OS plates.
-export const centreRoads=[
-  // Albert Road, Grove Street, Church Street, South Parade.
-  profiledStreet([
-    [-475,-2831,5.6,1.4,1.4],[-436,-2847.5,5.7,1.3,1.5],[-391,-2867.7,5.6,1.4,1.5],
-    [-354,-2883,5.5,1.4,1.4],[-326,-2894.3,5.6,1.4,1.4],[-300.5,-2903,5.8,1.4,1.5]
-  ],false),
-  profiledStreet([
-    [-440,-2761,5.1,1.3,1.3],[-420,-2770.3,5.1,1.3,1.4],[-387,-2784.7,5,1.3,1.4],
-    [-353,-2799,5.1,1.3,1.4],[-319,-2814.4,5.2,1.3,1.4],[-279,-2834,5.5,1.4,1.4]
-  ],false),
-  profiledStreet([
-    [-415,-2696,5.3,1.5,1.5],[-390,-2707.5,5.1,1.4,1.4],[-362,-2720.4,5,1.4,1.4],
-    [-328,-2736,5,1.3,1.4],[-292,-2752,5,1.3,1.4],[-255,-2767,5.6,1.4,1.6]
-  ],false),
-  profiledStreet([
-    [-364,-2595,6.1,1.65,1.67],[-348,-2602,6.1,1.7,1.6],[-327,-2611.2,6.2,1.6,1.8],
-    [-300,-2622.5,6.3,1.65,1.6],[-269,-2635.3,6.1,1.75,1.65],[-242,-2646.2,6,1.6,1.7],
-    [-226.5,-2649,6.5,1.7,1.7]
-  ],false),
-  // Oakthorpe and Thorncliffe. Keep the offset on Oakthorpe Place.
-  profiledStreet([
-    [-438,-2295,6.8,2,2],[-414,-2307,6.9,2,1.9],[-383,-2321,6.9,1.9,1.9],
-    [-361,-2327,6.8,1.9,2],[-326,-2337.3,6.9,2,2],[-292,-2348,7,2,2],
-    [-264,-2357,7,2,1.9],[-225,-2365.3,6.8,2,2],[-187,-2375,7,1.9,2],[-155.5,-2380,7.5,2.1,2.2]
-  ],false),
-  profiledStreet([
-    [-400,-2218,6.6,1.9,2],[-365,-2227,6.7,1.9,1.9],[-321,-2239.8,6.9,2,1.9],
-    [-271,-2254,7,1.9,1.9],[-230,-2265.2,7,1.9,2],[-176,-2280.1,6.9,2,1.9],[-134,-2290,7.2,2,2]
-  ],false),
-  // Beside the old houses at Summer Fields, access to Diamond Cottages.
-  [[[-129.3,-2270],[-118,-2271],[-104,-2276],[-84,-2287]],2.1,false]
-]
-export const centreViews=[
-  ['Summertown shops',-181,-2488,285,1.7,7],
-  ['Twining Brothers',-218,-2644,47,1.7,8],
-  ['Summertown Congregational Church',-229,-2663,72,1.7,12],
-  ['South Parade',-341,-2605,67,1.7,5],
-  ['St John the Baptist, Summertown',-419,-2705,34,1.7,12],
-  ['Grove Street',-356,-2798,247,1.7,5],
-  ['King’s Arms, Summertown',-281,-2842,233,1.7,6],
-  ['Oakthorpe Road',-234,-2363.5,78,1.7,5],
-  ['Thorncliffe Road',-170,-2281.5,254,1.7,6]
-]
 
 const rust='#a4533e',clay='#8a4a3e',stock='#bf966e',white='#ded4c0',grey='#83776c'
 const green='#304c40',wine='#682e28',blue='#374858',gold='#e8c981',chalk='#efe2c6'

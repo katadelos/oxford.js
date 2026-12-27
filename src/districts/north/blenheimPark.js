@@ -1,3 +1,4 @@
+import {a,b,angle,surface} from './blenheimBridgeLevels.js'
 import {carving} from '../../architecture/ornament/relief.js'
 import {posedStatue} from '../../architecture/ornament/figureRelief.js'
 import {building} from '../../architecture/building.js'
@@ -6,32 +7,10 @@ import {material} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
 import {face,pitch,slate} from '../../architecture/range.js'
 import {site} from '../../core/site.js'
-import {heightAt} from '../../landscape/terrain.js'
-import {world} from '../../survey/southRoads.js'
 
 const stone='#c9b28a',trim='#dbc79e',shade='#a18b6e',ashlar='#bba681'
 const dark='#302f29',iron='#383a35',lead='#666560',green='#28433c'
 const sides=[-1,1],pi=Math.PI
-const a=-7109,b=-9916,angle=1.004,c=Math.cos(angle),s=Math.sin(angle)
-
-// OS 25 inch SP 439 164, Vanbrugh's Grand Bridge (NHLE 1052917).
-// EA 1 m DSM along its axis, from the park down to the palace side.
-// The DTM drops to lake level through the centre of the crossing.
-const levels=[[-60,22.93],[-45,23.14],[-25,23.78],[-6,24.52],[0,24.46],
-  [16,23.92],[37,23.36],[49,23.21],[60,23.16]]
-function surface(x){
-  for(let i=1;i<levels.length;i++){
-    const [u,h]=levels[i-1],[v,H]=levels[i]
-    if(x<=v)return h+(x-u)*(H-h)/(v-u)
-  }
-  return levels.at(-1)[1]
-}
-export function blenheimDeck(A,B){
-  const x=c*(A-a)+s*(B-b),z=c*(B-b)-s*(A-a)
-  if(Math.abs(x)>60||Math.abs(z)>5.86)return null
-  return Math.max(surface(x),heightAt(...world(A,B)))
-}
-
 // Ring of cut stones around a circular opening. The spandrel sits
 // behind the projecting voussoirs. Negative springs lie below water.
 function arch(f,x,y,z,r,half,top,depth,thick,n){

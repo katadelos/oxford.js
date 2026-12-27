@@ -1,6 +1,6 @@
 import {extent,horizon} from '../../src/data/heights.js'
 import {bounds} from '../../src/data/wallingfordTerrain.js'
-import {surveyGrid,terrainRevision,townTerrain} from '../../src/landscape/terrain.js'
+import {surveyGrid,terrainRevision,townTerrain,townReady} from '../../src/landscape/terrain.js'
 
 // Mirror the compiler's packed survey. The address table occupies layer
 // zero, followed by the permanent horizon, reusable tiles and detached town.
@@ -28,16 +28,17 @@ export function survey(device){
     const townSize=${side}u;
     const townBase=${field.length}u;
   `
-  let revision=-1
+  let revision=-1,townUploaded=false
   function update(){
     if(revision===terrainRevision)return
     const queue=device.queue
-    if(revision<0){
+    if(townReady&&!townUploaded){
       const padded=new Uint8Array(buffer.size-field.byteLength)
       padded.set(town)
       queue.writeBuffer(buffer,field.byteLength,padded)
-      queue.writeBuffer(buffer,0,field)
+      townUploaded=true
     }
+    if(revision<0)queue.writeBuffer(buffer,0,field)
     for(let i=0;i<slots.length;i++){
       const slot=table[i]&255
       if(revision>=0&&slot&&slots[i]!==slot){

@@ -1,3 +1,4 @@
+import {stairA,stairB,tread,landingLevel,bankB,bankLevel} from './newbridgeLevels.js'
 import {Color} from 'three'
 import {run,face,sides,pi,groundLevel} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
@@ -6,8 +7,6 @@ import {path,parcel,gravel,oval} from '../../landscape/cover.js'
 import {current} from '../../landscape/v2/season.js'
 import {approaches,lanes} from '../../survey/newbridge.js'
 import {mitres} from '../../survey/streetProfile.js'
-import {world} from '../../survey/southRoads.js'
-import {heightAt} from '../../landscape/terrain.js'
 
 // 1900. OS SP4001, pecked towpath, double boundaries of the western
 // ditches, the broad wedge at the mill, embankment hachures south of
@@ -202,21 +201,6 @@ function entrances(scene){
   rail([[-10636.53,5145],[-10636.32,5137],[-10636.07,5134.24]])
 }
 
-// POX0063971, August 1898. A narrow flight between the hedge and
-// the pollard comes down almost end-on to the viewer. Position by
-// the projected front wall. Lower treads and summer waterline inferred.
-const stairA=-10622.58,stairB=5081.34,tread=.344
-const landingLevel=i=>-.245-i*.159
-const bankB=5076.4
-const bankLevel=()=>heightAt(...world(-10624.64,bankB))+.046
-export function landingDeck(a,b){
-  if(b>=bankB&&b<stairB&&a>=-10625.77&&a<=-10621.29){
-    const u=(b-bankB)/(stairB-bankB)
-    return Math.max(heightAt(...world(a,b)),bankLevel()*(1-u)+landingLevel(0)*u)
-  }
-  if(Math.abs(a-stairA)>.668||b<stairB||b>=stairB+10*tread)return null
-  return landingLevel(Math.floor((b-stairB)/tread))
-}
 function landing(){
   const f=run(stairA-.668,stairB,stairA+.668,stairB)
   // A short tongue of retained bank. The shared water mesh cuts back

@@ -10,15 +10,6 @@ import {run,face,shell,pitch,wall,stack,opening,sash,door,arch,trim,slate,pane,i
 // distinguish the tall Iffley houses from the low terraces around the mill.
 // The shop uses follow Kelly’s 1895, p.208, and the 1893 numbering tables.
 // Lettering, stock and some colours are interpretations for 1897.
-export const plainSouthViews=[
-  ['Cape of Good Hope',1271.56,546.81,126,1.68,8],
-  ['Iffley Road',1299.2,595.64,114,1.69,12],
-  ['Circus Terrace',1414.4,615.63,134,1.7,8],
-  ['Cricketers’ Arms',1369.37,714.96,41,1.7,11],
-  ['Temple Street',1484.4,721.75,229,1.7,7],
-  ['Cowley Road and Temple Street',1525.89,652.02,249,1.7,10],
-  ['The Plain from the southeast',1416.41,679.79,312,97,-32]
-]
 const red='#a65b45',brick='#985341',terracotta='#904835',brown='#835243'
 const straw='#c6a370',buff='#b99161',yellow='#bd995c',stucco='#d7cdb8',light='#e3dac9'
 const tile='#7c4539',flashing='#626163',green='#1d3e36',blue='#273846',port='#602c27'

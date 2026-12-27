@@ -3,7 +3,7 @@
 const fs=require('node:fs')
 const {chromium}=require('playwright')
 const hook=require('./oxhook.cjs')
-const cost=require('./oxcosttrace.cjs')
+const {instrument}=require('./oxdevelop.cjs')
 const trace=require('./oxtrace.cjs')
 const acorn=require('../.cache/oxford/recipes/node_modules/acorn')
 
@@ -15,12 +15,12 @@ function inspectors(){
   for(const rel of fs.readdirSync('src',{recursive:true})){
     if(!rel.endsWith('.js'))continue
     const file='src/'+rel,source=fs.readFileSync(file,'utf8')
-    const survey=trace(file,source),workshop=cost(file,source)
+    const survey=trace(file,source),workshop=instrument(file,source)
     for(const code of [survey,workshop]){
       if(code===source)continue
       for(const m of code.matchAll(/from\s*['"]\/(tools\/\w+\.js)['"]/g))required.add(m[1])
     }
-    if(workshop!==source){
+    if(file==='src/core/inspection.js'||source.includes('/inspection.js')){
       try{acorn.parse(workshop,{sourceType:'module',ecmaVersion:'latest'})}
       catch(error){throw Error(file+' workshop: '+error.message)}
       workshops++

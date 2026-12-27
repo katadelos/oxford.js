@@ -1,99 +1,20 @@
 import * as T from 'three'
 import {site} from '../core/site.js'
-import {broadleaf,willow} from '../landscape/trees.js'
+import {timber} from '../districts/north/eatonWoods.js'
+import {fieldHedges} from '../landscape/v2/fieldHedges.js'
+import {lockEdges} from '../survey/canalMargins.js'
+import {lockTrees,poundBanks} from '../districts/north/canalBanks.js'
 import {gravel,path,parcel,lawn,pasture} from '../landscape/cover.js'
-import {heightAt} from '../landscape/terrain.js'
-import {world} from '../survey/southRoads.js'
+import {ground,turf,arches,approachHeight,vergeWidth,landings,outerBank,
+  innerBank,shoulder,apronLevel} from './northCanalLevels.js'
 import {northLocks,northPounds,dukesPounds} from '../survey/northCanal.js'
-import {along,isis,wolvercot} from '../survey/lockSites.js'
 import {house,barn,lime} from '../districts/north/wolvercotHouses.js'
-import {hedge} from '../districts/north/summertownGardens.js'
 import {railwayTrack} from '../districts/north/thruppRail.js'
 import {slate,sides} from '../architecture/range.js'
 
 const [roundham,green,duke,stop]=northLocks
 const brick='#925741',stone='#b09e81',cap='#c5b596',iron='#32322f'
 const tar='#342d25',paint='#e4dfca',oak='#806144',earth='#a49276'
-const ground=(a,b)=>heightAt(...world(a,b))
-const turf=[roundham,green,duke].map(lock=>({
-  lock,c:Math.cos(lock.angle),s:Math.sin(lock.angle)
-}))
-
-// OS 25 inch SP 48 14, 49 13, 48 11 and 48 10. Cherwell Oxford
-// Canal appraisal (2012) §§6.35–38, 7.19–21. Fixed crossings include
-// both the stone arches at Yarnton Lane (NHLE 1290142) and King's
-// Wharf, and the red brick towpath arch across the Cut (NHLE 1286500).
-// Widths at the crown from OS, rises, parapets and approach grades inferred.
-const arches=[
-  [226,-2624.3,-7494.4,-.431,5.7,roundham.low,23,brick],
-  [227,-2282,-7003,-.614,2.33,roundham.low,19,brick],
-  [228,-2089.35,-6826,-1.153,5.7,roundham.low,20,stone],
-  [230,-2026,-5066,.81,7.8,green.low,30,stone],
-  [232,-2215.4,-4130.3,.965,2.35,stop.high,16,brick]
-].map(([number,a,b,angle,width,level,length,wall])=>({
-  number,a,b,angle,width,level,length,wall,c:Math.cos(angle),s:Math.sin(angle),
-  top:level+3.53,ends:[level+.45,level+.45]
-}))
-function roadHeight(arch,x){
-  const t=Math.abs(x)/arch.length
-  return arch.top+(arch.ends[Number(x>0)]-arch.top)*t*t*(3-2*t)
-}
-
-// At Yarnton the road turns off the axis of the arch before reaching
-// the foot of the incline. Splay the earthen approach outside the
-// parapets. Use the same section for the visible bank and walking.
-const vergeWidth=3.8
-function approachHeight(arch,x,z){
-  const u=Math.abs(x),edge=arch.width/2+.17
-  const beyond=Math.abs(z)-edge
-  if(u>=arch.length||beyond>=vergeWidth||beyond>0&&u<=9)return null
-  const y=roadHeight(arch,x),tail=Math.min(1,(arch.length-u)/3)
-  if(beyond<=0&&tail===1)return y
-  const {a,b,c,s}=arch
-  const terrain=ground(a+c*x-s*z,b+s*x+c*z)
-  const bank=beyond>0?Math.min(1,(u-9)/4)*(1-beyond/vergeWidth):1
-  const rise=Math.max(0,y-terrain)
-  return terrain+rise*bank*tail
-}
-
-// Join the level coping at the ends of each chamber. The retaining
-// walls splay out into the wider pounds. At Roundham the tail walk
-// drops more rapidly to pass under the arch of Begbroke Lane.
-const landings=[]
-for(const lock of [...northLocks,wolvercot,isis])for(const end of sides){
-  // The tail at Wolvercot has its own steps to the road bridge.
-  if(lock===wolvercot&&end>0)continue
-  const d=end>0?lock.low:lock.high
-  const narrow=lock===roundham&&end>0
-  const stations=lock===isis&&end<0?[[16.3,2.41],[19.2,3.55]]:
-    lock===isis?[[16.3,2.41],[20,4.08],[25,4.89]]:
-    lock===wolvercot?[[16.3,2.5],[24,4.22],[34,4.86]]:
-    narrow?[[16.3,2.7],[20,3.89],[28,3.55]]:
-    lock===stop?[[16.3,2.7],[25,4.72],[35,5.21]]:
-    [[16.3,2.7],[24,5.65],[36,6.94]]
-  for(const side of sides)for(let i=1;i<stations.length;i++){
-    const point=([x,z])=>along(lock,x*end,z*side)
-    const [a,b]=point(stations[i-1]),[A,B]=point(stations[i])
-    const h=([x])=>lock.high+.48+(d-lock.high-.08)*(x-16.3)/(stations.at(-1)[0]-16.3)
-    const w=Math.hypot(A-a,B-b)
-    landings.push({a,b,w,c:(A-a)/w,s:(B-b)/w,h:h(stations[i-1]),H:h(stations[i]),side:side*end})
-  }
-}
-
-// Splay the banked earth behind each pair of retaining walls. The
-// original level of the earthwork is lost under the dredged margins in
-// the EA terrain. Keep both coping edges and the side spills clear.
-const outerBank=(lock,z)=>lock===green&&z>0||lock===duke&&z<0?7.83:10.9
-const innerBank=(lock,x)=>3.41+Math.max(0,Math.abs(x)-16.3)*(lock===roundham&&x>0?.13:.368)
-function shoulder(lock,x,z){
-  const dx=Math.max(0,Math.abs(x)-16.3)
-  const toe=outerBank(lock,z),edge=innerBank(lock,x)
-  const t=Math.min(1,Math.max(0,(Math.abs(z)-edge)/(toe-edge)))
-  const h=lock.high+.41-(x>0?(lock.high-lock.low)*dx/(lock===roundham?11.7:19.7):0)
-  const base=ground(...along(lock,x,z))
-  return base+Math.max(0,h-base)*(1-t)*(1-dx/10.7)
-}
-
 function lockTurf(){
   const material=new T.MeshLambertMaterial({color:'#818847',side:T.DoubleSide})
   for(const {lock} of turf){
@@ -121,34 +42,28 @@ function lockTurf(){
   }
 }
 
-export function northCanalDeck(a,b){
-  if(a< -2810||a> -430||b< -7800||b> -85)return null
-  for(const arch of arches){
-    const u=a-arch.a,v=b-arch.b
-    if(Math.abs(u)>34||Math.abs(v)>34)continue
-    const x=u*arch.c+v*arch.s,z=v*arch.c-u*arch.s
-    const h=approachHeight(arch,x,z)
-    if(h!==null)return h
+function towApron(f,p){
+  const positions=[],faces=[],widths=[-1.62,-.90,0,.90,1.62]
+  for(let i=0;i<=7;i++)for(const [j,z] of widths.entries()){
+    const x=p.w+p.apron*i/7,n=i*5+j
+    const skirt=i===7||j===0||j===4?.04:0
+    positions.push(x,apronLevel(p,x,z)-f.height-skirt,z)
+    if(i&&j)faces.push(n-6,n-1,n,n,n-5,n-6)
   }
-  for(const p of landings){
-    const u=a-p.a,v=b-p.b
-    if(Math.abs(u)>14||Math.abs(v)>14)continue
-    const x=u*p.c+v*p.s,z=v*p.c-u*p.s
-    if(x>=-.15&&x<=p.w+.15&&Math.abs(z)<1.08)return p.h+(p.H-p.h)*x/p.w
-  }
-  for(const {lock,c,s} of turf){
-    const u=a-lock.a,v=b-lock.b
-    if(Math.abs(u)>30||Math.abs(v)>30)continue
-    const x=u*c+v*s,z=v*c-u*s
-    if(Math.abs(x)<27&&Math.abs(z)<outerBank(lock,z)&&Math.abs(z)>=innerBank(lock,x))
-      return shoulder(lock,x,z)
-  }
-  return null
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geometry.setIndex(faces)
+  geometry.computeVertexNormals()
+  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({color:earth,side:T.DoubleSide}))
+  mesh.receiveShadow=true
+  f.add(mesh)
 }
 
 function lockLandings(){
-  for(const {a,b,w,c,s,h,H,side} of landings){
+  for(const p of landings){
+    const {a,b,w,c,s,h,H,side}=p
     const f=site(0,0,a,b,Math.atan2(s,c))
+    if(p.apron)towApron(f,p)
     const y=(h+H)/2-f.height,t=Math.atan2(H-h,w),l=Math.hypot(w,H-h)
     f.box(w/2,y-.89,0,l+.14,1.59,2.31,brick,0,t)
     f.box(w/2,y-.06,0,l+.12,.12,2.25,earth,0,t)
@@ -218,25 +133,7 @@ function lockPlots(s){
   parcel([[-1989,-6371],[-1838,-6310],[-1847,-6220],[-1861,-6136],[-2068,-6207]],pasture)
   parcel([[-1838,-6310],[-1850,-6304],[-1846,-6291],[-1839,-6289]],lawn)
   parcel([[-2199,-4295],[-2204,-4197],[-2229,-4183],[-2305,-4289]],pasture)
-  for(const [x,z,X,Z] of [
-    [-2858,-7678,-2834,-7653],[-2821,-7646,-2798,-7641],[-2783,-7634,-2754,-7621],
-    [-2735,-7607,-2717,-7589],[-2717,-7589,-2705,-7562],[-2701,-7546,-2688,-7529],
-    [-2857,-7502,-2795,-7525],[-2795,-7525,-2737,-7546],[-2737,-7546,-2703,-7558],
-    [-2686,-7559,-2678,-7562],[-2854,-7481,-2850,-7445],
-    [-2795,-7770,-2758,-7705],[-2758,-7705,-2727,-7649],[-2712,-7615,-2685,-7563],
-    [-2761,-7747,-2705,-7647],[-2705,-7647,-2677,-7602],[-2677,-7602,-2644,-7546],
-    [-2654,-7522,-2636,-7501],[-2611,-7489,-2595,-7466],
-    [-2592,-7524,-2599,-7555],[-2599,-7555,-2616,-7627],[-2616,-7627,-2626,-7674],
-    [-2563,-7534,-2511,-7564],[-2546,-7426,-2467,-7453],
-    [-1988,-6371,-1921,-6344],[-1921,-6344,-1840,-6312],
-    [-1841,-6311,-1850,-6306],[-1850,-6306,-1849,-6293],[-1849,-6293,-1841,-6289],
-    [-1838,-6349,-1838,-6391],[-1838,-6391,-1840,-6437],[-1843,-6272,-1851,-6212],
-    [-1815,-6369,-1817,-6419],[-1816,-6272,-1823,-6211],
-    [-2207,-4350,-2204,-4301],[-2204,-4293,-2206,-4198],[-2206,-4198,-2230,-4179],
-    [-2209,-4351,-2274,-4356],[-2274,-4356,-2303,-4364],[-2179,-4321,-2105,-4342],
-    [-2177,-4275,-2178,-4247],[-2176,-4195,-2172,-4157],
-    [-2297,-4081,-2338,-4063],[-2356,-4054,-2417,-4024],[-2360,-4076,-2439,-4038]
-  ])hedge(s,x,z,X,Z,0,1.06+Math.abs(X+z)%5*.093)
+  fieldHedges(s,lockEdges)
   for(const pair of [
     [-2644,-7545,-2622,-7512],[-2616,-7507,-2592,-7517],[-2655,-7489,-2674,-7482],
     [-2594,-7463,-2577,-7443],[-1841,-6344,-1841,-6317],[-1841,-6286,-1844,-6275],
@@ -246,14 +143,14 @@ function lockPlots(s){
   ])rails(...pair)
   // Open-grown standards and small willows along wet ditches. The
   // OS hachures locate the banks, not the individual tree positions.
-  for(const [x,z,h] of [
+  const wet=[
     [-2833,-7651,7],[-2793,-7640,8],[-2732,-7609,6],[-2706,-7562,7],
     [-2701,-7553,4.6],[-2674,-7515,6.1],[-2697,-7524,9.3],[-2721,-7530,7],
     [-2759,-7523,6.3],[-2804,-7506,7.4],[-2849,-7480,6.6],[-2632,-7471,5.7],
     [-1843,-6361,7.3],[-1846,-6309,4.4],[-1852,-6297,6.8],[-1846,-6254,7.1],
     [-2174,-4258,6.3],[-2171,-4171,5.1],[-2291,-4106,8],[-2349,-4055,8.2]
-  ])willow(s,x,z,h)
-  for(const [x,z,h] of [
+  ]
+  const dry=[
     [-2803,-7733,11],[-2776,-7698,8.4],[-2724,-7649,9],[-2715,-7621,6.4],
     [-2705,-7603,10.3],[-2668,-7582,6.5],[-2681,-7565,7.9],[-2642,-7546,7.3],
     [-2636,-7534,4.7],[-2620,-7515,8.3],[-2608,-7514,7.8],[-2599,-7547,9.7],
@@ -263,10 +160,11 @@ function lockPlots(s){
     [-1814,-6344,10],[-1810,-6318,7],[-1815,-6290,6.4],[-1820,-6254,7.5],
     [-2208,-4327,8.6],[-2206,-4277,9.2],[-2207,-4245,6.2],[-2174,-4269,10.5],
     [-2171,-4211,7.1],[-2230,-4186,7.4],[-2313,-4079,5.7],[-2385,-4061,8.4]
-  ])broadleaf(s,x,z,h,true)
+  ]
+  lockTrees(s,wet,dry)
 }
 function archBridge(arch){
-  const {number,a,b,angle,width,wall,length,level}=arch
+  const {number,a,b,angle,width,length,level}=arch,wall=arch.stone?stone:brick
   const f=site(0,0,a,b,angle),y=level-f.height
   const rim=wall===brick?'#743f2f':'#cbbb9c'
   for(const k of sides)arch.ends[Number(k>0)]=ground(...f.point(k*length,0))+.04
@@ -424,10 +322,11 @@ function junction(s){
   house(-2209.8,-4172.2,-2200.8,-4169.6,6.06,1,4.82,lime,slate)
   barn(-2219.1,-4150.4,-2215.6,-4147.4,4.09,2.51,slate)
   path([[-2205,-4171],[-2206,-4166],[-2201,-4163],[-2199,-4160]],1.27)
-  hedge(s,-2230,-4176,-2214,-4187,0,1.17)
-  hedge(s,-2230,-4176,-2220,-4153,0,1.28)
-  for(const [x,z,h] of [[-2216,-4174,6.1],[-2211,-4183,5.73],[-2219,-4165,4.45],
-    [-2220,-4179,6.36],[-2174,-4198,8.6],[-2175,-4229,7.35]])broadleaf(s,x,z,h)
+  fieldHedges(s,[{points:[[-2214,-4187],[-2230,-4176],[-2220,-4153]],management:'trimmed',height:1.18,width:.8}])
+  timber(s,[
+    ['orchard',-2216,-4174,6.1],['orchard',-2211,-4183,5.73],['orchard',-2219,-4165,4.45],
+    ['maple',-2220,-4179,6.36],['alder',-2174,-4198,8.6],['willow',-2175,-4229,7.35]
+  ])
   // The main towpath climbs the brick roving bridge, rather than
   // following the widened junction into the arm.
   path([[-2197,-4180],[-2200,-4161],[-2211,-4149],[-2224.5,-4143.4],
@@ -445,37 +344,8 @@ function junction(s){
 // OS towing path on the west bank and north of Duke's Cut. Across
 // the straight meadows the print shows long hedges and intermittent
 // standards, not continuous tree cover. Species and heights inferred.
-function banks(s,line,level,cut=false){
-  const tow=[]
-  for(let i=1;i<line.length;i++){
-    const [a,b,w]=line[i-1],[A,B,W]=line[i]
-    const length=Math.hypot(A-a,B-b),f=site(0,0,a,b,Math.atan2(B-b,A-a))
-    const y=level-f.height
-    if(i===1)tow.push(f.point(0,w/2+1.68))
-    tow.push(f.point(length,W/2+1.68))
-    if(length<19)continue
-    const n=Math.ceil(length/17)
-    for(let j=0;j<n;j++){
-      const seed=37*i+5*j,t=(j+.48)/n,x=length*t,r=(w+(W-w)*t)/2
-      const [u,v]=f.point(x,0)
-      if(r<4.4||v< -7351&&v> -7463||v< -4610&&v> -4738||
-        v< -4010&&v> -4275&&!cut||arches.some(p=>Math.hypot(u-p.a,v-p.b)<33))continue
-      if(!cut&&seed%7<2){
-        hedge(s,...f.point(x-6,r+4.3),...f.point(x+6,r+4.5),0,.91+seed%8*.086)
-      }
-      if(seed%6<2){
-        const k=seed%3===0?1:-1
-        const [X,Z]=f.point(x,k*(r+4.93+seed%5))
-        if(seed%5===0)willow(s,X,Z,7+seed%4)
-        else broadleaf(s,X,Z,6.61+seed%8,true)
-      }
-      if(seed%5<2)for(let k=0;k<11;k++){
-        const h=.45+.081*((seed+3*k)%7)
-        f.cyl(x+k*.174-.8,y+h/2-.15,-r+.23+.14*Math.sin(k),.016,.033,h+.34,
-          k%3?'#7f8144':'#676739',5,.21*Math.cos(seed+k))
-      }
-    }
-  }
+function banks(s,line,level){
+  const tow=poundBanks(s,line,level)
   path(tow,1.56,{...gravel,colour:'#a29370'})
 }
 
@@ -495,7 +365,7 @@ export function northCanal(s){
   banks(s,northPounds[1],roundham.low)
   banks(s,northPounds[2],green.low)
   banks(s,northPounds[3].slice(6),duke.low)
-  banks(s,dukesPounds[1],stop.low,true)
+  banks(s,dukesPounds[1],stop.low)
   parcel([[-2082,-6837],[-2048,-6817],[-2054,-6804],[-2088,-6821]],gravel)
   wharf(-2080,-6829,-2052,-6817,roundham.low)
   parcel([[-2033,-5051],[-2016,-5031],[-2022,-5025],[-2049,-5018]],gravel)

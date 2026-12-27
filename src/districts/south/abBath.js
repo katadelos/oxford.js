@@ -10,16 +10,6 @@ import {abBathNorth} from './abBathNorth.js'
 // Remember When, pp.5,11–12, recalls the later order of trades, not the
 // exact occupants here. Shop fittings, yard elevations and the lost
 // buildings either side of Broad St are interpretations of the plots.
-export const abBathViews=[
-  ['Abingdon Bath Street',-1374,9411,358,7,1.65],
-  ['Stratton House',-1369,9286,272,9,1.65],
-  ['Abingdon Broad Street',-1276,9274,263,6,1.65],
-  ['Horse and Jockey',-1432,9214,16,9,1.65],
-  ['Abingdon Cottage Hospital',-1455,9192,287,5,1.65],
-  ['Fitzharris House',-1393,9014,68,8,1.65],
-  ['Fitzharris Farm',-1617,8509,300,6,1.65]
-]
-
 const tile='#835343',claret='#632d31',blue='#263949'
 function shop(f,name,trade,c,x=0){
   frontage(f,[-f.w/2+.11,0],[f.w/2-.11,0]).shop(name,trade,c,x)

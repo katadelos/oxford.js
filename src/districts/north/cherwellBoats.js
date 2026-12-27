@@ -1,22 +1,9 @@
-import {broadleaf} from '../../landscape/trees.js'
+import {timber} from './eatonWoods.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
 import {run,pitch,oak,iron,sides,pi,slate} from '../../architecture/range.js'
-import {hedge} from './summertownGardens.js'
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
+import {boatEdges} from '../../survey/eatonCloses.js'
 
-// Sunnymead, 1911. NLS OS 25-inch Summertown and Kidlington insets,
-// SP 511 098: Cherwell Tavern and three Boat Houses on the backwater.
-// Pubwiki Oxford 1911 census summary, St Giles district 20, Watereaton
-// Road: Ernest C Robinson. The two occupied plots are already built in
-// summertownEast.sunnymead. The short paths within them are inferred.
-export const cherwellBoatsRoads=[
-  [[[136,-3338],[149,-3339],[166,-3342],[175,-3364],[179,-3377]],1.32,false],
-  [[[136,-3240],[146,-3239],[159,-3235],[162,-3227]],1.38,false],
-  [[[137,-3165],[145,-3160],[163,-3163],[175,-3161]],1.17,false]
-]
-export const cherwellBoatsViews=[
-  ['Cherwell Tavern',126,-3326,93,7],
-  ['Sunnymead boathouses',159,-3234,136,2]
-]
 const green='#264539',gold='#f2d091',cream='#e2d9bb'
 
 // Keep the existing sill datum and put the fascia between the bay
@@ -92,15 +79,13 @@ export function cherwellBoats(s){
   parcel([[143,-3370],[181,-3379],[171,-3341],[143,-3339]],lawn)
   parcel([[142,-3319],[170,-3319],[169,-3235],[143,-3239]],lawn)
   parcel([[144,-3226],[161,-3230],[174,-3209],[179,-3166],[146,-3159]],lawn)
-  for(const [a,b,A,B] of [
-    [144,-3370,179,-3378],[144,-3338,170,-3339],[144,-3320,170,-3321],
-    [144,-3279,169,-3280],[144,-3233,159,-3235],[144,-3206,150,-3207],
-    [164,-3209,175,-3211],[148,-3158,175,-3163],[144,-3319,144,-3281],
-    [143,-3277,143,-3244],[145,-3204,146,-3163]
-  ])hedge(s,a,b,A,B,0,1.04+.12*Math.cos(b))
-  for(const t of [[149,-3354,4.6],[155,-3356,4.2],[164,-3358,5.1],[168,-3323,4.8],
-    [153,-3292,5.6],[160,-3293,4.6],[159,-3270,5.1],[148,-3255,7.4],
-    [169,-3201,5.2],[161,-3191,5.6],[149,-3171,5.7],[164,-3167,5.2],
-    [154,-3128,6.2],[173,-3086,8.2],[169,-3053,7.1],[187,-3018,8.3]])
-    broadleaf(s,...t,true)
+  fieldHedges(s,boatEdges)
+  timber(s,[
+    ['orchard',149,-3354,4.6],['orchard',155,-3356,4.2],['orchard',164,-3358,5.1],
+    ['maple',168,-3323,4.8],['orchard',153,-3292,5.6],['orchard',160,-3293,4.6],
+    ['orchard',159,-3270,5.1],['maple',148,-3255,7.4],['orchard',169,-3201,5.2],
+    ['orchard',161,-3191,5.6],['orchard',149,-3171,5.7],['orchard',164,-3167,5.2],
+    ['alder',154,-3128,6.2],['willow',173,-3086,8.2],['alder',169,-3053,7.1],
+    ['willow',187,-3018,8.3]
+  ])
 }

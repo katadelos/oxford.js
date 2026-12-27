@@ -4,8 +4,8 @@ import {building} from '../../architecture/building.js'
 import {face,pi,sides,cream} from '../../architecture/range.js'
 import {caseMoulding} from '../../architecture/shopJoinery.js'
 import {ironBar} from '../../architecture/craft/wrought.js'
-import {marketAngle,marketGrid,aisles,edge,north} from '../../survey/marketSurvey.js'
-import {ranges,trades,stairDoor,splay as cut} from './marketPlan.js'
+import {marketAngle,marketGrid,edge,north} from '../../survey/marketSurvey.js'
+import {ranges,trades,stairEntry,splay as cut} from './marketPlan.js'
 
 // Council Heritage Statement (2015), pp.21,24, figs 18,22. Use the
 // surviving splay and turn the suspended bars with it. The infill below
@@ -64,7 +64,7 @@ function corners(single){
   if(!single){
     // Fictional stair. Its interaction point belongs to the same survey
     // plane as the door leaf, between two independent trading bays.
-    const door=face(s,aisles[1]+2.34,stairDoor,-pi/2)
+    const door=face(s,...stairEntry,-pi/2)
     const f=model.elevation('private',door,{width:1.64,top:3.53,skin:true,wall:'#254940'})
     f.obstacle(0,-.08,1.64,.16)
     f.door({id:'stair',width:1.22,height:2.58,sill:.08,paint:'#254940',trim:'#805337',paired:true})

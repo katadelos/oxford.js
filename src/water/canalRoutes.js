@@ -10,7 +10,7 @@ import {route} from './lockTraffic.js'
 // The Oxford wharf and the Duke's Cut lighter work separately from
 // through traffic. Hold short of the closed lift bridge at Thrupp and
 // the railway at Sheepwash. Loads and sailing intervals are illustrative.
-export function canalRoutes(){
+function canalRoutes(){
   const [roundham,green,duke,stop]=northLocks
   const junction=pound.findIndex(([a])=>a===-482)
   const wharf=thruppCut.findIndex(([a])=>a===-2752)
@@ -38,4 +38,20 @@ export function canalRoutes(){
     }
   }
   return [main,cut,wharfBoat]
+}
+
+// Keep lock reservations, passing and reversals live on the whole cut.
+// A keeper can advance one navigation without changing any other clock.
+export function canalTraffic(){
+  const routes=canalRoutes()
+  const locks=routes.flatMap(route=>route.locks)
+  function advance(dt){
+    const steps=Math.max(1,Math.ceil(dt/.25))
+    for(let i=0;i<steps;i++)for(const route of routes)route.update(dt/steps)
+  }
+  function nextBoat(lock){
+    const route=routes.find(r=>r.locks.includes(lock))
+    for(let i=0;i<7200&&!lock.boat;i++)route.update(.25)
+  }
+  return {routes,locks,advance,nextBoat}
 }

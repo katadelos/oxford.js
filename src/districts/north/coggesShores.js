@@ -3,8 +3,9 @@ import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {path,parcel,gravel,lawn,clay} from '../../landscape/cover.js'
-import {broadleaf,shrub} from '../../landscape/trees.js'
-import {villageHedge} from './duckHedges.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {greenBacks} from '../../survey/coggesBanks.js'
+import {fieldStand} from './coggesFlora.js'
 import {dryWall} from './duckWalls.js'
 import {cottages,store} from './coggesLane.js'
 import {boundary,gate,rail} from './coggesWalls.js'
@@ -75,8 +76,7 @@ export function coggesShores(s){
   dryWall([[-13753.5,-3178],[-13745,-3174],[-13743,-3178]])
   gate(-13758.2,-3180,-13753.5,-3178,1.98)
   path([[-13756,-3170],[-13755,-3197]],3.27)
-  broadleaf(s,-13753,-3226,5.4)
-  broadleaf(s,-13755,-3214,4.7)
+  fieldStand(s,[['orchard',-13753,-3226,5.4],['orchard',-13755,-3214,4.7]])
   store('field-fold',[-13611,-3185,-13592,-3182],5.6,3.24,2.19)
   boundary([[-13611,-3185],[-13613,-3176],[-13596,-3173]])
   path([[-13579,-3117],[-13580,-3157],[-13596,-3160],[-13593,-3175]],2.9)
@@ -98,19 +98,19 @@ function cottagesAtBend(s){
   rail([[-13477,-3167],[-13469,-3155],[-13464,-3144],[-13458,-3136]])
   boundary([[-13456,-3149],[-13450,-3153],[-13443,-3141]],.87)
   boundary([[-13435,-3165],[-13431,-3144]],.91)
-  villageHedge([[-13548,-3121],[-13478,-3167],[-13456,-3180],[-13450,-3176],
-    [-13422,-3170],[-13396,-3167]],1.14)
+  laidHedge(s,greenBacks,1.14,{management:'laid',brush:-1,width:.77,
+    species:{hawthorn:6,blackthorn:2,hazel:1}})
   path([[-13457,-3123],[-13461,-3133],[-13468,-3143]],1.42)
   path([[-13447,-3125],[-13452,-3146],[-13454,-3151]],1.21)
   path([[-13426,-3130],[-13427,-3146],[-13429,-3163]],1.42)
-  for(const p of [[-13484,-3151],[-13479,-3156],[-13402,-3166],[-13417,-3167]])shrub(s,...p,1.45)
+  fieldStand(s,[['hazel',-13484,-3151,1.72],['blackthorn',-13479,-3156,1.41],
+    ['blackthorn',-13402,-3166,1.87],['hazel',-13417,-3167,1.45],['ash',-13476,-3094,5.61]])
   cottages('green-south',[-13462,-3094,-13469,-3086],6.37,5.08,2.54,[5.5,-5.1],{gable:-1,wing:true})
   store('green-wing',[-13452.18,-3085.41,-13457.206,-3089.805],4.95,3.16,2.07)
   path([[-13490,-3115],[-13483,-3108],[-13465,-3090]],2.14)
   garden([-13464,-3079,-13455,-3087],18)
   rail([[-13534,-3101],[-13487,-3058],[-13465,-3083]])
   boundary([[-13461,-3112],[-13448,-3095],[-13438,-3089],[-13468,-3046]])
-  broadleaf(s,-13476,-3094,5.61)
   gate(-13487,-3102,-13483,-3104,-1.33)
   // The two short ranges on the SW verge of the lane towards the GP.
   cottages('lane-end',[-13162,-3008,-13169,-3016],5.39,4.29,2.12,[5,-5],{cover:slate})

@@ -97,6 +97,82 @@ export function openMead(a,b){
   return b> -2547&&b< -2150&&Math.abs(a+1470+(b+2545)*.09)<10
 }
 
+// OS 25-inch, Kidlington inset and wide mosaic, c.1910. Plot 50,
+// liable to floods. Follow the eastern drains and the field crossings,
+// omitting the allotments. The island at Black Jack's Hole (54) stays
+// outside this open grazing ground. The west edge follows the model pool.
+export const portCommon=[
+  [-2319,-2926],[-2236,-2964],[-2151,-2966],[-2060,-2902],[-1968,-2822],
+  [-1880,-2757],[-1818,-2721],[-1762,-2709],[-1709,-2713],[-1642,-2683],
+  [-1616,-2631],[-1616,-2587],[-1530,-2574],[-1441,-2555],[-1387,-2520],
+  [-1392,-2396],[-1379,-2256],[-1496,-2152],[-1496,-2131],[-1376,-2039],
+  [-1258,-1900],[-1232,-1854],[-1204,-1738],[-1144,-1605],[-1054,-1493],
+  [-932,-1337],[-837,-1328],[-789,-1336],[-770,-1163],[-780,-1099],
+  [-982,-1092],[-984,-837],[-1078,-858],[-1138,-920],[-1188,-1052],
+  [-1276,-1172],[-1308,-1248],[-1380,-1305],[-1449,-1320],[-1582,-1333],
+  [-1644,-1361],[-1692,-1432],[-1734,-1517],[-1779,-1682],[-1845,-1818],
+  [-1851,-1901],[-1828,-1993],[-1855,-2044],[-1926,-2095],[-2056,-2257],
+  [-2151,-2308],[-2323,-2357],[-2396,-2389],[-2426,-2456],[-2415,-2606],
+  [-2421,-2683],[-2371,-2760],[-2350,-2820],[-2345,-2902]
+]
+
+// The towing path continues beyond the end of wolvercotRoads at
+// Godstow Lock. Follow the graded west bank through Binsey Green,
+// rather than transferring the dotted line across a displaced bend.
+export const meadowTow=[
+  // At the mouth of the mill stream the bank projects south of the
+  // navigation's own margin. Come round the lip before turning east.
+  [-2488,-2390],[-2472,-2364],[-2456,-2357],[-2453,-2347],[-2445,-2338],
+  [-2435,-2331],[-2416,-2328],[-2398,-2324],[-2366,-2315],[-2320,-2295],
+  [-2169,-2248],[-2099,-2210],[-2045,-2152],[-2007,-2102],[-1971,-2058],
+  [-1948,-1968],[-1915,-1895],[-1909,-1804],[-1867,-1718],[-1826,-1613],
+  [-1793,-1497],[-1745,-1401],[-1688,-1313],[-1604,-1271],[-1459,-1259],
+  [-1411,-1247],[-1358,-1207],[-1328,-1136],[-1276,-1062],[-1239,-1003],
+  [-1194,-872],[-1175,-851],[-1157,-800],[-1122,-688],[-1095,-643],
+  [-994,-556],[-966,-518],[-924,-407],[-878,-341]
+]
+
+// Manor Farm: a narrow strip (44) separates the orchards. The gap
+// in the thorn along the lane is an inferred cart entrance.
+export const binseyThorn=[[-1961,-1212],[-1940,-1232],[-1918,-1247],
+  [-1863,-1274],[-1817,-1298],[-1794,-1307]]
+export const binseyGreen=[[-1706,-1150],[-1688,-1166],[-1676,-1216],
+  [-1678,-1298],[-1604,-1267],[-1458,-1255],[-1415,-1243],[-1364,-1203],
+  [-1343,-1153],[-1459,-1095],[-1558,-1048],[-1651,-1058],[-1720,-1046],
+  [-1739,-1082],[-1708,-1125]]
+export const manorWalk=[[-1734,-1213],[-1701,-1231],[-1670,-1241],[-1664,-1266],[-1665,-1301.5]]
+
+// Wolvercot inset, SP 48 09. The automatic trace follows the lettering
+// of Lower Wolvercot across 169. Follow the backs of the crofts instead.
+// 4.28 acres inside this line, against 4.324 on the sheet.
+export const lowerClose=[[-2186,-3071],[-2101,-3107],[-2090,-3111],[-2101,-3137],
+  [-2070,-3152],[-2072,-3162],[-2029,-3166],[-1998,-3072],[-2140,-2979],[-2167,-3042]]
+export const lowerDrain=[[-2134,-2979],[-2065,-3024],[-1998,-3069]]
+export const meadMasks=[
+  {points:portCommon},
+  {points:lowerClose},
+  {points:lowerDrain,width:13},
+  {points:[[-2186,-3071],[-2167,-3042],[-2140,-2979],[-2139,-2970]],width:12},
+  {points:meadowTow,width:10},
+  {points:[[-2609,-2696],[-2576,-2671],[-2547,-2640],[-2526,-2611],
+    [-2515,-2586],[-2509,-2490],[-2500,-2417],meadowTow[0]],width:7},
+  // The sheet edge is visible through the lettering of Binsey Green
+  // and across both banks, without any return or division on the OS.
+  {points:[[-2198,-1076],[-1849,-1079],[-1502,-1084],[-1210,-1085]],width:10},
+  {points:[[-1554,-608],[-1506,-608]],width:34},
+  {points:[[-2805,-2689],[-2815,-2677],[-2824,-2653],[-2833,-2624],
+    [-2826,-2581],[-2825,-2554]],width:10},
+  {points:[[-1880,-2023],[-1864,-2017],[-1849,-1967],[-1866,-1952],
+    [-1883,-2000]],width:12},
+  {points:[[-2443,-2228],[-2420,-2257]],width:11},
+  {points:[[-2519,-2633],[-2517,-2614]],width:9},
+  {points:[[-2497,-2401],[-2488,-2387]],width:8},
+  {points:[[-2438,-2338],[-2423,-2333],[-2398,-2320]],width:11},
+  {points:binseyThorn,width:15},
+  {points:binseyGreen},
+  {points:manorWalk,width:8}
+]
+
 // Orchard symbols and plantation margins from the same sheets.
 // Each strip has two end points, count, spread and expected height.
 // Individual spacing and the low pollarded crowns are interpretive.
@@ -113,7 +189,13 @@ const orchards=[
   [-1998,-3146,-1983,-3090,7,1,6],[-1989,-3148,-1974,-3095,6,1,5],
   [-3497,-2371,-3452,-2379,6,2,6],[-3489,-2358,-3454,-2364,5,1,5],
   [-3448,-2285,-3432,-2288,3,1,6],[-3532,-2190,-3475,-2228,7,2,6],
-  [-3390,-2166,-3366,-2177,4,1,6]
+  [-3390,-2166,-3366,-2177,4,1,6],
+  // Binsey Manor Farm, plots 45 and 43. Planted diagonally across
+  // the closes with short outer rows. Leave 44 and the farm ends free.
+  [-1935,-1211,-1900,-1154,4,1,5],[-1918,-1223,-1884,-1167,4,1,5],
+  [-1898,-1231,-1868,-1178,4,1,6],[-1897,-1247,-1855,-1189,3,1,5],
+  [-1843,-1259,-1819,-1216,3,1,5],[-1825,-1268,-1800,-1225,3,1,6],
+  [-1807,-1276,-1784,-1240,3,1,5]
 ]
 const pollards=[
   // Willow stools along short stretches of the offside bank. Keep
@@ -131,8 +213,8 @@ const pollards=[
   [-2631,-2737,-2619,-2726,2,1,8],[-2594,-2771,-2604,-2775,2,1,7],
   [-2528,-2756,-2514,-2753,2,.6,7],[-2523,-2721,-2507,-2716,3,.6,8],
   [-2564,-2729,-2559,-2728,2,.3,7],[-2572,-2704,-2548,-2682,3,1,7],
-  [-2519,-2633,-2517,-2614,3,1,7],[-2500,-2544,-2499,-2523,3,.5,6],
-  [-2497,-2401,-2488,-2387,2,.5,7],[-2423,-2338,-2398,-2327,4,1,8],
+  // The close trees on either side of the lock are in godstowMeads.
+  // The strip opposite the chapel is on the water in the graded cut.
   // Stream edges beside the paper mill, toll and the old watermill.
   [-2386,-3645,-2376,-3594,7,5,9],[-2319,-3506,-2304,-3405,9,5,8],
   [-2329,-3205,-2343,-3103,7,3,7],[-2306,-3183,-2310,-3167,3,.7,6],
@@ -161,7 +243,23 @@ const plantations=[
   [-3281,-1981,-3217,-1931,9,6,13],[-3299,-1969,-3229,-1917,9,6,12]
 ]
 
+// Small groups on the inside of the Pixey bends and the mill bypass.
+// Preserve the isolated stools and the long break at the Trout.
+// Uncut willow and alder among the pollards are inferred, as are heights.
+const bankTrees=[
+  ['pollard',-2937,-3516,6],['willow',-2924,-3491,8],['pollard',-2906,-3484,5],
+  ['pollard',-2946,-3369,7],['pollard',-2975,-3350,6],['alder',-2961,-3312,9],
+  ['pollard',-2938,-3252,5],['willow',-2940,-3230,7],
+  ['pollard',-2360,-3540,6],['alder',-2352,-3527,8],['pollard',-2334,-3500,5],
+  // Medley Manor. The small wood (4) tapers towards the farm.
+  ['ash',-1368,-853,13],['alder',-1365,-842,10],['ash',-1353,-827,15],
+  ['alder',-1378,-814,11],['willow',-1354,-799,9],['alder',-1335,-781,12],
+  ['ash',-1389,-793,16],['alder',-1376,-777,10],['ash',-1347,-772,13],
+  ['alder',-1358,-750,11],['ash',-1375,-744,14],['ash',-1329,-771,10]
+]
+
 export function* wolvercotTrees(random){
+  for(const [type,a,b,h] of bankTrees)yield [type,a,b,h,h*(type==='alder'?.67:.84)]
   const offset=spread=>spread*(2*random()-1)
   for(const [type,strips] of [['orchard',orchards],['pollard',pollards],['wood',plantations]]){
     for(const [a,b,x,z,n,spread,height] of strips)for(let i=0;i<n;i++){

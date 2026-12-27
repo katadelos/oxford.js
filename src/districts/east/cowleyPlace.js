@@ -1,5 +1,4 @@
 import {framedSash,stoneWindow} from '../../core/sash.js'
-import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 
 // Building axes and joinery shared along Cowley Place.
@@ -10,12 +9,6 @@ const iron='#34352e',oak='#563b2b',dark='#816e53'
 export const timber='#dfd8ca',greyBrick='#99785d'
 const glass='#36454b'
 
-export function axis(a,b,angle){
-  const c=Math.cos(angle),s=Math.sin(angle)
-  const point=(x,z)=>[a+x*c-z*s,b+x*s+z*c]
-  point.site=()=>site(0,0,a,b,angle)
-  return point
-}
 export const face=(f,x,z,a=0)=>placed(f,x,z,-a,0)
 
 export function range(f,x,z,w,d,h,r,c,cover=slate,turn=0){

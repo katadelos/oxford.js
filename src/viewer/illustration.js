@@ -1,14 +1,9 @@
-import {abFields} from '../survey/abFields.js'
-import {kidlingtonFields} from '../survey/kidlingtonFields.js'
-import {hanboroughFields} from '../survey/hanboroughFields.js'
+import {fieldLines} from '../survey/mapFields.js'
 import {blenheimLake} from '../data/blenheimLake.js'
-import {thruppFields} from '../survey/thruppFields.js'
 import {streets,outlines} from '../survey/plan.js'
 import {grid} from '../survey/southRoads.js'
 import {reaches,worcesterLake,hinkseyLake} from '../water/valley.js'
-import {channels} from '../water/waterways.js'
-import {valeBoundaries} from '../data/valeBoundaries.js'
-import {boundaries} from '../data/fields.js'
+import {channels} from '../water/channelLevels.js'
 import {mobile} from '../core/device.js'
 import {mainLines} from '../rail/line.js'
 import {extensions} from '../rail/formation.js'
@@ -24,7 +19,7 @@ export function illustrationMap(canvas){
     for(let i=1;i<line.length;i++)p.lineTo(line[i][0],line[i][1])
   }
   const fields=new Path2D(),roads=[new Path2D(),new Path2D()],water=[new Path2D(),new Path2D(),new Path2D()]
-  for(const line of boundaries.filter(p=>p[0]>=-4100&&p[0]<=8350&&p[1]>=-5950&&p[1]<=4100).concat(valeBoundaries,thruppFields,hanboroughFields,kidlingtonFields,abFields)){
+  for(const line of fieldLines()){
     fields.moveTo(line[0],line[1])
     for(let i=2;i<line.length;i+=2)fields.lineTo(line[i],line[i+1])
   }

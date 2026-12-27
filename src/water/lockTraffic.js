@@ -5,6 +5,7 @@
 import {halfLength} from '../survey/lockSites.js'
 
 const berth=-1.18,clear=halfLength+10.6+3.1
+const halfChord=8.7,passingOffset=1.22
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 export class Chamber{
   constructor(site,distance){
@@ -135,6 +136,21 @@ export function route(pounds,sites,level){
     const p=line[lo],q=line[hi],t=clamp((s-p.s)/(q.s-p.s),0,1)
     return {a:p.a+(q.a-p.a)*t,b:p.b+(q.b-p.b)*t,width:p.width+(q.width-p.width)*t}
   }
+  // Bound each 128 m stretch in survey space. The midpoint of the bow
+  // and stern samples lies inside the same circle as both ends. At a
+  // lock include the rigid axis as well as the bend into the pound.
+  const span=128,stretches=[]
+  for(let start=0;start<length;start+=span){
+    const mid=start+span/2,{a,b}=at(mid)
+    let radius=span/2+halfChord
+    for(const lock of locks)if(Math.abs(lock.distance-mid)<=span/2+clear)
+      radius=Math.max(radius,Math.hypot(lock.site.a-a,lock.site.b-b)+clear)
+    stretches.push({a,b,radius:radius+passingOffset})
+  }
+  function near(boat,a,b,reach){
+    const p=stretches[Math.floor(boat.s/span)]
+    return (a-p.a)**2+(b-p.b)**2<=(reach+p.radius)**2
+  }
   function add(s,direction){
     const boat={s,direction,pace:1.57+.16*Math.sin(boats.length*4),speed:0,side:0,wait:0}
     boats.push(boat)
@@ -142,7 +158,7 @@ export function route(pounds,sites,level){
   }
   function position(boat){
     const {s,direction}=boat
-    const fore=at(s+8.7),aft=at(s-8.7)
+    const fore=at(s+halfChord),aft=at(s-halfChord)
     let angle=Math.atan2(fore.b-aft.b,fore.a-aft.a)
     let a=(fore.a+aft.a)/2,b=(fore.b+aft.b)/2,y=level
     for(const lock of locks){
@@ -187,7 +203,7 @@ export function route(pounds,sites,level){
         }
       }
       const room=passing?Math.min(at(s-9).width,at(s).width,at(s+9).width)/2-1.1:0
-      const side=direction*passing*clamp(room,0,1.22)
+      const side=direction*passing*clamp(room,0,passingOffset)
       boat.side+=clamp(side-boat.side,-.45*dt,.45*dt)
       const speed=Math.min(pace,Math.sqrt(1.4*left))
       boat.speed+=clamp(speed-boat.speed,-.7*dt,.35*dt)
@@ -197,5 +213,5 @@ export function route(pounds,sites,level){
       if(end<.001)boat.wait=32
     }
   }
-  return {length,locks,boats,add,position,update}
+  return {length,locks,boats,add,position,near,update}
 }

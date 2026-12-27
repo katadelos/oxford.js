@@ -1,7 +1,7 @@
+import {abingdonRoads} from '../../survey/southStreetSurvey.js'
 import {westernEnds} from './grandpontWestern.js'
 import {abingdonVillas} from './abingdonVillas.js'
 import {collegePitch} from '../../landscape/pitches.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
 import * as T from 'three'
 import {brick,lights,rangeAt,returnBlock} from './grandpontRanges.js'
 import {projection} from '../../architecture/stoneRange.js'
@@ -10,26 +10,6 @@ import {material,masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 import {face,sash,opening,door,pitch,stack,arch,trim,oak,iron,slate,pi,sides} from '../../architecture/range.js'
 
-// OS Berkshire VI.3 and adjoining 25-inch sheets. Centreline follows the
-// horse tram as far as Lake Street, then the bend into New Hinksey.
-// Use the turn-of-the-century plots, with the rebuilt Berkshire House.
-export const abingdonRoads=[
-  // NLS Grandpont plate. Use the paired kerbs, not the eccentric
-  // single tram track. The western walk pinches past Grandpont Arms.
-  profiledStreet([
-    [448,1095,8.5,1.9,2.3],[452.3,1130,8.6,2.2,2.1],[457.4,1170,7.6,2.5,2.2],
-    [464.5,1220,8,2.3,2.5],[468.7,1243,8.3,2.1,2.5],[476.5,1274,8.9,2,2.1],
-    [490.3,1320,8.7,2.4,2.6],[503.4,1360,8.8,2.3,2.8],[516.3,1399,9,2.1,2.4],
-    [531.6,1440,7.6,2.5,2.3],[546.35,1478,7,3.4,1.9],[558.5,1506,7,3.1,2.1],
-    [576.2,1546,7.9,2.7,2.1],[595.9,1590,7.3,2.4,2.1],[610.9,1623,7.7,2.6,2]
-  ],true),
-  profiledStreet([
-    [610.9,1623,7.7,2.6,2],[614.9,1632,8.2,2.4,2.5],[635,1674,7.5,2.5,1.65],
-    [654.2,1715,7,2.4,1.55],[672.1,1755,8.2,2.5,2.5],[693,1800,8,2.7,2.5],
-    [717.9,1858,9.3,3,2.5],[736.5,1903,9.5,2.7,2.7],[750.5,1940,8.8,2.5,2.7],
-    [766.6,1986,8,2.1,1.9],[780.7,2026,8,2.5,2.6],[798.3,2070,7.6,2.3,2.7]
-  ],false)
-]
 const red='#a05f48',dark='#884d3c',buff='#c09d70',brown='#865443',cream='#dcd1b9',stone='#b1a28a'
 function plot(s,x,z,yaw=0){return face(s.level(x,z),x,z,yaw)}
 function front(s,x,z,X,Z){

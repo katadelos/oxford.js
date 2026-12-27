@@ -1,3 +1,4 @@
+import {leighCloses} from './leighCloses.js'
 import {tree} from '../../landscape/trees.js'
 import {run,face,pitch,opening,stack,arch,pi,trim,lead,slate,oak,iron,door} from '../../architecture/range.js'
 import {house,inn,dormer,range,barn,boundary,rubble,lime,stoneSlate,thatch} from './wolvercotHouses.js'
@@ -160,7 +161,7 @@ function churchEnd(g){
   boundary([[-12390,-6832],[-12388,-6856],[-12388,-6875],[-12366,-6865]])
   for(const [x,z] of [[-12243,-7170],[-12277,-7174],[-12304,-7143],[-12285,-7136],[-12253,-7131],
     [-12244,-7104],[-12280,-7106],[-12234,-7163],[-12326,-7018],[-12300,-6982],[-12430,-6893],
-    [-12407,-6842],[-12421,-6825],[-12411,-6708],[-12414,-6683],[-12422,-6666],[-12428,-6640]])
+    [-12407,-6842],[-12421,-6825]])
     tree(g,x,z,8+Math.abs(x%6),-z)
 }
 
@@ -203,12 +204,13 @@ function village(g){
   boundary([[-12418,-6583],[-12400,-6575],[-12365,-6552]])
   for(const [x,z] of [[-12646,-6614],[-12636,-6605],[-12624,-6619],[-12634,-6630],[-12650,-6602],[-12625,-6603],
     [-12618,-6611],[-12590,-6584],[-12531,-6629],[-12566,-6673],[-12444,-6596],[-12419,-6528],[-12307,-6547],
-    [-12291,-6544],[-12272,-6552],[-12442,-6348],[-12564,-6410],[-12403,-6389]])tree(g,x,z,5+Math.abs(z%5),-x)
+    [-12442,-6348],[-12564,-6410],[-12403,-6389]])tree(g,x,z,5+Math.abs(z%5),-x)
 }
 
 export function northLeigh(g){
   churchEnd(g)
   village(g)
+  leighCloses(g)
   windmill(-12344.6,-6421.4)
   // NHLE 1052976, Gable and Windmill cottages. Omit later porches.
   house(-12347,-6490,-12329,-6484,5.6,2,3.39,rubble,thatch)

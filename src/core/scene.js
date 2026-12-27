@@ -1,3 +1,5 @@
+import {placements,registerBatch} from '../world/placements.js'
+import {recorder,costs} from './inspection.js'
 import {doorcaseShape} from '../architecture/doorcase.js'
 import {doorLeaf} from '../architecture/doorLeaf.js'
 import {leafMaterial} from '../activity/doors.js'
@@ -6,7 +8,8 @@ import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
 import {timberGlass,sillShape,windowShape} from './windowShapes.js'
 import {lazyTexture} from './lazyTextures.js'
-import {spatialIndex,rectangleAt} from './spatial.js'
+import {clearance} from '../world/obstacles.js'
+import {spatialIndex} from './spatial.js'
 import {mobile} from './device.js'
 import {level,detailRanges as ranges} from './placement.js'
 import {ground} from '../landscape/terrain.js'
@@ -46,7 +49,7 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 // WebKit to finish pending GPU work for each new sign.
 const signWidth=1024
 let letterBrush
-const lettering=lazyTexture('sign',mesh=>{
+export const lettering=lazyTexture('sign',mesh=>{
   const map=mesh.material.map=new T.DataTexture()
   map.image=null
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
@@ -196,7 +199,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     return rigid
   }
   const globes=new Map()
-  const batches=new Map(),matrix=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Euler()
+  // Keep insertion order independent of the spatial lookup. A run of
+  // masonry usually emits thousands of boxes with the same two paints.
+  const batches=[],stocks=new Map(),boxes=new Map()
+  const matrix=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Euler()
   // Four affine columns (xyz) and one RGB tint. Only slot indices are
   // sorted into the detail bands, keeping each transform in one place.
   const pages=[],capacity=4096,stride=15
@@ -205,6 +211,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     const minimum=color?.memberBand
     if(minimum)color=color.finish
     const m=transform.elements,x=m[12],z=m[14]
+    recorder?.check(key,m,x,z)
     const source=color?.gas?'gas':color?.display?'display':color?.pendant?'pendant':''
     // Even the farthest lit pane must survive a view along the 62 m hall.
     const normal=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
@@ -221,14 +228,24 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // Fine workshop fittings can leave memory independently of the
     // silhouette, fixed lights, bird perches and aircraft collision hull.
     const fittings=architecture&&ranges[bandIndex]<800&&!fabric&&!source&&!shimmer
-    const id=key+(fine?'/fine':'')+(fittings?'/detail':fabric?'/'+fabric.id:shimmer?'shimmer':burner===undefined?source:source+burner)+':'+size+':'+Math.floor(x/size)+':'+Math.floor(z/size)
-    let group=batches.get(id)
+    let stock=key==='box1,1'?boxes:stocks.get(key)
+    if(!stock)stocks.set(key,stock=new Map())
+    const style=fittings?'detail':fabric?fabric.id:shimmer?'shimmer':burner===undefined?source:source+burner
+    let cells=stock.get(style)
+    if(!cells)stock.set(style,cells=new Map())
+    // The finest cells are 18 m. A signed 16-bit cell coordinate spans
+    // over 580 km either side of Carfax. Include the pitch so the narrow
+    // 32 m fine band and long-range boxes can share the same paint.
+    const i=Math.floor(x/size),j=Math.floor(z/size),cell=(size*65536+j)*65536+i
+    let group=cells.get(cell)
     if(!group){
       if(!shapes.has(key))shapes.set(key,geometry())
       group={geometry:shapes.get(key),fabric,source,shimmer,burner,fittings,bands:[],count:0}
-      batches.set(id,group)
+      if(costs)group.trace={key,cell:size+':'+i+':'+j,owners:[]}
+      cells.set(cell,group)
+      batches.push(group)
     }
-    const tint=fabric||color?.role?color.tint:source?color[source]:color?.ornament??color
+    const tint=fabric||role?color.tint:source?color[source]:color?.ornament??color
     const c=colour(tint)
     const slot=used%capacity
     if(slot===0)pages.push(new Float32Array(capacity*stride))
@@ -236,12 +253,13 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     for(let i=0,j=start;i<16;i+=4,j+=3){
       page[j]=m[i];page[j+1]=m[i+1];page[j+2]=m[i+2]
     }
-    c.toArray(page,start+12)
+    page[start+12]=c.r;page[start+13]=c.g;page[start+14]=c.b
     if(import.meta.worldCompiler&&role&&surfaceIds[role]&&key.startsWith('box')){
       const ids=page.surfaceIds??=new Uint8Array(capacity)
       ids[slot]=surfaceIds[role]
     }
     const band=group.bands[bandIndex]??=[]
+    if(costs)(group.trace.owners[bandIndex]??=[]).push(costs.active)
     band.push(used++)
     group.count++
   }
@@ -359,25 +377,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     profile.closePath()
     return new T.ExtrudeGeometry(profile,{depth:1,bevelEnabled:false}).translate(0,0,-.5).rotateY(Math.PI/2)
   }
-  const walls=spatialIndex(12)
-  let indexed=0
-  function free(x,z){
-    if(blocks.survey&&rectangleAt(blocks.survey,x,z))return false
-    // Some districts append the bridge obstacles after building the streets.
-    while(indexed<blocks.length){
-      const block=blocks[indexed++]
-      const [a,b,w,d,c=1,t=0]=block
-      const u=Math.abs(c*w)+Math.abs(t*d),v=Math.abs(t*w)+Math.abs(c*d)
-      walls.add(block,a-u,b-v,a+u,b+v)
-    }
-    const nearby=walls.at(x,z)
-    if(nearby)for(let i=0;i<nearby.length;i++){
-      const block=nearby[i],dx=x-block[0],dz=z-block[1]
-      const c=block[4]??1,t=block[5]??0
-      if(Math.abs(dx*c-dz*t)<block[2]&&Math.abs(dx*t+dz*c)<block[3])return false
-    }
-    return true
-  }
+  const free=clearance(blocks)
   // Match authored smoke outlets by lip position after detail sorting.
   // Keeping instance indices on the pot batch costs no additional draw.
   let flues
@@ -385,7 +385,12 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     return flues.at(x,z)?.some(p=>Math.abs(p.x-x)+Math.abs(p.y-y)+Math.abs(p.z-z)<.01)
   }
   const pending=[]
+  function footprintPolygon(points){
+    recorder?.mark(points)
+    footprints.push(points)
+  }
   const api={
+    ...(recorder&&{surveyParent:scene,describe:item=>recorder.describe(scene,item)}),
     beforeBatch:draw=>pending.push(draw),
     box,blocks,footprints,
     flue(x,y,z){
@@ -400,10 +405,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     gable(x,y,z,w,h,d,color,ry=0){
       place('gable',gableGeometry,x,y,z,w,h,d,color,ry)
     },
-    footprintPolygon(points){footprints.push(points)},
+    footprintPolygon,
     footprint(x,z,w,d,a){
       const c=Math.cos(a),t=Math.sin(a)
-      footprints.push([[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>
+      footprintPolygon([[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>
         [x+(c*u+t*v)/2,z+(c*v-t*u)/2]))
     },
     cyl(x,y,z,a,b,h,c,n=10,rz=0,rx=0,ry=0){
@@ -422,6 +427,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)
     },
     add(o){
+      costs?.custom(o)
       // Rigid, untextured lamp globes share a draw within each room.
       if(fixed&&!o.isInstancedMesh&&o.geometry?.type==='SphereGeometry'&&o.material.isMeshBasicMaterial){
         const {radius,widthSegments,heightSegments}=o.geometry.parameters
@@ -435,7 +441,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     },
     block(x,z,w,d,trace=true){
       blocks.push([x,z,w/2+.23,d/2+.23])
-      if(trace)footprints.push([x,z,w/2,d/2])
+      if(trace)footprintPolygon([x,z,w/2,d/2])
     },
     free,
     finish(){
@@ -453,6 +459,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       for(const lamps of globes.values()){
         const {geometry,material}=lamps[0]
         const mesh=new T.InstancedMesh(geometry,material,lamps.length)
+        costs?.globes(mesh,lamps)
         lamps.forEach((lamp,i)=>{
           lamp.updateMatrix()
           mesh.setMatrixAt(i,lamp.matrix)
@@ -470,20 +477,22 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
       let processed=0
-      for(const {geometry,fabric,source,shimmer,burner,fittings,bands,count} of batches.values()){
+      for(const {geometry,fabric,source,shimmer,burner,fittings,bands,count,trace} of batches){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
         const paint=fabric??(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:
           geometry.type==='DoorLeaf'?leaf:geometry.attributes.sectionOffset?frameMaterial:mat)
-        const mesh=new Instances(geometry,paint,count)
+        const rows=placements(count,mobile&&compact,mobile)
+        const mesh=new Instances(geometry,paint,0)
+        mesh.count=count
+        mesh.instanceMatrix=new T.InstancedBufferAttribute(rows.positions,rows.stride)
+        mesh.instanceColor=new T.InstancedBufferAttribute(rows.colours,3,mobile)
+        registerBatch(mesh,rows,geometry.type)
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true
         if(burner!==undefined)mesh.userData.burner=burner
-        mesh.instanceColor=mobile
-          ?new T.InstancedBufferAttribute(new Uint8Array(count*3),3,true)
-          :new T.InstancedBufferAttribute(new Float32Array(count*3),3)
-        const levels=[],poses=mesh.instanceMatrix.array,colors=mesh.instanceColor.array
-        const column=mesh.instanceMatrix.itemSize/4
+        const levels=[],poses=rows.positions,colors=rows.colours
+        const column=rows.stride/4
         if(!geometry.boundingSphere)geometry.computeBoundingSphere()
         const bounds=new T.Sphere(),unit=geometry.boundingSphere
         const centred=unit.center.lengthSq()===0,box=geometry.type==='BoxGeometry'
@@ -500,7 +509,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
             }
             if(pots&&outlet(page[start+9],page[start+10]+page[start+4]/2,page[start+11]))
               (mesh.userData.flues??=[]).push(offset)
-            // A full InstancedMesh already has (0,0,0,1) in its last row.
+            if(column===4)poses[offset*16+15]=1
             for(let k=offset*4*column,j=start;j<start+12;k+=column,j+=3){
               poses[k]=page[j];poses[k+1]=page[j+1];poses[k+2]=page[j+2]
             }
@@ -532,6 +541,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
           }
           levels.push({range:ranges[i],count:offset})
         }
+        if(costs)costs.batch(mesh,trace.owners.flat(),trace.key,trace.cell)
         mesh.userData.levels=levels
         mesh.userData.vertical=[low,high]
         if(!fixed)bounds.radius+=16
@@ -541,8 +551,9 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
         if(processed>=4096){processed=0;yield}
       }
       flues=null
-      batches.clear()
-      pages.length=used=0
+      boxes.clear()
+      stocks.clear()
+      batches.length=pages.length=used=0
     }
   }
   return api

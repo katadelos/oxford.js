@@ -1,6 +1,7 @@
 import {blanketBale} from '../architecture/industrial.js'
 import {millRace,millRooms} from '../survey/witneyMill.js'
-import {stairCentre} from '../architecture/millStairs.js'
+import {stairCentre} from '../survey/millStairs.js'
+import {blanketStations} from '../survey/millStations.js'
 import {sides} from '../architecture/range.js'
 import {textileShop,shaftLine,bevelPair,trestle,hamper,axle,drum,frameEnds,beltDrive,flywheel,blanket,
   iron,enamel,steel,brass,oak,elm,walnut,leather,wool,flax,indigo,madder,tau,half} from '../architecture/textile.js'
@@ -12,20 +13,10 @@ import {textileShop,shaftLine,bevelPair,trestle,hamper,axle,drum,frameEnds,beltD
 // drying ground into a short production cycle. Machine widths, ratios, paint,
 // exact positions and time compression are inferred. Each machine
 // is centred on its footprint and tended from local positive z.
-const line=[
-  ['fleece',3.12,fleece],['carding',8.44,carding],
-  ['spinning',9.84,spinning],['winding',9.84,winding],
-  ['weaving',8.44,weaving],['fulling',3.12,fulling],
-  ['drying',3.12,drying],['raising',8.44,raising],
-  ['shearing',9.84,shearing],['inspection',9.84,inspection],
-  ['folding',8.44,folding],['baling',3.12,baling],
-  ['scouring',3.12,scouring],['dyeing',3.12,dyeing],
-  ['boiler',5,boiler],['engine',5,engine],['office',5,office],['stock',5,stock]
-]
-export const blanketStations=line.map(([id,width],i)=>{
-  const start=i<12?10*i:0
-  return {id,width,depth:2.56,height:2.7,worker:[0,1.7],start,end:i<14?start+10:120}
-})
+const machines=Object.fromEntries(Object.entries({
+  fleece,carding,spinning,winding,weaving,fulling,drying,raising,shearing,inspection,folding,baling,
+  scouring,dyeing,boiler,engine,office,stock
+}).map(([id,draw],i)=>[id,{draw,start:i<12?10*i:0}]))
 
 const clamp=u=>Math.max(0,Math.min(1,u))
 function ease(u){
@@ -667,9 +658,8 @@ function transmission(shop,room,rows,water){
 export function blanketRoom(parent,layout,room){
   const shop=textileShop(parent),rows=new Map()
   for(const [i,{id,x,z,yaw=0}] of layout.entries()){
-    const index=line.findIndex(row=>row[0]===id)
-    if(index<0)throw Error('Unknown blanket machine '+id)
-    const f=shop.frame(x,z,yaw),{width,start}=blanketStations[index]
+    if(!Object.hasOwn(machines,id))throw Error('Unknown blanket machine '+id)
+    const f=shop.frame(x,z,yaw),{width}=blanketStations[id],{draw,start}=machines[id]
     f.driveDirection=Math.cos(yaw)<0?-1:1
     f.pulleys=[]
     // Six bales leave on the works trolley, five seconds apart.
@@ -681,7 +671,7 @@ export function blanketRoom(parent,layout,room){
       return clamp((seconds-start)/7)
     }
     const move=(frame,a,y,b,fn)=>shop.moving(frame,a,y,b,(o,t,p)=>fn(o,t,progress(p)))
-    line[index][2](f,move)
+    draw(f,move)
     if(f.pulleys.length){
       if(!room)shaftLine(f,shop.moving,width,f.pulleys,f.driveDirection)
       else{

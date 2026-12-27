@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
-import {tree} from '../../landscape/trees.js'
-import {path,parcel,gravel,pasture,lawn} from '../../landscape/cover.js'
+import {thruppMargins} from './thruppMargins.js'
+import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {thruppCut,thruppLevel} from '../../survey/thruppCanal.js'
 import {face,run,shell,door,opening,slate} from '../../architecture/range.js'
 
@@ -39,13 +39,7 @@ function chapel(){
 // OS 25-inch parcels 33, 42 and 43. Orchard symbols give the extent,
 // not a count of trees. The low wall, mooring posts and bank planting
 // are inferred from the plan and Cherwell canal appraisal §7.16.6.
-function orchard(g){
-  parcel([[-2904,-9349],[-2836,-9417],[-2801,-9397],[-2877,-9321]],pasture)
-  for(const [x,z] of [[-2883,-9342],[-2866,-9343],[-2851,-9357],[-2843,-9348],
-    [-2870,-9366],[-2851,-9380],[-2833,-9392],[-2825,-9401],[-2820,-9379],
-    [-2840,-9374],[-2868,-9333],[-2889,-9354]]){
-    tree(g,x,z,5.1+Math.abs(x+z)%4,x)
-  }
+function orchardWall(){
   const wall=run(-2873,-9321,-2796.6,-9395.8)
   const n=Math.ceil(wall.w/3),w=wall.w/n
   for(let i=0;i<n;i++){
@@ -57,7 +51,7 @@ function orchard(g){
   }
 }
 
-function banks(g){
+function banks(){
   const tow=[]
   for(let i=1;i<thruppCut.length;i++){
     const [x,z,w]=thruppCut[i-1],[a,b,W]=thruppCut[i]
@@ -68,7 +62,6 @@ function banks(g){
     const count=Math.ceil(length/3),step=length/count
     for(let j=0;j<count;j++){
       const t=(j+.5)/count,u=t*length,r=(w+t*(W-w))/2
-      const seed=i*59+j*7
       const [A,B]=f.point(u,0)
       if(Math.hypot(A+2726,B+9444)<12||Math.hypot(A+2979,B+8917)<12)continue
       if(B< -9260&&B> -9443){
@@ -78,26 +71,22 @@ function banks(g){
           f.cyl(u,y+.56,-r+.13,.135,.135,.064,'#766652',9)
         }
       }
-      if(seed%8<3){
-        for(let k=0;k<8;k++){
-          const h=.36+.083*((seed+k*3)%7)
-          f.cyl(u+k*.19-.66,y+h/2-.19,r-.21+.23*Math.cos(k),.012,.029,h+.45,
-            k%2?'#7f8143':'#696d39',5,.24*Math.sin(seed+k))
-        }
-      }
-      if(seed%6===0&&B> -9444){
-        tree(g,...f.point(u,r+5+seed%9),6+seed%8,seed)
-      }
     }
   }
+  // Hoof-worn shoulder on the grass reaches. The piled wharf is hard
+  // to its edge. Neither grass nor reeds occupy its mooring face.
+  const worn={colour:'#909053',height:.066,priority:15}
+  path(tow.slice(0,16),3.08,worn)
+  path(tow.slice(27),3.08,worn)
   path(tow,1.64,{...gravel,colour:'#a29573'})
 }
 
 export function thruppBanks(g){
   cross()
   chapel()
-  orchard(g)
-  banks(g)
+  orchardWall()
+  thruppMargins(g)
+  banks()
   parcel([[-2779,-9464],[-2756,-9484],[-2738,-9462],[-2747,-9450],[-2764,-9446]],gravel)
   parcel([[-2953,-9282],[-2941,-9272],[-2921,-9270],[-2940,-9257],[-2958,-9269]],lawn)
   path([[-2736,-9449],[-2752,-9453],[-2765,-9464]],3.6)

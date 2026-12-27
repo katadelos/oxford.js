@@ -123,8 +123,11 @@ export function iffleyWaters(add){
 export const iffleyBridges=[
   [1158,1796,1214,1818,-8.07,2.69,-8.29],
   [1546,2718,1575,2755,-8.69,2.49,-8.89],
-  [1590,2846,1576,2872,-8.62,2.58,-8.45,true],
+  [1590,2846,1576,2872,-8.62,2.58,-8.45,'quay'],
   [1552,2870,1576,2872,-9.48,2.58,-8.45],
+  // The turf at the west foot is 23 cm below the end of the span.
+  // Short unrailed boarding inferred where the towpath turns off it.
+  [1550.8,2869.9,1552,2870,-9.68,2.58,-9.48,'apron'],
   [1576,2872,1589,2878,-8.45,1.89,-8.67],
   [1575,2943,1598,2945,-8.67,2.04,-8.57]
 ]

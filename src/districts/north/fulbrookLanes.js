@@ -108,7 +108,7 @@ function approach(g){
     [-26660,-6491],[-26692,-6505]],.91)
   fieldWall([[-26492,-6341],[-26517,-6360],[-26590,-6400],[-26609,-6416],[-26646,-6464]],.82)
   fieldWall([[-26102,-6390],[-26049,-6550]],1.04)
-  fieldWall([[-26098,-6341],[-26098,-6352],[-26074,-6448],[-26040,-6553]],.91)
+  fieldWall([[-26098,-6341],[-26098,-6352],[-26074,-6448]],.91)
   gate([-26102,-6390],[-26104,-6385])
   path([[-26105,-6388],[-26181,-6400],[-26265,-6412]],2.12,wheel)
   path([[-26254,-6176],[-26183,-6402]],1.73,wheel)
@@ -153,8 +153,8 @@ function finalDescent(){
   })
 }
 
-// SP2612–2813. No second hedge over the generated southern
-// divisions in burfordFields. Open strips opposite Beech Grove and
+// SP2612–2813. No second hedge over the southern
+// divisions in fulbrookPastures. Open strips opposite Beech Grove and
 // the pound, wall turns at Handley Plain. Width under the G.P. label
 // and the short final approach to the shared T are interpolated.
 function upland(g){

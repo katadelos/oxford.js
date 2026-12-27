@@ -1,5 +1,5 @@
 import {eastRow} from './cowleyEastAvenue.js'
-import {cowleyEast as e} from './divinity.js'
+import {cowleyEast as e} from '../../survey/eastStreetSurvey.js'
 
 // The three on the nursery side and six nearer Randolph are separated
 // by four unused numbers (204–210 in Kelly 1893). The OS shows three

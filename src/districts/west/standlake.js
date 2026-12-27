@@ -9,29 +9,8 @@ import {churchEnd} from './standlakeChurch.js'
 import {standlakeHigh} from './standlakeHigh.js'
 import {standlakeMills} from './standlakeWater.js'
 import {brighthampton} from './standlakeFarms.js'
-import {standlakeDeck as bridgeDeck} from './standlakeWater.js'
-import {standlakeLanes,rackDeck} from './standlakeLanes.js'
+import {standlakeLanes} from './standlakeLanes.js'
 import {standlakeFields} from './standlakeFields.js'
-
-export function standlakeDeck(a,b){
-  return bridgeDeck(a,b)??rackDeck(a,b)
-}
-
-export const standlakeViews=[
-  ['Standlake',-11243,3339,49,5],
-  ['Standlake Manor',-11318,3416,113,6],
-  ['St Giles, Standlake',-11262,2896,311,12],
-  ['Church End, Standlake',-11161,3028,287,5],
-  ['The Green, Standlake',-11129,3181,311,6],
-  ['Black Horse, Standlake',-11574,3656,105,8],
-  ['Rack End',-10883,3314,293,5],
-  ['Church Mill, Standlake',-11355,2702,29,7],
-  ['Broad Bridges',-10608,3551,71,4],
-  ['Gaunt House',-10254,3281,308,6],
-  ['Brighthampton',-12595,2905,282,5],
-  ['Brighthampton Baptist Chapel',-12319,3087,74,6],
-  ['Standlake from above',-11650,3840,39,-34,364]
-]
 
 // Taunt, HT08026 / POX0118580, 1901. Pediment and rampant beast.
 // The silhouette is clear, the heraldic detail isn't. Keep the arched

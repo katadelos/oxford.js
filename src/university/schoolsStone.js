@@ -15,7 +15,7 @@ import {glassFaces,openingContour} from '../architecture/masonry/deepOpening.js'
 import {profile,course} from '../architecture/geometry/moulding.js'
 import {samples,revolve,sweep,loft} from '../architecture/geometry/surfaces.js'
 import {porchSteps,porchArch,sill,entablature,profiledCornice,pediment} from '../architecture/classical/portico.js'
-import {acanthus,column} from '../architecture/classical/orders.js'
+import {acanthus,repeatColumn} from '../architecture/classical/orders.js'
 import {finial} from '../architecture/roofs/crowns.js'
 import {carving,blade,scroll,acanthusSpray} from '../architecture/ornament/relief.js'
 import {downpipe} from '../architecture/roofs/rainwater.js'
@@ -85,7 +85,7 @@ export function order(f,positions,height,radius,flutes=0){
   // half-widths at the neck, band and bell, allowing for the carved rim.
   const bellTrace=[[0,.82],[.21,.847],[.26,.927],[.34,.911],[.48,.967],[.82,1.226],[.938,1.309],[1,1.38]]
   const spec={height,radius,order:'corinthian',flutes,drums:3,capitalOptions:{bellTrace}}
-  repeatRelief(f,positions,g=>column(g,spec),g=>column(g,{...spec,distant:true}))
+  repeatColumn(f,positions,spec)
 }
 
 export function arcade(f,width,y,height,count,depth=.237,colour=pale){

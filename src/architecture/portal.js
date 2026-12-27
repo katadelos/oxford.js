@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {costs} from '../core/inspection.js'
 import {archPath,section} from './profiles.js'
 
 const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -180,10 +181,12 @@ export function portals({stone,trim}){
         instances.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
         mesh.computeBoundingSphere()
         mesh.castShadow=mesh.receiveShadow=true
+        costs?.batch(mesh,instances.owners,'portal')
         f.add(mesh)
       })
     }
     const {inverse,instances}=batches.get(key)
+    costs?.portal(instances,f,id)
     instances.push(pose.premultiply(inverse))
     if(wicket){
       const r=width/2,pitch=r/Math.max(4,Math.round(r/.152))

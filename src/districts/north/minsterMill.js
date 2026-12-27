@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
 import {burfordLevel} from '../../survey/burfordRiver.js'
-import {willow} from '../../landscape/trees.js'
+import {millBanks} from './minsterMeadows.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 import {face,pi,sides,pitch,arch} from '../../architecture/range.js'
 import {range,light,entry,chimney,yard,fieldWall,dress,stone,slab,oak,iron} from './minsterVillage.js'
@@ -98,6 +98,5 @@ export function mill(g){
   fieldWall([[-19216,-4810],[-19228,-4829],[-19240,-4847]])
   path([[-19177,-4748],[-19195,-4751],[-19204,-4755.1],[-19216,-4759],[-19227,-4753]],3.1)
   parcel([[-19227,-4753],[-19209,-4777],[-19196,-4777],[-19183,-4755],[-19200,-4741]],gravel)
-  for(const [x,z,h] of [[-19241,-4747,10],[-19203,-4717,8.8],[-19213,-4673,12.2],
-    [-19193,-4691,9.8],[-19263,-4774,13],[-19296,-4776,11]])willow(g,x,z,h)
+  millBanks(g)
 }

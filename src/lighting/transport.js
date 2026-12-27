@@ -1,19 +1,27 @@
+import {uploadVolume} from '../core/volume.js'
 import * as T from 'three'
-import {stream} from '../core/stream.js'
+import {width,height,grid,layers} from './transportLayout.js'
+import {transportPages} from './transportPages.js'
 
-// The same sparse field as the native renderer. The integer page table
-// selects a block in the linear-filtered volume, including its halo.
-export async function installTransport(air){
-  const url=new URL('transport.bin',document.getElementById('terrain').href)
-  const bytes=await stream({op:'transport',url:url.href})
-  const count=512*512,width=32*9,depth=(bytes.byteLength-count*4)/(4*width*width)
-  if(!Number.isInteger(depth)||depth<7||depth%7)throw Error('Invalid indirect light atlas')
-  const pages=new T.DataTexture(new Uint32Array(bytes,0,count),512,512,T.RedIntegerFormat,T.UnsignedIntType)
-  const volume=new T.Data3DTexture(new Uint8Array(bytes,count*4),width,width,depth)
-  volume.minFilter=volume.magFilter=T.LinearFilter
-  pages.needsUpdate=volume.needsUpdate=true
-  air.lightPages={value:pages}
-  air.lightField={value:volume}
+export function installTransport(air,renderer){
+  return transportPages((table,depth)=>{
+    const pages=new T.DataTexture(table,grid,grid,T.RedIntegerFormat,T.UnsignedIntType)
+    const volume=new T.Data3DTexture(new Uint8Array(width*width*depth*4),width,width,depth)
+    volume.minFilter=volume.magFilter=T.LinearFilter
+    pages.needsUpdate=volume.needsUpdate=true
+    air.lightPages={value:pages}
+    air.lightField={value:volume}
+    renderer.initTexture(volume)
+    return {
+      write(data,y,z){
+        const plane=width*height*4
+        for(let k=0;k<layers;k++)
+          volume.image.data.set(data.subarray(k*plane,(k+1)*plane),((z+k)*width+y)*width*4)
+        uploadVolume(renderer,volume,data,0,y,z,width,height,layers)
+      },
+      publish(){pages.needsUpdate=true}
+    }
+  })
 }
 
 export const transportShader=import.meta.prebuilt&&!import.meta.webgpu?`

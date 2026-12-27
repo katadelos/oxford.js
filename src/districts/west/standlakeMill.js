@@ -1,7 +1,6 @@
+import {origin,angle,at,height,floor} from './standlakeLevels.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
-import {world} from '../../survey/southRoads.js'
-import {heightAt} from '../../landscape/terrain.js'
 import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {face,gradedSill,pi,sides,stack,iron,brickHead} from '../../architecture/range.js'
@@ -17,25 +16,6 @@ import {rubble,dress,red,straw,stoneSlates,boards,range,light,carts,shed} from '
 // (1980s) give the eaves break, brick bay, footway, stable and roof
 // pitches. POX0065620 (1972) looks downstream at the *back*, with
 // the framed hatch between the stone jambs. No C20 porch or doors.
-const origin=[-11349.3,2681.3],angle=-.486,c=Math.cos(angle),s=Math.sin(angle)
-const at=(x,z)=>[origin[0]+x*c-z*s,origin[1]+x*s+z*c]
-const height=(x,z)=>heightAt(...world(...at(x,z)))
-const floor=()=>Math.max(3.429,height(7.19,1.37)+.074)
-const grade=(x,x0,x1,y0,y1)=>y0+(y1-y0)*(x-x0)/(x1-x0)
-
-// A narrow walk crosses the exit from the wheel pit. Both landing
-// levels sample the dry bank. The walling stops at the channel.
-export function wheelDeck(a,b){
-  if(a< -11345||a> -11323||b<2661||b>2685)return null
-  const u=a-origin[0],v=b-origin[1],x=u*c+v*s,z=v*c-u*s
-  if(x<7.19||x>25.68||z>2.79||z< -5.68)return null
-  const y=floor()
-  if(z<0)return x>=10.83&&x<17.518?y:null
-  if(x<11.39)return grade(x,7.19,11.39,height(7.19,1.37)+.033,y)
-  if(x>22.93)return grade(x,22.93,25.68,y,height(25.68,1.37)+.033)
-  return y
-}
-
 function walk(g){
   const a=height(7.19,1.37)+.033-g.datum,b=height(25.68,1.37)+.033-g.datum
   for(const [x,X,y,Y] of [[7.19,11.39,a,0],[11.39,22.93,0,0],[22.93,25.68,0,b]]){

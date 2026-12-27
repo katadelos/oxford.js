@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
 import {iffleyBridges,lockHead,lockTail} from '../../survey/iffley.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {closeStand} from '../west/isisMeadows.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,stack,run,opening,pi,sides,iron,oak,trim,slate} from '../../architecture/range.js'
 import {house,outbuilding,sign,stone,buff,lime,brick} from './oldHeadingtonFabric.js'
@@ -10,9 +10,17 @@ import {house,outbuilding,sign,stone,buff,lime,brick} from './oldHeadingtonFabri
 // the old alignment, before the new cut and roving bridge of 1923–24.
 const rail='#d4cfb8',plank='#7c6247',tar='#393430'
 function crossings(){
-  for(const [a,b,A,B,y,w,Y,quay] of iffleyBridges){
+  for(const [a,b,A,B,y,w,Y,kind] of iffleyBridges){
     const f=run(a,b,A,B),h=(y+Y)/2-f.height,n=Math.ceil(f.w/2.48),slope=Math.atan2(Y-y,f.w)
-    if(quay){
+    if(kind==='apron'){
+      const boards=6
+      for(let i=0;i<boards;i++){
+        const t=(i+.5)/boards-.5
+        f.box(f.w*t,h+(Y-y)*t-.054,0,Math.hypot(f.w,Y-y)/boards-.006,.108,w,plank,0,slope)
+      }
+      continue
+    }
+    if(kind==='quay'){
       f.box(0,h-.89,0,f.w+.11,1.78,w,stone,0,slope)
       f.box(0,h-.085,0,f.w+.11,.174,w,buff,0,slope)
       continue
@@ -145,12 +153,23 @@ export function iffleyLock(g){
   outbuilding(1503,2202,1549,2188,14.3,4.94)
   outbuilding(1684,2683,1683,2689,8.2,3.7)
   outbuilding(1601,2917,1615,2910,6,3.68)
-  for(const [a,b,h] of [[1484,2632,17],[1479,2647,14],[1496,2681,13],[1535,2718,16],
-    [1582,2793,11],[1580,2811,13],[1585,2838,8],[1542,2865,14],[1553,2933,12],
-    [1608,2963,13],[1616,2985,16],[1607,2890,13],[1638,2868,10],[1632,2848,14],
-    [1644,2837,18],[1665,2785,14],[1515,2911,13],[1509,2960,15],[1517,3017,13]])
-    broadleaf(g,a,b,h)
-  for(const [a,b] of [[1417,2225],[1441,2304],[1451,2412],[1471,2477],[1476,2583],
-    [1430,1911],[1404,1879],[1386,1926],[1496,2183],[1492,2328],[1537,2564]])
-    tree(g,a,b,9+Math.abs(Math.sin(b))*5)
+  // OS SP5203, before the 1923 rebuilding. Tall trees at the inn
+  // and mill give way to lower pollards beside the towpath. Species
+  // inferred. Keep both ferry sightlines and the split at the weir.
+  closeStand(g,[
+    [1484,2632,17,'elm'],[1479,2647,14,'elm'],[1496,2681,13,'willow'],
+    [1535,2718,16,'willow'],[1582,2793,11,'alder'],[1583,2811,13,'willow'],
+    [1585,2838,8,'pollard'],[1542,2865,14,'willow'],[1562,2933,12,'alder'],
+    [1608,2963,13,'willow'],[1616,2985,16,'elm'],[1611,2890,13,'alder'],
+    [1638,2868,10,'alder'],[1632,2848,14,'willow'],[1644,2837,18,'elm'],
+    [1665,2785,14,'elm'],[1515,2911,13,'willow'],[1509,2960,15,'willow'],
+    [1517,3017,13,'alder'],[1502,2671,6.4,'pollard'],[1513,2688,7.6,'pollard'],
+    [1511,2944,5.4,'pollard'],[1517,2974,6.7,'pollard'],[1523,3035,7.8,'pollard']
+  ])
+  closeStand(g,[
+    [1417,2225,12,'alder'],[1441,2304,11,'willow'],[1451,2412,10,'pollard'],
+    [1471,2477,13,'willow'],[1476,2583,9,'pollard'],[1430,1911,12,'willow'],
+    [1404,1879,11,'alder'],[1386,1926,10,'alder'],[1496,2183,12,'willow'],
+    [1492,2328,10,'pollard'],[1537,2564,11,'alder']
+  ])
 }

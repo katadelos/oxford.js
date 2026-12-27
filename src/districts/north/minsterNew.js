@@ -1,6 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {broadleaf} from '../../landscape/trees.js'
-import {path,parcel,pasture,gravel} from '../../landscape/cover.js'
+import {path,parcel,gravel} from '../../landscape/cover.js'
 import {face,run,pi,sides,pitch,gradedSill,stack,iron} from '../../architecture/range.js'
 import {workroomLight} from '../../architecture/workroom.js'
 import {building} from '../../architecture/building.js'
@@ -11,7 +10,7 @@ import {archPath} from '../../architecture/profiles.js'
 import {piercedTracery,roundel} from '../../architecture/gothic/tracery.js'
 import {historicDoor} from '../../architecture/craft/historicDoor.js'
 import {boundary} from './ducklington.js'
-import {hedge} from './duckWest.js'
+import {hedge,orchard} from './minsterMeadows.js'
 import {chartist} from './charterville.js'
 
 const ash=material('rubble','#bdad92'),dress=material('ashlar','#d2c2a5')
@@ -22,11 +21,6 @@ function fieldWall(points,h=.98){
     const [a,b]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.hypot(u-a,v-b)/5.1)
     boundary(Array.from({length:n+1},(_,j)=>[a+(u-a)*j/n,b+(v-b)*j/n]),h)
   }
-}
-
-function orchard(g,corners,trees){
-  parcel(corners,pasture)
-  for(const [x,z] of trees)broadleaf(g,x,z,4.76+Math.sin(x+z)*1.19,true)
 }
 
 // OHCT, Minster Lovell Methodist Church, 523563389_98698402c4_o.
@@ -115,7 +109,7 @@ function range(name,from,to,depth,eaves,rise,cover=slab,source='OS 25 inch SP301
 // The Laurels (NHLE 1200461) has a verandah opposite 77a. At the
 // fork the open porch of 1053469 looks SE towards the other path.
 // The yard of 70 extends much farther back than the original plan.
-function lowerCrescent(){
+function lowerCrescent(g){
   const plots=[
     [-19895.55,-4631.62,-1.798,0,[-19871,-4622],[-19877.3,-4635.9]],
     [-19821.52,-4655.64,1.275,1,[-19882,-4650],[-19854,-4642.7]],
@@ -131,7 +125,7 @@ function lowerCrescent(){
     if(j===0||j===3)for(const k of sides){
       const a=f.point(k*2.2,3.49),b=f.point(k*2.2,length)
       path([a,b],1.441,{colour:'#8a714f',height:.094,priority:4})
-      hedge([f.point(k*5.56,2.53),f.point(k*5.56,length)],.711)
+      hedge(g,[f.point(k*5.56,2.53),f.point(k*5.56,length)],.711)
     }
   }
   const source='OS 25-inch SP3111 plots 66, 70 and 77e. Roofs and yard uses estimated'
@@ -150,8 +144,8 @@ function lowerCrescent(){
   service(orchardStore.front,'fruit',-.61,1.62,1.945)
   fieldWall([[-19923.09,-4701.19],[-19920.62,-4711.63]])
   fieldWall([[-19907.97,-4622.63],[-19912.55,-4640.35],[-19898.81,-4643.5]])
-  hedge([[-19890.81,-4671.94],[-19886.01,-4650.8],[-19882.61,-4641.29]],.96)
-  hedge([[-19876.53,-4628.17],[-19873.53,-4620.45],[-19863.21,-4589.43],
+  hedge(g,[[-19890.81,-4671.94],[-19886.01,-4650.8],[-19882.61,-4641.29]],.96)
+  hedge(g,[[-19876.53,-4628.17],[-19873.53,-4620.45],[-19863.21,-4589.43],
     [-19868.6,-4588.45],[-19868.94,-4568.3]],1.19)
 }
 
@@ -264,7 +258,7 @@ export function newMinster(g){
   beerhouse()
   forge()
   westCottage()
-  lowerCrescent()
+  lowerCrescent(g)
   // Cottages fronting the turnpike and backing onto the side track.
   const plots=[
     [-19951,-4484.8,-.403,2],
@@ -275,7 +269,7 @@ export function newMinster(g){
     const f=chartist(x,z,angle,type,index+69,'turnpike-'+(index+2))
     const d=[19,49,30,29,25,22,18][index]
     path([f.point(0,.89),f.point(0,d)],1.41)
-    for(const k of sides)hedge([f.point(k*2,6),f.point(k*6.26,6)],.73)
+    for(const k of sides)hedge(g,[f.point(k*2,6),f.point(k*6.26,6)],.73)
   }
   for(const line of [
     [[-20029,-4439],[-20034,-4522],[-20038,-4680]],
@@ -286,7 +280,7 @@ export function newMinster(g){
     [[-19637,-4551],[-19670,-4597],[-19718,-4650]],
     [[-19501,-4524],[-19544,-4532],[-19587,-4541]],
     [[-19324,-4486],[-19302,-4492],[-19282,-4508],[-19266,-4554]]
-  ])hedge(line,1.392)
+  ])hedge(g,line,1.392,'laid')
   orchard(g,[[-19900,-4612],[-19867,-4621],[-19872,-4553],[-19899,-4545]],[
     [-19894,-4606],[-19883,-4611],[-19873,-4616],[-19889,-4595],[-19876,-4601],
     [-19896,-4584],[-19884,-4583],[-19893,-4571],[-19875,-4574],[-19889,-4558],[-19876,-4563]])

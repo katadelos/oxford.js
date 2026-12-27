@@ -2,6 +2,7 @@
 // Keep individual mesh bounds so a change outside a camera can reuse its PNG.
 import * as T from 'three'
 import {groundRange} from '/src/landscape/terrain.js'
+import {current} from '/src/landscape/v2/season.js'
 import {lampReach} from '/src/lighting/night.js'
 
 const lightRadius=Math.max(...lampReach)
@@ -123,7 +124,8 @@ export function cameraKey(units,view,req,name,sun){
   const {camera}=view,hash=new Stamp()
   const matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   const volume=new T.Frustum().setFromProjectionMatrix(matrix)
-  hash.value([req.style,req.touch,req.size,name,matrix.elements])
+  // Leaf fall and ground cover change without changing the unlit buffers.
+  hash.value([req.style,req.touch,req.size,current.day,name,matrix.elements])
   // A caster outside the image can still shade a visible wall. Extend
   // the box along the actual light direction down to the street.
   const pad=new T.Box3(),projected=new T.Box3(),ray=new T.Vector3()

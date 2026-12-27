@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {parcel,path,clay} from '../../landscape/cover.js'
+import {barnardGround,southLeighGround} from './turnpikeLandscape.js'
 
 // NLS OS 25-inch, SP 37–41 09/10. Distances from the M.S. labels.
 // Rounded heads and lettering inferred from the Burford road treatment.
@@ -12,21 +12,11 @@ function milestone(a,b,bearing,miles){
   f.obstacle(0,0,.81,.34)
 }
 
-export function barnardGate(){
+export function barnardGate(g){
   milestone(-13886,-3232,.36,1)
   milestone(-10838,-4038,Math.PI-.25,3)
   milestone(-9313,-3660,.41,4)
 
-  // Allotment gardens opposite the park gate. Individual beds are
-  // indicative within the mapped enclosures. Keep the headlands clear.
-  const soil=[{colour:'#8c7953',height:.03},{colour:'#788849',height:.17},
-    {colour:'#9b895f',height:.04},{colour:'#707f44',height:.21}]
-  for(const [a,b,end] of [[-10753,-4051,-10670],[-10651,-4071,-10607]]){
-    path([[a,b],[end,b]],1.3,clay)
-    for(let x=a;x+5<end;x+=6){
-      for(let z=b+3;z+18<-3931;z+=22){
-        parcel([[x,z],[x+5,z],[x+5,z+18],[x,z+18]],soil[Math.abs(x+z/2)%4|0])
-      }
-    }
-  }
+  barnardGround(g)
+  southLeighGround(g)
 }

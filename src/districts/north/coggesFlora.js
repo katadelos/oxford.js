@@ -4,6 +4,29 @@ import {world} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
+import {plantStand} from '../../landscape/v2/trees.js'
+import {fieldTrees} from '../../landscape/v2/fieldTrees.js'
+import {habits} from '../../landscape/v2/stand.js'
+import {nearestBank} from '../../water/valley.js'
+
+function planting([species,a,b,height]){
+  return {species,a,b,height,seed:(Math.imul(a,73856093)^Math.imul(b,19349663))>>>0}
+}
+export function coggesStand(g,trees){
+  plantStand(g,trees.map(planting))
+}
+
+// Small plantations away from the bank walks use the county batches.
+// Keep their surveyed trunk obstacles in the local district frame.
+export function fieldStand(g,trees){
+  const records=trees.map(planting)
+  for(const t of records){
+    const form=habits[t.species],diameter=t.height*form.diameter
+    t.width=2*t.height*form.width
+    if(t.species!=='hazel'&&t.species!=='blackthorn')g.block(t.a,t.b,diameter,diameter,false)
+  }
+  fieldTrees(g,records,[],{worldSpace:false})
+}
 
 // Taunt, POX0116189 (1900), Windrush near Cogges. A low creeping margin,
 // much longer grass clear of the water and exposed feet at the pollards.
@@ -33,9 +56,10 @@ export function fieldFlora(){
   }
   function shoot(a,b,kind,scale){
     if(kind==='corn'&&current.grain<.19)return
+    const rosette=kind==='leaf',wet=kind==='sedge'||kind==='rush'
+    if(wet&&nearestBank(a,b,true)?.distance<.52)return
     const {p,c,index}=group(a,b),base=heightAt(...world(a,b))
     const [root,leaf,head]=plants[kind],turn=rand()*6.28,light=.82+.36*rand()
-    const rosette=kind==='leaf',wet=kind==='sedge'||kind==='rush'
     const h=scale*(kind==='corn'?current.grain:current.growth)
     function vertex(x,y,z,tone,k){
       p.push(a+x,base+y,b+z)
@@ -70,6 +94,44 @@ export function fieldFlora(){
     vertex(x*reach+z*h*spread,h*1.18,z*reach-x*h*spread,head,.94)
     vertex(x*reach*1.46,h*(wet?1.23:1.41),z*reach*1.46,head,1.13)
     index.push(k+2,k+3,k+4,k+3,k+5,k+4)
+  }
+  // Low runners in the gap between the rushes and the grazed turf.
+  // Root each node separately on the crossfall. The two lobes of a
+  // leaf meet at the petiole and curl away from the sunken midrib.
+  // Winter leaves collapse onto the ground against the old stem.
+  function runners([a,b],[u,v],shade){
+    const d=Math.hypot(u-a,v-b),cosa=(u-a)/d,sina=(v-b)/d
+    const {growth}=current
+    for(let s=.24;s<d-1;s+=.86+rand()*1.63){
+      const drift=rand()-.5
+      for(let m=0;m<6;m++){
+        const t=s+.18*m,w=drift+.14*Math.sin(m*1.2+s)
+        const x=a+cosa*t-sina*w,z=b+sina*t+cosa*w
+        if(nearestBank(x,z,true)?.distance<.59)continue
+        const floor=heightAt(...world(x,z)),{p,c,index}=group(x,z)
+        const turn=6.28*rand(),scale=.72+.49*rand()
+        for(let i=0;i<5;i++){
+          const angle=turn+i*2.4,dx=Math.cos(angle),dz=Math.sin(angle)
+          const dry=rand()>.82*growth
+          const h=(dry?.046:.11+.18*growth)*scale*(.56+.63*rand())
+          const reach=scale*(.084+.139*rand()),r=scale*(dry?.039:.072)
+          const k=p.length/3,tone=dry?earth:plants.leaf[i%2],light=(shade?.68:1)*(.88+.29*rand())
+          function point(l,q,y,value){
+            p.push(x+l*dx-q*dz,floor+y,z+l*dz+q*dx)
+            c.push(tone.r*value*light,tone.g*value*light,tone.b*value*light)
+          }
+          point(0,-.006,-.038,.51)
+          point(0,.006,-.038,.51)
+          point(reach,0,h,.78)
+          point(reach-r*.29,r*.69,h+r*.31,.99)
+          point(reach+r*.82,r,h+r*.42,1.18)
+          point(reach+r*1.83,0,h-r*.29,1.23)
+          point(reach+r*.82,-r,h+r*.32,1.02)
+          point(reach-r*.29,-r*.69,h+r*.3,.9)
+          index.push(k,k+1,k+2,k+2,k+3,k+4,k+2,k+4,k+5,k+2,k+5,k+6,k+2,k+6,k+7)
+        }
+      }
+    }
   }
   function margin(points,kind,height,step,width){
     for(let j=1;j<points.length;j++){
@@ -123,7 +185,7 @@ export function fieldFlora(){
   // Low turf against the foot of the hedge, from the road to the
   // field. The bare outer toe rolls under the surface at openings.
   // Share indexed strips with the adjoining plants and split on cells.
-  function verge([a,b],[u,v],w,W,side){
+  function verge([a,b],[u,v],w,W,side,rise=1){
     const dx=u-a,dz=v-b,d=Math.hypot(dx,dz)
     const n=Math.ceil(d/1.57),rows=[[0,-.05,.18,.15,.086],[.16,.091,.21,.226,.09],
       [.52,.174,.153,.188,.048],[.79,.219,.092,.136,.034],[1,-.075,.078,.1,.037]]
@@ -135,7 +197,7 @@ export function fieldFlora(){
       const k=p.length/3
       for(const [s,y,r,g,b] of rows){
         const q=(s-.5)*width/d,A=x-q*dz,B=z+q*dx
-        p.push(A,heightAt(...world(A,B))+fade*(y+.028*sway)-.076*(1-fade),B)
+        p.push(A,heightAt(...world(A,B))+fade*(y+.028*sway)*rise-.076*(1-fade),B)
         c.push(r*sway,g*sway,b*sway)
       }
       if(j>0&&last===patch)for(let m=k;m<k+4;m++)index.push(m-5,m-4,m,m,m-4,m+1)
@@ -160,5 +222,5 @@ export function fieldFlora(){
       addAtLevel(mesh)
     }
   }
-  return {margin,shoot,ridge,verge,finish}
+  return {margin,runners,shoot,ridge,verge,finish}
 }

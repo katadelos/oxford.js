@@ -1,4 +1,4 @@
-import {spatialIndex} from '../core/spatial.js'
+import {doorAccess} from './doorAccess.js'
 import {corridor} from './routes.js'
 import {uses} from './walks.js'
 import {timetable} from '../rail/timetable.js'
@@ -8,14 +8,13 @@ import {timetable} from '../rail/timetable.js'
 const use=door=>door.kind==='glazed'?'shopping':door.kind==='boarded'?'service':'home'
 const roll=(a,b)=>((Math.imul(a+7,1597334677)^Math.imul(b+19,3812015801))>>>0)/4294967296
 export function errands([vertices,edges],doors,paved,clear,air){
-  const nodes=[],nearby=spatialIndex(8)
+  const nodes=[],resolve=import.meta.prebuilt?null:doorAccess([vertices,edges],clear)
   for(let i=0;i<vertices.length;i+=6){
     const x=vertices[i],z=vertices[i+1]
     const q={id:i/6,x,z,width:vertices[i+2],kind:uses[vertices[i+3]],groups:vertices[i+4],
       demand:vertices[i+5],edges:[],doors:[],generation:0,expected:0,calls:0,
       cost:0,length:0,from:null,arrival:null}
     nodes.push(q)
-    nearby.add(q,x-6,z-6,x+6,z+6)
   }
   for(let i=0;i<edges.length;i+=3){
     const a=nodes[edges[i]],b=nodes[edges[i+1]],d=Math.hypot(a.x-b.x,a.z-b.z)
@@ -31,19 +30,19 @@ export function errands([vertices,edges],doors,paved,clear,air){
   function add(doors){
     for(const door of doors){
       if(door.walkThrough)continue
-      let best=30,access
-      const {x,z,nx,nz}=door
-      for(const q of nearby.at(x,z)??[]){
-        if(!q.edges.length||!q.kind||!q.width)continue
-        const dx=q.x-x,dz=q.z-z,depth=dx*nx+dz*nz
-        if(depth<.42||depth>4.5)continue
-        const score=dx*dx+dz*dz+(q.kind==='street'?0:1)
-        if(score>=best)continue
-        let visible=true
-        for(let t=.75;t*depth>.5;t-=.15)if(!clear(x+dx*t,z+dz*t)){visible=false;break}
-        if(visible){access=q;best=score}
-      }
-      if(access)access.doors.push(door)
+      const id=import.meta.prebuilt?door.accessId:resolve(door.x,door.z,door.nx,door.nz)
+      if(id===-1)continue
+      const access=nodes[id]
+      access.doors.push(door)
+      door.access=access
+    }
+  }
+  function remove(entries){
+    for(const door of entries){
+      if(!door.access)continue
+      const list=door.access.doors,at=list.indexOf(door)
+      if(at>=0)list.splice(at,1)
+      door.access=null
     }
   }
   add(doors)
@@ -157,8 +156,10 @@ export function errands([vertices,edges],doors,paved,clear,air){
   function arrival([x,z],[u,v]){
     function closest(x,z,kind){
       let dist=11,node
-      for(const q of nearby.at(x,z)??[]){
-        if(q.kind!==kind||!q.edges.length)continue
+      // Four forecourt endpoints at population time. The city-wide
+      // door index belongs to the compiler.
+      for(const q of nodes){
+        if(Math.abs(q.x-x)>=dist||Math.abs(q.z-z)>=dist||q.kind!==kind||!q.edges.length)continue
         const r=Math.hypot(q.x-x,q.z-z)
         if(r<dist){dist=r;node=q}
       }
@@ -167,7 +168,7 @@ export function errands([vertices,edges],doors,paved,clear,air){
     const start=closest(x,z,'station'),end=closest(u,v,'street')
     if(start&&end)return plan(start,'arrival',0,null,end)
   }
-  return {populate,depart,add,nodes,arrival}
+  return {populate,depart,add,remove,nodes,arrival}
 }
 
 // Small parties leave the forecourt a few seconds apart after a scheduled

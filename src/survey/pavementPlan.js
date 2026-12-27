@@ -1,3 +1,4 @@
+import {queries} from '../core/inspection.js'
 import {spatialIndex} from '../core/spatial.js'
 import {world} from './southRoads.js'
 import {mitres} from './streetProfile.js'
@@ -8,8 +9,7 @@ const cross=(x,z,a,b)=>x*b-z*a
 
 // Set out the kerb independently. The second point gives the direction
 // of the joint and the back of the flags on open ground.
-export function banks([line,width,,sections]){
-  const turns=mitres(line)
+function banks([line,width,,sections],turns){
   const sides=[-1,1].map(k=>line.map(([a,b],i)=>{
     const section=sections?.[i],r=(section?.width??width)/2
     const side=k<0?'left':'right',span=section?section[side]:1.92
@@ -31,6 +31,35 @@ export function banks([line,width,,sections]){
     }
   }
   return sides
+}
+
+// Rail positions and walking anchors still need the survey sections when
+// the compiler has a saved set of cuts for the adjoining stonework.
+export function pavementSections(paved){
+  const sectionsByRoad=new Map()
+  return function section(road){
+    let entry=sectionsByRoad.get(road)
+    if(!entry){
+      const offsets=mitres(road[0])
+      entry={offsets,sides:banks(road,offsets)}
+      if(paved.has(road))sectionsByRoad.set(road,entry)
+    }
+    return entry
+  }
+}
+
+// A panel only needs two stations and their depths. Keep the same order
+// of operations on a replay, including the fan at a turn in the kerb.
+export function panelEnd(from,to,t,width){
+  const a=from.edge,b=to.edge,c=from.front,d=to.front
+  const edge=mix(a,b,t),nx=c[0]-a[0],nz=c[1]-a[1]
+  const dx=nx+t*(d[0]-c[0]-(b[0]-a[0])),dz=nz+t*(d[1]-c[1]-(b[1]-a[1]))
+  const k=width/Math.max(1e-7,Math.hypot(dx,dz))
+  return {edge,width,front:[edge[0]+dx*k,edge[1]+dz*k]}
+}
+
+export function pavementProjection(w,d){
+  return !(w<=0||d<=0||Math.min(w,d)>.58)
 }
 
 function bounds(points,pad=0){
@@ -98,7 +127,9 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
       const [a,b]=points[(i+1)%points.length],u=a-x,v=b-z
       return {x,z,u,v,length:Math.hypot(u,v),width:widths?.[i],road}
     })
-    return {points,box,edges,road,radius,post}
+    const [west,north,east,south]=box
+    return {points,west,north,east,south,edges,road,narrow:radius<1.65,post,
+      winding:0,boundary:false,raised:false}
   }
   function nearby(w,n,e,s){
     for(let j=Math.floor(n/cell);j<=Math.floor(s/cell);j++)
@@ -122,7 +153,7 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
   function projections(rows,local){
     for(const [x,z,u,v,c=1,s=0] of rows){
       const w=u-.23,d=v-.23
-      if(w<=0||d<=0||Math.min(w,d)>.58)continue
+      if(!pavementProjection(w,d))continue
       function point(a,b){
         const X=x+c*a+s*b,Z=z-s*a+c*b
         return local?[X,Z]:world(X,Z)
@@ -143,15 +174,26 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
   // Keep the much larger measured fitting set as offsets. Resolve only
   // fittings in the band of the current street into actual cutting edges.
   const fitted=spatialIndex(cell),v=worldBlocks.fittings
+  // A fitting can straddle several cells and meet several consecutive
+  // sections. Remember its radius once and keep first-visit order within
+  // each section without building a second spatial set of its offsets.
+  const seen=new Uint32Array(v?v.length/7:0),radii=new Float64Array(seen.length)
+  let visit=0
   if(v)for(let i=0;i<v.length;i+=7){
     const x=v[i],z=v[i+1],c=Math.abs(v[i+2]),s=Math.abs(v[i+3]),w=v[i+4],d=v[i+5]
     const a=c*w+s*d,b=s*w+c*d
-    if(nearby(x-a,z-b,x+a,z+b))fitted.add(i,x-a,z-b,x+a,z+b)
+    if(nearby(x-a,z-b,x+a,z+b)){
+      radii[i/7]=Math.hypot(w,d)
+      fitted.add(i,x-a,z-b,x+a,z+b)
+    }
   }
+  // Share the road's actual survey mitres and both banks with the stone
+  // and rail pass. Only the paved roads need these after indexing.
+  const section=pavementSections(paved)
   for(const road of roads){
     const [line,w,,sections]=road
     if(!w||line.length<2)continue
-    const [left,right]=banks(road)
+    const [left,right]=section(road).sides
     for(let i=1;i<line.length;i++){
       const radius=sections?Math.max(sections[i-1].width,sections[i].width)/2:w/2
       const span=side=>(side[i-1].span+side[i].span)/2
@@ -162,7 +204,7 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
   // Return one ordered panel per change of wall, road or kerb level.
   // Station lines may fan out on a bend. Project each jamb back to its
   // own station, instead of measuring the frontage at flag centres.
-  return function between(line,from,to,ignore,onDeck){
+  function between(line,from,to,ignore,onDeck){
     const {edge:a,front:c}=from,{edge:b,front:d}=to
     const traced=from.boundary==='trace'
     const pinned=traced||from.fixed||to.fixed||!from.span||!to.span||from.boundary==='profile'
@@ -172,7 +214,7 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
     const bed=[],walk=[]
     if(length<.001||!from.span&&!to.span)return {bed,walk}
     const [w,n,e,s]=bounds([a,b,c,d],search+.2)
-    const near=new Set(),cuts=[0,1],indices=new Set()
+    const matched=new Set(),cuts=[0,1],indices=[]
     if(onDeck){
       // The river bridges carry a separate stone deck. Find both
       // abutments even where a long survey leg spans the whole river.
@@ -190,15 +232,20 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
         cuts.push((lo+hi)/2);before=here
       }
     }
+    visit++
     for(let j=Math.floor(n/cell);j<=Math.floor(s/cell);j++)
       for(let i=Math.floor(w/cell);i<=Math.floor(e/cell);i++){
+        queries?.panel(i,j,cell)
         for(const f of features.at(i*cell,j*cell)??[]){
           if(f.road&&(traced||f.road===line||f.road===ignore))continue
-          const [x,z,X,Z]=f.box
-          if(X>=w&&Z>=n&&x<=e&&z<=s)near.add(f)
+          if(f.east>=w&&f.south>=n&&f.west<=e&&f.north<=s)matched.add(f)
         }
-        for(const k of fitted.at(i*cell,j*cell)??[])indices.add(k)
+        for(const k of fitted.at(i*cell,j*cell)??[])if(seen[k/7]!==visit){
+          seen[k/7]=visit
+          indices.push(k)
+        }
       }
+    const near=[...matched]
     const ax=b[0]-a[0],az=b[1]-a[1],bx=d[0]-c[0],bz=d[1]-c[1]
     const nx=c[0]-a[0],nz=c[1]-a[1],vx=bx-ax,vz=bz-az
     const nominal=(from.span+to.span)/2
@@ -209,17 +256,18 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
     const bound=Math.max(Math.hypot(nx,nz),Math.hypot(nx+vx,nz+vz))+reach
     for(const i of indices){
       const x=v[i],z=v[i+1],u=v[i+2],t=v[i+3],W=v[i+4],D=v[i+5]
-      const r=Math.hypot(W,D),X=x-a[0],Z=z-a[1]
+      const r=radii[i/7],X=x-a[0],Z=z-a[1]
       const along=(ax*X+az*Z)/length,depth=facing*cross(ax,az,X,Z)/length
       if(along< -bound-r||along>length+bound+r||depth< -r||depth>bound+r)continue
       const point=(l,h)=>[x+u*l+t*h,z-t*l+u*h]
       const points=[point(-W,-D),point(W,-D),point(W,D),point(-W,D)]
       const fitting=shape(points,bounds(points),undefined,undefined,undefined,Math.max(W,D)<.42)
       fitting.raised=v[i+6]
-      near.add(fitting)
+      near.push(fitting)
     }
     function project([x,z]){
-      const side=t=>cross(x-a[0]-ax*t,z-a[1]-az*t,nx+vx*t,nz+vz*t)
+      const X=x-a[0],Z=z-a[1]
+      const side=t=>cross(X-ax*t,Z-az*t,nx+vx*t,nz+vz*t)
       const start=side(0)
       if(start*facing<=0)return 0
       if(side(1)*facing>=0)return 1
@@ -246,11 +294,11 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
     }
     // Along a long shopping street a single survey leg can have hundreds
     // of jambs. Each cross-section need only consider its own short run.
-    const bins=near.size>48?Array.from({length:Math.ceil(length/2)},()=>[]):null
+    const bins=near.length>48?Array.from({length:Math.ceil(length/2)},()=>[]):null
     const skew=Math.max(Math.abs(ax*nx+az*nz),Math.abs(ax*(nx+vx)+az*(nz+vz)))/length+reach
     for(const f of near){
       if(bins){
-        const [w,n,e,s]=f.box
+        const {west:w,north:n,east:e,south:s}=f
         const X=(ax>0?w:e)-a[0],Z=(az>0?n:s)-a[1]
         const lo=(ax*X+az*Z)/length-skew
         const hi=lo+2*skew+(Math.abs(ax)*(e-w)+Math.abs(az)*(s-n))/length
@@ -262,11 +310,28 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
         crossing(c,bx,bz,edge)
       }
     }
+    // The two ends, centre and any subdivisions of a short panel usually
+    // cross the same few features. Reuse that ordered subset only while
+    // the full query remains inside the last search box in the same bin.
+    let source,west,north,east,south
+    const candidates=[]
+    function within(bin,w,n,e,s){
+      if(source===bin&&w>=west&&n>=north&&e<=east&&s<=south)return candidates
+      source=bin
+      west=w-.18;north=n-.18;east=e+.18;south=s+.18
+      candidates.length=0
+      for(let i=0;i<bin.length;i++){
+        const f=bin[i]
+        if(east<f.west||south<f.north||west>f.east||north>f.south)continue
+        candidates.push(f)
+      }
+      return candidates
+    }
     // A return is divided on the bisector of the two walks. Each kerb
     // keeps its own stones up to the corner, with a single joint through
     // the turn instead of two sheets of paving overlaid on one another.
     function station(t){
-      const edge=mix(a,b,t),[x,z]=edge
+      const x=a[0]+ax*t,z=a[1]+az*t
       const dx=nx+t*vx,dz=nz+t*vz,span=Math.hypot(dx,dz)
       if(span<1e-6)return {width:0,clear:0}
       const u=dx/span,v=dz/span
@@ -288,10 +353,15 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
       if(!anchored)width=span+trim
       const endX=x+width*u,endZ=z+width*v
       const w=Math.min(x,endX),n=Math.min(z,endZ),e=Math.max(x,endX),s=Math.max(z,endZ)
-      for(const f of bins?bins[Math.floor(t*length/2)]:near){
-        if(e<f.box[0]||s<f.box[1]||w>f.box[2]||n>f.box[3])continue
+      const bin=bins?bins[Math.floor(t*length/2)]:near
+      const local=bin.length>12?within(bin,w,n,e,s):bin
+      for(let i=0;i<local.length;i++){
+        const f=local[i]
+        if(e<f.west||s<f.north||w>f.east||n>f.south)continue
         let inside=false,nearPost,nearDepth=Infinity,farDepth=0
-        for(const wall of f.edges){
+        const edges=f.edges
+        for(let j=0;j<edges.length;j++){
+          const wall=edges[j]
           const {u:m,v:n,length}=wall
           const X=wall.x-x,Z=wall.z-z,den=cross(u,v,m,n)
           const h=cross(X,Z,m,n)
@@ -306,7 +376,7 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
                   farDepth=Math.max(farDepth,depth)
                 }else if(f.raised){
                   if(depth<clear){clear=depth;overhang=wall}
-                }else if(depth<width&&!(f.radius<1.65)){
+                }else if(depth<width&&!f.narrow){
                   width=depth;hit=wall
                 }
               }
@@ -325,7 +395,7 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
             (posts??=[]).push({hit:nearPost,near:nearDepth,far:farDepth,raised:f.raised})
         }else if(inside){
           if(f.raised){clear=0;overhang=f}
-          else if(f.radius<1.65)drop=true
+          else if(f.narrow)drop=true
           else return {width:0,clear:0}
         }
       }
@@ -358,24 +428,22 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
         last.right=right;last.end=hi
       }else list.push({left,right,start:lo,end:hi,drop})
     }
-    function end(t,width){
-      const edge=mix(a,b,t),dx=nx+t*vx,dz=nz+t*vz
-      const k=width/Math.max(1e-7,Math.hypot(dx,dz))
-      return {edge,width,front:[edge[0]+dx*k,edge[1]+dz*k]}
-    }
+    const end=(t,width)=>panelEnd(from,to,t,width)
     // A party line can carry two different threshold depths at one kerb.
-    function interval(lo,hi){
+    function interval(lo,hi,leftAt,leftSample,rightAt,rightSample){
       const span=(hi-lo)*length
       if(span<.001||onDeck?.((lo+hi)/2))return
       const eps=Math.min((hi-lo)*.02,.00005/length)
       const mid=station((lo+hi)/2)
-      let p=station(lo+eps),q=station(hi-eps)
+      const start=lo+eps,endAt=hi-eps
+      let p=start===leftAt?leftSample:station(start),q=endAt===rightAt?rightSample:station(endAt)
       const jump=Math.abs(p.width+q.width-2*mid.width)>.015||Math.abs(p.clear+q.clear-2*mid.clear)>.015
       if(jump||span>.028&&(p.hit!==mid.hit||q.hit!==mid.hit||p.cover!==mid.cover||q.cover!==mid.cover||
           p.drop!==mid.drop||q.drop!==mid.drop)){
         if(span>.002){
-          interval(lo,(lo+hi)/2)
-          interval((lo+hi)/2,hi)
+          // Keep an endpoint only when its inset is bit-for-bit unchanged.
+          interval(lo,(lo+hi)/2,start,p)
+          interval((lo+hi)/2,hi,undefined,undefined,endAt,q)
           return
         }
         // At a jamb, keep the last millimetre on one side of the step.
@@ -399,4 +467,5 @@ export function pavementPlan(outlines,roads,paved,worldBlocks,districts){
     interval(start,1)
     return {bed,walk}
   }
+  return {between,section}
 }

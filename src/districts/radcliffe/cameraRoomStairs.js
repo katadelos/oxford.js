@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {portraitBust} from '../../architecture/ornament/figureRelief.js'
 import {mobile} from '../../core/device.js'
-import {lazyTexture} from '../../core/lazyTextures.js'
+import {almanack} from './cameraPaint.js'
 import {sweep,revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {stairs,spiral,oval,winding,gallery,reading,aisle,well,south,cut,entrance,store,storeSill,stepRadius,rx,rz,consoleShelf} from './cameraFloor.js'
 import {doorPlane} from './cameraExteriorStair.js'
@@ -209,62 +209,6 @@ function stairWall(f){
   f.cyl(0,10.31,well,.078,.215,.182,{pendant:'#fff0c4'},12)
 }
 
-// W. Monk, Old Clarendon Building, Broad Street. Study after the 1905
-// Almanack etching reproduced as the frontispiece to The Oxford University
-// Press '1468'-1911. Only the plate is known. Typesetting schematic.
-const almanack=lazyTexture('camera-almanack',mesh=>{
-  const texture=mesh.material.map=new T.Texture()
-  texture.colorSpace=T.SRGBColorSpace
-  mesh.onBeforeRender=()=>{
-    if(texture.image)return
-    const canvas=texture.image=document.createElement('canvas')
-    canvas.width=300
-    canvas.height=424
-    const g=canvas.getContext('2d')
-    const ink='#443b30',half='#988b73',paper='#ebddbd'
-    const cut=(c,path)=>{g.fillStyle=c;g.fill(new Path2D(path))}
-    g.fillStyle=paper
-    g.fillRect(0,0,300,424)
-    g.translate(20,20)
-    g.strokeStyle=ink
-    g.strokeRect(0,0,260,195)
-    cut(half,'M0 3L46 32 108 19 137 58 132 59 137 153 0 180Z M132 156L132 109 146 114 155 104 165 115 185 115 202 131 222 121 230 92 260 78 260 154 224 142 189 143Z')
-    cut(ink,'M0 0L48 29 101 21 49 35 0 9Z M45 36L80 31 127 58 79 41 45 43Z M85 32L108 22 129 51Z M0 40L39 62 42 155 0 174Z M46 52L75 49 125 68 124 134 47 140Z')
-    cut(half,'M0 190Q98 189 174 148L231 153 231 181H115Q46 195 0 192Z')
-    g.fillStyle=ink
-    for(let i=0;i<9;i++)g.fillRect(3+5*i,13+2.6*i,2.5,12-i*.45)
-    for(let i=0;i<5;i++){
-      const x=46+20*i,y=45+6*Math.abs(i-1)
-      g.fillStyle=half
-      g.fillRect(x,y,8,145-y)
-      g.fillStyle=paper
-      g.fillRect(x,y,2,145-y)
-      g.fillRect(x-2,y,11,2)
-    }
-    for(let j=0;j<3;j++)for(let i=0;i<5;i++){
-      g.fillStyle=ink
-      g.fillRect(231+6*i,99-3*i+j*17,3,8+i)
-      g.fillRect(140+9*i,119+j*9,3,6)
-    }
-    for(let i=0;i<140;i++){
-      g.fillStyle=i%3?half:ink
-      g.fillRect(66+32*Math.cos(i)*Math.sin(3*i),119+25*Math.sin(i),6,3)
-    }
-    g.stroke(new Path2D('M73 26L75 3 M75 9L80 12 M0 169L159 146 M0 173L162 148 M0 180L166 149 M0 192Q96 189 167 151'))
-    g.fillStyle=ink
-    g.textAlign='center'
-    g.font='15px serif'
-    g.fillText('THE OXFORD ALMANACK',130,219)
-    g.font='12px serif'
-    g.fillText('1905',130,235)
-    for(let i=0;i<12;i++){
-      const u=i%4*66,v=245+Math.floor(i/4)*49
-      g.fillRect(u+14,v,32,2)
-      for(let j=0;j<10;j++)g.fillRect(u,v+5+3.7*j,58-j%3*3,.86)
-    }
-    texture.needsUpdate=true
-  }
-})
 function landing(f){
   // Clark p.79, facing into the room.
   const y=reading+1.61

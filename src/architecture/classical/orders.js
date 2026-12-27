@@ -1,9 +1,11 @@
 import {Color} from 'three'
+import {costs} from '../../core/inspection.js'
 import {mobile} from '../../core/device.js'
 import {face,sides} from '../range.js'
 import {arcSteps,loft,revolve,samples,sweep} from '../geometry/surfaces.js'
 import {profile} from '../geometry/moulding.js'
-import {patch,mouldings} from '../nearby.js'
+import {patch,mouldings,repeatRelief} from '../nearby.js'
+import {reliefForm} from '../forms.js'
 import {shaft} from './shaft.js'
 export {shaft}
 
@@ -36,6 +38,7 @@ export const plinthRadius=radius=>1.43*radius
 
 export function columnBase(f,{y=0,radius:r=.5,order='ionic',colour='#d2be99',squareFoot=false}={}){
   const c=stone(colour)
+  costs?.joints.load(f,'column',0,y,0,plinthRadius(r))
   plinth(f,c,y,r,[[0,plinthRadius(1)],[.25,plinthRadius(1)],[.31,1.36]])
   const p=profile(1.18,.31,.01)
   if(order==='tuscan'||order==='doric')p.torus(.145,.34).line(-.18,.18).fillet(.17)
@@ -213,4 +216,12 @@ export function column(f,{x=0,z=0,y=0,height=8,radius=.5,order='ionic',colour='#
   }
   const neckRatio=options.profile?.at(-1)[1]??(options.trace?options.trace.at(-1)[1]/radius:options.ratio??.82)
   capital(g,{y:bed,radius,order,colour:trim,neckRatio,...capitalOptions})
+}
+
+// A row shares its whole local section, including flute stops, drum
+// beds, leaf traces and colours. Keep the surveyed axes on the host.
+// Shopfronts with no distant replacement retain just their near sheet.
+export function repeatColumn(f,places,{horizon=true,...spec}){
+  const form=import.meta.worldCompiler&&reliefForm('column',[mobile,horizon,spec])
+  repeatRelief(f,places,g=>column(g,spec),horizon?g=>column(g,{...spec,distant:true}):undefined,form)
 }

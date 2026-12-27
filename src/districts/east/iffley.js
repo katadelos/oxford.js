@@ -9,19 +9,6 @@ import {house,shell,outbuilding,boundary,belt,sash,bay,gable,sign,
 import {iffleyChurch} from './iffleyChurch.js'
 import {iffleyLock} from './iffleyLock.js'
 
-export const iffleyViews=[
-  ['Iffley',1727,2839,351,4],
-  ['Iffley Church',1684,3048,83,15],
-  ['Iffley school',1731,2976,351,5],
-  ['Iffley Mill',1576,2943,122,11],
-  ['Iffley Lock',1591,2842,205,2],
-  ['Iffley Tree Hotel',1850,2636,65,6],
-  ['Iffley Turn',2131,2445,222,3],
-  ['Iffley from above',1520,3000,86,-32,123],
-  ['Isis Hotel',1506,2650,244,6],
-  ['Magdalen Arms',1780,1517,330,5]
-]
-
 // Iffley c.1905. OS 25-inch SP5203/5303, checked against the
 // 1886 plan in Oxford City Council's Iffley Village appraisal p.6.
 // Kelly's 1891, transcribed at oxfordhistory.org.uk/old_oxford/iffley,

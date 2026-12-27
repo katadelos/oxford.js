@@ -1,5 +1,7 @@
 import {gardenTree,shrub} from '../../landscape/trees.js'
+import {plantStand} from '../../landscape/v2/trees.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
+import {wallingfordLandscape} from './wallingfordLandscape.js'
 
 // OS SU6089SE, c.1905–10. The island, hall and east kerb bound the
 // open market in Taunt POX0119846 and POX0119839. Extend the worn surface
@@ -43,14 +45,32 @@ export function marketGround(g){
 // with lower thickets at the water. Keep the towpath and boat slides open.
 // The orchard south of Bridge House follows SU6089SE tree marks.
 export function riverGardens(g){
-  for(const [a,b,h] of [[9961,17031,12],[9970,17036,13],[9954,17047,11],
-    [9971,17066,13],[9974,17079,9],[9970,17112,14],[9958,17126,13],
-    [9917,17077,10],[9912,17085,8],[9912,17034,7],[9941,17050,8],
-    [9986,16984,10],[9990,16985,8],[9982,16958,12],[9970,16955,11],
-    [10013,16959,13],[10031,16928,14],[10053,16915,12],[10072,16895,15],
-    [10090,16881,13],[10105,16862,14],[10124,16845,11],[10142,16814,15],
-    [9889,17131,8],[9907,17140,7],[9890,17159,8],[9909,17163,6],
-    [9913,17154,6],[9927,17163,7],[9878,17164,8],[9897,17173,6]])gardenTree(g,a,b,h)
+  wallingfordLandscape(g)
+  // POX0064206 (6 May 1902), an open crown clear above the bridge
+  // on one side and a lower, much denser group opposite. Keep the
+  // surveyed bank trees and garden trees in one competing stand.
+  // Species and pollarding are estimates. Leave the boat ramp bare.
+  const trees=[]
+  function group(species,points){
+    for(const [a,b,height] of points)trees.push({
+      species,a,b,height,seed:(Math.imul(a,73856093)^Math.imul(b,19349663))>>>0
+    })
+  }
+  group('willow',[[9974,17050,13],[9976,17095,11],[9957,17177,14],
+    [9999,16982,11],[10049,17012,10],[10036,17083,11],[10102,16951,13]])
+  group('pollard',[[10030,17123,9]])
+  group('alder',[[9966,17051,16],[9959,17066,12],[9960,17092,15],
+    [10013,16959,13],[10053,16915,12],[10124,16845,11]])
+  group('elm',[[9947,17038,13],[9961,16962,12],[9984,16943,10],
+    [10065,17071,16],[10104,17085,18],[10141,17068,13],[10162,17099,19]])
+  group('ash',[[10033,16944,9],[9995,16937,8],[9961,17031,12],[9970,17036,13],
+    [9954,17047,11],[9971,17066,13],[9974,17079,9],[9970,17112,14],[9958,17126,13],
+    [10031,16928,14],[10072,16895,15],[10090,16881,13],[10105,16862,14],[10142,16814,15]])
+  group('maple',[[9917,17077,10],[9912,17085,8],[9912,17034,7],[9941,17050,8],
+    [9986,16984,10],[9990,16985,8],[9982,16958,12],[9970,16955,11]])
+  group('orchard',[[9889,17131,8],[9907,17140,7],[9890,17159,8],[9909,17163,6],
+    [9913,17154,6],[9927,17163,7],[9878,17164,8],[9897,17173,6]])
+  plantStand(g,trees)
   for(const [a,b,h] of [[9959,17029,2.3],[9961,17030,2.8],[9967,17032,2.5],
     [9973,17035,3.2],[9974,17038,2.6],[9973.7,17041,3.7],[9974.5,17044,2.5],
     [9977,17050,2.6],[9977,17053,3.8],[9978,17055,2.8],[9978,17059,1.7],

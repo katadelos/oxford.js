@@ -6,16 +6,21 @@ import {spatialIndex} from '../core/spatial.js'
 // independent paving, e.g. a flagged court, with no carriageway edge.
 export function pavementSurface(){
   const surfaces=[],tiles=spatialIndex(5)
-  function add(ax,az,bx,bz,cx,cz,dx,dz,edge,front){
+  const priority=[]
+  function add(ax,az,bx,bz,cx,cz,dx,dz,edge,front,order){
     const i=surfaces.length
+    priority.push(order??-1)
     surfaces.push(ax,az,bx,bz,cx,cz,dx,dz,edge,front)
     tiles.add(i,Math.min(ax,bx,cx,dx),Math.min(az,bz,cz,dz),
-      Math.max(ax,bx,cx,dx),Math.max(az,bz,cz,dz))
+      Math.max(ax,bx,cx,dx),Math.max(az,bz,cz,dz),order===undefined?undefined:compare)
   }
-  function install(data){
+  // Preserve the survey precedence at overlapping junctions even when
+  // adjacent street packets finish in the opposite order.
+  const compare=(a,b)=>priority[a/10]-priority[b/10]
+  function install(data,order){
     for(let i=0;i<data.length;i+=10)
       add(data[i],data[i+1],data[i+2],data[i+3],data[i+4],
-        data[i+5],data[i+6],data[i+7],data[i+8],data[i+9])
+        data[i+5],data[i+6],data[i+7],data[i+8],data[i+9],order?.[i/10])
   }
   function hand(x,z,c,t,w,d,side){
     const k=side||1,u=k*c*w,v=-k*t*w,a=k*t*d,b=k*c*d

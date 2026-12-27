@@ -2,9 +2,8 @@ import {run,face,arch,opening,door,stack,pitch,slate,brick,trim,iron,pane,sides,
 import {northLeighRoads} from '../../survey/northLeigh.js'
 import {witneyRoads} from '../../survey/witney.js'
 import {leighPlot,coggesPlot,leighFieldRoads} from '../../survey/leighFields.js'
-import {parkPlanting} from './blenheimWoods.js'
+import {estatePlanting} from './blenheimWoods.js'
 import {house,barn,rubble,thatch,stoneSlate} from './wolvercotHouses.js'
-import {hedge} from './duckWest.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
 
 // NLS County Series 25-inch, northleigh inset SP37–39 11–14.
@@ -13,7 +12,7 @@ import {parcel,path,gravel} from '../../landscape/cover.js'
 // hedge versus fence and the breaks for field gates are interpretive.
 const plot=points=>points.map(leighPlot)
 
-function enclosures(){
+function enclosures({hedge}){
   for(const edge of [
     [[214,98],[217,192]],[[220,206],[241,431]],[[246,447],[233,557]],
     [[471,604],[296,610],[236,571]],[[477,290],[507,568]],
@@ -49,7 +48,9 @@ function enclosures(){
     [[1009,2057],[1045,2310],[1273,2470]],[[1229,2053],[1207,2289],[1408,2365]],
     [[1241,2109],[1417,2117],[1496,2132]],[[1420,2119],[1381,2294],[1456,2320]],
     [[1654,1786],[1832,1813],[1974,1714],[2043,1693],[2132,1761]],
-    [[1683,1565],[1677,1710],[1965,1714],[1973,1551]],
+    // SP3812, 26c. Bend back with the road below the windmill. The
+    // pecked ways among the allotments remain open to their north end.
+    [[1674,1547],[1677,1573],[1673,1628],[1663,1714],[1947,1713],[1956,1557]],
     [[1819,1817],[1917,1934]],[[1627,1926],[1693,1940],[1690,1925],[1825,1819]],
     [[1587,2111],[1642,2121],[1691,1944],[1776,2041]],
     [[1008,881],[929,867],[934,797],[1055,779]],
@@ -68,7 +69,7 @@ function enclosures(){
     [[2373,1],[2495,49],[2684,108],[2744,6]],[[2392,224],[2445,535],[2688,552],[2748,398]],
     [[2448,537],[2413,744]],[[2485,777],[2514,778],[2690,566]],
     [[2357,925],[2509,1037],[2591,1057],[2665,1107],[2711,1343]]
-  ])hedge(plot(edge),1.26+.19*Math.sin(edge[0][0]))
+  ])hedge(plot(edge),1.26+.19*Math.sin(edge[0][0]),1.19,'laid')
 }
 
 function farms(){
@@ -103,11 +104,11 @@ function farms(){
 }
 
 export function leighFields(g){
-  enclosures()
   farms()
   northLodge()
-  const planting=parkPlanting(g,[leighFieldRoads,northLeighRoads,witneyRoads])
+  const planting=estatePlanting(g,[leighFieldRoads,northLeighRoads,witneyRoads])
   coggesWood(planting)
+  enclosures(planting)
   const {wood,line,stand}=planting
   // The two woods at New Yatt, orchard behind Puddle End and
   // the long thin plantation following Akeman Street.
@@ -124,7 +125,7 @@ export function leighFields(g){
     [[619,1275],[681,1281],[693,1297],[632,1304]]
   ]){
     parcel(plot(orchard),{colour:'#85934b',height:.24})
-    wood(plot(orchard),10,5,8)
+    wood(plot(orchard),10,4.3,6.4,0,'orchard')
   }
   // Blindwell Gorse, plantations on both sides of the northern
   // drive and the belt to the west of the Hall. Preserve the cut
@@ -167,13 +168,14 @@ export function leighFields(g){
     [1090,834,9],[1134,787,10],[2097,1941,14],[2152,1940,18],[1946,2198,18],
     [2012,2188,13],[2068,2243,14],[2308,2061,15],[2368,2012,16],[2418,2093,15]])
     stand(...leighPlot([x,z]),h)
+  planting.finish()
 }
 
 // OS 25-inch leighgap, SP3710–3911. Keep the diagonal woodland
 // rides and the open interval between the Camp and Fletcher's Clump.
 // The centre of the extensive Cogges Wood is sampled more sparsely
 // than its margins. Mixed tree stamps indicate broadleaves and conifers.
-function coggesWood({wood,line,walk}){
+function coggesWood({wood,line,walk,hedge}){
   const local=points=>points.map(coggesPlot)
   const ride=[[378,381],[596,607],[782,619],[947,648],[1130,657],[1368,675],[1572,697],[1858,722]]
   walk(local(ride),3.1)
@@ -226,7 +228,7 @@ function coggesWood({wood,line,walk}){
     [[1797,52],[2182,96],[2204,4]],[[1902,573],[1950,573]],[[2154,569],[2184,569]],
     [[1934,838],[1947,764]],[[1940,841],[2389,913]],[[1971,854],[1948,959]],[[2131,883],[2124,959]],
     [[2424,911],[2748,856]],[[2652,878],[2662,958]]
-  ])hedge(local(edge),1.33)
+  ])hedge(local(edge),1.33,1.38,'overgrown')
   // Coppicehill Farm court, the small range near Valentine's Clump
   // and the detached building on the southern boundary. The latter
   // two uses are unclear on the sheet. Elevations are conjectural.

@@ -1,5 +1,5 @@
 import {eastRow} from './cowleyEastAvenue.js'
-import {cowleyEast as e} from './divinity.js'
+import {cowleyEast as e} from '../../survey/eastStreetSurvey.js'
 
 // The 1893 list ends with yards here. The later OS plots and surviving
 // houses determine the paired divisions, not the date the last pair

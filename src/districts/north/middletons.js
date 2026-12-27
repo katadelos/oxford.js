@@ -1,13 +1,8 @@
-import {broadleaf} from '../../landscape/trees.js'
+import {timber} from './eatonWoods.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {run,slate} from '../../architecture/range.js'
 import {house,barn,brick,stoneSlate,rubble} from './wolvercotHouses.js'
-import {hedge} from './summertownGardens.js'
-
-export const middletonsViews=[
-  ['Middleton’s Cottages',-689,-4236,113,4],
-  ['Banbury Road gardens',-621,-3651,87,4]
-]
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
 
 // OS 25-inch, NLS Oxford 18/130146/86833–4. Middleton’s Cottages
 // on the east verge, north of plot 25. Three separate hatched blocks,
@@ -25,10 +20,10 @@ function cottages(s){
     [-649.8,-4268,-659,-4268],[-654.5,-4256,-663,-4256],
     [-665.9,-4225,-674,-4227],[-666.9,-4221,-674,-4227]
   ])path([[x,z],[x-4,z-1],[X,Z]],1.07,gravel)
-  for(const edge of [[-648,-4278,-636,-4275],[-657,-4263,-644,-4260],
+  for(const [a,b,x,z] of [[-648,-4278,-636,-4275],[-657,-4263,-644,-4260],
     [-662,-4243,-648,-4239],[-672,-4205,-666,-4203],
     [-635,-4274,-644,-4248],[-644,-4248,-651,-4229],[-652,-4221,-665,-4203]])
-    hedge(s,...edge,0,1.03)
+    fieldHedges(s,[{points:[[a,b],[x,z]],management:'trimmed',height:1.03,width:.69}])
   const box=run(-666.1,-4234,-666.6,-4232.8)
   box.box(0,.49,0,.11,1.66,.11,'#544431')
   box.box(0,1.23,0,.39,.57,.27,'#92372d')
@@ -36,8 +31,10 @@ function cottages(s){
   box.box(0,1.18,.14,.21,.18,.015,'#d5cdb8')
   box.box(0,1.54,0,.45,.068,.33,'#87312a')
   box.obstacle(0,0,.32,.26)
-  for(const t of [[-640,-4286,7.2],[-642,-4279,5.4],[-647,-4249,4.3],
-    [-653,-4241,4.6],[-658,-4215,5.3],[-665,-4209,4.2]])broadleaf(s,...t,true)
+  timber(s,[
+    ['maple',-640,-4286,7.2],['orchard',-642,-4279,5.4],['orchard',-647,-4249,4.3],
+    ['orchard',-653,-4241,4.6],['orchard',-658,-4215,5.3],['orchard',-665,-4209,4.2]
+  ])
 }
 
 // OS 25-inch 18/130145–6/86840. The tree symbols occupy only the
@@ -64,11 +61,12 @@ function gardens(s){
     parcel([[x,z],[x+1.84,z-.68],[x+9.84,z+18.32],[x+8,z+19]],
       {colour:['#685038','#6c7b44','#839046'][i%3],height:i%3?.23:.03})
   }
-  hedge(s,-625,-3685,-632,-3669,0,1.15)
-  hedge(s,-632,-3669,-628,-3655,0,1.28)
-  hedge(s,-628,-3655,-614,-3630,0,1.24)
-  for(const t of [[-679,-3668,5.7],[-674,-3679,5.1],[-654,-3682,6.4],[-635,-3689,5.6]])
-    broadleaf(s,...t,true)
+  fieldHedges(s,[{points:[[-625,-3685],[-632,-3669],[-628,-3655],[-614,-3630]],
+    management:'trimmed',height:1.21,width:.74}])
+  timber(s,[
+    ['orchard',-679,-3668,5.7],['orchard',-674,-3679,5.1],['maple',-654,-3682,6.4],
+    ['orchard',-635,-3689,5.6]
+  ])
 }
 
 export function middletons(s){

@@ -1,12 +1,15 @@
+import {cherwellDecks,cherwellDeck,profile} from './magdalenLevels.js'
 import {placed} from '../../core/placement.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {parcel,path} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 import {rails,seat} from './collegeSports.js'
 import {world} from '../../survey/southRoads.js'
-import {waterWalk,ditch,grovePaths,millWood,orchard} from '../../survey/magdalenSurvey.js'
-import {channels,signedDistance,level} from '../../water/waterways.js'
+import {waterWalk,ditch,grovePaths,millAvenue,orchardAvenue} from '../../survey/magdalenSurvey.js'
+import {channels,signedDistance,level} from '../../water/channelLevels.js'
 import {nearestBank,reaches} from '../../water/valley.js'
+
+const ground=(x,z)=>heightAt(...world(x,z))
 
 // OS 25-inch FB marks, including the paired approaches at the confluence
 // and both older crossings by St Clement's. Profiles and joinery inferred.
@@ -20,19 +23,6 @@ const crossings=[
   [1610.7,175.1,1633.4,183.81,2.19,.46],[1513.5,290.21,1525.83,312.45,2.11,.48],
   [1387,402,1395,419,1.92,.37]
 ]
-const decks=[]
-export {decks as cherwellDecks}
-const profile=(u,d,y,Y,rise)=>y+(Y-y)*u/d+4*rise*u*(d-u)/(d*d)
-const ground=(x,z)=>heightAt(...world(x,z))
-export function cherwellDeck(a,b){
-  if(a<1170||a>1660||b< -168||b>421)return null
-  for(const {x,z,d,c,t,w,y,Y,rise} of decks){
-    const u=(a-x)*c+(b-z)*t
-    if(u>=0&&u<=d&&Math.abs((b-z)*c-(a-x)*t)<w/2)return profile(u,d,y,Y,rise)
-  }
-  return null
-}
-
 // Historic England 1000435, entrance from New Building lawn. Three
 // segmental spans, low stone parapets and an open iron gate with overthrow.
 function collegeBridge(p,d,w,top){
@@ -86,7 +76,7 @@ function footbridges(s){
     const base=s.level(x,z),p=placed(base,x,z,Math.atan2(-t,c),-base.height)
     const y=ground(x,z)+.095,Y=ground(X,Z)+.095
     const top=u=>profile(u,d,y,Y,rise)
-    decks.push({x,z,d,c,t,w,y,Y,rise})
+    cherwellDecks.push({x,z,d,c,t,w,y,Y,rise})
     if(style){
       style(p,d,w,top)
       continue
@@ -128,6 +118,9 @@ function along(line,step,visit){
   }
 }
 function plant(s,x,z,h,fir=false){
+  // Headington 25-inch. The two flanking rows stop outside the
+  // walled garden by King's Mill. Keep their stations below it.
+  if(x>1684&&x<1711&&z> -166&&z< -128)return
   if(signedDistance(x,z)<.95||(nearestBank(x,z)?.distance<1))return
   for(const [line,w] of grovePaths){
     for(let i=1;i<line.length;i++){
@@ -192,8 +185,8 @@ function planting(s){
   // Both flanks of the wooded mill walk, mixed plantation 1045, then
   // smaller regular fruit trees on the farm side of the dividing path.
   for(const k of [-1,1]){
-    avenue(millWood,7.1,k*4.4,9,12,3)
-    avenue(orchard,8.2,k*4.5,8,11,3)
+    avenue(millAvenue,7.1,k*4.4,9,12,3)
+    avenue(orchardAvenue,8.2,k*4.5,8,11,3)
   }
   for(let i=0;i<135;i++){
     const z=-116+rand()*173,x=1686+rand()*23-Math.max(0,z)*.37

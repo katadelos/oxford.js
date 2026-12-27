@@ -1,7 +1,8 @@
 // NLS OS 25-inch SP 50–52 11–13. Fill the gap north of the automatic
 // trace with the long field divisions around Middle and Northfield
-// farms. Leave the open banks below Islip Mill unplanted. Short breaks
-// beside the holes in the paired lines represent inferred field gates.
+// farms. Plot 34 belongs to manorEdges. The Islip and brook-side
+// drains are in cherwellMeadows. Leave the banks below Islip Mill open.
+// Short breaks in the paired lines represent inferred field gates.
 export const eatonFields=[
   [-598,-6411,-525,-6431,-452,-6456,-290,-6500],
   [-603,-6264,-541,-6269,-432,-6279,-402,-6307],
@@ -27,7 +28,6 @@ export const eatonFields=[
   [105,-5338,161,-5356,241,-5371,291,-5375,325,-5377],
   [69,-5337,87,-5295,98,-5236],
   [336,-5372,343,-5332,350,-5294],
-  [503,-5354,542,-5360],
   // Field corners facing the Northfield cart road.
   [-151,-6604,-6,-6550,67,-6530,176,-6491,282,-6476,355,-6477,398,-6498,437,-6492,476,-6478],
   [4,-6550,6,-6579,24,-6572,20,-6546],
@@ -41,11 +41,9 @@ export const eatonFields=[
   [961,-6337,1026,-6347,1100,-6403,1198,-6472],
   [1090,-6824,1119,-6745,1158,-6667,1175,-6598,1198,-6471,1227,-6317,1213,-6281],
   [1157,-6667,1187,-6687,1234,-6706,1397,-6751],
-  [1398,-6872,1402,-6807,1403,-6681,1410,-6575,1403,-6461,1391,-6390,1358,-6314],
   [1094,-6114,1125,-6171,1128,-6258,1197,-6285,1357,-6316,1420,-6303],
   [1105,-6137,996,-6108],
   [700,-6092,633,-6041,593,-6003,565,-5979],
-  [1277,-6076,1247,-5976,1249,-5857,1235,-5770],
   [1343,-6135,1424,-6105,1483,-6085,1556,-6072,1625,-6078],
   [1305,-5941,1349,-5942],
   [1252,-5789,1329,-5799,1348,-5799]

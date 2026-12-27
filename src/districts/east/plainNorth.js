@@ -3,7 +3,6 @@ import * as T from 'three'
 import {site} from '../../core/site.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {bridge,bridgeLength} from '../../survey/botanicSurvey.js'
 import {run,face,shell,stack,sash,door,opening,wall,arch,pitch,trim,slate,brick,cream,iron,gilt,sides,pi} from '../../architecture/range.js'
 import {churchyard} from '../../survey/plainSurvey.js'
 import {shop,premises} from './plainEast.js'
@@ -12,15 +11,6 @@ import {shop,premises} from './plainEast.js'
 // against the 1890 view from the tower and the two bridge-end postcards
 // (Donald Insall, Waynflete, plates 2.20–26). Trades follow Kelly's 1895,
 // pp.222–3. Colours, advertising and the smaller yard buildings are inferred.
-export const plainViews=[
-  ['The Plain',...bridge(bridgeLength-9,1.07),128,1.7,3.7],
-  ['St Clement’s Street',1247.62,502.41,76,1.7,5.2],
-  ['Old St Clement’s churchyard',1296.32,534.11,309,1.7,2.4],
-  ['The Half Moon',1309.95,506.94,25,1.7,12],
-  ['Victoria Coffee House',1517.05,486.23,12,1.69,13],
-  ['The Plain from above',1186.61,438.72,128,111,-38],
-  ['The Plain plan',1348,577,0,555,-89.94]
-]
 const pale='#e3d6bd',lime='#d5c4a9',wash='#cdb291',straw='#c7a372',tile='#824739'
 const green='#203e30',ink='#302b29',red='#78352a',blue='#2d4052',stock='#a67554'
 function oldBurialGround(s){

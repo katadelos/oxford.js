@@ -1,6 +1,8 @@
+import {school,grange,villa} from '../../survey/eastStreetSurvey.js'
+import {plainCrossings,profile} from './plainWestLevels.js'
 import {cowleyPlaceCottages} from './plainCourts.js'
-import {stHildas,stHildasAxis as hall} from '../../colleges/stHildas.js'
-import {axis,face,range,gable,chimney,window,doorway,arch,curvedHead,
+import {stHildas} from '../../colleges/stHildas.js'
+import {face,range,gable,chimney,window,doorway,arch,curvedHead,
   ashlar,light,sand,slate,timber,greyBrick} from './cowleyPlace.js'
 import {collegePitch} from '../../landscape/pitches.js'
 import {site} from '../../core/site.js'
@@ -13,40 +15,6 @@ import {tree} from '../../landscape/trees.js'
 // Local axes run along each building, in metres from its own survey point.
 const pi=Math.PI,both=[-1,1]
 const rubble='#b59c76',tile='#804f3c',lead='#7f827f',iron='#34352e',oak='#563b2b',brick='#955d45'
-const school=axis(1231.04,540.143,-2.346)
-const grange=axis(1143.71,736.4,-.796)
-const villa=axis(1390.2,778.14,-2.097)
-const outer=(points,width=1.72)=>[points,width,false]
-const path=(axis,points,w)=>outer(points.map(p=>axis(...p)),w)
-export const plainWestRoads=[
-  // The old school's service drive and riverside garden paths.
-  path(school,[[6.3,26],[6.5,23.16],[15.45,21.24],[20.51,21.37],[24.13,22.61],[26.13,20.49],[26.91,2.06],[26.4,-8.67]],2.035),
-  path(school,[[11.87,21.94],[11.89,17.82]],1.559),
-  outer([[1177.7,506.23],[1195.27,511.14],[1213.02,517.09],[1216.7,514],[1227.6,504.9]],2.01),
-  outer([[1179.4,506.7],[1181.11,496.78],[1200.81,477.83]],1.683),
-  path(hall,[[-.15,-25.76],[-.15,-19.71]],2.22),
-  path(hall,[[-21.22,-24],[-21.26,-14.9],[-21.25,.61],[-22.67,6.181],[-36.35,6.24],[-37.12,26.14],[-22.74,26.53],[-22.67,6.181],[-13.27,6.219],[-13.21,5.751]],1.55),
-  path(hall,[[-22.74,26.53],[3.14,29.02],[19.44,28.64],[21.33,26.42],[21.51,7.51],[16.46,5.427],[-13.27,6.219]],1.43),
-  outer([[1213,660.17],[1198.41,659.07],[1197.11,640.02],[1178.14,638.21],[1172.16,636.21],[1156.62,633.128]],1.643),
-  // Cowley Grange was in private occupation. The first path is the drive.
-  outer([[1172.83,700.52],[1160.3,705.13],[1151.061,703.99],[1143.147,709.095],[1132.89,718.91],[1124.39,722.48],[1122.56,732.71]],3.22),
-  path(grange,[[16.92,-9.71],[.674,-9.745],[-5.641,-15.035],[-11.011,-15.427],[-16.42,-13.161],[-19.473,-13.061],[-19.47,12.102],[11.606,12.412]],1.921),
-  path(grange,[[-21.29,-12.789],[-19.47,-12.789]],1.57),
-  outer([[1190.33,715.95],[1206.38,713.72],[1229.56,707.602],[1319.51,641.326],[1330.30,636.31]],1.43),
-  outer([[1354.8,691.021],[1280.812,737.034],[1272.367,754.191],[1263.74,755.073]],2.102),
-  outer([[1119.3,728.6],[1120.85,729.62],[1124.39,722.48]],1.576),
-  outer([[1067.41,704.563],[1085.1,705]],1.424)
-]
-export const plainWestViews=[
-  ['Magdalen School House',1214.43,472.86,158,1.713,6.4],
-  ['Cowley Place',1223.362,583.051,187,1.692,5.29],
-  ['St Hilda’s Hall',1170.82,592.841,110,1.706,12],
-  ['Milham Ford',1199.42,667.741,276,1.717,5.6],
-  ['Cowley Grange',...grange(-39,5.67),32.1,1.712,11.21],
-  ['Christ Church cricket ground',1264.3,804.21,337.9,1.679,4.439],
-  ['Cowley Place from above',1296.43,743.92,327,130,-38]
-]
-
 function clockTower(f){
   const g=placed(f,9.614,-9.749,0,-1.334)
   g.cyl(0,12.698,0,1.249,1.331,5.473,rubble,8)
@@ -97,7 +65,7 @@ function dormer(f,x,h){
 // A W Blomfield's boarding house. Historic England 1369343, the two
 // Oxford History views looking down the bridge and the surviving roof plan.
 function schoolHouse(){
-  const f=school.site()
+  const f=site(0,0,...school.origin)
   const east=range(f,-10.434,-.85,20.296,7.534,9.326,3.264,rubble,slate,pi/2)
   const road=range(f,2.501,-12.421,11.05,6.546,9.462,3.221,rubble,slate,pi)
   const garden=range(f,12.477,-3.274,26.406,4.787,9.495,3.174,rubble,slate,-pi/2)
@@ -160,7 +128,7 @@ function schoolHouse(){
 // Cowley Grange in private occupation, using the Vernon Harcourt family
 // photograph in St Hilda's history, before the teacher-training extensions.
 function cowleyGrange(){
-  const f=grange.site()
+  const f=site(0,0,...grange.origin)
   const house=range(f,-4.119,7.99,23.082,15.286,7.664,5.424,rubble,tile)
   const garden=face(house,-11.541,-7.643,pi/2)
   bayLine(garden,15.286,7.664)
@@ -270,7 +238,7 @@ function cricket(){
   }
   club.obstacle(0,1.611,17.503,3.364)
   for(const k of both)chimney(club,k*6.486,-5.163,8.638,greyBrick,3)
-  const f=villa.site()
+  const f=site(0,0,...villa.origin)
   const frontage=range(f,-.917,5.418,16.794,12.363,8.724,3.171,brick,tile)
   const rear=face(frontage,0,-12.363,pi)
   for(const side of [frontage,rear]){
@@ -288,26 +256,6 @@ function cricket(){
   cottage(1244.016,610.333,1245.106,601.282,3.363,2.871,1.276,2,rubble)
 }
 
-// The footbridges onto the meadow are marked on the 1898 revision. Their
-// construction is interpretive. Both planks and walking use the same profile.
-function crossing(x,z,X,Z,w){
-  const length=Math.hypot(X-x,Z-z)
-  return {x,z,X,Z,w,length,c:(X-x)/length,t:(Z-z)/length}
-}
-const crossings=[crossing(1151.381,501.518,1177.7,506.23,2.102),crossing(1085.1,705,1119.3,728.6,1.714)]
-export {crossings as plainCrossings}
-function profile(b,t){
-  return b.left+(b.right-b.left)*t+b.camber*4*t*(1-t)
-}
-export function plainWestDeck(x,z){
-  if(x>1179||x<1083||z<499||z>731)return null
-  for(const b of crossings){
-    const along=(x-b.x)*b.c+(z-b.z)*b.t
-    if(along<0||along>b.length||Math.abs((z-b.z)*b.c-(x-b.x)*b.t)>b.w*.515)continue
-    return profile(b,along/b.length)
-  }
-  return null
-}
 function footbridge(b){
   const elevation=(x,z)=>surveyPoint(...world(x,z))[2]+.057
   b.left=elevation(b.x,b.z)
@@ -422,5 +370,5 @@ export function plainWest(s){
   collegePitch(placed(s,...world(0,0),-rotation,0),1242,855,-.127,72,72)
   cricket()
   grounds(s)
-  for(const b of crossings)footbridge(b)
+  for(const b of plainCrossings)footbridge(b)
 }

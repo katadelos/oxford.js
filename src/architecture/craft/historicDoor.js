@@ -1,6 +1,7 @@
 // Masonry, rebate, leaf, boards and panel heads share a single traced arch.
 // Local x,y refer to the host elevation. Height includes the arch rise.
 import {Color} from 'three'
+import {costs} from '../../core/inspection.js'
 import {mouldings} from '../nearby.js'
 import {stoneTrace} from '../stoneTrace.js'
 import {section,archPath} from '../profiles.js'
@@ -38,6 +39,7 @@ export function historicDoor(f,{id,x=0,sill=.12,width,height,kind='boarded',pair
     head='pointed',rise=head==='square'?0:width*(head==='segmental'?.19:.5),paint='#563925',trim='#c4b294',
     hardware=kind==='boarded'?'strap':'brass',rows=[.25,.22,.53],columns=2,boards=6,projection=.15,
     profile,z=f.cut?-.105:.016}){
+  if(costs)f=costs.part(f,id)
   const r=width/2,b=sill,t=b+height,s=t-rise,l=x-r,u=x+r
   if(!['square','round','pointed','segmental'].includes(head)||!['strap','scroll','brass'].includes(hardware))
     throw Error('Unknown door head or ironmongery')

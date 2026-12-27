@@ -9,18 +9,6 @@ import {summerFields} from './summerFields.js'
 import {summertownGardens} from './summertownGardens.js'
 import {stMichael} from './summertownMichael.js'
 
-export const eastViews=[
-  ['Lonsdale Road',-205,-2719,75,1.7,5],
-  ['St Michael and All Angels',-149,-2731,344,1.7,16],
-  ['Portland Road',-162,-2839,69,1.7,6],
-  ['Hamilton Road',-119,-2956,249,1.7,6],
-  ['Sunnymead',-143,-3216,95,1.7,6],
-  ['Harpes Road',15,-3227,256,1.7,5],
-  ['Islip Road',-131,-3299,92,1.7,5],
-  ['Hernes Road',-287,-3149,278,1.7,5],
-  ['Summer Fields',-50,-2506,31,1.7,9],
-  ['Mayfield Road',-178,-2601,69,1.7,6]
-]
 const red='#a4533f',stock='#ad9164'
 
 // EA 1 m DSM–DTM ~9 m over Lonsdale gables. Kelly 1911 p.244

@@ -10,8 +10,8 @@ import {steamWorks,smithyIsland,gasWorks} from './witneyBridgeWorks.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {recordFlag} from '../../survey/streetProfile.js'
 import {site} from '../../core/site.js'
-import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
-import {angle,grid,world} from '../../survey/southRoads.js'
+import {bridgeSpan,witneyEnds as ends} from './witneyBridgeLevels.js'
+import {angle,world} from '../../survey/southRoads.js'
 import {run,face,gradedSill,pitch,pi,trim,slate,brick,iron} from '../../architecture/range.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {windrush} from '../../survey/windrush.js'
@@ -20,34 +20,7 @@ import {bridgeParapets} from './witneyBridgeParapets.js'
 import {bridgeHouse} from './witneyBridgeHouse.js'
 
 const stone='#bcaa8b',ash='#d1bb99',oak='#4d3a2d',sides=[-1,1]
-const a=-15236.6,b=-3689.8,t=-.956,c=Math.cos(t),s=Math.sin(t)
-const ends=sides.map(k=>heightAt(...world(a+15*k*c,b+15*k*s)))
-export {ends as witneyEnds}
-
-// The 4 m terrain grid interpolates the banks through the road ends.
-// Carry the surveyed street levels from beyond the cut to each abutment.
-export function gradeBridge(){
-  for(const k of sides)ends[Number(k>0)]=heightAt(...world(a+19*k*c,b+19*k*s))
-  gradeTerrain(a-23,b-25,a+23,b+25,(u,v,h)=>{
-    const [A,B]=grid(u,v)
-    const x=(A-a)*c+(B-b)*s,z=(B-b)*c-(A-a)*s,r=Math.abs(x)
-    const weight=Math.max(0,Math.min(1,(r-10)*2,(21-r)/3,(12-Math.abs(z))/3))
-    return h+weight*(ends[Number(x>0)]-h)
-  })
-}
-// OS SP3510SE, BM 273.7 ft on the parapet. EA SP3510 DSM reads
-// about 82 m OD on the crown. Rise and profile estimated for c.1905.
-function level(x){
-  return 18.10+(ends[Number(x>0)]-18.10)*Math.pow(Math.abs(x)/15,1.6)
-}
-const kerb=3.92,edge=5.655
-// Continue the flagged apron along the same frontage past the mill join.
-const frontage=x=>6.77054+(x-5.1478)*.52132/7.98233
-export function witneyDeck(A,B){
-  const x=(A-a)*c+(B-b)*s,z=(B-b)*c-(A-a)*s
-  if(Math.abs(x)>15||z< -edge||z>(x>=5.15?frontage(x):edge))return null
-  return level(x)+(Math.abs(z)>kerb?.085:0)
-}
+const {a,b,t,kerb,edge,frontage,level}=bridgeSpan
 
 // POX0170214 looking north and POX0442762 in reverse. Broad flags
 // and a narrow kerb. Infer the surface from the two adjoining streets.

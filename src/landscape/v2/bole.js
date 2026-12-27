@@ -3,7 +3,8 @@ import * as T from 'three'
 // Fuse the roots, bole and primary forks before meshing. Each tapered
 // capsule touches only a small box of the specimen's local distance grid.
 export function bole(origin,extent=5.4){
-  const h=.052,n=Math.ceil(2*extent/h),rows=208,row=n*rows,dist=new Float32Array(n*row).fill(1)
+  const h=.052,n=Math.ceil(2*extent/h),rows=208,row=n*rows
+  let dist
   const zero=origin.clone().sub(new T.Vector3(extent,.88,extent))
   const local=p=>p.clone().sub(zero).divideScalar(h)
   function segment(a,b,r,s){
@@ -24,14 +25,25 @@ export function bole(origin,extent=5.4){
     }
   }
   const axes=[]
-  function add(path,radii){
-    axes.push({path,radii})
-    for(let i=1;i<path.length;i++)segment(local(path[i-1]),local(path[i]),radii[i-1],radii[i])
+  function add(path,radii,join=path.length-1){
+    axes.push({path,radii,join})
   }
 
   // Surface nets. One vertex at the average of the cell's edge crossings,
   // one quad round each sign-changing edge, continuous normals through each fork.
   function finish(scene,map,species='Oak'){
+    // Keep all the root and fork axes for reduction without allocating
+    // the two distance-grid buffers for a surface nobody will draw.
+    if(scene.userData.scaffoldOnly){
+      const core=new T.Object3D()
+      core.axes=axes
+      scene.add(core)
+      return
+    }
+    dist=new Float32Array(n*row).fill(1)
+    for(const {path,radii,join} of axes){
+      for(let i=1;i<=join;i++)segment(local(path[i-1]),local(path[i]),radii[i-1],radii[i])
+    }
     const p=[],indices=[],col=[],ids=new Int32Array(dist.length)
     const strides=[1,n,row],corners=[0,1,n,n+1,row,row+1,row+n,row+n+1]
     for(let z=1;z<n-1;z++)for(let y=1;y<rows-1;y++)for(let x=1;x<n-1;x++){

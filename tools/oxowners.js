@@ -24,14 +24,9 @@ function caller(deep=false){
   return primary?{...primary,frames:frames.slice(0,6)}:null
 }
 export function mark(item){sources.set(item,caller())}
-export function record(target,item){
-  mark(item)
-  return target.push(item)
-}
-export function transfer(target,item,poly){
+export function project(item,poly){
   projected.set(item,poly)
   sources.set(poly,sources.get(item))
-  return target.push(poly)
 }
 export function projection(item){return projected.get(item)}
 export function owner(item){return sources.get(item)??null}

@@ -26,7 +26,7 @@ const priory=[
 
 // F.P. across plots 25 and 25a. The two branches meet southeast
 // of the Elms before dropping to Dolton Lane.
-const fieldPath=[
+export const fieldPath=[
   [-4145,-7350],[-4147,-7334],[-4147.3,-7320],[-4144,-7304],[-4137,-7270],[-4127,-7251],
   [-4103,-7218],[-4076,-7163],[-4059,-7131],[-4030,-7083],
   [-4044,-7022],[-4058,-7002],[-4099,-6966],[-4144,-6923]
@@ -34,7 +34,7 @@ const fieldPath=[
 
 // NLS OS SP 47 13. The farm loop turns behind the west barns.
 // No modern approach across the brook from Woodstock Road.
-const hill=[
+export const hill=[
   [-3035,-6688],[-3045,-6731],[-3051,-6761],[-3058,-6803],[-3066,-6848],
   [-3066,-6873],[-3072,-6912],[-3077,-6926],[-3080,-6930],[-3081,-6943],
   [-3085,-6955],[-3086,-6960]

@@ -1,8 +1,9 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {path,parcel,clay,pasture} from '../../landscape/cover.js'
+import {path,parcel,clay} from '../../landscape/cover.js'
 import {run,pitch,oak,iron} from '../../architecture/range.js'
 import {barn,boundary,rubble,stoneSlate,tile} from './wolvercotHouses.js'
-import {hedge} from './duckWest.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {sparseyEdges} from '../../survey/eatonCloses.js'
+import {timber} from './eatonWoods.js'
 
 // NLS OS 25-inch SP 527 118, Sparsey Buildings, plot 80. Dashed
 // lines on the two flanking ranges interpreted as open sheds. The
@@ -54,7 +55,7 @@ function sparsey(){
 // Tree symbols on the western approach to Woodeaton, plots 90 and
 // 94. Spacing follows the two groups and the gap at the footpath.
 function treeLine(s){
-  for(const [a,b,h] of [
+  timber(s,[
     [1630,-5938,13],[1631,-5925,11],[1629,-5914,15],[1630,-5899,12],
     [1628,-5887,14],[1629,-5869,11],[1627,-5853,17],[1640,-5789,9],
     [1647,-5777,10],[1653,-5768,8],[1660,-5756,11],[1666,-5745,10],
@@ -64,26 +65,13 @@ function treeLine(s){
     [1798,-5536,11],[1804,-5522,15],[1825,-5505,14],[1839,-5500,13],
     [1863,-5483,10],[1873,-5476,13],[1894,-5461,12],[1906,-5455,16],
     [1922,-5443,11]
-  ])broadleaf(s,a,b,h,h>=14)
+  ].map(([a,b,h])=>[h>=14?'oak':'ash',a,b,h]))
 }
 
 export function sparseyFields(s){
+  farmlandV2(s,{boundaries:sparseyEdges})
   sparsey()
   treeLine(s)
   path([[1781,-5514],[1794,-5476],[1793,-5451],[1784,-5405],[1773,-5348],
     [1767,-5308],[1754,-5276]],3.38)
-  // OS plots 85–87 and 80. Short breaks at the through path,
-  // approximate hedge height and field cover.
-  parcel([[1350,-5798],[1415,-5802],[1468,-5816],[1560,-5788],[1627,-5793],
-    [1677,-5683],[1599,-5660],[1485,-5647],[1350,-5599]],pasture)
-  hedge([[1350,-5942],[1561,-5945],[1628,-5945]])
-  hedge([[1350,-5798],[1415,-5802],[1468,-5816],[1560,-5788],[1627,-5793]])
-  hedge([[1350,-5599],[1485,-5647],[1599,-5660],[1677,-5683]])
-  hedge([[1621,-5944],[1618,-5835],[1630,-5785],[1661,-5722],[1700,-5656],
-    [1746,-5605],[1768,-5568],[1777,-5549]])
-  hedge([[1463,-5527],[1480,-5402],[1420,-5282]],1.09)
-  hedge([[1480,-5402],[1550,-5406],[1570,-5409],[1724,-5369]])
-  hedge([[1854,-5679],[1862,-5630],[1916,-5608],[1959,-5591]],1.08)
-  hedge([[1809,-5490],[1803,-5452],[1795,-5413],[1786,-5371],[1777,-5326],[1763,-5279]])
-  hedge([[1757,-5327],[1756,-5301],[1759,-5290]])
 }

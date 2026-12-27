@@ -3,6 +3,7 @@ import {mobile} from '../../core/device.js'
 import {nativeBuildings} from '../../core/staticInstances.js'
 import {heightAt} from '../terrain.js'
 import {specimen} from './specimen.js'
+import {flatShoot} from './leaves.js'
 import {phenology,dressCanopy} from './season.js'
 
 // Poly Haven, Jolcham Oak Bark 01 (CC0). Decode only on the approach
@@ -106,6 +107,7 @@ function seatRoots(mesh){
 export function specimenView(){
   const sites=new Map(),library=new Map(),position=new T.Vector3()
   const direction=new T.Vector3(),delta=new T.Vector3()
+  const blades=new WeakMap(),box=new T.Box3()
   function add(lod){
     lod.autoUpdate=false
     const {species,seed}=lod.userData.specimen
@@ -131,26 +133,38 @@ export function specimenView(){
       lod.visible=visible&&d<1150
       if(!lod.visible)continue
       const [fine,mid,far]=lod.levels
-      const high=d<mid.distance*(fine.object.visible?1.08:1)
+      // Beyond the outer branches a touch screen resolves a spray,
+      // not the folds of every leaflet. Keep the folded blades within
+      // reach, allowing taller trees their overhang and the original
+      // close study distance for the curated garden.
+      const range=mobile&&!lod.userData.specimen.garden?8+.56*lod.scale.y:mid.distance
+      const high=d<range*(fine.object.visible?1.08:1)
       if(high){
         // Score at crown height. Keep overhanging branches at the edge of
         // the frame, but give the limited close slots to trees in view.
         delta.subVectors(position,camera.position)
         delta.y+=lod.scale.y*.62
-        const behind=edge*delta.length()-direction.dot(delta)-.31*lod.scale.y
-        item.range=d+1.5*Math.max(0,behind)
+        const outside=edge*delta.length()-direction.dot(delta)
+        item.range=d+1.5*Math.max(0,outside-.31*lod.scale.y)
+        // A trunk at the edge of the ride can be prominent while its
+        // crown is overhead. Keep a little overlap when looking away.
+        item.inFrame=outside<=(item.inFrame?.07*lod.scale.y:0)
+        item.distance=d
         close.push(item)
       }
       fine.object.visible=false
       far.object.visible=d>far.distance*(far.object.visible?.92:1)
       mid.object.visible=!far.object.visible
+      mid.object.children[0].visible=true
     }
     close.sort((a,b)=>a.range-b.range)
     // A jump into a grove can bring several costly growth solves into
     // range together. Keep the matching reduced crown until its turn.
     let grew=false
-    for(const {lod,key,leaves} of close.slice(0,mobile?3:7)){
-      const {species}=lod.userData.specimen
+    for(const item of close.slice(0,mobile?3:7)){
+      const {lod,key,leaves,distance}=item
+      const {species,garden}=lod.userData.specimen
+      const touch=mobile&&!garden
       if(species==='oak'&&!bark){
         loading??=loadOak()
         continue
@@ -175,6 +189,11 @@ export function specimenView(){
             mesh.instanceColor=part.instanceColor
             mesh.count=part.count
             if(mesh.count)mesh.computeBoundingSphere()
+            if(mesh.count&&touch){
+              // One set of bounds per shoot group, shared between sites.
+              if(!part.boundingBox)part.computeBoundingBox()
+              blades.set(mesh,{bounds:part.boundingBox,folded:mesh.geometry,flat:flatShoot(mesh.geometry)})
+            }
           }else mesh=new T.Mesh(part.geometry,part.material)
           mesh.name=part.name
           mesh.customDepthMaterial=part.customDepthMaterial
@@ -200,10 +219,21 @@ export function specimenView(){
           if(sites.length)leafSources.set(a+','+b,sites)
         }
       }
-      for(const mesh of model.children)if(mesh.isInstancedMesh||mesh.userData.deciduous)
-        mesh.visible=leaves.material.visible&&phenology(species).leaf>0
+      // On a ride, several trunks can frame the same view and the tips
+      // of all their crowns can overlap. Keep their individual bark but
+      // only resolve separate blades on the nearest foreground tree.
+      const individual=!touch||item===close[0]&&(item.inFrame||distance<4.5)
+      for(const mesh of model.children)if(mesh.isInstancedMesh||mesh.userData.deciduous){
+        mesh.visible=individual&&leaves.material.visible&&phenology(species).leaf>0
+        const shoot=blades.get(mesh)
+        if(mesh.visible&&shoot){
+          const gap=box.copy(shoot.bounds).applyMatrix4(mesh.matrixWorld).distanceToPoint(camera.position)
+          mesh.geometry=distance<3&&gap<2.8*camera.zoom?shoot.folded:shoot.flat
+        }
+      }
       fine.object.visible=true
-      mid.object.visible=false
+      mid.object.visible=!individual
+      mid.object.children[0].visible=false
     }
   }
   return {add,remove,update}

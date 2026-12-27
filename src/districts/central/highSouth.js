@@ -1,3 +1,4 @@
+import {preview} from '../../core/inspection.js'
 import {cooperFronts} from './highCooper.js'
 import {codd,coddEntry,casing,ledge,crest} from './highDressings.js'
 import {magpieShops} from './highMagpie.js'
@@ -16,50 +17,6 @@ import {material} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
 import {run,face,shell,wall,stack,opening,sash as rearSash,door,pediment,ash,trim,stone,shadow,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
-export const highSouthViews=[
-  ['Blue Boar Street',418.1,393.64,77,1.7,6],
-  ['Wheatsheaf Yard',437.46,383.44,349,1.7,8],
-  ['The Bear Inn',487.62,364.1,271,1.7,8],
-  ['University Gymnasium',472.31,373.1,42,1.7,15],
-  ['Alfred Street stables',475.27,349.42,316,1.7,9],
-  ['Bear Lane',517,358.95,263.2,1.7,10],
-  ['Stable gate',402,393.85,173.5,1.7,6],
-  ['Christ Church stables',403.04,410.96,63,1.7,8],
-  ['Canons’ gardens',485,436.91,222,1.7,10],
-  ['Blue Boar from above',463,421,0,198,-79],
-  ['King Edward Street',547.67,275.37,232,1.7,17],
-  ['High Street shops',559,266,105,1.68,13],
-  ['High Street bookshop',567,264,142,1.72,16],
-  ['High Street pavement',579.25,269.74,248,1.55,-4],
-  ['High Street rooftops',592.06,293.87,325.85,17.25,1],
-  ['Boffin’s Restaurant',556,266.9,168,1.7,12],
-  ['Rhodes Building',600.4,250.04,143,1.78,21],
-  ['Rhodes gables',606.31,246.33,167.37,11.75,0],
-  ['Rhodes gateway',608.18,254.31,167.4,1.7,26],
-  ['St Mary Hall',615.4,296.35,352,1.71,13],
-  ['Third Quad',621.7,298.74,341,15.5,-22],
-  ['Robertson oriels',625.28,287.8,261,1.75,12],
-  ['Oxford Old Bank',634.14,247.44,126,1.7,14],
-  ['University College',715.23,235.61,122,1.7,17],
-  ['University College gateway',730,236,179,1.7,24],
-  ['University College quad',731.28,278.39,355,1.7,13],
-  ['University College hall and chapel',729.8,255.25,180,1.7,13],
-  ['University College Radcliffe Quad',775.5,278,323,1.7,14],
-  ['Logic Lane',789.42,253.8,185,1.68,8],
-  ['Frank Cooper’s shop',842.28,247.88,214,1.7,14],
-  ['Shops opposite Examination Schools',874,255,318,1.68,14],
-  ['Examination Schools',841.5,244.6,131,1.68,20],
-  ['Ruskin – Delegacy',884,252,143,1.7,18],
-  ['Schools quadrangle',880,311,282,1.7,15],
-  ['Eastgate',947.23,272.15,248,1.68,10],
-  ['The High from above',803,177,186,95,-42]
-]
-export const highSouthRoads=[
-  [[[423.36,311.72],[425.83,327.06],[432.14,351.69],[436.15,374.8],[438.12,388.56]],2.13,true],
-  [[[402,394.52],[403.55,408.1],[406.14,412.96],[434.14,409.76]],2.87,true],
-  [[[790,238.22],[790.29,247.88],[789.25,261],[787.86,277.6],[786.28,295.8],[784.41,317.3],[784.68,330.4],[785.17,343.96],[783.35,352.14],[783.52,354.83],[784.35,361.7],[784.62,372.04]],3.18,true],
-  [[[910.8,263.3],[911.41,272.39],[907.86,284.12],[901.67,303.8],[895.34,325.77],[890.12,341.56],[886.98,355.9]],6.55,true]
-]
 const sage='#b5b79d',chalk='#e5dcc7'
 const stucco=material('render','#d9d0bd'),warm=material('render','#c9b399')
 const green='#203c35',claret='#592b27',blue='#273640'
@@ -88,7 +45,8 @@ function premises({id,source,...site}){
 
 export function westShops(){
   orielFronts()
-  rhodes()
+  // The workshop registers this range independently.
+  if(!preview)rhodes()
   magpieShops(premises)
 }
 

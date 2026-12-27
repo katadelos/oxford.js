@@ -1,26 +1,14 @@
+import {broadLevels,X,Z,angle,c,s,landing,going,risers,halfFlight,southLip,southRise,tread} from './broadLevels.js'
 import {sheldonian} from '../../university/sheldonian.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {surveyPoint} from '../../landscape/terrain.js'
 import {world} from '../../survey/southRoads.js'
 
-// Line of the Schools passage, from the large-scale OS. The passage under
-// Hawksmoor's press is on a raised pavement above the level of Broad Street.
-const X=558.14,Z=64.3,angle=.246,c=Math.cos(angle),s=Math.sin(angle)
 const pi=Math.PI,both=[-1,1]
 const ashlar='#d1b481',dark='#9f815c',pale='#e3ca98',glass='#273239'
 const iron='#302d28',lead='#797b78'
 const ground=(u,v)=>surveyPoint(...world(X+c*u+s*v,Z+c*v-s*u))[2]
-export const broadLevels=[]
-const landing=44.3,going=.39,risers=8,halfFlight=6.09,southLip=25.987,southRise=.135
-const tread=i=>broadLevels[0]+(broadLevels[1]-broadLevels[0])*i/risers
-export function broadHeight(x,z,height){
-  const u=(x-X)*c-(z-Z)*s,v=(x-X)*s+(z-Z)*c
-  if(!broadLevels.length||v<=-landing-going*risers||v>going-southLip||Math.abs(u)>(v< -40.4?halfFlight:1.39))return height
-  if(v> -southLip)return Math.max(height,broadLevels[0]-southRise)
-  if(v< -landing)return Math.max(height,tread(1+Math.floor((-landing-v)/going)))
-  return Math.max(height,broadLevels[0])
-}
 function columns(f,u,v,y,h,r){
   f.box(u,y+.12,v,2.56*r,.24,2.56*r,ashlar)
   f.cyl(u,y+.31,v,r*1.13,r*1.23,.145,pale,16)

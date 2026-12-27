@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {site} from '../core/site.js'
 import {face,sides,pitch,pi} from '../architecture/range.js'
 import {gableFace} from '../architecture/gable.js'
@@ -17,6 +18,7 @@ const base=12.31,eaves=13.9,rise=2.54,top=eaves+rise
 // The two segmental sashes sit well behind pointed blind tympana.
 // Over the projecting bay a single outer arch encloses three lancets.
 function dormerLights(f,id,triple){
+  if(costs)f=costs.part(f,id)
   const quad=mouldings(f,310),{plane,bevel}=stoneTrace(quad)
   const n=triple?3:2,step=triple?.671:.929,b=12.754,s=13.937,h=triple?.37:.537
   const r=step/2-.044,w=step*n+.061,t=s+h+.051

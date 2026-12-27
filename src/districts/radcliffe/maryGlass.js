@@ -1,4 +1,5 @@
 import {leadedGlass} from '../../architecture/craft/leaded.js'
+import {costs} from '../../core/inspection.js'
 import * as T from 'three'
 
 // Oxfordshire Historic Churches Trust, "Stained Glass: The Oxfordshire
@@ -113,7 +114,12 @@ export function* prepareGlass(){
 let glassMap
 export function churchGlass(painting){
   const positions=[],uv=[],colours=[],openings=[]
+  // One mesh serves the church. Keep each painted strip with its own
+  // aperture for workshop sections, including isolated tracery studies.
+  const panes=costs&&{vertices:positions,indices:[]}
+  if(costs&&!painting)for(const _ of prepareGlass()){}
   function add(f,outline,x,y,w,h,kind,triplet,depth=.035){
+    if(costs)costs.slice(panes,f,'painted')
     const [left,top,n,pitch,height]=(painting?.panels??panels)[kind]
     const strength=kind==='clerestory'?.56:kind==='choir'?.87:1.18
     const power=strength*(.84+.16*Math.cos(x*1.7))
@@ -141,6 +147,7 @@ export function churchGlass(painting){
     const windows=new T.Mesh(geometry,material)
     windows.userData.openings=openings
     windows.receiveShadow=true
+    if(costs)costs.merged(windows,panes)
     return windows
   }
   return {add,mesh}

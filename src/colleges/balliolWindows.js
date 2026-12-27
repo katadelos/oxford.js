@@ -1,4 +1,6 @@
+import {costs} from '../core/inspection.js'
 import {archPath,section} from '../architecture/profiles.js'
+import {constructionForm} from '../architecture/forms.js'
 import {line,combine,regions,sample} from '../architecture/geometry/sketch.js'
 import {mouldings} from '../architecture/nearby.js'
 import {Color} from 'three'
@@ -46,6 +48,7 @@ function ring(f,x,y,r,scale=1){
 // petals touch the central ring. The shaft continues below a solid lintel,
 // with a narrow collar halfway down. The centre grille is simplified.
 export function flower(order,f,id,x){
+  if(costs)f=costs.part(f,id)
   const holes=[roundel(0,2.82,.139)]
   for(let i=0;i<5;i++){
     const a=i*Math.PI*2/5
@@ -93,11 +96,24 @@ export function balliolFlower(part){
   return facingDepth
 }
 
-// Cut the spandrels out of the space left between the outer faces of
-// the subsidiary arches and the eyes. Their narrow tips are glass too.
 function lace(g,spec,{lights,eyes,bar=0}){
   const {width,height,rise}=spec
   const draw=mouldings(g,345),colour=new Color(trim)
+  const contours=constructionForm('balliol-lace',[width,height,rise,lights,eyes,bar],
+    ()=>laceContours(spec,lights,eyes,bar))
+  for(const [u,w,y,h] of lights){
+    const arc=archPath(u,y,w+.038,h+.041,true,10)
+    section([[u-w-.038,.115],...arc,[u+w+.038,.115]],
+      [[-.029,.012],[-.021,.051],[.008,.062],[.024,.013]],(...p)=>draw(colour,...p))
+  }
+  for(const [u,y,r] of eyes)ring(g,u,y,r+.013,1.13)
+  return contours
+}
+
+// Cut the spandrels out of the space left between the outer faces of
+// the subsidiary arches and the eyes. Their narrow tips are glass too.
+function laceContours(spec,lights,eyes,bar){
+  const {width,height,rise}=spec
   const path=loop=>loop.map((p,i)=>line(p,loop[(i+1)%loop.length]))
   const holes=[],spandrels=[],spring=height-rise
   const base=Math.min(...lights.map(l=>l[2]))-.08
@@ -109,14 +125,10 @@ function lace(g,spec,{lights,eyes,bar=0}){
     holes.push([[u-w,bar?bar+.067:.14],...head,[u+w,bar?bar+.067:.14]])
     const edge=w+.119
     gaps=combine(gaps,[path([[u-edge,base-.1],...archPath(u,y,edge,h+.128,true,10),[u+edge,base-.1]])],'difference')
-    const arc=archPath(u,y,w+.038,h+.041,true,10)
-    section([[u-w-.038,.115],...arc,[u+w+.038,.115]],
-      [[-.029,.012],[-.021,.051],[.008,.062],[.024,.013]],(...p)=>draw(colour,...p))
   }
   for(const [u,y,r,foils] of eyes){
     holes.push(roundel(u,y,r,foils))
     gaps=combine(gaps,[path(roundel(u,y,r+.118))],'difference')
-    ring(g,u,y,r+.013,1.13)
   }
   for(const gap of regions(gaps)){
     if(gap.holes.length)throw Error('Detached eye at '+spec.id)

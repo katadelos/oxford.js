@@ -1,30 +1,23 @@
 import {streetPoses} from './streetPoses.js'
-import {matches} from './cricket.js'
-import {contactShadows,nextInstance} from './figures.js'
-import {crowd} from './people/crowd.js'
+import {streetFigures} from '../viewer/streetFigures.js'
 import {character,civilian,vendor as shopkeeper} from './people/palette.js'
-import {punts} from './punts.js'
-import {taunt} from './taunt.js'
-import {quads} from './quads.js'
+import {porterPositions} from './quads.js'
 import {footmesh} from './footmesh.js'
 import {errands,routine,stationFlow} from './errands.js'
 import {streetMotion} from './steering.js'
-import {walkingSpace} from '../survey/streetFittings.js'
 import {compileWalks} from './walks.js'
-import {buildingDoors} from './doors.js'
+import {buildingDoors,releaseDoors} from './doors.js'
 import {visits} from './visits.js'
-import {riderCount} from '../rail/passengers.js'
 import {crossings,crossingLocal} from '../rail/crossings.js'
 import {traffic} from './traffic.js'
-import {mobile} from '../core/device.js'
+import {mobile,crowdRadius} from '../core/device.js'
 import {stalls,shopDepth} from '../districts/central/marketPlan.js'
 import {marketAngle,marketGrid,aisles} from '../survey/marketSurvey.js'
 import {stationDrive} from '../survey/canalSurvey.js'
 import {world,angle} from '../survey/southRoads.js'
 import {crossingRoad,lane,path,roundPoints} from './routes.js'
-import * as THREE from 'three'
+import {MathUtils,Vector3} from 'three'
 
-// Figures face +z in local space. Each shape is a single draw across the district.
 export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,index,localWindrush=false,doors=buildingDoors(s)) {
   let space
   const streetClear=(x,z)=>(!space||space(x,z))&&ground(x,z)
@@ -33,19 +26,23 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
   let trips
   let planner
   const destinations=visits(free,elevation,air)
-  function addDoors(builder){
-    const entries=buildingDoors(builder)
+  function removeDoors(entries){
+    destinations.remove(entries)
+    if(trips)trips.remove(entries)
+    else{
+      const outgoing=new Set(entries)
+      doors=doors.filter(d=>!outgoing.has(d))
+    }
+    releaseDoors(entries)
+  }
+  function addDoors(builder,entries=buildingDoors(builder)){
     destinations.add(entries)
     if(trips)trips.add(entries)
     else doors.push(...entries)
     mesh.clear()
   }
   destinations.add(doors)
-  const group=new THREE.Group()
-  const batches=[new THREE.SphereGeometry(1,10,7),new THREE.CylinderGeometry(1,1,1,12),
-    new THREE.CylinderGeometry(.51,1,1,14),new THREE.BoxGeometry(),new THREE.CylinderGeometry(.23,1,1,10)]
-    .map(geometry=>({geometry}))
-  const occupations=[],people=[],root=new THREE.Matrix4()
+  const people=[]
   function person(x,z,heading,vendor=false,route=null,market=false,party=null){
     const actor=character(people.length,vendor?shopkeeper:civilian)
     const {id,seed,scholar}=actor
@@ -173,11 +170,9 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
       }
     }
   }
-  const crowdRadius=mobile?145:240
   const streets=new Map(),travellers=[],cell=128
   let cohort=0
   const cellKey=(x,z)=>Math.floor(x/cell)+Math.floor(z/cell)*65536
-  let passengers
   function locateParty(p){
     const pad=crowdRadius+8
     const {left=p.x,right=p.x,top=p.z,bottom=p.z}=p.route??{}
@@ -194,11 +189,12 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
   function population(withOxford){
     people.length=0
     if(withOxford){
-      index.walks??=compileWalks({index,footways,pavement:onFootway},{streetClear:ground,elevation,blocks:index.blocks})
-      index.fittings=index.walks[2]
-      space=index.space??=walkingSpace(index.fittings)
+      if(!import.meta.prebuilt)
+        index.walks??=compileWalks({index,footways,pavement:onFootway},{streetClear:ground,elevation,blocks:index.blocks})
+      space=index.space
       mesh.clear()
       trips=errands(index.walks,doors,onFootway,streetClear,air)
+      if(import.meta.prebuilt)doors=[]
       oxfordWalkers()
       trips.populate(people,person)
       // Station hotel on the north side of Park End Street. Alternate
@@ -216,18 +212,10 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
         }
       }
       dispatch=stationFlow(arrivals)
-      // Linger just inside the surveyed lodges, leaving the gate walk open.
-      const gates=quads()
-      for(const i of [3,4,5,6,7]){
-        const gate=gates[i],at=path(gate).at(7)
-        for(const side of [-1.24,1.24]){
-          const x=at.x+side*Math.cos(at.heading),z=at.z-side*Math.sin(at.heading)
-          if(!streetClear(x,z)||!streetClear(x+.24,z)||!streetClear(x-.24,z))continue
-          person(x,z,at.heading+Math.PI+Math.sign(side)*.6)
-          const p=people.at(-1)
-          p.porter=true;p.talking=false
-          break
-        }
+      const porters=import.meta.prebuilt?index.porters:porterPositions(streetClear)
+      for(const [x,z,heading] of porters){
+        const p=person(x,z,heading)
+        p.porter=true;p.talking=false
       }
     }
     crossingWalkers()
@@ -237,37 +225,14 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
       locateParty(p)
       if(p.route&&p.progress===undefined)travellers.push(p)
     }
-    passengers=Array.from({length:riderCount},(_,i)=>({
-      ...character(people.length+i),passenger:true
-    }))
+    figures.setPassengers(people.length)
   }
-  const play=matches(batches,air,elevation)
-  const afloat=punts(group,batches)
-  const photograph=taunt(batches,elevation,air)
-  const pedestrians=crowd(group,elevation,shade,air)
+  const poses=streetPoses()
+  const figures=streetFigures(air,elevation,crowdRadius,poses.sample)
+  const {batches,pedestrians,photograph,occupations,advancePeople}=figures
   const carts=traffic(batches,elevation,pedestrians,ground,onFootway,localWindrush)
   population(!localWindrush)
-  const small={geometry:new THREE.SphereGeometry(1,6,4)}
-  batches[0].small=small
-  batches.push(small)
-  // The curved coachwork batches take one instance per carriage.
-  // The common shapes include individual parts of every figure.
-  const plain=new THREE.MeshLambertMaterial(),painted=new THREE.MeshLambertMaterial({vertexColors:true})
-  for(const b of batches){
-    const count=b.geometry.attributes.color?8:512
-    b.mesh=new THREE.InstancedMesh(b.geometry,b.material??(b.geometry.attributes.color?painted:plain),count)
-    b.mesh.count=0
-    b.mesh.visible=false
-    b.mesh.frustumCulled=false
-    b.mesh.userData.level=true
-    b.mesh.userData.walkers=true
-    b.mesh.receiveShadow=true
-    b.mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(count*3),3)
-    b.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-    b.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    group.add(b.mesh)
-  }
-  const shadows=contactShadows(128)
+  figures.attach(s,carts)
   function addOxfordPeople(){
     if(!localWindrush)return
     localWindrush=false
@@ -277,41 +242,14 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
     carts.addOxfordTraffic()
     population(true)
   }
-  // Like the contact shadows, the hire marker follows a rigid axle
-  // without entering the street batches or the lamp shadow pass.
-  const halo=new THREE.RingGeometry(0,1,36,10).rotateX(-Math.PI/2)
-  const rgba=[],vertices=halo.attributes.position
-  for(let i=0;i<vertices.count;i++){
-    const r=Math.hypot(vertices.getX(i),vertices.getZ(i))
-    rgba.push(1,.65,.18,Math.min(1,(1-r)*2))
-  }
-  halo.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4))
-  const marker=new THREE.InstancedMesh(halo,new THREE.MeshBasicMaterial({
-    vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
-  }),1)
-  marker.userData.level=true
-  marker.frustumCulled=false
-  marker.count=0
-  marker.visible=false
-  group.add(shadows,marker)
-  function shade(x,y,z,w,d,yaw){
-    local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
-    shadows.setMatrixAt(nextInstance(shadows),local)
-  }
-  group.traverse(o=>o.userData.surveyed=true)
-  s.add(group)
-  const local=new THREE.Matrix4()
-  const view=new THREE.Frustum(),projection=new THREE.Matrix4(),bounds=new THREE.Sphere(new THREE.Vector3(),1.35)
-  const scale=new THREE.Vector3()
-  const {smoothstep,clamp}=THREE.MathUtils
+  const {smoothstep,clamp}=MathUtils
   let time=0,frame=0,flyer
   const solver=streetMotion({free,onFootway,kerb,elevation,mesh,carts,air,people})
   const interactionRange=mobile?72:90
-  const crossing=[],near=[],localPeople=[],litWalkers=[],litRiders=[],unlitRiders=[]
+  const crossing=[],near=[],localPeople=[]
   const crossingPoint={}
-  const candidates=[],origin=new THREE.Vector3()
+  const candidates=[],origin=new Vector3(),centre=new Vector3()
   let streetCell,afterDark,refreshAt=0
-  const withinLamp=lamp=>lamp.distanceToSquared(bounds.center)<144
   function leader(p){return p.party?people[p.party.id]:p}
   function interactions(eye,walking,dt){
     solver.step(near,time,dt,eye,walking,flyer,planner,frame)
@@ -529,8 +467,8 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
       if(!p.visit&&(p.x!==p.groundX||p.z!==p.groundZ)){
         p.groundX=p.x;p.groundZ=p.z;p.y=elevation(p.x,p.z)
       }
-      bounds.center.set(p.x,p.y+.94,p.z)
-      p.distance=eye.distanceTo(bounds.center)
+      centre.set(p.x,p.y+.94,p.z)
+      p.distance=eye.distanceTo(centre)
       if(p.distance>crowdRadius)continue
       if(p.progress===undefined){
         p.focused=p.distance<40
@@ -567,8 +505,7 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
   }
   // Solve routes, visits and collisions without touching the renderer's
   // instance counts, shadow ranges, poses or audio queues.
-  const poses=streetPoses()
-  let presentation=0,interval=0
+  let interval=0
   function simulate(dt,eye,walking,aircraft){
     flyer=aircraft&&aircraft.y-elevation(aircraft.x,aircraft.z)<4.6?aircraft:null
     interval=dt
@@ -578,123 +515,7 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
     poses.publish(localPeople)
   }
   function animate(dt,camera,lamps,street,riders,hidden,pixels,alpha){
-    const casters=[]
-    litWalkers.length=0
-    const eye=camera.position
-    camera.updateMatrixWorld()
-    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    // Use the coarser smooth sphere only for parts under three pixels
-    // across. Include perspective stretch at the sides of a wide view.
-    const focal=.5*pixels*camera.projectionMatrix.elements[5]
-    const m=camera.matrixWorldInverse.elements
-    function smallRadius({center,radius},distance){
-      const depth=Math.max(0,-m[2]*center.x-m[6]*center.y-m[10]*center.z-m[14]-radius)
-      return 1.5*depth*depth/(focal*(distance+radius))
-    }
-    shadows.count=0
-    for(const {mesh} of batches)mesh.count=0
-    const displayTime=time-(1-alpha)*interval
-    play(displayTime,eye,view,shade)
-    afloat(displayTime,eye,view)
-    photograph.render(view,shade)
-    pedestrians.begin(++presentation,displayTime,dt,camera,focal)
-    marker.count=0
-    const pickup=carts.cabs.vehicle.body
-    if(pickup&&!carts.cabs.riding&&(pickup.x-eye.x)**2+(pickup.z-eye.z)**2<140**2){
-      const {x,y,z,heading,grade}=carts.cabs.pose()
-      local.makeRotationY(heading).multiply(root.makeRotationX(-grade)).scale(scale.set(1.85,1,2.6))
-      local.setPosition(x+.47*Math.sin(heading),y+.065+.47*Math.sin(grade),z+.47*Math.cos(heading))
-      marker.setMatrixAt(0,local)
-      marker.instanceMatrix.needsUpdate=true
-      marker.count=1
-      marker.material.opacity=.37+.16*Math.sin(time*3.7)
-    }
-    marker.visible=marker.count>0
-    for(const p of poses.sample(alpha,eye)){
-      pedestrians.track(p)
-      if(p.distance<31&&street){
-        const beat=Math.floor(2*p.cycle)
-        street.person(p,p.distance,p.weight>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat)
-        p.lastBeat=beat
-      }
-      bounds.center.set(p.x,p.y+.94,p.z)
-      bounds.radius=p.umbrella&&air.wetness.value?1.65:1.35
-      const casting=lamps.some(withinLamp)
-      if(casting)casters.push(bounds.center.clone())
-      else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
-      if(casting)litWalkers.push(p)
-      else pedestrians.pose(p)
-    }
-    // Lit walkers and lit vehicles occupy one contiguous shadow range.
-    pedestrians.casters(true)
-    for(const p of litWalkers)pedestrians.pose(p)
-    litRiders.length=unlitRiders.length=0
-    for(let i=0;i<riders.length;i++){
-      const rider=riders[i]
-      if(rider.hidden)continue
-      const p=passengers[i]
-      bounds.center.set(rider.x,rider.y+.94,rider.z)
-      bounds.radius=1.35
-      const distance=eye.distanceTo(bounds.center)
-      if(distance>crowdRadius)continue
-      if(distance<31&&street){
-        const beat=Math.floor(rider.step/Math.PI)
-        p.talking=rider.sit>.9
-        p.x=rider.x;p.y=rider.y;p.z=rider.z
-        street.person(p,distance,rider.gait>.35&&p.lastBeat!==undefined&&beat!==p.lastBeat,!rider.outside)
-        p.lastBeat=beat
-      }
-      const casting=lamps.some(withinLamp)
-      if(casting)casters.push(bounds.center.clone())
-      else if(!view.intersectsSphere(bounds)||hidden&&hidden(bounds))continue
-      p.rider=rider
-      const list=casting||!lamps.length?litRiders:unlitRiders
-      list.push(p)
-    }
-    carts.select(eye,view,street,lamps,casters,hidden,smallRadius,alpha)
-    advancePeople(0)
-    return casters
-  }
-  // Keep the street instances at the front of each batch. Between street
-  // ticks replace only the moving vehicles and occupants, from the same
-  // simulation step as the camera. No second set of draw calls is needed.
-  let streetShadows=0
-  function advancePeople(seconds,alpha){
-    const reuse=seconds>0
-    pedestrians.transport(seconds)
-    for(const b of batches){
-      if(reuse)b.mesh.count=b.street
-      else b.street=b.mesh.count
-    }
-    if(reuse)shadows.count=streetShadows
-    else streetShadows=shadows.count
-    for(const p of litRiders)pedestrians.passenger(p)
-    carts.render(true,shade,reuse,alpha)
-    if(!reuse){
-      for(const {mesh} of batches)mesh.userData.shadowEnd=mesh.count
-      pedestrians.casters(false)
-    }
-    carts.render(false,shade,reuse,alpha)
-    for(const p of unlitRiders)pedestrians.passenger(p)
-    for(const show of occupations)show(pedestrians,shade)
-    pedestrians.finish(reuse)
-    for(const {mesh,street} of batches){
-      mesh.visible=mesh.count>0
-      const start=reuse?street:0
-      if(mesh.count<=start)continue
-      for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
-        attribute.clearUpdateRanges()
-        attribute.addUpdateRange(start*attribute.itemSize,(mesh.count-start)*attribute.itemSize)
-        attribute.needsUpdate=true
-      }
-    }
-    shadows.visible=shadows.count>0
-    const start=reuse?streetShadows:0
-    if(shadows.count>start){
-      shadows.instanceMatrix.clearUpdateRanges()
-      shadows.instanceMatrix.addUpdateRange(start*16,16*(shadows.count-start))
-      shadows.instanceMatrix.needsUpdate=true
-    }
+    return figures.animate(dt,camera,lamps,street,riders,hidden,pixels,alpha,time,interval)
   }
   function walkingRoutes(){
     // Audit every public link once, including those nobody initially chose.
@@ -704,5 +525,5 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
     return routes
   }
   const observe=()=>({near,mesh,time})
-  return {simulate,animate,observe,people,walk,trips,meetTraffic,interactionRange,occupations,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}
+  return {simulate,animate,observe,people,walk,trips,meetTraffic,interactionRange,occupations,patron:pedestrians.patron,advancePeople,advanceCrossingWalkers,carts,disturbance,crowded,addDoors,removeDoors,walkingRoutes,addOxfordPeople}
 }

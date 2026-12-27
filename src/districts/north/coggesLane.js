@@ -5,7 +5,7 @@ import {material} from '../../architecture/materials.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {parcel,path,gravel,lawn,pasture} from '../../landscape/cover.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {fieldStand} from './coggesFlora.js'
 import {dryWall} from './duckWalls.js'
 import {boundary,rail} from './coggesWalls.js'
 
@@ -148,8 +148,12 @@ function frontage(s){
   dryWall([[-14678,-3296],[-14639,-3332]],1.03)
   dryWall([[-14726,-3235],[-14689,-3270]],.93)
   parcel([[-14734,-3245],[-14771,-3282],[-14686,-3343],[-14654,-3319]],pasture)
-  for(const p of [[-14735,-3249,7],[-14698,-3278,9],[-14681,-3295,8],[-14648,-3343,7],
-    [-14619,-3378,7],[-14586,-3396,8],[-14585,-3420,7],[-14548,-3473,6]])broadleaf(s,...p)
+  // Keep the bank standards outside the wall and beyond the foot of
+  // the cottage gardens. Individual species are inferred for 1913.
+  fieldStand(s,[['alder',-14735,-3249,7],['ash',-14698,-3278,9],
+    ['elm',-14685,-3296,8],['maple',-14648,-3343,7],
+    ['alder',-14619,-3384,7],['willow',-14586,-3401,8],
+    ['ash',-14585,-3420,7],['maple',-14548,-3473,6]])
 }
 
 // SP3609, 163: opposed rows converge towards the fork. 161 has

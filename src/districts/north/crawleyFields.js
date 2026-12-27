@@ -1,3 +1,4 @@
+import {workedField} from '../../landscape/v2/cultivation.js'
 import {parcel,path,surface,oval} from '../../landscape/cover.js'
 import {current} from '../../landscape/v2/season.js'
 import {parcels} from '../../survey/crawleyLandscape.js'
@@ -189,7 +190,7 @@ function bridgeMeads(g){
   // sluice with damp turf, retaining the shared river bed and levels.
   path([[-17015,-5299],[-16994,-5293],[-16954,-5333],[-16931,-5308],[-16876,-5271],[-16861,-5254]],3.5,damp)
   path([[-16858,-5289],[-16839,-5257]],4.9,brash)
-  parcel(parcels.find(p=>p.id==='108').points,{...grazed,priority:3})
+  workedField({points:parcels.find(p=>p.id==='108').points,use:'pasture',priority:3})
   for(const [a,b,heading] of [
     [-17001,-5237,.45],[-16994,-5219,2.36],[-16985,-5217,2.82],[-16983,-5214,3.03],
     [-16971,-5206,1.62],[-16955,-5219,5.43],[-16934,-5213,.43]

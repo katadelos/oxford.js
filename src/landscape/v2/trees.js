@@ -1,5 +1,8 @@
+import {treeForm} from './treeForms.js'
 import * as T from 'three'
-import {compete,habits} from './stand.js'
+import {compete,growthVariant,habits} from './stand.js'
+import {recordTrees} from './groundRegion.js'
+import {plantings} from './habitat.js'
 import {evergreen} from './season.js'
 import {timber,sprays} from '../trees.js'
 import {heightAt} from '../terrain.js'
@@ -8,6 +11,7 @@ import {specimen} from './specimen.js'
 import {random} from './wood.js'
 
 const tau=2*Math.PI
+const pendant=(species,seed)=>species==='pollard'||species==='willow'&&seed>=2728
 export {compete}
 
 // Project the same leaf blades used within reach into small groups for
@@ -43,14 +47,19 @@ function clusterMap(blade,seed,species){
 // and the seed so the viewer can draw the same eight vertices per shoot.
 export function clusterCrown({species,seed,radius},clusters){
   const h=habits[species],rand=random(seed)
+  const rods=pendant(species,seed)
   const leaves=sprays(h.width,(1+h.low)/2,add=>{
     for(let j=0;j<clusters.length;j+=5){
       const r=radius*Math.min(1.28,.76+.14*Math.sqrt(clusters[j+4]))*(.85+.27*rand())
       const a=rand()*tau
-      for(let i=0;i<2;i++)add(clusters[j],clusters[j+1],clusters[j+2],r,r,a+i*1.57,rand()*1.62-.81,clusters[j+3])
+      for(let i=0;i<2;i++){
+        const tilt=(rand()-.5)*(rods?.82:1.62)
+        add(clusters[j],clusters[j+1],clusters[j+2],rods?.71*r:r,rods?1.39*r:r,a+i*1.57,tilt,clusters[j+3])
+      }
     }
   },false)
   const color=leaves.attributes.color,base=new T.Color(h.tint)
+  if(species==='ash'&&seed>2174)base.setHex(0x618638)
   for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))
   return leaves
 }
@@ -71,22 +80,28 @@ function reduce(tree,species,seed){
     }
   }
   if(!height||!axes.length)throw Error('Empty tree '+species)
-  const h=habits[species]
   // A conifer atlas tile is a shoot of widely spaced needles. Preserve
   // its projected cover as the gaps between needles drop below a pixel.
-  const nearRadius=species==='yew'?.035:species==='pine'?.029:.0205
+  // Opposite compound leaves share a bud and young willow rods bear
+  // several sprays. Allow the gaps between these groups to survive the
+  // change from individual leaves to the middle crown.
+  const ash=species==='ash'&&seed>2174
+  const rods=pendant(species,seed)
+  const nearRadius=species==='yew'?.035:species==='pine'?.029:ash||species==='birch'?.0155:rods?.017:.0205
   const farRadius=species==='yew'?.057:species==='pine'?.051:.041
-  const wood=new T.MeshLambertMaterial({color:h.bark})
-  const green=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:clusterMap(blade,seed,species),alphaTest:.27})
-  green.defines={CANOPY:1,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen(species))}
   function tier(far){
-    const {sweep,finish}=timber(),group=new T.Group()
+    const {sweep,finish}=timber()
     for(const {path,radii} of axes){
       if(radii[0]<(far?.0028:.0013)*height)continue
       const p=[],r=[]
+      const root=path.at(-1).y<=0
       const step=Math.max(1,Math.floor(path.length/(far?3:8)))
       for(let j=0;j<path.length;j++)if(j%step===0||j===path.length-1){
-        p.push(path[j]);r.push(radii[j])
+        const point=root?path[j].clone():path[j]
+        // The shared reduced mesh never gets an individual terrain fit.
+        // Turn each long root back under the bank beyond the buttress.
+        if(root)point.y-=.034*height*(j/(path.length-1))**2
+        p.push(point);r.push(radii[j])
       }
       sweep(p,r,far?4:radii[0]>.16?10:5)
     }
@@ -106,31 +121,47 @@ function reduce(tree,species,seed){
     }
     const leaves=clusterCrown(crown,clusters)
     if(import.meta.worldCompiler)leaves.userData.crown={...crown,clusters}
-    group.add(new T.Mesh(finish().scale(1/height,1/height,1/height),wood),new T.Mesh(leaves,green))
+    return [finish().scale(1/height,1/height,1/height),leaves]
+  }
+  return {height,map:clusterMap(blade,seed,species),shapes:[...tier(false),...tier(true)]}
+}
+
+function standForm(species,seed){
+  const {height,map,shapes}=treeForm('stand/'+species+'/'+seed,()=>
+    reduce(specimen(species,seed,new T.Texture(),true),species,seed))
+  const ash=species==='ash'&&seed>2174,h=habits[species]
+  const wood=new T.MeshLambertMaterial({color:ash?0x736352:h.bark})
+  const green=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map,alphaTest:.27})
+  green.defines={CANOPY:1,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen(species))}
+  function tier(i){
+    const group=new T.Group()
+    group.add(new T.Mesh(shapes[i],wood),new T.Mesh(shapes[i+1],green))
     for(const mesh of group.children){
       mesh.userData.level=mesh.userData.specimenPart=true
       mesh.castShadow=mesh.receiveShadow=true
     }
     return group
   }
-  return {medium:tier(false),far:tier(true),height}
+  return {medium:tier(0),far:tier(2),height}
 }
 
 const shapes=new Map()
 export function plantStand(scene,records,{worldSpace=false}={}){
   const stand=compete(records)
+  recordTrees(stand,records)
+  const garden=records===plantings('botanic')
   for(const stem of stand){
     const {a,b,species,seed,angle,height,lean,radius,aspect}=stem
     const h=habits[species],scale=radius/h.width
-    const variant=species==='oak'?0:species==='orchard'||species==='willow'||species==='pollard'?seed%3:seed%2
+    // Keep the curated garden's originals. The rural ash and beech
+    // include high woodland forks and the attrition of shaded limbs.
+    const slot=(seed>>>0)%(species==='willow'?3:2)
+    const variant=garden?slot:growthVariant(stem,slot)
     const key=species+variant,formSeed=1897+variant*277
-    if(!shapes.has(key)){
-      const tree=specimen(species,formSeed,new T.Texture())
-      shapes.set(key,reduce(tree,species,formSeed))
-    }
+    if(!shapes.has(key))shapes.set(key,standForm(species,formSeed))
     const form=shapes.get(key),lod=new T.LOD()
     lod.name='Tree · '+species
-    lod.userData.specimen={species,seed:formSeed,id:seed,height:form.height,a,b}
+    lod.userData.specimen={species,seed:formSeed,id:seed,height:form.height,a,b,garden}
     const [x,z]=world(a,b),u=worldSpace?x:a,v=worldSpace?z:b
     lod.position.set(u,heightAt(x,z),v)
     lod.rotation.set(0,-angle-(worldSpace?rotation:0),-lean,'YXZ')

@@ -4,6 +4,7 @@ import {world} from '../../survey/southRoads.js'
 import {mitres} from '../../survey/streetProfile.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {path,parcel,surface} from '../../landscape/cover.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
@@ -13,13 +14,8 @@ const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const amber=Math.max(0,Math.min(1,(current.day-147)/62))
 const blade=new T.Color('#95a252').lerp(new T.Color('#c0a451'),amber)
 const crops={
-  wheat:['#'+blade.getHexString(),'#909142',.76*current.grain+.09,4.8,4.4],
-  barley:['#ada455','#969949',.57*current.grain+.12,4.2,3.7],
   beans:['#718348','#63763f',.44*current.growth,3.7,3],
   roots:['#97774a','#738241',.21*current.growth,2.8,3.3],
-  hay:['#9e9f52','#a4a45b',.39*current.growth,6.5,1.7],
-  cut:['#a09c57','#afaa64',.098*current.growth,5.6,1.6],
-  grazing:['#899751',null,.163*current.growth],
   park:['#82924e',null,.144*current.growth],
   rough:['#858e4a',null,.285*current.growth],
   wet:['#73864c',null,.32*current.growth],
@@ -31,11 +27,24 @@ const crops={
 // degrees from east, generally parallel to the long side. Clip the
 // turning strip as well as the drills at each change of direction.
 export function field(use,points,degrees=0){
+  const angle=degrees*Math.PI/180
+  if(use==='grazing')return workedField({use:'pasture',points,priority:-5})
+  if(use==='hay'||use==='cut'){
+    // The few fresh windrows belong to the early cut. Beyond the
+    // working headland hay still stands in the first week of July.
+    const cut=use==='cut'
+    return workedField({use:'hay',points,angle,cutDay:cut?170:193,pitch:cut?5.6:6.5,
+      head:cut?1.6:1.7,priority:-5})
+  }
+  if(use==='wheat'||use==='barley'){
+    const wheat=use==='wheat'
+    return workedField({use:'arable',points,angle,pitch:wheat?4.8:4.2,head:wheat?4.4:3.7,priority:-5})
+  }
   const [colour,mark,height,pitch,turn]=crops[use]
   const priority=use==='wood'||use==='orchard'?2:-5
   parcel(points,{colour,height,priority})
   if(!mark)return
-  const x=points.map(p=>p[0]),z=points.map(p=>p[1]),angle=degrees*Math.PI/180
+  const x=points.map(p=>p[0]),z=points.map(p=>p[1])
   const l=Math.min(...x),n=Math.min(...z),r=Math.max(...x),b=Math.max(...z)
   const span=Math.hypot(r-l,b-n)*.52
   function clip(g){
@@ -44,21 +53,20 @@ export function field(use,points,degrees=0){
     g.closePath()
     g.clip()
   }
-  const cut=use==='cut',hay=use==='hay'
-  surface([l,n,r,b],{colour:mark,height:height*(cut?1.7:.92),priority:-4},g=>{
+  surface([l,n,r,b],{colour:mark,height:height*.92,priority:-4},g=>{
     clip(g)
     g.translate((l+r)/2,(n+b)/2)
     g.rotate(angle)
     const bend=Math.sin(l*.007+n*.011)*Math.min(2,span/74)
     g.beginPath()
-    g.lineWidth=cut?1.28:use==='roots'?1.52:pitch*.39
+    g.lineWidth=use==='roots'?1.52:pitch*.39
     for(let d=-span;d<span;d+=pitch){
       g.moveTo(-span,d)
       g.quadraticCurveTo(0,d+bend,span,d)
     }
     g.stroke()
   })
-  surface([l,n,r,b],{colour:hay||cut?'#88934f':'#98884c',height:cut?.085:.185*current.growth,priority:-3},g=>{
+  surface([l,n,r,b],{colour:'#98884c',height:.185*current.growth,priority:-3},g=>{
     clip(g)
     g.lineWidth=turn*2
     g.stroke()
@@ -70,7 +78,6 @@ const wetGreen=['#4b6436','#747b39','#758747','#899045'].map(c=>new T.Color(c))
 const spike=new T.Color('#cfb975'),rush=new T.Color('#705937')
 const drying=new T.Color('#c5ae67'),greenCut=new T.Color('#98a052')
 const bankSoil=new T.Color('#6e5637'),bankside=new T.Color('#7d8d47')
-const tops=[new T.Color('#73853b'),new T.Color('#596f35'),new T.Color('#849042')]
 const thorn={hawthorn:7,blackthorn:2,hazel:1},copse={hazel:4,hawthorn:3,blackthorn:3}
 const vergeGreen=new T.Color('#89954d')
 const verge={colour:'#838d47',height:.29*current.growth,priority:3}
@@ -136,10 +143,12 @@ export function margins(s){
   // Close to the lane let the binders show, especially at a turn or
   // stile. Farther across the field carry a single cut through each
   // change of bearing. End both bank and brush at the gatepost.
-  function hedge(points,h=1.21,management='field',brush=1,roadside=false){
-    const long=management==='field',wild=management==='overgrown'
-    const w=wild?1.47:management==='laid'?.88:1.09
-    if(!long)laidHedge(s,points,h,{management,brush,width:w,species:wild?copse:thorn})
+  function hedge(points,h,management,brush=1,roadside=false){
+    const wild=management==='overgrown',w=wild?1.47:management==='laid'?.88:1.09
+    laidHedge(s,points,h,{management,brush,width:w,species:wild?copse:thorn})
+    bank(points,w,brush,roadside)
+  }
+  function bank(points,w=1.09,brush=1,roadside=false){
     path(points,w+1.37,verge)
     const normals=mitres(points)
     // The roadside bank fades back into the gravel apron before
@@ -148,14 +157,11 @@ export function margins(s){
     let previous,d=0
     for(let i=1;i<points.length;i++){
       const [a,b]=points[i-1],[x,z]=points[i],len=Math.hypot(x-a,z-b)
-      if(long)s.obstacle((a+x)/2,(b+z)/2,len,w,-Math.atan2(z-b,x-a))
-      const count=Math.ceil(len/(long?1.28:2.8))
+      const count=Math.ceil(len/2.8)
       for(let j=i===1?0:1;j<=count;j++){
         const t=j/count,A=a+(x-a)*t,B=b+(z-b)*t
         const [nx,nz]=normals[i-1].map((v,k)=>v*(1-t)+normals[i][k]*t)
-        const u=d+t*len,bank=.16+.04*Math.sin(u*.71)
-        const H=h*(1+.103*Math.sin(.33*u)+.19*(rand()-.55))
-        const W=w*(.89+.25*rand()),colour=tops[Math.sin(.18*u+b*.02)>.64?1:rand()<.12?2:0]
+        const u=d+t*len,rise=.16+.04*Math.sin(u*.71)
         const row=[]
         function point(offset,dy,tint,light){
           const X=A+nx*offset,Z=B+nz*offset
@@ -168,17 +174,9 @@ export function margins(s){
           point(-toe,.042*taper,vergeGreen,1.11)
         }
         point(-1.06,roadside&&brush===1?.068*taper:-.085,bankside,.88)
-        point(-.45,bank,bankside,.84)
-        if(long){
-          point(-.37,.21,bankSoil,.78)
-          point(-.51*W,.64*H,colour,.68)
-          point(-.32*W,(.72+.24*rand())*H,colour,.84)
-          point(.16*Math.cos(u*.63),H,colour,1.19)
-          point(.39*W,H*(.74+.19*rand()),colour,1)
-          point(.49*W,H*.54,colour,.64)
-          point(.35,.19,bankSoil,.68)
-        }else point(0,bank+.035,bankSoil,.87)
-        point(.47,bank*.94,bankside,.84)
+        point(-.45,rise,bankside,.84)
+        point(0,rise+.035,bankSoil,.87)
+        point(.47,rise*.94,bankside,.84)
         point(1.06,roadside&&brush===-1?.068*taper:-.09,bankside,.91)
         if(roadside&&brush===-1){
           point(toe,.042*taper,vergeGreen,1.11)
@@ -190,11 +188,6 @@ export function margins(s){
           if(previous.g!==g)store(previous.row)
           const k=g.p.length/3
           for(let m=k;m<k+n-1;m++)g.index.push(m-n,m+1-n,m,m,m+1-n,m+1)
-          if(long&&i===points.length-1&&j===count)
-            for(let m=k+1;m<k+n-1;m++)g.index.push(k,m,m+1)
-        }else if(long){
-          const k=g.p.length/3
-          for(let m=k+1;m<k+n-1;m++)g.index.push(k,m+1,m)
         }
         store(row)
         previous={row,g}
@@ -205,7 +198,7 @@ export function margins(s){
             clump(A+nx*off+nz*v,B+nz*off-nx*v,(.31+.37*rand())*current.growth)
           }
         }
-        if(j&&j<count&&rand()<(long?.09:.49)){
+        if(j&&j<count&&rand()<.49){
           const offset=(rand()<.5?-1:1)*(w*.5+.49)
           clump(A+nx*offset,B+nz*offset,(.38+rand()*.3)*current.growth)
         }
@@ -259,7 +252,7 @@ export function margins(s){
       if(i)for(let m=k;m<k+4;m++)g.index.push(m-5,m-4,m,m,m-4,m+1)
     }
   }
-  return {hedge,reeds,ditch,clump,windrow,finish}
+  return {hedge,bank,reeds,ditch,clump,windrow,finish}
 }
 
 // A worked face to the rows beside the allotment path. Low folded leaves

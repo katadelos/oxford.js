@@ -1,3 +1,4 @@
+import {lockX,lockZ,lockYaw,coping,millSpans as spans} from './osneyLevels.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {inValleyWater} from '../../water/valley.js'
@@ -166,28 +167,6 @@ function abbey(m){
   stack(wing,0,8.14,-5.78,3,red)
 }
 
-// Crossing positions follow the 25-inch plate. Light timber spans are
-// inferred, as are the walkways alongside the sluice gates.
-const lockX=-641.9,lockZ=636.1,lockYaw=.622,coping=-7.23
-const spans=[
-  [-629.2,596.6,.35,14.9,2.34,-7.03],
-  [-607.4,637.3,.632,14.41,2.03,-7.32],
-  [-680.1,604.55,-1.002,14.6,2.28,-7.16],
-  [-710.4,597.8,.043,11.82,1.86,-7.11],
-  [-637,675,1.01,20.51,2.15,-7.63]
-]
-export function millDeck(a,b){
-  if(a< -718||a> -596||b<586||b>686)return null
-  // Walk on the coping along both sides of the chamber.
-  const dx=a-lockX,dz=b-lockZ,c=Math.cos(lockYaw),s=Math.sin(lockYaw)
-  const across=Math.abs(dx*c-dz*s)
-  if(across>=2.56&&across<=4.12&&Math.abs(dx*s+dz*c)<=17.96)return coping
-  for(const [x,z,t,w,d,y] of spans){
-    const c=Math.cos(t),s=Math.sin(t),u=a-x,v=b-z
-    if(Math.abs(u*c-v*s)<w/2&&Math.abs(u*s+v*c)<d/2)return y
-  }
-  return null
-}
 function bridges(s){
   for(const [x,z,t,w,d,y] of spans){
     const f=level(s,x,z,y,t)

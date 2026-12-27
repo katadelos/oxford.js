@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {preview} from '../core/inspection.js'
+import {random} from '../landscape/v2/random.js'
 
 // All visible precipitation starts within 16 metres of the camera. Test
 // that volume once against the train before transforming individual drops.
@@ -87,11 +89,15 @@ export function snowCover(shader,snow,canopy=false){
     `)
 }
 
+// Keep the workshop sequence independent of rain and its particle count.
+const snowSequence=preview&&random(1729)
+
 // Wrap independent flakes around the camera in world space. The envelope
 // fades to zero before a flake crosses a boundary of the moving volume.
 export function snowfall(sun,{windTime,night,lampRows,trainFrames,cabFrame}){
   const seeds=new Float32Array(24000*3)
-  for(let i=0;i<seeds.length;i++)seeds[i]=Math.random()
+  const sample=snowSequence||Math.random
+  for(let i=0;i<seeds.length;i++)seeds[i]=sample()
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(seeds,3))
   const pixels={value:1},roofs={value:null},trainNearby={value:false}

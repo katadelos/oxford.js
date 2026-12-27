@@ -1,4 +1,6 @@
-// NLS OS 25-inch Woodstock mosaic, E444900–448000 N214000–216500.
+import {spatialIndex} from '../core/spatial.js'
+
+// 1912. NLS OS 25-inch Woodstock mosaic, E444900–448000 N214000–216500.
 // Edition varies across the mosaic. Field edges may be fences or drains.
 // Roadside offsets follow the simplified survey line between bends.
 export const woodstockFields=[
@@ -20,30 +22,32 @@ export const woodstockFields=[
   [-4201,-8451,-4210,-8550,-4361,-8532,-4404,-8600,-4446,-8596],
   [-4414,-8525,-4350,-8533],
   [-4295,-8438,-4241,-8230],
-  [-4608,-8771,-4870,-8959,-5090,-9148],
-  [-4625,-8753,-4883,-8941,-5108,-9133],
-  [-4595,-8776,-4540,-8844,-4487,-9018,-4439,-9311,-4401,-9519,-4344,-9689,-4354,-9962],
-  [-5080,-9158,-4487,-9018,-4201,-8958,-4019,-8933,-3872,-8928,-3804,-8900,-3622,-8893],
+  [-4608,-8771,-4870,-8959,-5070,-9131],
+  [-4625,-8753,-4883,-8941,-5089,-9118],
+  // The double dotted line from Bladon turn towards Thrupp is
+  // labelled Foot Path. Keep a crossing through the long north edge.
+  [-4595,-8776,-4540,-8844,-4489,-9011],
+  [-4486,-9024,-4439,-9311,-4401,-9519,-4344,-9689,-4354,-9962],
   [-4710,-9663,-4401,-9519,-4206,-9488,-3835,-9294,-3644,-9170],
   [-4593,-9856,-4344,-9786,-4097,-9727,-3703,-9612,-3688,-9882],
   [-4380,-9983,-4188,-9940,-3941,-9898,-3669,-9847],
 
-  // Fields above the Bladon pits and the track to the plantation.
-  [-5944,-8429,-5782,-8392,-5554,-8316,-5416,-8339,-5380,-8319,-5185,-8340,-4956,-8417],
-  [-6002,-8369,-5787,-8352,-5554,-8316,-5596,-8214,-5756,-8001],
-  [-5787,-8352,-5807,-8117,-5840,-8052],
+  // Bladon inset 19–23. One southern boundary to the allotments.
+  // Shorter village ends, Withy Clump and the pit walk in woodstockMargins.
+  [-5554,-8316,-5416,-8339,-5380,-8319,-5185,-8340,-4956,-8417],
+  [-5554,-8316,-5596,-8214,-5662,-8120,-5713,-8042,-5740,-8005],
   [-5596,-8214,-5254,-8214,-5191,-8067,-5164,-7919],
   [-5304,-8323,-5279,-8291,-5254,-8214],
   [-5191,-8067,-4668,-8119],
   [-5554,-8316,-5476,-8524,-5729,-8610],
   [-5476,-8524,-5272,-8560,-5048,-8577],
-  [-5605,-8766,-5455,-8744,-5268,-8778],
   [-4954,-8427,-4907,-8511,-4799,-8570,-4724,-8616,-4625,-8731],
   [-4901,-8480,-4688,-8601,-4558,-8684],
   [-4824,-8347,-4542,-8577],
   [-4693,-8189,-4403,-8408],
   [-4494,-7956,-4209,-8138],
-  [-5450,-9078,-5358,-8878,-5270,-8785,-5150,-8654,-4917,-8449],
+  [-5450,-9078,-5358,-8878,-5275,-8789],
+  [-5262,-8772,-5150,-8654,-4917,-8449],
   [-5516,-9045,-5518,-8899,-5397,-8934],
   [-5442,-9094,-5321,-9110,-5316,-9028,-5433,-9001],
   [-5495,-9072,-5300,-9102,-5127,-9130],
@@ -55,35 +59,56 @@ export const woodstockFields=[
   [-5730,-9693,-5778,-9903,-5795,-9996],
   [-5444,-9964,-5263,-9879,-5225,-9990],
   [-5100,-9173,-4899,-9459,-4706,-9745,-4509,-9997],
-  [-5080,-9158,-4883,-9448,-4689,-9732,-4500,-9982]
+  [-5078,-9161,-4883,-9448,-4689,-9732,-4500,-9982]
 ]
 
-// Run rows across the changing width of each tree belt. Crown size,
-// spacing and mix are estimates from the timber symbols on the sheet.
-const belts=[
-  // Bladon pits and the small copse south of the track.
-  [[-5643,-8875,48],[-5660,-8845,80],[-5686,-8806,71],[-5742,-8763,57],
-    [-5759,-8746,85],[-5766,-8661,53],[-5774,-8582,25]],
-  [[-5720,-8130,12],[-5740,-8099,34],[-5770,-8046,43],[-5759,-8029,19]],
-  // The long diagonal plantation running down towards Begbroke.
-  [[-4913,-8440,9],[-4893,-8412,39],[-4729,-8213,45],[-4633,-8085,23],
-    [-4505,-7933,12],[-4444,-7912,52],[-4423,-7845,68],[-4391,-7807,101]],
-  [[-4284,-7841,64],[-4230,-7830,119],[-4220,-7805,123],[-4215,-7796,104]],
-  // The strip alongside the north-east fork at Bladon turn.
-  [[-4620,-9913,46],[-4634,-9865,19],[-4786,-9646,15],[-5016,-9325,13],[-5114,-9183,9]],
-  [[-5042,-9998,29],[-4989,-9973,38],[-4906,-9934,40],[-4750,-9926,161],[-4727,-9901,127],[-4650,-9886,28]]
+// OS timber marks give the outline and broadleaf/conifer distinction.
+// Species, age classes and the patchiness of the old pits are estimates.
+// Leave the steep eastern lip unplanted and the Beeches garden separate.
+const pits=['ash','birch','ash','oak','hazel','blackthorn']
+const mixed=['ash','pine','beech','pine','oak','hazel']
+const shelter=['elm','oak','ash','beech','ash']
+export const woodstockBelts=[
+  [pits,[[-5789,-8779],[-5729,-8870],[-5661,-8884],[-5578,-8875],
+    [-5583,-8831],[-5625,-8800],[-5638,-8764],[-5757,-8782]]],
+  [pits,[[-5853,-8699],[-5814,-8751],[-5784,-8777],[-5692,-8744],
+    [-5739,-8666],[-5752,-8634],[-5807,-8666]]],
+  [pits,[[-5809,-8635],[-5746,-8618],[-5759,-8565],[-5794,-8573],[-5816,-8601]]],
+  // The diagonal plantation pinches down to a single thin spur.
+  [mixed,[[-4948,-8428],[-4916,-8445],[-4879,-8403],[-4657,-8119],
+    [-4500,-7931],[-4526,-7938],[-4621,-8038],[-4657,-8113],[-4701,-8115]]],
+  // The transverse broadleaf strip at the foot belongs to Begbroke.
+  [mixed,[[-4497,-7928],[-4374,-8005],[-4348,-7847],[-4501,-7847]]],
+  // The north-east fork at Bladon turn. Keep timber on the west side.
+  [shelter,[[-5123,-9180],[-4738,-9725],[-4646,-9853],[-4612,-9855],
+    [-4722,-9717],[-5106,-9168]]],
+  [mixed,[[-5054,-9998],[-5013,-9998],[-4850,-9932],[-4569,-9913],
+    [-4621,-9851],[-4672,-9890],[-4866,-9900]]]
 ]
+
+// Sample each compartment in plan. A short stool can occupy the
+// opening between two crowns, a second mature stem needs more space.
 export function* woodstockTrees(rand){
-  for(const belt of belts){
-    for(let i=1;i<belt.length;i++){
-      const [x,y,r]=belt[i-1],[u,v,s]=belt[i]
-      for(let b=y+6;b<v;b+=14){
-        const t=(b-y)/(v-y),a=x+t*(u-x),width=r+t*(s-r)
-        for(let p=a-width+7;p<a+width;p+=15){
-          const h=10+rand()*9
-          yield ['wood',p+rand()*10-5,b+rand()*10-5,h,h*(.76+rand()*.32)]
-        }
+  const stems=spatialIndex(16)
+  for(const [mix,points] of woodstockBelts){
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+    const x=Math.min(...xs),z=Math.min(...zs),w=Math.max(...xs)-x,d=Math.max(...zs)-z
+    for(let i=0;i<w*d/112;i++){
+      const a=x+rand()*w,b=z+rand()*d
+      let [u,v]=points.at(-1),inside=false
+      for(const [e,s] of points){
+        if((v>b)!==(s>b)&&a<u+(b-v)*(e-u)/(s-v))inside=!inside
+        u=e;v=s
       }
+      if(!inside)continue
+      const species=mix[Math.floor(rand()*mix.length)]
+      const stool=species==='blackthorn'||species==='hazel'
+      const h=stool?2.1+rand()*3.3:(mix===pits?7:12)+rand()*8.7
+      const r=stool?2.6:h*.26
+      if(stems.at(a,b)?.some(([e,s,t])=>(e-a)**2+(s-b)**2<(t+r)**2))continue
+      stems.add([a,b,r],a-r-6,b-r-6,a+r+6,b+r+6)
+      const width=species==='pine'||species==='birch'?.55:species==='oak'?.94:.78
+      yield [species,a,b,h,h*width*(.87+.26*rand())]
     }
   }
 }

@@ -5,7 +5,7 @@ import {archPath,quarterRoll,section} from '../architecture/profiles.js'
 import {mouldings,profiledSupport} from '../architecture/nearby.js'
 import {stoneTrace,insetContour} from '../architecture/stoneTrace.js'
 import {site} from '../core/site.js'
-import {tomAngle} from './tomTerrace.js'
+import {tomAngle} from '../survey/tomSurvey.js'
 import {ash,buff,light,dark,pane,trim} from './houseStone.js'
 
 const lead=new Color('#55565a'),sand=new Color('#d1b38a')

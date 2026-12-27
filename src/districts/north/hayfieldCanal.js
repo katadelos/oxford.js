@@ -1,7 +1,6 @@
 import {world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 import {run,shell,door,slate} from '../../architecture/range.js'
-export {hayfieldDeck,hayfieldEnds} from '../../water/canalBanks.js'
 
 export function hayfieldCanal(g){
   const brick='#935441'

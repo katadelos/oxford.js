@@ -25,6 +25,7 @@ import {texture,mipTexture} from './texture.js'
 import {setts,roadMaterials} from '../../src/landscape/sett.js'
 import {survey} from './survey.js'
 import {surfacePage,nearPlan} from '../../src/landscape/v2/landUse.js'
+import {fieldBuffer,fieldShader} from '../../src/landscape/v2/fieldMap.js'
 import {coverWindow} from '../../src/landscape/cover.js'
 import {mobile} from '../../src/core/device.js'
 import {grid,C,S} from '../../src/survey/southRoads.js'
@@ -35,7 +36,7 @@ export async function nativeCity(canvas,device,context,format){
   const terrain=survey(device)
   // Store untonemapped scene colour. Only history also needs an AO channel.
   const hdr=device.features.has('rg11b10ufloat-renderable')?'rg11b10ufloat':'rgba16float'
-  const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect})
+  const module=device.createShaderModule({code:terrain.constants+`const surveyRotation=mat2x2f(${C},-${S},${S},${C});`+shader+snow+rain+water+fabricConstants(true)+masonry+illumination+atmosphere+curtains+foliage+finishes+indirect+fieldShader})
   const post=device.createShaderModule({code:temporal+attachments+film})
   for(const program of [module,post]){
     const info=await program.getCompilationInfo()
@@ -83,6 +84,7 @@ export async function nativeCity(canvas,device,context,format){
   const riverMaterials=device.createBindGroupLayout({entries:bindings})
   bindings.push({binding:30,visibility:fs,texture:{}})
   bindings.push({binding:31,visibility:fs,texture:{viewDimension:'2d-array'}})
+  bindings.push({binding:32,visibility:fs,buffer:{type:'read-only-storage'}})
   const materials=device.createBindGroupLayout({entries:bindings})
   const pageLayout=device.createBindGroupLayout({entries:[
     {binding:0,visibility:vs,buffer:{type:'read-only-storage'}},{binding:1,visibility:vs,buffer:{}}]})
@@ -192,9 +194,11 @@ export async function nativeCity(canvas,device,context,format){
   resources[27]=glow.sampler
   const [interiors]=await Promise.all([rooms(device),transport(device,resources)])
   resources[30]=interiors
+  const farms=fieldBuffer(device)
+  resources[32]={buffer:farms.buffer}
   // Six by six rolling cover atlas, addressed modulo the survey page. Only
   // the new row/column crosses the bus when walking over a page edge.
-  let sheet,tiles,stage,centreI,centreJ
+  let sheet,tiles,stage,centreI,centreJ,paintRevision
   const slots=new Array(111)
   let fine=false,empty
   function allocateCover(side){
@@ -221,10 +225,16 @@ export async function nativeCity(canvas,device,context,format){
   }
   let fineX,fineZ
   function landscape(eye){
+    farms.update(eye)
     const next=coverWindow()
     if(!next)return
     const [a,b]=grid(eye.x,eye.z),i=Math.round(a/128),j=Math.round(b/128)
     const x=Math.floor(a/12),z=Math.floor(b/12)
+    if(paintRevision!==next.runs.revision){
+      paintRevision=next.runs.revision
+      slots.fill(NaN,0,36)
+      centreI=undefined
+    }
     if(sheet===next.runs&&i===centreI&&j===centreJ&&x===fineX&&z===fineZ)return
     fineX=x;fineZ=z
     const active=nearPlan(a,b,fine?280:254)
@@ -233,8 +243,11 @@ export async function nativeCity(canvas,device,context,format){
       fine=active
       allocateCover(side)
       if(material)bindMaterials()
+    }else if(sheet!==next.runs){
+      // The Oxford survey supersedes the valley, including the fine cut
+      // pages. A formerly painted slot needs a clear even if now empty.
+      slots.fill(NaN)
     }
-    if(sheet!==next.runs)slots.fill(null,0,36)
     if(fine){
       detailWindow(a,b,12,36,side)
       detailWindow(a,b,48,61,side)
@@ -261,10 +274,9 @@ export async function nativeCity(canvas,device,context,format){
       resources[22]=stains.createView()
       // The CPU survey advances in two-metre strips. Keep that same
       // rolling window on the GPU instead of resending the whole volume.
-      field.userData.writeStrip=({min,max})=>{
-        const offset=(min.z*height+min.y)*width+min.x
-        device.queue.writeTexture({texture:stains,origin:[min.x,min.y,min.z]},data,
-          {offset,bytesPerRow:width,rowsPerImage:height},[max.x-min.x,max.y-min.y,max.z-min.z])
+      field.userData.writeStrip=(bytes,x,z,w,d)=>{
+        device.queue.writeTexture({texture:stains,origin:[x,0,z]},bytes,
+          {bytesPerRow:w,rowsPerImage:height},[w,height,d])
       }
     }
     if(field.version!==stainVersion){
@@ -293,31 +305,49 @@ export async function nativeCity(canvas,device,context,format){
   // resolution, colour space and UV transform across district changes.
   const maps=new WeakMap()
   function paintGroup(map,cutoff,casting){
-    let entry=maps.get(map)
-    if(!entry){
+    let image=maps.get(map)
+    if(!image){
       const {width,height,data}=map.image
-      const pixels=data??map.image.getContext('2d').getImageData(0,0,width,height).data
       const format=map.colorSpace===T.SRGBColorSpace?'rgba8unorm-srgb':'rgba8unorm'
-      const mip=cutoff&&width===height&&(width&(width-1))===0
-      const tex=mip?mipTexture(device,pixels,width,format):device.createTexture({size:[width,height],format,usage:upload})
-      if(!mip)device.queue.writeTexture({texture:tex},pixels,{bytesPerRow:width*4},[width,height])
-      const buffer=uniform(32)
-      device.queue.writeBuffer(buffer,0,new Float32Array([map.repeat.x,map.repeat.y,map.offset.x,map.offset.y,
-        map.userData.triplanar?-1:Number(map.flipY),Number(map.wrapS===T.RepeatWrapping),map.userData.leafOptics?2:Number(map.wrapT===T.RepeatWrapping),cutoff||0]))
-      maps.set(map,entry={view:tex.createView(),buffer})
+      // One averaged texel makes a distant spray either solid or absent.
+      // Keep the last 4×4 hedge or 6×6 crown mask for both shadow and colour.
+      const repeat=map.isDataTexture&&map.generateMipmaps&&map.wrapS===T.RepeatWrapping&&map.wrapT===T.RepeatWrapping
+      const mip=(cutoff||repeat)&&width===height
+      const pixels=data??(mip&&map.image.getContext('2d').getImageData(0,0,width,height).data)
+      const tex=mip?mipTexture(device,pixels,width,format,cutoff?4:1):
+        device.createTexture({size:[width,height],format,usage:pixels?upload:upload|GPUTextureUsage.RENDER_ATTACHMENT})
+      if(!mip&&pixels)device.queue.writeTexture({texture:tex},pixels,{bytesPerRow:width*4},[width,height])
+      maps.set(map,image={source:pixels?null:tex,view:tex.createView(),variants:new Map()})
       function release(){
         map.removeEventListener('dispose',release)
         tex.destroy()
-        buffer.destroy()
-        entry.group=entry.base=entry.caster=null
+        for(const entry of image.variants.values())entry.buffer.destroy()
+        image.variants.clear()
         maps.delete(map)
       }
       map.addEventListener('dispose',release)
     }
+    // Portraits can finish loading after the first frame of a painted
+    // atlas. Refresh its pixels in place and retain existing bind groups.
+    if(image.source&&image.version!==map.version){
+      device.queue.copyExternalImageToTexture({source:map.image},{texture:image.source},
+        [map.image.width,map.image.height])
+      image.version=map.version
+    }
+    // Species can share a spray but shed at different dates. Match the
+    // colour and shadow cutoffs without uploading the same leaves again.
+    const threshold=cutoff||0
+    let entry=image.variants.get(threshold)
+    if(!entry){
+      const buffer=uniform(32)
+      device.queue.writeBuffer(buffer,0,new Float32Array([map.repeat.x,map.repeat.y,map.offset.x,map.offset.y,
+        map.userData.triplanar?-1:Number(map.flipY),Number(map.wrapS===T.RepeatWrapping),map.userData.leafOptics?2:Number(map.wrapT===T.RepeatWrapping),threshold]))
+      image.variants.set(threshold,entry={buffer})
+    }
     if(casting){
       if(!entry.caster){
         const inputs=base.slice()
-        inputs[15]=entry.view
+        inputs[15]=image.view
         inputs[18]=linear
         inputs[19]={buffer:entry.buffer}
         entry.caster=group(leafClose[0],inputs)
@@ -326,7 +356,7 @@ export async function nativeCity(canvas,device,context,format){
     }
     if(entry.base!==material){
       const inputs=resources.slice()
-      inputs[15]=entry.view
+      inputs[15]=image.view
       inputs[19]={buffer:entry.buffer}
       entry.group=group(draws[0],inputs)
       entry.base=material
@@ -443,12 +473,15 @@ export async function nativeCity(canvas,device,context,format){
     const attachment=depth(target)
     if(extend)attachment.depthLoadOp='load'
     const pass=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:attachment})
-    batch.collect(scene,shadow.camera,true)
+    // Frustum intersection alone cannot tell which meshes survived the
+    // caster LOD, layer and visibility tests when this depth was drawn.
+    const drawn=extend?projections.get(shadow).drawn:new WeakSet()
+    batch.collect(scene,shadow.camera,drawn)
     const fixed=pipe===close?nearArchive:farArchive
     batch.submit(pass,[pipe,pipe,pipe],caster,pipe===close?nearRaw:farRaw,[fixed,fixed,fixed],pipe===close?leafClose:leafWide)
     pass.end()
     device.queue.submit([encoder.finish()])
-    if(!extend)projections.set(shadow,{pipe,target})
+    if(!extend)projections.set(shadow,{pipe,target,drawn})
     shadow.needsUpdate=false
   }
   return {
@@ -461,6 +494,7 @@ export async function nativeCity(canvas,device,context,format){
         mesh.arrival=start
     },
     hasDepth(shadow){return projections.has(shadow)},
+    contributedDepth(shadow,root){return projections.get(shadow)?.drawn.has(root)},
     extendDepth(patch,shadow){
       const {pipe,target}=projections.get(shadow)
       cast(patch,shadow,pipe,target,true)
@@ -496,8 +530,8 @@ export async function nativeCity(canvas,device,context,format){
       weathering(u)
       if(lights.update(u,air.sun)&&material)bindMaterials()
       let actors
-      if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera,false)}})
-      else actors=batch.collect(scene,camera,false)
+      if(desktop)desktop.render(camera,{render(list){actors=batch.collect(list,camera)}})
+      else actors=batch.collect(scene,camera)
       bind(air,actors)
       // Keep the visibility frustum in Three's coordinates. Only the main
       // raster uses reversed floating depth. Subtract the eye before the

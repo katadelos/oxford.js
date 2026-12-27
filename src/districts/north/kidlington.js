@@ -1,3 +1,4 @@
+import {kidlingtonMargins} from './kidlingtonMargins.js'
 import {site} from '../../core/site.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
@@ -57,8 +58,7 @@ function mill(g){
     gate.cyl(x,y+1.99,0,.27,.27,.067,iron,10)
   }
   for(const k of sides)gate.box(0,y+1.32,k*.58,11,.106,.097,oak)
-  for(const [x,z,h] of [[-887,-7613,9],[-896,-7598,12],[-863,-7590,12],[-854,-7573,14],
-    [-817,-7624,10],[-810,-7651,16],[-805,-7647,13],[-844,-7671,15],[-874,-7689,14]]){
+  for(const [x,z,h] of [[-887,-7613,9],[-896,-7598,12],[-863,-7590,12]]){
     broadleaf(g,x,z,h,true)
   }
 }
@@ -140,4 +140,5 @@ export function kidlington(g){
   farms(g)
   mill(g)
   gosford(g)
+  kidlingtonMargins(g)
 }

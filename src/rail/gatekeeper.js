@@ -1,6 +1,6 @@
 import {crossings,onCrossing} from './crossings.js'
 import {timetable} from './timetable.js'
-import {trainEnds} from './stock.js'
+import {trainEnds} from './dimensions.js'
 
 // Invert the actual acceleration and braking curve once per movement.
 // In particular, a train standing at Eynsham can be within 50 m of

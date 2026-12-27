@@ -12,7 +12,6 @@ import {footplate} from './footplate.js'
 const pi=Math.PI,sides=[-1,1]
 const black='#222325',iron='#414143',tyre='#767573',steel='#b5b3a8',
   green='#234632',lining='#dd872f',brass='#d6aa52',red='#b72b1d'
-export const engineLength=10.668 // 31 ft 6 in frames and two 21 in buffers
 export const cabFloor=1.5
 export function cabFree(x,z){
   if(Math.abs(x)>1.03||z< -3.87||z> -2.4)return false

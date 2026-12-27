@@ -10,11 +10,6 @@ import {lancet} from './wolvercot.js'
 // p.6 c (March opening and cast-iron section standards). EA 1 m
 // DSM minus DTM at E450120 N210660 shows the 8 m chapel ridge and
 // 7 m cross roofs at the lodge. Wall finish and openings inferred.
-export const wolvercotCemeteryViews=[
-  ['Wolvercot Cemetery',-687,-4051,265,3],
-  ['Wolvercot Mortuary Chapel',-801,-4095,315,7]
-]
-
 function chapel(){
   const f=range(-821.4,-4102.5,-809.4,-4102.1,7.45,4.88,3.24,rubble,slate)
   for(const side of [f,f.back]){

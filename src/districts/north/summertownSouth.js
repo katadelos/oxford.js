@@ -1,65 +1,14 @@
 import * as T from 'three'
 import {beechPair,southVilla,openGate} from './summertownSouthVillas.js'
 import {banburyNorth} from '../../survey/manorRoads.js'
-import {banburyExtension} from '../../survey/summertown.js'
+import {banburyExtension,woodstockNorth,staverton,lathbury,moreton,beechCroft,ferry,southRoads} from '../../survey/summertown.js'
 import {woodstock} from '../../survey/gilesSurvey.js'
-import {woodstockNorth} from './summertownWest.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {lamp} from '../central/pavement.js'
 import {run,face,shell,pitch,sash,opening,arch,door,stack,trim,slate,oak,sides,pi} from '../../architecture/range.js'
-
-// Southern approach, 1914. NLS OS 25-inch, Summertown inset, SP 506–511
-// 082–087. The 1876 town plan stops south of Staverton. Dotted kerbs
-// traced separately from the garden fences. Interpolate through lettering,
-// along the curve by the lodge and past the last houses on the ferry road.
-const staverton=profiledStreet([
-  [-288.7,-1715,9.1,2.4,2.6],[-268,-1726,8.1,2.6,2.7],[-246,-1736.6,8.9,2.6,2.8],
-  [-232,-1743.6,9,2.8,2.7],[-223,-1749.1,8.9,2.7,2.7],[-216,-1755.9,8.7,2.6,2.7],
-  [-211,-1764.5,8.4,2.6,2.7],[-207.6,-1776,8.4,2.6,2.7],[-204,-1791,8.4,2.6,2.5],
-  [-201.5,-1803,8.2,2.4,2.4],[-198.6,-1816,8.2,2.4,2.4],[-194.5,-1826,8.3,2.6,2.6],
-  [-188.8,-1834,8.6,2.6,2.6],[-183,-1840,8.6,2.5,2.6],[-171,-1849,8.8,2.6,2.7],
-  [-160,-1854.1,8.9,2.7,2.7],[-132,-1862.1,8.9,2.7,2.7],[-112,-1869.7,8.8,2.7,2.6],
-  [-93,-1877,8.7,2.9,2.6],[-69,-1886,8.6,2.9,2.4],[-43,-1894,9.1,2.8,2.4]
-],false)
-const lathbury=profiledStreet([
-  [-330,-1906.5,9.1,2,2.1],[-313,-1909.4,9,2,2.1],[-293,-1916,9,2,2],
-  [-270,-1924.3,9,2,1.9],[-245,-1933.4,9.1,2,1.9],[-232,-1940.6,9,2,2],
-  [-214,-1955,8.7,2,2],[-188,-1974.5,8.9,2,1.9],[-165,-1987.2,9.1,2.1,2],
-  [-141,-1997.5,9,1.9,1.9],[-114,-2005.6,9,2,2.1],[-90,-2012,9,2,2],[-69,-2015,9.4,2,2]
-],false)
-const moreton=profiledStreet([
-  [-338,-2015,9.4,2.1,2.1],[-305,-2029.5,9,1.9,2],[-278,-2040.5,9.2,1.8,2],
-  [-253,-2050.5,9,1.8,2],[-229,-2060.5,8.8,2,2],[-204,-2070.8,8.5,1.8,2],
-  [-179,-2082.3,8.5,1.8,2],[-151,-2097.5,8.7,2,2],[-139,-2101.8,9,2,2],
-  [-122,-2104.5,9,2,2],[-90.5,-2106,9.3,2.1,2.1]
-],false)
-const beechCroft=profiledStreet([
-  [-369,-2128,5.8,1.8,1.8],[-349,-2134.9,5.6,1.7,1.6],[-304,-2147.5,5.6,1.8,1.6],
-  [-260,-2159.9,5.5,1.7,1.6],[-223,-2170,5.3,1.9,1.8],[-175,-2183.5,5.3,1.9,1.8],
-  [-139,-2193,5.3,1.8,1.8],[-113,-2199,5.7,1.8,1.9]
-],false)
-const ferry=profiledStreet([
-  [-97,-2141,8,2,2],[-74,-2146.4,7.9,2,2],[-43,-2160.6,7.9,2,2],
-  [-12,-2174.9,8,2,2],[20,-2189.6,8.1,2,2],[54,-2205,7.5,2.4,2],
-  [74,-2215,6.3,1.8,1.6],[88,-2221,5.9,1.6,1.5],[120,-2228,5.5,1.6,1.6],
-  [157,-2234,5.26,1.2,1.2]
-],false)
-
-export const southRoads=[staverton,lathbury,moreton,beechCroft,ferry]
-export const southViews=[
-  ['Staverton Road',-213.8,-1759.8,18,1.7,6],
-  ['Lathbury Road',-205,-1962,66,1.7,7],
-  ['Moreton Road',-299,-2032,63,1.7,6],
-  ['Beech Croft Road',-277,-2155,68,1.7,8],
-  ['Victoria Hall',-355,-2115,74,1.7,5],
-  ['Marston Ferry Road',-76,-2145.7,71,1.7,6],
-  ['Somerville House',-12,-2082,52,1.7,8],
-  ['Staverton from above',-196,-1657,4,160,-47]
-]
 
 const clay='#844535',red='#a2523e',russet='#944635',stock='#bea076',cream='#dfd4b9',render='#c3b28e'
 const gates=['#4e3328','#394939','#58403b','#2c4146']

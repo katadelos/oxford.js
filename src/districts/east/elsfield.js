@@ -3,20 +3,12 @@ import {path,parcel,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {run,face,iron,pi,sides,trim} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
-import {parkPlanting} from '../north/blenheimWoods.js'
+import {estatePlanting} from '../north/blenheimWoods.js'
+import {pennywellEdge} from './elsfieldLanes.js'
+import {elsfieldRoads} from '../../survey/elsfield.js'
+import {woodeatonRoads} from '../../survey/woodeaton.js'
 import {elsfieldChurch} from './elsfieldChurch.js'
 import {elsfieldEstate,elsfieldHouses} from './elsfieldEstate.js'
-
-export const elsfieldViews=[
-  ['Elsfield',3022,-3450,14,7],
-  ['Elsfield church',3031.4,-3467.1,62,15],
-  ['Elsfield Manor',2978.2,-3654.9,338,15],
-  ['Elsfield school',2997,-3360,279,6],
-  ['Elsfield Home Farm',3020,-3568,74,7],
-  ['Elsfield Terrace',3224,-4157,143,5],
-  ['Forest Farm',3355,-4251,42,5],
-  ['Elsfield from above',2889,-3334,26,-37,215]
-]
 
 // OS 25-inch SP 539 100, 1904 interpretation. Follow the breaks in the
 // garden walls rather than carrying a continuous hedge past the gateways.
@@ -136,14 +128,15 @@ function gardens(s){
 // Each OS woodland is a separate compartment. The modern tree line
 // is not used for the walks on the southern edge of Long Wood.
 function woods(s){
-  const {wood}=parkPlanting(s)
-  wood([[2474,-3550],[2751,-3595],[2816,-3589],[2839,-3568],[2822,-3507],
-    [2837,-3420],[2811,-3381],[2698,-3329],[2652,-3344],[2575,-3482]],17,13,21)
+  const planting=estatePlanting(s,[elsfieldRoads,woodeatonRoads])
+  const {wood}=planting
+  pennywellEdge(s,planting)
   wood([[2249,-4210],[2378,-4207],[2538,-4156],[2711,-4212],[2800,-4221],[2832,-4174],
     [2743,-4001],[2607,-4037],[2554,-4056],[2395,-4089],[2289,-4079]],18,13,23)
   wood([[2569,-3828],[2581,-3925],[2650,-3980],[2736,-3954],[2703,-3832]],14,12,19)
   wood([[2811,-4669],[3190,-4669],[3247,-4569],[3262,-4460],[3175,-4371],
     [3106,-4387],[3007,-4500],[2856,-4597],[2793,-4623]],20,15,24,.21)
+  planting.finish()
 }
 
 export function elsfield(s){

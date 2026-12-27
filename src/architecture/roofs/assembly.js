@@ -1,6 +1,7 @@
 // Junctions return the actual plan to remove from the host slate.
 // The pitched plane and the bearing are specified in the same frame.
 import {Color} from 'three'
+import {costs} from '../../core/inspection.js'
 import {face} from '../range.js'
 import {mouldings} from '../nearby.js'
 import {loft,revolve,sweep} from '../geometry/surfaces.js'
@@ -20,7 +21,8 @@ export function roofStack(f,{x=0,z=0,yaw=0,width=1.91,depth=.76,flues=3,
     base=0,shoulder=1,sill=3,top=5,offset=0,arcaded=false,colour=stone,pots=true}={}){
   if(!(base<shoulder-.28&&shoulder<sill&&sill<top-.5&&Number.isInteger(flues)&&flues>=1&&
       width/flues>.29&&depth>.28))throw Error('Invalid stack dimensions')
-  const g=face(f,x,z,yaw),spacing=width/flues
+  const frame=face(f,x,z,yaw),spacing=width/flues
+  const g=costs?costs.stack(frame,'roofStack',x,z):frame
   const ring=(h,d,u=0)=>roofFootprint({x:u,width:width+2*d,depth:depth+2*d}).map(([a,b])=>[a,h,b])
   loft(g,colour,[ring(base,.12,-offset),ring(shoulder-.28,.12,-offset),ring(shoulder,0),ring(sill,0)],
     {smooth:false,caps:true})

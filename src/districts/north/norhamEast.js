@@ -1,3 +1,4 @@
+import {norhamEastYaw as yaw,norhamEastPoint as xy} from '../../survey/norhamSurvey.js'
 import {face,stack,gradedSill,brickHead} from '../../architecture/range.js'
 import {retain,placed} from '../../core/placement.js'
 import {villaHost,rain} from './norhamVillas.js'
@@ -11,17 +12,8 @@ import {tree} from '../../landscape/trees.js'
 // Codd's mews and Moore's addition to before 1897. EA 1m DSM less
 // DTM for surviving ridges. Bay details, brick shades and garden planting
 // are inferred, as are the demolished stables' heights and openings.
-const yaw=24*Math.PI/180, c=Math.cos(yaw), t=Math.sin(yaw)
-const xy=(x,z)=>[500+c*x+t*z,-1200+c*z-t*x]
 const pi=Math.PI,brick='#a85d45',stock='#b49a73',slate='#4c5057',
   tile='#844537',cream='#e3dac0',stone='#cdb896',glass='#39474d',green='#37473e',iron='#3a3734'
-export const norhamEastViews=[
-  ['Fyfield villas',...xy(-54,-42),78,1.7,13],
-  ['Norham Mews',...xy(46,27),275,1.7,6],
-  ['Benson Place',...xy(62,20),338,1.7,5],
-  ['University lawn tennis ground',...xy(96,23),310,1.7,5],
-  ['Norham Mews from above',...xy(50,108),327,94,-48]
-]
 function roof(p,w,d,h,r,col,cover){
   p.gable(0,h,0,w,r,d,col)
   for(const k of [-1,1]){

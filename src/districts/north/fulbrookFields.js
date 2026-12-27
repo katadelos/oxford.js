@@ -7,6 +7,7 @@ import {current} from '../../landscape/v2/season.js'
 import {spinneys} from './fulbrookFieldsWoods.js'
 import {dryWall} from './duckWalls.js'
 import {cultivated,gardenGround} from './fulbrookFieldsCrops.js'
+import {fulbrookPastures} from './fulbrookPastures.js'
 
 // Fulbrook, 1913. OS 25-inch SP2412–2813, Burford and Swinbrook
 // insets. Field numbers refer to the plates. Kelly's Oxfordshire p.96
@@ -368,19 +369,18 @@ function beechGrove(g,stems){
     ['beech',-24109,-6263,16.4],['hazel',-24152,-6280,4.9]])
 }
 
-// The generated survey/burfordFields supplies the long lines and trees
-// along the road's south side and downslope. Work up to their existing
-// positions here, with a few metres of short grass between them and
-// the crop. Avoid a second hedge on the displaced sheet join.
+// Carry 112 and 200 south across the seam. Leave a short turning
+// strip between the crop and the walls traced in burfordPastures.
 function downland(){
-  parcel([[-24857,-6471],[-24773,-6452],[-24747,-6373],[-24857,-6376]],grazed)
-  cultivated([[-24759,-6443],[-24570,-6388],[-24529,-6238],[-24695,-6287],
-    [-24718,-6291]],0,'hay',3.84)
-  parcel([[-24999,-6378],[-24867,-6376],[-24749,-6370],[-24724,-6287],[-24687,-6137],
-    [-24986,-6137],[-25002,-6262],[-25004,-6307],[-25016,-6350],[-24999,-6350]],rough)
-  cultivated([[-24716,-6283],[-24527,-6227],[-24500,-6137],[-24682,-6137]],0,'oats',5)
-  cultivated([[-24555,-6384],[-24341,-6315],[-24414,-6136],[-24521,-6236]],1,'corn',5.8)
-  parcel([[-24329,-6312],[-24177,-6281],[-24255,-6064],[-24407,-6132]],grazed)
+  parcel([[-24857,-6474],[-24774,-6465],[-24750,-6375],[-24857,-6378]],grazed)
+  cultivated([[-24768,-6463],[-24536,-6403],[-24532,-6235],[-24723,-6292]],0,'hay',3.84)
+  parcel([[-24999,-6378],[-24867,-6376],[-24749,-6370],[-24727,-6287],[-24685,-5985],
+    [-24920,-5972],[-24986,-6137],[-25002,-6262],[-25004,-6307],[-25016,-6350],[-24999,-6350]],rough)
+  cultivated([[-24720,-6284],[-24532,-6228],[-24508,-6156],[-24457,-5989],[-24679,-5985]],0,'oats',5)
+  cultivated([[-24530,-6400],[-24332,-6340],[-24416,-6119],[-24503,-6160],[-24527,-6232]],1,'corn',5.8)
+  parcel([[-24326,-6338],[-24177,-6290],[-24256,-6037],[-24410,-6116]],grazed)
+  cultivated([[-24499,-6152],[-24414,-6110],[-24258,-6031],[-24210,-6006],
+    [-24449,-5990]],0,'hay',3)
   parcel([[-24048,-6259],[-23834,-6263],[-23799,-6192],[-23784,-6115],
     [-23780,-6078],[-24073,-6017]],rough)
   parcel([[-23798,-6274],[-23572,-6308],[-23513,-6148],[-23466,-6001],
@@ -464,6 +464,7 @@ export function fulbrookFields(g){
   eastGardens(g,stems)
   beechGrove(g,stems)
   downland()
+  fulbrookPastures(g)
   handley(g,stems)
   spinneys(g)
   springHeads()

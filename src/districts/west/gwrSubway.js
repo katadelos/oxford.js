@@ -1,3 +1,4 @@
+import {top,steps,rise,floor,head,tread,foot,width,centre,inner,outer,end} from './gwrSubwayLevels.js'
 import {material} from '../../architecture/materials.js'
 import {placed} from '../../core/placement.js'
 
@@ -7,13 +8,6 @@ import {placed} from '../../core/placement.js'
 // leave the platform walk continuous above the gated cross-passage.
 const tile=material('ashlar','#d6cdb2'),brick=material('brick','#844735')
 const nosing='#b8ac92',iron='#33423e',sides=[-1,1]
-const top=.77,steps=24,rise=.16,floor=top-steps*rise
-const head=166.1,tread=.3,foot=head+steps*tread,width=2.4,centre=12.84
-const inner=centre-width/2,outer=centre+width/2,end=foot+width
-export function stairHeight(u,v){
-  if(u>=inner&&u<=outer&&v>=head&&v<=end)
-    return top-rise*Math.min(steps,1+Math.floor((v-head)/tread))
-}
 export function subway(p){
   const mid=(end+foot)/2
   // The apron below the rails bridges the edge of the terrain cut.

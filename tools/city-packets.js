@@ -1,0 +1,58 @@
+// Frame the gzip stream so WebKit can bind a street while later streets
+// are in flight. Charge the tile budget for the decoded GPU buffers.
+const encoder=new TextEncoder()
+export const packets=[]
+const padding=Array.from({length:8},(_,n)=>new Uint8Array(n))
+let parts=[]
+export let bytes=0,decoded=0
+export function charge(length){decoded+=length}
+export function resetPacket(){packets.length=decoded=0}
+export function store(array){
+  const offset=bytes
+  parts.push(array)
+  const pad=(-array.byteLength)&7
+  if(pad)parts.push(padding[pad])
+  bytes+=array.byteLength+pad
+  return [array.constructor.name,offset,array.length]
+}
+export function emit(record,unbudgeted=0){
+  const json=encoder.encode(JSON.stringify(record))
+  decoded+=8+(record.packed?.size??bytes)+json.length-unbudgeted
+  packets.push(new Uint32Array([bytes,json.length]),...parts,json)
+  parts=[]
+  bytes=0
+}
+// Compress archives on the host while the next districts are assembled.
+// Bound outstanding uploads so a slow disk cannot retain the entire city.
+export async function post(path,body){
+  const response=await fetch(path,{method:'POST',body})
+  if(!response.ok)throw Error(path+' failed: '+response.status)
+  return response
+}
+// Carry many small door, planting and collision pages in one request.
+// Each file keeps its own identity and compression stream on the host.
+const pending=new Set(),directory=[],files=[]
+let queued=0
+async function sendFiles(){
+  if(!files.length)return
+  const index=encoder.encode(JSON.stringify(directory))
+  const body=new Blob([new Uint32Array([index.length]),index,...files])
+  directory.length=files.length=queued=0
+  const task=post('/city/packets',body)
+  pending.add(task)
+  task.then(()=>pending.delete(task),()=>{})
+  if(pending.size>=4)await Promise.race(pending)
+}
+export async function write(name,info){
+  const data=new Blob(packets)
+  resetPacket()
+  directory.push([String(name),data.size,info])
+  files.push(data)
+  queued+=data.size
+  if(files.length>=64||queued>=4*1024*1024)await sendFiles()
+}
+
+export async function finishWrites(){
+  await sendFiles()
+  await Promise.all(pending)
+}

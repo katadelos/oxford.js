@@ -1,6 +1,10 @@
 import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
-import {hedge} from '../north/duckWest.js'
+import {estatePlanting} from '../north/blenheimWoods.js'
+import {forestHillRoads} from '../../survey/forestHill.js'
+import {forestHedges,bayswaterMarsh} from '../../survey/eastHedges.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {colonies} from './newMarstonFlora.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
@@ -9,19 +13,6 @@ import {run,face,arch,door,opening,stack,trim,pi,sides,iron,slate} from '../../a
 import {shell,sash,house,outbuilding,belt,boundary,sign,gable,bay,
   brick,stone,buff,lime,tile,green} from './oldHeadingtonFabric.js'
 import {forestHillChurch} from './forestHillChurch.js'
-
-export const forestHillViews=[
-  ['Forest Hill',7506,-1382,82,5],
-  ['St Nicholas, Forest Hill',7246,-990,312,12],
-  ['Forest Hill Manor Farm',7272,-1038,294,7],
-  ['Bank Cottages, Forest Hill',7324,-1164,33,6],
-  ['Forest Hill chapel',7354,-1281,105,7],
-  ['King’s Arms, Forest Hill',7509,-1399,125,7],
-  ['White Horse, Forest Hill',7591,-1421,230,6],
-  ['Minchin Court Farm',7590,-1441,346,6],
-  ['Redhill Farm',7061,-912,242,5],
-  ['Forest Hill from above',7135,-820,35,-29,196]
-]
 
 // Forest Hill c.1910. NLS OS 25-inch SP 58 07 and South Oxfordshire
 // DC, Forest Hill character study (1998), pp.3–5 and conservation plan 5.
@@ -103,10 +94,6 @@ function manor(s){
   boundary([[7195,-1060],[7218,-1143],[7234,-1166]],1.31)
   parcel([[7224,-1081],[7237,-1112],[7265,-1103],[7261,-1060],[7242,-1062]],gravel)
   for(let i=0;i<4;i++)belt(s,[[7151+12*i,-1062],[7183+11*i,-1124]],6.1,11)
-  hedge([[7246,-970],[7282,-945],[7262,-924],[7233,-946],[7240,-965]],1.07)
-  hedge([[7209,-924],[7219,-948],[7227,-967]],1.17)
-  hedge([[7278,-1067],[7296,-1075],[7319,-1113],[7326,-1145]],1.31)
-  hedge([[7160,-1056],[7155,-1095],[7184,-1143],[7225,-1183]],1.32)
   boundary([[7212,-959],[7192,-950],[7168,-942],[7130,-927]],1.17)
   // Church Cottages below the crossroads.
   house(7258.6,-954,7250.2,-944.2,10.45,5.15,2.43,stone,2)
@@ -175,14 +162,6 @@ function village(s){
   boundary([[7476,-1367],[7489,-1374],[7505,-1383]],1.58)
   // Plot 212 and terraces below the northern fork. Leave breaks at
   // the pump, the chapel and the two public footpaths.
-  hedge([[7342,-1166],[7358,-1151],[7388,-1164],[7402,-1200],[7362,-1214]],1.31)
-  hedge([[7360,-1218],[7361,-1232]],1.03)
-  hedge([[7374,-1289],[7403,-1280],[7408,-1266]],1.24)
-  hedge([[7448,-1338],[7460,-1314],[7470,-1288],[7498,-1310]],1.41)
-  hedge([[7468,-1311],[7472,-1288],[7441,-1270],[7414,-1298]],1.22)
-  hedge([[7479,-1352],[7501,-1314],[7511,-1317],[7521,-1331]],1.19)
-  hedge([[7503,-1421],[7531,-1449],[7541,-1456]],1.28)
-  hedge([[7411,-1344],[7421,-1358],[7440,-1375],[7464,-1385]],1.2)
   boundary([[7360,-1294],[7349,-1307],[7334,-1296]],1.27)
   boundary([[7396,-1324],[7404,-1330],[7411,-1335]],.72)
   for(const [a,b,h] of [[7354,-1163,8],[7407,-1225,10],[7389,-1279,8],[7396,-1291,6],
@@ -223,7 +202,6 @@ function inns(){
   outbuilding(7507,-1363,7497,-1356,4.11)
   boundary([[7496,-1364],[7498,-1365],[7500,-1367]],1.27)
   boundary([[7547,-1394],[7563,-1401],[7576,-1405]],.83)
-  hedge([[7558,-1361],[7577,-1313],[7605,-1254]],1.13)
   // White Horse, NHLE 1047594. Limewash, two gabled dormers and
   // off-centre lobby. Omit the later porch. Approximate the clipped hip.
   const w=run(7577,-1427.7,7556.6,-1412.1)
@@ -284,8 +262,6 @@ function wheatleyRoad(s){
   house(7699.5,-1267.5,7690.5,-1279.5,5.61,4.91,2.4,stone,2)
   house(7782,-1229,7770,-1239,5.5,4.97,2.19,brick,2)
   house(7796,-1220,7789,-1226,6.2,4.59,2.44,stone)
-  hedge([[7577,-1395],[7588,-1377],[7593,-1354],[7611,-1305]],1.31)
-  hedge([[7628,-1383],[7649,-1351],[7675,-1298],[7686,-1272]],1.13)
   boundary([[7650,-1409],[7667,-1380],[7679,-1357],[7695,-1332]],.91)
 }
 
@@ -304,11 +280,6 @@ function redhill(s){
   outbuilding(7069,-845,7080,-851,5.48)
   boundary([[7016.5,-891],[7032,-848],[7069,-863],[7086,-870]],1.06)
   for(let i=0;i<4;i++)belt(s,[[6939+i*14,-852-i*6],[6985+i*12,-804-i*5]],6,11)
-  hedge([[6898,-845],[6958,-865],[7007,-885]],1.35)
-  hedge([[6924,-870],[6974,-884],[7037,-909],[7055,-915]],1.29)
-  hedge([[7056,-916],[7028,-1008],[7078,-992],[7153,-1023]],1.12)
-  hedge([[7076,-925],[7118,-940],[7154,-955]],1.05)
-  hedge([[7091,-902],[7122,-913],[7164,-929]],1.1)
   // Thornhill Farm, on the south side of the London turnpike.
   house(6188,-995,6176,-995,7.07,4.81,2.28,stone)
   outbuilding(6144,-756,6158,-789,6.62)
@@ -331,4 +302,16 @@ export function forestHill(s){
   inns()
   wheatleyRoad(s)
   redhill(s)
+  const planting=estatePlanting(s,[forestHillRoads])
+  for(const [points,h] of forestHedges)planting.hedge(points,h,.89,h>1.2?'laid':'trimmed')
+  planting.finish()
+
+  // Open wet strip between the two alder woods in oxfordEastFields.
+  // Follow the southern lip of the marsh in broken colonies. Sedge
+  // height and density are inferred. The sluice remains unmodelled.
+  workedField({points:bayswaterMarsh,use:'marsh'})
+  colonies('rush',[[5491,-1424,5513,-1432,1.42],[5522,-1438,5538,-1449,1.69],
+    [5547,-1460,5562,-1464,1.75],[5584,-1466,5603,-1472,1.54],
+    [5623,-1476,5645,-1481,1.27],[5651,-1481,5662,-1480,1.59],
+    [5684,-1498,5707,-1501,1.84],[5720,-1506,5723,-1513,1.63]])
 }

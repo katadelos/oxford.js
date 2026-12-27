@@ -1,3 +1,4 @@
+import {recorder} from '../core/inspection.js'
 import {wallingfordRoads} from './wallingford.js'
 import {canalBanksRoads} from './canalBanks.js'
 import {northCanalRoads} from './northCanal.js'
@@ -13,12 +14,7 @@ import {abWestRoads} from './abWest.js'
 import {wortonRoads} from './worton.js'
 import {kidlingtonRoads} from './kidlington.js'
 import {eatonRoads} from './eatonRoads.js'
-import {gosfordLaneRoads} from '../districts/north/gosfordLane.js'
-import {cherwellBoatsRoads} from '../districts/north/cherwellBoats.js'
-import {coteFarmRoads} from '../districts/north/coteFarm.js'
-import {cuttesloweRoads} from '../districts/north/cutteslowe.js'
-import {southfieldFarmRoads} from '../districts/north/southfieldFarm.js'
-import {oxfordRoadCopseRoads} from '../districts/north/oxfordRoadCopse.js'
+import {gosfordLaneRoads,cherwellBoatsRoads,coteFarmRoads,cuttesloweRoads,southfieldFarmRoads,oxfordRoadCopseRoads,northOxfordRoads} from './northStreetSurvey.js'
 import {churchRoads as kidlingtonChurchRoads} from './kidlingtonChurch.js'
 import {greenRoads} from './kidlingtonGreen.js'
 import {wolvercotRoads} from './wolvercot.js'
@@ -61,8 +57,6 @@ import {blenheimFringeRoads} from './blenheimFringe.js'
 import {blenheimRoads} from './blenheim.js'
 import {thruppPaths} from './thruppCanal.js'
 import {bladonRoads} from './bladon.js'
-import {northOxfordRoads} from '../districts/north/northOxford.js'
-import {backboneRoads} from '../districts/west/backbone.js'
 import {villageRoads} from './southHinkseySurvey.js'
 import {horspathRoads} from './horspath.js'
 import {cowleyVillageRoads} from './cowleyVillage.js'
@@ -78,36 +72,21 @@ import {elsfieldRoads} from './elsfield.js'
 import {woodeatonRoads} from './woodeaton.js'
 import {oldHeadingtonRoads} from './oldHeadington.js'
 import {headingtonRoads} from './headingtonSurvey.js'
-import {clementRoads} from '../districts/east/stClements.js'
-import {cowleyRoads} from '../districts/east/cowley.js'
-import {hallRoads} from '../districts/east/headingtonHall.js'
-import {hinkseyRoads} from '../districts/west/hinksey.js'
-import {grandpontRoads} from '../districts/west/grandpont.js'
-import {abingdonRoads} from '../districts/west/abingdon.js'
-import {southPaths} from './grandpontSurvey.js'
-import {ebbesRoads} from '../districts/west/ebbes.js'
-import {friarsRoads} from '../districts/west/friars.js'
+import {clementRoads,cowleyRoads,hallRoads,linkRoads,churchRoads,ferryRoads,plainWestRoads} from './eastStreetSurvey.js'
+import {hinkseyRoads,grandpontRoads,abingdonRoads,southPaths} from './southStreetSurvey.js'
+import {ebbesRoads,backboneRoads,jerichoRoads,friarsRoads} from './westStreetSurvey.js'
 import {crossRoads} from './stCrossSurvey.js'
 import {manorRoads} from './manorRoads.js'
-import {mansfieldRoads} from '../colleges/mansfield.js'
-import {norhamRoads} from '../districts/north/norham.js'
-import {linkRoads} from '../districts/east/clemLink.js'
-import {churchRoads} from '../districts/east/clemChurch.js'
-import {ferryRoads} from '../districts/east/marstonFerry.js'
-import {osneyRoads} from '../districts/west/osney.js'
+import {mansfieldRoads,norhamRoads,queensWalk,highNorthRoads,highSouthRoads} from './centralStreetSurvey.js'
+import {osneyRoads} from '../districts/west/osneyStreets.js'
 import {marstonRoads,marstonLink} from './marstonSurvey.js'
-import {parksRoads} from '../university/universityParks.js'
-import {jerichoRoads} from '../districts/west/jericho.js'
+import {parksRoads} from './parksSurvey.js'
 import {waterRoads,isisPaths} from './canalSurvey.js'
 import {gilesRoads} from './gilesSurvey.js'
-import {queensWalk} from '../colleges/queensCollege.js'
 import {stPeterWalks} from '../colleges/stPeterWalks.js'
-import {highNorthRoads} from '../districts/central/highNorth.js'
-import {highSouthRoads} from '../districts/central/highSouth.js'
 import {grovePaths} from './magdalenSurvey.js'
 import {eastRoads} from './eastSurvey.js'
 import {plainRoads} from './plainSurvey.js'
-import {plainWestRoads} from '../districts/east/plainWest.js'
 import {botanicRoads} from './botanicSurvey.js'
 import {radcliffeRoads} from './radcliffeSurvey.js'
 import {marketRoads,crownGrid} from './marketSurvey.js'
@@ -176,7 +155,10 @@ export const streets=[...backboneRoads,...villageRoads,...headingtonRoads,...hal
   [[[210,182],[211,194],[213,202],[217,206]],1.55,false],
   [[[153.1,250],[180,241],[190,244],[195,245]],2.6,false]
 ]
-southRoads(street=>streets.push(street))
+southRoads(street=>{
+  recorder?.mark(street[0])
+  streets.push(street)
+})
 const projectRoad=([line,w,stone,sections])=>[line.map(p=>world(...p)),w,stone,sections]
 export const roadSurfaces=streets.map(projectRoad)
 // Gravel walks have their own ground cover, without carriageway shoulders.
@@ -194,10 +176,12 @@ export function traceBuildings(scene,blocks){
         if(w<.7||d<.7)continue
         corners=[[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]]
       }
-      outlines.push(transform?corners.map(([x,z])=>[
+      const polygon=transform?corners.map(([x,z])=>[
         transform[0]*x+transform[8]*z+transform[12],
         transform[2]*x+transform[10]*z+transform[14]
-      ]):corners)
+      ]):corners
+      recorder?.project(footprint,polygon)
+      outlines.push(polygon)
     }
   }
   trace(blocks)

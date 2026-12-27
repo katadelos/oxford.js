@@ -1,7 +1,7 @@
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {face,gradedSill,groundLevel,iron,pi,run,sides,slate,stack,trim} from '../../architecture/range.js'
-import {cowleyWest as w} from './cowleyShops.js'
+import {cowleyWest as w} from '../../survey/eastStreetSurvey.js'
 
 const red=material('brick','#99513e'),stock=material('brick','#ba9768')
 const pale=material('render','#d9ceb5'),stone=material('ashlar','#d7c29a')

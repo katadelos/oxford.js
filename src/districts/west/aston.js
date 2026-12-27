@@ -1,3 +1,4 @@
+import {astonCloses} from './astonCloses.js'
 import {astonChurch} from './astonChurch.js'
 import {astonLion} from './astonLion.js'
 import {westApproach,southApproach} from './astonFarm.js'
@@ -8,7 +9,7 @@ import {building} from '../../architecture/building.js'
 import {wallInfill} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {revolve,loft} from '../../architecture/geometry/surfaces.js'
-import {boundary,house,outbuilding,belt,stone,buff,brick} from '../east/oldHeadingtonFabric.js'
+import {boundary,house,outbuilding,stone,buff,brick} from '../east/oldHeadingtonFabric.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {face,run,trim,sides,slate} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
@@ -47,6 +48,7 @@ function cross(){
 // Aston and Cote, summer 1905. Elford's POX0007644 marks the two
 // settlements separately. Keep the allotment fields between them.
 export function aston(s){
+  astonCloses(s)
   cross()
   astonLion(s)
   northLane(s)
@@ -72,24 +74,16 @@ function coteRoad(s){
   gate([-16622,3391.54,-16618,3389.89])
   boundary([[-16614.4,3388.39],[-16596,3380.64],[-16598,3374]],1.09)
   path([[-16614,3391],[-16616,3387],[-16616,3381.5],[-16624,3363]],2.06)
-  boundary([[-16720,3434],[-16689,3420],[-16643,3400]],.89)
+  // Elford POX0007641 puts the allotments behind the school. The OS
+  // track beside it meets the wall at a slant. Allow a cart through,
+  // keeping the stone on either hand. Exact width inferred.
+  boundary([[-16720,3434],[-16715.05,3431.76]],.89)
+  boundary([[-16711.62,3430.22],[-16689,3420],[-16643,3400]],.89)
   path([[-16901,3510],[-16856,3491],[-16799,3471.4],[-16768.87,3457.9],[-16730,3440.37],[-16667,3412.56]],1.15)
   path([[-16816,3479],[-16822,3462],[-16835,3435],[-16851,3399],[-16877,3338]],1.86)
   for(const [a,b,h] of [[-16639,3388,10],[-16641,3393,8],[-16664,3399,7],[-16706,3422,8],
     [-16841,3476,7],[-16859,3478,10],[-16832,3467,10],[-16817,3448,7]])tree(s,a,b,h)
-  const soil={colour:'#93805f',height:.03}
-  for(const [a,b,n,len] of [[-16742,3394,11,69],[-16703,3378,10,56],[-16672,3387,8,63]]){
-    for(let j=0;j<n;j++){
-      const x=a+j*3.87,z=b-j*1.72
-      path([[x,z],[x-len*.435,z-len]],2.68,j%3?soil:lawn)
-    }
-  }
-  path([[-16712,3434],[-16767,3316],[-16790,3260]],2.44)
   path([[-16600,3383],[-16650,3273]],1.73)
-  belt(s,[[-16586,3370],[-16524,3350],[-16476,3332]],8,22)
-  belt(s,[[-16330,3308],[-16270,3303],[-16175,3315]],8,24)
-  belt(s,[[-16094,3308],[-16041,3308]],9,17)
-  for(const t of [[-16297,3280,9],[-16146,3339,11],[-16523,3372,8]])tree(s,...t)
 }
 
 // OS 125, AHG Cote Baptist Chapel, NHLE 1284460. The north vestry
@@ -208,9 +202,6 @@ function cote(s){
   house(-15844,3550,-15825,3544,7.41,5.67,3.22,stone)
   outbuilding(-15880,3577,-15853,3569,7.42)
   outbuilding(-15808,3640,-15818,3615,8.7)
-  belt(s,[[-15983,3302],[-15952,3301]],9,11)
-  belt(s,[[-15803,3637],[-15743,3759]],8,16)
-  belt(s,[[-15675,3266],[-15513,3283]],9,25)
 }
 
 import {hardwick as buildHardwick} from './hardwick.js'

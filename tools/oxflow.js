@@ -1,4 +1,4 @@
-import {siteBlocks} from '../src/core/site.js'
+import {siteBlocks} from '../src/world/obstacles.js'
 
 // A lantern on a wall casts light too. Only plot fixtures directly above
 // a small free-standing collision box, using the assembled city transforms.

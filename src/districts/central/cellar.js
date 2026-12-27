@@ -1,19 +1,7 @@
 import * as T from 'three'
-import {marketGrid,aisles} from '../../survey/marketSurvey.js'
-import {world} from '../../survey/southRoads.js'
-import {stairDoor} from './hall.js'
+import {cellarStair,chairs,floor,run,steps,depth} from './cellarPlan.js'
 
-export const threshold=world(...marketGrid(aisles[1]+2.34,stairDoor))
-export const outside=world(...marketGrid(aisles[1],stairDoor))
-const floor=-1.4,run=.3,steps=11,depth=2.25
 const sides=[-1,1],pi=Math.PI
-const chairs=[[-1.57,.43,.86],[1.63,-.33,-.94]]
-
-export function clearCellar(x,z){
-  if(z>depth-.2)return x>.6&&x<1.86&&z<6.94
-  return Math.abs(x)<2.42&&z>-2.03&&!(Math.abs(x)<1.22&&z<-.62)
-    &&chairs.every(([u,v])=>Math.hypot(x-u,z-v)>.68)
-}
 
 function texture(w,h,paint,u=1,v=1){
   const c=document.createElement('canvas')
@@ -72,8 +60,7 @@ function carpet(g){
 // Fictional cutaway. The two surveyed levels overlap at the origin, so
 // only the interior is drawn once the visitor closes the market door.
 export function cellar(top){
-  const scene=new T.Scene(),rise=(top-floor)/steps
-  const level=z=>floor+rise*T.MathUtils.clamp((z-depth)/run,0,steps)
+  const scene=new T.Scene(),{rise,level}=cellarStair(top)
   const brass=new T.MeshStandardMaterial({color:0xe7ac54,metalness:.42,roughness:.25})
   const dark='#241619',wood='#60321d',oak='#91502e',iron='#161b20',copper='#bc6338'
   const materials=new Map()

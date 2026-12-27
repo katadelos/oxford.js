@@ -1,0 +1,185 @@
+import * as T from 'three'
+
+// One square metre at the walker, two metres across in the outer ring.
+// Local y is a fraction of standing height: both renderers use it for
+// wind, so a folded flag leaf moves with the node where it joins the culm.
+export function sward(kind,close){
+  let seed=1901
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const p=[],c=[],indices=[]
+  function point(x,y,z,light,dry){
+    p.push(x,y,z)
+    c.push(light*(1+.61*dry),light*(1-.057*dry),light*(.92-.32*dry))
+    return p.length/3-1
+  }
+  // A ribbon passing through successive pairs of edges. Spare the last
+  // joint on far blades but keep the turn of the tips on sedges.
+  function ribbon(x,z,a,dry,cross=false){
+    const u=Math.cos(a),v=Math.sin(a),dx=cross?u:-v,dz=cross?v:u
+    let last
+    return (r,y,w,light)=>{
+      const l=point(x+u*r+dx*w,y,z+v*r+dz*w,light,dry)
+      if(last!==undefined)indices.push(last,last+1,l)
+      if(w){
+        point(x+u*r-dx*w,y,z+v*r-dz*w,light*1.1,dry)
+        if(last!==undefined)indices.push(l,last+1,l+1)
+      }
+      last=l
+    }
+  }
+
+  // Four drills, with short leaves opening alternately from the stem.
+  // Below an ear the stalk stays thin. Above a reaped row leave blunt
+  // broken ends and a few lengths of straw lodged between the drills.
+  function drill(){
+    const cut=kind==='stubble',ear=kind==='grain',n=close?7:5
+    for(let row=0;row<4;row++)for(let i=0;i<n;i++){
+      const x=(row-1.5)*.25+(rand()-.5)*.07,z=(i+rand())/n-.5
+      const dir=rand()*Math.PI*2,h=.77+rand()*.32
+      const bend=(cut?.032:.056)*rand(),width=close?.006:.022
+      const stalk=ribbon(x,z,dir,rand()*.19),top=ear?h*.86:h
+      stalk(0,-.16,width*(close?1.24:1.47),.35)
+      if(!close){
+        stalk(bend,top,ear?.014:cut?.01:0,1.07)
+        if(ear)stalk(bend+.02,h,0,1.44)
+        continue
+      }
+      stalk(bend,top,cut?.005:.003,.92)
+      const X=x+bend*Math.cos(dir),Z=z+bend*Math.sin(dir)
+      if(cut){
+        // Several tillers spring together. Keep the ragged sloping
+        // break across the handful rather than a single flat peg.
+        for(let j=0;j<3;j++){
+          const tiller=ribbon(x,z,dir+j*2.4,.12+.32*rand())
+          tiller(.009,-.12,.005,.44)
+          tiller(.017+.049*rand(),h*(.62+.38*rand()),.004,1.12)
+        }
+        if(rand()<.63){
+          const straw=ribbon(X,Z,dir+.53,.48)
+          straw(0,.04,.007,.63)
+          straw(.08,.22,.006,.94)
+          straw(.19,.03,0,1.14)
+        }
+        continue
+      }
+      for(const sign of [-1,1]){
+        const f=sign===1?.59:.28
+        const leaf=ribbon(x+(X-x)*f,z+(Z-z)*f,dir+sign*1.54,0)
+        leaf(0,top*f,.006,.49)
+        leaf(.074,top*(f+.19),.011,.85)
+        leaf(.19,top*(f+.11),0,1.12)
+      }
+      if(!ear)continue
+      // Two faces meet at the rachis. Both taper to the same leaning tip.
+      const tilt=.011+rand()*.038
+      for(const cross of [false,true]){
+        const spike=ribbon(X,Z,dir,.41,cross)
+        spike(0,top,.004,.81)
+        spike(tilt*.39,h*.917,.013,1.06)
+        spike(tilt*.83,h*.976,.01,.98)
+        spike(tilt,h*1.04,0,1.37)
+      }
+    }
+  }
+
+  function grass(){
+    const rush=kind==='rush',bent=kind==='bent',cut=kind==='swath'
+    const heads=kind==='seed'||rush||bent
+    const n=close?(rush?5:9):7
+    for(let i=0;i<n*n;i++){
+      const x=(i%n+rand())/n-.5,z=(Math.floor(i/n)+rand())/n-.5
+      const scale=.58+.49*rand(),shade=.72+.48*rand(),dir=rand()*Math.PI*2
+      const count=close?(rush?9:3):2
+      for(let j=0;j<count;j++){
+        const a=dir+j*2.4+.53*rand(),dry=bent?.24+.58*rand():.18*rand()
+        const blade=ribbon(x,z,a,dry)
+        const h=scale*(.64+.52*rand()),r=(rush?.27:bent?.19:.09)*(.31+.74*rand())
+        const w=close?(rush?.011:.007):.015
+        blade(0,-.16,w,shade*.32)
+        if(close){
+          blade(r*.24,h*.61,w*.72,shade*.86)
+          if(rush)blade(r*.63,h*.83,w*.49,shade*1.06)
+        }
+        blade(r,h*(bent?.43:rush?.69:1),0,shade*1.24)
+      }
+      if(heads&&rand()<(rush?.61:.27)){
+        const stalk=ribbon(x,z,dir,.38),h=.94+.27*rand(),curl=bent?.21:.06
+        stalk(0,-.12,close?.003:.008,.41)
+        stalk(curl*.61,h*.78,.003,.94)
+        stalk(curl,h*(bent?.64:1),close?.008:.012,1.16)
+        stalk(curl*1.25,h*(bent?.47:1.09),0,1.56)
+        if(close&&!rush&&!bent)for(const sign of [-1,1]){
+          const u=.73*curl
+          const spikelet=ribbon(x+u*Math.cos(dir),z+u*Math.sin(dir),dir+sign*1.36,.69)
+          spikelet(0,h*.85,.002,.87)
+          spikelet(.022,h*.93,.007,1.27)
+          spikelet(.049,h*.99,0,1.48)
+        }
+      }
+      // White's Farm, Cowley, 1901 (Picture Oxon POX0111458): loose
+      // straggling hay over short turf by the rick. Swaths inferred.
+      if(cut&&rand()<.43){
+        const straw=ribbon(x,z,Math.PI*.5+(rand()-.5)*1.32,.47)
+        straw(0,.04,.006,.73)
+        straw(.11,.58,.007,1.18)
+        straw(.28,.11,0,1.06)
+      }
+    }
+  }
+
+  if(kind==='grain'||kind==='shoot'||kind==='stubble')drill()
+  else grass()
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
+// An overturned slice has a short dark cut, a broken crest and a long
+// falling shoulder. The 25 cm pitch is an estimate, parallel to the
+// cereal drills. Keep the same section when the outer mesh spans 2 m.
+export function furrows(close){
+  const p=[],c=[],index=[],step=close?1:2,stations=close?7:2
+  let seed=1904
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  function point(x,y,z,k){
+    p.push(x,y,z)
+    c.push(k,k*.97,k*.92)
+    return p.length/3-1
+  }
+  const stride=close?5:3
+  for(let row=0;row<4*step;row++){
+    const x=row*.25/step-.5
+    for(let j=0;j<=stations;j++){
+      const z=(j/stations-.5)*1.038
+      const crest=(.79+.32*rand())*(j&&j<stations?1:.88)
+      const shift=(rand()-.5)*.028/step,shade=.81+.35*rand()
+      const k=point(x,-.32,z,.44*shade)
+      if(close)point(x+.052+shift,.79*crest,z,.65*shade)
+      point(x+.092/step+shift,crest,z,1.17*shade)
+      if(close)point(x+.166+shift,.48*crest,z,shade)
+      point(x+.25/step,-.32,z,.5*shade)
+      if(j)for(let i=k;i<k+stride-1;i++)index.push(i-stride,i,i+1,i-stride,i+1,i-stride+1)
+    }
+    if(!close)continue
+    // Crumbs of soil standing proud of the freshly turned face.
+    for(let i=0;i<5;i++){
+      const a=x+.114+.072*rand(),z=(i+rand())*.18-.45
+      const w=.019+.03*rand(),h=(.198+x-a)*7+.28+.27*rand(),v=.79+.45*rand()
+      const k=point(a-w,.13,z,.57*v)
+      point(a,.07,z+w*1.45,.61*v)
+      point(a+w,.11,z,.77*v)
+      point(a,.03,z-w*1.8,.58*v)
+      point(a-w*.22,h,z+w*.38,1.32*v)
+      for(let j=0;j<4;j++)index.push(k+j,k+(j+1)%4,k+4)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+  return geo
+}

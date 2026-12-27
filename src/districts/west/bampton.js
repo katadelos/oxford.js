@@ -7,20 +7,9 @@ import {boundary} from '../east/oldHeadingtonFabric.js'
 import {ashlar,rubble,honey,brick,wash,green,blue,umber,tile,reed,plot,light,entry,
   atticRoof,cottages,yard,board,rail} from './bamptonFabric.js'
 import {nationalSchool} from './bamptonSchool.js'
-import {tree} from '../../landscape/trees.js'
-import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
-
-export const bamptonViews=[
-  ['Bampton',-19504,3300,224,7],
-  ['Bampton Town Hall',-19544,3336,51,6],
-  ['Talbot Inn, Bampton',-19525,3326,205,5],
-  ['Bampton High Street',-19322.5,3316,289,2],
-  ['Bampton Bridge Street',-19709,3480,252,8],
-  ['Bampton Mill Green',-19753,3567,143,4],
-  ['Bampton Broad Street',-19593,3171,169,3],
-  ['Bampton Church Green',-19685,3245,324,7],
-  ["St Mary's, Bampton",-19696,3205,311,18]
-]
+import {plantStand} from '../../landscape/v2/trees.js'
+import {current} from '../../landscape/v2/season.js'
+import {gravel,lawn,parcel,path,oval} from '../../landscape/cover.js'
 
 // OS 1899 second edition (BCA 2022.3831), POX0117380 and BCA
 // 2023.4850 c.1904. The cart is on the turf. Young trees on that
@@ -53,8 +42,19 @@ function broadStreet(s){
   rail(south,-3.48,3.44,1.53)
   yard('broad/porch-barn',[-19617,3218,-19610,3217.4],4.63)
   yard('broad/south-outshot',[-19614,3230,-19609,3229.43],4.25,3.64)
-  for(const [a,b] of [[-19612,3096],[-19612,3113],[-19609,3134],[-19605,3150]])tree(s,a,b,10.2)
-  for(let i=0;i<6;i++)tree(s,-19604+1.97*i,3161+11.76*i,4.18)
+  // Taunt POX0117378 (1914) shows the high canopy over the north
+  // entrance. POX0117380 is catalogued 1910–20. Use its rough tongue
+  // of grass and worn crossings, with younger standards for 1905.
+  plantStand(s,[
+    [-19612,3096,13.2],[-19612,3113,12.6],[-19609,3134,10.7],[-19605,3150,11.4],
+    [-19604,3161,4.8],[-19602,3173,4.1],[-19600,3185,4.5],
+    [-19598,3196,4.2],[-19596,3206,3.9],[-19594,3220,4.1]
+  ].map(([a,b,height],i)=>({species:'elm',a,b,height,seed:315041+i*7793})))
+  const rough={colour:'#828845',height:.22*current.growth,priority:1}
+  parcel([[-19607,3160],[-19602,3162],[-19599,3177],[-19595,3196],
+    [-19595,3205],[-19600,3204],[-19604,3181]],rough)
+  oval(-19596,3220,3.4,7.7,-.13,rough)
+  path([[-19600,3215],[-19593,3213],[-19589,3212]],1.06,{colour:'#a5986e',height:.018,priority:15})
   // East. Close-set sash boxes, a blank end wall, two lower
   // casements by the nearer group of children in POX0117380.
   cottages('broad/north-turn',[-19594,3083.4,-19598.4,3098.8],8.1,5.14,3.36,[7.22,-8.8],honey,tile,{ends:[-1]})
@@ -152,7 +152,7 @@ function lavender(s){
   g.sign('LAMB INN',0,6.15,.119,1.91,1.21,green,trim)
   stack(f,4.36,7.87,-4.12,3,brick.tint)
   rail(g,-4.14,4.14,1.07)
-  tree(s,-19504.1,3267.1,11.3)
+  plantStand(s,[{species:'elm',a:-19504.1,b:3267.1,height:11.3,seed:318972}])
   cottages('lavender/elm',[-19502.5,3269.5,-19494,3269.4],6.14,4.65,2.91,[8],honey,tile)
   yard('lavender/inn-yard',[-19503,3257,-19493.52,3255.9],4.27)
   path([[-19505,3270],[-19505,3260],[-19499,3259]],2.16)

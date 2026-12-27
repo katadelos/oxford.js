@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mobile} from './device.js'
 import {stream} from './stream.js'
+import {registerBatch,unregisterBatch} from '../world/placements.js'
 
 // One archive per street cell. Only plain, static workshop attributes
 // participate. Levels, bounds, fixtures and collision records stay live.
@@ -31,6 +32,7 @@ function bind(chunk,bytes){
     const colors=new c.array.constructor(bytes,offset+poses.byteLength,count*3)
     mesh.instanceMatrix=new T.InstancedBufferAttribute(poses,m.itemSize).onUpload(m.onUploadCallback)
     mesh.instanceColor=new T.InstancedBufferAttribute(colors,3,c.normalized)
+    registerBatch(mesh,{positions:poses,colours:colors,stride:m.itemSize,count},item.shape.type)
     if(archivePoses)mesh.archivePoses=archivePoses
     mesh.count=count
   }
@@ -105,6 +107,9 @@ export function buildingChunks(){
       const {mesh}=item
       const m=mesh.instanceMatrix,c=mesh.instanceColor
       mesh.dispose()
+      // The cold mesh stays in the visibility index. Drop its physical
+      // views as well, so the weak key cannot pin the old buffers.
+      unregisterBatch(mesh)
       m.resident=false
       if(import.meta.webgpu)mesh.archivePoses=null
       m.array=empty

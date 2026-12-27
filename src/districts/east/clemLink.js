@@ -1,25 +1,10 @@
+import {clementPoint as pt} from '../../survey/eastStreetSurvey.js'
 import {run,face,shell,stack,opening,sash,door,wall,arch,pitch,pediment,brick,cream,iron,oak,slate,trim,stone,sides,pi} from '../../architecture/range.js'
 import {bathAndGeorge} from './stClementsCherwell.js'
 import {glebeStreet} from './stClementsGlebe.js'
 import {premises} from './plainEast.js'
 import {tree} from '../../landscape/trees.js'
 
-// OS 25-inch, 3 pixels/m from SP 52520 06320. The later sheet shows
-// Morrell Avenue and a cabinet factory. Retain the original road junction
-// and the brewery, taken over by Hall's in 1896. Elevations inferred.
-const pt=([x,z])=>[1520+x/3,180+z/3]
-const lane=(w,...points)=>[points.map(pt),w,true]
-export const linkRoads=[
-  lane(5.2,[266,807],[215,724],[151,612],[88,511],[76,484]),
-  lane(6.1,[396,716],[337,611],[260,496],[189,397],[150,337]),
-  lane(4.3,[88,511],[202,435]),
-  lane(3.9,[164,315],[224,281],[257,245],[285,198],[306,142],[323,101]),
-  lane(6.2,[285,198],[308,202],[413,245],[541,297],[652,344],[705,351]),
-  lane(4.4,[541,297],[508,355],[448,472],[430,495]),
-  lane(3.6,[329,595],[438,524]),
-  lane(5.3,[493,662],[543,744],[620,818],[648,838],[664,920]),
-  lane(4.2,[266,807],[294,860],[337,943])
-]
 const red='#9e533e',stock='#b28c62',lime='#d2c2a6',blue='#273b49',wine='#612f2d',green='#294638'
 export function clemLink(s){
   // The old trade schedule is unsigned here. Keep the shops tied to

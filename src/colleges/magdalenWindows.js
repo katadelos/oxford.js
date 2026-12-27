@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {material} from '../architecture/materials.js'
 import {face,sides,iron,trim} from '../architecture/range.js'
 import {mouldings} from '../architecture/nearby.js'
@@ -76,6 +77,7 @@ function paired(r,b,s,h){
 }
 
 export function gothicWindow(f,id,x,bottom,width,height,kind,atlas){
+  if(costs)f=costs.part(f,id)
   const large=kind==='west',bells=kind==='bells',pair=kind==='hall'||kind==='vent'
   const r=width/2,top=bottom+height,rise=r*(large?1.056:pair?.91:1.14),spring=top-rise
   const quad=mouldings(face(f,x,0)),line=stoneTrace(quad),{plane,bevel}=line
@@ -156,6 +158,7 @@ export function gothicWindow(f,id,x,bottom,width,height,kind,atlas){
 // The cut continues behind the square label and the inner cusped plate.
 // The small cuts either side of each cusp let the glazing show through.
 export function squareLight(f,id,x,y,width,height,n,style){
+  if(costs)f=costs.part(f,id)
   const quad=mouldings(face(f,x,0),250),line=stoneTrace(quad)
   const top=y+height/2,low=y-height/2,r=width/2
   const blind=style==='blind'||style==='blocked',stair=style==='blocked'

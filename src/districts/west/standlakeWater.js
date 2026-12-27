@@ -1,46 +1,12 @@
-import {wheelDeck,churchMill} from './standlakeMill.js'
+import {crossings,level} from './standlakeLevels.js'
+import {churchMill} from './standlakeMill.js'
 import {site} from '../../core/site.js'
-import {world} from '../../survey/southRoads.js'
-import {heightAt} from '../../landscape/terrain.js'
 import {trim,iron,sides} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {stone,buff,belt} from '../east/oldHeadingtonFabric.js'
 import {range,cottage,shed,carts,light,straw,boards,rubble} from './standlakeFabric.js'
 import {boundary,gate} from './standlakeWalls.js'
 import {path,parcel,gravel,clay} from '../../landscape/cover.js'
-
-// OS 25-inch SP 39 03 and 40 03, Broad Bridges (BM 219.4), Church
-// End and the upper mill stream. Decks measured between the dotted
-// edges, stone rings and the plank crossing by Lincott conjectural.
-// F.B. crossings to the north of Underdown and Cutmill use the
-// same graded bearings as the bridges, with handrails on wood piles.
-const crossings=[
-  [-11576,2062,-.99,1.59,5.02,4.51],
-  [-10541,2211,.28,1.55,4.59,3.42],
-  [-11442,2373.71,-.31,5.4,5,4.77],
-  [-11160,2898,-.55,4.55,5.2,3.29],
-  [-10722,2569,-.65,2.2,7.4,3.56],
-  [-10595,3559,.488,5.46,8.2,2.87],
-  // Land before the acute turn to Gaunthouse Mill. The longer
-  // western approach on the island takes the full 11.2 m run.
-  [-10528,3592,.45,5.25,8.4,2.67,6.9]
-].map(([a,b,angle,w,r,y,east=11.2])=>({a,b,angle,w,r,y,c:Math.cos(angle),s:Math.sin(angle),
-  west:r+11.2,east:r+east}))
-
-function level({a,b,c,s,r,west,east,y},x){
-  if(Math.abs(x)<=r)return y
-  const length=x<0?west:east,end=Math.sign(x)*length,t=(Math.abs(x)-r)/(length-r)
-  return y+(heightAt(...world(a+end*c,b+end*s))+.048-y)*t
-}
-
-export function standlakeDeck(u,v){
-  if(u< -11598||u> -10501||v<2040||v>3620)return null
-  for(const f of crossings){
-    const a=u-f.a,b=v-f.b,x=a*f.c+b*f.s,z=b*f.c-a*f.s
-    if(x>=-f.west&&x<=f.east&&Math.abs(z)<=f.w/2+.04)return Math.max(level(f,x),heightAt(...world(u,v)))
-  }
-  return wheelDeck(u,v)
-}
 
 function bridge(q){
   const {a,b,angle,w,r,y}=q,f=site(0,0,a,b,angle)

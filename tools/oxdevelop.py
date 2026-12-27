@@ -472,7 +472,7 @@ def run(args, *, scan=None):
 
 
 def stock(args):
-    survey = surveyed(args.building)
+    survey = surveyed(args.building, with_neighbours=False)
     model = survey.get("model", {})
     matches = [(face, opening) for face in model.get("elevations", [])
                if not args.elevation or args.elevation == face["id"]

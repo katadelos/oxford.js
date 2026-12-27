@@ -5,13 +5,13 @@ import {placed} from '../core/placement.js'
 import {facingDepth} from '../core/facade.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
-import {mouldings,repeatRelief} from '../architecture/nearby.js'
+import {mouldings} from '../architecture/nearby.js'
 import {stoneTrace} from '../architecture/stoneTrace.js'
 import {jointedArch} from '../architecture/masonry/jointedStone.js'
 import {glassFaces,openingContour} from '../architecture/masonry/deepOpening.js'
 import {samples,revolve,sweep,loft} from '../architecture/geometry/surfaces.js'
 import {course,profile} from '../architecture/geometry/moulding.js'
-import {column} from '../architecture/classical/orders.js'
+import {repeatColumn} from '../architecture/classical/orders.js'
 import {entablature,pediment,sill} from '../architecture/classical/portico.js'
 import {carving} from '../architecture/ornament/relief.js'
 import {figureRelief} from '../architecture/ornament/figureRelief.js'
@@ -130,7 +130,7 @@ function tympanum(s){
 
 function order(f,positions,radius,height){
   const spec={height,radius,order:'doric',colour:stone,trim,drums:4}
-  repeatRelief(f,positions,g=>column(g,spec),g=>column(g,{...spec,distant:true}))
+  repeatColumn(f,positions,spec)
 }
 
 function portico(s,front){

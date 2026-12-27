@@ -1,6 +1,7 @@
 // Local coordinates in metres. Wrapping rings omit the duplicate last
 // point. Section samples and rail stations stay available for inspection.
 import {Vector3,Vector2,ShapeUtils,Quaternion} from 'three'
+import {costs,profiles} from '../../core/inspection.js'
 import {mouldings,patch} from '../nearby.js'
 
 const tau=2*Math.PI
@@ -51,6 +52,8 @@ export function loft(f,colour,rings,{closed=true,smooth=true,range=640,caps=fals
     const u=offsets.filter((x,i)=>!(closed&&x>=1-1e-8)&&(!i||x-offsets[i-1]>1e-8))
     rings=paths.map(p=>u.map(t=>p.at(t*p.length).point))
   }
+  profiles?.rings(f,rings,closed)
+  if(costs&&closed)costs.joints.bed(f,rings)
   const surface=patch(f,range),n=rings[0].length
   if(smooth)surface(colour,rings,{wrap:closed})
   else for(let i=0;i<(closed?n:n-1);i++)surface(colour,rings.map(row=>[row[i],row[(i+1)%n]]))
@@ -79,12 +82,15 @@ export function cap(draw,colour,points){
 // function may cut flutes or vary the section round the circumference.
 export function revolve(f,colour,profile,{x=0,z=0,start=0,angle=tau,steps,tolerance,
     radius=r=>r,creases=[],range=640,faceted=false,caps=false}={}){
+  profiles?.radial(f,x,z,profile)
   const wrap=Math.abs(angle-tau)<1e-7
   const n=steps??arcSteps(Math.max(...profile.map(p=>p[1])),angle,tolerance)
   const rings=profile.map(([y,r])=>samples(n,t=>{
     const a=start+angle*t,d=radius(r,a,y)
     return [x+d*Math.sin(a),y,z+d*Math.cos(a)]
   },wrap))
+  // Record the full bearing before creases split it into separate strips.
+  if(costs&&wrap)costs.joints.bed(f,rings,creases)
   let first=0
   for(const last of [...creases,profile.length-1]){
     loft(f,colour,rings.slice(first,last+1),{closed:wrap,smooth:!faceted,range})
@@ -131,9 +137,11 @@ export function sweepSections(path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
 
 export function sweep(f,colour,path,section,{up=[0,1,0],twist=()=>0,scale=()=>1,
     closed=false,loop=false,caps=false,mitre=true,range=640,smooth=false,crease=Math.PI/6,sectionAt}={}){
+  profiles?.curve(f,'rail',path,loop)
   const {rows,tangents}=sweepSections(path,section,{up,twist,scale,loop,mitre,sectionAt})
   // Share normals along each smooth arc. At a mitre, keep the position
   // common but give both adjoining runs their own lighting normals.
+  if(costs&&closed&&!loop)costs.joints.bed(f,rows)
   const surface=patch(f,range),breaks=[]
   for(let i=loop?0:1;i<(loop?rows.length:rows.length-1);i++)
     if(tangents.at(i-1).dot(tangents[i])<Math.cos(crease))breaks.push(i)

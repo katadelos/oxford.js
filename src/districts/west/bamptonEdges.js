@@ -1,4 +1,6 @@
 import {hamCourt} from './bamptonHam.js'
+import {bamptonCloses} from './bamptonCloses.js'
+import {bamptonBanks,millRace,orchardPool,highmoor,backWater,brookYard} from '../../survey/bamptonCloses.js'
 import {Color} from 'three'
 import {wallOpening,openingContour} from '../../architecture/masonry/deepOpening.js'
 import {mouldings} from '../../architecture/nearby.js'
@@ -9,12 +11,17 @@ import {ashlar,rubble,honey,wash,plot,light,entry,rail,roundHead,atticRoof,umber
 import {crossGable} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
-import {tree,willow,gardenTree,broadleaf,shrub} from '../../landscape/trees.js'
+import {current} from '../../landscape/v2/season.js'
+import {tree,broadleaf,shrub} from '../../landscape/trees.js'
 
 // OS 1899 BCA 2022.3832 and 2022.3831. The brook is a ground-cover
 // watercourse here. Stop it at the abutments. Drive and foot bridges
 // follow the graded road or path, without a separate floor datum.
 const brook={colour:'#526454',height:0,priority:14}
+function wetBank(points,width){
+  path(points,width+2.6,{colour:'#738048',height:.43*current.growth,priority:6})
+  path(points,width,brook)
+}
 function crossing(line,width,timber=false){
   path([[line[0],line[1]],[line[2],line[3]]],width+.9,gravel)
   const f=run(...line),a=f.w/2
@@ -228,13 +235,21 @@ function chapel(name,line,length,h,rise,bays){
 // BCA 2022.3832 southern sheet, 2022.3623, 2023.4874 (before extension)
 // and 2023.5080. The brick pair at the angle lie behind a dwarf wall.
 function millGreen(s){
-  path([[-19951,3148],[-19922,3211],[-19904,3295],[-19902,3340],[-19843,3369],[-19809,3446],
-    [-19798,3476],[-19781,3492],[-19759,3500],[-19749,3506]],5.43,brook)
-  path([[-19942,3315],[-19916,3400],[-19877,3473],[-19840,3470],[-19800,3548]],2.3,brook)
+  // As on Mill Street, the brook is a ground-cover channel. Use the
+  // path datum on both crossings. The paired pecks cross at a skew.
+  wetBank(highmoor,4.55)
+  wetBank(backWater,3.48)
+  crossing([-20007.42,2804,-20007.51,2796],1.87,true)
+  crossing([-19946,2963,-19954,2953],1.87,true)
+  wetBank(bamptonBanks[0],5.43)
+  wetBank(bamptonBanks[1],2.3)
   // 1899 SP3003: mill race along the north edge of Mill Street.
   // The FB serves the pair across the race, before College Farm.
-  path([[-19800,3548],[-19827,3558],[-19854,3568],[-19889,3573],[-19917,3576]],2.43,brook)
-  path([[-19740,3514],[-19730,3552],[-19687,3600],[-19651,3603]],2.14,brook)
+  wetBank(bamptonBanks[2],2.43)
+  wetBank(bamptonBanks[3],2.14)
+  // The second F.B. is on the orchard path in 331. Infer a narrow
+  // wet grip here, beyond the broader race by the farm entrance.
+  wetBank(millRace,1.26)
   crossing([-19751.86,3515.72,-19741.8,3504.92],7.55)
   crossing([-19804,3555.72,-19791.5,3549.68],7.12)
   crossing([-19885.5,3575.7,-19886.4,3569.2],1.84,true)
@@ -245,8 +260,6 @@ function millGreen(s){
   // Brook Cottage is screened by the low wall and pollards in
   // BCA 2022.3623. Keep the middle channel visible from the bridge.
   boundary([[-19739,3510.5],[-19738,3522],[-19733,3531],[-19719,3552]],.87)
-  for(const [x,y,h] of [[-19758,3496,12],[-19756,3506,7.67],[-19744,3524,10.84],
-    [-19737,3544,8.22],[-19771,3501,11.43],[-19808,3548,10.22],[-19849,3561,11.4]])willow(s,x,y,h)
   for(const [x,y] of [[-19736,3517],[-19743,3519],[-19759,3504],[-19756,3503],[-19763,3500],
     [-19742,3533],[-19768,3555],[-19766,3553],[-19748,3573]])shrub(s,x,y,2.36)
   cottages('mill/north-pair',[-19728,3528,-19722,3538],5.46,4.98,3.14,[6.1,-5.72],brick,slate,
@@ -423,7 +436,7 @@ function brookStreet(s){
   yard('brook/east-shed',[-19822,3045,-19828,3046],4.14,2.8,1.39,[0],honey,{stall:true})
   boundary([[-19845,3067],[-19865,3071],[-19869,3041]],1.39)
   boundary([[-19815,3068],[-19778,3062],[-19745,3059]],1.71)
-  path([[-19833,3035],[-19859,3043],[-19875,3046],[-19896,3051]],2.08)
+  path(brookYard,2.08)
   parcel([[-19862,3041],[-19845,3037],[-19848,3059],[-19861,3057]],gravel)
   elms()
   yard('broad/garden-house',[-19569,3057,-19578,3055],4.08)
@@ -485,8 +498,8 @@ function eastEnd(s){
   cottages('fisher/thatched-row',[-18984,3608,-18959,3619],5.82,4.54,3.36,[7.04,-7.29,6.64,-6.51],honey,reed)
   boundary([[-19207,3357],[-19172,3388],[-19143,3415]],1.59)
   belt(s,[[-19199,3369],[-19145,3423],[-19108,3481],[-19104,3525]],12,16)
-  path([[-19244,3546],[-19167,3531],[-19118,3532],[-19088,3539],[-19058,3559],[-19043,3561]],4.21,brook)
-  path([[-19033,3555],[-19012,3578],[-18948,3595],[-18865,3598]],4.43,brook)
+  wetBank(bamptonBanks[4],4.21)
+  wetBank(bamptonBanks[5],4.43)
   crossing([-19043.6,3550.7,-19031.3,3566.7],7.39)
 }
 
@@ -532,16 +545,12 @@ function grange(s){
 // OS 1899 (BCA 2022.3831) blocks 428–436. Long cart sheds on the
 // NORTH, farmhouse across the road, no waterworks at the fork. Keep
 // the open field edges and the distant break for the diagonal track.
-function astonRoad(s){
+function astonRoad(){
   boundary([[-19190,3317],[-19177,3314],[-19136,3307]],1.26)
   boundary([[-19118,3303],[-19097,3291],[-19088,3271]],1.2)
-  for(let i=0;i<5;i++)for(let j=0;j<3;j++)
-    gardenTree(s,-19166+i*12.82-j*3.11,3292-i*2.78+j*8.24,5.84)
-  for(let i=0;i<5;i++)for(let j=0;j<4;j++)
-    gardenTree(s,-19101+i*9.48+j*2.9,3313-i*5.36+j*11.57,6.08)
-  belt(s,[[-19182,3298],[-19177,3252],[-19114,3241]],8.01)
-  belt(s,[[-19152,3289],[-19092,3259]],7.46)
-  path([[-19170,3306],[-19167,3283],[-19105,3271],[-19109,3260]],8.33,brook)
+  // A lower, trodden strip round the water in 450.
+  path(orchardPool,12.2,{colour:'#79864b',height:.14*current.growth,priority:5})
+  path(orchardPool,8.33,brook)
   path([[-19027,3261],[-19036,3248],[-19042,3230],[-19044,3215]],3.46)
   yard('calais/north',[-19082,3216,-19044,3209],6.27,4.37,3.11,[-4.39,4,14.11,-14.22])
   yard('calais/west',[-19050,3241,-19056,3222],7.25,4.56,3.48,[-4.61,4.86])
@@ -557,16 +566,8 @@ function astonRoad(s){
   yard('aston/garden',[-18950,3206,-18936,3205],4.77)
   cottages('aston/north',[-18868,3059,-18846,3054],5.77,4.51,3.41,[10.7,-11],rubble,tile)
   yard('aston/croft',[-18864,3248,-18882,3250],5.13,3.47,2.03,[0,-5.74])
-  belt(s,[[-18876,3234],[-18895,3262],[-18903,3335]],8.84,17)
-  belt(s,[[-18668,3212],[-18588,3215],[-18538,3232]],11.97,21)
-  belt(s,[[-19084,3311],[-19073,3354],[-19078,3374]],9.89)
   boundary([[-19096,3297],[-19084,3290],[-19043,3269]],1.27)
   boundary([[-18972,3229],[-18970,3209],[-18962,3208]],1.09)
-  path([[-18632,3226],[-18605,3202],[-18529,3133],[-18506,3120],[-18475,3118],[-18342,3124]],2.34)
-  for(const [a,b,A,B] of [[-19020,3249,-18968,3230],[-18835,3214,-18705,3213],
-    [-18766,3228,-18771,3384],[-18569,3248,-18603,3345],[-18407,3292,-18393,3256],[-18383,3317,-18208,3391]]){
-    belt(s,[[a,b],[A,B]],4.21,9)
-  }
 }
 
 export function bamptonEdges(s){
@@ -575,7 +576,8 @@ export function bamptonEdges(s){
   hamCourt(s)
   brookStreet(s)
   eastEnd(s)
-  astonRoad(s)
+  astonRoad()
+  bamptonCloses(s)
 }
 
 // Taunt 1914 POX0117378/79 and BCA 2023.4180. The arched centre

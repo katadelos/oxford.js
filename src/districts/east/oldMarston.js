@@ -13,17 +13,6 @@ import {tile,lime,ash,gold,board,stone,dress,slate,oak,brick,sides,pi,plot,pitch
 // England list entries give the surviving fabric. Lost yard buildings,
 // rear elevations, signs and planting are interpretations. Page references
 // are to the City Council's draft Old Marston Conservation Area Appraisal.
-export const oldMarstonViews=[
-  ['Marston inns',1686,-2210,42,6,1.7],
-  ['Court Place Farm',1729,-2151,74,5,1.7],
-  ['Cross Farmhouse',1659,-2299,313,6,1.7],
-  ['Cromwells House',1599,-2406,358,7,1.7],
-  ['Mill Lane, Marston',1642,-2350,342,5,1.7],
-  ['Church Farmhouse',1723,-2454,331,5,1.7],
-  ['Bricklayers Arms',1723,-2404,48,6,1.7],
-  ['Marston Vicarage',1812,-2331,17,6,1.7]
-]
-
 const green='#31493e'
 function arch(f,x,y,z,w){
   for(let i=-4;i<=4;i++){

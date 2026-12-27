@@ -1,6 +1,10 @@
-import {path,parcel,oval,lawn,gravel} from '../../landscape/cover.js'
-import {broadleaf} from '../../landscape/trees.js'
-import {hedge} from './duckWest.js'
+import {parcel,oval,lawn,gravel} from '../../landscape/cover.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {prospectPlaceFields} from './hanboroughLandscape.js'
+import {freelandRoads} from '../../survey/freeland.js'
+import {eynshamParkRoads} from '../../survey/eynshamPark.js'
+import {longHanboroughRoads} from '../../survey/longHanborough.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {house,barn,boundary,rubble,brick,tile,thatch,lime} from './wolvercotHouses.js'
 import {run,face,shell,stack,opening,door,trim,pi,pane,slate} from '../../architecture/range.js'
 
@@ -68,8 +72,9 @@ function stMary(){
 }
 
 export function freeland(g){
+  const p=estatePlanting(g,[freelandRoads,eynshamParkRoads,longHanboroughRoads])
   stMary()
-  lodge(g)
+  lodge(p)
   // NLS 25-inch SP4112. Plot divisions and yard wings interpreted.
   // Cottage materials, storeys, doors and windows are provisional.
   // Upper Farm and the letter-box junction.
@@ -116,7 +121,9 @@ export function freeland(g){
   barn(-9217,-6226,-9242,-6226,6)
   barn(-9229,-6207,-9241,-6207,5)
   prospectPlace()
-  planting(g)
+  prospectPlaceFields(g,p)
+  planting(g,p)
+  p.finish()
 }
 
 // OS SP4113, plots 168–170 and 694 south of the turnpike.
@@ -129,11 +136,10 @@ function prospectPlace(){
   house(-10099,-7186,-10103,-7196,6.1)
 }
 
-function planting(g){
+function planting(g,p){
   for(const line of [
     [[-10186,-7429],[-10151,-7342],[-10134,-7276]],
     [[-10239,-7393],[-10224,-7363],[-10255,-7350],[-10239,-7314],[-10174,-7338]],
-    [[-10159,-7352],[-10100,-7380],[-10059,-7302],[-10132,-7267]],
     [[-10155,-7281],[-10139,-7231],[-10125,-7196],[-10102,-7107],[-10077,-7009],[-10026,-6936],[-9978,-6849]],
     [[-10102,-7182],[-10074,-7074],[-10065,-7031],[-10004,-7036],[-9880,-7048]],
     [[-10062,-7032],[-10054,-7010],[-10010,-6941],[-9921,-6780]],
@@ -147,16 +153,16 @@ function planting(g){
     [[-9580,-6257],[-9558,-6228],[-9536,-6182],[-9518,-6149],[-9489,-6158]],
     [[-9526,-6118],[-9557,-6106],[-9568,-6102]],
     [[-9593,-6090],[-9629,-6076],[-9650,-6056]],
-    [[-9523,-6105],[-9480,-6035],[-9575,-5995]],
+    [[-9523,-6105],[-9482,-6059],[-9467,-6034],[-9566,-5989]],
     [[-9581,-6053],[-9566,-6019],[-9513,-6042],[-9530,-6083]],
     [[-9430,-6025],[-9403,-5957],[-9386,-5900],[-9355,-5786]],
     [[-9417,-5925],[-9490,-5896],[-9510,-5943]],
     [[-9502,-6113],[-9410,-6172],[-9348,-6205]],
     [[-9338,-6230],[-9298,-6239],[-9182,-6235],[-9053,-6270]],
-    [[-9298,-6219],[-9277,-6186],[-9210,-6203],[-9221,-6221]],
+    [[-9285,-6202],[-9277,-6184],[-9233,-6113],[-9201,-6125]],
     [[-9453,-6343],[-9410,-6354],[-9376,-6299]],
     [[-9590,-6161],[-9563,-6117],[-9524,-6136]]
-  ])hedge(line,1.19)
+  ])p.hedge(line,1.19,1.04,'trimmed')
 
   // Individual standards along the west verge and in the churchyard.
   for(const [a,b,h] of [
@@ -170,21 +176,33 @@ function planting(g){
     [-9583,-6118,9],[-9630,-6041,10],[-9465,-6027,9],[-9456,-6018,13],
     [-9434,-5969,11],[-9419,-5923,13],[-9479,-5897,9],[-9340,-6258,11],
     [-9309,-6275,8],[-9294,-6260,9],[-9268,-6265,8],[-9254,-6277,10]
-  ])broadleaf(g,a,b,h,true)
+  ])p.stand(a,b,h)
 
-  // Fruit trees in 636, the enclosure behind the cottages and plot 93.
-  for(const [a,b,n,m,dx,dz] of [
-    [-9729,-6178,4,3,9,-7],[-9562,-6008,8,2,10,-4],[-9258,-6187,5,3,11,-3]
-  ])for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-    broadleaf(g,a+i*dx-j*dz+Math.sin(i+j),b+i*dz+j*dx,4.8+Math.cos(i*7+j),true)
-  }
+  // SP4112. The fruit symbols are on 92, behind the cottages on
+  // 93. Plot 627 has a clear yard between the row and the orchard.
+  // Follow the symbol groups where the plots taper, without treating
+  // them as a count or claiming individual surviving trees.
+  farmlandV2(g,{paths:[],boundaries:[],cropAngle:0,parcels:[
+    {id:'636',use:'orchard',points:[[-9740,-6189],[-9709,-6212],[-9663,-6163],[-9702,-6131]]},
+    {id:'627',use:'orchard',points:[[-9577,-6010],[-9482,-6059],[-9467,-6034],[-9566,-5989]]},
+    {id:'92',use:'orchard',points:[[-9285,-6202],[-9217,-6207],[-9201,-6125],[-9233,-6113],[-9277,-6184]]}
+  ]})
+  for(const [a,b] of [
+    [-9731,-6188],[-9715,-6193],[-9712,-6203],[-9701,-6194],
+    [-9724,-6179],[-9692,-6181],[-9719,-6164],[-9687,-6169],
+    [-9710,-6152],[-9693,-6156],[-9675,-6162],[-9700,-6144],
+    [-9561,-6006],[-9543,-6016],[-9528,-6022],[-9507,-6032],[-9492,-6044],
+    [-9557,-5997],[-9538,-6005],[-9519,-6013],[-9500,-6022],[-9486,-6027],
+    [-9262,-6193],[-9241,-6193],[-9221,-6193],[-9263,-6173],[-9243,-6173],
+    [-9222,-6173],[-9239,-6152],[-9223,-6152],[-9234,-6135],[-9215,-6134]
+  ])p.stand(a,b,5.3+Math.cos(a+b),false,4,true,'orchard')
 }
 
 // NLS 25-inch SP4112, 469 and The Plantation 472. JCH01356, Land
 // at Wroslyn Road (May 2021), §3.37: Howell's 1885–87 house with
 // Wood's 1903 additions. The outline is taken together. Division of
 // phases, bay spacing, tower position, roof heights and finishes inferred.
-function lodge(g){
+function lodge(p){
   const s=run(-9638,-5802,-9606,-5813),stone='#b7a98d'
   const back=shell(s,16.9,9.68,5.29,stone,slate)
   for(const f of [s,back])for(const x of [-14,-10,-6,-2,2,6,10,14]){
@@ -231,13 +249,13 @@ function lodge(g){
   t.cyl(3.37,9.83,-3.4,1.71,1.71,23,stone,8)
   t.cyl(3.37,21.38,-3.4,1.91,1.91,.43,trim,8)
 
-  path([[-9630,-5948],[-9624,-5892],[-9631,-5848],[-9625,-5829]],3.57)
-  path([[-9624,-5892],[-9610,-5851],[-9607,-5835],[-9625,-5829]],3.1)
+  p.walk([[-9630,-5948],[-9624,-5892],[-9631,-5848],[-9625,-5829]],3.57)
+  p.walk([[-9624,-5892],[-9610,-5851],[-9607,-5835],[-9625,-5829]],3.1)
   parcel([[-9641,-5820],[-9645,-5830],[-9605,-5844],[-9601,-5833]],gravel)
   parcel([[-9777,-5737],[-9759,-5783],[-9650,-5817],[-9552,-5869],[-9526,-5817],
     [-9583,-5787],[-9589,-5742],[-9618,-5731],[-9647,-5769]],lawn)
-  path([[-9772,-5739],[-9762,-5748],[-9538,-5819],[-9556,-5877],[-9602,-5860]],2.27)
-  path([[-9622,-5807],[-9617,-5787]],3.4)
+  p.walk([[-9772,-5739],[-9762,-5748],[-9538,-5819],[-9556,-5877],[-9602,-5860]],2.27)
+  p.walk([[-9622,-5807],[-9617,-5787]],3.4)
   oval(-9612,-5760,14,20,-.32,gravel,.85)
   const fountain=run(-9615,-5759,-9609,-5761)
   fountain.cyl(0,.2,0,3.43,3.43,.64,trim,20)
@@ -246,21 +264,23 @@ function lodge(g){
   fountain.cyl(0,1.7,0,1.42,.36,.56,trim,14)
   fountain.obstacle(0,0,6.6,6.6)
   // Small gate link inferred across the open park.
-  path([[-9385,-5702],[-9413,-5729],[-9538,-5819]],1.24)
-  path([[-9840,-5832],[-9777,-5887],[-9737,-5899],[-9679,-5894],[-9645,-5841]],3.37)
-  // Woodland blocks either side of the drive, opening into parkland.
-  for(const [a,b,w,d,step] of [
-    [-9775,-5871,113,57,11],[-9735,-5916,77,12,10],[-9660,-5948,24,55,11],
-    [-9612,-5947,14,49,11],[-9795,-5816,21,81,10],[-9808,-5849,28,28,10],
-    [-9606,-5883,44,11,11],[-9541,-5850,10,33,10]
-  ])for(let i=0;i<w;i+=step)for(let j=0;j<d;j+=step){
-    const q=Math.sin((a+i)*71+(b+j)*39)
-    if(q>-.94)broadleaf(g,a+i+3*q,b+j+3*Math.cos(i+j),13+5*q,true)
-  }
+  p.walk([[-9385,-5702],[-9413,-5729],[-9538,-5819]],1.24)
+  p.walk([[-9840,-5832],[-9777,-5887],[-9737,-5899],[-9679,-5894],[-9645,-5841]],3.37)
+  // 471 and 472. The pecked loop cuts back through mixed timber.
+  // The lawn opens out south of the house and along the fountain axis.
+  p.walk([[-9758,-5891],[-9762,-5868],[-9755,-5847],[-9735,-5833],
+    [-9700,-5838],[-9686,-5866],[-9688,-5898]],1.58)
+  p.wood([[-9793,-5832],[-9775,-5891],[-9739,-5916],[-9720,-5943],[-9695,-5959],
+    [-9672,-5977],[-9652,-5964],[-9663,-5934],[-9650,-5908],[-9642,-5849],
+    [-9676,-5825],[-9718,-5808],[-9761,-5793],[-9775,-5741],[-9792,-5758]],12.5,10,18,.32)
+  p.wood([[-9656,-5962],[-9614,-5984],[-9590,-5979],[-9611,-5942],
+    [-9606,-5910],[-9590,-5864],[-9614,-5855]],12,9,16,.17)
+  p.wood([[-9601,-5886],[-9573,-5908],[-9556,-5897],[-9537,-5857],
+    [-9534,-5817],[-9549,-5827],[-9556,-5877]],12,9,15,.24)
   for(const [a,b] of [[-9741,-5764],[-9704,-5771],[-9681,-5778],[-9743,-5711],
     [-9695,-5723],[-9646,-5741],[-9750,-5682],[-9665,-5674],[-9638,-5705],
     [-9588,-5670],[-9582,-5656],[-9580,-5688],[-9563,-5695],[-9530,-5714],
     [-9508,-5723],[-9518,-5741],[-9501,-5745],[-9487,-5775],[-9515,-5764],
     [-9495,-5886],[-9511,-5898],[-9537,-5887],[-9522,-5871],[-9488,-5922]
-  ])broadleaf(g,a,b,13+3*Math.sin(a+b),true)
+  ])p.stand(a,b,13+3*Math.sin(a+b))
 }

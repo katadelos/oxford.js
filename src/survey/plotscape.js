@@ -1,33 +1,28 @@
+import {preview,queries,recorder} from '../core/inspection.js'
 import {pavingStones} from './frontagePaving.js'
-import {pavementPlan,banks,distance,mix} from './pavementPlan.js'
+import {pavementArchive} from './pavementArchive.js'
+import {pavementPlan,distance,mix} from './pavementPlan.js'
 import {pavementSurface} from './pavementSurface.js'
 import {framedSash} from '../core/sash.js'
-import {drawStreet,mitres,laidFlags} from './streetProfile.js'
-import {northOxfordRoads} from '../districts/north/northOxford.js'
-import {clementRoads} from '../districts/east/stClements.js'
-import {cowleyRoads} from '../districts/east/cowley.js'
-import {hinkseyRoads} from '../districts/west/hinksey.js'
-import {grandpontRoads} from '../districts/west/grandpont.js'
-import {abingdonRoads} from '../districts/west/abingdon.js'
-import {ebbesRoads} from '../districts/west/ebbes.js'
-import {friarsRoads} from '../districts/west/friars.js'
+import {drawStreet,laidFlags} from './streetProfile.js'
+import {northOxfordRoads} from './northStreetSurvey.js'
+import {clementRoads,cowleyRoads,linkRoads} from './eastStreetSurvey.js'
+import {hinkseyRoads,grandpontRoads,abingdonRoads} from './southStreetSurvey.js'
+import {ebbesRoads,jerichoRoads,friarsRoads} from './westStreetSurvey.js'
 import {crossStreets} from './stCrossSurvey.js'
 import {banburyExtension} from './summertown.js'
 import {banburyNorth,manorRoads} from './manorRoads.js'
-import {mansfieldRoads} from '../colleges/mansfield.js'
-import {linkRoads} from '../districts/east/clemLink.js'
+import {mansfieldRoads} from './centralStreetSurvey.js'
 import {marstonLink} from './marstonSurvey.js'
-import {osneyRoads,osneyDeck} from '../districts/west/osney.js'
+import {osneyRoads} from '../districts/west/osneyStreets.js'
+import {osneyDeck} from '../districts/west/osneyLevels.js'
 import {cowley,iffley,clements,cowleyPlace,plainKerbs,plainStreets,plainRoads} from './plainSurvey.js'
 import {botanicRoads} from './botanicSurvey.js'
-import {jerichoRoads} from '../districts/west/jericho.js'
 import {walton} from './canalSurvey.js'
 import {banbury,gilesAvenue,gilesRoads} from './gilesSurvey.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
-import {siteBlocks} from '../core/site.js'
-import {yardBlocks} from '../districts/west.js'
-import {southBlocks} from '../districts/south.js'
+import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
 import {heightAt} from '../landscape/terrain.js'
 import {aldatesStreet,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
@@ -39,8 +34,64 @@ import {plots} from '../data/plots.js'
 
 // Build the occupancy mask in sheet metres before committing any secondary
 // ranges. A hand-modelled footprint or a surveyed carriageway always wins.
-const cols=2350,rows=2270
+const cols=2350,rows=2270,cellBytes=Math.ceil(cols*rows/8)
+
+// The compiler recipe covers the canvas, fixed clearances, projection,
+// plot list and rasterizer. Keep the varying inputs in drawing order,
+// including every profile width and every boundary between polygons.
+function plotInputs(){
+  let size=2
+  for(const [line,,,sections] of streets)size+=3+line.length*(sections?3:2)
+  for(const points of outlines)size+=1+2*points.length
+  const data=new Float64Array(size)
+  let i=0
+  data[i++]=streets.length
+  data[i++]=outlines.length
+  for(const [line,width,,sections] of streets){
+    data[i++]=line.length
+    data[i++]=width
+    data[i++]=sections?1:0
+    for(let j=0;j<line.length;j++){
+      data[i++]=line[j][0]
+      data[i++]=line[j][1]
+      if(sections)data[i++]=sections[j].width
+    }
+  }
+  for(const points of outlines){
+    data[i++]=points.length
+    for(const [x,z] of points){
+      data[i++]=x
+      data[i++]=z
+    }
+  }
+  return data
+}
+async function plotPlan(){
+  const key=await crypto.subtle.digest('SHA-256',plotInputs())
+  const response=await fetch('/plots',{method:'POST',body:key})
+  if(!response.ok)throw Error('Plot plan lookup failed: '+response.status)
+  if(response.status===200){
+    const bytes=new Uint8Array(await response.arrayBuffer())
+    const decisions=bytes.subarray(cellBytes)
+    if(bytes.length===cellBytes+plots.length&&!decisions.some(value=>value>1)&&
+        !(bytes[cellBytes-1]>>((cols*rows)%8||8)))
+      return {cells:bytes.subarray(0,cellBytes),decisions}
+  }
+  return {decisions:new Uint8Array(plots.length)}
+}
 function* centralPlots(s){
+  let plan
+  if(import.meta.worldCompiler)plan=yield plotPlan()
+  if(plan?.cells)return yield* buildPlots(s,null,null,plan)
+  const mask=yield* exclusionMask()
+  const cells=yield* buildPlots(s,mask,null,plan)
+  if(plan){
+    const response=yield fetch('/plots/save',{method:'POST',body:new Blob([cells,plan.decisions])})
+    if(!response.ok)throw Error('Plot plan save failed: '+response.status)
+  }
+  return cells
+}
+function* exclusionMask(){
   const canvas=document.createElement('canvas')
   canvas.width=cols;canvas.height=rows
   const g=canvas.getContext('2d',{willReadFrequently:true})
@@ -93,7 +144,7 @@ function* centralPlots(s){
   }
   // Save only the exclusion bit. Reading the entire RGBA sheet at once
   // holds an extra 21 MB for the duration of the infill pass.
-  const mask=new Uint8Array(Math.ceil(cols*rows/8))
+  const mask=new Uint8Array(cellBytes)
   for(let y=0;y<rows;y+=128){
     yield
     const rgba=g.getImageData(0,y,cols,Math.min(128,rows-y)).data
@@ -102,39 +153,52 @@ function* centralPlots(s){
     }
   }
   canvas.width=canvas.height=0
-  return yield* buildPlots(s,mask)
+  return mask
 }
 
 // A local workshop has only part of the exclusion mask. Use the centres
 // accepted by a full survey and reconstruct both solids and walking cells.
-export function* buildPlots(s,mask,accepted){
+export function* buildPlots(s,mask,accepted,plan){
   // Road and frontage exclusions are only used during construction.
   // Keep one bit per accepted half-metre cell for the walking test.
-  let n=0
-  const cells=new Uint8Array(Math.ceil(cols*rows/8))
+  const cells=plan?.cells??new Uint8Array(cellBytes),occupied=[]
   const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)
   const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
-  for(const [a,b,bearing,w,d,ridge] of plots){
+  for(let row=0;row<plots.length;row++){
+    const [a,b,bearing,w,d,ridge]=plots[row]
     if(accepted){
       if(!accepted.has(a+','+b))continue
-    }else if(++n%32===0)yield
+    }else if((row+1)%32===0)yield
+    // A plan identifies the exact candidate, even when two proposals
+    // share a centre. Always rebuild geometry at the current ground level.
+    if(plan?.cells&&!plan.decisions[row])continue
     const rad=bearing*Math.PI/180,c=Math.cos(rad),t=Math.sin(rad)
-    const minX=w*Math.abs(c)/2+d*Math.abs(t)/2,minZ=w*Math.abs(t)/2+d*Math.abs(c)/2
-    if(a-minX< -425||a+minX>750||b-minZ< -640||b+minZ>495)continue
-    const occupied=[]
-    let blocked=false
-    for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
-      const key=index(a+c*i-t*j,b+t*i+c*j)
-      if(((mask?.[key>>3]??0)|cells[key>>3])&(1<<(key&7))){blocked=true;break}
-      occupied.push(key)
+    if(!plan?.cells){
+      const minX=w*Math.abs(c)/2+d*Math.abs(t)/2,minZ=w*Math.abs(t)/2+d*Math.abs(c)/2
+      if(a-minX< -425||a+minX>750||b-minZ< -640||b+minZ>495)continue
+      let count=0
+      let blocked=false
+      for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
+        const key=index(a+c*i-t*j,b+t*i+c*j)
+        if(((mask?.[key>>3]??0)|cells[key>>3])&(1<<(key&7))){blocked=true;break}
+        occupied[count++]=key
+      }
+      if(blocked)continue
+      for(let i=0;i<count;i++){
+        const key=occupied[i]
+        cells[key>>3]|=1<<(key&7)
+      }
+      if(plan)plan.decisions[row]=1
     }
-    if(blocked)continue
-    for(const key of occupied)cells[key>>3]|=1<<(key&7)
     const point=(i,j)=>world(a+c*i-t*j,b+t*i+c*j)
     if(accepted){
       s.footprint(...point(0,0),w,d,-rad-angle)
       accepted.delete(a+','+b)
-    }else outlines.push([point(-w/2,-d/2),point(w/2,-d/2),point(w/2,d/2),point(-w/2,d/2)])
+    }else{
+      const polygon=[point(-w/2,-d/2),point(w/2,-d/2),point(w/2,d/2),point(-w/2,d/2)]
+      recorder?.mark(polygon)
+      outlines.push(polygon)
+    }
     const seed=Math.round(Math.abs(a*13+b*23)),col=palette[seed%palette.length]
     const building=s.level(a,b)
     const rise=Math.min(d*.28,ridge*.29),h=ridge-rise
@@ -164,10 +228,10 @@ export function* buildPlots(s,mask,accepted){
 }
 
 // Keep the built plot mask and the survey line identities used by walkers.
-export function installPlots({index},cells,paths,surfaces){
+export function installPlots({index},cells,paths){
   if(cells)index.cells=cells
-  index.install(surfaces)
-  for(const [id,lanes] of paths)index.footways.set(streets[id][0],lanes)
+  // The map needs membership. Walking uses the already resolved graph.
+  for(const id of paths)index.footways.set(streets[id][0],true)
 }
 
 export function plotIndex(){
@@ -215,11 +279,12 @@ export function plotscape(scene,localWindrush=false,previous,worldBlocks,distric
   }
 }
 
-export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks]){
+export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks,...(queries?.districts??[])]){
   const group=new T.Group(),s=workshop(group)
   group.userData.surveyed=true
   const result=previous??plotIndex(),{index}=result
-  if(!localWindrush)index.cells=yield* centralPlots(s)
+  // Local workshops reconstruct accepted plots separately via buildPlots.
+  if(!preview&&!localWindrush)index.cells=yield* centralPlots(s)
   for(const flag of laidFlags)index.hand(...flag)
   laidFlags.length=0
   const {footways}=index
@@ -269,17 +334,24 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
     ...northRoads.filter(([,width,stone],i)=>i<7||stone&&width>=4.5)
   ])
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
-  const between=pavementPlan(outlines,streets,paved,worldBlocks,districts),stones=pavingStones(paving,index)
+  // The archive follows the ordered cuts below. Include the roads singled
+  // out by identity for joints, separate kerbs, continuations and decks.
+  const layout=import.meta.worldCompiler&&!localWindrush&&previous
+    ?yield pavementArchive(outlines,streets,paved,worldBlocks,districts,[
+      gilesAvenue,northRoads[16],aldatesStreet,cowley,iffley,cowleyPlace,clements,
+      lowerHigh,botanicRoads[1],broadCarriageway,broadEnd,...osneyRoads])
+    :pavementPlan(outlines,streets,paved,worldBlocks,districts)
+  const {between,section}=layout,stones=pavingStones(paving,index)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(localWindrush&&!windrush||previous&&windrush)continue
     const [line,width,,sections]=street,osney=osneyRoads.includes(street)
-    const sides=banks(street),offsets=mitres(line),traced=[]
+    const {sides,offsets}=section(street),traced=[]
     // The through route shifts west across the head of Magdalen Street
     // island. At Salvin's gate retain the eastern bank of Magdalen Street
     // East as the first cross-section of the St Giles pavement.
     if(street===gilesAvenue){
-      const joint=banks(northRoads[16])[1].at(-1)
+      const joint=section(northRoads[16]).sides[1].at(-1)
       sides[1][0]={...joint,boundary:sides[1][0].boundary}
     }
     const paths=[[[]],[[]]]
@@ -289,6 +361,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
     for(let i=1;i<line.length;i++){
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
+      if(preview&&!scene.userData.near(a,b,A,B))continue
       const deck=street===aldatesStreet&&b>=920&&B<=996
       function rail(start,end,y,h,span,tint){
         const x=a+start*offsets[i-1][0],z=b+start*offsets[i-1][1]
@@ -338,8 +411,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
             stones.run(plan,line,k)
             walk=plan.walk
           }
+          // Anchors advance along the panels. At a shared end prefer
+          // the preceding flag, just as at any other closed interval.
+          let panel=0
           anchor=t=>{
-            const p=walk.find(q=>q.start<=t&&t<=q.end)
+            while(panel<walk.length&&t>walk[panel].end)panel++
+            const p=walk[panel]?.start<=t?walk[panel]:undefined
             const front=p?mix(p.left.front,p.right.front,(t-p.start)/(p.end-p.start)):mix(from.front,to.front,t)
             return mix(mix(from.edge,to.edge,t),front,.53)
           }
@@ -351,6 +428,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
       }
     }
   }
+  if(import.meta.worldCompiler&&layout.finish)yield layout.finish()
   yield* stones.finish()
   yield* paving.finishSteps()
   yield* s.finishSteps()

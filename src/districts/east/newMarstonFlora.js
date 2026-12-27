@@ -1,12 +1,17 @@
+import {rootsLifted} from './marstonFieldsGrowth.js'
 import {Color} from 'three'
 import {retain} from '../../core/placement.js'
 import {mouldings,patch,repeatRelief} from '../../architecture/nearby.js'
 import {groundLevel,run} from '../../architecture/range.js'
-import {current} from '../../landscape/v2/season.js'
+import {current,phenology} from '../../landscape/v2/season.js'
 
 // One rosette, mound or nursery whip per instance. Alternating the
 // midrib heights makes the shadow fall into the curled heart of the plant.
 const greens=['#547141','#819446','#708449','#536339','#40592f','#799042'].map(c=>new Color(c))
+// The extent of the stock ground is inferred from the 1913 trade
+// entries. Treat the tall nursery rows as dormant fruit whips.
+const bud=phenology('orchard')
+const twig=new Color('#876044')
 const wood=new Color('#6e5438'),loam=new Color('#795737'),clod=new Color('#664631')
 
 export function earthRidge(f,x,from,to){
@@ -23,14 +28,14 @@ export function plantRows(f,broad,rows,young){
   repeatRelief(f,broad,p=>{
     const face=mouldings(p,48)
     for(let i=0;i<8;i++){
-      const a=2.4*i,c=Math.cos(a),s=Math.sin(a),r=.29-.024*i
+      const a=2.4*i,c=Math.cos(a),s=Math.sin(a),r=(.29-.024*i)*(.46+.54*h)
       const end=[c*r,h*(.126+i*.032),s*r],base=[0,-.045,0]
       const middle=[.63*c*r,h*.29,.63*s*r]
       for(const side of [-1,1])
         face(greens[i%4],base,[middle[0]-s*.103*side,h*(.17+i*.019),middle[2]+c*.103*side],end,middle)
     }
   })
-  repeatRelief(f,rows,p=>{
+  if(!rootsLifted)repeatRelief(f,rows,p=>{
     const face=mouldings(p,48)
     // The taller shoots have pairs of side leaflets. Keep small
     // holes between the lobes to show the earthed-up drill below.
@@ -50,7 +55,9 @@ export function plantRows(f,broad,rows,young){
     for(let i=0;i<6;i++){
       const a=i*2.4,x=Math.cos(a),z=Math.sin(a),y=.24+.11*i
       if(i<2)face(wood,[-.027*x,-.06,-.027*z],[.027*x,-.06,.027*z],[0,.97,0])
-      const low=[0,y-.16,0],tip=[x*.29,y+.19*h,z*.29]
+      const low=[0,y-.16,0],tip=[x*.29,y+.19,z*.29]
+      face(twig,low,[x*.014,y-.134,z*.014],tip)
+      if(bud.leaf<=(i+.5)/6)continue
       face(greens[i],low,[x*.21+z*.054,y,z*.21-x*.054],tip,[-z*.048,y+.088,x*.048])
       for(const k of [-1,1])face(greens[(i+2)%6],[x*.13,y+.01,z*.13],
         [x*.174+k*z*.051,y+.113*h,z*.174-k*x*.051],
@@ -68,11 +75,13 @@ export function plantRows(f,broad,rows,young){
 const rush=new Color('#656f33'),sedge=new Color('#78864a'),blade=new Color('#6d8035')
 const awn=new Color('#bfad65'),burnet=new Color('#812f38'),knapweed=new Color('#ac6481')
 
+for(const c of [rush,sedge,blade])c.lerp(awn,.72*(1-current.growth))
+
 function tussock(p,wet,dry){
   const face=mouldings(p,48),h=current.growth
   for(let j=0;j<(wet?23:13);j++){
     const a=2.4*j,c=Math.cos(a),s=Math.sin(a)
-    const rise=(wet?.83:dry?.41:.57)*h*(.81+.27*Math.sin(j*7))
+    const rise=(wet?.18+.65*h:(dry?.41:.57)*h)*(.81+.27*Math.sin(j*7))
     if(wet&&j%4===0){
       const t=rise*1.17
       face(rush,[c*.04,-.036,s*.04],[c*.039+.017,-.036,s*.04],

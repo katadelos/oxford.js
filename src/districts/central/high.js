@@ -21,12 +21,6 @@ import {gillShops,marketShops,westOfWheatsheaf} from './highShops.js'
 // The High in 1909. Stephanie Jenkins, Oxford History, The High Nos 1–18:
 // Mowbray replaced Standen at No. 9 this year, Johnson and Bradbury share
 // No. 13 and Slatter & Rose have moved to 16. Shop displays are inferred.
-export const marketHighViews=[
-  ['Market Parade',419,303,330,1.78,16],
-  ['Market passage',...marketGrid(portals[2],49),347.57,1.67,3],
-  ['Mitre Hotel',446,297,14,1.7,13],
-  ['Lloyds Bank',330,321,48,1.69,18]
-]
 const cream='#e1d4b8',stone='#c3ad89',dark='#34302a',gilt='#e6ca86',slate='#505157'
 const wood={kind:'sash',lights:2,rows:4,trim:cream,sill:stone}
 const marketSource='Oxford History, Covered Market, 1904 photograph and Matthison c.1903. OS city plate.'

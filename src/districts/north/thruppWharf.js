@@ -1,5 +1,5 @@
 import {face,run,shell,stack,opening,door,pi,sides,iron,trim} from '../../architecture/range.js'
-import {tree} from '../../landscape/trees.js'
+import {thruppTrees} from './thruppMargins.js'
 
 // Thrupp c.1900. OS 25-inch parcels 42 and 34, west of the drawbridge.
 // Cherwell, Oxford Canal Conservation Area Appraisal (2012), §§7.16.3–5:
@@ -145,6 +145,5 @@ export function thruppWharf(g){
   const field=range([-2910.87,-9458.12,-2902.69,-9469.22],5.44,3.16,2.66)
   boarded(field.s,0,2.95,2.89)
   for(const x of sides)opening(field.s,4.58*x,1.91,1.09,.84,2,0,wood)
-  tree(g,-2746.2,-9457.4,7.91)
-  tree(g,-2821.3,-9411.8,7.27)
+  thruppTrees(g,[['ash',-2746.2,-9457.4,7.91],['maple',-2821.3,-9411.8,7.27]])
 }

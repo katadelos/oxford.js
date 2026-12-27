@@ -1,7 +1,9 @@
 import {placed} from '../../core/placement.js'
 import {grid} from '../../survey/southRoads.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {hanboroughRoads} from '../../survey/hanborough.js'
+import {cassingtonValeRoads} from '../../survey/cassingtonVale.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {framedSash} from '../../core/sash.js'
 import {pane,run,face,pi,pitch,door,opening,stack,sides,slate,trim,oak,iron,brick} from '../../architecture/range.js'
@@ -26,7 +28,7 @@ export function gradeMillYard(){
 // 1283600: old two-unit house and service wing, three-storey corn mill
 // with unequal wheel openings. Retain both openings before blocking.
 // Loading shutters, fittings and pre-concrete roof finish conjectural.
-function cornMill(g){
+function cornMill(p){
   house([-7220,-7189,-7209,-7194.5],8.6,5.44,3.41,'wdw','w-w',stoneSlate,'l')
   house([-7226,-7189,-7220.9,-7191.55],5.36,4.7,2.75,'dw','ww',slate,'l')
   // Set the floor from the yard BM, independently of the wheel race.
@@ -73,9 +75,9 @@ function cornMill(g){
   // Copse below the weir, on the tongue between the two channels.
   for(const [a,b] of [[-7206,-7241],[-7193,-7230],[-7179,-7247],[-7185,-7233],
     [-7179,-7219],[-7188,-7221],[-7163,-7180],[-7150,-7156],[-7203,-7151]])
-    broadleaf(g,a,b,11+Math.cos(b)*2.9,true)
+    p.stand(a,b,11+Math.cos(b)*2.9,false,4,true,'alder')
   for(const [a,b] of [[-7261,-7225],[-7252,-7191],[-7225,-7176],[-7194,-7250],[-7206,-7278]])
-    tree(g,a,b,10.3)
+    p.stand(a,b,10.3)
 }
 
 // Eynsham Mills, OS 25-inch SP4309, plots 375 and 380, c.1911.
@@ -84,7 +86,7 @@ function cornMill(g){
 // indicates a ridge around 9 m. Omit the later porch and parapet.
 // West Oxfordshire Historic Environment Assessment (2019) p.57
 // identifies the lost flat-roofed factory. Elevations reconstructed.
-function eynshamMills(g){
+function eynshamMills(p){
   const home=range(-7167,-4342,-7172,-4326,10.22,6.13,3.41,lime,stoneSlate)
   for(const x of [-6.23,-2.25,2.25,6.23]){
     for(const y of [1.96,4.86]){
@@ -143,15 +145,35 @@ function eynshamMills(g){
   parcel([[-7250,-4427],[-7227,-4426],[-7220,-4338],[-7249,-4345]],lawn)
   path([[-7211,-4283],[-7205,-4306],[-7207,-4330],[-7216,-4371],[-7214,-4416]],3.4)
   boundary([[-7233,-4265],[-7240,-4296],[-7235,-4314],[-7245,-4347]],.87)
-  // The tree symbols flank both mill gardens on SP4309, including
-  // the narrow strip east of the upper works, plot 381.
-  for(const [a,b] of [[-7142,-4404],[-7139,-4426],[-7131,-4466],[-7124,-4483],
-    [-7117,-4516],[-7172,-4387],[-7170,-4403],[-7179,-4348],[-7218,-4278]])
-    broadleaf(g,a,b,10+2.65*Math.sin(a),true)
-  for(let i=0;i<23;i++)tree(g,-7253+8*Math.cos(i*.32),-4525+i*10.42,12+3*Math.sin(i),i)
-  for(let i=0;i<12;i++)tree(g,-7131+2.43*i,-4393-11.6*i,14+4*Math.cos(i),i)
+  // Eynshammill inset. The west row swings out at 382, turns back
+  // by the little fold and tails away from the entrance. Read the
+  // larger and smaller symbols separately. Species and age inferred.
+  for(const [a,b,h] of [
+    [-7263,-4519,13],[-7265,-4512,8],[-7261,-4503,9],[-7261,-4491,15],
+    [-7260,-4481,9],[-7259,-4470,14],[-7257,-4457,8],[-7256,-4443,12],
+    [-7256,-4432,8],[-7262,-4419,15],[-7262,-4410,8],[-7261,-4399,13],
+    [-7260,-4387,8],[-7261,-4375,14],[-7257,-4360,9],[-7252,-4331,7],
+    [-7248,-4320,14],[-7244,-4306,8],[-7244,-4296,12],[-7244,-4283,7],
+    [-7242,-4271,12],[-7265,-4267,11],[-7258,-4263,8],[-7246,-4260,7]
+  ])p.stand(a,b,h,false,4,true,h>10?'elm':'maple')
+
+  // The smaller garden trees flank the return of the works.
+  for(const [a,b] of [[-7172,-4387],[-7170,-4403],[-7179,-4348],[-7218,-4278]])
+    p.stand(a,b,10+2.65*Math.sin(a))
+
+  // Plot 381 lies between the races. The paired tree marks quit
+  // the strip at the footbridge. Keep the sluice and upper works clear.
+  for(const [a,b,h] of [
+    [-7148,-4396,12],[-7144,-4418,11],[-7140,-4430,8],[-7136,-4455,13],
+    [-7130,-4465,8],[-7133,-4476,14],[-7127,-4490,8],[-7124,-4503,14],
+    [-7120,-4513,8],[-7117,-4522,10],[-7114,-4531,13],
+    [-7130,-4417,7],[-7129,-4429,12],[-7117,-4478,13],[-7113,-4498,11],
+    [-7109,-4525,13]
+  ])p.stand(a,b,h,false,4,false,'alder')
 }
 export function evenlodeMills(g){
-  cornMill(g)
-  eynshamMills(g)
+  const planting=estatePlanting(g,[hanboroughRoads,cassingtonValeRoads])
+  cornMill(planting)
+  eynshamMills(planting)
+  planting.finish()
 }

@@ -1,32 +1,18 @@
 import * as T from 'three'
-import {broadleaf,tree} from '../../landscape/trees.js'
-import {parcel,path,lawn,pasture,gravel} from '../../landscape/cover.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
+import {yarntonRoads} from '../../survey/yarnton.js'
+import {bladonRoads} from '../../survey/bladon.js'
+import {wortonRoads} from '../../survey/worton.js'
 import {run,face,pitch,opening,door,sash,stack,arch,slate,trim,pi,sides,oak,iron} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {barn,boundary,dormer,house,inn,range,rubble,lime,stoneSlate,thatch,tile,brick} from './wolvercotHouses.js'
 import {yarntonManor} from './yarntonManor.js'
 import {cart,yarntonSands} from './yarntonSands.js'
-import {hedge} from './summertownGardens.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {yarntonMargins} from './yarntonMargins.js'
 
 // Public lanes and open yards on the OS 25-inch plan SP 46–48 11–13.
-export const yarntonViews=[
-  ['Yarnton',-3343,-5528,294,6],
-  ['Yarnton Manor',-3280,-5133,249,11],
-  ['St Bartholomew’s, Yarnton',-3224,-5155,301,14],
-  ['Yarnton School',-3287,-5366,233,6],
-  ['Yarnton Smithy',-3348,-5529,67,4],
-  ['Red Lion, Yarnton',-3440,-5520,143,6],
-  ['College Farm, Yarnton',-3499,-5666,273,6],
-  ['Hill Farm, Yarnton',-3580,-5501,299,6],
-  ['The Grapes, Yarnton',-2721,-5741,76,6],
-  ['Mead Farm, Yarnton',-3075,-5009,263,6],
-  ['Yarnton Gardens',-3337,-5106,65,9],
-  ['Ivy House, Yarnton',-3314,-6275,68,6],
-  ['The Sands, Yarnton',-3488,-6463,34,4],
-  ['Sandy Lane Gravel Pit',-3369,-6582,43,1],
-  ['Spring Hill Farm',-4555,-6354,334,8]
-]
-
 function endWindows(f,d,h){
   for(const k of sides){
     const end=face(f,k*f.w/2,-d/2,k*pi/2)
@@ -314,24 +300,7 @@ function cottages(){
   barn(-3742,-5510,-3753,-5514,4.88)
 }
 
-// The old village has three substantial orchards and a line of trees
-// along the school approach. Intervals inferred within OS enclosures
-// 73, 78, 82, 84 and 90. Keep the farm drives and the smithy hard clear.
-function greens(g){
-  function orchard(x,z,n,m,dx,dz){
-    for(let j=0;j<m;j++)for(let i=0;i<n;i++){
-      const k=i+j*n
-      tree(g,x+i*dx+1.47*Math.sin(k*2),z+j*dz+1.53*Math.sin(k*.78),4.21+.52*(k%5))
-    }
-  }
-  orchard(-3489,-5673,8,5,12.3,12.4)
-  orchard(-3274,-5590,7,4,16,12.7)
-  orchard(-3222,-5544,5,2,13.5,11)
-  orchard(-3364,-5233,6,4,13.8,10.3)
-  orchard(-3323,-5296,3,2,14.4,10.2)
-  parcel([[-3498,-5674],[-3393,-5683],[-3362,-5621],[-3491,-5604]],pasture)
-  parcel([[-3290,-5599],[-3158,-5629],[-3162,-5533],[-3257,-5513]],lawn)
-  parcel([[-3374,-5233],[-3270,-5267],[-3284,-5195],[-3343,-5177]],lawn)
+function greens(g,trees){
   // The pecked carriageway skirts a narrow green opposite Jackson's
   // and then the double line of trees just west of the pump.
   parcel([[-3399,-5519],[-3370,-5521],[-3347,-5522],[-3327,-5517],[-3329,-5506],
@@ -345,7 +314,7 @@ function greens(g){
     [-3398,-5515,-3379,-5515,1.24],[-3379,-5515,-3378,-5508,1.19],
     [-3378,-5508,-3418,-5499,1.37],[-3341,-5506,-3327,-5458,1.32],
     [-3419,-5498,-3416,-5487,1.26],[-3450,-5475,-3447,-5503,1.18]
-  ])hedge(g,a,b,A,B,0,h)
+  ])laidHedge(g,[[a,b],[A,B]],h,{management:'trimmed',width:.68})
   boundary([[-3398,-5515],[-3398,-5518.4],[-3370,-5520.9],[-3352,-5522],[-3334,-5519]],.71)
   postRails([[-3330,-5518],[-3326,-5517],[-3328,-5508],[-3311,-5481]])
   postRails([[-3467,-5510],[-3446,-5513]])
@@ -363,8 +332,9 @@ function greens(g){
     [-3290,-5379,7],[-3320,-5351,8],[-3315,-5385,8],[-3277,-5278,9],[-3260,-5245,10],
     [-3134,-5031,9],[-3126,-5042,11],[-3086,-4991,7],[-3157,-4978,12],[-3185,-5052,8],
     [-2701,-5747,8],[-2726,-5722,7],[-2744,-5676,9],[-2785,-5581,8],[-2760,-5631,7]])
-    broadleaf(g,a,b,h,true)
-  for(let i=0;i<9;i++)tree(g,-3284+2.95*i,-5337+6.21*i,6.69+i%4)
+    trees.stand(a,b,h)
+  // 78. The short line stops just before the return of the rails.
+  for(let i=0;i<9;i++)trees.stand(-3284+2.95*i,-5337+6.21*i,6.69+i%4,false,4,false,'elm')
   for(const line of [
     [[-3532,-5661],[-3526,-5641],[-3509,-5641]], [[-3511,-5683],[-3534,-5677]],
     [[-3632,-5494],[-3643,-5494],[-3640,-5437],[-3573,-5440],[-3574,-5487]],
@@ -395,7 +365,7 @@ function greens(g){
 // single front facing down the hill. EA 1 m DSM–DTM gives an 8.3 m
 // ridge and 5–6 m outbuildings. The barn doors and yard fittings,
 // like the precise extent of the hip over the elbow, are inferred.
-function springHill(g){
+function springHill(trees){
   const f=run(-4566.1,-6366.3,-4557.4,-6370.1),w=f.w/2,h=5.15,d=6.48
   masonry(f,0,h/2-.89,-d/2,2*w,h+1.78,d,rubble)
   f.block(0,-d/2,2*w,d)
@@ -468,18 +438,21 @@ function springHill(g){
   path([[-4560,-6364],f.point(-2.23,.46)],1.6)
   path([[-4555,-6359],[-4548,-6374],[-4558,-6392],[-4574,-6392]],2.55)
   for(const [x,z,h] of [[-4548,-6408,8],[-4565,-6414,9],[-4539,-6372,7],
-    [-4544,-6385,5],[-4573,-6358,8],[-4594,-6392,9]])broadleaf(g,x,z,h,true)
+    [-4544,-6385,5],[-4573,-6358,8],[-4594,-6392,9]])trees.stand(x,z,h)
 }
 
 export function yarnton(g){
+  const trees=estatePlanting(g,[yarntonRoads,bladonRoads,wortonRoads])
   yarntonManor(g)
   yarntonSands(g)
-  springHill(g)
+  springHill(trees)
   farms()
   cottages()
   grapes()
   school()
   smithy()
   redLion()
-  greens(g)
+  yarntonMargins(g,trees)
+  greens(g,trees)
+  trees.finish()
 }

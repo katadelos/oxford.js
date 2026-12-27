@@ -12,23 +12,6 @@ import {run,oak,sides} from '../../architecture/range.js'
 // Cassington, c.1910. 25-inch SP4510 and 4511, before the war memorial
 // and the 1920s village hall. The upper green is still the village focus.
 // The lower green lies a short walk east, beyond the Methodist chapel.
-export const cassingtonViews=[
-  ['Cassington',-5623,-4231.3,23,4],
-  ['The Red Lion, Cassington',-5614,-4258,306,6],
-  ['Cassington School',-5591,-4261,50,9],
-  ['St Peter’s, Cassington',-5566,-4119.5,107,16],
-  ['The Chequers, Cassington',-5604,-4114,353,11],
-  ['Cassington House',-5730,-4111,326,7],
-  ['Reynolds Farm',-5472,-4059,79,5],
-  ['The Bell, Cassington',-5377,-4326,53,7],
-  ['Lower Cassington',-5364,-4301,147,5],
-  ['Horsemere Lane',-5350,-4184,187,6],
-  ['Jericho Farm, Cassington',-5142,-5070,36,5],
-  ['Cassington Mill',-6137,-3426,209,10],
-  ['Mill House, Cassington',-6132,-3434,230,6],
-  ['Cassington Wharf',-6389,-3582,214,7]
-]
-
 function fieldGate(a,b,A,B){
   const f=run(a,b,A,B)
   for(const k of sides){

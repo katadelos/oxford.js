@@ -47,7 +47,7 @@ import {hall} from './districts/central/hall.js'
 import {marketEast} from './districts/central/marketEast.js'
 import {high} from './districts/central/high.js'
 import {streets} from './districts/central/streets.js'
-import {cart} from './activity/cart.js'
+import {streetLamps} from './survey/streetLamps.js'
 
 export function* gradeOxford(){
   gradeNorthPlots()
@@ -89,7 +89,7 @@ export function* centre(builder){
   yield
   high();yield
   marketEast();yield
-  cart();yield
+  streetLamps();yield
   yield* radcliffe(builder)
   highSouth(builder);yield
   highNorth(builder);yield

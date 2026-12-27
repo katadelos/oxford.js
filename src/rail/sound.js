@@ -1,6 +1,7 @@
 import {sampler,rate,doppler} from '../activity/samples.js'
 import {Vector3,MathUtils} from 'three'
-import {axleOffset,bogieOffset} from './coach.js'
+import {bogieOffset,motorPivot} from './dimensions.js'
+import {axleOffset} from './coach.js'
 
 // Synthesised effects. Pressure, whistle pitch and the 40 ft spacing
 // between rail joints are illustrative. Wheel dimensions come from the stock.
@@ -43,7 +44,7 @@ function mixer(output,camera,cars,engines,centre,topSpeed){
   const context=output.context
   if(!buffers.has(context))buffers.set(context,samples(context))
   const sounds=buffers.get(context),power=engines.at(-1)
-  const pivot=power.integral?cars[0].bogieOffset:bogieOffset
+  const pivot=power.integral?motorPivot:bogieOffset
   const axle=power.integral?1.2192:axleOffset
   const axles=[-pivot-axle,-pivot+axle,pivot-axle,pivot+axle]
   const cabin=context.createBiquadFilter(),master=context.createGain()

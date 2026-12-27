@@ -72,9 +72,9 @@ function combe({wood,stand}){
 function oldWoodstock({line,hedge}){
   // Fruit trees on plot 20 behind the eastern frontage and a smaller
   // garden on its south. Infer low hedges along the field divisions.
-  line([[-6885,-10930],[-6871,-10930]],7,5,8)
-  line([[-6888,-10910],[-6875,-10910]],7,5,8)
-  line([[-6889,-10875],[-6873,-10875]],8,6,9)
+  line([[-6885,-10930],[-6871,-10930]],7,5,8,0,'orchard')
+  line([[-6888,-10910],[-6875,-10910]],7,5,8,0,'orchard')
+  line([[-6889,-10875],[-6873,-10875]],8,6,9,0,'orchard')
   hedge([[-6898,-10906],[-6863,-10906],[-6856,-10939],[-6889,-10941]],1.25,1.16)
   hedge([[-6899,-10894],[-6863,-10894],[-6871,-10868],[-6903,-10867]],1.36,1.17)
   hedge([[-6859,-10739],[-6803,-10717],[-6777,-10747],[-6747,-10792],

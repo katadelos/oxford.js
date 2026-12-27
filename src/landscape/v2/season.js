@@ -23,21 +23,40 @@ const dates={
   hazel:[88,250,319],orchard:[91,259,325],blackthorn:[101,245,314]
 }
 export const evergreen=species=>species==='holly'||species==='yew'||species==='pine'
-const states=new Map(),persistent={leaf:1,bronze:0,fall:0}
+// Relative persistence estimates. Ash breaks down much faster
+// than oak at Wytham (Riutta et al., Soil Biology & Biochemistry 49, 2012).
+// Integrate faster summer decay over a circular year. At the end of leaf
+// fall the remnant of the previous mat plus this year's deposit totals one.
+const loss={ash:4.8,alder:4.1,willow:3.8,pollard:3.8,birch:3.2,oak:2,beech:1.6}
+const heat=d=>d/366-.105*Math.sin(2*Math.PI*(d-20)/366)
+function leafBed(species,bare,drop){
+  const d=current.day,k=loss[species]??2.9,age=heat(d)-heat(bare)
+  const old=Math.exp(-k*(1+age))
+  const recent=drop*(1-Math.exp(-k))*Math.exp(-k*Math.max(0,age))
+  // Pigment fades before the blade disappears. Keep a few bright leaves
+  // through winter among the darker fragments, including over New Year.
+  const copper=drop*Math.exp(-Math.max(0,d-bare)/38)+Math.exp(-(366+d-bare)/38)
+  return {litter:Math.min(1,old+recent),fresh:.81*copper}
+}
+const states=new Map(),persistent={leaf:1,bronze:0,fall:0,litter:.036,fresh:0}
+const broadleaf={...current,...leafBed('',331,ramp(current.day,272,331))}
 export function phenology(species){
   if(states.has(species))return states.get(species)
   if(evergreen(species))return persistent
-  if(!dates[species])return current
+  if(!dates[species])return broadleaf
   const [bud,tint,bare]=dates[species],d=current.day,drop=ramp(d,tint+18,bare)
-  const phase={leaf:ramp(d,bud,bud+29)*(1-drop),bronze:ramp(d,tint,bare-13),fall:4*drop*(1-drop)}
+  const phase={leaf:ramp(d,bud,bud+29)*(1-drop),bronze:ramp(d,tint,bare-13),fall:4*drop*(1-drop),
+    ...leafBed(species,bare,drop)}
   states.set(species,phase)
   return phase
 }
 const changed=new WeakSet()
 export function dressCanopy(mesh,species){
-  const state=phenology(species)
   const material=mesh.material
   if(!material?.defines?.LANDSCAPE_V2||!material.defines.DECIDUOUS)return
+  const state=phenology(species)
+  // Leave the immutable archive buffers alone at full leaf.
+  if(state.leaf===1&&!state.bronze)return
   if(!changed.has(material)){
     changed.add(material)
     if(!mesh.instanceColor){
@@ -46,10 +65,13 @@ export function dressCanopy(mesh,species){
     }
     if(!material.map?.userData.leafOptics)material.alphaTest+=(1-state.leaf)*(1.01-material.alphaTest)
   }
+  // WebGL can create the depth cutout before the mesh enters the stand.
+  if(mesh.customDepthMaterial)mesh.customDepthMaterial.alphaTest=material.alphaTest
   const c=mesh.instanceColor
   if(!c||changed.has(c))return
-  changed.add(c)
   const shoots=material.map?.userData.leafOptics
+  if(!shoots&&!state.bronze)return
+  changed.add(c)
   let kept=0
   for(let i=0;i<mesh.count;i++){
     // Shed complete shoots, preserving the edges of surviving leaves.

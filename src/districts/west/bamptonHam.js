@@ -6,7 +6,8 @@ import {crossGable} from '../../architecture/gable.js'
 import {openingContour,wallOpening} from '../../architecture/masonry/deepOpening.js'
 import {boundary} from '../east/oldHeadingtonFabric.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
-import {broadleaf,gardenTree,willow} from '../../landscape/trees.js'
+import {broadleaf} from '../../landscape/trees.js'
+import {hamOrchard} from '../../survey/bamptonCloses.js'
 import {ashlar,rubble,honey,plot,light,entry,atticRoof,tile,umber,yard} from './bamptonFabric.js'
 
 // SP 30969 03058. BCA 2022.3832 OS 1899 (329), NHLE 1053536.
@@ -145,10 +146,11 @@ export function hamCourt(s){
     [-19968,3460.7],[-19996,3470],[-20010,3473],[-20045,3481]],3.93)
   path([[-19937,3450],[-19931,3447],[-19929,3426],[-19937,3422],[-19967,3427],[-19977,3426.5],
     [-19989,3427],[-20007,3431.5],[-20015,3436],[-20020,3424],[-20025,3401]],3.47)
-  boundary([[-19912,3566],[-19935,3486],[-20009,3501],[-20032,3523]],1.087)
-  boundary([[-20031,3528],[-20022,3572],[-19915,3567]],1.28)
-  for(let j=0;j<4;j++)for(let i=0;i<6;i++)gardenTree(s,-20019+i*15+j*4,3511+j*14-i*1.28,6.12)
+  // The pecked path turns through the NW opening and crosses the
+  // southern wall in line with the FB. Allow 2.8 m here, width inferred.
+  boundary(hamOrchard.slice(0,4),1.087)
+  boundary([hamOrchard[6],hamOrchard[5],[-20001.9,3571.06]],1.28)
+  boundary([[-19999.1,3570.93],hamOrchard[4]],1.28)
   for(const [a,b,h] of [[-20044,3462,14.1],[-20040,3475,10.43],[-20055,3422,11.23],
     [-20015,3483,9.12],[-19945,3465,12.981],[-19907,3551,9.92]])broadleaf(s,a,b,h)
-  willow(s,-19918,3571,10.61)
 }

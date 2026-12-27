@@ -1,17 +1,18 @@
 import {material} from '../../architecture/materials.js'
 import {workingTenter,tenterPitch,tenterWalk} from '../../survey/witneyMill.js'
 import {site} from '../../core/site.js'
-import {broadleaf,willow} from '../../landscape/trees.js'
+import {current} from '../../landscape/v2/season.js'
 import {parcel,path,lawn,pasture,clay} from '../../landscape/cover.js'
 import {windrushLevel,windrush,witneyLeat,woodfordReturn} from '../../survey/windrush.js'
 import {sedgeBank} from '../../landscape/sedges.js'
 import {run,face,sides,pitch,shell,opening,door,stack,iron,trim,slate,pi} from '../../architecture/range.js'
-import {hedge} from './duckWest.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {margin} from './crawleyFlora.js'
+import {bathingWalk} from './millBanks.js'
 import {cow} from '../../activity/cattle.js'
 
 const oak='#63503c',weather='#88735c',lime='#b8a885',stone='#a59579'
-const meadow={colour:'#899555',height:.32},hay={colour:'#a69d54',height:.41}
-const wet={colour:'#6b7e42',height:.37}
+const wet={colour:'#6b7e42',height:.37*current.growth}
 
 // OS SP3410 plot 197, bathing place and weir. WODC Windrush in
 // Witney §4.1.9; Worley, The Historical Archaeology of Post-medieval
@@ -71,11 +72,12 @@ function baths(){
 // the lip, not individual fractured courses or waste stone heaps.
 function quarry(){
   const faces=[[-15946,-4089],[-15948,-4106],[-15944,-4116],[-15938,-4117],
-    [-15936,-4105],[-15923,-4098],[-15926,-4085],[-15929,-4074],[-15926,-4057],
+    [-15936,-4105],[-15932.6,-4103.17],[-15926,-4099.62],[-15923,-4098],[-15926,-4085],[-15929,-4074],[-15926,-4057],
     [-15933,-4054],[-15935,-4067],[-15945,-4077],[-15946,-4089]]
   parcel(faces,clay)
   for(let i=1;i<faces.length;i++){
-    if(i===4)continue // quarry entrance from the cart track
+    // The dotted cart track crosses the return as well as the lip.
+    if(i===4||i===6)continue
     const f=run(...faces[i-1],...faces[i])
     const n=Math.ceil(f.w/2.9)
     for(let j=0;j<n;j++){
@@ -204,64 +206,41 @@ function millBanks(){
 }
 
 function riverBanks(g){
-  for(const [x,z,h] of [[-16269,-4234,8],[-16229,-4201,7],[-16185,-4183,9],
-    [-16118,-4200,7],[-16062,-4229,9],[-15976,-4234,6],[-15945,-4211,8],
-    [-15884,-4193,7],[-15858,-4194,7],[-15820,-4160,8],[-15779,-4199,6],
-    [-15758,-4122,9],[-15721,-4092,7],[-15692,-4033,8],[-15640,-4019,6],
-    [-15586,-4036,7],[-15529,-3997,8],[-15555,-3957,8],[-15532,-3945,7],
-    [-15482,-3905,8],[-15443,-3854,9],[-15389,-3839,7],
-    [-15327,-3766,9],[-15293,-3741,7],[-15279,-3715,6]])willow(g,x,z,h)
   const wetland=[[-16286,-4224],[-16237,-4200],[-16177,-4181],[-16141,-4177],
     [-16119,-4183],[-16069,-4210],[-16015,-4218],[-15947,-4199],[-16022,-4192],
     [-16142,-4161],[-16217,-4135],[-16291,-4147]]
   parcel(wetland,wet)
-  parcel([[-15823,-4160],[-15760,-4111],[-15716,-4080],[-15671,-4021],
+  // Cattle on the two wider tongues. Let the hay on the west side
+  // of the quarry come down first. Cutting order inferred.
+  workedField({points:[[-15823,-4160],[-15760,-4111],[-15716,-4080],[-15671,-4021],
     [-15612,-4007],[-15567,-4016],[-15566,-3985],[-15561,-3940],
-    [-15523,-3920],[-15492,-3895],[-15619,-3945],[-15664,-3975],[-15734,-4090]],meadow)
-  parcel([[-15471,-3893],[-15469,-3934],[-15389,-4023],[-15339,-3991],
-    [-15296,-3959],[-15397,-3854]],hay)
-  parcel([[-15388,-3842],[-15292,-3950],[-15258,-3924],[-15342,-3809]],pasture)
-  parcel([[-16293,-4123],[-16127,-4136],[-16121,-3946],[-16288,-3852]],meadow)
-  parcel([[-16118,-4134],[-15957,-4141],[-15966,-3957],[-16110,-3935]],hay)
-  parcel([[-16090,-3916],[-15911,-3944],[-15887,-3811],[-16055,-3822]],pasture)
-  parcel([[-15900,-3945],[-15891,-4108],[-15764,-3960],[-15691,-3867],[-15865,-3799]],hay)
-  // Leave the weir and the bathing steps clear of rushes.
+    [-15523,-3920],[-15492,-3895],[-15619,-3945],[-15664,-3975],[-15734,-4090]],use:'pasture'})
+  workedField({points:[[-15471,-3893],[-15469,-3934],[-15389,-4023],[-15339,-3991],
+    [-15296,-3959],[-15397,-3854]],use:'hay',cutDay:193})
+  workedField({points:[[-15388,-3842],[-15292,-3950],[-15258,-3924],[-15342,-3809]],use:'pasture'})
+  workedField({points:[[-16293,-4123],[-16127,-4136],[-16121,-3946],[-16288,-3852]],use:'pasture'})
+  workedField({points:[[-16118,-4134],[-15957,-4141],[-15966,-3957],[-16110,-3935]],use:'hay',cutDay:175})
+  workedField({points:[[-16090,-3916],[-15911,-3944],[-15887,-3811],[-16055,-3822]],use:'pasture'})
+  workedField({points:[[-15900,-3945],[-15891,-4108],[-15764,-3960],[-15691,-3867],[-15865,-3799]],use:'hay',cutDay:184})
+  // Small fans just above the changing waterline, cupped towards the
+  // next bend. Break off short of the weir, steps and footbridge heads.
   for(let i=1;i<windrush.length;i++){
     const [x,z,w=10]=windrush[i-1],[A,B,W=10]=windrush[i]
     if(A> -15274)break
     const n=Math.hypot(A-x,B-z),u=(A-x)/n,v=(B-z)/n
     if(i%4===0||n<9||A< -15901&&A> -15955)continue
     const k=i%3===0?1:-1
-    for(let j=2;j<n-1;j+=1.2){
-      if(Math.sin(i+j*.52)<-.2)continue
-      const d=k*((w+(W-w)*j/n)/2-.21+.33*Math.sin(j*8))
-      const a=x+u*j-v*d,b=z+v*j+u*d
-      const f=site(0,0,a,b),y=windrushLevel(b)-f.height
-      for(let r=0;r<6;r++){
-        const t=r*2.4+i
-        f.beam(.23*Math.sin(t),y-.19,.22*Math.cos(t),.51*Math.sin(t),y+.49+.34*Math.cos(t*9),.47*Math.cos(t),.042,r%2?'#898537':'#647039')
-      }
+    function bank(t,offset){
+      const d=k*((w+(W-w)*t)/2+offset)
+      return [x+u*n*t-v*d,z+v*n*t+u*d]
     }
+    margin([bank(.17,.58),bank(.42,.87),bank(.84,.52)],true)
   }
-  for(const line of [
-    [[-16294,-4128],[-16234,-4118],[-16151,-4139]],
-    [[-16111,-4128],[-16119,-4078],[-16113,-3972],[-16101,-3916],[-16062,-3824]],
-    [[-16100,-3917],[-16063,-3931],[-15908,-3952],[-15883,-3809]],
-    [[-15906,-3956],[-15911,-4013],[-15904,-4076],[-15886,-4121]],
-    [[-15944,-4162],[-15928,-4151]],[[-15882,-4146],[-15818,-4092],[-15767,-4046]],
-    [[-15746,-4014],[-15708,-3955],[-15660,-3914]],
-    [[-15661,-4170],[-15637,-4118],[-15592,-4110],[-15563,-4119]],
-    [[-15484,-3974],[-15427,-4042],[-15407,-4053]],
-    [[-15387,-4024],[-15350,-4002],[-15307,-3960],[-15395,-3852]],
-    [[-15292,-3941],[-15319,-3909],[-15352,-3862],[-15338,-3818]],
-    [[-15239,-3903],[-15284,-3850],[-15302,-3824],[-15328,-3785]]
-  ])hedge(line,1.14)
-  for(const [x,z,h] of [[-16202,-4131,11],[-16115,-4140,9],[-16082,-4144,8],
-    [-15962,-4147,11],[-15931,-4124,8],[-15946,-4106,9],[-15916,-4096,7],
-    [-15890,-4115,12],[-15845,-4138,7],[-15811,-4099,11],[-15749,-4054,8],
-    [-15731,-3990,12],[-15661,-3906,9],[-15638,-3930,8],[-15517,-3881,7],
-    [-15411,-4053,8],[-15451,-4010,8],[-15398,-3902,11],[-15311,-3833,8],
-    [-15374,-3821,12]])broadleaf(g,x,z,h)
+  margin([[-16165,-4164],[-16159,-4162],[-16156,-4161]],true)
+  margin([[-15908,-4171],[-15904,-4169],[-15897,-4166]],true)
+  margin([[-15855,-4180],[-15851,-4177],[-15846,-4173]],true)
+  margin([[-15943,-4119],[-15939,-4119],[-15936,-4115]],false)
+  bathingWalk(g)
   for(let i=0;i<8;i++)cow(g,-15675+i*11,-4003+17*Math.sin(i*8),i*.71,i+415,.5*i)
   for(let i=0;i<6;i++)cow(g,-15418+i*9,-3952+14*Math.cos(i*4),i*2.3,i+703,1.1*i)
 }

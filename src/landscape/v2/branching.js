@@ -7,14 +7,19 @@ import {skylight,allocate} from './light.js'
 // needs to compete again. The grid indexes the stationary points.
 export function colonise(scaffold,points,rand,spacing=1){
   const nodes=[],bins=new Map(),stride=2.6
+  const reach=stride*stride,consumed=(.39*spacing)**2
   const key=(x,y,z)=>x+64*y+4096*z
   for(const p of points){
-    const bin=key(Math.floor(p.x/stride),Math.floor(p.y/stride),Math.floor(p.z/stride))
-    if(!bins.has(bin))bins.set(bin,[])
-    const target={p,nearest:null,d2:stride*stride}
-    bins.get(bin).push(target)
+    const id=key(Math.floor(p.x/stride),Math.floor(p.y/stride),Math.floor(p.z/stride))
+    let bin=bins.get(id)
+    if(!bin)bins.set(id,bin={lo:p.clone(),hi:p.clone(),limit:reach,active:[]})
+    bin.lo.min(p)
+    bin.hi.max(p)
+    bin.active.push({p,nearest:null,d2:reach})
   }
-  const targets=Array.from(bins.values()).flat()
+  // Keep the original summation order even as the search lists shrink.
+  const targets=[]
+  for(const bin of bins.values())for(const t of bin.active)targets.push(t)
   function grow(p,parent,dir){
     const priority=parent?.dir.dot(dir)>.79?1.09:.94
     const node={p,parent,dir,priority,sky:new Vector3(),sum:new Vector3(),children:[],load:0}
@@ -23,14 +28,35 @@ export function colonise(scaffold,points,rand,spacing=1){
     const id=key(Math.floor(p.x/stride),Math.floor(p.y/stride),Math.floor(p.z/stride))
     for(let z=-1;z<=1;z++)for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
       const bin=bins.get(id+key(x,y,z))
-      if(!bin)continue
-      for(const t of bin){
+      if(!bin||!bin.limit)continue
+      // A point can only get closer to its nearest node. Compare the
+      // distance to the actual target bounds with the largest remaining
+      // search radius. A tie always belongs to the earlier wood.
+      const {lo,hi,active}=bin
+      const dx=Math.max(lo.x-p.x,0,p.x-hi.x)
+      const dy=Math.max(lo.y-p.y,0,p.y-hi.y)
+      const dz=Math.max(lo.z-p.z,0,p.z-hi.z)
+      if(dx*dx+dy*dy+dz*dz>=bin.limit)continue
+      let count=0,limit=0
+      for(let i=0;i<active.length;i++){
+        const t=active[i]
         const d=p.distanceToSquared(t.p)
         if(d<t.d2){
-          t.nearest=d<(.39*spacing)**2?null:node
+          // Once a point has been reached, every closer node would
+          // consume it too. Retire it from all future searches.
+          if(d<consumed){
+            t.nearest=null
+            continue
+          }
+          t.nearest=node
           t.d2=d
         }
+        if(count!==i)active[count]=t
+        count++
+        limit=Math.max(limit,t.d2)
       }
+      if(count!==active.length)active.length=count
+      bin.limit=limit
     }
   }
   for(const path of scaffold){

@@ -33,8 +33,6 @@ export function marketFloor(){
 // Covered Market Heritage Statement (2015), figs 7–9, 12–16, 18, 21–24.
 // Compare the 1898–1900 OS block with Graham's plan before the 1986
 // Golden Cross opening. Stall divisions and stock are interpretive.
-// Fictional private stair between two stalls in the second aisle.
-export {stairDoor} from './marketPlan.js'
 export function hall() {
   marketFloor()
   marketHall()

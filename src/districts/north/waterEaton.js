@@ -1,8 +1,10 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {parcel,path,lawn,gravel,pasture,clay} from '../../landscape/cover.js'
+import {parcel,path,lawn,gravel,clay} from '../../landscape/cover.js'
 import {run,face,pitch,opening,door,arch,trim,oak,iron,pi,sides} from '../../architecture/range.js'
 import {barn,boundary,house,range,rubble,stoneSlate} from './wolvercotHouses.js'
-import {hedge} from './duckWest.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {manorEdges} from '../../survey/eatonCloses.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {timber} from './eatonWoods.js'
 
 // Water Eaton c.1907, following Bodley's restoration. NLS OS 25-inch
 // SP 515 120 (Manor Farm), inset E451500 N212150. Listed grid references help distinguish
@@ -10,12 +12,6 @@ import {hedge} from './duckWest.js'
 // EA 1 m last-return composite minus terrain, E451500 N212150,
 // 160 m square. Surviving main ridges reach 11–12 m, chapel 8–9 m,
 // guest houses 8–10 m. Keep the OS farmyard despite later clearance.
-export const waterEatonViews=[
-  ['Water Eaton Manor',588,-5574,250,9],
-  ['Water Eaton Chapel',576,-5585,329,8],
-  ['Water Eaton Avenue',354,-5491,72,2]
-]
-
 function finial(f,x,y,z){
   f.box(x,y+.12,z,.39,.24,.39,trim)
   f.cyl(x,y+.64,z,.039,.186,.81,trim,4,0,0,pi/4)
@@ -237,13 +233,6 @@ function farm(){
   barn(632,-5432,661,-5436,5.78,3.33,stoneSlate)
   barn(662,-5435,664,-5415,4.55,2.7)
   path([[672,-5437],[663,-5444],[640,-5447],[628,-5446]],2.43)
-  hedge([[623,-5500],[599,-5451],[599,-5436],[607,-5426],[631,-5381]])
-  hedge([[599,-5451],[616,-5442]])
-  hedge([[630,-5456],[656,-5460],[659,-5456],[662,-5448]])
-  hedge([[665,-5415],[667,-5393],[631,-5381],[552,-5362],[551,-5417]])
-  hedge([[550,-5417],[541,-5418],[523,-5463],[567,-5488],[578,-5487]])
-  hedge([[550,-5417],[562,-5447],[567,-5488]])
-  hedge([[552,-5362],[470,-5353],[346,-5337]])
   house(465,-5355,477,-5356,6.17,1,3.97)
   path([[468,-5354],[457,-5327],[430,-5300]],1.17)
 }
@@ -253,26 +242,30 @@ function avenue(s){
   // the drive alone between the two parcels of smaller fruit trees.
   const drive=run(322,-5481,532,-5548)
   path([drive.point(-drive.w/2,0),drive.point(drive.w/2,0)],4.34,gravel)
+  const standards=[]
   for(const k of sides){
     for(let i=0;i<15;i++){
       const u=-drive.w/2+13+i*11.54+.83*Math.cos(i*8+k)
-      broadleaf(s,...drive.point(u,k*(5.62+.47*Math.sin(i))),14.1+2.46*Math.cos(i*4+k),true)
+      standards.push(['lime',...drive.point(u,k*(5.62+.47*Math.sin(i))),14.1+2.46*Math.cos(i*4+k)])
     }
   }
-  hedge([[492,-5540],[487,-5576],[526,-5591],[536,-5577]])
-  hedge([[493,-5529],[506,-5478],[523,-5463]])
-  hedge([[536,-5542],[567,-5488]])
-  parcel([[493,-5529],[533,-5542],[565,-5489],[523,-5464],[506,-5478]],pasture)
+  // A matched lime avenue is conjectural. The OS distinguishes the
+  // two straight lines of standards from the two fruit enclosures.
+  workedField({points:[[492,-5540],[487,-5576],[526,-5591],[536,-5577],[538,-5554]],use:'orchard'})
+  workedField({points:[[493,-5529],[533,-5542],[565,-5489],[523,-5464],[506,-5478]],use:'orchard'})
   for(const [a,b] of [[495,-5569],[511,-5574],[527,-5582],[499,-5555],[514,-5560],
     [528,-5566],[506,-5525],[522,-5530],[536,-5535],[510,-5509],[527,-5515],
     [542,-5520],[516,-5495],[533,-5500],[550,-5506],[522,-5479],[539,-5485],[557,-5492]])
-    broadleaf(s,a,b,5.63+1.06*Math.sin(a+b),true)
-  for(const [a,b,h] of [[495,-5535,11],[542,-5589,9],[579,-5589,8],[634,-5639,13],
-    [560,-5681,16],[610,-5401,12],[344,-5460,14],[529,-5587,7],[680,-5403,9]])
-    broadleaf(s,a,b,h,true)
+    standards.push(['orchard',a,b,5.63+1.06*Math.sin(a+b)])
+  timber(s,[...standards,
+    ['lime',495,-5531.7,11],['maple',542,-5589,9],['maple',579,-5589,8],
+    ['ash',634,-5639,13],['oak',560,-5681,16],['ash',610,-5401,12],
+    ['oak',344,-5460,14],['maple',529,-5587,7],['ash',680,-5403,9]
+  ])
 }
 
 export function waterEaton(s){
+  farmlandV2(s,{boundaries:manorEdges})
   manor()
   chapel()
   court()

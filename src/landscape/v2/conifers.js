@@ -87,7 +87,7 @@ function spray(pine){
 export function conifer(scene,species,seed){
   const pine=species==='pine',rand=random(seed)
   const v=(x,y,z)=>new T.Vector3(x,y,z)
-  const wood=new Batch(),twig=new Batch(),core=pine?null:bole(v(0,0,0),3.25)
+  const wood=new Batch(scene),twig=new Batch(scene),core=pine?null:bole(v(0,0,0),3.25)
   const h=pine?18:10,r=pine?.53:.67,tint=pine?0xc6b8a1:0xd2b28a
   const foliage=pine?0x547546:0x44633a
   const sites=[],targets=[],shoots=[],bearing=rand()*tau
@@ -152,8 +152,9 @@ export function conifer(scene,species,seed){
       lightSites(lateral,angle)
     }
   }
-  if(core)core.finish(scene,bark(pine),'Yew')
-  wood.finish(scene,species+' · boughs',v(0,0,0),h,bark(pine))
+  const map=wood.scaffoldOnly?null:bark(pine)
+  if(core)core.finish(scene,map,'Yew')
+  wood.finish(scene,species+' · boughs',v(0,0,0),h,map)
   const branches=colonise(sites,targets,rand,pine?1.02:.72)
   const budget=pine?6100:7200
   for(const {path,radii,tip} of branches){

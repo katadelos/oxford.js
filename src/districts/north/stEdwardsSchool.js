@@ -1,3 +1,4 @@
+import {schoolPoint as point,schoolTurn as turn} from '../../survey/summertown.js'
 import {site} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
 import {lawn,parcel,bed,path,gravel} from '../../landscape/cover.js'
@@ -13,22 +14,12 @@ import {ash,trim,cream,iron,oak,slate,sides,pi,face,shell,pitch,stack,opening,ar
 // Building of St Edward's, A Chronology (1870–2020), pp.14,17,97.
 // TSH, Gatehouse and Quad Side Entrance DAS (June 2024), pp.5,8:
 // red brick, stone dressings, clay roofs and the 1882 New Buildings.
-const turn=-.464,c=Math.cos(turn),s=Math.sin(turn)
-const point=([x,z])=>[-447+c*x-s*z,-2434+s*x+c*z]
 const red='#994e3e',tile='#7e4b3d',buff='#c7baa2',band='#73392d'
 function range(x,z,w,yaw=0){
   const f=site(0,0,...point([x,z]),turn-yaw)
   f.w=w
   return f
 }
-export const schoolWalks=[
-  [[[-59,0],[-32,0],[-10,0],[0,0],[10,0],[39,0]],4.1],
-  [[[-32,0],[-32,-32],[31,-32],[31,30],[-32,30],[-32,0]],3.8],
-  [[[-32,30],[-32,52],[-31,73],[1,73],[1,30]],2.7],
-  [[[0,-32],[0,0],[0,30],[-12,30],[-12,41]],3.5],
-  [[[-32,-32],[-42,-52],[-42,-76],[-33,-80],[-20,-80],[-20,-92]],2.6],
-  [Array.from({length:17},(_,i)=>[8*Math.cos(pi*i/8),8*Math.sin(pi*i/8)]),2.6]
-].map(([line,w])=>[line.map(point),w,false])
 
 function dormer(f,x,h,w,span,r){
   const g=face(f,x,.32,pi/2)

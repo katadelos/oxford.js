@@ -9,7 +9,7 @@ import {revolve} from '../architecture/geometry/surfaces.js'
 import {roofPlanes} from '../architecture/roofs/roofPlanes.js'
 import {dormer,roofStack} from '../architecture/roofs/assembly.js'
 import {ironwork} from '../architecture/railings.js'
-import {at} from './mansfieldSite.js'
+import {mansfieldAt as at} from '../survey/centralStreetSurvey.js'
 
 const ash=material('ashlar','#c9b792'),dress=material('ashlar','#e2d1af')
 const glass=material('glass','#354044'),tile='#785b49',stone=new Color(ash.tint)

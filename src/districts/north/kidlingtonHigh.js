@@ -1,5 +1,6 @@
+import {fruitTrees} from './kidlingtonMargins.js'
 import {site} from '../../core/site.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree} from '../../landscape/trees.js'
 import {parcel,path,oval,gravel,clay,lawn} from '../../landscape/cover.js'
 import {run,face,shell,pitch,opening,sash,door,stack,arch,pediment,wall,pi,sides,trim,slate,oak,brick} from '../../architecture/range.js'
 
@@ -571,48 +572,50 @@ function ponds(){
 
 // The OS orchard symbols show the direction of the rows, rather
 // than the count or variety. Allow gaps and vary the smaller crowns.
-function orchard(g,a,b,bearing,columns,rows,spacing=10.8){
+function orchard(fruit,a,b,bearing,columns,rows,spacing=10.8){
   const c=Math.cos(bearing),s=Math.sin(bearing)
   for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
     const k=Math.abs(a+13*i+47*j)
     if(k%13===0)continue
     const x=a+(i*c-j*s)*spacing+.41*(k%5-2)
     const z=b+(i*s+j*c)*spacing+.38*(k%7-3)
-    broadleaf(g,x,z,5.35+.44*(k%8),true)
+    fruit.push([x,z,5.35+.44*(k%8)])
   }
 }
 
 function gardens(g){
+  const fruit=[]
   // Orchard closes behind High Street. The path across plots
   // 156–157 stays between the two runs of fruit trees.
-  orchard(g,-2009,-7693,-.49,5,6)
-  orchard(g,-1982,-7640,-.49,4,3)
-  orchard(g,-1945,-7678,-.39,2,6)
-  orchard(g,-1929,-7720,-.39,3,4)
-  orchard(g,-1941,-7632,-.34,2,2)
-  orchard(g,-1813,-7763,-.41,5,4,10.36)
-  orchard(g,-1771,-7750,.69,4,3)
-  orchard(g,-1712,-7812,.62,6,3)
-  orchard(g,-1689,-7838,.54,6,3)
-  orchard(g,-1665,-7890,.53,6,2)
-  orchard(g,-1642,-7914,.59,5,3)
-  orchard(g,-1608,-7883,.55,2,1)
+  orchard(fruit,-2009,-7693,-.49,5,6)
+  orchard(fruit,-1982,-7640,-.49,4,3)
+  orchard(fruit,-1945,-7678,-.39,2,6)
+  orchard(fruit,-1929,-7720,-.39,3,4)
+  orchard(fruit,-1941,-7632,-.34,2,2)
+  orchard(fruit,-1813,-7763,-.41,5,4,10.36)
+  orchard(fruit,-1771,-7750,.69,4,3)
+  orchard(fruit,-1712,-7812,.62,6,3)
+  orchard(fruit,-1689,-7838,.54,6,3)
+  orchard(fruit,-1665,-7890,.53,6,2)
+  orchard(fruit,-1642,-7914,.59,5,3)
+  orchard(fruit,-1608,-7883,.55,2,1)
   // The Moors and the paddocks between Rectory Farm and the Vicarage.
-  orchard(g,-1565,-8052,.23,4,3)
-  orchard(g,-1591,-8043,.3,2,2)
-  orchard(g,-1370,-7967,.64,5,6,12.1)
-  orchard(g,-1384,-7900,.69,6,4)
-  orchard(g,-1399,-7874,.76,4,4)
-  orchard(g,-1353,-7828,-.7,3,3)
-  orchard(g,-1310,-7872,-.69,6,3)
-  orchard(g,-1287,-7852,-.71,5,3)
-  orchard(g,-1250,-7832,-.69,3,3)
+  orchard(fruit,-1565,-8052,.23,4,3)
+  orchard(fruit,-1591,-8043,.3,2,2)
+  orchard(fruit,-1370,-7967,.64,5,6,12.1)
+  orchard(fruit,-1384,-7900,.69,6,4)
+  orchard(fruit,-1399,-7874,.76,4,4)
+  orchard(fruit,-1353,-7828,-.7,3,3)
+  orchard(fruit,-1310,-7872,-.69,6,3)
+  orchard(fruit,-1287,-7852,-.71,5,3)
+  orchard(fruit,-1250,-7832,-.69,3,3)
   // The northward continuation of 196 is in the Church Street survey.
-  orchard(g,-1130,-7684,.49,7,4)
-  orchard(g,-1072,-7651,.48,3,4)
-  orchard(g,-1199,-7693,.52,2,2)
-  orchard(g,-1289,-7639,-.24,3,4)
-  orchard(g,-935,-7685,.31,4,3)
+  orchard(fruit,-1130,-7684,.49,7,4)
+  orchard(fruit,-1072,-7651,.48,3,4)
+  orchard(fruit,-1199,-7693,.52,2,2)
+  orchard(fruit,-1289,-7639,-.24,3,4)
+  orchard(fruit,-935,-7685,.31,4,3)
+  fruitTrees(g,fruit)
   for(const [a,b,h] of [
     [-1974,-7594,11],[-1950,-7607,8.3],[-1918,-7670,14],[-1885,-7706,9],
     [-1854,-7680,12],[-1840,-7691,9.4],[-1797,-7728,8.6],[-1766,-7703,12],

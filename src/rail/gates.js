@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {heightAt,terrainRevision} from '../landscape/terrain.js'
 import {part} from './engine.js'
-import {crossingLocal,nearCrossing} from './crossings.js'
 
 const sides=[-1,1],pi=Math.PI
 const white='#ebe4ce',iron='#353436',steel='#686362',red='#ad3229'
@@ -163,16 +162,4 @@ export function gates(scene,crossings,dusk){
     lens.fabric.color.lerpColors(unlit,lit,dusk.value)
     for(const draw of roads)draw(camera,visible)
   }
-}
-
-export function crossingHeight(x,z){
-  const p=nearCrossing(x,z)
-  if(!p||p.foot)return null
-  const [u,v]=crossingLocal(p,x,z)
-  if(Math.abs(v)>p.width/2||Math.abs(u)>p.deck+2)return null
-  const y=p.head-.04
-  if(Math.abs(u)<=p.deck)return y
-  const end=Math.sign(u)*(p.deck+2)
-  const h=heightAt(p.x+p.c*end-p.s*v,p.z+p.s*end+p.c*v)+.012
-  return y+(h-y)*T.MathUtils.smoothstep(Math.abs(u)-p.deck,0,2)
 }

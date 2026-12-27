@@ -1,7 +1,7 @@
 // Loopback only. The editor can fetch model inputs, never archive files,
 // checkout metadata, command execution or the CLI's control socket.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
-const trace=require('./oxtrace.cjs'),cost=require('./oxcosttrace.cjs')
+const trace=require('./oxtrace.cjs')
 const underlays=new Set(),surveys=new Set()
 const watched=new Map(),parents=new Map(),versions={},pages=new Map()
 let serial=0,restart=0,server,origin
@@ -38,52 +38,25 @@ function changes(){
   return {versions,restart,invalidated:[...pending]}
 }
 function instrument(file,source){
-  // A painter can change every book spine without moving one vertex.
-  // Give its lazy recipe a stable identity before any canvas is drawn.
-  if(!file.startsWith('src/core/')&&source.includes('lazyTexture('))
-    source=source.replace(/lazyTexture\((['"])([\w-]+)\1/g,(_,q,name)=>'lazyTexture('+q+name+'@'+stamp(file)+q)
-  if(file==='src/core/site.js'||file==='src/core/scene.js')source=trace(file,source,true)
-  if(/^src\/(districts|colleges|university)\//.test(file)){
-    const registered=trace.declarations(file,source)
-    if(registered!==source)source="import * as oxTrace from '/tools/oxowners.js';"+registered
-  }
+  if(file==='src/core/inspection.js')return [
+    "export * as recorder from '/tools/oxowners.js'",
+    "export * as costs from '/tools/oxbuildingcost.js'",
+    "export * as profiles from '/tools/oxprofiles.js'",
+    "export const queries=null,preview=true"
+  ].join('\n')
   // A source workshop never restores a compiled district. Importing that
   // decoder via map.js loads every builder into the shared lighting graph,
   // forcing a page restart even for a change to a single ornament.
   if(file==='src/core/cityArchive.js')return "export function cityArchive(){throw Error('No district archives in the workshop')}"
   if(file==='src/core/device.js')return "export const mobile=new URLSearchParams(location.search).has('touch')"
-  // Separate the individually editable shops from the adjoining college.
-  function patch(needle,replacement){
-    if(!source.includes(needle))throw Error('Workshop hook missing in '+file+': '+needle)
-    source=source.replace(needle,replacement)
-  }
-  if(file==='src/districts/central/highSouth.js')patch('  rhodes()','')
-  if(file==='src/districts/west/ebbes.js')patch('  holyTrinity(s)','')
-  if(file==='src/colleges/radcliffeColleges.js')patch('  highBrasenose()','')
-  // These are the actual enclosing walls, hand-laid paving and court
-  // returns. Run them independently of the already selected ranges.
-  if(file==='src/districts/radcliffe/radcliffe.js')source+='\nexport {enclosure,schoolsCourt,walks}\n'
-  // Freeze rain and snow particles across both device pages.
-  if(file==='src/lighting/environment.js'||file==='src/lighting/snow.js')
-    source='let particle=1729;const drop=()=>((particle=Math.imul(particle,1664525)+1013904223>>>0)/4294967296);'+
-      source.replaceAll('Math.random()','drop()')
-  if(file==='src/survey/plotscape.js'){
-    patch('if(!localWindrush)index.cells=yield* centralPlots(s)','')
-    patch('const [a,b]=line[i-1],[A,B]=line[i]',m=>m+';if(!scene.userData.near(a,b,A,B))continue')
-  }
-  // The cropped ground is a regular, full XYZ mesh on both device profiles.
-  if(file==='src/lighting/daylight.js')patch('else if(mobile)shader.vertexShader=', 'else if(false)shader.vertexShader=')
-  if(file==='src/landscape/ground.js')patch('function boundsFor(regional){',
-    'function boundsFor(regional){return new T.Vector4(-1100,-1000,2350,1700);')
-  source=cost(file,source)
-  return source.replace(/(\b(?:from|import)\s*['"])(\.\.?\/[^'"]+\.js)(['"])/g,(_,pre,spec,post)=>{
-    const dep=path.join(path.dirname(file),spec)
+  return trace.workshop(file,source,dep=>{
     if(!parents.has(dep))parents.set(dep,new Set())
     parents.get(dep).add(file)
-    return pre+spec+(versions[dep]?'?v='+versions[dep]:'')+post
-  })
+    return versions[dep]&&'?v='+versions[dep]
+  },stamp)
 }
-const types={'.json':'application/json','.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'}
+exports.instrument=instrument
+const types={'.json':'application/json','.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.bin':'application/octet-stream'}
 function serve(req,res){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
@@ -116,7 +89,7 @@ function serve(req,res){
     return res.end(JSON.stringify(url.pathname==='/cached'?hits[0]:hits))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
-  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
+  if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/landscape\/oak\.jpg|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)
   try{
     if(fs.realpathSync(file)!==path.resolve(file))return fail(403)
     res.setHeader('Content-Type',types[path.extname(file)])

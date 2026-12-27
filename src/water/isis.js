@@ -1,25 +1,9 @@
-import {millWalk} from '../survey/canalSurvey.js'
-import {canalLevel} from '../survey/lockSites.js'
+import {spans} from './canalLevels.js'
 import {run,sides} from '../architecture/range.js'
 import {works} from '../districts/west/thomasFabric.js'
 import {broadleaf,tree} from '../landscape/trees.js'
 import {parcel,clay} from '../landscape/cover.js'
 
-// OS 25-inch SP5006, F.B. beside BM 189.8. The crossing doglegs
-// along the shoulder of the upper pound. Timber trestles, plank pitch
-// and interpolated rise above Castle Mill Stream are reconstructions.
-const levels=[canalLevel+.48,-5.89,-5.87,-6.59]
-const spans=millWalk.slice(1).map(([A,B],i)=>{
-  const [a,b]=millWalk[i],w=Math.hypot(A-a,B-b)
-  return {a,b,A,B,w,c:(A-a)/w,s:(B-b)/w,y:levels[i],rise:levels[i+1]-levels[i]}
-})
-export function millWalkDeck(a,b){
-  for(const p of spans){
-    const x=(a-p.a)*p.c+(b-p.b)*p.s,z=(b-p.b)*p.c-(a-p.a)*p.s
-    if(x>=-.24&&x<=p.w+.24&&Math.abs(z)<.89)return p.y+p.rise*x/p.w
-  }
-  return null
-}
 export function isisApproach(g){
   const oak='#70523c',iron='#413c35'
   for(const {a,b,A,B,w,y,rise} of spans){

@@ -1,24 +1,8 @@
-import {broadleaf} from '../../landscape/trees.js'
+import {timber} from './eatonWoods.js'
 import {parcel,lawn,gravel,path} from '../../landscape/cover.js'
 import {run,slate,oak} from '../../architecture/range.js'
 import {barn,house,boundary,brick,stoneSlate,tile} from './wolvercotHouses.js'
-import {hedge} from './summertownGardens.js'
-
-// NLS 25-inch Oxfordshire, Kidlington insets SP 499 129 to SP 504 132.
-// Plot 18 reads Gosfordhill Farm. Double dotted track from Banbury
-// Road forks west of the well. The eastern arm passes the End mark
-// and turns beside the little yard into Water Eaton Lane.
-export const gosfordLaneRoads=[
-  [[[-1306,-6397],[-1255,-6412],[-1184,-6436],[-1131,-6453],[-1116,-6472],
-    [-1113,-6486],[-1099,-6489]],3.15,false],
-  [[[-1052,-6491],[-1033,-6494],[-1012,-6489],[-922,-6509],[-796,-6529],
-    [-695,-6542],[-653,-6547],[-627,-6548],[-630,-6577],[-627,-6585],[-611,-6590]],2.57,false]
-]
-export const gosfordLaneViews=[
-  ['Gosfordhill Farm',-1116,-6490,91,4],
-  ['Water Eaton Lane',-598,-6494,240,5],
-  ['Gosford Kennels',-674,-6797,268,3]
-]
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
 
 // NLS 18/130141–2/86810. Detached shed, bent north range,
 // south yard with central division and well. Uses, elevations,
@@ -40,9 +24,11 @@ function farm(s){
   well.cyl(0,.3,0,.82,.85,1.1,'#b4a48b',14)
   well.cyl(0,.869,0,.61,.61,.04,'#393b32',14)
   well.obstacle(0,0,1.57,1.57)
-  for(const t of [[-1107,-6447,8],[-1081,-6441,6],[-1076,-6425,7.6],
-    [-1067,-6406,6.4],[-1061,-6391,8.1],[-1052,-6375,7.8],[-1114,-6519,8.3]])
-    broadleaf(s,...t,true)
+  timber(s,[
+    ['ash',-1107,-6447,8],['maple',-1081,-6441,6],['maple',-1076,-6425,7.6],
+    ['maple',-1067,-6406,6.4],['ash',-1061,-6391,8.1],['ash',-1052,-6375,7.8],
+    ['ash',-1114,-6519,8.3]
+  ])
 }
 
 // OS plot 15a, Kennels. Four narrow subdivisions west of the roof,
@@ -59,9 +45,11 @@ function kennels(s){
   boundary([[-701,-6793],[-708,-6792],[-711,-6809],[-703,-6811]])
   boundary([[-700,-6787],[-692,-6788.3]],.74)
   path([[-678,-6805],[-687,-6803],[-694,-6799]],2.19)
-  hedge(s,-710,-6809,-777,-6795,0,1.09)
-  hedge(s,-777,-6795,-767,-6753,0,1.24)
-  for(const t of [[-713,-6803,7.9],[-739,-6798,8.6],[-766,-6757,9.2]])broadleaf(s,...t)
+  fieldHedges(s,[{points:[[-710,-6809],[-777,-6795],[-767,-6753]],
+    management:'laid',height:1.19,width:.85}])
+  timber(s,[
+    ['maple',-713,-6803,7.9],['ash',-739,-6798,8.6],['ash',-766,-6757,9.2]
+  ])
 }
 
 // Water Eaton Lane, 25-inch plot 21 and opposite parcel 120.
@@ -76,15 +64,18 @@ export function gosfordLane(s){
   barn(-619,-6571,-620,-6576,3.27,2.38)
   house(-622.5,-6530,-625,-6543,4.69,2,4.49,brick,slate)
   barn(-628,-6539,-627.4,-6534,2.85,2.29)
+  const gardens=[]
   for(const [a,b,x,z] of [[-610,-6487,-600,-6487],[-612,-6433,-600,-6433],[-612,-6381,-599,-6381]]){
     parcel([[a-9,b-19],[x-5,b-19],[x-5,b+20],[a-9,b+20]],lawn)
     house(a,b+5.9,a,b-5.9,5.1,2,4.7,brick,slate)
     barn(a-5.2,b-2.4,a-5.2,b+2.2,2.37,2.21)
     path([[x,z],[a+2,b],[a,b-1.58]],1.24)
     path([[a+2,b],[a,b+1.58]],1.24)
-    hedge(s,a-8,b-19,x-6,b-19,0,1.04)
-    broadleaf(s,a-5,b+13,4.6+Math.sin(b),true)
+    fieldHedges(s,[{points:[[a-8,b-19],[x-6,b-19]],management:'trimmed',height:1.04,width:.72}])
+    gardens.push(['orchard',a-5,b+13,4.6+Math.sin(b)])
   }
-  for(const t of [[-643,-6606,7.2],[-636,-6570,7.9],[-637,-6522,8.2],[-617,-6462,5.6],[-617,-6350,7.7]])
-    broadleaf(s,...t)
+  timber(s,[...gardens,
+    ['ash',-643,-6606,7.2],['ash',-636,-6570,7.9],['maple',-637,-6522,8.2],
+    ['orchard',-617,-6462,5.6],['maple',-617,-6350,7.7]
+  ])
 }

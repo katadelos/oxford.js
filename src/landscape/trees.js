@@ -466,7 +466,7 @@ export function visiblePlants(scene){
   function register(source){
     if(!source.userData.plant&&!source.userData.field)return
     if(source.userData.collection)dressCollection(source,current)
-    else dressCanopy(source)
+    else dressCanopy(source,source.userData.species)
     // The tree builder reserves 16 or 64 slots per species in a stand.
     // Trim unused space before either the shadow or colour pass uploads it.
     if(source.userData.plant&&source.count<source.instanceMatrix.count){
@@ -477,15 +477,17 @@ export function visiblePlants(scene){
     }
     // Keep a separate destination per shape. Neighbouring patches often
     // straddle the silhouette threshold even with a stationary camera.
-    const near=destination(source,source.geometry)
-    const far=source.userData.horizonShape&&destination(source,source.userData.horizonShape)
-    sources.set(source,{near,far,shape:source.geometry})
+    const {nearShape,horizonShape}=source.userData
+    const middle=destination(source,source.geometry)
+    const near=nearShape&&destination(source,nearShape)
+    const far=horizonShape&&destination(source,horizonShape)
+    sources.set(source,{near,middle,far,shape:source.geometry})
   }
   function destination(source,geometry){
     const key=geometry.id+':'+source.material.id+':'+source.matrixWorld.elements.join(',')
     let stream=streams.get(key)
     if(!stream){
-      stream={key,members:0,capacity:0,order:[],first:Infinity,end:0}
+      stream={key,geometry,members:0,capacity:0,order:[],first:Infinity,end:0}
       streams.set(key,stream)
     }
     // A field shape can occur more than 100,000 times across the valley.
@@ -499,7 +501,7 @@ export function visiblePlants(scene){
     if(!pair)return
     if(pair.start!==undefined)records.release(source,pair.start)
     sources.delete(source)
-    for(const stream of [pair.near,pair.far]){
+    for(const stream of [pair.near,pair.middle,pair.far]){
       if(!stream||--stream.members)continue
       streams.delete(stream.key)
       stream.mesh?.removeFromParent()
@@ -507,13 +509,14 @@ export function visiblePlants(scene){
     }
   }
   scene.traverse(register)
-  function allocate(source,capacity){
-    const mesh=new THREE.InstancedMesh(source.geometry,source.material,records?0:capacity)
+  function allocate(source,{geometry,capacity}){
+    const mesh=new THREE.InstancedMesh(geometry,source.material,records?0:capacity)
     if(records){
       mesh.stands=records.pool
       mesh.slots=new Uint32Array(8192)
     }
     mesh.name=source.name
+    mesh.userData.level=source.userData.level
     mesh.visible=false
     mesh.count=0
     mesh.matrixAutoUpdate=false
@@ -543,8 +546,9 @@ export function visiblePlants(scene){
     const {geometry}=source
     if(!geometry.boundingBox)geometry.computeBoundingBox()
     const shape=geometry.boundingBox.clone()
-    // Cached instance bounds must cover both versions after a flight.
-    for(const alternate of [source.userData.horizonShape,sources.get(source).shape]){
+    // One set of per-instance clip tests survives a descent from the
+    // skyline to the outermost twig and back, in either shadow or colour.
+    for(const alternate of [source.userData.nearShape,source.userData.horizonShape,sources.get(source).shape]){
       if(!alternate||alternate===geometry)continue
       if(!alternate.boundingBox)alternate.computeBoundingBox()
       shape.union(alternate.boundingBox)
@@ -590,11 +594,64 @@ export function visiblePlants(scene){
     }
     return true
   }
-  function add(item,camera,view,walls,radius,eye){
-    const source=item.mesh
-    const pair=sources.get(source)
-    const stream=source.geometry===source.userData.horizonShape?pair.far:pair.near
-    if(stream.capacity===1||source.count+(stream.mesh?.count??0)>stream.capacity)return
+  function prepare(stream,source,pair){
+    // Later districts can extend a stand already on screen. Keep one
+    // draw per survey frame, growing only when the visible trees need it.
+    const mesh=stream.mesh??=allocate(source,stream)
+    if(records)pair.start??=records.reserve(source)
+    else if(mesh.count+source.count>mesh.instanceMatrix.count){
+      const capacity=Math.min(stream.capacity,Math.max(mesh.count+source.count,mesh.instanceMatrix.count*2))
+      mesh.dispose()
+      for(const key of ['instanceMatrix','instanceColor']){
+        const {array,itemSize}=mesh[key]
+        const data=new Float32Array(capacity*itemSize)
+        data.set(array)
+        mesh[key]=new THREE.InstancedBufferAttribute(data,itemSize).setUsage(THREE.DynamicDrawUsage)
+      }
+    }
+    return mesh
+  }
+  function room(stream,count){
+    return count+(stream.mesh?.count??0)<=stream.capacity
+  }
+  function add(item,camera,view,walls,radius,eye,landScale){
+    const source=item.mesh,pair=sources.get(source)
+    // A bare tree needs only its wood. Avoid reserving native slots or
+    // streaming a whole winter crown just to reject every fragment.
+    if(source.userData.field&&(!source.material.visible||source.material.alphaTest>1)){
+      source.visible=false
+      return
+    }
+    const {near,middle,far}=pair
+    const primary=source.geometry===source.userData.horizonShape?far:
+      source.geometry===source.userData.nearShape?near:middle
+    if(primary.capacity===1)return
+    if(!room(primary,source.count)){
+      // An overflowing draw stays on its source mesh. Never send every
+      // section of a wide field cell through the close profile at once.
+      if(primary===near)source.geometry=pair.shape
+      return
+    }
+    // A long hedgerow can cross both boundaries in the same draw. Cull
+    // on the union of all shapes, then use the planted origin shared by
+    // timber and leaf meshes to select each pair's resolution together.
+    let split=false,close2=0,distant2=Infinity
+    if(near&&primary!==far&&source.count>1){
+      const limit=eye.distanceTo(item.sphere.center)+item.sphere.radius
+      const close=(source.userData.nearRange??110)/landScale,distant=750/landScale
+      if(primary===near&&limit>=close){
+        if(!room(middle,source.count)){
+          source.geometry=pair.shape
+          return
+        }
+        close2=close*close
+        split=true
+      }
+      if(far&&limit>=distant&&room(far,source.count)){
+        distant2=distant*distant
+        split=true
+      }
+    }
     source.visible=false
     if(source.userData.plant){
       const group=source.parent,lod=group.parent
@@ -609,21 +666,8 @@ export function visiblePlants(scene){
       }
       if(!group.visible)return
     }
-    // Later districts can extend a stand already on screen. Keep one
-    // draw per survey frame, growing only when the visible trees need it.
-    const mesh=stream.mesh??=allocate(source,stream.capacity)
-    if(records)pair.start??=records.reserve(source)
-    else if(mesh.count+source.count>mesh.instanceMatrix.count){
-      const capacity=Math.min(stream.capacity,Math.max(mesh.count+source.count,mesh.instanceMatrix.count*2))
-      mesh.dispose()
-      for(const key of ['instanceMatrix','instanceColor']){
-        const {array,itemSize}=mesh[key]
-        const data=new Float32Array(capacity*itemSize)
-        data.set(array)
-        mesh[key]=new THREE.InstancedBufferAttribute(data,itemSize).setUsage(THREE.DynamicDrawUsage)
-      }
-    }
-    if(!item.edges&&!walls){
+    if(!split&&!item.edges&&!walls){
+      const stream=primary,mesh=prepare(stream,source,pair)
       const j=mesh.count
       if(!j)active.push(stream)
       mesh.count+=source.count
@@ -642,6 +686,13 @@ export function visiblePlants(scene){
       mesh.instanceColor.array.set(source.instanceColor.array.subarray(0,source.count*3),j*3)
       return
     }
+    // Reserve one set of native slots regardless of how the patch is
+    // divided. The WebGL streams grow independently as tiles arrive.
+    prepare(primary,source,pair)
+    if(split){
+      if(primary!==middle)prepare(middle,source,pair)
+      if(distant2<Infinity)prepare(far,source,pair)
+    }
     const {base,data}=item.plants??=bounds(source)
     for(let first=0,k=0;first<source.count;first+=groupSize,k+=groupStride){
       const edges=clip(data,k,view,item.edges,walls,eye)
@@ -649,6 +700,13 @@ export function visiblePlants(scene){
       const end=Math.min(first+groupSize,source.count)
       for(let i=first;i<end;i++){
         if((edges||walls)&&clip(data,k+(i-first+1)*stride,view,edges,walls,eye)<0)continue
+        let stream=primary
+        if(split){
+          centre.fromArray(source.instanceMatrix.array,16*i+12).applyMatrix4(source.matrixWorld)
+          const d=centre.distanceToSquared(eye)
+          stream=d>=distant2?far:d<close2?near:middle
+        }
+        const mesh=stream.mesh
         const plant=base+i
         const j=mesh.count++
         if(!j)active.push(stream)

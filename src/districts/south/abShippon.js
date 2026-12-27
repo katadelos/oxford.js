@@ -8,12 +8,6 @@ import {hedge} from '../north/duckWest.js'
 // church and Old Manor further down Barrow Road lie off this sheet.
 // Ridges checked against EA 1 m DSM less DTM. Service ranges, smithy
 // fittings, lost cottages and gates inferred from the plots.
-export const abShipponViews=[
-  ['Shippon',-2610,8521,335,4,1.65],
-  ['Shippon Manor House',-2598,8477,69,6,1.65],
-  ['Shippon smithy',-2658,8543,262,6,1.65],
-  ['Shippon Church Farm',-2716,8419,306,6,1.65]
-]
 const tile='#885847',cream='#e1d5bc'
 
 // Calcott's Place, now the Manor Preparatory School. NHLE 1182684.

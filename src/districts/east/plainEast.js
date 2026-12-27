@@ -10,14 +10,6 @@ import {run,face,pitch,shell,stack,sash,door,opening,wall,arch,pediment,ash,ston
 // Yard before the 1901 widening. Shop uses follow Kelly’s 1895, pp.208
 // and 223, with the 1891/93 concordance for Cowley Road in Oxford History.
 // Lost fronts, paint, lettering, displays and rear wings are interpretive.
-export const plainEastViews=[
-  ['Black Horse Inn',1368.1,510.47,185,1.66,8],
-  ['St Clement’s shops',1419.15,506.9,115,1.69,7],
-  ['Stone’s Almshouses',1496.9,484.9,167,1.69,7],
-  ['Cowley Road',1316.92,565.62,104,1.71,6],
-  ['Black Horse Yard',1375.22,553.1,18,1.68,6],
-  ['William Street',1459.06,593.08,351,1.7,7]
-]
 const rubble='#b19e81'
 const red='#9a523d',dusk='#725245',buff='#b39670',render='#d6ceb9',chalk='#e7e0cf'
 const grey='#a9ad9f',tile='#86513e',wine='#5b2825',blue='#21374b',pine='#203b32'

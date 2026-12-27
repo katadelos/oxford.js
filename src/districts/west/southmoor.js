@@ -1,9 +1,11 @@
 import {run,face,opening,door,arch,pitch,stack,sides,pi,slate,iron,oak,pane,trim} from '../../architecture/range.js'
-import {sash,house,sign,hip,shell,outbuilding,belt,boundary,red,brick,stone,buff,lime,green,tile} from '../east/oldHeadingtonFabric.js'
+import {sash,house,sign,hip,shell,outbuilding,boundary,red,brick,stone,buff,lime,green,tile} from '../east/oldHeadingtonFabric.js'
 import {parcel,path,lawn,gravel,pasture,clay} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {tree} from '../../landscape/trees.js'
-import {hedge} from '../north/duckWest.js'
+import {estatePlanting} from '../north/blenheimWoods.js'
+import {southmoorRoads} from '../../survey/southmoor.js'
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
+import {springHillFields} from '../south/ockLandscape.js'
 import {southmoorPark} from './southmoorPark.js'
 import {southmoorKingston} from './southmoorKingston.js'
 
@@ -13,7 +15,7 @@ import {southmoorKingston} from './southmoorKingston.js'
 // use surviving elevations. Other cottage bays and yard roofs inferred.
 const pantile='#914e38',chalk='#ebe2cd'
 
-function waggon(s){
+function waggon(s,plant){
   // NHLE 1182486, Waggon and Horses. Geograph 2971063 (2012, from
   // the south-east) for the black glazing bars, paired bays, asymmetry
   // of the three upstairs sashes and hood. EA 1 m DSM–DTM, SU396980,
@@ -69,7 +71,7 @@ function waggon(s){
   outbuilding(-11374,8404,-11368,8402.6,3,2.41)
   parcel([[-11395,8431],[-11361,8422],[-11357,8436],[-11393,8445]],gravel)
   boundary([[-11364,8421],[-11383,8400],[-11413,8406],[-11411,8445]],1.21)
-  tree(s,-11405,8428,9.6)
+  plant.stand(-11405,8428,9.6)
 }
 
 // Wesleyan chapel (1841, Historic England Research Records 1484018).
@@ -116,8 +118,20 @@ function chapel(){
   parcel([[-11102,8404],[-11089,8402],[-11081,8422],[-11103,8423]],lawn)
 }
 
-function village(s){
-  waggon(s)
+// SU3898–3998. The short garden returns are closer cut than the
+// thorn on the open side of Stonehill Lane. Retain their exact stops.
+function hedge(s,points,management='trimmed'){
+  fieldHedges(s,[{points,management,height:1.22,width:.84}])
+}
+
+// Shorter symbols on the cultivated closes are fruit. In the higher
+// belts retain the changes of direction and height of the old traces.
+function belt(plant,points,h,gap){
+  plant.line(points,gap,h*.8,h*1.17,0,h<7?'orchard':'wood')
+}
+
+function village(s,plant){
+  waggon(s,plant)
   chapel()
   // U court and timber yard, immediately across the highway.
   house(-11446,8449.3,-11449.1,8422.2,5.22,4.63,2.29,stone,4)
@@ -152,10 +166,10 @@ function village(s){
   house(-10929,8392,-10938,8394,7.71,5.23,2.04,brick)
   boundary([[-11102,8423.2],[-11062,8418.4]],1.17)
   boundary([[-11110.4,8439],[-11147,8442]],1.25)
-  hedge([[-11297,8436],[-11280,8433],[-11264,8431],[-11261,8467]])
-  hedge([[-11303,8418],[-11186,8403],[-11177,8400]])
-  hedge([[-11170,8400],[-11127,8390],[-11118,8347]])
-  hedge([[-11093,8386],[-11013,8374],[-11013,8358]])
+  hedge(s,[[-11297,8436],[-11280,8433],[-11264,8431],[-11261,8467]])
+  hedge(s,[[-11303,8418],[-11186,8403],[-11177,8400]])
+  hedge(s,[[-11170,8400],[-11127,8390],[-11118,8347]])
+  hedge(s,[[-11093,8386],[-11013,8374],[-11013,8358]])
   // Heath House, Southmoor House and orchards. The map distinguishes
   // the latter from the farm complex south of Stonehill Lane.
   house(-11179,8291,-11181.8,8271,8.19,5.97,2.89,buff,1,'villa')
@@ -168,19 +182,19 @@ function village(s){
   path([[-10793,8401],[-10779,8428],[-10752,8426],[-10731,8421]],2.96)
   path([[-10779,8428],[-10779,8451],[-10725,8438]],2)
   parcel([[-10800,8368],[-10725,8354],[-10716,8441],[-10774,8455]],lawn)
-  belt(s,[[-11302,8412],[-11277,8408],[-11283,8311]],9.8,12.6)
-  belt(s,[[-11272,8313],[-11199,8309],[-11196,8353]],6.2,9)
-  belt(s,[[-11161,8273],[-11109,8276],[-11116,8350]],6,10)
-  belt(s,[[-11100,8264],[-11114,8370]],10.6,12)
-  belt(s,[[-10795,8370],[-10787,8417],[-10771,8476]],9.8,10)
-  belt(s,[[-10787,8367],[-10720,8355],[-10712,8418]],11.1,12.5)
-  for(const p of [[-11348,8401,11],[-11159,8428,8],[-11130,8431,9],[-11080,8406,8],[-11028,8417,10.5],[-10943,8361,11]])tree(s,...p)
+  belt(plant,[[-11302,8412],[-11277,8408],[-11283,8311]],9.8,12.6)
+  belt(plant,[[-11272,8313],[-11199,8309],[-11196,8353]],6.2,9)
+  belt(plant,[[-11161,8273],[-11109,8276],[-11116,8350]],6,10)
+  belt(plant,[[-11100,8264],[-11114,8370]],10.6,12)
+  belt(plant,[[-10795,8370],[-10787,8417],[-10771,8476]],9.8,10)
+  belt(plant,[[-10787,8367],[-10720,8355],[-10712,8418]],11.1,12.5)
+  for(const p of [[-11348,8401,11],[-11159,8428,8],[-11130,8431,9],[-11080,8406,8],[-11028,8417,10.5],[-10943,8361,11]])plant.stand(...p)
 }
 
 // Stonehill Lane. The farm at SU40275 97894 is the L-plan at the
 // southern end of court 44a, not the larger house north of the lane.
 // NHLE 1368536. Stone slates assumed before the later re-tiling.
-function stonehill(s){
+function stonehill(s,plant){
   const f=run(-10732.9,8613.7,-10720.1,8612)
   shell(f,6.02,5.17,2.96,stone,tile)
   for(const x of [-4.46,0,4.41]){
@@ -206,7 +220,7 @@ function stonehill(s){
   outbuilding(-10775.8,8626,-10775.2,8634.4,3.84)
   parcel([[-10751,8581],[-10707,8578],[-10711,8617],[-10752,8619]],clay)
   path([[-10752,8616],[-10729,8619],[-10726,8612]],1.92)
-  hedge([[-10754,8623],[-10757,8647],[-10694,8648],[-10689,8630]])
+  hedge(s,[[-10754,8623],[-10757,8647],[-10694,8648],[-10689,8630]])
   // Plot 46 and Blenheim Barn on the north side of the orchard.
   outbuilding(-10820.2,8543.1,-10794,8537.1,11.62,4.87,3.91)
   outbuilding(-10789.6,8530,-10774.5,8526.6,5.47)
@@ -217,10 +231,6 @@ function stonehill(s){
   outbuilding(-10866,8603,-10868.1,8588.8,6.21)
   house(-10833.9,8586.6,-10850.8,8589.4,4.69,4.22,2.1,stone,2)
   parcel([[-10873,8599],[-10760,8583],[-10761,8643],[-10871,8643]],pasture)
-  for(let i=0;i<7;i++)for(let j=0;j<3;j++){
-    if(i>4&&j===2)continue
-    tree(s,-10860+i*14.5+j*1.8,8606+j*15.2-i*1.41,4.13+.82*Math.cos(i*6+j*15))
-  }
   // Hanney Road. Broken courtyard plans south of the junction.
   house(-11036,8621.1,-11055,8625,7.81,4.88,2.63,stone,2)
   outbuilding(-11064,8634.8,-11057,8634.4,4.26)
@@ -246,18 +256,18 @@ function stonehill(s){
   path([[-11134,8671],[-11118,8672],[-11085,8675]],2.8)
   path([[-10924,8695],[-10902,8726],[-10872,8722],[-10886,8670]],2.31)
   parcel([[-11131,8660],[-11081,8651],[-11087,8694],[-11132,8695]],clay)
-  hedge([[-11115,8612],[-11069,8607],[-11001,8588],[-10918,8577]])
-  hedge([[-10997,8600],[-10990,8668],[-11057,8696]])
-  hedge([[-11120,8627],[-11110,8644],[-11057,8638]])
-  hedge([[-11127,8732],[-11106,8729],[-11064,8721]])
-  belt(s,[[-11125,8699],[-11113,8721],[-11065,8713]],6.1,8.7)
-  belt(s,[[-11039,8659],[-10939,8628],[-10919,8654]],5.92,11.4)
-  belt(s,[[-11056,8770],[-11028,8809],[-10949,8784]],5.37,9.1)
-  belt(s,[[-11133,8457],[-11138,8532],[-11141,8610]],10.35,15.7)
-  belt(s,[[-11112,8479],[-11079,8483],[-11051,8533]],8.47,14.6)
+  hedge(s,[[-11115,8612],[-11069,8607],[-11001,8588],[-10918,8577]],'laid')
+  hedge(s,[[-10997,8600],[-10990,8668],[-11057,8696]])
+  hedge(s,[[-11120,8627],[-11110,8644],[-11057,8638]])
+  hedge(s,[[-11127,8732],[-11106,8729],[-11064,8721]],'laid')
+  belt(plant,[[-11125,8699],[-11113,8721],[-11065,8713]],6.1,8.7)
+  belt(plant,[[-11039,8659],[-10939,8628],[-10919,8654]],5.92,11.4)
+  belt(plant,[[-11056,8770],[-11028,8809],[-10949,8784]],5.37,9.1)
+  belt(plant,[[-11133,8457],[-11138,8532],[-11141,8610]],10.35,15.7)
+  belt(plant,[[-11112,8479],[-11079,8483],[-11051,8533]],8.47,14.6)
 }
 
-function newHouse(s){
+function newHouse(s,plant){
   // NHLE 1368421. The c.1710 double pile, entrance on the east drive.
   // Regency dormers, sashes and fanlight. Omit the modern basement lights.
   const f=run(-11412.1,9463.6,-11419.1,9439.2),d=12.66,h=7.24
@@ -303,11 +313,11 @@ function newHouse(s){
   outbuilding(-11458.2,9470.8,-11433.3,9463.1,4.18,3.11)
   parcel([[-11414,9430],[-11348,9419],[-11351,9474],[-11419,9470]],lawn)
   path([[-11405,9424],[-11412,9441],[-11411,9451],[-11404,9460]],3.8)
-  belt(s,[[-11457,9432],[-11418,9410],[-11348,9403],[-11218,9366]],9.17,13.8)
-  belt(s,[[-11480,9386],[-11479,9323],[-11481,9235]],9.8,14.2)
+  belt(plant,[[-11457,9432],[-11418,9410],[-11348,9403],[-11218,9366]],9.17,13.8)
+  belt(plant,[[-11480,9386],[-11479,9323],[-11481,9235]],9.8,14.2)
 }
 
-function westRoad(s){
+function westRoad(s,plant){
   // Longworth Lodge and the linear range on the farmyard's north edge.
   house(-12334.2,8340.3,-12328.7,8356.5,12.6,6.37,3.72,buff,1,'villa')
   outbuilding(-12320,8342,-12312.3,8338.5,6.64)
@@ -318,10 +328,6 @@ function westRoad(s){
   outbuilding(-12308,8314.2,-12274.2,8301.3,8.96,3.99)
   house(-12386.1,8291,-12362,8282.7,4.95,4.79,2.39,stone,4)
   parcel([[-12367,8349],[-12344,8334],[-12293,8311],[-12290,8332]],clay)
-  belt(s,[[-12423,8060],[-12408,8167],[-12385,8253],[-12380,8284]],11.4,9.9)
-  belt(s,[[-12441,8057],[-12422,8181],[-12397,8311],[-12377,8391]],12.3,10.4)
-  belt(s,[[-12361,8375],[-12248,8355],[-12254,8434],[-12350,8468]],11.6,10.8)
-  belt(s,[[-12356,8401],[-12291,8398],[-12274,8432],[-12341,8447]],13.67,10.1)
   // Springhill Cottages, Little London, Roadside Farm, Middle Barn.
   house(-12032,8697,-12043.5,8701.6,6.3,3.68,2.98,stone,2,'thatch')
   outbuilding(-12020.5,8703,-12027.1,8701.2,13.9)
@@ -341,13 +347,11 @@ function westRoad(s){
   outbuilding(-11593.8,8647,-11594.7,8631.1,8.58,4.31)
   path([[-11698,8545],[-11694,8578],[-11675,8572]],2.88)
   path([[-11724,8550],[-11727,8576],[-11720,8615]],2.3)
-  hedge([[-11755,8547],[-11743,8545],[-11739,8521]])
-  hedge([[-11649,8525],[-11604,8507],[-11605,8465]])
-  hedge([[-11652,8547],[-11646,8593],[-11602,8591]])
-  belt(s,[[-11718,8623],[-11694,8693],[-11642,8710]],7.6,12)
-  belt(s,[[-11743,8589],[-11758,8664],[-11772,8740]],10.2,19.5)
-  belt(s,[[-11676,8742],[-11684,8886],[-11681,9029]],10.7,13.2)
-  belt(s,[[-11627,8758],[-11648,8838],[-11651,8998]],11.7,11.2)
+  hedge(s,[[-11755,8547],[-11743,8545],[-11739,8521]])
+  hedge(s,[[-11649,8525],[-11604,8507],[-11605,8465]])
+  hedge(s,[[-11652,8547],[-11646,8593],[-11602,8591]])
+  belt(plant,[[-11718,8623],[-11694,8693],[-11642,8710]],7.6,12)
+  belt(plant,[[-11743,8589],[-11758,8664],[-11772,8740]],10.2,19.5)
   // Bullockspits Farm south of the belt.
   house(-11646,9176,-11658,9169,7.22,4.71,2.21,buff)
   outbuilding(-11680.2,9201,-11687.6,9180,11.4,4.91,3.39)
@@ -357,7 +361,7 @@ function westRoad(s){
   outbuilding(-11538,9358,-11530.5,9353.4,5.55)
 }
 
-function draycottMoor(s){
+function draycottMoor(s,plant){
   // OS SU3899, SU3999. The belt of cottages and the Royal Oak beer
   // house belong to the Longworth lane. Sign design conjectural.
   const oakInn=house(-11314,7494,-11300,7492.6,6.78,5.21,2.94,stone)
@@ -377,32 +381,20 @@ function draycottMoor(s){
   outbuilding(-11513.6,8031,-11505.3,8017.4,4.83)
   house(-11545,8194.1,-11556.7,8189,6.59,4.79,2.67,brick)
   outbuilding(-11551,8209,-11561.3,8205,4.81)
-  belt(s,[[-12441,7498],[-12482,7506],[-12545,7522]],9.51,22)
-  belt(s,[[-11334,7498],[-11371,7507],[-11475,7532]],8.76,19.7)
-  belt(s,[[-11558,8211],[-11583,8270],[-11597,8334]],10.22,14.1)
+  belt(plant,[[-12441,7498],[-12482,7506],[-12545,7522]],9.51,22)
+  belt(plant,[[-11334,7498],[-11371,7507],[-11475,7532]],8.76,19.7)
+  belt(plant,[[-11558,8211],[-11583,8270],[-11597,8334]],10.22,14.1)
 }
 
 export function southmoor(s){
-  westRoad(s)
-  draycottMoor(s)
-  village(s)
-  stonehill(s)
-  newHouse(s)
+  const plant=estatePlanting(s,[southmoorRoads])
+  springHillFields(s,plant)
+  westRoad(s,plant)
+  draycottMoor(s,plant)
+  village(s,plant)
+  stonehill(s,plant)
+  newHouse(s,plant)
+  plant.finish()
   southmoorKingston(s)
   southmoorPark(s)
 }
-
-export const southmoorViews=[
-  ['Southmoor',-11370,8441,350,8],
-  ['Waggon and Horses, Southmoor',-11351,8437,298,6],
-  ['Southmoor chapel',-11108,8419,58,9],
-  ['Southmoor Farm',-10739,8629,37,7],
-  ['New House, Southmoor',-11389,9447,261,9],
-  ['Little London, Southmoor',-11745,8555,316,5],
-  ['Kingston Bagpuize',-10296,8192,38,7],
-  ['Hind’s Head, Kingston Bagpuize',-10316,8192,70,7],
-  ['School, Kingston Bagpuize',-10406,8205,335,7],
-  ['Kingston Bagpuize church',-10260,8404,311,11],
-  ['Kingston Bagpuize House',-10309,8587,88,10],
-  ['Kingston Bagpuize from above',-10400,8680,4,-34,231]
-]

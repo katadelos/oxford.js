@@ -7,6 +7,7 @@ import {revolve,samples} from '../../architecture/geometry/surfaces.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {posedStatue} from '../../architecture/ornament/figureRelief.js'
 import {reading,aisle,stepRadius,gallery,south,cut,spiral} from './cameraFloor.js'
+import {half,sector,sides,centre,width,depth,edge} from './cameraRoomPlan.js'
 
 // Gibbs, Bibliotheca Radcliviana (1747), III–IV, IX, XI–XIV. Two little
 // doorways face each other down the annulus. The eighth great arch houses
@@ -14,31 +15,12 @@ import {reading,aisle,stepRadius,gallery,south,cut,spiral} from './cameraFloor.j
 // (1906), pp.79–80 puts the readers' stair behind the Superintendent.
 // Minn's later plates and Window in the dome of the Radcliffe Camera
 // (2022) are checks on surviving fabric and the drum returns only.
-const {sin,cos,asin,sqrt,PI}=Math,half=PI/8,sector=2*half,sides=[-1,1]
+const {sin,cos,asin,sqrt,PI}=Math
 const wall=12.92,front=7.32,back=8.38,spring=13.84,arch=2.02,drum=7.25
-const centre=7.84,width=1.96,depth=1.58,edge=7.48
 const stone='#d8c3a1',pale='#ecdbbe',shade='#bba37f',recess='#927e62',white='#f1e6cf'
 const lime='#e4d8c0',oak='#966339',dark='#593924'
 const radial=(a,r,y)=>[r*sin(a),y,r*cos(a)]
 const chord=(r,x)=>sqrt(r*r-x*x)
-
-export function galleryBlocks(f,upper){
-  for(let i=0;i<8;i++){
-    const a=i*sector,b=a+half
-    f.obstacle(centre*sin(b),centre*cos(b),width,depth,b)
-    upper.obstacle(centre*sin(b),centre*cos(b),width-.12,depth-.1,b)
-    if(i===4)continue
-    for(let j=-1;j<=1;j++){
-      const t=a+j*.185
-      upper.obstacle(edge*sin(t),edge*cos(t),1.48,.19,t)
-    }
-  }
-  for(const k of sides){
-    f.obstacle(k*1.59,-7.34,1.66,.29)
-    const a=PI+k*half
-    for(const level of [f,upper])level.obstacle(10.65*sin(a),10.65*cos(a),.22,4.8,a)
-  }
-}
 
 // A radial frame for both the straight joinery and the curved shell.
 function bay(f,a){

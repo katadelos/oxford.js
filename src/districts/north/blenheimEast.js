@@ -2,18 +2,23 @@
 // and 1922/3 panels on the Lower Park timeline (Parkland Management
 // Plan, Aug 2013). Retain the planting north of the kitchen garden,
 // before thinning, and leave open the paddocks east of the Icehouse.
-function avenues({line,wood,stand}){
+function avenues({line,wood,stand,close}){
   // Hensington to Flagstaff Lodge. NMR BB84/2039 shows the older,
   // mature avenue. The 1901 elm and lime replanting was still young
   // (Parkland Management Plan 2014 §3.12.10, views 5–6). The two
   // southern ranks straddle the fence, at different offsets.
   const p=(l,d)=>[-6238-.844*l+.537*d,-10065+.537*l+.844*d]
-  for(const [start,end,offset] of [[68,595,-38],[42,596,-23],[40,613,10],[42,580,39]]){
-    line([p(start,offset),p(end,offset)],14,8,13)
+  // Both species in 1912. The limes were removed c.1916. Assignment
+  // to ranks inferred. POX0105144 (1912–18) looks down Oxford Road
+  // towards quite different, tall deciduous timber at the school.
+  for(const [start,end,offset,species] of [[68,595,-38,'lime'],[42,596,-23,'elm'],
+    [40,613,10,'elm'],[42,580,39,'lime']]){
+    close(...p(start,offset),species==='elm'?11.7:9.4,species)
+    line([p(start,offset),p(end,offset)],14,8,13,0,species)
   }
   // Separate double lime avenue on the axis of the east garden.
   // Lengths from the OS, date of extension to the ha-ha uncertain.
-  for(const d of [101,116])line([p(42,d),p(573,d)],16,8,14)
+  for(const d of [101,116])line([p(42,d),p(573,d)],16,8,14,0,'lime')
   wood([[-6762,-9782],[-6745,-9805],[-6701,-9809],[-6688,-9798],
     [-6713,-9782],[-6756,-9766]],10,14,21)
   wood([[-6754,-9734],[-6713,-9734],[-6719,-9708],[-6748,-9704]],11,13,19)
@@ -57,7 +62,7 @@ function lowerPark({walk,line,wood,stand}){
     [-6122,-9656,19],[-6052,-9648,18],[-5972,-9640,16],[-5913,-9604,23],
     [-5915,-9514,19],[-6019,-9518,22],[-6072,-9506,21],[-6146,-9513,20],
     [-6066,-9404,22],[-6087,-9376,15],[-6046,-9358,19],[-6189,-9381,23],
-    [-6312,-9320,18],[-6340,-9353,21],[-6137,-9314,19]])stand(a,b,h)
+    [-6312,-9320,18],[-6340,-9353,21],[-6137,-9314,19]])stand(a,b,h,false,4,true,'oak')
   wood([[-6657,-9659],[-6576,-9696],[-6511,-9663],[-6414,-9714],[-6355,-9788],
     [-6311,-9790],[-6277,-9635],[-6220,-9576],[-6350,-9510],[-6462,-9518],
     [-6507,-9579],[-6591,-9598]],31,14,24)
@@ -104,7 +109,7 @@ function kitchenApproach({wood,line,stand}){
   line([[-6232,-8576],[-6191,-8641],[-6103,-8715],[-6010,-8783],
     [-5947,-8828],[-5826,-8939],[-5764,-9023]],13,11,18,.35)
   for(let i=0;i<5;i++){
-    line([[-6145+12*i,-8661+13*i],[-6072+15*i,-8716+11*i]],16,5,8)
+    line([[-6145+12*i,-8661+13*i],[-6072+15*i,-8716+11*i]],16,5,8,0,'orchard')
   }
 }
 

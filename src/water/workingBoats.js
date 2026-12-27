@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {world,angle} from '../survey/southRoads.js'
+import {world,grid,angle} from '../survey/southRoads.js'
 import {tow as jerichoTow,hayfieldTow} from '../survey/canalSurvey.js'
 import {towpath} from '../survey/canalBanks.js'
 import {heightAt} from '../landscape/terrain.js'
 import {workingLock} from './canalLocks.js'
-import {canalRoutes} from './canalRoutes.js'
+import {canalTraffic} from './canalRoutes.js'
 import {narrowboat,boatman} from './narrowboat.js'
 import {towHorse} from './towHorse.js'
 
@@ -55,40 +55,47 @@ function tow(scene){
 }
 const colours=['#275848','#973e30','#324c66','#653839']
 export function workingBoats(scene,material){
-  const routes=canalRoutes(),locks=routes.flatMap(r=>r.locks)
+  const {routes,locks,advance,nextBoat}=canalTraffic()
   const gates=locks.map(l=>workingLock(scene,l,material))
   const fleet=routes.flatMap(route=>route.boats.map((boat,i)=>{
     const group=new T.Group()
-    narrowboat(group,colours[i%4],i%3!==1,true)
-    boatman(group,true)
+    group.visible=false
     scene.add(group)
-    return {group,boat,route}
+    return {group,boat,route,i}
   }))
-  function frame(dt,camera){
-    const steps=Math.max(1,Math.ceil(dt/.25))
-    for(let i=0;i<steps;i++)for(const r of routes)r.update(dt/steps)
+  function pose(ship,camera,eye){
+    const {route,boat}=ship
+    if(eye&&!route.near(boat,eye[0],eye[1],750))return
+    const p=route.position(boat),[x,z]=world(p.a,p.b)
+    const distance=camera?(x-camera.x)**2+(z-camera.z)**2:0
+    if(distance>=750*750)return
+    const {group,i}=ship
+    if(!group.children.length){
+      narrowboat(group,colours[i%4],i%3!==1,true)
+      boatman(group,true)
+    }
+    group.visible=true
+    group.position.set(x,p.y,z)
+    group.rotation.y=-angle-p.angle
+    group.updateMatrixWorld(true)
+    if(camera&&distance<230*230&&boat.speed>.05)return lead(p)
+  }
+  function present(dt,camera){
+    const eye=camera&&grid(camera.x,camera.z)
     for(const render of gates)render()
     for(const ship of fleet){
-      const {group,route,boat}=ship
-      const p=route.position(boat),[x,z]=world(p.a,p.b)
-      const distance=camera?(x-camera.x)**2+(z-camera.z)**2:0
-      group.visible=distance<750*750
-      if(group.visible){
-        group.position.set(x,p.y,z)
-        group.rotation.y=-angle-p.angle
-        group.updateMatrixWorld(true)
-      }
-      const horse=camera&&distance<230*230&&boat.speed>.05&&lead(p)
+      ship.group.visible=false
+      const horse=pose(ship,camera,eye)
       if(horse)ship.tow??=tow(scene)
-      ship.tow?.(group,horse,dt,boat.speed)
+      ship.tow?.(ship.group,horse,dt,ship.boat.speed)
     }
   }
-  // Advance only this navigation, including competing traffic, to the
-  // next arrival. Never jump a vessel over the gates or through a queue.
-  function nextBoat(lock){
-    const route=routes.find(r=>r.locks.includes(lock))
-    for(let i=0;i<7200&&!lock.boat;i++)route.update(.25)
+  function frame(dt,camera){
+    advance(dt)
+    present(dt,camera)
   }
-  frame(0)
+  // Static source inspections can render any chamber before the first
+  // animation frame. Packaged viewers have an eye at first presentation.
+  if(!import.meta.packed)frame(0)
   return {locks,frame,nextBoat}
 }

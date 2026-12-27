@@ -1,3 +1,4 @@
+import {a,b,yaw,deck} from './abStationLevels.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {parcel,gravel} from '../../landscape/cover.js'
@@ -11,8 +12,6 @@ import {run,shell,face,pitch,opening,door,brick,sides,slate,iron,trim} from '../
 // looks back over the gas lamps to the open train shed and its thin
 // roof trusses. Culham Ticket Office, The Abingdon branch, goods yard.
 // Platform length, livery and goods doors interpreted.
-const [a,b,rail]=abTerminus[0],yaw=Math.atan2(-.39,1)
-const c=Math.cos(yaw),s=Math.sin(yaw),deck=rail+.83
 const cream='#e9daba',green='#2e463f',roof='#4f535a',timber='#614432'
 const limit=t=>Math.max(0,Math.min(1,t))
 export function gradeAbingdonStation(){
@@ -28,13 +27,6 @@ export function gradeAbingdonStation(){
     const weight=limit((d+19)/10)*limit(((u< -968?46:24)-d)/12)*fringe
     return h+(Y+(H-Y)*t-.34-h)*weight
   })
-}
-export function abPlatform(u,v){
-  if(u< -1197||u> -1070||v>9255||v<9183)return null
-  const x=(u-a)*c+(v-b)*s,z=(v-b)*c-(u-a)*s
-  if(x>=-13&&x<-.75&&Math.abs(z)<7.1)return deck
-  if(x>=-1&&x<=112&&z<=-1.61&&z>=-7.3)return deck-Math.max(0,x-104)*.136
-  return null
 }
 function passengerShed(){
   const f=site(0,0,a,b,yaw),y=deck-f.height

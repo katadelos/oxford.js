@@ -2,6 +2,22 @@
 // interpretation. Keep Marston Common open. The plate shows divisions
 // and standards, but not the hedge species or the ages of the trees.
 export const northFields=[
+  // Oxford Canal, Kidlington plate c.1905. The six-acre strip 218
+  // returns at an angle to the towing path. Leave the narrow grass
+  // end by 326 and the pecked F.P. to Bridge 229 open.
+  [-1790,-6661,-1739,-6546,-1686,-6234,-1668,-6120,-1644,-6006],
+  [-1811,-6634,-1790,-6661,-1556,-6764,-1419,-6827],
+  [-1739,-6546,-1645,-6583],
+  [-1383,-6731,-1663,-6625,-1553,-6397,-1354,-6475],
+  [-1627,-6546,-1369,-6652],
+  [-1597,-6484,-1355,-6582],
+  [-1530,-6410,-1502,-6382,-1350,-6434],
+  [-1686,-6234,-1501,-6277,-1398,-6306,-1299,-6334],
+  [-1814,-6095,-1668,-6120],
+  [-1644,-6006,-1710,-5899,-1743,-5816,-1795,-5700,-1859,-5649],
+  [-1795,-5700,-1656,-5693,-1546,-5687],
+  [-1870,-5328,-1716,-5328,-1647,-5102,-1631,-5086],
+  [-1945,-5138,-1822,-5118,-1647,-5102],
   // Guidepost to the school, with the long return below Penywell Wood.
   [2388,-2466,2474,-2518,2549,-2564,2632,-2634,2692,-2693],
   [2706,-2709,2756,-2791,2817,-2897,2868,-2992,2893,-3056],
@@ -50,6 +66,10 @@ export const northFields=[
 // of Penywell follow individual tree symbols. The closer verge planting
 // is interpolated along the broken runs of symbols on Woodeaton lane.
 export function* northTrees(rand){
+  // Two single standards in the grass between railway and cut (13
+  // and 141). Species and height inferred from the open setting.
+  yield ['oak',-1984,-6429,14.3,14.8]
+  yield ['ash',-2117,-5587,13.6,9.7]
   for(const [a,b] of [
     [2154,-3711],[2251,-3543],[2258,-3359],[2527,-3655],
     [2589,-3008],[2621,-2981],[2658,-2957],[2702,-2932],[2738,-2918],

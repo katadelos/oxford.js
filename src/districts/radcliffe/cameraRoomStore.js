@@ -3,34 +3,10 @@ import {revolve} from '../../architecture/geometry/surfaces.js'
 import {placed} from '../../core/placement.js'
 import {cameraBindings} from './cameraRoomReading.js'
 import {store,storeSill} from './cameraFloor.js'
+import {runs,walls,piers,pitch,sides} from './cameraRoomPlan.js'
 
-// Lower Camera c.1905. Clark pp.78–79 and Legg, Underground Bookstore
-// and Old Bodleian Access Project, pp.191–92: closed bookstack. K.A.
-// Manley on Nicholson, "tram-lines" for 76 dwarf cases. Neither the
-// spacing nor the distribution survives in these accounts. Straight runs
-// leave working room for the cases to slide, and a clear way to the stair.
 const {PI,sin,cos,sqrt}=Math
-const runs=[],walls=[],piers=[]
-const pitch=1.008,sides=[-1,1]
-for(const k of sides)for(const [x,n] of [[1.29,9],[3.06,7],[4.68,4]])runs.push([k*x,0,0,n])
-for(let i=-3;i<=4;i++){
-  const t=i*PI/4,a=t+PI/8
-  piers.push([7.38*sin(a),7.38*cos(a),a])
-  if(i===4)continue
-  for(const k of sides){
-    runs.push([10.66*sin(t)+1.52*k*cos(t),10.66*cos(t)-1.52*k*sin(t),t,i%2?3:2])
-    for(let j=0;j<2;j++){
-      const b=t+k*(.197+.115*j)
-      walls.push([12.63*sin(b),12.63*cos(b),b])
-    }
-  }
-}
-export function storeBlocks(f){
-  for(const k of sides)f.obstacle(k*1.866,-7.143,2.206,.49)
-  for(const [x,z,a,n] of runs)f.obstacle(x,z,.632,n*pitch,a)
-  for(const [x,z,a] of walls)f.obstacle(x,z,1.46,.45,a)
-  for(const [x,z,a] of piers)f.obstacle(x,z,1.59,2.68,a)
-}
+
 const oak='#825539',lip='#ad7845',dark='#4a3022',iron='#34302a'
 export function cameraCases(f){
   const art=cameraBindings()

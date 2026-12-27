@@ -1,3 +1,4 @@
+import {frames} from './lockLevels.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {placed} from '../core/placement.js'
@@ -14,20 +15,6 @@ import {masonry} from '../architecture/materials.js'
 // colours, ironwork and position of the bollards are interpretations.
 const stone='#c1ae91',brick='#854f38',tar='#39352d',iron='#323733',paint='#e3d9c3'
 const sides=[-1,1]
-const frames=locks.map(site=>({...site,c:Math.cos(site.angle),s:Math.sin(site.angle)}))
-export function lockDeck(a,b){
-  if(a> -430||b> -85||a< -2690||b< -7560)return null
-  for(const p of frames){
-    const u=a-p.a,v=b-p.b
-    if(Math.abs(u)>20||Math.abs(v)>20)continue
-    const x=u*p.c+v*p.s,z=v*p.c-u*p.s
-    if(Math.abs(x)>16.3||Math.abs(z)>3.43)continue
-    const inset=z>0&&(Math.abs(Math.abs(x+1.29)-halfLength)<1.32)
-    if(Math.abs(z)>=halfWidth+(inset?.38:0))return p.high+.48
-  }
-  return null
-}
-
 export function gradeLocks(){
   // Avoid ridges between the four-metre samples under the moving water.
   for(const p of frames)gradeTerrain(p.a-24,p.b-24,p.a+24,p.b+24,(X,Z,h)=>{
@@ -155,12 +142,20 @@ export function workingLock(scene,lock,material){
       f.box(.208,.12,u,.055,.47,.51,tar)
     }
   })
+  // A stationary chamber needs no matrix walk. Read the actual
+  // mechanism, including changes made while skipping to the next boat.
+  let water
   return ()=>{
-    head.rotation.y=lock.gates[0]*Math.PI/2
-    tail.rotation.y=lock.gates[1]*Math.PI/2
-    racks.position.y=.63*lock.paddles[0]
-    paddles.position.y=.51*lock.paddles[1]
-    pond.position.y=lock.water-p.high
+    const upper=lock.gates[0]*Math.PI/2,lower=lock.gates[1]*Math.PI/2
+    const rack=.63*lock.paddles[0],paddle=.51*lock.paddles[1]
+    if(water===lock.water&&head.rotation.y===upper&&tail.rotation.y===lower&&
+       racks.position.y===rack&&paddles.position.y===paddle)return
+    head.rotation.y=upper
+    tail.rotation.y=lower
+    racks.position.y=rack
+    paddles.position.y=paddle
+    water=lock.water
+    pond.position.y=water-p.high
     group.updateMatrixWorld(true)
   }
 }

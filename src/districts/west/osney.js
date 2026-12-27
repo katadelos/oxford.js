@@ -1,16 +1,17 @@
-import {bayPaths,bayDeck,gradeBay,tumblingBay,meadowPlots} from './tumblingBay.js'
+import {gradeBay,tumblingBay,meadowPlots} from './tumblingBay.js'
 import {osneyWest,westTerraces} from './osneyWest.js'
 import {osneySouth} from './osneySouth.js'
 import {osneyEast} from './osneyEast.js'
 import {osneyBridgeStreet} from './osneyBridgeStreet.js'
 import {entrance} from '../../architecture/door.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
+import {schoolDeck,schoolEast,schoolWest,spans,deckLevel,turn,cos,sin,
+  footYaw,footDrop,footLength,footLevel} from './osneyLevels.js'
 import {framedSash} from '../../core/sash.js'
 import {osneyCemetery} from './osneyCemetery.js'
 import {osneyFrontages} from './osneyFrontages.js'
 import {frideswide} from './frideswide.js'
-import {botleyWest,botleyRoads,botleyDeck,gradeBotley} from './botley.js'
-import {osneyMill,millDeck} from './osneyMill.js'
+import {botleyWest,gradeBotley} from './botley.js'
+import {osneyMill} from './osneyMill.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
@@ -18,158 +19,6 @@ import {gradeTerrain,heightAt} from '../../landscape/terrain.js'
 import {grid,world} from '../../survey/southRoads.js'
 import {tree} from '../../landscape/trees.js'
 
-// BNG offsets from SP 51000 06500. OS frontage runs, splits and service
-// alleys. Oxford City Council, Osney Town Conservation Area Appraisal and
-// West Oxford Character Study part 1. Heights based on EA surface profiles.
-// The survey postdates the scene. Plot divisions and finishes are inferred.
-// Osney inset. The dotted kerbs converge on the iron span. The
-// stone walks on the bridge continue at full width onto each bank.
-export const botley=profiledStreet([
-  [-1245,277,9.7,2.34,2.2],[-1180,285,9.5,2.69,2.24],[-1110.4,293.3,9.49,2.56,1.96],
-  [-1095,294,9.51,2.58,2.15],[-1046,293.8,9.48,2.68,1.98],[-987,291.8,9.4,2.7,2.45],
-  [-945,290,9.26,2.65,1.61],[-925,289,9.16,2.27,1.48],[-889,285.4,8.67,1.75,1.49],[-875,283.9,8.3,1.56,1.47],
-  [-848,282.96,7.42,1.57,1.38],[-835,282.52,7.15,1.54,1.29],[-825,282.2,7.31,1.55,1.4],
-  [-797,280.18,7.8,1.58,1.46],[-773,278.5,7.9,1.65,1.46],[-734,273.95,8.6,1.74,1.74],
-  [-716.91,272.29,7.73,1.46,1.46],[-671.05,268.66,7.73,1.46,1.46],
-  [-653,268.2,8.6,1.74,1.74],[-640,267.7,8.98,1.63,1.62],[-610,265.6,8.86,1.55,1.61],[-591,264.54,9.4,1.8,1.67],
-  [-580,256.5,9.2,1.57,1.76],[-574.4,254.62,8.6,1.5,1.89],
-  [-568,253.57,8.81,1.45,1.89],[-552,251.21,9.35,1.42,1.89],[-535,248.9,9.7,1.45,1.89]
-],true)
-// NLS OS Osney inset, SP 502 060. Fit the terrace runs and the
-// convex bank separately. The river walk widens below North Street.
-// The footway split is inferred where the plate shows only plot lines.
-export const eastStreet=profiledStreet([
-  [-699.4,294.3,5.4,1.76,1.74],[-697,321,5.3,2.11,2.36],
-  [-694.2,350,5.4,2.38,2.39],[-690.9,385,5.4,2.4,2.71],[-688.6,405,5.3,2.51,2.79],
-  [-685.7,432,4.8,1.84,1.89],[-684.6,448,4.3,1.38,1.49],[-684.49,460,4.2,1.35,1.33],[-685.26,469,4.34,1.62,1.43],
-  [-686.2,476,4.7,1.8,1.94],[-687.86,494,4.8,2.1,1.38],[-692.7,522.5,5.25,2.16,2.24]
-],true)
-export const bridgeStreet=profiledStreet([
-  [-773,278.5,3.62,1.04,1.04],[-773,289,3.62,1.04,1.04],[-773,297.2,3.62,1.04,1.04],
-  [-772.48,300.23,4.41,1.22,1.21],[-770.88,305,4.4,1.35,1.26],[-769.54,317.9,4.43,1.29,1.37],
-  [-768.7,322,4.79,1.51,1.34],[-766.61,340,4.71,1.46,1.28],[-765.6,350,4.67,1.39,1.35],
-  [-761.88,388,4.56,1.41,1.36],[-760.37,401,4.66,1.39,1.43],
-  [-759.14,412,4.67,1.46,1.36],[-756.36,438,4.9,1.65,1.32],
-  [-753.42,464,4.94,1.66,1.32],[-750.65,490,5,1.72,1.25],[-749.36,504,4.8,1.61,1.18],
-  [-749.24,514,4.66,1.22,1.66],[-748.53,521.4,4.76,1.31,1.75],[-747.53,527.8,5.08,1.43,1.72],[-747.11,536.8,4.77,1.12,1.52],
-  [-746.36,549.1,4.86,1.27,1.58],[-745.7,557.1,5.3,1.67,1.6],[-744.7,564,5.4,1.59,1.7],[-735.12,596.7,5.22,1.43,1.34]
-],true)
-// The centre shifts east opposite the riverside plots, then follows
-// the stagger at the rear lane below Swan Street. Kerb split inferred.
-export const westStreet=profiledStreet([
-  [-772.48,300.23,4.33,1.31,1.13],[-777,300.14,4.26,1.35,1.15],[-787,298.6,5.5,1.65,1.23],[-794.2,303.5,5.4,1.7,1.26],
-  [-814.2,325.5,4.95,1.36,1.39],[-824,339.6,4.86,1.31,1.44],[-830.1,354,4.93,1.36,1.46],
-  [-834.3,366,4.8,1.34,1.61],[-833.63,377,4.9,1.38,1.56],[-832.8,386,5,1.55,1.61],
-  [-831.56,404,4.9,1.53,1.33],[-829.62,421,4.8,1.64,1.28],[-828.1,438,4.9,1.39,1.68],
-  [-826.33,461,5.1,1.94,1.51],[-824.67,475,4.87,1.73,1.26],[-824,486,5.1,2.15,1.34],[-821.45,512,5.1,3.12,1.57],
-  [-822.4,537,5.4,1.86,1.52]
-],true)
-const mill=[[-601,265.7],[-595.1,302.4],[-590.1,338],[-584,365.9],[-578,404],[-565,486.5],[-561.1,514.5]]
-const abbey=[[-640,267.7],[-644,230],[-655.9,153.4],[-656.5,134],[-650.1,104.2],
-  [-635.8,70],[-618.3,43.8],[-616.5,25],[-621.3,-18],[-624.3,-59]]
-// Follow the centre of the timber span before turning into Swan Street.
-// OS 25-inch FB. Width and bearing inferred between the two banks.
-const schoolDeck=-7.15,schoolAngle=.052
-const landing=k=>[-886+k*9.5*Math.cos(schoolAngle),465-k*9.5*Math.sin(schoolAngle)]
-const schoolEast=landing(1),schoolWest=landing(-1)
-export const osneyRoads=[
-  botley,[[[-592,265.2],[-580,261.8],[-559,258.45],[-535,255.35]],2.45,false],
-  // The 1914 school footbridge connects to the rear yard. Swan Street
-  // stops at the east bank, leaving the assembly hall and playground clear.
-  [[[-875,463.38],schoolEast,schoolWest,[-901,460],[-901,445],[-905.2,443.7]],1.95,false],
-  [[[-864,284],[-864.2,297],[-859,302],[-858,307]],2.12,false],
-  [[[-948.5,431],[-940,435],[-921,440]],2.16,false],
-  // The cemetery paths run past the lodge to Underwood's chapel.
-  [[[-532,480],[-530.94,486.45],[-528,501],[-522.4,525],[-513,567],[-503,613]],2.36,false],
-  [[[-523,525],[-494,525],[-467,604],[-513,615]],1.68,false],
-  [[[-522.4,525],[-539,528],[-529,598],[-508,595]],1.73,false],
-  [[[-494,525],[-483,554],[-464,546]],1.3,false],
-  [[[-503,613],[-502,634]],1.3,false],
-  [[[-522.4,525],[-524,515.4],[-507,515.4],[-506,525]],1.34,false],
-  // Mill lane and branch into the wharf.
-  [[[-561.1,514.5],[-572,522],[-581,548],[-591,568],[-602,587],[-611,598]],4.55,false],
-  [[[-591,568],[-605,574],[-622,570]],2.8,false],
-  // Riverside path, sluice and lock approaches on the Osney sheet.
-  [[[-692.7,522.5],[-686.5,526],[-694.7,551],[-709.8,577],[-716.4,597.8]],1.84,false],
-  [[[-735.12,596.7],[-716,598],[-705,597.5],[-684,598.4],[-676.2,610.7],[-664.5,619],[-657.2,623],[-645.6,639],[-635.9,653.6],[-631,666],[-642,684],[-639,693],[-607,724]],1.87,false],
-  [[[-664.5,619],[-665,621],[-669,632]],1.58,false],
-  [[[-622,594],[-637,599.3],[-641,595.2],[-648,585]],1.73,false],
-  [[[-646,624],[-630,646],[-619,649],[-611,643]],1.81,false],
-  eastStreet,bridgeStreet,westStreet,
-  // The short cul-de-sac is later than the southern OS strip. Earth
-  // centreline, inferred kerbs. Leave the pair's entrance open at the end.
-  profiledStreet([[-745.7,557.1,4.5,1.23,1.29],[-767,560.1,4.4,1.21,1.28],[-780,563.5,4.3,1.31,1.32]],true),
-  [[[-713,277.3],[-709.6,291.8],[-709,294.8]],1.64,false],
-  // The Manor House stands closer to the kerb than the railed bays
-  // to its east. Keep the north walk connected to the footbridge.
-  profiledStreet([[-772.48,300.23,4.1,1.14,1.17],[-766.5,299.19,4.61,1.42,1.38],
-    [-755,297.96,4.74,1.45,1.52],[-735,296,5.2,1.58,1.55],
-    [-709,294.8,5.2,1.47,1.42],[-699.4,294.3,5.2,1.52,1.44]],true),
-  // South Street, south kerb tight to the gabled terrace walls.
-  profiledStreet([[-822.4,537,5.55,1.86,1.42],[-798.6,533.46,5.17,2.09,1.23],
-    [-754.1,528.83,5.07,2.31,1.29],[-747.53,527.8,5.22,1.81,1.49],
-    [-718,524.63,5.66,1.78,1.65],[-692.7,522.5,5.25,2.04,1.6]],true),
-  profiledStreet([[-826.33,461,4.3,1.05,1.42],[-853,461.76,4.18,1.09,1.36],
-    [-875,463.38,4.13,1.05,1.24]],true),
-  [mill,6.76,true],
-  [[[-584,365.9],[-628.5,376.1],[-669.9,381.3]],5.44,true],
-  [[[-628.5,376.1],[-621.4,420.2],[-616,462.1]],5.1,true],
-  [[[-647,498.7],[-616,494.2],[-565,486.5],[-524,477.9],[-490,470]],5.72,true],
-  [[[-455,464],[-425,459]],4.5,true],
-  [[[-441.1,249.9],[-441,264],[-440.1,302],[-437.8,353],[-433.7,380],[-430,412],[-425,459],[-418,484]],6.65,true],
-  // Rear access to the timber yards and the two breaks in Arthur Street.
-  [[[-595.1,302.4],[-607,303.2],[-622.4,305.3],[-631.8,306.1]],2.38,false],
-  [[[-616,462.1],[-628.2,464.1],[-655.3,468.1]],2.13,false],
-  [[[-879.5,488.6],[-850.8,487.4],[-824,486]],1.69,false],
-  [[[-797,280.6],[-798.9,225],[-803.5,116],[-809,-32]],2.15,false],
-  [[[-743.3,275.6],[-746.5,207],[-752.2,81.5],[-739,-39]],2.15,false],
-  [[[-752.2,81.5],[-718.4,82.2],[-709,-39]],1.92,false],
-  [abbey,6.35,true],
-  [[[-591,265.2],[-588.2,215.6],[-586.5,176],[-592.1,150],[-598.7,92.1],[-603.6,49],[-608,45],[-618.3,43.8]],6.7,true],
-  [[[-655.9,153.4],[-592.1,150]],5.9,true],
-  ...bayPaths,
-  ...botleyRoads
-]
-
-// Give the carriageway, stone footways and handrails one level over the river.
-// 1929 Thames Survey (transcribed at thames.me.uk/s01770.htm)
-// gives 8 ft 9 in headway before the 1932 pipeline. Use as a proxy
-// for 1909 at the EA 56.14 m pool. Allow for the deck and rib flange.
-const deckLevel=56.14-64+8.75*.3048+.516,turn=.079,cos=Math.cos(turn),sin=Math.sin(turn)
-const footYaw=-1.34,footDrop=2.71,footLength=17.5
-function footLevel(u){return deckLevel+.12-footDrop*u/footLength}
-// Short spans over the backwater at Bridge Street and Swan Street.
-// Deck heights and simple timber parapets are inferred from the approaches.
-const spans=[[-773,289,Math.PI/2,16,6.3,-6.85],[-886,465,schoolAngle,19,2.36,schoolDeck]]
-export function osneyDeck(a,b){
-  const deck=botleyDeck(a,b)??millDeck(a,b)??bayDeck(a,b)
-  if(deck!=null)return deck
-  for(const [x,z,t,length,width,h] of spans){
-    const u=a-x,v=b-z,c=Math.cos(t),s=Math.sin(t)
-    if(Math.abs(u*c-v*s)<=length/2&&Math.abs(u*s+v*c)<=width/2)return h
-  }
-  const x=a+688,z=b-270
-  const along=(a+713)*Math.cos(footYaw)-(b-277.3)*Math.sin(footYaw)
-  const cross=(a+713)*Math.sin(footYaw)+(b-277.3)*Math.cos(footYaw)
-  if(along>=0&&along<=footLength&&Math.abs(cross)<=.88)return footLevel(along)
-  const u=x*cos-z*sin
-  if(u< -29||u>17)return null
-  const v=Math.abs(x*sin+z*cos)
-  return v<=5.56?deckLevel+(v>3.865?.12:0):null
-}
-// Keep procedural hedges and tree trunks outside the crossings and
-// the narrow space between East Street and the surveyed waterline.
-export function osneyWalk(a,b){
-  if(a< -760||a> -620||b<240||b>535)return false
-  if(Math.abs(b-270+.079*(a+688))<8)return true
-  if(a> -716&&a< -706&&b>=275&&b<298)return true
-  const line=eastStreet[0]
-  for(let i=1;i<line.length;i++){
-    const [x,z]=line[i-1],[X,Z]=line[i]
-    if(b>=z-2&&b<=Z+2&&Math.abs(a-x-(X-x)*(b-z)/(Z-z))<6.5)return true
-  }
-  return false
-}
 export function gradeOsney(){
   gradeBotley()
   gradeBay()

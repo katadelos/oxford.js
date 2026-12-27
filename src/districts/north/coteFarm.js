@@ -1,25 +1,11 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {gravel,lawn,parcel,path,pasture} from '../../landscape/cover.js'
+import {coteDrive as drive} from '../../survey/northStreetSurvey.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
 import {run,pitch,slate} from '../../architecture/range.js'
 import {barn,boundary,brick,house,tile} from './wolvercotHouses.js'
-import {hedge} from './summertownGardens.js'
-
-// NLS OS 25-inch, Kidlington inset SP 510 105, plots 8–11.
-// Keep the sheet's spelling of Cutslow Farm (later Cutteslowe).
-// The long approach follows the dogleg around plot 9. The second
-// drive continues as a footpath past the orchard in Water Eaton (Det.).
-const drive=[[-666,-4002],[-624,-4015],[-565,-4028],[-464,-4036],[-398,-4047],
-  [-371,-4039],[-277,-4055],[-200,-4081],[-151,-4099],[-141,-4093],
-  [-129,-4061],[-107,-3974],[-102,-3967],[44,-4001],[78,-4010],[74,-4033],[69,-4047]]
-const nursery=[[-500,-3376],[-460,-3386],[-269,-3441],[-229,-3449],
-  [-215,-3456],[-205,-3470],[-201,-3484],[-202,-3494]]
-const footway=[[-201,-3484],[-132,-3560],[3,-3602],[115,-3630],[223,-3662],[298,-3684],[330,-3696]]
-export const coteFarmRoads=[[drive,3.6,false],[nursery,3.2,false],[footway,1.5,false]]
-export const coteFarmViews=[
-  ['Cutslow Farm',78,-4009,15,5],
-  ['Water Eaton glasshouses',-243,-3447,330,2],
-  ['Water Eaton orchard',-159,-3540,298,-23,49]
-]
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
+import {nurseryEdges} from '../../survey/eatonCloses.js'
+import {timber} from './eatonWoods.js'
 
 // The courtyard, short detached southern range and house are visible
 // on the sheet. Roof coverings, openings and farm uses are inferred.
@@ -35,8 +21,11 @@ function farm(s){
   boundary([[86,-4011],[144,-4029],[132,-4058],[108,-4049]],1.04)
   boundary([[92,-4084],[107,-4051],[99,-4048]],1.36)
   path([[82,-4011],[87,-4020],[89,-4035]],1.3)
-  for(const t of [[101,-4021,6],[128,-4032,7.2],[122,-4048,5],[116,-4043,4.2],
-    [43,-4078,9.3],[48,-4039,7.8],[99,-4096,10.4]])broadleaf(s,...t,true)
+  timber(s,[
+    ['orchard',101,-4021,6],['maple',128,-4032,7.2],['orchard',122,-4048,5],
+    ['orchard',116,-4043,4.2],['ash',43,-4078,9.3],['maple',48,-4039,7.8],
+    ['elm',99,-4096,10.4]
+  ])
 }
 
 // Summertown inset SP 507 100. Four cross-hatched glass ranges on
@@ -82,41 +71,41 @@ function gardens(s){
   boundary([[-217,-3486],[-207,-3489]])
   // Plot 5. Follow the regular tree symbols, thinning a few stations
   // and varying crown widths. Species and actual stock density unknown.
-  parcel([[-458,-3792],[-229,-3813],[-133,-3560],[-357,-3513]],lawn)
+  workedField({points:[[-458,-3792],[-229,-3813],[-133,-3560],[-357,-3513]],use:'orchard'})
+  const stock=[]
   for(let row=0;row<14;row++){
     for(let col=0;col<12;col++){
       const x=-438+20*col,b=-3776+20*row
       if(x< -448+.36*(b+3792)||x> -236+.36*(b+3813)||b> -3526-.21*(x+357))continue
       const v=row*13+col
       if(v%37===8)continue
-      broadleaf(s,x+.87*Math.cos(v*5),b+Math.sin(v*3),4.25+.89*Math.sin(3.8*v)+.47*Math.cos(v),true)
+      stock.push(['orchard',x+.87*Math.cos(v*5),b+Math.sin(v*3),4.25+.89*Math.sin(3.8*v)+.47*Math.cos(v)])
     }
   }
+  timber(s,stock)
 }
 
 export function coteFarm(s){
   // The automatic trace carries the turnpike hedges and the bends
   // beside the farm drive. Fill the missing orchard sides and the
   // returns of the smaller closes. Crop and hedge types interpreted.
-  parcel([[-615,-3917],[-640,-3995],[-553,-4021],[-405,-4038],[-368,-4031],
+  workedField({points:[[-615,-3917],[-640,-3995],[-553,-4021],[-405,-4038],[-368,-4031],
     [-276,-4047],[-150,-4091],[-109,-3957],[43,-3994],[81,-3843],
-    [-16,-3839],[-82,-3862],[-235,-3865],[-333,-3850],[-448,-3853]],{colour:'#aba05c',height:.43})
-  parcel([[-223,-3812],[-235,-3860],[-85,-3860],[-64,-3741],[72,-3751],
-    [108,-3636],[-125,-3565]],pasture)
-  parcel([[55,-3999],[166,-4032],[219,-3964],[236,-3888],[93,-3845]],{colour:'#929b50',height:.32})
-  for(const [a,b,A,B,n] of [
-    [-454,-3788,-420,-3698,1],[-420,-3698,-389,-3604,2],[-389,-3604,-359,-3516,1],
-    [-225,-3809,-192,-3719,2],[-192,-3719,-163,-3641,1],[-163,-3641,-138,-3568,1],
-    [-354,-3513,-296,-3525,1],[-286,-3527,-224,-3540,1],[-212,-3543,-143,-3558,1],
-    [-227,-3444,-198,-3368,1],[-198,-3368,-192,-3346,0],
-    [-162,-3567,-128,-3575,0]
-  ]){
-    hedge(s,a,b,A,B,0,1.13+.18*Math.cos(a))
+    [-16,-3839],[-82,-3862],[-235,-3865],[-333,-3850],[-448,-3853]],use:'arable'})
+  workedField({points:[[-223,-3812],[-235,-3860],[-85,-3860],[-64,-3741],[72,-3751],
+    [108,-3636],[-125,-3565]],use:'pasture'})
+  workedField({points:[[55,-3999],[166,-4032],[219,-3964],[236,-3888],[93,-3845]],use:'pasture'})
+  fieldHedges(s,nurseryEdges.map(([a,b,A,B])=>({
+    points:[[a,b],[A,B]],management:'trimmed',width:.82,height:1.17
+  })))
+  const shelter=[]
+  for(const [a,b,A,B,n] of nurseryEdges){
     for(let j=0;j<n;j++){
       const t=(j+.48+.21*Math.sin(a+j))/n
-      broadleaf(s,a+(A-a)*t,b+(B-b)*t,8.1+2.3*Math.cos(b+j))
+      shelter.push([b< -3550?'elm':'ash',a+(A-a)*t,b+(B-b)*t,8.1+2.3*Math.cos(b+j)])
     }
   }
+  timber(s,shelter)
   farm(s)
   gardens(s)
 }

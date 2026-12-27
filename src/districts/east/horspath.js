@@ -1,24 +1,15 @@
 import {site} from '../../core/site.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture,gravel} from '../../landscape/cover.js'
 import {run,face,oak,iron,trim,pi,sides} from '../../architecture/range.js'
-import {belt,boundary,brick,house,outbuilding,stone} from './oldHeadingtonFabric.js'
-import {parkPlanting} from '../north/blenheimWoods.js'
-import {hedge} from '../north/duckWest.js'
+import {boundary,brick,house,outbuilding,stone} from './oldHeadingtonFabric.js'
+import {estatePlanting} from '../north/blenheimWoods.js'
+import {horspathRoads} from '../../survey/horspath.js'
+import {southeastRoads} from '../../survey/southeast.js'
+import {horspathGardens} from './wheatleyLanes.js'
 import {horspathRail} from './horspathRail.js'
 import {horspathChurch} from './horspathChurch.js'
 import {churchRoad,farms,greenHouses} from './horspathHouses.js'
-
-export const horspathViews=[
-  ['Horspath',6140,1800,358,5],
-  ['Horspath Green',6125,1728,35,6],
-  ['Horspath church',6131,1644,13,12],
-  ['Horspath Manor',6218,1569,51,11],
-  ['Horspath school',6276,1473,299,7],
-  ['Horspath Halt',6248,1803,158,13],
-  ['Garsington Bridge Halt',4488,2906,158,10],
-  ['Horspath from above',6020,1950,25,-32,218]
-]
 
 // Horsepath c.1910 (village spelling changed in 1912). OS 25-inch
 // SP5704, two greens and the recreation ground. Horspath Archaeology
@@ -62,7 +53,7 @@ function green(){
   }
 }
 
-function gardens(s){
+function gardens(s,planting){
   parcel([[6121,1596],[6124,1554],[6175,1553],[6178,1568],[6164,1609]],lawn)
   parcel([[6201,1570],[6244,1526],[6268,1547],[6222,1610],[6191,1581]],lawn)
   parcel([[6117,1639],[6073,1645],[6064,1519],[6117,1528]],pasture)
@@ -111,7 +102,7 @@ function gardens(s){
     [6257,1575,4,3,.62],[6316,1498,2,2,.68],[6409,1427,3,2,-.59]]){
     for(let j=0;j<d;j++)for(let i=0;i<n;i++){
       const x=a+14*i*Math.cos(r)-15*j*Math.sin(r),z=b+14*i*Math.sin(r)+15*j*Math.cos(r)
-      tree(s,x,z,5.3+1.35*Math.sin(x+z),x)
+      planting.stand(x,z,5.3+1.35*Math.sin(x+z),false,4,true,'orchard')
     }
   }
   for(const row of [
@@ -126,7 +117,9 @@ function gardens(s){
   ])broadleaf(s,...row,true)
 }
 
-function outskirts(s){
+function outskirts(s,planting){
+  const {wood,hedge}=planting
+  horspathGardens(s)
   // OS Blenheim hamlet, separate from Horsepath until the modern
   // development uphill from the school. Cottage elevations inferred.
   house(6272,1285,6272,1277.7,5.73,4.19,2.81,stone)
@@ -154,12 +147,13 @@ function outskirts(s){
   house(4240,2792,4233,2789,6.51,4.57,2.56,stone)
   house(4582,3033,4574,3025,10.14,5.24,2.72,brick)
   for(const line of [
-    [[3908,1699],[4047,1744],[4214,1800]],
+    // The gate into White's field belongs to Cowley.
+    [[3908,1699],[3934,1708]],[[4046,1744],[4214,1800]],
     [[4238,1824],[4364,1867],[4472,1904],[4590,1946]],
     [[4506,1898],[4668,1953],[4746,1980]],
     [[4806,1996],[4815,1953],[4828,1872]],
     [[4818,2018],[4947,2020],[5127,2023],[5262,2026]],
-    [[4991,2005],[5129,2008]],[[5137,2008],[5166,2009],[5254,2009],[5397,1996]],
+    [[4991,2005],[5129,2008]],[[5137,2008],[5166,2009]],
     [[5419,1994],[5520,1985],[5590,1987],[5758,1997]],
     [[5453,2006],[5571,2000],[5692,2009],[5769,2014]],
     [[5782,1998],[5854,1992],[5894,1983],[5946,1966]],
@@ -178,9 +172,8 @@ function outskirts(s){
     [[4378,2855],[4437,2887]],[[4516,2890],[4592,2839]],
     [[6258,1792],[6328,1711]],[[6311,1806],[6393,1712]],
     [[6488,1618],[6581,1676]],[[6299,1286],[6354,1244]]
-  ])belt(s,line,9,19)
+  ])planting.line(line,19,7.8,11)
   // Thin the trees towards the open grazing on Bullingdon Green.
-  const {wood}=parkPlanting(s)
   wood([[4727,1014],[5016,874],[5128,887],[5307,1111],[5130,1275],
     [4944,1372],[4831,1398]],20,14,21)
   parcel([[4623,1502],[4831,1398],[4972,1371],[5340,1137],[5156,1353],
@@ -192,7 +185,9 @@ export function horspath(s){
   churchRoad()
   farms()
   greenHouses()
-  gardens(s)
+  const planting=estatePlanting(s,[horspathRoads,southeastRoads])
+  gardens(s,planting)
   green()
-  outskirts(s)
+  outskirts(s,planting)
+  planting.finish()
 }

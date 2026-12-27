@@ -10,7 +10,7 @@ import {stoneTrace} from '../../architecture/stoneTrace.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {churchyard} from './allSaintsYard.js'
 import {panel} from '../../architecture/craft/oak.js'
-import {column,acanthus} from '../../architecture/classical/orders.js'
+import {repeatColumn,acanthus} from '../../architecture/classical/orders.js'
 import {entablature,coffers,pediment,porchSteps,sill} from '../../architecture/classical/portico.js'
 import {stairApproach} from '../../architecture/circulation/approach.js'
 import {stoneBalustrade} from '../../architecture/balustrade.js'
@@ -90,8 +90,7 @@ function portico(a,x,north){
     p.box(k*1.104,3.37,.116,.226,3.86,.285,dress)
     p.box(k*1.124,5.16,.163,.32,.28,.36,wall)
   }
-  repeatRelief(p,places,g=>column(g,{y:base,height:9.25-base,radius:.257,order:'corinthian',drums:8,colour:ash,trim:fine}),
-    g=>column(g,{y:base,height:9.25-base,radius:.257,distant:true,order:'corinthian',colour:ash}))
+  repeatColumn(p,places,{y:base,height:9.25-base,radius:.257,order:'corinthian',drums:8,colour:ash,trim:fine})
   // Shallow segment over the leaves, triangular pediment above the order.
   p.box(0,5.365,.14,2.63,.196,.41,dress)
   pediment(p,{y:5.48,z:.28,width:2.58,depth:.3,rise:.46,round:true,colour:fine,stonework:ash})

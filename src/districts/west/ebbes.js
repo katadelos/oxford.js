@@ -1,9 +1,9 @@
+import {preview} from '../../core/inspection.js'
 import {hippedRange} from '../../architecture/hipped.js'
 import {stoop,eavesDrain,ebbesCourts} from './ebbesCourts.js'
 import {ebbesGasStreet} from './ebbesGasStreet.js'
 import {holyTrinity} from './holyTrinity.js'
 import {churchSouth} from './churchSouth.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {paradiseSquare} from './paradiseSquare.js'
 import {paradise} from './paradise.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -12,72 +12,6 @@ import {masonry,material} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
 import {face,pitch,stack,door,slate,iron,oak,trim,ash,stone,brick,pane,sides,pi} from '../../architecture/range.js'
 
-// OS town plan, 1:500, redrawn in Hassall et al., Oxoniensia 49
-// (1984), pp.273–275 fig.62, checked against the adjoining 25-inch
-// sheets. Follow the old lines before the clearance and Westgate.
-const road=(w,...line)=>[line,w,true]
-const path=(...line)=>[line,2.1,false]
-// OS city and college insets. Kerbs are inferred between doorsteps
-// where the lettering obscures the narrow flags on Church Street.
-// Keep the school forecourt and the long eastern gardens off the road.
-export const squareStreets=[
-  profiledStreet([
-    [60,450,6.1,1.32,1.19],[66,455.59,4.91,1.21,1.2],[76,457.74,4.96,1.14,1.19],
-    [87,459.31,5.23,1.17,1.26],[101,463.26,3.92,1.11,1.16],[115,465.83,3.76,1.02,1.07],
-    [134,468.54,3.57,1,1.05],[155,467.48,3.83,1.02,1.08],[180,465.8,5.08,1.19,1.24],
-    [207,464.7,4.42,1.11,1.12],[218,461,6,2,1.8]
-  ],true),
-  profiledStreet([
-    [53,451.6,6,1.4,1.34],[50.13,461,5.1,1.29,1.24],[47.05,477,4.46,1.18,1.17],
-    [43.58,492,4.45,1.14,1.21],[41,502.2,4.54,1.17,1.14],[37.8,522,4.1,1.07,1.09],
-    [35.19,540,4.26,1.16,1.13],[30,575,4.48,1.19,1.14]
-  ],true),
-  profiledStreet([
-    [-15.5,491.5,4.15,1.05,1.12],[-18.36,508,3.85,1.09,1.02],[-21.3,524,4,1.13,1.05],
-    [-24.36,540,4.15,1.09,1.07],[-27.54,557,4.06,1.1,1.11],[-29.1,564.6,4.3,1.12,1.15]
-  ],true),
-  profiledStreet([
-    [-15.5,491.5,4.15,1.05,1.12],[-6,493.35,4.34,1.11,1.04],[17,498.3,4,1.15,1.13],
-    [41,502.2,4.54,1.17,1.14],[56,504.85,3.85,1.06,1.03],[68,507,3.74,1.02,1.11],[90.5,509,4.13,1.09,1.11]
-  ],true),
-  profiledStreet([[-29.1,564.6,4.3,1.12,1.15],[-14,567.18,4.17,1.14,1.19],
-    [7,571.18,4.01,1.16,1.17],[30,575,4.48,1.19,1.14]],true),
-  profiledStreet([[101,463.26,3.92,1.11,1.16],[98,484,3.23,.93,.98],[93,497,4.08,1.1,1.09],
-    [90.5,509,4.13,1.09,1.11],[88.35,522,4.04,1.08,1.06],[84.5,542,4.12,1.1,1.12]],true),
-  profiledStreet([[84.5,542,4.12,1.1,1.12],[100,546,4.07,1.12,1.13],[126,553,3.95,1.09,1.04],
-    [141,557,3.97,1.04,1.08],[151,553.69,3.91,1.06,1.09],[179,561,4.6,1.2,1.2],[218,565,4.6,1.19,1.14]],true)
-]
-export const ebbesRoads=[
-  ...squareStreets,
-  path([30,575],[62,581]),
-  road(4.1,[100,546],[93.5,578],[89,599],[84,629.5],[96,663]),
-  path([126,553],[134,514]),
-  path([141,557],[134,571],[127,598]),
-  path([124,510],[144,514],[170,522],[184,525],[219,532]),
-  path([-53,576],[-37,590],[-17,602],[-6,607],[15,605],[46,601],[62,597],[89,592]),
-  // OX19PS13 fig.2. Round the south face of the Old Malthouse to the stream.
-  path([-62,495.3],[-57,492.4],[-48,486.53],[-46,482.1],[-44,481],[-20,462]),
-  path([-43,501],[-16,505]),
-  // The kink at Union Street separates Abbey Place from New Street.
-  road(6.4,[-84,581],[-56,615],[-29,645],[-11,642],[28,637],[57,633.5],[84,629.5],[118,622],[166,614]),
-  path([-10,642],[-6,669]),
-  road(4.7,[179,561],[175,584],[169,604],[166,614],[170,645]),
-  path([171,600],[194,604],[212,610]),
-  road(5.7,[-29,645],[-26,668],[-10,710],[15,769],[42,824],[57,856]),
-  road(6.7,[-76,737],[-42,724],[-10,710],[49,684],[96,663],[142,652],[170,645],[186,638]),
-  road(6.4,[-86,815],[-37,793],[15,769],[67,746],[116,724],[157,703],[190,689]),
-  road(4.5,[95,783],[137,759],[166,747],[195,731]),
-  path([179,769],[198,768]),
-  road(5.3,[-75,876],[-13,850],[42,824]),
-  // OS Grandpont inset. Sadler Street at Pike Street and Dale
-  // Street, then the gap between the timber staging posts.
-  road(4.5,[-37,793],[-24,821],[-13,850],[4.45,878.12]),
-  road(3.7,[4.45,878.12],[57,856]),
-  road(4.5,[4.45,878.12],[16.31,904.19],[22.625,922.56],[26.74,933]),
-  road(4.6,[-60,938],[-24,922],[16.31,904.19],[22,900]),
-  path([-60,938],[-71,916],[-87,882],[-75,876]),
-  path([146,827],[171,821],[204,817])
-]
 const clay='#965742',dark='#6d4839',tile='#825443',lime='#dbcbb0',roof='#54535a'
 function plot(s,x,z,a){return placed(s.level(x,z),x,z,a,0)}
 function line(s,x,z,X,Z){
@@ -165,7 +99,8 @@ function churches(s){
   }
   // Oxford Illustrated, p.124, and Sharpe, Church Bells of Oxfordshire
   // p.324. Holy Trinity (1845), stone nave, side aisles and bell turret.
-  holyTrinity(s)
+  // The workshop registers this range independently.
+  if(!preview)holyTrinity(s)
 }
 function terraces(s){
   churchSouth()

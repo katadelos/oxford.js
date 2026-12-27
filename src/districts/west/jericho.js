@@ -1,67 +1,10 @@
 import {entrance} from '../../architecture/door.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
+import {jerichoGrid as point} from '../../survey/westStreetSurvey.js'
 import {framedSash} from '../../core/sash.js'
-import {jerichoCourts,jerichoPoint} from './jerichoCourts.js'
+import {jerichoCourts} from './jerichoCourts.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 
-// Half-metre tracings from the district sheet with the same fixed BNG
-// origin as the north survey. Retain King and Cardigan before clearance.
-// Oxford City Council, Jericho Study (2010), pp. 33–53, and OUDES
-// history exhibition, 50 Years of Jericho. EA surface minus terrain
-// profiles give typical central ridges 7–9 m, Crescent 10–13 m.
-// The rows follow individual mapped front walls. Internal divisions,
-// paint, openings, rear yards and lost roof profiles are approximate.
-const point=(x,z)=>[x/2-425,z/2-640]
-const road=(w,...points)=>[points.map(t=>point(...t)),w,true]
-const lane=(width,...points)=>[points.map(([u,v])=>jerichoPoint(u,v)),width,true]
-export const jerichoRoads=[
-  // NLS OS Jericho inset, SP 508 067. Richmond Road and Walton
-  // Crescent, measured in BNG metres. Keep the planted strips outside
-  // the dashed kerbs and the setback of the Crescent's south gardens.
-  profiledStreet([
-    [-60.5,-243.5,7.1,1.86,1.76],[-85,-240.7,7.1,1.91,1.97],[-105.8,-239.5,7.1,1.95,2.12],
-    [-151,-234.8,7.1,1.91,1.99],[-187,-229,7.1,2.14,1.91],[-197.5,-227.5,7,2.3,1.93],
-    [-220,-226.6,7,2.18,1.98],[-250,-227.2,7.2,2.24,1.99],[-276,-228,7.1,2.18,1.89],
-    [-311,-230,6.8,2.15,1.96],[-399,-234,6.5,1.82,1.93],[-454.5,-237,6.4,1.73,1.86],
-    [-486.5,-234.5,6.4,1.73,1.86]
-  ],true),
-  profiledStreet([
-    [-276,-228,6.5,2.15,2],[-260.8,-246,6.7,2.24,2.2],[-240,-263.4,6.5,2.15,2.32],
-    [-217.5,-279.6,6.4,2.11,2.37],[-193,-294.9,6.5,2.11,2.36],[-175,-304.2,6.7,2.2,2.38],
-    [-147,-315.1,6.7,2.13,2.36],[-116.4,-324.2,6.6,1.96,2.31],[-94,-327.8,6.5,1.91,2.31],
-    [-74,-330,6.3,1.92,2.23]
-  ],true,{right:'profile'}),
-  profiledStreet([
-    [-116.4,-324.2,4.6,1.51,1.47],[-113.6,-301,3.96,1.12,1.14],[-110,-272,3.85,1.11,1.12],
-    [-105.8,-239.5,4.3,1.26,1.33],[-101.7,-210,4.4,1.29,1.35],[-96,-161.4,4.4,1.39,1.42]
-  ],true),
-  road(4.9,[455,825],[471,975]),
-  // OS frontage to frontage. Albert turns north beyond Victor Street.
-  // Keep Union, the commercial lane behind Walton, and Allam distinct.
-  lane(6.1,[88,210],[93,158],[95,120],[96.6,72.5],[96.9,-5],[96.6,-53.4],[100.4,-100.7],[104.2,-150],[102,-194]),
-  lane(5.4,[-5,130],[19,122.2],[95,120],[175,116]),
-  lane(6.5,[321.83,62.36],[279.91,63.23],[188.9,67.64],[180,68.8],[96.6,72.5],[1.3,74.3],[-1,6],[-51,6]),
-  lane(5.7,[175,116],[180,68.8],[185.3,-10.2],[187.5,-65]),
-  lane(4.7,[279.91,63.23],[277,3],[276.97,-15.84],[275.06,-66.19]),
-  lane(6,[318.58,-16.32],[276.97,-15.84],[185.3,-10.2],[96.9,-5],[0,2]),
-  lane(5.1,[318.39,-67.23],[275.06,-66.19],[187.5,-65],[177,-62],[96.6,-53.4]),
-  lane(6,[316.65,-116.18],[175,-104.5],[100.4,-100.7],[14,-100]),
-  lane(5.4,[173.4,-194],[175,-104.5],[177,-62]),
-  lane(6.1,[313.18,-195.1],[238,-194.8],[173.4,-194],[102,-194],[63,-194]),
-  lane(4.6,[104.2,-150],[69,-156],[38,-162]),
-  lane(5.7,[63,-194],[39,-155.8],[14,-100],[1,-52],[0,2],[1.3,74.3],[1.7,100],[-5,130]),
-  lane(5.5,[1,-52],[96.6,-53.4]),
-  [[[-565,-373],[-538,-383.4],[-511.86,-393.96]],3.4,true],
-  lane(2.2,[216.4,-65.5],[216,-33.7],[216,-12.1]),
-  lane(2.6,[96,-30.2],[130,-30.3],[151,-32]),
-  lane(3.2,[-1,6],[-22,4]),
-  lane(5.1,[-51,6],[-55,56],[-56,76],[-7,82]),
-  lane(4.2,[-7,82],[-5,130]),
-  road(4.6,[-218,57],[-53,-48]),
-  road(7.1,[60,-246],[-10,-272],[-124,-318],[-209,-337],[-324,-356],[-413,-361]),
-  road(5.1,[-209,-337],[-213,-455])
-]
 export function jericho(s){
   const red='#a16048',clay='#995442',dark='#885244',stock='#bca171',pale='#dfcfaf',ash='#ccb999',white='#ddd4c0',iron='#353831',slate='#565760',glass='#3e494a',pi=Math.PI,two=[-1,1]
   const doors=['#344842','#503a2c','#383c42','#633b30','#30444a']

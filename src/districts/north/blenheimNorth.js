@@ -35,24 +35,31 @@ function parkWalks(walk){
     [-6827,-10279],[-6795,-10341],[-6774,-10399],[-6774,-10422]],2.8)
 }
 
-function grandAvenue(line){
+function grandAvenue({line,close}){
   // Three pairs each side. The narrow central pairs run down to the
   // older blocks framing the Column. The north edge cuts the diamond.
+  // The 1977–79 limes replace the 9th Duke's lost elm avenue
+  // (Management Plan §10.4.8). Elm in the older blocks is inferred.
+  const rank=(points,step,low,high)=>line(points,step,low,high,0,'elm')
   for(const side of [-1,1]){
     const p=(x,z)=>avenue(x*side,z)
+    // A footpath crosses through the inner double rank just uphill
+    // of the statue. Keep the openings cut by the actual path.
+    close(...p(36,-34),12,'elm',6)
+    close(...p(46,-36),10.5,'elm',6)
     for(const x of [36,46,83,94,115,126]){
       const end=x>100?141:120
       if(side>0&&x>100){
-        line([p(x,-812),p(x,-512)],12,8,13)
-        line([p(x,-359),p(x,end)],12,8,13)
-      }else line([p(x,x>80?-805:-794),p(x,end)],12,9,14)
+        rank([p(x,-812),p(x,-512)],12,8,13)
+        rank([p(x,-359),p(x,end)],12,8,13)
+      }else rank([p(x,x>80?-805:-794),p(x,end)],12,9,14)
     }
-    for(const x of [55,64,73])line([p(x,-60),p(x,100)],10,16,22)
+    for(const x of [55,64,73])rank([p(x,-60),p(x,100)],10,16,22)
     for(const inset of [0,10]){
       const tip=p(214-2*inset,-995+inset),base=p(37+inset,-824-2*inset)
-      line([base,p(37+inset,-995+inset),tip,base],12,8,12)
-      line([p(89+inset,-811),p(249+inset,-984)],12,8,12)
-      line([p(35+inset,-1100),p(35+inset,-1026-inset),p(203-2*inset,-1026-inset)],12,8,12)
+      rank([base,p(37+inset,-995+inset),tip,base],12,8,12)
+      rank([p(89+inset,-811),p(249+inset,-984)],12,8,12)
+      rank([p(35+inset,-1100),p(35+inset,-1026-inset),p(203-2*inset,-1026-inset)],12,8,12)
     }
   }
 }
@@ -68,7 +75,7 @@ function northClumps({wood,line,stand}){
       const t=i*Math.PI/6
       ring.push([a+r*Math.cos(t),b+r*Math.sin(t)])
     }
-    wood(ring,11,r>22?15:9,r>22?22:15)
+    wood(ring,11,r>22?15:9,r>22?22:15,0,'beech')
   }
   wood([[-7248,-10844],[-7220,-10888],[-7182,-10895],[-7142,-10869],
     [-7119,-10813],[-7165,-10774],[-7214,-10793]],14,16,24)
@@ -115,7 +122,7 @@ function rosamond({wood,line,stand}){
   }
 }
 
-function queenPool({wood,line,stand}){
+function queenPool({wood,line,stand,close}){
   // OS site of King's Palace and the Fishery Cottage side of the
   // pool. The east shore is deliberately open below Woodstock Gate.
   wood([[-7175,-10238],[-7155,-10235],[-7127,-10199],[-7067,-10169],
@@ -149,17 +156,22 @@ function queenPool({wood,line,stand}){
     [-6933,-9950,14],[-6922,-9945,13,true],[-6914,-9952,20,true],[-6903,-9946,16],
     [-6911,-9936,19],[-6900,-9934,24,true],[-6892,-9940,13,true]])stand(a,b,h,pine)
   // NMR 4768/25 c.1900 (Parkland Management Plan, viewpoint 1).
-  // Brown's beech clumps frame all four corners of the Grand Bridge.
-  line([[-7182,-9994],[-7185,-10016],[-7223,-10045]],13,18,24)
-  line([[-7181,-9968],[-7175,-9958],[-7169,-9964]],9,20,25)
-  line([[-7118,-9977],[-7104,-9994],[-7118,-10006]],10,19,25)
-  line([[-7102,-9851],[-7091,-9846],[-7094,-9831],[-7105,-9839]],9,19,25)
-  line([[-7055,-9880],[-7041,-9880],[-7037,-9865],[-7051,-9868]],9,19,24)
+  // Brown's beech clumps frame all four corners of the Grand Bridge
+  // (§4.2.17). The trees step away on the pool side of the north end.
+  // Preserve the clear flanks of the causeway and the gap to the next
+  // group on the Rosamond drive. Individual bole heights estimated.
+  line([[-7182,-9994],[-7185,-10016],[-7223,-10045]],13,18,24,0,'beech')
+  for(const [a,b,h] of [
+    [-7181,-9968,21],[-7175,-9958,24],[-7169,-9964,22],
+    [-7118,-9977,24],[-7111,-9985,21],[-7104,-9994,23],[-7118,-10006,19],
+    [-7102,-9851,20],[-7091,-9846,24],[-7094,-9831,22],[-7105,-9839,19],
+    [-7055,-9880,21],[-7041,-9880,24],[-7037,-9865,23],[-7051,-9868,20]
+  ])close(a,b,h,'beech')
 }
 
 export function northPark(planting){
   parkWalks(planting.walk)
-  grandAvenue(planting.line)
+  grandAvenue(planting)
   northClumps(planting)
   rosamond(planting)
   queenPool(planting)

@@ -3,8 +3,7 @@ import {sheepStreet} from './burfordSheep.js'
 import {burfordStreets} from './burfordStreets.js'
 import {burfordPriory} from './burfordPriory.js'
 import {burfordChurch} from './burfordChurch.js'
-import {burfordBridges,burfordDeck} from './burfordBridge.js'
-export {burfordDeck}
+import {burfordBridges} from './burfordBridge.js'
 
 export function burfordLanes(g){
   burfordBridges()

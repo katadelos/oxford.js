@@ -1,4 +1,3 @@
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../architecture/door.js'
@@ -10,17 +9,6 @@ import {mouldings,profiledSupport} from '../../architecture/nearby.js'
 import {material,masonry} from '../../architecture/materials.js'
 import {gradedSill,run,wall,brick,slate,sides,face,pitch,iron,stack,sash,door,pane} from '../../architecture/range.js'
 import {terrace,works,range,worksLight,loading} from './thomasFabric.js'
-
-// Botley OS 25-inch, plots 42, 44 and 240, c.1914. The side streets
-// have solid building lines but no separate dotted kerbs. Infer narrow
-// flags within those lines. The yard entrance stops at the weighbridge.
-export const bulstakeRoads=[
-  profiledStreet([[-1405,256,4.9,1.32,1.32],[-1402.5,267,4.9,1.32,1.32],
-    [-1404.8,296,4.8,1.96,2.02],[-1412.5,378.5,4.8,2.06,2.11]],true),
-  profiledStreet([[-1343,267,4.8,1.24,1.24],[-1338.3,277,4.8,1.24,1.24],
-    [-1340.6,301,4.8,1.27,1.27],[-1348.4,385.3,4.7,1.27,1.27]],true),
-  [[[-1337,267.7],[-1336.2,259],[-1333.6,253],[-1324,244],[-1320,235]],3.5,false]
-]
 
 // Oxfordshire Gardens Trust, Oatlands report p 4, 1876 and 1899 plans.
 // Graham, Oxford housing study (1985), PDF p 134, Hester's 16 ft lots.

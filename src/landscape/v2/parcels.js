@@ -1,122 +1,55 @@
-import * as T from 'three'
 import {run,groundLevel} from '../../architecture/range.js'
-import {addAtLevel} from '../../core/site.js'
-import {mitres} from '../../survey/streetProfile.js'
-import {world} from '../../survey/southRoads.js'
+import {boundaries as crawley} from '../../survey/crawleyLandscape.js'
+import {path} from '../cover.js'
+import {division,boundaryRun} from './parcelsPlan.js'
+import {fieldHedges} from './fieldHedges.js'
 import {laidHedge} from './hedges.js'
-import {heightAt} from '../terrain.js'
-import {parcel,path,surface} from '../cover.js'
-import {division} from './parcelsPlan.js'
+import {workedField} from './cultivation.js'
+import {farmTrack,gateWear} from './wear.js'
 
-const crops={
-  hay:{colour:'#a6a052',height:.35},pasture:{colour:'#88944d',height:.19},
-  marsh:{colour:'#6c8348',height:.4},wood:{colour:'#6b783f',height:.08},orchard:{colour:'#83924e',height:.115},
-  arable:{colour:'#b4a05c',height:.61}
-}
 const verge={colour:'#788544',height:.31,priority:4}
-const timber='#776049',pale='#957d56'
-const bankMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+const timber='#776049',pale='#957d56',iron='#433933'
 
-function field({points,use},angle){
-  const material={...crops[use],priority:use==='orchard'?3:1}
-  parcel(points,material)
-  if(use!=='arable'&&use!=='hay')return
-  const x=points.map(p=>p[0]),z=points.map(p=>p[1])
-  const a=Math.min(...x),b=Math.min(...z),r=Math.hypot(Math.max(...x)-a,Math.max(...z)-b)
-  // The headland is the turning strip; the same direction is used for
-  // the moving field of near-eye crop geometry. Clip to the enclosure.
-  const arable=use==='arable'
-  surface([a,b,Math.max(...x),Math.max(...z)],{...material,colour:arable?'#ae934d':'#9a9948'},g=>{
-    g.beginPath()
-    for(const [u,v] of points)g.lineTo(u,v)
-    g.closePath()
-    g.clip()
-    g.translate(a,b)
-    g.rotate(angle)
-    g.beginPath()
-    g.lineWidth=arable?1.35:2.9
-    for(let row=-r;row<r;row+=arable?3.45:6.2){
-      g.moveTo(-r,row)
-      g.lineTo(r,row)
+// Pytts Farm, Fulbrook, POX0118238 (1906). Five rails, diagonal rising
+// from the hanging end, a pair of leaves at the broader entrance.
+// The widths and which way a leaf was left open are interpretations.
+// Use the actual flank of the cut for the folded leaf and its obstacle.
+function gate({from,to,before,after,boundary}){
+  const {width,brush}=boundaryRun(boundary)
+  const gap=Math.hypot(from[0]-to[0],from[1]-to[1])
+  const reach=(p,q)=>q?Math.hypot(q[0]-p[0],q[1]-p[1]):0
+  const left=reach(from,before),right=reach(to,after)
+  const pair=gap>4.1&&Math.min(left,right)>gap*.5
+  const hangLeft=left>=gap||left>=right
+  const span=(gap-.24)/(pair?2:1)
+  function jamb(p,q,back,side,hang){
+    const dx=p[0]-q[0],dz=p[1]-q[1]
+    const along=back&&dx*(back[0]-p[0])+dz*(back[1]-p[1])>.85*gap*reach(p,back)
+    const end=along?back:[p[0]+dx,p[1]+dz]
+    const f=run(...p,...end),x=-f.w/2
+    // Keep the hinge outside the brush, tucked against the shoulder.
+    // When a gate straddles a bend use the outside of the elbow.
+    const angle=(dx*(end[1]-p[1])-dz*(end[0]-p[0]))/(gap*f.w)
+    if(Math.abs(angle)>.09)side=-Math.sign(angle)
+    const seat=side*Math.max(0,width*.5-.052),z=seat+.154*side
+    const foot=groundLevel(f,x,seat)
+    f.box(x,foot+.56,seat,.193,1.58,.193,timber)
+    f.obstacle(x,seat,.193,.193)
+    if(!hang||span<.48)return
+    const u=x+.056,v=u+span
+    const y=Math.max(foot,groundLevel(f,u,z)),h=Math.max(y-.08,groundLevel(f,v,z))
+    for(const [a,b] of [[u,y],[v,h]])f.box(a,b+.679,z,.104,1.105,.082,timber)
+    for(const k of [.224,.437,.651,.883,1.127])f.beam(u,y+k,z,v,h+k,z,k>1?.086:.062,pale)
+    f.beam(u,y+.224,z+.061*side,v,h+1.127,z+.061*side,.069,timber)
+    for(const k of [.224,1.127]){
+      f.box(x,y+k,seat+.118*side,.042,.124,.093,iron)
+      const strap=Math.min(span*.32,.38)
+      f.box(u+strap*.5,y+k,z-.049*side,strap+.09,.041,.018,iron)
     }
-    g.stroke()
-  })
-  path([...points,points[0]],arable?7.6:3.4,{colour:arable?'#998747':'#86914c',height:.22,priority:2})
-}
-
-// Long low spoil banks frame the drainage cut. Keep the wet bottom on the
-// shared terrain, rather than opening a gap below the coarse valley mesh.
-function drain(points){
-  path(points,2.54,verge)
-  path(points,1.23,{colour:'#625735',height:.12,priority:5})
-  path(points,.65,{colour:'#3d4930',height:.027,priority:6})
-  bank(points,false)
-}
-function bank(points,hedge){
-  const normals=mitres(points)
-  const positions=[],colors=[],indices=[]
-  for(let i=1;i<points.length;i++){
-    const [a,b]=points[i-1],[x,z]=points[i],n=Math.ceil(Math.hypot(x-a,z-b)/1.8)
-    for(let j=i===1?0:1;j<=n;j++){
-      const t=j/n,A=a+(x-a)*t,B=b+(z-b)*t
-      const [u,v]=normals[i-1].map((q,k)=>q+(normals[i][k]-q)*t)
-      const h=.24+.047*Math.sin(.71*A+.41*B),k=positions.length/3
-      const section=hedge?[
-        [0,.66*h,.09,.068,.029],[.46,h*.72,.11,.094,.041],[.79,h*.47,.139,.164,.036],[1.21,-.08,.107,.124,.033]
-      ]:[
-        [.32,-.04,.085,.065,.025],[.72,h,.125,.143,.041],[1.07,h*.88,.174,.194,.068],[1.68,-.075,.117,.133,.033]
-      ]
-      for(const sign of [-1,1])for(const [d,y,r,g,f] of section){
-        const X=A+u*d*sign,Z=B+v*d*sign
-        positions.push(X,heightAt(...world(X,Z))+y,Z)
-        colors.push(r,g,f)
-      }
-      if(k)for(const d of [0,1,2,4,5,6]){
-        const p=k+d
-        if(d<4)indices.push(p-8,p,p+1,p-8,p+1,p-7)
-        else indices.push(p-8,p+1,p,p-8,p-7,p+1)
-      }
-    }
+    f.obstacle((u+v)*.5,z,span+.104,.17)
   }
-  const shape=new T.BufferGeometry()
-  shape.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  shape.setIndex(indices)
-  shape.computeVertexNormals()
-  const bank=new T.Mesh(shape,bankMaterial)
-  bank.receiveShadow=true
-  addAtLevel(bank)
-}
-
-function fence(points){
-  for(let i=1;i<points.length;i++){
-    const f=run(...points[i-1],...points[i]),n=Math.ceil(f.w/2.75)
-    f.obstacle(0,0,f.w,.18)
-    for(let j=0;j<=n;j++){
-      const x=f.w*(j/n-.5),y=groundLevel(f,x,0)
-      if(!j||j<n||i===points.length-1)f.box(x,y+.49,0,.116,1.25,.116,timber)
-      if(j){
-        const prev=x-f.w/n
-        for(const h of [.45,.93])f.beam(prev,groundLevel(f,prev,0)+h,.083,x,y+h,.083,.077,pale)
-      }
-    }
-  }
-}
-
-// Open field gate. Carry weight on the hanging post; leave the clear gap.
-// The leaf rests back alongside the preceding hedge.
-function gate({from,to}){
-  const f=run(...from,...to),w=f.w-.26,x=-f.w/2
-  for(const u of [x,-x]){
-    f.box(u,groundLevel(f,u,0)+.58,0,.2,1.52,.2,timber)
-    f.obstacle(u,0,.2,.2)
-  }
-  const y=groundLevel(f,x,0),end=Math.max(y,groundLevel(f,x-w,0))
-  for(const h of [.25,.48,.71,.94,1.17])f.beam(x,y+h,.64,x-w,end+h,.64,.073,pale)
-  for(const [u,v] of [[x,y],[x-w,end]])f.box(u,v+.71,.64,.102,1.07,.088,timber)
-  f.beam(x,y+.25,.69,x-w,end+1.17,.69,.074,timber)
-  for(const h of [.28,1.12])f.box(x,y+h,.34,.046,.053,.7,'#433933')
-  f.obstacle(x-w/2,.64,w,.12)
+  jamb(from,to,before,-brush,pair||hangLeft)
+  jamb(to,from,after,brush,pair||!hangLeft)
 }
 
 // The short F.B. over a drain has no raised approaches. Lay boards on
@@ -139,24 +72,43 @@ function planks(points,i,width){
   }
 }
 
-export function farmlandV2(g,{parcels,paths,boundaries,cropAngle}){
+export function farmlandV2(g,{parcels=[],paths=[],boundaries=[],cropAngle}){
   const {fields,runs,gates}=division(parcels,boundaries)
-  for(const p of fields.values())field(p,cropAngle)
-  for(const run of runs){
-    const {kind,points,uses}=run
-    if(kind==='ditch')drain(points)
-    else if(kind==='fence')fence(points)
-    else{
-      path(points,2.65,verge)
-      bank(points,true)
-      laidHedge(g,points,uses.has('arable')?1.52:1.21,run)
+  for(const p of fields.values())workedField(p,cropAngle)
+  const sections=[],banks=[]
+  for(const line of runs){
+    const run=boundaryRun(line)
+    if(!run)continue
+    const {points,management,width}=run
+    if(management==='formal'){
+      laidHedge(g,points,run.height,run)
+      continue
     }
+    if(management==='ditch'){
+      path(points,.76*width,verge)
+      path(points,.37*width,{colour:'#625735',height:.12,priority:5})
+      path(points,.18*width,{colour:'#3d4930',height:.027,priority:6})
+    }else if(management==='laid'||management==='trimmed'||management==='overgrown'){
+      if(line.height==null&&line.uses.has('arable'))run.height=1.52
+      const breadth=Math.max(2.42,width+1.02)
+      path(points,breadth+.23,verge)
+      path(points,width*.84,{colour:'#675933',height:0,priority:5},'bottom')
+      banks.push({points,management:'bank',width:breadth,height:.2,brush:run.brush})
+      run.lift=.128
+    }else if(management==='wall'||management==='mortared'){
+      path(points,width+.48,{colour:'#797948',height:.135,priority:4})
+    }
+    sections.push(run)
   }
-  for(const g of gates)gate(g)
+  // The permanent Windrush ground survey already records its own cuts.
+  fieldHedges(g,sections,boundaries!==crawley)
+  fieldHedges(g,banks,false)
+  for(const opening of gates){
+    gate(opening)
+    gateWear(opening,paths)
+  }
   for(const {points,width,bridgeAt} of paths){
     if(bridgeAt!==undefined)planks(points,bridgeAt,width)
-    path(points,width+.95,{colour:'#8d914d',height:.085,priority:16})
-    path(points,width,{colour:'#b39b72',height:0,priority:17})
-    if(width>2.7)path(points,.89,{colour:'#929250',height:.08,priority:18})
+    farmTrack(points,width)
   }
 }

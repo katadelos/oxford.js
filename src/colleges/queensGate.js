@@ -10,7 +10,7 @@ import {placed} from '../core/placement.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {arcade} from '../architecture/arcade.js'
-import {column} from '../architecture/classical/orders.js'
+import {repeatColumn} from '../architecture/classical/orders.js'
 import {entablature} from '../architecture/classical/portico.js'
 import {jointedArch,rusticatedWall} from '../architecture/masonry/jointedStone.js'
 import {repeatRelief} from '../architecture/nearby.js'
@@ -49,7 +49,7 @@ function gateOrder(s){
     for(let i=0;i<5;i++)bands.push({x,z,y:2.43+i*.786,yaw:i*1.71+u})
   }
   const order={height:4.43,y:1.82,radius:.332,ratio:.89,order:'tuscan'}
-  repeatRelief(s,shafts,g=>column(g,order),g=>column(g,{...order,distant:true}))
+  repeatColumn(s,shafts,order)
   repeatRelief(s,bands,vermiculation)
 }
 
@@ -170,7 +170,7 @@ function lantern(f,model){
     bay.part('arch',{kind:'arch',x:0,y:10.49,width:2.09,height:4.8,spring:11.91,rise:.981})
   }
   const order={order:'tuscan',y:8.088,height:3.632,radius:.199,drums:4,ratio:.856}
-  repeatRelief(f,shafts,g=>column(g,order),g=>column(g,{...order,distant:true}))
+  repeatColumn(f,shafts,order)
   repeatRelief(f,pairs,impost)
   repeatRelief(f,arches,drumArch)
   // Iron tension ring visible through the arcade.

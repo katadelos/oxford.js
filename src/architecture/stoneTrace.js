@@ -1,4 +1,5 @@
 import {ShapeUtils,Vector2} from 'three'
+import {profiles} from '../core/inspection.js'
 
 // A trace is a closed list of [x,y] points, without a duplicate endpoint.
 // Triangulate just the exposed plane. Matched contours at successive
@@ -6,12 +7,14 @@ import {ShapeUtils,Vector2} from 'three'
 export function stoneTrace(quad){
   function plane(colour,z,outline,holes=[]){
     if(!Number.isFinite(z)||outline.length<3)throw Error('Invalid stone plane')
+    profiles?.checkFace(outline,holes,quad,z)
     const points=[outline,...holes].flat().map(([x,y])=>[x,y,z])
     const loop=path=>path.map(([x,y])=>new Vector2(x,y))
     for(const [a,b,c] of ShapeUtils.triangulateShape(loop(outline),holes.map(loop)))
       quad(colour,points[a],points[b],points[c])
   }
   function bevel(colour,front,z,back,depth){
+    profiles?.checkBevel(front,back,z,depth,quad)
     if(front.length<3||front.length!==back.length||!Number.isFinite(z+depth))
       throw Error('A stone bevel needs matching contours and finite depths')
     for(let i=0;i<front.length;i++){

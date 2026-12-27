@@ -1,14 +1,12 @@
 import {bearing as seat,attach} from '../geometry/bearings.js'
-import {repeatRelief} from '../nearby.js'
-import {column,plinthRadius} from './orders.js'
+import {repeatColumn,plinthRadius} from './orders.js'
 import {entablature as beam} from './portico.js'
 
 // Each row shares one pattern, including its reduced distant silhouette.
 // The level at the foot of the plinth and the underside of the architrave
 // are common to the round, square and engaged members of an order.
 export function columnRow(f,places,{base,bearing,...section}){
-  const spec={...section,y:base,height:bearing-base}
-  repeatRelief(f,places,g=>column(g,spec),g=>column(g,{...spec,distant:true}))
+  repeatColumn(f,places,{...section,y:base,height:bearing-base})
 }
 
 function pedestalBed(pedestals,{id,x,z,base,height,r,engaged,back=z-r}){

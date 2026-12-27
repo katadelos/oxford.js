@@ -1,4 +1,5 @@
 import {millRooms} from './witneyMill.js'
+import {millWorker} from './millStations.js'
 
 // Early's, c.1904, before the January 1905 fire. OHC B1/8/1/2Y/1–2
 // (1891, 1893) name the stock house, weaving shed, boiler house,
@@ -62,5 +63,11 @@ const plan={
   office:[facing('office',-2.99,-1.92),row('office',-4.72,-1.92)]
 }
 
-export const millFloors=Object.entries(millRooms).flatMap(([name,room])=>
-  plan[name].map((layout,n)=>({name,room,n,floor:room.floor+n*millStorey,layout})))
+// Keep one set of operator positions for both clearance and animation.
+export const millHalls=Object.entries(millRooms).map(([name,room])=>({
+  room,floors:plan[name].map((layout,n)=>({
+    name,room,n,floor:room.floor+n*millStorey,
+    layout:layout.map(station=>({...station,position:millWorker(station)}))
+  }))
+}))
+export const millFloors=millHalls.flatMap(hall=>hall.floors)

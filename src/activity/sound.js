@@ -3,7 +3,7 @@ import {Vector3,MathUtils} from 'three'
 import {grid,world} from '../survey/southRoads.js'
 import {landUse} from '../landscape/ground.js'
 import {nearestBank,canalLevel,lakeLevel,hinkseyLevel,pondLevel} from '../water/valley.js'
-import {signedDistance,level as riverLevel} from '../water/waterways.js'
+import {signedDistance,level as riverLevel} from '../water/channelLevels.js'
 import {strikes} from '../data/hoofbeats.js'
 import {footsteps} from '../data/footsteps.js'
 import {legs,stride,trot,contact,landing} from './horse.js'
@@ -39,7 +39,7 @@ function murmur(context){
   return buffer
 }
 
-function ambience(output,camera,air,pavement,roof){
+function ambience(output,camera,air,pavement,roof,{footsteps,strikes}){
   const context=output.context,make=sampler(context)
   const street=context.createBiquadFilter(),volume=context.createGain()
   street.type='lowpass'
@@ -348,6 +348,17 @@ export function soundscape(camera,air){
   const enabled=document.getElementById('sound')
   const music=document.getElementById('music'),score=document.getElementById('score')
   let master,effects,mix,standby,active=false,inMap=false
+  let samples=import.meta.prebuilt?null:{footsteps,strikes},loading=false
+  function recordings(){
+    if(samples||loading)return
+    loading=true
+    document.getElementById('terrain').payload('steps.bin').then(bytes=>{
+      samples=JSON.parse(new TextDecoder().decode(bytes))
+    }).catch(error=>{
+      console.warn('Street recordings unavailable',error)
+      loading=false
+    })
+  }
   // Stream only the selected piece. Decoding five full stereo buffers
   // would cost hundreds of megabytes on a phone.
   function play(){
@@ -378,6 +389,7 @@ export function soundscape(camera,air){
     if(!master){
       // Use the media volume on iOS. Ambient Web Audio follows the ringer.
       if(navigator.audioSession)navigator.audioSession.type='playback'
+      recordings()
       const context=new AudioContext()
       master=context.createGain()
       master.gain.value=0
@@ -430,7 +442,7 @@ export function soundscape(camera,air){
   // Synthesis does not require a running audio clock. Prepare the
   // samples during entry even if WebKit is still resuming the context.
   function prepare(pavement,roof){
-    if(master&&enabled.checked)mix??=ambience(effects,camera,air,pavement,roof)
+    if(master&&enabled.checked&&samples)mix??=ambience(effects,camera,air,pavement,roof,samples)
   }
   function update(map){
     if(!master||!enabled.checked||document.hidden)return
@@ -445,7 +457,7 @@ export function soundscape(camera,air){
     // An interrupted clock cannot consume scheduled hoofbeats or exhaust.
     if(!update(false))return
     if(!mix)prepare(pavement,roof)
-    return mix(flight,enclosed,covered)
+    return mix?.(flight,enclosed,covered)
   }
   return {start,prepare,frame,map:()=>update(true),get output(){return active&&master.context.state==='running'?effects:null}}
 }

@@ -5,86 +5,15 @@ import {bartlemasFront,bartlemasRoad,southfieldRoad,minsterRoad,hillTopRoad} fro
 import {cowleyJames,cowleyCrown,cowleyRegent,cowleyBullingdon,cowleyHurst,cowleyMarys} from './cowleyJames.js'
 import {pembrokePairs,princesSchool} from './cowleyNorth.js'
 import {wesleyHall} from './wesleyHall.js'
-import {cowleyShops,cowleyWest as w} from './cowleyShops.js'
-import {divinity,divinityAxis,cowleyEast as e} from './divinity.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
+import {cowleyShops} from './cowleyShops.js'
+import {divinity} from './divinity.js'
+import {cowleyEast as e,cowleyWest as w} from '../../survey/eastStreetSurvey.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {tree,shrub,gardenTree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,stack,opening,arch,door,trim,stone,iron,oak,slate,pane,gilt,pi,sides} from '../../architecture/range.js'
 
-// OS 25-inch, SP5206/5205, before widening. Take c.1905, with Jeune
-// Street and Wesley Hall but before the Co-op replaced the nursery.
-const road=(width,...line)=>[line,width,true]
-const path=(...line)=>[line,3,false]
-export const cowleyRoads=[
-  // NLS OS 25-inch Headington plate, SP 526 058 to SP 533 054.
-  // Follow the tramway and the two changes of bearing at East Avenue.
-  profiledStreet([
-    [...w(0,0),8.8,2.1,2.5],[...w(20,1.6),8.7,2.3,2.4],
-    [...w(54,4.3),8.5,2.1,2.3],[...w(87,5.6),8.3,2.5,2.6],
-    [...w(171,8),8.2,2.8,2.5],[...w(194,9),8.3,2.8,2.6],
-    [...w(247,11),8.6,2.7,2.8],[...w(262,11.6),8.6,2.7,2.8],
-    [...w(302,13),8.8,3,2.7],[...w(342,14.8),8.9,3,2.7],
-    [...w(377,17.7),9.1,3,2.6],[...w(405,21),9.2,3,2.8],
-    [...w(425,24),9.3,3,2.9],[...e(85,12),9.5,3.3,2.9],
-    [...e(109,13),9.6,3.6,2.8],[...e(215,16),9.8,3.3,2.8]
-  ],true),
-  profiledStreet([
-    [...e(215,16),9.8,3.3,2.8],[...e(292,17),10,3,2.5],
-    [...e(367,16),10.1,3,2.6],[...e(387,21),10.3,2.8,2.7],
-    [...e(424,37),10,2.4,2.7],[...e(452,57),9.8,2.2,2.5]
-  ],true),
-  // Iffley Road bends past St John's at the foot of Marston Street.
-  profiledStreet([
-    [1433.4,819.6,8.7,2.7,2],[...w(-28,226),8.6,2.7,2],
-    [...w(1,245),8.5,2.4,2.2],[...w(31,270),8.6,2.6,2.2],
-    [...w(51,291),8.4,2.5,2],[...w(64,303),8.4,2.6,2],
-    [...w(75,314),8.3,2.8,2],[...w(87,339),8.2,2.6,1.9],
-    [...w(110,377),8.3,2.9,1.9],[...w(134,411),8.4,3,2.1],
-    [...w(159,443),8.6,2.9,2.1],[...w(173,462),9,2.7,2.4],
-    [...w(206,485),9,2.5,2.3]
-  ],true),
-  // Retain the short diagonal links and the T junctions at Regent
-  // Street and Denmark Street. The dashed kerb is faint here, so the
-  // division of the full width into footway and carriageway is inferred.
-  road(6,w(87,5.6),w(88,100),w(85,118),w(79,131),w(1,245)),
-  road(6.2,w(194,9),w(194,105),w(193,144),w(181,174),w(147,219),w(97,285),w(75,314)),
-  road(5.8,w(262,11.6),w(261,100),w(256,113),w(247,127)),
-  road(6.3,w(342,14.8),w(335,162),w(329,187),w(292,253),w(255,312),w(219,376),w(173,462)),
-  road(5.5,w(194,105),w(218,112),w(247,127),w(329,187),w(383,213),w(478,257),w(535,285),w(666,351)),
-  road(5.8,w(181,174),w(233,212),w(292,253),w(365,306),w(450,346),w(494,364),w(627,427)),
-  road(5.6,w(97,285),w(152,324),w(219,376)),
-  road(5.6,w(152,324),w(233,212)),
-  road(5.6,w(365,306),w(307,406),w(255,501)),
-  road(5.4,w(450,346),w(408,428),w(370,500)),
-  road(5.8,w(535,285),w(494,364)),
-  // The OS lane ends in the little court behind Pembroke Street.
-  // The line running farther west is a plot boundary through the yards.
-  road(6,w(247,11),w(250,-128)),path(w(250,-128),[1835.2,646.87]),
-  road(6,w(342,14.8),w(345,-34)),
-  // East Avenue, the drive to the guardians' premises, Divinity Road
-  // and the estate descending from the Warneford boundary.
-  road(6.6,w(425,24),e(8,-142),e(23,-286),e(28,-316)),
-  path(e(109,13),e(123,-148),e(123,-169)),
-  // Headington plate, about eleven metres between front walls. The
-  // split either side of the carriageway is inferred from POX0111542.
-  profiledStreet(divinityAxis.map(point=>[...point,6.6,2.2,2.2]),true),
-  road(6.5,e(292,17),e(310,-106),e(326,-238)),
-  road(6.6,e(367,16),e(381,-119),e(396,-236),e(398,-310),e(426,-458),e(450,-591)),
-  road(6,e(241,-244),e(326,-238),e(396,-236)),
-  road(6,e(271,-333),e(398,-310),e(468,-300)),
-  road(5.8,e(361,-611),e(450,-591),e(604,-564)),
-  // Randolph, Green, Leopold and Magdalen Road.
-  road(6.2,e(87,12),e(84,85),e(82,184)),
-  road(5.8,e(84,85),e(193,91)),
-  road(6.4,e(226,16),e(193,91),e(176,143),w(564,230),w(535,285)),
-  road(6,e(82,149),e(176,175)),
-  // Headington sheet, straight kerbs west of the depot.
-  road(6.75,e(387,21),[2252.7,1103.4],[2203,1143.9],e(337,147),e(306,241),w(666,351),w(627,427),w(602,480)),
-  path(e(337,147),e(189,111))
-]
 const red='#a4533f',clay='#955842',brown='#835442',buff='#bc9869',pale='#dbc8a5',cream='#d9ccae',tile='#87493b'
 const paint=['#384b3d','#683833','#2d3c4b','#593f31','#353d3a']
 function front(s,[x,z],[X,Z]){

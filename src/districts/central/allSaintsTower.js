@@ -1,7 +1,7 @@
 import {Color} from 'three'
 import {placed,retain} from '../../core/placement.js'
 import {material} from '../../architecture/materials.js'
-import {column} from '../../architecture/classical/orders.js'
+import {repeatColumn} from '../../architecture/classical/orders.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {stoneTrace} from '../../architecture/stoneTrace.js'
 import {glassFaces} from '../../architecture/masonry/deepOpening.js'
@@ -291,7 +291,7 @@ function lantern(t){
     for(const hole of openings)trace.bevel(pale,hole,0,hole,-.215)
   })
   const order={order:'corinthian',height:4.119,radius:.185,flutes:0,colour:ash,trim}
-  repeatRelief(t,shafts,f=>column(f,order),f=>column(f,{...order,distant:true}))
+  repeatColumn(t,shafts,order)
   revolve(t,pale,[[29.035,2.362],[29.134,2.362],[29.18,2.456],[29.237,2.456],
     [29.25,2.374],[29.548,2.374],[29.629,2.487],[29.696,2.637],[29.776,2.666],
     [29.888,2.666],[29.94,2.724],[30.04,2.724],[30.093,2.488]],

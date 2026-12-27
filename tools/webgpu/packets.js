@@ -379,6 +379,11 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     const length=Math.min(g.drawRange.count,(g.index??position).count-start)
     const water=m.isShaderMaterial&&m.uniforms.clock&&m.uniforms.terrain
     if(length<3||m.isShaderMaterial&&!water&&!m.defines?.GROUND)return
+    if(shadow){
+      let root=mesh
+      while(root&&!root.userData.assets)root=root.parent
+      if(root)shadow.add(root)
+    }
     let coverage=1
     if(!shadow&&mesh.arrival!==undefined){
       coverage=Math.min(1,(now-mesh.arrival)/220)
@@ -415,9 +420,14 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     else if(d.AUDITORIUM||d.CROWD)kind=11
     if(d.GROUND||mesh.userData.groundLevels||tileOrigin)kind=9
     if(m.map&&m.map===setts())kind=8
-    if(!shadow&&mesh.userData.lazyTexture?.[0]==='sign')kind=sign(mesh)
-    const map=(!shadow||m.alphaTest>0)&&kind!==8&&(kind<16||kind===17)&&g.attributes.uv&&m.map?.image&&
-      (m.map.image.getContext||m.map.image.data?.length===4*m.map.image.width*m.map.image.height)?m.map:null
+    if(!shadow&&mesh.userData.lazyTexture){
+      if(mesh.userData.lazyTexture[0]==='sign')kind=sign(mesh)
+      // The native pass bypasses Three's draw callback. Start paintings
+      // and draw book presses only after the mesh enters the camera.
+      else if(!m.map.image)mesh.onBeforeRender()
+    }
+    const map=(!shadow||m.alphaTest>0)&&kind!==8&&kind<=17&&g.attributes.uv&&m.map?.image&&
+      (m.map.image.getContext||m.map.image.naturalWidth||m.map.image.data?.length===4*m.map.image.width*m.map.image.height)?m.map:null
     const cutoff=map&&m.alphaTest
     if(map)kind+=32
     const level=water||mesh.userData.level||d.LEVEL||mesh.poseAtlas?1:0
@@ -566,15 +576,15 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     },
     prepareSign(mesh){return sign(mesh,true)},
     cull(encoder,pixel){orbit.encode(encoder,frustum,view,pixel)},
-    collect(scene,camera,casting){
+    collect(scene,camera,casters){
       orbit.reset()
       frame++
       now=performance.now()
-      view=camera;shadow=casting;people=idCount=rawCount=instanceCount=opaque.length=transparent.length=0
+      view=camera;shadow=casters;people=idCount=rawCount=instanceCount=opaque.length=transparent.length=0
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       scene.traverseVisible(add)
       archive.flush()
-      if(!casting)resident.advance()
+      if(!casters)resident.advance()
       if(rawCount)rawBuffer=store(rawBuffer,raw.subarray(0,rawCount*12),GPUBufferUsage.VERTEX)
       if(idCount)idBuffer=store(idBuffer,ids.subarray(0,idCount),GPUBufferUsage.VERTEX)
       if(instanceCount)instanceBuffer=store(instanceBuffer,instances.subarray(0,instanceCount*instanceWords),GPUBufferUsage.VERTEX)
@@ -585,12 +595,13 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     motionBuffer:device.createBuffer({size:motions.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST}),
     submit(pass,pipelines,group,recordPipeline,archivePipelines,leaves,stands,arrival,river,reflection,waterGroup,sky){
       pass.setBindGroup(0,group)
-      let current,bound,paint=group
+      let current,bound,vertices,index,detail,paint=group
       for(const list of [opaque,transparent]){
         if(list===transparent&&sky){
           sky()
           pass.setBindGroup(0,group)
-          current=null;paint=group
+          current=bound=vertices=index=detail=null
+          paint=group
         }
         for(const draw of list){
           const next=draw.water?waterGroup:draw.map?paintGroup(draw.map,draw.cutoff,shadow):group
@@ -598,20 +609,23 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
           const side=list===transparent?3:draw.side
           const pipe=draw.cutoff?leaves[draw.stand?2:draw.archive?1:0]:draw.water?river:draw.emerging?arrival[draw.archive?1:0]:draw.stand?stands[side]:draw.archive?archivePipelines[side]:draw.page||draw.model?recordPipeline:pipelines[side]
           if(pipe!==current){pass.setPipeline(pipe);current=pipe}
-          if(draw.water)pass.setBindGroup(1,reflection)
-          if(draw.archive||draw.page||draw.model)pass.setBindGroup(1,draw.archive??draw.page??draw.model)
+          const binding=draw.water?reflection:draw.archive??draw.page??draw.model
+          if(binding&&binding!==detail){pass.setBindGroup(1,binding);detail=binding}
+          // Adjacent cuts often use different ranges of one resident shape.
+          // The index entry carries both the buffer and its element format.
+          if(draw.vertices!==vertices){vertices=draw.vertices;pass.setVertexBuffer(0,vertices)}
+          if(draw.index&&draw.index!==index){
+            index=draw.index
+            pass.setIndexBuffer(index.buffer,index.format)
+          }
           if(draw.orbitBase!==undefined){
-            pass.setVertexBuffer(0,draw.vertices)
-            pass.setIndexBuffer(draw.index.buffer,draw.index.format)
             orbit.draw(pass,draw)
             bound=null
             continue
           }
           const buffer=draw.model?rawBuffer:draw.page?idBuffer:draw.resident??instanceBuffer
           if(!draw.archive&&bound!==buffer){pass.setVertexBuffer(1,buffer);bound=buffer}
-          pass.setVertexBuffer(0,draw.vertices)
           if(draw.index){
-            pass.setIndexBuffer(draw.index.buffer,draw.index.format)
             pass.drawIndexed(draw.length,draw.count,draw.start,0,draw.base)
           }else pass.draw(draw.length,draw.count,draw.start,draw.base)
         }

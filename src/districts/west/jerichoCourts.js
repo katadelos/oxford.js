@@ -1,3 +1,4 @@
+import {jerichoPoint,jerichoAngle as angle} from '../../survey/westStreetSurvey.js'
 import {houses} from './jerichoCardigan.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {throughRange} from '../../architecture/passage.js'
@@ -13,11 +14,6 @@ import {doorway} from '../../architecture/door.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
 import {face,pitch,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
 
-// Aligned on Cardigan Street at Canal Street on the 25-inch Jericho
-// plate. u runs towards Walton, v downhill towards Great Clarendon.
-// The bends at each end are surveyed independently of this bearing.
-const angle=38*pi/180,c=Math.cos(angle),t=Math.sin(angle)
-export const jerichoPoint=(u,v)=>[-475+c*u+t*v,-339-t*u+c*v]
 const red='#a45840',buff='#bc9e6d',clay='#975841',dark='#69483b',ochre='#b48b61',blue='#514941',lime='#d8c8ad'
 const doors=['#424e43','#653930','#4e4537','#3a454d','#565836','#613b32']
 

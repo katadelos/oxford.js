@@ -5,6 +5,7 @@ import {OrbitControls} from '/lib/OrbitControls.js'
 import {disposeInstanceShape} from '/src/core/scene.js'
 import {world,angle} from '/src/survey/southRoads.js'
 import {heightAt} from '/src/landscape/terrain.js'
+import {laneWindow} from '/src/landscape/v2/fieldMap.js'
 import {environment} from '/src/lighting/environment.js'
 import {contactShade} from '/src/lighting/contact.js'
 import {daylight} from '/src/lighting/daylight.js'
@@ -312,8 +313,13 @@ export function viewer(){
       for(const root of next)if(!shaded.has(root))pending.add(root)
       for(const _ of lights.extend(pending,fixtures)){}
       if(pending.children.length)parent.add(...pending.children)
+      // Newly loaded builders register parcels and tracks as well as
+      // meshes. Repaint those pages just as the staged city does.
+      if(plan)for(const _ of lights.refreshGround()){}
     }
     if(plan){
+      // A street exposure is a single frame. Wait for the survey colour.
+      await lights.coverReady
       if(!select){
         const {sceneDetail}=await import('/src/core/detail.js')
         select=sceneDetail(display,null,lights.deposits,air)
@@ -476,6 +482,7 @@ export function viewer(){
     if(display.parent)air.update(0,camera.position.x,ground,camera.position.z,above,camera,null)
     else air.update(0,x,y,z,target.distanceTo(camera.position),camera,null)
     if(display.parent){
+      laneWindow(camera.position)
       lastEye=camera
       const pixels=canvas.height
       if(renderer.shadowMap.needsUpdate){

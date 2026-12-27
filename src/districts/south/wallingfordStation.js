@@ -1,3 +1,4 @@
+import {throat,fork,stop,rail,platformHeight,ramp} from './wallingfordStationLevels.js'
 import {flatArch} from '../../architecture/masonry/brickwork.js'
 import {wallingfordCroft} from './wallingfordCroft.js'
 import {industrialRange,industrialFlue} from '../../architecture/industrial.js'
@@ -20,7 +21,6 @@ import {path} from '../../landscape/cover.js'
 const source='OS 25-inch SU6089, GWR Wallingford terminus, parcels 6 and 7'
 const period=1905,inferred='Heights, openings, colours and platform fittings after the Witney branch.'
 const brown='#593724',cream='#e1d4ae',brick=material('brick','#a56245'),timber=material('wood',cream)
-const throat=[9149,17039],fork=[9164,17019],stop=[9224,16933]
 const branch=[[9000,17296],[9018,17251],[9044,17198],[9066,17159],[9092,17120],
   [9120,17079],[9134,17060],throat,fork,stop]
 const yard=[
@@ -31,10 +31,6 @@ const yard=[
     [9258,16985],[9281,16954]],
   [[9158,17043],[9185,17030],[9226,17012]]
 ]
-function rail(point){
-  const [a,b]=point
-  return heightAt(...world(a,b))+.14
-}
 function track(line){
   for(let i=1;i<line.length;i++){
     const p=line[i-1],q=line[i],n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/7)
@@ -72,17 +68,6 @@ function range(id,f,depth,eaves,rise,bays,entry,wall=brick){
   for(const k of sides)ends[k].opening({id:'end',x:0,y:1.79,width:1.37,height:1.88,kind:'sash',lights:3})
   return front
 }
-const length=Math.hypot(stop[0]-fork[0],stop[1]-fork[1])
-const c=(stop[0]-fork[0])/length,s=(stop[1]-fork[1])/length
-const platformHeight=()=>rail(stop)+1.02
-export function stationDeck(a,b){
-  if(a<9170||a>9230||b<16933||b>17010)return null
-  const x=(a-stop[0])*c+(b-stop[1])*s+5,z=(b-stop[1])*c-(a-stop[0])*s
-  if(x< -70||x>0||z<1.68||z>7.33)return null
-  const h=platformHeight()
-  return x< -59?h+(h-rail(ramp)+.14)*(x+59)/11:h
-}
-const ramp=[stop[0]-75*c-4.5*s,stop[1]-75*s+4.5*c]
 function terminus(){
   const f=run(...fork,...stop)
   const p=placed(f,f.w/2-5,0,0,rail(stop)+1.02-f.height)

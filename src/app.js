@@ -1,55 +1,51 @@
+import {streetPeople} from './viewer/streetPeople.js'
+import {gradeWindrush,gradeOxford,buildWindrush,centre,westSteps,northOxfordSteps,
+  outskirts,southSteps,architecture,resolveStreets,traceOutskirts,farmland} from './world/construction.js'
+import {streetClock} from './activity/streetClock.js'
 import {workingBoats} from './water/workingBoats.js'
 import {lockKeeper} from './viewer/lockKeeper.js'
 import {districts,startup} from './core/districts.js'
 import {nearGarden,gardenFloor} from './colleges/worcesterLevels.js'
-import {architecture,centre,gradeOxford} from './city.js'
 import {nearMarketRooms,marketLevel} from './districts/central/marketWalk.js'
-import {nearMill,millLevel,millProduction} from './activity/millProduction.js'
+import {nearMill,millLevel} from './survey/millLevels.js'
+import {millProduction} from './activity/millProduction.js'
 import {witneyFreight} from './activity/witneyFreight.js'
 import {millViews,landscapeVisit,localWindrush,inWindrush,anchorFor,leavingWindrush} from './survey/windrushPlaces.js'
-import {gradeDuckRoad} from './districts/north/duckRoad.js'
-import {gradeMarket} from './districts/north/witneyHill.js'
-import {gradeWitneyStation} from './districts/north/witneyStation.js'
-import {gradeBridge} from './districts/north/witneyBridge.js'
-import {northOxfordSteps,northOxfordViews} from './districts/north/northOxford.js'
+import {northOxfordViews} from './survey/northOxfordViews.js'
 import {atlas} from './viewer/atlas.js'
 import {growth} from './landscape/growth.js'
-import {farmland} from './landscape/fields.js'
+import {laneWindow} from './landscape/v2/fieldMap.js'
 import {mobile} from './core/device.js'
 import {sceneDetail} from './core/detail.js'
 import {graphics} from './lighting/quality.js'
 import {environment} from './lighting/environment.js'
 import {crossingViews,crossingClear} from './rail/crossings.js'
 import {stationView,stationViews,shuttle} from './rail/shuttle.js'
-import {osneyWalk} from './districts/west/osney.js'
-import {plainViews} from './districts/east/plainNorth.js'
-import {plainSouthViews} from './districts/east/plainSouth.js'
-import {plainEastViews} from './districts/east/plainEast.js'
-import {plainWestViews} from './districts/east/plainWest.js'
-import {highSouthViews} from './districts/central/highSouth.js'
-import {highNorthViews} from './districts/central/highNorth.js'
+import {osneyWalk} from './districts/west/osneyStreets.js'
+import {plainViews,plainWestViews,plainSouthViews,plainEastViews} from './districts/east/plainViews.js'
+import {highSouthViews,highNorthViews} from './districts/central/highViews.js'
 import {eastViews} from './survey/eastSurvey.js'
 import {botanicViews} from './survey/botanicSurvey.js'
 import {churchBase,churchViews,churchLevel,nearChurch} from './colleges/stPeterPlan.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
 import {cameraViews,cameraDatum,cameraFloor,nearCamera} from './districts/radcliffe/cameraFloorWalk.js'
-import {radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
+import {radcliffeViews,bodleianView,schoolsWalkViews} from './survey/radcliffeViews.js'
 import {townViews} from './viewer/registration.js'
-import {clearSites} from './core/site.js'
+import {clearSites,freeYards} from './world/obstacles.js'
 import {airship,mooring} from './viewer/airship.js'
 import {carriage} from './viewer/carriage.js'
 import {patrol} from './activity/patrol.js'
 import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
-import {traceBuildings} from './survey/plan.js'
-import {plotIndex,plotscapeSteps} from './survey/plotscape.js'
+import {plotIndex} from './survey/plotscape.js'
 import {surveyMap,coordinates} from './viewer/map.js'
 import {walkingGround} from './survey/walkingGround.js'
-import {streetFittings} from './survey/streetFittings.js'
 import {world,grid,angle} from './survey/southRoads.js'
-import {southSteps,water,clearSouth,southPlaces} from './districts/south.js'
-import {westSteps,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
+import {clearSouth} from './survey/southGround.js'
+import {river} from './water/waterways.js'
+import {southPlaces} from './survey/southPlaces.js'
+import {westPlaces} from './survey/westPlaces.js'
 import {touchControls} from './viewer/touch.js'
 import {installTransport} from './lighting/transport.js'
 import {roadMaterials} from './landscape/sett.js'
@@ -57,10 +53,9 @@ import {daylight} from './lighting/daylight.js'
 import {heightAt,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
 import {workshop,paving,disposeInstanceShape} from './core/scene.js'
-import {cellar,clearCellar,threshold,outside} from './districts/central/cellar.js'
+import {cellar} from './districts/central/cellar.js'
+import {clearCellar,threshold,outside} from './districts/central/cellarPlan.js'
 import {typewriter} from './activity/typewriter.js'
-import {high} from './districts/central/high.js'
-import {streets} from './districts/central/streets.js'
 import {graze} from './activity/cattle.js'
 import {birds} from './activity/birds.js'
 import {chimneys} from './activity/chimneys.js'
@@ -146,11 +141,18 @@ function loading(percent,message){
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
 }
 await loading(15,'Preparing '+start[0]+'…')
-let plots,lighting,streetSolids,population
+const inspection=import.meta.packed?null:globalThis.oxWorkshop
+let plots,lighting,streetSolids,population,train
+let staticRoots,movingRoots,vehiclesAt
 function populate(){
   const {footways,pavement,kerb,index}=plots
   index.blocks=s.blocks
-  const {elevation,streetClear}=walkingGround(s,plots,clearSites)
+  const parts=inspection?.parts
+  const {elevation,streetClear}=walkingGround(s,plots,parts?(a,b)=>clearSites(a,b)&&parts.free(a,b):clearSites)
+  if(inspection?.phase==='simulation'){
+    return inspection.ready({scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index,air:air.uniforms})
+  }
+  if(inspection)staticRoots=scene.children.slice()
   const free=(x,z)=>train.clear(x,z)&&streetClear(x,z)
   const people=life(s,elevation,free,streetClear,air.uniforms,footways,pavement,kerb,index,localWindrush)
   delete s.blocks.fittings
@@ -159,7 +161,7 @@ function populate(){
 if(import.meta.prebuilt){
   plots=plotIndex()
   async function prepareLighting(){
-    const transport=installTransport(air.uniforms)
+    const transport=installTransport(air.uniforms,renderer)
     // These procedural textures are shared with the street materials.
     // Generate them while the survey and the first streets are in flight.
     renderer.initTexture(roadMaterials())
@@ -172,11 +174,9 @@ if(import.meta.prebuilt){
     populate()
   }),
     import.meta.webgpu?gpu.prepareCity():prepareLighting()])
+  for(const group of outer.children)if(group.userData.doors)population.addDoors(null,group.userData.doors)
 }else{
-  gradeMarket()
-  gradeBridge()
-  gradeWitneyStation()
-  gradeDuckRoad()
+  gradeWindrush()
   if(localWindrush){
     buildWindrush(s)
   }else{
@@ -193,28 +193,32 @@ if(import.meta.prebuilt){
   if(!localWindrush)await build(southSteps(scene))
   await loading(55,'Laying out streets and terrain…')
   paving(s)
-  traceBuildings(scene,s.footprints)
-  s.blocks.fittings=streetFittings(scene)
-  plots=await build(plotscapeSteps(scene,localWindrush,undefined,s.blocks))
+  plots=await build(resolveStreets(scene,s,localWindrush))
   // Record static geometry before moving actors enter the scene.
   streetSolids=review?.solids(scene)
   await loading(70,'Adding people, fields and lighting…')
-  populate()
+  await populate()
 }
 const viewport=gpu?.city?.size??buffer
 if(import.meta.prebuilt)await loading(70,'Adding fields and lighting…')
 const {inPlot,pavement,footways}=plots
-const {elevation,free,simulate,animate,observe,occupations,carts,patron,advancePeople,advanceCrossingWalkers,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=population
-const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)
-const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&clearSites(a,b)&&clearSouth(a,b)
-  &&s.free(x,z)&&!pavement(x,z))
+const {elevation,free,observe,occupations,carts,patron,disturbance,crowded,addDoors,walkingRoutes,addOxfordPeople}=population
+if(inspection?.phase==='survey'){
+  train=shuttle(scene,camera,air.uniforms,audio,elevation)
+  scene.children=staticRoots
+  await inspection.ready({places,world,grid,angle,elevation,free,parts:inspection.parts,
+    lint:review.survey(scene,walkingRoutes(),places,elevation)})
+}
+if(inspection?.phase==='render')movingRoots=scene.children.slice(staticRoots.length).filter(o=>!o.bindInstances)
+const clearField=(a,b)=>freeYards(a,b)&&!inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)
+const vegetation=growth(scene,(a,b,x,z)=>clearField(a,b)&&s.free(x,z)&&!pavement(x,z))
 if(!import.meta.prebuilt&&(localWindrush||!staged))await build(farmland(scene,clearField,true))
 let expansion,construction
 let pending=staged
 if(import.meta.prebuilt||outer){
   outer.userData.districts=true
   scene.add(outer)
-}else await build(farmland(scene,clearField))
+}else if(!import.meta.prebuilt)await build(farmland(scene,clearField))
 const {shadows,surfaces,deposits,extend,refreshGround}=daylight(scene,air.uniforms,renderer,staged,lighting)
 let districtPrograms=lighting?.programs
 lighting=null
@@ -222,15 +226,16 @@ function* surroundings(group,builder){
   yield* architecture(builder,group,localWindrush)
   addDoors(builder)
   yield
-  traceBuildings(group,builder.footprints)
   if(localWindrush){
-    builder.blocks.fittings=streetFittings(group)
-    yield* plotscapeSteps(group,false,plots,builder.blocks)
+    yield* resolveStreets(group,builder,false,plots)
     yield
     addOxfordPeople()
     delete builder.blocks.fittings
     yield
-  }else yield* farmland(group,clearField,true)
+  }else{
+    traceOutskirts(group,builder)
+    yield* farmland(group,clearField,true)
+  }
   yield* farmland(group,clearField)
 }
 function* attach(group,lighting){
@@ -246,9 +251,11 @@ function installDistrict(group,steps){
   return schedule((function*(){
     yield* steps
     yield* attach(group,null)
+    if(group.userData.doors)population.addDoors(null,group.userData.doors)
   })())
 }
 function retireDistrict(group){
+  if(group.userData.doors)population.removeDoors(group.userData.doors)
   group.removeFromParent()
   const nodes=new Set()
   group.traverse(node=>nodes.add(node))
@@ -304,14 +311,14 @@ function queueWork(){
   queued=true
   work.port2.postMessage(null)
 }
-function buildMore(start,seconds){
+function buildMore(start,seconds,waiting=false){
   // A missed frame is not extra time to spend on the next upload.
   const frame=T.MathUtils.clamp(seconds*1000,1000/120,1000/60)
   const now=performance.now()
   const travelling=aircraft?.travelling
   handoffs=3
-  const slice=travelling?frame*.28:1
-  deadline=Math.min(start+frame*.8,now+(travelling?frame*.66:5))
+  const slice=waiting?8:travelling?frame*.28:1
+  deadline=waiting?now+14:Math.min(start+frame*.8,now+(travelling?frame*.66:5))
   for(const job of construction.jobs)if(job.blocked===true)job.blocked=false
   advance(Math.max(now+1,Math.min(now+slice,deadline)))
 }
@@ -339,6 +346,10 @@ function advance(end){
         if(step.value?.then)step.value.then(()=>{
           job.blocked=false
           queueWork()
+        },error=>{
+          if(construction?.jobs!==jobs)return
+          construction=null
+          reject(error)
         })
         jobs.push(job)
       }else if(!jobs.length){
@@ -363,7 +374,7 @@ function loadFailed(error){
 function prepareRoute(){
   return expansion??=expandWorld().catch(loadFailed)
 }
-const {flow,material:canalSurface}=water(scene,air.uniforms)
+const {flow,material:canalSurface}=river(scene,air.uniforms)
 renderer.shadowMap.needsUpdate=true
 const touch=touchControls()
 const ground=scene.children.filter(o=>o.userData.groundBounds).flatMap(group=>group.children)
@@ -433,6 +444,7 @@ const roof=skyline(updateDetail.nearby)
 // without compiling and drawing a second, forward version of the city.
 const shadowView=new T.ArrayCamera()
 const vehicleStart=scene.children.length
+if(inspection?.phase==='render')vehiclesAt=scene.children.length
 const ship=airship(scene,camera)
 const boats=workingBoats(scene,canalSurface)
 const keeper=lockKeeper(boats,canvas)
@@ -459,7 +471,7 @@ const compare=surveyMap(scene,sun,renderer,camera,footways,(x,z)=>{
   enableOrbit(true)
   nav.visit(x,z,elevation(x,z)+95,angle,-Math.PI/2+.001,0)
 })
-const train=shuttle(scene,camera,air.uniforms,audio,elevation)
+train=shuttle(scene,camera,air.uniforms,audio,elevation)
 const {cabs}=carts
 const cab=carriage(cabs,camera,free,air.uniforms)
 let inCab=false
@@ -577,6 +589,7 @@ function setMode(next){
 }
 let indoorFloor
 function walkable(x,z,from){
+  if(import.meta.prebuilt&&!plots.physical.ready(x,z))return false
   return crossingClear(x,z,from)&&carts.clearForWalker(x,z)&&freight.clear(x,z)&&free(x,z)
 }
 function startWalking(floor){
@@ -956,39 +969,19 @@ function move(a,b){
 }
 const k=key=>Number(keys.has(key))
 let last=0
-let poseTime=0,poseCost=0
-const poseEye=new T.Vector3(),poseFacing=new T.Quaternion()
-// Presentation samples the last two completed ticks. Keep the deadline
-// on the simulation clock even when a GPU fence skips several frames.
-const streetStep=1000/30
-let streetStamp
+const presentPeople=streetPeople(population,shadows,flyBirds,!!gpu?.city)
 let lowOrbit=false
-function stepStreet(dt){
-  const walking=!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard
-  const onStreet=walking&&!below&&indoorFloor==null
-  const eye=camera.position
-  advanceCrossingWalkers(dt,train.clock)
-  carts.advance(dt,onStreet?pos:eye,air.uniforms.night.value,onStreet)
-  if(!below)simulate(dt,eye,walking,flyerPosition)
-}
-function runStreet(now){
-  if(guide.open||document.hidden){
-    streetStamp=undefined
-  }else if(streetStamp===undefined){
-    streetStamp=now
-    stepStreet(0)
-  }else{
-    // Rebase on a pause. A slow task must not trigger an unbounded
-    // burst of missed ticks at the expense of the next user input.
-    streetStamp=Math.max(streetStamp,now-3*streetStep)
-    while(streetStamp+streetStep<=now){
-      streetStamp+=streetStep
-      stepStreet(streetStep/1000)
-    }
-  }
-}
+const streetTime=streetClock(population,train,()=>({
+  walking:!nav.controls.enabled&&!flying&&!train.riding&&!inCab&&!ship.aboard,
+  below,indoors:indoorFloor!=null,eye:camera.position,pos,night:air.uniforms.night.value,flyerPosition
+}),()=>guide.open||document.hidden,()=>inspector?.())
 function linkedView(){
   visit(linkedIndex(),!last)
+}
+if(inspection?.phase==='render'){
+  await inspection.ready({places,world,grid,angle,elevation,T,scene,renderer,updateDetail,shadows,vegetation,
+    flow,air,patron,deposits,display,shadowView,camera,nav,anchorFor,
+    moving:new Set([...movingRoots,...scene.children.slice(vehiclesAt)])})
 }
 linkedView()
 addEventListener('hashchange',linkedView)
@@ -1044,26 +1037,14 @@ audio.prepare(pavement,roof)
 const inspector=!import.meta.packed&&new URLSearchParams(location.search).get('inspect')==='walkers'
   ?(await import('../tools/walkInspector.js')).inspectWalkers(canvas,camera,observe,plots.index):null
 if(!review?.batch){
-  let timer
-  function tick(){
-    runStreet(performance.now())
-    inspector?.()
-    const delay=streetStamp===undefined?streetStep:streetStamp+streetStep-performance.now()
-    timer=setTimeout(tick,Math.max(1,Math.ceil(delay)))
+  function resume(){
+    streetTime.stop()
+    if(!document.hidden)streetTime.start()
   }
-  function pause(){
-    clearTimeout(timer)
-    streetStamp=undefined
-  }
-  document.addEventListener('visibilitychange',()=>{
-    pause()
-    if(!document.hidden)tick()
-  })
-  addEventListener('pagehide',pause)
-  addEventListener('pageshow',e=>{
-    if(e.persisted&&!document.hidden){pause();tick()}
-  })
-  if(!document.hidden)tick()
+  document.addEventListener('visibilitychange',resume)
+  addEventListener('pagehide',streetTime.stop)
+  addEventListener('pageshow',e=>{if(e.persisted)resume()})
+  resume()
 }
 if(!review?.batch)renderer.setAnimationLoop(t=>{
   if(guide.open){
@@ -1074,6 +1055,14 @@ if(!review?.batch)renderer.setAnimationLoop(t=>{
 })
 function renderFrame(t){
   const frameStart=performance.now()
+  // An explicit jump out of the standalone starting area waits for the
+  // whole county. Give that work the intervening frames while the old
+  // view is still on screen. Keep servicing input, uploads and animation.
+  const jumping=!import.meta.prebuilt&&dismissVisit&&construction
+  if(jumping&&last&&t-last<65){
+    buildMore(frameStart,0,true)
+    return
+  }
   // A saturated GPU can accept several stale views in a burst, then
   // block the next frame. Poll the oldest fence without waiting.
   const pace=!gpu?.city&&!mobile&&display.range>1&&!below&&sun.castShadow
@@ -1081,7 +1070,7 @@ function renderFrame(t){
     if(pace&&gl.clientWaitSync(inFlight[0],0,0)===gl.TIMEOUT_EXPIRED)return
     gl.deleteSync(inFlight.shift())
   }
-  if(last)adaptResolution(t-last)
+  if(last&&!jumping)adaptResolution(t-last)
   const elapsed=last?Math.min(2,(t-last)/1000):0
   const seconds=Math.min(.25,elapsed)
   const dt=Math.min(.05,seconds);last=t
@@ -1213,6 +1202,7 @@ function renderFrame(t){
   compare(pos,yaw,pitch,focus)
   train.display(sun.castShadow)
   if(sun.castShadow)vegetation(camera,air.uniforms.windTime.value)
+  else laneWindow(camera.position)
   graze(t*.001,camera.position)
   const casting=sun.castShadow&&renderer.shadowMap.needsUpdate
   production.update(worksClock,camera,casting)
@@ -1229,28 +1219,8 @@ function renderFrame(t){
   if(sun.castShadow&&(!gpu?.city||camera.position.y-heightAt(camera.position.x,camera.position.z)<50))
     deposits.update(camera.position,updateDetail.nearby)
   smoke(camera,sun.castShadow)
-  // Reuse the street crowd and lamp shadows between mobile animation ticks.
-  // Vehicles and their occupants always follow the current camera frame.
-  // A fast turn or a jump must reveal the new street immediately.
-  const alpha=T.MathUtils.clamp((frameStart-(streetStamp??frameStart))/streetStep,0,1)
-  poseTime+=seconds
-  if(!sun.castShadow){
-    poseTime=0
-    street?.finish()
-  }else if(!mobile||display.range>1&&poseCost<5||poseTime>=1/24||!seconds||
-      poseEye.distanceToSquared(camera.position)>1||poseFacing.angleTo(camera.quaternion)>.09||
-      casting){
-    const poseStart=performance.now()
-    const lamps=shadows.select(camera)
-    const walkers=animate(poseTime,camera,lamps,street,train.riders,hidden,viewport.height,alpha)
-    flyBirds(poseTime,camera,nearbyActivity,viewport.height)
-    if(!gpu?.city)shadows.render(camera,lamps,walkers)
-    street?.finish()
-    poseTime=0
-    poseCost=poseCost*.8+(performance.now()-poseStart)*.2
-    poseEye.copy(camera.position)
-    poseFacing.copy(camera.quaternion)
-  }else advancePeople(poseTime,alpha)
+  presentPeople(camera,seconds,streetTime.alpha(frameStart),street,train.riders,hidden,
+    viewport.height,nearbyActivity,display.range,sun.castShadow,casting)
   display.render(scene,camera,updateDetail.forward)
   if(pace){
     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
@@ -1263,7 +1233,7 @@ function renderFrame(t){
     splash.remove()
     canvas.focus()
   }
-  if(construction)buildMore(frameStart,seconds)
+  if(construction)buildMore(frameStart,seconds,!!jumping)
   if(seconds&&sun.castShadow&&(onStreet||flying||nav.controls.enabled&&(gpu?.city||!mobile&&display.range>1)))
     updateDetail.prepareSkyline(camera,renderer,Math.min(frameStart+14,performance.now()+(flying?2:1)),gpu?.city)
   // Show the first street before compiling materials for other views.

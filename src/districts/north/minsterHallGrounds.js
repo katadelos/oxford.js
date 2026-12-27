@@ -5,7 +5,7 @@ import {retain} from '../../core/placement.js'
 import {court} from './minsterHallCourt.js'
 import {site} from '../../core/site.js'
 import {face,pi,sides,iron,oak} from '../../architecture/range.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {minsterStand} from './minsterMeadows.js'
 import {path,lawn,parcel} from '../../landscape/cover.js'
 import {rubble,grey,ashlar,limestone} from './minsterHallStone.js'
 
@@ -120,8 +120,14 @@ export function grounds(g,s){
   marsh()
   // Open grass between the ruined wings, taller trees in the west meadow.
   parcel([s.point(-26,1),s.point(18,-7),s.point(33,20),s.point(30,41),s.point(-21,41)],lawn)
-  for(const [x,z,h] of [[-31.359,12.896,13.87],[-28.33,17.462,8.451],[-28.61,30.84,12.223],
-    [-26.975,34.52,7.713],[-25.64,38.894,4.883]])broadleaf(g,...s.point(x,z),h,true)
+  // F.J. Hall POX0119129–33 (1890–1900) and POX0071287–90
+  // (1900–03) show a bright court framed by dense trees at the west.
+  // Keep the measured centres. Crown species and coppice inferred.
+  minsterStand(g,[
+    [...s.point(-31.359,12.896),13.87,'ash'],[...s.point(-28.33,17.462),8.451,'maple'],
+    [...s.point(-28.61,30.84),12.223,'alder'],[...s.point(-26.975,34.52),7.713,'willow'],
+    [...s.point(-25.64,38.894),4.883,'hazel']
+  ])
   // Emery III p.118 describes decorative cobbles of uncertain date.
   // A broken diamond border is inferred. Ground paint follows the ramp.
   const worn={colour:'#98856a',height:0,priority:18}

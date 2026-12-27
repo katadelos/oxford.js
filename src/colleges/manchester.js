@@ -10,13 +10,6 @@ import {manchesterChapel} from './manchesterChapel.js'
 // after the 1900 chapel glass, before Arlosh Hall (1915). The opening
 // account, Manchester College (1894), Appendix E pp.134–5, identifies
 // the enclosed corridors and service buildings on the open western side.
-export const manchesterViews=[
-  ['Manchester College',748.9,-61.8,342,1.7,14],
-  ['Manchester quadrangle',703.4,-94.3,91,1.7,14],
-  ['Manchester Chapel',748.4,-81.2,279,1.7,17],
-  ['Manchester from above',720,-83,0,79,-80]
-]
-
 export function manchester(s){
   manchesterGate(s)
   manchesterChapel(s)

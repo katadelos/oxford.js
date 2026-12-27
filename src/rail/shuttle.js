@@ -1,10 +1,10 @@
-import {MathUtils} from 'three'
-import {timetable,position,until} from './timetable.js'
+import {Frustum,MathUtils,Matrix4,Sphere} from 'three'
+import {timetable} from './timetable.js'
 import {local,platformPoint} from './network.js'
 import {contact,consist} from './consist.js'
 import {signals} from './signals.js'
 import {crossings,nearCrossing,onCrossing} from './crossings.js'
-import {gatekeeper} from './gatekeeper.js'
+import {railway} from './railway.js'
 import {gates} from './gates.js'
 import {riderCount} from './passengers.js'
 
@@ -45,22 +45,23 @@ function countdown(seconds){
 export function shuttle(scene,camera,air,audio,elevation){
   const shadow=contact(),panel=$('rail'),readout=$('service'),route=$('railRoute')
   const button=$('boarding'),skip=$('railSkip'),change=$('changeTrain')
-  const fleet=timetable.map(service=>({service,range:Infinity}))
-  const signal=signals(scene,fleet)
-  const protect=gatekeeper(),drawGates=gates(scene,crossings,air.dusk)
+  const rail=railway(elevation),{due}=rail
+  const fleet=rail.fleet.map(run=>({run,service:run.service,range:Infinity}))
+  const clip=new Frustum(),projection=new Matrix4(),bounds=new Sphere()
+  const signal=signals(scene,rail.fleet)
+  const drawGates=gates(scene,crossings,air.dusk)
   const watch=$('watchTrain')
   let crossing
   const vacant=Array.from({length:riderCount},()=>({hidden:true}))
-  let clock=2,aboard,nearest,selected,station,elapsed
-  const make=(f,distant)=>consist(scene,camera,air,audio,shadow,f.service,distant,elevation)
-  function step(dt,walker,jump=false){
+  let aboard,nearest,selected,station,elapsed
+  const make=(f,distant)=>consist(scene,camera,air,audio,shadow,f.run,distant,elevation)
+  function step(dt,walker,skipBy){
     elapsed=dt
-    const pause=aboard?.model.doorway&&aboard.state.wait<=2
-    clock=protect(clock,pause?0:dt,walker,jump)
+    const pause=aboard?.model.doorway&&aboard.run.state.wait<=2
+    rail.advance(dt,walker,pause,skipBy)
     nearest=aboard
     for(const f of fleet){
-      f.state=position(f.service,clock)
-      const {x,y,z}=f.state.road.sample(f.state.s)
+      const {x,y,z}=f.run.point
       const p=camera.position
       f.range=Math.hypot(p.x-x,p.y-y,p.z-z)
       if(!aboard&&f.range<160&&(!nearest||f.range<nearest.range))nearest=f
@@ -70,35 +71,53 @@ export function shuttle(scene,camera,air,audio,elevation){
       if(chosen.range<18)nearest=chosen
     }
     for(const f of fleet){
-      const near=f===nearest
-      if(!near&&f.range>1650){
-        f.model?.display(Infinity)
-        f.model?.quiet()
-        f.model=null
-        continue
-      }
-      const detailed=near||f.range<(f.model&&f.model===f.detail?100:75)
-      const model=detailed?(f.detail??=make(f,false)):(f.outline??=make(f,true))
-      if(f.model!==model){
-        f.model?.display(Infinity)
-        f.model?.quiet()
-        f.model=model
-      }
-      model.place(f.state,dt,near)
+      // Resolve boarding, passengers and the full audible range before
+      // moving the camera. More distant outlines can wait for the view.
+      const immediate=f===nearest||f.range<400
+      if(immediate)place(f)
+      else if(f.immediate)f.model.quiet()
+      f.immediate=immediate
     }
+  }
+  function place(f){
+    const near=f===nearest
+    const detailed=near||f.range<(f.model&&f.model===f.detail?100:75)
+    const model=detailed?(f.detail??=make(f,false)):(f.outline??=make(f,true))
+    if(f.model!==model){
+      f.model?.display(Infinity)
+      f.model?.quiet()
+      f.model=model
+    }
+    model.place(elapsed,near)
   }
   function display(visible){
     signal(camera,visible,elapsed)
     drawGates(camera,visible)
-    for(const f of fleet)if(f.model)f.model.display(visible?(f===aboard?0:f.range-38):Infinity)
+    let prepared=false
+    for(const f of fleet){
+      const range=visible?(f===aboard?0:f.range-38):Infinity
+      if(!f.immediate){
+        if(range<1600){
+          if(!prepared){
+            camera.updateMatrixWorld()
+            clip.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+            prepared=true
+          }
+          bounds.center.copy(f.run.point)
+          bounds.radius=f.run.radius+80 // include the trailing plume
+        }
+        if(range>=1600||!clip.intersectsSphere(bounds)){
+          f.model?.display(Infinity)
+          f.model=null
+          continue
+        }
+        place(f)
+      }
+      f.model.display(range)
+    }
   }
-  function clear(x,z){
-    for(const f of fleet)if(f.model&&!f.model.clear(x,z))return false
-    return true
-  }
-  function due({train,leg}){return until(train,leg,clock)}
   function ready({train,leg}){
-    const state=fleet.find(f=>f.service===train).state
+    const state=fleet.find(f=>f.service===train).run.state
     return state.leg===leg&&state.wait>1.2
   }
   function choose(name,choice){
@@ -127,19 +146,19 @@ export function shuttle(scene,camera,air,audio,elevation){
       if(Math.abs(u-p.side*3)<10&&Math.abs(v)<(name==='Oxford'?113:66))return name
     }
   }
-  function takePlatform(pos,departure){
+  function takePlatform(pos,departure,skipBy){
     const p=departure.leg.stop
     const [x,z]=platformPoint(p,p.side*2.54,-9)
     pos.set(x,1.65,z)
     camera.position.set(x,p.y+2.4,z)
-    step(0,null,true)
+    step(0,null,skipBy)
     return (p.side>0?-2.67:2.67)-p.angle
   }
   function nextTrain(pos,view,transfer){
     if(transfer)choose(transfer.leg.stop.name,transfer)
     else if(view)choose(stationNames[stationViews.indexOf(view)])
-    if(!ready(selected)||position(selected.train,clock).wait<6)clock+=due(selected)+1
-    return takePlatform(pos,selected)
+    const wait=fleet.find(f=>f.service===selected.train).run.state.wait
+    return takePlatform(pos,selected,!ready(selected)||wait<6?due(selected)+1:0)
   }
   function available(){
     if(!selected||!ready(selected))return false
@@ -148,7 +167,7 @@ export function shuttle(scene,camera,air,audio,elevation){
   }
   function entry(x,z,dx,dz){
     if(!nearest||!nearest.model.entry(x,z,dx,dz))return false
-    const {leg}=nearest.state
+    const {leg}=nearest.run.state
     choose(leg.stop.name,stations.get(leg.stop.name).find(d=>d.leg===leg))
     return true
   }
@@ -162,22 +181,20 @@ export function shuttle(scene,camera,air,audio,elevation){
     station=null
   }
   function alight(pos){
-    const {leg}=aboard.state
+    const {leg}=aboard.run.state
     aboard.model.alight(pos)
     aboard=null
     return stationAt(leg.stop.name)
   }
   skip.onclick=()=>{
     if(!aboard||aboard.model.doorway)return
-    const {wait,remaining}=aboard.state
-    clock+=wait>0?wait+.1:remaining+1
-    step(0,null,true)
+    const {wait,remaining}=aboard.run.state
+    step(0,null,wait>0?wait+.1:remaining+1)
     $('view').focus()
   }
   watch.onclick=()=>{
     if(!crossing||crossing.stopping||watch.hidden||crossing.due<=crossing.warning+2)return
-    clock+=crossing.due-crossing.warning-2
-    step(0,null,true)
+    step(0,null,crossing.due-crossing.warning-2)
     $('view').focus()
   }
   function crossingControls(p,pos){
@@ -193,7 +210,7 @@ export function shuttle(scene,camera,air,audio,elevation){
     if(readout.value!==text)readout.value=text
   }
   function controls(pos,hidden,yaw){
-    for(const f of fleet)f.model?.listen()
+    for(const f of fleet)if(f.immediate)f.model.listen()
     crossing=aboard||hidden?null:nearCrossing(pos.x,pos.z)
     const name=aboard||crossing?null:nearby(pos)
     panel.hidden=hidden||(!name&&!aboard&&!crossing)||!$('blend').hidden
@@ -214,7 +231,7 @@ export function shuttle(scene,camera,air,audio,elevation){
       if(action&&control.textContent!==action.label)control.textContent=action.label
     }
     const f=aboard??fleet.find(f=>f.service===selected.train)
-    const {leg,s,speed,wait,since,opening}=f.state
+    const {leg,s,speed,wait,since,opening}=f.run.state
     const transfer=model?.available()&&connection(f.service,leg)
     change.hidden=!transfer
     if(transfer){
@@ -248,13 +265,13 @@ export function shuttle(scene,camera,air,audio,elevation){
     const text=aboard?'Alight':available()?'Board train':'Next train'
     if(button.textContent!==text)button.textContent=text
   }
-  step(0,null,true)
-  return {step,display,controls,entry,clear,alight,leave,nextTrain,board,available,
-    get clock(){return clock},
-    get currentStop(){return aboard?.state.wait?stationAt(aboard.state.leg.stop.name):null},
-    get connection(){return aboard?.model.available()&&connection(aboard.service,aboard.state.leg)},
+  step(0,null,0)
+  return {step,display,controls,entry,clear:rail.clear,alight,leave,nextTrain,board,available,
+    get clock(){return rail.clock},
+    get currentStop(){return aboard?.run.state.wait?stationAt(aboard.run.state.leg.stop.name):null},
+    get connection(){return aboard?.model.available()&&connection(aboard.service,aboard.run.state.leg)},
     get itinerary(){
-      const trip=aboard?.state.leg.trip??(station&&selected.leg.trip)
+      const trip=aboard?.run.state.leg.trip??(station&&selected.leg.trip)
       if(!trip)return
       const {calls,road}=trip,start=calls[0].s,end=calls.at(-1).s
       const n=Math.ceil(Math.abs(end-start)/20),points=[]

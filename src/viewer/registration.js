@@ -1,15 +1,8 @@
-import {norhamEastViews} from '../districts/north/norhamEast.js'
-import {bradmoreVillasViews} from '../districts/north/bradmore.js'
-import {norhamNorthViews} from '../districts/north/norhamNorth.js'
-import {norhamSouthViews} from '../districts/north/norhamSouth.js'
 // British National Grid metres from SP 51000 06500. Headings clockwise from north.
 import {crossViews} from '../survey/stCrossSurvey.js'
-import {mansfieldViews} from '../colleges/mansfield.js'
-import {manchesterViews} from '../colleges/manchester.js'
-import {somervilleViews} from '../colleges/somerville.js'
-import {norhamViews} from '../districts/north/norham.js'
-import {marketHighViews} from '../districts/central/high.js'
-import {marketGrid,aisles,crownGrid} from '../survey/marketSurvey.js'
+import {mansfieldAt,norhamPoint} from '../survey/centralStreetSurvey.js'
+import {norhamEastPoint,norhamNorthPoint} from '../survey/norhamSurvey.js'
+import {marketGrid,aisles,crownGrid,portals} from '../survey/marketSurvey.js'
 
 export const townViews=[
   ['Covered Market',...marketGrid(aisles[1],17),347.57,1.7,5],
@@ -18,7 +11,10 @@ export const townViews=[
   ['Central cross avenue',...marketGrid(17,-10),257.57,1.7,11],
   ['Market Street',397,187.8,98,1.7,11],
   ['Covered Market from above',...marketGrid(0,81),347.57,92,-46],
-  ...marketHighViews,
+  ['Market Parade',419,303,330,1.78,16],
+  ['Market passage',...marketGrid(portals[2],49),347.57,1.67,3],
+  ['Mitre Hotel',446,297,14,1.7,13],
+  ['Lloyds Bank',330,321,48,1.69,18],
   ['High Street',384,309,57],
   ['Carfax',333,323,341,1.7,10],
   ['Carfax Tower',337,323,270,1.7,19],
@@ -148,15 +144,46 @@ export const townViews=[
   ['Pusey Quad',371.23,-402.8,267,1.7,14],
   ['University Parks',376,-485,85,1.7,6],
   ['Parks Road from above',497,-70,346,249,-46],
-  ...mansfieldViews,
+  ['Mansfield Road',744,-129,355,1.7,5],
+  ['Mansfield College',728,-281.8,282,1.7,7],
+  ['Mansfield Main Quad',...mansfieldAt(0,39),337.5,1.7,11],
+  ['Mansfield Chapel',...mansfieldAt(9,34),36,1.7,14],
+  ['Mansfield from above',...mansfieldAt(0,92),337.5,79,-49],
   ...crossViews,
-  ...manchesterViews,
-  ...somervilleViews,
-  ...norhamViews,
-  ...norhamEastViews,
-  ...bradmoreVillasViews,
-  ...norhamNorthViews,
-  ...norhamSouthViews,
+  ['Manchester College',748.9,-61.8,342,1.7,14],
+  ['Manchester quadrangle',703.4,-94.3,91,1.7,14],
+  ['Manchester Chapel',748.4,-81.2,279,1.7,17],
+  ['Manchester from above',720,-83,0,79,-80],
+  ['Somerville College',80.4,-546.5,259,1.7,6],
+  ['Walton House',4,-501,12,1.7,14],
+  ['Somerville West',-67,-424,318,1.7,12],
+  ['Somerville from above',-2,-390,340,95,-49],
+  ['St Hugh’s Hall',...norhamPoint(-120,-22),143,1.7,15],
+  ['St Hugh’s garden',...norhamPoint(-112,30),332,1.7,10],
+  ['Lady Margaret Hall',...norhamPoint(-22,-30),145,1.7,15],
+  ['Old Hall',...norhamPoint(54,-27),144,1.7,12],
+  ['Wordsworth from the garden',...norhamPoint(-11,32),312,1.7,10],
+  ['Norham Gardens from above',...norhamPoint(-38,164),323,135,-39],
+  ['Fyfield villas',...norhamEastPoint(-54,-42),78,1.7,13],
+  ['Norham Mews',...norhamEastPoint(46,27),275,1.7,6],
+  ['Benson Place',...norhamEastPoint(62,20),338,1.7,5],
+  ['University lawn tennis ground',...norhamEastPoint(96,23),310,1.7,5],
+  ['Norham Mews from above',...norhamEastPoint(50,108),327,94,-48],
+  ['Bradmore Road',245,-913,346,1.7,7],
+  ['Wycliffe Hall',128,-878,89,1.7,13],
+  ['North Parade',111,-1104,232,1.7,9],
+  ['Banbury Road villas',120,-993,345,1.7,8],
+  ['Crick Road',293,-1054,40,1.7,10],
+  ['Norham Road',330,-1204,88,1.7,13],
+  ['Bradmore from above',171,-841,12,154,-48],
+  ['Norham villas',335,-928.6,18,1.7,12],
+  ['Crick Road villas',...norhamNorthPoint(466,173),153,1.7,10],
+  ['Bradmore Road corner',...norhamNorthPoint(82,578),30,1.7,9],
+  ['Norham Manor from above',...norhamNorthPoint(477,922),357,149,-47],
+  ['Norham Gardens',231,-888,64,1.7,6],
+  ['Parkside villas',335,-931,92,1.7,7],
+  ['Gunfield',515,-1066,158,1.7,16],
+  ['Norham villas from above',354,-818,338,97,-46],
   ['Ship Street',284,144,74],
   ['Rooftops',392,350,5,83,-39]
 ]

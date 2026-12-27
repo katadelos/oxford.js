@@ -1,15 +1,19 @@
+import {queries} from '../core/inspection.js'
 import * as T from 'three'
 import {doorLeaf} from '../architecture/doorLeaf.js'
 
+let doorMaterial
 export function leafMaterial(){
+  if(doorMaterial)return doorMaterial
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.defines={DOOR:1}
+  doorMaterial=material
   return material
 }
 
 const entries=[]
 export function registerDoor(parent,door){
-  entries.push({parent,door})
+  if(!queries)entries.push({parent,door})
 }
 
 // The district tree can be repartitioned after packing. Preserve hinge
@@ -34,11 +38,46 @@ export function doorLayout(group){
 // A hinge owns one instance including the panels, mouldings and hardware.
 // Update only that instance when a visitor opens the door. Fixed leaves
 // in shallow structures use exactly the same geometry in the workshop.
-export function buildingDoors(s){
+// A visitor can stay inside while a distant page retires. Only an active
+// visit holds a hinge after its mesh has gone. Rebind it on arrival.
+const occupied=new Map()
+export function releaseDoors(doors){
+  for(const door of doors){
+    door.draw=null
+    if(door.busy)occupied.set(door.key,door)
+  }
+}
+
+function actor(key,pose,draw){
+  const old=occupied.get(key)
+  if(old){
+    occupied.delete(key)
+    old.draw=draw
+    old.open(old.angle)
+    return old
+  }
+  return {...pose,key,draw,angle:0,open(t){
+    this.angle=t
+    if(this.draw)this.draw(t)
+    else if(!t&&!this.busy)occupied.delete(this.key)
+  }}
+}
+
+export const doorStride=9
+export function pageDoors(group,poses,styles){
+  const page=[]
+  for(let i=0;i<poses.length;i+=doorStride){
+    page.push({parent:group,door:{x:poses[i],y:poses[i+1],z:poses[i+2],s:poses[i+3],
+      c:poses[i+4],w:poses[i+5],h:poses[i+6],color:styles[poses[i+7]],accessId:poses[i+8]}})
+  }
+  return buildingDoors(group,page)
+}
+
+export function buildingDoors(s,source=entries){
   const groups=new Map(),styles=new Map(),material=leafMaterial()
   const matrix=new T.Matrix4(),colour=new T.Color(),result=[]
   let last
-  for(const {parent,door} of entries){
+  for(const {parent,door} of source){
     if(parent!==last){
       parent.updateWorldMatrix(true,false)
       last=parent
@@ -54,7 +93,7 @@ export function buildingDoors(s){
     if(!groups.has(key))groups.set(key,{style,doors:[]})
     groups.get(key).doors.push({origin,normal,door})
   }
-  entries.length=0
+  source.length=0
   // A street keeps its own visibility bounds and detail band, but all
   // streets of a style share one backing store. Only visible rows need
   // slots in the renderer's near and distant instance buffers.
@@ -92,7 +131,7 @@ export function buildingDoors(s){
     leaves.doorRows.push(row)
   }
   return result
-  function hinge(leaves,row,i,origin,normal,{w,h,color}){
+  function hinge(leaves,row,i,origin,normal,{w,h,color,accessId}){
     const angle=Math.atan2(normal.x,normal.z)
     const hand=color.walkThrough==='right'?-1:1,width=w-.012
     const X=origin.x-normal.z*hand*width/2,Z=origin.z+normal.x*hand*width/2
@@ -114,6 +153,8 @@ export function buildingDoors(s){
       previous=t
     }
     open(0)
-    return {kind:color.kind,walkThrough:color.walkThrough,x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62,open}
+    const pose={kind:color.kind,walkThrough:color.walkThrough,accessId,
+      x:origin.x,y:origin.y,z:origin.z,nx:normal.x,nz:normal.z,depth:1.62}
+    return import.meta.prebuilt?actor([origin.x,origin.y,origin.z,angle,w,h].join('/'),pose,open):{...pose,open}
   }
 }

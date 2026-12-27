@@ -2,7 +2,7 @@ import {range,window,door,chimney,cottage,shed,stone,oak,slab} from './swinbrook
 import {run,sides,iron,groundLevel,pitch,face} from '../../architecture/range.js'
 import {building} from '../../architecture/building.js'
 import {path,parcel,lawn,clay,gravel,oval} from '../../landscape/cover.js'
-import {broadleaf,gardenTree,willow} from '../../landscape/trees.js'
+import {standards} from './widfordFields.js'
 import {dryWall} from './duckWalls.js'
 import {fieldWall,gate} from './swinbrookWalls.js'
 
@@ -98,8 +98,8 @@ export function manorFarm(s){
   shed('swinbrook/vicarage-wing',[-23102,-5688.14,-23101.36,-5692.83],5.31,4.1,2.54)
   path([[-23082,-5687],[-23091,-5680]],1.49)
   parcel([[-23117,-5698],[-23081,-5701],[-23079,-5673],[-23119,-5672]],lawn)
-  for(const p of [[-23053,-5694,9.81],[-23018,-5687,8.9],[-23080,-5706,9.2],
-    [-23009,-5727,7.72],[-22979,-5702,6.6]])broadleaf(s,...p)
+  standards(s,[['ash',-23053,-5694,9.81],['elm',-23018,-5687,8.9],['ash',-23080,-5706,9.2],
+    ['maple',-23009,-5727,7.72],['maple',-22979,-5702,6.6]])
 }
 
 // OS SP2812 plot 50: two yards against the bend, with the wider
@@ -124,9 +124,8 @@ export function lowerFarm(s){
     [[-5.77,2],[-2.79,0,1],[.37,2],[3.17,0],[5.94,2]])
   shed('swinbrook/east-fold',[-22823.16,-5668.19,-22832.85,-5670.18],6.37,3.19,2.23)
   fieldWall([[-22836,-5652],[-22832,-5691],[-22819,-5688],[-22822,-5654]],1.09)
-  for(const p of [[-22825,-5683,4.78],[-22828,-5677,4.16],[-22827,-5662,4.5]])gardenTree(s,...p)
-  broadleaf(s,-22893,-5542,8.46)
-  broadleaf(s,-22802,-5465,8.13)
+  standards(s,[['orchard',-22825,-5683,4.78],['orchard',-22828,-5677,4.16],
+    ['orchard',-22827,-5662,4.5],['ash',-22893,-5542,8.46],['ash',-22802,-5465,8.13]])
   path([[-22938,-5573],[-22907,-5561],[-22881,-5552]],1.61)
 }
 
@@ -186,5 +185,4 @@ export function northLane(s){
   shed('swinbrook/spring-barn',[-22823.54,-6418.96,-22834.44,-6404.01],5.73,3.4,2.73,-1)
   fieldWall([[-22836,-6406],[-22824,-6401]],.99)
   fieldWall([[-22805,-6417],[-22803,-6427],[-22818,-6437]],.99)
-  for(const p of [[-22911,-5871,6.83],[-22884,-5948,6.03],[-22908,-6078,6.54]])willow(s,...p)
 }

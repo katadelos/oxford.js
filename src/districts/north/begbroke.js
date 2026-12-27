@@ -1,31 +1,21 @@
 import {run,face,pitch,opening,arch,sash,stack,door,oak,trim,pane,iron,slate,pi,sides} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {path,parcel,lawn,pasture,gravel} from '../../landscape/cover.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {begbrokeRoads} from '../../survey/begbroke.js'
+import {bladonRoads} from '../../survey/bladon.js'
+import {wortonRoads} from '../../survey/worton.js'
 import {barn,boundary,house,range,stoneSlate,rubble,lime,tile,brick} from './wolvercotHouses.js'
 import {hip} from './woodstockCentre.js'
 import {stMichael,stPhilip} from './begbrokeChurches.js'
-import {hedge} from './summertownGardens.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {begbrokeMargins} from './yarntonMargins.js'
 
 // Begbroke c.1910. NLS OS 25-inch, SP 46 13, checked against Cherwell
 // DC, Begbroke Conservation Area Appraisal, June 2008, figs 8–10, 13–14.
 // EA DTM / DSM 1 m, E446200–447400 N213300–214300. Earth plans &
 // obliques from SE and NW checked for later infill. Bay divisions and
 // minor range heights where the Packer photographs do not reach inferred.
-export const begbrokeViews=[
-  ['Begbroke',-4154,-7371,352,3],
-  ['St Michael’s, Begbroke',-4176,-7424,41,14],
-  ['St Philip’s Priory, Begbroke',-4110,-7452,49,6],
-  ['St Philip’s Chapel, Begbroke',-4114,-7422,48,9],
-  ['Royal Sun, Begbroke',-3943,-7310,321,4],
-  ['Begbroke Place',-4100,-7350,238,6],
-  ['Hall Farm, Begbroke',-4351,-7244,345,8],
-  ['Spring Hill Road, Begbroke',-4214,-7321,68,2],
-  ['Begbroke Hill Farm',-3074,-6931,20,8],
-  ['Burleigh Lodge',-6271,-7179,48,5],
-  ['Keeper’s Lodge, Bladon Heath',-5727,-7437,64,9]
-]
-
 const dressed='#ceba99',ash='#c0a887',paint='#394840'
 
 function hipRange(a,b,A,B,d,h,r,c=stoneSlate){
@@ -248,24 +238,10 @@ function hallFarm(){
   barn(-4164,-7294,-4166,-7301,5.07)
 }
 
-// Follow the orchard signs on OS plots 11, 14, 17, 19 and 40.
-// Interpret the spacing as open, broad-crowned standards. Rows follow
-// the enclosures with a little variation in both age and alignment.
-function orchard(g,a,b,rows,turn){
-  const u=9.2*Math.cos(turn),v=9.2*Math.sin(turn)
-  rows.forEach(([start,count],j)=>{
-    for(let i=start;i<start+count;i++){
-      const seed=i*19+j*37+a
-      if(Math.sin(seed*2)>.977)continue
-      broadleaf(g,a+u*i-v*j+.85*Math.cos(seed*11),b+v*i+u*j+.77*Math.sin(seed*7),5.64+1.23*Math.sin(seed*2.7),true)
-    }
-  })
-}
-
 // The long limestone enclosures, short lawns and chestnuts are
 // particularly apparent looking west (Cherwell §§8.4–8.6). Keep
 // entrances set back within the grass verge on both sides of the way.
-function grounds(g){
+function grounds(g,trees){
   boundary([[-4083,-7383],[-4055,-7385],[-4027,-7389],[-3996,-7395]],1.58)
   boundary([[-4098.6,-7370.8],[-4089,-7372],[-4078,-7372],[-4061,-7368],[-4049,-7375],[-4010,-7380],[-3987,-7386]],1.23)
   boundary([[-4105,-7369.6],[-4113,-7365],[-4117,-7358]],1.31)
@@ -273,22 +249,19 @@ function grounds(g){
   boundary([[-4166,-7344],[-4161,-7352],[-4161,-7373],[-4166,-7400],[-4169,-7408],[-4178,-7411]],1.12)
   // The east hedge of Orchard House frames the tower. The field
   // across the north wall was open (Cherwell pp.16–17). Keep the
-  // far belt by the spring and an interrupted line on plot 5.
-  for(const line of [[-4163,-7352,-4163,-7372],[-4163,-7372,-4166,-7386],
-    [-4166,-7386,-4169,-7401],[-4169,-7401,-4171,-7407],[-4171,-7407,-4178,-7409],
-    [-4179,-7418,-4198,-7418.5],[-4198,-7418.5,-4214,-7420],[-4214,-7420,-4228,-7426],
-    [-4153.9,-7415,-4153,-7403],[-4146,-7417,-4129,-7418],[-4129,-7418,-4122,-7411]])
-    hedge(g,...line,0,1.53)
+  // far belt by the spring. The fine line through the repeated
+  // acreage of 5 is a sheet join. Leave the church in open ground.
+  for(const line of [
+    [[-4163,-7352],[-4163,-7372],[-4166,-7386],[-4169,-7401],[-4171,-7407],[-4178,-7409]],
+    [[-4179,-7418],[-4198,-7418.5],[-4214,-7420],[-4228,-7426]],
+    [[-4153.9,-7415],[-4153,-7403]],[[-4146,-7417],[-4129,-7418],[-4122,-7411]]
+  ])laidHedge(g,line,1.53,{width:.68,management:'trimmed'})
   for(const [a,b,h] of [[-4167,-7355,6],[-4167,-7376,6],[-4171,-7395,8],[-4168,-7403,13],
     [-4175,-7405,6],[-4189,-7405,5],[-4203,-7426,14],[-4212,-7423,8],[-4224,-7438,10],
     [-4152,-7418,7],[-4144,-7417,14],[-4130,-7404,6],[-4117,-7405,10],[-4130,-7392,5],
     [-4189,-7449,10],[-4227,-7452,14],[-4231,-7448,8],[-4293,-7435,14],[-4342,-7429,14],
-    [-4257,-7501,14],[-4248,-7499,9],[-4214,-7501,11],[-4178,-7499,12],
-    [-4141,-7496,9],[-4136,-7500,13],[-4104,-7499,12],[-4071,-7502,12],
     [-4280,-7549,15],[-4241,-7561,12],[-4188,-7571,14],[-4144,-7583,15],[-4074,-7607,12]])
-    broadleaf(g,a,b,h,true)
-  for(let i=0;i<54;i++)broadleaf(g,-4468+i*7.9,-7804+9*Math.sin(i*.84)+4*Math.cos(i*3.7),13+6*Math.sin(i*6.9),true)
-  orchard(g,-4094,-7548,[[0,6],[0,6],[0,6],[0,5]],-.17)
+    trees.stand(a,b,h)
   boundary([[-4153,-7400],[-4155,-7412],[-4155,-7423]],.82)
   boundary([[-4146.7,-7354.6],[-4144,-7356],[-4133,-7365]],.9)
   boundary([[-4180,-7340],[-4208,-7329],[-4219,-7325]],.8)
@@ -313,13 +286,10 @@ function grounds(g){
     [-4012,-7377,13],[-3990,-7383,10],[-4051,-7389,13],[-4028,-7392,11],[-4005,-7399,13],
     [-3968,-7330,11],[-3965,-7351,8],[-4170,-7366,11],[-4168,-7387,8],[-4130,-7399,12],
     [-4135,-7341,7.2],[-4122,-7348,5.6],[-4130,-7337,6.4],[-4153,-7306,8],[-4154,-7296,7],
-    [-4138,-7284,12],[-4128,-7274,11],[-4096,-7295,13],[-4089,-7284,15],[-4074,-7292,11],
+    [-4089,-7284,15],[-4074,-7292,11],
     [-4069,-7280,13],[-4063,-7326,16],[-4028,-7312,11],[-4193,-7317,6.5],[-4180,-7319,6],
-    [-4362,-7249,7],[-4346,-7233,7],[-4412,-7173,7],[-4430,-7154,12]])broadleaf(g,a,b,h,true)
-  for(const [a,b,h] of [[-4134,-7297,12],[-4127,-7299,10],[-4118,-7303,14]])tree(g,a,b,h,0,true)
-  orchard(g,-4305,-7384,[[0,14],[1,14],[2,13],[3,12],[3,12],[5,7],[8,4]],-.045)
-  orchard(g,-4340,-7391,[[0,4],[0,6],[0,8],[0,8],[0,8],[0,8],[0,8],[0,7],[0,6],[0,4]],.716)
-  orchard(g,-4422,-7298,[[0,5],[0,6],[0,8],[0,8],[0,8],[0,8],[1,6],[2,4]],.731)
+    [-4362,-7249,7],[-4346,-7233,7],[-4412,-7173,7],[-4430,-7154,12]])trees.stand(a,b,h)
+  for(const [a,b,h] of [[-4134,-7297,12],[-4127,-7299,10],[-4118,-7303,14]])trees.stand(a,b,h,true)
 }
 
 // NHLE 1291316 and Heritage Collective, Begbroke Science Park (2018),
@@ -328,7 +298,7 @@ function grounds(g){
 // and EA composite at SP 47933 13466 (ridges 10.1 m). Keep the farm court
 // of OS 25-inch SP 47 13, omitting the later laboratories. The lost
 // cartsheds and lower stable openings are interpretations.
-function hillFarm(g){
+function hillFarm(trees){
   const f=range(-3074,-6951.55,-3056,-6954.13,7.22,6.47,3.55,rubble,stoneSlate)
   const rear=range(...f.point(-9,-7.22),...f.point(1.15,-7.22),7.13,6.32,3.67,rubble,stoneSlate)
   const wing=range(...f.point(-8.36,-14.35),...f.point(-1.16,-14.35),6.06,4.21,2.67,rubble,stoneSlate)
@@ -388,8 +358,7 @@ function hillFarm(g){
   path([[-3060,-6935],[-3062,-6942],f.point(0,3.71)],1.64)
   path([[-3090,-6958],[-3086,-6946],[-3089,-6931]],2.28)
   for(const [a,b,h] of [[-3152,-6942,15],[-3145,-6936,12],[-3129,-6925,14],
-    [-3113,-6928,12],[-3095,-6931,13],[-3044,-6696,13],[-3029,-6698,11]])tree(g,a,b,h,0,true)
-  orchard(g,-3142,-7063,[[0,10],[0,10],[0,10],[4,7],[4,7],[4,7],[4,7],[4,7],[4,7],[4,7]],-.17)
+    [-3113,-6928,12],[-3095,-6931,13],[-3044,-6696,13],[-3029,-6698,11]])trees.stand(a,b,h,true)
 }
 
 const freestone='#c9b797'
@@ -400,6 +369,9 @@ export function begbroke(g){
   lane()
   place()
   hallFarm()
-  grounds(g)
-  hillFarm(g)
+  const trees=estatePlanting(g,[begbrokeRoads,bladonRoads,wortonRoads])
+  begbrokeMargins(g,trees)
+  grounds(g,trees)
+  hillFarm(trees)
+  trees.finish()
 }

@@ -1,8 +1,8 @@
+import {uploadVolume} from '../core/volume.js'
 import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
 import {valleyBed} from '../water/valley.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {terrainTiles,tileSize,tiledSamples} from './terrainTiles.js'
-import {streamCover} from './cover.js'
 import {gradeRow,reliefHeight} from './grade.js'
 import {grid,world} from '../survey/southRoads.js'
 import {stream} from '../core/stream.js'
@@ -33,35 +33,61 @@ if(import.meta.prebuilt){
   const coarse=new Uint16Array(await stream({op:'survey',bytes:await source.horizon}))
   delete source.horizon
   if(coarse.length!==across*down)throw Error('Unexpected horizon dimensions')
-  cache=terrainTiles(source.href,coarse,()=>{terrainRevision++})
+  cache=terrainTiles(source.asset,coarse,()=>{terrainRevision++})
   field=cache.field
   valley=cache.valley
 }else{
-  const samples=new Uint16Array(await stream({op:import.meta.packed?'survey':'terrain',url:source.href}))
+  const graded=import.meta.packed||import.meta.worldCompiler
+  const samples=new Uint16Array(await stream({op:graded?'relief':'terrain',url:source.href}))
   valley=samples.subarray(n*rows)
   if(valley.length!==across*down)throw Error('Unexpected survey dimensions')
   field=samples.subarray(0,n*rows)
-  if(!import.meta.packed)for(let j=0;j<rows;j++)gradeRow(field,j*n,samples,j*n,n,j,valley)
+  if(!graded)for(let j=0;j<rows;j++)gradeRow(field,j*n,samples,j*n,n,j,valley)
 }
 
 // Wallingford lies beyond the Oxford horizon. Keep its detached grid
 // independent of the city page table and grade its river before upload.
 const bytes=new Uint8Array(size*size*2)
-{
-  const raw=atob(townSamples)
-  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
-}
 const town=new Uint16Array(bytes.buffer)
 const townHeight=(i,j)=>town[j*size+i]/256-32
-for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-  const [a,b]=grid(townX+i*spacing,townZ+j*spacing)
-  if(a>9810&&a<10320&&b>16450&&b<18050)town[j*size+i]=encode(valleyBed(a,b,townHeight(i,j)))
+if(!import.meta.prebuilt){
+  const raw=atob(townSamples)
+  for(let j=0;j<raw.length;j++)bytes[j]=raw.charCodeAt(j)
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+    const [a,b]=grid(townX+i*spacing,townZ+j*spacing)
+    if(a>9810&&a<10320&&b>16450&&b<18050)town[j*size+i]=encode(valleyBed(a,b,townHeight(i,j)))
+  }
 }
 export const townTerrain={value:new T.DataTexture(bytes,size,size,T.RGFormat)}
-townTerrain.value.needsUpdate=true
+export let townReady=!import.meta.prebuilt
+if(townReady)townTerrain.value.needsUpdate=true
+let townRead,retryTown=0
+function reserveTown(){
+  if(townReady)return
+  return townRead??=stream({op:'survey',url:source.asset('wallingford.bin').href}).then(buffer=>{
+    if(buffer.byteLength!==bytes.length)throw Error('Unexpected Wallingford grid')
+    bytes.set(new Uint8Array(buffer))
+    townTerrain.value.needsUpdate=true
+    townReady=true
+    terrainRevision++
+    groundRevision++
+  }).catch(error=>{
+    townRead=null
+    retryTown=performance.now()+3000
+    throw error
+  })
+}
+
+// An aerial view can see across the gap between the two surveys. Keep
+// the detached patches out of the draw list until their heights arrive.
+function visibleTown(){
+  if(!townReady&&!townRead&&performance.now()>=retryTown)
+    reserveTown().catch(error=>console.warn('Detached terrain unavailable',error))
+  return townReady
+}
 
 export function surveyGrid(){
-  return {field,valley,columns:n,size:tileSize}
+  return {field,valley,town,columns:n,size:tileSize}
 }
 function valleyHeight(x,z){
   return reliefHeight(valley,x,z)
@@ -71,12 +97,12 @@ function sampleHeight(i,j){
   const k=cache?cache.offset(i,j):j*n+i
   return k<0?valleyHeight(west+i*step,north+j*step):at(k)
 }
-export function reserveTerrain(x,z){
-  streamCover(x,z,true)
+export function reserveTerrain(x,z,all=false){
+  if(inTown(z))return reserveTown()
+  if(all&&!townReady)return Promise.all([reserveTown(),cache.reserve(x,z)])
   return cache?.reserve(x,z)
 }
 export function streamTerrain(x,z,target){
-  streamCover(x,z)
   cache?.update(x,z,target)
 }
 
@@ -89,7 +115,7 @@ function groundTexture(){
 }
 export const terrain={value:cache?.texture??groundTexture()}
 let uploaded=false
-const dirty=[],staging=new T.DataTexture(),origin=new T.Vector3()
+const dirty=[]
 if(!cache)terrain.value.onUpdate=()=>{uploaded=true;dirty.length=0}
 terrain.value.needsUpdate=true
 
@@ -97,18 +123,14 @@ function uploadRows(renderer,start,end){
   const {data,width,height}=terrain.value.image
   while(start<end){
     const layer=Math.floor(start/height),stop=Math.min(end,(layer+1)*height)
-    staging.image={data:data.subarray(start*width*4,stop*width*4),width,height:stop-start}
-    renderer.copyTextureToTexture(staging,terrain.value,null,origin.set(0,start%height,layer))
+    const pixels=data.subarray(start*width*4,stop*width*4)
+    uploadVolume(renderer,terrain.value,pixels,0,start%height,layer,width,stop-start,1)
     start=stop
   }
-  staging.image=null
 }
 export function uploadTerrain(renderer){
   if(cache)return cache.uploadReady(renderer)
   if(!dirty.length)return
-  // Three copies into unit zero. A cached terrain binding can leave the
-  // last sampler used by the previous frame active instead.
-  renderer.state.activeTexture(renderer.getContext().TEXTURE0)
   dirty.sort((a,b)=>a[0]-b[0])
   for(let i=0;i<dirty.length;i++){
     let [y,end]=dirty[i]
@@ -369,6 +391,7 @@ function terrainBlocks(geo,w,d,x0,z0,horizontal,vertical){
 // Orbit's double-click ray can target ground behind a wall.
 const pickBounds=new T.Box3()
 function groundRaycast(ray,hits){
+  if(this.parent?.userData.groundReady&&!townReady)return
   if(this.userData.prepare){
     pickBounds.copy(this.geometry.boundingBox).applyMatrix4(this.matrixWorld)
     if(!ray.ray.intersectsBox(pickBounds))return
@@ -591,6 +614,7 @@ function groundMesh(s,detached){
         new T.Vector3(xs[Math.min(a+512,cols-1)],224,zs[Math.min(b+512,zs.length-1)])
       )
       group.userData.groundBounds=box.getBoundingSphere(new T.Sphere())
+      if(detached&&!townReady)group.userData.groundReady=visibleTown
       blocks.set(key,group)
       s.add(group)
     }

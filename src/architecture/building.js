@@ -1,3 +1,4 @@
+import {costs} from '../core/inspection.js'
 import {retain} from '../core/placement.js'
 import {joinedCourse,courseStops} from './geometry/junctions.js'
 import {facade,panels} from '../core/facade.js'
@@ -22,6 +23,7 @@ export function building(s,spec){
   const {width,depth,eaves,wall}=spec
   const model={...spec,...frame(s),parts:[],elevations:[],
     outline:spec.outline??[[-width/2,0],[width/2,0],[width/2,-depth],[-width/2,-depth]].map(p=>s.survey(...p))}
+  costs?.model(s,spec)
   s.describe?.(model)
   const part=list=>(id,properties)=>{
     const item={...properties,id}
@@ -61,6 +63,7 @@ export function building(s,spec){
     // order in which they were declared. Keep the bond across the join.
     f.course=({y,z=0,height,depth,material,assembly,from=-face.width/2,to=face.width/2})=>f.beforeBatch(()=>{
       const bottom=y-height/2,top=y+height/2
+      costs?.joints.course(f,face,y,[[z-depth/2,-height/2],[z+depth/2,height/2]])
       const cuts=[]
       for(const o of f.courseStops(bottom,top)){
         const low=Math.max(bottom,o.y-o.height/2),high=Math.min(top,o.y+o.height/2)
@@ -74,6 +77,7 @@ export function building(s,spec){
       const host=assembly?retain(f,assembly):f
       panels(face.width,bottom,top,cuts,(x,v,w,h)=>host.box(x,v,z,w,h,depth,material))
     })
+    costs?.tag(f,spec.id,id)
     if(face.skin)f.cut=facade(f,face.width,face.top,face.base,face.wall)
     if(f.rejectedCuts)face.rejectedCuts=f.rejectedCuts
     // Centre and height include the head. Authors work in metres. Only the
@@ -85,6 +89,7 @@ export function building(s,spec){
       const rise=kind==='fan'?w/2:kind==='segmental'?.23:kind==='tracery'||kind==='pointed'?w*.56:0
       const item={lights:3,rows:4,bars:wood?0:1,glass,trim:wood?paint:dress,
         sill:wood?material('ashlar',cream):cill,rise,...o,depth:f.cut?.(x,y,w,h)}
+      if(s.describe&&!glazier&&f.cut?.leaf&&item.depth<0&&!item.blind)item.leaf=f.cut.leaf
       face.openings.push(item)
       // A painted panel with its own leading still takes the same wall
       // cut and survey dimensions as an instanced window.

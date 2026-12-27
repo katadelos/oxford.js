@@ -15,32 +15,10 @@ import {face,run,sides,pi,stack,brick,groundLevel,gradedSill,slate} from '../../
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
 import {workroomLight} from '../../architecture/workroom.js'
-import {heightAt} from '../../landscape/terrain.js'
-import {world} from '../../survey/southRoads.js'
+import {fullingPlan as old} from './crawleyMillLevels.js'
 
 const stone=material('rubble','#b8a98d'),ash=material('ashlar','#cebf9f')
 const tile='#887f71',oak='#644a34',iron='#383731',paint=material('paint','#a79e81')
-
-// OS 25-inch SP3311 plot 107 and SP3411 plot 26. A floor on bearings
-// spanning the leat, accessed by short inclined aprons. Both the
-// collision surface and the stone threshold use the same bank sample.
-export function millPlan(from,to,depth,level,doors){
-  const [a,b]=from,[A,B]=to,width=Math.hypot(A-a,B-b)
-  const c=(A-a)/width,s=(B-b)/width
-  const point=(x,z)=>[(a+A)/2+c*x-s*z,(b+B)/2+s*x+c*z]
-  const foot=([x,w,length])=>Math.max(...[-w/2,0,w/2].map(u=>heightAt(...world(...point(x+u,length)))))+.045
-  function deck(e,n){
-    const u=e-(a+A)/2,v=n-(b+B)/2,x=u*c+v*s,z=v*c-u*s
-    if(Math.abs(x)>width/2||z< -depth)return null
-    if(z<=0)return level
-    for(const door of doors){
-      const [station,w,length]=door
-      if(Math.abs(x-station)<=w/2+.12&&z<=length)return level+(foot(door)-level)*z/length
-    }
-    return null
-  }
-  return {from,to,width,depth,level,doors,point,deck,foot}
-}
 
 // Limewashed lining under a solid upper storey. Stop it at every
 // aperture including the gables. The floor ends at the jamb reveals.
@@ -155,9 +133,6 @@ export function millLight(f,x,y,width,height,up=false,metal=false,head=ash){
 // casements, plank doors, stone slates and brick end stack. Taunt
 // POX0091306 (1900) shows the low addendum at the river end and
 // fewer downstairs lights at this end than on the floor above.
-const old=millPlan([-17128.5,-5221.4],[-17146.4,-5255.4],7.91,22.51,[[-15.38,2.19,4.85],[2.13,1.96,4.25]])
-export const fullingFloor=old.deck
-
 export function fullingMill(ground){
   const {front,rear,ends,f}=millHall(old,{id:'crawley-mill/stock-house',wall:stone,eaves:5.94,rise:2.94,ceiling:3.07,
     cover:tile,race:[6.75,15.29],bays:6,

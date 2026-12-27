@@ -1,252 +1,366 @@
-import {clearance} from './v2/landUse.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {grid,world,angle} from '../survey/southRoads.js'
 import {cereals} from '../data/fields.js'
 import {spatialIndex} from '../core/spatial.js'
-import {heightAt} from './terrain.js'
-import {parcels,cropAngle} from '../survey/crawleyLandscape.js'
+import {heightAt,terrainRevision} from './terrain.js'
 import {current} from './v2/season.js'
 import {habitat} from './v2/habitat.js'
+import {habitatRevision} from './v2/groundRegion.js'
 import {communities} from './v2/communities.js'
+import {clearance} from './v2/landUse.js'
+import {workedParcels,workedAt,grainCycle,hayCycle,pastureWave} from './v2/husbandry.js'
+import {cropAt,laneWindow} from './v2/fieldMap.js'
+import {west,north,pitch} from './v2/fieldSurface.js'
+import {sward,furrows} from './v2/sward.js'
 import {growthAt} from './cover.js'
 import {landRevision,landUse} from './ground.js'
 import {onRailway} from '../rail/line.js'
-import {inValleyWater} from '../water/valley.js'
-import {inChannel} from '../water/waterways.js'
+import {nearestBank} from '../water/valley.js'
+import {signedDistance} from '../water/channelLevels.js'
 
-function geometry(positions,colors){
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.computeVertexNormals()
-  return geo
+const smooth=T.MathUtils.smoothstep
+const turf={radius:mobile?8:12,reach:mobile?23:34}
+const corn={radius:mobile?10:14,reach:mobile?39:54}
+const green=new T.Color('#82964a'),hay=new T.Color('#93994d')
+const rush=new T.Color('#758648'),straw=new T.Color('#998653')
+const cycles=[]
+function cycle(tone){
+  if(!cycles[tone]){
+    const state=tone>=130?grainCycle(tone,current.day):hayCycle(tone,current.day)
+    cycles[tone]={...state,tint:new T.Color(state.colour)}
+  }
+  return cycles[tone]
 }
 
-// One square metre of drill rows. Thin folded leaves and ears near the
-// eye give way to broader sheaves, then to the same rows in the ground map.
-function stems(close,rand){
-  const p=[],c=[]
-  function point(x,y,z,light){
-    p.push(x,y,z)
-    c.push(light,light*(1.07-.15*y),light*.78)
-  }
-  for(let row=0;row<4;row++)for(let i=0;i<6;i++){
-    const x=(row-1.5)*.25+rand()*.1-.05,z=(i+rand())/6-.5
-    const h=.78+rand()*.31,bend=.013+rand()*.073
-    const w=close ? .014 : .019+.017*rand()
-    point(x-w,-.08,z-w,.35);point(x+w,-.08,z+w,.4);point(x+bend,h,z,.99)
-    point(x,-.08,z+w,.32);point(x+bend,h,z-w,.86);point(x+bend+w,h,z,1)
-    if(!close)continue
-    for(const sign of [-1,1]){
-      point(x+bend*.4,h*.32,z,.42)
-      point(x+bend*.48,h*.55,z+sign*.06,.75)
-      point(x+sign*.16,h*.72,z+sign*.21,.86)
-      point(x+bend,h-.06,z,.84)
-      point(x+bend+.026,h+.13,z,1.36)
-      point(x+bend+sign*.026,h+.035,z+.022,1.19)
+// Rotate each surveyed polygon once into its drill frame. Only store
+// the transverse and longitudinal stations needed to cut a row at either
+// end. Authored plots can arrive later, with the next terrain archive.
+function drills(){
+  const index=spatialIndex(96)
+  let id=0
+  function add(points,bearing,tone,owner){
+    const state=cycle(tone)
+    const c=Math.cos(bearing),s=Math.sin(bearing),rows=[]
+    let l=Infinity,t=Infinity,r=-Infinity,d=-Infinity
+    for(const [a,b] of points){
+      l=Math.min(l,a);t=Math.min(t,b);r=Math.max(r,a);d=Math.max(d,b)
+      rows.push(a*c+b*s,b*c-a*s)
     }
+    const pad=corn.reach+1
+    index.add({id:++id,owner,state,bearing,c,s,rows,head:owner?.head??3.6},
+      l-pad,t-pad,r+pad,d+pad)
   }
-  return geometry(p,c)
-}
-
-// A square of tufts. Bend individual leaves in different directions from
-// one root, with a broad foot in shadow and sunlit, tapered tips.
-function blades(close,rand){
-  const p=[],c=[],n=close?10:8
-  function point(x,y,z,v){
-    p.push(x,y,z)
-    c.push(v,v, .9*v)
-  }
-  for(let i=0;i<n*n;i++){
-    const x=(i%n+rand())/n-.5,z=(Math.floor(i/n)+rand())/n-.5
-    const scale=.48+.83*rand(),shade=.72+.51*rand(),lean=rand()*Math.PI*2
-    for(let k=0;k<(close?4:2);k++){
-      const a=lean+(rand()-.5)*4.9,u=Math.cos(a),v=Math.sin(a)
-      const r=close?.006:.011,h=scale*(.51+.58*rand()),bend=.022+.062*rand()
-      const dx=v*bend,dz=-u*bend
-      if(close){
-        // The blade rolls away from the root before its fine tip bends over.
-        point(x-u*r,-.18,z-v*r,shade*.32)
-        point(x+u*r,-.18,z+v*r,shade*.41)
-        point(x+dx*.23-u*r*.5,h*.57,z+dz*.23-v*r*.5,shade*.91)
-        point(x+dx*.23-u*r*.5,h*.57,z+dz*.23-v*r*.5,shade*.91)
-        point(x+u*r,-.18,z+v*r,shade*.41)
-        point(x+dx*.23+u*r*.5,h*.57,z+dz*.23+v*r*.5,shade*.97)
-        point(x+dx*.23-u*r*.5,h*.57,z+dz*.23-v*r*.5,shade*.91)
-        point(x+dx*.23+u*r*.5,h*.57,z+dz*.23+v*r*.5,shade*.97)
-        point(x+dx,h,z+dz,shade*1.34)
-      }else{
-        point(x-u*r,-.24,z-v*r,shade*.32)
-        point(x+u*r,-.24,z+v*r,shade*.39)
-        point(x+dx,h,z+dz,shade*1.28)
-      }
-    }
-  }
-  return geometry(p,c)
-}
-
-// Each stand uses the same bounded, moving instance buffers. World-fixed
-// roots and a continuous distance fade keep the detail stable while walking.
-export function growth(scene,clear){
-  let seed=1906
-  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  material.defines={GROWTH:1}
-  const batches=[],pose=new T.Matrix4(),tint=new T.Color()
-  function batch(shape,capacity){
-    const mesh=new T.InstancedMesh(shape,material,capacity)
-    mesh.userData.level=true
-    mesh.frustumCulled=false
-    mesh.count=0
-    mesh.visible=false
-    mesh.receiveShadow=true
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.setColorAt(0,tint)
-    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
-    scene.add(mesh)
-    batches.push(mesh)
-    return mesh
-  }
-  function stand(shape,radius,reach){
-    const dense=batch(shape(true,rand),Math.ceil(3.4*(radius+1)**2))
-    const coarse=batch(shape(false,rand),Math.ceil(3.4*(reach/2+1)**2))
-    return {dense,coarse,radius,reach}
-  }
-  const turf=stand(blades,mobile?8:13,mobile?22:34)
-  const corn=stand(stems,17,67)
-  const enclosures=spatialIndex(96)
   for(const [tone,direction,...line] of cereals){
     const points=[]
-    for(let i=0;i<line.length;i+=2)points.push(new T.Vector2(line[i],line[i+1]))
-    const {min,max}=new T.Box2().setFromPoints(points)
-    const bearing=direction*Math.PI/255
-    const color=new T.Color(0x93a440).lerp(new T.Color(0xe1b359),(tone-130)/70)
-    enclosures.add({points,color,bearing},min.x-70,min.y-70,max.x+70,max.y+70)
+    for(let i=0;i<line.length;i+=2)points.push([line[i],line[i+1]])
+    add(points,direction*Math.PI/255,tone)
   }
-  for(const parcel of parcels)if(parcel.use==='arable'){
-    const points=parcel.points.map(([a,b])=>new T.Vector2(a,b))
-    const {min,max}=new T.Box2().setFromPoints(points)
-    const bearing=cropAngle-Math.PI/2
-    const color=new T.Color(0x8c9949).lerp(new T.Color(0xd0ad59),Math.min(1,Math.max(0,(current.day-145)/59)))
-    enclosures.add({points,color,bearing,cultivated:true},min.x-70,min.y-70,max.x+70,max.y+70)
+  for(const p of workedParcels)if(p.tone>=130)add(p.points,p.bearing,p.tone,p)
+  return index
+}
+
+function waterMargin(a,b){
+  return Math.min(nearestBank(a,b)?.distance??6,signedDistance(a,b)-.25)
+}
+
+// The blade roots fill a square. Clip to exact measured walks and banks,
+// then check the atlas along the sides and corners for bare soil or paving.
+// A marginal clump keeps its centre: wind can still lean over a path.
+function clippedWidth(x,z,step,distance,bearing,field){
+  function blocked(X,Z){
+    const [a,b]=grid(X,Z)
+    const cut=growthAt(a,b),code=landUse(X,Z,a,b)
+    if(code===2)return true
+    if(field)return !drillHeight(field,cut)||(field.code&&cropAt(a,b)!==field.code)
+    return cut===0||cut===undefined&&code===1
   }
+  function edge(r){
+    const u=r*Math.cos(bearing),v=r*Math.sin(bearing)
+    return blocked(x+u,z+v)||blocked(x-u,z-v)||blocked(x-v,z+u)||blocked(x+v,z-u)||
+      blocked(x+u-v,z+v+u)||blocked(x-u+v,z-v-u)||blocked(x-u-v,z-v+u)||blocked(x+u+v,z+v-u)
+  }
+  const width=Math.min(step,distance/.75)
+  if(width<.12)return 0
+  if(!edge(width*.51))return width
+  return edge(width*.19)?0:width*.36
+}
+
+// The mask stores centimetres. A pass of the same height over the base
+// can lose another centimetre at the antialiased edges of a swath.
+function drillHeight(field,cut){
+  if(field.owner&&field.state.stage==='plough')return cut===0
+  return field.owner?Math.abs(cut-field.state.height)<.0151:cut===undefined
+}
+
+// Carry the pitch of the grouped passes into the standing crop. Leave
+// a little more loose hay on the rake line until the aftermath grows up.
+function boutAt(owner,a,b,bearing){
+  if(owner){
+    if(!owner.pitch)return 0
+    a-=owner.points[0][0]
+    b-=owner.points[0][1]
+  }
+  const across=a*Math.cos(bearing-angle)+b*Math.sin(bearing-angle)
+  return Math.cos(across*2*Math.PI/(owner?.pitch??4))
+}
+
+// Sample a single patch, independently of the camera. A named worked
+// parcel only owns its painted crop height; headlands, grass banks and
+// later cuts in the atlas must keep their own shorter vegetation.
+function patch(x,z,step,field,clear){
+  const [a,b]=grid(x,z)
+  const code=landUse(x,z,a,b),cut=growthAt(a,b)
+  const plough=field?.state.stage==='plough'
+  if(cut===0&&!plough||code===2)return
+  const owner=workedAt(a,b)
+  let state,bearing
+  if(field){
+    if(owner!==field.owner||!drillHeight(field,cut))return
+    state=field.state
+    bearing=field.bearing+angle
+  }else if(cut===undefined){
+    const crop=cropAt(a,b),tone=crop&255
+    if(code===1||tone>=130)return
+    if(tone){
+      state=cycle(tone)
+      if(!state.height)return
+      bearing=(crop>>8)*Math.PI/255+angle
+    }
+  }else if(owner){
+    const crop=cycle(owner.tone)
+    if(Math.abs(cut-crop.height)<.0151){
+      if(owner.tone>=130)return
+      state=crop
+      bearing=owner.bearing+angle
+    }
+  }
+  if(onRailway(a,b)||!clear(a,b,x,z))return
+  const bank=waterMargin(a,b)
+  if(bank<=0)return
+  const y=heightAt(x,z),site=habitat(a,b,y,heightAt)
+  if(site.water||site.use==='bed'||site.trunk<=0)return
+  if(plough&&(site.use==='garden'||site.use==='lawn'||site.use==='walk'||
+    site.hedge||site.margin||site.walk<.4||bank<1.6))return
+  const {shadow:shade,litter,wear,fertility}=site
+  const wet=Math.max(site.moisture,1-smooth(bank,0,3))
+  const light=Math.max(0,1-.79*shade-.46*litter)
+  const wave=pastureWave(a,b)
+  const seed=Math.imul(Math.round(a*23),73856093)^Math.imul(Math.round(b*23),19349663)
+  const roll=(seed>>>0)/4294967296
+  const vigour=(.72+.25*wet+.27*fertility)*(.96+.08*wave)*light*(1-.52*wear)
+  const grazed=state?.stage==='pasture',reaped=state?.stage==='cut'
+  const density=(.85+.18*wet+.09*current.growth+.06*wave)*light*(1-.68*wear)
+    *(grazed?.94+.055*wave:reaped?.86:1)
+  if(!plough&&roll>density+(field?.09:0))return
+
+  let height=state?.height??cut??.18
+  let color=state?.tint??(height>.15?hay:green),kind='turf'
+  const arable=state?.stage==='grain'||state?.stage==='stubble'
+  if(plough){
+    kind='plough'
+    height=(.069+.024*roll+.015*wet)*(1+.12*boutAt(owner,a,b,bearing))
+  }else if(arable){
+    kind=state.stage==='stubble'?'stubble':(seed&255)<255*state.heads?'grain':'shoot'
+    height*=(.58+.42*vigour)*(1+.046*boutAt(owner,a,b,bearing))
+    // Reverse the stand without disturbing the four drill stations.
+    if(seed&256)bearing+=Math.PI
+  }else{
+    const lawn=site.use==='lawn'||site.use==='garden'||(!state&&height<.1)
+    const damp=!lawn&&(bank<1.85||site.margin||site.use==='marsh')&&wet>.58
+    const summer=current.growth
+    if(!state)height*=.13+.87*summer
+    // Remnant tussocks stand above the short bites of a grazed field.
+    if(grazed)height*=.91+.22*wave
+    if(reaped){
+      const row=boutAt(owner,a,b,bearing),dry=1-smooth(height,.08,.18)
+      if(roll<(.61+.39*row)*dry)kind='swath'
+      height*=1+.23*dry*row
+    }else if(damp){
+      kind=summer<.48?'bent':'rush'
+      color=summer<.48?straw:rush
+      height=Math.max(height,.23+.39*summer)
+    }else if(!lawn){
+      const rough=site.brush||site.hedge||site.use==='rough'||state?.stage==='hay'||cut>.24
+      if(summer<.46&&rough&&roll<.48){
+        kind='bent'
+        color=straw
+        height=Math.max(.19,height)
+      }else if(roll<(state?.heads??(rough?.65:.18)*current.bloom))kind='seed'
+    }
+    if(kind!=='swath')bearing=(seed&3)*Math.PI*.5
+    height*=vigour
+  }
+  if(height<.014)return
+  const width=clippedWidth(x,z,step,Math.min(bank,site.trunk,clearance(a,b)),bearing,field)
+  if(!width||plough&&width<.86*step)return
+  const tint=color.clone().lerp(green,field?0:wet*.23)
+  tint.multiplyScalar((.96+.07*wave+.06*roll)*(1-.44*shade))
+  // Shear all the roots together to the local terrain tangent.
+  const dx=heightAt(x+.5,z)-heightAt(x-.5,z)
+  const dz=heightAt(x,z+.5)-heightAt(x,z-.5)
+  const c=Math.cos(bearing)*width,s=Math.sin(bearing)*width
+  return {x,y,z,c,s,rise:dx*c+dz*s,fall:dz*c-dx*s,height,tint,kind}
+}
+
+// Install all materials before daylight traverses the scene. Inactive
+// species cost no draws. The renderer sees only the moving ring around
+// the eye, even when a harvested parcel runs for several hundred metres.
+export function growth(scene,clear){
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const soil=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
+  material.defines={GROWTH:1}
+  const batches=[],pose=new T.Matrix4(),white=new T.Color()
   const last=new T.Vector3(Infinity,0,0)
-  const green=new T.Color('#82964a'),hay=new T.Color('#93994d')
-  const available=(a,b,x,z)=>!onRailway(a,b)&&!inValleyWater(a,b)&&!inChannel(a,b)&&clear(a,b,x,z)
-  const herbs=communities(scene,available)
-  function place(stand,step,a,b,x,z,y,dist,height,bearing,color,width=step){
-    const mesh=step===1?stand.dense:stand.coarse
-    if(mesh.count>=mesh.instanceMatrix.count)return
-    const cos=Math.cos(bearing)*width,sin=Math.sin(bearing)*width
-    const near=stand.radius**2,far=stand.reach**2
-    const fade=step===1 ? 1-T.MathUtils.smoothstep(dist,.31*near,near)
-      : T.MathUtils.smoothstep(dist,.21*near,.7*near)*(1-T.MathUtils.smoothstep(dist,.23*far,far))
-    if(!fade)return
-    // Shear roots to the local tangent of the height field, including
-    // the valley outside the fine GPU height grid.
-    const dx=heightAt(x+.5,z)-heightAt(x-.5,z)
-    const dz=heightAt(x,z+.5)-heightAt(x,z-.5)
-    const v=Math.sin(a*73+b*17)
-    pose.set(cos,0,-sin,x,dx*cos+dz*sin,height*(1+.09*v)*fade,dz*cos-dx*sin,y,sin,0,cos,z,0,0,0,1)
-    mesh.setMatrixAt(mesh.count,pose)
-    mesh.setColorAt(mesh.count++,tint.copy(color).multiplyScalar(.96+.09*v))
-  }
+  const herbs=communities(scene,(a,b,x,z)=>
+    !onRailway(a,b)&&waterMargin(a,b)>0&&landUse(x,z,a,b)!==2&&clear(a,b,x,z))
 
-  // Draw the actual survey rows, keeping their bearing and headlands.
-  function drill(a,b,eye,fields){
-    for(const {points,bearing,color,cultivated} of fields){
-      const cos=Math.cos(bearing),sin=Math.sin(bearing)
-      const u=a*cos+b*sin,v=b*cos-a*sin
-      for(const step of [1,2]){
-        const radius=step===1?corn.radius:corn.reach
-        for(let i=Math.floor((u-radius)/step)*step;i<=u+radius;i+=step){
-          const cuts=[]
-          let prev=points.at(-1),s=prev.x*cos+prev.y*sin
-          for(const pt of points){
-            const t=pt.x*cos+pt.y*sin
-            if((s<i)!==(t<i)){
-              const mix=(i-s)/(t-s)
-              cuts.push((prev.y+mix*(pt.y-prev.y))*cos-(prev.x+mix*(pt.x-prev.x))*sin)
-            }
-            prev=pt;s=t
+  function ring(step){
+    const meshes={}
+    for(const kind of ['turf','seed','swath','bent','rush','grain','shoot','stubble','plough']){
+      const tilth=kind==='plough'
+      const stand=tilth||kind==='grain'||kind==='shoot'||kind==='stubble'?corn:turf
+      const r=step===1?stand.radius:stand.reach/2
+      const shape=tilth?furrows(step===1):sward(kind,step===1)
+      const mesh=new T.InstancedMesh(shape,tilth?soil:material,Math.ceil(3.4*(r+1)**2))
+      mesh.name='Field · '+kind+(step===1?'':' · outer')
+      mesh.userData.level=mesh.receiveShadow=true
+      mesh.frustumCulled=mesh.visible=false
+      mesh.count=0
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.setColorAt(0,white)
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+      scene.add(mesh)
+      batches.push(mesh)
+      meshes[kind]=mesh
+    }
+
+    // Keep only this visit's footprint. A step along the line samples
+    // the entering arc; rejected roots are cached as well as live ones.
+    let previous=new Map(),active=new Map(),stamp
+    function plant(eye,i,j,dist,field,margin=Infinity){
+      const key=(field?.id??0)*4294967296+(j+32768)*65536+i+32768
+      let item=previous.get(key)
+      if(item===undefined){
+        const [x,z]=field?world(i*field.c-j*field.s,i*field.s+j*field.c):[i,j]
+        item=patch(x,z,step,field,clear)??null
+      }
+      active.set(key,item)
+      if(!item)return
+      const {x,y,z,c,s,rise,fall,height,tint,kind}=item
+      const mesh=meshes[kind]
+      if(mesh.count>=mesh.instanceMatrix.count)return
+      const stand=field?corn:turf,near=stand.radius**2,far=stand.reach**2
+      const d=dist+(eye.y-y)**2
+      const fade=step===1?1-smooth(d,.36*near,near):smooth(d,.21*near,.6*near)*(1-smooth(d,.23*far,far))
+      if(!fade)return
+      // Lower the rigid slice into the ground as it meets the turning
+      // strip. Scaling a blade to nothing would leave a floating plate.
+      const sink=kind==='plough'?height*(1.37*(1-fade)+.72*(1-smooth(margin,0,1.7))):0
+      pose.set(c,0,-s,x,rise,height*fade,fall,y-sink,s,0,c,z,0,0,0,1)
+      mesh.setMatrixAt(mesh.count,pose)
+      mesh.setColorAt(mesh.count++,tint)
+    }
+
+    // Intersect each bout with the edges, including any re-entrant
+    // corners. End both runs short of the turning strip at the break.
+    function drill(eye,a,b,field){
+      const {c,s,head,rows}=field
+      const r=step===1?corn.radius:corn.reach
+      const u=a*c+b*s,v=b*c-a*s,cuts=[]
+      for(let i=Math.ceil((u-r)/step)*step;i<=u+r;i+=step){
+        cuts.length=0
+        for(let j=0,k=rows.length-2;j<rows.length;k=j,j+=2){
+          const x=rows[k],X=rows[j]
+          if((x<i)!==(X<i))cuts.push(rows[k+1]+(rows[j+1]-rows[k+1])*(i-x)/(X-x))
+        }
+        cuts.sort((a,b)=>a-b)
+        for(let k=1;k<cuts.length;k+=2){
+          const first=Math.ceil(Math.max(v-r,cuts[k-1]+head)/step)*step
+          const end=Math.min(v+r,cuts[k]-head)
+          for(let j=first;j<=end;j+=step){
+            const d=(i-u)**2+(j-v)**2
+            if(d<r*r)plant(eye,i,j,d,field,Math.min(j-cuts[k-1],cuts[k]-j)-head)
           }
-          cuts.sort((a,b)=>a-b)
-          for(let k=1;k<cuts.length;k+=2){
-            const start=Math.ceil(Math.max(v-radius,cuts[k-1]+1)/step)*step
-            for(let j=start;j<=Math.min(v+radius,cuts[k]-1);j+=step){
-              const d=(i-u)**2+(j-v)**2
-              if(d>radius*radius)continue
-              const east=i*cos-j*sin,south=i*sin+j*cos
-              const cut=growthAt(east,south)
-              if(cultivated?!(cut>.54):cut!==undefined)continue
-              const [x,z]=world(east,south)
-              if(landUse(x,z,east,south)===2||!available(east,south,x,z))continue
-              const y=heightAt(x,z)
-              place(corn,step,east,south,x,z,y,d+(eye.y-y)**2,cultivated?.14+.79*current.grain:1,bearing+angle,color)
+        }
+      }
+    }
+
+    // The western sheet and old stubbles have axes but no vector row
+    // cuts. Intersect the same survey lattice with the half-open atlas
+    // cells. Adjacent samples of a field share a phase even on a diagonal.
+    function sheet(eye,a,b){
+      const r=step===1?corn.radius:corn.reach
+      for(let x=west+pitch*Math.floor((a-r-west)/pitch);x<=a+r;x+=pitch){
+        for(let z=north+pitch*Math.floor((b-r-north)/pitch);z<=b+r;z+=pitch){
+          const X=x+pitch*.5,Z=z+pitch*.5,code=cropAt(X,Z),tone=code&255
+          // A surveyed parcel also coloured this atlas cell for the
+          // distant ground. Never let the cell's square corners sow or
+          // turn earth beyond the true edge of its vector parcel.
+          if(tone<130||workedAt(X,Z))continue
+          if(tone<=200&&X>=-7750&&X<8250&&Z>=-7500&&Z<8500)continue
+          const state=cycle(tone)
+          const bearing=(code>>8)*Math.PI/255,c=Math.cos(bearing),s=Math.sin(bearing)
+          const field={id:65536+code,code,bearing,c,s,state}
+          const u=X*c+Z*s,v=Z*c-X*s,w=(Math.abs(c)+Math.abs(s))*pitch*.5
+          for(let i=Math.ceil((u-w)/step)*step;i<=u+w;i+=step){
+            for(let j=Math.ceil((v-w)/step)*step;j<=v+w;j+=step){
+              const A=i*c-j*s,B=i*s+j*c
+              if(A<x||B<z||A>=x+pitch||B>=z+pitch)continue
+              const d=(A-a)**2+(B-b)**2
+              if(d<r*r)plant(eye,i,j,d,field)
             }
           }
         }
       }
     }
-  }
 
-  // Check the footprint as well as its centre. Shrink marginal clumps
-  // along walks and curbs without moving their roots across the grid.
-  function bare(x,z){
-    const [a,b]=grid(x,z)
-    const h=growthAt(a,b)
-    return h===0||landUse(x,z,a,b)>(h===undefined?0:1)
-  }
-  function sow(eye){
-    for(const step of [1,2]){
+    return (eye,fields,a,b,epoch)=>{
+      if(stamp!==epoch)previous.clear()
+      stamp=epoch
+      active.clear()
+      for(const field of fields)drill(eye,a,b,field)
+      sheet(eye,a,b)
       const r=step===1?turf.radius:turf.reach
-      for(let z=Math.floor((eye.z-r)/step)*step;z<=eye.z+r;z+=step){
-        for(let x=Math.floor((eye.x-r)/step)*step;x<=eye.x+r;x+=step){
+      for(let z=Math.ceil((eye.z-r)/step)*step;z<=eye.z+r;z+=step){
+        for(let x=Math.ceil((eye.x-r)/step)*step;x<=eye.x+r;x+=step){
           const d=(x-eye.x)**2+(z-eye.z)**2
-          if(d>r*r)continue
-          const [a,b]=grid(x,z)
-          const code=landUse(x,z,a,b)
-          if(code===2)continue
-          const cut=growthAt(a,b)
-          if(cut===0||cut===undefined&&code||!available(a,b,x,z))continue
-          const site=habitat(a,b)
-          if(site?.use==='arable'&&cut>.54)continue
-          const width=Math.min(step,clearance(a,b)/.82)
-          if(width<.09)continue
-          const r0=step*.48
-          const edge=bare(x+r0,z)||bare(x-r0,z)||bare(x,z+r0)||bare(x,z-r0)
-          let h=cut??(.17+.06*Math.sin(.52*a)*Math.sin(.35*b))
-          let color=cut===undefined||cut>.15?hay:green
-          if(site&&site.use!=='outside'){
-            const shade=site.shade*current.leaf
-            const patch=.94+.18*Math.sin(a*.51+b*.32+Math.cos(.24*b))+.13*Math.sin(.68*b-.35*a)
-            h*=.88*current.growth*patch*(.78+.28*site.moisture+.26*site.fertility)*(1-.48*shade)*(1-.6*site.wear)
-            color=tint.copy(color).lerp(green,site.moisture).multiplyScalar((1-.53*shade)*(.64+.39*patch))
-          }
-          const y=heightAt(x,z)
-          place(turf,step,a,b,x,z,y,d+(eye.y-y)**2,h,((x*71+z*37+x*z)&3)*Math.PI/2,color,edge ? Math.min(width,.48) : width)
+          if(d<r*r)plant(eye,x,z,d)
         }
       }
+      const old=previous
+      previous=active
+      active=old
     }
   }
-  let revision
+
+  const dense=ring(1),outer=ring(2)
+  let revision,enclosures,count,first,epoch=0
   return (camera,clock=0)=>{
     const eye=camera.position
+    laneWindow(eye)
     herbs(eye,clock)
-    if(revision===landRevision&&eye.distanceToSquared(last)<.36)return
-    revision=landRevision
+    const changed=count!==workedParcels.length||first!==workedParcels[0]
+    const reset=changed||revision!==landRevision+terrainRevision+habitatRevision
+    if(!reset&&eye.distanceToSquared(last)<.36)return
+    if(reset)epoch++
+    revision=landRevision+terrainRevision+habitatRevision
     last.copy(eye)
     for(const mesh of batches){
       mesh.count=0
       mesh.visible=false
     }
+    if(changed){
+      enclosures=drills()
+      count=workedParcels.length
+      first=workedParcels[0]
+    }
     const above=eye.y-heightAt(eye.x,eye.z)
     if(above>corn.reach+8)return
     const [a,b]=grid(eye.x,eye.z)
-    const fields=enclosures.at(a,b)
-    if(fields)drill(a,b,eye,fields)
-    if(above<turf.reach+4)sow(eye)
+    const fields=enclosures.at(a,b)??[]
+    dense(eye,fields,a,b,epoch)
+    outer(eye,fields,a,b,epoch)
     for(const mesh of batches)if(mesh.count){
       mesh.visible=true
       mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true

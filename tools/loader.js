@@ -3,7 +3,7 @@
 async function loadViewer(inline){
   const controller=new AbortController()
   async function request(url,priority='auto'){
-    // The world directory changes with both the compiled city and its viewer.
+    // Only immutable release objects use force-cache.
     const options={priority,cache:'force-cache',signal:controller.signal}
     let response=await fetch(url,options)
     // During deployment a cache can also contain a negative response.
@@ -44,16 +44,40 @@ async function loadViewer(inline){
   const source=document.getElementById('terrain')
   // The module and horizon unblock the first terrain samples, choice
   // of landing streets and the Enter gesture. Let them finish first.
-  const viewer=request(new URL(native?'webgpu.bin':'viewer.bin',source.href),'high').then(start)
+  const directory=mobile?'mobile/':'desktop/'
+  source.asset=key=>{
+    const file=worldFiles[key]
+    if(!file)throw Error('Missing release resource '+key)
+    return new URL(file,document.baseURI)
+  }
+  const pending=new Map()
+  source.payload=key=>{
+    if(!pending.has(key)){
+      const read=request(source.asset(key)).then(async response=>{
+        const body=response.body.pipeThrough(new DecompressionStream('gzip'))
+        return new Uint8Array(await new Response(body).arrayBuffer())
+      })
+      pending.set(key,read)
+      read.catch(()=>pending.delete(key))
+    }
+    return pending.get(key)
+  }
+  const viewer=request(source.asset(native?'webgpu.bin':'viewer.bin'),'high').then(start)
+  // Begin rig and habitat transfer while the viewer module is parsing.
+  source.payload('people.bin')
+  source.payload('habitat.bin')
+  source.payload(directory+'fields.bin')
   source.horizon=request(source.href,'high').then(response=>response.arrayBuffer())
-  const directory=new URL(mobile?'mobile/':'desktop/',source.href)
-  const tiles=request(new URL('tiles.json',directory)).then(response=>response.json())
+  const tiles=source.payload(directory+'tiles.bin').then(bytes=>{
+    pending.delete(directory+'tiles.bin')
+    return JSON.parse(new TextDecoder().decode(bytes))
+  })
   // The shared geometry is one packet. Use the interval between the
   // horizon finishing and module evaluation to start that download.
   // The decoder fetches the multipage surveys and lighting directly.
-  const shared=source.horizon.then(()=>request(new URL('shared.bin',directory)))
+  const shared=source.horizon.then(()=>request(source.asset(directory+'shared.bin')))
     .then(response=>response.arrayBuffer())
-  source.city={directory,tiles,shared}
+  source.city={directory,tiles,shared,asset:source.asset,packet:file=>new URL(file,source.href).href}
   try{
     await Promise.all([source.horizon,tiles,shared,viewer])
   }catch(error){

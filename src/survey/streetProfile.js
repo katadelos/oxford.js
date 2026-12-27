@@ -1,3 +1,5 @@
+import {recorder} from '../core/inspection.js'
+
 // The source viewer can collect finished flag rectangles for pavement review.
 // Leave the collector unset during normal construction.
 export let recordFlag
@@ -19,6 +21,7 @@ export function profiledStreet(rows,stone,boundary){
   const line=rows.map(([a,b])=>[a,b])
   const sections=rows.map(([a,b,width,left,right])=>({width,left,right,
     boundary:typeof boundary==='function'?boundary(a,b):boundary}))
+  recorder?.mark(line)
   return [line,Math.max(...sections.map(s=>s.width)),stone,sections]
 }
 

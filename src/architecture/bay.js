@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {costs} from '../core/inspection.js'
 import {facingDepth} from '../core/facade.js'
 import {projection,cantedPlan} from './masonry/facetedBay.js'
 import {gabledRoof} from './gabledBay.js'
@@ -37,7 +38,7 @@ export function cantedBay(s,spec){
     frontWidth,lights,returnLights,joinery,columns,returnColumns,rows,bars,aperture,returnAperture,mullion,
     brackets,surround,trim:paint,tiers,courses,moulded})
 
-  const f=face(s,x,0),front=frontWidth/2,cut=w/2-front
+  const f=face(costs?costs.part(s,id):s,x,0),front=frontWidth/2,cut=w/2-front
   const bay=projection(f,cantedPlan(spec)),plan=bay.rail
   const span=bay.facets[0].width,mitre=depth/(cut+span)
   const quad=mouldings(f)

@@ -1,3 +1,4 @@
+import {cowleyWest} from '../../survey/eastStreetSurvey.js'
 import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
 import {building} from '../../architecture/building.js'
@@ -8,7 +9,6 @@ import {crossGable} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 
-export const cowleyWest=(u,v)=>[1579.7+.918*u-.396*v,675.69+.396*u+.918*v]
 const red=material('brick','#a45640'),stock=material('brick','#b69368'),brown=material('brick','#875643')
 const stucco=material('render','#d6c8ab'),cover=material('slate',slate)
 const green='#2b443a',wine='#653532',blue='#2c3d4b',umber='#493834'

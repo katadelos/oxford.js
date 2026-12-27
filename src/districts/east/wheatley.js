@@ -4,13 +4,6 @@ import {broadleaf} from '../../landscape/trees.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {parcel,lawn} from '../../landscape/cover.js'
 
-export const wheatleyViews=[
-  ['Wheatley High Street',8688,805,258,5],
-  ['St Mary’s, Wheatley',8660,727,64,17],
-  ['Crown Road, Wheatley',8898,879,123,6],
-  ['King’s Arms, Wheatley',9097,769,275,4]
-]
-
 // St Mary the Virgin, G E Street, 1857. Parish history and South
 // Oxfordshire Local Plan heritage assessment OA 546, p.96. Western
 // tower and broach spire completed 1868. Heights and tracery inferred.

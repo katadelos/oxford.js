@@ -1,3 +1,4 @@
+import {parkTownRoads,parkTownAxis as axis,parkTownOval as oval} from '../../survey/northStreetSurvey.js'
 import {parkTownVilla} from './parkTownVillas.js'
 import {retain,placed} from '../../core/placement.js'
 import {crescentHouse} from './parkTownCrescents.js'
@@ -9,45 +10,6 @@ import {world,angle} from '../../survey/southRoads.js'
 import {face,run,sash,door,shell,passage,arch,pitch,trim,cream,brick,slate,oak,iron,sides,pi} from '../../architecture/range.js'
 import {lamp} from '../central/pavement.js'
 
-// Park Town, c.1910. Registered to OS 25-inch, checked against the 1876
-// 1:500 extract in 16 Park Town Heritage Impact Assessment pp.7–10.
-// The Bellmouth, Crescent and Terrace gardens have three different plans.
-// The western fork south of the green is already traced in manorRoads.
-const axis=-.393
-function oval(t,w=36.4,d=17.74){
-  const a=w*Math.cos(t),b=d*Math.sin(t)
-  return [248.86+a*Math.cos(axis)-b*Math.sin(axis),-1299.78+a*Math.sin(axis)+b*Math.cos(axis)]
-}
-const circuit=Array.from({length:49},(_,i)=>oval(i*pi/24,41.1,22.61))
-export const parkTownRoads=[
-  [[[74,-1267],[85,-1263],[98,-1254],[110,-1249],[121.5,-1246.5]],6.76,false],
-  [[[214.5,-1284],circuit[24]],7,false],
-  [circuit,5.93,false],
-  [[circuit[0],[312,-1326],[345,-1340.5]],7,false],
-  [[[345,-1340.5],[334,-1366],[332,-1375.5],[334.5,-1378.5],[338.2,-1378.6],
-    [346,-1374],[354,-1367.7],[360.2,-1360.5],[365,-1350.4],[368,-1339],
-    [368.7,-1327],[367.2,-1315],[365,-1309.5],[361.4,-1308.3],[358,-1311.7],[345,-1340.5]],5.26,false],
-  [[[345,-1340.5],[365,-1350.4],[384,-1357.72],[394,-1361.6]],1.96,false],
-  // Rear service lanes to the Crescent.
-  [[[208,-1282],[223,-1246],[232,-1236],[238,-1236],[302,-1263],[307,-1267],[291,-1302],[285,-1315]],3.11,false],
-  [[[212,-1297],[203,-1303],[191,-1332],[193,-1336],[276,-1370],[287,-1347],[298,-1319]],3.04,false],
-  [[[56,-1352],[77,-1356],[94,-1361],[116,-1368],[155,-1386],[194,-1410],[224,-1424],
-    [270,-1442],[308,-1456],[348,-1469],[396,-1487],[426,-1499],[443,-1517],[455,-1540]],7.72,false],
-  [[[194,-1410],[184,-1454],[178,-1490],[175,-1518],[175,-1540]],7.03,false],
-  [[[348,-1469],[335,-1504],[320,-1540]],7.25,false],
-  [[[348,-1469],[369,-1420],[394,-1361.6],[418,-1309],[443,-1269],[456,-1237]],3.26,false]
-]
-export const parkTownViews=[
-  ['Park Town',210.8,-1283.6,27,1.7,10],
-  ['South Crescent',259,-1285,211,1.7,18],
-  ['Park Town gardens',229,-1292,68,1.7,5],
-  ['The Terrace',348,-1342,68,1.7,11],
-  ['Park Town back lane',241,-1237.3,67,1.7,6],
-  ['Park Town villas',135,-1253,345,1.7,11],
-  ['Bardwell Road',188,-1406,61,1.7,9],
-  ['Park Town from above',291,-1121,347,149,-40],
-  ['Park Town plan',247,-1301,0,410,-89.95]
-]
 const render='#d9c8aa',buff='#b8956c',tile='#774e40'
 
 // Surveyed party wall intersections, from left to right as seen from

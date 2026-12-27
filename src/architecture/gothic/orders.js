@@ -1,6 +1,8 @@
 import {Color} from 'three'
 import {face} from '../range.js'
 import {mouldings,repeatRelief} from '../nearby.js'
+import {reliefForm} from '../forms.js'
+import {cutGlass} from '../masonry/deepOpening.js'
 import {archPath,section} from '../profiles.js'
 import {stoneTrace,insetContour} from '../stoneTrace.js'
 import {loft,cap} from '../geometry/surfaces.js'
@@ -105,9 +107,14 @@ function stagedPier(f,stages,base,stone,edge){
 export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',style='perpendicular'}={}){
   if(!Object.hasOwn(gothicProfiles,style))throw Error('Unknown Gothic profile '+style)
   const patterns=new Map(),[a,b]=host.survey(0,0),s=Math.sin(host.yaw),c=Math.cos(host.yaw)
-  function repeat(f,x,y,z,key,draw,distant){
+  function repeat(f,x,y,z,key,draw,distant,inputs){
     const [u,v]=f.survey(x,z),id=JSON.stringify(key)
-    if(!patterns.has(id))patterns.set(id,{placements:[],draw,distant})
+    if(!patterns.has(id)){
+      // Bespoke drawers can close over arbitrary state. Only registered
+      // local drawings supply every input missing from their site key.
+      const form=import.meta.worldCompiler&&inputs&&reliefForm('gothic',[key,inputs,!!distant],cutGlass)
+      patterns.set(id,{placements:[],draw,distant,form})
+    }
     patterns.get(id).placements.push({x:(u-a)*c-(v-b)*s,y:y+(f.datum-host.datum),
       z:(u-a)*s+(v-b)*c,yaw:f.yaw-host.yaw})
   }
@@ -121,7 +128,7 @@ export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',
     repeat(f,x,spring,0,['label',width,rise,pointed,drop,profile],g=>{
       const draw=mouldings(g,520),colour=paint(trim)
       section(path,profile,(...q)=>draw(colour,...q))
-    })
+    },undefined,{trim})
     if(stops)for(const k of [-1,1])f.box(x+k*(r+.107),spring-drop-.045,.082,.238,.13,.243,edge)
   }
   function pinnacle(f,{x=0,y,z=0,width=.433,shaft=1.54,height=2.17,crockets=5,sides=4,panel=true}){
@@ -139,7 +146,7 @@ export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',
         blindPanel(h,{width,height:shaft-.062,stone:trim,recess:stone})
       }
       crown(g,crockets)
-    },g=>crown(g,0))
+    },g=>crown(g,0),{stone,trim})
   }
   function buttresses(f,{axes,base=0,stages,pinnacle:tip,collision=true,id='buttress'}){
     if(!stages.length)throw Error('Expected a buttress schedule')
@@ -147,7 +154,7 @@ export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',
     return axes.map((x,i)=>{
       const part=f.part(id+'-'+i,{kind:'pier',x,width:first.width,height:top-base,
         y:(top+base)/2,projection:first.depth})
-      repeat(f,x,0,0,['pier',base,stages],g=>stagedPier(g,stages,base,stone,edge))
+      repeat(f,x,0,0,['pier',base,stages],g=>stagedPier(g,stages,base,stone,edge),undefined,{stone,edge})
       if(collision)f.obstacle(x,first.depth/2,first.width,first.depth)
       if(tip)pinnacle(f,{...tip,x,y:top})
       return part.id
@@ -155,10 +162,11 @@ export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',
   }
   function window(f,options){
     const {id,x,sill,...key}=options
-    return traceryWindow(f,{stone,trim,...options,place:(g,u,y,draw)=>repeat(g,u,y,0,['window',key],draw)})
+    return traceryWindow(f,{stone,trim,...options,place:(g,u,y,draw,wall)=>
+      repeat(g,u,y,0,['window',key],draw,undefined,{stone,trim,wall})})
   }
   function finish(){
-    for(const {placements,draw,distant} of patterns.values())repeatRelief(host,placements,draw,distant)
+    for(const {placements,draw,distant,form} of patterns.values())repeatRelief(host,placements,draw,distant,form)
     patterns.clear()
   }
   return {label,pinnacle,buttresses,window,finish,repeat,

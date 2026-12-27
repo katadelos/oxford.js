@@ -1,5 +1,6 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {hedge} from './duckWest.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {millwoodLand} from './hanboroughLandscape.js'
+import {longHanboroughRoads} from '../../survey/longHanborough.js'
 import {path,parcel,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {run,face,opening,door,stack,slate,sides,oak,iron,trim} from '../../architecture/range.js'
 import {house,barn,range,boundary,dormer,inn,rubble,lime,stoneSlate,brick,thatch} from './wolvercotHouses.js'
@@ -74,7 +75,7 @@ function cottages(){
 
 // Millwood Farm, 253. Yard opens to the west. The bowed north
 // boundary is a second lane, not a long building against the road.
-function farm(g){
+function farm(p){
   const f=range(-9633.1,-7959.2,-9645.3,-7959.1,11.2,5.35,3.93)
   for(const x of [-4,0,4]){
     if(!x)door(f,x,1.13,2.29)
@@ -126,14 +127,14 @@ function farm(g){
     [-9825,-8058],[-9817,-8081],[-9812,-8068],[-9803,-8083],[-9798,-8061],[-9779,-8054],[-9767,-8068],
     [-9643,-7901],[-9651,-7933],[-9530,-7991],[-9504,-8002],[-9509,-7990],[-9486,-8017],[-9481,-8033],
     [-9460,-8031],[-9452,-8044],[-9445,-8033],[-9421,-8018],[-9419,-8052],[-9405,-8026],
-    [-9418,-7988],[-9435,-7953],[-9404,-7925],[-9373,-7925]])broadleaf(g,x,z,6.75+Math.sin(z)*1.52,true)
+    [-9418,-7988],[-9435,-7953],[-9404,-7925],[-9373,-7925]])p.stand(x,z,5.65+Math.sin(z)*1.1,false,4,true,'orchard')
 }
 
 // Hanborough Parish Appraisal p.21, Machinery and Threshing. A later
 // recollection of Millwood describes six horses and local thatched ricks
 // secured with hazel pegs. Stable fit-out and the ricks on the open
 // south side are interpretations, not dated positions.
-function rickyard(g){
+function rickyard(p){
   for(const [a,b,r] of [[-9632,-7914,2.8],[-9625,-7910,2.6],[-9630,-7904,2.91],[-9621,-7901,2.73]]){
     const s=run(a-1,b,a+1,b+.12)
     s.cyl(0,1.13,0,r,r*.83,2.94,'#b99454',14)
@@ -159,7 +160,7 @@ function rickyard(g){
     [[-9450,-7943],[-9434,-7931],[-9418,-7919]],
     [[-9407,-7910],[-9382,-7921],[-9368,-7917]],
     [[-9374,-7852],[-9364,-7807],[-9356,-7779],[-9342,-7743]]
-  ])hedge(line,1.23)
+  ])p.hedge(line,1.23,1.07,'trimmed')
   for(const [x,z] of [[-9950,-8053],[-9937,-8055],[-9922,-8061],[-9903,-8074],
     [-9864,-8056],[-9843,-8060],[-9835,-8054],[-9812,-8058],[-9789,-8054],[-9772,-8051],
     [-9757,-8028],[-9713,-8030],[-9688,-8014],[-9660,-7979],[-9651,-7964],
@@ -168,12 +169,15 @@ function rickyard(g){
     [-9451,-8032],[-9439,-8024],[-9435,-8003],[-9443,-7996],[-9436,-7966],
     [-9424,-7954],[-9417,-7940],[-9409,-7931],[-9391,-7920],[-9385,-7906],
     [-9375,-7847],[-9369,-7824],[-9389,-7809],[-9363,-7801],[-9353,-7762]])
-    broadleaf(g,x,z,7.8+2.64*Math.cos(.75*z),true)
+    p.stand(x,z,7.8+2.64*Math.cos(.75*z))
 }
 
 export function millwoodEnd(g){
+  const p=estatePlanting(g,[longHanboroughRoads])
+  millwoodLand(g,p)
   swan()
   cottages()
-  farm(g)
-  rickyard(g)
+  farm(p)
+  rickyard(p)
+  p.finish()
 }

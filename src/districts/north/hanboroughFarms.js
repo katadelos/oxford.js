@@ -1,32 +1,30 @@
+import {springEdges,pinsleyEdges} from '../../survey/evenlodeEdges.js'
 import {run,pitch,iron,oak,slate} from '../../architecture/range.js'
 import {house,barn,boundary,lime,brick,tile} from './wolvercotHouses.js'
-import {broadleaf} from '../../landscape/trees.js'
-import {hedge} from './duckWest.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {hanboroughFarmRoads} from '../../survey/hanboroughFarms.js'
+import {hanboroughRoads} from '../../survey/hanborough.js'
+import {churchHanboroughRoads} from '../../survey/churchHanborough.js'
+import {lodgeDrive,pinsleyRoutes} from '../../survey/pinsleyWood.js'
 import {path,parcel,pasture,gravel} from '../../landscape/cover.js'
 
 // NLS OS 25-inch SP4212. The spring in 84 drains into the sinuous
 // boundary west of College Farm. A low tree belt follows plot 463.
 // Distinction between fences and hedges and the species are inferred.
-function springFields(g){
-  for(const line of [
-    [[-8699,-5998],[-8629,-6040],[-8613,-6106],[-8568,-6140]],
-    [[-8610,-6104],[-8596,-6039],[-8595,-5981],[-8582,-5875],[-8639,-5871],[-8697,-5878]],
-    [[-8696,-5869],[-8643,-5644],[-8619,-5554]],
-    [[-8478,-6136],[-8456,-6084],[-8450,-6033],[-8440,-5942],[-8447,-5891],
-      [-8455,-5861],[-8461,-5720],[-8494,-5705]],
-    [[-8443,-6002],[-8304,-6073]],
-    [[-8441,-5886],[-8390,-5887],[-8386,-5831],[-8390,-5758],[-8380,-5724]],
-    [[-8496,-5682],[-8472,-5663],[-8435,-5557]],
-    [[-8582,-5875],[-8521,-5831],[-8499,-5781],[-8493,-5727]],
-    [[-8514,-5835],[-8457,-5873]]
-  ])hedge(line,1.05)
+function springFields(p){
+  for(const line of springEdges)p.hedge(line,1.05,1.48,'overgrown')
   parcel([[-8444,-5880],[-8394,-5880],[-8395,-5728],[-8455,-5719]],pasture)
   for(const [x,z,h] of [[-8605,-6069,10],[-8471,-6016,12],[-8457,-6044,9],
     [-8451,-5938,13],[-8452,-5906,12],[-8453,-5864,8],[-8492,-5775,9],
     [-8489,-5738,11],[-8501,-5701,9],[-8493,-5680,11],[-8476,-5669,9],
     [-8462,-5680,8],[-8426,-5680,12],[-8410,-5656,13],[-8394,-5612,9],
-    [-8389,-5582,10],[-8379,-5561,7]])broadleaf(g,x,z,h,true)
-  for(let i=0;i<13;i++)broadleaf(g,-8492+i*9.2,-5691-i*1.74+4*Math.sin(i*8),8+3*Math.sin(i*3.72))
+    [-8389,-5582,10],[-8379,-5561,7]])p.stand(x,z,h,false,4,true,'alder')
+  // Broad crowns at either end of the tapered belt. 463 itself is
+  // the very small sliver on the outside of the head stream.
+  for(const [a,b,h] of [[-8494,-5689,7],[-8487,-5694,10],[-8473,-5701,13],
+    [-8460,-5700,9],[-8451,-5704,8],[-8442,-5705,7],[-8420,-5710,9],
+    [-8409,-5711,8],[-8400,-5713,10],[-8386,-5719,13],[-8374,-5717,8]])
+    p.stand(a,b,h,false,4,false,'ash')
 }
 
 // NLS SP4312 plot 34. Two arms of New Barn are built in hanborough.js.
@@ -63,20 +61,20 @@ function newBarn(){
 
 // The map records cottage pairs and outbuildings without elevations.
 // The Lodge roofs, tile, slate and brick choices are provisional.
-function holdings(g){
+function holdings(p){
   // Plot 128 below Pinsley Wood. Do not repeat the main coppice.
   house(-7934,-6533,-7928,-6530,6.5,1,4.31,brick,tile)
   barn(-7953,-6550,-7950,-6556,3.7)
   barn(-7959,-6565,-7955,-6570,5)
-  path([[-8060,-6593],[-8012,-6566],[-7974,-6551],[-7932,-6523],[-7901,-6518]],2.21)
+  path(lodgeDrive,2.21)
   path([[-7974,-6551],[-7959,-6541],[-7958,-6559]],1.74)
   // Cottage and detached return opposite the river, plot 28.
   house(-7279,-5822,-7262,-5823,5.65,2,4.56,lime,slate)
   barn(-7239,-5818,-7239,-5828,5.3)
   barn(-7239,-5826,-7232,-5826,2.83)
   path([[-7263,-5813],[-7246,-5816],[-7241,-5816]],1.84)
-  hedge([[-7334,-5831],[-7298,-5832],[-7281,-5831]],.92)
-  hedge([[-7260,-5831],[-7246,-5831]],.92)
+  p.hedge([[-7334,-5831],[-7298,-5832],[-7281,-5831]],.92)
+  p.hedge([[-7260,-5831],[-7246,-5831]],.92)
   parcel([[-7280,-5820],[-7249,-5832],[-7243,-5819],[-7252,-5808],[-7268,-5810]],pasture)
   // SP4212, yard 71 south of the paired barns and orchard 72.
   // The hatched south range has a short return beside the W mark.
@@ -95,50 +93,20 @@ function holdings(g){
   for(const [a,b] of [[-8252,-6135],[-8236,-6138],[-8222,-6142],[-8206,-6144],
     [-8194,-6146],[-8180,-6149],[-8205,-6130],[-8187,-6132],[-8176,-6132],
     [-8211,-6119],[-8193,-6117],[-8170,-6119],[-8233,-6132],[-8224,-6098],
-    [-8210,-6100],[-8391,-6152],[-8403,-6142],[-8421,-6135],
-    [-8442,-6126],[-8460,-6117],[-8465,-6102],[-8438,-6117],[-8412,-6126]
-  ])broadleaf(g,a,b,5.4+Math.cos(a*4+b),true)
+    [-8210,-6100],[-8461,-6109],[-8445,-6109],[-8425,-6128],
+    [-8402,-6133],[-8389,-6148],[-8366,-6149],[-8355,-6167]
+  ])p.stand(a,b,5.4+Math.cos(a*4+b),false,4,true,'orchard')
 }
 
 export function hanboroughFarms(g){
-  springFields(g)
+  const p=estatePlanting(g,[hanboroughRoads,churchHanboroughRoads,hanboroughFarmRoads,pinsleyRoutes])
+  springFields(p)
   newBarn()
-  holdings(g)
-  eastFolds(g)
+  holdings(p)
+  eastFolds(p)
   // Off-road boundaries supplementary to survey/hanboroughFields.
   // Retain the open headlands under the perimeter of Pinsley Wood.
-  for(const line of [
-    [[-8363,-7685],[-8354,-7572],[-8342,-7535],[-8231,-7374]],
-    [[-8384,-7549],[-8379,-7566],[-8350,-7565]],
-    [[-8557,-7463],[-8421,-7274],[-8410,-7228]],
-    [[-8698,-7398],[-8657,-7227],[-8601,-7078],[-8576,-6862]],
-    [[-8652,-7232],[-8511,-7342]],
-    [[-8580,-7067],[-8527,-7033]],
-    [[-8539,-6891],[-8662,-6773]],
-    [[-8582,-6751],[-8504,-6838],[-8443,-6884]],
-    [[-8079,-7368],[-7956,-7197]],
-    [[-7678,-7484],[-7581,-7496],[-7499,-7506],[-7452,-7524]],
-    [[-7646,-7316],[-7495,-7267],[-7436,-7199]],
-    [[-7658,-7311],[-7778,-7247]],
-    [[-7737,-7031],[-7541,-7023]],
-    [[-7496,-7004],[-7424,-6933],[-7399,-6876],[-7356,-6746]],
-    [[-7424,-6933],[-7230,-7010]],
-    [[-8120,-6374],[-8023,-6484],[-7996,-6531]],
-    [[-7996,-6531],[-7903,-6476],[-7647,-6408]],
-    [[-7903,-6476],[-7943,-6310]],
-    [[-8178,-6418],[-8154,-6470],[-8057,-6573]],
-    [[-8278,-6424],[-8189,-6444],[-8154,-6468]],
-    [[-8465,-6092],[-8381,-6130],[-8341,-6158]],
-    [[-8464,-6006],[-8307,-6081],[-8288,-6095]],
-    [[-8241,-6083],[-8166,-6105],[-8046,-6129],[-8019,-6205]],
-    [[-8169,-6098],[-8142,-5986],[-8050,-5967],[-8040,-6123]],
-    [[-8383,-5769],[-8209,-5841]],
-    [[-8369,-5713],[-8346,-5638],[-8145,-5695]],
-    [[-8278,-5651],[-8248,-5554]],
-    [[-7950,-5847],[-7730,-5847],[-7729,-5554]],
-    [[-7630,-6192],[-7429,-6164],[-7251,-6141]],
-    [[-7336,-5814],[-7338,-5658],[-7290,-5659]]
-  ])hedge(line,1.09)
+  for(const line of pinsleyEdges)p.hedge(line,1.09,1.24,'laid')
   for(const [x,z] of [[-8373,-7547],[-8354,-7546],[-8339,-7529],[-8485,-7372],
     [-8521,-6978],[-8490,-6834],[-8384,-6755],[-8217,-7376],[-8195,-7379],
     [-8089,-7340],[-7983,-7429],[-7866,-7231],[-7722,-7253],[-7683,-7069],
@@ -148,13 +116,14 @@ export function hanboroughFarms(g){
     [-7884,-6472],[-8097,-6458],[-8188,-6442],[-8167,-6408],[-8074,-6354],
     [-8338,-6082],[-8209,-5956],[-8044,-6121],[-8034,-5961],[-7878,-5924],
     [-7725,-5842],[-7695,-5893],[-7354,-5836],[-7283,-5836],[-7240,-5809]
-  ])broadleaf(g,x,z,11+4*Math.sin(x+z),true)
+  ])p.stand(x,z,11+4*Math.sin(x+z))
+  p.finish()
 }
 
 // NLS SP4313: detached stippled rectangles in 49 below Handborough
 // Mill and on the track between plots 45 and 37. Open stock shelters
 // are a reading of these marks. No house or tenant is assumed.
-function eastFolds(g){
+function eastFolds(p){
   for(const [a,b,A,B,d] of [[-7231.4,-7107.5,-7222.6,-7111.3,5.85],[-7394,-6474,-7382,-6472,6.4]]){
     const s=run(a,b,A,B)
     pitch(s,0,2.76,-d/2,s.w,d,1.59,'#7a6553','#ab987c')
@@ -173,5 +142,5 @@ function eastFolds(g){
   for(const [x,z] of [[-7591,-6524],[-7571,-6519],[-7535,-6513],[-7506,-6507],
     [-7477,-6502],[-7449,-6495],[-7422,-6490],[-7407,-6487],[-7371,-6479],
     [-7352,-6476],[-7327,-6472],[-7303,-6467],[-7274,-6461],[-7245,-6457],
-    [-7227,-6455]])broadleaf(g,x,z,9+3*Math.sin(x+z),true)
+    [-7227,-6455]])p.stand(x,z,9+3*Math.sin(x+z),false,4,true,'ash')
 }

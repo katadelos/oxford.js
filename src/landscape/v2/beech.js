@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,radial,random,tau,limb,Batch,plant} from './wood.js'
+import {V,radial,random,tau,limb,snag,Batch,plant} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
 import {colonise} from './branching.js'
 
@@ -50,12 +50,13 @@ function skin(){
 }
 
 export function beech(scene,base,ground,seed){
-  const rand=random(seed),wood=new Batch(),twigs=new Batch(),shoots=[],sites=[],targets=[]
+  const rand=random(seed),wood=new Batch(scene),twigs=new Batch(scene),shoots=[],sites=[],targets=[]
+  const garden=seed===1897||seed===2174,copse=!garden&&seed%2===0
   const h=17+rand()*4,angle=rand()*tau
-  const trunk=[],radius=t=>.05+.45*(1-t)**.8+.33*Math.exp(-t*30)
+  const trunk=[],radius=t=>(.05+.45*(1-t)**.8+.33*Math.exp(-t*30))*(garden?1:copse?.86:1.16)
   for(let i=0;i<=100;i++){
     const t=i/100
-    const p=base.clone().addScaledVector(radial(angle+.42*Math.sin(t*9)),t*(1.2+.28*Math.sin(t*15)))
+    const p=base.clone().addScaledVector(radial((copse?.21:angle)+.42*Math.sin(t*9)),t*(1.2+.28*Math.sin(t*15)))
     p.y+=t*h-.18
     trunk.push(p)
   }
@@ -71,25 +72,52 @@ export function beech(scene,base,ground,seed){
   }
   // Broad shelves of foliage, long low boughs turning up towards the light.
   for(let j=0;j<22;j++){
-    const i=18+Math.floor(j*3.65),t=i/100,a=angle+j*2.4+.46*rand()
-    const reach=(4.2+rand()*2.2)*(1-t**4),lift=(j%6===3?7:1.2+rand()*2.6)*(1-t**6)
+    const i=(copse?24:18)+Math.floor(j*(copse?3.37:3.65)),t=i/100
+    const a=(copse?-.38:angle)+j*2.4+.46*rand(),open=Math.cos(a)
+    if(copse&&j<6&&open<0){
+      if(j===1){
+        const p=trunk[i],elbow=p.clone().addScaledVector(radial(a,.21),1.27)
+        snag(twigs,[p,elbow,elbow.clone().addScaledVector(radial(a-.38,-.22),1.02)],.116)
+      }
+      continue
+    }
+    const reach=(4.2+rand()*2.2)*(1-t**4)*(garden?1:copse?.86+.19*open:1.13)
+    const lift=(j%6===3?7:1.2+rand()*2.6)*(1-t**6)
     const path=[],bend=.55*(rand()-.5)
     for(let k=0;k<=16;k++){
       const f=k/16,p=trunk[i].clone().addScaledVector(radial(a+f*bend+.045*Math.sin(f*10)),reach*f)
       p.y+=lift*f+.37*Math.sin(7*f)
+      if(!garden)p.y-=reach*.23*(1-t)*Math.sin(Math.PI*f)*f*2
       path.push(p)
       if(k<6||k%2)continue
       const q=p.clone().addScaledVector(radial(a,.38),.69)
-      for(let l=0;l<42;l++){
+      for(let l=0;l<(garden?42:34);l++){
         const d=radial(rand()*tau,rand()*2-1).normalize().multiplyScalar(1.85*Math.cbrt(rand()))
-        d.y*=.61
+        d.y*=garden?.61:.46
         targets.push(d.add(q))
       }
     }
     sites.push(path.slice(4))
     limb(wood,path,path.map((_,k)=>radius(t)*(.42-.39*k/16)),14,0xb3aea4,.35)
+    // Long fans under the upper canopy. From the path these read as
+    // separate shallow tiers, with the lifted edge lit from above.
+    if(!garden&&t<.78)for(const k of [7,11]){
+      const foot=path[k],side=a+(k===7?1:-1)*1.03
+      const lateral=[foot]
+      for(const u of [.32,.68,1]){
+        const p=foot.clone().addScaledVector(radial(side+u*.3),reach*.39*u)
+        p.y+=reach*(.082*u**3-.049*Math.sin(Math.PI*u))
+        lateral.push(p)
+      }
+      limb(wood,lateral,[.16,.12,.064,.019].map(s=>s*radius(t)),9,0xaaa69e,.25)
+      sites.push(lateral)
+      for(let l=0;l<29;l++){
+        const d=radial(rand()*tau,rand()*.56-.28).multiplyScalar(1.45*Math.sqrt(rand()))
+        targets.push(d.add(lateral.at(-1)))
+      }
+    }
   }
-  wood.finish(scene,'Beech · smooth bole and boughs',base,h,skin())
+  wood.finish(scene,'Beech · smooth bole and boughs',base,h,wood.scaffoldOnly?null:skin())
   for(const {path,radii,tip} of colonise(sites,targets,rand,.91)){
     limb(twigs,path,radii,5,0x827561)
     const shade=new T.Color().setHSL(.207+rand()*.036,.53,.32+.15*tip.light,T.SRGBColorSpace)

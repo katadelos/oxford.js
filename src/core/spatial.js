@@ -5,17 +5,38 @@ export function spatialIndex(size){
   const cell=x=>Math.floor(x/size)
   const key=(i,j)=>i+65536*j
   return {
-    add(item,x0,z0,x1,z1){
+    add(item,x0,z0,x1,z1,compare){
       for(let j=cell(z0);j<=cell(z1);j++)for(let i=cell(x0);i<=cell(x1);i++){
         const k=key(i,j)
         let bucket=cells.get(k)
         if(!bucket)cells.set(k,bucket=[])
-        bucket.push(item)
+        let at=bucket.length
+        if(compare)while(at&&compare(item,bucket[at-1])<0)at--
+        if(at===bucket.length)bucket.push(item)
+        else bucket.splice(at,0,item)
+      }
+    },
+    remove(item,x0,z0,x1,z1){
+      for(let j=cell(z0);j<=cell(z1);j++)for(let i=cell(x0);i<=cell(x1);i++){
+        const k=key(i,j),bucket=cells.get(k)
+        if(!bucket)continue
+        const at=bucket.indexOf(item)
+        if(at!==-1)bucket.splice(at,1)
+        if(!bucket.length)cells.delete(k)
       }
     },
     // Freeze integer references after the last insertion.
     compact(Type){
       for(const [k,bucket] of cells)cells.set(k,new Type(bucket))
+    },
+    // A long feature may occur in several buckets. Pass a shared Set
+    // when combining the eye, a distant pivot and a destination.
+    collect(items,x,z,radius){
+      for(let j=cell(z-radius);j<=cell(z+radius);j++)for(let i=cell(x-radius);i<=cell(x+radius);i++){
+        const bucket=cells.get(key(i,j))
+        if(bucket)for(const item of bucket)items.add(item)
+      }
+      return items
     },
     at:(x,z)=>cells.get(key(cell(x),cell(z)))
   }

@@ -1,27 +1,12 @@
 import * as T from 'three'
-import {world} from '../survey/southRoads.js'
-import {level} from '../water/waterways.js'
+import {puntRoutes} from '../water/puntRoutes.js'
+import {level} from '../water/channelLevels.js'
 import {figures} from './figures.js'
 
 // Taunt, Historic England CC73/01478 (Cherwell, 1890), Harris's Folly
 // Bridge hire office (1907). Oxford convention: stand on the sloping
 // floor opposite the till, with the passengers facing back towards you.
 // See thames.me.uk/s01675.htm. Parties, liveries and circuits inferred.
-// Separate outward and homeward tracks, turning clear of the arches,
-// the Magdalen landing and the moored college barges on the north bank.
-const reaches=[
-  [2,1.04,[[1133,372],[1141,355],[1154,337],[1164,316],[1163,311],[1159,312],
-    [1149,334],[1135,354],[1128,370],[1128,376],[1131,376]]],
-  [3,.98,[[1117,418],[1110,447],[1108,468],[1108,491],[1094,505],[1072,516],
-    [1050,527],[1038,533],[1035,532],[1036,529],[1046,524],[1070,512],
-    [1090,502],[1104,491],[1104,466],[1106,446],[1113,417],[1116,412],[1119,413]]],
-  [2,1.1,[[969,799],[975,763],[974,757],[971,756],[969,758],[963,815],
-    [976,865],[999,911],[1004,912],[1005,907],[982,861],[969,814]]],
-  [4,1.19,[[453,940],[470,945],[504,970],[539,990],[563,1015],[585,1048],
-    [610,1073],[654,1107],[720,1160],[741,1179],[741,1187],[733,1188],
-    [710,1170],[640,1114],[595,1078],[575,1055],[553,1022],[530,997],
-    [499,977],[464,949],[451,946],[449,943]]]
-]
 const sides=[-1,1],tau=2*Math.PI
 const oak=0x94552d,deal=0xd29b61,linen=0xf3e7ce,ink=0x282329,straw=0xe7bd75
 const colours=[0x244f47,0x903d36,0x314666,0x795368,0x88612b]
@@ -54,22 +39,9 @@ function wakes(group,count){
 }
 
 export function punts(group,batches){
-  const boats=[]
-  for(const [count,speed,line] of reaches){
-    const path=new T.CatmullRomCurve3(line.map(([a,b])=>{
-      const [x,z]=world(a,b)
-      return new T.Vector3(x,level,z)
-    }),true)
-    path.arcLengthDivisions=line.length*48
-    const length=path.getLength()
-    for(let i=0;i<count;i++){
-      const id=boats.length
-      boats.push({id,path,speed,length,start:i*length/count,period:3.8+.17*(id%5)})
-    }
-  }
-  const wake=wakes(group,boats.length)
-  const bounds=new T.Sphere(new T.Vector3(),5),forward=new T.Vector3()
-  const aft=new T.Vector3()
+  const {routes,total}=puntRoutes(level)
+  const wake=wakes(group,total)
+  const bounds=new T.Sphere(new T.Vector3(),5),pose={center:bounds.center}
   const root=new T.Matrix4(),torso=new T.Matrix4(),seat=new T.Matrix4(),look=new T.Matrix4()
   const {part,rod}=figures(batches,root)
   const box=(...args)=>part(root,3,...args)
@@ -162,27 +134,24 @@ export function punts(group,batches){
   }
   return function afloat(time,eye,view){
     wake.count=0
-    for(const {path,length,start,speed,id,period} of boats){
-      const t=time+id*1.73,phase=t/period%1
-      const travel=speed*period*(phase-.026*Math.sin(tau*phase))
-      const u=((start+speed*(t-phase*period)+travel)%length)/length
-      path.getPointAt(u,bounds.center)
-      const distance=eye.distanceTo(bounds.center)
-      if(distance>340||!view.intersectsSphere(bounds))continue
-      // Steer along a chord of the track so the whole hull takes the turn.
-      path.getPointAt((u+2.8/length)%1,forward)
-      path.getPointAt((1+u-2.8/length)%1,aft)
-      forward.sub(aft)
-      root.makeRotationY(Math.atan2(forward.x,forward.z)).setPosition(bounds.center)
-      if(distance<145)wake.setMatrixAt(wake.count++,root)
-      root.multiply(seat.makeRotationZ(.011*Math.sin(tau*phase)))
-      const paint=colours[id%5],close=distance<65
-      hull(paint,close)
-      punter(phase,travel,paint,id%3?0xcc926e:0xb37b5c,close)
-      if(id%4!==3){
-        const pair=id%3===0
-        passenger(pair?-.255:0,colours[(id+1)%5],0xd49e7c,.18*Math.sin(.74*t),close)
-        if(pair)passenger(.255,colours[(id+2)%5],0xbf8868,.24,close)
+    for(const route of routes){
+      if(route.bounds.distanceToPoint(eye)>340)continue
+      for(let i=0;i<route.count;i++){
+        route.sample(i,time,pose)
+        const distance=eye.distanceTo(bounds.center)
+        if(distance>340||!view.intersectsSphere(bounds))continue
+        const {t,phase,travel,id,u}=pose
+        root.makeRotationY(route.heading(u)).setPosition(bounds.center)
+        if(distance<145)wake.setMatrixAt(wake.count++,root)
+        root.multiply(seat.makeRotationZ(.011*Math.sin(tau*phase)))
+        const paint=colours[id%5],close=distance<65
+        hull(paint,close)
+        punter(phase,travel,paint,id%3?0xcc926e:0xb37b5c,close)
+        if(id%4!==3){
+          const pair=id%3===0
+          passenger(pair?-.255:0,colours[(id+1)%5],0xd49e7c,.18*Math.sin(.74*t),close)
+          if(pair)passenger(.255,colours[(id+2)%5],0xbf8868,.24,close)
+        }
       }
     }
     wake.visible=wake.count>0

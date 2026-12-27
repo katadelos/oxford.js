@@ -1,6 +1,70 @@
-// NLS OS 25-inch Oxfordshire, SP 47–48 10–12, Yarnton and the
-// Oxford Road junctions. The tree-lined margins leave Oxen Mead and
-// West Mead open. Some banks may have carried fences rather than thorn.
+// NLS OS 25-inch, Kidlington inset SP 47–48 10–11, c.1910. The
+// bank of West Mead turns sharply round plot 1. At Oxey Mead the
+// double line from Oxford Road Junction opens out onto the common.
+// Keep the path on the south of 18 (dukesMeadows), with a clear
+// turn at the end of the drove. Cut depth and spoil sides inferred.
+export const meadDrains=[
+  [[-4412,-4062],[-4316,-4069],[-4241,-4072],[-4088,-4062],[-3934,-4047],[-3884,-4069]],
+  [[-3884,-4069],[-3866,-4019],[-3806,-3962],[-3703,-3978],[-3650,-4006],
+    [-3619,-3931],[-3566,-3925],[-3478,-3991],[-3434,-4011],[-3310,-4006],[-3278,-4012]],
+  [[-3434,-4011],[-3458,-4144],[-3491,-4278],[-3534,-4422]],
+  [[-3278,-4012],[-3262,-4091],[-3297,-4192],[-3303,-4294],[-3278,-4406]],
+  [[-3331,-4766],[-3341,-4734],[-3350,-4691],[-3349,-4671],[-3313,-4532],[-3292,-4456],[-3281,-4431]],
+  [[-3263,-4424],[-3181,-4450],[-3099,-4481],[-3004,-4520],[-2910,-4549],[-2884,-4546]]
+]
+
+// Keep the close west of the drove separate from the wider common
+// on the Thames side. The inset places the F.P. inside the north
+// margin of the common. A late hay cut with aftermath grazing is
+// inferred. Keep short turf clear of the stone at the river bend.
+const [,west,middle,east,drove,north]=meadDrains
+const dogleg=[-3546,-4016],fork=[-3706,-4347]
+export const meadCloses=[
+  {id:'5',use:'hay',points:[fork,[-3781,-4238],[-3888,-4097],...west.slice(0,5),dogleg]},
+  {id:'4',use:'pasture',points:[fork,dogleg,...west.slice(4,8),...middle]},
+  {id:'2',use:'hay',cutDay:188,edge:0,points:[...middle.toReversed(),west[9],...east,
+    ...drove.slice(5).toReversed(),[-3319,-4509]]},
+  {id:'oxey',use:'hay',cutDay:198,points:[...east.toReversed(),[-3223,-4026],[-3165,-4062],[-3110,-4077],
+    [-2951,-4065],[-2857,-4066],[-2740,-4095],[-2662,-4068],[-2607,-4035],[-2605,-4116],
+    [-2660,-4210],[-2710,-4384],[-2751,-4461],[-2884,-4546],...north.slice(0,-1).toReversed()]}
+]
+
+// The straight horizontal at b ≈ -4275 continues through the plot
+// numbers and the river. Its return at a ≈ -2883 is another sheet
+// edge. Both became hedges in the automatic trace. Spare the real
+// field divisions on either side and the planted banks above.
+const noHedge=['boundary','standard']
+export const yarntonMasks=[
+  {points:[[-4484,-4269],[-4054,-4271],[-3751,-4275],[-3290,-4282],[-2885,-4285]],width:32,targets:noHedge},
+  {points:[[-2882,-4526],[-2885,-4285],[-2887,-4074]],width:26,targets:noHedge},
+  ...meadDrains.map(points=>({points,width:24,targets:noHedge})),
+  // The coarse trace picks up both edges of the pollard symbols.
+  // Keep the hand line on the high side of 5, 4 and 2. The west
+  // bank of 18 is the other side of the drove.
+  ...meadCloses.slice(0,3).map(({points})=>({points,auto:true})),
+  {points:[[-3782,-4295],[-3748,-4295]],width:14,auto:true},
+  {points:[fork,[-3566,-4412],[-3522,-4434],[-3353,-4484],[-3319,-4509]],width:44,auto:true},
+  {points:[[-3336,-4672],[-3315,-4579],[-3272,-4427]],width:36,auto:true},
+  {points:[[-4417,-4055],[-4313,-4033],[-4227,-4000],[-4078,-3961],[-3900,-3938],
+    [-3816,-3925],[-3703,-3914],[-3602,-3903],[-3544,-3906],[-3439,-3934],[-3321,-3971],[-3165,-4041]],width:15},
+  {points:[[-3326,-4760],[-3335,-4733],[-3343,-4672],[-3327,-4615],
+    [-3307,-4532],[-3286,-4458],[-3273,-4418],[-3255,-4417],[-3180,-4441],
+    [-3076,-4476],[-2994,-4506],[-2909,-4533],[-2876,-4532],[-2846,-4538]],width:8},
+  {points:[[-3298,-4457],[-3284,-4430],[-3277,-4417],[-3259,-4425],[-3247,-4428]],width:17},
+  // Local orchard, garden and footpath treatments, SP 46–47 11–13.
+  {points:[[-3516,-5516],[-3453,-5524],[-3386,-5524],[-3322,-5516],[-3325,-5460],[-3505,-5438]]},
+  {points:[[-3496,-5683],[-3395,-5693],[-3370,-5684],[-3348,-5574],[-3394,-5528],[-3484,-5521]]},
+  {points:[[-4150,-7312],[-4137,-7270],[-4127,-7251],[-4103,-7218],[-4076,-7163],
+    [-4059,-7131],[-4030,-7083],[-4044,-7022],[-4058,-7002],[-4099,-6966],[-4144,-6923]],width:8},
+  // The other sheet join crosses 190, 109, 111 and 110 at Rutten Lane.
+  {points:[[-3475,-5888],[-3092,-5893],[-2898,-5896]],width:9,targets:noHedge},
+  {points:[[-2901,-5896],[-2897,-5488]],width:9,targets:noHedge},
+  {points:[[-3290,-5579],[-3176,-5607],[-3105,-5590],[-3022,-5571],
+    [-3087,-5499],[-3129,-5510],[-3178,-5490],[-3251,-5503],[-3288,-5532]]},
+  {points:[[-4170,-7407],[-4161,-7373],[-4163,-7352]],width:8}
+]
+
+// Other banks may have carried fences rather than thorn.
 export const approachFields=[
   [-4475,-5306,-4488,-5156,-4478,-4991,-4431,-4759,-4412,-4616,-4422,-4488],
   [-4419,-4438,-4403,-4197,-4412,-4072],
@@ -12,13 +76,8 @@ export const approachFields=[
   [-4022,-4875,-3984,-4994],
   [-3734,-4672,-3725,-4512,-3712,-4359],
   [-3519,-4431,-3353,-4484,-3319,-4509],
-  [-4316,-4069,-4241,-4072,-4088,-4062,-3934,-4047,-3888,-4069],
-  [-3878,-4084,-3781,-4238,-3706,-4347,-3566,-4412,-3522,-4434],
-  [-3881,-4059,-3866,-4019,-3806,-3962,-3703,-3978,-3650,-4006,-3619,-3931,-3566,-3925,-3478,-3991,-3434,-4003,-3278,-4012],
-  [-3534,-4422,-3491,-4278,-3441,-4016],
-  [-3272,-4022,-3262,-4091,-3303,-4294,-3278,-4406],
-  [-3281,-4431,-3319,-4525,-3350,-4691,-3331,-4766],
-  [-3259,-4419,-3156,-4453,-3016,-4509,-2884,-4538],
+  [-3888,-4097,-3781,-4238,...fork,-3566,-4412,-3522,-4434],
+  [...fork,...dogleg,...west[4]],
   [-3178,-4459,-3209,-4656],
   [-2997,-4516,-3016,-4609],
   [-3103,-4691,-3000,-4703,-2975,-4950,-3022,-4966],
@@ -38,36 +97,16 @@ export const approachFields=[
   [-2594,-5275,-2625,-5138,-2641,-5056],
   [-2597,-5288,-2644,-5362,-2762,-5475],
   [-2984,-5197,-2816,-5206,-2609,-5231,-2525,-5288],
-  [-2903,-5488,-2897,-5669,-2881,-5856],
-  [-3459,-5838,-3231,-5853,-3103,-5869],
-  [-3100,-5844,-3119,-5738,-3116,-5616,-3125,-5531],
-  [-3359,-5616,-3309,-5634,-3172,-5659,-3116,-5662,-3003,-5672,-2828,-5634,-2772,-5625],
-  [-3281,-5728,-3119,-5731],
   [-2778,-5491,-2756,-5588,-2719,-5716],
-  [-2700,-5700,-2538,-5547],
-  // Small closes behind Windmill Hill Farm.
-  [-3462,-5708,-3540,-5686,-3697,-5677],
-  [-3540,-5686,-3554,-5730,-3680,-5797]
+  [-2700,-5700,-2538,-5547]
 ]
 
 // Broken tree symbols follow the drainage banks. Pollarding, species,
 // height and spacing are inferred. The manor avenue is modelled separately.
 const banks=[
-  [-4319,-4069,-3897,-4050,31],
-  [-3881,-4075,-3800,-3962,11],
-  [-3781,-3966,-3656,-4006,10],
-  [-3644,-4000,-3612,-3931,6],
-  [-3584,-3922,-3444,-4003,11],
-  [-3422,-4009,-3281,-4012,11],
-  [-3272,-4022,-3300,-4288,17],
-  [-3300,-4291,-3281,-4400,8],
-  [-3288,-4434,-3341,-4653,17],
-  [-3531,-4416,-3438,-4016,23],
   [-3778,-4250,-3709,-4344,6],
   [-3700,-4353,-3525,-4434,13],
   [-3525,-4434,-3325,-4506,15],
-  [-3262,-4425,-3016,-4509,18],
-  [-3009,-4512,-2891,-4538,10],
   [-3012,-4525,-3016,-4612,6],
   [-2684,-4606,-2481,-4572,14],
   [-2469,-4562,-2309,-4628,11],
@@ -91,6 +130,27 @@ const standards=[
 ]
 
 export function* approachTrees(rand){
+  // Follow the whole bank round each bend. Leave lengths uncut
+  // together and then a stretch of sparse low stools. Put the
+  // stools west of the drove and north of the footpath.
+  for(const points of meadDrains){
+    let step=6+rand()*14,age=0,group=0
+    for(let j=1;j<points.length;j++){
+      const [a,b]=points[j-1],[x,z]=points[j],dx=x-a,dz=z-b,d=Math.hypot(dx,dz)
+      while(step<d){
+        if(!group){
+          age=rand()
+          group=2+Math.floor(4*rand())
+        }
+        const side=(points===north?-1:1)*(1.45+.64*rand())
+        const u=a+(dx*step-dz*side)/d,v=b+(dz*step+dx*side)/d
+        const species=age>.87?'alder':'pollard',h=4.1+4.8*age+rand()*1.3
+        yield [species,u,v,h,h*(species==='alder'?.64:.74+.16*rand())]
+        step+=--group?8+rand()*9:21+rand()*26
+      }
+      step-=d
+    }
+  }
   for(const [type,rows,height] of [['pollard',banks,7],['wood',standards,12]]){
     for(const [a,b,x,z,n] of rows)for(let i=0;i<n;i++){
       const t=(i+rand()*.55)/n,h=height*(.72+rand()*.59)

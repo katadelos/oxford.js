@@ -4,9 +4,6 @@ import {reserveTerrain,heightAt} from '../../src/landscape/terrain.js'
 import {world,angle} from '../../src/survey/southRoads.js'
 import {setts} from '../../src/landscape/sett.js'
 import {grainPixels} from '../../src/lighting/grain.js'
-import '../../src/university/libraryPaint.js'
-import '../../src/university/sheldonianHall.js'
-import '../../src/districts/north/eagle.js'
 
 const [x,z]=world(384,309)
 const yaw=57*Math.PI/180+angle
@@ -28,9 +25,12 @@ export function pose(camera,seconds){
   camera.updateMatrixWorld()
 }
 
-const folder=new URL('desktop/',document.getElementById('terrain').href)
-async function read(name,options){
-  const unpack=cityArchive(new URL(name+'.bin',folder).href)
+const source=document.getElementById('terrain')
+const packet=file=>new URL(file,source.href).href
+async function read(name,options,columns){
+  const unpack=cityArchive(name.endsWith('.bin')?packet(name):source.asset('desktop/'+name+'.bin').href,{
+    columns:columns===undefined?undefined:packet(columns)
+  })
   for(const pending of unpack(options))if(pending)await pending
 }
 
@@ -38,7 +38,7 @@ async function read(name,options){
 // indexed triangles, including the returns, backs and sides of each box.
 export async function street(status){
   const shared={shapes:[],paints:[],textures:[]}
-  const [tiles]=await Promise.all([fetch(new URL('tiles.json',folder)).then(r=>r.json()),
+  const [tiles]=await Promise.all([source.payload('desktop/tiles.bin').then(bytes=>JSON.parse(new TextDecoder().decode(bytes))),
     reserveTerrain(x,z),read('shared',{resources:shared})])
   const ids=[]
   for(const [i,{bounds:[a,b,c,d]}] of tiles.entries()){
@@ -52,7 +52,7 @@ export async function street(status){
     while(cursor<ids.length){
       const i=ids[cursor++],group=new T.Group()
       status.textContent='Loading High Street · '+cursor+' / '+ids.length+' packets'
-      await read(i,{group,shared})
+      await read(tiles[i].packet,{group,shared},tiles[i].columns)
       batch.add(group)
     }
   }

@@ -243,7 +243,7 @@ def discover(session, cfg, name, touch):
         files = [Path(pin)/"inputs.json", city.snapshot, city.state]
         files.extend(TOOLS / file for file in (
             "oxstreet.py", "oxneighbours.py", "oxregistry.py", "oxregister.py", "oxregister.cjs",
-            "oxdevelop.cjs", "oxcosttrace.cjs", "oxhook.cjs", "oxtrace.cjs", "oxserver.cjs", "oxsession.py"))
+            "oxdevelop.cjs", "oxhook.cjs", "oxtrace.cjs", "oxserver.cjs", "oxsession.py"))
         inputs = [signature(f) if f.exists() else None for f in files]
         stamp = key(inputs, *(cfg[k] for k in ("bounds","building","builders","builderArgs","frame","context")))
         path = session.cache / "streets" / name / ("touch.json" if touch else "desktop.json")

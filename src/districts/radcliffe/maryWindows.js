@@ -1,5 +1,6 @@
 import {maryStone as tone} from './maryStone.js'
 import {Color,Vector3} from 'three'
+import {costs} from '../../core/inspection.js'
 import {wallInfill} from '../../architecture/gable.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {archPath,section} from '../../architecture/profiles.js'
@@ -82,6 +83,7 @@ function openings({x,y,width,height,rise,lights:n,style,bar},head){
 }
 
 export function maryWindow(f,stained,{id,x=0,y,width,height,lights,rise=width*.53,panel,bar,triplet,style}){
+  if(costs)f=costs.part(f,id)
   f.opening({id,kind:'tracery',x,y:y+height/2,width,height,rise,lights,
     rows:Math.round(height/.35),bars:bar?1:0,panel},({depth},wall)=>{
     const draw=mouldings(f,640),trace=stoneTrace(draw)

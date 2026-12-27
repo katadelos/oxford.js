@@ -1,22 +1,12 @@
+import {unpackPhysical} from './physicalColumns.js'
 import {bucket} from './spatial.js'
 
 // The packed offline viewer also runs from file://. Build the worker from
 // this self-contained function so neither build needs a second script URL.
-function background(bucket){
-  // Restore columns of 64-bit differences with two exact 32-bit adds.
+function background(bucket,unpackPhysical){
   // Both the pavement and wall grids store [x,z,cos,sin,halfW,halfD].
   function rectangles(bytes,stride){
-    const input=new Uint32Array(bytes),words=new Uint32Array(input.length)
-    let src=0
-    for(let j=0;j<stride*2;j+=2){
-      let lo=0,hi=0
-      for(let i=j;i<words.length;i+=stride*2){
-        const sum=lo+input[src++]
-        lo=words[i]=sum>>>0
-        hi=words[i+1]=(hi+input[src++]+(sum>0xffffffff))>>>0
-      }
-    }
-    const values=new Float64Array(words.buffer),size=stride===7?2.5:6
+    const values=unpackPhysical(new Float64Array(bytes),stride),size=stride===7?2.5:6
     let west=Infinity,north=Infinity,east=-Infinity,south=-Infinity
     // Count references, prefix-sum the buckets, then fill backwards so
     // the original priority of overlapping kerbs survives the transfer.
@@ -46,6 +36,21 @@ function background(bucket){
     insert(items)
     return {values,starts,items,size,west,east,north,south}
   }
+  function restorePhysical(bytes,record){
+    function restore(Type,[,offset,n],stride){
+      const view=new Type(bytes,offset,n)
+      view.set(unpackPhysical(view,stride))
+    }
+    if(record.panels){
+      restore(Float64Array,record.panels,10)
+      restore(Uint32Array,record.order,1)
+    }
+    if(record.fittings){
+      restore(Float32Array,record.fittings,6)
+      restore(Uint32Array,record.ids,1)
+    }
+    if(record.walks)record.walks.forEach((part,i)=>restore(Float32Array,part,i===1?3:6))
+  }
   const archives=new Map()
   async function read(stream){
     return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -53,12 +58,40 @@ function background(bucket){
   // Undo tools/instance-packing.js directly into a single transferable
   // GPU layout. The prefix holds shared shapes, materials and batch bounds.
   function unpackMeshes(bytes,{shapes,packed}){
+    // tools/geometry-packing.js separates one code per component from
+    // literal deltas. Decode the exact IEEE words into XYZ order.
+    function positions(descriptor){
+      const [,offset,n]=descriptor
+      const data=new Uint8Array(bytes,offset,n*4)
+      const words=new Uint32Array(n),recent=new Uint32Array(256)
+      let code=0,pos=n
+      for(let axis=0;axis<3;axis++){
+        let next=1,previous=0
+        for(let i=axis;i<n;i+=3){
+          const tag=data[code++]
+          if(tag<252)words[i]=recent[(next-1-tag)&255]
+          else{
+            let v=data[pos++]
+            if(tag>=253)v|=data[pos++]<<8
+            if(tag>=254)v|=data[pos++]<<16
+            if(tag===255)v|=data[pos++]<<24
+            previous=(previous+((v>>>1)^-(v&1)))>>>0
+            words[i]=recent[next++&255]=previous
+          }
+        }
+      }
+      if(pos>data.length)throw Error('Truncated mesh positions')
+      new Uint32Array(bytes,offset,n).set(words)
+      descriptor[0]='Float32Array'
+    }
     function restore([[type,offset,n]]){
       const ArrayType=type==='Uint16Array'?Uint16Array:Uint32Array
       const indices=new ArrayType(bytes,offset,n)
       for(let i=1;i<n;i++)indices[i]+=indices[i-1]
     }
     for(const shape of shapes){
+      const xyz=shape.attributes?.position?.[0]
+      if(xyz?.[0]==='Float32Delta')positions(xyz)
       if(shape.index)restore(shape.index)
       if(shape.levels)for(const level of shape.levels)restore(level.index)
     }
@@ -123,7 +156,7 @@ function background(bucket){
   // Keep decompression only a few packets ahead of mesh installation,
   // even over loopback or while a menu has paused animation.
   const readers=new Map()
-  async function city(response,ticket){
+  async function city(response,ticket,columns){
     const reader={credits:10}
     readers.set(ticket,reader)
     const source=response.body.pipeThrough(new DecompressionStream('gzip')).getReader()
@@ -155,7 +188,16 @@ function background(bucket){
       const [length,size]=new Uint32Array(header.buffer)
       let bytes=(await take(length)).buffer
       const record=JSON.parse(decoder.decode(await take(size)))
+      // Both layouts keep their original geometry offsets and packing.
+      // Restore shared columns before undoing index deltas in place.
+      if(record.columns){
+        const target=new Uint8Array(bytes)
+        for(const [offset,start,n] of record.columns){
+          target.set(new Uint8Array(columns,start,n),offset)
+        }
+      }
       if(record.shapes)bytes=unpackMeshes(bytes,record)
+      if(record.panels||record.walks)restorePhysical(bytes,record)
       if(record.rectangles){
         const grid=rectangles(bytes,record.rectangles)
         self.postMessage({ticket,page:{record,grid}},[grid.values.buffer,grid.starts.buffer,grid.items.buffer])
@@ -179,7 +221,7 @@ function background(bucket){
       }
     }
   }
-  async function run({op,url,id,bytes,ticket,immutable}){
+  async function run({op,url,id,bytes,ticket,immutable,columns}){
     if(op==='pack'){
       const blob=new Blob([bytes])
       const packed=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob()
@@ -189,15 +231,32 @@ function background(bucket){
     if(op==='unpack')return read(archives.get(id).stream())
     // The download already has the packed survey in the document. Avoid
     // parsing it as a second 27 MB URL in the network process.
-    if(op==='survey'&&url?.startsWith('data:')){
+    if(op==='relief'&&url?.startsWith('data:')){
       const data=atob(url.slice(url.indexOf(',')+1))
       bytes=new Uint8Array(data.length)
       for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
     }
-    const response=bytes?new Response(bytes):await download(url,immutable)
+    const source=bytes?new Response(bytes):download(url,immutable)
+    if(columns){
+      const [packet,shared]=await Promise.all([source,download(columns,immutable).then(r=>read(r.body))])
+      return city(packet,ticket,shared)
+    }
+    const response=await source
     if(op==='city')return city(response,ticket)
     const buffer=await read(response.body)
     if(op==='survey'){
+      const columns=new Uint32Array(buffer,0,1)[0]
+      const data=new Uint8Array(buffer,4),n=data.length/2
+      if(!columns||columns>n||n%columns)throw Error('Invalid elevation grid')
+      const samples=new Uint16Array(n)
+      for(let i=0;i<n;i++){
+        const code=data[i]|data[n+i]<<8
+        samples[i]=((code>>>1)^-(code&1))+(i<columns?0:samples[i-columns])
+      }
+      for(let i=1;i<n;i++)samples[i]+=samples[i-1]
+      return samples.buffer
+    }
+    if(op==='relief'){
       const samples=new Uint16Array(buffer)
       for(let i=1;i<samples.length;i++)samples[i]+=samples[i-1]
     }
@@ -225,7 +284,7 @@ function background(bucket){
   }
 }
 function decoder(){
-  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),')'],{type:'text/javascript'}))
+  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),',',unpackPhysical.toString(),')'],{type:'text/javascript'}))
   const worker=new Worker(url)
   URL.revokeObjectURL(url)
   let serial=0,failure

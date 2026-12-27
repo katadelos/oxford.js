@@ -1,6 +1,7 @@
 import {blenheimFringeRoads} from '../../survey/blenheimFringe.js'
 import {site} from '../../core/site.js'
-import {parkPlanting} from './blenheimWoods.js'
+import {estatePlanting} from './blenheimWoods.js'
+import {farmWays,parkGrass} from './blenheimPastures.js'
 import {eastPark} from './blenheimEast.js'
 import {outerNorth,outerNorthRides} from './blenheimOuterNorth.js'
 import {outerEast} from './blenheimOuterEast.js'
@@ -16,8 +17,10 @@ import {wall,face,pi,trim,iron,pediment,run,shell,door,sash,stack,pitch} from '.
 // bell on the north and Chambers' pedimented western gateway. Profile
 // of the niches, glasshouse framing and planting within beds inferred.
 const brick='#98583e'
-function garden({stand}){
+function garden(planting){
+  const {stand}=planting
   const p=(x,z)=>[-6230+x-.044*z,-9130+z+.044*x]
+  farmWays(planting,p)
   function boundary(x,z,X,Z){
     const n=Math.ceil(Math.hypot(X-x,Z-z)/10)
     const at=i=>p(x+(X-x)*i/n,z+(Z-z)*i/n)
@@ -125,11 +128,11 @@ function garden({stand}){
     sash(house,x,4.32,1.19,1.48)
     if(x)stack(house,x,7.96,-5,2)
   }
-  for(let i=0;i<8;i++)for(let j=0;j<3;j++)stand(...p(12+i*15,53+j*11),5+(i+j)%3)
+  for(let i=0;i<8;i++)for(let j=0;j<3;j++)stand(...p(12+i*15,53+j*11),5+(i+j)%3,false,4,true,'orchard')
 }
 
 export function blenheimGrounds(g){
-  const planting=parkPlanting(g)
+  const planting=estatePlanting(g)
   // Country lanes retain their surveyed width through the woodland.
   for(const [line,width] of blenheimFringeRoads)path(line,width)
   garden(planting)
@@ -145,4 +148,6 @@ export function blenheimGrounds(g){
   pleasureGrounds(planting)
   eastPark(planting)
   outerEast(planting)
+  parkGrass(planting)
+  planting.finish()
 }

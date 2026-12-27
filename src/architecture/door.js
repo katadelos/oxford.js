@@ -1,3 +1,4 @@
+import {costs} from '../core/inspection.js'
 import {doorcase} from './doorcase.js'
 
 // The clear opening is centred on x. Heights are measured from the step.
@@ -6,6 +7,7 @@ import {doorcase} from './doorcase.js'
 // with walkThrough set to left or right. The host supplies its own cut.
 export function doorway(s,{id,x=0,z=s.cut?-.046:.092,width,height,sill=.12,
   paint='#463024',trim='#dfcdab',kind='panelled',fanlight,fanHeight=0,paired=false,walkThrough=false}){
+  if(costs)s=costs.part(s,id)
   const total=height+fanHeight,y=sill+total/2
   const depth=s.cut?.(x,y,width,total)
   const entry=s.part?.(id,{kind:'entrance',x,y,z,width,height:total,sill,paint,trim,

@@ -1,29 +1,13 @@
+import {cheneyFields} from './headingtonFields.js'
 import {hillHouses} from './headingtonHillHouses.js'
 import {placed} from '../../core/placement.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
 import {grid} from '../../survey/southRoads.js'
-import {cutting} from '../../survey/headingtonSurvey.js'
+import {profile,section,clamp} from './headingtonLevels.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,pediment,stack,sash,arch,door,stone,trim,brick,iron,slate,pi,sides,cream} from '../../architecture/range.js'
 
-const clamp=t=>Math.max(0,Math.min(1,t))
-const profile=cutting.slice(1).map(([A,B,H,K],i)=>{
-  const [a,b,h,k]=cutting[i],w=Math.hypot(A-a,B-b)
-  return {a,b,h,k,w,c:(A-a)/w,t:(b-B)/w,rise:H-h,walk:K-k}
-})
-function section(x,z){
-  let best=Infinity,point
-  for(const {a,b,h,k,w,c,t,rise,walk} of profile){
-    const u=(x-a)*c-(z-b)*t,v=(x-a)*t+(z-b)*c,f=clamp(u/w)
-    const d=(u-w*f)**2+v*v
-    if(d<best){
-      best=d
-      point=[v,h+rise*f,k+walk*f]
-    }
-  }
-  return point
-}
 export function gradeHeadington(){
   gradeTerrain(2070,-90,2460,150,(x,z,y)=>{
     const [a,b]=grid(x,z)
@@ -36,12 +20,6 @@ export function gradeHeadington(){
     return y+(target-y)*clamp(Math.min((a-2090)/14,(2397-a)/12,l<0?(16+l)/4:(12-l)/6))
   })
 }
-export function headingtonDeck(a,b){
-  if(a<2084||a>2381||b< -60||b>123)return null
-  const [v,,k]=section(a,b)
-  return v< -7&&v> -12?k+.055:null
-}
-
 // Headington History, Raised Footpath, two telegraph-pole photographs.
 // The northern walk passes through the narrow span of Morrell's bridge.
 function climb(s){
@@ -263,20 +241,5 @@ function parkland(s){
   boundary(s,[[1763,311],[1846,247],[1901,216],[1967,188],[2067,138],[2079,183],[2135,231],[2170,232],[2198,213],[2207,177]])
   boundary(s,[[2126,153],[2210,178],[2294,207],[2417,221],[2593,240],[2653,243]])
   boundary(s,[[1870,645],[2007,605],[2139,606],[2179,572],[2304,698],[2456,579],[2547,510],[2620,436],[2739,330],[2844,222]])
-  for(const line of [
-    [[2087,128],[2126,129],[2170,144],[2228,165],[2288,182],[2327,196]],
-    [[2337,183],[2391,202],[2487,215],[2577,218],[2691,220],[2745,220],[2860,207]],
-    [[2405,237],[2465,229],[2596,242],[2645,248]],
-    [[2750,310],[2619,430],[2529,500],[2440,569]],
-    [[2173,258],[2218,363],[2261,426],[2323,491],[2437,573]],
-    [[2020,511],[2052,499],[2119,479],[2095,394],[2052,337]],
-    [[2150,602],[2251,512],[2344,413],[2390,284],[2420,238]],
-    [[1876,639],[2018,600],[2131,605],[2172,575],[2305,690]]
-  ])belt(s,line,16,12,5)
-  for(const [x,z] of [[2136,116],[2203,119],[2262,115],[2306,173],[2389,270],[2515,284],[2542,431],[2369,524],[2246,357],[2057,280],[2704,326],[2857,162]]){
-    for(let i=0;i<8;i++)tree(s,x+Math.sin(i*2.4)*i*3,z+Math.cos(i*2.4)*i*2,8+i%5)
-  }
-  belt(s,[[2163,144],[2181,115],[2198,92],[2229,88],[2252,102],[2276,130],[2256,165]],12,11)
-  belt(s,[[2277,63],[2298,98],[2308,135],[2292,160]],11,10)
-  belt(s,[[2125,109],[2199,75],[2231,63],[2269,51],[2294,32],[2342,3]],9,14,3)
+  cheneyFields(s)
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cells,townCells} from './lightArchive.js'
 import {mobile} from '../core/device.js'
 import {maxGlazingDepth} from '../core/facade.js'
 import {heightAt} from '../landscape/terrain.js'
@@ -68,10 +69,10 @@ function scalePoints(renderer,scene,camera){
 
 // World-space light lists. Each eight-metre square addresses only the
 // lanterns and low windows that can reach it, even in a city-wide view.
-const cells=512,step=8
+const step=8
 // A second header region covers Wallingford without allocating the
 // unmodelled countryside between the two terrain grids.
-const townCells=256,townX=5056,townZ=18720
+const townX=5056,townZ=18720
 const headers=cells*cells+townCells*townCells
 const lampsBase=headers+1025
 // Order is shared with the street-light shaders. Bound the outer fringe

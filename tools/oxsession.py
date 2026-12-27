@@ -62,7 +62,9 @@ def inputs(root):
     # Do not invalidate its numeric survey on a tool-only edit. Include
     # unknown modules until their use has been checked.
     for path in (root / "tools").glob("*.js"):
-        if path.stem not in {"aerial", "compile-city", "finishes", "instance-packing", "loader",
+        if path.stem not in {"aerial", "compile-city", "pack-city", "city-packets", "finishes", "instance-packing", "loader",
+                             "cover-pages", "door-pages", "field-plan", "ground-archive", "habitat-pages",
+                             "physical-pages", "pack-physical", "geometry-packing", "tree-archive", "construction-forms", "form-columns", "walk-archive",
                              "relief", "relief-worker", "surfaces", "transport", "visibility",
                              "glass", "glassChamber", "glassPaint", "walkInspector", "oxflow", "oxcost",
                              "oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids",
@@ -70,7 +72,7 @@ def inputs(root):
                              "oxparameters", "oxphysical", "oxmembers", "oxstreet", "oxsurveyBoard", "oxsurveyMath",
                              "oxproduction", "oxstreetroute", "oxstreetcost"}:
             yield path
-    for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs"):
+    for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs", "oxregister.cjs"):
         yield TOOLS / name
 
 

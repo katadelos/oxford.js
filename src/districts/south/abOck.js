@@ -9,16 +9,6 @@ import {ockYards} from './abOckYards.js'
 // matched to mapped PHs using Pub History's Abingdon 1911 census
 // extracts. Some former inns are houses by this date. Shop fittings,
 // colours and party walls on the unlisted stretches are inferred.
-export const abOckViews=[
-  ['Ock Street',-1456,9448,261,3,1.65],
-  ['The Clock House',-1489,9452,228,14,1.65],
-  ['Abingdon Baptist Chapel',-1551,9436,352,8,1.65],
-  ['Tomkins Almshouses',-1705,9510,339,5,1.65],
-  ['United Brewery',-1527,9568,116,9,1.65],
-  ['Tower Brewery',-1976,9608,105,6,1.65],
-  ['The White Horse, Ock Street',-2140,9534,339,6,1.65]
-]
-
 const wine='#592e2a',blue='#414954',umber='#67412f'
 function shop(f,x,w,colour){
   const p=face(f,x,0)

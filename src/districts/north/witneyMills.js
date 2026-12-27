@@ -16,7 +16,8 @@ import {parcel,path,gravel,pasture,lawn} from '../../landscape/cover.js'
 import {puckLane,capeTerrace} from './puckLane.js'
 import {lowerMillStreet} from './millStreet.js'
 import {broadleaf} from '../../landscape/trees.js'
-import {hedge} from './duckWest.js'
+import {millStreetCloses} from '../../survey/millMargins.js'
+import {millStand,thorn} from './millBanks.js'
 
 // Witney Mills c.1904, before the fire. NLS OS 25-inch SP3510,
 // plots 99, 100, 101, 216 and 217. EA 1 m DSM less DTM gives the
@@ -236,13 +237,8 @@ function millStreet(g){
   puckLane(g)
   for(const p of [[-15388,-3740,8],[-15358,-3720,9],[-15354,-3734,7],[-15321,-3712,8]])broadleaf(g,...p)
   // Plot 87. Three deciduous symbols between the footbridges.
-  for(const p of [[-15395,-3801,6.58],[-15381,-3793,7.13],[-15366,-3782,5.69]])broadleaf(g,...p,true)
-  // SP3510, rear of Mill Street. Interpret the lines inside 87 as
-  // low hedges. Leave the mapped break before the S.D. enclosure
-  // and the approach to the F.B. across the pasture to its north.
-  hedge([[-15377.9,-3737.5],[-15371.2,-3759.9],[-15334,-3745.4]],1.08)
-  hedge([[-15320.9,-3734.1],[-15325.7,-3723.2],[-15329.8,-3709.1]],1.13)
-  hedge([[-15291.4,-3724.7],[-15293.3,-3716.6]],.93)
+  millStand(g,[['alder',-15395,-3801,6.58],['willow',-15381,-3793,7.13],['pollard',-15366,-3782,5.69]])
+  for(const line of millStreetCloses)thorn(g,line)
 }
 
 // Nurseryman's glass ranges, OS cross-hatching beside Mill Street.

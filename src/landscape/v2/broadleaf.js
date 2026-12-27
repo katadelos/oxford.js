@@ -1,12 +1,12 @@
 import * as T from 'three'
-import {Batch,limb,plant,random,radial,tau,up} from './wood.js'
+import {Batch,limb,snag,plant,random,radial,tau,up} from './wood.js'
 import {leafAtlas,leafShoot} from './leaves.js'
 import {colonise} from './branching.js'
 
 // Crown and shoot dimensions in metres. The standard fruit trees are a
 // reading of the orchard symbols, not an identification of the cultivar.
 const habit={
-  orchard:    {h:5.6, r:.18, reach:2.39, bole:.34, arms:6,  leaf:.082, wide:.63, count:16, length:.31, tint:0x829643, bark:0x948575, budget:3450},
+  orchard:    {h:5.6, leaf:.082, wide:.63, count:13, length:.245, tint:0x829643, bark:0x948575, budget:2940},
   plane:      {h:19,  r:.58, reach:6.7,  bole:.87, arms:16, leaf:.165, wide:.91, count:13, length:.55, tint:0x83a047, bark:0xe0d9b3, budget:6500},
   elm:        {h:17,  r:.45, reach:5.4,  bole:.84, arms:17, leaf:.096, wide:.61, count:23, length:.53, tint:0x789345, bark:0x857565, budget:4950},
   maple:      {h:12,  r:.31, reach:4.52, bole:.72, arms:14, leaf:.097, wide:.94, count:18, length:.47, tint:0x95a849, bark:0x91816c, budget:4600},
@@ -142,22 +142,123 @@ function pruningCut(wood,p,axis,r,bark){
   const path=[0,1.2,1.39,1.43].map(x=>p.clone().addScaledVector(axis,x*r))
   const sides=14
   limb(wood,path,[r,1.03*r,.85*r,.69*r],sides,bark,.65)
+  if(wood.scaffoldOnly)return
   const center=wood.p.length/3
   wood.point(path.at(-1).addScaledVector(axis,-.09*r),new T.Color(0x493422))
   for(let j=0;j<sides;j++)wood.index.push(center,center-sides+j,center-sides+(j+1)%sides)
 }
 
+// Crawley inset SP3311–3411, New Mill, 1904. Orchard symbols by the
+// gravel pit give no pruning history. Interpret a mixture of standards:
+// an open apple cup, a taller pear-like pyramid, an old spreading tree
+// with one split scaffold and two younger upright replacements.
+function fruitScaffold(wood,base,ground,rand,seed){
+  const sites=[],targets=[],start=tau*rand(),bark=habit.orchard.bark
+  const pyramid=seed%3===2,old=seed%3===0
+  const r=pyramid?.132:old?.219:.173,head=pyramid?1.94:old?1.48:1.76
+  const step=(p,a,d,h)=>p.clone().addScaledVector(radial(a),d).addScaledVector(up,h)
+  const curve=(points,n)=>new T.CatmullRomCurve3(points).getPoints(n)
+  const bend=old?.39:pyramid?.09:.17
+  const stem=curve([step(base,start,0,-.17),step(base,start,.024,.32),
+    step(base,start+.68,bend*.4,.74),step(base,start-.22,bend*.75,head-.28),
+    step(base,start,bend,head)],28)
+  // Swelling near the union, a clean leg and the roll round the old cut.
+  const radius=stem.map(p=>r*(1.03-.24*p.y/head+.51*Math.exp(-7*Math.max(0,p.y))+
+    .15*Math.exp(-(((p.y-.36)/.093)**2))+.14*Math.exp(-(((p.y-head)/.22)**2))))
+  limb(wood,stem,radius,28,bark,.84)
+  for(let i=0;i<6;i++){
+    const a=start+2.4*i,root=[stem[6]]
+    for(const t of [.68,1.36,2.1,3.7+rand()]){
+      const p=step(base,a+.09*t,r*t,0)
+      p.y=ground(p.x,p.z)+r*(1.42*Math.exp(-t)-.19)
+      root.push(p)
+    }
+    limb(wood,root,[.51*r,.42*r,.29*r,.14*r,.02*r],9,bark)
+  }
+  const top=stem[28]
+  // Grow into small patches beyond the pruning line. No targets above
+  // the heart of a cup: the hole must read from the lane and from aloft.
+  function patch(centre,spread,lift){
+    for(let j=0;j<42;j++){
+      const q=radial(tau*rand(),2*rand()-1).normalize().multiplyScalar(Math.cbrt(rand()))
+      q.x*=spread;q.z*=spread;q.y*=lift
+      targets.push(q.add(centre))
+    }
+  }
+  const arms=pyramid?8:old?5:4
+  let leader
+  if(pyramid){
+    leader=curve([top,step(top,start+.3,.16,1.38),
+      step(top,start-.5,.15,2.24),step(top,start+.7,.22,3.35)],24)
+    limb(wood,leader,leader.map((_,i)=>.112-.094*i/24),14,bark)
+    sites.push(leader.slice(18))
+    patch(leader[24],.54,.72)
+  }else pruningCut(wood,stem[26],up,r*.87,bark)
+  for(let i=0;i<arms;i++){
+    const t=i/(arms-1),a=start+(pyramid?i*2.4:tau*i/arms)+rand()*.21
+    const p=pyramid&&i>1?leader[3*i-2]:stem[20+Math.round(t*8)]
+    if(old&&i===2){
+      const split=step(p,a,.49,.34)
+      snag(wood,[p,split,step(split,a+.16,.48,.06)],.126)
+      for(const side of [-1,1]){
+        const turn=a+.58*side
+        const rod=curve([split,step(split,turn,.32,.57),step(split,turn-.15,.43,1.12),
+          step(split,turn+.18,.74,1.61),step(split,turn+.22,.99,side<0?1.84:2.39)],10)
+        limb(wood,rod,rod.map((_,k)=>.052-.0045*k),8,0x796348)
+        sites.push(rod.slice(4))
+        for(const j of [5,7]){
+          const bearing=turn+(j===5?1:-1)*1.17
+          const shoot=[rod[j],step(rod[j],bearing,.21,.23),step(rod[j],bearing+.23,.55,.32),
+            step(rod[j],bearing+.4,.78,.69)]
+          limb(wood,shoot,[.028,.023,.013,.006],6,0x786249)
+          sites.push(shoot)
+          patch(shoot[3],.52,.42)
+        }
+        patch(rod[10],.49,.56)
+      }
+      continue
+    }
+    const reach=(pyramid?1.91-1.01*t:old?2.83:2.2)*(.86+.23*rand())
+    const rise=(pyramid?1.02:old?.94:1.91)+.63*rand()
+    const thick=pyramid?.067-.032*t:r*(.57-.11*t)
+    const joint=(d,turn,h)=>step(p,a+turn,reach*d,h*rise)
+    const path=curve([p,joint(.23,-.05,.4),joint(.44,.07,.59),
+      joint(.72,.04,old?.48:.63),joint(.89,-.02,old?.61:.85),joint(1,.04,1)],16)
+    limb(wood,path,path.map((_,j)=>thick*(1-.88*j/16)),13,bark,.75)
+    sites.push(path.slice(8))
+    patch(path[16],pyramid?.57:.71,old?.55:.74)
+    // Fruit wood bends down beyond the elbow. Keep spurs on the upper
+    // side, then turn up a younger shoot at the end of the lateral.
+    for(let j=0;j<(pyramid?2:4);j++){
+      const origin=path[6+2*j],turn=a+(j%2?1:-1)*(.73+.44*rand())
+      const length=(pyramid?.62:1.03)*(.69+.49*rand())
+      const down=old?.18:.07
+      const side=curve([origin,step(origin,turn,length*.32,.07),
+        step(origin,turn+.12,length*.71,-down),step(origin,turn,length,.06+rand()*.29)],7)
+      limb(wood,side,side.map((_,k)=>thick*(.46-.38*k/7)),8,bark)
+      for(const k of [2,4,6]){
+        const dir=radial(turn+2.4*k,1.42).normalize()
+        const spur=side[k].clone().addScaledVector(dir,.095+rand()*.14)
+        limb(wood,[side[k],spur],[.014,.007],5,0x786249)
+      }
+      sites.push(side.slice(2))
+      patch(side[7],pyramid?.43:.61,old?.44:.58)
+    }
+    if(i%2===0)pruningCut(wood,path[7],radial(a+1.3,1.6).normalize(),thick*.56,bark)
+  }
+  return {sites,targets}
+}
+
 function scaffold(wood,base,ground,rand,species){
   const {h,r,reach,bole,arms,bark}=habit[species]
-  const fruit=species==='orchard',stool=bole<.1,sites=[],targets=[]
+  const stool=bole<.1,sites=[],targets=[]
   const start=rand()*tau,lean=radial(start).multiplyScalar(h*(.025+.042*rand()))
   const point=(t,s)=>base.clone().addScaledVector(lean,t).addScaledVector(radial(start+1.57),s*r)
     .addScaledVector(up,t*bole*h)
   const spine=new T.CatmullRomCurve3([point(-.04,0),point(.2,-.15),point(.45,.11),
-    point(.76,fruit?-.42:-.12),point(1,.25)]).getPoints(48)
-  const radius=t=>r*(1+.49*Math.exp(-21*t)-(fruit?.32:.87)*t**1.5)
-  limb(wood,spine,spine.map((p,i)=>radius(i/48)),32,bark,fruit?.87:.59)
-  if(fruit)pruningCut(wood,spine[46],spine[48].clone().sub(spine[46]).normalize(),radius(1)*1.1,bark)
+    point(.76,-.12),point(1,.25)]).getPoints(48)
+  const radius=t=>r*(1+.49*Math.exp(-21*t)-.87*t**1.5)
+  limb(wood,spine,spine.map((p,i)=>radius(i/48)),32,bark,.59)
   for(let i=0;i<7;i++){
     const a=start+i*2.4,path=[spine[6]]
     for(const t of [.74,1.22,1.92,3.7+rand()]){
@@ -169,24 +270,22 @@ function scaffold(wood,base,ground,rand,species){
   }
   for(let i=0;i<arms;i++){
     const t=i/(arms-1),a=start+i*2.4+.46*rand()
-    const k=stool?6:fruit?Math.round(32+16*t):Math.round(48*((species==='holly'?.09:.26)*(1-t)+t))
+    const k=stool?6:Math.round(48*((species==='holly'?.09:.26)*(1-t)+t))
     const foot=spine[k],bend=rand()-.5
     const spread=species==='elm'?.72+.34*Math.sin(3.6*t):species==='lime'||species==='holly'?1-.72*t:1-.48*t
     const span=reach*spread*(.85+.29*rand())
-    const rise=fruit?h*(.28+.26*t):stool?h*(.6+.29*rand()):
+    const rise=stool?h*(.6+.29*rand()):
       (h+base.y-foot.y)*(species==='elm'?.39+.31*t+.26*rand():species==='plane'?.37+.4*rand():.19+.37*rand())
-    // Older scaffold bends out of the cup and turns up again. The split
-    // above a crook supports two patches of leaves with daylight between.
+    // The split above a crook supports two patches of leaves.
     function joint(u,d,v){
       return foot.clone().addScaledVector(radial(a+bend*u+d),span*u).addScaledVector(up,v*rise)
     }
-    const crook=.7+.6*rand(),sag=fruit?.15*rand():.06*rand()
-    const path=new T.CatmullRomCurve3([foot,joint(.26,.05,fruit?.37:.22),
-      joint(.43,-.12*crook,.54),joint(.71,.048,(fruit?.61:.71)-sag),
+    const crook=.7+.6*rand(),sag=.06*rand()
+    const path=new T.CatmullRomCurve3([foot,joint(.26,.05,.22),
+      joint(.43,-.12*crook,.54),joint(.71,.048,.71-sag),
       joint(.86,.11*crook,.8-sag),joint(1,0,1)]).getPoints(15)
-    const thick=radius(k/48)*(stool?.26:fruit?.56:.43)
+    const thick=radius(k/48)*(stool?.26:.43)
     limb(wood,path,path.map((p,j)=>thick*(1-.93*j/15)),14,bark,.57)
-    if(fruit&&i%2===0)pruningCut(wood,path[6],radial(a+1.3,1.6).normalize(),thick*.56,bark)
     sites.push(path.slice(5))
     for(let j=0;j<3;j++){
       const p=path[6+3*j]
@@ -198,7 +297,7 @@ function scaffold(wood,base,ground,rand,species){
       limb(wood,lateral,[.37*thick,.21*thick,.04*thick],8,bark)
       sites.push(lateral)
       for(const centre of [end,path[9+3*j]]){
-        for(let n=0;n<(stool?29:fruit?80:54);n++){
+        for(let n=0;n<(stool?29:54);n++){
           const d=radial(tau*rand(),2*rand()-1).normalize().multiplyScalar(reach*.39*Math.cbrt(rand()))
           targets.push(d.add(centre))
         }
@@ -209,9 +308,10 @@ function scaffold(wood,base,ground,rand,species){
 }
 
 export function broadleaf(scene,base,ground,seed,species){
-  const form=habit[species],rand=random(seed),wood=new Batch(),twigs=new Batch()
-  const {sites,targets}=scaffold(wood,base,ground,rand,species)
-  wood.finish(scene,species+' · scaffold',base,form.h,bark(species))
+  const form=habit[species],rand=random(seed),wood=new Batch(scene),twigs=new Batch(scene)
+  const {sites,targets}=species==='orchard'?fruitScaffold(wood,base,ground,rand,seed):
+    scaffold(wood,base,ground,rand,species)
+  wood.finish(scene,species+' · scaffold',base,form.h,wood.scaffoldOnly?null:bark(species))
   const spacing=form.h<5?.31:form.h<6?.44:.93
   const branches=colonise(sites,targets,rand,spacing)
   const shoots=[],perTip=form.budget/branches.length

@@ -1,3 +1,5 @@
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {tubPlanting} from './tubHole.js'
 import {tree,broadleaf,willow} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture} from '../../landscape/cover.js'
 import {outskirtsPaths} from '../../survey/curbridge.js'
@@ -35,25 +37,11 @@ function stand(g,plot,spacing,evergreen){
 }
 
 function tubHole(g){
-  // OS SP3311, plots 124a, 124b and 125. The mixed belt bends around
-  // the tumulus. The track through the wood meets the Crawley road at 185.
-  stand(g,[[-17787,-4556],[-17775,-4626],[-17716,-4619],[-17715,-4543]],12.7,false)
-  stand(g,[[-17699,-4615],[-17669,-4610],[-17666,-4601],[-17621,-4598],
-    [-17621,-4574],[-17607,-4574],[-17607,-4634],[-17477,-4645],[-17423,-4672],
-    [-17392,-4638],[-17448,-4582],[-17501,-4547],[-17573,-4525],
-    [-17601,-4525],[-17601,-4538],[-17699,-4547]],13.4,true)
-  // The dotted footpath divides plot 125 at the south end of the wood.
-  stand(g,[[-17422,-4697],[-17424,-4703],[-17377,-4745],[-17313,-4817],[-17283,-4904],
-    [-17261,-4904],[-17298,-4776],[-17346,-4709],[-17360,-4699],[-17409,-4689]],13,true)
-  stand(g,[[-17405,-4683],[-17358,-4693],[-17347,-4703],[-17365,-4674],
-    [-17377,-4650],[-17404,-4671]],12.7,false)
-  parcel([[-18098,-4790],[-18015,-4797],[-17891,-4786],[-17759,-4717],
-    [-17794,-4592],[-17778,-4491],[-17924,-4457],[-18098,-4421]],pasture)
-  parcel([[-17877,-4395],[-17464,-4292],[-17531,-4041],[-17837,-4124],[-17812,-4277]],hay)
-  parcel([[-17404,-4381],[-17208,-4353],[-17218,-3994],[-17506,-4031]],pasture)
-  for(const p of [[-18035,-4811,6.09],[-17922,-4831,8.1],[-17839,-4796,7.71],
-    [-17750,-4803,6.63],[-17667,-4772,7.46],[-17551,-4746,6.11],[-17449,-4722,7.81],
-    [-17365,-4790,6.38]])willow(g,...p)
+  tubPlanting(g)
+  workedField({points:[[-18098,-4790],[-18015,-4797],[-17891,-4786],[-17759,-4717],
+    [-17794,-4592],[-17778,-4491],[-17924,-4457],[-18098,-4421]],use:'pasture'})
+  workedField({points:[[-17877,-4395],[-17464,-4292],[-17531,-4041],[-17837,-4124],[-17812,-4277]],use:'hay',cutDay:190})
+  workedField({points:[[-17404,-4381],[-17208,-4353],[-17218,-3994],[-17506,-4031]],use:'pasture'})
   // Inferred stile where the footpath enters the plantation.
   const stile=run(-17422,-4695,-17424,-4691)
   for(const k of sides){
@@ -109,7 +97,7 @@ function brook(g){
 }
 
 export function windrushOutskirts(g){
-  for(const [line,width] of outskirtsPaths)path(line,width)
+  for(const [line,width] of outskirtsPaths.slice(1))path(line,width)
   tubHole(g)
   coursehill(g)
   brook(g)

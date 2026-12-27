@@ -2,12 +2,11 @@ import * as T from 'three'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
-import {willow} from '../../landscape/trees.js'
 import {parcel,path,oval,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {masonry} from '../../architecture/materials.js'
 import {arcade} from '../../colleges/magdalenCloister.js'
 import {run,face,door,arch,pediment,stack,trim,sides,slate,iron,pi,oak,pane} from '../../architecture/range.js'
-import {house,hip,sash,outbuilding,belt,boundary,stone,buff,lime,brick} from './oldHeadingtonFabric.js'
+import {house,hip,sash,outbuilding,boundary,stone,buff,lime,brick} from './oldHeadingtonFabric.js'
 
 // Shotover Park c.1910. OS 25-inch SP 58 06, NHLE 1001106 (park and
 // entrances) and 1284986 (house), Wheatley Archive file 1935, Koenig,
@@ -110,7 +109,7 @@ export function gradeShotover(){
   }
 }
 
-function formalGarden(s){
+function formalGarden({stand,line,reserve}){
   parcel([[7422,-262],[7535,-267],[7542,-251],[7987,-252],[7987,-193],
     [7663,-192],[7634,-175],[7421,-172]],lawn)
   parcel([[7369,-226],[7404,-228],[7405,-201],[7368,-201]],gravel)
@@ -132,14 +131,24 @@ function formalGarden(s){
     f.add(sheet)
     parcel(ring,{colour:'#617b6e',height:0,priority:22})
   }
-  path([[7548,-253],[7580,-253],[7660,-249],[7870,-249],[7968,-249],[7990,-225]],2)
-  path([[7540,-180],[7622,-182],[7656,-197],[7915,-199],[7972,-199],[7990,-225]],1.8)
-  path([[7656,-249],[7656,-197]],2)
-  for(const [a,b] of [[7553,-234],[7621,-185],[7840,-193],[7969,-249]])willow(s,a,b,10)
+  // Turn on the forecourt, before the end piers. The last yards
+  // approach the central opening squarely from both banks.
+  for(const [points,width] of [
+    [[[7548,-253],[7580,-253],[7660,-249],[7870,-249],[7968,-249],[7984,-223.7]],2],
+    [[[7540,-180],[7622,-182],[7656,-197],[7915,-199],[7972,-199],[7984,-223.7]],1.8],
+    [[[7984,-223.7],[7988.8,-223.8],[7990,-225]],1.8],
+    [[[7656,-249],[7656,-197]],2]
+  ]){
+    reserve(points,width)
+    path(points,width)
+  }
+  // The last willow has to stand outside the turn to the temple.
+  for(const [a,b] of [[7553,-234],[7621,-185],[7840,-193],[7971,-253]])
+    stand(a,b,10,false,4,true,'willow')
   // Both temple axes stay open. Rows and individual standards are
   // selected from OS symbols rather than filling the park uniformly.
-  belt(s,[[7421,-276],[7504,-271],[7617,-264],[7696,-254],[7850,-256],[7981,-259]],15,15)
-  belt(s,[[7440,-166],[7589,-174],[7642,-183],[7771,-191],[7928,-190]],13,18)
+  line([[7421,-276],[7504,-271],[7617,-264],[7696,-254],[7850,-256],[7981,-259]],15,14,17)
+  line([[7440,-166],[7589,-174],[7642,-183],[7771,-191],[7928,-190]],18,11,15)
 }
 
 function buildings(){
@@ -237,17 +246,18 @@ function buildings(){
 // NHLE 1001106 and the 25-inch tree symbols. The central vista
 // crosses the park from the Octagon Pond to the Gothic Temple.
 // Preserve its openings and the diagonal ride up to the house.
-export function shotoverPark(s,{line,wood,stand}){
+export function shotoverPark(s,planting){
+  const {line,wood,stand}=planting
   villa()
-  formalGarden(s)
+  formalGarden(planting)
   buildings()
   parcel([[6916,-292],[7110,-656],[7244,-621],[7262,-477],[7361,-292],[7279,-265]],pasture)
   parcel([[7001,-219],[6998,-266],[7220,-275],[7388,-289],[7393,-92],[7304,-71],[7261,-103]],lawn)
   oval(6962,-206,35.3,23.6,0,{colour:'#627768',height:0,priority:21})
   path([[6914,-211],[6926,-238],[6975,-241],[6992,-231],[7003,-215]],2.23)
   path([[6914,-211],[6932,-179],[6984,-176],[7003,-193],[7003,-215]],2.23)
-  path([[6992,-181],[7040,-147],[7172,-59],[7226,-32],[7297,-82],[7356,-136],[7398,-190]],2.4)
-  path([[7225,-116],[7226,-32],[7271,-8],[7352,28],[7377,29]],2.06)
+  planting.walk([[6992,-181],[7040,-147],[7172,-59],[7226,-32],[7297,-82],[7356,-136],[7398,-190]],2.4)
+  planting.walk([[7225,-116],[7226,-32],[7271,-8],[7352,28],[7377,29]],2.06)
   // Stagger the two verges. The southernmost pair frames the lodge.
   for(const k of sides){
     const points=[[6665,611],[6748,503],[6820,407],[6908,309],[6986,230],[7053,157],[7134,76],[7185,22]]

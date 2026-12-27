@@ -1,6 +1,12 @@
+import {spatialIndex} from './spatial.js'
+import {streamStands} from '../landscape/v2/standPages.js'
+import {physicalWorld} from '../world/physical.js'
+import {streamTransport} from '../lighting/transportPages.js'
+import {streamCover} from '../landscape/cover.js'
+import {readOverview} from '../landscape/ground.js'
 import * as T from 'three'
 import {cityArchive} from './cityArchive.js'
-import {mobile} from './device.js'
+import {mobile,crowdRadius} from './device.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
@@ -30,7 +36,7 @@ let plans,ready=false
 export function loadOutlines(){
   if(!import.meta.prebuilt||ready)return
   if(!plans){
-    const url=new URL('outlines.bin',document.getElementById('terrain').href)
+    const url=document.getElementById('terrain').asset('outlines.bin')
     plans=startup(cityArchive(url.href)({}),2).then(()=>{ready=true},error=>{
       plans=null
       console.warn('Could not load plot outlines',error)
@@ -48,7 +54,11 @@ function distance({bounds:[l,t,r,b]},x,z){
 // flight so a long trip never queues a whole town ahead of its destination.
 export function districts(source,install,retire,expand,failed){
   const shared={shapes:[],paints:[],textures:[]}
-  const url=name=>new URL(name+'.bin',source.directory).href
+  function url(name){
+    if(typeof name==='number')return source.packet(tiles[name].packet)
+    const key=name.startsWith('../')?name.slice(3):source.directory+name
+    return source.asset(key+'.bin').href
+  }
   const libraries=new Map()
   function shapes(id){
     if(!libraries.has(id)){
@@ -65,12 +75,23 @@ export function districts(source,install,retire,expand,failed){
       packed.delete(name)
       packedSize-=item.size
     }
+    const columns=tiles[name]?.columns
     return cityArchive(url(name),{
+      overview:name==='windrush'||name==='atlas'?readOverview(name==='windrush'):undefined,
+      columns:columns===undefined?undefined:source.packet(columns),
       download:item?.download,dependencies:tiles[name]?.libraries?.map(shapes),
       survey:name==='../western'||name==='../oxford',onReady
     })
   }
   const tiles=[],cold=[]
+  // Index short-range carvings separately. A kilometre of distant
+  // skyline should not pull in every window on the way to the camera.
+  const blocks=spatialIndex(512),fittings=spatialIndex(128),working=new Set()
+  const trimReach=400
+  function local(x,z,radius,trim=radius){
+    blocks.collect(working,x,z,radius)
+    fittings.collect(working,x,z,trim)
+  }
   // Decoded packets share their ArrayBuffers. Each scene node also owns
   // transforms, bounds, visibility records and renderer state. Leave room
   // for the fixed survey, terrain, shadows and Safari's graphics process.
@@ -81,10 +102,13 @@ export function districts(source,install,retire,expand,failed){
   const budget=(mobile?81:352)*1024*1024,skylineBudget=mobile?56*1024*1024:0
   const view=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Box3()
   const bearing=new T.Quaternion(),origin=new T.Vector3()
+  const recent=new T.Quaternion(),turnRadius=14
+  let viewed=-Infinity,sweepingUntil=-Infinity,turnX=Infinity,turnZ=Infinity
   let resident=0,paused=false,lastAspect=0
   const full=new URLSearchParams(location.search).get('world')==='full'
+  let physical
   let regional=localWindrush,upgrade,busy=false,error,target
-  let lastPlan=0,lastLens=0,lastX=Infinity,lastZ=Infinity,lastRadius=0,lastRange=0
+  let lastPlan=0,nextRetry=Infinity,lastLens=0,lastX=Infinity,lastZ=Infinity,lastRadius=0,lastRange=0
   let pivotX=Infinity,pivotZ=Infinity,dropX,dropZ,committed
   // Include a narrow margin for the error in extrapolating the last
   // few metres of an orbit over uneven ground. Release it on arrival.
@@ -95,7 +119,7 @@ export function districts(source,install,retire,expand,failed){
   // Oxford, the carved walls out to that distance alone exceed a phone's
   // entire skyline allowance, before adding a second landing site.
   function arrival(tile){
-    return tile.kind==='skyline'?480:tile.structure?buildingRadius:entryRadius
+    return tile.kind==='skyline'?480:tile.field?160:tile.structure?buildingRadius:entryRadius
   }
   // Uncertain gestures only fetch compressed bytes. Use a separate,
   // bounded queue so cancelling a tilt cannot dispose the active street.
@@ -151,23 +175,33 @@ export function districts(source,install,retire,expand,failed){
         packed.delete(id)
       }
     }
-    for(const tile of tiles){
+    const nearby=blocks.collect(new Set(),drop.x,drop.z,entryRadius+dropMargin)
+    for(const tile of fittings.collect(nearby,drop.x,drop.z,entryRadius+dropMargin)){
       if(tile.group||tile.read||regional&&!tile.western)continue
       const d=distance(tile,drop.x,drop.z)
       if(d>entryRadius+dropMargin)continue
       tile.predicted=d+(tile.kind==='fine'?30:0)
       expected.push(tile)
     }
-    expected.sort((a,b)=>b.predicted-a.predicted)
+    expected.sort((a,b)=>b.predicted-a.predicted||a.id-b.id)
     fill()
   }
   async function start([,x,z,,height=1.7],group,builder,plots,streets,progress,populate){
+    physical=plots.physical=physicalWorld(plots,crowdRadius,(key,state)=>{
+      const read=cityArchive(source.asset('mobile/physics-'+key+'.bin').href,{survey:true})
+      return startup(read({physical:state}),2)
+    })
     const lighting={}
-    const ground=reserveTerrain(x,z)
+    streamStands(x,z,true)
+    streamTransport(x,z,true)
+    streamCover(x,z,true)
+    const inspect=full||new URLSearchParams(location.search).has('lint')
+    const ground=reserveTerrain(x,z,inspect)
     const resources=startup(library({resources:shared}))
     async function state(){
       await startup(western({group,builder,plots,western:true}))
       if(survey)await startup(survey({group,builder,plots}))
+      await physical.reserve(x,z,regional||inspect)
     }
     async function nearby(){
       const requests=[]
@@ -176,15 +210,21 @@ export function districts(source,install,retire,expand,failed){
       // Desktop can also preload the panorama for elevated viewpoints.
       const street=Math.min(entryRadius,40+Math.max(0,height-2)*2)
       const buildings=Math.min(buildingRadius,120+Math.max(0,height-2)*10)
+      const fields=Math.min(720,160+Math.max(0,height-2)*4)
       for(const [id,record] of (await source.tiles).entries()){
-        const tile={...record,id,near:record.kind==='near',structure:record.kind==='structure',cost:record.bytes+3072*record.nodes}
+        const tile={...record,id,near:record.kind==='near',structure:record.kind==='structure'||record.kind==='doors',
+          field:record.kind==='field',cost:record.bytes+3072*record.nodes}
         tiles.push(tile)
-        const radius=tile.kind==='skyline'?480:tile.structure?buildings:street
+        const short=tile.kind!=='skyline'&&!tile.field&&tile.reach>0&&tile.reach<=trimReach
+        const index=short?fittings:blocks
+        index.add(tile,...tile.bounds)
+        const radius=tile.kind==='skyline'?480:tile.field?fields:tile.structure?buildings:street
         if(full||(!regional||tile.western)&&distance(tile,x,z)<=radius)requests.push(tile)
       }
       // Start the large painted packets alongside the other streets.
       // Leaving them at the end strands the last download on its own.
       requests.sort((a,b)=>b.bytes-a.bytes)
+      for(const tile of requests)working.add(tile)
       let next=0,installed=0
       async function load(){
         while(next<requests.length){
@@ -219,8 +259,14 @@ export function districts(source,install,retire,expand,failed){
   const queue=[]
   function plan(){
     queue.length=0
-    for(const tile of tiles)if(tile.read||priority(tile)<Infinity)queue.push(tile)
-    queue.sort((a,b)=>priority(a)-priority(b))
+    // Replan at the next deadline even at rest. Forget retries outside
+    // the working set instead of pinning old streets on a timer.
+    nextRetry=Infinity
+    for(const tile of working){
+      if(tile.read||priority(tile)<Infinity)queue.push(tile)
+      else if(tile.retryAfter>lastPlan)nextRetry=Math.min(nextRetry,tile.retryAfter)
+    }
+    queue.sort((a,b)=>priority(a)-priority(b)||a.id-b.id)
   }
   function resume(){
     if(!busy)pump(false)
@@ -270,10 +316,14 @@ export function districts(source,install,retire,expand,failed){
           // No group is attached until its archive has finished. A single
           // unavailable street must not disable streaming for the journey.
           if(!e.archive)throw e
-          console.warn('Could not load street',tile.id,e)
           resident-=tile.cost
           tile.read=null
-          tile.retryAfter=performance.now()+5000
+          if(tile.required||Number.isFinite(tile.range)){
+            console.warn('Could not load street',tile.id,e)
+            tile.failures=(tile.failures??0)+1
+            tile.retryAfter=tile.failures<=3?performance.now()+5000*2**(tile.failures-1):Infinity
+            nextRetry=Math.min(nextRetry,tile.retryAfter)
+          }
           queue.splice(queue.indexOf(tile),1)
           tile.required?.resolve(false)
           tile.required=null
@@ -282,6 +332,7 @@ export function districts(source,install,retire,expand,failed){
         queue.splice(queue.indexOf(tile),1)
         tile.read=null
         tile.group=group
+        tile.failures=tile.retryAfter=0
         tile.required?.resolve()
         tile.required=null
         // The plan already charged this packet to the budget. Revisit it
@@ -302,6 +353,7 @@ export function districts(source,install,retire,expand,failed){
     const survey=open('../oxford'),atlas=open('atlas')
     function* read(options){
       yield* survey(options)
+      if(target)yield physical.reserve(target.x,target.z)
       yield* atlas(options)
     }
     upgrade={read,...Promise.withResolvers()}
@@ -309,10 +361,19 @@ export function districts(source,install,retire,expand,failed){
   }
   function destination([,x,z],outside,flight){
     const trip=target={x,z,flight}
+    const tripFailed=error=>target===trip?failed(error):false
     lastX=Infinity
     const waiting=[]
+    const survey=physical.reserve(x,z)
+    if(survey)waiting.push(survey.catch(tripFailed))
+    const trees=streamStands(x,z,true)
+    if(trees)waiting.push(trees.catch(tripFailed))
+    const lighting=streamTransport(x,z,true)
+    if(lighting)waiting.push(lighting.catch(tripFailed))
+    const cover=streamCover(x,z,true)
+    if(cover)waiting.push(cover.catch(tripFailed))
     const ground=reserveTerrain(x,z)
-    if(ground)waiting.push(ground.catch(failed))
+    if(ground)waiting.push(ground.catch(tripFailed))
     if(outside&&!import.meta.windrushOnly){
       if(error)return Promise.resolve(false)
       leave()
@@ -325,6 +386,7 @@ export function districts(source,install,retire,expand,failed){
         continue
       }
       if(error)return Promise.resolve(false)
+      working.add(tile)
       tile.required??=Promise.withResolvers()
       waiting.push(tile.required.promise)
     }
@@ -349,7 +411,10 @@ export function districts(source,install,retire,expand,failed){
     }
     // A low orbit reserves one street-detail budget at the eye. Keep
     // the far end of the sightline for terrain and skyline only.
-    if(full){streamTerrain(x,z,target);return}
+    physical.update(x,z)
+    streamStands(x,z)
+    streamTransport(x,z)
+    if(full){streamCover(x,z);streamTerrain(x,z,target);return}
     if(target||drop&&!drop.committed&&Math.hypot(x-drop.x,z-drop.z)<12)drop=null
     anticipate(drop?.committed?null:drop)
     // Transfer the detail ring once instead of streaming every street
@@ -359,30 +424,48 @@ export function districts(source,install,retire,expand,failed){
       x=drop.x;z=drop.z
     }
     const distant=pivot&&Math.hypot(x-pivot.x,z-pivot.z)>entryRadius?pivot:null
+    streamCover(x,z)
     streamTerrain(x,z,target??distant)
     const radius=Math.max(1800,Math.abs(height)*4)
     const skylineRadius=Math.max(radius,Math.min(4800,1800*range+Math.abs(height)))
+    // Field silhouettes follow the square-root landscape scale in detail.
+    // Keep a finite working set on high flights, even on desktop.
+    const fieldRadius=Math.min(3200,Math.max(1800,2200*Math.sqrt(range)+Math.abs(height)))
     // Carvings have their own packets. Reserve enough distance for the
     // authored cutoff, the offset orbit eye and a full planning interval.
     const lens=Math.ceil(10*.58/Math.tan(camera.fov*Math.PI/360))/10
     const dx=x-lastX,dz=z-lastZ,travel=Math.hypot(dx,dz)
     const shifted=distant?Math.hypot(distant.x-pivotX,distant.z-pivotZ)>=64:pivotX!==Infinity
-    // Snap to the true eye once at rest, even if the last few metres
-    // were smaller than a planning step.
-    const settle=pivot&&travel>.01&&performance.now()-lastPlan>200
-    // Rotation can expose another street without moving the pivot.
-    // Replan in steps so small gestures do not churn the edge of the view.
-    const idle=performance.now()-lastPlan>200
-    const rotated=Math.abs(bearing.dot(camera.quaternion))<(!mobile&&idle?.99995:.992)||
-      !mobile&&camera.position.distanceToSquared(origin)>(idle?16:64*64)||lastAspect!==camera.aspect
-    if(rotated||settle||committed!==!!drop?.committed||shifted||lastLens!==lens||lastRange!==range||travel>=(mobile?14:48)||Math.abs(lastRadius-radius)>=250){
+    // A tight orbit can reverse before a newly favoured street even
+    // arrives. Reserve the entire near circle around the pivot below.
+    // During a rapid turn keep the same distant priorities, then rank
+    // the final direction as soon as the gesture slows. Detail and
+    // occlusion still follow the camera on every frame.
+    const now=performance.now(),idle=now-lastPlan>200
+    const orbit=pivot?Math.hypot(x-pivot.x,z-pivot.z):Infinity
+    const tight=!mobile&&orbit<=turnRadius&&Math.abs(height)<100&&!target&&!drop
+    const covered=tight&&Math.hypot(x-turnX,z-turnZ)<=turnRadius
+    const dt=now-viewed
+    // Quaternion dot is the cosine of the half-angle. A quarter turn
+    // per second is fast enough to cross several streets in one read.
+    if(tight&&dt>0&&dt<100&&Math.abs(recent.dot(camera.quaternion))<Math.cos(dt*Math.PI/4000))
+      sweepingUntil=now+80
+    recent.copy(camera.quaternion)
+    viewed=now
+    const sweeping=covered&&now<sweepingUntil
+    const settle=pivot&&travel>.01&&idle&&!sweeping
+    const rotated=lastAspect!==camera.aspect||tight&&!covered||!sweeping&&(
+      Math.abs(bearing.dot(camera.quaternion))<(!mobile&&idle?.99995:.992)||
+      !mobile&&camera.position.distanceToSquared(origin)>(idle?16:64*64))
+    if(now>=nextRetry||rotated||settle||committed!==!!drop?.committed||shifted||lastLens!==lens||lastRange!==range||travel>=(mobile?14:48)||Math.abs(lastRadius-radius)>=250){
       // Give walking, carriage and flight approaches a runway before
       // crossing the mandatory ring. Never extrapolate a map jump.
-      const now=performance.now()
       const lead=!settle&&!drop?.committed&&!committed&&travel>=4&&travel<180?Math.min(64/travel,3000/Math.max(1,now-lastPlan)):0
       const nextX=lead?x+dx*lead:x,nextZ=lead?z+dz*lead:z
       committed=!!drop?.committed
       pivotX=distant?.x??Infinity;pivotZ=distant?.z??Infinity
+      turnX=tight?pivot.x:Infinity
+      turnZ=tight?pivot.z:Infinity
       lastPlan=now
       lastX=x;lastZ=z;lastRadius=radius;lastRange=range;lastLens=lens
       cold.length=0
@@ -404,11 +487,18 @@ export function districts(source,install,retire,expand,failed){
       const candidates=[]
       const detail=mobile?Math.max(150,range*230):Math.max(480,range*570)
       const skylineScale=Math.min(.25,160/Math.max(1,Math.abs(height)))
-      for(const tile of tiles){
+      // Keep previous residents and reads until the exact admission pass
+      // has retired them. Include the maximum 64 m look ahead for arrivals.
+      const extent=Math.max(skylineRadius,fieldRadius,detail)+64
+      const trim=Math.max(buildingRadius+dropMargin,Math.min(radius,trimReach*range*lens+Math.abs(height)+180))+64
+      local(x,z,extent,trim)
+      if(distant)local(distant.x,distant.z,extent,trim)
+      if(target)local(target.x,target.z,Math.max(480,approach)+64)
+      for(const tile of working){
         const skyline=tile.kind==='skyline'
-        const background=distant&&(skyline||tile.structure)?distance(tile,distant.x,distant.z):Infinity
+        const background=distant&&(skyline||tile.structure||tile.field)?distance(tile,distant.x,distant.z):Infinity
         const d=Math.min(distance(tile,x,z),background+entryRadius)
-        const reach=skyline?skylineRadius:tile.reach?Math.min(radius,tile.reach*range*lens+Math.abs(height)+180)
+        const reach=skyline?skylineRadius:tile.field?fieldRadius:tile.reach?Math.min(radius,tile.reach*range*lens+Math.abs(height)+180)
           :tile.near?detail:radius
         // The destination is a second, temporary centre of interest.
         // Keep the landing streets intact while the flyer is still far away.
@@ -420,7 +510,9 @@ export function districts(source,install,retire,expand,failed){
         const margin=committed&&!shell?dropMargin:0
         // On a phone use the predicted runway to order optional reads.
         // Pinning both ends of it can double the live street footprint.
-        const landing=(mobile?d:approachDistance)<=arrival(tile)+margin||ahead<=arrival(tile)||tile.required
+        const landingRadius=arrival(tile)
+        const landing=(mobile?d:approachDistance)<=landingRadius+margin||ahead<=landingRadius||tile.required||
+          tight&&distance(tile,turnX,turnZ)<=landingRadius+turnRadius
         const keep=tile.group||tile.read?retention:0
         tile.range=Infinity
         if(!landing&&d>reach+keep&&ahead>reserve+keep){
@@ -462,11 +554,13 @@ export function districts(source,install,retire,expand,failed){
               rank=(visible?0:turning?100000:200000)+rank*(trim?1:.55)
             }
           }
-          tile.rank=Math.max(0,rank)*(shell?skylineScale:1)
+          // Fill a visible hillside before optional fittings. Fields pay
+          // the normal street charge, never the reserved city skyline.
+          tile.rank=Math.max(0,rank)*(shell?skylineScale:tile.field?.5:1)
         }
         candidates.push(tile)
       }
-      candidates.sort((a,b)=>a.rank-b.rank)
+      candidates.sort((a,b)=>a.rank-b.rank||a.id-b.id)
       let available=budget,horizon=skylineBudget
       // Debit mandatory arrivals before considering discretionary reads,
       // even if the eye and a remote destination overlap dense streets.
@@ -487,6 +581,13 @@ export function districts(source,install,retire,expand,failed){
           tile.range=tile.rank
         }else if(tile.group)cold.push(tile)
       }
+      for(const tile of working){
+        if(!tile.group&&!tile.read&&!tile.required&&!Number.isFinite(tile.range)){
+          tile.failures=tile.retryAfter=0
+          working.delete(tile)
+        }
+      }
+      cold.sort((a,b)=>a.id-b.id)
       pump()
     }
     // Nearby departures often invalidate the same town shadow map.

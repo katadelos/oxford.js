@@ -1,4 +1,3 @@
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {run,face,wall,shell,pitch,arch,stack,opening,sash,door,pediment,slate,brick,cream,oak,stone,trim,sides,pi} from '../../architecture/range.js'
 import {stClementsCrossPembroke} from './stClementsCrossPembroke.js'
 import {jeuneStreet,bathHouses} from './stClementsJeuneBath.js'
@@ -6,52 +5,6 @@ import {princesStreet} from './stClementsPrinces.js'
 import {cottages,common,stock as yellow} from './stClementsHouses.js'
 import {cherwellHouses} from './stClementsCherwell.js'
 import {tree} from '../../landscape/trees.js'
-
-// NLS OS 25-inch. The revision changes in the middle of this block.
-// Follow the older Cross Street plots and the pre-Morrell Avenue glebe.
-// Pembroke Street was renamed Rectory Road in 1959.
-const path=(w,...points)=>[points,w,false]
-export const clementRoads=[
-  // East and Headington plates meet just east of Pembroke Street.
-  // Keep its stagger at Cross Street and the bend around the chapel.
-  // Footway widths are inferred between the fence and the kerb.
-  profiledStreet([
-    [1632.33,494.33,6.3,1.7,1.6],[1640.5,518,6.2,1.8,1.8],
-    [1647,550.6,6.2,1.65,1.9],[1656.2,591.4,6.1,1.8,1.8],
-    [1666.9,640.3,6,1.7,1.9],[1667.3,654.9,6,1.7,1.9],
-    [1665.4,681.7,6.2,1.8,1.8],[1657.35,715.28,6.4,1.8,2]
-  ],true),
-  profiledStreet([
-    [1741.33,486.67,6.6,1.7,1.7],[1747.6,510,6.6,1.7,1.8],
-    [1754.7,527.6,6.7,2,1.9],[1766,574.1,6.4,1.8,1.8],
-    [1773.3,608.8,6.5,2,1.8],[1774.19,625.6,6.4,1.9,1.9],
-    [1772,646.4,6.5,1.8,2],[1766.2,669,6.6,2,2],
-    [1733.5,750.8,6.8,2,2.1]
-  ],true),
-  profiledStreet([
-    [1647,550.6,6.1,1.8,1.9],[1707.5,537.8,6.3,2,2],
-    [1754.7,527.6,6.4,2,2],[1816.45,510.21,6,1.5,1.7]
-  ],true),
-  profiledStreet([
-    [1563.3,544,5.4,1.5,1.6],[1576.6,594,5.6,1.6,1.8],
-    [1588.2,628.4,5.8,1.8,1.7],[1596,650.4,5.9,1.7,1.8],
-    [1597.42,685.08,6,1.9,1.9]
-  ],true),
-  path(2.78,[1641,522],[1563.3,544],[1552.7,515.6],[1586,506.54]),
-  path(2.46,[1563.3,544],[1530,552.4],[1518.2,553.9]),
-  path(2.54,[1550.1,350.3],[1532,363],[1517,373]),
-  path(2.67,[1562.1,370.4],[1543.6,381.77]),
-  path(2.54,[1570.35,384],[1557.7,392.56]),
-  path(2.42,[1578.5,397],[1568.44,403.7]),
-  path(2.41,[1545.33,341.33],[1525.06,311.03]),
-  path(2.08,[1525.06,311.03],[1514.83,292.6],[1512.63,283.3]),
-  path(2.11,[1633,183.65],[1611,175.2],[1583,164.07],[1531.3,141.86]),
-  path(2.14,[1627.66,213.66],[1635,193],[1633,183.65]),
-  path(2.61,[1574.67,285],[1545,305],[1545.33,341.33]),
-  path(1.64,[1615,246],[1629,236.6],[1639,213.8]),
-  path(2.41,[1464.85,356.19],[1479,345],[1502,329.5],[1523,317]),
-  path(1.95,[1569,466.1],[1580.11,461.6],[1589,490.5],[1578,494.7])
-]
 
 const red='#9f563e',buff='#ba9161',stock='#b8a180',tile='#854532',timber='#836a4c',green='#354338'
 export function stClements(s){

@@ -14,16 +14,6 @@ import {plot,sides,pi,tile,dormer} from './marstonFabric.js'
 // garden divisions, without the schools' later blocks and parking.
 // Casement spacing, garden details and elevations hidden by trees inferred.
 const clay='#8e4635',heather='#905643',lead='#716860',glass='#415051'
-export const hillViews=[
-  ['Torbrex',2538,-646,119,7],
-  ['Napier House',2462,-605,335,9],
-  ['Winshields',2463,-729,39,8],
-  ['St Catherine’s, Harberton Mead',2463,-691,77,8],
-  ['High Wall',2463,-550,250,7],
-  ['Mendip House',2437,-586,262,8],
-  ['Langley Lodge',2531,-519,18,8]
-]
-
 // One level for each house including its projecting wings. The garden
 // elevations are laid out from left to right on the local south face.
 function shell(f,w,d,h,r,c=brick,roof=tile,hips=false){

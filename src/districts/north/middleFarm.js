@@ -1,16 +1,14 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {path,parcel,gravel,clay,pasture,lawn} from '../../landscape/cover.js'
+import {path,parcel,gravel,clay,lawn} from '../../landscape/cover.js'
 import {run,face,door,sash,stack,slate,oak,pi,sides} from '../../architecture/range.js'
 import {barn,boundary,range,rubble,stoneSlate,brick,tile} from './wolvercotHouses.js'
-import {hedge} from './duckWest.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {middleEdges} from '../../survey/eatonCloses.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {timber} from './eatonWoods.js'
 
 // OS Kidlington inset SP 511 123, Middle Farm. The two folds open
 // onto the same bridleway. The probable dwelling is the irregular
 // block north of it. Elevations, roof materials and uses tentative.
-export const middleFarmViews=[
-  ['Middle Farm, Water Eaton',133,-5858,55,6]
-]
-
 function farmhouse(){
   const f=range(157,-5868,172,-5874,8.13,5.61,3.61,rubble,stoneSlate)
   for(const k of sides){
@@ -78,22 +76,19 @@ function yards(){
 }
 
 function orchard(s){
-  parcel([[197,-5914],[247,-5917],[259,-5901],[250,-5877],[200,-5879]],pasture)
-  hedge([[199,-5881],[197,-5914],[247,-5917],[259,-5901],[252,-5880]])
-  for(const [a,b] of [[204,-5910],[216,-5912],[233,-5913],[247,-5912],[204,-5897],
-    [218,-5897],[250,-5898],[206,-5882],[220,-5883],[237,-5882],[251,-5886]])
-    broadleaf(s,a,b,5.97+1.1*Math.sin(a+b),true)
-  hedge([[251,-5873],[251,-5843],[202,-5839],[195,-5839]])
-  hedge([[237,-5841],[251,-5799],[206,-5797],[179,-5799],[167,-5829]])
-  hedge([[46,-5709],[31,-5905],[64,-5917],[77,-5914],[101,-5897],[115,-5861]])
-  hedge([[120,-5846],[137,-5817],[158,-5779],[176,-5734],[89,-5720]])
-  hedge([[31,-5905],[28,-5940],[41,-5948],[64,-5917]])
-  hedge([[29,-5941],[19,-5961],[-11,-5987]])
-  for(const p of [[32,-5941,10],[36,-5928,7],[43,-5929,8],[104,-5742,11],[38,-5705,9],
-    [131,-5863,8],[146,-5886,7],[242,-5840,9]])broadleaf(s,...p,true)
+  workedField({points:[[197,-5914],[247,-5917],[259,-5901],[250,-5877],[200,-5879]],use:'orchard'})
+  const fruit=[[204,-5910],[216,-5912],[233,-5913],[247,-5912],[204,-5897],
+    [218,-5897],[250,-5898],[206,-5882],[220,-5883],[237,-5882],[251,-5886]].map(([a,b])=>
+    ['orchard',a,b,5.97+1.1*Math.sin(a+b)])
+  timber(s,[...fruit,
+    ['ash',32,-5941,10],['maple',36,-5928,7],['maple',43,-5929,8],
+    ['oak',104,-5742,11],['ash',38,-5705,9],['elm',131,-5863,8],
+    ['maple',146,-5886,7],['ash',242,-5840,9]
+  ])
 }
 
 export function middleFarm(s){
+  farmlandV2(s,{boundaries:middleEdges})
   farmhouse()
   yards()
   orchard(s)

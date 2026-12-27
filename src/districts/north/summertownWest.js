@@ -1,104 +1,13 @@
 import {strange} from './summertownParade.js'
 import {summertownHomes} from './summertownStratfield.js'
 import * as T from 'three'
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
 import {parcel,path,lawn,bed,oval,gravel} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
 import {lamp} from '../central/pavement.js'
 import {run,face,shell,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../../architecture/range.js'
-import {stEdwardsSchool,schoolWalks} from './stEdwardsSchool.js'
-
-// Summertown, c.1914. The COS:995.238 1:500 index ends south of this
-// area. Follow the 25-inch plates SP 506 083 to SP 502 096, including
-// the bend at the school entrance. The parallel dotted lines thin out
-// beside the playing fields and at the rural end. Kerbs here and across
-// inscriptions are inferred. Preserve the broad eastern tree verge.
-export const woodstockNorth=profiledStreet([
-  [-309,-1800,11,3.2,3.2],[-315.5,-1831,10.7,3.3,3.1],[-323,-1868,10.6,3.2,3.2],
-  [-324.2,-1875,10.6,3.2,3.2],[-326.5,-1888,10.6,3.2,3.1],[-330,-1906.5,10.4,3.1,3.2],[-331.4,-1945,10.1,3.1,3.4],
-  [-334.2,-1980,10.3,3.1,3.2],[-338,-2015,10.3,3.3,3.3],[-343,-2050,10.4,3.4,3.3],
-  [-353.4,-2102,10.4,3.3,3.2],[-369,-2128,10.1,2.8,3],[-378,-2160,10.4,3,3.1],
-  [-388,-2186,10.7,3.1,3.1],[-400,-2218,10.6,3,3.2],[-415.7,-2247,10.5,3.1,3.1],
-  [-427.3,-2272,10.8,3.1,3.2],[-438,-2295,10.6,2.9,3.3],[-460.2,-2329,10.9,2.3,3.1],
-  [-468.8,-2345,10.9,2.1,3.1],[-482.3,-2372,10.9,2,3.2],[-499.8,-2407.6,10.5,2,2.8],
-  [-522.1,-2452.3,10.9,2,3.2],[-544,-2496,10.4,2,3.4],[-556,-2520,10.1,1.9,3.1],
-  [-572.5,-2554,10.8,2,3.1],[-591,-2588,11.3,2.1,3],[-607.4,-2615,11.2,2.2,3],
-  [-620.7,-2641,10.7,2.2,3.2],[-629.2,-2661,10.2,2,3.1],[-644.1,-2699,10.1,2.1,3],
-  [-657,-2736,10.7,2.2,3.2],[-664.3,-2756,11.3,2.3,3.3],[-679,-2801,11.4,2.3,3.2],
-  [-691.4,-2849,11.3,2.4,3.2],[-701,-2891,11,2.3,3.1],[-713.8,-2927,10.8,2.3,3],
-  [-731,-2964,10.5,2.4,2.8],[-750,-2995,10.6,2.4,2.9],[-771,-3031,11,2.4,3],
-  [-795,-3071,11,2.3,3],[-822,-3116,10.9,2.1,2.6],[-845,-3144,10.5,2,2.2],
-  [-869,-3164,10.4,2,2.1],[-915,-3197,10,1.8,2],[-963,-3235,9.6,1.7,1.9],
-  [-1013,-3272,8.2,1.2,1.4]
-],true)
-
-// George Street to the north, Stratfield Road to the south on the
-// mosaic. These offset junctions remain distinct in the c.1905
-// westward South Parade photograph in Oxford History, Old Oxford.
-const middle=profiledStreet([
-  [-364,-2595,6.4,1.77,1.88],[-374,-2613,6.1,1.82,1.79],[-386,-2639,5.9,1.8,1.74],
-  [-399,-2665,5.8,1.74,1.6],[-415,-2696,5.8,1.65,1.7],[-427,-2726,5.7,1.55,1.59],
-  [-440,-2761,5.6,1.43,1.48],[-454,-2789,5.4,1.42,1.58],[-475,-2831,5.6,1.5,1.66],
-  [-489,-2860,5.8,1.65,1.65],[-510,-2905,5.5,1.6,1.57],[-531,-2942,5.4,1.44,1.46],
-  [-552,-2977,5.6,1.45,1.6],[-565,-2995,5.5,1.33,1.44],[-585,-3033,5.3,1.3,1.37],
-  [-599,-3070,5.3,1.26,1.31]
-],false)
-const stratfield=profiledStreet([
-  [-348,-2602,7.2,1.82,1.94],[-340,-2583,7,1.9,2.1],[-326,-2546,7.2,2.1,2.2],
-  [-310,-2505,7.4,2.2,2.1],[-290,-2458,7.2,2.1,2.2],[-279.5,-2423,7.1,1.98,2],
-  [-272,-2389,7.1,1.93,1.97],[-264,-2357,7.1,2,2]
-],false)
-const parade=profiledStreet([
-  [-544,-2496,8.5,1.87,1.9],[-521,-2509,8.4,1.73,1.9],[-492,-2524.7,8.4,1.78,1.85],
-  [-454,-2545,8.3,1.85,1.92],[-421,-2563,8.2,1.91,1.92],[-393.5,-2577.4,8,1.93,2],
-  [-364,-2595,6.1,1.65,1.67]
-],false)
-
-// The mosaic predates Osberton Road and shows Bates's nursery.
-// The 1911 OS 6-inch revision (The Lodge Heritage Impact Statement,
-// Jan 2022, p.10) gives the new terrace lengths and the detached
-// plots across Woodstock Road. Kerbs in these streets are estimates.
-const osberton=profiledStreet([
-  [-644.1,-2699,6.3,1.81,1.91],[-608,-2717,6.1,1.82,1.88],[-572,-2734.5,6.2,1.88,1.82],
-  [-519,-2759,6.3,1.91,1.84],[-478,-2778,6.2,1.89,1.84],[-454,-2789,6.2,1.89,1.85]
-],false)
-const oakthorpePlace=profiledStreet([
-  [-292,-2348,5.1,1.68,1.74],[-284,-2313,5,1.57,1.68],[-277,-2280,5,1.63,1.65],[-271,-2254,5.1,1.72,1.73]
-],false)
-
-export const westRoads=[woodstockNorth,middle,stratfield,parade,osberton,oakthorpePlace,
-  // The northern tracks remain between hedges and scattered villas.
-  [[[-750,-2995],[-680,-3031],[-599,-3070],[-519,-3115],[-410,-3169]],5.8,false],
-  [[[-795,-3071],[-761,-3095],[-716,-3122],[-669,-3153],[-637,-3179],[-589,-3191],[-537,-3201],[-494,-3239],[-454,-3266]],4.2,false],
-  [[[-669,-3153],[-641,-3113],[-612,-3091],[-602,-3074],[-599,-3070]],1.52,false],
-  [[[-565,-2995],[-494,-3033],[-459,-3041],[-435,-3019],[-350,-3045]],2.04,false],
-  // The dotted carriage drive ends in the court at Henley House.
-  [[[-701,-2891],[-673,-2905],[-651,-2919]],3.12,false],
-  [[[-664.3,-2756],[-609,-2785],[-565,-2810],[-514,-2824],[-508,-2838]],2.94,false],
-  [[[-620.7,-2641],[-651,-2622],[-695,-2595],[-722,-2578]],3.17,false],
-  [[[-324.2,-1875],[-352,-1868],[-370,-1863],[-383,-1851]],3.01,false],
-  [[[-353.4,-2102],[-391,-2089],[-418,-2076],[-440,-2045],[-450,-1998]],4.24,false],
-  [[[-450,-1998],[-467,-2011],[-506,-1993],[-568,-1966],[-627,-1936]],3.8,false],
-  [[[-467,-2011],[-488,-2027],[-515,-2057],[-540,-2091],[-561,-2110],[-611,-2137],[-694,-2093],[-719,-2079]],3.47,false],
-  ...schoolWalks]
-export const westViews=[
-  ['St Edward’s School',-504,-2405.5,63,1.7,7],
-  ['St Edward’s Quad',-469,-2416,39,1.7,12],
-  ['St Edward’s Chapel',-451,-2449,29,1.7,21],
-  ['The Red Lion, Summertown',-547,-2503,351,1.7,7],
-  ['The Avenue, Summertown',-558,-2814,66,1.7,6],
-  ['The Lodge, Summertown',-581,-2923,62,1.7,8],
-  ['SS Gregory and Augustine',-801,-3093,71,1.7,12],
-  ['South Parade shops',-345,-2604,242,1.7,4],
-  ['Osberton Road',-588,-2716,73,1.7,6],
-  ['Middle Way',-384,-2635,332,1.7,7],
-  ['Stratfield Road',-300,-2481,202,1.7,6],
-  ['Woodstock Road north',-331,-1936,357,1.7,7],
-  ['Summertown Brickworks',-480,-2022,294,1.7,5],
-  ['St Edward’s from above',-557,-2281,33,127,-34]
-]
+import {stEdwardsSchool} from './stEdwardsSchool.js'
 
 export function summertownWest(g){
   stEdwardsSchool(g)

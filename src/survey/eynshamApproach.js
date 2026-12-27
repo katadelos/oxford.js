@@ -1,4 +1,4 @@
-import {plotTrees} from './oxfordWestFields.js'
+import {wythamTrees} from './wythamLandscape.js'
 
 // NLS OS 25-inch Windrush mosaic, SP 42–48 07–10, Eynsham inset.
 // Interpret the mixed revisions as c.1910. Some enclosure lines may
@@ -17,14 +17,15 @@ export const eynshamFields=[
   [-7904,-3096,-7772,-3080],
   [-7908,-3056,-7772,-3044],
   [-7960,-2908,-7924,-2904,-7920,-2788,-7996,-2784],
-  [-7996,-2784,-8008,-2708,-8132,-2696],
+  // The diagonal extracted across orchard 230 is absent on SP4209.
+  // The stepped boundary and opening are in eynshamGardens.
   [-8148,-2796,-8020,-2808,-8012,-2868],
   [-7432,-3040,-7304,-3088,-7188,-3108,-7064,-3104,-6940,-3088,-6912,-3056],
   [-7404,-2984,-7288,-2980,-7284,-3084],
   [-7276,-3092,-7276,-2996,-7096,-2996],
   [-7288,-2940,-7120,-2884],
   [-7060,-3096,-7080,-2972,-7148,-2776,-7172,-2684,-7236,-2560],
-  [-7400,-2792,-7168,-2736],
+  // The pecked line continuing east from the Queen's Head is an F.P.
   [-7152,-2776,-6972,-2724,-6904,-2724],
   [-7144,-2772,-6904,-2984],
   [-7172,-2716,-7024,-2692,-6944,-2688],
@@ -123,10 +124,7 @@ const pollards=[
 ]
 
 export function* eynshamTrees(rand){
-  yield* plotTrees(rand,woods,[])
-  for(const tree of plotTrees(rand,park,[])){
-    if(rand()<.095)yield tree
-  }
+  yield* wythamTrees(rand,woods,park)
   for(const line of pollards){
     for(let i=2;i<line.length;i+=2){
       const a=line[i-2],b=line[i-1],da=line[i]-a,db=line[i+1]-b

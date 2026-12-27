@@ -1,5 +1,123 @@
 import * as T from 'three'
 import {world} from '../../survey/southRoads.js'
+import {parcel,surface} from '../cover.js'
+import {current} from './season.js'
+import {fieldAngle,pastureWave,treatment,workedCycle,workedParcels,coverTypes} from './husbandry.js'
+
+function clip(g,points){
+  g.beginPath()
+  for(const p of points)g.lineTo(...p)
+  g.closePath()
+  g.clip('evenodd')
+}
+
+// Taunt's view down to Crawley Bridge (POX0091306, 1900) shows dark
+// patches under the cattle. Pick out some of the taller remnants
+// between bites. Leave long open intervals, even on a large common.
+function grazingMarks(points,bounds,material,seed){
+  const [l,t,r,d]=bounds
+  const colour=new T.Color(material.colour).multiplyScalar(.76)
+  let marks
+  surface(bounds,{...material,colour:'#'+colour.getHexString(),wash:true},g=>{
+    if(!marks){
+      marks=new Path2D()
+      const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+      const count=Math.min(2600,(r-l)*(d-t)/12)
+      for(let i=0;i<count;i++){
+        const x=l+(r-l)*rand(),z=t+(d-t)*rand()
+        const rise=pastureWave(x,z)
+        if(rise<.79)continue
+        const w=rise*(.84+rand()),h=rise*(.51+.42*rand())
+        marks.moveTo(x-w,z)
+        marks.bezierCurveTo(x-.74*w,z-h,x+.48*w,z-.86*h,x+w,z)
+        marks.bezierCurveTo(x+.35*w,z+1.32*h,x-.68*w,z+.72*h,x-w,z)
+      }
+    }
+    clip(g,points)
+    g.fill(marks)
+  },import.meta.worldCompiler&&['grazing',points,bounds,seed])
+}
+
+// Angles are along the work, in survey radians. A named side takes
+// precedence over the group direction. At New Mill (OS SP3311–3411,
+// 1904) plots 87 and 65 share a field path direction. The little
+// closes at the Horseshoe follow the drainage cuts.
+export function workedField({points,use,edge,angle,pitch,head,cutDay,priority=use==='orchard'?3:1},cropAngle){
+  if(coverTypes[use]){
+    const worked=coverTypes[use]
+    parcel(points,{...workedCycle(worked,current.day),worked,priority})
+    return
+  }
+  const [a,b]=points[0],hay=use==='hay',grazing=use==='pasture'
+  const seed=(Math.imul(Math.round(a*10),73856093)^Math.imul(Math.round(b*10),19349663))>>>0
+  const {worked,tone}=treatment(use,hay?seed:seed>>>1,cutDay)
+  const {height,colour}=workedCycle(worked,current.day)
+  const material={height,colour,priority,worked}
+  parcel(points,material)
+  if(edge!==undefined){
+    const [u,v]=points[edge],[x,z]=points[(edge+1)%points.length]
+    angle=Math.atan2(z-v,x-u)
+  }
+  angle??=(!hay&&!grazing?cropAngle:undefined)??fieldAngle(points)
+  const bearing=angle-Math.PI/2
+  head??=hay?2.2:3.6+((seed>>>8)%8)*.18
+  pitch??=(hay?4.8:3.08)+(seed%11)*.108
+  if(!(pitch>0))throw Error('Invalid working pitch at '+a+','+b)
+  workedParcels.push({points,use,tone,bearing,head,pitch,priority})
+
+  const c=Math.cos(angle),s=Math.sin(angle)
+  let l=Infinity,t=Infinity,r=-Infinity,d=-Infinity
+  let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
+  for(const [x,z] of points){
+    const p=(x-a)*c+(z-b)*s,q=(z-b)*c-(x-a)*s
+    l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x);d=Math.max(d,z)
+    u=Math.min(u,p);v=Math.min(v,q);U=Math.max(U,p);V=Math.max(V,q)
+  }
+  const bounds=[l,t,r,d]
+  if(grazing)return grazingMarks(points,bounds,material,seed)
+  // Broad bouts group the much finer drill lines. A slight drift runs
+  // through adjacent passes. Keep the same phase across atlas pages.
+  const swath=new T.Color(colour).multiplyScalar(hay?.88:.8)
+  surface(bounds,{...material,colour:'#'+swath.getHexString(),wash:true},g=>{
+    clip(g,points)
+    g.translate(a,b)
+    g.rotate(angle)
+    g.beginPath()
+    for(let y=Math.floor(v/pitch)*pitch;y<V+pitch;y+=pitch){
+      const bend=.63*Math.sin(y*.078+seed)
+      const spread=pitch*(hay?.14:.18)*(.94+.28*Math.sin(y*.34+seed))
+      g.moveTo(u-2,y-spread)
+      g.quadraticCurveTo((u+U)*.5,y+bend-spread,U+2,y+.17-.8*spread)
+      g.lineTo(U+2,y+.17+.8*spread)
+      g.quadraticCurveTo((u+U)*.5,y+bend+spread,u-2,y+spread)
+      g.closePath()
+    }
+    g.fill()
+  },import.meta.worldCompiler&&['swath',points,a,b,angle,u,v,U,V,pitch,hay,seed])
+
+  // Sweep each end along the working direction. At an oblique corner
+  // the inner edge runs parallel to the hedge but every row stops the
+  // same distance short. A side parallel to the work gets just the bank.
+  surface(bounds,{colour:hay?'#87894e':'#92814e',height:.076,priority},g=>{
+    clip(g,points)
+    let [x,z]=points.at(-1)
+    const dx=c*head,dz=s*head
+    for(const [p,q] of points){
+      g.beginPath()
+      g.moveTo(x-dx,z-dz)
+      g.lineTo(x+dx,z+dz)
+      g.lineTo(p+dx,q+dz)
+      g.lineTo(p-dx,q-dz)
+      g.fill()
+      x=p;z=q
+    }
+  },import.meta.worldCompiler&&['headland',points,c*head,s*head])
+  surface(bounds,{colour:'#787f45',height:.225,priority},g=>{
+    clip(g,points)
+    g.lineWidth=2.2
+    g.stroke()
+  },import.meta.worldCompiler&&['bank',points])
+}
 
 // A spade-cut lip followed by loose soil rising slightly towards the middle.
 // Heights are local offsets. The normal ground displacement seats both the

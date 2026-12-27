@@ -1,14 +1,15 @@
+import {lowerMeadows} from './lowerMeadows.js'
 import {Color} from 'three'
 import {run,groundLevel} from '../../architecture/range.js'
 import {mouldings,patch} from '../../architecture/nearby.js'
 import {parcel,path,surface} from '../../landscape/cover.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
+import {fieldAngle,treatment,workedCycle,workedParcels} from '../../landscape/v2/husbandry.js'
 import {current} from '../../landscape/v2/season.js'
-import {broadleaf,willow,shrub} from '../../landscape/trees.js'
+import {broadleaf,shrub} from '../../landscape/trees.js'
 import {sedgeBank} from '../../landscape/sedges.js'
 import {nearestBank} from '../../water/valley.js'
-import {approaches} from '../../survey/newbridge.js'
-import {mitres} from '../../survey/streetProfile.js'
+import {road,edge,newbridgeHedges} from '../../survey/lowerMeadows.js'
 
 // Newbridge, 1900. NLS OS 25-inch, SP39/40 01–02 and SU40 99.
 // The inset resolves the mill islands, damp hollows and individual trees
@@ -18,13 +19,13 @@ import {mitres} from '../../survey/streetProfile.js'
 // Put growth below every yard, track, ditch and gate apron.
 const {growth,grain,bloom,day}=current
 const grass=(colour,h,priority=-8)=>({colour,height:h*growth,priority})
-const meadow=grass('#8d9650',.37),grazing=grass('#84954f',.15)
 const damp=grass('#708543',.32),rush=grass('#64773f',.54,-4)
 const underwood=grass('#67703c',.105),rough=grass('#939151',.29,-4)
-const hay=grass('#a39e5b',.47),clover=grass('#7d9347',.29)
-const corn={colour:grain>.6?'#a7a24f':'#938952',height:.12+grain*.59,priority:-8}
-const cut=day>=173&&day<=201
-const swath=cut?grass('#95904f',.095):meadow
+// Leave the lower, wetter meadows until after the first cut on the
+// shoulders of the road. Clover leys are treated as longer grazing.
+const meadow={use:'hay',first:7,count:4},grazing={use:'pasture',first:1,count:7}
+const hay={use:'hay',first:4,count:4},clover={use:'pasture',first:9,count:3}
+const corn={use:'arable',first:2,count:17},swath={use:'hay',first:2,count:1}
 
 // Work from the long side, stopping short of each skew end. Long cuts
 // follow a single bearing across the field, with room for the team to turn.
@@ -54,19 +55,24 @@ function windrow(from,to){
   patch(f,185)(straw,rows)
 }
 
-function field(use,points,bearing){
-  parcel(points,use)
+function field(crop,points,bearing){
+  if(!crop.use)return parcel(points,crop)
+  const [a,b]=points[0],seed=crop.first+Math.abs(Math.round(a*7+b*13))%crop.count
+  const {worked,tone}=treatment(crop.use,seed)
+  const {colour,height,stage,heads}=workedCycle(worked,day)
+  const mowing=crop===swath&&stage==='cut'&&day<=201
+  const pitch=mowing?4.35:crop===corn?3.62:crop===clover?5.41:7.8
+  const turn=crop===corn?5.6:mowing?3.9:2.5
+  workedParcels.push({points,use:crop.use,tone,bearing:(bearing??fieldAngle(points))-Math.PI/2,
+    head:bearing===undefined?0:turn,pitch:bearing===undefined?0:pitch,priority:-8})
+  parcel(points,{worked,colour,height,priority:-8})
   if(bearing===undefined)return
-  const c=Math.cos(bearing),s=Math.sin(bearing),[a,b]=points[0]
+  const c=Math.cos(bearing),s=Math.sin(bearing)
   const xy=points.map(([x,z])=>[(x-a)*c+(z-b)*s,(z-b)*c-(x-a)*s])
   const at=(x,z)=>[a+x*c-z*s,b+x*s+z*c]
   const zs=xy.map(p=>p[1]),last=Math.max(...zs)
-  const mowing=cut&&use===swath
-  const pitch=mowing?4.35:use===corn?3.62:use===clover?5.41:7.8
-  const turn=use===corn?5.6:mowing?3.9:2.5
-  const band=mowing?grass('#b3a359',.24,-7):use===corn?
-    {...corn,colour:grain>.6?'#999c49':'#827951',height:corn.height*.77,priority:-7}:
-    use===clover?grass('#899a4c',.24,-7):{colour:'#969953',height:use.height*.82,priority:-7}
+  const shade=new Color(colour).multiplyScalar(mowing?1.18:crop===corn?.88:1.08)
+  const band={worked,colour:'#'+shade.getHexString(),height:mowing?.24:height*.82,priority:-7}
   const strips=[]
   for(let z=Math.min(...zs)+turn;z<last-turn;z+=pitch){
     const ends=[]
@@ -84,7 +90,7 @@ function field(use,points,bearing){
       // Bring ears above the moving grass near the two road margins.
       // Continue the actual drill bearing through each bend. Leave the
       // earth of the turning strip visible through the ends of the rows.
-      if(use===corn&&grain>.5){
+      if(crop===corn&&heads>.5){
         for(let x=left;x<right;x+=6){
           const stop=Math.min(right,x+6),[a,b]=at((x+stop)/2,z)
           if(stop-x<1||!((b>6446&&b<6518)||(b>6787&&b<6838)||
@@ -121,36 +127,14 @@ function field(use,points,bearing){
       g.moveTo(...a)
       g.lineTo(...b)
     }
-    g.lineWidth=mowing?1.05:use===corn?1.22:2.54
+    g.lineWidth=mowing?1.05:crop===corn?1.22:2.54
     g.stroke()
   })
-  surface(box,use===corn?grass('#978252',.088,-6):grass('#888a47',.17,-6),g=>{
+  surface(box,crop===corn?grass('#978252',.088,-6):grass('#888a47',.17,-6),g=>{
     outline(g)
     g.lineWidth=turn*1.7
     g.stroke()
   })
-}
-
-// Follow the measured outside of the two verges. Stations refer to
-// southing on the road axis, including on the diagonal farm approach.
-const road=[...approaches[0],...approaches[1].slice(1)]
-const normals=mitres(road)
-function edge(side,from,to,recess=0){
-  if(from>to)return edge(side,to,from,recess).reverse()
-  const points=[]
-  for(let i=1;i<road.length;i++){
-    const p=road[i-1],q=road[i]
-    if(q[1]<=from||p[1]>=to)continue
-    function offset(row,[dx,dz]){
-      const d=side*(row[2]/2+row[side<0?3:4]+recess)
-      return [row[0]+d*dx,row[1]+d*dz]
-    }
-    const a=offset(p,normals[i-1]),b=offset(q,normals[i])
-    const at=z=>a.map((x,k)=>x+(b[k]-x)*(z-p[1])/(q[1]-p[1]))
-    if(!points.length)points.push(at(from))
-    points.push(at(Math.min(q[1],to)))
-  }
-  return points
 }
 
 // OS 13, 145, 146 and the mill waters. Firth & Firth, Historic Extent of
@@ -347,11 +331,6 @@ function waterside(g){
       if(bank&&growth>.45)sedgeBank(f,bank.y,0,-f.w/2,f.w/2)
     }
   }
-  for(const p of [[-10758,4417,7.4],[-10785,4480,8],[-10838,4565,6.7],
-    [-10876,4559,7.9],[-10865,4669,6.6],[-10862,4675,5.3],
-    [-10868,4730,7],[-10822,4752,4.9],[-10835,4818,6.2],[-10838,4828,8.1],
-    [-10810,4887,8.5],[-10850,4949,6.4],[-10774,4984,6.8],[-10709,5052,5.8],
-    [-10718,5058,6.9],[-10687,5082,4.6],[-10812,5467,6.7]])willow(g,...p)
   for(const p of [[-10864,4672,2.5],[-10866,4666,1.8],[-10861,4681,2.3],
     [-10829,4853,1.9],[-10842,4891,2.4],[-10718,5058,2.6],[-10714,5054,1.7],
     [-10817,5458,1.9]])shrub(g,...p)
@@ -412,41 +391,23 @@ function margins(g){
   // The automatic Vale trace already supplies most of the perimeter
   // hedges and standards. Fill the missing lengths beside the ditch,
   // stopping on both sides of the 4499 gate and at each farm track.
-  const whitethorn={hawthorn:8,hazel:1,blackthorn:1}
-  const thicket={blackthorn:6,hawthorn:3,hazel:1}
-  for(const [line,height,management,species] of [
-    // Frank Wood, POX0071342, June 1903. Low, continuous trimmed
-    // stretches on the flooded Northmoor road, grass rising through
-    // them. Use the inset for the breaks at plots 129, 127 and 123.
-    // Position of the photograph along the lane is unresolved.
-    [[[-10634.67,5009.21],[-10604,5009.3],[-10541,5010]],1.13,'trimmed',whitethorn],
-    [[[-10534,5010],[-10466,5011],[-10391,5011.6]],1.29,'trimmed',whitethorn],
-    [[[-10380,5012],[-10329,5013],[-10241,5013.6]],1.18,'trimmed',thicket],
-    [[[-10442,5003.4],[-10420,5003.7]],1.27,'trimmed',whitethorn],
-    [[[-10399,5004],[-10390,5004]],1.32,'trimmed',thicket],
-    [[[-10379,5004],[-10343,5004.5]],1.19,'trimmed',whitethorn],
-    [edge(1,4442,4468,2.07),1.23,'laid',whitethorn],
-    [edge(1,4481,4489,2.15),1.15,'laid',whitethorn],
-    [[[-10966.33,4506.54],[-10964.56,4509.27],[-10960.83,4515.22]],1.17,'laid',whitethorn],
-    [[[-10726.02,4900.71],[-10724.44,4904.43]],1.08,'laid',thicket],
-    [edge(1,4619,4656,2.18),1.36,'trimmed',whitethorn],
-    [edge(1,4796,4818,2.16),1.14,'laid',whitethorn],
-    [edge(-1,5220,5237,.93),1.18,'laid',whitethorn],
-    [edge(1,5321,5358,2.41),1.23,'laid',whitethorn],
-    [edge(1,5368,5403,2.25),1.47,'trimmed',thicket],
-    [[[-10806,5413],[-10785,5400],[-10760,5385]],1.12,'laid',whitethorn],
-    [edge(-1,5766,5801,.74),1.32,'trimmed',whitethorn],
-    [edge(-1,6045,6084,.61),1.43,'trimmed',thicket],
-    [edge(1,7079,7122,.73),1.36,'trimmed',thicket]
-  ]){
+  for(const [line,height,management,species] of newbridgeHedges){
     laidHedge(g,line,height,{management,species})
     path(line,2.34,rough)
   }
-  broadleaf(g,-10575,5011.6,10.6)
-  broadleaf(g,-10365,5002,9.2)
   path([[-10412,4948],[-10383,5003]],7.25,rush)
   flourish('rush',[[-10394,4991],[-10387,5001]])
   flourish('umbel',[[-10613,5008],[-10565,5008.7]])
+  // Moreton plank, then the two dry tails of the Chequers slip.
+  // Roots follow the exposed lip. Leave the cattle run short.
+  flourish('rush',[[-9714,4755],[-9710,4752],[-9706.7,4752]])
+  flourish('rush',[[-9703.5,4750],[-9699,4750],[-9688,4750.4]])
+  flourish('willowherb',[[-9709,4738],[-9707,4727]])
+  flourish('umbel',[[-9730,4689],[-9721,4675]])
+  flourish('rush',[[-7554,2272],[-7548,2273],[-7539,2277]])
+  flourish('rush',[[-7531,2287],[-7529,2290],[-7525,2296]])
+  flourish('willowherb',[[-7576,2290],[-7563,2287]])
+  flourish('umbel',[[-7638,2302],[-7617,2300]])
   for(const line of [edge(1,4413,4438,.46),edge(1,4453,4482,.63),
     edge(1,4540,4572,.22),edge(1,4781,4815,.69),edge(1,4847,4881,.51),
     edge(1,4916,4940,.33),edge(1,5247,5273,.74),edge(1,5341,5361,.61),
@@ -509,4 +470,5 @@ export function newbridgeFields(g){
   waterside(g)
   margins(g)
   kingston(g)
+  lowerMeadows(g)
 }

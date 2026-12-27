@@ -12,6 +12,23 @@ import {visiblePlants} from '../landscape/trees.js'
 import {heightAt,groundDetail,groundRange,groundRevision} from '../landscape/terrain.js'
 import {valleyDraws} from '../lighting/valley.js'
 
+// Object3D.clear() spreads the entire list into remove(), then searches
+// and splices it once per child. Static workshop groups can have tens of
+// thousands of children. Preserve the list object and original draw order.
+function detachChildren(parent){
+  const children=parent.children.slice()
+  // Three's EventDispatcher stores subscribers by event name. A removal
+  // listener can inspect the remaining siblings, so honour each removal
+  // individually on observed groups, without the spread argument limit.
+  if(parent._listeners?.childremoved?.length||children.some(child=>child._listeners?.removed?.length)){
+    for(const child of children)parent.remove(child)
+  }else{
+    parent.children.length=0
+    for(const child of children)child.parent=null
+  }
+  return children
+}
+
 // A depth draw needs only the eight corners. Reindex the original
 // triangles so even edge-on faces keep their exact winding and diagonal.
 function boxCaster(){
@@ -333,9 +350,9 @@ export function sceneDetail(scene,surfaces,deposits,air){
       // Drape both the patch and its individual plants. Otherwise a
       // whole hedge high above the datum can be rejected at y=0 before
       // visiblePlants gets a chance to test the actual stems.
-      const planted=mesh.userData.plant
-      const [base,top]=(upright||solid||planted)&&!mesh.userData.level?groundRange(sphere):[0,0]
-      if(planted){
+      const plant=mesh.userData.plant||mesh.userData.field
+      const [base,top]=(upright||solid||plant)&&!mesh.userData.level?groundRange(sphere):[0,0]
+      if(plant){
         sphere.center.y+=(base+top)/2
         sphere.radius+=(top-base)/2
       }
@@ -356,7 +373,6 @@ export function sceneDetail(scene,surfaces,deposits,air){
       if((mesh.userData.sign||mesh.material.isMeshPhongMaterial)&&mesh.material.side===T.FrontSide&&
         mesh.geometry.type==='PlaneGeometry'&&!m[4]&&!m[6])
         front=new T.Plane(new T.Vector3(0,0,1)).applyMatrix4(mesh.matrixWorld)
-      const plant=mesh.userData.plant||mesh.userData.field
       const stream=levels&&!plant&&boxes.register(mesh)
       const fine=levels&&fineShape(mesh.geometry)
       const alternate=fine||(mesh.geometry.type==='DoorLeaf'&&distantLeaf)
@@ -403,6 +419,16 @@ export function sceneDetail(scene,surfaces,deposits,air){
       }
     }
     return true
+  }
+  // One set of seated transforms serves the close branches, middle
+  // crowns and distant silhouette, including a newly arrived shadow pass.
+  function plantShape({mesh,shape,sphere},distance,shadow){
+    const {nearShape,nearRange=110,horizonShape,relief}=mesh.userData
+    // Colour streams split a large patch at the individual stems. A
+    // shadow caster draws the whole batch, including the far field edge.
+    if(nearShape&&distance<nearRange&&(!shadow||sphere.radius<=120))mesh.geometry=nearShape
+    else if(horizonShape&&distance>750)mesh.geometry=horizonShape
+    else if(!relief)mesh.geometry=shape
   }
   function select(item,metres,scale,landScale,fog,range,perspective){
     const {mesh,levels}=item
@@ -464,8 +490,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
       }
     }
     for(const [parent,targets] of moves){
-      const children=parent.children.slice()
-      parent.clear()
+      const children=detachChildren(parent)
       for(const mesh of children){
         const group=targets.get(mesh)
         if(group&&!group.parent){
@@ -494,7 +519,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
             continue
           }
           if(mesh.userData.rigidBox)mesh.geometry=caster
-          if(mesh.userData.horizonShape&&metres*landScale>750)mesh.geometry=mesh.userData.horizonShape
+          if(mesh.userData.nearShape||mesh.userData.horizonShape)plantShape(item,metres*landScale,true)
           if(item.stream)boxes.touch(item)
         }
         air.addCasters(root)
@@ -789,7 +814,7 @@ export function sceneDetail(scene,surfaces,deposits,air){
     for(const [group,patches] of groundBlocks){
       const bounds=group.userData.groundBounds
       const mask=clipSphere(view,bounds)
-      group.visible=mask>=0
+      group.visible=mask>=0&&(!group.userData.groundReady||group.userData.groundReady())
       if(!group.visible)continue
       const distance=eye?nearest(eye,bounds):0
       const sparse=group.userData.horizonOnly=!!horizon&&distance*scale>=2300
@@ -995,14 +1020,11 @@ export function sceneDetail(scene,surfaces,deposits,air){
         }
         // Keep the frontage/proxy decision and the close relief variant.
         // Authored distant silhouettes take precedence over simplification.
-        if(mesh.userData.horizonShape){
-          if(nearest(eye,sphere)*landScale>750)mesh.geometry=mesh.userData.horizonShape
-          else if(!mesh.userData.relief)mesh.geometry=item.shape
-        }
+        if(mesh.userData.nearShape||mesh.userData.horizonShape)plantShape(item,nearest(eye,sphere)*landScale,shadowView)
         item.edges=edges
         if(shadowView&&mesh.userData.rigidBox)mesh.geometry=caster
         if(mesh.userData.sign&&mesh.userData.lazyTexture)signs.add(item)
-        if(item.plant&&near)plants.add(item,camera,view,cull&&walls,radius,eye)
+        if(item.plant&&near)plants.add(item,camera,view,cull&&walls,radius,eye,landScale)
         if(item.stream){
           boxes.touch(item)
           if(near)boxes.add(item,view,cull&&walls,eye,perspective?radius:undefined,scale)

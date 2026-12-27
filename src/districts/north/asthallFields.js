@@ -7,8 +7,13 @@ import {burfordLevel} from '../../survey/burfordRiver.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {sedgeBank} from '../../landscape/sedges.js'
 import {oval,parcel,path,surface} from '../../landscape/cover.js'
-import {broadleaf,shrub,willow} from '../../landscape/trees.js'
+import {shrub} from '../../landscape/trees.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {fieldSeed} from '../../landscape/v2/fieldEcology.js'
+import {plantStand} from '../../landscape/v2/trees.js'
+import {recordWalk} from '../../landscape/v2/groundRegion.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
 
@@ -21,43 +26,44 @@ import {random} from '../../landscape/v2/wood.js'
 // in 1914, much barley and roots. These are parish proportions. Crop,
 // lay, stage of growth and management of each close below are choices.
 const {growth,grain,day}=current
-const ripe=Math.min(1,Math.max(0,(day-154)/62))
-const tone=(a,b)=>'#'+new T.Color(a).lerp(new T.Color(b),ripe).getHexString()
 const sward=(colour,h)=>({colour,height:h*growth,priority:1})
 export const grazing=sward('#87944e',.12),rough=sward('#969550',.27)
 export const seep=sward('#73874a',.33),rush=sward('#5e743c',.45)
 const brash={colour:'#ae9c75',height:.015,priority:4}
 const turning=sward('#978e54',.125)
+// Keep the surveyed bearings, bout widths and headlands of the original
+// fieldwork. Take the hay by the bridge and in 76 first, before the wider
+// closes upstream. The roots and temporary ley have their own drills.
+const pitches={barley:3.56,wheat:4.27,oats:3.15,hay:6.37,cut:4.91}
+const firstCut=176
 const kinds={
-  // Colour, drill shadow, standing height, band spacing and filled fraction.
-  // Adjacent drills merge at cover resolution. Retain the broader pass.
-  barley:[tone('#819041','#ccae5a'),tone('#75843a','#b4a253'),.13+.61*grain,3.56,.43],
-  wheat:[tone('#728440','#c5ab62'),tone('#839440','#dbb965'),.15+.72*grain,4.27,.58],
-  oats:[tone('#819348','#c0a566'),tone('#778e49','#b09b59'),.11+.58*grain,3.15,.42],
   roots:['#937c55','#71853e',.035+.11*growth,2.28,.56],
-  ley:['#7d9149','#82964d',.24*growth,5.68,.52],
-  hay:['#999d55','#a5a45b',.41*growth,6.37,.38],
-  cut:['#979553','#b6a364',.082*growth,4.91,.26]
+  ley:['#7d9149','#82964d',.24*growth,5.68,.52]
 }
 
 // Clip both colour and growth in the same pass. Keep the turning strip
 // on the inside, notably where an arable close backs on to a drain.
 export function sow(points,kind,degrees,headland=3.2){
+  const angle=degrees*Math.PI/180
+  if(pitches[kind]){
+    const hay=kind==='hay'||kind==='cut'
+    workedField({points,angle,pitch:pitches[kind],head:headland,use:hay?'hay':'arable',
+      cutDay:kind==='cut'?firstCut:193})
+    return
+  }
   const [colour,shade,height,step,fill]=kinds[kind]
   const x=points.map(p=>p[0]),z=points.map(p=>p[1])
   const a=Math.min(...x),b=Math.min(...z),u=Math.max(...x),v=Math.max(...z)
   const radius=Math.hypot(u-a,v-b),bounds=[a,b,u,v]
   const mat={colour,height,priority:1}
   parcel(points,mat)
-  const angle=degrees*Math.PI/180
   function clip(g){
     g.beginPath()
     for(const p of points)g.lineTo(...p)
     g.closePath()
     g.clip()
   }
-  surface(bounds,{...mat,colour:shade,height:kind==='roots'?.29*growth:
-    kind==='cut'?.185*growth:height*.88},g=>{
+  surface(bounds,{...mat,colour:shade,height:kind==='roots'?.29*growth:height*.88},g=>{
     clip(g)
     g.translate(a,b)
     g.rotate(angle)
@@ -80,7 +86,7 @@ export function sow(points,kind,degrees,headland=3.2){
 // The narrow cut meadows are reached from one end. Roll the grass up
 // into loose rows there, retaining room to turn the hay cart at the gate.
 export function windrow(a,b,x,z){
-  if(day<145||day>223)return
+  if(day<firstCut||day>firstCut+9)return
   const f=run(a,b,x,z),draw=mouldings(f,90),line=[]
   const n=Math.ceil(f.w/.71),rand=random(a*79+b*137)
   const stalk=new T.Color('#b4a766'),top=new T.Color('#c6b36b'),skirt=new T.Color('#8b844b')
@@ -269,6 +275,14 @@ function barrowSlope(g){
   shrub(g,-22013.6,-3895,1.19)
   // Short faces beyond the gate piers. Leave the view from the crest
   // right down to the church open. Dry grasses precede the first drill.
+  // The ruled east edge of 93 continues from the orchard. Opposite,
+  // the line comes in from 70, then breaks at the little house in 71.
+  // Stone on the exposed side and laid quick on the west are inferred.
+  fieldHedges(g,[
+    {points:[[-22175.2,-4585],[-22173.4,-4528],[-22174,-4480]],management:'wall',height:.88},
+    {points:[[-22192,-4576],[-22186,-4554],[-22184,-4500],[-22182.8,-4440]],management:'laid',height:1.17,brush:1},
+    {points:[[-22160,-4344],[-22159,-4326],[-22141,-4247],[-22106,-4150]],management:'wall',height:.84}
+  ])
   thorn(g,[[-22174,-4480],[-22171,-4463]],.99)
   thorn(g,[[-22169,-4413],[-22160,-4344]],1.08)
   fringe('grain',[[-22166,-4468],[-22164,-4444]],1.6)
@@ -312,7 +326,10 @@ function ninetyCut(g){
     [[-22665,-5392],[-22543,-5294],[-22400,-5189]],
     [[-22666,-5351],[-22543,-5294]],
     [[-22400,-5189],[-22350,-5171],[-22234,-5119],[-22134,-5072],[-22077,-5054],[-22044,-5014],[-22026,-5008]]
-  ])path(line,1.36,turf)
+  ]){
+    recordWalk(line,1.36)
+    path(line,1.36,turf)
+  }
   thorn(g,[[-22252,-5194],[-22245,-5157],[-22236,-5126]],1.08)
   thorn(g,[[-22232,-5108],[-22227,-5093]],1.25,'overgrown')
   thorn(g,[[-22027,-5251],[-21984,-5259],[-21966,-5262]],1.19)
@@ -346,9 +363,9 @@ function betweenStreams(g){
     [[-22319,-5051],[-22288,-5058]], [[-22264,-4944],[-22245,-4939]],
     [[-22107,-5043],[-22090,-5040],[-22073,-5012]], [[-22059,-4991],[-22037,-4989]]
   ])fringe('rush',line,1.88)
-  for(const p of [[-22521,-5083,6.02],[-22492,-5105,6.75],[-22444,-5071,5.03],
-    [-22385,-5052,6.68],[-22256,-5061,5.4],[-22138,-5018,5.94],[-22093,-5034,7.19]])
-    willow(g,...p)
+  plantStand(g,[[-22521,-5083,6.02],[-22492,-5105,6.75],[-22444,-5071,5.03],
+    [-22385,-5052,6.68],[-22256,-5061,5.4],[-22138,-5018,5.94],[-22093,-5034,7.19]]
+    .map(([a,b,height])=>({a,b,height,species:'pollard',seed:fieldSeed(a,b)})))
   sedges(-22569,-5085,-22561,-5053,4.16)
   sedges(-22166,-4930,-22133,-4951,-4.26)
   sedges(-22087,-4976,-22068,-4986,4.26)
@@ -414,6 +431,7 @@ function kitesbridge(g){
     [-21513,-5112],[-21403,-5080],[-21273,-5058],[-21222,-5062],[-21172,-5074]]
   const north=[fork,[-21646,-5255],[-21635,-5276],[-21626,-5307],[-21627,-5388],[-21626,-5408]]
   for(const line of [west,south,north]){
+    recordWalk(line,2.73,'cart')
     path(line,5.7,{colour:'#85884d',height:.123,priority:5})
     path(line,2.73,{colour:'#a3926c',height:.017,priority:6})
     path(line,.94,{colour:'#8a904d',height:.084,priority:7})
@@ -424,9 +442,12 @@ function kitesbridge(g){
   thorn(g,[[-21401,-5085],[-21319,-5068],[-21275,-5062]],1.12)
   fringe('roots',[[-21946,-5295],[-21878,-5289],[-21831,-5283]],1.07)
   fringe('grain',[[-21392,-5089],[-21316,-5070],[-21279,-5069]])
-  for(const p of [[-21760,-5213,6.8],[-21746,-5205,6.05],[-21734,-5199,5.94],
-    [-21722,-5192,5.7],[-21665,-5109,8.75],[-21961,-5340,7.8],[-21964,-5323,8.15]])
-    broadleaf(g,...p,true)
+  // Four marks in the narrow garden south of 142, distinct from
+  // the two trees above the turn. Fruit is inferred from the spacing.
+  plantStand(g,[['orchard',-21760,-5213,6.8],['orchard',-21746,-5205,6.05],
+    ['orchard',-21734,-5199,5.94],['orchard',-21722,-5192,5.7],
+    ['alder',-21665,-5109,8.75],['ash',-21961,-5340,7.8],['elm',-21964,-5323,8.15]]
+    .map(([species,a,b,height])=>({a,b,height,species,seed:fieldSeed(a,b)})))
 }
 
 export function asthallFields(g){

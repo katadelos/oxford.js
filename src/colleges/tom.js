@@ -1,5 +1,6 @@
 import {placed} from '../core/placement.js'
-import {tomTerrace,tomAngle} from './tomTerrace.js'
+import {tomTerrace} from './tomTerrace.js'
+import {tomAngle} from '../survey/tomSurvey.js'
 import {tomFronts} from './tomStreet.js'
 import {buildTomTower} from './tomTower.js'
 import {buildChambers,buildKillcanon,buildPavilions,buildHall,buildBodley} from './tomQuad.js'

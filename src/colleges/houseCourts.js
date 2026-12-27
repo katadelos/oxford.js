@@ -1,8 +1,8 @@
 import {site} from '../core/site.js'
 import {face,pi,sides} from '../architecture/range.js'
-import {mouldings,repeatRelief} from '../architecture/nearby.js'
+import {mouldings} from '../architecture/nearby.js'
 import {section} from '../architecture/profiles.js'
-import {column} from '../architecture/classical/orders.js'
+import {column,repeatColumn} from '../architecture/classical/orders.js'
 import {entablature,pediment as libraryPediment} from '../architecture/classical/portico.js'
 import {building} from '../architecture/building.js'
 import {range,light,ash,trim,weather,surround,vault} from './houseStone.js'
@@ -186,7 +186,7 @@ export function buildLibrary(s){
     rail(f,x,16.34,5.94,10,1.47)
   }
   const centres=Array.from({length:8},(_,i)=>({x:(i-3.5)*5.94}))
-  repeatRelief(f,centres,g=>column(g,giant),g=>column(g,{...giant,distant:true}))
+  repeatColumn(f,centres,giant)
   for(const [i,{x}] of centres.entries()){
     pedestals(f,x)
     f.part('capital-'+i,{x,y:14.79,z:.84,width:2.4,height:3.52,kind:'capital'})

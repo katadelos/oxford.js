@@ -1,42 +1,27 @@
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {villageHedges,thorn} from '../../survey/marstonMargins.js'
 import {millWalk} from '../../survey/marstonSurvey.js'
 import {tree,willow} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
 import {kingsMill} from './newMarstonMill.js'
 import {parcel,gravel} from '../../landscape/cover.js'
 import {stone,dress,oak,sides,pi,brick,plot,pitch,iron} from './marstonFabric.js'
-import {oldMarston,oldMarstonViews} from './oldMarston.js'
-import {marstonChurch,marstonChurchViews} from './marstonChurch.js'
-import {newMarston,newMarstonViews} from './newMarston.js'
-import {marstonFarms,farmViews} from './marstonFarms.js'
+import {oldMarston} from './oldMarston.js'
+import {marstonChurch} from './marstonChurch.js'
+import {newMarston} from './newMarston.js'
+import {marstonFarms} from './marstonFarms.js'
+import {gardenBed,planting} from './marstonFieldsGrowth.js'
 import {marstonFields} from './marstonFields.js'
-import {marstonHill,hillViews} from './marstonHill.js'
+import {marstonHill} from './marstonHill.js'
 
-export const marstonViews=[
-  ...oldMarstonViews,...marstonChurchViews,...farmViews,...newMarstonViews,...hillViews,
-  ['Northern Meadow Farm',615,-2512,312,6],
-  ['Marston meadow bridge',790,-2472,50,4],
-  ['Trinity cricket ground',1806,-360,130,5],
-  ['Trinity lawn tennis',1610,-363,310,1],
-  ['Marston brook',1789,-1362,320,2],
-  ['King’s Mill Farm',1734,-167.5,158,5],
-  ['Mesopotamia footbridge',1502,-375.9,129,2]
-]
-
-function bounds(s,line,h,wall=false){
+function wall(s,line,h){
   for(let j=1;j<line.length;j++){
     const [a,b]=line[j-1],[x,z]=line[j],len=Math.hypot(x-a,z-b),yaw=Math.atan2(b-z,x-a)
-    const n=Math.ceil(len/(wall?6:4.8))
+    const n=Math.ceil(len/6)
     for(let i=0;i<n;i++){
       const t=(i+.5)/n,X=a+t*(x-a),Z=b+t*(z-b)
-      if(wall){
-        s.box(X,h/2-.16,Z,len/n+.04,h+.32,.46,stone,yaw)
-        s.box(X,h+.045,Z,len/n+.05,.14,.55,dress,yaw)
-      }else{
-        const k=Math.sin(X*3+Z)
-        s.box(X,h*.36,Z,len/n+.08,h*(.82+k*.06),1.23,'#5f673a',yaw)
-        s.ball(X,h*.77,Z,len/n*.66,.45+k*.18,.87,k>0?'#696e3a':'#5b6533',yaw)
-        if((i+3*j)%11===4)tree(s,X,Z,6.7+k*2)
-      }
+      s.box(X,h/2-.16,Z,len/n+.04,h+.32,.46,stone,yaw)
+      s.box(X,h+.045,Z,len/n+.05,.14,.55,dress,yaw)
     }
   }
 }
@@ -64,13 +49,17 @@ function mill(s){
     for(const k of sides)if(Math.abs(i+k)<=3)byre.beam(x,1.78,2.17,x+k*.57,2.38,2.17,.106,oak)
   }
   parcel([[1712,-164],[1768,-166],[1766,-136],[1713,-132]],gravel)
-  bounds(s,[[1681,-159],[1679,-121],[1701,-118]],1.31)
+  laidHedge(s,[[1686.9,-158],[1684.6,-129],[1701,-129.5]],1.31,{species:thorn,obstacle:false})
   const beds=plot(s,1755.38,-115,-.117)
-  for(let i=0;i<4;i++){
+  // Retain the four strips and the glasshouse aisle at King's Mill.
+  // The crops in this little enclosure are inferred.
+  const rows=planting(s)
+  for(const [i,kind] of ['leaf','haulm','earth','leaf'].entries()){
     const v=i*4.91-7.4
-    beds.box(-8.63,.08,v,15.41,.49,2.43,'#62402d')
-    for(let j=-4;j<=4;j++)beds.ball(-8.63+j*1.73,.4,v,.88,.31,.93,i%2?'#577042':'#82914b')
+    gardenBed(rows,kind,beds.point(-16.33,v-1.215),beds.point(-16.33,v+1.215),
+      beds.point(-.93,v+1.215),beds.point(-.93,v-1.215),true)
   }
+  rows.finish()
   for(const k of sides){
     const g=placed(beds,k*3.04+8.39,0,pi/2,0)
     g.block(0,0,17.64,5.78)
@@ -82,7 +71,7 @@ function mill(s){
       g.beam(j*1.46,1.45,t*3.04,j*1.46,2.89,0,.09,dress)
     }
   }
-  for(const [x,z,h] of [[1633,-194,10],[1651,-177,8.7],[1677,-187,7.65],[1680,-113,9.5]])willow(s,x,z,h)
+  for(const [x,z,h] of [[1633,-194,10],[1651,-177,8.7],[1677,-187,7.65],[1684.4,-113,9.5]])willow(s,x,z,h)
   for(let i=1;i<millWalk.length;i++){
     const [a,b]=millWalk[i-1],[x,z]=millWalk[i],len=Math.hypot(x-a,z-b)
     if(a>=1656)break
@@ -119,23 +108,9 @@ export function marston(s){
     [[1803,-1919],[1801,-1914]],[[1812,-1958],[1820,-1959]],[[1840,-1952],[1860,-1943]],
     [[1880,-1934],[1887,-1930]],[[1894,-1926],[1907,-1921],[1905,-1916]],
     [[1748,-2421],[1801,-2434]]
-  ])bounds(s,line,1.09,true)
-  for(const line of [
-    [[1576,-2401],[1587,-2280],[1597,-2195],[1612,-2119],[1646,-2047],[1711,-2049]],
-    [[1604,-2412],[1580,-2480],[1660,-2497],[1679,-2548],[1755,-2558],[1804,-2440],[1848,-2406]],
-    [[1856,-2338],[1877,-2362],[1899,-2347],[1903,-2326]],[[1876,-2317],[1865,-2258],[1805,-2241],[1777,-2090]],
-    [[1599,-2197],[1652,-2203]],[[1720,-2120],[1745,-2113]],[[1749,-2097],[1760,-2061]],
-    [[1767,-2032],[1767,-1994],[1740,-1992],[1595,-1998],[1485,-2011]],
-    [[1740,-1937],[1655,-1939],[1656,-1819]],[[1608,-1801],[1554,-1800],[1499,-1792],[1389,-1770]],
-    [[1704,-2030],[1702,-1992],[1734,-1987],[1762,-1986]],
-    [[1740,-1961],[1742,-1934],[1750,-1914],[1755,-1862]],
-    [[1796,-1876],[1829,-1869],[1843,-1864],[1854,-1896]],
-    [[1859,-1943],[1847,-1902],[1843,-1869],[1827,-1845],[1797,-1797]],
-    [[1747,-1781],[1701,-1793],[1677,-1798],[1643,-1803]],
-    [[1757,-1804],[1777,-1859],[1783,-1872]],
-    [[1887,-1861],[1903,-1857],[1899,-1825],[1897,-1807],[1886,-1782]],
-    [[1873,-1822],[1845,-1831],[1827,-1842]]
-  ])bounds(s,line,1.45)
+  ])wall(s,line,1.09)
+  for(const points of villageHedges)
+    laidHedge(s,points,1.45,{management:'trimmed',species:thorn,obstacle:false})
   for(const [x,z,n,m] of [[1609,-2179,4,5],[1651,-2248,2,3],[1660,-2480,3,5],[1813,-2215,5,5],[1854,-2378,4,3],[1787,-2280,3,3],[1712,-2195,1,1]]){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const a=x+9*i+Math.cos(j)*2,b=z+10*j+Math.sin(i)*2

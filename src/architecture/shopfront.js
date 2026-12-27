@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {costs} from '../core/inspection.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {face,sides,oak,gilt} from './range.js'
 import {shopBlind} from './shopBlind.js'
@@ -150,6 +151,7 @@ export function shopfront(s,site){
   const spec={style:'paint',return:'splay',spacing:.55,shelves:site.trade?2:0,...trades[site.trade],...site}
   spec.font??=shopAlphabet(spec.name??'')
   const {id='shop',x:offset=0,width:w=s.w,tint,entry=0,lodging=false}=spec
+  if(costs)s=costs.part(s,id)
   const f=offset?face(s,offset,0):s
   const gap=entryGap,end=(w-gap-.37)/2
   const entries=entry==='both'?[-end,end]:lodging?[-(gap+.14)/2,end]:[entry*end]

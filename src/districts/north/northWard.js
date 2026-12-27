@@ -1,3 +1,4 @@
+import {northWardRoads} from '../../survey/northStreetSurvey.js'
 import {pairs} from './northWardChalfont.js'
 import {hayfieldCottages} from './northWardHayfield.js'
 import {placed} from '../../core/placement.js'
@@ -10,40 +11,6 @@ import {tree} from '../../landscape/trees.js'
 import {run,face,surface,wall,pitch,sash,door,stack,opening,trim,slate,iron,oak,brick,ash,sides,pi} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
-
-// OS 25-inch, North Ward, in survey metres. The 1876 town plan stops
-// short of most of the estate. Use the Edwardian layout, before the
-// memorial and the larger institutional replacements along Woodstock.
-export const northWardRoads=[
-  [[[-453,-1034],[-414,-1037],[-380,-1040],[-353,-1047],[-322,-1059]],6.1,false],
-  // OS northward inset, paired kerbs on Warnborough and beside St Margaret’s.
-  [[[-289.5,-967],[-304,-1011.8],[-318.4,-1057.5],[-336,-1117],[-348,-1186]],9.2,false],
-  [[[-451,-1168],[-430,-1166],[-412,-1166],[-393,-1168],[-375,-1173],[-348,-1186],[-309,-1201],[-272,-1211],[-222,-1223],[-195,-1235]],7.4,false],
-  [[[-451,-1168],[-452,-1201],[-452,-1267],[-454.7,-1295.9],[-458,-1327.7],[-462.3,-1359],[-467.6,-1394],[-472,-1394]],6.5,false],
-  [[[-453,-1283],[-435,-1287],[-392,-1299],[-337,-1314],[-276,-1331],[-219,-1346]],8.4,false],
-  [[[-467,-1394],[-447,-1397],[-423,-1403],[-398,-1413],[-357,-1435],[-337,-1446],[-310,-1455],[-270,-1464],[-233,-1472]],8.2,false],
-  [[[-357,-1435],[-372,-1471],[-383,-1517],[-391,-1562],[-397,-1630],[-406,-1690],[-409,-1722]],6.6,false],
-  [[[-472,-1394],[-480,-1407],[-482,-1427],[-484,-1481],[-488,-1569],[-493,-1640],[-497,-1714]],6.3,false],
-  [[[-497,-1714],[-459,-1718],[-409,-1722],[-381,-1727],[-333,-1741],[-298,-1751]],6.3,false],
-  [[[-480,-1407],[-486,-1408],[-505,-1406],[-524,-1403],[-540,-1399],[-580,-1391],[-618,-1380]],4.3,false]
-]
-export const northWardViews=[
-  ['Tackley Place',-444,-1035,84,1.7,8],
-  ['Warnborough Road',-309,-1010,343,1.7,9],
-  ['Farndon Road',-400,-1168,65,1.7,8],
-  ['St Margaret’s Church',-454,-1281,41,1.7,13],
-  ['St Margaret’s Road',-328,-1317,254,1.7,9],
-  ['Wharf from the towpath',-532.7,-1435,55,1.7,4],
-  ['Southmoor yard',-501,-1206,306,1.7,7],
-  ['Hayfield Wharf',-500,-1479,199,2.1,1],
-  ['The Anchor',-478,-1400,38,1.7,12],
-  ['Hayfield Road',-485,-1496,354,1.7,9],
-  ['Polstead Road',-262,-1465,257,1.7,9],
-  ['Chalfont Road',-386,-1533,351,1.7,8],
-  ['Frenchay Road',-453,-1719,78,1.7,7],
-  ['North Ward from above',-381,-1113,356,250,-46],
-  ['North Ward plan',-350,-1320,0,587,-89.95]
-]
 
 const clay='#81473d',stock='#ad9069'
 function roofed(f,d,h,r,c,tile,style='brick'){

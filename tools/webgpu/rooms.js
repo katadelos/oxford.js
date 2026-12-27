@@ -1,5 +1,5 @@
 export async function rooms(device){
-  const url=new URL('rooms.bin',document.getElementById('terrain').href)
+  const url=document.getElementById('terrain').asset('rooms.bin')
   const response=await fetch(url)
   if(!response.ok)throw Error('Cannot load '+url)
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()

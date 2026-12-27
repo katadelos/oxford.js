@@ -4,8 +4,7 @@ import {entranceDepth,recessedEntrance} from '../../architecture/entrance.js'
 import {crossGable} from '../../architecture/gable.js'
 import {brace} from '../../architecture/craft/timber.js'
 import {brickHead,face,gradedSill,groundLevel,iron,run,sides,slate,stack,trim} from '../../architecture/range.js'
-import {cowleyEast as e} from './divinity.js'
-import {cowleyWest as w} from './cowleyShops.js'
+import {cowleyEast as e,cowleyWest as w} from '../../survey/eastStreetSurvey.js'
 
 const red=material('brick','#a45742'),buff=material('brick','#b39870')
 const stock=material('brick','#9d815d'),stone=material('ashlar','#d5c4a2')

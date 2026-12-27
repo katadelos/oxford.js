@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,sash,door,arch,slate,iron,trim,cream,oak,pane,pi,sides} from '../../architecture/range.js'
-import {tree} from '../../landscape/trees.js'
+import {laidHedge} from '../../landscape/v2/hedges.js'
+import {yardTrees} from './isisMeadows.js'
 
 // Berkshire OS 25-inch, South Hinksey village, public houses marked at
 // opposite ends of Manor Road. Compare the surviving blocks on Earth
@@ -418,6 +419,8 @@ function churchLane(s){
 // Leave breaks for the two foldyards and the passage behind the inn.
 function gardens(s){
   function boundary(points,type=0,h=1.16){
+    // Keep the existing posts, rails and their field-side collision.
+    if(type===2)laidHedge(s,points,h,{management:'trimmed',width:1.04,obstacle:false})
     for(let j=1;j<points.length;j++){
       const f=line(s,...points[j-1],...points[j],false),w=f.w
       if(type===0){
@@ -427,10 +430,6 @@ function gardens(s){
         const n=Math.ceil(w/2.73)
         for(let i=0;i<=n;i++)f.box(w*(i/n-.5),h/2-.16,0,.118,h+.48,.139,timber)
         for(const y of [.49,h-.082])f.box(0,y,0,w+.05,.109,.076,'#765f44')
-        if(type===2){
-          for(let i=0;i<2*n;i++)f.ball(w*((i+.5)/(2*n)-.5),h*.519,0,.991,h*(.58+.112*Math.sin(i*7.15)),.61,
-            ['#54602d','#616833','#686e36'][i%3])
-        }
       }
       f.obstacle(0,0,w,.344)
     }
@@ -473,10 +472,10 @@ function gardens(s){
     [[-174,2406],[-149,2383]],[[-136,2362],[-121,2355],[-91,2375]],
     [[-152,2423],[-115,2474],[-103,2491]],[[-100,2426],[-63,2470],[-54,2482]],
     [[-57,2423],[-37,2441]],[[-108,2493],[-56,2455],[-42,2444]],
-    [[-70,2495],[-50,2482],[-45,2489]],[[38,2479],[65,2491],[96,2497]],
+    [[-70,2495],[-50,2482],[-45,2489]],[[38,2479],[55,2480],[65,2491],[90,2494]],
     [[11,2568],[52,2536]],[[62,2517],[97,2507]]
   ])boundary(a,2,1.27)
-  for(const [x,z,h] of [[-54,2253,7],[12,2217,7],[28,2224,6],[-17,2239,8],[-6,2252,6],[24,2283,6],
+  yardTrees(s,[[-54,2253,7],[12,2217,7],[28,2224,6],[-17,2239,8],[-6,2252,6],[24,2283,6],
     [57,2246,7],[53,2263,8],[61,2288,6],[41,2292,5],[18,2321,7],[-6,2262,5],
     [-32,2273,6],[-54,2271,7],[-95,2295,6],[-99,2313,7],[-103,2321,5],
     [-44,2329,5],[-66,2345,5],[-88,2344,7],[-118,2353,8],[-133,2359,6],
@@ -486,5 +485,4 @@ function gardens(s){
     [3,2383,7],[-37,2359,5],[-57,2418,6],[-21,2447,7],[-46,2469,6],[-62,2464,9],
     [-77,2482,7],[-95,2505,6],[-110,2488,7],[-31,2461,6],[4,2467,5],
     [41,2486,8],[35,2493,5],[55,2511,5],[59,2536,8],[49,2544,9],[6,2558,7]])
-    tree(s,x,z,h,1897)
 }

@@ -95,6 +95,51 @@ def validate(modules, unit):
     return deps
 
 
+def scene_routes():
+    from oxregistry import routing
+    pin = os.environ.get("OXFORD_PINNED")
+    data = json.loads((Path(pin) / "inputs.json").read_bytes()) if pin else {}
+    return data["routing"] if "routing" in data else routing(), set(data.get("synced", []))
+
+
+def record_path(cache, unit):
+    return cache / (unit[0].replace("/", ".") + "." + unit[1] + ".json")
+
+
+def record_inputs(root, unit, touch, deps):
+    return dict(unit=list(unit), deps=deps, touch=touch,
+                renderer=signature(root / "tools/oxdevelop.js"),
+                instrument=signature(TOOLS / "oxdevelop.cjs"),
+                trace=signature(TOOLS / "oxtrace.cjs"),
+                parser=signature(TOOLS / "oxregister.cjs"),
+                terrain=signature(root / "src/data/terrain.bin"))
+
+
+def recorded_plot(key, touch):
+    """An explicit owner takes precedence in locate(). Reuse that decision
+    only while every file in its measured import closure is unchanged.
+    An edit adding an import changes the importing file's stamp.
+    """
+    routes, _ = scene_routes()
+    if key not in routes["plots"]:
+        return
+    unit = tuple(routes["plots"][key])
+    city = Session()
+    try:
+        record = json.loads(record_path(city.cache / "registry", unit).read_bytes())
+        inputs = record["inputs"]
+        deps = inputs["deps"]
+        if source(unit) not in deps or inputs != record_inputs(city.root, unit, touch, deps):
+            return
+        if any(signature(city.root / path) != stamp for path, stamp in deps.items()):
+            return
+    except FileNotFoundError:
+        return
+    for model in record["models"]:
+        if model["id"] == key:
+            return unit, model
+
+
 class Registry:
     def __init__(self, session="registry", touch=True):
         self.city = Session()
@@ -102,14 +147,10 @@ class Registry:
         self.cache = self.city.cache / "registry"
         self.touch = touch
         self.modules = graph(self.city.root, self.cache)
-        from oxregistry import routing
-        pin = os.environ.get("OXFORD_PINNED")
-        data = json.loads((Path(pin) / "inputs.json").read_bytes()) if pin else {}
-        routes = data["routing"] if "routing" in data else routing()
+        routes, self.moved = scene_routes()
         self.plots = {key: tuple(unit) for key, unit in routes["plots"].items()}
         self.near = routes["neighbours"]
         self.groups = routes["groups"]
-        self.moved = set(data.get("synced", []))
         areas = self.city.root / "tools/oxregions.json"
         self.areas = json.loads(areas.read_bytes()) if areas.exists() else {}
         self.units = {}
@@ -200,13 +241,10 @@ class Registry:
         for unit in dict.fromkeys(units):
             if unit in self.models:
                 continue
-            path = self.cache / (unit[0].replace("/", ".") + "." + unit[1] + ".json")
+            path = record_path(self.cache, unit)
             paths[unit] = path
             deps = validate(self.modules, unit)
-            stamps[unit] = dict(unit=list(unit), deps=deps, touch=self.touch,
-                                renderer=signature(self.city.root / "tools/oxdevelop.js"),
-                                instrument=signature(TOOLS / "oxdevelop.cjs"),
-                                terrain=signature(self.city.root / "src/data/terrain.bin"))
+            stamps[unit] = record_inputs(self.city.root, unit, self.touch, deps)
             if path.exists():
                 data = json.loads(path.read_bytes())
                 if data["inputs"] == stamps[unit] and "sites" in data:

@@ -1,3 +1,4 @@
+import {bogieOffset} from './dimensions.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {placed} from '../core/placement.js'
@@ -8,7 +9,7 @@ import {placed} from '../core/placement.js'
 // The window groups, end connection and clerestory follow No. 2836 at
 // Tyseley, July 1947 (HMRS AEL418, warwickshirerailways.com/gwr/gwrt2971.htm).
 // Corridor-side openings, bay widths, fittings and this formation are inferred.
-export const coachLength=16.8, coachFloor=1.18, bogieOffset=5.41, aisle=-.81
+export const coachFloor=1.18, aisle=-.81
 export const axleOffset=1.295
 const half=7.925, pitch=1.75, lav=.925, first=-half+lav+pitch/2
 export const bays=Array.from({length:8},(_,i)=>first+i*pitch+(i>=5?lav:0))

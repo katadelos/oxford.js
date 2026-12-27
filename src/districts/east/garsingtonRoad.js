@@ -1,13 +1,5 @@
 import {house,outbuilding,brick,stone} from './oldHeadingtonFabric.js'
 
-export const garsingtonRoadViews=[
-  ['Garsington Road fork',4760,3173,104,3],
-  ['Northfield Farm',5427,3168,9,4],
-  ['Great Leys Farm',5929,4169,232,5],
-  ['Kiln Farm',6265,3920,303,5],
-  ['Garsington nursery',6322,3707,35,4]
-]
-
 // NLS OS 25-inch, SP 55 03 to SP 57 02, c.1910. Ranges from the
 // shaded footprints. Use of individual wings, walling and roofs inferred.
 function farms(){

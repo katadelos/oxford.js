@@ -1,9 +1,12 @@
 import {Color} from 'three'
+import {standlakeBanks} from '../../survey/standlakeMasks.js'
+import {cartTurns,meadowEdges,millCloses,millStems} from './standlakeMeadows.js'
 import {groundLevel,run} from '../../architecture/range.js'
 import {mouldings,patch,repeatRelief} from '../../architecture/nearby.js'
 import {path,parcel,oval} from '../../landscape/cover.js'
 import {broadleaf,gardenTree,willow} from '../../landscape/trees.js'
 import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {grainCycle,hayCycle,workedAt} from '../../landscape/v2/husbandry.js'
 import {plantStand} from '../../landscape/v2/trees.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
@@ -22,65 +25,13 @@ function bankEnd([a,b],next){
   draw(new Color('#636733'),rows)
 }
 
-// OS SP38/39/40 02–04, 1910. Of the Vale generated traces, 197 touch
-// the inset. Keep the long hedges and standards. The short runs below
-// pick up missed field ends on the road or a ditch under tree symbols.
-// Thorn management and the positions of individual gates are inferred.
 function limits(s){
-  const haw={hawthorn:9,blackthorn:1}
-  const mix={hawthorn:6,blackthorn:2,hazel:2}
-  const boundaries=[]
-  function bank(kind,points,management,species,brush){
-    boundaries.push({id:boundaries.length,points,gaps:[],kind,management,species,brush})
-    if(kind==='hedge'){
-      bankEnd(points[0],points[1])
-      bankEnd(points.at(-1),points.at(-2))
-    }
+  for(const {kind,points} of standlakeBanks)if(kind==='hedge'){
+    bankEnd(points[0],points[1])
+    bankEnd(points.at(-1),points.at(-2))
   }
-  const hedge=(points,species=haw,management='trimmed',brush=1)=>bank('hedge',points,management,species,brush)
-  const ditch=points=>bank('ditch',points)
-  const rail=points=>bank('fence',points)
-
-  // The broken shoulders of 232 and 233. Keep the side lane opposite,
-  // and the pump and yard of 247 open. Ends meet the hanging posts.
-  hedge([[-12345,2152],[-12338,2169],[-12333,2184],[-12332,2198],[-12333,2206],[-12338.34,2220.03]],haw,'laid',-1)
-  hedge([[-12339.66,2223.97],[-12352,2257],[-12370,2295]],mix,'trimmed',-1)
-  hedge([[-12463,2544],[-12467,2556],[-12498.39,2632.16]],mix,'laid',-1)
-  hedge([[-12499.99,2636],[-12505,2649],[-12517,2684],[-12521,2697]],haw,'trimmed',-1)
-  // The two ends of the field share the long NW–SE drilling direction.
-  hedge([[-11804,2777],[-11799,2770],[-11766.8,2727.48]],haw,'trimmed',-1)
-  hedge([[-11764.28,2724.16],[-11725,2673]],mix,'laid',-1)
-  hedge([[-11382,3980],[-11338.76,4022.9]],mix,'trimmed',-1)
-  hedge([[-11335.82,4025.84],[-11296,4065]],haw,'laid',-1)
-  // The lower closes between the two arms of the former common.
-  // Ditches at 24/32 and 45, with an unbanked crossing between 30–31.
-  ditch([[-11408,3971],[-11355,4024],[-11288,4091],[-11234,4140]])
-  hedge([[-11539,3859],[-11521,3870]],mix,'overgrown',-1)
-  hedge([[-11452,3919],[-11415,3948],[-11405,3958]],haw,'laid',-1)
-  hedge([[-11266,4094],[-11240,4117]],haw,'trimmed',-1)
-  // South of 124, the lane runs between two unconnected long closes.
-  hedge([[-12426,3625],[-12336,3500]],mix,'overgrown')
-  hedge([[-12273,3431],[-12220,3357]],haw,'trimmed')
-  hedge([[-12243,3199],[-12221,3226],[-12189,3257]],haw,'trimmed',-1)
-  // Malthouse paddock backs. POX0200486 (pre-1914) shows a rail
-  // division, mature open trees and short uneven turf beside barns.
-  // Its precise viewpoint is not established.
-  rail([[-12714,2950],[-12735,2924],[-12726,2892]])
-  rail([[-12723,2887],[-12715,2861]])
-  hedge([[-12928,3296],[-12882,3255]],mix,'laid')
-  hedge([[-12957,3325],[-13027,3397]],haw,'trimmed',-1)
-  // The meadow-side of the school walk. Leave the junction of both
-  // footpaths entirely clear, including the turn towards the churchyard.
-  rail([[-11317,2985],[-11289,3005],[-11255,3030]])
-  rail([[-11323,2993],[-11262,3046]])
-  hedge([[-11278,3089],[-11355,3031]],mix,'laid')
-  ditch([[-11100,2619],[-11095,2698],[-11085,2752],[-11076,2828]])
-  ditch([[-11032,2409],[-11009,2452],[-10983,2496]])
-  ditch([[-10807,3095],[-10707,3027]])
-  ditch([[-10608,2794],[-10580,2863],[-10545,2892],[-10524,2936]])
-  ditch([[-10454,3078],[-10301,3019]])
-  ditch([[-10587,4184],[-10531,4209],[-10455,4230]])
-  farmlandV2(s,{parcels:[],boundaries,paths:[]})
+  farmlandV2(s,{parcels:millCloses,boundaries:standlakeBanks,paths:cartTurns})
+  meadowEdges()
 }
 
 const shade={colour:'#778448',height:.12*current.growth,priority:-2}
@@ -146,6 +97,7 @@ function standards(s){
   ])stems.push([a,b,h,'pollard'])
   for(const [a,b,h] of [[-12751,2921,11.7],[-12748,2948,13.7],[-12737,2975,10.1],
     [-12518,2606,11.3],[-12526,2781,10.4],[-11374,4006,10.5]])stems.push([a,b,h,'ash'])
+  stems.push(...millStems)
   plantStand(s,stems.map(([a,b,height,species],i)=>({a,b,height,species,seed:384020+i})))
   for(const [a,b,h] of [[-12560,2713,13],[-12529,2742,10.65],[-12570,2760,12.4],
     [-12780,2908,13.7],[-12435,2994,9.32],[-11360,3065,12.2],
@@ -180,6 +132,7 @@ function ears(host){
 }
 
 function drills(a,b,headland){
+  if(grainCycle(workedAt(a,b).tone,current.day).stage!=='grain')return
   const c=Math.cos(42*Math.PI/180),s=Math.sin(42*Math.PI/180)
   const f=run(a-21*c,b-21*s,a+21*c,b+21*s)
   const rand=random(a-b),plants=[]
@@ -258,6 +211,7 @@ function looseHay(host){
 }
 
 function gathered(a,b){
+  if(hayCycle(workedAt(a,b).tone,current.day).stage!=='cut')return
   const c=Math.cos(43*Math.PI/180),s=Math.sin(43*Math.PI/180)
   const f=run(a-c*21,b-s*21,a+c*21,b+s*21)
   const draw=patch(f,130),rand=random(3910),wisps=[]
@@ -300,14 +254,19 @@ export function standlakeFlora(s){
     [-11771,2731,-11796,2764],[-11760,2722,-11730,2682],
     [-12423,3623,-12364,3540],[-12335,3503,-12364,3540],
     [-12976,3344,-13006,3376],[-11370,3995,-11347,4018],[-11327,4037,-11301,4062],
-    [-11280,2989,-11254,3012],[-11273,3051,-11310,3020]
+    [-11280,2989,-11254,3012],[-11273,3051,-11310,3020],
+    [-10650,3477,-10633,3465],[-10434,3597,-10430,3572]
   ])
   fringe(true,[
     [-11408,3971,-11355,4024],[-11355,4024,-11288,4091],
     [-11408,2441,-11399,2497],[-11383,2596,-11393,2567],
     [-11100,2620,-11095,2698],[-11095,2698,-11085,2752],
     [-11085,2752,-11076,2828],[-11076,3048,-11043,3076],
+    [-11121,2965,-11115,2976],[-11100,2994,-11090,3005],
     [-10853,3218,-10817,3238],[-10786,3263,-10752,3285],
+    [-10624,3402,-10622,3418],[-10622,3418,-10618,3441],
+    [-10590,3486,-10580,3482],[-10574,3481,-10560,3482],
+    [-10497,3372,-10460,3380],[-10440,3369,-10429,3386],
     [-10608,2794,-10580,2863],[-10621,3459,-10614,3477],
     [-10580,3461,-10569,3477],[-10545,3631,-10513,3692],
     [-10446,3771,-10453,3797],[-10499,3901,-10550,3929],

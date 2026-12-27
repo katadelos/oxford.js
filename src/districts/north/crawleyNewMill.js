@@ -7,13 +7,12 @@ import {industrialFlue,blanketBale} from '../../architecture/industrial.js'
 import {parcel,path,gravel,clay,lawn} from '../../landscape/cover.js'
 import {axle,drum,frameEnds,trestle,hamper} from '../../architecture/textile.js'
 import {millWheelRotor} from '../../architecture/millGear.js'
-import {broadleaf} from '../../landscape/trees.js'
-import {millPlan,millHall,millLight,worksRange,millGarden,palings,handtruck} from './crawleyMillPlots.js'
+import {millStand} from './millBanks.js'
+import {newMillPlan as works} from './crawleyMillLevels.js'
+import {millHall,millLight,worksRange,millGarden,palings,handtruck} from './crawleyMillPlots.js'
 
 const wall=material('rubble','#c7bda5'),lime='#bcae90',ash='#d2c29f',oak='#594434',iron='#3c3a34'
 const source='OS 25-inch SP3411 New Mill (Woollen), plot 26. POX0115664 (1895), VCH XIV pp.236–47 nn.197–200'
-const works=millPlan([-16799,-4493],[-16749,-4528],10.4,20.81,[[-26.7,1.88,5.84],[-19.1,1.72,4.54],[3.8,2.14,4.22]])
-export const newMillFloor=works.deck
 
 // The steep three-dormer roof in Early's EAT-10-015B (POX0440518)
 // predates the 1883 fire (POX0441079). Use Taunt's rebuilt mill,
@@ -229,6 +228,6 @@ function yards(ground){
   handtruck(-16754.6,-4520.41,-.59)
   // The tree obscuring the SE lights in POX0115664 stands between
   // the loading bay and the camera. Its precise planting is inferred.
-  if(ground)for(const p of [[-16767,-4496,7.15],[-16722,-4554,5.74],[-16757,-4562,4.73],
-    [-16780,-4566,4.29],[-16726,-4503,5.32]])broadleaf(ground,...p)
+  if(ground)millStand(ground,[['ash',-16767,-4496,7.15],['hazel',-16722,-4554,5.74],
+    ['orchard',-16757,-4562,4.73],['orchard',-16780,-4566,4.29],['orchard',-16726,-4503,5.32]])
 }

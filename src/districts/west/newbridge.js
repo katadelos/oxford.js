@@ -1,46 +1,15 @@
+import {hardwickBridges as bridges,hardwickGrade as grade} from './newbridgeLevels.js'
 import {farm,innSheds} from './newbridgeFarm.js'
-import {banks,landingDeck} from './newbridgeBanks.js'
+import {banks} from './newbridgeBanks.js'
 import {newbridgeFields} from './newbridgeFields.js'
-import {bridgeDeck,crossings} from './newbridgeBridge.js'
-import {cornMill,millFloor} from './newbridgeMill.js'
+import {crossings} from './newbridgeBridge.js'
+import {cornMill} from './newbridgeMill.js'
 import * as T from 'three'
 import {site} from '../../core/site.js'
-import {world} from '../../survey/southRoads.js'
-import {heightAt} from '../../landscape/terrain.js'
 import {trim,sides} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {stone,buff} from '../east/oldHeadingtonFabric.js'
-import {inns,innFloor} from './newbridgeInns.js'
-
-// Existing Hardwick crossing belongs to the Vale assembly. Keep its
-// surveyed axis, deck and approach recipe independent of the Thames.
-const bridges=[
-  [-11676.6,1043.65,15,-.1,4.6,6.09,1,7,4.72]
-].map(([a,b,da,db,width,y,n,apron,bed])=>{
-  const length=Math.hypot(da,db)
-  return {a,b,c:da/length,s:db/length,angle:Math.atan2(db,da),width,y,n,apron,bed,r:length/2}
-})
-
-function grade({a,b,c,s,r,y,apron},x){
-  if(Math.abs(x)<=r)return y
-  const end=Math.sign(x)*(r+apron)
-  const h=heightAt(...world(a+c*end,b+s*end))+.05
-  return y+(h-y)*(Math.abs(x)-r)/apron
-}
-
-export function valeDeck(a,b){
-  if(b>4400){
-    if(a>=-10823&&a<=-10790&&b>=4620&&b<=4647)return millFloor(a,b)
-    return bridgeDeck(a,b)??innFloor(a,b)??landingDeck(a,b)
-  }
-  if(a< -11695||a> -11660||b<1038||b>1049)return null
-  for(const q of bridges){
-    const u=a-q.a,v=b-q.b,x=u*q.c+v*q.s,z=v*q.c-u*q.s
-    if(Math.abs(x)<=q.r+q.apron&&Math.abs(z)<=q.width/2+.05)
-      return Math.max(grade(q,x),heightAt(...world(a,b)))
-  }
-  return null
-}
+import {inns} from './newbridgeInns.js'
 
 // A pair of circular arcs meeting at a point. The extruded section forms
 // both spandrels and the open soffit. Stone rings follow the same curve.

@@ -3,6 +3,7 @@ import {mitres} from '../../survey/streetProfile.js'
 import {curbridgeProfiles,outskirtsPaths} from '../../survey/curbridge.js'
 import {current} from '../../landscape/v2/season.js'
 import {parcel,path,gravel,clay,oval} from '../../landscape/cover.js'
+import {gateWear} from '../../landscape/v2/wear.js'
 import {gateSet} from './curbridgeWalls.js'
 
 const shoulder={colour:'#aa996f',height:.025,priority:8}
@@ -54,7 +55,9 @@ function edges(rows,index){
     for(const [i,[a,b,,,,gate]] of rows.entries())if(gate===(k<0?'L':'R')){
       const [u,v]=normals[i],h=Math.hypot(u,v),x=v/h,z=-u/h
       const [A,B]=point(i,k,margin(i))
-      gateSet(A-2.34*x,B-2.34*z,A+2.34*x,B+2.34*z,k)
+      const from=[A-2.34*x,B-2.34*z],to=[A+2.34*x,B+2.34*z]
+      gateSet(...from,...to,k)
+      gateWear({from,to})
       parcel([[a-x*3.66,b-z*3.66],[a+x*3.66,b+z*3.66],[A+x*2.248,B+z*2.248],
         [A-x*2.248,B-z*2.248]],wear)
       path([[A,B],point(i,k,margin(i)+5.64)],2.81,loam)
@@ -124,7 +127,15 @@ export function curbridgeLanes(){
   for(const [a,b,r] of [[-17973,-2098,1.37],[-17696,-1858,-.789],[-16826,-1490,.994],
     [-17034,-2667,-.79],[-17385,-2390,-.902],[-16613,-1022,-.11]])
     oval(a,b,5.4,1.51,r,shoulder)
-  for(const [line,w] of outskirtsPaths.slice(4,7))path(line,w,{...clay,colour:'#af9c70',priority:21})
+  for(const [line,w] of outskirtsPaths.slice(4,7)){
+    path(line,w+.82,{...cut,priority:12})
+    path(line,w,{...clay,colour:'#af9c70',priority:21},'track')
+  }
+  // Damp approaches widen where a boot leaves the boards for the clay.
+  // Use the actual survey alignment, no raised slab across the field.
+  for(const [x,z,t] of [[-17744,-2016,-.87],[-17739,-2021,-.87],
+    [-16750.25,-1562.35,-1.4],[-16749.06,-1567.35,-1.28]])
+    oval(x,z,1.98,.911,t,loam)
   crossing(-17743.89,-2015.87,-17739.51,-2021.06,true)
   crossing(-16750.2,-1562.95,-16749.18,-1566.9,false)
 }

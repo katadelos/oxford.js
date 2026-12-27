@@ -1,3 +1,4 @@
+import {uploadVolume} from '../core/volume.js'
 import * as T from 'three'
 import {mobile} from '../core/device.js'
 import {maxGlazingDepth} from '../core/facade.js'
@@ -14,9 +15,10 @@ export function wallDeposits(air,renderer){
   texture.format=T.RedFormat
   texture.wrapS=texture.wrapR=T.RepeatWrapping
   texture.minFilter=texture.magFilter=T.LinearFilter
-  // The staging view shares the CPU data. Keep the complete volume
-  // current for a context restore, but upload only newly exposed strips.
-  const staging=new T.Data3DTexture(bytes,width,rows,width),box=new T.Box3()
+  // A two-metre step spans 10 or 12 bytes. Gather each east-west
+  // strip in pairs so both renderers upload only the changed texels.
+  const step=2,pairs=new Uint16Array(bytes.buffer)
+  const band=new Uint16Array(step*scale/2*rows*width),column=new Uint8Array(band.buffer)
   let resident=false
   texture.onUpdate=()=>{resident=true}
   const base=new T.Vector3(),matrix=new T.Matrix4()
@@ -67,7 +69,6 @@ export function wallDeposits(air,renderer){
   }
   // A two-metre step divides the volume exactly. An incoming strip
   // always replaces the outgoing one at the same texture coordinates.
-  const step=2
   function strip(dx,dz){
     const x0=dx>0?width-dx:0,x1=dx<0?-dx:width
     const z0=dz>0?width-dz:0,z1=dz<0?-dz:width
@@ -79,10 +80,14 @@ export function wallDeposits(air,renderer){
       for(let i=k;i<k+w;i++)bytes[i]=0
     }
     for(const parts of cache.values())for(const part of parts)paint(part,x0,z0,x1,z1,ox,oz)
-    box.min.set(dx?x:0,0,dz?z:0)
-    box.max.set(box.min.x+w,rows,box.min.z+d)
-    if(texture.userData.writeStrip)texture.userData.writeStrip(box)
-    else renderer.copyTextureToTexture(staging,texture,box,box.min)
+    let data
+    if(dx){
+      for(let i=x/2,j=0;i<pairs.length;i+=width/2)
+        for(let k=0;k<w/2;k++)band[j++]=pairs[i+k]
+      data=column
+    }else data=bytes.subarray(z*rows*width,(z+d)*rows*width)
+    if(texture.userData.writeStrip)texture.userData.writeStrip(data,dx?x:0,dz?z:0,w,d)
+    else uploadVolume(renderer,texture,data,dx?x:0,0,dz?z:0,w,rows,d)
   }
   function update(eye,nearby){
     // Shelter fades out by 19 m. Leave a guard for the widest tap
@@ -110,7 +115,6 @@ export function wallDeposits(air,renderer){
       // Shift by whole periods only, keeping the original texel origin.
       base.x+=Math.floor((x-span/2-base.x)/span)*span
       base.z+=Math.floor((z-span/2-base.z)/span)*span
-      if(!texture.userData.writeStrip)renderer.state.activeTexture(renderer.getContext().TEXTURE0)
       if(sx)strip(sx,0)
       if(sz)strip(0,sz)
       return

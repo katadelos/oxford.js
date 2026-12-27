@@ -1,9 +1,12 @@
+import {burfordPastures} from './burfordPastures.js'
 import {run,gradedSill,stack,pi,sides,iron,oak} from '../../architecture/range.js'
 import {house,barn,boundary} from './ducklington.js'
-import {hedge} from './duckWest.js'
+import {orchard94} from './asthallPastures.js'
 import {stoneRoof,rubble,honey,ashlar,green} from './burfordStone.js'
 import {plot,light,entry} from './burfordStreetsPlots.js'
-import {broadleaf,tree,willow} from '../../landscape/trees.js'
+import {tree} from '../../landscape/trees.js'
+import {fieldTrees} from '../../landscape/v2/fieldTrees.js'
+import {fieldSeed} from '../../landscape/v2/fieldEcology.js'
 import {parcel,lawn,path,pasture,gravel} from '../../landscape/cover.js'
 import {burfordWalks} from '../../survey/burfordRoad.js'
 
@@ -158,11 +161,7 @@ function asthallFields(g){
   house([-22150,-4597,-22162,-4596],6.92,4.57,2.54,'wdww','www-')
   path([[-22185,-4598],[-22209,-4598],[-22224,-4597]],2.69)
   parcel([[-22173,-4629],[-22047,-4636],[-22042,-4593],[-22173,-4585]],lawn)
-  hedge([[-22176,-4629],[-22044,-4637],[-22042,-4587],[-22172,-4581]],1.09)
-  for(let j=0;j<3;j++)for(let i=j===2?2:0;i<8;i++){
-    const a=-22170+16.28*i+1.42*Math.sin(i+j)
-    broadleaf(g,a,-4621+13*j-i*.91+1.59*Math.sin(a),4.96+.85*Math.cos(a),true)
-  }
+  orchard94(g)
   house([-22187,-4426,-22186,-4415],6.19,4.31,2.47,'wdw','www')
   barn([-22209,-4405,-22210,-4428],4.21,3.01,1.84,stoneRoof)
   barn([-22207,-4424,-22194,-4424],4.08,2.86,1.92,stoneRoof)
@@ -196,20 +195,30 @@ function eastFarms(g){
 // Tree symbols and copses alongside the meanders. Leave the hay meadows
 // open. The interval between pollards and the crown spreads are inferred.
 function riverMeadows(g){
-  const stands=[[-25283,-5364,66,121],[-25137,-5313,29,47],[-24635,-4964,71,14],
-    [-24481,-4991,65,22],[-24219,-5037,55,-46],[-23981,-5071,39,-41],
-    [-23795,-5332,53,22],[-23414,-5474,89,4],[-23169,-5482,53,47],
-    [-22671,-5150,42,29],[-22489,-5114,23,35],[-22201,-5059,44,-19],
+  const stands=[[-24219,-5037,55,-46],
+    [-22489,-5114,23,35],[-22201,-5059,44,-19],
     [-21942,-5035,33,-29],[-21786,-5152,58,-17],[-21577,-5073,55,27],
     [-21436,-4801,21,60],[-21372,-4624,11,181],[-20812,-4220,85,-87]]
+  const records=[]
+  function plant(a,b,i){
+    const standard=i%3===1,height=standard?9+2.5*Math.sin(a):6.72+1.57*Math.cos(b)
+    const diameter=height*(standard?.051:.117)
+    records.push({a,b,height,width:height*(standard?.79:.84),
+      species:standard?'alder':'pollard',seed:fieldSeed(a,b)})
+    g.block(a,b,diameter,diameter)
+  }
+  // SP2811, first bend below the Swan. The chord cuts through the
+  // present channel. Follow the south-west bank all the way round.
+  const bend=[[-22674,-5145],[-22666,-5139],[-22658,-5128],[-22650,-5118]]
+  for(const [i,[a,b]] of bend.entries())plant(a,b,i)
   for(const [x,z,dx,dz] of stands){
     const n=Math.ceil(Math.hypot(dx,dz)/16)
     for(let i=0;i<n;i++){
       const a=x+dx*i/n+3*Math.cos(i+x),b=z+dz*i/n+3*Math.sin(i+z)
-      if(i%3===1)broadleaf(g,a,b,9+2.5*Math.sin(a),true)
-      else willow(g,a,b,6.72+1.57*Math.cos(b))
+      plant(a,b,i)
     }
   }
+  fieldTrees(g,records,[],{worldSpace:false})
   parcel([[-23183,-5393],[-23077,-5331],[-22917,-5202],[-23054,-5027],[-23249,-5081]],pasture)
   parcel([[-22592,-4965],[-22468,-4880],[-22544,-4765],[-22580,-4640],[-22814,-4751]],pasture)
 }
@@ -217,6 +226,7 @@ function riverMeadows(g){
 export function burfordFarms(g){
   for(const [line,w] of burfordWalks)path(line,w)
   westFarms()
+  burfordPastures(g)
   barrow(g)
   asthallFields(g)
   eastFarms(g)

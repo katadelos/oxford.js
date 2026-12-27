@@ -1,8 +1,9 @@
+import {plantStand} from '../../landscape/v2/trees.js'
 import {site} from '../../core/site.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {broadleaf} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {hedge} from './duckWest.js'
+import {hedge,fruitTrees} from './kidlingtonMargins.js'
 import {masonry} from '../../architecture/materials.js'
 import {run,face,pitch,passage,door,opening,stack,arch,pi,sides,trim,iron,oak,lead,slate} from '../../architecture/range.js'
 import {shell,house,outbuilding,boundary,sash,bay,gable,sign,stone,buff,lime,tile,brick,green} from '../east/oldHeadingtonFabric.js'
@@ -173,8 +174,8 @@ function churchyard(g){
   gate.cyl(0,3.62,0,.06,.34,.26,iron,4,0,0,pi/4)
   gate.cyl(0,3.04,0,.28,.09,.13,iron,4,0,0,pi/4)
   // Broad, low yew crowns flanking the path (appraisal p.18).
-  broadleaf(g,-1311.8,-8272.3,9.6,true)
-  broadleaf(g,-1299.7,-8270.3,9.3,true)
+  plantStand(g,[{species:'yew',a:-1311.8,b:-8272.3,height:9.6,seed:491481},
+    {species:'yew',a:-1299.7,b:-8270.3,height:9.3,seed:491482}])
   broadleaf(g,-1260,-8280,13.4)
   broadleaf(g,-1322,-8314,12.8)
   // Stones were levelled in 1954. Spacing and head shapes inferred.
@@ -437,7 +438,7 @@ function manorFarm(){
 // The Britannia at 5 Church Street. Kelly's Oxfordshire, p.123
 // (Leicester Historical Directories, image 307689), OS PH leader
 // and Cherwell pp.21,80. The hanging sign and shop fittings inferred.
-function britannia(){
+function britannia(g){
   const pub=run(-1459.1,-7929.1,-1454,-7937.9)
   const back=shell(pub,8.04,6.19,2.51,stone,slate)
   for(const k of sides){
@@ -498,13 +499,14 @@ function britannia(){
   boundary([[-1433.6,-7953],[-1425.8,-7952.2],[-1395.6,-7960.6]],.84)
   path([[-1438,-7952.4],[-1431,-7950.6],[-1422,-7950],[-1414,-7952]],2.68)
   path([[-1436,-7956],[-1425,-7956.3],[-1418,-7961],[-1416.7,-7968.8]],3.15)
-  hedge([[-1450,-7921],[-1427,-7906.5],[-1425,-7941],[-1421,-7945]])
-  hedge([[-1427,-7963],[-1415.8,-7987],[-1405.4,-8009],[-1391,-8033]],1.33)
+  hedge(g,[[-1450,-7921],[-1427,-7906.5],[-1425,-7941],[-1421,-7945]])
+  hedge(g,[[-1427,-7963],[-1415.8,-7987],[-1405.4,-8009],[-1391,-8033]],1.33)
 }
 
 // The orchard symbols indicate extent and row direction. Individual
 // fruit trees, hedge heights and garden planting are interpretations.
 function orchards(g){
+  const trees=[]
   function fruit(plot,turn){
     parcel(plot,lawn)
     const c=Math.cos(turn),s=Math.sin(turn)
@@ -518,7 +520,7 @@ function orchards(g){
         const [u,v]=plot[n],[U,V]=plot[(n+1)%plot.length]
         if((v>z)!==(V>z)&&x<u+(U-u)*(z-v)/(V-v))inside=!inside
       }
-      if(inside)broadleaf(g,x,z,5.83+1.53*Math.sin(i*7+j+a),true)
+      if(inside)trees.push([x,z,5.83+1.53*Math.sin(i*7+j+a)])
     }
   }
   // 117 behind the two villas, 128 east of the Grove, 149 and the
@@ -528,13 +530,13 @@ function orchards(g){
   fruit([[-1499,-7950],[-1474,-7996],[-1444,-7981],[-1476,-7940]],.46)
   fruit([[-1471,-7999],[-1455,-8044],[-1435,-8035],[-1452,-7991]],.44)
   fruit([[-1418,-7920],[-1419,-7941],[-1404,-7946],[-1409,-7921]],-.12)
-  hedge([[-1499,-7947],[-1474,-7999],[-1454,-8049.8]],1.35)
-  hedge([[-1474,-7999],[-1448,-7988],[-1433,-7979]],1.19)
-  hedge([[-1460,-8153],[-1419,-8145],[-1367,-8132]])
-  hedge([[-1410,-8173],[-1458,-8185],[-1463,-8153]])
-  hedge([[-1277,-8217],[-1281,-8185],[-1288,-8119]])
-  hedge([[-1252,-8219],[-1254,-8086],[-1291,-8095]])
-  hedge([[-1396,-8224],[-1377,-8219],[-1368,-8240],[-1365,-8273]])
+  hedge(g,[[-1499,-7947],[-1474,-7999],[-1454,-8049.8]],1.35)
+  hedge(g,[[-1474,-7999],[-1448,-7988],[-1433,-7979]],1.19)
+  hedge(g,[[-1460,-8153],[-1419,-8145],[-1367,-8132]])
+  hedge(g,[[-1410,-8173],[-1458,-8185],[-1463,-8153]])
+  hedge(g,[[-1277,-8217],[-1281,-8185],[-1288,-8119]])
+  hedge(g,[[-1252,-8219],[-1254,-8086],[-1291,-8095]])
+  hedge(g,[[-1396,-8224],[-1377,-8219],[-1368,-8240],[-1365,-8273]])
   // The orchard walk to Mill End. Breaks in the hedges leave room for
   // the footpath as it passes from the west orchard into the meadow.
   fruit([[-1206,-7875],[-1143,-7936],[-1106,-7858],[-1176,-7825]],-.48)
@@ -544,21 +546,20 @@ function orchards(g){
   fruit([[-1150,-7695],[-1135,-7722],[-1097,-7753],[-1015,-7695]],.57)
   fruit([[-1012,-7888],[-935,-7936],[-796,-7898],[-841,-7863],[-945,-7880],[-978,-7857]],.24)
   fruit([[-884,-7845],[-849,-7830],[-910,-7696],[-940,-7704],[-930,-7743]],.38)
-  hedge([[-1197,-7901],[-1140,-7940],[-1105,-7871],[-1097,-7842],[-1087,-7770]])
-  hedge([[-1175,-7823],[-1099,-7849],[-1047,-7867],[-1017,-7883]])
-  hedge([[-1007,-7888],[-935,-7940],[-943,-7866],[-973,-7844]])
-  hedge([[-1177,-7780],[-1095,-7801],[-1038,-7816],[-986,-7833]])
-  hedge([[-944,-7865],[-851,-7828],[-915,-7697],[-942,-7705]])
-  hedge([[-949,-7743],[-973,-7730],[-998,-7717],[-1038,-7737]],1.3)
+  fruitTrees(g,trees)
+  hedge(g,[[-1197,-7901],[-1140,-7940],[-1105,-7871],[-1097,-7842],[-1087,-7770]],1.26,'laid',-1)
+  hedge(g,[[-1175,-7823],[-1099,-7849],[-1047,-7867],[-1017,-7883]],1.09,'laid')
+  hedge(g,[[-1007,-7888],[-935,-7940],[-943,-7866],[-973,-7844]],1.17,'laid',-1)
+  hedge(g,[[-1177,-7780],[-1095,-7801],[-1038,-7816],[-986,-7833]],1.12,'laid')
+  hedge(g,[[-944,-7865],[-851,-7828],[-915,-7697],[-942,-7705]],1.62,'overgrown',-1)
+  hedge(g,[[-949,-7743],[-973,-7730],[-998,-7717],[-1038,-7737]],1.3,'laid')
   for(const p of [
     [-1392,-8212,7],[-1378,-8208,8],[-1408,-8147,11],[-1377,-8139,9],
     [-1344,-8137,9],[-1326,-8136,12],[-1316,-8150,6],[-1357,-8187,10],
     [-1334,-8195,9],[-1326,-8217,10],[-1336,-8243,8],[-1324,-8258,7],
     [-1299,-8242,7],[-1304,-8231,6],[-1266,-8240,8],[-1233,-8260,7],
     [-1442,-8064,8],[-1441,-8007,8],[-1439,-8002,11],[-1453,-7960,8],
-    [-1411,-7995,10],[-1424,-7964,8],[-1440,-7923,10],[-1421,-7907,12],
-    [-1228,-8384,11],[-1203,-8524,9],[-1224,-8540,11],[-1250,-8554,12],
-    [-1278,-8563,10],[-1296,-8569,9]
+    [-1411,-7995,10],[-1424,-7964,8],[-1440,-7923,10],[-1421,-7907,12]
   ])broadleaf(g,...p)
 }
 
@@ -568,6 +569,6 @@ export function kidlingtonChurch(g){
   upperStreet()
   grove()
   manorFarm()
-  britannia()
+  britannia(g)
   orchards(g)
 }

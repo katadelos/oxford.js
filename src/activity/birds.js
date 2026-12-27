@@ -4,7 +4,7 @@ import {grid,world} from '../survey/southRoads.js'
 import {nearbyStreets} from './routes.js'
 import {schoolsPoint,schoolsOrigin} from '../survey/radcliffeSurvey.js'
 import {nearestBank} from '../water/valley.js'
-import {signedDistance} from '../water/waterways.js'
+import {signedDistance} from '../water/channelLevels.js'
 import {heightAt} from '../landscape/terrain.js'
 
 const tau=2*Math.PI

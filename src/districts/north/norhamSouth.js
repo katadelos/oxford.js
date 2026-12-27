@@ -11,12 +11,6 @@ import {tree} from '../../landscape/trees.js'
 // No. 1 lacks the 1903 bay, 11 its 1899 extension,
 // 13 the Osler wing, 19 the 1909 music room.
 // Bay groups except at Gunfield, rear lights and garden planting inferred.
-export const norhamSouthViews=[
-  ['Norham Gardens',231,-888,64,1.7,6],
-  ['Parkside villas',335,-931,92,1.7,7],
-  ['Gunfield',515,-1066,158,1.7,16],
-  ['Norham villas from above',354,-818,338,97,-46]
-]
 const brick='#a55a40',russet='#955039',buff='#b99a73',cream='#e0d0b4',stone='#c7ae8a',
   slate='#515357',tile='#874536',pane='#3b4a4b',oak='#513630',pi=Math.PI
 

@@ -10,28 +10,6 @@ import {tree} from '../../landscape/trees.js'
 import {material} from '../../architecture/materials.js'
 import {face,pitch,arch,trim,iron,slate,oak,pane,pi,sides,stack} from '../../architecture/range.js'
 
-// OS Oxford 25-inch, Blackfriars and Folly Bridge. Treadwell's plots
-// around Speedwell bend with the old Overee Lane. Clark's Row remains
-// a narrow path. The wharf street ends before the bank, and the branch
-// off Thames Street leads to the open yards above the retaining wall.
-const way=(width,...points)=>[points,width,true]
-export const friarsRoads=[
-  way(6.1,[218,461],[221,498],[222,502],[222.47,521],[219,543],[219.4,549.83],[217.43,565],[212,616],[210,631],[186,638]),
-  way(3.4,[219.4,549.83],[232,551]),
-  way(6.4,[186,638],[189,676],[195,731],[198,768],[204,817]),
-  way(5.2,[211.07,623.34],[226,626],[245,624.2],[250.6,631],[251.5,654],[253,689],[256.5,721.7],[262.6,798.9]),
-  way(5.1,[251.5,654],[285.6,651],[313,648.1],[316,647.32]),
-  way(5.8,[285.6,651],[294.3,716],[301.8,793.4]),
-  way(7.2,[195,731],[216,726.6],[256.5,721.7],[294.3,716],[336.8,711],[370,702],[412,694],[415.1,694]),
-  way(4.7,[336.8,711],[341,739.3],[344,766],[348,788.3]),
-  way(4.7,[262.6,798.9],[301.8,793.4],[348,788.3]),
-  way(3.2,[341,739.3],[387,729],[399,727]),
-  way(3.3,[421,751],[383,755.3],[343.2,762]),
-  way(4.6,[427.7,803],[395,805],[362,803.7],[347,804]),
-  way(5.4,[431,863],[385,864.5],[348,865.5],[319,866],[290,847.4]),
-  way(3.9,[432.6,906],[396,908],[340,911]),
-  way(2.7,[316,647.32],[320,669],[325.5,688])
-]
 const brick='#9d5943',red='#a6694d',clay='#895242',stock='#b49b71',pale='#dbcaa9',stone='#b9a784',tile='#874e3f'
 const paints=['#474a39','#634030','#383938','#653735','#2d4343']
 function front(s,x,z,X,Z){

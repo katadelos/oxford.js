@@ -1,4 +1,7 @@
-import {parkPlanting} from './blenheimWoods.js'
+import {fordWay,fordLane,lowerFold,longBank,fordEdges} from '../../survey/evenlodeLandscape.js'
+import {fordMeadows} from './evenlodeLandscape.js'
+import {foldEdges} from '../../survey/evenlodeEdges.js'
+import {estatePlanting} from './blenheimWoods.js'
 import {barn,boundary,stoneSlate,tile} from './wolvercotHouses.js'
 import {run,pitch,oak} from '../../architecture/range.js'
 import {parcel,path,clay,pasture,gravel} from '../../landscape/cover.js'
@@ -51,46 +54,22 @@ export function evenlodeFarms(g){
   fieldStores()
   // Keep the banks, railway embankment and both bridge entrances free.
   const streams=[[evenlode,21],[lowerEvenlode.slice(0,16),20],[evenlodeMeanders,21],[evenlodeFord,16]]
-  const {hedge,line,wood,stand}=parkPlanting(g,[wortonRoads,hanboroughRoads,evenlodeFarmRoads,streams])
+  const planting=estatePlanting(g,[wortonRoads,hanboroughRoads,evenlodeFarmRoads,streams,[[fordWay,2.6]]])
+  const {hedge,line,wood,stand}=planting
+  fordMeadows(g)
 
   // Plots 41, 44, 69–71 behind Hanborough Folly and New Plantation.
   // The east side of Burleigh Wood and the enclosures at Burleigh Farm
   // already have their own planting in bladonHeath and yarntonFields.
-  for(const edge of [
-    [[-6993,-7709],[-6969,-7682],[-6916,-7672],[-6845,-7652],[-6811,-7726]],
-    [[-6918,-7709],[-6922,-7632],[-6999,-7649],[-7007,-7652]],
-    [[-7007,-7652],[-7033,-7580],[-7056,-7491],[-7059,-7475]],
-    [[-7059,-7475],[-6883,-7457],[-6711,-7446],[-6669,-7560]],
-    [[-7060,-7465],[-7066,-7382],[-7052,-7316],[-7002,-7223],[-6957,-7205]],
-    [[-7216,-7486],[-7108,-7476],[-7063,-7475]],
-    [[-6940,-7470],[-6919,-7246],[-6948,-7193]],
-    [[-6708,-7441],[-6734,-7364]],
-    [[-6559,-7748],[-6499,-7732],[-6451,-7674]],
-    [[-6432,-7678],[-6228,-7711],[-6176,-7564],[-6098,-7417]],
-    [[-6339,-7472],[-6412,-7354]],
-    [[-6421,-7329],[-6388,-7345],[-6330,-7300]],
-    [[-6270,-6833],[-6212,-6712],[-6170,-6566],[-6133,-6438]],
-    [[-6547,-6467],[-6461,-6485],[-6425,-6503]],
-    [[-6784,-6550],[-6589,-6599],[-6539,-6499]],
-    [[-7209,-7068],[-7109,-7050]],
-    [[-7066,-6734],[-6830,-6746]],
-    [[-7048,-6573],[-6808,-6510]],
-    [[-7191,-6414],[-7087,-6196]],
-    [[-7197,-6260],[-7080,-6181]],
-    [[-7212,-5806],[-7004,-5803],[-6988,-5854]],
-    [[-6988,-5854],[-6822,-6016]],
-    [[-6988,-5854],[-7030,-5680],[-7037,-5551]],
-    [[-6511,-6043],[-6503,-5974],[-6517,-5930],[-6571,-5953],[-6781,-5784]],
-    [[-5344,-6772],[-5316,-6569],[-5324,-6495]],
-    [[-5266,-6450],[-5321,-6344],[-5439,-6154],[-5494,-6188],[-5594,-6102]]
-  ])hedge(edge,1.24+.16*Math.sin(edge[0][1]))
+  for(const edge of foldEdges)hedge(edge,1.24)
 
   // The double line down the liable-to-flood meadow has repeated
   // standard trees on the sheet. Leave the rest of 38, 40 and 43 open.
-  const bank=[[-7106,-7051],[-7091,-6891],[-7070,-6699],[-7056,-6606],
-    [-7062,-6564],[-7084,-6515],[-7129,-6446],[-7198,-6312],[-7216,-6254]]
-  hedge(bank,1.13)
-  line(bank,32,10,17)
+  hedge(longBank,1.13,1.4,'laid')
+  line(longBank,32,10,17,0,'ash')
+  hedge(fordLane,1.04,1.22,'trimmed')
+  hedge(lowerFold,1.09,1.3,'laid')
+  for(const edge of fordEdges)hedge(edge,1.05,1.16,'trimmed')
   line([[-7218,-6455],[-7177,-6449],[-7129,-6446]],21,9,14)
   line([[-7034,-7103],[-7024,-7077],[-6998,-7053]],12,6,10)
   wood([[-6900,-7717],[-6845,-7748],[-6817,-7722],[-6848,-7655],[-6913,-7672]],14,6,11)
@@ -102,14 +81,5 @@ export function evenlodeFarms(g){
     [-5320,-6491,10],[-5670,-5742,12],[-5718,-5714,8]
   ])stand(x,z,h)
 
-  const meadow={colour:'#849352',height:.31},hay={colour:'#9e9d59',height:.4}
-  parcel([[-7088,-7028],[-7033,-7026],[-7002,-6924],[-6954,-6891],
-    [-6895,-6900],[-6875,-6791],[-7057,-6752]],meadow)
-  parcel([[-7050,-6726],[-6832,-6729],[-6812,-6602],[-6820,-6531],[-7040,-6587]],hay)
-  parcel([[-6971,-6304],[-6958,-6324],[-6904,-6311],[-6893,-6367],[-6779,-6383],
-    [-6734,-6430],[-6654,-6421],[-6613,-6461],[-6577,-6426],[-6529,-6393],
-    [-6477,-6368],[-6458,-6324],[-6487,-6305],[-6491,-6220],[-6533,-6224],
-    [-6577,-6188],[-6574,-6146],[-6548,-6091],[-6646,-6112],[-6777,-6104],
-    [-6823,-6057],[-6895,-6061],[-6945,-6071],[-6994,-6038],[-7004,-6086],
-    [-7040,-6087],[-6980,-6108],[-6972,-6157],[-6968,-6208]],meadow)
+  planting.finish()
 }

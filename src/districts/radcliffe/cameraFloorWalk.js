@@ -1,6 +1,4 @@
-import {storeBlocks} from './cameraRoomStore.js'
-import {galleryBlocks} from './cameraRoomGallery.js'
-import {readingBlocks} from './cameraRoomReading.js'
+import {storeBlocks,galleryBlocks,readingBlocks} from './cameraRoomPlan.js'
 import {cameraCentre,cameraYaw} from '../../survey/radcliffeSurvey.js'
 import {world,angle} from '../../survey/southRoads.js'
 import {heightAt} from '../../landscape/terrain.js'

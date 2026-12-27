@@ -1,6 +1,6 @@
 import {run,sides} from '../../architecture/range.js'
 import {path,parcel,gravel,lawn,clay} from '../../landscape/cover.js'
-import {broadleaf,willow} from '../../landscape/trees.js'
+import {worshamPastures} from './worshamPastures.js'
 import {hedge} from './duckWest.js'
 import {range,store,light,entry,stone,dress,timber,green} from './asthallFabric.js'
 import {cottages} from './asthallVillage.js'
@@ -69,9 +69,5 @@ export function worsham(g){
   yards()
   millCottages()
   worshamFields(g)
-  // Tree symbols follow the raised road across the flood meadow.
-  for(const [a,b,h] of [[21112.4,4125.71,9.61],[21119.14,4109.36,8.12],[21124.53,4092.72,9.44],
-    [21129.56,4078.45,8.59],[21135.77,4060.92,8.81],[21143.54,4041.73,8.74],
-    [21148.64,4022.92,7.77],[21151.66,4004.25,9.2]])broadleaf(g,-a,-b,h)
-  willow(g,-21087.9,-4081.76,7.86)
+  worshamPastures(g)
 }

@@ -10,7 +10,7 @@ import sqlite3
 from oxquery import extent
 from oxsession import Session, lock
 from oxauthor import current_survey
-from oxregister import Registry, source, validate
+from oxregister import Registry, recorded_plot, source, validate
 
 # An entry names a module, its public builder and optionally the plot ID list
 # accepted by that builder (or "ground" for unrotated sites). These compact
@@ -410,20 +410,25 @@ def model_for(db, building):
     return json.loads(row[0]) if row else None
 
 
-def surveyed(building):
+def surveyed(building, *, with_neighbours=True):
     if not building or not re.fullmatch(r"[\w-]+(?:/[\w-][\w.-]*)*", building):
         raise ValueError("Choose an authored building ID")
     with snapshot_index() as (db, version):
         model = model_for(db, building) if db is not None else None
         if model:
+            if not with_neighbours:
+                return dict(version=version, model=model)
             bounds = extent(model["outline"])
             sql = ("SELECT id FROM plots WHERE east>=?-3 AND south>=?-3 "
                    "AND west<=?+3 AND north<=?+3 AND id<>? ORDER BY rowid")
             neighbours = [k for k, in db.execute(sql, (*bounds, building))]
             return dict(version=version, model=model, neighbours=neighbours, bounds=bounds)
 
-    # No current survey. Measure the production unit and its touching
-    # neighbours locally, never take opening dimensions from a stale city.
+    # A stock cut needs only its host. Never take opening dimensions
+    # from a stale city or pay to measure an unrelated neighbour.
+    if not with_neighbours:
+        saved = recorded_plot(building, touch=True)
+        return dict(version=None, model=saved[1] if saved else Registry().locate(building))
     registry = Registry()
     model = registry.locate(building)
     neighbours = registry.neighbours(building, extent(model["outline"], 3))
@@ -438,6 +443,8 @@ def surroundings():
 
 
 def resolve(building, context=False, session="registry", touch=True):
+    if not context and (saved := recorded_plot(building, touch)):
+        return dict(units=[saved[0]], context=False)
     registry = Registry(session, touch)
     model = registry.locate(building)
     owner = registry.owners[building]

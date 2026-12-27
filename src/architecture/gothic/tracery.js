@@ -52,7 +52,7 @@ export function traceryWindow(f,{id,x=0,sill,width,height,rise,design,place,...s
   f.opening({id,x,y:sill+height/2,width,height,rise,kind:'tracery',lights:lights.length,bars,
     pattern:design,glass:spec.glass,trim:spec.trim},(_,wall)=>{
     const recipe=g=>piercedTracery(g,layout,{wall,...spec})
-    if(place)place(f,x,sill,recipe)
+    if(place)place(f,x,sill,recipe,wall)
     else recipe(placed(f,x,0,0,sill))
   })
   return layout

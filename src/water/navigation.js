@@ -1,40 +1,14 @@
-import {castleMillDeck} from '../districts/west/castleMillBridgeLevels.js'
+import {bridges,steps} from './canalLevels.js'
 import {narrowboat,moor,boatman} from './narrowboat.js'
 import {thruppLevel} from '../survey/thruppCanal.js'
 import {upperCanal} from '../survey/godstow.js'
-import {canalLevel,osneyPool} from './valley.js'
+import {canalLevel} from '../survey/lockSites.js'
+import {osneyPool} from './thamesLevels.js'
 import {placed} from '../core/placement.js'
 import {path} from '../landscape/cover.js'
 import {pound,lower,sheepwash,isisPaths,lockBridge} from '../survey/canalSurvey.js'
-import {isisApproach,millWalkDeck} from './isis.js'
+import {isisApproach} from './isis.js'
 import {tree} from '../landscape/trees.js'
-
-// OS Osney and Jericho plates. Keep the deck independent of the bed.
-// The approach slopes meet the sampled road at each end. Span depths,
-// parapets and road crowns are inferred from the adjacent EA levels.
-const bridges=[
-  [-594,-819,-.16,16,6.1,-2.68,12],
-  [-103,206,.84,16,11,-4.08,10],
-  [...lockBridge,.675,4.6,1.66,-4.04,2.7]
-].map(([x,z,yaw,w,d,y,ramp])=>({x,z,yaw,w,d,y,ramp,c:Math.cos(yaw),t:Math.sin(yaw),ends:[]}))
-// Steps on the OS Jericho plate from the south-east corner of Walton
-// Bridge to the towpath. The landing follows the sloping road surface.
-const steps={x:-583.8,z:-814.25,y:-3.23,drop:2.73,length:8.4}
-export function canalDeck(a,b){
-  if(a< -616||a> -86||b< -829||b>222)return null
-  if(b>139&&b<169&&a> -196&&a< -124)return castleMillDeck(a,b)
-  for(const {x,z,c,t,w,d,y,ramp,ends} of bridges){
-    const u=(a-x)*c-(b-z)*t,v=(a-x)*t+(b-z)*c
-    if(Math.abs(v)>d/2||Math.abs(u)>w/2+ramp)continue
-    const end=x===lockBridge[0]?canalLevel+.48:ends[Number(u>0)]??y
-    return y+(end-y)*Math.max(0,Math.abs(u)-w/2)/ramp
-  }
-  if(a> -490&&a< -478)return millWalkDeck(a,b)
-  const run=b-steps.z
-  if(run>=0&&run<=steps.length&&Math.abs(a-steps.x+run*.21)<1.16)
-    return steps.y-steps.drop*run/steps.length
-  return null
-}
 
 export function navigation(s){
   for(const [line,width] of isisPaths)path(line,width)

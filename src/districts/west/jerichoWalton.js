@@ -3,7 +3,7 @@ import {placed,retain} from '../../core/placement.js'
 import {cooperative,kingStore,serviceRow,waltonFront} from './jerichoWaltonShops.js'
 import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
-import {jerichoPoint} from './jerichoCourts.js'
+import {jerichoPoint} from '../../survey/westStreetSurvey.js'
 import {face,sash,door,opening,arch,sides,pi,trim,slate,iron,pane} from '../../architecture/range.js'
 
 // Oxford History, Walton Street in 1861 (St Paul's district, book 2,

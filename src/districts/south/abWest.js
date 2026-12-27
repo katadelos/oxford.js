@@ -3,25 +3,12 @@ import {lancet} from '../../colleges/collegeGothic.js'
 import {masonry} from '../../architecture/materials.js'
 import {run,face,door,opening,arch,stack,trim,pi,sides,slate,iron,pane} from '../../architecture/range.js'
 import {shell,gable,outbuilding,boundary,brick,red,green} from '../east/oldHeadingtonFabric.js'
-import {abBath,abBathViews} from './abBath.js'
-import {abPark,abParkViews} from './abPark.js'
-import {abOck,abOckViews} from './abOck.js'
+import {abBath} from './abBath.js'
+import {abPark} from './abPark.js'
+import {abOck} from './abOck.js'
 import {abTerraces} from './abTerraces.js'
 import {abSpring} from './abSpring.js'
-import {abShippon,abShipponViews} from './abShippon.js'
-
-export const abWestViews=[
-  ...abOckViews,...abBathViews,...abParkViews,...abShipponViews,
-  ['Spring Road Cemetery',-2227,9218,277,7],
-  ['Spring Grove Works',-2325,9305,292,5],
-  ['Ock Mill',-2431,9489,134,7],
-  ['Abingdon Isolation Hospital',-2586,9535,348,5],
-  ['Edward Street, Abingdon',-2132,9471,84,4],
-  ['Spring Road',-2165,9443,7,5],
-  ['Bostock Avenue',-1928,9425,80,3],
-  ['Carswell Council School',-1845,9410,139,12],
-  ['Conduit Road Infants',-1718,9412,300,7]
-]
+import {abShippon} from './abShippon.js'
 
 // Carswell School, History (Pevsner), and AAAHS, Carswell, The Council
 // School. OS Berkshire 25-inch Abingdon c.1910. EA 1 m ridge groups.

@@ -1,6 +1,5 @@
 import {marlboroughCobden} from './grandpontMarlborough.js'
 import {fieldBridge,fieldBridgeHeight} from '../../survey/grandpontSurvey.js'
-import {profiledStreet} from '../../survey/streetProfile.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {brick,lights,rangeAt,returnBlock} from './grandpontRanges.js'
@@ -16,27 +15,6 @@ import {face,pitch,stack,trim,iron,slate,oak,pane,pi,sides} from '../../architec
 // 16 ft lots, ten-foot gardens (nine on Western), dwarf walls and railings.
 // Earth, 270 1050, 85° and 270°, EA 1m DSM−DTM: most ridges 8–10 m.
 // House groups, glazing, the sculleries and plot divisions are interpreted.
-const road=(width,...points)=>[points,width,true]
-export const grandpontRoads=[
-  // NLS Grandpont plate, SP 512 054. Centre between the kerbs,
-  // allowing for the unequal garden depths either side of Marlborough.
-  profiledStreet([
-    [210.5,882,6.7,1.7,2.1],[217.1,927,6.2,1.9,1.6],[227,986,7.5,2.4,3.1],
-    [239.7,1059,7.5,2.2,3.1],[247,1101,7.7,1.9,3.2],[251.4,1124,7.3,2,3.2],
-    // OS grandpont inset, narrow walks between the terrace boundaries.
-    [267.3,1182,6.5,1.5,1.6],[279.9,1231,6.5,1.5,1.6],[293,1284,6.5,1.5,1.6]
-  ],true),
-  profiledStreet([
-    [251.4,1124,7.1,2.1,2.7],[289,1118.4,6.8,1.9,2.9],[329,1111,6.8,2,2.7],
-    [368,1103.5,6.7,1.8,2.5],[402,1099,7.4,2.1,2.9],[421,1096.7,7,2,2],[448,1095,7.6,2.2,2.2]
-  ],true),
-  road(6.2,[305.5,977.5],[310,1002],[321.5,1057],[327,1087],[329,1111]),
-  road(6.3,[227,986],[240,977],[254,971],[268,967],[279,967],[293,970],[305.5,977.5]),
-  road(5.6,[386,1013],[392,1034],[400,1070],[402,1099]),
-  // OS White House Road. The two garden lines step past each other
-  // before the southern row starts at the Marlborough junction.
-  road(5.5,[211,1293],[232,1290.1],[254,1288.3],[263,1287.4],[276,1285.2],[291.5,1284],[355,1269],[401,1256],[467.8,1238])
-]
 const red='#a15740',clay='#8e5140',buff='#b89e72',ochre='#ab865e',stone='#bcae91'
 const paint=['#3d4540','#4f3026','#5a3835','#273c42','#50533f']
 function front(s,x,z,X,Z){

@@ -2,6 +2,7 @@ import {gardenBay,hallBay,pavilionBay,pavilionArms} from './houseOriel.js'
 import {glazed} from './houseGlass.js'
 import {statue} from '../activity/people/statue.js'
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {face,sides,pi,pitch} from '../architecture/range.js'
 import {building} from '../architecture/building.js'
 import {facade} from '../core/facade.js'
@@ -10,7 +11,7 @@ import {hoodMould} from '../architecture/hood.js'
 import {mouldings} from '../architecture/nearby.js'
 import {stoneTrace} from '../architecture/stoneTrace.js'
 import {range,plate,leaf,ash,trim,weather,buff,light,surround,vault} from './houseStone.js'
-import {tomAngle} from './tomTerrace.js'
+import {tomAngle} from '../survey/tomSurvey.js'
 import {streetLeaf} from './tomStreet.js'
 
 const ink=new Color("#34302c"),R=pi/2,slate='#68696b',lead='#54524b'
@@ -22,6 +23,7 @@ const inferred='Moulding sections, glazing, chambers hidden behind the arcades a
 // western opening drops through the lower string. The other seven
 // stand above the panelled apron. Individual cusps are interpretive.
 function hallLight(f,id,x,tall){
+  if(costs)f=costs.part(f,id)
   const b=tall?6.44:8.97,t=14.75,m=tall?9.67:11.43,holes=[]
   for(const i of [-3,-1,1,3]){
     const u=i*.411,r=.364

@@ -1,6 +1,6 @@
 import {face,run,shell,opening,pi,sides,trim,iron} from '../../architecture/range.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {thruppTrees} from './thruppMargins.js'
 
 // Canal Yard, c.1900. OS 25-inch plots 40–41 east of bridge 221.
 // NHLE 1290391, SP48351 15909 (1988): five windows in two heights,
@@ -161,7 +161,5 @@ export function thruppEast(g){
   bridgeStores()
   parcel([[-2721,-9437],[-2707,-9450],[-2690,-9437],[-2705,-9423]],gravel)
   parcel([[-2663,-9400],[-2670,-9405],[-2654,-9426],[-2648,-9420]],lawn)
-  tree(g,-2705.8,-9455,10.3)
-  tree(g,-2682,-9445,8.9)
-  tree(g,-2671.3,-9397.1,6.63)
+  thruppTrees(g,[['alder',-2705.8,-9455,10.3],['ash',-2682,-9445,8.9],['maple',-2671.3,-9397.1,6.63]])
 }

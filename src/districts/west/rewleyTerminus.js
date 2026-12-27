@@ -1,3 +1,4 @@
+import {a,b,yaw,C,S,level,bay,light,length,eave,post,island,rail,edge,axis,stop,runout,fall,clamp,porch} from './rewleyLevels.js'
 import * as T from 'three'
 import {placed,retain} from '../../core/placement.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
@@ -18,16 +19,9 @@ import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 // corners of the canopy and check the far gable centre (-425.7,137.4).
 const source='OA From Studium to Station pp 68–80, 88–92, figs 29–32, 36, 38–40. Taunt POX0000485/6 (1914)'
 const site={period:1907,source,inferred:'Original iron sizes and transverse roof spacing. Colours, York paving joints and seating inferred.'}
-const a=-371.35,b=223.5,yaw=.563,C=Math.cos(yaw),S=Math.sin(yaw),level=-6.19
-const bay=7.32,light=bay/3,length=14*bay,eave=5.45,post=4.52
-const island=.343,rail=island-.914,edge=3.48,axis=5.12,stop=34.4
 const iron='#364441',metal='#525b55',cream='#e6d8b9',pale='#d5c7a6',paint='#4d6559'
 const wood='#704b32',timber='#614133',slate='#555454',ash='#b4a58b',stone='#bcb09a',brass='#b69656'
-const runout=10,fall=.713
 const opal={gas:'#ffe5ac'}
-const clamp=t=>Math.min(1,Math.max(0,t))
-const ramp=d=>island*clamp((d-22)/(stop-22))
-const porch=d=>-.254*clamp((bay-d)/bay)
 
 // 1906 incline up from the flags to an island three feet above the rails.
 // Modern DTM rises through the old track bed. Confine the cut to the
@@ -39,17 +33,6 @@ export function gradeRewley(){
     const blend=clamp(Math.max((side-8)/6,(3-d)/6,(d-length-2)/23))
     return h+(Math.min(h,cut)-h)*(1-blend)
   })
-}
-
-export function rewleyHeight(x,z,h){
-  const u=Math.abs((x-a)*C-(z-b)*S),d=(a-x)*S+(b-z)*C
-  if(u>bay||d<0)return h
-  if(d>length){
-    if(d>length+runout||u>edge-.39)return h
-    return level+island-fall*(d-length)/runout
-  }
-  if(d<stop)return level+porch(d)+ramp(d)
-  return level+(u<edge?island:rail)
 }
 
 // Fig 31. The four narrow fillets on the hollow downpipes give the

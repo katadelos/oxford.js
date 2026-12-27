@@ -3,33 +3,61 @@ import * as rig from './rig.js'
 import bytes from './assets.js'
 
 const rows=rig.samples+1
-export function wardrobe(){
-  let offset=bytes.byteOffset
-  function read(Type,length){
-    const a=new Type(bytes.buffer,offset,length)
-    offset+=a.byteLength
-    return a
+const height=rig.stepLength.length*rows
+
+// Restore the packed byte planes once in the loader's buffer. Only the
+// largest channel needs a scratch copy. Meshes share the decoded data.
+function unpack(){
+  const meshCount=2*rig.levels.length+3 // bag, umbrella, patron
+  const header=new Uint32Array(bytes.buffer,bytes.byteOffset,1+2*meshCount)
+  let n=0,offset=bytes.byteOffset+header.byteLength
+  for(let i=1;i<header.length;i+=2)n+=header[i]
+  const rowBytes=rig.joints*12*2
+  const scratch=new Uint8Array(Math.max(rowBytes*height,12*n))
+  function restore(Type,count,stride){
+    const length=count*stride
+    const dest=new Uint8Array(bytes.buffer,offset,length)
+    scratch.set(dest)
+    let at=0
+    for(let i=0;i<stride;i++){
+      let value=0
+      for(let j=i;j<length;j+=stride)dest[j]=value+=scratch[at++]
+    }
+    offset+=length
+    return new Type(dest.buffer,dest.byteOffset,length/Type.BYTES_PER_ELEMENT)
   }
-  const height=rig.stepLength.length*rows
-  const poses=new T.DataTexture(read(Uint16Array,rig.joints*12*height),rig.joints*3,height,T.RGBAFormat,T.HalfFloatType)
+  const poses=restore(Uint16Array,height,rowBytes)
+  const positions=restore(Float32Array,n,12),normals=restore(Int8Array,n,4)
+  const colours=restore(Uint8Array,n,4),binding=restore(Uint8Array,n,4)
+  const indices=new Uint16Array(bytes.buffer,offset,(bytes.byteOffset+bytes.byteLength-offset)/2)
+  for(let i=1;i<indices.length;i++)indices[i]+=indices[i-1]
+  return {header,poses,positions,normals,colours,binding,indices}
+}
+
+let decoded
+export function wardrobe(){
+  const {header,poses:keys,positions,normals,colours,binding,indices}=decoded??=unpack()
+  const poses=new T.DataTexture(keys,rig.joints*3,height,T.RGBAFormat,T.HalfFloatType)
   poses.minFilter=poses.magFilter=T.LinearFilter
   poses.needsUpdate=true
+  let entry=1,base=0,index=0
   function mesh(){
-    const [n,count]=read(Uint32Array,2)
+    const n=header[entry++],count=header[entry++],end=base+n
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.BufferAttribute(read(Float32Array,3*n),3))
-    for(const [name,type] of [['normal',Int8Array],['color',Uint8Array]]){
-      const data=new T.InterleavedBuffer(read(type,4*n),4)
+    g.setAttribute('position',new T.BufferAttribute(positions.subarray(3*base,3*end),3))
+    for(const [name,channel] of [['normal',normals],['color',colours]]){
+      const data=new T.InterleavedBuffer(channel.subarray(4*base,4*end),4)
       g.setAttribute(name,new T.InterleavedBufferAttribute(data,3,0,true))
     }
-    g.setAttribute('binding',new T.BufferAttribute(read(Uint8Array,4*n),4))
-    g.setIndex(new T.BufferAttribute(read(Uint16Array,count+count%2).subarray(0,count),1))
+    g.setAttribute('binding',new T.BufferAttribute(binding.subarray(4*base,4*end),4))
+    g.setIndex(new T.BufferAttribute(indices.subarray(index,index+count),1))
+    base=end
+    index+=count
     return g
   }
   const bodies=[rig.levels.map(mesh),rig.levels.map(mesh)]
   const bag=mesh(),umbrella=mesh()
-  const [bodyCount]=read(Uint32Array,1)
-  return {poses,bodies,bag,umbrella,bodyCount,patron:mesh()}
+  return {poses,bodies,bag,umbrella,bodyCount:header[0],patron:mesh()}
 }
 
 const declarations=`

@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {costs} from '../core/inspection.js'
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {mouldings} from '../architecture/nearby.js'
@@ -7,7 +8,7 @@ import {face,sides} from '../architecture/range.js'
 import {stoneTrace,insetContour} from '../architecture/stoneTrace.js'
 import {facade} from '../core/facade.js'
 import {site} from '../core/site.js'
-import {tomAngle} from './tomTerrace.js'
+import {tomAngle} from '../survey/tomSurvey.js'
 
 const ash=material('ashlar','#c3af8c'),trim='#dbc7a6',base='#a18e73'
 const edge=new Color(trim),stone=new Color('#bfaa87'),shade=new Color('#897459')
@@ -24,6 +25,7 @@ function cinquefoil(x,bottom,top,r,h){
 }
 
 function chamber(f,id,x,y,n){
+  if(costs)f=costs.part(f,id)
   const width=.68*n+.24,height=2.96,r=width/2,b=y-height/2,t=y+height/2
   const quad=mouldings(face(f,x,0)),{plane,bevel}=stoneTrace(quad)
   const frame=d=>[[-r+d,b+d],[-r+d,t-d],[r-d,t-d],[r-d,b+d]]

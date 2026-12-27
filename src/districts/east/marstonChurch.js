@@ -20,13 +20,6 @@ import {stone,dress,oak,sides,pi,plot} from './marstonFabric.js'
 // modern north extension and the Great War memorial.
 const pale='#d3c7ad',weathered='#a89b84'
 const ashlar='#c0b49b'
-export const marstonChurchViews=[
-  ['St Nicholas porch',1719.5,-2357.7,356,12],
-  ['St Nicholas chancel',1744,-2369,290,9],
-  ['Marston churchyard',1719.5,-2339.5,357,6],
-  ['Marston National School',1742.6,-2330.7,49,8]
-]
-
 // The exposed walls change level with the lane. Keep the copings on
 // individually bedded sections and a passage through both yard gates.
 function wall(s,line,h,slabs=false){

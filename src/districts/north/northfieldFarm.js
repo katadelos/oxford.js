@@ -1,14 +1,11 @@
-import {broadleaf} from '../../landscape/trees.js'
-import {parcel,path,lawn,clay,pasture,gravel} from '../../landscape/cover.js'
-import {run,face,door,opening,sash,stack,pitch,trim,oak,pi,sides} from '../../architecture/range.js'
+import {parcel,path,lawn,clay,gravel} from '../../landscape/cover.js'
+import {face,door,opening,sash,stack,pitch,trim,oak,pi,sides} from '../../architecture/range.js'
 import {range,dormer,brick,rubble,stoneSlate,tile} from './wolvercotHouses.js'
 import {barn,boundary} from './ducklington.js'
-import {hedge} from './duckWest.js'
-
-export const northfieldFarmViews=[
-  ['Northfield Farm, Water Eaton',628,-6712,23,8],
-  ['Northfield barn, Water Eaton',651,-6760,18,7]
-]
+import {farmlandV2} from '../../landscape/v2/parcels.js'
+import {northfieldEdges} from '../../survey/eatonCloses.js'
+import {workedField} from '../../landscape/v2/cultivation.js'
+import {timber} from './eatonWoods.js'
 
 // OS SP 516 132 parcel 117. NHLE 1045788 (1987), mid-C18 farmhouse,
 // twin gables and early C19 addition. Infer the earlier plain tiles,
@@ -84,12 +81,13 @@ function threshingBarn(){
 // of the fold. The east track passes outside the outer barn wall.
 // Positions of the orchard rows and functions of small sheds inferred.
 export function northfieldFarm(s){
+  farmlandV2(s,{boundaries:northfieldEdges})
   parcel([[575,-6739],[600,-6768],[625,-6742],[651,-6725],[644,-6706],[629,-6710]],lawn)
   parcel([[607,-6766],[616,-6792],[687,-6771],[672,-6721],[649,-6729],[646,-6736]],clay)
-  parcel([[582,-6818],[588,-6872],[624,-6896],[694,-6912],[680,-6805],[621,-6818],[615,-6800]],pasture)
+  workedField({points:[[582,-6818],[588,-6872],[624,-6896],[694,-6912],[680,-6805],[621,-6818],[615,-6800]],use:'orchard'})
   path([[647,-6710],[641,-6718],[634,-6717],[632,-6722]],2,gravel)
-  path([[647,-6710],[651,-6724],[647,-6730],[653,-6742],[651,-6760],[655,-6770]],3.36,clay)
-  path([[647,-6710],[626,-6711],[581,-6735]],1.86)
+  path([[647,-6710],[651,-6724],[647,-6730],[650.6,-6742],[651,-6760],[655,-6770]],3.36,clay)
+  path([[647,-6710],[645,-6705],[643,-6704],[626,-6711],[581,-6735]],1.86)
   farmhouse()
   threshingBarn()
   barn([607,-6766,613,-6786],4.05)
@@ -102,14 +100,14 @@ export function northfieldFarm(s){
   barn([582,-6736,592,-6756],6.8,3.62,2.21)
   boundary([[576,-6739],[627,-6712],[643,-6706]])
   boundary([[650,-6707],[655,-6715],[666,-6711]])
-  hedge([[579,-6819],[583,-6875],[613,-6896],[654,-6905],[692,-6914],[680,-6805],[621,-6818],[616,-6800],[579,-6819]])
-  hedge([[608,-6766],[597,-6770],[590,-6758]])
+  const fruit=[]
   for(let j=0;j<5;j++)for(let i=0;i<6;i++){
     if((j===0&&i<2)||(j===4&&i>4))continue
-    broadleaf(s,591+16*i+3*(j%2),-6882+j*15-i*2,5.8+.74*Math.sin(i+7*j),true)
+    fruit.push(['orchard',591+16*i+3*(j%2),-6882+j*15-i*2,5.8+.74*Math.sin(i+7*j)])
   }
-  for(const [a,b,h] of [[601,-6745,11],[610,-6731,8],[658,-6720,10],
-    [677,-6754,9],[691,-6739,13],[615,-6810,10],[582,-6856,12]]){
-    broadleaf(s,a,b,h,true)
-  }
+  timber(s,[...fruit,
+    ['ash',601,-6745,11],['maple',610,-6731,8],['ash',658,-6720,10],
+    ['elm',677,-6754,9],['oak',691,-6739,13],['ash',615,-6810,10],
+    ['oak',582,-6856,12]
+  ])
 }

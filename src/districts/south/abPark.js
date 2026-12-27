@@ -12,15 +12,6 @@ import {parkSchools} from './abParkSchools.js'
 // minus terrain. Dates below are postmarks in J Davis's Edwardian
 // Postcards of Abingdon (postcards.fettle.org.uk). Plot divisions and
 // roof types are interpretive where neither street view nor ridge survives.
-export const abParkViews=[
-  ['Albert Park',-1922,9118,353,13],
-  ['Park Crescent',-1770,9155,345,1],
-  ['Abingdon School',-1671,9197,340,5],
-  ['St Michael and All Angels',-1865,9283,226,11],
-  ['Trinity Wesleyan Church',-1754,9275,130,14],
-  ["St Helen’s School",-2244,8821,338,5]
-]
-
 // Historic England 1001403, John Gibbs's 1865 Albert Memorial.
 // Four steps, medallions, ornamented hexagonal shaft, standing figure.
 // The reliefs, drapery and individual mouldings are schematic.

@@ -4,153 +4,42 @@ import {run,groundLevel} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {path,oval,parcel} from '../../landscape/cover.js'
+import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
 import {plantStand} from '../../landscape/v2/trees.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {fieldTrees} from '../../landscape/v2/fieldTrees.js'
 import {world} from '../../survey/southRoads.js'
 import {mitres} from '../../survey/streetProfile.js'
+import {standards,pollards,towerOrchard} from '../../survey/curbridgeCloses.js'
 import {curbridgeBrooks,outskirtsPaths} from '../../survey/curbridge.js'
 
 // OWLS, Vale Farmland and Clay Vale, for present habitat analogues only.
 // Hawthorn with pockets of dark thorn and hazel. Neither the cutting year
 // nor the species is determined by the 25-inch single lines.
 const mixes={
-  corn:{height:1.02,width:1.31,growth:.21,tones:[0x75823a,0x657538,0x838c43]},
-  close:{height:1.34,width:1.54,growth:.27,tones:[0x647634,0x546632,0x829341]},
-  old:{height:1.57,width:1.92,growth:.44,tones:[0x677a38,0x445930,0x738944]},
-  road:{height:1.16,width:1.29,growth:.16,tones:[0x708236,0x536733,0x80913f]}
+  corn:{height:1.02,width:1.31,management:'trimmed',species:{hawthorn:8,blackthorn:2}},
+  close:{height:1.34,width:1.54,management:'laid',species:{hawthorn:6,blackthorn:2,hazel:2}},
+  old:{height:1.57,width:1.92,management:'overgrown',species:{hawthorn:4,blackthorn:3,hazel:3}},
+  road:{height:1.16,width:1.29,management:'trimmed',species:{hawthorn:7,blackthorn:2,hazel:1}},
+  laid:{height:1.11,width:1.08,management:'laid',species:{hawthorn:7,blackthorn:2,hazel:1}}
 }
-const hedgeMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-const bottom={colour:'#636435',height:.12,priority:3}
-const rough={colour:'#878948',height:.34,priority:2}
-const bare=new T.Color(0x665533)
-const sprays=new T.MeshLambertMaterial({vertexColors:true})
+const bottom={colour:'#636435',height:.074*current.growth,priority:3}
+const rough={colour:'#878948',height:.34*current.growth,priority:2}
 
-// Grow the outermost pairs of leaves from the road face. Use the normal
-// at each stool, as on the Ducklington hedges. A flat face normal makes
-// the underside of every single shoot turn black in grazing light.
-function tips(hedge,brush,rand){
-  const {position,normal,color}=hedge.attributes
-  const xyz=[],tints=[],normals=[],indices=[]
-  const base=new T.Vector3(),dir=new T.Vector3(),along=new T.Vector3(),across=new T.Vector3()
-  const v=new T.Vector3(),tint=new T.Color()
-  const lo=brush>0?1:4,hi=brush>0?2:3
-  for(let j=0;j<position.count-6;j+=6){
-    for(let i=0;i<6;i++){
-      const t=(i+rand())/6,h=.23+.77*rand()
-      function sample(p,attribute){
-        p.set(0,0,0)
-        for(const k of [0,6]){
-          const d=k?t:1-t
-          p.addScaledVector(v.fromBufferAttribute(attribute,j+k+lo),d*(1-h))
-          p.addScaledVector(v.fromBufferAttribute(attribute,j+k+hi),d*h)
-        }
-      }
-      sample(base,position)
-      sample(dir,normal)
-      dir.normalize()
-      base.addScaledVector(dir,.026)
-      tint.fromBufferAttribute(color,j+hi)
-      const turn=rand()*Math.PI*2
-      along.set(0,1,0).projectOnPlane(dir).normalize().applyAxisAngle(dir,turn)
-      across.crossVectors(dir,along)
-      for(const k of [-1,1]){
-        const scale=.06+.07*rand(),index=xyz.length/3
-        for(const [x,y,z] of [[0,0,-.23],[.71,.39,.16],[1,0,.47],[.42,-.42,.2]]){
-          v.copy(base).addScaledVector(along,k*scale*x).addScaledVector(across,k*scale*y)
-            .addScaledVector(dir,scale*z)
-          xyz.push(v.x,v.y,v.z)
-          normals.push(dir.x,dir.y,dir.z)
-          const light=.75+x*(.5+.4*rand())
-          tints.push(tint.r*light,tint.g*light,tint.b*light)
-        }
-        indices.push(index,index+2,index+1,index,index+3,index+2)
-      }
-    }
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(tints,3))
-  g.setIndex(indices)
-  const mesh=new T.Mesh(g,sprays)
-  mesh.userData.maxRange=40
-  mesh.receiveShadow=true
-  addAtLevel(mesh)
-}
-
-// One indexed section follows each long hedge, split into short culling
-// lengths. Each stool has a shaded hollow below the shoulders, then
-// either a low clipped top or several seasons of taller regrowth.
-// At path and gate openings use V2 binders, pleachers and leaf sprays.
+// Retain the grazed width of the old stool line. The taller sprays can
+// reach further into the field without narrowing the pedestrian gaps.
 export function hedge(g,points,type,brush=1){
-  path(points,2.65,rough)
-  path(points,1.29,bottom)
-  if(type==='laid'){
-    laidHedge(g,points,1.11,{management:'laid',width:1.08,brush,
-      species:{hawthorn:7,blackthorn:2,hazel:1}})
-    return
-  }
-  const {height,width,growth,tones}=mixes[type]
-  const normal=mitres(points),[a,b]=points[0]
-  const rand=random(Math.imul(a,73856093)^Math.imul(b,19349663))
-  const colour=new T.Color()
-  let vertices=[],colors=[],indices=[],length=0
-  function flush(){
-    const geom=new T.BufferGeometry()
-    geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-    geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    geom.setIndex(indices)
-    geom.computeVertexNormals()
-    const mesh=new T.Mesh(geom,hedgeMaterial)
-    mesh.castShadow=mesh.receiveShadow=true
-    addAtLevel(mesh)
-    if(type==='road'&&current.leaf>.4)tips(geom,brush,twigs)
-    vertices=vertices.slice(-18)
-    colors=colors.slice(-18)
-    indices=[]
-    length=0
-  }
-  let remaining=0,tone
-  const twigs=random(Math.imul(a,137)^b)
+  const {height,width,management,species}=mixes[type]
+  path(points,width+1.38,rough)
+  path(points,width,bottom)
+  laidHedge(g,points,height,{management,width,brush,species,obstacle:false})
+  const root=type==='laid'?width:width*.71
   for(let i=1;i<points.length;i++){
-    const [x,z]=points[i-1],[X,Z]=points[i],l=Math.hypot(X-x,Z-z)
-    const n=Math.max(1,Math.ceil(l/(type==='road'?1.18:type==='corn'?3.36:2.15)))
-    g.obstacle((x+X)/2,(z+Z)/2,l,width*.71,-Math.atan2(Z-z,X-x))
-    for(let j=i===1?0:1;j<=n;j++){
-      const t=j/n,A=x+(X-x)*t,B=z+(Z-z)*t
-      const [u,v]=normal[i].map((q,k)=>normal[i-1][k]*(1-t)+q*t)
-      if(remaining<=0){
-        tone=rand()<.72?0:rand()<.68?1:2
-        remaining=3+10*rand()
-      }
-      remaining-=l/n
-      const h=height*(.9+.13*rand())+growth*(rand()-.25)+(tone===2?.14:0)
-      const y=heightAt(...world(A,B)),r=width*(.4+.19*rand())*(.79+.21*current.leaf)
-      const top=(rand()-.5)*.36,shade=.88+.21*rand(),k=vertices.length/3
-      colour.setHex(tones[tone]).lerp(bare,1-current.leaf).multiplyScalar(shade)
-      function point(d,f,m){
-        vertices.push(A+u*d,y+f,B+v*d)
-        colors.push(colour.r*m,colour.g*m,colour.b*m)
-      }
-      point(-r*.6,-.24,.26)
-      point(-r,.43*h,.63)
-      point(top-r*.65,h*(.82+.19*rand()),1.05)
-      point(top+r*.39,h*(.89+.19*rand()),1.22)
-      point(r,h*(.42+.19*rand()),.77)
-      point(r*.62,-.24,.28)
-      if(k)for(let m=k;m<k+5;m++)indices.push(m-6,m-5,m,m,m-5,m+1)
-      if(!j||j===n&&i===points.length-1)for(let m=1;m<5;m++){
-        if(j)indices.push(k,k+m,k+m+1)
-        else indices.push(k,k+m+1,k+m)
-      }
-      length+=l/n
-      if(length>104&&!(j===n&&i===points.length-1))flush()
-    }
+    const [a,b]=points[i-1],[x,z]=points[i]
+    g.obstacle((a+x)/2,(b+z)/2,Math.hypot(x-a,z-b),root,-Math.atan2(z-b,x-a))
   }
-  flush()
 }
 
 const stems=[0x687237,0x859349,0xa3a652].map(c=>new T.Color(c))
@@ -266,8 +155,8 @@ function tussocks(points,wet){
 // give way to finer sward towards the arable fields. Gaps are left at
 // the smithy footpath, lane culvert, and East Gloucestershire line.
 export function fieldPlants(g){
-  const wet={colour:'#6e8048',height:.36,priority:4}
-  const sedges={colour:'#626d36',height:.57,priority:5}
+  const wet={colour:'#6e8048',height:.36*current.growth,priority:4}
+  const sedges={colour:'#626d36',height:.57*current.growth,priority:5}
   for(const [line,width] of curbridgeBrooks){
     path(line,width+6.9,wet)
     const normals=mitres(line)
@@ -318,38 +207,58 @@ export function fieldPlants(g){
   // Tower Hill OS 25-inch 95 & 100. Complete the two distinct fruit
   // closes round the six standards already in towerFields. Orchard
   // species, tree sizes and the pruned form are inferred.
-  parcel([[-17660,-2256],[-17641,-2282],[-17615,-2314],[-17580,-2310],
-    [-17602,-2264],[-17585,-2255],[-17601,-2227],[-17634,-2219]],
-    {colour:'#7c9148',height:.16})
+  parcel(towerOrchard,{colour:'#7c9148',height:.16})
   const orchard=[[-17613,-2309,5.17],[-17591,-2306,4.63],[-17622,-2291,5.3],
     [-17640,-2274,5.6],[-17615,-2277,4.84],[-17597,-2259,5.45],
     [-17642,-2235,4.99],[-17618,-2236,5.3],[-17598,-2235,5.26]]
   for(const [a,b] of orchard)oval(a,b,1.47,1.18,.5,{colour:'#6d753b',height:.085,priority:1})
-  const pollards=[[-17754,-2068,6.1],[-17729,-2004,7.44],[-17684,-1889,6.1],
-    [-17656,-1819,7.12],[-17705,-1585,6.74],[-17763,-1439,7.31],
-    [-17153,-2043,6.8],[-16802,-1738,6.45]]
   plantStand(g,[...orchard,...pollards].map(([a,b,height],i)=>({
     a,b,height,species:i<orchard.length?'orchard':'pollard',seed:1910+i*127
   })))
 
+  // Keep the run-off clear of the footboards. One side of the four-foot
+  // root line above 198 carries the wet growth, petering out before the
+  // road. The OS F.B. is evidence for a drain, its section is inferred.
+  const grips=[
+    [[-16829,-1524],[-16790,-1545],[-16767,-1554],[-16751.2,-1563.9]],
+    [[-16748.2,-1565.9],[-16731,-1578],[-16724,-1586],[-16691,-1595]]
+  ]
+  farmlandV2(g,{boundaries:grips.map((points,i)=>({
+    id:'301/drain/'+i,kind:'ditch',width:2.41,height:.19,points
+  }))})
+  for(const reach of grips){
+    const normal=mitres(reach)
+    const lip=reach.map(([a,b],i)=>[a+.64*normal[i][0],b+.64*normal[i][1]])
+    path(lip,1.26,sedges)
+    tussocks(lip,true)
+  }
+  // Young ash and alder on the high lip, set well back from both ends
+  // of the walk. The timber and the passable width belong to the lane.
+  plantStand(g,[
+    {a:-16761.1,b:-1556.4,height:9.6,species:'ash',seed:3011},
+    {a:-16763.9,b:-1555.1,height:4.1,species:'hazel',seed:3012},
+    {a:-16738.5,b:-1570.5,height:7.8,species:'alder',seed:3013},
+    {a:-16733.2,b:-1574.7,height:6.4,species:'alder',seed:3014}
+  ])
+
   // A scattered few standards keep the shoulders to the Downs open.
   // Retain the longer strip of trees shown at 173 below.
-  for(const [a,b,h] of [
-    [-17962,-2097,10],[-17988,-1946,8.4],[-17818,-1818,10.1],[-17767,-1816,8.4],
-    [-17652,-1945,7.3],[-17705,-1715,9.6],[-17895,-1606,9.7],[-17920,-1695,8.2],
-    [-17992,-1562,7.9],[-18039,-1444,8.2],[-17798,-1369,9.72],[-17603,-1323,8.5],
-    [-17552,-1499,7.6],[-17497,-1731,10.4],[-17376,-1979,8.23],[-17224,-1899,9.35],
-    [-17432,-2291,10.3],[-17393,-2369,8.4],[-17248,-2491,7.9],[-17179,-2559,9.9],
-    [-16994,-2693,10.14],[-16827,-2814,9.3],[-16620,-2879,11.4],
-    [-16848,-1504,7.7],[-16659,-1578,8.3],[-16588,-1604,9.8],[-16401,-1181,9.96],
-    [-16831,-970,9.9],[-16968,-887,8.9],[-17070,-935,8.62],[-17078,-929,7.81],
-    [-17948,-3989,9.86],[-17938,-4021,8.3]
-  ])broadleaf(g,a,b,h,true)
-  for(const [a,b,h] of [
+  const strip=[
     [-16916,-845,8.1],[-16889,-874,8.4],[-16864,-899,7.7],[-16842,-919,9.7],
     [-16817,-930,8.3],[-16791,-933,7.11],[-16755,-939,7.3],[-16725,-945,8.4],
     [-16704,-950,7.68],[-16686,-956,9.1],[-16662,-960,8.3],[-16644,-966,8.65],
     [-16624,-972,6.6],[-16593,-980,8.9],[-16569,-988,8.44],[-16549,-994,7.1],
     [-16520,-1001,9.1],[-16502,-1007,7.6],[-16482,-1014,8.03],[-16468,-1019,7.6]
-  ])broadleaf(g,a,b,h)
+  ]
+  const trees=[...standards,...strip].map(([a,b,height],i)=>{
+    // Shelter on the long return to Coursehill leaves the lower
+    // branches in shadow. Only the isolated field oaks spread freely.
+    const seed=Math.abs(Math.imul(a,7919)^Math.imul(b,104729))
+    const open=i<standards.length
+    const species=open?(seed%3?'oak':'ash'):(seed%5?'elm':'ash')
+    const d=height*.051
+    g.block(a,b,d,d)
+    return {a,b,height,width:height*(open?1.04:.69),species,seed}
+  })
+  fieldTrees(g,trees,[],{worldSpace:false})
 }

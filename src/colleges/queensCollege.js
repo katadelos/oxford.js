@@ -9,9 +9,6 @@ import {bed,surround} from '../landscape/cover.js'
 import {site} from '../core/site.js'
 import {highRanges} from './queensHigh.js'
 
-export const queensWalk=[[[791.94,239.06],[792.69,230.4],[793.19,219.62],[795.61,179.48],[796.37,167.33],[797.42,158.18],[797.7,149.11],
-    [799.85,147.03],[800.51,144.19],[799.53,141.5],[796.41,139.84],[796.06,133.61]],2.17,false]
-
 // 1910, after the Portland stone cupola rebuild of 1909 (HE 1183496).
 // Front Quad is laid out on the centre of the High Street entrance. The
 // 1791 Universal British Directory gives 140 by 130 feet between the ranges.

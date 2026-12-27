@@ -1,12 +1,12 @@
 import {building} from '../architecture/building.js'
 import {material} from '../architecture/materials.js'
 import {face,pi} from '../architecture/range.js'
-import {parcel,pasture} from './cover.js'
+import {workedField} from './v2/cultivation.js'
 import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
 import {tree as plant,broadleaf} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
-import {millStream,inChannel} from '../water/waterways.js'
+import {millStream,inChannel} from '../water/channelLevels.js'
 
 export function meadow(s){
   let seed=1897
@@ -78,8 +78,10 @@ export function meadow(s){
   const western=[[555,642],[511,646],[524,678],[545,686],[544,715],[528,720],[527,762],[510,821],[518,889],[512,934],[570,976],[584,981],[571,807],[555,638]]
   railing(western,0)
   const eastern=[[577,640],[890,638],[902,722],[931,791],[939,880],[1018,1012],[1010,1116],[869,1136],[802,1107],[614,982],[594,806]]
-  parcel(western,pasture)
-  parcel(eastern,pasture)
+  // 1907, as at the barn. POX0064474 (1900–10) looks north over
+  // low, uneven grass. Interpret the two railed closes as grazed,
+  // keeping the open turf free of cut rows across the view to Merton.
+  for(const points of [western,eastern])workedField({points,use:'pasture',priority:0})
   // Stagger grazing across the herd without changing the meadow layout.
   for(let i=0;i<22;i++){
     const x=625+rand()*195,z=701+rand()*228,a=rand()*Math.PI*2

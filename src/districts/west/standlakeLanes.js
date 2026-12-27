@@ -1,4 +1,5 @@
-import {standlakeMargins,standlakeTracks,rackWalk} from '../../survey/standlake.js'
+import {west,east,half,top,rackLevel as level} from './standlakeLevels.js'
+import {standlakeMargins,standlakeTracks} from '../../survey/standlake.js'
 import {mitres} from '../../survey/streetProfile.js'
 import {parcel,path,oval,gravel,clay} from '../../landscape/cover.js'
 import {Color} from 'three'
@@ -6,8 +7,6 @@ import {mouldings,patch} from '../../architecture/nearby.js'
 import {current} from '../../landscape/v2/season.js'
 import {random} from '../../landscape/v2/wood.js'
 import {run,face,groundLevel,sides} from '../../architecture/range.js'
-import {heightAt} from '../../landscape/terrain.js'
-import {world} from '../../survey/southRoads.js'
 import {fieldEntries,brightWalls,highWalls} from './standlakeWalls.js'
 
 const grazed={colour:'#858f48',height:.091,priority:4}
@@ -38,26 +37,6 @@ function margins(rows,wet=false){
     path(kerb,.93,edge)
     path(track,.43,{colour:'#ac966f',height:0,priority:10})
   }
-}
-
-// Small crossing of the mill bypass, OS SP4003 F.B. The sill follows
-// the two dry ends. Span, rail form and distance between piles inferred.
-const [,west,east]=rackWalk
-const dx=east[0]-west[0],dz=east[1]-west[1],span=Math.hypot(dx,dz)
-const half=span/2,c=dx/span,s=dz/span
-// The bypass is below the impounded mill channel. The two DTM
-// landings are at 1.19 and 1.56 m. Keep the plank top about .7 m
-// above the bypass, with the longer western rise below one in ten.
-const top=1.93
-function level(x){
-  if(Math.abs(x)<=6.3)return top
-  const h=heightAt(...world(...(x<0?west:east)))+.034
-  return top+(h-top)*(Math.abs(x)-6.3)/(half-6.3)
-}
-export function rackDeck(a,b){
-  if(a< -10626||a> -10596||b<3439||b>3453)return null
-  const u=a-west[0],v=b-west[1],x=c*u+s*v-half,z=c*v-s*u
-  return Math.abs(x)<=half&&Math.abs(z)<1.02?Math.max(level(x),heightAt(...world(a,b))):null
 }
 
 function footbridge(){

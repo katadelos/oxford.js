@@ -1,5 +1,6 @@
 import {placed} from '../../core/placement.js'
-import {backboneAngle,coalSpur} from '../../survey/grandpontSurvey.js'
+import {backboneAngle} from '../../survey/southStreetSurvey.js'
+import {coalSpur} from '../../survey/grandpontSurvey.js'
 import {brick,iron,oak,slate,trim,stone,sides,pi,face,opening,pitch} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {industrialRange} from '../../architecture/industrial.js'

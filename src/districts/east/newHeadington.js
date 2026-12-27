@@ -1,3 +1,4 @@
+import {mattock} from './headingtonFields.js'
 import {highfieldHouses,oldRoadHouses} from './newHeadingtonHighfield.js'
 import {newHighStreet,newHeadingtonLanes} from './newHeadingtonHighStreet.js'
 import {windmillHouses} from './newHeadingtonWindmill.js'
@@ -145,4 +146,5 @@ export function newHeadington(s){
   village(s)
   windmill(s)
   highfield(s)
+  mattock(s)
 }
