@@ -1,11 +1,10 @@
-import {pairedTerrace} from '../../architecture/terrace.js'
-import {brick,lights} from './grandpontRanges.js'
+import {hinkseyRows} from './hinkseyNewtonLake.js'
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
-import {face,pitch,brickHead,opening,arch,slate,iron,oak,trim,stone,pane,sides,pi} from '../../architecture/range.js'
+import {face,pitch,opening,arch,slate,iron,oak,trim,stone,pane,sides,pi} from '../../architecture/range.js'
 
 // OS 25-inch, Grandpont & New Hinksey, c.1900. Each estate has its own
 // baseline. Use c.1910 for the later Salter plots, St John's and the
@@ -60,137 +59,12 @@ function fence(s,a,b,h=1.5){
 function window(p,x,y,w,h=1.38,z=0){
   framedSash(p.box,x,y,z,w,h,pane,trim,sand,w>1.18?2:1)
 }
-function bay(p,x,c){
-  p.box(x,.16,.39,1.96,1.26,.84,c)
-  p.box(x,1.52,.4,1.94,1.52,.79,trim)
-  window(p,x,1.55,1.52,1.4,.795)
-  for(const k of sides)p.box(x+.98*k,1.54,.43,.024,1.36,.55,pane)
-  p.box(x,2.39,.45,2.19,.17,1.07,sand)
-  p.box(x,2.69,.47,2.23,.11,1.24,slate,0,0,.39)
-  p.block(x,.42,1.95,.8)
-}
 // EA 1m DSM minus DTM and Earth (377,1400 and 460,1740):
 // ridges 7–9m, rising to 10–11m on Newton Road. Surviving runs give
 // plot divisions and bay projections. Rear additions, fences, colours
 // and the precise extent of the last phase of building are estimates.
-function terraces(s,map,rows){
-  for(const [x,z,X,Z,n,h,c,back,bays=0] of rows){
-    const w=Math.hypot(x-X,z-Z)/n,d=bays===0?6.65:7.56,r=d*(bays===2?.33:.295)
-    const pt=i=>map(x+(X-x)*i/n,z+(Z-z)*i/n)
-    const count=Math.ceil(w*n/29)
-    for(let j=0;j<count;j++){
-      const start=Math.round(n*j/count),end=Math.round(n*(j+1)/count)
-      const p=line(s,pt(start),pt(end)),rear=face(p,0,-d,pi)
-      range(p,d,h,r,c)
-      const band=c===red?buff:red
-      p.box(0,h-.31,0,p.w,.17,.16,band)
-      p.box(0,2.56,0,p.w,.14,.13,band)
-      for(let i=start;i<end;i++){
-        const u=w*(i+.5-(start+end)/2),k=i%2?1:-1
-        const a=u+k*w*.23,b=u-k*w*.15
-        const paint=['#393c30','#63362d','#344443','#342e29','#34404a'][(i+n)%5]
-        p.box(a,.92,.081,1.1,2.49,.21,paint)
-        p.box(a,2.03,.195,.91,.29,.06,pane)
-        p.box(a,2.27,.121,1.36,.17,.3,sand)
-        p.box(a,.06,.26,1.21,.22,.49,stone)
-        if(bays)bay(p,b,c)
-        else window(p,b,1.52,1.24)
-        window(p,b,4.17,1.22)
-        if(w>=4.67)window(p,a,4.17,.87)
-        if(h>=7.5)window(p,b,6.85,1.14,1.21)
-        if(bays===2){
-          pitch(face(p,b,-.97,pi/2),0,h-.3,0,2.21,2.63,1.87,slate,c)
-          window(p,b,h+.14,.63,.61,.139)
-        }
-        if(i%2===1||i===n-1){
-          const f=i%2?u-.46*w:u
-          p.box(f,h+r-.04,-d/2,1.21,2.24,.71,red)
-          p.box(f,h+r+1,-d/2,1.38,.173,.81,brown)
-          for(const side of sides)p.cyl(f+side*.276,h+r+1.38,-d/2,.112,.14,.61,'#92533b',7)
-        }
-        window(rear,-a,4.06,1.13,1.18)
-        rear.box(-a,.92,.04,1,2.27,.1,paint)
-        yardAndRail(s,p,rear,i,u,k,a,b,w,d,c,back,bays)
-      }
-    }
-  }
-}
-function yardAndRail(s,p,rear,i,u,k,a,b,w,d,c,back,bays){
-  if(back>0){
-    const l=Math.min(back,i%3?3.32:4.71)
-    const yard=face(p.site,u,-d,pi)
-    yard.box(0,-.14,back/2,w,.31,back,i%3?'#908966':'#818559')
-    if(back>12&&i%4===1)tree(s,...p.site.point(u+k*.69,-d-.68*back),4.8+i%3)
-    if(back>9&&i%3!==1){
-      yard.box(k,.79,back-1,1.56,2.59,1.91,stock)
-      yard.box(k,2.14,back-1,1.76,.13,2.12,slate,0,0,-.106)
-    }
-    rear.box(-b,1.1,l/2,2.29,3.18,l,c)
-    rear.box(-b,2.84,l/2,2.44,.13,l+.28,slate,0,0,.081)
-    rear.block(-b,l/2,2.29,l)
-    rear.box(-u+w/2,.37,back/2,.135,1.91,back,brown)
-    rear.block(-u+w/2,back/2,.15,back)
-    rear.box(-u,.48,back,w,1.85,.14,brown)
-    rear.block(-u,back,w,.14)
-  }
-  if(bays){
-    p.site.box(a,-.11,1.27,1.02,.28,2.52,stone)
-    p.box(b,.032,2.02,w*.65,1.27,.2,c)
-    p.box(b,.68,2.02,w*.67,.127,.24,sand)
-    for(const side of sides)p.box(b+side*w*.3,.44,2.02,.22,1.14,.255,c)
-    p.box(b,.92,2.02,w*.625,.066,.059,iron)
-    p.block(b,2.02,w*.65,.2)
-  }
-}
-
-// Farthing's 16-foot module continues across a bend. Keep the paired
-// entrances handed across each change of level, including odd groups.
-function grandpontTerraces(s,rows){
-  for(const [x,z,X,Z,n,h,c,back,bays=0] of rows){
-    const pt=i=>grand(x+(X-x)*i/n,z+(Z-z)*i/n)
-    const w=Math.hypot(x-X,z-Z)/n,d=bays?7.56:6.65,r=d*.295,count=Math.ceil(w*n/29)
-    for(let j=0;j<count;j++){
-      const start=Math.round(n*j/count),end=Math.round(n*(j+1)/count)
-      const p=line(s,pt(start),pt(end)),wall=brick(c),band=c===red?buff:red
-      const {front,rear,plots}=pairedTerrace(p,{
-        id:'grandpont/estate-'+x+'-'+z+'-'+(j+1),period:'1907',
-        source:'OS Grandpont, EA DSM and Earth 377 1400. Woolley, Victorian Development, 1891 lots.',
-        inferred:'Construction sequence, door colour, rear projections and gardens',
-        houses:end-start,width:p.w,depth:d,base:-1.2,eaves:h,roof:{rise:r,cover:slate},wall,
-        firstHand:start%2?1:-1,doorInset:w*.27,windowFraction:.15
-      })
-      for(const y of [2.68,h-.31])front.course({y,height:.14,depth:.14,material:band})
-      for(const {id,index,x:u,hand:k,window:b,door:a} of plots){
-        const i=index+start
-        const paint=['#393c30','#63362d','#344443','#342e29','#34404a'][(i+n)%5]
-        front.door({id:id+'-entry',x:a,width:.92,height:1.96,fanlight:'square',fanHeight:.27,paint})
-        front.box(a,.046,.26,1.21,.15,.49,stone)
-        brickHead(front,a,2.37,1.06,band)
-        if(bays){
-          const span=Math.min(2.11,w*.46)
-          front.bay({id:id+'-bay',x:b,width:span,frontWidth:span,projection:.795,
-            base:-.62,top:2.67,lights:1,columns:2,y:1.55,height:1.4,surround:wall,courses:[2.52]})
-          front.obstacle(b,.397,span,.795)
-        }else lights(front,id+'-parlour',b,1.52,1.24,1.38)
-        lights(front,id+'-room',b,4.17,1.22,1.38)
-        brickHead(front,b,4.87,1.22,band)
-        if(w>=4.67)lights(front,id+'-landing',a,4.17,.87,1.38,1)
-        if(h>=7.5)lights(front,id+'-attic',b,6.85,1.14,1.21)
-        if(i%2===1||i===n-1){
-          const f=i%2?u-.46*w:u
-          p.box(f,h+r-.04,-d/2,1.21,2.24,.71,wall)
-          p.box(f,h+r+1,-d/2,1.38,.173,.81,brown)
-          for(const side of sides)p.cyl(f+side*.276,h+r+1.38,-d/2,.112,.14,.61,'#92533b',7)
-        }
-        lights(rear,id+'-back',-a,4.06,1.13,1.18)
-        rear.door({id:id+'-yard',x:-a,width:.89,height:1.97,kind:'boarded',paint})
-        yardAndRail(s,p,rear,i,u,k,a,b,w,d,c,back,bays)
-      }
-    }
-  }
-}
 function grandpont(s){
-  grandpontTerraces(s,[
+  hinkseyRows(s,grand,[
     // Marlborough, east and west. Leave the school and footpath open.
     [-10,50,-6,2,10,5.63,red,18],[-10.6,99,-10.6,60,8,5.53,brown,5],
     [-8,158,-10.6,102,11,5.61,stock,4],[-5,202,-8,158,9,5.48,red,6],
@@ -206,19 +80,19 @@ function grandpont(s){
     // Newton Road.
     [70,166,113,160,9,5.73,stock,21,1],[113,160,157,153,9,5.89,red,20,1],
     [147,170,115,175,7,7.91,brown,21,1],[115,175,71,181,9,5.82,red,21,1],
-  ])
+  ],'estate')
   // South of Newton Road, continuing towards Edith Road.
-  terraces(s,grand,[
+  hinkseyRows(s,grand,[
     [-4,220,-4,214,1,5.44,brown,6],[-3,264,-4,226,8,5.41,stock,4],
     [8,200,9,218,4,5.52,brown,18],[9,218,10,263,9,5.64,stock,18],
     [63,260,56,183,16,5.61,red,14],
     [76,248,119,242,9,5.85,stock,20,1],[119,242,169,235,10,5.87,red,20,1],
     [130,254,101,258,6,5.78,red,17,2],[101,258,70,262,6,5.64,buff,9,2],
     [161,250,149,252,2,5.74,brown,14,1]
-  ])
+  ],'edith')
 }
 function newHinksey(s){
-  terraces(s,lake,[
+  hinkseyRows(s,lake,[
     [62,-6,71,-6,2,5.45,brown,7],
     [83,-8,115,-9,7,5.91,red,23,1],[115,-9,146,-10,7,5.79,stock,23,1],
     [154,-10,171,-11,4,5.55,brown,20],[172,-11,202,-12,6,5.81,red,18],
@@ -239,8 +113,8 @@ function newHinksey(s){
     [55,133,22,133,7,5.58,stock,20],[97,132,68,133,6,5.56,red,19],
     [111,132,99,132,2,5.22,brown,15],[161,131,140,132,4,5.34,stock,13],
     [196,130,169,131,6,5.23,brown,13]
-  ])
-  terraces(s,south,[
+  ],'lake')
+  hinkseyRows(s,south,[
     [28,1,60,-1,7,5.65,red,16,1],[60,-1,100,-4,8,5.69,buff,16,1],
     [102,-4,150,-7,10,5.53,brown,20,1],[150,-7,198,-9,10,5.61,red,20,1],
     [195,10,146,13,10,5.6,stock,24,1],[146,13,98,15,10,5.74,brown,24,1],
@@ -249,7 +123,7 @@ function newHinksey(s){
     [106,78,151,76,9,5.64,stock,21,1],[151,76,192,75,8,5.66,red,21,1],
     [177,94,138,96,8,5.78,brown,19,1],[138,96,99,97,8,5.72,stock,19,1],
     [99,97,55,99,9,5.74,red,19,1],[55,99,16,100,8,5.55,brown,19,1]
-  ])
+  ],'south')
 }
 // South Oxford History, Former vicarage, 41 Lake Street. It faces the
 // lake across the garden, with a carriage entrance on the north side.

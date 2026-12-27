@@ -1,14 +1,15 @@
+import {marlboroughCobden} from './grandpontMarlborough.js'
 import {fieldBridge,fieldBridgeHeight} from '../../survey/grandpontSurvey.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {brick,lights,rangeAt,returnBlock} from './grandpontRanges.js'
-import {pairedTerrace} from '../../architecture/terrace.js'
+import {westernRoad,buckinghamBrook,whiteHouseRoad} from './grandpontWestern.js'
 import {building} from '../../architecture/building.js'
 import {facingDepth} from '../../core/facade.js'
-import {crossGable,gableFace} from '../../architecture/gable.js'
+import {gableFace} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
-import {face,brickHead,pitch,stack,trim,iron,slate,oak,pane,pi,sides} from '../../architecture/range.js'
+import {face,pitch,stack,trim,iron,slate,oak,pane,pi,sides} from '../../architecture/range.js'
 
 // OS 25-inch, Grandpont (the former GWR terminus). South Oxford History,
 // Victorian Development, 1879 estate plan and 1880–1914 building sequence:
@@ -60,126 +61,6 @@ function rail(f,x,z,w){
     f.box(x+k*w/2,1.244,z,.257,.092,.29,trim)
   }
 }
-function rear(f,rear,id,x,w,d,l,k,i,c){
-  const p=face(f.site,0,-d,pi)
-  const u=-x-k*.26*w
-  lights(rear,id+'-landing',u,4.49,.91,1.21)
-  lights(rear,id+'-kitchen',u,1.47,.94,1.37)
-  if(l<5)return
-  const t=face(rear,-x+k*.212*w,3.86)
-  const h=i%3?4.63:2.49
-  const scullery=rear.elevation(id+'-scullery',t,{width:2.45,base:-.98,top:h,skin:true})
-  t.box(0,h/2-.49,-2.015,2.45,h+.98,3.71,brick(c))
-  t.block(0,-1.935,2.45,3.87)
-  pitch(t,0,h,-1.935,2.45,3.87,1.04,slate,c)
-  scullery.door({id:'yard',width:.91,height:2.02,paint:oak,kind:'boarded'})
-  if(i%3)lights(scullery,'upper',0,3.43,.861,1.064)
-  p.box(0,-.089,l/2,w,.186,l,i%3?'#87865e':'#918565')
-  p.box(w/2,.56,l/2,.133,1.706,l,clay)
-  p.obstacle(w/2,l/2,.133,l)
-  wall(p,0,l,w,1.45,clay)
-  if(l>8){
-    p.box(k,.88,l-.97,1.495,2.5,1.935,ochre)
-    p.box(k,2.17,l-.99,1.68,.133,2.12,slate,0,0,-.137)
-    p.obstacle(k,l-.97,1.495,1.935)
-  }
-}
-// Small builders bought contiguous groups. Keep common roof lines within
-// each purchase, with party stacks and paired entry paths.
-function terrace(s,street,x,z,X,Z,n,c,l,style=1,d=8.2){
-  const f=front(s,x,z,X,Z),w=f.w/n,h=style===2?6.64:style===0?5.87:6.19,r=style===2?2.82:2.46
-  const wall=brick(c),band=c===buff||c===ochre?red:trim
-  const {front:streetFace,rear:back,plots}=pairedTerrace(f,{
-    id:'grandpont/'+street+'-'+x,width:f.w,depth:d,eaves:h,base:-.98,roof:{rise:r,cover:slate},wall,
-    houses:n,doorInset:.896,windowFraction:.182,period:'1907',
-    source:'OS Grandpont SP 512 054. Woolley, Victorian Development, 1879 estate plan. EA DSM and Earth 270 1050.',
-    inferred:'Builder groups, glazing, door colours and yard additions'
-  })
-  for(const y of [3.13,h-.344])streetFace.course({y,z:.043,height:.114,depth:.126,material:band})
-  for(const {id,index:i,x:a,hand:k,window,door:u,party} of plots){
-    const g=face(f,a,0)
-    g.site=face(f.site,a,0)
-    streetFace.door({id:id+'-entry',x:u,width:.938,height:2.02,fanlight:'square',fanHeight:.26,
-      paint:paint[(i+Math.floor(x))%paint.length]})
-    brickHead(streetFace,u,2.53,1.075,band)
-    streetFace.box(u,.038,.187,1.15,.162,.414,stone)
-    if(style){
-      const tiers=[{y:1.706,height:1.53}]
-      if(style===2)tiers.push({y:4.62,height:1.53})
-      const span=Math.min(2.55,w*.588)
-      streetFace.bay({id:id+'-bay',x:window,base:-.69,top:style===2?5.99:3.02,width:span,
-        frontWidth:1.34,projection:.8,lights:1,columns:2,tiers,surround:wall,courses:style===2?[2.86,5.89]:[2.86]})
-      streetFace.obstacle(window,.397,span-.32,.8)
-    }else{
-      lights(streetFace,id+'-parlour',window,1.61,1.38,1.62)
-      brickHead(streetFace,window,2.43,1.38,band)
-    }
-    if(style!==2){
-      lights(streetFace,id+'-room',window,4.58,1.113,1.464)
-      brickHead(streetFace,window,5.315,1.113,band)
-    }
-    lights(streetFace,id+'-box-room',u,4.58,.842,1.464)
-    brickHead(streetFace,u,5.315,.842,band)
-    if(style===2){
-      const loft=crossGable(streetFace,id+'-gable',{x:window,base:6.04,eaves:h-.19,rise:1.695,
-        width:2.72,z:.23,depth:2.44,wall,cover:slate})
-      loft.cyl(0,h+.409,.037,.313,.313,.15,trim,16,0,pi/2)
-      loft.cyl(0,h+.409,.12,.237,.237,.065,pane,16,0,pi/2)
-    }
-    if(party!==null||i===n-1&&k>0)stack(f,party??a,h+r-.479,-d/2,4,red)
-    const garden=Array.isArray(l)?l[i]:l
-    rear(g,back,id,a,w,d,garden,k,i,c)
-    if(i%3===1&&garden>13)tree(s,...f.site.point(a+k,-d-garden*.69),4.3+i%4)
-    g.site.box(u-a,-.095,1.496,1.054,.228,2.992,'#b6a58b')
-    rail(g.site,-k*.759,2.875,w-1.623)
-    g.site.box(w/2,.177,1.411,.132,.71,2.847,clay)
-  }
-}
-function houses(s){
-  const row=(...args)=>terrace(s,...args)
-  // Marlborough Road. Long gardens against the west embankment.
-  row('marlborough',208,922,205.1,902,4,buff,22,0)
-  row('marlborough',211.1,939,209,925,3,red,23)
-  row('marlborough',217,978,211.5,940,8,ochre,22)
-  // Short plots at the head of the drainage cut. The footway
-  // threads between these sculleries and the gardens to the south.
-  row('marlborough',220,993,217,978,3,red,[12,14,18],2)
-  row('marlborough',227,1038,221,999,8,buff,24,0)
-  row('marlborough',231,1062,227,1038,5,red,25)
-  row('marlborough',234.7,1083,231,1062,4,clay,25,1)
-  row('marlborough',241.8,1123,235.4,1087,8,buff,24,0)
-  row('marlborough',249,1152,241.8,1123,6,red,24)
-  row('marlborough',257.6,1191,249,1152,8,ochre,23,1)
-  row('marlborough',268,1229,263,1209,4,red,24,2)
-  row('marlborough',282,1278,274,1250,6,buff,[10,16,19,19,19,19])
-  row('marlborough',218.7,888,223.6,921,6,red,16)
-  row('marlborough',224,922,231,966.5,9,buff,18,0)
-  row('marlborough',240,1018,247.2,1057,8,ochre,20)
-  row('marlborough',251,1080,252.4,1089,2,red,16,0)
-  row('marlborough',254,1095,256,1106,2,buff,6,0)
-  row('marlborough',262.5,1141,267,1161,4,red,7)
-  // Cobden Crescent and Buckingham Street.
-  row('cobden',270,981,239,990,6,buff,11)
-  row('cobden',296,980,282,981,3,red,10,0)
-  row('cobden',261,955,279,955,3,ochre,6,1)
-  row('buckingham',319,1010,324.8,1040,6,red,22,2)
-  row('buckingham',324.8,1040,331,1074,7,buff,22)
-  row('buckingham',331.7,1076,335.5,1098,4,red,8,0)
-  row('buckingham',318.3,1082,313.4,1050,7,red,19)
-  row('buckingham',313.4,1050,304.4,1007.9,9,clay,18,2)
-  // Western Road and the short return on Brook Street.
-  row('western',270,1113,290,1109.4,4,buff,12,0)
-  row('western',290,1109.4,317.7,1104.3,6,red,12)
-  row('western',344,1100.31,366,1096,5,red,10,1)
-  row('western',366,1096,393.2,1091.5,6,buff,10,0)
-  row('western',408,1090,420,1088,2,red,6)
-  row('western',400,1107,366,1111.5,7,buff,18)
-  row('western-south',366,1111.5,336,1118,6,red,20,2)
-  row('western',336,1118,301,1124.3,7,ochre,24)
-  row('western',301,1124.3,265.5,1130,7,buff,14,0)
-  row('brook',390,1066,386,1046,4,red,6,0)
-}
-
 // Marlborough House, 1888, 60 Marlborough Rd at Western Road. P.H. on OS.
 // South Oxford History, Pubs. Price, Businesses in Grandpont, p.9.
 function tavern(s){
@@ -338,10 +219,6 @@ function infants(s){
     const e=front(s,...v)
     wall(e.site,0,0,e.w,1.78,red)
   }
-  // Roundabout Close. Kingerlee's terrace postdates this OS revision.
-  // South Oxford History, Victorian Development: lots sold May 1900.
-  terrace(s,'white-house',347,1280,321,1286,5,red,11,2,9)
-  terrace(s,'white-house',441,1254,363,1276,16,red,12,2,9)
 }
 
 function riverside(s){
@@ -373,7 +250,8 @@ function riverside(s){
   }
   const shed=rangeAt(front(s,353,1048,381,1042),'brook-workshop',10.36,3.748,2.59,brick(clay),source,inferred)
   for(let j=-2;j<=2;j++)lights(shed.front,'bench-'+j,j*5.46,1.934,3.158,1.882,5,3,{kind:'fixed'})
-  for(const [a,b,A,B] of [[229,975,247,965],[247,965,266,960],[266,960,282,959],[282,959,294,963],[310,977,337,991],[343,994,365,1005],[365,1005,383,1011]]){
+  // The house railings on the north of Cobden supply this part of the line.
+  for(const [a,b,A,B] of [[229,975,247,965],[247,965,261,961.32],[286,960.33,294,963],[310,977,337,991],[343,994,365,1005],[365,1005,383,1011]]){
     const e=front(s,a,b,A,B)
     rail(e.site,0,0,e.w)
   }
@@ -477,7 +355,10 @@ function whiteHouseCrossing(s){
 }
 export function grandpont(s){
   whiteHouseCrossing(s)
-  houses(s)
+  marlboroughCobden(s)
+  buckinghamBrook(s)
+  westernRoad(s)
+  whiteHouseRoad(s)
   tavern(s)
   matthew(s)
   infants(s)

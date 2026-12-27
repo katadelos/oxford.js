@@ -1,3 +1,5 @@
+import {westernEnds} from './grandpontWestern.js'
+import {abingdonVillas} from './abingdonVillas.js'
 import {collegePitch} from '../../landscape/pitches.js'
 import {profiledStreet} from '../../survey/streetProfile.js'
 import * as T from 'three'
@@ -29,7 +31,6 @@ export const abingdonRoads=[
   ],false)
 ]
 const red='#a05f48',dark='#884d3c',buff='#c09d70',brown='#865443',cream='#dcd1b9',stone='#b1a28a'
-const paint=['#374c48','#5b3d33','#3b4349','#654133','#45544d']
 function plot(s,x,z,yaw=0){return face(s.level(x,z),x,z,yaw)}
 function front(s,x,z,X,Z){
   const p=plot(s,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x))
@@ -76,86 +77,6 @@ function gable(p,x,width,h,r,col){
   const apron=Math.min(.824,h-4.929)
   if(apron>0)a.box(0,h-apron/2,.026,width,apron,.161,col)
   sash(face(a,0,.111),0,h+.43,.873,1.087,2)
-}
-function fence(p,w,z){
-  p.box(0,.041,z,w,.749,.277,red)
-  p.box(0,.423,z,w+.02,.092,.352,trim)
-  p.box(0,1.074,z,w,.071,.077,iron)
-  for(let i=0;i<w/.229;i++)p.box(i*.229-w/2,.78,z,.031,.84,.045,iron)
-  for(const k of sides){
-    p.box(k*w/2,.418,z,.306,1.59,.309,red)
-    p.box(k*w/2,1.217,z,.407,.119,.399,trim)
-  }
-  p.block(0,z,w,.28)
-}
-// Ridges from EA composite 1 m, façades checked in Earth L20 at
-// 292:21 and 113:21. The bay types survive in groups. Individual
-// openings, back additions, garden railings and colours are inferred.
-function houses(s,line,n,h,col,type='',depth=8.17){
-  const p=front(s,...line),w=p.w,lot=w/n
-  const levels=h>7.39?3:2,tall=type==='gables',villa=type==='villa'
-  const id='abingdon-'+line[0],wall=col===cream?material('render',cream):brick(col)
-  const source='OS Berkshire VI.3, EA composite 1m and Earth L20. Woolley, Victorian Development in South Oxford'
-  const inferred='Glazing, porch joinery, colours, rear extensions and yards'
-  const {front:f,rear:back,ends}=villa?
-    returnBlock(p,id,w,depth,h,wall,{rise:2.36,cover:slate},source,inferred):
-    rangeAt(p,id,depth,h,2.36,wall,source,inferred)
-  if(villa)hip(f,w,depth,h,2.36,slate)
-  for(let i=0;i<n;i++){
-    const x=lot*(i+.5-n/2),k=i%2?1:-1,u=x-k*lot*.154
-    const down=x+k*lot*.282,name='plot-'+(i+1)
-    f.door({id:name+'-entry',x:down,width:1,height:2.06,paint:paint[(i+n)%paint.length],
-      fanlight:'square',fanHeight:.245})
-    f.box(down,.049,.389,1.31,.199,.761,stone)
-    arch(f,down,2.42,.697,.323,.14,.156,col===red?buff:red)
-    const boxed=tall||type==='bay'
-    if(boxed){
-      const tiers=[{y:1.61,height:1.62}]
-      if(tall)tiers.push({y:4.53,height:1.62})
-      const width=Math.min(2.71,lot*.61)
-      f.bay({id:name+'-bay',x:u,width,projection:1.06,frontWidth:1.29,lights:1,columns:2,
-        tiers,base:-.78,top:tall?5.86:2.92,courses:tall?[2.75,5.66]:[2.75],surround:wall})
-      f.obstacle(u,.49,width-.44,1.01)
-    }
-    for(let j=0;j<levels;j++){
-      const y=Math.min(1.59+j*2.94,h-1.19)
-      if(!boxed||(!tall&&j>0)){
-        lights(f,name+'-room-'+j,u,y,1.21,1.62)
-        f.box(u,y+.96,.068,1.55,.172,.231,villa?trim:buff)
-      }
-      if(j>0&&(villa||lot>5.9))lights(f,name+'-landing-'+j,down,y,.973,1.45)
-      lights(back,name+'-yard-'+j,-x+k*lot*.214,y,1.067,1.46)
-    }
-    if(tall){
-      const g=crossGable(f,name+'-attic',{x:u,width:3.48,eaves:h-.24,rise:2.38,depth:3.95,
-        z:.23,base:h-1.05,wall,cover:slate})
-      lights(g,'light',0,h+.53,.873,1.087)
-    }
-    if(i){
-      const u=x-lot/2
-      f.box(u,.386,-depth-2.99,.182,1.77,6.01,brown)
-      f.box(u,1.277,-depth-2.99,.228,.103,6.09,stone)
-      f.block(u,-depth-2.99,.18,6)
-    }
-    if(i%2===0)stack(f,x+(i===n-1?0:lot*.5),h+2.19,-depth/2,4,dark)
-    const a=face(back,-x-k*lot*.21,3.6)
-    const room=projection(back,name+'-scullery',a,{width:lot*.47,base:-1.21,top:3.16,depth:3.6,wall})
-    a.block(0,-1.8,lot*.47,3.6)
-    pitch(a,0,3.16,-1.8,lot*.47,3.6,1.08,slate,wall)
-    lights(room,'light',0,1.65,1.12,1.42)
-    if(boxed||villa)fence(face(f,x-k*.679,0),lot-1.59,villa?2.56:1.96)
-    if(villa){
-      f.box(down,2.831,.71,1.98,.184,1.59,slate,0,0,.163)
-      for(const j of sides)f.cyl(down+j*.813,1.33,1.27,.075,.099,2.67,trim,8)
-    }
-  }
-  if(villa){
-    for(const y of [3.24,6.21,h-.33])f.box(0,y,.066,w+.11,.159,.239,trim)
-    for(const k of sides){
-      for(let j=0;j<levels;j++)for(const u of [-1.89,1.89])lights(ends[k],'room-'+j+'-'+u,u,Math.min(1.58+j*2.94,h-1.19),1.15,1.58)
-    }
-  }
-  return f
 }
 // Grandpont House. NHLE 1299941. Donald Insall Associates, figs
 // 2.11–12 (1876 and 1910 OS), 2.17 (Taunt 1900, east facade),
@@ -448,31 +369,13 @@ function whiteHouse(s){
   tree(s,450,1213,6,1897)
 }
 function street(s){
-  houses(s,[419.79,1086.28,438.02,1084.01],4,5.89,red)
-  // OS 25-inch college plate, south return on Marlborough Road.
-  houses(s,[440.58,1122.81,439.28,1103.0],4,6.37,buff,'bay')
-  houses(s,[431.31,1103.4,420.15,1104.92],2,5.89,red)
+  westernEnds(s)
+  abingdonVillas(s)
   whiteHouse(s)
-  // Liz Woolley, Victorian Development in South Oxford: Grandpont
-  // Villas, nos.65–85, c.1859. Five pairs and a detached eleventh.
-  for(const [i,x,z,X,Z] of [[0,501.32,1322.31,504.86,1332.05],
-    [1,507.15,1337.97,510.71,1348.32],[2,512.52,1353.24,515.78,1363.12],
-    [3,516.16,1367.43,519.43,1377.23],[4,520.34,1380.32,523.86,1390.41],
-    [5,524.46,1392.82,527.36,1399.99]])houses(s,[x,z,X,Z],i===5?1:2,i<3?8.86:8.35,i===3?buff:cream,'villa',9.07)
-  houses(s,[504.4,1396.22,497.13,1375.63],4,8.61,buff,'bay')
-  houses(s,[535.25,1470.83,510.23,1406.71],13,8.83,red,'gables')
   // OS Grandpont plate. PH occupies the south side of the lane.
   inn(s,[538.23,1484.4,524.91,1489.3],8.96,5.94,'GRANDPONT ARMS',red,slate)
-  houses(s,[552.82,1520.52,547.69,1505.91],3,6.18,buff,'bay')
-  houses(s,[621.47,1665.26,606.84,1633.42],6,5.69,buff)
-  houses(s,[639.02,1701.39,634.81,1690.13],2,5.73,red,'bay')
-  houses(s,[653.63,1733.97,640.29,1703.31],6,5.93,buff,'bay')
   inn(s,[660.14,1748.21,654.16,1735.33],10.19,6.05,'BERKSHIRE HOUSE',cream,'#834b3b')
-  houses(s,[669.03,1771.61,663.42,1760.11],2,5.91,red)
   inn(s,[680.25,1796.37,674.84,1781.25],8.38,6.31,'NEW HINKSEY INN',buff,slate)
-  houses(s,[702.45,1848.08,681.18,1797.48],10,8.24,red,'bay')
-  houses(s,[731.28,1924.12,719.23,1892.15],6,5.79,buff,'bay')
-  houses(s,[740.01,1953.63,736.07,1942.93],1,5.8,red,'bay')
 }
 export function abingdon(s){
   grandpont(s)
