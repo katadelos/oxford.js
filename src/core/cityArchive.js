@@ -52,21 +52,36 @@ function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box
 
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
-export function cityArchive(url,download,dependencies){
+export function cityArchive(url,{download,dependencies,survey,onReady}={}){
   const pages=[]
   let finished=false,error,wake
-  function failed(e){error=e;wake?.()}
+  function notify(){
+    if(!unpack.ready&&(error||!dependencies&&(pages.length||finished))){
+      unpack.ready=true
+      onReady?.()
+    }
+    wake?.()
+  }
+  function failed(e){
+    error=e
+    // A failed shape library can strand an otherwise healthy street at
+    // its credit limit. Release queued pages and drain the remaining ones.
+    for(const page of pages)page.consumed()
+    pages.length=0
+    notify()
+  }
   // Inflate this street in parallel with its shared shapes. Do not take
   // a copy of the shape table until all of its referenced slots are live.
-  if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;wake?.()},failed)
+  if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;notify()},failed)
   function receive(bytes){
-    return stream({op:'city',url,bytes},page=>{
+    return stream({op:'city',url,bytes,survey},page=>{
+      if(error)return page.consumed()
       pages.push(page)
-      wake?.()
+      notify()
     })
   }
   const request=download?download.then(receive):receive()
-  request.then(()=>{finished=true;wake?.()},failed)
+  request.then(()=>{finished=true;notify()},failed)
   function* read(){
     while(!pages.length){
       if(error)throw error
@@ -81,7 +96,7 @@ export function cityArchive(url,download,dependencies){
     }
     return {record,view,bytes,grid}
   }
-  return function* unpack({group,builder,plots,western,lighting,shared,resources}){
+  function* unpack({group,builder,plots,western,lighting,shared,resources}){
     while(dependencies){
       if(error)throw error
       yield new Promise(resolve=>{wake=resolve})
@@ -259,4 +274,5 @@ export function cityArchive(url,download,dependencies){
       yield* restoreHerds(group)
     }
   }
+  return unpack
 }

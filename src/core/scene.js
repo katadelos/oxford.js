@@ -44,32 +44,45 @@ const unitBall=()=>new T.SphereGeometry(1,9,6)
 
 // Upload lettering as pixels. Importing a canvas during a draw forces
 // WebKit to finish pending GPU work for each new sign.
-const lettering=lazyTexture('sign',(mesh,text,width,bg,fg,style)=>{
+const signWidth=1024
+let letterBrush
+const lettering=lazyTexture('sign',mesh=>{
   const map=mesh.material.map=new T.DataTexture()
   map.image=null
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
   map.generateMipmaps=map.flipY=true
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  mesh.onBeforeRender=()=>{
-    if(map.image)return
-    const canvas=document.createElement('canvas')
-    canvas.width=width;canvas.height=64
-    const g=canvas.getContext('2d',{willReadFrequently:true})
-    g.fillStyle=bg;g.fillRect(0,0,width,64)
-    if(style)shopLettering(g,text,width,fg,style)
-    else{
-      g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,width-8,56)
-      g.textAlign='center'
-      const lines=String(text).split('\n'),step=56/lines.length
-      g.font='bold '+40/lines.length+'px Georgia, serif'
-      lines.forEach((line,i)=>g.fillText(line,width/2,4+(i+.75)*step,width-20))
-    }
-    const {data}=g.getImageData(0,0,width,64)
-    canvas.width=0
-    map.image={width,height:64,data:new Uint8Array(data.buffer)}
-    map.needsUpdate=true
-  }
+  mesh.onBeforeRender=paintSign
 })
+
+function paintSign(){
+  const {map}=this.material
+  if(map.image)return
+  const [,text,width,bg,fg,style]=this.userData.lazyTexture
+  // Reuse one drawing surface. Each readback owns its pixels, so a sign
+  // can be uploaded, discarded and restored independently of the next.
+  if(!letterBrush){
+    const canvas=document.createElement('canvas')
+    canvas.width=signWidth;canvas.height=64
+    letterBrush=canvas.getContext('2d',{willReadFrequently:true})
+  }
+  const g=letterBrush
+  g.save()
+  g.clearRect(0,0,width,64)
+  g.fillStyle=bg;g.fillRect(0,0,width,64)
+  if(style)shopLettering(g,text,width,fg,style)
+  else{
+    g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,width-8,56)
+    g.textAlign='center'
+    const lines=String(text).split('\n'),step=56/lines.length
+    g.font='bold '+40/lines.length+'px Georgia, serif'
+    lines.forEach((line,i)=>g.fillText(line,width/2,4+(i+.75)*step,width-20))
+  }
+  g.restore()
+  const {data}=g.getImageData(0,0,width,64)
+  map.image={width,height:64,data:new Uint8Array(data.buffer)}
+  map.needsUpdate=true
+}
 
 // Local faces stand in for signwriters' alphabets. The lettering and
 // house numbers share the same small texture as the shaded fascia.
@@ -405,7 +418,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     sign(text,x,y,z,w,h,bg,fg,ry=0,style){
       const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
       m.userData.sign=true
-      lettering(m,text,Math.min(1024,Math.ceil(64*w/h)),bg,fg,style)
+      lettering(m,text,Math.min(signWidth,Math.ceil(64*w/h)),bg,fg,style)
       m.position.set(x,y,z);m.rotation.y=ry;api.add(m)
     },
     add(o){

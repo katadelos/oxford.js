@@ -11,7 +11,12 @@ export async function startup(steps,budget=12){
   for(;;){
     const step=steps.next()
     if(step.done)return step.value
-    if(step.value)await step.value
+    if(step.value?.then){
+      await step.value
+      // Waiting for a decoder message has already yielded the main
+      // thread. Give the next packet its slice without another timer.
+      limit=performance.now()+budget
+    }
     if(performance.now()>limit){
       await new Promise(resolve=>setTimeout(resolve,0))
       limit=performance.now()+budget
@@ -54,13 +59,16 @@ export function districts(source,install,retire,expand,failed){
     }
     return libraries.get(id)
   }
-  function open(name){
+  function open(name,onReady){
     const item=packed.get(name)
     if(item){
       packed.delete(name)
       packedSize-=item.size
     }
-    return cityArchive(url(name),item?.download??source.initial.get(name),tiles[name]?.libraries?.map(shapes))
+    return cityArchive(url(name),{
+      download:item?.download,dependencies:tiles[name]?.libraries?.map(shapes),
+      survey:name==='../western'||name==='../oxford',onReady
+    })
   }
   const tiles=[],cold=[]
   // Decoded packets share their ArrayBuffers. Each scene node also owns
@@ -94,6 +102,10 @@ export function districts(source,install,retire,expand,failed){
   // The normal installer takes ownership of any outstanding download.
   const packed=new Map(),capacity=(mobile?12:24)*1024*1024
   let packedSize=0,reserved=0,fetching=0,expected=[]
+  // Start the layout while the renderer acquires its device. The decoder
+  // can fill its bounded page queue without a scene or a graphics context.
+  const library=cityArchive(url('shared'),{download:source.shared}),western=open('../western')
+  const survey=!regional&&open('../oxford'),atlas=open(regional?'windrush':'atlas')
   function fill(){
     while(fetching<2&&expected.length&&packedSize<capacity){
       const tile=expected.pop()
@@ -105,7 +117,7 @@ export function districts(source,install,retire,expand,failed){
       const item={size:0}
       packed.set(tile.id,item)
       fetching++
-      item.download=fetch(url(tile.id),{priority:'low'}).then(response=>{
+      item.download=fetch(url(tile.id),{priority:'low',cache:'force-cache'}).then(response=>{
         if(!response.ok)throw Error('Could not preload '+response.url)
         return response.arrayBuffer()
       }).then(bytes=>{
@@ -152,8 +164,7 @@ export function districts(source,install,retire,expand,failed){
   async function start([,x,z,,height=1.7],group,builder,plots,streets,progress,populate){
     const lighting={}
     const ground=reserveTerrain(x,z)
-    const resources=startup(open('shared')({resources:shared}))
-    const western=open('../western'),survey=!regional&&open('../oxford'),atlas=open(regional?'windrush':'atlas')
+    const resources=startup(library({resources:shared}))
     async function state(){
       await startup(western({group,builder,plots,western:true}))
       if(survey)await startup(survey({group,builder,plots}))
@@ -188,18 +199,13 @@ export function districts(source,install,retire,expand,failed){
           progress(++installed/requests.length)
         }
       }
-      // Leave bandwidth for the walking survey. Once its bytes arrive,
-      // fill the remaining connections while the city population starts.
-      const surveyBytes=source.initial.get('../oxford')
-      await Promise.all(Array.from({length:mobile?6:8},(_,i)=>
-        mobile&&surveyBytes&&i>=2?surveyBytes.then(load):load()))
+      await Promise.all(Array.from({length:mobile?6:8},load))
     }
     // Streets restore into a separate group. The traffic and pedestrian
     // networks only need the survey, ground levels and playing fields.
     const layout=Promise.all([ground,state(),startup(atlas({lighting}))])
     await Promise.all([layout.then(populate),resources,nearby()])
     lighting.programs=shared.programs
-    source.initial.clear()
     lighting.courses=shared.courses
     return lighting
   }
@@ -216,6 +222,9 @@ export function districts(source,install,retire,expand,failed){
     for(const tile of tiles)if(tile.read||priority(tile)<Infinity)queue.push(tile)
     queue.sort((a,b)=>priority(a)-priority(b))
   }
+  function resume(){
+    if(!busy)pump(false)
+  }
   async function pump(replan=true){
     if(replan)plan()
     if(busy||error)return
@@ -226,7 +235,7 @@ export function districts(source,install,retire,expand,failed){
         let active=0
         for(const tile of queue)if(tile.read)active++
         for(const tile of queue){
-          if(active>=(committed?4:mobile?2:3))break
+          if(active>=(committed||target?.pending?4:mobile?2:3))break
           if(tile.read)continue
           // A plan describes the final working set. During a large pan,
           // retiring groups still own their buffers. Charge reads before
@@ -236,7 +245,7 @@ export function districts(source,install,retire,expand,failed){
             break
           }
           resident+=tile.cost
-          tile.read=open(tile.id)
+          tile.read=open(tile.id,resume)
           active++
         }
         if(upgrade){
@@ -249,7 +258,11 @@ export function districts(source,install,retire,expand,failed){
           continue
         }
         if(!active)break
-        const tile=queue.find(tile=>tile.read)
+        // The installer owns a single scene index. Reserve it only once
+        // a packet and all its shared shapes are ready. One slow request
+        // must not prevent the next street from entering the view.
+        const tile=queue.find(tile=>tile.read?.ready)
+        if(!tile)break
         const group=new T.Group()
         try{
           await install(group,tile.read({group,shared}))

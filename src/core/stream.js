@@ -164,20 +164,22 @@ function background(bucket){
   }
   // A brief loss of connectivity should not strand a walk. Retry once
   // before publishing any pages, never replay an already consumed stream.
-  async function download(url){
+  async function download(url,immutable){
     for(let attempt=0;;attempt++){
       try{
-        const response=await fetch(url)
+        const response=await fetch(url,{cache:attempt?'reload':immutable?'force-cache':'default'})
         if(response.ok)return response
         throw Object.assign(new Error('Request failed: '+url),{status:response.status})
       }catch(error){
         const status=error.status
-        if(attempt||status&&status!==408&&status!==429&&status<500)throw error
+        // Even a 404 can be a cached miss during a Pages deployment.
+        // Recheck immutable URLs once against the server.
+        if(attempt||!immutable&&status&&status!==408&&status!==429&&status<500)throw error
         await new Promise(resolve=>setTimeout(resolve,250))
       }
     }
   }
-  async function run({op,url,id,bytes,ticket}){
+  async function run({op,url,id,bytes,ticket,immutable}){
     if(op==='pack'){
       const blob=new Blob([bytes])
       const packed=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob()
@@ -185,7 +187,14 @@ function background(bucket){
       return
     }
     if(op==='unpack')return read(archives.get(id).stream())
-    const response=bytes?new Response(bytes):await download(url)
+    // The download already has the packed survey in the document. Avoid
+    // parsing it as a second 27 MB URL in the network process.
+    if(op==='survey'&&url?.startsWith('data:')){
+      const data=atob(url.slice(url.indexOf(',')+1))
+      bytes=new Uint8Array(data.length)
+      for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
+    }
+    const response=bytes?new Response(bytes):await download(url,immutable)
     if(op==='city')return city(response,ticket)
     const buffer=await read(response.body)
     if(op==='survey'){
@@ -215,30 +224,44 @@ function background(bucket){
     }
   }
 }
-const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),')'],{type:'text/javascript'}))
-const worker=new Worker(url)
-URL.revokeObjectURL(url)
-let serial=0
-const requests=new Map()
-worker.onmessage=({data})=>{
-  const {resolve,reject,onPage}=requests.get(data.ticket)
-  if(data.page){
-    const {ticket,page}=data
-    page.consumed=()=>worker.postMessage({ticket,consumed:true})
-    return onPage(page)
+function decoder(){
+  const url=URL.createObjectURL(new Blob(['(',background.toString(),')(',bucket.toString(),')'],{type:'text/javascript'}))
+  const worker=new Worker(url)
+  URL.revokeObjectURL(url)
+  let serial=0,failure
+  const requests=new Map()
+  worker.onmessage=({data})=>{
+    const job=requests.get(data.ticket)
+    if(!job)return
+    if(data.page){
+      const {ticket,page}=data
+      page.consumed=()=>worker.postMessage({ticket,consumed:true})
+      return job.onPage(page)
+    }
+    requests.delete(data.ticket)
+    if(data.error)job.reject(Object.assign(new Error(data.error),{status:data.status,archive:true}))
+    else job.resolve(data.bytes)
   }
-  requests.delete(data.ticket)
-  if(data.error)reject(Object.assign(new Error(data.error),{status:data.status,archive:true}))
-  else resolve(data.bytes)
-}
-worker.onerror=event=>{
-  for(const {reject} of requests.values())reject(new Error(event.message))
-  requests.clear()
-}
-export function stream(request,onPage){
-  return new Promise((resolve,reject)=>{
+  worker.onerror=event=>{
+    failure=new Error(event.message)
+    for(const {reject} of requests.values())reject(failure)
+    requests.clear()
+  }
+  return (request,onPage)=>new Promise((resolve,reject)=>{
+    if(failure)throw failure
     const ticket=++serial
+    worker.postMessage({ticket,immutable:!!import.meta.prebuilt,...request},request.bytes?[request.bytes]:[])
     requests.set(ticket,{resolve,reject,onPage})
-    worker.postMessage({ticket,...request},request.bytes?[request.bytes]:[])
   })
+}
+
+// A large street can take several frames to unpack. Keep terrain, the
+// pedestrian grids and transport independent of mesh reconstruction.
+// Offline pack/unpack pairs must always go to the same archive store.
+const survey=decoder()
+let meshes
+export function stream(request,onPage){
+  if(import.meta.prebuilt&&request.op==='city'&&!request.survey)
+    return (meshes??=decoder())(request,onPage)
+  return survey(request,onPage)
 }

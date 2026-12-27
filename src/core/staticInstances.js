@@ -146,7 +146,8 @@ function dispose({shape,variants}){
 // the whole street. Every batch sharing a layer then travels in the
 // same upload, even when it enters the view several frames later.
 function pack(mesh,page,start,n){
-  const {instanceMatrix,instanceColor}=mesh
+  const {instanceMatrix,instanceColor,finishes,surfaceBake}=mesh
+  const {features}=page
   const data=page.texture.image.data
   const m=instanceMatrix.array,c=instanceColor.array,f=mesh.geometry.attributes.fixture?.array
   const scale=instanceColor.normalized?1/255:1
@@ -155,36 +156,35 @@ function pack(mesh,page,start,n){
   const bond=mesh.material.defines.BOND??0
   const authored= -1-(bond===-.25?4:bond===4?5.5:bond)
   const end=start+n
-  for(let i=start*16,j=0,k=0;i<end*16;i+=16,j+=12,k+=3){
+  for(let slot=0;slot<n;slot++){
+    const i=(start+slot)*16,j=slot*12,k=slot*3
     data[i]=m[j];data[i+1]=m[j+1];data[i+2]=m[j+2];data[i+3]=m[j+9]
     data[i+4]=m[j+3];data[i+5]=m[j+4];data[i+6]=m[j+5];data[i+7]=m[j+10]
     data[i+8]=m[j+6];data[i+9]=m[j+7];data[i+10]=m[j+8];data[i+11]=m[j+11]
     data[i+12]=c[k]*scale;data[i+13]=c[k+1]*scale;data[i+14]=c[k+2]*scale
     // Positive tags use the exact 24-bit integer range of f32. Explicit
     // bonds retain their signed fractional code in the low four bits.
+    const surface=surfaceBake?.[slot]??0
     if(nativeBuildings){
-      const surface=mesh.surfaceBake?.[k/3]??0
       // The native finish and surface already occupy all 24 integer
       // bits in paint.w. Share paint.r with the fixture on lit instances.
       // 2040 is an exact multiple of the archive's 255 colour steps.
-      const fixture=f?.[k/3]
+      const fixture=f?.[slot]
       if(fixture){
         const red=Math.round(Math.min(1,Math.max(0,data[i+12]))*2040)
         data[i+12]=-((Math.round((fixture+3)*1024)+1)*2048+red)
       }
-      data[i+15]=mesh.finishes?mesh.finishes[k/3]+surface*65536:authored-surface*16
+      data[i+15]=finishes?finishes[slot]+surface*65536:authored-surface*16
     }else{
-      const tag=mesh.finishes?.[k/3]??0
+      // Keep face pairs and limestone weight in the WebGL instance ID.
+      // Move an explicit finish into the record instead of a face pair.
+      const tag=finishes?.[slot]??0,explicit=(tag&56)===56
       // Ten fractional bits for window power plus the three negative
       // fixture codes still leave eleven exact bits for the surface.
-      const fixture=f?Math.round((f[k/3]+3)*1024)*2048:0
-      data[i+15]=fixture+(mesh.surfaceBake?.[k/3]??0)+((tag&56)===56?(tag&7)*256:0)
+      const fixture=f?Math.round((f[slot]+3)*1024)*2048:0
+      data[i+15]=fixture+surface+(explicit?(tag&7)*256:0)
+      features[start+slot]=(start+slot)|((explicit?tag&~63:tag)<<16)
     }
-  }
-  if(page.features)for(let i=start;i<end;i++){
-    // WebGL reads the limestone weight and the original face pairs.
-    const code=mesh.finishes?.[i-start]??0
-    page.features[i]=i|(((code&56)===56?code&~63:code)<<16)
   }
   page.dirty.fill(1,Math.floor(start/layerSize),Math.ceil(end/layerSize))
 }

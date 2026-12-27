@@ -275,12 +275,16 @@ export function surveyMap(scene,sun,renderer,camera,footways,visitAlignment){
     if(loading)return
     loading=true
     try{
+      // A standalone file served over HTTP can still be receiving the
+      // embedded sheets when the user first opens the map.
+      if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))
+      const sources=$('sheets').dataset
       for(;;){
         const i=wanted.find(i=>!sheets[i])
         if(i===undefined)break
         const [key,,,width,height]=plates[i]
         const limit=key==='wide'?2048:(key==='vale'||valePlates.has(key)||burfordPlates.has(key)||easternPlates.has(key)||key==='wallingford'||woodstockPlates.has(key)||key==='kidlington'||key==='kidlingtonvillage'||key==='kidlingtonstation'||key==='woodgreen'||key==='crawley'||key==='evenlode'||key==='eynsham'||key==='hanboroughvale'||key==='cassingtonvale'||key==='freeland'||key==='northleigh'||key==='hanborough'||key==='churchhanborough'||key==='towerhill'||key==='witney'||key==='ducklington'||key==='blenheim'||key==='thrupp'||key==='bladon'||key==='southhinksey'||key==='grandpont'||key==='botley'||key==='headington'||key==='wolvercot'||key==='godstow'||key==='summertown'||key==='northward')?4000:key==='college'?3456:2560
-        const image=await raster(blend.dataset[key],mobile?limit/2:limit,width,height)
+        const image=await raster(sources[key],mobile?limit/2:limit,width,height)
         if(!wanted.includes(i)){image.close();continue}
         const sheet=new T.Texture(image)
         sheet.colorSpace=T.SRGBColorSpace

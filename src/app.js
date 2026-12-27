@@ -52,6 +52,7 @@ import {southSteps,water,clearSouth,southPlaces} from './districts/south.js'
 import {westSteps,outskirts,buildWindrush,westPlaces,freeYards} from './districts/west.js'
 import {touchControls} from './viewer/touch.js'
 import {installTransport} from './lighting/transport.js'
+import {roadMaterials} from './landscape/sett.js'
 import {daylight} from './lighting/daylight.js'
 import {heightAt,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
@@ -66,6 +67,7 @@ import {chimneys} from './activity/chimneys.js'
 import {soundscape} from './activity/sound.js'
 import {life} from './activity/life.js'
 const $=q=>document.querySelector(q),canvas=$('canvas')
+const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,expandWorld,loadFailed)
 // Let WebKit present completed frames independently of scene
 // submission. Keep layout and gestures on the original canvas element.
 const gpu=import.meta.webgpu?await (await import('../tools/webgpu/viewer.js')).createViewer(canvas):null
@@ -117,9 +119,10 @@ function centralView([,x,z,,height=1.7]){
 // before the first frame applies distance culling.
 const review=!import.meta.packed&&import.meta.url.startsWith('http')&&new URLSearchParams(location.search).get('lint')==='pavements'
   ?await import('../tools/pavements.js'):null
-// The hosted bundle drops all the local construction passes at build time.
-const towns=import.meta.prebuilt&&districts($('#terrain').city,installDistrict,retireDistrict,expandWorld,loadFailed)
-const start=places[linkedIndex()]
+// The hash can change during the horizon download. Finish the selected
+// regional layout before a cross-region visit requests the larger survey.
+const requested=places[linkedIndex()]
+const start=localWindrush&&!inWindrush(requested[0])?places.find(([name])=>inWindrush(name)):requested
 const staged=localWindrush||!towns&&!review&&centralView(start)&&new URLSearchParams(location.search).get('world')!=='full'
 const outer=(staged||towns)&&new T.Group()
 const build=steps=>startup(steps,review?Infinity:48)
@@ -155,11 +158,20 @@ function populate(){
 }
 if(import.meta.prebuilt){
   plots=plotIndex()
+  async function prepareLighting(){
+    const transport=installTransport(air.uniforms)
+    // These procedural textures are shared with the street materials.
+    // Generate them while the survey and the first streets are in flight.
+    renderer.initTexture(roadMaterials())
+    await transport
+    renderer.initTexture(air.uniforms.lightPages.value)
+    renderer.initTexture(air.uniforms.lightField.value)
+  }
   ;[lighting]=await Promise.all([towns.start(start,scene,s,plots,outer,fraction=>{progress.value=15+50*fraction},()=>{
     paving(s)
     populate()
   }),
-    !import.meta.webgpu&&installTransport(air.uniforms),gpu?.prepareCity()])
+    import.meta.webgpu?gpu.prepareCity():prepareLighting()])
 }else{
   gradeMarket()
   gradeBridge()
@@ -300,7 +312,7 @@ function buildMore(start,seconds){
   handoffs=3
   const slice=travelling?frame*.28:1
   deadline=Math.min(start+frame*.8,now+(travelling?frame*.66:5))
-  for(const job of construction.jobs)job.blocked=false
+  for(const job of construction.jobs)if(job.blocked===true)job.blocked=false
   advance(Math.max(now+1,Math.min(now+slice,deadline)))
 }
 work.port1.onmessage=()=>{
@@ -321,7 +333,9 @@ function advance(end){
       const {steps}=job
       const step=steps.next()
       if(!step.done){
-        job.blocked=!!step.value
+        // A true value reserves an upload for the next frame. A promise
+        // waits for its decoder, even if several frames pass in between.
+        job.blocked=step.value?.then?step.value:!!step.value
         if(step.value?.then)step.value.then(()=>{
           job.blocked=false
           queueWork()
@@ -674,26 +688,32 @@ for(const button of [$('#interact'),$('#connect')])button.onclick=()=>{
   if(look)[yaw,pitch]=look
   canvas.focus()
 }
-let destination=0
+let destination=0,dismissVisit
 function visit(i,instant=false){
+  dismissVisit?.()
   const ticket=++destination
   i=(i+places.length)%places.length
   const outside=pending&&(localWindrush?!inWindrush(places[i][0]):!centralView(places[i]))
   // Only the opening location has already been installed. A changed
   // hash during startup still needs the usual destination reservation.
-  const opening=!last&&places[i]===start
+  const opening=ticket===1&&places[i]===start
   const preparation=towns&&!opening?towns.destination(places[i],outside,flying):outside?prepareRoute():null
   if(preparation&&!flying){
     const help=$('small'),previous=help.textContent
     const status='Preparing '+places[i][0]+'…'
     help.textContent=status
     help.classList.add('notice')
-    preparation.then(result=>{
+    dismissVisit=()=>{
+      dismissVisit=null
       if(help.textContent===status){
         help.textContent=previous
         help.classList.remove('notice')
       }
-      if(result!==false&&ticket===destination)visit(i,instant)
+    }
+    preparation.then(result=>{
+      if(ticket!==destination)return
+      dismissVisit()
+      if(result!==false)visit(i,instant)
     })
     return
   }
@@ -971,6 +991,7 @@ function linkedView(){
   visit(linkedIndex(),!last)
 }
 linkedView()
+addEventListener('hashchange',linkedView)
 if(mobile&&!gpu?.city)shadows.prepare(camera)
 if(review){
   await loading(95,'Checking pavements and pedestrian routes…')
@@ -1001,11 +1022,25 @@ else if(!gpu?.city){
   for(let i=vehicleStart;i<scene.children.length;i++)scene.children[i].traverse(mesh=>meshes.push(mesh))
   warmup=submitPrograms(meshes,warmup)
 }
-if(!enter.hidden)await loading(100,start[0]+' is ready')
+if(!enter.hidden){
+  await loading(100,start[0]+' is ready')
+  // Finish linked shader uniforms while the visitor is reading. Leave
+  // pending programs for the normal frame budget once Enter is pressed.
+  function prepareView(){
+    if(enter.hidden||!warmup)return
+    const end=performance.now()+4
+    do{
+      const step=warmup.next()
+      if(step.done){warmup=null;return}
+      if(step.value)break
+    }while(performance.now()<end)
+    requestAnimationFrame(prepareView)
+  }
+  if(warmup)requestAnimationFrame(prepareView)
+}
 await entry
 await loading(100,'Opening Oxford…')
 audio.prepare(pavement,roof)
-addEventListener('hashchange',linkedView)
 const inspector=!import.meta.packed&&new URLSearchParams(location.search).get('inspect')==='walkers'
   ?(await import('../tools/walkInspector.js')).inspectWalkers(canvas,camera,observe,plots.index):null
 if(!review?.batch){
