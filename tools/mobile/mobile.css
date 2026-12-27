@@ -1,0 +1,219 @@
+/* The prototype leaves the viewer's pointer targets in place. */
+:is(.keys,.restoreKey,.flightKey,.lookHint,.phoneOptions){display:none}
+.handset .phoneOptions{display:block}
+.handset.mobile{
+  --ink:#123b33;--leaf:#0e302bf5;--cream:#fff7e3;--brass:#f5ce84;--hair:#ecd29761;
+  --float:0 3px 14px #081a1b38,0 1px 3px #081a1b25;
+  --edge:14px;--deck:78px;--usual:clamp(100px,min(30vw,28dvh),126px);
+  --thumb:min(var(--preferred-size,var(--usual)),50vw - var(--inset) - 45px);
+  --above-bar:calc(var(--bottom) + var(--deck));--pad:var(--thumb);
+  --baseline:calc(var(--above-bar) + 18px);--inset:calc(var(--side) + 8px);
+  --speed:calc(var(--baseline) + var(--thumb) + 12px);
+  --title:Georgia,'Times New Roman',serif
+}
+.handset[data-layout=pocket]{--deck:0px;--baseline:calc(var(--bottom) + 16px);--above-bar:calc(var(--bottom) + 18px)}
+.handset[data-layout=guide]{--deck:84px}
+.handset :is(nav,#cab:has(#hail:not([hidden]))){display:none}
+.handset .keys{display:contents}
+.handset button{-webkit-tap-highlight-color:transparent}
+.handset .glyph{display:block;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:23px;height:23px;flex:none;pointer-events:none}
+.handset :is(.keys,.travelSheet) button{display:flex}
+.handset :is(.keys,.travelSheet) button,.handset :is(.flightKey,.restoreKey){
+  align-items:center;justify-content:center;min-height:46px;min-width:46px;
+  padding:0 12px;gap:8px;border:0;color:inherit;font:600 14px/1.15 system-ui,sans-serif;
+  background:none;white-space:nowrap;touch-action:manipulation;cursor:pointer
+}
+.handset :is(.keys,.travelSheet) button:active{opacity:.75}
+.handset .headKeys,.handset .modeKeys,.handset .guideKeys,.handset .thumbKeys{display:flex;align-items:center}
+.handset :is(.headKeys,.dockKeys,.guideKeys,.thumbKeys,.lookHint,.restoreKey,.flightKey),.handset .keys>.primary{position:absolute;z-index:2}
+.handset .headKeys{
+  top:var(--top);inset-inline:var(--side);gap:9px;pointer-events:none
+}
+.handset .headKeys button{pointer-events:auto}
+.handset .keys .round,.handset .keys .tripKey,.handset .keys .destinationKey,.handset .thumbKeys button,.handset .restoreKey,.handset .keys>.primary{
+  background:var(--leaf);border:1px solid var(--hair);box-shadow:var(--float);color:var(--cream);border-radius:30px
+}
+.handset .keys .round,.handset .travelSheet .round{padding:0;flex:none;border-radius:50%}
+.handset .keys .destinationKey{
+  min-width:0;min-height:50px;padding:3px 16px 3px 8px;
+  background:var(--cream);color:var(--ink);border-color:#fffdf1;gap:9px
+}
+.handset .keys .destinationKey:focus-visible,.handset .travelSheet :focus-visible{outline-color:#876322}
+.handset .placeName{font:19px/1.15 var(--title);text-overflow:ellipsis;overflow:hidden;letter-spacing:-.4px}
+.handset :is(.destinationKey,.resultsList) svg:not(.glyph){width:46px;height:36px;stroke:#483221;stroke-width:1.4;fill:none;flex:none}
+.handset .destinationKey>.glyph:first-child{margin-left:6px}
+.handset :is(.destinationKey,.tripKey)>.glyph:last-child{width:17px}
+.handset .headKeys :last-child.round{margin-left:auto}
+.handset .modeKeys{
+  padding:5px;gap:3px;border-radius:22px;color:var(--cream);background:var(--leaf)
+}
+.handset .modeKeys button{flex:1;flex-direction:column;min-width:0;gap:4px;padding:0;height:54px;border-radius:16px;font-size:12px;font-weight:550}
+.handset .modeKeys button[aria-pressed=true],.handset .keys .primary,.handset .modeKeys .primary{
+  background:var(--brass);color:#142f27;font-weight:720
+}
+.handset .modeKeys button[aria-pressed=true] .glyph{stroke-width:2}
+.handset .dockKeys,.handset .guideKeys{
+  bottom:var(--bottom);left:50%;transform:translateX(-50%);width:min(414px,100% - 2 * var(--side));
+  border:1px solid var(--hair);box-shadow:var(--float)
+}
+.handset .dockKeys [data-do=map]{position:relative;margin-left:7px}
+.handset .dockKeys [data-do=map]:before{content:'';position:absolute;left:-5px;width:1px;height:58%;background:var(--hair)}
+
+/* The short menu leaves the street between the two thumbs clear. */
+.handset[data-layout=pocket] .headKeys{justify-content:center}
+.handset[data-layout=pocket] .destinationKey{
+  min-height:46px;background:#122726de;color:#fffaf0;border-color:#fffae84d;gap:7px
+}
+.handset[data-layout=pocket] .placeName{font:550 15px/1.2 system-ui;letter-spacing:-.2px}
+.handset[data-layout=pocket] .destinationKey .glyph:first-child{width:18px;color:var(--brass)}
+.handset .thumbKeys{bottom:var(--baseline);right:var(--inset);gap:10px;flex-direction:column}
+.handset .thumbKeys button{flex-direction:column;width:72px;height:64px;border-radius:24px;gap:4px;font-size:12px}
+.handset:not(.flying) .thumbKeys .explore{background:var(--brass);color:#132c25;border-color:#ffeec7}
+.handset.flying .thumbKeys{right:50%;transform:translateX(50%)}
+.handset[data-layout=pocket]:not(.walking,.flying) .thumbKeys{bottom:var(--bottom);flex-direction:row}
+.handset[data-layout=pocket] #scale{bottom:calc(var(--bottom) + 80px)}
+.handset[data-layout=pocket] #orbit{bottom:calc(var(--bottom) + 134px)}
+
+/* The two ends of the plate turn through the viewer's ordered viewpoints. */
+.handset .guideKeys{
+  background:#fff5dc;color:var(--ink);border:1px solid #926e3c;
+  outline:1px solid #bc985e;outline-offset:-5px;border-radius:13px;padding:4px;min-height:70px
+}
+.handset .keys .tripKey{background:#fff5dc;color:var(--ink);gap:6px;margin-right:auto}
+.handset[data-layout=guide] .headKeys :last-child.round{margin-left:0}
+.handset .guideKeys .round,.handset .guideKeys .destinationKey{background:none;border-radius:0;box-shadow:none;border:none;color:var(--ink)}
+.handset .guideKeys .round{color:#875129;min-height:54px}
+.handset .guideKeys .destinationKey{flex:1;border-inline:1px solid #cbb890;padding:0 8px;gap:8px}
+.handset .guideKeys .placeName{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.handset .guideKeys .destinationKey svg:not(.glyph){width:54px;height:46px}
+.handset .keys>.primary{bottom:calc(var(--baseline) + 16px);left:50%;transform:translateX(-50%)}
+.handset .lookHint{
+  display:block;bottom:calc(var(--baseline) + 18px);right:var(--inset);pointer-events:none;
+  color:white;text-shadow:0 1px 4px #0009;font-size:13px;line-height:1.3;font-weight:550;
+  padding:8px 12px;border-radius:24px;background:#0b2420bd
+}
+.handset:not(.walking) .lookHint,.handset[data-layout=pocket] .lookHint{
+  right:50%;transform:translateX(50%);white-space:nowrap;top:calc(var(--top) + 62px);bottom:auto
+}
+.handset:is(.flying,.riding) .lookHint,.handset:has(:is(#rail,#lock,#airship,#cellarAction,#blend):not([hidden]),#cab:not([hidden]) #hail[hidden],small.notice) .lookHint{display:none}
+
+/* Show the actual thumb travel and reserve a separate row for speed and camera. */
+.handset.mobile .stick{
+  bottom:var(--baseline);width:var(--thumb);height:var(--thumb);opacity:1;color:#fff5d7;z-index:1;
+  background:radial-gradient(circle,#0e282978 44%,#102a29c9 67%);border:1px solid #fff0bdb0;
+  box-shadow:var(--float),inset 0 0 0 3px #203b35,inset 0 0 0 4px #ffdc913d
+}
+.handset.mobile #stick{left:var(--inset)}
+.handset.mobile #rightStick{right:var(--inset)}
+.handset.swap.walking #stick{left:auto;right:var(--inset)}
+.handset.mobile.swap.walking #fast{left:auto;right:calc(var(--inset) + var(--thumb)/2);transform:translateX(50%)}
+.handset.swap.walking .thumbKeys,.handset.swap.walking:not([data-layout=pocket]) .lookHint{right:auto;left:var(--inset)}
+.handset.mobile .stick span{
+  background:linear-gradient(#fff4cf,#ecc281);border:1px solid #ffeecb;
+  box-shadow:0 2px 6px #071f1ec9,inset 0 -2px 2px #bc7e34aa
+}
+.handset.mobile .stick.active{border-color:var(--brass);background:#102d29ed}
+.handset.mobile .stick b{top:auto;bottom:-7px;color:var(--cream);background:#102925f7}
+.handset.mobile .stick.active span{background:#fff5d1}
+.handset.mobile[data-layout=pocket] .stick{border-color:#fff9;background:#0e282969;box-shadow:inset 0 0 16px #1027226b}
+.handset.mobile[data-layout=pocket] .stick span{background:#fffaefeb;box-shadow:var(--float)}
+.handset.mobile:not(.writing) #fast,.handset.mobile .flightKey{
+  position:absolute;bottom:var(--speed);min-height:44px;padding:0 14px;gap:4px;border:1px solid var(--hair);
+  border-radius:25px;color:var(--cream);background:var(--leaf);font-size:13px;box-shadow:var(--float)
+}
+.handset.mobile:not(.writing) #fast{left:calc(var(--inset) + var(--thumb)/2)}
+.handset.mobile #fast .glyph{width:18px}
+.handset.mobile #fast[aria-pressed=true]{background:var(--brass);color:#132c25}
+.handset.mobile.flying .flightKey{display:flex;right:calc(var(--inset) + var(--thumb)/2);transform:translateX(50%);padding:0 11px;white-space:nowrap}
+.handset.mobile.flying #flight{top:calc(var(--top) + 60px);background:#112d28eb}
+.handset.mobile footer{top:calc(var(--top) + 62px);bottom:auto}
+.handset.mobile #lock{top:calc(var(--top) + 58px)}
+.handset.mobile :is(#rail,#cab,#airship,#cellarAction){bottom:var(--above-bar);max-height:calc(100dvh - var(--above-bar) - var(--top) - 60px);overflow:auto}
+.handset.mobile[data-layout=pocket] :is(#rail,#cab,#airship,#cellarAction){bottom:calc(var(--above-bar) + 152px)}
+.handset.mobile :is(#orbit,#scale,#rail,#cab,#airship){background-color:var(--leaf)}
+.handset.mobile #orbit button{width:44px;height:44px}
+.handset .restoreKey{bottom:var(--bottom);right:var(--side)}
+.handset.quiet .restoreKey{display:flex}
+.handset:is(.quiet,.writing) :is(.keys,.flightKey,.lookHint,#fast,.stick,#orbit,#flight,#scale){display:none!important}
+
+/* The drawer holds a single task, including the viewer's own settings. */
+.handset .travelSheet{
+  position:absolute;width:min(100%,430px);max-width:none;max-height:calc(100% - var(--top));padding:0;
+  margin:auto auto 0;inset:0;border-radius:24px 24px 0 0;border:0;overflow:hidden;
+  background:#fff8e9;color:var(--ink);box-shadow:0 -10px 34px #0b1c2255
+}
+.handset .travelSheet[open]{display:flex;flex-direction:column}
+.handset .travelSheet::backdrop{background:#071b1b70}
+.handset .travelSheet header{display:flex;flex:none;align-items:center;padding:10px 10px 8px 20px;border-bottom:1px solid #bca47777}
+.handset .travelSheet h2{font:normal 25px/1.16 var(--title);letter-spacing:-.6px;margin:0 auto 0 0}
+.handset .sheetBody{overflow:auto;overscroll-behavior:contain;padding:14px 16px var(--bottom)}
+.handset .sheetRow{width:100%;text-align:left}
+.handset .travelSheet .sheetRow{
+  min-height:55px;justify-content:start;font-size:15px;font-weight:550;border-bottom:1px solid #887b572e;
+  gap:14px;border-radius:0;white-space:normal;padding:6px 4px
+}
+.handset .travelSheet .sheetRow:last-child{border-bottom:none}
+.handset .travelSheet .sheetRow>.glyph:last-child{width:18px;margin-left:auto;opacity:.65}
+.handset .travelSheet .modeKeys{margin-bottom:8px}
+.handset .searchKey{display:flex;gap:10px;align-items:center;padding:0 13px;background:white;border-radius:14px;border:1px solid #a79d80}
+.handset .searchKey input{color:inherit;min-width:0;flex:1;background:none;border:none;height:46px;font-size:16px}
+.handset .resultsList{height:min(51dvh,420px);margin-top:9px;overflow:auto;overscroll-behavior:contain}
+.handset .resultsList .glyph:first-child{width:46px}
+.handset .travelSheet #settings{display:block;color:var(--ink);font-weight:550}
+.handset .travelSheet #settings label{padding-inline:3px;min-height:52px;border-bottom:1px solid #887b572e}
+.handset .travelSheet #settings select{background-color:#e9e4d2;color-scheme:light;max-width:65%}
+.handset .travelSheet #settings option{background:#fff8e9}
+.handset .travelSheet #settings button{background:var(--ink);color:var(--cream)}
+.handset .travelSheet #settings [role=switch]{background:#797d78}
+.handset .travelSheet #settings [role=switch]:checked{background:#287e56}
+.handset .travelSheet #settings [role=switch]:before{background:var(--cream)}
+.handset .travelSheet #settings :is(.links,summary,p){color:var(--ink)}
+.handset .travelSheet #settings .links{border-color:#887b5750}
+.handset .travelSheet #settings :focus-visible{outline-color:var(--ink)}
+
+@media(max-width:359px){
+  .handset.mobile{--edge:9px;--inset:12px;--usual:96px}
+  .handset .placeName{font-size:17px}
+  .handset .keys .destinationKey{padding-inline:7px;gap:5px}
+  .handset .guideKeys .destinationKey{gap:4px;padding:0 5px}
+  .handset .guideKeys .destinationKey svg:not(.glyph){width:38px}
+  .handset .keys>.primary{padding:0 8px}
+  .handset .keys>.primary .glyph{display:none}
+}
+@media(orientation:portrait){
+  .handset.swap.walking :is(#rail,#cab,#airship,#cellarAction){right:auto;left:var(--side)}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .handset.mobile,.handset[data-layout=guide],.handset[data-layout=pocket]{
+    --edge:10px;--usual:clamp(92px,30dvh,116px);--baseline:calc(var(--bottom) + 10px);
+    --inset:calc(var(--side) + 10px);--deck:68px
+  }
+  .handset .dockKeys,.handset .guideKeys{width:min(380px,100% - 2 * (var(--thumb) + var(--inset) + 10px))}
+  .handset .modeKeys button{height:46px}
+  .handset .guideKeys{min-height:58px}
+  .handset .guideKeys .round{min-height:46px}
+  .handset .guideKeys .destinationKey svg:not(.glyph){width:40px;height:38px}
+  .handset .guideKeys .placeName{font-size:16px}
+  .handset.flying .thumbKeys{flex-direction:row}
+  .handset .keys>.primary{bottom:auto;top:calc(var(--top) + 51px);left:var(--side);transform:none}
+  .handset.mobile.flying #flight{top:var(--top)}
+  .handset.flying .headKeys .destinationKey{max-width:30%}
+  .handset.flying:not([data-layout=guide]) .destinationKey>:not(.placeName){display:none}
+  .handset.flying .headKeys{justify-content:start}
+  .handset.flying .placeName{font:550 14px system-ui}
+  .handset .lookHint{display:none}
+  .handset.mobile :is(#rail,#cab,#airship,#cellarAction),.handset.mobile[data-layout=pocket] :is(#rail,#cab,#airship,#cellarAction){
+    top:var(--top);bottom:auto;right:calc(var(--side) + 58px);max-width:calc(100% - var(--side) * 2 - 228px);
+    max-height:calc(100dvh - var(--top) - var(--above-bar) - 6px)
+  }
+  .handset:has(:is(#rail,#airship,#cellarAction):not([hidden]),#cab:not([hidden]) #hail[hidden]){
+    & .headKeys{justify-content:start}
+    & .headKeys .destinationKey{max-width:156px;padding-inline:8px}
+    & .headKeys .destinationKey>:first-child{display:none}
+  }
+  .handset[data-layout=guide] :is(#rail,#cab,#airship,#cellarAction){right:calc(var(--side) + 112px);max-width:calc(100% - var(--side) * 2 - 260px)}
+  .handset .travelSheet{max-height:100%}
+  .handset .travelSheet header{padding-block:3px}
+  .handset .travelSheet .resultsList{height:calc(100dvh - 138px)}
+  .handset[data-layout=pocket]:not(.walking,.flying) .thumbKeys{right:50%;transform:translateX(50%)}
+}
