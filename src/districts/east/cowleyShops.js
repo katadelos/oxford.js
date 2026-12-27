@@ -2,7 +2,8 @@ import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
 import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
-import {arch,face,run,pi,pitch,slate,stack,trim,gilt} from '../../architecture/range.js'
+import {brace} from '../../architecture/craft/timber.js'
+import {arch,face,run,pi,pitch,slate,stack,trim,gilt,iron,stone,gradedSill,groundLevel} from '../../architecture/range.js'
 import {crossGable} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -23,8 +24,52 @@ function sash(f,id,x,y,width=1.04,height=1.49,lights=1){
   f.opening({id,kind:'sash',x,y,width,height,lights,rows:2})
 }
 
+// Kelly 1893, SW 94–188 & NE 119–167 in the Oxford History tables.
+// The trades survive in the record, stock and canvas patterns are
+// conjectural. 100 made cricket balls. At the fruiterers use low
+// inclined trays. The butcher's rail clears the splayed plate returns.
 function shop(f,number,x,width,trade,tint,entry,options){
-  f.shop({id:'case-'+number,x,width:width-.045,trade,tint,entry,...options})
+  const special=['butcher','fruit','cricket'].includes(trade)
+  f.shop({id:'case-'+number,x,width:width-.045,trade,tint,entry,...options,...(special?{shelves:0}:{})})
+  if(!special)return
+  const u=x-entry*.59,len=width-2.4,wood={ornament:'#9c7146'}
+  const edge={ornament:'#d6bb84'},dark={ornament:iron}
+  if(trade==='butcher'){
+    f.box(u,.79,.34,len,.27,.415,wood)
+    f.box(u,.965,.34,len+.081,.081,.443,edge)
+    f.box(u,2.318,.354,len,.038,.038,dark)
+    for(const k of [-1,1])f.box(u+k*(len/2-.03),2.431,.354,.025,.23,.025,dark)
+    const n=Math.floor(len/.51)
+    for(let j=0;j<n;j++){
+      const a=u+len*((j+.5)/n-.5)
+      f.box(a,2.207,.35,.023,.216,.023,dark)
+      f.cyl(a,2.046,.35,.052,.082,.179,edge,7)
+      f.ball(a,1.825,.351,.158,.221,.138,{ornament:'#783d32'})
+    }
+    return
+  }
+  const n=Math.max(1,Math.floor(len/.67)),w=len/n
+  for(let j=0;j<n;j++){
+    const a=u+(j+.5-n/2)*w
+    if(trade==='cricket'){
+      for(const y of [.69,1.28,1.87]){
+        f.box(a,y,.359,w,.065,.389,wood)
+        f.box(a,y+.041,.55,w,.075,.022,edge)
+        for(let i=-2;i<=2;i++){
+          f.ball(a+i*.121,y+.081,.466,.043,.043,.043,{ornament:'#882e24'})
+          f.box(a+i*.121,y+.079,.508,.053,.006,.005,edge)
+        }
+      }
+    }else{
+      for(const k of [-1,1])f.box(a+k*(w/2-.046),.683,.322,.052,.323,.341,wood)
+      f.box(a,.83,.356,w-.027,.12,.417,wood,0,0,.44)
+      f.box(a,.785,.552,w-.015,.141,.025,edge)
+      for(let i=0;i<3;i++)for(let l=-1;l<=1;l++){
+        const colour={ornament:j%2?'#98a459':'#c57732'}
+        f.ball(a+l*.165,.918+i*.055,.471-i*.118,.078,.071,.078,colour)
+      }
+    }
+  }
 }
 
 // POX0147141, looking SE from Marston Street, 1900–10. Count back
@@ -61,8 +106,8 @@ function marston(){
   const lipton={name:'LIPTON',font:'block',return:'square'}
   let left=0
   for(const [number,end,trade,tint,entry] of [
-    [126,5.1,'tea',wine,1],[124,8.95,'jars',green,-1],[122,13.3,'parcels',umber,1],
-    [120,18.76,'jars',blue,-1],[118,front.w,'tea',green,-1]]){
+    [126,5.1,'tea',wine,1],[124,8.95,'fruit',green,-1],[122,13.3,'jars',umber,1],
+    [120,18.76,'butcher',blue,-1],[118,front.w,'tea',green,-1]]){
     const x=(left+end)/2
     shop(front,number,x-front.w/2,end-left,trade,tint,entry,number===118?lipton:{})
     sash(rear,'upper-'+number,r-x,4.55)
@@ -72,10 +117,23 @@ function marston(){
   shop(side,118,-1.13,side.w-2.26,'tea',green,1,lipton)
   sash(side,'room',-1.61,4.83,1.14,1.5,2)
   sash(side,'stairs',2.13,4.41,.87,1.23,2)
-  cut.opening({id:'plate',kind:'fixed',x:0,y:1.71,width:cut.w-.26,height:2.29,lights:1,rows:1})
-  for(const [v,height] of [[.32,.64],[3.28,.86]])cut.box(0,v,.23,cut.w+.36,height,.51,green)
-  cut.sign('LIPTON',0,3.25,.5,cut.w-.18,.41,green,gilt)
-  for(const u of [5.1,13.3,18.76])stack(s,u-r,h+roof.rise-.17,-d/2,4,brown)
+  // Dark vertical recess on the splay under the small fascia.
+  // Leave the threshold free between the two returning stallboards.
+  const sill=gradedSill(cut,0,1.1,.096)
+  cut.door({id:'corner',x:0,width:1.04,sill,height:2.25,kind:'glazed',
+    paint:green,trim:green,fanlight:'square',fanHeight:.49})
+  cut.box(0,sill-.093,.307,1.21,.165,.74,stone)
+  for(const k of [-1,1]){
+    cut.opening({id:k<0?'plate':'right-plate',kind:'fixed',x:k*.734,y:1.706,width:.307,height:2.21,lights:1,rows:1})
+    cut.box(k*.854,.302,.271,.55,.66,.622,green)
+    cut.box(k*.994,1.66,.293,.161,2.55,.713,green)
+    cut.box(k*.574,1.726,.109,.079,2.51,.29,green)
+  }
+  cut.box(0,3.24,.324,cut.w+.42,.82,.769,green)
+  cut.box(0,3.642,.408,cut.w+.49,.124,.89,green)
+  cut.sign('LIPTON',0,3.25,.716,cut.w-.17,.41,green,gilt)
+  stack(s,r-4.98,h+roof.rise-.09,-d/2,5,brown)
+  for(const u of [5.1,13.3])stack(s,u-r,h+roof.rise-.17,-d/2,4,brown)
 }
 
 // One roof per building group. Stations are measured from the left
@@ -84,13 +142,23 @@ function range(spec,plots,options={}){
   const {wall,depth,eaves:h,roof}=spec
   const {front:f,rear,ends}=streetRange({...spec,gableEnds:options.ends})
   const tall=h>8,level=tall?5.02:(h+3.7)/2
+  for(const plane of [f,rear]){
+    plane.box(0,h-.087,.093,plane.w,.137,.182,iron)
+    const x=plane.w/2-.082,foot=groundLevel(plane,x)+.137
+    const bottom=plane===f?3.75:foot
+    plane.box(x,(h+bottom)/2,.093,.076,h-bottom,.089,iron)
+    plane.box(x,h-.21,.103,.16,.168,.145,iron)
+    if(plane===rear)plane.beam(x,foot+.05,.104,x,foot-.072,.247,.086,iron)
+  }
   let start=-f.w/2
   for(const plot of plots){
     const {no,trade,tint=green,entry=-1,name,bays=2,wing,oriel,gable,dormers}=plot
     const end=(plot.until??f.w)-f.w/2,width=end-start,x=(end+start)/2
-    if(trade)shop(f,no,x,width,trade,tint,entry,{name,awning:plot.awning,arched:plot.arched})
+    if(trade)shop(f,no,x,width,trade,tint,entry,{name,awning:plot.awning,arched:plot.arched,return:plot.turn??'splay',lodging:plot.lodging})
     else{
-      f.door({id:'entry-'+no,x:x+entry*(width/2-.99),width:.99,sill:.13,height:2.13,fanlight:'square',fanHeight:.44,paint:tint})
+      const u=x+entry*(width/2-.99),sill=gradedSill(f,u,1.04,.147)
+      f.box(u,sill-.123,.199,1.159,.219,.431,stone)
+      f.door({id:'entry-'+no,x:u,width:.99,sill,height:2.13,fanlight:'square',fanHeight:.44,paint:tint})
       sash(f,'parlour-'+no,x-entry*.76,1.66,1.35,1.62,2)
     }
     if(oriel){
@@ -151,6 +219,10 @@ function range(spec,plots,options={}){
   if(options.parapet){
     f.box(0,h+.23,0,f.w,.53,.32,wall)
     f.box(0,h+.51,0,f.w+.08,.105,.44,trim)
+    for(const k of [-1,1]){
+      f.box(k*(f.w/2-.145),h+.239,-.485,.29,.498,.99,wall)
+      f.box(k*(f.w/2-.145),h+.51,-.594,.396,.105,.825,trim)
+    }
   }
   return f
 }
@@ -161,8 +233,8 @@ function range(spec,plots,options={}){
 // replaced; its low end and the division there are conjectural.
 function stockmore(){
   range(site('94-100',[26.6,11],[9.8,10.3],9.1,6.19,2.11,stock),[
-    {no:100,until:4.15,trade:'parcels',tint:blue,wing:-3.4},
-    {no:98,until:8.1,trade:'jars',entry:1,stack:4},
+    {no:100,until:4.15,trade:'cricket',tint:blue,wing:-3.4},
+    {no:98,until:8.1,trade:'fruit',awning:true,entry:1,stack:4},
     {no:96,until:12,trade:'tailor',tint:umber},
     {no:94,trade:'bread',tint:green,entry:1,stack:3,wing:6.6}
   ])
@@ -178,7 +250,7 @@ function stockmore(){
     for(let j=0;j<6;j++)pair.box(k*4.75,4.28,.12+j*.19,.04,.71,.035,umber)
   }
   range(site('108-116',[80.6,13.8],[54,11],8.8,6.59,2.89,red),[
-    {no:116,until:7.34,trade:'parcels',entry:1,tint:wine,wing:5.8,stack:3},
+    {no:116,until:7.34,trade:'butcher',awning:'striped',entry:1,tint:wine,wing:5.8,stack:3},
     {no:'west-room',until:13.82,tint:umber},
     {no:110,until:19.91,trade:'hats',tint:green,gable:true,stack:4,wing:-5},
     {no:108,trade:'confectioner',tint:wine,gable:true,entry:1}
@@ -190,7 +262,7 @@ function stockmore(){
 // are three short fronts with three sashes each and 2/1/2 dormers.
 function schoolEnd(){
   const tower=range(site('128',[126.5,16.1],[118.8,15.9],10.2,9.12,2.67,red,'POX0147141. Oriel, arcade, high blind flank.'),[
-    {no:128,trade:'parcels',tint:wine,oriel:3.21,offset:1.86,stack:3,wing:8.3}
+    {no:128,trade:'butcher',tint:wine,oriel:3.21,offset:1.86,stack:3,wing:8.3}
   ],{parapet:true})
   for(const [id,y] of [['first',5.02],['second',7.76]])sash(tower,id,-2.42,y,1.14,1.65)
   tower.box(0,6.44,.04,tower.w,.14,.17,trim)
@@ -198,9 +270,20 @@ function schoolEnd(){
   // No kerbside posts: their exact line is unresolved and the angled
   // stays can spring off the case piers without closing the footway.
   for(const k of [-1,1])tower.beam(k*3.71,2.63,.57,k*3.71,3.78,1.81,.064,umber)
+  // POX0147141: three arches spring from short iron pendants
+  // over the walking line beneath the canopy.
+  const rib={colour:iron,width:.068,depth:.083}
+  for(let i=0;i<=3;i++){
+    const x=tower.w*(i/3-.5)
+    tower.box(x,3.43,1.813,.073,.66,.086,iron)
+    if(i<3)for(const k of [-1,1]){
+      const u=x+tower.w/6
+      brace(tower,[u+k*tower.w/6,3.12,1.813],[u+k*.956,3.757,1.813],[u,3.757,1.813],rib)
+    }
+  }
   range(site('130-134',[149,16.97],[127.9,16.14],9.21,6.66,3.37,stock,'POX0147141. Dormer count checked from the old school side, July 2026.'),[
-    {no:134,until:7.5,trade:'boots',bays:3,tint:umber,dormers:[-1.86,1.86],stack:4,wing:-10.4},
-    {no:132,until:13.67,trade:'cloth',bays:3,tint:blue,dormers:[0],entry:0},
+    {no:134,until:7.5,trade:'cloth',turn:'bow',lodging:true,bays:3,tint:umber,dormers:[-1.86,1.86],stack:4,wing:-10.4},
+    {no:132,until:13.67,trade:'boots',turn:'square',bays:3,tint:blue,dormers:[0],entry:0},
     {no:130,trade:'china',bays:3,tint:green,dormers:[-1.73,1.73],stack:4,wing:6.3}
   ],{parapet:true,ends:[-1]})
 }
@@ -221,7 +304,7 @@ function james(){
   ])
   // The third gable covers four sashes across two ground plots.
   const boots=range(site('144-150',[249.9,21.2],[233.5,20.45],9.4,6.48,2.95,red),[
-    {no:150,until:4.3,trade:'boots',entry:1,tint:wine,gable:'round',stack:3},
+    {no:150,until:4.3,trade:'cigars',turn:'square',entry:1,tint:wine,gable:'round',stack:3},
     {no:148,until:8.34,tint:blue,gable:'round'},
     {no:146,until:12.62,trade:'tailor',entry:1,tint:green,gable:'round',shared:true,stack:3,wing:4.5},
     {no:144,bays:2,tint:umber}
@@ -238,8 +321,8 @@ function james(){
 // range and separate roof over the inn survive east of the Bullingdon.
 function crown(){
   range(site('154-158',[284.2,22.36],[268.5,21.64],9.2,6.71,2.85,red),[
-    {no:158,until:5.32,trade:'drugs',entry:1,tint:blue,wing:7.6},
-    {no:156,until:10.04,trade:'cloth',tint:green,stack:4},
+    {no:158,until:5.32,trade:'drugs',turn:'bow',entry:1,tint:blue,wing:7.6},
+    {no:156,until:10.04,trade:'cloth',awning:'striped',tint:green,stack:4},
     {no:154,trade:'bread',tint:umber,wing:12.1}
   ],{ends:[1]})
   range(site('160',[293.8,22.8],[284.2,22.36],10.2,8.93,2.44,stock),[
@@ -267,7 +350,7 @@ function crown(){
 function nursery(){
   const row=range(site('174-180',[371.3,28.38],[351,26.15],10.7,6.31,2.76,stucco),[
     {no:180,until:5.42,trade:'tailor',oriel:2.85,tint:wine,stack:3},
-    {no:178,until:10.38,trade:'jars',gable:true,bays:3,span:.75,tint:green},
+    {no:178,until:10.38,trade:'fruit',awning:true,gable:true,bays:3,span:.75,tint:green},
     {no:176,until:15.56,entry:1,gable:true,bays:3,span:.75,stack:3,wing:-9.18},
     {no:174,trade:'bread',gable:true,bays:3,span:.75,tint:umber,wing:11}
   ],{ends:[1]})
@@ -298,9 +381,9 @@ function princes(){
     {no:123,entry:1,tint:blue,bays:1}
   ])
   range(site('125-129',[198.1,-2.24],[210.1,-1.63],9.31,6.33,2.41,stock),[
-    {no:125,until:3.93,trade:'boots',entry:1,tint:umber,oriel:2.33,wing:4},
+    {no:125,until:3.93,trade:'boots',turn:'square',entry:1,tint:umber,oriel:2.33,wing:4},
     {no:127,until:8.1,trade:'tea',tint:green,oriel:2.39,stack:4},
-    {no:129,entry:1,bays:1,tint:green}
+    {no:129,entry:1,trade:'butcher',bays:1,tint:green}
   ])
   range(site('131-137',[210.1,-1.63],[227.65,-.74],8.93,6.18,2.26,stock),[
     {no:131,until:4.2,bays:1,wing:-4.13},
@@ -342,7 +425,7 @@ function princes(){
 function union(){
   range(site('147-151',[254.6,-.45],[266.6,.31],12,6.56,2.74,red),[
     {no:147,until:6.92,trade:'bread',tint:green,stack:4,wing:4.8},
-    {no:151,trade:'iron',entry:1,tint:blue}
+    {no:151,trade:'paint',entry:1,tint:blue}
   ],{ends:[-1]})
   range(site('153-157',[311.55,3.92],[319.9,4.29],10.5,6.85,2.67,stock),[
     {no:153,until:4.36,trade:'corn',tint:umber,bays:1,wing:10.25},

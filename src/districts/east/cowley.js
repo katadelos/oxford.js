@@ -1,3 +1,8 @@
+import {cowleyStockmore} from './cowleyStockmore.js'
+import {eastAvenue,unionStreet,chapelCorner} from './cowleyEastAvenue.js'
+import {randolphCorner,greenStreet,cityArmsCorner} from './cowleyGreen.js'
+import {bartlemasFront,bartlemasRoad,southfieldRoad,minsterRoad,hillTopRoad} from './cowleyBartlemas.js'
+import {cowleyJames,cowleyCrown,cowleyRegent,cowleyBullingdon,cowleyHurst,cowleyMarys} from './cowleyJames.js'
 import {pembrokePairs,princesSchool} from './cowleyNorth.js'
 import {wesleyHall} from './wesleyHall.js'
 import {cowleyShops,cowleyWest as w} from './cowleyShops.js'
@@ -104,79 +109,6 @@ function wall(s,a,b,h=1.49,c=clay){
 function window(f,x,y,w,h=1.42,z=0){
   framedSash(f.box,x,y,z,w,h,pane,trim,pale)
 }
-function bay(f,x,y,c){
-  f.box(x,.02,.41,2.08,1.54,.86,c)
-  f.box(x,y,.43,2.04,1.75,.85,trim)
-  window(f,x,y,1.75,1.47,.855)
-  for(const k of sides){
-    f.box(x+k*.43,y,.895,.057,1.47,.064,trim)
-    f.box(x+k*1.037,y,.43,.046,1.49,.49,pane)
-  }
-  f.box(x,y+.98,.45,2.29,.17,1.07,pale)
-  f.box(x,y+1.24,.46,2.32,.12,1.16,slate,0,0,.36)
-  f.block(x,.46,2.07,.85)
-}
-// Infill follows individual rows and their breaks. Earth at 1830,790
-// and EA DSM minus DTM give 8-10m ridges, taller at the shop corners.
-// Side streets step on party walls. Glazing and rear plots inferred.
-function terraces(s,map,rows){
-  for(const [u,v,U,V,n,h,c,yard=0,bays=0] of rows){
-    const a=Math.hypot(u-U,v-V)/n,d=bays?8:7,r=d*.302
-    const pt=i=>map(u+(U-u)*i/n,v+(V-v)*i/n)
-    const groups=Math.ceil(n/4)
-    for(let j=0;j<groups;j++){
-      const l=Math.round(n*j/groups),m=Math.round(n*(j+1)/groups)
-      const f=front(s,pt(l),pt(m)),back=face(f,0,-d,pi)
-      shell(f,d,h,r,c)
-      f.box(0,2.78,.05,f.w,.18,.12,c===buff?red:buff)
-      f.box(0,h-.26,.05,f.w,.16,.123,c===buff?clay:pale)
-      for(let i=l;i<m;i++){
-        const x=(i+.5-(l+m)/2)*a,k=i%2?1:-1
-        const entry=x+k*a*.227,b=x-k*a*.16
-        f.box(entry,.94,.068,1.09,2.59,.179,paint[(i+n)%5])
-        f.box(entry,2.03,.182,.86,.33,.057,pane)
-        f.box(entry,2.36,.128,1.37,.17,.28,pale)
-        f.box(entry,.07,.27,1.22,.21,.48,stone)
-        if(bays)bay(f,b,1.56,c)
-        else window(f,b,1.56,1.26)
-        window(f,b,4.36,1.16)
-        if(a>4.7)window(f,entry,4.36,.88)
-        if(h>7.4)window(f,b,7.02,1.15,1.18)
-        if(bays===2){
-          pitch(face(f,b,-1.26,pi/2),0,h-.17,0,3.04,2.8,1.91,tile,c)
-          window(f,b,h+.22,.59,.64,.264)
-        }
-        if(i%2||i===n-1){
-          const t=i%2?x-a*.445:x
-          f.box(t,h+r,-d/2,1.21,2.24,.65,brown)
-          f.box(t,h+r+1.1,-d/2,1.38,.18,.82,red)
-          for(const side of sides)f.cyl(t+side*.265,h+r+1.47,-d/2,.11,.137,.62,red,7)
-        }
-        window(back,-x,4.12,1.12,1.31)
-        if(yard){
-          const g=face(f.site,x,-d,pi)
-          g.box(0,-.101,yard/2,a,.24,yard,i%3?'#81855c':'#99865f')
-          g.box(a/2,.51,yard/2,.152,1.56,yard,brown)
-          g.box(0,.52,yard,a,1.67,.156,clay)
-          g.obstacle(a/2,yard/2,.146,yard)
-          g.obstacle(0,yard,a,.14)
-          if(yard>4){
-            back.box(-b,1.14,1.81,2.39,3.19,3.61,c)
-            back.box(-b,2.8,1.82,2.52,.167,3.88,slate,0,0,.126)
-            back.block(-b,1.83,2.38,3.64)
-          }
-          if(yard>10&&i%4===2)tree(s,...f.site.point(x,-d-yard*.71),5.6+i%3)
-        }
-        if(bays){
-          f.site.box(b,.05,2.39,.65*a,1.18,.227,c)
-          f.site.box(b,.67,2.39,.68*a,.13,.27,pale)
-          f.site.box(entry,-.06,1.27,1.07,.187,2.5,stone)
-          f.site.obstacle(b,2.39,.65*a,.25)
-        }
-      }
-    }
-  }
-}
 // H. T. Hare's 1902 replacement, NHLE 1369344. Angled wings, rendered
 // front, stone base, steep tile roofs and a single central dormer.
 function elmTree(s){
@@ -225,47 +157,32 @@ function highStreet(s){
   arch(f,0,8.95,2.25,1.86,.27,.36,trim)
   for(const k of sides)f.box(k*3.7,4.69,.16,.56,10.35,.73,pale)
 }
-function sideStreets(s){
-  terraces(s,w,[
-    [238,-23,240,-91,13,6.24,clay,15],[240,-94,243,-123,6,6.1,buff,12],
-    [261,-68,258,-23,9,5.82,red,4],[351,-4,405,3,11,5.84,brown,14],
-    // South side of Stockmore, Marston Street, James and Crown.
-    [5,42,-1,97,10,5.52,buff,13],[80,95,80,33,12,6.14,clay,16],
-    [95,57,94,114,11,6.25,red,17,1],[70,157,16,236,18,5.72,buff,12],
-    [-4,239,67,136,24,5.63,brown,7],
-    [186,101,186,54,10,5.61,brown,12],[185,144,186,119,5,5.67,buff,9],
-    [202,55,201,96,8,5.94,buff,13],[253,97,254,49,10,6.17,red,14],
-    [269,51,269,104,11,5.76,clay,19],[331,104,332,66,8,6.38,buff,16,1],
-    [348,67,345,123,11,6.13,brown,22],[212,99,237,107,5,5.75,clay,7],
-    [262,128,325,173,13,5.77,buff,8],
-    [344,183,380,199,8,5.79,brown,13],[454,249,418,234,7,5.64,red,12]
-  ])
-  // Keep the diagonal junctions open and turn the houses with the
-  // frontage. Distances are setbacks and the clear returns at each end.
-  for(const [x,z,X,Z,left,right,c,d,fronts=sides] of [
-    [181,174,147,219,13,4,red,7],[147,219,97,285,4,16,clay,9],
-    [247,127,329,187,17,18,clay,12,[-1]],
-    [329,187,292,253,14,15,clay,13],[292,253,255,312,17,6,buff,8],
-    [255,312,219,376,6,16,red,8],[219,376,173,462,16,15,clay,13],
-    [365,306,307,406,16,9,buff,13],[307,406,255,501,9,14,red,9],
-    [450,346,408,428,16,9,clay,11],[408,428,370,500,9,13,clay,11],
-    [535,285,494,364,16,18,brown,14],[494,364,627,427,17,19,buff,11],
-    [1,245,-28,226,12,7,red,8,[-1]],[75,314,51,291,12,7,clay,6,[-1]],
-    [159,443,110,377,11,14,red,14,[-1]],
-    [181,174,233,212,18,17,buff,10],[233,212,292,253,18,18,red,11],
-    [97,285,152,324,18,17,brown,9],[152,324,219,376,18,21,red,10],
-    [152,324,233,212,15,18,buff,9],
-    [292,253,365,306,18,18,clay,10],[365,306,450,346,19,18,buff,10],
-    [383,213,478,257,17,16,red,11],[478,257,535,285,9,17,buff,12]
-  ]){
-    const len=Math.hypot(x-X,z-Z),a=(X-x)/len,b=(Z-z)/len
-    const n=Math.round((len-left-right)/5)
-    for(const side of fronts){
-      const p=[x+left*a+side*b*7,z+left*b-side*a*7]
-      const q=[X-right*a+side*b*7,Z-right*b-side*a*7]
-      terraces(s,w,[[...(side>0?[...p,...q]:[...q,...p]),n,side>0?5.8:6.01,side>0?c:(c===red?buff:red),d,side>0?1:0]])
-    }
-  }
+function* sideStreets(s){
+  cowleyStockmore()
+  cowleyJames()
+  cowleyCrown()
+  yield
+  cowleyRegent()
+  cowleyBullingdon()
+  yield
+  cowleyHurst()
+  cowleyMarys()
+  yield
+  unionStreet()
+  chapelCorner()
+  eastAvenue()
+  yield
+  randolphCorner()
+  greenStreet()
+  cityArmsCorner()
+  yield
+  bartlemasFront()
+  bartlemasRoad()
+  southfieldRoad()
+  yield
+  minsterRoad()
+  hillTopRoad()
+  yield
   divinity()
   // POX0111542, 1907, looking uphill. Clumps inside the garden walls,
   // opposite the first long eaves. Exact plots and species inferred.
@@ -273,29 +190,6 @@ function sideStreets(s){
     [230.3,-74,2.9],[218.1,-97,2.17],[221.6,-128,2.56]])gardenTree(s,...e(u,v),h)
   for(const [u,v] of [[213.96,-56],[214.4,-59.3],[214.65,-61.1],[214.8,-63],
     [227.9,-47.2],[228.12,-50.6],[230.3,-72.9],[230.48,-75.6]])shrub(s,...e(u,v),1.57)
-  terraces(s,e,[
-    [7,-1,36,1,6,5.94,red,13],
-    [20,-142,15,-45,18,6.17,buff,22,1],[31,-281,20,-145,25,6.22,red,21,1],
-    [0,-163,14,-286,23,6.11,clay,20,1],[-5,-84,0,-161,14,6.12,buff,14,1],
-    [185,3,207,4,3,6.46,clay,13,1],[234,4,285,6,9,6.28,buff,18,1],
-    [303,5,357,4,10,6.22,red,16,1],
-    [293,-34,300,-105,14,6.12,brown,18,1],[300,-107,315,-184,15,5.88,red,16,1],
-    [332,-190,322,-108,16,5.91,buff,19,1],[322,-104,311,-33,14,5.72,clay,19,1],
-    [363,-40,373,-122,16,5.93,red,15,1],[373,-126,381,-191,12,6.03,brown,16,1],
-    [401,-225,393,-134,18,6.13,buff,11,1],[392,-126,383,-42,16,6.17,red,10,1],
-    [383,-298,327,-308,10,6.18,red,15,1],[304,-252,382,-245,15,6.07,clay,16,1],
-    [354,-329,384,-324,5,6.43,clay,19,1],[463,-291,411,-298,9,6.29,buff,19,1],
-    [414,-321,456,-318,7,6.18,red,18,1],[397,-363,406,-438,14,6.38,buff,19,1],
-    [408,-442,434,-579,25,6.15,red,20,1],[437,-479,415,-354,22,6.55,clay,20,2],
-    [378,-623,455,-607,13,6.16,clay,11,1],[438,-584,376,-596,11,6.14,buff,16,1],
-    [514,-567,461,-577,9,6.37,red,11,1],
-    // South of Cowley, flanking the tramway approach.
-    [64,21,49,20,3,5.81,brown,21],[202,26,132,23,14,5.73,red,16],
-    [132,23,96,22,7,5.84,buff,15],[76,170,79,60,21,5.69,clay,17],
-    [91,93,89,130,7,5.58,red,8],[148,97,99,95,10,5.55,buff,8],
-    [127,78,184,81,11,5.81,brown,11],[191,76,210,39,8,6.04,buff,10],
-    [161,137,172,105,6,5.81,red,12],[330,135,349,84,9,5.94,clay,17],[367,27,327,27,6,6.63,red,15,1]
-  ])
 }
 function gothic(f,x,y,w,h,n){
   opening(f,x,y,w,h,n,2,trim)
@@ -507,7 +401,7 @@ export function* cowley(s){
   yield
   highStreet(s)
   yield
-  sideStreets(s)
+  yield* sideStreets(s)
   yield
   wesley(s)
   yield
