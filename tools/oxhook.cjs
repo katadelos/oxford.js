@@ -3,24 +3,26 @@
 module.exports=function hook(source,survey,agent=survey){
   const marker=survey?'const clearField=':'\nlinkedView()\n'
   if(!source.includes(marker))throw Error('Missing scene hook in src/app.js: '+marker)
+  const boundary='function populate(){'
+  if(!source.includes(boundary))throw Error('Missing static scene boundary')
   if(survey){
     // Route clearance needs the train. Keep only the static roots from
     // before life(), just as the interactive and one-shot scans do.
     const train=source.match(/^const train=shuttle\(.*$/m)?.[0]
-    if(!train||!source.includes('let streetSolids='))throw Error('Missing static scene boundary')
+    if(!train)throw Error('Missing train hook')
     // Load the registry before the city. Instrumented district builders
     // import it in turn, while the plan collects roads from those districts.
     if(agent){
       if(!source.includes('walkingGround(s,plots,clearSites)'))throw Error('Missing route clearance hook')
       source='import * as oxParts from "/tools/oxparts.js";'+source.replace('walkingGround(s,plots,clearSites)','walkingGround(s,plots,(a,b)=>clearSites(a,b)&&oxParts.free(a,b))')
     }
-    source=source.replace('let streetSolids=', 'const roots=scene.children.slice();let streetSolids=')
+    source=source.replace(boundary, 'let roots;'+boundary+'roots=scene.children.slice();')
       .replace(train,'').replace(marker,train+';scene.children=roots;'+marker)
   }else{
     // The paused crowd and trains have not been posed for a destination.
     // Keep door batches registered by life() and colour streams subsequently
     // allocated by sceneDetail. Only omit the moving roots from cost queries.
-    source=source.replace('let streetSolids=', 'const lifeAt=scene.children.length;let streetSolids=')
+    source=source.replace(boundary, 'let lifeAt;'+boundary+'lifeAt=scene.children.length;')
       .replace('const clearField=', 'const movingRoots=scene.children.slice(lifeAt).filter(o=>!o.bindInstances);const clearField=')
       .replace('const ship=airship(', 'const vehiclesAt=scene.children.length;const ship=airship(')
   }
