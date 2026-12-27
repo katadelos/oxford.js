@@ -33,6 +33,7 @@ import {botanicViews} from './survey/botanicSurvey.js'
 import {churchBase,churchViews,churchLevel,nearChurch} from './colleges/stPeterPlan.js'
 import {theatreViews,theatreFloor,nearTheatre} from './university/sheldonianPlan.js'
 import {libraryViews,libraryFloor,nearLibrary} from './university/libraryPlan.js'
+import {cameraViews,cameraDatum,cameraFloor,nearCamera} from './districts/radcliffe/cameraFloorWalk.js'
 import {radcliffeViews,bodleianView,schoolsWalkViews} from './districts/radcliffe/radcliffe.js'
 import {townViews} from './viewer/registration.js'
 import {clearSites} from './core/site.js'
@@ -103,7 +104,7 @@ const s=workshop(scene)
 const places=[
   ...[bodleianView,mooring,...townViews,...northOxfordViews,...radcliffeViews,...highSouthViews,...highNorthViews,...eastViews,...botanicViews,...plainViews,...plainWestViews,...plainSouthViews,...plainEastViews].map(([name,a,b,h,...view])=>[name,...world(a,b),h+angle*180/Math.PI,...view]),
   ...southPlaces.map(([name,x,z,h,,,y,tilt])=>[name,x,z,h,y,tilt]),
-  ...libraryViews,...theatreViews,...churchViews,...stationViews,...crossingViews,...westPlaces
+  ...libraryViews,...cameraViews,...theatreViews,...churchViews,...stationViews,...crossingViews,...westPlaces
 ].filter(place=>(!import.meta.windrushOnly||inWindrush(place[0]))&&!stationViews.some(view=>view!==place&&view[0]===place[0]))
 function linkedIndex(){
   return Math.max(0,places.findIndex(([name])=>anchorFor(name)===location.hash.slice(1)))
@@ -699,7 +700,8 @@ function visit(i,instant=false){
   const [name,x,z,heading,y=1.7,tilt=0]=places[i]
   const works=millViews.some(view=>view[0]===name)
   const church=churchViews.includes(places[i])
-  const indoor=church||theatreViews.includes(places[i])||libraryViews.includes(places[i])
+  const cameraRoom=cameraViews.includes(places[i])
+  const indoor=church||cameraRoom||theatreViews.includes(places[i])||libraryViews.includes(places[i])
   const bearing=T.MathUtils.degToRad(heading)
   if(flying){
     options(false)
@@ -713,7 +715,7 @@ function visit(i,instant=false){
   }else if(works||indoor||crossingViews.includes(places[i])||schoolsWalkViews.some(v=>v[0]===name)){
     if(!$('#blend').hidden)$('#survey').click()
     pos.set(x,1.65,z)
-    startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:indoor?y:undefined)
+    startWalking(works?elevation(x,z)+y-1.65:church?heightAt(...churchBase)+y:cameraRoom?cameraDatum()+y:indoor?y:undefined)
     yaw=bearing;pitch=T.MathUtils.degToRad(tilt)
   }else if(stationViews.includes(places[i])){
     if(!$('#blend').hidden)$('#survey').click()
@@ -899,6 +901,7 @@ function indoorLevel(x,z,feet,snap=false){
     const base=heightAt(...churchBase)
     return churchLevel(x,z,snap?feet:indoorFloor??base,base,walkable)
   }
+  if(nearCamera(x,z))return cameraFloor(x,z,feet,snap)
   return nearLibrary(x,z)?libraryFloor(x,z,feet,snap):theatreFloor(x,z,feet,snap)
 }
 function indoorStep(x,z){
@@ -918,7 +921,7 @@ function indoorStep(x,z){
 function move(a,b){
   if(!a&&!b)return
   const dx=Math.sin(yaw)*a+Math.cos(yaw)*b,dz=-Math.cos(yaw)*a+Math.sin(yaw)*b
-  if(below||nearGarden(pos.x,pos.z)||nearMarketRooms(pos.x,pos.z)||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)){
+  if(below||nearGarden(pos.x,pos.z)||nearMarketRooms(pos.x,pos.z)||nearChurch(pos.x,pos.z)||nearMill(pos.x,pos.z)||nearTheatre(pos.x,pos.z)||nearLibrary(pos.x,pos.z)||nearCamera(pos.x,pos.z)){
     // Sample even a running diagonal more finely than the narrow winders.
     const steps=Math.ceil(Math.hypot(dx,dz)/.075)
     for(let i=0;i<steps;i++){
