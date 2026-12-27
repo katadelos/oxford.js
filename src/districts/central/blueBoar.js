@@ -1,10 +1,11 @@
+import {alfredStreet,blueBoarYards} from './blueBoarAlfred.js'
 import {casements} from '../../core/sash.js'
 import * as T from 'three'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {run,face,shell,pitch,passage,wall,surface,stack,opening,sash,arch,door,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
+import {run,face,shell,pitch,wall,surface,stack,opening,sash,arch,door,ash,trim,stone,shadow,slate,pane,iron,oak,cream,brick,gilt,sides,pi} from '../../architecture/range.js'
 
-const plaster='#e4ddcb',buff='#c7a173',soot='#51483d',yard='#a6977d'
+const plaster='#e4ddcb',soot='#51483d',yard='#a6977d'
 
 // Alfred Street from the High, not its namesake off St Giles. Kelly's
 // Oxfordshire, Oxford p.202 (Leicester 307768), Oxford Heritage Walks 6
@@ -12,98 +13,22 @@ const plaster='#e4ddcb',buff='#c7a173',soot='#51483d',yard='#a6977d'
 export function blueBoar(g,row){
   gymnasium()
   bear()
-  // Nos 1–4. Round door at 3, chequerwork with black lintels at 4.
-  row(464.56,324.55,461.73,312.43,9.22,10.09,2.46,brick,4)
-  const lodge=row(466.42,332.83,464.56,324.55,10.71,9.74,2.53,buff,3,-1)
-  lodge.box(0,1.59,.013,lodge.w,3.56,.124,plaster)
-  door(lodge,0,1.32,2.3)
-  arch(lodge,0,2.34,.76,.75,.24,.19,trim)
-  for(let i=-4;i<=4;i++){
-    const x=i*.137,h=Math.sqrt(.66**2-x*x)
-    lodge.box(x,2.33+h/2,.201,.13,h,.071,pane)
-    lodge.beam(0,2.34,.26,x,2.33+h,.26,.028,cream)
-  }
-  const vet=row(468.24,340.11,466.42,332.83,7.62,9.2,2.03,brick,3)
-  for(let i=-1;i<=1;i++){
-    const u=i*vet.w/3
-    for(const y of [2.98,6.01,9.07])vet.box(u,y,.13,1.8,.18,.19,iron)
-    for(let j=0;j<32;j++)vet.box(u-1.04+j%2*.22,.35+j*.274,.015,.189,.105,.04,soot)
-  }
-  // Later OS "Chap." is St Columba's, 1914. Keep the coach entrance
-  // through to the yard and the stabling which preceded it.
-  const entry=run(471.59,350.47,468.24,340.11)
-  passage(entry,4.22,5.82,1.78,2.43,.98,brick)
-  pitch(entry,0,5.82,-2.11,entry.w,4.22,1.52,slate,brick)
-  for(let i=-1;i<=1;i++)opening(entry,i*3.66,4.56,1.35,1.11,2,0)
-  entry.sign('ALFRED STREET STABLES',0,3.67,.16,4.25,.41,soot,cream)
-  coachHouse(444,343.72,464.64,340.64,5,4.55,5)
-  coachHouse(447.22,355.99,444,343.72,4.69,4.88,3)
+  alfredStreet()
   court(g,455,348,21.4,10.8,-.15)
   court(g,466,346.38,7.12,5.23,-.29)
-  row(475.04,358.84,471.59,350.47,8.29,7.41,2.2,'#b37c61',3)
-  // The east side's earlier rooms and the low 1861 gym extension.
-  const piano=row(469.65,312.1,472.03,322.69,10.67,10.12,2.51,stone,4)
-  piano.sign('J. RUSSELL & CO.',0,3.64,.21,6.49,.56,oak,gilt)
-  const billiards=row(472.03,322.69,474.03,330.24,11.25,9.3,2.24,brick,3)
-  for(let i=-1;i<=1;i++){
-    const u=i*billiards.w/3
-    arch(billiards,u,5.69,.83,.86,.22)
-    for(const d of sides)billiards.beam(u+d*.74,5.97,.23,u,6.94,.23,.118,trim)
-  }
-  row(474.03,330.24,476.43,339.03,9.64,8.4,2.26,ash,3)
-  const junior=run(476.43,339.03,479.33,346.57)
-  shell(junior,21.67,4.94,1.46,buff)
-  for(let i=-1;i<=1;i++){
-    const u=i*2.36
-    if(i)sash(junior,u,2.14,1.3,2.45)
-    else door(junior,u)
-    arch(junior,u,3.4,.76,.75,.19,.175,shadow)
-  }
   // Long narrow service plots descending from the High. OS 33.15.22
   // and 25-inch revision. Preserve the open yards along both sides.
-  row(486.1,307.89,490.22,334,5.52,7.71,2.08,'#ab7156',6)
-  row(492.68,338.84,490.29,322.25,5.14,6.64,1.74,plaster,4)
-  row(501.26,307.1,505.09,330.72,5.36,7.2,1.83,brick,6)
-  row(499.7,338.49,508.41,336.29,5.35,5.63,1.81,stone,3)
   wall(498.5,341.41,497.13,320,2.24)
   wall(497.13,320,491.24,321.22,2.24)
   wall(505.13,330.71,510.3,336.76,2.16)
-  row(507.42,356.51,513.64,355.68,10.64,7.22,2.19,'#b9826d',2,0)
   court(g,495.3,316,8.1,9.78,-.18)
 
-  // Ebor House and Wheatsheaf Yard. Leave a continuous route beside
-  // the constabulary, including the pre-1898 inn and rear workshops.
-  const chief=row(427,388.48,434.71,387.41,11.66,10.61,2.65,ash,3,2)
-  for(const y of [3.54,7.02,10.72])chief.box(0,y,.11,chief.w+.09,.23,.54,trim)
-  const returnWall=face(chief,chief.w/2,-5.83,pi/2)
-  for(const y of [1.89,5.32,8.86])for(const x of [-3.42,.2,3.44])sash(returnWall,x,y,1.31,1.87)
-  chief.box(0,11.05,0,chief.w,.72,.36,ash)
-  chief.box(0,11.44,0,chief.w+.13,.17,.52,trim)
-  row(431.26,326.26,436.39,350.87,6.11,7.92,2.28,stone,6)
-  row(442.44,339.71,438.79,322.73,6.13,6.52,1.73,brick,4)
-  row(446.75,321.15,450.77,339.17,5.53,7.24,1.88,buff,4)
-  row(451.01,339.85,454.35,339.42,11.1,5.53,1.65,plaster,1,-1)
-  const tavern=row(436.39,350.87,440.68,373.7,5.65,8.19,2.07,'#ccc0a4',6,2)
-  tavern.sign('WHEATSHEAF',0,3.45,.22,4.17,.51,oak,cream)
-  wall(430.48,353.53,434.71,387.41,2.35)
-  wall(440.68,373.7,451.1,370.19,2.51)
-  // Bakery range. Boffin's use in 1897 is attested, exact distribution
-  // of the ovens, store and street windows is a reconstruction.
-  const ovens=row(442.97,370.66,463.61,364.19,9.83,6.18,2.16,brick,6,4)
-  for(const x of [-7.3,-1.4,7.6]){
-    ovens.box(x,8.47,-6.2,1.09,6.21,1.09,brick)
-    for(const y of [11.29,11.69])ovens.box(x,y,-6.2,1.32,.214,1.32,shadow)
-  }
-  row(449.33,380.54,454.53,378.18,8.51,7.47,2.07,'#cac0ab',2,0)
-  const bakery=row(454.53,378.18,462.78,374.53,6.03,8.14,2.31,brick,3)
-  const end=face(bakery,bakery.w/2,-3.015,pi/2)
-  for(const x of [-1.34,1.34])for(const y of [2.12,6.19])sash(end,x,y,1.29,1.93)
-  end.cyl(0,8.72,.07,.48,.48,.17,soot,16,0,pi/2)
-  for(let i=-1;i<=1;i++)end.box(0,8.72+i*.21,.19,.79,.067,.1,oak)
+  blueBoarYards()
+  wall(430.48,353.53,433.25,375.86,2.35)
   wall(462.78,374.53,468.98,371.56,2.61)
   court(g,455.28,373.09,25.4,8.5,-.38)
   court(g,439.06,379.1,7.21,12.1,-.23)
-  wall(442.54,370.22,444.73,382.25,2.18)
+  wall(443.06,373.25,444.73,382.25,2.18)
   collegeYards(g,row)
 }
 

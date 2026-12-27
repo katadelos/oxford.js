@@ -1,3 +1,4 @@
+import {placeTerrace,manorRoad,cottage,grove,crossCottages,gardenCourts,parkVilla} from './stCrossCourts.js'
 import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -6,7 +7,7 @@ import {run,face,shell,wall,pitch,door,sash,opening,stack,ash,stone,trim,shadow,
 import {holywellChurch} from './holywellChurch.js'
 import {collegeSports,rails} from './collegeSports.js'
 
-const tile='#854c39',red='#9b4f39',buff='#c2af8d',plaster='#dcd1b9',green='#2d473d',R=pi/2
+const tile='#854c39',red='#9b4f39',buff='#c2af8d',green='#2d473d',R=pi/2
 
 // A cross roof returns into the main roof. Its gable, casements and
 // bargeboards all share the projecting face, including on the returns.
@@ -59,46 +60,16 @@ function house(a,b,A,B,d,h,r,c,n,roof=tile){
 // yard wings and gable rhythm from the OS and Earth 164° and 269° at
 // 1106,-188. EA DSM minus DTM: 9–11 m over the front ridges.
 function manorPlace(s){
-  function terrace(a,b,A,B,n,bays=false){
-    const f=run(a,b,A,B),w=f.w/n
-    const back=shell(f,7.82,6.28,3.17,red,'#744e42')
-    for(let i=0;i<n;i++){
-      const x=(i+.5-n/2)*w,k=i%2?1:-1
-      const g=gable(f,x-k*.68,6.25,w*.69,2.47,4.36,'#8c4532')
-      for(let j=0;j<9;j++)g.box(0,6.37+j*.24,.015,w*.67*(1-j/10),.037,.039,'#713a2b')
-      opening(g,0,7.12,1,1.24,2,0,cream)
-      sash(f,x-k*.73,4.79,1.6,1.77,2)
-      sash(f,x+k*1.46,4.79,.87,1.52,2)
-      if(bays)bay(f,x-k*.78,2.4,1.67,1.76,red)
-      else sash(f,x-k*.77,1.74,1.93,1.86)
-      hood(f,x+1.41*k,[green,'#553b2d','#344556'][i%3])
-      f.box(x-w*.49,3.11,.12,.109,6.51,.12,iron)
-      if(i%2===0)stack(f,x+.35*w,9.59,-4.07,4,brick)
-      for(const y of [1.67,4.29])sash(back,-x+k*1.69,y,1.07,1.36,2)
-      const wing=face(back,-x-k*.98,5.9)
-      wing.w=w*.55
-      shell(wing,5.96,4.89,1.59,brick,slate)
-      door(wing,0,1.01,2.14)
-      sash(wing,0,3.86,1.07,1.35)
-      const p=face(back,-x-w/2,9.29)
-      p.box(0,.61,0,.211,2.46,18.58,brick)
-      p.block(0,0,.2,18.58,false)
-      for(const sign of sides){
-        const size=sign*k>0?.6:3.67
-        f.box(x+sign*(w-size)*.5,.1,2.52,size,1.25,.31,red)
-        f.box(x+sign*(w-size)*.5,.77,2.52,size,.128,.371,trim)
-        f.block(x+sign*(w-size)*.5,2.52,size,.31,false)
-      }
-    }
-  }
-  terrace(1096,-226.2,1062.18,-216.5,6)
-  terrace(1129.75,-235.88,1113.13,-231.16,3)
-  terrace(1115.58,-169.72,1107.73,-197.54,5)
-  terrace(1120.48,-201.61,1128.77,-173.34,5,true)
-  terrace(1129.2,-171.12,1137.42,-143.52,5,true)
+  const west=[[1062,-215],[1083,-136]]
+  const east=[[1133,-237],[1145,-194],[1160,-144]]
+  manorRoad('manor-road/west',[1096,-226.2],[1062.18,-216.5],6,3.03,19.62)
+  manorRoad('manor-road/east',[1129.75,-235.88],[1113.13,-231.16],4,2.09,19.17)
+  placeTerrace('manor-place/west',[1115.58,-169.72],[1107.73,-197.54],1,1.44,west)
+  placeTerrace('manor-place/east',[1120.48,-201.61],[1128.77,-173.34],-1,2.06,east)
+  placeTerrace('manor-place/south',[1129.2,-171.12],[1137.42,-143.52],1,2.04,east,true)
   house(1123.67,-143.41,1120,-156.43,9.11,6.27,3.47,red,3)
-  boundary([[1061,-216.41],[1071,-180],[1082,-145],[1117,-135],[1142,-133],[1166,-125]],1.91,brick)
-  boundary([[1130,-238],[1145,-194],[1160,-144]],1.56,brick)
+  boundary([[1082,-145],[1117,-135],[1142,-133],[1166,-125]],1.91,brick)
+  boundary(east,1.56,brick)
   for(const [x,z] of [[1073,-183],[1081,-168],[1092,-145],[1144,-188],[1150,-158],[1112,-157]])tree(s,x,z,7.48)
 }
 
@@ -185,10 +156,7 @@ function courts(s){
   for(let i=-4;i<=4;i++)opening(side,i*4.26,3.36,2.71,2.04,3)
   for(const x of [-6.2,6.2])opening(rink,x,2.75,2.27,2.17,3)
   door(rink,0,2.63,3.16)
-  // OS Cherwell plate, west limit of the block east of the lane.
-  house(976.2,-206,980.6,-224,6.39,4.78,2.23,stone,5)
-  house(941.9,-254,934,-251.8,6.9,4.72,2.25,stone,2)
-  house(978,-201.64,992,-211.34,6.89,5.1,2.07,stone,4)
+  crossCottages()
   boundary([[941,-238],[962,-236],[981,-233],[985,-231]],1.49)
   boundary([[1006,-211],[1024,-222],[1052,-229],[1089,-240],[1123,-249]],1.6)
   rails(s,[[1034,-307],[1089,-324],[1121,-250]],true)
@@ -197,8 +165,8 @@ function courts(s){
 }
 
 // George & Yeates, 1896–97. Compare Oxford Heritage Walks 3 p.26 and
-// Earth from the south-east. The earlier Holywell Cottage is at the other
-// end of Love Lane (Mrs Florey's lodgings, Oxford History directories).
+// Earth from the south-east. The cottages recorded in 1896 opposite
+// the church (POX0108258) had already come down by 1900.
 function street(s){
   for(const [x,z,X,Z,n,c] of [[951.86,-90.47,958.37,-105.55,1,'#ddd2bc'],[959.57,-107.68,974.12,-141.26,4,'#c9bc9f']]){
     const f=run(x,z,X,Z),w=f.w/n
@@ -223,29 +191,10 @@ function street(s){
       wall(...f.point(u-w/2,-11.72),...f.point(u-w/2,-31),1.99,brick)
     }
   }
-  const f=run(920.98,-10.17,927.44,-29.67)
-  const rear=shell(f,8.37,5.91,3.04,'#b8aa8e',slate)
-  for(let i=-2;i<=2;i++){
-    const x=i*3.89
-    opening(f,x,4.59,1.44,1.84,2,1,cream)
-    if(i)opening(f,x,1.63,1.55,1.71,2,1,cream)
-    else door(f,x,1.23,2.48,'#20364a')
-    sash(rear,x,4.53,1.21,1.48)
-  }
-  for(const x of [-6.98,0,6.98]){
-    f.box(x,6.72,-.84,1.82,1.88,2.06,slate)
-    gable(f,x,7.59,1.95,.86,2.61,plaster,slate)
-    opening(face(f,x,.19),0,6.77,1.33,1.45,2,1,cream)
-  }
-  stack(f,5.06,9.16,-4.41,3,brick)
-  wall(927.44,-29.67,936.27,-43.28,2.29,brick)
-  house(938.89,-1.52,932.46,2.69,7.21,5.43,2.64,stone,2)
-  house(948.64,-27.56,940.69,-12.42,6.71,5.36,2.42,stone,4)
-  house(957.28,-44.61,951.11,-33.21,6.91,5.83,2.93,stone,3)
-  boundary([[931,4.83],[938,-15],[951,-36],[961,-54],[988,-45],[1042,-24],[1102,-1],[1134,11],[1161,23],[1178,44]],2.62)
-  for(const [x,z,X,Z,d,n] of [[772,-36,773,-57,5.06,5],[804,-31,806,-49,4.81,4],[841,-51,856,-49,5.04,3],[875,-45,891,-43,4.36,3],[909,-27,912,-39,6.79,3]]){
-    house(x,z,X,Z,d,4.37,1.97,brick,n,slate)
-  }
+  cottage()
+  grove()
+  boundary([[961,-54],[988,-45],[1042,-24],[1102,-1],[1134,11],[1161,23],[1178,44]],2.62)
+  gardenCourts()
   for(const [x,z,X,Z] of [[752,-74,790,-71],[790,-71,825,-66],[825,-66,853,-62],[853,-62,913,-48],[913,-48,937,-43]])wall(x,z,X,Z,1.91)
   for(let i=0;i<16;i++)tree(s,755+10.2*i,-43+i*.98+7*Math.sin(i*4),5.41+i%4)
   for(const [x,z] of [[769,-95],[790,-94],[814,-93],[840,-89],[870,-72],[888,-69],[901,-65],[919,-59],[932,-52]])tree(s,x,z,8.61)
@@ -317,7 +266,9 @@ function southParks(s){
     [605,-364,21.43,12.85,8.43,4.19,'#b57955',slate],
     [628,-376,23.01,14.29,7.91,4.18,red,tile],
     [651,-386,21.98,14.28,8.62,4.91,'#ceba91',tile],
-    [686,-406,17.66,12.22,8.48,3.96,brick,slate],
+    // The first plot east of Mansfield Road is pinched between its
+    // footway and No. 6. Keep the measured bend through (679.5,-405).
+    [692.28,-411.5,11.68,12.22,8.48,3.96,brick,slate],
     [708,-418,19.96,15.32,8.79,4.42,red,slate],
     [732,-428,18.07,12.68,8.11,4.35,'#b47a58',tile],
     [756,-444,16.27,12.28,7.82,4.81,red,tile],
@@ -326,50 +277,17 @@ function southParks(s){
   ]
   for(let j=0;j<plots.length;j++){
     const [x,z,w,d,h,r,c,roof]=plots[j],a=j===0?-.376:-.455
-    const f=site(0,0,x-d*.5*Math.sin(a),z+d*.5*Math.cos(a),pi+a)
-    // The street is north of the plots.
-    const front=face(f,0,d)
+    // Grade from the street threshold. The Vicarage garden falls
+    // about 1.7 m below the flags at the corner of Mansfield.
+    const front=site(0,0,x+d*.5*Math.sin(a),z-d*.5*Math.cos(a),pi+a)
     front.w=w
-    const back=shell(front,d,h,r,c,roof)
-    for(let i=-1;i<=1;i++){
-      const u=i*w*.32
-      if(i===0)hood(front,0,j%2?green:oak)
-      else if(i===1||j%3===1)bay(front,u,3.45,2.04,2.47,c)
-      else sash(front,u,2.02,2.16,2.14)
-      opening(front,u,5.8,2.53,2.39,3)
-      sash(back,u,5.8,1.72,1.97)
-      if(i===-1)door(back,u)
-      else sash(back,u,2.03,1.86,2.16)
-      if(i===1||i===-1&&j%2===0){
-        const g=gable(front,u,h-.08,w*.318,r+.17,d*.58,c,roof)
-        opening(g,0,h+1.03,1.82,1.71,2)
-        g.cyl(0,h+r+.3,0,.048,.133,.96,trim,8)
-      }
-    }
-    for(const e of sides){
-      const side=face(front,e*w/2,-d/2,e*R)
-      for(const y of [2,5.72])for(const u of [-2.42,2.42])sash(side,u,y,1.52,1.95)
-      opening(side,0,h+.92,1.81,1.59,2)
-      stack(front,w*.229*e,h+r+.45,-d*.5,4,brick)
-    }
-    for(const y of [.81,4.29,h-.42])front.box(0,y,.092,w+.11,.16,.34,trim)
-    const entry=placed(s,x,z,-a,0)
-    entry.box(0,.011,-d/2-3,2.12,.117,6.1,'#bfa986')
-    for(const k of sides){
-      const off=k*(w/4+1.8)
-      const gate=face(front,off,Math.min(5.47,d*.41))
-      gate.box(0,.23,0,w/2+.64,1.25,.41,stone)
-      gate.box(0,.93,0,w/2+.68,.185,.58,trim)
-      gate.block(0,0,w/2+.64,.42,false)
-      gate.box(-k*(w/4+.27),.67,0,.52,2.3,.51,ash)
-      gate.ball(-k*(w/4+.27),1.94,0,.25,.28,.25,trim)
-    }
-    const [u,v]=f.point(w*.31,-11.28)
+    parkVilla(front,j+1,d,h,r,c,roof)
+    const [u,v]=front.point(w*.31,-d-11.28)
     tree(s,u,v,6.61+1.84*Math.sin(j))
-    const [U,V]=f.point(-w*.41,-19.43)
+    const [U,V]=front.point(-w*.41,-d-19.43)
     tree(s,U,V,7.63)
   }
-  for(const [x,z,X,Z] of [[567,-356,587,-297],[584,-368,610,-306],[608,-378,639,-319],[634,-391,665,-331],[657,-402,690,-346],[672,-411,705,-351],[691,-420,725,-361],[714,-433,745,-371],[739,-445,766,-380],[761,-455,788,-391],[782,-466,812,-403],[823,-485,854,-423]]){
+  for(const [x,z,X,Z] of [[567,-356,587,-297],[591.16,-364.15,618,-306],[613,-375.81,643,-319],[634,-391,665,-331],[657,-402,690,-346],[680.74,-418.93,712.49,-359.1],[692.1,-424.48,725,-361],[714,-433,745,-371],[739,-445,766,-380],[761,-455,788,-391],[782,-466,812,-403],[823,-485,854,-423]]){
     rails(s,[[x,z],[X,Z]],true)
     const n=Math.ceil(Math.hypot(X-x,Z-z)/2.3)
     for(let j=0;j<n;j++){

@@ -1,3 +1,6 @@
+import {pembrokeRepository,pembrokeJetties,pembrokeYards,
+  ebbesNorthShops,ebbesBreweryApproach,ebbesGateShops,ebbesBacks} from './pembrokeStreetShops.js'
+
 // 1914, after the Electra and with Mowbray's works. Plot edges taken
 // from the city 25-inch plate, excluding the later redevelopment of
 // New Inn Yard. Earth plan and west obliques, EA 1 m DSM minus DTM at
@@ -5,21 +8,27 @@
 const red='#a7553c',clay='#8b4a38',brick='#97604c',buff='#cba880',stone='#bda98e'
 const white='#e3d8bd',oak='#48352d',iron='#303433',slate='#565c62',green='#294137'
 
-export function pembrokeStreet({range,face,court,premises}){
-  // Kelly's (Leicester 307789) provides the east side sequence of
-  // trades before the rebuilding of the Blenheim. Individual shop
-  // elevations and the precise divisions at the north end are inferred.
-  // Oxford Heritage Walks 5 pp.5–7, timber gables and brewery entry.
-  premises(195.7,384.7,196.9,388.1,6.56,1,1,white,oak,'HAIR DRESSER','gable',13.9,1)
-  premises(196.9,388.1,198.2,392.2,9.57,2,2,brick,green,'GROCER','plain',10.5,1)
-  premises(198.2,392.2,199.6,396.7,7.02,1,1,buff,'#60352d','CONFECTIONER','bay',13,1)
-  premises(199.6,396.7,201.1,401.2,9.44,2,2,white,iron,'BUTCHER','gable',14.4,1)
-  premises(201.1,401.2,202.4,405.4,8.55,2,2,red,green,'DAIRY','plain',14,1)
-  premises(202.4,405.4,203.9,410.1,6.47,2,1,stone,oak,'','gable',14.6,1)
-  premises(203.9,410.1,206.9,419.7,9.42,3,2,brick,'#473428','FURNITURE','parapet',16.3,1)
-  premises(208.6,424.6,210.7,430,6.21,2,1,white,green,'','plain',15.6,1)
-  premises(210.7,430,214.5,439.8,9.19,4,2,buff,iron,'UPHOLSTERER','bay',15.4,1)
-  premises(214.5,439.8,216.8,446.1,7.3,2,1,brick,oak,'BOOT MAKER','gable',12.4,1)
+// Keep the two residential runs available separately from the brewery
+// and the printing works, which use the parent street's survey frame.
+export function pembrokeNorth(s){
+  const party=[288.89,463.29]
+  pembrokeRepository(s,'pembroke-street/36-37',[267,461.9],party)
+  pembrokeJetties(s,party,[294.39,463.76],[300.5,464.13])
+  pembrokeYards(s)
+}
+
+export function breweryShops(s){
+  ebbesNorthShops(s)
+  ebbesBreweryApproach(s,'pembroke-street/east-oriel')
+  ebbesGateShops(s)
+  ebbesBacks(s)
+}
+
+export function pembrokeStreet({range,face,court}){
+  // St Aldate's builds after the centre has finished its sites. Obtain
+  // a fresh level from its survey callback for every independent plot.
+  const district={level:(x,z)=>face(x-.5,z,x+.5,z,1).model}
+  for(const frontage of [breweryShops,pembrokeNorth])frontage(district)
   const gate=face(206.9,419.7,208.6,424.6,1)
   for(const k of [-1,1]){
     gate.b(k*2.44,1.51,0,.42,3.92,.56,red)
@@ -96,11 +105,9 @@ export function pembrokeStreet({range,face,court,premises}){
   cooler.column(5.3,12,-2.97,.84,1.14,24.4,brick,12)
   for(const y of [22.74,23.54,24.14])cooler.column(5.3,y,-2.97,1,1,.24,clay,12)
 
-  // Narrow Queen Street tails, brewery sheds and a covered loading bay.
+  // Brewery sheds and a covered loading bay.
   // Roof profiles of lost ranges are interpretive.
   for(const [x,z,X,Z,d,h] of [
-    [209.7,381.4,211.4,389,2.72,4.32],[214.6,381,218.3,396.8,2.2,4.86],
-    [219.2,381.4,222.88,396,6.93,7.14],[212.64,399.38,221.26,397.58,4.18,4.39],
     [227.15,378.49,231.94,408.1,3.18,5.42],[233.29,378.98,237.5,410.83,4.26,7.17],
     [237.62,378.4,241.82,410,4.9,6.18],[244.15,416.37,257.43,416.19,6.72,4.56],
     [246.91,423.94,247.68,435.21,4.02,6.31],[247.43,441.16,247.92,450.11,3.75,4.81]
@@ -166,58 +173,6 @@ export function pembrokeStreet({range,face,court,premises}){
     f.b(0,9.02,-3.62,17.34,.17,1.88,slate)
   }
 
-  // Nos 36–37, one ruled render elevation over the repository entry.
-  // Heritage Walks 5 pp.7–8, HE 1349032. Retain the two lost door hoods.
-  const house=range(267,461.9,288.89,463.29,1,9.01,9.69,white,2.67,slate,3.86)
-  const opening=-.74
-  for(const k of [-1,1]){
-    const edge=k*house.w/2,inside=opening+k*1.71
-    const w=Math.abs(edge-inside),u=(edge+inside)/2
-    house.b(u,1.07,-4.505,w,5.6,9.01,white)
-    house.model.footprint(house.xx(u,-4.505),house.zz(u,-4.505),w,9.01,house.yaw)
-    house.model.obstacle(house.xx(u,-4.505),house.zz(u,-4.505),w,9.01,house.yaw)
-    house.b(u,.41,.076,w,.42,.19,stone)
-    const door=opening+k*5.32
-    house.b(door,1.46,.11,1.34,2.93,.27,green)
-    for(const y of [.73,1.94])house.b(door,y,.27,.94,.85,.09,oak)
-    house.b(door,3.12,.46,2.14,.21,1.06,white)
-    for(const d of [-1,1]){
-      house.line(door+d*.81,2.74,door+d*.81,3.09,.49,.16,stone)
-      house.sash(door+d*2.55,1.76,1.28,1.89,2,white)
-    }
-    house.b(k*7,11.91,-4.68,1.28,3.79,1.46,brick)
-  }
-  for(const u of [-8.58,-3.42,0,3.37,8.17]){
-    for(const y of [5.36,8.24])house.sash(u,y,1.49,1.97,2,white)
-  }
-  house.b(0,9.63,.19,22.12,.29,.4,white)
-  house.sign('ARCHER, COWLEY & CO.',opening,3.98,.12,5.31,.48,green,white)
-  court(266.71,449.87,273.8,449.8,3.12,6.46,1.26,2,-1)
-  court(284.96,450.13,289.09,449.98,4.69,4.16,1.21,1,-1)
-
-  // Jettied houses 38–39. The paired oriels and smaller sash openings
-  // are reconstructed from the traces described by Graham.
-  for(const [x,z,X,Z,h,oriel] of [[288.89,463.29,294.39,463.76,6.83,true],[294.39,463.76,300.5,464.13,7.42,false]]){
-    const f=range(x,z,X,Z,1,9.42,h,stone)
-    f.gable(h,2.71,clay)
-    f.b(0,4.98,.14,f.w,4.25,.46,oriel?'#a76a55':white)
-    f.b(0,2.95,.24,f.w,.22,.58,oak)
-    f.b(-1.41,1.2,.11,1.16,2.54,.34,oak)
-    f.sash(.86,1.59,1.92,1.51,3,white)
-    for(const k of [-1,1]){
-      const u=k*f.w*.218
-      f.sash(u,4.12,1.58,1.52,2,white,.39)
-      const off=oriel?.89:.41
-      if(oriel)f.b(u,6.19,.57,2.21,1.72,.71,oak)
-      f.sash(u,6.19,oriel?1.91:1.31,1.26,oriel?4:2,white,off)
-      f.line(k*f.w/2,h,0,h+2.69,.45,.14,oak)
-      f.b(k*1.49,h+1.37,-6.36,.83,3.6,1.15,brick)
-    }
-    if(oriel){
-      for(const u of [-1.21,1.21])f.peak(u,h-.02,2.48,1.58,clay)
-    }else f.sash(0,h+.67,1.09,1.13)
-  }
-
   // Christopher's 1878 rectory. The tall principal gable projects
   // almost to the kerb. Two smaller ones abut it to the west.
   const rectory=range(300.5,464.13,306.84,464.58,1,11.55,10.86,'#cdb993',2.41,clay)
@@ -245,7 +200,6 @@ export function pembrokeStreet({range,face,court,premises}){
   }
   bay.sash(0,12.16,1.68,1.53)
   court(291.08,429.53,299.94,429.55,4.26,4.19,1.43,2)
-  court(299.64,449.93,299.72,454.88,3.68,4.72,1.48,1,-1)
   court(300.21,430.61,300.39,451.96,7.54,7.42,2.52,6,1,brick,slate)
   court(310.47,442.65,310.23,452.61,4.78,6.36,1.85,2)
 
