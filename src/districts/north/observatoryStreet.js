@@ -1,7 +1,8 @@
+import {cottage} from './observatoryStreetHouses.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
-import {face,opening,pitch,sash,sides,pi} from '../../architecture/range.js'
+import {face,pitch,sash,sides,pi} from '../../architecture/range.js'
 
 // Purcell, Institute of Digital Health Heritage Statement (Feb 2024),
 // p 8: OS 1:500, 1873–76. Compare the Jericho 25-inch sheet and Walton
@@ -57,19 +58,8 @@ function entry(f,x,i){
   g.box(0,2.62,.083,1.36,.16,.246,stone)
 }
 
-// Pairs of dark headers at the diamond points of the red brick faces.
-function headers(f,w,h){
-  for(let j=0;j<h*3;j++){
-    const y=.19+j/3
-    for(let x=-w/2+.28+(j%2)*.444;x<w/2-.17;x+=.888)
-      f.box(x,y,.008,.118,.073,.021,'#674a40')
-  }
-}
-
-// The original Lord Napier at 48–49 (1871; replaced 1930). WMRA,
-// "Adelaide and Observatory Streets", and the 1911 Oxford beerhouse
-// return at 49. Fascia and bar glazing conjectural, no landlord assumed.
-function beerhouse(f,side,name='LORD NAPIER'){
+// Victoria bar glazing inferred.
+function beerhouse(f,side,name){
   const green='#264637',gilt='#ead4a2'
   f.box(0,1.39,.041,f.w,3.19,.16,green)
   const span=f.w-1.62
@@ -82,72 +72,31 @@ function beerhouse(f,side,name='LORD NAPIER'){
   f.sign(name,0,2.88,.316,f.w-.13,.406,green,gilt)
 }
 
-function cottage(f,i,d,h,style){
-  const w=f.w,stucco=style==='wash'||style==='south'
-  const high=h>7.4,k=i%2?1:-1
-  const col=stucco?plaster[i%6]:style==='stock'?stock:[red,'#a2684d','#975240'][i%3]
-  const roof=style==='south'||style==='gable'?tile:slate,r=d*(style==='south'?.258:.288)
-  shell(f,w,d,h,r,col,roof)
-  if(style==='diamond')headers(f,w,h)
-  const bay=style==='bay'||style==='gable',x=k*w*.231
-  if(style==='inn')beerhouse(f,-k)
-  else{
-    entry(f,-x,i)
-    if(bay){
-      const g=face(f,x,.79)
-      g.box(0,1.26,-.379,2.33,3.41,.83,col)
-      for(const j of sides)sash(g,.488*j,1.76,.788,1.58,2)
-      g.box(0,2.94,-.351,2.54,.174,1.09,stone)
-      g.box(0,3.19,-.356,2.59,.134,1.24,slate,0,0,.352)
-    }else{
-      sash(f,x,1.67,1.012,1.49)
-      f.box(x,2.59,.063,1.38,.177,.178,stone)
-    }
-  }
-  const rear=face(f,0,-d,pi)
-  for(const y of high?[4.45,7.16]:[h-1.35]){
-    for(const u of [x,-x]){
-      sash(f,u,y,.92,y>6?1.11:1.344)
-      if(!stucco)f.box(u,y+(y>6?.69:.8),.067,1.21,.186,.177,stock)
-    }
-    opening(rear,x,y,.94,1.26,2)
-  }
-  opening(rear,x,1.47,.86,1.27,2)
-  if(style==='gable'){
-    const g=face(f,0,-1.99,pi/2)
-    pitch(g,0,h,0,4.12,w,3.02,tile,red)
-    for(const j of sides)f.beam(j*w/2,h,.173,0,h+3.09,.173,.175,cream)
-    sash(face(f,0,.144),0,h+1.01,1.27,1.33,2)
-  }
-  f.box(w/2-.064,h/2,.13,.093,h,.1,iron)
-  if(i%2||high){
-    const u=w/2-.329,z=-d*.49
-    f.box(u,h+r-.32,z,.64,2.47,1.394,red)
-    for(const y of [.73,.915])f.box(u,h+r+y,z,.759,.115,1.54,red)
-    for(const j of [-1,0,1])f.cyl(u,h+r+1.21,z+j*.443,.112,.134,.52,'#ab6548',8)
-  }
-}
-
-function fence(f,w,h=1.57){
+function fence(f,w,h=1.57,trace=false){
   f.box(0,h/2-.43,0,w,h+.86,.166,'#956750')
   f.box(0,h,.003,w,.091,.207,'#764739')
-  f.obstacle(0,0,w,.16)
+  f.block(0,0,w,.166,trace)
 }
 
-function plot(s,f,i,d,end,wing){
-  const w=f.w,len=end-d,k=i%2?1:-1
+function plot(s,f,i,d,end,hand,gate=false,enclose=false){
+  const w=f.w,len=end-d,k=-hand
   if(len<.2)return
   const z=-(end+d)/2
-  fence(face(f,w/2,z,pi/2),len)
-  fence(face(f,0,-end),w)
+  fence(face(f.ground,w/2,z,pi/2),len)
+  if(enclose)fence(face(f.ground,-w/2,z,pi/2),len)
+  if(gate){
+    const gap=1.043,x=-k*(w/2-.984)
+    for(const [l,r] of [[-w/2,x-gap/2],[x+gap/2,w/2]])fence(face(f.ground,(l+r)/2,-end),r-l,1.57,true)
+    // The yard gate stands open against its pier, behind the line of
+    // the Adelaide footway. Keep the full width of the step clear.
+    const leaf=face(f.ground,x-k*gap/2,-end+.466,pi/2)
+    leaf.box(0,.689,0,.935,1.245,.058,wood[2])
+    for(const y of [.247,1.12])leaf.box(0,y,.038,.896,.094,.043,wood[4])
+    leaf.beam(-.392,.246,.038,.392,1.12,.038,.08,wood[4])
+    f.ground.box(x,-.031,-end+.222,1.04,.184,.52,stone)
+  }else fence(face(f.ground,0,-end),w)
   f.ground.box(0,-.072,z,w-.14,.18,len,len>10?['#838054','#88834e','#777752'][i%3]:'#998873')
-  f.ground.box(-k*(w/2-.52),-.038,z,.72,.169,len,'#aa9878')
-  if(wing>0){
-    const p=face(f,k*(w/2-1.13),-d-wing,pi),h=i%4?3.11:4.85
-    shell(p,2.15,wing+.03,h,.693,red,slate)
-    p.box(0,1.024,.059,.94,2.143,.14,wood[i%5])
-    if(h>4)opening(p,0,3.54,.84,1.14,2)
-  }
+  f.ground.box(-k*(w/2-1.033),-.038,z,.895,.169,len,'#aa9878')
   if(len>12){
     const span=len-7
     f.ground.box(k*(w/2-.907),-.021,z-.8,1.46,.158,span,'#735239')
@@ -197,8 +146,8 @@ function kingston(s){
   const terrace=survey(s,-404.95,-805.29,-67.4)
   for(let i=0;i<4;i++){
     const f=terrace(i*4.28,0,(i+1)*4.28,0)
-    cottage(f,i,8.53,6.24,'diamond')
-    plot(s,f,i,8.53,22.21,0)
+    const hand=cottage(f,{street:'kingston',no:175+i,d:8.53,h:6.24,style:'diamond',exposed:i===0})
+    plot(s,f,i,8.53,22.21,hand,false,i===0)
   }
   // Inn and the narrow range parallel to the road, behind its yard.
   const inn=edge(-382,-762.04,-378.86,-754.01)
@@ -228,12 +177,22 @@ export function observatoryStreet(s){
   const john=survey(s,-275,-785,11)
   // Ordered party-wall offsets, then the front and back boundaries.
   // South-facing houses run west to east, north-facing ones reverse.
+  const lastPlot=new Map()
   function row(line,cuts,v,back,d,h,style,first,returns=[]){
     for(let j=0;j<cuts.length-1;j++){
-      const i=first+j,f=line(cuts[j],v,cuts[j+1],v)
-      const end=typeof back==='function'?back(j):back
-      cottage(f,i,d,h,style)
-      plot(s,f,i,d,Math.abs(v-end),returns[j]||0)
+      const no=first+j,f=line(cuts[j],v,cuts[j+1],v)
+      const side=cuts[j]<cuts[j+1]?'north':'south'
+      const street=(line===john?'st-johns':v< -30?'adelaide':'observatory')+'-'+side
+      const exposed=lastPlot.get(street)!==cuts[j]
+      const hand=cottage(f,{street,no,style,d,h,wing:returns[j],exposed})
+      let end=typeof back==='function'?back(j):back
+      // The two pairs on the south edge of Adelaide take a bite from
+      // the back gardens. Stop those garden walls at the cottage plots.
+      if(street==='observatory-north'&&[[-2.14,6.21],[38.79,47.14]].some(([a,b])=>cuts[j]<b&&cuts[j+1]>a))
+        end=-29.86
+      const gate=street==='observatory-north'&&end===-36.73
+      plot(s,f,no,d,Math.abs(v-end),hand,gate,exposed)
+      lastPlot.set(street,cuts[j+1])
     }
   }
   // South: long narrow gardens stop dead against the Observatory wall.
@@ -245,7 +204,7 @@ export function observatoryStreet(s){
   row(lane,[-7.3,-11.78,-15.82],7.72,35.2,7.37,5.7,'wash',37,[0,5])
   // North: displaced pair above the Walton timber yard, the beerhouse,
   // two taller houses (57/58) and the projecting fronts of Observatory Terrace.
-  row(lane,[-14.87,-10.2,-5.71],-8.84,-36.73,6.67,5.41,'wash',42)
+  row(lane,[-14.87,-10.2,-5.71],-8.84,-36.73,6.67,5.41,'wash',41)
   row(lane,[-4.83,.2,5.1],-5.17,-36.73,9.67,5.78,'wash',43,[5.52,0])
   row(lane,[5.1,9.93,14.13,18.78],-4.03,-36.73,6.75,5.75,'diamond',45,[3.1,3.68,0])
   row(lane,[18.78,23.65],-4.03,-36.73,7.96,5.75,'inn',49,[5.1])
@@ -261,8 +220,8 @@ export function observatoryStreet(s){
 
   // Adelaide north. Three pairs of villas behind little front gardens,
   // then narrower plots and the gaps between the original leases.
-  for(const u of [-15.4,2.32,12.66]){
-    row(lane,[u,u+4.15,u+8.31],-48.45,-72.75,7.81,5.94,'stock',2,[3.4,3.46])
+  for(const [u,no] of [[-15.4,2],[2.32,4],[12.66,6]]){
+    row(lane,[u,u+4.15,u+8.31],-48.45,-72.75,7.81,5.94,'stock',no,[3.4,3.46])
     const g=lane(u,-48.45,u+8.31,-48.45)
     g.ground.box(0,-.057,2.71,8.24,.182,5.42,'#858856')
     fence(face(g,0,5.44),5.27,.67)
@@ -279,7 +238,7 @@ export function observatoryStreet(s){
   row(lane,[78.9,84.86,90.35,94.74,99.98],-42.88,j=>-77.6+j*2.62,7.98,5.58,'diamond',18,[2.71,3.3,2.61,3.92])
   row(lane,[108.44,113.52,118.77,123.96,128.28,132.7],-42.88,-55,7.78,5.68,'diamond',23,[3.16,2.82,3.54,1.79,0])
   // Tiny returns opposite. Leave the remainder to the gardens.
-  for(const u of [6.21,47.14])row(lane,[u,u-4.18,u-8.35],-36.68,-30,5.14,4.88,'diamond',32)
+  for(const [u,no] of [[6.21,34],[47.14,32]])row(lane,[u,u-4.18,u-8.35],-36.68,-30,5.14,4.88,'diamond',no)
   for(const [u,v,U,V,d,h] of [[-15,19.5,-15,31.1,6.5,3.91],[85,30,85,34,3.57,2.52],
     [-20,-55,-23,-66,4.89,4.39],[-25,-56,-27,-65,3.81,4.11],[148,-24,148,-34,3,4.42]]){
     const f=lane(u,v,U,V)
@@ -305,6 +264,10 @@ export function observatoryStreet(s){
     -7.61,-35.21,7.28,5.45,'diamond',1,[0,0,2,2.71,2,2.48,2.67,3.3,2.32,2.58,0,0,2.4,2.8])
   row(john,[-52.7,-48.09,-43.37,-38.82,-34.31,-29.39],-8.22,-42.43,7.38,5.61,'stock',15,[2.4,2.1,2.44,2.7,9])
   row(john,[-26.57,-21.49,-16.53,-11.67,-6.61,-1.62,3.23,7.74],-9.54,-38.73,7.89,5.51,'diamond',20,[3.5,3,0,2.1,1.94,0,2.22])
+  // 2.99 m between the two end gables. Keep the right of way clear
+  // from the St John's kerb past the tall yard walls towards Plantation.
+  const path=john(7.74,-9.54,10.73,-9.54)
+  path.ground.box(0,-.057,-12.906,2.782,.176,25.812,'#ab9b83')
   row(john,[10.73,14.8,18.48,22.56,26.1,30.28,34.1,37.93,41.92,45.54,49.62,53.72,57.5,62.7],
     -9.9,-35.2,7.24,5.66,'wash',27,[1.69,5.1,0,0,3.68,0,0,2.17,4.11,0,0,1.87,3.4])
   row(john,[73.67,77.81],-10.36,-42.78,17.84,5.8,'stock',40)

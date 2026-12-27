@@ -1,7 +1,8 @@
+import {ferryRoad,inkCottage,timberCottages} from './jerichoFerryRoad.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
-import {face,pitch,stack,opening,sash,door,slate,iron,oak,sides,pi} from '../../architecture/range.js'
+import {face,pitch,opening,slate,iron,oak,sides,pi} from '../../architecture/range.js'
 
 // Oxford City Council, Jericho Study, appendix 1, OS 1876 & 1899, and
 // the 25-inch wharf, ferry, timber yard and Ink Works plots. Hills &
@@ -21,22 +22,16 @@ function fence(p,h=1.75){
   for(const k of sides)p.box(0,h*.66,k*.09,p.w,.145,.09,wood)
   p.block(0,0,p.w,.17)
 }
-function range(p,d,h,c,n,homes=false){
-  const w=p.w,v=w/n,r=d*.31
+function range(p,d,h,c,n){
+  const w=p.w,r=d*.31
   masonry(p,0,h/2-.6,-d/2,w,h+1.2,d,c,0,'brick')
   p.block(0,-d/2,w,d)
   pitch(p,0,h,-d/2,w,d,r,slate,c)
   p.box(0,h-.1,.04,w+.2,.22,.28,tar)
   const back=face(p,0,-d,pi)
   for(let i=0;i<n;i++){
-    const x=w*((i+.5)/n-.5),k=i%2?-1:1
-    if(homes){
-      door(p,x+.239*v*k,.92,2.16,i%2?oak:'#364943')
-      for(const y of [1.51,4.11])sash(p,x-.16*v*k,y,1.05,1.29,2)
-      sash(back,-x,4,1.04,1.19,2)
-      sash(back,-x,1.46,1.07,1.35,2)
-      if(i%2===0)stack(p,x+(i+1<n?v*.45:0),h+r-.31,-d/2,3,c)
-    }else if(i===0||i===n-1){
+    const x=w*((i+.5)/n-.5)
+    if(i===0||i===n-1){
       p.box(x,1.25,.05,2.36,2.87,.16,wood)
       for(let j=-5;j<=5;j++)p.box(x+j*.193,1.25,.14,.016,2.87,.025,oak)
       for(const t of sides){
@@ -49,11 +44,11 @@ function range(p,d,h,c,n,homes=false){
       p.box(x,2.79,.065,2.77,.203,.27,tar)
       if(h>5)opening(p,x,h-1.11,1.43,1.32,3,1,tar)
     }else opening(p,x,h*.56,1.88,h*.49,4,2,tar)
-    if(!homes&&n>1)opening(back,-x,h*.59,1.65,h*.4,4,2,wood)
+    if(n>1)opening(back,-x,h*.59,1.65,h*.4,4,2,wood)
   }
   for(const k of sides){
     const end=face(p,k*w/2,-d/2,k*pi/2)
-    opening(end,0,homes?4.06:h*.56,1.31,1.42,3,1,homes?'#d2c3a3':wood)
+    opening(end,0,h*.56,1.31,1.42,3,1,wood)
   }
 }
 function deals(p,x,z,n,l=6){
@@ -97,8 +92,7 @@ function casks(p,n){
 function industry(s){
   // Howkins, St Sepulchre's burial history, 1891 census, 35 Juxon
   // Street. Keep the ink boiling ground clear between perimeter ranges.
-  const cottage=front(s,-553,-543,-557.5,-548.4)
-  range(cottage,6.14,5.28,'#a17254',1,true)
+  inkCottage(s)
   range(front(s,-561,-549,-571,-561),4.15,3.16,red,3)
   range(front(s,-543,-586,-564,-571),5.3,4.68,red,4)
   range(front(s,-569,-621,-578,-621),4,3.12,red,2)
@@ -121,7 +115,7 @@ function industry(s){
   casks(plot(s,-561,-475,.4),12)
   casks(plot(s,-563,-482,.39),6)
   // Three shallow plots backing on the timber-yard palings.
-  range(front(s,-538.81,-454.21,-544.14,-466.38),5.24,4.97,'#9e644c',3,true)
+  timberCottages(s)
   fence(front(s,-552,-470,-535,-432))
   fence(front(s,-535,-432,-530,-420))
   shelter(front(s,-566,-412,-569,-432),6.32)
@@ -140,22 +134,8 @@ function ferry(s){
   // M. Davies, Jericho embraces the canal. Jericho Community Association,
   // Needs Assessment (2021), appendix 7: chain ferry on Ferry Road,
   // renamed Combe Road in 1959. Keep the channel free of a footbridge.
-  const corner=front(s,-517.82,-394.32,-525.75,-413.15)
-  range(corner,7.65,5.54,'#a66b4f',5,true)
-  const end=face(corner,-corner.w/2,-3.825,-pi/2)
-  end.sign('FERRY  ROAD',1.66,2.87,.15,2.28,.407,'#373836','#ebdfc1')
-  door(end,-1.83,.87,2.13)
-  sash(end,.96,1.43,1.14,1.23)
-  range(front(s,-510.84,-378.62,-515.18,-388.89),7.85,5.41,'#b6875b',2,true)
-  for(let i=0;i<4;i++)fence(front(s,-524.89-i*1.59,-391.35-i*3.77,-533.21-i*1.59,-388.03-i*3.77),1.43)
-  range(front(s,-558,-378.5,-537,-386.8),6.77,5.32,red,5,true)
-  range(front(s,-534,-382.3,-553,-374.7),6.5,5.28,'#a46a4d',4,true)
-  const house=front(s,-559,-371,-556,-353.5)
-  range(house,5,5.12,'#b79570',3,true)
-  house.sign('F E R R Y',0,2.78,.245,3.32,.59,'#334536','#e2cb98')
+  ferryRoad(s)
   fence(front(s,-562,-350,-543,-355))
-  for(let i=0;i<5;i++)fence(front(s,-560+i*4,-385-i*1.58,-564+i*4,-399-i*1.58),1.32)
-  for(let i=0;i<4;i++)fence(front(s,-550.61+i*4.75,-368.67-i*1.9,-546.1+i*4.75,-354.53-i*1.9),1.41)
   fence(front(s,-543,-355,-532.7,-360.4),1.55)
   range(front(s,-529,-374.4,-524.87,-365.2),4.58,3.28,'#a56c50',2)
   const base=s.level(-573,-364),punt=placed(base,-573,-364,-1.46,-6.632-base.height)

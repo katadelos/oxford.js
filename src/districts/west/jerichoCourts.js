@@ -1,3 +1,9 @@
+import {houses} from './jerichoCardigan.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {throughRange} from '../../architecture/passage.js'
+import {gutter,yardWall} from './jerichoWharfYards.js'
+import {cranhamBays} from './jerichoCranham.js'
+import {jerichoJuxon} from './jerichoJuxon.js'
 import {framedSash} from '../../core/sash.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
@@ -176,71 +182,25 @@ function cranhamTerrace(s,p,{side,depth,eaves,yardLength,overDoor}){
   }
 }
 
-function terrace(s,u,v,U,V,n,d,h,col,style='',depth=0){
-  const p=range(s,u,v,U,V),w=p.w/n,gothic=style==='gothic',projecting=style==='bay'||style==='cant'
-  const r=d*(gothic?.329:.292),rear=shell(p,p.w,d,h,r,col,style==='picket')
-  const trimBrick=col===buff?red:buff
-  if(style==='diaper'||gothic||projecting){
-    for(const y of [.64,2.81,h-.38])p.box(0,y,.056,p.w,.135,.136,trimBrick)
-    if(style==='diaper')for(const y of [.49,h-.52])p.box(0,y,.054,p.w,.11,.125,blue)
+function terrace(s,id,u,v,U,V,n,d,h,col,style='',yards=0,options={}){
+  // Long leases follow the hill in separate roof lengths. Split on
+  // party axes, retaining the paired door sequence at the breaks.
+  if(!options.steps)return houses(range(s,u,v,U,V),id,n,d,h,col,style,yards,options)
+  const at=i=>[u+(U-u)*i/n,v+(V-v)*i/n]
+  let start=0
+  for(const count of options.steps){
+    const end=start+count
+    const lengths=Array.isArray(yards)?yards.slice(start,end):yards
+    const first=(options.first??1)*(start%2?-1:1)
+    houses(range(s,...at(start),...at(end)),id+'-'+(start+1),count,d,h,col,style,lengths,
+      {first,wings:options.wings?.slice(start,end)})
+    start=end
   }
-  for(let i=0;i<n;i++){
-    const x=(i-(n-1)/2)*w,k=i%2?-1:1,win=-k*.176*w,a=k*(w/2-.94)
-    const f=face(p,x,0),back=face(rear,-x,0)
-    entry(f,a,doors[(i+n*3)%doors.length],gothic||style==='gable')
-    if(i%2===0){
-      chimney(f,i===n-1?-.38*w:w*.5,h+r-.14,-d/2,clay,gothic?buff:red)
-      f.cyl(i===n-1?-w*.47:w*.49,h*.49,.179,.062,.062,h+.32,iron,6)
-    }
-    if(projecting){
-      bay(f,win,1.31,2.26,2.81,style==='cant')
-      const g=face(p.ground,x,0)
-      g.box(a,-.061,1.57,1.17,.195,3.17,'#bfa98c')
-      g.box(-k*.69,.165,3.07,w-1.38,1.2,.246,brick)
-      g.box(-k*.69,.79,3.07,w-1.34,.126,.317,trim)
-      g.box(w/2,.19,1.54,.224,1.07,3.1,brick)
-      g.ball(win,.49,2.18,.73,.61,.53,'#4e6336')
-      g.obstacle(-k*.69,3.07,w-1.38,.23)
-    }
-    for(const y of [1.49,h-1.43]){
-      if(y===1.49&&projecting)continue
-      if(gothic){
-        for(const j of sides)light(f,win+j*.46,y,.676,1.42,1)
-        f.cyl(win,y,.199,.071,.079,1.66,trim,7)
-        f.box(win,y+.839,.15,2.07,.174,.318,trim)
-      }else{
-        light(f,win,y,style==='picket'?.96:1.18,y<2?1.51:1.34)
-        f.box(win,y+(y<2?.898:.814),.099,1.51,.17,.215,col===buff?red:ash)
-        if(style==='diaper')f.box(win,y+(y<2?.89:.824),.183,.242,.23,.162,trim)
-      }
-    }
-    if(style==='gable'&&(i===0||i===n-1||i===Math.floor(n/2))){
-      const w0=i>0&&i<n-1?2.61:w
-      pitch(face(f,0,-d*.26,pi/2),0,h-.08,0,d*.56,w0,2.26,slate,buff)
-      light(face(f,0,d*.02+.02),0,h+.68,.84,1.01,2)
-    }
-    if(h>7)light(f,win,4.19,1.21,1.54,2)
-    light(back,-win,h-1.51,1.01,1.23,2)
-    back.box(-a,1.01,.087,.96,2.17,.17,oak)
-    const length=Array.isArray(depth)?depth[i]:depth
-    if(length>3.8){
-      const q=backWing(back,k,w,length,i,col)
-      light(q,0,1.52,.87,.94,2)
-    }else light(back,-win,1.48,1.04,1.24)
-    if(length)yard(s,p,x,w,d,length,i,col)
-  }
-  return p
+  if(start!==n)throw Error('Party lines outside '+id)
 }
 
 export function jerichoCourts(s){
-  // Juxon, before the twentieth-century changes behind the south side.
-  terrace(s,64.1,-201.1,95.9,-201.1,6,8.27,5.91,buff,'bay',23.6)
-  terrace(s,101,-201.9,162,-202.1,12,8.4,5.91,buff,'bay',32.4)
-  terrace(s,164.4,-202.1,226.38,-202.5,12,8.72,5.75,buff,'bay',28.6)
-  terrace(s,230.3,-203.21,270,-203.23,8,8.72,5.85,buff,'cant',25.3)
-  terrace(s,96.5,-185.29,66.6,-185.29,6,7.8,5.72,buff,'bay',13.76)
-  terrace(s,165.28,-185.46,107.33,-185.12,12,7.83,5.92,buff,'gable',14.97)
-  terrace(s,238,-185.27,174.47,-185.14,12,8.04,5.83,buff,'bay',24)
+  jerichoJuxon(s,jerichoPoint)
   school(s)
   cranhamTerrace(s,range(s,169.64,-110.32,168.36,-146.81),{
     side:'north',depth:8.9,eaves:5.71,yardLength:15.12,overDoor:'slit'
@@ -248,9 +208,9 @@ export function jerichoCourts(s){
   cranhamTerrace(s,range(s,171.17,-65.75,170.16,-100.2),{
     side:'south',depth:8.45,eaves:5.68,yardLength:11.81,overDoor:'blind'
   })
-  terrace(s,164.17,-149.51,163.9,-165.35,3,9.24,5.85,buff,'bay',15)
+  cranhamBays(range(s,164.17,-149.51,163.9,-165.35))
   // Allam, Mount and the two lengths of Cranham Street.
-  terrace(s,99.86,-116.57,98.28,-139.13,5,7.16,5.61,buff,'diaper')
+  terrace(s,'allam/west',99.86,-116.57,98.28,-139.13,5,7.16,5.61,buff,'band',[0,6.4,7.1,7.1,6.9])
   // Double-fronted stone house at No.7 Allam, Jericho Study p.41.
   const villa=range(s,94.41,-139.82,93.87,-148.89)
   shell(villa,villa.w,7.31,5.92,2.43,lime)
@@ -269,32 +229,55 @@ export function jerichoCourts(s){
     garden.obstacle(0,3.93,3.74,.25)
     garden.ball(0,.71,2.67,1.21,.86,.94,'#526136')
   }
-  terrace(s,109.48,-149.1,111.82,-114.92,7,7.64,5.74,buff,'diaper',13)
-  terrace(s,86.41,-147.21,40.53,-156.6,10,7.72,5.54,red,'',9.18)
-  terrace(s,46.75,-166.23,64.26,-162.53,4,6.74,5.03,brick)
-  terrace(s,16.45,-104.37,57.18,-105.04,9,8.56,5.76,buff,'gothic',10)
-  terrace(s,57.18,-105.04,98.21,-105.39,9,7.69,5.55,buff,'gothic',10)
-  terrace(s,92.05,-96.62,55.94,-96.21,7,7.54,5.49,buff,'gothic',[0,8.7,11,11,11,11,11])
-  terrace(s,111.15,-108.62,145.81,-109.39,7,6.97,5.36,red,'',[0,0,0,0,5,6,6])
-  terrace(s,148.89,-99.2,102.88,-96.83,10,7.12,5.33,buff,'diaper',7)
-  terrace(s,49.63,-96.13,15.5,-95.73,7,7.64,5.38,red,'diaper',11.12)
-  // The Wesleyan Mission Room at 27 Cranham (Jericho Online, 27
-  // Cranham Street). The height and round-headed lights are inferred.
-  const mission=range(s,55.94,-96.21,49.63,-96.13)
-  shell(mission,mission.w,10.88,4.87,2.01,buff)
-  for(const x of sides){
-    light(mission,x*1.93,2.25,.86,2.23)
-    arch(mission,x*1.93,3.44,.51,.54,.14,.136,red)
+  terrace(s,'allam/east',109.48,-149.1,111.82,-114.92,7,7.64,5.74,buff,'band',13)
+  // The Canal bend on the OS lies west of street 569. Keep both
+  // end walls back from the model kerb and rake the north return
+  // along it. The western two lease widths are consequently estimates.
+  terrace(s,'mount/south',86.41,-147.21,44.19,-155.85,10,7.72,5.54,red,'',9.18)
+  terrace(s,'mount/north-canal',50.33,-165.475,57.2,-164.02,2,6.74,5.03,brick,'',0,
+    {rake:jerichoPoint(53.91,-171.63)})
+  terrace(s,'mount/north',57.2,-164.02,64.26,-162.53,2,6.74,5.03,brick)
+  // OS 25-inch: 18 fronts north, 17 south. Kelly's 1911 (Leicester
+  // 51939) puts the Mission at 29, the baker at 43 beside Canal.
+  // Jericho Study p.43 limits the pointed pairs to 32–36 and 44–55.
+  // The westernmost pair narrows against the present Canal road line.
+  terrace(s,'cranham/canal',19.66,-104.42,27.89,-104.55,2,8.56,5.76,buff,'gothic',0,
+    {rake:jerichoPoint(23.69,-112.97)})
+  terrace(s,'cranham/north-pairs',27.89,-104.55,71.18,-105.16,10,8.56,5.76,buff,'gothic',
+    [5.03,9,10,10,10,10,10,10,10,10],{wings:[2.31,3.05,3.05,3.15,3.15,3.15,3.15,3.15,3.24,3.24]})
+  terrace(s,'cranham/allam',71.18,-105.16,98.21,-105.39,6,7.69,5.55,buff,'band',10,{wings:[3.24,3.24,3.17,3.17,3.17,0]})
+  terrace(s,'cranham/mission-east',92.05,-96.62,82.09,-96.51,2,7.54,5.49,brick,'six',[0,8.7])
+  terrace(s,'cranham/mission-west',77.65,-96.46,68.2,-96.36,2,7.43,5.49,buff,'six',11.23)
+  terrace(s,'cranham/south-pairs',68.2,-96.36,45.42,-96.09,5,7.54,5.48,buff,'gothic',11.12)
+  terrace(s,'cranham/bakery',45.42,-96.09,16.31,-95.73,7,7.64,5.38,buff,'band',[11,11,11,11,10,10,0],{first:-1,display:6})
+  terrace(s,'cranham/middle-north',111.15,-108.62,145.81,-109.39,7,6.97,5.36,red,'',[0,0,0,0,5,6,6])
+  terrace(s,'cranham/middle-south',148.89,-99.2,102.88,-96.83,10,7.12,5.33,buff,'band',7,{steps:[4,6]})
+  // Full depth of the narrow hatched range two doors from Albert.
+  // Jericho Online calls this 27. Roof and round head conjectural.
+  const mission=range(s,82.09,-96.51,77.65,-96.46)
+  const {front,rear}=streetRange({id:'jericho/cranham/mission',period:1901,
+    source:'OS Jericho 25-inch, Kelly’s 1911, Cranham Street. Jericho Online, 27 Cranham Street.',
+    depth:18.7,eaves:4.87,storeys:1,wall:material('brick',buff),
+    roof:{type:'pitched',rise:1.69,cover:material('slate',slate)},gableEnds:[],
+    inferred:'Height, street door, transom and rear openings.'},mission,
+    ()=>pitch(face(mission,0,-9.35,pi/2),0,4.87,0,18.7,mission.w,1.69,slate,buff))
+  front.door({id:'chapel',x:0,width:1.63,height:2.31,sill:.142,paired:true,
+    paint:doors[0],trim:ash,fanlight:'round',fanHeight:.826})
+  front.box(0,.03,.173,1.91,.222,.547,ash)
+  arch(front,0,2.452,.898,.912,.152,.165,red)
+  for(const k of sides){
+    front.box(k*1.973,2.19,.068,.376,5.21,.277,red)
+    front.box(k*1.973,4.722,.112,.47,.201,.456,ash)
+    rear.opening({id:'hall-'+k,x:k*.899,y:2.64,width:1.036,height:2.427,kind:'fixed',lights:3,rows:6})
   }
-  entry(mission,0,doors[0],true)
-  mission.sign('MISSION ROOM',0,3.48,.19,2.53,.36,dark,trim)
+  front.sign('MISSION ROOM',0,3.91,.069,2.53,.36,dark,trim)
   // The Harcourt Arms stood here from 1869, before the 1938 rebuilding.
   // Jericho Online, “A fresh perspective on Jericho”. The shop joinery
   // and lettering here and on Victor Street are interpretations.
   shop(s,180.83,-111.42,189.84,-111.9,-1,'HARCOURT ARMS',red)
-  terrace(s,189.84,-111.9,244.95,-115.36,12,7.37,5.66,red,'diaper',21.06)
-  terrace(s,244.95,-115.36,270,-117.18,5,7.08,5.71,clay,'',19.7)
-  terrace(s,270,-106.9,183.43,-100.25,19,7.39,5.58,brick,'diaper',8.51)
+  terrace(s,'cranham/harcourt',189.84,-111.9,244.95,-115.36,12,7.37,5.66,red,'band',21.06,{steps:[4,4,4]})
+  terrace(s,'cranham/walton',244.95,-115.36,270,-117.18,5,7.08,5.71,clay,'',19.7,{steps:[2,3]})
+  terrace(s,'cranham/long',270,-106.9,183.43,-100.25,19,7.39,5.58,brick,'band',8.51,{steps:[3,4,4,4,4]})
   // Long back closes, garden trees and workshops along the bends.
   // Keep the lane through the middle block clear of boundary walls.
   for(const [u,v,U,V,n] of [[35,-124,88,-135,11],[131,-151,130,-117,7],[197,22,265,18,14],[110,44,150,42,8],[109,-26,173,-30,14],[-32,15,-34,64,10]]){
@@ -342,29 +325,47 @@ function school(s){
 
 function shop(s,u,v,U,V,k,label,col){
   const p=range(s,u,v,U,V),d=8.08,h=6.19,w=p.w
-  shell(p,w,d,h,2.37,col)
+  const book=label==='BOOKBINDERS ARMS',baker=label==='BAKER’S ARMS'
+  const wood=book?'#334239':baker?'#394453':'#5e332d'
+  const {front,rear,ends}=streetRange({id:'jericho/'+(book?'victor/bookbinders':baker?'albert/bakers':'cranham/harcourt-arms'),
+    period:1901,depth:d,eaves:h,storeys:2,gableEnds:[k],wall:material(col===lime?'render':'brick',col),
+    source:'OS 25-inch Jericho. '+(book?'POX0105523 (1968), Canal Street return.':
+      baker?'Jericho Echo 47, July 2000, No.23 Albert Street.':'Jericho Online, A fresh perspective on Jericho.'),
+    inferred:'Pre-rebuilding fenestration, bar joinery and colours.',
+    roof:{type:'pitched',cover:material('slate',slate),rise:2.37}},p)
   chimney(p,w*.28*k,h+2,-d/2,clay,red)
-  const wood=label==='BOOKBINDERS ARMS'?'#334239':label==='BAKER’S ARMS'?'#394453':'#5e332d'
-  const side=face(p,k*w/2,-d/2,k*pi/2)
-  for(const [f,length] of [[p,w],[side,d]]){
-    // Jericho Echo 47 (July 2000), No.23. The Albert Street side
-    // was blind at ground level to keep the beer cellar cool.
-    const cellar=f===side&&label==='BAKER’S ARMS'
-    const b=length/3
-    for(const x of [-b,0,b]){
-      light(f,x,4.64,1.29,1.53,3)
-      if(cellar)continue
-      if(x===0&&f===p)entry(f,0,wood)
-      else{
-        f.box(x,1.39,.097,b-.23,2.67,.22,wood)
-        light(face(f,0,.184),x,1.65,b-.56,1.72,3,wood)
-        f.box(x,.399,.213,b-.48,.44,.08,oak)
-      }
-    }
-    if(cellar)continue
-    f.box(0,2.91,.152,length+.14,.53,.366,wood)
-    f.box(0,3.23,.21,length+.34,.14,.58,trim)
-    f.sign(label,0,2.914,.36,length*.72,.425,wood,'#efda9a')
+  p.flue(w*.28*k+.197,h+3.815,-d/2+.38)
+  const sash={kind:'sash',lights:3,rows:4,width:1.29,height:1.53,sill:material('ashlar',ash)}
+  function upper(f,x){
+    f.opening({...sash,id:'upper-'+x,x,y:4.64})
+    f.box(x,5.523,.042,1.531,.231,.162,ash)
+  }
+  const bay=w/(book?2:3)
+  for(const j of book?[-.5,.5]:[-1,0,1])upper(front,j*bay)
+  front.door({id:'bar',x:0,width:1.092,sill:.125,height:2.055,paint:wood,trim,fanlight:'square',fanHeight:.328})
+  front.box(0,.012,.143,1.361,.226,.537,ash)
+  for(const j of sides){
+    const x=j*(w/4+.351),width=w/2-1.472
+    front.opening({id:'bar-'+j,x,y:1.627,kind:'fixed',lights:4,rows:3,width,height:1.689,trim:wood})
+    for(const sign of sides)front.box(x+sign*(width/2+.096),1.36,.049,.195,2.64,.194,wood)
+    front.box(x,.391,.046,width+.11,.776,.138,wood)
+    front.box(x,.734,.129,width+.18,.125,.238,oak)
+    rear.opening({...sash,id:'upper-'+j,x:j*w*.271,y:4.61})
+  }
+  rear.door({id:'yard',x:0,width:1.063,sill:.096,height:2.149,paint:wood,kind:'boarded'})
+  front.box(0,2.91,.152,w+.14,.53,.366,wood)
+  front.box(0,3.23,.21,w+.34,.14,.58,trim)
+  front.sign(label,0,2.914,.36,w*.72,.425,wood,'#efda9a')
+  gutter(front,h,-w/2,w/2,[k*(w/2-.15)])
+  gutter(rear,h,-w/2,w/2,[k*(w/2-.15)])
+  // Jericho Echo 47. The Albert Street side was blind beside the
+  // cellar. POX0105523 shows a much plainer end on Canal than Victor.
+  const end=ends[k]
+  for(const x of book?[0]:baker?[2.29]:[-2.297,2.297])upper(end,x)
+  if(!baker){
+    end.door({id:'side',x:k*2.717,width:1.017,height:2.078,sill:.109,paint:wood,fanlight:'square',fanHeight:.265})
+    end.opening({...sash,id:'room',x:k*.73,y:1.623})
+    if(!book)end.opening({...sash,id:'tap',x:2.32,y:1.623})
   }
   const bracket=face(p,k*(w/2-.68),0)
   bracket.box(0,3.85,.82,.102,.099,1.73,iron)
@@ -433,39 +434,54 @@ function coalLoft(s){
 
 function canal(s){
   coalLoft(s)
-  terrace(s,14.83,-88.12,9.14,-65.36,5,6.12,5.5,buff,'gothic')
-  terrace(s,9,-57,47.77,-57.14,8,7.49,5.36,red,'',12.02)
-  terrace(s,47.77,-57.14,91.55,-57.48,9,7.92,5.67,buff,'diaper',[11,11,11,11,11,11,11,10,8])
-  terrace(s,92,-47.6,60.37,-47.38,7,7.2,5.4,clay,'',12.92)
-  terrace(s,60.37,-47.38,14.11,-47.13,10,7.12,5.33,buff,'diaper',13.13)
+  // Victor Street: POX0110232–34, POX0555389 and POX0065580.
+  // The broad display faces Canal, with a smaller case on Victor.
+  // Kelly 1911 p.230 lists a shopkeeper at 25 beyond the junction.
+  // Use the photographed case, leaving its earlier occupation open.
+  terrace(s,'canal/north',14.83,-88.12,9.14,-65.36,5,6.12,5.5,buff,'gothic',[0,0,6.3,6.3,5.55])
+  terrace(s,'victor/canal',9,-57,47.77,-57.14,8,7.49,5.36,red,'six',12.02,{corner:-1,wings:[0,3.33,3.33,3.18,3.18,3.24,3.24,2.98]})
+  terrace(s,'victor/upper',47.77,-57.14,91.55,-57.48,9,7.92,5.67,brick,'six',[11,11,11,11,11,11,11,10,8],{wings:[2.98,3.26,3.26,3.2,3.2,3.06,3.06,0,0],steps:[4,5]})
+  terrace(s,'victor/albert',92,-47.6,60.37,-47.38,7,7.2,5.4,clay,'six',12.92,{wings:[0,2.76,2.76,3.14,3.14,3.31,3.31]})
+  terrace(s,'victor/lower',60.37,-47.38,14.11,-47.13,10,7.12,5.33,brick,'six',13.13,{first:-1,steps:[4,6]})
   shop(s,14.11,-47.13,4.28,-47.12,1,'BOOKBINDERS ARMS',lime)
-  terrace(s,4.33,-38.81,4.7,-3.03,8,7.92,5.45,brick,'diaper')
-  terrace(s,-4.64,65.8,-5.67,10.62,12,7.72,5.26,ochre,'',11.41)
+  terrace(s,'canal/victor',4.33,-38.81,4.7,-3.03,8,7.92,5.45,brick,'band',6.34)
+  terrace(s,'canal/clarendon',-4.64,65.8,-5.67,10.62,12,7.72,5.26,ochre,'',11.41)
   // Cardigan Street to the north of the schools, with the deep
   // party walls visible through the breaks in the roof line.
-  terrace(s,12.8,-3.01,62.59,-5.47,11,7.52,5.51,buff,'diaper',11.85)
-  terrace(s,62.59,-5.47,92.27,-7.09,6,8.31,5.69,red,'',11.33)
-  terrace(s,101.37,-9.1,139.94,-11.41,9,6.82,5.15,clay,'',10.72)
-  terrace(s,139.94,-11.41,179.44,-13.84,9,6.61,5.21,red,'',10.6)
-  terrace(s,180.13,-4.69,143.04,-2.11,8,6.91,5.36,brick,'',7.33)
-  terrace(s,143.04,-2.11,111.75,.12,7,7.31,5.23,buff,'diaper',6.19)
+  terrace(s,'cardigan/school',12.8,-3.01,62.59,-5.47,11,7.52,5.51,brick,'six',11.85,{first:-1,steps:[5,6]})
+  terrace(s,'cardigan/canal-east',62.59,-5.47,92.27,-7.09,6,8.31,5.69,red,'',11.33)
+  terrace(s,'cardigan/albert-west',101.37,-9.1,139.94,-11.41,9,6.82,5.15,clay,'six',10.72,{wings:[0,2.99,2.99,3.36,3.36,2.32,2.32,0,0],steps:[4,5]})
+  terrace(s,'cardigan/union-west',139.94,-11.41,179.44,-13.84,9,6.61,5.21,red,'',10.6,{steps:[4,5]})
+  terrace(s,'cardigan/union-return',180.13,-4.69,143.04,-2.11,8,6.91,5.36,brick,'',7.33)
+  terrace(s,'cardigan/bakers',143.04,-2.11,111.75,.12,7,7.31,5.23,buff,'band',6.19)
   // No.23 Albert, with a cart entrance to the yard before the chapel.
   shop(s,111.75,.12,102.42,.78,1,'BAKER’S ARMS',brick)
   const passage=range(s,102.42,8.87,102.5,12.31)
-  passage.box(0,3.32,-3.16,passage.w,.61,6.34,brick)
-  passage.box(0,3.6,-3.16,passage.w+.23,.17,6.75,slate)
+  // Jericho Study p.40 identifies the cart-way. The 3.44 m plot
+  // leaves 2.65 m between brick cheeks. Roof and beam depth inferred.
+  throughRange(passage,{id:'jericho/albert/cartway',period:1901,depth:6.28,
+    eaves:3.58,storeys:1,base:-1.22,wall:material('brick',brick),
+    source:'OS Jericho 25-inch. Jericho Study p.40, No.23 Albert.',
+    inferred:'Pier thickness, headroom and slate cover.',
+    roof:{type:'pitched',rise:1.024,cover:material('slate',slate)}},
+    {id:'yard',x:0,width:2.65,height:3.015,lintel:oak})
+  pitch(passage,0,3.58,-3.14,passage.w,6.28,1.024,slate,brick)
+  gutter(passage,3.58,-passage.w/2,passage.w/2,[1.523])
+  passage.ground.box(0,-.065,-3.14,2.65,.17,6.34,'#8b7f69')
   for(const k of sides){
-    passage.box(k*1.52,1.39,-3.14,.39,3.57,6.28,brick)
-    passage.block(k*1.52,-3.14,.39,6.28)
+    passage.box(k*1.507,1.401,.049,.346,3.207,.157,brick)
+    passage.box(k*1.509,2.889,.061,.441,.244,.289,ash)
+    passage.box(k*1.507,.162,.093,.403,.584,.378,'#77685c')
+    passage.box(k*.821,3.018,-3.14,.159,.043,6.28,oak)
   }
   // Albert and the short court between Cardigan and Jericho Street.
-  terrace(s,102.03,-39.24,102.01,-32.64,1,9.38,4.31,red)
-  terrace(s,102.3,29.97,102.01,58.57,6,7.41,5.46,red,'',5.62)
-  terrace(s,144,-64.19,149.57,-64.77,1,6.05,5.02,buff,'',8.98)
-  terrace(s,101.09,-60.02,144,-64.19,9,7.38,5.43,clay,'diaper',10.33)
-  terrace(s,147.96,-55.64,102.58,-51.03,10,6.13,5.19,brick,'',9.27)
-  terrace(s,164.92,-57.1,147.96,-55.64,4,6.12,5.02,buff,'',8.47)
-  terrace(s,180.16,-21.76,181.26,-52.42,7,7.33,5.25,clay,'',8.48)
+  terrace(s,'albert/court',102.03,-39.24,102.01,-32.64,1,9.38,4.31,red)
+  terrace(s,'albert/chapel',102.3,29.97,102.01,58.57,6,7.41,5.46,red,'',5.62)
+  terrace(s,'jericho/end',144,-64.19,149.57,-64.77,1,6.05,5.02,buff,'',8.98)
+  terrace(s,'jericho/albert',101.09,-60.02,144,-64.19,9,7.38,5.43,clay,'band',10.33)
+  terrace(s,'jericho/south',147.96,-55.64,102.58,-51.03,10,6.13,5.19,brick,'',9.27)
+  terrace(s,'jericho/union',164.92,-57.1,147.96,-55.64,4,6.12,5.02,buff,'',8.47)
+  terrace(s,'hart/lower',180.16,-21.76,181.26,-52.42,7,7.33,5.25,clay,'',8.48)
 }
 
 // OS 1899 (Jericho Study appendix 1, p.4), not the later playground.
@@ -473,54 +489,76 @@ function canal(s){
 // wider break halfway down and two flanking street rows are legible.
 // Two floors, individual doors, wash yard fittings and finishes inferred.
 function gardens(s){
-  terrace(s,191.54,-69.67,231.04,-70.61,9,7.12,5.09,clay,'',7.61)
-  terrace(s,235.02,-70.71,266.31,-71.54,7,6.48,5.29,buff,'diaper',8.37)
-  terrace(s,208.44,-60.35,192.54,-59.85,4,6.54,5.21,red,'',11.57)
-  terrace(s,265.87,-61.64,224.38,-60.46,9,6.56,5.31,buff,'diaper',14.73)
-  terrace(s,191.77,-15.4,208.03,-16.17,4,6.41,4.96,brick,'',14.2)
-  terrace(s,224.17,-16.94,266.75,-18.91,10,7.26,5.25,red,'',12.93)
+  terrace(s,'jericho/east',191.54,-69.67,231.04,-70.61,9,7.12,5.09,clay,'',7.61,{steps:[4,5]})
+  terrace(s,'jericho/king',235.02,-70.71,266.31,-71.54,7,6.48,5.29,buff,'band',8.37,{steps:[4,3]})
+  terrace(s,'jericho/gardens-west',205.98,-60.35,192.54,-59.85,3,6.54,5.21,red,'',11.57)
+  terrace(s,'jericho/gardens-east',265.87,-61.64,226.3,-60.46,9,6.56,5.31,buff,'band',14.73,{steps:[5,4]})
+  terrace(s,'cardigan/gardens-west',191.77,-15.4,205.98,-16.17,3,6.41,4.96,brick,'',14.2)
+  terrace(s,'cardigan/gardens-east',226.3,-16.94,266.75,-18.91,10,7.26,5.25,red,'',12.93,{steps:[4,6]})
+  gardensCourt(s)
+}
+
+// OS 1876 and 1899, Jericho Study appendix 1 pp.3–4. The narrow
+// strip is BETWEEN facing forecourts. Six divisions each side of the
+// middle space. The 1899 central hatched island is displaced to one
+// side here to keep the surveyed 2.2 m walk open. Use and height unknown.
+function gardensCourt(s){
+  const wall=material('brick',clay)
   for(const k of sides){
-    const u=216.14+k*1.98
-    for(const [v,V] of [[-60.4,-39.99],[-37.39,-16.72]]){
-      terrace(s,u,k>0?v:V,u,k>0?V:v,6,4.69,4.65,k>0?clay:brick,'',1.19)
+    const u=216.14+k*4.53
+    for(const [end,v,V] of [['jericho',-60.4,-40.02],['cardigan',-37.28,-16.72]]){
+      const p=terrace(s,'gardens/'+end+(k<0?'-west':'-east'),u,k>0?v:V,u,k>0?V:v,6,5.63,4.65,k>0?clay:brick,'court')
+      const w=p.w/6,g=p.ground
+      for(let i=0;i<6;i++){
+        const x=(i-2.5)*w,hand=i%2?-1:1,a=x+hand*(w/2-.731)
+        const mid=x-hand*.644
+        g.box(a,-.031,1.634,1.063,.146,3.25,'#ad9477')
+        yardWall(g,x-w/2,0,x-w/2,3.24,.97,wall)
+        yardWall(g,mid-(w-1.288)/2,3.24,mid+(w-1.288)/2,3.24,.855,wall)
+        g.box(a-hand*.538,.4,3.24,.21,1.47,.236,wall)
+        g.box(a-hand*.538,1.147,3.24,.262,.1,.295,ash)
+      }
+      yardWall(g,p.w/2,0,p.w/2,3.24,.97,wall)
     }
-    const p=range(s,u,-39.99,u,-37.39)
-    p.box(-.23,.49,-k*4.54,1.83,1.11,1.31,ash)
-    p.box(-.23,1.06,-k*4.54,1.53,.09,1.12,'#534b3c')
-    p.cyl(.87,.76,-k*4.54,.106,.166,1.88,iron,8)
-    p.beam(.87,1.51,-k*4.54,.33,1.42,-k*4.54,.117,iron)
   }
+  const island=range(s,217.69,-38.64,220.19,-38.64)
+  island.box(0,.98,0,2.5,2.64,2.08,wall)
+  island.box(0,2.326,0,2.68,.127,2.34,slate,0,0,.138)
+  island.block(0,0,2.5,2.08)
+  const end=face(island,-1.25,0,-pi/2)
+  end.box(0,1.01,.044,.831,1.965,.093,oak)
+  end.box(0,2.053,.053,1.064,.123,.147,ash)
 }
 
 function clarendon(s){
   // Upper Union Street (Hart), terraces and their long east gardens.
-  terrace(s,175,53.92,179.28,2.36,11,7.38,5.63,red,'diaper',12.19)
-  terrace(s,189.91,2.13,185.73,53.87,11,7.89,5.33,brick,'',11.13)
-  terrace(s,266.87,-9.59,190.51,-5.49,17,7.41,5.39,buff,'diaper',[17,17,19,19,20,21,19,20,21,21,20,19,19,19,0,0,0])
-  terrace(s,185.23,62.02,198.83,61.4,3,7.09,5.24,clay)
-  terrace(s,198.83,61.4,237.86,59.74,9,7.54,5.68,brick,'',23.24)
-  terrace(s,237.86,59.74,267.83,58.3,6,7.4,5.96,buff,'diaper',21.66)
+  terrace(s,'hart/union-west',175,53.92,179.28,2.36,11,7.38,5.63,red,'band',12.19)
+  terrace(s,'hart/union-east',189.91,2.13,185.73,53.87,11,7.89,5.33,brick,'',11.13)
+  terrace(s,'cardigan/king',266.87,-9.59,190.51,-5.49,17,7.41,5.39,buff,'band',[17,17,19,19,20,21,19,20,21,21,20,19,19,19,0,0,0],{steps:[5,4,4,4]})
+  terrace(s,'clarendon/union',185.23,62.02,198.83,61.4,3,7.09,5.24,clay)
+  terrace(s,'clarendon/walton-west',198.83,61.4,237.86,59.74,9,7.54,5.68,brick,'',23.24,{steps:[4,5]})
+  terrace(s,'clarendon/walton-east',237.86,59.74,267.83,58.3,6,7.4,5.96,buff,'band',21.66)
   // No.24 Great Clarendon: former shop on the return, lintels and
   // lantern (Jericho Online house history and Study p.39). No tenant
   // assumed for the 1897 fascia.
   cornerShop(s)
-  terrace(s,112.73,66.97,141.62,65.46,6,7.57,5.51,buff,'diaper',17.88)
-  terrace(s,141.62,65.46,157.52,64.62,4,6.21,5.21,red,'',11.16)
-  terrace(s,101.76,67.51,107.37,67.22,1,8.15,5.93,lime)
+  terrace(s,'clarendon/chapel',112.73,66.97,141.62,65.46,6,7.57,5.51,buff,'band',17.88)
+  terrace(s,'clarendon/yard',141.62,65.46,157.52,64.62,4,6.21,5.21,red,'',11.16)
+  terrace(s,'clarendon/albert',101.76,67.51,107.37,67.22,1,8.15,5.93,lime)
   const yard=range(s,157.52,64.62,165.54,64.14)
   for(const k of sides){
     yard.box(k*2.86,.68,-.2,2.31,2.16,.39,red)
     yard.box(k*2.86,1.83,-.2,2.4,.16,.52,trim)
     yard.block(k*2.86,-.2,2.31,.39)
   }
-  terrace(s,91.56,77.67,47.34,78.57,10,7.16,5.6,red,'diaper',10.92)
-  terrace(s,47.34,78.57,5.68,79.44,9,7.83,5.46,brick,'',10.88)
-  terrace(s,5.92,88,5.73,106.92,4,6.97,5.36,red)
-  terrace(s,6.52,117.52,49.57,116.01,9,7.65,5.67,buff,'diaper',[0,0,9,9,10,10,10,10,10])
-  terrace(s,49.57,116.01,90.82,114.56,9,7.07,5.39,clay,'',10.46)
-  terrace(s,144.62,75.93,101.29,77.71,9,7.45,5.61,red,'diaper',10.08)
-  terrace(s,100.05,114.22,144.73,112.08,10,7.47,5.27,buff,'',10.02)
-  const pickets=terrace(s,167.14,111.08,170.48,75.02,8,7.35,5.1,lime,'picket',13.7)
+  terrace(s,'clarendon/nelson',91.56,77.67,47.34,78.57,10,7.16,5.6,red,'band',10.92,{steps:[6,4]})
+  terrace(s,'clarendon/canal',47.34,78.57,5.68,79.44,9,7.83,5.46,brick,'',10.88,{steps:[4,5]})
+  terrace(s,'canal/south',5.92,88,5.73,106.92,4,6.97,5.36,red)
+  terrace(s,'nelson/canal',6.52,117.52,49.57,116.01,9,7.65,5.67,buff,'band',[0,0,9,9,10,10,10,10,10])
+  terrace(s,'nelson/albert',49.57,116.01,90.82,114.56,9,7.07,5.39,clay,'',10.46,{steps:[4,5]})
+  terrace(s,'clarendon/hart',144.62,75.93,101.29,77.71,9,7.45,5.61,red,'band',10.08,{steps:[4,5]})
+  terrace(s,'nelson/hart',100.05,114.22,144.73,112.08,10,7.47,5.27,buff,'',10.02,{steps:[4,6]})
+  const pickets=terrace(s,'hart/pickets',167.14,111.08,170.48,75.02,8,7.35,5.1,lime,'picket',13.7,{hip})
   for(let i=0;i<8;i++){
     const x=(i-3.5)*pickets.w/8,k=i%2?-1:1,b=x+k*(pickets.w/16-.94)
     pickets.box(b,2.63,.39,1.64,.12,.91,slate,0,0,.24)

@@ -1,3 +1,4 @@
+import {waltonEast} from './waltonManorHouses.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
@@ -140,15 +141,8 @@ function wesleyan(s){
 }
 
 function walton(s){
-  // Davis's shop row of 1884–85 and Walter Gray's c.1887 return
-  // (Walton Manor Residents' Association, Adelaide and Observatory
-  // Streets). Keep both corner plots open to the side streets.
-  row(s,[-380,-752.6],[-375.8,-738.1],3,12.32,7.94,2.59,stock,0,14)
+  waltonEast(s)
   wesleyan(s)
-  row(s,[-364.42,-710.5],[-352.5,-694.16],4,10.01,6.07,2.57,stock,0,17)
-  row(s,[-352.5,-694.16],[-335.48,-670.62],6,9.37,8.64,2.65,stock,6,12)
-  row(s,[-323,-660.7],[-301.18,-638.12],6,11.19,9.06,2.92,stock,6,9)
-  row(s,[-293.06,-628.6],[-267.54,-603.71],7,10.19,8.67,2.86,red,7,8)
   // The large blocks beside Walton on the late OS plate postdate the
   // 1924 plan. Jericho Study, appendix 2 pp.2–3, plots 19–27. Retain
   // the enclosure, grass, tree line and Walton entrance of the earlier plan.
@@ -165,10 +159,10 @@ function walton(s){
     s.box(a,2.41,b,.94,.24,.94,trim)
   }
   // Plot walls and the short yard ranges inside the two corner rows.
-  fence(s,[[-373,-736],[-341,-747],[-331,-729],[-297,-680]],1.63)
-  fence(s,[[-310,-676],[-323,-695],[-331,-710]],1.48)
+  fence(s,[[-373,-736],[-341,-747],[-331,-729],[-302.18,-687.47]],1.63)
+  fence(s,[[-312.59,-679.51],[-323,-695],[-331,-710]],1.48)
   fence(s,[[-285,-648],[-304,-673]],1.41)
-  for(const [a,b,A,B] of [[-323,-705,-316,-696],[-282,-628,-270,-637],[-307,-680,-300,-685]]){
+  for(const [a,b,A,B] of [[-323,-705,-316,-696],[-309,-683,-302,-688]]){
     const shed=range(s,[a,b],[A,B])
     build(shed,shed.w,4.16,3.21,1.53,brick)
     shed.box(0,1.3,.09,3.1,2.87,.2,oak)
