@@ -8,7 +8,7 @@ import {heightAt} from '/src/landscape/terrain.js'
 import {environment} from '/src/lighting/environment.js'
 import {contactShade} from '/src/lighting/contact.js'
 import {daylight} from '/src/lighting/daylight.js'
-import {cameraKey} from './oxgeometry.js'
+import {cameraKey,drawTree} from './oxgeometry.js'
 import {lightPlan,attachFixtures} from '/src/lighting/night.js'
 
 const $=id=>document.getElementById(id)
@@ -208,7 +208,9 @@ function inspectionPass(renderer){
     target.setSize(width,height)
     renderer.setRenderTarget(target)
     try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
+    const {calls,triangles}=renderer.info.render
     renderer.render(quad,screen)
+    return {calls,triangles}
   }
 }
 
@@ -222,18 +224,33 @@ export function viewer(){
   weather.value='Clear'
   time.onchange()
   let lights,street,focus,current=[],controls,active,sources,subject
-  const shaded=new WeakSet(),originals=new WeakMap()
+  const shaded=new WeakSet(),originals=new WeakMap(),trees=new WeakMap()
+  // The production selector owns its own mutable cells and pooled draws.
+  // Keep them out of isolated sheets, diagrams and source measurements.
+  const display=new T.Group(),districts=new T.Group(),shadowView=new T.ArrayCamera()
+  districts.userData.districts=true
+  display.add(districts)
+  display.fog=scene.fog
+  let select,lastEye
+  function renderTree(source){
+    if(!trees.has(source)){
+      const root=drawTree(source)
+      root.userData.assets=true // retain local buffers, no archive paging
+      trees.set(source,root)
+    }
+    return trees.get(source)
+  }
   function lighting(roots){
     const plan=lightPlan((mesh,fixtures)=>{
       if(!shaded.has(mesh))attachFixtures(mesh,fixtures)
     })
     for(const root of roots)root.traverse(mesh=>{
       if(!mesh.isMesh)return
-      const {geometry,material}=mesh
-      if(!originals.has(mesh))originals.set(mesh,{geometry,material})
+      const {geometry,material,count}=mesh
+      if(!originals.has(mesh))originals.set(mesh,{geometry,material,count})
       else Object.assign(mesh,originals.get(mesh))
       plan.collect(mesh)
-      if(shaded.has(mesh))Object.assign(mesh,{geometry,material})
+      if(shaded.has(mesh))Object.assign(mesh,{geometry,material,count})
       shaded.add(mesh)
     })
     return {lamps:new Float32Array(plan.lamps),prismatic:new Uint8Array(plan.prismatic),atlas:plan.lightMap()}
@@ -255,7 +272,6 @@ export function viewer(){
     const [a,b]=origin
     if(!focus||plan?.key!==groundKey||Math.hypot(a-focus[0],b-focus[1])>34){
       const next=await ground(origin,plan)
-      if(street){scene.remove(street);retire(street)}
       street=next
       focus=origin
       groundKey=plan?.key
@@ -265,13 +281,29 @@ export function viewer(){
   async function replace(units,model,detail,plan){
     subject=detail
     if(!detail)await prepare(model.origin,plan)
-    for(const u of sources??[])if(units.some(v=>v.key===u.key&&v.root!==u.root))retire(u.root)
+    const previous=sources??[]
     sources=units
-    const next=units.map(u=>u.root)
-    if(!detail)next.unshift(street)
-    if(next.length===current.length&&next.every((u,i)=>u===current[i]))return
-    for(const root of current)if(!next.includes(root))scene.remove(root)
-    for(const root of next)if(root.parent!==scene)scene.add(root)
+    const parent=plan?districts:scene
+    // Re-entering a sheet after a street must start with complete batches.
+    for(const u of units)if(trees.has(u.root)&&trees.get(u.root).parent!==parent)trees.delete(u.root)
+    const next=units.map(u=>renderTree(u.root))
+    if(!detail)next.unshift(renderTree(street))
+    if(next.length===current.length&&next.every((u,i)=>u===current[i]&&u.parent===parent))return
+    for(const root of current)if(!next.includes(root)||root.parent!==parent){
+      if(select&&root.parent===districts){
+        const nodes=new Set()
+        root.traverse(node=>nodes.add(node))
+        select.remove(root,nodes)
+      }
+      root.removeFromParent()
+      retire(root)
+      if(root===trees.get(street))trees.delete(street)
+      for(const u of previous)if(trees.get(u.root)===root)trees.delete(u.root)
+    }
+    if(plan){if(!display.parent)scene.add(display)}
+    else display.removeFromParent()
+    const fresh=next.filter(root=>root.parent!==parent)
+    for(const root of fresh)parent.add(root)
     scene.updateMatrixWorld(true)
     const fixtures=lighting(next)
     if(!lights)lights=daylight(scene,air.uniforms,renderer,true,fixtures)
@@ -279,7 +311,19 @@ export function viewer(){
       const pending=new T.Group()
       for(const root of next)if(!shaded.has(root))pending.add(root)
       for(const _ of lights.extend(pending,fixtures)){}
-      if(pending.children.length)scene.add(...pending.children)
+      if(pending.children.length)parent.add(...pending.children)
+    }
+    if(plan){
+      if(!select){
+        const {sceneDetail}=await import('/src/core/detail.js')
+        select=sceneDetail(display,null,lights.deposits,air)
+      }else for(const root of fresh){
+        // The streamed-district path registers newly arrived trees as
+        // well as architecture. Initial stands were indexed at creation.
+        const nodes=[]
+        root.traverse(node=>nodes.push(node))
+        for(const _ of select.extend(root,nodes,null,lastEye)){}
+      }
     }
     next.forEach(root=>shaded.add(root))
     current=next
@@ -408,7 +452,7 @@ export function viewer(){
       for(const restoreMesh of restore)restoreMesh()
     }
   }
-  function renderView({camera,target,name}){
+  function renderView({camera,target,name,ground,above}){
     if(['neutral','raking','soffit-raking','silhouette','surface'].includes(name)){
       if(name==='neutral')incident.value.set(-.42,.62,.66,.25)
       if(name==='raking'||name==='soffit-raking')incident.value.set(Math.cos(rake)*.99,Math.sin(rake)*.99,.13,.22)
@@ -429,12 +473,25 @@ export function viewer(){
     }
     const {x,y,z}=target
     camera.updateMatrixWorld()
-    air.update(0,x,y,z,target.distanceTo(camera.position),camera,null)
-    lights.deposits.update(camera.position,(_x,_z,_radius,visit)=>{
+    if(display.parent)air.update(0,camera.position.x,ground,camera.position.z,above,camera,null)
+    else air.update(0,x,y,z,target.distanceTo(camera.position),camera,null)
+    if(display.parent){
+      lastEye=camera
+      const pixels=canvas.height
+      if(renderer.shadowMap.needsUpdate){
+        select(camera,true,pixels,1,air.shadowVolume())
+        renderer.render(scene,shadowView.copy(camera,false))
+      }
+      // Settle the motion predictor at the exact eye. Earlier tile hits
+      // must not change which runs survive in this particular view.
+      select(camera,true,pixels,1,null)
+      select(camera,true,pixels,1,null)
+      lights.deposits.update(camera.position,select.nearby)
+    }else lights.deposits.update(camera.position,(_x,_z,_radius,visit)=>{
       for(const root of current)root.traverse(o=>{if(o.isMesh)visit(o)})
     })
     lights.shadows.render(camera,lights.shadows.select(camera),[])
-    inspect(scene,camera)
+    return inspect(scene,camera)
   }
   function show(model,face,name,saved,onChange){
     controls?.dispose()
@@ -461,29 +518,48 @@ export function viewer(){
     draw(active)
   }
   async function streetViews(req,plan){
-    const tiles=[],rad=Math.PI/180
+    const {streetLevel}=await import('./oxstreet.js')
+    const tiles=[],frames=[],rad=Math.PI/180
+    function illuminate(pose){
+      time.value=pose.time
+      weather.value=pose.weather
+      time.onchange()
+      // A single still has no elapsed drying time after a rainy view.
+      air.uniforms.surfaceWater.value=air.uniforms.wetness.value
+    }
+    const start=performance.now()
     for(const [i,pose] of req.poses.entries()){
       const {at,heading,pitch,above,fov=68}=pose
       const [x,z]=world(...at),w=req.size[0],h=pose.frameHeight??req.size[1]
       const camera=new T.PerspectiveCamera(fov,w/h,.07,28000)
-      camera.position.set(x,(pose.datum??(heightAt(x,z)+street.userData.pavement(x,z,0)))+above,z)
+      const ground=streetLevel(x,z,street.userData.pavement)
+      camera.position.set(x,(pose.datum??ground)+above,z)
       camera.rotation.set(pitch*rad,-(heading*rad+angle),0,'YXZ')
       camera.updateMatrixWorld()
       const target=camera.getWorldDirection(new T.Vector3()).multiplyScalar(9).add(camera.position)
       const name=pose.time==='Night'?'night':'street'
-      time.value=pose.time
-      weather.value=pose.weather
-      time.onchange()
-      const view={camera,target,name}
-      const key=cameraKey(sources,view,{...req,style:[req.style,plan.key,pose.time,pose.weather]},name,air.uniforms.sunDir.value)
-      const tile={name:'camera-'+(i+1),key,camera:pose}
-      tiles.push(tile)
-      if(await (await fetch('/cached?key='+key)).json())continue
-      renderer.setSize(w,h,false)
-      draw(view)
-      tile.png=canvas.toDataURL().split(',')[1]
+      illuminate(pose)
+      const view={camera,target,name,dusk:!!air.uniforms.dusk.value,ground,above}
+      const style=[req.style,plan.key,pose.time,pose.weather,w,h,ground,above]
+      const key=cameraKey(sources,view,{...req,style},name,air.uniforms.sunDir.value)
+      tiles.push({name:'camera-'+(i+1),key,camera:pose,eyeY:camera.position.y})
+      frames.push({view,w,h})
     }
-    return tiles
+    const ready=performance.now()
+    const hits=await (await fetch('/tiles?'+tiles.map(t=>'key='+t.key).join('&'))).json()
+    const checked=performance.now()
+    for(const [i,tile] of tiles.entries()){
+      if(hits[i])continue
+      const {view,w,h}=frames[i],begin=performance.now()
+      illuminate(tile.camera)
+      renderer.setSize(w,h,false)
+      tile.colour=draw(view)
+      const rendered=performance.now()
+      tile.png=canvas.toDataURL().split(',')[1]
+      tile.drawMs=Math.round(rendered-begin)
+      tile.pngMs=Math.round(performance.now()-rendered)
+    }
+    return {tiles,keyMs:Math.round(ready-start),lookupMs:Math.round(checked-ready)}
   }
   async function sheet(model,face,req){
     const [w,h]=req.size
@@ -527,11 +603,11 @@ export function viewer(){
       camera.far=401+depth
       camera.updateProjectionMatrix()
     }
-    const size=renderer.getSize(new T.Vector2()),copy=document.createElement('canvas'),visible=street.visible
+    const size=renderer.getSize(new T.Vector2()),copy=document.createElement('canvas'),visible=renderTree(street).visible
     copy.width=W
     copy.height=H
     try{
-      street.visible=false
+      renderTree(street).visible=false
       renderer.setSize(W,H,false)
       renderView({camera,name:mode==='section'?'silhouette':'neutral'})
       copy.getContext('2d').drawImage(canvas,0,0)
@@ -560,7 +636,7 @@ export function viewer(){
         })
       }
     }finally{
-      street.visible=visible
+      renderTree(street).visible=visible
       renderer.setSize(size.x,size.y,false)
     }
     return copy

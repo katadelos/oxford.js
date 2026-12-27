@@ -73,6 +73,9 @@ def finish(path):
         elif stage.exists():
             file.parent.mkdir(parents=True, exist_ok=True)
             stage.replace(file)
+    index = path / "stage/modules.json"
+    if index.exists():
+        index.replace(path / "live/registry/modules.json")
     write(path / "inputs.json", data)
     pending.unlink()
 
@@ -106,7 +109,7 @@ def inherit_survey(staging, destination):
     if current != json.loads(src.state.read_bytes()):
         return False
     cache = staging / "live"
-    cache.mkdir()
+    cache.mkdir(exist_ok=True)
     os.link(src.snapshot, cache / "survey.json")
     relocated = {k.replace(str(src.root) + "/", str(destination / "root") + "/", 1)
                  if k.startswith(str(src.root) + "/") else k: v for k, v in current.items()}
@@ -114,12 +117,13 @@ def inherit_survey(staging, destination):
     return True
 
 
-def preflight(path, routes, override=None):
+def preflight(path, routes, override=None, *, all_units=False):
     from oxregister import graph, dependencies, validate, source as module
-    modules = graph(path / "root", path / "live/registry", override)
+    modules = graph(path / "root", path / "live/registry", override,
+                    staged=path / "stage/modules.json" if override is not None else None)
     dependencies(modules, modules)
     for unit in routes["units"]:
-        if not override or module(unit) in override:
+        if all_units or not override or module(unit) in override:
             validate(modules, unit)
 
 
@@ -144,6 +148,14 @@ def create(name, parent):
                 inputs = data["inputs"]
                 routes = data["routing"] if "routing" in data else routing()
                 copy(folder(parent) / "root", inputs, True)
+                # These indexes publish by atomic replacement. A child inherits
+                # their parsed source, then checks file and parser stamps itself.
+                for index in ("registry/modules.json", "recipes.json"):
+                    src = folder(parent) / "live" / index
+                    if src.exists():
+                        dst = Path(tmp) / "live" / index
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        os.link(src, dst)
                 inherited = inherit_survey(Path(tmp), path)
         else:
             routes = routing()
@@ -171,41 +183,68 @@ def manage(args):
     path = folder(name)
     with pinned(name, writing=args.action == "sync") as data:
         if args.action == "status":
+            if args.limit < 1:
+                raise ValueError("Choose a positive limit")
             live = capture(ROOT)
             changed = sorted(k for k in live.keys() | data["inputs"].keys() if live.get(k) != data["inputs"].get(k))
-            return dict(scene=name, generation=data["generation"], parent=data["parent"],
-                        last=data["updated"], changed=changed)
+            status = dict(scene=name, generation=data["generation"], parent=data["parent"],
+                          last=data["updated"], changed=changed)
+            if not args.full and len(changed) > args.limit:
+                status.update(changed=changed[:args.limit], changedCount=len(changed),
+                              more=f"./oxford scene status {name} --full")
+            return status
         overlay = getattr(args, "overlay", None)
         root = Path(overlay).expanduser().resolve() if overlay else ROOT
         if not root.is_dir():
             raise ValueError("Expected a local overlay directory")
-        names = sorted({source(item, root) for item in args.files})
-        for item in names:
+        if not args.files and not args.tools:
+            raise ValueError("Supply files to sync or use --tools for browser inspection modules")
+        if args.tools and overlay:
+            raise ValueError("Sync inspection tools from the checkout separately from an overlay")
+        from oxregistry import routing
+        routes = json.loads(json.dumps(routing())) if args.tools else data["routing"]
+        reroute = routes != data["routing"]
+        requested = {source(item, root) for item in args.files}
+        if args.tools:
+            # Keep model edits explicit. Pick up added and removed browser
+            # modules together when their corresponding server hooks change.
+            available = {"tools/" + p.name for p in (ROOT / "tools").iterdir()}
+            for item in available | data["inputs"].keys():
+                if re.fullmatch(r"tools/(?:ox\w+\.js|city\.js|complexity\.js|pavements\.js|oxdevelop\.html|ox(?:components|regions)\.json)", item):
+                    requested.add(source(item))
+        requested = sorted(requested)
+        names = []
+        (path / "stage").mkdir(exist_ok=True)
+        for item in requested:
             src, dst = root / item, path / "stage" / item
             if not src.exists():
                 if overlay:
                     raise ValueError("Missing overlay input " + item)
                 if item not in data["inputs"]:
                     raise ValueError("Unknown scene input " + item)
+                names.append(item)
                 del data["inputs"][item]
                 continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
             before = signature(src)
+            if before == data["inputs"].get(item) and src.read_bytes() == (path / "root" / item).read_bytes():
+                continue
+            names.append(item)
+            dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
             if signature(src) != before:
                 raise ValueError("File changed while copying " + item)
             data["inputs"][item] = before
-        for item in names:
+        for item in requested:
             src = root / item
             if (signature(src) if src.exists() else None) != data["inputs"].get(item):
                 raise ValueError("Input changed during scene sync: " + item)
-        from oxregistry import routing
-        if "routing" not in data:
-            data["routing"] = routing()
+        if not names and not reroute:
+            return dict(scene=name, generation=data["generation"], refreshed=[])
+        data["routing"] = routes
         overrides = {item: path / "stage" / item if item in data["inputs"] else None for item in names}
-        preflight(path, data["routing"], overrides)
+        preflight(path, routes, overrides, all_units=reroute)
         data["synced"] = sorted(set(data.get("synced", [])) | set(names))
         data.update(updated=names, generation=data["generation"] + 1)
         write(path / "pending.json", data)
         finish(path)
-        return dict(scene=name, generation=data["generation"], refreshed=names)
+        return dict(scene=name, generation=data["generation"], refreshed=names, routingChanged=reroute)

@@ -16,7 +16,8 @@ function changes(){
     const now=stamp(file)
     if(now===before)continue
     watched.set(file,now)
-    if(file.endsWith('/hall.js')||!/^src\/(architecture|districts|colleges|university)\//.test(file))restart++
+    // The workshop and production builder must share one mutable deck index.
+    if(/\/(hall|libraryPlan|cameraFloor\w*|cameraRoom(?:Reading|Store|Gallery)|cameraExteriorStair)\.js$/.test(file)||!/^src\/(architecture|districts|colleges|university)\//.test(file))restart++
     pending.add(file)
   }
   if(pending.size){
@@ -37,6 +38,10 @@ function changes(){
   return {versions,restart,invalidated:[...pending]}
 }
 function instrument(file,source){
+  // A painter can change every book spine without moving one vertex.
+  // Give its lazy recipe a stable identity before any canvas is drawn.
+  if(!file.startsWith('src/core/')&&source.includes('lazyTexture('))
+    source=source.replace(/lazyTexture\((['"])([\w-]+)\1/g,(_,q,name)=>'lazyTexture('+q+name+'@'+stamp(file)+q)
   if(file==='src/core/site.js'||file==='src/core/scene.js')source=trace(file,source,true)
   if(/^src\/(districts|colleges|university)\//.test(file)){
     const registered=trace.declarations(file,source)
@@ -55,6 +60,13 @@ function instrument(file,source){
   if(file==='src/districts/central/highSouth.js')patch('  rhodes()','')
   if(file==='src/districts/west/ebbes.js')patch('  holyTrinity(s)','')
   if(file==='src/colleges/radcliffeColleges.js')patch('  highBrasenose()','')
+  // These are the actual enclosing walls, hand-laid paving and court
+  // returns. Run them independently of the already selected ranges.
+  if(file==='src/districts/radcliffe/radcliffe.js')source+='\nexport {enclosure,schoolsCourt,walks}\n'
+  // Freeze rain and snow particles across both device pages.
+  if(file==='src/lighting/environment.js'||file==='src/lighting/snow.js')
+    source='let particle=1729;const drop=()=>((particle=Math.imul(particle,1664525)+1013904223>>>0)/4294967296);'+
+      source.replaceAll('Math.random()','drop()')
   if(file==='src/survey/plotscape.js'){
     patch('if(!localWindrush)index.cells=yield* centralPlots(s)','')
     patch('const [a,b]=line[i-1],[A,B]=line[i]',m=>m+';if(!scene.userData.near(a,b,A,B))continue')
@@ -95,11 +107,13 @@ function serve(req,res){
     res.setHeader('Content-Type',pack?'application/json':'image/png')
     return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
   }
-  if(url.pathname==='/cached'){
-    const key=url.searchParams.get('key')
+  if(url.pathname==='/cached'||url.pathname==='/tiles'){
+    const keys=url.searchParams.getAll('key')
+    if(!keys.length||keys.length>20)return fail(400)
     res.setHeader('Content-Type','application/json')
     const files=url.searchParams.has('trace')?['.png','.svg','.json','-overlay.png']:['.png']
-    return res.end(JSON.stringify(/^[a-f0-9]{16}$/.test(key)&&files.every(ext=>fs.existsSync('.cache/oxford/tiles/'+key+ext))))
+    const hits=keys.map(key=>/^[a-f0-9]{16}$/.test(key)&&files.every(ext=>fs.existsSync('.cache/oxford/tiles/'+key+ext)))
+    return res.end(JSON.stringify(url.pathname==='/cached'?hits[0]:hits))
   }
   const file=url.pathname==='/'?'tools/oxdevelop.html':url.pathname.slice(1)
   if(!/^(?:(src|lib)\/[\w./-]+\.js|src\/data\/terrain\.bin|assets\/[\w/-]+\.(webp|png)|tools\/(?:ox\w+|pavements|city|complexity)\.js|tools\/oxdevelop\.html|tools\/oxcomponents\.json)$/.test(file))return fail(404)

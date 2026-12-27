@@ -61,6 +61,22 @@ def plot_sources(registry, name):
 def street_context(registry, window, current):
     owners, known, infill = survey_owners(registry, window)
     candidates = registry.candidates(window)
+    # The Schools and Camera are set out from a shared survey. Their
+    # builders contain local dimensions only. Ordinary anchor searches
+    # also miss the unlabelled paved court and railings between them.
+    radcliffe = "districts/radcliffe/radcliffe"
+    approaches = []
+    if overlaps([488, 40, 626, 212], window):
+        from oxregistry import SCHOOLS, CAMERA
+        if overlaps([495, 50, 598, 125], window):
+            candidates.append(SCHOOLS)
+            approaches.append((radcliffe, "schoolsCourt", "world"))
+        if overlaps([570, 133, 610, 176], window):
+            camera = registry.units.setdefault("src/"+CAMERA[0]+".js", [(*CAMERA, "world")])
+            candidates.extend(camera)
+        if overlaps([480, 112, 620, 201], window):
+            approaches.append((radcliffe, "enclosure"))
+        approaches.append((radcliffe, "walks", "world"))
     roots = defaultdict(set)
     for name, rows in registry.units.items():
         for path in plot_sources(registry, name):
@@ -114,12 +130,17 @@ def street_context(registry, window, current):
     hits = registry.find(window)
     units = set(hits.values())
     units.update(u for u, areas in registry.sites.items() if any(overlaps(area, window) for area in areas))
-    selected = registry.selection(units)
+    # A caller may have asked for a paving or enclosure builder itself.
+    # Do not emit that same surface a second time through its parent.
+    children = {"walks":"schoolWalks", "schoolsCourt":"schoolApproaches", "enclosure":"cameraEnclosure"}
+    names = {u[1] for u in registry.models}
+    approaches = [u for u in approaches if children[u[1]] not in names]
+    selected = registry.selection(sorted(units) + approaches)
     unresolved = defaultdict(int)
     for owner, count in owners.items():
         if owner[0] != "src/survey/plotscape.js" and not units.intersection(located[owner]):
             unresolved[owner[0]] += count
     coverage = dict(survey="current" if current else "stale" if snapshot.exists() else "absent",
-                    builders=[u[1] for u in sorted(selected) if u in entries],
+                    builders=[u[1] for u in sorted(selected) if u in entries or u in approaches],
                     unresolved=dict(unresolved), infill=len(infill), outlines=sum(owners.values()))
     return selected, hits, coverage, infill

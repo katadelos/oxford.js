@@ -5,8 +5,10 @@ import * as T from 'three'
 import {workshop} from '/src/core/scene.js'
 import {withSite} from '/src/core/site.js'
 import {world,angle,grid} from '/src/survey/southRoads.js'
+import {gradeNorthPlots} from '/src/landscape/terrain.js'
 import {architectureSurvey} from './oxarchitecture.js'
 import {geometry} from './oxgeometry.js'
+import {production} from './oxproduction.js'
 import {buildingCost,costDelta} from './oxbuildingcost.js'
 import {errors} from './oxowners.js'
 import {laidFlags,collectFlags,recordFlag} from '/src/survey/streetProfile.js'
@@ -161,28 +163,35 @@ async function load({id,versions,action,selection}){
     const file='src/'+path+'.js',version=versions[file]||0
     const module=await import('/'+file+(version?'?v='+version:''))
     if(typeof module[fn]!=='function')throw Error(file+' does not export builder '+fn+'. Check this scene’s registry and synced modules.')
+    const call=selection.calls?.[file+'#'+fn]
     const items=kind&&kind!=='ground'&&kind!=='world'?[...module[kind]]:[kind]
-    if(fn==='high'){
+    if(!call&&fn==='high'){
       if(!selection.context&&selection.units.length===1&&!items.includes(id))items.length=0
       items.push('other')
     }
-    return {fn,file,version,module,items}
+    return {fn,file,version,module,items,call}
   }))
   const single=!selection.context&&modules.some(m=>m.items.includes(id))
   const units=[],registration=[],sites=[]
-  for(const {fn,file,version,module,items} of modules){
+  for(const {fn,file,version,module,items,call} of modules){
     const start=units.length
     const filter=action.startsWith('street')&&items.some(arg=>selection.ids.includes(arg))
     for(const arg of items){
       if(filter&&arg!=='other'&&!selection.ids.includes(arg))continue
       if(single&&arg!==id)continue
       const key=arg&&arg!=='ground'&&arg!=='world'&&arg!=='other'?arg:fn
-      const name=file+'#'+key
+      const name=JSON.stringify([file,fn,arg,call])
       let unit=stages.get(name)
       if(!unit||unit.version!==version){
         // Equal pixels can still have different part attribution. Refresh
         // the source report and leave image reuse to the camera cache.
-        unit={...build(module[fn],arg),version,key,file}
+        if(fn==='oldSchools'){
+          const {librarySteps}=await import('/src/university/libraryPlan.js')
+          librarySteps.length=0
+        }
+        const spec=call??(fn==='radcliffeCamera'?{frame:'world',placement:'radcliffeSurvey'}:null)
+        const builder=spec?production(module[fn],spec):module[fn]
+        unit={...build(builder,arg),version,key,file,call}
         stages.set(name,unit)
         updates.push(key)
       }
@@ -197,20 +206,26 @@ async function load({id,versions,action,selection}){
   if(action==='register')return {registration,sites}
   if(selection.infill?.length)units.push(await localInfill(selection.infill,updates))
   const hits=units.flatMap(unit=>unit.models.filter(b=>b.id===id).map(model=>({unit,model})))
-  // A bounded street can consist entirely of older builders with no
-  // named model. Its camera and probes come from the street window.
-  if(action.startsWith('street')&&!selection.ids.length){
-    return {unit:{issues:units.flatMap(u=>u.issues)},neighbours:units,updates,joins:[],
+  // An explicit call has no registry IDs. The live children still own
+  // junctions and warnings, including those beyond the requested window.
+  if(action.startsWith('street')){
+    const issues=units.flatMap(u=>u.issues.map(issue=>({
+      owner:{source:u.file,function:u.key},...issue
+    })))
+    const joins=checkJoins(units,issues)
+    if(hits.length>1)throw Error('Duplicate building ID '+id)
+    if(!hits.length&&!selection.calls&&selection.ids.length)throw Error('No workshop building found for '+id)
+    return {unit:{issues},model:hits[0]?.model,neighbours:units,updates,joins,
       built:units.map(u=>u.key),buildMs:Math.round(performance.now()-before)}
   }
   if(hits.length!==1)throw Error(hits.length?'Duplicate building ID '+id:'No workshop building found for '+id)
   const {unit,model}=hits[0]
   const [a,b]=model.origin
-  const neighbours=action==='street'||action==='streetInventory'?units:units.filter(u=>u===unit||u===infill||
+  const neighbours=units.filter(u=>u===unit||u===infill||
     selection.spatial?.includes(u.file.slice(4,-3))||u.models.some(m=>
     Math.hypot(m.origin[0]-a,m.origin[1]-b)<65+(m.width+model.width)/2))
-  // Lighting changes material and geometry wrappers. Capture source counts first.
-  if(action!=='cost'&&!action.startsWith('street'))for(const u of neighbours)for(const b of u.models)report(u,b.id)
+  // Reuse the source report across all sheets for these builders.
+  if(action!=='cost')for(const u of neighbours)for(const b of u.models)report(u,b.id)
   const issues=neighbours.flatMap(u=>u.issues)
   const joins=selection.context?checkJoins(neighbours,issues):undefined
   return {unit:{...unit,issues},model,neighbours,updates,joins,built:units.map(u=>u.key),
@@ -232,6 +247,7 @@ async function construct(req){
   }
   if(!graded){
     const {marketFloor}=await import('/src/districts/central/hall.js')
+    gradeNorthPlots()
     marketFloor()
     graded=true
   }
@@ -248,15 +264,18 @@ export async function query(req){
       const [a,b]=face.origin,yaw=face.yaw
       const distance=Math.min(10,Math.max(4,face.width*.7))
       req.poses=[{at:[a+distance*Math.sin(yaw),b+distance*Math.cos(yaw)],
-        heading:-yaw*180/Math.PI,above:1.65,pitch:9,fov:68,time:'Midday',weather:'Clear'}]
+        heading:-yaw*180/Math.PI,above:1.65,pitch:9,fov:68,time:req.time??'Midday',weather:req.weather??'Clear'}]
     }
     const studio=await loadViewer()
     const {streetReview}=await import('./oxstreet.js')
+    const ids=new Set(req.selection.ids)
+    for(const u of neighbours)if(u.call||!req.selection.ids.length)for(const m of u.models)ids.add(m.id)
     const result=await streetReview(studio,neighbours,req)
     if(req.detailLoss)result.inventory=(await import('./oxphysical.js')).inventory(neighbours,null,null,req.bounds)
     return {...result,buildMs,built,joins,update:result.changedOwners.length?result.changedOwners:'cached',
-      issues:[...unit.issues.filter(i=>!i.building||req.selection.ids.includes(i.building)),...result.issues],
-      models:neighbours.flatMap(u=>u.models).filter(m=>req.selection.ids.includes(m.id))}
+      issues:[...unit.issues.filter(i=>!i.building||ids.has(i.building)||i.kind==='junction'&&
+        (req.selection.calls?.[i.owner?.source+'#'+i.owner?.function]||!req.selection.ids.length)),...result.issues],
+      models:neighbours.flatMap(u=>u.models).filter(m=>ids.has(m.id))}
   }
   const cost=report(unit,model.id,req)
   const result={model,cost,coverage:req.selection?.coverage,issues:unit.issues,buildMs,update:updates.length?updates:'cached',detail,built,joins}

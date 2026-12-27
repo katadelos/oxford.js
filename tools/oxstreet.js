@@ -1,11 +1,13 @@
 // A street reuses the production workshops. Probe their unculled meshes and
 // collision masks before the renderer attaches materials and detail bands.
-import {sourceMeshes} from './oxgeometry.js'
+import {streetCost} from './oxbuildingcost.js'
+import {sourceMeshes,Stamp} from './oxgeometry.js'
 import {clearance,localFlags,probe} from './pavements.js'
 import {outlines,streets,traceBuildings} from '/src/survey/plan.js'
 import {grid,world} from '/src/survey/southRoads.js'
 import {terraceFloor} from '/src/colleges/worcesterLevels.js'
 import {heightAt} from '/src/landscape/terrain.js'
+import {schoolsHeight} from '/src/survey/radcliffeSurvey.js'
 import {collectFlags,recordFlag,laidFlags} from '/src/survey/streetProfile.js'
 import {streetFittings} from '/src/survey/streetFittings.js'
 
@@ -53,15 +55,24 @@ export function pave(root,plotscape,plan){
   }
 }
 
-function measure(units,flags,pavement,req){
+export function streetLevel(x,z,pavement){
+  const [a,b]=grid(x,z)
+  return terraceFloor(a,b)??schoolsHeight(a,b,heightAt(x,z)+pavement(x,z,0))
+}
+
+async function measure(units,flags,pavement,req){
   const {bounds}=req
-  const elevation=(x,z)=>terraceFloor(...grid(x,z))??heightAt(x,z)+pavement(x,z,0)
+  const elevation=(x,z)=>streetLevel(x,z,pavement)
   const free=(x,z)=>{
     const [a,b]=grid(x,z)
     return units.every(u=>u.free(x,z,a,b))
   }
   const gap=clearance(units.map(u=>u.root),flags,sourceMeshes)
   const paths=req.paths.map((points,i)=>({route:i+1,points}))
+  for(const path of req.floorPaths)paths.push({...path,route:paths.length+1})
+  const decks=req.floorPaths.length||req.poses.some(p=>p.datum!=null)||
+    units.some(u=>u.key==='oldSchools'||u.key==='radcliffeCamera')
+  const indoor=decks?(await import('./oxstreetroute.js')).indoorRoutes(units,elevation,paths,req.poses):null
   if(req.streets)paths.push(...routes(bounds))
   const issues=[],contacts=new Map()
   function sample(run,a,b,feet){contacts.set(run,{a,b,feet})}
@@ -85,9 +96,9 @@ function measure(units,flags,pavement,req){
     }
   }
   for(const row of paths){
-    Object.assign(row,probe(row.points,world,free,elevation,gap,sample))
+    Object.assign(row,row.feet!=null?indoor.probe(row.points):probe(row.points,world,free,elevation,gap,sample))
     for(const hit of row.contacts){
-      identify(hit,contacts.get(hit))
+      if(row.feet==null)identify(hit,contacts.get(hit))
       issues.push({...hit,reason:'Path '+hit.kind,route:row.route,street:row.street,segment:row.segment})
     }
   }
@@ -96,11 +107,21 @@ function measure(units,flags,pavement,req){
   for(const issue of localFlags(samples,gap,elevation))
     issues.push({...issue,kind:'pavement',street:issue.streetIndex})
   for(const [i,view] of req.poses.entries()){
-    const [x,z]=world(...view.at)
-    if(!free(x,z)||gap(x,z,elevation(x,z),0)<0)
-      issues.push({kind:'camera',reason:'Check camera inside obstacle',at:view.at,part:'camera-'+(i+1)})
+    const issue=indoor?.camera(view)
+    if(issue!==undefined){
+      if(issue)issues.push({...issue,part:'camera-'+(i+1)})
+      continue
+    }
+    const [x,z]=world(...view.at),ground=elevation(x,z)
+    const feet=(view.datum??ground)+view.above-1.65
+    if(feet<ground+.85&&!free(x,z)||gap(x,z,feet,0)<0){
+      const hit={kind:'camera',reason:'Check camera inside obstacle',at:view.at,part:'camera-'+(i+1)}
+      identify(hit,{a:view.at[0],b:view.at[1],feet})
+      issues.push(hit)
+    }
   }
   for(const issue of issues.slice(pathIssues)){
+    if(issue.kind==='camera')continue
     const [a,b]=issue.at
     identify(issue,{a,b,feet:elevation(...world(a,b))})
   }
@@ -123,24 +144,26 @@ async function review(studio,units,req){
   const {bounds}=req
   const origin=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2]
   const same=previous&&units.length===previous.units.length&&units.every((u,i)=>u.root===previous.units[i].root)
-  const scope=JSON.stringify([bounds,req.paths,req.streets,req.poses])
+  const scope=JSON.stringify([bounds,req.paths,req.floorPaths,req.streets,req.poses])
   const geometry=same?previous.geometry:prepare(units)
+  const cost=same?previous.cost:streetCost(units)
   if(same)outlines.push(...geometry.footprints)
   const plan={...geometry,bounds,key:JSON.stringify([geometry.key,bounds])}
   const before=new Map(previous?.units.map(u=>[u.file+'#'+u.key,u.root]))
   const changedOwners=units.filter(u=>before.get(u.file+'#'+u.key)!==u.root).map(u=>u.key)
+  for(const u of previous?.units??[])if(!units.some(v=>v.key===u.key&&v.file===u.file))changedOwners.push(u.key)
   const ground=await studio.prepare(origin,plan)
   const ready=performance.now()
   const cached=same&&previous.scope===scope
-  const checks=cached?previous.checks:measure(units,ground.userData.flags,ground.userData.pavement,req)
+  const checks=cached?previous.checks:await measure(units,ground.userData.flags,ground.userData.pavement,req)
   const reviewed=performance.now()
   let physical
   if(req.physical)physical=(await import('./oxphysical.js')).physical(units,null,null,req.bounds)
   await studio.replace(units,{origin},null,plan)
   const lit=performance.now()
-  const tiles=await studio.streetViews(req,plan)
-  previous={scope,units,geometry,checks}
-  return {...checks,changedOwners,physical,tiles,checksCached:!!cached,
+  const views=await studio.streetViews(req,plan)
+  previous={scope,units,geometry,checks,cost}
+  return {...checks,changedOwners,physical,...views,cost,checksCached:!!cached,
     groundMs:Math.round(ready-start),checkMs:Math.round(reviewed-ready),
     lightingMs:Math.round(lit-reviewed),viewMs:Math.round(performance.now()-lit)}
 }
@@ -153,7 +176,7 @@ function prepare(units){
   }
   const worldBlocks=units.flatMap(u=>u.worldBlocks),blocks=units.map(u=>u.blocks)
   worldBlocks.fittings=streetFittings(units.map(u=>u.root))
-  const key=JSON.stringify([outlines,worldBlocks,blocks,Array.from(worldBlocks.fittings),
-    flags.map(({x,z,c,s,length,width,side})=>[x,z,c,s,length,width,side])])
-  return {flags,key,footprints:outlines.slice(),worldBlocks,blocks}
+  const stamp=new Stamp()
+  stamp.value([outlines,worldBlocks,blocks,Array.from(worldBlocks.fittings),flags])
+  return {flags,key:stamp.key(),footprints:outlines.slice(),worldBlocks,blocks}
 }

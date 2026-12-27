@@ -10,7 +10,7 @@ import sqlite3
 from oxquery import extent
 from oxsession import Session, lock
 from oxauthor import current_survey
-from oxregister import Registry
+from oxregister import Registry, source, validate
 
 # An entry names a module, its public builder and optionally the plot ID list
 # accepted by that builder (or "ground" for unrotated sites). These compact
@@ -277,6 +277,15 @@ HIGH = [
     ("colleges/magdalenStreet", "magdalenStreet", "ground"),
 ]
 GROUPS = [
+    (r"^old-schools/", entries("university", "oldSchools")),
+    (r"^windmill/", builders("districts/east/newHeadingtonWindmill", "windmillHouses")),
+    (r"^iffley-fields/", entries("districts/east", "iffleyNurseryStreets")),
+    (r"^osney/north/", entries("districts/west", "osneyNorthTerraces")),
+    (r"^(walton-street|walton-back)/", entries("districts/west", "jerichoWalton")),
+    # These two receive northOxfordSteps' world workshop for trees.
+    (r"^kingston/", [(NORTH+"/kingston", "kingston", "world")]),
+    (r"^summertown/(?:beech-croft|marston-ferry|staverton|lathbury|moreton)/",
+     [(NORTH+"/summertownSouth", "summertownSouth", "world")]),
     (r"^oxford-castle/", entries("districts/west", "castle")),
     (r"^castle-mill/", builders("districts/west/castleMill", "fisherRow")),
     (r"^county-hall/", builders("districts/west/countyHall", "millQuarter")),
@@ -493,6 +502,111 @@ def street_units(bounds=None, *, building=None, session="registry", gap=3, touch
         raise ValueError("No replayable workshop plots or obstacles in these bounds. Check the city survey.")
     return dict(units=sorted(units, key=lambda u:u[:2]), context=True, ids=sorted(hits),
                 bounds=bounds, surveyCurrent=current, coverage=coverage, infill=infill)
+
+
+# The Schools' facade closures, changing floor datum and placed library
+# frame belong to oldSchools. Replay those calls in situ, once per host.
+SCHOOLS = ("university/oldSchools", "oldSchools")
+CAMERA = ("districts/radcliffe/radcliffeCamera", "radcliffeCamera")
+HOSTS = {
+    ("university/fiveOrders", "fiveOrders"): SCHOOLS,
+    ("university/divinitySchool", "divinitySchool"): SCHOOLS,
+    ("university/dukeHumfrey", "dukeHumfrey"): SCHOOLS,
+    ("districts/radcliffe/cameraRooms", "cameraRooms"): CAMERA,
+}
+
+
+def builder_frame(registry, builder):
+    name, fn = source(builder), builder[1]
+    if builder in (CAMERA, ("districts/radcliffe/radcliffeBroad", "radcliffeBroad"),
+                   ("university/oldSchoolsCourt", "schoolWalks"),
+                   ("university/oldSchoolsCourt", "schoolApproaches")):
+        return "world"
+    entry = registry.modules[name]["functions"].get(fn)
+    if entry and entry[2] is None:
+        return "none"
+    registered = "ground" if entry and entry[2] == "ground" else "survey"
+    for unit in registry.units.get(name, []):
+        if unit[1] == fn and len(unit) == 3:
+            # A registered list of plot IDs is an optional filter. The city
+            # calls the complete row without passing a workshop as the ID.
+            if unit[2] not in ("ground", "world"):
+                return "none"
+            registered = unit[2]
+    for module in registry.modules.values():
+        for path, symbol, frame in module.get("builders", []):
+            if (path, symbol) == (name, fn):
+                return frame
+    return registered
+
+
+def production_units(builders, bounds, *, session="registry", touch=True, context=False, args=None, frame=None):
+    """Select named exports in the active scene without requiring a plot ID or a survey."""
+    if args is None:
+        args = [[] for _ in builders]
+    if not builders or len(args) != len(builders) or not all(isinstance(row, list) for row in args):
+        raise ValueError("Supply one JSON argument array per --builder")
+    if frame not in (None, "survey", "world", "ground", "none"):
+        raise ValueError("Choose --frame survey, world, ground or none")
+    json.dumps(args, allow_nan=False)
+    registry = Registry(session, touch)
+    if not (registry.city.root / "tools/oxproduction.js").is_file():
+        raise ValueError("Sync this scene with ./oxford scene sync NAME --tools before using --builder")
+    calls, units, targets = {}, [], []
+    for spec, extra in zip(builders, args):
+        match = re.fullmatch(r"(?:src/)?([\w-]+(?:/[\w-]+)*)(?:\.js)?:([\w$]+)", spec)
+        if not match:
+            raise ValueError("Choose a module:export under src, e.g. university/oldSchools:oldSchools")
+        requested = match.groups()
+        builder = HOSTS.get(requested, requested)
+        deps = validate(registry.modules, builder)
+        if builder != requested:
+            validate(registry.modules, requested)
+            if source(requested) not in deps:
+                raise ValueError(f"{builder[1]} does not import {spec} in this scene")
+        mode = frame or builder_frame(registry, builder)
+        unit = (*builder, mode) if mode in ("ground", "world") else builder
+        name, fn = source(unit), unit[1]
+        call = dict(frame=mode, args=extra)
+        if builder == CAMERA:
+            if mode not in ("world", "ground"):
+                raise ValueError("Radcliffe Camera records world footprints. Use --frame world.")
+            if extra and (len(extra) != 3 or any(type(x) not in (float, int) for x in extra)):
+                raise ValueError("Radcliffe Camera takes east, south and yaw in radians or uses the surveyed placement")
+            if not extra:
+                call["placement"] = "radcliffeSurvey"
+        if builder == SCHOOLS and extra:
+            raise ValueError("oldSchools sets out its own site and takes no arguments")
+        targets.append(dict(requested=spec, source=name, function=fn, **call))
+        key = name + "#" + fn
+        if key in calls and calls[key] != call:
+            raise ValueError(f"Conflicting arguments for {key} in one inspection")
+        if key not in calls:
+            calls[key] = call
+            units.append(unit)
+
+    coverage = dict(survey="isolated", builders=[u[1] for u in units], unresolved={}, infill=0)
+    selection = dict(units=units, calls=calls, builders=targets, context=context, ids=[],
+                     bounds=bounds, coverage=coverage, infill=[])
+    if not context:
+        return selection
+
+    # Seed the ordinary neighbourhood search with these exact calls. Never
+    # persist an argument-specific result as the default workshop record.
+    from oxneighbours import street_context
+    measured = registry.browser.command("dev", action="register", touch=touch, id="workshop/production",
+                                        selection=selection)
+    for unit, models, sites in zip(units, measured["registration"], measured["sites"], strict=True):
+        known = registry.units.setdefault(source(unit), [])
+        known[:] = [u for u in known if u[1] != unit[1]] + [unit]
+        registry.sites[unit] = sites
+        registry.add(unit, models)
+    window = [v+(-12 if i < 2 else 12) for i, v in enumerate(bounds)]
+    current = current_survey()
+    nearby, hits, coverage, infill = street_context(registry, window, current)
+    selected = registry.selection(units + sorted(nearby))
+    selection.update(units=selected, ids=sorted(hits), surveyCurrent=current, coverage=coverage, infill=infill)
+    return selection
 
 
 def routing():

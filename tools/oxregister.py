@@ -21,7 +21,7 @@ def signature(file):
     return [st.st_mtime_ns, st.st_size]
 
 
-def graph(root, cache, override=None):
+def graph(root, cache, override=None, *, staged=None):
     """Index each changed module once. A staged deletion shadows its old file."""
     files = {str(p.relative_to(root)): p for folder in ("src", "lib")
              for p in (root / folder).rglob("*.js")}
@@ -49,8 +49,12 @@ def graph(root, cache, override=None):
                 if signature(files[k]) != stamps[k]:
                     raise ValueError("Source changed while indexing " + k)
                 modules[k] = dict(item, stamp=stamps[k])
-        if not override and (changed or modules.keys() != prior.keys()):
-            atomic(path, dict(parser=signature(parser), modules=modules))
+        if staged:
+            # Only a validated sync can publish this index with its files.
+            # A failed attempt may have left a different index in staging.
+            staged.unlink(missing_ok=True)
+        if (changed or modules.keys() != prior.keys()) and (not override or staged):
+            atomic(staged or path, dict(parser=signature(parser), modules=modules))
     return modules
 
 

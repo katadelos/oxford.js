@@ -1,6 +1,10 @@
 // Fingerprint unlit buffers once, before lighting wraps shared shapes.
 // Keep individual mesh bounds so a change outside a camera can reuse its PNG.
 import * as T from 'three'
+import {groundRange} from '/src/landscape/terrain.js'
+import {lampReach} from '/src/lighting/night.js'
+
+const lightRadius=Math.max(...lampReach)
 
 export class Stamp{
   a=0x811c9dc5
@@ -35,6 +39,48 @@ function shapeKey(g){
 // counts. Keep the authored streams for checks requested on a warm page.
 const sources=new WeakMap()
 export function sourceMeshes(root){return sources.get(root)}
+
+// sceneDetail changes draw counts, reparents cell groups and swaps shapes.
+// Keep the survey tree intact. Share immutable buffers with its draw tree,
+// expanding the four xyz columns only at the ordinary Three.js boundary.
+export function drawTree(source){
+  const {geometry,material,instanceMatrix}=source
+  let node
+  if(source.isInstancedMesh){
+    node=new T.InstancedMesh(geometry,material,0)
+    node.count=source.count
+    const trim=source.userData.plant&&source.count<instanceMatrix.count
+    node.instanceColor=trim?source.instanceColor.clone():source.instanceColor
+    node.boundingBox=source.boundingBox
+    node.boundingSphere=source.boundingSphere
+    if(instanceMatrix.itemSize===12){
+      const m=instanceMatrix.array,full=new Float32Array(instanceMatrix.count*16)
+      for(let i=0,j=0;i<m.length;i+=3,j+=4){
+        full[j]=m[i];full[j+1]=m[i+1];full[j+2]=m[i+2]
+        if(j%16===12)full[j+3]=1
+      }
+      node.instanceMatrix=new T.InstancedBufferAttribute(full,16)
+    }else node.instanceMatrix=trim?instanceMatrix.clone():instanceMatrix
+  }else if(source.isMesh)node=new T.Mesh(geometry,material)
+  else if(source.isLOD)node=new T.LOD()
+  else if(source.isGroup)node=new T.Group()
+  else node=source.clone(false)
+  node.position.copy(source.position)
+  node.quaternion.copy(source.quaternion)
+  node.scale.copy(source.scale)
+  node.matrix.copy(source.matrix)
+  node.matrixAutoUpdate=source.matrixAutoUpdate
+  node.layers.mask=source.layers.mask
+  node.userData={...source.userData}
+  for(const key of ['name','visible','frustumCulled','castShadow','receiveShadow','renderOrder',
+    'customDepthMaterial','customDistanceMaterial','onBeforeRender','onAfterRender'])node[key]=source[key]
+  if(source.isLOD){
+    node.autoUpdate=source.autoUpdate
+    for(const {object,distance,hysteresis} of source.levels)node.addLevel(drawTree(object),distance,hysteresis)
+  }else for(const child of source.children)node.add(drawTree(child))
+  return node
+}
+
 export function geometry(root){
   const sourceMeshes=[]
   sources.set(root,sourceMeshes)
@@ -43,8 +89,15 @@ export function geometry(root){
     if(!o.isMesh)return
     const hash=new Stamp(),g=o.geometry
     sourceMeshes.push({mesh:o,g,count:o.isInstancedMesh?o.count:1,matrix:o.matrixWorld.clone()})
-    const paint=[].concat(o.material).map(m=>[m.name,m.color,m.defines,m.opacity,m.side,m.userData])
-    hash.value([shapeKey(g),o.matrixWorld.elements,paint,o.userData.lazyTexture,o.userData.source,o.castShadow,o.count])
+    const paint=[].concat(o.material).map(m=>[m.name,m.color,m.defines,m.opacity,m.side,m.userData,
+      m.transparent,m.alphaTest,m.depthWrite,m.depthTest,m.emissive,m.vertexColors])
+    hash.value([shapeKey(g),o.matrixWorld.elements,paint,o.userData.lazyTexture,o.userData.source,
+      o.castShadow,o.receiveShadow,o.visible,o.renderOrder,o.userData.level,o.count,o.userData.openings,
+      o.userData.burner,o.userData.shimmer])
+    for(let child=o;child!==root;child=child.parent){
+      const parent=child.parent
+      if(parent.isLOD)hash.value([parent.levels.map(l=>[l.distance,l.hysteresis]),parent.children.indexOf(child)])
+    }
     if(o.userData.horizonShape)hash.value(shapeKey(o.userData.horizonShape))
     if(o.userData.levels||o.userData.maxRange)hash.value([o.userData.maxRange,o.userData.levels])
     if(o.instanceMatrix)hash.bytes(o.instanceMatrix.array)
@@ -54,6 +107,11 @@ export function geometry(root){
     const source=o.isInstancedMesh?o:g
     if(!source.boundingBox)source.computeBoundingBox()
     const bounds=source.boundingBox.clone().applyMatrix4(o.matrixWorld)
+    if(!o.userData.level&&!bounds.isEmpty()){
+      const [low,high]=groundRange(bounds.getBoundingSphere(new T.Sphere()))
+      bounds.min.y+=low
+      bounds.max.y+=high
+    }
     const key=hash.key()
     total.value(key)
     meshes.push({bounds,key,shadow:o.castShadow})
@@ -75,7 +133,7 @@ export function cameraKey(units,view,req,name,sun){
       ray.copy(sun).multiplyScalar(-Math.max(0,bounds.max.y+6)/sun.y)
       pad.union(projected.copy(bounds).translate(ray))
     }
-    if(name==='night')pad.expandByScalar(11)
+    if(name==='night'||view.dusk)pad.expandByScalar(lightRadius)
     if(volume.intersectsBox(pad))hash.value(key)
   }
   return hash.key()

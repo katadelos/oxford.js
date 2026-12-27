@@ -5,6 +5,7 @@ export {joints}
 import * as T from 'three'
 import {mark,owner as origin} from './oxowners.js'
 import {submission} from './oxcost.js'
+import {sourceMeshes} from './oxgeometry.js'
 
 const labels=new WeakMap(),meshes=new WeakMap()
 export let active
@@ -143,6 +144,75 @@ function kind(mesh,key){
   return type
 }
 
+function instanceBytes(mesh){
+  let stride=0
+  for(const attr of [mesh.instanceMatrix,mesh.instanceColor])
+    if(attr)stride+=attr.itemSize*attr.array.BYTES_PER_ELEMENT
+  return stride
+}
+
+// A whole room can switch out before its individual fittings would.
+// Use the following LOD child's distance, not the room's entry distance.
+function rangeLimit(mesh,root){
+  let range=mesh.userData.maxRange??Infinity
+  for(let child=mesh;child!==root;child=child.parent){
+    if(!child.parent.isLOD)continue
+    const {levels}=child.parent
+    const i=levels.findIndex(level=>level.object===child)
+    if(i>=0&&i+1<levels.length)range=Math.min(range,levels[i+1].distance)
+  }
+  return range
+}
+
+// Measure the assembled sources, including builders with no model tags.
+// Each level is a cumulative prefix of the same transform and colour buffers.
+export function streetCost(units){
+  function row(){
+    return {meshes:new Set(),buffers:new Set(),instances:0,triangles:0,bufferBytes:0}
+  }
+  const total=row(),bands=new Map()
+  for(const {root} of units)for(const {mesh,g,count} of sourceMeshes(root)){
+    const size=g.index?.count??g.attributes.position.count
+    const {start,count:length}=g.drawRange
+    const triangles=Math.floor(Math.min(size-start,length)/3)
+    if(!count||triangles<=0)continue
+    const stride=instanceBytes(mesh),limit=rangeLimit(mesh,root)
+    const {levels,horizonShape}=mesh.userData
+    const arrays=[]
+    for(const shape of [g,horizonShape])if(shape){
+      if(shape.index)arrays.push(shape.index.array)
+      for(const attr of Object.values(shape.attributes))arrays.push(attr.array)
+    }
+    function add(target,n){
+      target.instances+=n
+      target.triangles+=n*triangles
+      target.bufferBytes+=n*stride
+      if(target.meshes.has(mesh))return
+      target.meshes.add(mesh)
+      for(const array of arrays)if(!target.buffers.has(array)){
+        target.buffers.add(array)
+        target.bufferBytes+=array.byteLength
+      }
+    }
+    add(total,count)
+    let first=0
+    function band(range,end){
+      if(end<=first)return
+      if(!bands.has(range))bands.set(range,row())
+      add(bands.get(range),end-first)
+      first=end
+    }
+    if(levels)for(const level of levels)band(Math.min(limit,level.range),Math.min(count,level.count))
+    band(limit,count)
+  }
+  function summary({meshes,buffers,...cost}){
+    return {meshes:meshes.size,...cost}
+  }
+  return {...summary(total),bands:Array.from(bands).sort(([a],[b])=>b-a)
+    .map(([range,r])=>({range:Number.isFinite(range)?range:null,...summary(r)})),
+    scope:'All builder units before culling or extra passes. Bands group instances by maximum range in metres (null if unlimited). Meshes and shared buffers count once per row. Horizon variants add bytes only.'}
+}
+
 const metrics=['bufferBytes','subpixel25m','triangles','instances','calls','sharedCalls','single','geometries','materials']
 function change(row,old,fields=metrics){
   return Object.fromEntries(fields.map(k=>[k,(row?.[k]??0)-(old?.[k]??0)]))
@@ -261,8 +331,7 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
         row.bufferBytes+=index?.array.byteLength??0
         for(const attr of Object.values(attributes))row.bufferBytes+=attr.array.byteLength
       }
-      if(mesh.isInstancedMesh)for(const attr of [mesh.instanceMatrix,mesh.instanceColor])
-        if(attr)row.bufferBytes+=selectedInstances*attr.itemSize*attr.array.BYTES_PER_ELEMENT
+      if(mesh.isInstancedMesh)row.bufferBytes+=selectedInstances*instanceBytes(mesh)
       row.subpixel25m+=small*passes
       row.area25m+=area*passes
       row.triangles+=selected*passes
