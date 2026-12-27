@@ -7,14 +7,14 @@ import {abingdonRoads} from '../districts/west/abingdon.js'
 import {hinkseyRoads} from '../districts/west/hinksey.js'
 import {aldatesLine} from '../survey/southRoads.js'
 import {plainStreets} from '../survey/plainSurvey.js'
-import {eastStreets} from '../survey/eastSurvey.js'
+import {eastStreets,holywellLine} from '../survey/eastSurvey.js'
 import {gilesRoads} from '../survey/gilesSurvey.js'
 import {site} from '../core/site.js'
 import {arcStandard} from '../districts/central/pavement.js'
 import {northRoads,broadCarriageway} from '../survey/castleSurvey.js'
 import {marketRoads} from '../survey/marketSurvey.js'
 export function cart() {
-  const iron='#242824'
+  const iron='#242824',collar={ornament:iron}
   function lamp(x,z,arc=false,dx=0,dz=0) {
     const s=site(x,z,x,z)
     // The post stands on the flags. A building footprint here would
@@ -22,7 +22,8 @@ export function cart() {
     s.obstacle(x,z,.38,.38)
     if(arc)return arcStandard(s,x,z,dx,dz)
     for(const [y,r,t,h] of [[.09,.21,.21,.18],[.49,.16,.12,.64],[.88,.17,.11,.14],[2,.077,.055,2.16],[3.12,.11,.11,.1],[3.23,.07,.21,.14],[3.56,.19,.28,.54],[3.86,.33,.33,.07],[4,.33,.071,.22],[4.18,.057,.057,.14]])
-      s.cyl(x,y,z,t,r,h,y===3.56?{gas:'#e4dabb'}:iron,y>3.17?4:10)
+      // The collars carry the shaft and the lantern even in the compact scene.
+      s.cyl(x,y,z,t,r,h,y===3.56?{gas:'#e4dabb'}:y===.88||y===3.12||y===3.23?collar:iron,y>3.17?4:10)
     for(const d of [-1,1]){
       s.beam(x+.19*d,3.29,z,x+.29*d,3.84,z,.03,iron)
       s.beam(x,3.29,z+.19*d,x,3.84,z+.29*d,.03,iron)
@@ -55,7 +56,9 @@ export function cart() {
         // courts and schools often have their main entrance.
         // The first bay on the High starts in Carfax. Set its inferred
         // post back along the kerb, clear of the St Aldate's crossing.
-        const t=(i+(line===marketRoads[2][0]&&j===1?.56:sections?.31:.5))/count
+        let t=(i+(line===marketRoads[2][0]&&j===1?.56:sections?.31:.5))/count
+        // Keep the north kerb lamp beside the shops west of Park Passage.
+        if(line===holywellLine[0]&&a===759&&i===1)t-=2.45/length
         const w=sections?(1-t)*sections[j-1].width+t*sections[j].width:width
         const k=(i%2?-side:side)*(w/2+.42)
         const arc=i===0&&electric.get(line)?.includes(j)
