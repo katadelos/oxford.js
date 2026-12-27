@@ -35,10 +35,11 @@ module.exports=function hook(source,survey,agent=survey){
 // Pause before the first population consumes the door registrations.
 // A fresh population can then reuse the same streets and terrain.
 module.exports.simulation=function(source){
-  const marker='let streetSolids='
-  if(!source.includes(marker))throw Error('Missing street simulation boundary')
-  return source.replace(marker,`
-    globalThis.ox={scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index:plots.index,air:air.uniforms}
-    await new Promise(()=>{})
-    ${marker}`)
+  const start='const people=life(',end='const {inPlot,pavement,footways}=plots'
+  if(!source.includes(start)||!source.includes(end))throw Error('Missing street simulation boundary')
+  // Use the same ground and spatial index prepared inside populate().
+  return source.replace(start,`
+    globalThis.ox={scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index,air:air.uniforms}
+    return
+    ${start}`).replace(end,'await new Promise(()=>{});'+end)
 }
