@@ -56,7 +56,11 @@ def iterate(session, bounds, source, limit, suggestions, *, scan=None):
                     covered_pct=round(hit * 100 / area, 2) if area else None,
                 )
             )
-        result = dict(update=plan["update"], checks="footprints", score=score, delta=None)
+        result = dict(update=plan["update"], generation=plan["generation"], timing=plan["timing"],
+                      invalidated=plan["invalidated"], changed=plan["changed"],
+                      checks="footprints", score=score, delta=None)
+        if plan.get("rebuild"):
+            result["rebuild"] = plan["rebuild"]
         if suggestions:
             candidates = fit(plan, box, limit, scan=scan)
             result.update({k: v for k, v in candidates.items() if k != "score"})

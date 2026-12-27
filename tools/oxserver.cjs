@@ -7,11 +7,17 @@ const path=require('node:path')
 const root=process.cwd(),socket=process.argv[2]
 const origin='http://localhost'
 const hook=require('./oxhook.cjs')
-const develop=require('./oxdevelop.cjs')
-const version=()=>[__filename,'oxhook.cjs','oxtrace.cjs','oxdevelop.cjs','oxcosttrace.cjs']
-  .map(file=>stamp(path.resolve(__dirname,file))).join(':')
-const pages=new Map(),started=version()
-let browser
+// A city-only session never imports the workshop. Editing workshop hooks
+// must not evict its survey between the area and clipped path requests.
+const version=files=>files.map(file=>stamp(path.resolve(__dirname,file))).join(':')
+const cityVersion=()=>version([__filename,'oxhook.cjs','oxtrace.cjs'])
+const workshopVersion=()=>version(['oxdevelop.cjs','oxcosttrace.cjs'])
+const pages=new Map(),started=cityVersion()
+let browser,develop,workshop,serial=0
+// A second request can run between a window and its clipped street probes.
+// Never combine measurements across a restart, idle eviction or another edit.
+const epoch=process.pid+'-'+Date.now()
+const ticket=()=>epoch+'-'+(++serial)
 
 function stamp(file){
   const stat=fs.statSync(file,{throwIfNoEntry:false})
@@ -25,39 +31,19 @@ function stale(state){
 // route helpers. Keep the surveyed roads, door registry and terrain alive.
 const movement=file=>/^src\/activity\/(life|routes|visits|passing|steering|footmesh|walks|rightOfWay|errands|encounters|traffic|cabRoads|carriageways|vehicleSpacing|cabs)\.js$/.test(file)
 
-// Follow static imports back to every consumer. A shared singleton, an
-// unowned edge or an assembler outside the replaceable set requires a new page.
-function replacements(state,paths){
-  const work=new Set(paths),roots=new Set()
-  for(const file of work){
-    if(state.parts.includes(file)){roots.add(file);continue}
-    if(!/^src\/(architecture|districts|colleges|university)\//.test(file))return
-    const parents=state.parents.get(file)
-    if(!parents?.size)return
-    for(const parent of parents)work.add(parent)
-  }
-  if(!roots.size)return
-  state.generation++
-  for(const file of work)if(!roots.has(file))state.versions.set(file,state.generation)
-  return [...roots]
-}
-function imports(state,file,source){
-  return source.replace(/(\b(?:from|import)\s*['"])(\.\.?\/[^'"]+\.js)(['"])/g,(_,pre,spec,post)=>{
-    const dep=path.join(path.dirname(file),spec)
-    if(!state.parents.has(dep))state.parents.set(dep,new Set())
-    state.parents.get(dep).add(file)
-    const rev=state.versions.get(dep)
-    return pre+spec+(rev?'?part='+rev:'')+post
-  })
-}
-
-async function load(kind,force=[]){
+async function load(kind,force=[],fresh=false){
   const old=pages.get(kind)
-  let invalidated=[]
+  let invalidated=[],rebuild=fresh?'integrated':'cold'
   if(old&&!old.page.isClosed()){
     const changed=[...old.files].filter(([file,value])=>stamp(file)!==value).map(([file])=>path.relative(root,file))
     const paths=[...new Set([...changed,...force])]
-    if(!paths.length){old.invalidated=[];old.update='cached';return old}
+    if(!paths.length&&!fresh){
+      old.invalidated=[]
+      old.changed=[]
+      old.rebuild=undefined
+      old.update='cached'
+      return old
+    }
     invalidated=paths
     if(kind==='simulation'&&paths.every(file=>movement(file)||file==='tools/oxsimulate.js')){
       if(paths.some(p=>/\/(walks|routes|footmesh)\.js$/.test(p)))
@@ -66,12 +52,19 @@ async function load(kind,force=[]){
       old.update=paths
       return old
     }
-    const roots=kind==='survey'&&replacements(old,paths)
-    if(roots){
+    if(!fresh)rebuild='shared or untracked dependency'
+    const roots=kind==='survey'&&!fresh&&old.trace.replacements(old,paths)
+    if(roots?.length){
       try{
         const updated=await old.page.evaluate(paths=>window.ox.lint.replace(paths),roots)
-        if(updated&&await old.page.evaluate(()=>window.ox.parts.routesValid())){
+        if(updated.rebuild)rebuild=updated.rebuild
+        else if(!await old.page.evaluate(()=>window.ox.parts.routesValid()))rebuild='walking decision'
+        else{
           old.cache.clear()
+          old.ticket=ticket()
+          old.invalidated=paths
+          old.changed=updated.changes
+          old.rebuild=undefined
           old.update=roots
           return old
         }
@@ -89,7 +82,7 @@ async function load(kind,force=[]){
   })
   const survey=kind==='survey',files=new Map()
   const page=await browser.newPage({hasTouch:kind==='touch',viewport:{width:800,height:480}})
-  const state={page,files,invalidated,parents:new Map(),versions:new Map(),generation:0,cache:new Map(),update:'full'}
+  const state={page,files,invalidated,rebuild,changed:[],ticket:ticket(),parents:new Map(),versions:new Map(),generation:0,cache:new Map(),update:'full'}
   let failure
   page.on('pageerror',error=>{failure=error})
   page.on('console',msg=>{if(msg.type()==='error')failure=Error(msg.text())})
@@ -100,7 +93,7 @@ async function load(kind,force=[]){
       const file=require.resolve('./oxtrace.cjs')
       files.set(file,stamp(file))
       delete require.cache[file]
-      trace=require(file)
+      state.trace=trace=require(file)
     }
     await page.addInitScript(()=>{
       let seed=1897
@@ -120,7 +113,7 @@ async function load(kind,force=[]){
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else if(name==='src/app.js'||survey&&name.startsWith('src/')&&name.endsWith('.js')){
           let source=fs.readFileSync(file,'utf8')
-          if(survey)source=trace(name,imports(state,name,source),url.searchParams.has('part'))
+          if(survey)source=trace(name,trace.imports(state,name,source),url.searchParams.has('part'))
           if(name==='src/app.js')source=kind==='simulation'?hook.simulation(source):hook(source,survey)
           await route.fulfill({body:source,contentType:'text/javascript'})
         }else await route.fulfill({path:file})
@@ -157,6 +150,10 @@ async function lint(state,format){
 
 async function dispatch(req){
   if(req.op==='dev'){
+    if(!develop){
+      workshop=workshopVersion()
+      develop=require('./oxdevelop.cjs')
+    }
     if(req.action!=='develop'&&!browser?.isConnected())
       browser=await chromium.launch({executablePath:process.env.CHROME,args:process.platform==='darwin'
         ?['--enable-gpu','--use-angle=metal']:['--enable-unsafe-swiftshader']})
@@ -169,22 +166,33 @@ async function dispatch(req){
     // Recreate each page only when a client requests it.
   }
   if(req.op==='status'||req.op==='reload')return {
-    root,running:true,parts:pages.get('survey')?.parts,update:pages.get('survey')?.update,staleRestart:started!==version(),pages:[...pages.keys()],stale:[...pages.values()].some(stale),
+    root,running:true,generation:pages.get('survey')?.ticket,parts:pages.get('survey')?.parts,update:pages.get('survey')?.update,staleRestart:started!==cityVersion()||!!develop&&workshop!==workshopVersion(),
+    pages:[...pages.keys()],stale:[...pages.values()].some(stale),
     cached:[...pages.get('survey')?.cache.keys()??[]]
   }
-  if(req.op==='plan'){
-    const state=await load('survey')
-    const result=await state.page.evaluate(({bounds,source,streets})=>window.ox.parts.windowPlan(bounds,source,streets),req)
-    return {...result,update:state.update}
-  }
-  if(req.op==='probe'){
-    const state=await load('survey')
-    return state.page.evaluate(paths=>{
-      const {lint,free,world}=window.ox
-      return {paths:paths.map(points=>lint.probe(points,world,free))}
-    },req.paths)
-  }
   const startedAt=Date.now()
+  if(['audit','plan','probe'].includes(req.op)){
+    const state=await load('survey',[],req.integrated)
+    const loaded=Date.now()
+    if(req.generation&&req.generation!==state.ticket)
+      throw Error('Survey generation changed before path check. Repeat the audit.')
+    let result
+    if(req.op==='audit'){
+      const json=await state.page.evaluate(bounds=>JSON.stringify(window.ox.lint.window(bounds)),req.bounds)
+      state.dependencies??=state.trace.dependencies(state)
+      result={data:JSON.parse(json),dependencies:state.dependencies}
+    }else if(req.op==='plan'){
+      result=await state.page.evaluate(({bounds,source,streets})=>window.ox.parts.windowPlan(bounds,source,streets),req)
+    }else{
+      result=await state.page.evaluate(paths=>{
+        const {lint,free,world}=window.ox
+        return {paths:paths.map(points=>lint.probe(points,world,free))}
+      },req.paths)
+    }
+    if(stale(state))throw Error('Scene edited during survey. Repeat the command.')
+    return {...result,generation:state.ticket,update:state.update,invalidated:state.invalidated,
+      changed:state.changed,rebuild:state.rebuild,phases:{loadMs:loaded-startedAt,checkMs:Date.now()-loaded}}
+  }
   if(req.op==='simulate'){
     const state=await load('simulation')
     const loaded=Date.now()
@@ -235,7 +243,7 @@ async function dispatch(req){
 // in every scratch checkout. The next survey can reuse the disk snapshot.
 let queue=Promise.resolve(),idle
 async function releaseBrowser(){
-  develop.clear()
+  develop?.clear()
   pages.clear()
   await browser?.close()
   browser=null
@@ -269,7 +277,7 @@ const server=net.createServer({allowHalfOpen:true},client=>{
 })
 async function stop(){
   clearTimeout(idle)
-  develop.stop()
+  develop?.stop()
   server.close()
   await releaseBrowser()
 }

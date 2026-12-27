@@ -4,9 +4,10 @@ import {Group} from 'three'
 import {workshop} from '../src/core/scene.js'
 import {withSite} from '../src/core/site.js'
 import {outlines,traceBuildings,streets} from '../src/survey/plan.js'
-import {grid,world} from '../src/survey/southRoads.js'
+import {grid} from '../src/survey/southRoads.js'
 import {plates} from '../src/viewer/map.js'
 import {errors,projection,owner} from './oxowners.js'
+import {districts,plotsChanged,blocksChanged,fittingsChanged} from './oxdependencies.js'
 
 const parts=new Map()
 let revision=0
@@ -19,22 +20,21 @@ function construct(build,args){
     withSite(rigid,()=>build(...args.map(arg=>arg?.footprints?lots:arg)))
     rigid.finish()
     lots.finish()
-    root.traverse(o=>o.userData.surveyed=true)
+    let nested=false
+    root.traverse(o=>{
+      if(o.userData.footprints)nested=true
+      o.userData.surveyed=true
+    })
     root.userData.footprints=[...lots.footprints,...rigid.footprints]
-    // Most route probes are far outside this part. The half-diagonal
-    // bounds each rotated collision rectangle at every heading.
+    const blocks=root.userData.surveyBlocks=[...rigid.blocks,...lots.blocks]
+    // Most route probes are far outside this part.
     let a=Infinity,b=Infinity,A=-Infinity,B=-Infinity
-    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
-    for(const [x,z,w,d] of [...rigid.blocks,...lots.blocks]){
+    for(const [x,z,w,d] of blocks){
       const r=Math.hypot(w,d)
-      // Collision lookups use the survey grid, route bounds use world metres.
-      const [u,v]=world(x,z)
-      left=Math.min(left,u-r);top=Math.min(top,v-r);right=Math.max(right,u+r);bottom=Math.max(bottom,v+r)
       a=Math.min(a,x-r);b=Math.min(b,z-r);A=Math.max(A,x+r);B=Math.max(B,z+r)
     }
     const free=(x,z)=>x<a||x>A||z<b||z>B||rigid.free(x,z)&&lots.free(x,z)
-    const touches=route=>route.right>=left-4&&route.left<=right+4&&route.bottom>=top-4&&route.top<=bottom+4
-    return {root,free,touches,blocks:[...rigid.blocks,...lots.blocks],errors:errors.slice(start)}
+    return {root,free,blocks,nested,errors:errors.slice(start)}
   }finally{
     errors.length=start
   }
@@ -47,12 +47,16 @@ export function register(path,name,build,args){
   if(path.startsWith('src/colleges/'))args[0].surveyParent.add(part.root)
   else withSite(null,parent=>parent.add(part.root))
   errors.push(...part.errors)
-  parts.set(path,{...part,name,args})
+  parts.set(path,{...part,name,args,index:districts.push(part.blocks)-1})
+}
+
+export function roots(){
+  return new Map([...parts].map(([path,part])=>[path,part.root]))
 }
 
 // Route construction samples free space to decide bends and offsets. If
 // any of those decisions change, rerun life() before publishing a lint.
-const probes=[]
+const probes=[],recheck=[]
 let recording=true
 function clear(x,z){
   for(const part of parts.values())if(!part.free(x,z))return false
@@ -68,29 +72,22 @@ export function modules(){
   return [...parts.keys()]
 }
 export function routesValid(){
-  for(let i=0;i<probes.length;i+=3){
-    if(clear(probes[i],probes[i+1])!==probes[i+2])return false
+  for(const [before,after] of recheck)for(let i=0;i<probes.length;i+=3){
+    const x=probes[i],z=probes[i+1]
+    if(before(x,z)!==after(x,z)&&clear(x,z)!==probes[i+2])return false
   }
+  recheck.length=0
   return true
 }
 
-// Central infill depends on the union of footprints in this rectangle.
-// A move into or out of it requires running plotscape again.
-function outside(polys){
-  return polys.every(poly=>{
-    const points=poly.map(p=>grid(...p))
-    return points.every(([x])=>x< -425)||points.every(([x])=>x>750)||
-      points.every(([,z])=>z< -640)||points.every(([,z])=>z>495)
-  })
-}
-
-export async function replace(paths,routes){
-  if(paths.some(path=>!parts.has(path)))return false
+export async function replace(paths){
+  if(paths.some(path=>!parts.has(path)))return {rebuild:'unknown owner'}
   const {streetFittings}=await import('../src/survey/streetFittings.js')
   const changes=[]
+  revision++
   for(const path of paths){
     const old=parts.get(path)
-    const module=await import('/'+path+'?part='+(++revision))
+    const module=await import('/'+path+'?part='+revision)
     const next=construct(module[old.name],old.args)
     // Reuse the actual parent matrix, including the survey grid rotation.
     const parent=old.root.parent
@@ -108,30 +105,30 @@ export async function replace(paths,routes){
     }
     const before=old.root.userData.footprints.map(projection).filter(Boolean)
     const after=project(next.root)
-    if(old.root.children.some(o=>o.userData.footprints)||next.root.children.some(o=>o.userData.footprints))return false
-    if(!before.length||!after.length)return false
-    if((!outside(before)||!outside(after))&&JSON.stringify(before)!==JSON.stringify(after))return false
+    if(old.nested||next.nested||!before.length||!after.length)return {rebuild:'untracked footprint'}
+    if(plotsChanged(before,after))return {rebuild:'infill or paving'}
+    if(blocksChanged(old.blocks,next.blocks))return {rebuild:'walking mesh or paving'}
     const index=outlines.indexOf(before[0])
-    if(index<0||before.some((poly,i)=>poly!==outlines[index+i]))return false
-    changes.push({index,before,after,old,next,parent})
+    if(index<0||before.some((poly,i)=>poly!==outlines[index+i]))return {rebuild:'split footprint group'}
+    // Match the parent transform before measuring even an unattached
+    // replacement. Compare raw fittings before containment across batches.
+    next.root.parent=parent
+    if(fittingsChanged(streetFittings(old.root,true),streetFittings(next.root,true)))return {rebuild:'street fitting'}
+    changes.push({index,before,after,old,next,parent,path})
   }
-  for(const {index,before,after,old,next,parent} of changes.sort((a,b)=>b.index-a.index)){
-    const previous=streetFittings(old.root)
+  const replaced=[]
+  for(const {index,before,after,old,next,parent,path} of changes.sort((a,b)=>b.index-a.index)){
+    replaced.push({path,before:old.root,after:next.root})
     outlines.splice(index,before.length,...after)
     parent.children[parent.children.indexOf(old.root)]=next.root
-    next.root.parent=parent
     old.root.parent=null
     for(const error of old.errors)errors.splice(errors.indexOf(error),1)
     errors.push(...next.errors)
-    // A changed case or jamb can cut a different panel even when the
-    // author has kept the same footprint and walking collision boxes.
-    const current=streetFittings(next.root)
-    if(previous.length!==current.length||previous.some((x,i)=>x!==current[i]))return false
-    if(JSON.stringify(old.blocks)!==JSON.stringify(next.blocks))
-      for(const route of routes)if(old.touches(route)||next.touches(route))return false
+    if(JSON.stringify(old.blocks)!==JSON.stringify(next.blocks))recheck.push([old.free,next.free])
+    districts[old.index]=next.blocks
     Object.assign(old,next)
   }
-  return true
+  return {changes:replaced}
 }
 
 // Send only the requested window. A 24 m border supplies fit's morphology,

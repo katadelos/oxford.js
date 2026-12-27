@@ -8,6 +8,7 @@ import {plates} from '../src/viewer/map.js'
 import {grid,angle} from '../src/survey/southRoads.js'
 import {complexity} from './complexity.js'
 import {buildings,scanCity} from './city.js'
+import {sceneIndex,touches,extent,include,surveyBounds} from './oxindex.js'
 
 const params=new URLSearchParams(location.search)
 const format=params.get('format')
@@ -27,8 +28,8 @@ export function solids(scene){
   return clearance(scene)
 }
 
-export function clearance(roots,flagsToCheck=flags,sourceMeshes){
-  const index=spatialIndex(5),matrix=new Matrix4()
+export function clearance(roots,flagsToCheck=flags,sourceMeshes,parts){
+  const matrix=new Matrix4()
   // The ground-level height filter can discard entire parapets over
   // water. Keep the full vertical column where a raised walk crosses
   // a solid's plan, then test its height against the sampled feet.
@@ -50,40 +51,39 @@ export function clearance(roots,flagsToCheck=flags,sourceMeshes){
     }
     return false
   }
-  function collect(scene){
-    function visit(mesh,g,count,world){
-      if(!mesh.isInstancedMesh||!mesh.userData.levels||mesh.userData.plant||mesh.userData.field)return
-      const cylinder=g.type==='CylinderGeometry'
-      if(!cylinder&&g.type!=='BoxGeometry')return
-      for(let i=0;i<count;i++){
-        mesh.getMatrixAt(i,matrix)
-        const m=matrix.premultiply(world).elements
-        if(Math.abs(m[4])+Math.abs(m[6])>.001)continue
-        const x=m[12],z=m[14],h=Math.abs(m[5])
-        const y=m[13]-(mesh.userData.level?heightAt(x,z):0)
-        if((y+h/2<.3||y-h/2>2.1)&&!overWalk(x,z,m)&&!nearGarden(x,z))continue
-        const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
-        if(!w||!d||Math.max(w,d)<.045)continue
-        const c=m[0]/w,s=-m[2]/w
-        const u=cylinder?w:(Math.abs(c*w)+Math.abs(s*d))/2
-        const v=cylinder?w:(Math.abs(s*w)+Math.abs(c*d))/2
-        const shape={x,z,c,s,w:cylinder?w:w/2,d:d/2,cylinder,base:m[13]-h/2,top:m[13]+h/2,fixed:mesh.userData.level}
-        if(sourceMeshes)shape.root=scene
-        index.add(shape,x-u-radius,z-v-radius,x+u+radius,z+v+radius)
-      }
-    }
-    if(sourceMeshes){
-      // A warm workshop may have wrapped the pane geometry for night
-      // lighting. Use the original instance count and type on every pass.
-      for(const row of sourceMeshes(scene))visit(row.mesh,row.g,row.count,row.matrix)
-    }else{
-      scene.updateMatrixWorld(true)
-      scene.traverse(mesh=>visit(mesh,mesh.geometry,mesh.count,mesh.matrixWorld))
+  function visit(mesh,g,count,world,index,scene){
+    if(!mesh.isInstancedMesh||!mesh.userData.levels||mesh.userData.plant||mesh.userData.field)return
+    const cylinder=g.type==='CylinderGeometry'
+    if(!cylinder&&g.type!=='BoxGeometry')return
+    for(let i=0;i<count;i++){
+      mesh.getMatrixAt(i,matrix)
+      const m=matrix.premultiply(world).elements
+      if(Math.abs(m[4])+Math.abs(m[6])>.001)continue
+      const x=m[12],z=m[14],h=Math.abs(m[5])
+      const y=m[13]-(mesh.userData.level?heightAt(x,z):0)
+      if((y+h/2<.3||y-h/2>2.1)&&!overWalk(x,z,m)&&!nearGarden(x,z))continue
+      const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
+      if(!w||!d||Math.max(w,d)<.045)continue
+      const c=m[0]/w,s=-m[2]/w
+      const u=cylinder?w:(Math.abs(c*w)+Math.abs(s*d))/2
+      const v=cylinder?w:(Math.abs(s*w)+Math.abs(c*d))/2
+      const shape={x,z,c,s,w:cylinder?w:w/2,d:d/2,cylinder,base:m[13]-h/2,top:m[13]+h/2,fixed:mesh.userData.level}
+      if(sourceMeshes)shape.root=scene
+      index.add(shape,x-u-radius,z-v-radius,x+u+radius,z+v+radius)
     }
   }
-  if(sourceMeshes)roots.forEach(collect)
-  else collect(roots)
-  return (x,z,feet,margin,hit)=>{
+  let index
+  if(sourceMeshes){
+    // A warm workshop may have wrapped the pane geometry for night
+    // lighting. Use the original instance count and type on every pass.
+    index=spatialIndex(5)
+    for(const scene of roots)for(const row of sourceMeshes(scene))
+      visit(row.mesh,row.g,row.count,row.matrix,index,scene)
+  }else{
+    index=sceneIndex(roots,parts??new Map(),5,(mesh,batch)=>
+      visit(mesh,mesh.geometry,mesh.count,mesh.matrixWorld,batch))
+  }
+  function distance(x,z,feet,margin,hit){
     const ground=heightAt(x,z)
     let gap=margin
     for(const b of index.at(x,z)??[]){
@@ -101,6 +101,8 @@ export function clearance(roots,flagsToCheck=flags,sourceMeshes){
     }
     return gap
   }
+  distance.index=index
+  return distance
 }
 
 function footprints(){
@@ -125,13 +127,15 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
 // Sample across each clipped stone. Measure from the frontage side towards
 // the kerb. For independent strips with no kerb use the nearer edge.
-function checkFlags(gap,inside,elevation,flagsToCheck=flags){
+function checkFlags(gap,inside,elevation,flagsToCheck=flags,dirty){
   const nearby=spatialIndex(4)
   for(const f of flagsToCheck){
     const {x,z,c,s,width,length,side}=f
     const r=Math.hypot(width,length)/2+1
     nearby.add(f,x-r,z-r,x+r,z+r)
-    f.walk=f.hit=undefined
+    f.walk=undefined
+    if(dirty&&!touches(dirty,x-r,z-r,x+r,z+r))continue
+    f.hit=undefined
     f.depth=f.core=f.coverage=0
     const n=Math.ceil(length/.16),m=Math.ceil(width/.08)
     for(let i=0;i<n;i++){
@@ -159,9 +163,19 @@ function checkFlags(gap,inside,elevation,flagsToCheck=flags){
 
 // Sample the continuous corridor spine. The swept envelope of individual
 // passing decisions is measured in the moving street simulation.
-function checkWalkers(routes,nearby,gap,elevation){
+function checkWalkers(routes,nearby,gap,elevation,cache,dirty){
   const offStreet=[],hit={}
   for(const [routeIndex,route] of [...routes].entries()){
+    // Each route contributes separately. Removing the worst contact
+    // must reveal the runner-up on a different, untouched route.
+    const saved=cache?.get(route)
+    if(saved&&dirty&&Number.isFinite(route.left+route.right+route.top+route.bottom)&&
+       !touches(dirty,route.left,route.top,route.right,route.bottom,1)){
+      for(const [flag,walk] of saved.hits)if(walk.gap<(flag.walk?.gap??radius))flag.walk=walk
+      offStreet.push(...saved.other)
+      continue
+    }
+    const hits=new Map(),start=offStreet.length
     let last
     const n=Math.ceil(route.length/.15)
     for(let i=0;i<=n;i++){
@@ -184,13 +198,16 @@ function checkWalkers(routes,nearby,gap,elevation){
         }
         nearest=last
       }
-      if(clearance<(nearest.walk?.gap??radius)){
+      if(clearance<(hits.get(nearest)?.gap??radius)){
         const b=hit.body,level=b.fixed?y:y-heightAt(p.x,p.z)
         const obstacle={at:point(b),width:round(2*b.w),depth:round(2*b.d),round:b.cylinder,
           base:round(b.base-level),top:round(b.top-level)}
-        nearest.walk={x:p.x,z:p.z,gap:clearance,routeIndex,along:round(p.distance),obstacle}
+        const walk={x:p.x,z:p.z,gap:clearance,routeIndex,along:round(p.distance),obstacle}
+        hits.set(nearest,walk)
+        if(clearance<(nearest.walk?.gap??radius))nearest.walk=walk
       }
     }
+    cache?.set(route,{hits,other:offStreet.slice(start)})
   }
   return offStreet
 }
@@ -276,9 +293,9 @@ function geometry(places){
   }
 }
 
-function pavements(gap,routes,places,elevation,visit){
-  const nearby=checkFlags(gap,footprints(),elevation)
-  const other=checkWalkers(routes,nearby,gap,elevation)
+function pavements(gap,routes,places,elevation,visit,cache,dirty){
+  const nearby=checkFlags(gap,footprints(),elevation,flags,dirty)
+  const other=checkWalkers(routes,nearby,gap,elevation,cache,dirty)
   const rows=findings([...flags,...other],places)
   const report={flags:flags.length,routes:routes.size,radius,minDepth,issues:rows.map(r=>r.issue)}
   if(visit)panel(rows,report,visit)
@@ -288,7 +305,7 @@ function pavements(gap,routes,places,elevation,visit){
 // Workshop and city use identical samples, shoulder margin and contact grouping.
 export function probe(points,world,free,elevation,distance,onContact){
   const hits=[]
-  let length=0,previous,step=0,stepAt,samples=0,run
+  let length=0,previous,step=0,stepAt,samples=0,run,minimum=radius
   for(let j=1;j<points.length;j++){
     const [a,b]=points[j-1],[A,B]=points[j]
     const span=Math.hypot(A-a,B-b),n=Math.max(1,Math.ceil(span/.1))
@@ -302,6 +319,7 @@ export function probe(points,world,free,elevation,distance,onContact){
       previous=feet
       samples++
       const clearance=distance(x,z,feet,radius)
+      minimum=Math.min(minimum,clearance)
       const blocked=floor===null||floor===undefined&&!free(x,z)
       const kind=blocked?'blocked':clearance<=0?'centre':clearance<radius?'shoulder':null
       if(!kind){run=null;continue}
@@ -319,7 +337,7 @@ export function probe(points,world,free,elevation,distance,onContact){
     length+=span
   }
   for(const hit of hits)hit.gap=hit.gap<radius?round(hit.gap):null
-  return {length_m:round(length),samples,max_step_m:round(step),step_at:stepAt,contacts:hits}
+  return {length_m:round(length),samples,min_gap_m:round(minimum),max_step_m:round(step),step_at:stepAt,contacts:hits}
 }
 
 export function localFlags(samples,gap,elevation){
@@ -330,17 +348,25 @@ export function localFlags(samples,gap,elevation){
 // A static city can serve several queries. Never scan the live rendering
 // buffers: the renderer replaces and culls instances on its first frame.
 export function survey(scene,routes,places,elevation){
-  const terrainCache={}
-  let city,report,plan,gap
-  const solids=()=>gap??=clearance(scene)
+  const terrainCache={},walks=new Map()
+  let city,report,plan,gap,model,measurements
+  const cityDirty=[],pavingDirty=[]
+  const parts=()=>agent?window.ox.parts.roots():new Map()
+  const solids=()=>gap??=clearance(scene,flags,undefined,parts())
   function data(kind){
     switch(kind){
-      case 'city':return city??=scanCity(buildings(scene),flags,routes,places,elevation,terrainCache)
-      case 'json':return report??=pavements(solids(),routes,places,elevation)
+      case 'city':
+        city??=scanCity(model??=buildings(scene,parts()),flags,routes,places,elevation,terrainCache,cityDirty)
+        cityDirty.length=0
+        return city
+      case 'json':
+        report??=pavements(solids(),routes,places,elevation,undefined,walks,walks.size?pavingDirty:undefined)
+        pavingDirty.length=0
+        return report
       case 'geometry':return plan??=geometry(places)
       case 'complexity':return {...data('geometry'),...complexity(scene)}
       case 'atlas':return {...atlasPlan(places),...complexity(scene,true)}
-      case 'survey':return {plates,streets,outlines:outlines.map(poly=>poly.map(p=>grid(...p))),...agent.agentSurvey(scene,elevation),
+      case 'survey':return measurements??={plates,streets,outlines:outlines.map(poly=>poly.map(p=>grid(...p))),...agent.agentSurvey(scene,elevation,terrainCache),
         places:places.map(([name,x,z,h,y=1.7,t=0])=>[name,...grid(x,z),h-angle*180/Math.PI,y,t]),
         city:data('city'),pavements:data('json')}
       default:throw Error('Unknown lint '+kind)
@@ -349,10 +375,35 @@ export function survey(scene,routes,places,elevation){
   // Survey geometry only. The player collision mask includes the body
   // allowance. Check visible fittings independently of that mask.
   data.probe=(points,world,free)=>probe(points,world,free,elevation,solids())
+  data.window=bounds=>{
+    const snapshot=data('survey'),extents={}
+    for(const [path,root] of parts()){
+      const box=extent(root)
+      include(box,...model.solids.parts.get(path).bounds)
+      include(box,...gap.index.parts.get(path).bounds)
+      extents[path]=surveyBounds(box)
+    }
+    return agent.auditWindow(snapshot,bounds,extents)
+  }
   data.replace=async paths=>{
-    if(!await window.ox.parts.replace(paths,routes))return false
-    city=report=plan=gap=undefined
-    return true
+    const {changes,rebuild}=await window.ox.parts.replace(paths)
+    if(rebuild)return {rebuild}
+    for(const change of changes){
+      change.beforeBox=extent(change.before)
+      change.afterBox=extent(change.after)
+    }
+    model?.replace(changes)
+    gap?.index.replace(changes)
+    // A plan or probe can consume several edits before the next survey.
+    // Retain every retired area until both physical passes have caught up.
+    for(const {beforeBox,afterBox} of changes){
+      if(model)cityDirty.push(beforeBox,afterBox)
+      if(walks.size)pavingDirty.push(beforeBox,afterBox)
+    }
+    city=report=plan=measurements=undefined
+    return {changes:changes.map(({path,beforeBox,afterBox})=>({
+      path,before:surveyBounds(beforeBox),after:surveyBounds(afterBox)
+    }))}
   }
   return data
 }

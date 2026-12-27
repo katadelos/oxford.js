@@ -5,6 +5,7 @@ import {heightAt} from '../src/landscape/terrain.js'
 import {spatialIndex} from '../src/core/spatial.js'
 import {architectureSurvey} from './oxarchitecture.js'
 import {owner,errors} from './oxowners.js'
+import {emptyBox,include} from './oxindex.js'
 
 const round=n=>Math.round(n*100)/100
 const point=(a,b)=>[round(a),round(b)]
@@ -92,9 +93,17 @@ function roadEnds(issues){
   }
 }
 
-export function agentSurvey(scene,elevation){
-  const issues=[]
-  roadEnds(issues)
+export function agentSurvey(scene,elevation,cache){
+  // Shared road, grade, deck and hydrology edits always retire the page.
+  if(!cache.roads){
+    const ends=[],levels=[]
+    roadEnds(ends)
+    cache.roads={ends,levels,roadOwners:streets.map(([line])=>owner(line)),
+      ground:streets.map(([line])=>line.map(p=>round(heightAt(...world(...p))))),
+      ...hydrography(elevation,levels)}
+  }
+  const {ends,levels,...roads}=cache.roads
+  const issues=ends.slice()
   for(const [index,polygon] of outlines.entries()){
     if(polygon.every(([x,z])=>Number.isFinite(x+z)))continue
     const p=polygon.find(([x,z])=>Number.isFinite(x+z))
@@ -105,8 +114,45 @@ export function agentSurvey(scene,elevation){
     const at=Number.isFinite(x+z)?point(...grid(x,z)):null
     issues.push({kind:'invalid',reason:'Non-finite transform',shape,at,owner})
   }
-  const roads=streets.map(([line])=>owner(line))
-  // Each road sample records ground elevation relative to the 64 m datum.
-  const ground=streets.map(([line])=>line.map(p=>round(heightAt(...world(...p)))))
-  return {architecture:architectureSurvey(scene,issues),owners:outlines.map(owner),roadOwners:roads,ground,issues,...hydrography(elevation,issues)}
+  const architecture=architectureSurvey(scene,issues)
+  issues.push(...levels)
+  return {architecture,owners:outlines.map(owner),issues,...roads}
+}
+
+// Clip only after resolving global ties, suppression radii and neighbours.
+// Keep survey shell IDs for drill-downs. A plot intersecting the half-metre
+// raster's halo can affect discrepancies even if its centre is outside.
+export function auditWindow(data,[a,b,A,B],extents){
+  const nearby=points=>!points.every(([x])=>x<a-2)&&!points.every(([x])=>x>A+2)&&
+    !points.every(([,z])=>z<b-2)&&!points.every(([,z])=>z>B+2)
+  const inside=({at})=>at&&at[0]>=a&&at[0]<=A&&at[1]>=b&&at[1]<=B
+  const outlines=[],owners=[],shells={},shellOwners={},findings={}
+  for(const [i,poly] of data.outlines.entries()){
+    const source=data.owners[i]?.source
+    if(source){
+      const box=extents[source]??=emptyBox()
+      for(const [x,z] of poly)include(box,x,z)
+    }
+    if(!nearby(poly))continue
+    outlines.push(poly)
+    owners.push(data.owners[i])
+  }
+  for(const [kind,sites] of Object.entries(data.city.findings)){
+    const local=findings[kind]=sites.filter(inside)
+    for(const site of local)for(const id of site.shells??(site.shell===undefined?[]:[site.shell])){
+      const shell=shells[id]=data.city.shells[id]
+      if(shell.footprint!==undefined)shellOwners[shell.footprint]=data.owners[shell.footprint]
+    }
+  }
+  for(const source in extents){
+    const box=extents[source]
+    if(box)extents[source]=box.map((v,i)=>(i<2?Math.floor:Math.ceil)(v*100)/100)
+  }
+  const streets=data.streets.map(([line])=>nearby(line)?[line]:null)
+  return {plates:data.plates,streets,roadOwners:data.roadOwners.map(o=>o&&({
+    source:o.source,line:o.line,function:o.function,scope:o.scope})),
+    outlines,owners,shellOwners,extents,issues:data.issues.filter(inside),
+    architecture:data.architecture.filter(m=>nearby(m.outline)),
+    city:{coverage:data.city.coverage,shells,findings},
+    pavements:{radius:data.pavements.radius,issues:data.pavements.issues.filter(inside)}}
 }

@@ -58,10 +58,17 @@ def scene_inputs(root):
 
 def inputs(root):
     yield from scene_inputs(root)
-    # Workshop-only changes do not invalidate a full-city survey.
+    # A pin includes workshop and compiler sources as well as city code.
+    # Do not invalidate its numeric survey on a tool-only edit. Include
+    # unknown modules until their use has been checked.
     for path in (root / "tools").glob("*.js"):
-        if path.stem not in {"oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids", "oxbuildingcost", "oxcomponents", "oxprofiles", "oxsection",
-                             "oxparameters", "oxphysical", "oxmembers", "oxstreet", "oxsurveyBoard", "oxsurveyMath"}:
+        if path.stem not in {"aerial", "compile-city", "finishes", "instance-packing", "loader",
+                             "relief", "relief-worker", "surfaces", "transport", "visibility",
+                             "glass", "glassChamber", "glassPaint", "walkInspector", "oxflow", "oxcost",
+                             "oxviews", "oxsimulate", "oxdevelop", "oxgeometry", "oxjoints", "oxsolids",
+                             "oxbuildingcost", "oxcomponents", "oxprofiles", "oxsection",
+                             "oxparameters", "oxphysical", "oxmembers", "oxstreet", "oxsurveyBoard", "oxsurveyMath",
+                             "oxproduction", "oxstreetroute", "oxstreetcost"}:
             yield path
     for name in ("oxserver.cjs", "oxtrace.cjs", "oxhook.cjs"):
         yield TOOLS / name
