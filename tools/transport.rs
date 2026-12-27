@@ -125,8 +125,8 @@ impl Page {
         }
     }
 
-    fn bake(&mut self, walls: &[Wall], rays: &[Ray]) {
-        let mut field = vec![[0f32; 4]; STRIDE * STRIDE];
+    fn bake(&mut self, walls: &[Wall], rays: &[Ray], field: &mut [[f32; 4]]) {
+        field.fill([0.; 4]);
         for &id in &self.walls {
             let [x, z, u, v, w, d, top, r, g, b] = walls[id];
             let x = x - (self.x * PAGE as i32) as f32 + HALO as f32;
@@ -314,25 +314,35 @@ pub fn compile() -> io::Result<()> {
             reused += 1;
         }
     }
+    drop(cached);
+    drop(previous);
+    drop(raw);
     let rays = rays();
     let workers = thread::available_parallelism()?.get().min(6);
+    // Adjacent pages through the centre need up to 33² samples each,
+    // against 9² in open country. Interleave misses in survey order.
+    let mut batches: Vec<_> = (0..workers).map(|_| Vec::new()).collect();
+    for (i, page) in pages.iter_mut().filter(|p| p.data.is_empty()).enumerate() {
+        batches[i % workers].push(page);
+    }
     thread::scope(|scope| {
         let walls = &walls;
         let rays = &rays;
-        let chunk = pages.len().div_ceil(workers).max(1);
-        for batch in pages.chunks_mut(chunk) {
+        for batch in batches.into_iter().filter(|b| !b.is_empty()) {
             scope.spawn(move || {
+                let mut field = vec![[0.; 4]; STRIDE * STRIDE];
                 for p in batch {
-                    if p.data.is_empty() {
-                        p.bake(walls, rays);
-                    }
+                    p.bake(walls, rays, &mut field);
                 }
             });
         }
     });
     let mut cache = io::BufWriter::new(fs::File::create(&args[3])?);
     let mut grid = vec![0u32; GRID * GRID];
-    let mut atlas = vec![];
+    let slots: usize = pages.iter().map(|p| p.scale * p.scale).sum();
+    let layers = slots.div_ceil(ROW * ROW) * LAYERS;
+    assert!(slots > 0 && layers <= 256);
+    let mut atlas = vec![0; layers * WIDTH * WIDTH * 4];
     let mut slot = 0;
     let scales: HashMap<_, _> = pages.iter().map(|p| ((p.x, p.z), p.scale)).collect();
     for p in &mut pages {
@@ -349,9 +359,6 @@ pub fn compile() -> io::Result<()> {
                 let layer = slot / (ROW * ROW) * LAYERS;
                 let x = slot % ROW * SLOT;
                 let y = slot / ROW % ROW * SLOT;
-                if x == 0 && y == 0 {
-                    atlas.resize((layer + LAYERS) * WIDTH * WIDTH * 4, 0u8);
-                }
                 // Place the three elevations of each quantity together for
                 // a single hardware trilinear lookup. Keep cache pages unchanged.
                 for k in 0..LAYERS {
@@ -378,7 +385,6 @@ pub fn compile() -> io::Result<()> {
         reused,
         atlas.len()
     );
-    assert!(slot > 0 && atlas.len() <= WIDTH * WIDTH * 4 * 256);
     let mut output = io::BufWriter::new(io::stdout().lock());
     for word in grid {
         output.write_all(&word.to_le_bytes())?;

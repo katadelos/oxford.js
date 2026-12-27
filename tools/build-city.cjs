@@ -1,8 +1,7 @@
 // Compile both canvas layouts from the same module snapshot. A loopback
 // server keeps the terrain and scene bytes off the browser debug protocol.
-const {spawn,execFileSync}=require('node:child_process')
+const {spawn,execFile,execFileSync}=require('node:child_process')
 const {once}=require('node:events')
-const {chromium}=require('playwright')
 const path=require('node:path')
 const fs=require('node:fs')
 const http=require('node:http')
@@ -22,13 +21,37 @@ const folder=path.join(site,'src/data')
 const webgpu=process.argv[3]==='--webgpu'
 const windrushOnly=process.argv[3]==='--windrush'
 const pagesOnly=webgpu||windrushOnly||process.argv[3]==='--pages-only'
-const cache=path.join(root,'.cache/oxford',pagesOnly?'city':'city-local')
+const cache=path.join(root,'.cache/oxford/city')
 const temp=path.dirname(site)
 const native=path.join(temp,'world-compiler')
 const packets={}
 let previous={},priorTiles={},hits=0
 const compiled={}
-const clone=(from,to)=>fs.promises.copyFile(from,to,fs.constants.COPYFILE_FICLONE)
+const checksums={}
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+const started=performance.now()
+const elapsed=()=>((performance.now()-started)/1000).toFixed(1)+'s'
+
+// Published packets are immutable. Link the same bytes into each snapshot,
+// checking their contents on reuse (an edit via dist can affect both links).
+let cached={},bakes={}
+function valid(name,hash){
+  try{return digest(fs.readFileSync(path.join(cache,name)))===hash}
+  catch(e){
+    if(e.code==='ENOENT')return false
+    throw e
+  }
+}
+function restore(name,file){
+  if(!cached[name]||!valid(name,cached[name]))return false
+  fs.linkSync(path.join(cache,name),file)
+  checksums[path.relative(temp,file)]=cached[name]
+  return true
+}
+async function write(file,data){
+  checksums[path.relative(temp,file)]=digest(data)
+  await fs.promises.writeFile(file,data)
+}
 
 async function archive(file,raw,level=6){
   if(windrushOnly){
@@ -39,22 +62,27 @@ async function archive(file,raw,level=6){
   if(!/^\d+\.bin$/.test(path.basename(file))){
     const key=level+'-'+createHash('sha256').update(raw).digest('hex')
     packets[key]=path.relative(temp,file)
-    if(previous[key]&&fs.existsSync(path.join(cache,previous[key]))){
-      await clone(path.join(cache,previous[key]),file)
+    if(previous[key]&&restore(previous[key],file)){
       hits++
-      return (await fs.promises.stat(file)).size
+      return fs.statSync(file).size
     }
   }
   const data=await compress(raw,{level,chunkSize:128*1024})
-  await fs.promises.writeFile(file,data)
+  await write(file,data)
   return data.length
 }
 
 // Keep the viewer script separate so it can be rebuilt independently.
-function copyCity(from,to){
-  const mode=fs.constants.COPYFILE_FICLONE
-  fs.cpSync(path.join(from,'pages/src/data'),path.join(to,'pages/src/data'),{recursive:true,mode})
-  if(!pagesOnly)fs.copyFileSync(path.join(from,'relief.bin'),path.join(to,'relief.bin'),mode)
+function copyCity(from,to,files){
+  const dirs=new Set()
+  for(const file of files){
+    const dir=path.dirname(file)
+    if(!dirs.has(dir)){
+      fs.mkdirSync(path.join(to,dir),{recursive:true})
+      dirs.add(dir)
+    }
+    fs.linkSync(path.join(from,file),path.join(to,file))
+  }
 }
 
 // Difference adjacent heights modulo 65536. The worker reverses this
@@ -82,9 +110,16 @@ async function survey(name,bytes){
 }
 
 // Record the actual dependency graph for local viewer-only edits.
-const dependencies=new Set(['tools/world.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs','tools/build.py','tools/build-city.cjs','index.html'])
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8').split('<script type="module">')[0]
-let compiler,terrain
+const dependencies=new Set(['tools/world.rs','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs',
+  'tools/build.py','tools/build-city.cjs','src/data/terrain.bin'])
+// The compiler needs the survey source and painting URLs, not the viewer UI.
+let html
+// Budget both unculled layouts before allocating private worker heaps.
+// A container may see the entire host's CPUs and physical RAM.
+const memory=Math.min(totalmem(),process.constrainedMemory()||Infinity)/1024**3
+const parallel=!windrushOnly&&memory>=14&&availableParallelism()>=4
+const workers=parallel&&memory>=20?Math.min(3,Math.floor((availableParallelism()-4)/2)):0
+let compiler,terrain,worker,nativeReady
 
 async function bundle(entry,prebuilt=false,gpu=false){
   const result=await build({
@@ -101,8 +136,11 @@ async function bundle(entry,prebuilt=false,gpu=false){
     loader:{'.wgsl':'text'},
     define:{'import.meta.windrushOnly':String(windrushOnly),'import.meta.webgpu':String(gpu),'import.meta.worldCompiler':String(entry==='tools/compile-city.js'),'import.meta.pagesOnly':String(pagesOnly),'import.meta.packed':String(entry==='src/app.js'),'import.meta.prebuilt':String(prebuilt)}
   })
-  if(entry==='tools/compile-city.js'){
-    for(const file of Object.keys(result.metafile.inputs))if(!file.startsWith('.cache/'))dependencies.add(file)
+  if(entry!=='src/app.js'){
+    // Node resolves symlinks to installed packages outside a pinned
+    // scene. Installed dependencies are tracked by package and recipe.
+    for(const file of Object.keys(result.metafile.inputs))
+      if(!file.includes('node_modules/'))dependencies.add(file)
   }
   return result.outputFiles[0].contents
 }
@@ -127,6 +165,8 @@ async function compile(browser,hasTouch){
     if('http://'+req.headers.host!==origin)return res.writeHead(403).end()
     if(req.method==='GET'){
       if(url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html)
+      if(url==='/tools/relief-worker.js')
+        return res.writeHead(200,{'Content-Type':'text/javascript'}).end(worker)
       if(url==='/tools/compile-city.js')
         return res.writeHead(200,{'Content-Type':'text/javascript'}).end(compiler)
       if(url==='/src/data/terrain.bin'||/^\/assets\/[\w-]+\/[\w.-]+\.(webp|jpg)$/.test(url)){
@@ -135,14 +175,17 @@ async function compile(browser,hasTouch){
         return res.end(await fs.promises.readFile(path.join(site,url)))
       }
     }else if(req.method==='POST'&&req.headers.origin===origin){
+      if(!url.startsWith('/city/')&&!url.startsWith('/survey/'))await nativeReady
       if(!hasTouch&&url==='/courses')return res.end(execFileSync(native,['courses'],{input:await buffer(req),maxBuffer:2*1024*1024}))
       const lighting=hasTouch&&url==='/transport'
       const surfaces=url==='/surfaces'
       if(surfaces||lighting||url==='/lanterns'||url==='/layout'||!hasTouch&&url==='/visibility'){
         const args=[url.slice(1)]
-        if(lighting)args.push(path.join(cache,'transport'),path.join(temp,'transport'))
-        if(url==='/lanterns')args.push(path.join(cache,'lanterns-'+layout),path.join(temp,'lanterns-'+layout))
-        if(surfaces)args.push(path.join(cache,'surfaces-'+layout),path.join(temp,'surfaces-'+layout))
+        if(lighting||surfaces||url==='/lanterns'){
+          const name=lighting?'transport':args[0]+'-'+layout
+          const source=bakes[name]&&valid(name,bakes[name])?cache:path.join(temp,'empty')
+          args.push(path.join(source,name),path.join(temp,name))
+        }
         const child=spawn(native,args,{stdio:['pipe','pipe','inherit']})
         const done=once(child,'close')
         req.pipe(child.stdin)
@@ -157,19 +200,18 @@ async function compile(browser,hasTouch){
       if(url==='/tiles'){
         // Resolve a batch before the browser builds runs, LODs or packed columns.
         const batch=JSON.parse(await buffer(req))
-        const matches=await Promise.all(batch.map(async([id,digest])=>{
+        const matches=batch.map(([id,digest])=>{
           if(!Number.isSafeInteger(id)||id<0||!/^[0-9a-f]{64}$/.test(digest))throw Error('Invalid tile')
           const key=layout+'/'+digest,old=priorTiles[key]
           keys.set(id,key)
           if(!old)return null
           const file=path.join(output,id+'.bin')
-          try{await clone(path.join(cache,old.path),file)}
-          catch(e){if(e.code==='ENOENT')return null;throw e}
+          if(!restore(old.path,file))return null
           compiled[key]={...old,path:path.relative(temp,file)}
           reused++
           total+=old.size
           return old.info
-        }))
+        })
         return res.end(JSON.stringify(matches))
       }
       if(hasTouch&&/^\/survey\/(horizon|relief|\d+\/\d+\/\d+)$/.test(url)){
@@ -186,7 +228,7 @@ async function compile(browser,hasTouch){
           const key=keys.get(Number(path.basename(file,'.bin')))
           if(key)compiled[key]={path:path.relative(temp,file),size,info:JSON.parse(req.headers['x-tile'])}
         }else{
-          await fs.promises.writeFile(file,raw)
+          await write(file,raw)
           total+=raw.length
         }
         return res.writeHead(204).end()
@@ -201,46 +243,62 @@ async function compile(browser,hasTouch){
   try{
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve))
     origin='http://127.0.0.1:'+server.address().port
+    await page.addInitScript(n=>{globalThis.reliefWorkers=n},workers)
     await page.goto(origin+'/#witney')
     const {tiles,instances}=await page.evaluate(async()=>{
       const {stats}=await import('/tools/compile-city.js')
       return stats
     })
-    console.log(hasTouch?'Touch':'Desktop',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
+    console.log(elapsed(),hasTouch?'Touch':'Desktop',tiles,'tiles,',reused,'reused before packing,',instances,'instances,',Math.round(total/1024),'KiB compressed')
   }finally{
     server.close()
     await page.close()
   }
 }
 async function main(){
+  if(process.argv.includes('--offline-only'))return viewer('offline.bin',false)
   require('./webgpu/rooms.cjs')(site)
   if(webgpu)return viewer('viewer.bin',true,true)
-  const reuse=process.argv[3]==='--reuse'
+  const reuse=process.argv.includes('--reuse')
   await Promise.all([viewer('viewer.bin',true),viewer('webgpu.bin',true,true),
     !pagesOnly&&viewer('offline.bin',false),!reuse&&city()])
 }
 async function city(){
-  compiler=await bundle('tools/compile-city.js')
+  html=fs.readFileSync(path.join(temp,'compiler.html'),'utf8')
+  const scripts=await Promise.all([bundle('tools/compile-city.js'),bundle('tools/relief-worker.js')])
+  compiler=scripts[0]
+  worker=scripts[1]
   terrain=fs.readFileSync(path.join(root,'src/data/terrain.bin'))
   const manifest=path.join(cache,'city.json')
-  const runtime=[process.version,process.versions.zlib,process.arch,require('playwright/package.json').version].join('/')
+  const chrome=process.env.CHROME
+  const browserFile=chrome&&fs.statSync(chrome,{bigint:true})
+  const runtime=[process.version,process.versions.zlib,process.platform,process.arch,require('playwright/package.json').version,
+    chrome,browserFile?.size,browserFile?.mtimeNs,require('esbuild').version,execFileSync('rustc',['--version']).toString().trim()].join('/')
   // Invalidate derived tiles for changes to the format or processing code.
   const format=createHash('sha256')
   for(const file of ['tools/world.rs','tools/build-city.cjs','tools/compile-city.js','tools/instance-packing.js',
-    'tools/relief.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
+    'tools/relief.js','tools/relief-worker.js','tools/aerial.js','tools/visibility.js','tools/finishes.js','src/core/facade.js','src/core/occlusion.js','src/core/instanceRuns.js','lib/three.module.min.js','lib/three.core.min.js','.cache/oxford/node_modules/meshoptimizer/package.json'])
     format.update(fs.readFileSync(path.join(root,file)))
-  const recipe=format.digest('hex')
-  const key=createHash('sha256').update(recipe).update(fs.readFileSync(path.join(root,'tools/lanterns.rs'))).update(fs.readFileSync(path.join(root,'tools/transport.rs'))).update(fs.readFileSync(path.join(root,'tools/surfaces.rs'))).update(html).update(compiler).update(terrain).digest('hex')
+  const recipe=format.update(worker).digest('hex')
+  const inputs=createHash('sha256').update(recipe)
+  for(const file of ['tools/build.py','tools/lanterns.rs','tools/transport.rs','tools/surfaces.rs'])
+    inputs.update(fs.readFileSync(path.join(root,file)))
+  const key=inputs.update(html).update(compiler).update(terrain).digest('hex')
   function saveDependencies(files){
-    if(!pagesOnly&&process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(files))
+    fs.writeFileSync(path.join(temp,'dependencies.json'),JSON.stringify(files))
   }
   if(!windrushOnly&&fs.existsSync(manifest)){
-    const last=JSON.parse(fs.readFileSync(manifest))
-    if(last.runtime===runtime){
+    let last
+    try{last=JSON.parse(fs.readFileSync(manifest))}
+    catch(e){if(!(e instanceof SyntaxError))throw e}
+    if(last?.runtime===runtime&&last.checksums&&last.bakes){
+      cached=last.checksums
+      bakes=last.bakes
       previous=last.packets
       if(last.recipe===recipe)priorTiles=last.compiled
-      if(last.key===key&&!last.dependencies.some(file=>file.startsWith('assets/'))){
-        copyCity(cache,temp)
+      if(last.key===key&&!last.dependencies.some(file=>file.startsWith('assets/'))&&
+         Object.entries(cached).every(([name,sum])=>valid(name,sum))){
+        copyCity(cache,temp,Object.keys(cached))
         saveDependencies([...dependencies].sort())
         console.log('Reusing compiled city')
         return
@@ -248,13 +306,14 @@ async function city(){
     }
   }
   fs.mkdirSync(path.join(folder,'terrain'),{recursive:true})
-  execFileSync('rustc',['--edition','2021','-O',path.join(root,'tools/world.rs'),'-o',native])
-  const browser=await chromium.launch({executablePath:process.env.CHROME})
+  const {chromium}=require('playwright')
+  const browser=await chromium.launch({executablePath:chrome})
   try{
-    // Each layout holds the full unculled city until its last tile.
-    if(!windrushOnly&&totalmem()>=14*1024**3&&availableParallelism()>=4)
-      await Promise.all([compile(browser,true),compile(browser,false)])
-    else for(const touch of [true,false])await compile(browser,touch)
+    // Compile Rust in parallel with parsing, grading and the western survey.
+    nativeReady=promisify(execFile)('rustc',['--edition','2021','-O',path.join(root,'tools/world.rs'),'-o',native])
+    console.log('Compiling city:',parallel?'parallel':'sequential','layouts,',workers,'relief workers per layout')
+    await Promise.all([nativeReady,parallel?Promise.all([compile(browser,true),compile(browser,false)]):
+      compile(browser,true).then(()=>compile(browser,false))])
   }finally{
     await browser.close()
   }
@@ -263,11 +322,18 @@ async function city(){
   saveDependencies(files)
   console.log(hits,'cached archives,',Object.keys(packets).length,'distinct packets')
   const staged=path.join(temp,'next-city')
-  copyCity(temp,staged)
-  for(const name of ['transport','surfaces-mobile','surfaces-desktop','lanterns-mobile','lanterns-desktop'])
+  copyCity(temp,staged,Object.keys(checksums))
+  for(const name of ['transport','surfaces-mobile','surfaces-desktop','lanterns-mobile','lanterns-desktop']){
+    bakes[name]=digest(fs.readFileSync(path.join(temp,name)))
     fs.renameSync(path.join(temp,name),path.join(staged,name))
-  fs.writeFileSync(path.join(staged,'city.json'),JSON.stringify({key,runtime,recipe,compiled,dependencies:files,packets}))
-  if(fs.existsSync(cache))fs.renameSync(cache,path.join(temp,'previous-city'))
-  fs.renameSync(staged,cache)
+  }
+  fs.writeFileSync(path.join(staged,'city.json'),JSON.stringify({key,runtime,recipe,compiled,dependencies:files,packets,checksums,bakes}))
+  const old=path.join(temp,'previous-city')
+  if(fs.existsSync(cache))fs.renameSync(cache,old)
+  try{fs.renameSync(staged,cache)}
+  catch(e){
+    if(fs.existsSync(old))fs.renameSync(old,cache)
+    throw e
+  }
 }
 main().catch(error=>{console.error(error);process.exitCode=1})

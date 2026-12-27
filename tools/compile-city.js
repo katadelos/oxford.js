@@ -1,7 +1,7 @@
 import {compileAerial} from './aerial.js'
 import {finishes} from './finishes.js'
 import {visibility} from './visibility.js'
-import {shareRelief,aerialVertices,prepareRelief,buildingRelief,collectFrontages} from './relief.js'
+import {shareRelief,compileRelief,collectFrontages} from './relief.js'
 import * as T from 'three'
 import {architecture,gradeOxford} from '../src/city.js'
 import {workshop} from '../src/core/scene.js'
@@ -35,18 +35,19 @@ import {instancePage} from './instance-packing.js'
 // Frame the gzip stream so WebKit can bind a street while later streets
 // are in flight. Charge the tile budget for the decoded GPU buffers.
 const encoder=new TextEncoder(),packets=[]
+const padding=Array.from({length:8},(_,n)=>new Uint8Array(n))
 let bytes=0,parts=[],decoded=0
 function store(array){
   const offset=bytes
   parts.push(array)
   const pad=(-array.byteLength)&7
-  if(pad)parts.push(new Uint8Array(pad))
+  if(pad)parts.push(padding[pad])
   bytes+=array.byteLength+pad
   return [array.constructor.name,offset,array.length]
 }
-function emit(record,metadata){
+function emit(record,unbudgeted=0){
   const json=encoder.encode(JSON.stringify(record))
-  decoded+=8+(record.packed?.size??bytes)+(metadata??json.length)
+  decoded+=8+(record.packed?.size??bytes)+json.length-unbudgeted
   packets.push(new Uint32Array([bytes,json.length]),...parts,json)
   parts=[]
   bytes=0
@@ -92,13 +93,13 @@ function rectangles(key,rows,stride){
 
 // The valley is playable with its own terrain and atlas. Its plots and
 // door markers are also part of the full world, so record them only once.
-const fixtures=new Map(),programs=new Map()
-const lights=lightPlan((mesh,values)=>fixtures.set(mesh,values))
+const fixtures=new WeakMap(),programs=new Map()
+let lights=lightPlan((mesh,values)=>fixtures.set(mesh,values))
 const local=new T.Group(),windrush=workshop(local)
 // Snapshot the same initial relief used by local construction, before
 // the district builders start levelling their own streets and railways.
 let initialRelief
-if(mobile&&!import.meta.pagesOnly){
+if(mobile&&!import.meta.windrushOnly){
   const {field,valley}=surveyGrid()
   initialRelief=post('/survey/relief',new Blob([field,valley]))
 }
@@ -145,24 +146,26 @@ function capture(group,builder,western){
 async function atlas(regional,walls){
   // Share the structural survey with the daylight bake. Lamp records
   // precede the lists, so streamed tile addresses remain independent.
-  const map=lights.lightMap(),sources=new Float32Array(1+4*lights.kinds.length)
+  const sources=new Float32Array(1+4*lights.kinds.length)
   sources[0]=lights.kinds.length
   for(let i=0;i<lights.kinds.length;i++){
     for(let j=0;j<3;j++)sources[1+4*i+j]=lights.lamps[3*i+j]
     sources[4+4*i]=lights.kinds[i]
   }
-  const response=await post('/lanterns',new Blob([sources,...walls]))
-  const field=new Float32Array(await response.arrayBuffer())
+  // Paint the ground and index the lamps while the host bakes their field.
+  const request=post('/lanterns',new Blob([sources,...walls]))
+  const map=lights.lightMap()
+  emit({ground:captureGround(regional,store)})
+  const field=new Float32Array(await (await request).arrayBuffer())
   if(field.length!==4*1025+12*lights.kinds.length)throw Error('Incomplete lamp field')
   map.set(field,4*(cells*cells+townCells*townCells))
-  emit({ground:captureGround(regional,store)})
   emit({atlas:store(map),lamps:store(new Float64Array(lights.lamps)),prismatic:store(new Uint8Array(lights.prismatic))})
+  await write(regional?'windrush':'atlas')
 }
 capture(local,windrush,true)
 if(mobile)await write('western')
 const westWalls=structuralSolids([local])
 await atlas(true,[westWalls])
-await write('windrush')
 const group=new T.Group()
 if(!import.meta.windrushOnly){
   for(const _ of gradeOxford()){}
@@ -178,7 +181,14 @@ if(!import.meta.windrushOnly){
 if(mobile){
   // Maps and the visiting aircraft need polygons. Walking uses the
   // exact collision grid and can start without any map outlines.
-  emit({sizes:store(new Uint32Array(outlines.map(p=>p.length))),vertices:store(new Float64Array(outlines.flat(2)))})
+  const sizes=Uint32Array.from(outlines,p=>p.length)
+  const vertices=new Float64Array(2*sizes.reduce((a,b)=>a+b,0))
+  let i=0
+  for(const line of outlines)for(const [x,z] of line){
+    vertices[i++]=x
+    vertices[i++]=z
+  }
+  emit({sizes:store(sizes),vertices:store(vertices)})
   await write('outlines')
 }
 // Both layouts share the finished survey. Capture it after the railways,
@@ -198,16 +208,14 @@ const survey=mobile&&terrain()
 const walls=[westWalls,structuralSolids([group])]
 const lighting=mobile&&post('/transport',new Blob(walls))
 const surfaceBake=bakeSurfaces([local,group],post)
-if(!import.meta.windrushOnly){
-  await atlas(false,walls)
-  await write('atlas')
-}
+const atlasBake=!import.meta.windrushOnly&&atlas(false,walls)
 
 // Always keep LOD switches and their children together. Partition on
 // measured world bounds, weighting dense streets by their instance data.
 const tiles=[],families=[]
 function partition(root){
   const streets=[],structure=new Map(),ornament=new Map(),detail=[],fine=[],skyline=[],wide=[],painted=new Map()
+  const bounds=new T.Sphere(),part=new T.Sphere()
   function gather(o){
     if(o.userData.herd)for(const animal of o.userData.herd){
       const [x,z]=world(...animal)
@@ -215,10 +223,13 @@ function partition(root){
     }
     if(o.isGroup){
       o.children.forEach(gather)
+      // Tiles own the leaves from here. Preserve their parent chains for
+      // branch records, but don't pin retired streets through the root.
+      o.children.length=0
       return
     }
     let cost=0
-    const bounds=new T.Sphere(),part=new T.Sphere()
+    bounds.makeEmpty()
     o.traverse(mesh=>{
       cost+=750
       if(!mesh.isMesh)return
@@ -330,8 +341,9 @@ async function layout(){
   if(i!==output.length)throw Error('Unexpected packet layout')
   families.length=0
 }
-await layout()
-const surfaces=await surfaceBake
+// The atlas owns the packet writer until this join.
+const [surfaces]=await Promise.all([surfaceBake,layout(),atlasBake])
+lights=null
 
 function paintRecord(m){
   const {type,name,userData,defines,side,vertexColors,opacity,transparent,alphaTest,depthWrite,depthTest,
@@ -346,7 +358,7 @@ function paintRecord(m){
 // archive record before computing tile ownership so shared paint survives
 // retirement of its first street. Keep the original materials untouched for
 // animated meshes, textured surfaces and custom interior shaders.
-const opaque=new Map(),aliases=new Map()
+const opaque=new Map(),aliases=new WeakMap()
 const workshopDefines=new Set(['BOX','BOND','MASONRY','PROFILE','JOINERY','PANE'])
 function paintAsset(mesh){
   // Touch streaming selects streets by decoded packet size. Renumbering
@@ -387,7 +399,7 @@ function recordProgram(mesh){
 // Store repeated geometry, paints and textures in a shared dictionary.
 // Single-tile resources travel with the street which actually uses them.
 const relief=new WeakSet()
-const owners=new Map(),shared=new Set(),heavy=new Map()
+const owners=new WeakMap(),shared=new Set(),heavy=new WeakMap()
 for(const [i,tile] of tiles.entries()){
   function use(asset){
     if(!asset)return
@@ -432,14 +444,17 @@ function catalogue(save){
 const sphere=s=>s&&[...s.center.toArray(),s.radius]
 function attribute(a,index=false){
   let data=a.array
-  // Adjacent triangles usually differ by just a few vertex indices.
-  if(index){
+  // Difference neighbouring indices only for compression. The cache
+  // key can consume the original index column directly.
+  if(index&&!probing){
     data=data.slice()
     for(let i=data.length-1;i>0;i--)data[i]-=data[i-1]
   }
   return [store(data),a.itemSize,a.normalized]
 }
-let probing=false
+const prepared=new WeakMap()
+const frontageInputs=new Set()
+let probing=null
 let shapes=[],paints=[],textures=[],nodes=[],batches=instancePage()
 const geometry=catalogue(g=>{
   // The window workshop already describes every vertex in these profiles.
@@ -456,12 +471,18 @@ const geometry=catalogue(g=>{
     for(const a of Object.values(g.attributes))decoded+=a.array.byteLength
     return
   }
-  const variants=!probing&&relief.has(g)?(g.userData.buildings?buildingRelief(g):prepareRelief(g)):null
-  const skyline=aerialVertices(g,variants)
+  // The sealed dictionary skips shared shapes on lookup. Each remaining
+  // relief is visited once per tile, even if several meshes use it.
+  let shape
+  if(relief.has(g)){
+    if(!probing)shape=prepared.get(g)??compileRelief(g)
+    else if(globalThis.reliefWorkers&&g.index.count>=384)probing.push(g)
+  }
+  const {attributes:columns,index}=shape??g
   const attributes={}
-  for(const [name,a] of Object.entries(g.attributes))attributes[name]=attribute(a)
-  const levels=variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
-  shapes.push({type:g.type,levels,skyline,buildings:probing?g.userData.buildings:g.userData.ranges,attributes,index:g.index&&attribute(g.index,true),sphere:sphere(g.boundingSphere),
+  for(const [name,a] of Object.entries(columns))attributes[name]=attribute(a)
+  const levels=shape?.variants?.map(({index,error,shadow,aerial})=>({index:attribute(index,true),error,shadow,aerial}))
+  shapes.push({type:g.type,levels,skyline:shape?.skyline,buildings:probing?g.userData.buildings:shape?.ranges,attributes,index:index&&attribute(index,true),sphere:sphere(g.boundingSphere),
     parameters:g.type==='CylinderGeometry'?g.parameters:undefined,groups:g.groups})
 })
 const images=new WeakMap()
@@ -486,17 +507,22 @@ function flush(first,shapeCount){
   // Keep the mobile street budget independent of the visibility index.
   // Append the index after the compressed columns so it cannot change
   // a packet boundary, geometry offset or the cost of its metadata.
-  let metadata
+  let extra=0
   if(indices.length){
-    metadata=encoder.encode(JSON.stringify(page)).length
-    packed.runs=bytes
+    // Both objects already have fields. Subtract the exact ASCII suffix
+    // from the encoded length instead of serialising the whole page twice.
+    function attach(record,length){
+      record.runs=length
+      extra+=',"runs":'.length+String(length).length
+    }
+    attach(packed,bytes)
     for(const [node,runs] of indices){
-      node.runs=runs.byteLength
+      attach(node,runs.byteLength)
       store(runs)
     }
     indices.length=0
   }
-  emit(page,metadata)
+  emit(page,extra)
   shapes=[];paints=[];textures=[];nodes=[];batches=instancePage()
 }
 let count=0,instances=0
@@ -504,7 +530,8 @@ function visit(o,parent,lod,branch=false){
   const id=++count
   const {footprints,horizonShape,herd,...data}=o.userData
   if(horizonShape)data.horizonShape=geometry(horizonShape)
-  if(o.matrixAutoUpdate)o.updateMatrix()
+  // capture updated all matrices before partitioning. Relief registration
+  // and frontage proxies write their local transforms directly.
   const node={parent,type:o.type,data,lod,name:o.name||undefined,
     matrix:o.matrix.equals(identity)?undefined:o.matrix.toArray(),
     flags:+o.castShadow+2*o.receiveShadow+4*o.visible+8*o.frustumCulled,order:o.renderOrder||undefined}
@@ -512,11 +539,20 @@ function visit(o,parent,lod,branch=false){
     node.geometry=geometry(o.geometry)
     node.material=material(paintAsset(o))
     // A shared dictionary can change contents without changing the ids.
-    // Include inputs read by the offline visibility and frontage passes.
+    // Include inputs read by visibility, surface finishes and frontage
+    // proxies. Zero is an explicit bond, distinct from a missing define.
     if(probing){
       const {defines,transparent,alphaTest,map,depthWrite}=o.material
+      node.bond=defines?.BOND
       node.placement=[o.matrixWorld.elements,!!o.bindInstances,!!defines?.BOX,transparent,alphaTest,
         !!map,depthWrite,o.geometry.type,sphere(o.geometry.boundingSphere)]
+      const g=o.geometry
+      if(o.userData.relief&&!o.isInstancedMesh&&shared.has(g)&&!frontageInputs.has(g)){
+        // Local shapes already contribute their columns. A shared shape
+        // can change paint or normals without moving its bounding sphere.
+        frontageInputs.add(g)
+        node.frontageInputs=[...Object.values(g.attributes),g.index].map(a=>attribute(a))
+      }
     }
     if(o.isInstancedMesh){
       if(fixtures.has(o))node.fixtures=store(fixtures.get(o))
@@ -625,30 +661,81 @@ function assemble({root,items}){
 // Fingerprint the actual uncompressed inputs, including local resource
 // numbering, parent transforms and per-instance data. Global survey and
 // shared dictionaries are emitted independently on every city change.
+let scratch=new Uint8Array(0)
 async function fingerprint(tile){
-  probing=true
+  probing=tile.relief=[]
   assemble(tile)
-  probing=false
+  frontageInputs.clear()
+  probing=null
   // Digest the typed columns directly. Blob would snapshot every slice,
   // then copy the entire packet back from browser storage for hashing.
   let length=0
   for(const part of packets)length+=part.byteLength
-  const data=new Uint8Array(length)
+  // WebCrypto snapshots its input on invocation. Reuse a single staging
+  // buffer across all outstanding digests, sized for the largest tile.
+  if(length>scratch.length)scratch=new Uint8Array(length)
   let offset=0
   for(const part of packets){
-    data.set(new Uint8Array(part.buffer,part.byteOffset,part.byteLength),offset)
+    scratch.set(new Uint8Array(part.buffer,part.byteOffset,part.byteLength),offset)
     offset+=part.byteLength
   }
   packets.length=decoded=0
-  const digest=await crypto.subtle.digest('SHA-256',data)
+  const digest=await crypto.subtle.digest('SHA-256',scratch.subarray(0,length))
   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
 }
-let population=0
-for(let first=0;first<tiles.length;first+=24){
-  const batch=tiles.slice(first,first+24)
+
+// Only send cache misses. Keep one chunk in flight per worker and give
+// the longest ranges a head start. Completion order never assigns IDs.
+const workers=[]
+function startWorker(){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker('/tools/relief-worker.js',{type:'module'})
+    worker.onerror=event=>reject(Error('Relief worker startup failed: '+event.message))
+    worker.onmessage=()=>resolve(worker)
+  })
+}
+async function simplify(tiles){
+  const jobs=[]
+  let chunk
+  for(const tile of tiles)for(const g of tile.relief){
+    if(!chunk||chunk.cost>=32768){
+      chunk={cost:0,shapes:[]}
+      jobs.push(chunk)
+    }
+    chunk.cost+=g.index.count
+    chunk.shapes.push(g)
+  }
+  if(!jobs.length)return
+  jobs.sort((a,b)=>a.cost-b.cost)
+  const additional=Math.min(jobs.length,globalThis.reliefWorkers)-workers.length
+  if(additional>0)workers.push(...await Promise.all(Array.from({length:additional},startWorker)))
+  await Promise.all(workers.map(async worker=>{
+    while(jobs.length){
+      const {shapes}=jobs.pop()
+      const results=await new Promise((resolve,reject)=>{
+        worker.onmessage=({data})=>resolve(data)
+        worker.onerror=event=>reject(Error('Relief worker failed: '+event.message))
+        worker.onmessageerror=()=>reject(Error('Invalid relief worker response'))
+        worker.postMessage(shapes.map(g=>({attributes:g.attributes,index:g.index,buildings:g.userData.buildings})))
+      })
+      for(let i=0;i<shapes.length;i++)prepared.set(shapes[i],results[i])
+    }
+  }))
+}
+const batchSize=24
+async function lookup(first){
+  if(first>=tiles.length)return
+  const batch=tiles.slice(first,first+batchSize)
   const keys=await Promise.all(batch.map(async(tile,i)=>[first+i,await fingerprint(tile)]))
   const cached=await (await post('/tiles',JSON.stringify(keys))).json()
-  if(!mobile)await visibility(batch.filter((_,i)=>!cached[i]),post)
+  return {first,batch,cached}
+}
+async function prepare({batch,cached}){
+  const missing=batch.filter((_,i)=>!cached[i])
+  await Promise.all([simplify(missing),!mobile&&visibility(missing,post)])
+}
+let population=0
+async function pack({first,batch,cached}){
   for(const [i,tile] of batch.entries()){
     const {bounds,kind,root}=tile
     let info=cached[i]
@@ -660,8 +747,22 @@ for(let first=0;first<tiles.length;first+=24){
     population+=info.instances
     const reach=kind==='ornament'||kind==='structure'?Math.max(...tile.items.map(({o})=>o.userData.maxRange??800)):kind==='fine'?90:undefined
     manifest.push({bounds,western:root===local,kind,reach,bytes:info.bytes,nodes:info.nodes,libraries:tile.libraries})
+    tile.items.length=0
+    for(const g of tile.relief)prepared.delete(g)
+    tile.relief.length=0
   }
 }
+// One batch per stage. Dispatch work before fingerprinting the following
+// batch. The packet writer is synchronous for both probing and packing,
+// and only the oldest batch ever writes archives or manifest entries.
+let next=await lookup(0),current
+while(next){
+  const [,following]=await Promise.all([prepare(next),lookup(next.first+batchSize),current&&pack(current)])
+  current=next
+  next=following
+}
+if(current)await pack(current)
+for(const worker of workers)worker.terminate()
 await Promise.all([...pending,survey,lighting])
 await post('/city/tiles.json',JSON.stringify(manifest))
 export const stats={tiles:tiles.length,instances:population}

@@ -396,6 +396,14 @@ export function aerialVertices(g,levels){
   return limit
 }
 
+// The worker and inline compiler must perform the same in-place weld,
+// simplification and vertex reordering before the archive sees a column.
+export function compileRelief(g){
+  const variants=g.userData.buildings?buildingRelief(g):prepareRelief(g)
+  const skyline=aerialVertices(g,variants)
+  return {attributes:g.attributes,index:g.index,variants,skyline,ranges:g.userData.ranges}
+}
+
 // Recognise independently built courses and repeated elevations before
 // dictionary ownership is assigned. The key only narrows the search.
 // Verify every attribute, triangle and building boundary before sharing.

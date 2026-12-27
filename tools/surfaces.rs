@@ -31,6 +31,32 @@ struct Solid {
     half: Point,
 }
 
+// Keep one copy of the survey. The same 32-byte records feed the page
+// hashes and the ray tracer, including on a fully cached build.
+#[derive(Clone, Copy)]
+struct Solids<'a>(&'a [u8]);
+
+impl Solids<'_> {
+    fn record(&self, id: u32) -> &[u8] {
+        let start = id as usize * 32;
+        &self.0[start..start + 32]
+    }
+
+    #[inline]
+    fn get(&self, id: u32) -> Solid {
+        let record = self.record(id);
+        let [x, y, z, u, v, w, h, d] = std::array::from_fn(|k| {
+            f32::from_le_bytes(record[4 * k..4 * k + 4].try_into().unwrap())
+        });
+        Solid {
+            p: [x, y, z],
+            u,
+            v,
+            half: [w, h, d],
+        }
+    }
+}
+
 impl Solid {
     fn bounds(self) -> Bounds {
         let [w, h, d] = self.half;
@@ -94,10 +120,10 @@ struct Node {
     leaf: std::ops::Range<usize>,
 }
 
-fn build(tree: &mut Vec<Node>, items: &mut [u32], solids: &[Solid], start: usize) {
+fn build(tree: &mut Vec<Node>, items: &mut [u32], solids: Solids, start: usize) {
     let mut bounds = EMPTY;
     for &id in items.iter() {
-        include(&mut bounds, solids[id as usize].bounds());
+        include(&mut bounds, solids.get(id).bounds());
     }
     let index = tree.len();
     tree.push(Node {
@@ -116,7 +142,7 @@ fn build(tree: &mut Vec<Node>, items: &mut [u32], solids: &[Solid], start: usize
         };
         let mid = items.len() / 2;
         items.select_nth_unstable_by(mid, |&a, &b| {
-            solids[a as usize].p[k].total_cmp(&solids[b as usize].p[k])
+            solids.get(a).p[k].total_cmp(&solids.get(b).p[k])
         });
         let (left, right) = items.split_at_mut(mid);
         build(tree, left, solids, start);
@@ -128,7 +154,7 @@ fn build(tree: &mut Vec<Node>, items: &mut [u32], solids: &[Solid], start: usize
 struct Scene<'a> {
     tree: &'a [Node],
     items: &'a [u32],
-    solids: &'a [Solid],
+    solids: Solids<'a>,
 }
 
 impl Scene<'_> {
@@ -145,7 +171,7 @@ impl Scene<'_> {
                 if other == id {
                     continue;
                 }
-                let s = self.solids[other as usize];
+                let s = self.solids.get(other);
                 let local = s.local(offset(p, s.p, -1.));
                 best = hit(
                     [s.half.map(|v| -v), s.half],
@@ -181,7 +207,7 @@ impl Scene<'_> {
     }
 
     fn bake(&self, id: u32) -> u8 {
-        let s = self.solids[id as usize];
+        let s = self.solids.get(id);
         let [(u, w), (v, h), (mut n, r)] = s.basis();
         // Either long face may face the street. Prefer the one without
         // close backing. Horizontal plates sample the exposed upper face.
@@ -253,10 +279,13 @@ impl Scene<'_> {
         // Test actual edge continuations rather than highlighting joints
         // between adjacent coplanar blocks as if they were free corners.
         let mut open = 0;
-        for (axis, len) in [(u, w), (v, h)] {
+        'edges: for (axis, len) in [(u, w), (v, h)] {
             for sign in [-1., 1.] {
                 let q = offset(p, axis, sign * (len + 0.003));
                 open += i32::from(self.ray(id, q, n.map(|x| -x), 0.012) >= 0.012);
+                if open >= 2 {
+                    break 'edges;
+                }
             }
         }
         let ao = (blocked * (7. / 8.) + 0.5) as u8;
@@ -289,21 +318,15 @@ pub fn compile() -> io::Result<()> {
     let mut raw = Vec::new();
     io::stdin().read_to_end(&mut raw)?;
     assert_eq!(raw.len() % 32, 0);
-    let mut solids = Vec::with_capacity(raw.len() / 32);
+    let count = u32::try_from(raw.len() / 32).unwrap();
+    let solids = Solids(&raw);
     let mut pages = BTreeMap::new();
-    for (id, record) in raw.chunks_exact(32).enumerate() {
-        let [x, y, z, u, v, w, h, d] = std::array::from_fn(|k| {
-            f32::from_le_bytes(record[4 * k..4 * k + 4].try_into().unwrap())
-        });
-        let s = Solid {
-            p: [x, y, z],
-            u,
-            v,
-            half: [w, h, d],
-        };
+    for id in 0..count {
+        let s = solids.get(id);
+        let [x, _, z] = s.p;
         assert!(
             s.p.iter().all(|v| v.is_finite())
-                && (u * u + v * v - 1.).abs() < 0.01
+                && (s.u * s.u + s.v * s.v - 1.).abs() < 0.01
                 && s.half.iter().all(|&v| (0.0..=65.).contains(&v))
         );
         let key = ((x / PAGE).floor() as i32, (z / PAGE).floor() as i32);
@@ -315,8 +338,7 @@ pub fn compile() -> io::Result<()> {
             values: vec![],
         });
         include(&mut page.bounds, s.bounds());
-        page.targets.push(id as u32);
-        solids.push(s);
+        page.targets.push(id);
     }
     // Reverse map from grid cells to every page whose rays can enter them.
     // Include the whole receiver bounds so a projecting cornice can cast
@@ -330,7 +352,8 @@ pub fn compile() -> io::Result<()> {
             index.entry(cell).or_insert_with(Vec::new).push(i);
         }
     }
-    for (i, &s) in solids.iter().enumerate() {
+    for i in 0..count {
+        let s = solids.get(i);
         let [w, h, d] = s.half;
         if w.max(d).max(h) < 0.09 || (w * h).max(w * d).max(h * d) < 0.008 {
             continue;
@@ -342,15 +365,16 @@ pub fn compile() -> io::Result<()> {
             };
             for &j in list {
                 let p = &mut pages[j];
-                if p.items.last() != Some(&(i as u32))
+                if p.items.last() != Some(&i)
                     && (0..3)
                         .all(|k| p.bounds[1][k] >= bounds[0][k] && p.bounds[0][k] <= bounds[1][k])
                 {
-                    p.items.push(i as u32);
+                    p.items.push(i);
                 }
             }
         }
     }
+    drop(index);
     let previous = fs::read(&args[2]).unwrap_or_default();
     let mut cursor = previous.as_slice();
     let mut cached = HashMap::new();
@@ -371,8 +395,7 @@ pub fn compile() -> io::Result<()> {
         for list in [&p.targets, &p.items] {
             list.len().hash(&mut key);
             for &id in list {
-                let start = id as usize * 32;
-                key.write(&raw[start..start + 32]);
+                key.write(solids.record(id));
             }
         }
         p.key = key.finish();
@@ -381,8 +404,8 @@ pub fn compile() -> io::Result<()> {
             reused += 1;
         }
     }
-    drop(raw);
-    drop(index);
+    drop(cached);
+    drop(previous);
     let workers = thread::available_parallelism()?.get().min(6);
     // A central street can contain more receivers than a whole suburb.
     // Balance only uncached pages, keeping the original order for output.
@@ -397,7 +420,6 @@ pub fn compile() -> io::Result<()> {
         batches[worker].push(p);
     }
     thread::scope(|scope| {
-        let solids = &solids;
         for batch in batches.into_iter().filter(|b| !b.is_empty()) {
             scope.spawn(move || {
                 let mut tree = Vec::new();
@@ -414,7 +436,8 @@ pub fn compile() -> io::Result<()> {
             });
         }
     });
-    let mut result = vec![0; solids.len()];
+    drop(raw);
+    let mut result = vec![0; count as usize];
     let mut cache = io::BufWriter::new(fs::File::create(&args[3])?);
     for p in &pages {
         cache.write_all(&p.key.to_le_bytes())?;
@@ -427,7 +450,7 @@ pub fn compile() -> io::Result<()> {
     cache.flush()?;
     eprintln!(
         "Architectural surfaces: {} boxes, {} pages ({} reused)",
-        solids.len(),
+        count,
         pages.len(),
         reused
     );
