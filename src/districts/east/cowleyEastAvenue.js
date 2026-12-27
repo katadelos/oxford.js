@@ -1,5 +1,6 @@
 import {material} from '../../architecture/materials.js'
 import {streetRange} from '../../architecture/stoneRange.js'
+import {entranceDepth,recessedEntrance} from '../../architecture/entrance.js'
 import {crossGable} from '../../architecture/gable.js'
 import {brace} from '../../architecture/craft/timber.js'
 import {brickHead,face,gradedSill,groundLevel,iron,run,sides,slate,stack,trim} from '../../architecture/range.js'
@@ -144,9 +145,11 @@ export function eastRow(map,id,start,end,count,form,brick,h,garden,back,options=
   // the plot even when the main wall and ridge are square to the row.
   const edge=i=>typeof garden==='number'?garden:garden.length===2?
     garden[0]+(garden[1]-garden[0])*i/count:garden[i]
-  const deep=!options.ends&&(form==='villa'||form==='square'||form==='double')
+  // The paired hoods and porch positions are visible on Southfield.
+  // Setback and the bearing of the contrasting brick head are inferred.
+  const setback=!options.ends&&(form==='villa'||form==='square'||form==='double')?.45:0
   const {front:f,rear,ends}=streetRange({id,from,to,depth,eaves:h,wall,period:1905,
-    roof:{kind:'pitched',rise,cover:slateRoof},gableEnds:options.ends,frontDepth:deep?.61:.16,
+    roof:{kind:'pitched',rise,cover:slateRoof},gableEnds:options.ends,frontDepth:entranceDepth(setback),
     source:source+' '+options.evidence,inferred},s)
   for(const [side,end] of Object.entries(ends??{})){
     end.opening({...sash,id:'stair',x:+side*1.51,y:3.59,width:.87,height:1.39})
@@ -171,30 +174,31 @@ export function eastRow(map,id,start,end,count,form,brick,h,garden,back,options=
       f.opening({...sash,id:key+'-room',x:span>8?x:centre,y:h-1.4,width:1.08,height:1.41})
     }else{
       parlour(f,key,centre,span,h,form,wall,rise,depth)
-      let entrance=f
-      if(deep){
-        const top=sill+2.473
-        f.aperture({x:door,base:sill-.07,top,width:1.265})
-        entrance=f.elevation(key+'-lobby',face(f,door,-.45),{base:sill-.07,top,width:1.265,wall,skin:true})
-        f.box(door,sill-.065,-.225,1.265,.126,.45,stone)
+      const leaf={id:key+'-door',width:1.01,height:2.025,sill,
+        fanlight:form==='single'?'square':'round',fanHeight:.433,paint,trim}
+      const contrast=brick==='red'?buff:red
+      if(setback){
+        recessedEntrance(f,{id:key+'-lobby',x:door,width:1.265,top:sill+2.473,setback,wall,door:leaf,
+          threshold:{level:sill-.012,thickness:.126,material:stone},
+          head:{height:.188,bearing:.065,projection:.115,material:contrast}})
+      }else{
+        f.door({...leaf,x:door})
+        f.box(door,sill+2.555,.035,1.27,.188,.16,contrast)
       }
-      entrance.door({id:key+'-door',x:deep?0:door,width:1.01,height:2.025,sill,
-        fanlight:form==='single'?'square':'round',fanHeight:.433,paint,trim})
       f.box(door,sill-.136,.189,1.22,.238,.423,stone)
       if(form==='square'){
-        // One timber hood across the paired doors, the inside posts
-        // springing from the same low spine wall as the two garden paths.
+        // The hood is level within each house. Carry its posts down
+        // to the sloping ground on either side of the path.
         const y=sill+2.69
         f.box(door,y+.134,.452,2.03,.12,1.09,slate,0,0,.18)
         f.box(door,y,.911,2.03,.152,.126,trim)
         for(const side of sides){
-          const u=door+side*.786
-          f.box(u,sill+1.31,.868,.106,2.62,.106,trim)
+          const u=door+side*.786,foot=groundLevel(f,u,.868)-.045,top=y-.07
+          f.box(u,(foot+top)/2,.868,.106,top-foot,.106,trim)
           brace(f,[u,y-.58,.868],[u-side*.01,y-.132,.868],[u-side*.52,y-.084,.868],
             {colour:trim,width:.072,depth:.074})
         }
       }
-      f.box(door,sill+2.555,.035,1.27,.188,.16,brick==='red'?buff:red)
       if(path(door)>1)forecourt(f,x,span,door,path(door),sill,wall,slope,form==='square')
     }
     if(options.attic){

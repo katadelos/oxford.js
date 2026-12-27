@@ -1,5 +1,6 @@
 import {Color} from 'three'
 import {material} from '../../architecture/materials.js'
+import {throughPassage} from '../../architecture/passage.js'
 import {building} from '../../architecture/building.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {cottages,rain,flags} from './stClementsHouses.js'
@@ -273,25 +274,18 @@ function throughRow(id,station,hand,depth,eaves){
   const point=t=>[1479+.8295*station+hand*.5586*t,345-.5586*station+hand*.8295*t]
   const from=point(-left),to=point(right),s=run(...from,...to),axis=(left-right)/2
   const width=s.w,rise=depth*.304,wall=hand>0?clay:russet,base=-1.28,head=2.544
-  const model=building(s,{id:'bath-square/'+id,from,to,width,depth,eaves,wall,roof:{rise,cover:slate},
+  const joist=.137,clearance=head-.046-joist/2
+  const {model,front,rear}=throughPassage(s,{id:'bath-square/'+id,from,to,depth,eaves,base,wall,roof:{rise,cover:slate},
     period:1899,source:'NLS East 25-inch. POX0108195 (17 October 1962).',
-    inferred:'Boulter link and floor over entry, sash pattern, colours and plot count.'})
-  const front=model.elevation('front',s,{base,skin:true})
-  const rear=model.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
-  for(const side of sides){
-    const w=(side>0?right:left)-passage/2,x=axis+side*(w+passage)/2
-    s.box(x,(eaves+base)/2,-depth/2,w,eaves-base,depth-.32,wall)
-    s.block(x,-depth/2,w,depth)
-    const f=side>0?front:rear,u=axis*side
-    f.part('lane',{kind:'passage',x:u,y:head/2,width:passage,height:head,depth})
-    f.aperture({x:u,width:passage,top:head,part:'lane'})
+    inferred:'Boulter link and floor over entry, sash pattern, colours and plot count.'},
+    {id:'lane',x:axis,width:passage,height:head,clearance})
+  for(const [f,u] of [[front,axis],[rear,-axis]]){
     f.opening({id:'over-entry',x:u,y:eaves-1.381,kind:'sash',width:1.074,height:1.269,lights:2,rows:2})
     brickHead(f,u,head,passage,'#854937')
     for(const k of sides)f.box(u+k*(passage/2+.055),.159,.062,.211,1.046,.202,blue)
     rain(f,eaves,[-width/2+.158,u-passage/2-.175,width/2-.158])
   }
-  s.box(axis,(eaves+head)/2,-depth/2,passage,eaves-head,depth-.32,wall)
-  for(const z of [.25,.5,.75])s.box(axis,head-.046,-depth*z,passage,.137,.157,creosote)
+  for(const z of [.25,.5,.75])s.box(axis,clearance+joist/2,-depth*z,passage,joist,.157,creosote)
   pitch(s,0,eaves,-depth/2,width,depth,rise,slate,wall)
   if(hand<0)bands(front)
   for(let i=0;i<n;i++){

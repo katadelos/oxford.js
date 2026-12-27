@@ -1,5 +1,6 @@
 import {Color,ExtrudeGeometry,Shape} from 'three'
 import {building} from '../../architecture/building.js'
+import {throughPassage} from '../../architecture/passage.js'
 import {material} from '../../architecture/materials.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {wallInfill} from '../../architecture/gable.js'
@@ -35,11 +36,21 @@ export function lintel(f,x,y,w,wall){
   else f.box(x,y+.095,.029,w+.25,.17,.122,'#b7a07d')
 }
 
-// The way through a house is a strip removed from the foundations as well
-// as the two wall skins. Use the very same arc for the bed and the soffit.
-// There are no ashlar imposts on the arch in Taunt's view.
 export function throughHouse(p,spec,x,width,spring,rise=0){
-  const {depth:d,eaves:h,wall,roof}=spec,w=p.w,base=-1.42
+  const {depth,eaves,roof,wall}=spec
+  const house=rise?archedHouse(p,spec,x,width,spring,rise):
+    throughPassage(p,spec,{id:'passage',x,width,height:spring,soffit:{material:umber,thickness:.02}})
+  if(!rise){
+    for(const [f,u] of [[house.front,x],[house.rear,-x]])f.box(u,spring+.123,.012,width+.42,.24,.16,umber)
+  }
+  pitch(p,0,eaves,-depth/2,p.w,depth,roof.rise,roof.cover,wall)
+  return house
+}
+
+// Penson's shop pair. Use the very same arc for the bed and the soffit.
+// There are no ashlar imposts on the arch in Taunt's view.
+function archedHouse(p,spec,x,width,spring,rise){
+  const {depth:d,eaves:h,wall}=spec,w=p.w,base=-1.42
   const model=building(p,{...spec,width:w,base})
   const r=width/2,head=spring+rise+.02
   const inset=spec.returnFace?facingDepth:0
@@ -56,27 +67,22 @@ export function throughHouse(p,spec,x,width,spring,rise=0){
     const u=i?-x:x
     f.aperture({x:u,width,top:head})
     f.part('passage',{kind:'passage',x:u,y:head/2,z:-d/2,width,height:head,depth:d,spring,rise})
-    if(rise){
-      const draw=mouldings(f,380),colour=new Color('#7b432c')
-      for(let j=0;j<31;j++){
-        const pt=(t,a)=>[u-(r+a)*Math.cos(t*pi/31),spring+(rise+a)*Math.sin(t*pi/31),.016]
-        draw(colour,pt(j,0),pt(j+.89,0),pt(j+.89,.224),pt(j,.224))
-      }
-    }else f.box(u,spring+.123,.012,width+.42,.24,.16,umber)
+    const draw=mouldings(f,380),colour=new Color('#7b432c')
+    for(let j=0;j<31;j++){
+      const pt=(t,a)=>[u-(r+a)*Math.cos(t*pi/31),spring+(rise+a)*Math.sin(t*pi/31),.016]
+      draw(colour,pt(j,0),pt(j+.89,0),pt(j+.89,.224),pt(j,.224))
+    }
     return f
   })
-  if(rise){
-    const arch=new Shape()
-    arch.moveTo(x-r,head)
-    for(let i=0;i<=31;i++)arch.lineTo(x-r*Math.cos(i*pi/31),spring+rise*Math.sin(i*pi/31))
-    arch.lineTo(x+r,head)
-    arch.closePath()
-    const {vertices,pose}=wallInfill(p,wall)
-    const lining=new ExtrudeGeometry(arch,{depth:d,bevelEnabled:false})
-    lining.translate(0,0,-d).applyMatrix4(pose)
-    vertices.push(...lining.attributes.position.array)
-  }else p.box(x,spring+.01,-d/2,width,.02,d,umber)
-  pitch(p,0,h,-d/2,w,d,roof.rise,roof.cover,wall)
+  const arch=new Shape()
+  arch.moveTo(x-r,head)
+  for(let i=0;i<=31;i++)arch.lineTo(x-r*Math.cos(i*pi/31),spring+rise*Math.sin(i*pi/31))
+  arch.lineTo(x+r,head)
+  arch.closePath()
+  const {vertices,pose}=wallInfill(p,wall)
+  const lining=new ExtrudeGeometry(arch,{depth:d,bevelEnabled:false})
+  lining.translate(0,0,-d).applyMatrix4(pose)
+  vertices.push(...lining.attributes.position.array)
   return {model,front:faces[0],rear:faces[1],end}
 }
 

@@ -1,31 +1,107 @@
 import {building} from './building.js'
-import {face,pi,sides} from './range.js'
-import {facingDepth} from '../core/facade.js'
+import {face,gradedSill,pi,sides} from './range.js'
+import {facade,facingDepth} from '../core/facade.js'
 
-// A straight, lintelled passage. The same opening sets both ends,
-// the soffit and walkable clearance. Flank keys refer to the front,
-// so that a rear door stays in the same room as its street window.
-export function throughRange(s,spec,{id,x,width,height,lintel}){
-  const {depth,eaves,wall,base=-1.42}=spec
-  const model=building(s,{...spec,width:s.w})
-  model.part(id,{kind:'passage',x,y:height/2,width,height})
-  const core=depth-2*facingDepth
-  s.box(x,(height+eaves)/2,-depth/2,width,eaves-height,core,wall)
-  const ends=[]
-  for(const k of sides){
-    const name=k===1?'rear':'front',plane=k===1?face(s,0,-depth,pi):s
-    const upper=model.elevation(name,plane,{skin:true,base:height})
-    upper.box(-k*x,height+.125,.045,width+.4,.25,.28,lintel)
-    ends.push({upper,flanks:{}})
+// Street stations govern both ends. Each pier runs from its footing to
+// the plate. Only the chamber between them bears on the passage head.
+function passageCore(s,spec,{id,x=0,width,height,clearance=height,soffit,cheekWall=spec.wall,reveals=[]}){
+  const {depth,eaves,wall,base=-1.42,frontDepth=facingDepth,rearDepth=facingDepth}=spec
+  const span=depth-frontDepth-rearDepth,z=-frontDepth-span/2
+  const head=height+(soffit?.thickness??0)
+  const name=spec.id+'/'+id
+  if(!(Number.isFinite(s.w+base+depth+eaves)&&width>0&&frontDepth>0&&rearDepth>0&&span>0&&base<height&&
+    clearance>0&&clearance<=height&&head<eaves&&(!soffit||head>height&&soffit.material)))
+    throw Error(name+': check passage depth, clear height, soffit and eaves')
+  const cheeks=sides.map(side=>{
+    const edge=x+side*width/2,w=s.w/2-side*edge
+    if(!(w>0))throw Error(name+': no bearing on side '+side)
+    return {side,edge,x:edge+side*w/2,width:w}
+  })
+  const inner={}
+  for(const reveal of reveals){
+    const {side}=reveal
+    if(!sides.includes(side)||inner[side])throw Error(name+': use each reveal side (-1 or 1) once')
+    inner[side]=reveal
   }
-  for(const j of sides){
-    const span=(s.w-width)/2-j*x,centre=j*(s.w-span)/2
-    s.block(centre,-depth/2,span,depth)
-    s.box(centre,(eaves+base)/2,-depth/2,span,eaves-base,core,wall)
-    for(const [i,{upper,flanks}] of ends.entries()){
-      const plane=face(upper,i?-centre:centre,0)
-      flanks[j]=upper.elevation(j===1?'right':'left',plane,{width:span,skin:true,base,top:height})
+  const model=building(s,{...spec,base,width:s.w})
+  const section={x,width,height,clearance,head,depth,cheeks,from:s.survey(x,0),to:s.survey(x,-depth)}
+  for(const {side,edge,x:u,width:w} of cheeks){
+    const reveal=inner[side],cut=reveal?facingDepth:0
+    if(w<=cut)throw Error(name+': no backing behind cheek '+side)
+    s.box(u+side*cut/2,(eaves+base)/2,z,w-cut,eaves-base,span,cheekWall)
+    s.block(u,-depth/2,w,depth)
+    if(!reveal)continue
+    // The two outer facings own the arrises. Measure door stations from
+    // the street even when the rear skin is deeper than the front.
+    const plane=face(s,edge,z,-side*pi/2)
+    const f=model.elevation(reveal.id,plane,{width:span,skin:true,wall:cheekWall})
+    for(const {at,step,sill,...door} of reveal.doors){
+      const station=side*(-z-at),fan=door.fanHeight??0
+      // Allow the projecting ends of the stock doorcase step as well
+      // as the leaf. The station is always measured into the lane.
+      if(!(door.width>0&&door.height>0&&Math.abs(station)+door.width/2+.098<=span/2&&
+        (door.fanlight?fan>0:fan===0)))
+        throw Error(name+'/'+door.id+': case outside the clear reveal')
+      const level=sill??gradedSill(f,station,door.width,step)
+      if(!(level>=base&&level+door.height+fan<=height))
+        throw Error(name+'/'+door.id+': door outside the clear reveal')
+      f.door({...door,x:station,sill:level})
     }
   }
-  return {model,ends}
+  s.box(x,(head+eaves)/2,z,width,eaves-head,span,wall)
+  if(soffit)s.box(x,(height+head)/2,-depth/2,width,head-height,depth,soffit.material)
+  return {model,section,base,frontDepth,rearDepth}
+}
+
+// Both layouts keep a measured facing. Its back meets the core even
+// where a recessed door requires more than the stock wall thickness.
+function wallFace(parent,id,plane,wall,depth,width,base,top,panel=wall){
+  plane.cut=facade(plane,width,top,base,panel,depth)
+  const f=parent.elevation(id,plane,{width,base,top,wall})
+  f.facing={depth,left:0,right:0}
+  return f
+}
+
+// Whole elevations for a through house. One cut through each facing,
+// in opposite hands, leaves the first-floor window schedule independent
+// of the lane. The caller supplies the roof, paving and visible carpentry.
+export function throughPassage(s,spec,way){
+  const {model,section,base,frontDepth,rearDepth}=passageCore(s,spec,way)
+  const {x,width,height,clearance,depth,head}=section
+  s.footprint(x,-depth/2,width,depth)
+  function end(id,plane,u,thickness){
+    // The aperture divides the facing at the head. At Pembroke the
+    // red brick jambs meet a different stock at the chamber floor.
+    const panel=way.cheekWall?(x,y,z,w,h,d)=>plane.box(x,y,z,w,h,d,y<head?way.cheekWall:spec.wall):spec.wall
+    const f=wallFace(model,id,plane,spec.wall,thickness,s.w,base,spec.eaves,panel)
+    f.aperture({x:u,width,top:head})
+    // Both inward normals lead to the same centre of the covered way.
+    f.part(way.id,{kind:'passage',x:u,y:height/2,z:-depth/2,width,height,depth,clearance})
+    return f
+  }
+  const front=end(way.frontName??'front',{...s},x,frontDepth)
+  const rear=end(way.rearName??'rear',face(s,0,-depth,pi),-x,rearDepth)
+  return {model,front,rear,section}
+}
+
+// Split elevations for ranges with independent ground-floor tenancies.
+// Flank keys refer to the street, so the rear door stays in the same
+// room as its street window.
+export function throughRange(s,spec,{id,x=0,width,height,lintel}){
+  const {model,section,base,frontDepth,rearDepth}=passageCore(s,spec,{id,x,width,height})
+  model.part(id,{kind:'passage',x,y:height/2,z:-spec.depth/2,width,height,depth:spec.depth})
+  const ends=[]
+  for(const k of sides){
+    const name=k===1?'rear':'front',plane=k===1?face(s,0,-spec.depth,pi):{...s}
+    const depth=k===1?rearDepth:frontDepth
+    const upper=wallFace(model,name,plane,spec.wall,depth,s.w,height,spec.eaves)
+    upper.box(-k*x,height+.125,.045,width+.4,.25,.28,lintel)
+    const flanks={}
+    for(const {side,x:u,width:w} of section.cheeks){
+      flanks[side]=wallFace(upper,side===1?'right':'left',face(upper,-k*u,0),
+        spec.wall,depth,w,base,height)
+    }
+    ends.push({upper,flanks})
+  }
+  return {model,ends,section}
 }

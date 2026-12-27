@@ -1,6 +1,6 @@
 import {material} from '../../architecture/materials.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {building} from '../../architecture/building.js'
+import {throughPassage} from '../../architecture/passage.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {arch,brickHead,face,gradedSill,groundLevel,iron,pi,pitch,run,sides,slate,stack,trim} from '../../architecture/range.js'
 import {facingDepth} from '../../core/facade.js'
@@ -260,24 +260,17 @@ function star(){
 // is inferred here. Keep the lane open right through to the second shed.
 function mews(){
   const from=[1634.21,542.1],to=[1633.44,539.16],g=run(...from,...to)
-  const depth=7.19,base=2.763,eaves=5.662,wall=clay,rise=1.884
-  const m=building(g,{from,to,width:g.w,id:'st-clements/pembroke/court-entry',
+  const depth=7.19,floor=2.763,eaves=5.662,wall=clay,rise=1.884,lining=.182
+  const {front,rear}=throughPassage(g,{from,to,id:'st-clements/pembroke/court-entry',
     period:1899,source,inferred:inferred+' Height and roof of the covered entry.',
-    depth,base,eaves,wall,roof:{kind:'pitched',rise,cover:roof}})
-  g.box(0,(base+eaves)/2,-depth/2,g.w,eaves-base,depth-2*facingDepth,wall)
-  g.box(0,base,-depth/2,g.w,.182,depth,umber)
-  for(const k of sides){
-    const x=k*(g.w/2-.084)
-    g.box(x,.95,-depth/2,.168,3.713,depth,red)
-    g.block(x,-depth/2,.168,depth)
-  }
-  m.part('through',{kind:'passage',x:0,y:1.331,width:g.w-.336,height:2.672})
+    depth,base:-.9065,eaves,wall,roof:{kind:'pitched',rise,cover:roof}},
+    {id:'through',frontName:'street',rearName:'court',width:g.w-2*.168,height:floor-lining/2,
+      cheekWall:red,soffit:{material:umber,thickness:lining}})
   pitch(g,0,eaves,-depth/2,g.w,depth,rise,roof,wall)
-  for(const [id,p] of [['street',g],['court',face(g,0,-depth,pi)]]){
-    const f=m.elevation(id,p,{skin:true,base})
+  for(const f of [front,rear]){
     sash(f,'light',0,4.322,1.257,1.426)
     gutter(f,eaves)
-    f.box(0,base+.095,.026,f.w,.228,.238,umber)
+    f.box(0,floor+.095,.026,f.w,.228,.238,umber)
   }
   flags(g,0,-depth-1.05,4.19,2.534)
   for(const [id,side,start,end,d,h,n] of [

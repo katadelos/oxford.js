@@ -1,4 +1,5 @@
-import {building} from '../../architecture/building.js'
+import {throughPassage} from '../../architecture/passage.js'
+import {entranceDepth,recessedEntrance} from '../../architecture/entrance.js'
 import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
 import {mitredRange} from '../../architecture/mitredRange.js'
@@ -84,29 +85,19 @@ function plot(number,source,line,depth,eaves,rise,wall,options={}){
 // below the lintel, including the building and infill collision records.
 function coach(number,source,line,depth,h,r,c,{head=3.07,pier=.265,doorSide,cover=grey}={}){
   const s=run(...line),w=s.w,[a,b,A,B]=line
-  const model=building(s,{id:'holywell/'+number,period:1907,source,
-    inferred:'Opening width and joist heights.',from:[a,b],to:[A,B],width:w,depth,eaves:h,
-    wall:c,roof:{kind:'pitched',rise:r,cover}})
-  const clear=w-2*pier
-  for(const k of sides){
-    const x=k*(w-pier)/2,cut=k===doorSide?facingDepth:0
-    s.box(x+k*cut/2,head/2-.5,-depth/2,pier-cut,head+1,depth,c)
-    s.block(x,-depth/2,pier,depth)
-    if(cut){
-      const flank=model.elevation('inner',face(s,k*clear/2,-depth/2,-k*pi/2),
-        {width:depth,base:-1,top:head,skin:true})
-      entrance(flank,k*(depth/2-2.14),{fan:.27,paint:umber})
-    }
-    s.box(x,head/2-.173,.07,pier+.04,head+.346,.176,umber)
-    s.beam(x,head-.48,.066,k*(clear/2-.444),head,.066,.153,umber)
+  const reveals=doorSide?[{id:'inner',side:doorSide,doors:[
+    {id:'door',at:2.14,step:.133,width:1.01,height:2.08,fanHeight:.27,fanlight:'square',paint:umber,trim:white}
+  ]}]:[]
+  const joist=.147,clearance=head-.049-joist/2
+  const {model,front,rear,section}=throughPassage(s,{id:'holywell/'+number,period:1907,source,
+    inferred:'Opening width and joist heights.',from:[a,b],to:[A,B],base:-1,depth,eaves:h,
+    wall:c,roof:{kind:'pitched',rise:r,cover}},
+    {id:'drive',width:w-2*pier,height:head-.031,soffit:{thickness:.031,material:umber},clearance,reveals})
+  for(const {x,side,edge,width} of section.cheeks){
+    s.box(x,head/2-.173,.07,width+.04,head+.346,.176,umber)
+    s.beam(x,head-.48,.066,edge-side*.444,head,.066,.153,umber)
   }
-  model.part('drive',{kind:'passage',x:0,y:head/2,width:clear,height:head})
-  s.footprint(0,-depth/2,clear,depth)
-  s.box(0,(head+h)/2,-depth/2,w,h-head,depth-2*facingDepth,c)
-  s.box(0,head+.038,-depth/2,clear,.138,depth,umber)
-  for(let u=.06;u<depth;u+=1.47)s.box(0,head-.049,-u,clear+.047,.147,.133,oak)
-  const front=model.elevation('front',s,{base:head,skin:true})
-  const rear=model.elevation('rear',face(s,0,-depth,pi),{base:head,skin:true})
+  for(let u=.06;u<depth;u+=1.47)s.box(section.x,clearance+joist/2,-u,section.width+.047,joist,.133,oak)
   for(const f of [front,rear])f.box(0,head+.084,.054,w,.232,.215,umber)
   pitch(s,0,h,-depth/2,w,depth,r,cover,c)
   return {s,model,front,rear,h,r,c,depth,cover}
@@ -429,16 +420,17 @@ function eastPairs(){
   backRooms(a,2,{levels:2})
   lodging(12,east,[809.438,-12.94,813.522,-12.535],9.824,8.342,2.116,lime,[-.946,.946],.965,[4.637,7.01],
     {cellar:true,parapet:true,width:1.072,lightWidth:1.204})
-  const pair=plot('10-11',east,[813.522,-12.535,823.016,-11.068],13.793,8.722,2.27,wash,{parapet:true,pots:sides,reveal:.381})
+  const recess=.215
+  const pair=plot('10-11',east,[813.522,-12.535,823.016,-11.068],13.793,8.722,2.27,wash,{parapet:true,pots:sides,reveal:entranceDepth(recess)})
   const f=pair.front
   for(const k of sides){
     const x=k*1.68
-    hood(f,k*3.758,stairDoor(pair,k*3.758,3,.215),1.566)
+    hood(f,k*3.758,stairDoor(pair,k*3.758,3,recess),1.566)
     light(f,'room-'+k,x,1.972,1.762,1.771)
     basement(f,x,1.129)
     for(const j of sides)f.beam(k*3.758+j*.69,1.182,-.151,k*3.758+j*.69,.846,.391,.048,iron)
   }
-  f.box(0,3.153,.084,f.w,.155,.271,trim)
+  f.course({y:3.153,z:.084,height:.155,depth:.271,material:trim})
   row(f,'upper',[-3.65,-1.308,1.308,3.65],4.791,1.925)
   row(f,'top',[-3.65,-1.308,1.308,3.65],7.417,1.461)
   backRooms(pair,3)
@@ -518,9 +510,10 @@ function gallowsEnd(){
   basement(low.front,0,1.356)
   dormer(low,0,'dormer',2.104)
   backRooms(low,1,{levels:1})
-  const two=plot(2,east,[894.281,-1.91,907.259,.789],8.573,9.734,2.431,lime,{pots:sides,reveal:.818})
+  const setback=.65
+  const two=plot(2,east,[894.281,-1.91,907.259,.789],8.573,9.734,2.431,lime,{pots:sides,reveal:entranceDepth(setback)})
   const t=two.front
-  stairDoor(two,0,5,.65)
+  stairDoor(two,0,5,setback)
   for(const k of sides){
     const x=k*3.458
     t.beam(k*.864,1.521,-.509,k*.864,.812,.174,.049,iron)
@@ -529,7 +522,7 @@ function gallowsEnd(){
     light(t,'ground-'+k,x,2.259,2.242,2.003,4)
     bay(t,'oriel-'+k,x,3.152,.659,[[5.263,2.103]],{splay:.231,brackets:true,surround:lime})
   }
-  t.box(0,3.677,.101,t.w,.241,.309,white)
+  t.course({y:3.677,z:.101,height:.241,depth:.309,material:white})
   t.box(0,6.874,.128,t.w,.178,.381,white)
   row(t,'top',[-5.09,-2.575,0,2.575,5.09],8.279,1.6,1.31)
   backRooms(two,3)
@@ -670,11 +663,16 @@ export function kingsArms(){
 // front of the house would put the lower tread across the narrow flags.
 function stairDoor(p,x,n,setback){
   const f=p.front,width=1.785,base=gradedSill(f,x,width,.012)
-  const rise=.157,step=n*rise,top=base+step+2.631
-  f.aperture({x,width,base:base-.095,top})
-  const d=p.model.elevation('porch-'+x,face(f,x,-setback),{width,base:base-.095,top,skin:true})
-  d.door({id:'door',x:0,width:1.145,height:2.173,sill:base+step,fanHeight:.394,fanlight:'square',paint:green,trim:white})
-  for(let i=1;i<n;i++)d.box(0,base+rise*(n-i)/2,i*.193,width-.033,rise*(n-i),.219,stone)
+  const rise=.157,going=.193,step=n*rise,top=base+step+2.631
+  const projection=(n-1)*going+.1095-setback
+  const {back:d}=recessedEntrance(f,{model:p.model,id:'porch-'+x,x,width,setback,wall:p.c,top,
+    threshold:{level:base,thickness:.095,material:stone,projection},
+    door:{id:'door',width:1.145,height:2.173,sill:base+step,fanHeight:.394,fanlight:'square',paint:green,trim:white}})
+  // Run the top tread back to the wall beneath the doorcase.
+  for(let i=1;i<n;i++){
+    const nose=i*going+.1095,depth=i===1?nose:going
+    d.box(0,base+rise*(n-i)/2,nose-depth/2,width-.033,rise*(n-i),depth,stone)
+  }
   return top
 }
 

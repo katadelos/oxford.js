@@ -1,3 +1,4 @@
+import {throughPassage} from '../../architecture/passage.js'
 import {building} from '../../architecture/building.js'
 import {crossGable} from '../../architecture/gable.js'
 import {facingDepth} from '../../core/facade.js'
@@ -140,24 +141,14 @@ const white={wall:lime,paint:green,head:'stone',fan:.21,bars:3}
 // Full-height piers either side of the covered way carry a short
 // timber-bedded breast. Keep the flags and both mouths on its axis.
 function entryRange(f,spec,axis){
-  const {width:w,depth:d,eaves:h,base,wall,roof}=spec
-  const model=building(f,spec),width=1.32,head=2.25
-  for(const [l,r] of [[-w/2,axis-width/2],[axis+width/2,w/2]]){
-    f.box((l+r)/2,(base+h)/2,-d/2,r-l,h-base,d-2*facingDepth,wall)
-    f.block((l+r)/2,-d/2,r-l,d)
-  }
-  f.box(axis,(head+h)/2,-d/2,width,h-head,d-2*facingDepth,wall)
-  f.box(axis,head-.015,-d/2,width,.03,d,umber)
-  pitch(f,0,h,-d/2,w,d,roof.rise,roof.cover,wall)
-  const front=model.elevation('front',f,{skin:true})
-  const rear=model.elevation('rear',face(f,0,-d,pi),{skin:true})
-  for(const p of [front,rear]){
-    const x=p===front?axis:-axis
-    p.aperture({x,width,top:head})
-    p.part('passage',{kind:'passage',x,y:head/2,z:-d/2,width,height:head,depth:d})
+  const {depth:d,eaves:h,wall,roof}=spec
+  const width=1.32,head=2.25,lining=.03
+  const house=throughPassage(f,spec,{id:'passage',x:axis,width,height:head-lining,
+    soffit:{material:umber,thickness:lining}})
+  pitch(f,0,h,-d/2,f.w,d,roof.rise,roof.cover,wall)
+  for(const [p,x] of [[house.front,axis],[house.rear,-axis]])
     p.box(x,head+.11,.01,width+.4,.22,.16,umber)
-  }
-  return {model,front,rear}
+  return house
 }
 
 // The gap occupies part of the two adjacent plots. Push the two doors

@@ -1,5 +1,5 @@
-import {building} from '../../architecture/building.js'
-import {run,face,pitch,slate,oak,pi,sides} from '../../architecture/range.js'
+import {throughPassage} from '../../architecture/passage.js'
+import {run,pitch,slate,oak} from '../../architecture/range.js'
 import {cottages,common,stock,red,washed,rain,flags} from './stClementsHouses.js'
 
 // 1899, East 25-inch SP5206. Street names and gaps follow the
@@ -47,31 +47,26 @@ export function williamAndAlma(){
 // through to Jeune Street, with an inferred room over the seventh bay.
 function almaPassage(alma){
   const from=[1528.216,550.16],to=[1528.608,554.36],s=run(...from,...to)
-  const depth=7.09,eaves=5.546,rise=depth*.296,base=2.61,bearing=.337
+  const depth=7.09,eaves=5.546,rise=depth*.296,soffit=2.61,bearing=.337
   const spec={...alma,period:1909,source:source+' Jeune Street connection in clementRoads.'}
   row('alma-east-head',[1526.69,533.81],from,4,depth,eaves,stock,
     {...spec,wing:[3.21,3.21,3.37,0],yard:[14.4,14.4,12,7]})
   row('alma-east-tail',to,[1529.36,562.42],2,depth,eaves,stock,
     {...spec,ends:[1],wing:4.02})
-  const model=building(s,{id:'plain/alma-passage',from,to,width:s.w,depth,eaves,wall:stock,
+  // The lintels hang lower than the four joists. Measure clearance to their underside.
+  const lintel=.239,clearance=soffit-.099-lintel/2
+  const {front,rear}=throughPassage(s,{id:'plain/alma-passage',from,to,depth,eaves,base:-1,wall:stock,
     period:1909,source:spec.source,inferred:'Upper room, timber lintels, clear width and flags.',
-    roof:{kind:'pitched',rise,cover:slate}})
-  for(const k of sides){
-    const u=k*(s.w-bearing)/2
-    s.box(u,(base-1)/2,-depth/2,bearing,base+1,depth,stock)
-    s.block(u,-depth/2,bearing,depth)
-  }
-  s.box(0,(base+eaves)/2,-depth/2,s.w,eaves-base,depth-.32,stock)
+    roof:{kind:'pitched',rise,cover:slate}},
+    {id:'lane',x:0,width:s.w-2*bearing,height:soffit,clearance,rearName:'court'})
   pitch(s,0,eaves,-depth/2,s.w,depth,rise,slate,stock,[])
-  for(const [name,plane] of [['front',s],['court',face(s,0,-depth,pi)]]){
-    const f=model.elevation(name,plane,{base,skin:true})
-    f.part('lane',{kind:'passage',x:0,y:base/2,width:s.w-2*bearing,height:base,depth})
+  for(const f of [front,rear]){
     f.opening({id:'room',x:0,y:4.25,width:1.236,height:1.376,kind:'sash',lights:2,rows:2})
     f.box(0,4.984,.018,1.49,.164,.164,washed)
-    f.box(0,base-.099,-.096,s.w-.12,.239,.282,oak)
+    f.box(0,clearance+lintel/2,-.096,s.w-.12,lintel,.282,oak)
     rain(f,eaves,[])
   }
-  for(let i=1;i<5;i++)s.box(0,base-.062,-depth*i/5,s.w-.45,.161,.128,oak)
+  for(let i=1;i<5;i++)s.box(0,soffit-.062,-depth*i/5,s.w-.45,.161,.128,oak)
   flags(s,0,2,-9.25,2.47)
 }
 
