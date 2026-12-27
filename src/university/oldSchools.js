@@ -2,53 +2,22 @@ import {schoolsOrigin,schoolsAngle} from '../survey/radcliffeSurvey.js'
 import {fiveOrders} from './fiveOrders.js'
 import {placed} from '../core/placement.js'
 import {divinitySchool} from './divinitySchool.js'
-import {arcade,archHead,curve,spire,tracery} from './schoolsFabric.js'
-import {face as plane,sides,pi} from '../architecture/range.js'
+import {schoolParapet} from './oldSchoolsWindows.js'
+import {curve} from './schoolsFabric.js'
+import {face as plane,sides} from '../architecture/range.js'
 import {masonry} from '../architecture/materials.js'
 import {site} from '../core/site.js'
 import {passage} from './oldSchoolsGates.js'
+import {schoolsRanges} from './oldSchoolsRanges.js'
+import {oldSchoolsCorners} from './oldSchoolsCorners.js'
 
 // South-west corner of Schools Quadrangle. NLS 25-inch plan, EA 1 m
 // DSM minus DTM and the 2013 Old Bodleian Conservation Plan §§3.3.1–2.
 // The openings are set out from the end walls, not the centre of the quad.
-const stone='#bea988',light='#dac8a3',pale='#e3d4af',shadow='#857455',lead='#605f60'
-const honey='#c7af84',leadPipe='#4b4641',glass='#303c40',oak='#513520',iron='#342f27',right=Math.PI/2
+const stone='#bea988',light='#dac8a3',pale='#e3d4af',shadow='#857455'
+const honey='#c7af84',glass='#303c40',iron='#342f27',right=Math.PI/2
 export function oldSchools(){
   const s=site(0,0,...schoolsOrigin,-schoolsAngle)
-  function range(x,z,w,d,eave,rise,along=false){
-    masonry(s,x,eave/2-.48,z,w,eave+.96,d,stone,0,'ashlar')
-    s.block(x,z,w,d)
-    const a=along?right:0,l=along?d:w,b=along?w:d
-    for(const k of [-1,1]){
-      s.box(x+(along?k*b/4:0),eave+rise/2,z+(along?0:k*b/4),l,.18,
-        Math.hypot(rise,b/2),lead,a,0,k*Math.atan2(rise,b/2))
-      s.gable(x+(along?0:k*(l/2-.11)),eave,z+(along?k*(l/2-.11):0),.22,rise,b,stone,a)
-    }
-    s.box(x,eave+rise,z,l,.16,.2,'#88827b',a)
-  }
-  // Painted school titles and studded leaves. Door positions follow the
-  // inventory plan. Lettering, colour and abbreviated legends inferred.
-  function door(f,x,title,open=false){
-    const g=plane(f,x,0)
-    if(!open)g.box(0,1.32,.12,1.89,2.98,.32,iron)
-    for(const k of sides){
-      g.box(k*1.04,1.38,.185,.218,3.11,.33,light)
-      const leaf=open?plane(g,k*.844,-.342,-k*right):plane(g,k*.44,.256)
-      leaf.box(0,1.36,0,.846,2.79,.112,oak)
-      for(let i=0;i<4;i++){
-        const y=i*.66+.39
-        leaf.box(0,y,.056,.682,.542,.079,'#432c1e')
-        leaf.box(0,y,.109,.566,.425,.055,oak)
-        leaf.ball(0,y,.157,.036,.036,.03,light)
-      }
-      g.beam(0,2.94,.35,k*.95,2.59,.35,.123,pale)
-      g.box(k*.948,3.39,.25,.21,.59,.32,honey)
-    }
-    g.box(0,3.29,.159,2.19,.72,.359,shadow)
-    g.box(0,3.73,.23,2.56,.17,.53,pale)
-    g.sign(title,0,3.32,.353,2.04,.56,'#283436','#eaca85')
-    g.box(0,.105,.293,2.28,.23,.71,light)
-  }
   function face(x,z,a){
     const c=Math.cos(a),t=Math.sin(a)
     const X=(u,f)=>x+c*u+t*f,Z=(u,f)=>z-t*u+c*f
@@ -56,21 +25,7 @@ export function oldSchools(){
     const line=(u,y,v,Y,f,w,col)=>s.beam(X(u,f),y,Z(u,f),X(v,f),Y,Z(v,f),w,col)
     function band(l,r,y,h,d,col){box((l+r)/2,y,0,r-l,h,d,col)}
     function parapet(l,r,pins,y=16.3){
-      band(l,r,y-.58,.35,.47,shadow)
-      band(l,r,y-.4,.18,.63,pale)
-      band(l,r,y,.72,.38,stone)
-      const n=Math.round((r-l)/1.77),w=(r-l)/n
-      for(let i=0;i<n;i++){
-        const u=l+w*(i+.5)
-        box(u,y+.63,0,w*.56,.57,.36,light)
-        box(u,y+.94,0,w*.6,.11,.43,pale)
-        box(u,y-.64,.21,.21,.33,.17,light)
-        if(!(i%3)){
-          local.ball(u,y-.67,.343,.147,.16,.182,shadow)
-          local.ball(u,y-.72,.448,.096,.099,.119,light)
-        }
-      }
-      for(const u of pins)spire(s,X(u,0),Z(u,0),y+.19,3.59)
+      schoolParapet(local,l,r,pins,y-.62)
     }
     const local=plane(s,x,z,a)
     function pane(u,y,w,h,n=4,bars=2,f=0){
@@ -128,82 +83,14 @@ export function oldSchools(){
     }
     return {box,pane,front,parapet,arch}
   }
-  // Wall ends and returns on the OS plan in the rotated frame.
-  for(const z of [-5,-45.5]){
-    for(const [l,r] of [[0,17.43],[19.87,44.5]])range((l+r)/2,z,r-l,10,15.96,1.83)
-    passage(s,18.65,z,2.44,10)
-    for(const k of [-1,1])s.box(18.65,16.875,z+k*2.5,2.46,.18,5.33,lead,0,0,k*.351)
-    const outward=z===-5?0:Math.PI
-    const ext=face(0,z===-5?0:-50.5,outward),d=z===-5?1:-1
-    ext.front(d===1?0:-44.5,d===1?44.5:0,[3.24,9.2,14.71,22.55,28.52,34.67,40.39].map(u=>u*d),
-      [.27,6.1,12.1,18.4,24.45,30.63,36.8,44.19].map(u=>u*d),18.65*d)
-    const inner=face(0,z===-5?-10:-40.5,outward+Math.PI)
-    inner.front(d===1?-30:7.1,d===1?-7.1:30,[9.29,15.09,22.58,27.82].map(u=>-u*d),
-      [7.45,13.1,18.7,24.5,29.7].map(u=>-u*d),-18.65*d)
-    face(0,z,-right).front(-5,5,[0],[-4.65,4.65])
-    const g=plane(s,0,d===1?-10:-40.5,outward+pi)
-    door(g,-12.04*d,d===1?'SCHOLA MVSICÆ':'SCHOLA GRAMMATICÆ ET HISTORIÆ')
-    door(g,-25.23*d,d===1?'SCHOLA NATVRALIS PHILOSOPHIÆ':'SCHOLA MORALIS PHILOSOPHIÆ')
-    for(const u of [7.43,29.74]){
-      g.cyl(-u*d,7.93,.31,.102,.123,15.82,leadPipe,8)
-      for(const h of [5.26,10.61,15.47])g.box(-u*d,h,.307,.32,.33,.33,iron)
-    }
-  }
-  for(const z of [-16.65,-33.85])range(39.75,z,9.5,13.3,15.96,1.83,true)
+  schoolsRanges(s,oldSchoolsCorners(s))
+  for(const z of [-5,-45.5])passage(s,18.65,z,2.44,10)
+  // Clark, A Bodleian Guide for Visitors (1906), p.5. Commemoration
+  // is one of the two occasions on which the Great Gate stood open.
+  // The cheeks and stone vault belong to the gate hall. Both orders
+  // and the labels of both mouths are carried by fiveOrders.
   passage(s,39.75,-25.25,3.9,9.5,true)
-  const east=face(44.5,-25.25,right),west=face(35,-25.25,-right)
-  for(const k of [-1,1]){
-    const l=k===1?4.65:-25.25,r=k===1?25.25:-4.65
-    east.front(l,r,[7.41*k,13.84*k,20.57*k],[6.7*k,12.7*k,18.69*k])
-    west.front(k===1?4.65:-10.85,k===1?10.85:-4.65,[7.53*k],[10.32*k])
-  }
   masonry(s,39.75,15.2,-25.25,9.5,21.68,9.3,stone,0,'ashlar')
-  fiveOrders(s,east,west,face)
-  // Stair towers occupy the re-entrant corners, including the half landings.
-  for(const x of [4.28,32.53])for(const z of [-12.45,-38.05]){
-    const w=x<10?5.64:5,dir=z> -25?-1:1
-    const a=dir===1?0:pi,b=x<10?right:-right
-    if(x>10)masonry(s,x,7.82,z,w,16.5,4.95,stone,0,'ashlar')
-    else{
-      masonry(s,x,13.72,z,w,4.7,4.95,stone,0,'ashlar')
-      const flank=plane(s,7.1,z,right)
-      const centre=dir*1.12
-      for(const [l,r] of [[-2.475,centre-.74],[centre+.74,2.475]])
-        flank.box((l+r)/2,5.46,-.19,r-l,12.12,.38,stone)
-      let sill=-.6
-      for(const y of [3.21,6.96,10.82]){
-        flank.box(centre,(sill+y-.64)/2,-.19,1.48,y-.64-sill,.38,stone)
-        tracery(plane(flank,centre,.157),0,y-.64,1.48,1.28,3,true)
-        sill=y+.64
-      }
-      const wall=plane(s,0,z+dir*2.475,a)
-      for(const [l,r] of [[1.51,4.8],[6.6,6.72]])
-        wall.box(dir*(l+r)/2,5.46,-.21,r-l,12.12,.42,stone)
-      wall.box(dir*5.7,7.22,-.21,1.8,8.58,.42,stone)
-      archHead(plane(wall,dir*5.7,0),.9,2.55,.38,3,.42,stone,.13)
-    }
-    s.block(x,z,w,4.95)
-    const end=face(x,z+dir*2.475,a),edge=face(x+Math.sign(b)*w/2,z,b)
-    const out=plane(s,x,z+dir*2.475,a),side=plane(s,x+Math.sign(b)*w/2,z,b)
-    end.parapet(-w/2,w/2,[-w/2+.23,w/2-.23])
-    edge.parapet(-2.475,2.475,[])
-    for(const y of [4.61,8.47,12.15]){
-      out.box(0,y,.09,w,.18,.38,light)
-      side.box(0,y,.09,4.96,.18,.38,light)
-    }
-    for(const y of [2.68,6.43,10.29,13.94]){
-      if(x<10){
-        if(y>3)arcade(out,0,y-1.78,.11,w-.14,3.45,7)
-        else arcade(out,-dir*1.17,y-1.78,.11,2.93,3.45,4)
-        arcade(side,0,y-1.78,.11,4.74,3.45,6)
-      }
-      const u=x>10?0:-dir*1.12
-      if(y>3||x>10)end.pane(u,y,1.57,1.81,3,1,.079)
-      if(x>10?y>3:y>12.5)edge.pane(-u,y+.53,1.48,1.28,3,0,.079)
-    }
-    if(x<10)door(out,dir*1.42,dir===1?'SCHOLA IVRISPRVDENTIÆ':'SCHOLA MEDICINÆ',true)
-    else door(side,0,dir===1?'SCHOLA LINGVARVM':'SCHOLA ASTRONOMIÆ')
-    s.box(x,16.09,z,w,.21,4.95,lead)
-  }
+  fiveOrders(s,face(44.5,-25.25,right),face(35,-25.25,-right),face)
   divinitySchool(placed(s,0,0,0,.46-s.height),face)
 }
