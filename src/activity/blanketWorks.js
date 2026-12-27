@@ -1,8 +1,7 @@
-import {blanketBale} from '../architecture/industrial.js'
+import {blanketBale} from '../architecture/freight.js'
 import {millRace,millRooms} from '../survey/witneyMill.js'
 import {stairCentre} from '../survey/millStairs.js'
 import {blanketStations} from '../survey/millStations.js'
-import {sides} from '../architecture/range.js'
 import {textileShop,shaftLine,bevelPair,trestle,hamper,axle,drum,frameEnds,beltDrive,flywheel,blanket,
   iron,enamel,steel,brass,oak,elm,walnut,leather,wool,flax,indigo,madder,tau,half} from '../architecture/textile.js'
 
@@ -18,6 +17,7 @@ const machines=Object.fromEntries(Object.entries({
   scouring,dyeing,boiler,engine,office,stock
 }).map(([id,draw],i)=>[id,{draw,start:i<12?10*i:0}]))
 
+const sides=[-1,1]
 const clamp=u=>Math.max(0,Math.min(1,u))
 function ease(u){
   const v=clamp(u)

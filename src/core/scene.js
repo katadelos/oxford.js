@@ -7,7 +7,8 @@ import {fabric as wallFabric} from '../architecture/materials.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
 import {timberGlass,sillShape,windowShape} from './windowShapes.js'
-import {lazyTexture} from './lazyTextures.js'
+import {AffineInstances,unitBox} from './instanceGeometry.js'
+import {lettering,signWidth} from './signs.js'
 import {clearance} from '../world/obstacles.js'
 import {spatialIndex} from './spatial.js'
 import {mobile} from './device.js'
@@ -20,14 +21,15 @@ import * as T from 'three'
 // These IDs live only until the compiler packs the per-instance finish.
 const surfaceIds={paint:1,wood:2,iron:3,slate:4,brass:5,lead:6,tile:7}
 const shapes=new Map(),palette=new Map()
-// Visibility streams and illuminated windows wrap a shared shape. Only
-// the instance attribute belongs to the wrapper, not the vertex buffers.
-export function disposeInstanceShape(shape){
-  shape.setIndex(null)
-  for(const name in shape.attributes)if(name!=='fixture')shape.deleteAttribute(name)
-  shape.dispose()
+// A CSS string or hex number is just a tint. Keep these common inputs
+// out of the property lookups for glass, joinery and surface treatments.
+function paintOptions(color){
+  return typeof color==='object'?color:null
 }
 function colour(tint){
+  // Read a supplied linear colour directly. The page copies its three
+  // components before the author can reuse or recolour it.
+  if(typeof tint==='object'&&tint?.isColor)return tint
   let c=palette.get(tint)
   if(!c){
     c=new T.Color(tint)
@@ -35,111 +37,7 @@ function colour(tint){
   }
   return c
 }
-export function unitBox(){
-  // Positive faces first. The street shader can select the visible
-  // member of each opposing pair without submitting the other three.
-  const shape=new T.BoxGeometry(),index=shape.index.array
-  const faces=[0,2,4,1,3,5]
-  shape.setIndex(faces.flatMap(i=>Array.from(index.subarray(i*6,i*6+6))))
-  return shape
-}
 const unitBall=()=>new T.SphereGeometry(1,9,6)
-
-// Upload lettering as pixels. Importing a canvas during a draw forces
-// WebKit to finish pending GPU work for each new sign.
-const signWidth=1024
-let letterBrush
-export const lettering=lazyTexture('sign',mesh=>{
-  const map=mesh.material.map=new T.DataTexture()
-  map.image=null
-  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
-  map.generateMipmaps=map.flipY=true
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  mesh.onBeforeRender=paintSign
-})
-
-function paintSign(){
-  const {map}=this.material
-  if(map.image)return
-  const [,text,width,bg,fg,style]=this.userData.lazyTexture
-  // Reuse one drawing surface. Each readback owns its pixels, so a sign
-  // can be uploaded, discarded and restored independently of the next.
-  if(!letterBrush){
-    const canvas=document.createElement('canvas')
-    canvas.width=signWidth;canvas.height=64
-    letterBrush=canvas.getContext('2d',{willReadFrequently:true})
-  }
-  const g=letterBrush
-  g.save()
-  g.clearRect(0,0,width,64)
-  g.fillStyle=bg;g.fillRect(0,0,width,64)
-  if(style)shopLettering(g,text,width,fg,style)
-  else{
-    g.fillStyle=g.strokeStyle=fg;g.strokeRect(4,4,width-8,56)
-    g.textAlign='center'
-    const lines=String(text).split('\n'),step=56/lines.length
-    g.font='bold '+40/lines.length+'px Georgia, serif'
-    lines.forEach((line,i)=>g.fillText(line,width/2,4+(i+.75)*step,width-20))
-  }
-  g.restore()
-  const {data}=g.getImageData(0,0,width,64)
-  map.image={width,height:64,data:new Uint8Array(data.buffer)}
-  map.needsUpdate=true
-}
-
-// Local faces stand in for signwriters' alphabets. The lettering and
-// house numbers share the same small texture as the shaded fascia.
-const alphabets={
-  roman:'bold 44px "Times New Roman", serif',
-  egyptian:'bold 41px Rockwell, "American Typewriter", Georgia, serif',
-  grotesque:'bold 42px "Arial Narrow", "Helvetica Neue", sans-serif',
-  italic:'italic bold 43px "Baskerville", Georgia, serif',
-  block:'900 44px "Arial Black", "Helvetica Neue", sans-serif'
-}
-
-function shopLettering(g,text,width,fg,{style,font,number}){
-  const gilded=style==='oak'||style==='iron'
-  const coat=g.createLinearGradient(0,0,0,64)
-  coat.addColorStop(0,'#0006')
-  coat.addColorStop(.24,'#fff1')
-  coat.addColorStop(.8,'#0000')
-  coat.addColorStop(1,'#0005')
-  g.fillStyle=coat
-  g.fillRect(0,0,width,64)
-  const leaf=g.createLinearGradient(0,12,0,52)
-  leaf.addColorStop(0,gilded?'#fff0aa':'#fff1ce')
-  leaf.addColorStop(.46,gilded?'#f4d797':'#f4e4bf')
-  leaf.addColorStop(.55,gilded?'#bc8847':'#e3cea8')
-  leaf.addColorStop(1,gilded?'#e9c481':fg)
-  g.textAlign='center'
-  g.font=alphabets[font]
-  const flank=number?Math.min(width*.19,145):0
-  const span=width-2*flank,room=span-g.measureText(text).width
-  const ends=!number&&room>90
-  g.letterSpacing=Math.min(font==='italic'?3:8,Math.max(0,(room-68)/text.length))+'px'
-  function paint(label,x,w){
-    g.fillStyle='#140e0b'
-    g.fillText(label,x+2,50,w)
-    g.fillStyle=g.strokeStyle=leaf
-    if(font==='egyptian'||font==='block'){
-      g.lineWidth=font==='egyptian'?1.2:1.8
-      g.strokeText(label,x,47,w)
-    }
-    g.fillText(label,x,47,w)
-  }
-  paint(text,width/2,span-(ends?68:20))
-  if(number){
-    g.letterSpacing='1px'
-    for(const x of [flank/2,width-flank/2])paint(number,x,flank*.74)
-  }
-  g.lineWidth=1
-  if(gilded)g.strokeRect(4.5,3.5,width-9,57)
-  if(ends)for(const x of [19,width-19]){
-    g.beginPath()
-    g.moveTo(x,22);g.lineTo(x+6,32);g.lineTo(x,42);g.lineTo(x-6,32)
-    g.closePath();g.fill()
-  }
-}
 
 // Roof ends and subdivided terrain strips are sparse and persist to the
 // horizon. Share a draw across several streets, keeping dense window and
@@ -168,29 +66,19 @@ function detail(m){
   }
   return a>=1?4:a>=.0625?5:a>=.004?6:a>=.00025?7:a>=.000016?8:9
 }
-// Static workshop transforms have a constant last row. Three divides
-// itemSize across the four matrix locations, so each column uploads xyz.
-// Restore the row for bounds, lighting and flight collision queries.
-export class AffineInstances extends T.InstancedMesh{
-  constructor(geometry,material,count){
-    super(geometry,material,0)
-    this.count=count
-    this.instanceMatrix=new T.InstancedBufferAttribute(new Float32Array(12*count),12)
-  }
-  getMatrixAt(index,matrix){
-    const source=this.instanceMatrix.array,m=matrix.elements
-    for(let i=index*12,j=0;j<16;i+=3,j+=4){
-      m[j]=source[i];m[j+1]=source[i+1];m[j+2]=source[i+2]
-      m[j+3]=j===12?1:0
-    }
-  }
-}
+// A compiler flattens the same resolved workshop columns into archive
+// records. Interactive workshops bind them to live Three instances.
+let PlacementList
+export function compilePlacements(List){PlacementList=List}
 
 export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,blocks=[],footprints=[]}={}){
   // The hosted city can page the shortest bands separately. Keep the
   // original fittings in the compiler even with compact affine storage.
   const trim=compact&&!(import.meta.worldCompiler&&architecture)
-  const Instances=mobile&&compact?AffineInstances:T.InstancedMesh
+  // Both city layouts store static architecture as four xyz columns.
+  // Leave source workshops and moving stock on their requested layout.
+  const affine=mobile&&compact
+  const Instances=affine?AffineInstances:T.InstancedMesh
   let rigid
   function buildings(){
     if(!rigid){
@@ -208,21 +96,25 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   const pages=[],capacity=4096,stride=15
   let used=0
   function batch(key,geometry,transform,color){
-    const minimum=color?.memberBand
-    if(minimum)color=color.finish
+    let paint=paintOptions(color)
+    const minimum=paint?.memberBand
+    if(minimum){
+      color=color.finish
+      paint=paintOptions(color)
+    }
     const m=transform.elements,x=m[12],z=m[14]
     recorder?.check(key,m,x,z)
-    const source=color?.gas?'gas':color?.display?'display':color?.pendant?'pendant':''
+    const source=paint?.gas?'gas':paint?.display?'display':paint?.pendant?'pendant':''
     // Even the farthest lit pane must survive a view along the 62 m hall.
     const normal=source==='pendant'||key.startsWith('frame/')||key.startsWith('doorcase/')?6:
       key.startsWith('spandrel/')||key.startsWith('leaf/')?5:detail(m)
     const bandIndex=minimum?Math.min(normal,minimum):normal
     // Omit small ornaments, keeping the aircraft and lights intact.
-    if(trim&&ranges[bandIndex]<=90&&!source&&!color?.ornament)return
-    const role=color?.role
+    if(trim&&ranges[bandIndex]<=90&&!source&&!paint?.ornament)return
+    const role=paint?.role
     const fabric=role&&role!=='slate'&&role!=='lead'&&role!=='tile'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
-      ?wallFabric(role,!key.startsWith('box')):color?.fabric
-    const shimmer=color?.shimmer,burner=color?.burner
+      ?wallFabric(role,!key.startsWith('box')):paint?.fabric
+    const shimmer=paint?.shimmer,burner=paint?.burner
     const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
     const size=fine?32:batchSize(key,bandIndex,fixed&&!fabric)
     // Fine workshop fittings can leave memory independently of the
@@ -245,7 +137,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       cells.set(cell,group)
       batches.push(group)
     }
-    const tint=fabric||role?color.tint:source?color[source]:color?.ornament??color
+    const tint=fabric||role?color.tint:source?color[source]:paint?.ornament??color
     const c=colour(tint)
     const slot=used%capacity
     if(slot===0)pages.push(new Float32Array(capacity*stride))
@@ -263,14 +155,21 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     band.push(used++)
     group.count++
   }
+  // Adjacent fittings usually share their host's bearing. Keep +0
+  // and -0 distinct so the affine columns retain the same sign bits.
+  let yaw=0,cos=1,sin=0
   function place(key,geometry,x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Reject fine fittings by their unrotated dimensions before doing
     // any trigonometry. Retain lights and borderline sizes for detail().
-    if(trim&&!color?.memberBand&&!color?.gas&&!color?.display&&!color?.pendant&&!color?.ornament&&
-      Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324)return
+    if(trim&&Math.max(Math.abs(w*h),Math.abs(w*d),Math.abs(h*d))<.06324){
+      const paint=paintOptions(color)
+      if(!paint?.memberBand&&!paint?.gas&&!paint?.display&&!paint?.pendant&&!paint?.ornament)return
+    }
     if(!rx&&!rz){
-      const c=Math.cos(ry),s=Math.sin(ry)
-      matrix.set(w*c,0,d*s,x, 0,h,0,y, -w*s,0,d*c,z, 0,0,0,1)
+      if(!Object.is(ry,yaw)){
+        yaw=ry;cos=Math.cos(ry);sin=Math.sin(ry)
+      }
+      matrix.set(w*cos,0,d*sin,x, 0,h,0,y, -w*sin,0,d*cos,z, 0,0,0,1)
     }else{
       q.setFromEuler(rotation.set(rx,ry,rz,'YXZ'))
       matrix.compose(v.set(x,y,z),q,scale.set(w,h,d))
@@ -336,25 +235,26 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function box(x,y,z,w,h,d,color,ry=0,rz=0,rx=0){
     // Explicitly cut windows already have a reveal. Custom glass can
     // opt into the same cut even when tinted outside the daylight palette.
-    if(color?.memberBand)return solid(x,y,z,w,h,d,color,ry,rz,rx)
-    if(color?.window){
+    const paint=paintOptions(color)
+    if(paint?.memberBand)return solid(x,y,z,w,h,d,color,ry,rz,rx)
+    if(paint?.window){
       const spec=color.window,a=ry+(spec.side<0?Math.PI:0)
       if(joinery)return joinery.window(x,y,z,w,h,spec,a)
       return fitWindow({x,y,z,w,h,color:spec,a,c:Math.cos(a),s:Math.sin(a)},spec.depth<0)
     }
-    if(color?.doorcase){
+    if(paint?.doorcase){
       const {doorcase,trim}=color
       return place('doorcase/'+doorcase,()=>doorcaseShape(doorcase),x,y,z,w,h,d,trim,ry)
     }
-    if(color?.door){
+    if(paint?.door){
       if(joinery)return joinery.door(x,y,z,w,h,d,color,ry)
       return fixedDoor({x,y,z,w,h,color,a:ry})
     }
-    if(color?.inset)return solid(x,y,z,w,h,d,color.inset,ry,rz,rx)
-    const tint=color?.glass??color
-    if(joinery&&!rx&&!rz&&!color?.gas&&!color?.ornament){
-      let glazed=color?.role==='glass'||color?.glass||color?.display
-      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=maxGlazingDepth&&!color?.role&&!color?.fabric){
+    if(paint?.inset)return solid(x,y,z,w,h,d,color.inset,ry,rz,rx)
+    const tint=paint?.glass??color
+    if(joinery&&!rx&&!rz&&!paint?.gas&&!paint?.ornament){
+      let glazed=paint?.role==='glass'||paint?.glass||paint?.display
+      if(!glazed&&h>=.48&&Math.max(w,d)>=.29&&Math.min(w,d)<=maxGlazingDepth&&!paint?.role&&!paint?.fabric){
         const c=colour(color)
         glazed=c.r<.09&&c.g>=c.r&&c.b>1.09*c.r
       }
@@ -388,6 +288,62 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
   function footprintPolygon(points){
     recorder?.mark(points)
     footprints.push(points)
+  }
+  // Keep the hot row loop outside the yielding scheduler.
+  function finishPlacements(mesh,rows,bands,instance){
+    const {geometry,count}=mesh
+    const levels=[],poses=rows.positions,colors=rows.colours
+    const column=rows.stride/4
+    if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+    const bounds=new T.Sphere(),unit=geometry.boundingSphere
+    const centred=unit.center.lengthSq()===0,box=geometry.type==='BoxGeometry'
+    const pots=flues&&geometry.type==='CylinderGeometry'
+    let offset=0,low=Infinity,high=-Infinity
+    for(let i=0;i<bands.length;i++){
+      const band=bands[i]
+      if(!band)continue
+      for(const index of band){
+        const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
+        if(import.meta.worldCompiler&&page.surfaceIds?.[index%capacity]){
+          const ids=mesh.surfaceIds??=new Uint8Array(count)
+          ids[offset]=page.surfaceIds[index%capacity]
+        }
+        // Read the twelve rounded components once. The bounds use
+        // these exact axes, including the tilt of pitched masonry.
+        const ax=page[start],ay=page[start+1],az=page[start+2]
+        const bx=page[start+3],by=page[start+4],bz=page[start+5]
+        const cx=page[start+6],cy=page[start+7],cz=page[start+8]
+        const x=page[start+9],y=page[start+10],z=page[start+11]
+        if(pots&&outlet(x,y+by/2,z))(mesh.userData.flues??=[]).push(offset)
+        const a=offset*rows.stride,b=a+column,c=b+column,p=c+column
+        poses[a]=ax;poses[a+1]=ay;poses[a+2]=az
+        poses[b]=bx;poses[b+1]=by;poses[b+2]=bz
+        poses[c]=cx;poses[c+1]=cy;poses[c+2]=cz
+        poses[p]=x;poses[p+1]=y;poses[p+2]=z
+        if(column===4)poses[p+3]=1
+        for(let k=0;k<3;k++){
+          const tint=page[start+12+k]
+          colors[offset*3+k]=mobile?Math.round(255*T.MathUtils.clamp(tint,0,1)):tint
+        }
+        if(centred)instance.center.set(x,y,z)
+        else{
+          const {x:u,y:v,z:w}=unit.center
+          instance.center.set(ax*u+bx*v+cx*w+x,ay*u+by*v+cy*w+y,az*u+bz*v+cz*w+z)
+        }
+        instance.radius=unit.radius*Math.sqrt(Math.max(ax*ax+ay*ay+az*az,
+          bx*bx+by*by+bz*bz,cx*cx+cy*cy+cz*cz))
+        const extent=box?(Math.abs(ay)+Math.abs(by)+Math.abs(cy))*.5:instance.radius
+        low=Math.min(low,instance.center.y-extent)
+        high=Math.max(high,instance.center.y+extent)
+        const room=bounds.radius-instance.radius
+        if(room<0||bounds.center.distanceToSquared(instance.center)>room*room)bounds.union(instance)
+        offset++
+      }
+      levels.push({range:ranges[i],count:offset})
+    }
+    mesh.userData.levels=levels
+    mesh.userData.vertical=[low,high]
+    return bounds
   }
   const api={
     ...(recorder&&{surveyParent:scene,describe:item=>recorder.describe(scene,item)}),
@@ -445,17 +401,17 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     },
     free,
     finish(){
-      for(const _ of api.finishSteps()){}
+      for(const _ of api.finishSteps(false)){}
     },
-    *finishSteps(){
+    *finishSteps(staged=true){
       let countDraws=0
       for(const draw of pending){
         draw()
         if(++countDraws%32===0)yield
       }
       pending.length=0
-      if(joinery)yield* joinery.finish()
-      if(rigid)yield* rigid.finishSteps()
+      if(joinery)yield* joinery.finish(staged)
+      if(rigid)yield* rigid.finishSteps(staged)
       for(const lamps of globes.values()){
         const {geometry,material}=lamps[0]
         const mesh=new T.InstancedMesh(geometry,material,lamps.length)
@@ -476,80 +432,38 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       glassMaterial.defines={PANE:1}
       const boxMaterial=new T.MeshLambertMaterial()
       boxMaterial.defines={BOX:1}
+      const list=import.meta.worldCompiler&&architecture&&used?new PlacementList(used,mobile):null
       let processed=0
       for(const {geometry,fabric,source,shimmer,burner,fittings,bands,count,trace} of batches){
         const masonry=geometry.type==='BoxGeometry'||geometry.type==='Spandrel'
         const paint=fabric??(masonry?boxMaterial:geometry.type==='WindowGlass'?glassMaterial:
           geometry.type==='DoorLeaf'?leaf:geometry.attributes.sectionOffset?frameMaterial:mat)
-        const rows=placements(count,mobile&&compact,mobile)
-        const mesh=new Instances(geometry,paint,0)
-        mesh.count=count
-        mesh.instanceMatrix=new T.InstancedBufferAttribute(rows.positions,rows.stride)
-        mesh.instanceColor=new T.InstancedBufferAttribute(rows.colours,3,mobile)
+        let rows,mesh
+        if(list){
+          mesh=list.append(geometry,paint,count)
+          rows=mesh.rows
+        }else{
+          rows=placements(count,affine,mobile)
+          mesh=new Instances(geometry,paint,0)
+          mesh.count=count
+          mesh.instanceMatrix=new T.InstancedBufferAttribute(rows.positions,rows.stride)
+          mesh.instanceColor=new T.InstancedBufferAttribute(rows.colours,3,mobile)
+          mesh.receiveShadow=mesh.castShadow=true
+        }
         registerBatch(mesh,rows,geometry.type)
         if(fittings)mesh.userData.fittings=true
         if(source)mesh.userData.source=source
         if(shimmer)mesh.userData.shimmer=true
         if(burner!==undefined)mesh.userData.burner=burner
-        const levels=[],poses=rows.positions,colors=rows.colours
-        const column=rows.stride/4
-        if(!geometry.boundingSphere)geometry.computeBoundingSphere()
-        const bounds=new T.Sphere(),unit=geometry.boundingSphere
-        const centred=unit.center.lengthSq()===0,box=geometry.type==='BoxGeometry'
-        const pots=flues&&geometry.type==='CylinderGeometry'
-        let offset=0,low=Infinity,high=-Infinity
-        for(let i=0;i<bands.length;i++){
-          const band=bands[i]
-          if(!band)continue
-          for(const index of band){
-            const page=pages[Math.floor(index/capacity)],start=(index%capacity)*stride
-            if(import.meta.worldCompiler&&page.surfaceIds?.[index%capacity]){
-              const ids=mesh.surfaceIds??=new Uint8Array(count)
-              ids[offset]=page.surfaceIds[index%capacity]
-            }
-            if(pots&&outlet(page[start+9],page[start+10]+page[start+4]/2,page[start+11]))
-              (mesh.userData.flues??=[]).push(offset)
-            if(column===4)poses[offset*16+15]=1
-            for(let k=offset*4*column,j=start;j<start+12;k+=column,j+=3){
-              poses[k]=page[j];poses[k+1]=page[j+1];poses[k+2]=page[j+2]
-            }
-            for(let k=0;k<3;k++){
-              const c=page[start+12+k]
-              colors[offset*3+k]=mobile?Math.round(255*T.MathUtils.clamp(c,0,1)):c
-            }
-            // Most small fittings are already enclosed by the larger forms.
-            // Centred shapes need only the translation and longest
-            // basis vector. Read both directly from the packed columns.
-            if(centred){
-              instance.center.fromArray(page,start+9)
-              let longest=0
-              for(let j=start;j<start+9;j+=3)
-                longest=Math.max(longest,page[j]**2+page[j+1]**2+page[j+2]**2)
-              instance.radius=unit.radius*Math.sqrt(longest)
-            }else{
-              mesh.getMatrixAt(offset,matrix)
-              instance.copy(unit).applyMatrix4(matrix)
-            }
-            const extent=box
-              ?(Math.abs(page[start+1])+Math.abs(page[start+4])+Math.abs(page[start+7]))*.5
-              :instance.radius
-            low=Math.min(low,instance.center.y-extent)
-            high=Math.max(high,instance.center.y+extent)
-            const room=bounds.radius-instance.radius
-            if(room<0||bounds.center.distanceToSquared(instance.center)>room*room)bounds.union(instance)
-            offset++
-          }
-          levels.push({range:ranges[i],count:offset})
-        }
+        const bounds=finishPlacements(mesh,rows,bands,instance)
         if(costs)costs.batch(mesh,trace.owners.flat(),trace.key,trace.cell)
-        mesh.userData.levels=levels
-        mesh.userData.vertical=[low,high]
         if(!fixed)bounds.radius+=16
         mesh.boundingSphere=bounds
-        mesh.receiveShadow=mesh.castShadow=true;api.add(mesh)
+        if(!list)api.add(mesh)
         processed+=count+64
         if(processed>=4096){processed=0;yield}
       }
+      if(list)api.add(list)
       flues=null
       boxes.clear()
       stocks.clear()

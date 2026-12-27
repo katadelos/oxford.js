@@ -231,6 +231,7 @@ export function communities(scene,clear){
         // Only roots entering the window need a fresh canopy and slope.
         const key=i+65536*j,y=heightAt(x,z)
         const s=previous.get(key)??habitat(u,v,y,heightAt)
+        if(!s)continue
         samples.set(key,s)
         if(s.water||s.use==='outside'||s.use==='bed'||s.use==='arable'&&!s.brush)continue
         const ride=s.walk<=0&&(s.use==='wood'||s.use==='rough'&&!s.hedge)

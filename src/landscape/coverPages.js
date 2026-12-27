@@ -1,9 +1,10 @@
-import {pageReader} from './pageReader.js'
+import {pageReader,pageQueue} from './pageReader.js'
+import {coverStack,overviewBands} from './coverGrid.js'
 import {groundRuns} from './groundRuns.js'
 
 // Keep exact colour, clipping and height data together. A transfer in
 // progress belongs to this directory even during a Windrush upgrade.
-export function coverPages(sheet,view,regional,dress,overview){
+export function coverPages(sheet,view,regional,dress,atlas){
   const {side,stack}=sheet,area=side*side
   function unpack(record,read){
     const pixels=read(record.pixels).slice()
@@ -17,78 +18,46 @@ export function coverPages(sheet,view,regional,dress,overview){
     groups.set(key,group)
     ids.forEach((id,i)=>{pages[id]={group,start:i*area}})
   }
-  let revision=0,last,visible=new Set(),pinned=new Set()
-  const queue=[]
-  let busy=0
-  function evict(){
+  const overview=atlas?sheet.overview.map((bounds,i)=>({bounds,key:'overview-'+i})):[]
+  let revision=0,last,lastRadius
+  const transfers=pageQueue(async group=>{
+    const {cover,view}=await pageReader((regional?'west-cover-':'cover-')+group.key)
+    const count=group.bounds?coverStack/overviewBands:group.ids.length
+    if(cover.length!==count*area)throw Error('Wrong cover extent')
+    group.data=unpack(cover,group.bounds?atlas(view,cover):view)
+    if(!group.bounds)resident.add(group)
+    revision++
+  },wanted=>{
     for(const group of resident){
       if(resident.size<=24)break
-      if(visible.has(group)||pinned.has(group))continue
+      if(wanted(group))continue
       group.data=null
       resident.delete(group)
     }
-  }
-  async function load(group){
-    try{
-      const {cover,view}=await pageReader((regional?'west-cover-':'cover-')+group.key)
-      if(cover.length!==group.ids.length*area)throw Error('Wrong cover extent')
-      group.data=unpack(cover,view)
-      resident.add(group)
-      revision++
-      group.pending.resolve()
-    }catch(error){
-      group.pending.reject(error)
-      group.retry=performance.now()+2000
-      last=undefined
-    }finally{
-      group.pending=null
-      busy--
-      evict()
-      pump()
-    }
-  }
-  function pump(){
-    while(busy<4&&queue.length){
-      const group=queue.shift()
-      if(!visible.has(group)&&!pinned.has(group)){
-        group.pending.resolve()
-        group.pending=null
-        continue
-      }
-      busy++
-      load(group)
-    }
-  }
-  function request(a,b,reserve=false){
+  })
+  function request(a,b,reserve,reach){
     // WebGL wraps a 5x5 window of four-page blocks. Native uses its
     // inner six pages. Start the next transfer one block in advance.
     const x=Math.floor(a/4),z=Math.floor(b/4),token=x+65536*z
-    if(!reserve&&last===token)return
-    if(!reserve)last=token
-    const needed=new Set(),waits=[]
-    if(reserve)pinned=needed
-    else visible=needed
-    let retry=false
+    const radius=Math.ceil(reach/4)*4
+    if(!reserve&&last===token&&lastRadius===radius&&!transfers.retry)return
+    if(!reserve){last=token;lastRadius=radius}
+    const needed=new Set()
     for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
       if(reserve&&(Math.abs(i)>1||Math.abs(j)>1))continue
       const key=Math.floor((x+i)/2)+65536*Math.floor((z+j)/2)
       const group=groups.get(key)
-      if(!group||needed.has(group))continue
-      needed.add(group)
-      if(group.data)continue
-      if(!reserve&&group.retry>performance.now()){retry=true;continue}
-      if(!group.pending){
-        group.pending=Promise.withResolvers()
-        group.pending.promise.catch(e=>console.warn('Ground page unavailable',e))
-        queue.push(group)
-      }
-      if(reserve)waits.push(group.pending.promise)
+      if(group)needed.add(group)
     }
-    if(retry)last=undefined
-    queue.sort((a,b)=>Number(pinned.has(b))-Number(pinned.has(a)))
-    evict()
-    pump()
-    if(waits.length)return Promise.all(waits)
+    // Check from the whole 512 m block, so crossing a page edge never
+    // waits for the next camera movement to reveal a distant field.
+    for(const group of overview){
+      if(group.data)continue
+      const [l,t,r,d]=group.bounds
+      const dx=Math.max(0,l-(x+1)*4,x*4-r),dz=Math.max(0,t-(z+1)*4,z*4-d)
+      if(dx*dx+dz*dz<=radius*radius)needed.add(group)
+    }
+    return transfers.select(needed,reserve)
   }
   return {request,overview,get revision(){return revision},
     ready:id=>!!pages[id]?.group.data,

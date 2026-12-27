@@ -5,7 +5,7 @@ import {carter,drayModel,cord} from './witneyDray.js'
 import {millDoors,millFloor,millWorld,millYaw} from '../survey/witneyMill.js'
 import {world,angle} from '../survey/southRoads.js'
 import {part} from '../rail/engine.js'
-import {blanketBale} from '../architecture/industrial.js'
+import {blanketBale} from '../architecture/freight.js'
 
 const {smoothstep}=T.MathUtils
 const dockYaw=Math.atan2(11.6,11)

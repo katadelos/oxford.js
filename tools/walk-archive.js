@@ -3,15 +3,7 @@ import {walkingSpace} from '../src/activity/walkingSpace.js'
 import {captureLevels} from '../src/survey/levelState.js'
 import {roads,roadSurfaces} from '../src/survey/plan.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../src/world/obstacles.js'
-
-function rectangles(rows){
-  const data=new Float64Array(rows.length*6)
-  let i=0
-  for(const [x,z,w,d,c=1,s=0] of rows){
-    data[i++]=x;data[i++]=z;data[i++]=w;data[i++]=d;data[i++]=c;data[i++]=s
-  }
-  return data
-}
+import {rectangles} from './survey-columns.js'
 
 // Preserve the identity of each surveyed path. Two walks can follow
 // identical points but connect to different sides of the carriageway.

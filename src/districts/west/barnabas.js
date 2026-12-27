@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,sash,door,stack,pitch,arch,oak,trim,iron} from '../../architecture/range.js'
@@ -91,8 +92,7 @@ function campanile(f){
 // west rose, striped archivolts, twin porch gables and tiled baptistery.
 // The later tower and side additions follow Earth L21 and OS 1899,
 // Jericho Study Appendix 1, pp.3–4 (1876 and 1899).
-function church(s){
-  const plot=face(s.level(-505,-340),-505.38,-339.73,.714)
+function church(plot){
   const m=face(plot,-4.33,0)
   base(m,35.86,10.71,11.96,cream,'ashlar')
   roof(m,35.86,10.71,11.96,3.3)
@@ -172,7 +172,6 @@ function church(s){
   const arcade=placed(entry,0,3.11,0,0)
   for(let i=-3;i<=3;i++)opening(arcade,i*.69,2.84,.359,.539)
   for(const y of [.65,1.61,2.31,3.63])arcade.box(0,y,.113,5.97,.144,.24,band)
-  churchyard(s,plot)
 }
 function boundary(m,x,z,X,Z,h=1.35,c=band){
   const g=face(m,(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x)),w=Math.hypot(X-x,Z-z)
@@ -188,6 +187,9 @@ function range(s,m,x,z,yaw){
 // OS party lines, courts and rear wings. Cottage openings, paint and
 // outbuildings are inferred. Surviving ridges stand 7–9 m above EA ground.
 function terrace(f,w,n,c,d=7.6,h=5.48,yard=0){
+  drawTerrace(f,w,n,c,d,h,yard)
+}
+function drawTerrace(f,w,n,c,d,h,yard){
   base(face(f,0,-d/2),w,d,h,c,'brick')
   pitch(f,0,h,-d/2,w,d,2.12,slate,c)
   f.box(0,h-.18,.025,w,.178,.27,trim)
@@ -402,7 +404,13 @@ function works(s){
   board.sign('W. LUCY  &  CO.    •    EAGLE  FOUNDRY',0,5.19,.52,15.46,1.08,'#362e24','#eadbb5')
 }
 export function barnabas(s){
-  church(s)
+  districtPlan(s,'west/barnabas',drawDistrict)
+}
+
+export function drawDistrict(s){
+  const plot=face(s.level(-505,-340),-505.38,-339.73,.714)
+  church(plot)
+  churchyard(s,plot)
   schools(s)
   works(s)
 }

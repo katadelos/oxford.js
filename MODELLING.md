@@ -84,6 +84,53 @@ Use `./oxford guide NAME` for the relevant construction guidance and `./oxford r
 - `building` records a description. The shell supplies mass and collision. For a custom wall using `skin:true`, reserve [`facingDepth`](src/core/facade.js) in front of the core. A normal `streetRange` already supplies cut front and rear faces. A second facing fills the reveals or flickers.
 - Use a stable building ID and unique elevation IDs. Give openings and parts distinct IDs within each elevation. Preserve IDs through refits so inspection, comparisons and dossiers keep working.
 
+#### Reuse a surveyed district
+
+Use [districtPlan](src/architecture/districtPlan.js) when every member can be set out from the survey before the city exists. The [Randolph](src/districts/north/randolph.js) has several frames with different bearings and ground levels. Its entrance, sign and returns all belong to the same drawing.
+
+```js
+import {districtPlan} from '../../architecture/districtPlan.js'
+
+export function randolph(s){
+  districtPlan(s,'north/randolph',drawDistrict)
+}
+
+export function drawDistrict(s){
+  hotel(s)
+  returns(s)
+}
+```
+
+- Import the helper directly. Use the path under `src/districts/` without `.js` as the key. Export one `drawDistrict(s)` per module. The source viewer and workshop call it directly. The production compiler follows its module imports and draws it once for both layouts on a cache miss.
+- Use `placed(s.level(x,z),x,z,yaw,0)` for each rigid foundation. The worker records the level's survey position. The assembled city supplies its height. Draw the same local members as a house plan, including signs and deferred wall panels. Call `tree`, `standard` or `shrub` on the root builder with plain arguments. Planting happens in order when the city places the drawing.
+- Leave anything that reads heights, neighbours, random state or device settings outside the drawing. Keep custom meshes and live ground cuts in their original order. [Jericho](src/districts/west/jericho.js) places the saved terrace rows, builds the courts, then closes the separate yard walls. A row whose sills follow a rising footway needs live set-out. Use local house plans for the independent parts.
+- An edit to one member redraws its district. Choose a small coherent group with a common owner. Keep a shared house drawing separate when other streets use it. The build log reports district drawings and local house plans separately.
+
+#### Reuse a local house plan
+
+Use [housePlan](src/architecture/housePlan.js) for a family drawn entirely from local dimensions and finishes. The [Bradmore villa](src/districts/north/bradmore.js) includes its porch, roof, window cuts, flues and collision body. Its driveway follows a measured street, so the caller lays it out separately.
+
+```js
+housePlan(f,'districts/north/bradmore#villa',[w,d,ridge,c,gable,bays,entry],drawVilla)
+```
+
+The name before `#` is the importing module's path under `src/` without `.js`. Give each drawing in that file its own suffix. The compiler follows the module's imports. Keep lists of surveyed houses in a separate caller when individual edits should preserve the other plans.
+
+- Place the frame first. Pass every local choice as plain data, including colours and any variation chosen from the position. The drawing receives the frame followed by those arguments. Set its width inside the drawing when using `shell`.
+- Draw with the frame's boxes, gables, cylinders, balls, beams, openings, obstacles, footprints and flues. Complete all cuts inside the drawing. The compiler defers the facing panels until the district fills its walls. Leave the caller independent of any state the drawing sets on its frame.
+- Resolve slopes, neighbours and random choices outside the drawing. Keep custom meshes on a live frame, as in the hipped [Headington houses](src/districts/east/oldHeadingtonFabric.js). Workshop sheets run the original drawing on the placed frame.
+
+One site can have several independent drawings. At the [University Press](src/university/press.js) the quadrangle, stores and St Paul's each receive a surveyed datum. A yard or a gate spanning two ranges stays with the site. For a family used in several streets, keep the dimensions with each caller, as in [Woodstock Road](src/districts/north/woodstock.js).
+
+For a single read-only shape, import `constructionForm` directly from [forms.js](src/architecture/forms.js). Use the same module and suffix convention. In [Balliol's lace](src/colleges/balliolWindows.js) the cut depends on the openings and bar as well as the outer arch.
+
+```js
+const contours=constructionForm('colleges/balliolWindows#balliol-lace',
+  [width,height,rise,lights,eyes,bar],()=>laceContours(spec,lights,eyes,bar))
+```
+
+Keep all the drawing's inputs explicit. A callback reading a changing neighbour, a random stream or another module's private state belongs outside the saved shape. For instanced relief, [Gothic orders](src/architecture/gothic/orders.js) use `reliefForm` to include linear paint values and the choice of distant geometry. Each layout keeps its own forms. The compiler counts an enclosing plate once, including the spandrels drawn inside it.
+
 #### Set out related planes and openings
 
 Use [settingOut](src/architecture/geometry/settingOut.js) when several parts depend on a measured axis or face. The [Blenheim service courts](src/districts/north/blenheimCourts.js) locate the two gateways where the same carriage drive meets their wall planes. Work in one local frame. A point is `[x,z]` in plan, `[x,y]` in elevation or `[x,y,z]` in space.
@@ -1171,7 +1218,7 @@ atlasMoulding(f,{path,up:[0,0,1],
 - Each directed pair `[j,k]` names adjacent section points from the bottom to the top of the strip. Include the closing edge explicitly if visible. Unlisted edges and end caps stay open. The ends of these braces enter the posts and ties.
 - Give a band a positive integer `count` for complete repeats over the rail, or a `spacing` in metres for a fixed pitch with a partial last tile. Omit both to use the whole strip on each chord. The main bow carries four repeats, the shorter intermediate braces three. A straight tie needs just its two endpoints even with eight painted repeats.
 - `paint(f,quad,u0,u1)` receives `[left[j],right[j],right[k],left[k]]` and horizontal fractions within one tile, from 0 to 1. Only that band's quads split at repeats. The painter owns UV packing, face winding, material and batching. Wrap a painter such as `art.wood` if its third argument has another meaning.
-- Use the same pitch in the drawing and UV rectangle. [libraryPaint.scroll](src/university/libraryPaint.js) reads 316 pixels from x = 514 to 830. [The painter](src/university/humfreyCeilingPaint.js) continues the adjoining curls into the two-pixel gutters. A 320-pixel motif inside that allocation breaks the fork in the vine at every join.
+- Use the same pitch in the drawing and UV rectangle. [libraryPaint.scroll](src/university/libraryAtlas.js) reads 316 pixels from x = 514 to 830. [The painter](src/university/humfreyCeilingPaint.js) continues the adjoining curls into the two-pixel gutters. A 320-pixel motif inside that allocation breaks the fork in the vine at every join.
 
 The return value is the section rows at the original stations. The sweep options for orientation, mitres, scale, twist, varying sections and loops apply. For a loop omit the repeated endpoint and use `count` to meet the starting motif. [sweepSections](src/architecture/geometry/surfaces.js) exposes `distances` and `length` in metres along the sampled centreline. A loop includes the closing distance. The inside and outside arrises share the same phase.
 

@@ -97,10 +97,37 @@ function packer(store,atlas=false){
   return pack
 }
 
-function captureRoads(regional){
-  const pack=packer(store,true)
+// Cut after drainage and wall shading so each side of a page boundary
+// has exactly the pixels of the continuous survey. A bare verge is black
+// with the neutral water level in alpha. Omit it from the directory.
+async function captureRoads(regional){
+  const pack=packer(store,true),side=256,directory=[]
   const {data,width,height,mask}=complete(roadSheet(boundsFor(regional),regional))
-  return {width,height,data:pack(new Uint32Array(data.buffer)),mask:pack(mask)}
+  const pixels=new Uint32Array(data.buffer)
+  for(let y=0;y<height;y+=side)for(let x=0;x<width;x+=side){
+    const right=Math.min(x+side,width),bottom=Math.min(y+side,height)
+    let l=right,t=bottom,r=x,b=y
+    for(let j=y;j<bottom;j++){
+      const start=j*width
+      let i=x
+      while(i<right&&pixels[start+i]===0xbf000000)i++
+      if(i===right)continue
+      l=Math.min(l,i)
+      t=Math.min(t,j)
+      i=right
+      while(pixels[start+i-1]===0xbf000000)i--
+      r=Math.max(r,i)
+      b=j+1
+    }
+    if(l===right)continue
+    const page=new Uint32Array((r-l)*(b-t))
+    for(let j=t;j<b;j++)page.set(pixels.subarray(j*width+l,j*width+r),(j-t)*(r-l))
+    const key=y/side*Math.ceil(width/side)+x/side
+    directory.push([key,l,t,r,b])
+    emit({road:pack(page)})
+    await write((regional?'west-road-':'road-')+key)
+  }
+  return {width,height,side,directory,mask:pack(mask)}
 }
 
 // Capture the actual coordinates, transforms and stroke settings produced
@@ -247,9 +274,12 @@ async function roads(regional,grade){
     packets.push(new Uint8Array(await saved.arrayBuffer()))
     return
   }
-  const start=packets.length
-  emit({roads:captureRoads(regional)})
-  await post(path+'/save',new Blob(packets.slice(start)))
+  // The ground and road directories share the atlas with the lamps.
+  // Keep them out of the independently compressed road pages.
+  const header=packets.splice(0)
+  emit({roads:await captureRoads(regional)})
+  await post(path+'/save',new Blob(packets))
+  packets.unshift(...header)
 }
 
 export async function writeGround(regional,grade){

@@ -49,11 +49,15 @@ function boundaries(outlines,blocks,districts){
 
 // Each call records two independent lists. A projecting sill can trim
 // the walking space without changing the course beneath it.
-function replay(paved,data){
+function replay(paved,data,drawingOnly=false){
   let i=0
-  function panels(from,to){
+  function panels(from,to,skip=false){
     const count=data[i++]
     if(!Number.isInteger(count)||count<0||i+5*count>data.length)throw Error('Invalid pavement panels')
+    if(skip){
+      i+=5*count
+      return
+    }
     const rows=new Array(count)
     for(let j=0;j<count;j++){
       const start=data[i++],end=data[i++],drop=!!data[i++]
@@ -64,17 +68,18 @@ function replay(paved,data){
   }
   return {
     section:pavementSections(paved),
-    between(line,from,to){return {bed:panels(from,to),walk:panels(from,to)}},
+    between(line,from,to){return {bed:panels(from,to),walk:panels(from,to,drawingOnly)}},
     finish(){if(i!==data.length)throw Error('Unused pavement panels')}
   }
 }
 
-export async function pavementArchive(outlines,roads,paved,blocks,districts,special){
+export async function pavementArchive(path,readPlan,outlines,roads,paved,blocks,districts,special){
+  if(readPlan)return replay(paved,new Float64Array(await readPlan(path)),true)
   // Hash the original seven-column fitting buffer separately. No copy
   // into a second city-sized array and no rounding of tilted footprints.
   const inputs=[streets(roads,paved,special),boundaries(outlines,blocks,districts),blocks.fittings]
   const body=new Blob(await Promise.all(inputs.map(data=>crypto.subtle.digest('SHA-256',data))))
-  const response=await fetch('/pavement',{method:'POST',body})
+  const response=await fetch(path,{method:'POST',body})
   if(!response.ok)throw Error('Pavement lookup failed: '+response.status)
   if(response.status===200)return replay(paved,new Float64Array(await response.arrayBuffer()))
 
@@ -93,7 +98,7 @@ export async function pavementArchive(outlines,roads,paved,blocks,districts,spec
       return plan
     },
     async finish(){
-      const response=await fetch('/pavement/save',{method:'POST',body:new Float64Array(data)})
+      const response=await fetch(path+'/save',{method:'POST',body:new Float64Array(data)})
       if(!response.ok)throw Error('Pavement save failed: '+response.status)
     }
   }

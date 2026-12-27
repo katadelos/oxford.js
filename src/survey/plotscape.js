@@ -2,7 +2,7 @@ import {preview,queries,recorder} from '../core/inspection.js'
 import {pavingStones} from './frontagePaving.js'
 import {pavementArchive} from './pavementArchive.js'
 import {pavementPlan,distance,mix} from './pavementPlan.js'
-import {pavementSurface} from './pavementSurface.js'
+import {plotIndex,plotGrid,plotCell} from './plotIndex.js'
 import {framedSash} from '../core/sash.js'
 import {drawStreet,laidFlags} from './streetProfile.js'
 import {northOxfordRoads} from './northStreetSurvey.js'
@@ -34,7 +34,7 @@ import {plots} from '../data/plots.js'
 
 // Build the occupancy mask in sheet metres before committing any secondary
 // ranges. A hand-modelled footprint or a surveyed carriageway always wins.
-const cols=2350,rows=2270,cellBytes=Math.ceil(cols*rows/8)
+const {cols,rows,cellBytes,west,north,east,south,scale}=plotGrid
 
 // The compiler recipe covers the canvas, fixed clearances, projection,
 // plot list and rasterizer. Keep the varying inputs in drawing order,
@@ -66,22 +66,23 @@ function plotInputs(){
   }
   return data
 }
-async function plotPlan(){
+function readPlots(buffer){
+  const bytes=new Uint8Array(buffer),decisions=bytes.subarray(cellBytes)
+  if(bytes.length!==cellBytes+plots.length||decisions.some(value=>value>1)||
+      bytes[cellBytes-1]>>((cols*rows)%8||8))throw Error('Invalid plot plan')
+  return {cells:bytes.subarray(0,cellBytes),decisions}
+}
+async function plotPlan(readPlan){
+  if(readPlan)return readPlots(await readPlan('/plots'))
   const key=await crypto.subtle.digest('SHA-256',plotInputs())
   const response=await fetch('/plots',{method:'POST',body:key})
   if(!response.ok)throw Error('Plot plan lookup failed: '+response.status)
-  if(response.status===200){
-    const bytes=new Uint8Array(await response.arrayBuffer())
-    const decisions=bytes.subarray(cellBytes)
-    if(bytes.length===cellBytes+plots.length&&!decisions.some(value=>value>1)&&
-        !(bytes[cellBytes-1]>>((cols*rows)%8||8)))
-      return {cells:bytes.subarray(0,cellBytes),decisions}
-  }
+  if(response.status===200)return readPlots(await response.arrayBuffer())
   return {decisions:new Uint8Array(plots.length)}
 }
-function* centralPlots(s){
+function* centralPlots(s,readPlan){
   let plan
-  if(import.meta.worldCompiler)plan=yield plotPlan()
+  if(import.meta.worldCompiler)plan=yield plotPlan(readPlan)
   if(plan?.cells)return yield* buildPlots(s,null,null,plan)
   const mask=yield* exclusionMask()
   const cells=yield* buildPlots(s,mask,null,plan)
@@ -95,7 +96,7 @@ function* exclusionMask(){
   const canvas=document.createElement('canvas')
   canvas.width=cols;canvas.height=rows
   const g=canvas.getContext('2d',{willReadFrequently:true})
-  g.setTransform(2,0,0,2,850,1280)
+  g.setTransform(scale,0,0,scale,-west*scale,-north*scale)
   g.lineJoin=g.lineCap='round'
   let n=0
   for(const street of streets){
@@ -162,7 +163,6 @@ export function* buildPlots(s,mask,accepted,plan){
   // Road and frontage exclusions are only used during construction.
   // Keep one bit per accepted half-metre cell for the walking test.
   const cells=plan?.cells??new Uint8Array(cellBytes),occupied=[]
-  const index=(a,b)=>Math.floor((a+425)*2)+cols*Math.floor((b+640)*2)
   const palette=['#b4a384','#a2644f','#bcac91','#c7b692','#91523e']
   for(let row=0;row<plots.length;row++){
     const [a,b,bearing,w,d,ridge]=plots[row]
@@ -175,11 +175,11 @@ export function* buildPlots(s,mask,accepted,plan){
     const rad=bearing*Math.PI/180,c=Math.cos(rad),t=Math.sin(rad)
     if(!plan?.cells){
       const minX=w*Math.abs(c)/2+d*Math.abs(t)/2,minZ=w*Math.abs(t)/2+d*Math.abs(c)/2
-      if(a-minX< -425||a+minX>750||b-minZ< -640||b+minZ>495)continue
+      if(a-minX<west||a+minX>east||b-minZ<north||b+minZ>south)continue
       let count=0
       let blocked=false
       for(let i=-w/2;i<w/2&&!blocked;i+=.45)for(let j=-d/2;j<d/2;j+=.45){
-        const key=index(a+c*i-t*j,b+t*i+c*j)
+        const key=plotCell(a+c*i-t*j,b+t*i+c*j)
         if(((mask?.[key>>3]??0)|cells[key>>3])&(1<<(key&7))){blocked=true;break}
         occupied[count++]=key
       }
@@ -227,24 +227,6 @@ export function* buildPlots(s,mask,accepted,plan){
   return cells
 }
 
-// Keep the built plot mask and the survey line identities used by walkers.
-export function installPlots({index},cells,paths){
-  if(cells)index.cells=cells
-  // The map needs membership. Walking uses the already resolved graph.
-  for(const id of paths)index.footways.set(streets[id][0],true)
-}
-
-export function plotIndex(){
-  const index={...pavementSurface(),footways:new Map()}
-  function inPlot(a,b){
-    if(!index.cells||a< -425||a>=750||b< -640||b>=495)return false
-    const i=Math.floor((a+425)*2)+2350*Math.floor((b+640)*2)
-    return !!(index.cells[i>>3]&(1<<(i&7)))
-  }
-  const {pavement,kerb,footways}=index
-  return {inPlot,pavement,footways,kerb,index}
-}
-
 // A traced corner can turn through several stations of the carriageway.
 // Share its measured points between the stonework and street entrances.
 function tracedWalk({points},line,side,paving,between){
@@ -279,13 +261,13 @@ export function plotscape(scene,localWindrush=false,previous,worldBlocks,distric
   }
 }
 
-export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks,...(queries?.districts??[])]){
+export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[],districts=[siteBlocks,yardBlocks,southBlocks,...(queries?.districts??[])],readPlan){
   const group=new T.Group(),s=workshop(group)
   group.userData.surveyed=true
   const result=previous??plotIndex(),{index}=result
   // Local workshops reconstruct accepted plots separately via buildPlots.
-  if(!preview&&!localWindrush)index.cells=yield* centralPlots(s)
-  for(const flag of laidFlags)index.hand(...flag)
+  if(!preview&&!localWindrush)index.cells=yield* centralPlots(s,readPlan)
+  if(!readPlan)for(const flag of laidFlags)index.hand(...flag)
   laidFlags.length=0
   const {footways}=index
   // Bake the road furniture into world space. Keep vertical edges plumb,
@@ -336,12 +318,12 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   for(const street of streets)if(street[3]?.some(p=>p.pavements||p.left||p.right))paved.add(street)
   // The archive follows the ordered cuts below. Include the roads singled
   // out by identity for joints, separate kerbs, continuations and decks.
-  const layout=import.meta.worldCompiler&&!localWindrush&&previous
-    ?yield pavementArchive(outlines,streets,paved,worldBlocks,districts,[
+  const layout=import.meta.worldCompiler
+    ?yield pavementArchive(localWindrush?'/west-pavement':'/pavement',readPlan,outlines,streets,paved,worldBlocks,districts,[
       gilesAvenue,northRoads[16],aldatesStreet,cowley,iffley,cowleyPlace,clements,
       lowerHigh,botanicRoads[1],broadCarriageway,broadEnd,...osneyRoads])
     :pavementPlan(outlines,streets,paved,worldBlocks,districts)
-  const {between,section}=layout,stones=pavingStones(paving,index)
+  const {between,section}=layout,stones=pavingStones(paving,readPlan?null:index)
   for(const street of paved){
     const windrush=street[0][0][0]<= -11000
     if(localWindrush&&!windrush||previous&&windrush)continue
@@ -354,10 +336,10 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
       const joint=section(northRoads[16]).sides[1].at(-1)
       sides[1][0]={...joint,boundary:sides[1][0].boundary}
     }
-    const paths=[[[]],[[]]]
+    const paths=width&&!readPlan?[[[]],[[]]]:null
     // These are anchors for the navigation graph. The polygons above
     // determine which parts of the pavement can actually be traversed.
-    if(width)footways.set(line,paths)
+    if(paths)footways.set(line,paths)
     for(let i=1;i<line.length;i++){
       yield
       const [a,b]=line[i-1],[A,B]=line[i]
@@ -421,7 +403,7 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
             return mix(mix(from.edge,to.edge,t),front,.53)
           }
         }
-        if(width){
+        if(paths){
           const n=Math.ceil(Math.hypot(A-a,B-b)/(run?2:6))
           for(let j=i===1?0:1;j<=n;j++)paths[h][0].push(anchor(j/n))
         }

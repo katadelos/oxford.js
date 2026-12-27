@@ -19,7 +19,7 @@ export function packLights(map,lampWords){
   function source(i,table,size){
     // Compare the bit patterns, including signed zero. Repeated records
     // usually share a cell with their first occurrence.
-    const p=i*4
+    const p=i*4,next=sources.length
     let hash=0
     for(let j=0;j<size;j++)hash=Math.imul(hash^words[p+j],16777619)
     search:for(;;hash=(hash+1)|0){
@@ -31,7 +31,11 @@ export function packLights(map,lampWords){
       }else{
         for(let j=0;j<size;j++)if(sources[at+j]!==words[p+j])continue search
       }
-      refs.push(at/4)
+      // Zero introduces the next source. Most neighbouring cells refer
+      // back only a few vec4s, regardless of the size of the whole city.
+      let back=(next-at)/4
+      while(back>=128){refs.push((back&127)|128);back>>>=7}
+      refs.push(back)
       return
     }
   }
@@ -50,12 +54,15 @@ export function packLights(map,lampWords){
     for(let j=b;j<end;j+=2)source(j,panes,8)
   }
   for(const key of keys)cell(key)
+  // List order usually follows the next cell or the next row.
+  for(let i=keys.length-1;i>0;i--)keys[i]-=keys[i-1]
   const head=[map.length,base,keys.length,counts.length,sources.length]
   const field=words.subarray(headers*4,base*4)
-  const parts=[head,field,keys,counts,ceilings,sources,refs]
-  const out=new Uint32Array(parts.reduce((n,a)=>n+a.length,0))
+  const parts=[head,field,keys,counts,ceilings,sources]
+  const out=new Uint32Array(parts.reduce((n,a)=>n+a.length,0)+Math.ceil(refs.length/4))
   let p=0
   for(const a of parts){out.set(a,p);p+=a.length}
+  new Uint8Array(out.buffer,p*4).set(refs)
   return out
 }
 
@@ -64,7 +71,8 @@ export function unpackLights(data){
   const map=new Float32Array(length),bits=new Uint32Array(map.buffer)
   const keys=5+(base-headers)*4,counts=keys+n,ceilings=counts+cells,sources=ceilings+cells
   bits.set(data.subarray(5,keys),headers*4)
-  let at=base,index=0,ref=sources+words
+  const refs=new Uint8Array(data.buffer,data.byteOffset+(sources+words)*4,(data.length-sources-words)*4)
+  let at=base,index=0,ref=0,next=sources
   function cell(i){
     const p=i*4,count=data[counts+index]
     bits[p+2]=data[ceilings+index++]
@@ -79,13 +87,28 @@ export function unpackLights(data){
       map[p+1]=at+lamps
       map[p+3]=at+lamps+2*panes
       for(let j=0;j<lamps+panes;j++){
-        const from=sources+4*data[ref++],size=j<lamps?4:8
+        const size=j<lamps?4:8
+        let back=0,shift=0,b
+        do{
+          if(ref===refs.length||shift>=28)throw Error('Invalid light reference')
+          b=refs[ref++]
+          back|=(b&127)<<shift
+          shift+=7
+        }while(b&128)
+        const from=next-4*back
+        if(!back)next+=size
+        if(from<sources||from+size>sources+words)throw Error('Unknown light source')
         for(let k=0;k<size;k++)bits[at*4+k]=data[from+k]
         at+=size/4
       }
     }
   }
-  for(let i=0;i<n;i++)cell(data[keys+i])
-  if(index!==cells||ref!==data.length||at*4>length)throw Error('Invalid light atlas')
+  let key=0
+  for(let i=0;i<n;i++){
+    key+=data[keys+i]|0
+    cell(key)
+  }
+  if(index!==cells||next!==sources+words||ref>refs.length||refs.length-ref>=4||at*4>length)
+    throw Error('Invalid light atlas')
   return map
 }

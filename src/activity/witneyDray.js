@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {part} from '../rail/engine.js'
 import {towHorse} from '../water/towHorse.js'
-import {spokedWheel,blanketBale} from '../architecture/industrial.js'
+import {spokedWheel,blanketBale} from '../architecture/freight.js'
 import {character,carrier} from './people/palette.js'
 import {seatHeight,driving,waiting,palm,forearm} from './people/rig.js'
 import {stride} from './horse.js'

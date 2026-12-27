@@ -1,10 +1,12 @@
 """Build the static Pages site and the downloadable standalone viewer."""
 import argparse
 from base64 import b64encode
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
+from gzip import compress
 from build_assets import compact, publish_asset, publish_world
 from pathlib import Path
 import json
+import mmap
 import os
 import re
 import shutil
@@ -23,18 +25,41 @@ MUSIC = re.compile(r'assets/music/[\w-]+\.mp3')
 TERRAIN = 'src/data/terrain.bin'
 RELIEF = OUTPUT.with_name('.relief.bin')
 OFFLINE = OUTPUT.with_name('.offline.bin')
-BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'habitat.bin', 'steps.bin')
+BUNDLES = ('viewer.bin', 'webgpu.bin', 'rooms.bin', 'people.bin', 'botanic.bin', 'crawley.bin', 'steps.bin')
 
 
-def standalone(output, html, script, relief):
+def standalone(output, html, script, relief, reuse):
     # One Unicode string containing all the encoded maps, scripts and music
     # costs several times the size of the finished file. Emit each asset
     # directly, using blocks divisible by three for uninterrupted base64.
     assets = re.compile('|'.join([IMAGE.pattern, MUSIC.pattern, re.escape(TERRAIN)]))
     mime = {'.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream'}
-    with output.open('wb') as dest:
+    encoded = {}
+    with ExitStack() as stack:
+        dest = stack.enter_context(output.open('wb'))
+        # Only a validated full release contains reusable data URLs. Copy
+        # just their bodies, so moving a tag or editing the loader is safe.
+        previous = reuse and reuse['full'] and reuse.get('encoded')
+        if previous:
+            source = stack.enter_context(OUTPUT.open('rb'))
+            mapping = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
+            data = stack.enter_context(memoryview(mapping))
+
         def write(text):
             dest.write(text.encode())
+
+        def embed(name, path):
+            if previous and name in previous:
+                left, right = previous[name]
+                current = stamp(path)
+                size = 4 * ((current[1] + 2) // 3)
+                if (name == TERRAIN or reuse['inputs'].get(name) == current) and (
+                        0 <= left <= right <= len(data) and right - left == size):
+                    dest.write(data[left:right])
+                    return
+            with path.open('rb') as src:
+                while block := src.read(3 * 1024 * 1024):
+                    dest.write(b64encode(block))
 
         def section(text):
             start = 0
@@ -42,9 +67,9 @@ def standalone(output, html, script, relief):
                 write(text[start:match.start()])
                 path = relief if match[0] == TERRAIN else ROOT / match[0]
                 write(f'data:{mime[path.suffix]};base64,')
-                with path.open('rb') as src:
-                    while block := src.read(3 * 1024 * 1024):
-                        dest.write(b64encode(block))
+                offset = dest.tell()
+                embed(match[0], path)
+                encoded[match[0]] = [offset, dest.tell()]
                 start = match.end()
             write(text[start:])
 
@@ -54,6 +79,7 @@ def standalone(output, html, script, relief):
         dest.write(b64encode(script.read_bytes()))
         write('")')
         section(after)
+    return encoded
 
 
 def compiler_markup(html):
@@ -62,7 +88,7 @@ def compiler_markup(html):
     return '<!doctype html>' + ''.join(tags)
 
 
-def compile_viewer(site, output, reuse, scripts, windrush=False, existing=None, retained=None):
+def compile_viewer(site, output, reuse, last, changed, windrush=False, existing=None, retained=None):
     target = SITE.with_name('windrush') if windrush else SITE
     html = (ROOT / 'index.html').read_text(encoding='utf-8')
     import_map = re.search(r'<script type="importmap">(.*?)</script>', html, re.DOTALL)
@@ -85,26 +111,35 @@ def compile_viewer(site, output, reuse, scripts, windrush=False, existing=None, 
     deps = site.with_name('dependencies.json')
     if not reuse:
         site.with_name('compiler.html').write_text(compiler_markup(html))
-    if scripts:
-        for name in BUNDLES:
-            (site / name).hardlink_to(target / reuse['bundles'][name])
-        if output and reuse['full']:
-            (site / 'offline.bin').hardlink_to(OFFLINE)
-        elif output:
-            subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, '--offline-only'],
-                           env=browser_env(), check=True)
-    else:
+    # Validate the previous publication once, then keep each product whose
+    # imports are unchanged. A city miss need not invalidate the hosted JS.
+    wanted = (*BUNDLES, 'offline.bin') if output else BUNDLES
+    recipes = last.get('bundle_inputs', {})
+    bundle_inputs = {}
+    if not any(key.startswith('.cache/') or key == 'tools/build-city.cjs' for key in changed):
+        bundle_inputs = {name: recipes[name] for name in wanted
+                         if name in recipes and changed.isdisjoint(recipes[name])}
+    if not reuse or len(bundle_inputs) < len(wanted):
         options = ['--windrush'] if windrush else [] if output else ['--pages-only']
         if reuse:
             options.append('--reuse')
+        options.extend(f'--skip={name}' for name in bundle_inputs)
         subprocess.run(['node', ROOT / 'tools/build-city.cjs', site, *options],
                        env=browser_env(), check=True)
+    if bundle_inputs:
+        print('Reusing', ', '.join(bundle_inputs))
+        for name in bundle_inputs:
+            cached = OFFLINE if name == 'offline.bin' else target / last['bundles'][name]
+            (site / name).hardlink_to(cached)
+    if len(bundle_inputs) < len(wanted):
+        bundle_inputs.update(json.loads(site.with_name('bundle-inputs.json').read_text()))
     loader = (ROOT / 'tools/loader.js').read_text()
     html = html.replace(import_map[0], '').replace(entry[0], 'loadViewer()')
     html = html.replace('<script type="module">', f'<script>\n{loader}')
+    encoded = {}
     if output:
         offline = site / 'offline.bin'
-        standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'))
+        encoded = standalone(output, html, offline, RELIEF if reuse else site.with_name('relief.bin'), reuse)
         offline.rename(site.with_name('offline.bin'))
     if reuse:
         dependencies = reuse['dependencies']
@@ -120,7 +155,16 @@ def compile_viewer(site, output, reuse, scripts, windrush=False, existing=None, 
     bundles = {name: publish_asset(site / name, site) for name in BUNDLES}
     # The HTML is the only mutable entry. A loaded document keeps a
     # coherent release even if the host replaces index.html during a visit.
-    catalog = compact(archives | bundles)
+    # Only inline requests that can start before the viewer module runs.
+    # Keep the survey catalogue cacheable across viewer and markup edits.
+    initial = {key: path for key, path in archives.items()
+               if key.endswith(('/fields.bin', '/tiles.bin', '/packets.bin', '/shared.bin'))}
+    catalog = site / 'catalogue.bin'
+    # Keep addresses pinned by the HTML out of the survey catalogue. A
+    # street repaint can replace its packet list while keeping this file.
+    survey = {key: archives[key] for key in sorted(archives) if key not in initial}
+    catalog.write_bytes(compress(compact(survey).encode(), compresslevel=6, mtime=0))
+    bundles['catalogue.bin'] = publish_asset(catalog, site)
     selector = (ROOT / 'src/core/device.js').read_text().replace('export ', '')
     if windrush:
         selector = ("""if(!location.hash){
@@ -130,10 +174,10 @@ def compile_viewer(site, output, reuse, scripts, windrush=False, existing=None, 
   history.replaceState(null,'',start)
 }
 """ + selector)
-    site_html = html.replace(loader, selector + 'const worldFiles=' + catalog + '\n' + loader)
+    site_html = html.replace(loader, selector + 'const worldFiles=' + compact(initial | bundles) + '\n' + loader)
     site_html = site_html.replace(TERRAIN, archives['horizon.bin']).replace(cover, '')
     (site / 'index.html').write_text(site_html, encoding='utf-8')
-    return dict(archives=archives, bundles=bundles, dependencies=dependencies)
+    return dict(archives=archives, bundles=bundles, dependencies=dependencies, bundle_inputs=bundle_inputs, encoded=encoded)
 
 
 def stamp(path):
@@ -145,7 +189,7 @@ def stamps(files):
     return {p.relative_to(ROOT).as_posix(): stamp(p) for p in files}
 
 
-def tree(path):
+def tree(path, published_as=None):
     # One stat per file, including detection of missing or extra packets.
     result = {}
 
@@ -158,7 +202,7 @@ def tree(path):
                 elif item.is_file():
                     result[name] = stamp(item)
     if path.is_dir():
-        visit(path, path.relative_to(ROOT).as_posix() + '/')
+        visit(path, (published_as or path).relative_to(ROOT).as_posix() + '/')
     return result
 
 
@@ -169,10 +213,11 @@ def sources(survey):
               'heatmap.py', 'heatmap.html', 'atlas.py', 'atlas.cpp', 'oxreference.py', 'oxhatch.py',
               'oxnative.py', 'requirements.txt'] if survey else
              ['world.rs', 'lanterns.rs', 'transport.rs', 'surfaces.rs',
-              'build-city.cjs', 'build_assets.py', 'build_columns.py', 'loader.js'])
+              'build-city.cjs', 'opening-jobs.cjs', 'district-jobs.cjs', 'build_assets.py', 'build_columns.py', 'loader.js'])
     gpu = [] if survey else [p for p in (tools / 'webgpu').iterdir() if p.suffix in ('.js', '.wgsl', '.cjs')]
     result = stamps([ROOT / 'index.html', *gpu, *(tools / name for name in names),
-                     tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py'])
+                     tools / 'build.py', tools / 'paths.py', tools / 'oxsession.py',
+                     tools / 'landscape/compile.mjs', tools / 'landscape/compile.rs'])
     for directory in ('src', 'lib', 'assets'):
         result.update(tree(ROOT / directory))
     if not survey:
@@ -184,10 +229,12 @@ def sources(survey):
     return result
 
 
-def build_inputs(files, dependencies):
+def build_inputs(files, manifest):
     # Only direct tool scripts in the compiler graph affect this target.
     # Viewer and shader sources have their own directories.
-    used = set(dependencies) | {'tools/loader.js'}
+    used = set(manifest.get('dependencies', ())) | {'tools/loader.js'}
+    for inputs in manifest.get('bundle_inputs', {}).values():
+        used.update(inputs)
     return {key: value for key, value in files.items()
             if key in used or not re.fullmatch(r'tools/[^/]+[.]js', key)}
 
@@ -200,14 +247,16 @@ def compiler_inputs():
     return dict(markup=compiler_markup((ROOT / 'index.html').read_text()), executables=executables)
 
 
-def outputs(survey, full, windrush):
-    if windrush:
-        return tree(SITE.with_name("windrush"))
+def outputs(survey, full, windrush, pages=None):
     if survey:
         paths = (SITE.parent / 'heatmap.html', SITE.parent / 'oxford-city.json')
         return stamps(p for p in paths if p.exists())
+    if pages is None:
+        pages = tree(SITE.with_name('windrush') if windrush else SITE)
+    if windrush:
+        return pages
     files = (OUTPUT, OFFLINE, RELIEF) if full else (RELIEF,)
-    return tree(SITE) | stamps(p for p in files if p.is_file())
+    return pages | stamps(p for p in files if p.is_file())
 
 
 @contextmanager
@@ -234,7 +283,6 @@ def publish(temp):
 
 
 def build(survey, pages_only, windrush):
-    subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
     dist = SITE.parent
     dist.mkdir(exist_ok=True)
     target = dist / 'windrush' if windrush else SITE
@@ -251,11 +299,17 @@ def build(survey, pages_only, windrush):
     if last and ((not survey and 'bundles' not in last) or last.get('compiler') != compiler or last.get('outputs') != outputs(survey, last.get('full'), windrush)):
         last = {}
     full = not (survey or pages_only or windrush)
-    before = snapshot if survey else build_inputs(snapshot, last.get('dependencies', ()))
+    before = snapshot if survey else build_inputs(snapshot, last)
     same = last and last['inputs'] == before
     if same and (not full or last['full']):
         print(f'Oxford {name} is up to date')
         return
+    # The landscape compiler and its survey inputs are in the snapshot.
+    # On a miss, let it update the habitat modules before diffing sources.
+    if not same:
+        subprocess.run(['node', ROOT / 'tools/landscape/compile.mjs'], cwd=ROOT, check=True)
+        snapshot = sources(survey)
+        before = snapshot if survey else build_inputs(snapshot, last)
     with tempfile.TemporaryDirectory(dir=dist) as folder:
         temp = Path(folder)
         pages, output = temp / 'pages', temp / 'index.html'
@@ -268,20 +322,22 @@ def build(survey, pages_only, windrush):
             changed = {key for key in before.keys() | previous.keys() if before.get(key) != previous.get(key)}
             reuse = bool(last) and changed.isdisjoint(last['dependencies']) and not any(
                 key.startswith('.cache/') or key in ('tools/build_assets.py', 'tools/build_columns.py') for key in changed)
-            scripts = reuse and all(
-                key in ('index.html', 'tools/loader.js') or key.startswith('assets/') for key in changed)
-            existing = {Path(file).name for file in last.get('outputs', {}) if file.startswith(f'dist/{target.name}/world/')}
+            existing = set()
+            if not reuse:
+                prefix = f'dist/{target.name}/world/'
+                existing = {Path(name).name for name in last.get('outputs', {}) if name.startswith(prefix)}
             retained = set()
-            metadata = compile_viewer(pages, output if full else None, last if reuse else None, scripts,
+            metadata = compile_viewer(pages, output if full else None, last if reuse else None, last, changed,
                                       windrush=windrush, existing=existing, retained=retained)
 
         after = sources(survey)
         if not survey:
-            before = build_inputs(snapshot, metadata['dependencies'])
-            after = build_inputs(after, metadata['dependencies'])
+            before = build_inputs(snapshot, metadata)
+            after = build_inputs(after, metadata)
         if before != after or (not survey and compiler != compiler_inputs()):
             raise SystemExit('Sources changed during the build. Previous outputs preserved. Run again.')
         with publish(temp) as replace:
+            published = None
             if survey:
                 for item in ('heatmap.html', 'oxford-city.json'):
                     replace(temp / item, dist / item)
@@ -305,7 +361,9 @@ def build(survey, pages_only, windrush):
                         print(f'Kept {len(retained)} immutable world files in place')
                     if not windrush:
                         replace(temp / 'relief.bin', RELIEF)
-                size = sum(info[1] for info in tree(pages).values())
+                # Renaming the staged directory preserves every file stamp.
+                published = tree(pages, published_as=target)
+                size = sum(info[1] for info in published.values())
                 print(f'Pages {size / 2**20:.1f} MiB')
                 if size > 2**30:
                     raise SystemExit('Pages exceeds 1 GiB. Previous outputs preserved.')
@@ -314,7 +372,7 @@ def build(survey, pages_only, windrush):
                     replace(output, OUTPUT)
                     replace(temp / 'offline.bin', OFFLINE)
             pending = temp / 'manifest.json'
-            pending.write_text(json.dumps(dict(inputs=before, outputs=outputs(survey, full, windrush),
+            pending.write_text(json.dumps(dict(inputs=before, outputs=outputs(survey, full, windrush, published),
                                                compiler=compiler, full=full, **metadata)))
             replace(pending, manifest)
         print('Built dist/heatmap.html and dist/oxford-city.json' if survey else

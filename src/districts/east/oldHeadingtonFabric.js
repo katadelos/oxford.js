@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {housePlan} from '../../architecture/housePlan.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,run,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../../architecture/range.js'
 import {framedSash} from '../../core/sash.js'
@@ -71,7 +72,16 @@ export function gable(f,x,w,y,r,c,d=2.7){
 }
 
 export function house(a,b,A,B,d,h,r,c=stone,n=1,style=''){
-  const f=run(a,b,A,B),u=f.w/n,terrace=c===red||c===brick
+  const f=run(a,b,A,B),paint=Math.round(Math.abs(a))%3
+  // Hipped villas need the placed frame for their custom roof mesh.
+  if(style==='villa')drawHouse(f,f.w,d,h,r,c,n,style,paint)
+  else housePlan(f,'districts/east/oldHeadingtonFabric#house',[f.w,d,h,r,c,n,style,paint],drawHouse)
+  return f
+}
+
+function drawHouse(f,width,d,h,r,c,n,style,paint){
+  f.w=width
+  const u=f.w/n,terrace=c===red||c===brick
   const roof=style==='thatch'?reed:terrace||c===lime||style==='villa'?slate:tile
   const rear=shell(f,d,h,r,c,roof,style==='villa')
   const bays=Math.max(2,Math.round(u/3.23)),w=Math.min(1.27,u/bays*.51)
@@ -83,7 +93,7 @@ export function house(a,b,A,B,d,h,r,c=stone,n=1,style=''){
     const x=(i+.5)*u-f.w/2,entry=bays===2?1-i%2:Math.floor(bays/2)
     for(let j=0;j<bays;j++){
       const v=x+u*((j+.5)/bays-.5)
-      if(j===entry)door(f,v,.97,2.11,[green,'#604839','#374354'][(i+Math.round(Math.abs(a)))%3])
+      if(j===entry)door(f,v,.97,2.11,[green,'#604839','#374354'][(i+paint)%3])
       else if(style==='bay')bay(f,v,2.71,Math.min(2.42,u/bays-.34))
       else if(terrace||style==='villa')sash(f,v,1.46,w,1.46)
       else opening(f,v,1.34,w+.18,1.17,3)
@@ -101,11 +111,16 @@ export function house(a,b,A,B,d,h,r,c=stone,n=1,style=''){
     if(n===1||i%2===0)stack(f,n===1?-f.w/2+.76:x+u/2-.26,h+r-.4,-d/2,terrace?4:2,terrace?red:brick)
   }
   if(n===1&&f.w>9)stack(f,f.w/2-.82,h+r-.52,-d/2,3,brick)
-  return f
 }
 
 export function outbuilding(a,b,A,B,d,h=3.21,r=d*.38,c=stone){
-  const f=run(a,b,A,B),w=Math.min(3.18,f.w*.58)
+  const f=run(a,b,A,B)
+  housePlan(f,'districts/east/oldHeadingtonFabric#outbuilding',[f.w,d,h,r,c],drawOutbuilding)
+}
+
+function drawOutbuilding(f,width,d,h,r,c){
+  f.w=width
+  const w=Math.min(3.18,f.w*.58)
   shell(f,d,h,r,c,tile)
   f.box(0,h*.4,.042,w,h*.87,.18,'#503e2c')
   for(const k of sides){

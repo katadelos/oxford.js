@@ -1,3 +1,4 @@
+import {indexedSurface} from '../../core/indexedSurface.js'
 import * as T from 'three'
 import {random} from './wood.js'
 
@@ -26,7 +27,7 @@ function section(){
     shape.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     shape.setAttribute('color',new T.Float32BufferAttribute(colours,3))
     shape.setIndex(indices)
-    shape.computeVertexNormals()
+    indexedSurface(shape)
     return shape
   }
   return {face,finish,vertex,indices}

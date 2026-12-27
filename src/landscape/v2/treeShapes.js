@@ -1,0 +1,112 @@
+import * as T from 'three'
+import {habits} from './stand.js'
+import {random} from './random.js'
+import {timber,sprays} from './treeGeometry.js'
+
+const tau=2*Math.PI
+export const pendant=(species,seed)=>species==='pollard'||species==='willow'&&seed>=2728
+
+// Keep the fitted centre line and radius of each ring. A grove retains
+// its cut heads, displaced forks and buried roots without sending the
+// vertices, normals, colours and triangle indices of every bark segment.
+export function treeWood(height,species){
+  const points=[]
+  function branch(path,radii,sides){
+    points.push(path.length,sides)
+    for(let i=0;i<path.length;i++){
+      const {x,y,z}=path[i]
+      points.push(x,y,z,radii[i])
+    }
+  }
+  function finish(){
+    return treeShape({kind:'wood',height,species},new Float64Array(points))
+  }
+  return {branch,finish}
+}
+
+function wood({height,species},points){
+  const {sweep,limb,finish}=timber()
+  for(let i=0;i<points.length;){
+    const count=points[i++],sides=points[i++],path=[],radii=[]
+    for(let j=0;j<count;j++){
+      path.push(new T.Vector3().fromArray(points,i))
+      radii.push(points[i+3])
+      i+=4
+    }
+    if(species&&count===2)limb(path[0],path[1],radii[0],radii[1],sides)
+    else sweep(path,radii,sides)
+  }
+  const shape=finish().scale(1/height,1/height,1/height)
+  // Close specimens use a single bark paint. The field tiers carry
+  // individual shading around the bole as a vertex colour.
+  if(species){
+    const {position,uv}=shape.attributes,colors=[]
+    const silver=species==='birch',smooth=species==='beech'
+    for(let i=0;i<position.count;i++){
+      const h=position.getY(i),a=uv.getX(i)*Math.PI*2
+      const foot=1-T.MathUtils.smoothstep(h,0,silver?.19:.085)
+      const shade=.99+(smooth?.04:.14)*Math.cos(5*a+h*12)
+      const stain=foot*(silver?.67:.35)*(.92+.36*Math.cos(3*a+h*22))
+      const tone=Math.max(.09,shade-stain)
+      colors.push(tone,tone+.17*stain,tone)
+    }
+    shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  }
+  return shape
+}
+
+function fieldCrown({species,seed,tier},points){
+  const h=habits[species]
+  return sprays(h.width,(1+h.low)*.5,add=>{
+    for(let j=0,i=0;j<points.length;j+=6,i++){
+      const x=points[j],y=points[j+1],z=points[j+2],r=points[j+3],t=points[j+4],tone=points[j+5]
+      const a=i*2.4+seed
+      if(tier===0){
+        // Keep isolated outer sprays small. A distant outlying twig
+        // must not stretch one fan across the gap between two boughs.
+        const size=.84+.31*(h.shade-.6)
+        const w=Math.min(.082,r*size),l=Math.min(.086,t*size)
+        add(x,y,z,w,l,a,1.32*Math.sin(a),tone)
+        if(i%3===0)add(x,y,z,w,l,a+1.57,1.25*Math.cos(a),tone)
+      }else{
+        add(x,y,z,r,t,a,.38*Math.sin(a),tone)
+        add(x,y,z,r,.5*(r+t),a+1.57,1.08+.35*Math.cos(a),tone)
+      }
+    }
+  },false)
+}
+
+// Two crossing sprays grow from each cluster. Keep the cluster centres
+// and the seed so the viewer can draw the same eight vertices per shoot.
+function clusterCrown({species,seed,radius},clusters){
+  const h=habits[species],rand=random(seed)
+  const rods=pendant(species,seed)
+  const leaves=sprays(h.width,(1+h.low)/2,add=>{
+    for(let j=0;j<clusters.length;j+=5){
+      const r=radius*Math.min(1.28,.76+.14*Math.sqrt(clusters[j+4]))*(.85+.27*rand())
+      const a=rand()*tau
+      for(let i=0;i<2;i++){
+        const tilt=(rand()-.5)*(rods?.82:1.62)
+        add(clusters[j],clusters[j+1],clusters[j+2],rods?.71*r:r,rods?1.39*r:r,a+i*1.57,tilt,clusters[j+3])
+      }
+    }
+  },false)
+  const color=leaves.attributes.color,base=new T.Color(h.tint)
+  if(species==='ash'&&seed>2174)base.setHex(0x618638)
+  for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))
+  return leaves
+}
+
+// The compiler and the street viewer expand the same local controls.
+// Sharing a form never repeats growth, competition or terrain sampling.
+export function treeShape(form,points){
+  let shape
+  switch(form.kind){
+    case 'wood':shape=wood(form,points);break
+    case 'field':shape=fieldCrown(form,points);break
+    case 'stand':shape=clusterCrown(form,points);break
+    default:throw Error('Unknown tree shape '+form.kind)
+  }
+  if(import.meta.worldCompiler)shape.userData.treeShape={form,points}
+  return shape
+}

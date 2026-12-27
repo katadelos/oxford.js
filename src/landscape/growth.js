@@ -139,7 +139,7 @@ function patch(x,z,step,field,clear){
   const bank=waterMargin(a,b)
   if(bank<=0)return
   const y=heightAt(x,z),site=habitat(a,b,y,heightAt)
-  if(site.water||site.use==='bed'||site.trunk<=0)return
+  if(!site||site.water||site.use==='bed'||site.trunk<=0)return
   if(plough&&(site.use==='garden'||site.use==='lawn'||site.use==='walk'||
     site.hedge||site.margin||site.walk<.4||bank<1.6))return
   const {shadow:shade,litter,wear,fertility}=site

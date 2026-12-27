@@ -51,3 +51,31 @@ export function groundRuns(sheet,view){
   }
   return {copy,height:i=>growth[at(i)],mask:i=>values[at(i)]}
 }
+
+// The startup atlas carries the four colour planes separately. Restore
+// its compact palette once, before seasonal dressing or a context restore.
+// Index 65535 is the first literal. Its predictor uses only this pixel.
+export function atlasView(view,...sheets){
+  const palettes=new Map()
+  for(const sheet of sheets){
+    const planes=view(sheet.pixels),n=planes.length/4
+    const pixels=new Uint32Array(n)
+    let r=0,g=0,b=0,a=0
+    for(let i=0;i<n;i++){
+      if(i<65535){
+        r=(r+planes[i])&255
+        g=(g+planes[n+i])&255
+        b=(b+planes[2*n+i])&255
+        a=(a+planes[3*n+i])&255
+      }else{
+        a=planes[3*n+i]
+        g=(planes[n+i]+(a>>1))&255
+        r=(planes[i]+g)&255
+        b=(planes[2*n+i]+(g>>1))&255
+      }
+      pixels[i]=r|g<<8|b<<16|a<<24
+    }
+    palettes.set(sheet.pixels,pixels)
+  }
+  return ref=>palettes.get(ref)??view(ref)
+}

@@ -1,8 +1,8 @@
 import {standPages} from './v2/standPages.js'
 import {coverPages} from './coverPages.js'
-import {pageReader} from './pageReader.js'
 import {nativeBuildings} from '../core/staticInstances.js'
-import {groundRuns} from './groundRuns.js'
+import {groundRuns,atlasView} from './groundRuns.js'
+import {roadPages} from './roadPages.js'
 import {localWindrush,windrushWindow} from '../survey/windrushPlaces.js'
 import {restoreEnclosures,cropAt,builtUp,fieldOverlay,landCover} from './v2/fieldMap.js'
 import {mobile} from '../core/device.js'
@@ -32,86 +32,20 @@ export function boundsFor(regional){
     :new T.Vector4(west,north,step*(cols-1),step*(rows-1))
 }
 
-// The startup atlas carries the four colour planes separately. Restore
-// its compact palette once, before seasonal dressing or a context restore.
-// Index 65535 is the first literal. Its predictor uses only this pixel.
-function atlasView(view,...sheets){
-  const palettes=new Map()
-  for(const sheet of sheets){
-    const planes=view(sheet.pixels),n=planes.length/4
-    const pixels=new Uint32Array(n)
-    let r=0,g=0,b=0,a=0
-    for(let i=0;i<n;i++){
-      if(i<65535){
-        r=(r+planes[i])&255
-        g=(g+planes[n+i])&255
-        b=(b+planes[2*n+i])&255
-        a=(a+planes[3*n+i])&255
-      }else{
-        a=planes[3*n+i]
-        g=(planes[n+i]+(a>>1))&255
-        r=(planes[i]+g)&255
-        b=(planes[2*n+i]+(g>>1))&255
-      }
-      pixels[i]=r|g<<8|b<<16|a<<24
-    }
-    palettes.set(sheet.pixels,pixels)
-  }
-  return ref=>palettes.get(ref)??view(ref)
-}
-
-// Start beside the road sheet. The native renderer samples the local
-// window directly and never installs this WebGL texture.
-export function readOverview(regional){
-  if(nativeBuildings)return
-  return pageReader(regional?'west-cover-overview':'cover-overview').then(({cover,view})=>{
-    const read=atlasView(view,cover)
-    const heights=dressFields(read(cover.pixels),read(cover.growth))
-    return groundRuns(cover,ref=>ref===cover.growth?heights:read(ref))
-  })
-}
-
 let packed
-export function restoreGround({regional,pitches,plants,habitat,worked,enclosures},view,roads,roadView,overview){
+export function restoreGround({regional,pitches,plants,habitat,worked,enclosures},view,roads,roadView){
   grounds.splice(0,grounds.length,...pitches)
   workedParcels.splice(0,workedParcels.length,...worked)
   const planting=standPages(view(habitat),regional)
   restoreEnclosures(view(enclosures))
-  const runs=coverPages(plants,atlasView(view,plants.data),regional,dressFields,overview)
-  roadView=atlasView(roadView,roads.data)
-  function* expand(sheet){
-    const runs=roadView(sheet.runs),codes=roadView(sheet.codes),values=roadView(sheet.pixels)
-    const data=new values.constructor(sheet.length)
-    let offset=0,literal=65535,limit=262144
-    for(let i=0;i<runs.length;i++){
-      const code=codes[i],id=code===65535?literal++:code
-      const pixel=values[id],end=offset+runs[i]
-      if(end-offset<=8){
-        while(offset<end){
-          data[offset]=pixel
-          offset++
-        }
-      }else{
-        if(pixel)data.fill(pixel,offset,end)
-        offset=end
-      }
-      if(offset>=limit||i%16384===16383){
-        limit=offset+262144
-        yield
-      }
-    }
-    return {data:new Uint8Array(data.buffer)}
-  }
+  const runs=coverPages(plants,atlasView(view,plants.data),regional,dressFields,nativeBuildings?null:atlasView)
+  const pages=roadPages(roads,boundsFor(regional),regional)
+  const mask=groundRuns(roads.mask,roadView).mask
   packed={
-    regional,
-    *roads(){
-      if(nativeBuildings)return {width:roads.width,height:roads.height,
-        pixels:groundRuns(roads.data,roadView),mask:groundRuns(roads.mask,roadView).mask}
-      return {...roads,data:(yield* expand(roads.data)).data,mask:(yield* expand(roads.mask)).data}
-    },
-    *plants(){return {side:plants.side,stack:plants.stack,depth:plants.depth,runs}}
+    regional,pages,mask,
+    *plants(){return {side:plants.side,stack:plants.stack,runs}}
   }
-  return Promise.all([primeCover(runs),planting])
+  return Promise.all([primeCover(runs),planting,pages.prime()])
 }
 
 export let landRevision=0
@@ -130,7 +64,7 @@ export function landUse(x,z,a,b){
   const j=Math.floor((z-roadBounds.y)*access.height/roadBounds.w)
   if(i>=0&&j>=0&&i<access.width&&j<access.height){
     const k=j*access.width+i
-    const byte=nativeBuildings?access.mask(k>>2):access.mask[k>>2]
+    const byte=import.meta.prebuilt?access.mask(k>>2):access.mask[k>>2]
     const code=(byte>>((k&3)*2))&3
     // Keep a hard yard distinct from a farm. Detailed lawns may
     // reclaim the broad town mask, never a street or service yard.
@@ -148,7 +82,8 @@ export function groundAtlas(renderer){
   }
   function* streets(){
     const bounds=boundsFor(regional)
-    const {data,width,height,mask,pixels}=yield* (packed?packed.roads():roadSheet(bounds,regional))
+    const {data,width,height,mask,pixels}=packed?
+      {...packed.pages.image,mask:packed.mask}:yield* roadSheet(bounds,regional)
     roadBounds.copy(bounds)
     access={width,height,mask}
     landRevision++
@@ -167,6 +102,7 @@ export function groundAtlas(renderer){
   atlas.userData.bounds=roadBounds
   atlas.flipY=false
   atlas.anisotropy=4
+  if(packed)packed.pages.install(renderer,atlas)
   const ready=()=>{landRevision++}
   const cover={value:landCover(ready)}
   let generation=0
@@ -190,6 +126,7 @@ export function groundAtlas(renderer){
     atlas.dispose()
     atlas.image=image
     atlas.needsUpdate=true
+    if(packed)packed.pages.install(renderer,atlas)
   }
   if(mobile||packed){
     // Recreate the road sheet from the packed runs after context loss.

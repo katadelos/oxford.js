@@ -244,21 +244,20 @@ export function dressFields(pixels,tags){
 
 let centreX,centreZ,landing
 export function primeCover(runs){
-  const [x,z]=landing??[centreX,centreZ]
-  if(x!==undefined)return runs.request(x,z,true)
+  if(landing)return runs.request(...landing)
 }
-export function streamCover(x,z,reserve=false){
+export function streamCover(x,z,reserve,reach){
   if(!import.meta.prebuilt)return
   const [a,b]=grid(x,z),u=a/span,v=b/span
   const runs=growthSheet?.runs
   if(reserve){
-    landing=[u,v]
+    landing=[u,v,true,reach/span]
     if(centreX===undefined){centreX=u;centreZ=v}
-    return runs?.request(u,v,true)
+    return runs?.request(...landing)
   }
   centreX=u
   centreZ=v
-  runs?.request(u,v)
+  runs?.request(u,v,false,reach/span)
   growthSheet?.update?.(u,v,groundPlan.value,planting.value)
 }
 
@@ -273,7 +272,7 @@ export function* installCover(renderer,sheet,release){
       growthSheet={side,directory,runs}
       return
     }
-    const tiles=yield* coverTiles(sheet)
+    const tiles=coverTiles(sheet)
     update=coverCache(renderer,sheet,directory,tiles.base,key)
     update(centreX,centreZ,tiles.data,tiles.heights)
     sheet=tiles
@@ -289,8 +288,8 @@ export function* installCover(renderer,sheet,release){
     if(release)texture.onUpdate=t=>{t.image.data=null}
     texture.needsUpdate=true
     if(renderer)renderer.initTexture(texture)
-    // The moving window writes base-level pages only. The valley mips
-    // above it are immutable and must not be rebuilt after every copy.
+    // Keep mipmaps for the repeating thatch on layer zero. All other
+    // layers are updated and sampled at base level.
     if(update)texture.generateMipmaps=false
     return texture
   }

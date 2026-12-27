@@ -12,7 +12,7 @@ function additions(rows){
   return rows.slice(start)
 }
 
-export function captureCity(builder,group,western,recordProgram){
+export function detachHerds(group,recordProgram){
   // Animals are animated actors. Store the herd in its survey frame and
   // keep their mutable vertex buffers out of the static street archive.
   const cattle=[]
@@ -23,6 +23,9 @@ export function captureCity(builder,group,western,recordProgram){
     herd.push(animal.userData.cow)
     animal.removeFromParent()
   }
+}
+
+export function captureCity(builder,western){
   const state={
     blocks:additions(builder.blocks),yards:additions(yardBlocks),sites:additions(siteBlocks)
   }

@@ -11,9 +11,11 @@ async function loadViewer(inline){
     if(!response.ok)throw Object.assign(new Error('Request failed: '+url),{status:response.status})
     return response
   }
-  async function start({body}){
-    const script=await new Response(body.pipeThrough(new DecompressionStream('gzip')),
+  function scriptBlob({body}){
+    return new Response(body.pipeThrough(new DecompressionStream('gzip')),
       {headers:{'Content-Type':'text/javascript'}}).blob()
+  }
+  async function start(script){
     if(controller.signal.aborted)return
     const module=URL.createObjectURL(script)
     try{
@@ -28,7 +30,7 @@ async function loadViewer(inline){
     const data=atob(inline.slice(inline.indexOf(',')+1))
     const bytes=new Uint8Array(data.length)
     for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)
-    return start(new Response(bytes))
+    return start(await scriptBlob(new Response(bytes)))
   }
   const toggle=document.getElementById('useWebGPU')
   const native=new URLSearchParams(location.search).get('native')==='1'
@@ -62,16 +64,21 @@ async function loadViewer(inline){
     }
     return pending.get(key)
   }
-  const viewer=request(source.asset(native?'webgpu.bin':'viewer.bin'),'high').then(start)
-  // Begin rig and habitat transfer while the viewer module is parsing.
+  const script=request(source.asset(native?'webgpu.bin':'viewer.bin'),'high').then(scriptBlob)
+  const catalogue=source.payload('catalogue.bin').then(bytes=>{
+    Object.assign(worldFiles,JSON.parse(new TextDecoder().decode(bytes)))
+    pending.delete('catalogue.bin')
+  })
+  const viewer=Promise.all([script,catalogue]).then(([blob])=>start(blob))
+  // Start the rig and field grid while the viewer parses. Local soil follows the eye.
   source.payload('people.bin')
-  source.payload('habitat.bin')
   source.payload(directory+'fields.bin')
   source.horizon=request(source.href,'high').then(response=>response.arrayBuffer())
-  const tiles=source.payload(directory+'tiles.bin').then(bytes=>{
-    pending.delete(directory+'tiles.bin')
-    return JSON.parse(new TextDecoder().decode(bytes))
-  })
+  const tiles=Promise.all(['tiles.bin','packets.bin'].map(async name=>{
+    const key=directory+name,bytes=await source.payload(key)
+    pending.delete(key)
+    return bytes
+  }))
   // The shared geometry is one packet. Use the interval between the
   // horizon finishing and module evaluation to start that download.
   // The decoder fetches the multipage surveys and lighting directly.

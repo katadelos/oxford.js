@@ -1,12 +1,14 @@
+import {streetDirectory} from './streetDirectory.js'
 import {spatialIndex} from './spatial.js'
 import {streamStands} from '../landscape/v2/standPages.js'
 import {physicalWorld} from '../world/physical.js'
 import {streamTransport} from '../lighting/transportPages.js'
 import {streamCover} from '../landscape/cover.js'
-import {readOverview} from '../landscape/ground.js'
+import {streamRoads} from '../landscape/roadPages.js'
 import * as T from 'three'
 import {cityArchive} from './cityArchive.js'
-import {mobile,crowdRadius} from './device.js'
+import {crowdRadius} from '../activity/crowdRadius.js'
+import {mobile} from './device.js'
 import {localWindrush} from '../survey/windrushPlaces.js'
 import {reserveTerrain,streamTerrain} from '../landscape/terrain.js'
 
@@ -49,6 +51,13 @@ function distance({bounds:[l,t,r,b]},x,z){
   return Math.hypot(Math.max(0,l-x,x-r),Math.max(0,t-z,z-b))
 }
 
+function streamGround(x,z,reserve,reach){
+  const cover=streamCover(x,z,reserve,reach)
+  const roads=streamRoads(x,z,reserve,reach)
+  if(cover&&roads)return Promise.all([cover,roads])
+  return cover??roads
+}
+
 // Reserve the landing streets first, then work outwards from the camera.
 // A single installer owns the detail index. Keep only a few downloads in
 // flight so a long trip never queues a whole town ahead of its destination.
@@ -77,7 +86,6 @@ export function districts(source,install,retire,expand,failed){
     }
     const columns=tiles[name]?.columns
     return cityArchive(url(name),{
-      overview:name==='windrush'||name==='atlas'?readOverview(name==='windrush'):undefined,
       columns:columns===undefined?undefined:source.packet(columns),
       download:item?.download,dependencies:tiles[name]?.libraries?.map(shapes),
       survey:name==='../western'||name==='../oxford',onReady
@@ -106,7 +114,7 @@ export function districts(source,install,retire,expand,failed){
   let viewed=-Infinity,sweepingUntil=-Infinity,turnX=Infinity,turnZ=Infinity
   let resident=0,paused=false,lastAspect=0
   const full=new URLSearchParams(location.search).get('world')==='full'
-  let physical
+  let physical,scene,started=false
   let regional=localWindrush,upgrade,busy=false,error,target
   let lastPlan=0,nextRetry=Infinity,lastLens=0,lastX=Infinity,lastZ=Infinity,lastRadius=0,lastRange=0
   let pivotX=Infinity,pivotZ=Infinity,dropX,dropZ,committed
@@ -187,15 +195,16 @@ export function districts(source,install,retire,expand,failed){
     fill()
   }
   async function start([,x,z,,height=1.7],group,builder,plots,streets,progress,populate){
+    scene=group
     physical=plots.physical=physicalWorld(plots,crowdRadius,(key,state)=>{
       const read=cityArchive(source.asset('mobile/physics-'+key+'.bin').href,{survey:true})
       return startup(read({physical:state}),2)
     })
     const lighting={}
-    streamStands(x,z,true)
+    const planting=streamStands(x,z,true)
     streamTransport(x,z,true)
-    streamCover(x,z,true)
     const inspect=full||new URLSearchParams(location.search).has('lint')
+    streamGround(x,z,true,inspect?Infinity:Math.max(1536,height*4))
     const ground=reserveTerrain(x,z,inspect)
     const resources=startup(library({resources:shared}))
     async function state(){
@@ -211,9 +220,12 @@ export function districts(source,install,retire,expand,failed){
       const street=Math.min(entryRadius,40+Math.max(0,height-2)*2)
       const buildings=Math.min(buildingRadius,120+Math.max(0,height-2)*10)
       const fields=Math.min(720,160+Math.max(0,height-2)*4)
-      for(const [id,record] of (await source.tiles).entries()){
-        const tile={...record,id,near:record.kind==='near',structure:record.kind==='structure'||record.kind==='doors',
-          field:record.kind==='field',cost:record.bytes+3072*record.nodes}
+      for(const tile of streetDirectory(...await source.tiles)){
+        tile.id=tiles.length
+        tile.near=tile.kind==='near'
+        tile.structure=tile.kind==='structure'||tile.kind==='doors'
+        tile.field=tile.kind==='field'
+        tile.cost=tile.bytes+3072*tile.nodes
         tiles.push(tile)
         const short=tile.kind!=='skyline'&&!tile.field&&tile.reach>0&&tile.reach<=trimReach
         const index=short?fittings:blocks
@@ -221,6 +233,7 @@ export function districts(source,install,retire,expand,failed){
         const radius=tile.kind==='skyline'?480:tile.field?fields:tile.structure?buildings:street
         if(full||(!regional||tile.western)&&distance(tile,x,z)<=radius)requests.push(tile)
       }
+      delete source.tiles
       // Start the large painted packets alongside the other streets.
       // Leaving them at the end strands the last download on its own.
       requests.sort((a,b)=>b.bytes-a.bytes)
@@ -244,7 +257,7 @@ export function districts(source,install,retire,expand,failed){
     // Streets restore into a separate group. The traffic and pedestrian
     // networks only need the survey, ground levels and playing fields.
     const layout=Promise.all([ground,state(),startup(atlas({lighting}))])
-    await Promise.all([layout.then(populate),resources,nearby()])
+    await Promise.all([layout.then(populate),resources,nearby(),planting])
     lighting.programs=shared.programs
     lighting.courses=shared.courses
     return lighting
@@ -359,7 +372,7 @@ export function districts(source,install,retire,expand,failed){
     upgrade={read,...Promise.withResolvers()}
     lastX=Infinity
   }
-  function destination([,x,z],outside,flight){
+  function destination([,x,z,,height=1.7],outside,flight){
     const trip=target={x,z,flight}
     const tripFailed=error=>target===trip?failed(error):false
     lastX=Infinity
@@ -370,7 +383,7 @@ export function districts(source,install,retire,expand,failed){
     if(trees)waiting.push(trees.catch(tripFailed))
     const lighting=streamTransport(x,z,true)
     if(lighting)waiting.push(lighting.catch(tripFailed))
-    const cover=streamCover(x,z,true)
+    const cover=streamGround(x,z,true,full?Infinity:Math.max(1536,height*4))
     if(cover)waiting.push(cover.catch(tripFailed))
     const ground=reserveTerrain(x,z)
     if(ground)waiting.push(ground.catch(tripFailed))
@@ -414,7 +427,7 @@ export function districts(source,install,retire,expand,failed){
     physical.update(x,z)
     streamStands(x,z)
     streamTransport(x,z)
-    if(full){streamCover(x,z);streamTerrain(x,z,target);return}
+    if(full){streamGround(x,z,false,Infinity);streamTerrain(x,z,target);return}
     if(target||drop&&!drop.committed&&Math.hypot(x-drop.x,z-drop.z)<12)drop=null
     anticipate(drop?.committed?null:drop)
     // Transfer the detail ring once instead of streaming every street
@@ -424,7 +437,13 @@ export function districts(source,install,retire,expand,failed){
       x=drop.x;z=drop.z
     }
     const distant=pivot&&Math.hypot(x-pivot.x,z-pivot.z)>entryRadius?pivot:null
-    streamCover(x,z)
+    // Fog uses forward depth. Include the corners of the previous
+    // frame plus one travel margin before a clearer view opens.
+    const lensMatrix=camera.projectionMatrix.elements
+    const diagonal=Math.hypot(1,1/lensMatrix[0],1/lensMatrix[5])
+    const reach=started?Math.min(camera.far,2.65/scene.fog.density)*diagonal:0
+    started=true
+    streamGround(x,z,false,Math.max(2048,reach+Math.abs(height)+512))
     streamTerrain(x,z,target??distant)
     const radius=Math.max(1800,Math.abs(height)*4)
     const skylineRadius=Math.max(radius,Math.min(4800,1800*range+Math.abs(height)))

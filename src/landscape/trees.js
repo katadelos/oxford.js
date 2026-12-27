@@ -9,7 +9,8 @@ import {clipSphere} from '../core/visible.js'
 import {random,treeSeed} from './v2/random.js'
 import {habits} from './v2/stand.js'
 import {districtTree} from './v2/fieldTrees.js'
-import {bark,canopyMaterial,sprays,timber} from './v2/treeGeometry.js'
+import {bark,canopyMaterial} from './v2/treeMaterials.js'
+import {sprays,timber} from './v2/treeGeometry.js'
 
 const V=THREE.Vector3,tau=Math.PI*2
 const pick=(a,sample)=>a[Math.floor(sample()*a.length)]

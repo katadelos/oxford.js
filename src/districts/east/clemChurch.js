@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 import {tree} from '../../landscape/trees.js'
@@ -102,6 +103,10 @@ function church(s){
 }
 
 export function clemChurch(s){
+  districtPlan(s,'east/clemChurch',drawDistrict)
+}
+
+export function drawDistrict(s){
   church(s)
   function wall(line,h){
     for(let i=1;i<line.length;i++){

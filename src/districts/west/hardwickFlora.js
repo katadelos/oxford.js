@@ -1,3 +1,4 @@
+import {indexedSurface} from '../../core/indexedSurface.js'
 import * as T from 'three'
 import {addAtLevel} from '../../core/site.js'
 import {world} from '../../survey/southRoads.js'
@@ -104,7 +105,7 @@ export function margins(s){
       geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
       geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
       geo.setIndex(index)
-      geo.computeVertexNormals()
+      indexedSurface(geo)
       const mesh=new T.Mesh(geo,material)
       mesh.castShadow=!near
       mesh.receiveShadow=true
@@ -294,7 +295,7 @@ export function ridges(f,rows){
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setIndex(indices)
-  g.computeVertexNormals()
+  indexedSurface(g)
   const beds=new T.Mesh(g,material)
   beds.userData.maxRange=80
   beds.receiveShadow=true

@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {stoneWindow} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 
@@ -5,6 +6,10 @@ import {placed} from '../../core/placement.js'
 // St Peter's interwar courts. Roof heights follow the surviving ridges.
 // Yard doors, joinery and the interiors visible through lights are inferred.
 export function innBacks(s){
+  districtPlan(s,'central/innBacks',drawDistrict)
+}
+
+export function drawDistrict(s){
   const D=[-1,1],brick='#9d5e45',tile='#70453b',gold='#c6ab78',cream='#e3d2ac'
   const pale='#d1ba92',ash='#af9779',oak='#583e2e',glass='#3a4645',lead='#4d5150',iron='#293634'
   function frame(x,z,X,Z){

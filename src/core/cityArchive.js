@@ -2,7 +2,8 @@ import {unpackLights} from '../lighting/lightArchive.js'
 import {pageDoors} from '../activity/doors.js'
 import {mapFields} from '../survey/mapFields.js'
 import * as T from 'three'
-import {AffineInstances,lettering} from './scene.js'
+import {AffineInstances} from './instanceGeometry.js'
+import {lettering} from './signs.js'
 import {windowShape} from './windowShapes.js'
 import {textureReader} from './lazyTextures.js'
 import {bindings as books} from '../university/libraryPaint.js'
@@ -12,8 +13,8 @@ import {emblem} from '../districts/north/eaglePaint.js'
 import {restoreCity,restoreHerds} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
 import {setts} from '../landscape/sett.js'
-import {clusterCrown} from '../landscape/v2/trees.js'
-import {installPlots} from '../survey/plotscape.js'
+import {treeShape} from '../landscape/v2/treeShapes.js'
+import {installPlots} from '../survey/plotIndex.js'
 import {outlines} from '../survey/plan.js'
 import {stream} from './stream.js'
 import {attachFixtures} from '../lighting/night.js'
@@ -60,7 +61,7 @@ function programSample({paint,level,instanced,coloured,stream,mapped,fixture,box
 
 // Keep the survey and mesh transfers concurrent. The worker inflates
 // bounded pages instead of retaining a second copy of the entire city.
-export function cityArchive(url,{download,dependencies,columns,survey,onReady,overview}={}){
+export function cityArchive(url,{download,dependencies,columns,survey,onReady}={}){
   const pages=[]
   let finished=false,error,wake
   function notify(){
@@ -80,7 +81,6 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady,ov
   }
   // Inflate this street in parallel with its shared shapes. Do not take
   // a copy of the shape table until all of its referenced slots are live.
-  if(overview)(dependencies??=[]).push(overview.then(result=>{overview=result}))
   if(dependencies)Promise.all(dependencies).then(()=>{dependencies=null;notify()},failed)
   function receive(bytes){
     return stream({op:'city',url,bytes,columns,survey},page=>{
@@ -124,7 +124,7 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady,ov
       else if(r.courses)resources.courses=view(r.courses)
       else if(r.programs)resources.programs=r.programs.map(programSample)
       else if(r.ground){state.ground=r.ground;state.groundView=view}
-      else if(r.roads)yield restoreGround(state.ground,state.groundView,r.roads,view,overview)
+      else if(r.roads)yield restoreGround(state.ground,state.groundView,r.roads,view)
       else if(r.physical)plots.physical.register(r.physical,r.fittingLength)
       else if(r.panels){
         state.panels=view(r.panels)
@@ -141,8 +141,12 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady,ov
           plots.index.walks=r.walks.map(view)
           plots.index.porters=r.porters
         }
-      }else if(r.atlas){
-        lighting.atlas=unpackLights(view(r.atlas))
+      }else if(r.evening){
+        const source=document.getElementById('terrain')
+        const url=source.asset(source.city.directory+r.evening).href
+        lighting.evening=async()=>unpackLights(new Uint32Array(await stream({op:'lamps',url})))
+        if(new URLSearchParams(location.search).get('world')==='full')
+          yield lighting.evening().then(map=>{lighting.atlas=map})
         lighting.lamps=view(r.lamps)
         lighting.prismatic=view(r.prismatic)
       }else if(r.fieldLengths){
@@ -193,8 +197,8 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady,ov
         for(const g of r.shapes){
           if(g.deferred){slot++;continue}
           if(g.slot!==undefined)slot=g.slot
-          if(g.crown){
-            const shape=clusterCrown(g.crown,view(g.clusters))
+          if(g.tree){
+            const shape=treeShape(g.tree,view(g.points))
             shape.boundingSphere=sphere(g.sphere)
             shapes[slot++]=shape
             yield

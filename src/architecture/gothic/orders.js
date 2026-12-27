@@ -112,7 +112,7 @@ export function gothicOrder(host,{stone='#cbb695',trim='#dbc9a9',edge='#9e8c74',
     if(!patterns.has(id)){
       // Bespoke drawers can close over arbitrary state. Only registered
       // local drawings supply every input missing from their site key.
-      const form=import.meta.worldCompiler&&inputs&&reliefForm('gothic',[key,inputs,!!distant],cutGlass)
+      const form=import.meta.worldCompiler&&inputs&&reliefForm('architecture/gothic/orders#gothic',[key,inputs,!!distant],cutGlass)
       patterns.set(id,{placements:[],draw,distant,form})
     }
     patterns.get(id).placements.push({x:(u-a)*c-(v-b)*s,y:y+(f.datum-host.datum),

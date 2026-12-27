@@ -1,3 +1,4 @@
+import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 
 // The instance stretches the joinery in X and Y only. Work in metres
@@ -138,7 +139,7 @@ export function doorLeaf(kind,reverse=false){
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
-  geometry.computeVertexNormals()
+  indexedSurface(geometry)
   return geometry
 }
 

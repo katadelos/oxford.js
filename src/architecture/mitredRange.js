@@ -1,3 +1,4 @@
+import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 import {facade,facingDepth} from '../core/facade.js'
 import {retain} from '../core/placement.js'
@@ -44,7 +45,7 @@ function profile({origin,transform},role,tint){
     g.setAttribute('position',new T.Float32BufferAttribute(batch.vertices,3))
     g.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3))
     g.setIndex(batch.indices)
-    g.computeVertexNormals()
+    indexedSurface(g)
     if(role==='slate'){
       const mesh=new T.Mesh(g,roofing)
       mesh.userData.maxRange=3200

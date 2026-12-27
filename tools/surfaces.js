@@ -5,7 +5,7 @@ import {batchFor,placementColumns} from '../src/world/placements.js'
 // separate from materials so a weathering change cannot renumber paint.
 // Bits 0–2 occlusion, 3–4 shelter, 5 clearer tangent, 6 runoff/splash,
 // 7 exposed edges. Zero denotes an instance outside the bake.
-export async function bakeSurfaces(roots,post){
+export async function bakeSurfaces(roots,bake){
   const matrix=new Float64Array(12),chunks=[],batches=[],result=new WeakMap()
   let chunk=new Float32Array(8*65536),used=0,count=0
   for(const root of roots)root.traverseVisible(o=>{
@@ -44,7 +44,7 @@ export async function bakeSurfaces(roots,post){
     if(finishes)batches.push([o,finishes])
   })
   chunks.push(chunk.subarray(0,used))
-  const response=await post('/surfaces',new Blob(chunks))
+  const response=await bake('/surfaces',chunks)
   const values=new Uint8Array(await response.arrayBuffer())
   if(values.length!==count)throw Error('Incomplete architectural surface bake')
   let index=0

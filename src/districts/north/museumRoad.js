@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {framedSash,fanSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
@@ -8,6 +9,10 @@ import {masonry} from '../../architecture/materials.js'
 // racquet courts where 33–41 stand on the later OS. Their heights,
 // and the lost villas' detailing, are interpreted.
 export function museumStreet(s){
+  districtPlan(s,'north/museumRoad',drawDistrict)
+}
+
+export function drawDistrict(s){
   const cream='#e6dcc6',buff='#cbb99c',stone='#bea783',red='#9d5c48',slate='#565c61',glass='#3d4a4e',green='#33472e',iron='#343431',oak='#634638',two=[-1,1],pi=Math.PI
   function face(A,B){
     const [x,z]=A,[X,Z]=B

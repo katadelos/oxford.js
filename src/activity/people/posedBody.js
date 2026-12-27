@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {model} from './wardrobe.js'
+import {figure} from './figure.js'
 import {reachHand} from './motion.js'
 import * as rig from './rig.js'
 
@@ -20,7 +20,7 @@ export function posedBody(lady,hands,yaw,level=1){
   bones[rig.head]=headPose(yaw)
 
   const key=2*level+Number(lady)
-  if(!bodies.has(key))bodies.set(key,model(lady,level).filter(({joint,dye})=>
+  if(!bodies.has(key))bodies.set(key,figure(lady,level).filter(({joint,dye})=>
     joint===3?['skin','hair','fixed'].includes(dye):
       [1,8,9].includes(Math.abs(joint))||!joint&&dye==='skin'))
   // A bust needs the neck and posed head only. Skip the limb skinning

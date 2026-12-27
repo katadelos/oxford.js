@@ -1,3 +1,4 @@
+import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 import {nearby} from './nearby.js'
 import {caseMoulding} from './shopJoinery.js'
@@ -12,7 +13,7 @@ function plates({vertices,indices}){
   const shape=new T.BufferGeometry()
   shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   shape.setIndex(indices)
-  shape.computeVertexNormals()
+  indexedSurface(shape)
   const mesh=new T.Mesh(shape,glass)
   mesh.userData.maxRange=95
   return mesh

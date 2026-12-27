@@ -30,7 +30,7 @@ const smooth=T.MathUtils.smoothstep
 export let terrainRevision=0,groundRevision=0
 let field,valley,cache
 if(import.meta.prebuilt){
-  const coarse=new Uint16Array(await stream({op:'survey',bytes:await source.horizon}))
+  const coarse=new Uint16Array(await stream({op:'horizon',bytes:await source.horizon}))
   delete source.horizon
   if(coarse.length!==across*down)throw Error('Unexpected horizon dimensions')
   cache=terrainTiles(source.asset,coarse,()=>{terrainRevision++})

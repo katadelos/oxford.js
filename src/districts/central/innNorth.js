@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {entrance as doorway} from '../../architecture/door.js'
 import {framedSash} from '../../core/sash.js'
 import {hallFront} from '../../union/hallFront.js'
@@ -8,6 +9,10 @@ import {masonry} from '../../architecture/materials.js'
 // the former Wesleyan chapel. The lost elevations and sash divisions are
 // inferred; the later college roof on the surface model is not reproduced.
 export function innNorth(s){
+  districtPlan(s,'central/innNorth',drawDistrict)
+}
+
+export function drawDistrict(s){
   const stone='#c9b697',cream='#e0d2b5',red='#995943',buff='#af8262',oak='#534032',iron='#353630',glass='#39484b'
   function frame(x,z,X,Z){
     return placed(s.level((x+X)/2,(z+Z)/2),(x+X)/2,(z+Z)/2,Math.atan2(z-Z,X-x),0)

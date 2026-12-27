@@ -108,6 +108,7 @@ function treeIndex(data,t){
 export function surveyStand(records,stand){
   fixedStands.add(records)
   for(const t of stand)treeIndex(fixed,t)
+  habitatRevision++
 }
 
 // A specimen retains its exact survey doubles: falling leaves join the

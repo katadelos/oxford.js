@@ -78,6 +78,9 @@ export function marketHall(){
     g.fillRect(random()*512,random()*512,random()*3,1.6)
   }
   const map=new THREE.CanvasTexture(canvas)
+  // The hall crosses the boundary between two painted street cells.
+  // Keep the floor and each shared aisle texture with their own bounds.
+  map.userData.local=true
   map.colorSpace=THREE.SRGBColorSpace
   map.wrapS=map.wrapT=THREE.RepeatWrapping
   map.repeat.set(edge*2/4.88,83/4.88)
@@ -122,6 +125,7 @@ export function marketHall(){
     ctx.fillRect(0,0,256,1024)
   }
   const scatter=new THREE.CanvasTexture(dust)
+  scatter.userData.local=true
   scatter.colorSpace=THREE.SRGBColorSpace
   const litter=new THREE.Mesh(new THREE.PlaneGeometry(4.66,18),
     new THREE.MeshLambertMaterial({map:scatter,transparent:true,depthWrite:false}))

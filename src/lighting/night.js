@@ -338,7 +338,27 @@ export function streetLights(scene,air,staged,initial){
     lamps.push(...initial.lamps)
     prismatic.push(...initial.prismatic)
   }else scene.traverse(collect)
-  air.localLights={value:lightTexture(initial?.atlas??lightMap())}
+  // Keep the uniform itself stable through a Windrush expansion. A late
+  // response from the valley belongs to the previous lighting survey.
+  let read=initial?.evening,pending,retry=0
+  function texture(survey){
+    if(!survey)return lightTexture(lightMap())
+    return survey.atlas?lightTexture(survey.atlas):null
+  }
+  const local=air.localLights={
+    value:texture(initial),
+    prepare(){
+      if(local.value||pending||performance.now()<retry)return
+      const request=read
+      pending=request().then(map=>{
+        if(read===request)local.value=lightTexture(map)
+      }).catch(error=>{
+        if(read!==request)return
+        console.warn('Evening lighting unavailable',error)
+        retry=performance.now()+2500
+      }).finally(()=>{if(read===request)pending=null})
+    }
+  }
   if(!staged)lists.clear()
   // Add effects after traversal, including lamps in later district loads.
   let processed=0
@@ -406,9 +426,15 @@ export function streetLights(scene,air,staged,initial){
         if(count>=256){count=0;yield}
       }
     }
-    const previous=air.localLights.value
-    air.localLights.value=lightTexture(lighting?lighting.atlas:lightMap())
-    previous.dispose()
+    // At night keep the previous survey lit until its replacement is
+    // ready. In daylight the larger lists can wait for the next sunset.
+    if(lighting&&!lighting.atlas&&air.dusk.value>0)
+      yield lighting.evening().then(map=>{lighting.atlas=map})
+    read=lighting?.evening
+    pending=null
+    retry=0
+    local.value?.dispose()
+    local.value=texture(lighting)
     lists.clear()
     glow.geometry.dispose()
     glow.geometry=halos()

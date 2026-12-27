@@ -244,6 +244,27 @@ function background(bucket,unpackPhysical){
     const response=await source
     if(op==='city')return city(response,ticket)
     const buffer=await read(response.body)
+    if(op==='horizon'){
+      // Read the same roughness bins as writeHorizon using only finished
+      // rows. Restore both differences modulo 65536 in the transfer buffer.
+      const columns=new Uint32Array(buffer,0,1)[0],cursor=new Uint32Array(buffer,4,18)
+      const data=new Uint8Array(buffer),n=(data.length-4-cursor.byteLength)/2
+      if(columns<2||columns>n||n%columns)throw Error('Invalid horizon grid')
+      const slopes=new Int16Array(n)
+      for(let i=0;i<n;i++){
+        let bin=0,prediction=0
+        if(i>=columns*2){
+          const j=i-columns,a=slopes[j-1],b=slopes[j],c=slopes[j+1]
+          bin=32-Math.clz32(Math.abs(a)+Math.abs(b)+Math.abs(c))
+          prediction=(a+b+c-slopes[j-columns]+2)>>2
+        }
+        const k=cursor[bin]++,code=data[k]|data[k+n]<<8
+        slopes[i]=((code>>>1)^-(code&1))+prediction
+      }
+      for(let i=columns;i<n;i++)slopes[i]+=slopes[i-columns]
+      for(let i=1;i<n;i++)slopes[i]+=slopes[i-1]
+      return slopes.buffer
+    }
     if(op==='survey'){
       const columns=new Uint32Array(buffer,0,1)[0]
       const data=new Uint8Array(buffer,4),n=data.length/2

@@ -99,7 +99,7 @@ export function balliolFlower(part){
 function lace(g,spec,{lights,eyes,bar=0}){
   const {width,height,rise}=spec
   const draw=mouldings(g,345),colour=new Color(trim)
-  const contours=constructionForm('balliol-lace',[width,height,rise,lights,eyes,bar],
+  const contours=constructionForm('colleges/balliolWindows#balliol-lace',[width,height,rise,lights,eyes,bar],
     ()=>laceContours(spec,lights,eyes,bar))
   for(const [u,w,y,h] of lights){
     const arc=archPath(u,y,w+.038,h+.041,true,10)

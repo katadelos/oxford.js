@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {placed} from '../../core/placement.js'
 import {tree,standard} from '../../landscape/trees.js'
 import {face,arch,pi,sides,oak,iron} from '../../architecture/range.js'
@@ -159,8 +160,7 @@ function porch(f){
   f.block(0,1.254,3.35,2.487)
 }
 
-function church(s){
-  const f=placed(s.level(-32,2533),towerX,towerZ,bearing,0)
+function church(f){
   tower(f)
   const nave=face(f,9.713,0),chancel=face(f,19.596,0)
   shell(nave,14.301,6.531,4.165)
@@ -280,6 +280,11 @@ function churchyard(s){
 }
 
 export function stLaurence(s){
-  church(s)
+  districtPlan(s,'west/stLaurence',drawDistrict)
+}
+
+export function drawDistrict(s){
+  const f=placed(s.level(-32,2533),towerX,towerZ,bearing,0)
+  church(f)
   churchyard(s)
 }

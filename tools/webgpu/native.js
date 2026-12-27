@@ -364,16 +364,17 @@ export async function nativeCity(canvas,device,context,format){
     return entry.group
   }
   const roadWindow=new Uint32Array(1024*1024)
-  let roadImage,lastCol,lastRow
+  let roadImage,roadRevision,lastCol,lastRow
   function streets(atlas,{x,z}){
     const {pixels,width,height}=atlas.image
     const bounds=atlas.userData.bounds
     const dx=bounds.z/width,dz=bounds.w/height
-    if(pixels===roadImage&&Math.abs((x-params[104])/dx-512)<256&&Math.abs((z-params[105])/dz-512)<256)return
+    const current=pixels===roadImage&&pixels.revision===roadRevision
+    if(current&&Math.abs((x-params[104])/dx-512)<256&&Math.abs((z-params[105])/dz-512)<256)return
     const col=Math.max(0,Math.min(width-1024,Math.round((x-bounds.x)/dx)-512))
     const row=Math.max(0,Math.min(height-1024,Math.round((z-bounds.y)/dz)-512))
-    if(pixels===roadImage&&col===lastCol&&row===lastRow)return
-    roadImage=pixels;lastCol=col;lastRow=row
+    if(current&&col===lastCol&&row===lastRow)return
+    roadImage=pixels;roadRevision=pixels.revision;lastCol=col;lastRow=row
     for(let i=0;i<1024;i++)pixels.copy(roadWindow,i*1024,(row+i)*width+col,1024)
     device.queue.writeTexture({texture:lanes},roadWindow,{bytesPerRow:4096},[1024,1024])
     params.set([bounds.x+col*dx,bounds.y+row*dz,1024*dx,1024*dz],104)

@@ -262,7 +262,7 @@ The [general cattle market view](https://heritagesearch.oxfordshire.gov.uk/image
 
 The 1876 plan predates the scene by 21 years. If a range appears only on a later sheet, look for a dated opening, demolition notice, photograph or directory entry. Leave the date unresolved when the interval still spans 1897.
 
-**Trace a point locally.** [The viewer’s plate table](../src/viewer/map.js) gives each north-up [map image](../assets/maps/) as `[name, west, north, width, depth]` in survey metres. For pixel distances `u,v` from the top left of the full image, use `a = west + u × width / imageWidth` and `b = north + v × depth / imageHeight`. On `city.webp` this is `a = -425 + u/3`, `b = 75 + v/3`. Use each image’s own scale. Check against two fixed corners before measuring smaller offsets.
+**Trace a point locally.** [The viewer’s plate table](../src/survey/plates.js) gives each north-up [map image](../assets/maps/) as `[name, west, north, width, depth]` in survey metres. For pixel distances `u,v` from the top left of the full image, use `a = west + u × width / imageWidth` and `b = north + v × depth / imageHeight`. On `city.webp` this is `a = -425 + u/3`, `b = 75 + v/3`. Use each image’s own scale. Check against two fixed corners before measuring smaller offsets.
 
 ## Photographs, postcards and shop details
 

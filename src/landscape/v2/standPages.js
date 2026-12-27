@@ -1,4 +1,5 @@
 import {grid} from '../../survey/southRoads.js'
+import {streamHabitat} from './habitat.js'
 import {pageReader} from '../pageReader.js'
 import {restoreHabitat,standSpan as size} from './groundRegion.js'
 
@@ -7,7 +8,8 @@ let active,landing
 export function streamStands(x,z,reserve=false){
   const at=grid(x,z)
   if(reserve)landing=at
-  return active?.(...at,reserve)
+  const soil=streamHabitat(...at,reserve),stands=active?.(...at,reserve)
+  return soil&&stands?Promise.all([soil,stands]):soil??stands
 }
 
 export async function standPages(keys,regional){

@@ -1,3 +1,4 @@
+import {indexedSurface} from './indexedSurface.js'
 import {section,archPath} from '../architecture/profiles.js'
 import {tracery} from '../architecture/tracery.js'
 import * as T from 'three'
@@ -214,7 +215,7 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   }
   g.setIndex(indices)
-  g.computeVertexNormals()
+  indexedSurface(g)
   g.type=glass?'WindowGlass':part==='frame'?'WindowFrame':'Spandrel'
   return g
 }

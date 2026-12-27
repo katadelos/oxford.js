@@ -1,6 +1,7 @@
 import {CanvasTexture,Color,Matrix4,Vector3} from 'three'
 import {plantForm} from '../../landscape/trees.js'
-import {canopyMaterial,sprays,timber} from '../../landscape/v2/treeGeometry.js'
+import {canopyMaterial} from '../../landscape/v2/treeMaterials.js'
+import {sprays,timber} from '../../landscape/v2/treeGeometry.js'
 import {random,radial,tau,up} from '../../landscape/v2/wood.js'
 
 // Shoots left on an old cut close to the ground. The fan leans out

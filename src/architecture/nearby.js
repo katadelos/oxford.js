@@ -1,8 +1,38 @@
+import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 import {costs,profiles} from '../core/inspection.js'
 import {constructionForm} from './forms.js'
 
 const workshops=new WeakMap(),patterns=new WeakMap()
+
+// The compiler only appends triples to a building's position and colour
+// columns. Store each coordinate at its final precision immediately. A
+// workshop still needs the original doubles for its section measurements.
+class ReliefColumns {
+  length=0
+  constructor(){this.resize(192)}
+  resize(size){
+    const data=new Float32Array(2*size)
+    if(this.length){
+      data.set(this.position)
+      data.set(this.color,size)
+    }
+    this.position=data.subarray(0,size)
+    this.color=data.subarray(size)
+  }
+  append(x,y,z,c){
+    const i=this.length
+    if(i===this.position.length)this.resize(i*2)
+    const {position,color}=this
+    position[i]=x
+    position[i+1]=y
+    position[i+2]=z
+    color[i]=c.r
+    color[i+1]=c.g
+    color[i+2]=c.b
+    this.length=i+3
+  }
+}
 
 // A batch belongs to one workshop, material and street cell. Transforms
 // are relative to its first frame so the survey rotation and ground
@@ -10,11 +40,15 @@ const workshops=new WeakMap(),patterns=new WeakMap()
 export function nearby(f,material,finish){
   const pattern=patterns.get(f.beforeBatch),[a,b]=f.survey(0,0)
   const key=pattern?material:material+':'+Math.floor(a/24)+','+Math.floor(b/24)
-  const pose=new T.Matrix4().makeRotationY(f.yaw).setPosition(a,f.datum,b)
   if(!workshops.has(f.beforeBatch))workshops.set(f.beforeBatch,new Map())
   const batches=workshops.get(f.beforeBatch)
-  if(!batches.has(key)){
-    const batch={vertices:[],colours:[],indices:[],inverse:pose.clone().invert()}
+  let batch=batches.get(key)
+  // Adjacent carving passes often reopen a pen in the same rigid frame.
+  // Keep it on the live cell so a flush also retires the transform.
+  if(import.meta.worldCompiler&&batch?.frame===f)return batch.pen
+  const pose=new T.Matrix4().makeRotationY(f.yaw).setPosition(a,f.datum,b)
+  if(!batch){
+    batch={vertices:[],colours:[],indices:[],inverse:pose.clone().invert()}
     batches.set(key,batch)
     f.beforeBatch(()=>{
       batches.delete(key)
@@ -26,13 +60,19 @@ export function nearby(f,material,finish){
       f.add(mesh)
     })
   }
-  const batch=batches.get(key)
   const transform=pose.premultiply(batch.inverse)
   if(import.meta.worldCompiler&&material.startsWith('mouldings/')&&!pattern){
     const parts=batch.buildings??=new Map()
     const owner=f.building??f
-    if(!parts.has(owner))parts.set(owner,{vertices:[],colours:[],indices:[]})
-    return {...parts.get(owner),pose:transform}
+    let part=parts.get(owner)
+    if(!part){
+      part={vertices:new ReliefColumns(),indices:[]}
+      parts.set(owner,part)
+    }
+    batch.frame=f
+    // Both frames are affine. The inverse can leave a small rounding
+    // error in the homogeneous scale, so retain the divide.
+    return batch.pen={vertices:part.vertices,indices:part.indices,pose:transform,w:1/transform.elements[15]}
   }
   costs?.slice(batch,f,material)
   return {...batch,pose:transform}
@@ -65,8 +105,9 @@ function joinBuildings(g,buildings){
   let base=0,offset=0
   for(const part of buildings.values()){
     if(!part.indices.length)continue
-    position.array.set(part.vertices,base*3)
-    color.array.set(part.colours,base*3)
+    const v=part.vertices
+    position.array.set(v.position.subarray(0,v.length),base*3)
+    color.array.set(v.color.subarray(0,v.length),base*3)
     const local=part.indices
     for(let i=0;i<local.length;i++)index.array[offset++]=base+local[i]
     base+=part.vertices.length/3
@@ -74,52 +115,6 @@ function joinBuildings(g,buildings){
   g.setAttribute('position',position)
   g.setAttribute('color',color)
   g.setIndex(index)
-}
-
-function finishRelief(g,pattern){
-  // Match Three's indexed normals exactly. The cross product is double
-  // precision, but every addition rounds into the Float32 accumulator.
-  const p=g.attributes.position.array,indices=g.index.array
-  const n=new Float32Array(p.length)
-  for(let i=0;i<indices.length;i+=3){
-    const a=3*indices[i],b=3*indices[i+1],c=3*indices[i+2]
-    const ux=p[c]-p[b],uy=p[c+1]-p[b+1],uz=p[c+2]-p[b+2]
-    const vx=p[a]-p[b],vy=p[a+1]-p[b+1],vz=p[a+2]-p[b+2]
-    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
-    n[a]+=x;n[a+1]+=y;n[a+2]+=z
-    n[b]+=x;n[b+1]+=y;n[b+2]+=z
-    n[c]+=x;n[c+1]+=y;n[c+2]+=z
-  }
-  // The compiler needs the sphere for spatial partitioning. Find the
-  // same box centre as computeBoundingSphere during the normal pass.
-  let left=Infinity,low=Infinity,back=Infinity,right=-Infinity,high=-Infinity,front=-Infinity
-  for(let i=0;i<n.length;i+=3){
-    const x=n[i],y=n[i+1],z=n[i+2]
-    const scale=1/(Math.sqrt(x*x+y*y+z*z)||1)
-    n[i]=x*scale;n[i+1]=y*scale;n[i+2]=z*scale
-    left=Math.min(left,p[i]);right=Math.max(right,p[i])
-    low=Math.min(low,p[i+1]);high=Math.max(high,p[i+1])
-    back=Math.min(back,p[i+2]);front=Math.max(front,p[i+2])
-  }
-  const normal=new T.BufferAttribute(n,3)
-  normal.needsUpdate=true
-  g.setAttribute('normal',normal)
-  const sphere=g.boundingSphere=new T.Sphere()
-  if(!p.length){sphere.radius=0;return}
-  if(pattern){
-    // Repeated relief also needs the box to enclose both detail levels.
-    const box=g.boundingBox=new T.Box3()
-    box.min.set(left,low,back)
-    box.max.set(right,high,front)
-  }
-  sphere.center.set((left+right)*.5,(low+high)*.5,(back+front)*.5)
-  const {x,y,z}=sphere.center
-  let radius2=0
-  for(let i=0;i<p.length;i+=3){
-    const dx=x-p[i],dy=y-p[i+1],dz=z-p[i+2]
-    radius2=Math.max(radius2,dx*dx+dy*dy+dz*dz)
-  }
-  sphere.radius=Math.sqrt(radius2)
 }
 
 // Opaque sweeps and applied relief share one material and one draw per
@@ -135,8 +130,7 @@ function mouldingBatch(f,range){
       g.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3))
       g.setIndex(batch.indices)
     }
-    if(import.meta.worldCompiler)finishRelief(g,!batch.buildings)
-    else g.computeVertexNormals()
+    indexedSurface(g)
     const mesh=new T.Mesh(g,finish)
     profiles?.finish(mesh,batch.vertices)
     mesh.userData.maxRange=range
@@ -147,13 +141,17 @@ function mouldingBatch(f,range){
 
 // Preserve Vector3.applyMatrix4's operation order, including its divide.
 // Append complete triples so the growing arrays need only one push each.
-function vertex({vertices,colours,pose},colour,p){
+function vertex({vertices,colours,pose,w},colour,p){
   const e=pose.elements,x=p[0],y=p[1],z=p[2]
-  const w=1/(e[3]*x+e[7]*y+e[11]*z+e[15])
-  vertices.push((e[0]*x+e[4]*y+e[8]*z+e[12])*w,
-    (e[1]*x+e[5]*y+e[9]*z+e[13])*w,
-    (e[2]*x+e[6]*y+e[10]*z+e[14])*w)
-  colours.push(colour.r,colour.g,colour.b)
+  w??=1/(e[3]*x+e[7]*y+e[11]*z+e[15])
+  const a=(e[0]*x+e[4]*y+e[8]*z+e[12])*w
+  const b=(e[1]*x+e[5]*y+e[9]*z+e[13])*w
+  const c=(e[2]*x+e[6]*y+e[10]*z+e[14])*w
+  if(import.meta.worldCompiler&&!colours)vertices.append(a,b,c,colour)
+  else{
+    vertices.push(a,b,c)
+    colours.push(colour.r,colour.g,colour.b)
+  }
 }
 
 export function mouldings(f,range=185){

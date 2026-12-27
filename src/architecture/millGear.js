@@ -1,7 +1,7 @@
 import {placed} from '../core/placement.js'
 import {material} from './materials.js'
-import {pi,sides} from './range.js'
 
+const pi=Math.PI,sides=[-1,1]
 const masonry=material('rubble','#998971'),cap=material('ashlar','#c2b398')
 const iron='#393932',oak='#6e5338',wet='#4b402f'
 // Keep the lift mechanism connected in the compact workshop, including

@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {framedSash} from '../../core/sash.js'
 import {hallFront} from '../../union/hallFront.js'
 import {placed} from '../../core/placement.js'
@@ -7,6 +8,10 @@ import {masonry} from '../../architecture/materials.js'
 // Lane. The front range north of the lane is continued from unionWest.
 // EA roof bands constrain the eaves; sash layouts and finishes inferred.
 export function innEast(s){
+  districtPlan(s,'central/innEast',drawDistrict)
+}
+
+export function drawDistrict(s){
   const ash='#c6ae8a',brick='#98553e',cream='#e5d5b7',oak='#51402e',glass='#3f494c'
   const slate='#585456',iron='#373737',tile='#87543f',both=[-1,1]
   function line(x,z,X,Z){

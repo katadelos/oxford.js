@@ -1,5 +1,7 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
+import {housePlan} from '../../architecture/housePlan.js'
 import {face,shell,stack,sash,door,pitch,arch,opening,trim,cream,slate,brick,pane,iron,sides,pi} from '../../architecture/range.js'
 import {manorPoint,gardens,banburyNorth,bradmore,norhamRoad,crick} from '../../survey/manorRoads.js'
 
@@ -100,6 +102,12 @@ function villa(s,road,[u,v,a,w,d,ridge,c,gable,bays,entry,span]){
 }
 export function surveyVilla(s,road,x,z,bearing,w,d,ridge,c,gable,bays,entry,span){
   const f=placed(s.level(x,z),x,z,-bearing,0,0,-d/2)
+  f.w=w
+  housePlan(f,'districts/north/bradmore#villa',[w,d,ridge,c,gable,bays,entry],drawVilla)
+  if(road)drive(s,f.point((entry-(bays-1)/2)*(w/bays),.11),road,span,c)
+  return f
+}
+function drawVilla(f,w,d,ridge,c,gable,bays,entry){
   const h=ridge-(gable?4.16:3.05),roof=c===rose?tile:slate
   f.w=w
   const back=shell(f,d,h,ridge-h,c,roof)
@@ -132,8 +140,6 @@ export function surveyVilla(s,road,x,z,bearing,w,d,ridge,c,gable,bays,entry,span
     if(gable)sash(end,0,h+1.13,1.11,1.45,2)
     stack(f,k*(w/2-1.08),ridge-.21,-d/2,3,c)
   }
-  if(road)drive(s,f.point((entry-(bays-1)/2)*step,.11),road,span,c)
-  return f
 }
 
 // Semi-detached pairs south of Norham Road. Wilkinson's 30/31 (1880):
@@ -163,6 +169,10 @@ function pair(s,u,v,w,d,a,r,c){
 }
 function service(s,u,v,a,w,d,h,c){
   const f=front(s,u,v,a,d)
+  f.w=w
+  drawService(f,w,d,h,c)
+}
+function drawService(f,w,d,h,c){
   f.w=w
   shell(f,d,h,d*.32,c)
   door(f,-w*.23,1.38,2.31)
@@ -222,6 +232,10 @@ function wycliffe(s){
 }
 
 export function bradmoreVillas(s){
+  districtPlan(s,'north/bradmore',drawDistrict)
+}
+
+export function drawDistrict(s){
   wycliffe(s)
   villa(s,gardens,[268,858,2.16,16.6,15.96,11.9,warm,-1,3,1,6])
   // Centre of range, bearing, width, depth, ridge, stock, cross gable,

@@ -1,3 +1,4 @@
+import {indexedSurface} from '../../core/indexedSurface.js'
 import * as T from 'three'
 import {world} from '../../survey/southRoads.js'
 import {parcel,surface} from '../cover.js'
@@ -152,7 +153,7 @@ export function cultivatedBeds(scene,beds){
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices)
-  geo.computeVertexNormals()
+  indexedSurface(geo)
   const soil=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true}))
   soil.receiveShadow=true
   scene.add(soil)

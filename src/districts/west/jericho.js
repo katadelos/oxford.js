@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {entrance} from '../../architecture/door.js'
 import {jerichoGrid as point} from '../../survey/westStreetSurvey.js'
 import {framedSash} from '../../core/sash.js'
@@ -5,13 +6,30 @@ import {jerichoCourts} from './jerichoCourts.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
 
+const red='#a16048',clay='#995442',dark='#885244',stock='#bca171',pale='#dfcfaf',ash='#ccb999',white='#ddd4c0',iron='#353831',slate='#565760',glass='#3e494a',pi=Math.PI,two=[-1,1]
+
+function frame(s,x,z,X,Z,direction=1){
+  const [a,b]=point((x+X)/2,(z+Z)/2)
+  return placed(s.level(a,b),a,b,Math.atan2((z-Z)*direction,(X-x)*direction),0)
+}
+
 export function jericho(s){
-  const red='#a16048',clay='#995442',dark='#885244',stock='#bca171',pale='#dfcfaf',ash='#ccb999',white='#ddd4c0',iron='#353831',slate='#565760',glass='#3e494a',pi=Math.PI,two=[-1,1]
-  const doors=['#344842','#503a2c','#383c42','#633b30','#30444a']
-  function frame(x,z,X,Z,direction=1){
-    const [a,b]=point((x+X)/2,(z+Z)/2)
-    return placed(s.level(a,b),a,b,Math.atan2((z-Z)*direction,(X-x)*direction),0)
+  districtPlan(s,'west/jericho',drawDistrict)
+  jerichoCourts(s)
+  function wall(A,B,h){
+    const p=frame(s,...A,...B),w=Math.hypot(A[0]-B[0],A[1]-B[1])/2
+    p.box(0,h/2-.294,0,w+.139,h+.588,.31,clay)
+    p.box(0,h,.001,w+.157,.148,.426,ash)
+    p.block(0,0,w,.31)
   }
+  wall([291,803],[308,787],1.11)
+  wall([-202,106],[-257,22],1.92)
+  wall([-257,22],[-64,-99],1.92)
+  wall([-62,-105],[13,-161],1.92)
+}
+
+export function drawDistrict(s){
+  const doors=['#344842','#503a2c','#383c42','#633b30','#30444a']
   function roof(p,w,d,h,r,c){
     p.gable(0,h,-d/2,w,r,d,c)
     for(let k of two)p.box(0,h+r/2,-d/2+k*d/4,w+.109,.139,Math.hypot(r,d/2)+.225,slate,0,0,k*Math.atan2(2*r,d))
@@ -33,10 +51,43 @@ export function jericho(s){
     p.box(x,y+1.17,z,.897,.191,1.439,red)
     for(let k of two)p.cyl(x,y+1.532,z+k*.298,.112,.165,.589,'#a45b45',7)
   }
+  function house(p,i,n,u,v,c,h,r,style,d){
+    const k=i%2?-1:1,a=u-k*v*.19,tall=h>7,levels=tall?3:2,trim=c===stock?red:pale
+    if(i%2===0)stack(p,u+v*.5-.357,h+r-.175,-d*.517)
+    const entry=u+k*v*.267
+    door(p,entry,doors[(i+n)%5],tall)
+    for(const [l,r] of [[u-v/2,entry-.49],[entry+.49,u+v/2]]){
+      p.box((l+r)/2,.294,.022,r-l,.34,.118,dark)
+      if(style==='band')p.box((l+r)/2,1.135,-.026,r-l,.111,.084,'#484442')
+    }
+    for(let j=0;j<levels;j++){
+      const y=j*h/levels+(tall?1.868:1.525),bay=(style==='bay'||style==='villa')&&j===0
+      if(bay){
+        p.box(a,1.54,.427,1.979,3.148,.894,ash)
+        p.box(a,3.15,.528,2.181,.181,1.291,slate)
+        for(let k of two)window(placed(p,a+k*.99,.45,k*pi/2,0),0,y,.577,1.478)
+      }
+      window(p,a,y,tall?1.197:1.064,j===2?1.189:tall?1.552:1.383,bay?.874:0)
+      if(j&&v>4.59)window(p,u+k*v*.267,y,.811,j===2?1.17:1.332)
+      if(c===stock||style==='band')p.box(a,y+.852,bay?.924:.107,1.461,.139,.27,trim)
+      p.box(a,y,-d-.041,.977,1.34,.11,glass)
+      p.box(a,y,-d-.113,.99,.073,.066,pale)
+    }
+    if(style==='villa'||style==='attic'){
+      p.box(u,h+.69,-1.373,1.721,1.595,1.917,c)
+      roof(placed(p,u,-1.37,pi/2,0,0,-.869),2,1.738,h+1.445,.898,c)
+      window(p,u,h+.738,1.04,1.172,-.4145)
+    }
+    if(style==='villa'||style==='bay'){
+      p.box(a,.314,1.98,v-1.53,1.179,.211,c)
+      p.box(a,.919,1.98,v-1.48,.12,.298,ash)
+      p.box(u+k*(v/2-.15),.541,1.98,.337,1.282,.337,c)
+    }
+  }
   // A row shares masonry and a continuous slate roof. Party-wall stacks
   // and alternating paired doors reflect the actual terrace grain.
   function row(x,z,X,Z,side,n,c=red,h=5.38,style='',d=7.15){
-    const p=frame(x,z,X,Z,side),w=Math.hypot(x-X,z-Z)/2,v=w/n,r=h>7?2.519:2.168,trim=c===stock?red:pale
+    const p=frame(s,x,z,X,Z,side),w=Math.hypot(x-X,z-Z)/2,v=w/n,r=h>7?2.519:2.168
     const tall=h>7,levels=tall?3:2
     if(c===white||c===ash)p.box(0,(h-.756)/2,-d/2,w,h+.756,d,c)
     else masonry(p,0,(h-.756)/2,-d/2,w,h+.756,d,c,0,'brick')
@@ -47,36 +98,7 @@ export function jericho(s){
     if(style==='band')for(let y of [4.362,h-.382])p.box(0,y,-.026,w,.111,.084,'#484442')
     for(let i=0;i<n;i++){
       const u=(i+.5)*v-w/2,k=i%2?-1:1,a=u-k*v*.19
-      if(i%2===0)stack(p,u+v*.5-.357,h+r-.175,-d*.517)
-      const entry=u+k*v*.267
-      door(p,entry,doors[(i+n)%5],tall)
-      for(const [l,r] of [[u-v/2,entry-.49],[entry+.49,u+v/2]]){
-        p.box((l+r)/2,.294,.022,r-l,.34,.118,dark)
-        if(style==='band')p.box((l+r)/2,1.135,-.026,r-l,.111,.084,'#484442')
-      }
-      for(let j=0;j<levels;j++){
-        const y=j*h/levels+(tall?1.868:1.525),bay=(style==='bay'||style==='villa')&&j===0
-        if(bay){
-          p.box(a,1.54,.427,1.979,3.148,.894,ash)
-          p.box(a,3.15,.528,2.181,.181,1.291,slate)
-          for(let k of two)window(placed(p,a+k*.99,.45,k*pi/2,0),0,y,.577,1.478)
-        }
-        window(p,a,y,tall?1.197:1.064,j===2?1.189:tall?1.552:1.383,bay?.874:0)
-        if(j&&v>4.59)window(p,u+k*v*.267,y,.811,j===2?1.17:1.332)
-        if(c===stock||style==='band')p.box(a,y+.852,bay?.924:.107,1.461,.139,.27,trim)
-        p.box(a,y,-d-.041,.977,1.34,.11,glass)
-        p.box(a,y,-d-.113,.99,.073,.066,pale)
-      }
-      if(style==='villa'||style==='attic'){
-        p.box(u,h+.69,-1.373,1.721,1.595,1.917,c)
-        roof(placed(p,u,-1.37,pi/2,0,0,-.869),2,1.738,h+1.445,.898,c)
-        window(p,u,h+.738,1.04,1.172,-.4145)
-      }
-      if(style==='villa'||style==='bay'){
-        p.box(a,.314,1.98,v-1.53,1.179,.211,c)
-        p.box(a,.919,1.98,v-1.48,.12,.298,ash)
-        p.box(u+k*(v/2-.15),.541,1.98,.337,1.282,.337,c)
-      }
+      house(p,i,n,u,v,c,h,r,style,d)
       // Narrow walled back plots along the long parallel terraces.
       // Keep both ends clear where side lanes cut obliquely across a row.
       if(n>=10&&i>0&&i<n-1&&!tall){
@@ -155,15 +177,4 @@ export function jericho(s){
   row(-66,792,-17,758,-1,8,clay,5.43)
   row(30,-240,39,-271,1,3,red,7.64)
   row(64,-207,84,-145,-1,6,red,7.883)
-  jerichoCourts(s)
-  function wall(A,B,h){
-    const p=frame(...A,...B),w=Math.hypot(A[0]-B[0],A[1]-B[1])/2
-    p.box(0,h/2-.294,0,w+.139,h+.588,.31,clay)
-    p.box(0,h,.001,w+.157,.148,.426,ash)
-    p.block(0,0,w,.31)
-  }
-  wall([291,803],[308,787],1.11)
-  wall([-202,106],[-257,22],1.92)
-  wall([-257,22],[-64,-99],1.92)
-  wall([-62,-105],[13,-161],1.92)
 }

@@ -202,7 +202,7 @@ function bake(g,indices){
 
 // A tile owns both ends of each switch. Never merge across a room LOD,
 // a different cut-off distance or a separately retiring district.
-export function collectFrontages(items){
+export function collectFrontages(items,geometry){
   const clusters=new Map(),groups=new Map()
   groups.proxies=[]
   for(const {o,x,z,r} of items){
@@ -217,8 +217,9 @@ export function collectFrontages(items){
     const base=list[0],g=new T.BufferGeometry(),bounds=new T.Sphere()
     let n=0,m=0
     for(const o of list){
-      n+=o.geometry.attributes.position.count
-      m+=o.geometry.index.count
+      const shape=geometry(o.geometry)
+      n+=shape.attributes.position.count
+      m+=shape.index.count
       bounds.union(o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld))
     }
     if(m<900||bounds.radius>30)continue
@@ -226,7 +227,7 @@ export function collectFrontages(items){
     for(const key of ['position','normal','color'])g.setAttribute(key,new T.BufferAttribute(new Float32Array(n*3),3))
     n=m=0
     for(const o of list){
-      const part=o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
+      const part=geometry(o.geometry).clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
       for(const key of Object.keys(g.attributes))g.attributes[key].array.set(part.attributes[key].array,n*3)
       for(const i of part.index.array)indices[m++]=n+i
       n+=part.attributes.position.count

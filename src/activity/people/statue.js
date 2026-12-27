@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mouldings} from '../../architecture/nearby.js'
-import {sculpt} from './wardrobe.js'
+import {sculpt} from './figure.js'
 import {posedBody} from './posedBody.js'
 
 // The same faces, hands, sleeves and shoes as the walkers. Solve the

@@ -6,7 +6,7 @@ import {millFloor,millWorld,millYaw,millDoors,millRooms} from '../survey/witneyM
 import {angle} from '../survey/southRoads.js'
 import {receivingBench,pressRollers} from '../survey/millStations.js'
 import {part} from '../rail/engine.js'
-import {blanketBale,spokedWheel} from '../architecture/industrial.js'
+import {blanketBale,spokedWheel} from '../architecture/freight.js'
 import {freightLeg,round} from './witneyFreightRoute.js'
 
 const {smoothstep}=T.MathUtils

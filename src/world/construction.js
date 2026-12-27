@@ -24,8 +24,9 @@ export function gradeWindrush(){
 
 export function* resolveStreets(scene,builder,western,previous,physical){
   traceBuildings(scene,builder.footprints)
-  builder.blocks.fittings=import.meta.worldCompiler?(yield physical):streetFittings(scene)
-  return yield* plotscapeSteps(scene,western,previous,builder.blocks)
+  if(!physical?.readPlan)
+    builder.blocks.fittings=import.meta.worldCompiler?(yield physical.fittings):streetFittings(scene)
+  return yield* plotscapeSteps(scene,western,previous,builder.blocks,undefined,physical?.readPlan)
 }
 
 // A staged Oxford start already includes the full street plan. Only

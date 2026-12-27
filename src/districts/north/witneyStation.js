@@ -1,5 +1,5 @@
 import {ox,oz,yaw,base,spur,railLevel,turn,deck,crossA,crossB,angle,tc,ts,curbridgeCrown,yardCrossings,crossingHeight} from './witneyStationLevels.js'
-import {blanketBale} from '../../architecture/industrial.js'
+import {blanketBale} from '../../architecture/freight.js'
 import {witneyGoods} from './witneyGoods.js'
 import {weatherboard,platformCanopy} from '../../architecture/station.js'
 import {building} from '../../architecture/building.js'

@@ -1,22 +1,14 @@
 import {packForms,unpackForms} from './form-columns.js'
 import * as T from 'three'
 import {useTreeLibrary} from '../src/landscape/v2/treeForms.js'
-import {clusterCrown} from '../src/landscape/v2/trees.js'
+import {treeShape} from '../src/landscape/v2/treeShapes.js'
 
 // Cache growth in tree coordinates. World bounds, placement, light
 // competition and the selection of a growth variant remain live.
 function encode(forms){
   const index=[]
-  function shape(g){
-    if(g.userData.crown){
-      const {clusters,...crown}=g.userData.crown
-      return {crown,clusters}
-    }
-    const attrs=Object.entries(g.attributes).map(([key,a])=>[key,a.itemSize,a.array])
-    return {attrs,index:g.index.array}
-  }
   for(const [key,{height,width,map,shapes}] of forms){
-    const model={height,width,shapes:shapes.map(shape)}
+    const model={height,width,shapes:shapes.map(g=>g.userData.treeShape)}
     if(map){
       const {width:w,height:h,data}=map.image
       const pixels=data??map.image.getContext('2d').getImageData(0,0,w,h).data
@@ -29,17 +21,6 @@ function encode(forms){
 
 function decode(bytes){
   const entries=unpackForms(bytes)
-  function shape({attrs,index,crown,clusters}){
-    if(crown){
-      const g=clusterCrown(crown,clusters)
-      g.userData.crown={...crown,clusters}
-      return g
-    }
-    const g=new T.BufferGeometry()
-    for(const [key,size,values] of attrs)g.setAttribute(key,new T.BufferAttribute(values,size))
-    g.setIndex(new T.BufferAttribute(index,1))
-    return g
-  }
   return key=>{
     const row=entries.get(key)
     if(!row)return
@@ -57,7 +38,7 @@ function decode(bytes){
         map.magFilter=T.LinearFilter
       }
     }
-    return {height,width,map,shapes:shapes.map(shape)}
+    return {height,width,map,shapes:shapes.map(({form,points})=>treeShape(form,points))}
   }
 }
 
@@ -67,7 +48,10 @@ export async function treeArchive(post,writer){
   const forms=new Map()
   let reused=0
   useTreeLibrary({
-    get(key,grow){
+    get(family,id,grow){
+      const recipe=globalThis.treeRecipes[family]
+      if(!recipe)throw Error('Unknown tree form family '+family)
+      const key=family+'/'+recipe+'/'+id
       const saved=read&&read(key)
       if(saved)reused++
       const value=saved||grow()

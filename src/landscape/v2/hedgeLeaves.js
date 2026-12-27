@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canopyMaterial} from './treeGeometry.js'
+import {canopyMaterial} from './treeMaterials.js'
 import {random} from './wood.js'
 
 // Oxford University, 'Hedgelaying at Harcourt Arboretum' and the

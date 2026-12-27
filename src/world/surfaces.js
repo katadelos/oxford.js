@@ -1,23 +1,58 @@
 import {spatialIndex} from '../core/spatial.js'
 
-// Entries are ordered by bearing priority. Only a declared water crossing
-// can make an otherwise wet cell passable. Keep the exact surface function
-// at the narrow phase so curves, kerbs, bridge crowns and steps survive.
-export function surfaces(){
-  const cells=spatialIndex(512)
-  function add(sample,bounds,water=false){
-    const [west,north,east,south]=bounds
-    cells.add({sample,west,north,east,south,water},west,north,east,south)
-  }
-  function height(a,b,overWater=false){
-    const options=cells.at(a,b)
-    if(options)for(let i=0;i<options.length;i++){
-      const p=options[i]
-      if(overWater&&!p.water||a<p.west||a>p.east||b<p.north||b>p.south)continue
-      const h=p.sample(a,b)
-      if(h!=null)return h
+// One survey lookup per footstep, axle or fitting. Within a stage the
+// first matching surface wins. A grade can still carry a landing or flags.
+const DECK=0,GRADE=1,LANDING=2,PAVED=3
+const byStage=(a,b)=>a.stage-b.stage
+export function surfaces(grid,heightAt){
+  const cells=spatialIndex(128)
+  function register(stage){
+    function add(sample,[west,north,east,south],water=false){
+      cells.add({stage,sample,west,north,east,south,water},west,north,east,south,byStage)
     }
-    return null
+    // At a shared edge leave the line itself to the adjoining ground.
+    add.inside=(sample,bounds)=>{
+      const [west,north,east,south]=bounds
+      add((a,b,h)=>a>west&&a<east&&b>north&&b<south?sample(a,b,h):null,bounds)
+    }
+    return add
   }
-  return {height,add}
+  function crossesWater(a,b){
+    const options=cells.at(a,b)
+    if(options)for(const p of options){
+      if(p.water&&a>=p.west&&a<=p.east&&b>=p.north&&b<=p.south&&p.sample(a,b)!=null)return true
+    }
+    return false
+  }
+  function walkingLevel(pavement){
+    return function elevation(x,z,ground){
+      const [a,b]=grid(x,z),options=cells.at(a,b)
+      let graded=false,paved=false
+      if(options)for(let i=0;i<options.length;i++){
+        const p=options[i]
+        if(a<p.west||a>p.east||b<p.north||b>p.south)continue
+        if(p.stage===DECK){
+          const deck=p.sample(a,b,undefined,x,z)
+          if(deck!=null)return deck
+          continue
+        }
+        ground??=heightAt(x,z)
+        if(p.stage===GRADE){
+          if(graded)continue
+          const bed=p.sample(a,b,ground)
+          if(bed!=null){ground=bed;graded=true}
+          continue
+        }
+        if(p.stage===PAVED&&!paved){
+          ground+=pavement(x,z)
+          paved=true
+        }
+        const floor=p.sample(a,b,ground)
+        if(floor!=null)return floor
+      }
+      return paved?ground:(ground??heightAt(x,z))+pavement(x,z)
+    }
+  }
+  return {deck:register(DECK),grade:register(GRADE),landing:register(LANDING),
+    paved:register(PAVED),crossesWater,walkingLevel}
 }

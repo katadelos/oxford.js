@@ -1,6 +1,7 @@
 import {waltonEast} from './waltonManorHouses.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
+import {housePlan} from '../../architecture/housePlan.js'
 import {tree} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,stack,sash,door,opening,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
@@ -62,10 +63,15 @@ function shop(f,w,c){
   f.box(0,3.32,.34,w+.04,.133,.56,ash)
 }
 function row(s,a,b,n,d,h,r,c,shops=0,yard=0){
-  const f=range(s,a,b),w=f.w/n,back=build(f,f.w,d,h,r,c)
+  const f=range(s,a,b)
+  housePlan(f,'districts/north/waltonManor#row',[f.w,n,d,h,r,c,shops,yard],drawRow)
+  return f
+}
+function drawRow(f,width,n,d,h,r,c,shops,yard){
+  const w=width/n,back=build(f,width,d,h,r,c)
   const tall=h>7.7
   for(let j=0;j<n;j++){
-    const x=(j+.5)*w-f.w/2,k=j%2?-1:1,front=face(f,x,0)
+    const x=(j+.5)*w-width/2,k=j%2?-1:1,front=face(f,x,0)
     const colour=paint[(j+n)%4]
     if(j<shops)shop(front,w,colour)
     else{
@@ -88,7 +94,6 @@ function row(s,a,b,n,d,h,r,c,shops=0,yard=0){
       if(j%3===1)build(face(back,-x,yard-.8),w*.71,2.92,2.32,.76,oak)
     }
   }
-  return f
 }
 
 // Jackson's Oxford Journal, 13 Oct 1883 (Oxford History, Walton Street

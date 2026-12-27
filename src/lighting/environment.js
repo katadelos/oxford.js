@@ -303,7 +303,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   const shade=new T.Color(),overhead=new T.Vector3(0,1,0),projected=new T.Vector3()
   // Do not re-submit the entire city for every tick of an accelerated day.
   // Track the sky continuously and coalesce shadow moves during playback.
-  let sinceShadow=0
+  let sinceShadow=0,waiting
   const developer=developerTools(times,skies,[time,weather,lights],change)
   function change(){
     const electric=weather.value==='Thunderstorm'
@@ -317,7 +317,16 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
     })
     dirty=true
   }
-  function apply({light,sky,period,storm:electric,wet,snow,night,late,dusk,mist,aurora=false,playing=false}){
+  function apply(state){
+    const {light,sky,period,storm:electric,wet,snow,night,late,dusk,mist,aurora=false,playing=false}=state
+    // Change the sky and its street illumination together. A second
+    // choice while the list loads supersedes the first, including day.
+    if(dusk>0&&uniforms.localLights&&!uniforms.localLights.value){
+      waiting=state
+      uniforms.localLights.prepare()
+      return
+    }
+    waiting=null
     const {grey}=sky
     const solar=light.solar??(night?-light.altitude:light.altitude)
     illuminance(lux,solar,sky)
@@ -395,13 +404,15 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   }
   change()
   function update(dt,x,height,z,distance,camera,street,landing){
-    const next=developer?.(dt)
+    const next=developer?.(dt)??waiting
     sinceShadow+=dt
     if(next){
       const shelter=!!(uniforms.wetness.value||uniforms.snow.value)
       apply(next)
-      const delta=projected.distanceToSquared(dir)
-      if(shelter!==!!(next.wet||next.snow)||(!next.playing?delta>0:sinceShadow>=.16&&delta>1e-6))dirty=true
+      if(!waiting){
+        const delta=projected.distanceToSquared(dir)
+        if(shelter!==!!(next.wet||next.snow)||(!next.playing?delta>0:sinceShadow>=.16&&delta>1e-6))dirty=true
+      }
     }
     // Rain and its overhead depth pass stop immediately. Water already
     // on the surface drains more slowly, particularly in shade at night.

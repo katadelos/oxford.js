@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {face,door,sash,pitch,stack,trim,ash,cream,slate,brick,pane,iron,oak,sides,pi} from '../../architecture/range.js'
 import {tree,shrub} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
@@ -262,6 +263,10 @@ function gardens(s){
 }
 
 export function bevington(s){
+  districtPlan(s,'north/bevington',drawDistrict)
+}
+
+export function drawDistrict(s){
   convent(s)
   bevingtonHouses(s)
   gardens(s)

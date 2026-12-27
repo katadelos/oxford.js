@@ -38,7 +38,7 @@ import {carriage} from './viewer/carriage.js'
 import {patrol} from './activity/patrol.js'
 import {flight,skyline} from './viewer/flight.js'
 import {orbit} from './viewer/orbit.js'
-import {plotIndex} from './survey/plotscape.js'
+import {plotIndex} from './survey/plotIndex.js'
 import {surveyMap,coordinates} from './viewer/map.js'
 import {walkingGround} from './survey/walkingGround.js'
 import {world,grid,angle} from './survey/southRoads.js'
@@ -52,7 +52,8 @@ import {roadMaterials} from './landscape/sett.js'
 import {daylight} from './lighting/daylight.js'
 import {heightAt,uploadTerrain} from './landscape/terrain.js'
 import * as T from 'three'
-import {workshop,paving,disposeInstanceShape} from './core/scene.js'
+import {workshop,paving} from './core/scene.js'
+import {disposeInstanceShape} from './core/instanceGeometry.js'
 import {cellar} from './districts/central/cellar.js'
 import {clearCellar,threshold,outside} from './districts/central/cellarPlan.js'
 import {typewriter} from './activity/typewriter.js'
@@ -77,6 +78,7 @@ function nativeSize(width,height,ratio){
   viewport.height=Math.floor(height*ratio)
 }
 const gl=renderer.getContext(),inFlight=[]
+let warmup
 // On reload the next city can start building before WebKit has collected
 // this one. Release the GL context early unless Back can resume the page.
 addEventListener('pagehide',event=>{
@@ -92,6 +94,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.25,28000)
 // is lost. Travel can retire these buffers long after a new one is live.
 function releaseInstances(){
   inFlight.length=0
+  warmup=null
   scene.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
 }
 buffer.addEventListener('webglcontextlost',releaseInstances)
@@ -148,7 +151,7 @@ function populate(){
   const {footways,pavement,kerb,index}=plots
   index.blocks=s.blocks
   const parts=inspection?.parts
-  const {elevation,streetClear}=walkingGround(s,plots,parts?(a,b)=>clearSites(a,b)&&parts.free(a,b):clearSites)
+  const {elevation,streetClear}=walkingGround(s.blocks,plots,parts?(a,b)=>clearSites(a,b)&&parts.free(a,b):clearSites)
   if(inspection?.phase==='simulation'){
     return inspection.ready({scene,T,world,grid,elevation,streetClear,footways,pavement,kerb,index,air:air.uniforms})
   }
@@ -178,7 +181,7 @@ if(import.meta.prebuilt){
 }else{
   gradeWindrush()
   if(localWindrush){
-    buildWindrush(s)
+    await build(buildWindrush(s))
   }else{
     await build(gradeOxford())
     await build(centre(s))
@@ -325,7 +328,7 @@ function buildMore(start,seconds,waiting=false){
 work.port1.onmessage=()=>{
   queued=false
   const now=performance.now()
-  if(construction&&!gpu?.saturated&&now<deadline)advance(Math.min(deadline,now+4))
+  if(construction&&!gpu?.saturated&&now<deadline&&!gl.isContextLost())advance(Math.min(deadline,now+4))
 }
 function advance(end){
   const {jobs,resolve,reject}=construction
@@ -384,7 +387,6 @@ function layout(){
   if(!mobile&&touch.fast)touch.release()
 }
 addEventListener('pointerdown',layout)
-let warmup
 // Submit all links before the first frame with a new output format.
 // Only wait for uniform discovery on later frames, once links are ready.
 function submitPrograms(meshes,previous){
@@ -1020,7 +1022,7 @@ if(!enter.hidden){
   // Finish linked shader uniforms while the visitor is reading. Leave
   // pending programs for the normal frame budget once Enter is pressed.
   function prepareView(){
-    if(enter.hidden||!warmup)return
+    if(enter.hidden||!warmup||gl.isContextLost())return
     const end=performance.now()+4
     do{
       const step=warmup.next()
@@ -1047,6 +1049,9 @@ if(!review?.batch){
   resume()
 }
 if(!review?.batch)renderer.setAnimationLoop(t=>{
+  // OffscreenCanvas keeps delivering frames between loss and restore.
+  // Don't queue fences or compile programs against the lost context.
+  if(gl.isContextLost())return
   if(guide.open){
     audio.map();last=t;return
   }

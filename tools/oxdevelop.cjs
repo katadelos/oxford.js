@@ -44,10 +44,6 @@ function instrument(file,source){
     "export * as profiles from '/tools/oxprofiles.js'",
     "export const queries=null,preview=true"
   ].join('\n')
-  // A source workshop never restores a compiled district. Importing that
-  // decoder via map.js loads every builder into the shared lighting graph,
-  // forcing a page restart even for a change to a single ornament.
-  if(file==='src/core/cityArchive.js')return "export function cityArchive(){throw Error('No district archives in the workshop')}"
   if(file==='src/core/device.js')return "export const mobile=new URLSearchParams(location.search).has('touch')"
   return trace.workshop(file,source,dep=>{
     if(!parents.has(dep))parents.set(dep,new Set())

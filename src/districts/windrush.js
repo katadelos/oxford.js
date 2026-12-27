@@ -62,8 +62,8 @@ export const windrushBuilders=[
   witneySouth,witneyMeadows,towerHill,witneyUnion,witneyPark,duckRoad,
   witneyMount,witneyStation,witneyNewland,witneyWestEnd,witneyCorn,witneyApproaches,witneyBridge,witneyGreen,witneyMarket,ducklington,duckWest
 ]
-export function buildWindrush(s){
+export function* buildWindrush(s){
   const {lots,finish}=district()
   for(const build of windrushBuilders)build(lots)
-  for(const _ of finish(s)){}
+  yield* finish(s)
 }

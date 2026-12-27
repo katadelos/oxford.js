@@ -11,35 +11,57 @@ export {nearbyTrees} from './groundRegion.js'
 // 64 m survey pages. A garden can spend more cells on the same area
 // than a valley, without either set of offsets entering global space.
 const regions=[
-  {id:'botanic',bounds:botanic.bounds,step:botanic.step,uses:botanic.uses,stems:botanic.stems},
-  {id:'windrush',bounds:crawley.bounds,step:crawley.step,uses:crawley.uses,stems:crawley.stems}
+  {id:'botanic',bounds:botanic.bounds,file:'botanic.bin'},
+  {id:'windrush',bounds:crawley.bounds,file:'crawley.bin'}
 ]
-if(import.meta.prebuilt){
-  const raw=await document.getElementById('terrain').payload('habitat.bin')
-  const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength)
-  let i=0
-  for(const region of regions){
-    const [w,n,e,s]=region.bounds
-    const count=Math.ceil((e-w)/64)*Math.ceil((s-n)/64)
-    region.pages=Array.from({length:count},()=>{
-      const start=view.getUint32(i,true)
-      const end=view.getUint32(i+=4,true)
-      if(end<=start||end>raw.length||(end-start)%5)throw Error('Invalid habitat offsets')
-      return raw.subarray(start,end)
-    })
-  }
-  if(view.getUint32(0,true)!==i+4||view.getUint32(i,true)!==raw.length)throw Error('Incomplete habitat')
-}else{
-  regions[0].pages=botanic.pages
-  regions[1].pages=crawley.pages
-}
-for(const region of regions){
-  const {bounds,step,stems}=region
+function install(region,{step,uses,stems,pages}){
+  const {bounds}=region
+  region.step=step
   region.side=64/step
   region.columns=Math.ceil((bounds[2]-bounds[0])/64)
+  region.uses=uses
   region.cache=new Map()
   region.trees=stems.map(([a,b,height,species,seed,light])=>({a,b,height,species,seed,light}))
   surveyStand(region.trees,compete(region.trees))
+  region.pages=pages
+}
+if(!import.meta.prebuilt){
+  install(regions[0],botanic)
+  install(regions[1],crawley)
+}
+
+async function load(region){
+  const raw=await document.getElementById('terrain').payload(region.file)
+  const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength)
+  const [w,n,e,s]=region.bounds
+  const count=Math.ceil((e-w)/64)*Math.ceil((s-n)/64)
+  const header=(count+1)*4,first=view.getUint32(0,true)
+  if(first<=header||view.getUint32(count*4,true)!==raw.length)throw Error('Incomplete habitat '+region.id)
+  const info=JSON.parse(new TextDecoder().decode(raw.subarray(header,first)))
+  const pages=Array.from({length:count},(_,i)=>{
+    const start=view.getUint32(4*i,true),end=view.getUint32(4*i+4,true)
+    if(end<=start||end>raw.length||(end-start)%5)throw Error('Invalid habitat offsets')
+    return raw.subarray(start,end)
+  })
+  install(region,{...info,pages})
+}
+
+// Reserve the actual destination before admitting a jump. On the way
+// in, start well outside the 54 m grass ring. Unloaded cells stay bare
+// until surveyStand invalidates the vegetation already under the eye.
+export function streamHabitat(a,b,reserve){
+  const region=habitatRegion(a,b,260)
+  if(!region||region.pages)return
+  if(!region.pending){
+    if(!reserve&&region.retry>performance.now())return
+    region.pending=load(region)
+    region.pending.catch(error=>{
+      region.pending=null
+      region.retry=performance.now()+2500
+      if(!reserve)console.warn('Habitat unavailable',error)
+    })
+  }
+  if(reserve)return region.pending
 }
 
 export function habitatRegion(a,b,r=0){
@@ -89,6 +111,7 @@ export function nearHabitat(a,b,r=0){
 }
 export function habitat(a,b,height,terrain){
   const region=habitatRegion(a,b),edge=vergeAt(a,b)
+  if(region&&!region.pages)return
   const bank=region?undefined:nearestBank(a,b)
   const distance=Math.min(edge.ditch,bank?.distance??6)
   const site=region?soilPage(region,a,b):siteSoil(a,b,height??bank?.y??0,distance,terrain)

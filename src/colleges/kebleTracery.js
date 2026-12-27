@@ -22,7 +22,7 @@ export function rim(trace,mouth,scale=1,z=.014){
 // Work from the extrados of each lancet and wheel. The little panes
 // left between them inherit the same arcs, even at an uneven spring.
 export function spandrels(x,spring,width,rise,heads,eyes,margin=.12){
-  return constructionForm('keble-spandrel',[x,spring,width,rise,heads,eyes,margin],
+  return constructionForm('colleges/kebleTracery#keble-spandrel',[x,spring,width,rise,heads,eyes,margin],
     ()=>cutSpandrels(x,spring,width,rise,heads,eyes,margin))
 }
 function cutSpandrels(x,spring,width,rise,heads,eyes,margin){

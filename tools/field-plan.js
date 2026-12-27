@@ -1,6 +1,12 @@
 import {fieldSurvey,fieldBatches,planFields} from '../src/landscape/fields.js'
 import {fieldMargins} from '../src/landscape/v2/fieldMasks.js'
 import {heightAt} from '../src/landscape/terrain.js'
+import {clearSites,freeYards,siteBlocks,yardBlocks,southBlocks} from '../src/world/obstacles.js'
+import {osneyWalk,eastStreet} from '../src/districts/west/osneyStreets.js'
+import {clearSouth} from '../src/survey/southGround.js'
+import {cherwellDecks} from '../src/districts/east/magdalenLevels.js'
+import {plainCrossings} from '../src/districts/east/plainWestLevels.js'
+import {rectangles} from './survey-columns.js'
 
 // A plan contains the decisions made before constructing any crown or
 // thorn section. Keep survey doubles and insertion order. The latter
@@ -61,16 +67,19 @@ function record(clear,tiles){
     tiles.boundary(run)
   }
   function snapshot(grade){
-    const header=new TextEncoder().encode(JSON.stringify({types:[...types.keys()],grade}))
-    return new Blob([new Uint32Array([header.length,blocked.length,open.length,heights.length]),header,
-      new Uint8Array(-header.length&7),...blocked.parts(),...open.parts(),...heights.parts(),...rows.parts()])
+    // A reader with the identical survey can stop after the placements.
+    // Keep the original queries available for a later change of site.
+    const header=new TextEncoder().encode(JSON.stringify({types:[...types.keys()],grade,
+      blocked:blocked.length,open:open.length,heights:heights.length}))
+    const pad=-header.length&7,end=8+header.length+pad+rows.length*8
+    return new Blob([new Uint32Array([end,header.length]),header,new Uint8Array(pad),
+      ...rows.parts(),...blocked.parts(),...open.parts(),...heights.parts()])
   }
   return {test,sample,tree,boundary,snapshot}
 }
-function restore(buffer,clear,tiles,grade){
-  const [size,blocked,open,heights]=new Uint32Array(buffer,0,4),n=blocked+open
-  const data=new Float64Array(buffer,16+((size+7)&~7))
-  const {types,grade:saved}=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,16,size)))
+function matches(data,{blocked,open,heights,grade:saved},clear,grade){
+  const n=blocked+open
+  if(data.length!==n+heights)throw Error('Incomplete field queries')
   // A grade change may be miles from any field. Revisit only the actual
   // soil queries, including those made for stems that did not survive.
   if(saved!==grade)for(let j=n;j<n+heights;j+=3){
@@ -81,7 +90,13 @@ function restore(buffer,clear,tiles,grade){
   // placement, including the points rejected by neighbouring properties.
   for(let i=0;i<blocked;i+=2)if(clear(data[i],data[i+1]))return false
   for(let i=blocked;i<n;i+=2)if(!clear(data[i],data[i+1]))return false
-  let i=n+heights
+  return true
+}
+function place(buffer,tiles){
+  const [end,size]=new Uint32Array(buffer,0,2),start=8+((size+7)&~7)
+  const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,size)))
+  const {types}=header,data=new Float64Array(buffer,start,(end-start)/8)
+  let i=0
   while(i<data.length){
     const count=data[i++],type=types[data[i++]]
     if(count===0){
@@ -94,20 +109,44 @@ function restore(buffer,clear,tiles,grade){
         gateStart:!!(gates&1),gateEnd:!!(gates&2),points})
     }
   }
-  return true
 }
 
-export async function compileFields(scene,western,streets,clear,grade,post,drawFields){
-  const sheets=fieldSurvey(western),tiles=fieldBatches(),corridors=fieldMargins(streets)
-  const path=western?'/west-fields':'/fields'
-  const [response,key]=await Promise.all([post(path,JSON.stringify(corridors)),grade])
-  const signature=JSON.stringify(key)
-  if(response.status===200&&restore(await response.arrayBuffer(),clear,tiles,signature)){
-    console.log('Reused planting plan',path)
-  }else{
-    const writer=record(clear,tiles)
-    finish(planFields(western,corridors,writer.test,sheets,writer,writer.sample))
-    await post(path+'/save',writer.snapshot(signature))
+// These are the changing inputs of clear() below. Keep them separate
+// from the corridors and planting rules: when only a wall moves we can
+// still check its effect against the exact surveyed query points.
+async function siteInputs(plots,grade){
+  const columns=[siteBlocks,yardBlocks,southBlocks].map(rectangles)
+  if(plots.index.cells)columns.push(plots.index.cells)
+  const state=JSON.stringify([grade,eastStreet[0],cherwellDecks,plainCrossings])
+  const parts=await Promise.all(columns.map(c=>crypto.subtle.digest('SHA-256',c)))
+  return new Blob([...parts,state])
+}
+async function resolveFields(path,western,streets,plots,grade,post,sheets,tiles){
+  const clear=(a,b)=>freeYards(a,b)&&!plots.inPlot(a,b)&&!osneyWalk(a,b)&&clearSites(a,b)&&clearSouth(a,b)
+  const corridors=fieldMargins(streets)
+  const signature=JSON.stringify(await grade)
+  const site=await siteInputs(plots,signature)
+  const response=await post(path,new Blob([new Uint32Array([site.size]),site,JSON.stringify(corridors)]))
+  if(response.status===200){
+    const buffer=await response.arrayBuffer()
+    const [end,size]=new Uint32Array(buffer,0,2)
+    // An unchanged site already has a published placement prefix. A
+    // changed site must pass every query before the other layout sees it.
+    if(buffer.byteLength===end)return place(buffer,tiles)
+    const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,size)))
+    if(matches(new Float64Array(buffer,end),header,clear,signature)){
+      await post(path+'/accept')
+      return place(buffer,tiles)
+    }
   }
+  const writer=record(clear,tiles)
+  finish(planFields(western,corridors,writer.test,sheets,writer,writer.sample))
+  await post(path+'/save',writer.snapshot(signature))
+}
+export async function compileFields(scene,western,streets,plots,grade,post,drawFields,readPlan){
+  const sheets=fieldSurvey(western),tiles=fieldBatches()
+  const path=western?'/west-fields':'/fields'
+  if(readPlan)place(await readPlan(path),tiles)
+  else await resolveFields(path,western,streets,plots,grade,post,sheets,tiles)
   finish(drawFields(scene,tiles,sheets))
 }

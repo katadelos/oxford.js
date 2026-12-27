@@ -1,3 +1,4 @@
+import {districtPlan} from '../../architecture/districtPlan.js'
 import {framedSash} from '../../core/sash.js'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
@@ -234,6 +235,10 @@ function returns(s){
 }
 
 export function randolph(s){
+  districtPlan(s,'north/randolph',drawDistrict)
+}
+
+export function drawDistrict(s){
   hotel(s)
   returns(s)
 }

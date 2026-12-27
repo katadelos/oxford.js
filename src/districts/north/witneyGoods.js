@@ -1,4 +1,4 @@
-import {blanketBale} from '../../architecture/industrial.js'
+import {blanketBale} from '../../architecture/freight.js'
 import {material} from '../../architecture/materials.js'
 import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'

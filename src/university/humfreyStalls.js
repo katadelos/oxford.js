@@ -4,63 +4,12 @@ import {face,pi,sides} from '../architecture/range.js'
 import {course,profile} from '../architecture/geometry/moulding.js'
 import {loft,sweep} from '../architecture/geometry/surfaces.js'
 import {patch,repeatRelief} from '../architecture/nearby.js'
+import {strip,binding,bookHeight} from './humfreyBindings.js'
 import {galleryLevel} from './libraryPlan.js'
 
 const oak='#68422c',walnut='#482e21',edge='#935d38',rubbed='#ad7647'
 const recess='#271913',leather='#5e3024',paper='#dbbf87',brass='#b6904c'
 const right=pi/2
-
-// c.1905. A. Clark, A Bodleian Guide for Visitors (1906), pp.36–7, 47–9.
-// Unchained in 1757–61. The folios show their backs. Detached chains were
-// exhibited in Arts End. Colour and tooling after D. Iliff, Interior 1 & 2
-// (2014), sets and individual bindings conjectural.
-const calf=['#884928','#ac7643','#603628','#805038','#512c22','#ab865c',
-  '#97552d','#654031','#45332a','#ae7853','#713e28','#c6ab76']
-const widths=[[21,19,14,28,18,28],[19,27,26,17,21,18],[28,19,28,31,22],
-  [13,18,15,15,18,17,16,16],[32,24,24,24,24],[18,22,19,23,17,29],
-  [22,21,22,15,23,25],[15,15,15,15,14,18,22,14]]
-const strip=t=>widths[(t*5+Math.floor(t/8))%8]
-const binding=(t,j)=>t*13+(t%5===2&&j<4?0:j*7)
-const bookHeight=mark=>99+((mark*13+mark*mark)%23)
-
-// Four courses of eight complete strips in the lower half of the heraldry
-// atlas. Each strip ends at a board joint, even on the narrow aisle ends.
-export function paintBooks(g){
-  function fill(c,x,y,w,h){
-    g.fillStyle=c
-    g.fillRect(x,y,w,h)
-  }
-  for(let t=0;t<32;t++){
-    let x=t%8*128
-    for(const [j,w] of strip(t).entries()){
-      const mark=binding(t,j),h=bookHeight(mark),y=638+128*Math.floor(t/8)-h
-      fill(calf[(mark+Math.floor(t/4))%calf.length],x+1,y,w-1,h)
-      const roll=g.createLinearGradient(x,y,x+w,y)
-      for(const [p,c] of [[0,'#1a0f0aaf'],[.14,'#f1c99844'],[.51,'#edbc840d'],[1,'#170e0cc0']])
-        roll.addColorStop(p,c)
-      fill(roll,x,y,w,h)
-      // Raised cords, paired fillets, leather label and occasional paper ticket.
-      const gilt=mark%3?'#d6a652':'#a5774a',label=['#60231b','#2f3125','#402218'][mark%3]
-      const pitch=(h-16)/5
-      for(let k=0;k<=5;k++){
-        const line=y+6+Math.round(k*pitch)
-        fill('#25150f9c',x+1,line,w-1,4)
-        fill(gilt,x+2,line-1,w-4,1)
-        fill('#f0c4788a',x+2,line+1,w-4,1)
-        if(w>20&&k>1&&k<5&&mark%2){
-          fill(gilt,x+w/2-1,line+pitch/2-1,2,5)
-          fill(gilt,x+w/2-3,line+pitch/2+1,6,1)
-        }
-      }
-      if(mark%4||t%5===2){
-        fill(label,x+2,y+10+pitch,w-3,pitch-5)
-        for(let k=0;k<3;k++)fill(gilt,x+4+k,y+13+pitch+3*k,w-8-k*2,1)
-      }
-      if(mark%7===0||mark%11===0)fill('#d5bd8b',x+3,y+h-23,w-6,11)
-      x+=w
-    }
-  }
-}
 
 // Recess each group behind the arris. All the bindings, including the
 // smaller reference books on the aisle, share one mesh with the paintings.

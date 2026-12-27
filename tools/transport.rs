@@ -14,6 +14,7 @@ const LAYERS: usize = HEIGHTS.len() * 2 + 1;
 const SLOT: usize = 9; // eight intervals plus the common boundary sample
 const ROW: usize = 32;
 const WIDTH: usize = ROW * SLOT;
+const STRIP: usize = ROW * 2; // slotsPerStrip in lighting/transportLayout.js
 const GRID: usize = 512;
 const DIRECTIONS: usize = 16;
 type Wall = [f32; 10];
@@ -26,6 +27,30 @@ struct Page {
     walls: Vec<usize>,
     data: Vec<u8>,
     key: u64,
+}
+
+// A Hilbert curve keeps consecutive pages local across changes in probe
+// density. Offset the grid by one 11-page view to keep the central streets
+// away from the meeting of four large quadrants.
+fn atlas_order(page: &Page) -> i32 {
+    let origin = GRID as i32 / 2 + 11;
+    let (mut x, mut z) = (page.x + origin, page.z + origin);
+    let mut order = 0;
+    let mut bit = GRID as i32;
+    while bit > 0 {
+        let a = i32::from(x & bit != 0);
+        let b = i32::from(z & bit != 0);
+        order += bit * bit * ((3 * a) ^ b);
+        if b == 0 {
+            if a == 1 {
+                x = bit - 1 - x;
+                z = bit - 1 - z;
+            }
+            std::mem::swap(&mut x, &mut z);
+        }
+        bit >>= 1;
+    }
+    order
 }
 
 struct Ray {
@@ -339,23 +364,30 @@ pub fn compile() -> io::Result<()> {
     });
     let mut cache = io::BufWriter::new(fs::File::create(&args[3])?);
     let mut grid = vec![0u32; GRID * GRID];
-    let slots: usize = pages.iter().map(|p| p.scale * p.scale).sum();
+    pages.sort_by_cached_key(atlas_order);
+    // Keep all probes for a refined page in one fetch, leaving a short
+    // tail unused where the next page would straddle a strip boundary.
+    let root = GRID as i32 / 2;
+    let index = |p: &Page| (p.z + root) as usize * GRID + (p.x + root) as usize;
+    let mut slots: usize = 0;
+    for p in &pages {
+        let count = p.scale * p.scale;
+        if slots % STRIP + count > STRIP {
+            slots = slots.next_multiple_of(STRIP);
+        }
+        grid[index(p)] = (p.scale as u32) << 24 | slots as u32;
+        slots += count;
+    }
     let layers = slots.div_ceil(ROW * ROW) * LAYERS;
     assert!(slots > 0 && layers <= 256);
     let mut atlas = vec![0; layers * WIDTH * WIDTH * 4];
-    // Adjacent 1 km squares share network slabs. Keep the busiest
-    // central blocks together across the four survey quadrants.
-    pages.sort_by_key(|p| ((p.z + 4).div_euclid(8), (p.x + 4).div_euclid(8), p.z, p.x));
-    let mut slot = 0;
     let scales: HashMap<_, _> = pages.iter().map(|p| ((p.x, p.z), p.scale)).collect();
     for p in &mut pages {
         cache.write_all(&p.key.to_le_bytes())?;
         cache.write_all(&(p.data.len() as u32).to_le_bytes())?;
         cache.write_all(&p.data)?;
         p.align_edges(&scales);
-        let root = GRID as i32 / 2;
-        grid[(p.z + root) as usize * GRID + (p.x + root) as usize] =
-            (p.scale as u32) << 24 | slot as u32;
+        let mut slot = (grid[index(p)] & 0xffffff) as usize;
         let size = p.scale * (SLOT - 1) + 1;
         for j in 0..p.scale {
             for i in 0..p.scale {

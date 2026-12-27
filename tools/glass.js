@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {posedBody} from '../src/activity/people/posedBody.js'
-import {sculpt} from '../src/activity/people/wardrobe.js'
+import {sculpt} from '../src/activity/people/figure.js'
 
 import {glassPaint,surfaces} from './glassPaint.js'
 import {chamber} from './glassChamber.js'

@@ -1,3 +1,4 @@
+import {indexedSurface} from '../../core/indexedSurface.js'
 import * as T from 'three'
 import {addAtLevel} from '../../core/site.js'
 import {mitres} from '../../survey/streetProfile.js'
@@ -87,7 +88,7 @@ function ruts(points,width){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices)
-  geo.computeVertexNormals()
+  indexedSurface(geo)
   const soil=new T.Mesh(geo,earth)
   soil.receiveShadow=true
   addAtLevel(soil)

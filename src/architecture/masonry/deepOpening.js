@@ -1,3 +1,4 @@
+import {indexedSurface} from '../../core/indexedSurface.js'
 import {Color,BufferGeometry,Float32BufferAttribute,Mesh,Vector3} from 'three'
 import {mouldings,nearby} from '../nearby.js'
 import {stoneTrace,insetContour} from '../stoneTrace.js'
@@ -19,7 +20,7 @@ export function glassFaces(f,range){
     g.setAttribute('position',new Float32BufferAttribute(b.vertices,3))
     g.setAttribute('color',new Float32BufferAttribute(b.colours,3))
     g.setIndex(b.indices)
-    g.computeVertexNormals()
+    indexedSurface(g)
     const mesh=new Mesh(g,cutGlass)
     mesh.userData.maxRange=range
     return mesh

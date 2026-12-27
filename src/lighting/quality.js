@@ -33,6 +33,7 @@ export function graphics(renderer,air,resize,surfaces,gpu){
     finish=mode.samples?temporal(renderer,mode.samples,air.uniforms,gpu,eye):null
   }
   choose()
+  renderer.domElement.addEventListener('webglcontextrestored',()=>finish?.reset())
   select.onchange=()=>{
     // Both Performance settings share the same shader layouts.
     const temporalPass=!!finish
@@ -44,10 +45,16 @@ export function graphics(renderer,air,resize,surfaces,gpu){
     *prepare(scene,camera,meshes){
       if(gpu?.city)return
       eye.prepare(renderer)
-      if(finish)yield* finish.prepare(scene,camera,meshes)
-      else if(!surfaces)yield* direct.prepare(scene,camera,meshes)
-      else if(meshes)yield* surfaces.prepareDistrict(camera,meshes)
-      else surfaces.preparePerformance(camera)
+      const pass=finish??direct
+      if(!pass&&!meshes)return surfaces.preparePerformance(camera)
+      // District jobs can span a context restore. Three replaces the
+      // program list then, invalidating every outstanding link query.
+      const programs=renderer.info.programs
+      const work=pass?pass.prepare(scene,camera,meshes):surfaces.prepareDistrict(camera,meshes)
+      for(const step of work){
+        yield step
+        if(programs!==renderer.info.programs)return
+      }
     },
     resolution(width,height){
       const {pixels,ratio,floor,minRatio}=mode
@@ -78,10 +85,14 @@ export function graphics(renderer,air,resize,surfaces,gpu){
 // Compile against the actual output colour space and shadow count.
 // Direct rendering uses the screen and only the street projection.
 function forwardPrograms(renderer,colour){
-  const seen=new WeakMap()
+  let seen=new WeakMap(),owner=renderer.info.programs
   let disposed=false
   return {
     *prepare(scene,camera,meshes,programs=[]){
+      if(owner!==renderer.info.programs){
+        owner=renderer.info.programs
+        seen=new WeakMap()
+      }
       // Include hidden vehicles and one example per material and layout.
       const pending=[],depth=[]
       function sample(mesh,material,list=pending){
@@ -146,8 +157,11 @@ function forwardPrograms(renderer,colour){
         yield
       }
       for(const program of programs){
-        while(!disposed&&!program.isReady())yield true
+        // A jump can retire the last material while its shader is linking.
+        // Three clears the handle, but isReady still closes over the old one.
+        while(!disposed&&program.program&&!program.isReady())yield true
         if(disposed)return
+        if(!program.program)continue
         program.getUniforms()
         yield
       }

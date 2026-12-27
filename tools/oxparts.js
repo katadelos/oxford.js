@@ -5,7 +5,7 @@ import {workshop} from '../src/core/scene.js'
 import {withSite} from '../src/core/site.js'
 import {outlines,traceBuildings,streets} from '../src/survey/plan.js'
 import {grid} from '../src/survey/southRoads.js'
-import {plates} from '../src/viewer/map.js'
+import {plates} from '../src/survey/plates.js'
 import {errors,projection,owner} from './oxowners.js'
 import {districts,plotsChanged,blocksChanged,fittingsChanged} from './oxdependencies.js'
 

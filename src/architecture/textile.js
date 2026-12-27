@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {placed} from '../core/placement.js'
-import {unitBox} from '../core/scene.js'
+import {unitBox} from '../core/instanceGeometry.js'
 import {pendants,pendantShader} from '../lighting/pendants.js'
-import {spokedWheel} from './industrial.js'
+import {spokedWheel} from './freight.js'
 
 export const iron='#303434',enamel='#345044',steel='#88877b',brass='#c29952'
 export const oak='#8c6138',elm='#ba8c55',walnut='#593d28',leather='#684529'

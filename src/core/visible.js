@@ -1,7 +1,7 @@
 import {visibilityBuffer,writeVisibility} from './visibilityBuffer.js'
 import * as T from 'three'
 import {mobile} from './device.js'
-import {disposeInstanceShape} from './scene.js'
+import {disposeInstanceShape} from './instanceGeometry.js'
 import {timberGlass,windowShape} from './windowShapes.js'
 import {appendCompiledRuns,extendRuns,prepareCompiledRuns,profiled,wallFitting} from './instanceRuns.js'
 import {appendAerial} from './aerial.js'

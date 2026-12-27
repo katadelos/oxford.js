@@ -304,7 +304,7 @@ async function render({views,width=800,height=480,columns=1,output}){
   }
 
   async function plan(a,b,span,heading,plots){
-    const {plates}=await import('/src/viewer/map.js')
+    const {plates}=await import('/src/survey/plates.js')
     const radius=span*Math.hypot(1,height/width)/2
     g.translate(width/2,height/2)
     g.scale(width/span,width/span)

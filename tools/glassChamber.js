@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {posedBody} from '../src/activity/people/posedBody.js'
-import {sculpt} from '../src/activity/people/wardrobe.js'
+import {sculpt} from '../src/activity/people/figure.js'
 
 // Burne-Jones, Latin Chapel east window, Christ Church, Oxford.
 // Bottom right panel. Whole composition and close view of the chamber:

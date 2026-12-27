@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {bark as wood} from './treeGeometry.js'
+import {bark as wood} from './treeMaterials.js'
 import {random} from './wood.js'
 import {boundaryRun} from './parcelsPlan.js'
 import {grades} from './boundaryRuns.js'

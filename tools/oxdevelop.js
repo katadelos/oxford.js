@@ -12,7 +12,7 @@ import {production} from './oxproduction.js'
 import {buildingCost,costDelta} from './oxbuildingcost.js'
 import {errors} from './oxowners.js'
 import {laidFlags,collectFlags,recordFlag} from '/src/survey/streetProfile.js'
-import {plates} from '/src/viewer/map.js'
+import {plates} from '/src/survey/plates.js'
 
 const traces=['path','construction','reflected','radial']
 const diagrams=[...traces,'vertical','section','profile']
@@ -141,7 +141,8 @@ let infill
 async function localInfill(centres,updates){
   const signature=JSON.stringify(centres)
   if(infill?.signature===signature)return infill
-  const {buildPlots,plotIndex}=await import('/src/survey/plotscape.js')
+  const {buildPlots}=await import('/src/survey/plotscape.js')
+  const {plotIndex}=await import('/src/survey/plotIndex.js')
   const {index,inPlot}=plotIndex(),accepted=new Set(centres.map(c=>c.join(',')))
   const unit=build(s=>{
     const plots=buildPlots(s,null,accepted)

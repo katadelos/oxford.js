@@ -2,7 +2,7 @@
 // the selected frontage. This module is never loaded for building costs.
 import * as T from 'three'
 import {OrbitControls} from '/lib/OrbitControls.js'
-import {disposeInstanceShape} from '/src/core/scene.js'
+import {disposeInstanceShape} from '/src/core/instanceGeometry.js'
 import {world,angle} from '/src/survey/southRoads.js'
 import {heightAt} from '/src/landscape/terrain.js'
 import {laneWindow} from '/src/landscape/v2/fieldMap.js'

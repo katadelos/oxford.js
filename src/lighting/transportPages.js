@@ -4,8 +4,8 @@ import {width,height,grid,layers,strips,slotsPerStrip} from './transportLayout.j
 const packet=slot=>Math.floor(slot/slotsPerStrip)
 let request
 
-// A refined page can straddle two packets. Expose its lookup only after
-// both uploads, so a route never samples an uninitialised layer.
+// The baker keeps a refined page in one strip. Publish its address
+// only once all seven layers are resident.
 export async function transportPages(setup){
   const source=document.getElementById('terrain')
   const read=async name=>stream({op:'transport',url:source.asset(name+'.bin').href})
@@ -16,9 +16,9 @@ export async function transportPages(setup){
     const value=table[i]
     if(!value)continue
     const scale=value>>>24,slot=value&0xffffff
-    const first=packet(slot),last=packet(slot+scale*scale-1)
-    const entry={i,first,last}
-    for(let j=first;j<=last;j++)(packets[j]??={entries:[]}).entries.push(entry)
+    const id=packet(slot)
+    if(id!==packet(slot+scale*scale-1))throw Error('Light page crosses strip boundary')
+    ;(packets[id]??={entries:[]}).entries.push(i)
   }
   const gpu=setup(active,Math.ceil(packets.length/strips)*layers)
   let previous,nextRetry=Infinity,wanted=new Set()
@@ -30,8 +30,7 @@ export async function transportPages(setup){
       gpu.write(data,(id%strips)*height,Math.floor(id/strips)*layers)
       part.ready=true
       let lo=table.length,hi=-1
-      for(const {i,first,last} of part.entries){
-        if(!packets[first].ready||!packets[last].ready)continue
+      for(const i of part.entries){
         active[i]=table[i]
         lo=Math.min(lo,i)
         hi=Math.max(hi,i)
@@ -58,10 +57,8 @@ export async function transportPages(setup){
       for(let i=Math.max(0,a-range);i<=Math.min(grid-1,a+range);i++){
         const value=table[j*grid+i]
         if(!value)continue
-        const slot=value&0xffffff,scale=value>>>24
-        for(let id=packet(slot);id<=packet(slot+scale*scale-1);id++){
-          if(!packets[id].ready)ids.add(id)
-        }
+        const id=packet(value&0xffffff)
+        if(!packets[id].ready)ids.add(id)
       }
     }
     // A destination can demand its own packets immediately without moving

@@ -1,3 +1,4 @@
+import {indexedSurface} from '../core/indexedSurface.js'
 import * as T from 'three'
 import {section} from './profiles.js'
 
@@ -73,7 +74,7 @@ export function doorcaseShape(kind){
   const shape=new T.BufferGeometry()
   shape.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   shape.setIndex(indices)
-  shape.computeVertexNormals()
+  indexedSurface(shape)
   shape.type='Doorcase'
   return shape
 }

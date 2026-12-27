@@ -6,99 +6,14 @@ import {extent} from '../data/heights.js'
 import {heightAt} from '../landscape/terrain.js'
 import {outlines,roads,streets} from '../survey/plan.js'
 import * as T from 'three'
-import {grid,C,S,angle,world} from '../survey/southRoads.js'
+import {plates} from '../survey/plates.js'
+import {slots,contours,mapOpacity} from '../lighting/surveyShader.js'
+import {grid,angle,world} from '../survey/southRoads.js'
 
-// Inset extents, in order of priority. Offsets from E451000 N206500,
-// followed by width and depth in metres.
-export const plates=[
-  ['wide',-2200,-2100,5000,5000],
-  ['windrush',-16000,-8500,14000,14000],
-  ['vale',-21000,-1500,12000,12000],
-  ['standlake',-13400,2000,3500,2400],
-  ['bampton',-20600,2300,2400,2100],
-  ['southmoor',-12700,7400,3600,2100],
-  ['newbridge',-11100,4400,1400,1200],
-  ['wallingford',9000,16500,1500,1500],
-  ['woodstock',-7500,-11500,5500,5500],
-  ['blenheimwest',-11100,-11200,3200,2800],
-  ['blenheimnorth',-8100,-12200,2900,2300],
-  ['kidlington',-4500,-7000,5500,5500],
-  ['burfordroad',-24900,-3950,2200,900],
-  ['swinbrook',-24900,-6750,2200,2800],
-  ['asthall',-22700,-6750,2100,3700],
-  ['burford',-26700,-6650,1800,2100],
-  ['minsterlovell',-20600,-5800,2500,2750],
-  ['crawley',-18100,-6100,1900,2150],
-  ['woodgreen',-16200,-6100,1900,2150],
-  ['hanboroughvale',-8700,-7750,3500,2200],
-  ['cassingtonvale',-9050,-5550,3850,2200],
-  ['eynshammill',-7410,-4540,450,450],
-  ['hanboroughmill',-7390,-7520,400,450],
-  ['evenlode',-7250,-8150,650,750],
-  ['eynsham',-8550,-3400,1400,1300],
-  ['freeland',-11300,-7550,2250,2450],
-  ['northleigh',-14050,-7950,2750,2750],
-  ['hanborough',-10250,-8300,3000,1100],
-  ['churchhanborough',-8700,-6650,700,700],
-  ['curbridge',-18100,-2150,2100,1600],
-  ['towerhill',-18100,-3950,1800,1800],
-  ['witney',-16300,-4250,1800,2100],
-  ['ducklington',-16000,-2150,1400,1600],
-  ['blenheim',-8050,-10600,2100,2050],
-  ['cassbridges',-7150,-3990,1450,900],
-  ['worton',-5150,-5320,850,830],
-  ['yarnton',-4050,-6250,1500,1500],
-  ['cassington',-6200,-4850,1300,1250],
-  ['begbroke',-4850,-7860,1250,1200],
-  ['abconnection',-350,2010,1750,1250],
-  ['boarshill',-2150,3050,3200,4850],
-  ['abingdon',-2800,7900,3100,2600],
-  ['kidlingtonvillage',-2500,-8900,2700,2400],
-  ['kidlingtonstation',-3000,-8800,700,1000],
-  ['thrupp',-3300,-9800,900,1000],
-  ['bladon',-6600,-8800,1200,1000],
-  ['woodeaton',1950,-5950,1100,1300],
-  ['elsfield',1500,-4700,2200,2400],
-  ['shotover',4400,-800,4250,3450],
-  ['garsington',4300,2650,4250,3100],
-  ['garsingtonvillage',6220,3740,1720,1590],
-  ['shotoverpark',6050,-750,2100,1550],
-  ['wheatley',8200,250,1400,1550],
-  ['oldheadington',2400,-1900,2400,1800],
-  ['foresthill',5350,-2100,3000,2300],
-  ['horspath',3950,850,2900,2000],
-  ['iffley',1200,800,1400,3200],
-  ['cowley',1850,600,2900,3150],
-  ['quarry',2950,-1500,2550,2100],
-  ['cherwell',150,-1650,2400,2250],
-  ['marston',0,-2800,2600,1300],
-  ['botley',-3250,-200,2000,1200],
-  ['osney',-1300,-300,1100,1200],
-  ['wolvercot',-2400,-3700,1350,800],
-  ['godstow',-3700,-3100,1400,1200],
-  ['summertown',-900,-3600,1400,2000],
-  ['northward',-700,-1850,1300,1150],
-  ['jericho',-800,-950,800,1300],
-  ['southhinksey',-1700,1500,2000,1800],
-  ['grandpont',-600,800,2000,1400],
-  ['headington',1200,-600,1800,2000],
-  ['east',600,-100,1050,1050],
-  ['college',-200,300,1350,1000],
-  ['north',-425,-640,1175,715],
-  ['city',-425,75,1175,420]
-]
-// The overview and the two nearest insets are the only textures resident
-// at once. One sampler per plate exceeds the WebGL 2 fragment-unit budget.
 const valePlates=new Set(['abconnection','boarshill','abingdon','standlake','bampton','southmoor','newbridge','yarnton','cassington','begbroke','worton','cassbridges'])
 const woodstockPlates=new Set(['woodstock','blenheimwest','blenheimnorth'])
 const burfordPlates=new Set(['burford','curbridge','minsterlovell','swinbrook','asthall','burfordroad'])
 const easternPlates=new Set(['wheatley','shotover','garsington','garsingtonvillage','shotoverpark','woodeaton','elsfield','oldheadington','quarry','foresthill','horspath','iffley','cowley'])
-const slots=Array.from({length:3},()=>({
-  sheet:{value:null},bounds:{value:new T.Vector4()},cherwell:{value:false}
-}))
-export const mapOpacity={value:0}
-const contours={value:0}
-
 // Project the survey at display resolution. A city-sized texture loses
 // individual walls and kerbs as soon as the camera approaches a street.
 function plotOverlay(camera,footways,trace){
@@ -184,48 +99,6 @@ function plotOverlay(camera,footways,trace){
     }
   }
   return {draw,remove:()=>canvas.remove()}
-}
-
-// Survey rasters are north-up, sampled after street registration.
-// Use the same local grid transform as the roads and model footprints.
-export function surveyShader(shader){
-  Object.assign(shader.uniforms,{mapOpacity,contours})
-  let samplers='', layers=''
-  for(const [i,slot] of slots.entries()){
-    for(const [key,type] of [['sheet','sampler2D'],['bounds','vec4'],['cherwell','bool']]){
-      shader.uniforms[key+i]=slot[key]
-      samplers+=`uniform ${type} ${key}${i};\n`
-    }
-    layers+=`
-      if(bounds${i}.z>0.){
-        uv=(os-bounds${i}.xy)/bounds${i}.zw;
-        if(all(greaterThanEqual(uv,vec2(0.)))&&all(lessThanEqual(uv,vec2(1.)))
-          && (!cherwell${i} || (os.x>=1050. && os.y>=-1600. && os.y<=150.)
-            || (os.x<=1450. && os.y<=-150.)
-            || (os.x>=1450. && os.x<=2100. && os.y>=50.))){
-          paper=texture2D(sheet${i},uv).rgb;
-          edge=${i===0?'max(abs(uv.x-.5),abs(uv.y-.5))':'0.'};
-        }
-      }
-    `
-  }
-  shader.fragmentShader=samplers+'uniform float mapOpacity,contours;\n'+
-    shader.fragmentShader.replace('#include <opaque_fragment>',`
-      if(mapOpacity>0.){
-        vec2 os=vec2(336.,326.)+mat2(${C},-${S},${S},${C})*(survey.xz-vec2(-83.,58.));
-        vec2 uv;
-        float edge=1.;
-        vec3 paper=outgoingLight;
-        ${layers}
-        float relief=dot(outward,normalize(vec3(-.8,1.,.43)));
-        paper*=mix(1.,clamp(.52+.61*relief,.46,1.04),smoothstep(.01,.24,1.-outward.y));
-        outgoingLight=mix(outgoingLight,paper*.986,mapOpacity*(1.-smoothstep(.49,.5,edge)));
-      }
-      float elevation=site.y+64.;
-      float iso=1.-smoothstep(0.,max(.012,fwidth(elevation)),abs(mod(elevation+2.5,5.)-2.5));
-      outgoingLight=mix(outgoingLight,vec3(.068,.038,.009),iso*contours*.83);
-      #include <opaque_fragment>
-    `)
 }
 
 export function coordinates(x,z){

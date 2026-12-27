@@ -1,7 +1,7 @@
 import {Color,Matrix4,Vector3} from 'three'
 import {costs} from '../../core/inspection.js'
 import {posedBody,headPose} from '../../activity/people/posedBody.js'
-import {sculpt} from '../../activity/people/wardrobe.js'
+import {sculpt} from '../../activity/people/figure.js'
 import {mouldings} from '../nearby.js'
 
 // As in the glass chamber, pose and dress the pedestrian at full scale,

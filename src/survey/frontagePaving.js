@@ -1,3 +1,4 @@
+import {indexedSurface} from '../core/indexedSurface.js'
 import {BufferGeometry,Float32BufferAttribute,Uint8BufferAttribute,Mesh,MeshLambertMaterial,Color,Matrix4} from 'three'
 import {heightAt} from '../landscape/terrain.js'
 import {detailRanges} from '../core/placement.js'
@@ -42,7 +43,7 @@ export function pavingStones(paving,index){
       geometry.setAttribute('position',new Float32BufferAttribute(vertices,3))
       geometry.setAttribute('color',new Uint8BufferAttribute(rgb,3,true))
       geometry.setIndex(indices)
-      geometry.computeVertexNormals()
+      indexedSurface(geometry)
       const mesh=new Mesh(geometry,paint)
       mesh.receiveShadow=true
       paving.add(mesh)
@@ -172,7 +173,7 @@ export function pavingStones(paving,index){
     }
   }
   function run({bed:panels,walk},line,side){
-    for(const {left,right,drop} of walk){
+    if(index)for(const {left,right,drop} of walk){
       const {edge:a,front:d}=side>0?left:right,{edge:b,front:c}=side>0?right:left
       const depth=(distance(a,d)+distance(b,c))/2
       const low=drop?.045:.09,high=drop?.09:.09+.012*Math.min(3,depth)

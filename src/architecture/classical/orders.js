@@ -222,6 +222,6 @@ export function column(f,{x=0,z=0,y=0,height=8,radius=.5,order='ionic',colour='#
 // beds, leaf traces and colours. Keep the surveyed axes on the host.
 // Shopfronts with no distant replacement retain just their near sheet.
 export function repeatColumn(f,places,{horizon=true,...spec}){
-  const form=import.meta.worldCompiler&&reliefForm('column',[mobile,horizon,spec])
+  const form=import.meta.worldCompiler&&reliefForm('architecture/classical/orders#column',[mobile,horizon,spec])
   repeatRelief(f,places,g=>column(g,spec),horizon?g=>column(g,{...spec,distant:true}):undefined,form)
 }

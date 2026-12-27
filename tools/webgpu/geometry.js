@@ -1,3 +1,4 @@
+import {streetDirectory} from '../../src/core/streetDirectory.js'
 import * as T from 'three'
 import {cityArchive} from '../../src/core/cityArchive.js'
 import {reserveTerrain,heightAt} from '../../src/landscape/terrain.js'
@@ -38,8 +39,9 @@ async function read(name,options,columns){
 // indexed triangles, including the returns, backs and sides of each box.
 export async function street(status){
   const shared={shapes:[],paints:[],textures:[]}
-  const [tiles]=await Promise.all([source.payload('desktop/tiles.bin').then(bytes=>JSON.parse(new TextDecoder().decode(bytes))),
+  const [directory,packets]=await Promise.all([source.payload('desktop/tiles.bin'),source.payload('desktop/packets.bin'),
     reserveTerrain(x,z),read('shared',{resources:shared})])
+  const tiles=Array.from(streetDirectory(directory,packets))
   const ids=[]
   for(const [i,{bounds:[a,b,c,d]}] of tiles.entries()){
     if(a<x+245&&c>x-30&&b<z+95&&d>z-65)ids.push(i)

@@ -258,10 +258,13 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
     }
     compile(camera)
     yield
-    for(const program of renderer.info.programs){
+    // Retiring a street can remove a program and swap the last one into
+    // its slot between frames. Walk a snapshot and skip released handles.
+    for(const program of renderer.info.programs.slice()){
       if(initial.has(program))continue
       // Uniform discovery can otherwise wait synchronously on the GPU.
-      while(!program.isReady())yield true
+      while(program.program&&!program.isReady())yield true
+      if(!program.program)continue
       program.getUniforms()
       yield
     }
