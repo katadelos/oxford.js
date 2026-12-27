@@ -1,4 +1,4 @@
-import {houseRange} from './summertownSouthVillas.js'
+import {houseWalls} from './summertownSouthVillas.js'
 import {plateGlass} from '../../architecture/plateGlass.js'
 import {goods} from '../../architecture/shopStock.js'
 import {Color} from 'three'
@@ -135,11 +135,12 @@ export function paradeShops(rows){
 // just the Parade entrance, with a fixed display round the corner.
 export function strange(){
   const wall=material('brick','#bc976c')
-  const {front:f,rear,returns}=houseRange(run(-381.7,-2592,-372.1,-2597.4),{
+  const line=run(-381.7,-2592,-372.1,-2597.4)
+  const {front:f,rear,ends}=streetRange({...houseWalls(line,[1]),
     id:'summertown/south-parade/39',period:'February 1914',depth:10,eaves:8.63,
-    rise:3.33,wall,cover:slate,ends:[1],source:'POX0591153, Oxford History c.1905',
-    inferred:'Continued tenancy, shop paint, groceries and back rooms'})
-  const end=returns[1]
+    roof:{kind:'pitched',rise:3.33,cover:slate},wall,source:'POX0591153, Oxford History c.1905',
+    inferred:'Continued tenancy, shop paint, groceries and back rooms'},line)
+  const end=ends[1]
   shopCase(f,'strange',0,f.w-.17,.221,{name:'C. W. STRANGE',tint:green,
     entry:0,lights:3,shelves:2,trade:'jars',awning:true,return:'splay'})
   for(const k of sides){

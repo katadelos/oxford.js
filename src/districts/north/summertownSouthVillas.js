@@ -1,14 +1,11 @@
 import {Color} from 'three'
-import {facade,facingDepth} from '../../core/facade.js'
 import {retain} from '../../core/placement.js'
 import {projection,cantedPlan} from '../../architecture/masonry/facetedBay.js'
-import {building} from '../../architecture/building.js'
 import {streetRange} from '../../architecture/stoneRange.js'
-import {crossGable,gableFace} from '../../architecture/gable.js'
+import {crossGable} from '../../architecture/gable.js'
 import {material} from '../../architecture/materials.js'
 import {openingContour,wallOpening,glassFaces} from '../../architecture/masonry/deepOpening.js'
-import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
-import {face,pitch,gradedSill,groundLevel,stack,brickHead,sides,pi,slate,oak,trim,iron} from '../../architecture/range.js'
+import {face,gradedSill,groundLevel,stack,brickHead,sides,pi,slate,oak,trim,iron} from '../../architecture/range.js'
 import {path} from '../../landscape/cover.js'
 
 const dress='#e3d7bc',red=material('brick','#95432e')
@@ -18,26 +15,9 @@ const inferred='Service fenestration, gate ironwork, glazing and paint. See stre
 
 // A deep front leaf carries the door recess. The two sashes above a
 // paired entry stay on the shallower line of the surrounding brickwork.
-export function houseRange(f,{id,period,source,inferred,depth:d,eaves:h,rise,wall,cover,hip=false,ends=sides}){
-  const w=f.w,base=-1.42,lining=.56
-  const model=building(f,{id,period,source,inferred,width:w,depth:d,eaves:h,wall,base,
-    from:f.survey(-w/2,0),to:f.survey(w/2,0),roof:{kind:hip?'hipped':'pitched',rise,cover}})
-  const left=ends.includes(-1)?facingDepth:0,right=ends.includes(1)?facingDepth:0
-  f.box((left-right)/2,(base+h)/2,(facingDepth-lining-d)/2,w-left-right,h-base,d-lining-facingDepth,wall)
-  f.block(0,-d/2,w,d)
-  f.cut=facade(f,w,h,base,wall,lining)
-  const front=model.elevation('front',f),rear=model.elevation('rear',face(f,0,-d,pi),{skin:true})
-  const returns={}
-  for(const k of ends){
-    const side=face(f,k*w/2,-d/2,k*pi/2)
-    if(!hip)gableFace(side,{width:d,base,eaves:h,rise,wall})
-    returns[k]=model.elevation(k<0?'left':'right',side,{width:d,top:hip?h:h+rise,skin:hip})
-  }
-  if(hip){
-    roofPlanes(f,{wings:[{width:w+.34,depth:d+.34,z:-d/2,y:h,rise,hip:Math.min(w/2,d/2)}],
-      thickness:.11,colour:cover})
-  }else pitch(f,0,h,-d/2,w,d,rise,cover,wall,sides.filter(k=>!ends.includes(k)))
-  return {model,front,rear,returns}
+export function houseWalls(f,gableEnds=sides){
+  return {from:f.survey(-f.w/2,0),to:f.survey(f.w/2,0),base:-1.42,frontDepth:.56,
+    eavesTrim:false,gableEnds,endIds:{'-1':'left',1:'right'}}
 }
 
 export function light(f,id,x,y,width,height,lights=1,kind='sash',rows=2){
@@ -185,7 +165,8 @@ function beech(front,id,x,w,h,d,rise,wall,blind){
 
 export function beechPair(f,{id,n,d,h,rise,wing,tint,blind,ends,hand}){
   const wall=material('brick',tint)
-  const {front,rear}=houseRange(f,{id,period:1914,source,inferred,depth:d,eaves:h,rise,wall,cover:slate,ends})
+  const {front,rear}=streetRange({...houseWalls(f,ends),id,period:1914,source,inferred,
+    depth:d,eaves:h,wall,roof:{kind:'pitched',rise,cover:slate}},f)
   const entries=[]
   for(let i=0;i<n;i++){
     const w=f.w/n,x=(i-(n-1)/2)*w,k=n===1?hand:i?1:-1
@@ -260,7 +241,8 @@ export function porch(f,x,width,cover){
 // the curve are deductions from the unobscured houses.
 export function southVilla(f,{id,n,d,h,rise,wing,tint,hand,hip,cover,inside,timber,render,ends}){
   const wall=material(render?'render':'brick',tint)
-  const {front,rear,returns}=houseRange(f,{id,period:1914,source,inferred,depth:d,eaves:h,rise,wall,cover,hip,ends})
+  const {front,rear,ends:returns}=streetRange({...houseWalls(f,ends),id,period:1914,source,inferred,
+    depth:d,eaves:h,wall,roof:{kind:hip?'hipped':'pitched',rise,cover}},f)
   const entries=[]
   for(let i=0;i<n;i++){
     const w=f.w/n,k=n===1?hand:i?1:-1,x=(i-(n-1)/2)*w

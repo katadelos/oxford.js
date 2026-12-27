@@ -1,4 +1,5 @@
 import {retain} from '../../core/placement.js'
+import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {crossGable} from '../../architecture/gable.js'
 import {clearPane} from '../../architecture/plateGlass.js'
@@ -7,7 +8,7 @@ import {face,sides,stack,groundLevel,brickHead,trim,oak,slate,ash} from '../../a
 import {lawn,parcel,path} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
 import {world} from '../../survey/southRoads.js'
-import {houseRange,light,eaves,entrance,canted,gabledRoom,porch,openGate,kitchen} from './summertownSouthVillas.js'
+import {houseWalls,light,eaves,entrance,canted,gabledRoom,porch,openGate,kitchen} from './summertownSouthVillas.js'
 
 const tile='#864637',red=material('brick','#9d4936'),cream=material('render','#dfd5bf')
 const paint=['#304137','#393b47','#6e3831','#424e52']
@@ -153,7 +154,8 @@ export function eastHouses(g,f,n,d,setback,style,c,street){
   const rise=Math.min(d*.35,villa?3.93:cottage?2.28:3.03)
   const [a,b]=f.survey(-f.w/2,0),id='summertown/'+street+'/'+(a<0?'w':'e')+Math.round(Math.abs(a))+'-n'+Math.round(-b)
   const wall=style==='gable'&&street==='portland'?cream:material('brick',c)
-  const {front,rear,returns}=houseRange(f,{id,period:1911,source,inferred,depth:d,eaves:h,rise,wall,cover:roof})
+  const {front,rear,ends}=streetRange({...houseWalls(f),id,period:1911,source,inferred,
+    depth:d,eaves:h,wall,roof:{kind:'pitched',rise,cover:roof}},f)
   const seed=Math.abs(Math.round(f.point(0,0)[0]))
   for(let i=0;i<n;i++){
     const x=w*(i+.5-n/2),k=i%2?-1:1
@@ -190,7 +192,7 @@ export function eastHouses(g,f,n,d,setback,style,c,street){
   eaves(front,h,pipes)
   eaves(rear,h,pipes)
   if(!cottage)for(const k of sides){
-    const end=returns[k]
+    const end=ends[k]
     light(end,'loft',0,h+.84,.817,1.176,2)
     for(const y of [1.836,4.591])light(end,'side-'+y,-d*.24,y,1.058,1.601,2)
   }

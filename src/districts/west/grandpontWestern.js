@@ -1,14 +1,10 @@
 import {brick,lights} from './grandpontRanges.js'
 import {tree} from '../../landscape/trees.js'
-import {facade,facingDepth} from '../../core/facade.js'
-import {building} from '../../architecture/building.js'
-import {masonryFaces} from '../../architecture/mitredRange.js'
-import {prism} from '../../architecture/geometry/solids.js'
-import {masonryAssembly} from '../../architecture/geometry/assembly.js'
+import {mitredRange} from '../../architecture/mitredRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {hoodMould} from '../../architecture/hood.js'
 import {brickPanel} from '../../architecture/masonry/brickwork.js'
-import {brickHead,face,pi,trim,slate,iron,sides} from '../../architecture/range.js'
+import {brickHead,face,trim,slate,iron,sides} from '../../architecture/range.js'
 import {terraceRange,entrance,garden,partyStack,eaves,pipe,yard,lintel} from './grandpontDomestic.js'
 
 // Grandpont 1911. Kelly's Oxfordshire pp.259–60, Leicester 51964–65.
@@ -91,35 +87,14 @@ function attic(f,id,u,h,wall,dormer,heads=false){
 // At each bend use the next gable as the party wall. The bakery at the
 // east end instead closes against the back of the Abingdon Road range.
 // Keep the same 86 cm lobby cut as on the straight part of the terrace.
-function turn(s,id,[a,b,A,B],spec,left,right){
+function turn(s,id,[a,b,A,B],spec,leftSlope,rightSlope){
   const x=(a+A)/2,z=(b+B)/2,yaw=Math.atan2(b-B,A-a)
-  const p=face(s.level(x,z),x,z,yaw),w=Math.hypot(A-a,B-b)
-  const {depth:d,eaves:h,wall,roof}=spec,base=-1.42
-  const L=t=>-w/2+t*left,R=t=>w/2+t*right
-  const plan=(l,r)=>[[L(l),-l],[R(l),-l],[R(r),-r],[L(r),-r]]
-  const outline=plan(0,d),shift=(L(d)+R(d))/2
-  const model=building(p,{...spec,id:'grandpont/'+id,width:w,base,outline:outline.map(v=>p.survey(...v))})
-  p.footprintPolygon(outline)
-  const core=prism(plan(.86,d-facingDepth),base,h)
-  masonryAssembly(p).add(id,p,core,wall).finish()
-  p.cut=facade(p,w,h,base,wall,.86)
-  const front=model.elevation('front',p)
-  const rear=model.elevation('rear',face(p,shift,-d,pi),{width:R(d)-L(d),skin:true})
-  const tile=masonryFaces(p,{role:'slate',tint:slate}),end=masonryFaces(p,wall)
-  const peak=h+roof.rise
-  const ridge=[L,R].map(side=>[side(d/2),peak,-d/2])
-  for(const [i,side] of [L,R].entries()){
-    const u=side(0),v=side(d)
-    const eave=[u,h,0],back=[v,h,-d]
-    if(i===0)end(back,eave,ridge[i])
-    else end(eave,back,ridge[i])
-    p.obstacle((u+v)/2,-d/2,.04,Math.hypot(d,v-u),Math.atan2(u-v,d))
-  }
-  for(const t of [0,d])tile([L(t),h,-t],[R(t),h,-t],ridge[1],ridge[0])
-  const l=Math.max(L(0),L(d)),r=Math.min(R(0),R(d))
-  p.obstacle((l+r)/2,-d/2,r-l,d)
-  p.box(shift/2,peak,-d/2,R(d/2)-L(d/2),.163,.162,slate)
-  return {model,front,rear,ground:face(s,x,z,yaw),shift}
+  const p=face(s.level(x,z),x,z,yaw)
+  p.w=Math.hypot(A-a,B-b)
+  const range=mitredRange({...spec,id:'grandpont/'+id,frontDepth:.86,leftSlope,rightSlope,
+    roof:{...spec.roof,frontFascia:false,rearFascia:false,ridgeCap:{height:.163,depth:.162}}},p)
+  range.ground=face(s,x,z,yaw)
+  return range
 }
 
 function row(s,street,line,n,h,c,back,gate,style,trades={},next){

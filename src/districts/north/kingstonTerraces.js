@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {crossGable} from '../../architecture/gable.js'
 import {openingContour,wallOpening} from '../../architecture/masonry/deepOpening.js'
@@ -6,7 +7,7 @@ import {mouldings} from '../../architecture/nearby.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {retain} from '../../core/placement.js'
 import {run,face,stack,brickHead,groundLevel,gradedSill,trim,iron,slate,oak,sides,pi} from '../../architecture/range.js'
-import {houseRange,light,eaves,kitchen,openGate} from './summertownSouthVillas.js'
+import {houseWalls,light,eaves,kitchen,openGate} from './summertownSouthVillas.js'
 import {path,bed,gravel,lawn} from '../../landscape/cover.js'
 
 const red='#994b36',paper='#eadfc6',yellow='#c89d6e',tile='#7f453b'
@@ -144,8 +145,8 @@ export function kingstonRange(street,a,b,A,B,n,d,h,style,c,setback,yard){
   const grand=style==='villa',r=rolfe?4.067:high?3.14:2.32
   const wall=material(c==='#e4d8bd'?'render':'brick',c)
   const id=street+'/'+Math.round(-a*10)+'-'+Math.round(-b*10)
-  const {front,rear,returns}=houseRange(f,{id,depth:d,eaves:h,rise:r,wall,
-    cover:rolfe||high?tile:slate,period,source,inferred,ends:plain?[]:sides})
+  const {front,rear,ends}=streetRange({...houseWalls(f,plain?[]:sides),id,depth:d,eaves:h,wall,
+    roof:{kind:'pitched',rise:r,cover:rolfe||high?tile:slate},period,source,inferred},f)
   const drainage=[-f.w/2+.115]
   if(setback>1)bed(f,0,setback/2,f.w,setback,gravel)
   if(yard>1)bed(f,0,-d-yard/2,f.w,yard,lawn)
@@ -156,7 +157,7 @@ export function kingstonRange(street,a,b,A,B,n,d,h,style,c,setback,yard){
     const paint=rolfe?'#732f27':plain?oak:'#354944'
     const facade=plain||w<4.14
     if(endPair){
-      const end=returns[-k],station=k*d*.263
+      const end=ends[-k],station=k*d*.263
       end.door({id:'entrance',x:station,width:1.011,height:2.166,sill:gradedSill(end,station,1.16,.161),
         fanlight:'round',fanHeight:.534,paint})
       path([end.survey(station,.098),end.survey(station,.653),end.survey(k*(d/2+setback),.653)],1.04)
@@ -212,7 +213,7 @@ export function kingstonRange(street,a,b,A,B,n,d,h,style,c,setback,yard){
     plots.push({x,k,i})
   }
   if(!plain)for(const k of sides){
-    const end=returns[k]
+    const end=ends[k]
     for(const y of [1.76,4.74])light(end,'room-'+y,k*d*.147,y,1.016,1.433,2)
     end.course({y:3.31,height:.122,depth:.145,material:yellow})
   }

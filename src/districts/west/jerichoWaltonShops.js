@@ -1,6 +1,4 @@
-import {building} from '../../architecture/building.js'
-import {gableFace} from '../../architecture/gable.js'
-import {facade} from '../../core/facade.js'
+import {recessedShop} from '../../architecture/shopfront.js'
 import {Color} from 'three'
 import {mitredRange} from '../../architecture/mitredRange.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -8,7 +6,7 @@ import {material} from '../../architecture/materials.js'
 import {bicycle} from '../central/highMagpie.js'
 import {mouldings,repeatRelief} from '../../architecture/nearby.js'
 import {bondRun} from '../../architecture/masonry/brickwork.js'
-import {face,pitch,pi,sides,slate,trim,ash,iron,gradedSill,brickHead} from '../../architecture/range.js'
+import {pi,sides,slate,trim,ash,iron,gradedSill,brickHead} from '../../architecture/range.js'
 import {gutter,partyStack} from './jerichoWharfYards.js'
 import {stoneHead} from './jerichoCardigan.js'
 
@@ -23,10 +21,8 @@ const fabric=tint=>material(tint==='#ded9c8'?'render':tint==='#dbcaaa'?'ashlar':
 // case into the room so the return, central entrance and fanlight keep
 // their full depth without taking another 70 cm from the pavement.
 function casework(f,id,x,w,spec){
-  const setback=.654,head=3.71
-  f.aperture({x,width:w,top:head})
-  const shop=f.elevation(id,face(f,x,-setback),{width:w,base:-1.42,top:head,skin:true})
-  shop.shop({id:'case',tint:green,entry:1,return:'splay',...spec})
+  const shop=recessedShop(f,{id,x,width:w,setback:.654,
+    shop:{id:'case',tint:green,entry:1,return:'splay',...spec}})
   if(spec.trade==='cycles')repeatRelief(shop,[{x:-.681,y:-.152}],bicycle)
   if(spec.produce){
     // Shallow tilted trays inside the case, short of the splayed door.
@@ -39,7 +35,6 @@ function casework(f,id,x,w,spec){
         shop.ball(u+j*.147,.858-.033*k,.361+k*.08,.078,.08,.077,fruit)
     }
   }
-  for(const k of sides)f.box(x+k*(w/2-.025),1.63,-setback/2,.05,4.09,setback,spec.tint??green)
 }
 
 // POX0106826, dated 1909. A separate arched doorway, then two plates
@@ -113,28 +108,6 @@ export function cooperative(p){
   gutter(rear,eaves,-w/2,w/2,[0])
 }
 
-// The draper's case turns onto Juxon. Leave room in the core for
-// both display boxes and stop the return just behind the front one.
-function cornerBlock(site,p,k){
-  const {eaves,depth,wall,roof}=site,base=-1.42
-  const model=building(p,{...site,width:p.w})
-  const cheek=.83
-  p.box(-k*cheek/2,(eaves+base)/2,-(depth+cheek-.16)/2,p.w-cheek,eaves-base,depth-cheek-.16,wall)
-  p.block(0,-depth/2,p.w,depth)
-  pitch(p,0,eaves,-depth/2,p.w,depth,roof.rise,cover,wall,[-k])
-  const plane=face(p,k*p.w/2,-depth/2,k*pi/2)
-  gableFace(plane,{width:depth,base,eaves,rise:roof.rise,wall})
-  // A second skin would block the side case. Fill the space between
-  // the narrow gable skin and the core above its head only.
-  p.box(k*(p.w/2-.495),(eaves+3.71)/2,-depth/2,.67,eaves-3.71,depth-.32,wall)
-  p.cut=facade(p,p.w,eaves,base,wall,cheek)
-  return {
-    front:model.elevation('front',p,{base}),
-    rear:model.elevation('rear',face(p,0,-depth,pi),{base,skin:true}),
-    ends:{[k]:model.elevation(k<0?'left':'right',plane,{base,width:depth})}
-  }
-}
-
 // Plate and directory agree at 41–42. The two plain houses at 49
 // and 50 have no recorded business. No.58 occupies the site before
 // the cinema. Keep 61–65 separate in spite of the later health centre.
@@ -161,7 +134,15 @@ export function waltonFront(p,number,n,depth,eaves,rise,tint,corner){
   const site={id:'walton-street/'+number+(n>1?'-'+(number+n-1):''),
     period:1911,depth,eaves,storeys:levels,wall,source,inferred,
     frontDepth:.83,roof:{type:'pitched',rise,cover}}
-  const {front,rear,ends}=corner?cornerBlock(site,p,corner):streetRange(site,p)
+  if(corner){
+    site.gableEnds=[corner]
+    site.endIds={[corner]:corner<0?'left':'right'}
+    site.eavesTrim=false
+    // Carry the full corner pier back past the display. At No. 55 it
+    // also separates the two doors against the end of the core.
+    site.endDepth={[corner]:.83}
+  }
+  const {front,rear,ends}=streetRange(site,p)
   const pipes=[]
   for(let i=0;i<n;i++){
     const x=(i+.5)*m-p.w/2,num=number+i,shop=shops[num],id='no-'+num
@@ -202,7 +183,12 @@ export function waltonFront(p,number,n,depth,eaves,rise,tint,corner){
       upper(side,'first-'+j,x,levels===3?4.655:eaves-1.357,1.04,1.406,tint)
       if(levels===3)upper(side,'top-'+j,x,eaves-1.297,1.02,1.193,tint,true)
     }
-    if(number===68)casework(side,'draper',-depth/2+3.597,5.535,shops[72])
+    // No. 72 turns onto Juxon. Fix the far jamb 6.365 m down the
+    // return and let the Walton case reserve its full depth first.
+    if(number===68){
+      const jamb=6.365
+      casework(side,'draper',(jamb-depth)/2,jamb,shops[72])
+    }
   }
   gutter(front,eaves,-p.w/2,p.w/2,pipes)
   gutter(rear,eaves,-p.w/2,p.w/2,pipes.map(x=>-x))
@@ -220,8 +206,7 @@ export function serviceRow(p,id,n,depth,eaves,tint,workshop=false,rightBoundary)
   const site={id:'walton-back/'+id,period:1911,depth,eaves,
     storeys:workshop&&eaves<4.61?1:2,wall,source,roof:{type:'pitched',cover,rise},
     inferred:'Yard uses, roof form, doors and window positions behind the shops.'}
-  const {front,rear}=rightBoundary?mitredRange({...site,from:p.survey(-p.w/2,0),
-    to:p.survey(p.w/2,0),rightBoundary}):streetRange(site,p)
+  const {front,rear}=rightBoundary?mitredRange({...site,rightBoundary},p):streetRange(site,p)
   const pipes=[]
   for(let i=0;i<n;i++){
     const x=w*(i+.5)-p.w/2,k=i%2?-1:1

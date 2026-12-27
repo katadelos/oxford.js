@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {facade,facingDepth} from '../core/facade.js'
-import {gableFace} from './gable.js'
+import {retain} from '../core/placement.js'
+import {returnWall} from './stoneRange.js'
 import {building} from './building.js'
+import {prism} from './geometry/solids.js'
 import {fabric} from './materials.js'
 import {nearby} from './nearby.js'
 import {face,run,pi} from './range.js'
@@ -11,12 +13,15 @@ import {face,run,pi} from './range.js'
 const rows=new WeakMap()
 function section(s){
   const [a,b]=s.survey(0,0)
+  // A nested frame's matrix stops at its parent. Compare complete survey
+  // poses so rotated streets and independently levelled houses share a row.
+  const pose=new T.Matrix4().makeRotationY(s.yaw).setPosition(a,s.datum,b)
   let row=rows.get(s.beforeBatch)
   if(!row||Math.hypot(a-row.a,b-row.b)>80){
-    row={a,b,origin:s,inverse:s.matrix.clone().invert()}
+    row={a,b,origin:s,inverse:pose.clone().invert()}
     rows.set(s.beforeBatch,row)
   }
-  return {origin:row.origin,transform:row.inverse.clone().multiply(s.matrix)}
+  return {origin:row.origin,transform:pose.premultiply(row.inverse)}
 }
 
 const roofing=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -71,112 +76,182 @@ export function masonryFaces(origin,wall){
 
 const bearing=([x,z],[X,Z])=>Math.atan2(Z-z,X-x)
 
-// Previous and next are the outer ends of the adjoining street baselines.
-// At depth t the intersection of two parallel offsets advances along the
-// baseline by t tan(turn/2). Neighbours therefore share the same party line
-// even when the shallower roof finishes part way along the return.
-export function mitredRange(spec){
-  const {from,to,previous,next,depth,eaves,wall,roof}=spec
-  const s=run(...from,...to),half=s.w/2,base=-1.42,a=bearing(from,to)
-  // Where a neighbour already has a surveyed party line, follow that
-  // line back from the pavement instead of bisecting the street turn.
-  const l=spec.leftBoundary?Math.tan(a-bearing(from,spec.leftBoundary)-pi/2):
-    previous?Math.tan((a-bearing(previous,from))/2):0
-  const r=spec.rightBoundary?Math.tan(bearing(to,spec.rightBoundary)-a+pi/2):
-    next?Math.tan((bearing(to,next)-a)/2):0
-  const joinedLeft=previous||spec.leftBoundary,joinedRight=next||spec.rightBoundary
-  const left=t=>-half-l*t,right=t=>half+r*t
+// Angled remnants use the same outward winding as the complete core.
+function fill(draw,plan,base,top){
+  for(const {row} of prism(plan,base,top))draw(...row.map(p=>p.toArray()))
+}
+
+// Previous and next give adjoining street baselines. Their parallel
+// offsets intersect at t tan(turn/2). A measured party line takes priority.
+// A local frame supplies frontage centre, width, yaw and datum. Signed
+// slopes are x advance per metre behind the street on BOTH sides.
+export function mitredRange(spec,s=run(...spec.from,...spec.to)){
+  const {previous,next,depth,eaves,wall,roof,base=-1.42,
+    frontDepth=facingDepth,rearDepth=facingDepth,leftReturn,rightReturn}=spec
+  if(![s.w,depth,eaves,base,frontDepth,rearDepth,roof.rise].every(Number.isFinite)||
+    !(s.w>.001&&eaves>base&&frontDepth>0&&rearDepth>0&&depth>frontDepth+rearDepth))
+    throw Error(spec.id+': check frontage width, heights and both facing depths')
+  const half=s.w/2,from=s.survey(-half,0),to=s.survey(half,0),a=bearing(from,to)
+  function slope(side,value,boundary,neighbour,corner){
+    if(value!=null){
+      if(!Number.isFinite(value))throw Error(spec.id+': invalid '+side+' slope')
+      return value
+    }
+    const point=boundary??neighbour
+    if(!point)return 0
+    const span=Math.hypot(point[0]-corner[0],point[1]-corner[1])
+    if(!(span>.001&&Number.isFinite(span)))throw Error(spec.id+': invalid '+side+' survey line')
+    const turn=side==='left'?bearing(point,corner):bearing(corner,point)
+    const angle=boundary?bearing(corner,point)-a+pi/2:(turn-a)/2
+    if(Math.abs(Math.cos(angle))<1e-7)throw Error(spec.id+': '+side+' party line parallel to frontage')
+    return Math.tan(angle)
+  }
+  const l=slope('left',spec.leftSlope,spec.leftBoundary,previous,from)
+  const r=slope('right',spec.rightSlope,spec.rightBoundary,next,to)
+  const leftGable=!(previous||spec.leftBoundary||leftReturn||spec.leftSlope!=null)
+  const rightGable=!(next||spec.rightBoundary||rightReturn||spec.rightSlope!=null)
+  const left=t=>-half+l*t,right=t=>half+r*t
   const L=left(depth),R=right(depth)
-  if(R<=L)throw Error(spec.id+': party lines cross before rear elevation')
+  if(!(R-L>.001))throw Error(spec.id+': party lines cross or collapse at rear elevation')
+  // A near-parallel return can still produce a finite tangent. Bound the
+  // subdivision before registering anything, including on a pinched plan.
+  const step=Math.min(.22,half,(R-L)/2)
+  const bands=Math.max(1,Math.ceil(depth*Math.max(Math.abs(l),Math.abs(r))/step))
+  if(!(bands<=4096))throw Error(spec.id+': excessive collision bands, check party slopes and rear width')
   const outline=[[-half,0],[half,0],[R,-depth],[L,-depth]]
-  const model=building(s,{...spec,width:s.w,outline:outline.map(p=>s.survey(...p))})
+  const model=building(s,{...spec,from,to,width:s.w,base,outline:outline.map(p=>s.survey(...p))})
   s.footprintPolygon(outline)
 
-  // Collision uses oriented rectangles. Keep each band inside the walls,
-  // with steps smaller than the workshop's 23 cm shoulder allowance.
-  const bands=Math.max(1,Math.ceil(depth*Math.max(Math.abs(l),Math.abs(r))/.22))
+  // Collision rectangles stay inside the walls. Steps are smaller than
+  // the 23 cm shoulder allowance. Close the two sloping edges continuously.
   for(let i=0;i<bands;i++){
     const start=i*depth/bands,end=(i+1)*depth/bands
     const x=Math.max(left(start),left(end)),X=Math.min(right(start),right(end))
     s.obstacle((x+X)/2,-(start+end)/2,X-x,end-start)
   }
-
-  // The exposed part of a sloping party wall needs a continuous shoulder.
   for(const [x,X] of [[-half,L],[half,R]])if(x!==X){
     const angle=Math.atan2(x-X,depth)
     s.obstacle((x+X)/2,-depth/2,.001,Math.hypot(depth,x-X),angle)
   }
+
+  // A leaf has a rectangular middle between two triangular cheeks.
+  // Both the core and the facing panels end on the actual party lines.
+  function leaf(f,d,x,X,dx,dX){
+    const low=x+Math.max(0,dx),high=X+Math.min(0,dX)
+    if(!(x<X&&x+dx<X+dX))throw Error(spec.id+': party line crosses wall')
+    if(Math.max(Math.abs(dx),Math.abs(dX))>1e-7){
+      const draw=profile(section(f),wall.role,wall.tint)
+      if(high<=low)fill(draw,[[x,0],[X,0],[X+dX,-d],[x+dx,-d]],base,eaves)
+      else{
+        if(Math.abs(dx)>1e-7)fill(draw,[[x,0],[x+dx,-d],[low,dx>0?0:-d]],base,eaves)
+        if(Math.abs(dX)>1e-7)fill(draw,[[X,0],[X+dX,-d],[high,dX<0?0:-d]],base,eaves)
+      }
+    }
+    return [low,high]
+  }
+  function thickness(k){
+    const d=spec.endDepth?.[k]??facingDepth
+    if(!(Number.isFinite(d)&&d>0))throw Error(spec.id+': invalid return thickness at '+k)
+    return d
+  }
+  const leftDepth=leftGable||leftReturn?thickness(-1):0
+  const rightDepth=rightGable||rightReturn?thickness(1):0
+  const coreDepth=depth-frontDepth-rearDepth
+  const innerLeft=leftDepth*Math.hypot(1,l),innerRight=rightDepth*Math.hypot(1,r)
+  const [u,v]=leaf(face(s,0,-frontDepth),coreDepth,
+    left(frontDepth)+innerLeft,right(frontDepth)-innerRight,l*coreDepth,r*coreDepth)
+  // Keep a continuous structural member for street occlusion. The
+  // entrances already have cut leaves. Treating this as an uncut wall
+  // would let automatic joinery excavate another lobby behind each one.
+  if(v>u)retain(s,'mitred-core',1600).box((u+v)/2,(base+eaves)/2,-frontDepth-coreDepth/2,
+    v-u,eaves-base,coreDepth,wall)
 
   const row=section(s),masonry=profile(row,wall.role,wall.tint)
   const sheet=profile(row,'slate',roof.cover.tint??roof.cover)
   const mid=depth/2,peak=eaves+roof.rise,ridge=[left(mid),right(mid)]
   const A=[-half,eaves,0],B=[half,eaves,0],C=[R,eaves,-depth],D=[L,eaves,-depth]
   const P=[ridge[0],peak,-mid],Q=[ridge[1],peak,-mid]
-  // A shop turning a non-square corner can have a glazed return
-  // beneath a hip instead of a blind party gable.
-  if(spec.leftReturn){
-    ridge[0]+=Math.min((Q[0]-P[0])/2,Math.hypot(mid,l*mid))
+  // Each party gable faces away from the centre. A glazed return carries
+  // a hip instead. For a short double hip the pitches meet at one apex.
+  const limit=(Q[0]-P[0])/2
+  if(leftReturn){
+    ridge[0]+=Math.min(limit,Math.hypot(mid,l*mid))
     P[0]=ridge[0]
     sheet(D,A,P)
-  }else if(joinedLeft)masonry(D,A,P)
-  if(joinedRight)masonry(B,C,Q)
-  sheet(A,B,Q,P)
-  sheet(P,Q,C,D)
+  }else if(!leftGable)masonry(D,A,P)
+  if(rightReturn){
+    ridge[1]-=Math.min(limit,Math.hypot(mid,r*mid))
+    Q[0]=ridge[1]
+    sheet(B,C,Q)
+  }else if(!rightGable)masonry(B,C,Q)
+  if(Q[0]-P[0]>1e-7){
+    sheet(A,B,Q,P)
+    sheet(P,Q,C,D)
+  }else{
+    sheet(A,B,P)
+    sheet(P,C,D)
+  }
+  if(roof.ridgeCap){
+    const {depth:d,height:h}=roof.ridgeCap
+    if(!(Number.isFinite(d)&&Number.isFinite(h)&&d>0&&d<depth&&h>0&&Q[0]-P[0]>Math.abs(r-l)*d/2))
+      throw Error(spec.id+': invalid ridge cap')
+    const plan=[-1,1].flatMap(k=>{
+      const t=k*d/2,p=[P[0]+l*t,-mid-t],q=[Q[0]+r*t,-mid-t]
+      return k<0?[p,q]:[q,p]
+    })
+    fill(sheet,plan,peak-h/2,peak+h/2)
+  }
   const ends={}
-  function end(k,neighbour,u,v){
-    if(neighbour){
-      masonry([u[0],base,u[2]],[v[0],base,v[2]],v,u)
-      return
-    }
+  function gable(k,d){
     const f=face(s,k*half,-mid,k*pi/2)
-    f.box(0,(base+eaves)/2,-facingDepth-.04,depth-2*facingDepth,eaves-base,.08,wall)
-    gableFace(f,{width:depth,base,eaves,rise:roof.rise,wall})
-    ends[k]=model.elevation(k<0?'left-gable':'right-gable',f,{width:depth,base,top:peak})
+    const facing={depth:d,left:k>0?frontDepth:rearDepth,right:k>0?rearDepth:frontDepth}
+    returnWall(f,{width:depth,base,eaves,rise:roof.rise,wall},facing)
+    const id=spec.endIds?.[k]??(k<0?'left-gable':'right-gable')
+    ends[k]=model.elevation(id,f,{width:depth,base,top:peak})
+    ends[k].facing=facing
   }
-  if(spec.leftReturn){
-    const width=Math.hypot(depth,L+half)
-    const f=face(s,(L-half)/2,-mid,Math.atan2(-depth,-half-L))
-    f.box(0,(base+eaves)/2,-facingDepth-.04,width-2*facingDepth,eaves-base,.08,wall)
-    ends[-1]=model.elevation('left',f,{width,base,skin:true})
-  }else end(-1,joinedLeft,D,A)
-  end(1,joinedRight,B,C)
+  if(leftGable)gable(-1,leftDepth)
+  if(rightGable)gable(1,rightDepth)
 
-  // Stop the rectangular facing where its inner edge meets the rake.
-  // Complete the outside arrises and the backing behind the recesses
-  // with planes cut to the actual party lines.
-  function elevation(id,f,width,d,k){
-    const inner=d+k*facingDepth
-    const inset=Math.max(joinedLeft?0:1,joinedRight?0:1,-k*l,-k*r)*facingDepth
-    f.cut=facade(f,width-2*inset,eaves,base,wall)
-    function plane(u,v,t){
-      if(k<0)[u,v]=[v,u]
-      masonry([u,base,-t],[v,base,-t],[v,eaves,-t],[u,eaves,-t])
-    }
-    // One continuous backing behind the cut panels lets the street
-    // occlusion index hide the opposite court, even at window height.
-    // Clip both long edges of this thin leaf inside the party lines.
-    const back=inner+k*.07
-    const x=Math.max(left(inner),left(back)),X=Math.min(right(inner),right(back))
-    s.box((x+X)/2,(base+eaves)/2,-(inner+back)/2,X-x,eaves-base,.07,wall)
-    if(joinedLeft&&inset)plane(left(d),left(d)+inset,d)
-    if(joinedRight&&inset)plane(right(d)-inset,right(d),d)
-    if(k<0||roof.frontFascia!==false)fascia(d,k)
-    return model.elevation(id,f,{width,base})
+  // Keep the centre of the clear span separate from the survey axis.
+  function elevation(id,f,width,d,x,X,dx,dX){
+    const [low,high]=leaf(f,d,x,X,dx,dX)
+    if(!(high>low))throw Error(spec.id+'/'+id+': no room for facing')
+    const facing={depth:d,left:low+width/2,right:width/2-high}
+    returnWall(f,{width,base,eaves,wall},facing)
+    const host=model.elevation(id,f,{width,base})
+    host.facing=facing
+    return host
   }
+  function hip(k,slope,d){
+    const scale=Math.hypot(1,slope),width=depth*scale
+    const f=face(s,k*half+slope*mid,-mid,Math.atan2(k,k*slope))
+    const x=-width/2+(k<0?rearDepth:frontDepth)*scale
+    const X=width/2-(k<0?frontDepth:rearDepth)*scale
+    const id=spec.endIds?.[k]??(k<0?'left':'right')
+    ends[k]=elevation(id,f,width,d,x,X,-slope*d,-slope*d)
+  }
+  if(leftReturn)hip(-1,l,leftDepth)
+  if(rightReturn)hip(1,r,rightDepth)
   // Carry the fascia to the same bisector outside the wall.
   function fascia(d,k){
     const t=d-k*.09,h=eaves-.18
     const p=[left(t),eaves,-t],q=[right(t),eaves,-t]
     const u=[left(t),h,-t],v=[right(t),h,-t]
-    sheet(p,q,v,u)
-    sheet(p,q,[right(d),eaves,-d],[left(d),eaves,-d])
-    sheet(u,v,[right(d),h,-d],[left(d),h,-d])
-    sheet(p,u,[left(d),h,-d],[left(d),eaves,-d])
-    sheet(q,v,[right(d),h,-d],[right(d),eaves,-d])
+    function draw(...points){sheet(...(k>0?points:points.reverse()))}
+    draw(u,v,q,p)
+    draw(p,q,[right(d),eaves,-d],[left(d),eaves,-d])
+    draw(v,u,[left(d),h,-d],[right(d),h,-d])
+    draw(u,p,[left(d),eaves,-d],[left(d),h,-d])
+    draw(q,v,[right(d),h,-d],[right(d),eaves,-d])
   }
-  const front=elevation('front',s,s.w,0,1)
-  const rear=elevation('rear',face(s,(L+R)/2,-depth,pi),R-L,depth,-1)
-  return {front,rear,model,ridge,ends}
+  if(roof.frontFascia!==false)fascia(0,1)
+  if(roof.rearFascia!==false)fascia(depth,-1)
+  const shift=(L+R)/2,back=(R-L)/2
+  const front=elevation('front',s,s.w,frontDepth,-half,half,l*frontDepth,r*frontDepth)
+  const rear=elevation('rear',face(s,shift,-depth,pi),2*back,rearDepth,
+    -back,back,r*rearDepth,l*rearDepth)
+  return {front,rear,model,ridge,ends,shift}
 }
 
 // A short passage between existing ranges. Unlike a street mitre the

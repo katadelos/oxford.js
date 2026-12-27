@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {facade,facingDepth} from '../core/facade.js'
 import {face,sides,oak,gilt} from './range.js'
 import {shopBlind} from './shopBlind.js'
 import {doorway} from './door.js'
@@ -8,6 +9,7 @@ import {shopJoinery} from './shopJoinery.js'
 import {mouldings} from './nearby.js'
 
 const brass={ornament:'#a38657'}
+const entryGap=1.184,pilaster=.235
 export const shopHeight=3.724
 
 // Sweep the exposed soffit, chamfer and face into the street's relief
@@ -37,6 +39,8 @@ function display(f,x,w,left,right,spec,joinery){
   const {tint,style,arched,lights,spacing,shelves,shuttered}=spec
   const {centre:u,span}=plateGlass(f,x,w,spec,left,right)
   const n=lights??Math.max(1,Math.ceil(span/(style==='iron'?1.92:1.64)))
+  if(spec.recessed&&!(n>0&&span/n>.074))
+    throw Error(spec.id+': display posts leave no clear glass')
   f.box(x,1.761,.109,w,2.252,.048,{inset:style==='oak'?'#3a251b':'#29221e'})
   // A solid plinth, panel backing, and cap carry the display above the
   // paving. A stone foot extends under the flanks of the pilasters.
@@ -69,7 +73,7 @@ function display(f,x,w,left,right,spec,joinery){
   joinery(u,span,n,transom)
 }
 
-function fascia(f,w,{name,number,tint,style,font}){
+function fascia(f,w,{name,number,tint,style,font,recessed}){
   const pier=style==='stone'?'#cdbb9f':tint
   for(const k of sides){
     const u=k*(w/2-.135)
@@ -77,14 +81,16 @@ function fascia(f,w,{name,number,tint,style,font}){
     f.box(u,.146,.321,.264,.564,.764,style==='stone'?'#a5967e':tint)
     f.obstacle(u,.321,.264,.764)
     f.box(u,.454,.589,.27,.085,.296,pier)
-    f.box(u,2.836,.595,.276,.149,.296,pier)
+    f.box(u,2.836,.595,recessed?.27:.276,.149,.296,pier)
     f.box(u,3.249,.745,.236,.663,.052,pier)
   }
   f.box(0,2.926,.361,w,.139,.818,tint)
   f.box(0,3.253,.345,w,.521,.798,tint)
-  f.box(0,3.569,.397,w+.024,.135,.819,pier)
-  f.box(0,3.664,.432,w+.031,.074,.965,pier)
-  f.box(0,3.712,.442,w+.052,.024,.979,'#56554c')
+  // A cap carried into a reveal dies at the jamb. On a return even
+  // a short projecting end can break into the case on the other street.
+  f.box(0,3.569,.397,recessed?w:w+.024,.135,.819,pier)
+  f.box(0,3.664,.432,recessed?w:w+.031,.074,.965,pier)
+  f.box(0,shopHeight-.012,.442,recessed?w:w+.052,.024,.979,'#56554c')
   if(name)f.sign(name,0,3.249,.751,w-.578,.423,tint,gilt,0,{style,font,number})
 }
 
@@ -108,6 +114,36 @@ export function shopAlphabet(name){
   return faces[key%faces.length]
 }
 
+// Measure the requested interval on the full elevation. A return stops
+// at the back of the adjoining wall, leaving its other jamb in place.
+// The shop has its own cuttable back and door in that inset plane.
+export function recessedShop(f,{id,x=0,width=f.w,setback,base=-1.42,shop}){
+  const {left,right,depth}=f.facing,half=f.w/2
+  const a=x-width/2,b=x+width/2,lining=depth-setback
+  if(!id||shop?.tint==null)throw Error('A recessed shop needs an ID and tint')
+  if(!(a>=-half-1e-7&&b<=half+1e-7&&setback>0&&lining>=facingDepth-1e-7))
+    throw Error(id+': check shop extent, setback and backing depth')
+  const start=Math.max(a,left-half),end=Math.min(b,half-right)
+  const u=(start+end)/2,w=end-start
+  const doors=shop.entry==='both'||shop.lodging?2:1
+  if(!(w>doors*entryGap+2*pilaster&&base<=0))
+    throw Error(id+': no room for the shop after the corner reservations')
+  if(!(f.aperture({part:id,x:u,width:w,base,top:shopHeight})<0))
+    throw Error(id+': shop opening outside host')
+  const plane=face(f,u,-setback)
+  plane.cut=facade(plane,w,shopHeight,base,shop.tint,lining)
+  const back=f.elevation(id,plane,{width:w,base,top:shopHeight})
+  back.shop({...shop,x:0,width:w,recessed:true})
+  const foot=Math.max(base,-.415),height=shopHeight-foot
+  for(const k of sides)
+    f.box(u+k*(w/2-.025),foot+height/2,-setback/2,.05,height,setback,shop.tint)
+  // Compare the entire occupied recess, including its backing, with
+  // cases on other elevations in the same physical workshop.
+  f.solid?.(id,{group:'shop recesses',x:u,y:(base+shopHeight)/2,z:-depth/2,
+    width:w,height:shopHeight-base,depth})
+  return back
+}
+
 // Entry is left (-1), central (0), right (1), or 'both' for a central
 // showcase. Some shops also kept a separate door to the rooms above.
 export function shopfront(s,site){
@@ -115,15 +151,15 @@ export function shopfront(s,site){
   spec.font??=shopAlphabet(spec.name??'')
   const {id='shop',x:offset=0,width:w=s.w,tint,entry=0,lodging=false}=spec
   const f=offset?face(s,offset,0):s
-  const gap=1.184,end=(w-gap-.37)/2
+  const gap=entryGap,end=(w-gap-.37)/2
   const entries=entry==='both'?[-end,end]:lodging?[-(gap+.14)/2,end]:[entry*end]
   const details=shopJoinery(f,w,entries,spec)
   s.part(id,{...spec,kind:'shopfront',x:offset,y:shopHeight/2,width:w,height:shopHeight,projection:.69})
   const width=.963,height=2.29,sill=.1,fanHeight=.47,head=sill+height+fanHeight
-  let backing=-w/2,pier=-w/2+.235
+  let backing=-w/2,pier=-w/2+pilaster
   for(let i=0;i<=entries.length;i++){
     const last=i===entries.length,x=entries[i]
-    const stop=last?w/2:x-width/2,jamb=last?w/2-.235:x-gap/2
+    const stop=last?w/2:x-width/2,jamb=last?w/2-pilaster:x-gap/2
     f.box((backing+stop)/2,1.533,.028,stop-backing,3.678,.089,tint)
     if(jamb>pier)display(f,(jamb+pier)/2,jamb-pier,i>0,!last,spec,details)
     if(last)break

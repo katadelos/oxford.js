@@ -16,11 +16,13 @@ export function wallInfill(f,wall){
   })
 }
 
-// Reserve facingDepth at the end of both the wall and the roof prism.
+// Use one thickness from the base to the ridge. Some callers pass a
+// whole building spec, whose depth measures the length of the range.
 // The leaf at local z=0 takes rectangular apertures below the eaves,
 // through the eaves, or entirely in the gable. The window frame fills
 // the spandrels between its arched head and the rectangular cut.
-export function gableFace(f,{width,base,eaves,rise,wall,rakeRun=width/2}){
+export function gableFace(f,{width,base,eaves,rise,wall,rakeRun=width/2,thickness=facingDepth}){
+  if(!(Number.isFinite(thickness)&&thickness>0))throw Error('Invalid gable thickness')
   if(!(rakeRun>0&&rakeRun<=width/2))throw Error('Gable rake outside wall')
   const lower=[],upper=[],half=rakeRun
   f.cut=(x,y,w,h)=>{
@@ -32,9 +34,9 @@ export function gableFace(f,{width,base,eaves,rise,wall,rakeRun=width/2}){
     return -.12
   }
   f.beforeBatch(()=>{
-    panels(width,base,eaves,lower,(x,y,w,h)=>f.box(x,y,-facingDepth/2,w,h,facingDepth,wall))
+    panels(width,base,eaves,lower,(x,y,w,h)=>f.box(x,y,-thickness/2,w,h,thickness,wall))
     if(!upper.length){
-      f.gable(0,eaves,-facingDepth/2,facingDepth,rise,2*half,wall,Math.PI/2)
+      f.gable(0,eaves,-thickness/2,thickness,rise,2*half,wall,Math.PI/2)
       return
     }
     const g=new T.Shape()
@@ -53,8 +55,8 @@ export function gableFace(f,{width,base,eaves,rise,wall,rakeRun=width/2}){
     g.lineTo(half,eaves);g.lineTo(0,eaves+rise);g.closePath()
     // Match the courses of the flat panels and the arch spandrels.
     const {vertices,pose}=wallInfill(f,wall)
-    const panel=new T.ExtrudeGeometry(g,{depth:facingDepth,bevelEnabled:false})
-    panel.translate(0,0,-facingDepth).applyMatrix4(pose)
+    const panel=new T.ExtrudeGeometry(g,{depth:thickness,bevelEnabled:false})
+    panel.translate(0,0,-thickness).applyMatrix4(pose)
     vertices.push(...panel.attributes.position.array)
   })
   return f

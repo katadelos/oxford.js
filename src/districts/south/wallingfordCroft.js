@@ -308,6 +308,9 @@ const stripe=['A','AB','A']
 // Stop the three-course band at the carved heads. The jambs tooth
 // into the field by one header every other course.
 function dressed(f,windows,doors=[]){
+  // The south stripes and quoins wrap over the ends of the front and
+  // rear leaves. Keep the bond continuous across both masonry joints.
+  const surface=!!(f.facing?.left||f.facing?.right)
   const spans=[]
   for(const {x,id,width=1.18} of windows){
     const h=21*gauge
@@ -323,7 +326,7 @@ function dressed(f,windows,doors=[]){
   }
   let left=-f.w/2
   function fill(end){
-    if(end>left)brickPanel(f,{width:end-left-.0001,rows:3,positions:[{x:(end+left)/2,y:2.622}],
+    if(end>left)brickPanel(f,{surface,width:end-left-.0001,rows:3,positions:[{x:(end+left)/2,y:2.622}],
       pattern:stripe,palette:creamBond})
   }
   for(const {x,width} of spans.sort((a,b)=>a.x-b.x)){
@@ -332,10 +335,10 @@ function dressed(f,windows,doors=[]){
     left=x+width/2+.135
   }
   fill(f.w/2)
-  brickPanel(f,{width:f.w,rows:3,pattern:stripe,palette:creamBond,positions:[{x:0,y:3.496},{x:0,y:5.548}]})
+  brickPanel(f,{surface,width:f.w,rows:3,pattern:stripe,palette:creamBond,positions:[{x:0,y:3.496},{x:0,y:5.548}]})
   for(const k of sides){
     for(const [y,rows] of [[.114,33],[2.85,8],[3.724,24]])
-      brickPanel(f,{width:.228,rows,pattern:['A','ab'],mirror:k>0,palette:creamBond,
+      brickPanel(f,{surface,width:.228,rows,pattern:['A','ab'],mirror:k>0,palette:creamBond,
         positions:[{x:k*(f.w/2-.114),y}]})
   }
   f.course({y:.381,height:gauge,depth:.024,material:brick(buff)})
