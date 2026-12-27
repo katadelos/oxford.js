@@ -1,5 +1,8 @@
 import {run,face,pitch,sash,opening,door,arch,stack,sides,pi,slate,iron,cream,oak,gilt,pane} from '../../architecture/range.js'
-import {range,terrace,worksLight,loading} from './thomasFabric.js'
+import {botleyRoadParade} from './botleyRoadTerraces.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {range,worksLight,loading} from './thomasFabric.js'
 
 const red='#9e5038',tile='#7f4537',buff='#ba9969',white='#e7d9bb',green='#2e4038'
 
@@ -112,31 +115,32 @@ function osneyArms(){
   loading(store,0,0,2.48,2.26)
 }
 
-// The inset marks the Henry Road shop without a front garden. Earth
-// shows its return and the gables over the glass. The matching opening
-// at Helen Road is smaller. No dated tenant has been established.
-function cornerShop(a,b,A,B,d,paint){
-  const f=run(a,b,A,B)
-  range(f,d,6.43,2.74,buff,slate,1)
-  const w=f.w
-  for(const k of sides){
-    opening(f,k*w*.285,1.62,w*.358,1.98,3,1,cream)
-    sash(f,k*w*.189,4.83,1.31,1.68,2)
-    f.beam(k*w*.52,6.35,.191,0,9.31,.191,.174,white)
-    f.box(k*(w/2-.12),1.51,.154,.22,3.13,.35,paint)
-    f.box(k*w*.285,.31,.075,w*.393,.65,.21,paint)
+// Kelly 1911, Oxford p 228 (Leicester 51933), butcher by the Henry
+// Road turn. July 2014 from the junction shows a plain flank, a shallow
+// upper bay over the display and single-storey bays beyond. POX0146376
+// gives the Helen Road end and stacks but obscures the lower glazing.
+function cornerShop(street,a,b,A,B,d,paint){
+  const f=run(a,b,A,B),henry=street==='henry',w=f.w,h=6.34
+  const {front,rear,ends}=streetRange({id:'new-botley/'+street+'-corner',period:1914,
+    source:'OS SP 499–500 062. Kelly 1911 p 228. POX0146376. Street View July 2014.',
+    inferred:'Original glazing and paint, use at Helen Road, rear and side openings.',
+    storeys:2,depth:d,eaves:h,gableEnds:[-1],wall:material('brick',buff),
+    roof:{type:'pitched',rise:henry?2.78:3.58,cover:slate}},f)
+  front.shop({id:'display',tint:paint,entry:0,width:w-.18,lights:2})
+  const bay=henry?3.54:2.96
+  front.aperture({x:0,width:bay,base:3.73,top:6.04,part:'oriel'})
+  front.bay({id:'oriel',x:0,base:3.73,top:6.04,width:bay,frontWidth:henry?2.49:1.76,
+    projection:.716,lights:2,y:4.895,height:1.752,surround:cream,trim:white,courses:[5.981]})
+  const light=(plane,id,x,y)=>plane.opening({id,x,y,width:1.064,height:1.456,kind:'sash',lights:2,rows:2})
+  const end=ends[-1]
+  for(const y of [1.628,4.578]){
+    for(const k of sides)light(rear,'room-'+y+k,k*w*.233,y)
+    light(end,'side-'+y,-d*.32,y)
   }
-  door(f,0,.99,2.36,paint)
-  f.box(0,3.02,.178,w,.65,.35,paint)
-  for(const y of [2.66,3.37])f.box(0,y,.198,w+.13,.104,.51,oak)
-  const end=face(f,-w/2,-d/2,-pi/2)
-  for(const x of [-d*.31,0,d*.31]){
-    sash(end,x,4.65,1.09,1.48,2)
-    if(x>0)opening(end,x,1.64,2.48,1.84,3)
-    else if(x===0)door(end,x,1.05,2.31,paint)
-    else sash(end,x,1.74,1.09,1.48,2)
-  }
-  stack(f,0,8.99,-d+.94,3,red)
+  end.door({id:'service',x:-.84,width:.95,height:2.18,paint,kind:'boarded'})
+  for(const side of [front,rear])side.box(0,h-.044,.124,w,.112,.173,iron)
+  end.cyl(-d/2+.132,h/2,.123,.049,.049,h,iron,7)
+  stack(face(f,-w/2+.42,-d/2,pi/2),0,h+(henry?2.48:3.29),0,3,red)
 }
 
 // The Binsey fork has a detached double front with a narrower oblique
@@ -179,38 +183,13 @@ function eastPlot(){
   loading(shed,0,0,2.83,2.43)
 }
 
-// The rear yards on the south side have deep paired wings. Their exact
-// subdivisions are less certain than the shared street wall.
-function cottages(a,b,A,B,n,c){
-  const f=terrace(a,b,A,B,n,8.68,6.12,c,{bays:true})
-  const w=f.w/n
-  for(let i=0;i<n;i++){
-    const x=(i+.5-n/2)*w,k=i%2?1:-1
-    const wing=face(f,x+k*w*.245,-8.68)
-    wing.w=w*.508
-    const back=range(wing,4.73,4.87,1.15,c,slate,1)
-    for(const y of [1.68,3.75])sash(back,0,y,1.06,1.29,2)
-    f.box(x+w/2,.41,-14.11,.15,1.58,10.84,'#76553e')
-    f.block(x+w/2,-14.11,.15,10.84,false)
-    const length=w-1.36
-    f.box(x-k*.68,.16,2.56,length,1.11,.23,c)
-    f.box(x-k*.68,.754,2.56,length+.07,.153,.31,iron)
-    f.block(x-k*.68,2.56,length,.23,false)
-  }
-}
-
 export function botleyParade(houses){
+  botleyRoadParade()
   binseyCorner()
-  houses(-1077.29,283.19,-1063.13,283.41,3,red,2.28,13.76,true)
   railwayMission()
-  cornerShop(-1039.57,282.17,-1034.59,282.16,13.15,'#343f4f')
-  houses(-1034.59,282.16,-992.95,281.73,8,buff,3.15,14.57,true)
-  cornerShop(-980.23,281.14,-974.97,281.03,8.68,green)
-  terrace(-974.97,281.03,-949.98,280.31,5,8.7,6.24,buff,{bays:true,yard:11})
+  cornerShop('helen',-1039.57,282.17,-1034.59,282.16,13.15,'#343f4f')
+  cornerShop('henry',-980.23,281.14,-974.97,281.03,8.68,green)
   eastPlot()
 
-  houses(-1054.46,304.21,-1080.92,303.23,5,buff,2.56,9.37,true)
-  cottages(-1003.48,302.09,-1041.17,303.81,8,buff)
   osneyArms()
-  cottages(-934.28,299.32,-982.46,301.55,10,'#b49b71')
 }

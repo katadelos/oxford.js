@@ -1,3 +1,4 @@
+import {southGables,bridgeExtension,southStreetRows} from './osneySouthGables.js'
 import {placed} from '../../core/placement.js'
 import {framedSash} from '../../core/sash.js'
 import {entrance} from '../../architecture/door.js'
@@ -110,84 +111,10 @@ function school(s){
   g.obstacle(-25.54,-.19,15.35,.28)
 }
 
-// Fig 27, p 14. Ten transverse ridges, a pair of upper lights on each
-// floor, red string courses and alternating paired doors. The western
-// three roofs turn parallel with the road in the Earth plan.
-function gables(s){
-  const g=front(s,-753.7,534.9,-798.9,539.7)
-  const w=Math.hypot(45.2,4.8)/10,d=8.5,h=6.19,r=2.65
-  g.block(0,-d/2,10*w,d)
-  masonry(g,0,h/2-.45,-d/2,10*w,h+.9,d,stock,0,'brick')
-  for(const y of [2.59,3.43,5.16,6.14])g.box(0,y,.017,10*w,.095,.089,red)
-  for(let i=0;i<10;i++){
-    const u=(i-4.5)*w,k=i%2?-1:1
-    const f=placed(g,u,0,0,0)
-    roof(placed(f,w/2,-d/2,right,0),d,w,h,r,stock)
-    for(const side of both){
-      f.box(side*w/4,h+r/2,.075,Math.hypot(w/2,r)+.16,.176,.178,paint,0,-side*Math.atan2(r,w/2))
-      for(const y of [4.29,6.96]){
-        framedSash(f.box,side*.395,y,0,.65,1.44,glass,paint,stone)
-        f.box(side*.85,y,.014,.12,1.65,.083,red)
-      }
-      for(const y of [1.56,4.09])light(placed(f,0,-d,Math.PI,0),side*1.05,y,.94,1.29)
-    }
-    for(const y of [5.12,7.79])f.box(0,y,.065,1.86,.185,.16,paint)
-    const entry=k*(w/2-.78)
-    entrance(f.box,entry,.087,.91,2.02,['#394439','#513528','#334451'][i%3],paint,.16)
-    framedSash(f.box,entry,2.39,0,.91,.27,glass,paint,paint,3,1)
-    light(f,-k*.64,1.58,1.12,1.65)
-    f.cyl(-w/2,h/2,.096,.056,.056,h,iron,7)
-    if(i%2===0)chimney(f,w/2,7.49,-d*.56)
-    // Paired rear projections and the narrow front plots on the 25-inch.
-    const x=-k*(w/2-1.08)
-    f.block(x,-d-1.89,2.16,3.78)
-    masonry(f,x,2.27,-d-1.89,2.16,5.73,3.78,red,0,'brick')
-    f.box(x,5.14,-d-1.89,2.24,.15,3.94,slate,0,0,-.148)
-    f.box(0,-.014,1.08,w,.15,2.16,'#707443')
-    f.box(entry,.02,1.08,1.02,.16,2.16,'#a58d76')
-    const wallX=-k*.76,L=w-1.52
-    f.box(wallX,.28,2.04,L,.86,.23,stone)
-    f.box(wallX,.76,2.04,L+.07,.13,.32,'#827867')
-    f.obstacle(wallX,2.04,L,.23)
-    f.box(k*(w/2-1.52),.46,2.04,.31,1.18,.32,stone)
-    f.box(k*(w/2-1.52),1.07,2.04,.41,.14,.4,'#827867')
-    f.box(0,-.015,-12.11,w,.105,7.22,'#767646')
-    f.box(k*1.29,.017,-12.11,.78,.097,7.22,'#a59277')
-    f.box(-w/2,.42,-12.11,.135,1.29,7.22,'#795e49')
-    f.obstacle(-w/2,-12.11,.135,7.22)
-    f.box(0,.42,-15.72,w,1.29,.135,'#795e49')
-    f.obstacle(0,-15.72,w,.135)
-  }
-}
-
 export function osneySouth(s,row){
   school(s)
   waterman(s)
-  gables(s)
-  row(-798.9,539.7,-813.75,541.25,3,'#a66b4d',5.65,8.35,'',[-797.3,560,-809.3,563])
-  // Leave the yard open to the west of the pub. The former end house
-  // has a deeper, transverse roof and does not share the cottages' ridge.
-  row(-744.4,521.4,-718,518.3,6,'#9f6249',5.48,8.04,'',[-744.65,505.6,-720,502.3])
-  row(-713.6,517.84,-715.1,502.75,2,'#ac784e',5.34,4.48)
-  row(-696.8,528.6,-743.6,533.7,10,'#a15b42',5.66,9.39,'band',[-700,548,-741.1,556.2])
-  // Bridge Street extension. City appraisal pp 17–18, fig 36. Bay
-  // windows rise through the eaves on the four end houses.
-  for(const [a,b,A,B,c,rear] of [
-    [-742.9,594.2,-752,564.25,'#a35e40',[-759.5,598.7,-767.3,568.3]],
-    [-738.4,560.6,-728.4,593.5,'#ac6d4e',[-723.6,556.7,-714.5,589.4]]
-  ]){
-    const pitch=Math.hypot(A-a,B-b)/8
-    row(a,b,A,B,8,c,5.58,7.23,'bay',rear)
-    const g=front(s,a,b,A,B)
-    for(let i=0;i<8;i++){
-      const u=(i-3.5-(i%2?-1:1)*.19)*pitch
-      g.obstacle(u,.42,1.89,.84)
-      g.obstacle(u,2.31,pitch*.55,.18)
-      if(i!==0&&i!==7)continue
-      g.box(u,4.34,.469,1.89,2.58,.82,stone)
-      light(g,u,4.22,1.29,1.42,.88)
-      for(const k of both)light(placed(g,u+k*.945,.45,k*right,0),0,4.22,.4,1.42)
-      roof(placed(g,u+.945,.43,right,0),1.24,1.89,5.63,.68,c)
-    }
-  }
+  southGables()
+  bridgeExtension()
+  southStreetRows()
 }

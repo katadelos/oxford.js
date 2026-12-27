@@ -1,7 +1,8 @@
-import {run,face,pitch,stack,sash,door,wall,arch,opening,sides,pi,iron,cream,stone,pane,brick,slate} from '../../architecture/range.js'
+import {run,face,pitch,stack,sash,wall,opening,sides,pi,iron,cream,stone,pane,brick,slate} from '../../architecture/range.js'
 import {bay} from '../central/cornmarketWest.js'
-import {range,dormer} from './thomasFabric.js'
-import {masonry} from '../../architecture/materials.js'
+import {range} from './thomasFabric.js'
+import {osneyNorthTerraces} from './osneyNorthTerraces.js'
+import {osneyEastTerraces} from './osneyEastTerraces.js'
 import {entrance} from '../../architecture/door.js'
 import {tree} from '../../landscape/trees.js'
 
@@ -10,7 +11,7 @@ import {tree} from '../../landscape/trees.js'
 // OS 25-inch Osney inset. Earth plan & obliques at -716,313 and -712,349.
 // EA 1 m DSM−DTM: villa ridges 10–11 m, first five East Street roofs
 // 9.2–9.5 m, falling to 7–8 m beyond. Colours and stack tops inferred.
-const red='#9b4935',buff='#bea16d',tile='#785148',pale='#ded4bd',green='#314a40'
+const red='#9b4935',tile='#785148',pale='#ded4bd',green='#314a40'
 
 function pointed(f,x,y,w,h){
   sash(f,x,y,w,h,2)
@@ -93,121 +94,14 @@ function villa(s){
   for(const [x,z,h] of [[-724,305,6.3],[-722,318,7.2],[-716,325,5.6]])tree(s,x,z,h,1881)
 }
 
-// Plate 7. Classical porches against the back of the footway, buff
-// courses, stone north end and the distinct gabled attic lights.
-function eastHead(){
-  const f=run(-699.07,356.13,-702.24,328.73)
-  const back=range(f,7.52,6.58,2.74,brick)
-  const w=f.w/5
-  for(const y of [.76,5.36,5.59])f.box(0,y,.027,f.w,.115,.1,buff)
-  f.box(0,.29,.044,f.w,.62,.112,pale)
-  for(let i=0;i<5;i++){
-    const x=(2-i)*w,k=i%2?-1:1,u=x+k*(i?2.01:1.54),v=x-k*.85
-    entrance(f.box,u,.085,1.02,2.43,[green,iron,'#71362c'][i%3],cream,.25)
-    for(const j of sides){
-      if(i&&j===k)continue
-      f.box(u+j*.75,1.59,.188,.29,2.93,.4,pale)
-      f.box(u+j*.75,3,.181,.43,.21,.48,cream)
-    }
-    f.box(u,2.8,.12,1.22,.36,.13,pane)
-    if(i%2===0)f.box(i?u+.75:u,3.18,.21,i?3.56:2.03,.26,.54,pale)
-    if(i)sash(f,u,4.69,.66,i<3?1.13:1.7,2)
-    f.box(u,.103,.21,1.54,.22,.49,stone)
-    for(const y of [2.01,4.69]){
-      sash(f,v,y,1.24,1.73,i<2?3:2)
-      sash(back,-v,y,1.04,1.45,2)
-    }
-    if(i<3)dormer(f,v,6.58,2.74,7.52)
-    if(i%2===0)stack(f,x-w*.44,9.25,-3.77,4,brick)
-    // Each narrow wing reads separately on the OS. Heights conjectural.
-    const depth=[7.91,8.06,6.58,6.28,5.92][i]
-    const g=face(f,x-k*1.02,-7.52)
-    g.w=3.17
-    range(g,depth,i<2?4.77:3.21,1.01,brick,slate,1)
-    const X=x+w/2
-    f.box(X,.48,-19.02,.15,1.49,23,'#725749')
-    f.obstacle(X,-19.02,.15,23)
-  }
-  const side=face(f,f.w/2,-3.76,pi/2)
-  masonry(side,0,2.99,.036,7.51,7.14,.093,stone)
-  side.gable(0,6.58,.035,.1,2.74,7.51,stone,pi/2)
-  sash(side,2.04,4.62,.94,1.39,3)
-}
-
-// East Street follows the bank. OS party lines and the two offsets
-// along the southern bend take priority over equal house widths.
-// The covered entry before the cross passage and rear lean-tos are
-// approximate. The 6 m gap at b=413 continues into Bridge Street.
 export function osneyEast(s,row){
   villa(s)
-  northStreet()
-  eastHead()
-  row(-697.1,378.42,-699.07,356.13,5,brick,5.63,7.35,'',[-728,381.5,-730.9,359.2])
-  row(-695.33,394.66,-697.1,378.42,3,buff,5.72,7.7,'',[-726,398,-728,381.5])
-  row(-694.4,403.44,-695.33,394.66,2,pale,5.23,7.09,'',[-725.3,406,-726,398])
-  const end=run(-693.66,410.27,-694.4,403.44)
-  const cottage=face(end,-.86,0)
-  cottage.w=end.w-1.72
-  range(cottage,6.47,5.31,1.87,brick)
-  door(cottage,1.26,1.04,2.29,green)
-  sash(cottage,-.89,1.59,1.17,1.51,2)
-  sash(cottage,-.89,4.03,1.17,1.39,2)
-  stack(cottage,-1.91,7.08,-3.25,2,brick)
-  const entry=face(end,end.w/2-.86,0)
-  entry.box(0,2.72,-3.24,1.72,.28,6.48,brick)
-  entry.footprint(0,-3.24,1.72,6.48)
-  pitch(entry,0,2.86,-3.24,1.72,6.48,.86,slate,brick)
-  const wing=face(end,-.63,-6.47)
-  wing.w=3.18
-  range(wing,4.77,3.02,.91,red,slate,1)
-  wall(...end.point(-end.w/2,-6.47),-724.6,413.4,1.42,brick)
-  row(-689.93,443.86,-692.95,416.21,5,brick,5.67,7.54,'',[-721.7,447.5,-724,419.2])
-  row(-688.67,450.82,-689.93,443.86,2,red,6.23,8.26,'',[-721.2,454,-721.7,447.5])
-  row(-688.26,460,-688.67,450.82,2,pale,5.44,7.84,'',[-720.7,463,-721.2,454])
-  row(-689.51,468.61,-689.05,460.07,2,brick,5.38,6.39,'',[-720.4,471.7,-720.7,463])
-  row(-690.95,477.34,-690.42,468.71,2,buff,5.57,6.76,'',[-720.2,480.5,-720.4,471.7])
-  row(-691.57,486.05,-691.33,477.36,2,pale,5.41,6.43,'',[-719.6,489,-720.2,480.5])
-  row(-692.58,494.49,-692.86,486.11,2,brick,5.56,7.94,'',[-719.1,497.4,-719.6,489])
-  row(-694.2,498.54,-694.1,494.59,1,red,5.26,7.28,'',[-718.6,501.6,-719.1,497.4])
+  osneyNorthTerraces()
+  manorHouse()
+  osneyEastTerraces()
 }
 
-// Oxford City Council, Osney Town Conservation Area Appraisal pp 12–13,
-// figs 19–25. 1876 town plan index XXXIII.14.25. Nos 2–4 date from
-// 1898, on the Manor House garden. Omit the modern fourth infill house.
-function northStreet(){
-  const f=run(-735.58,302.58,-751.64,304)
-  const back=range(f,7.66,6.24,3.13,red,slate)
-  const w=f.w/3
-  for(let i=0;i<3;i++){
-    const x=w*(i-1),k=i%2?-1:1,u=x+k*1.58,v=x-k*.89
-    const g=face(f,v,0)
-    g.block(0,.46,2.19,.92)
-    g.box(0,2.99,.438,2.14,6.07,.91,red)
-    for(const y of [1.79,4.79])bay(g,0,y,3.27,1.79,cream,pale,2,.96)
-    g.box(0,6.11,.51,2.63,.22,1.22,cream)
-    pitch(face(g,0,.53,pi/2),0,6.21,0,1.48,2.88,.96,slate,slate)
-    g.cyl(0,7.33,.99,.041,.129,.49,tile,8)
-    entrance(f.box,u,.068,1.19,2.13,green,red,.16)
-    f.cyl(u,2.31,.081,.62,.62,.12,iron,16,0,pi/2)
-    arch(f,u,2.31,.71,.74,.16,.21,cream)
-    for(const j of sides)f.box(u+j*.72,2.32,.1,.33,.26,.38,cream)
-    sash(f,u,4.79,.63,1.12,2)
-    for(const y of [1.61,4.68])sash(back,-u,y,1.05,1.36,2)
-    const wing=face(f,x-k*.92,-7.66)
-    wing.w=3.42
-    range(wing,5.01,5.1,1.24,brick,slate,1)
-    const fence=face(f,x-k*.78,2.19)
-    fence.box(0,.09,0,3.63,.86,.21,brick)
-    fence.box(0,.54,0,3.71,.13,.3,cream)
-    fence.box(0,1.13,0,3.66,.064,.068,iron)
-    for(let j=-10;j<=10;j++)fence.box(j*.176,.94,0,.031,.72,.033,iron)
-    fence.obstacle(0,0,3.63,.23)
-    stack(f,u,9.27,-3.91,3,red)
-    if(i<2)wall(...f.point(x+w/2,-7.66),...f.point(x+w/2,-25.84),1.14,brick)
-  }
-  wall(...f.point(-f.w/2,-7.66),...f.point(-f.w/2,-25.84),1.26,brick)
-  wall(...f.point(-f.w/2,-25.84),...f.point(f.w/2,-25.84),1.18,brick)
-
+function manorHouse(){
   // Manor House, recessed classical entry and separate left door. Fig. 20.
   const m=run(-755.22,302.26,-766.46,303.27)
   m.block(0,-5.53,m.w,11.06)

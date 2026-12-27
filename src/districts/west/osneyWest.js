@@ -1,7 +1,11 @@
+import {quadRange} from '../../architecture/masonry/quadRange.js'
+import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
+import {streetRange} from '../../architecture/stoneRange.js'
+import {islandRow,islandGarden} from './osneyIslandRows.js'
 import {Color} from 'three'
 import {mouldings} from '../../architecture/nearby.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {brickHead,face,gradedSill,iron,slate} from '../../architecture/range.js'
+import {brickHead,face,gradedSill,iron,run,slate,stack} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
 import {placed} from '../../core/placement.js'
@@ -13,42 +17,41 @@ import {placed} from '../../core/placement.js'
 // The survey shows rear wings but not their storeys or garden finishes.
 const brick='#a1593d',red='#8d4837',stock='#ba9162',cream='#e8d7b9',ash='#c9b596'
 
-export function osneyWest({row,frontage,shell,sash,door,stack}){
-  // Three short tangents on the inside of the bend. The exposed house
-  // at the turn is No. 4. Bay joinery and colour inferred.
-  row(-807.7,324.6,-810.8,328.8,1,brick,5.42,4.4)
-  row(-812.1,331.1,-820.5,343.7,3,ash,5.52,10.3)
-  row(-822.4,347.7,-828.5,363.8,3,cream,5.3,7.3,'',[-802,343,-800,362])
-  const villa=frontage(-828.6,364.4,-828.9,372.8)
-  shell(villa,8.4,7.6,5.64,2,cream)
-  door(villa,0,'#25433d',true)
-  sash(villa,0,4.26,0,.83,1.26)
+// No. 4. The previous return meets the front on the bend, but its
+// back runs almost two metres inside a square return here. Follow
+// that party line, preserving the open access on the south side.
+// The hip at the narrowed end and rear window positions are inferred.
+function westVilla(){
+  const h=5.64,d=7.6
+  const {s:g,plan,front,rear}=quadRange([[-828.6,364.4],[-828.9,372.8],[-821.305,373.071],[-821.081,366.82]],{
+    id:'osney/west/villa',period:1914,source:'OS SP 501 061. Osney Town appraisal p 16, No. 4.',
+    inferred:'Hip, end of party wall, colours and rear glazing.',eaves:h,storeys:2,wall:material('render',cream),
+    roof:{type:'hipped',rise:2,cover:slate}})
+  const [a,b,c,e]=plan.map(([x,z])=>[x,h+.05,z])
+  const p=[-.991,h+2,-d/2],q=[2.421,h+2,-d/2]
+  roofPlanes(g,{faces:[[a,b,q,p],[b,c,q],[c,e,p,q],[e,a,p]],colour:slate,thickness:.105})
+  const sill=gradedSill(g,0,1.226,.172)
+  front.door({id:'door',x:0,sill,width:1.05,height:2.11,paint:'#25433d',fanlight:'round',fanHeight:.52})
+  front.box(0,sill-.182,.059,1.23,.36,.411,ash)
+  front.opening({id:'stair',kind:'sash',x:0,y:4.26,width:.83,height:1.26,lights:2,rows:4})
+  front.box(0,h-.058,.108,front.w,.124,.184,iron)
   for(const k of [-1,1]){
     const x=k*2.6
-    villa.block(x,.54,2.24,1.06)
-    villa.box(x,1.34,.51,2.24,2.88,1.05,ash)
-    villa.box(x,2.86,.53,2.53,.21,1.25,'#535353')
-    sash(villa,x,1.57,1.04,1.47,1.52)
-    for(const j of [-1,1])sash(placed(villa,x+j*1.12,.52,j*Math.PI/2,0),0,1.57,0,.51,1.52)
-    sash(villa,x,4.27,0,1.28,1.39)
-    stack(villa,k*3.63,7.64,-3.8,brick)
+    front.aperture({x,width:2.24,base:-.32,top:2.86})
+    front.bay({id:'parlour-'+k,x,width:2.24,projection:1.06,lights:2,columns:1,rows:4,base:-.32,
+      top:2.86,y:1.57,height:1.52,surround:ash,trim:cream,courses:[2.674]})
+    g.block(x,.53,2.24,1.06,false)
+    front.opening({id:'chamber-'+k,kind:'sash',x,y:4.27,width:1.28,height:1.39,lights:3,rows:4})
+    for(const y of [1.591,4.194])rear.opening({id:'back-'+k+y,kind:'sash',x:k*1.45,y,width:1.164,height:1.401,lights:2,rows:4})
+    stack(face(g,k>0?2.438:-1.367,-d/2,Math.PI/2),0,h+1.63,0,3,brick)
   }
+}
+
+export function osneyWest({frontage,shell}){
   // Keep the side entry south of the villa and its detached garden range.
   const yard=frontage(-805.4,362.2,-804.2,372.8)
   shell(yard,10.66,4.7,2.91,1.14,brick)
   for(const x of [-3.1,0,3.1])yard.box(x,1.16,.07,2.53,2.38,.15,'#574638')
-  row(-829.2,376,-825.8,414.1,8,brick,5.61,8.34,'',[-799,372,-795,410])
-  row(-824.1,432,-823.4,439.4,2,brick,5.42,8.74,'',[-793.6,428,-792.6,436])
-  row(-821.3,458.8,-819.8,470.4,2,red,5.53,10.31,'',[-790.7,455,-789.4,467])
-  row(-819.8,470.4,-817.5,489.7,5,brick,5.32,7.08,'',[-789.4,467,-787.7,486])
-  row(-817.5,489.7,-815,516.1,6,stock,5.47,7.54,'',[-787.7,486,-785.7,507])
-
-  // Outer bank. The narrow first plot stops at the stream. Leave the
-  // break before the four houses facing the junction with Swan Street.
-  row(-836.8,392.5,-837.6,387.5,1,stock,5.27,5.91)
-  row(-835.6,404,-836.6,394,3,brick,5.51,8.14)
-  row(-833,431.4,-835.6,404,5,stock,5.59,8.51,'',[-860.1,433.9,-849.6,405.6])
-  row(-826.5,515.2,-828,488.9,5,brick,5.54,7.42,'',[-849.8,516,-851,490.1])
 
   // Detached ranges behind the rear lane, before West Court. Uses and
   // roof forms uncertain. Keep the open yard between them.
@@ -59,17 +62,26 @@ export function osneyWest({row,frontage,shell,sash,door,stack}){
   }
   // Doyley Road postdates the southern strip of the mosaic. Appraisal
   // p 18 fig 39 and Earth -780,570. Omit the modern garden extensions.
-  row(-764.7,564,-779.2,567.9,3,red,5.61,7.47,'',[-761.1,580,-775.7,583])
-  const pair=frontage(-782.1,566.5,-783.7,557.2)
-  shell(pair,9.44,7.74,5.66,2.19,brick)
+  const pair=run(-782.1,566.5,-783.7,557.2),d=7.74
+  const {front,rear}=streetRange({id:'osney/west/doyley-head',period:1914,
+    source:'1908 Doyley Road. Osney Town appraisal fig 39. Earth -780,570.',
+    inferred:'Rear lighting, fanlights and colours.',depth:d,storeys:2,eaves:5.66,
+    wall:material('brick',brick),roof:{type:'pitched',rise:2.19,cover:slate}},pair)
   for(const k of [-1,1]){
-    door(pair,k*.82,'#39342b',false)
+    const x=k*.82,sill=gradedSill(pair,x,1.11,.17)
+    front.door({id:'entry-'+k,x,sill,width:.954,height:2.051,paint:'#39342b',fanlight:'square',fanHeight:.31})
+    pair.box(x,sill-.18,.047,1.11,.36,.46,ash)
     for(const y of [1.55,4.26]){
-      for(const dx of [-.64,0,.64])sash(pair,k*2.96+dx,y,0,.56,1.34,false)
-      pair.box(k*2.96,y+.82,.103,2.23,.17,.21,cream)
+      for(const dx of [-.64,0,.64])
+        front.opening({id:'light-'+k+y+dx,x:k*2.96+dx,y,width:.56,height:1.34,kind:'sash',lights:1,rows:2})
+      pair.box(k*2.96,y+.82,.043,2.23,.17,.21,cream)
+      rear.opening({id:'rear-'+k+y,x:-k*2.63,y,width:1.084,height:1.43,kind:'sash',lights:2,rows:2})
     }
-    stack(pair,k*4.26,7.85,-3.87,brick)
+    rear.door({id:'yard-'+k,x:-x,sill:.12,width:.891,height:2.018,paint:'#39342b',kind:'boarded'})
+    stack(face(pair,k*4.26,-d/2,Math.PI/2),0,7.59,0,2,brick)
+    pair.cyl(k*4.57,2.78,.115,.047,.047,5.62,iron,7)
   }
+  for(const f of [front,rear])f.box(0,5.593,.121,pair.w,.119,.164,iron)
 }
 
 // No. 50, fig 30. The photograph looks across the south gable.
@@ -132,7 +144,9 @@ export function scullery(g,u,pitch,depth,entry,wing){
   g.gable(x,height,-depth,width,fall,2*length,brickwork)
   g.box(x,height-.045,-depth-length-.063,width,.113,.135,iron)
   const elevation=(name,plane,w)=>model.elevation(id+'-'+name,plane,{width:w,wall:brickwork,base:-1,top:height,skin:true})
-  elevation('wash',end,width).opening({id:'light',x:0,y:1.53,width:.84,height:.99,kind:'casement',lights:2,rows:2})
+  const wash=elevation('wash',end,width)
+  if(height>4)wash.opening({id:'room',x:0,y:height-1.08,width:.87,height:1.23,kind:'sash',lights:2,rows:2})
+  wash.opening({id:'light',x:0,y:1.53,width:.84,height:.99,kind:'casement',lights:2,rows:2})
   const yard=elevation('yard',side,length)
   yard.door({id:'door',x:hand*(length/2-.79),width:.81,height:1.92,sill:.12,kind:'boarded',paint:'#47413a'})
   if(length>3)yard.opening({id:'light',x:-hand*(length/2-.85),y:1.45,width:.76,height:.98,kind:'sash',lights:2,rows:2})
@@ -143,6 +157,7 @@ const paint=['#2c393b','#624134','#36453a','#3f3534']
 // by Swan and Swan Street (-851.38,460.61). Use the surviving brick
 // arches and timber divisions. Omit later paint over brick and render.
 export function westTerraces(s){
+  westVilla()
   const plots=[]
   function terrace(id,a,b,A,B,houses,depth,eaves,wall,boundary,wings,style){
     const X=(a+A)/2,Z=(b+B)/2,width=Math.hypot(A-a,B-b),rise=.302*depth
@@ -204,7 +219,11 @@ export function westTerraces(s){
       }
       const wing={length:wings[i],width:span*.49,height:2.47,wall:brick,id:key,model}
       scullery(g,x,span,depth,door,wing)
-      plots.push([g,x,span,depth,door,edge(i),edge(i+1),i===houses-1,wing.length])
+      // Keep the planted backs of the five rubble cottages. The other
+      // rows take the hard yard to the ends of their paired sculleries.
+      const plot=[g,x,span,depth,door,edge(i),edge(i+1),i===houses-1,wing.length]
+      if(stone)plots.push(plot)
+      else islandGarden(...plot)
     }
   }
   // Charles Bossom. Graham (1985, citing City Engineer’s Estates 50)
@@ -225,5 +244,35 @@ export function westTerraces(s){
     [-871,458.6,-862,439.7],[4.67,4.67,4.51,4.51],'dated')
   terrace('osney/west/lane',-828.3,483.1,-830.2,464.2,4,7.34,5.33,material('brick','#a86946'),
     [-845,484.1,-846.7,465.5],[4.89,4.89,5.13,5.13],'lane')
+  const rangePlots=(...args)=>{for(const plot of islandRow(...args))islandGarden(...plot)}
+  // Three short tangents above the double front at no. 4.
+  rangePlots('osney/west/bank-head',[-807.7,324.6],[-810.8,328.8],1,brick,5.42,4.4,null,[],
+    scullery,{windows:2,dress:'stone'})
+  rangePlots('osney/west/bend',[-812.1,331.1],[-820.5,343.7],3,ash,5.52,10.3,null,[],
+    scullery,{band:'red',bars:2,first:-1,dress:'stone'})
+  rangePlots('osney/west/villa-approach',[-822.4,347.7],[-828.5,363.8],3,cream,5.3,7.3,[-802,343,-800,362],[2.84,2.84,2.92],
+    scullery,{render:true,dress:'stone',windows:[1,2]})
+  rangePlots('osney/west/below-villa',[-829.2,376],[-825.8,414.1],8,brick,5.61,8.34,[-799,372,-795,410],[4.34,4.34,3.34,3.34,2.95,2.95,3.42,3.42],
+    scullery,{windows:[3,4],dress:'stone',render:true})
+  rangePlots('osney/west/brick-pair',[-824.1,432],[-823.4,439.4],2,brick,5.42,8.74,[-793.6,428,-792.6,436],[3.17,3.17],
+    scullery,{band:true})
+  rangePlots('osney/west/deep-pair',[-821.3,458.8],[-819.8,470.4],2,red,5.53,10.31,[-790.7,455,-789.4,467],[4.83,4.83],
+    scullery,{dress:'arch',windows:2,bars:2})
+  rangePlots('osney/west/south-red',[-819.8,470.4],[-817.5,489.7],5,brick,5.32,7.08,[-789.4,467,-787.7,486],[3.42,3.42,2.86,2.86,3.27],
+    scullery,{dress:'stone',bars:2})
+  rangePlots('osney/west/school-row',[-817.5,489.7],[-815,516.1],6,stock,5.47,7.54,[-787.7,486,-785.7,507],[3.74,3.74,4.27,4.27,3.17,3.17],
+    scullery,{dress:'stone',bars:2,band:'red'})
+  // On the outer bank keep the gaps before Swan Street and the rear lane.
+  rangePlots('osney/west/bank-end',[-836.8,392.5],[-837.6,387.5],1,stock,5.27,5.91,null,[],
+    scullery,{windows:2,bars:2})
+  rangePlots('osney/west/bank-three',[-835.6,404],[-836.6,394],3,brick,5.51,8.14,null,[],
+    scullery,{dress:'stone',bars:2})
+  rangePlots('osney/west/bank-pairs',[-833,431.4],[-835.6,404],5,stock,5.59,8.51,[-860.1,433.9,-849.6,405.6],[4.49,4.49,3.34,4.17,4.17],
+    scullery,{windows:'bank',dress:'arch',band:'red',bars:1})
+  rangePlots('osney/west/lane-end',[-826.5,515.2],[-828,488.9],5,brick,5.54,7.42,[-849.8,516,-851,490.1],[2.93,3.48,3.48,4.15,4.15],
+    scullery,{first:-1,bars:2,dress:'stone',windows:[2,3]})
+  // 1908 Doyley Road. See appraisal p 18 fig 39.
+  rangePlots('osney/west/doyley',[-764.7,564],[-779.2,567.9],3,red,5.61,7.47,[-761.1,580,-775.7,583],[3.5,3.5,3.16],
+    scullery,{bars:1,windows:'bank',band:true,dress:'arch'})
   return plots
 }

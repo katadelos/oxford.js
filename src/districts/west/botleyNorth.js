@@ -1,67 +1,13 @@
-import {run,face,wall,sash,door,opening,arch,stack,pi,sides,iron,cream,stone,brick,slate} from '../../architecture/range.js'
+import {run,face,wall,door,opening,arch,stack,pi,sides,iron,cream,stone,brick,slate} from '../../architecture/range.js'
 import {range,works,worksLight,loading,lantern} from './thomasFabric.js'
+import {estatePoint as point} from './botleyBinseyTerraces.js'
+import {botleyNorthTerraces} from './botleyNorthTerraces.js'
 
-// Binsey Lane estate, c.1914. City Engineer's deposited plan 30 (1903)
-// reproduced in Liz Woolley, Kingerlee 150, pp 27–28. OS 25-inch Osney
-// inset, plots 39–40, for the actual divisions and buildings. Measure
-// across and along the parallel streets from the foot of Helen Road.
-const angle=Math.atan2(65,145),c=Math.cos(angle),s=Math.sin(angle)
+// Binsey Lane estate, 1914. City Engineer's deposited plan 30 (1903)
+// and OS 25-inch Osney inset, plots 39–40.
 const red='#9f513b',russet='#a35841',tile='#804838'
-function point(u,v){
-  return [-1046+u*c+v*s,255-u*s+v*c]
-}
 function boundary(u,v,U,V,h=1.3){
   return wall(...point(u,v),...point(U,V),h,brick)
-}
-
-// Cowan's photograph on p 28 shows the recessed paired doorways,
-// black coping, three lights and continuous eaves of the 1905–06 rows.
-// Earth at -1072,185 and -1145,132, EA 1 m DSM less DTM: 7.5–8.5 m
-// ridges. Shorten the divisions at the diagonal park path and at the
-// Botley Road plots. The washhouse detail repeats the Helen Road type.
-function terraces(houses){
-  function row(u,v,V,count,garden,rear,col=red){
-    const f=houses(...point(u,v),...point(u,V),count,col,garden,0)
-    const side=Math.sign(V-v)
-    for(let i=0;i<count;i++){
-      const t=v+(V-v)*i/count
-      const end=typeof rear==='number'?rear:rear(t)
-      const depth=(end-u)*side-7.32
-      if(depth<1)continue
-      const x=f.w*(i/count-.5)
-      f.box(x,.38,-7.32-depth/2,.14,1.48,depth,'#80634e')
-      f.obstacle(x,-7.32-depth/2,.14,depth)
-    }
-    f.box(0,2.57,.063,f.w,.078,.096,cream)
-    // Close the receding gable plot but leave both street ends open.
-    const limit=typeof rear==='number'?rear:rear(V)
-    if((limit-u)*side>8)boundary(u+7.32*side,V,limit,V,1.09)
-  }
-  // Binsey Lane. The run stops at the open playground.
-  row(-55.05,-129.53,-84.08,9,1.96,-31.95,russet)
-  boundary(-31.95,-129.53,-31.95,-84.08)
-  // Helen Road west: a passage between the eight and the four.
-  row(-8.89,-107.12,-145.07,8,2.74,-31.3)
-  row(-8.14,-84.39,-103.79,4,2.14,-31.3)
-  row(-7.66,-10.37,-61.32,11,1.93,t=>Math.max(-56.38,t*c/s+1))
-  // A distinct, deeper end house at the park, then a continuous east row.
-  const head=run(...point(6.2,-135.36),...point(6.2,-126.88))
-  range(head,8.36,5.83,2.47,brick)
-  door(head,2.84,1.05,2.43,'#284139')
-  for(const x of [-2.83,0]){
-    opening(head,x,1.66,1.71,1.53,3)
-    opening(head,x,4.28,1.71,1.53,3)
-  }
-  stack(head,-3.22,8.17,-4.18,4,red)
-  row(6.74,-126.88,-.77,26,1.69,28.65)
-  boundary(28.65,-121,28.65,11.84)
-  // Henry Road. Beyond the last eight houses the bakery has no garden.
-  row(49.57,14.98,-96.38,23,1.49,t=>Math.max(29.3,t*c/s+1.2,-54-t),russet)
-  row(62.2,-59.92,-22.15,8,1.58,t=>Math.min(95.8,78.64+(t+60)*.52),russet)
-  const end=run(...point(62.34,-68.03),...point(62.34,-59.92))
-  range(end,6.3,5.62,1.91,red)
-  door(end,-2.46,1.03,2.46,iron)
-  for(const x of [-.19,2.4])for(const y of [1.58,4.13])sash(end,x,y,1.23,1.62,2)
 }
 
 // St Frideswide's Boys' School, between 23 and 25 Helen Road. Oxford
@@ -181,7 +127,7 @@ function bakery(){
 }
 
 export function botleyNorth(houses){
-  terraces(houses)
+  botleyNorthTerraces()
   school()
   laundry()
   bakery()

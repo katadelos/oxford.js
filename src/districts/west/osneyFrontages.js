@@ -1,7 +1,11 @@
+import {streetRange,projection} from '../../architecture/stoneRange.js'
+import {crossGable} from '../../architecture/gable.js'
+import {retain} from '../../core/placement.js'
+import {gradedSill,groundLevel} from '../../architecture/range.js'
 import {run,face,pitch,arch,opening,sash,door,stack,wall,pi,sides,iron,stone,cream,pane,slate,brick,oak,gilt} from '../../architecture/range.js'
 import {bay} from '../central/cornmarketWest.js'
 import {frontage} from '../george/georgeSE.js'
-import {masonry} from '../../architecture/materials.js'
+import {material,masonry} from '../../architecture/materials.js'
 import {range,worksLight,loading,lantern,dormer} from './thomasFabric.js'
 
 // Round-headed iron lights with a radiating fan above the transom. The
@@ -246,72 +250,105 @@ function gatehouse(){
 // T. H. Kingerlee's home. Oxford Heritage Walks IV pp 13–14. The later
 // newsagent and hotel names are omitted. Street bays and gabled attic
 // windows measured from Earth, rear additions and paint are conjectural.
-function botleyFront(){
-  const street=run(-603.5,277.3,-642,281)
-  const w=street.w/7
+// Kelly 1911 p 228 (Leicester 51933) lists the grocer and post
+// office at 3. July 2022 panorama from -627.60,263.30 shows basement
+// sashes below the canted parlours, then two flat pairs under the rake.
+function frideswideTerrace(prefix){
+  const street=run(-603.5,277.3,-642,281),w=street.w/7,d=10.7
+  const source='OS 25-inch SP 503 062. Kelly 1911 p 228. Oxford Heritage Walks IV pp 13–14. Street View July 2022.'
+  const inferred='Basement levels, original door colours, kitchen openings and shop case.'
+  const light=(f,id,x,y,width,height,lights=2)=>f.opening({id,x,y,width,height,lights,kind:'sash',rows:2})
   for(let i=0;i<7;i++){
     const f=face(street,(i-3)*w,0)
     f.w=w
     const h=i===0?8.99:8.41,c=i>3?'#b29e7d':i===0?'#d3c39d':'#a57a57'
-    const rear=range(f,10.7,h,i===0?3.29:3.65,c,slate,i===0?1:0,i>3?'ashlar':'brick')
+    const wall=material('brick',c)
+    const {front,rear,ends}=streetRange({id:prefix+(3+2*i),period:1914,source,inferred,
+      depth:d,eaves:h,storeys:3,wall,gableEnds:i===0?[-1]:undefined,frontDepth:.34,
+      roof:{type:'pitched',rise:i===0?3.29:3.65,cover:slate}},f)
     if(i===0){
-      frontage(f,[-w/2,0],[w/2,0]).shop('','grocer','#303c44',1.28)
-      for(const y of [4.87,7.44])for(const j of sides)sash(f,j*1.28,y,1.16,1.61,2)
-      const end=face(f,-w/2,-5.35,-pi/2)
-      for(const y of [1.76,4.87,7.44])for(const j of sides)sash(end,j*2.74,y,1.29,1.51,2)
+      front.shop({id:'post-office',entry:1,width:w-.12,trade:'jars',lights:3,tint:'#303c44'})
+      for(const y of [4.87,7.44])for(const j of sides)light(front,'light-'+y+j,j*1.28,y,1.16,1.61)
+      for(const y of [1.76,4.87,7.44])for(const j of sides)light(ends[-1],'return-'+y+j,j*2.74,y,1.29,1.51)
     }else{
-      const k=i%2===0?1:-1
-      const x=.81*k
-      door(f,-k*1.66,1.09,2.52,i%3?oak:'#33443d')
-      arch(f,-k*1.66,2.57,.741,.44,.169,.169,stone)
-      sash(f,-k*1.66,4.79,1.02,1.76,2)
-      f.box(x,.426,.51,2.77,1.09,1.01,c)
-      f.block(x,.51,2.77,1.01)
-      for(const y of [1.93,5.07]){
-        bay(f,x,y,3.21,2.03,stone,cream,2,1.03)
-        f.box(x,y+1.31,.53,3.09,.209,1.21,stone)
+      const k=i%2===0?1:-1,x=.81*k,entry=-k*1.66
+      const sill=gradedSill(f,entry,1.16,1.32)
+      front.door({id:'raised-door',x:entry,z:-.232,width:1.072,sill,height:2.127,fanlight:'round',
+        fanHeight:.513,paint:k>0?oak:'#33443d',trim:cream})
+      arch(f,entry,sill+2.13,.637,.584,.129,.16,stone)
+      const step=(sill-groundLevel(f,entry,2.49))/8
+      for(let j=0;j<8;j++){
+        const top=sill-j*step-.021
+        f.box(entry,top/2-.27,.027+j*.299,1.273,top+.54,j?.316:.562,stone)
       }
-      f.box(x,3.48,.46,2.88,.764,1.09,c)
-      f.box(x,6.62,.51,3.02,.37,1.23,slate)
-      for(const j of sides)sash(f,x+j*.641,7.54,1.01,1.37,2)
-      const g=face(f,x,0)
-      g.gable(0,h,.077,.226,2.15,3.87,c,pi/2)
-      pitch(face(g,0,-1.42,pi/2),0,h,-.01,3.18,3.72,2.16,slate,c)
-      for(const j of sides)g.beam(j*1.97,h-.069,.277,0,h+2.22,.277,.158,cream)
-      g.box(0,9.32,.192,.311,.431,.127,stone)
+      f.block(entry,1.132,1.31,2.264,false)
+      const bars=retain(f,'raised-stair')
+      for(const side of sides){
+        const a=entry+side*.655
+        bars.beam(a,sill+.823,.082,a,sill+.823-7*step,2.19,.055,iron)
+        for(let j=0;j<=7;j++)bars.box(a,sill+.38-j*step,.082+j*.299,.039,.889,.038,iron)
+      }
+      f.box(entry,groundLevel(f,entry,4)-.087,3.946,1.35,.266,3.359,'#a28d78')
+      front.aperture({x,width:3.04,base:-.495,top:4.165,part:'parlour'})
+      front.bay({id:'parlour',x,width:3.04,frontWidth:2.1,projection:1.09,lights:2,columns:1,base:-.495,
+        top:4.165,plinth:c,surround:cream,trim:cream,tiers:[{y:.793,height:1.02},{y:2.91,height:1.906}],
+        courses:[1.584],roof:{out:.093,y:4.21,ridge:[[-.81,4.639,0],[.81,4.639,0]],colour:slate}})
+      f.block(x,.545,3.04,1.09,false)
+      light(front,'landing',entry,5.338,1.022,1.715)
+      for(const y of [5.43,7.54]){
+        for(const j of sides)light(front,'pair-'+y+j,x+j*.592,y,1.02,y>6?1.376:1.633,1)
+        f.box(x,y+(y>6?.78:.916),.038,2.562,.173,.139,stone)
+      }
+      const gable=crossGable(front,'attic',{x,width:3.736,eaves:h,rise:2.15,depth:3.31,wall,cover:slate,coping:cream})
+      gable.box(0,h+.853,.055,.311,.431,.127,stone)
       if(i%2)stack(f,w/2-.36,h+3.69,-5.34,5,brick)
-      // Forecourt walls and openings in line with the paired front doors.
-      const edge=face(f,x,5.63)
-      edge.box(0,.28,0,3.47,.944,.326,c)
-      edge.box(0,.78,0,3.58,.154,.414,cream)
+      const edge=face(f,x,5.63),rail=retain(edge,'forecourt')
+      const y=groundLevel(f,x,5.63)
+      edge.box(0,y+.28,0,3.47,.944,.326,wall)
+      edge.box(0,y+.78,0,3.58,.154,.414,cream)
       edge.block(0,0,3.47,.311,false)
-      for(let j=-9;j<=9;j++)edge.box(j*.179,1.09,0,.044,.647,.041,iron)
-      edge.box(0,1.29,0,3.42,.051,.067,iron)
-      for(const j of sides)edge.box(j*1.718,.513,0,.342,1.51,.352,stone)
+      for(let j=-9;j<=9;j++)rail.box(j*.172,y+1.09,0,.035,.647,.039,iron)
+      rail.box(0,y+1.29,0,3.42,.051,.067,iron)
+      for(const j of sides)edge.box(j*1.718,y+.513,0,.342,1.51,.352,stone)
+      f.cyl(k*(w/2-.179),h/2,.118,.051,.054,h,iron,7)
     }
-    for(const y of [1.86,4.77,7.51])for(const j of sides)sash(rear,j*1.23,y,1.18,1.42,2)
+    for(const y of [1.86,4.77,7.51])for(const j of sides)light(rear,'back-'+y+j,j*1.23,y,1.18,1.42)
+    for(const z of [.12,-d-.12])f.box(0,h-.043,z,w,.126,.172,iron)
+    const end=10.58
+    f.box(-w/2,.382,-d-end/2,.153,1.63,end,'#735441')
+    f.block(-w/2,-d-end/2,.153,end,false)
+    f.box(0,.393,-d-end,w,1.674,.145,wall)
+    f.block(0,-d-end,w,.145,false)
   }
+}
+
+function bridgeHouse(id){
   // Detached western house, with a projecting pair of gabled end bays.
   const house=run(-642.84,282.96,-659.7,284.31)
-  const rear=range(house,10.25,8.67,3.61,'#ab825f')
+  const {model,front,rear,ends}=streetRange({id,period:1914,
+    source:'Oxford Heritage Walks IV pp 13–14. OS SP 503 062.',inferred:'Bay sections and rear joinery.',
+    depth:10.25,storeys:3,eaves:8.67,wall:material('brick','#ab825f'),gableEnds:sides,
+    roof:{type:'pitched',rise:3.61,cover:slate}},house)
   for(const k of sides){
-    const g=face(house,k*5.64,1.14)
-    g.w=5.74
-    range(g,5.67,8.91,3.34,'#a57852',slate,1)
-    for(const y of [1.87,5.21])bay(g,0,y,3.24,2.04,stone,cream,3,.937)
-    g.box(0,.432,.44,2.74,1.16,.934,stone)
-    g.block(0,.44,2.74,.934)
-    g.box(0,3.48,.513,2.83,.74,1.07,stone)
-    g.box(0,6.47,.513,3.03,.241,1.19,slate)
-    opening(g,0,8.18,2.01,1.74,2)
-    for(const j of sides)g.beam(0,12.34,.204,j*2.92,8.88,.204,.184,cream)
-    const side=face(house,k*(house.w/2+.058),-5.11,k*pi/2)
-    for(const y of [1.94,5.18,7.71])for(const j of sides)sash(side,2.46*j,y,1.37,1.66)
+    const g=face(house,k*5.64,1.14),brickwork=material('brick','#a57852')
+    // Only the first 1.14 m projects. The gabled roof continues back
+    // to the main pitch, with no second solid shell inside the house.
+    const wing=projection(model,'wing-'+k,g,{width:5.64,base:-1.12,top:8.91,depth:1.14,wall:brickwork})
+    g.block(0,-.57,5.64,1.14)
+    crossGable(wing,'rake',{x:0,width:5.74,depth:5.97,eaves:8.91,rise:3.34,wall:brickwork,cover:slate,coping:cream})
+    wing.aperture({x:0,width:3.24,base:-.3,top:6.47,part:'bay'})
+    wing.bay({id:'bay',x:0,width:3.24,projection:.937,frontWidth:2.316,base:-.3,top:6.47,
+      lights:3,columns:1,tiers:[{y:1.87,height:2.04},{y:5.21,height:2.04}],courses:[3.226,3.831],surround:stone,trim:cream})
+    g.block(0,.469,3.24,.937,false)
+    wing.opening({id:'attic',x:0,y:8.107,width:2.01,height:1.478,kind:'sash',lights:2,rows:4})
+    for(const y of [1.94,5.18,7.71])for(const j of sides)
+      ends[k].opening({id:'end-'+y+j,x:2.46*j,y,width:1.37,height:1.66,kind:'sash',lights:3,rows:4})
     stack(house,k*7.14,12.38,-5.11,4,brick)
-    for(const y of [1.87,5.13,7.74])for(let i=0;i<3;i++)sash(rear,k*(1.26+i*2.5),y,1.41,1.62)
+    for(const y of [1.87,5.13,7.74])for(let i=0;i<3;i++)
+      rear.opening({id:'back-'+y+k+i,x:k*(1.26+i*2.5),y,width:1.41,height:1.62,kind:'sash',lights:2,rows:4})
   }
-  door(house,0,1.51,2.68)
-  opening(house,0,5.05,2.44,1.91,3)
+  front.door({id:'entrance',x:0,width:1.51,height:2.28,paired:true,fanlight:'square',fanHeight:.4})
+  front.opening({id:'hall',x:0,y:5.05,width:2.44,height:1.91,kind:'sash',lights:3,rows:4})
   dormer(house,0,8.67,3.61,10.25)
   wall(-659.86,278.34,-652.42,277.83,.83)
   wall(-649.77,277.51,-643.27,276.67,.83)
@@ -321,5 +358,6 @@ export function osneyFrontages(s){
   electricWorks(s)
   kite()
   gatehouse()
-  botleyFront()
+  frideswideTerrace('botley-road/frideswide-')
+  bridgeHouse('botley-road/bridge-house')
 }

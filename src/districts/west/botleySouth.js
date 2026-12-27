@@ -1,3 +1,6 @@
+import {streetRange} from '../../architecture/stoneRange.js'
+import {material} from '../../architecture/materials.js'
+import {ferryTerrace,hillViewRoad,oatlandsMeadow} from './botleyRoadTerraces.js'
 import {run,face,pitch,opening,door,sash,stack,cream,iron,slate,pi} from '../../architecture/range.js'
 import {range,loading} from './thomasFabric.js'
 
@@ -17,55 +20,10 @@ function fence(a,b,A,B){
   f.block(0,0,f.w,.14,false)
 }
 
-// Set the garden ends independently of the façades. The plots on
-// Hill View narrow and turn as Ferry Hinksey Road curves towards them.
-function terrace(bay,a,b,A,B,n,c,garden,[u,v,U,V],lights=2){
-  const f=run(a,b,A,B),w=f.w/n,d=7.43
-  const rear=range(f,d,5.73,2.31,c)
-  for(let i=0;i<=n;i++){
-    const l=(i-n/2)*w
-    fence(...f.point(l,-d),u+(U-u)*i/n,v+(V-v)*i/n)
-    if(i===n)break
-    const x=l+w/2,k=i%2?-1:1,entry=x+k*(w/2-.81),window=x-k*.77
-    door(f,entry,.94,2.27,gates[i%4])
-    f.box(entry,2.55,.073,1.05,.22,.154,'#465153')
-    f.box(entry,2.74,.108,1.46,.18,.291,cream)
-    bay(f,window,.16,2.43)
-    opening(f,window,4.34,lights===3?2.03:1.69,1.53,lights)
-    if(i%2===0){
-      const t=l+.28
-      stack(f,t,7.79,-d/2,4,clay)
-      f.cyl(t,2.88,.16,.059,.064,5.77,iron,7)
-    }
-    // Tiled path and a gate between the low coped walls.
-    const m=x-k*.72
-    f.box(m,-.038,garden/2,w-1.44,.175,garden,'#747544')
-    f.box(entry,.01,garden/2,1.14,.172,garden,'#a2876c')
-    f.box(m,.24,garden,w-1.44,.92,.245,c)
-    f.box(m,.75,garden,w-1.39,.147,.295,'#404045')
-    f.block(m,garden,w-1.44,.255,false)
-    f.box(l,.23,garden/2,.136,.86,garden,c)
-    f.block(l,garden/2,.136,garden,false)
-    if(i!==n-1||n%2===0)sash(rear,-window,4.14,1.04,1.41,2)
-    if(k<0)continue
-    const pair=i+1<n
-    const wing=face(rear,-(pair?l+w:x),0)
-    const width=pair?5.04:2.72,depth=4.75
-    wing.box(0,2.33,depth/2,width,6.12,depth,stock)
-    wing.block(0,depth/2,width,depth)
-    pitch(face(wing,0,depth/2,pi/2),0,5.39,0,depth,width,pair?1.96:1.14,slate,stock)
-    const end=face(wing,0,depth)
-    for(const side of pair?[-1,1]:[0]){
-      sash(end,side*1.22,4.05,.95,1.31,2)
-      sash(end,side*1.22,1.46,1.02,1.41,2)
-    }
-  }
-}
-
 // Alexandra Road west. The inset shows a house angled back from the
 // street between the two terraces. Earth shows a projecting pair with a
 // shared low porch. The northern roof and rear returns are approximate.
-function alexandra(houses){
+function alexandra(){
   const f=run(-1063.9,383.8,-1064.4,374.7)
   range(f,7.04,5.68,2.15,red)
   for(const k of [-1,1]){
@@ -98,7 +56,6 @@ function alexandra(houses){
   for(const k of [-1,1])opening(end,k*2.04,4.15,1.64,1.52,2)
   door(end,-2,.98,2.29,gates[2])
   opening(end,2.04,1.6,1.74,1.54,2)
-  houses(-1045.7,434.6,-1046.5,452.2,4,red,2.09,8.4)
 }
 
 // OS parcel 59a, south of the school yard. The wide shed gives way
@@ -150,35 +107,32 @@ function villas(){
   fence(...f.point(-f.w/2,-23.58),...f.point(f.w/2,-23.58))
 }
 
-// OS Osney inset, six plots opposite parcel 33. Earth (-929,339),
-// west-facing oblique, shows four canted bays and paired stacks.
-// EA 1 m DSM–DTM gives ridges near 8 m. The last pair is altered.
-// Preserve the mapped yard east of the road. Its use, roof heights
-// and finishes are uncertain, and the modern housing postdates it.
-function ferryReturn(bay){
-  const f=run(-940.7,350.96,-937.84,324.6),w=f.w/6
-  const rear=range(f,9.03,5.63,2.44,clay)
-  for(let i=0;i<6;i++){
-    const x=(i-2.5)*w,k=i%2?-1:1
-    door(f,x+k*1.42,.96,2.27,gates[i%4])
-    if(i<2)opening(f,x-k*.67,1.56,1.75,1.63,3)
-    else bay(f,x-k*.67,.17,2.36)
-    opening(f,x-k*.67,4.2,1.41,1.51,2)
-    sash(f,x+k*1.34,4.2,.81,1.45,1)
-    sash(rear,-x+k*.83,4.21,1.16,1.41,2)
-    const u=x-k*.65
-    f.box(u,.27,2.47,w-1.3,.94,.19,clay)
-    f.block(u,2.47,w-1.3,.19,false)
-    f.box(u,.794,2.47,w-1.26,.14,.27,iron)
-    if(i%2)continue
-    const wing=face(f,x+w/2,-9.03)
-    wing.w=5.08
-    const end=range(wing,5.05,5.04,1.62,red,slate,1)
-    stack(f,x+w/2,7.92,-4.52,4,clay)
-    for(const side of [-1,1])for(const y of [1.53,3.86])sash(end,side*1.27,y,1.09,1.45,2)
+// Minn 8/28, POX0102638, 24 March 1913. Looking towards the gables,
+// a close set of narrow lights at the end of a boarded shed beside a
+// gate. Its identification with the parcel 33 entrance is provisional.
+// Keep the gap to the northern store and the east side of the yard open.
+function ferryYard(){
+  const shed=run(-923.41,342.7,-925.23,362.61)
+  const {front,rear}=streetRange({id:'new-botley/ferry-shed',period:1914,
+    source:'OS SP 500 061. POX0102638, 24 March 1913.',
+    inferred:'Identification, rear doors, exact boarding and roof height.',
+    depth:3.78,eaves:3.09,storeys:1,wall:material('paint','#674b39'),
+    roof:{type:'pitched',rise:1.17,cover:slate}},shed)
+  const x=1.99-shed.w/2
+  front.opening({id:'strip',x,y:1.913,width:1.534,height:1.627,kind:'fixed',lights:5,rows:1,trim:cream})
+  for(let i=1;i<=14;i++)front.course({y:i*.205,height:.027,depth:.045,material:'#473b34'})
+  const gate=run(-922.69,335.3,-923.41,342.7)
+  for(const k of [-1,1]){
+    rear.door({id:'store-'+k,x:4.78*k,width:2.51,height:2.497,paired:true,kind:'boarded',paint:'#534136'})
+    const u=k*(gate.w/2-.888)
+    gate.box(u,.53,0,1.776,1.798,.119,'#5d4936')
+    for(const y of [.219,1.217])gate.box(u,y,.074,1.776,.139,.078,'#473428')
+    gate.beam(u+k*.782,.235,.076,u-k*.773,1.205,.076,.083,'#473428')
+    gate.box(u-k*.81,.634,.041,.201,1.967,.213,'#473428')
+    gate.block(u,0,1.776,.19,false)
   }
   for(const [a,b,A,B,d,h] of [[-922.11,329.4,-922.69,335.3,4.85,2.8],
-    [-923.41,342.7,-925.23,362.61,3.78,3.09],[-890.11,357.06,-907.77,355.51,9.6,4.04]]){
+    [-890.11,357.06,-907.77,355.51,9.6,4.04]]){
     const store=run(a,b,A,B)
     const back=range(store,d,h,d*.31,'#8d6247')
     loading(store,0,0,2.58,2.52)
@@ -187,32 +141,21 @@ function ferryReturn(bay){
 }
 
 export function botleySouth(houses,bay){
-  ferryReturn(bay)
+  ferryTerrace()
+  ferryYard()
   ferrySheds()
   // Shared plot ends, including the short end of the unfinished estate.
   fence(-1142.3,382.4,-1138.9,327.1)
   fence(-1080.3,330.4,-1085,448.5)
   fence(-1019.4,330.6,-1026.1,417.3)
   fence(-1026.1,417.3,-1031.1,453.1)
-  fence(-936.6,329.4,-947.1,401.7)
   fence(-947.1,401.7,-967.3,456.2)
-  const south=(...args)=>terrace(bay,...args)
   // The two villas by Oatlands and the detached narrow outbuilding.
   villas()
   const shed=run(-1116.6,318.2,-1116.1,304.4)
   range(shed,4.57,2.93,1.38,clay)
   for(const u of [-4.87,0,4.87])opening(shed,u,1.66,1.39,.83,3)
-  // Oatlands stops short of the field boundary on both sides.
-  south(-1120.1,383.7,-1117.6,328.4,12,red,2.14,[-1142.3,382.4,-1138.9,327.1],3)
-  south(-1103.4,330,-1106.3,394.1,14,red,2.16,[-1080.3,330.4,-1083.2,395.2],3)
-  // Alexandra Road.
-  south(-1058.5,364.5,-1057.1,331,7,clay,2.46,[-1081.9,363.2,-1080.3,330.4])
-  south(-1062.3,449.4,-1059.5,384,14,red,2.64,[-1085,448.5,-1082.6,383])
-  south(-1040.5,329.4,-1044.8,415.5,19,red,1.97,[-1019.4,330.6,-1026.1,417.3],3)
-  alexandra(houses)
-  // Hill View. Keep the change of bearing at the bend on both sides.
-  south(-1003.64,397.26,-998.4,327.2,15,clay,2.19,[-1024.4,396.7,-1019.4,330.6],3)
-  south(-1013.25,453.7,-1003.7,398,12,red,2.12,[-1031.1,453.1,-1024.4,396.7])
-  south(-983.1,325.8,-987.9,398.8,14,red,2.24,[-936.6,329.4,-947.1,401.7])
-  south(-987.9,398.8,-997.7,455.4,11,clay,2.11,[-947.1,401.7,-967.3,456.2])
+  oatlandsMeadow()
+  alexandra()
+  hillViewRoad()
 }

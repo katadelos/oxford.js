@@ -1,4 +1,6 @@
-import {gradedSill,run,face,pitch,door,sash,opening,arch,stack,pi,sides,iron,oak,gilt,cream,slate} from '../../architecture/range.js'
+import {building} from '../../architecture/building.js'
+import {islandRow,islandGarden} from './osneyIslandRows.js'
+import {gradedSill,groundLevel,run,face,pitch,door,sash,opening,arch,stack,pi,sides,iron,oak,gilt,cream,slate} from '../../architecture/range.js'
 import {scullery} from './osneyWest.js'
 import {range,worksLight,loading} from './thomasFabric.js'
 import {streetRange} from '../../architecture/stoneRange.js'
@@ -92,18 +94,19 @@ function serviceYard(){
 // glazed brick stall riser survive at 16. The fascia and wares are unknown.
 function shop(){
   const f=run(-754.82,410.42,-754.02,416.02),blue='#37505a'
-  const back=range(f,8.1,5.67,2.13,'#dccdb2',slate,0,'ashlar')
+  const {front,rear:back}=streetRange({id:'osney/bridge/16',period:1914,
+    source:'Osney Town appraisal fig 38. Kelly 1911 p 229 (Leicester 51934).',
+    inferred:'Display contents, lettering and colour unknown.',storeys:2,depth:8.1,eaves:5.67,
+    wall:material('render','#dccdb2'),roof:{type:'pitched',rise:2.13,cover:slate}},f)
   for(const k of sides){
-    sash(f,k*1.18,4.43,.92,1.54)
-    sash(back,k*1.18,4.29,1,1.39)
+    front.opening({id:'chamber-'+k,x:k*1.18,y:4.43,width:.92,height:1.54,kind:'sash',lights:3,rows:4})
+    back.opening({id:'yard-'+k,x:k*1.18,y:4.29,width:1,height:1.39,kind:'sash',lights:2,rows:4})
   }
-  masonry(f,0,1.34,.061,f.w,2.79,.16,'#783f30',0,'brick')
-  const front=face(f,0,.15)
-  opening(front,-.67,1.71,3.57,1.36,5)
-  door(front,1.84,.92,2.24,blue)
-  opening(front,1.84,2.49,.89,.29,3,0)
-  front.box(0,2.96,.06,f.w,.54,.18,blue)
-  for(const y of [2.67,3.26])front.box(0,y,.17,f.w+.1,.09,.23,oak)
+  front.opening({id:'case',x:-.67,y:1.72,width:3.72,height:1.72,kind:'fixed',lights:5,rows:1,trim:cream})
+  front.door({id:'entry',x:1.84,width:.98,sill:.135,height:2.09,kind:'glazed',paint:blue,trim:cream,fanlight:'square',fanHeight:.35})
+  front.course({y:.4,height:.83,z:.012,depth:.096,material:material('brick','#783f30')})
+  front.box(0,2.96,.061,f.w,.54,.18,blue)
+  for(const y of [2.67,3.26])front.box(0,y,.117,f.w+.1,.09,.23,oak)
   f.box(0,6.86,-2.29,1.36,1.21,1.89,slate)
   f.box(0,7.51,-2.29,1.54,.14,2.11,slate)
   sash(face(f,0,-1.345),0,6.91,.97,.84,2)
@@ -122,9 +125,20 @@ function cartway(){
     masonry(f,u,1.14,-depth/2,.2,3.26,depth,brick,0,'brick')
     f.block(u,-depth/2,.2,depth)
   }
-  masonry(f,0,4.17,-depth/2,f.w,2.8,depth,brick,0,'brick')
+  const wall=material('brick',brick)
+  const model=building(f,{id:'osney/bridge/cartway',width:f.w,depth,eaves:5.57,storeys:2,period:1914,wall,
+    source:'OS 25-inch Osney inset SP 502 059, crossed entry.',inferred:'Clear height and soffit framing.',
+    roof:{type:'pitched',rise:2.14,cover:slate}})
+  f.box(0,groundLevel(f,0,-depth/2)-.122,-depth/2,f.w-.4,.327,depth,'#978777')
+  model.part('opening',{kind:'passage',x:0,y:1.325,width:f.w-.4,height:2.65})
+  f.box(0,4.17,-depth/2,f.w,2.8,depth-.32,wall)
+  for(const k of sides){
+    const leaf=model.elevation(k>0?'street':'yard',k>0?f:face(f,0,-depth,pi),{base:2.77,skin:true})
+    leaf.opening({id:'chamber',x:0,y:4.19,width:1.04,height:1.33,kind:'sash',lights:3,rows:4})
+    leaf.box(0,5.52,.099,f.w,.12,.16,iron)
+  }
+  for(let i=1;i<=5;i++)f.box(0,2.726,-depth*i/6,f.w-.4,.103,.161,oak)
   f.box(0,2.79,.025,f.w,.24,.26,oak)
-  sash(f,0,4.19,1.04,1.33)
   pitch(f,0,5.57,-depth/2,f.w,depth,2.14,slate,brick)
 }
 
@@ -151,6 +165,8 @@ function school(){
 // 22 ends the left-handed row. At 23 the quoin turns into the entry,
 // the belt continues through 24–26 but the little upper sash does not.
 export function bridgeCottages(){
+  shop()
+  cartway()
   const plots=[]
   const north=run(-753.3,422.01,-751.12,443.86)
   const south=run(-750.99,445.1,-749.01,462.45)
@@ -214,6 +230,7 @@ export function bridgeCottages(){
   for(let i=0;i<9;i++)gate.box(((i+.5)/9-.5)*gate.w,.95,-.29,gate.w/9-.006,1.84,.059,'#475645')
   for(const k of sides)gate.box(k*(gate.w/2-.06),.94,-.26,.12,2,.14,oak)
   gate.obstacle(0,-.29,gate.w,.13)
+  for(const plot of bridgeStreetRows())islandGarden(...plot)
   return plots
 }
 
@@ -225,27 +242,54 @@ export function bridgeCottages(){
 export function osneyBridgeStreet(s,row,backPlot){
   hollyBush()
   serviceYard()
-  shop()
   school()
-  cartway()
-  row(-761.6,350.56,-760.24,364.94,3,brick,5.55,7.13,'',[-733.4,347.4,-731.9,361.8])
-  row(-760.24,364.94,-757.73,387.5,5,stock,5.48,7.26,'',[-731.9,361.8,-729.3,384.3])
-  row(-757.73,387.5,-756.43,400.06,3,brick,5.69,7.56,'',[-729.3,384.3,-727.7,396.8])
-  row(-756.43,400.06,-754.82,410.42,3,stock,5.39,7.28,'',[-727.7,396.8,-726.8,407.1])
-  row(-754.02,416.02,-753.3,422.01,1,lime,5.7,11.73,'',[-726.2,412.9,-725.7,418.9])
   for(const plot of bridgeCottages())backPlot(...plot)
-  row(-749.01,462.45,-746.54,486.12,5,brick,5.47,7.31,'',[-722.2,459.3,-720.6,483])
-  row(-746.54,486.12,-745.24,501.61,3,stock,5.67,7.57,'',[-720.6,483,-719.5,498.5])
+}
 
-  row(-769.87,347.33,-771.12,336.05,2,red,6.23,8.48,'band')
-  row(-768.21,363.88,-769.32,351.9,2,brick,5.52,6.71,'',[-799.7,367.2,-800.7,355.3])
-  row(-765.99,386.68,-768.21,363.88,5,stock,5.52,7.31,'',[-797.1,389.8,-799.7,367.2])
-  row(-763.23,410.74,-765.99,386.68,6,brick,5.55,7.16,'',[-794.7,413.8,-797.1,389.8])
-  row(-760.88,433.24,-763.23,410.74,6,stock,5.43,7.36,'',[-792.4,436.5,-794.7,413.8])
-  row(-758.74,453.41,-760.88,433.24,5,brick,5.55,7.75,'',[-790.6,456.7,-792.4,436.5])
-  row(-756.58,474.1,-758.74,453.41,5,stock,5.48,7.36,'',[-788.8,477.3,-790.6,456.7])
-  row(-754.69,490.18,-756.58,474.1,4,brick,5.48,7.71,'',[-787.1,493.4,-788.8,477.3])
-  row(-754.25,495.48,-754.69,490.18,1,stock,5.69,8.94,'',[-786.6,498.6,-787.1,493.4])
-  row(-753.5,504.87,-754.25,495.48,3,brick,5.35,7.98,'',[-785.7,508.1,-786.6,498.6])
-  row(-753.25,508.54,-753.5,504.87,1,stock,5.48,12.39,'',[-785.4,511.8,-785.7,508.1])
+function bridgeStreetRows(){
+  const plots=[]
+  const rangePlots=(...args)=>plots.push(...islandRow(...args))
+  rangePlots('osney/bridge/upper-east',[-761.6,350.56],[-760.24,364.94],3,brick,5.55,7.13,[-733.4,347.4,-731.9,361.8],[2.67,2.67,3.23],
+    scullery,{windows:[0],hands:[1,-1,-1],dress:'stone'})
+  rangePlots('osney/bridge/above-shop',[-760.24,364.94],[-757.73,387.5],5,stock,5.48,7.26,[-731.9,361.8,-729.3,384.3],[3.2,3.2,3.8,4.4,4.4],
+    scullery,{render:true,dress:'stone',first:-1,windows:[1]})
+  rangePlots('osney/bridge/middle-east',[-757.73,387.5],[-756.43,400.06],3,brick,5.69,7.56,[-729.3,384.3,-727.7,396.8],[4.6,4.6,3.33],
+    scullery,{band:true,round:true})
+  rangePlots('osney/bridge/narrow',[-756.43,400.06],[-754.82,410.42],3,stock,5.39,7.28,[-727.7,396.8,-726.8,407.1],[2.72,2.72,2.85],
+    scullery,{first:-1,bars:2})
+  rangePlots('osney/bridge/deep-east',[-754.02,416.02],[-753.3,422.01],1,lime,5.7,11.73,[-726.2,412.9,-725.7,418.9],[2.9],
+    scullery,{windows:2,render:true,dress:'stone'})
+  rangePlots('osney/bridge/east-lower',[-749.01,462.45],[-746.54,486.12],5,brick,5.47,7.31,[-722.2,459.3,-720.6,483],[3.85,4.4,4.4,3.77,3.77],
+    scullery,{first:-1,bars:2,windows:[0,4],dress:'arch'})
+  // Kelly 1911 p 229 (Leicester 51934) places the grocers at 34–36
+  // here before the South Street turn. Shop extent and stock inferred.
+  rangePlots('osney/bridge/grocery',[-746.54,486.12],[-745.24,501.61],3,stock,5.67,7.57,[-720.6,483,-719.5,498.5],[3.29,3.29,2.96],
+    scullery,{shops:{0:'jars',1:'jars'},windows:[0,1],dress:'stone'})
+
+  // Return up the opposite side. The first pair backs onto the coach yard.
+  rangePlots('osney/bridge/coach-pair',[-769.87,347.33],[-771.12,336.05],2,red,6.23,8.48,null,[],
+    scullery,{band:true,windows:2})
+  rangePlots('osney/bridge/yard-pair',[-768.21,363.88],[-769.32,351.9],2,brick,5.52,6.71,[-799.7,367.2,-800.7,355.3],[4.41,4.41],
+    scullery,{dress:'stone',bars:2})
+  rangePlots('osney/bridge/upper-west',[-765.99,386.68],[-768.21,363.88],5,stock,5.52,7.31,[-797.1,389.8,-799.7,367.2],[2.88,3.34,3.34,4.14,4.14],
+    scullery,{first:-1,windows:[3],bars:2})
+  rangePlots('osney/bridge/west-six',[-763.23,410.74],[-765.99,386.68],6,brick,5.55,7.16,[-794.7,413.8,-797.1,389.8],[3.52,3.52,3.91,3.91,2.65,2.65],
+    scullery,{band:true})
+  rangePlots('osney/bridge/west-middle',[-760.88,433.24],[-763.23,410.74],6,stock,5.43,7.36,[-792.4,436.5,-794.7,413.8],[3.4,3.4,2.97,2.97,3.52,3.52],
+    scullery,{dress:'stone',bars:2})
+  rangePlots('osney/bridge/west-render',[-758.74,453.41],[-760.88,433.24],5,brick,5.55,7.75,[-790.6,456.7,-792.4,436.5],[3.41,4.15,4.15,4.29,4.29],
+    scullery,{render:true,dress:'stone',first:-1})
+  rangePlots('osney/bridge/west-lower',[-756.58,474.1],[-758.74,453.41],5,stock,5.48,7.36,[-788.8,477.3,-790.6,456.7],[3.65,3.65,2.92,2.92,3.92],
+    scullery,{band:'red',bars:2})
+  rangePlots('osney/bridge/west-cottages',[-754.69,490.18],[-756.58,474.1],4,brick,5.48,7.71,[-787.1,493.4,-788.8,477.3],[3.26,3.26,4.03,4.03],
+    scullery,{dress:'stone',first:-1})
+  // The wider opening at 69 survives (appraisal p 17). The exact
+  // correspondence of the deeper plot with that shop is inferred.
+  rangePlots('osney/bridge/deep-west',[-754.25,495.48],[-754.69,490.18],1,stock,5.69,8.94,[-786.6,498.6,-787.1,493.4],[4.72],
+    scullery,{shops:{0:null},dress:'stone'})
+  rangePlots('osney/bridge/school-cottages',[-753.5,504.87],[-754.25,495.48],3,brick,5.35,7.98,[-785.7,508.1,-786.6,498.6],[2.89,2.89,3.46],
+    scullery,{dress:'stone',bars:2,hands:[1,1,1]})
+  rangePlots('osney/bridge/school-end',[-753.25,508.54],[-753.5,504.87],1,stock,5.48,12.39,[-785.4,511.8,-785.7,508.1],[2.48],
+    scullery,{dress:'stone',bars:2})
+  return plots
 }
