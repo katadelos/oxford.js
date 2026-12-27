@@ -124,27 +124,25 @@ function porch(f,id,x,sill,colour,round){
   }
 }
 
-// POX0118912. The Windmill gable projects the full two storeys. Its
-// ridge runs into the main pitch, with white boards along both rakes.
-function parlour(f,id,x,width,eaves,depth,rise,style,wall){
-  const tall=style==='gable',square=tall||style==='square'
-  const projection=tall?.79:.83,frontWidth=square?width:width-.98
-  const top=tall?eaves:2.66
-  const tiers=[{y:1.586,height:1.59}]
-  if(tall)tiers.push({y:eaves-1.12,height:1.61})
-  f.bay({id,x,width,frontWidth,projection,tiers,lights:square?3:1,columns:square?1:2,
-    returnLights:1,rows:2,base:-.47,top,plinth:wall.tint,surround:dress,trim:paint,
-    courses:tall?[2.75]:[],roof:tall?undefined:{colour:slate,out:.077,
-      ridge:[[-frontWidth*.31,3.04,0],[frontWidth*.31,3.04,0]]}})
+// POX0118912. Carry the brick apron round both returns. The two
+// lowest eaves on Windmill bring its upper edge down to the sill bed.
+function parlour(f,id,x,width,host,{style,lowerPiers}){
+  const {wall,eaves}=host
+  const projection=style==='gable'?.79:.83
+  const bay={id,x,width,projection,base:-.47,surround:dress,trim:paint}
   f.obstacle(x,projection/2,width,projection)
-  if(!tall)return
-  f.box(x,3.164,projection+.007,width,.612,.038,wall)
-  for(const k of sides)f.box(x+k*width/2,3.164,projection/2,.041,.612,projection,wall)
-  const r=width*.523,total=projection+r*depth/(2*rise),g=face(f,x,projection)
-  g.gable(0,eaves,-.091,.19,r,width,wall,pi/2)
-  pitch(face(g,0,-total/2,pi/2),0,eaves,0,total,width,r,slate,wall,[])
-  for(const k of sides)g.beam(k*(width/2+.063),eaves+.01,.084,0,eaves+r+.104,.084,.108,trim)
-  g.beam(0,eaves+.025,.048,0,eaves+r,.048,.081,trim)
+  if(style==='gable'){
+    const y=eaves-1.12,height=1.61
+    f.bay({...bay,courses:[2.75],tiers:[
+      {y:1.586,height:1.59,surround:lowerPiers,apron:{wall}},
+      {y,height,apron:{wall,base:2.858,top:Math.min(3.47,y-height/2-.11)}}
+    ],gable:{host,rise:width*.523,barge:{width:.108,material:trim},post:.081}})
+    return
+  }
+  const square=style==='square',frontWidth=square?width:width-.98
+  f.bay({...bay,frontWidth,lights:square?3:1,columns:square?1:2,
+    y:1.586,height:1.59,top:2.66,plinth:wall.tint,roof:{colour:slate,out:.077,
+      ridge:[[-frontWidth*.31,3.04,0],[frontWidth*.31,3.04,0]]}})
 }
 
 // Each gabled scullery belongs to the rear plane of its own house. Face
@@ -181,10 +179,11 @@ export function row(id,from,to,count,options){
   const rise=options.rise??depth*(cottage?.298:.343)
   const host=run(...from,...to),span=host.w/count
   const wide=span>=7.8&&bay
-  const {model,front,rear,ends}=streetRange({id,from,to,period,source,
+  const range={id,from,to,period,source,
     inferred:'Heights, paint, rear openings and exact positions of wicket gates and sculleries.',
     depth,eaves,wall,frontDepth:.56,storeys:2,roof:{kind:'pitched',rise,cover},
-    gableEnds:side?[side]:undefined},host)
+    gableEnds:side?[side]:undefined}
+  const {model,front,rear,ends}=streetRange(range,host)
   for(const f of [front,rear])f.box(0,eaves-.12,.16,f.w+.058,.107,.16,iron)
   if(side)light(ends[side],'stairs',0,eaves-1.51,.76,1.05,2,4,null)
   if(!cottage){
@@ -211,7 +210,7 @@ export function row(id,from,to,count,options){
         if(cottage)front.box(door,sill+height+.083,.007,1.134,.166,.11,wall===rubble?dress:local)
         else brickHead(front,door,sill+height+fanHeight,.98,red.tint)
       }else porch(front,part+'-entry',door,gradedSill(front,door,1.2,.275),colour,wall===stock)
-      if(bay)parlour(front,part+'-bay',window,Math.min(2.61,span*.543),eaves,depth,rise,style,wall)
+      if(bay)parlour(front,part+'-bay',window,Math.min(2.61,span*.543),range,options)
       else light(front,part+'-parlour',window,1.419,narrow?.82:cottage?1.02:1.234,cottage?1.214:1.51,
         cottage?3:2,cottage?4:2,cottage?dress:red)
       if(wide){

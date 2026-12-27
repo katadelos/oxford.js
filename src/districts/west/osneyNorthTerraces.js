@@ -2,7 +2,6 @@ import {Color} from 'three'
 import {run,face,pi,sides,gradedSill,stack,iron,slate,cream,stone,wall} from '../../architecture/range.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
-import {projection,cantedPlan} from '../../architecture/masonry/facetedBay.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {retain} from '../../core/placement.js'
 
@@ -12,32 +11,21 @@ const eaves=6.24,depth=7.66
 // POX0105867 from the weir. Hipped slates continue into the main pitch.
 // The brick apron between the storeys follows the splay, but the jambs
 // and both narrow sills turn the corner in stone.
-function windowBay(f,model,id,x){
-  const g=face(f,x,0),plan=cantedPlan({width:3.26,frontWidth:1.97,projection:1.06})
-  const bay=projection(g,plan)
-  g.footprintPolygon(plan)
-  g.obstacle(0,.53,2.62,1.06)
-  for(const [base,top,finish,name] of [[-.62,.87,red,'base'],[.87,3.11,dress,'parlour'],
-    [3.11,4.01,red,'apron'],[4.01,6.09,dress,'chamber']]){
-    const part=id+'-'+name
-    const {leaves}=bay.storey(model,{id:part,base,top,wall:finish})
-    if(finish===red)continue
-    for(const [i,leaf] of leaves.entries()){
-      const upper=name==='chamber'
-      for(const u of i===1?[-.414,.414]:[0]){
-        leaf.opening({id:u<0?'left':u>0?'right':'return',kind:'sash',
-          x:u,y:upper?4.99:1.89,width:i===1?.69:.716,height:upper?1.6:1.76,
-          lights:1,rows:2,sill:false})
+function windowBay(f,id,x){
+  f.bay({id:id+'-bay',x,width:3.26,frontWidth:1.97,projection:1.06,base:-.62,top:6.09,openBase:true,
+    lights:2,aperture:.69,mullion:.138,returnAperture:.716,bars:0,surround:dress,moulded:false,
+    tiers:[{y:1.89,height:1.76,apron:{top:.87,wall:red}},
+      {y:4.99,height:1.6,apron:{base:3.11,top:4.01,wall:red}}],
+    weatherings:[.87,3.11,4.01].map(y=>({y,out:.069,rise:.04,thickness:.087,colour:dress})),
+    roof:{y:6.21,out:.19,ridge:[[0,7.54,-1.64]],colour:slate,lining:iron,hip:{width:.072,material:slate}},
+    compose(bay){
+      face(f,x,0).footprintPolygon(bay.plan)
+      for(const p of bay.facets){
+        const n=Math.round(p.width/.38)
+        for(let i=0;i<n;i++)p.plane.box(((i+.5)/n-.5)*p.width,6.023,.064,.087,.146,.216,iron)
       }
-    }
-  }
-  for(const y of [.87,3.11,4.01])bay.weather({y,out:.069,rise:.04,thickness:.087,colour:dress})
-  bay.roof({y:6.21,bed:6.09,out:.19,ridge:[[0,7.54,-1.64]],colour:slate,
-    lining:iron,hip:{width:.072,material:slate}})
-  for(const p of bay.facets){
-    const n=Math.round(p.width/.38)
-    for(let i=0;i<n;i++)p.plane.box(((i+.5)/n-.5)*p.width,6.023,.064,.087,.146,.216,iron)
-  }
+    }})
+  f.obstacle(x,.53,2.62,1.06)
 }
 
 // The door stands at the back of a brick recess. Turn the outer stone
@@ -107,7 +95,7 @@ function rearWing(f,i,x,w){
 // house seen in 2026 closes the west gap and is outside the period.
 export function osneyNorthTerraces(){
   const f=run(-735.58,302.58,-751.64,304)
-  const {model,front,rear}=streetRange({
+  const {front,rear}=streetRange({
     id:'osney/north/2-4',period:1914,storeys:2,wall:red,depth,eaves,frontDepth:.875,
     source:'OS 25-inch Osney inset. OCC Osney Town appraisal p.12. POX0105866–67, Apr 1967. Street View May 2026 at -737.78,295.13 and -748.46,295.81.',
     inferred:'Door recess depth, unpainted stone tones, rail profiles, back additions and joinery.',
@@ -119,7 +107,7 @@ export function osneyNorthTerraces(){
   rear.box(0,eaves-.062,.142,f.w,.124,.164,iron)
   for(let i=0;i<3;i++){
     const x=(i-1)*w,k=i===1?-1:1,u=x+k*1.799,v=x-k*.859,id='no-'+(i+2)
-    windowBay(f,model,id,v)
+    windowBay(front,id,v)
     entrance(front,id,u)
     const stop=u-k*.717,edge=x-k*w/2
     rail(face(f,(stop+edge)/2,2.19),Math.abs(edge-stop))

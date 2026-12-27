@@ -1,7 +1,20 @@
 import * as T from 'three'
+import {facingDepth} from '../core/facade.js'
 import {projection,cantedPlan} from './masonry/facetedBay.js'
+import {gabledRoof} from './gabledBay.js'
 import {mouldings} from './nearby.js'
 import {face,sides,trim,stone} from './range.js'
+
+// The rail runs from left abutment to right. Keep a material's bond on
+// the flat masonry and use its tint on the mitred profiles.
+function finishes(wall,faces){
+  function finish(wall){
+    const colour=new T.Color(wall.tint??wall)
+    return {wall,colour,shade:colour.clone().multiplyScalar(.61)}
+  }
+  const common=finish(wall)
+  return ['left','front','right'].map(name=>faces?.[name]?finish(faces[name]):common)
+}
 
 // A bay is a three-sided wall carrying one or more tiers of windows.
 // Width spans the abutments, frontWidth the two mitres. Equal widths
@@ -13,33 +26,47 @@ import {face,sides,trim,stone} from './range.js'
 export function cantedBay(s,spec){
   const {id,x=0,width:w,projection:depth,frontWidth=w,lights=3,returnLights=1,
     joinery='sash',columns=1,returnColumns=1,rows=joinery==='sash'?2:4,bars=1,
-    aperture,returnAperture,mullion=.108,
+    aperture,returnAperture,mullion=.108,moulded=true,
     brackets=false,surround=stone,trim:paint=trim,tiers=[{y:spec.y,height:spec.height}]}=spec
+  if(!tiers.length)throw Error(id+' needs at least one bay tier')
+  if(spec.gable&&!spec.gable.host?.roof)throw Error(id+' needs the pitched range as gable.host')
   const bottom=t=>t.y-t.height/2,head=t=>t.y+t.height/2
-  const {base=bottom(tiers[0])-.14,top=head(tiers.at(-1))+.122,courses=[]}=spec
-  s.part(id,{kind:'bay',x,y:(base+top)/2,width:w,height:top-base,projection:depth,
+  const headRise=spec.head?.height??(moulded?.122:0),eps=1e-7
+  const {base=bottom(tiers[0])-.14,top=spec.gable?.host.eaves??head(tiers.at(-1))+.122,courses=[]}=spec
+  const part=s.part(id,{kind:'bay',x,y:(base+top)/2,width:w,height:top-base,projection:depth,
     frontWidth,lights,returnLights,joinery,columns,returnColumns,rows,bars,aperture,returnAperture,mullion,
-    brackets,surround,trim:paint,tiers,courses})
+    brackets,surround,trim:paint,tiers,courses,moulded})
 
   const f=face(s,x,0),front=frontWidth/2,cut=w/2-front
   const bay=projection(f,cantedPlan(spec)),plan=bay.rail
   const span=bay.facets[0].width,mitre=depth/(cut+span)
   const quad=mouldings(f)
-  const colour=new T.Color(surround.tint??surround),shade=colour.clone().multiplyScalar(.61)
-  const lead=new T.Color('#615e54')
+  // Standard profiles use the dressing tint. A plain frame is a facing,
+  // with the same full depth and bond as the wall around a flat sash.
+  const dressing=moulded?(surround.tint??surround):surround
+  const stock=finishes(dressing)
+  const {colour,shade}=stock[1]
+  const frames=tiers.map(t=>t.surround||t.faces?finishes(t.surround??dressing,t.faces):stock)
 
-  function course(y,c,profile){
-    let last
+  function course(y,finish,profile){
+    let last,previous
     for(const [offset,h] of profile){
       const path=plan(y+h,offset)
-      if(last)for(let j=0;j<3;j++)quad(c,last[j],last[j+1],path[j+1],path[j])
+      if(last)for(let j=0;j<3;j++){
+        const {wall,colour}=finish[j]
+        if(previous===0&&offset===0&&(!moulded||wall.role)){
+          const {plane,width}=bay.facets[j],low=last[j][1]
+          if(y+h>low)plane.box(0,(low+y+h)/2,-facingDepth/2,width,y+h-low,facingDepth,wall)
+        }else quad(colour,last[j],last[j+1],path[j+1],path[j])
+      }
       last=path
+      previous=offset
     }
   }
   // Sweep each string course as part of the wall, without leaving
   // hidden faces behind it. The top course can also form the coping.
   const coping=courses.includes(top)
-  function apron(from,to,finish=colour){
+  function solid(from,to,finish){
     const profile=[[0,from]]
     for(const y of courses)if(y>=from&&y<=to){
       profile.push([0,y-.085],[.108,y-.085],[.14,y-.056],[.14,y+.054],[0,y+.085])
@@ -47,45 +74,71 @@ export function cantedBay(s,spec){
     if(to>profile.at(-1)[1])profile.push([0,to])
     if(profile.length>1)course(0,finish,profile)
   }
-  // A weathered sill, throat, narrow bed mould and recessed soffit.
+  // An apron belongs to the window above. Measured limits leave the
+  // preceding head and the following sill in their own dressings.
   let level=base
-  for(const t of tiers){
-    const sill=bottom(t),lintel=head(t)
-    apron(level,sill-.11,level===base&&spec.plinth?new T.Color(spec.plinth):colour)
-    course(sill,colour,[[-.15,0],[0,0],[.074,-.017],[.074,-.06],[.064,-.069],[.034,-.069],[.034,-.088],[0,-.11]])
-    if(spec.head){
-      course(lintel,colour,[[-.15,0],[-spec.head.recess,0]])
-      level=lintel+spec.head.height
-      continue
-    }
-    else course(lintel,colour,[[-.15,0],[0,0],[.024,.024],[.024,.071],[.055,.089],[.055,.122],[0,.122]])
-    level=lintel+.122
+  for(const [i,t] of tiers.entries()){
+    const sill=bottom(t),lintel=head(t),bed=moulded?sill-.11:sill
+    if(spec.gable&&!(t.height>0&&bed>=level-eps&&lintel+headRise<=top+eps))
+      throw Error(id+' tier '+(i+1)+': window with sill and head must fit between '+level+' and '+top)
+    const below=i===0&&spec.plinth?finishes(spec.plinth):stock
+    if(t.apron){
+      const {base:from=level,top:to=bed,wall=surround,faces}=t.apron
+      if(!(from>=level-eps&&to<=bed+eps&&to>from))
+        throw Error(id+' tier '+(i+1)+': apron '+from+' to '+to+' must lie between '+level+' and '+bed)
+      for(const y of courses)if(Math.abs(y-from)<.085-eps||Math.abs(y-to)<.085-eps)
+        throw Error(id+' tier '+(i+1)+': apron edge crosses course at '+y)
+      if(from>level+eps)solid(level,from,below)
+      solid(from,to,finishes(wall,faces))
+      if(to<bed-eps)solid(to,bed,stock)
+    }else solid(level,bed,below)
+    // A weathered sill, throat, narrow bed mould and recessed soffit.
+    // Plain cut stone takes its own separately measured weatherings.
+    if(moulded)course(sill,stock,[[-.15,0],[0,0],[.074,-.017],[.074,-.06],[.064,-.069],[.034,-.069],[.034,-.088],[0,-.11]])
+    if(spec.head)course(lintel,stock,[[-.15,0],[-spec.head.recess,0]])
+    else if(moulded)course(lintel,stock,[[-.15,0],[0,0],[.024,.024],[.024,.071],[.055,.089],[.055,.122],[0,.122]])
+    level=lintel+headRise
   }
-  apron(level,top)
+  solid(level,top,stock)
   if(spec.support)bay.support({colour:surround,...spec.support})
   else if(!spec.openBase)quad(shade,...plan(base).reverse())
   for(const hood of spec.weatherings??[])bay.weather(hood)
-  if(spec.roof)bay.roof({y:top,bed:top,...spec.roof})
+  if(spec.gable){
+    part.gable=gabledRoof(f,spec,top)
+    // Frame the complete gable in the workshop. Its three vertical
+    // elevations still end at the bearing of the roof.
+    part.height=part.gable.crown[1]-base
+    part.y=base+part.height/2
+  }else if(spec.roof)bay.roof({y:top,bed:top,...spec.roof})
   else {
+    const lead=finishes('#615e54')
     if(!coping)course(top,lead,[[0,0],[.072,0],[.072,.021]])
     const eaves=top+(coping?.085:.021),edge=plan(eaves,coping?0:.072)
-    for(let i=0;i<3;i++)quad(lead,edge[i],edge[i+1],[0,eaves+.047,0])
+    for(let i=0;i<3;i++)quad(lead[i].colour,edge[i],edge[i+1],[0,eaves+.047,0])
   }
 
   function facet(name,k,width,count){
     const p=bay.facets[k+1].plane
     const b=s.elevation(id+'-'+name,p,{width,base,top,wall:surround})
     // A stone post or timber corner box separates the sash linings.
-    // Only render its exposed faces. The two legs meet on the mitre.
+    // The two legs meet on the mitre. Moulded arrises turn back to
+    // the glazing. Plain masonry carries the reveal in its cut face.
     const m=p.matrix.elements
     const at=(u,y,z)=>[m[12]+u*m[0]+z*m[8],y,m[14]+u*m[2]+z*m[10]]
+    let finish
     function stile(l,r,y,h){
+      const {wall,colour,shade}=finish
+      if(!moulded){
+        p.box((l+r)/2,y,-facingDepth/2,r-l,h,facingDepth,wall)
+        return
+      }
       const low=y-h/2,high=y+h/2
       const left=l>-.5*width+.001,right=r<.5*width-.001
       const a=left?l+.014:l,d=right?r-.014:r
       const strip=(x,v,X,V,c=colour)=>quad(c,at(x,low,v),at(X,low,V),at(X,high,V),at(x,high,v))
       if(left){strip(l,-.15,l,-.014,shade);strip(l,-.014,a,0)}
-      strip(a,0,d,0)
+      if(wall.role)p.box((a+d)/2,y,-facingDepth/2,d-a,h,facingDepth,wall)
+      else strip(a,0,d,0)
       if(right){strip(d,0,r,-.014);strip(r,-.014,r,-.15,shade)}
     }
     // The openings of each tier run left to right. Carry the jamb of
@@ -106,6 +159,7 @@ export function cantedBay(s,spec){
     const first=Math.min(r-run,Math.max(l,-run/2))+opening/2
     for(const [i,t] of tiers.entries()){
       const {y,height}=t
+      finish=frames[i][k+1]
       const divisions=joinery==='sash'?(k?t.returnColumns??returnColumns:t.columns??columns):count
       start=-width/2
       for(let j=0;j<n;j++){

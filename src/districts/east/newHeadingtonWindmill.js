@@ -10,7 +10,10 @@ import {row,red,stock,local,lime,rubble,dress} from './newHeadingtonPlots.js'
 const source='OS 25-inch SP5406. POX0118912 (1906), Jenkins, Windmill Road timeline, house numbers and census.'
 function fronts(runs){
   for(const [name,a,b,A,B,n,depth,eaves,wall,style,setback,yard,wing,extra] of runs){
-    row('windmill/'+name,[a,b],[A,B],n,{period:1912,depth,eaves,wall,style,setback,yard,wing,source,...extra})
+    // POX0118912, right edge. Brick separates the lower boxes. The
+    // corresponding piers on Lime Walk (POX0027659, 1916) read pale.
+    row('windmill/'+name,[a,b],[A,B],n,{period:1912,depth,eaves,wall,style,setback,yard,wing,source,
+      lowerPiers:style==='gable'?wall:undefined,...extra})
   }
 }
 
