@@ -1,6 +1,7 @@
 // Inspect source dimensions before batching. All contacts use survey
 // metres, including parts emitted in a repeated relief's local frame.
 import {Vector3} from 'three'
+import {polygonMargin} from '../src/architecture/geometry/bearings.js'
 import {solid,checkSolids} from './oxsolids.js'
 
 const labels=new WeakMap()
@@ -8,9 +9,9 @@ export function label(f,owner){
   labels.set(f,owner)
   f.solid=(id,spec)=>solids?.push(solid(f,owner,id,spec))
 }
-let boxes,loads,ends,braces,solids
+let boxes,beds,strips,loads,ends,braces,solids
 export function beginJoints(){
-  boxes=[];loads=[];ends=[];braces=[];solids=[]
+  boxes=[];beds=[];strips=new WeakSet();loads=[];ends=[];braces=[];solids=[]
 }
 function point(f,x,y,z){
   const [a,b]=f.survey(x,z)
@@ -33,14 +34,63 @@ export function capture(f,owner,method,args){
 export function load(f,kind,x,y,z,r){
   if(loads&&f.survey)loads.push({...item(f,point(f,x,y,z)),kind,r})
 }
+
+function area(row){
+  let sum=0
+  for(const [i,[x,,z]] of row.entries()){
+    const [a,,b]=row.at(i-1)
+    sum+=x*b-z*a
+  }
+  return Math.abs(sum)/2
+}
+
+// Closed sections only. Read the whole turning before revolve splits it
+// into lofts: a fillet halfway up a bell is neither a bed nor a foot.
+export function bed(f,rings,creases){
+  if(!beds||!f.survey||rings.length<2||rings[0].length<3)return
+  if(strips.delete(rings[0]))return
+  if(creases){
+    strips.add(rings[0])
+    for(const i of creases)strips.add(rings[i])
+  }
+  const first=rings[0],last=rings.at(-1),rise=last[0][1]-first[0][1]
+  if(!(Math.abs(rise)>.005))return
+  // Reject tilted rings, pinches and profiles folding back down the
+  // inside of a hollow. Its outer envelope cannot carry the centre.
+  let previous=first[0][1]
+  for(const row of rings){
+    const y=row[0][1]
+    if((y-previous)*Math.sign(rise)<-1e-7||row.some(p=>Math.abs(p[1]-y)>1e-7)||!(area(row)>1e-10))return
+    previous=y
+  }
+  const plan=row=>row.map(([x,,z])=>[x,z])
+  const [upper,lower]=rise>0?[last,first]:[first,last]
+  const p=point(f,0,upper[0][1],0)
+  beds.push({...item(f,p),top:p.y,bottom:p.y-Math.abs(rise),h:Math.abs(rise),
+    plan:plan(upper),foot:plan(lower)})
+}
+
+// A distant silhouette can fill an undercut or repeat the same foot.
+// Build it, including its deferred batches, without measuring it as a
+// second set of load-bearing stones. Nested patterns share this scope.
+export function horizon(draw){
+  const nearBoxes=boxes,nearBeds=beds,nearLoads=loads
+  boxes=beds=loads=null
+  try{return draw()}
+  finally{boxes=nearBoxes;beds=nearBeds;loads=nearLoads}
+}
+
 export function pattern(f,places,local,recipe){
   if(!loads)return recipe(local)
-  const first=loads.length
+  const first=loads.length,start=beds.length
   recipe(local)
-  for(const sample of loads.splice(first)){
+  for(const sample of [...loads.splice(first),...beds.splice(start)]){
     for(const {x=0,y=0,z=0,yaw=0} of places){
       const v=sample.p.clone().applyAxisAngle(new Vector3(0,1,0),yaw)
-      loads.push({...sample,...item(f,point(f,x+v.x,y+v.y,z+v.z),f.yaw+yaw+sample.yaw)})
+      const p=point(f,x+v.x,y+v.y,z+v.z)
+      const placed={...sample,...item(f,p,f.yaw+yaw+sample.yaw)}
+      if(sample.plan)beds.push({...placed,top:p.y,bottom:p.y-sample.h})
+      else loads.push(placed)
     }
   }
 }
@@ -58,14 +108,31 @@ export function course(f,face,y,profile,first,last){
       point(f,x+slope*d,y+h,(s?.depth??0)+d))})
   }
 }
-function margin(b,p){
+function margin(b,p,plan=b.plan){
   const x=p.x-b.p.x,z=p.z-b.p.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+  if(plan)return polygonMargin(plan,c*x-s*z,s*x+c*z)
   return Math.min(b.w/2-Math.abs(c*x-s*z),b.d/2-Math.abs(s*x+c*z))
 }
-function bearing(load,report){
+
+// A thin lid and a turned corbel can form one plinth. Check beneath
+// the last thin turning as well, including its narrower bottom ring.
+function plinthGap(supports,plinth,p){
+  const base=plinth.bottom
+  if(plinth.foot&&margin(plinth,p,plinth.foot)<-.002)return Infinity
+  let gap=Infinity
+  for(const b of supports){
+    if(b.bottom>=base-.005||b.top<base-.45||b.plan&&b.top>base+.002||margin(b,p)<-1e-7)continue
+    if(b.top<base-.002)gap=Math.min(gap,base-b.top)
+    else if(b.plan&&b.h<.35)gap=Math.min(gap,plinthGap(supports,b,p))
+    else return 0
+  }
+  return gap
+}
+function bearing(load,supports,report){
   const {p,r,yaw,kind}=load
-  const near=boxes.filter(b=>b.bottom<p.y-.005&&b.top>=p.y-.45&&margin(b,p)>=-r*1.5)
-  const beds=near.filter(b=>b.top>=p.y-.002)
+  const near=supports.filter(b=>b.bottom<p.y-.005&&b.top>=p.y-.45&&
+    (!b.plan||b.top<=p.y+.002)&&margin(b,p)>=-r*1.5)
+  const contact=near.filter(b=>b.top>=p.y-.002)
   const c=Math.cos(yaw),s=Math.sin(yaw)
   const at=(x,z)=>new Vector3(p.x+c*x+s*z,p.y,p.z-s*x+c*z)
   const below=near.filter(b=>margin(b,p)>=-.002).sort((a,b)=>b.top-a.top)[0]
@@ -76,15 +143,13 @@ function bearing(load,report){
   // A statue's own thin plinth may be in contact with its feet but
   // sitting across a gap or balanced on the edge of a rail.
   if(kind==='statue'&&below.h<.35&&Math.abs(p.y-below.top)<.002){
-    const base=below.bottom
-    const seat=boxes.filter(b=>b.bottom<base-.005&&b.top>=base-.45&&margin(b,p)>=0)
-    const gap=base-Math.max(...seat.map(b=>b.top))
+    const gap=plinthGap(supports,below,p)
     if(gap>.002)report(load,'statue plinth missing support',gap)
   }
   let over=0
   for(const u of [-r,0,r])for(const v of [-r,0,r]){
     const q=at(u,v)
-    over=Math.max(over,-Math.max(...beds.map(b=>margin(b,q))))
+    over=Math.max(over,-Math.max(...contact.map(b=>margin(b,q))))
   }
   if(over>.002)report(load,kind+' overhang',over)
 }
@@ -92,7 +157,10 @@ function bearing(load,report){
 export function checkJoints(models,issues,partial){
   const seen=new Map()
   function report(a,reason,distance){
-    const building=a.owner?.id??a.owner?.centre??models[0]?.id
+    // A freestanding load may belong to the host itself. In Old Schools
+    // the first registered child is a stair, well away from the tower.
+    const load=a.kind==='column'||a.kind==='statue'
+    const building=a.owner?.id??a.owner?.centre??(load&&models.length>1?undefined:models[0]?.id)
     const elevation=a.owner?.elevation
     const key=[building,elevation,reason].join('/')
     const mm=Number.isFinite(distance)?Math.round(distance*1000):undefined
@@ -106,7 +174,8 @@ export function checkJoints(models,issues,partial){
     seen.set(key,row)
   }
   checkSolids(solids,report)
-  for(const a of loads)bearing(a,report)
+  const supports=boxes.concat(beds)
+  for(const a of loads)bearing(a,supports,report)
   // A thin finish on a thicker solid with the same exposed horizontal
   // plane is a depth conflict. Require broad overlap, not edge contact.
   for(const a of boxes)if(a.h<.2&&a.w>1&&a.d>.2){
@@ -151,5 +220,5 @@ export function checkJoints(models,issues,partial){
   if(!partial)for(const a of ends)if(a.slope&&!paired.has(a))
     report(a,'unmatched '+(a.k<0?'left':'right')+' mitre')
   issues.push(...seen.values())
-  boxes=loads=ends=braces=solids=null
+  boxes=beds=strips=loads=ends=braces=solids=null
 }

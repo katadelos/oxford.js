@@ -59,31 +59,24 @@ function drum(f,far){
   loft(f,frame,[[-.076,7.972],[-.076,8.133],[0,8.133],[0,7.972]]
     .map(([d,v])=>arc(d).map(([x,y])=>[x,y,v])),{closed:false,smooth:false,range:sky})
   const bars=carving(f,{colour:frame,range:detail})
+  const {vertices,indices,pose}=nearby(f,'Camera lights',panes)
+  const p=new Vector3(),meeting=21.66
   // The upper sash slides behind the lower seen from inside.
-  for(const [low,high,v] of [[20.06,21.62,8.016],[21.698,23.258,8.088]]){
+  for(const [low,high,v,upper] of [[20.06,21.62,8.016,false],[21.698,23.258,8.088,true]]){
     for(let i=1;i<5;i++){
-      const x=.388*(i-2.5),y=high>23?head(x)-.068:high
+      const x=.388*(i-2.5),y=upper?head(x)-.068:high
       bars.block(x,(low+y)/2,v-.034,.034,y-low,.068)
     }
     for(let j=1;j<3;j++)bars.block(0,low+(high-low)*j/3,v-.031,1.94,.034,.062)
     for(const k of sides)bars.tint(paint).block(k*.979,(low+high)/2,v-.064,.04,high-low,.064)
-  }
-}
 
-function glass(m){
-  const {vertices,indices,pose}=nearby(m,'Camera lights',panes)
-  const p=new Vector3()
-  for(const {yaw} of bays){
-    function sheet(v,baseY,top){
-      const base=vertices.length/3
-      for(const [x,y] of [[-width,baseY],[width,baseY],...top]){
-        p.set(x*cos(yaw)+v*sin(yaw),y,v*cos(yaw)-x*sin(yaw)).applyMatrix4(pose).toArray(vertices,vertices.length)
-        const i=vertices.length/3-1
-        if(i>=base+2)indices.push(base,i-1,i)
-      }
+    const base=vertices.length/3,bottom=upper?meeting:sill
+    const top=upper?curve.slice().reverse():[[width,meeting],[-width,meeting]]
+    for(const [x,y] of [[-width,bottom],[width,bottom],...top]){
+      p.set(x,y,v).applyMatrix4(pose).toArray(vertices,vertices.length)
+      const i=vertices.length/3-1
+      if(i>=base+2)indices.push(base,i-1,i)
     }
-    sheet(8.016,sill,[[width,21.66],[-width,21.66]])
-    sheet(8.088,21.66,arc().reverse())
   }
 }
 
@@ -271,7 +264,6 @@ function upper(f,far){
 
 export function* cameraDome(m){
   repeatRelief(m,bays,lower,f=>lower(f,true))
-  glass(m)
   yield
   repeatRelief(m,bays,upper,f=>upper(f,true))
   crowningLead(m)

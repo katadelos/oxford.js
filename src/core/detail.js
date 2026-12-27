@@ -982,7 +982,6 @@ export function sceneDetail(scene,surfaces,deposits,air){
         if(baked!==null&&mesh.userData.hiddenCells?.includes(baked))continue
         if(mesh.userData.maxRange&&nearest(eye,sphere)*scale>mesh.userData.maxRange)continue
         if((item.row?.radius??mesh.userData.featureRadius??sphere.radius)<minimumRadius&&!item.plant)continue
-        if(mesh.userData.horizonShape)mesh.geometry=nearest(eye,sphere)*landScale>750?mesh.userData.horizonShape:item.shape
         const edges=cover&&clipSphere(view,sphere,cover)
         if(edges<0)continue
         if(edges&&near&&item.bounds&&!view.intersectsBox(item.bounds))continue
@@ -993,6 +992,12 @@ export function sceneDetail(scene,surfaces,deposits,air){
         if(mesh.userData.relief&&!reliefShape(item,eye,scale,projectionLimit,radius+lift,shadowView,cull&&walls)){
           mesh.visible=false
           continue
+        }
+        // Keep the frontage/proxy decision and the close relief variant.
+        // Authored distant silhouettes take precedence over simplification.
+        if(mesh.userData.horizonShape){
+          if(nearest(eye,sphere)*landScale>750)mesh.geometry=mesh.userData.horizonShape
+          else if(!mesh.userData.relief)mesh.geometry=item.shape
         }
         item.edges=edges
         if(shadowView&&mesh.userData.rigidBox)mesh.geometry=caster

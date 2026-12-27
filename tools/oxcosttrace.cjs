@@ -94,11 +94,16 @@ module.exports=function costTrace(path,source){
   if(path.endsWith('/architecture/geometry/surfaces.js')){
     hook('const {rows,tangents}=sweepSections(path,section,',m=>"trace.curve(f,'rail',path,loop);"+m)
     hook('const wrap=Math.abs(angle-tau)',m=>"trace.radial(f,x,z,profile);"+m)
-    hook('const surface=patch(f,range),n=rings[0].length',m=>"trace.rings(f,rings,closed);"+m)
+    // Record the full bearing before revolve splits it into creased
+    // strips. bed recognises the same rows passing through loft.
+    hook('let first=0',m=>'if(wrap)oxCost.joints.bed(f,rings,creases);'+m)
+    hook('const surface=patch(f,range),n=rings[0].length',m=>"trace.rings(f,rings,closed);if(closed)oxCost.joints.bed(f,rings);"+m)
+    hook('const surface=patch(f,range),breaks=[]',m=>'if(closed&&!loop)oxCost.joints.bed(f,rows);'+m)
     source="import * as trace from '/tools/oxprofiles.js';"+source
   }
   if(path.endsWith('/architecture/nearby.js')){
     hook('    recipe(local)',"    oxCost.joints.pattern(f,placements,local,recipe)")
+    hook('collect(distant)',m=>'oxCost.joints.horizon(()=>'+m+')')
     hook('return {...batch,pose:', 'oxCost.slice(batch,f,material);return {...batch,pose:')
     hook('const mesh=finish(batch)', 'const mesh=finish(batch);oxCost.merged(mesh,batch)')
     // Associate the source contours with this particular relief batch,
