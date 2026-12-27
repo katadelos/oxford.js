@@ -1,50 +1,17 @@
+import {highfieldHouses,oldRoadHouses} from './newHeadingtonHighfield.js'
+import {newHighStreet,newHeadingtonLanes} from './newHeadingtonHighStreet.js'
+import {windmillHouses} from './newHeadingtonWindmill.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {run,face,opening,door,trim,slate,pi,sides,iron,stack} from '../../architecture/range.js'
+import {run,face,opening,door,slate,pi,sides,iron,stack} from '../../architecture/range.js'
+import {railedWall} from './newHeadingtonPlots.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {house,sash,shell,sign,gable,boundary,belt,brick,red,stone,buff,green,outbuilding} from './oldHeadingtonFabric.js'
+import {house,shell,sign,gable,boundary,belt,brick,red,stone,buff,green,outbuilding} from './oldHeadingtonFabric.js'
 
 // New Headington c.1911. SP 5406, OS 25-inch. Headington History,
 // Highfield Estate, New High Street and Windmill Road census returns.
 // The southern revision includes the later military hospital. Retain
 // the separate Wingfield buildings but leave the hospital field open.
-// Rows are measured runs. Door pairings, garden gates, back elevations
-// and finishes use the surviving brick and slate houses as a guide.
-function terraces(s,ranges){
-  for(const [a,b,A,B,n,d,h,c,style] of ranges){
-    // Step longer terraces at party walls as the road climbs.
-    if(n>5){
-      const m=2*Math.floor((n+2)/4),x=a+(A-a)*m/n,z=b+(B-b)*m/n
-      terraces(s,[[a,b,x,z,m,d,h,c,style],[x,z,A,B,n-m,d,h,c,style]])
-      continue
-    }
-    const f=house(a,b,A,B,d,h,d*.341,c,n,style)
-    const w=f.w/n,bays=Math.max(2,Math.round(w/3.23))
-    // Boundary piers flank each gate. Recess the path and the gardens
-    // from the flags, including the deep returns beside the bays.
-    const setback=style==='bay'?3.3:1.6
-    parcel([f.point(-f.w/2,0),f.point(-f.w/2,setback),f.point(f.w/2,setback),f.point(f.w/2,0)],lawn)
-    for(let i=0;i<n;i++){
-      const x=(i+.5)*w-f.w/2,side=i%2?-1:1,gap=x+(bays===2?side*w/4:0)
-      path([f.point(gap,.04),f.point(gap,setback+.3)],1.04)
-      for(const k of sides){
-        const p=gap+.67*k
-        f.box(p,.21,setback,.31,1.58,.31,c)
-        f.box(p,1.04,setback,.41,.13,.41,trim)
-        const end=x+k*w/2,length=Math.abs(end-p)
-        if(length>.25){
-          f.box((end+p)/2,.05,setback,length,1.2,.23,c)
-          f.box((end+p)/2,.68,setback,length,.09,.31,trim)
-        }
-        f.obstacle((end+p)/2,setback,length+.28,.31)
-      }
-      if(i%3===1){
-        const [x,z]=f.point(gap,-d-6)
-        tree(s,x,z,5.71+Math.sin(a+i))
-      }
-    }
-  }
-}
 
 // Highfield entry, Oxfordshire directory p.129 (Leicester 51834).
 // Five bays and west porch, before the later chancel. EA 1 m DSM/DTM
@@ -94,27 +61,13 @@ function village(s){
   lancet(chapel,0,3.54,2.24,3.55,2,1.21)
   const hall=run(3405,-312,3404,-319)
   shell(hall,9.8,3.96,2.21,brick,slate)
-  boundary([[3429,-323],[3430,-316]],.61,true)
-  boundary([[3431,-312],[3432,-304],[3411,-300]],.61,true)
+  railedWall([3427.69,-321.14],[3428.52,-316.19])
+  railedWall([3429.08,-313.47],[3430.12,-306.39])
   tree(s,3421,-305,7.8)
   tree(s,3447,-333,8.9)
   path([[3424,-314],[3435,-316]],2.26)
-  terraces(s,[
-    [3389,-468,3387,-479,2,8.5,5.6,brick],[3416,-485,3421,-458,4,8.4,5.48,red],
-    [3410,-397,3409,-405,1,10.4,5.88,brick,'bay'],
-    [3427,-409,3429,-399,2,8.8,5.03,stone],[3431,-391,3433,-383,1,9,5.7,brick,'bay'],
-    [3423,-340,3420,-359,3,8.64,5.37,brick],[3424,-324,3422,-338,2,7.7,4.96,stone],
-    [3439,-340,3444,-305,6,7.8,5.49,red],
-    [3434,-273,3430,-292,4,6,4.91,stone],[3439,-246,3434,-271,5,6.38,5.21,brick],
-    [3447,-204,3440,-243,8,6.19,5.02,brick],[3449,-191,3447,-202,2,7.3,5.5,red],
-    [3458,-229,3466,-181,8,7.05,5.27,brick],[3456,-134,3451,-164,6,7.8,5.47,red],
-    [3471,-296,3450,-292,3,6,4.54,stone],
-    [3552,-321,3520,-311,6,7.6,5.26,brick],[3518,-311,3493,-304,4,6.3,4.99,stone],
-    [3591,-334,3571,-327,3,7.9,5.43,brick],
-    [3514,-264,3563,-276,9,6,4.92,brick],[3550,-261,3525,-254,4,5.8,4.92,stone],
-    [3539,-202,3515,-195,5,6,5.07,brick],[3581,-214,3563,-209,3,7.1,5.05,red],
-    [3512,-161,3503,-190,5,7.4,5.23,brick],[3546,-156,3587,-165,8,6.48,5.08,stone]
-  ])
+  newHighStreet()
+  newHeadingtonLanes()
   // Earlier village rooms in Church Street and the Mission Room.
   const room=run(3482,-260,3480,-267)
   shell(room,25,4.15,2.5,red,slate)
@@ -123,11 +76,8 @@ function village(s){
   shell(mission,6.4,3.93,2.31,brick,slate)
   for(const x of [-5,-1,2.9])opening(mission,x,2,2.1,2.29,3,1)
   door(mission,6,1.05,2.19)
-  house(3460,-243,3469,-245,7.9,5.03,2.8,stone)
-  house(3506,-230,3509,-218,6.5,4.95,2.41,brick,2)
-  house(3588,-243,3593,-230,8.6,5.31,2.87,brick,2)
-  for(const [x,z] of [[3408,-432],[3427,-454],[3443,-368],[3465,-282],[3508,-274],[3556,-298],
-    [3541,-229],[3598,-200],[3497,-161],[3475,-204],[3455,-101]])tree(s,x,z,7.6)
+  for(const [x,z] of [[3408,-432],[3427,-454],[3443,-368],[3508,-274],[3556,-298],
+    [3541,-229],[3598,-200],[3497,-161],[3485,-204],[3455,-101]])tree(s,x,z,7.6)
 }
 
 // Windmill Road grew from 21 houses in 1901 to 104 by 1911. Preserve
@@ -135,31 +85,7 @@ function village(s){
 // Headington History, Windmill Road/Bateman Street (c.1914, pump on
 // the west side), Headington Council School (opened in 1908).
 function windmill(s){
-  terraces(s,[
-    [3570,-605,3583,-578,5,7.86,5.36,brick],
-    [3590,-566,3597.5,-552,2,8.52,5.59,red,'bay'],
-    [3579,-544,3566,-572,5,7.36,5.17,brick],
-    [3595,-513,3581,-541,5,7.62,5.48,red,'bay'],
-    [3616,-465,3597,-505,7,7.95,5.32,brick,'bay'],
-    [3614,-510,3624,-487,4,8.77,5.53,brick],
-    [3638,-418,3629,-438,3,8.5,5.61,red,'bay'],
-    [3658,-369,3644,-405,6,7.77,5.27,brick],
-    [3655.3,-427,3664,-406,4,8.24,5.45,brick,'bay'],
-    [3684,-361,3700,-326,6,7.72,5.32,red],
-    [3689,-304,3680,-321,3,8.23,5.52,brick],
-    [3727,-264,3756,-204,10,8.02,5.19,brick],
-    [3737,-205,3718,-243,6,8.8,5.65,red,'bay'],
-    [3766,-188,3791,-137,9,7.97,5.52,brick,'bay'],
-    [3793,-134,3811,-97,7,7.59,5.26,red],
-    [3822,-74,3834,-48,5,8.29,5.54,brick],
-    [3879,-112,3849,-101,5,8,5.12,red],
-    [3665,-552,3644,-597,8,8.11,5.34,brick],[3660,-603,3669,-584,3,7.62,5.4,red],
-    [3672,-579,3689,-539,7,7.95,5.35,brick],
-    [3690,-497,3677,-524,5,7.89,5.39,brick],
-    [3708,-483,3720,-457,4,7.88,5.61,red]
-  ])
-  house(3657,-339,3655,-345,9.5,5.44,2.42,brick)
-  house(3711,-253,3705,-265,9,5.3,2.64,red,1,'villa')
+  windmillHouses()
   const school=run(3830,-237,3853,-247)
   shell(school,13,4.11,3.92,red,slate)
   for(let j=-2;j<=2;j++){
@@ -190,19 +116,7 @@ function windmill(s){
 
 function highfield(s){
   allSaints(s)
-  terraces(s,[
-    [3335,-427,3333,-435,1,9,5.47,brick,'bay'],[3354,-369,3340,-412,7,8.5,5.59,brick,'bay'],
-    [3351,-444,3358,-421,4,8.2,5.4,red],[3364,-379,3367,-369,2,7.9,5.29,stone],
-    [3370,-306,3366,-325,3,8.52,5.32,brick],[3382,-325,3385,-306,3,9,5.54,red],
-    [3383,-217,3374,-285,11,7.61,5.28,brick],
-    [3389,-283,3396,-223,10,8.48,5.55,red],
-    [3389,-102,3383,-151,8,8.19,5.49,brick,'bay'],
-    [3406,-157,3415,-92,11,7.3,5.17,brick],
-    [3404,12,3392,-82,15,7.88,5.28,red],[3419,-60,3428,-13,8,7.9,5.37,brick],
-    [3324,85,3314,6,12,8.26,5.47,brick],
-    [3344,52,3337,-30,13,7.35,5.3,red],
-    [3357,-110,3362,-81,5,8.11,5.37,brick]
-  ])
+  highfieldHouses()
   for(const [a,b] of [[3348,-368],[3371,-331],[3384,-255],[3400,-217],[3390,-184],[3412,-94],
     [3407,-51],[3418,21],[3434,54],[3440,91]])tree(s,a,b,8.4)
   // The Old Road ridge. Keep the Long Stay hospital off the 1911 map.
@@ -210,10 +124,8 @@ function highfield(s){
   house(3221,-272,3230,-256,7.4,5.62,2.76,stone,2)
   house(3081,-30,3079,-43,9.5,5.2,3.37,stone)
   outbuilding(3094,-32,3111,-34,6)
-  for(const [a,b] of [[3168,91],[3194,91],[3219,92],[3244,94],[3322,100],[3410,112],[3464,125],[3510,125]]){
-    house(a,b,a+14,b+1,10,6,3.16,brick,1,'villa')
-    tree(s,a+5,b-18,9.4)
-  }
+  oldRoadHouses()
+  for(const [a,b] of [[3169,73],[3219,73],[3272,76],[3305,71],[3414,91],[3466,95]])tree(s,a,b,9.4)
   belt(s,[[3140,128],[3170,116],[3250,124],[3367,139],[3437,153]],11.21,13)
   // Wingfield Convalescent Home, 1872, red brick, Oxfordshire directory
   // p.129. Old Road south villas and Titup drawn from the OS boundaries.
@@ -222,7 +134,6 @@ function highfield(s){
   gable(home,12,7.4,6,3.7,brick)
   stack(home,10,8.84,-5,4,brick)
   house(3715,105,3739,105,8,4.86,3.33,brick,3)
-  for(const a of [3468,3526,3572,3618,3661,3710,3752])house(a,166,a-15,166,10.8,6.16,3.41,brick,1,'villa')
   for(const a of [4080,4111,4143,4175,4211,4241])house(a,115-(a-4080)*.055,a+11,114.4-(a-4080)*.055,8.33,5.36,2.82,brick,2)
   const crown=house(4196,136,4175,137,9.3,5.24,3,stone,2)
   sign(crown,'CROWN & THISTLE',5.89)

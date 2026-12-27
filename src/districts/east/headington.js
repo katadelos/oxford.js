@@ -1,3 +1,4 @@
+import {hillHouses} from './headingtonHillHouses.js'
 import {placed} from '../../core/placement.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {tree} from '../../landscape/trees.js'
@@ -142,35 +143,15 @@ function belt(s,points,spacing,height,spread=3){
   }
 }
 function summit(s){
-  // Headington History, Hill Top House front photograph, The Firs 1899
-  // and laundry 1899 maps. The school occupies the former laundry yard.
-  const villa=range(s,2414,-40,-1.17,13,11,7.74,1.72,'#c4b596',2,3)
-  const porch=face(villa,0,5.5)
-  for(const k of sides){
-    porch.cyl(k*1.56,1.62,1.63,.187,.24,3.24,stone,12)
-    for(const y of [.22,3.09])porch.box(k*1.56,y,1.63,.61,.32,.61,trim)
-    for(const y of [1.75,5.62])porch.box(k*6.17,y,.06,.62,3.52,.2,trim)
-  }
-  porch.box(0,3.4,.86,4.25,.37,2.35,trim)
-  arch(porch,0,2.6,.79,.59)
+  hillHouses()
   boundary(s,[[2398,-48],[2402,-41]],.94,true)
   boundary(s,[[2407,-34],[2415,-23]],.94,true)
-  for(const z of [-41,-34]){
-    const gate=face(s,2402+(z+41)*.71,z,.4)
-    gate.box(0,.88,0,.68,2.27,.68,stone)
-    gate.box(0,2.05,0,.86,.18,.86,trim)
-  }
   range(s,2422,-44,.39,8,6,5.9,1.56)
   range(s,2427,-27,.39,12,4.3,4.7,1.24,brick,1)
-  range(s,2427,-17,.37,14,7.2,6.24,2.12,cream)
-  range(s,2469,-30,.38,8.5,8,6.7,2.18,brick)
-  range(s,2447,5,.34,12,7,5.8,2.2)
-  range(s,2491,33,1.23,19,11,7.3,2.72,cream)
-  range(s,2496,30,.32,8.7,8.2,7.72,2.33)
   range(s,2513,37,.33,11,5,3,1.38,brick,0)
   range(s,2522,16,1.26,17,8,5.74,2.02,brick,2,6)
   for(const line of [
-    [[2402,-54],[2424,-62],[2436,-34],[2419,-27]],[[2436,-34],[2476,-48],[2495,-4],[2438,15]],
+    [[2402,-54],[2424,-62],[2436,-34],[2419,-27]],[[2436,-34],[2476,-48],[2495,-4],[2445,12]],
     [[2425,-22],[2460,-34],[2471,-2]],[[2445,-1],[2448,9]],[[2448,12],[2488,62],[2532,61],[2509,1]],
     [[2493,-49],[2526,61],[2633,31],[2598,-74]],[[2540,-32],[2567,49]],[[2605,-76],[2647,26],[2720,-1]]
   ])boundary(s,line,1.15)
@@ -192,16 +173,11 @@ function summit(s){
   range(s,2346,29,.65,10,6.3,4.2,1.68,brick,1)
   range(s,2435,26,.66,8,7,4.9,2.04,brick,1)
   // Villas on the old road approaching Gipsy Lane.
-  range(s,2435,-111,.16,15,12,7.25,2.6)
   range(s,2447,-112,.16,9,7,5.9,2,brick)
   range(s,2532,-124,.41,6,8,4,2,stone,1)
-  for(const [x,z,w,d] of [[2603,-168,13,12],[2628,-192,16,8],[2644,-171,22,8],[2666,-187,20,10],[2688,-204,12,9]]){
-    range(s,x,z,.45,w,d,6.92,2.6,x===2644?brick:cream)
-    boundary(s,[[x-9,z-21],[x+10,z+15],[x+22,z+9]])
-  }
   belt(s,[[2422,-164],[2432,-134],[2474,-117],[2504,-136],[2587,-198],[2661,-225]],10,12)
   belt(s,[[2612,-133],[2660,-151],[2702,-172],[2739,-61],[2760,-8],[2693,2],[2650,15]],8,10)
-  belt(s,[[2468,64],[2489,53],[2514,49],[2535,59]],8,9)
+  belt(s,[[2484,51],[2489,53],[2514,49],[2535,59]],8,9)
 }
 
 // Warneford, Headington History, 1899 plan and photographs of the

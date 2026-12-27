@@ -1,10 +1,12 @@
+import {railedWall,row,local} from './newHeadingtonPlots.js'
+import {westbourne} from './oldHeadingtonWestbourne.js'
 import {site} from '../../core/site.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,run,opening,stack,door,trim,iron,oak,slate,pi,sides} from '../../architecture/range.js'
 import {tree} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {stone,buff,brick,red,lime,tile,green,shell,house,sign,boundary,gable,bay,sash,outbuilding,belt} from './oldHeadingtonFabric.js'
+import {stone,buff,brick,red,lime,tile,green,shell,house,sign,boundary,gable,sash,outbuilding,belt} from './oldHeadingtonFabric.js'
 
 // London Road c.1907. Jenkins, Headington History, White Horse and
 // Britannia postcards c.1905, Royal Standard history and OS 25-inch
@@ -66,7 +68,9 @@ function turnpike(s){
   outbuilding(3356.76,-487.39,3346.39,-503.98,5.11,4.22,1.76)
   outbuilding(3337.23,-490.98,3347.09,-497.55,7.69,3.91,2.31)
   parcel([[3322,-495],[3352,-511],[3363,-489],[3339,-477]],gravel)
-  boundary([[3323,-494.28],[3330,-468.32],[3339,-457.98]],1.16)
+  // SP5406. The dotted line across the inn's apron is the footway.
+  // The solid garden division begins at the stable-yard return.
+  boundary([[3346.49,-481.19],[3343.64,-478.68],[3361.79,-459.74]],1.16)
 
   house(3369.66,-523.21,3361.96,-519.32,8.8,5.87,2.17,brick)
   const standard=house(3379.12,-527.49,3369.71,-523.2,11.88,5.92,2.53,buff)
@@ -84,62 +88,24 @@ function turnpike(s){
 // SW plot later held the 1915 Post Office. The 1892 Co-op and Prior's
 // cycle works are on opposite ends of Holyoake Terrace.
 function crossroads(s){
-  for(const [a,b,A,B] of [[3507.3,-589.29,3495.04,-583.06],[3527.22,-597.95,3513.42,-591.81]]){
-    const pair=run(a,b,A,B)
-    shell(pair,11.86,5.88,2.36,brick,slate)
-    for(const k of sides){
-      const x=k*pair.w*.29
-      gable(pair,x,pair.w*.46,5.91,3.76,brick,6)
-      bay(pair,x,5.61,3.03)
-      opening(face(pair,0,.19),x,7.05,1.11,1.5,2,1,lime)
-      door(pair,k*.91,1.14,2.34,green)
-      sash(pair,k*.96,4.38,1,1.48)
-      stack(pair,k*(pair.w*.5-.74),8.03,-6.14,4,red)
-    }
-  }
-  boundary([[3490,-584.4],[3510,-594.5],[3529.51,-604.37],[3548.63,-613.19],[3562.62,-585]],.81,true)
+  // OS SP5406. The west pair has long outside tails, the east one
+  // shallow wings. Retain the gabled pair interpretation of the cards.
+  const pair={source:'OS SP5406. Jenkins, London Road and High Bush Cross, c.1910. Gable sections inferred.',
+    period:1907,eaves:5.88,style:'gable',wall:local,railing:true}
+  row('old-headington/crossroads-west',[3507.3,-589.29],[3495.04,-583.06],2,
+    {...pair,depth:7.43,wing:5.52,yard:20.43,setback:3.94})
+  row('old-headington/crossroads-east',[3527.22,-597.95],[3513.42,-591.81],2,
+    {...pair,depth:8.28,wing:3.41,yard:25.54,setback:4.12})
+  railedWall([3529.51,-604.37],[3548.63,-613.19],.81)
+  railedWall([3548.63,-613.19],[3562.62,-585],.81)
   parcel([[3530,-604],[3550,-613],[3560,-587],[3541,-579]],lawn)
   tree(s,3547.62,-596.4,8.17)
   tree(s,3538.74,-626.93,15)
-  const coop=run(3575.39,-622.54,3563.47,-617.41)
-  shell(coop,10.71,6.79,2.08,red,slate,true)
-  const end=face(coop,coop.w/2,-5.35,pi/2)
-  for(const f of [coop,end]){
-    for(const x of [-3.7,.01,3.7])sash(f,x,5.17,1.17,1.84)
-    f.box(0,3.48,.1,10.62,.24,.24,trim)
-    f.box(0,.36,.08,10.66,.18,.27,buff)
-    for(const x of [-4.14,3.95])sash(f,x,1.78,1.53,1.94)
-  }
-  opening(coop,0,1.74,4.81,2.23,4,1,green)
-  sign(coop,'CO-OPERATIVE SOCIETY',5.63,3.37)
-  const corner=face(coop,coop.w/2-.71,-.71,pi/4)
-  masonry(corner,0,3.33,1.08,2.6,6.93,.52,brick,0,'brick')
-  corner.obstacle(0,.77,2.66,1.24)
-  const f=face(corner,0,1.37)
-  door(f,0,1.58,2.83,green)
-  sash(f,0,5.11,1.51,1.98)
-  gable(f,0,2.91,6.68,1.29,red,2.84)
-  stack(coop,-4.67,8.26,-5.22,4,red)
-  house(3621.3,-641.82,3593.57,-627.63,9.07,5.41,2.45,brick,5,'bay')
   boundary([[3588.31,-630.83],[3574.34,-624.88]],1.62)
-  const prior=house(3654.41,-657.84,3638.37,-649.77,9.77,5.94,2.36,brick,2)
-  opening(face(prior,0,.18),3.87,1.58,4.85,1.96,4,1,green)
-  sign(prior,'H. S. PRIOR & SON',5.43,3.16,3.87)
-  gable(prior,3.87,7.38,5.84,2.78,brick,5.52)
   house(3677.48,-666.46,3662.25,-659.27,10.7,5.47,2.62,red,2)
   outbuilding(3692.1,-670.53,3680.14,-665.33,8.11)
   house(3715.32,-683.29,3703.31,-677.21,9.03,5.51,2.6,stone,2)
-  const row=house(3562.58,-642,3631.03,-670.61,7.86,5.51,2.73,brick,12,'bay')
-  // The end gable is visible from the Oxford approach.
-  const west=face(row,-row.w/2,-3.92,-pi/2)
-  for(const y of [1.47,4.22])sash(west,.91,y,.93,1.46)
-  for(let j=0;j<12;j++){
-    const point=(i,d)=>row.point(i*row.w/12-row.w/2,d)
-    const a=3562.58+j*5.7,b=-642-j*2.38
-    boundary([[a+1.15,b+3.63],[a+5.56,b+1.77]],.64)
-    if(j%2===0)tree(s,a+3.67,b+.81,3.94)
-    if(j%3===0)outbuilding(...point(j+.09,-7.91),...point(j+.66,-7.91),3.28,3.32)
-  }
+  westbourne()
   house(3644.51,-676.54,3652.97,-681.82,6.27,3.84,2.61,stone)
   // Field School, 1848. Two gables visible past the poles on the
   // postcard. Reconstruct the rear court from OS plot 240.
