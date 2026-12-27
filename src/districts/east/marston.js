@@ -1,7 +1,7 @@
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {villageHedges,thorn} from '../../survey/marstonMargins.js'
 import {millWalk} from '../../survey/marstonSurvey.js'
-import {tree,willow} from '../../landscape/trees.js'
+import {tree,willow,standard} from '../../landscape/trees.js'
 import {placed} from '../../core/placement.js'
 import {kingsMill} from './newMarstonMill.js'
 import {parcel,gravel} from '../../landscape/cover.js'
@@ -114,7 +114,7 @@ export function marston(s){
   for(const [x,z,n,m] of [[1609,-2179,4,5],[1651,-2248,2,3],[1660,-2480,3,5],[1813,-2215,5,5],[1854,-2378,4,3],[1787,-2280,3,3],[1712,-2195,1,1]]){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const a=x+9*i+Math.cos(j)*2,b=z+10*j+Math.sin(i)*2
-      if(s.free(a,b))tree(s,a,b,4.1+Math.cos(i+j)*1.2)
+      if(s.free(a,b))standard(s,a,b,4.1+Math.cos(i+j)*1.2,'orchard',{spread:.75})
     }
   }
 }

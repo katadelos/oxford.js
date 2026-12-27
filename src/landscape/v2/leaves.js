@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {isConifer} from './season.js'
 
 // A field cluster can span a metre or more. Lay out several sprays of
 // small blades along forks instead of enlarging the individual leaves.
@@ -6,12 +7,13 @@ import * as T from 'three'
 export function fieldSpray(blade,seed,species){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const narrow=species==='willow'||species==='pollard'
-  const needles=species==='pine'||species==='yew'
+  const needles=isConifer(species)
   const open=species==='ash'||species==='birch'
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
   const size=192
   canvas.width=canvas.height=size
-  const ratio=narrow?.31:open?.54:needles?.89:.71
+  const palmate=species==='plane'||species==='maple'||species==='chestnut'
+  const ratio=narrow?.31:open?.54:needles?.89:palmate?1:.71
   g.translate(96,96)
   g.strokeStyle='#978777'
   g.lineWidth=1.1
@@ -37,7 +39,7 @@ export function fieldSpray(blade,seed,species){
         g.translate(0,-length*(.18+.82*j/(count-1)))
         g.rotate((j%2?1:-1)*(.44+rand()*.91))
         const tile=Math.floor(rand()*4)
-        const h=(narrow?16:needles?21:12)*(.66+.59*rand()),w=ratio*h
+        const h=(narrow?16:needles?21:palmate?16:12)*(.66+.59*rand()),w=ratio*h
         g.drawImage(blade.image,tile%2*512,(tile>>1)*512,512,512,-w*.5,-h,w,h)
         g.restore()
       }

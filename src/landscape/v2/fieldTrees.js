@@ -4,7 +4,7 @@ import {competeFields,growthVariant,habits} from './stand.js'
 import {evergreen} from './season.js'
 import {specimen} from './specimen.js'
 import {fieldSpray} from './leaves.js'
-import {fieldTree,timber,sprays} from '../trees.js'
+import {bark as trunkMaterial,canopyMaterial,timber,sprays} from './treeGeometry.js'
 import {heightAt} from '../terrain.js'
 import {world,angle as rotation} from '../../survey/southRoads.js'
 import {recordTrees} from './groundRegion.js'
@@ -170,11 +170,11 @@ function canopy(tree,species,seed){
 }
 
 const forms=new Map(),paints=new Map()
-const bark=fieldTree.bark.clone()
+const bark=trunkMaterial.clone()
 bark.vertexColors=true
 
-function formFor(stem){
-  const {species}=stem,variant=growthVariant(stem),key=species+variant
+function formFor(stem,slot){
+  const {species}=stem,variant=growthVariant(stem,slot),key=species+variant
   if(!forms.has(key)){
     const formSeed=1897+277*variant
     // The first variant of a species supplies the shared spray image.
@@ -187,10 +187,8 @@ function formFor(stem){
       return {...leaves,shapes:[...leaves.shapes,...branches(axes,leaves.height,species)]}
     })
     if(first){
-      const material=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,
-        alphaTest:evergreen(species)?.2:.31})
-      material.defines={TREE:1,CANOPY:1,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen(species))}
-      paints.set(species,material)
+      const green=evergreen(species)
+      paints.set(species,canopyMaterial(map,!green,green?.2:.31))
     }
     const leaves={height,width,shapes:shapes.slice(0,3),material:paints.get(species)}
     const wood=shapes.slice(3)
@@ -204,29 +202,34 @@ function formFor(stem){
   return forms.get(key)
 }
 
-function batch(scene,{species,leaves,wood,box},stems,worldSpace){
+function batch(scene,{species,leaves,wood,box},stems,frame){
   const count=stems.length,h=habits[species]
+  const worldSpace=frame==='world',local=frame==='local'
   const branch=new T.InstancedMesh(wood[1],bark,count)
   const crown=new T.InstancedMesh(leaves.shapes[1],leaves.material,0)
   crown.instanceMatrix=branch.instanceMatrix
   crown.count=count
   const pose=new T.Object3D(),tone=new T.Color(),bounds=new T.Box3(),part=new T.Box3()
   for(let i=0;i<count;i++){
-    const {a,b,height,width,angle,lean,aspect,light,seed}=stems[i]
-    const [x,z]=world(a,b),scale=width/leaves.width
-    pose.position.set(worldSpace?x:a,heightAt(x,z),worldSpace?z:b)
+    const {a,b,height,width,angle,lean,aspect,light,seed,tint}=stems[i]
+    const scale=width/leaves.width
+    if(local)pose.position.set(a,0,b)
+    else{
+      const [x,z]=world(a,b)
+      pose.position.set(worldSpace?x:a,heightAt(x,z),worldSpace?z:b)
+    }
     pose.rotation.set(0,-angle-(worldSpace?rotation:0),-lean,'YXZ')
     pose.scale.set(scale,height,scale*aspect)
     pose.updateMatrix()
     branch.setMatrixAt(i,pose.matrix)
     branch.setColorAt(i,tone.setHex(h.bark).multiplyScalar(.83+.28*((seed>>>8)&255)/255))
-    crown.setColorAt(i,tone.setHex(h.tint).multiplyScalar(.59+.32*light+.27*(seed&255)/255))
+    crown.setColorAt(i,tone.set(tint??h.tint).multiplyScalar(.59+.32*light+.27*(seed&255)/255))
     bounds.union(part.copy(box).applyMatrix4(pose.matrix))
   }
   const sphere=bounds.getBoundingSphere(new T.Sphere())
   sphere.radius+=.005
   function add(mesh,shapes){
-    mesh.userData={level:true,field:true,levels:[{range:2700,count}],
+    mesh.userData={level:!local,field:true,levels:[{range:2700,count}],
       nearShape:shapes[0],horizonShape:shapes[2]}
     if(mesh===crown)mesh.userData.species=species
     mesh.boundingSphere=sphere
@@ -240,7 +243,7 @@ function batch(scene,{species,leaves,wood,box},stems,worldSpace){
 // A whole enclosure can have only two or three oaks. Keep those in
 // one stream source. Subdivide a dense copse along its long axis so a
 // nearby corner cannot bring a whole wood into its finest tier.
-function plot(scene,form,stems,worldSpace){
+function plot(scene,form,stems,frame){
   if(stems.length>96){
     let west=Infinity,north=Infinity,east=-Infinity,south=-Infinity
     for(const {a,b} of stems){
@@ -250,12 +253,29 @@ function plot(scene,form,stems,worldSpace){
     if(Math.max(east-west,south-north)>160){
       const axis=east-west>south-north?'a':'b',mid=stems.length>>1
       stems.sort((p,q)=>p[axis]-q[axis])
-      plot(scene,form,stems.slice(0,mid),worldSpace)
-      plot(scene,form,stems.slice(mid),worldSpace)
+      plot(scene,form,stems.slice(0,mid),frame)
+      plot(scene,form,stems.slice(mid),frame)
       return
     }
   }
-  batch(scene,form,stems,worldSpace)
+  batch(scene,form,stems,frame)
+}
+
+function draw(scene,stand,frame){
+  const size=frame==='local'?180:960
+  const plots=new Map()
+  for(const stem of stand){
+    const key=Math.floor(stem.a/size)+4096*Math.floor(stem.b/size)
+    let cell=plots.get(key)
+    if(!cell)plots.set(key,cell=new Map())
+    // Vary the forks along district avenues. Keep established field forms.
+    const form=formFor(stem,frame==='local'?(stem.seed>>>12)&1:0)
+    let group=cell.get(form)
+    if(!group)cell.set(form,group=[])
+    group.push(stem)
+  }
+  for(const cell of plots.values())for(const [form,stems] of cell)
+    plot(scene,form,stems,frame)
 }
 
 // Survey positions remain east/south even for a world-space scene.
@@ -264,17 +284,22 @@ function plot(scene,form,stems,worldSpace){
 export function fieldTrees(scene,records,neighbours=[],{worldSpace=true}={}){
   const stand=competeFields(records,neighbours)
   recordTrees(stand)
-  const plots=new Map()
-  for(const stem of stand){
-    const key=Math.floor(stem.a/960)+4096*Math.floor(stem.b/960)
-    let cell=plots.get(key)
-    if(!cell)plots.set(key,cell=new Map())
-    const form=formFor(stem)
-    let group=cell.get(form)
-    if(!group)cell.set(form,group=[])
-    group.push(stem)
-  }
-  for(const cell of plots.values())for(const [form,stems] of cell)
-    plot(scene,form,stems,worldSpace)
+  draw(scene,stand,worldSpace?'world':'survey')
   return stand
+}
+
+// A caller may be on the ground, in a rotated yard or on a raised lawn.
+// Compete in that frame, then let its workshop apply the transform and
+// elevation once. Local ordinates must never enter the survey soil atlas.
+const workshops=new WeakMap()
+export function districtTree(scene,stem){
+  let trees=workshops.get(scene)
+  if(!trees){
+    workshops.set(scene,trees=[])
+    scene.beforeBatch(()=>{
+      workshops.delete(scene)
+      draw(scene,competeFields(trees),'local')
+    })
+  }
+  trees.push(stem)
 }

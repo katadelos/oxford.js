@@ -20,7 +20,7 @@ import {clock} from '../../architecture/clock.js'
 import {ironwork} from '../../architecture/railings.js'
 import {bowWindow} from '../../architecture/bow.js'
 import {boundary,buff,lime,stone,tile} from '../east/oldHeadingtonFabric.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {lawn,parcel,path} from '../../landscape/cover.js'
 
 // St Mary, 1905. NHLE 1053559 and H. Taunt, BCA 2025.8021 (plate
@@ -862,7 +862,7 @@ function farm(s){
   // Orchard in plot 353. Space between the rows follows the OS
   // symbols. Individual crown sizes and the rails to the fold inferred.
   for(const [a,b,n] of [[-19838,3235,5],[-19835,3246,6],[-19831,3257,6],[-19826,3266,6]]){
-    for(let i=0;i<n;i++)broadleaf(s,a+i*10.153,b-i*2.489,5.154+.467*(i%3),true)
+    for(let i=0;i<n;i++)standard(s,a+i*10.153,b-i*2.489,5.154+.467*(i%3),'orchard')
   }
   parcel([[-19855,3232],[-19775,3222],[-19762,3256],[-19843,3268]],lawn)
   boundary([[-19838,3207],[-19805,3218],[-19791,3224],[-19771,3257],[-19792,3263]],1.179)

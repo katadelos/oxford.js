@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {sprays,timber} from '../trees.js'
+import {sprays,timber} from './treeGeometry.js'
 import {random} from './wood.js'
 
 // Midland practice, NHLS AS2 §§2.2.1–4 and Wychwood Forest Trust,

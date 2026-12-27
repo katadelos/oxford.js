@@ -5,7 +5,7 @@ import {run,face,pitch,pi,sides,arch} from '../../architecture/range.js'
 import {framedSash,casements} from '../../core/sash.js'
 import {masonry} from '../../architecture/materials.js'
 import {parcel,gravel,pasture,path} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 
 // South Bladon c.1910. OS 25-inch, parcels 25–34, Providence Place,
 // Hillcrest Bungalow and Bladon Heath Lodge. EA 1 m DSM and DTM,
@@ -245,7 +245,8 @@ export function bladonSouth(g){
   parcel([[-6183,-8081],[-6140,-8058],[-6166,-8019],[-6205,-8042]],pasture)
   for(const [x,z] of [[-6151,-8077],[-6160,-8071],[-6169,-8061],[-6182,-8055],
     [-6172,-8043],[-6163,-8031],[-6152,-8050],[-6150,-8065],[-6141,-8054],
-    [-6163,-8080],[-6185,-8137],[-6222,-8131],[-6245,-8045],[-6235,-8034],
+    [-6163,-8080]])standard(g,x,z,4.61+Math.abs(x+z)%4,'orchard',{spread:.47})
+  for(const [x,z] of [[-6185,-8137],[-6222,-8131],[-6245,-8045],[-6235,-8034],
     [-6029,-8065],[-6044,-8072],[-6062,-8077],[-6055,-8058],[-6043,-8049],
     [-6032,-8044],[-6024,-8055],[-6072,-8104],[-6078,-8107],[-6174,-8180]])
     tree(g,x,z,4.61+Math.abs(x+z)%4,x)

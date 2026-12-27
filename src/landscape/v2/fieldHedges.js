@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fieldTree} from '../trees.js'
+import {bark as wood} from './treeGeometry.js'
 import {random} from './wood.js'
 import {boundaryRun} from './parcelsPlan.js'
 import {grades} from './boundaryRuns.js'
@@ -8,7 +8,7 @@ import {foliage,kinds} from './hedgeLeaves.js'
 import {fieldWall} from './fieldWalls.js'
 import {recordMargins} from './groundRegion.js'
 
-const bark=fieldTree.bark.clone()
+const bark=wood.clone()
 bark.vertexColors=true
 bark.side=T.DoubleSide
 const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})

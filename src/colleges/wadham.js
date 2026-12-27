@@ -1,6 +1,7 @@
 import {bed,lawn,surround,path,parcel,gravel} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
 import {tree} from '../landscape/trees.js'
+import {landmarkTree} from '../landscape/v2/trees.js'
 import {masonry} from '../architecture/materials.js'
 import {portals} from '../architecture/portal.js'
 import {courtReturn} from './wadhamCourt.js'
@@ -80,9 +81,10 @@ function gardens(s){
   walk([590.95,-88.05],[577,-80],[554,-73],[553,-68],[558,-61],[574,-67],[589,-81])
   walk([589,-81],[597,-84],[597,-91])
   for(const [x,z,h] of [[499,-174,10],[508,-164,9],[515,-195,12],[518,-182,6],[531,-202,9],[538,-192,8],[546,-182,10],[560,-170,7],[592,-179,14],[601,-186,10],[587,-202,9],[556,-204,9],[618,-121,12],[611,-116,13],[580,-232,10],[552,-232,11],[535,-242,9],[553,-261,14],[570,-266,8],[544,-277,9],[519,-281,11],[504,-303,15],[545,-314,12],[537,-335,10],[525,-324,9],[481,-248,10],[483,-237,7],[494,-252,11],[562,-59,7],[590,-72,6]])tree(s,x,z,h)
-  // POX0064477 and Delamotte POX0065210: spreading evergreen
-  // between the antechapel and garden walk.
-  tree(s,569,-161,14,0,true)
+  // July 1904. The cedar between the antechapel and garden walk
+  // (POX0064477, Delamotte POX0065210) survived until the April 1908
+  // snowstorm (Fletcher, A Handy Guide to Oxford, ch. 5).
+  landmarkTree(s,569,-161,14,'cedar')
   // Earthwork along Love Lane. The stone cow house sits into its west side.
   // DTM already carries the raised bank. Keep the path on that surface.
   walk([593,-215],[594,-223],[584,-253],[574,-279],[560,-307],[544,-341])

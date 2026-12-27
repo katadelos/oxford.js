@@ -1,5 +1,6 @@
 import {CanvasTexture,Color,Matrix4,Vector3} from 'three'
-import {fieldTree,plantForm,sprays,timber} from '../../landscape/trees.js'
+import {plantForm} from '../../landscape/trees.js'
+import {canopyMaterial,sprays,timber} from '../../landscape/v2/treeGeometry.js'
 import {random,radial,tau,up} from '../../landscape/v2/wood.js'
 
 // Shoots left on an old cut close to the ground. The fan leans out
@@ -34,10 +35,7 @@ function blades(){
     }
     c.restore()
   }
-  const material=fieldTree.foliage.clone()
-  material.map=new CanvasTexture(canvas)
-  material.defines={...fieldTree.foliage.defines,LANDSCAPE_V2:1,DECIDUOUS:1}
-  return material
+  return canopyMaterial(new CanvasTexture(canvas),true,.34)
 }
 
 function stool(age,variant){

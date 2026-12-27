@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
 import {path,parcel,lawn,gravel,pasture} from '../../landscape/cover.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {run,face,iron,pi,sides,trim} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {estatePlanting} from '../north/blenheimWoods.js'
@@ -106,7 +106,7 @@ function gardens(s){
     [2971,-3420],[2996,-3396],[2977,-3402],[2986,-3392],[2964,-3415],
     [3030,-3518],[3044,-3529],[3061,-3516],[3042,-3507],[3052,-3508],
     [2894,-3772],[2921,-3761],[2934,-3751],[2913,-3741],[2895,-3751]
-  ])tree(s,a,b,4.9+Math.abs(Math.sin(a))*2,a)
+  ])standard(s,a,b,4.9+Math.abs(Math.sin(a))*2,'orchard',{spread:.75})
   for(const [a,b,h] of [
     [3027,-3418,10],[3042,-3429,12],[3079,-3418,13],[3083,-3440,9],[3038,-3489,12],
     [3075,-3487,11],[3080,-3462,9],[3042,-3462,7],[3019,-3538,12],[3059,-3541,15],

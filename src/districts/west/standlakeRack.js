@@ -3,7 +3,7 @@ import {well} from './standlakeEnd.js'
 import {boundary,gate} from './standlakeWalls.js'
 import {stack,sides} from '../../architecture/range.js'
 import {path,parcel,oval,clay,lawn,gravel} from '../../landscape/cover.js'
-import {tree,gardenTree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {belt} from '../east/oldHeadingtonFabric.js'
 import {villageHedge as hedge} from '../north/duckHedges.js'
 
@@ -91,7 +91,7 @@ export function rackEnd(s){
   path([[-10829,3343],[-10823,3332],[-10805,3343]],1.62)
   path([[-10772,3370],[-10769,3360],[-10765,3339]],2.69)
   for(let i=0;i<3;i++)for(let j=0;j<3;j++)
-    gardenTree(s,-10818+i*6.8+j*3.4,3324+i*3-j*6.3,5.19)
+    standard(s,-10818+i*6.8+j*3.4,3324+i*3-j*6.3,5.19,'orchard',{spread:.8})
   // Little circular close and the three long gardens on the outside
   // of the turn. Keep the southern footpath beside the end gable.
   shed('standlake/92-store',[-10787,3409,-10805,3401],4.22)

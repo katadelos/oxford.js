@@ -6,7 +6,7 @@ import {run,sides,stack,arch,gradedSill,groundLevel} from '../../architecture/ra
 import {streetRange} from '../../architecture/stoneRange.js'
 import {yardGate} from '../../architecture/yardGate.js'
 import {material} from '../../architecture/materials.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {path,parcel,gravel,lawn,pasture} from '../../landscape/cover.js'
 import {house as farmhouse,barn as farmShed,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
@@ -340,7 +340,7 @@ function granary(g){
   parcel([[-14878,-4093],[-14842,-4115],[-14824,-4098],[-14858,-4078]],pasture)
   hedge([[-14852,-4110],[-14842,-4115],[-14825,-4099],[-14847,-4081]],1.09)
   for(const [x,y,h] of [[-14871,-4089,7],[-14859,-4101,6],[-14845,-4108,8],
-    [-14832,-4099,7],[-14852,-4082,6],[-14862,-4078,6]])broadleaf(g,x,y,h,true)
+    [-14832,-4099,7],[-14852,-4082,6],[-14862,-4078,6]])standard(g,x,y,h,'orchard',{spread:.7})
 }
 
 function upper(g){

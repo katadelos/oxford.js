@@ -4,7 +4,8 @@ import * as T from 'three'
 import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
 import {parcel,path,lawn,bed,oval,gravel} from '../../landscape/cover.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 import {lamp} from '../central/pavement.js'
 import {run,face,shell,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../../architecture/range.js'
 import {stEdwardsSchool} from './stEdwardsSchool.js'
@@ -493,7 +494,7 @@ function northernGrounds(g){
   ])
   // The junction oak survived until 1924 (Minn, p.160). The plan
   // shows the belts along both carriage drives and north of the croft.
-  broadleaf(g,...world(-608,-3074),19,true)
+  landmarkTree(g,-608,-3074,19,'oak',{worldSpace:true,spread:.8})
   for(const [p,q,n] of [
     [[-744,-3079],[-716,-3027],6],[[-777,-3072],[-733,-3101],6],
     [[-607,-3060],[-588,-3017],6],[[-652,-3120],[-633,-3087],4],

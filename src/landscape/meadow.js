@@ -4,7 +4,7 @@ import {face,pi} from '../architecture/range.js'
 import {workedField} from './v2/cultivation.js'
 import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
-import {tree as plant,broadleaf} from './trees.js'
+import {tree as plant,broadleaf,standard} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
 import {millStream,inChannel} from '../water/channelLevels.js'
 
@@ -20,8 +20,10 @@ export function meadow(s){
       next-=len
     }
   }
-  function tree(x,z,h){
-    if(!inChannel(x,z))plant(s,x,z,h)
+  function tree(x,z,h,species){
+    if(inChannel(x,z))return
+    if(species)standard(s,x,z,h,species,{spread:.76})
+    else plant(s,x,z,h)
   }
   for(const side of [-1,1]){
     along(newWalk,side*6.5,13.6,(x,z)=>{if(z>645)tree(x,z,13+rand()*6)})
@@ -45,11 +47,11 @@ export function meadow(s){
   for(const [x,z] of [[531,678],[543,682],[546,699],[545,714],[526,720]])tree(x,z,10+rand()*5)
   // The industrial plots abut the western bank. Keep the willows on the
   // meadow side, clear of the schools approach and the landing.
-  along(millStream,-6.2,14,(x,z)=>{if(z>699&&z<932&&Math.abs(z-771)>7)tree(x,z,9+rand()*8)})
+  along(millStream,-6.2,14,(x,z)=>{if(z>699&&z<932&&Math.abs(z-771)>7)tree(x,z,9+rand()*8,'willow')})
   for(let i=0;i<53;i++)tree(1073+rand()*52,600+rand()*425,12+rand()*10)
   // Willows along the far bank, in broken groups with gaps for landings.
   along([[514,1038],[602,1111],[703,1199],[825,1280]],0,9,(x,z)=>{
-    if(rand()>.24)tree(x,z+rand()*18,10+rand()*11)
+    if(rand()>.24)tree(x,z+rand()*18,10+rand()*11,'willow')
   })
   along([[925,549],[880,561],[832,575],[768,587],[692,595]],0,10,(x,z)=>tree(x,z,8+rand()*8))
   for(const [x,z,h] of [[583,504,15],[590,519,13],[578,565,17],[599,557,12],[501,451,12],[530,461,14],[566,459,13]])tree(x,z,h)

@@ -3,6 +3,7 @@ import {masonry} from '../../architecture/materials.js'
 import {site} from '../../core/site.js'
 import {parkCircles} from '../../survey/abPark.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 import {parcel,path,oval,lawn} from '../../landscape/cover.js'
 import {run,face,pitch,door,opening,stack,sides,pi,oak,iron,pane,slate,trim} from '../../architecture/range.js'
 import {house,shell,outbuilding,boundary,belt,sash,bay,gable,stone,buff,lime,tile,brick,red,green} from '../east/oldHeadingtonFabric.js'
@@ -90,7 +91,7 @@ function albert(s){
   parcel([[-2041,9305],[-2058,9164],[-2051,9131],[-2020,9100],[-1962,9082],[-1901,9072],
     [-1855,9069],[-1811,9081],[-1784,9119],[-1769,9168],[-1756,9263]],lawn)
   for(const [a,b,r] of parkCircles)oval(a,b,r-1.5,r-1.5,0,lawn)
-  for(const [a,b] of parkCircles.slice(1,3))tree(s,a,b,26,0,true)
+  for(const [a,b] of parkCircles.slice(1,3))landmarkTree(s,a,b,26,'sequoia')
   memorial()
   conduit()
   outbuilding(-1909,9267,-1911,9257,5.1,2.57,1.45,red)

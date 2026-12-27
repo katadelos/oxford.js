@@ -333,6 +333,21 @@ Use the full city build for the Botanic Garden. Serve `dist/pages` on localhost 
 
 The build runs [the landscape compiler](tools/landscape/compile.mjs) for each changed survey. For source previews after survey edits run `node tools/landscape/compile.mjs`. Pass `--force` to rebuild both surveys. Keep the garden's planted list explicit. The Crawley survey also recruits trees from suitable habitat.
 
+#### Planting trees
+
+Use the [district builders](src/landscape/trees.js) in the same frame as the surrounding buildings. Give the foot of the trunk and height in metres. Each workshop registers trunks immediately and grows the crowns together before batching. A raised or rotated yard supplies its own transform.
+
+```js
+standard(s,x,z,16,'chestnut')
+standard(s,x,z,6,'orchard',{spread:.7})
+willow(s,x,z,9)
+```
+
+- Use `standard` for a known [species or habit](src/landscape/v2/stand.js). `willow` is a cut pollard. Use `standard(s,x,z,h,'willow')` for an uncut tree. `spread` scales the open crown before competition. Reserve `tint` for a known colour such as copper beech.
+- If only the position and height survive, use `tree` for mixed planting, `broadleaf` for a deciduous tree or `gardenTree` for a smaller garden crown. Keep shrubs, clipped hedges and osier stools separate. The collision width is a fraction of height, normally 0.051 for a district tree and 0.117 for a pollard. Set `diameter` to zero on a standard where an existing obstacle already covers the trunk.
+- For an important individual seen close up, use [`landmarkTree(s,east,south,h,species)`](src/landscape/v2/trees.js). For a curated group, pass records with `a`, `b`, `height`, `species` and a stable `seed` to `plantStand`. Both take survey coordinates. Set `worldSpace` to true for a world scene. Plant each tree once.
+- For a surveyed wood or orchard, [`fieldTrees`](src/landscape/v2/fieldTrees.js) takes the same survey records with open crown `width` in metres. Its output defaults to world space. Supply neighbouring records separately to shade the boundary. The field owner handles ground clearance and collision.
+
 #### Windrush valley
 
 Build just the valley around Crawley and New Mill with Node, Rust and the [viewer dependencies](AGENTS.md#survey-and-iterate-with-the-agent-cli).
@@ -344,7 +359,7 @@ python3 -m http.server 8798 --bind 127.0.0.1 --directory dist/windrush
 
 The regional build checks its own source and output records in `dist/.windrush.json`. It can reuse matching trees, streets, painted ground and mesh packets from a full build. Each target keeps its own catalogue and column pairings. The local compiler keeps an object while either catalogue references it. Repeating the command with unchanged inputs and outputs skips both browser layouts.
 
-Open [Horseshoe willow](http://127.0.0.1:8798/?native=1&day=180#horseshoe-willow) in WebGPU. Try [the laid hedge](http://127.0.0.1:8798/?native=1&day=180#windrush-hedge), [the orchard in autumn](http://127.0.0.1:8798/?native=1&day=293#new-mill-orchard) and [the field oak in winter](http://127.0.0.1:8798/?native=1&day=14#crawley-field-oak). The `day` parameter sets the day of the year from 1 to 366 for vegetation in this reach. Weather and time of day have separate controls.
+Open [Horseshoe willow](http://127.0.0.1:8798/?native=1&day=180#horseshoe-willow) in WebGPU. Try [the laid hedge](http://127.0.0.1:8798/?native=1&day=180#windrush-hedge), [the orchard in autumn](http://127.0.0.1:8798/?native=1&day=293#new-mill-orchard) and [the field oak in winter](http://127.0.0.1:8798/?native=1&day=14#crawley-field-oak). The `day` parameter sets the day of the year from 1 to 366 for planting across Oxford and the valley. Weather and time of day have separate controls.
 
 Edit [the Crawley survey](src/survey/crawleyLandscape.js) in metres east and south. Parcels carry land use. Each boundary follows one line with gaps given by distance along the line and opening width, both in metres. Give a tree its own position, species and height in `standards` where the planting needs to be explicit. [River sections](src/landscape/v2/channel.js) follow [surveyed channels](src/survey/windrush.js). Field uses, management and individual trees are interpretations of the mapped landscape around 1900.
 

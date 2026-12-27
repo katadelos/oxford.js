@@ -3,7 +3,7 @@ import {hoodMould} from '../../architecture/hood.js'
 import {iron,sides} from '../../architecture/range.js'
 import {fieldWall,gate} from './swinbrookWalls.js'
 import {dryWall} from './duckWalls.js'
-import {tree,gardenTree,willow} from '../../landscape/trees.js'
+import {tree,willow,standard} from '../../landscape/trees.js'
 import {path,parcel,lawn,clay,gravel} from '../../landscape/cover.js'
 
 // NHLE 1200748. The main range meets a hipped cross-wing with a
@@ -71,7 +71,7 @@ export function widfordManor(s){
   dryWall([[-23889,-5519],[-23873,-5508],[-23893,-5491]],.98)
   for(const p of [[-23940,-5478,4.12],[-23930,-5468,4.81],[-23921,-5473,4.94],
     [-23930,-5454,4.16],[-23913,-5463,4.34],[-23918,-5448,5.18],
-    [-23917,-5434,4.32],[-23907,-5438,4.46]])gardenTree(s,...p)
+    [-23917,-5434,4.32],[-23907,-5438,4.46]])standard(s,...p,'orchard',{spread:.61})
   tree(s,-23902,-5477,8.12)
   // Plot 34. Only the short eastern building is stippled on
   // SP2712. Leave the adjacent enclosed ground open to the sky.

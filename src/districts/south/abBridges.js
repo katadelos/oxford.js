@@ -4,7 +4,7 @@ import {site} from '../../core/site.js'
 import {wharf} from '../../survey/abHelen.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
-import {willow,broadleaf} from '../../landscape/trees.js'
+import {willow,broadleaf,standard} from '../../landscape/trees.js'
 import {run,shell,sash,door,stack,opening,sides,iron,slate,trim} from '../../architecture/range.js'
 
 const limestone='#b6a68b',dress='#d8c7a8',grit='#b7a489'
@@ -122,7 +122,10 @@ export function abBridges(g){
     [-1243,9689,13],[-1124,9643,9],[-1168,9742,13],[-1001,9541,11],
     [-811,9455,14],[-686,9443,12],[-670,9420,9],[-629,9409,15],[-567,9370,10],
     [-486,9340,9],[-385,9354,10],[-1404,9864,11]])willow(g,a,b,h)
-  for(const [a,b,h] of [[-1045,9603,21],[-1044,9610,15],[-1031,9625,13],
+  // Davis views cited in abBridgeLevels. Take the tall tree behind
+  // the inn for the poplar, with an inferred upright habit.
+  standard(g,-1045,9603,21,'poplar')
+  for(const [a,b,h] of [[-1044,9610,15],[-1031,9625,13],
     [-1094,9644,11],[-1189,9744,12],[-1161,9753,11],[-1167,9760,10],
     [-1142,9758,14],[-1139,9746,10],[-1129,9745,11],[-1114,9732,12],
     [-1125,9727,7],[-1131,9730,16],[-1142,9735,13],[-1155,9732,15]])broadleaf(g,a,b,h)

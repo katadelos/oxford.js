@@ -9,6 +9,7 @@ import {world,angle} from '../survey/southRoads.js'
 import {layFlag} from '../survey/streetProfile.js'
 import {gravel,parcel} from '../landscape/cover.js'
 import {broadleaf} from '../landscape/trees.js'
+import {landmarkTree} from '../landscape/v2/trees.js'
 import {flags} from '../districts/central/pavement.js'
 
 const iron='#35332e',stone=material('ashlar','#b7a482'),dress=new Color('#c9b793')
@@ -222,10 +223,12 @@ function screen(){
 
 // Exeter garden, POX0119119 (1890–1900). Keep the lawn and curving
 // path free. Clark p.6 identifies the chestnut hanging over the high
-// wall by the SW corner. Its trunk position and spread are inferred.
+// wall by the SW corner. Use the horse chestnut described in Oxford
+// Heritage Walks 2, p.27. The inferred stem stands 3.83 m from the
+// Schools range. Let the crown clear the garden wall to the south.
 export function schoolApproaches(s){
   screen()
-  broadleaf(s,...world(...p(-3.83,-3.09)),13.2,true)
+  landmarkTree(s,...p(-3.83,-3.09),13.2,'chestnut',{worldSpace:true,spread:.6})
   for(const [x,z,h] of [[-46,-11.9,8],[-33,-5,6.9],[-8.6,-10.43,6.1],[-17.3,-12.45,3.6]])
     broadleaf(s,...world(...p(x,z)),h)
 }

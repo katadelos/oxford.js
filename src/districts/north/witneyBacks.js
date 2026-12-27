@@ -6,7 +6,7 @@ import {plot,entry,light,stone} from './witneyShops.js'
 import {caseMould,eavesLine} from './witneyDressings.js'
 import {workshop} from './witneyCourts.js'
 import {run,face,shell,pitch,wall,stack,opening,door,arch,pi,sides,trim,slate,iron,oak} from '../../architecture/range.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {broadleaf,tree,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
 
 // OS 25-inch SP3509N and SP3510; Witney c.1913. Much of the ground
@@ -190,7 +190,7 @@ function plots(g){
     [-15576,-3389],[-15566,-3384],[-15546,-3375],[-15526,-3369],
     [-15514,-3365],[-15502,-3361],[-15482,-3357],[-15486,-3347],
     [-15467,-3344],[-15467,-3334]
-  ])broadleaf(g,a,b,4.9+.69*Math.cos(a),true)
+  ])standard(g,a,b,4.9+.69*Math.cos(a),'orchard',{spread:.7})
 
   // Scattered boundary trees inferred from the enclosures behind
   // Gloucester Place, along Puck Lane and above Meeting House Lane.

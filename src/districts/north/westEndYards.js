@@ -5,7 +5,7 @@ import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {run,groundLevel,face,shell,wall,sash,door,opening,arch,stack,pitch,trim,slate,iron,oak,sides,pi} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 
 // West End, c.1905. OS 25-inch SP3510 and the 1 m EA composite
 // DSM/DTM. Narrow burgage strips as in Witney & Cogges Conservation
@@ -303,7 +303,7 @@ function burgages(g){
 function orchard(g,bounds,rows){
   parcel(bounds,pasture)
   for(const [i,[a,b]] of rows.entries())
-    broadleaf(g,-a,-b,4.35+1.36*Math.cos(i*4.11)+.41*(i%3),true)
+    standard(g,-a,-b,4.35+1.36*Math.cos(i*4.11)+.41*(i%3),'orchard',{spread:.7})
 }
 
 function gardens(g){
@@ -493,7 +493,7 @@ function farms(g){
   for(const [x,z,n,m] of [[15464,5142,4,6],[15523,5363,5,2],[15173,5248,5,4]]){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const drift=x===15464?5.4:0
-      tree(g,-x+i*11.74+j*drift,-z-i*drift+(x===15173?-1:1)*j*11.92,4.37+(j+i)%3,i+151*j)
+      standard(g,-x+i*11.74+j*drift,-z-i*drift+(x===15173?-1:1)*j*11.92,4.37+(j+i)%3,'orchard',{spread:.47})
     }
   }
 }
@@ -572,7 +572,7 @@ function poffley(g){
   for(const p of [[-15161,-6017,8],[-15124,-6021,6],[-15120,-6054,7],
     [-15113,-6084,8],[-15133,-6081,7],[-15083,-6019,6],[-15073,-6021,6]])tree(g,...p)
   for(let i=0;i<5;i++)for(let j=0;j<3;j++)
-    tree(g,-15514+i*12.46,-6030-j*13.44-i*4.76,4.69+(i+j)%3,518+i*3+j)
+    standard(g,-15514+i*12.46,-6030-j*13.44-i*4.76,4.69+(i+j)%3,'orchard',{spread:.47})
   for(let j=0;j<4;j++)tree(g,-15465+j*9.03,-5924-j*4.53,5.82+(j%3),577+j)
 }
 
@@ -626,7 +626,7 @@ function swanhill(g){
   for(let i=0;i<10;i++)for(let j=0;j<8;j++){
     const a=-14926+i*13.29-j*.78,b=-5854+j*15.42+i*.43
     if(b< -5866+.61*(a+14910)||b> -5786+.71*(a+14939)||a> -14826-.19*(b+5723))continue
-    tree(g,a,b,4.41+((3*i+j)%4)*.56,263+i*8+j)
+    standard(g,a,b,4.41+((3*i+j)%4)*.56,'orchard',{spread:.47})
   }
   fieldEdge([[-14907,-5865],[-14941,-5794],[-14827,-5709],[-14774,-5791]])
   // Stonewall Farm at the end of the track from Middlefield, 213.

@@ -4,7 +4,8 @@
 // yews, cedar and the variety of grave markers on the two approaches.
 // POX0096069 looks back to the Hall past the tall cross and table tomb.
 import {Color} from 'three'
-import {broadleaf,shrub,tree} from '../landscape/trees.js'
+import {broadleaf,shrub,standard,tree} from '../landscape/trees.js'
+import {landmarkTree} from '../landscape/v2/trees.js'
 import {ivy} from '../landscape/shoots.js'
 import {world} from '../survey/southRoads.js'
 import {site} from '../core/site.js'
@@ -177,18 +178,19 @@ function graveyard(){
   }
 }
 
-// POX0096080: a tall spreading tree at the porch, pointed evergreens
-// at the fork and pairs of lower clipped bushes beside the paths.
+// POX0096080 and POX0096146. The porch cedar carries its branches
+// above the gravel. Keep the yews narrow at the fork between the paths.
 // Exact positions and the extent of the eastern planting are inferred.
 function planting(ground){
-  for(const [x,z,h] of [[845.848,157.14,10.944],[879.37,149.6,8.3],[875.85,175.87,8.4]])
+  landmarkTree(ground,845.848,157.14,10.944,'cedar',{worldSpace:true,spread:.71})
+  for(const [x,z,h] of [[879.37,149.6,8.3],[875.85,175.87,8.4]])
     broadleaf(ground,...world(x,z),h,true)
   for(const [x,z,h] of [[838.99,170.08,6.4],[840.18,172.168,3.8],[842.28,168.791,3.2],
     [845.607,168.916,3.19],[847.839,166.366,3.447],[850.183,164.358,3.1],
     [847.525,163.215,3.32],[851.886,155.643,2.85],[851.486,162.571,2.495],
     [853.256,160.75,2.944],[857.557,155.949,2.572],[865.99,153.119,2.595],
     [877.748,143.788,5],[872.451,172.855,5.36]])
-    tree(ground,...world(x,z),h,0,true)
+    standard(ground,...world(x,z),h,'yew',{spread:.44})
   for(const [x,z,h] of [[838.66,165.52,1.79],[839.23,167.37,1.38],[840.011,167.999,1.2],
     [859.43,159.31,1.12],[860.14,157.95,1.82],[873.579,163.471,1.669],
     [875.254,163.83,1.229],[865.972,175.377,1.384],[867.531,176.328,1.171],

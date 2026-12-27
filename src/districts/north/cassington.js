@@ -5,7 +5,7 @@ import {cassingtonMill} from './cassingtonMill.js'
 import {boundary} from './wolvercotHouses.js'
 import {hedge} from './duckWest.js'
 import {cassingtonPaths} from '../../survey/cassington.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {broadleaf,tree,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {run,oak,sides} from '../../architecture/range.js'
 
@@ -144,7 +144,7 @@ export function cassington(g){
   hedge([[-5361,-4320],[-5356,-4312],[-5352,-4306]],.91)
   hedge([[-5351,-4269],[-5359,-4241],[-5359,-4237]],.94)
   hedge([[-5446,-4332],[-5429,-4302],[-5420,-4290]],1.34)
-  for(let i=0;i<7;i++)broadleaf(g,-5583.8+i*5.5,-4210+i*12,12+i%3,true)
+  for(let i=0;i<7;i++)standard(g,-5583.8+i*5.5,-4210+i*12,12+i%3,'lime',{spread:1.1})
   for(const [x,z,h] of [[-5503,-4124,11],[-5506,-4106,12],[-5551,-4096,8],
     [-5592,-4183,15],[-5583,-4314,9],[-5505,-4317,12],
     [-5480,-4350,8],[-5379,-4298,8],[-5390,-4329,12],[-5332,-4212,12],
@@ -155,6 +155,6 @@ export function cassington(g){
     broadleaf(g,x,z,h,true)
   for(const [a,b,m,n] of [[-5462,-4450,3,4],[-5545,-4336,4,3],[-5533,-4298,4,2],[-5457,-4150,4,4]]){
     for(let i=0;i<m;i++)for(let j=0;j<n;j++)
-      tree(g,a+9*i+1.8*j,b+9*j-1.2*i,4.56+(i+j)%3)
+      standard(g,a+9*i+1.8*j,b+9*j-1.2*i,4.56+(i+j)%3,'orchard',{spread:.47})
   }
 }

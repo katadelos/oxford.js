@@ -1,4 +1,4 @@
-import {broadleaf,tree,willow} from '../../landscape/trees.js'
+import {broadleaf,tree,willow,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {run,face,sash,opening,door,stack,pediment,trim,iron,slate,oak,pi,sides} from '../../architecture/range.js'
 import {range,house,barn,boundary,rubble,lime,tile,stoneSlate,thatch,brick} from './wolvercotHouses.js'
@@ -79,7 +79,7 @@ function village(g){
   parcel(orchard,lawn)
   for(const [a,b,h] of [[-4654,-4890,5],[-4640,-4881,5.2],[-4624,-4884,6],[-4619,-4901,5.2],
     [-4604,-4892,6.4],[-4596,-4907,5.7],[-4577,-4897,5.1],[-4567,-4907,5.7],[-4552,-4911,4.8],
-    [-4667,-4874,5.2],[-4678,-4869,5.7],[-4690,-4887,6.2],[-4661,-4882,6.7]])broadleaf(g,a,b,h,true)
+    [-4667,-4874,5.2],[-4678,-4869,5.7],[-4690,-4887,6.2],[-4661,-4882,6.7]])standard(g,a,b,h,'orchard',{spread:.7})
   for(const [a,b,h] of [[-4809,-4880,10],[-4839,-4863,13],[-4807,-4822,9],[-4860,-4820,11],
     [-4786,-4839,8],[-4750,-4861,7],[-4703,-4892,8],[-4664,-4942,12],[-4582,-4911,9],
     [-4630,-4867,13],[-4547,-4889,14],[-4574,-4939,10]])tree(g,a,b,h)

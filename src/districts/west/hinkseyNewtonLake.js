@@ -4,7 +4,7 @@ import {groundLevel,gradedSill,face,pitch,brickHead,arch,slate,iron,stone,pi} fr
 import {projection} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
 import {bondRun} from '../../architecture/masonry/brickwork.js'
-import {tree} from '../../landscape/trees.js'
+import {standard} from '../../landscape/trees.js'
 import {brick,lights} from './grandpontRanges.js'
 
 // OS 25-inch Grandpont, SP 513 050 to 517 044. The streets cross
@@ -263,7 +263,8 @@ export function hinkseyRows(s,map,rows,street){
         yards(p,building,rear,plot,depth,gardenBack,wall,i===0)
         // Retain the orchard trees in the long gardens, clear of the
         // kitchen flags and the service lane behind the waterworks.
-        if(gardenBack>=18&&i%4===1)tree(s,...p.site.point(u+k*.69,-depth-.68*gardenBack),4.8+i%3)
+        if(gardenBack>=18&&i%4===1)
+          standard(s,...p.site.point(u+k*.69,-depth-.68*gardenBack),4.8+i%3,'orchard',{spread:.7})
       }
       if(form==='braid')bondRun([{f:front}],{
         palette:{r:colour,b:'#d8bc88'},pattern:['rRbbrrr','rrRbbrr','rrrRbbr'],beds:[h-1.47],reveal:.054

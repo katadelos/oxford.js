@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {plantForm,sprays,timber} from '../trees.js'
+import {plantForm} from '../trees.js'
+import {sprays,timber} from './treeGeometry.js'
 import {random} from './wood.js'
 import {kinds,foliage} from './hedgeLeaves.js'
 import {fieldHedges} from './fieldHedges.js'

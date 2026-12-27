@@ -5,7 +5,7 @@ import {grid} from '../survey/southRoads.js'
 import {gradeTerrain} from '../landscape/terrain.js'
 import {valleyBed} from '../water/valley.js'
 import {path,parcel,gravel} from '../landscape/cover.js'
-import {tree} from '../landscape/trees.js'
+import {tree,standard} from '../landscape/trees.js'
 import {face,run,pitch,sash,opening,stack,brick,iron,slate,stone,trim,sides,pi} from '../architecture/range.js'
 import {hip} from '../districts/north/woodstockCentre.js'
 import {railwayTrack} from '../districts/north/thruppRail.js'
@@ -197,7 +197,7 @@ function junction(f,y,g){
   for(let i=-15;i<=15;i++)f.box(46,y-.98,i*.29,2.5,.16,.28,brown)
   path([f.point(-8,-8),f.point(-8,-19),[-3430,-4942],[-3310,-5025],
     [-3224,-5087],[-3113,-5015]],2.04)
-  for(let i=-8;i<=8;i++)if(i!==-1)tree(g,...f.point(i*10,-21),8+1.1*Math.cos(i),i)
+  for(let i=-8;i<=8;i++)if(i!==-1)standard(g,...f.point(i*10,-21),8+1.1*Math.cos(i),'lime')
 }
 
 // Martin Loader collection, Museum of Thin Objects, Along the Fairford

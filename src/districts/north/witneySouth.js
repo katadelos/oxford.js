@@ -5,7 +5,7 @@ import {plot,light,entry,stone,wood} from './witneyShops.js'
 import {mullions,eavesLine,caseMould,ledge} from './witneyDressings.js'
 import {gableRange} from './witneyExchange.js'
 import {run,face,pitch,stack,arch,wall,slate,trim,pi,sides} from '../../architecture/range.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {industrialFlue} from '../../architecture/industrial.js'
 import {path,parcel,gravel,lawn} from '../../landscape/cover.js'
 import {hedge} from './duckWest.js'
@@ -237,7 +237,7 @@ function gardens(g){
   for(const [x,z,count,spacing] of [[15606,2860,5,13.44],[15608,2848,5,13.81],
     [15607,2835,5,13.47],[15684,2752,3,15.85],[15684,2738,3,16.11],
     [15683,2724,3,15.94]])for(let j=0;j<count;j++)
-    broadleaf(g,-x+j*spacing,-z-1.26*j,4.89+.71*Math.cos(x+j),true)
+    standard(g,-x+j*spacing,-z-1.26*j,4.89+.71*Math.cos(x+j),'orchard',{spread:.7})
   for(const line of [
     // SP3408. Leave the field track through both sides of plot 53.
     [[-15869,-2862],[-15851.31,-2871.87]],

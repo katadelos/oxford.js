@@ -1,5 +1,5 @@
 import {run,face,opening,door,shell,stack,sides,iron,pi,trim} from '../../architecture/range.js'
-import {tree} from '../../landscape/trees.js'
+import {standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
 
 // Bladon, Rectory Farm, c.1900. OS 25-inch, orchard south of plot 261,
@@ -113,7 +113,7 @@ function orchard(g){
   for(const [x,z,h] of [
     [-6101,-8253,6.4],[-6070,-8251,5.7],[-6101,-8239,6.1],[-6085,-8237,5.8],
     [-6071,-8238,6.7],[-6098,-8225,5.2],[-6085,-8223,6.2]
-  ])tree(g,x,z,h)
+  ])standard(g,x,z,h,'orchard',{spread:.47})
 }
 
 function street(){

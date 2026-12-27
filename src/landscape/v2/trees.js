@@ -3,12 +3,12 @@ import * as T from 'three'
 import {compete,growthVariant,habits} from './stand.js'
 import {recordTrees} from './groundRegion.js'
 import {plantings} from './habitat.js'
-import {evergreen} from './season.js'
-import {timber,sprays} from '../trees.js'
+import {evergreen,isConifer} from './season.js'
+import {timber,sprays} from './treeGeometry.js'
 import {heightAt} from '../terrain.js'
 import {world,angle as rotation} from '../../survey/southRoads.js'
 import {specimen} from './specimen.js'
-import {random} from './wood.js'
+import {random,treeSeed} from './random.js'
 
 const tau=2*Math.PI
 const pendant=(species,seed)=>species==='pollard'||species==='willow'&&seed>=2728
@@ -21,7 +21,7 @@ function clusterMap(blade,seed,species){
   canvas.width=canvas.height=192
   const g=canvas.getContext('2d')
   const narrow=species==='pollard'||species==='willow'
-  const needles=species==='pine'||species==='yew'
+  const needles=isConifer(species)
   for(let i=0;i<9;i++){
     g.save()
     g.translate(96+rand()*15-7.5,96+rand()*15-7.5)
@@ -87,8 +87,8 @@ function reduce(tree,species,seed){
   // change from individual leaves to the middle crown.
   const ash=species==='ash'&&seed>2174
   const rods=pendant(species,seed)
-  const nearRadius=species==='yew'?.035:species==='pine'?.029:ash||species==='birch'?.0155:rods?.017:.0205
-  const farRadius=species==='yew'?.057:species==='pine'?.051:.041
+  const nearRadius=species==='yew'?.035:isConifer(species)?.029:ash||species==='birch'?.0155:rods?.017:.0205
+  const farRadius=species==='yew'?.057:isConifer(species)?.051:.041
   function tier(far){
     const {sweep,finish}=timber()
     for(const {path,radii} of axes){
@@ -145,8 +145,15 @@ function standForm(species,seed){
   return {medium:tier(0),far:tier(2),height}
 }
 
+// One recorded specimen, with the same surveyed clearance and plot mark
+// as an ordinary street tree. Always supply east and south survey metres.
+export function landmarkTree(scene,a,b,height,species,{worldSpace=false,spread=1}={}){
+  const seed=treeSeed(a,b)
+  plantStand(scene,[{a,b,height,species,spread,seed}],{worldSpace,landmark:true})
+}
+
 const shapes=new Map()
-export function plantStand(scene,records,{worldSpace=false}={}){
+export function plantStand(scene,records,{worldSpace=false,landmark=false}={}){
   const stand=compete(records)
   recordTrees(stand,records)
   const garden=records===plantings('botanic')
@@ -171,8 +178,8 @@ export function plantStand(scene,records,{worldSpace=false}={}){
     lod.addLevel(form.far.clone(),65+height*4,.1)
     scene.add(lod)
     if(!['holly','hazel','blackthorn'].includes(species)){
-      const diameter=height*h.diameter
-      scene.block(u,v,diameter,diameter,false)
+      const diameter=height*(landmark?.051:h.diameter)
+      scene.block(u,v,diameter,diameter,landmark)
     }
   }
   return stand

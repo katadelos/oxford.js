@@ -3,7 +3,7 @@ import {cooperative,paradeShops,twiningCase} from './summertownParade.js'
 import {banburyShops} from './summertownBanbury.js'
 import {world} from '../../survey/southRoads.js'
 import {path,parcel,lawn,gravel} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
@@ -450,7 +450,7 @@ function southParade(g){
   fence(-296.93,-2693.86,-246.73,-2713.56)
   for(let i=0;i<3;i++)for(let j=0;j<4;j++){
     const x=-282+i*7.34+j*3.42,b=-2688-i*3.29+j*7.02
-    tree(g,...world(x,b),5.46+(3*i+j)%4*.39,106+i*11+j)
+    standard(g,...world(x,b),5.46+(3*i+j)%4*.39,'orchard',{spread:.47})
   }
   path([[-260,-2668],[-270,-2663],[-281,-2683]],1.12)
   // Kitchen gardens follow the long strip boundaries on both sides

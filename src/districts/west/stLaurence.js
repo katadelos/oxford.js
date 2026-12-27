@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {face,arch,pi,sides,oak,iron} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 
@@ -272,8 +272,10 @@ function churchyard(s){
   graves(s)
   tree(s,-49.2,2536.4,10.3,0,true)
   for(const [x,z,h] of [[-58.3,2549.4,8.9],[-68.22,2536.23,8.8],[-57.86,2522.6,9.1],
-    [-50.174,2515.34,9.6],[-41.92,2507.5,6.41],[-38.73,2513.42,6.5],[-31.76,2514.16,6.26],
-    [-38.61,2520.334,6.2],[-31.94,2519.82,6.76],[-29.02,2516.7,8.29],[-19.5,2532.88,3.8],
+    [-50.174,2515.34,9.6],[-41.92,2507.5,6.41]])tree(s,x,z,h)
+  for(const [x,z,h] of [[-38.73,2513.42,6.5],[-31.76,2514.16,6.26],
+    [-38.61,2520.334,6.2],[-31.94,2519.82,6.76]])standard(s,x,z,h,'pollard')
+  for(const [x,z,h] of [[-29.02,2516.7,8.29],[-19.5,2532.88,3.8],
     [-15.817,2548.191,7.74],[-23.383,2554.73,10.156],[-44.419,2567.209,8.21],[-53.285,2558.671,6.663]])tree(s,x,z,h)
 }
 

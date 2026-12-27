@@ -1,6 +1,6 @@
 import {site} from '../../core/site.js'
 import {lancet} from '../../colleges/collegeGothic.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,pasture} from '../../landscape/cover.js'
 import {run,face,door,opening,stack,pitch,pi,sides,slate,trim,oak,pane} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
@@ -118,7 +118,7 @@ function southend(s){
   outbuilding(7193,4591,7203,4591,5,2.54,1.94)
   for(const [a,b,n,m] of [[7117,4587,6,3],[7166,4630,6,4],[7254,4582,3,6],[7100,4636,5,3],[7253,4456,4,3]]){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-      tree(s,a+i*12+Math.cos(j*7+i),b+j*12+Math.sin(i*9+j),4.1+Math.sin(i*34+j*12))
+      standard(s,a+i*12+Math.cos(j*7+i),b+j*12+Math.sin(i*9+j),4.1+Math.sin(i*34+j*12),'orchard',{spread:.75})
     }
   }
   hedge([[7109,4579],[7110,4619],[7275,4686]])
@@ -226,7 +226,8 @@ function oxfordRoad(s){
     [6920,4036,6914,4026,6],[6963,4011,6968,4020,7],[6963,4092,6971,4092,6]
   ])outbuilding(...row)
   for(const [a,b,n,m] of [[6568,3761,3,3],[6620,3884,2,5],[6635,3768,5,3],[6669,3775,7,3],[6677,3841,2,2],[6877,4209,6,5],[6889,4274,4,3],[6946,4202,3,3],[7012,4389,6,4]]){
-    for(let i=0;i<n;i++)for(let j=0;j<m;j++)tree(s,a+13*i-j,b+12*j+i*1.7,4.97+Math.cos(i*23+j*7))
+    for(let i=0;i<n;i++)for(let j=0;j<m;j++)
+      standard(s,a+13*i-j,b+12*j+i*1.7,4.97+Math.cos(i*23+j*7),'orchard',{spread:.75})
   }
   for(const points of [
     [[6560,3761],[6666,3769],[6759,3778],[6746,3842]],
@@ -328,5 +329,6 @@ function denton(s){
   belt(s,[[8257,3926],[8268,4024],[8209,4039]],12,10)
   belt(s,[[8295,3915],[8345,3902],[8350,3930]],13,11)
   belt(s,[[8356,3962],[8364,4003],[8307,4016]],11,12)
-  for(let i=0;i<6;i++)for(let j=0;j<4;j++)tree(s,8444+15*i+6*j,3910-8*i+14*j,5+Math.sin(i+4*j))
+  for(let i=0;i<6;i++)for(let j=0;j<4;j++)
+    standard(s,8444+15*i+6*j,3910-8*i+14*j,5+Math.sin(i+4*j),'orchard',{spread:.75})
 }

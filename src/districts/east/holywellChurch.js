@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {crossRoads} from '../../survey/stCrossSurvey.js'
 import {face,shell,pitch,wall,opening,door,stack,ash,trim,stone,shadow,lead,slate,oak,iron,pi,sides} from '../../architecture/range.js'
 import {lancet,crest} from '../../colleges/collegeGothic.js'
@@ -238,7 +238,6 @@ export function holywellChurch(s){
   }
   for(const k of sides){
     const x=1004.4+k*2.66,z=-145.1+k*1.05
-    s.cyl(x,1.12,z,.12,.17,2.28,oak,7)
-    s.ball(x,2.15,z,.81,2.19,.93,'#364b2b')
+    standard(s,x,z,4.34,'yew',{spread:.41,diameter:0})
   }
 }

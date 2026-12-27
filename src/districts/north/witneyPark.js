@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,clay,pasture} from '../../landscape/cover.js'
 import {run,face,shell,opening,door,arch,stack,sash,wall,pi,sides,slate,iron,oak} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
@@ -173,7 +173,7 @@ function parkFarm(g){
   path([[-16888,-3519],[-16893,-3533]],1.81)
   parcel([[-16904,-3530],[-16852,-3513],[-16874,-3492],[-16904,-3477],[-16913,-3499]],lawn)
   for(const [a,b] of [[-16899,-3522],[-16905,-3510],[-16889,-3507],[-16873,-3501],[-16902,-3494],
-    [-16888,-3491],[-16903,-3484]])broadleaf(g,a,b,5.4+.7*Math.sin(a),true)
+    [-16888,-3491],[-16903,-3484]])standard(g,a,b,5.4+.7*Math.sin(a),'orchard',{spread:.7})
   parcel([[-16953,-3880],[-16872,-3830],[-16839,-3763],[-16829,-3589],[-16937,-3602]],pasture)
   for(const line of [
     [[-16964,-3711],[-16941,-3592],[-16905,-3589]], [[-16963,-3711],[-16858,-3705]],

@@ -4,7 +4,7 @@ import {material} from '../../architecture/materials.js'
 import {crossGable} from '../../architecture/gable.js'
 import {run,face,door,shell,sash,stack,opening,wall,pitch,pi,sides,trim,slate,brick} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel,clay} from '../../landscape/cover.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard,shrub} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 
 const ash='#c5b392',plaster='#e0d9c8',green='#314b43',tile='#867465'
@@ -80,7 +80,8 @@ function rockHouse(g){
   // The five orchard symbols in 216 are widely spaced. Keep the
   // foreground of the house open and place the larger crowns behind.
   for(const p of [[-15526.8,-3791.7,5.96],[-15534.4,-3780.1,5.38],[-15523.5,-3766.4,5.16],
-    [-15509,-3753,5.67],[-15499,-3779.3,5.95],[-15485,-3723,8.63],[-15499,-3747,7.71]])broadleaf(g,...p,true)
+    [-15509,-3753,5.67],[-15499,-3779.3,5.95]])standard(g,...p,'orchard',{spread:.7})
+  for(const p of [[-15485,-3723,8.63],[-15499,-3747,7.71]])broadleaf(g,...p,true)
   // SP3510 plot 216. The edge against Mill Street is indistinct.
   // Allow for the full 6.8 m carriageway outside the garden hedge.
   parcel([[-15531,-3794],[-15491,-3778],[-15508,-3747],[-15539,-3774]],lawn)
@@ -179,9 +180,9 @@ export function capeTerrace(g){
     // Intermittent shrubs behind the low walls in the Wool Trail
     // view. Sizes and which households tended a garden are inferred.
     if([1,5,6,10,15,17,18].includes(i)){
-      const shrub=face(f,v,1.08)
-      for(const j of [-1,0,1])shrub.ball(.42*j,.61,.08*j,.48,.64+.16*Math.sin(i+j),.45,'#5b7236')
-      if(i===5||i===17)broadleaf(g,...f.point(v,1.13),2.07)
+      const bed=face(f,v,1.08)
+      for(const j of [-1,0,1])bed.ball(.42*j,.61,.08*j,.48,.64+.16*Math.sin(i+j),.45,'#5b7236')
+      if(i===5||i===17)shrub(g,...f.point(v,1.13),2.07,{diameter:.051})
     }
     for(const j of sides)wall(...f.point(u+.61*j,1.94),...f.point(x+j*bay/2,1.94),.72,ash)
     if(k>0)wall(...f.point(x-bay/2,0),...f.point(x-bay/2,1.94),.8,ash)

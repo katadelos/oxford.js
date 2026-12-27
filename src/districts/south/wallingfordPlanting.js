@@ -1,4 +1,4 @@
-import {gardenTree,shrub} from '../../landscape/trees.js'
+import {gardenTree,shrub,standard} from '../../landscape/trees.js'
 import {plantStand} from '../../landscape/v2/trees.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
 import {wallingfordLandscape} from './wallingfordLandscape.js'
@@ -29,7 +29,7 @@ export function marketGround(g){
   // south of St Mary's. EA DSM high point at 9709,17193. Its age is
   // unknown, so suggest a smaller tree within the old enclosure.
   parcel([[9696,17173],[9719,17177],[9714,17203],[9691,17200]],lawn)
-  gardenTree(g,9709,17193,8.4,0x875044)
+  standard(g,9709,17193,8.4,'beech',{tint:0x875044})
   for(const [a,b,h] of [[9698,17198,1.4],[9700,17198,1.8],[9701.4,17198,1.2],
     [9696.5,17185,1.3],[9696.4,17186.3,1.6],[9707.3,17199.8,1.1]])shrub(g,a,b,h)
   // Inferred garden planting behind the inn yards and in the open

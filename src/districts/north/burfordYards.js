@@ -12,7 +12,7 @@ import {house,light,entry} from './burfordPlots.js'
 import {run,face,arch,pi,sides,trim,iron,oak,slate} from '../../architecture/range.js'
 import {stoneRoof,honey,ashlar,rubble,green} from './burfordStone.js'
 import {hedge} from './duckWest.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel} from '../../landscape/cover.js'
 
 // Ridge ends, width, eaves, rise in the OS frame. Reduce the loft
@@ -328,7 +328,7 @@ function highView(g){
   parcel([[-25628,-5017],[-25620,-5024],[-25546,-4998],[-25589,-4938]],pasture)
   hedge([[-25722,-4967],[-25697,-5046]])
   hedge([[-25689,-4991],[-25665,-5035]])
-  for(const p of [[-25705,-4991],[-25687,-4987],[-25711,-4974],[-25694,-4968]])broadleaf(g,...p,5.61,true)
+  for(const p of [[-25705,-4991],[-25687,-4987],[-25711,-4974],[-25694,-4968]])standard(g,...p,5.61,'orchard',{spread:.7})
   for(const [a,b] of [
     [25618,5014],[25612,5003],[25604,5013],[25623,5009],[25599,4996],
     [25597,5008],[25607,4989],[25584,5003],[25580,4987],[25572,4999],
@@ -462,6 +462,6 @@ function yards(g){
   ]){
     parcel([[-a,-b],[-A,-B],[-A,-B+w],[-a,-b+w]],lawn)
     hedge([[-a,-b],[-A,-B]],.967)
-    for(const t of [.194,.544,.843])broadleaf(g,-a+(a-A)*t,-b+(b-B)*t+w*.47,4.62+.99*Math.cos(a+b*t),true)
+    for(const t of [.194,.544,.843])standard(g,-a+(a-A)*t,-b+(b-B)*t+w*.47,4.62+.99*Math.cos(a+b*t),'orchard',{spread:.7})
   }
 }

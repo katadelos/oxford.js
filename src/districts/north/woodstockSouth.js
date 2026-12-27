@@ -9,7 +9,7 @@ import {material,masonry} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
 import {dryWall} from './duckWalls.js'
 import {villageHedge} from './duckHedges.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture,lawn,clay} from '../../landscape/cover.js'
 
 // High Street, even numbers, c.1905. OS 25-inch, Town Hall to Oxford
@@ -450,8 +450,8 @@ function rectoryLane(g){
   villageHedge([[-6464.68,-10050.07],[-6469.2,-10079.26],[-6467.86,-10083.22],[-6436.32,-10087.39]],1.21)
   parcel([[-6468.94,-10082.34],[-6436.64,-10087.3],[-6431.37,-10054.18],[-6464.68,-10050.07]],lawn)
   for(const [x,z,h] of [[-6457.48,-10077.96,6.56],[-6441.5,-10079.43,6.1],
-    [-6456.7,-10063.41,6.85],[-6440.4,-10065.12,6.68],
-    [-6566.84,-10103.06,7.25],[-6550.63,-10103.6,7.86],
+    [-6456.7,-10063.41,6.85],[-6440.4,-10065.12,6.68]])standard(g,x,z,h,'orchard',{spread:.7})
+  for(const [x,z,h] of [[-6566.84,-10103.06,7.25],[-6550.63,-10103.6,7.86],
     [-6566.3,-10089.25,6.88],[-6549.7,-10089.96,8.05]])broadleaf(g,x,z,h,true)
   parcel([[-6435,-10095],[-6347,-10106],[-6342,-10064],[-6430,-10054]],pasture)
   for(let i=0;i<11;i++){

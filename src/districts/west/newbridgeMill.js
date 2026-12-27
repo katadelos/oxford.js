@@ -14,7 +14,7 @@ import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {gutter,downpipe} from '../../architecture/roofs/rainwater.js'
 import {current} from '../../landscape/v2/season.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
-import {gardenTree,shrub} from '../../landscape/trees.js'
+import {shrub,standard} from '../../landscape/trees.js'
 import {gravel,lawn,parcel,path} from '../../landscape/cover.js'
 
 // Northmoor, 1900. OS 25-inch SP 402 018, Newbridge Mill (Corn), plot 139.
@@ -615,7 +615,7 @@ function garden(scene,earth){
   path([[-10788,4622],[-10780,4624],[-10768,4626]],1.103,{...earth,colour:'#959456',height:.067})
   for(const [x,z,h] of [[-10782,4611,4.2],[-10777,4613,4.8],[-10771,4615,4.3],
     [-10782.8,4618,4.9],[-10776.5,4620,5.1],[-10770,4622,4.3],[-10777,4630,5.2],
-    [-10771.2,4630.77,4.4],[-10784,4633,4.8],[-10770.9,4637.7,4.9]])gardenTree(scene,x,z,h)
+    [-10771.2,4630.77,4.4],[-10784,4633,4.8],[-10770.9,4637.7,4.9]])standard(scene,x,z,h,'orchard',{spread:.8})
   for(const p of [[-10800,4639.66,2.68],[-10776,4671,1.679],[-10783.38,4637.2,1.49],
     [-10789.99,4654.23,1.321],[-10776.21,4664.84,1.646],[-10761,4730.82,1.95]])shrub(scene,...p)
 }

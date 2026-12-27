@@ -2,7 +2,7 @@ import {material} from '../../architecture/materials.js'
 import {workshop} from './witneyCourts.js'
 import {run,wall,slate,brick,pi} from '../../architecture/range.js'
 import {parcel,path,clay,lawn,pasture,gravel} from '../../landscape/cover.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {broadleaf,tree,standard} from '../../landscape/trees.js'
 
 // OS 25-inch SP3509, east side of High Street to Langel Common,
 // then SP3508 between the church schools and Mount Mills. Retain
@@ -61,7 +61,10 @@ function highGardens(g){
   for(const p of [
     [-15185,-3545,6.1],[-15167,-3544,5.6],[-15151,-3544,6.3],[-15198,-3531,5.9],
     [-15183,-3531,6.4],[-15166,-3530,5.4],[-15151,-3530,6],[-15183,-3516,5.9],
-    [-15167,-3515,6.2],[-15150,-3515,5.7],[-15138,-3473,10],[-15120,-3449,8],
+    [-15167,-3515,6.2],[-15150,-3515,5.7]
+  ])standard(g,...p,'orchard',{spread:.47})
+  for(const p of [
+    [-15138,-3473,10],[-15120,-3449,8],
     [-15127,-3403,9],[-15149,-3331,7],[-15158,-3324,9],[-15234,-3278,7]
   ])tree(g,...p)
   // Plot 75 opens into a separate court behind the chapel.
@@ -87,7 +90,7 @@ function gardenTrees(g){
     [-15158,-3530],[-15190,-3523],[-15175,-3516],[-15159,-3515],
     [-15108,-3100],[-15094,-3105],[-15088,-3111],
     [-15105,-3084],[-15102,-3070],[-15082,-3079],[-15080,-3066]
-  ])broadleaf(g,a,b,4.85+.55*Math.sin(a+b),true)
+  ])standard(g,a,b,4.85+.55*Math.sin(a+b),'orchard',{spread:.7})
 
   // Occasional standards on the long garden divisions. Positions
   // and heights inferred; keep the pasture centres and the yard
@@ -163,7 +166,9 @@ function schoolGrounds(g){
   for(const p of [
     [-15142,-2999,7],[-15128,-3001,5],[-15111,-3009,6],[-15096,-3013,7],
     [-15145,-2993,5],[-15132,-2990,6],[-15117,-2996,6],[-15100,-2999,7],[-15083,-3004,6],
-    [-15142,-2977,7],[-15128,-2981,6],[-15112,-2983,7],[-15096,-2986,6],[-15079,-2990,6],
+    [-15142,-2977,7],[-15128,-2981,6],[-15112,-2983,7],[-15096,-2986,6],[-15079,-2990,6]
+  ])standard(g,...p,'orchard',{spread:.47})
+  for(const p of [
     [-15237,-2877,9],[-15243,-2886,6],[-15274,-2898,7],[-15269,-2914,8],
     [-15169,-2969,7],[-15155,-2971,6],[-15255,-2979,10],[-15302,-2978,8]
   ])tree(g,...p)

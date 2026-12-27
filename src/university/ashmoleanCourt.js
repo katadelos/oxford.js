@@ -107,7 +107,7 @@ function grass(f,k){
 // Attach the completed stands at turf level on the raised terrace.
 function planting(f){
   const lawn=placed(f,0,0,0,terrace+.034)
-  const soil={add:o=>f.beforeBatch(()=>lawn.add(o)),block:(x,z,w,d)=>f.obstacle(x,z,w,d)}
+  const soil={beforeBatch:f.beforeBatch,add:o=>lawn.add(o),block:(x,z,w,d)=>f.obstacle(x,z,w,d)}
   gardenTree(soil,-7.6,15.74,5.46,'#74834a')
   gardenTree(soil,7.6,15.74,5.03,'#788750')
 }

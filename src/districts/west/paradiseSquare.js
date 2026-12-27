@@ -14,7 +14,7 @@ import {run,face,groundLevel,gradedSill,slate,oak,stone,trim,iron,pi,sides} from
 import {material} from '../../architecture/materials.js'
 import {paving,divide} from './churchSouthFabric.js'
 import {squareRows,railing} from './paradiseSquareRows.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 
 // c.1907. Hassall et al., Oxoniensia 49 (1984), pp.273–4, fig.62
 // distinguishes the little school playground from the large garden east
@@ -308,9 +308,11 @@ function grounds(s){
       }
     }
   }
-  for(const [x,z,h] of [[10,524,10],[30,516,8],[-10,527,8],[20,512,10],[23,530,6],
-    [10,539,5],[17.2,540,4.3],[23.6,541.4,4.7],[12,532,4.3],[4,526,4.7],
-    [-55,545,7],[-55,561,9]])broadleaf(s,x,z,h,true)
+  for(const [x,z,h] of [[10,524,10],[30,516,8],[-10,527,8],[20,512,10],[23,530,6]])
+    broadleaf(s,x,z,h,true)
+  for(const [x,z,h] of [[10,539,5],[17.2,540,4.3],[23.6,541.4,4.7],[12,532,4.3],[4,526,4.7]])
+    standard(s,x,z,h,'orchard')
+  for(const [x,z,h] of [[-55,545,7],[-55,561,9]])broadleaf(s,x,z,h,true)
   const wood=streetRange({...plot('rectory/fuel',parish,'Use and lean-to colours'),
     from:[-8.83,540.04],to:[-8.28,535.12],depth:3.35,eaves:2.78,wall:rubble,roof:{rise:1.61,cover:tile}})
   threshold(wood.front,'store',.45,1.48)

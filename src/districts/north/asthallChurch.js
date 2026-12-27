@@ -17,6 +17,7 @@ import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 import {churchWall,fabric,rubble,ashlar,weather,edge,order} from './minsterChurchGothic.js'
 
 // St Nicholas after Collier & Merrin, 1908. OS SP2811 (59), Kelly's
@@ -560,9 +561,10 @@ function yard(ground){
       g.obstacle(0,0,w,.157)
     }
   }
-  tree(ground,-22295,-4911,10.73,2,true)
-  tree(ground,-22294.12,-4911.24,8.86,1,true)
-  tree(ground,-22296.2,-4911.84,8.16,0,true)
+  // One low crown over the old yew's three stem positions. Retain
+  // the two outer feet in the clearance survey beside the chests.
+  landmarkTree(ground,-22295,-4911,10.73,'yew',{spread:.57})
+  for(const [a,b,d] of [[-22294.12,-4911.24,8.86*.051],[-22296.2,-4911.84,8.16*.051]])ground.block(a,b,d,d)
   broadleaf(ground,-22303.8,-4890.05,8.61,true)
   tree(ground,-22278,-4912,7,3,true)
 }

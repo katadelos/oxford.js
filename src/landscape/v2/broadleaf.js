@@ -8,6 +8,8 @@ import {colonise} from './branching.js'
 const habit={
   orchard:    {h:5.6, leaf:.082, wide:.63, count:13, length:.245, tint:0x829643, bark:0x948575, budget:2940},
   plane:      {h:19,  r:.58, reach:6.7,  bole:.87, arms:16, leaf:.165, wide:.91, count:13, length:.55, tint:0x83a047, bark:0xe0d9b3, budget:6500},
+  chestnut:   {h:16,  r:.53, reach:6.45, bole:.76, arms:15, leaf:.27, wide:1.1, count:7, length:.59, tint:0x77933e, bark:0x92806e, budget:4600},
+  poplar:     {h:21,  r:.45, reach:3.1,  bole:.98, arms:23, leaf:.088, wide:.89, count:19, length:.46, tint:0x83994c, bark:0x867969, budget:5100},
   elm:        {h:17,  r:.45, reach:5.4,  bole:.84, arms:17, leaf:.096, wide:.61, count:23, length:.53, tint:0x789345, bark:0x857565, budget:4950},
   maple:      {h:12,  r:.31, reach:4.52, bole:.72, arms:14, leaf:.097, wide:.94, count:18, length:.47, tint:0x95a849, bark:0x91816c, budget:4600},
   lime:       {h:16,  r:.43, reach:5.25, bole:.91, arms:19, leaf:.106, wide:.84, count:21, length:.49, tint:0x91a847, bark:0x938574, budget:4900},
@@ -18,7 +20,35 @@ const habit={
 
 function blade(species){
   return (g,rand,i)=>{
-    const stalk=species==='plane'?117:species==='maple'?124:species==='lime'?103:species==='orchard'?80:47
+    if(species==='chestnut'){
+      // Seven separate leaflets share the end of a long petiole.
+      g.lineTo(0,183)
+      g.stroke()
+      for(let j=-3;j<=3;j++){
+        g.save()
+        g.translate(0,181)
+        g.rotate(.58*j+.05*rand())
+        const len=302-49*Math.abs(j)
+        g.beginPath()
+        g.moveTo(0,0)
+        for(const side of [-1,1])for(let k=1;k<=17;k++){
+          const t=side<0?k/17:1-k/17
+          const w=side*len*.19*Math.sin(Math.PI*t)**.7*(.47+.88*t)
+          g.lineTo(w*.88,len*t+side*4)
+          g.lineTo(w,len*t)
+        }
+        g.fillStyle=j%2?'#bba872':'#cdbe86'
+        g.fill()
+        g.beginPath()
+        g.moveTo(0,0)
+        g.lineTo(0,len*.92)
+        g.lineWidth=3
+        g.stroke()
+        g.restore()
+      }
+      return []
+    }
+    const stalk=species==='plane'?117:species==='maple'?124:species==='lime'||species==='poplar'?103:species==='orchard'?80:47
     g.lineTo(0,stalk+3)
     g.stroke()
     const veins=[]
@@ -55,7 +85,7 @@ function blade(species){
         const teeth=species==='orchard'?31:species==='elm'?38:25+i
         for(let j=1;j<=teeth;j++){
           const t=j/teeth,edge=Math.sin(Math.PI*t)
-          const reach=cordate?Math.pow(edge,.54)*(1.21-.61*t):
+          const reach=species==='poplar'?Math.min(4.1*t,1.38*(1-t)):cordate?Math.pow(edge,.54)*(1.21-.61*t):
             Math.pow(edge,.78)*(species==='blackthorn'?.71+.53*t:1.08-.19*t)
           const x=w*reach,y=stalk+(495-stalk)*t+skew*(1-t)-
             (cordate?71*Math.sin(Math.PI*Math.min(1,t*2.6)):0)
@@ -272,16 +302,21 @@ function scaffold(wood,base,ground,rand,species){
     const t=i/(arms-1),a=start+i*2.4+.46*rand()
     const k=stool?6:Math.round(48*((species==='holly'?.09:.26)*(1-t)+t))
     const foot=spine[k],bend=rand()-.5
-    const spread=species==='elm'?.72+.34*Math.sin(3.6*t):species==='lime'||species==='holly'?1-.72*t:1-.48*t
+    const chestnut=species==='chestnut',poplar=species==='poplar'
+    const spread=poplar?.76+.27*Math.sin(4*t):chestnut?1-.64*t*t:species==='elm'?.72+.34*Math.sin(3.6*t):species==='lime'||species==='holly'?1-.72*t:1-.48*t
     const span=reach*spread*(.85+.29*rand())
     const rise=stool?h*(.6+.29*rand()):
-      (h+base.y-foot.y)*(species==='elm'?.39+.31*t+.26*rand():species==='plane'?.37+.4*rand():.19+.37*rand())
+      (h+base.y-foot.y)*(poplar?.6+.27*rand():species==='elm'?.39+.31*t+.26*rand():species==='plane'?.37+.4*rand():.19+.37*rand())
     // The split above a crook supports two patches of leaves.
     function joint(u,d,v){
       return foot.clone().addScaledVector(radial(a+bend*u+d),span*u).addScaledVector(up,v*rise)
     }
     const crook=.7+.6*rand(),sag=.06*rand()
-    const path=new T.CatmullRomCurve3([foot,joint(.26,.05,.22),
+    // Long lower limbs of horse chestnut bow before their tips turn up.
+    const path=new T.CatmullRomCurve3(poplar?[foot,joint(.51,.03,.24),
+      joint(.74,-.05,.49),joint(.92,.02,.73),joint(1,0,1)]:chestnut?[foot,joint(.25,.06,.27),
+      joint(.5,-.03,.32),joint(.73,.05,.29),joint(.91,.08,.54),joint(1,0,1)]:
+      [foot,joint(.26,.05,.22),
       joint(.43,-.12*crook,.54),joint(.71,.048,.71-sag),
       joint(.86,.11*crook,.8-sag),joint(1,0,1)]).getPoints(15)
     const thick=radius(k/48)*(stool?.26:.43)

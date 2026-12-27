@@ -1,4 +1,4 @@
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {face,oak} from '../../architecture/range.js'
 import {citadel} from './castleCitadel.js'
 import {trade} from './castleTrade.js'
@@ -26,5 +26,8 @@ export function castleStreet(s){
     for(let j=0;j<n;j++)f.box(f.w*(j/n-.5),.25,0,.15,1.66,.15,oak)
     for(const y of [.43,.91])f.box(0,y,0,f.w,.13,.09,oak)
   }
-  for(const [x,z,h] of [[-96,510,8],[-110,546,6],[-128,588,9],[-124,619,7],[-119,627,6],[-87,653,8],[-110,711,8],[-108,722,6],[-117,763,9],[106,424,6],[115,428,5]])tree(s,x,z,h)
+  for(const [x,z,h] of [[-96,510,8],[-110,546,6],[-128,588,9],[-124,619,7],[-119,627,6],[-87,653,8],[-110,711,8],[-108,722,6],[-117,763,9]])
+    standard(s,x,z,h,'pollard')
+  tree(s,106,424,6)
+  tree(s,115,428,5)
 }

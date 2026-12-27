@@ -1,7 +1,8 @@
 import {site} from '../../core/site.js'
 import {lancet,crest} from '../../colleges/collegeGothic.js'
 import {parcel,lawn,path} from '../../landscape/cover.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {tree} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,arch,trim,pane,iron,oak,pi,sides} from '../../architecture/range.js'
 import {boundary,stone,tile,buff} from './oldHeadingtonFabric.js'
@@ -147,8 +148,9 @@ function yard(g){
   path([[1693,3047],[1697,3057],[1700,3084]],1.45)
   path([[1693,3047],[1693,3054],[1702,3052]],1.32)
   // Ancient yew and churchyard cross. Smaller graves are representative.
-  broadleaf(g,1724,3057,11,true)
-  broadleaf(g,1741,3012,15,true)
+  landmarkTree(g,1724,3057,11,'yew')
+  // The chestnut stands outside the wall on the gravel bend in Church Way.
+  landmarkTree(g,1741,3012,15,'chestnut')
   for(const [a,b,h] of [[1740,3032,14],[1743,3065,9],[1686,3066,12],[1685,3050,9],[1731,3071,12]])
     tree(g,a,b,h)
   const cross=site(0,0,1712,3058)

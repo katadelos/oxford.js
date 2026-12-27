@@ -13,6 +13,7 @@ import {court} from '../survey/eastSurvey.js'
 import {ivy} from '../landscape/shoots.js'
 import {ironwork} from '../architecture/railings.js'
 import {gardenTree,shrub} from '../landscape/trees.js'
+import {landmarkTree} from '../landscape/v2/trees.js'
 import {world} from '../survey/southRoads.js'
 import {run,face,surface,pitch,sash,passage,stack,
   ash,trim,stone,lead,iron,pi,sides} from '../architecture/range.js'
@@ -225,8 +226,11 @@ export function magdalenNewBuilding(){
 function newBuildingLawn(g){
   for(const [x,w] of [[-5.87,17.48],[16.694,21.11],[43.32,22.34],[66.21,17.16]])
     surface(g,...court(x,-114.57),w,41.18,court.bearing,.061,'#788b46')
-  for(const [x,z,h] of [[-10.56,-123.58,10.36],[-16.75,-106.3,13.45],[69.27,-129.85,9.36]])
-    gardenTree(g,...world(...court(x,z)),h)
+  gardenTree(g,...world(...court(-10.56,-123.58)),10.36)
+  // OXMAGW09, Design and Access Statement. The 1801 plane stands
+  // between the Lodgings and New Building. Station and 1900 spread inferred.
+  landmarkTree(g,...court(-16.75,-106.3),13.45,'plane',{worldSpace:true})
+  gardenTree(g,...world(...court(69.27,-129.85)),9.36)
 }
 
 export function magdalenCollege(g){

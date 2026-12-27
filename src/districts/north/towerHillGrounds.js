@@ -1,5 +1,5 @@
 import {site} from '../../core/site.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {path,parcel,oval,lawn,gravel} from '../../landscape/cover.js'
 import {run,face,pi,sides,trim,iron} from '../../architecture/range.js'
 import {hedge} from './duckWest.js'
@@ -183,7 +183,7 @@ function planting(g){
   // stands in the 1890 extension. The Wishing Tree is the large
   // beech above the north chapel (Dark Oxfordshire, 2026). Ages,
   // species mix and clipped yews around the walks are approximate.
-  broadleaf(g,-16321.94,-3297.4,13.1,true)
+  standard(g,-16321.94,-3297.4,13.1,'beech',{spread:.93})
   for(const [a,b,h] of [
     [-16215,-3259,5],[-16222,-3251,5],[-16236,-3265,4],[-16256,-3261,6],
     [-16267,-3285,7],[-16280,-3271,5],[-16292,-3271,7],[-16301,-3276,6],
@@ -208,7 +208,7 @@ function planting(g){
     [-16378,-3291,7],[-16387,-3306,8],[-16396,-3328,6],[-16375,-3325,8],
     [-16380,-3272,7],[-16377,-3240,7],[-16370,-3210,7],[-16361,-3208,8],
     [-16353,-3186,7],[-16339,-3191,9],[-16335,-3155,7]
-  ])tree(g,a,b,h,a,true)
+  ])standard(g,a,b,h,'yew',{spread:.38})
 }
 
 export function burialGround(g){

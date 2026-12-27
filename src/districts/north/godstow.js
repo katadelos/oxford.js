@@ -12,6 +12,8 @@ import {nearestBank} from '../../water/valley.js'
 // Wolvercote History Society). Across the backwater the tall three-bay
 // range terminates in a single-storey wing. Earth SE bank and EA DSM
 // confirm the two ridge scales. Omit modern glazed riverside additions.
+// Taunt shows regrowth beside fresh cuts. The willow identification
+// on the banks in survey/wolvercotFields is an interpretation.
 function trout(){
   const f=range(-2579.5,-2763,-2559.5,-2762.6,8.4,5.56,3.13,rubble,stoneSlate)
   for(const side of [f,f.back]){

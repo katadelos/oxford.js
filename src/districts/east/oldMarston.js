@@ -3,7 +3,7 @@ import {range,entry,light,eavesLights,cottage,barn,wagonBay,taproom} from './old
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
 import {planting} from './marstonFieldsGrowth.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
 import {masonry} from '../../architecture/materials.js'
 import {tile,lime,ash,gold,board,stone,dress,slate,oak,brick,sides,pi,plot,pitch,stack} from './marstonFabric.js'
@@ -62,8 +62,8 @@ function inns(s){
   board(hart,9.44,2.8,4.26,'WHITE HART','#632e26')
   path([[1688,-2207],[1692,-2211],[1702,-2212],[1713,-2211]],2.17)
   parcel([[1684,-2217],[1706,-2224],[1711,-2207],[1690,-2202]],gravel)
-  tree(s,1697,-2203,10.17,157,true)
-  tree(s,1702,-2205,8.79,159,true)
+  standard(s,1697,-2203,10.17,'yew',{spread:.58})
+  standard(s,1702,-2205,8.79,'yew',{spread:.58})
 
   // 39 Church Lane, appraisal pp.18,43. Plastered front, hooded
   // entrance and lower service wing. Omit the later boxed porch.
@@ -151,7 +151,7 @@ function millLane(s){
   north.box(0,2.42,.052,1.732,.197,.225,dress)
   path([[1597,-2407],[1597,-2413]],1.61)
   path([[1639,-2410],[1639,-2417]],1.82)
-  tree(s,1585,-2415,15.72,2)
+  standard(s,1585,-2415,15.72,'chestnut')
 }
 
 // POX0013394 and POX0589146 looking north. The door falls between
@@ -364,10 +364,10 @@ function orchard(s){
     hedge.ball(k*1.41,2.58,0,.79,.76,.66,'#41532f')
   }
   hedge.ball(0,3.18,0,1.67,.63,.719,'#45572f')
-  for(const [x,z,h] of [[1695,-2187,11],[1707,-2169,9],[1680,-2189,11],
-    [1674,-2184,9],[1671,-2169,12],[1675,-2160,9],[1666,-2177,8]]){
+  for(const [x,z,h] of [[1695,-2187,11],[1707,-2169,9],[1680,-2189,11]])
     if(s.free(x,z))tree(s,x,z,h,72)
-  }
+  for(const [x,z,h] of [[1674,-2184,9],[1671,-2169,12],[1675,-2160,9],[1666,-2177,8]])
+    if(s.free(x,z))standard(s,x,z,h,'orchard',{spread:.7})
 }
 
 // Mill Lane, west side, facing the cottages. Taunt's 1885 photograph

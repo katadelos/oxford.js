@@ -1,5 +1,5 @@
 import {face,door,sash,pitch,stack,trim,ash,cream,slate,brick,pane,iron,oak,sides,pi} from '../../architecture/range.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,shrub} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
 
 // St Antony's College Oxford: A History of its Buildings and Site,
@@ -172,7 +172,7 @@ function pair(s,x,z,yaw,w,d,h,c,project){
     g.box(u,-.093,3.21,1.64,.27,3.93,'#b89b71')
     g.box(k*half*.46,.12,4.32,half-2.24,1.18,.27,'#a15b45')
     g.box(k*half*.46,.78,4.32,half-2.1,.153,.37,trim)
-    for(let i=0;i<4;i++)tree(s,...f.survey(k*(1+i*.71),3.72),1.22)
+    for(let i=0;i<4;i++)shrub(s,...f.survey(k*(1+i*.71),3.72),1.22,{diameter:.051})
     if(project){
       const service=range(back,-X,-.06,3.26,3.57,5.87,1.68,c,slate)
       for(const y of [1.71,4.38])sash(face(service,0,-3.57,pi),0,y,1.01,1.66,2)

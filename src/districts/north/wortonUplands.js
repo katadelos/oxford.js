@@ -1,5 +1,5 @@
 import {parcel,path,pasture,clay,gravel} from '../../landscape/cover.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,shrub} from '../../landscape/trees.js'
 import {run,pitch,opening,door,stack,sides,oak,iron} from '../../architecture/range.js'
 import {range,barn,boundary,rubble,stoneSlate,tile} from './wolvercotHouses.js'
 import {hedge} from './duckWest.js'
@@ -157,8 +157,8 @@ function burleighMargins(g){
     [-5750,-6135],[-5784,-6118],[-5833,-6099]],{colour:'#8c884f',height:.42})
   for(const [a,b] of [[-5852,-6188],[-5855,-6170],[-5821,-6176],[-5805,-6162],
     [-5837,-6150],[-5804,-6142],[-5783,-6135],[-5821,-6120]]){
-    broadleaf(g,a,b,2.45,true)
-    broadleaf(g,a+3.4,b+1.7,1.86,true)
+    shrub(g,a,b,2.45,{diameter:.051})
+    shrub(g,a+3.4,b+1.7,1.86,{diameter:.051})
   }
 }
 

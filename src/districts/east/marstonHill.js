@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {parcel,path,lawn} from '../../landscape/cover.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,stack,opening,door,trim,oak,slate} from '../../architecture/range.js'
 import {bay,sash,hip,green,brick,red,lime,outbuilding,belt,boundary} from './oldHeadingtonFabric.js'
@@ -391,9 +391,10 @@ function gardens(s){
     [2446,-567,15],[2407,-563,11],[2436,-566,11],[2429,-613,15]]){
     broadleaf(s,x,z,h,true)
   }
+  // Interpret the two tight grids behind the houses as garden fruit.
   for(let i=0;i<4;i++)for(let j=0;j<3;j++){
-    tree(s,2394+i*6.22,-636+j*6.08,4.94+.56*Math.sin(i+3*j))
-    tree(s,2455+i*5.18,-765+j*4.95,5.36+.74*Math.sin(i-j))
+    standard(s,2394+i*6.22,-636+j*6.08,4.94+.56*Math.sin(i+3*j),'orchard',{spread:.75})
+    standard(s,2455+i*5.18,-765+j*4.95,5.36+.74*Math.sin(i-j),'orchard',{spread:.7})
   }
 }
 

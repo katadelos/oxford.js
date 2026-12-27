@@ -2,7 +2,7 @@ import {clarendonNorth} from './clarendonNorth.js'
 import {clarendonSouth} from './clarendonSouth.js'
 import {woodstockCorner,instrumentShop,waltonReturn} from './clarendonEnds.js'
 import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,shrub} from '../../landscape/trees.js'
 import {masonry} from '../../architecture/materials.js'
 import {face,pitch,stack,sash,opening,door,pediment,trim,ash,slate,iron,oak,brick,sides,pi} from '../../architecture/range.js'
 
@@ -175,7 +175,7 @@ function gardens(s){
     railing(f,f.w,.38,0,1.32)
     for(let j=2;j<f.w-1;j+=1.51){
       const [x,z]=f.point(j-f.w/2,1.61)
-      tree(s,x,z,1.41+.64*Math.sin(i+j))
+      shrub(s,x,z,1.41+.64*Math.sin(i+j),{diameter:.051})
     }
   }
   for(const i of [0,11,12,23]){

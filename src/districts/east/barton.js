@@ -1,4 +1,4 @@
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,pasture} from '../../landscape/cover.js'
 import {face,run,pitch,opening,stack,door,slate,pi,trim,sides} from '../../architecture/range.js'
 import {belt,boundary,buff,gable,house,lime,outbuilding,sash,shell,sign,stone,tile,brick} from './oldHeadingtonFabric.js'
@@ -117,6 +117,6 @@ export function barton(s){
   for(let j=0;j<18;j++)for(let i=0;i<10;i++){
     const x=3968+i*12+2*Math.cos(j*7+i),z=-1510+j*12+1.6*Math.sin(17*i+j)
     if(x>3976-(z+1510)*.11&&x<Math.min(3978+(z+1510)*1.29,4070,4038-(z+1310)*.57)&&(i+7*j)%8)
-      tree(s,x,z,4.9+Math.sin(i+5*j))
+      standard(s,x,z,4.9+Math.sin(i+5*j),'orchard',{spread:.75})
   }
 }

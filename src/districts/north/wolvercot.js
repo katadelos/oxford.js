@@ -496,7 +496,8 @@ export function upperWolvercot(g){
   path([[-1421,-3194],[-1416,-3179]],5.8)
   // The Green, OS 25-inch plots 143–146. Wren's cottage (Wolvercote
   // History Society 1905) shows thatch, a recessed stone pair, limewash,
-  // a small dormer and pollards. Exact assignment of doors uncertain.
+  // a small dormer and a cut trunk with a close fan of upright rods.
+  // The pollards are in survey/wolvercotFields. Door positions uncertain.
   house(-1520,-3389,-1508,-3396,4.2,1,2.69,lime,thatch)
   house(-1516,-3383,-1503,-3366,6.4,2,5.12)
   const pair=house(-1502,-3365,-1494,-3355,6.5,1,4.61,lime,tile)

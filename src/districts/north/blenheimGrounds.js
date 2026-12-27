@@ -1,5 +1,6 @@
 import {blenheimFringeRoads} from '../../survey/blenheimFringe.js'
 import {site} from '../../core/site.js'
+import {standard} from '../../landscape/trees.js'
 import {estatePlanting} from './blenheimWoods.js'
 import {farmWays,parkGrass} from './blenheimPastures.js'
 import {eastPark} from './blenheimEast.js'
@@ -17,7 +18,7 @@ import {wall,face,pi,trim,iron,pediment,run,shell,door,sash,stack,pitch} from '.
 // bell on the north and Chambers' pedimented western gateway. Profile
 // of the niches, glasshouse framing and planting within beds inferred.
 const brick='#98583e'
-function garden(planting){
+function garden(g,planting){
   const {stand}=planting
   const p=(x,z)=>[-6230+x-.044*z,-9130+z+.044*x]
   farmWays(planting,p)
@@ -100,9 +101,7 @@ function garden(planting){
     }
     for(let j=-12;j<=12;j++){
       if(Math.abs(j)%6===0)continue
-      const f=site(0,0,...p(j*11.7,k*4.6),.044)
-      f.cyl(0,.67,0,.065,.106,1.83,'#635136',6)
-      f.ball(0,1.85,0,1.01,1.23,1.04,j%2?'#485e27':'#536a32')
+      standard(g,...p(j*11.7,k*4.6),3.08,'orchard',{spread:.62,diameter:0})
     }
   }
   // Ranges of lights north of the wall. Long houses run downhill.
@@ -135,7 +134,7 @@ export function blenheimGrounds(g){
   const planting=estatePlanting(g)
   // Country lanes retain their surveyed width through the woodland.
   for(const [line,width] of blenheimFringeRoads)path(line,width)
-  garden(planting)
+  garden(g,planting)
   const p=(x,z)=>[-6891+.844*x+.537*z,-9577.5-.537*x+.844*z]
   parcel([p(-53,49),p(53,49),p(53,163),p(-53,163)],lawn)
   for(const k of [-1,1])planting.walk([p(k*51,49),p(k*51,163),p(0,163)],2.7)

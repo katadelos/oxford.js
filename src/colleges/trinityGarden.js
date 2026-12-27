@@ -17,7 +17,7 @@ import {roofFootprint} from '../architecture/roofs/roofPlanes.js'
 import {profile} from '../architecture/geometry/moulding.js'
 import {revolve} from '../architecture/geometry/surfaces.js'
 import {parcel,lawn,path,gravel,bed} from '../landscape/cover.js'
-import {tree,shrub} from '../landscape/trees.js'
+import {tree,shrub,standard} from '../landscape/trees.js'
 
 // 1910. NLS 25" north plate and EA 1 m DSM. Retain the projection beyond
 // the north range and the distinct, nearly flat roof above Durham Quad.
@@ -411,7 +411,7 @@ function gardens(s){
     [496,-88,8.7],[505,-81,7.87],[476,-54,9.6],[459,-48,5.82]])tree(s,x,z,h)
   for(let j=0;j<12;j++){
     const x=369+j*9.81,z=-116-j*2.79
-    tree(s,x,z,6.77+Math.sin(j)*1.57,0,true)
+    standard(s,x,z,6.77+Math.sin(j)*1.57,'yew',{spread:.6})
     for(let i=0;i<6;i++)shrub(s,x+i*1.58,z-i*.45,1.45+.17*Math.sin(i+j))
   }
 }

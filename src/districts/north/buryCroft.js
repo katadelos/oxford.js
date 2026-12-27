@@ -2,7 +2,7 @@ import {site} from '../../core/site.js'
 import {run,face,pitch,pi,sides} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {framedSash} from '../../core/sash.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {parcel,path,pasture,lawn,gravel,clay} from '../../landscape/cover.js'
 import {house,barn,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
@@ -38,7 +38,7 @@ function orchard(g){
   hedge([[-16343,-4779],[-16334,-4792]],.95)
   for(const p of [[-16295,-4818,6],[-16305,-4804,7],[-16282,-4806,6],[-16291,-4794,6],
     [-16301,-4782,7],[-16325,-4781,6],[-16312,-4771,6],[-16345,-4762,5],
-    [-16322,-4767,6],[-16325,-4758,6],[-16337,-4746,6]])tree(g,...p)
+    [-16322,-4767,6],[-16325,-4758,6],[-16337,-4746,6]])standard(g,...p,'orchard',{spread:.47})
   for(let i=0;i<4;i++){
     const x=-16320+i*1.42,z=-4774+i*1.12
     path([[x,z],[x-5.31,z+6.66]],1.36,{colour:i%2?'#7b6544':'#68773d',height:i%2?.01:.204})

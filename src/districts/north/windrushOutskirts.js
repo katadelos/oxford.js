@@ -1,6 +1,6 @@
 import {workedField} from '../../landscape/v2/cultivation.js'
 import {tubPlanting} from './tubHole.js'
-import {tree,broadleaf,willow} from '../../landscape/trees.js'
+import {tree,broadleaf,willow,standard} from '../../landscape/trees.js'
 import {parcel,path,gravel,pasture} from '../../landscape/cover.js'
 import {outskirtsPaths} from '../../survey/curbridge.js'
 import {house,barn,boundary} from './ducklington.js'
@@ -65,7 +65,7 @@ function coursehill(g){
   path([[-17118,-981],[-17115,-1005],[-17102,-1009]],3.36)
   boundary([[-17115,-974],[-17118,-955],[-17072,-943]],1.11)
   for(let j=0;j<3;j++)for(let i=0;i<4;i++)
-    broadleaf(g,-17109+i*11.48,-966+j*9.52+1.31*i,5.41+Math.sin(i+j),true)
+    standard(g,-17109+i*11.48,-966+j*9.52+1.31*i,5.41+Math.sin(i+j),'orchard',{spread:.7})
   // Greatheath Plantation, Davis's Copse and the edge of Moulden's
   // Wood. The open marsh at 165 is separate from the wooded enclosure.
   stand(g,[[-17706,-791],[-17634,-871],[-17526,-921],[-17327,-781],[-17490,-571]],18,true)

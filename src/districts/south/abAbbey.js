@@ -1,6 +1,6 @@
 import {decks,level} from './abAbbeyLevels.js'
 import {site} from '../../core/site.js'
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {broadleaf,tree,standard} from '../../landscape/trees.js'
 import {parcel,path,lawn,gravel,oval} from '../../landscape/cover.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {masonry} from '../../architecture/materials.js'
@@ -606,7 +606,7 @@ function grounds(g){
   for(let i=0;i<16;i++)for(let j=0;j<6;j++){
     const x=-1095+i*12+j*3.4,z=9286-i*5.4+j*11.68
     if(z<9241&&x<-995||z>9319-.46*(x+1095)||x>-888)continue
-    broadleaf(g,x,z,6.2+1.38*Math.sin(i+3*j),true)
+    standard(g,x,z,6.2+1.38*Math.sin(i+3*j),'orchard')
   }
   // Trendell's stonework folly. No modern marking of the demolished
   // abbey church. Position and fragment heights are approximate.

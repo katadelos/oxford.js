@@ -2,7 +2,7 @@ import {planting} from './marstonFieldsGrowth.js'
 import {placed} from '../../core/placement.js'
 import {range,entry,light,eavesLights,cottage,barn,wagonBay,taproom} from './oldMarstonRanges.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn} from '../../landscape/cover.js'
 import {tile,lime,ash,board,stone,dress,slate,oak,brick,sides,pi,stack} from './marstonFabric.js'
 
@@ -131,7 +131,7 @@ function greenCottages(s){
   broadleaf(s,1808,-1927,7.47,true)
   broadleaf(s,1797,-1988.4,9.11,true)
   for(const [x,z] of [[1807,-1953],[1814,-1945],[1809,-1933],[1817,-1932],[1804,-1916],[1812,-1902]]){
-    broadleaf(s,x,z,4.24+1.16*Math.sin(x))
+    standard(s,x,z,4.24+1.16*Math.sin(x),'orchard',{spread:.75})
   }
 }
 
@@ -163,7 +163,7 @@ function lion(s){
   // Fruit trees screen the inn yard from the west. Keep a gravel
   // strip between the outbuildings and the grass beyond the yard.
   for(const [x,z,h] of [[1767,-1947,7.4],[1775,-1948,6.85],[1770,-1938,5.91],[1782,-1937,5.2],[1773,-1924,7.45]])
-    broadleaf(s,x,z,h)
+    standard(s,x,z,h,'orchard',{spread:.75})
   parcel([[1764,-1951],[1778,-1952],[1776,-1926],[1768,-1926]],lawn)
 
   // Mixed roof at No.38. Retain the attached thatched barn.
@@ -265,7 +265,7 @@ export function marstonFarms(s){
   for(const [x,z,n,m,step] of [[1721,-1991,4,3,8],[1715,-1930,3,5,7.78],[1804,-1898,3,2,8.15],[1818,-1827,2,3,7.82]]){
     for(let i=0;i<n;i++)for(let j=0;j<m;j++){
       const a=x+i*step+Math.cos(z+j),b=z+j*step+Math.sin(x+i)
-      if(s.free(a,b))broadleaf(s,a,b,3.9+Math.cos(i+3*j)*.97)
+      if(s.free(a,b))standard(s,a,b,3.9+Math.cos(i+3*j)*.97,'orchard',{spread:.75})
     }
   }
 }

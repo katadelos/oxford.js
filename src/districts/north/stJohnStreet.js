@@ -1,5 +1,5 @@
 import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {building} from '../../architecture/building.js'
 import {roofFootprint,roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {facingDepth} from '../../core/facade.js'
@@ -357,7 +357,7 @@ function service(f,w,d,h,c=brick){
   }
 }
 
-function garden(f,w,d,end,i){
+function garden(s,f,w,d,end,i){
   const length=end-d
   if(length<1)return
   const z=-(d+end)/2
@@ -379,9 +379,10 @@ function garden(f,w,d,end,i){
     }
     if(length>9&&i%3!==1){
       const x=-k*(w*.5-1.64),v=-end+3.05
-      f.cyl(x,1.56,v,.104,.17,3.24,'#65513b',7)
-      f.ball(x,3.66,v,1.51,1.86,1.57,i%2?'#656d40':'#53603e')
-      f.ball(x+.57,4.94,v+.27,1.16,1.42,1.22,'#737a46')
+      // The inferred maple shares the ground of the narrow garden.
+      // Keep the 41 cm shoulder clearance aligned with the path.
+      f.obstacle(x,v,.36,.36)
+      standard(s,...f.point(x,v),6.36,'maple',{diameter:0,spread:.61})
     }
   }
 }
@@ -396,7 +397,7 @@ function row(s,a,A,bounds,depths,kind,first,h,r,ends,attics=[]){
     const f=frontage(s,east(b),b,east(B),B),d=depths[j]
     if(kind==='john')townHouse(run(east(b),b,east(B),B),d,i,B>b,h,r,attics.includes(i))
     else house(f,f.w,d,i,kind,h,r,attics.includes(i))
-    garden(f,f.w,d,ends[j],i)
+    garden(s,f,f.w,d,ends[j],i)
   }
 }
 

@@ -8,7 +8,7 @@ import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {gutter} from '../../architecture/roofs/rainwater.js'
 import {path,parcel,oval,clay,gravel} from '../../landscape/cover.js'
-import {gardenTree,shrub,broadleaf} from '../../landscape/trees.js'
+import {shrub,broadleaf,standard} from '../../landscape/trees.js'
 import {wall,gate} from './newbridgeBanks.js'
 
 // 1900. OS 25-inch SP4001, south-bank farm, parcels 1, 2, 5 and 12.
@@ -282,7 +282,7 @@ export function farm(scene){
   for(const [a,b,h] of [[-10926,5276,9.1],[-10922,5296,8.61],[-10923,5316,11.53],[-10897,5329,8.261]])
     broadleaf(scene,a,b,h,true)
   for(const [a,b,h] of [[-10888,5318,4.6],[-10882,5318,4.3],[-10876,5318,4.02],
-    [-10888,5327,4.1],[-10882,5327,4.5],[-10876,5327,4.18]])gardenTree(scene,a,b,h)
+    [-10888,5327,4.1],[-10882,5327,4.5],[-10876,5327,4.18]])standard(scene,a,b,h,'orchard',{spread:.8})
   for(let i=0;i<4;i++)path([[-10902+i*1.66,5306],[-10901.64+i*1.66,5321]],1.16,kitchen)
   for(const p of [[-10906,5305,1.61],[-10909,5307,1.47],[-10896,5311,1.12]])shrub(scene,...p)
 }

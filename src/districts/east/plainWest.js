@@ -9,7 +9,7 @@ import {site} from '../../core/site.js'
 import {placed} from '../../core/placement.js'
 import {world,angle as rotation} from '../../survey/southRoads.js'
 import {surveyPoint} from '../../landscape/terrain.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 
 // The Plain, Cowley Place and the cricket ground. OS 1898 revision (published 1900).
 // Local axes run along each building, in metres from its own survey point.
@@ -357,9 +357,7 @@ function grounds(s){
     [1385.563,758.619,7.036],[1387.553,763.279,8.059],[1408.21,806.624,8.242]
   ])tree(s,...world(x,z),h)
   // A small cedar was planted by the Hall in 1893.
-  const cedar=site(0,0,1182.47,616.32)
-  cedar.cyl(0,.916,0,.057,.092,2.132,oak,7)
-  for(let i=0;i<5;i++)cedar.cyl(0,.791+i*.332,0,.023,1.042-i*.174,.959,'#3f5535',11)
+  standard(s,...world(1182.47,616.32),2.6,'cedar',{spread:.76,diameter:0})
 }
 export function plainWest(s){
   schoolHouse()

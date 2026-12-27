@@ -8,7 +8,7 @@ import {gardenBuildings} from './newCollegeGarden.js'
 import {wykeham as at} from '../survey/eastSurvey.js'
 import {world} from '../survey/southRoads.js'
 import {site} from '../core/site.js'
-import {tree} from '../landscape/trees.js'
+import {tree,shrub} from '../landscape/trees.js'
 import {range} from './collegeGothic.js'
 import {face,run,
   ash,trim,shadow,stone,iron,gilt,pi,sides} from '../architecture/range.js'
@@ -155,8 +155,9 @@ function gardens(g){
   // Parks & Gardens, New College: informal planting by Hoggar's 1850
   // survey. The present west steps are 1990s. The shrub outlines beside
   // the screen follow P.Z. 10,095, species and border colours inferred.
-  for(const k of sides){
-    for(let i=0;i<12;i++)tree(g,...world(...at(124.72+.43*Math.sin(i),axis+k*(3.41+i*1.24))),1.88+.54*Math.sin(4*i))
+  for(const k of sides)for(let i=0;i<12;i++){
+    const p=at(124.72+.43*Math.sin(i),axis+k*(3.41+i*1.24))
+    shrub(g,...world(...p),1.88+.54*Math.sin(4*i),{diameter:.051})
   }
   for(let i=0;i<53;i++){
     const [x,z]=world(844+i*1.49,56+i*.214+.4*Math.sin(i))

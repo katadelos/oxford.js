@@ -14,7 +14,7 @@ import {streetRange} from '../../architecture/stoneRange.js'
 import {material} from '../../architecture/materials.js'
 import {run,wall,face,pitch,passage,door,opening,pediment,arch,stack,sides,pi,trim,slate} from '../../architecture/range.js'
 import {parcel,path,lawn,gravel} from '../../landscape/cover.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {standard} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 
 // Corn Street c.1913. OS 25-inch SP3509N, EA metre DSM less DTM.
@@ -526,7 +526,7 @@ function swinburn(g){
         path([plot.point(x,z),plot.point(x,z+2.53)],1.36,(j+i+k)%3===0?
           {colour:'#6f803a',height:.24,priority:4}:bed)
       }
-      if(i%3===0)broadleaf(g,...plot.point(u+.95,4.58),4.13+.86*Math.cos(i),true)
+      if(i%3===0)standard(g,...plot.point(u+.95,4.58),4.13+.86*Math.cos(i),'orchard',{spread:.7})
     }
   }
   path([[-16011,-3148],[-15972,-3137],[-15950,-3131],[-15911,-3120]],1.03)
@@ -558,7 +558,7 @@ function swinburn(g){
     [-15880,-3127],[-15856,-3126],[-15812,-3099],[-15815,-3089],
     [-15877,-3221],[-15884,-3212],[-15855,-3241],[-15842,-3250],
     [-15822,-3261],[-15806,-3227],[-15833,-3197]
-  ])broadleaf(g,a,b,4.83+.71*Math.sin(a+b),true)
+  ])standard(g,a,b,4.83+.71*Math.sin(a+b),'orchard',{spread:.7})
 }
 
 // OS SP3409 plot 58. Witney & Cogges appraisal §9.2, coursed rubble

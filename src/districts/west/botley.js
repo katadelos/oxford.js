@@ -6,7 +6,7 @@ import {botleyNorth} from './botleyNorth.js'
 import {botleySouth} from './botleySouth.js'
 import {botleyParade} from './botleyParade.js'
 import {range,works,loading,terrace} from './thomasFabric.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {site} from '../../core/site.js'
 import {gradeTerrain} from '../../landscape/terrain.js'
 import {grid} from '../../survey/southRoads.js'
@@ -349,7 +349,7 @@ function gardens(s){
   for(const [x,z] of [[-2097,293],[-2090,300],[-2082,294],[-2076,302],[-2064,296],
     [-2067,288],[-2054,302],[-2104,305],[-2077,312],[-2066,306],[-2135,337],
     [-2121,346],[-2140,350],[-2157,365],[-2118,355],[-2151,354],[-2161,334]]){
-    tree(s,x,z,6.1+Math.abs(x%3),1897)
+    standard(s,x,z,6.1+Math.abs(x%3),'orchard',{spread:.75})
   }
   // Fronts around the fork, narrow outbuildings backing onto the
   // footpaths and stables south of Seacourt House.

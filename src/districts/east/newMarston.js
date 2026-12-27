@@ -5,7 +5,7 @@ import {laidHedge} from '../../landscape/v2/hedges.js'
 import {newMarstonPlots} from './newMarstonPlots.js'
 import {newMarstonLand} from './newMarstonLand.js'
 import {casements} from '../../core/sash.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {mainRoad,postOffice,somerset,tilehurstHouses} from './newMarstonFronts.js'
 import {scoutHall,mission} from './newMarstonMission.js'
 import {lamp} from '../central/pavement.js'
@@ -267,7 +267,7 @@ function hillside(s){
   for(let i=0;i<5;i++)for(let j=0;j<7;j++){
     if((i===3||i===4)&&j>=5)continue
     const x=2049+i*9+Math.sin(i+2*j)*1.93,z=-989+8.55*j+Math.sin(5*i-j)*1.57
-    broadleaf(s,x,z,4.66+(i*7+j)%4,(i+j)%2===1)
+    standard(s,x,z,4.66+(i*7+j)%4,'orchard',{spread:(i+j)%2?1:.75})
   }
   const villa=house(2277.2,-979.81,2289.74,-979.81,17.86,5.78,3.17,lime,1,'villa')
   for(const k of sides){

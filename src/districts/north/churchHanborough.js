@@ -4,7 +4,7 @@ import {framedSash,casements} from '../../core/sash.js'
 import {face,run,pitch,arch,door,iron,pane,oak,trim,sides,pi} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
 import {parcel,path,gravel,lawn,pasture} from '../../landscape/cover.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard,shrub} from '../../landscape/trees.js'
 import {house,boundary} from './ducklington.js'
 import {hedge} from './duckWest.js'
 import {hanboroughParish} from './churchHanboroughParish.js'
@@ -620,7 +620,7 @@ function orchards(g){
       if(j===skip)continue
       const t=j/(n-1),phase=a+b+j*13.71
       const x=a+(A-a)*t+.69*Math.cos(phase),z=b+(B-b)*t+.57*Math.sin(phase)
-      broadleaf(g,x,z,5.08+1.41*Math.sin(phase*2.681),true)
+      standard(g,x,z,5.08+1.41*Math.sin(phase*2.681),'orchard',{spread:.7})
     }
   }
   row(-8338,-6500,-8265,-6552,11,7)
@@ -668,7 +668,7 @@ function gardens(g){
     const n=Math.ceil(Math.hypot(A-a,B-b)/2.3)
     for(let i=0;i<n;i++){
       const t=(i+.5)/n,r=Math.sin(a*3.9+i*7)
-      broadleaf(g,a+(A-a)*t+r*.45,b+(B-b)*t+.39*Math.cos(i*2.39),1.97+r*.91,true)
+      shrub(g,a+(A-a)*t+r*.45,b+(B-b)*t+.39*Math.cos(i*2.39),1.97+r*.91,{diameter:.051})
     }
   }
   // Vegetable beds separated by grass paths in the rectory garden.

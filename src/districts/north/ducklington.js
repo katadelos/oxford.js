@@ -25,7 +25,7 @@ import {site} from '../../core/site.js'
 import {facade} from '../../core/facade.js'
 import {run,face,pi,sides,pitch,gradedSill,groundLevel} from '../../architecture/range.js'
 import {masonry,material} from '../../architecture/materials.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,shrub as bush} from '../../landscape/trees.js'
 import {path,parcel,lawn,pasture,gravel,oval} from '../../landscape/cover.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {ducklingtonLanes} from '../../survey/ducklington.js'
@@ -376,7 +376,7 @@ function churchFarm(g){
     [1.41,1.24,'#9a4145'],[3.08,.913,'#d98976'],[4.97,1.13],[7.45,1.68,'#f4e1b7']]){
     shrub(farm,x,1.049,h,c)
   }
-  for(const x of [-7.97,-3.7,-1.67,4.72,7.43])broadleaf(g,...farm.point(x,1.33),1.71+.42*Math.cos(x),true)
+  for(const x of [-7.97,-3.7,-1.67,4.72,7.43])bush(g,...farm.point(x,1.33),1.71+.42*Math.cos(x),{diameter:.051})
   dryWall([farm.point(-w/2,.02),farm.point(-w/2,-11.87),[-15080.75,-1151.15]],1.117)
   for(const [x,z,h] of [[-7.62,-9.8,5.34],[-5.67,-15.84,6.14],[-.83,-18.04,5.81]]){
     broadleaf(g,...farm.point(x,z),h,true)

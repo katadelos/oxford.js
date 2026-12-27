@@ -1,4 +1,4 @@
-import {broadleaf,tree} from '../../landscape/trees.js'
+import {broadleaf,tree,standard} from '../../landscape/trees.js'
 import {parcel,path,gravel,lawn,pasture} from '../../landscape/cover.js'
 import {run,face,opening,stack,door,pediment,arch,trim,pi,sides,iron,slate,oak,pane} from '../../architecture/range.js'
 import {house,shell,hip,sash,outbuilding,boundary,belt,lime,buff,red,brick,stone,green} from '../east/oldHeadingtonFabric.js'
@@ -218,13 +218,15 @@ function fields(s){
   hedge([[-2800,8448],[-2755,8452],[-2738,8452],[-2724,8429]],1.12)
   hedge([[-2702,8336],[-2677,8391],[-2670,8404]],1.16)
   hedge([[-2652,8423],[-2626,8492]],1.13)
+  // Low, regularly spaced ranks on pasture, interpreted as fruit standards.
   for(let i=0;i<7;i++)for(let j=0;j<6;j++){
     const a=-2682+9*i+17*j,b=8338+19*i-6.75*j
-    if(b<=8447&&a<-2544)broadleaf(s,a+.85*Math.cos(j+i),b+Math.sin(j-i),5.21+.71*Math.cos(j*7+i))
+    if(b<=8447&&a<-2544)
+      standard(s,a+.85*Math.cos(j+i),b+Math.sin(j-i),5.21+.71*Math.cos(j*7+i),'orchard',{spread:.75})
   }
   for(let i=0;i<4;i++)for(let j=0;j<4;j++){
     const a=-2708+14*i+12*j,b=8618-11*i+13*j
-    if(a<-2630)broadleaf(s,a,b,5.7+.53*Math.cos(i*14+j))
+    if(a<-2630)standard(s,a,b,5.7+.53*Math.cos(i*14+j),'orchard',{spread:.75})
   }
   for(const [x,z] of [[-2581,8528],[-2568,8531],[-2563,8516],[-2565,8542],[-2574,8511],[-2555,8522]])
     broadleaf(s,x,z,6.3)

@@ -5,7 +5,7 @@ import {plateGlass} from '../../architecture/plateGlass.js'
 import {goods} from '../../architecture/shopStock.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {dormer} from '../../architecture/roofs/assembly.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {parcel,path,gravel} from '../../landscape/cover.js'
 import {boundary,outbuilding,green,buff,lime,tile,hip,sign} from './oldHeadingtonFabric.js'
 import {light,door,cottages,brickwork,redwork,rubble,gold,dress,wash,washhouse} from './oldHeadingtonStAndrew.js'
@@ -188,7 +188,9 @@ export const villageEnd=s=>{
   inn()
   outbuilding(3556.51,-1079.81,3555.57,-1063.54,2.86,3.12,2.19)
   outbuilding(3571.3,-1068.82,3562.47,-1069.23,4.22)
-  tree(s,3552.81,-1077.33,17)
+  // Jenkins, Old High Street looking south c.1905, identifies the elm
+  // in front of the Black Boy outbuilding. Crown spread is inferred.
+  standard(s,3552.81,-1077.33,17,'elm')
   cottage('linden-cottages',[3555.43,-1060.92,3556.56,-1046.8],6.42,4.19,2.23,rubble,[4.881,-4.881,4.412])
   outbuilding(3562.32,-1059.82,3562.41,-1049,5)
   linden()

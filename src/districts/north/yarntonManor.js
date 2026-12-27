@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {parcel,path,oval,gravel,lawn} from '../../landscape/cover.js'
 import {run,face,pitch,opening,door,arch,pi,sides,oak,iron} from '../../architecture/range.js'
 import {masonry} from '../../architecture/materials.js'
@@ -271,11 +271,12 @@ function gate(a,b,A,B,h,overthrow=false){
   }
 }
 
-function avenue(g,a,b,A,B,spread,n,height){
+function avenue(g,a,b,A,B,spread,n,height,species){
   const s=run(a,b,A,B)
   for(let i=0;i<n;i++)for(const k of sides){
-    const x=(i/(n-1)-.5)*s.w
-    tree(g,...s.point(x,k*spread),height+Math.sin(i*2+k)*1.28)
+    const p=s.point((i/(n-1)-.5)*s.w,k*spread),h=height+Math.sin(i*2+k)*1.28
+    if(species)standard(g,...p,h,species,{spread:.76})
+    else broadleaf(g,...p,h)
   }
 }
 
@@ -284,7 +285,7 @@ function avenue(g,a,b,A,B,spread,n,height){
 // spacing and flower beds suggested by the OS symbols and Earth plan.
 function gardens(g){
   gate(-3213.3,-5148.8,-3211,-5142.7,2.88)
-  avenue(g,-3217,-5144,-3252,-5132,4.1,7,8.3)
+  avenue(g,-3217,-5144,-3252,-5132,4.1,7,8.3,'lime')
   parcel([[-3299,-5146],[-3271,-5156],[-3261,-5125],[-3290,-5115]],lawn)
   boundary([[-3308,-5140],[-3278,-5152]],1.42)
   boundary([[-3272,-5155],[-3267,-5157],[-3260,-5136]],1.52)

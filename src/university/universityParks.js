@@ -1,6 +1,6 @@
 import {parksRoads,west,north,winter,river,elm,middle,south,edge} from '../survey/parksSurvey.js'
 import {parksDecks,profile} from './parksLevels.js'
-import {tree} from '../landscape/trees.js'
+import {tree,standard} from '../landscape/trees.js'
 import {placed} from '../core/placement.js'
 import {masonry} from '../architecture/materials.js'
 import {world} from '../survey/southRoads.js'
@@ -241,7 +241,7 @@ export function universityParks(s){
   // The station spacing follows the 25-inch symbols. Planting density
   // varies between the double avenue, winter garden and open river edge.
   const occupied=[]
-  function specimen(x,z,h){
+  function specimen(x,z,h,species){
     if(occupied.some(([u,v])=>(x-u)**2+(z-v)**2<24))return
     for(const [line,width] of parksRoads){
       for(let i=1;i<line.length;i++){
@@ -252,24 +252,26 @@ export function universityParks(s){
     }
     if(!s.free(x,z))return
     occupied.push([x,z])
-    tree(s,x,z,h)
+    if(species)standard(s,x,z,h,species)
+    else tree(s,x,z,h)
   }
   for(const [x,z] of [[931,-739],[948,-718],[959,-705],[971,-689],[976,-671],[981,-663],
     [968,-646],[977,-626],[965,-607],[963,-589],[994,-606],[1017,-660],[1040,-617],[1045,-607],
     [1061,-589],[1075,-588],[1083,-587],[1094,-586],[1110,-585],[1118,-586]])
     specimen(x,z,9+3*Math.sin(x))
-  function belt(points,spacing,offset,base,spread){
+  function belt(points,spacing,offset,base,spread,species){
     let next=spacing*.46
     lines(points,(x,z,c,t,d)=>{
       for(;next<d;next+=spacing*(.81+.36*random())){
         const v=offset+(random()-.5)*spread
-        specimen(x+c*next-t*v,z+t*next+c*v,base+random()*5)
+        specimen(x+c*next-t*v,z+t*next+c*v,base+random()*5,species)
       }
       next-=d
     })
   }
+  // University Parks, Oak Walk. Elms stood on both sides until the 1970s.
   for(const k of D){
-    belt(elm,12,k*5.4,10.3,1.65)
+    belt(elm,12,k*5.4,10.3,1.65,'elm')
     belt(west,14.6,k*5.9,9.4,4.16)
   }
   belt(north,15,-7,9.1,6.5)
@@ -279,7 +281,9 @@ export function universityParks(s){
   belt(middle.slice(0,8),13.4,-5,8.5,5.61)
   belt(middle.slice(7),23.4,8.41,9.4,10.7)
   belt(river.slice(2),17,7.78,8.34,7.42)
-  belt(river.slice(7,14),17.8,-5.1,7.95,3.65)
+  // The Parks conservation plan, p.10, records thinning the willows
+  // in 1873 for river views. Infer survivors on the short bank-side row.
+  belt(river.slice(7,14),17.8,-5.1,7.95,3.65,'willow')
   belt(south.slice(5),13.8,-5.51,9.75,4.35)
   belt(edge,14.1,-6.72,9.32,3.21)
   belt([[693,-452],[749,-478],[802,-505]],12.94,0,9.8,3.13)

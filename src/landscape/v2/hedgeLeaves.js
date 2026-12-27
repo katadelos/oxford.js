@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fieldTree} from '../trees.js'
+import {canopyMaterial} from './treeGeometry.js'
 import {random} from './wood.js'
 
 // Oxford University, 'Hedgelaying at Harcourt Arboretum' and the
@@ -90,12 +90,9 @@ function twigs(species,rand){
 export function foliage(name){
   if(materials.has(name))return materials.get(name)
   const {blade,evergreen}=name==='mixed'?kinds.hawthorn:kinds[name]
-  const material=fieldTree.foliage.clone()
-  material.map=twigs(name,random(773*blade))
-  material.defines={...fieldTree.foliage.defines,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen)}
   // Even the last mip has to pass in summer. Blackthorn's small blades
   // cover about 29% of the texture, hawthorn about 34%.
-  material.alphaTest=evergreen||name==='blackthorn'?.26:.3
+  const material=canopyMaterial(twigs(name,random(773*blade)),!evergreen,evergreen||name==='blackthorn'?.26:.3)
   materials.set(name,material)
   return material
 }

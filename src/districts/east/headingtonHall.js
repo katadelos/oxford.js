@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {masonry} from '../../architecture/materials.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {face,pi,sides,sash,opening,door,pitch,arch,pediment,oak,trim,pane,slate} from '../../architecture/range.js'
 
 const bath='#ceb992',light='#e3d3af',buff='#bfaa82',tile='#784535',clay='#905240',lead='#6d6b69',blue='#293945'
@@ -433,7 +433,7 @@ function park(s){
   belt([[2190,31],[2195,13],[2186,-13]],10,2,.66)
   belt([[2154,-105],[2147,-94],[2138,-74]],10)
   for(const k of sides)for(const [a,b] of [[2248,-126],[2266,-122],[2286,-116],[2304,-109],[2323,-98],[2342,-87]])
-    tree(s,a-k*4.3,b+k*8.74,16+rnd()*4,0,true)
+    standard(s,a-k*4.3,b+k*8.74,16+rnd()*4,'cedar',{spread:.55})
   belt([[2119,-262],[2020,-265],[1982,-268],[1901,-263],[1862,-268]],16,5,.671)
   belt([[2136,-266],[2130,-375],[2132,-456],[2229,-456],[2266,-449],[2365,-468],[2444,-482]],17,6,.622)
   belt([[2250,-376],[2254,-425],[2268,-440],[2319,-407],[2385,-411],[2430,-400]],13,4,.754)
@@ -463,7 +463,7 @@ function park(s){
     const x=2147-11.86*Math.sin(a),z=-45.74-12.76*Math.cos(a)
     s.box(x,-.044,z,2.162,.247,1.633,'#645541',a)
     for(const k of sides)s.ball(x+k*.32,.197,z+k*.287,.628,.283,.511,i%3?'#7a452d':'#b7843e')
-    if(i%3===2)tree(s,x,z,3.178)
+    if(i%3===2)standard(s,x,z,3.178,'holly')
   }
   for(const k of sides)for(const z of [-16,-8,-1,21,29,37]){
     const x=2174.777+z*.096+k*5.081

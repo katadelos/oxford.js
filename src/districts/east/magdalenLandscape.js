@@ -2,7 +2,7 @@ import {cherwellDecks,cherwellDeck,profile} from './magdalenLevels.js'
 import {placed} from '../../core/placement.js'
 import {heightAt} from '../../landscape/terrain.js'
 import {parcel,path} from '../../landscape/cover.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {rails,seat} from './collegeSports.js'
 import {world} from '../../survey/southRoads.js'
 import {waterWalk,ditch,grovePaths,millAvenue,orchardAvenue} from '../../survey/magdalenSurvey.js'
@@ -117,7 +117,7 @@ function along(line,step,visit){
     u-=d
   }
 }
-function plant(s,x,z,h,fir=false){
+function plant(s,x,z,h,species){
   // Headington 25-inch. The two flanking rows stop outside the
   // walled garden by King's Mill. Keep their stations below it.
   if(x>1684&&x<1711&&z> -166&&z< -128)return
@@ -129,7 +129,8 @@ function plant(s,x,z,h,fir=false){
       if((x-a-t*dx)**2+(z-b-t*dz)**2<(w/2+1.05)**2)return
     }
   }
-  tree(s,x,z,h,1906,fir)
+  if(species)standard(s,x,z,h,species,{spread:.75})
+  else tree(s,x,z,h,1906)
 }
 
 function planting(s){
@@ -190,13 +191,13 @@ function planting(s){
   }
   for(let i=0;i<135;i++){
     const z=-116+rand()*173,x=1686+rand()*23-Math.max(0,z)*.37
-    plant(s,x,z,6+rand()*15,i%4===0)
+    plant(s,x,z,6+rand()*15,i%4===0?'pine':null)
   }
   avenue([[1528,-328],[1552,-289],[1581,-257],[1601,-227],[1621,-186],[1646,-147],[1652,-110]],9,7,11,11,4)
   avenue([[1644,-216],[1657,-195],[1658,-174],[1657,-148],[1668,-127],[1666,-54]],8,0,8,11,3)
   for(let row=0;row<10;row++)for(let col=0;col<4;col++){
     const z=-98+16.5*row+col*1.6,x=1723+col*13.6-1.4*row
-    plant(s,x+rand()*2,z+rand()*2,4.7+rand()*3.9)
+    plant(s,x+rand()*2,z+rand()*2,4.7+rand()*3.9,'orchard')
   }
   rails(s,[[1713,-107],[1776,-100],[1766,-30]])
   rails(s,[[1774,-21],[1761,64],[1798,57]])

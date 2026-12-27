@@ -6,7 +6,7 @@ import {kebleParks} from './kebleParks.js'
 import {kebleNorth,kebleWest} from './kebleLiddon.js'
 import {bed,path,parcel,lawn} from '../landscape/cover.js'
 import {ivy} from '../landscape/shoots.js'
-import {tree} from '../landscape/trees.js'
+import {standard} from '../landscape/trees.js'
 import {kebleLawn} from './kebleLawn.js'
 import {kebleChapel} from './kebleChapel.js'
 import {red,stone,buff,face} from './kebleDetail.js'
@@ -59,8 +59,8 @@ export function keble(s){
   // trees and pre-1920s climbers are attested, their stations inferred.
   const plan=points=>points.map(([x,z])=>ground.point(x,z))
   bed(ground,-21.47,51,29,57)
-  tree(s,...ground.point(-21,31),5.3,3)
-  tree(s,...ground.point(-17,66),4.8,4)
+  standard(s,...ground.point(-21,31),5.3,'orchard')
+  standard(s,...ground.point(-17,66),4.8,'orchard')
   path(plan([[6,0],[-10,0],[-10,47],[-30,58],[-33,47],[-33,30],[-27,24],[-10,24]]),3.75)
   path(plan([[-10,47],[-10,80],[-15,83],[-29,83],[-30,58]]),2.39)
   path(plan([[-33,26],[-45,26]]),2.36)

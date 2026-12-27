@@ -19,7 +19,11 @@ export const habits={
   blackthorn:{width:.52,low:.03,diameter:.029,shade:.78,bark:0x554136,tint:0x647632},
   plane:  {width:.41,low:.26,diameter:.064,shade:.82,bark:0xb4aa8b,tint:0x7a9543},
   pine:   {width:.32,low:.44,diameter:.058,shade:.79,bark:0x645849,tint:0x405d34},
-  yew:    {width:.49,low:.13,diameter:.112,shade:.97,bark:0x7d4931,tint:0x34532c}
+  yew:    {width:.49,low:.13,diameter:.112,shade:.97,bark:0x7d4931,tint:0x34532c},
+  cedar:  {width:.53,low:.24,diameter:.073,shade:.85,bark:0x706154,tint:0x405b42},
+  sequoia:{width:.23,low:.12,diameter:.082,shade:.91,bark:0x894f37,tint:0x446449},
+  chestnut:{width:.45,low:.19,diameter:.069,shade:.91,bark:0x77604a,tint:0x688238},
+  poplar: {width:.18,low:.21,diameter:.045,shade:.72,bark:0x807766,tint:0x77884a}
 }
 const tau=Math.PI*2,n=12
 const sectors=Array.from({length:n},(_,i)=>[Math.cos(i*tau/n),Math.sin(i*tau/n)])
@@ -50,7 +54,7 @@ export function compete(records){
   const stand=records.map(tree=>{
     const {height,species,a,b,seed}=tree,form=habits[species]
     if(!form||!(height>0)||!Number.isFinite(a+b+seed+height))throw Error('Invalid planting '+JSON.stringify(tree))
-    const reach=height*form.width*(.92+.16*((seed>>>8)&255)/255)
+    const reach=height*form.width*(tree.spread??1)*(.92+.16*((seed>>>8)&255)/255)
     const crown={...tree,reach,rays:new Float32Array(n).fill(.24),base:form.low}
     index.add(crown,a-reach,b-reach,a+reach,b+reach)
     return crown

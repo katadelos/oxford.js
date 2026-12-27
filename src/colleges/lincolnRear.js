@@ -11,6 +11,7 @@ import {historicDoor} from '../architecture/craft/historicDoor.js'
 import {pediment} from '../architecture/classical/portico.js'
 import {bed,lawn,parcel,surround,path} from '../landscape/cover.js'
 import {broadleaf} from '../landscape/trees.js'
+import {landmarkTree} from '../landscape/v2/trees.js'
 
 // Early 1905. NLS 25-inch city plate, before Read & MacDonald's library.
 // The Grove is open to the south. Keep the Rector's garden, back court
@@ -318,8 +319,9 @@ function grounds(s,m){
   boundary(s,[[507.12,224.09],[507.36,232.99],[499.44,233.37]],2.36)
   boundary(s,[[499.46,244.53],[505.1,244.4],[505.04,233.24]],2.13)
   // The Grove tree and stone-edged walk appear in S Craven's Geograph
-  // 7292709 and Commons Lincoln College - The Grove. Size in 1905 unknown.
-  broadleaf(s,504.4,187.5,11.16,true)
+  // 7292709 and Commons Lincoln College - The Grove. Lincoln's gardener
+  // identifies the London plane (Autumn 2022). Size in 1905 unknown.
+  landmarkTree(s,504.4,187.5,11.16,'plane')
   for(const [x,z,h] of [[470.39,241,7.93],[486,243,7.42],[489.55,226.85,6.08],[500.98,211.73,7.93]])
     broadleaf(s,x,z,h)
 }

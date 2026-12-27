@@ -1,6 +1,7 @@
 import {parcel,surface} from '../landscape/cover.js'
 import {placed} from '../core/placement.js'
-import {tree} from '../landscape/trees.js'
+import {tree,shrub} from '../landscape/trees.js'
+import {landmarkTree} from '../landscape/v2/trees.js'
 
 function railing(s,line){
   for(let j=1;j<line.length;j++){
@@ -52,7 +53,7 @@ export function museumGrounds(s){
     f.ball(0,2.39,0,.25,.25,.25,'#d3bf96')
     f.block(0,0,.62,.62,false)
   }
-  tree(s,426,-398,12.4,0,true)
+  landmarkTree(s,426,-398,12.4,'sequoia')
   tree(s,427,-419,3.24,0,true)
   tree(s,407,-424,3.81,0,true)
   for(const [x,z,h] of [[397,-439,10],[402,-419,9],[407,-409,8],[411,-399,10],[416,-389,9],[420,-381,8],
@@ -71,8 +72,8 @@ export function museumGrounds(s){
     for(let i=0;i<n;i++){
       const t=i/n,h=.86+.36*Math.sin(i*8+x)
       const a=x+t*(X-x),b=z+t*(Z-z)
-      if(i%2===0)tree(s,a,b,h*2.18)
-      s.ball(a,h*.41,b,1.13,h*.65,1.19,['#58683b','#415634','#62713f'][i%3])
+      if(i%2===0)shrub(s,a,b,h*2.18,{diameter:.051})
+      else s.ball(a,h*.41,b,1.13,h*.65,1.19,['#58683b','#415634','#62713f'][i%3])
       s.ball(a+.73,.53,b+.29,.98,h*.79,.83,'#586c39')
     }
   }

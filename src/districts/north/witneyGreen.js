@@ -17,7 +17,7 @@ import {building} from '../../architecture/building.js'
 import {material} from '../../architecture/materials.js'
 import {facingDepth} from '../../core/facade.js'
 import {site} from '../../core/site.js'
-import {tree} from '../../landscape/trees.js'
+import {standard} from '../../landscape/trees.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
 import {face,pitch,pi,sides,trim,lead,iron,oak,stack} from '../../architecture/range.js'
 import {witneyPalace} from './witneyPalace.js'
@@ -313,7 +313,7 @@ export function witneyGreen(g){
 // Tree species and heights estimated from the orchard symbols.
 function schoolApproach(g){
   for(const k of sides)for(let i=0;i<13;i++)
-    tree(g,-15553+i*10.36,-2816.48-i*.89+k*5.89,7.35+(i%3)*1.58)
+    standard(g,-15553+i*10.36,-2816.48-i*.89+k*5.89,7.35+(i%3)*1.58,'orchard',{spread:.47})
   path([[-15567,-2814.5],[-15545,-2816],[-15424,-2825]],3.33)
 }
 

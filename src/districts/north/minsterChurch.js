@@ -5,6 +5,7 @@ import {grid} from '../../survey/southRoads.js'
 import {minsterLovellPaths} from '../../survey/minsterLovell.js'
 import {path,lawn,parcel} from '../../landscape/cover.js'
 import {tree,broadleaf} from '../../landscape/trees.js'
+import {landmarkTree} from '../../landscape/v2/trees.js'
 import {pi,sides,run,face,oak,iron} from '../../architecture/range.js'
 import {placed} from '../../core/placement.js'
 import {gothicOrder,blindPanel} from '../../architecture/gothic/orders.js'
@@ -409,8 +410,10 @@ function churchyard(g){
   }
   // Retain the south yew, the old broadleaf by the east wall and
   // compact groups north of the nave, with the gate sightline open.
-  for(const [x,z,h] of [[-18602.5,-4851.14,12.8],[-18601.26,-4850.71,9.7],
-    [-18594.42,-4887.98,10.3],[-18610.41,-4897.2,9.753],[-18619.32,-4869.3,7.714]])
+  landmarkTree(g,-18602.5,-4851.14,12.8,'yew',{spread:.52})
+  // The spreading foot east of the bole shares the same crown.
+  g.block(-18601.26,-4850.71,9.7*.051,9.7*.051)
+  for(const [x,z,h] of [[-18594.42,-4887.98,10.3],[-18610.41,-4897.2,9.753],[-18619.32,-4869.3,7.714]])
     tree(g,x,z,h,0,true)
   for(const [x,z,h] of [[-18631,-4897,11.6],[-18623.28,-4867.62,11.94],[-18590.6,-4883.2,9.23]])
     broadleaf(g,x,z,h,true)

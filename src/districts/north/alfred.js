@@ -1,4 +1,4 @@
-import {tree} from '../../landscape/trees.js'
+import {tree,standard} from '../../landscape/trees.js'
 import {run,face,pitch,door,sash,stack,opening,arch,trim,brick,slate,pi,sides,oak,iron} from '../../architecture/range.js'
 
 // Worlledge, Pusey Lane (Dec 2022), pp. 9, 11: OS 1:500 (1874 survey)
@@ -237,7 +237,7 @@ function yards(s){
   for(const [x,z,h] of [[71,-253,6],[67,-258,6],[80,-249,5],[92,-253,7],[113,-257,5],
     [118,-265,7],[129,-266,8],[115,-278,6],[123,-280,6],[105,-281,8],[99,-283,7],
     [97,-292,5],[80,-286,6],[84,-279,8],[72,-280,6],[78,-266,7],[113,-301,8],
-    [125,-302,5],[117,-249,4],[123,-247,3],[78,-221,5],[130,-224,4]])tree(s,x,z,h)
+    [125,-302,5],[117,-249,4],[123,-247,3],[78,-221,5],[130,-224,4]])standard(s,x,z,h,'orchard',{spread:.47})
 }
 
 function gilesGardens(s){

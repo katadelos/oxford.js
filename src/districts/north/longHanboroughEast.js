@@ -1,5 +1,5 @@
 import {casements} from '../../core/sash.js'
-import {tree,broadleaf} from '../../landscape/trees.js'
+import {tree,broadleaf,standard} from '../../landscape/trees.js'
 import {hedge} from './duckWest.js'
 import {path,parcel,lawn,gravel,clay} from '../../landscape/cover.js'
 import {run,face,door,opening,stack,sash,arch,pi,trim,slate,oak,iron,sides} from '../../architecture/range.js'
@@ -66,7 +66,7 @@ function bellYard(g){
   broadleaf(g,-8485,-7766,9.6,true)
   broadleaf(g,-8456,-7776,10.7,true)
   for(const [a,b] of [[-8520,-7760],[-8513,-7767],[-8506,-7766],[-8496,-7771],[-8502,-7775]])
-    broadleaf(g,a,b,5.4+Math.cos(a))
+    standard(g,a,b,5.4+Math.cos(a),'orchard',{spread:.47})
 }
 
 // NHLE 1367931. Lower late C18 addition to the west, central ridge
@@ -379,7 +379,8 @@ function gardens(g){
   // Orchard symbols on parcel 275 and the small stand at 272 south
   // of the manor. Keep the four conifers in plot 273 distinctive.
   for(const [x,z,h] of [[-8299,-7777,6],[-8296,-7744,6],[-8293,-7729,7],
-    [-8306,-7709,6],[-8292,-7709,7],[-8453,-7653,8],[-8455,-7637,7],
+    [-8306,-7709,6],[-8292,-7709,7]])standard(g,x,z,h,'orchard',{spread:.7})
+  for(const [x,z,h] of [[-8453,-7653,8],[-8455,-7637,7],
     [-8439,-7639,8],[-8429,-7625,9],[-8443,-7623,9],[-8449,-7615,7]])
     broadleaf(g,x,z,h,true)
   for(const [x,z,h] of [[-8544,-7710,9],[-8523,-7718,11],[-8509,-7719,7.6],
@@ -419,6 +420,6 @@ function stationApproach(g){
   for(const [x,z] of [[-8058,-7825],[-8045,-7838],[-8033,-7842],[-8027,-7858],
     [-8051,-7857],[-8060,-7848],[-8068,-7873],[-8054,-7879],[-8042,-7887],
     [-8029,-7881],[-8011,-7887],[-7999,-7873],[-8015,-7865],[-8050,-7897],
-    [-8049,-7913],[-8038,-7903],[-8021,-7901]])broadleaf(g,x,z,5.98+Math.sin(z),true)
+    [-8049,-7913],[-8038,-7903],[-8021,-7901]])standard(g,x,z,5.98+Math.sin(z),'orchard',{spread:.7})
   hedge([[-8075,-7878],[-8055,-7819],[-7987,-7867]],1.17)
 }

@@ -2,7 +2,7 @@ import {coggesShores} from './coggesShores.js'
 import {house,barn,boundary} from './ducklington.js'
 import {stoneRoof} from './burfordStone.js'
 import {path,parcel,gravel} from '../../landscape/cover.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {standard} from '../../landscape/trees.js'
 
 // NLS OS 25-inch mosaic SP3610–3810, Newland to Hill Farm. Plots and
 // orchard extents from the sheet. Roof divisions within continuous hatch,
@@ -30,7 +30,7 @@ function northfield(s){
   for(const [a,b] of [[-14205,-3968],[-14194,-3959],[-14213,-3958],[-14210,-3946],
     [-14221,-3940],[-14232,-3927],[-14245,-3912],[-14255,-3900],[-14264,-3889],
     [-14248,-3881],[-14239,-3891],[-14228,-3903],[-14216,-3914]])
-    broadleaf(s,a,b,4.8+.6*Math.cos(a))
+    standard(s,a,b,4.8+.6*Math.cos(a),'orchard',{spread:.47})
 }
 
 function shoresGreen(s){
@@ -60,7 +60,7 @@ function hillFarm(s){
   for(const [a,b] of [[-12367,-3746],[-12352,-3740],[-12339,-3733],[-12378,-3730],
     [-12360,-3723],[-12345,-3716],[-12386,-3711],[-12370,-3704],[-12354,-3700],
     [-12395,-3695],[-12378,-3687],[-12364,-3681],[-12403,-3680],[-12386,-3673],[-12393,-3657]])
-    broadleaf(s,a,b,5.07+.68*Math.sin(b))
+    standard(s,a,b,5.07+.68*Math.sin(b),'orchard',{spread:.47})
 }
 
 export function witneyRoadFarms(s){

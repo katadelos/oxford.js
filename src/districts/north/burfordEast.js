@@ -8,7 +8,7 @@ import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {crossGable} from '../../architecture/gable.js'
 import {honey,rubble,ashlar,ochre,wash,stoneRoof} from './burfordStone.js'
 import {path,parcel,lawn} from '../../landscape/cover.js'
-import {broadleaf} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 
 const stone=new Color(ashlar),dress=new Color(trim)
 function edging(f,path){
@@ -316,7 +316,7 @@ function swan(g){
     if(j<3&&i>2&&i<9)continue
     const a=-25750+i*18.44-j*2.41,b=-5528+i*3.14+j*16.3
     if(b< -5507+(a+25750)*.21&&a> -25602)continue
-    broadleaf(g,a,b,4.47+(i*7+j)%5*.43,true)
+    standard(g,a,b,4.47+(i*7+j)%5*.43,'orchard',{spread:.7})
   }
 }
 

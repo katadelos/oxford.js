@@ -4,7 +4,7 @@ import {cartTurns,meadowEdges,millCloses,millStems} from './standlakeMeadows.js'
 import {groundLevel,run} from '../../architecture/range.js'
 import {mouldings,patch,repeatRelief} from '../../architecture/nearby.js'
 import {path,parcel,oval} from '../../landscape/cover.js'
-import {broadleaf,gardenTree,willow} from '../../landscape/trees.js'
+import {broadleaf,standard} from '../../landscape/trees.js'
 import {farmlandV2} from '../../landscape/v2/parcels.js'
 import {grainCycle,hayCycle,workedAt} from '../../landscape/v2/husbandry.js'
 import {plantStand} from '../../landscape/v2/trees.js'
@@ -76,7 +76,7 @@ function orchards(s,stems){
   for(const [a,b] of orchard){
     const height=4.35+1.65*rand()
     if(a> -11230&&a< -11135&&b<2900||a< -12000&&b<3212)stems.push([a,b,height,'orchard'])
-    else gardenTree(s,a,b,height,0x75873d)
+    else standard(s,a,b,height,'orchard',{spread:.8,tint:0x75873d})
     oval(a,b,1.1,1.4,.48,{colour:'#706b42',height:.037,priority:-1})
   }
 }
@@ -105,7 +105,7 @@ function standards(s){
     [-12427,3605,12.8],[-12418,3597,9.4],[-12500,3750,8.91]])broadleaf(s,a,b,h,true)
   for(const [a,b,h] of [[-11427,2285,10.8],[-11107,2979,8.5],[-10575,2497,9.35],[-10565,2603,8.38],
     [-10491,3047,10.3],[-10548,3221,9.2],[-10638,3308,8.9],[-10437,3766,9.8],
-    [-10639,3992,8.63],[-10655,4211,9.2],[-10726,4378,10.5]])willow(s,a,b,h)
+    [-10639,3992,8.63],[-10655,4211,9.2],[-10726,4378,10.5]])standard(s,a,b,h,'willow',{diameter:.117})
 }
 
 const oat=new Color('#adb455'),flag=new Color('#84993c'),pale=new Color('#c1b96f')
