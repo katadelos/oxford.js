@@ -213,7 +213,7 @@ export function streetCost(units){
     scope:'All builder units before culling or extra passes. Bands group instances by maximum range in metres (null if unlimited). Meshes and shared buffers count once per row. Horizon variants add bytes only.'}
 }
 
-const metrics=['bufferBytes','subpixel25m','triangles','instances','calls','sharedCalls','single','geometries','materials']
+const metrics=['bufferBytes','subpixel25m','area25m','triangles','instances','calls','sharedCalls','single','geometries','materials']
 function change(row,old,fields=metrics){
   return Object.fromEntries(fields.map(k=>[k,(row?.[k]??0)-(old?.[k]??0)]))
 }
@@ -263,7 +263,6 @@ function componentRow(kind,{paints,streams,cells,batches,...row}){
 // exclusive calls. Shared calls are touches, never additive across IDs.
 export function buildingCost(root,id,{limit=8,previous,feature}={}){
   const total=totals(),components=new Map(),parts=new Map(),batches=[]
-  const repeated=new Map(),opportunities=[]
   // Compare like for like at 1080p, 60 degrees vertical field of view.
   // Face-on surface area is an exposure estimate before depth rejection.
   const pixelsPerMetre=1080/(2*25*Math.tan(Math.PI/6))
@@ -348,13 +347,6 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
     const range=mesh.userData.levels?.[0]?.range??mesh.userData.maxRange
     if(Number.isFinite(range))entry.range=range
     batches.push(entry)
-    if(!shared&&!mesh.isInstancedMesh&&!material.transparent&&!Array.isArray(mesh.material)){
-      const items=repeated.get(signature)??[]
-      items.push(entry)
-      repeated.set(signature,items)
-    }
-    if(!entry.range&&!mesh.userData.levels&&entry.triangles>=256)
-      opportunities.push({kind:name,samplePart,triangles:entry.triangles,reason:'Custom geometry without a distance limit. Check distant detail.'})
   }
   root.traverse(mesh=>{
     if(!mesh.isMesh)return
@@ -362,29 +354,11 @@ export function buildingCost(root,id,{limit=8,previous,feature}={}){
       for(const group of mesh.geometry.groups)count(mesh,mesh.material[group.materialIndex],group)
     }else count(mesh,mesh.material)
   })
-  for(const items of repeated.values())if(items.length>1)
-    opportunities.push({kind:items[0].kind,samplePart:items[0].samplePart,copies:items.length,
-      reason:'Identical geometry and material in separate meshes. Check instancing.'})
   const rows=Array.from(components,([kind,row])=>componentRow(kind,row)).sort(rank)
-  for(const row of rows){
-    if(row.geometries<2||!row.single||!row.kind.startsWith('WindowFrame'))continue
-    const {samplePart,profile}=batches.find(b=>b.kind===row.kind&&!b.shared&&b.instances===1)
-    opportunities.push({kind:row.kind,samplePart,profile,profiles:row.geometries,
-      reason:'Single opening in this batch. Check for unintended differences in profile or division.'})
-  }
-  // These are review thresholds. Never drop authored detail to meet them.
-  // Blenheim is surveyed by complete ranges. A palace assembly includes
-  // several storeys and returns, often both sides of the same court.
-  const limits=id.startsWith('blenheim/')&&!feature
-    ?{subpixel25m:65536,bufferBytes:8*1024*1024,area25m:8*1080*1920}
-    :{subpixel25m:4096,bufferBytes:512*1024,area25m:1080*1920}
-  const exceeded=[]
-  for(const row of rows)for(const [metric,limit] of Object.entries(limits))
-    if(row[metric]>limit)exceeded.push({kind:row.kind,metric,value:row[metric],limit})
   const details=Array.from(parts,([part,triangles])=>({part,triangles})).sort((a,b)=>b.triangles-a.triangles)
-  const report={id,budget:{limits,exceeded},...numbers(total),components:rows,details:details.slice(0,limit),
-    largest:batches.sort(rank).slice(0,limit),opportunities:opportunities.slice(0,limit),
-    workshop,
+  const report={id,...numbers(total),components:rows,details:details.slice(0,limit),
+    largest:batches.sort(rank).slice(0,limit),workshop,
+    projection:'At 25 m, 1080 px high and 60° vertical field of view, area25m sums every triangle face-on in px², including hidden faces. subpixel25m counts triangles below 1 px². Neither measures visible pixels or frame time.',
     scope:'Full workshop geometry before visibility and stream merging. Calls exclude shared submissions. Doors are stationary.'}
   if(feature){
     report.scope='Component before visibility and stream merging. The host wall is excluded. Shared submissions are not additive. Doors are stationary.'

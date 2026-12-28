@@ -196,11 +196,6 @@ def summary(args, result, generation=None):
                     dict(keep(r, "route start_feet_m end_feet_m min_gap_m min_headroom_m max_step_m"),
                          contacts=len(r["contacts"])) for r in routes[:3]]
         else:
-            out["budget"] = sorted({v["metric"] for r in rows for v in r["cost"]["budget"]["exceeded"]})
-            if out["budget"]:
-                out["over"] = sorted((dict(v,variant=r.get("variant")) for r in rows
-                                      for v in r["cost"]["budget"]["exceeded"]),
-                                     key=lambda v: v["value"]/v["limit"],reverse=True)[:3]
             if "variants" not in result:
                 out.update(keep(result, "buildMs viewMs update"))
                 planes = {v["name"]: v["plane"] for v in result["views"] if "plane" in v}

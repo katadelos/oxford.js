@@ -450,8 +450,9 @@ def run(args, *, scan=None):
                 nearby = surroundings() | nearby
             nearby.pop(model["id"])
             result["review"] = review(model, result.pop("plates"), nearby.values(), scan)
-            result["cost"]["components"] = result["cost"]["components"][:args.limit]
-            reply = result
+            # Limit the display only. The next delta needs every geometry kind.
+            cost = result["cost"]
+            reply = dict(result, cost=dict(cost, components=cost["components"][:args.limit]))
         else:
             title = targets[0].get("component") or building
             if not component and result["elevation"] != building:

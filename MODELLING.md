@@ -22,6 +22,8 @@ Work through these in order. Fix the first failed check before adding smaller de
 
 For a narrow refit, preserve the working parts. A window repair may only need steps 1, 4 and 6. Keep the existing survey frame, IDs, occupants and routes unless evidence calls for a change.
 
+**Let the source set the complexity.** [Workshop counts](README.md#read-workshop-costs) impose no ceiling on a building or component. At [Wyatt & Jackson](src/districts/central/highShops.js), look along the blind to see the bracket beneath it, then through the glass to the cloth behind it. A triangle occupying less than one pixel at 25 m can describe a joint at arm’s length. Even across the street, many such pieces can form a continuous shadow. Preserve both readings when changing how the viewer draws them.
+
 ## Read the site
 
 Follow the [research guide](research_material/README.md). Give each source a specific job.
@@ -600,6 +602,13 @@ The [geometry walker](tools/oxmembers.js) reads original, unlit instance buffers
 - Prefer a tagged part. `inferred` means the centre fitted just one range envelope with a 0.6 m margin. `inferredPart` means it fell within a single declared fitting on that elevation. Resolve ambiguities against the named source and view. Unassigned members can still affect contacts and occlusion but cannot reliably be charged to one building.
 
 #### Keep a small support with its assembly
+
+At [2–3 High Street](src/districts/central/salterBank.js), look along the rail below the banking hall window. Fifteen balusters carry it. Each has a slender shaft and a swelling foot. The two long rails survive touch trimming on their own, while the thirty short pieces between them need `retain(s,'hall-balustrade')`. Compare the gaps, the bearings and their shadows from the side.
+
+```sh
+./oxford sheet high-street/2-3 --elevation front --part hall --views front,oblique --session bank-hall --touch --detail-loss
+./oxford sheet high-street/2-3 --elevation front --part hall --views front,oblique --session bank-hall
+```
 
 Use [retain](src/core/placement.js) on the smallest frame containing the connected solids. At [Old Hall](src/colleges/ladyMargaretOldHall.js), the shaft, necking, capital and abacus must meet below the porch arch. At [St Hugh’s](src/colleges/stHughsGarden.js) the handrail needs the slender bars socketed in the steps. Preserve the observed sections and materials.
 

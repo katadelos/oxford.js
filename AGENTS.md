@@ -38,6 +38,16 @@ Invent freely in the means of drawing. Hold camera + light fixed, try two plausi
 
 Keep differences of age, means, use, ambition. Let ordinary things be ordinary. Resist universal grandeur, picturesque decay, random jitter, invented signs. Observed / deduced / chosen → keep distinct. Consequential doubt beside model. Make the uncertain choice restrained, local, easy to revise.
 
+### Keep the complexity of the place
+
+Build as richly as the evidence and the construction allow. A plain shop can have a deep lobby, splayed glass, several layers of goods and a blind with a working joint. Walk along it. What comes into view behind the first pane? What casts that second shadow? If the photograph answers and the model can't, keep drawing. Give ordinary streets this attention too.
+
+**There is no per-building geometry budget.** Workshop costs describe the source geometry. Never stop detailing, regularise an odd bay, flatten a return or shorten a viewing distance to hit a count. In handoffs, name visible omissions and uncertainties. A high count alone is no defect.
+
+If something looks bare on touch, compare the desktop view and use `--detail-loss`. Check whole assemblies. At [2–3 High Street](MODELLING.md#keep-a-small-support-with-its-assembly) the rail needs all fifteen balusters beneath it.
+
+When performance is the task, reproduce the slowdown on a named device and route at matched settings. Look first for duplicate work, share genuinely identical parts and keep local exceptions. Check the gain in the viewer. Protect silhouettes, depth, shadows and the view through openings with the same close, oblique and distant views on affected profiles.
+
 ### When it fights you
 
 | Resistance | Next move |

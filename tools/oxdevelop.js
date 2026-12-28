@@ -54,7 +54,7 @@ function report(unit,id,{limit=8,previous}={}){
   if(!unit.reports.has(id))unit.reports.set(id,buildingCost(unit.root,id,{limit:Infinity}))
   const cost={...unit.reports.get(id)}
   cost.delta=costDelta(cost,previous,limit)
-  for(const key of ['largest','details','opportunities'])cost[key]=cost[key].slice(0,limit)
+  for(const key of ['largest','details'])cost[key]=cost[key].slice(0,limit)
   return cost
 }
 
@@ -363,7 +363,7 @@ function describe(model,cost,unit){
     model.period+' · '+model.source,model.inferred,site&&site.source+':'+site.line,
     model.width.toFixed(2)+' m wide · '+model.eaves.toFixed(2)+' m eaves',
     ...cost.components.slice(0,6).map(c=>c.kind+' · '+c.triangles.toLocaleString()+' triangles'),
-    ...cost.opportunities.map(o=>o.reason),cost.scope
+    cost.scope
   ].filter(Boolean).join('\n')
 }
 export async function start(){

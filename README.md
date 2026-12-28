@@ -558,7 +558,7 @@ Filter `list` by a building, source file or builder substring with `--owner`, or
 
 For comparable scopes, `delta` lists counts and the first few added, updated or absent finding IDs. An updated finding retains its identity but its recorded details changed, for example the depth at the same contact. The comparison uses the command options, including scene, selection and device. Finding IDs use the reason, location and available part or route identifiers. Moving a defect can make one ID disappear and another appear. Inspect both sides before interpreting a reduction. Scores alone do not establish a clear route.
 
-For images, open `completed` first. `tiles` lists changed views, including the variant name in `changedViews` where applicable. Use `explain RUN` for all views, vector paths, cameras, timings, joins and costs. A cost warning, a schedule mismatch and a geometric intersection answer different questions. Check each separately.
+For images, open `completed` first. `tiles` lists changed views, including the variant name in `changedViews` where applicable. Use `explain RUN` for all views, vector paths, cameras, timings, joins and costs. Check schedule mismatches and geometric intersections against the source and the assembled building.
 
 Use `--field` to read a precise part of a saved result or finding. Each argument is a JSON Pointer. Fields start with a slash, array indices start at zero and a literal slash in a key is written as `~1` (a tilde as `~0`). The returned object is keyed by the requested pointers. Missing fields report the failing step. For a selected array, `--offset` and `--limit` slice the array. For a findings list they page through the filtered rows.
 
@@ -571,6 +571,20 @@ Use `--field` to read a precise part of a saved result or finding. Each argument
 ```
 
 Choose one of `--new`, `--updated` and `--removed`. Removed rows come from the previous matching run. To inspect one in full, pass `delta.previous` as the run ID. When a contact moves, compare the position and owner of the new and missing findings before deciding whether the fault is fixed. For a named audit, read `/changes/contacts/examples` or `/changes/steps/examples` for the affected measurements. A new window or route selection establishes a fresh baseline.
+
+### Read workshop costs
+
+Workshop counts have no pass or fail threshold. Use them to locate the source of a measured performance problem. For a saved building sheet, read `./oxford explain RUN --field /cost`. To compare edits without drawing, repeat this command in the same session before and after the change.
+
+```sh
+./oxford cost --building high-street/143 --touch --session drapers --compare previous --limit 4
+```
+
+- `delta` compares against the previous building cost run on that profile. The first run establishes the baseline. `--limit` controls the number of rows shown. The comparison includes every geometry kind.
+- `triangles`, `bufferBytes` and `calls` describe workshop geometry before visibility and stream merging. `sharedCalls` can appear against several owners. Inspect `components[].splits` to see how geometry, materials, streams and spatial cells divide submissions.
+- `area25m` adds up the area of every triangle in square pixels as if each faced the camera at 25 m, with a 1080 px image height and 60° vertical field of view. Hidden walls count too. `subpixel25m` counts individual triangles below one square pixel under those assumptions. Neither tells you which features a pedestrian can see.
+
+Use `./oxford cost PLACE` for an estimate at a named camera. Measure frame time in the viewer on the affected device and route before changing detail. Compare the same views afterwards, including the approach from the side.
 
 ### Repeat a city view
 
