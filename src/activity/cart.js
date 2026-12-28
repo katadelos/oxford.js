@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {seatHeight} from './people/rig.js'
+import {seatHeight,driverTread} from './people/rig.js'
 import {legs,shoeJoint} from './horse.js'
 import {axle,coachwork} from './coachwork.js'
 
@@ -8,7 +8,7 @@ import {axle,coachwork} from './coachwork.js'
 function perch(x,top,z){
   return new T.Matrix4().makeRotationY(Math.PI/2).setPosition(x,top-seatHeight,z)
 }
-const carrierSeat=perch(.84,1.5255,0),boxSeat=perch(1.1,1.433,.25)
+const carrierSeat=perch(.878,1.5255,0),boxSeat=perch(1.1,1.433,.25)
 export const cabTypes={
   hansom:{driver:perch(-1.123,2.1055,0),seat:[0,1.94,-.27],name:'Hansom'},
   victoria:{driver:boxSeat,seat:[-.12,1.97,-.32],name:'Victoria'},
@@ -84,7 +84,14 @@ export function tradeCart(s,joint,green,kind){
     bar(.62,.84,d*.63,3.57,1.19,d*.45,.081,passenger?iron:oak)
     bar(.56,.89,d*.61,3.23,1.04,d*.41,.042,leather)
   }
-  if(!passenger)box(.84,1.48,0,.49,.091,1.53,oak)
+  if(!passenger){
+    box(.84,1.48,0,.49,.091,1.53,oak)
+    // Inferred footboard beyond the headboard, braced back to the
+    // bed. Its tread is one seated leg drop below the perch.
+    const tread=carrierSeat.elements[13]+driverTread
+    box(1.335,tread-.022,0,.306,.044,.808,oak)
+    for(const d of [-1,1])bar(1.14,.923,d*.34,1.423,tread-.054,d*.34,.032,iron)
+  }
 }
 
 export function draughtHorse(s,joint,{coat,mane,shade,blaze=0}){

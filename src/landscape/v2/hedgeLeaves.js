@@ -11,6 +11,8 @@ export const kinds={
   blackthorn:{tint:0x566932,blade:13},
   maple:{tint:0x87923e,blade:21},
   hazel:{tint:0x829044,blade:23},
+  // Assume the closely clipped villa privet retains its winter screen.
+  privet:{tint:0x4a6234,blade:19,evergreen:true},
   box:{tint:0x556f32,blade:16,evergreen:true},
   yew:{tint:0x324a2b,blade:15,evergreen:true}
 }
@@ -69,7 +71,7 @@ function twigs(species,rand){
       g.lineWidth=2.6-1.6*j/n
       g.strokeStyle='#8b7752'
       g.stroke()
-      if(name==='yew'||name==='box'||name==='maple'){
+      if(name==='yew'||name==='box'||name==='maple'||name==='privet'){
         for(const side of [-1,1])leaf(x,y,a+side*(.82+.48*rand()))
       }else leaf(x,y,a+(j%2?1:-1)*(.65+.66*rand()))
       if(n>5&&(j===2||j===5))shoot(x,y,a+(j===2?1:-1)*.81,5,8.4)

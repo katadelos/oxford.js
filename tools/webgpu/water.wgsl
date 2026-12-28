@@ -197,6 +197,8 @@ fn disturbance(q:vec2f,t:f32,footprint:f32)->vec4f{
     let burst=r-normalize(view.flash.xyz-p);
     c+=vec3f(.52,.68,1.)*view.flash.w/(1.+65.*dot(burst,burst));
   }
-  let fog=d*view.horizon.w;
-  return vec4f(mix(c,view.horizon.rgb,1.-exp(-fog*fog)),1.);
+  let tau=d*view.airDensity;
+  let horizon=skyHorizon(saturate(dot(-eye,view.solar.xyz)),solarStrength());
+  let extinction=max(horizonFade(d),(1.-exp(-aerialDepth(tau)))*smoothstep(.003,.018,tau));
+  return vec4f(mix(c,horizon,extinction),1.);
 }

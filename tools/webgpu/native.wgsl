@@ -3,7 +3,7 @@ struct View {
   eye:vec4f, size:vec4f, sun:vec4f, direct:vec4f, ambient:vec4f, bounce:vec4f,
   zenith:vec4f, horizon:vec4f, grid:vec4f, weather:vec4f, roads:vec4f,
   streetOrigin:vec4f, skyLight:vec4f, depositBase:vec4f, flash:vec4f, solar:vec4f, sunTint:vec4f,
-  previousClip:mat4x4f, previousLens:vec4f, previousEye:vec4f, moving:mat4x4f
+  previousClip:mat4x4f, previousLens:vec4f, previousEye:vec3f, airDensity:f32, moving:mat4x4f
 }
 @group(0) @binding(31) var coverPages:texture_2d_array<f32>;
 fn surveySurface(p:vec2f)->vec4f{
@@ -42,7 +42,7 @@ fn surveyCut(p:vec2f)->vec4f{
   field.a*=1.-smoothstep(207.,240.,reach);
   return field;
 }
-struct Motion {cycle:vec4f, velocity:vec4f, action:vec4f, feet:vec4f, incline:vec4f}
+struct Motion {cycle:vec4f, velocity:vec4f, action:vec4f, feet:vec4f, incline:vec4f, soleGrade:vec4f}
 @group(0) @binding(0) var<uniform> view:View;
 @group(0) @binding(1) var<storage,read> relief:array<u32>;
 @group(0) @binding(2) var grain:texture_2d<f32>;
@@ -135,9 +135,10 @@ fn bone(j:u32,m:Motion)->mat3x4f{
   if(m.action.x>0.&&(id==4u||id==6u)){
     id=select(16u,14u,m.action.x==1.)+select(0u,1u,id==6u);
   }
+  if(m.action.x>0.&&id==24u){id=select(26u,25u,m.action.x==1.);}
   let row=m.cycle.x+fract(m.cycle.y+view.grid.z*m.velocity.z)*32.;
   var w=m.cycle.z;
-  let gesture=select(id==3u||id==5u||id==23u,id>=16u&&id<=18u,m.action.y>=693.&&m.action.y<726.);
+  let gesture=select(id==3u||id==5u||id==23u,(id>=16u&&id<=18u)||id==26u,m.action.y>=693.&&m.action.y<726.);
   if(gesture){w*=1.-m.action.z;}
   if(w==0.){return boneAt(id,m.action.y);}
   let pose=boneAt(id,row);
@@ -145,6 +146,11 @@ fn bone(j:u32,m:Motion)->mat3x4f{
   return pose*w+boneAt(id,m.action.y)*(1.-w);
 }
 struct Record {x:vec4f,y:vec4f,z:vec4f,paint:vec4f}
+// A zero vertex normal can contaminate an entire interpolated triangle,
+// then every tap of the HDR bloom. Carry zero to the face calculation.
+fn vertexNormal(v:vec3f)->vec3f{
+  return v*inverseSqrt(max(dot(v,v),1e-24));
+}
 @group(1) @binding(0) var<storage,read> records:array<Record>;
 @group(1) @binding(1) var<uniform> districtModel:mat4x4f;
 @vertex fn building(@location(0) p:vec3f,@location(1) n:vec3f,@location(5) id:u32)->Surface{
@@ -163,7 +169,7 @@ struct Record {x:vec4f,y:vec4f,z:vec4f,paint:vec4f}
   let local=select(p,p*flip,opposite);
   let offset=rotation*(basis*local);
   let site=centre+offset;
-  let normal=normalize(rotation*(basis*select(n,-n,opposite)));
+  let normal=vertexNormal(rotation*(basis*select(n,-n,opposite)));
   let tag=u32(max(0.,r.paint.w))&65535u;
   let baked=select(floor(r.paint.w/65536.),floor(-r.paint.w/16.),r.paint.w<0.);
   let bits=tag&63u;
@@ -301,10 +307,22 @@ fn shadeVertex(v:Vertex)->Surface{
     }
   }else if(v.flags.w>0.){
     let m=motions[u32(v.flags.w)-1u];
-    let cloth=wardrobe[u32(m.cycle.w)*21u+v.joints.w];
+    let style=u32(m.cycle.w)*dyesPerStyle;
+    let cloth=wardrobe[style+v.joints.w];
     tint*=cloth.rgb*(255./128.);
     // Turn the head about the same neck pivot as the walking rig.
     if(v.joints.x==2u){
+      if(v.joints.w<9u){
+        let shape=wardrobe[style+faceShape];
+        let jaw=1.-smoothstep(1.51,1.564,local.y);
+        let width=1.+.045*shape.x*(1.-smoothstep(1.585,1.65,local.y))+.092*jaw*shape.y;
+        let mouth=(1.-smoothstep(.002,.014,abs(local.y-1.519)))*smoothstep(.098,.12,local.z);
+        local.y+=.0025*shape.w*mouth*smoothstep(.004,.026,abs(local.x));
+        local.z+=.004*shape.y*smoothstep(.097,.116,local.z)*(1.-smoothstep(1.498,1.514,local.y));
+        local.z+=.0045*shape.z*smoothstep(.13,.15,local.z)*(1.-smoothstep(.009,.027,abs(local.y-1.544)));
+        local.x*=width;
+        normal.x/=width;
+      }
       let pivot=vec3f(0.,1.493,.023);
       let roll=hinge(m.incline.w);
       let pitch=hinge(m.incline.z);
@@ -325,11 +343,29 @@ fn shadeVertex(v:Vertex)->Surface{
     local=vec4f(local,1.)*pose;
     normal=vec4f(normal,0.)*pose;
     if(v.joints.x>=7u&&v.joints.x<=12u){
-      local+=select(vec3f(m.feet.w,m.incline.xy),m.feet.xyz,v.joints.x%2u==1u)*(1.-smoothstep(.16,.86,v.p.y));
+      let left=v.joints.x%2u==1u;
+      var plant=select(vec3f(m.feet.w,m.incline.xy),m.feet.xyz,left);
+      let grade=select(m.soleGrade.zw,m.soleGrade.xy,left);
+      plant.y+=dot(grade,v.p.xz-vec2f(select(.092,-.092,left),0.))*(1.-smoothstep(.11,.23,v.p.y));
+      local+=plant*(1.-smoothstep(.16,.86,v.p.y));
     }
     if(v.joints.x==13u){
-      let lap=vec3f(v.p.x,v.p.y+.03,.42+v.p.z*.65);
-      local=mix(local,lap,m.action.w*(1.-smoothstep(.35,.55,v.p.y)));
+      if(m.action.w>0.){
+        let fall=1.-smoothstep(.38,.588,v.p.y);
+        let waist=smoothstep(.54,.945,v.p.y);
+        let seat=smoothstep(-.17,.145,v.p.z);
+        let skirtZ=.424+.6*v.p.z;
+        let lapZ=.337+.76*v.p.z-.35*waist;
+        let lapY=.46+.084*seat+.094*waist*waist;
+        var lap=vec3f(v.p.x*mix(.91,1.,waist),mix(lapY,v.p.y+.018,fall),mix(lapZ,skirtZ,fall));
+        if(m.action.y>=792.&&m.action.y<825.){
+          lap.y+=(1.-waist)*mix(.193*seat,.292,fall);
+          lap.z+=.243*fall;
+        }
+        local=mix(local,lap,m.action.w);
+        let bend=1.35*(1.-fall)*(1.-waist);
+        normal=mix(normal,vec3f(v.n.x,hinge(-bend)*v.n.yz),m.action.w);
+      }
       if(m.action.y>=660.&&m.action.y<693.){
         local.y+=.105*m.action.z*(1.-smoothstep(0.,.22,v.p.x))*(1.-smoothstep(.2,.72,v.p.y));
       }
@@ -346,7 +382,17 @@ fn shadeVertex(v:Vertex)->Surface{
   if((u32(v.flags.y)&1u)==0u){delta.y+=ground(centre.xz+delta.xz);}
   let basis=mat3x3f(v.x.xyz,v.y.xyz,v.z.xyz);
   let scale=vec3f(dot(v.x.xyz,v.x.xyz),dot(v.y.xyz,v.y.xyz),dot(v.z.xyz,v.z.xyz));
-  var n=normalize(basis*(normal/max(scale,vec3f(1e-12))));
+  var n=vertexNormal(basis*(normal/max(scale,vec3f(1e-12))));
+  // Match the shared distant terrain at the outer edge of the road cut.
+  if(v.flags.x==9.&&v.uv.x!=0.){
+    delta.y-=v.uv.x*smoothstep(78.,128.,distance(centre.xz+delta.xz,view.eye.xz));
+  }
+  if(v.flags.x==.5){
+    // Paving beds shear with the grade. Keep the kerb plumb and its
+    // worn lip perpendicular to the actual fall of the top face.
+    n=vertexNormal(cross(basis[1],basis[2])*normal.x+
+                cross(basis[2],basis[0])*normal.y+cross(basis[0],basis[1])*normal.z);
+  }
   var kind=select(v.flags.x,11.,v.flags.x==19.);
   if(horse){kind=17.;}
   if(kind==42.||kind==16.||kind==48.){delta+=sway(v);}
@@ -435,7 +481,7 @@ fn streetRay(p:vec3f,ray:vec3f,reach:ptr<function,f32>)->vec4f{
   for(var i=0u;i<40u;){
     let uv=(p-view.streetOrigin.xyz+ray*(*reach))/span;
     if(any(abs(uv-.5)>vec3f(.5))){break;}
-    let skip=u32(textureSampleLevel(streetSteps,glassSampler,uv.xz,0.).r*255.+.5);
+    let skip=u32(textureLoad(streetSteps,min(vec2i(uv.xz*64.),vec2i(63)),0).r*255.+.5);
     if(skip>0u){i+=skip;*reach+=.61*f32(skip);continue;}
     var hit=textureSampleLevel(frontages,glassSampler,uv,0.);
     if(hit.a>.12){
@@ -505,7 +551,7 @@ fn interior(o:vec2f,dir:vec3f,seed:f32,footprint:f32)->vec3f{
   return c*c;
 }
 fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
-           colour:vec3f,lit:vec3f,footprint:f32,opacity:f32,mapped:bool,room:vec2f,probe:Probe,power:ptr<function,f32>)->vec4f{
+           colour:vec3f,lit:vec3f,footprint:f32,opacity:f32,mapped:bool,room:vec2f,probe:Probe,cloud:f32,power:ptr<function,f32>)->vec4f{
   let pane=kind==6.;
   let leaded=kind==7.||kind==13.;
   let along=vec2f(n.z,-n.x);
@@ -556,11 +602,11 @@ fn glazing(p:vec3f,n:vec3f,eye:vec3f,kind:f32,tex:vec2f,seed:f32,
   }
   var reflected=mix(wall,openSky,vault);
   let alignment=saturate(dot(ray,view.solar.xyz));
-  reflected+=view.direct.rgb*vault*pow(alignment,180.);
+  reflected+=view.direct.rgb*cloud*vault*pow(alignment,180.);
   if(hit.a>0.){
     // The rolling field carries the measured apertures and sloping roofs.
     let sunward=saturate(-dot(n,view.solar.xyz));
-    let incident=view.ambient.rgb+view.direct.rgb*sunward*(.28+.72*probe.sky);
+    let incident=view.ambient.rgb+view.direct.rgb*cloud*sunward*(.28+.72*probe.sky);
     let opposite=hit.rgb*incident*.67;
     reflected=mix(reflected,opposite,hit.a*clarity);
   }
@@ -596,7 +642,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let sx=dpdx(tex);
   let sy=dpdy(tex);
   var kind=sourceKind;
-  let id=select(f32(u32(seed)&7u),0.,seed>=16.);
+  let id=select(select(f32(u32(seed)&7u),0.,seed>=16.),8.,kind==.5);
   var rough=select(select(.78,dryIron.x,id==3.),dryBrass.x,id==5.);
   var uptake=.62;
   var crown=0.;
@@ -606,7 +652,9 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let eye=delta/d;
   // A tuft's normal describes sky exposure on both sides. Turning it
   // towards the eye would light half the blades from below on a hillside.
-  var n=normalize(normal)*select(-1.,1.,sourceKind==18.||dot(normal,eye)>=0.);
+  let face=select(cross(dy,dx),normal,dot(normal,normal)>1e-12);
+  let faceNormal=vertexNormal(face)*select(-1.,1.,sourceKind==18.||dot(face,eye)>=0.);
+  var n=faceNormal;
   let footprint=d*view.size.z/max(.1,dot(n,eye));
   let fixture=select(0.,(floor(code/256.)-1.)/1024.-3.,code>=256.);
   let bake=u32(max(0.,code))&255u;
@@ -616,7 +664,6 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   // Orient both sides of the wall along the compiler's dominant axis.
   var tangent=vec2f(n.z,-n.x);
   if(select(tangent.y,tangent.x,abs(tangent.x)>=abs(tangent.y))<0.){tangent=-tangent;}
-  let lod=max(0.,log2(512.*footprint));
   var tint=rgb;
   var wetRoad=vec2f(1.,0.);
   if(kind==48.){
@@ -646,12 +693,14 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     alpha*=paint.a;
   }
   var snowLane=vec2f(0.);
+  var foot=0.;
   if(kind==9.){
     let detail=textureSampleGrad(grain,repeatSampler,p.xz*.83,dx.xz*.83,dy.xz*.83)-.5;
     let coords=(p.xz-view.roads.xy)/view.roads.zw;
     var lanes=vec4f(0.);
     if(all(abs(coords-.5)<vec2f(.499))){
       lanes=textureSampleLevel(roadMap,repeatSampler,coords,0.);
+      foot=1.-saturate(lanes.a*(255./191.));
     }
     let laneProfile=countryLane(p.xz,lanes.rgb);
     lanes.b*=1.-smoothstep(.008,.15,lanes.g);
@@ -667,46 +716,77 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     let margin=lanes.r+brokenEdge*smoothstep(0.,.052,lanes.r);
     let shoulder=smoothstep(.045,.186,margin);
     let street=smoothstep(.115,.276,margin);
-    crown=.007*grit;
     rough=.88+.18*grit;
     let plan=surveySurface(p.xz);
+    foot*=1.-plan.a;
     var turf=plan.rgb;
     if(plan.a<1.){turf=mix(farmSurface(p.xz,footprint,detail.xy),turf,plan.a);}
-    turf*=1.+grit*.63+detail.r*.39+chips*.32+dust*.17+stain*.21;
-    if(plan.a>0.&&d<190.){
-      let mottling=billow(p.xz*vec2f(1.1,2.6)).x-.5;
-      let blades=billow(p.xz*vec2f(17.,24.)).x-.5;
-      turf*=1.+plan.a*(1.-smoothstep(100.,190.,d))*(.24*mottling+.36*blades*(1.-smoothstep(.025,.1,footprint)));
-    }
-    let yard=vec3f(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25+chips*.49);
-    var road=metal.rgb*vec3f(1.075,1.,.91);
-    let solid=street*smoothstep(.08,.39,lanes.g);
+    turf*=1.+grit*.32+detail.r*.23+chips*.21+dust*.17+stain*.21;
+    // The surveyed offset keeps the two
+    // wheel marks a gauge apart through a widening. Narrow unmetalled
+    // paths (24/255) take a single soft tread instead of a pair of ruts.
+    let track=smoothstep(.027,.085,lanes.g)*(1.-smoothstep(.105,.26,lanes.g));
+    let gauge=abs(laneProfile.a+.23*stain+.034*dust-.74);
+    let wheel=min(gauge,abs(laneProfile.a-.27*stain-2.24)+.054);
+    let passage=mix(1.-smoothstep(.036,.245,wheel),1.-smoothstep(.19,.72,laneProfile.a),track);
+    let rut=passage*(.69+.35*stain+.23*dust)*street;
+    let gutter=street*(1.-smoothstep(.18,.42,margin+dust*.058));
+    let banked=smoothstep(.012,.12,length(n.xz));
+    // Sift the same broken aggregate into the dry yard and bound road.
+    // Bare flints catch the light at an eroded edge. Rolled fines cover
+    // most of the surface between them, especially in a wheel line.
+    let scatter=smoothstep(.01,.39,.32*stain-dust+grit+.12*gutter);
+    let chipsOut=scatter*(1.-.68*rut);
+    let flint=metal.rgb-vec3f(.28,.247,.21);
+    let soil=vec3f(.218,.153,.09)*(1.+stain*.43+dust*.29+chips*.38);
+    let yard=vec3f(.315,.243,.154)*(1.+stain*.31+dust*.23+chips*.32)
+      +flint*(.21+.58*scatter);
+    // Warm bare parcels include gravel quadrangles and rolled clay.
+    // Keep the survey pigment. Fewer flints break a richer clay facing.
+    let bare=plan.a*smoothstep(.012,.062,plan.r-plan.g);
+    let gravel=1.-smoothstep(.167,.237,plan.g-plan.b);
+    let screed=plan.rgb*(1.+stain*.29+dust*.21+chips*.33+grit*.32);
+    turf=mix(turf,max(screed+gravel*flint*(.17+.48*scatter),vec3f(.023)),bare);
+    let solid=street*smoothstep(.15,.41,lanes.g);
+    let binder=vec3f(.297,.257,.207)*(1.+.18*chips+.16*dust);
+    var road=max(mix(binder,soil,track)+flint*(.26+.64*chipsOut)*(1.-.56*track),vec3f(.023));
+    crown=(.004+.01*chipsOut)*grit+.003*chips;
     if(solid>0.){
       let dir=vec2f(sin(laneProfile.b),cos(laneProfile.b));
       let across=mat2x2f(dir.y,dir.x,-dir.x,dir.y);
       // Derivatives follow this run, even at a turn or kerb where the
       // neighbouring fragment belongs to a different course of setts.
-      let blocks=textureSampleGrad(stone,repeatSampler,across*(p.xz+.024*vec2f(stain,dust))*.25,across*dx.xz*.25,across*dy.xz*.25);
-      let river=textureSampleGrad(pebbles,repeatSampler,(p.xz+.064*vec2f(dust,stain))*.311,dx.xz*.311,dy.xz*.311);
       let pitched=1.-smoothstep(.742,.831,lanes.g+.127*dust);
-      let sets=mix(blocks,river,pitched);
+      var sets=vec4f(0.);
+      if(pitched<1.){
+        let uv=across*(p.xz+.035*vec2f(stain,dust))*.25;
+        sets=textureSampleGrad(stone,repeatSampler,uv,across*dx.xz*.25,across*dy.xz*.25);
+      }
+      if(pitched>0.){
+        let uv=(p.xz+.064*vec2f(dust,stain))*.311;
+        let river=textureSampleGrad(pebbles,repeatSampler,uv,dx.xz*.311,dy.xz*.311);
+        sets=mix(sets,river,pitched);
+      }
       road=mix(road,sets.rgb*(1.+.32*grit),solid);
       crown=mix(crown,(.021+.015*pitched)*(sets.a-.5),solid);
       rough=mix(rough,.92-.47*sets.a,solid);
     }
-    let gauge=abs(laneProfile.a+.13*stain+.041*dust-.74);
-    let wheel=min(gauge,abs(laneProfile.a-.19*stain-2.24)+.049);
-    let rut=(1.-smoothstep(.035,.267,wheel))*(.66+.43*stain+.38*dust)*street;
-    let gutter=1.-smoothstep(.18,.42,margin+dust*.058);
-    let dirt=smoothstep(.04,.47,-dust+.52*chips+.14*rut-.18*stain+.19*gutter);
-    let fines=dirt*(.48+.34*gutter+.18*stain);
-    road=mix(road,yard,fines*(.42+.21*solid));
-    road*=.78+.24*lanes.r-.13*rut+stain*.29+dust*.22+.37*chips;
-    road*=1.-vec3f(.12,.17,.24)*dirt;
-    crown=crown*(1.-.47*fines)-rut*(.008-.005*solid)-gutter*.005;
+    // Dirt lodges between pitched stones and piles up in the gutter.
+    // On a steep reach less of the fine material and water remain.
+    let hollow=solid*(1.-smoothstep(-.004,.003,crown));
+    let wash=smoothstep(.014,.43,-dust+.46*chips-.24*stain+.17*gutter);
+    let fines=wash*(.21+.34*gutter+.47*hollow)*(1.-.48*banked);
+    let polish=rut*(1.-hollow);
+    road=mix(road,soil,clamp(fines*.71,0.,1.));
+    road*=.94+.078*lanes.r+.27*stain+.11*dust+.16*chips-.16*gutter;
+    road*=1.-polish*mix(.24,-.092,solid)-.11*hollow;
+    crown=crown*(1.-.47*fines)-rut*(.008-.005*solid)-gutter*.005+.002*hollow*fines;
+    rough+=.091*fines-.17*polish+.063*track;
+    uptake=mix(.76+.14*track,.46+.21*hollow,solid);
     snowLane=vec2f(lanes.r,rut);
     wetRoad=streetMoisture(lanes,chips,grit,rut,crown);
-    wetRoad.x=shoulder;
+    wetRoad.x=max(shoulder,.36*bare);
+    wetRoad.y+=.14*hollow-.21*banked+.091*fines;
     tint=mix(mix(turf,yard,smoothstep(.01,.29,lanes.b)),mix(.81*yard,road,street),shoulder);
     let cut=surveyCut(p.xz);
     if(cut.a>0.){
@@ -714,7 +794,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       // Trampled tracks lose that lip and break up across the verge.
       let granular=1.-smoothstep(.015,.105,footprint);
       let clump=billow(p.xz*vec2f(.91,1.56)).x-.5;
-      let gritMask=billow(p.xz*vec2f(32.,47.)).y-.5;
+      let gritMask=billow(p.xz*vec2f(32.,47.)).x-.5;
       let soft=.23+.10*cut.b+.17*smoothstep(.036,.24,footprint);
       let stoneMix=smoothstep(.5-soft,.5+soft,cut.r+(.15+.47*cut.b)*(gritMask*granular+clump*cut.b));
       let sward=mix(vec3f(.129,.215,.054),vec3f(.199,.218,.064),cut.b);
@@ -727,7 +807,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       let litter=(1.-smoothstep(.12,.16,cut.g))*smoothstep(.88,.98,cut.b);
       let humus=vec3f(.085,.043,.016)*(1.+.46*grit+.33*detail.g+.25*gritMask*granular+.11*clump);
       let soil=mix(gravel,humus,litter);
-      let coverage=cut.a*(1.-shoulder*litter);
+      let coverage=cut.a*(1.-max(shoulder,smoothstep(.03,.29,lanes.b))*litter);
       tint=mix(tint,mix(grass,soil,stoneMix),coverage);
       crown=mix(crown,.009*grit+.005*gritMask,coverage*stoneMix);
       snowLane=mix(snowLane,vec2f(.68*stoneMix*(1.-litter),0.),coverage);
@@ -735,10 +815,19 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     // Continue short, folded leaves between the rooted tufts. Two
     // directions of thatch cross in each clump, fading separately as
     // the pixel footprint grows. Leave the road and bare yards clear.
-    if(d<68.&&shoulder<1.){
+    if(d<190.&&shoulder<1.){
       let green=smoothstep(-.052,.025,tint.g-tint.r)*smoothstep(.035,.094,tint.g-tint.b);
-      let hay=.59*smoothstep(.092,.21,tint.g-tint.b)*(1.-plan.a);
-      let coverWeight=max(green,hay)*(1.-shoulder)*(1.-smoothstep(32.,68.,d));
+      let hay=.59*smoothstep(.092,.21,tint.g-tint.b)*(1.-smoothstep(.08,.14,tint.r-tint.g));
+      let sward=max(green,hay)*(1.-shoulder)*(1.-smoothstep(.01,.29,lanes.b));
+      if(sward>.01){
+        let land=vec2f(336.,326.)+surveyRotation*(p.xz-vec2f(-83.,58.));
+        let group=billow(mat2x2f(.31,.12,-.14,.18)*land).x-.5;
+        let remnant=billow(land*vec2f(.81,.9)).x-.5;
+        let hold=group+.58*remnant*(1.-smoothstep(.44,1.2,footprint));
+        let strength=sward*(1.-smoothstep(112.,190.,d));
+        tint*=1.+strength*hold*vec3f(-.47,-.24,-.16);
+      }
+      let coverWeight=sward*(1.-smoothstep(33.,71.,d));
       if(coverWeight>.01){
         let tuft=billow(turn*p.xz*vec2f(3.1,5.6));
         let lay=p.xz+.016*tuft.yz;
@@ -746,18 +835,57 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         let blade=billow(lay*vec2f(11.,63.)).x-.5;
         let fine=1.-smoothstep(.008,.039,footprint);
         let stems=thatch*(1.-smoothstep(.032,.119,footprint))+.81*blade*fine;
-        let shade=.39*(tuft.x-.5)+stems*.59;
+        let shade=.34*(tuft.x-.5)+stems*.51;
         let dry=smoothstep(.14,.56,stems+.37*dust+.19*stain);
         tint*=1.+coverWeight*(vec3f(shade-.084)+dry*vec3f(.21,.064,-.072));
         crown+=coverWeight*(.008*stems+.006*(tuft.x-.5));
       }
     }
+  }else if(kind==.75){
+    // Fired clay in a sheltered aisle. Integrate the joint and its
+    // chipped arris independently across each axis of the footprint.
+    let blur=max(vec2f(.002),.57*(abs(sx)+abs(sy)));
+    let tile=floor(tex);
+    let firing=snowGrain(tile)-.5;
+    let detail=mineral(p.xz*.72,(abs(dx.xz)+abs(dy.xz))*.72);
+    let edge=.5-abs(fract(tex)-.5);
+    let gap=.009+.011*smoothstep(.17,.39,-detail.g);
+    let joint=smoothstep(-blur,blur,edge+gap)-smoothstep(-blur,blur,edge-gap);
+    let fade=1.-smoothstep(.24,.74,max(blur.x,blur.y));
+    let seam=fade*max(joint.x,joint.y);
+    let rubbed=smoothstep(.026,.29,min(edge.x,edge.y))*fade;
+    tint*=1.+vec3f(.21,.32,.38)*firing*fade+.22*detail.r+.13*detail.g+.061*rubbed;
+    tint=mix(tint,vec3f(.141,.103,.078),seam);
+    crown=.0017*detail.r-.004*seam-.0009*rubbed;
+    rough=.71+.12*seam-.19*rubbed+.062*detail.g;
+    wetRoad.x=0.;
   }else if(kind==8.){
-    let paving=textureSampleLevel(stone,repeatSampler,p.xz*.25,max(0.,lod-2.));
-    tint=paving.rgb;
-    crown=.013*(paving.a-.5);
+    // Bridge, yard and passage builders supply a local course bearing,
+    // tile scale and vertex stains. Keep these independent of the atlas.
+    let paving=textureSampleGrad(stone,repeatSampler,tex,sx,sy);
+    let dust=bank(p.xz*.83)-.5;
+    tint*=paving.rgb*(1.+.31*dust);
+    crown=.021*(paving.a-.5);
     rough=.92-.47*paving.a;
     wetRoad.y=-24.*crown;
+  }else if(kind==22.){
+    // Water-relative stains, washed shingle and fines. Keep these
+    // projections and relief in step with water/bankMaterial.js.
+    let bed=p.xz+p.y*vec2f(.21,-.18);
+    let bx=dx.xz+dx.y*vec2f(.21,-.18);
+    let by=dy.xz+dy.y*vec2f(.21,-.18);
+    let chips=textureSampleGrad(pebbles,repeatSampler,bed*.62,bx*.62,by*.62);
+    let fines=textureSampleGrad(aggregate,repeatSampler,bed*.41,bx*.41,by*.41).a-.5;
+    let scour=textureSampleGrad(aggregate,repeatSampler,bed*.109,bx*.109,by*.109).a-.5;
+    let stones=smoothstep(.24,.89,tex.y+.66*scour+.29*fines);
+    let damp=1.-smoothstep(.028,.27,tex.x+.18*scour+.061*fines);
+    let mark=1.-smoothstep(.013,.061,abs(tex.x-.116+.042*scour));
+    tint*=max(.39,1.+.73*fines+.53*scour+stones*(chips.a-.5)*.93);
+    tint*=1.-.36*damp-.14*mark;
+    crown=.005*fines+.018*stones*(chips.a-.5);
+    rough=.87-.43*damp-.17*stones*chips.a;
+    uptake=.39*(1.-damp);
+    wetRoad=vec2f(.61*damp,-16.*crown);
   }else if(kind>=64.){
     let index=u32(kind)-64u;
     let coords=(vec2f(vec2u(index%8u,index/8u))+clamp(vec2f(tex.x,1.-tex.y),vec2f(.008),vec2f(.992)))/vec2f(8.,f32(textureDimensions(labels).y)/64.);
@@ -787,7 +915,16 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
           width=abs(dx.xz)+abs(dy.xz);
         }
         let roof=roofFace&&(taggedRoof||h>2.8);
-        let surface=trimFinish(n,tint,uv,width,h,d,id,seed,room,runoff,roof,p,dx,dy);
+        var surface:Fabric;
+        let fade=1.-smoothstep(15.,75.,d);
+        if(n.y>.92&&(id==8.||(id==0.&&h<.42))){
+          surface=pavingFinish(n,tint,p.xz,abs(dx.xz)+abs(dy.xz),tex,id==8.,fade);
+          wetRoad.y=fade*(surface.uptake-.54)*.64;
+        }else if(id==2.&&n.y>.985&&seed>=8.&&min(room.x,room.y)>.076){
+          surface=boardFinish(n,tint,p.xz,abs(dx.xz)+abs(dy.xz),tex,room,fade);
+        }else{
+          surface=trimFinish(n,tint,uv,width,h,d,id,seed,room,runoff,roof,p,dx,dy);
+        }
         let trimWeight=select(1.-smoothstep(63.,75.,d),1.-smoothstep(95.,145.,d),roof);
         tint=mix(tint,surface.tint,trimWeight);
         n=surface.normal;
@@ -797,7 +934,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
     }
   }
   let slope=vec2f(dpdx(crown),dpdy(crown));
-  if((kind==8.||kind==9.)&&footprint<.1){
+  if((kind==.75||kind==8.||kind==9.||kind==22.)&&footprint<.1){
     n=cobbleNormal(n,dx,dy,slope*(1.-smoothstep(.024,.1,footprint)));
   }else if(seed>=8.&&kind<6.&&kind!=4.&&d<30.&&min(room.x,room.y)<.42){
     // Continuation tests suppress bevels on flush joints. Large wall cuts
@@ -812,22 +949,31 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   let dnY=dpdy(n);
   let variance=min(.12,.16*(dot(dnX,dnX)+dot(dnY,dnY)));
   let incidence=max(0.,dot(n,view.sun.xyz));
-  let probe=transportProbe(p,n);
-  var ambient=indirectLight(probe,n,mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n));
+  let shade=overhead(p,faceNormal,d);
+  let cloud=cloudTransmission(p);
+  var probe=transportProbe(p,faceNormal);
+  probe.access*=cloud*(1.-.89*shade.x);
+  let hemisphere=mix(view.bounce.rgb,view.ambient.rgb,.5+.5*n.y)*skyExposure(n);
+  var ambient=indirectLight(probe,n,hemisphere);
+  // Canopy gaps transmit cool sky and return a little green leaf light.
+  // Under a roof, much of the remaining flux comes through the ends.
+  // Count the overlap with the wall horizon only once.
+  // The road atlas contains footprint coverage as well as drainage.
+  // Use only its low range, and do not stack it with overhead shade.
+  let vault=1.-max(.52*foot,shade.x*(.64-.29*probe.occlusion));
+  let openSky=vault*(1.-.34*shade.y);
+  ambient*=vault*(1.-shade.y*vec3f(.30,.20,.36));
   if(bake!=0u){
-    // Local visibility modulates the street probe, leaving the live sun
-    // shadow test independent. Recesses receive a weak reflected fill.
     let block=f32(bake&7u)/7.;
     let side=select(-1.,1.,(bake&32u)!=0u);
-    let facing=side*dot(tangent,view.sun.xz)*block*(1.-block);
-    ambient=ambient*(1.-.42*block+.16*facing)+
-      view.bounce.rgb*mix(vec3f(.36,.31,.26),probe.albedo,.35)*(.17*block);
+    let facing=side*dot(tangent,exposure[0].xy)*block*(1.-block);
+    ambient*=1.-(.46-.14*shade.x)*block+.56*facing;
     if(kind==0.&&abs(n.y)<.6&&id!=3.&&id!=5.){
       tint*=1.-view.depositBase.w*cover*.12;
     }
   }
   var direct=vec3f(0.);
-  if(incidence>0.){direct=view.direct.rgb*incidence*sunVisibility(p,n);}
+  if(incidence>0.){direct=view.direct.rgb*incidence*cloud*shadowVisibility(p,faceNormal);}
   var surfaceId=id;
   if(view.weather.x>0.){
     let powder=snowCover(tint,p,n,snowLane,kind,opacity);
@@ -840,7 +986,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   var result=tint*(ambient+direct);
   let window=kind==4.||kind==6.;
   if(window||kind==7.||kind==12.||kind==13.){
-    let glass=glazing(p,n,eye,kind,tex,seed,tint,result,footprint,alpha,sourceKind>=32.,room,probe,&roomPower);
+    let glass=glazing(p,n,eye,kind,tex,seed,tint,result,footprint,alpha,sourceKind>=32.,room,probe,cloud,&roomPower);
     result=glass.rgb;
     alpha=glass.a;
   }else if(code<0.||kind==17.){
@@ -848,7 +994,8 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       let slot=i32(-1.-code);
       let coat=kind==17.&&code>=0.;
       let hair=coat||slot==2||slot==7||slot==8;
-      let cloth=slot==3||slot==4||slot==5||slot==14||slot==15;
+      let linen=slot==15||slot==16||slot==26;
+      let cloth=linen||slot==3||slot==4||slot==5||slot==14||slot==21||slot==23||slot==28;
       if(cloth||hair){
         let spread=max(length(sx),length(sy));
         let fibreUV=select(tex,tex*vec2f(.28,1.),coat);
@@ -874,7 +1021,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         let red=tint*vec3f(1.2,.68,.39);
         let wrap=1.-incidence;
         response=red*(ambient*.21*wrap+direct*.23*wrap*wrap);
-        response+=direct*.051*pow(facing,19.);
+        response+=direct*.022*pow(facing,11.)*(1.-5.*variance);
       }else if(hair){
         // The horse's local +X follows its back. Human hair and beards
         // hang down. Project onto the surface to turn around shoulders.
@@ -884,12 +1031,19 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
         let along=saturate(1.-tilt*tilt/max(.04,dot(strand,strand)));
         let sheen=pow(along,12.)*facing*facing;
         response=fibre*(ambient*rim*.26+direct*sheen*.16);
+      }else if(slot==24||slot==25||slot==22){
+        // A dull leather body with a broad reflection on the bend.
+        // The case clasps and chain catch a much narrower light.
+        let brass=slot!=24;
+        let polish=select(.075,.34,brass)*(1.-5.*variance);
+        response=mix(vec3f(.58),fibre,select(.34,.8,brass))*
+          (ambient*rim*.12+direct*polish*pow(facing,select(15.,42.,brass)));
       }else{
         // Wool catches a soft grazing light. Smooth rain capes and hat
         // ribbons have a tighter highlight than suit or apron cloth.
         let smoothCloth=slot==18||slot==10||slot==19;
-        let nap=select(.114,.059,smoothCloth);
-        let glint=select(.019,.19,smoothCloth)*pow(facing,select(5.,25.,smoothCloth));
+        let nap=select(.114,.059,smoothCloth||linen);
+        let glint=select(.011,.12,smoothCloth)*pow(facing,select(5.,25.,smoothCloth));
         response=fibre*(rim*nap*(ambient+direct)+direct*glint);
       }
       result+=response*(1.-smoothstep(28.,55.,d));
@@ -897,7 +1051,7 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
   }else if(kind!=11.&&kind!=10.){
     var sheet=0.;
     if(view.sun.w>0.){
-      let moisture=view.sun.w*saturate(1.-.72*cover+.32*runoff);
+      let moisture=view.sun.w*saturate(1.-.72*max(cover,shade.x)+.32*runoff);
       let wet=smoothstep(.6,.98,n.y)*wetRoad.x*moisture;
       var pool=waviness(p.xz*.82)+wetRoad.y;
       if(wet>0.&&kind!=9.){pool+=.54*mineral(p.xz*.33,(abs(dx.xz)+abs(dy.xz))*.33).r;}
@@ -906,11 +1060,11 @@ fn finish(p:vec3f,normal:vec3f,rgb:vec3f,sourceKind:f32,tex:vec2f,opacity:f32,se
       rough=mix((1.-.24*moisture)*rough,.22,sheet);
       let grazing=schlickWeight(dot(eye,n));
       let absorption=1.-(.1+.34*uptake)*moisture;
-      result=mix(result*absorption,view.skyLight.rgb,sheet*(.075+.64*grazing));
+      result=mix(result*absorption,view.skyLight.rgb*openSky,sheet*(.075+.64*grazing));
       tint*=absorption;
     }
-    if(d<110.&&(kind<=5.5||kind==8.||kind==9.)){
-      let light=physicalLight(tint,n,eye,ambient,direct,incidence,rough,surfaceId,sheet,footprint,variance,probe);
+    if(d<110.&&(kind<=5.5||kind==8.||kind==9.||kind==22.)){
+      let light=physicalLight(tint,n,eye,ambient,direct,incidence,rough,surfaceId,sheet,footprint,variance,probe,openSky);
       result=mix(light,result,smoothstep(65.,110.,d));
     }
   }

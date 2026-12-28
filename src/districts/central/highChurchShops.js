@@ -8,6 +8,9 @@ import {face,run,sides,pi,stack,pitch,gradedSill,groundLevel} from '../../archit
 import {sash,storeyLight} from '../../architecture/streetHouse.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {downpipe,gutter} from '../../architecture/roofs/rainwater.js'
+import {loft} from '../../architecture/geometry/surfaces.js'
+import {Color} from 'three'
+import {stockSection} from '../../architecture/geometry/stock.js'
 import {facingDepth} from '../../core/facade.js'
 import {casing,ledge} from './highDressings.js'
 import {crown} from './marketJoinery.js'
@@ -26,7 +29,7 @@ const houses=[
   {id:'high-street/21',to:[517.86,268.74],depth:13.74,eaves:13.16,tint:'#d3c4a7',bays:2,
     rows:[[5.031,2.08,1.044],[8.229,1.806,1.038],[11.364,1.198,.953]],
     shops:[{id:'shop-21',name:'ROBE MAKERS',number:21,tint:'#303433',trade:'robes',style:'oak',entry:0}]},
-  {id:'high-street/22',to:[522.9,267.48],depth:13.96,eaves:10.05,tint:'#d7c9ae',bays:2,
+  {id:'high-street/22',to:[522.9,267.48],depth:13.96,eaves:10.05,tint:'#d7c9ae',bays:2,coatDepth:.047,
     rows:[[5.214,2.025,1.094],[8.349,1.749,1.071]],
     shops:[{id:'shop-22',name:'E. BASSETT',number:22,tint:'#43534a',trade:'barber',entry:-1,awning:true}]}
 ]
@@ -44,12 +47,13 @@ export function churchShops(only){
     s.box(side/2,(h-.86)/2,-d/2,w-side,h+.86,d-2*facingDepth,wall)
     s.block(0,-d/2,w,d)
     const f=b.elevation('front',s,{skin:true})
+    const finish=face(f,0,house.coatDepth??.022)
     const rear=b.elevation('rear',face(s,0,-d,pi),{skin:true,wall:brick})
     for(const [j,[y,height,width]] of rows.entries()){
       for(let k=0;k<bays;k++){
         const x=w*((k+.5)/bays-.5)
         storeyLight(f,j,k,{...sash,x,y,width,height})
-        if(j<2||i)casing(f,x,y,width,height,{colour:paint,hood:!!i&&!j,brackets:!i&&j===1})
+        if(j<2||i)casing(finish,x,y,width,height,{colour:paint,hood:!!i&&!j,brackets:!i&&j===1})
         if(i||j===2)storeyLight(rear,j,k,{...sash,x,y,width:.968,height:height*.848,lights:2})
       }
     }
@@ -71,10 +75,10 @@ export function churchShops(only){
       if(i)roofPlanes(s,{wings:[{width:d,depth:w,z:-d/2,y:h,rise:1.69,hip:1.93,yaw:pi/2}],colour:slate,thickness:.102})
       else pitch(s,0,h,-d/2,w,d,1.69,slate,wall)
     }else{
-      bassettRoof(b,f,h,w)
+      bassettRoof(b,f,h,w,d)
       const r=w/2
       roofPlanes(s,{faces:[[[-r,h+2.48,-5.975],[r,h+2.48,-5.975],[r,h,-d],[-r,h,-d]]],colour:slate,thickness:.095})
-      f.box(0,h+.102,-.064,w,.263,.284,'#777977')
+      f.box(0,h+.102,-.035,w,.263,.322,apron(material('lead','#777977')))
       downpipe(f,{path:[[r-.081,h-.361,.101],[r-.081,3.822,.101],[r-.081,3.617,.336]]})
     }
     for(const x of i?[w/2-.439]:[0,w/2-.464])stack(face(s,x,-d/2,pi/2),0,h+(i===2?2.241:1.054),0,3,brick)
@@ -131,17 +135,24 @@ function churchPassage(s,b,w,d,h){
   gutter(back,{path:[[-w/2,top,0],[w/2,top,0]]})
 }
 
-// No.22, Oxford History photograph 2018. Steep slate cheeks flanking a
-// paired flat-headed dormer. The break and the depth of the return behind
-// it are estimates from the exposed pitch between the taller neighbours.
-function bassettRoof(model,f,h,w){
+// No.22, Oxford History photograph 2018. The lime joint at No.21,
+// folded apron and narrow lead cheeks frame the paired dormer. Depth
+// of the coat and the hidden stepped flashings are estimates.
+const apron=stockSection('bassett-apron',[[-.5,-.5],[.46,-.5],[.5,-.43],
+  [.4,-.37],[.4,.27],[.49,.32],[.49,.41],[.23,.5],[-.5,.5]])
+function bassettRoof(model,f,h,w,d){
   const slate='#555963',lead='#797c79',r=w/2,b=1.018,y=h+1.81
   const faces=[[[-r,y,-.807],[r,y,-.807],[r,h+2.48,-5.975],[-r,h+2.48,-5.975]]]
   for(const k of sides){
     const l=k<0?-r:b,u=k<0?-b:r
     faces.push([[l,h+.09,.012],[u,h+.09,.012],[u,y,-.807],[l,y,-.807]])
     f.box(k*.996,h+.936,-.443,.103,1.733,.874,lead)
-    f.beam(k*(r-.035),h+.089,.014,k*(r-.035),y,-.807,.108,lead)
+    const end=k<0?13.74:11.95
+    const path=[[.012,h+.09],[-.807,y],[-5.975,h+2.48],[-end,h+2.48*(d-end)/(d-5.975)]]
+    loft(f,new Color(lead),path.map(([z,level])=>[
+      [k*(r-.145),level+.013,z],[k*(r-.024),level+.026,z],
+      [k*(r-.024),level+.134,z],[k*(r+.026),level+.148,z]
+    ]),{closed:false,smooth:false})
   }
   roofPlanes(f,{faces,colour:slate,thickness:.086})
   f.box(0,y+.046,-.428,2.144,.086,.911,lead)

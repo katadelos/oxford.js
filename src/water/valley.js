@@ -1,7 +1,8 @@
 import {thames,osneyPool,bayHead,bayTail} from './thamesLevels.js'
 import {channelAt,reachesV2} from '../landscape/v2/channel.js'
 import {rowelBrook} from '../survey/worton.js'
-import {northCanalWaters} from '../survey/northCanal.js'
+import {northCanalWaters,northPounds,dukesPounds} from '../survey/northCanal.js'
+import {summertownCut} from '../survey/canalBanks.js'
 import {locks} from '../survey/canalNavigation.js'
 import {canalLevel,isis,mouth,halfWidth} from '../survey/lockSites.js'
 import {westWaters} from '../rail/west.js'
@@ -411,35 +412,70 @@ add(thruppRiver,12,b=>-2.86-(b+9445)*.0007)
 // Index only nearby banks when grading the terrain grid. Distances are
 // signed so that tributaries cut through the bank of the receiving river.
 const cells=spatialIndex(64)
-for(const {points,width,level,sections} of reaches){
+function turn(points,i){
+  if(i<=0||i>=points.length-1)return 0
+  const [a,b]=points[i-1],[x,z]=points[i],[u,v]=points[i+1]
+  return ((x-a)*(v-z)-(z-b)*(u-x))/Math.max(.01,Math.hypot(x-a,z-b)*Math.hypot(u-x,v-z))
+}
+for(const {points,width,level,sections,chamber} of reaches){
   if(sections)continue // The section index carries grade and flow as well.
   // Quay obstacles leave gaps for street and railway decks. Grade their
   // banks with the other rivers without closing those crossing gaps.
   const managed=[basin,berth,pound,lower,sheepwash].includes(points)
+  const cut=points===pound||points===thruppCut||points[1]===summertownCut[0]||
+    northPounds.includes(points)||dukesPounds.includes(points)
+  const margin=chamber||points===basin||points===berth?'masonry':points===pound?'pound':
+    cut?'cut':points===millChannels[3][1]?'works':'river'
   for(let i=1;i<points.length;i++){
     // An inset can taper the width at bridges. Match the rendered banks.
     const [x,z,w=width]=points[i-1],[u,v,W=width]=points[i]
     const footbridge=points===lower&&z>=-150&&z<=-80
-    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed:managed&&!footbridge}
-    const pad=Math.max(w,W)/2+6
+    // Thrupp's surveyed order runs north, reversing the horse bank.
+    const segment={x,z,dx:u-x,dz:v-z,r:w/2,dr:(W-w)/2,level,managed:managed&&!footbridge,
+      margin,reverse:points===thruppCut,bend:turn(points,i-1),end:turn(points,i)}
+    const pad=Math.max(w,W)/2+(margin==='works'?12:margin==='pound'?8:6)
     cells.add(segment,Math.min(x,u)-pad,Math.min(z,v)-pad,Math.max(x,u)+pad,Math.max(z,v)+pad)
   }
 }
-function lakeDistance(x,z,outline){
+// Shore detail only needs the six-metre band and an inside/outside
+// test. The long Blenheim shore would otherwise be walked in full for
+// every vertex even on dry ground. Keep the complete polygon for grade.
+const shoreRows=new WeakMap()
+function shoreline(z,outline){
+  let rows=shoreRows.get(outline)
+  if(!rows){
+    rows=new Map()
+    for(let i=0;i<outline.length;i++){
+      const p=outline[(i+outline.length-1)%outline.length],q=outline[i]
+      const end=Math.floor((Math.max(p[1],q[1])+6)/8)
+      for(let j=Math.floor((Math.min(p[1],q[1])-6)/8);j<=end;j++){
+        let row=rows.get(j)
+        if(!row)rows.set(j,row=[])
+        row.push(i)
+      }
+    }
+    shoreRows.set(outline,rows)
+  }
+  return rows.get(Math.floor(z/8))??[]
+}
+function lakeDistance(x,z,outline,shore=false){
   let inside=false,d=Infinity
-  let [a,b]=outline.at(-1)
-  for(const [u,v] of outline){
+  const row=shore&&outline.length>24?shoreline(z,outline):null
+  for(let i=0;i<(row??outline).length;i++){
+    const at=row?row[i]:i
+    const [a,b]=outline[at?at-1:outline.length-1],[u,v]=outline[at]
     if((b>z)!==(v>z)&&x<a+(z-b)*(u-a)/(v-b))inside=!inside
     const dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
     d=Math.min(d,Math.hypot(x-a-t*dx,z-b-t*dz))
-    a=u;b=v
   }
   return inside?-d:d
 }
-export function nearestBank(x,z,grading=false){
-  let distance=6,y
+export function nearestBank(x,z,grading=false,shore=false){
+  const limit=shore&&Math.abs(x-witneyRace.a)<54&&Math.abs(z-witneyRace.b)<38?12:
+    shore&&x> -610&&x< -130&&z> -971&&z<176?8:6
+  let distance=limit,y,margin='pond',width,side,bend
   if(x>-315&&x< -154&&z> -100&&z<36){
-    distance=lakeDistance(x,z,worcesterLake)
+    distance=lakeDistance(x,z,worcesterLake,shore)
     y=lakeLevel
   }
   if(x>118&&x<424&&z>1570&&z<1958){
@@ -460,18 +496,19 @@ export function nearestBank(x,z,grading=false){
   }
   if(z> -5830&&z< -5360&&x> -11630&&x< -9645){
     const {bank,islands,level}=parkLakes[x< -11400?1:x< -10400?0:2]
-    distance=lakeDistance(x,z,bank)
-    for(const island of islands)distance=Math.max(distance,-lakeDistance(x,z,island))
+    distance=lakeDistance(x,z,bank,shore)
+    for(const island of islands)distance=Math.max(distance,-lakeDistance(x,z,island,shore))
     y=level
   }
   // The bed is already cut in the EA raster during preparation.
   if(!grading&&x< -6750&&x> -8100&&z< -8690&&z> -10600){
-    distance=lakeDistance(x,z,blenheimLake)
+    distance=lakeDistance(x,z,blenheimLake,shore)
     y=12.88
   }
   const nearby=cells.at(x,z)
-  if(nearby)for(const {x:a,z:b,dx,dz,r,dr,level,managed} of nearby){
-    if(managed&&!grading)continue
+  if(nearby)for(const segment of nearby){
+    const {x:a,z:b,dx,dz,r,dr,level,managed}=segment
+    if(managed&&!grading&&!shore)continue
     const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
     // Narrow brooks need clearance between samples on the 4 m grid.
     const radius=r+t*dr
@@ -479,11 +516,18 @@ export function nearestBank(x,z,grading=false){
     if(d<distance){
       distance=d
       y=level(b+t*dz,a+t*dx)
+      if(shore){
+        margin=segment.margin
+        width=2*radius
+        side=Math.sign((z-b)*dx-(x-a)*dz)*(segment.reverse?-1:1)
+        bend=side*(segment.bend+t*(segment.end-segment.bend))
+      }
     }
   }
   const profile=channelAt(x,z,grading)
   if(profile&&profile.distance<distance)return profile
-  return distance<6?{distance,y}:null
+  if(distance>=limit)return null
+  return shore?{distance,y,margin,width,side,bend}:{distance,y}
 }
 export function inValleyWater(x,z){
   const bank=nearestBank(x,z)

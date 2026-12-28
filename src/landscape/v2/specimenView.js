@@ -36,7 +36,7 @@ function foliageSize(geometry,ratio){
   return shape
 }
 
-function growModel({species,seed,height}){
+function growModel({species,seed,height},canopy){
   const model=specimen(species,seed,bark)
   model.scale.setScalar(1/height)
   for(const m of model.children){
@@ -47,15 +47,10 @@ function growModel({species,seed,height}){
       mat.defines.LANDSCAPE_V2=1
       dressCanopy(m,species)
       if(!nativeBuildings){
-        // WebGL uses the blade's coverage, with pigment in the shoot tint.
-        const source=mat.map.image,canvas=document.createElement('canvas')
-        canvas.width=source.width;canvas.height=source.height
-        const g=canvas.getContext('2d')
-        g.drawImage(source,0,0)
-        g.globalCompositeOperation='source-in'
-        g.fillStyle='white'
-        g.fillRect(0,0,canvas.width,canvas.height)
-        mat.map=new T.CanvasTexture(canvas)
+        // These shoots arrive after the district lighting pass. Use the
+        // same canopy shader and wind clock as their reduced crown.
+        mat.defines={...mat.defines,TREE:1,LEVEL:1,LEAF_BLADE:1}
+        mat.onBeforeCompile=canopy.onBeforeCompile
         m.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:mat.map,alphaTest:mat.alphaTest,side:T.DoubleSide})
       }
     }else if(!nativeBuildings&&mat.map?.userData.triplanar){
@@ -174,7 +169,7 @@ export function specimenView(){
       if(!model){
         if(!library.has(key)){
           if(grew)continue
-          library.set(key,growModel(lod.userData.specimen))
+          library.set(key,growModel(lod.userData.specimen,leaves.material))
           grew=true
         }
         const template=library.get(key)

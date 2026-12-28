@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {aisle,bays,coachFloor,doorZ} from './coach.js'
+import {stepLength,stroll,travel as footTravel,trackOffset} from '../activity/people/rig.js'
 
 // Up to six pairs exchange at each stop. Three more travellers per car
 // stay aboard, and one walks between compartments during the run.
@@ -7,6 +8,8 @@ export const riderCount=22
 
 const {smoothstep,lerp,clamp}=T.MathUtils
 const seatX=.81,hip=.503
+// The short walking clips (stroll and dress) have the same pitch.
+const stride=stepLength[stroll]
 // Each bench occupied by a through passenger still has a place towards
 // the corridor. Reserve the window end even while its occupant is walking.
 const steady=[2,4,7]
@@ -50,7 +53,7 @@ export function passengers(cars,centre,carPoint,elevation){
     if(doors||exchange>0)exchange=Math.min(12,exchange+dt)
     if(player?.cab)player=null
     let index=0
-    function pose(x,z,yaw,sit=0,gait=0){
+    function pose(x,z,yaw,sit=0,gait=0,crossing=false){
       const person=riders[index++]
       const outside=x*hand>=1.91
       person.outside=outside
@@ -70,18 +73,33 @@ export function passengers(cars,centre,carPoint,elevation){
       }
       person.hidden=!!player&&!sit&&Math.hypot(x-player.x,z-player.z)<.26
       let angle
+      const level=floor(x)
       if(outside){
-        world.set(x,floor(x),z).applyMatrix4(platform.matrixWorld)
+        world.set(x,level,z).applyMatrix4(platform.matrixWorld)
         angle=platform.rotation.y
-      }else angle=carPoint(world,x,floor(x),z)
+      }else angle=carPoint(world,x,level,z)
       person.x=world.x;person.y=world.y;person.z=world.z
       // Ease a traveller's own turns, never the coach's rotation beneath them.
       const facing=person.facing??yaw,turn=yaw-facing
       person.facing=facing+Math.atan2(Math.sin(turn),Math.cos(turn))*(dt?1-Math.exp(-12*dt):1)
       person.heading=angle+person.facing
+      // Measure steps in the carriage. Ignore the rise from the seat
+      // and jumps between platforms when the doors reopen.
+      if(dt&&gait&&!person.sit&&person.localX!==undefined){
+        const distance=Math.hypot(x-person.localX,z-person.localZ)
+        if(distance<2*dt+.04)person.step+=Math.PI*distance/stride
+      }
+      person.localX=x;person.localZ=z
       person.sit=sit
       person.gait=gait
-      person.step+=dt*gait*6.16
+      person.leftRise=person.rightRise=0
+      if(crossing&&gait){
+        // On the sill one boot may still be down on the footboard.
+        const phase=person.step/(2*Math.PI)%1
+        const along=Math.sin(person.facing)*gait,across=trackOffset*Math.cos(person.facing)
+        person.leftRise=floor(x+along*footTravel(phase,stride)-across)-level
+        person.rightRise=floor(x+along*footTravel((phase+.5)%1,stride)+across)-level
+      }
     }
 
     // On alternate arrivals the pair trade roles. Alighters clear the open
@@ -102,7 +120,7 @@ export function passengers(cars,centre,carPoint,elevation){
           let yaw=hand*(enter?-Math.PI/2:Math.PI/2)
           if(t<.66)yaw=bench>0?Math.PI:0
           if(t>3.68)yaw=t>5.3?-hand*Math.PI/2:(j===1)!==enter?0:Math.PI
-          pose(x,localZ,yaw,sit,smoothstep(t,.49,.88)*(1-smoothstep(t,5.16,5.46)))
+          pose(x,localZ,yaw,sit,smoothstep(t,.7,.92)*(1-smoothstep(t,5.16,5.46)),cross>0&&cross<1)
         }
       }
       for(const n of steady){
@@ -124,7 +142,7 @@ export function passengers(cars,centre,carPoint,elevation){
     const x=lerp(seatX,aisle,clamp((edge-.66)/1.49,0,1))
     const z=lerp(from,to,clamp(((forward?t:travel-t)-2.15)/span,0,1))
     const yaw=edge<.66?0:edge<2.15?(t<travel/2?-Math.PI/2:Math.PI/2):forward?0:Math.PI
-    pose(x,z-hip*sit,yaw,sit,smoothstep(edge,.49,.8))
+    pose(x,z-hip*sit,yaw,sit,smoothstep(edge,.66,.87))
   }
   return {riders,step,arrive}
 }

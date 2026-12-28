@@ -7,7 +7,8 @@ import {building} from './building.js'
 import {prism} from './geometry/solids.js'
 import {fabric} from './materials.js'
 import {nearby} from './nearby.js'
-import {covering,roofSheet,stoneEaves} from './roofs/cover.js'
+import {covering,roofSheet,laidEaves,ridgeCap} from './roofs/cover.js'
+import {stackBearing} from './roofs/chimney.js'
 import {face,run,pi} from './range.js'
 
 // Pool the small cut planes across a bend. Bound the distance from the
@@ -197,7 +198,10 @@ export function mitredRange(spec,s=run(...spec.from,...spec.to)){
       return k<0?[p,q]:[q,p]
     })
     fill(sheet,plan,peak-h/2,peak+h/2)
+  }else if(Q[0]-P[0]>.2&&roof.rise>0){
+    ridgeCap(s,(P[0]+Q[0])/2,peak,-mid,Q[0]-P[0],roof.rise/mid,covering(roof.cover))
   }
+  stackBearing(s,(P[0]+Q[0])/2,peak,-mid,Q[0]-P[0],depth,roof.rise/mid)
   const ends={}
   function gable(k,d){
     const f=face(s,k*half,-mid,k*pi/2)
@@ -241,7 +245,7 @@ export function mitredRange(spec,s=run(...spec.from,...spec.to)){
     draw(v,u,[left(d),h,-d],[right(d),h,-d])
     draw(u,p,[left(d),eaves,-d],[left(d),h,-d])
     draw(q,v,[right(d),h,-d],[right(d),eaves,-d])
-    stoneEaves(s,k>0?p:q,k>0?q:p,roof.rise/mid,covering(roof.cover))
+    laidEaves(s,k>0?p:q,k>0?q:p,roof.rise/mid,covering(roof.cover))
   }
   if(roof.frontFascia!==false)fascia(0,1)
   if(roof.rearFascia!==false)fascia(depth,-1)

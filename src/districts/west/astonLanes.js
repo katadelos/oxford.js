@@ -4,6 +4,7 @@ import {Color} from 'three'
 import {retain} from '../../core/placement.js'
 import {run,face,gradedSill,pitch,iron,slate,trim,sides} from '../../architecture/range.js'
 import {material} from '../../architecture/materials.js'
+import {rubbleCorners} from '../../architecture/masonry/rubble.js'
 import {gableFace} from '../../architecture/gable.js'
 import {roofPlanes} from '../../architecture/roofs/roofPlanes.js'
 import {mouldings} from '../../architecture/nearby.js'
@@ -252,6 +253,9 @@ export function home(id,line,d,h,r,ground,doors,upper,flues,options={}){
   const ends=[...(left?[-1]:[]),...(right?[1]:[])]
   const group=range(id,line,d,h,r,wall,cover,{ends:attics||cover===straw?sides:ends.length?ends:undefined,
     roof:cover===straw?reed(attics??[],wall):attics?attic(attics,1.23,1.15):undefined,source})
+  // Only carry the dressed stones round a known open return. The
+  // long terrace walls and blind party ends continue in their own bond.
+  if(ends.length)rubbleCorners({...group,ends:{[-1]:left&&group.ends[-1],1:right&&group.ends[1]}},wall,h)
   const {front:f,rear:g}=group,a=f.w/2,sash=windows==='sash'
   function windowsAt(frame,row,name,y,up=false,back=false){
     for(const [i,bay] of row.entries()){

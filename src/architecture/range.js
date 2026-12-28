@@ -1,6 +1,7 @@
 import {costs} from '../core/inspection.js'
-import {mouldings} from './nearby.js'
-import {covering,stoneEaves} from './roofs/cover.js'
+import {gaugedHead} from './masonry/gaugedHead.js'
+import {covering,laidEaves,eavesBoards,ridgeCap,verge} from './roofs/cover.js'
+import {stackBearing,flashBreast,stackHead} from './roofs/chimney.js'
 import {doorway} from './door.js'
 import {facade,facingDepth} from '../core/facade.js'
 import {framedSash,fixedLights,stoneWindow} from '../core/sash.js'
@@ -36,16 +37,20 @@ export function face(s,x,z,a=0){
   if(s.cut&&z===0&&a===0)f.cut=(u,...args)=>s.cut(x+u,...args)
   return f
 }
-export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides){
+export function pitch(f,x,y,z,w,d,rise,c=slate,wall=ash,ends=sides,verges=wall?.role==='rubble'?sides:[]){
   const cover=covering(c)
-  const angle=Math.atan2(2*rise,d),sin=Math.sin(angle),cos=Math.cos(angle)
+  const fall=2*rise/d,angle=Math.atan(fall),cos=Math.cos(angle)
+  const top=y+rise+.077/cos
+  stackBearing(f,x,top,z,w,d,fall)
   for(const k of sides){
     f.box(x,y+rise/2,z+k*d/4,w+.12,.154,Math.hypot(rise,d/2)+.16,cover,0,0,k*angle)
-    const end=u=>[x+u*(w/2+.06),y-.08*sin+.077*cos,z+k*(d/2+.08*cos+.077*sin)]
-    stoneEaves(f,end(-k),end(k),2*rise/d,cover)
+    const reach=.08*cos+.077*Math.sin(angle)
+    const end=u=>[x+u*(w/2+.06),y+.077/cos-fall*reach,z+k*(d/2+reach)]
+    laidEaves(f,end(-k),end(k),fall,cover)
+    for(const side of verges)verge(f,x+side*w/2,y,z,d/2,rise,k,side,cover)
     if(ends.includes(k))f.gable(x+k*(w/2-.096),y,z,.2,rise,d,wall)
   }
-  f.box(x,y+rise,z,w+.21,.163,.162,c)
+  ridgeCap(f,x,top,z,w+.17,fall,cover)
 }
 export function shell(s,d,h,r,wall=ash,c=slate,frontDepth=facingDepth){
   const w=s.w
@@ -55,7 +60,7 @@ export function shell(s,d,h,r,wall=ash,c=slate,frontDepth=facingDepth){
   const rear=face(s,0,-d,pi)
   rear.cut=facade(rear,w,h,-1.42,wall)
   s.block(0,-d/2,w,d)
-  s.box(0,h-.147,-d/2,w+.219,.237,d+.27,trim)
+  eavesBoards(s,d,h,r,c,wall)
   pitch(s,0,h,-d/2,w,d,r,c,wall)
   return rear
 }
@@ -72,9 +77,10 @@ export function surface(g,a,b,w,d,bearing,y,c){
 }
 export function stack(s,x,y,z,n=3,c=shadow){
   if(costs)s=costs.stack(s,'stack',x,z)
-  s.box(x,y,z,n*.388+.17,2.784,.736,c)
-  for(const dy of [1.08,1.32])s.box(x,y+dy,z,n*.396+.346,.157,.888,ash)
-  for(let i=0;i<n;i++)s.cyl(x+(i-(n-1)/2)*.386,y+1.73,z,.109,.143,.681,'#885640',8)
+  const width=n*.388+.17
+  s.box(x,y-.052,z,width,2.68,.736,c)
+  flashBreast(s,x,y,z,width)
+  stackHead(s,x,y,z,n,c)
   if(n)s.flue?.(x+((n-1)%2)*.193,y+2.0705,z)
 }
 export function opening(s,x,y,w,h,n=3,bars=1,frame=trim){
@@ -84,18 +90,17 @@ export function opening(s,x,y,w,h,n=3,bars=1,frame=trim){
 export function sash(s,x,y,w,h,n=3){
   framedSash(s.box,x,y,0,w,h,pane,trim,cream,n,4,1,s.cut?.(x,y,w,h))
 }
-// A gauged brick arch over a square timber box. The soffit stays
-// level with the lintel. Fan the joints to a common centre below it,
-// keeping all courses in the same local relief batch.
-export function brickHead(f,x,y,w,tint='#964d34'){
-  const quad=mouldings(f),half=w/2+.065,n=2*Math.round(half/.1)+1
-  const brick=new T.Color(tint),dark=brick.clone().multiplyScalar(.84)
-  const foot=u=>[x+half*u,y,.032],head=u=>[x+(half+.085)*u,y+.236+.058*(1-u*u),.032]
-  for(let i=0;i<n;i++){
-    const a=-1+2*(i+.04)/n,b=-1+2*(i+.96)/n
-    quad(i%3===1?dark:brick,foot(a),foot(b),head(b),head(a))
+// A flat soffit over the timber box with three courses at the skewback
+// and a slight camber above. An odd number leaves a key on axis. Share
+// the full arch (including its soffit and cut joints) by brick count.
+const heads=new Map()
+export function brickHead(f,x,y,w,tint='#964d34',limit=Infinity){
+  const span=w+.13,n=2*Math.round(span/.2)+1
+  if(!heads.has(n)){
+    const foot=(n-1)*.1,ratio=foot/(foot+.17)
+    heads.set(n,gaugedHead('flat-arch-'+n,n,u=>[[u*ratio/2,-.5],[u/2,.5-.197*u*u]]))
   }
-  quad(dark,foot(-1),[x-half,y,0],[x+half,y,0],foot(1))
+  f.box(x,y+.146,.013,Math.min(span+.17,limit),.294,.038,heads.get(n)(tint))
 }
 export function pediment(s,x,y,w,r,c=trim){
   s.gable(x,y,.104,.257,r,w,c,pi/2)

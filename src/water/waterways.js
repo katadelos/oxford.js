@@ -1,4 +1,5 @@
 import {channels,signedDistance,level} from './channelLevels.js'
+import {bankMeshes} from './bankMesh.js'
 import {reachesV2} from '../landscape/v2/channel.js'
 import {channelSurface,channelMargins} from '../landscape/v2/channelMesh.js'
 import {axis,deckLevel} from '../survey/folly.js'
@@ -204,6 +205,7 @@ export function river(scene,air){
   }),[0,2,1,0,3,2])
   for(const reach of reachesV2)scene.add(channelSurface(reach,material))
   const margins=channelMargins(scene,reachesV2)
+  const banks=bankMeshes(scene,air)
   for(const {points,width,level,chamber,sections} of reaches)if(!chamber&&!sections)ribbon(points,([x,z,w=width])=>w/2+(x>1100&&z> -490&&z<350?2.4:0),level)
   ribbon(ferryChannel,p=>p[2],()=>ferryLevel)
   ribbon(streamLine,(_,i)=>radii[i],()=>water)
@@ -240,6 +242,9 @@ export function river(scene,air){
   scene.add(new T.Mesh(geo,material))
   return {flow(t,eye){
     clock.value=t
-    if(eye)margins(eye)
+    if(eye){
+      margins(eye)
+      banks(eye)
+    }
   },material}
 }

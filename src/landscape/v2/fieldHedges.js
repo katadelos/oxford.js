@@ -6,7 +6,7 @@ import {grades} from './boundaryRuns.js'
 import {thornSection} from './thornSections.js'
 import {foliage,kinds} from './hedgeLeaves.js'
 import {fieldWall} from './fieldWalls.js'
-import {recordMargins} from './groundRegion.js'
+import {recordMargins,soilNoise} from './groundRegion.js'
 
 const bark=wood.clone()
 bark.vertexColors=true
@@ -100,7 +100,7 @@ function plant(groups,run,local){
   const dir=woody||type==='bank'?brush:1
   let name='',remaining=0
   grades(run,local,(x,y,z,c,s,length,rise,cross,cheek)=>{
-    let variant=cheek
+    let variant=cheek,stature=height
     if(woody){
       // Blackthorn suckers and laid lengths of quickset run in company.
       // Change age and species independently. A missing stool is local
@@ -111,7 +111,11 @@ function plant(groups,run,local){
       }
       remaining-=length
       const age=rand()
-      variant=age<(type==='overgrown'?.24:.09)?2:age<(type==='laid'?.4:.64)?1:0
+      const failure=type==='overgrown'?.24:name==='privet'?0:.09
+      variant=age<failure?2:age<(type==='laid'?.4:.64)?1:0
+      // A stretch left between cuts rises as a group. Keep the woven
+      // binder at the same height right through the next splice.
+      if(type!=='laid')stature*=1+(type==='overgrown'?.16:.046)*soilNoise(x*.047,z*.047)
     }
     const short=woody&&length<5.9
     // A county cell contains many short contours and small colonies of
@@ -130,7 +134,7 @@ function plant(groups,run,local){
       groups.set(key,group)
     }
     const scale=dir/(short?3.6:10.8),along=length*scale,across=width*dir
-    group.values.push(c*along,rise*scale,s*along,0,0,height,0,0,-s*across,cross*dir,c*across,0,
+    group.values.push(c*along,rise*scale,s*along,0,0,stature,0,0,-s*across,cross*dir,c*across,0,
       x,y+(run.lift??0),z,1,woody?.88+.23*rand():.96+.08*rand(),woody?kinds[name].tint:0)
   })
 }

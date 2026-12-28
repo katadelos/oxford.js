@@ -6,7 +6,8 @@ import {cow} from '../activity/cattle.js'
 import {placed} from '../core/placement.js'
 import {tree as plant,broadleaf,standard} from './trees.js'
 import {broad,newWalk,bankWalk} from '../survey/southRoads.js'
-import {millStream,inChannel} from '../water/channelLevels.js'
+import {channels,millStream,inChannel,level} from '../water/channelLevels.js'
+import {sedgeBank} from './sedges.js'
 
 export function meadow(s){
   let seed=1897
@@ -55,19 +56,26 @@ export function meadow(s){
   })
   along([[925,549],[880,561],[832,575],[768,587],[692,595]],0,10,(x,z)=>tree(x,z,8+rand()*8))
   for(const [x,z,h] of [[583,504,15],[590,519,13],[578,565,17],[599,557,12],[501,451,12],[530,461,14],[566,459,13]])tree(x,z,h)
-  // Tapered reed clumps and rough grass follow the two low banks.
-  along(millStream,-3.4,1.5,reeds)
-  along([[446,923],[470,926],[494,943],[515,962],[540,978],[566,996],[589,1027],[606,1044],[694,1114],[744,1151]],0,1.1,reeds)
-  along([[954,580],[934,621],[902,680],[908,715],[941,736],[958,760],[954,817],[971,865],[1008,953],[1047,1016]],0,1.15,reeds)
-  function reeds(x,z){
-    if(rand()<.36)return
-    const size=.35+rand()*.52
-    for(let j=0;j<13;j++){
-      const u=x+rand()*1.44-.72,v=z+rand()*1.5-.75
-      const h=size*(.45+rand()*.69)
-      s.cyl(u,h*.36,v,.003,.047,h,['#737136','#75774a','#96904d','#625d36'][j%4],4,(rand()-.5)*.7,(rand()-.5)*.74)
+  // Across the river the boathouses need a clean water edge. On the
+  // meadow side carry the beds with the widening channel and leave the
+  // landing on the mill stream bare. Extent of the beds is inferred.
+  const [isis,,cherwell]=channels
+  function reeds(line,side,from,to){
+    for(let i=1;i<line.length;i++){
+      const [a,b,r]=line[i-1],[A,B,R]=line[i]
+      if(b<from||B>to)continue
+      const f=placed(s.level(a,b),a,b,-Math.atan2(B-b,A-a),0)
+      const length=Math.hypot(A-a,B-b)
+      for(let x=0;x<length;x+=5){
+        const end=Math.min(x+5,length),t=(x+end)/2/length
+        if(line===millStream&&Math.abs(b+(B-b)*t-771)<9)continue
+        sedgeBank(f,level,side*(r+(R-r)*t-.11),x,end)
+      }
     }
   }
+  reeds(millStream,-1,624,957)
+  reeds(isis,-1,942,1167)
+  reeds(cherwell,1,578,1014)
   function railing(line,offset){
     let prev
     along(line,offset,3.2,(x,z)=>{
@@ -84,7 +92,8 @@ export function meadow(s){
   // low, uneven grass. Interpret the two railed closes as grazed,
   // keeping the open turf free of cut rows across the view to Merton.
   for(const points of [western,eastern])workedField({points,use:'pasture',priority:0})
-  // Stagger grazing across the herd without changing the meadow layout.
+  // Keep the grazing positions independent of the extent of the beds.
+  seed=120957980
   for(let i=0;i<22;i++){
     const x=625+rand()*195,z=701+rand()*228,a=rand()*Math.PI*2
     cow(s,x,z,-a,i+1897,(i*7%22)/22)

@@ -344,3 +344,41 @@ fn trimFinish(n:vec3f,t:vec3f,coords:vec2f,span:vec2f,h:f32,d:f32,id:f32,seed:f3
   let slope=fade*dry.z*detail.ba*min(freq,vec2f(1.));
   return Fabric(colour,normalize(n-along*slope.x-up*slope.y),rough,dry.y);
 }
+
+// A rubbed face, with softer laminae opened by frost and heels. Keep the
+// bedding in survey metres on cut pieces as well as on rectangular stock.
+// Only a known slab gets edge deposits. The joints belong to the model.
+fn pavingFinish(n:vec3f,t:vec3f,uv:vec2f,width:vec2f,slab:vec2f,laid:bool,fade:f32)->Fabric{
+  let clay=!laid&&t.r>1.72*t.g&&t.g>1.38*t.b;
+  let wash=mineral(uv*.137,width*.137);
+  let freq=select(vec2f(.52,1.71),vec2f(1.85),clay);
+  let bed=mineral((uv+.062*wash.rg)*freq,width*freq);
+  let pores=mineral(uv*2.09,width*2.09);
+  let edge=min(slab,1.-slab);
+  let rim=select(0.,1.-smoothstep(.012,.105,min(edge.x,edge.y)),laid);
+  let tread=smoothstep(-.21,.28,wash.g+.33*bed.r-.34*rim);
+  let grit=pores.g+.41*pores.r;
+  let split=smoothstep(.125,.31,-bed.r-.41*grit)*(1.-.77*tread);
+  let stain=view.depositBase.w*smoothstep(.035,.34,-wash.r+.14*rim-.38*bed.g);
+  let rough=select(.79,.69,clay)-.21*tread+.13*split+.07*rim+.06*grit;
+  let scale=select(1.,.48,clay);
+  let colour=vec3f(1.+fade*(.16*wash.r+.28*grit+.083*tread-.16*rim))+
+    fade*(scale*(vec3f(.34,.37,.43)*bed.r-.094*split)-vec3f(.19,.165,.14)*stain);
+  let slope=fade*(1.-.62*tread)*(.16*pores.ba+scale*vec2f(.14,.37)*bed.ba);
+  let normal=normalize(n-vec3f(slope.x,0.,slope.y));
+  return Fabric(t*max(colour,vec3f(.31)),normal,rough,.48+.27*split+.17*rim);
+}
+
+// Board faces follow the joiner's local long axis. Carry the latewood
+// streaks around a knot by bending both the fine and broad fibres.
+fn boardFinish(n:vec3f,t:vec3f,p:vec2f,width:vec2f,face:vec2f,size:vec2f,fade:f32)->Fabric{
+  let wide=size.x>=size.y;
+  let local=select(face.yx*size.yx,face*size,wide);
+  let offset=mineral(p*.129,width*.129);
+  let knot=mineral(local*vec2f(.61,2.7)+t.rg*9.,width*vec2f(.61,2.7));
+  let fibres=vec2f(.17,4.7);
+  let split=mineral((local+vec2f(0.,.019*knot.r+.007*offset.g))*fibres+t.gb*7.,width*fibres);
+  let wear=smoothstep(-.18,.22,offset.r+.18*knot.r);
+  let tone=.36*split.r+.25*split.g+.25*knot.r-.17*smoothstep(.18,.36,-knot.r);
+  return Fabric(t*(1.+fade*(tone+.105*wear)),n,.68-.2*wear+.086*split.g,.63);
+}

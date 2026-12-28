@@ -116,12 +116,16 @@ export function habitat(a,b,height,terrain){
   const distance=Math.min(edge.ditch,bank?.distance??6)
   const site=region?soilPage(region,a,b):siteSoil(a,b,height??bank?.y??0,distance,terrain)
   canopyAt(a,b,site)
-  const {walk,ditch,bottom,brush,hedge}=edge
+  const {walk,ditch,bottom,wall,brush,hedge}=edge
   site.walk=walk
   site.brush=brush
   site.hedge=hedge
+  site.bottom=bottom
+  site.wall=wall
+  site.raised=edge.raised
+  site.managed=edge.managed
   site.ditch=ditch
-  const shelter=unit(1-Math.max(0,bottom)/2.1)
+  const shelter=unit(1-Math.max(0,Math.min(bottom,wall))/2.1)
   const wear=unit(1-walk/1.15)
   if(region){
     if(edge.bed)site.use='bed'

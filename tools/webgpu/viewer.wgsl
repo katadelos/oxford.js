@@ -28,37 +28,50 @@ fn contact(n:vec3f,delta:vec3f,metres:f32)->f32{
   let angle=dot(n,delta)/max(d,.0001);
   return smoothstep(.14,.85,angle)*(1.-smoothstep(.04,.20,d))*saturate(.04/metres);
 }
-fn shade(p:vec2i,q:vec3f)->f32{
-  if(-q.z>420.){return 0.;}
+fn contactLight(p:vec2i,q:vec3f)->vec4f{
+  let colour=rgb(p);
+  if(-q.z>420.){return vec4f(colour,0.);}
   let left=point(p-vec2i(1,0))-q;
   let right=point(p+vec2i(1,0))-q;
   let down=point(p+vec2i(0,1))-q;
   let up=point(p-vec2i(0,1))-q;
   let useLeft=abs(left.z)<abs(right.z);
   let useDown=abs(down.z)<abs(up.z);
-  let n=normalize(cross(select(right,-left,useLeft),select(up,-down,useDown)));
+  let axis=cross(select(right,-left,useLeft),select(up,-down,useDown));
+  let n=axis*inverseSqrt(max(dot(axis,axis),1e-24));
   let metres=-2.*u.lens.y*u.pixel.y*q.z;
   let tight=contact(n,select(left,right,useLeft),metres)+contact(n,select(down,up,useDown),metres);
-  let radius=min(.74-.018*q.z,metres*56.);
+  let radius=min(.64-.012*q.z,metres*56.);
   let frag=vec2f(f32(p.x)+.5,f32(textureDimensions(history).y)-f32(p.y)-.5);
   let seed=fract(u.phase+52.982*fract(dot(frag,vec2f(.06711,.00584))));
   var dir=vec2f(cos(seed*6.283),sin(seed*6.283));
   var sum=0.;
+  var returned=vec3f(0.);
   for(var i=0;i<i32(u.samples);i++){
     let t=(f32(i)+seed)/u.samples;
     let offset=vec2i(round(dir*(1.5+t*t*radius/metres)))*vec2i(1,-1);
     let v=point(p+offset)-q;
     let d=length(v);
     let cosine=(dot(n,v)-.08*metres)/max(d,.0001);
-    sum+=max(0.,cosine-.08)*(1.-smoothstep(.15*radius,radius,d));
+    let block=max(0.,cosine-.08)*(1.-smoothstep(.18*radius,radius,d));
+    sum+=block;
+    // A close occluder returns a fraction of its outgoing radiance.
+    // Use the current linear scene only. A flash or white glint cannot
+    // feed back through history or light the far side of a silhouette.
+    if(block>.025&&d<.65){
+      returned+=block*min(rgb(p+offset),vec3f(.48))*(1.-smoothstep(.32,.65,d));
+    }
     dir=mat2x2f(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  return min(.68,sum*(2.65/u.samples)+.105*tight)*(1.-smoothstep(155.,420.,-q.z));
+  let loss=min(.56,sum*(2.48/u.samples)+.14*tight)*(1.-smoothstep(155.,420.,-q.z));
+  let diffuse=1.-smoothstep(.24,.80,max(colour.r,max(colour.g,colour.b)));
+  let fill=returned*(1.7/u.samples)*diffuse;
+  return vec4f(colour*(1.+fill),loss*(.45+.55*diffuse));
 }
 @fragment fn accumulate(@builtin(position) pos:vec4f)->@location(0) vec4f{
   let p=vec2i(pos.xy);
   let q=point(p);
-  let fresh=vec4f(rgb(p),shade(p,q));
+  let fresh=contactLight(p,q);
   let clip=u.reproject*vec4f(q,1.);
   if(u.weight==0.||clip.w<=0.||any(abs(clip.xy)>clip.ww)){return fresh;}
   let uv=.5+vec2f(.5,-.5)*clip.xy/clip.w;
@@ -151,6 +164,5 @@ fn illuminate(p:vec2i)->vec3f{
     }}
     c/=weight;
   }
-  let air=.16*(1.-exp(-z*.0017))*(1.-smoothstep(900.,2800.,z));
-  return mix(c,u.horizon,air*(1.-u.haze)*(1.-u.dusk));
+  return c;
 }

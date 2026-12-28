@@ -3,6 +3,7 @@ import {workshop} from './witneyCourts.js'
 import {run,wall,slate,brick,pi} from '../../architecture/range.js'
 import {parcel,path,clay,lawn,pasture,gravel} from '../../landscape/cover.js'
 import {broadleaf,tree,standard} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
 
 // OS 25-inch SP3509, east side of High Street to Langel Common,
 // then SP3508 between the church schools and Mount Mills. Retain
@@ -15,13 +16,12 @@ const foot={colour:'#ad9a6b',height:.041,priority:14}
 
 function hedge(points){
   path(points,1.49,{colour:'#69753e',height:.42})
+  gardenHedge(points,1.38,1.02)
   for(let j=1;j<points.length;j++){
     const [a,b]=points[j-1],[A,B]=points[j],n=Math.ceil(Math.hypot(A-a,B-b)/5.7)
     const at=t=>[a+t*(A-a),b+t*(B-b)]
     for(let i=0;i<n;i++){
-      const f=run(...at(i/n),...at((i+1)/n)),v=Math.sin(i*.78+b)
-      f.box(0,.29,0,f.w+.11,1.48,.84,'#525f31')
-      f.ball(0,.97+v*.1,.12*v,f.w*.67,.44+.09*v,.63,v>0?'#647139':'#5b6937')
+      const f=run(...at(i/n),...at((i+1)/n))
       f.obstacle(0,0,f.w,.83)
     }
   }

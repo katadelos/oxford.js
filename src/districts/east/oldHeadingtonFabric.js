@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {housePlan} from '../../architecture/housePlan.js'
-import {masonry} from '../../architecture/materials.js'
+import {material,masonry} from '../../architecture/materials.js'
+import {eavesBoards} from '../../architecture/roofs/cover.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
 import {face,pitch,run,door,opening,stack,trim,iron,pane,slate,pi,sides} from '../../architecture/range.js'
 import {framedSash} from '../../core/sash.js'
 import {tree} from '../../landscape/trees.js'
@@ -40,11 +42,16 @@ export function hip(f,w,d,h,r,c=slate){
 
 export function shell(f,d,h,r,c=stone,roof=tile,hips=false){
   const w=f.w
-  masonry(f,0,h/2-.7,-d/2,w,h+1.4,d,c,0,c===brick||c===red?'brick':c===buff?'ashlar':'rubble')
+  const wall=material(c===brick||c===red?'brick':c===buff?'ashlar':c===lime?'render':'rubble',c)
+  f.box(0,h/2-.7,-d/2,w,h+1.4,d,wall)
   f.block(0,-d/2,w,d)
-  if(hips)hip(f,w,d,h,r,roof)
-  else pitch(f,0,h,-d/2,w,d,r,roof,c)
-  f.box(0,h-.07,-d/2,w+.18,.16,d+.26,roof===reed?reed:trim)
+  if(hips){
+    hip(f,w,d,h,r,roof)
+    f.box(0,h-.07,-d/2,w+.18,.16,d+.26,trim)
+  }else{
+    pitch(f,0,h,-d/2,w,d,r,roof,wall)
+    eavesBoards(f,d,h,r,roof,wall)
+  }
   return face(f,0,-d,pi)
 }
 
@@ -79,18 +86,25 @@ export function house(a,b,A,B,d,h,r,c=stone,n=1,style=''){
   return f
 }
 
+const plinth=stockSection('headington-plinth',[[-.5,-.5],[.5,-.5],[.5,.38],[-.24,.5],[-.5,.5]])(material('brick',red))
 function drawHouse(f,width,d,h,r,c,n,style,paint){
   f.w=width
   const u=f.w/n,terrace=c===red||c===brick
   const roof=style==='thatch'?reed:terrace||c===lime||style==='villa'?slate:tile
   const rear=shell(f,d,h,r,c,roof,style==='villa')
   const bays=Math.max(2,Math.round(u/3.23)),w=Math.min(1.27,u/bays*.51)
-  if(terrace){
-    f.box(0,.22,.026,f.w,.39,.15,red)
-    f.box(0,h*.5,.05,f.w,.137,.16,'#d0a475')
+  if(terrace)f.box(0,h*.5,.05,f.w,.137,.16,'#d0a475')
+  let start=-width/2
+  function bed(end){
+    if(end>start)f.box((start+end)/2,.22,.026,end-start,.39,.15,plinth)
   }
   for(let i=0;i<n;i++){
     const x=(i+.5)*u-f.w/2,entry=bays===2?1-i%2:Math.floor(bays/2)
+    if(terrace){
+      const axis=x+u*((entry+.5)/bays-.5)
+      bed(axis-.59)
+      start=axis+.59
+    }
     for(let j=0;j<bays;j++){
       const v=x+u*((j+.5)/bays-.5)
       if(j===entry)door(f,v,.97,2.11,[green,'#604839','#374354'][(i+paint)%3])
@@ -110,6 +124,7 @@ function drawHouse(f,width,d,h,r,c,n,style,paint){
     }
     if(n===1||i%2===0)stack(f,n===1?-f.w/2+.76:x+u/2-.26,h+r-.4,-d/2,terrace?4:2,terrace?red:brick)
   }
+  if(terrace)bed(width/2)
   if(n===1&&f.w>9)stack(f,f.w/2-.82,h+r-.52,-d/2,3,brick)
 }
 

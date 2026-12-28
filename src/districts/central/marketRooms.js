@@ -4,6 +4,7 @@ import {stairs,balustrade} from '../../architecture/circulation/stairs.js'
 import {panel,shelves} from '../../architecture/craft/oak.js'
 import {goods} from '../../architecture/shopStock.js'
 import {flight} from './marketPlan.js'
+import {material} from '../../architecture/materials.js'
 
 const oak='#754c32',plaster='#decdb0',board='#ac7d4d'
 const {base,rise,count,run,width,centre}=flight
@@ -18,9 +19,10 @@ export function upperRoom(f,bay,back){
   f.part('stair',{kind:'stair',x:0,y:base+rise/2,z:-centre,width:run,height:rise,depth:width})
   f.box(0,4.853,-back/2,w,.083,back,plaster)
   const floor=(x,d,b,l)=>{
-    f.box(x,level-.087,-d,b,.174,l,board)
-    const n=Math.ceil(l/.158)
-    for(let j=1;j<n;j++)f.box(x,level,-d+l*(j/n-.5),b,.003,.006,{ornament:oak})
+    const n=Math.ceil(l/.158),pitch=l/n
+    f.box(x,level-.106,-d,b,.136,l,oak)
+    for(let j=0;j<n;j++)f.box(x,level-.019,-d+pitch*(j+.5)-l/2,b,.038,pitch-.002,
+      material('wood',j%3?board:'#a7774c'))
   }
   floor(0,near/2,w,near)
   floor(0,(back+far)/2,w,back-far)

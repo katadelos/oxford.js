@@ -45,7 +45,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   wide.shadow.radius=1.1
   wide.shadow.normalBias=.18
   wide.shadow.bias=-.00021
-  sun.shadow.bias=-.00008
+  sun.shadow.bias=-.000035
   scene.add(dome,sun,sun.target,wide,wide.target)
   function quality({street,town,shadow,range}){
     uniforms.fast.value=range<1
@@ -62,7 +62,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       wide.shadow.map?.dispose()
       wide.shadow.map=null
     }
-    sun.shadow.normalBias=town?.027:.045
+    sun.shadow.normalBias=town?.012:.03
     streetRadius=street
     townRadius=town
     dirty=true
@@ -268,7 +268,7 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
   const dir=new T.Vector3(),top=new T.Color(),rim=scene.fog.color
   const lux={}
   const uniforms={
-    photometric:{value:0},hour:{value:0},
+    photometric:{value:0},hour:{value:0},airDensity:{value:0},
     cycling:{value:false},daypart:{value:'Midday'},storm:{value:0},flash:{value:new T.Vector4(0,0,0,0)},
     cabFrame:{value:new T.Vector4()},
     trainFrames:{value:Array.from({length:5},()=>new T.Matrix4())},
@@ -437,7 +437,10 @@ export function environment(scene,renderer,city,initialWeather='Snow'){
       panorama??=auroraPanorama(renderer,uniforms)
       panorama()
     }
-    scene.fog.density=Math.min(density,.72/Math.max(1,distance))
+    // Keep the actual weather for nearby surfaces even when Performance
+    // (fast) shortens the scene's visibility and clipping range below.
+    uniforms.airDensity.value=Math.min(density,.72/Math.max(1,distance))
+    scene.fog.density=uniforms.airDensity.value
     rain.visible=!!uniforms.wetness.value&&sun.castShadow
     // The lamp positions are available after the town has been assembled.
     if(uniforms.snow.value&&!flakes){

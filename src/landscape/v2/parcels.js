@@ -3,6 +3,7 @@ import {boundaries as crawley} from '../../survey/crawleyLandscape.js'
 import {path} from '../cover.js'
 import {division,boundaryRun} from './parcelsPlan.js'
 import {fieldHedges} from './fieldHedges.js'
+import {bankWidth,bankRise} from './hedgeBank.js'
 import {laidHedge} from './hedges.js'
 import {workedField} from './cultivation.js'
 import {farmTrack,gateWear} from './wear.js'
@@ -90,10 +91,10 @@ export function farmlandV2(g,{parcels=[],paths=[],boundaries=[],cropAngle}){
       path(points,.18*width,{colour:'#3d4930',height:.027,priority:6})
     }else if(management==='laid'||management==='trimmed'||management==='overgrown'){
       if(line.height==null&&line.uses.has('arable'))run.height=1.52
-      const breadth=Math.max(2.42,width+1.02)
+      const breadth=bankWidth(width)
       path(points,breadth+.23,verge)
       path(points,width*.84,{colour:'#675933',height:0,priority:5},'bottom')
-      banks.push({points,management:'bank',width:breadth,height:.2,brush:run.brush})
+      banks.push({points,management:'bank',width:breadth,height:bankRise,brush:run.brush})
       run.lift=.128
     }else if(management==='wall'||management==='mortared'){
       path(points,width+.48,{colour:'#797948',height:.135,priority:4})

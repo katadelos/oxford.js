@@ -13,10 +13,7 @@ import {roadMaterials} from './sett.js'
 import {roadSheet} from './roads.js'
 import {paintCover,installCover,primeCover,dressFields,groundPlan,planting} from './cover.js'
 import {workedParcels} from './v2/husbandry.js'
-import {laneCut,surveyLanes} from './v2/lanes.js'
-import {roadSurfaces} from '../survey/plan.js'
-import {plainApron,churchyard} from '../survey/plainSurvey.js'
-import {world} from '../survey/southRoads.js'
+import {laneCut} from './v2/lanes.js'
 import {grounds} from './pitches.js'
 
 function complete(steps){
@@ -76,7 +73,6 @@ export function landUse(x,z,a,b){
 }
 
 export function groundAtlas(renderer){
-  surveyLanes(roadSurfaces,[[plainApron.map(p=>world(...p)),true],[churchyard.map(p=>world(...p)),false]])
   let regional=packed?.regional??localWindrush
   function* compileCover(restoring=false){
     const sheets=yield* (packed?packed.plants():paintCover())
@@ -171,15 +167,33 @@ export const groundShader=`
   float shoulder=smoothstep(.045,.186,margin);
   vec4 treatment=groundLayer(land,shoulder,paving.a,growth);
   float street=smoothstep(.115,.276,margin);
-  // Wear remains a wheel gauge apart as the street widens. Spread
-  // beyond the single pair where traffic can pass abreast.
-  float wheelGauge=abs(course.a+.13*stain+.041*dust-.74);
-  float wheel=min(wheelGauge,abs(course.a-.19*stain-2.24)+.049);
-  float rut=(1.-smoothstep(.035,.267,wheel))*(.66+.43*stain+.38*dust)*street;
+  float roadHeight;
+  // The surveyed offset keeps the two
+  // wheel marks a gauge apart through a widening. Narrow unmetalled
+  // paths (24/255) take a single soft tread instead of a pair of ruts.
+  float track=smoothstep(.027,.085,lanes.g)*(1.-smoothstep(.105,.26,lanes.g));
+  float gauge=abs(course.a+.23*stain+.034*dust-.74);
+  float wheel=min(gauge,abs(course.a-.27*stain-2.24)+.054);
+  float passage=mix(1.-smoothstep(.036,.245,wheel),1.-smoothstep(.19,.72,course.a),track);
+  float rut=passage*(.69+.35*stain+.23*dust)*street;
+  float gutter=street*(1.-smoothstep(.18,.42,margin+dust*.058));
+  float banked=smoothstep(.012,.12,length(inverseTransformDirection(vNormal,viewMatrix).xz));
+  // Sift the same broken aggregate into the dry yard and bound road.
+  // Bare flints catch the light at an eroded edge. Rolled fines cover
+  // most of the surface between them, especially in a wheel line.
+  float scatter=smoothstep(.01,.39,.32*stain-dust+grit+.12*gutter);
+  float chipsOut=scatter*(1.-.68*rut);
+  vec3 flint=metal.rgb-vec3(.28,.247,.21);
+  vec3 soil=vec3(.218,.153,.09)*(1.+stain*.43+dust*.29+chips*.38);
+  vec3 yard=vec3(.315,.243,.154)*(1.+stain*.31+dust*.23+chips*.32)
+    +flint*(.21+.58*scatter);
+  float solid=street*smoothstep(.15,.41,lanes.g);
+  vec3 binder=vec3(.297,.257,.207)*(1.+.18*chips+.16*dust);
+  vec3 road=max(mix(binder,soil,track)+flint*(.26+.64*chipsOut)*(1.-.56*track),vec3(.023));
+  roadHeight=(.004+.01*chipsOut)*grit+.003*chips;
   vec2 size=vec2(textureSize(planting,0).xy);
   vec2 leaves=p*.48*size.x/size;
   vec2 bladeDx=dFdx(leaves),bladeDy=dFdy(leaves);
-  vec3 yard=vec3(.32,.254,.175)*(1.+grit*.83+stain*.38+dust*.25+chips*.49);
   float thatch=0.;
   vec3 verge=vec3(0.);
   // Paving completely covers the underlying ground. Derivatives above
@@ -213,12 +227,21 @@ export const groundShader=`
   // Authored ground replaces the generalised yard or farmland. Streets
   // keep their camber, ruts and stonework across every underlying surface.
   vec3 paint=treatment.rgb*(1.+.32*stain+.23*dust+.48*grit+.42*chips);
+  float bare=(1.-growth)*smoothstep(.012,.062,treatment.r-treatment.g);
+  float gravel=1.-smoothstep(.167,.237,treatment.g-treatment.b);
+  vec3 screed=treatment.rgb*(1.+stain*.29+dust*.21+chips*.33+grit*.32);
+  paint=mix(paint,max(screed+gravel*flint*(.17+.48*scatter),vec3(.023)),bare);
   verge=mix(verge,paint,treatment.a);
   grassCover=mix(grassCover*(1.-smoothstep(.01,.29,lanes.b)),growth,treatment.a);
   if(grassCover>.01 && shoulder<.99){
     // Individual blades resolve at the feet. Broader tufts and patches
     // of straw remain visible across a lawn after the blades filter out.
     float grass=grassCover*(1.-shoulder);
+    float group=billow(mat2(.31,.12,-.14,.18)*land).x-.5;
+    float remnant=billow(land*vec2(.81,.9)).x-.5;
+    float hold=group+.58*remnant*(1.-smoothstep(.44,1.2,max(length(bladeDx),length(bladeDy))/.48));
+    float strength=grass*(1.-smoothstep(112.,190.,distance(cameraPosition.xz,p)));
+    verge*=1.+strength*hold*vec3(-.47,-.24,-.16);
     float blades=textureGrad(planting,vec3(leaves,0.),bladeDx,bladeDy).r-.5;
     float tufts=textureGrad(planting,vec3(leaves*.245,0.),bladeDx*.245,bladeDy*.245).r-.5;
     thatch=grass*(blades+.64*tufts+.42*chips);
@@ -231,14 +254,11 @@ export const groundShader=`
   // Allow a ragged edge to the strip of dressed stone. Keep transitions
   // short so whole pebbles survive even on the smaller mobile road map.
   float pitched=1.-smoothstep(.742,.831,lanes.g+.127*dust);
-  float solid=street*smoothstep(.08,.39,lanes.g);
-  float roadHeight=.007*grit;
-  vec3 road=metal.rgb*vec3(1.075,1.,.91);
   vec2 roadDx=dFdx(p),roadDy=dFdy(p);
   if(solid>.005){
     vec4 blocks=vec4(0.);
     if(pitched<1.){
-      vec2 uv=(p+.024*vec2(stain,dust))*.25;
+      vec2 uv=(p+.035*vec2(stain,dust))*.25;
       vec2 dir=vec2(sin(course.b),cos(course.b));
       mat2 across=mat2(dir.y,dir.x,-dir.x,dir.y);
       blocks=textureGrad(roadStone,vec3(across*uv,1.),across*roadDx*.25,across*roadDy*.25);
@@ -250,14 +270,16 @@ export const groundShader=`
     roadHeight=mix(roadHeight,(blocks.a-.5)*(.021+.015*pitched),solid);
     road=mix(road,blocks.rgb*(1.+.32*grit),solid);
   }
-  // Dust in the joints, broken patches and compacted wheel tracks are
-  // independent of the repeating sample of individual stones.
-  float gutter=1.-smoothstep(.18,.42,margin+dust*.058);
-  float dirt=smoothstep(.04,.47,-dust+.52*chips+.14*rut-.18*stain+.19*gutter);
-  float fines=dirt*(.48+.34*gutter+.18*stain);
-  road=mix(road,yard,fines*(.42+.21*solid));
-  road*=.78+.24*lanes.r-.13*rut+stain*.29+dust*.22+.37*chips;
-  road*=1.-vec3(.12,.17,.24)*dirt;
-  roadHeight=roadHeight*(1.-.47*fines)-rut*(.008-.005*solid)-gutter*.005;
+  // Dirt lodges between pitched stones and piles up in the gutter.
+  // On a steep reach less of the fine material and water remain.
+  float hollow=solid*(1.-smoothstep(-.004,.003,roadHeight));
+  float wash=smoothstep(.014,.43,-dust+.46*chips-.24*stain+.17*gutter);
+  float fines=wash*(.21+.34*gutter+.47*hollow)*(1.-.48*banked);
+  float wheelPolish=rut*(1.-hollow);
+  road=mix(road,soil,clamp(fines*.71,0.,1.));
+  road*=.94+.078*lanes.r+.27*stain+.11*dust+.16*chips-.16*gutter;
+  road*=1.-wheelPolish*mix(.24,-.092,solid)-.11*hollow;
+  roadHeight=roadHeight*(1.-.47*fines)-rut*(.008-.005*solid)-gutter*.005+.002*hollow*fines;
+  ponding+=(.14*hollow-.21*banked+.091*fines)/.54;
   diffuseColor.rgb=mix(verge,mix(yard*.81,road,street),shoulder);
 `

@@ -29,17 +29,27 @@ function fit(m,x,y,u,v,X,Y,U,V){
   m.set(A,B,0,X-A*x-B*y,C,D,0,Y-C*x-D*y,0,0,1,0,0,0,0,1)
 }
 
-export function stepHorse(bones,travel,pace,centre=0){
+// Solve at the planted shoe, after the carriage has taken up the
+// crossfall. Keep the swing height above the local ground through a bend.
+function footLevel(floor,frame,x,z){
+  const m=frame.elements
+  const y=m[1]*x+m[9]*z+m[13]
+  const h=floor(m[0]*x+m[8]*z+m[12],m[2]*x+m[10]*z+m[14])
+  return Math.max(-.18,Math.min(.18,(h-y)/m[5]))
+}
+
+export function stepHorse(bones,travel,pace,centre=0,floor,frame=bones[0]){
   const run=trot(pace),weight=ease(pace/.76),support=.58-.152*run
   for(let i=0;i<4;i++){
     const leg=legs[i],{hind}=leg
     const t=travel/stride-contact(leg,run),phase=t-Math.floor(t)
     const swing=Math.max(0,(phase-support)/(1-support)),lift=Math.sin(PI*swing)**2*weight
     const foot=landing(leg,run,weight)-centre+stride*weight*(ease(swing)-phase)
-    const y=.136+lift*(hind?.142:.169)*(1+.32*run)
+    const rise=floor?footLevel(floor,frame,foot+.034,leg.z):0
+    const y=.136+rise+lift*(hind?.142:.169)*(1+.32*run)
     const hip=leg.hip-centre,knee=leg.knee-centre,ankle=leg.ankle-centre
     const bend=hind?-.113-.112*lift:.018+.203*lift
-    const u=hip+(foot-hip)*.61+bend,v=.58+lift*.155+(hind?.036:-.028)*(foot-ankle)
+    const u=hip+(foot-hip)*.61+bend,v=.58+.46*rise+lift*.155+(hind?.036:-.028)*(foot-ankle)
     const j=2+i*2
     fit(bones[j],hip,1.24,knee,.58,hip,1.24,u,v)
     fit(bones[j+1],knee,.58,ankle,.136,u,v,foot,y)

@@ -40,7 +40,10 @@ export const marketRoads=[
   // kerb draws in by King Edward Street. Infer the gap under the labels.
   profiledStreet([
     [333,323,11.8,2.43,2.43],[352,317,11.8,2.43,2.43],[373,312,11.8,2.43,2.43],
-    [390,308,11.8,2.43,2.43],[414,303,11.8,2.43,2.43],[431,299,11.8,2.43,2.43],
+    // Project the left joints to Salter's building line, then to
+    // marketGrid(u,51.6). Keep the flags across the three shop returns
+    // and the open market thresholds without shifting the tram kerb.
+    [390,308,11.8,2.69,2.43],[414,303,11.8,3.95,2.43],[431,299,11.8,3.71,2.43],
     [462.7,290.58,11.6,2.11,2.43],[484,285.46,11.4,2.39,2.12],
     [499,282.29,10.65,2.62,2.07],[523,277.03,10.66,2.54,1.98],[543,272.1,11.8,2.43,2.43]
   ],'centre-setts'),

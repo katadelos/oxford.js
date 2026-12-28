@@ -36,7 +36,12 @@ export function lockBanks(s){
       function wall(x,X,recess){
         const r=halfWidth+(recess?.4:0),d=3.45-r
         const z=k*(r+d/2),w=X-x
-        masonry(f,x+w/2,.31-depth/2,z,w,depth,d,brick,0,'brick')
+        // The chamber drains to the tail, leaving a dark band of
+        // saturated brickwork under a paler course at the head mark.
+        const draw=lock.high-lock.low
+        masonry(f,x+w/2,-draw-.881,z,w,1.218,d,'#493c31',0,'brick')
+        masonry(f,x+w/2,-draw/2-.112,z,w,draw+.32,d,'#694537',0,'brick')
+        masonry(f,x+w/2,.179,z,w,.262,d,brick,0,'brick')
         f.box(x+w/2,.39,z+k*.27,w,.16,d-.54,'#a99370')
         const count=Math.ceil(w/1.25)
         for(let j=0;j<count;j++){

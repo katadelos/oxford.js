@@ -1,5 +1,39 @@
 import {angle} from '../survey/southRoads.js'
 
+// The solar disc, distant surfaces and river share the same horizon.
+export const horizonField=`
+  uniform vec3 horizon,sunColor;
+  uniform float cloud,haze,night,sunlight;
+  float solarStrength(){
+    float power=sunlight*dot(sunColor,vec3(.2126,.7152,.0722));
+    return (1.-night)*smoothstep(.045,.48,power);
+  }
+  vec3 skyHorizon(float forward,float solar){
+    float square=forward*forward;
+    float shaft=solar*square*square*square*square*(1.-cloud);
+    return mix(horizon,sunColor,shaft*.39)*(1.+.22*shaft);
+  }
+`
+
+// Use radial distance in scene metres. Three's default fog runs after
+// display conversion and uses camera Z, which varies as the eye turns.
+export const aerialField=`
+  ${horizonField}
+  uniform vec3 skyDirection;
+  uniform float airDensity;
+  vec3 aerialLight(vec3 path,vec3 colour,float density){
+    float d=length(path);
+    float tau=d*airDensity;
+    if(tau<.003)return colour;
+    float slope=mix(.78,.47,smoothstep(0.,.45,haze));
+    float depth=tau*mix(tau,1.,slope*(1.-smoothstep(1.,2.,tau)));
+    float forward=clamp(dot(path/d,skyDirection),0.,1.);
+    vec3 air=skyHorizon(forward,solarStrength());
+    float fade=smoothstep(.60,2.24,d*density);
+    return mix(colour,air,max(fade,(1.-exp(-depth))*smoothstep(.003,.018,tau)));
+  }
+`
+
 // Project the visible deck and its shadow into the same wind field.
 // The curved base limits the path length at grazing angles.
 export const cloudField=`

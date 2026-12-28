@@ -1,3 +1,5 @@
+import {roadBed} from './carriageway.js'
+import {roadMesh} from './roadMesh.js'
 import {uploadVolume} from '../core/volume.js'
 import {bounds,samples as townSamples} from '../data/wallingfordTerrain.js'
 import {valleyBed} from '../water/valley.js'
@@ -34,7 +36,7 @@ if(import.meta.prebuilt){
   const coarse=new Uint16Array(await stream({op:'horizon',bytes:await source.horizon}))
   delete source.horizon
   if(coarse.length!==across*down)throw Error('Unexpected horizon dimensions')
-  cache=terrainTiles(source.asset,coarse,()=>{terrainRevision++})
+  cache=terrainTiles(source.asset,coarse,()=>{terrainRevision++;carriagewayHeight.clear()})
   field=cache.field
   valley=cache.valley
 }else{
@@ -70,6 +72,7 @@ function reserveTown(){
     bytes.set(new Uint8Array(buffer))
     townTerrain.value.needsUpdate=true
     townReady=true
+    carriagewayHeight.clear()
     terrainRevision++
     groundRevision++
   }).catch(error=>{
@@ -162,6 +165,7 @@ export function* gradeTerrainSteps(a,b,A,B,adjust){
       field[k]=encode(adjust(west+i*step,north+j*step,at(k)))
     }
   }
+  carriagewayHeight.clear()
   if(uploaded)dirty.push([top*strips,(bottom+1)*strips])
 }
 
@@ -195,6 +199,10 @@ export function heightAt(x,z){
   if(x<west||x>east||z<north||z>south)return valleyHeight(x,z)
   return gridHeight(x,z,sampleHeight)
 }
+// The built survey and the contact resolver share this bed. A change
+// to the ground below it invalidates all interpolated cross sections.
+export const carriagewayHeight=roadBed(heightAt)
+
 // Compare the encoded extrema across contiguous runs within each page.
 // A district can be indexed before its terrain arrives. In that case
 // never infer a solid occluder from approximate, distant relief.
@@ -372,7 +380,7 @@ function terrainBlocks(geo,w,d,x0,z0,horizontal,vertical){
       if(y>high)high=y
     }
     const a=v*stride+u,b=bottom*stride+right
-    const box=new T.Box3(new T.Vector3(pos.getX(a),low,pos.getZ(a)),new T.Vector3(pos.getX(b),high,pos.getZ(b)))
+    const box=new T.Box3(new T.Vector3(pos.getX(a),low-.34*vertical,pos.getZ(a)),new T.Vector3(pos.getX(b),high+.34*vertical,pos.getZ(b)))
     bounds.union(box)
     for(const p of [box.min,box.max])p.set(x0+p.x/horizontal,p.y/vertical,z0+p.z/horizontal)
     blocks.push({row:(v>>4)*4+(u>>4),column:(u>>4)*4+(v>>4),box,sphere:box.getBoundingSphere(new T.Sphere())})
@@ -392,14 +400,15 @@ function groundRaycast(ray,hits){
     this.userData.prepare()
   }
   const {start,count}=this.geometry.drawRange
-  this.geometry.setDrawRange(0,this.userData.groundLevels[0].count)
+  this.geometry.setDrawRange(0,this.geometry.userData.roadLevel?.count??this.userData.groundLevels[0].count)
   T.Mesh.prototype.raycast.call(this,ray,hits)
   this.geometry.setDrawRange(start,count)
 }
 
 export function groundDetail(mesh,levels,index,view,walls,eye){
-  const {start,count,rows,columns}=levels[index]
   mesh.userData.prepare?.()
+  if(!index&&eye)mesh.userData.approach(eye)
+  const {start,count,rows,columns}=mesh.geometry.userData.roadLevel??levels[index]
   const blocks=mesh.userData.terrain
   mesh.visible=true
   if(!blocks||!view){
@@ -649,9 +658,28 @@ function groundMesh(s,detached){
     const X=(xs[i+w]-x0)*horizontal,Z=(zs[j+d]-z0)*horizontal
     geo.boundingBox=new T.Box3(new T.Vector3(x,-24*vertical,z),new T.Vector3(X,160*vertical,Z))
     geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
+    // Keep far draws on the shared grid. A near tile gets one immutable
+    // cut, reused across frames until eviction or a change of survey.
+    tile.userData.surveyIndex=index
+    let checked=false
+    tile.userData.approach=eye=>{
+      if(checked||eye.x<xs[i]-140||eye.x>xs[i+w]+140||eye.z<zs[j]-140||eye.z>zs[j+d]+140||
+        eye.y>geo.boundingBox.max.y/vertical+140)return
+      checked=true
+      const packed=mobile?count=>new GroundPosition(new T.BufferAttribute(new Int16Array(2*count),2)):null
+      tile.geometry=roadMesh(geo,xs,zs,i,j,w,d,x0,z0,horizontal,vertical,carriagewayHeight,packed)??geo
+    }
+    function releaseRoad(){
+      if(tile.geometry!==geo){
+        tile.geometry.dispose()
+        tile.geometry=geo
+      }
+      checked=false
+    }
     const prepare=()=>populate(tile,i,j,w,d)
     tile.userData.prepare=prepare
     tile.userData.retire=()=>{
+      releaseRoad()
       // The horizontal grid and index are shared. Retire only the
       // height and normal attributes, retaining the tight ray bounds.
       const plan=geo.attributes.groundXZ
@@ -672,6 +700,7 @@ function groundMesh(s,detached){
       // list. Leave the cached city view intact for these transfers.
       if(tile.userData.grid&&tile.userData.prepare&&geo.boundingBox.min.y===-24*vertical)return
       groundRevision++
+      releaseRoad()
       // Rebuild on next visibility, avoiding a sweep of every resident tile.
       tile.userData.prepare=prepare
       const box=geo.boundingBox
@@ -680,7 +709,7 @@ function groundMesh(s,detached){
       box.getBoundingSphere(geo.boundingSphere)
       tile.userData.revision=(tile.userData.revision??0)+1
     }
-    if(!detached&&cache)cache.watch(i-left,j-top,w,d,refresh)
+    if(!detached&&cache)cache.watch(i-left-9,j-top-9,w+18,d+18,refresh)
     else if(localWindrush)patches.push(refresh)
     tile.receiveShadow=true
     block(i,j).add(tile)

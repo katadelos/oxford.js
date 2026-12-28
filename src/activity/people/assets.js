@@ -15,9 +15,12 @@ function weights(joint,x,y,z,dye){
   const side=+(joint>0)
   switch(Math.abs(joint)){
     case 0:
-      // The front corners of a long jacket ride over the advancing thigh.
-      if((dye==='top'||dye==='fixed')&&y<.86&&z>0)
-        return [rig.pelvis,rig.coat+(x>0?1:0),blend(z,0,.082)*(1-blend(y,.738,.86))]
+      // Let each skirt of the coat ride over its thigh. Ease both
+      // sides back to the same seam at the vent and button stand.
+      if(y<.96&&dye!=='academic'&&dye!=='trousers'&&dye!=='breeches'){
+        if(y<=.82)return [rig.coat,rig.coat+1,blend(x,-.064,.064)]
+        return [rig.pelvis,rig.coat+(x>0?1:0),1-blend(y,.82,.96)]
+      }
       if(dye==='skin'&&y>1.44)return [rig.chest,rig.head,blend(y,1.44,1.53)]
       return [rig.pelvis,rig.chest,blend(y,.88,1.24)]
     case 1:{
@@ -32,7 +35,7 @@ function weights(joint,x,y,z,dye){
     case 4:return y>.76?[rig.skirt,rig.pelvis,blend(y,.76,.95)]:
       [rig.skirt,rig.frontHem,blend(z,-.16,.1)]
     case 8:return [rig.boot+side,rig.shin+side,blend(y,.09,.18)]
-    case 9:return [rig.forearm+1-side,rig.fingers+1-side,1-blend(y,.669,.712)]
+    case 9:return [rig.forearm+1-side,rig.fingers+1-side,1-blend(y,.684,.714)]
     case 10:return [rig.parasol]
     case 11:return [rig.bag]
     case 12:return [rig.fingers+1-side]

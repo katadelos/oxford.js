@@ -1,4 +1,5 @@
-import {cloudField,auroraField} from '../lighting/skyFields.js'
+import {cloudField,auroraField,aerialField} from '../lighting/skyFields.js'
+import {filmShader} from '../lighting/vision.js'
 import {terrainShader} from '../landscape/terrain.js'
 import {waterConstants} from './disturbances.js'
 
@@ -7,8 +8,10 @@ import {waterConstants} from './disturbances.js'
 export const waterFragment=`
   varying vec3 p,profile;
   varying vec2 current;
-  uniform float clock,wetness,sunlight,dusk,haze,cloud,windTime;
-  uniform vec3 skyLight,horizon,zenith,sunDir,sunColor;
+  uniform float clock,wetness,dusk,windTime;
+  uniform vec3 skyLight,zenith,sunDir;
+  ${aerialField}
+  ${filmShader}
   uniform vec4 flash;
   uniform highp sampler2D riverScene,riverDepth;
   uniform mat4 riverClip;
@@ -180,8 +183,10 @@ export const waterFragment=`
       vec3 delta=r-normalize(flash.xyz-p);
       c+=vec3(.52,.68,1.)*flash.w/(1.+65.*dot(delta,delta));
     }
-    gl_FragColor=vec4(c,1.);
+    #ifdef USE_FOG
+      c=aerialLight(p-cameraPosition,c,fogDensity);
+    #endif
+    gl_FragColor=vec4(film(c),1.);
     #include <colorspace_fragment>
-    #include <fog_fragment>
   }
 `

@@ -45,7 +45,14 @@ function locate(d,legs,time,eye,elevation){
   rear.x=front.x;rear.z=front.z
   horse.x=d.horseX=front.x+2.91*body.u
   horse.z=d.horseZ=front.z+2.91*body.v
-  const a=elevation(axle.x,axle.z),b=elevation(front.x,front.z)
+  // The rear wheels follow the bed, the forward pair the pivot.
+  const u=.9*Math.cos(d.yaw),v=.9*Math.sin(d.yaw)
+  const l=elevation(axle.x-v,axle.z-u),r=elevation(axle.x+v,axle.z+u)
+  const L=elevation(front.x+.9*body.v,front.z-.9*body.u)
+  const R=elevation(front.x-.9*body.v,front.z+.9*body.u)
+  const a=(l+r)/2,b=(L+R)/2
+  d.roll=Math.atan2(l-r,1.8)
+  d.foreRoll=Math.atan2(L-R,1.8)
   d.y=(a+b)/2
   d.slope=Math.atan2(b-a,2.52)
   const c=elevation(horse.x-.62*body.u,horse.z-.62*body.v)
@@ -177,7 +184,7 @@ export function witneyFreight(scene,elevation,inView){
         nearby.push(d)
       }
       if(d.model){
-        d.model.pose(d,seconds)
+        d.model.pose(d,seconds,elevation)
         if(!d.visible){
           idle.push(d.model)
           d.model=null

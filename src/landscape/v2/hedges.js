@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {withSite} from '../../core/site.js'
 import {plantForm} from '../trees.js'
 import {sprays,timber} from './treeGeometry.js'
 import {random} from './wood.js'
@@ -7,6 +8,12 @@ import {fieldHedges} from './fieldHedges.js'
 
 const forms=new Map()
 const v=(x,y,z)=>new T.Vector3(x,y,z)
+
+// A plot can belong to the High Street workshop or a rotated district.
+// Its boundary and existing obstacle are always set out on the survey.
+export function gardenHedge(points,height,width){
+  withSite(null,(_,site)=>fieldHedges(site,[{points,height,width,management:'trimmed',obstacle:false}]))
+}
 
 // A slice along the line, not a crown. Normals follow the face and
 // shoulder of the hedge, so the sun does not pick out each repeat.
@@ -30,25 +37,29 @@ function brushwork(draw,far){
 // Evergreen edging has no exposed stake work or winter loss of cover.
 function clipped(variant,far){
   const rand=random(17+variant*241)
-  const {limb,finish}=timber()
+  const {limb,sweep,finish}=timber()
   const count=far?4:10
   const leaves=brushwork(add=>{
     for(let i=0;i<count;i++){
       const x=1.8*((i+.5)/count-.5)
-      const base=v(x,-.04,0),tip=v(x+.055*rand(),.81,.025*rand())
+      const base=v(x,-.119,0),tip=v(x+.055*rand(),.81,.025*rand())
       limb(base,tip,.045,.018,4)
       const r=far?.49:.235,h=far?.48:.27
       for(const side of [-1,1]){
-        const p=v(x,.53,side*.34)
-        if(!far)limb(base.clone().lerp(tip,.42),p,.017,.008,3)
+        const shoot=[base.clone().lerp(tip,.167)]
         const m=far?2:4
         for(let j=0;j<m;j++){
-          const y=.21+j*.53/(m-1)
-          add(x+.04*rand(),y,side*(.41-.09*y),r,h,rand()*.43-.215,.38*(rand()-.5),.97+.17*rand())
+          const y=.19+j*.55/(m-1),z=side*(.405-.106*y)
+          const p=v(x+.05*(rand()-.5),y,z)
+          shoot.push(p)
+          add(p.x,y,z,r,h,rand()*.56-.28,.48*(rand()-.5),.97+.17*rand())
         }
-        add(x,.92+.019*rand(),side*.19,r,.36,rand()*.24-.12,1.57+.16*(rand()-.5),1.16)
+        const end=v(x,.92+.019*rand(),side*.19)
+        if(!far)sweep([...shoot,end],[.017,.014,.012,.009,.006,.002],3)
+        add(end.x,end.y,end.z,r,.36,rand()*.24-.12,1.57+.16*(rand()-.5),1.16)
       }
-      add(x,.5,0,r,.52,1.55,.04,.77)
+      const fork=base.clone().lerp(tip,.65)
+      add(fork.x,fork.y,fork.z,r,.5,1.55,.04,.77)
     }
   },far)
   return {wood:finish(),leaves}

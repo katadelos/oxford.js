@@ -1,5 +1,6 @@
 import {Color} from 'three'
 import {sweep} from '../../architecture/geometry/surfaces.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
 import {retain} from '../../core/placement.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {material} from '../../architecture/materials.js'
@@ -111,6 +112,16 @@ export function roundHead(f,x,y,r,out=.126){
     [.043,out+.021],[.079,out+.021],[.079,-.026]],{closed:true,caps:true,up:[0,0,1]})
 }
 
+// Lower stone heads turn into the lining at the soffit and have a
+// shallow throat behind the nose. Above, allow only a thin bed under
+// the eaves. The concealed lintels on the yard side are inferred oak.
+const lintel=stockSection('bampton-lintel',[[-.5,-.5],[.32,-.5],[.36,-.433],[.4,-.5],
+  [.465,-.5],[.5,-.458],[.5,.377],[.443,.433],[.12,.5],[-.5,.5]])
+function cottageHead(f,x,top,width,height,paint){
+  const front=height>.14?.077:.041
+  f.box(x,top+height/2,(front-.132)/2,width+.283,height,front+.132,lintel(paint))
+}
+
 // OS divisions in frontage order, negative for a left entrance. Door
 // hands, party stacks and back doors inferred unless specified on site.
 export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,options={}){
@@ -129,22 +140,31 @@ export function cottages(name,line,depth,h,rise,widths,wall=rubble,cover=tile,op
     const top=entry(f,id+'-entry',door,paint,double?1.08:.91,double?2.15:2.02,sash&&span>6?.29:0,sash?'panelled':'boarded')
     if(wall===brick||cover===reed)f.box(door,top+.116,.047,1.31,.157,.199,cover===reed?umber:trim)
     else if(double||options.hood){
-      f.box(door,top+.22,.275,1.61,.113,.72,slate,0,0,.23)
-      for(const j of sides)f.beam(door+j*.62,top-.21,.041,door+j*.62,top+.145,.52,.096,paint)
+      const hood=retain(f,id+'-hood')
+      hood.box(door,top+.22,.275,1.61,.113,.72,material('slate',slate),0,0,.23)
+      for(const j of sides){
+        const at=door+j*.648
+        hood.box(at,top+.108,.26,.096,.098,.588,paint,0,0,.23)
+        hood.beam(at,top-.21,.041,at,top+.063,.52,.096,paint)
+      }
     }
     const bays=double?[x-span*.319,x+span*.319]:[room]
     const chamber=h-(sash?1.22:.971),height=sash?1.43:1.064
+    const level=sash?1.46:1.324,lowHeight=sash?1.51:1.146
     for(const [j,v] of bays.entries()){
       const key=id+'-'+j,width=Math.min(sash?1.25:1.48,span*.313)
-      light(f,key+'-low',v,sash?1.46:1.324,width,sash?1.51:1.146,sash?'sash':'casement',span>5?3:2,sash?4:3)
-      f.box(v,sash?2.321:2.014,.036,width+.248,.157,.145,cover===reed?umber:trim)
+      light(f,key+'-low',v,level,width,lowHeight,sash?'sash':'casement',span>5?3:2,sash?4:3)
+      cottageHead(f,v,level+lowHeight/2,width,.157,cover===reed?umber:trim)
       light(f,key+'-chamber',v,chamber,Math.min(width,1.12),height,sash?'sash':'casement',sash&&span>6?3:2,sash?4:3)
+      if(wall.role==='rubble'&&cover!==reed)cottageHead(f,v,chamber+height/2,Math.min(width,1.12),.131,ashlar.tint)
     }
     if((double||span>6.44)&&h>=5.04)light(f,id+'-stairs',door,chamber-.075,double?1.06:.77,height-.13,sash?'sash':'casement',2,4)
     const q=rear.w/f.w
     if(!options.blind?.includes(i)){
       entry(rear,id+'-scullery',-(double?x+span*.23:door)*q,umber,.82,1.896,0,'boarded')
-      light(rear,id+'-yard',-(double?x-span*.19:room)*q,1.34,.978,1.031,'casement',2,3)
+      const yard=-(double?x-span*.19:room)*q
+      light(rear,id+'-yard',yard,1.34,.978,1.031,'casement',2,3)
+      if(wall.role==='rubble')cottageHead(rear,yard,1.34+1.031/2,.978,.133,umber)
     }
     light(rear,id+'-loft',-x*q,h-1.096,.91,1.03,'casement',2,3)
     if(!options.stacks){

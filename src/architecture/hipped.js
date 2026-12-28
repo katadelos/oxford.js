@@ -7,13 +7,9 @@ import {covering} from './roofs/cover.js'
 // Centred at eaves level in plan. Ridge parallel to local X, or a
 // single apex for towers and narrow hoods. Wind all slopes skyward.
 export function hip(f,w,d,h,r,colour){
-  const a=w/2+.11,b=d/2+.11,t=Math.max(0,a-b)
-  const p=[[-a,h,b],[a,h,b],[a,h,-b],[-a,h,-b]]
-  const l=[-t,h+r,0],u=[t,h+r,0]
+  const a=w/2+.11,b=d/2+.11
   roofPlanes(f,{wings:[{width:2*a,depth:2*b,y:h,rise:r,hip:Math.min(a,b)}],
-    colour,thickness:Math.min(.096,r*.18),seams:false})
-  for(const [i,v] of p.entries())f.beam(...v,...(i===1||i===2?u:l),.114,colour)
-  if(t)f.beam(...l,...u,.129,colour)
+    colour,thickness:Math.min(.096,r*.18)})
 }
 
 // Like streetRange, from left to right viewed from outside. All four

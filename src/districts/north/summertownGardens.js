@@ -1,4 +1,5 @@
 import {tree} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
 import {world} from '../../survey/southRoads.js'
 import {lawn,parcel,path} from '../../landscape/cover.js'
 import {run,shell,sash,door,slate,brick,oak,sides} from '../../architecture/range.js'
@@ -30,13 +31,8 @@ export function summertownGardens(g){
 // reconstructed from the tree symbols and surviving lines of gardens.
 export function hedge(g,a,b,A,B,n=0,h=1.35){
   const f=run(a,b,A,B)
-  f.box(0,h*.43-.47,0,f.w,h+.76,.68,'#465932')
+  gardenHedge([[a,b],[A,B]],h,.74)
   f.obstacle(0,0,f.w,.63)
-  const sections=Math.ceil(f.w/2.84)
-  for(let i=0;i<sections;i++){
-    const x=f.w*((i+.5)/sections-.5)
-    f.ball(x,h-.25,0,f.w/sections*.69,.32+Math.sin(x)*.084,.42,i%3?'#546736':'#536436')
-  }
   for(let i=0;i<n;i++){
     const seed=Math.abs(Math.round(a+5*i+7*b))
     const u=(i+.31+.07*(seed%6))/n

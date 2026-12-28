@@ -1,6 +1,7 @@
 import * as T from 'three'
 import foliage from './foliage.wgsl'
-import shader from './native.wgsl'
+import nativeSource from './native.wgsl'
+import {paints} from '../../src/activity/people/rig.js'
 import snow from './snow.wgsl'
 import rain from './rain.wgsl'
 import curtains from './aurora.wgsl'
@@ -32,6 +33,7 @@ import {coverWindow} from '../../src/landscape/cover.js'
 import {mobile} from '../../src/core/device.js'
 import {grid,C,S} from '../../src/survey/southRoads.js'
 
+const shader=`const dyesPerStyle=${paints.length}u; const faceShape=${paints.indexOf('features')}u;`+nativeSource
 const reversed=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,-.5,.5,0,0,0,1)
 const depthRange=new T.Matrix4().set(1,0,0,0,0,1,0,0,0,0,.5,.5,0,0,0,1)
 export async function nativeCity(canvas,device,context,format){
@@ -190,7 +192,7 @@ export async function nativeCity(canvas,device,context,format){
   resources[13]=texture(device,road.subarray(0,layer),512,'rgba8unorm-srgb')
   resources[14]=texture(device,road.subarray(layer*2),512,'rgba8unorm-srgb')
   const frontages=device.createTexture({size:[128,64,128],dimension:'3d',format:'rgba8unorm',usage:upload})
-  const gaps=device.createTexture({size:[64,64],format:'r8unorm',usage:upload})
+  const gaps=device.createTexture({size:[64,64],format:'rgba8unorm',usage:upload})
   resources[15]=resources[3]
   resources[16]=frontages.createView()
   resources[17]=gaps.createView()
@@ -294,13 +296,16 @@ export async function nativeCity(canvas,device,context,format){
     params[119]=u.surfaceWear.value
     u.flash.value.toArray(params,120)
   }
-  let reflectionVersion=0
+  let reflectionVersion=0,stepsVersion=0
   function reflectStreet(u){
-    const field=u.frontages.value
+    const field=u.frontages.value,steps=u.streetSteps.value
     if(field.version!==reflectionVersion){
       device.queue.writeTexture({texture:frontages},field.image.data,{bytesPerRow:512,rowsPerImage:64},[128,64,128])
-      device.queue.writeTexture({texture:gaps},u.streetSteps.value.image.data,{bytesPerRow:64},[64,64])
       reflectionVersion=field.version
+    }
+    if(steps.version!==stepsVersion){
+      device.queue.writeTexture({texture:gaps},steps.image.data,{bytesPerRow:256},[64,64])
+      stepsVersion=steps.version
     }
     u.streetOrigin.value.toArray(params,108)
     params[111]=reflectionVersion?u.localBounce.value:0
@@ -594,11 +599,12 @@ export async function nativeCity(canvas,device,context,format){
       params[91]=u.cloud.value
       u.horizon.value.toArray(params,92)
       params[95]=scene.fog.density
+      params[155]=u.airDensity.value
       params[98]=rig?.elapsed.value??0
       params.set([u.snow.value,u.night.value,u.wetness.value,u.windTime.value],100)
       const castActors=batch.moving&&!u.fast.value&&u.sunlight.value>=.1&&u.sunDir.value.y>0
       if(castActors){
-        const eye=actorsLight(camera,u.sunDir.value)
+        const eye=actorsLight(camera,u.sunDir.value,town.width)
         transform(eye,156)
         // Orthographic clip W is always one, so its slot carries the radius.
         params[171]=eye.right

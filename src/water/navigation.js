@@ -9,11 +9,32 @@ import {path} from '../landscape/cover.js'
 import {pound,lower,sheepwash,isisPaths,lockBridge} from '../survey/canalSurvey.js'
 import {isisApproach} from './isis.js'
 import {tree} from '../landscape/trees.js'
+import {material} from '../architecture/materials.js'
+
+// Jericho and Hythe Bridge. Keep the surveyed face and width, bringing
+// the backing masonry up under each jointed coping. The depth of the
+// wet brickwork and positions of the timber repairs are inferred.
+const soaked=material('brick','#594538'),wash=material('brick','#79513d')
+const brick=material('brick','#92634e'),cap=material('weatheredAshlar','#baa687')
+const heart=material('wood','#71553d'),soakedOak=material('wood','#47392b')
+function retainingEdge(edge,k,r,d,quay){
+  edge.box(0,-.39,k*r,d+.041,.87,.33,quay?soaked:soakedOak)
+  if(quay){
+    edge.box(0,.091,k*r,d+.015,.092,.322,wash)
+    edge.box(0,.249,k*r,d+.012,.224,.32,brick)
+    const n=Math.ceil(d/1.15)
+    for(let j=0;j<n;j++)edge.box(d*((j+.5)/n-.5),.407,k*r,d/n-.012,.11,.47,cap)
+  }else{
+    edge.box(0,.118,k*r,d-.007,.148,.32,soakedOak)
+    edge.box(0,.279,k*r,d-.009,.164,.32,heart)
+    edge.box(-d/2,.03,k*(r-.193),.138,.76,.124,soakedOak)
+  }
+}
 
 export function navigation(s){
   for(const [line,width] of isisPaths)path(line,width)
   isisApproach(s)
-  const oak='#624831',tar='#353331',stone='#a99578',iron='#343b38'
+  const tar='#353331',stone='#a99578',iron='#343b38'
   const crossings=[[-646,-827,7],[-548,-80,7],[-147,151,8],[-594,-819,7],[...lockBridge,4]]
   for(const [line,radius] of [[pound,5],[lower,8.5],[sheepwash,7]]){
     for(let i=1;i<line.length;i++){
@@ -36,8 +57,7 @@ export function navigation(s){
         const edge=placed(wall,a,b,Math.atan2(z-Z,X-x),top-wall.height)
         for(const k of [-1,1]){
           if(line===pound&&b> -170&&b< -135&&k>0)continue
-          edge.box(0,-.23,k*r,d+.07,1.19,.32,quay?'#876850':oak)
-          if(quay)edge.box(0,.414,k*r,d-.025,.096,.47,stone)
+          retainingEdge(edge,k,r,d,quay)
           if(j%3===1)edge.cyl(0,.31,k*(r-.24),.12,.14,.86,tar,8)
         }
       }

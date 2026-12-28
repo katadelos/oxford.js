@@ -2,6 +2,7 @@ import {Color} from 'three'
 import {run,groundLevel} from '../../architecture/range.js'
 import {mouldings} from '../../architecture/nearby.js'
 import {path} from '../../landscape/cover.js'
+import {wetRoot} from '../../landscape/sedges.js'
 import {plantings} from '../../landscape/v2/habitat.js'
 import {plantStand} from '../../landscape/v2/trees.js'
 import {laidHedge} from '../../landscape/v2/hedges.js'
@@ -102,12 +103,17 @@ export function margin(points,wet){
       const phase=2.9*rand(),z=.43*Math.sin(x*.67)+.53*rand()-.27
       const extent=.56+.38*Math.sin(x*.93+phase*.44)+.19*rand()
       if(extent<.43)continue
-      const y=groundLevel(f,x,z)
-      const h=(wet?.86:.48)*extent*(.47+.53*current.growth)
+      const bank=wet?wetRoot(...f.survey(x,z)):undefined
+      // At Witney only the marked pockets below the path retain a
+      // little short growth. Keep the wheel cheek and the tread clear.
+      if(bank?.tread>.04||bank?.firm&&bank.distance<.68)continue
+      const y=bank?bank.height-f.datum-.038:groundLevel(f,x,z)
+      const short=bank?.firm
+      const h=(short?.32:wet?.86:.48)*extent*(.47+.53*current.growth)
       for(let j=0;j<(wet?14:9);j++){
         const a=j*2.4+phase,s=Math.sin(a),c=Math.cos(a)
         const spread=(.13+rand()*.22)*extent,H=h*(.68+.32*rand())
-        const width=wet?.024:.016,base=.08+rand()*.084
+        const width=short?.009:wet?.018:.016,base=wet?.018+rand()*.024:.08+rand()*.084
         function at(r,height,side=0){
           return [x+c*(base+spread*r)+side*s,y+H*height,z+s*(base+spread*r)-side*c]
         }

@@ -2,6 +2,7 @@ import {facade,facingDepth,panels} from '../core/facade.js'
 import {building} from './building.js'
 import {gableFace} from './gable.js'
 import {roofPlanes} from './roofs/roofPlanes.js'
+import {eavesBoards} from './roofs/cover.js'
 import {run,face,passage,pitch,pi,sides,trim} from './range.js'
 
 // The street and rear own the corners. Keep return stations measured
@@ -29,6 +30,7 @@ export function returnWall(plane,{width,base,eaves,wall,rise,rakeRun},{depth,lef
     const mid=(eaves+head)/2
     return upper(x,mid,w,2*(mid-eaves))
   }
+  plane.cut.openings=lower.openings
 }
 
 // Keep the plate in one piece except where a return light cuts through
@@ -74,7 +76,7 @@ export function streetRange(site,s=run(...site.from,...site.to),buildRoof){
   if(buildRoof)buildRoof(s,{width:s.w,depth,eaves,rise,rakeRun,colour:cover})
   else if(hip)roofPlanes(s,{wings:[{width:s.w+.34,depth:depth+.34,z:-depth/2,y:eaves,
     rise,hip:Math.min(s.w,depth)/2}],thickness:.11,colour:cover})
-  else pitch(s,0,eaves,-depth/2,s.w,depth,rise,cover,gableWall,sides.filter(k=>!gableEnds.includes(k)))
+  else pitch(s,0,eaves,-depth/2,s.w,depth,rise,cover,gableWall,sides.filter(k=>!gableEnds.includes(k)),gableEnds)
 
   function longWall(id,plane,d){
     plane.cut=facade(plane,s.w,eaves,base,wall,d)
@@ -93,7 +95,8 @@ export function streetRange(site,s=run(...site.from,...site.to),buildRoof){
     ends[k].facing=facing
   }
   if(site.eavesTrim!==false){
-    if(gableEnds.length)s.beforeBatch(()=>eavesBoard(s,depth,eaves,ends))
+    if(!hip&&!buildRoof)eavesBoards(s,depth,eaves,rise,cover,wall)
+    else if(gableEnds.length)s.beforeBatch(()=>eavesBoard(s,depth,eaves,ends))
     else eavesBoard(s,depth,eaves,ends)
   }
   return site.gableEnds?{model,front,rear,ends}:{model,front,rear}

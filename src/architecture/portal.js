@@ -82,6 +82,15 @@ function shell({width,height,depth,gates,wicket,spring,stone,trim,continued},hea
     // A full-height pocket behind the front arch takes the folded
     // gate leaves, including their pointed upper corners.
     const vaults=gates?[[0,-.45],[-.64-r,-depth]]:[[0,-depth]]
+    // Return the arch into both ends of the gate pocket. Keep the
+    // arrises outside the full clear intrados and inside the 90 mm
+    // hinge allowance. The width of the dressed beds is inferred.
+    if(gates&&depth>r+.72){
+      for(const [end,k] of [[-.45,-1],[-.64-r,1]]){
+        const margin=[[0,0],[0,.023],[.036,.059],[.18,.059],[.214,.03],[.214,-.003]]
+        sweep(path,margin.map(([u,z])=>[u,end+k*z]),stone)
+      }
+    }
     for(let i=1;i<head.length;i++){
       const [x,y]=head[i-1],[u,v]=head[i]
       for(const [a,b] of vaults){

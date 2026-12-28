@@ -245,8 +245,9 @@ export function goods(f,x,y,i,row,{trade,name='',handbills,hatsOnly}){
     case 'cigars':
       for(let j=0;j<2+n%4;j++){
         const u=x+.022*Math.sin(n+j)
-        f.box(u,y+.042+j*.087,.361,.38,.081,.261,show(j%2?tan:oak))
-        f.box(u,y+.043+j*.087,.496,.118,.045,.012,brass)
+        const level=y+(j+.5)*.081
+        f.box(u,level,.361,.38,.081,.261,show(j%2?tan:oak))
+        f.box(u,level,.496,.118,.045,.012,brass)
       }
       break
     case 'robes':

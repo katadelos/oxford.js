@@ -1,10 +1,11 @@
-import {placed} from '../core/placement.js'
+import {placed,retain} from '../core/placement.js'
 import {panels,facingDepth} from '../core/facade.js'
 import {clearPane} from './plateGlass.js'
 import {sides} from './range.js'
+import {material} from './materials.js'
 
 const lime='#d2cbb6',wood='#695140',iron='#393c37'
-const casing={ornament:iron},linings=['#90755b','#94795f','#8d7359','#977d63']
+const casing={ornament:iron},linings=['#90755b','#94795f','#8d7359','#977d63'].map(c=>material('wood',c))
 
 // Back the outer masonry in limewash. Both layers use the measured
 // apertures, including doors in a rear elevation or lights in a gable.
@@ -26,7 +27,7 @@ export function workroomLight(f,{x,y,width,height,rows}){
     f.box(x,y+(j/rows-.5)*height,-.157,width,.024,.032,casing)
 }
 
-function entrance(f,id,x,door,base,level){
+function entrance(f,id,x,door,base,level,plinthDepth){
   const {width:w,length}=door,h=2.48,dy=door.level-level
   f.cut(x,base+h/2,w,h)
   f.part(id,{kind:'passage',x,y:base+h/2,width:w,height:h})
@@ -43,11 +44,19 @@ function entrance(f,id,x,door,base,level){
       f.box(x,h-.65,(i+.5)*length/n,w+.19,1.3,length/n,'#968c79')
     }
   }
+  // Carry the strap round a pintle above the projecting foot. Neither
+  // folded leaf nor hinge intrudes into the measured loading opening.
+  const pivot=retain(f,id+'-pintles'),z=plinthDepth+.064
   for(const k of sides){
     const leaf=Math.min(w/2,(f.w/2-k*x-w/2)-.21),u=x+k*(w+leaf)/2
-    f.box(u,base+h/2,.067,leaf,h-.09,.11,wood)
-    for(const j of sides)f.box(u,base+h/2+j*.79,.136,leaf,.12,.058,iron)
-    f.beam(u-.44*leaf,base+h/2-k*.75,.139,u+.44*leaf,base+h/2+k*.75,.139,.089,'#795f46')
+    f.box(u,base+h/2,z,leaf,h-.09,.11,wood)
+    for(const j of sides){
+      const a=x+k*(w/2+.041),y=base+h/2+j*.79
+      f.box(u,y,z+.069,leaf,.12,.058,iron)
+      pivot.box(a,y-.087,(z+.056)/2,.072,.082,z+.084,iron)
+      pivot.cyl(a,y-.005,z+.067,.037,.037,.205,iron,8)
+    }
+    f.beam(u-.44*leaf,base+h/2-k*.75,z+.072,u+.44*leaf,base+h/2+k*.75,z+.072,.089,'#795f46')
   }
 }
 
@@ -61,7 +70,7 @@ function pendant(f,x,y,z,top){
     f.beam(x+i*.086,y-.129,z+j*.086,x+i*.13,y+.126,z+j*.13,.021,casing)
 }
 
-export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHeight,workroom:room}){
+export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHeight,workroom:room,plinthDepth=0}){
   const {level,doors,ceiling,lamps,upstairs,highestLamp=Infinity}=room
   const {front,rear,ends}=range,w=front.w,base=level-front.datum,top=upstairs?eaves-.24-base:ceiling
   const floor=placed(front,0,0,0,base)
@@ -74,7 +83,7 @@ export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHei
     for(const door of doors.filter(d=>d.rear===back).sort((a,b)=>k*(a.x-b.x))){
       const x=k*door.x,left=x-door.width/2
       f.obstacle((edge+left)/2,-.2,left-edge,.4)
-      entrance(f,'entry-'+door.bay,x,door,base,level)
+      entrance(f,'entry-'+door.bay,x,door,base,level,plinthDepth)
       edge=x+door.width/2
     }
     f.obstacle((edge+w/2)/2,-.2,w/2-edge,.4)
@@ -94,13 +103,14 @@ export function workroom(range,{depth:d,bays,wall,eaves,levels=1,floor:storeyHei
     floor.box(0,ceiling-.035,-d/2,w-.75,.07,d-.75,'#998872')
     for(let z=.57;z<d-.4;z+=.446)floor.box(0,ceiling-.132,-z,w-.75,.136,.092,lime)
   }
+  const supports=retain(floor,'mill-columns')
   for(let i=1;i<bays;i++){
     const x=w*(i/bays-.5)
     floor.box(x,ceiling-.274,-d/2,.234,.176,d-.75,lime)
     for(const z of [-.57,.57-d]){
       floor.cyl(x,(ceiling-.36)/2,z,.079,.092,ceiling-.36,iron,8)
-      floor.cyl(x,.129,z,.117,.152,.258,iron,8)
-      floor.cyl(x,ceiling-.471,z,.19,.084,.231,iron,8)
+      supports.cyl(x,.129,z,.117,.152,.258,iron,8)
+      supports.cyl(x,ceiling-.471,z,.19,.084,.231,iron,8)
       floor.obstacle(x,z,.28,.28)
     }
   }

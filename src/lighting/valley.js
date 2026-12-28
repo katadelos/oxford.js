@@ -30,7 +30,7 @@ export function valleyDraws(){
     for(const mesh of group.children){
       const {groundLevels,horizonIndex}=mesh.userData
       if(!groundLevels||mesh.userData.grid)continue
-      const full=layout(mesh.geometry.index,groundLevels[index])
+      const full=layout(mesh.userData.surveyIndex,groundLevels[index])
       const sparse=index===3&&horizonIndex?layout(horizonIndex):full
       if(!page||page.size+full.vertices.length>65535)
         page={first:mesh,size:0,capacity:0,count:0}

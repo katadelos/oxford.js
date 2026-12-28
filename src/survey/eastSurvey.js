@@ -21,7 +21,9 @@ export const upperHigh=profiledStreet([
   [662.3,242.03,...standard],[682.9,238.41,...standard],[706.1,235.51,...standard],
   [729.6,234.03,...standard],[750,234.26,...standard],[770,235.73,...standard],
   [790,238.22,...standard],[806.8,241.1,...standard],queensLane
-],'centre-setts',x=>x>=641.8?{left:'profile'}:undefined)
+// Bellamy, 1899, POX0103629. The flags run back to the shops at
+// nos. 102–107, including the deeper setback outside George's.
+],'centre-setts',x=>x>=641.8?{left:'profile'}:x<590?{right:'frontage'}:undefined)
 // OS east plate. The south walk pinches against the Eastgate shops
 // and opens again opposite Magdalen. The gateway label hides part of
 // the kerb, interpolated between the visible dashes.

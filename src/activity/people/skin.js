@@ -68,6 +68,7 @@ const declarations=`
   attribute vec4 cycle, velocity, action;
   attribute vec3 leftFoot, rightFoot;
   attribute vec2 incline;
+  attribute vec4 soleGrade;
 
   // One filtered lookup per matrix row interpolates neighbouring keys.
   mat3x4 boneAt(float bone, float row){
@@ -79,15 +80,16 @@ const declarations=`
   mat3x4 bonePose(float bone, float row){
     if(action.x>0. && (bone==${rig.upperArm+1}. || bone==${rig.forearm+1}.))
       bone=(action.x==1.?${rig.caseArm}.:${rig.rainArm}.)+(bone==${rig.forearm+1}.?1.:0.);
-    if(cycle.z==0.)return boneAt(bone,action.y);
-    mat3x4 m=boneAt(bone,row);
-    if(cycle.z<1.)m=m*cycle.z+boneAt(bone,action.y)*(1.-cycle.z);
+    if(action.x>0. && bone==${rig.fingers+1}.)
+      bone=action.x==1.?${rig.caseFingers}.:${rig.rainFingers}.;
     bool canopy=action.y>=${rig.adjust*rows}. && action.y<${(rig.adjust+1)*rows}.;
-    bool gesture=canopy?(bone>=${rig.rainArm}. && bone<=${rig.parasol}.):
+    bool gesture=canopy?((bone>=${rig.rainArm}. && bone<=${rig.parasol}.) || bone==${rig.rainFingers}.):
       (bone==${rig.upperArm}. || bone==${rig.forearm}. || bone==${rig.fingers}.);
-    if(action.z>0. && gesture)
-      m=m*(1.-action.z)+boneAt(bone,action.y)*action.z;
-    return m;
+    float w=gesture?cycle.z*(1.-action.z):cycle.z;
+    if(w==0.)return boneAt(bone,action.y);
+    mat3x4 m=boneAt(bone,row);
+    if(w==1.)return m;
+    return m*w+boneAt(bone,action.y)*(1.-w);
   }
 `
 
@@ -97,6 +99,17 @@ const skin=`
   vColor.rgb*=cloth.rgb*(255./128.);
   vec3 point=position;
   if(binding.x==${rig.head}.){
+    if(binding.w<9.){
+      vec4 shape=texelFetch(wardrobe,ivec2(${rig.paints.indexOf('features')},int(cycle.w)),0);
+      float jaw=1.-smoothstep(1.51,1.564,point.y);
+      float width=1.+.045*shape.x*(1.-smoothstep(1.585,1.65,point.y))+.092*jaw*shape.y;
+      float mouth=(1.-smoothstep(.002,.014,abs(point.y-1.519)))*smoothstep(.098,.12,point.z);
+      point.y+=.0025*shape.w*mouth*smoothstep(.004,.026,abs(point.x));
+      point.z+=.004*shape.y*smoothstep(.097,.116,point.z)*(1.-smoothstep(1.498,1.514,point.y));
+      point.z+=.0045*shape.z*smoothstep(.13,.15,point.z)*(1.-smoothstep(.009,.027,abs(point.y-1.544)));
+      point.x*=width;
+      objectNormal.x/=width;
+    }
     // Rotate about the base of the skull, with roll about the gaze axis.
     vec3 c=cos(vec3(incline,velocity.w)),s=sin(vec3(incline,velocity.w));
     mat2 pitch=mat2(c.x,s.x,-s.x,c.x);
@@ -119,17 +132,35 @@ const skin=`
     pose=pose*(1.-w)+bonePose(binding.y,row)*w;
   }
   objectNormal=vec4(objectNormal,0.)*pose;
+  vec3 posed=vec4(point,1.)*pose;
+  if(binding.x==${rig.skirt}. && action.w>0.){
+    // Broad lap over both thighs. Wrap the cloth over the knee, compress
+    // the underside to the cushion and let the hem fall back to the boots.
+    float fall=1.-smoothstep(.38,.588,point.y);
+    float waist=smoothstep(.54,.945,point.y);
+    float seat=smoothstep(-.17,.145,point.z);
+    float skirtZ=.424+.6*point.z;
+    float lapZ=.337+.76*point.z-.35*waist;
+    float lapY=.46+.084*seat+.094*waist*waist;
+    vec3 lap=vec3(point.x*mix(.91,1.,waist),mix(lapY,point.y+.018,fall),mix(lapZ,skirtZ,fall));
+    if(action.y>=${rig.puntSeat*rows}. && action.y<${(rig.puntSeat+1)*rows}.){
+      lap.y+=(1.-waist)*mix(.193*seat,.292,fall);
+      lap.z+=.243*fall;
+    }
+    posed=mix(posed,lap,action.w);
+    float bend=1.35*(1.-fall)*(1.-waist);
+    mat2 turn=mat2(cos(bend),-sin(bend),sin(bend),cos(bend));
+    objectNormal=mix(objectNormal,vec3(normal.x,turn*normal.yz),action.w);
+  }
 `
 const vertex=`
-  vec3 transformed=vec4(point,1.)*pose;
+  vec3 transformed=posed;
   if(binding.x>=${rig.thigh}. && binding.x<=${rig.boot+1}.){
-    vec3 plant=mod(binding.x-${rig.thigh}.,2.)==0.?leftFoot:rightFoot;
+    bool left=mod(binding.x-${rig.thigh}.,2.)==0.;
+    vec3 plant=left?leftFoot:rightFoot;
+    vec2 grade=left?soleGrade.xy:soleGrade.zw;
+    plant.y+=dot(grade,position.xz-vec2(left?-.092:.092,0.))*(1.-smoothstep(.11,.23,position.y));
     transformed+=plant*(1.-smoothstep(.16,.86,position.y));
-  }
-  if(binding.x==${rig.skirt}. && action.w>0.){
-    // Fold the lower half of a seated skirt over the knees.
-    vec3 lap=vec3(point.x,point.y+.03,.42+point.z*.65);
-    transformed=mix(transformed,lap,action.w*(1.-smoothstep(.35,.55,position.y)));
   }
   if(action.z>0. && action.y>=${rig.salute*rows}. && action.y<${rig.gather*rows}.
      && binding.x==${rig.head}. && binding.w>=${rig.paints.indexOf('hat')}.){

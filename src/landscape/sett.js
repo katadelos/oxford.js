@@ -27,9 +27,10 @@ function granite(data){
     for(let i=1;i<=count;i++){
       const right=start+Math.round(pitch*i+(i===count?0:rand()*8-4))
       const end=i===count?first:(rand()-.5)*3
-      const base=126+rand()*40,warm=(rand()-.46)*21
+      const base=126+rand()*36,warm=(rand()-.46)*14
       const wear=2+rand()*2.4,crown=rand()*29
-      const bevel=rand()*1.9,tilt=rand()-.5,vein=rand()*(right-left),chip=rand()**3*2.7
+      const bevel=rand()*1.9,tilt=rand()-.5,vein=rand()*(right-left),chip=rand()**3*3.7
+      const quartz=rand()**4*27,press=rand()-.5
       for(let y=0;y<h;y++)for(let x=left-2;x<right+2;x++){
         const v=(y+.5)/h-.5
         const dx=x+.5-left-v*slant,rx=right+v*end-x-.5
@@ -43,13 +44,13 @@ function granite(data){
         const rise=lip*(2-lip)
         const fleck=rand()-.5
         const seam=Math.max(0,1-Math.abs(dx-vein+tilt*y))
-        const polish=11*tilt*v+13*seam
-        const tone=83+(base-83+polish)*rise+fleck*36+(rand()-.5)*22+
-          (y<h*.5?12:-12)*rise*(1-lip)+(fleck<-.38?-21:0)
+        const polish=17*tilt*v+quartz*seam+press*(dx-rx)
+        const tone=94+(base-94+polish)*rise+fleck*26+(rand()-.5)*14+
+          (fleck<-.41?-23:fleck>.39?12:0)
         data[k]=tone+warm+4+8*(1-rise)
         data[k+1]=tone
         data[k+2]=tone-warm-3-9*(1-rise)
-        data[k+3]=39+rise*(125+crown+polish)+fleck*19
+        data[k+3]=39+rise*(125+crown+polish*.65)+fleck*17
       }
       left=right
       slant=end
@@ -99,32 +100,42 @@ function river(data){
   }
 }
 
-// Broken road metal. A warm binder shows around the larger pale flints.
-// Keep the fine aggregate in alpha for paths, yards and the turf pass.
+// In a four metre bed, 1 pixel is just under 8 mm. Roll a blend of
+// angular spalls and screenings into packed fines. Project the facet,
+// rather than the mineral's colour, into the height channel; a dark
+// flint can stand as proud of the binder as a light limestone chip.
 function aggregate(data){
   const rand=random(1908)
   for(let i=0;i<data.length;i+=4){
-    const g=rand()-.5,v=139+g*45
+    const g=rand()-.5,v=140+g*28
     data[i]=v+12
     data[i+1]=v
     data[i+2]=v-16
-    data[i+3]=128+g*82
+    data[i+3]=113+g*41
   }
-  for(let i=0;i<35400;i++){
+  for(let i=0;i<32400;i++){
     const x=Math.floor(rand()*n),y=Math.floor(rand()*n)
-    const r=.7+rand()**3*2.7,h=r*(.52+rand()*.52)
-    const tilt=rand()-.5,tone=89+rand()*103
-    const warm=rand()*13-3,facet=rand()-.5
-    for(let j=-3;j<=3;j++)for(let u=-4;u<=4;u++){
-      const side=(u+j*tilt)/r,end=j/h
-      const edge=.59*Math.hypot(side,end)+.41*(Math.abs(side)+Math.abs(end))
-      if(edge>1.19)continue
+    const r=.66+rand()**3*2.95,h=r*(.48+rand()*.52)
+    const angle=rand()*Math.PI,s=Math.sin(angle),c=Math.cos(angle)
+    const shape=rand()*.45,tilt=rand()-.5,proud=34+rand()*52
+    const flint=rand()<.22,tone=flint?76+rand()*48:130+rand()*59
+    const warm=flint?rand()*9-4:rand()*14+1
+    const span=Math.ceil(r+.5)
+    for(let j=-span;j<=span;j++)for(let u=-span;u<=span;u++){
+      const side=(u*c+j*s)/r,end=(j*c-u*s)/h
+      const edge=Math.max(Math.abs(side+.17*end),Math.abs(end),
+        .68*(side+end)+shape,.71*(side-end)-shape*.3,-.84*side+.39*end)
+      if(edge>1.16)continue
       const k=4*(((y+j)&mask)*n+((x+u)&mask))
-      const v=tone-8*end+facet*(side>.03?23:-17)-13*edge+13*(rand()-.5)
-      data[k]=v+4+warm
-      data[k+1]=v
-      data[k+2]=v-5-warm
-      data[k+3]=134+1.04*(v-141)+28*(1-edge)
+      const lip=Math.min(1,(1.16-edge)*2.75)
+      const cleft=Math.abs(side+tilt*end-.18)
+      const v=tone+12*(rand()-.5)-11*cleft
+      const height=112+proud*lip*(1-.3*cleft+.32*end*tilt)
+      if(height<data[k+3])continue
+      data[k]=data[k]*(1-lip)+(v+warm)*lip
+      data[k+1]=data[k+1]*(1-lip)+v*lip
+      data[k+2]=data[k+2]*(1-lip)+(v-3-warm)*lip
+      data[k+3]=height
     }
   }
 }

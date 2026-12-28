@@ -60,37 +60,14 @@ export function marketHall(){
   const sides=[-1,1], pi=Math.PI
   // Council fig. 23, the clay tiles and channel beneath No. 98. Extend
   // that fragment across the hall on an estimated one-foot module.
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=512
-  const g=canvas.getContext('2d')
-  let grain=1909
-  const random=()=> (grain=grain*16807%2147483647)/2147483647
-  g.fillStyle='#776053'
-  g.fillRect(0,0,512,512)
-  for(let i=0;i<16;i++)for(let j=0;j<16;j++){
-    g.fillStyle=['#ae795f','#b6856b','#b88165','#b88670','#ad7e69'][Math.floor(random()*5)]
-    g.fillRect(j*32,i*32,31.2,31.2)
-    g.fillStyle='#ffe1b742'
-    g.fillRect(j*32,i*32,31,.8)
-  }
-  for(let i=0;i<12000;i++){
-    g.fillStyle=i%2?'#53301c20':'#ffebc237'
-    g.fillRect(random()*512,random()*512,random()*3,1.6)
-  }
-  const map=new THREE.CanvasTexture(canvas)
-  // The hall crosses the boundary between two painted street cells.
-  // Keep the floor and each shared aisle texture with their own bounds.
-  map.userData.local=true
-  map.colorSpace=THREE.SRGBColorSpace
-  map.wrapS=map.wrapT=THREE.RepeatWrapping
-  map.repeat.set(edge*2/4.88,83/4.88)
-  map.anisotropy=8
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(edge*2,83,1,1),new THREE.MeshStandardMaterial({map}))
+  const tile=new THREE.MeshLambertMaterial({color:'#b37e67'})
+  tile.defines={QUARRY_FLOOR:1}
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(edge*2,83),tile)
   const {position,uv}=floor.geometry.attributes
   for(let i=0;i<4;i++){
     const z=position.getY(i)>0?north(position.getX(i)):35
     position.setY(i,-z)
-    uv.setY(i,(35-z)/83)
+    uv.setXY(i,(edge+position.getX(i))/.305,(35-z)/.305)
   }
   floor.rotation.x=-pi/2
   floor.position.y=.025
@@ -99,21 +76,24 @@ export function marketHall(){
 
   // Sawdust lies thickest at the counters, scuffed through along the
   // walking line (Taunt HT11025). One shared scatter for the meat aisles.
+  let grain=1909
+  const random=()=> (grain=grain*16807%2147483647)/2147483647
   const dust=document.createElement('canvas')
   dust.width=256;dust.height=1024
   const ctx=dust.getContext('2d')
   for(let i=0;i<5000;i++){
     const x=random()*256,y=random()*1024
-    ctx.globalAlpha=Math.min(1,y/95,(1024-y)/95)*(.1+Math.abs(x-128)/420)
+    ctx.globalAlpha=Math.min(1,y/95,(1024-y)/95)*(.035+Math.abs(x-128)/360)
     ctx.fillStyle=i%3?'#ebd2a2':'#caa670'
     ctx.beginPath()
     ctx.ellipse(x,y,random()*17,random()*10,random()*pi,0,2*pi)
     ctx.fill()
   }
-  ctx.globalAlpha=.65
   for(let i=0;i<18000;i++){
+    const x=random()*256
+    ctx.globalAlpha=.17+Math.abs(x-128)/320
     ctx.fillStyle=i%2?'#fae5ba':'#9e7957'
-    ctx.fillRect(random()*256,random()*1024,2,1)
+    ctx.fillRect(x,random()*1024,1.3,.8)
   }
   // Feather the edges where the boards stand clear of the floor.
   ctx.globalAlpha=1

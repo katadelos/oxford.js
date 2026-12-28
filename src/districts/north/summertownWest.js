@@ -5,6 +5,7 @@ import {world} from '../../survey/southRoads.js'
 import {site} from '../../core/site.js'
 import {parcel,path,lawn,bed,oval,gravel} from '../../landscape/cover.js'
 import {tree} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
 import {landmarkTree} from '../../landscape/v2/trees.js'
 import {lamp} from '../central/pavement.js'
 import {run,face,shell,stack,sash,opening,door,arch,ash,trim,brick,oak,gilt,iron,slate,sides,pi} from '../../architecture/range.js'
@@ -23,7 +24,7 @@ const red='#a45542',stock='#ba976a',tile='#7e4d41',paper='#e7dcc0',green='#37504
 function plant(g,p,h){tree(g,...world(...p),h)}
 function hedge(p,q,h=1.43){
   const f=run(...p,...q)
-  f.box(0,h/2-.5,0,f.w,h+1,.65,'#4e6037')
+  gardenHedge([p,q],h,.59)
   f.obstacle(0,0,f.w,.65)
 }
 

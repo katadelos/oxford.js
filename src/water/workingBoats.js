@@ -2,7 +2,6 @@ import * as T from 'three'
 import {world,grid,angle} from '../survey/southRoads.js'
 import {tow as jerichoTow,hayfieldTow} from '../survey/canalSurvey.js'
 import {towpath} from '../survey/canalBanks.js'
-import {heightAt} from '../landscape/terrain.js'
 import {workingLock} from './canalLocks.js'
 import {canalTraffic} from './canalRoutes.js'
 import {narrowboat,boatman} from './narrowboat.js'
@@ -29,7 +28,7 @@ function lead(p){
   return horse
 }
 const rope=new T.LineBasicMaterial({color:0xa48b63})
-function tow(scene){
+function tow(scene,elevation){
   const horse=towHorse()
   const positions=new T.BufferAttribute(new Float32Array(27),3)
   const line=new T.Line(new T.BufferGeometry().setAttribute('position',positions),rope)
@@ -40,9 +39,11 @@ function tow(scene){
     horse.group.visible=line.visible=!!h
     if(!h)return
     const [x,z]=world(h.x,h.z)
-    horse.group.position.set(x,heightAt(x,z)+.066,z)
-    horse.group.rotation.y=-angle-h.heading
-    horse.step(dt,speed)
+    const yaw=-angle-h.heading,c=.65*Math.cos(yaw),s=.65*Math.sin(yaw)
+    const pitch=Math.atan2(elevation(x+c,z-s)-elevation(x-c,z+s),1.3)
+    horse.group.position.set(x,elevation(x,z),z)
+    horse.group.rotation.set(0,yaw,pitch,'YXZ')
+    horse.step(dt,speed,elevation)
     horse.group.updateMatrixWorld(true)
     horse.group.localToWorld(to.copy(horse.eye))
     vessel.localToWorld(from.set(5.749,1.617,0))
@@ -54,7 +55,7 @@ function tow(scene){
   }
 }
 const colours=['#275848','#973e30','#324c66','#653839']
-export function workingBoats(scene,material){
+export function workingBoats(scene,material,elevation){
   const {routes,locks,advance,nextBoat}=canalTraffic()
   const gates=locks.map(l=>workingLock(scene,l,material))
   const fleet=routes.flatMap(route=>route.boats.map((boat,i)=>{
@@ -86,7 +87,7 @@ export function workingBoats(scene,material){
     for(const ship of fleet){
       ship.group.visible=false
       const horse=pose(ship,camera,eye)
-      if(horse)ship.tow??=tow(scene)
+      if(horse)ship.tow??=tow(scene,elevation)
       ship.tow?.(ship.group,horse,dt,ship.boat.speed)
     }
   }

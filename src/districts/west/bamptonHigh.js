@@ -1,5 +1,10 @@
 import {face,pi,slate,stack,trim,iron,sides} from '../../architecture/range.js'
+import {stockSection} from '../../architecture/geometry/stock.js'
+import {material} from '../../architecture/materials.js'
+import {rubbleCorners} from '../../architecture/masonry/rubble.js'
+import {retain} from '../../core/placement.js'
 import {covering} from '../../architecture/roofs/cover.js'
+import {downpipe} from '../../architecture/roofs/rainwater.js'
 import {gravel,parcel,path} from '../../landscape/cover.js'
 import {boundary} from '../east/oldHeadingtonFabric.js'
 import {ashlar,rubble,honey,brick,wash,green,blue,umber,tile,reed,plot,light,entry,
@@ -8,21 +13,37 @@ import {ashlar,rubble,honey,brick,wash,green,blue,umber,tile,reed,plot,light,ent
 // Taunt POX0117365 (1890) and BCA 2018.1443 are the same view.
 // Tall letters on a suspended board. Leave the changing publican's
 // name off. The brewery board, hood and dormers belong to this end,
-// not the next flush two-storey house along the row.
+// not the next flush two-storey house along the row. Retain the dark
+// plinth and the two projections over the door from Taunt. Depths,
+// terminal blocks and the section behind the hood are inferred.
 function newInn(){
   const source='POX0117365, POX0117371 (1890), BCA 2018.1443, NHLE 1053571'
   const {front:f,ends,rear}=plot('high/new-inn',[-19338.1,3316.7,-19350.36,3311.88],7.12,5.15,3.19,
     honey,tile,{source,ends:[-1,1],roof:atticRoof([-3.87,.09,3.96],[-5.45,5.45],1.73)})
+  rubbleCorners({front:f,rear,ends:{[-1]:ends[-1]}},honey,5.15)
   for(const x of [-3.89,3.79]){
     light(f,'tap-'+x,x,1.41,2.11,1.39,'casement',3,3)
     light(f,'inn-'+x,x,3.94,1.87,1.37,'casement',3,3)
+    f.box(x,2.204,-.032,2.487,.192,.172,trim)
+    f.box(x,4.712,-.035,2.199,.171,.161,trim)
     light(rear,'court-'+x,x,3.86,1.32,1.33,'casement',2,3)
   }
   entry(rear,'yard',-2.53,umber,1.14,2.05,0,'boarded')
   light(ends[-1],'end',0,5.89,.88,1.1,'casement',2,3)
-  entry(f,'bar',0,green,1.21,2.32)
-  f.box(0,2.61,.314,1.97,.192,.812,umber)
-  for(const k of sides)f.beam(k*.789,2.213,.044,k*.789,2.579,.61,.152,umber)
+  const head=entry(f,'bar',0,green,1.21,2.32)
+  const plinth=stockSection('inn-base',[[-.5,-.5],[.5,-.5],[.5,.443],[.455,.465],[.075,.5],[-.5,.5]])
+  const bar=retain(f,'bar-hood'),lead=material('lead','#67655b')
+  for(const k of sides){
+    const run=f.w/2-.768
+    f.box(k*(.768+run/2),.187,.031,run,.742,.166,plinth(material('weatheredAshlar','#84745f')))
+    bar.box(k*.804,head-.095,.061,.148,.453,.142,umber)
+    bar.box(k*.804,head+.089,.286,.152,.123,.636,umber)
+    bar.beam(k*.804,head-.232,.102,k*.804,head+.072,.469,.106,umber)
+  }
+  bar.box(0,head+.186,.309,1.97,.092,.745,umber)
+  bar.box(0,head+.24,.335,2.049,.059,.799,umber)
+  bar.box(0,head+.296,.357,2.111,.047,.835,lead,0,0,.048)
+  bar.box(0,head+.238,.768,2.111,.087,.027,lead)
   f.box(0,3.93,.051,5.031,1.815,.172,umber)
   f.sign("CLINCH'S ENTIRE",0,4.348,.148,4.93,.843,'#dfcead',iron)
   f.sign('EAGLE BREWERY · WITNEY',0,3.51,.148,4.93,.835,'#dfcead',iron)
@@ -99,9 +120,18 @@ export function highStreet(){
   yard('high/kitchen',[-19429,3272,-19428,3263],4,3.54,1.93,[1.16],honey,{stall:true})
   boundary([[-19414,3276],[-19412,3259],[-19401,3258],[-19402,3277]],1.41)
   pembreys()
-  cottages('high/new-inn-lane',[-19347.2,3300.4,-19334.3,3305.2],8.41,5.56,2.91,[5.4,-8.2],rubble,
+  const lane=cottages('high/new-inn-lane',[-19347.2,3300.4,-19334.3,3305.2],8.41,5.56,2.91,[5.4,-8.2],rubble,
     tile,{ends:[-1],next:[-19321,3310]})
-  cottages('high/bend',[-19334.3,3305.2,-19321,3310],6.87,5.06,3.54,[13],honey,tile,{previous:[-19347.2,3300.4]})
+  // At the change of depth and eaves, infer a thicker lower lift
+  // to the last house. Keep its upper work on the common line.
+  lane.course({from:lane.w*(5.4/13.6-.5),y:1.075,height:2.61,z:-.049,depth:.178,
+    material:material('rubble','#af9e84')})
+  const bend=cottages('high/bend',[-19334.3,3305.2,-19321,3310],6.87,5.06,3.54,[13],honey,tile,{previous:[-19347.2,3300.4]})
+  // Taunt POX0117365 and 371 show pipes marking changes of eaves.
+  // Infer a separate outlet from the low gutter at this party line.
+  const outlet=.14-bend.w/2
+  downpipe(bend,{head:false,radius:.048,path:[[outlet,4.91,.137],[outlet,4.79,.137],
+    [outlet,4.709,.081],[outlet,.771,.081],[outlet,.64,.123],[outlet,.171,.123],[outlet,.089,.209]]})
   yard('high/lane-barn',[-19345,3297,-19343,3288],5.77,3.71,2.06,[0])
   cottages('high/south-corner',[-19399.5,3300.6,-19422.7,3302.9],7.69,5.48,2.98,[7,-6.6,9.5],rubble,tile,{ends:[-1]})
   cottages('high/south-front',[-19372,3305.2,-19390,3303.1],8.18,5.67,2.9,[10,-8],wash,slate,{previous:[-19359.37,3308.1]})

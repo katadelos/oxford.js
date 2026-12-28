@@ -2,13 +2,15 @@ import * as T from 'three'
 import {puntRoutes} from '../water/puntRoutes.js'
 import {level} from '../water/channelLevels.js'
 import {figures} from './figures.js'
+import {character,punter} from './people/palette.js'
+import {forearm,punt,puntSeat} from './people/rig.js'
 
 // Taunt, Historic England CC73/01478 (Cherwell, 1890), Harris's Folly
 // Bridge hire office (1907). Oxford convention: stand on the sloping
 // floor opposite the till, with the passengers facing back towards you.
 // See thames.me.uk/s01675.htm. Parties, liveries and circuits inferred.
 const sides=[-1,1],tau=2*Math.PI
-const oak=0x94552d,deal=0xd29b61,linen=0xf3e7ce,ink=0x282329,straw=0xe7bd75
+const oak=0x94552d,deal=0xd29b61,ink=0x282329
 const colours=[0x244f47,0x903d36,0x314666,0x795368,0x88612b]
 
 // A pair of thin crests running out from the bow and fading aft.
@@ -42,7 +44,7 @@ export function punts(group,batches){
   const {routes,total}=puntRoutes(level)
   const wake=wakes(group,total)
   const bounds=new T.Sphere(new T.Vector3(),5),pose={center:bounds.center}
-  const root=new T.Matrix4(),torso=new T.Matrix4(),seat=new T.Matrix4(),look=new T.Matrix4()
+  const root=new T.Matrix4(),seat=new T.Matrix4()
   const {part,rod}=figures(batches,root)
   const box=(...args)=>part(root,3,...args)
   function hull(paint,close){
@@ -62,77 +64,50 @@ export function punts(group,batches){
     seat.makeRotationX(.13).setPosition(0,.17,-2.76).premultiply(root)
     part(seat,3,deal,0,0,0,1.11,.05,1.33)
     for(const z of [-1.38,.32,2.04])box(oak,0,.28,z,1.14,.073,.178)
-    box(paint,0,.199,1.39,1.07,.164,1.08)
+    box(paint,0,.199,1.562,1.07,.164,.736)
     box(paint,0,.455,1.94,1.07,.484,.12)
   }
-  function head(parent,face,band,locks,brim,close){
-    part(parent,0,face,0,.248,.019,.111,.144,.12)
-    part(parent,0,locks,0,.289,-.028,.121,.122,.115)
-    part(parent,1,straw,0,.356,0,brim,.021,brim)
-    part(parent,1,straw,0,.413,0,.137,.099,.139)
-    part(parent,1,band,0,.388,0,.14,.037,.141)
-    if(close){
-      part(parent,0,face,0,.244,.139,.017,.024,.023)
-      for(const s of sides)part(parent,0,ink,s*.045,.273,.133,.009,.007,.006)
+  const crew=Array.from({length:total},(_,i)=>{
+    const worker=character(238+i,punter)
+    worker.sit=0
+    worker.clip=punt
+    worker.weight=1
+    // These are the same seated figures as in the railway, with feet
+    // stretched forward on the low floor between the thwart and seat.
+    const visitors=[0,3,5,8,13,24].map(id=>character(id))
+    const passengers=Array.from({length:i%4===3?0:i%3===0?2:1},(_,j)=>{
+      const p=visitors[(i+j*2)%visitors.length]
+      p.scale=p.build=1
+      p.rest=puntSeat
+      return p
+    })
+    return {worker,passengers}
+  })
+  const platform=new T.Matrix4().makeRotationY(Math.PI/2).setPosition(.257,.165,-2.53)
+  const inverse=new T.Matrix4(),axis=new T.Vector3(),shoe=new T.Vector3(),end=new T.Vector3()
+  let grips
+  function party(crowd,id,t,phase){
+    const {worker,passengers}=crew[id]
+    grips??=sides.map((side,i)=>crowd.attachment(forearm+i,[.204*side,.694,.103]))
+    worker.cycle=phase
+    crowd.mounted(worker,root,platform,grips)
+    inverse.copy(root).invert()
+    const upper=grips[0].point.applyMatrix4(inverse),lower=grips[1].point.applyMatrix4(inverse)
+    axis.subVectors(upper,lower).normalize()
+    const bottom=-1.14+1.28*(T.MathUtils.smoothstep(phase,.5,.69)-T.MathUtils.smoothstep(phase,.89,1))
+    shoe.copy(lower).addScaledVector(axis,(bottom-lower.y)/axis.y)
+    end.copy(shoe).addScaledVector(axis,4.35)
+    rod(deal,...shoe,...end,.022)
+    rod(ink,...shoe,...end.copy(shoe).addScaledVector(axis,.17),.026)
+    for(let j=0;j<passengers.length;j++){
+      const p=passengers[j],x=passengers.length===1?0:(j?1:-1)*.259
+      p.look=.18*Math.sin(.74*t+p.phase)
+      p.restCycle=t*.141+p.phase
+      seat.makeRotationY(Math.PI).setPosition(x,-.177,1.603)
+      crowd.seated(p,root,seat)
     }
   }
-  function passenger(x,colour,face,turn,close){
-    seat.makeRotationY(Math.PI+turn).setPosition(x,.805,1.56).premultiply(root)
-    part(seat,0,colour,0,-.164,0,.208,.327,.146)
-    part(seat,0,colour,0,-.417,.252,.237,.139,.476)
-    part(seat,0,linen,0,.035,0,.193,.094,.142)
-    part(seat,0,0x493124,0,.247,-.122,.092,.083,.091)
-    head(seat,face,colour,0x563624,.216,close)
-    for(const s of sides){
-      part(seat,0,colour,s*.2,-.107,.047,.067,.214,.094,s*.089)
-      part(seat,0,colour,s*.168,-.285,.181,.066,.069,.161)
-      part(seat,0,face,s*.127,-.293,.318,.05,.046,.074)
-      part(seat,0,ink,s*.105,-.612,.755,.068,.061,.125)
-    }
-  }
-  const {smoothstep,lerp}=T.MathUtils
-  function punter(phase,travel,paint,face,close){
-    // Plant the shoe alongside the punter’s foot. During the drive the
-    // hull slides past the shoe. Lift it clear before swinging it forward.
-    const lift=smoothstep(phase,.5,.69),recover=smoothstep(phase,.59,.91)
-    const footZ=-2.12-travel*(1-recover)
-    const footY=-1.14+1.28*(lift-smoothstep(phase,.89,1))
-    const drive=smoothstep(phase,0,.5)-recover
-    const gripY=1.58-.42*drive+.23*(lift-recover)
-    const gripZ=-2.17-.49*drive
-    const angle=Math.atan2(gripZ-footZ,gripY-footY)
-    const dy=Math.cos(angle),dz=Math.sin(angle)
-    const x=.707
-    rod(deal,x,footY,footZ,x,footY+4.35*dy,footZ+4.35*dz,.024)
-    rod(ink,x,footY,footZ,x,footY+.17*dy,footZ+.17*dz,.029)
-    const hip=-2.49-.1*drive
-    for(const s of sides){
-      const z=-2.53+s*.216
-      const ankle=.26-.13*(z+2.76)
-      part(root,0,ink,.184+s*.101,ankle,z,.083,.066,.148)
-      rod(0x414353,.184+s*.101,ankle,z,.19+s*.095,1.055,hip,.083)
-    }
-    part(root,0,0x414353,.194,1.031,hip,.188,.119,.139)
-    const chest=hip+.106-.116*drive
-    torso.makeRotationY(1.27).setPosition(.25,1.49-.048*drive,chest).premultiply(root)
-    part(torso,0,linen,0,-.158,0,.225,.355,.148)
-    part(torso,0,linen,0,-.009,0,.245,.131,.146)
-    part(torso,1,paint,0,-.389,0,.207,.078,.138)
-    part(torso,0,paint,0,.026,.136,.063,.031,.025)
-    look.makeRotationY(-.84+.53*drive).premultiply(torso)
-    head(look,face,paint,0x593422,.178,close)
-    for(const s of sides){
-      const y=gripY+s*.184*dy,z=gripZ+s*.184*dz
-      const shoulder=chest+s*.192
-      const elbow=lerp(shoulder,z,.5)+s*.115
-      const height=(y+1.46)/2-.198
-      rod(linen,.25,1.46,shoulder,.458,height,elbow,.078)
-      part(root,0,linen,.458,height,elbow,.078,.078,.078)
-      rod(face,.458,height,elbow,x,y,z,.051)
-      part(root,0,face,x,y,z,.055,.062,.056)
-    }
-  }
-  return function afloat(time,eye,view){
+  return function afloat(time,eye,view,crowd){
     wake.count=0
     for(const route of routes){
       if(route.bounds.distanceToPoint(eye)>340)continue
@@ -140,18 +115,13 @@ export function punts(group,batches){
         route.sample(i,time,pose)
         const distance=eye.distanceTo(bounds.center)
         if(distance>340||!view.intersectsSphere(bounds))continue
-        const {t,phase,travel,id,u}=pose
+        const {t,phase,id,u}=pose
         root.makeRotationY(route.heading(u)).setPosition(bounds.center)
         if(distance<145)wake.setMatrixAt(wake.count++,root)
         root.multiply(seat.makeRotationZ(.011*Math.sin(tau*phase)))
         const paint=colours[id%5],close=distance<65
         hull(paint,close)
-        punter(phase,travel,paint,id%3?0xcc926e:0xb37b5c,close)
-        if(id%4!==3){
-          const pair=id%3===0
-          passenger(pair?-.255:0,colours[(id+1)%5],0xd49e7c,.18*Math.sin(.74*t),close)
-          if(pair)passenger(.255,colours[(id+2)%5],0xbf8868,.24,close)
-        }
+        party(crowd,id,t,phase)
       }
     }
     wake.visible=wake.count>0

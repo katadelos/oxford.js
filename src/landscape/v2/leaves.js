@@ -174,14 +174,21 @@ export function leafShoot(rand,len,count,dimensions,pinnate=false){
     const right=new T.Vector3(-Math.sin(az),0,Math.cos(az)).applyAxisAngle(axis,rand()*1.3-.65)
     const normal=right.clone().cross(axis)
     const root=pinnate?len*(.18+.82*Math.floor(j/2)/((count-1)/2)):len*(.05+.94*(1-(1-j/count)**1.44))
+    // The two sides of a midrib catch the sky at different angles. A
+    // blade opens at the shoulder, then rolls and sags towards its tip.
+    // Keep the same random sequence for the growth and reduction passes.
     const value=.82+.29*rand(),tile=j%4
+    const twist=.23*Math.sin(az*1.7+tile),cup=.13+.057*Math.cos(az*3)
+    const fall=.21+.095*Math.cos(az*1.4)
     for(const t of [0,.54,1])for(const side of [-1,0,1]){
       const v=axis.clone().multiplyScalar(length*t).addScaledVector(right,side*width*.5)
-      v.addScaledVector(normal,.105*width*Math.abs(side)-.21*length*t*t)
+      const roll=cup*Math.abs(side)+twist*side*(t-.28)
+      v.addScaledVector(normal,width*roll-length*fall*t*t)
       arms.push(v.x,v.y,v.z)
       v.y+=root
       p.push(...v)
-      tint.push(value*(.91+.13*t),value,.88*value)
+      const light=value*(.85+.19*t+.12*roll)
+      tint.push(light*(.89+.18*t),light,light*(1.13-.16*t))
       uv.push((tile%2+.5+.49*side)/2,(1-Math.floor(tile/2)+t)/2)
       if(t&&side!==-1){
         const k=p.length/3-1
@@ -190,6 +197,7 @@ export function leafShoot(rand,len,count,dimensions,pinnate=false){
     }
   }
   const g=new T.BufferGeometry()
+  g.userData.blade=true
   for(const [name,data] of Object.entries({position:p,uv,color:tint,twigOffset:arms}))
     g.setAttribute(name,new T.Float32BufferAttribute(data,name==='uv'?2:3))
   g.setIndex(indices)
@@ -202,6 +210,7 @@ export function leafShoot(rand,len,count,dimensions,pinnate=false){
 // normals, texture coordinates and offsets from the moving petiole.
 export function flatShoot(shoot){
   const g=new T.BufferGeometry(),indices=[]
+  g.userData.blade=true
   for(const [name,attr] of Object.entries(shoot.attributes))g.setAttribute(name,attr)
   for(let i=0;i<shoot.attributes.position.count;i+=9)indices.push(i,i+2,i+8,i,i+8,i+6)
   g.setIndex(indices)

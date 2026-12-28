@@ -35,7 +35,7 @@ fn bank(p:vec2f)->f32{
   return .66*a.x+.34*billow(turn*(p*2.13+.15*a.yz)).x;
 }
 fn skyExposure(n:vec3f)->f32{
-  let vault=.81+.19*n.y-.48*max(-n.y,0.)+.39*dot(n.xz,exposure[0].xy);
+  let vault=.80+.20*n.y-.33*max(-n.y,0.)+dot(n.xz,exposure[0].xy);
   return mix(clamp(vault,.19,1.24),1.,view.skyLight.w);
 }
 
@@ -43,53 +43,56 @@ fn shadowBorder(p:vec3f)->f32{
   let d=abs(vec3f(p.xy,2.*p.z-1.));
   return smoothstep(.76,.985,max(max(d.x,d.y),d.z));
 }
-fn penumbra(near:vec3f,p:vec3f)->f32{
-  let uv=near.xy*vec2f(.5,-.5)+.5;
-  let size=vec2f(textureDimensions(street));
-  let pixel=uv*size;
-  let gap=near.z-min(
-    min(textureLoad(street,vec2i(pixel+vec2f(-1.65,-1.65)),0),
-        textureLoad(street,vec2i(pixel+vec2f( 1.65,-1.65)),0)),
-    min(textureLoad(street,vec2i(pixel+vec2f(-1.65, 1.65)),0),
-        textureLoad(street,vec2i(pixel+vec2f( 1.65, 1.65)),0)));
-  let radius=exposure[1].x*(.74+1.9*smoothstep(.001,.055,gap));
-  let clip=view.clip*vec4f(p-view.eye.xyz,1.);
-  let screenXY=(clip.xy/clip.w*vec2f(.5,-.5)+.5)/view.size.xy;
-  let angle=6.283*fract(52.982*fract(dot(screenXY,vec2f(.06711,.00584))));
-  let dir=vec2f(cos(angle),sin(angle))*radius/size;
-  let rotation=mat2x2f(dir,vec2f(-dir.y,dir.x));
-  let reference=near.z+exposure[1].z;
-  var total=0.;
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.1767766953,0.0000000000),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.2257725315,0.2068257283),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.0345588632,-0.3937716061),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.2845706709,0.3711742962),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.5222241399,-0.0923761972),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.4946984799,-0.3146832923),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.1654701512,0.6155263544),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.3155587101,-0.6075992306),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.6846436541,0.2500368158),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.7122626946,0.2940043725),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.3433638093,-0.7337298846),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.2537233208,0.8089403036),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.7647464753,-0.4431981645),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(0.8971438131,-0.1972226319),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.5475223508,0.7787716120),reference);
-  total+=textureSampleCompareLevel(street,compare,uv+rotation*vec2f(-0.1264736925,-0.9761007484),reference);
-  return total/16.;
+// Compare each texel with the receiver plane there. Testing the centre
+// depth across the whole footprint makes a sloping road shadow itself.
+fn shadowRow(i:vec2i,reference:vec4f)->vec4f{
+  return reference-vec4f(textureLoad(street,i,0),textureLoad(street,i+vec2i(1,0),0),
+    textureLoad(street,i+vec2i(2,0),0),textureLoad(street,i+vec2i(3,0),0));
+}
+fn penumbra(near:vec3f,n:vec3f)->f32{
+  let size=f32(textureDimensions(street).x);
+  let pixel=(near.xy*vec2f(.5,-.5)+.5)*size-.5;
+  let first=vec2i(floor(pixel))-1;
+  let dx=vec4f(-1.,0.,1.,2.)-fract(pixel.x);
+  let dy=vec4f(-1.,0.,1.,2.)-fract(pixel.y);
+  // Convert the normal to a depth gradient in texels. The orthographic
+  // width/depth ratio enters twice, once for each projection axis.
+  let span=exposure[1].w;
+  let normal=(view.light*vec4f(n,0.)).xyz;
+  // Bound the slope close to edge-on (~4 degrees in the street map).
+  let slope=normal.xy*vec2f(.5,-.5)*(span*span/(max(.00016,-normal.z)*size));
+  let z=near.z+exposure[1].z+dx*slope.x;
+  let a=shadowRow(first,z+dy.x*slope.y);
+  let b=shadowRow(first+vec2i(0,1),z+dy.y*slope.y);
+  let c=shadowRow(first+vec2i(0,2),z+dy.z*slope.y);
+  let d=shadowRow(first+vec2i(0,3),z+dy.w*slope.y);
+  // Estimate separation with the same taps, tapering the outer probes to
+  // zero as the footprint moves. A clear sun subtends a radius of .00465
+  // radians. Cloud softens the disc without blurring contact at a sill.
+  let outer=2.-abs(dy);
+  let gaps=max(a,vec4f(0.))*outer.x+max(b,vec4f(0.))*outer.y+
+    max(c,vec4f(0.))*outer.z+max(d,vec4f(0.))*outer.w;
+  let gap=dot(gaps,2.-abs(dx))*(.0625*size/span);
+  let radius=min(2.,1.10+.00465*gap*(exposure[1].x/1.65));
+  let wx=max(vec4f(0.),radius-abs(dx));
+  let wy=max(vec4f(0.),radius-abs(dy));
+  let zero=vec4f(0.);
+  let visibility=select(zero,vec4f(wy.x),a<=zero)+select(zero,vec4f(wy.y),b<=zero)+
+    select(zero,vec4f(wy.z),c<=zero)+select(zero,vec4f(wy.w),d<=zero);
+  return dot(visibility,wx)/(dot(wx,vec4f(1.))*dot(wy,vec4f(1.)));
 }
 fn movingShade(p:vec3f,n:vec3f)->f32{
   let radius=view.moving[3].w;
   if(radius==0.){return 1.;}
   let range=distance(p,view.eye.xyz)/radius;
   if(range>=1.45){return 1.;}
-  let q=(view.moving*vec4f(p+.018*n,1.)).xyz;
+  let q=(view.moving*vec4f(p+.010*n,1.)).xyz;
   let fade=max(smoothstep(1.1,1.45,range),shadowBorder(q));
   if(fade>=1.){return 1.;}
   let uv=q.xy*vec2f(.5,-.5)+.5;
-  let d=vec2f(.67,.31)/vec2f(textureDimensions(district));
+  let d=vec2f(.54,.22)/vec2f(textureDimensions(district));
   let v=vec2f(-d.y,d.x);
-  let z=q.z-.00024;
+  let z=q.z-.00013;
   let layer=i32(view.grid.w);
   let shade=textureSampleCompareLevel(district,compare,uv+d,layer,z)+
     textureSampleCompareLevel(district,compare,uv-d,layer,z)+
@@ -97,13 +100,13 @@ fn movingShade(p:vec3f,n:vec3f)->f32{
     textureSampleCompareLevel(district,compare,uv-v,layer,z);
   return mix(.25*shade,1.,fade);
 }
-fn sunVisibility(p:vec3f,n:vec3f)->f32{
+fn shadowVisibility(p:vec3f,n:vec3f)->f32{
   let near=(view.light*vec4f(p+exposure[1].y*n,1.)).xyz;
   let blend=shadowBorder(near);
   var local=1.;
   var wide=1.;
   if(blend<1.){
-    local=penumbra(near,p);
+    local=penumbra(near,n);
   }
   if(blend>0.&&view.grid.w>0.){
     let far=(view.town*vec4f(p+.18*n,1.)).xyz;
@@ -119,12 +122,16 @@ fn sunVisibility(p:vec3f,n:vec3f)->f32{
       wide=mix(shadow*.25,1.,fade);
     }
   }
-  var beam=mix(local,wide,blend)*movingShade(p,n);
+  return mix(local,wide,blend)*movingShade(p,n);
+}
+fn cloudTransmission(p:vec3f)->f32{
   let cloud=exposure[0].z;
-  if(cloud>.2&&cloud<.55&&exposure[0].w>.4){
-    beam*=1.-.68*smoothstep(.43,.64,cloudBank(cloudBase(p,view.sun.xyz,view.weather.w)).x);
-  }
-  return beam;
+  let broken=smoothstep(.14,.34,cloud)*(1.-smoothstep(.5,.68,cloud))*smoothstep(.08,.42,exposure[0].w);
+  if(broken<=0.){return 1.;}
+  return 1.-.68*broken*smoothstep(.43,.64,cloudBank(cloudBase(p,view.sun.xyz,view.weather.w)).x);
+}
+fn sunVisibility(p:vec3f,n:vec3f)->f32{
+  return shadowVisibility(p,n)*cloudTransmission(p);
 }
 
 fn lanternHue(t:f32)->vec3f{
@@ -255,22 +262,34 @@ fn nightLighting(p:vec3f,n:vec3f,eye:vec3f,tint:vec3f,lit:vec3f,kind:f32,fixture
   return lit+emission*(dusk*view.eye.w);
 }
 
+// One air column, on all quality settings. Keep the nearly linear
+// extinction of short paths and close the far view before the draw limit.
+fn aerialDepth(tau:f32)->f32{
+  let slope=mix(.78,.47,smoothstep(0.,.45,view.solar.w));
+  return tau*mix(tau,1.,slope*(1.-smoothstep(1.,2.,tau)));
+}
+fn horizonFade(d:f32)->f32{
+  // Fast mode clips at 2.3 / horizon.w. Reach the sky before that cut
+  // without thickening the air across the foreground.
+  return smoothstep(.60,2.24,d*view.horizon.w);
+}
 fn aerialLight(p:vec3f,colour:vec3f)->vec3f{
   let v=p-view.eye.xyz;
   let d=length(v);
-  let tau=d*view.horizon.w;
-  if(tau<.006){return colour;}
+  let tau=d*view.airDensity;
+  if(tau<.003){return colour;}
   let h=sqrt(saturate(vec2f(view.eye.y,p.y)/2500.));
   let column=textureSampleLevel(roomAtlas,glassSampler,(vec2f(.5,896.5)+h*vec2f(447.,127.))/vec2f(512.,1024.),0.).rgb;
-  let mist=smoothstep(.0007,.003,view.horizon.w);
+  let mist=smoothstep(.47,.91,view.solar.w);
   let particles=mix(column.g,column.b,mist*.72);
   // Molecular extinction depletes blue first on a long clear sightline.
   // The shallow aerosol layer is much more neutral, especially in mist.
   let density=mix(column.r*vec3f(.57,.92,1.54),vec3f(particles),.58+.39*mist);
-  let opticalDepth=tau*mix(.23+.77*tau,.48+.52*tau,mist);
-  let extinction=(1.-exp(-density*opticalDepth))*smoothstep(.006,.024,tau);
+  let opticalDepth=aerialDepth(tau);
+  let fade=horizonFade(d);
+  let extinction=max(vec3f(fade),(1.-exp(-density*opticalDepth))*smoothstep(.003,.018,tau));
   let direction=v/d;
-  let forward=max(0.,dot(direction,view.solar.xyz));
+  let forward=saturate(dot(direction,view.solar.xyz));
   let phase=1./(1.+16.*(1.-forward));
   var shaft=phase*(1.-view.zenith.w)*particles;
   if(view.sunTint.w>.5&&shaft>.18&&tau>.04&&d<420.){
@@ -286,10 +305,8 @@ fn aerialLight(p:vec3f,colour:vec3f)->vec3f{
   }
   // Match the sky at infinite depth and let the shadowed shaft term
   // contribute only through the visible part of the air column.
-  let square=forward*forward;
-  let glow=(1.-view.weather.y)*square*square*square*square*(1.-view.zenith.w);
-  let horizon=mix(view.horizon.rgb,view.sunTint.rgb,.39*glow)*(1.+.22*glow);
-  let sky=scatteredSky(direction,horizon,smoothstep(.035,.22,opticalDepth));
-  let air=sky+view.direct.rgb*shaft*.24*(1.-smoothstep(.6,2.,opticalDepth));
+  let horizon=skyHorizon(forward,solarStrength());
+  let sky=scatteredSky(direction,horizon,max(fade,smoothstep(.035,.22,opticalDepth)));
+  let air=sky+view.direct.rgb*shaft*.24*(1.-max(fade,smoothstep(.6,2.,opticalDepth)));
   return mix(colour,air,extinction);
 }

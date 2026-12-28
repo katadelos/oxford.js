@@ -69,3 +69,7 @@ export const millRace={
   from,to,a,b,yaw:Math.atan2(to[1]-from[1],to[0]-from[0]),water:windrushLevel(b),
   radius:2.41,width:1.81,floats:24,dip:.56,drive:7.18,radians:Math.PI/6
 }
+// Inferred service walk in the race frame. Turn behind the end post
+// of the island F.B. at (-12.11,9.95) before descending to the wheel.
+export const millPath=[[-16,11.64],[-14,11.38],[-11,11.1],[-9,10.31],[-4,6.72],
+  [4,6.84],[14,7.57],[29,8.55],[43,8.94]]

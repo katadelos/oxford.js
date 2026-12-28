@@ -32,16 +32,18 @@ export function sward(kind,close){
   // Below an ear the stalk stays thin. Above a reaped row leave blunt
   // broken ends and a few lengths of straw lodged between the drills.
   function drill(){
-    const cut=kind==='stubble',ear=kind==='grain',n=close?7:5
-    for(let row=0;row<4;row++)for(let i=0;i<n;i++){
-      const x=(row-1.5)*.25+(rand()-.5)*.07,z=(i+rand())/n-.5
+    // A distant patch spans twice the ground. Keep all eight drills
+    // in phase with the close stalks and thin along the rows instead.
+    const cut=kind==='stubble',ear=kind==='grain',n=close?7:3,rows=close?4:8
+    for(let row=0;row<rows;row++)for(let i=0;i<n;i++){
+      const x=(row+.5+(rand()-.5)*.28)/rows-.5,z=(i+rand())/n-.5
       const dir=rand()*Math.PI*2,h=.77+rand()*.32
-      const bend=(cut?.032:.056)*rand(),width=close?.006:.022
+      const bend=(cut?.032:.056)*rand(),width=close?.006:.013
       const stalk=ribbon(x,z,dir,rand()*.19),top=ear?h*.86:h
       stalk(0,-.16,width*(close?1.24:1.47),.35)
       if(!close){
-        stalk(bend,top,ear?.014:cut?.01:0,1.07)
-        if(ear)stalk(bend+.02,h,0,1.44)
+        stalk(bend,top,ear?.007:cut?.006:0,1.07)
+        if(ear)stalk(bend+.02,h,0,1.38)
         continue
       }
       stalk(bend,top,cut?.005:.003,.92)
@@ -101,7 +103,7 @@ export function sward(kind,close){
         const h=scale*(.57+.62*rand())*(low?.33+.24*rand():1)
         const r=(rush?.27:bent?.19:low?.145:.117)*(.41+.72*rand())
         const w=(close?(rush?.011:low?.007:.0045):.0095)*(.69+.58*rand())
-        blade(0,low?-.11:-.2,w,shade*.33)
+        blade(0,low?-.11:-.2,w,shade*(rush?.34:.51))
         if(close&&!low){
           blade(r*(.28+.18*rand()),h*.61,w*.79,shade*.77)
           if(rush)blade(r*.63,h*.83,w*.49,shade)

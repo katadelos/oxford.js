@@ -1,6 +1,7 @@
 import {indexedSurface} from '../../core/indexedSurface.js'
 import * as T from 'three'
 import {random} from './wood.js'
+import {earthRows,quickset} from './hedgeBank.js'
 
 // Survey x runs from -5.4 to +5.4 m. The caller fits the section to the
 // grade. All levels use the same bearing, full width and opening planes.
@@ -205,37 +206,21 @@ function fence(face,detail){
 function earth({face,vertex,indices},detail,ditch,ends){
   // Leave the wet slot on the terrain between the spoil lips. A bank
   // beneath a quickset has a shaded centre and a longer rough shoulder.
-  const near=detail==='near',far=detail==='horizon'
-  const n=near?15:far?1:4
+  const far=detail==='horizon'
   const profiles=ditch?sides.map(k=>[
     [k*.082,-.4,0x625735],[k*.153,.53,0x655633],[k*.216,1,0x798248],
     [k*.325,.81,0x82894b],[k*.5,-1.15,0x707838]
-  ]):[[
-    [-.5,-.67,0x81894b],[-.33,.51,0x717c3d],[-.2,.76,0x61582f],
-    [0,.8,0x675933],[.16,.88,0x747942],[.32,.61,0x818948],[.5,-.67,0x7b8043]
-  ]]
+  ]):[quickset]
   for(const profile of profiles){
     if(far&&ditch)profile.splice(1,1)
-    const rand=random(profile[0][0]<0?8327:156)
-    // At a gate the bank wears back into the cartway. Leave the feet
-    // of the spoil in place and lower the crest into the verge.
-    const stations=Array.from({length:n+1},(_,i)=>span*i/n-end)
-    if(!far&&ends&1)stations.splice(1,0,.36-end)
-    if(!far&&ends&2)stations.splice(-1,0,end-.36)
-    for(const [i,x] of stations.entries()){
-      const inside=i>0&&i<stations.length-1
-      const rise=inside?.88+.18*rand():1
-      const taper=far?1:Math.min(1,ends&1?(x+end)/.81:1,ends&2?(end-x)/.81:1)
-      const row=profile.map(([z,y])=>[x,y>0?taper*rise*y-(1-taper)*.46:y,
-        z+(inside&&y>0?.042*(rand()-.5):0)])
-      if(!i&&taper)face(0x818948,row)
-      // Shared sections keep the cut banks rounded and carry the wet
-      // stain continuously up from the slot to the drier grass.
+    const rows=earthRows(profile,detail,ends)
+    for(const [i,{row,light}] of rows.entries()){
+      if(!i&&(far||!(ends&1)))face(0x818948,row)
       for(let j=0;j<row.length;j++){
-        const q=vertex(row[j],profile[j][2],near?.935+.12*rand():1),p=q-row.length
+        const q=vertex(row[j],profile[j][2],light[j]),p=q-row.length
         if(i&&j)indices.push(p-1,q-1,q,p-1,q,p)
       }
-      if(i===stations.length-1&&taper)face(0x818948,row)
+      if(i===rows.length-1&&(far||!(ends&2)))face(0x818948,row)
     }
   }
 }

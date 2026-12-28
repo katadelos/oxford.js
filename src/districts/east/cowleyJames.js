@@ -2,6 +2,9 @@ import {material} from '../../architecture/materials.js'
 import {ironwork} from '../../architecture/railings.js'
 import {streetRange} from '../../architecture/stoneRange.js'
 import {crossGable} from '../../architecture/gable.js'
+import {mouldings} from '../../architecture/nearby.js'
+import {retain} from '../../core/placement.js'
+import {Color} from 'three'
 import {run,face,groundLevel,gradedSill,brickHead,stack,slate,iron,sides} from '../../architecture/range.js'
 import {cowleyWest as w} from '../../survey/eastStreetSurvey.js'
 
@@ -64,13 +67,14 @@ function fence(f,x,width,door,z,wall,rail=false,flags=true){
 
 function discharge(f,x,eaves){
   const y=groundLevel(f,x,.22)+.123
-  f.beam(x,eaves-.14,.2,x,eaves-.42,.096,.085,iron)
-  f.cyl(x,(eaves-.42+y)/2,.096,.046,.046,eaves-.42-y,iron,7)
-  f.beam(x,y,.096,x,y-.083,.236,.089,iron)
+  const pipe=retain(f,'rainwater')
+  pipe.beam(x,eaves-.14,.171,x,eaves-.42,.096,.085,iron)
+  pipe.cyl(x,(eaves-.42+y)/2,.096,.046,.046,eaves-.42-y,iron,7)
+  pipe.beam(x,y,.096,x,y-.083,.236,.089,iron)
 }
 
 function gutters(f,eaves){
-  f.box(0,eaves-.14,.172,f.w,.121,.135,iron)
+  f.box(0,eaves-.14,.153,f.w,.121,.135,iron)
 }
 
 function gardenReturn(a,b,wall){
@@ -79,6 +83,33 @@ function gardenReturn(a,b,wall){
   corner.box(0,.624,0,corner.w,.094,.261,dress)
   corner.obstacle(0,0,corner.w,.24)
   ironwork(corner,{x:-corner.w/2,width:corner.w,height:1.113,rails:[1.049]})
+}
+
+// POX0027702, 1908. Pale springers and keys interrupt the darker rings
+// above the paired boxes and the single attic light. The shallow rise,
+// number of wedges and depth back to the square head are inferred.
+function denmarkHead(g,x,y,w){
+  const draw=mouldings(g),buff=new Color(dress.tint),dark=new Color(clay.tint)
+  const r=w/2+.023,rise=.137,rad=(r*r+rise*rise)/(2*rise)
+  const angle=Math.asin(r/rad)
+  function point(u,bed,z){
+    const a=u*angle,R=rad+bed
+    return [x+Math.max(-.526,Math.min(.526,R*Math.sin(a))),y+rise-rad+R*Math.cos(a),z]
+  }
+  for(let i=0;i<9;i++){
+    const a=2*i/9-1,b=a+2/9
+    const p=point(a,0,.014),q=point(b,0,.014)
+    draw(dark,[p[0],y,.014],[q[0],y,.014],q,p)
+    const c=i%2?dark:buff,out=i===4?.056:i%2?.035:.043
+    const u=a+.008,v=b-.008,h=i===4?.226:.185
+    const face=z=>[point(u,0,z),point(v,0,z),point(v,h,z),point(u,h,z)]
+    const front=face(out),back=face(-.012)
+    draw(c,...front)
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4
+      draw(c,back[j],back[k],front[k],front[j])
+    }
+  }
 }
 
 // Looking back along James from Denmark, the entrance is round the
@@ -94,10 +125,10 @@ function denmarkCorner(id){
     g.opening({id:'lancet-'+k,x:-1.33+k*.735,y:1.91,width:.85,height:1.96,kind:'pointed',
       rise:.39,lights:1,rows:2,bars:0,trim:stone})
     sash(g,'pair-'+k,-1.33+k*.53,4.79,.835,1.57)
-    brickHead(g,-1.33+k*.53,5.575,.835,stock.tint)
+    denmarkHead(g,-1.33+k*.53,5.575,.835)
   }
   sash(g,'attic',0,7.44,.918,1.313)
-  brickHead(g,0,8.097,.918,stock.tint)
+  denmarkHead(g,0,8.097,.918)
   entrance(g,'denmark-door',1.35,green,true)
   fence(g,0,depth,1.35,1.67,red)
   bay(f,'east-bay',-2.28,2.46,1.81,red)
@@ -105,7 +136,7 @@ function denmarkCorner(id){
   entrance(f,'james-door',-.11,wine)
   for(const x of [-2.28,-.11,1.92,2.96]){
     sash(f,'bedroom-'+x,x,4.82,.882,1.53)
-    brickHead(f,x,5.585,.882,clay.tint)
+    brickHead(f,x,5.585,.882,clay.tint,x>0?1.036:undefined)
   }
   const loft=crossGable(f,'loft',{x:2.44,z:.077,width:3.75,eaves,rise:2.38,depth:3.69,
     wall:red,cover,coping:iron})

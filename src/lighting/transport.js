@@ -25,13 +25,13 @@ export function installTransport(air,renderer){
 }
 
 export const transportShader=import.meta.prebuilt&&!import.meta.webgpu?`
-  #if defined(BOX) || defined(RESOLVE) || defined(GROUND)
+  #if defined(BOX) || defined(RESOLVE) || defined(GROUND) || defined(PAVING) || defined(ACTOR)
     uniform highp usampler2D lightPages;
     uniform highp sampler3D lightField;
-    vec3 streetIrradiance(vec3 p,vec3 n,vec3 ambient,vec3 beam,float powder,out vec3 skyline){
+    vec3 streetIrradiance(vec3 p,vec3 axis,vec3 n,vec3 ambient,vec3 beam,float powder,out vec3 skyline,inout float vault){
       skyline=vec3(0.);
       float h=max(0.,(p.y-1.)/7.);
-      vec2 q=(p.xz+1.25*n.xz)/128.;
+      vec2 q=(p.xz+1.25*axis.xz)/128.;
       ivec2 page=ivec2(floor(q))+256;
       if(h>=3.||any(lessThan(page,ivec2(0)))||any(greaterThanEqual(page,ivec2(512))))return ambient;
       uint entry=texelFetch(lightPages,page,0).r;
@@ -46,14 +46,16 @@ export const transportShader=import.meta.prebuilt&&!import.meta.webgpu?`
       float dz=1./float(textureSize(lightField,0).z);
       skyline=vec3(uv,(layer+6.5)*dz);
       vec4 visibility=textureLod(lightField,vec3(uv,z*dz),0.);
-      vec4 bounce=textureLod(lightField,vec3(uv,(z+3.)*dz),0.)/max(1.-visibility.r,1./255.);
+      vec4 bounce=clamp(textureLod(lightField,vec3(uv,(z+3.)*dz),0.)/max(1.-visibility.r,1./255.),0.,1.);
       vec2 blocker=visibility.gb-128./255.;
       float blocked=clamp(1.-visibility.r+dot(n.xz,blocker),0.,1.);
-      float sunward=clamp(.32*length(sunDir.xz)-1.55*dot(sunDir.xz,blocker),0.,1.);
-      vec3 sun=beam*sunward*smoothstep(0.,.25,sunDir.y)*min(1.,bounce.a);
+      float sunward=clamp(.32*length(sunDir.xz)-dot(sunDir.xz,blocker+.28*n.xz),0.,1.);
+      vec3 sun=beam*sunward*smoothstep(0.,.32,sunDir.y)*bounce.a;
       vec3 reflectance=mix(bounce.rgb,vec3(.76),.16*powder);
-      vec3 sky=ambient*(1.-.65*blocked-.14*visibility.a);
-      return mix(sky+blocked*reflectance*(ambient*.44+sun*.36),ambient,smoothstep(2.,3.,h));
+      vec3 sky=ambient*(1.-.78*blocked-.08*visibility.a);
+      float fade=smoothstep(2.,3.,h);
+      vault*=1.-.45*visibility.a*(1.-fade);
+      return mix(sky+blocked*reflectance*(ambient*(.56-.23*visibility.a)+sun*.44),ambient,fade);
     }
     float skylineMask(vec3 lookup,vec3 ray,float height,float blur){
       if(lookup.z==0.)return 0.;

@@ -28,19 +28,35 @@ fn transportProbe(p:vec3f,n:vec3f)->Probe{
     visibility=mix(visibility,vec4f(1.,128./255.,128./255.,0.),fade);
     irradiance*=1.-fade;
   }
-  let bounce=irradiance/max(1.-visibility.x,1./255.);
+  let bounce=saturate(irradiance/max(1.-visibility.x,1./255.));
   return Probe(visibility.x,visibility.yz-128./255.,bounce.rgb,visibility.w,saturate(bounce.w),vec3f(uv,(layer+6.5)*scaleZ),h);
 }
 
+// The 4–16 m horizon grid sees facing walls but cannot resolve a roof
+// over an open passage. Sample the local column survey on the free side
+// of the face. Fade it inside the margin kept during a six-metre scroll.
+fn overhead(p:vec3f,axis:vec3f,d:f32)->vec2f{
+  if(d>=23.||view.streetOrigin.w==0.){return vec2f(0.);}
+  let site=p-view.streetOrigin.xyz;
+  let uv=(site.xz+.64*axis.xz)/64.;
+  let field=textureSampleLevel(streetSteps,glassSampler,uv,0.);
+  let top=32.*field.b/max(field.g,.01);
+  let roof=smoothstep(.24,.96,field.g)*smoothstep(.15,1.65,top-site.y);
+  let leaf=field.a*(1.-smoothstep(5.,12.,site.y))*(1.-.85*view.weather.x);
+  return vec2f(roof,leaf)*view.streetOrigin.w*(1.-smoothstep(14.,23.,d));
+}
+
 fn indirectLight(probe:Probe,n:vec3f,ambient:vec3f)->vec3f{
-  let blocked=clamp(1.-probe.sky+dot(n.xz,probe.blocker),0.,1.);
-  let sky=ambient*(1.-.65*blocked-.14*probe.occlusion);
-  // The visible blockers face back towards this probe. A wall facing the
-  // sun contributes more bounced sunlight than one on the shaded side.
-  let sunward=saturate(.32*length(view.sun.xz)-1.55*dot(view.sun.xz,probe.blocker));
-  let direct=view.direct.rgb*sunward*smoothstep(0.,.25,view.sun.y)*probe.access;
+  // The first moment of the horizon is signed. An opening behind a
+  // wall cannot illuminate its front, nor should the wall shade itself.
+  let blocked=saturate(1.-probe.sky+dot(n.xz,probe.blocker));
+  let sky=ambient*(1.-.78*blocked-.08*probe.occlusion);
+  // Facing walls return sunlight from the hemisphere in front of the
+  // receiver. Sky exchange survives when the beam is under cloud.
+  let sunward=saturate(.32*length(view.sun.xz)-dot(view.sun.xz,probe.blocker+.28*n.xz));
+  let direct=view.direct.rgb*sunward*smoothstep(0.,.32,view.sun.y)*probe.access;
   let reflectance=mix(probe.albedo,vec3f(.76),.16*view.weather.x);
-  return sky+blocked*reflectance*(ambient*.44+direct*.36);
+  return sky+blocked*reflectance*(ambient*(.56-.23*probe.occlusion)+direct*.44);
 }
 
 // The detailed street volume handles sharp local reflections. A broader

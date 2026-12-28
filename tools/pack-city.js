@@ -9,7 +9,7 @@ import {compileRuns,profiled} from '../src/core/instanceRuns.js'
 import {mobile} from '../src/core/device.js'
 import {extent} from '../src/data/heights.js'
 import {surveyGrid} from '../src/landscape/terrain.js'
-import {setts} from '../src/landscape/sett.js'
+import {setts,deckMetal} from '../src/landscape/sett.js'
 import {streetLayout} from './street-layout.js'
 import {instancePage} from './instance-packing.js'
 import {placementColumns} from '../src/world/placements.js'
@@ -169,7 +169,7 @@ async function packStreets(tiles,surfaces,local,mark){
       use(mesh.userData.nearShape)
       use(mesh.userData.horizonShape)
       use(paintAsset(mesh))
-      if(mesh.material.map?.image&&mesh.material.map!==setts())use(mesh.material.map)
+      if(mesh.material.map?.image&&mesh.material.map!==setts()&&mesh.material.map!==deckMetal())use(mesh.material.map)
     })
   }
   // One immutable dictionary per layout. Assign tile-local IDs after its
@@ -249,9 +249,10 @@ async function packStreets(tiles,surfaces,local,mark){
       return
     }
     if(!g.boundingSphere)g.computeBoundingSphere()
-    if(g.userData.treeShape){
-      const {form,points}=g.userData.treeShape
-      shapes.push({tree:form,points:store(points),sphere:sphere(g.boundingSphere)})
+    if(g.userData.treeShape||g.userData.paving){
+      const {form,points}=g.userData.treeShape??{points:g.userData.paving}
+      if(form)shapes.push({tree:form,points:store(points),sphere:sphere(g.boundingSphere)})
+      else shapes.push({paving:store(points)})
       // The decoded street budget includes the expanded vertices and indices.
       charge(g.index.array.byteLength-points.byteLength)
       for(const a of Object.values(g.attributes))charge(a.array.byteLength)
@@ -292,7 +293,7 @@ async function packStreets(tiles,surfaces,local,mark){
   })
   const material=catalogue(m=>{
     const record=m.isMaterial?paintRecord(m):m
-    if(m.map?.image)record.map=m.map===setts()?-1:texture(m.map)
+    if(m.map?.image)record.map=m.map===setts()?-1:m.map===deckMetal()?-2:texture(m.map)
     paints.push(record)
   })
   const indices=[]

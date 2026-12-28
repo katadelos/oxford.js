@@ -11,7 +11,7 @@ export function timberGlass(kind,width,rows){
 }
 
 // Weathered top, a short nose and the throat that breaks water running
-// back along the underside. The outer edge projects 70 mm past the wall.
+// back along the underside. The projection depends on the wall finish.
 export function sillShape(){
   const section=new T.Shape()
   section.moveTo(.5,.5)
@@ -127,15 +127,16 @@ function shapeFor({kind,lights:n,rows,bars,rise:ratio,width,height:openingHeight
     if(part==='frame'){
       // The staff bead overlaps the outside lining. Sweep the exposed
       // contour once, inwards from each jamb, avoiding two hidden faces.
-      const jamb=[[-.003,-.145],[-.003,-.028],[.002,-.023],[.036,-.023],
-        [.041,-.028],[.041,-.045],[.046,-.045],[.05,-.049],[.05,-.117]]
+      const back=casement?-.11:-.145
+      const jamb=[[-.003,back],[-.003,-.028],[.002,-.023],[.036,-.023],
+        [.041,-.028],[.041,-.045],[.046,-.045],[.05,-.049],[.05,casement?-.099:-.117]]
       for(const k of [-1,1]){
-        if(distant)upright(k*(R-.022),B,Tp,.05,-.145,-.023,.005)
+        if(distant)upright(k*(R-.022),B,Tp,.05,back,-.023,.005)
         else section([[k*R,B],[k*R,Tp]],k>0?jamb:jamb.map(([x,z])=>[-x,z]).reverse(),quad)
       }
     }
-    rail(Tp-.018,L,R,.042,-.145,-.019,.006)
-    rail(B+.017,L,R,.038,-.145,-.028,.008)
+    rail(Tp-.018,L,R,.042,casement?-.11:-.145,-.019,.006)
+    rail(B+.017,L,R,.038,casement?-.11:-.145,-.028,.008)
     // A planted weather bar stops short of the hinge stile. Turn the
     // underside up behind the nose, closing both ends against the rail.
     function weatherBar(left,right,y,z){

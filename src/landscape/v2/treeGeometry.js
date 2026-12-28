@@ -55,9 +55,9 @@ export function timber(){
   return {limb,sweep,finish}
 }
 
-export function sprays(width,centre,draw,detailed=true,folded=detailed) {
+export function sprays(width,centre,draw,detailed=true,crown=false) {
   const geo=new THREE.BufferGeometry(),pos=[],norm=[],uv=[],indices=[],colors=[];
-  const offsets=[]
+  const offsets=[],folded=detailed||crown
   // A fifth vertex holds the twig while the four leaf tips flex. The
   // distant stand keeps simple quads with the same wind phase.
   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
@@ -68,22 +68,29 @@ export function sprays(width,centre,draw,detailed=true,folded=detailed) {
     // Curl the blade ends about the twig and let opposite tips twist
     // out of its plane. A cluster seen along its edge retains some width.
     const bend=folded?Math.min(r,h)*(.17+.067*Math.sin(a*4+tilt)):0
+    // A four-corner crown spray hinges about its shared diagonal. Its
+    // midpoint must stay on the twig, even when the other two tips curl.
+    const turn=crown?Math.sin(3*a+tilt):0
+    const light=crown?.5+.5*Math.sin(11*x+9*z+17*y):.5
     for(const [u,v] of corners) {
-      const depth=bend*(u*v+(detailed?.51*u*u:0))
+      const depth=bend*(detailed?u*v+.51*u*u:(u*v-1)*turn)
       const dx=x+r*u*c+h*v*s*lean-depth*s*rise,dy=y+v*h*rise+depth*lean,
         dz=z+r*u*s-h*v*c*lean+depth*c*rise
       pos.push(dx,dy,dz);
       offsets.push(dx-x,dy-y,dz-z)
       const n=new V(dx,(dy-centre)*width*3.5,dz).normalize();
       if(folded){
-        n.x+=.23*u*c+.12*v*s*lean
-        n.y+=.12*v*rise
-        n.z+=.23*u*s-.12*v*c*lean
+        // Let each fork catch a different strip of sunlight. Keep the
+        // underlying crown normal through edge-on and underside views.
+        const lip=.29*turn
+        n.x+=.23*u*c+.12*v*s*lean-lip*s*rise
+        n.y+=.12*v*rise+lip*lean
+        n.z+=.23*u*s-.12*v*c*lean+lip*c*rise
         n.normalize()
       }
       norm.push(n.x,n.y,n.z);
-      const t=tone*(.44+.81*dy+.067*v);
-      colors.push(t*.98,t,t*(1.09-.17*dy));
+      const t=tone*(.44+.81*dy+.067*v+.15*(light-.5))
+      colors.push(t*(.98+.17*(light-.5)),t,t*(1.09-.17*dy-.21*(light-.5)))
       uv.push(.5+.5*u,.5+.5*v);
     }
     if(detailed){

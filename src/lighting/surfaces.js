@@ -16,6 +16,9 @@ const capture=`
   #include <map_pars_fragment>
   #include <normal_pars_fragment>
   varying vec3 site;
+  #ifdef PAVING
+    varying vec2 vPaving;
+  #endif
   #ifdef DOOR
     varying float doorGlass;
   #endif
@@ -62,9 +65,15 @@ const capture=`
       if(f==0.&&surfaceCode!=0)f=float(surfaceCode+1);
     #elif defined(ROOF_COVER)
       f=float(ROOF_COVER*256+1);
+    #elif defined(PAVING)
+      // 2049 (material 8 plus one) would round down to 2048 in half.
+      f=4096.;
     #endif
     basis=vec4(axis,f);
     faceData=vec4(outward,h);
+    #ifdef PAVING
+      faceData.xz=vPaving;
+    #endif
     // Alpha selects sheltered wood and paintings, moving figures or
     // outdoor surfaces. Positive values also identify the wall bond.
     #ifdef USE_MAP
@@ -94,6 +103,14 @@ const capture=`
         float whole=unpackHalf2x16(packHalf2x16(vec2(uv.x,0.))).x;
         faceData.xz=vec2(whole,uv.x-whole);
       }
+      #ifdef STATIC_RECORDS
+        // Save the long and short axes of each floorboard, in metres.
+        // The face normal is already in basis on a horizontal box.
+        if((surfaceCode>>8)==2&&axis.y>.985){
+          faceData.xz=panel.z>=panel.w?panel.xy:panel.yx;
+          faceData.y=2.;
+        }
+      #endif
     #else
       gl_FragColor=vec4(vColor,1.);
     #endif
@@ -125,7 +142,6 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
       uniform highp sampler2D paint,basis,faces,footprint,depth;
       uniform mat4 directionalShadowMatrix[1];
       uniform vec2 lens;
-      uniform vec3 fogColor;
       uniform float fogDensity;
       #include <common>
       #include <packing>
@@ -150,22 +166,22 @@ export function surfacePass(renderer,scene,air,{surface,relief,finish,terrainSha
         float vFixture=axes.w>1.?0.:axes.w;
         vec3 axis=normalize(axes.xyz);
         vec3 normal=mat3(viewMatrix)*axis;
-        vec3 outward=colour.a>1.||colour.a==.5?axis:normalize(facet.xyz);
+        vec3 outward=axes.w==4096.||facet.y==2.||colour.a>1.||colour.a==.5?axis:normalize(facet.xyz);
         DirectionalLightShadow sun=directionalLightShadows[0];
         vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(site+axis*sun.shadowNormalBias,1.);
         ${relief}
         float incidence=max(0.,dot(normal,directionalLights[0].direction));
         vec3 direct=directionalLights[0].color*incidence;
-        if(incidence>0.)direct*=sunlightAt();
-        direct*=sunlightThroughCloud(site)*movingShade(site,axis);
+        if(incidence>0.)direct*=sunlightAt(axis);
+        direct*=cloudLight*movingShade(site,axis);
         vec3 sky=getHemisphereLightIrradiance(hemisphereLights[0],normal)*skyExposure(normal);
         #ifdef STREET_FIELD
-          if(exterior)sky=streetIrradiance(survey,axis,sky,sunColor*sunlight*3.,snow,skylineUV);
+          vec3 beam=sunColor*(sunlight*3.)*cloudLight*(1.-.89*shelterLight.x);
+          if(!indoors)sky=streetIrradiance(survey,axis,normal*mat3(viewMatrix),sky,beam,snow,skylineUV,vaultBlock);
         #endif
-        vec3 outgoingLight=(direct+sky*localExposure)*diffuseColor.rgb*RECIPROCAL_PI;
+        vec3 outgoingLight=(direct+sky*localExposure*(1.-vaultBlock))*diffuseColor.rgb*RECIPROCAL_PI;
         ${finish}
         #include <colorspace_fragment>
-        #include <fog_fragment>
       }
     `
     sunShadows(shader)

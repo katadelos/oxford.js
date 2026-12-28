@@ -11,7 +11,16 @@ export function facade(s,w,top,base,material,depth=facingDepth){
   const rejected=s.rejectedCuts=[]
   const panel=typeof material==='function'?material:(...args)=>s.box(...args,material)
   s.beforeBatch(()=>{
-    panels(w,base,top,openings,(x,y,width,height)=>panel(x,y,-depth/2,width,height,depth))
+    panels(w,base,top,openings,(x,y,width,height)=>{
+      const coat=cut.coat
+      if(!coat||y+height/2<=coat.from+.001)return panel(x,y,-depth/2,width,height,depth)
+      // The later facing thickens the leaf above the shop bressummer.
+      // Carry the deepened reveal into the original cut. The back,
+      // joinery, shop cases and neighbouring party lines stay put.
+      const low=y-height/2,high=y+height/2,start=Math.max(low,coat.from)
+      if(start-low>.001)panel(x,(start+low)/2,-depth/2,width,start-low,depth)
+      panel(x,(high+start)/2,(coat.depth-depth)/2,width,high-start,depth+coat.depth)
+    })
   })
   const cut=(x,y,width,height)=>{
     const left=x-width/2,right=x+width/2,bottom=y-height/2,head=y+height/2
@@ -32,6 +41,7 @@ export function facade(s,w,top,base,material,depth=facingDepth){
     return -.12
   }
   cut.leaf=depth
+  cut.openings=openings
   return cut
 }
 

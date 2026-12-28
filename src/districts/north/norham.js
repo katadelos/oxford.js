@@ -1,6 +1,7 @@
 import {norhamPoint as point,norhamYaw as yaw} from '../../survey/centralStreetSurvey.js'
 import {placed} from '../../core/placement.js'
 import {tree} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
 import {brick,stone} from '../../colleges/norhamSite.js'
 import {stHughs} from '../../colleges/stHughs.js'
 import {ladyMargaret} from '../../colleges/ladyMargaret.js'
@@ -10,7 +11,8 @@ export function norham(s){
   ladyMargaret(s)
   const garden=placed(s,578.82,-1085.29,yaw,0)
   function hedge(x,z,w,d){
-    garden.box(x,.42,z,w,1.37,d,'#505732')
+    const u=w>d?w/2:0,v=w>d?0:d/2
+    gardenHedge([garden.point(x-u,z-v),garden.point(x+u,z+v)],1.105,.9*Math.min(w,d))
     garden.obstacle(x,z,w,d)
   }
   for(const x of [-141,-91,-46])hedge(x,13.5,.71,45)

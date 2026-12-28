@@ -177,16 +177,23 @@ function drivers(crowd,rails){
     }
   }
 }
-function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver){
+function draw(cart,x,y,z,yaw,grade,d,small,time,seatDriver,elevation){
   const {odometer:travel,pieces}=cart
   const phase=travel*tau/stride,weight=T.MathUtils.smoothstep(cart.pace,0,1.9)
   const rest=1-weight,t=time+travel*.23
   const dip=Math.max(0,Math.sin(.73*t))**6
   const shake=Math.max(0,Math.sin(1.13*t))**8
   const root=bones[0].makeRotationY(yaw).multiply(matrix.makeRotationZ(grade)).setPosition(x,y,z)
+  // The two tyres follow different traces. A four-wheeler takes up
+  // the difference between axles on its fore springs.
+  if(cart.frontY!==undefined){
+    const front=bones[11].copy(root).multiply(matrix.makeRotationX(cart.frontRoll))
+    front.elements[13]+=cart.frontY-y-1.38*Math.sin(grade)
+    front.multiply(pivot(matrix,1.38,.47,-travel/.47))
+  }
+  root.multiply(matrix.makeRotationX(cart.roll))
   pivot(bones[1],0,.73,-travel/.73).premultiply(root)
-  pivot(bones[11],1.38,.47,-travel/.47).premultiply(root)
-  stepHorse(bones,travel,cart.pace)
+  stepHorse(bones,travel,cart.pace,0,elevation)
   for(let i=2;i<=9;i++)bones[i].premultiply(root)
   for(let i=shoeJoint;i<jointCount;i++)bones[i].premultiply(root)
   // The horse can nod and flick its tail while waiting at a rank.
@@ -379,8 +386,17 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
     picture.body=offset?body(cart,cart.backing?-offset:offset,picture.sample??={}):cart.body
     picture.odometer=cart.odometer+offset
     picture.pace=cart.pace
-    picture.y=elevation(picture.body.rear.x,picture.body.rear.z)
-    picture.h=elevation(picture.body.horse.x,picture.body.horse.z)
+    const {rear,horse,u,v}=picture.body
+    const l=elevation(rear.x+v*.85,rear.z-u*.85),r=elevation(rear.x-v*.85,rear.z+u*.85)
+    picture.y=(l+r)/2
+    picture.roll=Math.atan2(l-r,1.7)
+    if(picture.kind&&picture.kind!=='hansom'){
+      const x=rear.x+1.38*u,z=rear.z+1.38*v
+      const left=elevation(x+v*.85,z-u*.85),right=elevation(x-v*.85,z+u*.85)
+      picture.frontY=(left+right)/2
+      picture.frontRoll=Math.atan2(left-right,1.7)
+    }
+    picture.h=elevation(horse.x,horse.z)
   }
   function select(eye,visible,street,lamps,casters,smallRadius,alpha){
     displayTime=time-(1-alpha)*interval
@@ -425,7 +441,7 @@ export function traffic(batches,elevation,crowd,free,paved,localWindrush){
       const {rear,horse,u,v}=cart.body
       const yaw=Math.atan2(-v,u)
       const {y,h}=cart
-      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,cart.small,displayTime,seatDriver)
+      draw(cart,rear.x,y,rear.z,yaw,Math.atan2(h-y,2.91),cart.distance,cart.small,displayTime,seatDriver,elevation)
       if(cart.distance<70){
         shade(rear.x,y,rear.z,1.87,1.46,yaw)
         shade(horse.x,h,horse.z,1.71,.79,yaw)

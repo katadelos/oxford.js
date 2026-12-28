@@ -1,6 +1,13 @@
 import {building} from './building.js'
 import {face,gradedSill,pi,sides} from './range.js'
 import {facade,facingDepth} from '../core/facade.js'
+import {stockSection} from './geometry/stock.js'
+import {material} from './materials.js'
+
+// Chamfer the exposed arris, leaving the full bearing behind it.
+const passageHead=stockSection('passage-head',[[-.5,-.5],[.33,-.5],[.425,-.406],
+  [.425,.24],[.5,.31],[.5,.402],[.24,.5],[-.5,.5]])
+const lining=material('render','#c2b79e')
 
 // Street stations govern both ends. Each pier runs from its footing to
 // the plate. Only the chamber between them bears on the passage head.
@@ -48,7 +55,11 @@ function passageCore(s,spec,{id,x=0,width,height,clearance=height,soffit,cheekWa
       f.door({...door,x:station,sill:level})
     }
   }
-  s.box(x,(head+eaves)/2,z,width,eaves-head,span,wall)
+  // An inferred lime soffit between the two facings. The finished
+  // underside remains on the measured head, clear of the reveal doors.
+  const bed=!soffit&&eaves-head>.2?.086:0
+  s.box(x,(head+bed+eaves)/2,z,width,eaves-head-bed,span,wall)
+  if(bed)s.box(x,head+bed/2,z,width,bed,span,lining)
   if(soffit)s.box(x,(height+head)/2,-depth/2,width,head-height,depth,soffit.material)
   return {model,section,base,frontDepth,rearDepth}
 }
@@ -95,7 +106,7 @@ export function throughRange(s,spec,{id,x=0,width,height,lintel}){
     const name=k===1?'rear':'front',plane=k===1?face(s,0,-spec.depth,pi):{...s}
     const depth=k===1?rearDepth:frontDepth
     const upper=wallFace(model,name,plane,spec.wall,depth,s.w,height,spec.eaves)
-    upper.box(-k*x,height+.125,.045,width+.4,.25,.28,lintel)
+    upper.box(-k*x,height+.125,.045,width+.4,.25,.28,passageHead(lintel))
     const flanks={}
     for(const {side,x:u,width:w} of section.cheeks){
       flanks[side]=wallFace(upper,side===1?'right':'left',face(upper,-k*u,0),

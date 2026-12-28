@@ -14,12 +14,12 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
     let grid=id.xy*2u+vec2u(k&1u,k>>1u);
     let uv=(vec2f(grid)+.5)/vec2f(32.,16.);
     let p=vec2i(uv*vec2f(textureDimensions(scene)));
-    let luminance=dot(textureLoad(scene,p,0).rgb,vec3f(.2126,.7152,.0722));
+    let luminance=dot(sceneLight(p),vec3f(.2126,.7152,.0722));
     let sky=textureLoad(depth,p,0)==0.;
     let weight=(1.-dot(uv-.5,uv-.5))*select(1.,.18,sky);
     // Track bright surfaces independently of the geometric mean. A single
     // glint has little influence, a broad sunlit wall has considerable area.
-    let limits=mix(vec3f(.002,.56,1.3),vec3f(.00016,.17,.65),u.camera.y);
+    let limits=mix(vec3f(.008,.56,1.3),vec3f(.00016,.17,.65),u.camera.y);
     reading+=weight*vec3f(log2(clamp(luminance,limits.x,1.8)),1.,smoothstep(limits.y,limits.z,luminance));
   }
   readings[i]=reading;
@@ -32,7 +32,9 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
     // Keep night dark and snow bright. Thunder flashes are shorter
     // than adaptation and must not cause a dark frame afterwards.
     let bright=readings[0].z/readings[0].y;
-    let daylight=clamp((log2(.18)-level)*.31-.24*smoothstep(.03,.34,bright),-.47,.92);
+    // Limit the pull of unlit openings. A bright court seen through a
+    // gateway keeps its modelling as the dark surround fills the frame.
+    let daylight=clamp((log2(.18)-level)*.28-.30*smoothstep(.03,.34,bright),-.47,.9);
     let glare=smoothstep(.002,.12,bright);
     let dark=clamp(.38*(log2(.0045)-level)-1.1*glare,-1.55,1.6);
     let stops=mix(daylight,dark,u.camera.y);
@@ -40,7 +42,8 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
     // the same ratio. Compress the much slower dark recovery for play.
     let previous=log2(max(.0001,eyeState.w));
     let rate=select(mix(1.55,.38,u.camera.y),3.8,stops<previous);
-    let weight=select((1.-exp(-rate*u.camera.x))*(1.-saturate(u.camera.z)),1.,eyeState.w==0.);
+    let reset=eyeState.w==0.||u.camera.w>0.;
+    let weight=select((1.-exp(-rate*u.camera.x))*(1.-saturate(u.camera.z)),1.,reset);
     let gain=exp2(mix(previous,stops,weight));
     // Partial chromatic adaptation to the incident daylight. The horizon
     // is independent of pans past warm stone and painted shop fronts.
@@ -58,7 +61,7 @@ fn meter(@builtin(local_invocation_index) i:u32,@builtin(local_invocation_id) id
 fn luminous(uv:vec2f)->vec3f{
   let c=textureSampleLevel(history,linearSampler,uv,0.).rgb*exposure.rgb;
   let brightness=dot(c,vec3f(.2126,.7152,.0722));
-  let edge=mix(.88,.32,u.camera.y);
+  let edge=mix(1.08,.32,u.camera.y);
   let knee=clamp(brightness-edge+.30,0.,.6);
   return c*(clamp(max(brightness-edge,knee*knee/1.2),0.,6.)/max(.001,brightness));
 }
@@ -85,8 +88,6 @@ fn luminous(uv:vec2f)->vec3f{
   return vec4f(light,1.);
 }
 
-// Neutral photographic shoulder. Preserve mid-tone material ratios,
-// then converge softly to white at very high luminance.
 fn nightVision(c:vec3f)->vec3f{
   if(u.camera.y<=0.){return c;}
   let light=dot(c,vec3f(.2126,.7152,.0722));
@@ -94,12 +95,14 @@ fn nightVision(c:vec3f)->vec3f{
   let grey=dot(c,vec3f(.085,.694,.221));
   return mix(c,grey*vec3f(.88,.97,1.09),rods*.79);
 }
+// Hold the linear scale through middle grey and pale masonry. Above
+// half scale, join with unit slope and retain colour in sunlit edges.
 fn film(c:vec3f)->vec4f{
   let rgb=max(vec3f(0.),c);
   let peak=max(rgb.r,max(rgb.g,rgb.b));
-  if(peak<=.47){return vec4f(rgb,1.);}
-  let mapped=1.-.53*.53/(peak+.06);
-  let chroma=1./(1.+.20*(peak-mapped));
+  if(peak<=.5){return vec4f(rgb,1.);}
+  let mapped=1.-.25/peak;
+  let chroma=1./(1.+.14*(peak-mapped));
   return vec4f(mix(vec3f(mapped),rgb*(mapped/peak),chroma),1.);
 }
 @fragment fn develop(@builtin(position) pos:vec4f)->@location(0) vec4f{
@@ -107,5 +110,5 @@ fn film(c:vec3f)->vec4f{
   return film(nightVision(illuminate(vec2i(pos.xy)))*exposure.rgb+(.072+.04*u.camera.y)*light);
 }
 @fragment fn direct(@builtin(position) pos:vec4f)->@location(0) vec4f{
-  return film(nightVision(textureLoad(scene,vec2i(pos.xy),0).rgb)*exposure.rgb);
+  return film(nightVision(sceneLight(vec2i(pos.xy)))*exposure.rgb);
 }

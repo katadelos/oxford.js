@@ -1,6 +1,6 @@
 import {streetPoses} from './streetPoses.js'
 import {streetFigures} from '../viewer/streetFigures.js'
-import {character,civilian,vendor as shopkeeper} from './people/palette.js'
+import {character,childStyle,civilian,vendor as shopkeeper} from './people/palette.js'
 import {porterPositions} from './quads.js'
 import {footmesh} from './footmesh.js'
 import {errands,routine,stationFlow} from './errands.js'
@@ -53,7 +53,7 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
     const umbrella=route&&!market&&!casework&&(seed>>14&3)!==0
     const slot=party?id-party.id:0
     const child=party&&slot===party.size-1&&!scholar&&party.id%5===2
-    if(child){actor.scale*=.77;actor.build*=.94}
+    if(child){actor.scale*=.77;actor.build*=.94;actor.style=childStyle(actor.style)}
     // Keep the same fields on leaders, companions and solo walkers as
     // they enter the crowd, start a stride and move out of sight again.
     const {lady,style,phase,build,scale}=actor
@@ -61,7 +61,7 @@ export function life(s,elevation,unoccupied,ground,air,footways,onFootway,kerb,i
       x,z,heading,route,pace,wait,market,vendor,child,umbrella:umbrella&&!slot,casework:casework&&!child,
       party,slot,speed:1,target:1,yielding:false,talking:!route,
       y:undefined,sin:0,cos:0,distance:Infinity,groundX:undefined,groundZ:undefined,
-      motion:undefined,gait:undefined,step:phase,along:0,direction:1,
+      motion:undefined,gait:0,step:phase,along:0,direction:1,
       onPaving:undefined,bypass:undefined,clear:undefined,focused:false,tracked:false,
       baseX:x,baseZ:z,reach:0,goalX:x,goalZ:z,lastX:undefined,lastZ:undefined,lastFrame:undefined,
       passing:null,meeting:null,waitFor:null,friend:null,speaking:false,socialLook:0,

@@ -10,7 +10,8 @@ import {mobile} from '../core/device.js'
 import {preview} from '../core/inspection.js'
 import {world} from '../survey/southRoads.js'
 import {centre as theatreCentre,cellarCut} from '../university/sheldonianPlan.js'
-import {cloudField} from './skyFields.js'
+import {cloudField,aerialField} from './skyFields.js'
+import {filmShader} from './vision.js'
 import {sunShadows} from './sun.js'
 import {snowCover} from './snow.js'
 import {lampShadows} from './lampShadows.js'
@@ -57,6 +58,9 @@ export function daylight(scene,air,renderer,staged,initial){
   `
   const location=`
     varying vec3 site;
+    #if defined(PAVING) || defined(QUARRY_FLOOR)
+      varying vec2 vPaving;
+    #endif
     #ifdef DOOR
       varying float doorGlass;
     #endif
@@ -92,6 +96,12 @@ export function daylight(scene,air,renderer,staged,initial){
       localPoint.xyz=(instanceMatrix*localPoint).xyz;
     #endif
     site=(modelMatrix*localPoint).xyz;
+    #ifdef GROUND
+      site.y-=uv.x*smoothstep(78.,128.,distance(site.xz,cameraPosition.xz));
+    #endif
+    #if defined(PAVING) || defined(QUARRY_FLOOR)
+      vPaving=uv;
+    #endif
     #ifdef PANE
       vPane=vec3(uv,fract(dot(instanceMatrix[3].xyz,vec3(.173,.137,.341))));
       #ifdef PANE_GRID
@@ -115,7 +125,7 @@ export function daylight(scene,air,renderer,staged,initial){
     #ifdef FIXTURES
       vFixture=fixture;
     #endif
-    #if defined(LEVEL) && defined(USE_INSTANCING) && (defined(BOX) || defined(PANE))
+    #if defined(LEVEL) && defined(USE_INSTANCING) && (defined(BOX) || defined(PANE) || defined(PAVING))
       // Translate each opening to the eye before adding its local detail.
       // Keep the same expression in the depth, capture and colour passes.
       vec3 relative=(modelMatrix[3].xyz-cameraPosition)+mat3(modelMatrix)*instanceMatrix[3].xyz;
@@ -152,10 +162,15 @@ export function daylight(scene,air,renderer,staged,initial){
     #endif
     ${atlasUV}
     uniform sampler2D roadMap;
-    uniform vec3 skyLight,sunDir,sunColor,skyDirection,horizon,zenith;
+    uniform vec3 skyLight,sunDir,zenith;
+    ${aerialField}
+    ${filmShader}
     ${edges}
     uniform float surfaceWear,glassStrength,localBounce;
-    uniform float surfaceWater,dusk,sunlight,cloud,windTime,night;
+    uniform float surfaceWater,dusk,windTime;
+    #if defined(ACTOR) || defined(AUDITORIUM)
+      uniform float snow;
+    #endif
     #if defined(FIXTURES) && !defined(RESOLVE)
       varying float vFixture;
     #endif
@@ -179,15 +194,14 @@ export function daylight(scene,air,renderer,staged,initial){
     // camera points straight down. Keep the horizontal ground exposure.
     float skyExposure(vec3 viewNormal){
       vec3 n=viewNormal*mat3(viewMatrix);
-      vec2 bearing=normalize(skyDirection.xz);
-      vec2 opening=mat2(.46,.888,-.888,.46)*bearing;
-      float side=dot(n.xz,opening);
-      float vault=.81+.19*n.y-.48*max(-n.y,0.)+.39*side;
+      float side=dot(n.xz,skyDirection.xz)*(.34-.29*cloud);
+      float vault=.80+.20*n.y-.33*max(-n.y,0.)+side;
       return mix(clamp(vault,.19,1.24),1.,dusk);
     }
     float sunlightThroughCloud(vec3 p){
-      if(cloud<=.2||cloud>=.55||sunlight<=.4)return 1.;
-      return 1.-.68*smoothstep(.43,.64,cloudBank(cloudBase(p,sunDir,windTime)).x);
+      float broken=smoothstep(.14,.34,cloud)*(1.-smoothstep(.5,.68,cloud))*smoothstep(.08,.42,sunlight);
+      if(broken<=0.)return 1.;
+      return 1.-.68*broken*smoothstep(.43,.64,cloudBank(cloudBase(p,sunDir,windTime)).x);
     }
     ${lightingShader}
     ${pendantShader}
@@ -255,16 +269,10 @@ export function daylight(scene,air,renderer,staged,initial){
     #elif defined(MASONRY) && !defined(BOND)
       relief-=.006*joints.a;
     #endif
-    #ifdef GROUND
-      if(all(greaterThan(roadUV,vec2(0)))&&all(lessThan(roadUV,vec2(1))))weather*=mix(paving.a,1.,treatment.a);
-    #else
-    if(survey.y<.14){
-      vec2 loc=atlasUV(survey.xz);
-      if(all(greaterThan(loc,vec2(0)))&&all(lessThan(loc,vec2(1))))weather*=min(1.,texture2D(roadMap,loc).a*(255./191.));
-    }
-    #endif
     #ifdef RESOLVE
-      int encodedSurface=axes.w>1.?int(axes.w)-1:0;
+      int encodedSurface=axes.w==4096.?8<<8:axes.w>1.?int(axes.w)-1:0;
+    #elif defined(PAVING)
+      const int encodedSurface=8<<8;
     #elif defined(STATIC_RECORDS)
       int encodedSurface=surfaceCode;
     #else
@@ -274,13 +282,17 @@ export function daylight(scene,air,renderer,staged,initial){
     int materialTag=encodedSurface>>8;
     ${wallFinish}
     vec3 skylineUV=vec3(0.);
-    float localExposure=1.;
+    vec2 shelterLight=overhead(site,axis,length(vViewPosition),snow);
+    float vaultBlock=.64*shelterLight.x;
+    vec3 localExposure=1.-shelterLight.y*vec3(.30,.20,.36);
+    float cloudLight=sunlightThroughCloud(site);
     if(localBake!=0){
       float block=float(localBake&7)/7.;
       vec2 tangent=vec2(axis.z,-axis.x);
       if((abs(tangent.x)>=abs(tangent.y)?tangent.x:tangent.y)<0.)tangent=-tangent;
       float side=(localBake&32)!=0?1.:-1.;
-      localExposure=1.-.42*block+.16*side*dot(sunDir.xz,tangent)*block*(1.-block);
+      float facing=side*dot(skyDirection.xz,tangent)*(.34-.29*cloud)*block*(1.-block);
+      localExposure*=1.-(.46-.14*shelterLight.x)*block+.56*facing;
     }
     ${exposedFinish}
     if(actor){
@@ -306,6 +318,13 @@ export function daylight(scene,air,renderer,staged,initial){
       normal=normalize(normal-slope);
     #endif
   `
+  const display=`
+    #ifdef USE_FOG
+      outgoingLight=aerialLight(site-cameraPosition,outgoingLight,fogDensity);
+    #endif
+    outgoingLight=film(outgoingLight);
+    #include <opaque_fragment>
+  `
   const finish=`
     if(pendants[0].w>0.)
       outgoingLight+=pendantLight(vViewPosition,normal)*diffuseColor.rgb*RECIPROCAL_PI;
@@ -320,7 +339,7 @@ export function daylight(scene,air,renderer,staged,initial){
       vec3 eye=normalize(vViewPosition);
       float glint=1.-clamp(dot(normal,eye),0.,1.);
       float up=(reflect(-eye,normal)*mat3(viewMatrix)).y;
-      outgoingLight+=skyLight*(.004+.092*glint*glint*glint)*polish*smoothstep(-.26,.7,up)*(1.-night);
+      outgoingLight+=skyLight*(.004+.092*glint*glint*glint)*polish*smoothstep(-.26,.7,up)*(1.-night)*(1.-vaultBlock);
     }
     #if defined(SHOP_PLATE) || defined(USE_COLOR) && !defined(MASONRY) && !defined(GROWTH) && !defined(AUDITORIUM)
       float came=0.;
@@ -402,12 +421,12 @@ export function daylight(scene,air,renderer,staged,initial){
           }
         }
         vec3 reflected=mix(vec3(.13,.093,.065)*(.45+.8*tone),openSky,sky);
-        reflected+=sunColor*sunlight*pow(max(dot(ray,sunDir),0.),180.);
+        reflected+=sunColor*sunlight*cloudLight*sky*pow(max(dot(ray,sunDir),0.),180.);
         // Opposite panes and the roof line are in the reflection field.
         // Keep a common incident light across all panes facing this way.
         if(hit.a>0.){
           float facing=max(0.,-dot(outward,sunDir));
-          vec3 street=hit.rgb*(skyLight*.52+sunColor*(.41*sunlight*facing));
+          vec3 street=hit.rgb*(skyLight*.52+sunColor*(.41*sunlight*facing*cloudLight));
           reflected=mix(reflected,street,hit.a*clarity);
         }
         // Thin vertical wash marks break up the reflected sky. Keep
@@ -503,7 +522,7 @@ export function daylight(scene,air,renderer,staged,initial){
         outgoingLight*=.84+.27*grain+.09*waviness;
       }
       float bounce=.26+.12*max(0.,outward.y);
-      outgoingLight+=pigment*mix(vec3(.18,.145,.11),vec3(1.,.65,.36)*bounce*photometric,night);
+      outgoingLight+=pigment*mix(skyLight*vec3(.36,.29,.22)*(1.-vaultBlock),vec3(1.,.65,.36)*bounce*photometric,night);
     }else if(exterior && surfaceWater>0.){
       float wet=smoothstep(.6,.98,outward.y);
       float pool=mottled(site.xz*.82);
@@ -517,10 +536,10 @@ export function daylight(scene,air,renderer,staged,initial){
       float grazing=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.);
       float shelter=float((localBake>>3)&3)/3.;
       float runoff=float((localBake>>6)&1);
-      float moisture=surfaceWater*clamp(1.-.72*shelter+.32*runoff,0.,1.);
+      float moisture=surfaceWater*clamp(1.-.72*max(shelter,shelterLight.x)+.32*runoff,0.,1.);
       // Exposed, raised stones dry before the depressions beside them.
       moisture*=1.-(1.-surfaceWater)*.55*(1.-sheet);
-      vec3 wetSky=skyLight;
+      vec3 wetSky=skyLight*(1.-vaultBlock)*(1.-.34*shelterLight.y);
       #ifdef STREET_FIELD
         if(wet>.05){
           vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
@@ -553,12 +572,7 @@ export function daylight(scene,air,renderer,staged,initial){
         outgoingLight=vec3(1.,.746,.39)*(.84+48.*dusk*photometric)*(.66+.34*facing);
       }else if(vFixture< -1.5)outgoingLight+=(.36+.62*dusk)*shimmer(windTime);
     #endif
-    // Compress bright stone and snow before the colour buffer clips.
-    float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
-    if(peak>.67 && dusk<1.){
-      outgoingLight*=(1.-.33*exp((.67-peak)/.33))/peak;
-    }
-    #include <opaque_fragment>
+    ${display}
   `
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   // A cutout reduced to a single average alpha can erase the whole
@@ -568,8 +582,15 @@ export function daylight(scene,air,renderer,staged,initial){
       #ifdef USE_MAP
         vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);
         float width=max(dot(dx,dx),dot(dy,dy));
-        float limit=inversesqrt(max(1.,16.*width));
+        float limit=inversesqrt(max(1.56,16.*width));
         vec4 sampledDiffuseColor=textureGrad(map,vMapUv,dx*limit,dy*limit);
+        #ifdef LEAF_BLADE
+          // At arm's length the channels are reflectance, transmission
+          // and wax. Pigment comes from the shoot and blade vertices.
+          vec3 blade=clamp(sampledDiffuseColor.rgb/max(.01,sampledDiffuseColor.a),0.,1.);
+          float vein=1.-smoothstep(.09,.36,blade.b);
+          sampledDiffuseColor.rgb=mix(vec3(1.),vec3(1.49,1.23,1.09),vein);
+        #endif
         diffuseColor*=sampledDiffuseColor;
       #endif
     `)
@@ -643,7 +664,10 @@ export function daylight(scene,air,renderer,staged,initial){
         material.defines={...original.defines,LEVEL:1}
         // The mesh already carries every terrain sample. Leave the extra
         // texture unit free for the OS plates on 16-sampler devices.
-        if(original.name==='Oxford ground')material.defines.GROUND=1
+        if(original.name==='Oxford ground'){
+          material.defines.GROUND=1
+          material.defaultAttributeValues={uv:[0,0]}
+        }
         if(fixed===central)material.defines.CENTRAL_PAVING=1
         fixed.set(original,material)
         original.addEventListener('dispose',()=>material.dispose())
@@ -674,7 +698,7 @@ export function daylight(scene,air,renderer,staged,initial){
     }
     // Shared shader callbacks must not retain an entire district through
     // the last mesh that happened to use a material.
-    const material=o.material
+    const material=o.material,instancedPaving=material.defines?.PAVING&&o.isInstancedMesh
     // Streamed stands can arrive after the weather has changed. Hide
     // the leaf material in both the colour and shadow passes.
     if(material.defines?.DECIDUOUS&&!air.snow.deciduous.has(material)){
@@ -685,15 +709,14 @@ export function daylight(scene,air,renderer,staged,initial){
     material.onBeforeCompile=shader=>{
       bind(shader)
       if(skin)skin(shader)
-      if(material.isMeshBasicMaterial){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>','')
+      if(material.isMeshBasicMaterial||material.defines?.CANOPY){
+        Object.assign(shader.uniforms,air)
         // Painted signs use unlit canvas textures. Keep actual lamp globes luminous.
-        if(material.map){
-          shader.uniforms.skyLight=air.skyLight
-          shader.uniforms.night=air.night
-          shader.fragmentShader='uniform vec3 skyLight;uniform float night;\n'+shader.fragmentShader.replace(
-            '#include <opaque_fragment>', 'outgoingLight*=.15-.11*night+.95*skyLight;\n#include <opaque_fragment>')
-        }
-        return
+        const paint=material.isMeshBasicMaterial&&material.map?'outgoingLight*=.15-.11*night+.95*skyLight;':''
+        shader.fragmentShader='varying vec3 site;uniform vec3 skyLight;\n'+aerialField+filmShader+
+          shader.fragmentShader.replace('#include <opaque_fragment>',paint+display)
+        if(material.isMeshBasicMaterial)return
       }
       sunShadows(shader)
       if(material.defines?.JOINERY){
@@ -718,9 +741,19 @@ export function daylight(scene,air,renderer,staged,initial){
         shader.uniforms.storm=air.storm
         snowCover(shader,air.snow,true)
         shader.fragmentShader=shader.fragmentShader
-          .replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+          .replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',`
+            #ifdef LEAF_BLADE
+              normal *= faceDirection;
+            #endif
+          `))
           .replace('#include <lights_fragment_end>',`
             #include <lights_fragment_end>
+            #ifdef LEAF_BLADE
+              float underside=max(0.,-inverseTransformDirection(normal,viewMatrix).y);
+              vec3 reflected=mix(vec3(1.),vec3(.83,.86,1.09),underside);
+              reflectedLight.directDiffuse*=reflected*blade.r;
+              reflectedLight.indirectDiffuse*=reflected*(.59*blade.r+.14*blade.g);
+            #endif
             #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHTS > 0 && NUM_DIR_LIGHT_SHADOWS > 0
               // The crown normal points away from the tree centre on
               // both faces. Keep the backlit fringe continuous in a pan.
@@ -731,10 +764,13 @@ export function daylight(scene,air,renderer,staged,initial){
               float range=1.-smoothstep(65.,115.,length(vViewPosition));
               if(back*range>0.){
                 float forward=max(0.,dot(-eye,beam));
-                float scatter=.25+.58*forward*forward*forward*forward;
+                float scatter=.21+.6*forward*forward*forward*forward;
+                #ifdef LEAF_BLADE
+                  scatter=(.24+.65*forward*forward*forward*forward)*blade.g;
+                #endif
                 reflectedLight.directDiffuse*=1.-back*range*.68;
                 reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color
-                  *vec3(.82,1.,.46)*(back*range*scatter*sunlightAt()*RECIPROCAL_PI);
+                  *vec3(1.04,1.,.59)*(back*range*scatter*sunlightAt(vec3(0.))*RECIPROCAL_PI);
               }
             #endif
           `)
@@ -747,6 +783,14 @@ export function daylight(scene,air,renderer,staged,initial){
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
           #include <normal_fragment_begin>
           normal=normalize(normal*.27+mat3(viewMatrix)*vec3(0.,1.,0.));
+        `)
+      }
+      if(instancedPaving){
+        // Inverse transpose of the sheared bed, up to a uniform scale.
+        shader.vertexShader=shader.vertexShader.replace('#include <defaultnormal_vertex>',`
+          mat3 m=mat3(instanceMatrix);
+          vec3 transformedNormal=normalMatrix*(cross(m[1],m[2])*objectNormal.x+
+            cross(m[2],m[0])*objectNormal.y+cross(m[0],m[1])*objectNormal.z);
         `)
       }
       if(material.defines?.BOX||material.defines?.MASONRY){
@@ -823,13 +867,18 @@ export function daylight(scene,air,renderer,staged,initial){
         .replace('#include <clipping_planes_fragment>',survey)
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
-          reflectedLight.directDiffuse*=sunlightThroughCloud(site)*movingShade(site,axis);
+          reflectedLight.directDiffuse*=cloudLight*movingShade(site,axis);
           reflectedLight.indirectDiffuse*=skyExposure(normal);
-          #if defined(STREET_FIELD) && !defined(ACTOR) && !defined(AUDITORIUM)
-            reflectedLight.indirectDiffuse=streetIrradiance(survey,axis,reflectedLight.indirectDiffuse,
-              diffuseColor.rgb*sunColor*(sunlight*.95493),snow,skylineUV);
+          #if defined(STREET_FIELD) && !defined(AUDITORIUM)
+            vec3 beam=diffuseColor.rgb*sunColor*(sunlight*.95493)*cloudLight*(1.-.89*shelterLight.x);
+            reflectedLight.indirectDiffuse=streetIrradiance(survey,axis,normal*mat3(viewMatrix),
+              reflectedLight.indirectDiffuse,beam,snow,skylineUV,vaultBlock);
           #endif
-          reflectedLight.indirectDiffuse*=localExposure;
+          #ifdef GROUND
+            if(all(greaterThan(roadUV,vec2(0)))&&all(lessThan(roadUV,vec2(1))))
+              vaultBlock=max(vaultBlock,.52*(1.-paving.a)*(1.-treatment.a));
+          #endif
+          reflectedLight.indirectDiffuse*=localExposure*(1.-vaultBlock);
         `)
         .replace('#include <normal_fragment_maps>',relief)
         .replace('#include <opaque_fragment>',finish)
@@ -841,13 +890,37 @@ export function daylight(scene,air,renderer,staged,initial){
         shader.fragmentShader='varying vec3 tailoring;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           int dye=int(tailoring.z+.5);
-          if(dye==3||dye==4||dye==5||dye==14||dye==15){
+          bool plantFibre=dye==15||dye==16||dye==26;
+          bool wool=dye==3||dye==4||dye==5||dye==14||dye==21||dye==23||dye==28;
+          bool hair=dye==2||dye==7||dye==8;
+          if(wool||plantFibre||hair){
             float spread=max(length(dFdx(tailoring.xy)),length(dFdy(tailoring.xy)));
             float fleck=mottled(tailoring.xy*166.)-.5;
             float weave=mottled(tailoring.xy*vec2(29.,17.))-.5;
             diffuseColor.rgb*=1.+.27*fleck*(1.-smoothstep(.0015,.008,spread))
               +.125*weave*(1.-smoothstep(.014,.044,spread));
-            diffuseColor.rgb*=1.-surfaceWater*(.09+.11*(1.-smoothstep(.12,.39,tailoring.y)));
+            if(!hair)diffuseColor.rgb*=1.-surfaceWater*(.09+.11*(1.-smoothstep(.12,.39,tailoring.y)));
+          }
+        `).replace('#include <lights_fragment_end>',`
+          #include <lights_fragment_end>
+          // Work on the Lambert terms so all highlights retain the same
+          // cloud, lamp and moving sun occlusion as the garment.
+          vec3 personEye=normalize(cameraPosition-site);
+          float rim=pow(1.-clamp(dot(axis,personEye),0.,1.),5.);
+          float facing=clamp(dot(axis,normalize(personEye+sunDir)),0.,1.);
+          float wrap=1.-clamp(dot(axis,sunDir),0.,1.);
+          if(dye==1){
+            vec3 scatter=vec3(1.2,.68,.39)*wrap;
+            reflectedLight.indirectDiffuse*=1.+.21*scatter;
+            reflectedLight.directDiffuse*=1.+.23*scatter*wrap+.07*pow(facing,11.);
+          }else{
+            bool brass=dye==22||dye==25;
+            bool ribbon=dye==10||dye==18||dye==19;
+            float shine=brass?.68:dye==24?.29:ribbon?.15:hair?.17:.012;
+            float focus=brass?42.:dye==24?15.:ribbon?25.:hair?12.:5.;
+            float nap=hair?.26:plantFibre||ribbon?.059:.114;
+            reflectedLight.directDiffuse*=1.+shine*pow(facing,focus)+rim*nap;
+            reflectedLight.indirectDiffuse*=1.+rim*nap;
           }
         `)
       }

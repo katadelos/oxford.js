@@ -92,8 +92,9 @@ function drive(s,start,[line,width,,sections],span,c){
     fence(s,p.point(k*1.71,length),p.point(k*extent,length),.58,c,!hedge)
     if(hedge){
       p.box(k*(extent+1.71)/2,.58,length,extent-1.71,.11,.48,trim)
-      p.box(k*(extent+1.71)/2,.89,length-.5,extent-1.71,hedge,.91,'#415333')
-      p.ball(k*(extent+1.71)/2,.89+hedge/2,length-.5,(extent-1.71)/2,.24,.47,'#4b6038')
+      // The clipped screen stands inside the boundary wall. Keep
+      // its foot free of field scrub and stop at each gate pier.
+      hedge([p.point(k*1.71,length-.5),p.point(k*extent,length-.5)])
     }
   }
 }

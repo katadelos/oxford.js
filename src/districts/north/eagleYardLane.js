@@ -114,7 +114,14 @@ function garden(s,f){
   for(let i=0;i<56;i++){
     const x=(i-27.5)*.252
     const d=i<22?1.52:1.17
-    way.box(x,groundLevel(way,x,0)-.053,(1.17-d)/2,.247,.142,d,i%3?'#90644e':'#835848')
+    // Assume flat-laid paviors. Close alternate courses with half
+    // bricks against both edges and pitch the long side to the lane.
+    const n=Math.round(d/.117),pitch=d/n,offset=(i%2)/2
+    for(let j=0;j<n+offset;j++){
+      const a=Math.max(0,j-offset)*pitch,b=Math.min(n,j+1-offset)*pitch
+      way.box(x,groundLevel(way,x,0)-.053,.585-(a+b)/2,.247,.142,b-a-.004,
+        material('brick',(i+2*j)%3?'#90644e':'#835848'))
+    }
   }
 }
 

@@ -3,7 +3,8 @@ import * as T from 'three'
 import {placed} from '../../core/placement.js'
 import {housePlan} from '../../architecture/housePlan.js'
 import {tree} from '../../landscape/trees.js'
-import {masonry} from '../../architecture/materials.js'
+import {masonry,material} from '../../architecture/materials.js'
+import {eavesBoards} from '../../architecture/roofs/cover.js'
 import {face,pitch,stack,sash,door,opening,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
 
 // North and Jericho OS 25-inch sheets, checked against the 1873–76 town
@@ -21,10 +22,13 @@ function range(s,[a,b],[A,B]){
   return f
 }
 function build(f,w,d,h,r,c,roof=slate){
-  masonry(f,0,h/2-.5,-d/2,w,h+1,d,c,0,'brick')
+  const wall=material(c===oak?'wood':'brick',c)
+  f.box(0,h/2-.5,-d/2,w,h+1,d,wall)
   f.block(0,-d/2,w,d)
-  f.box(0,h-.08,0,w,.19,.38,oak)
-  if(r)pitch(f,0,h,-d/2,w,d,r,roof,c)
+  if(r){
+    eavesBoards({...f,w},d,h,r,roof,wall)
+    pitch(f,0,h,-d/2,w,d,r,roof,wall)
+  }else f.box(0,h-.08,0,w,.19,.38,oak)
   return face(f,0,-d,pi)
 }
 function fence(s,points,h=1.73,c=brick){

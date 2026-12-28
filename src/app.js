@@ -449,7 +449,7 @@ const shadowView=new T.ArrayCamera()
 const vehicleStart=scene.children.length
 if(inspection?.phase==='render')vehiclesAt=scene.children.length
 const ship=airship(scene,camera)
-const boats=workingBoats(scene,canalSurface)
+const boats=workingBoats(scene,canalSurface,elevation)
 const keeper=lockKeeper(boats,canvas)
 const mooringIndex=places.findIndex(place=>place[0]===mooring[0])
 const menu=$('select'),pos=new T.Vector3(),mode=$('#mode')

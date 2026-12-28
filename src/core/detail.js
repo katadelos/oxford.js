@@ -796,8 +796,13 @@ export function sceneDetail(scene,surfaces,deposits,air){
   let resident=0
   function touchGround(mesh){
     const {position,normal}=mesh.geometry.attributes
-    const bytes=position.array.byteLength+normal.array.byteLength
-    if(!recent.delete(mesh))resident+=bytes
+    let bytes=position.array.byteLength+normal.array.byteLength
+    if(mesh.geometry.userData.roadLevel){
+      const {groundXZ,uv}=mesh.geometry.attributes
+      bytes+=mesh.geometry.index.array.byteLength+uv.array.byteLength+(groundXZ?.array.byteLength??0)
+    }
+    resident+=bytes-(recent.get(mesh)??0)
+    recent.delete(mesh)
     recent.set(mesh,bytes)
   }
   function trimGround(){

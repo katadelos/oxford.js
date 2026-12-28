@@ -4,6 +4,7 @@ import {doorcaseShape} from '../architecture/doorcase.js'
 import {doorLeaf} from '../architecture/doorLeaf.js'
 import {leafMaterial} from '../activity/doors.js'
 import {fabric as wallFabric} from '../architecture/materials.js'
+import {stockGeometry} from '../architecture/geometry/stock.js'
 import {windowJoinery} from './reveals.js'
 import {maxGlazingDepth} from './facade.js'
 import {timberGlass,sillShape,windowShape} from './windowShapes.js'
@@ -102,6 +103,10 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       color=color.finish
       paint=paintOptions(color)
     }
+    if(paint?.stockShape){
+      color=paint.paint
+      paint=paintOptions(color)
+    }
     const m=transform.elements,x=m[12],z=m[14]
     recorder?.check(key,m,x,z)
     const source=paint?.gas?'gas':paint?.display?'display':paint?.pendant?'pendant':''
@@ -112,7 +117,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // Omit small ornaments, keeping the aircraft and lights intact.
     if(trim&&ranges[bandIndex]<=90&&!source&&!paint?.ornament)return
     const role=paint?.role
-    const fabric=role&&role!=='slate'&&role!=='lead'&&role!=='tile'&&(key.startsWith('box')||key.startsWith('spandrel/')||key==='gable')
+    const fabric=role&&role!=='slate'&&role!=='lead'&&role!=='tile'&&
+      (key.startsWith('box')||key.startsWith('spandrel/')||key.startsWith('stock/')||key==='gable')
       ?wallFabric(role,!key.startsWith('box')):paint?.fabric
     const shimmer=paint?.shimmer,burner=paint?.burner
     const fine=import.meta.worldCompiler&&mobile&&architecture&&ranges[bandIndex]<=90&&!source&&!shimmer
@@ -189,9 +195,16 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       w>=.32&&h>=.36
     const style=measured?'measured/'+kind+'/'+lights+'/'+(kind==='square'?bars:rows)
       :head+divisions+'/'+bars+(color.pattern?'/'+JSON.stringify(color.pattern):'')
-    // Only stand proud where no masonry leaf could take a cut, e.g. a
-    // thin bay return. Keep all parts in the same plane in that case.
-    const offset=recessed?0:.14+Math.max(0,depth??0)
+    // A flush lime architrave, a brick reveal and the split arris of a
+    // stone wall leave different amounts of the lining visible. Inferred
+    // seats for ordinary cut lights only. Bays share a continuous sill,
+    // and an open workshop has its own joinery on the inside.
+    const role=color.wall?.role
+    const domestic=(role==='brick'||role==='rubble')&&recessed&&depth<0&&!color.blind&&sill!==false&&
+      (kind==='casement'||kind==='sash')&&w>=.48&&h>=.64
+    const rubble=domestic&&role==='rubble'
+    const rebate=!domestic?0:kind==='sash'?.012:rubble?.046:.029
+    const offset=recessed?-rebate:.14+Math.max(0,depth??0)
     // Fit common sheets to the rebates. The separately measured stiles
     // and rails keep their full sections and hide the pane boundaries.
     const timber=timberGlass(kind,measured?w:color.width,rows)
@@ -217,8 +230,12 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     }
     // On a projecting bay a continuous mitred sill serves the whole row.
     if(sill!==false){
-      const lip=recessed?-.034:offset-.07
-      place('sill',sillShape,x+s*lip,y-h/2-.033,z+c*lip,w+.147,.074,.209,sill,a)
+      // Keep the seat 4 mm above the cut, with the throat outside the
+      // weather face. Give the heavier stone a deeper bed and longer tail.
+      const bed=rubble?.107:domestic?.091:.074
+      const back=domestic?.157:.1385,nose=rubble?.096:domestic?.084:.0705+(color.coat??0)
+      const lip=recessed?(nose-back)/2:offset-.07
+      place('sill',sillShape,x+s*lip,y-h/2+.004-bed/2,z+c*lip,w+.147,bed,back+nose,sill,a)
     }
   }
   function fixedDoor({x,y,z,w,h,color,a}){
@@ -236,6 +253,8 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
     // Explicitly cut windows already have a reveal. Custom glass can
     // opt into the same cut even when tinted outside the daylight palette.
     const paint=paintOptions(color)
+    const stock=(paint?.memberBand?paint.finish:paint)?.stockShape
+    if(stock)return place('stock/'+stock.name,()=>stockGeometry(stock),x,y,z,w,h,d,color,ry,rz,rx)
     if(paint?.memberBand)return solid(x,y,z,w,h,d,color,ry,rz,rx)
     if(paint?.window){
       const spec=color.window,a=ry+(spec.side<0?Math.PI:0)
@@ -353,6 +372,7 @@ export function workshop(scene,fixed=false,{compact=mobile,architecture=!fixed,b
       flues??=spatialIndex(2)
       flues.add({x,y,z},x-.01,z-.01,x+.01,z+.01)
     },
+    profileMatrix:batch,
     boxMatrix:(transform,color)=>batch('box1,1',unitBox,transform,color),
     level:(a,b)=>level(buildings(),a,b),
     obstacle(x,z,w,d,yaw=0){

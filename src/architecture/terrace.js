@@ -3,7 +3,21 @@ import {facingDepth} from '../core/facade.js'
 import {placed} from '../core/placement.js'
 import {building} from './building.js'
 import {wallInfill} from './gable.js'
+import {stockSection} from './geometry/stock.js'
+import {covering,ridgeCap} from './roofs/cover.js'
+import {material} from './materials.js'
 import {face,pitch,pi,groundLevel,gradedSill} from './range.js'
+
+// Victor Street (POX0065580) and the corner of Albert Street
+// (POX0100519) have a narrow shadow beneath the gutter. Infer two
+// successive brick ledges below the plate. Do not interrupt the roof
+// between houses or take a ledge through a high stair light.
+const wallHead=stockSection('terrace-head',[
+  [-.5,-.5],[.21,-.5],[.21,-.18],[.34,-.18],[.34,.15],[.5,.15],[.5,.5],[-.5,.5]
+])
+const flashing=stockSection('scullery-flashing',[
+  [-.5,-.5],[.5,-.5],[.5,-.24],[-.21,-.12],[-.21,.5],[-.5,.5]
+])(material('lead','#70716c'))
 
 // One rigid shell and two cut faces for the full run. Plot centres are
 // measured left to right from the street, so the rear sees -x.
@@ -16,6 +30,11 @@ export function pairedTerrace(s,spec){
   pitch(s,0,eaves,-depth/2,width,depth,roof.rise,roof.cover,wall)
   const front=b.elevation('front',s,{base,skin:true})
   const rear=b.elevation('rear',face(s,0,-depth,pi),{base,skin:true})
+  for(const f of [front,rear]){
+    f.facing={depth:facingDepth,left:0,right:0}
+    if(wall.role==='brick')
+      f.course({y:eaves-.133,z:0,height:.228,depth:.162,material:wallHead(wall)})
+  }
   const span=width/houses,plots=[]
   for(let i=0;i<houses;i++){
     const x=(i-(houses-1)/2)*span,hand=(i%2?-1:1)*(spec.firstHand??1),id='house-'+(i+1)
@@ -70,6 +89,13 @@ function rearWings(rear,plots,top,{id,width,depth,base,eaves,wall,groundInset=0,
     const reach=width+out
     f.box(party+k*(reach-thickness*Math.sin(angle))/2,ridge-(reach*slope+thickness*cos)/2,
       (d+out)/2,reach/cos,thickness,d+out,cover,0,-k*angle)
+    // A short turn-up under the stair sill. The slate-to-sill gap at
+    // the uphill corner leaves just 53 mm over a brick window bed.
+    f.box(party+k*reach/2,ridge-reach*slope/2+.015,.077,reach/cos,.058,.202,flashing,0,-k*angle)
+    if(!mate||index<mate.index){
+      const length=Math.max(d,lengths[index+k]??0)+out
+      ridgeCap(face(f,party,length/2,pi/2),0,ridge,0,length,slope,covering(cover))
+    }
 
     // Ground and plot limits use the aperture. The standard stone in
     // core/scene.js projects 73.5 mm past each jamb. Sample the slate

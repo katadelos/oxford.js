@@ -1,17 +1,31 @@
 import {millStorey,millTop} from '../survey/millLayout.js'
 import {stairPlan,stairSide,stairCentre,front,flight,half} from '../survey/millStairs.js'
 import {sides} from './range.js'
+import {retain} from '../core/placement.js'
+import {material} from './materials.js'
 
-const timber='#70583e',floorboards='#987e5e',edge='#b89a71',rail='#423b33'
+const timber='#70583e',floorboards=['#987e5e','#92785a','#997f61'].map(c=>material('wood',c))
+const edge=material('wood','#b89a71'),rail='#423b33'
 
 export function millStairs(f,room){
   const {width:w,depth:d,levels}=room,sign=stairSide(room),centre=stairCentre(room)
   const {steps,tread,turn,back}=stairPlan(room)
   const mid=centre-sign*flight/2,outer=centre+sign*flight/2
   const left=centre-flight,right=centre+flight
+  const joists=retain(f,'mill-joists')
   function deck(a,b,z,Z,y){
-    f.box((a+b)/2,y-.079,-(z+Z)/2,b-a,.158,Z-z,floorboards)
-    for(let p=z+.35;p<Z-.08;p+=1.25)f.box((a+b)/2,y-.234,-p,b-a,.157,.103,timber)
+    // Seat the ends halfway into the 400 mm wall. Running the boards
+    // to the survey outline exposes their end grain on the outer face.
+    a=Math.max(a,.2-w/2)
+    b=Math.min(b,w/2-.2)
+    z=Math.max(z,.2)
+    Z=Math.min(Z,d-.2)
+    // Inferred 9-inch boards on the existing bearers. Stop each run at
+    // the trimmed stair opening with the bearing and deck level intact.
+    const count=Math.ceil((b-a)/.229),pitch=(b-a)/count
+    for(let i=0;i<count;i++)f.box(a+pitch*(i+.5),y-.079,-(z+Z)/2,
+      pitch-.002,.158,Z-z,floorboards[i%3])
+    for(let p=z+.35;p<Z-.08;p+=1.25)joists.box((a+b)/2,y-.234,-p,b-a,.157,.103,timber)
   }
   function guard(x,z,X,Z,y,Y){
     for(const h of [.53,.98])f.beam(x,y+h,-z,X,Y+h,-Z,.077,rail)

@@ -136,7 +136,7 @@ function timberFloor(f,left,right,rear,front,top){
   const width=right-left,depth=front-rear,x=(right+left)/2,z=(front+rear)/2
   f.box(x,-.21,z,width,.338,depth,oldOak)
   const n=Math.ceil(depth/.241),pitch=depth/n
-  for(let i=0;i<n;i++)f.box(x,-.022,front-(i+.5)*pitch,width,.044,pitch-.003,i%3?'#967757':'#8c7052')
+  for(let i=0;i<n;i++)f.box(x,-.022,front-(i+.5)*pitch,width,.044,pitch-.003,material('wood',i%3?'#967757':'#8c7052'))
   f.box(x,top-.055,z,width,.11,depth,'#75604b')
   for(let i=1;i<width/1.52;i++)f.box(left+i*1.52,top-.188,z,.137,.159,depth,oldOak)
 }

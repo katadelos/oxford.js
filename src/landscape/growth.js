@@ -3,10 +3,11 @@ import {mobile} from '../core/device.js'
 import {grid,world,angle} from '../survey/southRoads.js'
 import {cereals} from '../data/fields.js'
 import {spatialIndex} from '../core/spatial.js'
-import {heightAt,terrainRevision} from './terrain.js'
+import {heightAt,terrainRevision,carriagewayHeight} from './terrain.js'
 import {current} from './v2/season.js'
 import {habitat} from './v2/habitat.js'
-import {habitatRevision} from './v2/groundRegion.js'
+import {habitatRevision,soilNoise} from './v2/groundRegion.js'
+import {treeSeed} from './v2/random.js'
 import {communities} from './v2/communities.js'
 import {clearance} from './v2/landUse.js'
 import {workedParcels,workedAt,grainCycle,hayCycle,pastureWave} from './v2/husbandry.js'
@@ -16,11 +17,10 @@ import {sward,furrows} from './v2/sward.js'
 import {growthAt} from './cover.js'
 import {landRevision,landUse} from './ground.js'
 import {onRailway} from '../rail/line.js'
-import {nearestBank} from '../water/valley.js'
-import {signedDistance} from '../water/channelLevels.js'
+import {shoreAt,bankSurface,bankHeight} from '../water/bankSurface.js'
 
 const smooth=T.MathUtils.smoothstep
-const turf={radius:mobile?8:12,reach:mobile?28:43}
+const turf={radius:mobile?8:12,reach:mobile?29:44}
 const corn={radius:mobile?10:14,reach:mobile?39:54}
 const green=new T.Color('#6e8944'),hay=new T.Color('#849149')
 const rush=new T.Color('#758648'),straw=new T.Color('#998653')
@@ -60,8 +60,17 @@ function drills(){
   return index
 }
 
-function waterMargin(a,b){
-  return Math.min(nearestBank(a,b)?.distance??6,signedDistance(a,b)-.25)
+function rootLevel(x,z){
+  const [a,b]=grid(x,z),h=heightAt(x,z)
+  return bankSurface(a,b,h)?.height??h
+}
+
+// Mix the high bits as well as the low ones. Multiplying neighbouring
+// integer stations directly left the same diagonal bands in every field.
+function seedAt(x,z){
+  let seed=treeSeed(x,z)
+  seed=Math.imul(seed^(seed>>>16),0x7feb352d)
+  return (seed^(seed>>>15))>>>0
 }
 
 // The blade roots fill a square. Clip to exact measured walks and banks,
@@ -138,27 +147,33 @@ function patch(x,z,step,field,clear){
     }
   }
   if(onRailway(a,b)||!clear(a,b,x,z))return
-  const bank=waterMargin(a,b)
+  const shore=shoreAt(a,b),bank=shore?.distance??6
   if(bank<=0)return
-  const y=heightAt(x,z),site=habitat(a,b,y,heightAt)
+  const ground=heightAt(x,z),edge=shore&&bankSurface(a,b,ground,shore)
+  if(edge&&(field||edge.firm&&!(edge.turf>.32)||edge.tread||edge.height<edge.water+.046))return
+  const y=edge?bankHeight(x,z,ground,a,b,heightAt,carriagewayHeight):ground
+  const site=habitat(a,b,ground,heightAt)
   if(!site||site.water||site.use==='bed'||site.trunk<=0)return
   if(plough&&(site.use==='garden'||site.use==='lawn'||site.use==='walk'||
     site.hedge||site.margin||site.walk<.4||bank<1.6))return
   const {shadow:shade,litter,wear,fertility}=site
-  const wet=Math.max(site.moisture,1-smooth(bank,0,3))
+  const wet=edge?.moisture??Math.max(site.moisture,1-smooth(bank,0,3))
   const light=Math.max(0,1-.79*shade-.46*litter)
   const wave=pastureWave(a,b)
-  const seed=Math.imul(Math.round(a*23),73856093)^Math.imul(Math.round(b*23),19349663)
-  const roll=(seed>>>0)/4294967296
+  const seed=seedAt(a,b),roll=seed/4294967296
   const vigour=(.72+.25*wet+.27*fertility)*(.96+.08*wave)*light*(1-.52*wear)
   const grazed=state?.stage==='pasture',reaped=state?.stage==='cut'
+  const arable=state?.stage==='grain'||state?.stage==='stubble'
+  const lawn=edge?.firm||site.use==='lawn'||site.use==='garden'||(!state&&cut<.1&&!site.hedge&&site.wall>1)
+  const shelter=1-smooth(Math.min(site.bottom,site.wall),.22,1.62)
+  const hold=field?0:soilNoise(.31*a-.14*b,.18*b+.12*a)+.58*soilNoise(.81*a,.9*b)
+  const margin=shelter*(site.brush||!site.managed?1:.52)*(1-wear)
   const density=(.85+.18*wet+.09*current.growth+.06*wave)*light*(1-.68*wear)
     *(grazed?.94+.055*wave:reaped?.86:1)
-  if(!plough&&roll>density+(field?.09:0))return
+  if(!plough&&roll>density+(field?.09:lawn?.13:.17*hold+.21*margin)-(edge?.39*edge.gravel:0))return
 
   let height=state?.height??cut??.18
   let color=state?.tint??(height>.15?hay:green),kind='turf'
-  const arable=state?.stage==='grain'||state?.stage==='stubble'
   if(plough){
     kind='plough'
     height=(.069+.024*roll+.015*wet)*(1+.12*boutAt(owner,a,b,bearing))
@@ -168,12 +183,19 @@ function patch(x,z,step,field,clear){
     // Reverse the stand without disturbing the four drill stations.
     if(seed&256)bearing+=Math.PI
   }else{
-    const lawn=site.use==='lawn'||site.use==='garden'||(!state&&height<.1)
-    const damp=!lawn&&(bank<1.85||site.margin||site.use==='marsh')&&wet>.58
+    const damp=!lawn&&!edge&&(site.margin||site.use==='marsh')&&wet>.58
     const summer=current.growth
     if(!state)height*=.13+.87*summer
+    if(edge?.firm)height=Math.min(height,.095*edge.turf)
     // Remnant tussocks stand above the short bites of a grazed field.
-    if(grazed)height*=.91+.22*wave
+    if(grazed)height*=.89+.17*wave+.64*smooth(hold+.29*wave,.23,.87)
+    if(lawn)height*=.91+.09*hold
+    else if(!reaped){
+      const tuft=smooth(hold,-.48,.61)
+      height*=.71+.49*tuft
+      height+=margin*(.064+.21*tuft)*summer
+      if(edge)height*=.46+.57*(1-edge.gravel)
+    }
     if(reaped){
       const row=boutAt(owner,a,b,bearing),dry=1-smooth(height,.08,.18)
       if(roll<(.61+.39*row)*dry)kind='swath'
@@ -181,30 +203,32 @@ function patch(x,z,step,field,clear){
     }else if(damp){
       kind=summer<.48?'bent':'rush'
       color=summer<.48?straw:rush
-      height=Math.max(height,.23+.39*summer)
+      height=Math.max(height,(.21+.39*summer)*(.73+.27*hold))
     }else if(!lawn){
       const rough=site.brush||site.hedge||site.use==='rough'||state?.stage==='hay'||cut>.24
       if(summer<.46&&rough&&roll<.48){
         kind='bent'
         color=straw
         height=Math.max(.19,height)
-      }else if(roll<(state?.heads??(rough?.65:.18)*current.bloom))kind='seed'
+      }else if((seed&255)/255<(state?.heads??(rough?.56:.16)*current.bloom)+
+        .46*current.bloom*smooth(hold+.37*margin,.22,.88))kind='seed'
     }
-    if(kind!=='swath')bearing=(seed&3)*Math.PI*.5+(((seed>>>3)&255)/255-.5)*.43
+    if(kind!=='swath')bearing=((seed>>>8)&65535)*Math.PI/32768
     height*=vigour
   }
   if(height<.014)return
-  const width=clippedWidth(x,z,step,Math.min(bank,site.trunk,clearance(a,b)),bearing,field)
+  const width=clippedWidth(x,z,edge?Math.min(.55,step):step,Math.min(bank,site.trunk,clearance(a,b)),bearing,field)
   if(!width||plough&&width<.86*step)return
   // At a trampled edge the roots are clipped in both horizontal axes.
   // Shorten the leaves too, so a narrow bite of turf cannot stand out
   // as a vertical bundle against an otherwise bare walk.
   if(!field&&kind!=='rush')height*=.49+.51*smooth(width/step,.18,.92)
   const tint=color.clone().lerp(green,field?0:reaped?.07*wet:.18+.22*wet)
-  tint.multiplyScalar((.96+.07*wave+.06*roll)*(1-.44*shade))
+  if(!field&&!lawn&&!reaped)tint.lerp(straw,(1-current.growth)*.66+.24*smooth(.39-wet-hold,.19,.95))
+  tint.multiplyScalar((1.02+.05*wave+.07*roll+.056*hold)*(1-.3*shade))
   // Shear all the roots together to the local terrain tangent.
-  const dx=heightAt(x+.5,z)-heightAt(x-.5,z)
-  const dz=heightAt(x,z+.5)-heightAt(x,z-.5)
+  const dx=edge?(rootLevel(x+.19,z)-rootLevel(x-.19,z))/.38:heightAt(x+.5,z)-heightAt(x-.5,z)
+  const dz=edge?(rootLevel(x,z+.19)-rootLevel(x,z-.19))/.38:heightAt(x,z+.5)-heightAt(x,z-.5)
   const c=Math.cos(bearing)*width,s=Math.sin(bearing)*width
   return {x,y,z,c,s,rise:dx*c+dz*s,fall:dz*c-dx*s,height,tint,kind}
 }
@@ -218,8 +242,8 @@ export function growth(scene,clear){
   material.defines={GROWTH:1}
   const batches=[],pose=new T.Matrix4(),white=new T.Color()
   const last=new T.Vector3(Infinity,0,0)
-  const herbs=communities(scene,(a,b,x,z)=>
-    !onRailway(a,b)&&waterMargin(a,b)>0&&landUse(x,z,a,b)!==2&&clear(a,b,x,z))
+  const herbs=communities(scene,(a,b,x,z,wet=false)=>
+    !onRailway(a,b)&&(wet||(shoreAt(a,b)?.distance??6)>0)&&landUse(x,z,a,b)!==2&&clear(a,b,x,z))
 
   function ring(step){
     const meshes={}
@@ -250,9 +274,9 @@ export function growth(scene,clear){
       if(item===undefined){
         // Sward drifts between drill stations. Move roots before testing
         // the verge and the tangent, so no displaced square straddles a path.
-        const seed=Math.imul(i,73856093)^Math.imul(j,19349663)
+        const seed=seedAt(i,j)
         const [x,z]=field?world(i*field.c-j*field.s,i*field.s+j*field.c):
-          [i+step*.138*((seed&255)/127.5-1),j+step*.138*(((seed>>>8)&255)/127.5-1)]
+          [i+.218*((seed&255)/127.5-1),j+.218*(((seed>>>8)&255)/127.5-1)]
         item=patch(x,z,step,field,clear)??null
       }
       active.set(key,item)

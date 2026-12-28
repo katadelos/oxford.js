@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import airData from './airData.js'
-import {cloudField,auroraField} from './skyFields.js'
+import {cloudField,auroraField,horizonField} from './skyFields.js'
+import {filmShader} from './vision.js'
 
 // Directions at infinity are the same for the main and reflected cameras.
 const vertexShader=`
@@ -56,8 +57,10 @@ function cloudNoise(){
 
 const fragmentShader=`
   varying vec3 ray;
-  uniform vec3 sunDir, horizon, zenith, sunColor;
-  uniform float cloud, haze, windTime, dusk, night, sunlight;
+  uniform vec3 sunDir,zenith;
+  uniform float windTime,dusk;
+  ${horizonField}
+  ${filmShader}
 
   uniform float detail,snow,storm;
   uniform vec4 flash;
@@ -146,10 +149,8 @@ const fragmentShader=`
   vec3 daylight(vec3 d) {
     float y=d.y;
     // Warm forward scattering is strongest just above the skyline.
-    float sunPower=sunlight*dot(sunColor,vec3(.2126,.7152,.0722));
-    float solar=(1.-night)*smoothstep(.045,.48,sunPower);
-    float shaft=solar*pow(clamp(dot(d,sunDir),0.,1.),8.)*(1.-cloud);
-    vec3 air=mix(horizon,sunColor,shaft*.39)*(1.+.22*shaft);
+    float solar=solarStrength();
+    vec3 air=skyHorizon(clamp(dot(d,sunDir),0.,1.),solar);
     if(y<=0.)return air;
     float overcast=max(smoothstep(.55,.97,cloud),smoothstep(.6,.9,haze));
     float lowSun=1.-smoothstep(.12,.56,sunDir.y);
@@ -240,7 +241,7 @@ const fragmentShader=`
   }
 
   void main() {
-    gl_FragColor=vec4(daylight(normalize(ray)),1.);
+    gl_FragColor=vec4(film(daylight(normalize(ray))),1.);
     #include <colorspace_fragment>
     // Sub-code-value dither for smooth gradients on eight-bit displays.
     float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));

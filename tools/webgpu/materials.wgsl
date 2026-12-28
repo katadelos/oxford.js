@@ -33,7 +33,7 @@ fn schlickWeight(c:f32)->f32{
 // The same pi cancels out of the GGX distribution. The two broad sky
 // and ground lobes use the existing local irradiance for sky occlusion.
 fn physicalLight(base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
-                 incidence:f32,roughness:f32,id:f32,wet:f32,footprint:f32,variance:f32,probe:Probe)->vec3f{
+                 incidence:f32,roughness:f32,id:f32,wet:f32,footprint:f32,variance:f32,probe:Probe,openSky:f32)->vec3f{
   let iron=id==3.;
   let brass=id==5.;
   let conductor=select(select(select(0.,.36,iron),.86,brass),.31,id==6.);
@@ -49,7 +49,11 @@ fn physicalLight(base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
   let fresnel=f0+(max(vec3f(1.-rough),f0)-f0)*schlickWeight(nv);
   let reflected=2.*nv*n.y-eye.y;
   let sky=smoothstep(-.12-a,.12+a,reflected);
-  var environment=mix(ambient*.67,mix(ambient,view.skyLight.rgb,.68),sky);
+  // Broad lobes see the local hemisphere. Only polished faces pick up
+  // a distinct image of the sky between the opposite roofs.
+  let visibility=openSky*(.38+.62*probe.sky);
+  let vault=mix(ambient,view.skyLight.rgb*visibility,.8-.58*a);
+  var environment=mix(ambient*.67,vault,sky);
   if(wet>.05||conductor>0.){
     let mask=skylineMask(probe,reflect(-eye,n),.1+.48*a);
     let facade=ambient*(.19+.81*probe.albedo);
@@ -65,9 +69,9 @@ fn physicalLight(base:vec3f,n:vec3f,eye:vec3f,ambient:vec3f,direct:vec3f,
     let denom=1.+nh*nh*(a2-1.);
     let distribution=a2/(denom*denom);
     // Height-correlated Smith masking with a linear fit to each root.
-    let visibility=.5/max(.0001,mix(2.*nv*incidence,nv+incidence,a));
+    let masking=.5/max(.0001,mix(2.*nv*incidence,nv+incidence,a));
     let f=f0+(1.-f0)*schlickWeight(dot(eye,halfway));
-    light+=direct*(diffuse*(1.-f)+f*(distribution*visibility));
+    light+=direct*(diffuse*(1.-f)+f*(distribution*masking));
   }
   return light;
 }

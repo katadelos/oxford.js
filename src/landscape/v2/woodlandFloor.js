@@ -29,6 +29,55 @@ function blade(tri,p,a,len,width,rise,tone,prickly=false){
   }
 }
 
+// A tight basal fan. Dead lower leaves turn back into the thatch while
+// the current year's blades stand up to the light. Keep their roots
+// close enough to share a single point on the sloping face of a bank.
+function tussock(tri,rand){
+  const growth=current.growth
+  for(let i=0;i<32;i++){
+    const a=i*2.4+rand(),old=i<9||rand()>.19+.81*growth
+    const r=.11+.17*rand(),h=old?.064+.11*rand():.21+.26*rand()
+    const tone=old?[1.21,.74,.48]:[.86,1,.81],w=.006+rand()*.008
+    const p=move(new V(),a,.025,-.091)
+    const bend=move(p,a,.29*r,h*.77+.09),tip=move(p,a,r,h*(old?.24:1)+.09)
+    const edge=(q,s)=>move(q,a+tau*.25,w*s,0)
+    tri(edge(p,-1),edge(p,1),edge(bend,.69),tone)
+    tri(edge(p,-1),edge(bend,.69),edge(bend,-.69),tone)
+    tri(edge(bend,-.69),edge(bend,.69),tip,tone)
+  }
+}
+
+// Low rosettes on the disturbed outer lip, larger wavy leaves at the
+// foot of a hedge. Open the younger leaves upwards round the seed stalk.
+function rosette(tri,rand,tall){
+  const root=new V(0,-.032,0),scale=tall?1:.59
+  for(let i=0;i<11;i++){
+    const a=i*2.4+rand()*.77,l=(.17+.14*rand())*scale,h=(.09+.019*i)*scale
+    const tone=i<2?[.246,.173,.044]:[.085+.006*i,.166+.009*i,.036]
+    const rib=t=>move(root,a,l*t,.037*t+h*Math.sin(t*(3.04-.11*i)))
+    for(const side of [-1,1]){
+      const edge=t=>move(rib(t),a+tau*.25,side*l*.23*Math.sin(t*Math.PI),-.014+.01*side*Math.sin(12*t))
+      const u=rib(.37),v=rib(.68),s=edge(.37),e=edge(.68)
+      tri(root,u,s,tone);tri(u,s,v,tone);tri(s,v,e,tone);tri(v,e,rib(1),tone)
+    }
+  }
+  if(tall&&current.day>132){
+    const tip=new V(.07,.67,-.06),colour=current.day<195?[.24,.25,.061]:[.324,.116,.042]
+    rod(tri,root,tip,.005,colour)
+    for(let i=0;i<13;i++){
+      const p=tip.clone().lerp(root,.36*i/13),a=i*2.4
+      blade(tri,p,a,.014+.032*i/13,.014,.062,colour)
+    }
+  }
+}
+
+function twig(tri){
+  const p=new V(-.24,.006,-.06),q=new V(.025,.012,.025),r=new V(.22,.012,.061)
+  rod(tri,p,q,.009)
+  rod(tri,q,r,.006)
+  rod(tri,q,new V(.11,.021,-.053),.004)
+}
+
 // A dog’s mercury colony runs along a rhizome. The lowest internodes are
 // long and bare, with the leaf pairs gathered above, each turned a quarter.
 function mercury(tri,rand){
@@ -131,6 +180,17 @@ function shrub(tri,rand,holly){
   }
 }
 
+// A low mat of joining cushions. Bury each skirt in the soil, leaving
+// just a ragged lip in the light at the sheltered foot of a trunk.
+function moss(tri,rand){
+  for(let i=0;i<18;i++){
+    const p=move(new V(),i*2.4,.043*Math.sqrt(i),.011+.022*rand())
+    const r=.037+.06*rand(),tone=[.09,.106+.052*rand(),.021]
+    const rim=j=>move(p,j*tau/5,r,-p.y-.009)
+    for(let j=0;j<5;j++)tri(rim(j),rim(j+1),p,tone)
+  }
+}
+
 function bough(tri){
   const batch=new Batch()
   const path=[[-.89,.044,-.04],[-.48,.055,.01],[-.19,.039,-.01],[.25,.083,.06],
@@ -157,6 +217,10 @@ function bough(tri){
 }
 
 export function woodlandForm(kind,tri,rand){
+  if(kind==='moss')moss(tri,rand)
+  if(kind==='tussock')tussock(tri,rand)
+  if(kind==='dock'||kind==='rosette')rosette(tri,rand,kind==='dock')
+  if(kind==='twig')twig(tri)
   if(kind==='mercury')mercury(tri,rand)
   if(kind==='fern')fern(tri,rand)
   if(kind==='bramble')bramble(tri,rand)

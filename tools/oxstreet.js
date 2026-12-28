@@ -5,9 +5,7 @@ import {sourceMeshes,Stamp} from './oxgeometry.js'
 import {clearance,localFlags,probe} from './pavements.js'
 import {outlines,streets,traceBuildings} from '/src/survey/plan.js'
 import {grid,world} from '/src/survey/southRoads.js'
-import {terraceFloor} from '/src/colleges/worcesterLevels.js'
-import {heightAt} from '/src/landscape/terrain.js'
-import {schoolsHeight} from '/src/survey/radcliffeSurvey.js'
+import {walkingLevel} from '/src/survey/levels.js'
 import {collectFlags,recordFlag,laidFlags} from '/src/survey/streetProfile.js'
 import {streetFittings} from '/src/survey/streetFittings.js'
 
@@ -56,13 +54,12 @@ export function pave(root,plotscape,plan){
 }
 
 export function streetLevel(x,z,pavement){
-  const [a,b]=grid(x,z)
-  return terraceFloor(a,b)??schoolsHeight(a,b,heightAt(x,z)+pavement(x,z,0))
+  return walkingLevel(pavement)(x,z)
 }
 
 async function measure(units,flags,pavement,req){
   const {bounds}=req
-  const elevation=(x,z)=>streetLevel(x,z,pavement)
+  const elevation=walkingLevel(pavement)
   const free=(x,z)=>{
     const [a,b]=grid(x,z)
     return units.every(u=>u.free(x,z,a,b))

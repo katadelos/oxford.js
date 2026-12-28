@@ -1,4 +1,5 @@
 import {profiledStreet} from './streetProfile.js'
+import {tomPassage} from './tomSurvey.js'
 
 // British National Grid metres from E451000 N206500, positive z south.
 // Rotate into the High Street frame about the Carfax junction.
@@ -58,7 +59,7 @@ export function southRoads(road){
   line([[326,498],[304,498],[278,499],[247,500],[222,502]],3.6,true)
   line([[403,566],[379,564],[341,560],[310,557],[267,553],[232,551]],3.4,true)
   line([[330,516],[327,525],[325,532]],2.9,true)
-  line([[400,516],[436,512]],4.3,true)
+  road(tomPassage)
   line([[498,459],[497,453],[496,427],[502,421],[510,415],[529,413],[553,412],[560,419],[578.31,416.78],[590.24,414]],3)
   // Christ Church Archive drainage plan of 1893 (Library heritage
   // statement, p.25 fig.31). The private walk rounds the Deanery lawn.

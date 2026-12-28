@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {shrub} from '../../landscape/trees.js'
 import {retain} from '../../core/placement.js'
 import {facade,facingDepth} from '../../core/facade.js'
 import {building} from '../../architecture/building.js'
@@ -241,7 +242,7 @@ function forecourt(g,x,w,door,hand,z){
   for(const y of [.25,.836])railing.box(gate,y,z-.594,.051,.054,1.049,iron)
   for(let i=0;i<7;i++)railing.box(gate,.542,z-.162-i*.14,.032,.821,.025,iron)
   g.box(mid,.015,(z+.93)/2,len-.46,.128,z-1.31,'#72573e')
-  g.ball(mid,.219,(z+1)/2,.737,.299,.462,'#5b6936')
+  shrub(g,mid,(z+1)/2,.66)
 }
 function garden(g,x,w,d,left,right,hand,last,corner=false){
   const l=x-w/2,r=x+w/2,yard=Math.min(left,right)
@@ -257,7 +258,7 @@ function garden(g,x,w,d,left,right,hand,last,corner=false){
   if(yard>14){
     const length=yard-10
     g.box(x+hand*.624,-.012,-d-7.43-length/2,w*.517,.138,length,'#665033')
-    for(const k of sides)g.ball(x+hand*.624+k*.46,.385,-d-yard+1.87,.647,.59,.677,'#586233')
+    for(const k of sides)shrub(g,x+hand*.624+k*.46,-d-yard+1.87,.81+.12*k*hand)
   }
 }
 

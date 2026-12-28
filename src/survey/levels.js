@@ -24,11 +24,23 @@ import {follyFloor} from './folly.js'
 import {balliolFloor} from './balliolSteps.js'
 import {orielFloor} from './orielPorch.js'
 import {tomHeight} from './tomSurvey.js'
-import {heightAt} from '../landscape/terrain.js'
+import {heightAt,carriagewayHeight} from '../landscape/terrain.js'
+import {bankHeight} from '../water/bankSurface.js'
 
 const survey=surfaces(grid,heightAt)
-const {deck,grade,landing,paved,walkingLevel,crossesWater}=survey
-export {walkingLevel,crossesWater}
+const {deck,grade,landing,paved,crossesWater}=survey
+export {crossesWater}
+
+// Mask the cut at the very same abutments and landings that the walker
+// uses. This query deliberately has no road, bank or pavement finish.
+carriagewayHeight.separate=survey.walkingLevel(()=>0)
+function finish(x,z,h,a,b){
+  const road=carriagewayHeight(x,z,h)
+  return road!==h?road:bankHeight(x,z,h,a,b,heightAt,carriagewayHeight)
+}
+export function walkingLevel(pavement){
+  return survey.walkingLevel(pavement,finish)
+}
 
 // Absolute floors take priority over the grade, even in a paved street.
 deck((a,b,h,x,z)=>{
@@ -51,7 +63,7 @@ for(const p of crossings){
 // Grade changes still receive any paving laid over the new bed.
 grade.inside(balliolFloor,[316,-67,322,-61])
 grade.inside(orielFloor,[630,383,636,390])
-grade.inside((a,b,h)=>h+tomHeight(a,b),[400,445,528,559])
+grade.inside((a,b,h)=>{const rise=tomHeight(a,b);if(rise)return h+rise},[400,445,528,559])
 grade(follyFloor,[354,920,480,999])
 
 // The wharf and the Sheepwash crossing replace the pavement.

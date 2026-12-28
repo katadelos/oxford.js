@@ -16,9 +16,11 @@ export let habitatRevision=0
 export const driftA=.26*C+.12*S,driftB=.12*C-.26*S
 
 function cellNoise(x,y){
-  let h=Math.imul(x,73856093)^Math.imul(y,19349663)
-  h=Math.imul(h^(h>>>16),0x7feb352d)
-  return ((h^(h>>>15))>>>0)/2147483648-1
+  // Same lattice as billow in the two ground shaders. The darker,
+  // longer grass under a clump survives its last resolved blade.
+  let h=Math.imul(x,0x27d4eb2d)+Math.imul(y,0x165667b1)
+  h=Math.imul(h^(h>>>16),0x85ebca6b)
+  return ((h^(h>>>13))>>>0)/2147483648-1
 }
 export function soilNoise(x,y){
   const a=Math.floor(x),b=Math.floor(y)
@@ -144,11 +146,11 @@ export function recordTrees(stand,records){
   habitatRevision++
 }
 
-function lineIndex(data,a,b,u,v,r,kind,brush,start,end,ref){
+function lineIndex(data,a,b,u,v,r,kind,brush,start,end,ref,raised){
   const x=u-a,z=v-b,d=Math.sqrt(x*x+z*z)
   if(!d)return
   const pad=r+(kind==='ditch'?6:3)
-  const item={ref,a,b,x,z,length:d,c:x/d,s:z/d,r,kind,brush,start,end}
+  const item={ref,a,b,x,z,length:d,c:x/d,s:z/d,r,kind,brush,start,end,raised}
   // Bound the index even on a long diagonal track.
   const n=Math.ceil(d/(span*2))
   for(let i=0;i<n;i++){
@@ -157,18 +159,20 @@ function lineIndex(data,a,b,u,v,r,kind,brush,start,end,ref){
   }
 }
 function edge(data,v,i,ref){
-  const p=v[i+4]
+  const p=v[i+4]|0
   lineIndex(data,(v[i]|0)/1000,(v[i+1]|0)/1000,(v[i+2]|0)/1000,(v[i+3]|0)/1000,
-    (p>>>8)/2000,kinds[p&15],(p>>4&3)-1,!!(p&64),!!(p&128),ref)
+    (p>>>8&0x7fffff)/2000,kinds[p&15],(p>>4&3)-1,!!(p&64),!!(p&128),ref,p<0)
 }
-function trace(data,points,width,kind,brush=0){
+function trace(data,points,width,kind,brush=0,raised=false){
   const id=kinds.indexOf(kind)
   if(id<0||!(width>0))throw Error('Invalid ground line '+kind+' '+width)
   for(let i=1;i<points.length;i++){
     const [a,b]=points[i-1],[u,v]=points[i],start=i===1,end=i===points.length-1
-    if(data===fixed)lineIndex(data,a,b,u,v,width*.5,kind,brush,start,end)
+    if(data===fixed)lineIndex(data,a,b,u,v,width*.5,kind,brush,start,end,undefined,raised)
     else{
-      const p=id|(brush+1)<<4|Number(start)<<6|Number(end)<<7|mm(width)<<8
+      // Keep the bank with the hedge across stand pages. The top bit
+      // distinguishes a raised quickset from a level district hedge.
+      const p=id|(brush+1)<<4|Number(start)<<6|Number(end)<<7|mm(width)<<8|Number(raised)<<31
       const n=data.edges.push(mm(a),mm(b),mm(u),mm(v),p)-5
       register(n<<2|1,Math.min(a,u),Math.min(b,v),Math.max(a,u),Math.max(b,v),width/2+6.01)
     }
@@ -184,10 +188,11 @@ export function recordWalk(points,width,kind='walk'){
   habitatRevision++
 }
 export function recordMargins(runs,local=false){
-  for(const {points,width,kind,management,brush} of runs){
+  for(const {points,width,kind,management,brush,lift} of runs){
     const type=kind&&kind!=='hedge'?kind:management
     if(type==='formal'||type==='open')continue
-    trace(local?fixed:region,points,type==='ditch'?.55:width,type,brush)
+    const raised=(local||!!lift)&&(type==='laid'||type==='trimmed'||type==='overgrown')
+    trace(local?fixed:region,points,type==='ditch'?.55:width,type,brush,raised)
   }
   habitatRevision++
 }

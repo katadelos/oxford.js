@@ -4,7 +4,7 @@ import {competeFields,growthVariant,habits} from './stand.js'
 import {evergreen} from './season.js'
 import {bark as trunkMaterial,canopyMaterial} from './treeMaterials.js'
 import {heightAt} from '../terrain.js'
-import {world,angle as rotation} from '../../survey/southRoads.js'
+import {world,grid,angle as rotation} from '../../survey/southRoads.js'
 import {recordTrees} from './groundRegion.js'
 
 const forms=new Map(),paints=new Map()
@@ -69,6 +69,18 @@ function batch(scene,{species,leaves,wood,box},stems,frame){
   }
   add(branch,wood)
   add(crown,leaves.shapes)
+  // A district can be built directly in the High Street frame, inside
+  // a rotated survey group, or in a garden turned within that group.
+  // Read the final horizontal transform once. Elevated terraces have
+  // their own soil, and must not shed leaves on the ground below them.
+  if(local&&!branch.userData.level){
+    branch.updateWorldMatrix(true,false)
+    const m=branch.matrixWorld.elements,turn=Math.atan2(m[2],m[0])-rotation
+    recordTrees(stems.map(t=>{
+      const [a,b]=grid(m[0]*t.a+m[8]*t.b+m[12],m[2]*t.a+m[10]*t.b+m[14])
+      return {...t,a,b,angle:t.angle+turn}
+    }))
+  }
 }
 
 // A whole enclosure can have only two or three oaks. Keep those in

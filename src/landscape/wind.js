@@ -27,32 +27,45 @@ export const windShader=`
       attribute vec3 twigOffset;
     #endif
     vec3 treeMotion(vec3 p){
-      vec2 root=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xz;
+      #ifdef USE_INSTANCING
+        vec2 root=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xz;
+        mat3 basis=mat3(modelMatrix)*mat3(instanceMatrix);
+      #else
+        vec2 root=modelMatrix[3].xz;
+        mat3 basis=mat3(modelMatrix);
+      #endif
+      #ifdef LEAF_BLADE
+        vec3 blade=basis*twigOffset;
+        float roll=sin(dot(p-blade,vec3(1.73,.81,-.92))-5.7*windTime);
+        return cross(vec3(-downwind.y,0.,downwind.x),blade)*(.145*roll*windStrength());
+      #else
       vec2 delta=root-cameraPosition.xz;
       float distance2=dot(delta,delta);
       if(distance2>640000.)return vec3(0.);
-      float height=length(instanceMatrix[1].xyz);
+      float height=length(basis[1]);
       float t=windTime;
       // All forks and leaf sprays on a tree share the same delayed sway.
       // A straight lower stem keeps the root flare and buttresses still.
-      float flex=clamp((position.y-.095)/.905,0.,1.);
+      vec3 local=position;
+      #ifdef CANOPY
+        local-=twigOffset;
+      #endif
+      float flex=clamp((local.y-.095)/.905,0.,1.);
       float pressure=gust(root,t-.035*height);
-      float sway=height*.021*flex*flex*pressure;
+      float sway=height*.014*flex*flex*pressure;
       vec3 motion=vec3(downwind.x,0.,downwind.y)*sway;
       // Smaller boughs bend more freely than the trunk. Evaluate the
       // wave at the twig so all its leaves travel with the branch.
       float detail=1.-smoothstep(1600.,32400.,distance2);
       if(detail>0.){
-        vec3 local=position;
         vec3 twig=p;
         #ifdef CANOPY
-          vec3 arm=mat3(modelMatrix)*mat3(instanceMatrix)*twigOffset;
-          local-=twigOffset;
+          vec3 arm=basis*twigOffset;
           twig-=arm;
         #endif
         float reach=min(1.,length(local.xz)*4.2);
         float wave=sin(dot(twig.xz,vec2(.53,.38))+.39*twig.y-1.9*t);
-        float bend=detail*reach*min(1.,height*.12);
+        float bend=detail*reach*min(1.,height*.12)*smoothstep(.03,.33,local.y);
         motion.xz+=downwind*bend*.089*wave;
         motion.y+=bend*.039*wave;
         #ifdef CANOPY
@@ -64,6 +77,7 @@ export const windShader=`
         #endif
       }
       return motion*windStrength()*(1.-smoothstep(90000.,640000.,distance2));
+      #endif
     }
   #endif
 `

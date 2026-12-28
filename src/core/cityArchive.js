@@ -12,8 +12,9 @@ import {almanack,bindings as presses} from '../districts/radcliffe/cameraPaint.j
 import {emblem} from '../districts/north/eaglePaint.js'
 import {restoreCity,restoreHerds} from './cityState.js'
 import {restoreGround} from '../landscape/ground.js'
-import {setts} from '../landscape/sett.js'
+import {setts,deckMetal} from '../landscape/sett.js'
 import {treeShape} from '../landscape/v2/treeShapes.js'
+import {cutPaving} from '../survey/flagstones.js'
 import {installPlots} from '../survey/plotIndex.js'
 import {outlines} from '../survey/plan.js'
 import {stream} from './stream.js'
@@ -32,7 +33,7 @@ function paint({type,color,emissive,specular,map,...properties},textures){
   m.color.fromArray(color)
   if(emissive)m.emissive.fromArray(emissive)
   if(specular)m.specular.fromArray(specular)
-  if(map!==undefined)m.map=map===-1?setts():textures[map]
+  if(map!==undefined)m.map=map===-1?setts():map===-2?deckMetal():textures[map]
   return m
 }
 
@@ -201,6 +202,11 @@ export function cityArchive(url,{download,dependencies,columns,survey,onReady}={
         for(const g of r.shapes){
           if(g.deferred){slot++;continue}
           if(g.slot!==undefined)slot=g.slot
+          if(g.paving){
+            shapes[slot++]=cutPaving(view(g.paving))
+            yield
+            continue
+          }
           if(g.tree){
             const shape=treeShape(g.tree,view(g.points))
             shape.boundingSphere=sphere(g.sphere)

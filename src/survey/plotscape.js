@@ -4,6 +4,9 @@ import {pavementArchive} from './pavementArchive.js'
 import {pavementPlan,distance,mix} from './pavementPlan.js'
 import {plotIndex,plotGrid,plotCell} from './plotIndex.js'
 import {framedSash} from '../core/sash.js'
+import {placed} from '../core/placement.js'
+import {pitch} from '../architecture/range.js'
+import {material} from '../architecture/materials.js'
 import {drawStreet,laidFlags} from './streetProfile.js'
 import {northOxfordRoads} from './northStreetSurvey.js'
 import {clementRoads,cowleyRoads,linkRoads} from './eastStreetSurvey.js'
@@ -23,7 +26,7 @@ import {banbury,gilesAvenue,gilesRoads} from './gilesSurvey.js'
 import * as T from 'three'
 import {workshop} from '../core/scene.js'
 import {siteBlocks,yardBlocks,southBlocks} from '../world/obstacles.js'
-import {heightAt} from '../landscape/terrain.js'
+import {carriagewayHeight} from '../landscape/terrain.js'
 import {aldatesStreet,world,grid,angle} from './southRoads.js'
 import {outlines,streets} from './plan.js'
 import {upperHigh,lowerHigh,eastStreets} from './eastSurvey.js'
@@ -200,17 +203,12 @@ export function* buildPlots(s,mask,accepted,plan){
       outlines.push(polygon)
     }
     const seed=Math.round(Math.abs(a*13+b*23)),col=palette[seed%palette.length]
-    const building=s.level(a,b)
+    const building=placed(s.level(a,b),...point(0,0),-rad-angle,0)
     const rise=Math.min(d*.28,ridge*.29),h=ridge-rise
-    function part(i,y,j,W,H,D,tint,pitch=0){
-      const [x,z]=point(i,j)
-      building.box(x,y,z,W,H,D,tint,-rad-angle,0,pitch)
-    }
-    part(0,h/2-.45,0,w,h+.9,d,col)
+    const part=building.box,wall=material(col===palette[1]||col===palette[4]?'brick':'render',col)
+    part(0,h/2-.45,0,w,h+.9,d,wall)
+    pitch(building,0,h,0,w,d,rise,seed%4?'#514f4e':'#824d38',wall)
     for(const k of [-1,1]){
-      const [cx,cz]=point(k*(w/2-.13),0)
-      building.gable(cx,h,cz,.26,rise,d,col,-rad-angle)
-      part(0,h+rise/2,k*d/4,w+.23,.21,Math.hypot(rise,d/2)+.35,seed%4?'#514f4e':'#824d38',k*Math.atan2(rise,d/2))
       const count=Math.floor(w/3)
       for(let j=0;j<count;j++){
         const x=w*((j+.5)/count-.5)
@@ -275,13 +273,13 @@ export function* plotscapeSteps(scene,localWindrush=false,previous,worldBlocks=[
   // would leave a visible gap between that plane and the terrain triangles.
   const paving=workshop(group,true),transform=new T.Matrix4()
   function slab(x,y,z,dx,dz,wx,wz,h,color){
-    const a=heightAt(x-dx-wx,z-dz-wz),b=heightAt(x+dx-wx,z+dz-wz)
-    const c=heightAt(x-dx+wx,z-dz+wz),d=heightAt(x+dx+wx,z+dz+wz)
-    const mid=heightAt(x,z),base=(a+b+c+d)/4
+    const a=carriagewayHeight(x-dx-wx,z-dz-wz),b=carriagewayHeight(x+dx-wx,z+dz-wz)
+    const c=carriagewayHeight(x-dx+wx,z-dz+wz),d=carriagewayHeight(x+dx+wx,z+dz+wz)
+    const mid=carriagewayHeight(x,z),base=(a+b+c+d)/4
     const length2=dx*dx+dz*dz,width2=wx*wx+wz*wz
     if(Math.max(length2,width2)>.01&&Math.max(Math.abs(mid-base),Math.abs(a+d-b-c)/4,
-        Math.abs(heightAt(x-dx,z-dz)-(a+c)/2),Math.abs(heightAt(x+dx,z+dz)-(b+d)/2),
-        Math.abs(heightAt(x-wx,z-wz)-(a+b)/2),Math.abs(heightAt(x+wx,z+wz)-(c+d)/2))>.008){
+        Math.abs(carriagewayHeight(x-dx,z-dz)-(a+c)/2),Math.abs(carriagewayHeight(x+dx,z+dz)-(b+d)/2),
+        Math.abs(carriagewayHeight(x-wx,z-wz)-(a+b)/2),Math.abs(carriagewayHeight(x+wx,z+wz)-(c+d)/2))>.008){
       for(const k of [-.5,.5]){
         if(length2>=width2)slab(x+k*dx,y,z+k*dz,dx/2,dz/2,wx,wz,h,color)
         else slab(x+k*wx,y,z+k*wz,dx,dz,wx/2,wz/2,h,color)

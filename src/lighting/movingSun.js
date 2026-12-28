@@ -23,11 +23,19 @@ function depthMaterial(deform){
 export function actorLight(){
   const radius=mobile?21:34
   const eye=new T.OrthographicCamera(-radius,radius,radius,-radius,.1,120)
-  const aim=new T.Vector3()
-  return (camera,sun)=>{
+  const aim=new T.Vector3(),axis=new T.Vector3()
+  return (camera,sun,size)=>{
     camera.getWorldDirection(aim).multiplyScalar(radius*.49).add(camera.position)
     eye.position.copy(aim).addScaledVector(sun,60)
     eye.lookAt(aim)
+    // Keep the texel grid still on the street during a pan. The moving
+    // atlas may share the wider static map's resolution on WebGPU.
+    const pitch=2*radius/size
+    for(let i=0;i<2;i++){
+      axis.set(i===0?1:0,i===1?1:0,0).applyQuaternion(eye.quaternion)
+      const x=axis.dot(eye.position)
+      eye.position.addScaledVector(axis,Math.round(x/pitch)*pitch-x)
+    }
     eye.updateMatrixWorld()
     return eye
   }
@@ -69,7 +77,7 @@ export function movingSun(scene,renderer,air,freight){
     }
     freight.cast(dray)
     if(!list.length)return
-    const eye=light(camera,air.sunDir.value)
+    const eye=light(camera,air.sunDir.value,size)
     air.movingProjection.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     const current=renderer.getRenderTarget()
     try{
@@ -92,12 +100,12 @@ export const movingShader=`
     if(movingRange==0.)return 1.;
     float range=length(site-cameraPosition)/movingRange;
     if(range>=1.45)return 1.;
-    vec3 uv=.5+.5*(movingProjection*vec4(site+.018*axis,1.)).xyz;
+    vec3 uv=.5+.5*(movingProjection*vec4(site+.010*axis,1.)).xyz;
     vec3 edge=abs(2.*uv-1.);
-    float fade=max(smoothstep(1.1,1.45,range),smoothstep(.82,.99,max(edge.x,max(edge.y,edge.z))));
+    float fade=max(smoothstep(1.1,1.45,range),smoothstep(.76,.985,max(edge.x,max(edge.y,edge.z))));
     if(fade>=1.)return 1.;
-    uv.z-=.00024;
-    vec2 d=vec2(.67,.31)/vec2(textureSize(lampDepth,0));
+    uv.z-=.00013;
+    vec2 d=vec2(.54,.22)/vec2(textureSize(lampDepth,0));
     vec2 v=vec2(-d.y,d.x);
     float sum=texture(lampDepth,vec3(uv.xy+d,uv.z))+texture(lampDepth,vec3(uv.xy-d,uv.z))
       +texture(lampDepth,vec3(uv.xy+v,uv.z))+texture(lampDepth,vec3(uv.xy-v,uv.z));

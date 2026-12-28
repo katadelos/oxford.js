@@ -53,7 +53,22 @@ export const grainShader=`
 // grain without drawing a second set of joints through the mouldings.
 export const exposedFinish=`
   float polish=0.;
-  #if (defined(USE_COLOR) || defined(BOX)) && !defined(GROWTH) && !defined(GROUND) && !defined(AUDITORIUM) && !defined(ACTOR) && !defined(PANE) && !defined(SHOP_PLATE) && !defined(USE_MAP) && !defined(TREE)
+  #ifdef QUARRY_FLOOR
+    exterior=false;
+    vec2 blur=max(vec2(.002),.57*fwidth(vPaving));
+    float firing=grain(floor(vPaving))-.5;
+    vec4 detail=surfaceSample(site.xz*.72,texel*.72);
+    vec2 edge=.5-abs(fract(vPaving)-.5);
+    float gap=.009+.011*smoothstep(.17,.39,-detail.g);
+    vec2 joint=smoothstep(-blur,blur,edge+gap)-smoothstep(-blur,blur,edge-gap);
+    float fade=1.-smoothstep(.24,.74,max(blur.x,blur.y));
+    float seam=fade*max(joint.x,joint.y);
+    float rubbed=smoothstep(.026,.29,min(edge.x,edge.y))*fade;
+    diffuseColor.rgb*=1.+vec3(.21,.32,.38)*firing*fade+.22*detail.r+.13*detail.g+.061*rubbed;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.141,.103,.078),seam);
+    relief=.0017*detail.r-.004*seam-.0009*rubbed;
+    polish=.29-.12*seam+.19*rubbed-.062*detail.g;
+  #elif (defined(USE_COLOR) || defined(BOX)) && !defined(GROWTH) && !defined(GROUND) && !defined(AUDITORIUM) && !defined(ACTOR) && !defined(PANE) && !defined(SHOP_PLATE) && !defined(USE_MAP) && !defined(TREE)
     bool opaque=exterior&&!masonry;
     #if defined(RESOLVE)
       opaque=opaque&&colour.a==1.;
@@ -128,6 +143,48 @@ export const exposedFinish=`
           polish=shown*(1.-dry.x)*(.76+.39*tone);
           relief=shown*(lap*(1.-local.y/spanM.y)-.005*joint.x+.006*cleft.r+.024*roll)-.006*seam.y;
         }
+      }else if(axis.y>.92&&(materialTag==8||(materialTag==0&&survey.y<.42))){
+        // Cut and stock stones share one physical bed. Only the surveyed
+        // flag meshes have a measured edge in the two spare face channels.
+        vec2 slab=vec2(.5);
+        #ifdef RESOLVE
+          if(materialTag==8)slab=facet.xz;
+        #elif defined(PAVING)
+          slab=vPaving;
+        #endif
+        bool clay=materialTag!=8&&tint.r>1.72*tint.g&&tint.g>1.38*tint.b;
+        vec4 wash=surfaceSample(uvM*.137,texel*.137);
+        vec2 freq=clay?vec2(1.85):vec2(.52,1.71);
+        vec4 bed=surfaceSample((uvM+.062*wash.rg)*freq,texel*freq);
+        vec4 pores=surfaceSample(uvM*2.09,texel*2.09);
+        vec2 edge=min(slab,1.-slab);
+        float rim=1.-smoothstep(.012,.105,min(edge.x,edge.y));
+        float tread=smoothstep(-.21,.28,wash.g+.33*bed.r-.34*rim);
+        float grit=pores.g+.41*pores.r;
+        float split=smoothstep(.125,.31,-bed.r-.41*grit)*(1.-.77*tread);
+        float stain=surfaceWear*smoothstep(.035,.34,-wash.r+.14*rim-.38*bed.g);
+        float scale=clay?.48:1.;
+        vec3 colour=vec3(1.+distanceFade*(.16*wash.r+.28*grit+.083*tread-.16*rim))+
+          distanceFade*(scale*(vec3(.34,.37,.43)*bed.r-.094*split)-vec3(.19,.165,.14)*stain);
+        diffuseColor.rgb*=max(colour,vec3(.31));
+        relief+=distanceFade*(1.-.62*tread)*(.002*pores.r+scale*.004*bed.r-.003*rim);
+        polish=distanceFade*((clay?.31:.21)+.21*tread-.13*split-.07*rim-.06*grit);
+      }else if(materialTag==2&&axis.y>.985){
+        vec2 local=uvM;
+        #ifdef RESOLVE
+          if(facet.y==2.)local=facet.xz;
+        #elif defined(BOX)
+          local=panel.z>=panel.w?panel.xy:panel.yx;
+        #endif
+        vec4 offset=surfaceSample(uvM*.129,texel*.129);
+        vec4 knot=surfaceSample(local*vec2(.61,2.7)+tint.rg*9.,texel*vec2(.61,2.7));
+        vec2 fibres=vec2(.17,4.7);
+        vec4 split=surfaceSample((local+vec2(0.,.019*knot.r+.007*offset.g))*fibres+tint.gb*7.,texel*fibres);
+        float wear=smoothstep(-.18,.22,offset.r+.18*knot.r);
+        float tone=.36*split.r+.25*split.g+.25*knot.r-.17*smoothstep(.18,.36,-knot.r);
+        diffuseColor.rgb*=1.+distanceFade*(tone+.105*wear);
+        relief+=distanceFade*.0017*split.r;
+        polish=distanceFade*(.32+.2*wear-.086*split.g);
       }else{
         bool timber=materialTag==1||materialTag==2||
           (materialTag==0&&!paving&&tint.r<.23&&tint.g<.185&&tint.b<.19);

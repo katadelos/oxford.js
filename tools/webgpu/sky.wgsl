@@ -107,13 +107,19 @@ fn scatteredSky(d:vec3f,base:vec3f,strength:f32)->vec3f{
   return mix(base,sky,.39*weight);
 }
 
+fn solarStrength()->f32{
+  let sunPower=dot(view.direct.rgb,vec3f(.2126,.7152,.0722))*1.04719755;
+  return (1.-view.weather.y)*smoothstep(.045,.48,sunPower);
+}
+fn skyHorizon(forward:f32,solar:f32)->vec3f{
+  let square=forward*forward;
+  let shaft=solar*square*square*square*square*(1.-view.zenith.w);
+  return mix(view.horizon.rgb,view.sunTint.rgb,shaft*.39)*(1.+.22*shaft);
+}
 fn daylight(d:vec3f,pixel:vec2f)->vec3f{
   let y=d.y;
-  // Warm forward scattering is strongest just above the skyline.
-  let sunPower=dot(view.direct.rgb,vec3f(.2126,.7152,.0722))*1.04719755;
-  let solar=(1.-view.weather.y)*smoothstep(.045,.48,sunPower);
-  let shaft=solar*pow(clamp(dot(d,view.solar.xyz),0.,1.),8.)*(1.-view.zenith.w);
-  let air=mix(view.horizon.rgb,view.sunTint.rgb,shaft*.39)*(1.+.22*shaft);
+  let solar=solarStrength();
+  let air=skyHorizon(saturate(dot(d,view.solar.xyz)),solar);
   if(y<=0.){return scatteredSky(d,air,1.);}
   let overcast=max(smoothstep(.55,.97,view.zenith.w),smoothstep(.6,.9,view.solar.w));
   let lowSun=1.-smoothstep(.12,.56,view.solar.y);

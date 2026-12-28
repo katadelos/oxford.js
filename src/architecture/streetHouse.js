@@ -1,5 +1,7 @@
 import {streetRange} from './stoneRange.js'
 import {material} from './materials.js'
+import {stockSection} from './geometry/stock.js'
+import {retain} from '../core/placement.js'
 import {face,stack,pediment,arch,sides,pi,cream,trim,oak,stone,slate} from './range.js'
 
 export const sash={kind:'sash',lights:3,rows:4}
@@ -26,19 +28,56 @@ function sashTrim(f,x,y,w,h){
   f.box(x,y+h/2+.125,.033,w+.249,.032,.153,'#c8bca9')
 }
 
-function cornice(f,h,parapet,dentils){
-  const w=f.w,u=w/2-.149
-  f.cyl(u,h/2,.176,.052,.052,h,pipe,10)
-  for(let y=.4;y<h-.45;y+=1.77)f.cyl(u,y,.176,.067,.072,.093,pipe,10)
-  f.cyl(u,h-.32,.176,.145,.06,.255,pipe,8)
-  f.cyl(0,h-.075,.193,.093,.093,w,pipe,12,pi/2)
-  for(const [v,z,d,t] of [[-.32,.061,.264,.073],[-.247,.08,.331,.045],[-.176,.091,.364,.115],[.035,.101,.43,.059]])
-    f.box(0,h+v,z,w,t,d,cream)
+// A two-way fall, with a drip clear of each face. Compare the
+// parapets on either side of No.22 High. Profile and hidden slope of
+// the fire wall behind a party stack are estimates.
+const cope=stockSection('house-coping',[[-.5,-.5],[-.45,-.5],[-.42,-.345],
+  [-.39,-.5],[.39,-.5],[.42,-.345],[.45,-.5],[.5,-.5],[.5,.19],
+  [.45,.29],[0,.5],[-.45,.29],[-.5,.19]])
+const bedMould=stockSection('shop-cornice',[[-.5,-.5],[.19,-.5],[.19,-.372],[.255,-.321],
+  [.304,-.304],[.304,-.22],[.218,-.22],[.218,-.184],[.385,-.184],[.385,.032],
+  [.348,.032],[.356,.103],[.387,.174],[.465,.244],[.5,.265],[.5,.397],
+  [.085,.5],[-.5,.5]])(cream)
+const coping=cope(material('ashlar','#b8ab94'))
+
+function partyWall(f,k,h,d,rise,wall){
+  const side=face(f,k*(f.w/2-.15),-d/2,pi/2)
+  const mid=d/2,fall=rise/mid,rake=Math.atan(fall)
+  // Finish each slope in the chimney breast. At the street end the
+  // horizontal coping runs back until the pitch catches up with it.
+  const run=Math.min(mid-.44,.345/fall)
+  const brick=wall.role==='render'?material('brick','#975f49'):wall
+  side.box(-mid+run/2,h+.32,0,run,.66,.218,brick)
+  side.box(-mid+(run+.18)/2,h+.705,0,run-.18,.121,.29,coping)
+  for(const sign of sides){
+    const end=mid-(sign<0?run:0),x=(end+.329)/2
+    const length=(end-.329)/Math.cos(rake),top=h+rise-x*fall+.305
+    side.box(sign*x,top-.202,0,length,.413,.218,brick,0,-sign*rake)
+    side.box(sign*x,top+.043,0,length+.054,.12,.291,coping,0,-sign*rake)
+  }
+}
+
+const trough=stockSection('house-gutter',[[-.5,.5],[-.5,-.04],[-.38,-.31],
+  [0,-.5],[.38,-.31],[.5,-.04],[.5,.5],[.395,.5],[.395,.04],
+  [.28,-.25],[0,-.36],[-.28,-.25],[-.395,.04],[-.395,.5]])(pipe)
+function rainwater(f,h,u){
+  const iron=retain(f,'rainwater'),top=h-.321
+  iron.cyl(u,top/2,.176,.052,.052,top,pipe,10)
+  for(let y=.4;y<top-.15;y+=1.77){
+    iron.cyl(u,y,.176,.067,.072,.093,pipe,10)
+    iron.box(u,y,.079,.079,.039,.182,pipe)
+  }
+  iron.cyl(u,top,.176,.127,.06,.255,pipe,8)
+}
+
+function cornice(f,h,dentils){
+  const w=f.w
+  rainwater(f,h,w/2-.149)
+  f.box(0,h-.146,.101,w,.422,.43,bedMould)
   if(dentils){
     const n=Math.floor(w/.38)
     for(let i=0;i<n;i++)f.box(w*((i+.5)/n-.5),h-.381,.128,.167,.159,.202,trim)
   }
-  if(parapet)f.box(0,h+.788,.018,w+.206,.07,.514,'#736857')
 }
 
 function dormer(b,f,x,h,i){
@@ -133,10 +172,21 @@ export function streetHouse(site){
   const {depth,eaves:h,wall,roof}=site,w=front.w
   if(roof.parapet){
     front.box(0,h+.284,0,w,.768,.384,wall)
-    front.box(0,h+.681,0,w+.176,.16,.476,trim)
+    front.box(0,h+.715,0,w+.064,.128,.514,coping)
+    if(roof.kind==='pitched'&&depth>3&&roof.rise>1&&roof.rise<depth/2)
+      for(const k of roof.stacks)if(Math.abs(k)===1&&site.side?.end!==k&&!site.gableEnds?.includes(k))
+        partyWall(front,k,h,depth,roof.rise,wall)
   }
-  if(site.cornice)cornice(front,h,roof.parapet,site.dentils)
+  if(site.cornice)cornice(front,h,site.dentils)
   upperFloors(model,front,rear,site)
+  if(roof.kind==='pitched'&&site.eavesTrim!==false){
+    rear.box(0,h-.116,.159,w,.171,.175,trough)
+    const u=rear.w/2-.157
+    rear.beforeBatch(()=>{
+      for(const o of rear.courseStops(0,h))if(Math.abs(o.x-u)<o.width/2+.122)return
+      rainwater(rear,h,u)
+    })
+  }
   if(site.pilasters)for(const k of sides)front.box(k*(w/2-.166),h/2,.139,.344,h,.316,trim)
   for(const k of roof.stacks)stack(front,k*(w/2-.521),h+roof.rise-.278,-depth/2,3,roof.chimney)
   shopFloor(front,site)

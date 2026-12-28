@@ -8,8 +8,8 @@ import {traveller} from './patron.js'
 const {clamp,smoothstep,damp}=T.MathUtils
 const {abs,cos,sin,atan2,hypot,min,max,PI}=Math
 const rows=rig.samples+1
-const fields={cycle:4,velocity:4,action:4,leftFoot:3,rightFoot:3,incline:2}
-const stride=Object.values(fields).reduce((a,b)=>a+b)
+const {fields,stride}=rig
+const fraction=x=>x-Math.floor(x)
 
 function stream(mesh,previous){
   const values=new Float32Array(mesh.instanceMatrix.count*stride)
@@ -93,7 +93,10 @@ export function crowd(group,elevation,shade,air){
     p.x=rider.x;p.y=rider.y;p.z=rider.z;p.heading=rider.heading
     p.sit=rider.sit;p.talking=p.sit>.9
     p.distance=hypot(p.x-camera.position.x,p.y+.94-camera.position.y,p.z-camera.position.z)
-    p.clip=p.lady?rig.dress:rig.walk
+    // The carriage floor and cushion have a fixed separation. Stand up
+    // before stepping into the aisle, keeping the seated feet on the deck.
+    p.scale=1
+    p.clip=p.sit?rig.idle:p.lady?rig.dress:rig.stroll
     p.cycle=rider.step/(2*PI)
     p.weight=rider.gait
     pose(p)
@@ -104,12 +107,29 @@ export function crowd(group,elevation,shade,air){
   function foot(p,i,weight,c,s){
     const at=12+i*3,width=p.scale*p.build
     const {phase,x0:x,z0:z,dx,dz}=plantFoot(p,i,weight,c,s,frame)
-    const y=clamp(elevation(x+dx,z+dz)-p.y,-.13,.13)
+    const X=x+dx,Z=z+dz
+    let base=elevation(X,Z),along=0,across=0
+    const close=1-smoothstep(p.distance,6,10)
+    if(close){
+      // Measure under the ball and the outside edge. A riser is a step,
+      // so support the shoe on its upper face without pitching up the kerb.
+      const run=.148*p.scale,cross=(i?1:-1)*.047*width
+      const toe=elevation(X+run*s,Z+run*c),edge=elevation(X+cross*c,Z-cross*s)
+      const rise=toe-base,bank=edge-base
+      if(abs(rise)<.24*run)along=rise/run*close
+      else base+=max(0,rise)*close
+      if(abs(bank)<.24*abs(cross))across=bank/cross*close
+      else base=max(base,edge-(1-close)*bank)
+    }
+    const y=clamp(base-p.y,-.19,.19)
+    values[20+i*2]=across*p.build
+    values[21+i*2]=along
     values[at]=clamp((dx*c-dz*s)/width,-.105,.105)
     values[at+1]=y/p.scale
     values[at+2]=clamp((dx*s+dz*c)/p.scale,-.105,.105)
     const contact=(1-.82*weight*sin(PI*smoothstep(phase,rig.toeOff,.98)))*p.scale
-    shade(x+dx+.05*s,p.y+y,z+dz+.05*c,.19*contact,.34*contact,p.facing)
+    const centre=p.scale*(.05+.085*weight*smoothstep(phase,.35,rig.toeOff)*(1-smoothstep(phase,rig.toeOff,.86)))
+    shade(X+centre*s,p.y+y+centre*along,Z+centre*c,.16*contact,.281*contact,p.facing,across,along)
   }
 
   // Cache the path of an attachment in each baked clip. Props outside
@@ -138,11 +158,14 @@ export function crowd(group,elevation,shade,air){
   // pitch and rotation, and leave street movement and foot contacts out.
   const anchor=new T.Vector3()
   function seated(p,parent,seat,attachments){
+    p.sit=1
+    mounted(p,parent,seat,attachments)
+  }
+  function mounted(p,parent,seat,attachments){
     matrix.multiplyMatrices(parent,seat)
     anchor.setFromMatrixPosition(matrix)
     p.x=anchor.x;p.y=anchor.y;p.z=anchor.z
     p.distance=camera.position.distanceTo(anchor)
-    p.sit=1
     pose(p,true)
     if(attachments)for(const item of attachments)item.update()
   }
@@ -186,7 +209,7 @@ export function crowd(group,elevation,shade,air){
     const clip=p.turning?rig.turn:p.clip??rest
     const weight=!mounted&&sit?1-sit:p.weight??0
     values[0]=clip*rows
-    values[1]=(p.cycle??0)%1
+    values[1]=fraction(p.cycle??0)
     values[2]=weight
     values[3]=p.style
     const grounded=!mounted&&!p.passenger
@@ -196,7 +219,7 @@ export function crowd(group,elevation,shade,air){
     values[6]=grounded?p.rate:0
     values[7]=clamp(look,-.92,.92)
     values[8]=rain?2:p.casework?1:0
-    values[9]=rest*rows+((p.restCycle??beat*.295)%1)*rig.samples
+    values[9]=rest*rows+fraction(p.restCycle??beat*.295)*rig.samples
     values[10]=talking?.72*chat*smoothstep(sin(beat*1.39),.37,.99):0
     if(near&&p.route&&!p.visit&&!sit){
       const hello=time-p.hello,adjust=(now+p.phase)%17
@@ -217,7 +240,14 @@ export function crowd(group,elevation,shade,air){
       p.feet??=[{},{}]
       foot(p,0,p.turning?0:weight,c,s)
       foot(p,1,p.turning?0:weight,c,s)
-    }else values.fill(0,12,18)
+    }else{
+      values.fill(0,12,18)
+      values.fill(0,20,24)
+      if(p.rider){
+        values[13]=p.rider.leftRise
+        values[16]=p.rider.rightRise
+      }
+    }
 
     const draw=append??figures[+p.lady][level]
     draw()
@@ -239,7 +269,7 @@ export function crowd(group,elevation,shade,air){
     patron.draw(matrix,pose,player,time+elapsed.value)
     for(const b of all)b.finish(reuse)
   }
-  return {begin,track,pose,passenger,seated,attachment,casters,transport,finish,patron}
+  return {begin,track,pose,passenger,seated,mounted,attachment,casters,transport,finish,patron}
 }
 
 // Sample after traffic, door visits, party formation and separation have
@@ -273,13 +303,17 @@ export function trackStride(p,frame,dt){
   const angle=atan2(sin(yaw),cos(yaw))
   const turn=abs(angle)
   if(p.distance<16)p.lead=tracked?damp(p.lead??0,clamp(.14*angle/dt,-.31,.31),7,dt):0
-  const turning=turn>dt*.95&&distance<turn*.34
+  // A slow shuffle on the spot can cross the speed threshold several
+  // times. Settle on both feet before changing between steps and pivots.
+  const pivoting=p.turning?turn>dt*.65&&distance<turn*.43:turn>dt*1.05&&distance<turn*.29
+  const settling=tracked&&pivoting!==p.turning&&p.weight>.11
+  const turning=settling?p.turning:pivoting
   const speed=tracked?distance/dt:p.gait*p.pace
   p.turning=turning
   p.rate=turning?turn/(dt*PI):speed/(2*p.length)
   if(tracked)p.cycle+=p.rate*dt
   else if(p.poseFrame!==frame-1||distance>.035)p.cycle=p.step/(2*PI)+p.id*.38197
-  const weight=turning?1:smoothstep(speed,.035,.41)
+  const weight=settling?0:turning?1:smoothstep(speed,.035,.41)
   p.weight=tracked?damp(p.weight,weight,16,dt):weight
   if(abs(p.weight-weight)<.01)p.weight=weight
   p.vx=tracked?dx/dt:0
@@ -288,9 +322,10 @@ export function trackStride(p,frame,dt){
 }
 
 export function plantFoot(p,i,weight,c,s,frame){
-  const phase=(p.cycle+.5*i)%1
-  const leg=(i?1:-1)*(rig.hipOffset+(rig.trackOffset-rig.hipOffset)*weight)
-  const along=rig.travel(phase,rig.stepLength[p.clip])*weight
+  const phase=fraction(p.cycle+.5*i)
+  const side=i?1:-1
+  const leg=side*(rig.hipOffset+(rig.trackOffset-rig.hipOffset)*weight+.009*(1-weight))
+  const along=rig.travel(phase,rig.stepLength[p.clip])*weight+.032*side*(1-weight)
   const width=p.scale*p.build
   const x=p.x+width*leg*c+p.scale*along*s
   const z=p.z+p.scale*along*c-width*leg*s

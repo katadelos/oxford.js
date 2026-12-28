@@ -77,22 +77,24 @@ export function cutHeight(a,b){
 // the coarse habitat cells. Keep woody recruits back from cut hedge ends.
 export function vergeAt(a,b){
   const lines=marginsAt(a,b)
-  let path=Infinity,ditch=Infinity,bottom=Infinity,brush=false,managed=false
+  let path=Infinity,ditch=Infinity,bottom=Infinity,wall=Infinity,brush=false,managed=false,raised=false
   if(lines)for(const line of lines){
     const {kind,r,c,s,length}=line,u=a-line.a,v=b-line.b
     const l=u*c+v*s,side=v*c-u*s,beyond=Math.max(0,-l,l-length)
     const d=(beyond?Math.sqrt(beyond*beyond+side*side):Math.abs(side))-r
     if(walk(kind))path=Math.min(path,kind==='gate'?edge(line,a,b):d)
     else if(kind==='ditch')ditch=Math.min(ditch,d)
+    else if(kind==='wall'||kind==='mortared')wall=Math.min(wall,d)
     else if(hedge(kind)&&d<bottom){
       bottom=d
       managed=kind!=='overgrown'
+      raised=line.raised
       brush=side*line.brush>0&&d>0&&d<(managed?1.28:2.1)&&
         (!line.start||l>.85)&&(!line.end||l<length-.85)
     }
   }
   const plots=beds.at(a,b),bed=plots?.some(p=>bedEdge(p,a,b)<=0)
-  return {walk:path,ditch,bottom,managed,bed,brush:brush&&path>.75,hedge:bottom<2.1}
+  return {walk:path,ditch,bottom,wall,managed,raised,bed,brush:brush&&path>.75,hedge:bottom<2.1}
 }
 
 // R gravel coverage, G clipped turf value, B country soil, A ownership.

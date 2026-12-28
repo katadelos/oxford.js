@@ -71,8 +71,11 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     group.traverse(o=>o.userData.surveyed=true)
     scene.add(group)
   }
-  function shade(x,y,z,w,d,yaw){
+  function shade(x,y,z,w,d,yaw,across=0,along=0){
     local.makeRotationY(yaw).scale(scale.set(w,1,d)).setPosition(x,y+.029,z)
+    // Sloping paving uses the same tangent plane as the shoe.
+    local.elements[1]=w*across
+    local.elements[9]=d*along
     shadows.setMatrixAt(nextInstance(shadows),local)
   }
   const local=new THREE.Matrix4()
@@ -110,10 +113,10 @@ export function streetFigures(air,elevation,crowdRadius,sample){
     shadows.count=0
     for(const {mesh} of batches)mesh.count=0
     const displayTime=time-(1-alpha)*interval
-    play(displayTime,eye,view,shade)
-    afloat(displayTime,eye,view)
-    photograph.render(view,shade)
     pedestrians.begin(++presentation,displayTime,dt,camera,focal)
+    play(displayTime,eye,view,shade,pedestrians)
+    afloat(displayTime,eye,view,pedestrians)
+    photograph.render(view,shade)
     marker.count=0
     const pickup=carts.cabs.vehicle.body
     if(pickup&&!carts.cabs.riding&&(pickup.x-eye.x)**2+(pickup.z-eye.z)**2<140**2){

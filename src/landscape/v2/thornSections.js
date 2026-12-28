@@ -14,30 +14,40 @@ const V=(x,y,z)=>new T.Vector3(x,y,z)
 // been patched or grown old. A taller tuft belongs to a whole stool.
 function stools({laid,wild,variant,count,edge,stake,half}){
   const row=[],gap=Math.floor(count/2)-3
-  for(let i=-4;i<count;i++){
+  for(let i=laid?-4:0;i<count;i++){
     const k=i<0?i:i-count
     const rand=random(65981+Math.imul(k,0x9e3779b9)+(k<-4?variant*17453:0))
-    const x=stake(i)+.28*(rand()-.5)
+    const x=stake(i)+.32*(rand()-.5)
     const old=!laid&&rand()<.34||variant===1
     const failed=variant===2&&(i===gap||i===gap+1)
     const patch=variant===2&&(i===gap-1||i===gap+2)
     const size=(old?.077:.046)+.018*rand()
-    const heel=V(x,.041+.031*rand(),-.235+.063*rand())
-    const root=V(x-.043,-.16,heel.z+.031)
-    const wave=Math.sin(1.47*k+variant)+.57*Math.sin(.81*k-variant)
-    const top=(wild?.97+.19*wave:laid?.94+.077*wave:.95+.02*wave)*(patch?.56:1)
+    const heel=V(x,.041+.031*rand(),laid?-.235+.063*rand():.33*(rand()-.5))
+    const root=V(x-.043,-.2,heel.z+.031)
+    // Stock noses into a run of younger shoots, leaving a high bare
+    // underside. Rank thorn beside it can spread down to the bank.
+    // These patches and the age of the last cut are inferred.
+    const flush=.6*Math.sin(x*1.73+variant*3)+.4*Math.cos(x*3.36-variant)
+    const browse=laid?Math.max(0,.32-.7*flush):0
+    const top=(wild?.91+.26*flush:laid?.86+.138*flush+(old?.065:0):.927+.029*flush)*(patch?.56:1)
     const phase=6*rand(),reach=pitch*(k===-4?4:3.45+.62*Math.sin(phase))
-    const face=laid?.78+.117*Math.sin(phase*2):wild?.45+.15*rand():.62
-    const a=Math.max(0,(-half-x)/reach),b=Math.min(1,(half-x)/reach)
-    const n=Math.ceil(7*(b-a)),spine=[],radii=[]
+    const face=laid?.78+.117*Math.sin(phase*2):top*(.54+.21*rand())
+    const a=laid?Math.max(0,(-half-x)/reach):0,b=laid?Math.min(1,(half-x)/reach):1
+    const n=laid?Math.ceil(7*(b-a)):4,spine=[],radii=[]
+    const lean=.31*Math.sin(phase)
     for(let j=0;j<=n;j++){
       const t=a+(b-a)*j/n,hump=Math.sin(t*Math.PI)
-      const y=heel.y+t*(face-heel.y)+hump*(.064*Math.sin(t*8+phase)+.034*Math.cos(14*t))
-      const z=heel.z+t*(rail-heel.z)+hump*.064*Math.sin(12*t+phase)
-      spine.push(V(edge(x+t*reach),y,z))
-      radii.push((.035-.025*t)*(1+.16*Math.sin(phase+5*t)))
+      const y=heel.y+t*(face-heel.y)
+      // Only laid wood crosses several neighbours. A sheared or
+      // neglected stool has a standing stem and a crooked head.
+      if(laid)spine.push(V(edge(x+t*reach),y+hump*(.064*Math.sin(t*8+phase)+.034*Math.cos(14*t)),
+        heel.z+t*(rail-heel.z)+hump*.064*Math.sin(12*t+phase)))
+      else spine.push(V(edge(x+t*lean+.096*hump*Math.sin(8*t+phase)),y,heel.z+t*.14*Math.cos(phase)))
+      radii.push(((laid?.035:size*.82)*(1-t)+.01*t)*(1+.16*Math.sin(phase+5*t)))
     }
-    row.push({i,old,failed,patch,top,size,heel,root,spine,radii,phase})
+    const leader=V(edge(x+lean),top,.146+.088*Math.cos(phase))
+    const peak=top+(wild?.22:laid?.134:.026)*rand()
+    row.push({i,old,failed,patch,top,size,heel,root,spine,radii,phase,leader,peak,browse})
   }
   return row
 }
@@ -78,7 +88,7 @@ function near(row,section,rand,add){
   const {laid,wild,edge,count}=section
   const builder=timber(),{limb,sweep}=builder
   if(laid)bindings(builder,rand,section)
-  for(const {i,old,failed,patch,top,size,heel,root,spine,radii,phase} of row){
+  for(const {i,old,failed,patch,top,size,heel,root,spine,radii,phase,leader,peak,browse} of row){
     if(!failed)through(sweep,spine,radii,5,section.half)
     if(i<0)continue
     const cut=heel.clone().add(V(-.037,.019,.016))
@@ -86,9 +96,10 @@ function near(row,section,rand,add){
     // can be all that remains in the bottom of a hole.
     sweep([root,V(root.x,.008,root.z),cut],[size*.87,size*1.16,size*.71],6)
     if(failed)continue
-    if(old){
-      const knuckle=V(heel.x+.072,.12,heel.z+.074)
-      sweep([root,knuckle,V(heel.x+.031,.18+.16*rand(),heel.z+.092)],[.058,.042,.028],5)
+    if(old||phase<2){
+      // Swollen root flares break ground briefly beside the stool.
+      const foot=V(edge(heel.x+.13*Math.sin(phase)),.023,heel.z+.096)
+      sweep([heel,foot,V(edge(foot.x+.14),-.124,foot.z+.137)],[.054,.038,.014],4)
     }
     // Coppice from the stool runs against the lay. Keep some of the
     // winter holes at knee height, others close up with forked wood.
@@ -110,26 +121,27 @@ function near(row,section,rand,add){
     // Leave a long, low side branch running back across the next heel.
     // On the slope at Crawley 88 this makes a continuous stock face,
     // while the woven rods are still clear from the arable side.
-    if(laid&&!patch){
+    if(laid&&!patch&&browse<.85){
       const p=spine[Math.floor(spine.length*.5)]
-      const q=V(edge(heel.x+.183),.53*top,.254)
-      const r=V(edge(heel.x-.18),.72*top,.378)
-      const tip=V(edge(heel.x-.35),.86*top,.326)
+      const height=top*(.47+.185*Math.sin(phase))+.16*browse
+      const q=V(edge(heel.x+.171),height,.236)
+      const r=V(edge(heel.x-.168),height+.114,.394-.117*browse)
+      const tip=V(edge(r.x-.13-.19*rand()),r.y+.22*rand(),r.z-.069)
       sweep([p,q,r,tip],[.019,.014,.009,.003],3)
-      add(q.x,q.y,q.z,.284,.216,.27,.23,.94)
-      add(r.x,r.y,r.z,.248,.199,-.35,-.27,1)
-      add(tip.x,tip.y,tip.z,.224,.157,.46,.51,1.07)
+      add(q.x,q.y,q.z,.284,.216,phase,.23,.94)
+      add(r.x,r.y,r.z,.248,.199,phase+.91,-.27,1)
+      add(tip.x,tip.y,tip.z,.224,.157,phase-.47,.51,1.07)
     }
     const shoots=patch?2:laid?4:5
     for(let j=0;j<shoots;j++){
-      const flying=laid&&j===3&&i%3===1
+      const flying=laid&&j===3&&phase<2.13
       const rear=flying||j===0||j===2||j===4
-      const low=j===2||j===3&&laid&&!flying
+      const low=j===2||j===3&&(laid?!flying:phase>.85)
       const thickness=j===0&&old?.037:laid?.019:.022
-      const foot=j===0||j===3?heel:spine[Math.floor((spine.length-1)*(.18+.42*rand()))]
-      const z=rear?.22+.17*rand():laid?-.22-.057*rand():-.27-.106*rand()
-      const y=low?.21+.14*rand():top*(j===0?.99:laid&&!rear?.53:.68+.26*rand())
-      const tip=V(edge(foot.x+.42*rand()-.18),y,z*(low?1:.73))
+      const foot=j===0?(laid?heel:spine.at(-1)):j===3?heel:spine[Math.floor((spine.length-1)*(.18+.42*rand()))]
+      const z=rear?.24+.18*rand()-.131*browse:laid?-.22-.057*rand():-.27-.106*rand()
+      const y=low?.153+.135*rand()+(rear?.244*browse:0):top*(laid&&!rear?.53:.68+.26*rand())
+      const tip=j===0?leader:V(edge(foot.x+.42*rand()-.18),y,z*(low?1:.73))
       const bend=foot.clone().lerp(tip,.48)
       bend.x=edge(bend.x+.21*rand()-.078)
       bend.z+=rear?.081:-.046
@@ -157,18 +169,21 @@ function near(row,section,rand,add){
       // Flying brush above the heathering. On a trimmed line it is
       // the cut ends which catch the light.
       if(j===0||j===4){
-        const p=V(edge(tip.x+.27*rand()-.12),tip.y+(wild?.25:laid?.12:.022)*rand(),tip.z+.045)
+        const p=V(edge(tip.x+.27*rand()-.12),j===0?peak:tip.y+(wild?.15:.022)*rand(),tip.z+.045)
         limb(tip,p,.006,.002,3)
-        add(p.x,p.y,p.z,.19,.148,rand()-.5,1.34+.44*rand(),1.09)
+        add(p.x,p.y,p.z,.149,.132,phase,.46+.9*rand(),1.09)
       }
     }
     // Shadowed dead thorn and a trailing cane rooted on the stock side.
-    if((wild||old)&&i<count-2&&rand()<.54){
-      const p=V(heel.x-.03,-.09,.245),q=V(heel.x+.18,.49,.36),r=V(heel.x+.49,.39,.42)
-      sweep([p,q,r,V(heel.x+.68,.012,.426)],[.012,.008,.006,.003],3)
-      for(const point of [q,r]){
-        limb(point,V(point.x+.13,point.y+.14,.39),.006,.0015,3)
-        add(point.x,point.y,point.z,.182,.168,.2,.45,.79)
+    if((wild||old||laid)&&browse<.36&&i<count-2&&!patch&&rand()<.68){
+      const p=V(heel.x-.03,-.15,.19),q=V(heel.x+.18,.23+.23*rand(),.36)
+      const r=V(heel.x+.49,.16,.438),tip=V(heel.x+.69,.046,.429)
+      sweep([p,q,r,tip],[.012,.008,.006,.003],3)
+      for(const point of [q,r,tip]){
+        const shoot=V(point.x+.127,point.y+.113,.492)
+        limb(point,shoot,.006,.0015,3)
+        add(shoot.x,shoot.y,shoot.z,.161,.132,.24,.45,.86)
+        add(point.x,point.y,point.z,.17,.13,phase,.76,.74)
       }
     }
   }
@@ -189,7 +204,7 @@ function near(row,section,rand,add){
 // Carry the source diagonals and the upper and lower forks to the next
 // scales. The bark narrows towards the tip, retaining windows in February.
 // Alternate the rake of the cuts so an eye above the line sees wood too.
-function distant(row,{edge,half,laid,wild,stake},horizon,add){
+function distant(row,{edge,half,laid,stake},horizon,add){
   const points=[],uv=[],index=[]
   function taper(a,b,w,skew){
     const k=points.length/3
@@ -206,28 +221,30 @@ function distant(row,{edge,half,laid,wild,stake},horizon,add){
     }
     index.push(0,1,2,2,1,3)
   }
-  for(const {i,failed,top,root,spine} of row){
+  for(const {i,failed,root,spine,leader,peak,browse,phase,patch} of row){
     if(failed)continue
     const first=spine[0],last=spine.at(-1)
     if(horizon){
       if(i%3)continue
       taper(first,last,.131,.8)
       if(i<0)continue
-      taper(root,V(edge(root.x-.36),top,.32),.147,-.65)
+      taper(root,leader,.147,-.65)
     }else{
       taper(first,last,.061,i%2?.32:-.64)
       if(i<0)continue
-      taper(root,V(edge(root.x-.21),top,.32),.053,-.45)
+      taper(root,leader,.053,-.45)
       if(laid){
         const x=stake(i)
         taper(V(x,-.14,rail),V(x,lace+.074,rail),.051,.14)
-      }else taper(spine[1],V(edge(root.x+.39),.86*top,-.28),.046,.65)
+      }else taper(spine[1],V(edge(root.x+.39),.86*peak,-.28),.046,.65)
     }
-    const x=stake(i)+(horizon?.45:0)
-    const r=horizon?.998:.434,tilt=i%2?.26:-.24
-    add(x,.49*top,.13,r,.54*top,tilt,.31,.99)
-    if(!horizon)add(x+.059,(laid?.34:.51)*top,-.17,r,top*(laid?.34:.48),-tilt,-.31,.98)
-    add(x,(wild?.84:.87)*top,.036,r,.43,-tilt*.53,1.34+tilt,1.15)
+    // Keep the same bite out of the stock face and the same high
+    // shoot as the close section when the near stream gives way.
+    const x=stake(i)+(horizon?.45:0),foot=.023+.19*browse
+    const r=(horizon?.998:.442)*(patch?.74:1),tilt=.27*Math.sin(phase)
+    add(x,(peak+foot)*.5,.142,r,(peak-foot)*.54,tilt,.31,.98)
+    if(!horizon)add(x+.059,(laid?.34:.51)*peak,-.17,r,peak*(laid?.34:.48),-tilt,-.31,.98)
+    add(horizon?x:leader.x,peak*.937,.036,r,.39,-tilt*.53,1.34+tilt,1.1)
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))

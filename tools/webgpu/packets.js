@@ -5,6 +5,8 @@ import {mobile} from '../../src/core/device.js'
 import {extent} from '../../src/data/heights.js'
 import {setts} from '../../src/landscape/sett.js'
 
+import {stride as motionWords} from '../../src/activity/people/rig.js'
+
 const vertexWords=12,instanceWords=20
 export const layout=[
   {arrayStride:vertexWords*4,attributes:['float32x3','float32x3','float32x3','float32x2','uint8x4'].map(
@@ -255,7 +257,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
             const offset=twigOffset.array[j*3+axis]
             bytes[k*4+44+axis]=Math.max(0,Math.min(255,128+Math.round(offset*256)))
           }
-          bytes[k*4+47]=1
+          bytes[k*4+47]=g.userData.blade?2:1
         }
       }
       item={buffer:store(item?.buffer,data,GPUBufferUsage.VERTEX),version}
@@ -329,7 +331,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
   const matrix=new T.Matrix4(),frustum=new T.Frustum(),projection=new T.Matrix4()
   const opaque=[],transparent=[],moving=[]
   let instances=new Float32Array(instanceWords*32768),instanceBuffer,instanceCount
-  const motions=new Float32Array(20*4096)
+  const motions=new Float32Array(motionWords*4096)
   let people,rig,shadow,view
   // The archive and stream selector already use affine columns. Avoid
   // round-tripping these through Matrix4 for every selected fitting.
@@ -410,7 +412,9 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     }
     const d=m.defines??{},t=m.color
     let kind=d.BOND===-.25?4:d.BOND===4?5.5:d.BOND??0
-    if(water)kind=14
+    if(d.PAVING)kind=.5
+    else if(d.QUARRY_FLOOR)kind=.75
+    else if(water)kind=14
     else if(d.DOOR)kind=15
     else if(d.PANE)kind=6
     else if(d.LEADED_GLASS)kind=d.GRISAILLE?13:7
@@ -418,6 +422,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     else if(d.CANOPY)kind=10
     else if(d.TREE)kind=16
     else if(d.GROWTH)kind=18
+    else if(d.RIPARIAN)kind=22
     else if(stroke)kind=19
     else if(mesh.isSkinnedMesh&&d.ACTOR)kind=20
     else if(g.userData.coat||mesh.userData.animal||mesh.userData.cow)kind=17
@@ -496,14 +501,14 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
     if(!stream)instanceCount+=count
     if(mesh.poseAtlas&&cycle){
       rig=mesh.poseAtlas
-      motions.set(cycle.data.array.subarray(0,count*20),people*20)
+      motions.set(cycle.data.array.subarray(0,count*motionWords),people*motionWords)
     }
     // Each vertex on a tow horse belongs to one rigid limb. Its bones
     // are already model-relative, with an identity bind transform.
     const horseBase=people+1
     if(kind===20)for(const bone of mesh.skeleton.bones){
       const e=bone.matrix.elements
-      const k=people++*20
+      const k=people++*motionWords
       for(let l=0;l<3;l++){
         motions[k+4*l]=e[l];motions[k+4*l+1]=e[l+4]
         motions[k+4*l+2]=e[l+8];motions[k+4*l+3]=e[l+12]
@@ -611,7 +616,7 @@ export async function packets(device,labelSheet,pageLayout,modelLayout,archiveLa
       if(rawCount)rawBuffer=store(rawBuffer,raw.subarray(0,rawCount*12),GPUBufferUsage.VERTEX)
       if(idCount)idBuffer=store(idBuffer,ids.subarray(0,idCount),GPUBufferUsage.VERTEX)
       if(instanceCount)instanceBuffer=store(instanceBuffer,instances.subarray(0,instanceCount*instanceWords),GPUBufferUsage.VERTEX)
-      if(people)device.queue.writeBuffer(this.motionBuffer,0,motions,0,people*20)
+      if(people)device.queue.writeBuffer(this.motionBuffer,0,motions,0,people*motionWords)
       transparent.sort((a,b)=>a.distance-b.distance)
       return rig
     },

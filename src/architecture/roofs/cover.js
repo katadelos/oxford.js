@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {stockLoft,stockSection} from '../geometry/stock.js'
 import {material} from '../materials.js'
 import {mouldings,patch} from '../nearby.js'
 
@@ -21,25 +22,112 @@ export function roofPatch(f,cover,range=1600){
   return patch(f,range,tags[covering(cover).role])
 }
 
-// Long stone slates project past the eaves board. Only the tails need
-// separate geometry. Keep the top bed and both end stations fixed, so
-// the extra thickness shows below the drip without moving the roof.
-export function stoneEaves(f,a,b,fall,cover){
-  if(!(fall>.28&&fall<2&&Math.abs(a[1]-b[1])<.001&&cover.role==='slate'))return
-  const tint=new Color(cover.tint)
-  if(tint.r<=1.2*tint.b||tint.b<.64*tint.g||tint.r>.36)return
+// Use the same divisions as the surface shaders for older roof palettes.
+// Elford, Swinbrook school (POX0165967, 1906) shows a heavy projecting
+// stone edge. Compare the much finer lines of Holywell, POX0149532 (1907).
+// Sections, gauges and the unseen backing timbers are inferred.
+export function roofKind(cover){
+  if(cover.role!=='slate')return cover.role
+  const {r,g,b}=new Color(cover.tint)
+  return r>.21&&b<.64*g?'thatch':r>1.2*b?'stone':'slate'
+}
+
+// Keep the split tails in a single strip of seven, bedded together
+// further up the slope. Deep notches stop behind the drip. The exposed
+// width of the last course takes up the odd fraction at a verge.
+const joints=[[-.5,.42],[-.33,.35],[-.21,.46],[-.07,.34],[.09,.5],[.2,.37],[.37,.43],[.5,.36]]
+const plan=[[-.5,-.5]]
+for(const [i,[x,z]] of joints.entries()){
+  if(i)plan.push([x-.002,z])
+  if(i&&i<joints.length-1)plan.push([x,-.11])
+  if(i<joints.length-1)plan.push([x+.002,z+.037])
+}
+plan.push([.5,-.5])
+const stoneTails=stockLoft('stone-tails',[-.5,.5].map(y=>plan.map(([x,z])=>[x,y,z])))
+
+// A short undercourse beds the first full length of slate. Thicker fired
+// tiles turn down at the nose. A cut reed butt returns under the coat.
+// Thickness, projection down the pitch and lift at the eave (radians).
+const tails={
+  stone:[.393,.059,.069,.076,stoneTails],
+  slate:[.203,.036,.052,.034,stockSection('slate-tails',[
+    [-.5,-.5],[.41,-.5],[.41,-.08],[.5,-.08],[.5,.5],[-.5,.18]])],
+  tile:[.206,.052,.051,.051,stockSection('tile-tails',[
+    [-.5,-.4],[.36,-.5],[.5,-.37],[.49,.17],[.21,.49],[-.5,.21]])],
+  thatch:[.518,.354,.218,.114,stockSection('reed-butt',[
+    [-.5,-.34],[.14,-.49],[.35,-.48],[.48,-.26],[.5,.18],[.39,.37],[.18,.46],[-.5,.5]])],
+  lead:[.11,.066,.029,0,stockSection('lead-drip',[
+    [-.5,.1],[.21,.1],[.25,-.5],[.5,-.41],[.46,.43],[-.5,.43]])]
+}
+export function laidEaves(f,a,b,fall,cover){
+  if(!(fall>.12&&fall<2&&Math.abs(a[1]-b[1])<.001))return
   const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
-  if(length<1.25)return
-  const yaw=Math.atan2(-dz,dx),pitch=Math.atan(fall),cos=Math.cos(pitch),sin=Math.sin(pitch)
-  const n=Math.round(length/.36),unit=length/n
-  let start=0
+  const kind=roofKind(cover)
+  if(length<1.25||!tails[kind])return
+  const [depth,thickness,reach,lift,section]=tails[kind]
+  const yaw=Math.atan2(-dz,dx),slope=Math.atan(fall),angle=slope-lift
+  const n=kind==='stone'?Math.max(1,Math.round(length/2.52)):1
+  // Pivot at the back of the first course. The underlap stays buried
+  // while the tail kicks up clear of the fascia and discharges outboard.
+  const seat=reach-depth,level=.003-thickness/2
+  const out=seat*Math.cos(slope)+depth/2*Math.cos(angle)+level*Math.sin(angle)
+  const y=a[1]-seat*Math.sin(slope)-depth/2*Math.sin(angle)+level*Math.cos(angle)
+  const edge=section(cover)
   for(let i=0;i<n;i++){
-    const bed=Math.sin(i*2.31+length),cleft=Math.sin(i*4.19+fall)
-    const end=i===n-1?length:unit*(i+1+.14*bed),t=(start+end)/(2*length)
-    const thickness=.041+.008*cleft,reach=.047+.013*bed,depth=.122+reach
-    const centre=reach-depth/2,level=.014-thickness/2,out=centre*cos+level*sin
-    f.box(a[0]+t*dx-dz*out/length,a[1]-centre*sin+level*cos,a[2]+t*dz+dx*out/length,
-      end-start-.004,thickness,depth,cover,yaw,0,pitch)
-    start=end
+    const t=(i+.5)/n
+    f.box(a[0]+t*dx-dz*out/length,y,a[2]+t*dz+dx*out/length,
+      length/n,thickness,depth,edge,yaw,0,angle)
   }
+}
+
+// The horizontal plate stops at a gable. Its bed runs back inside the
+// masonry but the projecting edge drops below the underside of the pitch.
+const fascia=stockSection('eaves-board',[
+  [-.5,-.37],[.27,-.37],[.27,-.5],[.5,-.5],[.5,.5],[-.5,.5]])
+const bed=stockSection('eaves-bed',[
+  [-.5,-.5],[.04,-.5],[.36,-.23],[.36,-.15],[.5,-.15],[.5,.5],[-.5,.5]])
+export function eavesBoards(s,d,h,r,c,wall){
+  const kind=roofKind(covering(c))
+  const stone=kind==='stone'||wall?.role==='ashlar'
+  const finish=stone?bed(material('ashlar','#b9a98d')):
+    fascia(material('wood',kind==='thatch'?'#69563f':wall?.role==='brick'?'#ac9d83':'#cbbfa8'))
+  const height=Math.min(.253,.167+.083*(2*r/d))
+  for(const k of [-1,1])s.box(0,h-height/2-.008,(k-1)*d/2+k*.028,s.w+.081,height,.146,finish,k<0?Math.PI:0)
+}
+
+// The supplied level is the intersection of the two TOP faces. Set the
+// bed down the pitch so the ridge bears on the covering on both sides.
+const ridges={
+  slate:[.245,.097,stockSection('angle-ridge',[[-.5,-.5],[-.5,-.29],[-.05,.5],[.05,.5],[.5,-.29],[.5,-.5]])],
+  stone:[.333,.118,stockSection('stone-ridge',[[-.5,-.5],[-.5,-.24],[-.24,.27],[-.1,.5],[.1,.5],[.42,-.11],[.5,-.19],[.5,-.5]])],
+  tile:[.272,.119,stockSection('round-ridge',[[-.5,-.5],[-.5,-.28],[-.38,-.18],[-.31,.23],[-.18,.43],[0,.5],
+    [.18,.43],[.31,.23],[.38,-.18],[.5,-.28],[.5,-.5]])],
+  lead:[.178,.078,stockSection('roll-ridge',[[-.5,-.5],[-.5,-.33],[-.21,-.17],[-.25,.26],[-.1,.5],
+    [.1,.5],[.25,.26],[.21,-.17],[.5,-.33],[.5,-.5]])],
+  thatch:[.793,.173,stockSection('reed-ridge',[[-.5,-.5],[-.5,-.31],[-.31,.17],[-.16,.42],[0,.5],
+    [.16,.42],[.31,.17],[.5,-.31],[.5,-.5]])]
+}
+export function ridgeCap(f,x,y,z,width,fall,cover){
+  const kind=roofKind(cover)
+  const [depth,rise,section]=ridges[kind]??ridges.slate
+  const height=rise+.5*depth*fall+.016
+  const colour=kind==='stone'?'#908472':kind==='thatch'?'#ac9367':cover
+  f.box(x,y+rise-height/2,z,width,height,depth,section(colour))
+}
+
+const rake=stockSection('stone-verge',[
+  [-.5,-.5],[.32,-.5],[.38,-.34],[.5,-.34],[.5,.31],[.33,.5],[-.5,.43]])
+const barge=stockSection('barge',[
+  [-.5,-.5],[.32,-.5],[.36,.21],[.5,.21],[.5,.5],[-.5,.5]])
+export function verge(f,x,y,z,span,rise,k,side,cover){
+  const kind=roofKind(cover)
+  if(kind==='lead'||kind==='thatch'||span<1.1||rise<.4)return
+  const angle=Math.atan2(rise,span),stone=kind==='stone'
+  const edge=stone?rake('#b6a68a'):barge('#766755')
+  const length=Math.hypot(span,rise)+.125
+  // Set the trim below the top face for an ordinary timber verge.
+  // A stone coping, in contrast, must shed clear of the slates.
+  f.box(x+side*(stone?-.017:.046),y+rise/2+(stone?.064:-.048),
+    z+k*(span/2+.034),length,stone?.185:.162,stone?.225:.084,edge,
+    side*Math.PI/2,side*k*angle)
 }

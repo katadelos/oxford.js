@@ -13,7 +13,41 @@ const profiles=[
   {axes:4,stem:3,rings:1,depth:3}
 ]
 
-function branches(axes,height,species){
+// Keeping only the thickest axes can leave the end of a long, lightly
+// laden arm in mid-air. Bridge the largest gaps to actual terminal groups
+// first. Several shoots can then share the same new length of wood.
+function outerForks(branch,lines,groups,height){
+  const tips=[],foot=new T.Vector3(),close=(.072*height)**2
+  for(let i=0;i<groups.length;i+=6){
+    const end=new T.Vector3().fromArray(groups,i).multiplyScalar(height)
+    tips.push({end,joint:new T.Vector3(),gap:Infinity})
+  }
+  let first=0
+  for(let i=0;i<32;i++){
+    let farthest,reach=close
+    for(const tip of tips){
+      if(tip.gap<=close)continue
+      for(let j=first;j<lines.length;j++){
+        lines[j].closestPointToPoint(tip.end,true,foot)
+        const gap=foot.distanceToSquared(tip.end)
+        if(gap<tip.gap){
+          tip.gap=gap
+          tip.joint.copy(foot)
+        }
+      }
+      if(tip.gap>reach){reach=tip.gap;farthest=tip}
+    }
+    first=lines.length
+    if(!farthest)break
+    const {joint,end}=farthest
+    const length=Math.sqrt(reach),crook=joint.clone().lerp(end,.51)
+    crook.y-=length*.11
+    branch([joint,crook,end],[.023*length,.014*length,.003*length],3)
+    lines.push(new T.Line3(joint,crook),new T.Line3(crook,end))
+  }
+}
+
+function branches(axes,height,species,groups){
   // Score the length of wood presented to the eye, including an old
   // cut head even when its new leaders carry almost all of the leaves.
   const scored=axes.map(({path,radii})=>{
@@ -85,6 +119,7 @@ function branches(axes,height,species){
       branch(p,r,sides)
       count++
     }
+    if(!tier)outerForks(branch,lines,groups,height)
     return finish()
   })
 }
@@ -133,7 +168,7 @@ function canopy(tree,species,seed,first){
   divide(buds,0)
   const shapes=clusters.map((groups,tier)=>treeShape({kind:'field',species,seed,tier},new Float64Array(groups)))
   const map=first?fieldSpray(blade,1904+species.length,species):null
-  return {shapes,map,height,width}
+  return {shapes,map,height,width,tips:clusters[0]}
 }
 
 export function fieldForm(species,seed,first){
@@ -141,8 +176,8 @@ export function fieldForm(species,seed,first){
   const key=species+'/'+seed+(first?'/spray':'')
   return treeForm('field',key,()=>{
     const tree=specimen(species,seed,new T.Texture(),true)
-    const leaves=canopy(tree,species,seed,first)
+    const {tips,...leaves}=canopy(tree,species,seed,first)
     const axes=tree.children.flatMap(m=>m.axes??[])
-    return {...leaves,shapes:[...leaves.shapes,...branches(axes,leaves.height,species)]}
+    return {...leaves,shapes:[...leaves.shapes,...branches(axes,leaves.height,species,tips)]}
   })
 }

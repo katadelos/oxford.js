@@ -5,6 +5,11 @@ export const step=.18, walk=4*step+.065, edge=36.8, gate=2.75
 export const tomAngle=.092
 const c=Math.cos(tomAngle),t=Math.sin(tomAngle)
 
+// Set the carriage entrance on the same centre as the two orders of
+// the 5.30 m vault. Stop the setts on the gravel between the side steps.
+const gatePoint=x=>[464+c*x+t*gate,508-t*x+c*gate]
+export const tomPassage=[[gatePoint(-64.5),gatePoint(-38)],5.3,'passage']
+
 // Measure the walk from the same edges as the masonry. Steps down at
 // the west gate, at the lawn crossings and in the covered passages.
 export function tomHeight(a,b){

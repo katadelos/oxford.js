@@ -1,61 +1,54 @@
 import {Color} from 'three'
-import {mouldings} from '../nearby.js'
+import {stockLoft,stockSection} from '../geometry/stock.js'
+import {retain} from '../../core/placement.js'
 
-// Squared stones turn the corner of a rubble wall in Elford's Swinbrook
-// school views (POX0165967, POX0579987). Sizes and projections are inferred.
-// Keep each stone slightly proud at the worked edge, running back into
-// the rubble at its tail. Only the exposed fold is needed over a solid leaf.
-function fold(draw,colour,low,high,plan,batter,corner=0,returnBatter){
-  // Leave a narrow weathering on the head. Run the split back into
-  // the wall at a different angle on each side of the worked corner.
-  // On the jamb the first point is buried beside the upright. Keep
-  // that seat plumb while the outer face follows the foot of the wall.
-  function ring(y,weather){
-    const out=batter?batter(y):0,side=returnBatter?corner*returnBatter(y):0
-    return plan.map(([x,z,u,v],i)=>[
-      x+weather*u+(i>=2?side:0),y,z+weather*v+((corner?i<4:i>0)?out:0)])
-  }
-  const foot=ring(low,0),shoulder=ring(high-.012,0),head=ring(high,1)
-  for(let i=1;i<plan.length;i++){
-    draw(colour,foot[i-1],foot[i],shoulder[i],shoulder[i-1])
-    draw(colour,shoulder[i-1],shoulder[i],head[i],head[i-1])
-    if(i>1){
-      draw(colour,foot[0],foot[i],foot[i-1])
-      draw(colour,head[0],head[i-1],head[i])
-    }
-  }
-}
+// Elford's Swinbrook school, POX0579986 (1906). The stones at the
+// turn span several courses of the adjoining rubble, almost flush at
+// their tails. The hand, gauge and projection here are inferred. A
+// single stone turns both faces. Ease the top edge back into its bed.
+const quoin=stockLoft('rubble-corner',[-.5,.465,.5].map(y=>{
+  const h=y===.5?.025:0
+  return [[-.5,.28],[-.22,.464-h],[.466-h,.5-h],
+    [.5-h,.466-h],[.47-h,-.13],[.29,-.5]].map(([x,z])=>[x,y,z])
+}))
+// The dressed inner arris stands square against the lining. Return
+// the outside edge into the wall at the split, leaving a splayed face.
+const jamb=[-1,1].map(k=>stockLoft('rubble-jamb/'+k,[-.5,.45,.5].map(y=>{
+  const h=y===.5?.014:0
+  return [[-.5,-.5],[-.5+h,.33-7*h],[-.45+h,.5-8*h],[.5-3*h,-.16]]
+    .map(([x,z])=>[k*x,y,z])
+})))
 
-// A longer tail goes with a thinner bed. Set the stones out from both
-// bearings, taking up the odd height in the intermediate courses.
-function courses(wall,bottom,top,lay){
-  if(top-bottom<.18)return
-  const count=Math.max(2,Math.round((top-bottom)/.237))
-  // A deep binder at the start of a lift, then the thinner split beds.
-  const beds=[1.38,.88,1.09,.94,1.16,.79]
-  let units=0
-  for(let i=0;i<count;i++)units+=beds[i%beds.length]
-  const unit=(top-bottom)/units
-  const stone=new Color(wall.tint)
+// Start and finish on a bearing. The intermediate beds take up the
+// remainder of each lift. A deeper binder has a shorter face.
+function courses(bottom,top,gauge,lay){
+  const count=Math.max(1,Math.round((top-bottom)/gauge))
+  const bed=i=>i===0?1.26:i===count-1?1.09:i%2?.72:1
+  let sum=0
+  for(let i=0;i<count;i++)sum+=bed(i)
   let low=bottom
   for(let i=0;i<count;i++){
-    const bed=beds[i%beds.length],high=low+unit*bed
-    const dry=Math.min(1,Math.max(0,high/.87))
-    const colour=stone.clone().multiplyScalar((.66+.28*dry)*(1.26-.23*bed))
-    lay(low+.005,high-.005,i%2===0,high-low,colour)
+    const high=low+bed(i)*(top-bottom)/sum
+    lay((low+high)/2,high-low-.009,i,bed(i))
     low=high
   }
 }
 
-// Give the lower courses a slight batter up to the bed under the lowest
-// sill. The slope is inferred.
-// Leave the threshold and the inner face of the leaf exactly where set out.
+function tone(stone,y,bed){
+  const dry=Math.min(1,Math.max(0,y/1.1))
+  return stone.clone().multiplyScalar((.58+.27*dry)*(1.22-.21*bed)).getHex()
+}
+
+// The lowest courses step back to the wall in two lifts under the
+// lowest sill. Leave the threshold and inner face where set out.
+const foot=stockSection('rubble-foot',[[-.5,-.5],[.5,-.5],[.41,.055],
+  [.35,.083],[.255,.083],[.207,.46],[.04,.5],[-.5,.5]])
 function footing(f,face){
   if(face.base>=0||face.top<1.8)return
-  const low=Math.max(face.base,-.45)
+  const low=Math.max(face.base,-.32)
   let high=.64
   for(const o of face.openings){
-    const bed=o.y-o.height/2-.089
+    const bed=o.y-o.height/2-.113
     if(bed>.23)high=Math.min(high,bed)
   }
   const left=(f.facing?.left??0)-f.w/2,right=f.w/2-(f.facing?.right??0)
@@ -64,21 +57,18 @@ function footing(f,face){
     if(p.y+p.height/2<=low||p.y-p.height/2>=high)continue
     cuts.push([p.x-p.width/2,p.x+p.width/2])
   }
-  // The outer face runs from 58 mm out at the foot to just behind
-  // the standing wall. The two surfaces intersect along a single line.
-  const rise=high-low,angle=Math.atan2(.063,rise)
-  const y=(high+low)/2-.04*Math.sin(angle),z=.0265-.04*Math.cos(angle)
+  const rise=high-low,plinth=foot({...face.wall,tint:new Color(face.wall.tint).multiplyScalar(.74).getHex()})
   const spans=[]
   let start=left
   for(const [a,b] of [...cuts.sort((p,q)=>p[0]-q[0]),[right,right]]){
     const end=Math.min(right,a)
     if(end-start>.28){
       spans.push([start+.006,end-.006])
-      f.box((start+end)/2,y,z,end-start-.012,Math.hypot(rise,.063),.08,face.wall,0,0,-angle)
+      f.box((start+end)/2,(low+high)/2,0,end-start-.012,rise,.124,plinth)
     }
     start=Math.max(start,b)
   }
-  const batter=y=>y<low?0:Math.max(0,.058-(y-low)*.063/rise)
+  const batter=y=>y<low||y>high?0:y<low+.58*rise?.054:.028
   return x=>spans.some(([a,b])=>x>=a&&x<=b)?batter:undefined
 }
 
@@ -88,7 +78,7 @@ function footing(f,face){
 export function rubbleJambs(f,face,openings){
   const footingAt=footing(f,face)
   f.footingAt=footingAt
-  let draw
+  const stones=retain(f,'rubble-jamb'),stone=new Color(face.wall.tint)
   for(const o of openings){
     const door=o.kind==='entrance'
     const bottom=o.y-o.height/2,top=o.y+o.height/2
@@ -102,14 +92,13 @@ export function rubbleJambs(f,face,openings){
         run=Math.min(run,(k*(p.x-x)-p.width/2)/2)
       }
       if(run<.165)continue
-      const batter=bottom<.64&&footingAt?.(x+k*.12)
-      courses(face.wall,bottom,top,(low,high,header,gauge,colour)=>{
-        const w=Math.min(run-.018,(header?.176:.26)+.34*(.25-gauge))
-        const out=Math.min(.036,.012+gauge*.081)
-        const u=door?.002:-.005
-        draw??=mouldings(f,185)
-        fold(draw,colour,low,high,[[x+k*u,-.016,k*.004,0],[x+k*u,out-.009,k*.004,-.007],
-          [x+k*.011,out,0,-.009],[x+k*(w-.043),out*.46,-k*.011,-.006],[x+k*w,-.004,-k*.017,0]],batter)
+      const batter=footingAt?.(x+k*.12)
+      const dress=jamb[k>0?1:0]
+      courses(bottom,top,door?.292:.258,(y,height,i,bed)=>{
+        const w=Math.min(run-.018,(i%2?.33:.216)+.43*(.249-height))
+        const out=(batter?.(y)??0)+.008+.056*height
+        stones.box(x+k*(w/2+(door?.002:-.004)),y,(out-.033)/2,
+          w,height,out+.033,dress(tone(stone,y,bed)))
       })
     }
   }
@@ -126,27 +115,43 @@ export function rubbleCorners({front,rear,ends},wall,eaves){
       const side=f===front?k:-k
       f.beforeBatch(()=>{
         // Do not wrap a quoin into an adjacent light or loading hatch.
+        const ties=[]
         const clear=(g,sign)=>{
           let run=g.w/2
-          for(const cut of g.courseStops(-.42,eaves))
-            if(cut.y-cut.height/2<eaves)run=Math.min(run,g.w/2-sign*cut.x-cut.width/2)
+          for(const cut of g.courseStops(-.42,eaves)){
+            const bottom=cut.y-cut.height/2,head=cut.y+cut.height/2
+            if(bottom>=eaves||head<-.42)continue
+            const gap=g.w/2-sign*cut.x-cut.width/2
+            run=Math.min(run,gap)
+            if(gap<3.2)ties.push(bottom,head)
+          }
           return run
         }
         const width=clear(f,side),depth=clear(end,-side)
         if(Math.min(width,depth)<.71)return
         // Bring both exposed faces forward with the sloping foot. Allow
         // for the strip of the end already owned by the long wall.
-        const draw=mouldings(f,185),x=side*f.w/2
+        const stones=retain(f,'rubble-corner'),stone=new Color(wall.tint),x=side*f.w/2
         const frontSlope=f.footingAt?.(x-side*.12)
         const seat=end.facing?.[side>0?'left':'right']??0
         const endSlope=end.footingAt?.(-side*(end.w/2-seat-.12))
-        courses(wall,-.42,eaves-.19,(low,high,header,gauge,colour)=>{
-          const long=.53-gauge*.61,short=.32-gauge*.42
-          const out=.009+gauge*.104,w=header?short:long,d=header?long:short
-          fold(draw,colour,low,high,[[x-side*w,-.006,side*.023,0],[x-side*(w-.034),out*.45,side*.012,-.009],
-            [x+side*(out-.012),out,-side*.006,-.009],[x+side*out,out-.012,-side*.008,-.007],
-            [x+side*out*.45,.034-d,-side*.006,.013],[x-side*.006,-d,0,.017]],frontSlope,side,endSlope)
-        })
+        // Bring the beds to the nearest sills and lintels on either
+        // side of the corner. Avoid thin slivers between close levels.
+        const top=eaves-.19
+        let low=-.32,header=side>0
+        for(const high of [...ties.sort((a,b)=>a-b),top]){
+          if(high-low<.24||high!==top&&high>top-.24)continue
+          courses(low,high,.348,(y,h,i,bed)=>{
+            const long=.64-.49*h,short=.331-.27*h
+            const w=Math.min(width-.36,header?short:long)
+            const d=Math.min(depth-.36,header?long:short)
+            const out=.01+.041*h,u=out+(endSlope?.(y)??0),v=out+(frontSlope?.(y)??0)
+            stones.box(x+side*(u-w/2),y,v-d/2,side>0?w:d,h,side>0?d:w,
+              quoin(tone(stone,y,bed)),side>0?0:-Math.PI/2)
+            header=!header
+          })
+          low=high
+        }
       })
     }
   }

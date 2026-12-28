@@ -222,7 +222,7 @@ function temporal(renderer,samples,air,gpu,eye){
     ${contactShade(samples)}
     void main(){
       vec3 p=point(coord);
-      vec4 fresh=vec4(texture2D(image,coord).rgb,shade(p));
+      vec4 fresh=contactLight(p,texture2D(image,coord).rgb);
       gl_FragColor=fresh;
       vec4 clip=reproject*vec4(p,1.);
       if(weight==0.||clip.w<=0.||any(greaterThan(abs(clip.xy),clip.ww)))return;
@@ -258,8 +258,7 @@ function temporal(renderer,samples,air,gpu,eye){
   const composite=pass(`
     ${vision}
     uniform sampler2D resolved;
-    uniform vec3 horizon;
-    uniform float haze,dusk,cloud;
+    uniform float cloud;
     void main(){
       ivec2 centre=ivec2(gl_FragCoord.xy);
       vec4 sampleHere=texelFetch(resolved,centre,0);
@@ -294,11 +293,7 @@ function temporal(renderer,samples,air,gpu,eye){
         }
         c=sum/weight;
       }
-      // A little aerial perspective between successive rows of rooftops.
-      // The scene fog takes over on long sightlines and in heavy weather.
-      float air=.16*(1.-exp(-z*.0017))*(1.-smoothstep(900.,2800.,z));
-      c=mix(c,horizon,air*(1.-haze)*(1.-dusk));
-      gl_FragColor=vec4(nightVision(c),1.);
+      gl_FragColor=vec4(eyeResponse(c),1.);
       #include <colorspace_fragment>
     }
   `)
@@ -380,7 +375,7 @@ function temporal(renderer,samples,air,gpu,eye){
       renderer.setRenderTarget(current)
       renderer.render(quad,screen)
       uniforms.resolved.value=current.texture
-      eye.draw(renderer,current.texture)
+      eye.draw(renderer,current.texture,colour.depthTexture)
       quad.material=composite
       renderer.setRenderTarget(null)
       renderer.render(quad,screen)

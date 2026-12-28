@@ -37,9 +37,10 @@ export function posedBody(lady,hands,yaw,level=1){
       else if(part===1||part===9){
         const y=v.y
         if(dye==='top')v.x*=1.064
-        if(part===9)v.applyMatrix4(bones[rig.fingers+side])
-        else{
-          w.copy(v).applyMatrix4(bones[rig.forearm+side])
+        w.copy(v).applyMatrix4(bones[rig.forearm+side])
+        if(part===9){
+          v.applyMatrix4(bones[rig.fingers+side]).lerp(w,T.MathUtils.smoothstep(y,.684,.714))
+        }else{
           v.applyMatrix4(bones[rig.upperArm+side]).lerp(w,1-T.MathUtils.smoothstep(y,.984,1.086))
         }
       }

@@ -4,7 +4,7 @@ import * as T from 'three'
 import {OrbitControls} from '/lib/OrbitControls.js'
 import {disposeInstanceShape} from '/src/core/instanceGeometry.js'
 import {world,angle} from '/src/survey/southRoads.js'
-import {heightAt} from '/src/landscape/terrain.js'
+import {carriagewayHeight} from '/src/landscape/terrain.js'
 import {laneWindow} from '/src/landscape/v2/fieldMap.js'
 import {environment} from '/src/lighting/environment.js'
 import {contactShade} from '/src/lighting/contact.js'
@@ -21,10 +21,11 @@ async function ground([a,b],plan){
   root.userData.near=(u,v,U,V)=>Math.max(u,U)>w-30&&Math.min(u,U)<e+30&&Math.max(v,V)>n-30&&Math.min(v,V)<s+30
   if(plan)(await import('./oxstreet.js')).pave(root,plotscape,plan)
   else root.userData.pavement=plotscape(root).pavement
-  const span=Math.max(320,Math.ceil(Math.hypot(e-w,s-n)+100)),steps=Math.ceil(.75*span)
-  const geometry=new T.PlaneGeometry(span,span,steps,steps).rotateX(-Math.PI/2).translate(x,0,z)
+  const span=Math.max(320,Math.ceil(Math.hypot(e-w,s-n)+100)),steps=span
+  const geometry=new T.PlaneGeometry(span,span,steps,steps).rotateX(-Math.PI/2).translate(Math.round(x)+.5*(span%2),0,Math.round(z)+.5*(span%2))
+  geometry.deleteAttribute('uv')
   const positions=geometry.attributes.position
-  for(let i=0;i<positions.count;i++)positions.setY(i,heightAt(positions.getX(i),positions.getZ(i)))
+  for(let i=0;i<positions.count;i++)positions.setY(i,carriagewayHeight(positions.getX(i),positions.getZ(i)))
   geometry.computeVertexNormals()
   const material=new T.MeshLambertMaterial()
   material.name='Oxford ground'
@@ -148,7 +149,7 @@ function frame(model,face,name,aspect,part,pavement,units,saved,cutY,plane){
     }
   }
   const target=point(x,above,top?-model.depth*.45:0),position=point(x+offset,eye,distance)
-  if(!flat&&!top)position.y=heightAt(position.x,position.z)+eye
+  if(!flat&&!top)position.y=carriagewayHeight(position.x,position.z)+eye
   if(saved){
     target.fromArray(saved.target)
     position.fromArray(saved.position)
@@ -195,7 +196,10 @@ function inspectionPass(renderer){
       ${contactShade(24)}
       void main(){
         gl_FragColor=texture2D(image,coord);
-        if(texture2D(depth,coord).r<1.)gl_FragColor.rgb*=1.-shade(point(coord));
+        if(texture2D(depth,coord).r<1.){
+          vec4 local=contactLight(point(coord),gl_FragColor.rgb);
+          gl_FragColor.rgb=local.rgb*(1.-local.a);
+        }
         #include <colorspace_fragment>
       }
     `

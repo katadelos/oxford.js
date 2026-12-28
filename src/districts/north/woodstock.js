@@ -3,7 +3,9 @@ import {canterbury,stMargaret,rawlinson,linton,northmoor} from '../../survey/nor
 import {banburyNorth,churchWalk,winchester} from '../../survey/manorRoads.js'
 import {woodstock} from '../../survey/gilesSurvey.js'
 import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
+import {shrub,tree} from '../../landscape/trees.js'
+import {gardenHedge} from '../../landscape/v2/hedges.js'
+import {fieldHedges} from '../../landscape/v2/fieldHedges.js'
 import {face,shell,pitch,pane,door,sash,stack,trim,slate,oak,ash,pi,sides,iron} from '../../architecture/range.js'
 import {lancet} from '../../colleges/collegeGothic.js'
 import {lamp} from '../central/pavement.js'
@@ -101,10 +103,6 @@ const plots=[
   ]],
 ]
 
-function hedge(g,a,b,A,B,h=1.28){
-  const w=Math.hypot(A-a,B-b)
-  g.box((a+A)/2,h/2-.37,(b+B)/2,w,h+.74,.59,'#59613b',Math.atan2(b-B,A-a))
-}
 function garden(g,x,z,w,d,turn){
   g.box(x,-.092,z,w,.229,d,'#858e53',-turn)
 }
@@ -138,24 +136,26 @@ function villas(g){
       const entry=hand>0?1:n-2
       // At the northern joins the garden piers and the return of each
       // hedge stand inside the plot, clear of both street corners.
+      const privet=points=>fieldHedges(g,[{points,management:'trimmed',species:'privet',
+        width:.84,height:1.705+seed%4*.08,obstacle:false}],false)
       const frontage={half:w/2+(road===woodstock&&z===-1707?.45:avenue?2.55:.68),
         verge:avenue&&z<=-1650?.94:0,offset:(entry-(n-1)/2)*w/n,
-        hedge:road===rawlinson||seed%3?1.15+seed%4*.16:0}
+        hedge:road===rawlinson||seed%3?privet:null}
       const gable=seed%4||z< -1420?hand:0
       const f=surveyVilla(g,road,x,z,angle,w,d,h,c,gable,n,entry,frontage)
       if(road===rawlinson&&x===-112)timberedGable(f,w/3,h)
       if(avenue||road===rawlinson||road===stMargaret||road===linton){
         const [u,v]=f.point(-hand*(w*.5+.58),avenue?5.1:2.57)
         tree(g,u,v,avenue?9.7+seed%7:6.71+seed%4,seed,seed%7===0)
-        hedge(g,...f.point(w*.5+.54,-d),...f.point(w*.5+.54,avenue?6:3),1.62)
+        gardenHedge([f.point(w*.5+.54,-d),f.point(w*.5+.54,avenue?6:3)],1.62,.53)
         for(const k of sides){
           const [a,b]=f.point(k*(w*.5-1.58),avenue?4.71:2.56)
-          g.ball(a,.48,b,1.49,.85+seed%4*.19,1.34,'#4f6336')
+          shrub(g,a,b,1.29+seed%4*.17)
         }
       }
       const gardenLength=road===churchWalk||road===winchester?9:road===woodstock&&z> -1120?13:18
       garden(g,...f.point(0,-d-gardenLength/2),w+.8,gardenLength,angle)
-      hedge(g,...f.point(-w/2-.36,-d),...f.point(-w/2-.36,-d-gardenLength))
+      gardenHedge([f.point(-w/2-.36,-d),f.point(-w/2-.36,-d-gardenLength)],1.28,.53)
       if(seed%3!==1)tree(g,...f.point(w*.28,-d-gardenLength*.81),5.73+seed%6)
       // The yard building behind the last Banbury pair is separate
       // on the survey. It is placed in estates below.
@@ -349,7 +349,7 @@ function estates(g){
     [[-205,-1411],[-140,-1428],[-26,-1455],[29,-1467]],
     [[-212,-1441],[-139,-1458],[-82,-1474],[-26,-1490]],
     [[-227,-1563],[-155,-1578],[-71,-1601],[-24,-1612]]
-  ])for(let i=1;i<path.length;i++)hedge(g,...path[i-1],...path[i])
+  ])gardenHedge(path,1.28,.53)
   // Boundaries crossing the long plots behind Woodstock Road. The
   // route from the lodge to The Mount is conjectural.
   for(const [x,z,X,Z] of [
@@ -358,7 +358,7 @@ function estates(g){
     [-112,-1343,-104,-1303],[-97,-1346,-87,-1307],
     [-173,-1382,-184,-1416],[-148,-1386,-157,-1421],[-114,-1395,-121,-1432],
     [-79,-1407,-88,-1441],[-47,-1414,-56,-1448]
-  ])hedge(g,x,z,X,Z,1.09)
+  ])gardenHedge([[x,z],[X,Z]],1.09,.53)
   const approach=[[54,-1326],[41,-1320],[22,-1318],[0,-1320],[-12,-1323],mount.point(0,1)]
   for(let i=1;i<approach.length;i++){
     const [x,z]=approach[i-1],[X,Z]=approach[i]
@@ -443,7 +443,7 @@ function enclosures(g){
     [62,-1254,16],[58,-1279,12],[55,-1284,14],[56,-1301,10],
     [53,-1310,15],[50,-1331,13],[41,-1356,14],[36,-1371,16],[32,-1401,12]]){
     tree(g,x,z,h,0,h>=15)
-    if(h>10)for(const k of sides)g.ball(x+k*1.069,.41,z+k*1.73,1.83,1.47,2.16,k>0?'#475831':'#53653a')
+    if(h>10)for(const k of sides)shrub(g,x+k*1.069,z+k*1.73,1.48+.08*(h-10))
   }
   // Bedding and frames alongside the long glasshouses. The OS gives
   // the perimeter and glazed ranges, not individual nursery rows.
@@ -451,8 +451,7 @@ function enclosures(g){
   for(let j=-3;j<=3;j++){
     const x=j*2.79
     nursery.box(x,.008,0,2.11,.116,17.7,'#775a3d')
-    for(let i=-5;i<=5;i++)nursery.ball(x,.39,i*1.53,.91,.51+.19*Math.sin(i+j),.789,
-      ['#5e6c34','#5b6030','#485732'][Math.abs(j)%3])
+    for(let i=-5;i<=5;i++)shrub(g,...nursery.point(x,i*1.53),.84+.09*Math.abs(j))
   }
 }
 

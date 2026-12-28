@@ -3,10 +3,10 @@ import {mobile} from '../core/device.js'
 import {plainApron,churchyard,clements} from '../survey/plainSurvey.js'
 import {outlines,roadSurfaces} from '../survey/plan.js'
 import {world} from '../survey/southRoads.js'
-import {heightAt} from './terrain.js'
+import {carriagewayHeight} from './terrain.js'
 
 // Fold shallow depressions into the same atlas as the carriageway.
-// Use the graded terrain and a 55 mm assumed rise to the survey crown.
+// Use the same road triangles as the viewer, hooves and tram rails.
 // Keep three scan lines of elevations rather than a second city raster.
 // Missing road cells form the kerb. An open downhill neighbour lets
 // water run off, while sunken shoulders collect flow from the crown.
@@ -19,10 +19,7 @@ function drainage(data,width,west,north,sx,sz){
     const z=north+(y+.5)/sz
     for(let x=0,i=y*stride;x<width;x++,i+=4){
       const red=data[i]
-      if(red>14){
-        const cross=Math.min(1,red/243)
-        row[x]=heightAt(west+(x+.5)/sx,z)+.055*cross*(2-cross)
-      }else row[x]=NaN
+      row[x]=red>14?carriagewayHeight(west+(x+.5)/sx,z):NaN
     }
     if(!y)return
     for(let x=0,i=(y-1)*stride;x<width;x++,i+=4){
@@ -186,6 +183,10 @@ export function* roadSheet(bounds,regional){
       drawStreet(g,street,band?1-(band-1)/14:1,band?0:1.35)
     }
   }
+  // The open head of St Giles between the two Magdalen Street arms.
+  // Taunt POX0104924, 1908. The metalling meets the island on both sides.
+  fillParcel([[222,-37],[249,-42],[257,-18],[252,-16.1],[240,-13.2],[235,-1],
+    [229,-2],[226.8,-19]],'#9affaa')
   fillParcel(plainApron,'#9affaa')
   fillParcel(churchyard,'black')
   // Share alpha between shade (0–191) and ponding (191–255) so the

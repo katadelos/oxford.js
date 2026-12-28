@@ -1,6 +1,6 @@
 import {Color,Vector3} from 'three'
 import {mouldings,patch} from '../nearby.js'
-import {covering,roofSheet,stoneEaves} from './cover.js'
+import {covering,roofSheet,laidEaves,roofKind} from './cover.js'
 import {samples,sweep,loft} from '../geometry/surfaces.js'
 
 const eps=1e-7
@@ -189,11 +189,11 @@ function profileRails({height,normal,edges},{origin=[0,0],spacing,across,clearan
 
 // Plain [x,z] masks cut an unlined hole. A fitting with a plan, apron
 // width and upstand height turns the lead up around a shaft or curb.
-export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing='#858585',
+export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',flashing,
     thickness=0,lining='#796952',seams=true,profiles}){
   const planes=[...faces,...wings.flatMap(roofWing)].map(plane)
   if(profiles)for(const p of planes)p.edges=[]
-  const edgeDraw=thickness&&mouldings(f,1600),c=stone(colour),lead=stone(flashing),back=stone(lining)
+  const edgeDraw=thickness&&mouldings(f,1600),c=stone(colour),lead=stone(flashing??'#858585'),back=stone(lining)
   const panels=[],joints=[],edges=[],boundary=[]
   const holes=openings.map(mask=>Array.isArray(mask)?{plan:mask,apron:0,upstand:0}:mask)
   for(const [i,p] of planes.entries()){
@@ -254,7 +254,7 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
       if(!opening){
         if(f.box&&thickness&&Math.abs(a[1]-b[1])<eps){
           const fall=p.height(x+dz/length,z-dx/length)-a[1]
-          stoneEaves(f,a,b,fall,covering(p.cover??colour))
+          laidEaves(f,a,b,fall,covering(p.cover??colour))
         }
         return border(0)
       }
@@ -274,10 +274,17 @@ export function roofPlanes(f,{wings=[],faces=[],openings=[],colour='#686565',fla
     joints.push(joint)
     const showSeam=typeof seams==='function'?seams(joint):seams
     if(!showSeam)return border(0)
-    const profile=valley?[[.184,.031],[.172,.009],[0,.009],[-.172,.009],[-.184,.031]]:
-      [[.122,.007],[.056,.026],[.032,.071],[0,.091],[-.032,.071],[-.056,.026],[-.122,.007]]
+    // Turn the lead back at both sides of the channel. An outward hip
+    // carries the same ridge covering as the field with a bed on each
+    // pitch. Respect a specified flashing and the rolls of a lead deck.
+    const finish=roofKind(covering(p.cover??colour))
+    const laid=!valley&&!flashing&&(finish==='stone'||finish==='tile')&&
+      finish===roofKind(covering(q.cover??colour))
+    const profile=valley?[[.184,.007],[.181,.038],[.164,.012],[0,.009],[-.164,.012],[-.181,.038],[-.184,.007]]:
+      laid?[[.141,-.004],[.14,.038],[.082,.072],[.023,.118],[-.023,.118],[-.082,.072],[-.14,.038],[-.141,-.004]]:
+        [[.122,.007],[.056,.026],[.032,.071],[0,.091],[-.032,.071],[-.056,.026],[-.122,.007]]
     border(profile[0][0])
-    loft(f,lead,profile.map(([d,h])=>rail(d>0?p:q,d,h)),{closed:false,smooth:false,range:1600})
+    loft(f,laid?p.colour??c:lead,profile.map(([d,h])=>rail(d>0?p:q,d,h)),{closed:false,smooth:false,range:1600})
   })
   const roof={panels,joints,boundary}
   if(profiles)roof.rails=planes.flatMap(p=>profileRails(p,profiles))

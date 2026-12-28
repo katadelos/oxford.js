@@ -10,6 +10,7 @@ import {landings,aprons,towRamp,rampHeight} from './canalWharfLevels.js'
 
 const [northern,tongue,south,terminal,dock]=landings
 const granite=material('weatheredAshlar','#a39785'),silt=material('brick','#70564b')
+const wet=material('brick','#503f34'),brick=material('brick','#885543')
 const grit={colour:'#9e907b',height:0,priority:24},track={...grit,colour:'#b4a58a',priority:26}
 
 function stretch(s,[x,z],[X,Z]){
@@ -69,7 +70,11 @@ function channel(s,line){
 function edge(s,points,timber=false){
   for(let i=1;i<points.length;i++){
     const f=stretch(s,points[i-1],points[i]),w=f.w
-    f.box(0,-.51,-.188,w+.24,1.82,.62,silt)
+    // The submerged footing projects just beyond the dark splash
+    // course. Its tread disappears behind the timber rubbing pieces.
+    f.box(0,-.684,-.188,w+.24,1.47,.663,wet)
+    f.box(0,.106,-.188,w+.19,.11,.629,silt)
+    f.box(0,.251,-.188,w+.16,.18,.62,brick)
     f.box(0,-.08,-1.78,w+.82,1.18,3.12,granite)
     const n=Math.ceil(w/1.32)
     for(let j=0;j<n;j++){

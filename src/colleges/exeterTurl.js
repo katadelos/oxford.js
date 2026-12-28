@@ -15,6 +15,9 @@ import {facingDepth,facade} from '../core/facade.js'
 // March 2026 Street View kqEKAfCXSVttF_u3wn73Vw and 4_4o62x3eteMr3D2azhhkA
 // resolve the gate orders, the stops of the labels and the splayed returns.
 const wall=material('ashlar','#c5ad86'),trim='#dbc59e',shadow='#a28b68',lead='#555359'
+const string={colour:shadow,mitres:[1,1],range:900,profile:[
+  [-.02,-.082],[.12,-.082],[.128,-.066],[.14,-.066],[.146,-.082],
+  [.165,-.082],[.182,-.058],[.182,.03],[-.02,.082]]}
 const source='POX0064966, c.1890. OS 25-inch and EA surface. Street View Turl Street, March 2026.'
 const inferred='Height of strings, window spacing, cusps, undercrofts, stack profiles and inner faces.'
 const portal=portals({stone:'#cbb38d',trim})
@@ -32,7 +35,17 @@ function oriel(f,x,base,height){
   const head=base+height+.48,top=head+.56
   const faces=f.bay({id:'oriel',x,base,top,width:height>4?3.13:2.56,frontWidth:height>4?2.02:1.54,projection:.79,
     joinery:'square',lights:height>4?3:2,returnLights:1,rows:8,bars:1,y:base+.48+height/2,height,
-    surround:wall,trim,courses:[base+.14,head+.18,top]})
+    surround:wall,trim,courses:[base+.14,head+.18,top],
+    // Carry the two mitres down to the corbel. The successive beds
+    // are inferred within the clearance above the lower hood.
+    support:{strips:[
+      [[base-.589,.48,.23],[base-.546,.53,.31],[base-.49,.54,.31]],
+      [[base-.468,.61,.43],[base-.416,.64,.47]],
+      [[base-.382,.637,.455],[base-.314,.72,.58],[base-.231,.86,.82]],
+      [[base-.202,.91,.9],[base-.151,.91,.9]],
+      [[base-.128,.982,.98],[base-.078,1.022,1.04]],
+      [[base-.041,1.022,1.04],[base,1,1]]
+    ]}})
   for(const facet of faces){
     const p=retain(facet,'oriel-parapet')
     const n=facet===faces[0]?4:2
@@ -42,10 +55,6 @@ function oriel(f,x,base,height){
       p.box(u,top+.102,.021,.192,.198,.198,trim)
       if(height>4)p.box(u,base+.293,.036,.215,.215,.091,trim,0,pi/4)
     }
-  }
-  for(let i=0;i<4;i++){
-    const z=.81-i*.171
-    f.box(x,base-.072-i*.146,z/2-.026,(height>4?2.66:2.14)-i*.324,.157,z+.069,i%2?wall:trim)
   }
 }
 
@@ -173,7 +182,10 @@ function gate(b){
       lights(f,'belfry-'+k,k*1.83,16.38,2,1.69)
     }
     f.box(0,5.83,.114,5.39,.173,.41,trim)
-    for(const y of f===front?[8.66,14.49,18.11]:[9.55,14.49,18.11])f.box(0,y,.034,w+.16,.164,.297,shadow)
+    for(const y of f===front?[8.66,14.49,18.11]:[9.55,14.49,18.11]){
+      if(y<14.1)f.moulding({...string,y,mitres:[0,0],stopAt:f===front?['oriel']:[]})
+      else f.moulding({...string,y})
+    }
     if(f===front){
       oriel(f,0,6.67,5.31)
       hoodMould(f,{spring:5.99,radius:2.62,drop:2.57,colour:trim})
@@ -187,7 +199,7 @@ function gate(b){
   const returns=sides.map(k=>{
     const side=model.elevation(k<0?'north':'south',face(s,k*w/2,-d/2,k*pi/2),{width:d,base:14.1,skin:true})
     for(let i=-1;i<=1;i++)lights(side,'bell-'+i,i*2.44,16.36,2,1.64)
-    for(const y of [14.49,18.11])side.box(0,y,.034,d,.164,.297,shadow)
+    for(const y of [14.49,18.11])side.moulding({...string,y})
     return side
   })
   s.box(0,h-.04,-d/2,w-.26,.16,d-.26,lead)

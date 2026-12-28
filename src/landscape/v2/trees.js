@@ -14,8 +14,9 @@ function standMeshes(species,seed){
   const {height,map,shapes}=standForm(species,seed)
   const ash=species==='ash'&&seed>2174,h=habits[species]
   const wood=new T.MeshLambertMaterial({color:ash?0x736352:h.bark})
+  wood.defines={TREE:1}
   const green=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map,alphaTest:.27})
-  green.defines={CANOPY:1,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen(species))}
+  green.defines={TREE:1,CANOPY:1,LANDSCAPE_V2:1,DECIDUOUS:Number(!evergreen(species))}
   function tier(i){
     const group=new T.Group()
     group.add(new T.Mesh(shapes[i],wood),new T.Mesh(shapes[i+1],green))

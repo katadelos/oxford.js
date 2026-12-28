@@ -263,10 +263,9 @@ function yardRanges(){
     else light(lane,'lights-'+i,x,1.833,1.753,1.816)
   }
   pipe(lane,6.997,6.75)
-  const {front:side}=industrialRange({id:id('west-range'),period:1907,from:[-186.88,405.37],to:[-187.69,365.06],
+  industrialRange({id:id('west-range'),period:1907,from:[-186.88,405.37],to:[-187.69,365.06],
     depth:7.11,levels:2,floor:3.136,rise:2.364,wall:brick('#9b543b'),bays:9,doors:[3,6],hoist:3,ironHoist:true,
-    segmental:true,rearBays:6,rearDoors:[4],windowWidth:1.6,graded:true,source:plan,inferred:estimate})
-  for(let i=1;i<9;i++)side.box((i/9-.5)*side.w,3.337,.012,.293,6.672,.242,brick(soot))
+    segmental:true,rearBays:6,rearDoors:[4],windowWidth:1.6,graded:true,source:plan,inferred:estimate,pier:brick(soot)})
   const back=run(-183.045,365.71,-187.69,365.06)
   const grille=retain(back,'lion-yard-rail')
   for(const k of sides){

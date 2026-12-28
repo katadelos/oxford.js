@@ -6,13 +6,14 @@ import {gutter,yardWall} from './jerichoWharfYards.js'
 import {cranhamBays} from './jerichoCranham.js'
 import {jerichoJuxon} from './jerichoJuxon.js'
 import {framedSash} from '../../core/sash.js'
+import {facingDepth} from '../../core/facade.js'
 import * as T from 'three'
 import {placed} from '../../core/placement.js'
-import {tree} from '../../landscape/trees.js'
+import {tree,shrub} from '../../landscape/trees.js'
 import {masonry,material} from '../../architecture/materials.js'
 import {doorway} from '../../architecture/door.js'
 import {pairedTerrace} from '../../architecture/terrace.js'
-import {face,pitch,arch,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
+import {face,pitch,arch,brickHead,trim,slate,iron,oak,brick,ash,pane,sides,pi} from '../../architecture/range.js'
 
 const red='#a45840',buff='#bc9e6d',clay='#975841',dark='#69483b',ochre='#b48b61',blue='#514941',lime='#d8c8ad'
 const doors=['#424e43','#653930','#4e4537','#3a454d','#565836','#613b32']
@@ -114,17 +115,29 @@ function yard(s,p,x,w,d,length,i,col){
   }
   if(length>10){
     q.box(-.48,.031,length*.56,1.82,.122,length*.43,'#69553e')
-    for(let j=0;j<4;j++)q.ball(-.48,.21,length*.38+j*1.28,.67,.28,.44,j%2?'#566336':'#707d41')
+    // Infer low fruit bushes in the worked strips. Keep the closet
+    // approach open and let the last stool stop short of its door.
+    for(let j=0;j<4;j++){
+      const z=length*(.39+.103*j)
+      shrub(s,...q.survey(-.48,z),.59+.15*Math.sin(2.72*i+j*1.39))
+    }
     if(i%5===1)tree(s,...p.ground.point(x-.49,-d-length+2.7),4.81)
   }
 }
 
 const wingWidth=2.05,wingEaves=2.79
-function backWing(back,k,w,length,i,col){
-  const ext=Math.min(length-.37,2.46+(i%3)*.63)
-  const q=face(back,k*(w/2-1.03),ext)
-  shell(q,wingWidth,ext,wingEaves,1.07,col)
-  return q
+function backWing(b,rear,id,x,length,i,wall){
+  const d=Math.min(length-.37,2.46+(i%3)*.63)
+  const q=face(rear,x,d)
+  q.box(0,wingEaves/2-.61,-(d+facingDepth)/2,wingWidth,wingEaves+1.22,d-facingDepth,wall)
+  q.block(0,-d/2,wingWidth,d)
+  pitch(q,0,wingEaves,-d/2,wingWidth,d,1.07,slate,wall)
+  q.box(0,wingEaves-.08,0,wingWidth+.08,.174,.32,iron)
+  q.box(0,wingEaves+.103,-d+.038,wingWidth+.1,.194,.11,material('lead','#716e65'))
+  const end=b.elevation(id,q,{width:wingWidth,top:wingEaves,base:-1.22,wall,skin:true})
+  rear.abut(end,{base:-1.22,top:wingEaves})
+  end.course({y:.13,z:.04,height:.53,depth:.13,material:dark})
+  return end
 }
 
 // The two rows face on to the street without front gardens. Omit the
@@ -158,22 +171,24 @@ function cranhamTerrace(s,p,{side,depth,eaves,yardLength,overDoor}){
     }
     for(const [room,y,height] of [['ground',1.49,1.51],['upper',eaves-1.43,1.34]]){
       front.opening({...sash,id:id+'-'+room,x:window,y,width:1.18,height,lights:3,rows:4})
-      const lintel=.215
-      front.box(window,y+(height+lintel)/2,0,1.51,lintel,.116,dressing)
+      brickHead(front,window,y+height/2,1.18,red)
     }
     if(overDoor==='slit'){
       front.opening({...sash,id:id+'-landing',x:door,y:eaves-1.47,width:.459,height:1.18,lights:1,rows:2})
+      brickHead(front,door,eaves-.88,.459,red)
     }else{
+      // The blind panel keeps its brick backing. Recess and rubbed
+      // heads are inferred from the adjacent Jericho sash boxes.
       front.part(id+'-landing',{kind:'blind',x:door,y:eaves-1.47,width:.86,height:1.45})
-      front.box(door,eaves-1.47,.05,.86,1.45,.14,material('brick',ochre))
-      for(const y of [eaves-2.22,eaves-.72])front.box(door,y,.16,1.01,.119,.21,material('brick',brick))
+      front.cut(door,eaves-1.47,.86,1.45)
+      front.box(door,eaves-1.47,-.113,.86,1.45,.094,material('brick',ochre))
+      for(const y of [eaves-2.22,eaves-.72])front.box(door,y,.01,1.01,.119,.21,material('brick',brick))
     }
     rear.opening({...sash,id:id+'-rear',x:-window,y:eaves-1.51,width:1.01,height:1.23,lights:2,rows:2})
     rear.door({id:id+'-door',x:-door,width:.96,height:2.03,sill:.08,
       paint:material('wood',oak),trim:ash,kind:'boarded'})
-    const wing=backWing(face(rear,-x,0),hand,width,yardLength,i,buff)
-    b.elevation(id+'-wing',wing,{width:wingWidth,top:wingEaves,base:-1.22})
-      .opening({...sash,id:'yard',x:0,y:1.52,width:.87,height:.94,lights:2,rows:2})
+    const wing=backWing(b,rear,id+'-wing',-x+hand*(width/2-1.03),yardLength,i,wall)
+    wing.opening({...sash,id:'yard',x:0,y:1.52,width:.87,height:.94,lights:2,rows:2})
     yard(s,p,x,width,depth,yardLength,i,buff)
   }
 }
@@ -223,7 +238,7 @@ export function jerichoCourts(s){
     const garden=face(villa.ground,k*2.69,0)
     garden.box(0,.18,3.93,3.74,1.25,.25,brick)
     garden.obstacle(0,3.93,3.74,.25)
-    garden.ball(0,.71,2.67,1.21,.86,.94,'#526136')
+    shrub(s,...garden.survey(0,2.67),1.36)
   }
   terrace(s,'allam/east',109.48,-149.1,111.82,-114.92,7,7.64,5.74,buff,'band',13)
   // The Canal bend on the OS lies west of street 569. Keep both

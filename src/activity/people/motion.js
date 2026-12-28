@@ -1,7 +1,8 @@
 import * as T from '../../../lib/three.module.min.js'
 import * as rig from './rig.js'
+import {cricketPose} from './cricketPose.js'
 
-const {sin,cos,PI,min,max,sqrt}=Math
+const {sin,cos,PI,min,max,sqrt,abs}=Math
 const {smoothstep}=T.MathUtils
 const shift=(x,y,z)=>new T.Matrix4().makeTranslation(x,y,z)
 function pivot(x,y,z,rx,ry=0,rz=0){
@@ -17,13 +18,22 @@ function shoe(t,length,turning,side){
   const swing=rig.swingTime(t)
   const rise=sin(PI*swing)**2
   const reach=rig.travel(t,length)
-  const heel=-.215*(1-smoothstep(t,0,.105)+smoothstep(swing,.74,1))
-  const toe=(.775+.132*smoothstep(length,.6,.75))*smoothstep(t,.365,.61)*(1-smoothstep(swing,.06,.74))
+  const heel=-.209*(1-smoothstep(t,0,.096)+smoothstep(swing,.685,.957))
+  const roll=.19*smoothstep(t,.31,.478)+.81*smoothstep(t,.398,.66)
+  const toe=(.728+.352*smoothstep(length,.46,.75))*roll*(1-smoothstep(swing,.166,.677))
   const angle=turning?0:heel+toe
-  const rocker=angle<0?-.084:.19
-  const lift=rise*(turning?.058:.034+length*.04)
-  const across=turning?0:side*(rig.trackOffset-rig.hipOffset)
-  return shift(across,lift,reach).multiply(pivot(side*rig.hipOffset,0,rocker,angle,side*.067))
+  const rocker=angle<0?-.082:.19
+  // The toe springs upwards in bootLast. Follow the lowest of the
+  // four sole stations from the ball to the tip as the heel comes up.
+  const s=sin(angle),c=cos(angle)
+  const sole=angle>0?min(.048*s,.019*s+.002*c,.005*s+.004*c,.006*c):0
+  const lift=rise*(turning?.052:.019+length*.026+.03*(1-rise))-sole
+  const across=turning?0:side*(rig.trackOffset-rig.hipOffset+.011*rise)
+  // Toe-out belongs to the whole footprint. Yawing about the changing
+  // rocker would slide the sole sideways when it comes down flat.
+  return shift(across,lift,reach)
+    .multiply(pivot(side*rig.hipOffset,0,0,0,side*.079))
+    .multiply(pivot(0,0,rocker,angle))
 }
 
 // Solve a two-link limb in 3D. Project the preferred bend direction
@@ -44,7 +54,7 @@ function segment(origin,end,x,y,z=0,rest=down){
   return new T.Matrix4().makeRotationFromQuaternion(rotation).setPosition(origin)
     .multiply(shift(-x,-y,-z))
 }
-function leg(out,i,hip,foot){
+export function leg(out,i,hip,foot){
   const side=2*i-1,x=side*rig.hipOffset
   const start=new T.Vector3(x,.86,0).applyMatrix4(hip)
   const ankle=new T.Vector3(x,.091,0).applyMatrix4(foot)
@@ -54,13 +64,20 @@ function leg(out,i,hip,foot){
   out[rig.boot+i]=foot
 }
 
-export function reachHand(out,i,spine,hand,{curl=0,palm=new T.Vector3(...rig.palm(2*i-1)),lap=false}){
-  const side=2*i-1
+function arm(side,spine,hand,palm,bend){
   const upper=new T.Vector3(side*.18,1.334,0),lower=new T.Vector3(side*.22,1.035,.006)
   const start=upper.clone().applyMatrix4(spine)
-  const elbow=hinge(start,hand,upper.distanceTo(lower),lower.distanceTo(palm),new T.Vector3(.27*side,-1,0))
-  out[rig.upperArm+i]=segment(start,elbow,...upper,lower.clone().sub(upper).normalize())
-  const forearm=out[rig.forearm+i]=segment(elbow,hand,...lower,palm.sub(lower).normalize())
+  const elbow=hinge(start,hand,upper.distanceTo(lower),lower.distanceTo(palm),bend)
+  const sleeve=segment(start,elbow,...upper,lower.clone().sub(upper).normalize())
+  const forearm=segment(elbow,hand,...lower,palm.clone().sub(lower).normalize())
+  return {sleeve,forearm,elbow}
+}
+
+export function reachHand(out,i,spine,hand,{curl=0,palm=new T.Vector3(...rig.palm(2*i-1)),lap=false}){
+  const side=2*i-1
+  const {sleeve,forearm,elbow}=arm(side,spine,hand,palm,new T.Vector3(.27*side,-1,0))
+  out[rig.upperArm+i]=sleeve
+  out[rig.forearm+i]=forearm
   if(lap){
     // Turn the back of the hand upwards about the forearm axis. Neither
     // the sleeve at the elbow nor the contact at the knee should move.
@@ -72,6 +89,19 @@ export function reachHand(out,i,spine,hand,{curl=0,palm=new T.Vector3(...rig.pal
       .multiply(shift(-elbow.x,-elbow.y,-elbow.z)))
   }
   out[rig.fingers+i]=out[rig.forearm+i].clone().multiply(pivot(side*.217,.698,.103,0,0,-side*curl))
+}
+
+// Both handles go through the same curled grip. Their centres follow
+// the actual hand even at the limit of reach. The case hangs below
+// the knuckles and swings a little behind the movement of the wrist.
+function handle(out,spine,hand,rain,swing=0){
+  const grip=new T.Vector3(.204,.694,.103)
+  const {sleeve,forearm}=arm(1,spine,hand,grip,new T.Vector3(.24,-.6,-1))
+  out[rain?rig.rainArm:rig.caseArm]=sleeve
+  out[rain?rig.rainHand:rig.caseHand]=forearm
+  out[rain?rig.rainFingers:rig.caseFingers]=forearm.clone().multiply(pivot(.222,.695,.103,0,0,-.97))
+  const delta=grip.clone().applyMatrix4(forearm).sub(grip)
+  out[rain?rig.parasol:rig.bag]=shift(...delta).multiply(pivot(...grip,swing))
 }
 
 // Solve to the wrist with the knuckles over the crossbar. Its axis
@@ -130,34 +160,90 @@ function workHand(out,i,spine,cycle,clip){
   reachHand(out,i,spine,new T.Vector3(x,y,z),{curl})
 }
 
+// Keep a small separation between heel and toe lines even while
+// standing. Workers brace one foot further back to take the pull.
+function station(side,working,driving,sitting){
+  const spread=driving?.033:sitting?.014:working?.034:.009
+  const along=driving?.402+.007*side:sitting?.389+.042*side:side*(working?-.082:.032)
+  return shift(side*spread,driving?rig.driverTread:0,along)
+    .multiply(pivot(side*rig.hipOffset,0,0,0,side*(sitting?.086:.139)+.021))
+}
+
+// Carry both fronts and the vent with the cloth at the top of each
+// moving thigh. Seated tails flatten on the cushion while the fronts
+// turn up and lie forward on the lap.
+function coatTail(hip,thigh,side,sitting){
+  if(sitting)return hip.clone().multiply(new T.Matrix4().set(
+    1,0,0,0,
+    0,.232,.393,.684,
+    0,-.426,1.076,.37,
+    0,0,0,1))
+  const hem=new T.Vector3(side*rig.hipOffset,.731,0)
+  const depth=hem.clone().applyMatrix4(thigh).z-hem.applyMatrix4(hip).z
+  return shift(0,.26*abs(depth),.87*depth).multiply(hip)
+}
+
+// Stand across the sloping punt floor. Local +Z faces the pole, -X
+// points towards the bow. The pole itself is set out from both moving
+// hands in punts.js. Reach, stroke length and hand spacing are inferred.
+function riverPose(out,t){
+  const lift=smoothstep(t,.5,.69),recover=smoothstep(t,.59,.91)
+  const pull=smoothstep(t,0,.5)-recover
+  const x=-.302+.466*pull,y=1.38-.375*pull+.16*(lift-recover)
+  const angle=Math.atan2(-.102+4.28*t*(1-recover)-.466*pull,
+    y+1.305-1.28*(lift-smoothstep(t,.89,1)))
+  const shiftX=-.068+.118*pull
+  const hip=out[rig.pelvis]=shift(shiftX,-.045-.048*pull,0).multiply(pivot(0,.86,0,0,.096*pull-.09,.024))
+  const spine=out[rig.chest]=hip.clone().multiply(pivot(0,.92,0,.166+.146*pull,-.32+.55*pull,.23-.41*pull))
+  out[rig.head]=spine.clone().multiply(pivot(0,1.475,.012,-.07,-.65+.25*pull))
+  for(let i=0;i<2;i++){
+    const side=2*i-1
+    const foot=shift(side*.103,side*.0255,side*.039)
+      .multiply(pivot(side*rig.hipOffset,0,0,0,side*.26,.13))
+    leg(out,i,hip,foot)
+    out[rig.coat+i]=hip
+    const hand=new T.Vector3(x+.154*side*sin(angle),y-.154*side*cos(angle),.45)
+    reachHand(out,i,spine,hand,{palm:new T.Vector3(.204*side,.694,.103),curl:1.13})
+  }
+}
+
 function pose(clip,phase){
   const out=[],cycle=phase*PI*2,length=rig.stepLength[clip]
   const working=clip===rig.tend||clip===rig.feed||clip===rig.liftCloth||clip===rig.observe
   const carrying=clip===rig.carry||clip===rig.hold
   const waiting=clip===rig.waiting,driving=clip===rig.driving||waiting
-  const sitting=clip===rig.seated||driving,turning=clip===rig.turn
+  const afloat=clip===rig.puntSeat,sitting=clip===rig.seated||driving||afloat,turning=clip===rig.turn
   const effort=turning?.42:length/.68,slow=clip===rig.elder
-  const ease=clip===rig.amble?.78:1
-  const sway=sin(cycle)*effort,reach=cos(cycle)*effort*ease
+  const ease=clip===rig.amble?.78:carrying?.58:slow?.83:1
+  const sway=sin(cycle-.13)*effort,reach=cos(cycle+.12)*effort*ease
   const rest=clip===rig.idle||clip===rig.talk
-  const weight=rest?.025*sin(cycle):0
-  // Leave a little flexion in the supporting knee even at mid-stance.
-  // Longer strides need more vertical travel to reach the next heel.
-  const drop=max(.012,.123*length*length-.018)
-  const lift=sitting?-.363:effort?-.009-drop*cos(cycle+.15)**2:.003*sin(cycle)
-  const hip=out[rig.pelvis]=shift(weight-.024*sway,lift,0)
-    .multiply(pivot(0,.86,0,0,.096*reach,-.025*sway))
-  let lean=slow?.134:clip===rig.brisk?.097:.062,twist=-.095*reach,roll=-.022*sway
-  if(rest){roll+=weight*.83;twist+=.045*cos(cycle)}
+  const watch=clip===rig.observe
+  // Move the centre of mass over the planted leg. During single support
+  // the unloaded hip drops while the shoulder above it rises. The lowest
+  // point follows heel strike as the knee accepts the weight.
+  const weight=rest?.039*sin(cycle)+.012:working?.032*sin(cycle-.23):0
+  const balance=weight-(turning?.079:.033)*sway
+  const drop=max(.013,.105*length*length-.013)
+  const load=clip===rig.liftCloth?.052*(1-sin(cycle))*.5:0
+  const lift=sitting?(driving?rig.seatHeight+.09:.548)-.86:
+    effort?-.01-drop*cos(cycle+.13)**2:
+    working?-.021-load-.006*cos(2*cycle):-.011+.003*cos(cycle)
+  const retreat=working&&!watch?-.041-load*.61:carrying?-.017:0
+  const hip=out[rig.pelvis]=shift(balance,lift,retreat)
+    .multiply(pivot(0,.86,0,0,.103*reach+.55*weight,-.042*sway+.83*weight))
+  let lean=slow?.128:clip===rig.brisk?.098:.057,twist=-.103*reach,roll=.03*sway
+  if(rest){roll=-weight*.52;twist=.052*cos(cycle+.31);lean=.026+.014*sin(cycle-.56)}
   if(clip===rig.amble)lean=.024
   let bounce=0,scan=0
   if(working){
-    const tending=clip===rig.tend,watch=clip===rig.observe
-    lean=watch?.085:tending?.302+.06*cos(cycle):.157-.096*sin(cycle)
-    twist=.088*cos(cycle)
-    roll=.044*sin(cycle)
-    scan=(watch?.93:.46)*sin(cycle-.49)
-    bounce=.011*sin(2*cycle)
+    lean=watch?.085:clip===rig.tend?.342+.052*cos(cycle):.224-.108*sin(cycle)
+    twist=clip===rig.liftCloth?.021*sin(cycle):.126*cos(cycle)
+    roll=-.048*sin(cycle)
+    scan=(watch?.93:.46)*sin(cycle+.3)
+    bounce=.008*sin(2*cycle)
+  }else if(carrying){
+    lean=.173+.016*cos(2*cycle)
+    scan=.24*sin(cycle-.35)
   }else if(waiting){
     // Shift weight, watch the rank, then bend to gather a rein.
     scan=smoothstep(sin(cycle-.4),.16,.93)-.64*smoothstep(-sin(cycle+.38),.53,.97)
@@ -172,39 +258,28 @@ function pose(clip,phase){
     twist=.064*sin(cycle+.42)
     roll=.023*sin(2*cycle+.78)
     bounce=.011*sin(4*cycle+.92)
-  }else if(clip===rig.pilot||sitting){
-    lean=(sitting?.037:.116)+.026*sin(cycle)
+  }else if(sitting){
+    lean=.075+.043*sin(cycle-.69)
+    twist=.069*sin(cycle+.62)
+    roll=.041*cos(cycle)
+    scan=.71*smoothstep(sin(cycle+.96),-.11,.87)-.21
+    bounce=.004*sin(cycle*2)
+  }else if(clip===rig.pilot){
+    lean=.116+.026*sin(cycle)
     twist=.043*sin(cycle+.62)
     roll=.023*cos(cycle)
-    bounce=.004*sin(cycle*2)
   }
-  const spine=out[rig.chest]=shift(weight-.026*sway,lift+bounce,-.005)
+  const spine=out[rig.chest]=shift(balance,lift+bounce,retreat-.005)
     .multiply(pivot(0,.96,0,lean,twist,roll))
   // The neck takes up part of the vertical travel and shoulder twist.
-  const nod=.021*sin(2*cycle-.72)*effort
-  const pitch=working?(clip===rig.liftCloth?-.151*sin(cycle):.172):driving?-.54*lean+.023*sin(2*cycle):slow?-.056:-.042
-  out[rig.head]=shift(0,-.18*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
-    pitch+nod,.073*cos(cycle-.31)*effort+.31*scan,.019*sway-(driving?.51*roll:0)))
+  const nod=.016*sin(2*cycle-.72)*effort+(rest?.014*sin(2*cycle+.42):0)
+  const pitch=working?(clip===rig.liftCloth?-.18*sin(cycle):.139):driving?-.54*lean+.023*sin(2*cycle):-.69*lean
+  out[rig.head]=shift(0,-.17*lift*effort-.38*bounce,0).multiply(spine).multiply(pivot(0,1.475,.012,
+    pitch+nod,.081*cos(cycle-.22)*effort*ease+.31*scan,-.69*roll))
   for(let i=0;i<2;i++){
     const side=i*2-1
-    if(driving){
-      leg(out,i,hip,shift(side*.035,-.028,.345).multiply(pivot(side*rig.hipOffset,0,0,0,side*.075)))
-    }else if(sitting){
-      out[rig.thigh+i]=hip.clone().multiply(pivot(0,.86,0,-1.5))
-      out[rig.shin+i]=out[rig.thigh+i].clone().multiply(pivot(0,.437,0,1.5))
-      out[rig.boot+i]=out[rig.shin+i]
-    }else if(length||turning){
-      leg(out,i,hip,shoe((phase+i*.5)%1,length,turning,side))
-    }else{
-      out[rig.thigh+i]=hip
-      out[rig.shin+i]=out[rig.boot+i]=new T.Matrix4()
-    }
-    // Slide the hem over a rising thigh. The fabric hanging off the
-    // other side stays vertical when its leg passes behind the hips.
-    const point=new T.Vector3(side*rig.hipOffset,.734,.074)
-    const depth=point.clone().applyMatrix4(out[rig.thigh+i]).z-point.applyMatrix4(hip).z
-    out[rig.coat+i]=sitting?hip.clone().multiply(pivot(0,.92,.145,-1.25)):
-      shift(0,.12*max(0,depth),max(0,depth)).multiply(hip)
+    leg(out,i,hip,afloat?shift(0,.292,.249).multiply(station(side,false,false,true)):length||turning?shoe((phase+i*.5)%1,length,turning,side):station(side,working,driving,sitting))
+    out[rig.coat+i]=coatTail(hip,out[rig.thigh+i],side,sitting)
     if(!i&&(clip===rig.salute||clip===rig.gather)){
       // Reach the left hand to the brim or gather the folds by the knee.
       // Keep the other hand available for a bag or umbrella.
@@ -219,18 +294,23 @@ function pose(clip,phase){
     }
     if(sitting||clip===rig.pilot){
       if(driving)holdReins(out,i,spine,cycle,waiting)
-      else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.079,.61,.291+.014*sin(cycle+side)),{lap:true})
+      else if(sitting)reachHand(out,i,spine,new T.Vector3(side*.102,(afloat?.701:.583)-side*.01,.292+side*.03+.006*sin(cycle+side)),{lap:true})
       else pilotGrip(out,i,spine)
       continue
     }
-    // The forward leg is accompanied by the opposite arm. Flex the
-    // elbow independently and let the forearm lag the shoulder.
-    const gesture=clip===rig.talk&&i===0?.5-.45*cos(cycle):0
-    const arm=.089+.046*effort-side*.337*cos(cycle-.24)*effort*ease-.072*gesture
-    out[rig.upperArm+i]=spine.clone().multiply(pivot(side*.18,1.334,0,arm,0,side*(.008+.023*effort)))
+    // Lead with the opposite shoulder, then flex and draw the hand
+    // inwards on the forward stroke. A conversation has a brief beat
+    // of emphasis and a much slower return to the resting position.
+    const beat=clip===rig.talk&&!i?smoothstep(sin(cycle-1),-.66,.81):0
+    const swing=side*effort*ease*cos(cycle-.09)
+    const pitch=.114-.231*swing-.214*beat+(rest?.021*sin(cycle+side):0)
+    const open=.026+.015*effort+.073*beat
+    out[rig.upperArm+i]=spine.clone().multiply(pivot(side*.18,1.334,0,pitch,-side*.11,side*open))
+    const bend=.179+.106*side*effort*ease*cos(cycle-.46)+beat*(1.16+.17*sin(2*cycle))
     out[rig.forearm+i]=out[rig.upperArm+i].clone().multiply(
-      pivot(side*.23,1.035,0,-.144+.108*side*cos(cycle-.56)*effort-.84*gesture))
-    out[rig.fingers+i]=out[rig.forearm+i]
+      pivot(side*.22,1.035,.006,-bend,-side*(.092*swing+.17*beat),side*.01))
+    out[rig.fingers+i]=out[rig.forearm+i].clone().multiply(
+      pivot(side*.222,.695,.103,0,0,-side*(.14+.09*swing+.13*beat)))
   }
   // Pull the front and train independently from the waist, keeping
   // the cloth clear of the two moving boot uppers through swing.
@@ -238,22 +318,28 @@ function pose(clip,phase){
   if(clip===rig.dress||clip===rig.quickDress){
     for(let i=0;i<2;i++){
       const foot=out[rig.boot+i]
-      const toe=new T.Vector3(0,.06,.18).applyMatrix4(foot)
-      const heel=new T.Vector3(0,.105,-.075).applyMatrix4(foot)
-      front=max(front,toe.z-.255)
-      back=max(back,-heel.z-.295)
+      const x=(2*i-1)*rig.hipOffset
+      const toe=new T.Vector3(x,.06,.18).applyMatrix4(foot)
+      const heel=new T.Vector3(x,0,-.082).applyMatrix4(foot)
+      const knee=new T.Vector3(x,.437,0).applyMatrix4(out[rig.shin+i])
+      front=max(front,toe.z-.255,1.45*(knee.z-.096))
+      back=max(back,-heel.z-.336)
     }
   }
-  out[rig.skirt]=hip.clone().multiply(pivot(0,.895,0,sitting?-1.54:1.45*back,-.064*reach))
-  out[rig.frontHem]=hip.clone().multiply(pivot(0,.895,0,sitting?-1.54:-1.18*front,-.064*reach))
-  out[rig.caseArm]=spine.clone().multiply(pivot(.19,1.334,0,-.045*reach,0,.064))
-  out[rig.caseHand]=out[rig.caseArm]
-  const grip=new T.Vector3(.229,.677,.1).applyMatrix4(out[rig.caseHand])
-  out[rig.bag]=shift(grip.x-.229,grip.y-.677,grip.z-.1)
-  out[rig.rainArm]=spine.clone().multiply(pivot(.19,1.334,0,clip===rig.adjust?-.36:-.18))
-  out[rig.rainHand]=out[rig.rainArm].clone().multiply(pivot(.23,1.035,0,-.87))
-  const hand=new T.Vector3(.23,.704,.11).applyMatrix4(out[rig.rainHand])
-  out[rig.parasol]=shift(hand.x-.23,hand.y-.704,hand.z-.11)
+  const sweep=effort*cos(cycle-.38)
+  // The skinning pass bends the skirt all the way round the seated
+  // knees. Keep the standing hem here so it only folds once on rising.
+  const waist=sitting?new T.Matrix4():hip
+  out[rig.skirt]=waist.clone().multiply(pivot(0,.895,0,1.39*back,-.115*sweep,.039*sweep))
+  out[rig.frontHem]=waist.clone().multiply(pivot(0,.895,0,-1.14*front,-.066*sweep,-.052*sweep))
+  const shoulder=new T.Vector3(.18,1.334,0).applyMatrix4(spine)
+  handle(out,spine,new T.Vector3(shoulder.x+.107,shoulder.y-.638,
+    shoulder.z+.049+.055*cos(cycle-.33)*effort),false,-.085*effort*cos(cycle-.83))
+  const adjust=clip===rig.adjust
+  handle(out,spine,new T.Vector3(.27-.013*sway,adjust?1.038:.969+.43*lift,
+    adjust?.319:.35+.016*reach),true)
+  if(clip===rig.fielding)cricketPose(out,phase,leg,reachHand,pivot)
+  if(clip===rig.punt)riverPose(out,phase)
   return out
 }
 

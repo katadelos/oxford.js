@@ -23,6 +23,9 @@ export function tomTerrace(f){
   const centre=f.point(cx,cz)
   oval(...centre,33.41,33.41,0,gravel,31.69/33.41)
   bed(f,-37.5,cz,8.2,9.64,gravel)
+  // A dry bed runs out to both jambs under the setts. Keep turf and
+  // seedlings away from the doors even at the edge of a survey texel.
+  bed(f,-52.9,cz,23.4,6.4,{...gravel,colour:'#807465'})
   oval(...centre,8,8,0,gravel)
   // The previous Mercury was destroyed in 1817. Its replacement arrived
   // in 1928 (Christ Church, Restoration of Mercury, 20 April 2023).

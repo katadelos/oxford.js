@@ -4,11 +4,14 @@ import {heightAt,terrainRevision} from '../terrain.js'
 import {growthAt} from '../cover.js'
 import {mobile} from '../../core/device.js'
 import {habitat,nearHabitat,nearbyTrees} from './habitat.js'
-import {habitatRevision} from './groundRegion.js'
+import {habitatRevision,soilNoise} from './groundRegion.js'
 import {landRevision,landUse} from '../ground.js'
 import {clearance} from './landUse.js'
 import {floorState} from './soil.js'
 import {woodlandForm} from './woodlandFloor.js'
+import {sedgeForm,wetMargin} from './wetMargin.js'
+import {hedgeFeet} from './hedgeFeet.js'
+import {bankSurface} from '../../water/bankSurface.js'
 import {channelAt} from './channel.js'
 import {leafSources} from './specimenView.js'
 import {current,phenology} from './season.js'
@@ -71,36 +74,21 @@ function form(kind){
         tri([u-.019,h,v],[u,h+.019,v+.025],[u+.024,h,v-.013],[1,.98,.8])
       }
     }
-  }else if(kind==='sedge'){
-    for(let i=0;i<38;i++){
-      const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),h=.79*(.5+.52*rand())
-      const curl=.21+.49*rand(),spent=rand()>.19+.71*current.growth
-      const tone=spent?[1.07,.78,.39]:leaf
-      const point=(t,s)=>{
-        const r=.05+(spent?.54:curl*.63)*t*t
-        const y=spent?.39*t*(1-t):t*(1.19-curl*t*t)
-        return [dx*r+s*dz,h*y-.035,dz*r-s*dx]
-      }
-      const w=.005
-      tri(point(0,-w),point(0,w),point(.55,w),tone)
-      tri(point(0,-w),point(.55,w),point(.55,-w),tone)
-      tri(point(.55,-w),point(.55,w),point(.84,w*.61),tone)
-      tri(point(.55,-w),point(.84,w*.61),point(.84,-w*.61),tone)
-      tri(point(.84,-w*.61),point(.84,w*.61),point(1,0),tone)
-    }
-  }else woodlandForm(kind,tri,rand)
+  }else if(kind==='sedge')sedgeForm(tri,rand)
+  else woodlandForm(kind,tri,rand)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('color',new T.Float32BufferAttribute(c,3))
   // Include the farthest reach of each tip in a wet gale. The quadratic
   // bend and the much smaller branch sway follow wind.js.
-  const rigid=kind==='bough'||kind==='litter',tree=kind==='holly'||kind==='hazel'
+  const rigid=kind==='bough'||kind==='litter'||kind==='twig'||kind==='moss',tree=kind==='holly'||kind==='hazel'
   let radius=0
   for(let i=0;i<p.length;i+=3){
     const reach=rigid?0:tree?.095:.63*Math.max(0,p[i+1])**2
     radius=Math.max(radius,Math.hypot(p[i],p[i+2])+reach)
   }
   g.userData.radius=radius
+  g.userData.rigid=rigid
   g.computeVertexNormals()
   return g
 }
@@ -108,7 +96,7 @@ function form(kind){
 // Wytham Woods management plan 2020–25, annex p.37. Plant associations
 // are plausible here, their extent c.1910 inferred. The summer canopy
 // determines which colonies establish. Spring light releases the bulbs.
-function community(s,patch,u,v,rand,spring){
+function community(s,patch,u,v,rand,spring,short){
   const {shade,overhead,species,brush,moisture}=s
   const cover=.65*shade+.35*overhead
   const beech=species==='beech',ash=species==='ash'
@@ -116,17 +104,24 @@ function community(s,patch,u,v,rand,spring){
   const graze=s.use==='pasture'
   // Taunt, Crawley Bridge, POX0091306 (1900). Short pasture reaches
   // right down to the water. Reserve broad stands for marsh and ditches.
-  if(s.hedge&&!brush)return
+  // Keep the low layer under grazed avenues and fruit trees. No stools
+  // on the cut side of a hedge or in the run-up to a gate.
+  if(short||s.use==='orchard'||s.hedge&&(!brush||s.managed&&!s.raised)){
+    if(patch>.63&&rand()<.42*current.growth)return 'rosette'
+    return
+  }
+  if(s.wall<.98&&patch>.47||s.walk<1.2&&patch>.57)
+    return s.wall<.98&&patch>.69&&moisture>.43?'dock':'rosette'
   if(s.use==='arable')return brush&&patch>.41&&rand()<.78*(1-shade)?'bramble':undefined
   if((s.margin||s.use==='marsh')&&rand()<moisture*patch*(graze?.21:1))return 'sedge'
   if(wood||brush){
     // As in tools/oak/woodland.js, favour colonies below high crowns
     // admitting side light. Leave the deep shade under beech nearly bare.
     const closed=smooth(cover+.095*Math.cos(u+2*v),beech?.32:.39,beech?.68:.78)
-    const clearing=Math.sin(.49*u-.37*v)+Math.cos(.7*v+.16*u)
+    const clearing=soilNoise(.17*u,.16*v)
     if(!s.hedge&&s.trunk>1.15&&s.walk>1.12&&clearing>.12){
       if(shade>.26&&overhead>.21&&patch>.51&&rand()<.29*shade)return 'holly'
-      if(shade>.065&&shade<.7&&patch>.34&&rand()<.097*(1-closed))return 'hazel'
+      if(shade>.065&&shade<.7&&patch>.34&&rand()<.16*(1-closed))return 'hazel'
     }
     if(rand()<closed*.98)return
     if((brush||s.walk<1.53||species==='birch'||shade<.26)&&patch>.41&&
@@ -135,6 +130,7 @@ function community(s,patch,u,v,rand,spring){
     if(spring&&s.organic>.25&&patch>.43&&rand()<spring*(1-s.shadow)*.85)return 'bluebell'
     if(shade>.12&&patch>.42&&rand()<(.33+.69*moisture)*(.76+.49*s.acidity))return 'fern'
   }
+  if(patch>.61&&graze&&rand()<.43*current.growth)return 'rosette'
   if(rand()<current.bloom*(graze?.053:.38)*patch**2*(1-shade))return 'flower'
 }
 
@@ -165,9 +161,12 @@ function releases(t){
 
 export function communities(scene,clear){
   const radius=mobile?15:23
+  const wet=wetMargin(radius,clear)
+  const feet=hedgeFeet(clear)
   const groups=new Map(),pose=new T.Object3D(),colour=new T.Color()
   const spring=Math.max(0,1-((current.day-126)/21)**2)
   const capacities={fall:mobile?132:256,litter:mobile?3800:7000,bluebell:280,
+    tussock:mobile?390:840,dock:180,rosette:340,twig:180,moss:140,
     holly:96,hazel:96,bough:240,bramble:400,fern:500,mercury:950,sedge:1200,flower:400}
   let lastA=Infinity,lastB=Infinity,revision,land,stands,weather,lastHeight,active=false,falling=[]
   let previous=new Map(),samples=new Map()
@@ -175,9 +174,9 @@ export function communities(scene,clear){
   // window then needs to update only instance transforms and colours.
   for(const [kind,capacity] of Object.entries(capacities)){
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-    if(kind==='holly'||kind==='hazel')material.defines={TREE:1}
-    else if(kind!=='litter'&&kind!=='fall'&&kind!=='bough')material.defines={GROWTH:1}
     const shape=form(kind==='fall'?'litter':kind)
+    if(kind==='holly'||kind==='hazel')material.defines={TREE:1}
+    else if(!shape.userData.rigid)material.defines={GROWTH:1}
     const mesh=new T.InstancedMesh(shape,material,capacity)
     mesh.count=0
     mesh.name='Understorey · '+kind
@@ -210,10 +209,13 @@ export function communities(scene,clear){
     mesh.visible=mesh.count>0
     if(mesh.visible)mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
   }
-  function refresh(a,b,above,near){
+  function refresh(a,b,above,near,banks,changed){
     for(const mesh of groups.values())mesh.count=0
     falling=[]
+    for(const {x,y,z,scale,turn,tint,light,space} of banks)
+      put('sedge',x,y,z,scale,turn,tint,light,space)
     if(near){
+      feet(a,b,above,radius*2,changed,put)
       const trees=nearbyTrees(a,b,radius).filter(t=>phenology(t.species).fall)
       trees.sort((u,v)=>(u.a-a)**2+(u.b-b)**2-(v.a-a)**2-(v.b-b)**2)
       for(const tree of trees){
@@ -237,21 +239,27 @@ export function communities(scene,clear){
         const ride=s.walk<=0&&(s.use==='wood'||s.use==='rough'&&!s.hedge)
         if(!ride&&(cut===0||s.use==='walk'))continue
         const floor=floorState(s),light=floor.light*(.83+.44*rand())
-        const mown=s.use==='lawn'||s.use==='garden'||cut<=.1&&s.walk>1.2&&!s.hedge&&s.use!=='wood'
+        const mown=s.use==='lawn'||s.use==='garden'||cut<=.1&&!s.hedge&&s.use!=='wood'
         const space=Math.min(clearance(u,v),s.walk,s.trunk)
-        const patch=.5+.21*Math.sin(1.6*u+v)+.17*Math.cos(2*v-.5*u)+.09*Math.cos(4*u+3*v)
+        // A broad colony follows the soil. Shorter breaks inside it
+        // come from browsing, footfall and fallen limbs.
+        const patch=.5+.35*soilNoise(.23*u+.12*v,.27*v-.09*u)+.21*soilNoise(.87*u,.74*v)
         const grow=!mown&&space>.15&&s.wear<.55&&s.compaction<.67&&
           (cut===undefined||cut>.04||s.brush||s.use==='wood')
-        const kind=grow&&community(s,patch,u,v,rand,spring)
+        const short=cut<=.15&&!s.hedge&&s.wall>1
+        const sheltered=s.trunk<1.55||s.wall<.88
+        const moss=sheltered&&s.moisture>.44&&s.shade>.22&&patch<.49
+        const kind=grow&&(moss?'moss':community(s,patch,u,v,rand,spring,short))
         const wood=random(i+71,j-29)
-        const dead=grow&&s.use==='wood'&&!s.hedge&&space>.6&&wood()<.084*s.overhead
+        const dead=grow&&!short&&s.use==='wood'&&!s.hedge&&space>.6&&wood()<.084*s.overhead
+        const twig=!dead&&!ride&&space>.24&&wood()<(mown?.025:.28)*(s.mulch+.3*s.overhead)
         // Most of the bank of leaves comes to rest at the tread's edge.
         // Thin progressively with distance before filling the fixed buffer.
         const edge=s.walk>0&&s.walk<.65?1+4*(1-s.walk/.65):ride?.68:1
         const density=Math.max(0,1-distance/(radius*.68))**3
         const deposit=random(i-39,j+107)
-        const n=Math.floor(floor.litter*edge*(mown?4:83)*density+deposit())
-        if(!(kind||dead||n)||channelAt(u,v)?.distance<1.25||!clear(u,v,x,z))continue
+        const n=Math.floor(floor.litter*edge*(mown?6:83)*density+deposit())
+        if(!(kind||dead||twig||n)||channelAt(u,v)?.distance<1.25||bankSurface(u,v,y)||!clear(u,v,x,z))continue
         const dx=heightAt(x+.5,z)-heightAt(x-.5,z),dz=heightAt(x,z+.5)-heightAt(x,z-.5)
         if(kind){
           // Keep woody silhouettes. Stagger the disappearance of low
@@ -268,20 +276,24 @@ export function communities(scene,clear){
           }else if(kind==='sedge'){
             tint=current.growth<.5?0xa99161:0x839046
             size*=.74+.39*floor.damp
-          }else if(kind==='flower')size*=current.growth
+          }else if(kind==='rosette')size*=.46+.5*current.growth
+          else if(kind==='flower')size*=current.growth
           else if(kind==='bluebell')size*=.71+.29*spring
           const turn=rand()*tau
           if(size>.04)put(kind,x,y,z,size,turn,tint,light,space,dx,dz)
           // A runner forks sideways across the slope. Keep the whole
           // daughter clump in its parent's clear circle, including tips.
-          if(size>.28&&space>1&&s.species!=='beech'&&distance<radius*.63&&
-            (kind==='mercury'&&patch<.39||kind==='fern'&&patch>.63)){
+          if(size>.28&&space>1&&s.species!=='beech'&&distance<radius*.68&&
+            (kind==='mercury'&&patch<.39||kind==='fern'&&patch>.63||kind==='rosette')){
             const step=size*(.31+.36*rand()),direction=turn+1.3+rand()
             const X=x+step*Math.cos(direction),Z=z-step*Math.sin(direction)
-            put(kind,X,heightAt(X,Z),Z,size*(.65+.48*rand()),turn+.56,tint,light*.93,space-step,dx,dz)
+            const [A,B]=grid(X,Z),child=1-smooth(distance,radius*.5,radius*.68)
+            if(growthAt(A,B)!==0&&clear(A,B,X,Z))
+              put(kind,X,heightAt(X,Z),Z,child*size*(.65+.48*rand()),turn+.56,tint,light*.93,space-step,dx,dz)
           }
         }
         if(dead)put('bough',x,y,z,fade*(.23+wood()**2*.97),tau*wood(),0xffffff,light,space-.19,dx,dz)
+        if(twig)put('twig',x,y,z,fade*(.43+.72*wood()),tau*wood(),0xffffff,light,space,dx,dz)
         for(let k=0;k<n;k++){
           const X=x+deposit()-.5,Z=z+deposit()-.5
           const [easting,southing]=grid(X,Z)
@@ -306,8 +318,9 @@ export function communities(scene,clear){
     if(a!==lastA||b!==lastB||above!==lastHeight||changed||weather!==weatherStep){
       if(changed)previous.clear()
       const near=above<radius&&nearHabitat(a,b,radius)
-      if(active||near)refresh(a,b,above,near)
-      lastA=a;lastB=b;active=near;lastHeight=above
+      const banks=wet(a,b,above,changed)
+      if(active||near||banks.length)refresh(a,b,above,near,banks,changed)
+      lastA=a;lastB=b;active=near||banks.length>0;lastHeight=above
       revision=terrainRevision;land=landRevision;stands=habitatRevision;weather=weatherStep
     }
     const leaves=groups.get('fall')

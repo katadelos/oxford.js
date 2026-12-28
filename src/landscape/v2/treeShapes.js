@@ -57,6 +57,11 @@ function wood({height,species},points){
 
 function fieldCrown({species,seed,tier},points){
   const h=habits[species]
+  const rods=pendant(species,seed),stool=h.low<.1
+  // The envelope is taken from all the buds, including isolated tips.
+  // Two crossed fans at full radius widen it again at each change of
+  // scale. Fold them in towards the group, most on wide, dense trees.
+  const spread=1.15-.26*h.width-.17*h.shade-(stool?.12:0)
   return sprays(h.width,(1+h.low)*.5,add=>{
     for(let j=0,i=0;j<points.length;j+=6,i++){
       const x=points[j],y=points[j+1],z=points[j+2],r=points[j+3],t=points[j+4],tone=points[j+5]
@@ -64,11 +69,15 @@ function fieldCrown({species,seed,tier},points){
       if(tier===0){
         // Keep isolated outer sprays small. A distant outlying twig
         // must not stretch one fan across the gap between two boughs.
-        const size=.84+.31*(h.shade-.6)
+        const size=(stool?.99:.84)+.31*(h.shade-.6)
         const w=Math.min(.075,r*size),l=Math.min(.077,t*size)
         // Keep the two ends of a spreading fork distinct in silhouette.
         // They shade one another below and turn independently above.
-        if(w>.062||l>.064){
+        if(rods){
+          // Thin pendulous sprays follow the old poles to their ends.
+          add(x,y,z,w*.64,l*1.07,a,.42*Math.sin(a),tone)
+          if(i%3!==0)add(x,y,z,w*.68,l*1.04,a+1.57,.58*Math.cos(a),tone*.95)
+        }else if(w>.062||l>.064){
           const u=.39*w*Math.cos(a),v=.39*w*Math.sin(a)
           add(x-u,y-l*.13,z-v,w*.79,l*.81,a-.42,.97*Math.sin(a),tone*.93)
           add(x+u,y+l*.15,z+v,w*.76,l*.85,a+.74,1.18*Math.cos(a),tone*1.04)
@@ -77,11 +86,13 @@ function fieldCrown({species,seed,tier},points){
           if(i%3===0)add(x,y,z,w*.91,l*.93,a+1.57,1.13*Math.cos(a),tone)
         }
       }else{
-        add(x,y,z,r,t,a,.38*Math.sin(a),tone)
-        add(x,y,z,r,.5*(r+t),a+1.57,1.08+.35*Math.cos(a),tone)
+        const w=r*spread,l=t*spread
+        const lean=rods?.52:.85
+        add(x,y,z,w,l,a,.44*Math.sin(a),tone*.96)
+        add(x,y,z,w,.5*(w+l),a+1.57,lean+.38*Math.cos(a),tone*1.04)
       }
     }
-  },false,tier===0)
+  },false,true)
 }
 
 // Two crossing sprays grow from each cluster. Keep the cluster centres
@@ -98,7 +109,7 @@ function clusterCrown({species,seed,radius},clusters){
         add(clusters[j],clusters[j+1],clusters[j+2],rods?.71*r:r,rods?1.39*r:r,a+i*1.57,tilt,clusters[j+3])
       }
     }
-  },false)
+  },false,true)
   const color=leaves.attributes.color,base=new T.Color(h.tint)
   if(species==='ash'&&seed>2174)base.setHex(0x618638)
   for(let i=0;i<color.count;i++)color.setXYZ(i,base.r*color.getX(i),base.g*color.getY(i),base.b*color.getZ(i))

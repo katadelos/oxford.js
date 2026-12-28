@@ -24,10 +24,14 @@ export function surfaces(grid,heightAt){
     }
     return false
   }
-  function walkingLevel(pavement){
+  function walkingLevel(pavement,finish){
     return function elevation(x,z,ground){
       const [a,b]=grid(x,z),options=cells.at(a,b)
       let graded=false,paved=false
+      function surface(){
+        const h=ground??heightAt(x,z),rise=pavement(x,z)
+        return rise||graded||!finish?h+rise:finish(x,z,h,a,b)
+      }
       if(options)for(let i=0;i<options.length;i++){
         const p=options[i]
         if(a<p.west||a>p.east||b<p.north||b>p.south)continue
@@ -44,13 +48,13 @@ export function surfaces(grid,heightAt){
           continue
         }
         if(p.stage===PAVED&&!paved){
-          ground+=pavement(x,z)
+          ground=surface()
           paved=true
         }
         const floor=p.sample(a,b,ground)
         if(floor!=null)return floor
       }
-      return paved?ground:(ground??heightAt(x,z))+pavement(x,z)
+      return paved?ground:surface()
     }
   }
   return {deck:register(DECK),grade:register(GRADE),landing:register(LANDING),

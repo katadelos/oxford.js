@@ -1,22 +1,52 @@
 import * as T from 'three'
 import {mouldings} from '../architecture/nearby.js'
+import {world} from '../survey/southRoads.js'
+import {bankSurface,bankHeight} from '../water/bankSurface.js'
+import {heightAt,carriagewayHeight} from './terrain.js'
+import {soilNoise} from './v2/groundRegion.js'
+import {random,treeSeed} from './v2/random.js'
 
-const blades=['#747d3e','#95934b','#686d36','#888d3e'].map(c=>new T.Color(c))
+const blades=['#667038','#8c8b48','#596332','#7c823f','#a08a5c'].map(c=>new T.Color(c))
 
-// Irregular clumps just inside the waterline. Batch the tapered
-// leaves in the same local cells as other double-sided relief.
+// Hand-placed pockets can extend up a steep pitched bank. Place the
+// stool on the triangle the eye sees, including the cut at a crossing.
+export function wetRoot(a,b){
+  const [x,z]=world(a,b),h=heightAt(x,z)
+  const bank=bankSurface(a,b,h)
+  if(!bank||carriagewayHeight(x,z,h)!==h)return
+  bank.height=bankHeight(x,z,h,a,b,heightAt,carriagewayHeight)
+  return bank
+}
+
+// Retain the surveyed breaks for cattle, boats and bridges. In a given
+// bed the low fans spread across the lip, with taller culms on the wet
+// side. Keep a few long-lived leaves in the distance batch. The finer
+// leaves and the season's growth are instanced locally in wetMargin.
 export function sedgeBank(f,water,offset,start,end){
-  const leaf=mouldings(f,110),y=water-f.datum
-  const seed=f.datum*5.31+f.w*3.71+offset
-  for(let u=start;u<end;u+=.69){
-    const phase=u*4.13+seed
-    if(Math.sin(u*.85+seed)+.42*Math.sin(phase)<-.38)continue
-    const h=.72+.19*Math.cos(phase),z=offset+.11*Math.sin(u*2.78)
-    for(let i=0;i<15;i++){
-      const a=i*2.4+phase,s=Math.sin(a),c=Math.cos(a)
-      const x=u+.31*c,b=z+.17*s,d=.21+.23*Math.sin(3*a)
-      leaf(blades[i%4],[x-.056*s,y-.27,b+.056*c],[x+.056*s,y-.27,b-.056*c],
-        [x+d*c,y+h*(.72+.33*Math.cos(7*a)),b+d*s])
+  const rand=random(treeSeed(...f.survey(start,offset)))
+  let leaf
+  for(let x=start+.14;x<end-.1;x+=.35+.67*rand()){
+    const z=offset+.46*(rand()-.5),[a,b]=f.survey(x,z)
+    const stand=soilNoise(.33*a+.14*b,.32*b-.18*a)
+    if(stand+.37*rand()<-.16)continue
+    const bank=wetRoot(a,b)
+    if(!bank||bank.firm||Math.abs(bank.water-water)>.45||
+      bank.distance<-.61||bank.distance>.81||bank.moisture<.14)continue
+    leaf??=mouldings(f,110)
+    const y=bank.height-f.datum,h=(.54+.31*rand()+.27*stand)*(.58+.44*bank.moisture)
+    const phase=rand()*Math.PI*2
+    for(let i=0;i<8;i++){
+      const turn=i*2.4+phase,s=Math.sin(turn),c=Math.cos(turn)
+      const old=i%4===3,H=h*(.56+.53*rand()),d=old?.32+.19*rand():.1+.28*rand()
+      const at=(r,t,w)=>[x+c*r-s*w,y+t,z+s*r+c*w]
+      const w=.011+.015*rand(),colour=blades[old?4:i%4]
+      const l=at(.038,-.095,-w),r=at(.038,-.095,w)
+      if(old)leaf(colour,l,r,at(d,.13*H,0))
+      else{
+        const p=at(d*.31,.65*H,-.72*w),q=at(d*.31,.65*H,.72*w)
+        leaf(blades[2],l,r,q,p)
+        leaf(colour,p,q,at(d,H*(1.14-d),0))
+      }
     }
   }
 }

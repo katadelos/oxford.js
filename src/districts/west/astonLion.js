@@ -182,7 +182,8 @@ function thatch(id,from,to,d,h,r,wall,source,brows=[],cart=false){
   const f=run(...from,...to),w=f.w,b=d/2
   const roof={rise:r,cover:'#8c7556'}
   const m=building(f,{id:'aston/'+id,period,source:plan+'; '+source,
-    inferred:'Reed thickness and rear elevations.',width:w,depth:d,eaves:h,wall,roof})
+    inferred:'Reed thickness and rear elevations.'+(cart?' Roof frame and cart entrance section inferred.':''),
+    width:w,depth:d,eaves:h,wall,roof})
   const front=m.elevation('front',f,{skin:true,base:-1.22})
   const rear=m.elevation('rear',face(f,0,-d,pi),{skin:true,base:-1.22})
   if(cart)f.footprint(0,-b,w,d)
@@ -206,6 +207,9 @@ function thatch(id,from,to,d,h,r,wall,source,brows=[],cart=false){
       [x,h+r+.21,-b+k*.15],[x,h+r+.265,-b]])
     loft(f,shadow,profile.map(p=>p.slice(0,3)),{closed:false,range:1600})
     loft(f,straw,profile.map(p=>p.slice(2)),{closed:false,range:1600})
+    if(cart)loft(f,shadow,profile.map(([p])=>[
+      p,[p[0],h+.153+.08*r/b,p[2]],[p[0],h+r+.153,-b]
+    ]),{closed:false,smooth:false,range:1600})
     const fill=mouldings(f,1600)
     for(const p of [profile[0],profile.at(-1)]){
       const at=[p[0][0],h+r,-b]
@@ -217,7 +221,42 @@ function thatch(id,from,to,d,h,r,wall,source,brows=[],cart=false){
     }
   }
   f.cyl(0,h+r+.23,-b,.224,.224,w+.34,'#a38b68',9,pi/2)
+  if(cart)cartRoof(f,b,h,r)
   return {front,rear}
+}
+
+// The bill doors face the Square. AHG does not show the frame within.
+// Leave the whole threshing space clear between the two tied principals.
+// From each heel carry the purlins under the common rafters and split
+// laths. The underside of the reed coat rests on the tops of the laths.
+function cartRoof(f,b,h,r){
+  const width=f.w-.17,angle=Math.atan2(r,b),run=Math.hypot(b,r)
+  const beam=retain(f,'cart-roof',380),wood=material('wood',oak)
+  for(const x of [-2.788,2.953]){
+    beam.box(x,h-.075,-b,.238,.248,2*b-.179,wood)
+    for(const k of sides){
+      const z=-b+k*(b-.296)
+      beam.box(x,1.43,z,.195,3.528,.217,wood)
+      f.obstacle(x,z,.195,.217)
+      beam.beam(x,2.387,z,x,h-.08,z-.791*k,.137,wood)
+      beam.beam(x,h+r-.267,-b,x,h+.296*r/b-.267,z,.205,wood)
+    }
+    beam.box(x,h+(r-.342)/2,-b,.183,r-.08,.174,wood)
+  }
+  beam.box(0,h+r-.207,-b,width,.207,.167,wood)
+  const count=Math.ceil((width-.16)/.45)
+  for(const k of sides){
+    const z=t=>-b+k*b*(1-t)
+    beam.box(0,h-.075,z(.038),width,.21,.256,wood)
+    for(const t of [.38,.72])beam.box(0,h+r*t-.088,z(t),width,.121,.176,wood,0,0,k*angle)
+    for(let i=0;i<=count;i++)
+      beam.box((width-.16)*(i/count-.5),h+r/2+.045,z(.5),.087,.118,run-.055,wood,0,0,k*angle)
+    const laths=Math.ceil(run/.296)
+    for(let i=1;i<laths;i++){
+      const t=i/laths
+      beam.box(0,h+r*t+.133,z(t),width,.036,.058,'#927456',0,0,k*angle)
+    }
+  }
 }
 
 // AHG Long's Post Office and Shop and Long's Post Office in the
@@ -416,7 +455,7 @@ function cartDoors(f,x,bills){
   const span=3.017,h=2.842
   f.aperture({x,width:span,base:-1.22,top:h,part:'cart'})
   f.part('cart',{kind:'passage',x,y:h/2,width:span,height:h})
-  f.box(x,h+.096,0,span+.725,.229,.316,oak)
+  f.box(x,h+.096,-.057,span+.725,.229,.43,material('wood',oak))
   // Inferred hanging detail. Keep the oak post end out of the gravel
   // on a stone pad and clear the open leaf over the rise into the barn.
   const iron={ornament:coal}
@@ -497,19 +536,6 @@ function east(){
     stone,'AHG Square looking east. Bill-covered doors. Open leaves and corresponding rear gap inferred.',[],true)
   cartDoors(store.front,.947,true)
   cartDoors(store.rear,-.947,false)
-  const gap=store.front
-  for(const x of [-2.788,2.953]){
-    gap.box(x,3.153,-4.477,.238,.248,8.774,oak)
-    for(const k of sides){
-      const z=-4.477+k*4.181
-      gap.box(x,1.43,z,.195,3.528,.217,oak)
-      gap.obstacle(x,z,.195,.217)
-      gap.beam(x,2.387,z,x,3.148,z-.791*k,.137,oak)
-      gap.beam(x,5.943,-4.477,x,3.157,z,.205,oak)
-    }
-    gap.box(x,4.609,-4.477,.183,2.852,.174,oak)
-  }
-  gap.box(0,5.953,-4.477,6.763,.207,.167,oak)
   parcel([[-16925.56,3476.97],[-16924.95,3483.82],[-16915.87,3483.32],[-16916.32,3476.49]],gravel)
   path([[-16928,3481.53],[-16920.24,3480.85],[-16915.2,3480.69]],3.116)
   const shed=barn('side-cote',[-16919.74,3486.82],[-16910.59,3495.11],4.512,2.673,flags,1.532)
